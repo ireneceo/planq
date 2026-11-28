@@ -16,7 +16,7 @@
 - 다음 할 일: 운영 배포 뒤 restore-file-project-from-audit.js(읽기만) · Q sale 옛 메일 소급 미리보기 · 아이패드 2차 운영 읽기(방 4ff72ecb 답 기다림)
 - 운영 반영: 다음 배포 때
 
-### ⏸ 답 기다림: 말레이시아 아이패드만 우리 사이트 전부 느림 — 운영 방화벽·fail2ban·nginx 읽기 (방 4ff72ecb · 2026-11-28 · [Opus] · 조사만, 코드·설정 변경 없음 · Fable 안 씀 — 조사·실측)
+### ✅ 말레이시아 아이패드만 우리 사이트 전부 느림 — 운영 방화벽·fail2ban·nginx 읽기 (방 4ff72ecb · 2026-11-28 · [Opus] · 조사만, 코드·설정 변경 없음 · Fable 안 씀 — 조사·실측)
 - 정찰 계획 .claude/plans/qmx0ibbf5.md 그대로 다시 쟀다(HEAD 5a52a30d5 — 그 뒤 바뀐 건 앱 쪽뿐, security.js 변경 0)
 - AAAA: planq.kr·www·purplehere.com·www·api·admin·vocabank.wor-pro.com·wor-pro.com 모두 **AAAA 없음·HTTPS 기록 없음** → 아이패드는 IPv4 로만 옴. IPv6 깨짐 원인 아님 · AAAA 임시 제거 안 = 해당 없음
 - 바깥 측정(개발 서버→운영 87.106.78.146): planq.kr TLS 0.046s·첫 응답 0.047s·HTTP/2 · purplehere.com 0.032s · **ping 100% 손실(ICMP 를 다 버림)** — «패킷 너무 큼» 신호까지 버리면 VPN/릴레이로 패킷이 작아진 기기만 큰 응답에서 멈춤(경로 MTU 블랙홀)
@@ -28,7 +28,7 @@
 - 별건: vocabank.wor-pro.com 인증서 이름 불일치(정찰 때 curl 60) — Lingo 쪽
 - 1차 운영 읽기(Irene 실행, 15:53): ufw 22·80·443 만 열림 · 서버 방화벽은 ICMP «도달 불가»(패킷 너무 큼 포함) **허용** 규칙이 있는데 그 개수가 0, 받아 주는 ping 도 0 → ICMP 가 서버 앞(IONOS 클라우드 방화벽)에서 버려지는 것 · fail2ban sshd 차단 2개(말레이시아 아님)·nginx-http-auth 0 · nginx limit 없음 · 운영 MTU 1500·mtu_probing 0
   - 그 아이패드 = 180.74.69.88(말레이시아 통신사 주소), **크롬(CriOS)** 웹 → iCloud 비공개 릴레이(사파리 전용)·VPN 아님. 14:27:54 한 초에 조각·번역 파일 십수 건이 499(브라우저가 끊음) 0바이트
-  - 2차 읽기(같은 IP 의 다른 기기·상태 수·499 몰림) 상황판에 올림 — 답 오면 netcheck2-out.txt 읽고 판정
+  - 2차 읽기는 안 함(Irene «조치 안해도 돼?» → 결론: 서버 조치 없음). 남은 것: 고객 쪽 확인(사파리로 열기·크롬 사이트 데이터 지우기·재시동) · 앱 쪽 고침(5a52a30d5)은 다음 배포 때 · IONOS 클라우드 방화벽 ICMP «도달 불가» 허용은 선택(낮음)
 
 ### ✅ 아이패드(웹·앱) 느림·문제 반복 + 피드백 #474 «Importing a module script failed» (방 8e9ba42d · 2026-11-28 · [Opus] · Fable 미검증(자체 검증) — 화면 성능·기기 판정·오류 화면, 돈·권한·DB·외부 발송 없음)
 - 운영 실측(읽기만, 11-14~11-28 nginx·앱 진단 로그): 아이패드 접속 429 **0건**(전체 429 은 /agent/mcp 6건뿐) · 아이패드 앱 사용자 3명(user 32·13·85) · 앱 첫 화면 중앙 2.8초 / 상위10% 22초 / 최대 48초(user 32, 1180×820 탭 모드)
