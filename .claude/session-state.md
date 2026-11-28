@@ -15,6 +15,9 @@
 - 답이 오면: Irene 가 붙인 출력으로 ① ICMP 규칙(특히 destination-unreachable) ② fail2ban 차단 목록 ③ nginx 4xx·limit 확인 → 고칠 안(ICMP type 3 허용 / MSS 클램핑) 보고. 설정 변경은 승인 뒤. CDN 앞단은 Fable 설계 필요
 - 고객에게 물을 것: 아이패드 iCloud «비공개 릴레이»·Wi-Fi «IP 주소 추적 제한»·VPN/프로필 끄고 다시 열기 → 빨라지면 원인 확정
 - 별건: vocabank.wor-pro.com 인증서 이름 불일치(정찰 때 curl 60) — Lingo 쪽
+- 1차 운영 읽기(Irene 실행, 15:53): ufw 22·80·443 만 열림 · 서버 방화벽은 ICMP «도달 불가»(패킷 너무 큼 포함) **허용** 규칙이 있는데 그 개수가 0, 받아 주는 ping 도 0 → ICMP 가 서버 앞(IONOS 클라우드 방화벽)에서 버려지는 것 · fail2ban sshd 차단 2개(말레이시아 아님)·nginx-http-auth 0 · nginx limit 없음 · 운영 MTU 1500·mtu_probing 0
+  - 그 아이패드 = 180.74.69.88(말레이시아 통신사 주소), **크롬(CriOS)** 웹 → iCloud 비공개 릴레이(사파리 전용)·VPN 아님. 14:27:54 한 초에 조각·번역 파일 십수 건이 499(브라우저가 끊음) 0바이트
+  - 2차 읽기(같은 IP 의 다른 기기·상태 수·499 몰림) 상황판에 올림 — 답 오면 netcheck2-out.txt 읽고 판정
 
 ### ✅ 아이패드(웹·앱) 느림·문제 반복 + 피드백 #474 «Importing a module script failed» (방 8e9ba42d · 2026-11-28 · [Opus] · Fable 미검증(자체 검증) — 화면 성능·기기 판정·오류 화면, 돈·권한·DB·외부 발송 없음)
 - 운영 실측(읽기만, 11-14~11-28 nginx·앱 진단 로그): 아이패드 접속 429 **0건**(전체 429 은 /agent/mcp 6건뿐) · 아이패드 앱 사용자 3명(user 32·13·85) · 앱 첫 화면 중앙 2.8초 / 상위10% 22초 / 최대 48초(user 32, 1180×820 탭 모드)
