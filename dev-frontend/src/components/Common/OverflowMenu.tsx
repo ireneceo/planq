@@ -166,6 +166,9 @@ export const Menu = styled.div`
   background:#FFFFFF;border:1px solid #E2E8F0;border-radius:10px;
   box-shadow:0 8px 24px rgba(15,23,42,0.12);
   padding:6px;z-index:9000;display:flex;flex-direction:column;
+  /* 폰은 70vh 가 너무 짧다 — 375×667 에서 문서 ⋯ 11개의 끝 «삭제» 가 스크롤 아래로 숨어 «인쇄» 가 끝처럼 보였다(Fable 검증 2026-11-28).
+     화면 높이에서 머리줄·여백만 뺀다. 자리가 모자라면 placeFloating 이 남은 높이로 다시 줄인다. */
+  @media (max-width: 640px) { max-height: calc(100dvh - 128px); }
 `;
 export const MenuItem = styled.button<{ $danger?: boolean }>`
   display:inline-flex;align-items:center;gap:10px;

@@ -17,7 +17,8 @@ import { IconActionBtn } from './PostsPage.styles';
 // 겉모습은 밴드의 36px 그대로, 누르는 영역만 사방 4px 넓혀 44px(Fable 검증 2026-11-28 S4).
 const FocusBtn = styled(IconActionBtn)`
   position: relative;
-  &::after { content: ''; position: absolute; inset: -4px; }
+  /* inset 은 테두리 안쪽 기준이라 -5 여야 바깥 48×44 가 된다(-4 는 46×42 — Fable 2차 검증) */
+  &::after { content: ''; position: absolute; inset: -5px; }
 `;
 
 export function useDocFocusMode(isEditing: boolean, onEditingChange?: (editing: boolean) => void, docId?: number | null) {

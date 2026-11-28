@@ -114,17 +114,22 @@ async function run() {
         const xs = ['post-ai-edit-menu', 'post-history'].map((id) => document.querySelector(`[data-testid="${id}"]`));
         if (xs.some((x) => !x)) return null;
         const textX = (x) => { const r = document.createRange(); const tn = [...x.querySelectorAll('*'), x].flatMap((e) => [...e.childNodes]).find((n) => n.nodeType === 3 && n.textContent.trim()); if (!tn) return null; r.selectNodeContents(tn); return Math.round(r.getBoundingClientRect().left); };
-        return { svg: !!xs[0].querySelector('svg'), a: textX(xs[0]), b: textX(xs[1]) };
+        const del = document.querySelector('[data-testid="post-delete"]'); const menu = del && del.closest('[role="menu"]');
+        const dr = del && del.getBoundingClientRect(); const mr = menu && menu.getBoundingClientRect();
+        return { svg: !!xs[0].querySelector('svg'), a: textX(xs[0]), b: textX(xs[1]),
+          delBottom: dr && Math.round(dr.bottom), menuBottom: mr && Math.round(mr.bottom), delInside: !!dr && !!mr && dr.bottom <= mr.bottom + 1 && mr.bottom <= innerHeight };
       });
       await page.keyboard.press('Escape'); await b.sleep(400);
+      push(`문서 ${L} ⑧ ⋯ 마지막 항목(삭제)이 스크롤 없이 메뉴 안`, !!ic && ic.delInside, JSON.stringify(ic && { delBottom: ic.delBottom, menuBottom: ic.menuBottom }));
       push(`문서 ${L} ⑥ ⋯ 폰 항목에 아이콘 · 글자 시작선 같음`, !!ic && ic.svg && Math.abs(ic.a - ic.b) <= 2, JSON.stringify(ic));
       const tap = await page.evaluate(() => {
         const x = [...document.querySelectorAll('[data-testid="docs-view-focus-toggle"]')].find((e) => e.getBoundingClientRect().width > 0);
         if (!x) return null; const q = x.getBoundingClientRect();
-        const h = document.elementFromPoint(q.left + q.width / 2, q.top - 3);
-        return { h: Math.round(q.height), edgeHit: !!h && (h === x || x.contains(h)) };
+        const at = (dy) => { const h = document.elementFromPoint(q.left + q.width / 2, dy); return !!h && (h === x || x.contains(h)); };
+        const sx = (dx) => { const h = document.elementFromPoint(dx, q.top + q.height / 2); return !!h && (h === x || x.contains(h)); };
+        return { h: Math.round(q.height), edgeHit: at(q.top - 3) && at(q.bottom + 3) && sx(q.left - 3), up: at(q.top - 3), down: at(q.bottom + 3), left: sx(q.left - 3) };
       });
-      push(`문서 ${L} ⑦ 내용만 보기 누르는 영역이 겉보다 넓다(위 3px 도 눌림)`, !!tap && tap.edgeHit, JSON.stringify(tap));
+      push(`문서 ${L} ⑦ 내용만 보기 누르는 영역이 겉보다 넓다(위·아래·왼쪽 3px 도 눌림)`, !!tap && tap.edgeHit, JSON.stringify(tap));
       // ⑤ 내용만 보기
       await page.click('[data-testid="docs-view-focus-toggle"]');
       await b.sleep(900);
@@ -225,7 +230,11 @@ async function run() {
     const dmail = await page.evaluate(`(${BAND})('[data-testid="detail-meta-bar"]')`);
     push('데스크탑 메일 — [팔로우] 밴드에 그대로', dmail.ids.includes('mail-detail-follow') && dmail.ids.includes('mail-extract-task'), JSON.stringify(dmail.ids));
     await page.goto(`${BASE}/tasks?task=${task.id}`, { waitUntil: 'domcontentloaded' });
-    await page.waitForSelector('[data-testid="task-desc-focus-toggle"]', { timeout: 20000 }).catch(() => null);
+    // 폰 → 데스크탑으로 같은 창 폭을 바꾼 직후라 화면 틀(미러 → 탭 모드)이 다시 서는 동안 서랍이 늦게 뜬다 — 한 번만 다시 읽는다
+    if (!(await page.waitForSelector('[data-testid="task-desc-focus-toggle"]', { timeout: 20000 }).then(() => true).catch(() => false))) {
+      await page.reload({ waitUntil: 'domcontentloaded' });
+      await page.waitForSelector('[data-testid="task-desc-focus-toggle"]', { timeout: 25000 }).catch(() => null);
+    }
     await b.sleep(800);
     const dtask = await page.evaluate(() => ({ toggle: !!document.querySelector('[data-testid="task-detail-meta-toggle"]'), drawer: !!document.querySelector('[data-testid="task-desc-focus-toggle"]') }));
     push('데스크탑 업무 — 속성 접기 없음', dtask.drawer && !dtask.toggle, JSON.stringify(dtask));
