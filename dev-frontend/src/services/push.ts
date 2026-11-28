@@ -9,6 +9,7 @@ import { getDeviceProof } from './accounts';
 import { apiFetch, getAccessToken } from '../contexts/AuthContext';
 import { isNativeApp, isDesktopApp } from './native';
 import { registerNative, unregisterNative } from './nativePush';
+import { isIOSDevice } from '../utils/device';
 
 // ★ 데스크탑 앱(Electron)에는 웹 푸시가 없다 — PushManager 객체는 있지만 subscribe 만 실패하는 «거짓 참» 이다.
 //   알림은 앱이 켜져 있는 동안 소켓 → OS 알림(NotificationToaster)으로 온다(docs/DESKTOP_APP_DESIGN.md §3-5·6).
@@ -38,8 +39,7 @@ export function isStandalonePWA(): boolean {
   } catch { return false; }
 }
 export function isIOS(): boolean {
-  return /iPad|iPhone|iPod/.test(navigator.userAgent)
-    || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); // iPadOS
+  return isIOSDevice(); // iPadOS 포함 — 판정은 utils/device 한 곳
 }
 
 

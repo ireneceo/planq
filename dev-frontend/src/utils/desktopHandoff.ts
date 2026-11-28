@@ -5,6 +5,7 @@
 //   앱 경로(접두어) 목록은 모바일 유니버설 링크·껍데기와 같은 정본(scripts/native-link-paths.js) — 여기 복사본은 guard 가 대조한다.
 import { isNativeApp, isDesktopApp } from '../services/native';
 import { splitWorkspaceParam, WS_PARAM } from './workspaceLink';
+import { isIPadOS } from './device';
 
 // scripts/native-link-paths.js prefixes 와 같아야 한다(guard-invariants desktophandoff)
 export const APP_LINK_PREFIXES = ['/inbox', '/notifications', '/dashboard', '/home', '/talk', '/task', '/projects', '/docs', '/notes', '/calendar', '/mail', '/files', '/info', '/bills', '/sale', '/signatures', '/attendance', '/stats', '/whats-new', '/personal-vault', '/business/', '/settings', '/profile', '/me/', '/admin'];
@@ -40,8 +41,8 @@ function firstNavigateUrl(): URL | null {
 function isMobileLike(): boolean {
   const ua = navigator.userAgent || '';
   if (/Android|iPhone|iPad|iPod|Mobile/i.test(ua)) return true;
-  // 아이패드 데스크탑 모드(맥으로 보임)
-  return /Macintosh/.test(ua) && (navigator.maxTouchPoints || 0) > 1;
+  // 아이패드 데스크탑 모드(맥으로 보임) — utils/device 한 곳
+  return isIPadOS();
 }
 
 /**

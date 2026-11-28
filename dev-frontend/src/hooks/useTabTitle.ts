@@ -28,7 +28,7 @@ export function useTabTitle(title?: string | null, enabled = true): void {
   // 공백 정규화 — 제목에 개행이 섞이면 칩이 무너진다.
   const clean = (title || '').replace(/\s+/g, ' ').trim().slice(0, MAX);
   // ★ 언마운트 cleanup 을 두지 말 것 (Irene 2026-08-28: "다른 탭 클릭하면 이름이 다시 메뉴이름으로 바뀌어").
-  //   탭이 5개를 넘으면 가장 오래 안 본 탭이 alive:false 로 **언마운트**된다(tabStore MAX_ALIVE=4,
+  //   탭이 5개를 넘으면 가장 오래 안 본 탭이 alive:false 로 **언마운트**된다(tabStore maxAlive — 데스크탑 4 · 터치 기기 2,
   //   TabAppShell 이 alive 탭만 렌더). 그건 "화면을 떠났다" 가 아니라 "잠시 접어뒀다" 인데,
   //   cleanup 이 거기서 발화해 멀쩡한 탭의 이름을 지웠다.
   //   같은 탭에서 **다른 메뉴로 이동**했을 때 옛 제목이 남는 문제는 마운트 여부가 아니라

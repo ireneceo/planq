@@ -9,6 +9,7 @@
 
 import { getCurrentAccountId, knownDeviceAccountIds } from '../services/accounts';
 import { isTabsSpike } from '../utils/tabsBeta';
+import { isTouchPrimary } from '../utils/device';
 // Q note 녹음 중 이탈 보호(2026-11-19 · docs/QNOTE_RECORDING_LEAVE_GUARD_DESIGN.md) — 녹음 탭은 닫거나 정지하거나 덮어쓰지 않는다
 import { tabIsRecording, recordingTabIds, requestLeave, noteDiverted, isRecordingActive } from '../services/recordingGuard';
 
@@ -49,7 +50,15 @@ interface TabState {
   mirror: boolean;       // 미러 모드(트리 스왑 전 단일탭). true 면 openOrFocus 가 실제 네비를 위임.
 }
 
-const MAX_ALIVE = 4;
+// 메모리에 살려 두는 탭 수 — 데스크탑 4 · **터치 기기(아이패드·안드로이드 태블릿) 2** (2026-11-28).
+//   아이패드 «느리고 문제가 반복» 신고(운영 user 32 · PlanQ 앱 1180×820): 진행 중 요청이 같은 초에 전부 0바이트로 끊기고
+//   «Importing a module script failed» → 연속 새로고침 — iOS 가 앱 화면 프로세스를 메모리로 죽인 모양이다.
+//   탭 모드 keep-alive 는 숨은 탭의 DOM·JS 를 통째로 들고 있다(dev 실측: 탭 하나당 DOM 400~6,000 개 · JS 힙 +1~7MB).
+//   태블릿은 데스크탑보다 메모리 한도가 훨씬 낮아 같은 4개가 무겁다 → 2개(보는 탭 + 직전 탭). 잠든 탭은 누르면 다시 그린다
+//   (업무 상세는 주소로 다시 열리고, 업무·일정 추가 글·댓글은 임시저장으로 남는다). 판정은 utils/device.isTouchPrimary 한 곳.
+const MAX_ALIVE_DESKTOP = 4;
+const MAX_ALIVE_TOUCH = 2;
+const maxAlive = (): number => (isTouchPrimary() ? MAX_ALIVE_TOUCH : MAX_ALIVE_DESKTOP);
 const OPEN_MAX = 10;   // 열린 탭 소프트캡 — 초과 시 최오래 비활성 탭 자동 close
 const STORAGE_KEY = 'planq_tabs_v1';
 
@@ -328,11 +337,12 @@ function set(next: Partial<TabState>) { state = { ...state, ...next }; persist()
 function applyLru(tabs: Tab[], activeId: string | null): Tab[] {
   const rec = recordingTabIds();
   const alive = tabs.filter((t) => t.alive && !rec.has(t.id));
-  if (alive.length <= MAX_ALIVE) return tabs;
+  const max = maxAlive();
+  if (alive.length <= max) return tabs;
   const victims = alive
     .filter((t) => t.id !== activeId)
     .sort((a, b) => a.lastActiveAt - b.lastActiveAt)
-    .slice(0, alive.length - MAX_ALIVE);
+    .slice(0, alive.length - max);
   const vset = new Set(victims.map((t) => t.id));
   return tabs.map((t) => (vset.has(t.id) ? { ...t, alive: false } : t));
 }

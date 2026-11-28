@@ -3,6 +3,7 @@
 // banner 와 설정 섹션이 같은 deferred prompt 를 공유할 수 있다.
 import { createContext, useContext, useEffect, useState, useCallback } from 'react';
 import type { ReactNode } from 'react';
+import { isIOSDevice } from '../utils/device';
 
 interface BeforeInstallPromptEvent extends Event {
   readonly platforms: string[];
@@ -36,7 +37,8 @@ function detectPlatform(): { platform: Platform; isIos: boolean; isStandalone: b
   const ua = navigator.userAgent.toLowerCase();
   const isStandalone = window.matchMedia('(display-mode: standalone)').matches
     || (window.navigator as Navigator & { standalone?: boolean }).standalone === true;
-  const isIos = /iphone|ipad|ipod/.test(ua) && /safari/.test(ua) && !/crios|fxios/.test(ua);
+  // 아이패드 데스크탑 모드는 UA 가 맥 Safari 다 — 터치로 가른다(utils/device). 안 그러면 «desktop-safari» 로 떨어져 설치 안내가 맥 것.
+  const isIos = isIOSDevice() && /safari/.test(ua) && !/crios|fxios/.test(ua);
   const isAndroid = /android/.test(ua);
   let platform: Platform = 'other';
   if (isIos) platform = 'ios';

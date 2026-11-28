@@ -16,7 +16,7 @@ import { openPopout } from '../../utils/pinHost';
 import { canOpenSeparateWindow } from '../../utils/popout';
 import { requestMainNavigate } from '../Common/PopoutBridge';
 import { tabStore } from '../../stores/tabStore';
-import React, { useState, useEffect, useRef, useCallback, Suspense, lazy } from 'react';
+import React, { useState, useEffect, useRef, useCallback, Suspense } from 'react';
 import { createPortal } from 'react-dom';
 import styled, { keyframes, css } from 'styled-components';
 import { useTranslation } from 'react-i18next';
@@ -33,10 +33,11 @@ import { useLeaveSave } from '../../hooks/useLeaveSave';
 import { IconClose, IconDetach, IconPlus, IconSearch, IconResize } from './MemoPopupIcons';
 import { formatDay } from '../../utils/dateFormat';
 import { useBackToClose } from '../../hooks/useBackToClose';
+import { lazyRetry } from '../../utils/lazyWithRetry';
 
 // 사이클 N+17 — RichEditor 도입 (TipTap). lazy 로 첫 메모 작성 시점에만 받음.
 // vendor-tiptap (417KB) + vendor-highlight (162KB) 가 lazy chunk 로 떨어져 첫 로드 부담 0.
-const PostEditor = lazy(() => import('../Docs/PostEditor'));
+const PostEditor = lazyRetry(() => import('../Docs/PostEditor'));
 
 interface Props {
   open: boolean;

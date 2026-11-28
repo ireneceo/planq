@@ -10,6 +10,7 @@ import { useTranslation } from 'react-i18next';
 import { usePushStatus } from '../../hooks/usePushStatus';
 import { isNativeApp, nativePlatform, openAppNotificationSettings } from '../../services/native';
 import { nativePushStatus } from '../../services/nativePush';
+import { isIOSDevice } from '../../utils/device';
 
 const SESSION_DISMISS_KEY = 'pq_push_prompt_dismiss_session';
 // 이 브라우저의 첫 세션에는 띄우지 않는다(웹) — 막 가입·초대 수락한 사람의 첫 화면에 주황 «알림이 꺼져/차단되어 있어요» 가
@@ -29,8 +30,8 @@ function isFirstWebSession(): boolean {
 
 // iOS Safari 비-PWA 감지 — push 미지원이지만 별도 안내 ("홈 화면에 추가 후")
 function isIosNotPwa(): boolean {
-  const ua = navigator.userAgent.toLowerCase();
-  const isIos = /iphone|ipad|ipod/.test(ua) && !/crios|fxios/.test(ua);
+  // 아이패드 데스크탑 모드(UA 가 맥)도 iOS 다 — 맥으로 보면 웹 푸시 켜기 띠가 떠서 눌러도 안 된다(utils/device).
+  const isIos = isIOSDevice() && !/crios|fxios/i.test(navigator.userAgent);
   if (!isIos) return false;
   const standalone = window.matchMedia('(display-mode: standalone)').matches
     || (window.navigator as Navigator & { standalone?: boolean }).standalone === true;
@@ -152,7 +153,7 @@ export default function PushPromptBanner() {
       <Banner role="status" data-pq-writing-hide="">
         <BellIcon>📱</BellIcon>
         <Body>
-          <Title>{t('pushPrompt.iosTitle', { defaultValue: 'iPhone 알림은 PlanQ 앱 설치 후 가능' }) as string}</Title>
+          <Title>{t('pushPrompt.iosTitle', { defaultValue: 'iPhone·iPad 알림은 PlanQ 앱 설치 후 가능' }) as string}</Title>
           <Desc>{t('pushPrompt.iosDesc', { defaultValue: 'Safari 하단 공유 버튼 → "홈 화면에 추가" → 추가된 PlanQ 앱에서 알림이 작동해요' }) as string}</Desc>
         </Body>
         <CloseBtn type="button" onClick={() => {

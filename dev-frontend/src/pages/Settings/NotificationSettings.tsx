@@ -13,6 +13,7 @@ import PwaInstallSection from './PwaInstallSection';
 import DesktopLinkPrefSection from './DesktopLinkPrefSection';
 import MailPerAccountNotifySection from './MailPerAccountNotifySection';
 import WeeklyReviewAutoSection from '../../components/QTask/WeeklyReviewAutoSection';
+import { isIOSDevice } from '../../utils/device';
 
 interface Props {
   businessId: number;
@@ -321,7 +322,7 @@ const NotificationSettings: React.FC<Props> = ({ businessId }) => {
 function detectOS(): 'mac' | 'windows' | 'ios' | 'android' | 'other' {
   if (typeof navigator === 'undefined') return 'other';
   const ua = navigator.userAgent;
-  if (/iPhone|iPad|iPod/.test(ua)) return 'ios';
+  if (isIOSDevice()) return 'ios';   // 아이패드 데스크탑 모드는 UA 가 맥 — 맥 안내가 뜨면 안 된다(utils/device)
   if (/Android/.test(ua)) return 'android';
   if (/Mac OS X/.test(ua)) return 'mac';
   if (/Windows/.test(ua)) return 'windows';

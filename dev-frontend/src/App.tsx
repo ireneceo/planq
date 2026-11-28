@@ -1,7 +1,8 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { Suspense, useEffect, useRef, useState } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useLocation, useParams, useNavigate } from 'react-router-dom';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { PwaInstallProvider } from './contexts/PwaInstallContext';
+import { lazyRetry } from './utils/lazyWithRetry';
 // 첫 paint 에 반드시 필요한 eager — Auth/PWA context, Layout, ErrorBoundary, ProtectedRoute, prefetch
 import ProtectedRoute from './components/ProtectedRoute';
 import ErrorBoundary from './components/Common/ErrorBoundary';
@@ -25,27 +26,27 @@ import MainLayout from './components/Layout/MainLayout';
 // 사이클 N+17 — 조건부 표시 / idle 시점 mount 컴포넌트는 모두 lazy.
 // 첫 paint 에 안 보이는 (조건 X) 또는 비활성 (toast/alert/PWA banner) 컴포넌트가 main bundle 부담.
 // lazy 화 → entry preload ↓ 첫 로드 시간 ↓. Suspense fallback={null} 로 invisible 동안 무영향.
-const NotificationToaster = lazy(() => import('./components/Common/NotificationToaster'));
-const OpenInAppBanner = lazy(() => import('./components/Common/OpenInAppBanner'));
-const DesktopHandoffBand = lazy(() => import('./components/Common/DesktopHandoffBand'));
-const BuildVersionGuard = lazy(() => import('./components/Common/BuildVersionGuard'));
+const NotificationToaster = lazyRetry(() => import('./components/Common/NotificationToaster'));
+const OpenInAppBanner = lazyRetry(() => import('./components/Common/OpenInAppBanner'));
+const DesktopHandoffBand = lazyRetry(() => import('./components/Common/DesktopHandoffBand'));
+const BuildVersionGuard = lazyRetry(() => import('./components/Common/BuildVersionGuard'));
 // 다른 창·기기의 워크스페이스 전환을 이 창에 반영 (docs/WORKSPACE_SCOPE_DESIGN.md C4)
-const WorkspaceSyncGuard = lazy(() => import('./components/Common/WorkspaceSyncGuard'));
-const AccountSyncGuard = lazy(() => import('./components/Common/AccountSyncGuard'));
-const SignupSourceReporter = lazy(() => import('./components/Common/SignupSourceReporter'));
-const MarketingTags = lazy(() => import('./components/Landing/MarketingTags'));
-const LeaveDecisionGuard = lazy(() => import('./components/Common/LeaveDecisionGuard'));
-const RecordingLeaveGuard = lazy(() => import('./components/Common/RecordingLeaveGuard'));
-const KeyboardDismissButton = lazy(() => import('./components/Common/KeyboardDismissButton'));
-const DownloadTray = lazy(() => import('./components/Common/DownloadTray'));
-const AppContextMenu = lazy(() => import('./components/Common/AppContextMenu'));
-const PopoutBridge = lazy(() => import('./components/Common/PopoutBridge'));
-const LimitReachedDialog = lazy(() => import('./components/Common/LimitReachedDialog'));
-const TermsReacceptModal = lazy(() => import('./components/Common/TermsReacceptModal'));
-const ImpersonateBanner = lazy(() => import('./components/Common/ImpersonateBanner'));
-const CueHelpDrawer = lazy(() => import('./components/Common/CueHelpDrawer'));
-const MemoFab = lazy(() => import('./components/QNote/MemoFab'));
-const RightDock = lazy(() => import('./components/Common/RightDock'));
+const WorkspaceSyncGuard = lazyRetry(() => import('./components/Common/WorkspaceSyncGuard'));
+const AccountSyncGuard = lazyRetry(() => import('./components/Common/AccountSyncGuard'));
+const SignupSourceReporter = lazyRetry(() => import('./components/Common/SignupSourceReporter'));
+const MarketingTags = lazyRetry(() => import('./components/Landing/MarketingTags'));
+const LeaveDecisionGuard = lazyRetry(() => import('./components/Common/LeaveDecisionGuard'));
+const RecordingLeaveGuard = lazyRetry(() => import('./components/Common/RecordingLeaveGuard'));
+const KeyboardDismissButton = lazyRetry(() => import('./components/Common/KeyboardDismissButton'));
+const DownloadTray = lazyRetry(() => import('./components/Common/DownloadTray'));
+const AppContextMenu = lazyRetry(() => import('./components/Common/AppContextMenu'));
+const PopoutBridge = lazyRetry(() => import('./components/Common/PopoutBridge'));
+const LimitReachedDialog = lazyRetry(() => import('./components/Common/LimitReachedDialog'));
+const TermsReacceptModal = lazyRetry(() => import('./components/Common/TermsReacceptModal'));
+const ImpersonateBanner = lazyRetry(() => import('./components/Common/ImpersonateBanner'));
+const CueHelpDrawer = lazyRetry(() => import('./components/Common/CueHelpDrawer'));
+const MemoFab = lazyRetry(() => import('./components/QNote/MemoFab'));
+const RightDock = lazyRetry(() => import('./components/Common/RightDock'));
 
 // Eager — 자주 진입하거나 첫 화면 (Login). 분리해도 의미 작음
 import LoginPage from './pages/Login/LoginPage';
@@ -59,128 +60,128 @@ import LeaveGate from './components/Tab/LeaveGate';
 // Route-based code splitting — 페이지별 별도 chunk 로 첫 로드 번들 축소.
 // 이전: 모든 페이지 eager import → main bundle 2.75MB. 새로고침 시 모두 파싱·실행.
 // 변경: 페이지 진입 시점에 해당 chunk 만 로드. 첫 로드 ~800KB, 후속 진입 ~30KB 페이지별.
-const RegisterPage = lazy(() => import('./pages/Register/RegisterPage'));
-const ForgotPasswordPage = lazy(() => import('./pages/Login/ForgotPasswordPage'));
-const ResetPasswordPage = lazy(() => import('./pages/Login/ResetPasswordPage'));
-const VerifyEmailPage = lazy(() => import('./pages/Login/VerifyEmailPage'));
-const OAuthCallbackPage = lazy(() => import('./pages/Login/OAuthCallbackPage'));
-const NativeReturnPage = lazy(() => import('./pages/Login/NativeReturnPage'));
+const RegisterPage = lazyRetry(() => import('./pages/Register/RegisterPage'));
+const ForgotPasswordPage = lazyRetry(() => import('./pages/Login/ForgotPasswordPage'));
+const ResetPasswordPage = lazyRetry(() => import('./pages/Login/ResetPasswordPage'));
+const VerifyEmailPage = lazyRetry(() => import('./pages/Login/VerifyEmailPage'));
+const OAuthCallbackPage = lazyRetry(() => import('./pages/Login/OAuthCallbackPage'));
+const NativeReturnPage = lazyRetry(() => import('./pages/Login/NativeReturnPage'));
 // 상황판 «시험 계정으로 열기» 착지 — 개발 호스트에서만 동작(그 밖은 / 로). 서버 라우트도 운영엔 없다.
-const DevLoginPage = lazy(() => import('./pages/Login/DevLoginPage'));
-const DownloadAppPage = lazy(() => import('./pages/DownloadApp/DownloadAppPage'));
-const OauthConnectConfirmPage = lazy(() => import('./pages/Login/OauthConnectConfirmPage'));
-const QNotePage = lazy(() => import('./pages/QNote/QNotePage'));
+const DevLoginPage = lazyRetry(() => import('./pages/Login/DevLoginPage'));
+const DownloadAppPage = lazyRetry(() => import('./pages/DownloadApp/DownloadAppPage'));
+const OauthConnectConfirmPage = lazyRetry(() => import('./pages/Login/OauthConnectConfirmPage'));
+const QNotePage = lazyRetry(() => import('./pages/QNote/QNotePage'));
 // 사이클 N+17 hotfix — 메모 분리 창 전용 minimal page (MainLayout 우회)
-const MemoStandalonePage = lazy(() => import('./pages/QNote/MemoStandalonePage'));
-const NoteCaptureStandalonePage = lazy(() => import('./pages/QNote/NoteCaptureStandalonePage'));
-const HelpStandalonePage = lazy(() => import('./pages/Help/HelpStandalonePage'));
+const MemoStandalonePage = lazyRetry(() => import('./pages/QNote/MemoStandalonePage'));
+const NoteCaptureStandalonePage = lazyRetry(() => import('./pages/QNote/NoteCaptureStandalonePage'));
+const HelpStandalonePage = lazyRetry(() => import('./pages/Help/HelpStandalonePage'));
 // 위키를 감쌀 랜딩 GNB/푸터 (WikiShell). 라우트가 Suspense 안이라 lazy 안전.
-const LandingLayout = lazy(() => import('./components/Landing/LandingLayout'));
-const WikiPage = lazy(() => import('./pages/Wiki/WikiPage'));
-const WikiArticlePage = lazy(() => import('./pages/Wiki/WikiArticlePage'));
-const ProfilePage = lazy(() => import('./pages/Profile/ProfilePage'));
-const ProfileIntegrationsPage = lazy(() => import('./pages/Profile/ProfileIntegrationsPage'));
-const MyWorkSettingsPage = lazy(() => import('./pages/Profile/MyWorkSettingsPage'));
-const WorkspaceSettingsPage = lazy(() => import('./pages/Settings/WorkspaceSettingsPage'));
-const QTalkPage = lazy(() => import('./pages/QTalk/QTalkPage'));
-const QTalkStandalonePage = lazy(() => import('./pages/QTalk/QTalkStandalonePage'));
-const QTaskStandalonePage = lazy(() => import('./pages/QTask/QTaskStandalonePage'));
-const MailStandalonePage = lazy(() => import('./pages/QMail/MailStandalonePage'));
-const DocStandalonePage = lazy(() => import('./pages/QDocs/DocStandalonePage'));
-const PersonalVaultPage = lazy(() => import('./pages/PersonalVault/PersonalVaultPage'));
-const MyFeedbackPage = lazy(() => import('./pages/MyFeedback/MyFeedbackPage'));
-const QTaskPage = lazy(() => import('./pages/QTask/QTaskPage'));
-const QProjectPage = lazy(() => import('./pages/QProject/QProjectPage'));
-const QProjectDetailPage = lazy(() => import('./pages/QProject/QProjectDetailPage'));
-const OrgPage = lazy(() => import('./pages/Settings/OrgPage'));
-const LegacyClientsRedirect = lazy(() => import('./components/Clients/LegacyClientsRedirect'));
-const InvitePage = lazy(() => import('./pages/Invite/InvitePage'));
-const WelcomePage = lazy(() => import('./pages/Welcome/WelcomePage'));
-const AgentConsentPage = lazy(() => import('./pages/Connect/AgentConsentPage'));
-const QCalendarPage = lazy(() => import('./pages/QCalendar/QCalendarPage'));
-const QDocsPage = lazy(() => import('./pages/QDocs/QDocsPage'));
-const BriefViewerPage = lazy(() => import('./pages/QDocs/BriefViewerPage'));
-const ReceivedSignaturesPage = lazy(() => import('./pages/Signatures/ReceivedSignaturesPage'));
-const AccessRequestsPage = lazy(() => import('./pages/AccessRequests/AccessRequestsPage'));
-const PublicDocPage = lazy(() => import('./pages/QDocs/PublicDocPage'));
-const PublicPostPage = lazy(() => import('./pages/QDocs/PublicPostPage'));
-const PublicTaskPage = lazy(() => import('./pages/Public/PublicTaskPage'));
+const LandingLayout = lazyRetry(() => import('./components/Landing/LandingLayout'));
+const WikiPage = lazyRetry(() => import('./pages/Wiki/WikiPage'));
+const WikiArticlePage = lazyRetry(() => import('./pages/Wiki/WikiArticlePage'));
+const ProfilePage = lazyRetry(() => import('./pages/Profile/ProfilePage'));
+const ProfileIntegrationsPage = lazyRetry(() => import('./pages/Profile/ProfileIntegrationsPage'));
+const MyWorkSettingsPage = lazyRetry(() => import('./pages/Profile/MyWorkSettingsPage'));
+const WorkspaceSettingsPage = lazyRetry(() => import('./pages/Settings/WorkspaceSettingsPage'));
+const QTalkPage = lazyRetry(() => import('./pages/QTalk/QTalkPage'));
+const QTalkStandalonePage = lazyRetry(() => import('./pages/QTalk/QTalkStandalonePage'));
+const QTaskStandalonePage = lazyRetry(() => import('./pages/QTask/QTaskStandalonePage'));
+const MailStandalonePage = lazyRetry(() => import('./pages/QMail/MailStandalonePage'));
+const DocStandalonePage = lazyRetry(() => import('./pages/QDocs/DocStandalonePage'));
+const PersonalVaultPage = lazyRetry(() => import('./pages/PersonalVault/PersonalVaultPage'));
+const MyFeedbackPage = lazyRetry(() => import('./pages/MyFeedback/MyFeedbackPage'));
+const QTaskPage = lazyRetry(() => import('./pages/QTask/QTaskPage'));
+const QProjectPage = lazyRetry(() => import('./pages/QProject/QProjectPage'));
+const QProjectDetailPage = lazyRetry(() => import('./pages/QProject/QProjectDetailPage'));
+const OrgPage = lazyRetry(() => import('./pages/Settings/OrgPage'));
+const LegacyClientsRedirect = lazyRetry(() => import('./components/Clients/LegacyClientsRedirect'));
+const InvitePage = lazyRetry(() => import('./pages/Invite/InvitePage'));
+const WelcomePage = lazyRetry(() => import('./pages/Welcome/WelcomePage'));
+const AgentConsentPage = lazyRetry(() => import('./pages/Connect/AgentConsentPage'));
+const QCalendarPage = lazyRetry(() => import('./pages/QCalendar/QCalendarPage'));
+const QDocsPage = lazyRetry(() => import('./pages/QDocs/QDocsPage'));
+const BriefViewerPage = lazyRetry(() => import('./pages/QDocs/BriefViewerPage'));
+const ReceivedSignaturesPage = lazyRetry(() => import('./pages/Signatures/ReceivedSignaturesPage'));
+const AccessRequestsPage = lazyRetry(() => import('./pages/AccessRequests/AccessRequestsPage'));
+const PublicDocPage = lazyRetry(() => import('./pages/QDocs/PublicDocPage'));
+const PublicPostPage = lazyRetry(() => import('./pages/QDocs/PublicPostPage'));
+const PublicTaskPage = lazyRetry(() => import('./pages/Public/PublicTaskPage'));
 // #259 무로그인 게스트 링크 — 고객이 카톡·메일로 받은 링크로 들어오는 자리.
-const GuestConversationPage = lazy(() => import('./pages/Guest/GuestConversationPage'));
-const PublicFilePage = lazy(() => import('./pages/Public/PublicFilePage'));
-const PublicFolderPage = lazy(() => import('./pages/Public/PublicFolderPage'));   // 폴더 공유 링크(#469)
-const PublicKbDocumentPage = lazy(() => import('./pages/Public/PublicKbDocumentPage'));
-const PublicKbBundlePage = lazy(() => import('./pages/Public/PublicKbBundlePage'));
-const PublicCalendarEventPage = lazy(() => import('./pages/Public/PublicCalendarEventPage'));
-const PublicSurveyPage = lazy(() => import('./pages/Public/PublicSurveyPage'));   // #460 설문 응답 (무로그인)
-const PublicCardPage = lazy(() => import('./pages/Public/PublicCardPage'));
+const GuestConversationPage = lazyRetry(() => import('./pages/Guest/GuestConversationPage'));
+const PublicFilePage = lazyRetry(() => import('./pages/Public/PublicFilePage'));
+const PublicFolderPage = lazyRetry(() => import('./pages/Public/PublicFolderPage'));   // 폴더 공유 링크(#469)
+const PublicKbDocumentPage = lazyRetry(() => import('./pages/Public/PublicKbDocumentPage'));
+const PublicKbBundlePage = lazyRetry(() => import('./pages/Public/PublicKbBundlePage'));
+const PublicCalendarEventPage = lazyRetry(() => import('./pages/Public/PublicCalendarEventPage'));
+const PublicSurveyPage = lazyRetry(() => import('./pages/Public/PublicSurveyPage'));   // #460 설문 응답 (무로그인)
+const PublicCardPage = lazyRetry(() => import('./pages/Public/PublicCardPage'));
 // 공개 회사 페이지 /w/:slug · 회사 찾기 /directory (2026-11-20 · docs/WORKSPACE_PUBLIC_PAGE_DESIGN.md P3)
-const PublicWorkspacePage = lazy(() => import('./pages/Public/PublicWorkspacePage'));
-const LandingDirectory = lazy(() => import('./pages/Landing/DirectoryPage'));
-const AdminPublicPagesPage = lazy(() => import('./pages/Admin/AdminPublicPagesPage'));   // 내 명함 공개 페이지 (무로그인, 2026-10-17)
-const MyCardsPage = lazy(() => import('./pages/MyCards/MyCardsPage'));   // 내 명함·받은 명함 (2026-10-17)
-const PublicSignPage = lazy(() => import('./pages/QDocs/PublicSignPage'));
-const PublicInvoicePage = lazy(() => import('./pages/QBill/PublicInvoicePage'));
-const PublicQNoteSessionPage = lazy(() => import('./pages/QNote/PublicQNoteSessionPage'));
-const PublicReportPage = lazy(() => import('./pages/Public/PublicReportPage'));
-const QFilePage = lazy(() => import('./pages/QFile/QFilePage'));
-const AdminDashboardPage = lazy(() => import('./pages/Admin/AdminDashboardPage'));
-const AdminBusinessesPage = lazy(() => import('./pages/Admin/AdminBusinessesPage'));
-const AdminFeedbackPage = lazy(() => import('./pages/Admin/AdminFeedbackPage'));
-const DevStatusPage = lazy(() => import('./pages/Admin/DevStatusPage'));
-const AdminLandingVisitsPage = lazy(() => import('./pages/Admin/AdminLandingVisitsPage'));
-const AdminSocialPage = lazy(() => import('./pages/Admin/AdminSocialPage'));
-const AdminCueQuestionsPage = lazy(() => import('./pages/Admin/AdminCueQuestionsPage'));
-const AdminWikiPage = lazy(() => import('./pages/Admin/AdminWikiPage'));
-const AdminEmailLogsPage = lazy(() => import('./pages/Admin/AdminEmailLogsPage'));
-const AdminPushLogsPage = lazy(() => import('./pages/Admin/AdminPushLogsPage'));
-const AdminPlatformSettingsPage = lazy(() => import('./pages/Admin/AdminPlatformSettingsPage'));
-const AdminSubscriptionsPage = lazy(() => import('./pages/Admin/AdminSubscriptionsPage'));
-const AdminPaymentsPage = lazy(() => import('./pages/Admin/AdminPaymentsPage'));
-const AdminInboxPage = lazy(() => import('./pages/Admin/AdminInboxPage'));
-const AdminSupportPage = lazy(() => import('./pages/Admin/AdminSupportPage'));
-const AdminFollowupPage = lazy(() => import('./pages/Admin/AdminFollowupPage'));
-const AdminBillingSettingsPage = lazy(() => import('./pages/Admin/AdminBillingSettingsPage'));
-const AdminInquiriesPage = lazy(() => import('./pages/Admin/AdminInquiriesPage'));
-const AdminNotificationsPage = lazy(() => import('./pages/Admin/AdminNotificationsPage'));
-const AdminAuditLogsPage = lazy(() => import('./pages/Admin/AdminAuditLogsPage'));
-const AdminUsersPage = lazy(() => import('./pages/Admin/AdminUsersPage'));
-const ShareReceivePage = lazy(() => import('./pages/ShareReceive/ShareReceivePage'));
-const InsightsPage = lazy(() => import('./pages/Insights/InsightsPage'));
-const PrivacyPolicy = lazy(() => import('./pages/Legal/PrivacyPolicy'));
-const AccountDeletion = lazy(() => import('./pages/Legal/AccountDeletion'));
-const TermsOfService = lazy(() => import('./pages/Legal/TermsOfService'));
+const PublicWorkspacePage = lazyRetry(() => import('./pages/Public/PublicWorkspacePage'));
+const LandingDirectory = lazyRetry(() => import('./pages/Landing/DirectoryPage'));
+const AdminPublicPagesPage = lazyRetry(() => import('./pages/Admin/AdminPublicPagesPage'));   // 내 명함 공개 페이지 (무로그인, 2026-10-17)
+const MyCardsPage = lazyRetry(() => import('./pages/MyCards/MyCardsPage'));   // 내 명함·받은 명함 (2026-10-17)
+const PublicSignPage = lazyRetry(() => import('./pages/QDocs/PublicSignPage'));
+const PublicInvoicePage = lazyRetry(() => import('./pages/QBill/PublicInvoicePage'));
+const PublicQNoteSessionPage = lazyRetry(() => import('./pages/QNote/PublicQNoteSessionPage'));
+const PublicReportPage = lazyRetry(() => import('./pages/Public/PublicReportPage'));
+const QFilePage = lazyRetry(() => import('./pages/QFile/QFilePage'));
+const AdminDashboardPage = lazyRetry(() => import('./pages/Admin/AdminDashboardPage'));
+const AdminBusinessesPage = lazyRetry(() => import('./pages/Admin/AdminBusinessesPage'));
+const AdminFeedbackPage = lazyRetry(() => import('./pages/Admin/AdminFeedbackPage'));
+const DevStatusPage = lazyRetry(() => import('./pages/Admin/DevStatusPage'));
+const AdminLandingVisitsPage = lazyRetry(() => import('./pages/Admin/AdminLandingVisitsPage'));
+const AdminSocialPage = lazyRetry(() => import('./pages/Admin/AdminSocialPage'));
+const AdminCueQuestionsPage = lazyRetry(() => import('./pages/Admin/AdminCueQuestionsPage'));
+const AdminWikiPage = lazyRetry(() => import('./pages/Admin/AdminWikiPage'));
+const AdminEmailLogsPage = lazyRetry(() => import('./pages/Admin/AdminEmailLogsPage'));
+const AdminPushLogsPage = lazyRetry(() => import('./pages/Admin/AdminPushLogsPage'));
+const AdminPlatformSettingsPage = lazyRetry(() => import('./pages/Admin/AdminPlatformSettingsPage'));
+const AdminSubscriptionsPage = lazyRetry(() => import('./pages/Admin/AdminSubscriptionsPage'));
+const AdminPaymentsPage = lazyRetry(() => import('./pages/Admin/AdminPaymentsPage'));
+const AdminInboxPage = lazyRetry(() => import('./pages/Admin/AdminInboxPage'));
+const AdminSupportPage = lazyRetry(() => import('./pages/Admin/AdminSupportPage'));
+const AdminFollowupPage = lazyRetry(() => import('./pages/Admin/AdminFollowupPage'));
+const AdminBillingSettingsPage = lazyRetry(() => import('./pages/Admin/AdminBillingSettingsPage'));
+const AdminInquiriesPage = lazyRetry(() => import('./pages/Admin/AdminInquiriesPage'));
+const AdminNotificationsPage = lazyRetry(() => import('./pages/Admin/AdminNotificationsPage'));
+const AdminAuditLogsPage = lazyRetry(() => import('./pages/Admin/AdminAuditLogsPage'));
+const AdminUsersPage = lazyRetry(() => import('./pages/Admin/AdminUsersPage'));
+const ShareReceivePage = lazyRetry(() => import('./pages/ShareReceive/ShareReceivePage'));
+const InsightsPage = lazyRetry(() => import('./pages/Insights/InsightsPage'));
+const PrivacyPolicy = lazyRetry(() => import('./pages/Legal/PrivacyPolicy'));
+const AccountDeletion = lazyRetry(() => import('./pages/Legal/AccountDeletion'));
+const TermsOfService = lazyRetry(() => import('./pages/Legal/TermsOfService'));
 // N+75-D Q mail M2 — 인박스 read-only (옛 ComingSoonPage 자리 대체)
-const MailPage = lazy(() => import('./pages/QMail/MailPage'));
+const MailPage = lazyRetry(() => import('./pages/QMail/MailPage'));
 // Q sale — 영업 뷰(같은 clients). docs/Q_SALE_DESIGN.md
-const SalePage = lazy(() => import('./pages/QSale/SalePage'));
-const SaleDetailPage = lazy(() => import('./pages/QSale/SaleDetailPage'));
+const SalePage = lazyRetry(() => import('./pages/QSale/SalePage'));
+const SaleDetailPage = lazyRetry(() => import('./pages/QSale/SaleDetailPage'));
 // Landing — 비로그인 외부 트래픽이 보는 영역 (HomePage 는 RootRoute 에서 직접 import)
-const LandingFeatures = lazy(() => import('./pages/Landing/FeaturesPage'));
-const LandingPricing = lazy(() => import('./pages/Landing/PricingPage'));
-const LandingDetails = lazy(() => import('./pages/Landing/DetailsPage'));
-const LandingSecurity = lazy(() => import('./pages/Landing/SecurityPage'));
-const LandingStart = lazy(() => import('./pages/Landing/StartPage'));
-const EnglishRoute = lazy(() => import('./components/Landing/EnglishRoute'));
-const LandingService = lazy(() => import('./pages/Landing/ServicePage'));
-const LandingDiagnosis = lazy(() => import('./pages/Landing/DiagnosisPage'));
-const LandingAbout = lazy(() => import('./pages/Landing/AboutPage'));
-const LandingContact = lazy(() => import('./pages/Landing/ContactPage'));
-const LandingBlog = lazy(() => import('./pages/Landing/BlogPage'));
-const LandingBlogPost = lazy(() => import('./pages/Landing/BlogPostPage'));
-const RootRoute = lazy(() => import('./pages/Landing/RootRoute'));
-const DashboardPage = lazy(() => import('./pages/Dashboard/DashboardPage'));
+const LandingFeatures = lazyRetry(() => import('./pages/Landing/FeaturesPage'));
+const LandingPricing = lazyRetry(() => import('./pages/Landing/PricingPage'));
+const LandingDetails = lazyRetry(() => import('./pages/Landing/DetailsPage'));
+const LandingSecurity = lazyRetry(() => import('./pages/Landing/SecurityPage'));
+const LandingStart = lazyRetry(() => import('./pages/Landing/StartPage'));
+const EnglishRoute = lazyRetry(() => import('./components/Landing/EnglishRoute'));
+const LandingService = lazyRetry(() => import('./pages/Landing/ServicePage'));
+const LandingDiagnosis = lazyRetry(() => import('./pages/Landing/DiagnosisPage'));
+const LandingAbout = lazyRetry(() => import('./pages/Landing/AboutPage'));
+const LandingContact = lazyRetry(() => import('./pages/Landing/ContactPage'));
+const LandingBlog = lazyRetry(() => import('./pages/Landing/BlogPage'));
+const LandingBlogPost = lazyRetry(() => import('./pages/Landing/BlogPostPage'));
+const RootRoute = lazyRetry(() => import('./pages/Landing/RootRoute'));
+const DashboardPage = lazyRetry(() => import('./pages/Dashboard/DashboardPage'));
 // P3 — 로그인 고객 홈(창구의 app 모드). 고객이 아니면 페이지가 /dashboard 로 보낸다.
-const ClientHomePage = lazy(() => import('./pages/ClientHome/ClientHomePage'));
-const TodoPage = lazy(() => import('./pages/Todo/TodoPage'));
-const AttendancePage = lazy(() => import('./pages/Attendance/AttendancePage'));
-const PayrollPage = lazy(() => import('./pages/Payroll/PayrollPage'));
-const PayrollRunPage = lazy(() => import('./pages/Payroll/PayrollRunPage'));
-const MyPayslipsPage = lazy(() => import('./pages/Payroll/MyPayslipsPage'));
-const NotificationsPage = lazy(() => import('./pages/Notifications/NotificationsPage'));
-const WhatsNewPage = lazy(() => import('./pages/WhatsNew/WhatsNewPage'));
-const QBillPage = lazy(() => import('./pages/QBill/QBillPage'));
-const KnowledgePage = lazy(() => import('./pages/Knowledge/KnowledgePage'));
+const ClientHomePage = lazyRetry(() => import('./pages/ClientHome/ClientHomePage'));
+const TodoPage = lazyRetry(() => import('./pages/Todo/TodoPage'));
+const AttendancePage = lazyRetry(() => import('./pages/Attendance/AttendancePage'));
+const PayrollPage = lazyRetry(() => import('./pages/Payroll/PayrollPage'));
+const PayrollRunPage = lazyRetry(() => import('./pages/Payroll/PayrollRunPage'));
+const MyPayslipsPage = lazyRetry(() => import('./pages/Payroll/MyPayslipsPage'));
+const NotificationsPage = lazyRetry(() => import('./pages/Notifications/NotificationsPage'));
+const WhatsNewPage = lazyRetry(() => import('./pages/WhatsNew/WhatsNewPage'));
+const QBillPage = lazyRetry(() => import('./pages/QBill/QBillPage'));
+const KnowledgePage = lazyRetry(() => import('./pages/Knowledge/KnowledgePage'));
 // ── 이름 대응 (2026-09-01 정리) ──────────────────────────────────────────
 //   제품에 **'Q record' 라는 메뉴는 없다.** 예전에 잠깐 있었고 지금은 없다.
 //   · Q knowledge → **Q info** 로 이름이 바뀌었다 (kb_documents). 경로 /knowledge → /info.
@@ -190,7 +191,7 @@ const KnowledgePage = lazy(() => import('./pages/Knowledge/KnowledgePage'));
 //   ★ 그래서 코드에서 'record' 를 보면 그것은 **Q docs 의 표**다. Q info 가 아니다.
 //     이 대응을 적어두지 않아 실제로 오독이 발생했다 (#360 분석 중).
 // /records → /docs redirect. 이전 record id 직접 진입은 연결된 post 로 (RecordToDocRedirect).
-const RecordToDocRedirect = lazy(() => import('./pages/Records/RecordToDocRedirect'));
+const RecordToDocRedirect = lazyRetry(() => import('./pages/Records/RecordToDocRedirect'));
 import './App.css';
 
 // 페이지 chunk 로딩 중 표시 — 빠르고 가벼운 fallback (CLS 방지 위해 viewport 채움)

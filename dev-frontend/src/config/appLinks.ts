@@ -6,6 +6,7 @@
 // 상태 (2026-09-03)
 //   iOS  — TestFlight 베타 승인 완료. 정식 App Store 는 심사 전이라 null.
 //   안드로이드 — Play Console 등록 진행 중. 공개되면 PLAY_URL 을 채운다.
+import { isIOSDevice } from '../utils/device';
 
 /** iOS 베타(TestFlight). 누구나 링크로 참여할 수 있는 공개 테스터 링크. */
 export const TESTFLIGHT_URL = 'https://testflight.apple.com/join/18aF7Ze5';
@@ -20,7 +21,7 @@ export const PLAY_URL: string | null = null;
 export function nativeAppLink(): { url: string; beta: boolean } | null {
   if (typeof navigator === 'undefined') return null;
   const ua = navigator.userAgent;
-  if (/iPad|iPhone|iPod/.test(ua)) {
+  if (isIOSDevice()) {   // 아이패드 데스크탑 모드(UA 가 맥)도 App Store 로 (utils/device)
     if (APP_STORE_URL) return { url: APP_STORE_URL, beta: false };
     return { url: TESTFLIGHT_URL, beta: true };
   }

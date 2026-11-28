@@ -11,6 +11,7 @@ import { isNativeApp, isDesktopApp } from '../../services/native';
 import { track } from '../../services/marketingTags';
 import LandingLayout from '../../components/Landing/LandingLayout';
 import AppQrCode, { appDownloadUrl } from '../../components/Common/AppQrCode';
+import { isIOSDevice } from '../../utils/device';
 
 type Platform = 'ios' | 'android' | 'desktop';
 
@@ -23,7 +24,7 @@ function viaTestFlight(url: string | null): boolean {
 function detectPlatform(): Platform {
   if (typeof navigator === 'undefined') return 'desktop';
   const ua = navigator.userAgent || '';
-  if (/iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) return 'ios';
+  if (isIOSDevice()) return 'ios';
   if (/Android/.test(ua)) return 'android';
   return 'desktop';
 }

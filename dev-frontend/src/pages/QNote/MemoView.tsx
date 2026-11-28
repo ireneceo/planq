@@ -10,7 +10,7 @@
 //  - popup: 다른 페이지 작업 중 빠른 캡처. 작은 floating window.
 //  - MemoView: Q Note 페이지 안 메모 전용 작업. 넓은 영역 풀모드 편집.
 //  - 양쪽 같은 sessions.body 컬럼 (JSON.stringify(doc)) 사용 → 즉시 동기화.
-import React, { useState, useEffect, useRef, useCallback, Suspense, lazy } from 'react';
+import React, { useState, useEffect, useRef, useCallback, Suspense } from 'react';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
@@ -32,8 +32,9 @@ import SessionTaxonomyBar from '../../components/QNote/SessionTaxonomyBar';
 import QNoteShareModal from '../../components/QNote/QNoteShareModal';
 import { isEnterAction } from '../../utils/imeKey';
 import { useLeaveSave } from '../../hooks/useLeaveSave';
+import { lazyRetry } from '../../utils/lazyWithRetry';
 
-const PostEditor = lazy(() => import('../../components/Docs/PostEditor'));
+const PostEditor = lazyRetry(() => import('../../components/Docs/PostEditor'));
 
 interface Props {
   session: QNoteSession | null;

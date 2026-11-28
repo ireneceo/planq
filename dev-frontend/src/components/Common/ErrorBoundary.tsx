@@ -2,6 +2,7 @@ import React from 'react';
 import styled from 'styled-components';
 import i18n from '../../i18n';
 import { getCrashTrail } from '../../utils/crashTrail';
+import { isChunkLoadError } from '../../utils/lazyWithRetry';
 
 interface Props {
   children: React.ReactNode;
@@ -18,12 +19,7 @@ interface State {
   reportId: number | null;
 }
 
-const isChunkLoadError = (error: Error | null | undefined): boolean => {
-  if (!error) return false;
-  if (error.name === 'ChunkLoadError') return true;
-  const msg = String(error.message || '');
-  return /Failed to fetch dynamically imported module|Loading chunk \d+ failed|Importing a module script failed/i.test(msg);
-};
+// 화면 조각 실패 술어는 lazyRetry 와 한 벌(utils/lazyWithRetry).
 
 class ErrorBoundary extends React.Component<Props, State> {
   state: State = { error: null, resetKey: 0, silentReload: false, report: 'idle', reportText: '', reportId: null };
@@ -106,6 +102,37 @@ class ErrorBoundary extends React.Component<Props, State> {
     console.error('[ErrorBoundary]', error, info.componentStack);
   }
 
+  // ★ 조각 실패 화면(연결 안내)에 서 있는 동안 연결이 돌아오면 저절로 다시 불러온다 (2026-11-28, 운영 피드백 #474).
+  //   60초 가드에 막혀 이 화면에 왔다는 것은 «새로고침 직후 또 끊김» 이다 — 사용자가 버튼을 찾기 전에 돌아온 연결을 쓴다.
+  //   한 번만(onlineReloaded) — 연결이 깜빡이며 online 이 연달아 와도 새로고침 고리가 되지 않게.
+  private onlineReloaded = false;
+  private onOnline = () => {
+    const err = this.state.error;
+    if (!err || !isChunkLoadError(err) || this.state.silentReload || this.onlineReloaded) return;
+    this.onlineReloaded = true;
+    this.reset();
+  };
+  // 앱(WKWebView)은 연결이 잠깐 끊겼다 돌아와도 online 이 안 오는 일이 많다 — 연결 안내 화면에서 10초 뒤 **한 번** 저절로 다시 불러온다.
+  //   5분에 한 번만(sessionStorage) — 조각이 정말 없을 때 10초마다 도는 새로고침 고리가 되지 않게.
+  private autoTimer: number | null = null;
+  componentDidMount() { window.addEventListener('online', this.onOnline); }
+  componentDidUpdate() {
+    const err = this.state.error;
+    if (this.autoTimer != null || !err || !isChunkLoadError(err) || this.state.silentReload) return;
+    try {
+      const KEY = 'pq_chunk_auto_at';
+      if (Date.now() - Number(sessionStorage.getItem(KEY) || '0') < 5 * 60_000) return;
+      this.autoTimer = window.setTimeout(() => {
+        try { sessionStorage.setItem(KEY, String(Date.now())); } catch { /* silent */ }
+        this.onOnline();
+      }, 10_000);
+    } catch { /* sessionStorage 차단 — 버튼으로 */ }
+  }
+  componentWillUnmount() {
+    window.removeEventListener('online', this.onOnline);
+    if (this.autoTimer != null) window.clearTimeout(this.autoTimer);
+  }
+
   // resetKey 증가로 하위 트리 실제 remount — state 만 null 로 되돌리면 데이터 fetch 가 재발동 안 함.
   // chunk error 였으면 명시적 reload — 사용자가 "다시 시도" 누른 건 60초 가드 무관하게 통과시킨다.
   // 박제: 알림 클릭 → 옛 청크 hash 404 → reset 만 하면 같은 chunk 다시 fetch → 같은 에러 무한 반복.
@@ -183,6 +210,9 @@ class ErrorBoundary extends React.Component<Props, State> {
 
     // i18n 자체가 깨져 이 경계가 촉발되는 시나리오도 있으므로 하드코딩 ko/en 병기.
     const lang = (typeof navigator !== 'undefined' && navigator.language?.startsWith('en')) ? 'en' : 'ko';
+    // ★ 화면 조각을 못 받은 것(연결이 잠깐 끊김 · 운영 #474)은 «고장» 이 아니다 — 일반 오류 문구로 보여 주면
+    //   사용자는 앱이 망가졌다고 읽고 신고한다. 연결 문구로 따로 말하고, 연결이 돌아오면 저절로 다시 불러온다(onOnline).
+    const chunk = isChunkLoadError(error);
     const L = lang === 'en' ? {
       title: 'Something went wrong',
       desc: 'An unexpected error occurred while rendering this page.',
@@ -199,11 +229,14 @@ class ErrorBoundary extends React.Component<Props, State> {
     const { report, reportText, reportId } = this.state;
     // 신고 칸 문구 — 여기까지 왔다면 화면은 그려지고 있다. 번역이 안 되면 키 대신 기본값이 나온다.
     const R = (k: string, d: string, o?: Record<string, unknown>) => i18n.t(`common:crashReport.${k}`, { defaultValue: d, ...(o || {}) }) as string;
+    // 조각 실패(연결) 문구 — 번역이 안 되면 영어 기본값. 위 L 은 i18n 이 깨진 경우를 위한 일반 문구다.
+    const title = chunk ? R('chunkTitle', 'Could not load this screen') : L.title;
+    const desc = chunk ? R('chunkDesc', 'The connection dropped while loading. Check your connection and try again — it will reload by itself when the connection is back.') : L.desc;
 
     return (
-      <Wrap role="alert">
-        <Title>{L.title}</Title>
-        <Desc>{L.desc}</Desc>
+      <Wrap role="alert" data-testid={chunk ? 'crash-chunk' : 'crash-generic'}>
+        <Title>{title}</Title>
+        <Desc>{desc}</Desc>
         <Detail>{error.message}</Detail>
         <Row>
           <PrimaryBtn onClick={this.reset}>{L.retry}</PrimaryBtn>

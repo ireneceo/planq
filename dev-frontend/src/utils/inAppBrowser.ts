@@ -7,6 +7,7 @@
 //   카카오톡   → kakaotalk://web/openExternal (카카오가 공식으로 여는 바깥 브라우저)
 //   안드로이드 → intent:// 로 크롬(없으면 기본 브라우저 — browser_fallback_url)
 //   아이폰 기타 앱 → 자동으로 나갈 길이 없다. 주소 복사 + «사파리로 열기» 안내만.
+import { isIPadOS } from './device';
 export type InAppKind = 'kakao' | 'android' | 'ios' | null;
 
 const IN_APP_UA = /NAVER\(inapp|Instagram|FBAN|FBAV|FB_IAB|FBIOS|Line\/|DaumApps|everytimeApp|BAND\/|Snapchat|Twitter|TikTok|musical_ly|; wv\)/i;
@@ -17,6 +18,8 @@ export function detectInAppBrowser(ua: string = typeof navigator !== 'undefined'
   if (!IN_APP_UA.test(ua)) return null;
   if (/Android/i.test(ua)) return 'android';
   if (/iPhone|iPad|iPod/i.test(ua)) return 'ios';
+  // 아이패드 데스크탑 모드(UA 가 맥) — 지금 기기 UA 를 볼 때만 터치로 가른다(인자로 받은 남의 UA 에는 기기 정보가 없다)
+  if (typeof navigator !== 'undefined' && ua === navigator.userAgent && isIPadOS()) return 'ios';
   return null;
 }
 

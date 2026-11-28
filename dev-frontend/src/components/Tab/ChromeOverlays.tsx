@@ -3,25 +3,26 @@
 // shell(App.tsx)이 렌더하던 오버레이를 tree-swap TabAppShell 에서도 렌더(기능 패리티). 전부 RR 탈피됨.
 // TabMirror 제외(트리 스왑은 미러 아님). 조건부/idle mount 라 fallback={null} 안전.
 // ★ WorkspaceSyncGuard 는 여기·ShellApp 어느 쪽에도 두지 않는다 — App 루트(ModeGate 옆)에 한 번. 두 벌이면 한쪽이 빠진다.
-import { Suspense, lazy } from 'react';
+import { Suspense } from 'react';
 import NativeBridge from '../NativeBridge';
 import DesktopBridge from '../DesktopBridge';
 import { isNativeApp, isDesktopApp } from '../../services/native';
+import { lazyRetry } from '../../utils/lazyWithRetry';
 
-const CueHelpDrawer = lazy(() => import('../Common/CueHelpDrawer'));
-const MemoFab = lazy(() => import('../QNote/MemoFab'));
-const RightDock = lazy(() => import('../Common/RightDock'));
-const NotificationToaster = lazy(() => import('../Common/NotificationToaster'));
-const PwaInstallBanner = lazy(() => import('../Common/PwaInstallBanner'));
-const OpenInAppBanner = lazy(() => import('../Common/OpenInAppBanner'));
-const DesktopHandoffBand = lazy(() => import('../Common/DesktopHandoffBand'));
-const BuildVersionGuard = lazy(() => import('../Common/BuildVersionGuard'));
-const LimitReachedDialog = lazy(() => import('../Common/LimitReachedDialog'));
-const TermsReacceptModal = lazy(() => import('../Common/TermsReacceptModal'));
-const ImpersonateBanner = lazy(() => import('../Common/ImpersonateBanner'));
+const CueHelpDrawer = lazyRetry(() => import('../Common/CueHelpDrawer'));
+const MemoFab = lazyRetry(() => import('../QNote/MemoFab'));
+const RightDock = lazyRetry(() => import('../Common/RightDock'));
+const NotificationToaster = lazyRetry(() => import('../Common/NotificationToaster'));
+const PwaInstallBanner = lazyRetry(() => import('../Common/PwaInstallBanner'));
+const OpenInAppBanner = lazyRetry(() => import('../Common/OpenInAppBanner'));
+const DesktopHandoffBand = lazyRetry(() => import('../Common/DesktopHandoffBand'));
+const BuildVersionGuard = lazyRetry(() => import('../Common/BuildVersionGuard'));
+const LimitReachedDialog = lazyRetry(() => import('../Common/LimitReachedDialog'));
+const TermsReacceptModal = lazyRetry(() => import('../Common/TermsReacceptModal'));
+const ImpersonateBanner = lazyRetry(() => import('../Common/ImpersonateBanner'));
 // #258 — 팝아웃/PiP 요청 수신자. 트리 스왑이 데스크탑 기본 경로라 여기 없으면 실사용자에게 수신자가 0 이다.
 //   router-less zone 이므로 useNavigate 대신 tabStore 를 쓰는 chrome 변종을 마운트한다.
-const PopoutBridgeChrome = lazy(() => import('../Common/PopoutBridge').then((m) => ({ default: m.PopoutBridgeChrome })));
+const PopoutBridgeChrome = lazyRetry(() => import('../Common/PopoutBridge').then((m) => ({ default: m.PopoutBridgeChrome })));
 
 export default function ChromeOverlays() {
   return (

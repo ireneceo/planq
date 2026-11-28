@@ -2,6 +2,7 @@
 import { canManageProjectMembers } from '../../utils/projectMemberPerm';
 import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import HistoryNote, { type HistoryNoteFields } from '../../components/Common/HistoryNote';
+import { lazyRetry } from '../../utils/lazyWithRetry';
 // 연결 입력 문구는 한 곳에서 온다 (화면마다 적으면 갈라진다)
 import { CONNECT_PROMPT } from '../../components/Common/connectPrompts';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
@@ -27,20 +28,20 @@ import ProjectCanvas from './canvas/ProjectCanvas'; // 기본 탭 — 즉시 로
 import ProjectShareLinkButton from './ProjectShareLinkButton';
 // 노트 탭 = **Q Note 본체**(문서 탭이 PostsPage 를 그대로 쓰는 것과 같은 방식, 2026-09-13).
 //   목록만 베껴 그리면 프로젝트 안에서 회의록을 만들지도 고치지도 못한다.
-const QNotePage = React.lazy(() => import('../QNote/QNotePage'));
+const QNotePage = lazyRetry(() => import('../QNote/QNotePage'));
 // 일정 탭 = Q calendar 본체를 프로젝트 scope 로(#461).
-const QCalendarPage = React.lazy(() => import('../QCalendar/QCalendarPage'));
+const QCalendarPage = lazyRetry(() => import('../QCalendar/QCalendarPage'));
 // 나머지 탭은 지연 로드(lazy) — 프로젝트 열 때 모든 탭 코드(+무거운 에디터 tiptap)를 한꺼번에
 // 받던 것을 탭 클릭 시점 로드로 분리. 초기 페이지 로드 대폭 경량화.
-const TasksTab = React.lazy(() => import('./TasksTab'));
-const DocsTab = React.lazy(() => import('./DocsTab'));
+const TasksTab = lazyRetry(() => import('./TasksTab'));
+const DocsTab = lazyRetry(() => import('./DocsTab'));
 // #96 — 프로젝트 '문서' 탭은 Q docs PostsPage 를 project scope 로 재사용 (문서·표·첨부 전 기능 동일).
-const PostsPage = React.lazy(() => import('../../components/Docs/PostsPage'));
-const TransactionsTab = React.lazy(() => import('./TransactionsTab'));
-const ProjectReportTab = React.lazy(() => import('./ProjectReportTab'));
-const HistoryTab = React.lazy(() => import('./HistoryTab'));
+const PostsPage = lazyRetry(() => import('../../components/Docs/PostsPage'));
+const TransactionsTab = lazyRetry(() => import('./TransactionsTab'));
+const ProjectReportTab = lazyRetry(() => import('./ProjectReportTab'));
+const HistoryTab = lazyRetry(() => import('./HistoryTab'));
 // 정보 탭 = Q info 본체(KnowledgePage mode=project) — 축소판을 베끼지 않는다(2026-10-29, 항목·링크·편집이 빠져 있었다)
-const KnowledgePage = React.lazy(() => import('../Knowledge/KnowledgePage'));
+const KnowledgePage = lazyRetry(() => import('../Knowledge/KnowledgePage'));
 import PlanQSelect from '../../components/Common/PlanQSelect';
 import CalendarPicker from '../../components/Common/CalendarPicker';
 import { PROJECT_COLOR_PALETTE } from '../../utils/projectColors';

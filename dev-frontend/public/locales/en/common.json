@@ -1993,6 +1993,8 @@
     "name": "Name"
   },
   "crashReport": {
+    "chunkTitle": "Could not load this screen",
+    "chunkDesc": "The connection dropped while loading. Check your connection and try again — it will reload by itself when the connection is back.",
     "placeholder": "What were you doing? (optional)",
     "send": "Send",
     "sending": "Sending…",

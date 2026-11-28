@@ -700,7 +700,7 @@
     "enabling": "Enabling…",
     "errMsg": "Couldn't enable notifications: {{r}}",
     "settings": "Notification settings",
-    "iosTitle": "iPhone notifications require installing the PlanQ app",
+    "iosTitle": "iPhone and iPad notifications require installing the PlanQ app",
     "iosDesc": "Tap Safari's share button → \"Add to Home Screen\" → notifications work in the installed PlanQ app"
   },
   "pwa": {

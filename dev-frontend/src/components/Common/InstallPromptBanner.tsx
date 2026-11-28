@@ -15,6 +15,7 @@ import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
 import { isPushSupported, getPushStatus, subscribe as subscribePush } from '../../services/push';
 import { nativeAppLink } from '../../config/appLinks';
+import { isIOSDevice } from '../../utils/device';
 
 const DISMISS_KEY = 'planq.install.dismissed_at';
 const NOTIF_DISMISS_KEY = 'planq.notif.dismissed_at';
@@ -44,7 +45,7 @@ const isStandalone = (): boolean => {
 
 const isIOS = (): boolean => {
   if (typeof navigator === 'undefined') return false;
-  return /iPad|iPhone|iPod/.test(navigator.userAgent);
+  return isIOSDevice();
 };
 
 const isMobile = (): boolean => {

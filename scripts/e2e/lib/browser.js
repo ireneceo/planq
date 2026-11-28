@@ -1,8 +1,10 @@
 // scripts/e2e/lib/browser.js — 하니스 공용: 브라우저 기동 · 로그인 · 모바일 키보드 판정
 //   puppeteer 는 dev-backend/node_modules 에 설치됨. 결정론적 exit-code 검사(health-check 계열).
 require('./mem-slot'); // 메모리 자리표(planq-chrome) 안에서 돈다 — 맨 처음에 둔다 (lib/mem-slot.js, 2026-11-03)
-const puppeteer = require('/opt/planq/dev-backend/node_modules/puppeteer');
+// ★ 관문 표식은 puppeteer 보다 **먼저** 건다 — puppeteer 기본 객체는 만들 때 launch 를 묶어 두어, 뒤에 고친 prototype 을 안 탄다
+//   (2026-11-28 실측: 러너 없이 이 파일만 쓰면 모든 화면이 관문 로그인으로 튕겼다. run.js 는 먼저 불러 둬서 멀쩡했다).
 require('./gate-header'); // 상황판 개발 사이트 관문 통과 표식 — 이 호스트로 가는 요청에만(값은 파일에서)
+const puppeteer = require('/opt/planq/dev-backend/node_modules/puppeteer');
 
 const BASE = process.env.E2E_BASE || 'https://dev.planq.kr';
 const CREDS = {

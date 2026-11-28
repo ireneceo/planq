@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import styled from 'styled-components';
@@ -17,10 +17,10 @@ import { inquiryItemOfDrawer, inquiryViewOf } from '../../utils/saleInquiryView'
 // ★ 2026-11-02 — 상세 패널 넷은 **열 때** 받는다. 확인필요는 앱이 처음 여는 화면인데, 닫혀 있는 업무 상세가
 //   편집기 엔진(tiptap·코드 강조)까지 끌고 와 첫 화면에서 약 0.8MB 를 더 받고 해석했다(태블릿·앱 첫 실행 느림).
 //   업무 상세는 첫 화면이 자리 잡은 뒤 lib/routePrefetch 가 쉬는 틈에 미리 받아 둔다.
-const TaskDetailDrawer = lazy(() => import('../../components/QTask/TaskDetailDrawer'));
-const EventDrawer = lazy(() => import('../../pages/QCalendar/EventDrawer'));
-const ClientPanel = lazy(() => import('../../components/QSale/ClientPanel'));
-const ClientAddDrawer = lazy(() => import('../../components/Clients/ClientAddDrawer'));
+const TaskDetailDrawer = lazyRetry(() => import('../../components/QTask/TaskDetailDrawer'));
+const EventDrawer = lazyRetry(() => import('../../pages/QCalendar/EventDrawer'));
+const ClientPanel = lazyRetry(() => import('../../components/QSale/ClientPanel'));
+const ClientAddDrawer = lazyRetry(() => import('../../components/Clients/ClientAddDrawer'));
 import { tabStore } from '../../stores/tabStore';
 import type { SaleInboxItem } from '../../services/sale';
 import { fetchTodo } from '../../services/dashboard';
@@ -32,6 +32,7 @@ import { useVisibilityRefresh } from '../../hooks/useVisibilityRefresh';
 import { cacheKey, readCache, hasCache, writeCache } from '../../lib/pageCache';
 import { joinRoom, leaveRoom, onSocket, getSocket } from '../../services/socket';
 import { pickableMembers } from '../../utils/pickableMembers';
+import { lazyRetry } from '../../utils/lazyWithRetry';
 
 interface MemberOpt { user_id: number; name: string; }
 

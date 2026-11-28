@@ -83,7 +83,7 @@ import SessionLinkBar from './SessionLinkBar';
 import ConfirmDialog from '../../components/Common/ConfirmDialog';
 import { usePanelStack } from '../../hooks/usePanelStack';
 // MemoView (PostEditor 풀모드 + 헤더) — 메모 신규/편집 시점에만 chunk fetch (vendor-tiptap lazy).
-const MemoView = React.lazy(() => import('./MemoView'));
+const MemoView = lazyRetry(() => import('./MemoView'));
 // NewNoteModal — Q docs PostAiModal manual mode 패턴 동일 (탭 메모/음성 + 옵션). 사이클 N+17 hotfix.
 import NewNoteModal, { type NewNoteKind as ModalNoteKind } from './NewNoteModal';
 import FloatingPanelToggle from '../../components/Common/FloatingPanelToggle';
@@ -100,6 +100,7 @@ import { formatDayTime } from '../../utils/dateFormat';
 import { orderProjectsForMe } from '../../utils/projectOrder';
 import { useLiveReload } from '../../hooks/useLiveReload';
 import NoteAiRequest from '../../components/QNote/NoteAiRequest';
+import { lazyRetry } from '../../utils/lazyWithRetry';
 
 const QNOTE_EVENTS = ['qnote:changed'] as const;
 
