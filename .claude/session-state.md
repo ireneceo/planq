@@ -5,6 +5,17 @@
 
 
 
+### ⏸ 답 기다림: 말레이시아 아이패드만 우리 사이트 전부 느림 — 운영 방화벽·fail2ban·nginx 읽기 (방 4ff72ecb · 2026-11-28 · [Opus] · 조사만, 코드·설정 변경 없음 · Fable 안 씀 — 조사·실측)
+- 정찰 계획 .claude/plans/qmx0ibbf5.md 그대로 다시 쟀다(HEAD 5a52a30d5 — 그 뒤 바뀐 건 앱 쪽뿐, security.js 변경 0)
+- AAAA: planq.kr·www·purplehere.com·www·api·admin·vocabank.wor-pro.com·wor-pro.com 모두 **AAAA 없음·HTTPS 기록 없음** → 아이패드는 IPv4 로만 옴. IPv6 깨짐 원인 아님 · AAAA 임시 제거 안 = 해당 없음
+- 바깥 측정(개발 서버→운영 87.106.78.146): planq.kr TLS 0.046s·첫 응답 0.047s·HTTP/2 · purplehere.com 0.032s · **ping 100% 손실(ICMP 를 다 버림)** — «패킷 너무 큼» 신호까지 버리면 VPN/릴레이로 패킷이 작아진 기기만 큰 응답에서 멈춤(경로 MTU 블랙홀)
+- 앱 한도: 600/분, 늦추는 장치 없음(넘으면 429). 방 8e9ba42d 실측상 운영 아이패드 429 0건 → 원인 아님. dev nginx limit_req 없음
+- 단서: 방 8e9ba42d 의 #474(user 32, 아이패드 앱)에서 한 초에 진행 중 요청 수십 건이 전부 0바이트로 끊김 — 경로(릴레이·VPN·MTU) 문제와 맞는 모양
+- 막힘: 이 방의 운영 접속(ssh 읽기)이 권한 거부 → 방화벽·fail2ban·nginx 로그는 못 봄
+- 답이 오면: Irene 가 붙인 출력으로 ① ICMP 규칙(특히 destination-unreachable) ② fail2ban 차단 목록 ③ nginx 4xx·limit 확인 → 고칠 안(ICMP type 3 허용 / MSS 클램핑) 보고. 설정 변경은 승인 뒤. CDN 앞단은 Fable 설계 필요
+- 고객에게 물을 것: 아이패드 iCloud «비공개 릴레이»·Wi-Fi «IP 주소 추적 제한»·VPN/프로필 끄고 다시 열기 → 빨라지면 원인 확정
+- 별건: vocabank.wor-pro.com 인증서 이름 불일치(정찰 때 curl 60) — Lingo 쪽
+
 ### ✅ 아이패드(웹·앱) 느림·문제 반복 + 피드백 #474 «Importing a module script failed» (방 8e9ba42d · 2026-11-28 · [Opus] · Fable 미검증(자체 검증) — 화면 성능·기기 판정·오류 화면, 돈·권한·DB·외부 발송 없음)
 - 운영 실측(읽기만, 11-14~11-28 nginx·앱 진단 로그): 아이패드 접속 429 **0건**(전체 429 은 /agent/mcp 6건뿐) · 아이패드 앱 사용자 3명(user 32·13·85) · 앱 첫 화면 중앙 2.8초 / 상위10% 22초 / 최대 48초(user 32, 1180×820 탭 모드)
   - #474(user 32, 11-28 14:09:43, /docs): 14:09:23 한 초에 진행 중이던 요청 수십 건이 **전부 0바이트로 끊김**(문서 조각 PostsPage 49KB 에서 끊김) → 조각 실패 → 새로고침 → 6초 뒤 또 실패(60초 가드) → 일반 오류 화면 → 신고. 14:10 에 또 «/» 4번 다시 읽기. = 연결 또는 iOS 가 앱 화면 프로세스를 죽인 것(옛 조각 404 아님 — 404 0건)
