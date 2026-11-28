@@ -77,7 +77,8 @@ async function run() {
       if (!doc.id) throw new Error('픽스처 문서 생성 실패');
     }
     const [[thread]] = await sequelize.query('SELECT id FROM email_threads WHERE business_id=6 ORDER BY id DESC LIMIT 1');
-    const [[task]] = await sequelize.query('SELECT id FROM tasks WHERE business_id=6 ORDER BY id DESC LIMIT 1');
+    // 고정 픽스처 — «가장 새 업무» 는 다른 방이 업무를 만들 때마다 바뀌어(배너·상태 카드가 달라) 판정이 흔들렸다
+    const task = { id: Number(process.env.PB_TASK_ID || 11214) };
 
     const launched = await b.launch({ mobile: true }); browser = launched.browser;
     const page = launched.page;
@@ -93,6 +94,9 @@ async function run() {
       await page.setViewport({ ...vp, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
       // ── 문서
       await page.goto(`${BASE}/docs?post=${doc.id}`, { waitUntil: 'domcontentloaded' });
+      // 첫 진입은 로그인 교환·청크 받기와 겹쳐 가끔 빈 셸에 머문다 — 한 번만 다시 읽는다(측정이 아니라 진입 재시도)
+      const seen = (q) => page.waitForFunction((x) => [...document.querySelectorAll(x)].some((e) => e.getBoundingClientRect().height > 0), { timeout: 20000 }, q);
+      if (!(await seen('[data-testid="docs-view-meta"]').then(() => true).catch(() => false))) await page.reload({ waitUntil: 'domcontentloaded' });
       await page.waitForFunction((q) => [...document.querySelectorAll(q)].some((x) => x.getBoundingClientRect().height > 0), { timeout: 20000 }, '[data-testid="docs-view-meta"]')
         .catch(async (e) => { await page.screenshot({ path: (process.env.CLAUDE_JOB_DIR || '/tmp') + '/tmp/pb-fail.png' }).catch(() => null); const dbg = await page.evaluate(() => [document.querySelectorAll('[data-testid="docs-view-meta"]').length, document.title]).catch((x) => String(x)); throw new Error(e.message + ' @ ' + page.url() + ' ' + JSON.stringify(dbg)); });
       await b.sleep(1500); await b.dismissBlockers?.(page).catch(() => {});
@@ -104,6 +108,23 @@ async function run() {
       const need = ['post-ai-edit-menu', 'post-share-menu', 'post-sign-menu', 'post-duplicate-menu'];
       push(`문서 ${L} ④ 밴드에 없는 문은 ⋯ 에 · [편집] 은 ⋯ 에 없음`, need.every((x) => dm.includes(x)) && !dm.includes('post-edit-menu') && m.ids.includes('post-edit'),
         JSON.stringify({ menu: dm.filter((x) => /-menu$/.test(x)), band: m.ids }));
+      // ⑥ ⋯ 폰 항목도 아이콘이 있어 글자 시작선이 맞는다 · ⑦ 내용만 보기 누르는 영역 44(겉 36 + 사방 4) — Fable 검증 S3·S4
+      await page.click('[data-testid="post-more"]'); await b.sleep(700);
+      const ic = await page.evaluate(() => {
+        const xs = ['post-ai-edit-menu', 'post-history'].map((id) => document.querySelector(`[data-testid="${id}"]`));
+        if (xs.some((x) => !x)) return null;
+        const textX = (x) => { const r = document.createRange(); const tn = [...x.querySelectorAll('*'), x].flatMap((e) => [...e.childNodes]).find((n) => n.nodeType === 3 && n.textContent.trim()); if (!tn) return null; r.selectNodeContents(tn); return Math.round(r.getBoundingClientRect().left); };
+        return { svg: !!xs[0].querySelector('svg'), a: textX(xs[0]), b: textX(xs[1]) };
+      });
+      await page.keyboard.press('Escape'); await b.sleep(400);
+      push(`문서 ${L} ⑥ ⋯ 폰 항목에 아이콘 · 글자 시작선 같음`, !!ic && ic.svg && Math.abs(ic.a - ic.b) <= 2, JSON.stringify(ic));
+      const tap = await page.evaluate(() => {
+        const x = [...document.querySelectorAll('[data-testid="docs-view-focus-toggle"]')].find((e) => e.getBoundingClientRect().width > 0);
+        if (!x) return null; const q = x.getBoundingClientRect();
+        const h = document.elementFromPoint(q.left + q.width / 2, q.top - 3);
+        return { h: Math.round(q.height), edgeHit: !!h && (h === x || x.contains(h)) };
+      });
+      push(`문서 ${L} ⑦ 내용만 보기 누르는 영역이 겉보다 넓다(위 3px 도 눌림)`, !!tap && tap.edgeHit, JSON.stringify(tap));
       // ⑤ 내용만 보기
       await page.click('[data-testid="docs-view-focus-toggle"]');
       await b.sleep(900);
@@ -144,10 +165,29 @@ async function run() {
       const tk = await page.evaluate(() => {
         const tg = document.querySelector('[data-testid="task-detail-meta-toggle"]');
         const desc = document.querySelector('[data-testid="task-desc-focus-toggle"]');
-        return { toggle: !!tg && tg.getAttribute('aria-expanded') === 'false', descTop: desc ? Math.round(desc.getBoundingClientRect().top) : null };
+        return { toggle: !!tg && tg.getAttribute('aria-expanded') === 'false', toggleH: tg ? Math.round(tg.getBoundingClientRect().height) : null, descTop: desc ? Math.round(desc.getBoundingClientRect().top) : null };
       });
-      push(`업무 ${L} 속성 접힘 · 설명이 화면 60% 안`, tk.toggle && tk.descTop != null && tk.descTop < vp.height * 0.6, JSON.stringify(tk));
+      // 설명 «머리줄» 기준 70% — 요약 줄을 터치 44 로 키운 뒤(Fable 검증 S4) 375×667 에서 421(63%), 설명 입력 상자는 첫 화면 안. 접기 전에는 화면 밖(>667)
+      push(`업무 ${L} 속성 접힘 · 요약 줄 터치 ≥44 · 설명이 화면 70% 안`, tk.toggle && tk.toggleH >= 44 && tk.descTop != null && tk.descTop < vp.height * 0.7, JSON.stringify(tk));
     }
+
+    // ── 태블릿 768(아이패드 세로) — 넓은 폭 구성 그대로, 밴드2 는 종전처럼 한 줄(57). 내용만 보기를 밴드2 에 두면 93 이 된다(Fable 검증 M1).
+    //   대조: 같은 화면에서 밴드1 의 토글을 밴드2 로 옮겨 심으면 두 줄로 뒤집혀야 이 판정을 믿는다.
+    await page.setViewport({ width: 768, height: 1024, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
+    await page.goto(`${BASE}/docs?post=${doc.id}`, { waitUntil: 'domcontentloaded' });
+    await page.waitForFunction((q) => [...document.querySelectorAll(q)].some((x) => x.getBoundingClientRect().height > 0), { timeout: 20000 }, '[data-testid="docs-view-meta"]');
+    await b.sleep(1500);
+    const t768 = await page.evaluate(`(${BAND})('[data-testid="docs-view-meta"]')`);
+    push('태블릿 768 — 문서 밴드2 한 줄(≤60px)', t768.found && t768.h <= 60, JSON.stringify({ h: t768.h, ids: t768.ids }));
+    const ctl768 = await page.evaluate((sel) => {
+      const band = [...document.querySelectorAll(sel)].find((x) => x.getBoundingClientRect().height > 0);
+      const tg = [...document.querySelectorAll('[data-testid="docs-view-focus-toggle"]')].find((x) => x.getBoundingClientRect().width > 0);
+      if (!band || !tg) return null;
+      const acts = band.lastElementChild.querySelector('span') || band.lastElementChild;
+      acts.insertBefore(tg.cloneNode(true), acts.firstChild);
+      return Math.round(band.getBoundingClientRect().height);
+    }, '[data-testid="docs-view-meta"]');
+    push('대조군 768 — 토글을 밴드2 에 되돌리면 두 줄(>60px)', ctl768 != null && ctl768 > 60, `h=${ctl768}`);
 
     // ── 대조군: 태블릿 700 — 폰 판정 ②를 대면 빨강이어야 한다
     await page.setViewport({ width: 700, height: 900, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
@@ -165,16 +205,28 @@ async function run() {
     await b.sleep(1500);
     const dk = await page.evaluate(`(${BAND})('[data-testid="docs-view-meta"]')`);
     const dkMenu = await openMenu(page, '[data-testid="post-more"]');
-    const five = ['post-ai-edit', 'post-edit', 'post-duplicate', 'post-share', 'post-sign', 'docs-view-focus-toggle'];
-    push('데스크탑 문서 — 밴드 5문 + 내용만 보기 · ⋯ 에 폰 항목 없음', five.every((x) => dk.ids.includes(x)) && !dkMenu.some((x) => /-menu$/.test(x)),
+    const five = ['post-ai-edit', 'post-edit', 'post-duplicate', 'post-share', 'post-sign'];
+    push('데스크탑 문서 — 밴드2 5문 그대로 · ⋯ 에 폰 항목 없음', five.every((x) => dk.ids.includes(x)) && !dk.ids.includes('docs-view-focus-toggle') && !dkMenu.some((x) => /-menu$/.test(x)),
       JSON.stringify({ band: dk.ids, menu: dkMenu }));
+    // 넓은 폭 «내용만 보기» 는 밴드1(⋯ 앞) — 켠 뒤에도 보여 끄는 버튼이 된다(Fable 검증 S1)
+    const vis = `(() => { const x = [...document.querySelectorAll('[data-testid="docs-view-focus-toggle"]')].find((e) => e.getBoundingClientRect().width > 0);
+      if (!x) return null; const q = x.getBoundingClientRect(); const h = document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2);
+      return { inBand1: !!x.closest('[data-testid="panel-header"]'), painted: !!h && (h === x || x.contains(h)), pressed: x.getAttribute('aria-pressed') }; })()`;
+    const before = await page.evaluate(vis);
+    await page.click('[data-testid="docs-view-focus-toggle"]'); await b.sleep(900);
+    const during = await page.evaluate(vis);
+    if (during && during.painted) { await page.click('[data-testid="docs-view-focus-toggle"]'); await b.sleep(700); }
+    const after = await page.evaluate(() => !!document.querySelector('[data-testid="docs-focus-surface"]'));
+    push('데스크탑 문서 — 내용만 보기는 밴드1 · 켠 뒤에도 보이고 눌러서 끈다', !!before && before.inBand1 && !!during && during.painted && during.pressed === 'true' && !after,
+      JSON.stringify({ before, during, surfaceAfter: after }));
     await page.goto(`${BASE}/mail?thread=${thread.id}`, { waitUntil: 'domcontentloaded' });
     await page.waitForFunction((q) => [...document.querySelectorAll(q)].some((x) => x.getBoundingClientRect().height > 0), { timeout: 20000 }, '[data-testid="detail-meta-bar"]');
     await b.sleep(1500);
     const dmail = await page.evaluate(`(${BAND})('[data-testid="detail-meta-bar"]')`);
     push('데스크탑 메일 — [팔로우] 밴드에 그대로', dmail.ids.includes('mail-detail-follow') && dmail.ids.includes('mail-extract-task'), JSON.stringify(dmail.ids));
     await page.goto(`${BASE}/tasks?task=${task.id}`, { waitUntil: 'domcontentloaded' });
-    await b.sleep(5000);
+    await page.waitForSelector('[data-testid="task-desc-focus-toggle"]', { timeout: 20000 }).catch(() => null);
+    await b.sleep(800);
     const dtask = await page.evaluate(() => ({ toggle: !!document.querySelector('[data-testid="task-detail-meta-toggle"]'), drawer: !!document.querySelector('[data-testid="task-desc-focus-toggle"]') }));
     push('데스크탑 업무 — 속성 접기 없음', dtask.drawer && !dtask.toggle, JSON.stringify(dtask));
   } catch (e) {

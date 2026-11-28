@@ -313,6 +313,12 @@ export const DetailMetaBar = styled.div<{ $phoneOneLine?: boolean }>`
       flex: 1 1 auto; min-width: 0; flex-wrap: nowrap;
       overflow-x: auto; overflow-y: hidden; scrollbar-width: none;
       &::-webkit-scrollbar { display: none; }
+      /* 가로로 흘린 칩이 «잘린 것» 이 아니라 «더 있다» 로 읽히게 오른쪽 끝을 흐린다 · 가로로 밀 때 뒤로 가기 스와이프와 싸우지 않게
+         (Fable 검증 2026-11-28 S2) */
+      padding-right: 16px;
+      -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 20px), transparent);
+      mask-image: linear-gradient(to right, #000 calc(100% - 20px), transparent);
+      overscroll-behavior-x: contain;
     }
     > :last-child { flex-wrap: nowrap; margin-left: 0; }
   }` : ''}

@@ -655,6 +655,9 @@ export const ClientBadge = styled.button`
   font-size: 0.6875rem; font-weight: 600; cursor: pointer; white-space: nowrap;
   &:hover { border-color: #14B8A6; }
   &:focus-visible { outline: 2px solid #5EEAD4; outline-offset: 2px; }
+  /* 폰 한 줄 밴드 — 고객 배지가 폭을 다 먹어 담당·읽음·태그 칩(누르는 것)이 화면 밖이었다. 이름은 말줄임,
+     영업 단계는 고객 상세에서 본다(Fable 검증 2026-11-28 S2). */
+  @media (max-width: 640px) { max-width: 55%; }
 `;
 export const ClientBadgeKind = styled.span`
   padding: 1px 7px; border-radius: 999px; background: #14B8A6; color: #FFFFFF; font-weight: 700;
@@ -664,6 +667,7 @@ export const ClientBadgeName = styled.span`
 `;
 export const ClientBadgeStage = styled.span`
   color: #0D9488; font-weight: 500;
+  @media (max-width: 640px) { display: none; }
   &::before { content: '·'; margin-right: 6px; color: #5EEAD4; }
 `;
 // 목록 행 — 고객에 연결된 메일 표시(제목 앞). SentTag 와 같은 규격, 채운 색으로 가른다.

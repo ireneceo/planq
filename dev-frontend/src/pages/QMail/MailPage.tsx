@@ -1431,15 +1431,6 @@ const MailPage: React.FC = () => {
         onClick: () => { void markUnread(detail.id); },
         testId: 'mail-detail-mark-unread',
       }] : []),
-      {
-        key: 'spam',
-        label: detail.status === 'spam'
-          ? t('actions.notSpam', { defaultValue: '스팸 해제' }) as string
-          : t('actions.markSpam', { defaultValue: '스팸으로' }) as string,
-        onClick: () => { void onMarkSpam(); },
-        danger: detail.status !== 'spam',
-        testId: 'mail-detail-spam',
-      },
     ];
     // ★ 2026-09-16 — [상담으로 보내기]. 자동 유입 기준을 «관계가 증명된 것만» 으로 좁혔으므로
     //   기계가 놓친 문의를 사람이 올리는 문이 필요하다(services/saleMailCriteria 와 한 벌).
@@ -1452,6 +1443,17 @@ const MailPage: React.FC = () => {
         testId: 'mail-detail-promote-sale',
       });
     }
+    // 스팸은 구분선 뒤로 — 자주 쓰는 팔로우와 빨간 «스팸으로» 가 붙어 있지 않게(Fable 검증 2026-11-28 S5)
+    items.push({
+      key: 'spam',
+      label: detail.status === 'spam'
+        ? t('actions.notSpam', { defaultValue: '스팸 해제' }) as string
+        : t('actions.markSpam', { defaultValue: '스팸으로' }) as string,
+      onClick: () => { void onMarkSpam(); },
+      danger: detail.status !== 'spam',
+      dividerBefore: true,
+      testId: 'mail-detail-spam',
+    });
     // ★ 2026-09-09 (Irene: "... 메뉴의 3일 뒤, 7일 뒤, 14일 뒤... 이게 뭐야? 답 없으면이 누가?
     //   받은 메일에서 이게 무슨 알림인지 이해가 안가.")
     //   이 기능(#384)은 **내가 보낸 메일에 상대가 답을 안 하면 나에게 알리는** 것이다.

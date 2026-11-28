@@ -11,7 +11,14 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useFocusShellExit, FocusModeIcon } from '../Common/focusShell';
+import styled from 'styled-components';
 import { IconActionBtn } from './PostsPage.styles';
+
+// 겉모습은 밴드의 36px 그대로, 누르는 영역만 사방 4px 넓혀 44px(Fable 검증 2026-11-28 S4).
+const FocusBtn = styled(IconActionBtn)`
+  position: relative;
+  &::after { content: ''; position: absolute; inset: -4px; }
+`;
 
 export function useDocFocusMode(isEditing: boolean, onEditingChange?: (editing: boolean) => void, docId?: number | null) {
   const [on, setOn] = useState(false);
@@ -33,9 +40,9 @@ export function DocFocusButton({ on, onToggle, view }: { on: boolean; onToggle: 
     ? (on ? t('focusMode.viewExit', { defaultValue: '내용만 보기 끝내기' }) : t('focusMode.viewEnter', { defaultValue: '내용만 보기' }))
     : (on ? t('focusMode.exit', { defaultValue: '전체 화면 끝내기' }) : t('focusMode.enter', { defaultValue: '전체 화면으로 쓰기' }))) as string;
   return (
-    <IconActionBtn type="button" data-testid={view ? 'docs-view-focus-toggle' : 'docs-focus-toggle'} aria-pressed={on}
+    <FocusBtn type="button" data-testid={view ? 'docs-view-focus-toggle' : 'docs-focus-toggle'} aria-pressed={on}
       onClick={onToggle} title={label} aria-label={label}>
       <FocusModeIcon on={on} />
-    </IconActionBtn>
+    </FocusBtn>
   );
 }

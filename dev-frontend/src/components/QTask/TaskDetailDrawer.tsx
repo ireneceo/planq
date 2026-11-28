@@ -3426,6 +3426,8 @@ const MetaToggle = styled.button<{ $open: boolean }>`
   font-size:0.75rem;color:#64748B;cursor:pointer;text-align:left;font-family:inherit;
   &:hover{border-color:#14B8A6;background:#F0FDFA;}
   &:focus-visible{outline:2px solid #14B8A6;outline-offset:1px;}
+  /* 폰은 줄 전체가 누르는 곳 — 터치 44px(Fable 검증 2026-11-28 S4) */
+  @media (max-width: 640px) { min-height: 44px; }
 `;
 const MetaToggleTitle = styled.span`flex-shrink:0;font-weight:700;color:#334155;`;
 const MetaToggleSummary = styled.span`flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#64748B;`;

@@ -1766,11 +1766,11 @@ const PostsPage: React.FC<Props> = ({ scope, pinnedPostId, onEditingChange }) =>
     : canEditNow ? 'edit'
     : !isClientViewer ? 'share' : null;
   const phoneMenuItems: OverflowItem[] = !isPhone || !detail ? [] : [
-    ...(detail.kind !== 'survey' && canEditNow ? [{ key: 'ai-edit', testId: 'post-ai-edit-menu', label: t('aiEdit.btn', 'AI 수정') as string, onClick: () => setAiEditOpen(true) }] : []),
-    ...(canEditNow && phonePrimary !== 'edit' ? [{ key: 'edit', testId: 'post-edit-menu', label: t('edit', '편집') as string, onClick: () => startEdit() }] : []),
-    ...(!isClientViewer && phonePrimary !== 'share' ? [{ key: 'share', testId: 'post-share-menu', label: t('share.button', '공유') as string, onClick: () => setShareOpen(true) }] : []),
-    ...(!isClientViewer ? [{ key: 'sign', testId: 'post-sign-menu', label: t('sign.button', '서명 받기') as string, onClick: () => setSignOpen(true) }] : []),
-    ...(!isClientViewer ? [{ key: 'duplicate', testId: 'post-duplicate-menu', label: t('duplicate.btn', { defaultValue: '복사' }) as string, disabled: dupBusy, onClick: () => { void duplicateCurrent(); } }] : []),
+    ...(detail.kind !== 'survey' && canEditNow ? [{ key: 'ai-edit', testId: 'post-ai-edit-menu', icon: <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 2l2.9 6.9L22 9.3l-5.5 4.8L18.2 21 12 17.3 5.8 21l1.7-6.9L2 9.3l7.1-.4z"/></svg>, label: t('aiEdit.btn', 'AI 수정') as string, onClick: () => setAiEditOpen(true) }] : []),
+    ...(canEditNow && phonePrimary !== 'edit' ? [{ key: 'edit', testId: 'post-edit-menu', icon: <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>, label: t('edit', '편집') as string, onClick: () => startEdit() }] : []),
+    ...(!isClientViewer && phonePrimary !== 'share' ? [{ key: 'share', testId: 'post-share-menu', icon: <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>, label: t('share.button', '공유') as string, onClick: () => setShareOpen(true) }] : []),
+    ...(!isClientViewer ? [{ key: 'sign', testId: 'post-sign-menu', icon: <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 19l7-7 3 3-7 7-3-3z"/><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/><path d="M2 2l7.586 7.586"/><circle cx="11" cy="11" r="2"/></svg>, label: t('sign.button', '서명 받기') as string, onClick: () => setSignOpen(true) }] : []),
+    ...(!isClientViewer ? [{ key: 'duplicate', testId: 'post-duplicate-menu', icon: <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>, label: t('duplicate.btn', { defaultValue: '복사' }) as string, disabled: dupBusy, onClick: () => { void duplicateCurrent(); } }] : []),
   ];
   // 이 화면이 여는 곁패널·창(변경 기록 z 130 등)은 집중 편집 판(z 901) 뒤로 숨는다 — 열리면 집중 편집이 비킨다.
   const sideOpen = historyOpen || aiEditOpen || visModalOpen || shareOpen || signOpen || aiOpen || surveySendOpen || surveyPreviewOpen || tplModalOpen || saveTplOpen || trashOpen;
@@ -2626,6 +2626,9 @@ const PostsPage: React.FC<Props> = ({ scope, pinnedPostId, onEditingChange }) =>
               </PanelSubTitle>
               </TitleRow>
               <HeaderActions>
+              {/* «내용만 보기» — 넓은 폭은 밴드1(⋯ 앞)에 둔다. 편집 «전체 화면으로 쓰기» 와 같은 자리라 켠 뒤에도 남아 끄는 버튼이 된다.
+                  밴드2 에 두었더니 아이패드 세로(768)에서 밴드2 가 두 줄(57→93px)이 됐다(Fable 검증 2026-11-28 M1·S1). 폰은 밴드2 글자 버튼 왼쪽. */}
+              {!isPhone && <DocFocusButton view on={focus.on} onToggle={focus.toggle} />}
               {/* 가끔 쓰는 것 — 글자 라벨을 달아 메뉴로. 순서는 쓰는 빈도 순, 삭제만 구분선 뒤. */}
               <OverflowMenu
                 label={t('actions.more', { defaultValue: '더보기' }) as string}
@@ -2840,7 +2843,6 @@ const PostsPage: React.FC<Props> = ({ scope, pinnedPostId, onEditingChange }) =>
                 </EditBtn>
                 )}
                 {/* 복사 — **아이콘만**(Irene). 밴드2 액션 3개 계약을 지키려고 글자를 빼고 title·aria 로 말한다. */}
-                {!isPhone && <DocFocusButton view on={focus.on} onToggle={focus.toggle} />}
                 {!isClientViewer && (<>
                 {!isPhone && (
                 <IconActionBtn
