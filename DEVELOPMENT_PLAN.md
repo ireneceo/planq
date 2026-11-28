@@ -1,5 +1,7 @@
 # PlanQ - 개발 진행 현황
 
+> **최종 업데이트:** 2026-11-28 ([Opus] Opus 5.5, 방 9edb7dca · 정기 점검 11/29 00:15 개발완료) — 11/28 작업 기록(아이패드 느림·#474 터치 기기 탭 2개·아이패드 판정 한 곳·화면 조각 재시도 5a52a30d · 폰 상세 위쪽 줄이기 Fable 1차 FAIL → 2차 PASS b24719f9·dc36dbf4 · 운영 배포 v1.70.20 확인 · 밤 검사 검사기 6개를 11-27 설계 변경에 맞춤 · 말레이시아 아이패드 느림 조사(운영 ICMP 차단 — 답 기다림)) · Q위키 조치 없음(성능·화면 배치) · 운영 반영: 다음 배포 때
+> ── 이전 ──
 > **최종 업데이트:** 2026-11-27 ([Opus] Opus 5.5, 방 61d217c5 · 정기 점검 11/28 00:15 개발완료) — 11/27 작업 기록(파일 공개 범위 ≠ 프로젝트 소속 145d2189 Fable 2차 PASS · Q sale 고객 중심 B·C·D 34dac49d·200f760d Fable 설계+완료 PASS · 일정 분류 커스텀 95afb779 Fable 설계+완료 PASS · 서명 완료 문서 파일로 저장 4fcacd7c Fable 2차 PASS · 메일 «고객으로 등록» 523f75fd · Q talk 내 글 오른쪽 c8e97766 · 업무 추가 중요도 bccbd400 · 고객 링크 대화 실시간 a3ec6138 · Q note 참여자 67bbb279 · 폰 상세 위쪽 줄이기 8a28eadd · Cue 업무 담당자 6836453f · AI 문서 링크 6a2ef4cf) · Q위키 3곳 갱신(일정 분류 · 서명본 파일로 저장 · 메일 주소 고객 등록) · 운영 반영: 다음 배포 때
 > ── 이전 ──
 > **최종 업데이트:** 2026-11-26 ([Opus] Opus 5.5, 방 55f436ef · 정기 점검 11/27 00:15 개발완료) — 11/26 작업 기록(접수 양식 → [사건 만들기] f6853543 Fable 설계 CHANGE + 완료 2차 PASS · 워크스페이스 전환 = 그 워크스페이스 마지막 화면 1024980e · 서비스 주소 utils/appUrl 한 곳 16fd944d · 데스크탑 윈도우 서명 단계 eb7c3575 · Q mail 받는 사람·참조 주소 메뉴 a6994ffb · 회사별 맞춤·설치형 검토 d10fed4e) · 밤 검사 prepay 카나리를 체험 여부에 맞춤 · Q위키 «설문 응답으로 사건 만들기» · 운영 반영: 다음 배포 때
@@ -120,6 +122,25 @@
 > 오전([Opus] Opus 5.5, 1M): **운영 배포 6회(v1.61.0 ~ v1.63.5).**
 > 게스트 진입(P0·A·B) · 이미지 보안 2a·2b(0~2단계) · 감사 1~3순위(328→98) · PDF 이미지 · **남의 워크스페이스에 쓰던 권한 결함 3건**.
 > ★ v1.63.3 의 PDF 수정이 이미지 많은 문서를 500 으로 만든 회귀를 **배포 후 운영 실측**으로 잡아 v1.63.4 로 되돌렸다.
+
+---
+
+## ✅ 완료: 2026-11-28 [Opus](+[Fable]) — 아이패드 느림·#474 · 폰 상세 위쪽 줄이기 Fable 반영 · v1.70.20 배포 확인 (기록 9edb7dca · 정기 점검 11/29)
+
+### 완료된 작업
+
+| 작업 | 설명 | 상태 |
+|------|------|:----:|
+| 아이패드 느림·피드백 #474 (5a52a30d) | 터치 기기 메모리 탭 4→2(DOM −70%·힙 −19%) · 아이패드 판정 한 곳 utils/device(6곳이 아이패드를 맥으로 보던 것) · 화면 조각 재시도 lazyRetry 193곳 · 조각 실패 반복 = «연결이 끊겼어요» 안내 + 다시 연결되면 저절로 · Fable 미검증(자체 검증) | ✅ 완료 |
+| 폰 상세 위쪽 줄이기 Fable 반영 (b24719f9·dc36dbf4) | 아이패드 세로 768 밴드2 두 줄 회귀 → «내용만 보기» 밴드1 · 칩 끝 흐림 · ⋯ 폰 항목 아이콘·메뉴 높이 · 누르는 영역 44 · 카나리 phonebands 31/31 · Fable 1차 FAIL → 2차 PASS | ✅ 완료 |
+| 운영 배포 v1.70.20 확인 | 11-28 07:41 UTC 버튼 · 스냅샷 a6c73617 · 마이그레이션 멱등 · 새 소식 v1.70.20 | ✅ 완료 |
+| 밤 검사 11-27 실패 9개 스위트 (정기 점검) | 모두 11-27 설계 변경(폰 밴드2 한 줄 8a28eadd · 메일 «고객으로 등록» 523f75fd · Q sale 고객 중심 C 34dac49d)에 안 맞춘 검사기 — consultlinks·saleintake(상담으로 보내기 → ⋯ 메뉴) · intake·signitems(폰 [편집]·[서명 받기] → ⋯) · projectrefs(폰 칩 가로로 밀어 재기) · taskaddparity(등록 고객 행 이메일 = [고객 정보] 탭) 고침 · signflow·phonebands·mobilepanels 는 다시 돌려 통과 → 9/9 실패 0 | ✅ 완료 |
+| 말레이시아 아이패드 느림 조사 | AAAA 없음(IPv6 아님) · 운영 ICMP 가 서버 앞에서 버려짐(경로 MTU 블랙홀 의심) · 2차 운영 읽기 답 기다림(방 4ff72ecb) | ⏸ 답 기다림 |
+
+### 수정된 파일
+- `dev-frontend/src/utils/device.ts`·`utils/lazyWithRetry.ts`·`stores/tabStore.ts`·`components/Common/ErrorBoundary.tsx`·`routes/appRoutes.tsx`·`main.tsx` 외 (5a52a30d)
+- `dev-frontend/src/components/Layout/PanelHeader.tsx`·`components/Common/OverflowMenu.tsx`·`components/Docs/docFocusMode.tsx`·`pages/QMail/MailPage.tsx`·`scripts/e2e/canary-phone-bands.js` 외 (b24719f9·dc36dbf4)
+- `scripts/e2e/canary-consult-links.js`·`canary-sale-intake.js`·`canary-intake.js`·`canary-signature-items.js`·`canary-project-refs.js`·`canary-task-add-parity.js` (정기 점검)
 
 ---
 

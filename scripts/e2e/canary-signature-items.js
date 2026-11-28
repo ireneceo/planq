@@ -15,6 +15,14 @@ const API = (process.env.E2E_BASE || 'https://dev.planq.kr') + '/api';
 const OTP = '864201';
 const results = [];
 const P = (name, ok, msg) => results.push({ name, fail: ok ? 0 : 1, details: [msg], hasCanary: true });
+// ★ 2026-11-27 폰 밴드2 한 줄(8a28eadd) — 폰에서는 [서명 받기] 가 ⋯ 메뉴(post-sign-menu)에 있다. 넓은 폭은 밴드 버튼(post-sign).
+async function clickSign(page) {
+  const direct = await page.evaluate(() => !!document.querySelector('[data-testid="post-sign"]'));
+  if (direct) { await page.click('[data-testid="post-sign"]').catch(() => {}); return; }
+  await page.click('[data-testid="post-more"]').catch(() => {});
+  await new Promise((r) => setTimeout(r, 500));
+  await page.click('[data-testid="post-sign-menu"]').catch(() => {});
+}
 const WIDTHS = [{ w: 375, h: 760, m: true }, { w: 820, h: 1100, m: false }, { w: 1440, h: 900, m: false }];
 // 스탬프처럼 생긴 120×60 PNG(빨간 사각) — 1×1 이면 미리보기가 1px 이라 «보이는가» 를 못 잰다
 function stampPng(w = 120, h = 60) {
@@ -97,7 +105,7 @@ async function run() {
       // ── ① 손으로 적은 자리 → [바꾸기] ──
       const pid = await mk(`[카나리] 서명 항목 ${tag}`, manual());
       await b.goto(page, `/docs?post=${pid}`); await b.sleep(2500); await b.dismissBlockers(page).catch(() => {});
-      await page.click('[data-testid="post-sign"]').catch(() => {});
+      await clickSign(page);
       await b.sleep(1500);
       const f1 = await page.evaluate(`(() => {
         const box = document.querySelector('[data-testid="sign-spots-found"]');
@@ -127,7 +135,7 @@ async function run() {
           signers: [{ slot: 1, party: 'us', user_id: meId, email: '' }, { slot: 2, party: 'them', email: 'canary-lock@example.com' }],
           kind: 'sign', send_chat: false, expires_in_days: 3 }) });
         await b.goto(page, `/docs?post=${pid}`); await b.sleep(2500); await b.dismissBlockers(page).catch(() => {});
-        await page.click('[data-testid="post-sign"]').catch(() => {});
+        await clickSign(page);
         await b.sleep(1800);
         const lk = await page.evaluate(`(() => {
           const note = document.querySelector('[data-testid="sign-spots-locked"]');
@@ -144,7 +152,7 @@ async function run() {
       // ── ② 서명 자리 없는 문서 (음성 대조군) ──
       const pe = await mk(`[카나리] 서명 자리 없음 ${tag}`, [para('그냥 본문')]);
       await b.goto(page, `/docs?post=${pe}`); await b.sleep(2500); await b.dismissBlockers(page).catch(() => {});
-      await page.click('[data-testid="post-sign"]').catch(() => {});
+      await clickSign(page);
       await b.sleep(1500);
       const e1 = await page.evaluate(`(() => {
         const box = document.querySelector('[data-testid="sign-spots-empty"]');

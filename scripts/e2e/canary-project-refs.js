@@ -109,6 +109,10 @@ async function run() {
       // ② 문서 보기·편집
       await page.click(`[data-testid="docs-card"][data-row-id="${fx.postId}"]`).catch(() => null);
       await page.waitForSelector('[data-testid="project-refs-chips"]', { timeout: 15000 }).catch(() => null); await sleep(800);
+      // ★ 2026-11-27 폰 밴드2 한 줄(8a28eadd · ui-layout «폰 한 줄») — 왼쪽 메타는 가로로 흘린다. 칩은 숨지 않고 밀면 보인다.
+      //   그래서 칩을 가로로 밀어 온 뒤 잰다(세로 스크롤은 건드리지 않는다 — block:'nearest').
+      await page.evaluate((sel) => { const el = document.querySelector(sel); if (el) el.scrollIntoView({ block: 'nearest', inline: 'center' }); }, `[data-testid="project-ref-chip-${P2}"]`);
+      await sleep(300);
       push(`② ${label} 보기 밴드2 연결 칩 보임`, await visible(page, `[data-testid="project-ref-chip-${P2}"]`));
       await page.click('[data-testid="post-edit"]').catch(() => null);
       await page.waitForSelector('[data-testid="project-refs-field"]', { timeout: 15000 }).catch(() => null); await sleep(800);

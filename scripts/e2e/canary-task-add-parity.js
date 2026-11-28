@@ -218,9 +218,18 @@ async function run() {
       push('⑦ 패널의 시각이 사람이 읽는 형식이다',
         !!panel && !/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(panel.text),
         panel ? (panel.text.match(/\d{4}[^\n]{0,24}/) || ['-'])[0] : '-');
+      // ★ 2026-11-27 Q sale 고객 중심 C(34dac49d) — 등록 고객의 새 메일도 상담 행이 된다(유입 = «등록된 상담»).
+      //   그 행의 문의 정보에는 보낸 주소 칸이 없고 이메일은 [고객 정보] 탭에 있다 — 그 탭을 눌러 잰다.
+      const via = await page.evaluate(() => (document.querySelector('[data-testid="client-panel-inquiry-via"]')?.innerText || '').trim());
+      let mailText = panel ? panel.text : '';
+      if (panel && !/@/.test(mailText) && /등록된 상담|Registered/.test(via)) {
+        await page.evaluate(() => { document.querySelector('[data-testid="client-panel-tab-client"]')?.click(); });
+        await sleep(800);
+        mailText = await page.evaluate(() => (document.querySelector('[data-pq-drawer-panel]')?.innerText || ''));
+      }
       push('⑦ 패널이 이메일·유입경로를 보여준다',
-        !!panel && /@/.test(panel.text) && /메일|채팅|게스트|Email|Chat|Guest/.test(panel.text),
-        panel ? panel.text.replace(/\n/g, ' / ').slice(0, 200) : '-');
+        !!panel && /@/.test(mailText) && /메일|채팅|게스트|등록된 상담|Email|Chat|Guest|Registered/.test(via),
+        panel ? `유입 «${via}» · ${mailText.replace(/\n/g, ' / ').slice(0, 160)}` : '-');
 
       // 재클릭 해제
       await page.evaluate((id) => {

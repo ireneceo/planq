@@ -117,7 +117,14 @@ async function run() {
     for (const W of WIDTHS) {
       await page.setViewport({ width: W.w, height: W.h, isMobile: !!W.mobile, hasTouch: !!W.mobile });
       await b.goto(page, `/docs?post=${postId}`); await b.sleep(2500); await b.dismissBlockers(page).catch(() => {});
-      await page.click('[data-testid="post-edit"]').catch(() => {}); await b.sleep(2000);
+      // ★ 2026-11-27 폰 밴드2 한 줄(8a28eadd) — 설문 문서의 폰 글자 버튼은 [보내기] 하나, [편집] 은 ⋯ 메뉴(post-edit-menu)
+      const hasEdit = await page.evaluate(() => !!document.querySelector('[data-testid="post-edit"]'));
+      if (hasEdit) await page.click('[data-testid="post-edit"]').catch(() => {});
+      else {
+        await page.click('[data-testid="post-more"]').catch(() => {}); await b.sleep(500);
+        await page.click('[data-testid="post-edit-menu"]').catch(() => {});
+      }
+      await b.sleep(2000);
       await page.click('[data-testid="survey-tab-questions"]').catch(() => {}); await b.sleep(1000);
       const sv = await vis(page, '[data-testid="survey-intake"]');
       const tg = await vis(page, '[data-testid="survey-intake-toggle"]');

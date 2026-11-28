@@ -3,7 +3,7 @@
 // 이 계열은 이미 두 번 났다 — 버튼은 있는데 메뉴 markup 이 다른 가지에 있어 **눌러도 항목이 0개**
 // (aria-expanded 는 true). 그래서 «있는가» 가 아니라 **누른 뒤 항목이 보이는가**로 판정한다.
 //   ① Q sale [상담 진행] → Q note 새 노트 메뉴 5항목이(2026-11-08 온라인·대면 회의로 나눔) 화면에 실제로 그려지는가
-//   ② 메일 상세 [상담으로 보내기] 가 툴바에 보이는가(여태 ⋯ 안에만 있었다)
+//   ② 메일 상세 — 툴바 [고객으로 등록] + ⋯ 를 누르면 [상담으로 보내기] 가 보이는가(2026-11-27 설계 변경)
 //   ③ 음성 대조군 — 누르기 전에는 항목이 0개여야 한다(늘 떠 있는 것을 통과로 세지 않게)
 const b = require('./lib/browser');
 
@@ -75,18 +75,33 @@ async function run() {
     await b.sleep(3000);
     // 상세가 정말 열렸는지부터 판정한다 — 안 열렸으면 아래 판정은 무의미하다
     const detailUp = await page.evaluate(() => !!document.querySelector('[data-testid="mail-extract-task"]'));
-    const mail = await page.evaluate(() => {
-      const el = document.querySelector('[data-testid="mail-detail-promote-sale-inline"]');
+    // ★ 2026-11-27 설계 변경(523f75fd, Irene «상담으로 보내기가 아니라 이 이메일주소를 고객으로 등록하기가 중요») —
+    //   툴바 주 버튼은 [고객으로 등록], [상담으로 보내기] 는 ⋯ 메뉴에 남는다. 그래서 «⋯ 를 눌러 그 항목이 실제로 보이는가» 를 잰다.
+    //   고객에 붙은 스레드는 상담 문이 없는 것이 맞다(고객 이력) — 그때는 ⋯ 에 [고객 보기] 가 보여야 한다.
+    const pick = (sel) => {
+      const el = document.querySelector(sel);
       if (!el) return { found: false };
       const r = el.getBoundingClientRect();
       const hit = document.elementFromPoint(Math.round(r.left + r.width / 2), Math.round(r.top + r.height / 2));
       return { found: true, w: Math.round(r.width), h: Math.round(r.height), reachable: !!hit && (hit === el || el.contains(hit)), label: (el.innerText || '').trim() };
-    });
+    };
+    const inline = await page.evaluate(pick, '[data-testid="mail-detail-register-client-inline"]');
+    const beforeMenu = await page.evaluate(pick, '[data-testid="mail-detail-promote-sale"]');
+    await page.evaluate(() => { const t = document.querySelector('[data-testid="mail-detail-more"]'); if (t) t.click(); });
+    await b.sleep(600);
+    const promote = await page.evaluate(pick, '[data-testid="mail-detail-promote-sale"]');
+    const viewClient = await page.evaluate(pick, '[data-testid="mail-detail-view-client"]');
+    await page.keyboard.press('Escape').catch(() => {});
+    const mail = { inline, beforeMenu: beforeMenu.found, promote, viewClient: viewClient.found };
     if (!opened || !detailUp) {
-      push('메일 상세/[상담으로 보내기] 가 툴바에 보인다', false,
+      push('메일 상세/[상담으로 보내기] 가 ⋯ 메뉴에 보인다', false,
         `상세를 열지 못했다(행클릭=${opened} · 상세표식=${detailUp}) — 판정 불가`);
+    } else if (viewClient.found && viewClient.reachable) {
+      push('메일 상세/[상담으로 보내기] 가 ⋯ 메뉴에 보인다', !promote.found,
+        `고객에 붙은 스레드 — 상담 문 없음이 맞다 · ${JSON.stringify(mail)}`);
     } else {
-      push('메일 상세/[상담으로 보내기] 가 툴바에 보인다', mail.found === true && mail.reachable === true,
+      push('메일 상세/[상담으로 보내기] 가 ⋯ 메뉴에 보인다',
+        !beforeMenu.found && promote.found === true && promote.reachable === true && inline.found === true && inline.reachable === true,
         JSON.stringify(mail));
     }
 

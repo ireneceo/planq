@@ -5,7 +5,7 @@
 //     Q sales 상담 — 베타 안내 줄이 **보인다** · (수동) 자동 기준 안내 줄 숫자 = 서버 counts.auto_candidates
 //                   · (자동) 메일 행에 이유 칩(「답장함 · …」/「개인 주소」)이 보인다
 //     Q mail ?inquiry=1 — 「문의 후보만」 막대가 보이고 행마다 「문의 후보」 표시
-//     폰 메일 상세 툴바 [상담으로 보내기] 가 보이고 눌린다(폰의 유일한 문 — D7)
+//     폰 메일 상세 ⋯ 메뉴의 [상담으로 보내기] 가 보인다(폰의 문 — D7 · 2026-11-27 툴바 → ⋯)
 //   대조군: 칩 판정은 자동 모드에서만 기대한다(수동이면 칩 대신 안내 줄) — 두 모드 판정이 뒤집혀야 의미가 있다.
 //   ★ 설정은 원래 값으로 되돌린다.
 const b = require('./lib/browser');
@@ -107,8 +107,12 @@ async function run() {
           const [th] = await sql("SELECT id FROM email_threads WHERE business_id=? AND client_id IS NULL AND status<>'spam' AND account_id IN (SELECT id FROM email_accounts WHERE business_id=?) ORDER BY id DESC LIMIT 1", [biz, biz]);
           await b.goto(page, `/mail?folder=all&thread=${th.id}`);
           await b.dismissBlockers(page); await sleep(2500);
-          const btn = await visible(page, '[data-testid="mail-detail-promote-sale-inline"]');
-          push('폰 390 · 메일 상세 [상담으로 보내기] 가 보인다(폰의 문)', btn.ok, JSON.stringify(btn));
+          // ★ 2026-11-27 설계 변경(523f75fd·8a28eadd) — 폰 밴드2 한 줄 계약으로 [상담으로 보내기] 는 ⋯ 메뉴 안. 눌러서 보이는가를 잰다.
+          const pre = await visible(page, '[data-testid="mail-detail-promote-sale"]');
+          await page.evaluate(() => { const t = document.querySelector('[data-testid="mail-detail-more"]'); if (t) t.click(); });
+          await sleep(600);
+          const btn = await visible(page, '[data-testid="mail-detail-promote-sale"]');
+          push('폰 390 · 메일 상세 ⋯ 에 [상담으로 보내기] 가 보인다(폰의 문)', !pre.ok && btn.ok, JSON.stringify({ before: pre.ok, after: btn }));
         }
       } catch (e) {
         push(`${v.key} · 오류`, false, e.message.slice(0, 160));
