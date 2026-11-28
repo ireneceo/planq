@@ -1,0 +1,122 @@
+{
+  "version": "1.70.20",
+  "date": "2026-11-28",
+  "_auto": true,
+  "_range": "eae49a29..a6c73617",
+  "summary": {
+    "ko": "Q sale·고객·일정·청구서·파일이 더 고객 중심으로 편해졌어요",
+    "en": "Q sale, customer view, schedule, invoices, and files are now more customer‑centric and convenient"
+  },
+  "items": [
+    {
+      "ko": {
+        "title": "Q sale 문의 고객을 한 번에 등록·연결",
+        "body": "Q sale 에서 외부 AI·Cue 로 들어온 문의도 바로 고객으로 추가할 수 있어요. 같은 이메일 주소의 지난 메일이 자동으로 붙어, 새 상담을 시작해도 이전 대화를 한눈에 볼 수 있습니다."
+      },
+      "en": {
+        "title": "Add and link inquiry customers in Q sale in one step",
+        "body": "You can now turn inquiries that come via external AI or Cue into Q sale customers in one step. Past emails from the same address are automatically linked so you see previous conversations when starting a new consultation."
+      }
+    },
+    {
+      "ko": {
+        "title": "메일에서 바로 고객 등록·고객 정보 배지 표시",
+        "body": "연결 안 된 메일에는 «고객으로 등록» 버튼이 메인·⋯ 메뉴·폰 화면에 모두 보입니다. 등록된 고객 메일에는 «고객·이름·단계» 배지가 붙고, 목록에도 고객 태그가 보여 고객 정보를 바로 열어볼 수 있어요."
+      },
+      "en": {
+        "title": "Register customers directly from email and see customer badges",
+        "body": "Unlinked emails now show a “Register as customer” button in the main and ⋯ menus, including on mobile. For registered customers, emails display a “customer · name · stage” badge and a customer tag in the list so you can open customer details instantly."
+      }
+    },
+    {
+      "ko": {
+        "title": "일정 분류를 우리 팀에 맞게 직접 관리",
+        "body": "일정 분류를 워크스페이스에서 직접 추가하고, 이름·색·표시 여부·순서까지 바꿀 수 있습니다. 쓰지 않는 분류는 끄거나 삭제해, 우리 팀에 맞는 일정 분류만 깔끔하게 쓸 수 있어요."
+      },
+      "en": {
+        "title": "Fully customize schedule categories for your workspace",
+        "body": "Your workspace can now add schedule categories and edit their name, color, visibility, and order. Turn off or delete unused categories so your team only sees schedule types that actually match how you work."
+      }
+    },
+    {
+      "ko": {
+        "title": "청구서에 파일·문서를 함께 첨부",
+        "body": "Q Bill 청구서에 출처 문서 외에도 파일·문서를 추가로 첨부할 수 있습니다. 첨부마다 «고객에게 보이기» 여부를 정할 수 있고, 공개로 설정한 첨부는 청구서 공개 페이지에서 고객이 바로 내려받을 수 있어요."
+      },
+      "en": {
+        "title": "Attach extra files and documents to invoices",
+        "body": "In Q Bill, you can now attach additional files and documents to an invoice besides the source document. For each attachment you can choose whether it’s visible to the customer, and visible attachments are downloadable directly from the public invoice page."
+      }
+    },
+    {
+      "ko": {
+        "title": "업무에 중요도 설정으로 우선순위 정리",
+        "body": "업무 등록 화면에 «중요도» 칸이 생겨 긴급·높음·보통·낮음 중에서 고를 수 있습니다. 업무 상세와 같은 형식으로 표시되어, 팀이 어떤 일을 먼저 처리해야 할지 쉽게 맞춰볼 수 있어요."
+      },
+      "en": {
+        "title": "Set task priority levels to organize work",
+        "body": "The task creation form now includes a “Priority” field where you can choose from urgent, high, normal, or low. It’s shown in the same style as in task details so your team can quickly align on what to handle first."
+      }
+    },
+    {
+      "ko": {
+        "title": "Q talk 말풍선 정렬로 대화 읽기 더 편하게",
+        "body": "Q Talk 에서 내가 보낸 글은 오른쪽 민트 말풍선, 상대 글은 왼쪽 회색 말풍선으로 보입니다. 카카오톡·왓츠앱처럼 방향이 달라져, 누가 쓴 글인지 한눈에 구분할 수 있어요."
+      },
+      "en": {
+        "title": "Clear chat bubbles in Q Talk for easier reading",
+        "body": "In Q Talk, your own messages now appear as mint bubbles on the right, and others’ messages as gray bubbles on the left. Like familiar messengers, the different sides make it much easier to see who said what at a glance."
+      }
+    },
+    {
+      "ko": {
+        "title": "회의 Q note 에 멤버·고객을 참여자로 지정",
+        "body": "Q Note 회의 설정에서 참여자 칸에 워크스페이스 멤버와 고객을 직접 골라 넣을 수 있습니다. 기존처럼 이름을 직접 적어 넣는 방식도 그대로 쓸 수 있어요."
+      },
+      "en": {
+        "title": "Add members and customers as participants in Q Note",
+        "body": "In Q Note meeting settings, you can now select workspace members and customers as participants. You can still type in participant names manually as before if you prefer."
+      }
+    },
+    {
+      "ko": {
+        "title": "워크스페이스 전환 시 마지막 보던 화면으로 이동",
+        "body": "워크스페이스를 바꾸면 그 워크스페이스에서 마지막으로 보던 화면으로 바로 이동합니다. 처음 가는 곳이면 지금 보던 메뉴와 비슷한 위치(Q Talk 등)로 열려, 전환해도 흐름이 끊기지 않습니다."
+      },
+      "en": {
+        "title": "Return to the last screen when switching workspaces",
+        "body": "When you switch workspaces, PlanQ now takes you back to the last screen you viewed in that workspace. If it’s your first time there, it opens a matching area like Q Talk so your workflow continues smoothly across workspaces."
+      }
+    },
+    {
+      "ko": {
+        "title": "파일 «연결된 곳» 을 한눈에 보고 끊길 때 알려줌",
+        "body": "파일 상세에서 이 파일이 연결된 문서·업무·청구서 등을 «연결된 곳» 으로 모아 볼 수 있습니다. 연결이 끊어지는 작업(삭제·범위 축소 등)을 할 때는 미리 알려줘, 중요한 연결을 실수로 잃지 않도록 도와줍니다."
+      },
+      "en": {
+        "title": "See all places a file is linked and get warned before breaking links",
+        "body": "File details now show all documents, tasks, invoices, and more under “Linked places.” When an action would break a link (like deleting or narrowing scope), PlanQ warns you first so you don’t accidentally lose important connections."
+      }
+    },
+    {
+      "ko": {
+        "title": "그 밖의 개선",
+        "body": "고객 링크 대화가 실시간으로 더 빨리 갱신되고, Q mail 주소를 눌렀을 때 메일 보기·작성 메뉴가 더 잘 동작합니다. 공개 페이지 설정 화면에서 바로 공개 여부와 소개 문구를 손볼 수 있도록 안내를 다듬었습니다."
+      },
+      "en": {
+        "title": "Other improvements",
+        "body": "Customer-linked conversations now refresh more quickly in real time, and email address clicks in Q mail more reliably open view/compose options. Public pages also give clearer guidance so you can adjust visibility and intro text directly from the settings screen."
+      }
+    },
+    {
+      "ko": {
+        "title": "보안과 안정성 강화",
+        "body": "데이터를 더 안전하게 지키도록 보안과 안정성을 강화했습니다."
+      },
+      "en": {
+        "title": "Security and stability improvements",
+        "body": "We strengthened security and stability to keep your data safer."
+      }
+    }
+  ]
+}
