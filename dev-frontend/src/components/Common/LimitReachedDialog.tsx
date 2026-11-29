@@ -8,7 +8,7 @@ import { useTranslation } from 'react-i18next';
 import styled from 'styled-components';
 import { canPurchaseInApp, purchaseCopyKeys } from '../../utils/purchase';
 import { useAuth, apiFetch } from '../../contexts/AuthContext';
-import { fetchStatus } from '../../services/plan';
+import { fetchStatus, fetchAddons } from '../../services/plan';
 
 interface LimitDetail {
   code?: string;
@@ -22,17 +22,17 @@ interface LimitDetail {
   exempt?: boolean;
 }
 
-const CODE_TO_KEY: Record<string, { titleKey: string; descKey: string; addonHintKey?: string }> = {
-  members_quota_exceeded:       { titleKey: 'limit.members.title',   descKey: 'limit.members.desc',   addonHintKey: 'limit.members.addon' },
-  clients_quota_exceeded:       { titleKey: 'limit.clients.title',   descKey: 'limit.clients.desc',   addonHintKey: 'limit.clients.addon' },
+const CODE_TO_KEY: Record<string, { titleKey: string; descKey: string; addonHintKey?: string; addonCode?: string }> = {
+  members_quota_exceeded:       { titleKey: 'limit.members.title',   descKey: 'limit.members.desc',   addonHintKey: 'limit.members.addon', addonCode: 'member' },
+  clients_quota_exceeded:       { titleKey: 'limit.clients.title',   descKey: 'limit.clients.desc',   addonHintKey: 'limit.clients.addon', addonCode: 'clients_10' },
   projects_quota_exceeded:      { titleKey: 'limit.projects.title',  descKey: 'limit.projects.desc' },
   conversations_quota_exceeded: { titleKey: 'limit.conv.title',      descKey: 'limit.conv.desc' },
-  storage_quota_exceeded:       { titleKey: 'limit.storage.title',   descKey: 'limit.storage.desc',   addonHintKey: 'limit.storage.addon' },
+  storage_quota_exceeded:       { titleKey: 'limit.storage.title',   descKey: 'limit.storage.desc',   addonHintKey: 'limit.storage.addon', addonCode: 'storage_5gb' },
   file_size_exceeded:           { titleKey: 'limit.fileSize.title',  descKey: 'limit.fileSize.desc' },
   // 영상 등 큰 파일 — 자체 스토리지 한도를 넘으면 Drive 연결이 필요하다 (Irene 확정 2026-08-24)
   needs_drive_for_large_file:   { titleKey: 'limit.needsDrive.title', descKey: 'limit.needsDrive.desc' },
-  cue_quota_exceeded:           { titleKey: 'limit.cue.title',       descKey: 'limit.cue.desc',       addonHintKey: 'limit.cue.addon' },
-  qnote_quota_exceeded:         { titleKey: 'limit.qnote.title',     descKey: 'limit.qnote.desc',     addonHintKey: 'limit.qnote.addon' },
+  cue_quota_exceeded:           { titleKey: 'limit.cue.title',       descKey: 'limit.cue.desc',       addonHintKey: 'limit.cue.addon', addonCode: 'cue_1000' },
+  qnote_quota_exceeded:         { titleKey: 'limit.qnote.title',     descKey: 'limit.qnote.desc',     addonHintKey: 'limit.qnote.addon', addonCode: 'qnote_10h' },
   feature_not_in_plan:          { titleKey: 'limit.feature.title',   descKey: 'limit.feature.desc' },
   subscription_inactive:        { titleKey: 'limit.inactive.title',  descKey: 'limit.inactive.desc' },
 };
@@ -51,17 +51,18 @@ const LimitReachedDialog: React.FC = () => {
   const [switchErr, setSwitchErr] = useState('');
   const bizId = user?.business_id || null;
   const isOwner = user?.business_role === 'owner';
-  // 무료 플랜에는 추가 구매가 없다(config/plans ADDONS.available_in) — 무료에서 «add-on ₩4,900 즉시 추가» 를 보이면 살 수 없는 것을 안내한다.
-  const [onFree, setOnFree] = useState(false);
+  // 추가 구매 안내는 **이 플랜에서 살 수 있을 때만** — 판정은 서버 카탈로그(GET /addons = config/plans ADDONS.available_in) 한 곳.
+  //   무료에는 추가 구매가 없고, Starter(혼자)에는 멤버 추가가 없다(2026-11-29) — 살 수 없는 것을 안내하지 않는다.
+  const [buyable, setBuyable] = useState<Set<string> | null>(null);
   useEffect(() => {
-    setTrialSwitch(null); setSwitchErr(''); setOnFree(false);
+    setTrialSwitch(null); setSwitchErr(''); setBuyable(null);
     if (!detail || !bizId) return;
     let alive = true;
     (async () => {
       try {
+        fetchAddons(bizId).then((a) => { if (alive) setBuyable(new Set((a?.catalog || []).map((x) => x.code))); }).catch(() => { if (alive) setBuyable(new Set()); });
         const d = await fetchStatus(bizId);
         if (!alive) return;
-        setOnFree(d?.plan?.code === 'free');
         if (detail.code !== 'members_quota_exceeded') return;
         if (d?.team_trial?.available && d.plan?.code === 'free') { setTrialSwitch({ next: 'basic', fromFree: true }); return; }
         if (!d?.trial_plan_switch?.available) return;
@@ -92,7 +93,7 @@ const LimitReachedDialog: React.FC = () => {
   const desc = t(purchaseCopyKeys(map.descKey), { defaultValue: detail.message_en || '' }) as string;
   // App Store 3.1.1 — add-on 안내 문구는 가격·구매 방법을 담고 있어 네이티브에선 숨긴다.
   // "구매를 웹으로 안내하는 문구도 두지 않는다"(utils/purchase) 원칙과 정렬.
-  const addonHint = (canPurchaseInApp() && map.addonHintKey && !onFree) ? t(map.addonHintKey, '') : '';
+  const addonHint = (canPurchaseInApp() && map.addonHintKey && map.addonCode && buyable?.has(map.addonCode)) ? t(map.addonHintKey, '') : '';
 
   const upgradeUrl = detail.upgrade_url || '/business/settings/plan';
   const close = () => setDetail(null);

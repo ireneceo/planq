@@ -629,7 +629,7 @@
         "price": "₩9,900/mo",
         "sub": "The plan for working solo · 14-day trial",
         "features": [
-          "1 member (add-on for more)",
+          "1 member (teams: Basic)",
           "10 customers / 10 projects",
           "2GB storage",
           "Cue (AI teammate) — 50 actions/mo",
@@ -688,7 +688,7 @@
         {
           "name": "Extra members",
           "price": "₩4,900/seat/mo",
-          "desc": "Add one seat at a time when you need more people than your plan includes."
+          "desc": "On Basic and Pro, add people one at a time beyond the plan’s seats."
         },
         {
           "name": "Extra storage",
@@ -722,7 +722,7 @@
         },
         "team": {
           "q": "How many teammates can I invite?",
-          "a": "Free and Starter include 1 person, Basic 5 and Pro 10. Teams can try it together for 30 days without paying. On paid plans you can add more members one at a time (₩4,900/seat/mo)."
+          "a": "Free and Starter include 1 person, Basic 5 and Pro 10. Teams can try it together for 30 days without paying. On Basic and Pro you can add more members one at a time (₩4,900/seat/mo)."
         },
         "data": {
           "q": "Can I bring over my existing files and email?",

@@ -190,7 +190,8 @@ async function usageExceedsPlan(businessId, targetCode) {
   for (const [uKey, lKey, addonKey] of pairs) {
     let limit = target.limits[lKey];
     if (limit == null || limit === Infinity) continue;
-    if (addonKey && biz) limit += Number(biz[addonKey] || 0);
+    // 목표 플랜에서 살 수 없는 추가 구매는 한도에 더하지 않는다(체험 플랜 바꾸기가 그 칸을 비운다 — routes/plan_trial)
+    if (addonKey && biz && !require('../config/plans').unavailableAddonFields(biz, targetCode).includes(addonKey)) limit += Number(biz[addonKey] || 0);
     const used = Number(usage[uKey] || 0);
     if (used > limit) out.push({ key: uKey, used, limit });
   }

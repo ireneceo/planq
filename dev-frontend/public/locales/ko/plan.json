@@ -99,7 +99,7 @@
     "month": "월",
     "year": "년",
     "free": "무료",
-    "vat": "VAT 별도",
+    "vat": "VAT 포함",
     "startTrial": "무료 체험 시작",
     "upgrade": "업그레이드",
     "downgrade": "다운그레이드",
@@ -287,7 +287,9 @@
     "cancelScheduleDesc": "{{plan}} 로 예정된 전환을 취소하시겠습니까?",
     "confirm": "확인",
     "cancel": "취소",
-    "nextBillingDate": "다음 결제일"
+    "nextBillingDate": "다음 결제일",
+    "downgradeAddonBlocked": "내릴 플랜에서는 쓸 수 없는 추가 구매(예: 멤버 추가)가 있습니다. 먼저 추가 구매를 정리해야 하니 문의해 주세요.",
+    "downgradeFailed": "플랜을 바꾸지 못했습니다. 잠시 후 다시 시도해 주세요."
   },
   "enterprise": {
     "title": "Enterprise — 대규모 팀·맞춤 계약",

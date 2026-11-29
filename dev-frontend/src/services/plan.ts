@@ -228,14 +228,15 @@ export async function changePlan(
   businessId: number,
   toPlan: PlanCode,
   billingCycle: BillingCycle = 'monthly'
-): Promise<{ upgraded?: boolean; scheduled?: boolean; scheduled_plan?: PlanCode; effective_at?: string } | null> {
+): Promise<{ upgraded?: boolean; scheduled?: boolean; scheduled_plan?: PlanCode; effective_at?: string; error?: string } | null> {
   const r = await apiFetch(`/api/plan/${businessId}/change`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ to_plan: toPlan, billing_cycle: billingCycle }),
   });
-  const j = await r.json();
-  return j.success ? j.data : null;
+  const j = await r.json().catch(() => ({}));
+  // 실패를 null 로 삼키면 [확인] 을 눌러도 아무 일이 없는 창이 된다 — 이유 코드를 돌려준다
+  return j.success ? j.data : { error: j.message || 'failed' };
 }
 
 export async function cancelScheduledChange(businessId: number): Promise<boolean> {

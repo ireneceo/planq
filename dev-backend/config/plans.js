@@ -208,7 +208,9 @@ const ADDONS = {
     price_monthly: { KRW: 4_900, USD: 5 },
     unit: 1,                          // 1 회 구매 = 1명 추가
     field: 'addon_members',           // Business 컬럼명
-    available_in: ['starter', 'basic', 'pro'],
+    // Starter 는 «혼자» 요금 — 멤버 추가를 열면 Starter + 4명(29,500)이 Basic 5명(39,000)보다 싸진다.
+    //   2026-11-29 Irene «권고대로»: 팀이면 Basic(30일 팀 체험). 운영 Starter 멤버 추가 보유 0곳 확인 뒤 뺐다.
+    available_in: ['basic', 'pro'],
   },
   clients_10: {
     code: 'clients_10',
@@ -247,6 +249,13 @@ const ADDONS = {
     available_in: ['starter', 'basic', 'pro'],
   },
 };
+
+// 그 플랜에서 살 수 없는 추가 구매를 가지고 있나 — 플랜을 내릴 때(체험 플랜 바꾸기·내리기 예약) 본다.
+//   예: Basic 에서 산 멤버 추가를 들고 Starter(혼자)로 내려가면 «살 수 없는 좌석» 이 한도·갱신 청구에 남는다(2026-11-29).
+function unavailableAddonFields(biz, planCode) {
+  if (!biz) return [];
+  return Object.values(ADDONS).filter((a) => Number(biz[a.field] || 0) > 0 && !a.available_in.includes(planCode)).map((a) => a.field);
+}
 
 function getAddon(code) {
   return ADDONS[code] || null;
@@ -385,7 +394,7 @@ function trialSummaryForPrompt() {
   return `• 체험 — 워크스페이스를 만들 때 고른 플랜으로: 혼자(Starter) ${TRIAL_DAYS_BY_PLAN.starter}일 · 팀(Basic·Pro) ${TRIAL_DAYS_BY_PLAN.basic}일. 신용카드 필요 없음.`
     + `\n• 체험 중 한도 — 혼자 Cue ${solo.cue_actions_monthly}회·녹음 ${solo.qnote_minutes_monthly}분 / 팀 Cue ${team.cue_actions_monthly}회·녹음 ${team.qnote_minutes_monthly}분 (결제하면 그 플랜 한도)`
     + '\n• 체험이 끝나고 결제하지 않으면 잠기지 않고 무료 플랜으로 바뀜. 체험 중에 결제했다면 체험이 끝나기 전 해지하면 전액 환불.'
-    + '\n• 추가 구매(멤버·고객·Cue·녹음·저장공간)는 유료 요금제에서만';
+    + '\n• 추가 구매 — ' + Object.values(ADDONS).map((a) => `${a.name_ko} 월 ${a.price_monthly.KRW.toLocaleString('ko-KR')}원(${a.available_in.map((c) => PLANS[c].name).join('·')})`).join(' · ');
 }
 
 function toPublicJson(code) {
@@ -408,6 +417,7 @@ function toPublicJson(code) {
 
 module.exports = {
   PLANS,
+  unavailableAddonFields,
   trialSummaryForPrompt,
   PLAN_ORDER,
   ADDONS,

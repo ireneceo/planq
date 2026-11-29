@@ -1073,7 +1073,7 @@
       "qnote": "Add Q Note time",
       "storage": "Add storage"
     },
-    "footNote": "Limits increase as soon as you request; any amount due now appears in the payment notice on this page, and from the next bill the add-on is charged together with your plan until you cancel it.",
+    "footNote": "Limits increase as soon as you request; any amount due now appears in the payment notice on this page. From the next bill the add-on is charged together with your plan — contact us to reduce or cancel it.",
     "perMonth": "/ month",
     "requestBuy": "Request",
     "requestErr": "Request failed: {{msg}}",

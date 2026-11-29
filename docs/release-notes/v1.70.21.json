@@ -1,0 +1,32 @@
+{
+  "version": "1.70.21",
+  "date": "2026-11-29",
+  "_auto": true,
+  "_range": "a6c73617..38338993",
+  "summary": {
+    "ko": "체험 결제·환불 정리와 아이패드 속도 개선",
+    "en": "Clearer trial billing/refunds and faster iPad experience"
+  },
+  "items": [
+    {
+      "ko": {
+        "title": "체험 결제·환불 금액을 더 쉽게 확인",
+        "body": "체험 중 환불 시 함께 쓰던 애드온 청구까지 한 번에 정리되며, 요금제 화면에서 별도 애드온 청구 금액을 함께 볼 수 있습니다. 신청 전 예상 결제 금액과 가격·체험 안내 문구도 더 명확해졌습니다."
+      },
+      "en": {
+        "title": "Clearer trial billing and refund details",
+        "body": "When you refund during a trial, charges for any add-ons used in that period are now settled together. On the plan screen, separate add-on charges are shown with the plan, and the expected amount before confirming plus trial and pricing messages are now clearer."
+      }
+    },
+    {
+      "ko": {
+        "title": "아이패드에서 화면 전환 속도와 안정성 개선",
+        "body": "아이패드 등 터치 기기에서 탭 전환 시 불필요한 화면 유지가 줄어 속도가 개선되었습니다. 화면 조각이 늦게 뜨거나 실패할 때 자동 재시도하고, 연결이 끊기면 안내 문구로 상황을 알려줍니다."
+      },
+      "en": {
+        "title": "Faster and more stable experience on iPad",
+        "body": "On iPad and other touch devices, fewer screens are kept in the background, making tab switching smoother. When parts of a screen load slowly or fail, they are retried automatically, and you now see a clear message if the connection is lost."
+      }
+    }
+  ]
+}

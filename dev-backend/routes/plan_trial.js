@@ -71,6 +71,11 @@ async function trialPlanHandler(req, res, next) {
     try {
       // 옛 플랜 금액으로 만든 미결제 사전청구를 닫는다 — 결제 확정과 같은 «교체» 표시(billing.replacePendingCheckout).
       const replaced = await billing.replacePendingCheckout(businessId, t);
+      // 새 플랜에서 살 수 없는 추가 구매(예: Starter 의 멤버 추가)는 비운다 — 체험 중 추가 구매는 무료라 돌려줄 돈이 없다.
+      const dropFields = require('../config/plans').unavailableAddonFields(biz, plan_code);
+      if (dropFields.length) {
+        await require('../models').Business.update(Object.fromEntries(dropFields.map((f) => [f, 0])), { where: { id: businessId }, transaction: t });
+      }
       await planEngine.changePlan(businessId, {
         // 이력 reason 은 ENUM 이라 새 값을 넣으면 운영 스키마 변경이 필요하다 — 체험 (재)시작으로 남기고 note·감사로 가른다.
         toPlan: plan_code, reason: 'trial_start', changedBy: req.user.id,
@@ -81,7 +86,7 @@ async function trialPlanHandler(req, res, next) {
       planEngine.invalidateBusinessCache(businessId);
       require('../services/auditService').logAudit(req, {
         action: 'plan.trial_plan_change', targetType: 'business', targetId: businessId, businessId,
-        oldValue: { plan: fromPlan }, newValue: { plan: plan_code, trial_ends_at: biz.trial_ends_at, replaced_pending: replaced },
+        oldValue: { plan: fromPlan }, newValue: { plan: plan_code, trial_ends_at: biz.trial_ends_at, replaced_pending: replaced, dropped_addon_fields: dropFields },
       });
       return successResponse(res, { plan_code, trial_ends_at: biz.trial_ends_at, replaced_pending: replaced });
     } catch (e) { await t.rollback(); throw e; }

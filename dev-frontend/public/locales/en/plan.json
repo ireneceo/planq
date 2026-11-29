@@ -99,7 +99,7 @@
     "month": "mo",
     "year": "yr",
     "free": "Free",
-    "vat": "VAT excluded",
+    "vat": "VAT included",
     "startTrial": "Start free trial",
     "upgrade": "Upgrade",
     "downgrade": "Downgrade",
@@ -287,7 +287,9 @@
     "cancelScheduleDesc": "Cancel scheduled switch to {{plan}}?",
     "confirm": "Confirm",
     "cancel": "Cancel",
-    "nextBillingDate": "Next billing date"
+    "nextBillingDate": "Next billing date",
+    "downgradeAddonBlocked": "You have add-ons the lower plan does not offer (e.g. extra members). They need to be removed first — please contact us.",
+    "downgradeFailed": "Could not change the plan. Please try again shortly."
   },
   "enterprise": {
     "title": "Enterprise — custom contracts for larger teams",

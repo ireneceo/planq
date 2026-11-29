@@ -252,6 +252,10 @@ router.post('/:businessId/change', authenticateToken, checkBusinessAccess, async
     const isDowngrade = !isUpgrade && to_plan !== currentPlan.code;
 
     if (isDowngrade) {
+      // 내릴 플랜에서 살 수 없는 추가 구매를 가지고 있으면 예약하지 않는다(예: 멤버 추가를 들고 Starter 로) — 먼저 그 추가 구매를 정리해야 한다.
+      //   유료 기간에 낸 돈이 걸려 있어 자동으로 비우지 않는다(2026-11-29 — 운영 해당 0곳).
+      const blocked = require('../config/plans').unavailableAddonFields(biz, to_plan);
+      if (blocked.length) return res.status(409).json({ success: false, message: 'addon_not_available_on_target', data: { fields: blocked } });
       // 다운그레이드는 결제주기 말 적용 예약
       // 기준일 — 워크스페이스 만료일 → 활성 구독의 기간 끝 → +30일 (FIX_0AB A-③)
       const curSub = biz.plan_expires_at ? null : await billing.getCurrentSubscription(businessId);

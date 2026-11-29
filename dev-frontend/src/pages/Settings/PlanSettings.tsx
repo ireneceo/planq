@@ -219,9 +219,17 @@ const PlanSettings: React.FC<Props> = ({ businessId }) => {
     await load();
   }, [load]);
 
+  const [downgradeErr, setDowngradeErr] = useState('');
   const handleDowngradeConfirm = async () => {
     if (!actionPlan) return;
+    setDowngradeErr('');
     const r = await changePlan(businessId, actionPlan, cycle);
+    if (r && r.error) {
+      setDowngradeErr(r.error === 'addon_not_available_on_target'
+        ? t('confirm.downgradeAddonBlocked', '내릴 플랜에서는 쓸 수 없는 추가 구매(예: 멤버 추가)가 있습니다. 먼저 추가 구매를 정리해야 하니 문의해 주세요.')
+        : t('confirm.downgradeFailed', '플랜을 바꾸지 못했습니다. 잠시 후 다시 시도해 주세요.'));
+      return;
+    }
     if (r) { setActionPlan(null); await load(); }
   };
 
@@ -744,9 +752,10 @@ const PlanSettings: React.FC<Props> = ({ businessId }) => {
                   </WarnBox>
                 );
               })()}
+              {downgradeErr && <WarnBox role="alert" data-testid="plan-downgrade-error"><WarnTitle>{downgradeErr}</WarnTitle></WarnBox>}
             </DBody>
             <DFooter>
-              <BtnGhost type="button" onClick={() => setActionPlan(null)}>{t('confirm.cancel')}</BtnGhost>
+              <BtnGhost type="button" onClick={() => { setActionPlan(null); setDowngradeErr(''); }}>{t('confirm.cancel')}</BtnGhost>
               <BtnDanger type="button" onClick={handleDowngradeConfirm}>{t('confirm.confirm')}</BtnDanger>
             </DFooter>
           </Dialog>
