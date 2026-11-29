@@ -20,7 +20,7 @@ const CUE_TOOLS_ENABLED = process.env.CUE_TOOLS_ENABLED !== '0';
 // 사이클 P7 — Q helper / Cue 모드 분리 (데이터 격리).
 //   mode='qhelper' : PlanQ 매뉴얼 전담. 워크스페이스 컨텍스트 X.
 //   mode='workspace' : 현재 활성 워크스페이스 컨텍스트 주입 (Cue 페르소나).
-const { SYSTEM_PROMPT_QHELPER, SYSTEM_PROMPT_WORKSPACE, SYSTEM_PROMPT_GUEST, normalizeHistory, historyAnswer } = require('../services/cuePrompts');
+const { SYSTEM_PROMPT_QHELPER, SYSTEM_PROMPT_WORKSPACE, SYSTEM_PROMPT_GUEST, normalizeHistory, historyAnswer, appSafePrompt, isAppBody } = require('../services/cuePrompts');
 // 질문 기록·주제 분석(Fable 판정 B5) — 답변 끝줄 분류 태그(추가 LLM 호출 0)·스위치·가명처리는 services/cueQuestionAnalysis.js 한 곳.
 const cueQA = require('../services/cueQuestionAnalysis');
 const cueStream = require('../services/cueStream');
@@ -141,7 +141,8 @@ router.post('/help-public', async (req, res, next) => {
     }
 
     // 캐시 hit — LLM 호출 없이 바로 응답 (마케팅 비용 절감)
-    const hash = guestQuestionHash(q);
+    // 앱 답(요금 안내 없음)과 웹 답이 같은 저장 칸을 쓰지 않게 질문 열쇠를 가른다(3.1.3(f))
+    const hash = guestQuestionHash(q) + (isAppBody(req.body) ? ':app' : '');
     const cached = guestCache.get(hash);
     if (cached && cached.expiresAt > Date.now()) {
       const logId = await logHelpQuestion({ mode: 'public', question: q, answered: true, lang: 'ko' });
@@ -167,7 +168,7 @@ router.post('/help-public', async (req, res, next) => {
     const { content, fallback } = await callLLM({
       purpose: 'kb_answer',
       messages: [
-        { role: 'system', content: SYSTEM_PROMPT_GUEST + cueQA.CLASSIFY_INSTRUCTION },
+        { role: 'system', content: (isAppBody(req.body) ? appSafePrompt(SYSTEM_PROMPT_GUEST) : SYSTEM_PROMPT_GUEST) + cueQA.CLASSIFY_INSTRUCTION },
         { role: 'user', content: q },
       ],
       // ★ maxTokens 를 여기서 덮지 않는다 — 상한은 purpose 레지스트리
@@ -225,12 +226,15 @@ router.post('/help', authenticateToken, ...helpLimiter, async (req, res, next) =
 
     // 사이클 P7 — 모드 분리 (qhelper / workspace)
     const finalMode = mode === 'workspace' ? 'workspace' : 'qhelper';
-    const systemPrompt = finalMode === 'workspace' ? SYSTEM_PROMPT_WORKSPACE : SYSTEM_PROMPT_QHELPER;
+    const basePrompt = finalMode === 'workspace' ? SYSTEM_PROMPT_WORKSPACE : SYSTEM_PROMPT_QHELPER;
+    // 앱에서 온 질문은 요금·체험 안내를 빼고 답한다(App Store 3.1.3(f) · services/cuePrompts.appSafePrompt)
+    const inApp = isAppBody(req.body);
+    const systemPrompt = inApp ? appSafePrompt(basePrompt) : basePrompt;
 
     // Q위키 RAG → sources[]. ★ Cue 모드에도(여태 qhelper 만 → 제품 질문에 일반론, 2026-10-06) · 4건(3건이면 정답 글 4위가 빠졌다).
     //   ★ 2026-10-23 «검색창 Cue 가 너무 오래 걸려» — 문맥 수집(아래)과 서로 기대는 것이 없는데 그 **뒤에** 순서대로 돌아
     //     임베딩 왕복(0.15~0.6초)만큼 더 기다렸다. 먼저 띄우고 문맥을 붙인 뒤에 받는다(실패는 안에서 삼켜 빈 결과).
-    const wikiP = require('../services/wikiSearch').retrieveForAnswer(retrievalQuery, { limit: 4 });
+    const wikiP = require('../services/wikiSearch').retrieveForAnswer(retrievalQuery, { limit: 4, app: inApp });
 
     // 페이지 컨텍스트는 두 모드 모두 공유 (현재 보고 있는 화면)
     let ctxBlock = '';
@@ -372,7 +376,7 @@ router.post('/help', authenticateToken, ...helpLimiter, async (req, res, next) =
     // #81 — workspace 모드 + 킬스위치 on 이면 도구를 쓴다. 2026-10-12: 에이전트 카탈로그 위로 접었다(docs/CUE_REGISTRY_FOLD_DESIGN.md) —
     //   읽기는 루프가 실행(상한 라운드 4·읽기 6·12초), 쓰기는 **제안만**(카드). 실행은 execute-action 하나.
     const useTools = CUE_TOOLS_ENABLED && finalMode === 'workspace' && !!workspaceBizId;
-    const llmOpts = { purpose: 'kb_answer', temperature: 0.3, fallback: '', cacheKey: `planq-cue-${finalMode}` };   // maxTokens 는 덮지 않는다(services/llm.js kb_answer 단일 원천)
+    const llmOpts = { purpose: 'kb_answer', temperature: 0.3, fallback: '', cacheKey: `planq-cue-${finalMode}${inApp ? '-app' : ''}` };   // maxTokens 는 덮지 않는다(services/llm.js kb_answer 단일 원천)
     let content; let fallback; let usedModel; let input_tokens; let output_tokens; let cached_tokens = 0; let proposedAction = null; let proposedActions = [];
     if (useTools) {
       const conv = await cueTools.converse({ p: await cueTools.principalOf(req.user.id, workspaceBizId, req.user.platform_role), messages, callLLM, llmOpts,

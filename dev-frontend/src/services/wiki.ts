@@ -2,6 +2,7 @@
 // 공개+로그인 read. 게스트는 public article 만 (apiFetch 가 토큰 없으면 게스트로 호출).
 import { apiFetch } from '../contexts/AuthContext';
 import i18n from '../i18n';
+import { isNativeApp } from './native';
 
 export interface WikiBlock {
   type: 'heading' | 'text' | 'step' | 'callout' | 'image';
@@ -66,7 +67,8 @@ async function getJson<T>(url: string): Promise<T> {
 // 화면이 지금 쓰는 언어 = i18n 하나. 랜딩 GNB 의 KO/EN 은 changeLanguage 만 부르므로
 //   부르는 화면은 이 값(wikiLang)을 의존성으로 걸어 언어가 바뀌면 다시 불러야 한다.
 export const wikiLang = (lng?: string): 'ko' | 'en' => ((lng || i18n.language || 'ko').slice(0, 2) === 'en' ? 'en' : 'ko');
-const langParam = () => wikiLang();
+// 앱(iOS/Android)이면 &app=1 — 서버가 요금·체험·구독 글을 뺀다(App Store 3.1.3(f) · dev-backend/services/wikiAppFilter.js)
+const langParam = () => wikiLang() + (isNativeApp() ? '&app=1' : '');
 
 export async function fetchWikiCategories(): Promise<WikiCategory[]> {
   return getJson<WikiCategory[]>(`/api/wiki/categories?lang=${langParam()}`);

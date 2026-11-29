@@ -10,6 +10,7 @@ import styled from 'styled-components';
 import { useAuth } from '../../contexts/AuthContext';
 import { displayName } from '../../utils/displayName';
 import { fetchStatus, type PlanStatus, type PlanCode } from '../../services/plan';
+import { canPurchaseInApp } from '../../utils/purchase';
 
 const daysUntil = (iso: string | null): number => {
   if (!iso) return 0;
@@ -64,7 +65,8 @@ const UserChip: React.FC = () => {
       <ChipLink to="/profile" title={t('userChip.title', { defaultValue: '내 프로필' }) as string} $phoneHide>
         <Greeting>{t('userChip.greeting', { name, defaultValue: '안녕하세요, {{name}}님' })}</Greeting>
       </ChipLink>
-      {status && tone && planLabel && (
+      {/* App Store 3.1.3(f) — 앱 안에서는 플랜·체험 배지를 보이지 않는다(2026-11-29 Fable 판정 가) */}
+      {canPurchaseInApp() && status && tone && planLabel && (
         <PlanBadge
           to="/business/settings/plan"
           $bg={tone.bg}

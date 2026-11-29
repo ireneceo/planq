@@ -18,6 +18,7 @@ import {
 import { isEnterAction } from '../../utils/imeKey';
 import PlanQSelect from '../../components/Common/PlanQSelect';
 import { purchaseCopyKeys } from '../../utils/purchase';
+import { isNativeApp } from '../../services/native';
 import { INDUSTRY_CODES } from '../../config/industries';
 
 interface InviteRow {
@@ -307,6 +308,13 @@ const WelcomePage: React.FC = () => {
           {joinMsg && <ErrText>{joinMsg}</ErrText>}
         </Card>
 
+        {/* App Store 3.1.3(f) — 앱에서는 워크스페이스를 만들지 않는다(체험·요금 표면이 따라온다). 초대·참여만.
+            워크스페이스는 조직 관리자가 웹에서 만든다 — 2026-11-29 Fable 판정 가) */}
+        {isNativeApp() ? (
+          <Card data-testid="welcome-native-none">
+            <Empty>{t('create.nativeNone', '참여 중인 워크스페이스가 없습니다. 조직의 초대를 받으면 여기에 나타납니다.')}</Empty>
+          </Card>
+        ) : (
         <Card data-testid="welcome-create">
           <CardTitle>{t('create.title')}</CardTitle>
           <Hint data-testid="welcome-biz-notice">{t('create.bizNotice')}</Hint>
@@ -353,6 +361,7 @@ const WelcomePage: React.FC = () => {
             </PrimaryBtn>
           </CreateRow>
         </Card>
+        )}
       </Main>
     </Page>
   );

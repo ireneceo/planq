@@ -114,7 +114,8 @@ const UsageWarningCard: React.FC<Props> = ({ businessId }) => {
           )}
         </TitleArea>
         <CtaGroup>
-          <CtaLink to="/business/settings/plan#usage">{t('usageWarn.detail', '사용량 자세히')}</CtaLink>
+          {/* 앱에는 플랜 화면이 없다(3.1.3(f) · 2026-11-29) — 갈 곳 없는 링크를 두지 않는다 */}
+          {canPurchaseInApp() && <CtaLink to="/business/settings/plan#usage">{t('usageWarn.detail', '사용량 자세히')}</CtaLink>}
           {/* App Store 3.1.1 — 네이티브에선 구매 유도 CTA 숨김. 사용량 확인 링크는 정보라 유지.
               결제 면제 워크스페이스도 같이 숨긴다 — 눌러도 체크아웃이 400 billing_exempt 다. */}
           {canPurchaseInApp() && !exempt && (

@@ -1156,7 +1156,8 @@
     },
     "fileSize": {
       "title": "File too large",
-      "desc": "This file exceeds the single-file size limit on your plan."
+      "desc": "This file exceeds the single-file size limit on your plan.",
+      "desc_native": "This file is larger than the allowed size. Upload a smaller file or contact your workspace admin."
     },
     "cue": {
       "title": "Cue AI monthly limit reached",
@@ -1173,12 +1174,14 @@
     "feature": {
       "title": "Not in your plan",
       "desc": "This feature is available on higher plans.",
-      "desc_native": "This feature isn't available in this workspace. Please contact your workspace admin."
+      "desc_native": "This feature isn't available in this workspace. Please contact your workspace admin.",
+      "title_native": "Not available in this workspace"
     },
     "inactive": {
       "title": "Subscription inactive",
       "desc": "Pay your invoice to restore access. Check the billing page.",
-      "desc_native": "This workspace isn't available right now. Please contact your workspace admin."
+      "desc_native": "This workspace isn't available right now. Please contact your workspace admin.",
+      "title_native": "This workspace is unavailable right now"
     },
     "generic": {
       "title": "Limit reached",

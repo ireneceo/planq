@@ -77,6 +77,7 @@ const NoteCaptureStandalonePage = lazyRetry(() => import('./pages/QNote/NoteCapt
 const HelpStandalonePage = lazyRetry(() => import('./pages/Help/HelpStandalonePage'));
 // 위키를 감쌀 랜딩 GNB/푸터 (WikiShell). 라우트가 Suspense 안이라 lazy 안전.
 const LandingLayout = lazyRetry(() => import('./components/Landing/LandingLayout'));
+const NativeWikiBar = lazyRetry(() => import('./components/Layout/NativeWikiBar'));
 const WikiPage = lazyRetry(() => import('./pages/Wiki/WikiPage'));
 const WikiArticlePage = lazyRetry(() => import('./pages/Wiki/WikiArticlePage'));
 const ProfilePage = lazyRetry(() => import('./pages/Profile/ProfilePage'));
@@ -266,6 +267,8 @@ function NativeMarketingRedirect() {
  */
 function WikiShell({ children }: { children: React.ReactNode }) {
   if (isPopoutWindow()) return <>{children}</>;
+  // 앱: 랜딩 GNB·푸터(요금제·가입 링크) 대신 돌아가기 줄만 — App Store 3.1.3(f), 2026-11-29 Fable 판정 가)
+  if (isNativeApp()) return <NativeWikiBar>{children}</NativeWikiBar>;
   return <LandingLayout transparentTop={false}>{children}</LandingLayout>;
 }
 

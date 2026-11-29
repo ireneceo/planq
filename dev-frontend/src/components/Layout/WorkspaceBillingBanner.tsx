@@ -66,6 +66,9 @@ export default function WorkspaceBillingBanner() {
 
   const kind = pickBanner(status);
   if (!kind || dismissed || onPlatformAdmin) return null;
+  // App Store 3.1.3(f) — 앱 안에서는 미결제·유예·무료 전환 띠를 띄우지 않는다(구독 상태 = 결제 깔때기로 읽힌다).
+  //   잠긴 워크스페이스는 TrialStatusBanner 가 중립 문구로 알린다. 2026-11-29 Fable 판정 가)
+  if (!canPurchaseInApp()) return null;
 
   const graceEndsIn = kind === 'grace' ? daysLeft(status?.subscription?.grace_ends_at || null) : null;
   const periodEndedAt = status?.subscription?.current_period_end || null;

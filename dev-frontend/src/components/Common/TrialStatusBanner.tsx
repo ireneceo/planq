@@ -81,6 +81,10 @@ const TrialStatusBanner: React.FC<Props> = ({ businessId }) => {
   // active 정상 사용 중 → 배너 미노출
   if (status.subscription_status === 'active' && !status.in_trial) return null;
 
+  // App Store 3.1.3(f) — 앱 안에서는 체험·마감 안내를 띄우지 않는다(유료 구독 깔때기로 읽힌다).
+  //   잠긴 워크스페이스만 중립 문구로 알린다(아래 canceled · titleNative/descNative). 2026-11-29 Fable 판정 가)
+  if (!canPurchaseInApp() && status.subscription_status !== 'canceled') return null;
+
   let tone: Tone = 'info';
   let title = '';
   let desc = '';

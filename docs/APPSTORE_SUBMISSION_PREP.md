@@ -235,3 +235,52 @@ Thank you.
 2. 스크린샷: 확인 페이지 CPP A 순서(3→6→1→2→4→5)로 iPhone 1206×2622 · iPad 13″.
 3. 프로모션 텍스트 = CPP A 문구 · 키워드 연결 = A 키워드(견적서,인보이스,계약서,전자서명,거래처) → 심사에 제출.
 4. 같은 방법으로 B «팀 업무관리»(2→4→5→1→6→3) · C «고객 채팅»(1→5→6→2→3→4).
+
+## 9. 1.0.1 재반려(2026-11-18 «previously identified issues») 대응 — 앱 = 로그인 전용 (2026-11-29 · Fable 판정 가 · [Opus] 구현)
+
+### 왜 또 반려됐나 (Fable 판정, 가능성 순)
+1. **앱 안에서 누구나 가입 → 워크스페이스 만들기 → «무료 체험으로 만들기»** — 유료 구독 깔때기가 앱 안에 있었다(«혼자 시작» 고르기 포함). 답신 «조직에만 판매» 와 화면이 어긋났다.
+2. **1인 요금제를 우리 스스로 인정** — 3.1.3(c) 는 «consumer, single user, family 판매는 IAP». 11-17 답신의 «entry plan is for sole-proprietor businesses» 가 (c) 주장을 닫았다. → 이번 답신은 근거를 **3.1.3(f)(무료 단독 companion 앱)** 로 바꾸고, (c) 인용을 정정한다.
+3. 남은 구독 표면 — 체험 띠·플랜 배지·«구독 플랜» 메뉴/화면·결제 이력·도움말 «체험 고르기/요금» 글·Q helper 의 가격 답.
+
+### 앱에서 바꾼 것 (전부 웹 쪽 — 앱은 planq.kr 를 그대로 불러오므로 **운영 배포 = 빌드 22 에 반영**, 새 바이너리 불필요)
+| 무엇 | 앱에서 | 파일 |
+|---|---|---|
+| 공개 가입 | «회원가입» 링크 대신 «PlanQ 계정이 있는 조직 구성원용 앱입니다» · /register → /login(초대 링크 가입만 유지) · «홈으로» 링크 없음 | `Login/LoginPage` · `Register/RegisterPage` |
+| 워크스페이스 만들기·체험 | «시작하기» 만들기 카드 → «참여 중인 워크스페이스가 없습니다. 조직의 초대를 받으면 여기에 나타납니다.» · 전환기 «새 워크스페이스 만들기» 없음(받은 초대·참여 코드는 그대로) | `Welcome/WelcomePage` · `Layout/WorkspaceSwitcher` |
+| 체험·결제 띠 | 체험 N일·마감·미결제·유예·무료 전환 띠 없음 — 잠긴 워크스페이스만 중립 문구 | `Common/TrialStatusBanner` · `Layout/WorkspaceBillingBanner` |
+| 플랜 표면 | 대시보드 플랜 배지 · «구독 플랜» 메뉴 · /business/settings/plan(직접 주소 → 첫 설정 탭) · 사용량 카드·한도 창의 «사용량 자세히» 링크 없음 · 한도 창 제목/설명의 «플랜·구독» 문구 중립화 | `Layout/UserChip` · `config/navMenus` · `Settings/WorkspaceSettingsPage` · `Common/UsageWarningCard` · `Common/LimitReachedDialog` · `common.json limit.*_native` |
+| 도움말 | 랜딩 GNB·푸터(요금제·가입) 대신 «← 뒤로» 줄 · 요금·체험·구독 글은 목록·검색·상세·관련 글·«이 화면에서» 에서 뺌(?app=1, dev 실측 97 → 81) | `Layout/NativeWikiBar` · `services/wiki.ts` · 서버 `services/wikiAppFilter.js` · `routes/wiki.js` |
+| Q helper·Cue | 앱에서 물으면 요금표·체험·추가 구매 블록 없이, 요금 질문엔 «앱에서는 요금·결제 안내를 하지 않아요. 워크스페이스 관리자에게 문의해 주세요.» · 위키 근거도 같은 거르기 · 손님 답 저장 칸 분리 | `hooks/useCueChat` · `services/cuePrompts.appSafePrompt` · `routes/cue.js` · `services/wikiSearch.retrieveForAnswer` |
+
+- 그대로 둔 것: 약관(/terms — 법적 문서, 유료 등급 이름 있음 · 구매 링크 없음) · Q Bill 고객 청구(3.1.3(e)) · «확인 필요» 의 구독 항목(B안 때 금액·링크 지움, 개수만) · 종(알림) 목록의 옛 결제·체험 알림(데모 계정엔 없음 — 걸리면 다음에) · 구글·애플 로그인으로 새 주소가 들어오면 계정만 생기고 워크스페이스 없음(아무것도 못 함).
+- ⚠️ **승인 뒤 되돌리지 않는다** — 숨긴 것을 다시 켜면 2.3.1(숨은 기능) 위험. 판정 술어는 `utils/purchase.canPurchaseInApp`(+ 서버 `?app=1`·`body.app`) 한 벌.
+- 실측(dev, 아이폰 앱 흉내 393×852): 가입 링크 0 · /register → /login · 초대 가입 /register?redirect=/invite/… 열림 · /welcome 체험·결제 문구 0 · 플랜 화면/메뉴 0 · 도움말 «체험 고르기» 404(웹 200) · Q helper 앱 답에 가격 0(웹 대조군은 가격 답) · 웹 대조군 그대로(가입 링크·체험 만들기·플랜 화면 있음) · 앱 로그인 카나리 8/8 · build EXIT 0.
+
+### 제출 순서 (Irene — 운영 배포 뒤)
+1. 운영 배포에 이 변경이 들어갔는지 확인(planq.kr 앱에서 로그인 화면에 «회원가입» 이 없으면 반영됨).
+2. App Store Connect › PlanQ › 1.0.1 › 해결 센터(App Review) 에 아래 답신 회신 → 빌드 22 그대로 «심사에 다시 제출».
+3. 앱 설명·스크린샷은 §8 문구 그대로(가격·요금제·구독·프리랜서·개인 금지어 0건 — 11-16 기계 검사).
+
+### Apple 답신 초안 (영문 — Irene 확인 전)
+```
+Hello App Review team,
+
+Thank you for your feedback. We have reviewed the remaining issue under Guidelines 3.1.1 and 3.1.3 and made further changes to the app. All of the changes are server-side and are already live in build 22 (the app loads its interface from our server), so we are resubmitting the same build.
+
+Correction to our previous reply: we cited Guideline 3.1.3(c). The more accurate basis is Guideline 3.1.3(f). PlanQ for iOS is a free, stand-alone companion app to our paid web-based work-management tool. PlanQ has a free tier and paid tiers on the web; paid subscriptions are purchased only by a workspace owner on our website, never in the app.
+
+With this update, the iOS app contains:
+- No public sign-up. The app is for signing in to existing PlanQ accounts; people join a workspace only through an invitation from their organization.
+- No workspace creation and no way to start a trial.
+- No prices, no plan or billing screens, no payment history, and no trial, upgrade or payment banners.
+- No purchase, upgrade or sales-inquiry buttons, and no calls to action or links to purchase outside the app. This also applies to the in-app help articles and to the in-app help assistant, which does not answer pricing questions in the app.
+
+Our Terms of Service remain viewable as a legal document; they contain no purchase links. Invoices that our business users send to their own clients for real-world services remain, as they fall under Guideline 3.1.3(e).
+
+The demo account sign-in details are in the App Review Information section. If any screen still looks like a purchase path to you, please tell us which one and we will fix it right away.
+
+Thank you.
+```
+- 말하지 않는 것(Fable): «조직에만 판매» · «개인/1인 플랜 없음» · «sole-proprietor entry plan» · 무료 등급을 감추는 말 · «나중에 다시 켤 수 있다» 는 뉘앙스.
+- 이번에도 반려되면: 다) 웹 유료 플랜을 조직 판매로 강화(결제 때 사업자등록번호 필수 또는 Starter 2석 이상) 또는 IAP — Irene 결정.

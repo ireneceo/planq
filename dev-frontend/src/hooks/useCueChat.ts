@@ -12,6 +12,7 @@ import { useCallback, useRef, useState } from 'react';
 import { apiFetch } from '../contexts/AuthContext';
 import { mapApiError } from '../utils/apiError';
 import type { CueProposal, CueActionResult } from '../components/Common/CueActionCard';
+import { isNativeApp } from '../services/native';
 
 export interface CueTurn {
   q: string;
@@ -170,12 +171,15 @@ export function useCueChat(opts: Options) {
     onAfterSend?.();
     try {
       const url = isGuest ? '/api/cue/help-public' : '/api/cue/help';
+      // app: 앱(iOS/Android)에서 물으면 서버가 요금·체험 안내를 빼고 답한다(App Store 3.1.3(f) · services/cuePrompts appSafe)
+      const app = isNativeApp() ? 1 : undefined;
       const body = isGuest
-        ? { question: q }
+        ? { question: q, app }
         : {
             question: q,
             mode,
             history,
+            app,
             // ★ search 를 반드시 같이 보낸다. 서버는 path+search 를 이어 붙여
             //   `?conv=` `?thread=` `?project=` 를 읽는다 — 빼면 컨텍스트가 통째로 죽는다.
             page_context: { path: location.pathname, search: location.search || undefined },

@@ -12,6 +12,8 @@ const { successResponse, errorResponse, parsePagination, paginatedResponse } = r
 const HelpCategory = require('../models/HelpCategory');
 const HelpArticle = require('../models/HelpArticle');
 const { searchArticleIds } = require('../services/wikiSearch');
+// 앱(?app=1)에서는 요금·체험·구독 글을 뺀다 — App Store 3.1.3(f), 판정 한 곳(services/wikiAppFilter)
+const { isAppRequest, hiddenInApp } = require('../services/wikiAppFilter');
 
 // 요청 언어 — ?lang= 우선, Accept-Language fallback, 기본 ko
 function reqLang(req) {
@@ -92,10 +94,14 @@ router.get('/categories', optionalAuth, async (req, res, next) => {
     const articleWhere = visibilityWhere(req);
     // 발행(+게스트는 public) article 이 1건 이상 있는 카테고리만 노출
     // #194 — 'updates'(제품 공지/체인지로그) 카테고리는 도움말이 아니므로 위키 목록에서 제외.
+    const inApp = isAppRequest(req);
     const cats = await HelpCategory.findAll({
       where: { slug: { [Op.ne]: 'updates' } },
       include: [{
-        model: HelpArticle, as: 'articles', attributes: ['id'], where: articleWhere, required: true,
+        // 앱이면 거를 글 본문까지 읽어 센다(앱에서 0건이 되는 분류는 빠진다)
+        model: HelpArticle, as: 'articles',
+        attributes: inApp ? ['id', 'title_ko', 'title_en', 'summary_ko', 'summary_en', 'body_ko', 'body_en'] : ['id'],
+        where: articleWhere, required: true,
       }],
       order: [['sort_order', 'ASC'], ['id', 'ASC']],
     });
@@ -103,9 +109,9 @@ router.get('/categories', optionalAuth, async (req, res, next) => {
     const seen = new Map();
     for (const c of cats) {
       if (!seen.has(c.id)) seen.set(c.id, { cat: c, count: 0 });
-      seen.get(c.id).count += (c.articles ? c.articles.length : 0);
+      seen.get(c.id).count += (c.articles ? c.articles.filter((a) => !inApp || !hiddenInApp(a)).length : 0);
     }
-    const data = [...seen.values()].map(({ cat, count }) => ({
+    const data = [...seen.values()].filter(({ count }) => count > 0).map(({ cat, count }) => ({
       ...serializeCategory(cat, lang),
       article_count: count,
     }));
@@ -148,12 +154,21 @@ router.get('/articles', optionalAuth, async (req, res, next) => {
       // 검색 점수 순서대로 재정렬
       const orderMap = new Map(ids.map((id, i) => [id, i]));
       all.sort((x, y) => (orderMap.get(x.id) ?? 999) - (orderMap.get(y.id) ?? 999));
-      const total = all.length;
-      const pageRows = all.slice(offset, offset + limit);
+      const shown = isAppRequest(req) ? all.filter((a) => !hiddenInApp(a)) : all;
+      const total = shown.length;
+      const pageRows = shown.slice(offset, offset + limit);
       return paginatedResponse(res, pageRows.map((a) => serializeArticle(a, lang)), total, { limit, page, offset });
     }
 
-    // 일반 목록
+    // 일반 목록 — 앱이면 다 읽어 거른 뒤 자른다(거른 뒤 수가 pagination 과 맞게)
+    if (isAppRequest(req)) {
+      const all = (await HelpArticle.findAll({
+        where,
+        include: [{ model: HelpCategory, as: 'category', attributes: ['id', 'slug', 'title_ko', 'title_en'] }],
+        order: [['sort_order', 'ASC'], ['id', 'ASC']],
+      })).filter((a) => !hiddenInApp(a));
+      return paginatedResponse(res, all.slice(offset, offset + limit).map((a) => serializeArticle(a, lang)), all.length, { limit, page, offset });
+    }
     const { rows, count } = await HelpArticle.findAndCountAll({
       where,
       include: [{ model: HelpCategory, as: 'category', attributes: ['id', 'slug', 'title_ko', 'title_en'] }],
@@ -178,7 +193,9 @@ router.get('/context', authenticateToken, async (req, res, next) => {
       include: [{ model: HelpCategory, as: 'category', attributes: ['id', 'slug', 'title_ko', 'title_en'] }],
       order: [['sort_order', 'ASC']],
     });
+    const inApp = isAppRequest(req);
     const matched = arts
+      .filter((a) => !inApp || !hiddenInApp(a))
       .filter((a) => {
         const lr = String(a.linked_route || '').replace(/\/+$/, '');
         if (!lr) return false;
@@ -199,7 +216,8 @@ router.get('/articles/:slug', optionalAuth, async (req, res, next) => {
       where: { slug: req.params.slug },
       include: [{ model: HelpCategory, as: 'category', attributes: ['id', 'slug', 'title_ko', 'title_en'] }],
     });
-    if (!article || !article.is_published) {
+    // 앱에서는 요금·체험 글을 «없음» 으로 답한다(웹 주소로 열면 그대로 보인다)
+    if (!article || !article.is_published || (isAppRequest(req) && hiddenInApp(article))) {
       return errorResponse(res, 'article_not_found', 404, 'not_found');
     }
     // 게스트는 public 만 (격리 — V2)
@@ -216,7 +234,7 @@ router.get('/articles/:slug', optionalAuth, async (req, res, next) => {
     });
 
     const data = serializeArticle(article, lang, { withBody: true });
-    data.related = related.map((a) => serializeArticle(a, lang));
+    data.related = related.filter((a) => !isAppRequest(req) || !hiddenInApp(a)).map((a) => serializeArticle(a, lang));
 
     // 캐시 — article 은 거의 불변 (§8). ETag = updated_at 해시.
     res.set('Cache-Control', 'public, max-age=300');

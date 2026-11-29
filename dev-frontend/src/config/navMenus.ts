@@ -10,6 +10,7 @@
 
 import type { MenuKey } from '../services/permissions';
 import { attendanceOn } from '../utils/workspaceModules';
+import { isNativeApp } from '../services/native';
 
 // admin = 워크스페이스 관리자. roles 에 'admin' **또는** 'member' 가 있으면 보인다(멤버이면서 관리 권한, 0-E E-2).
 export type NavRole = 'owner' | 'admin' | 'member' | 'client';
@@ -188,6 +189,8 @@ export function visibleNavMenus(opts: {
     if (m.module === 'payroll' && !(opts.modules?.payroll && opts.canManagePayroll)) return false;
     if (m.module === 'payroll_self' && !opts.modules?.payroll) return false;
     if (m.module === 'attendance' && !attendanceOn(opts.modules)) return false;
+    // App Store 3.1.3(f) — 앱 안에서는 «구독 플랜» 메뉴를 두지 않는다(2026-11-29 Fable 판정 가). 직접 주소는 App.tsx 가 돌려보낸다
+    if (m.key === 'ws-plan' && isNativeApp()) return false;
     if (m.roles === 'any') return true;
     if (!role) return false;
     const roles = m.roles as NavRole[];

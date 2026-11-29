@@ -195,4 +195,18 @@ function historyAnswer(h) {
   return [h.a, ...lines].filter(Boolean).join('\n');
 }
 
-module.exports = { SYSTEM_PROMPT_QHELPER, SYSTEM_PROMPT_WORKSPACE, SYSTEM_PROMPT_GUEST, normalizeHistory, historyAnswer };
+// 앱(iOS/Android)에서 온 질문 — 요금표·체험·추가 구매 블록을 빼고, 요금 질문에는 고정 한 문장 (2026-11-29)
+//   App Store 3.1.3(f): 앱 안에는 가격·구매·앱 밖 구매 유도가 없어야 한다(Fable 판정 가, docs/APPSTORE_SUBMISSION_PREP.md §9).
+//   화면(useCueChat)이 body.app=1 을 싣고 routes/cue.js 가 이 함수로 감싼다. 웹 프롬프트는 그대로.
+const PRICE_BLOCK = `${planSummaryForPrompt()}\n${trialSummaryForPrompt()}`;
+const APP_PRICING_RULE = `★★★ 이 질문은 휴대폰 앱에서 왔다 — 아래가 위의 요금·플랜 관련 지시보다 우선한다.
+- PlanQ 요금제·가격·무료/유료 플랜·체험·구독료·결제·업그레이드·추가 구매(add-on)는 **안내하지 않는다.** 숫자도 플랜 이름도 말하지 않는다.
+- 그런 질문에는 이 한 문장만 답한다: "앱에서는 요금·결제 안내를 하지 않아요. 워크스페이스 관리자에게 문의해 주세요." (영어 질문이면 "The app doesn't provide pricing or billing information. Please contact your workspace admin.")
+- 웹사이트·설정 화면·다른 곳에서 결제하라고 안내하지 않는다. 다른 답의 끝에도 요금·체험·«무료로 시작» 권유를 붙이지 않는다.
+- 고객에게 보내는 청구서(${M.qbill})·견적은 이 규칙과 상관없다 — 그대로 안내한다.`;
+function appSafePrompt(prompt) {
+  return prompt.split(PRICE_BLOCK).join('(앱에서는 요금 정보를 쓰지 않는다)') + '\n\n' + APP_PRICING_RULE;
+}
+const isAppBody = (body) => String((body && body.app) || '') === '1';
+
+module.exports = { SYSTEM_PROMPT_QHELPER, SYSTEM_PROMPT_WORKSPACE, SYSTEM_PROMPT_GUEST, normalizeHistory, historyAnswer, appSafePrompt, isAppBody, PRICE_BLOCK };

@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { mapApiError } from '../../utils/apiError';
 import styled from 'styled-components';
 import { useAuth } from '../../contexts/AuthContext';
+import { isNativeApp } from '../../services/native';
 import { foreignWorkspaceOf, enterWorkspaceLink, splitWorkspaceParam } from '../../utils/workspaceLink';
 
 const Container = styled.div`
@@ -708,10 +709,14 @@ const LoginPage: React.FC = () => {
           <Divider />
 
           <BottomLinks>
-            <span>{t('login.noAccount')} <Link data-testid="login-register-link" to={registerHref(redirectParam, add.active)}>{t('login.signUp')}</Link></span>
+            {/* App Store 3.1.3(f) — 앱은 조직 계정용 로그인 전용이다. 앱에서는 공개 가입 길을 두지 않는다
+                (초대 링크 가입은 /register?redirect=/invite/… 로 그대로 — RegisterPage). 2026-11-29 Fable 판정 가) */}
+            {isNativeApp()
+              ? <span data-testid="login-native-note">{t('login.nativeMembersOnly', 'PlanQ 계정이 있는 조직 구성원용 앱입니다. 계정으로 로그인하세요.')}</span>
+              : <span>{t('login.noAccount')} <Link data-testid="login-register-link" to={registerHref(redirectParam, add.active)}>{t('login.signUp')}</Link></span>}
             <span><Link to="/forgot-password">{t('login.forgotPassword', '비밀번호를 잊으셨나요?')}</Link></span>
-            {/* 좁은 화면에서는 왼쪽 브랜드 패널이 숨는다 — 홈으로 가는 길을 여기에도 둔다. */}
-            <span><Link to="/">{t('login.backHome', { defaultValue: '← PlanQ 홈으로' }) as string}</Link></span>
+            {/* 좁은 화면에서는 왼쪽 브랜드 패널이 숨는다 — 홈으로 가는 길을 여기에도 둔다(앱에는 홈이 없다 — 로그인으로 돌아온다). */}
+            {!isNativeApp() && <span><Link to="/">{t('login.backHome', { defaultValue: '← PlanQ 홈으로' }) as string}</Link></span>}
           </BottomLinks>
         </RightSection>
       </LoginBox>

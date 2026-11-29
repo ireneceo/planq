@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { useNavigate, useLocation, Link } from 'react-router-dom';
+import { useNavigate, useLocation, Link, Navigate } from 'react-router-dom';
+import { isNativeApp } from '../../services/native';
 import { useTranslation } from 'react-i18next';
 import TrustNote from '../../components/Common/TrustNote';
 import { startAuthRedirect } from '../../services/oauth';
@@ -452,6 +453,10 @@ const RegisterPage: React.FC = () => {
       setIsLoading(false);
     }
   };
+
+  // App Store 3.1.3(f) — 앱에서는 공개 가입을 받지 않는다(조직 계정 로그인 전용). 초대 링크 가입만 연다.
+  //   훅은 전부 위에 있다 — 이 return 아래로 훅을 옮기지 말 것. 2026-11-29 Fable 판정 가)
+  if (isNativeApp() && !inviteToken) return <Navigate to="/login" replace />;
 
   return (
     <Container>

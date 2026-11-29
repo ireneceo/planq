@@ -166,12 +166,14 @@ async function searchArticleIds(query, { onlyPublic = false, limit = 20 } = {}) 
  * Cue 답의 근거 — 질문으로 Q위키 글 4건까지 찾아 { wikiSources, wikiTopArticleId, docBlocks } (routes/cue.js /help 에서 옮김).
  *   실패는 삼켜 빈 결과(답이 덜 똑똑해질 뿐 막히지 않는다).
  */
-async function retrieveForAnswer(query, { limit = 4 } = {}) {
+async function retrieveForAnswer(query, { limit = 4, app = false } = {}) {
   const out = { wikiSources: [], wikiTopArticleId: null, docBlocks: [] };
   try {
     const ids = await searchArticleIds(query, { onlyPublic: false, limit });
     if (ids.length) {
-      const arts = await HelpArticle.findAll({ where: { id: ids, is_published: true } });
+      // app: 앱에서 온 질문이면 요금·체험 글은 근거로 쓰지 않는다(App Store 3.1.3(f) · services/wikiAppFilter)
+      const { hiddenInApp } = require('./wikiAppFilter');
+      const arts = (await HelpArticle.findAll({ where: { id: ids, is_published: true } })).filter((a) => !app || !hiddenInApp(a));
       const orderMap = new Map(ids.map((id, i) => [id, i]));
       arts.sort((a, b) => (orderMap.get(a.id) ?? 9) - (orderMap.get(b.id) ?? 9));
       out.wikiTopArticleId = arts[0]?.id || null;

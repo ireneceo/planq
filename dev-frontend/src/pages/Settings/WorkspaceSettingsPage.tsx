@@ -58,6 +58,7 @@ import { SegmentedToggle, SegmentedBtn } from '../../components/Common/segmented
 import JoinRequestsPanel, { useJoinPendingCount } from '../../components/Join/JoinRequestsPanel';
 import JoinSettingsCard from '../../components/Join/JoinSettingsCard';
 import MemberLinks from '../../components/People/MemberLinks';
+import { canPurchaseInApp } from '../../utils/purchase';
 import {
   InvitePrimaryBtn, InviteBox, InviteInputRow, InviteRoleSlot, InviteHintText, InviteError, InviteResultList, InviteResultItem, InviteActionRow, InviteCancel, InviteSubmit, InviteEmailSlot, InviteMessage,
 } from '../../components/Members/inviteFormStyles';
@@ -511,7 +512,9 @@ export default function WorkspaceSettingsPage() {
     // ★ 새 탭을 만들면 **이 목록에도 넣어야 한다.** 여기 없으면 URL 이 맞아도
     //   아래 fallback 이 visibleTabs[0] 로 떨어뜨려 첫 탭이 열린다 — 화면은 멀쩡한데
     //   내가 만든 섹션만 영영 안 보인다(실측: activity 탭이 그렇게 죽어 있었다).
-    isMembersMode ? ['members'] : ['brand', 'legal', 'work-env', 'attendance', 'payroll', 'plan', 'public-page', 'permissions', 'billing', 'mail-accounts', 'email', 'storage', 'cue', 'notifications', 'data-export', 'activity', 'signatures']
+    // App Store 3.1.3(f) — 앱에서는 «구독 플랜» 섹션을 열지 않는다(직접 주소도 첫 탭으로 떨어진다 · 2026-11-29 Fable 판정 가)
+    isMembersMode ? ['members'] : (['brand', 'legal', 'work-env', 'attendance', 'payroll', 'plan', 'public-page', 'permissions', 'billing', 'mail-accounts', 'email', 'storage', 'cue', 'notifications', 'data-export', 'activity', 'signatures'] as TabKey[])
+      .filter((k) => k !== 'plan' || canPurchaseInApp())
   ), [isMembersMode]);
 
   const tabFromUrl = useMemo<TabKey>(() => {

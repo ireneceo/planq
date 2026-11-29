@@ -87,7 +87,8 @@ const LimitReachedDialog: React.FC = () => {
 
   const code = detail.code || '';
   const map = CODE_TO_KEY[code] || { titleKey: 'limit.generic.title', descKey: 'limit.generic.desc' };
-  const title = t(map.titleKey, detail.message || code);
+  // 앱에서는 «플랜·구독» 이 들어간 제목도 중립 변형(_native)으로(3.1.3(f) · 2026-11-29)
+  const title = t(purchaseCopyKeys(map.titleKey), detail.message || code);
   // 버튼(아래 CTA)은 이미 숨기지만 설명문이 "상위 플랜으로 업그레이드하세요" 라고 말한다 —
   // App Store 3.1.1 은 유도 문구 자체를 금지하므로 네이티브에선 _native 변형으로 대체한다.
   const desc = t(purchaseCopyKeys(map.descKey), { defaultValue: detail.message_en || '' }) as string;
@@ -133,11 +134,14 @@ const LimitReachedDialog: React.FC = () => {
           <AltList>{detail.alternatives.map((a, i) => <li key={i}>{a}</li>)}</AltList>
         )}
         {/* 사용량 페이지로 이동 — 비용 가드에서 어떤 항목이 얼마나 차감되는지 확인 가능. */}
+        {/* 앱에는 플랜 화면이 없다(3.1.3(f) · 2026-11-29) — 그리로 가는 링크·구독료 문구를 두지 않는다 */}
+        {canPurchaseInApp() && (
         <UsageLink type="button" onClick={() => { close(); navigate('/business/settings/plan#usage'); }}>
           {t('limit.usageLink', '이번 달 사용량 자세히 보기 →')}
         </UsageLink>
+        )}
         {/* 결제 면제 워크스페이스는 업그레이드가 불가능하므로 한도 조정 경로를 문구로 준다. */}
-        {detail.exempt && (
+        {detail.exempt && canPurchaseInApp() && (
           <AddonHint>{t('limit.exemptHint', '이 워크스페이스는 구독료가 면제되어 있습니다. 한도 조정이 필요하면 플랫폼 관리자에게 문의해 주세요.')}</AddonHint>
         )}
         {/* App Store 3.1.1 — 체험 플랜 바꾸기(Basic·Pro 이름)도 요금제 고르기라 앱 안에서는 숨긴다(웹은 그대로) */}

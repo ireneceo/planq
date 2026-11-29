@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { isAdminContext } from '../../stores/tabStore';
+import { isNativeApp } from '../../services/native';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
 import { useChromeLocation, useChromeNav } from '../../hooks/useChromeNav';
@@ -249,13 +250,18 @@ const WorkspaceSwitcher: React.FC<Props> = ({ collapsed }) => {
               </MenuItem>
             </>
           )}
-          <MenuDivider />
-          <MenuItem type="button" $current={false} onClick={goWelcome}>
-            <PlusBadge>
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-            </PlusBadge>
-            <ItemBody><ItemName>{t('switcher.createWorkspace', '새 워크스페이스 만들기')}</ItemName></ItemBody>
-          </MenuItem>
+          {/* App Store 3.1.3(f) — 앱에서는 워크스페이스를 만들지 않는다(2026-11-29 Fable 판정 가) */}
+          {!isNativeApp() && (
+            <>
+              <MenuDivider />
+              <MenuItem type="button" $current={false} onClick={goWelcome}>
+                <PlusBadge>
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                </PlusBadge>
+                <ItemBody><ItemName>{t('switcher.createWorkspace', '새 워크스페이스 만들기')}</ItemName></ItemBody>
+              </MenuItem>
+            </>
+          )}
 
           {isPlatformAdmin && (
             <>
