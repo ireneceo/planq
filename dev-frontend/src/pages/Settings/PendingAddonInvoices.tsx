@@ -1,0 +1,78 @@
+// 따로 발행된 추가 구매 청구(일할·별도) — 전에는 입금 안내 메일로만 알 수 있었다(2026-11-29 Fable 설계 5).
+//   목록은 서버 /status.pending_addon_payments(관리자 미결제 목록과 같은 술어). 입금은 같은 CheckoutModal 을 그 결제 번호로 연다(카드 결제는 플랜 결제에만).
+import React, { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import CheckoutModal from './CheckoutModal';
+import { formatPrice, type Currency, type PendingAddonPayment, type PlanDef } from '../../services/plan';
+import { useTimeFormat } from '../../hooks/useTimeFormat';
+import { PayDueCard, PayDueHead, PayDueLabel, PayDueRow, PayDueInfo, PayDuePlan, PayDueAmount, PayDueHint, PayDueBtn, StateBadge } from './payDueStyles';
+
+type BankInfo = React.ComponentProps<typeof CheckoutModal>['bankInfo'];
+
+interface Props {
+  businessId: number;
+  items: PendingAddonPayment[];
+  plan: PlanDef;
+  bankInfo: BankInfo;
+  onPaid: () => void;
+}
+
+const PendingAddonInvoices: React.FC<Props> = ({ businessId, items, plan, bankInfo, onPaid }) => {
+  const { t } = useTranslation('plan');
+  const { t: tSet } = useTranslation('settings');
+  const { formatDate } = useTimeFormat();
+  const [open, setOpen] = useState<PendingAddonPayment | null>(null);
+  const labelOf = (ap: PendingAddonPayment) => `${tSet(`addon.names.${ap.addon_code}`, ap.addon_code)} × ${ap.addon_quantity || 1}`;
+  if (!items.length) return null;
+  return (
+    <>
+      {items.map((ap) => {
+        const notified = !!ap.notify_paid_at;
+        return (
+          <PayDueCard key={ap.id} $notified={notified} data-testid={`addon-due-${ap.id}`}>
+            <PayDueHead>
+              <PayDueLabel $notified={notified}>
+                {notified ? t('addonDue.waitingTitle', '추가 구매 청구 — 입금 확인 대기중') : t('addonDue.title', '추가 구매 청구')}
+              </PayDueLabel>
+              {notified && <StateBadge $kind="grace">{t('payDue.waitingBadge', '확인 대기')}</StateBadge>}
+            </PayDueHead>
+            <PayDueRow>
+              <PayDueInfo>
+                <PayDuePlan>{labelOf(ap)}</PayDuePlan>
+                <PayDueAmount>{formatPrice(Number(ap.amount), (ap.currency as Currency) || 'KRW')}</PayDueAmount>
+                <PayDueHint>
+                  {ap.period_start && ap.period_end
+                    ? `${t('addonDue.period', { from: formatDate(ap.period_start), to: formatDate(ap.period_end), defaultValue: '{{from}} ~ {{to}} 기간분' })} `
+                    : ''}
+                  {notified
+                    ? t('addonDue.waitingHint', '입금 통보가 접수되었습니다. 관리자가 확인하면 결제 완료로 바뀝니다.')
+                    : t('addonDue.hint', '한도는 이미 적용돼 있습니다. 계좌이체로 입금하신 뒤 "입금했어요" 를 눌러주세요.')}
+                </PayDueHint>
+              </PayDueInfo>
+              <PayDueBtn type="button" onClick={() => setOpen(ap)} $notified={notified} data-testid={`addon-due-open-${ap.id}`}>
+                {notified ? t('payDue.ctaNotified', '다시 통보하기') : t('payDue.cta', '결제 진행하기')}
+              </PayDueBtn>
+            </PayDueRow>
+          </PayDueCard>
+        );
+      })}
+      {open && (
+        <CheckoutModal
+          open
+          businessId={businessId}
+          plan={plan}
+          cycle="monthly"
+          bankInfo={bankInfo}
+          stripeEnabled={false}
+          existingPaymentId={open.id}
+          existingAmount={Number(open.amount)}
+          itemLabel={labelOf(open)}
+          onClose={() => setOpen(null)}
+          onPaid={() => { setOpen(null); onPaid(); }}
+        />
+      )}
+    </>
+  );
+};
+
+export default PendingAddonInvoices;

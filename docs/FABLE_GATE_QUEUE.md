@@ -2,6 +2,13 @@
 
 
 
+### 2026-11-29 방 3624b9e4 — 가격정책 점검 · 체험 환불에 딸린 애드온 청구 · 별도 애드온 청구 화면 — 설계 **DESIGN** → 완료 검증 **PASS**
+- 설계: trialPeriodAddonPayments 한 함수 · 체험 환불이 안 낸 애드온 canceled(trial_refund)·낸 것 refunded · 통보 건 409 addon_payment_notified(확인 플래그) · 수동 환불 해지 고아 닫기 · /status.pending_addon_payments + 카드(CheckoutModal 재사용) · 신청 전 ConfirmDialog(서버 quote = decideAddonCharge) · 각주 교체
+- PASS 근거: 실HTTP 새 ws 2곳 — quote==신청 4모드 · 권한 401/403 · 동시 2회 환불 한쪽만 · 재체크아웃 단일 미결제 · 수동 해지 → 무료 고아 정리 · money 11/11 · 빌드 EXIT 0
+- 비차단 반영: 확인 창 «추가 구매만 해지할 때는» 범위 · next_bill 문구 일반화 · 취소된 애드온 건별 감사(payment.canceled) · 백엔드 재시작
+- 비차단 남김: plan.json trialPlan.note 체험 한도 숫자 하드코딩(설정 바뀌면 같이) · quote 얼음 판정은 입금 통보만(카드 결제창 해제 실패 시 folded↔separate 갈릴 수 있음, 재현 못 함) · 카드 애드온 Stripe 동시 환불 경로 미실행(애드온은 지금 계좌이체만)
+
+
 ### 2026-11-28 방 3d3a5c95 — 폰 상세 위쪽 줄이기(문서·메일·업무) — 설계 **DESIGN-CHANGE** · 완료 1차 **FAIL** → 2차 **PASS**
 - 설계: 폰(≤640) 밴드2 한 줄 · 글자 버튼 1 + 아이콘 1 · 나머지 ⋯ 맨 위(같은 폭 같은 문 1곳) · 문서 «내용만 보기»(편집 판 재사용) · 업무 속성 요약 접기 · 커밋 8a28eadd · b24719f9 · dc36dbf4
 - 1차 FAIL: 넓은 폭 «내용만 보기» 를 밴드2 에 넣어 아이패드 세로(768) 밴드2 57→93px → 밴드1(⋯ 앞)으로. SHOULD 5(끄는 버튼·칩 페이드·메뉴 아이콘·터치 44·스팸 위치) 반영

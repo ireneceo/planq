@@ -1150,7 +1150,7 @@
     },
     "storage": {
       "title": "Storage quota exceeded",
-      "desc": "Storage is full. Use the add-on or connect Google Drive for unlimited.",
+      "desc": "Storage is full. Upgrade your plan or add storage. If you connect Google Drive, files kept in Drive do not use PlanQ storage.",
       "desc_native": "Storage is full. Remove files you no longer need or contact your workspace admin.",
       "addon": "Storage add-on: ₩4,900/mo for 5GB · or connect Google Drive"
     },
@@ -1208,7 +1208,7 @@
   "trialBanner": {
     "trial": {
       "title": "{{days}} days left in your {{plan}} trial",
-      "desc": "You can use every {{plan}} feature during the trial."
+      "desc": "You can use {{plan}} features during the trial (AI actions and recording within the trial limits)."
     },
     "trialEnding": {
       "title": "{{days}} days left — pay to keep going",
@@ -1973,7 +1973,7 @@
       "signup": "A new user or workspace finished registering",
       "payment": "Customer deposit reports (needs checking), confirmed deposits, failed payments",
       "subscription": "Plan change / cancellation / downgrade",
-      "trial": "14-day trial expired or ends in 7 days",
+      "trial": "Trial expired or ends in 7 days",
       "feedback": "Bugs, improvements or feature requests users submitted",
       "client_crash": "A user screen stopped with an error — once per hour for the same error, email only"
     },

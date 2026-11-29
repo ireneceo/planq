@@ -17,6 +17,10 @@ export interface TrialRefundState {
   request_valid: boolean;
   payment_id: number | null;
   amount: number | null;
+  // 플랜 + 같은 기간에 낸 애드온(서버 billing.trialRefundStatus) — 체험 환불은 그 기간의 추가 구매까지 «전액»
+  total_amount?: number | null;
+  addon_amount?: number;
+  addon_pending_count?: number;
   currency: string | null;
   method: string | null;
   requested_at: string | null;
@@ -45,7 +49,8 @@ const TrialRefundRequest: React.FC<Props> = ({ businessId, state, onChanged, for
   const isOwner = user?.business_role === 'owner' || user?.platform_role === 'platform_admin';
   if (!isOwner || !state || !state.payment_id) return null;
   const isCard = state.method === 'stripe' || state.method === 'card';
-  const amountStr = state.amount != null && state.currency ? formatMoney(state.amount, state.currency) : '';
+  const refundTotal = state.total_amount != null ? state.total_amount : state.amount;
+  const amountStr = refundTotal != null && state.currency ? formatMoney(refundTotal, state.currency) : '';
   const trialEnd = state.trial_ends_at ? formatDate(state.trial_ends_at) : '';
 
   if (state.requested && state.request_valid) {

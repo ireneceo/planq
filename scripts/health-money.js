@@ -516,6 +516,47 @@ const cases = {
   },
 
   // ─── money-10: 공개 증빙 제출은 고객 마스터를 고치지 않는다 (B-⑤) ───
+  // ─── money-11: 체험 환불은 그 선결제 기간의 애드온 청구까지 되돌린다 (2026-11-29 Fable 설계) ───
+  //   옛 결함: 플랜만 환불 → 안 낸 애드온 일할 청구가 고아로 남아 재결제 금액과 이중 청구 · 낸 애드온은 «전액 환불» 에서 빠짐.
+  async m11() {
+    const refund = require(`${BE}/services/refund`);
+    const now = Date.now();
+    const trialEnd = new Date(now + 10 * DAY);
+    const biz = await makeBiz({ plan: 'basic', subscription_status: 'active', trial_ends_at: trialEnd });
+    const sub = await M.Subscription.create({ business_id: biz.id, plan_code: 'basic', cycle: 'monthly', status: 'active', currency: 'KRW', price: 39000,
+      started_at: new Date(now), current_period_start: trialEnd, current_period_end: new Date(trialEnd.getTime() + 60 * DAY) });
+    const base = { business_id: biz.id, currency: 'KRW', cycle: 'monthly', method: 'bank_transfer', period_start: trialEnd, period_end: sub.current_period_end };
+    const plan = await M.Payment.create({ ...base, subscription_id: sub.id, kind: 'plan', status: 'paid', amount: 39000, paid_at: new Date(now), refund_requested_at: new Date(now) });
+    const aPend = await M.Payment.create({ ...base, kind: 'addon', addon_code: 'clients_10', addon_quantity: 1, status: 'pending', amount: 2900 });
+    const aPaid = await M.Payment.create({ ...base, kind: 'addon', addon_code: 'storage_5gb', addon_quantity: 1, status: 'paid', amount: 4900, paid_at: new Date(now) });
+    const aNoti = await M.Payment.create({ ...base, kind: 'addon', addon_code: 'cue_1000', addon_quantity: 1, status: 'pending', amount: 4900, notify_paid_at: new Date(now) });
+    const before = await M.Payment.count({ where: { business_id: biz.id, kind: 'addon', status: 'pending' } });
+    assert(before === 2, `픽스처 미결제 애드온 ${before} (2 여야 대조가 된다)`);
+    // 상태 표시 금액 = 플랜 + 낸 애드온
+    const st = await billing.trialRefundStatus(biz.id);
+    assert(st.total_amount === 39000 + 4900, `trial_refund.total_amount ${st.total_amount}`);
+    // ① 입금 통보한 미결제가 있으면 확인 없이 닫지 않는다 — DB 불변
+    let code = null;
+    try { await refund.refundPayment({ paymentId: plan.id, mode: 'trial', adminUserId: userId }); } catch (e) { code = e.code; }
+    assert(code === 'addon_payment_notified', `확인 없이 처리 = ${code}`);
+    const still = await M.Payment.findAll({ where: { business_id: biz.id }, attributes: ['id', 'status'] });
+    assert(still.find((p) => p.id === plan.id).status === 'paid' && still.find((p) => p.id === aPend.id).status === 'pending', '409 인데 DB 가 바뀌었다');
+    // ② 확인하고 처리 → 플랜·낸 애드온 refunded · 안 낸 둘 canceled
+    const r = await refund.refundPayment({ paymentId: plan.id, mode: 'trial', cancelNotifiedAddons: true, adminUserId: userId });
+    const by = new Map((await M.Payment.findAll({ where: { business_id: biz.id } })).map((p) => [p.id, p]));
+    assert(by.get(plan.id).status === 'refunded', '플랜 결제가 환불되지 않았다');
+    assert(by.get(aPaid.id).status === 'refunded' && by.get(aPaid.id).refund_kind === 'trial', `낸 애드온 ${by.get(aPaid.id).status}`);
+    assert(by.get(aPend.id).status === 'canceled' && by.get(aPend.id).cancel_reason === 'trial_refund', `안 낸 애드온 ${by.get(aPend.id).status}`);
+    assert(by.get(aNoti.id).status === 'canceled', `통보한 애드온 ${by.get(aNoti.id).status}`);
+    const after = await M.Payment.count({ where: { business_id: biz.id, kind: 'addon', status: 'pending' } });
+    assert(after === 0, `환불 뒤 고아 미결제 애드온 ${after}`);
+    // ③ 체험 환불 1회는 플랜 결제로만 센다(애드온 refunded 가 «2회» 로 세지지 않게)
+    const used = await M.Payment.count({ where: { business_id: biz.id, kind: 'plan', status: 'refunded', refund_kind: 'trial' } });
+    assert(used === 1, `체험 환불 사용 ${used}`);
+    assert((r.addonRefundedIds || []).length === 1 && (r.addonCanceledIds || []).length === 2, `응답 ids ${JSON.stringify([r.addonRefundedIds, r.addonCanceledIds])}`);
+    return `대조군 미결제 ${before} → 0 · 409 불변 · 낸 애드온 같이 환불 · total ${st.total_amount}`;
+  },
+
   async m10() {
     const e = await makeBiz(); const f = await makeBiz({}, { member: false });
     const ins = async (sql, rep) => { const [id] = await sequelize.query(sql, { replacements: rep }); return id; };

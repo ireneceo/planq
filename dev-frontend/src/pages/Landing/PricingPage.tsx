@@ -69,7 +69,7 @@ const PricingPage: React.FC = () => {
           <Reveal as="h2"><AddonTitle>{t('pricingPage.addon.title', '필요한 만큼 추가하세요')}</AddonTitle></Reveal>
           <Reveal>
             <AddonGrid>
-              {[0, 1, 2].map(i => (
+              {[0, 1, 2, 3, 4].map(i => (   /* config/plans ADDONS 5종과 같은 수 */
                 <AddonCard key={i}>
                   <AddonName>{t(`pricingPage.addon.items.${i}.name`)}</AddonName>
                   <AddonPrice>{t(`pricingPage.addon.items.${i}.price`)}</AddonPrice>
@@ -109,7 +109,7 @@ const PricingPage: React.FC = () => {
           <CtaTitle>{t('pricingPage.cta.title', '14일 무료 체험으로 시작하세요')}</CtaTitle>
           <CtaSub>{t('pricingPage.cta.sub', '신용카드 정보 없이 가입하고, 마음에 들면 그때 결제하세요.')}</CtaSub>
           <CtaBtn to="/register">{t('pricingPage.cta.btn', '무료로 시작하기')}</CtaBtn>
-          <CtaCallLink to="/contact?type=onboarding" data-testid="pricing-call-link">{t('pricingPage.cta.call', '화상으로 업무 설계·사용 안내 받기 →')}</CtaCallLink>
+          <CtaCallLink to="/contact?type=onboarding" data-testid="pricing-call-link">{t('pricingPage.cta.call', '팀 체험이면 무료 시작 안내 30분 — 업무 설계·자료 옮기기 →')}</CtaCallLink>
         </Container>
       </CtaBand>
     </LandingLayout>

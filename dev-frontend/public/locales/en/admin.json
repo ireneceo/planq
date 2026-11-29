@@ -179,7 +179,8 @@
       "stripe_error": "Stripe declined the refund (nothing was changed). Follow the steps below to refund it in Stripe, then press \"Stripe refund done\".",
       "stripe_intent_missing": "This payment has no Stripe payment ID, so it cannot be refunded automatically (nothing was changed). Follow the steps below to refund it in Stripe, then press \"Stripe refund done\".",
       "card_refund_not_confirmed": "A card payment is only recorded as refunded via Stripe, or after you confirm you refunded it in Stripe and checked its status (nothing was changed).",
-      "stripe_refund_failed": "Stripe created the refund but marked it failed (nothing was changed). Check the reason with the link below — do not press \"Stripe refund done\" until it is refunded."
+      "stripe_refund_failed": "Stripe created the refund but marked it failed (nothing was changed). Check the reason with the link below — do not press \"Stripe refund done\" until it is refunded.",
+      "addon_payment_notified": "An add-on invoice is marked “I’ve paid”. Confirm the deposit first, or tick the box above if nothing arrived."
     },
     "requestRefundReason": "Customer-requested refund",
     "requestRefundTitle": "Handle refund request",
@@ -219,7 +220,9 @@
     "stripeGuideSearch": "Find the payment in Stripe by the owner's email ↗",
     "stripeGuideFind": "Find the payment with this amount and date under Payments in the Stripe dashboard.",
     "stripeGuide3": "Click \"Refund\" at the top right → full amount → \"Refund\".",
-    "stripeGuide4": "If the payment shows \"Refunded\" or \"Pending\", check the box below and press \"Stripe refund done\". If it shows \"Failed\", do not press it."
+    "stripeGuide4": "If the payment shows \"Refunded\" or \"Pending\", check the box below and press \"Stripe refund done\". If it shows \"Failed\", do not press it.",
+    "trialRefundAddons": "Add-ons for the same period are settled too — refunded with it: {{paid}} ({{amount}}) · canceled (unpaid): {{pending}}. Limits stay, as add-ons are free during the trial.",
+    "trialRefundCancelNotified": "I checked that no transfer arrived for the {{n}} add-on invoice(s) marked “I’ve paid” — cancel them too. (If it did arrive, confirm the deposit first; it will then be refunded too.)"
   },
   "subs": {
     "title": "Subscriptions",

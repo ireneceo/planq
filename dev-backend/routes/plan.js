@@ -130,6 +130,13 @@ router.get('/:businessId/status', authenticateToken, checkBusinessAccess, async 
         period_end_preview: payable && payable.preview ? payable.preview.period_end : null,
         trial_days_carried: payable && payable.preview ? payable.preview.trial_days_carried : 0,
       } : null,
+      // 따로 발행된 애드온 청구(일할·별도) 중 아직 안 낸 것 — 화면이 입금 안내·«입금했어요» 를 보인다(2026-11-29 Fable 설계 4).
+      //   관리자 미결제 목록과 같은 술어(billing.findPendingAddonPayments). 면제 워크스페이스는 비운다(pending_payment 와 같은 규칙).
+      pending_addon_payments: exempt ? [] : (await billing.findPendingAddonPayments(businessId)).map((p) => ({
+        id: p.id, addon_code: p.addon_code, addon_quantity: p.addon_quantity,
+        amount: p.amount, currency: p.currency, period_start: p.period_start, period_end: p.period_end,
+        created_at: p.created_at, notify_paid_at: p.notify_paid_at,
+      })),
       // 지금 플랜의 정기 요금 = 플랜 + 현재 애드온 — 미결제 청구와 같은 내역 함수(billing.buildRenewalLines).
       //   플랜 카드가 «39,000원» 만 보이면 멤버 추가로 낸 돈이 화면 어디에도 없다(Irene 2026-11-16 지메이트).
       recurring_charge: (() => {
@@ -638,6 +645,19 @@ router.get('/:businessId/addons', authenticateToken, checkBusinessAccess, async 
       current: currentBy,
       effective: await planEngine.getEffectiveLimits(businessId),
     });
+  } catch (err) { next(err); }
+});
+
+// GET /:businessId/addons/quote?addon_code=&quantity= — 신청 전 확인 창의 금액(신청과 같은 함수 addonBilling.decideAddonCharge)
+//   화면이 금액을 계산하지 않는다(2026-11-29 Fable 설계 6). 읽기만.
+router.get('/:businessId/addons/quote', authenticateToken, checkBusinessAccess, async (req, res, next) => {
+  try {
+    const businessId = Number(req.params.businessId);
+    const q = await require('../services/addonBilling').quoteAddon({
+      businessId, addonCode: String(req.query.addon_code || ''), quantity: Number(req.query.quantity) || 1,
+    });
+    if (!q) return errorResponse(res, 'addon_not_available_for_plan', 400);
+    return successResponse(res, q);
   } catch (err) { next(err); }
 });
 

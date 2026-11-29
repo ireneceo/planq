@@ -14,6 +14,8 @@ import { submitInquiry } from '../../services/inquiries';
 import { useAuth, apiFetch } from '../../contexts/AuthContext';
 import { useTimeFormat } from '../../hooks/useTimeFormat';
 import CheckoutModal from './CheckoutModal';
+import PendingAddonInvoices from './PendingAddonInvoices';
+import { PayDueCard, PayDueHead, PayDueLabel, PayDueRow, PayDueInfo, PayDuePlan, PayDueAmount, PayDueLines, PayDueHint, PayDueBtn, StateBadge } from './payDueStyles';
 import AddonSection from './AddonSection';
 import { CheckIcon } from '../../components/Common/Icons';
 import { canPurchaseInApp } from '../../utils/purchase';
@@ -317,6 +319,11 @@ const PlanSettings: React.FC<Props> = ({ businessId }) => {
         );
       })()}
 
+      {/* 따로 발행된 추가 구매 청구(일할·별도) — 카드 + 입금 창(2026-11-29 Fable 설계 5) */}
+      {canPurchaseInApp() && (
+        <PendingAddonInvoices businessId={businessId} items={status.pending_addon_payments || []} plan={currentPlan} bankInfo={bankInfo} onPaid={load} />
+      )}
+
       {/* 현재 플랜 카드 */}
       <CurrentCard $plan={currentPlan.code}>
         <CardHead>
@@ -516,6 +523,16 @@ const PlanSettings: React.FC<Props> = ({ businessId }) => {
             </Seg>
           </Controls>
         </SectionHeadRow>
+        {/* 결제·청구는 원화다(체크아웃이 KRW 로 만든다) — USD 를 고르고 $39 를 본 뒤 39,000원 결제창이 열리면 다른 값을 산 것처럼 보인다 */}
+        {/* 비교표 숫자는 그 플랜의 정가 한도 — 체험 중에는 AI·녹음이 체험 한도(서버 effective_limits)라 같이 말한다 */}
+        {status.in_trial && status.effective_limits && (
+          <UsdNote data-testid="plan-trial-cap-note">{t('comparison.trialCapNote', {
+            cue: Number(status.effective_limits.cue_actions_monthly ?? 0).toLocaleString(),
+            minutes: Number(status.effective_limits.qnote_minutes_monthly ?? 0).toLocaleString(),
+            defaultValue: '체험 중에는 Cue 월 {{cue}}회 · 녹음 월 {{minutes}}분까지 쓸 수 있고, 결제하면 아래 플랜 한도로 늘어납니다.',
+          })}</UsdNote>
+        )}
+        {currency === 'USD' && <UsdNote data-testid="plan-usd-note">{t('comparison.usdNote', 'USD 는 참고 가격입니다. 결제는 원화(₩)로 진행됩니다.')}</UsdNote>}
 
         <PlanGrid $count={comparisonPlans.length}>
           {comparisonPlans.map(p => {
@@ -892,37 +909,6 @@ const ExemptCard = styled.div`
 const ExemptTitle = styled.div`font-size:0.875rem;font-weight:700;color:#0F766E;letter-spacing:-0.1px;`;
 const ExemptDesc = styled.div`font-size:0.75rem;color:#64748B;line-height:1.5;`;
 
-const PayDueCard = styled.div<{ $notified?: boolean }>`
-  background:${p => p.$notified ? '#F0FDFA' : '#FEF2F2'};
-  border:1px solid ${p => p.$notified ? '#5EEAD4' : '#FCA5A5'};
-  border-radius:14px;padding:20px 24px;
-  display:flex;flex-direction:column;gap:10px;
-`;
-const PayDueHead = styled.div`display:flex;align-items:center;gap:10px;`;
-const PayDueLabel = styled.div<{ $notified?: boolean }>`font-size:0.8125rem;font-weight:700;color:${p => p.$notified ? '#0F766E' : '#B91C1C'};letter-spacing:-0.1px;`;
-const PayDueRow = styled.div`
-  display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;
-`;
-const PayDueInfo = styled.div`display:flex;flex-direction:column;gap:4px;min-width:0;`;
-const PayDuePlan = styled.div`font-size:0.875rem;font-weight:600;color:#0F172A;`;
-const PayDueAmount = styled.div`font-size:1.5rem;font-weight:800;color:#0F172A;letter-spacing:-0.5px;font-variant-numeric:tabular-nums;`;
-const PayDueLines = styled.ul`
-  list-style:none;margin:2px 0 4px;padding:0;display:flex;flex-direction:column;gap:2px;max-width:320px;
-  li{display:flex;justify-content:space-between;gap:12px;font-size:0.8125rem;color:#334155;font-variant-numeric:tabular-nums;}
-  li span:first-child{min-width:0;overflow-wrap:anywhere;}
-  li span:last-child{flex-shrink:0;}
-`;
-const PayDueHint = styled.div`font-size:0.75rem;color:#64748B;line-height:1.45;`;
-const PayDueBtn = styled.button<{ $notified?: boolean }>`
-  flex-shrink:0;display:inline-flex;align-items:center;justify-content:center;min-height:44px;
-  padding:0 24px;border-radius:10px;
-  font-size:0.875rem;font-weight:700;cursor:pointer;transition:background 0.15s;
-  ${p => p.$notified
-    ? 'background:#fff;color:#0F766E;border:1px solid #5EEAD4;'
-    : 'background:#DC2626;color:#fff;border:none;'}
-  &:hover{background:${p => p.$notified ? '#F0FDFA' : '#B91C1C'};}
-  &:active{transform:scale(0.98);}
-`;
 
 const PrepayCard = styled.div`
   background:#F0FDFA;border:1px solid #5EEAD4;border-radius:14px;padding:20px 24px;
@@ -959,12 +945,6 @@ const TrialSwitchErr = styled.div`
   background: #FEF2F2; border: 1px solid #FECACA; color: #B91C1C; font-size: 0.8125rem; line-height: 1.5;
 `;
 const TrialSwitchNote = styled.div`margin-top: 10px; font-size: 0.75rem; color: #64748B; line-height: 1.5;`;
-const StateBadge = styled.span<{ $kind: 'active' | 'trial' | 'grace' }>`
-  padding:3px 10px;border-radius:999px;font-size:0.6875rem;font-weight:600;
-  ${p => p.$kind === 'active' ? 'background:#F0FDFA;color:#0F766E;'
-    : p.$kind === 'trial' ? 'background:#DBEAFE;color:#1D4ED8;'
-    : 'background:#FEF3C7;color:#92400E;'}
-`;
 const PriceRow = styled.div`display:flex;align-items:baseline;gap:6px;margin-top:4px;`;
 const Price = styled.div`font-size:1.75rem;font-weight:800;color:#0F172A;`;
 const PriceUnit = styled.div`font-size:0.8125rem;color:#64748B;`;
@@ -1215,3 +1195,4 @@ const CueBreakdownFill = styled.div`
 const CueBreakdownCount = styled.div`
   font-size: 0.8125rem; color: #0F766E; font-weight: 700; text-align: right;
 `;
+const UsdNote = styled.p`margin: -4px 0 12px; font-size: 0.75rem; color: #64748B;`;

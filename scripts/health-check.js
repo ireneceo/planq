@@ -1908,6 +1908,7 @@ function defineMoneyTests() {
     ['m8', 'money-8 청구서 번호 — 무작위 꼬리 · 워크스페이스 축 · 동시 6건 · 생성 지점 1곳 (B-②)'],
     ['m9', 'money-9 client_id·project_id 테넌트 검증 (B-③)'],
     ['m10', 'money-10 공개 증빙 제출은 고객 마스터를 고치지 않는다 · 직전 제출본 prefill (B-⑤)'],
+    ['m11', 'money-11 체험 환불은 그 기간 애드온까지 — 낸 것 환불 · 안 낸 것 취소 · 통보한 건 확인 없이 안 닫음 (2026-11-29)'],
   ];
   let swept = false;
   for (const [k, name] of T) {

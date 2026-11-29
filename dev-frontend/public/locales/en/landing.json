@@ -301,7 +301,7 @@
           "Folders organized by project · customer with auto categorization",
           "Uploading the same file again doesn't use more storage",
           "Company Google Drive storage + import from your own Google Drive + native PlanQ storage (personal)",
-          "1GB / 50GB / 500GB storage and 10MB / 30MB / 50MB per file by plan",
+          "500MB / 2GB / 5GB / 20GB storage and 25MB / 100MB / 250MB / 500MB per file by plan",
           "External share token links + previews"
         ],
         "shotAlt": "Q file screen — project files organized in per-client folders"
@@ -620,7 +620,7 @@
   "pricingPage": {
     "eyebrow": "PRICING",
     "title": "Start free, scale as needed",
-    "sub": "Work plans for businesses and teams. Free for up to 3 customers — paid once your team works together. No credit card, and nothing locks when a trial ends.",
+    "sub": "Work plans for businesses and teams. Free for one person with up to 3 customers; paid once you have more customers or work as a team. Start without a credit card — nothing locks when a trial ends.",
     "bizOnly": "PlanQ is a work tool for businesses and organizations (including sole proprietors). There are no consumer or family plans.",
     "recommended": "Recommended",
     "plans": {
@@ -699,6 +699,16 @@
           "name": "More Cue actions",
           "price": "₩4,900/1,000 actions/mo",
           "desc": "When you need more AI extraction, summaries and reply suggestions than your monthly limit."
+        },
+        {
+          "name": "Extra customers",
+          "price": "₩2,900/10 customers/mo",
+          "desc": "Add customer slots in blocks of 10 when you need more than your plan includes."
+        },
+        {
+          "name": "Extra Q note recording",
+          "price": "₩9,900/10 hours/mo",
+          "desc": "Add meeting recording and transcription time in 10-hour blocks."
         }
       ]
     },
@@ -724,7 +734,7 @@
         },
         "addon": {
           "q": "When do Addons get charged?",
-          "a": "You can add as much as you need on the paid Starter, Basic and Pro plans, billed monthly."
+          "a": "Add as much as you need on the paid Starter, Basic and Pro plans; add-ons are billed monthly together with your plan. Anything added during a trial is free and included from your first payment."
         },
         "enterprise": {
           "q": "Is there an enterprise plan for larger teams?",
@@ -736,7 +746,7 @@
       "title": "Start free for up to 3 customers",
       "sub": "Sign up without a credit card — nothing locks when a trial ends. Teams get a 30-day team trial.",
       "btn": "Start free",
-      "call": "Free 30-minute kickoff — workflow setup and data move →"
+      "call": "On a team trial: free 30-minute kickoff — workflow setup and data move →"
     },
     "consulting": {
       "text": "Need help setting it up? Experts can design and build your operating system with you (WOR-PRO Lab Studio)",
@@ -1469,7 +1479,7 @@
     "eyebrow": "PlanQ details",
     "title": "Details that surprise you",
     "sub": "Small everyday moments save more time than big features. All of these are already in PlanQ.",
-    "ctaStart": "Start free for 14 days",
+    "ctaStart": "Start free",
     "ctaFeatures": "See all features",
     "tabs": {
       "all": "All",
@@ -1483,7 +1493,7 @@
     "howTo": "How to",
     "tryIt": "Try it",
     "closingTitle": "Details are best felt by using them",
-    "closingSub": "Try every feature free for 14 days.",
+    "closingSub": "Keep using it free for up to 3 customers, or try every feature with your team for 30 days.",
     "contact": "Contact us",
     "homeTitle": "Details that surprise you",
     "homeSub": "We took care of the small everyday moments.",
@@ -1708,7 +1718,7 @@
     "setupTitle": "One-time setup for each person",
     "setupBody": "Turning on notifications, installing the mobile app, connecting your calendar and connecting an AI app (ChatGPT, Claude) are one-off setups each person does, whatever the stage.",
     "closingTitle": "Start with stage 1",
-    "closingSub": "New accounts get a 14-day free trial."
+    "closingSub": "The Free plan covers up to 3 customers, and paid plans come with a trial first (14 days solo, 30 days for a team)."
   },
   "consent": {
     "bannerLabel": "Cookie notice",
@@ -1781,7 +1791,7 @@
       },
       "audit": {
         "name": "Audit trail and instant revocation",
-        "lead": "Changes are kept in an audit log (90 days to 7 years depending on plan). Removing a member or suspending an account drops their open live connections at once."
+        "lead": "Changes are kept in an audit log (30 days to 7 years depending on plan). Removing a member or suspending an account drops their open live connections at once."
       }
     },
     "ai": {

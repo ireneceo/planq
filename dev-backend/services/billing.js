@@ -124,6 +124,42 @@ async function closeDeadPendingPayments(businessId, transaction) {
   });
 }
 
+// ─── 체험 환불에 딸린 애드온 청구 (2026-11-29 Fable 설계 «체험 환불은 그 선결제 기간의 애드온까지») ───
+//   «딸렸다» = 같은 워크스페이스 ∧ kind addon ∧ pending/paid ∧ 기간 시작 ≥ 환불하는 플랜 결제의 기간 시작(−1초).
+//   선결제 뒤 신청한 애드온 일할(runningPaidPeriod)은 시작을 그 플랜 기간 시작(= 체험 끝)으로 박으므로 정확히 잡힌다.
+//   ★ 애드온 결제에 subscription_id 를 채우는 방식은 쓰지 않는다 — countLaterPaid 가 kind 를 안 걸러 수동 환불 해지 판정이 깨진다.
+//   환불 처리(services/refund trial)·/status.trial_refund 금액·관리자 환불 확인 창이 이 한 함수를 쓴다.
+async function trialPeriodAddonPayments(planPay, { transaction = null, lock = false } = {}) {
+  if (!planPay || !planPay.period_start) return [];
+  const from = new Date(new Date(planPay.period_start).getTime() - 1000);
+  return Payment.findAll({
+    where: { business_id: planPay.business_id, kind: 'addon', status: { [Op.in]: ['pending', 'paid'] }, period_start: { [Op.gte]: from } },
+    order: [['id', 'ASC']],
+    transaction,
+    ...(lock && transaction ? { lock: transaction.LOCK.UPDATE } : {}),
+  });
+}
+
+// 따로 발행된 애드온 청구(일할·별도) 중 아직 안 낸 것 — 관리자 미결제 목록과 같은 술어(kind addon ∧ pending).
+//   /status.pending_addon_payments 로 요금제 화면이 입금 안내·«입금했어요» 를 보인다(메일로만 알던 청구).
+async function findPendingAddonPayments(businessId, { transaction = null } = {}) {
+  return Payment.findAll({
+    where: { business_id: businessId, kind: 'addon', status: 'pending' },
+    order: [['created_at', 'ASC'], ['id', 'ASC']],
+    transaction,
+  });
+}
+
+// 구독이 살아 있지 않게 됐을 때 그 구독 기간의 애드온 미결제(입금 통보 없음)를 닫는다 — 수동 환불 해지(→ 무료)에서 고아가 남지 않게.
+//   통보가 있는 건은 사람이 확인해야 하므로 건드리지 않는다.
+async function closeOrphanAddonPending(businessId, transaction, cancelReason = 'subscription_not_live') {
+  const [n] = await Payment.update({ status: 'canceled', cancel_reason: cancelReason }, {
+    where: { business_id: businessId, kind: 'addon', status: 'pending', notify_paid_at: null },
+    transaction,
+  });
+  return n;
+}
+
 // 미결제 체크아웃(pending 구독 + 그 입금 안내)을 닫는다 — 새 체크아웃(createPendingSubscription)과
 //   체험 플랜 전환(routes/plan.js trial-plan)이 같이 쓴다. 옛 플랜 금액의 사전청구가 살아 있으면 안 된다.
 //   ★결제완료 active/past_due/grace 는 건드리지 않는다(운영 워프로랩 실사고 — 아래 createPendingSubscription 주석).
@@ -332,7 +368,7 @@ async function loadTrialRefundContext(businessId, { paymentId = null, transactio
   const payment = await Payment.findOne({ where, order: [['paid_at', 'DESC'], ['id', 'DESC']], transaction });
   const sub = payment && payment.subscription_id ? await Subscription.findByPk(payment.subscription_id, { transaction }) : null;
   const biz = await Business.findByPk(businessId, { transaction });
-  const trialRefundsUsed = await Payment.count({ where: { business_id: businessId, status: 'refunded', refund_kind: 'trial' }, transaction });
+  const trialRefundsUsed = await Payment.count({ where: { business_id: businessId, kind: 'plan', status: 'refunded', refund_kind: 'trial' }, transaction });
   return { payment, sub, biz, trialRefundsUsed };
 }
 
@@ -344,6 +380,9 @@ async function trialRefundStatus(businessId) {
   const requested = !!(payment && payment.refund_requested_at);
   // 요청한 뒤에는 «요청 중» 상태를 보여 줘야 하므로 처리 단계 술어로 다시 본다(요청 시각 기준).
   const pending = requested ? trialRefundability({ ...ctx, stage: 'process' }).eligible : false;
+  // 같이 환불·취소될 애드온 — 화면·요청 확인 문구·환불 완료 메일은 total_amount(플랜 + 낸 애드온)를 쓴다.
+  const addons = (payment && (judged.eligible || pending)) ? await trialPeriodAddonPayments(payment) : [];
+  const addonPaid = addons.filter((a) => a.status === 'paid' && a.currency === payment.currency).reduce((acc, a) => acc + Number(a.amount || 0), 0);
   return {
     available: judged.eligible,
     reason: judged.reason,
@@ -351,6 +390,9 @@ async function trialRefundStatus(businessId) {
     request_valid: pending,
     payment_id: payment ? payment.id : null,
     amount: payment ? Number(payment.amount) : null,
+    addon_amount: addonPaid,
+    total_amount: payment ? Number(payment.amount) + addonPaid : null,
+    addon_pending_count: addons.filter((a) => a.status === 'pending').length,
     currency: payment ? payment.currency : null,
     method: payment ? payment.method : null,
     requested_at: payment ? payment.refund_requested_at : null,
@@ -1072,6 +1114,9 @@ async function getCurrentSubscription(businessId) {
 }
 
 module.exports = {
+  trialPeriodAddonPayments,
+  findPendingAddonPayments,
+  closeOrphanAddonPending,
   replacePendingCheckout,
   createPendingSubscription,
   computePeriodEnd,

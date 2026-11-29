@@ -104,7 +104,9 @@
     "upgrade": "Upgrade",
     "downgrade": "Downgrade",
     "contactSales": "Contact Sales",
-    "startTeamTrial": "30-day team trial"
+    "startTeamTrial": "30-day team trial",
+    "usdNote": "USD prices are for reference. Payment is made in Korean won (₩).",
+    "trialCapNote": "During the trial you can use up to {{cue}} Cue actions and {{minutes}} recording minutes a month; paying raises them to the plan limits below."
   },
   "features": {
     "members": "Members",
@@ -169,7 +171,8 @@
       "amount": "Total",
       "paymentId": "Payment ID",
       "period": "Period",
-      "nextBillingLabel": "Next payment"
+      "nextBillingLabel": "Next payment",
+      "item": "Item"
     },
     "cycle": {
       "monthly": "Monthly",
@@ -189,7 +192,7 @@
       "placeholder": "John Doe",
       "hint": "Helps us match the deposit faster if it differs from your account."
     },
-    "notice": "After transferring to the PlanQ account, click \"I have paid\" to notify us. Your subscription activates once the PlanQ team confirms the deposit. Auto-canceled if not paid within 24h.",
+    "notice": "After transferring to the PlanQ account, click \"I have paid\" to notify us. Your subscription activates once the PlanQ team confirms the deposit.",
     "processing": "Processing...",
     "cancel": "Cancel",
     "errors": {
@@ -203,7 +206,8 @@
     "notified": {
       "title": "Payment notification received",
       "desc": "Your subscription will activate once the PlanQ team confirms the deposit. This may take a little while.",
-      "ok": "OK"
+      "ok": "OK",
+      "descAddon": "Once the PlanQ team confirms your transfer, this invoice is marked paid. The limit is already applied."
     },
     "copy": "Copy",
     "copied": "Copied",
@@ -233,7 +237,8 @@
       "emailHint": "The tax invoice PDF will be sent to this address once issued.",
       "requiredFields": "Business number, company name, representative and email are required.",
       "toggle": "Business — request a tax invoice"
-    }
+    },
+    "noticeAddon": "After transferring to the PlanQ account, click \"I have paid\" to notify us. This invoice is marked paid once the PlanQ team confirms the deposit."
   },
   "billing": {
     "history": {
@@ -337,7 +342,7 @@
   "trialSwitch": {
     "cta": "Try this plan",
     "payNow": "Pay now",
-    "note": "During the trial you can switch plans at no charge. Your trial end date stays the same, and AI-action and recording limits are the same on every plan during the trial.",
+    "note": "During the trial you can switch plans at no charge. Your trial end date stays the same; trial AI-action and recording limits are 50 actions and 60 minutes a month solo, 300 and 300 minutes on a team trial.",
     "overLimit": "Current usage is over that plan's limits, so you can't switch — {{items}}",
     "error": "Couldn't switch. Please try again shortly."
   },
@@ -388,5 +393,12 @@
     "toCard": "Card payments are refunded to the card you paid with.",
     "toAccount": "Bank transfer payments are returned to the account below.",
     "requested": "Refund requested · {{date}}"
+  },
+  "addonDue": {
+    "title": "Add-on invoice",
+    "waitingTitle": "Add-on invoice — awaiting confirmation",
+    "period": "For {{from}} – {{to}}",
+    "hint": "The limit is already applied. Pay by bank transfer, then press “I’ve paid”.",
+    "waitingHint": "We received your payment notice. It is marked paid once an admin confirms it."
   }
 }

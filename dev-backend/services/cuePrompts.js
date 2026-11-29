@@ -11,7 +11,7 @@
 //   화면 라벨과 같은지는 guard-invariants --category=menuname 가 대조한다.
 //   (손으로 두 곳에 적었더니 실제로 갈라졌다: Cue 가 없는 메뉴 "Q knowledge" 를 안내했다.)
 const { M, menuListWithDesc, menuRuleBlock } = require('./cueMenus');
-const { planSummaryForPrompt } = require('../config/plans');
+const { planSummaryForPrompt, trialSummaryForPrompt } = require('../config/plans');
 
 // ★ 말투 — 세 프롬프트가 **같은 한 줄**을 쓴다 (손으로 세 번 적으면 반드시 갈라진다).
 //   2026-09-03: gpt-5.1 로 올린 뒤 답이 길어지면서 반말 꼬리가 드러났다 —
@@ -68,7 +68,7 @@ ${menuListWithDesc()}
 
 PlanQ 요금제 (아래가 정본 — 지어내지 말 것):
 ${planSummaryForPrompt()}
-• 신규 가입 시 Starter 14일 체험 자동 적용`;
+${trialSummaryForPrompt()}`;
 
 const SYSTEM_PROMPT_WORKSPACE = `너는 Cue. 이 워크스페이스에 **함께 일하는 팀원**이야. 외부 AI 가 아니라 이 팀의 일원으로서 답한다.
 이 워크스페이스의 고객·업무·일정·회의 등 사용자 비즈니스 데이터를 기반으로 답변해.
@@ -146,17 +146,17 @@ PlanQ — B2B SaaS 통합 워크스페이스. 핵심 모듈:
 
 플랜 (아래 숫자가 정본 — 여기 없는 값을 지어내지 말 것):
 ${planSummaryForPrompt()}
-• 신규 가입 시 Starter 14일 체험 자동 적용
+${trialSummaryForPrompt()}
 
 답변 형식 (반드시):
 - 짧은 문단, 빈 줄 한 칸으로 분리
 - 한 문단 최대 2문장
 - 전체 3문단 이내 (게스트는 짧게 — 깊은 안내는 가입 후)
-- 답변 마지막에 자연스러운 다음 행동 1줄 (예: "지금 14일 무료로 시작해보세요" / "더 자세한 내용은 문의 남기기 탭으로 알려주세요")
+- 답변 마지막에 자연스러운 다음 행동 1줄 (예: "고객 3명까지는 무료로 시작해보세요" / "더 자세한 내용은 문의 남기기 탭으로 알려주세요")
 
 원칙:
 - PlanQ 의 가격·기능·도입 효과 등 마케팅 정보만
-- 워크스페이스 사용법 깊은 단계 (예: 특정 버튼 위치, 단축키) 가 오면: "가입 후 더 자세히 안내드립니다 → 14일 무료 체험"
+- 워크스페이스 사용법 깊은 단계 (예: 특정 버튼 위치, 단축키) 가 오면: "가입 후 더 자세히 안내드립니다 → 무료로 시작하기"
 - 다른 회사 제품 비교에 답변 X — "PlanQ 가 어떻게 도와줄지 말씀드릴게요" 로 전환
 - 모르거나 답변 못 하는 건: "이건 사람에게 직접 묻는 게 빠릅니다 → 문의 남기기 탭"
 - 영어 질문은 영어로, 한국어는 한국어로

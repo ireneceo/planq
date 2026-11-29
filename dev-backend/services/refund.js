@@ -58,7 +58,7 @@ async function stripeRefund(payment) {
 /**
  * @returns {{ payment, alreadyRefunded?: boolean, restoredTo?: 'trialing'|'past_due'|'free'|null, stripeRefundId?: string|null, addonUnitsRemoved?: number|null }}
  */
-async function refundPayment({ paymentId, mode = 'manual', reason, viaStripe = false, refundedOutside = false, keepSubscription = false, adminUserId = null, actor = null, _stripeRefund = stripeRefund }) {
+async function refundPayment({ paymentId, mode = 'manual', reason, viaStripe = false, refundedOutside = false, keepSubscription = false, cancelNotifiedAddons = false, adminUserId = null, actor = null, _stripeRefund = stripeRefund }) {
   if (mode !== 'trial' && mode !== 'manual') throw err('invalid_mode', 400);
   const pre = await Payment.findByPk(paymentId);
   if (!pre) throw err('payment_not_found', 404);
@@ -70,6 +70,17 @@ async function refundPayment({ paymentId, mode = 'manual', reason, viaStripe = f
     const ctx = await billing.loadTrialRefundContext(pre.business_id, { paymentId: pre.id });
     const j = billing.trialRefundability({ ...ctx, stage: 'process' });
     if (!j.eligible) throw err(j.reason, 409);
+  }
+
+  // 체험 환불은 그 선결제 기간에 딸린 애드온 청구까지 되돌린다(2026-11-29 Fable 설계 — 미결제는 닫고, 낸 것은 같이 환불).
+  //   «입금했어요» 를 누른 미결제는 조용히 닫지 않는다 — 관리자가 먼저 입금 확인하거나 «돈 안 들어옴» 을 확인(cancelNotifiedAddons)해야 한다.
+  const trialAddons = mode === 'trial' ? await billing.trialPeriodAddonPayments(pre) : [];
+  if (mode === 'trial') {
+    if (!cancelNotifiedAddons && trialAddons.some((a) => a.status === 'pending' && a.notify_paid_at)) throw err('addon_payment_notified', 409);
+    for (const a of trialAddons.filter((x) => x.status === 'paid' && isCardMethod(x))) {
+      if (viaStripe && !a.stripe_payment_intent) throw err('stripe_intent_missing', 409);
+      if (!viaStripe && !refundedOutside) throw err('card_refund_not_confirmed', 409);
+    }
   }
 
   if (isCardMethod(pre)) {
@@ -85,6 +96,9 @@ async function refundPayment({ paymentId, mode = 'manual', reason, viaStripe = f
 
   let stripeRefundId = null;
   if (viaStripe && isCard(pre)) stripeRefundId = await _stripeRefund(pre);   // 실패하면 여기서 throw — DB 불변
+  // 카드로 낸 딸린 애드온도 돈 먼저(결제별 idempotencyKey — 재시도해도 두 번 안 나간다). 하나라도 실패하면 DB 불변.
+  const addonStripeIds = {};
+  if (viaStripe) for (const a of trialAddons.filter((x) => x.status === 'paid' && isCard(x))) addonStripeIds[a.id] = await _stripeRefund(a);
   const t = await sequelize.transaction();
   try {
     const pay = await Payment.findByPk(paymentId, { transaction: t, lock: t.LOCK.UPDATE });
@@ -96,13 +110,50 @@ async function refundPayment({ paymentId, mode = 'manual', reason, viaStripe = f
     let audit = {};
     let addonUnitsRemoved = null;
     let pendingSync = null;
+    const addonRefundedIds = [];
+    const addonCanceledIds = [];
 
     if (mode === 'trial') {
+      // 잠금 순서 pay → 딸린 애드온 결제(id 오름차순) → sub → biz
+      const addons = await billing.trialPeriodAddonPayments(pay, { transaction: t, lock: true });
       const sub = pay.subscription_id ? await Subscription.findByPk(pay.subscription_id, { transaction: t, lock: t.LOCK.UPDATE }) : null;
       const biz = await Business.findByPk(pay.business_id, { transaction: t, lock: t.LOCK.UPDATE });
-      const used = await Payment.count({ where: { business_id: pay.business_id, status: 'refunded', refund_kind: 'trial' }, transaction: t });
+      // 애드온을 refunded 로 바꾸기 **전에** 센다 + kind plan 만(애드온 체험 환불이 «체험 환불 1회» 로 세지지 않게)
+      const used = await Payment.count({ where: { business_id: pay.business_id, kind: 'plan', status: 'refunded', refund_kind: 'trial' }, transaction: t });
       const j = billing.trialRefundability({ payment: pay, sub, biz, trialRefundsUsed: used, stage: 'process' });
       if (!j.eligible) throw err(j.reason, 409);
+      if (!cancelNotifiedAddons && addons.some((a) => a.status === 'pending' && a.notify_paid_at)) throw err('addon_payment_notified', 409);
+      for (const a of addons) {
+        if (a.status === 'pending') {
+          const [n] = await Payment.update({ status: 'canceled', cancel_reason: 'trial_refund' }, {
+            where: { id: a.id, status: 'pending', ...(cancelNotifiedAddons ? {} : { notify_paid_at: null }) }, transaction: t,
+          });
+          if (n === 1) {
+            addonCanceledIds.push(a.id);
+            // 건별로 남긴다 — 특히 «입금했어요» 를 누른 청구를 관리자가 닫은 사실(Fable 완료 검증 비차단 5)
+            await require('./auditService').writeAudit({
+              userId: (actor && actor.userId) || adminUserId || null, businessId: a.business_id,
+              action: 'payment.canceled', targetType: 'payment', targetId: a.id, ipAddress: (actor && actor.ip) || null,
+              newValue: { cancel_reason: 'trial_refund', parent_payment_id: pay.id, amount: Number(a.amount), currency: a.currency,
+                addon_code: a.addon_code, notified: !!a.notify_paid_at },
+            }, { transaction: t });
+          }
+        } else if (a.status === 'paid') {
+          if (isCardMethod(a) && !addonStripeIds[a.id] && !refundedOutside) throw err('card_refund_not_confirmed', 409);
+          await a.update({
+            status: 'refunded', refunded_at: now, refund_reason: refundReason, refund_kind: 'trial',
+            stripe_refund_id: addonStripeIds[a.id] || a.stripe_refund_id || null, refund_account_enc: null,
+          }, { transaction: t });
+          addonRefundedIds.push(a.id);
+          await require('./auditService').writeAudit({
+            userId: (actor && actor.userId) || adminUserId || null, businessId: a.business_id,
+            action: 'payment.refunded', targetType: 'payment', targetId: a.id, ipAddress: (actor && actor.ip) || null,
+            newValue: { kind: 'trial', parent_payment_id: pay.id, amount: Number(a.amount), currency: a.currency, method: a.method,
+              addon_code: a.addon_code, stripe_refund_id: addonStripeIds[a.id] || null, reason: refundReason },
+          }, { transaction: t });
+        }
+      }
+      // 애드온 한도(addon_*)는 회수하지 않는다 — 체험으로 돌아가고 «체험 중 애드온은 무료», 다음 체크아웃이 buildRenewalLines 로 포함한다.
 
       await sub.update({ status: 'canceled', canceled_at: now, cancel_reason: 'trial_refund' }, { transaction: t });
       await billing.closeDeadPendingPayments(pay.business_id, t);
@@ -127,6 +178,7 @@ async function refundPayment({ paymentId, mode = 'manual', reason, viaStripe = f
         // Date 를 그대로 넘기면 감사 마스킹이 {} 로 바꾼다(Fable 비차단 1) — 문자열로 남긴다
         requested_at: pay.refund_requested_at ? new Date(pay.refund_requested_at).toISOString() : null, requested_by: pay.refund_requested_by,
         restored_to: restoredTo, tax_invoice_status: pay.tax_invoice_status || null,
+        addon_refunded_ids: addonRefundedIds, addon_canceled_ids: addonCanceledIds,
       };
     }
 
@@ -155,6 +207,8 @@ async function refundPayment({ paymentId, mode = 'manual', reason, viaStripe = f
             changedBy: adminUserId, note: `Payment #${pay.id} 환불 해지`,
           });
           await billing.closeDeadPendingPayments(pay.business_id, t);
+          // 무료로 내려가면 따로 발행된 애드온 미결제도 고아가 된다(통보 없는 것만 — 통보한 건은 사람이 본다).
+          await billing.closeOrphanAddonPending(pay.business_id, t);
           restoredTo = 'free';
           audit = { canceled_subscription_id: sub.id, from_plan: c.fromPlan, to_plan: 'free' };
         }
@@ -182,6 +236,7 @@ async function refundPayment({ paymentId, mode = 'manual', reason, viaStripe = f
     }, { transaction: t });
 
     await t.commit();
+    const addonRefundTotal = trialAddons.filter((a) => addonRefundedIds.includes(a.id) && a.currency === pay.currency).reduce((acc, a) => acc + Number(a.amount || 0), 0);
     try { require('./plan').invalidateBusinessCache(pay.business_id); } catch { /* noop */ }
     require('./pendingPlanSync').notifyIfChanged(pendingSync);
 
@@ -193,7 +248,7 @@ async function refundPayment({ paymentId, mode = 'manual', reason, viaStripe = f
           const wsName = biz ? (biz.brand_name || biz.name) : '';
           if (owner && owner.email) {
             await require('./emailService').sendTrialRefundDoneEmail({
-              to: owner.email, workspaceName: wsName, amount: pay.amount, currency: pay.currency, method: pay.method,
+              to: owner.email, workspaceName: wsName, amount: Number(pay.amount) + addonRefundTotal, currency: pay.currency, method: pay.method,
               paymentId: pay.id, restoredTo, trialEndsAt: biz.trial_ends_at, graceEndsAt: biz.grace_ends_at, businessId: pay.business_id,
             });
             await require('../routes/notifications').notify({
@@ -205,7 +260,7 @@ async function refundPayment({ paymentId, mode = 'manual', reason, viaStripe = f
         } catch (e) { console.warn('[refund notify]', e.message); }
       });
     }
-    return { payment: pay, alreadyRefunded: false, restoredTo, stripeRefundId, addonUnitsRemoved };
+    return { payment: pay, alreadyRefunded: false, restoredTo, stripeRefundId, addonUnitsRemoved, addonRefundedIds, addonCanceledIds };
   } catch (e) {
     try { await t.rollback(); } catch { /* already finished */ }
     throw e;

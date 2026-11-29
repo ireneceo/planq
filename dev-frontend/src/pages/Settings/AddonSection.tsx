@@ -2,7 +2,8 @@
 import React, { useEffect, useState } from 'react';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
-import { fetchAddons, requestAddon, type AddonItem, type AddonStatus, type AddonField, formatBytes, formatMinutes } from '../../services/plan';
+import { fetchAddons, requestAddon, fetchAddonQuote, type AddonItem, type AddonStatus, type AddonField, type AddonQuote, type Currency, formatBytes, formatMinutes } from '../../services/plan';
+import ConfirmDialog from '../../components/Common/ConfirmDialog';
 import { mapApiError } from '../../utils/apiError';
 
 interface Props {
@@ -13,7 +14,7 @@ interface Props {
 }
 
 const AddonSection: React.FC<Props> = ({ businessId, isOwner, onChanged }) => {
-  const { t } = useTranslation('settings');
+  const { t, i18n } = useTranslation('settings');
   const { t: tErr } = useTranslation('errors');
   const [data, setData] = useState<AddonStatus | null>(null);
   const [loading, setLoading] = useState(true);
@@ -21,6 +22,14 @@ const AddonSection: React.FC<Props> = ({ businessId, isOwner, onChanged }) => {
   const [requestingCode, setRequestingCode] = useState<string | null>(null);
   const [resultMsg, setResultMsg] = useState<string | null>(null);
   const [qty, setQty] = useState<Record<string, number>>({});
+  // 신청 전 확인 — 한 번 누르면 청구가 생기고 해지해도 낸 금액은 환불되지 않는다(2026-11-29 Fable 설계 6). 금액은 서버 미리보기.
+  const [confirm, setConfirm] = useState<{ item: AddonItem; quantity: number; quote: AddonQuote } | null>(null);
+  const isKo = (i18n.language || 'ko').slice(0, 2) !== 'en';
+  const addonName = (item: { code: string; name_ko: string; name_en?: string }) =>
+    t(`addon.names.${item.code}`, { defaultValue: isKo ? item.name_ko : (item.name_en || item.name_ko) }) as string;
+  const money = (n: number | null | undefined, cur: Currency | string = 'KRW') => (cur === 'KRW'
+    ? t('addon.krw', { amount: Number(n ?? 0).toLocaleString('ko-KR'), defaultValue: '{{amount}}원' })
+    : `${cur} ${Number(n ?? 0).toLocaleString()}`) as string;
 
   const reload = async () => {
     setLoading(true);
@@ -37,24 +46,45 @@ const AddonSection: React.FC<Props> = ({ businessId, isOwner, onChanged }) => {
 
   useEffect(() => { reload(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [businessId]);
 
-  const handleRequest = async (item: AddonItem) => {
+  // 1) 미리보기 → 확인 창
+  const openConfirm = async (item: AddonItem) => {
     if (requestingCode) return;
     const quantity = Math.max(1, Math.min(100, Number(qty[item.code]) || 1));
     setRequestingCode(item.code);
     setResultMsg(null);
     try {
+      const quote = await fetchAddonQuote(businessId, item.code, quantity);
+      setConfirm({ item, quantity, quote });
+    } catch (e) {
+      setResultMsg(t('addon.requestErr', '신청 실패: {{msg}}', { msg: mapApiError(e, tErr) }) as string);
+    } finally {
+      setRequestingCode(null);
+    }
+  };
+  const confirmMessage = (c: { item: AddonItem; quantity: number; quote: AddonQuote }) => {
+    const q = c.quote;
+    const vars = { name: addonName(c.item), qty: c.quantity, amount: money(q.charge_amount, q.currency), addon: money(q.next_period_addon_amount, q.currency), total: money(q.pending_total_after, q.currency), days: q.days ?? 0 };
+    if (q.mode === 'next_bill') return t('addon.confirm.nextBill', { ...vars, defaultValue: '{{name}} × {{qty}} 을 추가합니다. 지금은 청구되지 않고(체험 중에는 무료), 다음 결제부터 월 {{addon}}이 함께 청구됩니다.' }) as string;
+    if (q.mode === 'folded') return t('addon.confirm.folded', { ...vars, defaultValue: '{{name}} × {{qty}} 을 추가합니다. 결제할 금액에 {{addon}}이 더해져 {{total}}이 됩니다.' }) as string;
+    if (q.mode === 'separate') return t('addon.confirm.separate', { ...vars, defaultValue: '{{name}} × {{qty}} 을 추가합니다. 입금 확인 중인 청구와 별도로 지금 {{amount}} 청구서가 발행되고, 다음 결제부터 월 {{addon}}이 함께 청구됩니다. 추가 구매만 해지할 때는 낸 금액이 환불되지 않습니다.' }) as string;
+    return t('addon.confirm.prorated', { ...vars, defaultValue: '{{name}} × {{qty}} 을 추가합니다. 이번 기간 남은 {{days}}일분 {{amount}} 청구서가 지금 발행되고, 다음 결제부터 월 {{addon}}이 함께 청구됩니다. 추가 구매만 해지할 때는 낸 금액이 환불되지 않습니다.' }) as string;
+  };
+  // 2) 확인 → 신청
+  const handleRequest = async (item: AddonItem, quantity: number) => {
+    if (requestingCode) return;
+    setConfirm(null);
+    setRequestingCode(item.code);
+    setResultMsg(null);
+    try {
       const r = await requestAddon(businessId, item.code, quantity);
-      const money = (n: number | null | undefined) => (r.currency === 'KRW'
-        ? t('addon.krw', { amount: Number(n ?? 0).toLocaleString('ko-KR'), defaultValue: '{{amount}}원' })
-        : `${r.currency} ${Number(n ?? 0).toLocaleString()}`) as string;
       const vars = {
-        addon: money(r.next_period_addon_amount), total: money(r.pending_total),
-        amount: money(r.charge_amount), days: r.days_remaining ?? 0,
+        addon: money(r.next_period_addon_amount, r.currency), total: money(r.pending_total, r.currency),
+        amount: money(r.charge_amount, r.currency), days: r.days_remaining ?? 0,
       };
       if (r.mode === 'folded') setResultMsg(t('addon.okFolded', { ...vars, defaultValue: '신청 완료 — 한도는 바로 적용됐습니다. 결제할 금액에 {{addon}}이 더해져 {{total}}이 됐습니다.' }) as string);
       else if (r.mode === 'next_bill') setResultMsg(t('addon.okNextBill', { ...vars, defaultValue: '신청 완료 — 체험 중에는 무료이고, 첫 결제부터 {{addon}}이 포함됩니다.' }) as string);
-      else if (r.mode === 'separate') setResultMsg(t('addon.okSeparate', { ...vars, defaultValue: '신청 완료 — 입금 확인 중인 청구와 별도로 {{amount}} 청구서가 발행됐습니다(입금 안내 메일).' }) as string);
-      else setResultMsg(t('addon.okProrated', { ...vars, defaultValue: '신청 완료 — 이번 기간 {{days}}일분 {{amount}} 청구서가 발행됐습니다(입금 안내 메일). 다음 결제부터 {{addon}}이 포함됩니다.' }) as string);
+      else if (r.mode === 'separate') setResultMsg(t('addon.okSeparate', { ...vars, defaultValue: '신청 완료 — 입금 확인 중인 청구와 별도로 {{amount}} 청구서가 발행됐습니다. 위쪽 «추가 구매 청구» 에서 입금 안내를 볼 수 있습니다.' }) as string);
+      else setResultMsg(t('addon.okProrated', { ...vars, defaultValue: '신청 완료 — 이번 기간 {{days}}일분 {{amount}} 청구서가 발행됐습니다. 위쪽 «추가 구매 청구» 에서 입금 안내를 볼 수 있습니다. 다음 결제부터 {{addon}}이 포함됩니다.' }) as string);
       onChanged?.();
       await reload();
     } catch (e) {
@@ -70,10 +100,10 @@ const AddonSection: React.FC<Props> = ({ businessId, isOwner, onChanged }) => {
 
   // 현재 보유 표시 — 0 보다 큰 것만
   const ownedFields: { field: AddonField; label: string; value: string }[] = [];
-  if (data.current.addon_members > 0) ownedFields.push({ field: 'addon_members', label: t('addon.fields.members', '멤버 추가') as string, value: `+${data.current.addon_members}명` });
-  if (data.current.addon_clients > 0) ownedFields.push({ field: 'addon_clients', label: t('addon.fields.clients', '고객 슬롯 추가') as string, value: `+${data.current.addon_clients}명` });
+  if (data.current.addon_members > 0) ownedFields.push({ field: 'addon_members', label: t('addon.fields.members', '멤버 추가') as string, value: t('addon.ownedPeople', { n: data.current.addon_members, defaultValue: '+{{n}}명' }) as string });
+  if (data.current.addon_clients > 0) ownedFields.push({ field: 'addon_clients', label: t('addon.fields.clients', '고객 슬롯 추가') as string, value: t('addon.ownedPeople', { n: data.current.addon_clients, defaultValue: '+{{n}}명' }) as string });
   if (data.current.addon_qnote_minutes > 0) ownedFields.push({ field: 'addon_qnote_minutes', label: t('addon.fields.qnote', 'Q Note 시간 추가') as string, value: `+${formatMinutes(data.current.addon_qnote_minutes)}` });
-  if (data.current.addon_cue_actions > 0) ownedFields.push({ field: 'addon_cue_actions', label: t('addon.fields.cue', 'Cue 액션 추가') as string, value: `+${data.current.addon_cue_actions.toLocaleString()}회` });
+  if (data.current.addon_cue_actions > 0) ownedFields.push({ field: 'addon_cue_actions', label: t('addon.fields.cue', 'Cue 액션 추가') as string, value: t('addon.ownedTimes', { n: data.current.addon_cue_actions.toLocaleString(), defaultValue: '+{{n}}회' }) as string });
   if (data.current.addon_storage_bytes > 0) ownedFields.push({ field: 'addon_storage_bytes', label: t('addon.fields.storage', '스토리지 추가') as string, value: `+${formatBytes(data.current.addon_storage_bytes)}` });
 
   return (
@@ -100,12 +130,12 @@ const AddonSection: React.FC<Props> = ({ businessId, isOwner, onChanged }) => {
       <Grid>
         {data.catalog.map((item) => {
           const q = Number(qty[item.code]) || 1;
-          const totalKrw = (item.price_monthly?.KRW || 0) * q;
+          const totalKrw = (item.price_monthly?.KRW || 0) * q;   // 표시 통화는 원화 — 결제·청구가 원화다(services/addonBilling currency 기본 KRW)
           return (
             <Card key={item.code}>
-              <CardName>{item.name_ko}</CardName>
+              <CardName>{addonName(item)}</CardName>
               <CardPrice>
-                {(item.price_monthly?.KRW || 0).toLocaleString('ko-KR')}원
+                {money(item.price_monthly?.KRW || 0)}
                 <PriceUnit>{t('addon.perMonth', '/ 월')}</PriceUnit>
               </CardPrice>
               {isOwner && (
@@ -114,10 +144,10 @@ const AddonSection: React.FC<Props> = ({ businessId, isOwner, onChanged }) => {
                     type="number" min={1} max={100} value={q}
                     onChange={(e) => setQty({ ...qty, [item.code]: Math.max(1, Math.min(100, Number(e.target.value) || 1)) })}
                   />
-                  <BuyBtn type="button" disabled={!!requestingCode} onClick={() => handleRequest(item)}>
+                  <BuyBtn type="button" disabled={!!requestingCode} onClick={() => openConfirm(item)} data-testid={`addon-request-${item.code}`}>
                     {requestingCode === item.code ? t('addon.requesting', '신청 중...') : t('addon.requestBuy', '신청하기')}
                   </BuyBtn>
-                  <TotalPrice>{totalKrw.toLocaleString('ko-KR')}원</TotalPrice>
+                  <TotalPrice>{money(totalKrw)}</TotalPrice>
                 </BuyRow>
               )}
             </Card>
@@ -128,8 +158,22 @@ const AddonSection: React.FC<Props> = ({ businessId, isOwner, onChanged }) => {
       {resultMsg && <ResultMsg>{resultMsg}</ResultMsg>}
 
       <FootNote>
-        {t('addon.footNote', '신청 접수 후 운영자가 입금 안내 메일을 발송합니다. 입금이 확인되면 다음 영업일 내 자동 적용됩니다. 매월 자동 갱신은 다음 업데이트에서 지원될 예정입니다.')}
+        {t('addon.footNote', '신청하면 한도는 바로 늘어나고, 지금 낼 금액이 있으면 이 화면의 결제 안내에서 입금하시면 되며, 다음 결제부터는 플랜 요금에 함께 청구되고 해지하면 그다음 결제부터 빠집니다.')}
       </FootNote>
+
+      {confirm && (
+        <ConfirmDialog
+          isOpen
+          title={t('addon.confirm.title', { name: addonName(confirm.item), defaultValue: '{{name}} 추가' }) as string}
+          message={confirmMessage(confirm)}
+          confirmText={(confirm.quote.charge_amount > 0
+            ? t('addon.confirm.okCharge', { amount: money(confirm.quote.charge_amount, confirm.quote.currency), defaultValue: '{{amount}} 청구서 받고 추가' })
+            : t('addon.confirm.ok', '추가하기')) as string}
+          variant="info"
+          onConfirm={() => handleRequest(confirm.item, confirm.quantity)}
+          onClose={() => setConfirm(null)}
+        />
+      )}
     </Wrap>
   );
 };

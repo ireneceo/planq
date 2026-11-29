@@ -1302,7 +1302,7 @@ async function sendTrialRefundDoneEmail({ to, workspaceName, amount, currency = 
   const where = method === 'stripe' || method === 'card' ? '결제하신 카드로 취소 처리했습니다(카드사에 따라 영업일 3~7일 걸릴 수 있습니다).' : '알려주신 계좌로 이체했습니다.';
   const next = restoredTo === 'trialing'
     ? `체험은 <b>${escapeHtml(fmt(trialEndsAt))}</b> 까지 그대로 이어집니다.`
-    : `체험 기간이 이미 끝났습니다. <b>${escapeHtml(fmt(graceEndsAt))}</b> 까지 결제하지 않으면 워크스페이스 사용이 제한됩니다.`;
+    : `체험 기간이 이미 끝났습니다. <b>${escapeHtml(fmt(graceEndsAt))}</b> 까지 결제하지 않으면 무료 플랜으로 바뀝니다(자료는 그대로 남습니다).`;
   const body = `
     <div style="font-size:18px;font-weight:700;color:#0F172A;line-height:1.4;">환불이 완료됐습니다</div>
     <div style="margin-top:10px;font-size:14px;color:#475569;line-height:1.7;">${escapeHtml(workspaceName || '')} 워크스페이스의 체험 중 결제를 전액 환불했습니다. ${where}</div>

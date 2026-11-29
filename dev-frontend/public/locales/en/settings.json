@@ -204,7 +204,7 @@
       "systemAlways": "Security emails (signup verification, password reset, signature OTP) are always sent — they ignore this matrix.",
       "clientAlways": "Emails to external clients (invoice, document share, signature request) also bypass this matrix — they are deliberate sends from the workspace."
     },
-    "alwaysOnNote": "Billing, trial-end and workspace-lock notices cannot be turned off — missing one locks the workspace.",
+    "alwaysOnNote": "Billing and trial-end notices cannot be turned off — missing one means missing a due date or the day you move to the Free plan.",
     "pushFallbackNote": "If a device notification never arrives, unread items are re-sent once by email. It follows each row’s Email setting — a row with Email off gets no re-notification either. To stop the summary itself, turn off \"Email when push fails\" above.",
     "bulk": {
       "label": "All on / off",
@@ -1073,7 +1073,7 @@
       "qnote": "Add Q Note time",
       "storage": "Add storage"
     },
-    "footNote": "After your request, an operator emails payment instructions. Once payment is confirmed, it's applied within the next business day. Automatic monthly renewal will come in a later update.",
+    "footNote": "Limits increase as soon as you request; any amount due now appears in the payment notice on this page, and from the next bill the add-on is charged together with your plan until you cancel it.",
     "perMonth": "/ month",
     "requestBuy": "Request",
     "requestErr": "Request failed: {{msg}}",
@@ -1083,8 +1083,26 @@
     "krw": "₩{{amount}}",
     "okFolded": "Done — the limit is raised now. {{addon}} was added to your amount due, which is now {{total}}.",
     "okNextBill": "Done — free during your trial; {{addon}} is included from your first payment.",
-    "okSeparate": "Done — a separate {{amount}} invoice was issued alongside the payment being confirmed (see the payment email).",
-    "okProrated": "Done — a {{amount}} invoice for the remaining {{days}} days was issued (see the payment email). {{addon}} is included from your next payment."
+    "okSeparate": "Done — a separate {{amount}} invoice was issued alongside the one awaiting confirmation. See “Add-on invoice” above for payment details.",
+    "okProrated": "Done — a {{amount}} invoice for the remaining {{days}} days was issued. See “Add-on invoice” above for payment details. {{addon}} is included from your next bill.",
+    "names": {
+      "member": "Extra member (1 seat)",
+      "clients_10": "Extra client slots (10)",
+      "qnote_10h": "Extra Q Note hours (10h)",
+      "cue_1000": "Extra Cue actions (1,000)",
+      "storage_5gb": "Extra storage (5GB)"
+    },
+    "ownedPeople": "+{{n}}",
+    "ownedTimes": "+{{n}}",
+    "confirm": {
+      "title": "Add {{name}}",
+      "nextBill": "Add {{name}} × {{qty}}. Nothing is charged now (it is free during a trial); {{addon}}/month is billed from your next payment.",
+      "folded": "Add {{name}} × {{qty}}. {{addon}} is added to the amount due, making it {{total}}.",
+      "separate": "Add {{name}} × {{qty}}. A separate {{amount}} invoice is issued now (your other payment is awaiting confirmation), and {{addon}}/month is billed from the next payment. If you cancel only the add-on, the amount paid is not refunded.",
+      "prorated": "Add {{name}} × {{qty}}. A {{amount}} invoice for the remaining {{days}} days of this period is issued now, and {{addon}}/month is billed from the next payment. If you cancel only the add-on, the amount paid is not refunded.",
+      "okCharge": "Add and get a {{amount}} invoice",
+      "ok": "Add"
+    }
   },
   "push": {
     "desc": "Get push notifications in the browser or the home-screen PWA on mobile — even when you're not looking at PlanQ.",

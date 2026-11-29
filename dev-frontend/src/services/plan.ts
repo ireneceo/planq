@@ -159,6 +159,7 @@ export interface PlanStatus {
   // 지금 플랜의 정기 요금 = 플랜 + 현재 추가 슬롯(서버 billing.buildRenewalLines). 무료·엔터프라이즈·면제면 null.
   recurring_charge?: { cycle: BillingCycle; currency: Currency; amount: number; line_items: PaymentLineItem[] } | null;
   recent_payments: PaymentRecord[];
+  pending_addon_payments?: PendingAddonPayment[];
   usage: PlanUsage;
   history: PlanHistoryItem[];
   // 「지금 결제하면 1개월 추가」 — 자격·개월 수 모두 서버 판정. 화면이 결제 이력으로 스스로 세지 않는다.
@@ -372,6 +373,26 @@ export async function fetchAddons(businessId: number): Promise<AddonStatus> {
   const j = await r.json();
   if (!j.success) throw new Error(j.message || 'fetch addons failed');
   return j.data as AddonStatus;
+}
+
+// 신청 전 확인 창의 금액 — 신청과 같은 서버 함수(addonBilling.decideAddonCharge). 화면이 금액을 계산하지 않는다.
+export interface AddonQuote {
+  mode: 'folded' | 'prorated' | 'separate' | 'next_bill';
+  currency: Currency; quantity: number; cycle: BillingCycle;
+  charge_amount: number; days: number | null; next_period_addon_amount: number; pending_total_after: number | null;
+}
+export async function fetchAddonQuote(businessId: number, addonCode: string, quantity: number): Promise<AddonQuote> {
+  const r = await apiFetch(`/api/plan/${businessId}/addons/quote?addon_code=${encodeURIComponent(addonCode)}&quantity=${quantity}`);
+  const j = await r.json().catch(() => ({}));
+  if (!j.success) throw new Error(j.message || 'quote failed');
+  return j.data as AddonQuote;
+}
+
+// 따로 발행된 애드온 청구(일할·별도) 중 안 낸 것 — /status.pending_addon_payments
+export interface PendingAddonPayment {
+  id: number; addon_code: string; addon_quantity: number | null;
+  amount: number | string; currency: Currency;
+  period_start: string | null; period_end: string | null; created_at: string; notify_paid_at: string | null;
 }
 
 export async function requestAddon(businessId: number, addonCode: string, quantity: number): Promise<{

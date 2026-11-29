@@ -34,6 +34,8 @@ export interface TrialRefundTarget {
   addonUnits?: number | null;
   /** 카드 결제 — Stripe 대시보드에서 이 결제를 여는 주소(서버가 만든다, 결제 번호 없으면 대표 이메일 검색) */
   stripeDashboardUrl?: string | null;
+  /** 체험 환불이면 같이 환불·취소될 애드온 청구(서버 billing.trialPeriodAddonPayments — 처리와 같은 술어) */
+  trialAddons?: { paid_count: number; paid_total: number; pending_count: number; notified_count: number; card_count: number } | null;
 }
 
 // Stripe 가 환불을 거절한 코드 — 받으면 창이 «Stripe 에서 직접 환불하는 순서» 로 넘어간다(같은 버튼을 다시 눌러도 같은 거절이다)
@@ -62,10 +64,12 @@ const TrialRefundModal: React.FC<Props> = ({ target, onClose, onDone, fmtMoney, 
   const [declining, setDeclining] = useState(false);
   const [declineReason, setDeclineReason] = useState('');
   const [keepSubscription, setKeepSubscription] = useState(false);
+  // 입금 통보(«입금했어요»)가 있는 애드온 미결제 — 돈이 안 들어온 것을 확인해야 같이 닫는다(서버 409 addon_payment_notified)
+  const [cancelNotified, setCancelNotified] = useState(false);
 
   useEffect(() => {
     setViaStripe(true); setTransferred(false); setOutsideDone(false); setAccount(null); setAccountLoaded(false); setError(null);
-    setDeclining(false); setDeclineReason(''); setKeepSubscription(false);
+    setDeclining(false); setDeclineReason(''); setKeepSubscription(false); setCancelNotified(false);
     if (!target || isCard) return;
     let alive = true;
     (async () => {
@@ -84,7 +88,9 @@ const TrialRefundModal: React.FC<Props> = ({ target, onClose, onDone, fmtMoney, 
   // 요청 없는 카드 결제도 이 창으로 연다(목록 [환불]) — Stripe 가 거절했을 때 «이미 환불했습니다» 로 기록할 길이 여기뿐이다(Fable 2026-11-03)
   const hasRequest = !!target.requestedAt;
   const stripeRuns = isCard && target.hasStripeIntent && viaStripe;
-  const canSubmit = declining ? !!declineReason.trim() : (isCard ? (stripeRuns || outsideDone) : transferred);
+  const notifiedBlock = !!trial && !!target.trialAddons && target.trialAddons.notified_count > 0 && !cancelNotified;
+  const canSubmit = declining ? !!declineReason.trim() : (!notifiedBlock && (isCard ? (stripeRuns || outsideDone) : transferred));
+  // 돌려줄 금액 = 플랜 + 같은 기간에 낸 애드온(체험 환불은 «전액»)
 
   const decline = async () => {
     if (!declineReason.trim() || busy) return;
@@ -112,7 +118,7 @@ const TrialRefundModal: React.FC<Props> = ({ target, onClose, onDone, fmtMoney, 
           mode: trial ? 'trial' : 'manual',
           via_stripe: stripeRuns,
           ...(isCard && !stripeRuns ? { refunded_outside: outsideDone } : {}),
-          ...(trial ? {} : { keep_subscription: keepSubscription }),
+          ...(trial ? { cancel_notified_addons: cancelNotified } : { keep_subscription: keepSubscription }),
           reason: trial ? t('payments.trialRefundReason', '체험 중 환불')
             : hasRequest ? t('payments.requestRefundReason', '고객 요청 환불') : t('payments.refundReason', '관리자 환불'),
         }),
@@ -155,7 +161,7 @@ const TrialRefundModal: React.FC<Props> = ({ target, onClose, onDone, fmtMoney, 
       )}>
       <Lead>
         {trial ? t('payments.trialRefundLead', {
-          biz: target.businessName || '', amount: fmtMoney(target.amount, target.currency),
+          biz: target.businessName || '', amount: fmtMoney(target.amount + (target.trialAddons?.paid_total || 0), target.currency),
           defaultValue: '{{biz}} 의 {{amount}} 결제를 전액 환불합니다. 처리하면 구독이 체험 상태로 돌아갑니다(체험 종료일은 그대로).',
         }) as string : !hasRequest ? t('payments.cardRefundLead', {
           biz: target.businessName || '', amount: fmtMoney(target.amount, target.currency),
@@ -165,6 +171,21 @@ const TrialRefundModal: React.FC<Props> = ({ target, onClose, onDone, fmtMoney, 
           defaultValue: '{{biz}} 가 {{amount}} 결제의 환불을 요청했습니다. 약관 제4조(월간 7일·연간 14일 이내 전액, 그 뒤 일할)로 확인한 뒤 처리하거나 반려하세요.',
         }) as string}
       </Lead>
+      {trial && target.trialAddons && (target.trialAddons.paid_count > 0 || target.trialAddons.pending_count > 0) && (
+        <Effect data-testid="admin-trial-refund-addons">
+          {t('payments.trialRefundAddons', {
+            paid: target.trialAddons.paid_count, amount: fmtMoney(target.trialAddons.paid_total, target.currency),
+            pending: target.trialAddons.pending_count,
+            defaultValue: '같은 기간의 추가 구매도 함께 정리됩니다 — 같이 환불 {{paid}}건 {{amount}} · 같이 취소(미결제) {{pending}}건. 한도는 체험 중 무료라 그대로 둡니다.',
+          }) as string}
+        </Effect>
+      )}
+      {trial && !declining && target.trialAddons && target.trialAddons.notified_count > 0 && (
+        <Check>
+          <input type="checkbox" checked={cancelNotified} onChange={(e) => setCancelNotified(e.target.checked)} data-testid="admin-trial-refund-cancel-notified" />
+          <span>{t('payments.trialRefundCancelNotified', { n: target.trialAddons.notified_count, defaultValue: '«입금했어요» 를 누른 추가 구매 청구 {{n}}건은 입금이 안 들어온 것을 확인했습니다 — 같이 취소합니다. (들어왔으면 먼저 입금 확인하세요. 그러면 같이 환불됩니다.)' }) as string}</span>
+        </Check>
+      )}
       {!trial && (
         <Effect data-testid="admin-refund-effect">
           {target.cancelsSubscription

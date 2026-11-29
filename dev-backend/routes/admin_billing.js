@@ -241,6 +241,19 @@ router.get('/payments', async (req, res, next) => {
     const trialReq = await require('../services/refundRequest').trialRequestIds(rows);
     // 환불하면 무엇이 같이 바뀌는가(구독 해지·애드온 한도) — 처리와 같은 술어, 결제 완료 행만(docs/REFUND_CANCEL_DESIGN.md §5-1)
     const effects = await require('../services/refundRequest').refundEffects(rows);
+    // 체험 환불 행이면 같이 환불·취소될 애드온 청구(처리와 같은 술어 billing.trialPeriodAddonPayments) — 확인 창이 «같이 환불 n건 X원 · 같이 취소 n건» 을 말한다.
+    const trialAddons = new Map();
+    for (const p of rows) {
+      if (!trialReq.has(p.id)) continue;
+      const list = await require('../services/billing').trialPeriodAddonPayments(p);
+      const paidL = list.filter((x) => x.status === 'paid');
+      const pendL = list.filter((x) => x.status === 'pending');
+      trialAddons.set(p.id, {
+        paid_count: paidL.length, paid_total: paidL.filter((x) => x.currency === p.currency).reduce((acc, x) => acc + Number(x.amount || 0), 0),
+        pending_count: pendL.length, notified_count: pendL.filter((x) => x.notify_paid_at).length,
+        card_count: paidL.filter((x) => x.method === 'stripe' || x.method === 'card').length,
+      });
+    }
 
     // 누가·언제 가입·어떻게 생긴 청구인가(사용자 선택 / 체험 종료 전 자동 / 갱신 / 애드온)
     const origins = await paymentOrigins(rows);
@@ -291,6 +304,7 @@ router.get('/payments', async (req, res, next) => {
       refund_request_trial: trialReq.has(p.id),
       refund_cancels_subscription: !!(effects.get(p.id) || {}).cancels,
       refund_addon_units: (effects.get(p.id) || {}).addonUnits || null,
+      refund_trial_addons: trialAddons.get(p.id) || null,
       has_refund_account: !!p.refund_account_enc,
       refund_kind: p.refund_kind,
       stripe_refund_id: p.stripe_refund_id,
@@ -345,12 +359,14 @@ router.post('/payments/:id/refund', async (req, res, next) => {
       paymentId: Number(req.params.id), mode,
       reason: req.body?.reason, viaStripe: req.body?.via_stripe === true, refundedOutside: req.body?.refunded_outside === true,
       keepSubscription: mode === 'manual' && req.body?.keep_subscription === true,
+      cancelNotifiedAddons: mode === 'trial' && req.body?.cancel_notified_addons === true,
       adminUserId: req.user.id, actor: { userId: req.user.id, ip: req.ip },
     });
     if (mode === 'manual') require('../services/refundRequest').notifyAfterManualRefund(r);   // 대표 알림(§5-6)
     return successResponse(res, {
       refunded: true, already_refunded: !!r.alreadyRefunded, refunded_at: r.payment.refunded_at,
       restored_to: r.restoredTo || null, stripe_refund_id: r.stripeRefundId || null, addon_units_removed: r.addonUnitsRemoved ?? null,
+      addon_refunded_ids: r.addonRefundedIds || [], addon_canceled_ids: r.addonCanceledIds || [],
     }, 'refunded');
   } catch (err) {
     if (err.statusCode) return errorResponse(res, err.code || err.message, err.statusCode);

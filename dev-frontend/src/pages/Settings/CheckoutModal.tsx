@@ -36,6 +36,8 @@ interface Props {
   existingTrialDaysCarried?: number | null;
   // 체험 선택지 코드 (예: 'prepay_1m_bonus'). 보너스 개월은 **서버**가 정한다 — 여기로 숫자를 보내지 않는다.
   trialOption?: string | null;
+  // 따로 발행된 추가 구매 청구를 낼 때(existingPaymentId 와 함께) — 요약 첫 줄이 플랜 대신 이 항목을 말한다. 카드 결제는 플랜 결제에만.
+  itemLabel?: string | null;
   onClose: () => void;
   onPaid: () => void;
 }
@@ -43,7 +45,7 @@ interface Props {
 type Step = 'instructions' | 'notified';
 
 export default function CheckoutModal({
-  open, businessId, plan, cycle, bankInfo, stripeEnabled, existingPaymentId, existingAmount, existingPeriodEnd, existingTrialDaysCarried, trialOption, onClose, onPaid,
+  open, businessId, plan, cycle, bankInfo, stripeEnabled: stripeEnabledProp, existingPaymentId, existingAmount, existingPeriodEnd, existingTrialDaysCarried, trialOption, itemLabel, onClose, onPaid,
 }: Props) {
   const { t, i18n } = useTranslation('plan');
   const { formatDate } = useTimeFormat();
@@ -52,6 +54,7 @@ export default function CheckoutModal({
   const bankName = (isEn && bankInfo?.name_en) ? bankInfo.name_en : bankInfo?.name;
   const bankHolder = (isEn && bankInfo?.holder_en) ? bankInfo.holder_en : bankInfo?.holder;
   const ref = useRef<HTMLDivElement>(null);
+  const stripeEnabled = !!stripeEnabledProp && !itemLabel;
   useBodyScrollLock(open);
   useEscapeStack(open, onClose);
   useFocusTrap(ref, open);
@@ -191,9 +194,9 @@ export default function CheckoutModal({
                   </svg>
                 </NotifiedIcon>
                 <NotifiedTitle>{t('checkout.notified.title', '입금 통보가 접수되었습니다')}</NotifiedTitle>
-                <NotifiedDesc>{t('checkout.notified.desc', 'PlanQ 운영팀이 입금을 확인하면 구독이 활성화됩니다. 확인까지 잠시 시간이 걸릴 수 있습니다.')}</NotifiedDesc>
+                <NotifiedDesc>{itemLabel ? t('checkout.notified.descAddon', 'PlanQ 운영팀이 입금을 확인하면 이 청구가 결제 완료로 바뀝니다. 한도는 이미 적용돼 있습니다.') : t('checkout.notified.desc', 'PlanQ 운영팀이 입금을 확인하면 구독이 활성화됩니다. 확인까지 잠시 시간이 걸릴 수 있습니다.')}</NotifiedDesc>
                 <NotifiedMeta>
-                  <span>{plan.name_ko || plan.name} · {cycleLabel}</span>
+                  <span>{itemLabel || `${plan.name_ko || plan.name} · ${cycleLabel}`}</span>
                   <strong>{fmtAmount}</strong>
                 </NotifiedMeta>
               </NotifiedBox>
@@ -209,8 +212,8 @@ export default function CheckoutModal({
         <Body>
           <Summary>
             <SummaryRow>
-              <SummaryLabel>{t('checkout.summary.plan')}</SummaryLabel>
-              <SummaryValue>{plan.name_ko || plan.name} · {cycleLabel}</SummaryValue>
+              <SummaryLabel>{itemLabel ? t('checkout.summary.item', '항목') : t('checkout.summary.plan')}</SummaryLabel>
+              <SummaryValue>{itemLabel || `${plan.name_ko || plan.name} · ${cycleLabel}`}</SummaryValue>
             </SummaryRow>
             <SummaryRow>
               <SummaryLabel>{t('checkout.summary.amount')}</SummaryLabel>
@@ -408,7 +411,9 @@ export default function CheckoutModal({
 
           {error && <ErrorBox>{error}</ErrorBox>}
 
-          <Notice>{t('checkout.notice', 'PlanQ 계좌로 입금하신 뒤 "입금했어요" 를 눌러 통보해 주세요. PlanQ 운영팀이 입금을 확인하면 구독이 활성화됩니다. 24시간 내 미입금 시 자동 취소됩니다.')}</Notice>
+          <Notice>{itemLabel
+            ? t('checkout.noticeAddon', 'PlanQ 계좌로 입금하신 뒤 "입금했어요" 를 눌러 통보해 주세요. PlanQ 운영팀이 입금을 확인하면 이 청구가 결제 완료로 바뀝니다.')
+            : t('checkout.notice', 'PlanQ 계좌로 입금하신 뒤 "입금했어요" 를 눌러 통보해 주세요. PlanQ 운영팀이 입금을 확인하면 구독이 활성화됩니다.')}</Notice>
         </Body>
 
         <Footer>

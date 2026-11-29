@@ -51,14 +51,18 @@ const LimitReachedDialog: React.FC = () => {
   const [switchErr, setSwitchErr] = useState('');
   const bizId = user?.business_id || null;
   const isOwner = user?.business_role === 'owner';
+  // 무료 플랜에는 추가 구매가 없다(config/plans ADDONS.available_in) — 무료에서 «add-on ₩4,900 즉시 추가» 를 보이면 살 수 없는 것을 안내한다.
+  const [onFree, setOnFree] = useState(false);
   useEffect(() => {
-    setTrialSwitch(null); setSwitchErr('');
-    if (!detail || detail.code !== 'members_quota_exceeded' || !bizId) return;
+    setTrialSwitch(null); setSwitchErr(''); setOnFree(false);
+    if (!detail || !bizId) return;
     let alive = true;
     (async () => {
       try {
         const d = await fetchStatus(bizId);
         if (!alive) return;
+        setOnFree(d?.plan?.code === 'free');
+        if (detail.code !== 'members_quota_exceeded') return;
         if (d?.team_trial?.available && d.plan?.code === 'free') { setTrialSwitch({ next: 'basic', fromFree: true }); return; }
         if (!d?.trial_plan_switch?.available) return;
         const cur = d.plan?.code;
@@ -88,7 +92,7 @@ const LimitReachedDialog: React.FC = () => {
   const desc = t(purchaseCopyKeys(map.descKey), { defaultValue: detail.message_en || '' }) as string;
   // App Store 3.1.1 — add-on 안내 문구는 가격·구매 방법을 담고 있어 네이티브에선 숨긴다.
   // "구매를 웹으로 안내하는 문구도 두지 않는다"(utils/purchase) 원칙과 정렬.
-  const addonHint = (canPurchaseInApp() && map.addonHintKey) ? t(map.addonHintKey, '') : '';
+  const addonHint = (canPurchaseInApp() && map.addonHintKey && !onFree) ? t(map.addonHintKey, '') : '';
 
   const upgradeUrl = detail.upgrade_url || '/business/settings/plan';
   const close = () => setDetail(null);

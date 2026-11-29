@@ -72,6 +72,7 @@ interface PaymentRow {
   refund_requested_at?: string | null;
   refund_request_note?: string | null;
   refund_request_trial?: boolean;
+  refund_trial_addons?: { paid_count: number; paid_total: number; pending_count: number; notified_count: number; card_count: number } | null;
   // 환불하면 같이 바뀌는 것 — 서버 판정(docs/REFUND_CANCEL_DESIGN.md §5-1)
   refund_cancels_subscription?: boolean;
   refund_addon_units?: number | null;
@@ -161,7 +162,7 @@ const AdminPaymentsPage = () => {
       businessName: p.business?.name || null, requestedAt: p.refund_requested_at || null,
       note: p.refund_request_note || null, hasStripeIntent: !!p.has_stripe_intent,
       taxIssued: p.tax_invoice_status === 'issued', trial: !!p.refund_request_trial,
-      cancelsSubscription: !!p.refund_cancels_subscription, addonUnits: p.refund_addon_units ?? null, stripeDashboardUrl: p.stripe_dashboard_url ?? null,
+      cancelsSubscription: !!p.refund_cancels_subscription, addonUnits: p.refund_addon_units ?? null, trialAddons: p.refund_trial_addons ?? null, stripeDashboardUrl: p.stripe_dashboard_url ?? null,
     });
   }, [focusId, loading, items]);
 
@@ -220,7 +221,7 @@ const AdminPaymentsPage = () => {
     businessName: p.business?.name || null, requestedAt: p.refund_requested_at || null,
     note: p.refund_request_note || null, hasStripeIntent: !!p.has_stripe_intent,
     taxIssued: p.tax_invoice_status === 'issued', trial: !!p.refund_request_trial,
-    cancelsSubscription: !!p.refund_cancels_subscription, addonUnits: p.refund_addon_units ?? null, stripeDashboardUrl: p.stripe_dashboard_url ?? null,
+    cancelsSubscription: !!p.refund_cancels_subscription, addonUnits: p.refund_addon_units ?? null, trialAddons: p.refund_trial_addons ?? null, stripeDashboardUrl: p.stripe_dashboard_url ?? null,
   });
   const handleRefund = async (p: PaymentRow) => {
     setBusyId(p.id); setError(null);
@@ -439,7 +440,7 @@ const AdminPaymentsPage = () => {
                           businessName: p.business?.name || null, requestedAt: p.refund_requested_at || null,
                           note: p.refund_request_note || null, hasStripeIntent: !!p.has_stripe_intent,
                           taxIssued: p.tax_invoice_status === 'issued', trial: !!p.refund_request_trial,
-      cancelsSubscription: !!p.refund_cancels_subscription, addonUnits: p.refund_addon_units ?? null, stripeDashboardUrl: p.stripe_dashboard_url ?? null,
+      cancelsSubscription: !!p.refund_cancels_subscription, addonUnits: p.refund_addon_units ?? null, trialAddons: p.refund_trial_addons ?? null, stripeDashboardUrl: p.stripe_dashboard_url ?? null,
                         })}>
                         {p.refund_request_trial ? t('payments.trialRefundOpen', '체험 환불 처리') : t('payments.requestRefundOpen', '환불 요청 처리')}
                       </DangerBtn>

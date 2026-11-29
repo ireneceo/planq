@@ -378,6 +378,16 @@ function newTrialBusinessFields(code, now = new Date()) {
   };
 }
 
+// LLM 프롬프트용 체험·무료 안내 — 손으로 적지 않는다(planSummaryForPrompt 와 같은 이유: 2026-11-29 «Starter 14일 자동 적용» 이 낡아 있었다).
+function trialSummaryForPrompt() {
+  const solo = TRIAL_COST_CAPS_BY_PLAN.starter;
+  const team = TRIAL_COST_CAPS_BY_PLAN.basic;
+  return `• 체험 — 워크스페이스를 만들 때 고른 플랜으로: 혼자(Starter) ${TRIAL_DAYS_BY_PLAN.starter}일 · 팀(Basic·Pro) ${TRIAL_DAYS_BY_PLAN.basic}일. 신용카드 필요 없음.`
+    + `\n• 체험 중 한도 — 혼자 Cue ${solo.cue_actions_monthly}회·녹음 ${solo.qnote_minutes_monthly}분 / 팀 Cue ${team.cue_actions_monthly}회·녹음 ${team.qnote_minutes_monthly}분 (결제하면 그 플랜 한도)`
+    + '\n• 체험이 끝나고 결제하지 않으면 잠기지 않고 무료 플랜으로 바뀜. 체험 중에 결제했다면 체험이 끝나기 전 해지하면 전액 환불.'
+    + '\n• 추가 구매(멤버·고객·Cue·녹음·저장공간)는 유료 요금제에서만';
+}
+
 function toPublicJson(code) {
   const p = getPlan(code);
   const convert = v => v === Infinity ? null : v;
@@ -398,6 +408,7 @@ function toPublicJson(code) {
 
 module.exports = {
   PLANS,
+  trialSummaryForPrompt,
   PLAN_ORDER,
   ADDONS,
   TRIAL_OPTIONS,

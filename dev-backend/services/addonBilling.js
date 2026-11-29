@@ -59,6 +59,40 @@ function prorateFor(unitPrice, qty, days, cycle, currency) {
   return roundMoney(unitPrice * qty * Math.min(days / DAYS_PER_PERIOD, cap), currency);
 }
 
+// 신청 청구의 모드·금액 — 신청(requestAddon)과 미리보기(quoteAddon)가 **이 한 함수**를 쓴다(2026-11-29 Fable 설계 6 — 화면이 금액을 계산하지 않는다).
+//   running = runningPaidPeriod · pendingPay = 미결제 플랜 청구 · frozen = 그 청구가 얼었나(pendingPlanSync.isFrozen 과 같은 뜻)
+function decideAddonCharge({ running, pendingPay, frozen, unitPrice, qty, currency }) {
+  const cycle = (running && running.sub.cycle) || (pendingPay && pendingPay.cycle) || 'monthly';
+  const nextPeriodAmount = roundMoney(unitPrice * qty * (cycle === 'yearly' ? 12 : 1), currency);
+  if (running) return { mode: 'prorated', cycle, nextPeriodAmount, chargeAmount: prorateFor(unitPrice, qty, running.days, running.sub.cycle, currency), daysRemain: running.days };
+  if (pendingPay && frozen) return { mode: 'separate', cycle, nextPeriodAmount, chargeAmount: nextPeriodAmount, daysRemain: null };
+  if (pendingPay) return { mode: 'folded', cycle, nextPeriodAmount, chargeAmount: 0, daysRemain: null };
+  return { mode: 'next_bill', cycle, nextPeriodAmount, chargeAmount: 0, daysRemain: null };
+}
+
+// 신청 전 미리보기 — GET /addons 항목의 quote. 읽기만 한다(잠금·쓰기 없음).
+//   ★ 신청 직전에 열린 카드 결제창을 닫으므로(releaseStripeSession) 카드 결제창만 열린 청구는 «얼음» 이 풀려 folded 가 될 수 있다 —
+//     그래서 frozen 은 입금 통보(notify_paid_at)만 본다(신청 때 확실히 남는 얼음).
+async function quoteAddon({ businessId, addonCode, quantity = 1, biz = null }) {
+  const addon = getAddon(addonCode);
+  if (!addon) return null;
+  const qty = Math.max(1, Math.min(100, Number(quantity) || 1));
+  const b = biz || await Business.findByPk(businessId);
+  if (!b || !addon.available_in.includes(b.plan)) return null;
+  const payable = await require('./billing').findPayablePending(businessId);
+  const pendingPay = payable ? payable.payment : null;
+  const running = await runningPaidPeriod(businessId, null);
+  const currency = (running && running.sub.currency) || (pendingPay && pendingPay.currency) || 'KRW';
+  const unitPrice = (addon.price_monthly && addon.price_monthly[currency]) ?? 0;
+  const d = decideAddonCharge({ running, pendingPay, frozen: !!(pendingPay && pendingPay.notify_paid_at), unitPrice, qty, currency });
+  return {
+    mode: d.mode, currency, quantity: qty, cycle: d.cycle,
+    charge_amount: d.chargeAmount, days: d.daysRemain,
+    next_period_addon_amount: d.nextPeriodAmount,
+    pending_total_after: d.mode === 'folded' ? roundMoney(Number(pendingPay.amount) + d.nextPeriodAmount, currency) : null,
+  };
+}
+
 // 사용자가 add-on 신청 — 한도 즉시 적용 + 청구(2026-11-15 Fable 설계 R5):
 //   A. 지금 유료 기간이 돌고 있으면 남은 기간 일할 결제(별도 kind='addon')
 //   B. 다음 기간분 — 미결제 플랜 청구가 있으면 그 금액에 더한다(pendingPlanSync). 없으면 다음 청구가 포함한다.
@@ -92,10 +126,7 @@ async function requestAddon({ businessId, addonCode, quantity = 1, userId, taxIn
     const now = new Date();
     const running = await runningPaidPeriod(businessId, t, now);
     const currency = (running && running.sub.currency) || (pendingPay && pendingPay.currency) || 'KRW';
-    const cycle = (running && running.sub.cycle) || (pendingPay && pendingPay.cycle) || 'monthly';
     const unitPrice = (addon.price_monthly && addon.price_monthly[currency]) ?? 0;
-    const periodMult = cycle === 'yearly' ? 12 : 1;
-    const nextPeriodAmount = roundMoney(unitPrice * qty * periodMult, currency);
 
     // 1. 한도 즉시 적용(사용자 결정 A 모델)
     const totalUnitsAdded = addon.unit * qty;
@@ -106,27 +137,17 @@ async function requestAddon({ businessId, addonCode, quantity = 1, userId, taxIn
     const frozen = !!(syncResult && syncResult.frozen);
 
     // 3. A — 돌고 있는 유료 기간 일할 / 얼었고 A 없음 → 한 기간 전액 별도
-    let mode;
-    let chargeAmount = 0;
+    const decided = decideAddonCharge({ running, pendingPay, frozen, unitPrice, qty, currency });
+    const { mode, cycle, nextPeriodAmount, chargeAmount, daysRemain } = decided;
     let periodStart = null;
     let periodEnd = null;
-    let daysRemain = null;
-    if (running) {
-      mode = 'prorated';
-      daysRemain = running.days;
-      chargeAmount = prorateFor(unitPrice, qty, running.days, running.sub.cycle, currency);
+    if (mode === 'prorated') {
       periodStart = running.start; periodEnd = running.end;
-    } else if (frozen) {
-      mode = 'separate';
-      chargeAmount = nextPeriodAmount;
+    } else if (mode === 'separate') {
       const billing = require('./billing');
       const psub = await Subscription.findByPk(pendingPay.subscription_id, { transaction: t });
       const pv = psub ? billing.previewPeriod({ sub: psub, biz, now }) : null;
       periodStart = pv ? pv.period_start : now; periodEnd = pv ? pv.period_end : null;
-    } else if (syncResult && syncResult.payment) {
-      mode = 'folded';
-    } else {
-      mode = 'next_bill';
     }
 
     if (chargeAmount > 0) {
@@ -353,6 +374,8 @@ async function safeSendInstructionEmail({ biz, payment, addon, quantity, daysRem
 }
 
 module.exports = {
+  quoteAddon,
+  decideAddonCharge,
   revokeUnitsInTx,
   requestAddon,
   markAddonPaid,
