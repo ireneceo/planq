@@ -1,5 +1,7 @@
 # PlanQ - 개발 진행 현황
 
+> **최종 업데이트:** 2026-11-29 ([Opus] Opus 5.5, 방 9147a08f · 정기 점검 11/30 00:15 개발완료) — 11/29 작업 기록(가격·결제 점검 38338993 Fable PASS · VAT 포함·Starter 멤버 추가 중지 02723de6 · 앱 심사 로그인 전용 a589a134 · StringappUrl 오타 d8696167)
+> ── 이전 ──
 > **최종 업데이트:** 2026-11-28 ([Opus] Opus 5.5, 방 9edb7dca · 정기 점검 11/29 00:15 개발완료) — 11/28 작업 기록(아이패드 느림·#474 터치 기기 탭 2개·아이패드 판정 한 곳·화면 조각 재시도 5a52a30d · 폰 상세 위쪽 줄이기 Fable 1차 FAIL → 2차 PASS b24719f9·dc36dbf4 · 운영 배포 v1.70.20 확인 · 밤 검사 검사기 6개를 11-27 설계 변경에 맞춤 · 말레이시아 아이패드 느림 조사(운영 ICMP 차단 — 답 기다림)) · Q위키 조치 없음(성능·화면 배치) · 운영 반영: 다음 배포 때
 > ── 이전 ──
 > **최종 업데이트:** 2026-11-27 ([Opus] Opus 5.5, 방 61d217c5 · 정기 점검 11/28 00:15 개발완료) — 11/27 작업 기록(파일 공개 범위 ≠ 프로젝트 소속 145d2189 Fable 2차 PASS · Q sale 고객 중심 B·C·D 34dac49d·200f760d Fable 설계+완료 PASS · 일정 분류 커스텀 95afb779 Fable 설계+완료 PASS · 서명 완료 문서 파일로 저장 4fcacd7c Fable 2차 PASS · 메일 «고객으로 등록» 523f75fd · Q talk 내 글 오른쪽 c8e97766 · 업무 추가 중요도 bccbd400 · 고객 링크 대화 실시간 a3ec6138 · Q note 참여자 67bbb279 · 폰 상세 위쪽 줄이기 8a28eadd · Cue 업무 담당자 6836453f · AI 문서 링크 6a2ef4cf) · Q위키 3곳 갱신(일정 분류 · 서명본 파일로 저장 · 메일 주소 고객 등록) · 운영 반영: 다음 배포 때
@@ -122,6 +124,25 @@
 > 오전([Opus] Opus 5.5, 1M): **운영 배포 6회(v1.61.0 ~ v1.63.5).**
 > 게스트 진입(P0·A·B) · 이미지 보안 2a·2b(0~2단계) · 감사 1~3순위(328→98) · PDF 이미지 · **남의 워크스페이스에 쓰던 권한 결함 3건**.
 > ★ v1.63.3 의 PDF 수정이 이미지 많은 문서를 500 으로 만든 회귀를 **배포 후 운영 실측**으로 잡아 v1.63.4 로 되돌렸다.
+
+---
+
+## ✅ 완료: 2026-11-29 [Opus](+[Fable]) — 가격·결제 점검 · VAT 포함·Starter 멤버 추가 중지 · 앱 심사 로그인 전용 · 서비스 주소 오타 (기록 9147a08f · 정기 점검 11/30)
+
+### 완료된 작업
+
+| 작업 | 설명 | 상태 |
+|------|------|:----:|
+| 가격정책 표시·결제 과정 점검 (38338993) | 체험 환불이 그 기간 애드온 청구까지 정리(이중 청구 막음) · 별도 애드온 청구를 요금제 화면에 · 신청 전 금액 확인(서버 quote) · 가격·체험 문구 현행화 · health money-11 · Fable 설계 + 완료 PASS | ✅ 완료 |
+| 가격 정책 결정 2건 (02723de6) | Irene «권고대로» — 비교표 «VAT 포함» · Starter 멤버 추가 판매 중지(팀은 Basic) · 내리기 예약 409 · Fable 미검증(자체 검증) | ✅ 완료 |
+| App Store 재반려 대응 (a589a134) | 앱은 로그인 전용 — 가입·워크스페이스 만들기·체험·플랜·요금 안내 없음(웹 그대로) · 도움말 요금 글 거르기 · Q helper 앱 프롬프트 · Fable 판정 1회(가) | ⏸ 재제출 답 기다림 |
+| 서비스 주소 오타 (d8696167, 정기 점검) | 16fd944d 일괄 바꾸기가 `StringappUrl()` 3곳을 남겨 11-26 부터 검색 페이지·사이트맵·글/파일 링크 미리보기 이미지·SNS 링크가 ReferenceError(운영도) → appUrl() · 가드 appurl 에 «앞에 글자 붙음» 검사(양성 대조군 빨강) | ✅ 완료 |
+| 밤 검사 11-28 실패 18 스위트 (정기 점검) | 단독 재실행 16 통과(대부분 실시간 소켓 — 흔들림) · desktop(H 링크 단계, 어젯밤은 A 단계)·detailopen(없는 ID 가 매번 다른 칸에서 error — 429 직후) 은 칸이 바뀌며 실패 = 흔들림 | 🔍 관찰 |
+
+### 수정된 파일
+- `dev-backend/services/refund.js`·`services/billing.js`·`services/addonBilling.js`·`routes/plan.js`·`config/plans.js`·`dev-frontend/src/pages/Settings/AddonSection.tsx`·`PendingAddonInvoices.tsx`·`CheckoutModal.tsx`·`pages/Landing/PricingPage.tsx` 외 (38338993·02723de6)
+- `dev-backend/services/wikiAppFilter.js`·`services/cuePrompts.js`·`routes/wiki.js`·`dev-frontend/src/pages/Register/RegisterPage.tsx`·`pages/Login/LoginPage.tsx`·`components/Layout/NativeWikiBar.tsx`·`config/navMenus.ts` 외 (a589a134)
+- `dev-backend/services/ogSources.js`·`services/social/channels.js`·`scripts/guard-invariants.js` (d8696167)
 
 ---
 
