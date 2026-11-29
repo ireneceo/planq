@@ -25,7 +25,7 @@ function publishedInsightWhere(slug) {
  */
 function insightOgImageUrl(a) {
   if (!a || !a.og_image_path || !a.slug) return null;
-  const origin = StringappUrl().replace(/\/+$/, '');
+  const origin = appUrl().replace(/\/+$/, '');
   const at = a.updatedAt || a.updated_at;
   const v = at ? Math.floor(new Date(at).getTime() / 1000) : 0;
   return `${origin}/api/insights/${encodeURIComponent(a.slug)}/og.jpg${v ? `?v=${v}` : ''}`;
@@ -82,7 +82,7 @@ function fileShareOgEligible(f) {
 /** 위 조건이면 미리보기 이미지 주소, 아니면 null. ?v= 는 다시 공유(shared_at 바뀜)했을 때 크롤러 캐시를 넘기려는 것. */
 function fileShareOgImageUrl(f) {
   if (!fileShareOgEligible(f)) return null;
-  const origin = StringappUrl().replace(/\/+$/, '');
+  const origin = appUrl().replace(/\/+$/, '');
   const v = f.shared_at ? Math.floor(new Date(f.shared_at).getTime() / 1000) : 0;
   return `${origin}/api/share-og/files/${encodeURIComponent(f.share_token)}/og.jpg${v ? `?v=${v}` : ''}`;
 }

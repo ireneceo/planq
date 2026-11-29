@@ -735,6 +735,8 @@ function checkAppUrl() {
       const code = l.replace(/\s\/\/\s.*$/, '');
       if (/['"`]https?:\/\/dev\.planq\.kr/.test(code)) bad.push(`${rel(f)}:${i + 1}: 개발서버 주소를 직접 쓴다 — utils/appUrl 의 appUrl() 를 쓴다`);
       else if (/process\.env\.APP_URL\s*\|\|\s*['"`]/.test(code)) bad.push(`${rel(f)}:${i + 1}: APP_URL 을 따로 폴백한다 — utils/appUrl 의 appUrl() 를 쓴다`);
+      // 2026-11-29: 일괄 바꾸기가 `String(…)` 을 `StringappUrl()` 로 붙여 세 곳이 ReferenceError(검색 페이지·사이트맵·링크 미리보기 이미지가 사흘 멈춤)
+      else if (/[A-Za-z0-9_$]appUrl\(\)/.test(code) && !/\b(get|_)appUrl\(\)/i.test(code)) bad.push(`${rel(f)}:${i + 1}: appUrl() 앞에 글자가 붙었다(일괄 바꾸기 흔적) — 정의 안 된 이름이라 실행 때 터진다`);
     });
   }
   report('appurl', `서비스 주소 한 곳(utils/appUrl) (검사 파일 ${files.length} · 위반 ${bad.length})`, bad.length === 0 && files.length > 50,

@@ -21,7 +21,7 @@ function isSemi(provider) { return channelOf(provider)?.mode === 'semi'; }
 
 /** 글 주소 + utm — **서버가 만든다**(화면이 보낸 링크를 그대로 쓰지 않는다, 우리 도메인만). */
 function linkUrlFor(slug, provider) {
-  const origin = StringappUrl().replace(/\/+$/, '');
+  const origin = appUrl().replace(/\/+$/, '');
   const u = new URL(`${origin}/insights/${encodeURIComponent(slug)}/`);
   u.searchParams.set('utm_source', provider);
   u.searchParams.set('utm_medium', 'social');
