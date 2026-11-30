@@ -1643,6 +1643,14 @@ publish_release_note() {
   if prod_run "cd $PROD_BE && node scripts/publish-release-note.js /tmp/v${RN_VER}.json --publish"; then
     success "새 소식 v${RN_VER} 발행 완료 (앱 스피커 아이콘 «새 소식»·/insights)"
     DEPLOY_RELEASE_NOTE_PUBLISHED=true
+    # 개발 DB 에도 같은 노트를 발행한다 (2026-11-30) — 운영에만 싣던 탓에 dev.planq.kr «새 소식» 이
+    #   v1.70.2(10-24 손 발행) 에서 멈춰 v1.70.3~21 이 개발서버에서 한 번도 안 보였다(Irene 확인 신고).
+    #   실패해도 배포를 멈추지 않는다 — 다음에 `node scripts/publish-release-note.js <노트> --publish` 로 채우면 된다.
+    if (cd "$REPO/dev-backend" && node scripts/publish-release-note.js "$RN_NOTE" --publish 2>&1 | grep -v -e 'injected env' -e 'MySQL connected' | sed 's/^/    [dev] /'; exit "${PIPESTATUS[0]}"); then
+      dim "  개발서버 새 소식에도 v${RN_VER} 발행"
+    else
+      warn "  개발서버 새 소식 발행 실패 — 운영은 정상(나중에 publish-release-note.js 로 채움)"
+    fi
     ssh $SSH_OPTS "$PROD_HOST" "echo $DEPLOY_COMMIT > $PROD_BE/.last-announced-commit" || warn "  .last-announced-commit 기록 실패 — 다음 새 소식에 이번 내용이 겹칠 수 있음"
     # 배포 방이 커밋할 산출물(작업 폴더) — 노트 파일 + 버전. package.json 은 다른 방이 고치는 중이면 손대지 않는다
     #   (버전의 정본은 운영에 발행된 새 소식이라, 작업 폴더 버전이 늦어도 다음 배포가 맞게 센다).
