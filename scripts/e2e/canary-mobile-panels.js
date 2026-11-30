@@ -95,7 +95,10 @@ async function run() {
         });
         // 이미 열려 있으면(마지막 업무 복원) 먼저 닫는다
         if (await drawerOpen(page)) { await page.keyboard.press('Escape'); await sleep(800); }
-        const ok = await openRow(); await sleep(1500);
+        // ★ 2026-12-01 — 목록이 그려지기 전에 누르면 아무 일도 없어 «픽스처» 로 미측정이 됐다(11-29 밤·12-01 단독 재실행). 행을 기다리고 한 번 더 누른다
+        await page.waitForSelector('[data-task-row], [data-testid="task-popout-row"]', { visible: true, timeout: 8000 }).catch(() => null);
+        let ok = await openRow(); await sleep(1500);
+        if (ok && !(await drawerOpen(page))) { ok = await openRow(); await sleep(1500); }
         if (!ok || !(await drawerOpen(page))) push(`${v.key} · ①b 픽스처`, false, 'Q task 업무 행을 못 열었다 — 미측정');
         else {
           await page.goBack().catch(() => null); await sleep(1300);
@@ -134,8 +137,11 @@ async function run() {
               row.click();
               return row.getAttribute('data-row-id');
             }, i);
-            const a = await clickRow(0); await sleep(1500);
-            const qa = await page.evaluate(() => location.search);
+            // ★ 2026-12-01 — 첫 클릭이 목록 그려지기 전이면 A 가 안 열려 «( → ?task=575)» 로 미측정이었다 — 행을 기다리고 한 번 더
+            await page.waitForSelector('[data-task-row]', { visible: true, timeout: 8000 }).catch(() => null);
+            let a = await clickRow(0); await sleep(1500);
+            let qa = await page.evaluate(() => location.search);
+            if (a && !/task=/.test(qa)) { a = await clickRow(0); await sleep(1500); qa = await page.evaluate(() => location.search); }
             const bId = await clickRow(0); await sleep(1500);
             const qb = await page.evaluate(() => location.search);
             if (!a || !bId || !/task=/.test(qa) || !/task=/.test(qb) || qa === qb) {
