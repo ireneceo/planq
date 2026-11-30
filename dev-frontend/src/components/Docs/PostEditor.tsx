@@ -21,6 +21,12 @@ import { PqTableCell, PqTableHeader } from './editorTableCellFill';   // 칸·�
 import TableBubbleMenu from './TableBubbleMenu';
 import { ChartBlock, chartBlockCss } from './ChartBlock';   // 차트 블록(2026-11-16, docs/DOC_CHART_BLOCK_DESIGN.md)
 import ChartEditorModal from './ChartEditorModal';
+// 페이지 블록(2026-11-30, docs/DOC_PAGE_BLOCKS_DESIGN.md) — 색 구역·단·카드·버튼·여백. 문서 스키마도 여기서 같이 온다
+import { pageBlockExtensions, pageBlockEditorCss } from './PageBlocks';
+import { repairPageDoc } from './pageBlockApi';   // API·AI 로 들어온 깨진 블록 구조가 편집기를 죽이지 않게(Fable 검증 2026-11-30)
+import PageBlockMenu from './PageBlockMenu';
+import PageBlockBubble from './PageBlockBubble';
+import PageButtonModal from './PageButtonModal';
 import type { ChartData } from './chartData';
 import { openEditorLinkForm } from '../Common/AppContextMenu';   // 표 손잡이 → 행·열·칸 색 메뉴(2026-10-12)
 import CodeBlockLowlight from '@tiptap/extension-code-block-lowlight';
@@ -110,6 +116,10 @@ const PostEditor: React.FC<Props> = ({ value, onChange, onReady, placeholder, ed
   const [chartModal, setChartModal] = useState<{ mode: 'insert' | 'edit'; pos?: number; insertAt?: number; initial: ChartData | null } | null>(null);
   const openChartEditRef = useRef<(pos: number, chart: ChartData) => void>(() => {});
   openChartEditRef.current = (pos, chart) => setChartModal({ mode: 'edit', pos, initial: chart });
+  // 버튼 블록 고치기 창 — 그 버튼 pos
+  const [buttonModal, setButtonModal] = useState<{ pos: number; initial: Record<string, string> } | null>(null);
+  const openButtonEditRef = useRef<(pos: number, attrs: Record<string, string>) => void>(() => {});
+  openButtonEditRef.current = (pos, attrs) => setButtonModal({ pos, initial: attrs });
   const editor = useEditor({
     extensions: [
       StarterKit.configure({
@@ -118,6 +128,12 @@ const PostEditor: React.FC<Props> = ({ value, onChange, onReady, placeholder, ed
         link: false,
         // 사이클 N+16 — 노션 스타일 코드 블록을 CodeBlockLowlight 로 교체.
         codeBlock: false,
+        // 문서 내용식은 페이지 블록 쪽 Document 가 정한다(보기 변환기 postContentHtml 과 같은 한 벌 — Fable 1)
+        document: false,
+      }),
+      ...pageBlockExtensions({
+        onEdit: editable ? (pos, attrs) => openButtonEditRef.current(pos, attrs) : undefined,
+        labels: { edit: t('editor.page.button.edit') as string, noLink: t('editor.page.button.noLink') as string },
       }),
       PqCodeBlock,
       // ★ 2026-09-17 (Irene #420: *"문서편집할 때 코드기능에 사이에 더 넣거나 내용을 추가하거나
@@ -146,7 +162,7 @@ const PostEditor: React.FC<Props> = ({ value, onChange, onReady, placeholder, ed
       PqTableHeader, PqTableCell, ...checklistExtensions,
       FindReplace, ...textStyleExtensions, MarkdownShortcutFix,
     ],
-    content: value as any,
+    content: repairPageDoc(value) as any,
     editable,
     // ★ `editor.isFocused` 로 "사람이 친 것" 을 가리려 하지 말 것 — TipTap 의 focus() 는
     //   rAF 로 지연돼(@tiptap/core) 툴바 클릭이 isFocused=false 로 도착한다. 그것으로 거르면
@@ -254,8 +270,9 @@ const PostEditor: React.FC<Props> = ({ value, onChange, onReady, placeholder, ed
   useEffect(() => {
     if (!editor) return;
     const current = editor.getJSON();
-    if (JSON.stringify(current) !== JSON.stringify(value)) {
-      editor.commands.setContent((value as any) || '', { emitUpdate: false });
+    const next = repairPageDoc(value);
+    if (JSON.stringify(current) !== JSON.stringify(next)) {
+      editor.commands.setContent((next as any) || '', { emitUpdate: false });
     }
   }, [value, editor]);
 
@@ -433,6 +450,10 @@ const PostEditor: React.FC<Props> = ({ value, onChange, onReady, placeholder, ed
                 <rect x="16" y="14" width="3" height="6"/>
               </svg>
             </ToolBtn>
+            {longForm && <PageBlockMenu editor={editor} onButtonInserted={(pos) => {
+              const n = editor.state.doc.nodeAt(pos);
+              if (n?.type.name === 'pqButton') setButtonModal({ pos, initial: n.attrs as Record<string, string> });
+            }} />}
           </Group>
           {isActive('table') && (
             <>
@@ -493,6 +514,20 @@ const PostEditor: React.FC<Props> = ({ value, onChange, onReady, placeholder, ed
       {/* 표 안에 커서가 있을 때 — 표 위 모서리 손잡이 → 누르면 행·열·칸 색 메뉴 (TableBubbleMenu) */}
       {editable && <TableBubbleMenu editor={editor}
         onChartFromTable={(chart, insertAt) => setChartModal({ mode: 'insert', insertAt, initial: chart })} />}
+      {editable && <PageBlockBubble editor={editor} onEditButton={(pos, attrs) => setButtonModal({ pos, initial: attrs })} />}
+      {editable && (
+        <PageButtonModal open={!!buttonModal} initial={buttonModal?.initial || null}
+          onClose={() => setButtonModal(null)}
+          onSubmit={(attrs) => {
+            const m = buttonModal;
+            setButtonModal(null);
+            if (!m) return;
+            const n = editor.state.doc.nodeAt(m.pos);
+            if (n?.type.name !== 'pqButton') return;
+            editor.view.dispatch(editor.state.tr.setNodeMarkup(m.pos, undefined, attrs));
+            editor.commands.focus();
+          }} />
+      )}
       {editable && (
         <ChartEditorModal open={!!chartModal} mode={chartModal?.mode || 'insert'} initial={chartModal?.initial || null}
           onClose={() => setChartModal(null)}
@@ -609,7 +644,7 @@ const Body = styled.div<{ $editable?: boolean; $borderless?: boolean; $compact?:
      이게 없으면 본문이 길어질 때 Wrap 에 잘려 스크롤 불가 (메모장 스크롤 안 됨 회귀 fix). */
   ${p => p.$compact ? `flex: 1; min-height: 0; overflow-y: auto; ` : ''}
 
-  ${signatureFieldEditorCss}${checklistEditorCss}${findReplaceEditorCss}${chartBlockCss}
+  ${signatureFieldEditorCss}${checklistEditorCss}${findReplaceEditorCss}${chartBlockCss}${pageBlockEditorCss}
 
   /* ─── 표 — 편집·보기 같은 기준 한 벌(styles/pqTableCss · 설계 components/Docs/pqTable.ts, 2026-11-04) ───
      옛 규칙(편집 width:max-content / 보기 display:table·width:100%·9열 :has 덮어쓰기 / 링크 칸 320px)은

@@ -2,6 +2,14 @@
 
 
 
+### 2026-11-30 방 93c7b1a3 — 문서 페이지 블록(색 구역·2/3단·카드·버튼·여백) + 웹페이지로 보기 — 설계 **FIX**(7건 반영) · 완료 1차 **FAIL** → 2차 **PASS**
+- 설계: docs/DOC_PAGE_BLOCKS_DESIGN.md — 노드 6개(그룹 pqPage, 내용식 자리 규칙) · data 속성 + PAGE_CSS 한 벌(style 허용 목록 불변) · 공용 dev-backend/utils/pqPageBlocks.js(정규화·safeButtonHref·HTML·CSS) · GUARDED/EDITOR_NODES 6개 · PDF·워드·검색·AI 프롬프트 소비처
+- 1차 FAIL(차단 1): 단 수 0·1·5 인 pqColumns 를 API 로 저장하면 공유 링크·보기·편집이 ErrorBoundary 로 통째로 죽음(ColumnsFix setNodeMarkup RangeError) → `repairPageDoc` 한 함수를 편집기·보기 변환기 앞에 · ColumnsFix 2~3단만 + try
+- 2차 PASS 근거: 깨진 문서 7건 × (공유·보기·편집) 열림 · 열기만 하면 PUT 0건 · DB 불변 · repair 퍼즈 3000건 위반 0·유실 0·던짐 0 · 정상 문서 바이트 동일 · href 퍼즈 36건 · 악성 속성 xss null · 붙여넣기 14건 자리 위반 0 · 단 안 서명란 끼우기 2
+- 비차단 반영: 메뉴는 문서 본문(longForm)만 · API 자리 위반도 화면에서 풀림 · (2차 뒤) 서버 PDF·워드도 repairPageDoc 을 지나게(화면과 같은 모양)
+- 비차단 남김: 공유 화면의 앱 안 경로 버튼은 받는 사람을 로그인으로 보냄(감수) · 공개 서명 화면·게스트 탭 브라우저 흐름 미실측(같은 변환기)
+
+
 ### 2026-11-29 방 3624b9e4 — 가격정책 점검 · 체험 환불에 딸린 애드온 청구 · 별도 애드온 청구 화면 — 설계 **DESIGN** → 완료 검증 **PASS**
 - 설계: trialPeriodAddonPayments 한 함수 · 체험 환불이 안 낸 애드온 canceled(trial_refund)·낸 것 refunded · 통보 건 409 addon_payment_notified(확인 플래그) · 수동 환불 해지 고아 닫기 · /status.pending_addon_payments + 카드(CheckoutModal 재사용) · 신청 전 ConfirmDialog(서버 quote = decideAddonCharge) · 각주 교체
 - PASS 근거: 실HTTP 새 ws 2곳 — quote==신청 4모드 · 권한 401/403 · 동시 2회 환불 한쪽만 · 재체크아웃 단일 미결제 · 수동 해지 → 무료 고아 정리 · money 11/11 · 빌드 EXIT 0

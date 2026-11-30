@@ -21,7 +21,10 @@ const ALLOWED_ATTR = ['href', 'target', 'rel', 'src', 'alt', 'title', 'class', '
   //   서명란이 통째로 사라진다(정화기를 태우면 taskList 의 data-type 이 날아가던 것과 같은 계열).
   'data-signature-field', 'data-slot', 'data-party', 'data-label', 'data-item',
   // 글자색·배경·크기·정렬 · 표 칸 채우기(2026-10-12) — style 은 아래 safeStyle 이 «아는 속성 + 모양이 맞는 값» 만 남긴다
-  'style', 'data-fill'];
+  'style', 'data-fill',
+  // 페이지 블록(2026-11-30, docs/DOC_PAGE_BLOCKS_DESIGN.md) — 모양을 정하는 표시값뿐(실행되지 않는다). style 허용 목록은 그대로
+  'data-pq-section', 'data-pq-columns', 'data-pq-column', 'data-pq-card', 'data-pq-button', 'data-pq-spacer',
+  'data-tone', 'data-pad', 'data-ratio', 'data-size', 'data-variant', 'data-align'];
 
 // ★ style 은 통째로 허용하지 않는다 — 편집기가 만드는 서식만(색·배경·크기·정렬) 그 모양 그대로 남긴다.
 //   url()·expression·position 같은 것은 어떤 속성에도 실릴 수 없다(값 모양이 #hex · rgb() · em/px · 정렬 낱말뿐).

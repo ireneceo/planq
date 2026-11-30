@@ -123,6 +123,13 @@ function blockXml(node, ctx) {
       return tableXml(node);
     case 'horizontalRule':
       return '<w:p><w:pPr><w:pBdr><w:bottom w:val="single" w:sz="6" w:color="CBD5E1"/></w:pBdr></w:pPr></w:p>';
+    // 페이지 블록(2026-11-30) — 워드에는 상자 없이 글 순서대로(단은 위→아래). 버튼은 «글자 (링크)» 한 문단, 여백은 빈 문단
+    case 'pqButton': {
+      const t = require('../utils/pqPageBlocks').pageBlockText(node);
+      return t ? paraXml(runXml(t, {})) : '';
+    }
+    case 'pqSpacer':
+      return '<w:p/>';
     case 'pqChart': {
       // 차트 블록(2026-11-16) — 워드에는 그림 대신 제목 + 데이터 표로 넣는다(설계 docs/DOC_CHART_BLOCK_DESIGN.md)
       try {
@@ -210,7 +217,8 @@ async function buildDocx(doc) {
   ].join('');
 
   let body = '';
-  const content = typeof doc.content === 'string' ? safeParse(doc.content) : doc.content;
+  // 페이지 블록 구조를 화면과 같은 함수로 먼저 맞춘다(2026-11-30)
+  const content = require('../utils/pqPageBlocks').repairPageDoc(typeof doc.content === 'string' ? safeParse(doc.content) : doc.content);
   if (content && Array.isArray(content.content)) {
     body = content.content.map((n) => blockXml(n, {})).join('');
   } else {

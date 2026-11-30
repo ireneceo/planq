@@ -457,8 +457,9 @@ show_changes() {
     (git diff --name-only "$LAST_REMOTE" "$DEPLOY_COMMIT" 2>/dev/null | grep -E '^(dev-(backend|frontend)|q-note)' | head -10 | sed 's/^/    /') || true
     # 화면·서버 공용 파일(2026-11-16 차트 블록) — 화면 빌드가 같은 파일을 가져온다. --skip-build 로 서버만 올리면
     #   PDF·서명본과 화면의 차트 그림이 갈라진다(docs/DOC_CHART_BLOCK_DESIGN.md 4절). 그런 배포는 멈춘다.
-    if [ "$SKIP_BUILD" = true ] && git diff --name-only "$LAST_REMOTE" "$DEPLOY_COMMIT" 2>/dev/null | grep -qx 'dev-backend/utils/chartSvg.js'; then
-      echo "  ✖ dev-backend/utils/chartSvg.js 가 바뀌었다 — 화면도 같은 파일로 빌드해야 한다. --skip-build 없이 다시 배포한다."
+    if [ "$SKIP_BUILD" = true ] && git diff --name-only "$LAST_REMOTE" "$DEPLOY_COMMIT" 2>/dev/null | grep -qxE 'dev-backend/utils/(chartSvg|pqPageBlocks)\.js'; then
+      # 2026-11-30 페이지 블록 모양(pqPageBlocks.js)도 같은 길 — docs/DOC_PAGE_BLOCKS_DESIGN.md 4절
+      echo "  ✖ dev-backend/utils/chartSvg.js·pqPageBlocks.js 가 바뀌었다 — 화면도 같은 파일로 빌드해야 한다. --skip-build 없이 다시 배포한다."
       exit 1
     fi
   else

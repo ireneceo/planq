@@ -280,7 +280,7 @@ export class StaleEditError extends Error {
 }
 
 /** 이 화면이 그릴 줄 아는 «보호 노드» — 서버 routes/posts.js GUARDED_NODES 와 짝. 새 보호 노드를 만들면 둘 다 더한다 */
-export const EDITOR_NODES = ['pqChart'];
+export const EDITOR_NODES = ['pqChart', 'pqSection', 'pqColumns', 'pqColumn', 'pqCard', 'pqButton', 'pqSpacer'];
 
 export async function updatePost(id: number, patch: Partial<{
   title: string; content_json: TiptapDoc; category: string | null; status: 'draft' | 'published'; is_pinned: boolean;

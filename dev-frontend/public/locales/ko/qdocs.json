@@ -947,7 +947,69 @@
       "aiDropped": "AI 가 고쳐 쓰면서 차트 {{count}}개가 빠졌습니다. «차트는 그대로 두라» 고 지시해 다시 생성해 보세요.",
       "cancel": "취소"
     },
-    "imageUnavailable": "그림을 표시할 수 없습니다"
+    "imageUnavailable": "그림을 표시할 수 없습니다",
+    "page": {
+      "insertTitle": "페이지 블록 넣기",
+      "insert": {
+        "section": "색 구역",
+        "columns2": "2단",
+        "columns3": "3단",
+        "card": "카드",
+        "button": "버튼",
+        "spacer": "여백"
+      },
+      "name": {
+        "pqSection": "색 구역",
+        "pqColumns": "단",
+        "pqColumn": "단",
+        "pqCard": "카드",
+        "pqButton": "버튼",
+        "pqSpacer": "여백"
+      },
+      "menuOpen": "블록 편집 (색·단·순서·풀기)",
+      "tone": {
+        "none": "색 없음",
+        "gray": "회색",
+        "mint": "민트",
+        "blue": "파랑",
+        "amber": "노랑",
+        "rose": "분홍",
+        "ink": "어두운 색"
+      },
+      "padTitle": "위아래 여백",
+      "ratioTitle": "단 비율",
+      "size_s": "작게",
+      "size_m": "보통",
+      "size_l": "크게",
+      "moveUp": "위로 옮기기",
+      "moveDown": "아래로 옮기기",
+      "lineBefore": "위에 줄",
+      "lineAfter": "아래에 줄",
+      "unwrap": "블록 풀기",
+      "unwrapTitle": "상자만 없애고 안의 글은 남깁니다",
+      "delete": "지우기",
+      "cancel": "취소",
+      "save": "저장",
+      "preview": "미리보기",
+      "align_left": "왼쪽",
+      "align_center": "가운데",
+      "align_right": "오른쪽",
+      "webView": "웹페이지로 보기",
+      "button": {
+        "defaultLabel": "자세히 보기",
+        "modalTitle": "버튼",
+        "edit": "버튼 고치기",
+        "noLink": "링크 없음",
+        "label": "버튼 글자",
+        "href": "링크",
+        "hrefHint": "https:// 주소 · mailto: · tel: · PlanQ 안 경로(/로 시작)",
+        "hrefBad": "쓸 수 없는 링크예요. https:// 로 시작하는 주소를 넣어 주세요.",
+        "variant": "모양",
+        "variant_solid": "채움",
+        "variant_outline": "테두리",
+        "align": "정렬"
+      }
+    }
   },
   "tab": {
     "title": "문서",

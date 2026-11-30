@@ -98,6 +98,8 @@ const BASE_CSS = `
   .body-content ul[data-type="taskList"] { list-style: none; padding-left: 4px; }
   .body-content ul[data-type="taskList"] li { display: flex; gap: 6px; align-items: flex-start; }
   .body-content ul[data-type="taskList"] li[data-checked="true"] > div { color: #94A3B8; text-decoration: line-through; }
+  /* 페이지 블록(2026-11-30) — 화면과 같은 모양 한 벌(utils/pqPageBlocks PAGE_CSS) */
+  ${require('../utils/pqPageBlocks').PAGE_CSS}
 `;
 
 // ─── 청구서 PDF ───
@@ -260,7 +262,8 @@ function parseRichContent(v) {
 //   (memory feedback_derived_field_not_source_of_truth — 파생은 폴백).
 function richBodyToHtml(contentJson, contentHtml, plainFallback) {
   const doc = parseRichContent(contentJson);
-  if (doc) return tiptapToHtml(doc);
+  // 페이지 블록 구조를 화면과 같은 함수로 먼저 맞춘다(단 수·자리 규칙 — 화면과 PDF·서명본이 같은 모양, Fable 2차 비차단 2026-11-30)
+  if (doc) return tiptapToHtml(require('../utils/pqPageBlocks').repairPageDoc(doc));
   const raw = (typeof contentJson === 'string' && contentJson.trim()) ? contentJson.trim() : (contentHtml || '');
   if (raw && /<[a-z][\s\S]*>/i.test(raw)) return raw;      // 진짜 HTML 본문
   // JSON 도 HTML 도 아님 = 원본 파손. 원문을 날것으로 흘리지 않는다.
@@ -279,6 +282,13 @@ function tiptapToHtml(node) {
 // 이미지 src 절대화 — puppeteer setContent 는 base URL 이 없어 상대 경로(`/api/posts/editor-image/…`)
 // 를 못 받는다. 에디터 업로드 이미지는 인증 없는 공개 라우트라 백엔드 자기 자신으로 부르면 된다.
 // 도메인/TLS 에 의존하지 않도록 loopback 사용.
+// 버튼 링크의 앱 안 경로(«/…») → 공개 앱 주소. PDF·서명 화면 어디서 열어도 같은 곳으로 간다
+function absolutizeAppHref(href) {
+  const h = String(href || '');
+  if (h[0] !== '/' || h[1] === '/' || h[1] === '\\') return h;
+  return require('../utils/appUrl').appUrl() + h;
+}
+
 function absolutizeSrc(src) {
   const s = String(src || '').trim();
   if (!s || /^(https?:|data:)/i.test(s)) return s;
@@ -362,6 +372,10 @@ function nodeToHtml(n) {
     // 차트 블록(2026-11-16) — 화면과 **같은 함수**(utils/chartSvg)로 같은 그림. 실패해도 그 차트만 빈 자리(PDF·서명 화면 전체가 500 이 되지 않게)
     case 'pqChart':
       try { return require('../utils/chartSvg').chartHtml(a.chart); } catch { return ''; }
+    // 페이지 블록(2026-11-30, docs/DOC_PAGE_BLOCKS_DESIGN.md) — 화면과 **같은 함수**(utils/pqPageBlocks)로 같은 HTML.
+    //   버튼 «/경로» 는 PDF 에 base 가 없어 공개 앱 주소로 바꾼다. 실패하면 그 블록의 내용만(throw 금지)
+    case 'pqSection': case 'pqColumns': case 'pqColumn': case 'pqCard': case 'pqButton': case 'pqSpacer':
+      try { return require('../utils/pqPageBlocks').pageBlockHtml(n.type, a, inner, { absolutize: absolutizeAppHref }); } catch { return inner; }
     case 'image': {
       const w = a.width ? ` width="${escapeHtml(String(a.width).replace(/[^0-9a-z%.]/gi, ''))}"` : '';
       return `<img src="${escapeHtml(absolutizeSrc(a.src))}"${w} alt="${escapeHtml(a.alt || '')}"/>`;

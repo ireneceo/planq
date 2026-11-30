@@ -506,8 +506,12 @@ ${guidance}`;
     const chartRule = baseHtml.includes('data-pq-chart')
       ? '\n※ `<div data-pq-chart="…"></div>` 는 문서 안의 차트다. 지시가 그 차트를 지우라고 하지 않는 한 그 태그를 속성 값 그대로, 같은 자리에 둔다.'
       : '';
+    // 페이지 블록(2026-11-30) — data-pq-* 상자는 문서의 구역·단·카드·버튼·여백이다. 모델이 풀면 웹페이지 모양이 사라진다
+    const pageRule = /data-pq-(section|columns|card|button|spacer)/.test(baseHtml)
+      ? '\n※ `data-pq-section`·`data-pq-columns`·`data-pq-column`·`data-pq-card`·`data-pq-button`·`data-pq-spacer` 가 붙은 `<div>` 는 문서의 페이지 블록(색 구역·단·카드·버튼·여백)이다. 지시가 바꾸라고 하지 않는 한 그 상자와 속성을 그대로 두고 안의 글만 고친다. style 속성은 쓰지 않는다.'
+      : '';
     const baseBlock = baseHtml
-      ? `\n\n[현재 문서 — 이것을 **고쳐서** 내라. 지시와 무관한 부분은 사용자가 손댄 결과이므로 그대로 보존한다]${chartRule}\n${baseHtml}`
+      ? `\n\n[현재 문서 — 이것을 **고쳐서** 내라. 지시와 무관한 부분은 사용자가 손댄 결과이므로 그대로 보존한다]${chartRule}${pageRule}\n${baseHtml}`
       : '';
     const refineLine = instructions.length
       ? `\n\n[수정 지시 — 앞에서 뒤로 누적된 요구다. **모두** 반영한다. 뒤엣것이 앞엣것과 충돌하면 뒤엣것을 따른다]\n`

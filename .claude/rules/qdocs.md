@@ -71,3 +71,12 @@ paths:
 - 서버로 보내는 HTML(`postContentToHtml` — AI 고쳐쓰기·템플릿)은 그림 없는 조각만. 그림 함수 뜻이 바뀌면 `v` 를 올린다(서명 고정본 그림).
 - **옛 화면 보호** — 새로 그리는 노드를 만들면 `routes/posts.js GUARDED_NODES` 와 `services/posts.ts EDITOR_NODES` 에 같이 넣는다(옛 번들이 빈 본문으로 저장해 지우는 것을 409 `editor_outdated` 로 막는다).
 - `--skip-build` 배포에 `chartSvg.js` 변경이 끼면 배포 스크립트가 멈춘다.
+
+## 페이지 블록 = data 속성 + 공용 CSS 한 벌, HTML·style 입력 없음 (2026-11-30 · 설계 `docs/DOC_PAGE_BLOCKS_DESIGN.md` · Fable 설계 FIX 7건 반영)
+> Irene: *"문서 기능을 웹페이지(html)처럼 작성하는 기능을 만들자"* → 권고 가) 지금 편집기에 블록(«권고대로»).
+- 노드 6개 `pqSection`(색 구역)·`pqColumns`/`pqColumn`(2·3단)·`pqCard`·`pqButton`·`pqSpacer` — 그룹 `pqPage`(**block 아님** — 인용·목록·표 칸이 받지 않는다). 자리 규칙은 내용식: 구역 > 단 > 카드 > 글, 같은 것 중첩 없음. 문서 내용식 `(block|pqPage)+` 는 `PageBlocks.pageBlockExtensions()` **한 벌**을 편집기(PostEditor)와 보기 변환기(postContentHtml)가 같이 쓴다 — 갈리면 변환기가 문서 전체를 빈 문자열로 만든다.
+- 값·모양·링크 판정은 **`dev-backend/utils/pqPageBlocks.js` 한 파일**(서버 require · 화면 `components/Docs/pageBlockApi.ts` 가 빌드 때 가져옴 — 파일 이름이 `PageBlocks.ts` 와 대소문자만 다르면 빌드가 깨진다). 그릴 때는 언제나 `normalizePageBlock` 을 지난 값(멤버 보기는 정화기를 안 지난다).
+- 모양은 `data-tone/ratio/pad/size/variant/align` + `PAGE_CSS`(pqTableCss·PDF BASE_CSS 가 붙인다). style 허용 목록은 늘리지 않는다. 버튼 링크는 `safeButtonHref`(https/http/mailto/tel·«/경로», `//`·`/\` 거절) · PDF 의 «/경로» 는 `utils/appUrl` 로 절대화.
+- ★ 편집기·보기의 글자색·밑줄 규칙(`.화면 .ProseMirror h2{color}` = 0,2,1)이 상자 색을 덮는다 — PAGE_CSS 는 속성 선택자를 겹쳐 세기를 올린다(SEC·CARD·BTN). 어두운 구역(ink)에 새 요소 종류를 넣으면 «흰 바탕 상자는 진한 글자로 되돌리기» 목록에 더한다.
+- 소비처를 늘리면 같이: `nodeToHtml`(PDF·서명본) · `docxService`(버튼 «글자 (링크)») · `extractText/extractBlockText` · `GUARDED_NODES`/`EDITOR_NODES`(6개) · AI 고쳐쓰기 프롬프트 한 줄 · 배포 `--skip-build` 가드.
+- «웹페이지로 보기» = 문서 ⋯ 메뉴(블록이 있는 문서만) · `DocWebView` = postContentToSafeHtml + 같은 CSS(나중 공개 발행이 같은 조각을 쓴다). 저장되는 설정 없음.

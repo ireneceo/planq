@@ -11,8 +11,11 @@
 //   ★ 인라인 min-width 가 없는 옛 HTML(공개 문서 옛 스냅샷)도 안 잘리게 표 자체 하한은 CSS 로도 둔다(min-width:100%).
 //   ★ styled 템플릿 안 주석에 백틱 금지(템플릿이 끊긴다).
 import { css } from 'styled-components';
+import { PAGE_CSS } from '../components/Docs/pageBlockApi';
 
 export const pqTableCss = css`
+  /* 페이지 블록(2026-11-30, docs/DOC_PAGE_BLOCKS_DESIGN.md) — 모양 한 벌(dev-backend/utils/pqPageBlocks.js PAGE_CSS). 서버 PDF 도 같은 문자열 */
+  ${PAGE_CSS}
   /* 차트 블록(2026-11-16, components/Docs/ChartBlock) — 문서 본문을 그리는 모든 곳이 이 조각을 붙이므로 여기에 둔다 */
   .pq-chart { margin: 12px 0; max-width: 720px; border: 1px solid #E2E8F0; border-radius: 8px; overflow: hidden; background: #fff; line-height: 0; }
   .pq-chart img { display: block; width: 100%; height: auto; margin: 0; border-radius: 0; }

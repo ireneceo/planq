@@ -947,7 +947,69 @@
       "aiDropped": "AI rewriting dropped {{count}} chart(s). Try regenerating with the instruction \"keep the charts\".",
       "cancel": "Cancel"
     },
-    "imageUnavailable": "This image can't be shown"
+    "imageUnavailable": "This image can't be shown",
+    "page": {
+      "insertTitle": "Insert page block",
+      "insert": {
+        "section": "Color section",
+        "columns2": "2 columns",
+        "columns3": "3 columns",
+        "card": "Card",
+        "button": "Button",
+        "spacer": "Spacer"
+      },
+      "name": {
+        "pqSection": "Section",
+        "pqColumns": "Columns",
+        "pqColumn": "Column",
+        "pqCard": "Card",
+        "pqButton": "Button",
+        "pqSpacer": "Spacer"
+      },
+      "menuOpen": "Edit block (color, columns, order, unwrap)",
+      "tone": {
+        "none": "No color",
+        "gray": "Gray",
+        "mint": "Mint",
+        "blue": "Blue",
+        "amber": "Amber",
+        "rose": "Rose",
+        "ink": "Dark"
+      },
+      "padTitle": "Vertical padding",
+      "ratioTitle": "Column ratio",
+      "size_s": "S",
+      "size_m": "M",
+      "size_l": "L",
+      "moveUp": "Move up",
+      "moveDown": "Move down",
+      "lineBefore": "Line above",
+      "lineAfter": "Line below",
+      "unwrap": "Unwrap",
+      "unwrapTitle": "Remove the box but keep its content",
+      "delete": "Delete",
+      "cancel": "Cancel",
+      "save": "Save",
+      "preview": "Preview",
+      "align_left": "Left",
+      "align_center": "Center",
+      "align_right": "Right",
+      "webView": "View as web page",
+      "button": {
+        "defaultLabel": "Learn more",
+        "modalTitle": "Button",
+        "edit": "Edit button",
+        "noLink": "No link",
+        "label": "Button text",
+        "href": "Link",
+        "hrefHint": "https:// address, mailto:, tel:, or a PlanQ path starting with /",
+        "hrefBad": "This link can't be used. Enter an address starting with https://.",
+        "variant": "Style",
+        "variant_solid": "Filled",
+        "variant_outline": "Outline",
+        "align": "Alignment"
+      }
+    }
   },
   "tab": {
     "title": "Docs",

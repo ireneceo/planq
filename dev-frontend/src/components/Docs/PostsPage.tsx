@@ -90,6 +90,7 @@ import PostAiEditDrawer from './PostAiEditDrawer';
 import { isEnterAction } from '../../utils/imeKey';
 import { uploadErrorText } from '../../utils/uploadError';
 import { useDocFocusMode, DocFocusButton } from './docFocusMode';
+import { useDocWebView } from './DocWebView';   // 페이지 블록 문서 «웹페이지로 보기»(2026-11-30)
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { BP } from '../../theme/breakpoints';
 import { DocFocusBackdrop } from './docFocusStyles';
@@ -1757,6 +1758,7 @@ const PostsPage: React.FC<Props> = ({ scope, pinnedPostId, onEditingChange }) =>
 
   const isEditing = mode === 'new' || (mode === 'edit' && !!detail);
   const focus = useDocFocusMode(isEditing, onEditingChange, detail?.id ?? null);
+  const webView = useDocWebView(detail?.content_json, detail?.title);
   // 2026-11-27 Irene «상단에 버튼들이 너무 많아서 보기가 어려운데» · Fable 설계 — 폰(≤640) 보기 밴드2 는 한 줄:
   //   글자 버튼 1개(처음 맞는 것: 설문 [보내기] → [편집] → [공유] → 고객은 없음) + «내용만 보기» 아이콘, 나머지는 ⋯ 맨 위.
   //   같은 폭에서 같은 문을 두 곳에 두지 않는다 — 폰에서 밴드에 없는 것만 ⋯ 에 넣고, 태블릿·데스크탑은 종전 그대로.
@@ -2634,7 +2636,7 @@ const PostsPage: React.FC<Props> = ({ scope, pinnedPostId, onEditingChange }) =>
                 label={t('actions.more', { defaultValue: '더보기' }) as string}
                 data-testid="post-more"
                 items={[
-                  ...phoneMenuItems,
+                  ...phoneMenuItems, ...webView.menuItems,
                   {
                     key: 'history', testId: 'post-history', dividerBefore: phoneMenuItems.length > 0,
                     label: t('history.title', '변경 기록') as string,
@@ -3266,6 +3268,7 @@ const PostsPage: React.FC<Props> = ({ scope, pinnedPostId, onEditingChange }) =>
           }}
         />
       )}
+      {webView.overlay}
       {detail && (
         <PostHistoryPanel
           postId={detail.id}

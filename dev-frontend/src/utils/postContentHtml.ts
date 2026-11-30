@@ -23,13 +23,17 @@ import { SignatureField } from '../components/Docs/SignatureField';
 import { textStyleExtensions } from '../components/Docs/editorTextStyle';
 import { sanitizeRichText } from './sanitizeHtml';
 import { ChartBlock } from '../components/Docs/ChartBlock';
+import { pageBlockExtensions } from '../components/Docs/PageBlocks';
+import { repairPageDoc } from '../components/Docs/pageBlockApi';
 
 /** 편집기와 **같은 확장 목록**. 여기서만 늘린다. */
 //   ★ `link: false` — StarterKit v3 가 Link 를 자체 포함한다. 그대로 두고 우리 Link 를 또 넣으면
 //     같은 이름의 mark 가 둘이 되어(`Duplicate extension names found: ['link']`) 어느 규칙으로
 //     직렬화될지 보장되지 않는다. 편집기(PostEditor·RichEditor)와 **같은 처리**를 여기도 한다 —
 //     이 파일은 서버로 보낼 HTML 을 만드는 곳이라, 갈라지면 저장본이 화면과 달라진다.
-const EXTENSIONS = [StarterKit.configure({ link: false }), Link, Image,
+const EXTENSIONS = [StarterKit.configure({ link: false, document: false }), Link, Image,
+  // 페이지 블록 + 문서 내용식(2026-11-30) — 편집기와 같은 한 벌. 빠지거나 다르면 블록 안 글이 사라지거나 문서 전체가 빈 문자열이 된다
+  ...pageBlockExtensions(),
   // 표 — 편집기와 같은 PqTable(열 비율 % · 칸 하한 96 · .tableWrapper 래퍼를 변환기가 직접 만든다, 2026-11-04)
   PqTable, TableRow,
   // 칸 채우기 색(2026-10-12) — 편집기와 같은 칸 확장. 기본 칸으로 바꾸면 보기 화면에서 색이 빠진다
@@ -54,7 +58,8 @@ export function postContentToHtml(contentJson: unknown): string {
 function renderHtml(contentJson: unknown): string {
   if (!contentJson) return '';
   try {
-    return generateHTML(contentJson as Record<string, unknown>, EXTENSIONS);
+    // 페이지 블록 구조를 먼저 맞춘다 — 단 수가 틀린 문서가 변환기에서 던지면 본문 전체가 빈 문자열이 된다
+    return generateHTML(repairPageDoc(contentJson) as Record<string, unknown>, EXTENSIONS);
   } catch { return ''; }
 }
 export function stripChartImages(html: string): string {

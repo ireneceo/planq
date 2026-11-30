@@ -88,8 +88,10 @@ async function assertWorkspaceOrClient(userId, businessId, platformRole) {
 const { canEditPost, canMovePostProject } = require('../services/postAccess');
 
 // 옛 화면이 그리지 못하는 «보호 노드» — 화면 services/posts.ts EDITOR_NODES 와 짝(2026-11-16 차트 블록)
-const GUARDED_NODES = ['pqChart'];
+// 페이지 블록 6개(2026-11-30, docs/DOC_PAGE_BLOCKS_DESIGN.md) — 옛 화면은 블록 안 글을 잃고 저장한다
+const GUARDED_NODES = ['pqChart', 'pqSection', 'pqColumns', 'pqColumn', 'pqCard', 'pqButton', 'pqSpacer'];
 const chartSvg = require('../utils/chartSvg');
+const pqPageBlocks = require('../utils/pqPageBlocks');
 
 // Plain text 추출 — Tiptap JSON → 검색/프리뷰용 plain string
 function extractText(json) {
@@ -102,6 +104,8 @@ function extractText(json) {
       if (n.text) out.push(n.text);
       // 차트 블록 — 제목·항목·값을 검색 글자로(그림에는 text 노드가 없다)
       if (n.type === 'pqChart') out.push(chartSvg.chartText(n.attrs && n.attrs.chart));
+      // 페이지 블록 버튼 — 글자·링크(글 노드가 없다). 구역·단·카드 안 글은 아래 재귀로 잡힌다
+      if (n.type === 'pqButton') out.push(pqPageBlocks.pageBlockText(n));
       if (Array.isArray(n.content)) n.content.forEach(walk);
     };
     walk(obj);
@@ -136,6 +140,7 @@ function extractBlockText(json, { maxChars = 100000 } = {}) {
       if (n.type === 'hardBreak') { cur.push('\n'); return; }
       // 차트 블록 — 공유 페이지 본문·AI 읽기에 제목·항목·값을 한 블록으로(Fable 설계 7)
       if (n.type === 'pqChart') { flush(); cur.push(chartSvg.chartText(n.attrs && n.attrs.chart)); flush(); return; }
+      if (n.type === 'pqButton') { flush(); cur.push(pqPageBlocks.pageBlockText(n)); flush(); return; }
       if (n.text) cur.push(n.text);
       if (Array.isArray(n.content)) n.content.forEach(walk);
       if (BLOCK_TYPES.has(n.type)) flush();
