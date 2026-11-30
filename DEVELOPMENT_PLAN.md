@@ -1,5 +1,7 @@
 # PlanQ - 개발 진행 현황
 
+> **최종 업데이트:** 2026-11-30 ([Opus] Opus 5.5, 방 6aa7c3c4 · 정기 점검 12/01 00:15 개발완료) — 11/30 작업 기록(문서 페이지 블록 d0e28f42 Fable 2차 PASS · AI 앱 재연결 2060d941 Fable PASS · 메일 답장 없음 알림 따로 끄기 5ab2528e · 문의 #475·#476 · App Store 1.0.1 재제출) · Q위키 2곳 · 운영 반영: 다음 배포 때
+> ── 이전 ──
 > **최종 업데이트:** 2026-11-29 ([Opus] Opus 5.5, 방 9147a08f · 정기 점검 11/30 00:15 개발완료) — 11/29 작업 기록(가격·결제 점검 38338993 Fable PASS · VAT 포함·Starter 멤버 추가 중지 02723de6 · 앱 심사 로그인 전용 a589a134 · StringappUrl 오타 d8696167)
 > ── 이전 ──
 > **최종 업데이트:** 2026-11-28 ([Opus] Opus 5.5, 방 9edb7dca · 정기 점검 11/29 00:15 개발완료) — 11/28 작업 기록(아이패드 느림·#474 터치 기기 탭 2개·아이패드 판정 한 곳·화면 조각 재시도 5a52a30d · 폰 상세 위쪽 줄이기 Fable 1차 FAIL → 2차 PASS b24719f9·dc36dbf4 · 운영 배포 v1.70.20 확인 · 밤 검사 검사기 6개를 11-27 설계 변경에 맞춤 · 말레이시아 아이패드 느림 조사(운영 ICMP 차단 — 답 기다림)) · Q위키 조치 없음(성능·화면 배치) · 운영 반영: 다음 배포 때
@@ -124,6 +126,32 @@
 > 오전([Opus] Opus 5.5, 1M): **운영 배포 6회(v1.61.0 ~ v1.63.5).**
 > 게스트 진입(P0·A·B) · 이미지 보안 2a·2b(0~2단계) · 감사 1~3순위(328→98) · PDF 이미지 · **남의 워크스페이스에 쓰던 권한 결함 3건**.
 > ★ v1.63.3 의 PDF 수정이 이미지 많은 문서를 500 으로 만든 회귀를 **배포 후 운영 실측**으로 잡아 v1.63.4 로 되돌렸다.
+
+---
+
+## ✅ 완료: 2026-11-30 [Opus](+[Fable]) — 문서 페이지 블록 · AI 앱 재연결 반복 · 메일 «답장 없음» 알림 따로 끄기 · 문의 #475·#476 · App Store 1.0.1 재제출 (기록 6aa7c3c4 · 정기 점검 12/01)
+
+### 완료된 작업
+
+| 작업 | 설명 | 상태 |
+|------|------|:----:|
+| 문서 페이지 블록 (d0e28f421) | 색 구역·2/3단·카드·버튼·여백 + «웹페이지로 보기» · 공용 utils/pqPageBlocks.js(편집기·보기·공유·PDF·서명본·워드·검색 한 벌) · Fable 설계 FIX 7건 + 완료 1차 FAIL → 2차 PASS | ✅ 완료 |
+| AI 앱 재연결 반복 (2060d9412) | 겹친·재시도 토큰 갱신을 받아 줌(HMAC 결정 refresh · 조건부 회전 · 직전 토큰 5분 유예) · Fable 검증 PASS(마커) | ✅ 완료 |
+| 메일 «답장 없음» 알림 따로 끄기 (5ab2528ed) | 알림 종류 mail_followup · 설정 > 알림 한 줄 · 운영 마이그레이션 배포 슬롯 · Fable 미검증(자체 검증) | ✅ 완료 |
+| 운영 문의 #475·#476 (9f87dc7fd·67d5255a0) | Q info 제목+항목 값만 저장 안 되던 것 · Q캘린더 꺼 둔 분류로 만든 일정이 안 보이던 것 · 운영 배포 뒤 고객 답장 done | ✅ 완료 |
+| 무료 플랜 대상 문구 (26a0ce7d8) | «프리랜서» → «1인 사업자» (App Store 재제출) | ✅ 완료 |
+| Q talk 내 글 도구줄 (eae61f309) | 마우스 올림 메뉴를 내 말풍선 바로 왼쪽에 · 카나리 chatmine ⑦ | ✅ 완료 |
+| 새 소식 개발 DB 발행 (db8c42cd6·3167bc672) | 배포가 개발서버 DB 에도 새 소식 발행(실패해도 배포 안 멈춤) · v1.70.22 · Fable 대상 아님(개발 DB 쓰기·비차단) — bash -n 통과 | ✅ 완료 |
+| 상황판 개발 진행 (17fef8bc7) | .claude/progress.json 첫 작성 + /개발완료 4-P | ✅ 완료 |
+| App Store 1.0.1 재제출 (a9e271974) | Irene 답신 회신 + 빌드 22 재제출 → 심사 대기 | 🕓 Apple 답 기다림 |
+| Q위키 (정기 점검) | 새 글 document-page-blocks · qmail-follow-up 에 «설정 > 알림에서 이것만 끄기» 한 줄 · 커버리지 통과 | ✅ 완료 |
+
+### 수정된 파일
+- `dev-backend/utils/pqPageBlocks.js`·`routes/docs.js`·`routes/posts.js`·`services/docxService.js`·`services/pdfTemplates.js`·`dev-frontend/src/components/Docs/*`(PageBlocks·PageBlockMenu·PageBlockBubble·PageButtonModal·DocWebView·PostEditor·PostsPage) 외 (d0e28f421)
+- `dev-backend/services/agent_oauth/grants.js`·`provider.js` (2060d9412)
+- `dev-backend/models/Notification.js`·`NotificationPref.js`·`services/mailFollowUpCron.js`·`scripts/migrate-mail-followup-pref.js`·`dev-frontend/src/pages/Settings/NotificationSettings.tsx` (5ab2528ed)
+- `dev-frontend/src/pages/Knowledge/KnowledgePage.tsx`·`pages/QCalendar/QCalendarPage.tsx`·`pages/QTalk/ChatPanel.tsx`·`dev-backend/config/plans.js`·`scripts/deploy-planq.sh`
+- `dev-backend/seed-wiki-content.js` (정기 점검)
 
 ---
 

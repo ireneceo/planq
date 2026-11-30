@@ -1,8 +1,8 @@
 {
-  "updatedAt": "2026-11-30",
-  "now": "App Store 1.0.1 재반려 대응(앱 = 로그인 전용)까지 개발서버 완료 — 운영 배포 뒤 답신·빌드 22 재제출 기다림 · 운영 문의 #475·#476 고침",
+  "updatedAt": "2026-12-01",
+  "now": "App Store 1.0.1 재제출(빌드 22) 심사 대기 · 11/30 문서 페이지 블록·AI 앱 재연결·답장 없음 알림 따로 끄기 개발서버 완료(다음 배포 때 운영)",
   "issues": [
-    "App Store 1.0.1 — 앱 로그인 전용 고침이 운영 배포돼야 재제출 가능(새 바이너리 불필요)",
+    "App Store 1.0.1 — 심사 대기(11-30 재제출). 통과 → 맞춤 제품 페이지 / 반려 → 웹 조직 판매 강화 설계",
     "데스크탑 앱 공개 — 맥 서명(인증서·앱 암호·Codemagic 값)·윈도우 서명 인증서가 Irene 손 기다림",
     "밤 전체 검사 실패 18(대부분 실시간 칸 흔들림 · desktop H·detailopen 429) — 단독 재실행은 통과, 검사기 안정화 남음"
   ],
@@ -11,36 +11,102 @@
       "name": "App Store 1.0.1 재제출",
       "doc": "docs/APPSTORE_SUBMISSION_PREP.md",
       "steps": [
-        { "title": "§7 1차 반려 대응 — 조직 전용 판매(B안)", "done": true, "commit": "37dab6382" },
-        { "title": "§8 ASO 메타데이터·스크린샷", "done": true, "commit": "a73aabb2d" },
-        { "title": "§9 재반려 대응 — 앱 = 로그인 전용", "done": true, "commit": "a589a1344" },
-        { "title": "§9 웹 무료 플랜 대상 문구 «1인 사업자»", "done": true, "commit": "26a0ce7d8" },
-        { "title": "§9 운영 배포 뒤 답신 회신 + 빌드 22 재제출", "done": false },
-        { "title": "§8.2 맞춤 제품 페이지(CPP) — 통과 뒤", "done": false }
+        {
+          "title": "§7 1차 반려 대응 — 조직 전용 판매(B안)",
+          "done": true,
+          "commit": "37dab6382"
+        },
+        {
+          "title": "§8 ASO 메타데이터·스크린샷",
+          "done": true,
+          "commit": "a73aabb2d"
+        },
+        {
+          "title": "§9 재반려 대응 — 앱 = 로그인 전용",
+          "done": true,
+          "commit": "a589a1344"
+        },
+        {
+          "title": "§9 웹 무료 플랜 대상 문구 «1인 사업자»",
+          "done": true,
+          "commit": "26a0ce7d8"
+        },
+        {
+          "title": "§9 운영 배포 뒤 답신 회신 + 빌드 22 재제출",
+          "done": true,
+          "commit": "a9e271974"
+        },
+        {
+          "title": "§8.2 맞춤 제품 페이지(CPP) — 통과 뒤",
+          "done": false
+        }
       ]
     },
     {
       "name": "데스크탑 앱 2단계",
       "doc": "docs/DESKTOP_APP_PHASE2.md",
       "steps": [
-        { "title": "D 연결 끊김 화면 · 맥 서명 권한", "done": true, "commit": "d294f31d6" },
-        { "title": "C 전역 단축키 빠른 업무 추가 · E 점프 목록/맥 메뉴", "done": true, "commit": "3a1973f2d" },
-        { "title": "§7 B 회의 소리 녹음(윈도우) · 1.1.0", "done": true, "commit": "6e22e23e1" },
-        { "title": "§8 PlanQ 링크를 데스크탑 앱에서 열기", "done": true, "commit": "8c558ed40" },
-        { "title": "§6-3 윈도우 서명 단계(코드) — 값 없으면 무서명", "done": true, "commit": "eb7c35756" },
-        { "title": "§6-3 윈도우 서명본 사이트 직접 내려받기(인증서 구입 뒤)", "done": false },
-        { "title": "§5 맥 서명·공증 빌드 공개", "done": false }
+        {
+          "title": "D 연결 끊김 화면 · 맥 서명 권한",
+          "done": true,
+          "commit": "d294f31d6"
+        },
+        {
+          "title": "C 전역 단축키 빠른 업무 추가 · E 점프 목록/맥 메뉴",
+          "done": true,
+          "commit": "3a1973f2d"
+        },
+        {
+          "title": "§7 B 회의 소리 녹음(윈도우) · 1.1.0",
+          "done": true,
+          "commit": "6e22e23e1"
+        },
+        {
+          "title": "§8 PlanQ 링크를 데스크탑 앱에서 열기",
+          "done": true,
+          "commit": "8c558ed40"
+        },
+        {
+          "title": "§6-3 윈도우 서명 단계(코드) — 값 없으면 무서명",
+          "done": true,
+          "commit": "eb7c35756"
+        },
+        {
+          "title": "§6-3 윈도우 서명본 사이트 직접 내려받기(인증서 구입 뒤)",
+          "done": false
+        },
+        {
+          "title": "§5 맥 서명·공증 빌드 공개",
+          "done": false
+        }
       ]
     },
     {
       "name": "메일 한국 중계",
       "doc": "docs/MAIL_KR_RELAY_DESIGN.md",
       "steps": [
-        { "title": "1 Fable 설계 검토 반영 · 4 코드 구현", "done": true, "commit": "f255e7625" },
-        { "title": "5 Fable 완료 검증 A·B·C·F 고침(꺼진 채 배포)", "done": true, "commit": "2b918ee2d" },
-        { "title": "2 서울 리전 서버 1대(Irene)", "done": false },
-        { "title": "3 서버 실측·중계 설치", "done": false },
-        { "title": "운영 켜기 판정(RELAY-PROD-OK)", "done": false }
+        {
+          "title": "1 Fable 설계 검토 반영 · 4 코드 구현",
+          "done": true,
+          "commit": "f255e7625"
+        },
+        {
+          "title": "5 Fable 완료 검증 A·B·C·F 고침(꺼진 채 배포)",
+          "done": true,
+          "commit": "2b918ee2d"
+        },
+        {
+          "title": "2 서울 리전 서버 1대(Irene)",
+          "done": false
+        },
+        {
+          "title": "3 서버 실측·중계 설치",
+          "done": false
+        },
+        {
+          "title": "운영 켜기 판정(RELAY-PROD-OK)",
+          "done": false
+        }
       ]
     }
   ]
