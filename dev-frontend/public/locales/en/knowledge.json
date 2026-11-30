@@ -212,6 +212,7 @@
     "attachExistingFiles": "Link existing files",
     "attachExistingPosts": "Link existing docs",
     "errContentRequired2": "Add at least one thing besides the title — write a body, fill in an item, or attach a file or document",
+    "errUploadFailed": "Couldn't upload {{n}} file(s): {{files}}",
     "attach": "Attach material",
     "close": "Close",
     "catPh": "Search or type a new category",

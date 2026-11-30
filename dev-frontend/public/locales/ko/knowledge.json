@@ -212,6 +212,7 @@
     "attachExistingFiles": "기존 파일 연결",
     "attachExistingPosts": "기존 문서 연결",
     "errContentRequired2": "제목 말고 내용이 하나는 있어야 합니다 — 본문을 쓰거나, 항목에 값을 넣거나, 파일·문서를 첨부하세요",
+    "errUploadFailed": "{{n}}개 파일을 올리지 못했어요: {{files}}",
     "attach": "자료 첨부",
     "close": "닫기",
     "catPh": "카테고리 검색 또는 새로 입력",

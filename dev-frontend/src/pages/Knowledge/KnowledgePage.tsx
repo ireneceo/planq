@@ -587,6 +587,7 @@ const KnowledgePage: React.FC<KnowledgePageProps> = ({ embedded = false, mode = 
 
       // 새 업로드 파일이 있다면: 1개씩 별도 KbDocument 로 등록 (다중 가능)
       let uploadedCount = 0;
+      const failedUploads: string[] = [];
       for (const file of uploadFiles) {
         try {
           await uploadKnowledgeFile(businessId, {
@@ -595,11 +596,18 @@ const KnowledgePage: React.FC<KnowledgePageProps> = ({ embedded = false, mode = 
             ...meta,
           });
           uploadedCount++;
-        } catch (e) { console.error('upload failed', e); }
+        } catch (e) {
+          console.error('upload failed', e);
+          failedUploads.push(`${file.name} (${mapApiError(e, tErr)})`);
+        }
       }
 
-      // 본문 또는 첨부 (기존 파일/문서) 가 있으면 1 entry 등록
-      if (draft.body.trim() || allFileIds.length > 0 || allPostIds.length > 0) {
+      // ★ 2026-11-30 피드백 #475 — 이 조건이 앞 검사(hasContent)와 달라 **항목만 채운 정보는
+      //   검사는 통과하고 저장은 건너뛴 채 서랍이 닫혔다.** 두 곳이 같은 술어(hasCustomValues 포함)를 쓴다.
+      const hasEntryContent = !!draft.body.trim() || allFileIds.length > 0
+        || allPostIds.length > 0 || hasCustomValues;
+      let entryCreated = false;
+      if (hasEntryContent) {
         await createKnowledge(businessId, {
           title: draft.title.trim(),
           body: draft.body.trim() || undefined,
@@ -607,13 +615,27 @@ const KnowledgePage: React.FC<KnowledgePageProps> = ({ embedded = false, mode = 
           attached_post_ids: allPostIds.length > 0 ? allPostIds : undefined,
           ...meta,
         });
-        const totalAdded = 1 + uploadedCount;
+        entryCreated = true;
+      }
+      const totalAdded = (entryCreated ? 1 : 0) + uploadedCount;
+      if (totalAdded > 0) {
         setResultMsg(t('modal.savedAll', '{{n}}건 등록 완료', { n: totalAdded }) as string);
-      } else if (uploadedCount > 0) {
-        setResultMsg(t('modal.savedAll', '{{n}}건 등록 완료', { n: uploadedCount }) as string);
       }
 
       await load();
+      // 파일을 못 올렸으면 서랍을 닫지 않고 이유를 보인다 — 조용히 닫으면 «등록이 안 된다» 로 읽힌다
+      if (failedUploads.length > 0) {
+        // 저장된 것은 서랍에서 빼서 다시 누를 때 두 번 생기지 않게 — 못 올린 파일만 남긴다
+        const failedNames = new Set(failedUploads.map((s) => s.slice(0, s.lastIndexOf(' ('))));
+        setUploadFiles((prev) => prev.filter((f) => failedNames.has(f.name)));
+        if (entryCreated) {
+          setDraft((d) => ({ ...d, body: '', custom_values: {} }));
+          setPickedFileIds(new Set()); setPickedPostIds(new Set());
+        }
+        setSubmitError(t('modal.errUploadFailed', '{{n}}개 파일을 올리지 못했어요: {{files}}', { n: failedUploads.length, files: failedUploads.join(', ') }) as string);
+        return;
+      }
+      if (totalAdded === 0) return;
       setTimeout(() => closeModal(), 800);
     } catch (e) {
       setSubmitError(t('modal.errSave', { msg: mapApiError(e, tErr) }) as string);
