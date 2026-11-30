@@ -236,7 +236,17 @@ function signAccess(grant) {
   );
 }
 
-/** 새 access + 새 refresh. 옛 refresh 는 prev 로 내려 재사용을 감지한다. */
+function tokenResponse(grant, refresh) {
+  return {
+    access_token: signAccess(grant),
+    token_type: 'Bearer',
+    expires_in: cfg.ACCESS_TTL_SEC,
+    refresh_token: refresh,
+    scope: (grant.scopes || []).join(' '),
+  };
+}
+
+/** 첫 발급(인가 코드 교환) — 무작위 refresh. */
 async function issueTokens(grant) {
   const refresh = randomToken();
   await grant.update({
@@ -246,14 +256,71 @@ async function issueTokens(grant) {
     activated_at: grant.activated_at || new Date(),
     last_used_at: new Date(),
   });
-  return {
-    access_token: signAccess(grant),
-    token_type: 'Bearer',
-    expires_in: cfg.ACCESS_TTL_SEC,
-    refresh_token: refresh,
-    scope: (grant.scopes || []).join(' '),
-  };
+  return tokenResponse(grant, refresh);
 }
+
+/**
+ * refresh 회전의 다음 토큰 — **옛 토큰에서 정해진다**(같은 옛 토큰 → 늘 같은 새 토큰).
+ *   2026-11-30 Irene «클로드랑 챗지피티가 왜 플랜큐를 계속 리커넥트 시켜?» —
+ *   Claude·ChatGPT 는 만료 5분 전 미리 갱신 + 401 때 갱신을 **동시에** 보내고, 응답을 못 받으면 같은 옛 토큰으로 다시 보낸다.
+ *   매번 무작위로 새로 만들면 두 번째 요청이 «직전 토큰 재사용 = 탈취 의심» 에 걸려 연결 전체가 닫혔다(→ 재연결).
+ *   옛 토큰에서 새 토큰을 정해 두면 겹친 요청이 모두 같은 새 토큰을 받는다 — 평문을 어디에도 저장하지 않는다.
+ *   비밀(AGENT_TOKEN_SECRET)을 모르면 옛 토큰 해시로도 새 토큰을 만들 수 없다.
+ */
+function nextRefreshFor(grantId, fromHash) {
+  const secret = cfg.tokenSecret();
+  if (!secret) throw new Error('agent_secret_missing');
+  return crypto.createHmac('sha256', secret).update(`agent-rt:${grantId}:${fromHash}`).digest('base64url');
+}
+
+/** 마지막 회전 시각 — refresh_expires_at 은 회전 때마다 now + REFRESH_TTL 로 놓인다. */
+function rotatedAtOf(grant) {
+  if (!grant.refresh_expires_at) return null;
+  const t = new Date(grant.refresh_expires_at).getTime() - cfg.REFRESH_TTL_MS;
+  return t <= Date.now() ? t : null;
+}
+
+/**
+ * refresh 교환 — 현재 토큰이면 회전, 직전 토큰이면 유예 안에서만 같은 결과를 다시 준다.
+ *   반환: { tokens } | { error: 'invalid'|'reuse' , grant? }
+ *   ★ 유예(REFRESH_GRACE_MS) 밖의 직전 토큰, 또는 그 뒤로 이미 한 번 더 회전된 뒤의 직전 토큰은 그대로 재사용 감지(reuse)다.
+ */
+async function exchangeRefresh(presentedHash) {
+  const { AgentGrant } = require('../../models');
+  let grant = await AgentGrant.findOne({ where: { refresh_token_hash: presentedHash } });
+  if (grant) {
+    const next = nextRefreshFor(grant.id, presentedHash);
+    const nextHash = sha256(next);
+    // 조건부 갱신 — 겹친 요청 중 하나만 회전하고, 나머지는 아래 유예 판정으로 같은 결과를 받는다.
+    const [n] = await AgentGrant.update({
+      prev_refresh_token_hash: presentedHash,
+      refresh_token_hash: nextHash,
+      refresh_expires_at: new Date(Date.now() + cfg.REFRESH_TTL_MS),
+      activated_at: grant.activated_at || new Date(),
+      last_used_at: new Date(),
+    }, { where: { id: grant.id, refresh_token_hash: presentedHash, revoked_at: null } });
+    if (n === 1) {
+      await grant.reload();
+      return { grant, tokens: tokenResponse(grant, next) };
+    }
+    grant = await AgentGrant.findByPk(grant.id);
+    if (!grant || grant.revoked_at) return { error: 'invalid' };
+  } else {
+    grant = await AgentGrant.findOne({ where: { prev_refresh_token_hash: presentedHash } });
+    if (!grant || grant.revoked_at) return { error: 'invalid' };
+  }
+  // 여기 = 이 토큰은 직전 토큰이다.
+  const next = nextRefreshFor(grant.id, presentedHash);
+  const successorIsCurrent = grant.prev_refresh_token_hash === presentedHash && grant.refresh_token_hash === sha256(next);
+  const at = rotatedAtOf(grant);
+  const inGrace = at != null && Date.now() - at <= REFRESH_GRACE_MS;
+  if (successorIsCurrent && inGrace) return { grant, tokens: tokenResponse(grant, next), replayed: true };
+  // 유예 안인데 그 뒤로 이미 더 회전됐다 = 늦게 도착한 겹친 요청 — 이 요청만 거절하고 연결은 닫지 않는다.
+  if (inGrace) return { error: 'invalid' };
+  return { error: 'reuse', grant };
+}
+// 겹친·재시도 갱신을 받아 주는 시간 — 앱 로그인 refresh 회전 유예(5분, auth.md)와 같은 값.
+const REFRESH_GRACE_MS = 5 * 60 * 1000;
 
 /** 연결 감사를 연결이 닿는 워크스페이스마다 남긴다(기본 = role 'default', 함께 = role 'extra'). */
 function auditGrantPerWorkspace(req, grant, action, value) {
@@ -341,7 +408,7 @@ async function principalFromAccess(token) {
 
 module.exports = {
   sha256, randomToken, canConnect, connectableWorkspaces, grantedScopes, workspaceMailAllowed, mailAccountsFor,
-  issueTokens, revokeGrant, supersedeSiblings, principalFromAccess, signAccess,
+  issueTokens, exchangeRefresh, nextRefreshFor, REFRESH_GRACE_MS, revokeGrant, supersedeSiblings, principalFromAccess, signAccess,
   extraIdsOf, workspaceIdsOf, grantsTouchingWorkspaceWhere, workspaceLabel, allowedWorkspaces, resolveWorkspace,
   mailDeniedReason, auditGrantPerWorkspace, missingBundleScopes, reconnectAdvice,
 };

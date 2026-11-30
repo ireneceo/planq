@@ -122,18 +122,22 @@ const provider = {
     if (resource && resource.href.replace(/\/$/, '') !== cfg.RESOURCE) throw new InvalidGrantError('invalid resource');
     const { AgentGrant } = require('../../models');
     const h = grants.sha256(refreshToken);
-    const grant = await AgentGrant.findOne({ where: { refresh_token_hash: h } });
-    if (!grant) {
-      // 직전 refresh 가 다시 오면 탈취 의심 — 그 연결 전체를 닫는다(refresh_tokens 의 reuse_detected 와 같은 정책).
-      const reused = await AgentGrant.findOne({ where: { prev_refresh_token_hash: h } });
-      if (reused && !reused.revoked_at) await grants.revokeGrant(reused, 'reuse_detected');
-      throw new InvalidGrantError('invalid refresh token');
+    // 판정을 회전 **앞에** 본다 — 남의 client·만료·멤버십 끊김이면 토큰을 돌리지 않는다.
+    const pre = await AgentGrant.findOne({ where: { refresh_token_hash: h } })
+      || await AgentGrant.findOne({ where: { prev_refresh_token_hash: h } });
+    if (!pre || pre.revoked_at || pre.client_id !== client.client_id) throw new InvalidGrantError('invalid refresh token');
+    if (pre.refresh_token_hash === h && pre.refresh_expires_at && new Date(pre.refresh_expires_at) < new Date()) {
+      throw new InvalidGrantError('refresh token expired');
     }
-    if (grant.revoked_at || grant.client_id !== client.client_id) throw new InvalidGrantError('invalid refresh token');
-    if (grant.refresh_expires_at && new Date(grant.refresh_expires_at) < new Date()) throw new InvalidGrantError('refresh token expired');
-    const can = await grants.canConnect(grant.user_id, grant.business_id);
-    if (!can.ok) { await grants.revokeGrant(grant, 'membership_lost'); throw new InvalidGrantError('not allowed'); }
-    return grants.issueTokens(grant);
+    const can = await grants.canConnect(pre.user_id, pre.business_id);
+    if (!can.ok) { await grants.revokeGrant(pre, 'membership_lost'); throw new InvalidGrantError('not allowed'); }
+    // 현재 토큰 → 회전 · 직전 토큰 → 유예(5분) 안이면 겹친/재시도 요청으로 보고 같은 새 토큰을 다시 준다(grants.exchangeRefresh).
+    //   유예 밖의 직전 토큰은 탈취 의심 — 그 연결 전체를 닫는다(refresh_tokens 의 reuse_detected 와 같은 정책).
+    const r = await grants.exchangeRefresh(h);
+    if (r.error === 'reuse') { await grants.revokeGrant(r.grant, 'reuse_detected'); throw new InvalidGrantError('invalid refresh token'); }
+    if (r.error) throw new InvalidGrantError('invalid refresh token');
+    if (r.replayed) console.log(`[agent-oauth] refresh replay within grace grant=${r.grant.id}`);
+    return r.tokens;
   },
 
   async verifyAccessToken(token) {

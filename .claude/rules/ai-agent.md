@@ -63,6 +63,7 @@ paths:
 - **HIGH(삭제·청구·발송·권한·대량)는 도구로 두지 않는다** — 가드 `--category=agentsurface` 가 막는다(도메인 모델 직접 쓰기 0 · 재무 참조 0 · 고위험 이름 0 · 쓰기 도구 scope·멱등 선언 · 워크스페이스 묶음).
 - **켜는 스위치**: `.env` `AGENT_ENABLED=1` + `AGENT_TOKEN_SECRET`(JWT_SECRET 과 **다른 값**, 32자 이상). 없으면 `/agent/*` 404. **쓰기 도구는 `AGENT_WRITE_ENABLED=1` 이 있어야 켜진다**(기본 꺼짐 — `config.writeEnabled`). 2026-10-04 운영에 셋 다 넣었다.
 - **nginx**: `location /agent/` · `location /.well-known/oauth-` → `127.0.0.1:3005`. 운영 스키마 `scripts/migrate-agent-oauth.js`(멱등, 배포 슬롯).
+- **refresh 회전은 겹친·재시도 갱신을 받아 준다**(2026-11-30, Irene «클로드랑 챗지피티가 왜 플랜큐를 계속 리커넥트 시켜?» · Fable 검증 PASS) — 새 refresh = `grants.nextRefreshFor`(옛 해시에서 HMAC) · 판정 `grants.exchangeRefresh` 한 곳 · 직전 토큰 5분 유예 재응답 · 5분 밖은 reuse_detected. 회전 시각을 `refresh_expires_at − REFRESH_TTL_MS` 로 역산하므로 TTL 을 바꾸면 회전 시각 컬럼부터(설계서 §5 ⑦).
 - 회귀: `--suite agentconsent`(동의 화면 3폭) · 왕복 검사는 dev 전용 스크립트(OAuth 26검사 — 커밋하지 않는다).
 
 - **날짜·시각 입력은 `services/agent/datetime.parseAgentTime` 한 벌**(2026-11-05, Fable 2차 PASS) — 오프셋 없는 값 = 사용자 시간대(users.timezone → 워크스페이스),

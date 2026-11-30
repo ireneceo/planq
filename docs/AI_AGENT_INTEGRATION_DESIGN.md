@@ -186,10 +186,18 @@
 ⑤ ChatGPT: POST /agent/token (form-urlencoded) grant_type=authorization_code + code_verifier + resource
    서버: 코드 1회 소비(consume) · PKCE 검증(SDK) · redirect_uri·resource 일치 → grant active
          access = JWT(AGENT_TOKEN_SECRET, { kind:'agent', gid, uid, bid, scp, aud: resource, exp: 1h })
-         refresh = 랜덤 43자 → sha256 → agent_grants.refresh_token_hash (회전, 만료 90일 sliding)
+         refresh = 첫 발급 랜덤 43자 / 회전 때 HMAC(AGENT_TOKEN_SECRET, grantId:옛해시) 43자 → sha256 → agent_grants.refresh_token_hash (회전, 만료 90일 sliding) — 2026-11-30 ⑦ 참고
 ⑥ ChatGPT: POST /agent/mcp  Authorization: Bearer <access>
    서버: JWT 검증(별도 비밀·kind·aud) → grant 로드(revoked_at NULL) → user active·멤버십 생존 → principal
-⑦ 만료: 401 → ChatGPT 가 refresh → 새 access + 새 refresh(옛 것 즉시 무효). refresh 재사용 감지 시 grant 전체 revoke(refresh_tokens 의 reuse_detected 와 같은 정책)
+⑦ 만료: 401 → ChatGPT 가 refresh → 새 access + 새 refresh. refresh 재사용 감지 시 grant 전체 revoke(refresh_tokens 의 reuse_detected 와 같은 정책)
+   ★ 2026-11-30 (Irene «클로드랑 챗지피티가 왜 플랜큐를 계속 리커넥트 시켜?» · Fable 검증 PASS) — 겹친 갱신·응답 유실 재시도 허용:
+     · 새 refresh 는 옛 토큰에서 정해진다(HMAC) → 겹친 요청이 모두 같은 토큰을 받는다. 회전은 조건부 UPDATE(where 현재 해시) 하나만 이긴다.
+     · 직전 토큰: 회전 뒤 5분(앱 로그인 유예와 같은 값) 안 + 후속이 아직 현재 → 같은 새 토큰 재응답(로그 `[agent-oauth] refresh replay within grace`).
+       5분 안인데 이미 더 회전됐으면 거절만(연결 유지). 5분 밖 = 종전대로 reuse_detected 로 연결 닫음.
+     · 보안 절충: 훔친 직전 토큰을 5분 안에 내면 현재 토큰을 받는다(앱 로그인 유예와 같은 정책).
+     · 숨은 의존: 회전 시각 = refresh_expires_at − REFRESH_TTL_MS(컬럼 없음). REFRESH_TTL_MS 를 바꾸면 그 배포 직후 유예 판정이 틀어진다 — 바꿀 때 회전 시각 컬럼을 따로 둔다.
+       AGENT_TOKEN_SECRET 을 바꾸면 그 순간의 유예 재시도는 거절된다.
+     · 남은 후보: /agent/token 한도 IP당 30회/분 — Claude·ChatGPT 는 서버 공용 IP 로 보내므로 사용자가 늘면 429 가능. 재연결이 남으면 여기부터.
 ⑧ 해제: (a) PlanQ 설정 «연결된 AI 앱» [연결 해제] → revoked_at  (b) ChatGPT 쪽 삭제 → /agent/revoke (SDK 핸들러)
         (c) 멤버십 해제·계정 정지·워크스페이스 삭제 → 다음 호출의 ⑥ 에서 자동 거부 (grant 를 지우지 않아도 닫힌다)
 ```
