@@ -1855,6 +1855,8 @@ const ChatPanel: React.FC<Props> = ({
             $pinned={isPinned}
             $mine={isMine}
             data-mine={isMine ? '1' : '0'}
+            onMouseEnter={isMine ? (e) => placeMineToolbar(e.currentTarget) : undefined}
+            onPointerDown={isMine ? (e) => placeMineToolbar(e.currentTarget) : undefined}
             onClick={
               selectionMode && !isDeleted
                 ? () => toggleSelected(m.id)
@@ -1890,7 +1892,7 @@ const ChatPanel: React.FC<Props> = ({
                 <LetterAvatar name={m.sender_name} size={36} variant="neutral" />
               </AvatarBtn>
             )}
-            <MessageBody $mine={isMine}>
+            <MessageBody $mine={isMine} data-msg-body="1">
               {!continuation && (
                 <MessageHeader>
                   {isMine ? null : m.sender_role === 'cue' || m.sender_role === 'guest' ? (
@@ -3566,13 +3568,36 @@ const EditHint = styled.span`
   margin-left: auto;
 `;
 
+// 내 글 도구줄 자리 — 말풍선(머리줄·인용·첨부·반응 포함) 왼쪽 끝 바로 옆. 들어갈 자리가 없으면 변수를 지워 줄 왼쪽 끝으로.
+function placeMineToolbar(item: HTMLElement) {
+  const body = item.querySelector<HTMLElement>(':scope > [data-msg-body]');
+  const tb = item.querySelector<HTMLElement>(':scope > .pq-msg-toolbar');
+  if (!body || !tb) return;
+  let contentLeft = Infinity;
+  for (const c of Array.from(body.children)) {
+    const r = c.getBoundingClientRect();
+    if (r.width > 0 && r.height > 0) contentLeft = Math.min(contentLeft, r.left);
+  }
+  const ir = item.getBoundingClientRect();
+  const gap = 8;
+  if (Number.isFinite(contentLeft) && contentLeft - gap - tb.offsetWidth >= ir.left + gap) {
+    item.style.setProperty('--pq-mine-tb-left', 'auto');
+    item.style.setProperty('--pq-mine-tb-right', `${Math.round(ir.right - contentLeft + gap)}px`);
+  } else {
+    item.style.removeProperty('--pq-mine-tb-left');
+    item.style.removeProperty('--pq-mine-tb-right');
+  }
+}
+
 // hover toolbar (Slack 패턴). MessageItem 우측 상단 absolute, hover 시 등장.
 // 터치(hover:none)는 tap-to-reveal — $touchActive(탭된 메시지)일 때만 노출.
 const MessageToolbar = styled.div.attrs({ className: 'pq-msg-toolbar' })<{ $touchActive?: boolean; $pinnedOpen?: boolean; $mine?: boolean }>`
   position: absolute;
   top: 0;
-  /* 내 글은 말풍선이 오른쪽이라 도구줄을 왼쪽에 둔다(글 위를 덮지 않게) */
-  ${(p) => (p.$mine ? 'left: 8px; right: auto;' : 'right: 8px;')}
+  /* 내 글은 말풍선이 오른쪽이라 도구줄을 **말풍선 바로 왼쪽**에 둔다(글·시간을 덮지 않게).
+     자리는 placeMineToolbar 가 마우스를 올릴 때 재서 변수로 준다 — 자리가 모자라면 줄 왼쪽 끝(옛 자리).
+     (2026-11-30 Irene «내 메시지는 우측인데 마우스오버 기능은 그대로 좌측에 있어서 이상해») */
+  ${(p) => (p.$mine ? 'left: var(--pq-mine-tb-left, 8px); right: var(--pq-mine-tb-right, auto);' : 'right: 8px;')}
   transform: translateY(-50%);
   display: flex;
   align-items: center;
@@ -3595,7 +3620,7 @@ const MessageToolbar = styled.div.attrs({ className: 'pq-msg-toolbar' })<{ $touc
     position: absolute;
     top: auto;
     bottom: 2px;
-    ${(p) => (p.$mine ? 'left: 4px; right: auto;' : 'right: 4px;')}
+    ${(p) => (p.$mine ? 'left: var(--pq-mine-tb-left, 4px); right: var(--pq-mine-tb-right, auto);' : 'right: 4px;')}
     transform: none;
     margin-top: 0;
     opacity: ${(p) => (p.$touchActive ? 1 : 0)};

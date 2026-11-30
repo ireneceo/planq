@@ -9,6 +9,7 @@
 //   ④ 긴 한 줄(공백 없는 문자열) 내 글 — 가로 넘침 없음(scrollWidth ≤ innerWidth)
 //   ⑤ 반응 칩이 내 글이면 말풍선 아래 오른쪽 끝에 붙는다
 //   ⑥ 양성 대조군 — 내 글의 줄 방향을 왼쪽으로 되돌리면 ① 판정이 뒤집힌다
+//   ⑦ 마우스를 올린 도구줄이 내 글 말풍선 바로 왼쪽(간격 ≤ 16px) + 대조군(옛 자리면 실패)
 require('./lib/mem-slot');
 require('/opt/planq/dev-backend/node_modules/dotenv').config({ path: '/opt/planq/dev-backend/.env' });
 const { sequelize } = require('/opt/planq/dev-backend/config/database');
@@ -115,6 +116,32 @@ async function run() {
       push(`${key} · ⑤ 반응 칩은 내 글 아래 오른쪽`, s.mine.reactRightGap != null && s.mine.reactRightGap <= 40 && s.mine.reactBelow === true,
         `칩 오른쪽 여백 ${s.mine.reactRightGap} · 아래=${s.mine.reactBelow}`);
       if (key.startsWith('데스크탑')) {
+        // ⑦ 마우스를 올리면 뜨는 도구줄 — 내 글이면 말풍선 바로 왼쪽(간격 ≤ 16px), 말풍선·시간을 덮지 않는다
+        //   (2026-11-30 Irene «마우스오버해서 뜨는 기능은 그대로 좌측에 있어서 이상해»)
+        const TB = (mid) => {
+          const item = document.querySelector(`[data-msg-id="${mid}"]`);
+          const tb = item && item.querySelector(':scope > .pq-msg-toolbar');
+          const body = item && item.querySelector(':scope > [data-msg-body]');
+          if (!tb || !body) return null;
+          const t = tb.getBoundingClientRect();
+          let cl = Infinity;
+          for (const c of body.children) { const r = c.getBoundingClientRect(); if (r.width && r.height) cl = Math.min(cl, r.left); }
+          return { gap: Math.round(cl - t.right), op: getComputedStyle(tb).opacity };
+        };
+        const hoverAndMeasure = async (mid) => {
+          await page.mouse.move(5, 5); await b.sleep(100);
+          const el = await page.$(`[data-msg-id="${mid}"] [data-testid="chat-msg-bubble"]`);
+          if (el) await el.hover();
+          await b.sleep(350);
+          return page.evaluate(TB, mid);
+        };
+        const t1 = await hoverAndMeasure(ids.mineMsg);
+        push(`${key} · ⑦ 내 글 도구줄은 말풍선 바로 왼쪽`, !!t1 && t1.op === '1' && t1.gap >= 0 && t1.gap <= 16,
+          `말풍선과 간격 ${t1 && t1.gap}px · 보임=${t1 && t1.op}`);
+        // ⑦ 대조군 — 옛 자리(줄 왼쪽 끝)로 되돌리면 판정이 뒤집혀야 한다
+        await page.addStyleTag({ content: '[data-mine="1"] > .pq-msg-toolbar{left:8px !important;right:auto !important;}' });
+        const t2 = await hoverAndMeasure(ids.mineMsg);
+        push(`${key} · ⑦ 대조군: 옛 자리면 실패로 뒤집힘`, !(t2 && t2.gap >= 0 && t2.gap <= 16), `옛 자리 간격 ${t2 && t2.gap}px`);
         // ⑥ 양성 대조군 — 내 글 줄 방향을 되돌리면 ① 이 실패해야 한다
         await page.addStyleTag({ content: '[data-mine="1"]{flex-direction:row !important;} [data-mine="1"] > div{align-items:flex-start !important;}' });
         await b.sleep(200);
