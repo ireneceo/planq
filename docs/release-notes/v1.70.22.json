@@ -1,0 +1,72 @@
+{
+  "version": "1.70.22",
+  "date": "2026-11-30",
+  "_auto": true,
+  "_range": "38338993..bfa8457e",
+  "summary": {
+    "ko": "요금 안내와 화면 사용성이 더 정확하고 편해졌어요",
+    "en": "Pricing labels are clearer and on-screen actions work more intuitively"
+  },
+  "items": [
+    {
+      "ko": {
+        "title": "요금제 VAT 표기와 멤버 안내 정리",
+        "body": "가격 화면에서 VAT 포함 여부가 더 명확하게 보이도록 문구를 정리했어요. Starter 멤버 추가 판매 중지 안내도 함께 반영해 요금 정보를 헷갈리지 않게 확인할 수 있어요."
+      },
+      "en": {
+        "title": "Clearer VAT display and member options in pricing",
+        "body": "We refined the pricing labels so VAT inclusion is easier to understand. We also reflected that adding new Starter members is no longer available, so your plan information is less confusing."
+      }
+    },
+    {
+      "ko": {
+        "title": "무료 플랜 대상 문구를 ‘1인 사업자’로 통일",
+        "body": "요금 안내에서 무료 플랜 대상 표현을 ‘프리랜서’ 대신 ‘1인 사업자’로 바꿨어요. 실제 대상과 맞는 표현으로 안내를 통일해 가입 전에 더 정확히 이해할 수 있어요."
+      },
+      "en": {
+        "title": "Free plan description updated to ‘solo business’",
+        "body": "In the pricing description, we changed the free plan target from “freelancer” to “solo business.” This better matches the actual target users so you can understand the plan more accurately before signing up."
+      }
+    },
+    {
+      "ko": {
+        "title": "Q Talk 말풍선 도구 메뉴 위치 개선",
+        "body": "Q Talk에서 내 글 위에 마우스를 올리면 뜨는 도구 메뉴가 이제 줄 맨 왼쪽이 아니라 내 말풍선 바로 옆에 보여요. 자주 쓰는 기능을 더 쉽게 찾고 눌러 쓸 수 있어요."
+      },
+      "en": {
+        "title": "Improved tool menu position on Q Talk messages",
+        "body": "In Q Talk, the tool menu that appears when you hover over your message now shows right next to your speech bubble instead of at the far left of the line. This makes frequently used actions easier to find and click."
+      }
+    },
+    {
+      "ko": {
+        "title": "Q Calendar에서 숨긴 분류 일정도 제대로 표시",
+        "body": "Q Calendar에서 보기 필터에서 꺼 둔 분류로 새 일정을 만들면 안 보이던 문제를 고쳤어요. 이제 어떤 분류로 일정을 만들어도 필터 설정에 맞게 정상적으로 확인할 수 있어요."
+      },
+      "en": {
+        "title": "Hidden-category events now show correctly in Q Calendar",
+        "body": "We fixed an issue where events created with a category turned off in the Q Calendar view filter were not visible. Now all events appear correctly according to your filter settings."
+      }
+    },
+    {
+      "ko": {
+        "title": "Q info 새 정보 입력 시 저장 누락 문제 수정",
+        "body": "Q info에서 제목과 항목 값만 넣은 새 정보를 추가할 때, 저장 없이 서랍이 닫히던 문제를 고쳤어요. 입력한 내용이 빠짐없이 저장되니 안심하고 정보를 정리할 수 있어요."
+      },
+      "en": {
+        "title": "Q info now reliably saves newly entered items",
+        "body": "We fixed an issue where Q info could close the drawer without saving when you added new information with only a title and field value. Your entries are now saved reliably so you can organize information with confidence."
+      }
+    },
+    {
+      "ko": {
+        "title": "그 밖의 개선: 검색·사이트맵·링크 미리보기 오류 수정",
+        "body": "검색 페이지와 사이트맵, 글·파일 링크 미리보기에서 간헐적으로 화면이 깨지던 오류를 고쳤어요. 이제 관련 화면과 미리보기가 정상적으로 열리고 표시돼요."
+      },
+      "en": {
+        "title": "Other fixes: search, sitemap, and link preview errors",
+        "body": "We fixed occasional display errors on the search page and sitemap, and issues where post/file link previews did not load correctly. These screens and previews now open and display as expected."
+      }
+    }
+  ]
+}
