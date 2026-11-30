@@ -431,6 +431,9 @@ const QCalendarPage: React.FC<{ scope?: { type: 'project'; businessId: number; p
     try {
       const created = await createEvent(bizId, payload as Parameters<typeof createEvent>[1]);
       setEvents((prev) => [...prev, created]);
+      // #476 — 꺼 둔 분류·다른 프로젝트 거르기에 걸려 «만들었는데 안 보임» 이었다 → 방금 만든 일정이 보이게 푼다
+      if (created && !layers.has(layerOf(created))) toggleLayer(layerOf(created));
+      if (created && projectId != null && created.project_id !== projectId && !pageScope) setProjectId(null);
       // 업무 «결과물 액션» 연결이 실패했으면(만든 사람이 담당자가 아님 등) 조용히 넘기지 않는다
       if ((created as { warnings?: string[] })?.warnings?.includes('action_link_failed')) {
         setFromActionFailed(true);
@@ -450,7 +453,7 @@ const QCalendarPage: React.FC<{ scope?: { type: 'project'; businessId: number; p
     }
     // t/tErr 를 deps 에 넣는다 — 빠뜨리면 최초 렌더 시점 언어로 박제돼, 언어를 바꾼 뒤에도
     //   토스트만 옛 언어로 뜬다(Fable 게이트 관찰).
-  }, [bizId, t, tErr, tc]);
+  }, [bizId, t, tErr, tc, layers, toggleLayer, projectId, pageScope]);
 
   const handleUpdate = useCallback(async (
     patch: Partial<CalendarEvent>,
