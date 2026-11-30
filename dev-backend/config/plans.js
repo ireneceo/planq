@@ -16,7 +16,7 @@ const PLANS = {
     price_monthly: { KRW: 0, USD: 0 },
     price_yearly:  { KRW: 0, USD: 0 },
     target: 'Solo · getting started',
-    target_ko: '혼자 시작 · 프리랜서·초대받은 고객',
+    target_ko: '혼자 시작 · 1인 사업자·초대받은 고객',
     limits: {
       members_max: 1,
       clients_max: 3,
