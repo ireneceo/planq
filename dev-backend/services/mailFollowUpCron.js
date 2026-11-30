@@ -97,7 +97,9 @@ async function runMailFollowUpCron(now = new Date(), ioApp = null) {
       await notify({
         userId,
         businessId,
-        eventKind: 'mail',
+        // ★ 2026-11-30 (Irene «권고대로») — 새 메일('mail')과 따로 끌 수 있게 종류를 나눴다.
+        //   알림 설정 «답장 없음» 을 끄면 그 채널로는 안 간다(notify 안의 isAllowed). 새 메일 알림은 그대로.
+        eventKind: 'mail_followup',
         titleSpec: { feature: 'mail', action: 'mail_awaiting_reply', subject: subjectLabel },
         title: `답장 없음 — ${subjectLabel}`,   // titleSpec 이 해석되지 않을 때의 대비
         // 대화마다 기간이 다르므로 그 대화의 문턱을 그대로 쓴다(3일 고정 문구 금지).

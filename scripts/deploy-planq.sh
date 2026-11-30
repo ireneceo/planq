@@ -777,6 +777,9 @@ sync_database() {
   #   ★ 코드보다 먼저 — 편집 판정(canEditPost)·문서 상세가 이 표를 읽는다. 백필을 빼면 옛 문서를 고치던 멤버가 갑자기 못 고친다
   #   (원천 = 그 문서를 실제로 고친 적 있는 사람뿐, docs/DOC_COEDITORS_DESIGN.md). 배포 보고에 «백필 n행» 을 적는다.
   prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-post-editors.js --apply 2>&1 | tail -6"
+  # 2026-11-30 메일 «답장 없음» 알림 따로 끄기 — 두 알림 표 event_kind 끝 'mail_followup' + «메일» 을 꺼 둔 채널은 같이 꺼 둠(INSERT IGNORE, 멱등).
+  #   ★ 코드보다 먼저 — 새 cron 이 이 값으로 알림 행을 만든다(없으면 ENUM 거절로 답장 없음 알림 0). 배포 보고에 «옮겨 심기 n행».
+  prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-mail-followup-pref.js 2>&1 | tail -5"
   # 2026-10-23 문서 «청구 조건» — post_billing_terms 표(멱등, 백필 없음, docs/CONTRACT_AUTO_INVOICE_DESIGN.md).
   #   표는 앞의 sync-database(모델)가 먼저 만들 수 있다 — 그러면 «이미 있음 0» 으로 끝난다(멱등 확인용 슬롯).
   #   어느 쪽이든 PM2 reload 전에 표가 있어야 한다 — 문서 청구 조건 API·서명 완료 훅(services/contractBilling)이 읽는다.

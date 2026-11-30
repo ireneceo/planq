@@ -36,6 +36,7 @@ const NOTIFICATION_EVENT_KINDS = [
   'doc_comment',      // 2026-10-15 문서 댓글 — «업무» 를 끈 사람이 문서 댓글까지 끄지 않게 따로 (끝에 append — migrate-post-comments)
   'payroll',          // 2026-10-15 급여 명세서·확정 (끝에 append — migrate-payroll)
   'doc_editor',       // 2026-10-23 문서 공동 편집자로 지정됨 (끝에 append — migrate-post-editors)
+  'mail_followup',    // 2026-11-30 보낸 메일에 답장 없음 — 새 메일('mail')과 따로 끈다 (끝에 append — migrate-mail-followup-pref)
 ];
 
 class NotificationPref extends Model {}
