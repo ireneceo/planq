@@ -1181,7 +1181,15 @@
 - 출구 IP 한 곳 `services/mailEgress.js`(운영 87.106.78.146 실측 · IPv6 없음). 업체별 안내·열리면 알림은 안 만듦(이유 `docs/MAIL_ALLOWLIST_REQUEST_DESIGN.md` 구현 절).
 - 확인용 계정 1223(ws 6) · 운영 반영: 다음 배포 때(.env 추가 불필요).
 
-### 🕓 나중에 — 메일 한국 중계(B안): 코드 완료 · 서울 서버 기다림 (방 a0a49cdb · 2026-11-17 · [Opus] · Fable 설계 DESIGN-FIX 반영 · 완료 검증 PASS(꺼진 채 배포) · 켜기 전 차단 A 는 2b918ee2 로 고침 — VM 뒤 Fable 재검증)
+### ✅ 메일 한국 중계 운영 켬 — 서울 중계 서버 구축 · Fable 재검증 PASS (방 a0a49cdb · 2026-12-01 · [Opus])
+- Irene 가 iwinv 서울 서버(49.247.139.87) 생성 → 이 방: 열쇠 로그인만(비밀번호 끔) · dante(운영·개발 IP만, 메일 포트만, 사설 대역 차단, 계정 분리) · ufw · apt upgrade·재부팅 확인 · 기록 docs/MAIL_KR_RELAY_DESIGN.md 9~10절.
+- 서울에서 gmate 993/465/587 열림·인증서 정상 · 개발→중계 gmate 서버 닿음(가짜 계정 auth_failed) · Gmail 실계정 중계 OK · 29분 무통신 연결 유지.
+- Fable 재검증 PASS(차단 0) → 설계 문서 RELAY-PROD-OK 줄 · 운영 .env MAIL_RELAY_URL 넣고 planq-prod-backend 재시작(백업 .env.bak-relay-20261201) · 운영 7계정 direct 유지·IDLE 정상·health 200·중계 운영 사용 0건.
+- 되돌리기: 운영 .env 의 MAIL_RELAY_URL 줄 삭제 + pm2 restart planq-prod-backend.
+- 주의: 시험 중 가짜 계정 로그인 실패를 여러 번 보내 gmate 가 중계 주소를 일시 차단(메일 포트 전부 닫힘, 홈페이지는 열림) — 풀림 확인 중. 같은 이유로 한 고객이 비밀번호를 여러 번 틀리면 같은 호스팅의 다른 고객도 중계 주소가 막힐 수 있음(공용 IP).
+- 다음 할 일(Fable 비차단): ① 수정(PUT) 경로가 3회·10분 규칙 우회 ② 하루 재확인 TCP 만 ③ dante NotAllowed·AddressNotSupported → relay_unavailable 오분류(IPv6 전용 호스트 알림 오발) ⑥ gmate 실계정 수신·발송은 실제 고객 등록으로 확인.
+
+### (이전) 🕓 나중에 — 메일 한국 중계(B안): 코드 완료 · 서울 서버 기다림 (방 a0a49cdb · 2026-11-17 · [Opus] · Fable 설계 DESIGN-FIX 반영 · 완료 검증 PASS(꺼진 채 배포) · 켜기 전 차단 A 는 2b918ee2 로 고침 — VM 뒤 Fable 재검증)
 - Irene «권고대로» B안. 설계 `docs/MAIL_KR_RELAY_DESIGN.md` · 코드 f255e762(`services/mailRoute` 한 곳 · `email_accounts.connect_route` · 운영 이관 `migrate-mail-connect-route.js` 배포 슬롯 등록).
 - 운영 .env `MAIL_RELAY_URL` 이 없으면 지금과 똑같이 동작(꺼진 채 배포 가능).
 - Irene 할 일 카드 todomwkgoi77 «서울 리전 서버 1대 만들기» — 이전 카드 todomwin8l7c(gmate 허용 요청)는 이 방법으로 대체해 뺌. 열쇠 `~/.ssh/planq_relay_ed25519`.
