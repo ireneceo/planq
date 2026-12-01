@@ -419,15 +419,16 @@ const AdminPlatformSettingsPage = () => {
         </Field>
 
         <Field>
-          <Label>{t('platform.app_windows_url', '데스크탑 앱 — Windows (설치 파일 URL)')}</Label>
+          <Label>{t('platform.app_windows_url', '데스크탑 앱 — Windows (Microsoft Store 주소)')}</Label>
           <AutoSaveField type="input" onSave={async () => save({ app_windows_url: data.app_windows_url })}>
             <Input
               value={data.app_windows_url || ''}
               onChange={(e) => set('app_windows_url', e.target.value)}
-              placeholder="https://planq.kr/desktop/PlanQ-Setup-1.0.0.exe"
+              placeholder="https://apps.microsoft.com/detail/..."
               maxLength={500}
             />
           </AutoSaveField>
+          <OgHint>{t('platform.app_windows_url_hint')}</OgHint>
         </Field>
 
         <Field>

@@ -6,6 +6,18 @@ const router = express.Router();
 const { PlatformSetting } = require('../models');
 const { successResponse } = require('../middleware/errorHandler');
 
+// Microsoft Store 앱 주소인가 — apps.microsoft.com · www.microsoft.com/…/store/…
+function isMsStoreUrl(u) {
+  if (!u) return null;
+  try {
+    const x = new URL(u);
+    const host = x.hostname.toLowerCase();
+    if (host === 'apps.microsoft.com') return u;
+    if (host === 'www.microsoft.com' && /\/store\//i.test(x.pathname)) return u;
+    return null;
+  } catch { return null; }
+}
+
 // GET /api/app-download
 router.get('/', async (req, res, next) => {
   try {
@@ -24,7 +36,11 @@ router.get('/', async (req, res, next) => {
     const ios = clean(row && row.app_ios_url);
     const android = clean(row && row.app_android_url);
     // 데스크탑 앱(2026-11-07 docs/DESKTOP_APP_DESIGN.md §3-9) — 같은 규칙(https 만)
-    const windows = clean(row && row.app_windows_url);
+    // ★ 2026-12-01 Irene «윈도우는 Microsoft Store 경로로 배포 · 사이트 직접 다운로드 버튼은 서명 전까지 숨기거나
+    //   스토어 링크로» — 코드 서명 인증서 구매 보류. 무서명 .exe 는 SmartScreen 경고가 떠서 내보내지 않는다:
+    //   Microsoft Store 주소일 때만 내보낸다(관리자가 .exe 주소를 넣어도 버튼이 안 생긴다).
+    //   서명 빌드를 하게 되면(docs/DESKTOP_APP_PHASE2.md §6-3) 이 줄을 같이 푼다.
+    const windows = isMsStoreUrl(clean(row && row.app_windows_url));
     const mac = clean(row && row.app_mac_url);
     return successResponse(res, {
       ios_url: ios,
@@ -40,3 +56,4 @@ router.get('/', async (req, res, next) => {
 });
 
 module.exports = router;
+module.exports.isMsStoreUrl = isMsStoreUrl;

@@ -86,6 +86,12 @@ e2e `desktop` 에 더함 — B: 핸들러가 다른 출처 요청 거절 · 같�
 - 업데이트: 1.1.0 무서명 설치본은 서명된 업데이트를 그대로 받는다. 서명 빌드부터 `publisherName` 이 들어가므로 **갱신 때 CN 표기 유지**(바뀌면 새 이름을 `PLANQ_WIN_PUBLISHER` 에 `옛|새` 로 더해 한 버전 내보낸다).
 - 남은 것: (Irene) 인증서 신청·조직 인증·eSigner 값 → `secrets/win-sign.env` · (개발) 서명 빌드 1.2.0 → 실기기(SmartScreen 경고 없음·설치·자동 업데이트) → publish → 공개 버튼 주소 설정.
 
+### 6-4. 바뀜 — Irene 12-01: 인증서 구매 보류 → 다시 6-2(Store 공개) (방 bdc4df82)
+> Irene 메모: *"구매 안 함 — 보류 결정. 윈도우는 Microsoft Store 경로(desktop-win-store 워크플로, 스토어가 서명)로 배포하고, 사이트 «윈도우 직접 다운로드» 버튼은 서명 전까지 숨기거나 스토어 링크로 바꿔 줘. 서명 빌드·win-sign.env 단계는 진행하지 말 것. 나중에 기업 고객이 설치파일(.exe) 직접 배포를 요구하면 그때 다시 올림."*
+- 공개 = Store 주소만. `routes/app_download.js isMsStoreUrl` 이 `app_windows_url` 을 **apps.microsoft.com · www.microsoft.com/…/store/…** 일 때만 내보낸다 — 관리자가 .exe 주소를 넣어도 /app 에 버튼이 안 생긴다. 버튼 문구 «Microsoft Store에서 받기», SmartScreen 안내 뺌.
+- 6-3 의 서명 코드(`sign-win.js`·`PLANQ_WIN_SIGN`)는 그대로 둔다(값이 없으면 무서명 = 예전 그대로). 다시 직접 배포하게 되면 `isMsStoreUrl` 거름을 같이 푼다.
+- 남은 것: (Irene) 파트너 센터 법인 계정·이름 예약·제품 ID 값 3개 → Codemagic `planq_desktop_store` · (개발) desktop-win-store 빌드 → 패키지 플라이트 실기기 → 제출 → 통과 뒤 `app_windows_url` = Store 주소.
+
 ## 7. B 회의 소리 녹음 · Store 제출본 (2026-11-18 · Irene «우리 데스크탑용 앱을 개발했어? … 필요한 조치 다 해서 완성해줘» · 껍데기 1.1.0)
 - **B 판정은 `desktop/src/capture.js judgeDisplayMedia` 한 곳** — 윈도우 ∧ 앱 출처(요청·프레임 둘 다) ∧ **메인 창 최상위 프레임** ∧ 사용자 제스처 ∧ 소리 요청. 하나라도 아니면 거절(callback null).
   허락 = main 의 네이티브 확인창(**기본 버튼 = 취소** — Fable 완료 검증 1차 FAIL: 채팅 중 Enter·Space 한 번에 넘어갔다 · **매번** — Fable FIX 1 은 «첫 회 + 녹음 중 트레이 표시» 였지만 main 은 트랙이 끝난 것을 볼 길이 없어 표시를 정확히 못 끈다 → 더 엄한 «매번 확인» 으로. 크롬도 매번 공유 창을 띄워 수고는 같다) →

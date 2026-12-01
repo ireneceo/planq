@@ -65,9 +65,9 @@
   "desktopApp": {
     "cta": {
       "windows": "Windows 앱 받기",
-      "mac": "Mac 앱 받기"
+      "mac": "Mac 앱 받기",
+      "windowsStore": "Microsoft Store에서 받기"
     },
-    "smartScreen": "처음 실행할 때 «Windows의 PC 보호» 창이 뜨면 «추가 정보 → 실행»을 눌러 주세요.",
     "pwaNote": "데스크탑 앱을 쓰면 브라우저에 설치한 PlanQ(PWA)는 지워 주세요 — 알림이 두 번 옵니다.",
     "orBrowser": "또는 브라우저 앱으로 설치"
   }

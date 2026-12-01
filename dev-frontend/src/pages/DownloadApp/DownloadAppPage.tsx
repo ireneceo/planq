@@ -134,10 +134,10 @@ export default function DownloadAppPage() {
               {desktopAppUrl && (
                 <>
                   <PrimaryBtn href={desktopAppUrl} data-testid="app-desktop-native" onClick={() => track('pq_app_download', { platform: `desktop_${desktopOs}` })}>
-                    {t(`desktopApp.cta.${desktopOs}`)}
+                    {t(`desktopApp.cta.${desktopOs === 'windows' ? 'windowsStore' : desktopOs}`)}
                   </PrimaryBtn>
-                  {/* 윈도우 코드서명 전 — SmartScreen «알 수 없는 게시자» 를 미리 알린다(설계 §6-③) */}
-                  {desktopOs === 'windows' && <ViaHint>{t('desktopApp.smartScreen')}</ViaHint>}
+                  {/* 윈도우는 Microsoft Store 주소만 온다(2026-12-01 Irene — 서명 인증서 보류, 서버 routes/app_download.js 가 거름).
+                      Store 가 서명하므로 SmartScreen 안내는 없다. */}
                   {/* 브라우저 PWA 와 앱을 둘 다 쓰면 알림이 양쪽에서 온다(설계 §9) */}
                   <ViaHint>{t('desktopApp.pwaNote')}</ViaHint>
                   <DesktopHint>{t('desktopApp.orBrowser')}</DesktopHint>

@@ -65,9 +65,9 @@
   "desktopApp": {
     "cta": {
       "windows": "Download for Windows",
-      "mac": "Download for Mac"
+      "mac": "Download for Mac",
+      "windowsStore": "Get it from Microsoft Store"
     },
-    "smartScreen": "If \"Windows protected your PC\" appears on first launch, choose \"More info → Run anyway\".",
     "pwaNote": "If you use the desktop app, remove the browser-installed PlanQ (PWA) — otherwise notifications arrive twice.",
     "orBrowser": "Or install as a browser app"
   }

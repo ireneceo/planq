@@ -353,9 +353,10 @@
     "terms_version": "이용약관 버전",
     "gtm_container_id": "마케팅 측정 — Google 태그 관리자 컨테이너 ID",
     "gtm_hint": "넣으면 공개 소개 페이지·회원가입 화면에서만 이 컨테이너(GA4·Meta 픽셀)를 싣습니다 — 로그인 뒤 서비스 화면·공유 링크·앱에서는 싣지 않습니다. 비우면 꺼집니다. 처리방침 문구를 먼저 반영하고 넣으세요.",
-    "app_windows_url": "데스크탑 앱 — Windows (설치 파일 URL)",
+    "app_windows_url": "데스크탑 앱 — Windows (Microsoft Store 주소)",
     "app_mac_url": "데스크탑 앱 — Mac (dmg URL)",
-    "app_desktop_url_hint": "/app 다운로드 페이지가 방문자 컴퓨터(Windows/Mac)에 맞춰 «앱 받기» 버튼을 답니다. 비우면 그 버튼 없이 브라우저 앱(PWA) 설치만 보입니다. https 주소만 쓰입니다."
+    "app_desktop_url_hint": "/app 다운로드 페이지가 방문자 컴퓨터(Windows/Mac)에 맞춰 «앱 받기» 버튼을 답니다. 비우면 그 버튼 없이 브라우저 앱(PWA) 설치만 보입니다. https 주소만 쓰입니다.",
+    "app_windows_url_hint": "apps.microsoft.com 주소만 다운로드 페이지에 버튼으로 나갑니다. 설치 파일(.exe) 주소는 코드 서명 전까지 숨깁니다."
   },
   "page": {
     "title": "워크스페이스 관리",
