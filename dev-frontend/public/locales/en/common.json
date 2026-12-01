@@ -1630,7 +1630,8 @@
   "provenance": {
     "cue": "Added via Cue",
     "agent": "Created by an AI app",
-    "agentHint": "Created from an AI app such as ChatGPT or Claude"
+    "agentHint": "Created from an AI app such as ChatGPT or Claude",
+    "boardHint": "A request posted from the work server status board"
   },
   "popoutPin": {
     "pin": "Keep on top",

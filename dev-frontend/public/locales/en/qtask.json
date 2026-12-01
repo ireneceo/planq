@@ -571,7 +571,8 @@
       "toggleRecur": "Repeats",
       "toggleClose": "Hide",
       "toggleDue": "Due {{date}}",
-      "toggleReviewers": "{{count}} reviewer(s)"
+      "toggleReviewers": "{{count}} reviewer(s)",
+      "boardRequestedOn": "Board request"
     },
     "description": "Description",
     "descriptionSelf": "My work notes",

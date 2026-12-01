@@ -2,6 +2,11 @@
 
 
 
+### 2026-12-01 방 53eac775 — 상황판 → PlanQ 서버 연결 열쇠(서버 AI · create_task/cancel_task) — 설계 **FIX**(13건 반영) · 완료 **PASS**
+- 설계·반영 표: `docs/BOARD_SERVICE_KEY_DESIGN.md` (맨 아래 «Fable 설계 판정»). 차단 FIX-1~6 실호출로 막힘 확인 · 사람 연결·Cue 불변.
+- Fable 반증: 위조 grant 8종 401 · 레지스트리 나머지 61개 도구 NOT_FOUND · 서버 토큰으로 본 API 7경로 401 · 제목을 PlanQ 에서 고쳐도 응답에 안 실림 · 열쇠 취소 알림 0 · 분당 60 제한 살아 있음.
+- 비차단(남김): ① ~~옛 Cue 멤버 오인~~ → 완료 뒤 `systemAiUserIds` 를 «저장된 서버 AI 한 명» 으로 좁혀 해소(재시험 54/54) ② 자기 워크스페이스 안 «안 보이는 프로젝트» vs «없는 프로젝트» 답이 다름(이름은 안 샘) ③ 응답에 워크스페이스 이름(봉투 공통) ④ 상황판 요청은 기존 가시성대로 워크스페이스 멤버 전원이 봄(고객 404) — 운영에서 어느 워크스페이스에 붙일지 정할 때 참고 ⑤ permissions JSON 동시 저장 겹치면 service_agent 덮일 수 있음(닫히는 쪽 실패) ⑥ 발급 제한은 메모리(재시작 시 초기화) ⑦ 발급 커밋 뒤 토큰 생성 사이 실패 시 토큰 없는 grant 가 남음(다음 재발급이 닫음).
+
 ### 2026-12-01 방 08dbdd3b — 보낸 청구서 날짜 고치기(발행일·결제 기한·회차 기한) — 설계 **FIX**(9건 반영) · 완료 **PASS**
 - 설계: docs/INVOICE_DATE_EDIT_DESIGN.md — PATCH /api/invoices/:biz/:id/dates(routes/invoice_dates.js, invoices.js 앞 마운트) · 대표·platform_admin 만(assertInvoiceMutationOwner 한 벌) · 외부 발송 0 · 발행일 UTC 정오 저장 · 증빙 발행 시 발행일 잠금 · 회차 잠금 paid·canceled·증빙 · 연체 되돌리기 isPastDue 한 술어(cron 과 공유) · 스누즈 2키 삭제 · 첫 결제일 뒤 발행일 금지 · 편집 창 «발행일» 칸 제거
 - PASS 근거: 실HTTP 65/65(권한·격리·입력 400·no-op·연체 경계 UTC 어제/오늘·잠금 6갈래·원자성·동시 6건·감사·상태 이력·알림/메일 0 증가) · guard 88/89(문서 신선도 경고만) · health-check 102/102 · e2e tenant 실패 0 · 빌드 산출물에 칸 포함

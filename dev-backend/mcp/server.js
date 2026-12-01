@@ -256,7 +256,10 @@ function buildAgentServer(principal) {
     //   클라이언트가 이 문장을 모델에게 주는지는 그쪽 몫이다 — 도구 설명에도 같은 뜻을 둔다.
     instructions: AGENT_INSTRUCTIONS,
   });
-  for (const tool of AGENT_TOOLS) {
+  // 서버 열쇠(상황판)는 허용 도구만 목록에 보인다(실행 판정은 runTool 이 다시 본다)
+  const svc = require('../services/agent_oauth/service');
+  const tools = svc.isServicePrincipal(principal) ? AGENT_TOOLS.filter((x) => svc.SERVICE_TOOLS.includes(x.name)) : AGENT_TOOLS;
+  for (const tool of tools) {
     server.registerTool(tool.name, {
       description: tool.description,
       // .strict() — 모르는 칸(business_id·user_id 등)을 조용히 버리지 않고 거절한다. 범위는 토큰(연결이 허용한 워크스페이스 목록)에서만 정한다(설계 §5.1).

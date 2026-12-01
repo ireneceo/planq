@@ -1070,6 +1070,9 @@ router.get('/:businessId/members', authenticateToken, checkBusinessAccess, async
       ],
       order: [['created_at', 'ASC']],
     });
+    // 서버 AI(상황판 연결 계정 — Cue 가 아닌 AI 멤버)는 명단에 싣지 않는다. 담당자·참조 선택·설정 명단이 이 목록 하나로 같이 빠진다(Fable FIX-4).
+    const sysAi = await require('../services/agent_oauth/service').systemAiUserIds(req.params.businessId);
+    if (sysAi.size) for (let i = members.length - 1; i >= 0; i -= 1) if (sysAi.has(Number(members[i].user_id))) members.splice(i, 1);
     // 역할 순서는 JS 로 — role 은 ENUM('owner','member','ai','admin') 이라 MySQL 이 **정의 순서**로 정렬해
     //   관리자가 Cue 아래 맨 끝에 섰다(2026-11-12 20~30명 점검). 대표 → 관리자 → 멤버 → Cue, 같은 역할은 가입 순.
     //   초대 대기 행(user_id NULL)은 같은 역할 안에서 맨 뒤.

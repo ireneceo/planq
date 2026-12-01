@@ -743,7 +743,7 @@ async function createTask(actor, params = {}, opts = {}) {
 
   // 메뉴 권한 (신설 봉합) — 고객은 비적용(위 Client 규칙이 판단)
   if (!isClient) {
-    const menu = await assertMenuWrite(subjectId, businessId, 'qtask', subj.platformRole);
+    const menu = await assertMenuWrite(subjectId, businessId, 'qtask', subj.platformRole, actor);
     if (!menu.ok) return menu;
   }
   // 산출물은 고객이 고르지 않는다(docs/TASK_DELIVERABLES_DESIGN.md §3.2) — 조용히 버리지 않고 만들기 전에 거절.
@@ -1504,7 +1504,7 @@ async function notifyCanceled(task, actor, { fromStatus, reason = null, wsName }
  * 취소 — 화면 PUT(status=canceled)과 같은 가드(FIELD_RULES.status · 닫힌 업무 거절 · 이력 · 방송).
  *   지금 부르는 곳은 메일 답변 업무(services/mailReplyTask — «답변 불필요»·«확인 완료»). completed_at 은 건드리지 않는다.
  */
-async function cancel(task, actor, { reason = null, notifyReason } = {}) {
+async function cancel(task, actor, { reason = null, notifyReason, notify = true } = {}) {
   const subj = await resolveSubject(actor);
   if (!subj.ok) return subj;
   // 판정은 canChangeStatus — AI 미리보기·보류·되돌리기와 같은 술어(취소할 수 있는 사람이 되돌릴 수도 있다).
@@ -1524,7 +1524,8 @@ async function cancel(task, actor, { reason = null, notifyReason } = {}) {
   await syncFocusOnTaskStatus(task, fromStatus, 'canceled');
   broadcastTask(task, 'task:updated', actor.userId);
   // 알림 본문의 사유는 사람이 쓴 글만 — 메일 경로의 코드값(mail_reply_not_needed)은 notifyReason:null 로 뺀다
-  await notifyCanceled(task, actor, { fromStatus, reason: notifyReason === undefined ? reason : notifyReason });
+  // notify:false — 서버 열쇠(상황판)가 닫을 때만 명시로 넘긴다(받는 사람은 상황판에서 방금 답한 담당자뿐 · Fable FIX-12). 이력·방송·감사는 그대로.
+  if (notify !== false) await notifyCanceled(task, actor, { fromStatus, reason: notifyReason === undefined ? reason : notifyReason });
   audit(actor, {
     action: 'task.cancel', targetType: 'task', targetId: task.id, businessId: task.business_id,
     oldValue: { status: fromStatus }, newValue: { status: 'canceled', reason },

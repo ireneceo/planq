@@ -531,6 +531,10 @@ async function assertAssignable(targetUserId, businessId, projectId) {
   if (!targetUserId || !businessId) return { ok: false, reason: 'not_workspace_user' };
   const targetScope = await getUserScope(Number(targetUserId), Number(businessId));
   // 멤버(AI Cue 포함) — 워크스페이스 전체 업무 배정 가능
+  // 서버 AI(Cue 가 아닌 AI 멤버 — 상황판 연결 계정)는 담당자가 될 수 없다(아무도 안 하는 업무가 된다 · Fable FIX-4)
+  if (targetScope.isAi && await require('../services/agent_oauth/service').isSystemAiMember(Number(targetUserId), Number(businessId))) {
+    return { ok: false, reason: 'not_assignable' };
+  }
   if (isMemberOrAbove(targetScope) || targetScope.isAi) return { ok: true, kind: 'member' };
   // 외부 파트너 — active client 이어야 하고, 그 프로젝트 참여자여야 함
   if (!targetScope.isClient) return { ok: false, reason: 'not_workspace_user' };

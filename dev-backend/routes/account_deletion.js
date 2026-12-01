@@ -147,6 +147,7 @@ router.post('/me/deletion-request', authenticateToken, async (req, res, next) =>
         if (w.cue_user_id) {
           await User.update({ status: 'deleted' }, { where: { id: w.cue_user_id, is_ai: true }, transaction: t });
         }
+        await require('../services/agent_oauth/service').closeOnWorkspaceDelete(w.id, t);   // 서버 AI·서버 열쇠도 같이
       }
       await t.commit();
     } catch (e) { await t.rollback().catch(() => {}); throw e; }

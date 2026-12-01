@@ -73,3 +73,8 @@ paths:
 - **Q sale 문의 고객 추가 `create_client_inquiry`(2026-11-27, Irene «Q sales 에 AI로 고객이나 문의 추가» · Fable 설계 D)** — 문의 고객(prospect + inquiry)만 · scope **`clients:write` 신설 → 재연결 필요** ·
   이메일·메일 출처가 있으면 MEDIUM 확인 2단계(그 주소의 지난 메일이 고객에 붙는다 — 되돌리기 어렵다) · 같은 연락처면 새로 안 만들고 그 고객(`linked_existing`) · 한도 `QUOTA_EXCEEDED` · 자동 발송 주소 거절 · 붙인 메일 수 없음.
   실행은 화면 save-as-client 와 같은 **`services/actions/client_actions.saveInquiryClient`**. 결과의 상담 기록 키는 `record`(execute 감사 대상 판정이 `data.interaction` 에 먼저 걸린다). 직접 관리·초대·수정·단계 변경 도구는 두지 않는다. 앱 안 Cue 허용목록에 있다.
+
+- **서버 연결 열쇠(상황판 → PlanQ 받은편지함 1단계, 2026-12-01 · Fable 설계 FIX 13 + 완료 PASS · `docs/BOARD_SERVICE_KEY_DESIGN.md`)** — 워크스페이스마다 «서버 AI»(is_ai · role ai · Cue 아님) + `agent_grants` 한 행(provider `service` · client `planq-service` · scope `tasks:write` 하나).
+  판정·상수는 **`services/agent_oauth/service.js` 한 곳**: 모양 `serviceShape`(셋 다 맞아야 · 어긋나면 invalid) · 매 호출 `canConnectService`(사람 `canConnect` 는 is_ai 계속 거절 — 섞지 않는다) · 허용 도구·칸 `SERVICE_TOOL_ARGS`(create_task·cancel_task 둘 — 늘리면 가드 agentsurface 가 막는다, Fable 설계 뒤에만) · 메뉴 문 `serviceMenuOk`(agent/menu + _subject.assertMenuWrite 둘이 같이) · 시스템 AI 술어 `systemAiUserIds`(저장된 서버 AI 한 명 — 멤버 목록·cue_tools 후보·assertAssignable 에서 뺀다).
+  업무 쪽은 `services/agent/tools/board.js` — 서버 AI 가 만든 `created_via='board'` 업무만 찾고, 응답은 id·상태만(제목·이름 없음 — PlanQ 글이 상황판으로 가는 길을 만들지 않는다) · 요청에 자동 컨펌자 없음 · 취소 알림 없음(`cancel(…, {notify:false})`) · Cue 한도·사용 기록 밖.
+  발급·회수는 대표만 `GET/POST/DELETE /api/agent/service-key/:id`(비밀번호 · no-store · 15분 10회) — 화면 설정 › 파일·외부 연동 «서버 연결 열쇠». 대표가 바뀌면(`issued_by ≠ owner_id`)·워크스페이스 삭제면 닫힌다. 읽기 도구·웹훅·PlanQ→상황판 길은 1단계에 없다.

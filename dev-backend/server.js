@@ -688,6 +688,7 @@ app.use('/api/invoices', require('./routes/invoices'));
 app.use('/api/client-subscriptions', require('./routes/client_subscriptions'));
 app.use('/api/docs', require('./routes/docs'));
 app.use('/api/api-tokens', require('./routes/api_tokens'));   // #D-4 — MCP 외부 토큰 관리
+app.use('/api/agent', require('./routes/agent_service_key'));   // 서버 연결 열쇠(상황판) — «/service-key/:id» 꼬리만(대표만 · docs/BOARD_SERVICE_KEY_DESIGN.md)
 app.use('/api/agent', require('./routes/agent_oauth'));   // #439 AI 에이전트 연동 — 동의 화면·연결 목록/해제
 // 서명 — /api/posts/:id/signatures, /api/signatures/:id, /api/sign/:token/* (공개)
 // 보낸 서명·서명 관리 목록 — /api/signatures/sent · /api/signatures/manage/:businessId (2026-10-23, 꼬리 경로 고유 · signatures 보다 앞)

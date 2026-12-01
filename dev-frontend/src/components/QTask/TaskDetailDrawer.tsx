@@ -1854,15 +1854,16 @@ const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
                 {detailTask.created_at && (() => {
                   const isReq = detailTask.source === 'internal_request' || detailTask.source === 'qtalk_extract';
                   const who = (isReq ? (detailTask.requester?.name || detailTask.creator?.name) : detailTask.creator?.name) || '';
-                  const via = detailTask.created_via === 'agent' ? 'ai' : detailTask.created_via === 'cue' ? 'cue' : '';
+                  const via = detailTask.created_via === 'agent' ? 'ai' : detailTask.created_via === 'cue' ? 'cue' : detailTask.created_via === 'board' ? 'board' : '';
                   const verb = isReq
-                    ? (via === 'ai' ? t('detail.meta.aiRequestedOn', 'AI 요청') : t('detail.meta.requestedOn', '요청'))
+                    ? (via === 'ai' ? t('detail.meta.aiRequestedOn', 'AI 요청') : via === 'board' ? t('detail.meta.boardRequestedOn', '상황판 요청') : t('detail.meta.requestedOn', '요청'))
                     : via === 'ai' ? t('detail.meta.aiCreatedOn', 'AI 작성')
                       : via === 'cue' ? t('detail.meta.cueCreatedOn', 'Cue 작성')
                         : t('detail.meta.createdOn', '작성');
                   const date = formatDate(detailTask.created_at, tz);
                   const hint = via === 'ai' ? t('provenance.agentHint', { ns: 'common' })
-                    : via === 'cue' ? t('provenance.cue', { ns: 'common' }) : '';
+                    : via === 'cue' ? t('provenance.cue', { ns: 'common' })
+                      : via === 'board' ? t('provenance.boardHint', { ns: 'common' }) : '';
                   return (
                     <MetaDate data-testid="task-detail-byline" title={hint ? `${date} · ${hint}` : date}>
                       {who && <MetaByName>{who}</MetaByName>}{who && ' · '}{verb as string} {date}

@@ -297,6 +297,7 @@ router.post('/:id/email-change-request', authenticateToken, async (req, res, nex
 
     const newEmail = String(req.body?.new_email || '').toLowerCase().trim();
     if (!EMAIL_RE.test(newEmail)) return errorResponse(res, 'invalid_email_format', 400);
+    if (/@system\.planq\.kr$/i.test(newEmail)) return errorResponse(res, 'email_reserved', 400);   // 시스템 계정 주소(Cue·서버 AI)
     if (newEmail === user.email) return errorResponse(res, 'same_as_current', 400);
     if (/^cue\+\d+@system\.planq\.kr$/.test(newEmail)) return errorResponse(res, 'reserved_email', 400);
 

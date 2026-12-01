@@ -287,6 +287,11 @@ router.post('/register', async (req, res, next) => {
       await transaction.rollback();
       return errorResponse(res, 'Email, password, and name are required', 400);
     }
+    // 시스템 계정 주소(Cue·서버 AI)는 사람 가입에 쓰지 않는다(Fable FIX-5 — 계정 식별을 주소에 맡기지 않지만 겹침 자체를 막는다)
+    if (/@system\.planq\.kr$/i.test(String(email).trim())) {
+      await transaction.rollback();
+      return errorResponse(res, 'email_reserved', 400);
+    }
     // 약관 동의 필수 — 한국 개인정보보호법 + GDPR 명시 동의
     if (!terms_accepted || !privacy_accepted) {
       await transaction.rollback();

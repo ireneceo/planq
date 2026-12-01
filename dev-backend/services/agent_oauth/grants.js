@@ -388,6 +388,27 @@ async function principalFromAccess(token) {
   const grant = await AgentGrant.findByPk(p.gid);
   if (!grant || grant.revoked_at || !grant.activated_at) return { ok: false, code: 'revoked' };
   if (grant.user_id !== p.uid || grant.business_id !== p.bid) return { ok: false, code: 'invalid' };
+  // 서버 열쇠(services/agent_oauth/service) — 사람 연결 판정(canConnect, is_ai 거절)과 섞지 않는다. 모양이 어긋나면 닫는 쪽(FIX-11).
+  const svc = require('./service');
+  const shape = svc.serviceShape(grant);
+  if (shape === 'broken') return { ok: false, code: 'invalid' };
+  if (shape === 'service') {
+    const sc = await svc.canConnectService(grant.user_id, grant.business_id);
+    if (!sc.ok) {
+      await revokeGrant(grant, 'membership_lost');
+      return { ok: false, code: sc.code };
+    }
+    grant.update({ last_used_at: new Date() }).catch(() => {});
+    return {
+      ok: true,
+      principal: {
+        userId: grant.user_id, businessId: grant.business_id, platformRole: null,
+        grantId: grant.id, clientId: grant.client_id, provider: svc.SERVICE_PROVIDER, service: true,
+        // scope 는 상수와 grant 의 교집합 — 행이 넓게 적혀 있어도 tasks:write 밖으로 나가지 않는다
+        scopes: (grant.scopes || []).filter((x) => svc.SERVICE_SCOPES.includes(x)), role: 'ai', exp: p.exp,
+      },
+    };
+  }
   // ★ 기본 워크스페이스를 떠나면 함께 허용한 워크스페이스가 살아 있어도 연결 전체를 닫는다(설계 §1-1, Fable 8) —
   //   기본을 다른 것으로 올리면 토큰 bid·메일 동의·형제 정리가 전부 갈라진다. 다시 연결하면 된다.
   const can = await canConnect(grant.user_id, grant.business_id);

@@ -95,8 +95,9 @@ async function resolveAssigneeName(businessId, name) {
     include: [{ model: User, as: 'user', attributes: ['id', 'name'] }],
   });
   const pool = new Map();
+  const sysAi = await require('./agent_oauth/service').systemAiUserIds(businessId);   // 서버 AI(상황판 연결 계정)는 후보 아님(Fable FIX-4)
   for (const m of bms) {
-    if (!m.user_id) continue;
+    if (!m.user_id || sysAi.has(Number(m.user_id))) continue;
     pool.set(m.user_id, { user_id: m.user_id, role: m.role || null, accountName: m.user?.name || null, isExternal: false, isAi: m.role === 'ai' });
   }
   const nameMap = await getMemberNameMap(businessId, [...pool.keys()]);

@@ -40,7 +40,7 @@ function audit(p, tool, args, result) {
     targetId: result?.target_id || p.businessId,
     newValue: {
       // 앱 안 Cue 는 로그인 세션이 근거다(OAuth 동의 없음) — «AI 가 한 일» 필터는 외부·Cue 를 같이 본다
-      acting_for: { instructed_by: p.userId, permission_basis: p.provider === 'cue' ? 'session' : 'oauth_grant', provider: p.provider, client_id: p.clientId, grant_id: p.grantId },
+      acting_for: { instructed_by: p.userId, permission_basis: p.provider === 'cue' ? 'session' : (p.service ? 'service_key' : 'oauth_grant'), provider: p.provider, client_id: p.clientId, grant_id: p.grantId },
       args: maskArgs(args),
       result: { ok: result?.ok !== false, code: result?.code || null, replayed: !!result?.replayed },
     },
@@ -88,6 +88,10 @@ async function runTool(p0, name, rawArgs, opts = {}) {
   const quiet = !!opts.quietRead && p && p.provider === 'cue' && !!tool && !tool.write;
   const requestId = crypto.randomBytes(6).toString('hex');
   if (!tool) return envelope(err('NOT_FOUND', 'unknown_tool'));
+  // 서버 열쇠(상황판) — 허용 도구 두 개 밖은 «없는 도구» 와 같은 답(services/agent_oauth/service, Fable FIX-11)
+  const svc = require('../agent_oauth/service');
+  const service = svc.isServicePrincipal(p);
+  if (service && !svc.SERVICE_TOOLS.includes(name)) return envelope(err('NOT_FOUND', 'unknown_tool'));
   let args = rawArgs || {};
   let idemKey = null;
   let lockOnly = false;
@@ -140,11 +144,18 @@ async function runTool(p0, name, rawArgs, opts = {}) {
       throw err('VALIDATION_ERROR', 'invalid_input', { fields: parsed.error.issues.map((i) => ({ path: i.path.join('.'), message: i.message })) });
     }
     args = parsed.data;
+    // 서버 열쇠는 도구마다 받는 칸이 허용목록이다(FIX-3) — 모르는 칸을 조용히 버리지 않고 거절
+    if (service) {
+      const allowed = svc.SERVICE_TOOL_ARGS[name] || [];
+      const extra = Object.keys(args).filter((k) => args[k] !== undefined && !allowed.includes(k));
+      if (extra.length) throw err('VALIDATION_ERROR', 'invalid_input', { fields: extra.map((k) => ({ path: k, message: 'not allowed for the server key' })) });
+    }
 
     if (tool.write) {
       if (!cfg.writeEnabledFor(p)) throw err('PERMISSION_DENIED', 'agent_write_disabled');
       // 앱 안 Cue 의 카드 실행(meter:false)은 한도를 안 본다 — 카드를 낸 턴이 이미 셌고, 한도 끝 턴의 카드가 422 로 막히면 낸 값을 못 쓴다.
-      if (!(p.provider === 'cue' && p.meter === false)) {
+      // 서버 열쇠는 한도·사용 기록 밖(FIX-6) — LLM 비용이 없고 Cue 행동이 아니다. 한도가 차서 닫기가 막히면 확인필요에 닫히지 않는 요청이 남는다.
+      if (!(p.provider === 'cue' && p.meter === false) && !service) {
         const plan = require('../plan');
         const can = await plan.can(p.businessId, 'use_cue', { actions: 1 });
         if (!can.ok) throw err('QUOTA_EXCEEDED', can.reason || 'quota', { limit: can.limit ?? null, current: can.current ?? null });
@@ -222,7 +233,7 @@ async function runTool(p0, name, rawArgs, opts = {}) {
       if (lockOnly) await store.del('agent_idem', idemKey).catch(() => {});
       else await store.update('agent_idem', idemKey, { status: 'done', fp: execFp, result: data, ...target }).catch(() => {});
       // Cue 카드·업무 묶음 실행(p.meter === false, provider cue 한정)은 계량하지 않는다 — 카드를 낸 /help 턴이 1회 계량했다.
-      if (!(p.provider === 'cue' && p.meter === false)) {
+      if (!(p.provider === 'cue' && p.meter === false) && !service) {
         const { recordUsage } = require('../cue_orchestrator');
         recordUsage(p.businessId, 'agent_tool', 'gpt-4.1-nano', 0, 0).catch((e) => console.warn('[agent usage]', e.message));
       }

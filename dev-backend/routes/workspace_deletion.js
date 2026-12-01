@@ -100,6 +100,7 @@ deleteRouter.post('/:id/delete', authenticateToken, async (req, res, next) => {
       if (locked.cue_user_id) {
         await User.update({ status: 'deleted' }, { where: { id: locked.cue_user_id, is_ai: true }, transaction: t });
       }
+      await require('../services/agent_oauth/service').closeOnWorkspaceDelete(locked.id, t);   // 서버 AI·서버 열쇠도 같이
       // 정본을 먼저 비운다 — 안 비우면 창이 실어 보내는 X-Workspace-Id 가 정본과 같아 requestScope 가 통과시킨다(설계 ④).
       //   다음 /me 가 pickActiveBusinessId 로 남은 워크스페이스(없으면 null)를 고른다.
       landedUserIds = (await User.findAll({ where: { active_business_id: biz.id }, attributes: ['id'], transaction: t, raw: true })).map((u) => u.id);
@@ -195,4 +196,4 @@ restoreRouter.post('/me/deleted-workspaces/:workspaceId/restore', authenticateTo
   } catch (err) { next(err); }
 });
 
-module.exports = { deleteRouter, restoreRouter, GRACE_DAYS };
+module.exports = { deleteRouter, restoreRouter, GRACE_DAYS, loadOwnedBusiness, OAUTH_SENTINEL_PREFIX };

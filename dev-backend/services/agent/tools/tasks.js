@@ -311,6 +311,7 @@ async function checkNewTaskReviewers(p, a) {
 
 /** create_task 미리보기 — 컨펌자가 있을 때만 MEDIUM(riskOf). 없는 태그는 카드 전에 거절한다(실행에서야 막히면 카드가 거짓말이 된다). */
 async function previewCreateTask(p, a) {
+  if (p && p.service) return null;   // 서버 열쇠 — 허용 칸에 컨펌자·참조·파일이 없어 늘 LOW(execute 허용목록)
   assertMarkdownInput(a, ['description']);
   if ((a.tag_names || []).length) await resolveTagNames(p, a.tag_names);
   if ((a.output_names || []).length) await assertOutputNames(p, a.output_names);
@@ -346,6 +347,7 @@ async function previewCreateTask(p, a) {
 }
 
 async function createTask(p, a, actor) {
+  if (p && p.service) return require('./board').createTask(p, a, actor);   // 서버 열쇠(상황판) — 좁은 길(docs/BOARD_SERVICE_KEY_DESIGN.md)
   assertMarkdownInput(a, ['description']);
   if (!validDate(a.due_date) || !validDate(a.start_date)) throw err('VALIDATION_ERROR', 'invalid_date', { fields: { due_date: a.due_date, start_date: a.start_date } });
   if (a.start_date && a.due_date && a.start_date > a.due_date) throw err('VALIDATION_ERROR', 'start_after_due');
@@ -584,6 +586,7 @@ async function completeTask(p, a, actor) {
 
 // ── cancel_task (MEDIUM — #463, Fable 설계 2026-10-29) — 삭제가 아니라 «취소» 상태 전이. 화면 드롭다운·되돌리기와 같은 권한(canChangeStatus).
 async function previewCancel(p, a) {
+  if (p && p.service) return require('./board').previewCancel(p, a);
   await assertMenu(p, 'qtask', 'read');
   const t = await loadTask(p, a.task_id, await scopeOf(p));
   const taskActions = require('../../actions/task_actions');
@@ -615,6 +618,7 @@ async function previewCancel(p, a) {
 }
 
 async function cancelTask(p, a, actor) {
+  if (p && p.service) return require('./board').cancelTask(p, a, actor);
   await assertMenu(p, 'qtask', 'write');
   const t = await loadTask(p, a.task_id, await scopeOf(p));
   const taskActions = require('../../actions/task_actions');
@@ -913,6 +917,7 @@ async function loadTaskForSource(p, taskId) {
 }
 
 module.exports = {
+  _board: { assertMarkdownInput, validDate },   // tools/board.js 가 같은 입력 검사를 쓴다
   loadTaskForSource,
   dateOnly, getContext, searchTasks, getTask, createTask, getTaskNotes, addTaskNote, validDate,
   previewReschedule, rescheduleTask, previewComplete, completeTask, previewCancel, cancelTask,

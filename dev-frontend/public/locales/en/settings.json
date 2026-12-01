@@ -1375,5 +1375,32 @@
     "ask": "Ask every time",
     "app": "Open in desktop app",
     "browser": "Open in browser"
+  },
+  "serviceKey": {
+    "title": "Server connection key (status board)",
+    "desc": "Lets your work server's status board post its questions and to-dos as PlanQ requests, and close them when they are done on the board. It acts as the \"Server AI\" account and can only create requests and close the requests it created.",
+    "none": "No key issued.",
+    "active": "Key in use · issued {{date}}",
+    "lastUsed": "last used {{date}}",
+    "neverUsed": "not used yet",
+    "unusable": "cannot be used now — issue a new key",
+    "issue": "Issue key",
+    "reissue": "Issue a new key",
+    "revoke": "Revoke key",
+    "drawerTitle": "Server connection key",
+    "scopeNote": "This key cannot read, edit or delete tasks, and has no access to billing, client chats or mail. The key is shown only once, right after it is issued.",
+    "reissueNote": "Issuing a new key closes the current one immediately.",
+    "password": "Your password",
+    "showOnce": "Copy this into the status board settings. You will not be able to see it again after closing this panel.",
+    "copy": "Copy",
+    "copied": "Copied",
+    "done": "Close",
+    "cancel": "Cancel",
+    "revokeTitle": "Revoke the key?",
+    "revokeMessage": "The status board will no longer be able to post or close requests in PlanQ. Tasks already posted stay as they are.",
+    "errWrongPassword": "The password is incorrect.",
+    "errOauthOnly": "Accounts that sign in only with Google or Apple have no password, so a key cannot be issued yet.",
+    "errTooMany": "Too many attempts. Please try again later.",
+    "errGeneric": "Could not issue the key. Please try again later."
   }
 }

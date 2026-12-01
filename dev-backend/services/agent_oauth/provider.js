@@ -109,6 +109,7 @@ const provider = {
     const { AgentGrant } = require('../../models');
     const grant = await AgentGrant.findByPk(p.grant_id);
     if (!grant || grant.revoked_at || grant.client_id !== client.client_id) throw new InvalidGrantError('grant not found');
+    if (require('./service').serviceShape(grant) !== 'human') throw new InvalidGrantError('grant not found');
     const can = await grants.canConnect(grant.user_id, grant.business_id);
     if (!can.ok) throw new InvalidGrantError('not allowed');
     const tokens = await grants.issueTokens(grant);
@@ -129,7 +130,11 @@ const provider = {
     if (pre.refresh_token_hash === h && pre.refresh_expires_at && new Date(pre.refresh_expires_at) < new Date()) {
       throw new InvalidGrantError('refresh token expired');
     }
-    const can = await grants.canConnect(pre.user_id, pre.business_id);
+    // 서버 열쇠는 그 판정으로(사람 연결 판정은 is_ai 를 거절한다) · 모양이 어긋나면 거절(FIX-11)
+    const svc = require('./service');
+    const shape = svc.serviceShape(pre);
+    if (shape === 'broken') throw new InvalidGrantError('invalid refresh token');
+    const can = shape === 'service' ? await svc.canConnectService(pre.user_id, pre.business_id) : await grants.canConnect(pre.user_id, pre.business_id);
     if (!can.ok) { await grants.revokeGrant(pre, 'membership_lost'); throw new InvalidGrantError('not allowed'); }
     // 현재 토큰 → 회전 · 직전 토큰 → 유예(5분) 안이면 겹친/재시도 요청으로 보고 같은 새 토큰을 다시 준다(grants.exchangeRefresh).
     //   유예 밖의 직전 토큰은 탈취 의심 — 그 연결 전체를 닫는다(refresh_tokens 의 reuse_detected 와 같은 정책).

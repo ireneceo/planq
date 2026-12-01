@@ -1630,7 +1630,8 @@
   "provenance": {
     "cue": "Cue로 추가됨",
     "agent": "AI 앱에서 만듦",
-    "agentHint": "ChatGPT·Claude 같은 AI 앱으로 만든 업무"
+    "agentHint": "ChatGPT·Claude 같은 AI 앱으로 만든 업무",
+    "boardHint": "작업 서버 상황판에서 올라온 요청"
   },
   "popoutPin": {
     "pin": "항상 위로 고정",

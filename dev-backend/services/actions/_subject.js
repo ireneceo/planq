@@ -28,11 +28,16 @@ async function resolveSubject(actor) {
 
 // 메뉴 쓰기 권한 — 여태 생성 라우트가 이걸 전혀 안 봤다 (qtask/qcalendar/qdocs='none' 인 멤버도 만들 수 있었다).
 //   row 없음 = write (열린 문화 기본값). owner/admin/platform_admin 통과. 고객(Client)은 멤버가 아니라 비적용.
-async function assertMenuWrite(subjectId, businessId, menuKey, platformRole = null) {
+async function assertMenuWrite(subjectId, businessId, menuKey, platformRole = null, actor = null) {
   if (platformRole === 'platform_admin') return { ok: true };
   const levels = await getMemberMenuLevels(businessId, subjectId);
   if (!levels) return { ok: true };   // 멤버가 아님 → 고객 규칙이 따로 판단한다
   if (levels.role === 'owner' || levels.role === 'admin') return { ok: true };
+  // 서버 열쇠(상황판)의 서버 AI — actor.channel 이 서버 열쇠일 때 업무 쓰기만(agent/menu 와 같은 함수, Fable FIX-2)
+  if (levels.role === 'ai' && actor) {
+    const svc = require('../agent_oauth/service');
+    if (await svc.serviceMenuOk({ businessId, userId: subjectId, menu: menuKey, viaService: svc.isServiceChannel(actor) })) return { ok: true };
+  }
   if (levels.menus[menuKey] === 'write') return { ok: true };
   return { ok: false, code: `menu_forbidden:${menuKey}`, http: 403 };
 }

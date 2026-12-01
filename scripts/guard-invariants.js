@@ -1363,6 +1363,21 @@ function checkAgentSurface() {
     const lists = (cs.match(/const CUE_(READ|WRITE)\s*=\s*\[[^\]]*\]/g) || []).join('\n');
     if (/list_workspaces/.test(lists)) bad.push('services/cue_tools.js: Cue 허용 목록에 list_workspaces — 외부 앱 전용(연결이 허용한 목록)');
   }
+  // 서버 열쇠(상황판, 2026-12-01 · docs/BOARD_SERVICE_KEY_DESIGN.md · Fable FIX-11) — 허용 도구는 service.js 한 곳, 이름은 레지스트리에 있어야 하고 늘리면 이 줄을 같이 고친다.
+  const svcFile = path.join(ROOT, 'dev-backend/services/agent_oauth/service.js');
+  if (fs.existsSync(svcFile)) {
+    const sv = read(svcFile);
+    const m = sv.match(/const SERVICE_TOOL_ARGS = Object\.freeze\(\{([\s\S]*?)\n\}\);/);
+    const names = m ? [...m[1].matchAll(/^\s{2}([a-z_]+):/gm)].map((x) => x[1]) : [];
+    const want = ['create_task', 'cancel_task'];
+    if (names.slice().sort().join(',') !== want.slice().sort().join(',')) bad.push(`services/agent_oauth/service.js: 서버 열쇠 허용 도구가 ${JSON.stringify(names)} — 정해진 둘(${want.join(', ')}) 밖은 Fable 설계 뒤에만`);
+    const regSrc = read(reg);
+    for (const n of names) if (!new RegExp(`name:\\s*'${n}'`).test(regSrc)) bad.push(`services/agent_oauth/service.js: 허용 도구 ${n} 가 레지스트리에 없음`);
+    if (!/const SERVICE_SCOPES = Object\.freeze\(\['tasks:write'\]\)/.test(sv)) bad.push('services/agent_oauth/service.js: 서버 열쇠 scope 가 tasks:write 하나가 아님');
+    const exs = fs.existsSync(path.join(dir, 'execute.js')) ? read(path.join(dir, 'execute.js')) : '';
+    if (!/service && !svc\.SERVICE_TOOLS\.includes\(name\)/.test(exs)) bad.push('services/agent/execute.js: 서버 열쇠의 허용 도구 판정이 없음 — 열쇠로 모든 도구를 부른다');
+    if (!/svc\.SERVICE_TOOL_ARGS\[name\]/.test(exs)) bad.push('services/agent/execute.js: 서버 열쇠의 칸 허용목록 판정이 없음');
+  }
   report('agentsurface', `AI 에이전트 표면 불변식 (파일 ${files.length})`, bad.length === 0, bad);
 }
 

@@ -11,6 +11,7 @@ import DepartedMembersSection from '../../components/Members/DepartedMembersSect
 import StorageSettings from './StorageSettings';
 import ApiTokenSection from './ApiTokenSection';
 import AiAgentPolicySection from './AiAgentPolicySection';
+import ServiceKeySection from './ServiceKeySection';
 import CueAnalysisPolicySection from './CueAnalysisPolicySection';
 import PlanSettings from './PlanSettings';
 import PermissionsSettings from './PermissionsSettings';
@@ -1455,6 +1456,8 @@ export default function WorkspaceSettingsPage() {
           <StorageSettings businessId={businessId} />
           {/* AI 앱(ChatGPT·Claude) 메일 읽기 스위치 — owner/admin(설계 docs/AI_AGENT_M3_DESIGN.md §11) */}
           {(isAdmin || user?.business_role === 'admin') && <AiAgentPolicySection businessId={businessId} />}
+          {/* 서버 연결 열쇠(상황판) — 대표만(서버 GET 403 이면 안 그려진다 · docs/BOARD_SERVICE_KEY_DESIGN.md) */}
+          <ServiceKeySection businessId={businessId} />
           <ApiTokenSection businessId={businessId} />
         </>
       )}

@@ -69,6 +69,8 @@ router.post('/oauth/consent', authenticateToken, consentLimit, async (req, res, 
     const row = await store.get('agent_authreq', String(request_id || ''));
     if (!row) return errorResponse(res, 'request_expired', 404);
     const p = row.payload || {};
+    // 서버 열쇠 클라이언트는 동의 흐름에 쓰지 않는다(redirect 가 없어 오지 않지만 명시로 닫는다 — Fable FIX-11)
+    if (p.client_id === require('../services/agent_oauth/service').SERVICE_CLIENT_ID) return errorResponse(res, 'request_expired', 404);
     // 요청은 한 번만 쓴다 — 동의·거절 어느 쪽이든 끝나면 지운다(같은 요청으로 코드를 두 번 받지 못하게).
     if ((await store.consume('agent_authreq', String(request_id))) !== 1) return errorResponse(res, 'request_expired', 404);
 

@@ -13,6 +13,12 @@ async function assertMenu(p, menu, level = 'read') {
   const lv = await getMemberMenuLevels(p.businessId, p.userId);
   if (!lv) throw err('PERMISSION_DENIED', 'members_only');
   if (lv.role === 'owner' || lv.role === 'admin') return;
+  // 서버 열쇠(상황판)의 서버 AI — 업무 쓰기만(services/agent_oauth/service.serviceMenuOk 한 곳)
+  if (lv.role === 'ai') {
+    const svc = require('../agent_oauth/service');
+    if (await svc.serviceMenuOk({ businessId: p.businessId, userId: p.userId, menu, viaService: svc.isServicePrincipal(p) })) return;
+    throw err('PERMISSION_DENIED', `menu_hidden:${menu}`);
+  }
   const v = lv.menus[menu];   // 전 키를 돌려준다 — 기본값 판정은 menu_permission 한 곳
   if (v === 'none') throw err('PERMISSION_DENIED', `menu_hidden:${menu}`);
   if (level === 'write' && v !== 'write') throw err('PERMISSION_DENIED', `menu_read_only:${menu}`);
