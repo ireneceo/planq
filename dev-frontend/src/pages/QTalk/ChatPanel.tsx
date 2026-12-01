@@ -31,6 +31,7 @@ import FilePicker, { type FilePickerResult } from '../../components/Common/FileP
 import SendNameCardModal from '../../components/NameCard/SendNameCardModal';
 import SendProfileCardModal from './SendProfileCardModal';
 import ProfileCardBubble from './ProfileCardBubble';
+import InvoiceRefBubble from './InvoiceRefBubble';
 import { getProfileCardRoom, type ProfileCardRoom } from '../../services/profileCards';
 import ChatAddEntity, { type ChatAddKind } from './ChatAddEntity';
 import OverflowMenu, { type OverflowItem } from '../../components/Common/OverflowMenu';
@@ -2131,6 +2132,8 @@ const ChatPanel: React.FC<Props> = ({
               ) : (m.card?.card_type === 'client_profile' || m.card?.card_type === 'member_profile') && businessId ? (
                 <ProfileCardBubble businessId={Number(businessId)} kind={m.card.card_type === 'client_profile' ? 'client' : 'member'}
                   targetId={Number(m.card.card_type === 'client_profile' ? (m.card as import('./types').ProfileCardMeta).client_id : (m.card as import('./types').ProfileCardMeta).user_id)} />
+              ) : m.card?.card_type === 'invoice_ref' && businessId ? (
+                <InvoiceRefBubble businessId={Number(businessId)} invoiceId={Number((m.card as import('./types').InvoiceRefCardMeta).invoice_id)} />
               ) : m.card?.card_type === 'name_card' ? (
                 (() => {
                   const nc = m.card as import('./types').NameCardMeta;

@@ -500,6 +500,13 @@
       "noPermissionMember": "Member info you don't have access to",
       "notAvailable": "Not available now (deleted, archived or left)",
       "loadFailed": "Couldn't load the info"
+    },
+    "invoiceRef": {
+      "krw": "₩{{amount}}",
+      "noPermission": "Invoice — you don’t have access",
+      "notAvailable": "Invoice no longer available (deleted)",
+      "loadFailed": "Couldn’t load the invoice",
+      "label": "Invoice · team share"
     }
   },
   "page": {

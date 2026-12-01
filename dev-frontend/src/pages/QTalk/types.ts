@@ -119,6 +119,14 @@ export interface ProfileCardMeta {
   note?: null;
 }
 
+/** 팀 방 청구서 참고 카드(routes/invoice_chat.js) — id 만. 번호·금액은 볼 때 서버가 보는 사람 권한으로 준다 */
+export interface InvoiceRefCardMeta {
+  card_type: 'invoice_ref';
+  invoice_id: number;
+  title?: undefined;
+  note?: null;
+}
+
 export interface InvoiceCardMeta {
   card_type: 'invoice';
   invoice_id: number;
@@ -166,7 +174,7 @@ export interface MockMessage {
     file_id?: number | null; drive_editable?: boolean }[];
   // #138 — 이모지 리액션 (백엔드가 메시지에 동봉)
   reactions?: { id: number; user_id: number; emoji: string }[];
-  card?: PostCardMeta | SignatureCardMeta | InvoiceCardMeta | TaskCardMeta | FileCardMeta | KbDocCardMeta | CalendarEventCardMeta | NameCardMeta | ProfileCardMeta | null;
+  card?: PostCardMeta | SignatureCardMeta | InvoiceCardMeta | TaskCardMeta | FileCardMeta | KbDocCardMeta | CalendarEventCardMeta | NameCardMeta | ProfileCardMeta | InvoiceRefCardMeta | null;
   translations?: Partial<Record<'ko'|'en'|'ja'|'zh'|'es', string>> | null;
   detected_language?: 'ko'|'en'|'ja'|'zh'|'es' | null;
   // 사이클 N+15-C — 읽음 표시. read_by_count = 본인 제외 참여자 중 읽은 수.

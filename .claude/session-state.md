@@ -17,21 +17,15 @@
 - 운영: 다음 배포 때(운영 app_windows_url 값은 안 읽음 — .exe 가 들어 있었다면 배포 뒤 버튼이 사라짐 = 의도).
 - 다음 할 일: 파트너 센터 값 → Codemagic desktop-win-store 빌드 → 패키지 플라이트 실기기 → 제출 → 통과 뒤 app_windows_url = Store 주소.
 
-### 나중에 — 일시정지로 멈춤: 청구서 채팅방 공유 · 상세 버튼 정리 (방 7cba867e · 2026-12-01 · Irene «권고대로 진행» 받음)
-- 다시 시작하면: 아래 Fable 권고 ①~⑦ 그대로 구현. 지금 코드 변경 0(커밋 없음 · 작업 트리 깨끗).
-- 이어갈 지점(조사 끝, 구현 시작 직전):
-  1) services/invoiceDelivery.queueDelivery 에 `notifyPayer: shouldNotifyPayer = true` 인자 + `if (audience === 'customer' && shouldNotifyPayer)` (되돌려 둠 — 패치 사본 $CLAUDE_JOB_DIR/tmp/invoiceDelivery-notifyPayer.patch)
-  2) 새 라우트 파일 routes/invoice_chat.js 를 server.js `/api/businesses` 에 profile_cards 옆(businesses.js 보다 앞) 마운트 — invoices.js 는 god-file 이라 키우지 않음:
-     GET /:biz/invoices/:id/chat-target(qbill read·직원: chatTargetFor 방 + 이미 카드 있나) · POST /:biz/invoices/:id/chat-post {force}(qbill write·draft/canceled 거절·같은 방에 카드 있으면 409 already_posted·카드가 어디에도 없었을 때만 결제자 알림·share_token 보장·costGuard.perUserDaily)
-     GET /:biz/invoice-team-rooms(conversationListWhere ∩ profileCard.roomRejectReason null) · POST /:biz/invoices/:id/team-share {conversation_id}(직원 + qbill read + roomRejectReason + canAccessConversation · 카드 meta {card_type:'invoice_ref', invoice_id} 만, 본문 «[청구서]») · GET /:biz/invoice-ref-cards/:id(보는 사람 qbill read 면 번호·제목·금액·상태, 아니면 no_permission — Fable «금액 보임» 지적을 더 안전하게: 권한 없는 멤버는 금액 자체를 못 봄)
-  3) utils/messageVisibility STAFF_ONLY_CARD_TYPES 에 'invoice_ref' · cardResolver 에 invoice_ref → not_available
-  4) 화면: QTalk InvoiceRefBubble(ProfileCardBubble 본, 누르면 /bills?tab=invoices&invoice=id 새 탭) + QTalkPage 카드 매핑 + types.ts · InvoiceDetailDrawer 액션 줄 = 주 버튼 + OverflowMenu(triggerLabel «보내기») + 편집 + OverflowMenu ⋯ · 초안 발송 창에 메일·채팅 선택(현재 :394 send_chat:false 고정) · 팀 방 고르기 창 · «채팅방 가기» 버튼 빼고 채팅 발송 칩 누르면 그 방(chat_delivery.conversation_id) · i18n ko/en
-  5) 확인할 위험: 편집·재발행 뒤 옛 카드 금액(meta.total 스냅샷) · 취소 시 카드 상태(routes/invoices.js /status 2500 줄 updateInvoiceChatCards) · 정기청구 자동 채팅 발송 새로 안 생기게
-  6) 검증: 실HTTP(고객 방 올리기·409·팀 공유·고객 있는 방 거절·권한 없는 멤버 no_permission·고객 화면에 invoice_ref 안 보임) · 크롬 3폭 · build · guard · Fable 완료 검증 1회
-- (이전 질문 원문) 청구서 채팅방 공유 · 상세 버튼 정리 (방 7cba867e · 2026-12-01 · [Opus] 조사 · Fable 설계 권고)
-- 사실: 고객 채팅방 카드 발송은 서버에 이미 있음(services/invoiceDelivery deliverChat — 발송 칩·이력·결제자 알림·결제 시 카드 상태 갱신). 화면에서는 «새 청구서 만들기» 창 체크박스에서만 됨. 상세 «발송»(초안)은 메일만 고정(InvoiceDetailDrawer.tsx:394), «재발송»도 메일만, «채팅방 가기»는 이동만. → 발행 뒤에는 채팅에 넣을 길 없음 · 팀 방 공유 길도 없음. 상세 버튼은 상태에 따라 최대 11개.
-- Fable 권고: ① 상세 버튼을 «주 버튼(발송/결제 완료) · 보내기▾ · 편집 · ⋯» 4개로 ② 보내기▾ = 고객 채팅방에 올리기(추적 발송, 결제자 알림은 첫 회만, 이미 있으면 다시 올릴지 확인) · 메일 다시 보내기 · 결제 독촉 · 링크 복사 · 팀 채팅방에 공유 · 나에게 미리보기 ③ ⋯ = 복사·PDF·결제 취소·취소·삭제 ④ 초안 «발송»은 새 청구서 창과 같은 메일·채팅 선택 ⑤ 팀 방 공유 = 가벼운 참고 카드(고객 있는 방은 서버가 거절, 재무 읽기 권한자, 초안도 가능, 발송 기록·알림 제외, 결제 시 카드 상태는 갱신) ⑥ «채팅방 가기» 없애고 «채팅 발송됨» 칩을 누르면 그 방으로 ⑦ 채팅 «+» → 청구서 보내기는 나중.
-- 답이 오면: 구현(서버 재게시 문·팀 방 공유 문 + 상세 화면) → 실HTTP·크롬 3폭 → Fable 완료 검증 1회(외부 발송·권한). 확인할 위험: 편집·재발행 뒤 옛 카드 금액 · 취소 청구서 카드 «취소됨» · 정기청구 자동 채팅 발송 새로 생기지 않게.
+### ✅ 청구서 채팅방 공유 · 상세 버튼 정리 (방 7cba867e · 2026-12-02 · [Opus] 구현 · Fable 설계 권고 + 완료 검증 1차 FAIL → 2차 FAIL → 3차 PASS)
+- Irene «청구서 … 채팅방에 넣을 수가 없네 … 버튼이 너무 많긴 한데» → Fable 권고 → Irene «권고대로».
+- 서버: 새 `routes/invoice_chat.js`(server.js `/api/businesses`, profile_cards 다음) — chat-target · chat-post(고객 방 다시 올리기 = invoiceDelivery 추적 발송, 청구서 행 FOR UPDATE 로 «queued» 를 먼저 커밋 → 동시 두 번 = 200+409, 결제자 알림은 «살아 있는 카드 0 ∧ 나가는 중 아님 ∧ 결제 전» — 옛 failed 기록은 막지 않음) · invoice-team-rooms · team-share(card_type invoice_ref·invoice_id 만, 본문 «[청구서]», 고객·게스트 방 거절 = profileCard.roomRejectReason) · invoice-ref-cards(보는 사람 qbill 읽기면 번호·금액, 아니면 no_permission). `invoiceDelivery` queueDelivery notifyPayer 인자 · deliverChat 카드 status/paid_at 을 지금 값으로(옛 sent 고정 → 결제 끝난 건이 «결제 요청» 으로 보였다) · messageVisibility STAFF_ONLY_CARD_TYPES + invoice_ref · cardResolver invoice_ref.
+- 화면: `InvoiceIssuerActions`(주 버튼·보내기▾·편집·⋯, 최대 11개 → 4칸) · `InvoiceTeamShareModal`(공용 ConversationPicker) · `services/invoiceChat.ts` · QTalk `InvoiceRefBubble` · 드로어 채팅 발송 칩 누르면 그 방(«채팅방 가기» 버튼 없앰) · 초안 발송 = 메일·채팅 선택(확인 창 두 버튼). 드로어 1979→1878줄.
+- 규칙: qbill.md — 다시 보내는 문(재발송·독촉·고객 방 다시 올리기)은 qbill 쓰기면 된다.
+- 실측: 실HTTP 28/28 + 동시·결제 완료 11/11 + 첫 알림 재현 8/9(1건은 분당 한도 429) · 브라우저 3폭 30/30 · 초안 화면 3/4(남은 1 = 메일 없는 고객이라 «채팅으로만» 창, 정상 · 메일+채팅 두 버튼 분기는 화면 미측정) · build EXIT 0 · guard 88/89 · godfile 통과
+- 확인용: ws6 청구서 8967(발송·카드 있음) · 18631(초안) · 팀 방 3661 «[확인용] 긴 글 메뉴 위치» 참고 카드.
+- 발견(범위 밖 기존 결함, 다음 할 일): ① `bill_events.event_type` ENUM 에 'delivered' 없음 → invoiceDelivery 발송 이력이 옛날부터 안 남음(운영 스키마 변경 필요) ② 청구서 상세 첨부 칸(InvoiceAttachmentsField)이 3~8번 겹쳐 그려짐 — 옛 드로어로 빌드해도 4번, 같은 key(8967) 옛 DOM 이 안 지워짐(원인 미확정).
+- 운영 반영: 다음 배포 때 (스키마·.env 변경 없음)
 
 ### ⏸ 답 기다림 — 기밀 등급을 «팀 밖 어디에도 안 나감» 으로 더 좁힐까 (방 cae322cb · 2026-12-01 · [Opus] · Fable 완료 검증 1차 FAIL → 2차 PASS)
 - 한 일(✅): Irene «q info 보안등급 입력할 때부터 · 기밀이면 폐쇄적인지 · 등록/수정/상세 다른 곳» →

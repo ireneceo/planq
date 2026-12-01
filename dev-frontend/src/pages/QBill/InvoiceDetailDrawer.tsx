@@ -31,6 +31,7 @@ import InvoiceDatesSection from './InvoiceDatesSection';
 import CardPayLinkSection, { cardPayLinkVisible } from './CardPayLinkSection';
 import PayerCodeEditor from './PayerCodeEditor';
 import InvoiceAttachmentsField from '../../components/QBill/InvoiceAttachmentsField';
+import InvoiceIssuerActions from './InvoiceIssuerActions';
 import { useTimeFormat } from '../../hooks/useTimeFormat';
 import { isEnterAction } from '../../utils/imeKey';
 
@@ -50,10 +51,6 @@ interface Props {
   onEdit?: (invoiceId: number) => void;
 }
 
-
-function daysSinceIso(iso: string): number {
-  return Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 86400000));
-}
 
 // Q Bill 타임라인 이벤트 → i18n 키·기본문구·점 색상. 색상은 COLOR_GUIDE 토큰만 사용.
 function billEventMeta(type: ApiBillEvent['event_type'], detail: Record<string, unknown> | null): { key: string; fallback: string; color: string } {
@@ -385,13 +382,12 @@ export default function InvoiceDetailDrawer({ invoice: initialInvoice, onClose, 
   //   권한은 재무 액션 정책대로 owner 만 (서버도 assertInvoiceMutationOwner 로 강제).
   //   (sendBusy 훅 선언은 위 useState 블록 — early return 위 — 에 있다)
   // 수신처가 없으면 보낼 곳이 없다 — 버튼을 비활성화하고 이유를 붙인다.
-  const canSendTo = !!(invoice.client_id || invoice.recipient_email);
-  const doSendInvoice = async () => {
+  // 받을 곳(메일·채팅)은 InvoiceIssuerActions 가 확인 창에서 고르게 한다 — 채팅방이 있으면 «메일·채팅 모두 / 메일만».
+  const doSendInvoice = async (opts: { send_email: boolean; send_chat: boolean }) => {
     if (sendBusy) return;
     setSendBusy(true); setRemindNote(null);
     try {
-      // 채팅으로는 보내지 않는다 — 대화방이 없으면 «채팅 · 실패» 만 남고, 있으면 고객은 «확인 필요» 로 안다(2026-10-23)
-      await sendInvoice(invoice.business_id, invoice.id, { send_email: true, send_chat: false });
+      await sendInvoice(invoice.business_id, invoice.id, opts);
       await refresh();
       onChanged?.();
     }
@@ -399,18 +395,6 @@ export default function InvoiceDetailDrawer({ invoice: initialInvoice, onClose, 
     //   catch 가 없으면 다른 탭이 먼저 발송했을 때 스피너만 풀리고 draft 인 채로 침묵한다.
     catch (e) { financeErr(e); }
     finally { setSendBusy(false); }
-  };
-  const handleSendInvoice = () => {
-    setConfirm({
-      open: true,
-      title: t('detail.confirm.sendTitle', { defaultValue: '청구서 발송' }) as string,
-      // 외부 발송 확인은 보낼 주소를 적는다(CLAUDE.md «외부 발송은 확인을 받는다») — 주소가 없으면 메일이 안 나간다는 것을 미리 말한다.
-      //   예전엔 «고객에게 보냅니다» 뿐이라, 메일 없는 고객(계정만 연결)에게 누르면 메일이 조용히 실패로 남았다(2026-11-03 실측).
-      message: (sendEmail
-        ? t('detail.confirm.sendMsgTo', { email: sendEmail, defaultValue: '{{email}} 로 청구서 메일을 보냅니다. 보낸 뒤에는 되돌릴 수 없습니다. 계속할까요?' })
-        : t('detail.confirm.sendMsgNoEmail', { defaultValue: '이 고객은 이메일 주소가 없어 메일은 나가지 않습니다. 계속할까요?' })) as string,
-      onConfirm: () => { setConfirm(null); doSendInvoice(); },
-    });
   };
 
   const doMarkInvoicePaid = async () => {
@@ -550,132 +534,42 @@ export default function InvoiceDetailDrawer({ invoice: initialInvoice, onClose, 
             버튼 단위로 조건을 달면 다음에 추가되는 버튼이 또 새 나간다.
             고객(recipient)에게는 이 블록을 통째로 그리지 않고 아래 수신자 액션바를 대신 그린다. */}
         {caps.showIssuerActions && (<>
-        <ActionRow>
-          {(invoice.status === 'draft' || invoice.status === 'canceled') && onEdit && (
-            <ActionBtn onClick={() => { const id = invoice.id; onClose(); onEdit(id); }}>
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
-              {invoice.status === 'canceled'
-                ? t('detail.header.actions.editReissue', { defaultValue: '편집·재발행' }) as string
-                : t('detail.header.actions.edit', { defaultValue: '편집' }) as string}
-            </ActionBtn>
-          )}
-          {/* 복사 — 문서·업무와 **같은 계약**(내용만, 이력은 두고 온다)·같은 아이콘.
-              발행된 청구서도 복사할 수 있다: 다음 달 같은 내용으로 다시 청구하는 것이 흔한 일이다. */}
-          <ActionBtn
-            data-testid="invoice-duplicate"
-            onClick={handleDuplicate}
-            disabled={dupBusy}
-            title={t('detail.header.actions.duplicateHint', { defaultValue: '같은 내용으로 새 청구서 만들기 (번호는 새로 매겨지고 발행·결제·증빙 이력은 복사되지 않습니다)' }) as string}
-          >
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
-            {dupBusy
-              ? t('detail.header.actions.duplicating', { defaultValue: '복사 중…' }) as string
-              : t('detail.header.actions.duplicate', { defaultValue: '복사' }) as string}
-          </ActionBtn>
-          {/* 발송 — draft 를 고객에게 보낸다. 편집을 거치지 않고 여기서 바로. */}
-          {isOwner && invoice.status === 'draft' && (
-            <ActionBtn
-              onClick={handleSendInvoice}
-              disabled={sendBusy || !canSendTo}
-              $primary
-              title={canSendTo
-                ? t('detail.send.hint', { defaultValue: '고객에게 청구서를 발송합니다' }) as string
-                : t('detail.send.noRecipient', { defaultValue: '받는 사람이 없어 발송할 수 없습니다' }) as string}
-            >
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
-              {sendBusy
-                ? t('detail.send.sending', { defaultValue: '보내는 중…' }) as string
-                : t('detail.send.action', { defaultValue: '발송' }) as string}
-            </ActionBtn>
-          )}
-          {isOwner && invoice.status === 'draft' && (
-            <ActionBtn onClick={handleSendPreview} disabled={previewBusy} title={t('detail.preview.hint', { defaultValue: '고객에게 보내기 전 내 이메일로 미리보기 발송' }) as string}>
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg>
-              {previewBusy
-                ? t('detail.preview.busy', { defaultValue: '보내는 중…' }) as string
-                : t('detail.preview.btn', { defaultValue: '나에게 미리보기' }) as string}
-            </ActionBtn>
-          )}
-          {(invoice.status === 'draft' || invoice.status === 'canceled') && (
-            <ActionBtn onClick={handleDelete} style={{ color: '#DC2626', borderColor: '#FECACA' }}>
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>
-              {t('detail.header.actions.delete', { defaultValue: '삭제' }) as string}
-            </ActionBtn>
-          )}
-          <ActionBtn onClick={copyShareLink} disabled={!shareUrl}>
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.72"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.72-1.72"/></svg>
-            {copiedMemo ? t('detail.header.actions.linkCopied') : t('detail.header.actions.copyLink')}
-          </ActionBtn>
-          <ActionBtn onClick={onDownloadPdf} disabled={pdfBusy}>
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><polyline points="9 15 12 12 15 15"/></svg>
-            {pdfBusy ? t('detail.header.actions.pdfBusy', { defaultValue: 'PDF 생성 중…' }) : t('detail.header.actions.downloadPdf', 'PDF 다운로드')}
-          </ActionBtn>
-          {chatConvId && (
-            <ActionBtn onClick={() => { onClose(); navigate(`/talk/${chatConvId}`); }} title={t('detail.header.actions.goChatHint', '이 청구서가 공유된 채팅방으로') as string}>
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
-              {t('detail.header.actions.goChat', '채팅방 가기')}
-            </ActionBtn>
-          )}
-          {isOwner && !isSplit && (invoice.status === 'sent' || invoice.status === 'partially_paid' || invoice.status === 'overdue') && (
-            <ActionBtn
-              onClick={handleMarkInvoicePaid}
-              disabled={busy}
-              $primary
-              title={t('detail.markPaid.hint', { defaultValue: '입금 확인 후 결제 완료로 표시' }) as string}
-            >
-              <CheckIcon size={13} style={{ verticalAlign: '-1px' }} />
-              {t('detail.markPaid.action', { defaultValue: '결제 완료' })}
-            </ActionBtn>
-          )}
-          {/* 단일 invoice 결제 취소 — 실수로 결제 확인한 것 되돌림 (paid → sent + payment 회수) */}
-          {isOwner && !isSplit && invoice.status === 'paid' && (
-            <ActionBtn
-              onClick={handleUnmarkInvoicePaid}
-              disabled={busy}
-              title={t('detail.unmarkPaid.hint', { defaultValue: '결제 완료를 취소하고 미결제로 되돌립니다' }) as string}
-            >
-              {t('detail.unmarkPaid.action', { defaultValue: '결제 취소' })}
-            </ActionBtn>
-          )}
-          {invoice.status !== 'draft' && invoice.status !== 'canceled' && (invoice.client_id || invoice.recipient_email) && (
-            <ActionBtn
-              onClick={handleResend}
-              disabled={resendBusy}
-              title={invoice.meta?.last_resent_at
-                ? t('detail.resend.lastSent', { days: daysSinceIso(invoice.meta.last_resent_at), defaultValue: '최근 재발송함' }) as string
-                : t('detail.resend.hint', { defaultValue: '원본 청구서 메일(PDF 포함)을 고객에게 다시 보냅니다 — 독촉 아님' }) as string}
-            >
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 3v5h5"/><path d="M3.05 13A9 9 0 1 0 6 5.3L3 8"/></svg>
-              {resendBusy ? t('detail.resend.sending', { defaultValue: '보내는 중…' }) : t('detail.resend.action', { defaultValue: '재발송' })}
-            </ActionBtn>
-          )}
-          {(invoice.status === 'sent' || invoice.status === 'partially_paid' || invoice.status === 'overdue') && invoice.client_id && (
-            <ActionBtn
-              onClick={handleSendReminder}
-              disabled={remindBusy}
-              title={invoice.meta?.last_reminder_at
-                ? t('detail.reminder.lastSent', { days: daysSinceIso(invoice.meta.last_reminder_at), defaultValue: '최근 발송함' }) as string
-                : t('detail.reminder.hint', { defaultValue: '고객에게 결제 안내 메일을 보냅니다' }) as string}
-            >
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
-              {remindBusy ? t('detail.reminder.sending', { defaultValue: '보내는 중…' }) : t('detail.reminder.action', { defaultValue: '결제 독촉 보내기' })}
-            </ActionBtn>
-          )}
-          {invoice.status !== 'canceled' && (
-            <ActionBtn onClick={handleCancelInvoice} disabled={busy}>
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
-              {t('detail.header.actions.cancel')}
-            </ActionBtn>
-          )}
-        </ActionRow>
+        <InvoiceIssuerActions
+          invoice={invoice}
+          isOwner={isOwner}
+          isSplit={isSplit}
+          sendEmail={sendEmail || null}
+          shareUrl={shareUrl}
+          linkCopied={copiedMemo}
+          busy={{ send: sendBusy, preview: previewBusy, resend: resendBusy, remind: remindBusy, pdf: pdfBusy, dup: dupBusy, status: busy }}
+          onEdit={onEdit ? () => { const id = invoice.id; onClose(); onEdit(id); } : undefined}
+          onDuplicate={handleDuplicate}
+          onSend={(opts) => { void doSendInvoice(opts); }}
+          onPreview={handleSendPreview}
+          onDelete={handleDelete}
+          onCopyLink={copyShareLink}
+          onDownloadPdf={onDownloadPdf}
+          onMarkPaid={handleMarkInvoicePaid}
+          onUnmarkPaid={handleUnmarkInvoicePaid}
+          onResend={handleResend}
+          onRemind={handleSendReminder}
+          onCancel={handleCancelInvoice}
+        />
         {/* 발송 진행 — 서버가 백그라운드로 보내며 갱신하고 socket 으로 밀어준다.
             누르자마자 응답이 오므로(51ms 실측), 진행 상황은 여기서 봐야 한다. */}
         {(invoice.meta?.email_delivery || invoice.meta?.chat_delivery) && (
           <DeliveryRow>
             {invoice.meta?.chat_delivery && (
-              <DeliveryChip $tone={deliveryTone(invoice.meta.chat_delivery.status)}>
+              // 채팅으로 나갔으면 칩을 누르면 그 방으로(옛 «채팅방 가기» 버튼 자리 — 2026-12-01 Fable 권고)
+              <DeliveryChip $tone={deliveryTone(invoice.meta.chat_delivery.status)}
+                {...(invoice.meta.chat_delivery.status === 'sent' && invoice.meta.chat_delivery.conversation_id ? {
+                  as: 'button' as const, type: 'button' as const, 'data-testid': 'invoice-chat-chip-go',
+                  title: t('detail.header.actions.goChatHint', '이 청구서가 공유된 채팅방으로') as string,
+                  onClick: () => { const id = invoice.meta?.chat_delivery?.conversation_id; onClose(); navigate(`/talk/${id}`); },
+                } : {})}>
                 {isDeliveryInFlight(invoice.meta.chat_delivery) && <TinySpinner aria-hidden />}
                 {t('detail.delivery.chat', { defaultValue: '채팅' })} · {deliveryLabel(invoice.meta.chat_delivery, (k, d) => t(`detail.${k}`, { defaultValue: d }) as string)}
+                {invoice.meta.chat_delivery.status === 'sent' && invoice.meta.chat_delivery.conversation_id ? ' ›' : ''}
               </DeliveryChip>
             )}
             {invoice.meta?.email_delivery && (
@@ -1561,7 +1455,8 @@ const DeliveryRow = styled.div`
   display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px;
 `;
 const DeliveryChip = styled.span<{ $tone: 'progress' | 'good' | 'bad' | 'muted' }>`
-  display: inline-flex; align-items: center; gap: 5px;
+  display: inline-flex; align-items: center; gap: 5px; border: none; font-family: inherit;
+  &[type='button'] { cursor: pointer; }
   font-size: 0.75rem; font-weight: 600; border-radius: 6px; padding: 4px 9px;
   ${p => p.$tone === 'good' ? 'background:#ECFDF5;color:#047857;'
     : p.$tone === 'bad' ? 'background:#FEF2F2;color:#B91C1C;'

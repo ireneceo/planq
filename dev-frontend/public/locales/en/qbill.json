@@ -348,7 +348,8 @@
       "failed": "Failed to resend. Please try again later",
       "lastSent": "Last resent · {{days}}d ago",
       "hint": "Resend the original invoice email (with PDF) to the customer — not a reminder",
-      "queued": "Resending to {{to}}"
+      "queued": "Resending to {{to}}",
+      "menu": "Resend email"
     },
     "confirm": {
       "cancelInstallmentTitle": "Cancel installment",
@@ -361,7 +362,11 @@
       "sendTitle": "Send invoice",
       "sendMsg": "This sends the invoice to your client. It cannot be undone. Continue?",
       "sendMsgTo": "This emails the invoice to {{email}}. It cannot be undone. Continue?",
-      "sendMsgNoEmail": "This client has no email address, so no email will go out. If they have a PlanQ account they will see it in their notifications and Received invoices; otherwise use [Copy link] after sending to share it yourself. Continue?"
+      "sendMsgNoEmail": "This client has no email address, so no email will go out. If they have a PlanQ account they will see it in their notifications and Received invoices; otherwise use [Copy link] after sending to share it yourself. Continue?",
+      "sendMsgBoth": "Sending to\n· Email: {{email}}\n· Chat: «{{room}}»\n\nThis cannot be undone.",
+      "sendBoth": "Email and chat",
+      "sendMailOnly": "Email only",
+      "sendMsgChatOnly": "This client has no email address, so the invoice goes only as a card in «{{room}}». Continue?"
     },
     "markPaid": {
       "action": "Mark paid",
@@ -449,6 +454,41 @@
         "invalid_issued_at": "Invalid date",
         "invalid_due_date": "Invalid date"
       }
+    },
+    "chatPost": {
+      "roomFallback": "Client chat",
+      "queued": "Posting to «{{room}}»…",
+      "noRoom": "No chat is linked to this client",
+      "notPostable": "Draft or canceled invoices can’t be posted to the client chat",
+      "forbidden": "You don’t have permission to send invoices",
+      "failed": "Couldn’t post. Please try again shortly",
+      "title": "Post to client chat",
+      "askAgain": "This invoice is already in «{{room}}». Post it once more?\n(The client won’t get a separate notification again)",
+      "ask": "An invoice card will be posted to «{{room}}». Everyone in the chat, including the client, will see it. Continue?",
+      "reasonNoRoom": "no linked chat",
+      "busy": "Posting…",
+      "menu": "Post to client chat",
+      "menuAgain": "already there"
+    },
+    "teamShare": {
+      "menu": "Share to team chat",
+      "title": "Which team chat should get this?",
+      "send": "Share to ‘{{room}}’",
+      "sendIdle": "Share",
+      "note": "Only team chats without clients or guests are listed. Only people with invoice access will see the number and amount.",
+      "empty": "No team chats available to share to",
+      "done": "Shared to «{{room}}»",
+      "err": {
+        "external": "Can’t share to a chat with clients or guests",
+        "forbidden": "You don’t have access to this chat or invoice",
+        "failed": "Couldn’t share. Please try again"
+      }
+    },
+    "sendMenu": {
+      "label": "Send"
+    },
+    "moreMenu": {
+      "label": "More"
     }
   },
   "newInvoice": {

@@ -445,6 +445,13 @@
       "noPermissionMember": "볼 권한이 없는 멤버 정보",
       "notAvailable": "지금은 볼 수 없는 정보 (삭제·보관·퇴사)",
       "loadFailed": "정보를 불러오지 못했어요"
+    },
+    "invoiceRef": {
+      "krw": "{{amount}}원",
+      "noPermission": "청구서 — 볼 권한이 없어요",
+      "notAvailable": "지금은 볼 수 없는 청구서 (삭제됨)",
+      "loadFailed": "청구서를 불러오지 못했어요",
+      "label": "청구서 · 팀 공유"
     }
   },
   "page": {

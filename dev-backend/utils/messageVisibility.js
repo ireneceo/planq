@@ -22,7 +22,7 @@ const { Op, where, fn, json } = require('sequelize');
 //   `(is_deleted IS NULL OR is_deleted = 0)` 로 NULL 을 "안 지움" 으로 읽는 것과 같은 해석이다.
 // 팀 방 전용 «사람 정보» 카드(docs/CHAT_PROFILE_CARDS_DESIGN.md · Fable 2026-11-25) — 고객·게스트에게는 자리도 없다.
 //   팀 방에만 보낼 수 있지만, 방에 나중에 고객이 들어오거나 링크가 걸려도 이 술어 한 곳이 닫는다(목록·미리보기·안읽음·검색·Cue·방송·게스트).
-const STAFF_ONLY_CARD_TYPES = ['client_profile', 'member_profile'];
+const STAFF_ONLY_CARD_TYPES = ['client_profile', 'member_profile', 'invoice_ref'];   // invoice_ref = 팀 방 청구서 참고 카드(routes/invoice_chat.js)
 const CLIENT_VISIBLE_MESSAGE_WHERE = {
   is_deleted: { [Op.not]: true },   // IS NOT true — NULL 은 "안 지움"
   is_internal: false,

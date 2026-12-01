@@ -86,7 +86,10 @@ async function deliverChat({ invoice, actorUserId, message, shareUrl, io }) {
       card_type: 'invoice', invoice_id: invoice.id, invoice_number: invoice.invoice_number,
       share_token: invoice.share_token, share_url: shareUrl, title: invoice.title,
       total: Number(invoice.grand_total || 0), currency: invoice.currency,
-      installment_mode: invoice.installment_mode, status: 'sent', paid_at: null,
+      installment_mode: invoice.installment_mode,
+      // 지금 상태 그대로 — 발행 순간엔 늘 sent 였지만, 이미 나간 청구서를 고객 방에 «다시 올리기»(routes/invoice_chat.js)는
+      //   결제 완료·일부 결제 건도 카드로 만든다. sent 로 박으면 결제 끝난 건이 «결제 요청» 으로 보였다(Fable 완료 검증 2026-12-01).
+      status: invoice.status, paid_at: invoice.paid_at || null,
       last_notify_at: null, last_notify_installment_id: null, note: userMessage || null,
     },
   });
@@ -229,7 +232,8 @@ async function deliverEmail({ invoice, actorUserId, message, shareUrl, to: force
  * 발송을 백그라운드로 돌린다. **await 하지 말 것** — 그러면 분리한 의미가 없다.
  * 진행 상태는 invoice.meta 에 남고 매 전이마다 broadcast 된다.
  */
-function queueDelivery({ invoiceId, actorUserId, sendChat, sendEmail, message, shareUrl, io, emailTo = null, audience }) {
+// notifyPayer:false — 고객 방에 카드를 **다시** 올릴 때(이미 채팅 카드가 나간 청구서). 고객 본인 알림은 첫 채팅 발송 때만(2026-12-01 Fable 권고).
+function queueDelivery({ invoiceId, actorUserId, sendChat, sendEmail, message, shareUrl, io, emailTo = null, audience, notifyPayer: shouldNotifyPayer = true }) {
   // 누구에게 가는 발송인가 — 라우트가 정한다. 'self'(미리보기)면 고객에게 알리지 않는다.
   //   기본값을 두지 않는다: 새 호출부가 빠뜨리면 조용히 고객에게 알림이 가는 대신 여기서 멈춘다.
   if (audience !== 'customer' && audience !== 'self') throw new Error('queueDelivery: audience must be customer|self');
@@ -277,7 +281,7 @@ function queueDelivery({ invoiceId, actorUserId, sendChat, sendEmail, message, s
     await patchMeta(invoiceId, patch);
     await broadcast(io, invoiceId);
 
-    if (audience === 'customer') {
+    if (audience === 'customer' && shouldNotifyPayer) {
       try { await notifyPayer({ invoice, actorUserId }); }
       catch (e) { console.warn('[invoiceDelivery payer notify]', e.message); }
     }
