@@ -255,6 +255,13 @@ workflows:
         script: |
           cd desktop
           npm ci
+      - name: 서명 인증서 검사 (p12 암호·복사·묶음 방식 — 원인 한 줄)
+        script: |
+          set -e
+          # 빌드 #1(12-01) 이 «MAC verification failed during PKCS12 import (wrong password?)» 로 멈춤 — 복사 꼬임/암호 다름/묶음 방식을 여기서 가른다.
+          # 묶음 방식(AES·SHA256)이면 같은 암호로 옛 방식으로 다시 묶어 CSC_LINK 를 바꾼다($CM_ENV). 비밀값은 찍지 않는다.
+          brew list openssl@3 >/dev/null 2>&1 || brew install openssl@3
+          node desktop/scripts/mac-p12-check.js
       - name: 맥 앱 만들기 (dmg + zip, universal) + 시험 표면 0 검사
         script: |
           set -e
