@@ -275,6 +275,10 @@ const PostsPage: React.FC<Props> = ({ scope, pinnedPostId, onEditingChange }) =>
   };
   const secLabel = useSecurityLevelLabel();  // D4 #62 보안등급 라벨
   const [mode, setMode] = useState<'view' | 'edit' | 'new'>('view');
+  // 새 문서의 보안등급 — 쓰기 시작할 때부터 고른다(2026-12-01 Irene «입력할 때부터 나와야 해»).
+  //   저장(정식 등록) 직후 등급 변경 문(PUT /posts/:id/security-level)으로 건다 — 등급 규칙은 그 문 한 곳.
+  const [newSecLevel, setNewSecLevel] = useState<'general' | 'internal' | 'confidential'>('general');
+  useEffect(() => { if (mode === 'new') setNewSecLevel('general'); }, [mode]);
   const [titleDraft, setTitleDraft] = useState('');
   const [contentDraft, setContentDraft] = useState<unknown>(null);
   const [categoryDraft, setCategoryDraft] = useState<string>('');
@@ -1650,6 +1654,12 @@ const PostsPage: React.FC<Props> = ({ scope, pinnedPostId, onEditingChange }) =>
             ...fromActionPayload(),
             ...(scope.type === 'personal' ? { vlevel: 'L1' as const } : {}),
           });
+        // 고른 보안등급 — 정식 등록 두 길(임시저장본 승격·새로 만들기) 모두 여기서 한 번 건다.
+        //   자동저장이 먼저 임시저장본을 만들었든, 그 뒤에 등급을 바꿨든 «저장» 순간의 값이 정본이다.
+        if (newSecLevel !== 'general') {
+          try { await updatePostSecurityLevel(created.id, newSecLevel); }
+          catch { setError(tc('securityLevel.saveFailed', { defaultValue: '보안등급을 저장하지 못했어요. 문서에서 다시 골라 주세요.' }) as string); }
+        }
         if (created.warnings?.includes('action_link_failed')) setFromActionFailed(true);
         // 예약된 첨부 처리 — 편집 모드와 **같은 경로**를 쓴다 (#365)
         //   첨부의 공개 범위도 문서를 따라간다 — 문서는 나만 보기인데 첨부만 전체면 그게 유출이다.
@@ -1664,7 +1674,7 @@ const PostsPage: React.FC<Props> = ({ scope, pinnedPostId, onEditingChange }) =>
           try { await linkTask(tid, created.id); } catch { taskLinkFailed = true; }
         }
         if (taskLinkFailed) setError(tc('taskLink.linkFailed') as string);
-        const final = (attachRes.changed || taskIds.length > 0) ? ((await fetchPost(created.id)) || created) : created;
+        const final = (attachRes.changed || taskIds.length > 0 || newSecLevel !== 'general') ? ((await fetchPost(created.id)) || created) : created;
         setDetail(final);
         setActiveId(final.id);
         // 업로드 실패가 있으면 편집 화면에 머문다 — 보기 모드로 넘어가면 안내가 사라진다.
@@ -2447,6 +2457,17 @@ const PostsPage: React.FC<Props> = ({ scope, pinnedPostId, onEditingChange }) =>
                     {t('kind.survey', '설문') as string}
                   </KindBtn>
                 </KindToggle>
+              )}
+              {/* 새 문서 — 보안등급을 처음부터 고른다(편집 모드와 같은 칸·같은 자리). 개인 보관함도 등급은 고를 수 있다 */}
+              {mode === 'new' && (
+                <MetaField $basis={160} data-testid="post-new-security">
+                  <PlanQSelect
+                    size="sm" isClearable={false} isSearchable={false}
+                    value={{ value: newSecLevel, label: secLabel(newSecLevel) }}
+                    options={(['general', 'internal', 'confidential'] as const).map((lv) => ({ value: lv, label: secLabel(lv) }))}
+                    onChange={(o) => setNewSecLevel((((o as { value?: string })?.value) || 'general') as 'general' | 'internal' | 'confidential')}
+                  />
+                </MetaField>
               )}
               {/* 편집 메타 패리티 — 상세에서 바꾸던 공개·보안을 편집 모드에서도 같은 줄에서 수정(Irene) */}
               {mode === 'edit' && detail && (

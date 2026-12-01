@@ -689,6 +689,7 @@ router.post('/:id/follow-up', authenticateToken, async (req, res, next) => {
       author_id: req.user.id,
       parent_post_id: parent.id,
       vlevel: parent.vlevel || (parent.project_id ? 'L2' : 'L1'),  // 부모 visibility 상속
+      security_level: parent.security_level || 'general',            // 부모 보안등급도 상속(2026-12-01 — 기밀 브리프의 후속이 일반이 되던 것)
     });
 
     require('../services/auditService').logAudit(req, {

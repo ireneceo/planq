@@ -1481,7 +1481,8 @@
     "generalHint": "External sharing and drive sync allowed",
     "internalHint": "No external sharing — workspace only",
     "confidentialHint": "No external sharing or personal drive; export by admins only",
-    "blockedShare": "Internal/Confidential files can't be shared externally. Lower the level to General to share."
+    "blockedShare": "Internal/Confidential files can't be shared externally. Lower the level to General to share.",
+    "saveFailed": "Couldn’t save the security level. Please choose it again on the document."
   },
   "adminWiki": {
     "title": "Guide admin",

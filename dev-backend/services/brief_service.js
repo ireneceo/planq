@@ -74,6 +74,9 @@ async function buildAndCreatePost(opts) {
 
   // 2) 파일 본문 추출
   const sources = [];  // [{ source: 'paste-1' | 'file:foo.pdf', text: '...' }]
+  const srcLevels = [];
+  const LV_RANK = { general: 0, internal: 1, confidential: 2 };
+  const highestLevel = (lvs) => lvs.reduce((a, b) => ((LV_RANK[b] || 0) > (LV_RANK[a] || 0) ? b : a), 'general');  // 재료의 보안등급 — 브리프는 그중 가장 높은 등급을 따른다(재료 본문 요약이 들어간다)
   text_blocks.forEach((tb, idx) => {
     const txt = String(tb || '').trim();
     if (txt) sources.push({ source: `paste-${idx + 1}`, text: txt.slice(0, 50_000) });
@@ -83,6 +86,7 @@ async function buildAndCreatePost(opts) {
       where: { id: { [Op.in]: attached_file_ids }, business_id, deleted_at: null },
     });
     for (const f of files) {
+      srcLevels.push(f.security_level || 'general');
       const text = await extractFileText(f);
       sources.push({
         source: `file:${f.original_name || f.file_name || `file-${f.id}`}`,
@@ -94,9 +98,10 @@ async function buildAndCreatePost(opts) {
   if (attached_post_ids.length > 0) {
     const posts = await Post.findAll({
       where: { id: { [Op.in]: attached_post_ids }, business_id },
-      attributes: ['id', 'title', 'content_text', 'content_json', 'kind'],
+      attributes: ['id', 'title', 'content_text', 'content_json', 'kind', 'security_level'],
     });
     for (const p of posts) {
+      srcLevels.push(p.security_level || 'general');
       let text = String(p.content_text || '').trim();
       if (!text && p.content_json) {
         // content_json 이 TipTap 객체 — text 노드만 평면화
@@ -169,6 +174,7 @@ async function buildAndCreatePost(opts) {
     content_json: JSON.stringify(contentDoc),
     content_text: contentText.slice(0, 50_000),
     category: 'brief',
+    security_level: highestLevel(srcLevels),
     brief_meta: {
       view_kind: viewKind,
       sources: sources.map(s => ({ source: s.source, file_id: s.file_id || null })),

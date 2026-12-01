@@ -53,10 +53,16 @@ function scopeForFile(file) {
 }
 
 /** 이 파일에 딸린 색인 문서(있으면). 파일 하나 = 문서 하나. */
-function findDocFor(fileId, businessId) {
-  return KbDocument.findOne({
+//   ★ 2026-12-01 (Fable FAIL B2) — **자동 색인 사본만** 집는다. 사람이 고른 «파일 → Q info» 도 같은
+//     source_type/source_file_id 라, 예전엔 그것을 색인 문서로 집어 제목·범위를 파일 것으로 덮어썼다
+//     (개인 Q info 가 워크스페이스 범위로 넓어졌다). 사람 사본은 사용자 자산 — 색인이 손대지 않는다.
+const isAutoCopy = (d) => !!(d && d.custom_values && d.custom_values.auto_indexed === true);
+async function findDocFor(fileId, businessId) {
+  const rows = await KbDocument.findAll({
     where: { business_id: businessId, source_type: 'file', source_file_id: fileId },
+    order: [['id', 'ASC']],
   });
+  return rows.find(isAutoCopy) || null;
 }
 
 /**
@@ -72,7 +78,9 @@ async function indexFile(fileId, opts = {}) {
     const can = indexability(file);
     if (!can.ok) {
       // 자격을 잃은 파일에 옛 색인이 남아 있으면 지운다(기밀로 바뀐 파일이 계속 검색되면 안 된다).
-      await removeFileIndex(fileId, file.business_id);
+      //   ★ 자동 사본만 걷는다(Fable FAIL B1) — 파일이 개인·특정 멤버·기밀이 됐다고 사람이 만든 Q info 를
+      //     휴지통으로 보내면 안 된다. 파일 삭제(removeFileIndex 직접 호출)는 종전대로.
+      await removeFileIndex(fileId, file.business_id, { autoOnly: true });
       return { indexed: false, reason: can.reason };
     }
 
@@ -137,13 +145,15 @@ async function indexFile(fileId, opts = {}) {
  * ★ 목록에서 지운 파일이 **답변에는 남아 있는 것**은 지우지 않은 것과 같다
  *   (memory: feedback_delete_needs_all_surfaces).
  */
-async function removeFileIndex(fileId, businessId = null) {
+async function removeFileIndex(fileId, businessId = null, opts = {}) {
   try {
     const where = { source_type: 'file', source_file_id: fileId };
     if (businessId) where.business_id = businessId;
     // ★ `paranoid: false` — 옛 코드가 soft-delete 로 남겨 둔 자동 색인 행까지 걷는다.
     //   기본 조회는 그 행들을 **아예 못 봐서**, 지우려 해도 0건이 나오고 FK 는 계속 걸려 있었다.
-    const docs = await KbDocument.findAll({ where, paranoid: false });
+    //   opts.autoOnly — 자격을 잃었을 뿐 파일은 살아 있을 때: 자동 사본만(사람 사본은 그대로).
+    let docs = await KbDocument.findAll({ where, paranoid: false });
+    if (opts.autoOnly) docs = docs.filter(isAutoCopy);
     for (const d of docs) {
       // 청크는 KbDocument FK 로 매달려 있다 — 문서를 지우면 같이 정리된다(kb_service 와 같은 경로).
       await require('../models').KbChunk.destroy({ where: { kb_document_id: d.id } }).catch(() => {});
@@ -155,7 +165,7 @@ async function removeFileIndex(fileId, businessId = null) {
       //   자동 색인분은 파일에서 언제든 다시 만들어지는 **파생물**이다 — 되살릴 것이 없다.
       //   반대로 사람이 고른 "파일 → Q info" 문서는 사용자 자산이므로 종전대로 휴지통으로 보낸다
       //   (memory: feedback_no_user_asset_mutation · feedback_soft_delete_without_trash_ui).
-      const auto = d.custom_values && d.custom_values.auto_indexed === true;
+      const auto = isAutoCopy(d);
       await d.destroy(auto ? { force: true } : undefined);
     }
     return docs.length;
@@ -171,6 +181,6 @@ function indexOnUpload(fileId) {
 }
 
 module.exports = {
-  indexFile, removeFileIndex, indexOnUpload, indexability, scopeForFile, findDocFor,
+  indexFile, removeFileIndex, indexOnUpload, indexability, scopeForFile, findDocFor, isAutoCopy,
   INDEX_MAX_BYTES, INDEX_MAX_CHARS,
 };

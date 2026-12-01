@@ -45,7 +45,7 @@ import KbAiIngestModal from './KbAiIngestModal';
 import KbCsvIngestModal from './KbCsvIngestModal';
 import {
   listKnowledge, fetchPersonalKb, createKnowledge, deleteKnowledge, updateKnowledge,
-  uploadKnowledgeFile, updateKbSecurityLevel,
+  uploadKnowledgeFile, updateKbSecurityLevel, type KbSecurityLevel,
   listKbCategories, createKbShareBundle,
   LEGACY_KB_CATEGORIES,
   type KbDocumentRow, type KbCategory, type KbScope, type KbVlevel, type KbCategoryRow,
@@ -260,6 +260,8 @@ const KnowledgePage: React.FC<KnowledgePageProps> = ({ embedded = false, mode = 
     // N+64 — 통합 visibility (L3 default = 워크스페이스 전체)
     vlevel: 'L3' as KbVlevel,
     target_member_ids: [] as number[],
+    // 보안등급 — 만들 때부터 고른다(2026-12-01 Irene «입력할 때부터 나와야 해»)
+    security_level: 'general' as KbSecurityLevel,
     ...projectDraftDefaults,
   });
   // N+64 — 카테고리 마스터 (자유 추가/편집)
@@ -516,7 +518,7 @@ const KnowledgePage: React.FC<KnowledgePageProps> = ({ embedded = false, mode = 
   }, [modalOpen, businessId, wsFilesLoaded, wsPostsLoaded]);
 
   const resetModal = () => {
-    setDraft({ title: '', body: '', category: 'manual', categories: ['manual'], scope: 'workspace', project_id: null, client_id: null, custom_columns: [], custom_values: {}, read_policy: 'all', client_ids: [], vlevel: 'L3', target_member_ids: [], ...projectDraftDefaults });
+    setDraft({ title: '', body: '', category: 'manual', categories: ['manual'], scope: 'workspace', project_id: null, client_id: null, custom_columns: [], custom_values: {}, read_policy: 'all', client_ids: [], vlevel: 'L3', target_member_ids: [], security_level: 'general', ...projectDraftDefaults });
     setUploadFiles([]);
     setPickedFileIds(new Set());
     setPickedPostIds(new Set());
@@ -556,6 +558,10 @@ const KnowledgePage: React.FC<KnowledgePageProps> = ({ embedded = false, mode = 
     if (draft.vlevel === 'L4' && !draft.client_id && draft.client_ids.length === 0) {
       setSubmitError(t('modal.errClientRequired', '고객을 선택하세요') as string); return;
     }
+    // 고객 범위는 일반 등급만 — 서버(만들기·수정)와 같은 규칙
+    if (draft.vlevel === 'L4' && draft.security_level !== 'general') {
+      setSubmitError(t('securityLevel.kbClientBlocked', '고객 범위는 «일반» 등급만 고를 수 있어요. 고객이 봐야 하면 «일반» 으로, 아니면 공개 범위를 바꾸세요.') as string); return;
+    }
     if (draft.vlevel === 'L2' && draft.scope === 'workspace' && draft.target_member_ids.length === 0) {
       setSubmitError(t('modal.errMembersRequired', '멤버를 한 명 이상 선택하세요') as string); return;
     }
@@ -575,6 +581,7 @@ const KnowledgePage: React.FC<KnowledgePageProps> = ({ embedded = false, mode = 
         // N+64 — 통합 visibility (서버가 vlevel 우선 처리)
         vlevel: draft.vlevel,
         target_member_ids: draft.target_member_ids.length > 0 ? draft.target_member_ids : undefined,
+        security_level: draft.security_level,
       };
 
       // 1) 새로 업로드된 파일을 워크스페이스 파일로 변환 (workspace 첨부) — workspaceFile 변환 후 file_id 모음
@@ -1587,6 +1594,11 @@ const KnowledgePage: React.FC<KnowledgePageProps> = ({ embedded = false, mode = 
                       }}
                     />
                     <SecLevelHint>{t(`securityLevel.${detail.security_level || 'general'}Hint`, { defaultValue: '', ns: 'common' }) as string}</SecLevelHint>
+                    {(detail.security_level || 'general') !== 'general' && detail.vlevel === 'L4' && (
+                      <SecLevelWarn data-testid="kb-detail-security-client-warn">
+                        {t('securityLevel.kbClientHidden', { defaultValue: '내부·기밀 등급은 고객 화면에 보이지 않아요. 고객이 봐야 하면 «일반» 으로 두세요.' }) as string}
+                      </SecLevelWarn>
+                    )}
                   </MetaEditWrap>
                   <MetaLabel>{t('drawer.tags', '태그')}</MetaLabel>
                   <MetaEditWrap>
@@ -1881,6 +1893,33 @@ const KnowledgePage: React.FC<KnowledgePageProps> = ({ embedded = false, mode = 
                   clients={clients.map(c => ({ id: c.id, display_name: c.display_name, biz_name: c.biz_name, company_name: c.company_name }))}
                   members={members}
                 />
+              </Field>
+
+              {/* 5-1) 보안등급 — 상세 패널과 같은 칸·같은 문구. 공개 범위(누가 보나)와 다른 축(밖으로 나가는가) */}
+              <Field>
+                <Label>
+                  {t('securityLevel.label', { defaultValue: '보안등급', ns: 'common' }) as string}
+                  {draft.security_level !== 'general' && (
+                    <span style={{ marginLeft: 6 }}><SecurityLevelBadge level={draft.security_level} /></span>
+                  )}
+                </Label>
+                <div data-testid="kb-modal-security">
+                  <PlanQSelect
+                    size="sm" isClearable={false} isSearchable={false}
+                    value={{ value: draft.security_level, label: secLabel(draft.security_level) }}
+                    options={(['general', 'internal', 'confidential'] as const).map((lv) => ({ value: lv, label: secLabel(lv) }))}
+                    onChange={(o) => {
+                      const lv = (((o as { value?: string })?.value) || 'general') as KbSecurityLevel;
+                      setDraft(d => ({ ...d, security_level: lv }));
+                    }}
+                  />
+                </div>
+                <SecLevelHint>{t(`securityLevel.${draft.security_level}Hint`, { defaultValue: '', ns: 'common' }) as string}</SecLevelHint>
+                {draft.security_level !== 'general' && draft.vlevel === 'L4' && (
+                  <SecLevelWarn data-testid="kb-modal-security-client-warn">
+                    {t('securityLevel.kbClientBlocked', '고객 범위는 «일반» 등급만 고를 수 있어요. 고객이 봐야 하면 «일반» 으로, 아니면 공개 범위를 바꾸세요.') as string}
+                  </SecLevelWarn>
+                )}
               </Field>
 
               {/* 6) 자료 첨부 — 새 업로드 + 기존 파일/문서 연결 (AttachmentField 통합 컴포넌트)
@@ -2640,6 +2679,7 @@ const MetaValue = styled.div`color: #0F172A; font-weight: 500;`;
 const MetaEditWrap = styled.div`min-width: 0;`;
 // D4 #62 — 보안등급 힌트
 const SecLevelHint = styled.div`margin-top: 6px; font-size: 0.6875rem; color: #94A3B8; line-height: 1.45;`;
+const SecLevelWarn = styled(SecLevelHint)`color: #B45309;`;
 const AttachList = styled.div`display: flex; flex-direction: column; gap: 6px;`;
 const AttachRow = styled.div`
   display: grid; grid-template-columns: auto 1fr auto auto auto; gap: 10px;

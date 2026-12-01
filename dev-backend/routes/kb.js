@@ -198,17 +198,40 @@ router.post('/businesses/:businessId/kb/documents/upload', // audit-exempt: 감�
       const sanU = sanitizeCategories(req.body.categories) ?? (req.body.category ? [String(req.body.category).trim().slice(0,40)] : ['manual']);
       const finalCategories = sanU.length > 0 ? sanU : ['manual'];
       const finalCategory = pickLegacyCategoryEnum(finalCategories);
+      // ★ 2026-12-01 — 이 길은 공개 범위(vlevel·특정 멤버·고객 여럿)와 보안등급을 버리고 scope 만 읽었다.
+      //   «특정 멤버만» 으로 올린 파일이 워크스페이스 전체(L3)·일반 등급으로 저장됐다. 본문 등록(createDocument)과 같은 해석을 쓴다.
+      //   multipart 라 배열은 JSON 문자열로 온다.
+      const parseIds = (v) => {
+        if (v == null || v === '') return undefined;
+        try { const a = typeof v === 'string' ? JSON.parse(v) : v; return Array.isArray(a) ? a : undefined; } catch { return undefined; }
+      };
+      const secLevel = req.body.security_level == null || req.body.security_level === '' ? 'general' : String(req.body.security_level);
+      if (!isValidLevel(secLevel)) return errorResponse(res, 'invalid_level', 400);
+      const vUp = resolveVisibility({
+        vlevel: req.body.vlevel, project_id: req.body.project_id, client_id: req.body.client_id,
+        client_ids: parseIds(req.body.client_ids), target_member_ids: parseIds(req.body.target_member_ids),
+      });
       const allowedScopes = ['private','workspace','project','client'];
-      let finalScope = allowedScopes.includes(req.body.scope) ? req.body.scope : ((req.body.project_id ? 'project' : (req.body.client_id ? 'client' : 'private')));
-      let finalProjectId = null;
-      let finalClientId = null;
-      if (finalScope === 'project') {
-        finalProjectId = parseInt(req.body.project_id, 10) || null;
-        if (!finalProjectId) return errorResponse(res, 'project_id_required_for_project_scope', 400);
-      }
-      if (finalScope === 'client') {
-        finalClientId = parseInt(req.body.client_id, 10) || null;
-        if (!finalClientId) return errorResponse(res, 'client_id_required_for_client_scope', 400);
+      let finalScope; let finalProjectId = null; let finalClientId = null;
+      let finalReadPolicy = 'all'; let finalClientIds = null; let finalVlevel = null; let finalTargetMembers = null;
+      if (vUp) {
+        finalScope = vUp.scope; finalProjectId = vUp.project_id; finalClientId = vUp.client_id;
+        finalReadPolicy = vUp.read_policy; finalClientIds = vUp.client_ids;
+        finalVlevel = vUp.vlevel; finalTargetMembers = vUp.target_member_ids;
+        if (finalVlevel === 'L2' && finalScope === 'project' && !finalProjectId) return errorResponse(res, 'project_id_required_for_L2_project', 400);
+        if (finalVlevel === 'L2' && finalScope === 'workspace' && !(finalTargetMembers && finalTargetMembers.length)) return errorResponse(res, 'target_members_required', 400);
+        if (finalVlevel === 'L4' && !finalClientId) return errorResponse(res, 'client_id_required_for_L4', 400);
+        if (finalVlevel === 'L4' && secLevel !== 'general') return errorResponse(res, 'security_level_blocks_share', 403, 'security_level_blocks_share');   // 수정 문과 같은 규칙
+      } else {
+        finalScope = allowedScopes.includes(req.body.scope) ? req.body.scope : ((req.body.project_id ? 'project' : (req.body.client_id ? 'client' : 'private')));
+        if (finalScope === 'project') {
+          finalProjectId = parseInt(req.body.project_id, 10) || null;
+          if (!finalProjectId) return errorResponse(res, 'project_id_required_for_project_scope', 400);
+        }
+        if (finalScope === 'client') {
+          finalClientId = parseInt(req.body.client_id, 10) || null;
+          if (!finalClientId) return errorResponse(res, 'client_id_required_for_client_scope', 400);
+        }
       }
 
       const decodedName = decodeOriginalName(req.file.originalname);
@@ -226,6 +249,11 @@ router.post('/businesses/:businessId/kb/documents/upload', // audit-exempt: 감�
         scope: finalScope,
         project_id: finalProjectId,
         client_id: finalClientId,
+        read_policy: finalReadPolicy,
+        client_ids: finalClientIds,
+        vlevel: finalVlevel,
+        target_member_ids: finalTargetMembers,
+        security_level: secLevel,
         uploaded_by: req.user.id,
         status: 'pending',
       });
@@ -238,7 +266,7 @@ router.post('/businesses/:businessId/kb/documents/upload', // audit-exempt: 감�
         userId: req.user.id, businessId,
         action: 'kb.document_upload',
         targetType: 'KbDocument', targetId: doc.id,
-        newValue: { file_name: decodedName, size: text.length },
+        newValue: { file_name: decodedName, size: text.length, vlevel: doc.vlevel, security_level: secLevel },
       });
 
       broadcastKb(req, doc, 'kb:new');
@@ -318,6 +346,8 @@ router.post('/businesses/:businessId/kb/documents/import-from-file', authenticat
       scope: finalScope,
       project_id: finalProjectId,
       client_id: finalClientId,
+      // 원본 본문을 그대로 옮긴다 → 원본 보안등급을 따른다(2026-12-01 — 기밀 파일이 일반 Q info 로 바뀌어 공유·AI 로 나갔다)
+      security_level: file.security_level || 'general',
       uploaded_by: req.user.id,
       status: 'pending',
     });
@@ -424,6 +454,7 @@ router.post('/businesses/:businessId/kb/documents/import-from-post', authenticat
       scope: finalScope,
       project_id: finalProjectId,
       client_id: finalClientId,
+      security_level: post.security_level || 'general',   // 원본 등급을 따른다(위 파일 가져오기와 같은 규칙)
       uploaded_by: req.user.id,
       status: 'pending',
     });
@@ -1267,20 +1298,26 @@ router.post('/businesses/:businessId/kb/documents/batch', authenticateToken, che
     //     확인 없이 body 값을 그대로 쓰면 다른 워크스페이스 id 가 그대로 박힌다.
     let srcPostId = null;
     let srcFileId = null;
+    const srcLevels = [];
     if (req.body?.source_post_id) {
       const p = await Post.findOne({
         where: { id: parseInt(req.body.source_post_id, 10) || 0, business_id: businessId },
-        attributes: ['id'],
+        attributes: ['id', 'security_level'],
       });
       srcPostId = p ? p.id : null;
+      if (p) srcLevels.push(p.security_level || 'general');
     }
     if (req.body?.source_file_id) {
       const f = await FileModel.findOne({
         where: { id: parseInt(req.body.source_file_id, 10) || 0, business_id: businessId, deleted_at: null },
-        attributes: ['id'],
+        attributes: ['id', 'security_level'],
       });
       srcFileId = f ? f.id : null;
+      if (f) srcLevels.push(f.security_level || 'general');
     }
+    // 출처 본문에서 뽑은 항목 → 출처보다 낮은 등급이 되지 않는다(2026-12-01, 단건 가져오기와 같은 규칙)
+    const LV_RANK = { general: 0, internal: 1, confidential: 2 };
+    const srcLevel = srcLevels.reduce((a, b) => ((LV_RANK[b] || 0) > (LV_RANK[a] || 0) ? b : a), 'general');
     if (items.length > 500) return errorResponse(res, 'too_many_items', 400);
 
     const ALLOWED_SCOPE = ['private','workspace','project','client'];
@@ -1386,10 +1423,15 @@ router.post('/businesses/:businessId/kb/documents/batch', authenticateToken, che
           doc = await KbDocument.findByPk(dupId);
           if (!doc) { errors.push({ index: idx, error: 'existing_not_found' }); continue; }
           const { business_id: _b, parent_doc_id: _p, uploaded_by: _u, ...updatable } = payload;
+          // 덮어쓰기는 기존 등급을 지키되, 출처가 더 높으면 올린다(낮추지 않는다)
+          if ((LV_RANK[srcLevel] || 0) > (LV_RANK[doc.security_level] || 0)) {
+            updatable.security_level = srcLevel;
+            if (doc.share_token) Object.assign(updatable, { share_token: null, shared_at: null, share_password_hash: null, share_expires_at: null });   // 등급 변경 문과 같은 회수
+          }
           await doc.update(updatable);
           updated.push({ id: doc.id, title: doc.title });
         } else {
-          doc = await KbDocument.create(payload);
+          doc = await KbDocument.create({ ...payload, security_level: srcLevel });
         }
 
         // 첫 번째 = parent. 두 번째부터 parent_doc_id 로 연결

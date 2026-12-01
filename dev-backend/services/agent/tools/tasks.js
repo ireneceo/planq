@@ -31,6 +31,9 @@ const { parsePage, pageOf, clip } = require('../page');
 const { plainToHtml } = require('../markdown');
 const tmd = require('../taskMarkdown');
 const cfg = require('../../agent_oauth/config');
+// 보안등급 — 문서·Q info 도구(content.js)와 같은 판정·같은 안내
+const { blocksExternalShare } = require('../../securityLevel');
+const RESTRICTED_NOTE = 'This item has a security level (internal/confidential) that keeps its contents inside PlanQ. Open it in PlanQ to read it.';
 
 const TASK_INCLUDE = () => {
   const { User, Project, Client } = require('../../../models');
@@ -174,7 +177,8 @@ async function searchTasks(p, a) {
   const q = String(a.query || '').normalize('NFC').trim();
   if (q) {
     const like = `%${escLike(q)}%`;
-    conds.push({ [Op.or]: [{ title: { [Op.like]: like } }, { description: { [Op.like]: like } }] });
+    // 설명 검색은 일반 등급만 — 보안등급 업무 본문을 검색으로 캐묻는 통로를 닫는다(get_task 가 본문을 안 주는 것과 같은 선)
+    conds.push({ [Op.or]: [{ title: { [Op.like]: like } }, { [Op.and]: [{ description: { [Op.like]: like } }, { security_level: 'general' }] }] });
   }
   const pg = parsePage(a);
   // 권한 조건은 Op.and 안에 — 최상위 키로 두면 뒤 필터가 덮어쓴다(memory feedback_scope_where_top_key_overwritten)
@@ -201,6 +205,13 @@ function fieldMd(html) {
 function fieldsOut(t, keys) {
   const out = { description_format: 'markdown' };
   const truncated = [];
+  // 보안등급 업무 — 조회·수정·덧붙이기 응답 어디서도 본문을 싣지 않는다(이 함수 한 곳에서)
+  if (blocksExternalShare(t)) {
+    for (const k of keys) out[k] = null;
+    out.restricted = true;
+    out.note = RESTRICTED_NOTE;
+    return { out, truncated };
+  }
   for (const k of keys) {
     const { markdown, lossy } = fieldMd(t[k]);
     const c = clip(markdown, FIELD_MD_MAX);
@@ -224,6 +235,10 @@ function assertMarkdownInput(a, keys) {
 
 /** 교체 전 판정 — 실행·미리보기 같은 함수. 못 본 서식(lossy)·잘려서 다 못 본 칸은 교체하지 않는다. */
 function assertReplaceable(t, a) {
+  // 본문을 못 본 채 통째로 바꾸면 안 된다 — 보안등급 업무는 AI 가 본문을 받지 않는다
+  if (blocksExternalShare(t) && (a.description !== undefined || a.body !== undefined)) {
+    throw err('CONFLICT', 'restricted_use_app', { hint: RESTRICTED_NOTE + ' Its description/result cannot be replaced through this connection. Use append_to_task to add, or ask the user to edit it in PlanQ.' });
+  }
   for (const k of ['description', 'body']) {
     if (a[k] === undefined || !t[k]) continue;
     const { markdown, lossy } = fieldMd(t[k]);
@@ -270,13 +285,17 @@ async function getTask(p, a) {
   const scope = await scopeOf(p);
   const t = await loadTask(p, a.task_id, scope);
   const [item] = await shapeTasks([t], p.businessId);
-  const notes = await listNotes(p, t, 3);
-  const f = fieldsOut(t, ['description', 'body']);
+  // 보안등급(내부·기밀) 업무는 본문(설명·결과물·메모)을 외부 AI 로 내보내지 않는다 — 문서·Q info 와 같은 선(2026-12-01).
+  //   제목·상태·날짜·사람은 그대로(무엇이 있는지는 알아야 일정·배정을 도울 수 있다).
+  const restricted = blocksExternalShare(t);
+  const notes = restricted ? { items: [], truncated: false } : await listNotes(p, t, 3);
+  const f = fieldsOut(t, ['description', 'body']);   // 보안등급이면 이 함수가 본문을 비운다
   const extras = await taskExtras(p, t, scope);
   return {
     task: {
       ...item,
       ...f.out,
+      ...(restricted ? { security_level: t.security_level } : {}),
       truncated_fields: f.truncated,
       ...extras,
       watchers: await require('./task_watchers').watchersOf(p, t.id),   // 참조자(알아야 하는 사람 · 승인 의무 없음)
@@ -517,6 +536,9 @@ async function getTaskNotes(p, a) {
   await assertMenu(p, 'qtask', 'read');
   const scope = await scopeOf(p);
   const t = await loadTask(p, a.task_id, scope);
+  if (blocksExternalShare(t)) {
+    return { task: { task_id: t.id, title: t.title, restricted: true }, items: [], has_more: false, truncated: false, next_before_note_id: null, note: RESTRICTED_NOTE };
+  }
   const r = await listNotes(p, t, Math.min(50, a.limit || 20), a.before_note_id);
   return { task: { task_id: t.id, title: t.title }, ...r };
 }

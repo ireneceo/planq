@@ -314,5 +314,9 @@
   },
   "tags": {
     "placeholder": "tag1, tag2, tag3"
+  },
+  "securityLevel": {
+    "kbClientHidden": "Internal and confidential items are hidden from clients. Keep it “General” if the client needs to see it.",
+    "kbClientBlocked": "Client-visible items can only be “General”. Choose “General” if the client should see it, or change who can see it."
   }
 }

@@ -102,6 +102,8 @@ export interface KbCreateInput {
   // N+64 — 통합 visibility (서버가 vlevel 우선 처리, 없으면 scope fallback)
   vlevel?: KbVlevel;
   target_member_ids?: number[];
+  // 보안등급 — 만들 때부터 (없으면 서버가 일반)
+  security_level?: KbSecurityLevel;
 }
 
 export async function createKnowledge(businessId: number, input: KbCreateInput): Promise<KbDocumentRow> {
@@ -169,6 +171,8 @@ export async function createKbShareBundle(
   return j.data;
 }
 
+export type KbSecurityLevel = 'general' | 'internal' | 'confidential';
+
 // 사이클 P1 — 파일 직접 업로드 (multipart)
 export interface KbUploadInput {
   file: File;
@@ -177,6 +181,11 @@ export interface KbUploadInput {
   scope: KbScope;
   project_id?: number | null;
   client_id?: number | null;
+  // 본문 등록과 같은 공개 범위·보안등급 (2026-12-01 — 옛 업로드는 이 칸들을 버려 «특정 멤버만» 이 전체 공개로 저장됐다)
+  vlevel?: KbVlevel;
+  target_member_ids?: number[];
+  client_ids?: number[];
+  security_level?: KbSecurityLevel;
 }
 export async function uploadKnowledgeFile(businessId: number, input: KbUploadInput): Promise<KbDocumentRow> {
   const fd = new FormData();
@@ -186,6 +195,10 @@ export async function uploadKnowledgeFile(businessId: number, input: KbUploadInp
   fd.append('scope', input.scope);
   if (input.project_id) fd.append('project_id', String(input.project_id));
   if (input.client_id) fd.append('client_id', String(input.client_id));
+  if (input.vlevel) fd.append('vlevel', input.vlevel);
+  if (input.target_member_ids && input.target_member_ids.length) fd.append('target_member_ids', JSON.stringify(input.target_member_ids));
+  if (input.client_ids && input.client_ids.length) fd.append('client_ids', JSON.stringify(input.client_ids));
+  if (input.security_level) fd.append('security_level', input.security_level);
   const res = await apiFetch(`/api/businesses/${businessId}/kb/documents/upload`, {
     method: 'POST',
     body: fd,

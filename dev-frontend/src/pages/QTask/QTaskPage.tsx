@@ -78,6 +78,7 @@ import { usePanelStack } from '../../hooks/usePanelStack';
 import { askCue } from '../../utils/cueAsk';
 import { isEnterAction } from '../../utils/imeKey';
 import ImportanceChip from '../../components/QTask/ImportanceChip';
+import SecurityLevelBadge from '../../components/Common/SecurityLevelBadge';
 import SeriesScopeDialog, { type SeriesScope } from '../../components/QTask/SeriesScopeDialog';
 import { needsSeriesScope, isSeriesTask } from '../../utils/taskSeries';
 import { belowTabs } from '../../theme/layout';
@@ -126,6 +127,8 @@ interface TaskRow {
   priority_order: number | null; start_date: string | null; due_date: string | null;
   /** #353 ⑤ 중요도 — 주간 랭킹 priority_order 와 다른 것. */
   priority_level?: 'low' | 'normal' | 'high' | 'urgent' | null;
+  /** 보안등급 — 내부·기밀이면 제목 옆 배지(문서·파일·Q info 목록과 같은 표시, 2026-12-01) */
+  security_level?: 'general' | 'internal' | 'confidential' | null;
   estimated_hours: number | null; actual_hours: number; progress_percent: number;
   // 최신 estimation 출처 — 'ai' 면 시각 분기 (회색 + ✨), 'user' / null 은 일반
   latest_estimation_source?: 'ai' | 'user' | null;
@@ -2266,6 +2269,7 @@ const QTaskPage:React.FC=()=>{
                         overdueText={isDelayed?(lateDays>=1?t('status.delayedDays',{d:lateDays}):t('status.delayed','Delayed')) as string:null}
                         tags={tagFilter != null ? (task.tags || []).filter(tg => tg.id !== tagFilter) : task.tags}
                         extra={<>
+                          <SecurityLevelBadge level={task.security_level || undefined} />
                           {relation}
                           {scope==='mine' && (tab==='week'||tab==='today') && isCarried(task) && <CarriedBadge>{t('list.carried','이월')}</CarriedBadge>}
                           {task.recurrence_rule && (
@@ -2393,6 +2397,7 @@ const QTaskPage:React.FC=()=>{
                         {/* 폰은 이 표 행을 그리지 않는다 — 아래 PhoneTaskRow(팝아웃 행 모양)가 맡는다. */}
                         {/* #353 ⑤ 중요도 — 높음·긴급만 그린다. 보통까지 그리면 배경 소음이 된다. */}
                         <ImportanceChip level={task.priority_level} />
+                        <SecurityLevelBadge level={task.security_level || undefined} />
                         {/* #250 "리스트에도 태그들 볼 수 있게 하기로 하지 않았어?" — 메인은 3칩 + `+k`.
                             백엔드가 이름 사전순으로 실어 보내므로 여기서 다시 정렬하지 않는다.
                             #290 — 태그로 걸러 보는 중이면 그 태그는 모든 행이 반드시 갖고 있다(필터 술어가 보장).
@@ -2891,6 +2896,7 @@ const QTaskPage:React.FC=()=>{
                               {task.Project?.name&&<KanbanProject><HighlightText text={task.Project.name} query={search} /></KanbanProject>}
                               <KanbanTitle>
                                 <HighlightText text={task.title} query={search} />
+                                <SecurityLevelBadge level={task.security_level || undefined} />
                                 {(() => {
                                   if(task.assignee_id===myId&&(task.source==='internal_request'||task.source==='qtalk_extract')&&task.requester?.name){
                                     return <NameChip $type="from">{displayName(task.requester, i18nClient.language)}</NameChip>;

@@ -1275,6 +1275,27 @@ router.put('/:businessId/:id/security-level', authenticateToken, attachWorkspace
       action: 'file.security_level_change', targetType: 'file', targetId: file.id, businessId: file.business_id,
       oldValue: { security_level: prev }, newValue: { security_level: level, revoked_share: revokedShare, drive_copy: driveCopy },
     });
+    // 검색·AI 용 자동 색인 사본(일반 등급 KbDocument)도 등급을 따라간다 (2026-12-01).
+    //   올리면 자동 사본을 걷고, 일반으로 내리면 indexFile 이 다시 만든다. 바뀐 경우에만.
+    //   사람이 고른 «파일 → Q info» 항목(사용자 자산)은 지우지 않고 등급만 올린다(낮추지 않는다, 공유 링크는 회수).
+    if (prev !== level) {
+      const fileIndex = require('../services/fileIndex');
+      if (level !== 'general') {
+        const RANK = { general: 0, internal: 1, confidential: 2 };
+        const { KbDocument } = require('../models');
+        const copies = await KbDocument.findAll({ where: { business_id: file.business_id, source_type: 'file', source_file_id: file.id } });
+        for (const d of copies) {
+          if (fileIndex.isAutoCopy(d)) continue;
+          if ((RANK[d.security_level] || 0) < RANK[level]) {
+            await d.update({ security_level: level, ...(d.share_token ? { share_token: null, shared_at: null, share_password_hash: null, share_expires_at: null } : {}) });
+          }
+        }
+        // 자동 색인 사본은 파일에서 언제든 다시 만드는 파생물 — 청크째 영구 삭제(사람 사본은 위에서 등급만 올렸다)
+        await fileIndex.removeFileIndex(file.id, file.business_id, { autoOnly: true });
+      } else {
+        setImmediate(() => { fileIndex.indexFile(file.id).catch(() => {}); });
+      }
+    }
     // ★ **되돌리면 되돌아온다** — visibility 와 같은 계약 (2026-09-17, Fable 9차 N3).
     //   대외비 → 일반 로 내려도 사본이 안 생겨, «되돌렸는데 Drive 에는 영영 없음» 이었다.
     //   ★ **바뀐 경우에만** 건다 (2026-09-17, Fable 10차 #8). prev 도 general 인 무변화 PUT 에서

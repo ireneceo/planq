@@ -29,7 +29,7 @@ const stripHtml = (h) => String(h).replace(/<style[\s\S]*?<\/style>/gi, '').repl
  * @param actor  { kind, userId, platformRole?, req?, channel? }
  * @param params { businessId, input }  input = 화면 요청 본문과 같은 snake_case 칸
  *   (title, body, source_type, category, categories, scope, project_id, client_id, attached_file_ids, attached_post_ids,
- *    custom_columns, custom_values, read_policy, client_ids, vlevel, target_member_ids)
+ *    custom_columns, custom_values, read_policy, client_ids, vlevel, target_member_ids, security_level)
  * @returns {ok:true, data: KbDocument} | {ok:false, code, http}
  */
 async function createDocument(actor, params = {}) {
@@ -45,6 +45,10 @@ async function createDocument(actor, params = {}) {
   } = input;
   if (!businessId) return fail('business_id required', 400);
   if (!title) return fail('title required', 400);
+  // 보안등급 — 만들 때부터 정한다(2026-12-01 Irene «입력할 때부터 나와야 해»). 없으면 일반, 모르는 값은 거절.
+  const { isValidLevel } = require('../securityLevel');
+  const securityLevel = input.security_level == null || input.security_level === '' ? 'general' : String(input.security_level);
+  if (!isValidLevel(securityLevel)) return fail('invalid_level', 400);
 
   // 원본 읽기 권한 — 첨부·본문 복사는 원본을 읽을 수 있는 사람만(2026-09-27 점검)
   const fileIds = Array.isArray(attached_file_ids) ? attached_file_ids.map(Number).filter(Boolean) : [];
@@ -110,6 +114,17 @@ async function createDocument(actor, params = {}) {
       } catch (e) { console.error('[kb] file read for merge failed', e.message); }
     }
   }
+  // 첨부 원본의 본문이 이 항목 본문에 합쳐진다 → 원본보다 낮은 등급이면 일반 공유 링크로 기밀 본문이 나간다.
+  //   항목 등급은 «고른 것 · 첨부 원본들» 중 가장 높은 것(낮추지 않는다).
+  let finalSecurityLevel = securityLevel;
+  if (fileIds.length > 0 || postIds.length > 0) {
+    const RANK = { general: 0, internal: 1, confidential: 2 };
+    const srcLevels = [
+      ...(fileIds.length ? await FileModel.findAll({ where: { id: fileIds, business_id: businessId }, attributes: ['security_level'] }) : []),
+      ...(postIds.length ? await Post.findAll({ where: { id: postIds, business_id: businessId }, attributes: ['security_level'] }) : []),
+    ].map((r) => r.security_level || 'general');
+    for (const lv of srcLevels) if ((RANK[lv] || 0) > (RANK[finalSecurityLevel] || 0)) finalSecurityLevel = lv;
+  }
   if (postIds.length > 0) {
     const posts = await Post.findAll({ where: { id: postIds, business_id: businessId } });
     for (const p of posts) {
@@ -124,6 +139,9 @@ async function createDocument(actor, params = {}) {
   }
   if (!mergedBody.trim()) return fail('no_indexable_content', 400);
 
+  // 고객 범위(L4)는 일반 등급만 — 수정 문(routes/kb.js PUT)과 같은 규칙. 고객 화면은 일반만 읽으므로
+  //   내부·기밀 + 고객 범위는 «고객에게 보낸 줄 알았는데 안 보이는» 자료가 된다.
+  if (finalVlevel === 'L4' && finalSecurityLevel !== 'general') return fail('security_level_blocks_share', 403);
   const doc = await KbDocument.create({
     business_id: businessId,
     title: String(title).slice(0, 300),
@@ -142,6 +160,7 @@ async function createDocument(actor, params = {}) {
     client_ids: finalClientIds,
     vlevel: finalVlevel,
     target_member_ids: finalTargetMembers,
+    security_level: finalSecurityLevel,
     uploaded_by: userId,
     status: 'pending',
   });

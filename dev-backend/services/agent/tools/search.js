@@ -53,9 +53,14 @@ async function runGroup(kind, p, ctx, M, opt) {
   switch (kind) {
     case 'task': {
       const rows = S.shapeTasks(await S.searchTasks(ctx, M, opt), M.q);
-      const meta = rows.length ? await M2.Task.findAll({ where: { id: rows.map((r) => r.id), business_id: p.businessId }, attributes: ['id', 'client_id', 'updated_at'] }) : [];
+      const meta = rows.length ? await M2.Task.findAll({ where: { id: rows.map((r) => r.id), business_id: p.businessId }, attributes: ['id', 'client_id', 'updated_at', 'security_level'] }) : [];
       const mm = new Map(meta.map((x) => [x.id, x.toJSON()]));
-      return rows.map((r) => ({ kind, id: r.id, title: r.title, status: r.status, snippet: snippetOf(r.match), date: iso(mm.get(r.id)?.updated_at), client_id: mm.get(r.id)?.client_id || null, project_id: r.project_id || null, url: urlOf.task(r.id) }));
+      // 보안등급(내부·기밀) 업무 — 본문은 밖(외부 AI)으로 내보내지 않는다(문서·Q info 와 같은 선, 2026-12-01).
+      //   설명에서만 맞은 행은 빼고(본문 내용을 캐묻는 통로 차단), 제목으로 맞은 행은 스니펫 없이 restricted 표시.
+      const restrictedOf = (id) => (mm.get(id)?.security_level || 'general') !== 'general';
+      return rows
+        .filter((r) => !(restrictedOf(r.id) && r.match && r.match.field !== 'title'))
+        .map((r) => ({ kind, id: r.id, title: r.title, status: r.status, snippet: restrictedOf(r.id) ? null : snippetOf(r.match), date: iso(mm.get(r.id)?.updated_at), client_id: mm.get(r.id)?.client_id || null, project_id: r.project_id || null, url: urlOf.task(r.id), ...(restrictedOf(r.id) ? { restricted: true } : {}) }));
     }
     case 'project': {
       const rows = await S.searchProjects(ctx, M, opt);
