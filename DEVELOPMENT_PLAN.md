@@ -1,5 +1,7 @@
 # PlanQ - 개발 진행 현황
 
+> **최종 업데이트:** 2026-12-01 ([Opus] Opus 5.5, 방 c00255ab · 정기 점검 12/02 00:15 개발완료) — 12/01 작업 기록(청구서 날짜 고치기 cb6ac359 Fable 설계+완료 PASS · 분할 청구서 세금계산서 방식 f32b9e50 Fable 2차 PASS · 상황판 서버 연결 열쇠 99d50e30 Fable PASS · 보안등급 일관 적용 b32d8195 Fable 2차 PASS · 메일 한국 중계 운영 켬 Fable 재검증 PASS · 맥 서명 확인 장치 630aaa84·28450e41 · 업무 «특정 프로젝트» 안내 74a5e454 · Q talk 긴 글 도구줄 fb3970a1 · 메일 검색 날짜순 7dd69e72 · /app 윈도우 Store 주소만 046724e9) · Q위키 2곳 · 운영 반영: 다음 배포 때
+> ── 이전 ──
 > **최종 업데이트:** 2026-11-30 ([Opus] Opus 5.5, 방 6aa7c3c4 · 정기 점검 12/01 00:15 개발완료) — 11/30 작업 기록(문서 페이지 블록 d0e28f42 Fable 2차 PASS · AI 앱 재연결 2060d941 Fable PASS · 메일 답장 없음 알림 따로 끄기 5ab2528e · 문의 #475·#476 · App Store 1.0.1 재제출) · Q위키 2곳 · 운영 반영: 다음 배포 때
 > ── 이전 ──
 > **최종 업데이트:** 2026-11-29 ([Opus] Opus 5.5, 방 9147a08f · 정기 점검 11/30 00:15 개발완료) — 11/29 작업 기록(가격·결제 점검 38338993 Fable PASS · VAT 포함·Starter 멤버 추가 중지 02723de6 · 앱 심사 로그인 전용 a589a134 · StringappUrl 오타 d8696167)
@@ -126,6 +128,34 @@
 > 오전([Opus] Opus 5.5, 1M): **운영 배포 6회(v1.61.0 ~ v1.63.5).**
 > 게스트 진입(P0·A·B) · 이미지 보안 2a·2b(0~2단계) · 감사 1~3순위(328→98) · PDF 이미지 · **남의 워크스페이스에 쓰던 권한 결함 3건**.
 > ★ v1.63.3 의 PDF 수정이 이미지 많은 문서를 500 으로 만든 회귀를 **배포 후 운영 실측**으로 잡아 v1.63.4 로 되돌렸다.
+
+---
+
+## ✅ 완료: 2026-12-01 [Opus](+[Fable]) — 청구서 날짜 고치기 · 분할 세금계산서 방식 · 상황판 서버 연결 열쇠 · 보안등급 일관 적용 · 메일 한국 중계 운영 켬 (기록 c00255ab · 정기 점검 12/02)
+
+### 완료된 작업
+
+| 작업 | 설명 | 상태 |
+|------|------|:----:|
+| 보낸 청구서 날짜 고치기 (cb6ac359f) | 상세 «날짜» 칸 — 발행일·결제 기한·회차 기한(대표만·메일 안 감·증빙/결제 잠금) · Fable 설계 FIX 9 + 완료 PASS | ✅ 완료 |
+| 분할 청구서 세금계산서 방식 (f32b9e50e) | «회차마다/완납 뒤 한 번에» 고객 희망·발행자 확정 · 분할 일정 행 배치 · receiptsDue.taxIssueUnitsOf · Fable 1차 FAIL → 2차 PASS | ✅ 완료 |
+| 상황판 → PlanQ 서버 연결 열쇠 (99d50e302) | 서버 AI 계정 · create_task/cancel_task 두 도구 · Fable 설계 FIX 13 + 완료 PASS | ✅ 완료 |
+| 보안등급 일관 적용 (b32d81958) | Q info 만들기 등급 칸 · 업로드 공개 범위 버그 · 원본 등급 상속 · 파일 색인 사본 · 외부 AI 업무 본문 · Fable 2차 PASS | ✅ 완료(기밀 더 좁힐지 답 기다림) |
+| 메일 한국 중계 운영 켬 (a414e938a) | 서울 중계 서버 구축 · Fable 재검증 PASS · 운영 .env MAIL_RELAY_URL | ✅ 완료 |
+| 맥 앱 서명 확인 장치 (630aaa845·28450e419) | Codemagic 서명·공증 확인 · 빌드 앞 p12 검사 | ✅ 완료(Codemagic 새 빌드는 Irene 할 일) |
+| 업무 «특정 프로젝트» 안내 (74a5e4543) | 프로젝트 없으면 안내 + «적용» 막기 · Fable 미검증(자체 검증) | ✅ 완료 |
+| Q talk 긴 글 도구줄 (fb3970a14) | 보이는 목록 위 끝 안쪽에 붙잡기 · Fable 미검증(자체 검증) | ✅ 완료 |
+| 메일 검색 날짜순 (7dd69e722) | 목록 관련도 1순위 제거 · Fable 미검증(자체 검증) | ✅ 완료 |
+| /app 윈도우 버튼 Store 주소만 (046724e9e) | 코드 서명 인증서 보류 · .exe 주소 숨김 · Fable 미검증(자체 검증) | ✅ 완료 |
+| Q위키 (정기 점검) | issue-invoice 에 «날짜 칸» · tax-cash-receipt 에 분할 발행 방식 · 커버리지 통과 | ✅ 완료 |
+
+### 수정된 파일
+- `dev-backend/routes/invoice_dates.js`·`services/overdue_handler.js`·`dev-frontend/src/pages/QBill/InvoiceDatesSection.tsx`·`NewInvoiceModal.tsx` (cb6ac359f)
+- `dev-backend/services/receiptsDue.js`·`receiptIssue.js`·`projectStageEngine.js`·`routes/invoices.js`·`pages/QBill/InvoiceDetailDrawer.tsx`·`PublicInvoicePage.tsx`·`PublicReceiptIssue.tsx`·`TaxInvoicesTab.tsx` (f32b9e50e)
+- `dev-backend/routes/agent_service_key.js`·`services/agent_oauth/*`·`mcp/server.js`·`services/agent/*`·`pages/Settings/ServiceKeySection.tsx` (99d50e302)
+- `dev-backend/routes/kb.js`·`files.js`·`services/fileIndex.js`·`services/actions/kb_actions.js`·`services/agent/tools/tasks.js`·`pages/Knowledge/KnowledgePage.tsx`·`components/Common/Visibility*.tsx` (b32d81958·74a5e4543)
+- `codemagic.yaml`·`desktop/scripts/build.js`·`desktop/scripts/mac-p12-check.js` · `dev-backend/routes/email_threads.js` · `pages/QTalk/ChatPanel.tsx` · `routes/app_download.js`·`pages/DownloadApp/DownloadAppPage.tsx`
+- `dev-backend/seed-wiki-content.js` (정기 점검)
 
 ---
 

@@ -553,6 +553,8 @@ const ARTICLES = [
       s('내용을 확인하고 발행하면 고객에게 결제 안내가 전달됩니다.', 'Review and issue — the client receives payment instructions.'),
       note('발행·결제 마킹·세금계산서 등 재무 작업은 소유자(owner)만 가능합니다.',
         'Financial actions like issuing, marking paid, and tax invoices are owner-only.'),
+      note('보낸 뒤 날짜가 틀렸으면 취소·재발송 없이 청구서 상세의 «날짜» 칸에서 발행일·결제 기한·회차 기한을 고칠 수 있습니다(대표만). 고객에게 메일이 다시 가지 않고 결제 페이지·PDF 에 바로 반영됩니다. 결제가 끝났거나 증빙이 발행된 날짜는 바꿀 수 없습니다.',
+        "If a date is wrong after sending, fix the issue date, due date or installment due dates in the «Dates» section of the invoice detail — no cancel or resend needed (owner only). No email goes to the client again; the payment page and PDF update right away. Dates of paid items or items with an issued receipt can't be changed."),
     ] },
   { cat: 'qbill', slug: 'confirm-payment', visibility: 'public', linked_route: '/bills', est: 2,
     title: t('결제 확인(입금 마킹)', 'Confirm payment (mark as paid)'),
@@ -608,6 +610,8 @@ const ARTICLES = [
       s('외부에서 발행한 뒤 PlanQ 에 발행 완료로 마킹합니다.', 'Issue externally, then mark it as issued in PlanQ.'),
       note('PlanQ 는 홈택스/팝빌 자동 발행을 하지 않습니다 — 발행 추적·기한 관리 도구입니다.',
         'PlanQ does not auto-file with Hometax/Popbill — it tracks issuance and deadlines.'),
+      note('분할 청구서는 세금계산서를 «회차마다» 또는 «완납 뒤 한 번에»(총액 1장) 중에서 고릅니다. 고객은 신청할 때 희망 방식을 고를 수 있고, 발행자가 청구서 상세에서 확정합니다. 회차 세금계산서가 이미 발행됐으면 회차마다로 고정됩니다.',
+        'For split invoices, choose «Per installment» or «Once after full payment» (one tax invoice for the total). The client can state a preference when requesting; the issuer confirms it in the invoice detail. Once an installment tax invoice is issued, it stays per installment.'),
     ] },
 
   // ── Q Note ──

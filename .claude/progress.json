@@ -1,10 +1,10 @@
 {
-  "updatedAt": "2026-12-01",
-  "now": "App Store 1.0.1 재제출(빌드 22) 심사 대기 · 11/30 문서 페이지 블록·AI 앱 재연결·답장 없음 알림 따로 끄기 개발서버 완료(다음 배포 때 운영)",
+  "updatedAt": "2026-12-02",
+  "now": "App Store 1.0.1 심사 대기 · 12/01 청구서 날짜 고치기·분할 세금계산서 방식·상황판 서버 연결 열쇠·보안등급 일관 적용 개발서버 완료(다음 배포 때 운영) · 메일 한국 중계 운영 켬",
   "issues": [
     "App Store 1.0.1 — 심사 대기(11-30 재제출). 통과 → 맞춤 제품 페이지 / 반려 → 웹 조직 판매 강화 설계",
-    "데스크탑 앱 공개 — 맥 서명(인증서·앱 암호·Codemagic 값)·윈도우 서명 인증서가 Irene 손 기다림",
-    "밤 전체 검사 실패 18(대부분 실시간 칸 흔들림 · desktop H·detailopen 429) — 단독 재실행은 통과, 검사기 안정화 남음"
+    "데스크탑 앱 — 맥 서명 빌드 p12 오류(새 빌드로 검사 단계 돌려야 함) · 윈도우는 인증서 보류 → Microsoft Store 경로",
+    "보안등급 «기밀» 을 팀 밖 어디에도 안 나가게 더 좁힐지 · gmate 메일 993·465 재등록 — Irene 답 기다림"
   ],
   "tracks": [
     {
@@ -72,39 +72,21 @@
           "commit": "eb7c35756"
         },
         {
-          "title": "§6-3 윈도우 서명본 사이트 직접 내려받기(인증서 구입 뒤)",
+          "title": "§6-4 인증서 보류 → /app 윈도우 버튼 Store 주소만",
+          "done": true,
+          "commit": "046724e9e"
+        },
+        {
+          "title": "§6-2 Microsoft Store 제출",
           "done": false
+        },
+        {
+          "title": "§5 맥 서명 확인 장치 · p12 검사",
+          "done": true,
+          "commit": "28450e419"
         },
         {
           "title": "§5 맥 서명·공증 빌드 공개",
-          "done": false
-        }
-      ]
-    },
-    {
-      "name": "메일 한국 중계",
-      "doc": "docs/MAIL_KR_RELAY_DESIGN.md",
-      "steps": [
-        {
-          "title": "1 Fable 설계 검토 반영 · 4 코드 구현",
-          "done": true,
-          "commit": "f255e7625"
-        },
-        {
-          "title": "5 Fable 완료 검증 A·B·C·F 고침(꺼진 채 배포)",
-          "done": true,
-          "commit": "2b918ee2d"
-        },
-        {
-          "title": "2 서울 리전 서버 1대(Irene)",
-          "done": false
-        },
-        {
-          "title": "3 서버 실측·중계 설치",
-          "done": false
-        },
-        {
-          "title": "운영 켜기 판정(RELAY-PROD-OK)",
           "done": false
         }
       ]
