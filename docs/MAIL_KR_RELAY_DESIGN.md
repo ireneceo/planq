@@ -95,3 +95,12 @@ PlanQ 서버(DE) ──SOCKS5(인증)──▶ 한국 중계(서울 VM) ──�
 - 권고 반영: B 연속 3회 + 첫 실패로부터 10분 이상 · C 하루 재확인 tick 당 3개 · F 배포 사전 점검(아래 줄이 없으면서 운영 .env 에 MAIL_RELAY_URL 이 있으면 멈춤) · E 0행이면 로그 안 남김.
 - 남은 것(서울 VM 후 재검증): dante 무응답 코드 매핑 · IDLE 30분 + 중계 재시작 분산 · 중계 로그 · gmate 인증서 · 등록 최악 대기 · A 수정분. 비차단 D(재확인이 TCP 만 봄)는 그때 같이 본다.
 - 운영에서 켜도 된다는 판정을 받으면 여기에 줄 맨 앞이 `RELAY-PROD-OK:` 이고 뒤에 날짜·판정을 적은 줄을 남긴다(줄 맨 앞일 때만 인정) — 그 전까지는 배포 스크립트가 운영 .env 의 MAIL_RELAY_URL 을 막는다.
+
+## 9. 서울 중계 서버 구축 (2026-12-01 · Irene 이 iwinv 서울 KR1-Lite 생성)
+- 서버: 49.247.139.87 (Ubuntu 24.04, 1vCPU/1GB) · 접속 root 열쇠(`~/.ssh/planq_relay_ed25519`)만 — 비밀번호 로그인 끔(`/etc/ssh/sshd_config.d/00-planq-hardening.conf`, 대조: 비밀번호 시도 → «Permission denied (publickey)»).
+- 실측(이 서버에서): mail.gmate.co.kr 993·143·465·587·25 전부 열림 · 인증서 `*.gmate.co.kr`(Sectigo, 2027-01-25 까지) 검증 OK(993·465·587 STARTTLS) → 7절 6 의 TOFU 결정 불필요.
+- dante 1.4.3 (`/etc/danted.conf`): 들어오는 쪽 운영 87.106.78.146·개발 87.106.11.184 만 · 계정 둘(pqrelay_prod·pqrelay_dev, 출발지별로만 통과) · 목적지 포트 143·465·587·993·995 만 · 사설/예약 대역 차단 · `timeout.io: 0`(장시간 IDLE) · `timeout.connect: 10` · 기록은 syslog(journalctl -u danted) — 목적지 IP·계정 이름만, 비밀번호 없음.
+- 방화벽(ufw): 22 전체(열쇠만) · 1080 은 위 두 IP 만.
+- 중계 계정 비밀번호: 이 서버 `~/.planq-relay/{dev,prod}.env`(600). 개발 .env 에 반영함. 운영 .env 는 «RELAY-PROD-OK:» 뒤.
+- 개발 서버 → 중계 실측: gmate 가짜 계정 → imap_auth_failed 12.3s(직접 8s 실패 → 중계로 서버 닿음) · smtp_auth_failed 7.7s · Gmail 실계정 강제 중계 imap/smtp ok:relay(인증서 검증 통과) · 1.1.1.1:993(응답 없음) → imap_unreachable_relay 12s · 중계 비밀번호 틀림 → relay_unavailable 2s · 중계 기록 목적지 전부 IP.
+- 장시간 연결(설계 7절 3): 중계 경유 Gmail IMAP 을 29분 무통신으로 둔 뒤 SEARCH → «ALIVE ids=22394», close 0 · 중계(dante) 재시작 → 클라이언트 close 이벤트 즉시 도착(재연결은 cron IDLE 지터 경로).
