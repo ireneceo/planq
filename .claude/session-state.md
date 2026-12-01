@@ -26,6 +26,8 @@
 - 12-01 빌드 #1(Codemagic 6b0e8e42…, main 3898595) 실패: «맥 앱 만들기» 26초 «SecKeychainItemImport: MAC verification failed during PKCS12 import (wrong password?)» → verify 줄까지 못 감. 이 문구는 ① 복사 꼬임 ② 암호 다름 ③ 암호는 맞는데 p12 가 요즘 방식(AES·SHA256)이라 맥 security 가 못 읽음 — 셋 다 같다.
 - 28450e419: `desktop/scripts/mac-p12-check.js` + codemagic «서명 인증서 검사» 단계(빌드 앞) — 원인을 «[mac-p12] ✗ 원인=…» 한 줄로 · ③ 이면 같은 암호로 3DES·SHA1 로 다시 묶어 CSC_LINK 를 바꿔($CM_ENV) 진행 · Developer ID Application·만료·개인 키 확인 · 비밀값 안 찍음. 시험 `node desktop/test/mac-p12-check.test.js` 11/11(요즘·옛 방식 PASS · 틀린 암호 · 반쪽 복사 · 다른 글 · 다른 인증서 · 다시 묶기 sha1/3DES, 원본 sha256 대조). 맥 security 가져오기 단계는 리눅스라 미실행.
 - Irene 할 일 todomx4jbyeg «서명 값 2개 다시 넣고 맥 빌드 다시 돌리기»(then: [mac-p12] 줄로 다음 안내).
+- 12-01 19:24 빌드 #2(6b0e9b65…) 같은 오류 — 그런데 커밋이 #1 과 같은 3898595(16:25 KST) = 옛 커밋 다시 돌림(Rebuild). p12 검사(28450e419, 19:09 KST)는 그 커밋에 없음 → 검사가 돈 적 없음. 로그 -P 해시가 #1 과 같아 암호 값은 두 번 다 같음.
+- 카드 todomx4jbyeg 고쳐 올림: «Start new build»(최신 main) · [mac-p12] 줄 메모 · 예비 = 맥에서 옛 방식(3DES·SHA1) Certificates-legacy.p12 만드는 명령(서버에서 같은 명령 흐름 시험 → MAC sha1·3DES · mac-p12-check PASS).
 
 ### ✅ 상황판 → PlanQ 서버 연결 열쇠 (방 53eac775 · 2026-12-01 · [Opus] 구현 · Fable 설계 FIX 13 반영 + 완료 PASS)
 - 서버 방 12dd88f4 · Irene «권고대로» — 상위 설계 ~/dev-server/PLANQ_LINK_PLAN.md · 이 일 설계 docs/BOARD_SERVICE_KEY_DESIGN.md · 커밋 99d50e302
