@@ -164,7 +164,6 @@ router.get('/:businessId/email-threads',
       if (client_id) where.client_id = Number(client_id);
       if (project_id) where.project_id = Number(project_id);
       // 라벨(태그) 필터 — labels 는 JSON 배열. 사용자 입력이라 이스케이프 후 JSON_CONTAINS.
-      let relevanceOrder = null;   // 검색어가 있을 때만 세팅 (관련도 우선 정렬)
       if (label && String(label).trim()) {
         const lb = String(label).trim().slice(0, 50);
         where[Op.and] = [
@@ -197,7 +196,10 @@ router.get('/:businessId/email-threads',
       const search = mailSearchCondition(q, businessId);
       if (search) {
         where[Op.and] = [...(where[Op.and] || []), search.cond];
-        relevanceOrder = search.relevanceOrder;
+        // ★ 사람의 메일 목록은 검색해도 **날짜순** 그대로다 (2026-12-01 Irene: "왜 전체 메일 검색하면
+        //   날짜별로 안나오고 뒤죽박죽이야?"). 관련도 우선(제목>보낸사람>본문)을 목록에 걸면 11-25 본문 일치가
+        //   10-28 제목 일치 아래로 내려가 날짜가 섞여 보인다. 왜 걸렸는지는 행의 match(«본문에서 찾음»)가 알려 준다.
+        //   관련도는 몇 건만 고르는 AI search_mail·통합 검색(services/searchScope)에서만 쓴다.
       }
 
       const { rows, count } = await EmailThread.findAndCountAll({
@@ -224,9 +226,7 @@ router.get('/:businessId/email-threads',
           exclude: ['unread_count'],
           include: [...(folder === 'sent' ? [] : [receivedAtAttribute()]), mailRead.unreadAttribute(req.user.id)],
         },
-        order: relevanceOrder
-          ? [relevanceOrder, ...(folder === 'sent' ? sentOrder(sentVia) : receivedOrder())]
-          : (folder === 'sent' ? sentOrder(sentVia) : receivedOrder()),
+        order: folder === 'sent' ? sentOrder(sentVia) : receivedOrder(),
         limit, offset,
         distinct: true,
       });
