@@ -104,3 +104,8 @@ PlanQ 서버(DE) ──SOCKS5(인증)──▶ 한국 중계(서울 VM) ──�
 - 중계 계정 비밀번호: 이 서버 `~/.planq-relay/{dev,prod}.env`(600). 개발 .env 에 반영함. 운영 .env 는 «RELAY-PROD-OK:» 뒤.
 - 개발 서버 → 중계 실측: gmate 가짜 계정 → imap_auth_failed 12.3s(직접 8s 실패 → 중계로 서버 닿음) · smtp_auth_failed 7.7s · Gmail 실계정 강제 중계 imap/smtp ok:relay(인증서 검증 통과) · 1.1.1.1:993(응답 없음) → imap_unreachable_relay 12s · 중계 비밀번호 틀림 → relay_unavailable 2s · 중계 기록 목적지 전부 IP.
 - 장시간 연결(설계 7절 3): 중계 경유 Gmail IMAP 을 29분 무통신으로 둔 뒤 SEARCH → «ALIVE ids=22394», close 0 · 중계(dante) 재시작 → 클라이언트 close 이벤트 즉시 도착(재연결은 cron IDLE 지터 경로).
+
+## 10. Fable 재검증 (2026-12-01) — VERDICT: PASS (차단 0)
+- 운영 7계정 전부 direct(NULL 0) · 중계 보안(ufw·sshd·계정 분리·목적지 제한·사설 대역·IPv6·bind·무인증 거절) · dante 무응답 TTLExpired → unreachable · A 수정분 · 등록 최악 약 25초(nginx 60초 안) · 되돌리기 = 운영 .env 줄 삭제 + pm2 restart.
+- 비차단: ① 수정(PUT) 경로가 3회·10분 규칙을 우회(account 없이 검사) ② 하루 재확인이 TCP 만 봄 ③ dante NotAllowed·AddressNotSupported 가 relay_unavailable 로 분류(IPv6 전용 호스트면 관리자 알림 오발) ④ 중계 서버 패키지 갱신 밀림 → 켜기 전 apt upgrade·재부팅 ⑤ SOCKS 비밀번호 평문(설계 수용) ⑥ gmate 실계정 수신·발송은 실제 고객 등록으로 확인.
+RELAY-PROD-OK: 2026-12-01 Fable 재검증 PASS (서울 중계 49.247.139.87 · 운영 켜기 허용)
