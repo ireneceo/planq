@@ -2853,7 +2853,8 @@ router.get('/:id/transactions', authenticateToken, async (req, res, next) => {
       where: { project_id: project.id },
       attributes: ['id', 'invoice_number', 'title', 'status', 'installment_mode',
                    'grand_total', 'paid_amount', 'currency', 'issued_at', 'due_date', 'sent_at',
-                   'paid_at', 'notify_paid_at', 'source_post_id', 'created_at'],
+                   'paid_at', 'notify_paid_at', 'source_post_id', 'created_at',
+                   'tax_invoice_status', 'tax_invoice_external_id', 'meta'],   // 분할 발행 방식 판정(receiptsDue.taxIssueUnitsOf)
       include: [
         { model: InvoiceInstallment, as: 'installments', separate: true, order: [['installment_no', 'ASC']] },
         { model: Client, attributes: ['id', 'display_name', 'biz_name', 'company_name', 'is_business'] },
@@ -2869,10 +2870,13 @@ router.get('/:id/transactions', authenticateToken, async (req, res, next) => {
     const totalPaid = invoices.reduce((s, i) => s + Number(i.paid_amount || 0), 0);
     const totalUnpaid = totalInvoiced - totalPaid;
     const overdueCount = invoices.filter(i => i.status === 'overdue').length;
-    const taxPending = invoices.reduce((s, inv) => {
-      const insts = inv.installments || [];
-      return s + insts.filter(it => it.status === 'paid' && !it.tax_invoice_no).length;
-    }, 0);
+    // 미발행 세금계산서 수 — 단계 엔진·증빙 큐와 같은 발행 단위(receiptsDue.taxIssueUnitsOf).
+    //   옛 식은 분할 회차만 셌다: 분할 «한 번에» 는 총액 발행 뒤에도 미발행 2건으로 남았다(Fable 2026-12-01).
+    //   ★ 분할 아닌 청구서는 옛 식 그대로 세지 않는다(이 칸의 뜻을 이번에 넓히지 않는다).
+    const { taxIssueUnitsOf } = require('../services/receiptsDue');
+    const taxPending = invoices.reduce((s, inv) => (
+      inv.installment_mode === 'split' && (inv.installments || []).length > 0 ? s + taxIssueUnitsOf(inv).pending : s
+    ), 0);
 
     // currency 기본값 (대표값 — 첫 invoice 또는 KRW)
     const currency = invoices[0]?.currency || 'KRW';

@@ -2,6 +2,15 @@
 
 
 
+### 2026-12-01 방 af23ec2c — 분할 청구서 세금계산서 «회차마다 / 완납 뒤 한 번에» 선택 + 분할 일정 행 배치 — 설계 **DESIGN-READY** · 완료 1차 **FAIL** → 2차 **PASS**
+- 설계: 고객은 «희망»(공개 receipt-request issue_mode)·발행자 확정(PATCH receipt-issue-mode) · 저장 invoices.meta.receipt_issue{mode,by,at} · 기본 회차마다 · 판정 receiptsDue.receiptIssueModeOf/receiptIssueLockOf 한 곳 · once 면 단건 분기(완납 뒤 총액 1장, 청구서 단위 칸) · 두 마킹 라우트 상호 차단 · 발송 때 전 회차 sent 는 그대로
+- 1차 FAIL(차단 1): 프로젝트 단계 엔진·거래 요약 tax_pending 이 회차만 세서 once 총액 발행 뒤에도 «미발행 2 · 선금 회차 발행하기»(막힌 행동 안내) → receiptsDue.taxIssueUnitsOf 한 술어로 세 곳 통일
+- 1차 중 발견한 기존 버그: 발행 뒤 고객 재제출이 tax_invoice_status 를 pending 으로 되돌림 → 이미 발행이면 상태 안 바꿈(현금영수증 같게)
+- 2차 PASS 근거: 실호출 30/30 · 프로젝트 연결 once 1회차 0 → 완납 1 → 발행 0·completed · 회차마다 회귀 라벨 유지 · 다른 ws 403·무인증 401·공개 응답 발행번호 0 · 대조군(회차 마킹 차단 빼면 8 FAIL · 재제출 가드 빼면 1 FAIL) · health-check 102/102 · guard 88/89 · build EXIT 0
+- 비차단 남김: taxIssueUnitsOf 종류 'tax' 고정(once 뒤 개인으로 재제출하면 큐·단계 갈림 — 옛 식도 같음) · once 인데 결제 전 청구서 단위 마킹 허용(단건 선발행과 같음)
+- 운영 읽기: 분할 청구서 1건(성주재단 INV-2026-6940) · 분할 + 청구서 단위 발행 0건
+
+
 ### 2026-11-30 방 93c7b1a3 — 문서 페이지 블록(색 구역·2/3단·카드·버튼·여백) + 웹페이지로 보기 — 설계 **FIX**(7건 반영) · 완료 1차 **FAIL** → 2차 **PASS**
 - 설계: docs/DOC_PAGE_BLOCKS_DESIGN.md — 노드 6개(그룹 pqPage, 내용식 자리 규칙) · data 속성 + PAGE_CSS 한 벌(style 허용 목록 불변) · 공용 dev-backend/utils/pqPageBlocks.js(정규화·safeButtonHref·HTML·CSS) · GUARDED/EDITOR_NODES 6개 · PDF·워드·검색·AI 프롬프트 소비처
 - 1차 FAIL(차단 1): 단 수 0·1·5 인 pqColumns 를 API 로 저장하면 공유 링크·보기·편집이 ErrorBoundary 로 통째로 죽음(ColumnsFix setNodeMarkup RangeError) → `repairPageDoc` 한 함수를 편집기·보기 변환기 앞에 · ColumnsFix 2~3단만 + try

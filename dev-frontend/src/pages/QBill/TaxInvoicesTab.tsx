@@ -390,6 +390,7 @@ function IssueModal({ row, onClose, onIssued }: { row: ReceiptDueRow; onClose: (
             </KindBadge>
             {row.invoice_number}
             {row.installment_no ? ` · ${t('taxInvoices.misc.roundSuffix', { n: row.installment_no, defaultValue: '{{n}}차' })}${row.installment_label ? ` · ${row.installment_label}` : ''}` : ''}
+            {row.issue_mode === 'once' ? ` · ${t('taxInvoices.misc.onceTotal')}` : ''}
             {' · '}{formatMoney(row.amount, row.currency)}
             {row.supply != null && row.installment_no ? ` (${t('taxInvoices.issueModal.supplyAmt', { defaultValue: '공급가액' })} ${formatMoney(row.supply, row.currency)} · ${t('taxInvoices.issueModal.vatShort', { defaultValue: '세액' })} ${formatMoney(row.vat ?? 0, row.currency)})` : ''}
             {row.recipient_name ? ` · ${row.recipient_name}` : ''}

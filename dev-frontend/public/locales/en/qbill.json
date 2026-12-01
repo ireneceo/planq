@@ -218,7 +218,9 @@
       },
       "paidAt": "Paid {{date}}",
       "taxIssued": "Tax invoice issued",
-      "taxNo": "No. {{no}}"
+      "taxNo": "No. {{no}}",
+      "dueOn": "Due {{date}}",
+      "dueNone": "No due date"
     },
     "tax": {
       "title": "Tax invoice",
@@ -253,7 +255,26 @@
       "fileNone": "No file selected",
       "fileHint": "If attached, the customer can download it from the public invoice page.",
       "willIssue": "To be issued",
-      "willIssueDesc": "We will issue it once your payment is confirmed."
+      "willIssueDesc": "We will issue it once your payment is confirmed.",
+      "issueMode": {
+        "title": "Tax invoice timing",
+        "per_installment": "Per installment",
+        "once": "Once, after full payment",
+        "by": {
+          "client": "Customer preference",
+          "issuer": "Confirmed"
+        },
+        "locked": {
+          "installment_issued": "An installment tax invoice has been issued, so it stays per installment.",
+          "invoice_issued": "A tax invoice for the full amount has been issued and can no longer be changed."
+        },
+        "hint": "Contracts whose supply date is each agreed payment date (e.g. milestone payment terms) must issue per installment. If the service ends before full payment, issue as of the completion date.",
+        "longSpan": "The first and last installment due dates are more than 6 months apart. Check the contract before issuing once.",
+        "perInstStatus": "Issued per installment {{issued}}/{{total}}",
+        "perInstDesc": "Enter the issue number from the ⋮ menu of each paid installment.",
+        "perInstDescRecipient": "Issued for each installment once its payment is confirmed.",
+        "onceDesc": "One tax invoice for the full amount after all installments are paid."
+      }
     },
     "bank": {
       "title": "Bank info",
@@ -852,7 +873,8 @@
       "roundSuffix": "#{{n}}",
       "pending": "Pending",
       "markFromDetail": "Mark a single invoice as tax-invoiced from its detail view.",
-      "issueFailed": "Failed to issue"
+      "issueFailed": "Failed to issue",
+      "onceTotal": "Installments · one for total"
     },
     "corrections": {
       "needed": "Correction needed",
@@ -1119,7 +1141,25 @@
       "registeredNotice": "This will be issued with your registered details below. Review and submit — edit if anything differs.",
       "willSaveNotice": "Your details are saved to your customer profile and auto-filled next time.",
       "typeRow": "Receipt type",
-      "editCancel": "← Back to summary"
+      "editCancel": "← Back to summary",
+      "issueMode": {
+        "title": "Tax invoice timing",
+        "per_installment": "Per installment",
+        "once": "Once, after full payment",
+        "supplyVat": "Supply {{supply}} · Tax {{vat}}",
+        "stIssued": "Issued",
+        "stWaiting": "Awaiting issue",
+        "stUnpaid": "Not paid yet",
+        "onceLine": "One tax invoice for the full {{amount}} is issued after all installments are paid.",
+        "note": "You can choose your preferred timing when you submit. The issuer confirms the actual issuance.",
+        "locked": {
+          "installment_issued": "An installment tax invoice has already been issued, so each installment is issued separately.",
+          "invoice_issued": "The tax invoice has already been issued.",
+          "issuer_decided": "The issuer has confirmed the timing."
+        },
+        "perInstHint": "Issued for each installment you pay, in that amount — {{list}}",
+        "onceHint": "One tax invoice for the full amount after all installments are paid."
+      }
     },
     "contact": "Contact us",
     "card": {

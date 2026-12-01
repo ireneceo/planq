@@ -128,6 +128,59 @@ function installmentSupplies(inv, installments) {
 }
 
 /**
+ * 분할 청구서의 세금계산서 발행 방식 — 'per_installment'(회차마다, 기본) | 'once'(완납 뒤 총액 1장).
+ *   저장은 invoices.meta.receipt_issue = { mode, by:'client'|'issuer', at } (receipt_profile 은 제출마다 덮이고
+ *   다른 청구서 prefill 로 번져서 쓰지 않는다 — Fable 설계 2026-12-01).
+ *   ★ 회차 하나라도 세금계산서가 발행됐으면 값과 무관하게 회차마다(읽기 쪽 방어 — 이중 발행 차단).
+ *   분할이 아니거나 세금계산서가 아니면 null(선택 대상 아님 — 현금영수증은 결제 때마다).
+ */
+const RECEIPT_ISSUE_MODES = ['per_installment', 'once'];
+function receiptIssueModeOf(inv, installments, kind) {
+  if (!inv || inv.installment_mode !== 'split') return null;
+  const k = kind !== undefined ? kind : receiptKindOf(inv, inv.Client || inv.client || null);
+  if (k !== 'tax') return null;
+  const list = installments || inv.installments || [];
+  if (list.some((i) => !!i.tax_invoice_no)) return 'per_installment';
+  // 청구서 단위(총액) 발행이 이미 있으면 한 번에 — 옛 코드가 분할에도 청구서 단위 마킹을 허용했다(Fable 검증 비차단 2).
+  if (inv.tax_invoice_status === 'issued' || inv.tax_invoice_external_id) return 'once';
+  const meta = inv.meta && typeof inv.meta === 'object' ? inv.meta : {};
+  return meta.receipt_issue && meta.receipt_issue.mode === 'once' ? 'once' : 'per_installment';
+}
+
+/**
+ * 발행 방식을 바꿀 수 없는 이유 — null 이면 바꿀 수 있다. who: 'client' | 'issuer'.
+ *   ① 회차 발행 있음 → 회차마다 고정 ② 청구서 단위 발행 있음 → 한 번에 고정 ③ 발행자가 정했으면 고객은 못 바꿈
+ */
+function receiptIssueLockOf(inv, installments, who) {
+  const list = installments || inv.installments || [];
+  if (list.some((i) => !!i.tax_invoice_no)) return 'installment_issued';
+  if (inv.tax_invoice_status === 'issued' || inv.tax_invoice_external_id) return 'invoice_issued';
+  const meta = inv.meta && typeof inv.meta === 'object' ? inv.meta : {};
+  if (who === 'client' && meta.receipt_issue && meta.receipt_issue.by === 'issuer') return 'issuer_decided';
+  return null;
+}
+
+/**
+ * 세금계산서 미발행 «발행 단위» — 증빙 큐·프로젝트 단계·거래 요약이 같은 술어를 쓴다(Fable 검증 2026-12-01 차단 지적).
+ *   분할 + 회차마다: 결제된 회차 중 발행번호 없는 것 / 분할 + 한 번에 · 단건: 완납인데 청구서 단위 미발행.
+ * @returns {{ paid: number, pending: number, target: object|null }} target = 다음에 발행할 회차(없으면 null = 청구서 단위)
+ */
+function taxIssueUnitsOf(inv) {
+  const insts = inv.installments || [];
+  const perInst = inv.installment_mode === 'split' && insts.length > 0
+    && receiptIssueModeOf(inv, insts, 'tax') !== 'once';
+  if (perInst) {
+    const paid = insts.filter((i) => i.status === 'paid');
+    const pend = paid.filter((i) => !i.tax_invoice_no);
+    return { paid: paid.length, pending: pend.length, target: pend[0] || null };
+  }
+  if (inv.status !== 'paid') return { paid: 0, pending: 0, target: null };
+  // 발행 판정은 증빙 큐(buildReceiptRows 단건 분기)와 같은 술어 — 상태값 또는 발행번호
+  const issued = inv.tax_invoice_status === 'issued' || !!inv.tax_invoice_external_id;
+  return { paid: 1, pending: issued ? 0 : 1, target: null };
+}
+
+/**
  * 순수 builder — 이미 fetch 된 invoices(Client + installments include) → 증빙 행 배열.
  * 발행대기(pending) + 발행완료(issued) 모두 포함. 호출측이 tab 으로 필터.
  */
@@ -158,7 +211,9 @@ function buildReceiptRows(invoices, corrections = {}) {
       _canceled: isCanceled,
     };
 
-    const installments = inv.installments || [];
+    // 분할 + 세금계산서 «한 번에» 면 회차 분기를 건너뛰고 아래 단건 분기를 그대로 탄다(완납 뒤 총액 1장, 청구서 단위 칸).
+    const issueOnce = receiptIssueModeOf(inv, inv.installments || [], kind) === 'once';
+    const installments = issueOnce ? [] : (inv.installments || []);
     // 증빙에 적을 공급가·세액 — 단건은 청구서 칸 그대로. 분할은 회차 금액(세금 포함)을 같은 세율로 역산하고
     //   **마지막 회차가 청구서 공급가와의 차이를 흡수**한다(회차 공급가 합 = 청구서 공급가, Fable 고칠 점 9).
     const supplyOf = installmentSupplies(inv, installments);
@@ -212,6 +267,7 @@ function buildReceiptRows(invoices, corrections = {}) {
           due_at: dueAt ? dueAt.toISOString() : null,
           due_kind: 'legal',
           urgency: issued ? 'done' : urgencyOf(dueAt),
+          ...(issueOnce ? { issue_mode: 'once' } : {}),
         });
       } else {
         const dueAt = cashReceiptDueDate(inv.paid_at);
@@ -319,6 +375,11 @@ module.exports = {
   urgencyOf,
   receiptKindOf,
   defaultReceiptTypeFor,
+  installmentSupplies,
+  receiptIssueModeOf,
+  receiptIssueLockOf,
+  RECEIPT_ISSUE_MODES,
+  taxIssueUnitsOf,
 };
 
 // ─────────────────────────────────────────────

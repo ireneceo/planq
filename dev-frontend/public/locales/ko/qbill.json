@@ -218,7 +218,9 @@
       },
       "paidAt": "{{date}} 입금",
       "taxIssued": "세금계산서 발행됨",
-      "taxNo": "발행번호 {{no}}"
+      "taxNo": "발행번호 {{no}}",
+      "dueOn": "기한 {{date}}",
+      "dueNone": "기한 없음"
     },
     "tax": {
       "title": "세금계산서",
@@ -253,7 +255,26 @@
       "fileNone": "선택된 파일 없음",
       "fileHint": "첨부하면 고객이 공개 청구서 페이지에서 다운로드할 수 있어요.",
       "willIssue": "발행 예정",
-      "willIssueDesc": "입금이 확인되면 발행해 드립니다."
+      "willIssueDesc": "입금이 확인되면 발행해 드립니다.",
+      "issueMode": {
+        "title": "세금계산서 발행 방식",
+        "per_installment": "회차마다",
+        "once": "완납 뒤 한 번에",
+        "by": {
+          "client": "고객 희망",
+          "issuer": "확정"
+        },
+        "locked": {
+          "installment_issued": "회차 세금계산서가 이미 발행돼 회차마다로 고정됐습니다.",
+          "invoice_issued": "총액 세금계산서가 이미 발행돼 바꿀 수 없습니다."
+        },
+        "hint": "지급 약정일이 공급시기인 계약(중간지급조건부 등)은 회차마다 발행해야 합니다. 용역이 완납보다 먼저 끝나면 완료일 기준으로 발행하세요.",
+        "longSpan": "첫 회차와 마지막 회차 기한이 6개월 이상 떨어져 있습니다. 한 번에 발행이 맞는지 계약을 확인하세요.",
+        "perInstStatus": "회차별 발행 {{issued}}/{{total}}",
+        "perInstDesc": "결제가 확인된 회차의 ⋮ 메뉴에서 발행번호를 입력하세요.",
+        "perInstDescRecipient": "결제가 확인된 회차마다 발행해 드립니다.",
+        "onceDesc": "모든 회차 결제가 끝나면 총액으로 1장 발행합니다."
+      }
     },
     "bank": {
       "title": "입금 안내",
@@ -852,7 +873,8 @@
       "roundSuffix": "{{n}}차",
       "pending": "대기",
       "markFromDetail": "단일 청구서의 세금계산서 마킹은 청구서 상세에서 진행해주세요.",
-      "issueFailed": "발행 실패"
+      "issueFailed": "발행 실패",
+      "onceTotal": "분할 · 총액 1장"
     },
     "corrections": {
       "needed": "수정 필요",
@@ -1119,7 +1141,25 @@
       "registeredNotice": "고객님 정보로 발행됩니다 — 아래는 고객정보에 등록된 내용이에요. 확인 후 신청하시면 되고, 다르면 수정할 수 있어요.",
       "willSaveNotice": "입력하신 정보는 고객정보에 저장되어 다음 발행 때 자동으로 채워져요.",
       "typeRow": "발행 유형",
-      "editCancel": "← 확인 화면으로 돌아가기"
+      "editCancel": "← 확인 화면으로 돌아가기",
+      "issueMode": {
+        "title": "세금계산서 발행 방식",
+        "per_installment": "회차마다",
+        "once": "완납 뒤 한 번에",
+        "supplyVat": "공급가 {{supply}} · 세액 {{vat}}",
+        "stIssued": "발행됨",
+        "stWaiting": "발행 대기",
+        "stUnpaid": "결제 전",
+        "onceLine": "모든 회차 결제가 끝나면 총액 {{amount}} 으로 1장 발행됩니다.",
+        "note": "희망하시는 방식을 신청 때 고를 수 있어요. 실제 발행은 발행자가 확정합니다.",
+        "locked": {
+          "installment_issued": "이미 회차 세금계산서가 발행돼 회차마다 발행됩니다.",
+          "invoice_issued": "세금계산서가 이미 발행됐습니다.",
+          "issuer_decided": "발행자가 발행 방식을 확정했습니다."
+        },
+        "perInstHint": "결제하신 회차마다 그 금액으로 발행됩니다 — {{list}}",
+        "onceHint": "모든 회차 결제가 끝난 뒤 총액으로 1장 발행됩니다."
+      }
     },
     "contact": "문의하기",
     "card": {

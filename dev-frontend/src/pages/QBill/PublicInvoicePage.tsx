@@ -16,6 +16,7 @@ import { openExternalUrl } from '../../services/native';
 import { usePublicRevalidate } from '../../hooks/usePublicRevalidate';
 import i18next from 'i18next';
 import { formatRate, taxTagKey } from '../../utils/taxCalc';
+import { PublicReceiptIssueBlock, PublicReceiptIssueChoice, RcToggleRow, RcToggleBtn, type IssueMode } from './PublicReceiptIssue';
 
 interface Installment {
   id: number;
@@ -29,7 +30,16 @@ interface Installment {
   notify_paid_at: string | null;
   notify_payer_name: string | null;
   card_pay_url?: string | null;   // 외부 카드 결제 링크(회차)
+  // 회차 증빙 — 서버 파생값(승인번호는 오지 않는다). 공급가·세액은 증빙 큐와 같은 함수.
+  tax_issued?: boolean;
+  tax_invoice_at?: string | null;
+  cash_issued?: boolean;
+  tax_invoice_file?: boolean;
+  cash_receipt_file?: boolean;
+  supply?: number | null;
+  vat?: number | null;
 }
+
 
 // 카드 결제 «대금 받는 곳» — 수단별. 서버 services/cardPayLink.payeesForPublic
 interface CardPayee { name: string | null; reg_no: string | null }
@@ -101,6 +111,8 @@ interface PublicInvoice {
     client_country: string | null;
     tax_invoice_file?: boolean;   // #77 — 발행 파일 첨부 여부
     cash_receipt_file?: boolean;
+    // 분할 + 세금계산서 발행 방식 — mode null 이면 선택 대상 아님. 고객 선택은 «희망», 발행자가 확정.
+    issue?: { mode: IssueMode | null; can_choose: boolean; locked_reason: string | null };
   };
 }
 
@@ -177,6 +189,7 @@ const PublicInvoicePage: React.FC = () => {
   const [rcErr, setRcErr] = useState<string | null>(null);
   // 확인-only 뷰 (Fable 설계): 프리필이 충분하면 읽기전용 요약(confirm), 아니면 전체 폼(edit).
   const [rcMode, setRcMode] = useState<'confirm' | 'edit'>('edit');
+  const [rcIssueMode, setRcIssueMode] = useState<IssueMode>('per_installment');
   const [rcCanConfirm, setRcCanConfirm] = useState(false);
 
   const load = useCallback(async (silent = false) => {
@@ -318,6 +331,7 @@ const PublicInvoicePage: React.FC = () => {
     };
     setRcBizType(type);
     setRcForm(nextForm);
+    setRcIssueMode(invoice?.receipt?.issue?.mode === 'once' ? 'once' : 'per_installment');
     const sufficient = rcPrefillSufficient(nextForm, type);
     setRcCanConfirm(sufficient);
     setRcMode(sufficient ? 'confirm' : 'edit');   // 충분하면 요약(확인-only), 아니면 전체 폼
@@ -339,6 +353,10 @@ const PublicInvoicePage: React.FC = () => {
       const body = rcBizType === 'business'
         ? { biz_type: 'business', biz_name: rcForm.biz_name, biz_tax_id: rcForm.biz_tax_id, biz_ceo: rcForm.biz_ceo, biz_category: rcForm.biz_category, biz_item: rcForm.biz_item, biz_address: rcForm.biz_address, tax_email: rcForm.tax_email, requested_by_name: rcForm.requested_by_name, contact_phone: rcForm.contact_phone }
         : { biz_type: 'individual', cr_purpose: rcForm.cr_purpose, cr_identifier: rcForm.cr_identifier, requested_by_name: rcForm.requested_by_name, contact_phone: rcForm.contact_phone };
+      // 분할 세금계산서 발행 방식(희망) — 고를 수 있을 때만 싣는다. 잠겼으면 서버도 무시한다.
+      if (rcBizType === 'business' && invoice?.receipt?.issue?.mode && invoice.receipt.issue.can_choose) {
+        (body as Record<string, unknown>).issue_mode = rcIssueMode;
+      }
       const r = await fetch(`/api/invoices/public/${token}/receipt-request`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
       });
@@ -693,6 +711,8 @@ const PublicInvoicePage: React.FC = () => {
           return (
             <Section>
               <SectionTitle>{t('public.receipt.title', '증빙 발행 (세금계산서 · 현금영수증)')}</SectionTitle>
+              {/* 분할 + 세금계산서 — 발행 방식과 회차별 발행 상태(서버 파생값만 읽는다) */}
+              {rc.issue?.mode && <PublicReceiptIssueBlock fmt={formatMoney} issue={rc.issue} installments={invoice.installments} grandTotal={invoice.grand_total} currency={invoice.currency} token={token || ''} />}
               {(taxIssued || cashIssued) ? (
                 <>
                   <NotifyDoneBox>
@@ -835,6 +855,11 @@ const PublicInvoicePage: React.FC = () => {
                 <span>{t('public.receipt.requestAmount', '신청 금액')}</span>
                 <strong>{formatMoney(invoice.grand_total, invoice.currency)} <em>({taxTag})</em></strong>
               </RcAmountBox>
+              {/* 분할 + 사업자 — 세금계산서를 회차마다 받을지, 완납 뒤 한 번에 받을지(희망). 발행자가 확정한다. */}
+              {rcBizType === 'business' && invoice.receipt?.issue?.mode && (
+                <PublicReceiptIssueChoice fmt={formatMoney} issue={invoice.receipt.issue} value={rcIssueMode} onChange={setRcIssueMode}
+                  installments={invoice.installments} currency={invoice.currency} />
+              )}
               {rcMode === 'confirm' ? (
                 <>
                   <RcSummary>
@@ -1269,15 +1294,6 @@ const RcEditToggle = styled.button`
   font-size: 0.8125rem; font-weight: 600; color: #0F766E; cursor: pointer;
   &:hover { color: #0D9488; text-decoration: underline; }
   &:focus-visible { outline: 2px solid rgba(15,118,110,0.35); outline-offset: 2px; border-radius: 4px; }
-`;
-const RcToggleRow = styled.div`display: flex; gap: 8px; margin-bottom: 4px;`;
-const RcToggleBtn = styled.button<{ $active: boolean }>`
-  flex: 1; min-height: 44px; padding: 10px 12px; font-size: 0.8125rem; font-weight: 600;
-  border-radius: 8px; cursor: pointer; transition: all .12s;
-  color: ${p => p.$active ? '#0F766E' : '#64748B'};
-  background: ${p => p.$active ? '#F0FDFA' : '#FFF'};
-  border: 1.5px solid ${p => p.$active ? '#0D9488' : '#E2E8F0'};
-  &:hover { border-color: ${p => p.$active ? '#0D9488' : '#CBD5E1'}; }
 `;
 const RcTwoCol = styled.div`display: grid; grid-template-columns: 1fr 1fr; gap: 10px;`;
 const RcErr = styled.div`

@@ -143,6 +143,14 @@ export interface ApiInvoice {
   //   프론트에서 receipt_type/tax_invoice_status 로 자체 판정하면 옛 데이터·정기청구처럼
   //   receipt_type 이 'none' 인 건에서 큐(대기중)와 상세(발행 대상 아님)가 갈라진다.
   receipt_kind?: 'tax' | 'cash' | null;
+  // 분할 + 세금계산서의 발행 방식 — 서버 receiptsDue.receiptIssueModeOf 판정값(null = 선택 대상 아님).
+  //   by: 'client' = 고객 희망 · 'issuer' = 발행자 확정 · null = 기본값. locked_reason 이 있으면 바꿀 수 없다.
+  receipt_issue?: {
+    mode: ReceiptIssueMode;
+    by: 'client' | 'issuer' | null;
+    at: string | null;
+    locked_reason: 'installment_issued' | 'invoice_issued' | null;
+  } | null;
   receipt_profile?: {
     biz_type?: 'business' | 'individual';
     biz_name?: string | null; biz_tax_id?: string | null; biz_ceo?: string | null;
@@ -386,6 +394,17 @@ export async function markInstallmentCashReceipt(
   return expectOk<ApiInstallment>(r);
 }
 
+export type ReceiptIssueMode = 'per_installment' | 'once';
+// 분할 청구서 세금계산서 발행 방식 확정(발행자) — 고객 희망보다 우선하고, 확정하면 고객 화면에서 바꿀 수 없다.
+export async function setReceiptIssueMode(
+  businessId: number, invoiceId: number, mode: ReceiptIssueMode,
+): Promise<{ mode: ReceiptIssueMode; by: 'issuer'; at: string; locked_reason: string | null }> {
+  const r = await apiFetch(`/api/invoices/${businessId}/${invoiceId}/receipt-issue-mode`, {
+    method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mode }),
+  });
+  return expectOk(r);
+}
+
 // 단건 청구서 증빙 발행 마킹 (분할 아님) — 세금계산서 / 현금영수증
 export async function markInvoiceTaxInvoice(
   businessId: number, invoiceId: number,
@@ -421,6 +440,7 @@ export interface ReceiptDueRow {
   installment_id: number | null;
   installment_no: number | null;
   installment_label: string | null;
+  issue_mode?: 'once';   // 분할 청구서를 «완납 뒤 한 번에» 총액 1장으로 발행하는 행
   amount: number;
   /** 증빙에 적을 공급가·세액 — 분할이면 회차 몫(마지막 회차가 차이 흡수, 서버 receiptsDue) */
   supply?: number; vat?: number;

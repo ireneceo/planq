@@ -156,7 +156,7 @@ async function progressProject(projectId) {
     loadDealDocs(projectId),
     Invoice.findAll({
       where: { project_id: projectId },
-      attributes: ['id', 'status', 'paid_at', 'sent_at', 'paid_amount', 'grand_total', 'installment_mode', 'tax_invoice_status'],
+      attributes: ['id', 'status', 'paid_at', 'sent_at', 'paid_amount', 'grand_total', 'installment_mode', 'tax_invoice_status', 'tax_invoice_external_id', 'meta'],   // meta·external_id — 분할 발행 방식 판정(receiptIssueModeOf)
       include: [
         { model: InvoiceInstallment, as: 'installments', separate: true, order: [['installment_no', 'ASC']] },
         { model: Client, attributes: ['is_business', 'country'] },
@@ -305,22 +305,14 @@ function evaluateStage(stage, posts, invoices, sigsByPost, prevCompleted, movedP
       // paid 회차 중 tax_invoice_no 미입력 카운트
       let pendingCount = 0;
       let paidCount = 0;
+      // 발행 단위는 receiptsDue.taxIssueUnitsOf 한 술어 — 분할 회차마다 / 분할 «한 번에»·단건은 청구서 단위.
+      //   단건: 예전엔 paidCount 만 올리고 미발행을 세지 않아 입금만 하면 «완료» 였다(Fable 2026-11-04).
+      //   분할 «한 번에»: 회차만 세서 총액 발행 뒤에도 영영 미완료였다(Fable 2026-12-01).
+      const { taxIssueUnitsOf } = require('./receiptsDue');
       for (const inv of businessInvoices) {
-        const insts = inv.installments || [];
-        if (inv.installment_mode === 'split' && insts.length > 0) {
-          for (const it of insts) {
-            if (it.status === 'paid') {
-              paidCount++;
-              if (!it.tax_invoice_no) pendingCount++;
-            }
-          }
-        } else if (inv.status === 'paid') {
-          // 단건 — 청구서 자체의 tax_invoice_status 로 판정한다(POST /:biz/:id/mark-tax-invoice 가 'issued' 로 둔다).
-          //   예전엔 paidCount 만 올리고 미발행을 세지 않아, 사업자 고객 단건 청구는 입금만 하면 세금계산서를 안 끊어도
-          //   «세금계산서 발행: 완료» 였다(Fable 2026-11-04 실측 — 성주재단 같은 가장 흔한 모양).
-          paidCount++;
-          if (inv.tax_invoice_status !== 'issued') pendingCount++;
-        }
+        const u = taxIssueUnitsOf(inv);
+        paidCount += u.paid;
+        pendingCount += u.pending;
       }
       if (paidCount === 0) {
         if (stage.status === 'pending' && prevCompleted) {
@@ -472,14 +464,11 @@ async function deriveActionForStage(stage, projectId) {
       // 사업자 고객(국내) + paid + 세금계산서 미발행 — 분할은 회차, 단건은 청구서 자체(엔진 판정과 같은 술어)
       for (const inv of invoices) {
         if (!inv.Client?.is_business || (inv.Client?.country || 'KR') !== 'KR') continue;
-        const insts = inv.installments || [];
-        if (inv.installment_mode === 'split' && insts.length > 0) {
-          const target = insts.find(i => i.status === 'paid' && !i.tax_invoice_no);
-          if (target) {
-            return { ...base, action_kind: 'mark_tax_invoice', label: '세금계산서 발행하기', hint: `${inv.invoice_number} · ${target.label} · 외부 발행 후 번호 마킹`, link: `/bills?tab=invoices&invoice=${inv.id}` };
-          }
-        } else if (inv.status === 'paid' && inv.tax_invoice_status !== 'issued') {
-          return { ...base, action_kind: 'mark_tax_invoice', label: '세금계산서 발행하기', hint: `${inv.invoice_number} · 외부 발행 후 번호 마킹`, link: `/bills?tab=invoices&invoice=${inv.id}` };
+        // 엔진 판정과 같은 술어(receiptsDue.taxIssueUnitsOf) — 분할 «한 번에» 면 회차가 아니라 청구서 단위로 안내
+        const u = require('./receiptsDue').taxIssueUnitsOf(inv);
+        if (u.pending > 0) {
+          const hint = u.target ? `${inv.invoice_number} · ${u.target.label} · 외부 발행 후 번호 마킹` : `${inv.invoice_number} · 외부 발행 후 번호 마킹`;
+          return { ...base, action_kind: 'mark_tax_invoice', label: '세금계산서 발행하기', hint, link: `/bills?tab=invoices&invoice=${inv.id}` };
         }
       }
       return { ...base, action_kind: 'wait_or_proceed', label: '세금계산서 처리 완료', hint: null, link: null };

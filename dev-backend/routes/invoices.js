@@ -11,7 +11,7 @@ const { resolveRecurringInfo } = require('../services/invoiceRecurring');
 // 청구서 PDF 빌더 — 라우트·정기청구 2엔진 공용 단일 착지점 (services/invoicePdf.js).
 const { buildInvoicePdf } = require('../services/invoicePdf');
 // 증빙 종류 판정 단일 원천 — 증빙 큐(대시보드 인박스·Q Bill 증빙 탭)와 상세 표시가 갈라지지 않게 공용.
-const { receiptKindOf, payerCodeOf, resolveReceiptProfile, loadPriorReceiptProfiles } = require('../services/receiptsDue');
+const { receiptKindOf, payerCodeOf, resolveReceiptProfile, loadPriorReceiptProfiles, installmentSupplies, receiptIssueModeOf, receiptIssueLockOf, RECEIPT_ISSUE_MODES } = require('../services/receiptsDue');
 // 공급자(보내는 쪽) 정보 — 청구서 응답·PDF·메일이 **같은 함수**를 쓴다 (2026-09-03)
 const { senderBlockOf, SENDER_ATTRIBUTES } = require('../services/invoiceSender');
 const { logBillEvent, listBillEvents } = require('../services/billEvents');
@@ -104,6 +104,7 @@ const { isBotOrScanner } = require('../utils/botUa');   // 공개 링크 «열�
 
 // 품목 금액 입력 검증·분할 회차 검증·초안 만들기 — services/invoiceCreate 한 곳(서명 완료 자동 초안과 같은 계산).
 const { itemsAmountsValid, installmentsError, insertDraftInvoice, computeAmounts } = require('../services/invoiceCreate');
+const { taxMarksOf, issuerIssueView, publicIssueView } = require('../services/receiptIssue');
 
 // ─── 공개 결제 페이지 (인증 없음 — share_token 기반) ───
 // /:businessId 매칭보다 먼저 와야 함
@@ -172,6 +173,10 @@ router.get('/public/:token', optionalAuth, async (req, res, next) => {
     // 증빙 정보 — 상세·목록과 같은 함수에 같은 입력(직전 제출본 포함, B-⑤)
     const publicPrior = await loadPriorReceiptProfiles([invoice]);
     const publicRp = resolveReceiptProfile(invoice, invoice.Client || null, publicPrior(invoice));
+    // 분할 회차의 공급가·세액(증빙 큐와 같은 함수) + 세금계산서 발행 방식
+    const publicInsts = invoice.installments || [];
+    const publicSupplies = installmentSupplies(invoice, publicInsts);
+    const publicIssue = publicIssueView(invoice, publicInsts, receiptKindOf(invoice, invoice.Client || null));
     // 출처 문서 (있다면 제목만) — 그 문서의 공유 토큰은 싣지 않는다(B-④: 청구서 링크 소지자가 문서까지 열게 된다)
     let sourcePost = null;
     if (invoice.source_post_id) {
@@ -218,6 +223,11 @@ router.get('/public/:token', optionalAuth, async (req, res, next) => {
         card_pay_url: i.card_pay_url || null,
         // #77 — 발행된 증빙 파일 존재 여부 (다운로드 버튼 표시)
         tax_invoice_file: !!i.tax_invoice_file_id, cash_receipt_file: !!i.cash_receipt_file_id,
+        // 회차 증빙 상태 — 발행 여부·날짜만(승인번호는 내보내지 않는다). 공급가·세액은 증빙 큐와 같은 함수(installmentSupplies).
+        tax_issued: !!i.tax_invoice_no, tax_invoice_at: i.tax_invoice_no ? i.tax_invoice_at : null,
+        cash_issued: !!i.cash_receipt_no,
+        supply: publicSupplies.has(i.id) ? publicSupplies.get(i.id) : null,
+        vat: publicSupplies.has(i.id) ? roundMoney(Number(i.amount || 0) - publicSupplies.get(i.id), invoice.currency || 'KRW') : null,
       })),
       client: invoice.Client ? {
         display_name: invoice.Client.display_name,
@@ -249,6 +259,9 @@ router.get('/public/:token', optionalAuth, async (req, res, next) => {
         // #77 — 발행된 증빙 파일 존재 여부 (invoice 레벨, 다운로드 버튼 표시)
         tax_invoice_file: !!invoice.tax_invoice_file_id,
         cash_receipt_file: !!invoice.cash_receipt_file_id,
+        // 분할 + 세금계산서 — 발행 방식(회차마다 / 완납 뒤 한 번에). 고객은 «희망», 발행자가 확정(Fable 설계 2026-12-01).
+        //   mode null = 선택 대상 아님. 프론트는 이 값만 읽는다(tax_invoice_status 직독 금지).
+        issue: publicIssue,
       },
       // ★ 공급자 정보 공식은 services/invoiceSender.senderBlockOf 하나뿐이다 (2026-09-03).
       //   여기에 사본을 두면 PDF·메일과 조용히 갈라진다 — 실제로 갈라져 있었다:
@@ -533,7 +546,9 @@ router.post('/public/:token/receipt-request', publicReceiptLimiter, async (req, 
         contact_phone: s(b.contact_phone, 40),          // 담당자 연락처
       };
       receiptType = 'tax_invoice';
-      statusPatch = { tax_invoice_status: 'pending' };
+      // 이미 발행된 증빙을 «대기» 로 되돌리지 않는다 — 고객이 정보를 다시 내도 발행 사실은 그대로(Fable 2026-12-01 실측:
+      //   발행 뒤 재제출로 status 가 pending 이 되어 증빙 큐(발행번호로 판정)와 프로젝트 단계(상태로 판정)가 갈라졌다).
+      statusPatch = (invoice.tax_invoice_status === 'issued' || invoice.tax_invoice_external_id) ? {} : { tax_invoice_status: 'pending' };
     } else {
       const ident = digits(b.cr_identifier);
       if (ident.length < 8) return errorResponse(res, 'invalid_cr_identifier', 400); // 휴대폰/사업자번호
@@ -544,7 +559,18 @@ router.post('/public/:token/receipt-request', publicReceiptLimiter, async (req, 
         requested_by_name: s(b.requested_by_name, 80),
       };
       receiptType = 'cash_receipt';
-      statusPatch = { cash_receipt_status: 'pending' };
+      statusPatch = (invoice.cash_receipt_status === 'issued' || invoice.cash_receipt_no) ? {} : { cash_receipt_status: 'pending' };
+    }
+
+    // 분할 + 세금계산서면 고객의 «희망» 발행 방식(회차마다 / 완납 뒤 한 번에)을 같이 받는다 — 발행자가 최종 확정.
+    //   잠겼으면(이미 발행·발행자가 정함) 조용히 무시하고 증빙 정보 제출은 그대로 받는다(제출을 실패시키면 정보까지 잃는다).
+    let issuePatch = {};
+    let issueModeIgnored = false;
+    const wantMode = RECEIPT_ISSUE_MODES.includes(b.issue_mode) ? b.issue_mode : null;
+    if (wantMode && receiptType === 'tax_invoice' && invoice.installment_mode === 'split') {
+      const insts = await taxMarksOf(invoice);
+      if (receiptIssueLockOf(invoice, insts, 'client')) issueModeIgnored = true;
+      else issuePatch = { meta: { ...(invoice.meta || {}), receipt_issue: { mode: wantMode, by: 'client', at: new Date().toISOString() } } };
     }
 
     await invoice.update({
@@ -552,6 +578,7 @@ router.post('/public/:token/receipt-request', publicReceiptLimiter, async (req, 
       receipt_profile: profile,
       receipt_requested_at: new Date(),
       ...statusPatch,
+      ...issuePatch,
     });
 
     // ★ 고객 마스터(clients)는 고치지 않는다(FIX_0AB B-⑤) — 링크가 전달되면 제3자가 고객 정보·세금계산서 수신 메일을
@@ -572,7 +599,8 @@ router.post('/public/:token/receipt-request', publicReceiptLimiter, async (req, 
         userIds: members.map((m) => m.user_id),
         businessId: invoice.business_id, eventKind: 'tax_invoice',
         title: `${kindLabel} 발행 요청 도착`,
-        body: `${invoice.invoice_number} — 고객이 ${kindLabel} 정보를 확인·제출했습니다`,
+        // 분할 발행 방식 희망이 바뀌면 증빙 큐의 회차 행이 들어가거나 빠진다 — 발행자가 알 수 있게 알림에 같이 적는다
+        body: `${invoice.invoice_number} — 고객이 ${kindLabel} 정보를 확인·제출했습니다${issuePatch.meta ? ` (희망 발행 방식: ${issuePatch.meta.receipt_issue.mode === 'once' ? '완납 뒤 한 번에' : '회차마다'})` : ''}`,
         link: `${appUrl()}/bills?tab=invoices&invoice=${invoice.id}`,
         ctaLabel: '청구서 보기',
         workspaceName: biz?.brand_name || biz?.name || null,
@@ -582,8 +610,8 @@ router.post('/public/:token/receipt-request', publicReceiptLimiter, async (req, 
     const io = req.app.get('io');
     if (io) io.to(`business:${invoice.business_id}`).emit('inbox:refresh', { reason: 'receipt_requested', invoice_id: invoice.id });
 
-    require('../services/auditService').logAudit(req, { action: 'invoice.receipt_request', targetType: 'invoice', targetId: invoice.id, businessId: invoice.business_id, newValue: { receipt_type: receiptType, client_id: invoice.client_id || null } }); // 무인증 — 번호·식별값은 싣지 않는다
-    return successResponse(res, { receipt_type: receiptType, requested: true }, 'Receipt requested');
+    require('../services/auditService').logAudit(req, { action: 'invoice.receipt_request', targetType: 'invoice', targetId: invoice.id, businessId: invoice.business_id, newValue: { receipt_type: receiptType, client_id: invoice.client_id || null, ...(issuePatch.meta ? { issue_mode: issuePatch.meta.receipt_issue.mode } : {}) } }); // 무인증 — 번호·식별값은 싣지 않는다
+    return successResponse(res, { receipt_type: receiptType, requested: true, ...(issueModeIgnored ? { issue_mode_ignored: true } : {}) }, 'Receipt requested');
   } catch (error) { next(error); }
 });
 
@@ -1228,6 +1256,8 @@ router.get('/:businessId/:id', authenticateToken, attachWorkspaceScope(), requir
     //   레거시(receipt_type='none' + 한국 사업자) 건에 "발행 대상 아님" 이 뜬다(운영 피드백 2026-08-03).
     payload.receipt_kind = receiptKindOf(invoice, invoice.Client || null);
     payload.payer_code = payerCodeOf(invoice, invoice.Client || null);   // #274
+    // 분할 세금계산서 발행 방식 — 판정은 receiptsDue 한 곳. by = 누가 정했나(client 희망 / issuer 확정 / null 기본값)
+    payload.receipt_issue = issuerIssueView(invoice, invoice.installments || [], payload.receipt_kind);
     // ★ 증빙 정보(공급받는자) — receipt_profile 은 **고객이 공개 페이지에서 입력한** 값이라
     //   계좌이체만 하는 정기 구독 고객은 영영 NULL 이다. 화면이 그것만 보면 사업자 정보가
     //   저장돼 있어도 아무것도 안 뜬다 (운영 2026-09-01, 고객 #6 청구서 4건 전부 NULL).
@@ -1823,6 +1853,12 @@ router.post('/:businessId/:id/installments/:installId/mark-tax-invoice', authent
       where: { id: req.params.installId, invoice_id: invoice.id },
     });
     if (!inst) return errorResponse(res, 'Installment not found', 404);
+    // 이중 발행 차단 — «완납 뒤 한 번에» 로 정한 청구서는 회차에 세금계산서를 달 수 없다(청구서 단위로 1장).
+    {
+      const allInsts = await taxMarksOf(invoice);
+      if (receiptIssueModeOf(invoice, allInsts, 'tax') === 'once') return errorResponse(res, 'receipt_issue_once — 완납 뒤 한 번에 발행으로 정한 청구서입니다', 400);
+      if (invoice.tax_invoice_status === 'issued' || invoice.tax_invoice_external_id) return errorResponse(res, 'invoice_tax_issued — 청구서 단위 세금계산서가 이미 발행됐습니다', 400);
+    }
     const no = req.body?.tax_invoice_no ? String(req.body.tax_invoice_no).slice(0, 50) : null;
     const at = req.body?.tax_invoice_at ? new Date(req.body.tax_invoice_at) : new Date();
     if (!no) return errorResponse(res, 'tax_invoice_no required', 400);
@@ -2022,6 +2058,11 @@ router.post('/:businessId/:id/mark-tax-invoice', authenticateToken, checkBusines
   try {
     const invoice = await Invoice.findOne({ where: { id: req.params.id, business_id: req.params.businessId } });
     if (!invoice) return errorResponse(res, 'Invoice not found', 404);
+    // 이중 발행 차단 — 분할 청구서는 «완납 뒤 한 번에» 일 때만 청구서 단위 1장. 회차마다면 회차에 단다.
+    if (invoice.installment_mode === 'split') {
+      const allInsts = await taxMarksOf(invoice);
+      if (receiptIssueModeOf(invoice, allInsts, 'tax') !== 'once') return errorResponse(res, 'receipt_issue_per_installment — 분할 청구서는 회차마다 발행합니다', 400);
+    }
     const no = req.body?.tax_invoice_no ? String(req.body.tax_invoice_no).slice(0, 50) : null;
     const at = req.body?.tax_invoice_at ? new Date(req.body.tax_invoice_at) : new Date();
     if (!no) return errorResponse(res, 'tax_invoice_no required', 400);
@@ -2261,6 +2302,46 @@ router.delete('/:businessId/:id/installments/:installId', authenticateToken, che
     //   `invoice` 인스턴스로 부른다 — 이 스코프에 갱신본 변수는 없고, broadcastInvoice 는 business_id 만 쓴다.
     broadcastInvoice(req, invoice, 'invoice:updated');
     successResponse(res, inst, 'Installment canceled');
+  } catch (error) { next(error); }
+});
+
+// ─── 분할 청구서 세금계산서 발행 방식 확정 (2026-12-01, Fable 설계) ───
+// PATCH /:businessId/:id/receipt-issue-mode  body: { mode: 'per_installment' | 'once' }
+//   고객은 공개 화면에서 «희망» 만 낸다(receipt-request issue_mode). 최종은 발행자 — 여기서 정하면 by:'issuer' 로 고객 변경이 잠긴다.
+//   잠금: 회차 발행 있음 / 청구서 단위 발행 있음 → 409 receipt_issue_locked. 판정은 receiptsDue 한 곳.
+router.patch('/:businessId/:id/receipt-issue-mode', authenticateToken, checkBusinessAccess, requireMenu('qbill', 'write'), async (req, res, next) => {
+  if (!assertInvoiceMutationOwner(req, res)) return;
+  try {
+    const invoice = await Invoice.findOne({
+      where: { id: req.params.id, business_id: req.params.businessId },
+      include: [
+        { model: Client, attributes: ['id', 'is_business', 'country'] },
+        { model: InvoiceInstallment, as: 'installments', separate: true, attributes: ['id', 'tax_invoice_no'] },
+      ],
+    });
+    if (!invoice) return errorResponse(res, 'Invoice not found', 404);
+    const mode = req.body && RECEIPT_ISSUE_MODES.includes(req.body.mode) ? req.body.mode : null;
+    if (!mode) return errorResponse(res, 'invalid_mode', 400);
+    if (invoice.status === 'canceled') return errorResponse(res, 'invoice_closed', 400);
+    const cur = receiptIssueModeOf(invoice, invoice.installments || []);
+    if (!cur) return errorResponse(res, 'not_applicable — 분할 + 세금계산서 청구서만 고를 수 있습니다', 400);
+    const lock = receiptIssueLockOf(invoice, invoice.installments || [], 'issuer');
+    if (lock && mode !== cur) return res.status(409).json({ success: false, code: 'receipt_issue_locked', locked_reason: lock, message: 'receipt_issue_locked' });
+    const prev = (invoice.meta && invoice.meta.receipt_issue) || null;
+    const meta = { ...(invoice.meta || {}), receipt_issue: { mode, by: 'issuer', at: new Date().toISOString() } };
+    await invoice.update({ meta });
+    require('../services/auditService').logAudit(req, {
+      action: 'invoice.receipt_issue_mode',
+      targetType: 'invoice',
+      targetId: invoice.id,
+      businessId: invoice.business_id,
+      oldValue: { receipt_issue: prev },
+      newValue: { receipt_issue: meta.receipt_issue },
+    });
+    broadcastInvoice(req, invoice);
+    const io = req.app.get('io');
+    if (io) io.to(`business:${invoice.business_id}`).emit('inbox:refresh', { reason: 'receipt_issue_mode', invoice_id: invoice.id });
+    return successResponse(res, { mode, by: 'issuer', at: meta.receipt_issue.at, locked_reason: lock });
   } catch (error) { next(error); }
 });
 

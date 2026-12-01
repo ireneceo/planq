@@ -17,7 +17,7 @@ import {
   formatMoney, invoiceStatusColor, installmentStatusColor,
   getInvoice, markInstallmentPaid, unmarkInstallmentPaid, unmarkInvoicePaid,
   markInstallmentTaxInvoice, cancelInstallment, updateInvoiceStatus,
-  markInvoiceTaxInvoice, markInvoiceCashReceipt,
+  markInvoiceTaxInvoice, markInvoiceCashReceipt, setReceiptIssueMode, type ReceiptIssueMode,
   findConversationForClient, deleteInvoice, sendInvoiceReminder, sendInvoicePreview, resendInvoice, downloadInvoicePdf,
   sendInvoice, duplicateInvoice,
   setInvoiceOverdueNotify,
@@ -25,6 +25,7 @@ import {
   type ApiInvoice, type ApiInstallment, type ApiReceiptCorrection, type ApiInvoiceStatusEvent, type ApiBillEvent,
 } from '../../services/invoices';
 import { formatRate } from '../../utils/taxCalc';
+import { SegmentedToggle, SegmentedBtn } from '../../components/Common/segmentedToggle';
 import RecurringBillingNote from '../../components/QBill/RecurringBillingNote';
 import CardPayLinkSection, { cardPayLinkVisible } from './CardPayLinkSection';
 import PayerCodeEditor from './PayerCodeEditor';
@@ -305,6 +306,14 @@ export default function InvoiceDetailDrawer({ invoice: initialInvoice, onClose, 
   const handleMarkTax = (installmentId: number) => {
     setTaxNoInput(''); setTaxFile(null);
     setTaxModal({ installmentId, kind: 'tax' });
+  };
+  // 분할 세금계산서 발행 방식 확정 — 선택 자체가 결과인 액션(저장 버튼 없음). 서버가 잠금(409)을 판정한다.
+  const handleIssueMode = async (mode: ReceiptIssueMode) => { // autosave-exempt: 두 값 중 고르는 즉시 확정되는 액션
+    if (busy || !invoice.receipt_issue || invoice.receipt_issue.mode === mode && invoice.receipt_issue.by === 'issuer') return;
+    setBusy(true);
+    try { await setReceiptIssueMode(invoice.business_id, invoice.id, mode); await refresh(); }
+    catch (e) { financeErr(e); }
+    finally { setBusy(false); }
   };
   const handleMarkInvoiceReceipt = (kind: 'tax' | 'cash') => {
     setTaxNoInput(''); setTaxFile(null);
@@ -892,6 +901,7 @@ export default function InvoiceDetailDrawer({ invoice: initialInvoice, onClose, 
                   onMarkPaid={handleMarkPaid}
                   onUnmarkPaid={handleUnmarkPaid}
                   onMarkTax={handleMarkTax}
+                  taxOnce={invoice.receipt_issue?.mode === 'once'}
                   onCancel={handleCancelInst}
                   // #274 — 회차 ⋮ 메뉴(결제완료·발행 마킹·결제취소·회차취소)는 전부 발행자 액션이다.
                   //   분할 청구서를 받은 고객에게 "결제 완료로 표시" 가 보이면 안 된다.
@@ -976,6 +986,16 @@ export default function InvoiceDetailDrawer({ invoice: initialInvoice, onClose, 
           const rawStatus = isCash ? (invoice.cash_receipt_status || 'none') : invoice.tax_invoice_status;
           const status = (rawStatus === 'none' && invoice.receipt_kind) ? 'pending' : rawStatus;
           const issuedNo = isCash ? invoice.cash_receipt_no : invoice.tax_invoice_external_id;
+          // 분할 + 세금계산서: 발행 방식(회차마다 / 완납 뒤 한 번에). 회차마다면 상태는 회차 발행 수로 말한다 —
+          //   청구서 단위 상태(tax_invoice_status)는 회차 발행을 모른다.
+          const ri = invoice.receipt_issue || null;
+          const perInst = !!ri && ri.mode === 'per_installment';
+          const liveInsts = installments.filter(i => i.status !== 'canceled');
+          const instIssued = liveInsts.filter(i => !!i.tax_invoice_no).length;
+          const dueDays = (() => {
+            const ds = liveInsts.map(i => i.due_date).filter(Boolean).map(d => new Date(String(d).split('T')[0]).getTime());
+            return ds.length >= 2 ? (Math.max(...ds) - Math.min(...ds)) / 86400000 : 0;
+          })();
           return (
             <Section>
               <SectionTitle>{isCash ? t('detail.tax.titleCash', { defaultValue: '현금영수증' }) : t('detail.tax.title')}</SectionTitle>
@@ -1006,6 +1026,46 @@ export default function InvoiceDetailDrawer({ invoice: initialInvoice, onClose, 
                   )}
                 </ReceiptInfoBox>
               )}
+              {ri && (
+                <IssueModeBox data-testid="invoice-receipt-issue">
+                  <IssueModeHead>
+                    <span>{t('detail.tax.issueMode.title')}</span>
+                    {ri.by && <IssueModeBy>{t(`detail.tax.issueMode.by.${ri.by}`)}</IssueModeBy>}
+                  </IssueModeHead>
+                  {caps.canMarkReceipt && !ri.locked_reason ? (
+                    <SegmentedToggle role="radiogroup" aria-label={t('detail.tax.issueMode.title') as string}>
+                      {(['per_installment', 'once'] as const).map(m => (
+                        <SegmentedBtn key={m} type="button" role="radio" aria-checked={ri.mode === m}
+                          $active={ri.mode === m} disabled={busy}
+                          data-testid={`invoice-receipt-issue-${m}`}
+                          onClick={() => { void handleIssueMode(m); }}>
+                          {t(`detail.tax.issueMode.${m}`)}
+                        </SegmentedBtn>
+                      ))}
+                    </SegmentedToggle>
+                  ) : (
+                    <IssueModeValue>{t(`detail.tax.issueMode.${ri.mode}`)}</IssueModeValue>
+                  )}
+                  {ri.locked_reason && <IssueModeNote>{t(`detail.tax.issueMode.locked.${ri.locked_reason}`)}</IssueModeNote>}
+                  {caps.canMarkReceipt && <IssueModeNote>{t('detail.tax.issueMode.hint')}</IssueModeNote>}
+                  {caps.canMarkReceipt && ri.mode === 'once' && dueDays >= 183 && (
+                    <IssueModeWarn>{t('detail.tax.issueMode.longSpan')}</IssueModeWarn>
+                  )}
+                </IssueModeBox>
+              )}
+              {perInst ? (
+                <TaxBox $status={instIssued >= liveInsts.length && liveInsts.length > 0 ? 'issued' : 'pending'}>
+                  <TaxIcon $status={instIssued >= liveInsts.length && liveInsts.length > 0 ? 'issued' : 'pending'}>
+                    {instIssued >= liveInsts.length && liveInsts.length > 0 ? <CheckIcon size={14} /> : '!'}
+                  </TaxIcon>
+                  <TaxBody>
+                    <TaxLabel>{t('detail.tax.issueMode.perInstStatus', { issued: instIssued, total: liveInsts.length })}</TaxLabel>
+                    <TaxDesc>{viewer === 'recipient'
+                      ? t('detail.tax.issueMode.perInstDescRecipient')
+                      : t('detail.tax.issueMode.perInstDesc')}</TaxDesc>
+                  </TaxBody>
+                </TaxBox>
+              ) : (
               <TaxBox $status={status}>
                 <TaxIcon $status={status}>
                   {status === 'issued' ? <CheckIcon size={14} /> : status === 'pending' ? '!' : ''}
@@ -1026,9 +1086,12 @@ export default function InvoiceDetailDrawer({ invoice: initialInvoice, onClose, 
                     고객에겐 무엇을 받게 되는지만 말한다. */}
                 {status === 'pending' && (viewer === 'recipient'
                   ? <TaxDesc>{t('detail.tax.willIssueDesc', { defaultValue: '입금이 확인되면 발행해 드립니다.' }) as string}</TaxDesc>
-                  : <TaxDesc>{t('detail.tax.issuePromptDesc')}</TaxDesc>)}
+                  : <TaxDesc>{ri && ri.mode === 'once'
+                      ? t('detail.tax.issueMode.onceDesc')
+                      : t('detail.tax.issuePromptDesc')}</TaxDesc>)}
                 </TaxBody>
               </TaxBox>
+              )}
               {/* 단건 청구서 발행 마킹 (분할은 회차별로)
                   운영 #274 — **발행자 액션이다.** 액션바만 막고 여기를 놓쳐서, 한국 사업자 고객이
                   "세금계산서 발행번호 입력" 버튼을 그대로 보고 있었다(Fable 게이트 적발).
@@ -1040,6 +1103,14 @@ export default function InvoiceDetailDrawer({ invoice: initialInvoice, onClose, 
                   </ReceiptMarkBtn>
                   <ReceiptMarkBtn type="button" onClick={() => handleMarkInvoiceReceipt('cash')}>
                     {t('detail.tax.markCashBtn', { defaultValue: '현금영수증 번호 입력' })}
+                  </ReceiptMarkBtn>
+                </ReceiptMarkRow>
+              )}
+              {/* 분할 «완납 뒤 한 번에» — 총액 1장을 청구서 단위로 단다(서버가 회차 발행과 상호 차단). */}
+              {caps.canMarkReceipt && isSplit && ri && ri.mode === 'once' && status !== 'issued' && (
+                <ReceiptMarkRow>
+                  <ReceiptMarkBtn type="button" data-testid="invoice-receipt-once-mark" onClick={() => handleMarkInvoiceReceipt('tax')}>
+                    {t('detail.tax.markTaxBtn', { defaultValue: '세금계산서 발행번호 입력' })}
                   </ReceiptMarkBtn>
                 </ReceiptMarkRow>
               )}
@@ -1216,21 +1287,34 @@ interface InstallmentRowProps {
   onMarkPaid: (id: number) => void;
   onUnmarkPaid: (id: number) => void;
   onMarkTax: (id: number) => void;
+  /** 세금계산서를 «완납 뒤 한 번에» 발행 — 회차 발행 메뉴를 숨긴다(서버도 400). */
+  taxOnce?: boolean;
   onCancel: (id: number) => void;
   /** #274 — 발행자 액션(⋮ 메뉴)을 그릴지. 고객·member 는 false. 없으면 **안 그리는 쪽**이 기본(fail-closed). */
   canManage?: boolean;
 }
-function InstallmentRow({ ins, currency, busy, onMarkPaid, onUnmarkPaid, onMarkTax, onCancel, canManage = false }: InstallmentRowProps) {
+function InstallmentRow({ ins, currency, busy, onMarkPaid, onUnmarkPaid, onMarkTax, onCancel, canManage = false, taxOnce = false }: InstallmentRowProps) {
   const { t } = useTranslation('qbill');
   const sc = installmentStatusColor(ins.status);
   const [menuOpen, setMenuOpen] = useState(false);
 
   return (
-    <InstRowWrap>
+    <InstRowWrap data-testid={`invoice-installment-${ins.installment_no}`}>
       <InstNo>{ins.installment_no}</InstNo>
+      {/* 좌: 회차 이름 + (마일스톤 · 기한 · 비율) 한 줄 / 우: 금액 위·상태 아래.
+          480px 패널에 6칸(번호·이름·기한·금액·상태·메뉴)을 한 줄로 세우면 이름 칸이 30px 남짓이라
+          «선금(미팅 후)» 가 글자 단위로 꺾였다(2026-12-01 Irene «분할일정 배열이 이상해»). */}
       <InstInfo>
         <InstLabel>{ins.label}</InstLabel>
-        {ins.milestone_ref && <InstMilestone>{ins.milestone_ref}</InstMilestone>}
+        <InstMilestone>
+          {[
+            ins.milestone_ref,
+            ins.due_date
+              ? t('detail.installments.dueOn', { date: ins.due_date.split('T')[0] })
+              : t('detail.installments.dueNone'),
+            `${Number(ins.percent).toFixed(Number(ins.percent) % 1 ? 1 : 0)}%`,
+          ].filter(Boolean).join(' · ')}
+        </InstMilestone>
         {ins.status === 'paid' && ins.paid_at && (
           <InstSubMeta>
             <CheckIcon size={11} style={{ verticalAlign: '-1px' }} /> {t('detail.installments.paidAt', { date: ins.paid_at.split('T')[0] })}
@@ -1238,12 +1322,13 @@ function InstallmentRow({ ins, currency, busy, onMarkPaid, onUnmarkPaid, onMarkT
           </InstSubMeta>
         )}
       </InstInfo>
-      <InstDue>{ins.due_date ? ins.due_date.split('T')[0] : '—'}</InstDue>
-      <InstAmt>{formatMoney(ins.amount, currency)}</InstAmt>
-      <InstStatus $bg={sc.bg} $fg={sc.fg}>
-        <StatusDot $color={sc.dot} />
-        {t(`detail.installments.status.${ins.status}`)}
-      </InstStatus>
+      <InstRight>
+        <InstAmt>{formatMoney(ins.amount, currency)}</InstAmt>
+        <InstStatus $bg={sc.bg} $fg={sc.fg}>
+          <StatusDot $color={sc.dot} />
+          {t(`detail.installments.status.${ins.status}`)}
+        </InstStatus>
+      </InstRight>
       {/* #274 — ⋮ 메뉴 전체가 발행자 액션이다. 고객에게는 메뉴 버튼조차 그리지 않는다. */}
       {canManage && (
       <InstMenuWrap>
@@ -1260,7 +1345,7 @@ function InstallmentRow({ ins, currency, busy, onMarkPaid, onUnmarkPaid, onMarkT
                   {t('detail.installments.menu.markPaid')}
                 </MenuItem>
               )}
-              {ins.status === 'paid' && !ins.tax_invoice_no && (
+              {ins.status === 'paid' && !ins.tax_invoice_no && !taxOnce && (
                 <MenuItem type="button" onClick={() => { setMenuOpen(false); onMarkTax(ins.id); }}>
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
                   {t('detail.installments.menu.markTax')}
@@ -1651,14 +1736,29 @@ const InstallmentList = styled.div`
   display: flex; flex-direction: column; gap: 6px;
 `;
 const InstRowWrap = styled.div`
-  display: grid; grid-template-columns: 28px minmax(0, 1fr) 80px 110px 100px 32px;
+  display: grid; grid-template-columns: 24px minmax(0, 1fr) auto 28px;
   gap: 10px; align-items: center;
   padding: 12px 12px;
   background: #F8FAFC; border: 1px solid #F1F5F9; border-radius: 8px;
-  @media (max-width: 720px) {
-    grid-template-columns: 28px minmax(0, 1fr) 32px;
-    grid-auto-rows: auto;
-  }
+`;
+const IssueModeBox = styled.div`
+  display: flex; flex-direction: column; gap: 8px; align-items: flex-start;
+  padding: 12px; margin-bottom: 8px;
+  background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 8px;
+`;
+const IssueModeHead = styled.div`
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  font-size: 0.75rem; font-weight: 700; color: #334155;
+`;
+const IssueModeBy = styled.span`
+  font-size: 0.6875rem; font-weight: 600; color: #0F766E;
+  background: #F0FDFA; border: 1px solid #CCFBF1; border-radius: 999px; padding: 1px 8px;
+`;
+const IssueModeValue = styled.div`font-size: 0.8125rem; font-weight: 600; color: #0F172A;`;
+const IssueModeNote = styled.div`font-size: 0.6875rem; color: #64748B; line-height: 1.5;`;
+const IssueModeWarn = styled.div`font-size: 0.6875rem; color: #92400E; line-height: 1.5;`;
+const InstRight = styled.div`
+  display: flex; flex-direction: column; align-items: flex-end; gap: 4px;
 `;
 const InstNo = styled.div`
   width: 24px; height: 24px; border-radius: 50%;
@@ -1670,7 +1770,7 @@ const InstInfo = styled.div`
   display: flex; flex-direction: column; gap: 2px; min-width: 0;
 `;
 const InstLabel = styled.div`
-  font-size: 0.8125rem; font-weight: 600; color: #0F172A;
+  font-size: 0.8125rem; font-weight: 600; color: #0F172A; overflow-wrap: anywhere;
 `;
 const InstMilestone = styled.div`
   font-size: 0.6875rem; color: #64748B;
@@ -1678,12 +1778,9 @@ const InstMilestone = styled.div`
 const InstSubMeta = styled.div`
   font-size: 0.6875rem; color: #166534; margin-top: 2px;
 `;
-const InstDue = styled.div`
-  font-size: 0.75rem; color: #475569; font-variant-numeric: tabular-nums;
-`;
 const InstAmt = styled.div`
   font-size: 0.8125rem; font-weight: 700; color: #0F172A; text-align: right;
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: tabular-nums; white-space: nowrap;
 `;
 const InstStatus = styled.span<{ $bg: string; $fg: string }>`
   display: inline-flex; align-items: center; gap: 4px; justify-content: center;
