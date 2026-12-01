@@ -131,7 +131,6 @@ export default function NewInvoiceModal({ open, onClose, prefillSplit, prefillPo
   const [pendingAttachments, setPendingAttachments] = useState<PendingAttachment[]>([]);
   useEffect(() => { if (open) setPendingAttachments([]); }, [open]);
   const [title, setTitle] = useState('');
-  const [issuedAt, setIssuedAt] = useState(todayStr);
   const [dueDate, setDueDate] = useState(addDays(todayStr, 14));
   const [currency, setCurrency] = useState<Currency>('KRW');
   const [vatRate, setVatRate] = useState<number>(0.10);
@@ -285,7 +284,6 @@ export default function NewInvoiceModal({ open, onClose, prefillSplit, prefillPo
         setCurrency((inv.currency || 'KRW') as Currency);
         setVatRate(Number(inv.vat_rate ?? 0.1));
         setTaxMode(inv.tax_mode === 'inclusive' ? 'inclusive' : 'exclusive');
-        if (inv.issued_at) setIssuedAt(inv.issued_at.split('T')[0]);
         if (inv.due_date) setDueDate(inv.due_date.split('T')[0]);
         setSourcePostId(inv.source_post_id ?? null);
         setProjectId(inv.project_id ?? null);
@@ -428,7 +426,6 @@ export default function NewInvoiceModal({ open, onClose, prefillSplit, prefillPo
       // 닫힐 때 폼 초기화 (워크스페이스 기본값은 모달 open 시 다시 prefill 됨)
       setClientId(null); setPendingContactUserId(null); setProjectId(null); setProjectName(''); setSourcePostId(null); setTitle(''); setNotes('');
       setRecipientMode('client'); setExtName(''); setExtEmail(''); setExtBizNumber('');
-      setIssuedAt(todayStr);
       setItems([{ id: 1, description: '', detail: '', quantity: 1, unit_price: 0 }]);
       setSplitOn(false);
       setTaxOn(false);
@@ -576,7 +573,7 @@ export default function NewInvoiceModal({ open, onClose, prefillSplit, prefillPo
       if (d.currency) setCurrency(d.currency);
       if (d.tax_mode) { setTaxMode(d.tax_mode); filled.add('tax'); }
       if (d.notes) { setNotes(d.notes); filled.add('notes'); }
-      if (d.due_days !== null) setDueDate(addDays(issuedAt, d.due_days));
+      if (d.due_days !== null) setDueDate(addDays(todayStr, d.due_days));
       if (d.items.length) {
         const base = Date.now();
         setItems(d.items.map((it, i) => ({ id: base + i, description: it.description, detail: it.detail || '', quantity: it.quantity, unit_price: it.unit_price ?? 0 })));
@@ -1053,10 +1050,8 @@ export default function NewInvoiceModal({ open, onClose, prefillSplit, prefillPo
                 <FieldLabel>{t('newInvoice.compose.titleField')}</FieldLabel>
                 <Input value={title} onChange={e => { unmarkAi('title'); setTitle(e.target.value); }} placeholder={t('newInvoice.compose.titlePh') as string} />
               </Field>
-              <Field>
-                <FieldLabel>{t('newInvoice.compose.issuedAt')}</FieldLabel>
-                <SingleDateField value={issuedAt} onChange={setIssuedAt} size="md" />
-              </Field>
+              {/* «발행일» 칸은 없다 — 발행일 = 보낸 날(send 가 찍는다). 저장되지 않는 칸이었다(2026-12-01).
+                  보낸 뒤 바로잡기는 상세 드로어 «날짜» 칸(PATCH /:id/dates · docs/INVOICE_DATE_EDIT_DESIGN.md). */}
               <Field>
                 <FieldLabel>{t('newInvoice.compose.dueDate')}</FieldLabel>
                 <SingleDateField value={dueDate} onChange={setDueDate} size="md" />

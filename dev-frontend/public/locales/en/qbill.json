@@ -424,6 +424,31 @@
       "errInvalid": "The address is not valid.",
       "errLong": "The address is too long (500 characters max).",
       "errSave": "Could not save. Please check the address."
+    },
+    "dates": {
+      "title": "Dates",
+      "issued": "Issue date",
+      "due": "Payment due",
+      "instDue": "Installment due",
+      "hint": "Changes save right away. No email is sent to the customer; the payment page and PDF update immediately.",
+      "lock": {
+        "receipt_issued_issued": "Locked — a tax invoice or cash receipt was issued",
+        "paid_invoice": "Invoice fully paid",
+        "paid": "Installment paid",
+        "canceled": "Installment canceled",
+        "receipt_issued": "Tax invoice issued for this installment"
+      },
+      "error": {
+        "generic": "Couldn't change the date",
+        "owner_only": "Only the workspace owner can change dates",
+        "issued_at_future": "Issue date can't be in the future",
+        "issued_after_payment": "Issue date can't be after the first payment",
+        "issued_at_locked": "Issue date is locked because a receipt was issued",
+        "installment_locked": "This installment is paid or has a receipt issued",
+        "due_locked": "Can't change the due date of a paid invoice",
+        "invalid_issued_at": "Invalid date",
+        "invalid_due_date": "Invalid date"
+      }
     }
   },
   "newInvoice": {

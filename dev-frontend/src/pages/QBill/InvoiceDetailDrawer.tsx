@@ -27,6 +27,7 @@ import {
 import { formatRate } from '../../utils/taxCalc';
 import { SegmentedToggle, SegmentedBtn } from '../../components/Common/segmentedToggle';
 import RecurringBillingNote from '../../components/QBill/RecurringBillingNote';
+import InvoiceDatesSection from './InvoiceDatesSection';
 import CardPayLinkSection, { cardPayLinkVisible } from './CardPayLinkSection';
 import PayerCodeEditor from './PayerCodeEditor';
 import InvoiceAttachmentsField from '../../components/QBill/InvoiceAttachmentsField';
@@ -825,6 +826,9 @@ export default function InvoiceDetailDrawer({ invoice: initialInvoice, onClose, 
             </PartyMeta>
           </PartyCard>
         </Parties>
+
+        {/* 날짜 — 발행일·결제 기한·회차 기한. 보낸 청구서도 여기서 바로 고친다(대표만 · 메일 안 감, 2026-12-01) */}
+        {caps.showIssuerActions && <InvoiceDatesSection key={invoice.id} invoice={invoice} canEdit={isOwner} onSaved={refresh} />}
 
         {/* 항목 */}
         <Section>

@@ -1,0 +1,52 @@
+{
+  "version": "1.70.23",
+  "date": "2026-12-01",
+  "_auto": true,
+  "_range": "bfa8457e..f32b9e50",
+  "summary": {
+    "ko": "Q Bill 분할 청구서 선택 개선과 Q docs 웹페이지 보기 추가",
+    "en": "Improved Q Bill split billing options and new web-style view in Q docs"
+  },
+  "items": [
+    {
+      "ko": {
+        "title": "Q Bill 분할 청구서, 회차 선택이 더 쉬워졌어요",
+        "body": "분할 청구서에서 세금계산서를 회차마다 발행할지, 한 번에 발행할지 선택할 수 있어요. 분할 일정 행 배치도 정리해 한눈에 보기 편해졌습니다."
+      },
+      "en": {
+        "title": "Easier split billing options in Q Bill",
+        "body": "In split billing, you can now choose whether to issue tax invoices for each installment or all at once. The split schedule rows are also reorganized so you can see the plan more clearly at a glance."
+      }
+    },
+    {
+      "ko": {
+        "title": "Q docs 문서를 웹페이지처럼 구성하고 보여줘요",
+        "body": "Q docs에서 색 구역, 2·3단, 카드, 버튼, 여백 같은 페이지 블록으로 문서를 웹페이지처럼 꾸밀 수 있어요. «웹페이지로 보기»로 실제 페이지 형태도 바로 확인하세요."
+      },
+      "en": {
+        "title": "Design Q docs like web pages and preview them",
+        "body": "In Q docs, you can now use page blocks such as colored sections, 2/3-column layouts, cards, buttons, and spacing to design documents like web pages. Use “View as web page” to instantly preview them in page form."
+      }
+    },
+    {
+      "ko": {
+        "title": "Q mail 검색 결과를 날짜순으로 더 정확하게",
+        "body": "Q mail에서 메일 검색 시 관련도 우선 정렬로 날짜가 섞이던 문제가 해결됐어요. 이제 검색 결과가 날짜 흐름에 맞게 더 자연스럽게 정렬됩니다."
+      },
+      "en": {
+        "title": "More accurate date ordering in Q mail search",
+        "body": "In Q mail, an issue where relevance-based sorting mixed up message dates has been fixed. Search results now appear in a more natural order that follows the timeline."
+      }
+    },
+    {
+      "ko": {
+        "title": "보안과 안정성 강화",
+        "body": "데이터를 더 안전하게 지키도록 보안과 안정성을 강화했습니다."
+      },
+      "en": {
+        "title": "Security and stability improvements",
+        "body": "We strengthened security and stability to keep your data safer."
+      }
+    }
+  ]
+}

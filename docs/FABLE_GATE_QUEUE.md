@@ -2,6 +2,13 @@
 
 
 
+### 2026-12-01 방 08dbdd3b — 보낸 청구서 날짜 고치기(발행일·결제 기한·회차 기한) — 설계 **FIX**(9건 반영) · 완료 **PASS**
+- 설계: docs/INVOICE_DATE_EDIT_DESIGN.md — PATCH /api/invoices/:biz/:id/dates(routes/invoice_dates.js, invoices.js 앞 마운트) · 대표·platform_admin 만(assertInvoiceMutationOwner 한 벌) · 외부 발송 0 · 발행일 UTC 정오 저장 · 증빙 발행 시 발행일 잠금 · 회차 잠금 paid·canceled·증빙 · 연체 되돌리기 isPastDue 한 술어(cron 과 공유) · 스누즈 2키 삭제 · 첫 결제일 뒤 발행일 금지 · 편집 창 «발행일» 칸 제거
+- PASS 근거: 실HTTP 65/65(권한·격리·입력 400·no-op·연체 경계 UTC 어제/오늘·잠금 6갈래·원자성·동시 6건·감사·상태 이력·알림/메일 0 증가) · guard 88/89(문서 신선도 경고만) · health-check 102/102 · e2e tenant 실패 0 · 빌드 산출물에 칸 포함
+- 비차단 남김: ① 회차 항목에 due_date 키가 없으면 null 로 지워짐(화면은 항상 보냄) ② KST 00~09시 결제분 «당일» 판정 하루 어긋남 가능(발행일 UTC 절단 별건과 같은 뿌리) ③ 분할 연체는 청구서 due_date 만 봄(회차 기한만 미뤄선 안 풀림 — 기존 동작) ④ 현금영수증만 나간 회차도 «세금계산서가 발행된 회차» 문구 ⑤ 안 쓰는 i18n 키 newInvoice.compose.issuedAt
+- 작업 방 자체 측정: 크롬 3폭 «날짜» 칸 4줄 보임·넘침 0 · 데스크탑 달력 클릭 → PATCH 1건 + ✓
+
+
 ### 2026-12-01 방 af23ec2c — 분할 청구서 세금계산서 «회차마다 / 완납 뒤 한 번에» 선택 + 분할 일정 행 배치 — 설계 **DESIGN-READY** · 완료 1차 **FAIL** → 2차 **PASS**
 - 설계: 고객은 «희망»(공개 receipt-request issue_mode)·발행자 확정(PATCH receipt-issue-mode) · 저장 invoices.meta.receipt_issue{mode,by,at} · 기본 회차마다 · 판정 receiptsDue.receiptIssueModeOf/receiptIssueLockOf 한 곳 · once 면 단건 분기(완납 뒤 총액 1장, 청구서 단위 칸) · 두 마킹 라우트 상호 차단 · 발송 때 전 회차 sent 는 그대로
 - 1차 FAIL(차단 1): 프로젝트 단계 엔진·거래 요약 tax_pending 이 회차만 세서 once 총액 발행 뒤에도 «미발행 2 · 선금 회차 발행하기»(막힌 행동 안내) → receiptsDue.taxIssueUnitsOf 한 술어로 세 곳 통일

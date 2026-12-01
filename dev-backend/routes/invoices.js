@@ -2531,3 +2531,5 @@ router.patch('/:businessId/:id/status', authenticateToken, checkBusinessAccess, 
 });
 
 module.exports = router;
+// 재무 변경 판정 한 벌 — routes/invoice_dates.js 도 이 함수를 쓴다(판정을 다시 쓰지 않는다)
+module.exports.assertInvoiceMutationOwner = assertInvoiceMutationOwner;

@@ -424,6 +424,31 @@
       "errInvalid": "주소 형식이 올바르지 않습니다.",
       "errLong": "주소가 너무 깁니다(500자 이하).",
       "errSave": "저장하지 못했습니다. 주소를 확인해 주세요."
+    },
+    "dates": {
+      "title": "날짜",
+      "issued": "발행일",
+      "due": "결제 기한",
+      "instDue": "회차 기한",
+      "hint": "바꾸면 바로 저장돼요. 고객에게 메일이 다시 가지 않고, 결제 페이지·PDF 에 바로 반영돼요.",
+      "lock": {
+        "receipt_issued_issued": "증빙(세금계산서·현금영수증)이 발행돼 바꿀 수 없어요",
+        "paid_invoice": "결제 완료된 청구서",
+        "paid": "결제 완료된 회차",
+        "canceled": "취소된 회차",
+        "receipt_issued": "세금계산서가 발행된 회차"
+      },
+      "error": {
+        "generic": "날짜를 바꾸지 못했어요",
+        "owner_only": "대표만 날짜를 바꿀 수 있어요",
+        "issued_at_future": "발행일은 오늘 이후로 정할 수 없어요",
+        "issued_after_payment": "발행일은 첫 결제일보다 늦을 수 없어요",
+        "issued_at_locked": "증빙이 발행돼 발행일을 바꿀 수 없어요",
+        "installment_locked": "결제·증빙이 끝난 회차는 바꿀 수 없어요",
+        "due_locked": "결제 완료된 청구서의 기한은 바꿀 수 없어요",
+        "invalid_issued_at": "날짜 형식이 맞지 않아요",
+        "invalid_due_date": "날짜 형식이 맞지 않아요"
+      }
     }
   },
   "newInvoice": {

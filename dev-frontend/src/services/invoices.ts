@@ -394,6 +394,22 @@ export async function markInstallmentCashReceipt(
   return expectOk<ApiInstallment>(r);
 }
 
+// 보낸 청구서 날짜 고치기 — 발행일·결제 기한·회차 기한(보낸 키만 바뀐다). 대표만 · 고객에게 메일 안 감.
+//   서버 routes/invoice_dates.js · 설계 docs/INVOICE_DATE_EDIT_DESIGN.md
+export interface InvoiceDatesPatch {
+  issued_at?: string;
+  due_date?: string | null;
+  installments?: { id: number; due_date: string | null }[];
+}
+export async function setInvoiceDates(
+  businessId: number, invoiceId: number, patch: InvoiceDatesPatch,
+): Promise<{ changed: boolean; status: InvoiceStatus }> {
+  const r = await apiFetch(`/api/invoices/${businessId}/${invoiceId}/dates`, {
+    method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(patch),
+  });
+  return expectOk(r);
+}
+
 export type ReceiptIssueMode = 'per_installment' | 'once';
 // 분할 청구서 세금계산서 발행 방식 확정(발행자) — 고객 희망보다 우선하고, 확정하면 고객 화면에서 바꿀 수 없다.
 export async function setReceiptIssueMode(

@@ -33,6 +33,16 @@ const { appUrl } = require('../utils/appUrl');
 const REASK_DAYS = 7;
 const REASK_MS = REASK_DAYS * 86400000;
 
+// «기한이 지났나» 한 술어 — cron 과 날짜 고치기 라우트(routes/invoice_dates.js)가 같이 쓴다.
+//   기준은 UTC 날짜(cron 이 매일 UTC 날짜로 고르는 것과 같다). 따로 계산하면 KST 00~09시에 둘이 갈린다(Fable 2026-12-01).
+function utcDateStr(now = new Date()) {
+  return now.toISOString().slice(0, 10);
+}
+function isPastDue(dueDate, now = new Date()) {
+  if (!dueDate) return false;
+  return String(dueDate).slice(0, 10) < utcDateStr(now);
+}
+
 // 단일 invoice 처리
 async function handleOverdueInvoice(invoice, today = new Date(), ioApp = null) {
   if (!invoice.due_date) return { invoice_id: invoice.id, skipped: 'no_due_date' };
@@ -119,7 +129,7 @@ async function handleOverdueInvoice(invoice, today = new Date(), ioApp = null) {
 
 // Cron 진입 — 모든 미결제 연체 invoice 처리
 async function runDailyOverdueCron(today = new Date(), ioApp = null) {
-  const todayStr = today.toISOString().slice(0, 10);
+  const todayStr = utcDateStr(today);
   // 지운 워크스페이스는 건너뛴다 — 독촉이 고객에게 나간다(WORKSPACE_DELETION ⑦)
   const { filterAliveRows } = require('./workspaceAlive');
   const invoices = await filterAliveRows(await Invoice.findAll({
@@ -168,5 +178,7 @@ module.exports = {
   runDailyOverdueCron,
   handleOverdueInvoice,
   unpauseProjectIfApplicable,
+  utcDateStr,
+  isPastDue,
   REASK_DAYS,
 };
