@@ -1087,6 +1087,8 @@ const ChatPanel: React.FC<Props> = ({
 
   // 메시지 리스트 스크롤 컨테이너 + 위치 영속
   const messageListRef = React.useRef<HTMLDivElement | null>(null);
+  // 도구줄을 마지막으로 띄운 메시지 — 스크롤하면 세로 자리를 다시 잰다(placeMsgToolbar)
+  const tbItemRef = React.useRef<HTMLElement | null>(null);
   // 과거 메시지 prepend 시 스크롤 위치 보존용 — 로드 직전 scrollHeight/scrollTop 기록.
   const prependPendingRef = React.useRef<{ h: number; t: number } | null>(null);
   // 과거 로드 직후 ResizeObserver/MutationObserver 가 바닥으로 끌어내리는 경합 차단 (타임스탬프 가드).
@@ -1254,6 +1256,8 @@ const ChatPanel: React.FC<Props> = ({
     saveScrollRaf.current = window.requestAnimationFrame(() => {
       saveScrollRaf.current = 0;
       const el = messageListRef.current;
+      const tbItem = tbItemRef.current;
+      if (tbItem?.isConnected) placeMsgToolbar(tbItem, tbItem.dataset.mine === '1');
       if (!el || !activeConv) return;
       const key = scrollKey(activeConv.id);
       if (!key) return;
@@ -1855,8 +1859,8 @@ const ChatPanel: React.FC<Props> = ({
             $pinned={isPinned}
             $mine={isMine}
             data-mine={isMine ? '1' : '0'}
-            onMouseEnter={isMine ? (e) => placeMineToolbar(e.currentTarget) : undefined}
-            onPointerDown={isMine ? (e) => placeMineToolbar(e.currentTarget) : undefined}
+            onMouseEnter={(e) => { tbItemRef.current = e.currentTarget; placeMsgToolbar(e.currentTarget, isMine); }}
+            onPointerDown={(e) => { tbItemRef.current = e.currentTarget; placeMsgToolbar(e.currentTarget, isMine); }}
             onClick={
               selectionMode && !isDeleted
                 ? () => toggleSelected(m.id)
@@ -3568,11 +3572,37 @@ const EditHint = styled.span`
   margin-left: auto;
 `;
 
-// 내 글 도구줄 자리 — 말풍선(머리줄·인용·첨부·반응 포함) 왼쪽 끝 바로 옆. 들어갈 자리가 없으면 변수를 지워 줄 왼쪽 끝으로.
-function placeMineToolbar(item: HTMLElement) {
-  const body = item.querySelector<HTMLElement>(':scope > [data-msg-body]');
+// 도구줄 세로 자리 — 기본은 메시지 위 끝(데스크탑)·아래 끝(터치 — CSS 와 같은 (hover:none) 술어). 긴 메시지라 그 끝이 목록 밖(스크롤에 가림)이면
+// 보이는 목록 끝 안쪽에 붙잡는다(Slack 방식). 메시지 밖으로는 나가지 않는다.
+// (2026-12-01 Irene «내용이 길면 있는지 모르게 맨 위에 떠버려서 못 봐»)
+function placeMsgToolbar(item: HTMLElement, mine: boolean) {
   const tb = item.querySelector<HTMLElement>(':scope > .pq-msg-toolbar');
-  if (!body || !tb) return;
+  if (!tb) return;
+  let list: HTMLElement | null = item.parentElement;
+  while (list && getComputedStyle(list).overflowY !== 'auto' && getComputedStyle(list).overflowY !== 'scroll') list = list.parentElement;
+  const ir = item.getBoundingClientRect();
+  const h = tb.offsetHeight;
+  const pad = 4;
+  if (list && h > 0) {
+    const lr = list.getBoundingClientRect();
+    const touch = window.matchMedia('(hover: none)').matches;
+    if (!touch && ir.top < lr.top + pad) {
+      // 마우스를 올린 동안 도구줄 위 끝 = top 자리(MessageItem :hover 가 translateY(0)) — 보이는 위 끝 바로 아래, 메시지 아래는 넘지 않게
+      const top = Math.min(lr.top + pad - ir.top, ir.height - h);
+      item.style.setProperty('--pq-tb-top', `${Math.round(top)}px`);
+    } else item.style.removeProperty('--pq-tb-top');
+    if (touch && ir.bottom > lr.bottom - pad) {
+      const bottom = Math.min(ir.bottom - lr.bottom + pad, ir.height - h); // floatplace-ok: 떠 있는 창이 아니라 메시지 줄 안 absolute 도구줄의 세로 자리(목록 경계 안에 붙잡기)
+      item.style.setProperty('--pq-tb-bottom', `${Math.round(Math.max(2, bottom))}px`);
+    } else item.style.removeProperty('--pq-tb-bottom');
+  }
+  if (mine) placeMineToolbar(item, tb);
+}
+
+// 내 글 도구줄 자리 — 말풍선(머리줄·인용·첨부·반응 포함) 왼쪽 끝 바로 옆. 들어갈 자리가 없으면 변수를 지워 줄 왼쪽 끝으로.
+function placeMineToolbar(item: HTMLElement, tb: HTMLElement) {
+  const body = item.querySelector<HTMLElement>(':scope > [data-msg-body]');
+  if (!body) return;
   let contentLeft = Infinity;
   for (const c of Array.from(body.children)) {
     const r = c.getBoundingClientRect();
@@ -3593,7 +3623,7 @@ function placeMineToolbar(item: HTMLElement) {
 // 터치(hover:none)는 tap-to-reveal — $touchActive(탭된 메시지)일 때만 노출.
 const MessageToolbar = styled.div.attrs({ className: 'pq-msg-toolbar' })<{ $touchActive?: boolean; $pinnedOpen?: boolean; $mine?: boolean }>`
   position: absolute;
-  top: 0;
+  top: var(--pq-tb-top, 0);
   /* 내 글은 말풍선이 오른쪽이라 도구줄을 **말풍선 바로 왼쪽**에 둔다(글·시간을 덮지 않게).
      자리는 placeMineToolbar 가 마우스를 올릴 때 재서 변수로 준다 — 자리가 모자라면 줄 왼쪽 끝(옛 자리).
      (2026-11-30 Irene «내 메시지는 우측인데 마우스오버 기능은 그대로 좌측에 있어서 이상해») */
@@ -3619,7 +3649,7 @@ const MessageToolbar = styled.div.attrs({ className: 'pq-msg-toolbar' })<{ $touc
        좁은 데스크탑 팝아웃 창은 마우스가 있어 hover 동작 유지. */
     position: absolute;
     top: auto;
-    bottom: 2px;
+    bottom: var(--pq-tb-bottom, 2px);
     ${(p) => (p.$mine ? 'left: var(--pq-mine-tb-left, 4px); right: var(--pq-mine-tb-right, auto);' : 'right: 4px;')}
     transform: none;
     margin-top: 0;

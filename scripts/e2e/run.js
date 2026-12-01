@@ -349,6 +349,7 @@ const SUITES = {
   chatreply: () => require('./canary-chat-reply'),
   // 내가 보낸 글은 오른쪽(카톡식) — 4폭 좌표 + 대조군 (2026-11-27)
   chatmine: () => require('./canary-chat-mine-right'),
+  chattoolbar: () => require('./canary-chat-toolbar-long'), // 긴 글 도구줄이 목록 안에 보이는가 (2026-12-01)
   guestupload: () => require('./canary-guest-upload'),
   // Q talk 고객 문의 «응대 상태 · 담당자» — 밴드2 칩·팝오버·«답할 문의» 세그먼트 3폭 (2026-11-12 · docs/QTALK_CARE_DESIGN.md)
   talkcare: () => require('./canary-talk-care'),
