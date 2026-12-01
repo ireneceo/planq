@@ -1788,5 +1788,13 @@
     "matchesPreset": "That name is already in the default list",
     "duplicate": "An output with this name already exists",
     "tooLong": "Output names can be up to 40 characters"
+  },
+  "security": {
+    "namedClientKeeps": "{{names}} (client) is a requester, reviewer, or assignee and can still see this task.",
+    "nameClientConfirm": {
+      "title": "Adding a client to a {{level}} task",
+      "body": "{{name}} (client) will see this task's title, description, and shared comments. Add them?",
+      "ok": "Add"
+    }
   }
 }

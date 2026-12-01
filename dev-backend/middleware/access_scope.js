@@ -364,7 +364,9 @@ async function conversationListWhere(userId, businessId, scope) {
 //      owner/admin 은 L2 전부를 보되 남의 L1 은 못 본다(2026-10-09 D2 — 문서·일정·Q info 와 같다).
 //   ③ 고객 — 종전 관계(대화 참여·프로젝트 고객)로 닿되, 남의 «나만 보기»(L1)·«특정 멤버»(L2 지정)는 안 보인다
 //      (문서 canAccessPost 가 고객에게 L1 을 빼는 것과 같은 선 · 지정 멤버는 «선택한 멤버만» 이 약속이다).
-//   보안등급(security_level)은 읽기 축이 아니다 — 외부 공유(공개 링크·게스트 링크)만 막는다(문서와 같다).
+//   보안등급(security_level)은 **멤버에게는** 읽기 축이 아니다. 고객·게스트에게는 관계로 닿는 축에서
+//   clientLevelOpen(일반만)을 같이 본다 — 2026-12-01 Irene «기밀은 팀 밖 어디에도 안 나감» (docs/CONFIDENTIAL_TIGHTEN_DESIGN.md §1).
+//   이름 박힌 고객(①)은 등급과 무관하게 본다(그 사람을 지정한 행위 — 화면이 경고한다).
 //   ★ vlevel 을 안 실은 행(attributes 로 좁혀 읽은 것)은 «나만 보기» 로 본다(fail-closed) — 판정에 넘길 땐 칸을 같이 읽는다.
 const TASK_VIS_ATTRS = ['id', 'business_id', 'project_id', 'conversation_id', 'created_by', 'assignee_id',
   'request_by_user_id', 'vlevel', 'target_member_ids', 'security_level'];
@@ -377,8 +379,18 @@ function taskTargets(task) {
 }
 function taskVlevel(task) { return (task && task.vlevel) || 'L1'; }
 
-/** 고객·게스트가 «관계로» 닿아도 되는 범위인가 — L3·L4·프로젝트 L2(지정 멤버 아님). */
+// ─── 고객·게스트에게 «관계로» 열어도 되는 보안등급인가 — 일반만 (한 벌 · 2026-12-01 CONFIDENTIAL_TIGHTEN_DESIGN §1.1) ───
+//   칸을 안 실은 행(undefined)은 닫는다(fail-closed · vlevel 과 같은 규칙) — 판정에 넘길 땐 security_level 을 같이 읽는다.
+//   ★ 라우트에 `security_level !== 'general'` 을 새로 쓰지 말고 이 함수/상수를 쓴다.
+function clientLevelOpen(row) {
+  if (!row || row.security_level === undefined) return false;
+  return row.security_level === null || row.security_level === 'general';
+}
+const CLIENT_LEVEL_WHERE = Object.freeze({ security_level: 'general' });   // 목록용 같은 술어(세 표 모두 NOT NULL DEFAULT 'general')
+
+/** 고객·게스트가 «관계로» 닿아도 되는가 — 범위 L3·L4·프로젝트 L2(지정 멤버 아님) ∧ 보안등급 일반. */
 function taskOpenToRelation(task) {
+  if (!clientLevelOpen(task)) return false;
   const v = taskVlevel(task);
   if (v === 'L3' || v === 'L4') return true;
   return v === 'L2' && taskTargets(task).length === 0;
@@ -388,9 +400,12 @@ function taskOpenToRelation(task) {
 const TARGETS_EMPTY_SQL = '(`Task`.`target_member_ids` IS NULL OR JSON_LENGTH(`Task`.`target_member_ids`) = 0)';
 function taskRelationOpenWhere() {
   return {
-    [Op.or]: [
-      { vlevel: { [Op.in]: ['L3', 'L4'] } },
-      { [Op.and]: [{ vlevel: 'L2' }, sequelize.literal(TARGETS_EMPTY_SQL)] },
+    [Op.and]: [
+      { ...CLIENT_LEVEL_WHERE },
+      { [Op.or]: [
+        { vlevel: { [Op.in]: ['L3', 'L4'] } },
+        { [Op.and]: [{ vlevel: 'L2' }, sequelize.literal(TARGETS_EMPTY_SQL)] },
+      ] },
     ],
   };
 }
@@ -798,6 +813,8 @@ async function postListWhere(userId, businessId, scope) {
     [Op.and]: [
       { project_id: { [Op.in]: scope.projectClientProjectIds } },
       { [Op.or]: [{ vlevel: { [Op.ne]: 'L1' } }, { vlevel: null }, { author_id: userId }] },
+      // 보안등급 일반만 — 자기가 쓴 글은 예외(2026-12-01 CONFIDENTIAL_TIGHTEN_DESIGN §1.2)
+      { [Op.or]: [{ ...CLIENT_LEVEL_WHERE }, { author_id: userId }] },
     ],
   };
 }
@@ -808,8 +825,28 @@ async function canAccessPost(userId, post, scope) {
   if (isMemberOrAbove(scope)) return true;
   if (!scope.isClient) return false;
   if (post.vlevel === 'L1' && post.author_id !== userId) return false;   // 목록과 같은 조건
+  if (post.author_id !== userId && !clientLevelOpen(post)) return false;   // 보안등급 일반만(자기 글 제외) — 목록과 같은 조건
   if (post.project_id && scope.projectClientProjectIds.includes(post.project_id)) return true;
   return false;
+}
+
+// ─────────────────────────────────────────────
+// Document (routes/docs.js) — 고객 판정 한 벌(2026-12-01 CONFIDENTIAL_TIGHTEN_DESIGN §1.2)
+//   본인 고객사(client_id) ∨ 참여 프로젝트 고객 ∧ 보안등급 일반. 목록·상세·PDF·DOCX 네 곳이 이 둘만 부른다.
+// ─────────────────────────────────────────────
+function canClientReadDocument(scope, doc) {
+  if (!scope || !scope.isClient || !doc) return false;
+  const okClient = !!doc.client_id && (scope.clientIds || []).includes(doc.client_id);
+  const okProject = !!doc.project_id && (scope.projectClientProjectIds || []).includes(doc.project_id);
+  return (okClient || okProject) && clientLevelOpen(doc);
+}
+/** 고객 목록 조건 — null = 0건. Op.and 안에 두어 호출부가 덧붙이는 최상위 키에 안 덮이게. */
+function clientDocumentWhere(scope) {
+  const orConds = [];
+  if ((scope.clientIds || []).length > 0) orConds.push({ client_id: { [Op.in]: scope.clientIds } });
+  if ((scope.projectClientProjectIds || []).length > 0) orConds.push({ project_id: { [Op.in]: scope.projectClientProjectIds } });
+  if (orConds.length === 0) return null;
+  return { [Op.and]: [{ [Op.or]: orConds }, { ...CLIENT_LEVEL_WHERE }] };
 }
 
 // ─────────────────────────────────────────────
@@ -1264,6 +1301,10 @@ module.exports = {
   clientTaskVisibleWhere,
   taskOpenToRelation,
   taskRelationOpenWhere,
+  clientLevelOpen,
+  CLIENT_LEVEL_WHERE,
+  canClientReadDocument,
+  clientDocumentWhere,
   TASK_VIS_ATTRS,
   taskListWhere,
   assertAssignable,

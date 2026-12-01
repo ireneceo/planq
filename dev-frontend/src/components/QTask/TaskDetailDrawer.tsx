@@ -174,6 +174,8 @@ interface TaskDetail {
   vlevel?: 'L1' | 'L2' | 'L3' | 'L4';
   target_member_ids?: number[] | null;
   security_level?: 'general' | 'internal' | 'confidential';
+  /** 일반 밖 업무에서 이름이 박혀 계속 보는 고객(멤버 응답에만 · 2026-12-01) */
+  named_clients?: Array<{ user_id: number; name: string | null }>;
   start_date: string | null; due_date: string | null;
   estimated_hours: number | null; actual_hours: number; progress_percent: number;
   // 시스템 자동 vs 사용자 입력 시그널 — 'ai'/'auto' 면 회색 italic, 'user' 면 검정 (사이클 N+6)
@@ -508,6 +510,11 @@ const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
   const [pendingReviewerAdd, setPendingReviewerAdd] = useState<number | null>(null);
   const [actionBusy, setActionBusy] = useState(false);
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
+  // 보안등급 ↔ 고객 화면(2026-12-01 CONFIDENTIAL_TIGHTEN §3) — 내릴 때 되묻기 · 올린 뒤 못 보게 된 고객 수
+  const [exposureAsk, setExposureAsk] = useState<{ level: string; clients: Array<{ name: string | null; company: string | null }> } | null>(null);
+  const [clientHiddenNote, setClientHiddenNote] = useState(0);
+  // 일반 밖 업무에 바깥 사람(고객·파트너)을 담당·컨펌으로 넣기 전에 묻는다 — 서버는 막지 않는다(화면 책임 · §3.2)
+  const [nameExtAsk, setNameExtAsk] = useState<{ name: string; proceed: () => void } | null>(null);
   const [deleteErr, setDeleteErr] = useState<string | null>(null);  // N+93 — 삭제 실패 이유 표시 (조용한 실패 제거)
   const [deleting, setDeleting] = useState(false);
 
@@ -842,6 +849,19 @@ const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
   // 태그는 본문 필드가 아니라 별도 엔드포인트라 patch 와 따로 보관한다(같은 다이얼로그를 쓴다).
   const [seriesTagAsk, setSeriesTagAsk] = useState<number[] | null>(null);
 
+  // 이름 박힌 고객 명단만 다시 읽는다(등급을 바꾼 직후 — 상세 전체를 다시 그리지 않게)
+  const reloadNamedClients = async () => {
+    if (!detailTask) return;
+    const id = detailTask.id;
+    try {
+      const r = await apiFetch(`/api/tasks/${id}/detail`);
+      if (!r.ok) return;
+      const j = await r.json().catch(() => null);
+      const list = (j && j.data && j.data.named_clients) || [];
+      setDetailTask(prev => (prev && prev.id === id ? { ...prev, named_clients: list } as TaskDetail : prev));
+    } catch { /* 안내 줄이라 실패해도 그대로 */ }
+  };
+  useEffect(() => { setClientHiddenNote(0); setExposureAsk(null); }, [detailTask?.id]);
   const saveFields = async (patch: Record<string, unknown>, scope?: SeriesScope) => {
     if (!detailTask) return;
     // 반복 업무 + 공유 필드 → 범위를 먼저 묻는다 (Q 캘린더 반복 일정과 같은 규칙).
@@ -870,8 +890,16 @@ const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
       });
       if (!r.ok) {   // apiFetch 는 throw 안 함 — res.ok 필수
         const j = await r.json().catch(() => null);
+        // 보안등급을 내려 고객에게 새로 보이게 되면 서버가 명단을 들고 되묻는다(409) — 화면이 확인 창으로 받는다
+        if (r.status === 409 && j && j.code === 'client_exposure_confirm') {
+          if (saveStatusTimerRef.current) window.clearTimeout(saveStatusTimerRef.current);
+          setSaveStatus('idle');   // 저장이 아니라 «확인 대기» — 저장 표시를 내린다
+          return { ok: false as const, code: 'client_exposure_confirm', clients: (j.clients || []) as Array<{ name: string | null; company: string | null }> };
+        }
         throw new Error((j && j.message) || 'save_failed');
       }
+      const okBody = await r.clone().json().catch(() => null);
+      const clientHidden = Number(okBody?.data?.client_hidden || 0);
       // ★ 회차에서 바꾼 반복 규칙은 **이 행이 아니라 시리즈 부모**에 저장된다.
       //   그대로 이 행에 써 넣으면 화면은 저장된 것처럼 보이는데 다시 열면 되돌아간다
       //   (그 값을 서버가 이 행에 준 적이 없다). 회차에서는 시리즈 필드에 반영한다.
@@ -896,7 +924,7 @@ const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
         setFieldDrafts((prev) => (prev[f] ? { ...prev, [f]: undefined } : prev));
       }
       setSaveStatusTemp('saved');
-      return { ok: true as const };
+      return { ok: true as const, clientHidden };
     } catch (e) {
       setSaveStatusTemp('error');
       return { ok: false as const, code: e instanceof Error ? e.message : 'save_failed' };
@@ -1318,6 +1346,12 @@ const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
     }
     setRevisionOpen(false); revisionDraft.clear();
     setRevisionFiles([]); setRevisionExistingFileIds([]); setRevisionExistingPostIds([]); setRevisionPickerOpen(false);
+  };
+  /** 일반 밖 업무 + 바깥 사람이면 확인 창을 거쳐 proceed, 아니면 바로 proceed. */
+  const gateExternalOnRestricted = (uid: number | null, proceed: () => void) => {
+    const ext = uid != null ? externals.find(e => e.user_id === uid && !members.some(m => m.user_id === uid)) : undefined;
+    if (ext && detailTask && (detailTask.security_level || 'general') !== 'general') { setNameExtAsk({ name: ext.name, proceed }); return; }
+    proceed();
   };
   const addReviewer = async (userId: number) => {
     const inActiveRound = detailTask && (detailTask.status === 'reviewing' || detailTask.status === 'revision_requested');
@@ -1942,6 +1976,7 @@ const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
                     value={selectedAssigneeOption}
                     onChange={(v) => {
                       const uid = (v as { value?: string })?.value ? Number((v as { value: string }).value) : null;
+                      gateExternalOnRestricted(uid, () => {
                       setDetailTask(prev => {
                         if (!prev) return prev;
                         const m = members.find(mm => mm.user_id === uid);
@@ -1959,6 +1994,7 @@ const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
                         } as TaskDetail;
                       });
                       saveField('assignee_id', uid);
+                      });
                     }}
                     options={assigneeOptions} />
                   {/* 정체성 컨텍스트 — 담당자 소속: 직원=부서·팀 / 외부 파트너=유형+회사 (통합 primitive) */}
@@ -1995,7 +2031,7 @@ const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
                       const next = new Set((v || []).map(o => Number(o.value)));
                       const added = [...next].find(id => !reviewers.some(rv => rv.user_id === id));
                       const removed = reviewers.find(rv => !next.has(rv.user_id));
-                      if (added != null) void addReviewer(added);
+                      if (added != null) gateExternalOnRestricted(added, () => { void addReviewer(added); });
                       else if (removed) void removeReviewer(removed.user_id);
                     }}
                     options={[
@@ -2290,9 +2326,21 @@ const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
                         // 일반 밖으로 올리면 외부(L4)였던 범위는 워크스페이스로 내려간다(서버와 같은 규칙 — services/taskVisibility)
                         setDetailTask(prev => (prev ? { ...prev, security_level: val, ...(val !== 'general' && prev.vlevel === 'L4' ? { vlevel: 'L3' } : {}) } as TaskDetail : prev));
                         const res = await saveField('security_level', val);
-                        if (res && !res.ok) setDetailTask(prev => (prev ? { ...prev, ...before } as TaskDetail : prev));
+                        if (res && !res.ok) {
+                          setDetailTask(prev => (prev ? { ...prev, ...before } as TaskDetail : prev));
+                          if (res.code === 'client_exposure_confirm' && 'clients' in res) setExposureAsk({ level: val, clients: res.clients || [] });
+                        } else if (res && res.ok) {
+                          setClientHiddenNote(res.clientHidden || 0);
+                          if (val !== 'general') void reloadNamedClients();
+                        }
                       }}
                       options={(['general', 'internal', 'confidential'] as const).map((lv) => ({ value: lv, label: secLabel(lv) }))} />
+                    {(detailTask.security_level || 'general') !== 'general' && clientHiddenNote > 0 && (
+                      <SecNote data-testid="task-client-hidden">{t('securityLevel.clientHidden', { ns: 'common', count: clientHiddenNote, defaultValue: '프로젝트 고객 {{count}}명에게 더 이상 보이지 않습니다.' }) as string}</SecNote>
+                    )}
+                    {(detailTask.security_level || 'general') !== 'general' && (detailTask.named_clients || []).length > 0 && (
+                      <SecNote data-testid="task-named-clients">{t('security.namedClientKeeps', { names: (detailTask.named_clients || []).map(c => c.name || '').filter(Boolean).join(', '), defaultValue: '고객 {{names}} 님은 요청자·컨펌자·담당자라 이 업무를 계속 봅니다.' }) as string}</SecNote>
+                    )}
                   </MetaCell>
                 )}
               </MetaGrid>
@@ -3175,6 +3223,34 @@ const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
       onClose={() => { if (!deleting) { setDeleteConfirmOpen(false); setDeleteErr(null); } }}
     />
     <ConfirmDialog
+      isOpen={!!nameExtAsk}
+      onClose={() => setNameExtAsk(null)}
+      onConfirm={() => { const a = nameExtAsk; setNameExtAsk(null); if (a) a.proceed(); }}
+      title={t('security.nameClientConfirm.title', { level: secLabel(detailTask?.security_level || 'general'), defaultValue: '{{level}} 업무에 고객을 지정합니다' }) as string}
+      message={t('security.nameClientConfirm.body', { name: nameExtAsk?.name || '', defaultValue: '{{name}} 님(고객)에게 이 업무의 제목·본문·공유 댓글이 보입니다. 지정할까요?' }) as string}
+      confirmText={t('security.nameClientConfirm.ok', '지정하기') as string}
+      cancelText={t('common.cancel', '취소') as string}
+      variant="warning"
+    />
+    <ConfirmDialog
+      isOpen={!!exposureAsk}
+      onClose={() => setExposureAsk(null)}
+      onConfirm={() => {
+        const ask = exposureAsk; setExposureAsk(null);
+        if (!ask || !detailTask) return;
+        setDetailTask(prev => (prev ? { ...prev, security_level: ask.level as TaskDetail['security_level'] } as TaskDetail : prev));
+        void saveFields({ security_level: ask.level, confirm_client_exposure: true }).then((r) => {
+          if (r && r.ok) { setClientHiddenNote(0); setDetailTask(prev => (prev ? { ...prev, named_clients: [] } as TaskDetail : prev)); }
+          else void reloadNamedClients();
+        });
+      }}
+      title={t('securityLevel.exposeConfirm.title', { ns: 'common', defaultValue: '고객에게 보이게 됩니다' }) as string}
+      message={t('securityLevel.exposeConfirm.body', { ns: 'common', names: (exposureAsk?.clients || []).map(c => c.name || c.company || '').filter(Boolean).join(', '), count: exposureAsk?.clients.length || 0, defaultValue: '보안등급을 일반으로 내리면 {{names}} 님({{count}}명)이 이 항목을 볼 수 있습니다. 내릴까요?' }) as string}
+      confirmText={t('securityLevel.exposeConfirm.ok', { ns: 'common', defaultValue: '내리기' }) as string}
+      cancelText={t('common.cancel', '취소') as string}
+      variant="warning"
+    />
+    <ConfirmDialog
       isOpen={deleteConfirmOpen && !isSeries}
       onClose={() => { if (!deleting) { setDeleteConfirmOpen(false); setDeleteErr(null); } }}
       onConfirm={() => void handleDelete()}
@@ -3455,6 +3531,7 @@ const MetaGrid = styled.div<{ $hidden?: boolean; $settings?: boolean }>`
   /* #290 — 좁은 창에서 항목 간격이 헐렁하게 보인다. 팝아웃에서만 조인다. */
   body[data-popout='1'] &{ margin-top:8px; padding-top:8px; }
 `;
+const SecNote = styled.div`margin-top: 4px; font-size: 0.6875rem; color: #B45309; line-height: 1.45;`;
 const MetaCell = styled.div<{ $full?: boolean }>`
   ${p => p.$full ? 'grid-column: 1 / -1;' : ''}
   min-width: 0; min-height: 32px;

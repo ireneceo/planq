@@ -8,7 +8,7 @@
 // ★ 축이 둘이고 **역할이 다르다.**
 //     `vlevel`         = **필터**. L1(개인)은 **행 자체가 없다.** 로그인해도 고객은 못 보므로
 //                        "로그인하면 볼 수 있어요" 라고 말하면 그 문장이 거짓이 된다.
-//     `security_level` = **잠금**. general 열림 / internal 자리는 보이고 잠김 / confidential 건수만.
+//     `security_level` = 2026-12-01 부터 **필터**(일반만 · CONFIDENTIAL_TIGHTEN §1.3 B). 옛 «internal 잠긴 자리 · confidential 건수» 는 없앴다.
 const { Op } = require('sequelize');
 const express = require('express');
 const router = express.Router();
@@ -45,8 +45,8 @@ router.get('/:token/tasks', guestLimiter('guest-tasks', { windowMs: 60 * 1000, m
       // ★ Task 에는 `deleted_at` 컬럼이 **없다**(모델 실측) — 넣으면 500 이 난다.
       //   앱의 프로젝트 업무 목록도 project_id 로만 거른다(projects.js:1603).
       // 공개 범위·보안등급 — 게스트 문서(services/guestPost: L2·L3·L4 + 일반)와 같은 선. 나만 보기·특정 멤버·내부/기밀은 행이 없다.
-      where: { project_id: project.id, business_id: link.business_id, security_level: 'general',
-        [Op.and]: [require('../middleware/access_scope').taskRelationOpenWhere()] },
+      where: { project_id: project.id, business_id: link.business_id,
+        [Op.and]: [require('../middleware/access_scope').taskRelationOpenWhere()] },   // 등급 일반은 이 술어 안에 있다
       // ★ attributes 를 나열한다 — 모델 전체를 읽고 delete 로 지우는 방식은 컬럼이 늘 때 샌다
       //   (CLAUDE.md: 가릴 땐 화이트리스트).
       attributes: ['id', 'title', 'status', 'progress_percent', 'start_date', 'due_date',
@@ -147,6 +147,9 @@ router.get('/:token/posts', guestLimiter('guest-posts', { windowMs: 60 * 1000, m
         project_id: project.id, business_id: link.business_id,
         status: 'published',                 // shareOpenable 의 post 규칙과 같은 뜻
         vlevel: GUEST_VLEVELS,
+        // 보안등급 일반만 — 내부·기밀은 제목·건수도 싣지 않는다(2026-12-01 CONFIDENTIAL_TIGHTEN §1.3 B:
+        //   로그인한 고객도 이제 못 여니 «로그인하면 볼 수 있어요» 잠긴 자리가 거짓이 된다).
+        ...require('../middleware/access_scope').CLIENT_LEVEL_WHERE,
       },
       // ★ 나열한 키만 읽는다. 모델 전체를 읽고 지우는 방식은 컬럼이 늘 때 조용히 샌다.
       //   `content_json`·`content_text`·`share_token`·`translations` 는 **읽지도 않는다**.
@@ -157,31 +160,16 @@ router.get('/:token/posts', guestLimiter('guest-posts', { windowMs: 60 * 1000, m
       limit: 200,
     });
 
-    // confidential 은 **제목도 정보다** — 행을 만들지 않고 건수만 알린다.
-    const visible = rows.filter((r) => (r.security_level || 'general') !== 'confidential');
-    const lockedCount = rows.length - visible.length;
-
-    // 작성자 표시명은 **열리는 문서만**. 잠긴 문서는 누가 썼는지도 알릴 이유가 없다.
-    const openIds = [...new Set(visible.filter((r) => (r.security_level || 'general') === 'general')
-      .map((r) => r.author_id).filter(Boolean))];
-    const nameMap = await guestPartyLabels(link.business_id, openIds, { surface: 'doc' });
-
-    const list = visible.map((r) => {
-      const lv = r.security_level || 'general';
-      const locked = lv !== 'general';
-      return {
-        id: r.id,
-        title: r.title,
-        category: r.category || null,
-        updated_at: r.updatedAt || null,
-        locked,                                        // true = 자리는 보이고 열리지 않는다
-        author_name: locked ? null : (nameMap.get(r.author_id) || null),
-      };
-    });
-    // ★ `successResponse` 는 **추가 키를 버린다**(errorHandler.js:15 — 인자가 4개뿐).
-    //   locked_count 를 다섯 번째 인자로 넘기면 조용히 사라진다(같은 계열 전례:
-    //   memory feedback_pagination_helper_drops_extra_keys). payload 안에 담는다.
-    return successResponse(res, { items: list, locked_count: lockedCount });
+    const nameMap = await guestPartyLabels(link.business_id, [...new Set(rows.map((r) => r.author_id).filter(Boolean))], { surface: 'doc' });
+    const list = rows.map((r) => ({
+      id: r.id,
+      title: r.title,
+      category: r.category || null,
+      updated_at: r.updatedAt || null,
+      locked: false,                                   // 잠긴 자리는 더 없다(화면 호환용 칸)
+      author_name: nameMap.get(r.author_id) || null,
+    }));
+    return successResponse(res, { items: list });
   } catch (err) { next(err); }
 });
 

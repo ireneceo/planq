@@ -489,7 +489,7 @@ const PostSignatureModal: React.FC<Props> = ({ open, onClose, post, onSent, onPo
                 })
                 : validSigners.map((v) => ({ key: String(v.id), label: null, party: 'them' as const, name: v.name, email: v.email }))} />
             )}
-            <SignOutboundScope postId={post.id} open={open} vlevel={post.vlevel} projectId={post.project_id ?? null} />
+            <SignOutboundScope postId={post.id} open={open} vlevel={post.vlevel} projectId={post.project_id ?? null} securityLevel={post.security_level ?? null} />
             {/* 청구 조건(선택, 2026-10-27) — 결제 받을 계약이면 보내기 전에 여기서 적는다. 보내면 본문과 함께 잠긴다.
                 문서 화면의 같은 칸(BillingTermsSection)을 그대로 얹는다 — Q bill 권한이 없거나 급여 계약서·표·설문이면 칸이 없다 */}
             {kind === 'sign' && post.kind !== 'table' && post.kind !== 'survey' && (

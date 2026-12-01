@@ -40,6 +40,9 @@ async function viewerIds(p, hidden = null) {
     const targets = p.vlevel === 'L2' ? targetsOf(p) : [];
     if (targets.length) targets.forEach((id) => ids.add(id));
     else {
+      // 관계로 닿는 고객(프로젝트 고객·대화 참여 비멤버)은 보안등급 일반일 때만(2026-12-01 CONFIDENTIAL_TIGHTEN §1.2) —
+      //   이름 박힌 고객은 위 namedTaskUserIds 로 이미 들어 있다.
+      const relationClientsOk = require('../middleware/access_scope').clientLevelOpen(p);
       if (p.project_id) {
         const pms = await ProjectMember.findAll({ where: { project_id: p.project_id }, attributes: ['user_id'] });
         // 내보낸 멤버의 프로젝트 멤버 행은 남는다 — 현직(removed_at NULL)만(2026-10-16 Fable 재검증)
@@ -48,11 +51,13 @@ async function viewerIds(p, hidden = null) {
           for (const b of await BusinessMember.findAll({ where: { business_id: p.business_id, user_id: pmIds, removed_at: null }, attributes: ['user_id'] })) ids.add(Number(b.user_id));
         }
         // 프로젝트 L2 는 «관계로 닿는» 범위다 — 그 프로젝트 고객도 본다(canAccessTask ③). 고객용 직렬화로 간다(아래).
-        const { ProjectClient } = require('../models');
-        const pcs = await ProjectClient.findAll({ where: { project_id: p.project_id, contact_user_id: { [Op.ne]: null } }, attributes: ['contact_user_id'] });
-        for (const c of pcs) ids.add(Number(c.contact_user_id));
+        if (relationClientsOk) {
+          const { ProjectClient } = require('../models');
+          const pcs = await ProjectClient.findAll({ where: { project_id: p.project_id, contact_user_id: { [Op.ne]: null } }, attributes: ['contact_user_id'] });
+          for (const c of pcs) ids.add(Number(c.contact_user_id));
+        }
       }
-      if (p.conversation_id) {
+      if (p.conversation_id && relationClientsOk) {
         const { ConversationParticipant } = require('../models');
         // 대화 참여로 닿는 것은 **고객만**이다(멤버는 프로젝트 멤버십으로 판정 — canAccessTask ②)
         const parts = (await ConversationParticipant.findAll({ where: { conversation_id: p.conversation_id }, attributes: ['user_id'] }))
@@ -83,6 +88,26 @@ async function emitTask(io, event, payload, opts = {}) {
   const hidden = (event !== 'task:deleted' && carriesContent && projectId)
     ? await require('../middleware/access_scope').hiddenProjectAudience(projectId) : null;
   const restricted = event !== 'task:deleted' && ((payload.vlevel && !OPEN.has(payload.vlevel)) || !!hidden);
+  // 보안등급 일반 밖의 L3·L4 업무 — 멤버에게는 그대로, 관계 고객에게는 사라짐 신호, 이름 박힌 고객에게는 고객용 행
+  //   (2026-12-01 CONFIDENTIAL_TIGHTEN §1.3 B — emitProject 만 쓰면 고객 방 전체 task:deleted 가 이름 박힌 고객 화면에서도 지운다).
+  const as = require('../middleware/access_scope');
+  const levelClosed = event !== 'task:deleted' && carriesContent && payload.security_level !== undefined && !as.clientLevelOpen(payload);
+  if (!restricted && levelClosed) {
+    const named = [...(await as.namedTaskUserIds(payload))];
+    const { BusinessMember } = require('../models');
+    const staff = named.length ? new Set((await BusinessMember.findAll({
+      where: { business_id: bizId, user_id: named, removed_at: null, role: { [Op.notIn]: ['client'] } }, attributes: ['user_id'],
+    })).map((m) => Number(m.user_id))) : new Set();
+    const namedClientRooms = named.filter((id) => !staff.has(id)).map((id) => `user:${id}`);
+    // 프로젝트 방은 한 문(emitProject) — 일반 밖이면 고객 방에는 사라짐 신호, 이름 박힌 고객 개인 방은 뺀다
+    if (projectId) emitProject(io, projectId, event, payload, { clientExcept: namedClientRooms });
+    if (bizId) io.to(`business:${bizId}`).emit(event, payload);
+    if (namedClientRooms.length) {
+      const { serializeTaskForClient } = require('../utils/taskClientView');
+      io.to(namedClientRooms).emit(event, serializeTaskForClient(payload));
+    }
+    return;
+  }
   if (!restricted) {
     if (projectId) emitProject(io, projectId, event, payload);
     if (bizId) io.to(`business:${bizId}`).emit(event, payload);

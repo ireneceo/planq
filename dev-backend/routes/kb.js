@@ -1571,11 +1571,13 @@ router.get('/kb-documents/public/by-token/:token', async (req, res, next) => {
       ],
       attributes: ['id', 'title', 'body', 'source_type', 'shared_at', 'share_expires_at',
         'share_password_hash', 'business_id', 'createdAt', 'updatedAt', 'file_name', 'mime_type',
-        'custom_columns', 'custom_values'],
+        'custom_columns', 'custom_values', 'share_token', 'security_level'],
     });
     if (!doc) return errorResponse(res, 'not_found', 404);
     const { verifySharePassword, checkShareExpiry } = require('../services/share_helper');
     if (checkShareExpiry(doc, res)) return;
+    // 열 때도 보안등급을 본다(2026-12-01 CONFIDENTIAL_TIGHTEN §6 — 존재 은닉 404)
+    if (require('../services/shareOpenable').shareOpenReason('kb_document', doc)) return errorResponse(res, 'not_found', 404);
     const v = await verifySharePassword(doc, req);
     if (!v.ok) return res.status(v.status).json({ success: false, message: v.error, requires_password: v.requires_password });
     // #408 — 공개(무인증) 응답에는 **살아 있는 항목의 값만** 싣는다.
@@ -1621,11 +1623,13 @@ router.get('/kb-documents/public/by-token/:token/pdf', async (req, res, next) =>
         { model: Business, attributes: ['id', 'name', 'brand_name', 'legal_name'], required: false },
       ],
       attributes: ['id', 'title', 'body', 'source_type', 'shared_at', 'share_expires_at',
-        'share_password_hash', 'business_id', 'created_at'],
+        'share_password_hash', 'business_id', 'created_at', 'share_token', 'security_level'],
     });
     if (!doc) return errorResponse(res, 'not_found', 404);
     const { checkShareExpiry, verifyShareSub } = require('../services/share_helper');
     if (checkShareExpiry(doc, res)) return;
+    // 열 때도 보안등급을 본다(2026-12-01 CONFIDENTIAL_TIGHTEN §6 — 존재 은닉 404)
+    if (require('../services/shareOpenable').shareOpenReason('kb_document', doc)) return errorResponse(res, 'not_found', 404);
     // 비밀번호 — 본문 GET 과 같은 자격(서명 또는 헤더). 전에는 없어 주소만 알면 PDF 가 받아졌다.
     if (!(await verifyShareSub(doc, req, req.params.token, 'pdf'))) {
       return res.status(401).json({ success: false, message: 'password_required', requires_password: true });
@@ -1659,6 +1663,8 @@ router.get('/kb-documents/public/by-token/:token/auth-check', authenticateToken,
     if (!doc) return errorResponse(res, 'not_found', 404);
     const { checkShareExpiry } = require('../services/share_helper');
     if (checkShareExpiry(doc, res)) return;
+    // 열 때도 보안등급을 본다(2026-12-01 CONFIDENTIAL_TIGHTEN §6 — 존재 은닉 404)
+    if (require('../services/shareOpenable').shareOpenReason('kb_document', doc)) return errorResponse(res, 'not_found', 404);
     const scope = await getUserScope(req.user.id, doc.business_id, req.user.platform_role);
     const canAccess = isMemberOrAbove(scope);
     return successResponse(res, {

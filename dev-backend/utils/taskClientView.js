@@ -40,7 +40,8 @@ const BLOCKED_FIELDS = [
   // 2026-10-09 보안점검 — 공유 링크 열쇠·상태는 멤버가 관리하는 것이다. 업무 행을 통째로 내보내는
   //   곳(목록·방송)에서 고객에게 살아 있는 공유 토큰이 갔다.
   'share_token', 'share_password_set', 'share_password_hash', 'shared_at', 'share_expires_at', 'share_created_at',
-  // «내부 업무» 표시는 멤버가 관리하는 것이다(고객은 일반 업무만, 또는 관계자로서 받는다).
+  // «내부 업무» 표시는 멤버가 관리하는 것이다(고객은 일반 업무만, 또는 이름 박힌 관계자로서 받는다 —
+  //   2026-12-01 부터 access_scope.clientLevelOpen 이 강제한다).
   'security_level',
   // 2026-10-27 참조자 — 내부 멤버 목록이다(1차는 고객 참조자 없음 · Fable 설계 판정).
   'watchers',

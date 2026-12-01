@@ -554,7 +554,11 @@
     "resendNoteDefault": "I've made the changes you requested.",
     "floor": {
       "project": "A document with a signature or confirmation request can't stay Private. Sending makes it visible to the project members and the project's client.",
-      "members": "A document with a signature or confirmation request can't stay Private. Sending makes it visible to the signers and the workspace owners and admins."
+      "members": "A document with a signature or confirmation request can't stay Private. Sending makes it visible to the signers and the workspace owners and admins.",
+      "projectRestricted": "A document with a signature request can't stay \"Only me\". Once sent, project members can see it. (Project clients can't, because of its security level.)"
+    },
+    "level": {
+      "warn": "This is a {{level}} document — signers will see its full text."
     }
   },
   "ai": {

@@ -129,15 +129,21 @@ async function workspaceAlive(businessId) {
   return !!(await Business.findOne({ where: { id: businessId, deleted_at: null }, attributes: ['id'] }));
 }
 
+// 보안등급으로 닫힌 공유인가 — 공개 API 와 같은 함수(shareOpenable). 만료·비밀번호 처리는 각 분기의 종전 규칙 그대로 둔다.
+function levelClosed(kind, row) {
+  return require('../services/shareOpenable').shareOpenReason(kind, row) === 'security_blocked';
+}
+
 // 라우트별 OG 컨텐츠 resolver — 자기 source 우선, 없으면 platform 기본.
 async function resolvePostShare(token, settings) {
   try {
     const { Post } = require('../models');
     const post = await Post.findOne({
       where: { share_token: token, status: 'published' },
-      attributes: ['id', 'title', 'content_text', 'content_json', 'category', 'share_expires_at', 'share_password_hash', 'updated_at'],
+      attributes: ['id', 'title', 'content_text', 'content_json', 'category', 'share_expires_at', 'share_password_hash', 'updated_at', 'share_token', 'security_level'],
     });
     if (!post) return null;
+    if (levelClosed('post', post)) return null;   // 보안등급 — 공개 본문과 같은 술어(제목 0 · 2026-12-01 §6.2)
     if (isShareExpired(post)) return null;
     const baseTitle = (settings?.seo_title || settings?.brand || 'PlanQ');
     if (isLocked(post)) return ogPack(baseTitle, null, '문서', null, settings);
@@ -214,12 +220,14 @@ async function resolveTypedShare(type, token, settings) {
   try {
     switch (type) {
       case 'docs': {
-        const r = await M.Document.findOne({ where: { share_token: token }, attributes: ['title', 'share_expires_at'] });
+        const r = await M.Document.findOne({ where: { share_token: token }, attributes: ['title', 'share_expires_at', 'share_token', 'security_level'] });
+        if (r && levelClosed('document', r)) return null;
         return (r && !isShareExpired(r)) ? ogPack(baseTitle, r.title, '문서', null, settings) : null;
       }
       case 'tasks': {
-        const r = await M.Task.findOne({ where: { share_token: token }, attributes: ['title', 'description', 'share_expires_at', 'share_password_hash'] });
+        const r = await M.Task.findOne({ where: { share_token: token }, attributes: ['title', 'description', 'share_expires_at', 'share_password_hash', 'share_token', 'security_level'] });
         if (!r || isShareExpired(r)) return null;
+        if (levelClosed('task', r)) return null;   // 업무 공개 API 는 막는데 미리보기만 제목·설명이 나가던 것(§6.2)
         if (isLocked(r)) return ogPack(baseTitle, null, '업무', null, settings);
         const preview = (r.description || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 200);
         return ogPack(baseTitle, r.title, '업무', preview || `PlanQ 에서 공유한 업무: ${r.title}`, settings);
@@ -228,6 +236,7 @@ async function resolveTypedShare(type, token, settings) {
         // ★ deleted_at — 휴지통에 간 파일은 공개 API 가 404 인데 미리보기만 이름을 내보내고 있었다(by-token 과 같은 조건).
         const r = await M.File.findOne({ where: { share_token: token, deleted_at: null }, attributes: ['business_id', 'file_name', 'mime_type', 'storage_provider', 'security_level', 'share_token', 'shared_at', 'share_expires_at', 'share_password_hash', 'deleted_at'] });
         if (r && !(await workspaceAlive(r.business_id))) return null;
+        if (r && levelClosed('file', r)) return null;
         if (r && !isShareExpired(r) && isLocked(r)) return ogPack(baseTitle, null, '파일', null, settings);
         if (!r || isShareExpired(r)) return null;
         const pack = ogPack(baseTitle, r.file_name, '파일', `PlanQ 에서 공유한 파일: ${r.file_name}`, settings);
@@ -250,7 +259,8 @@ async function resolveTypedShare(type, token, settings) {
         } catch { return null; }
       }
       case 'kb': {
-        const r = await M.KbDocument.findOne({ where: { share_token: token }, attributes: ['title', 'file_name', 'share_expires_at', 'share_password_hash'] });
+        const r = await M.KbDocument.findOne({ where: { share_token: token }, attributes: ['title', 'file_name', 'share_expires_at', 'share_password_hash', 'share_token', 'security_level'] });
+        if (r && levelClosed('kb_document', r)) return null;
         if (r && !isShareExpired(r) && isLocked(r)) return ogPack(baseTitle, null, '지식', null, settings);
         return (r && !isShareExpired(r)) ? ogPack(baseTitle, r.title || r.file_name, '지식', null, settings) : null;
       }

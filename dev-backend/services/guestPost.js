@@ -25,7 +25,7 @@ async function findGuestPost(link, projectId, postId, attributes) {
     attributes,
   });
   if (!post) return null;
-  if ((post.security_level || 'general') !== 'general') return null;
+  if (!require('../middleware/access_scope').clientLevelOpen(post)) return null;   // 고객·게스트 등급 술어 한 벌
   return post;
 }
 

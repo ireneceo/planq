@@ -52,7 +52,11 @@ async function streamExport(res, label, files, docs) {
 }
 
 // ── 본인 자료 수집 (L1 개인 파일 uploader=me + 본인 작성 문서) ──
-async function collectSelf(businessId, userId) {
+//   scope — 기밀(confidential)을 넣을 수 있는가를 판정할 권한(없으면 지금 시점으로 다시 잰다 — 워커가 작업이 도는 시점 역할을 보게).
+//   대표·관리자가 아니면 기밀 행은 빼고 수를 센다(2026-12-01 CONFIDENTIAL_TIGHTEN §5 — 일괄 다운로드와 같은 선 · internal 은 넣는다).
+async function collectSelf(businessId, userId, scope = null) {
+  if (!scope) scope = await getUserScope(userId, businessId);
+  const allowConf = require('../services/securityLevel').canExportConfidential(scope);
   const files = await File.findAll({
     where: {
       business_id: businessId,
@@ -79,7 +83,10 @@ async function collectSelf(businessId, userId) {
     },
     order: [['created_at', 'DESC']],
   });
-  return { files, docs };
+  if (allowConf) return { files, docs, confidentialSkipped: 0 };
+  const keep = (r) => r.security_level !== 'confidential';
+  const f2 = files.filter(keep); const d2 = docs.filter(keep);
+  return { files: f2, docs: d2, confidentialSkipped: (files.length - f2.length) + (docs.length - d2.length) };
 }
 
 // ── 워크스페이스 자료 수집 (L1 개인 제외 = L2/L3/L4 파일 + 전 문서) ──
@@ -129,8 +136,8 @@ router.get('/:businessId/me/preview', authenticateToken, checkBusinessAccess, as
     const businessId = Number(req.params.businessId);
     const scope = await getUserScope(req.user.id, businessId, req.user.platform_role);
     if (!isMemberOrAbove(scope)) return errorResponse(res, 'forbidden', 403);
-    const { files, docs } = await collectSelf(businessId, req.user.id);
-    return successResponse(res, summarize(files, docs));
+    const { files, docs, confidentialSkipped } = await collectSelf(businessId, req.user.id, scope);
+    return successResponse(res, { ...summarize(files, docs), confidential_skipped: confidentialSkipped });
   } catch (err) { next(err); }
 });
 
@@ -140,11 +147,19 @@ router.post('/:businessId/me', authenticateToken, checkBusinessAccess, async (re
     const businessId = Number(req.params.businessId);
     const scope = await getUserScope(req.user.id, businessId, req.user.platform_role);
     if (!isMemberOrAbove(scope)) return errorResponse(res, 'forbidden', 403);
-    const { files, docs } = await collectSelf(businessId, req.user.id);
-    if (files.length === 0 && docs.length === 0) return errorResponse(res, 'nothing_to_export', 404);
+    const { files, docs, confidentialSkipped } = await collectSelf(businessId, req.user.id, scope);
+    if (files.length === 0 && docs.length === 0) {
+      // 전부 기밀이라 빠졌으면 이유를 말한다(일괄 다운로드 files.js 와 같은 코드)
+      if (confidentialSkipped > 0) return errorResponse(res, 'confidential_export_admin_only', 403);
+      return errorResponse(res, 'nothing_to_export', 404);
+    }
+    if (confidentialSkipped > 0) {
+      res.setHeader('X-Confidential-Skipped', String(confidentialSkipped));
+      res.setHeader('Access-Control-Expose-Headers', 'X-Confidential-Skipped, Content-Disposition');
+    }
     require('../services/auditService').logAudit(req, {
       action: 'data.export.self', targetType: 'business', targetId: businessId, businessId,
-      newValue: { files: files.length, documents: docs.length },
+      newValue: { files: files.length, documents: docs.length, confidential_skipped: confidentialSkipped },
     });
     await streamExport(res, 'me', files, docs);
   } catch (err) { next(err); }
@@ -246,7 +261,7 @@ router.post('/:businessId/me/transfer', authenticateToken, checkBusinessAccess, 
     const tgtScope = await getUserScope(req.user.id, targetBiz, req.user.platform_role);
     if (!isMemberOrAbove(tgtScope)) return errorResponse(res, 'target_not_member', 403);
 
-    const { files, docs } = await collectSelf(sourceBiz, req.user.id);
+    const { files, docs, confidentialSkipped } = await collectSelf(sourceBiz, req.user.id, srcScope);
     let filesCopied = 0, docsCopied = 0, bytesAdded = 0, skipped = 0;
 
     for (const f of files.slice(0, 1000)) {
@@ -316,10 +331,10 @@ router.post('/:businessId/me/transfer', authenticateToken, checkBusinessAccess, 
 
     require('../services/auditService').logAudit(req, {
       action: 'data.transfer.self', targetType: 'business', targetId: targetBiz, businessId: sourceBiz,
-      newValue: { target_business_id: targetBiz, files_copied: filesCopied, documents_copied: docsCopied, skipped },
+      newValue: { target_business_id: targetBiz, files_copied: filesCopied, documents_copied: docsCopied, skipped, confidential_skipped: confidentialSkipped },
     });
 
-    return successResponse(res, { files_copied: filesCopied, documents_copied: docsCopied, skipped });
+    return successResponse(res, { files_copied: filesCopied, documents_copied: docsCopied, skipped, confidential_skipped: confidentialSkipped });
   } catch (err) { next(err); }
 });
 

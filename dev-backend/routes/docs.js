@@ -236,11 +236,10 @@ router.get('/documents', authenticateToken, async (req, res, next) => {
     const where = { business_id: businessId, archived_at: null };
     // Client 면 본인 client_id 또는 본인 참여 프로젝트의 document 만 (PERMISSION_MATRIX §6.5)
     if (auth.scope?.isClient) {
-      const orConds = [];
-      if (auth.scope.clientIds.length > 0) orConds.push({ client_id: { [Op.in]: auth.scope.clientIds } });
-      if (auth.scope.projectClientProjectIds.length > 0) orConds.push({ project_id: { [Op.in]: auth.scope.projectClientProjectIds } });
-      if (orConds.length === 0) return successResponse(res, []);
-      where[Op.or] = orConds;
+      // 판정 한 벌 — access_scope.clientDocumentWhere(본인 고객사·참여 프로젝트 ∧ 보안등급 일반)
+      const cw = require('../middleware/access_scope').clientDocumentWhere(auth.scope);
+      if (!cw) return successResponse(res, []);
+      where[Op.and] = [...(where[Op.and] || []), cw];
     }
     if (req.query.kind && KIND_VALUES.includes(req.query.kind)) where.kind = req.query.kind;
     if (req.query.status) where.status = req.query.status;
@@ -562,10 +561,8 @@ router.get('/documents/:id', authenticateToken, async (req, res, next) => {
     if (!doc) return errorResponse(res, 'not_found', 404);
     const auth = await assertReadAccess(req.user.id, doc.business_id, req.user.platform_role);
     if (!auth.ok) return errorResponse(res, 'forbidden', 403);
-    if (auth.scope?.isClient) {
-      const okClient = doc.client_id && auth.scope.clientIds.includes(doc.client_id);
-      const okProject = doc.project_id && auth.scope.projectClientProjectIds.includes(doc.project_id);
-      if (!okClient && !okProject) return errorResponse(res, 'forbidden', 403);
+    if (auth.scope?.isClient && !require('../middleware/access_scope').canClientReadDocument(auth.scope, doc)) {
+      return errorResponse(res, 'forbidden', 403);   // 판정 한 벌(보안등급 일반만 · 목록과 같은 술어)
     }
     const json = doc.toJSON();
     await applyMemberDisplayNameOne(json, doc.business_id, ['creator']);
@@ -596,10 +593,8 @@ router.get('/documents/:id/pdf', authenticateToken, async (req, res, next) => {
     if (!doc) return errorResponse(res, 'not_found', 404);
     const auth = await assertReadAccess(req.user.id, doc.business_id, req.user.platform_role);
     if (!auth.ok) return errorResponse(res, 'forbidden', 403);
-    if (auth.scope?.isClient) {
-      const okClient = doc.client_id && auth.scope.clientIds.includes(doc.client_id);
-      const okProject = doc.project_id && auth.scope.projectClientProjectIds.includes(doc.project_id);
-      if (!okClient && !okProject) return errorResponse(res, 'forbidden', 403);
+    if (auth.scope?.isClient && !require('../middleware/access_scope').canClientReadDocument(auth.scope, doc)) {
+      return errorResponse(res, 'forbidden', 403);   // 판정 한 벌(보안등급 일반만 · 목록과 같은 술어)
     }
     const pdf = await buildDocumentPdf(doc);
     sendDocumentPdf(res, pdf, doc.title);
@@ -615,10 +610,8 @@ router.get('/documents/:id/docx', authenticateToken, async (req, res, next) => {
     if (!doc) return errorResponse(res, 'not_found', 404);
     const auth = await assertReadAccess(req.user.id, doc.business_id, req.user.platform_role);
     if (!auth.ok) return errorResponse(res, 'forbidden', 403);
-    if (auth.scope?.isClient) {
-      const okClient = doc.client_id && auth.scope.clientIds.includes(doc.client_id);
-      const okProject = doc.project_id && auth.scope.projectClientProjectIds.includes(doc.project_id);
-      if (!okClient && !okProject) return errorResponse(res, 'forbidden', 403);
+    if (auth.scope?.isClient && !require('../middleware/access_scope').canClientReadDocument(auth.scope, doc)) {
+      return errorResponse(res, 'forbidden', 403);   // 판정 한 벌(보안등급 일반만 · 목록과 같은 술어)
     }
     const { buildDocx, sendDocx } = require('../services/docxService');
     const buf = await buildDocx({
@@ -794,6 +787,8 @@ router.put('/documents/:id/security-level', authenticateToken, async (req, res, 
       return errorResponse(res, 'forbidden', 403);
     }
     const prev = doc.security_level;
+    const exposure = await require('../services/clientExposure').guardLevelChange(req, res, 'document', doc, level);   // §3 — 문서(posts)와 같은 규칙
+    if (exposure.stop) return;
     const patch = { security_level: level };
     let revokedShare = false;
     if (level !== 'general' && doc.share_token) {
@@ -805,7 +800,7 @@ router.put('/documents/:id/security-level', authenticateToken, async (req, res, 
       action: 'document.security_level_change', targetType: 'document', targetId: doc.id, businessId: doc.business_id,
       oldValue: { security_level: prev }, newValue: { security_level: level, revoked_share: revokedShare },
     });
-    return successResponse(res, { id: doc.id, security_level: level, revoked_share: revokedShare });
+    return successResponse(res, { id: doc.id, security_level: level, revoked_share: revokedShare, client_hidden: exposure.delta.lose.length });
   } catch (e) { next(e); }
 });
 
@@ -846,6 +841,8 @@ router.get('/public/:token', async (req, res, next) => {
         expired_at: doc.share_expires_at,
       });
     }
+    // 열 때도 보안등급을 본다 — **열람 시각을 쓰기 전에**(닫힌 링크가 «열람» 을 남기지 않게 · 2026-12-01 §6.2)
+    if (require('../services/shareOpenable').shareOpenReason('document', doc)) return errorResponse(res, 'not_found', 404);
     // 봇·메일 스캐너가 링크를 미리 열어도 «열람» 이 되지 않게 — 청구서와 같은 판정(2026-10-09 보안점검).
     if (!doc.viewed_at && !require('../utils/botUa').isBotOrScanner(req)) await doc.update({ viewed_at: new Date(), status: 'viewed' });
     // ★ 가릴 때는 **지울 것을 열거하지 말고 남길 것만 남긴다**(화이트리스트).
@@ -887,6 +884,7 @@ router.get('/public/:token/pdf', async (req, res, next) => {
     if (doc.share_expires_at && new Date(doc.share_expires_at) < new Date()) {
       return res.status(410).json({ success: false, code: 'share_expired', message: 'This share link has expired.' });
     }
+    if (require('../services/shareOpenable').shareOpenReason('document', doc)) return errorResponse(res, 'not_found', 404);
     const pdf = await buildDocumentPdf(doc);
     sendDocumentPdf(res, pdf, doc.title);
   } catch (e) { next(e); }

@@ -8,6 +8,8 @@ export interface ExportPreview {
   documents: number;
   total_bytes: number;
   confidential_count: number;
+  /** 본인 내보내기 — 대표·관리자가 아니라서 빠진 기밀 자료 수(2026-12-01) */
+  confidential_skipped?: number;
   // 워크스페이스 백업 미리보기만 — 영역별 행 수 · 포함/제외 목록(서버 services/exportSerializers 한 원천)
   data?: Record<string, number>;
   coverage?: { included: string[]; excluded: { area: string; reason: string }[] };

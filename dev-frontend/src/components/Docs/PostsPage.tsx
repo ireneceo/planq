@@ -79,6 +79,7 @@ import BillingTermsSection from './BillingTermsSection';
 import PlanQSelect, { type PlanQSelectOption } from '../Common/PlanQSelect';
 import ListSortSelect, { sortRows, LIST_SORT_DEFAULT, type ListSortKey } from '../Common/ListSortSelect';
 import SecurityLevelBadge, { useSecurityLevelLabel } from '../Common/SecurityLevelBadge';
+import { usePostSecurityChange } from './usePostSecurityChange';
 import { useAuth, apiFetch } from '../../contexts/AuthContext';
 import { cacheKey, readCache, hasCache, writeCache } from '../../lib/pageCache';
 import FloatingPanelToggle from '../Common/FloatingPanelToggle';
@@ -274,6 +275,10 @@ const PostsPage: React.FC<Props> = ({ scope, pinnedPostId, onEditingChange }) =>
     return t('vis.unknown', { defaultValue: '확인 필요' }) as string;
   };
   const secLabel = useSecurityLevelLabel();  // D4 #62 보안등급 라벨
+  // 보안등급 바꾸기 — 고객에게 새로 보이면 되묻고, 올리면 못 보게 된 고객 수(2026-12-01 · usePostSecurityChange)
+  const secChange = usePostSecurityChange(useCallback((postId: number, lv: 'general' | 'internal' | 'confidential', r: { revoked_share: boolean }) => {
+    setDetail(prev => (prev && prev.id === postId ? { ...prev, security_level: lv, ...(r.revoked_share ? { share_token: null, vlevel: prev.vlevel === 'L4' ? 'L3' : prev.vlevel } : {}) } : prev));
+  }, []));
   const [mode, setMode] = useState<'view' | 'edit' | 'new'>('view');
   // 새 문서의 보안등급 — 쓰기 시작할 때부터 고른다(2026-12-01 Irene «입력할 때부터 나와야 해»).
   //   저장(정식 등록) 직후 등급 변경 문(PUT /posts/:id/security-level)으로 건다 — 등급 규칙은 그 문 한 곳.
@@ -2488,13 +2493,11 @@ const PostsPage: React.FC<Props> = ({ scope, pinnedPostId, onEditingChange }) =>
                       options={(['general', 'internal', 'confidential'] as const).map((lv) => ({ value: lv, label: secLabel(lv) }))}
                       onChange={async (o) => {
                         const lv = (((o as { value?: string })?.value) || 'general') as 'general' | 'internal' | 'confidential';
-                        try {
-                          const r = await updatePostSecurityLevel(detail.id, lv);
-                          setDetail(prev => prev ? { ...prev, security_level: lv, ...(r.revoked_share ? { share_token: null, vlevel: prev.vlevel === 'L4' ? 'L3' : prev.vlevel } : {}) } : prev);
-                        } catch { /* keep current on error */ }
+                        await secChange.apply(detail.id, lv);
                       }}
                     />
                   </MetaField>
+                  {secChange.hiddenNote(detail.id)}
                 </>
               )}
             </MetaRow>
@@ -3116,6 +3119,7 @@ const PostsPage: React.FC<Props> = ({ scope, pinnedPostId, onEditingChange }) =>
       </Content>
       )}
 
+      {secChange.dialog}
       <ConfirmDialog
         isOpen={!!deleteTarget}
         onClose={() => setDeleteTarget(null)}

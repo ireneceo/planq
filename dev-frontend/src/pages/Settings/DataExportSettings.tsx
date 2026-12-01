@@ -138,6 +138,7 @@ const DataExportSettings: React.FC<Props> = ({ businessId, isOwner }) => {
 
   const errMessage = (code?: string) => {
     if (code === 'nothing_to_export') return tr('dataExport.errEmpty', '내보낼 자료가 없습니다.');
+    if (code === 'confidential_export_admin_only') return tr('dataExport.confidentialOnly', '내보낼 수 있는 자료가 없습니다. 기밀 자료는 대표·관리자만 내보낼 수 있습니다.');
     return tr('dataExport.errGeneric', '다운로드 중 문제가 발생했습니다. 잠시 후 다시 시도해주세요.');
   };
 
@@ -198,6 +199,12 @@ const DataExportSettings: React.FC<Props> = ({ businessId, isOwner }) => {
               <Stat label={tr('dataExport.documents', '문서')} value={String(myPreview?.documents ?? 0)} />
               <Stat label={tr('dataExport.size', '용량')} value={formatBytes(myPreview?.total_bytes ?? 0)} />
             </StatRow>
+          )}
+          {!loading && (myPreview?.confidential_skipped ?? 0) > 0 && (
+            <Notice data-testid="export-confidential-skipped">
+              <NoticeIcon><IconShield /></NoticeIcon>
+              <NoticeText>{tr('dataExport.confidentialSkipped', '기밀 자료 {{n}}건은 대표·관리자만 내보낼 수 있어 빠집니다.').replace('{{n}}', String(myPreview?.confidential_skipped ?? 0))}</NoticeText>
+            </Notice>
           )}
           {errMe && <ErrText role="alert">{errMe}</ErrText>}
           <ToggleRow type="button" role="switch" aria-checked={exportQnote} onClick={() => setExportQnote(v => !v)}>

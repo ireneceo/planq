@@ -176,11 +176,14 @@ router.get('/public/by-token/:token', async (req, res, next) => {
         { model: Business, attributes: ['id', 'name', 'brand_name'], required: false },
       ],
       attributes: ['id', 'file_name', 'mime_type', 'file_size', 'storage_provider',
-        'shared_at', 'share_expires_at', 'share_password_hash', 'business_id', 'created_at'],
+        'shared_at', 'share_expires_at', 'share_password_hash', 'business_id', 'created_at',
+        'share_token', 'security_level', 'deleted_at'],
     });
     if (!file) return errorResponse(res, 'not_found', 404);
     const { verifySharePassword, checkShareExpiry } = require('../services/share_helper');
     if (checkShareExpiry(file, res)) return;
+    // 열 때도 보안등급을 본다(2026-12-01 CONFIDENTIAL_TIGHTEN §6 — 존재 은닉 404)
+    if (require('../services/shareOpenable').shareOpenReason('file', file)) return errorResponse(res, 'not_found', 404);
     const v = await verifySharePassword(file, req);
     if (!v.ok) return res.status(v.status).json({ success: false, message: v.error, requires_password: v.requires_password });
     const payload = {
@@ -221,6 +224,7 @@ router.get('/public/by-token/:token/auth-check', authenticateToken, async (req, 
     if (!file) return errorResponse(res, 'not_found', 404);
     const { checkShareExpiry } = require('../services/share_helper');
     if (checkShareExpiry(file, res)) return;
+    if (require('../services/shareOpenable').shareOpenReason('file', file)) return errorResponse(res, 'not_found', 404);   // 보안등급(§6)
     const scope = await getUserScope(req.user.id, file.business_id, req.user.platform_role);
     const canAccess = isMemberOrAbove(scope);
     return successResponse(res, {
@@ -238,6 +242,7 @@ router.get('/public/by-token/:token/download', async (req, res, next) => {
     if (!file) return errorResponse(res, 'not_found', 404);
     const { verifyShareSub, checkShareExpiry } = require('../services/share_helper');
     if (checkShareExpiry(file, res)) return;
+    if (require('../services/shareOpenable').shareOpenReason('file', file)) return errorResponse(res, 'not_found', 404);   // 보안등급(§6)
     // 서명(`?dl=`, 메타 응답이 준다) 또는 비밀번호 헤더 — 옛 `/public/:token/download` 와 같은 문.
     if (!(await verifyShareSub(file, req, req.params.token, 'download'))) {
       return res.status(401).json({ success: false, message: 'password_required', requires_password: true });
@@ -347,6 +352,7 @@ router.get('/public/:token/download', async (req, res, next) => {
     if (file.share_expires_at && new Date(file.share_expires_at) < new Date()) {
       return errorResponse(res, 'link_expired', 410);
     }
+    if (require('../services/shareOpenable').shareOpenReason('file', file)) return errorResponse(res, 'invalid_token', 404);   // 보안등급(§6)
     // 비밀번호 — by-token 경로와 **같은 토큰**이다. 이 옛 주소만 비밀번호를 안 봐서 우회로가 됐다.
     if (!(await require('../services/share_helper').verifyShareSub(file, req, req.params.token, 'download'))) {
       return res.status(401).json({ success: false, message: 'password_required', requires_password: true });
@@ -1904,7 +1910,7 @@ router.post('/:businessId/bulk-download', authenticateToken, checkBusinessAccess
 
     // D4 #62 — 기밀(confidential) 자료 일괄 내보내기는 관리자(owner/admin)만
     const dlScope = await getUserScope(req.user.id, businessId, req.user.platform_role);
-    const canExportConfidential = !!(dlScope.isOwner || dlScope.isAdmin || dlScope.isPlatformAdmin);
+    const canExportConfidential = require('../services/securityLevel').canExportConfidential(dlScope);
 
     // ★ 2026-10-02 — **항목마다 단건 다운로드와 같은 읽기 검사**를 한다.
     //   여태 business_id 만 보고 묶어 줘서, 같은 워크스페이스 멤버면 남의 개인 파일(L1)·참여 안 한 대화방 첨부·

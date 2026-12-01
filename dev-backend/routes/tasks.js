@@ -1238,6 +1238,7 @@ router.put('/by-business/:businessId/:id', authenticateToken, async (req, res, n
     if (!(await canAccessTask(req.user.id, task))) return errorResponse(res, 'task_not_found', 404);
 
     const { title, description, body, assignee_id, status, due_date, start_date, estimated_hours, actual_hours, progress_percent, category, planned_week_start, project_id, recurrence_rule, workstream_id, is_milestone, hold_reason, miss_policy, priority_level, security_level, vlevel, target_member_ids } = req.body;
+    let clientHidden = 0;   // 보안등급을 올려 못 보게 된 고객 수(§3.2)
     const updates = {};
     if (is_milestone !== undefined) updates.is_milestone = !!is_milestone;
     if (title !== undefined) updates.title = title;
@@ -1301,6 +1302,12 @@ router.put('/by-business/:businessId/:id', authenticateToken, async (req, res, n
         project_id: project_id !== undefined ? project_id : task.project_id,
       });
       if (!vis.ok) return errorResponse(res, vis.code, vis.http || 400, vis.code);
+      // 보안등급이 바뀌면 고객 화면이 바뀌는가 — 내려서 새로 보이게 되면 명단으로 되묻는다(409), 올리면 수만(2026-12-01 §3)
+      if (vis.patch.security_level !== undefined) {
+        const ex = await require('../services/clientExposure').guardLevelChange(req, res, 'task', task, vis.patch.security_level);
+        if (ex.stop) return;
+        clientHidden = ex.delta.lose.length;
+      }
       Object.assign(updates, vis.patch);
     }
     if (priority_level !== undefined) {
@@ -1793,6 +1800,7 @@ router.put('/by-business/:businessId/:id', authenticateToken, async (req, res, n
       ...task.toJSON(),
       series_applied: seriesApplied,
       series_rule_reset: seriesRuleApplied,
+      client_hidden: clientHidden,
     });
   } catch (err) { next(err); }
 });
@@ -2083,6 +2091,23 @@ router.get('/:id/detail', authenticateToken, async (req, res, next) => {
         const ref = await findRevisionRef({ taskId: task.id, reviewerUserId: req.user.id, clientReviewer: !!me.is_client });
         json.my_revision_ref_comment_id = ref ? ref.id : null;
       }
+    }
+
+    // 보안등급 일반 밖 업무 — 이름이 박혀 계속 보는 고객(요청자·컨펌자·담당자·작성자)을 멤버 화면이 말한다(2026-12-01 §3.2)
+    if (!scope.isClient && task.security_level && task.security_level !== 'general') {
+      try {
+        const { namedTaskUserIds } = require('../middleware/access_scope');
+        const named = [...(await namedTaskUserIds(task))];
+        const { BusinessMember: BM2, User: U2 } = require('../models');
+        const staff = named.length ? new Set((await BM2.findAll({ where: { business_id: task.business_id, user_id: named, removed_at: null }, attributes: ['user_id'] })).map((m) => Number(m.user_id))) : new Set();
+        const clientIds = named.filter((id) => !staff.has(id));
+        // 이름은 워크스페이스 고객 표시명이 먼저(계정 이름을 그대로 내보내지 않는다 — security-detail «사람 이름은 워크스페이스 표시명»)
+        const { Client: C2 } = require('../models');
+        const crow = clientIds.length ? await C2.findAll({ where: { business_id: task.business_id, user_id: clientIds }, attributes: ['user_id', 'display_name', 'company_name'] }) : [];
+        const cname = new Map(crow.map((c) => [Number(c.user_id), c.display_name || c.company_name]));
+        const users = clientIds.length ? await U2.findAll({ where: { id: clientIds }, attributes: ['id', 'name'] }) : [];
+        json.named_clients = users.map((u) => ({ user_id: u.id, name: cname.get(Number(u.id)) || u.name }));
+      } catch (e) { json.named_clients = []; }
     }
 
     // §8.5 — 고객에겐 내부 운영 데이터(공수 시간·예측 출처·일별 스냅샷·Cue 메타) 제거 + shared 댓글만

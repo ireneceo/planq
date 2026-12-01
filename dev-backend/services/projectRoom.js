@@ -39,12 +39,13 @@ const CLIENT_VIEW = {
 //     (워크스트림 삭제 {id, workstream_id} · 회차 취소 {id, status})은 제목이 없어 종전대로 보낸다.
 const TASK_ROW_EVENTS = new Set(['task:new', 'task:updated']);
 
-function emitProject(io, projectId, event, payload) {
+// opts.clientExcept — 고객 방 «사라짐» 신호에서 뺄 개인 방(이름 박힌 고객은 services/taskRoom 이 고객용 행을 따로 보낸다 · 2026-12-01)
+function emitProject(io, projectId, event, payload, opts = {}) {
   if (!io || !projectId) return;
   io.to(`project:${projectId}`).emit(event, payload);
   if (TASK_ROW_EVENTS.has(event) && payload && payload.vlevel
       && !require('../middleware/access_scope').taskOpenToRelation(payload)) {
-    io.to(`project:${projectId}:client`).emit('task:deleted', signal(payload));
+    io.to(`project:${projectId}:client`).except(opts.clientExcept || []).emit('task:deleted', signal(payload));
     return;
   }
   const toClient = CLIENT_VIEW[event];

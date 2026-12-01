@@ -7,13 +7,18 @@ import React, { useEffect, useState } from 'react';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
 import { fetchSignatureScope, type SignatureScope } from '../../services/posts';
+import { useSecurityLevelLabel } from '../Common/SecurityLevelBadge';
 
 // vlevel·projectId — 서명 문서 공개 범위 바닥(2026-10-23 Fable): «나만 보기» 문서는 보내는 순간 서버가 L2 로 올린다.
 //   창이 미리 말한다(계산은 서버 signatureCore.raisePostToSignatureFloor — 여기선 지금 값이 L1 인지만 본다).
-interface Props { postId: number; open: boolean; vlevel?: string | null; projectId?: number | null; }
+// securityLevel — 일반 밖이면 «서명자에게 본문이 보입니다» 경고(2026-12-01 Irene «서명은 막지 않고 경고» · CONFIDENTIAL_TIGHTEN §7).
+//   서명 링크는 그 서명자 앞으로 낸 문이라 등급과 무관하게 열린다 — 보내기 버튼은 막지 않는다.
+interface Props { postId: number; open: boolean; vlevel?: string | null; projectId?: number | null; securityLevel?: string | null; }
 
-const SignOutboundScope: React.FC<Props> = ({ postId, open, vlevel, projectId }) => {
+const SignOutboundScope: React.FC<Props> = ({ postId, open, vlevel, projectId, securityLevel }) => {
   const { t } = useTranslation('qdocs');
+  const secLabel = useSecurityLevelLabel();
+  const restricted = !!securityLevel && securityLevel !== 'general';
   const [scope, setScope] = useState<SignatureScope | null>(null);
   useEffect(() => {
     if (!open) return;
@@ -22,13 +27,21 @@ const SignOutboundScope: React.FC<Props> = ({ postId, open, vlevel, projectId })
     return () => { alive = false; };
   }, [open, postId]);
 
-  const floorNote = vlevel === 'L1' ? (
+  const levelNote = restricted ? (
+    <FloorNote data-testid="sign-level-warning">
+      {t('sign.level.warn', { defaultValue: '{{level}} 문서입니다 — 서명자에게 본문이 보입니다.', level: secLabel(securityLevel || 'general') })}
+    </FloorNote>
+  ) : null;
+  const floorNote0 = vlevel === 'L1' ? (
     <FloorNote data-testid="sign-visibility-floor">
-      {projectId
+      {projectId && restricted
+        ? t('sign.floor.projectRestricted', { defaultValue: '서명·확인 요청을 보내면 이 문서는 «나만 보기» 로 둘 수 없습니다. 보내는 순간 프로젝트 멤버에게 보입니다. (보안등급 때문에 프로젝트 고객에게는 보이지 않습니다.)' })
+        : projectId
         ? t('sign.floor.project', { defaultValue: '서명·확인 요청을 보내면 이 문서는 «나만 보기» 로 둘 수 없습니다. 보내는 순간 프로젝트 멤버와 그 프로젝트 고객에게 보입니다.' })
         : t('sign.floor.members', { defaultValue: '서명·확인 요청을 보내면 이 문서는 «나만 보기» 로 둘 수 없습니다. 보내는 순간 서명자와 워크스페이스 대표·관리자에게 보입니다.' })}
     </FloorNote>
   ) : null;
+  const floorNote = (levelNote || floorNote0) ? <>{levelNote}{floorNote0}</> : null;
   if (!scope) return floorNote;
   const sentFiles = scope.files.filter(f => f.included);
   const sentDocs = scope.docs.filter(d => d.included);

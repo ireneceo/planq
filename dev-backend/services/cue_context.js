@@ -208,7 +208,7 @@ async function getEmailThreadSnapshot(threadId, businessId, { userId = null, sco
 // ── 프로젝트 현황: active stage, 진행 task, 다가오는 일정
 //    ★ 질문자 권한 scope 관통 필수 — Cue 답변은 고객이 있는 대화방으로도 나간다.
 //      scope 없이 business_id 만으로 긁으면 남의 개인(L1) 일정·내부 업무가 고객에게 흘러간다.
-async function getProjectSnapshot(projectId, businessId, scope) {
+async function getProjectSnapshot(projectId, businessId, scope, audience = 'client_facing') {
   if (!projectId) return null;
   const project = await Project.findOne({
     where: { id: projectId, business_id: businessId },
@@ -226,10 +226,14 @@ async function getProjectSnapshot(projectId, businessId, scope) {
 
   // 업무 — 질문자가 볼 수 있는 것만 (client 면 관여분만)
   const taskBase = await taskListWhere(scope?.userId, businessId, scope);
+  // 고객 대화방으로 나가는 답변이면 업무 재료는 «관계로 고객에게 열린 것»(보안등급 일반 포함)만 —
+  //   마지막 발화자가 직원이어도 직원 권한의 제목이 고객 방에 실리지 않게(2026-12-01 CONFIDENTIAL_TIGHTEN §1.3 B)
+  const clientFacingTaskWhere = audience === 'internal' ? [] : [require('../middleware/access_scope').taskRelationOpenWhere()];
   const tasks = taskBase ? await Task.findAll({
     where: {
       [Op.and]: [
         taskBase,
+        ...clientFacingTaskWhere,
         { project_id: projectId, status: { [Op.in]: ['in_progress', 'reviewing', 'revision_requested', 'task_requested', 'external_review', 'on_hold'] } },
       ],
     },
@@ -559,7 +563,7 @@ async function getWorkspaceMatches({ businessId, scope, query, audience = 'clien
       // SQL 은 **후보 생성기** — 넉넉히(40) 뽑고 관련성 관문이 추린다(아래 rankByRelevance).
       //   여기서 limit 6 + 최근순으로 자르면 «한 단어만 걸린 최근 업무» 가 올라온다(신고 원인).
       out.tasks = await Task.findAll({
-        where: { [Op.and]: [base, likeAny(['title', 'description'], terms)] },
+        where: { [Op.and]: [base, likeAny(['title', 'description'], terms), ...(internal ? [] : [require('../middleware/access_scope').taskRelationOpenWhere()])] },
         attributes: ['id', 'title', 'description', 'status', 'progress_percent', 'due_date'],
         include: [{ model: User, as: 'assignee', attributes: ['name'] }],
         order: [['updated_at', 'DESC']], limit: 40,
@@ -824,7 +828,9 @@ async function getWorkspaceOverview({ businessId, scope, businessTimezone, audie
 
   // 업무 — 권한 스코프(taskListWhere). 상태별 집계 + 지연 + 임박 활성업무
   try {
-    const base = await taskListWhere(scope.userId, businessId, scope);
+    const base0 = await taskListWhere(scope.userId, businessId, scope);
+    // 고객 대화방 답변이면 집계·임박 업무도 고객에게 열린 집합으로(건수도 보이는 것만 — §1.3 B)
+    const base = base0 && !internal ? { [Op.and]: [base0, require('../middleware/access_scope').taskRelationOpenWhere()] } : base0;
     if (base) {
       const all = await Task.findAll({ where: base, attributes: ['status', 'due_date'], limit: 800 });
       ov.taskTotal = all.length;
@@ -1410,7 +1416,7 @@ async function buildCueContext({ businessId, conversationId, emailThreadId = nul
     ? getEmailThreadSnapshot(emailThreadId, businessId, { userId, scope }).catch(() => null)
     : Promise.resolve(null);
   // 2. 프로젝트 스냅샷 — 질문자 권한 scope 관통 (없으면 fail-closed)
-  const projectP = projectId ? getProjectSnapshot(projectId, businessId, scope).catch(() => null) : Promise.resolve(null);
+  const projectP = projectId ? getProjectSnapshot(projectId, businessId, scope, audience).catch(() => null) : Promise.resolve(null);
   // 3. 고객 스냅샷 — 재무는 권한자에게만
   const clientP = clientId ? getClientSnapshot(clientId, businessId, scope, audience === 'internal').catch(() => null) : Promise.resolve(null);
   // 4. 사용자 본인 스냅샷 (도움말 챗 / userId 명시 시)

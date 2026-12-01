@@ -1788,5 +1788,13 @@
     "matchesPreset": "기본 목록에 있는 이름입니다",
     "duplicate": "같은 이름의 산출물이 이미 있습니다",
     "tooLong": "산출물 이름은 40자 이내입니다"
+  },
+  "security": {
+    "namedClientKeeps": "고객 {{names}} 님은 요청자·컨펌자·담당자라 이 업무를 계속 봅니다.",
+    "nameClientConfirm": {
+      "title": "{{level}} 업무에 고객을 지정합니다",
+      "body": "{{name}} 님(고객)에게 이 업무의 제목·본문·공유 댓글이 보입니다. 지정할까요?",
+      "ok": "지정하기"
+    }
   }
 }

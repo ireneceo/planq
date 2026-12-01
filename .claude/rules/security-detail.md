@@ -41,6 +41,9 @@ paths:
 3. **비밀번호 공유는 하위 주소(PDF·첨부·옛 다운로드·OG 미리보기)도 비밀번호를 본다** — `<a href>` 는 헤더를 못 실으므로
    비밀번호를 통과한 응답에만 서명(`shareSubQuery` → `?dl=`)을 붙이고 하위 라우트가 `verifyShareSub` 로 본다.
 4. **보안등급(internal·confidential)은 밖으로 나가는 모든 문에서 막는다** — 공개 첨부 판정 `shareOpenable.isPublicFile` 은 L4 **+ general**.
+   ★ 2026-12-01 (Irene «기밀은 팀 밖 어디에도 안 나감» · Fable 설계 `docs/CONFIDENTIAL_TIGHTEN_DESIGN.md`) — **고객·게스트는 앱 안에서도** 일반 밖 문서·업무·Document·파일·Q info 를 못 본다.
+   술어 한 벌 `access_scope.clientLevelOpen`/`CLIENT_LEVEL_WHERE`(칸 없으면 닫힘) — 라우트에 `!== 'general'` 을 새로 쓰지 않는다. 이름 박힌 고객(업무 작성·담당·요청·컨펌)·자기 글은 예외.
+   공개 링크는 열 때도 `shareOpenable.shareOpenReason` 이 등급을 본다(서명 링크 `/sign/:token` 은 제외 — 서명은 막지 않고 경고). 멤버에게는 여전히 읽기 축이 아니다.
 5. **참조(첨부·연결·미팅자료·복사·brief·KB 가져오기)는 붙일 때 원본 읽기 권한, 보여줄 때 보는 사람 기준.** 제목을 복사해 두지 않는다.
 
 - **Q info 읽기 판정은 한 벌**(`access_scope.canAccessKbDocumentByLevel`·`kbDocumentsListWhereByLevel`) — 목록·상세·검색·Cue·추천이 같은 함수.

@@ -88,7 +88,9 @@
     "wsCreate": "백업 만들기",
     "wsMaking": "백업 만드는 중…",
     "wsRunning": "백업을 만드는 중이에요. 끝나면 알림으로 알려 드려요.",
-    "jobWsBackup": "워크스페이스 백업"
+    "jobWsBackup": "워크스페이스 백업",
+    "confidentialSkipped": "기밀 자료 {{n}}건은 대표·관리자만 내보낼 수 있어 빠집니다.",
+    "confidentialOnly": "내보낼 수 있는 자료가 없습니다. 기밀 자료는 대표·관리자만 내보낼 수 있습니다."
   },
   "workManagement": {
     "autoFinalize": {

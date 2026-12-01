@@ -88,7 +88,9 @@
     "wsCreate": "Create backup",
     "wsMaking": "Creating backup…",
     "wsRunning": "A backup is being created. We'll notify you when it's ready.",
-    "jobWsBackup": "Workspace backup"
+    "jobWsBackup": "Workspace backup",
+    "confidentialSkipped": "{{n}} confidential item(s) will be left out — only the owner or admins can export them.",
+    "confidentialOnly": "Nothing to export. Confidential items can only be exported by the owner or admins."
   },
   "workManagement": {
     "autoFinalize": {

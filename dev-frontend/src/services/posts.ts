@@ -357,14 +357,22 @@ export async function updatePostVisibility(
 }
 
 // D4 #62 — 문서 보안등급 변경. 일반 외로 상향 시 외부 공유 링크 무효화.
+/** 보안등급을 내려 고객에게 새로 보이게 될 때 서버가 되묻는 오류(409) — 명단을 싣는다(2026-12-01) */
+export class ClientExposureError extends Error {
+  clients: Array<{ name: string | null; company: string | null }>;
+  constructor(clients: Array<{ name: string | null; company: string | null }>) { super('client_exposure_confirm'); this.clients = clients; }
+}
 export async function updatePostSecurityLevel(
   postId: number,
   level: 'general' | 'internal' | 'confidential',
-): Promise<{ id: number; security_level: 'general' | 'internal' | 'confidential'; revoked_share: boolean }> {
+  opts: { confirmClientExposure?: boolean } = {},
+): Promise<{ id: number; security_level: 'general' | 'internal' | 'confidential'; revoked_share: boolean; client_hidden?: number }> {
   const r = await apiFetch(`/api/posts/${postId}/security-level`, {
-    method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ level }),
+    method: 'PUT', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ level, ...(opts.confirmClientExposure ? { confirm_client_exposure: true } : {}) }),
   });
   const j = await r.json();
+  if (r.status === 409 && j && j.code === 'client_exposure_confirm') throw new ClientExposureError(j.clients || []);
   if (!j.success) throw new Error(j.message || 'security_level_change_failed');
   return j.data;
 }

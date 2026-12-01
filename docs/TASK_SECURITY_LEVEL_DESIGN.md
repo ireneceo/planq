@@ -20,7 +20,7 @@
 2. 멤버 — L3·L4 전부 · L2 «특정 멤버» 는 지정된 멤버 · L2 «프로젝트» 는 그 프로젝트 멤버 · L1 은 1번만.
    owner/admin 은 L2 전부를 보되 **남의 L1 은 못 본다**(2026-10-09 D2 — 문서·일정·Q info 와 같다). 볼 수 없으면 고치기·지우기도 404.
 3. 고객 — 종전 관계(대화 참여·프로젝트 고객)로 닿되 L1·L2 «특정 멤버» 는 안 보인다(문서 `canAccessPost` 의 L1 제외와 같은 선 + «선택한 멤버만» 약속).
-4. 보안등급은 읽기 축이 아니다 — 문서와 같다(고객은 기밀 프로젝트 문서도 본다). 외부로 나가는 문만 막는다.
+4. ~~보안등급은 읽기 축이 아니다 — 문서와 같다(고객은 기밀 프로젝트 문서도 본다).~~ → **2026-12-01 고객·게스트에 한해 뒤집음**: 관계로 닿는 고객은 일반만(`access_scope.clientLevelOpen`), 이름 박힌 고객은 계속 본다. 멤버에게는 여전히 읽기 축이 아니다. 정본 `docs/CONFIDENTIAL_TIGHTEN_DESIGN.md`.
 
 ## 3. 바꾸기 — `services/taskVisibility.normalizeVisibilityPatch` 한 곳(생성·수정이 같이 쓴다)
 - 바꾸는 사람: 작성자 ∨ owner/admin, 고객 제외(`task_actions.FIELD_RULES`) — 문서 `/visibility`·`/security-level` 과 같은 집합.

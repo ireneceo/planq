@@ -124,8 +124,8 @@ router.get('/:token', guestLimiter('guest-ctx', { windowMs: 60 * 1000, max: 60 }
           // 업무 — 개요에는 **숫자만**.
           const [taskTotal, taskDone] = await Promise.all([
             // 업무 탭(guest_project)과 같은 집합이어야 숫자가 목록과 맞는다 — 공개 범위·보안등급 같은 조건.
-            Task.count({ where: { project_id: p.id, business_id: link.business_id, security_level: 'general', [Op.and]: [require('../middleware/access_scope').taskRelationOpenWhere()] } }),
-            Task.count({ where: { project_id: p.id, business_id: link.business_id, security_level: 'general', status: 'completed', [Op.and]: [require('../middleware/access_scope').taskRelationOpenWhere()] } }),
+            Task.count({ where: { project_id: p.id, business_id: link.business_id, [Op.and]: [require('../middleware/access_scope').taskRelationOpenWhere()] } }),
+            Task.count({ where: { project_id: p.id, business_id: link.business_id, status: 'completed', [Op.and]: [require('../middleware/access_scope').taskRelationOpenWhere()] } }),
           ]);
           project.task_summary = { total: taskTotal, completed: taskDone };
         }

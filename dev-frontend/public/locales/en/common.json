@@ -1482,7 +1482,13 @@
     "internalHint": "No external sharing — workspace only",
     "confidentialHint": "No external sharing or personal drive; export by admins only",
     "blockedShare": "Internal/Confidential files can't be shared externally. Lower the level to General to share.",
-    "saveFailed": "Couldn’t save the security level. Please choose it again on the document."
+    "saveFailed": "Couldn’t save the security level. Please choose it again on the document.",
+    "clientHidden": "{{count}} project client(s) can no longer see this.",
+    "exposeConfirm": {
+      "title": "Clients will be able to see this",
+      "body": "Lowering the security level to General lets {{names}} ({{count}}) see this item. Lower it?",
+      "ok": "Lower it"
+    }
   },
   "adminWiki": {
     "title": "Guide admin",

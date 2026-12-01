@@ -252,7 +252,9 @@ async function softDeleteSourceFile(f) {
 
 // ─── transfer 처리 (copy/move + qnote) ───
 async function processTransfer(job) {
-  const { files, docs } = await exportRoutes.collectSelf(job.business_id, job.user_id);
+  // 기밀 포함 여부는 **작업이 도는 시점**의 역할로(요청 뒤 강등 — canHoldWorkspaceExport 와 같은 이유).
+  //   빠진 기밀은 이동(move)이어도 원본을 지우지 않는다(수집 목록에 없으니 지우는 루프에 안 들어간다).
+  const { files, docs, confidentialSkipped } = await exportRoutes.collectSelf(job.business_id, job.user_id);
   const targetBiz = job.target_business_id;
   let filesCopied = 0, docsCopied = 0, qnoteCopied = 0, filesRemoved = 0, docsRemoved = 0, skipped = 0, skippedQuota = 0, bytesAdded = 0;
 
@@ -339,7 +341,8 @@ async function processTransfer(job) {
   }
 
   return { files_copied: filesCopied, documents_copied: docsCopied, qnote_copied: qnoteCopied,
-    files_removed: filesRemoved, documents_removed: docsRemoved, skipped, skipped_quota: skippedQuota, bytes: bytesAdded };
+    files_removed: filesRemoved, documents_removed: docsRemoved, skipped, skipped_quota: skippedQuota, bytes: bytesAdded,
+    confidential_skipped: confidentialSkipped };
 }
 
 // ─── 워크스페이스 백업 (대표·관리자, 2026-10-23 — docs/TRUST_SERVICES_DESIGN.md D3) ───
@@ -406,7 +409,7 @@ async function processWorkspaceExport(job) {
 async function processExport(job) {
   if (job.scope === 'workspace') return processWorkspaceExport(job);
   const archiver = require('archiver');
-  const { files, docs } = await exportRoutes.collectSelf(job.business_id, job.user_id);
+  const { files, docs, confidentialSkipped } = await exportRoutes.collectSelf(job.business_id, job.user_id);
   let qnoteDocs = [];
   if (job.include_qnote) {
     const sessions = await fetchQnoteSessions(job.business_id, job.user_id);
@@ -422,7 +425,7 @@ async function processExport(job) {
     out.on('close', resolve);
     archive.on('error', reject);
     archive.pipe(out);
-    const manifest = { exported_at: new Date().toISOString(), files: [], documents: [] };
+    const manifest = { exported_at: new Date().toISOString(), files: [], documents: [], confidential_skipped: confidentialSkipped };
     const used = new Map();
     const uniq = (m, n) => { let x = n, i = 1; while (m.has(x)) { x = n.replace(/(\.[^.]+)?$/, `_${i++}$1`); } m.set(x, 1); return x; };
     for (const f of files.slice(0, MAX_ITEMS)) {
@@ -447,18 +450,20 @@ async function processExport(job) {
     download_path: zipPath, download_token: token,
     expires_at: new Date(Date.now() + DOWNLOAD_TTL_MS),
   });
-  return { files: files.length, documents: docs.length + qnoteDocs.length, qnote_copied: qnoteDocs.length, bytes: stat.size };
+  return { files: files.length, documents: docs.length + qnoteDocs.length, qnote_copied: qnoteDocs.length, bytes: stat.size, confidential_skipped: confidentialSkipped };
 }
 
 // ─── 완료 알림 ───
 async function notifyDone(job, ok) {
   try {
+    const confSkipped = ok ? Number(job.result?.confidential_skipped || 0) : 0;
+    const confTail = confSkipped > 0 ? ` 기밀 자료 ${confSkipped}건은 대표·관리자만 내보낼 수 있어 빠졌습니다.` : '';
     const link = '/settings/data-export';
     if (job.kind === 'transfer') {
       await notifications.notify({
         userId: job.user_id, businessId: job.business_id, eventKind: 'feedback',
         title: ok ? '자료 이동 완료' : '자료 이동 실패',
-        body: ok ? `파일 ${job.result?.files_copied || 0}건·문서 ${(job.result?.documents_copied || 0) + (job.result?.qnote_copied || 0)}건 처리됐어요.` : '잠시 후 다시 시도해주세요.',
+        body: ok ? `파일 ${job.result?.files_copied || 0}건·문서 ${(job.result?.documents_copied || 0) + (job.result?.qnote_copied || 0)}건 처리됐어요.${confTail}` : '잠시 후 다시 시도해주세요.',
         link, tag: `exportjob-${job.id}`, entityType: 'export_job', entityId: job.id,
         ioApp: global.__io || null,
       });
@@ -466,7 +471,7 @@ async function notifyDone(job, ok) {
       await notifications.notify({
         userId: job.user_id, businessId: job.business_id, eventKind: 'feedback',
         title: ok ? (job.scope === 'workspace' ? '워크스페이스 백업 준비 완료' : '내보내기 준비 완료') : '내보내기 실패',
-        body: ok ? '설정 > 데이터 내보내기에서 다운로드하세요 (30일간 유효).' : '잠시 후 다시 시도해주세요.',
+        body: ok ? `설정 > 데이터 내보내기에서 다운로드하세요 (30일간 유효).${job.scope === 'workspace' ? '' : confTail}` : '잠시 후 다시 시도해주세요.',
         link, tag: `exportjob-${job.id}`, entityType: 'export_job', entityId: job.id,
         ioApp: global.__io || null,
       });

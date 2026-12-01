@@ -1546,6 +1546,9 @@ router.put('/:id/security-level', authenticateToken, async (req, res, next) => {
     const isOwner = scope.isOwner || scope.isPlatformAdmin || scope.isAdmin;
     if (!isAuthor && !isOwner) return errorResponse(res, 'forbidden', 403);
     const prev = post.security_level;
+    // 고객 화면이 바뀌는가 — 내려서 새로 보이게 되면 명단으로 되묻고(409), 올리면 못 보게 된 수를 돌려준다(2026-12-01 §3)
+    const exposure = await require('../services/clientExposure').guardLevelChange(req, res, 'post', post, level);
+    if (exposure.stop) return;
     const patch = { security_level: level };
     let revokedShare = false;
     if (level !== 'general' && post.share_token) {
@@ -1570,7 +1573,7 @@ router.put('/:id/security-level', authenticateToken, async (req, res, next) => {
       action: 'post.security_level_change', targetType: 'post', targetId: post.id, businessId: post.business_id,
       oldValue: { security_level: prev }, newValue: { security_level: level, revoked_share: revokedShare, revoked_survey: revokedSurvey },
     });
-    return successResponse(res, { id: post.id, security_level: level, revoked_share: revokedShare, revoked_survey: revokedSurvey });
+    return successResponse(res, { id: post.id, security_level: level, revoked_share: revokedShare, revoked_survey: revokedSurvey, client_hidden: exposure.delta.lose.length });
   } catch (err) { next(err); }
 });
 
@@ -1928,6 +1931,8 @@ router.get('/public/:token/auth-check', authenticateToken, async (req, res, next
     if (!post) return errorResponse(res, 'not_found', 404);
     const { checkShareExpiry } = require('../services/share_helper');
     if (checkShareExpiry(post, res)) return;
+    // 닫힌 링크(보안등급·초안·삭제)는 앱 주소도 알려 주지 않는다 — 공개 본문과 같은 술어(2026-12-01 §6.2)
+    if (require('../services/shareOpenable').shareOpenReason('post', post)) return errorResponse(res, 'not_found', 404);
     // 멤버 (owner/admin/member) 이면 PostsPage 안에서 ?post=:id 로 진입 가능
     const isMember = await assertMember(req.user.id, post.business_id, req.user.platform_role === 'platform_admin');
     return successResponse(res, {
@@ -1944,7 +1949,7 @@ router.get('/public/:token/attachments/:attId/download', async (req, res, next) 
   try {
     const post = await Post.findOne({
       where: { share_token: req.params.token, status: 'published' },
-      attributes: ['id', 'share_token', 'share_expires_at', 'share_password_hash', 'status', 'deleted_at'],
+      attributes: ['id', 'share_token', 'share_expires_at', 'share_password_hash', 'status', 'deleted_at', 'security_level'],
     });
     if (!post) return errorResponse(res, 'not_found_or_expired', 404);
     // 비밀번호 — 목록 응답이 준 서명(또는 헤더). 전에는 이 검사가 없었다.

@@ -12,9 +12,10 @@
 //   그래서 **양쪽이 이 함수를 부른다.** 주석으로 "같은 술어" 라고 쓰면 다음 사람이 확인하지
 //   않는다 (memory feedback_comment_lies_predicate_drifts) — 같은 함수를 부르게 한다.
 //
-//   ★ 보안등급(`blocksExternalShare`)은 **여기 넣지 않는다.** 그것은 "밖으로 내보내도 되는가"
-//     라는 다른 축이고, 공개 라우트는 토큰을 가진 사람에게 이미 열기로 한 것이다.
-//     카드 쪽만 그 축을 추가로 본다(cardResolver).
+//   ★ 보안등급 — 2026-12-01 부터 **여기서 본다**(Irene «기밀은 팀 밖 어디에도 안 나감» · docs/CONFIDENTIAL_TIGHTEN_DESIGN.md §6).
+//     옛 전제는 «등급을 올리면 토큰을 끊으니 열 때는 안 봐도 된다» 였는데, 끊지 않고 등급이 바뀌는 길이 있었다
+//     (상속·옮기기 승계·스크립트·수동 수정). 등급 칸이 있는 종류는 칸을 안 읽었으면 닫는다(fail-closed —
+//     attributes 로 좁혀 읽는 호출부는 security_level 을 같이 읽는다). 서명 링크(/sign/:token)는 이 함수를 쓰지 않는다(서명은 막지 않음).
 
 /**
  * 자원 종류별 "발행/유효" 규칙.
@@ -39,14 +40,19 @@ const OPEN_RULES = {
 /**
  * @param {string} kind  'post' | 'invoice' | 'file' | 'task' | 'kb_document' | 'calendar_event'
  * @param {object|null} entity
- * @returns {null|'missing'|'deleted'|'no_token'|'expired'|'not_published'|'not_issued'}
+ * @returns {null|'missing'|'deleted'|'no_token'|'expired'|'security_blocked'|'not_published'|'not_issued'}
  *   null 이면 **열린다**. 그 외는 왜 못 여는지.
  */
+const LEVELED = new Set(['post', 'file', 'kb_document', 'document', 'task']);
 function shareOpenReason(kind, entity) {
   if (!entity) return 'missing';
   if (entity.deleted_at) return 'deleted';
   if (!entity.share_token) return 'no_token';
   if (entity.share_expires_at && new Date(entity.share_expires_at) < new Date()) return 'expired';
+  if (LEVELED.has(kind)) {
+    if (entity.security_level === undefined) return 'security_blocked';   // 칸을 안 읽었으면 닫는다
+    if (require('./securityLevel').blocksExternalShare(entity)) return 'security_blocked';
+  }
   const rule = OPEN_RULES[kind];
   return rule ? rule(entity) : null;
 }
