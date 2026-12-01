@@ -63,6 +63,7 @@ async function run() {
   let stderr = '';
   child.stderr.on('data', (d) => { stderr += d.toString(); if (stderr.length > 20000) stderr = stderr.slice(-10000); });
   let browser = null;
+  let restoreFocus = null;
   try {
     browser = await waitFor(() => puppeteer.connect({ browserURL: `http://127.0.0.1:${PORT}`, defaultViewport: null }), 40000, 1000);
     if (!browser) { push('앱 실행·CDP 연결', false, stderr.slice(-400)); return results; }
@@ -77,6 +78,14 @@ async function run() {
       const r = await fetch('/api/auth/dev-login', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json', 'X-Client-Kind': 'desktop' }, body: JSON.stringify({ code }) });
       return r.status;
     }, devCode('owner'));
+    // ★ «오늘 시작»(DailyStartModal) 창을 오늘만 닫아 둔다 — 오늘 할 업무가 있는 시각(KST 자정 뒤)에는 창이 떠서
+    //   아래 클릭·이동이 그 창의 업무를 눌러 메인 창이 /tasks?task=N 으로 가고 집중 세션까지 시작됐다
+    //   (2026-11-30 밤 검사 H 2건 · 12-01 재현 — focus_sessions 에 시험 시각 세션). 끝에 원래 값으로 되돌린다.
+    const ownTok = (await (await fetch(`${API}/api/auth/dev-login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: devCode('owner') }) })).json()).data.token;
+    const focusApi = (p, o = {}) => fetch(`${API}/api/focus${p}`, { ...o, headers: { Authorization: `Bearer ${ownTok}`, 'Content-Type': 'application/json' } }).then((r) => r.json()).catch(() => ({}));
+    const focusPrev = ((await focusApi('/settings')).data || {}).focus_prompt_last_dismissed_date || null;
+    await focusApi('/settings', { method: 'PUT', body: JSON.stringify({ focus_prompt_last_dismissed_date: new Date().toISOString().slice(0, 10) }) });
+    restoreFocus = () => focusApi('/settings', { method: 'PUT', body: JSON.stringify({ focus_prompt_last_dismissed_date: focusPrev ? String(focusPrev).slice(0, 10) : null }) });
     await mainPage.goto(`${ORIGIN}/inbox`, { waitUntil: 'domcontentloaded' });
     await sleep(4000);
     push('로그인(dev-login owner)', login === 200, `status ${login} · ${mainPage.url()}`);
@@ -268,6 +277,7 @@ async function run() {
   } catch (e) {
     push('desktop 카나리 실행', false, `${e && e.message} · ${stderr.slice(-300)}`);
   } finally {
+    try { if (restoreFocus) await restoreFocus(); } catch { /* */ }
     try { if (browser) await browser.disconnect(); } catch { /* */ }
     try { child.kill('SIGTERM'); } catch { /* */ }
     await sleep(500);
