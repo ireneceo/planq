@@ -35,6 +35,13 @@ if (STORE && (!storeId.identityName || !/^CN=/.test(storeId.publisher || '') || 
   console.error('[desktop-build] win-store 는 파트너 센터 값 셋이 필요하다: PLANQ_STORE_IDENTITY_NAME · PLANQ_STORE_PUBLISHER(CN=…) · PLANQ_STORE_PUBLISHER_NAME');
   process.exit(2);
 }
+// 맥 공개 빌드(codemagic desktop-mac 이 PLANQ_MAC_SIGN=1) — 서명·공증 값이 하나라도 빠지면 무서명으로 «성공» 하지 않고 멈춘다(2026-12-01)
+const MAC_SIGN_KEYS = ['CSC_LINK', 'CSC_KEY_PASSWORD', 'APPLE_ID', 'APPLE_APP_SPECIFIC_PASSWORD', 'APPLE_TEAM_ID'];
+if (target === 'mac' && process.env.PLANQ_MAC_SIGN === '1') {
+  const miss = MAC_SIGN_KEYS.filter((k) => !String(process.env[k] || '').trim());
+  if (miss.length) { console.error(`[desktop-build] PLANQ_MAC_SIGN=1 인데 맥 서명·공증 값이 없다: ${miss.join(', ')} (Codemagic 그룹 planq_desktop_mac)`); process.exit(2); }
+  console.log(`[desktop-build] 맥 서명·공증 켬 — 팀 ${process.env.APPLE_TEAM_ID}`);
+}
 const oi = process.argv.indexOf('--origin');
 const origin = new URL(oi > 0 ? process.argv[oi + 1] : (process.env.PLANQ_DESKTOP_ORIGIN || 'https://planq.kr')).origin;
 if (!/^https:\/\/(dev\.)?planq\.kr$/.test(origin)) { console.error(`[desktop-build] 출처는 planq.kr / dev.planq.kr 만: ${origin}`); process.exit(2); }
@@ -139,6 +146,8 @@ if (target === 'win') {
     console.log('[desktop-build] 윈도우 서명 값 없음 — 무서명 빌드(비공개 파일럿 전용 · 공개 버튼 주소에 올리지 않는다)');
   }
 }
+// 맥 공개 빌드는 인증서를 못 찾으면 무서명으로 넘어가지 않고 실패한다(electron-builder 기본은 경고만)
+if (target === 'mac' && process.env.PLANQ_MAC_SIGN === '1') config.forceCodeSigning = true;
 fs.writeFileSync(path.join(STAGE, 'electron-builder.json'), JSON.stringify(config, null, 2));
 
 // ── 3) 만들기 ──
@@ -149,4 +158,26 @@ execFileSync(bin, [`--${STORE ? 'win' : target}`, '--projectDir', STAGE, '--conf
 
 // ── 4) 시험 표면 0 확인 ──
 execFileSync(process.execPath, [path.join(__dirname, 'check.js'), STORE ? 'win-store' : target, config.directories.output], { stdio: 'inherit' });
+// ── 5) 맥 서명·공증 확인 — 로그에 «서명됨·공증 붙음·Gatekeeper 통과» 를 남긴다(맥 장비에서만) ──
+if (target === 'mac' && process.platform === 'darwin' && env.CSC_LINK) {
+  const out = config.directories.output;
+  const apps = fs.readdirSync(out).filter((d) => d.startsWith('mac')).map((d) => path.join(out, d, 'PlanQ.app')).filter((p) => fs.existsSync(p));
+  if (!apps.length) { console.error('[desktop-build] 맥 확인: PlanQ.app 을 못 찾음'); process.exit(1); }
+  for (const app of apps) {
+    for (const [label, cmd, args] of [
+      ['서명', 'codesign', ['--verify', '--deep', '--strict', '--verbose=2', app]],
+      ['서명 주체', 'codesign', ['-dv', app]],
+      ['공증 붙음(staple)', 'xcrun', ['stapler', 'validate', app]],
+      ['Gatekeeper', 'spctl', ['--assess', '--type', 'execute', '--verbose=4', app]],
+    ]) {
+      try {
+        const r = require('child_process').spawnSync(cmd, args, { encoding: 'utf8' });
+        const text = `${r.stdout || ''}${r.stderr || ''}`.trim();
+        console.log(`[desktop-mac-verify] ${label}: ${r.status === 0 ? 'OK' : 'FAIL'}\n${text}`);
+        if (r.status !== 0) process.exit(1);
+      } catch (e) { console.error(`[desktop-mac-verify] ${label}: 실행 못 함 ${e.message}`); process.exit(1); }
+    }
+  }
+  console.log('[desktop-mac-verify] PASS — 서명·공증·Gatekeeper 모두 통과');
+}
 console.log(`[desktop-build] 완료 → ${config.directories.output}`);
