@@ -39,6 +39,8 @@ export interface VisibilityFieldProps {
   // 라벨 override (자산별 hint 문구 다르게)
   labels?: Partial<Record<VVariant, { title?: string; hint?: string }>>;
   disabled?: boolean;
+  /** «특정 프로젝트» 를 골랐는데 고를 프로젝트가 없을 때 빈 셀렉트 대신 보일 안내 — 예: 업무가 아직 프로젝트에 연결 안 됨(2026-12-01) */
+  projectEmptyNote?: string;
 }
 
 // value 직렬화 헬퍼 — backend payload 변환 (각 자산 라우트에 그대로 spread)
@@ -92,7 +94,7 @@ function applyVariant(prev: VisibilityValue, variant: VVariant): VisibilityValue
 const VARIANT_ORDER: VVariant[] = ['L3', 'L2_project', 'L2_members', 'L4', 'L1'];
 
 const VisibilityField: React.FC<VisibilityFieldProps> = ({
-  value, onChange, projects, clients, members, hide = {}, labels = {}, disabled = false,
+  value, onChange, projects, clients, members, hide = {}, labels = {}, disabled = false, projectEmptyNote,
 }) => {
   const { t } = useTranslation('common');
   const { t: tc } = useTranslation('common');   // 연결 문구 정본
@@ -128,7 +130,13 @@ const VisibilityField: React.FC<VisibilityFieldProps> = ({
           );
         })}
       </Grid>
-      {value.variant === 'L2_project' && (
+      {value.variant === 'L2_project' && projects.length === 0 && (
+        // 고를 프로젝트가 없으면 빈 셀렉트(«프로젝트를 선택하세요» 만)로 두지 않고 왜인지·어떻게 하는지 말한다
+        <EmptyNote role="note" data-testid="vis-project-empty">
+          {projectEmptyNote || t('visibility.projectEmpty', { defaultValue: '연결된 프로젝트가 없어요. 먼저 프로젝트를 연결하거나 «특정 멤버» 를 고르세요.' }) as string}
+        </EmptyNote>
+      )}
+      {value.variant === 'L2_project' && projects.length > 0 && (
         <SubField>
           <SubLabel>{t('visibility.projectPick', { defaultValue: '프로젝트 선택' }) as string}</SubLabel>
           <PlanQSelect
@@ -220,5 +228,6 @@ const Radio = styled.button<{ $active: boolean }>`
 `;
 const RadioTitle = styled.div`font-size: 0.8125rem; font-weight: 600; color: #0F172A;`;
 const RadioHint = styled.div`font-size: 0.6875rem; color: #64748B; line-height: 1.4;`;
+const EmptyNote = styled.p`margin: 0; font-size: 0.75rem; color: #B45309; background: #FFFBEB; border-radius: 6px; padding: 8px 10px; line-height: 1.5;`;
 const SubField = styled.div`display: flex; flex-direction: column; gap: 4px; padding-left: 4px;`;
 const SubLabel = styled.div`font-size: 0.6875rem; font-weight: 700; color: #64748B; text-transform: uppercase; letter-spacing: 0.4px;`;

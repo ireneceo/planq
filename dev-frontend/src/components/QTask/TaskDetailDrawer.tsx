@@ -3138,10 +3138,18 @@ const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
         members={members.map((m) => ({ user_id: m.user_id, name: m.name, role: 'member' }))}
         clients={[]}
         onOpenShare={() => setShareOpen(true)}
+        projectEmptyNote={t('visibility.projectEmptyTask', '이 업무는 아직 프로젝트에 연결돼 있지 않아요. 상세의 «프로젝트» 칸에서 먼저 연결하거나 «특정 멤버» 를 고르세요.') as string}
         onConfirm={async ({ level, targetMemberIds }) => {
           const patch: Record<string, unknown> = { vlevel: level, target_member_ids: level === 'L2' ? (targetMemberIds || []) : [] };
           const res = await saveFields(patch);
-          if (res && !res.ok) { setActionError(t('visibility.saveFailed', '공개 범위를 바꾸지 못했어요') as string); throw new Error(res.code); }
+          if (res && !res.ok) {
+            // 프로젝트도 멤버도 없는 «팀 비공개» 는 서버가 거절한다 — 뭉뚱그린 실패 대신 무엇을 하면 되는지
+            const noTarget = String(res.code || '').includes('l2_requires_project_or_members');
+            setActionError((noTarget
+              ? t('visibility.projectEmptyTask', '이 업무는 아직 프로젝트에 연결돼 있지 않아요. 상세의 «프로젝트» 칸에서 먼저 연결하거나 «특정 멤버» 를 고르세요.')
+              : t('visibility.saveFailed', '공개 범위를 바꾸지 못했어요')) as string);
+            throw new Error(res.code);
+          }
         }}
         onClose={() => setVisOpen(false)}
       />

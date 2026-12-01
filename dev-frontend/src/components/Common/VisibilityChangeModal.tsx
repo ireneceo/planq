@@ -34,9 +34,11 @@ interface Props {
   confirmLabel?: string;
   /** 범위 아래 덧붙일 칸 — 예: 제한(L2) 문서의 «검색에서 숨기기»(즉시 저장, 확인 단추와 별개) */
   extra?: React.ReactNode;
+  /** «특정 프로젝트» 인데 고를 프로젝트가 없을 때 안내 — 화면마다 «어디서 연결하나» 가 다르다(업무 상세·업무 만들기) */
+  projectEmptyNote?: string;
 }
 
-const VisibilityChangeModal: React.FC<Props> = ({ open, current, canChooseL2 = true, projects = [], members = [], clients = [], onConfirm, onClose, onOpenShare, hide: hideProp, currentProjectId = null, currentTargetMemberIds = null, notice, title, hint, confirmLabel, extra }) => {
+const VisibilityChangeModal: React.FC<Props> = ({ open, current, canChooseL2 = true, projects = [], members = [], clients = [], onConfirm, onClose, onOpenShare, hide: hideProp, currentProjectId = null, currentTargetMemberIds = null, notice, title, hint, confirmLabel, extra, projectEmptyNote }) => {
   const { t } = useTranslation('common');
   const cur = (current || 'L3') as string;
   // L2 는 특정 멤버가 있으면 «특정 멤버», 아니면 «특정 프로젝트»(지금 연결된 프로젝트를 미리 고른다)
@@ -60,8 +62,8 @@ const VisibilityChangeModal: React.FC<Props> = ({ open, current, canChooseL2 = t
 
   const submit = async () => {
     if (busy) return;
-    // L2-project 인데 projectId 미선택 차단
-    if (vis.variant === 'L2_project' && canChooseL2 && projects.length > 0 && !vis.project_id) return;
+    // L2-project 인데 projectId 미선택 차단 — 고를 프로젝트가 없어도 막는다(옛 조건은 목록이 비면 «적용» 이 눌려 서버 400 으로 끝났다, 2026-12-01)
+    if (vis.variant === 'L2_project' && canChooseL2 && !vis.project_id) return;
     if (vis.variant === 'L2_members' && vis.target_member_ids.length === 0) return;
     if (vis.variant === 'L4' && vis.client_ids.length === 0) return;
     setBusy(true);
@@ -97,6 +99,7 @@ const VisibilityChangeModal: React.FC<Props> = ({ open, current, canChooseL2 = t
           clients={clients}
           members={members}
           hide={hide}
+          projectEmptyNote={projectEmptyNote}
         />
         {extra}
 
@@ -110,7 +113,7 @@ const VisibilityChangeModal: React.FC<Props> = ({ open, current, canChooseL2 = t
           <Secondary type="button" onClick={onClose}>{t('vault.changeVis.cancel', { defaultValue: '취소' }) as string}</Secondary>
           <Primary type="button"
             disabled={busy
-              || (vis.variant === 'L2_project' && canChooseL2 && projects.length > 0 && !vis.project_id)
+              || (vis.variant === 'L2_project' && canChooseL2 && !vis.project_id)
               || (vis.variant === 'L2_members' && vis.target_member_ids.length === 0)
               || (vis.variant === 'L4' && vis.client_ids.length === 0)}
             onClick={submit}>

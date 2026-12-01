@@ -1684,7 +1684,9 @@
   },
   "visibility": {
     "label": "Visibility",
-    "saveFailed": "Couldn't change visibility"
+    "saveFailed": "Couldn't change visibility",
+    "projectEmptyTask": "This task isn’t linked to a project yet. Link one in the “Project” field first, or choose “Specific members”.",
+    "projectEmptyCreate": "Pick a project in the “Project” field above first. To limit access without a project, choose “Specific members”."
   },
   "resultActions": {
     "title": "Deliverable actions",

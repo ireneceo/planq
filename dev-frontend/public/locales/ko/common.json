@@ -1703,7 +1703,8 @@
     "clientPick": "고객 선택",
     "clientPh": "고객을 선택하세요",
     "private": "나만 보기",
-    "privateHint": "본인만 볼 수 있어요 (개인 보관함)"
+    "privateHint": "본인만 볼 수 있어요 (개인 보관함)",
+    "projectEmpty": "연결된 프로젝트가 없어요. 먼저 프로젝트를 연결하거나 «특정 멤버» 를 고르세요."
   },
   "back": "뒤로",
   "pushPrompt": {

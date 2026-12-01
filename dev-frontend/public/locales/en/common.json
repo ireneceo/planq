@@ -1703,7 +1703,8 @@
     "clientPick": "Choose customers",
     "clientPh": "Select customers",
     "private": "Only me",
-    "privateHint": "Only you can see it (personal vault)"
+    "privateHint": "Only you can see it (personal vault)",
+    "projectEmpty": "No project is linked yet. Link a project first, or choose “Specific members”."
   },
   "back": "Back",
   "pushPrompt": {

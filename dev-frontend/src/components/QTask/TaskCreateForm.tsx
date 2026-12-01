@@ -539,7 +539,12 @@ const TaskCreateForm: React.FC<TaskCreateFormProps> = ({
           <PlanQSelect size="sm" isClearable
             placeholder={t('add.projectNone', '선택')}
             value={projectId == null ? null : { value: String(projectId), label: projectOptions.find((p) => p.value === String(projectId))?.label || '-' }}
-            onChange={(v) => setProjectId((v as { value?: string })?.value ? Number((v as { value: string }).value) : null)}
+            onChange={(v) => {
+              const next = (v as { value?: string })?.value ? Number((v as { value: string }).value) : null;
+              setProjectId(next);
+              // 프로젝트를 비우면 «특정 프로젝트» 범위는 걸 곳이 없다 — 그대로 두면 «추가» 때 서버가 거절해 업무가 안 만들어진다 → 워크스페이스로 되돌림
+              if (next == null) setVis((p) => (p.vlevel === 'L2' && p.target_member_ids.length === 0 ? { vlevel: 'L3', target_member_ids: [] } : p));
+            }}
             options={projectOptions} />
         </AddOptField>
         )}
@@ -716,6 +721,7 @@ const TaskCreateForm: React.FC<TaskCreateFormProps> = ({
           clients={[]}
           // 외부 공유(L4)는 업무를 만든 뒤 상세의 공유 창에서 — 만들기 전에는 링크가 없다
           hide={{ L4: true }}
+          projectEmptyNote={t('visibility.projectEmptyCreate', '위 «프로젝트» 칸에서 먼저 프로젝트를 고르세요. 프로젝트 없이 좁히려면 «특정 멤버» 를 고르세요.') as string}
           onConfirm={({ level, targetMemberIds }) => {
             setVis({ vlevel: level, target_member_ids: level === 'L2' ? (targetMemberIds || []) : [] });
           }}
