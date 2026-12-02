@@ -16,7 +16,7 @@
 - 설계와 다르게(수용): 파일·Q info 기존 고객 술어는 그대로(undefined 닫힘 위험)
 - 빚(다음에 이 영역을 고치기 전): 래칫 가드(access_scope 밖 security_level 비교) · health-check «공개 문 등급» · `--suite clientlevel` — 상시 검사 없음
 - 비차단 남김: ① guardLevelChange 가 같은 PUT 의 vlevel·project_id 변화를 안 봄(기밀+L1 → 일반+L3 한 번에 = 409 없이 열림) · 시리즈 일괄은 대표 한 건만 잼 ② 서명 경고 폰 폭 미측정 ③ 게스트 /files 응답 locked_count 남음(파일 축) ④ 기존 결함: 계정 고객 프로젝트에 고객 채널 없을 때 게스트 링크 발급 → 채널이 고객 없이 생김 · «더 이상 볼 수 없습니다» 문구·sign.level.attach 미구현
-- 검증 부작용: dev health-check clientlink 빨강(Fable 이 프로젝트 1873 게스트 링크로 대화방 3676 생성, 고객 18 미참여) — 복구(linkClientToProjects Client 1) 권한 거부, Irene 답 대기
+- 검증 부작용: dev health-check clientlink 빨강(Fable 이 프로젝트 1873 게스트 링크로 대화방 3676 생성, 고객 18 미참여) — 복구(linkClientToProjects Client 1) — 2026-12-02 Irene «권고대로» 로 실행, clientlink 1/1 통과
 
 ### 2026-12-01 방 cae322cb — 보안등급 일관 적용(Q info 입력 칸·업로드 범위·원본 등급 상속·파일 색인 사본·외부 AI 업무 도구) — 완료 1차 **FAIL** → 2차 **PASS**
 - 1차 FAIL(차단 3): B1 파일 등급을 일반으로 내리면 사람이 만든 «파일→Q info» 가 휴지통 · B2 색인이 사람 사본 제목·범위를 파일 것으로 덮어씀(개인 → 워크스페이스) — 둘 다 fileIndex.findDocFor/indexFile 이 사람 사본을 자동 사본으로 다룬 기존 뿌리 · B3 Q docs 새 문서 등급 PUT 이 자동저장 분기에만 있어 흔한 순서에서 저장 안 됨
