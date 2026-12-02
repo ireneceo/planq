@@ -10,6 +10,7 @@
 import { getCurrentAccountId, knownDeviceAccountIds } from '../services/accounts';
 import { isTabsSpike } from '../utils/tabsBeta';
 import { isTouchPrimary } from '../utils/device';
+import { navLabelKeyForPath } from '../config/navMenus';
 // Q note 녹음 중 이탈 보호(2026-11-19 · docs/QNOTE_RECORDING_LEAVE_GUARD_DESIGN.md) — 녹음 탭은 닫거나 정지하거나 덮어쓰지 않는다
 import { tabIsRecording, recordingTabIds, requestLeave, noteDiverted, isRecordingActive } from '../services/recordingGuard';
 
@@ -678,7 +679,11 @@ export const tabStore = {
       tabs: state.tabs.map((t) => {
         if (t.id !== id) return t;
         const nextKind = kindOfPath(path);
-        return { ...t, path, kind: nextKind, title: nextKind === t.kind ? t.title : '' };
+        // ★ kind 만 보면 `other`(설정·내 계정·서명 받기 등 kind 가 없는 화면들) 사이의 이동에서 제목이 남는다 —
+        //   /sign/:token 이 심은 문서 이름이 설정 화면 탭에 그대로 붙어 있었다(2026-12-02 탭 이름 전수 점검).
+        //   메뉴 표의 이름(쿼리까지 본다)이 바뀌어도 다른 화면이다.
+        const sameScreen = nextKind === t.kind && navLabelKeyForPath(path) === navLabelKeyForPath(t.path);
+        return { ...t, path, kind: nextKind, title: sameScreen ? t.title : '' };
       }),
     });
   },

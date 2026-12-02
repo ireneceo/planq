@@ -9,20 +9,12 @@ import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
 import { useTabs, useActiveTab } from '../../hooks/useTabStore';
 import { usePaneBack } from '../../hooks/usePaneBack';
-import { tabStore, type Tab, type TabKind } from '../../stores/tabStore';
+import { tabStore, type Tab } from '../../stores/tabStore';
 import { XIcon, PlusIcon } from '../Common/Icons';
 import { useAuth } from '../../contexts/AuthContext';
 import GlobalSearchModal from '../Common/GlobalSearchModal';
-import { navLabelKeyForPath } from '../../config/navMenus';
+import { tabLabel } from './tabLabel';
 import { mediaTablet } from '../../theme/breakpoints';
-
-// kind → layout ns nav 라벨 키 (사이드바와 동일 문구, 언어전환 재렌더 보장)
-const NAV_KEY: Record<TabKind, string> = {
-  home: 'nav.home', dashboard: 'nav.dashboard', inbox: 'nav.inbox', talk: 'nav.talk', mail: 'nav.qmail', sale: 'nav.qsale',
-  task: 'nav.task', project: 'nav.project', projectDetail: 'nav.project', calendar: 'nav.calendar',
-  note: 'nav.note', docs: 'nav.docs', info: 'nav.qinfo', files: 'nav.file',
-  clients: 'nav.clients', bill: 'nav.qbill', admin: 'nav.sectionAdmin', other: 'nav.settings',
-};
 
 // #5 — 그 탭에 열린 모달/드로어(aria-modal)가 있으면 탭을 닫지 않는다. 대신 그 탭을 활성화해
 //   사용자가 열어둔 패널을 보고 직접 닫게 한다("마음대로 닫히지 않게", Irene).
@@ -90,14 +82,7 @@ export default function TabStrip({ leftOffset = 0, onMenu }: {
   if (tabs.length === 0) return null;
   // 관리자 탭 이름은 **사이드바와 같은 표**(ADMIN_MENUS)에서 온다 — 화면이 스스로 제목을
   //   심게 하면 빠뜨린 화면만 조용히 "설정" 이 된다. 표를 읽으면 메뉴를 늘릴 때 같이 따라온다.
-  const label = (tab: Tab) => {
-    if (tab.title) return tab.title;
-    // ★ 표를 먼저 읽는다 — 관리자만이 아니라 **모든 경로**가 대상이다(2026-09-17, #414).
-    //   `NAV_KEY[kind]` 는 kind 가 정해진 화면의 이름이고, 그 밖의 화면(`other`)에서는
-    //   `nav.settings`("설정")로 떨어져 **알림·새 소식·내 프로필이 전부 "설정"** 이었다.
-    const key = navLabelKeyForPath(tab.path) || NAV_KEY[tab.kind];
-    return t(key, { defaultValue: tab.kind }) as string;
-  };
+  const label = (tab: Tab) => tabLabel(tab, t);
 
 
   // 드래그 정렬 — 대상 탭 위치로 이동(브라우저 탭처럼). 데스크탑 전용이라 HTML5 DnD 로 충분.

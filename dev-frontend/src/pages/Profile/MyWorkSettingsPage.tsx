@@ -10,9 +10,9 @@ import FocusSettingsCard from '../../components/Focus/FocusSettingsCard';
 import { UserTimezoneSection, DateFormatSection } from './ProfilePage';
 
 const MyWorkSettingsPage: React.FC = () => {
-  const { t } = useTranslation(['common', 'focus']);
+  const { t } = useTranslation(['common', 'focus', 'layout']);
   return (
-    <PageShell title={t('common:nav.myWorkSettings', '내 업무 설정') as string}>
+    <PageShell title={t('layout:nav.myWorkEnv', '내 업무 환경') as string}>
       <Body>
         <UserTimezoneSection />
         <DateFormatSection />

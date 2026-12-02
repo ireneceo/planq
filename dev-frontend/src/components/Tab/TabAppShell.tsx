@@ -9,10 +9,13 @@ import PopstateBridge from './PopstateBridge';
 import ChromeOverlays from './ChromeOverlays';
 import { useTabs, useActiveTab } from '../../hooks/useTabStore';
 import { installRoutePrefetch } from '../../lib/routePrefetch';
+import { useTranslation } from 'react-i18next';
+import { tabLabel } from './tabLabel';
 
 export default function TabAppShell() {
   const tabs = useTabs();
   const active = useActiveTab();
+  const { t, i18n } = useTranslation('layout');
   // 탭 모드(태블릿·데스크탑)에도 페이지 미리 받기를 건다 — 여태 ShellApp(폰)에만 있어서 태블릿은
   //   메뉴를 처음 누를 때마다 그 페이지를 그 자리에서 받고 해석했다(2026-11-02).
   useEffect(() => installRoutePrefetch(), []);
@@ -29,8 +32,9 @@ export default function TabAppShell() {
       const keep = here === active.path && typeof cur.pqIdx === 'number' ? { pqIdx: cur.pqIdx } : {};
       window.history.replaceState({ ...keep, pqTab: active.id }, '', active.path);
     } catch { /* noop */ }
-    if (active.title) document.title = `${active.title} · PlanQ`;
-  }, [active?.id, active?.path, active?.title]);
+    // ★ 칩과 같은 이름(tabLabel) — 화면이 제목을 안 심는 탭에서 앞 탭 제목이 남지 않게(2026-12-02).
+    document.title = `${tabLabel(active, t)} · PlanQ`;
+  }, [active?.id, active?.path, active?.title, active?.kind, i18n.language, t]);
 
   return (
     <MainLayout tabMode>

@@ -485,7 +485,7 @@ const InfoBanner = styled.div`
 // Page
 // ─────────────────────────────────────────────
 export default function WorkspaceSettingsPage() {
-  const { t, i18n } = useTranslation(['settings', 'payroll']);
+  const { t, i18n } = useTranslation(['settings', 'payroll', 'layout']);
   const { t: tErr } = useTranslation('errors');
   const { user, refreshUser } = useAuth();
   const businessId = user?.business_id || 0;
@@ -1014,12 +1014,14 @@ export default function WorkspaceSettingsPage() {
       case 'cue':         return t('tabs.cue') as string;
       case 'billing':     return t('tabs.billing', '청구') as string;
       case 'email':       return t('tabs.email', '자동 발송 메일') as string;
+      // 활동 기록 — case 가 없어 «워크스페이스» 로 떨어졌다(2026-12-02 탭 이름 전수 점검). 메뉴 이름과 같은 키
+      case 'activity':    return t('layout:nav.activityLog', '활동 기록') as string;
       case 'mail-accounts': return isPersonalScope
         ? t('tabs.myMailAccount', '내 메일 계정') as string
         : t('tabs.mailAccounts', '회사 메일함') as string;
-      case 'notifications': return isPersonalScope
-        ? t('tabs.myNotifications', '내 알림') as string
-        : t('tabs.notificationSettings', '알림 설정') as string;
+      // 알림 설정은 언제나 내 것이다(워크스페이스 알림 설정 화면은 없다) — 메뉴·탭 이름 «내 알림» 과 맞춘다(2026-12-02).
+      //   여는 주소에 ?scope=personal 이 붙지 않아 늘 «알림 설정» 으로 떨어져 탭 이름과 갈라져 있었다.
+      case 'notifications': return t('tabs.myNotifications', '내 알림') as string;
       case 'data-export': return isPersonalScope
         ? t('tabs.myData', '내 데이터') as string
         : t('tabs.wsBackup', '워크스페이스 백업') as string;

@@ -247,18 +247,26 @@ const EXTRA_PAGE_LABELS: Array<[string, string]> = [
  * 접두어가 가장 긴 항목을 고른다.
  */
 export function navLabelKeyForPath(path: string): string | null {
-  const p = (path || '').split('?')[0].replace(/\/+$/, '') || '/';
-  let best: { to: string; labelKey: string } | null = null;
+  const [rawPath, rawQuery = ''] = (path || '').split('?');
+  const p = rawPath.replace(/\/+$/, '') || '/';
+  const here = new URLSearchParams(rawQuery);
+  // ★ 메뉴 주소에 붙은 쿼리(`?scope=personal`)도 판정에 쓴다 (2026-12-02, Irene «내 메일 계정을 가면 탭에 회사메일함이라고 나와»).
+  //   여태 쿼리를 버리고 경로만 견줘서 «내 메일 계정»(…/mail-accounts?scope=personal)과 «회사 메일함»(…/mail-accounts)이
+  //   같은 길이로 비겼고, 표에서 먼저 나온 «회사 메일함» 이 이겼다(«내 데이터» → «워크스페이스 백업» 도 같은 모양).
+  //   쿼리가 붙은 메뉴는 그 값이 다 맞을 때만 후보가 되고, 맞으면 같은 경로의 쿼리 없는 메뉴보다 앞선다.
+  let best: { len: number; q: number; labelKey: string } | null = null;
   const consider = (to: string, labelKey: string) => {
-    const base = to.split('?')[0];
-    if (p === base || p.startsWith(`${base}/`)) {
-      if (!best || base.length > best.to.length) best = { to: base, labelKey };
-    }
+    const [base, q = ''] = to.split('?');
+    if (!(p === base || p.startsWith(`${base}/`))) return;
+    const want = new URLSearchParams(q);
+    let qn = 0;
+    for (const [k, v] of want) { if (here.get(k) !== v) return; qn += 1; }
+    if (!best || base.length > best.len || (base.length === best.len && qn > best.q)) best = { len: base.length, q: qn, labelKey };
   };
   for (const m of ADMIN_MENUS) consider(m.to, m.labelKey);
   for (const m of WORKSPACE_MENUS) consider(m.to, m.labelKey);
   for (const [to, labelKey] of EXTRA_PAGE_LABELS) consider(to, labelKey);
-  return best ? (best as { to: string; labelKey: string }).labelKey : null;
+  return best ? (best as { labelKey: string }).labelKey : null;
 }
 
 export function adminLabelKeyForPath(path: string): string | null {
