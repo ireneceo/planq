@@ -2,7 +2,7 @@
   "page": {
     "sidebarTitle": "Q note",
     "help": {
-      "body": "Add participants, docs, and meeting language at start for better STT.\n\n• Mic mode: records your voice only\n• Web meeting mode: separates channels (me / other)\n• Question cards' 'Find answer' → meeting docs first (RAG)\n• You can also type questions directly (shown in primary language + translated to the secondary)",
+      "body": "Add participants, docs, and meeting language at start for better STT.\n\n• Mic mode: records your voice only\n• Web meeting mode: me / others (multiple others are split by voice as Other 1·2)\n• Question cards' 'Find answer' → meeting docs first (RAG)\n• You can also type questions directly (shown in primary language + translated to the secondary)",
       "cuePrefill": "Tell me how Q note start, recording mode, find-answer, and speaker recognition work"
     },
     "newMeeting": "New Note",

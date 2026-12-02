@@ -14,9 +14,9 @@
     "label": "Cue?",
     "aria": "What is Cue?",
     "title": "Cue — your workspace AI teammate",
-    "body": "Hand off a task and Cue handles it, replies to customer chats, and summarizes your material. Assign it like a teammate or bring it into a conversation.",
+    "body": "Hand off a task and Cue handles it, replies to client chats, and summarizes your material. Assign it like a teammate or bring it into a conversation.",
     "point1": "Assign as task owner → auto-generates the deliverable",
-    "point2": "Auto-replies to customer chat (you review before sending)",
+    "point2": "Auto-replies to client chat (you review before sending)",
     "point3": "Summarizes and organizes docs & meeting notes"
   },
   "invite": {
@@ -295,7 +295,7 @@
       "errContent": "A comment is required.",
       "errClosed": "This task is already closed.",
       "assigneeProjectDefault": "Project default assignee",
-      "assigneeUnresolvedProject": "Could not find \"{{name}}\" — leaving it as-is assigns the project default assignee",
+      "assigneeUnresolvedProject": "Could not find \"{{name}}\" — if left as is, it will be assigned to the project's default assignee",
       "hdrMove": "Move events",
       "doMove": "Move {{count}} event(s)",
       "moveTo": "Move to",
@@ -326,7 +326,7 @@
       "meetLinkCopy": "Copy",
       "meetLinkCopied": "Copied",
       "meetWarn": "The event was saved, but the meeting link could not be created — check your Google Calendar connection.",
-      "notifiedN": "Notified {{count}} attendees",
+      "notifiedN": "Notified {{count}} attendee(s)",
       "now": "Now",
       "reviewersFailed": "Couldn't add {{count}} reviewer(s) — add them in the task details.",
       "watchersFailed": "Couldn't add {{count}} watcher(s) — add them in the task details.",
@@ -607,7 +607,7 @@
       "mail": "Mail"
     },
     "note": {
-      "notify": "{{count}} people will be notified",
+      "notify": "{{count}} person(s) will be notified",
       "meet_personal": "The meeting is created on your Google Calendar",
       "meet_workspace": "The meeting is created on the workspace (owner) Google Calendar",
       "meet_none": "Google Calendar is not connected — only the event is saved",
@@ -671,7 +671,7 @@
   "loading": "Loading…",
   "comingSoon": {
     "title": "Coming soon",
-    "defaultDesc": "This feature is under development. Will be released soon.",
+    "defaultDesc": "This feature is under development. It will be released as soon as it's ready.",
     "qbillDesc": "Quotes, invoices, payments, and tax invoices in one place. Under development.",
     "statsDesc": "Analytics module — design complete, implementation in progress."
   },
@@ -797,7 +797,7 @@
   },
   "search": {
     "title": "Global search",
-    "placeholder": "Search menus · tasks · docs · · files · clients",
+    "placeholder": "Search menus · tasks · docs · files · clients",
     "hint": "Search tasks, docs, files, clients, mail and events at once — titles plus descriptions, body text, categories and tags. Open with ⌘K or Ctrl+\\.",
     "searching": "Searching...",
     "noResults": "No results",
@@ -1092,7 +1092,7 @@
       "files": "No personal files",
       "filesBody": "Files uploaded in Q file without a project end up here.",
       "kb": "No personal knowledge",
-      "kbBody": "Knowledge saved as 'private' in Q info ends up here.",
+      "kbBody": "Knowledge saved as 'Personal' in Q info ends up here.",
       "notes": "No personal notes yet",
       "notesBody": "Meeting memos, recordings and transcripts you create in Q note collect here."
     },
@@ -1145,7 +1145,7 @@
     },
     "conv": {
       "title": "Conversation limit reached",
-      "desc": "Higher plans have unlimited conversations.",
+      "desc": "You've reached the conversation limit. Higher plans have unlimited conversations.",
       "desc_native": "This workspace has reached its conversation limit. Please contact your workspace admin."
     },
     "storage": {
@@ -1397,7 +1397,7 @@
     "openInPlanQ": "Open in PlanQ →",
     "login": "Log in to PlanQ",
     "signup": "Start for free",
-    "poweredBy": "PlanQ — Work, just work",
+    "poweredBy": "PlanQ — Keep work from becoming a chore",
     "promoCta": "Go to PlanQ",
     "openInApp": "Open in the PlanQ app",
     "downloadPdf": "Download PDF",
@@ -1705,10 +1705,10 @@
     "membersHint": "Only the members you choose can see it (rate sheets, internal accounts, and the like)",
     "memberPick": "Choose members",
     "memberPh": "Select members",
-    "client": "Specific customers",
-    "clientHint": "The customers you choose, plus your team, can see it",
-    "clientPick": "Choose customers",
-    "clientPh": "Select customers",
+    "client": "Specific clients",
+    "clientHint": "The clients you choose, plus your team, can see it",
+    "clientPick": "Choose clients",
+    "clientPh": "Select clients",
     "private": "Only me",
     "privateHint": "Only you can see it (personal vault)",
     "projectEmpty": "No project is linked yet. Link a project first, or choose “Specific members”."
@@ -1869,7 +1869,7 @@
     "dSource": "Source",
     "dStatus": "Change status",
     "dTzAdmin": "Admin workspace time",
-    "dTzUser": "Inquirer workspace time",
+    "dTzUser": "Inquirer's workspace time",
     "empty": "No inquiries in this status",
     "kindAll": "All types",
     "kindEnterprise": "Enterprise inquiry",
@@ -1884,7 +1884,7 @@
       "slots": "Preferred times",
       "team": "Team size",
       "tools": "Current tools and data volume",
-      "focus": "Set up first",
+      "focus": "What to set up first",
       "workspace": "Workspace",
       "noWorkspace": "Not signed up (landing)",
       "plan": "Trial plan",
@@ -1928,7 +1928,7 @@
       "by": "{{name}} → {{email}}",
       "more": "Show all",
       "less": "Collapse",
-      "rowTag": "{{count}} replied",
+      "rowTag": "Replies {{count}}",
       "sentOk": "Sent",
       "failedWith": "Could not send: {{reason}}",
       "status": {

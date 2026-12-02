@@ -1348,7 +1348,7 @@ function inquiryReceivedEmailHtml({ name, message, inquiryId, locale, kind }) {
   }) : en ? {
     title: 'We received your inquiry',
     head: `${escapeHtml(name || 'Hello')}, we received your inquiry`,
-    lead: `The PlanQ team will get back to you within <b>24 business hours</b>. Reference <b>#${inquiryId}</b>.`,
+    lead: `The PlanQ team will get back to you within <b>24 hours</b> on business days. Reference <b>#${inquiryId}</b>.`,
     foot: 'This email was sent automatically. Reply to this message if you have anything to add.',
   } : {
     title: '문의 접수 안내',

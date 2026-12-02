@@ -420,7 +420,7 @@
   },
   "legal": {
     "sectionTitle": "Legal Info",
-    "sectionDesc": "Information used on official documents like invoices and contracts. Not shown to customers.",
+    "sectionDesc": "Information used on official documents like invoices and contracts. This is not the name customers see in PlanQ.",
     "legalName": "Legal Name",
     "legalNamePlaceholder": "e.g. Irene & Company Inc.",
     "legalNameEn": "English Legal Name (optional)",
@@ -453,7 +453,7 @@
     "languageEn": "English",
     "timezone": "Timezone",
     "workHours": "Work Hours",
-    "workHoursHint": "Cue responds more aggressively outside work hours"
+    "workHoursHint": "Cue responds more actively outside work hours"
   },
   "timezone": {
     "calloutBody": "All work time — deadlines, this-week tasks, progress aggregates — is calculated in this workspace timezone. Even if teammates are in different regions, the boundary of a day is based on this setting.",
@@ -533,8 +533,8 @@
       "rateHint": "Only admins can view or edit this. Used for labor cost in Stats › Profitability. If left empty, that member’s hours are excluded from labor cost and shown as “partial”.",
       "hourlyRate": "Hourly rate",
       "monthlySalary": "Monthly salary",
-      "perHour": "per h",
-      "perMonth": "per mo",
+      "perHour": "KRW/h",
+      "perMonth": "KRW/mo",
       "rateOrder": "The hourly rate is used when set. Otherwise the monthly salary is converted as salary ÷ (weekly capacity × 4.33).",
       "rateSaveFailed": "Could not save the rate. Please check the value.",
       "department": "Department",
@@ -916,11 +916,11 @@
       "forbidden": "You don't have permission.",
       "guest_link_secret_missing": "A server setting is missing. Please tell an administrator."
     },
-    "qrAlt": "QR code for your customer entry link",
+    "qrAlt": "QR code for your customer desk address",
     "qrHint": "Print it on business cards or flyers. Long-press or right-click the image to save it.",
     "booking": {
       "title": "Accept consultation bookings",
-      "desc": "Adds a «Book» tab to your entry page. Only customers who verified their email can pick a time, and requests appear in the host's To-do.",
+      "desc": "Adds a «Book» tab to your customer desk. Only customers who verified their email can pick a time, and requests appear in the host's Inbox.",
       "member": "Host",
       "memberOwner": "Owner",
       "memberHint": "If the customer already has an assigned member, that person hosts first.",

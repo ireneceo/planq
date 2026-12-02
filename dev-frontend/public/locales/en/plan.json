@@ -59,7 +59,7 @@
       "task_summarize": "Task Summary",
       "qnote_answer": "Q Note Answer",
       "post_draft": "Draft",
-      "ai_task_create": "AI Task Add",
+      "ai_task_create": "AI Task Creation",
       "ai_routine_plan": "Routine Design",
       "answer": "Cue reply (client chat)",
       "help": "Cue question (answers & action cards)",
@@ -78,7 +78,7 @@
       "docs_edit": "Doc AI edit",
       "payroll_preset": "Payroll item suggestions",
       "payroll_extract": "Payroll register (PDF)",
-      "card_read": "Card photo reading",
+      "card_read": "Business card scan",
       "bizreg_read": "Business registration reading",
       "ai_template_refine": "Template AI refine"
     },
@@ -113,7 +113,7 @@
     "clients": "Clients",
     "projects": "Projects",
     "conversations": "Conversations",
-    "storage": "Self Storage",
+    "storage": "Built-in Storage",
     "fileSize": "Per File Max",
     "cue": "Cue AI / month",
     "qnote": "Q Note / month",
@@ -144,7 +144,7 @@
     "korea": "Korean Payment",
     "koreaDesc": "KakaoPay · Naver Pay · Toss · Bank Transfer",
     "comingSoon": "Payment system coming soon",
-    "comingSoonDesc": "Operator manually adjusts plans for now. Send an upgrade request.",
+    "comingSoonDesc": "For now, our team adjusts plans manually. Please send an upgrade request.",
     "requestUpgrade": "Request Upgrade"
   },
   "banner": {
@@ -197,7 +197,7 @@
     "cancel": "Cancel",
     "errors": {
       "checkoutFailed": "Checkout failed. Please try again.",
-      "markPaidFailed": "Failed to mark as paid. Please verify and retry.",
+      "markPaidFailed": "Failed to mark as paid. Check the payment ID and amount, then try again.",
       "notifyFailed": "Failed to send notification. Please try again.",
       "paymentInProgress": "A payment is already in progress (transfer reported or card checkout open). Try again after it completes, or check with the workspace owner.",
       "downgradeOwnerOnly": "Only the workspace owner can move to a lower plan."
@@ -217,7 +217,7 @@
       "hint": "Paying by card takes you to Stripe's secure checkout, and your subscription activates instantly once payment completes. Card payments are collected by {{billingEntity}} (Malaysia), so that entity's name appears on your card statement and receipt — the Company remains your service provider. Bank transfers are collected by the Company directly.",
       "notConfigured": "Card payment isn't available yet. Please use bank transfer.",
       "failed": "Couldn't start the card payment. Please try again in a moment.",
-      "taxBlocked": "Tax invoices (세금계산서) are issued for bank transfers only — card payments are collected by our overseas entity, which cannot issue them. If you need a tax invoice, please pay by bank transfer above."
+      "taxBlocked": "Korean tax invoices are issued for bank transfers only — card payments are collected by our overseas entity, which cannot issue them. If you need a tax invoice, please pay by bank transfer to the account above."
     },
     "bonusPeriod": "{{total}} months (1 month paid + {{bonus}} free)",
     "nextBilling": "Next payment on {{date}}",
@@ -335,7 +335,7 @@
   },
   "prepay": {
     "label": "Trial option",
-    "title": "Pay now and get {{months}} extra month",
+    "title": "Pay now and get {{months}} extra month(s)",
     "desc": "Use PlanQ for {{total}} months at the price of one. Your next charge is in {{total}} months — cancel before then and nothing further is billed.",
     "refundNote": "Cancel before the trial ends for a full refund. After the trial ends, refunds follow Article 4 of the Terms (Refund policy).",
     "cta": "Pay now",
@@ -344,7 +344,7 @@
   "trialSwitch": {
     "cta": "Try this plan",
     "payNow": "Pay now",
-    "note": "During the trial you can switch plans at no charge. Your trial end date stays the same; trial AI-action and recording limits are 50 actions and 60 minutes a month solo, 300 and 300 minutes on a team trial.",
+    "note": "During the trial you can switch plans at no charge. Your trial end date stays the same; trial limits are 50 AI actions and 60 recording minutes a month on a solo trial, and 300 AI actions and 300 minutes a month on a team trial.",
     "overLimit": "Current usage is over that plan's limits, so you can't switch — {{items}}",
     "error": "Couldn't switch. Please try again shortly."
   },
@@ -400,7 +400,7 @@
     "title": "Add-on invoice",
     "waitingTitle": "Add-on invoice — awaiting confirmation",
     "period": "For {{from}} – {{to}}",
-    "hint": "The limit is already applied. Pay by bank transfer, then press “I’ve paid”.",
+    "hint": "The limit is already applied. Pay by bank transfer, then click \"I have paid\".",
     "waitingHint": "We received your payment notice. It is marked paid once an admin confirms it."
   }
 }

@@ -28,7 +28,7 @@
     "sectionManage": "Manage",
     "sectionAdmin": "Admin",
     "dashboard": "Dashboard",
-    "todo": "Now to do",
+    "todo": "To do now",
     "inbox": "Inbox",
     "inboxCount": "{{count}} pending",
     "settings": "Settings",
@@ -168,7 +168,7 @@
     "landingVisits": "Landing visits",
     "cueQuestions": "Cue questions",
     "home": "Home",
-    "statsEntry": "Client entry",
+    "statsEntry": "Client acquisition",
     "activityLog": "Activity log",
     "beta": "Beta",
     "betaHint": "This menu is still being refined",
@@ -207,7 +207,7 @@
   "user": {
     "profile": "My Profile",
     "downloadApp": "Download apps",
-    "logout": "Logout",
+    "logout": "Log out",
     "menu": "Account menu"
   },
   "notifications": {

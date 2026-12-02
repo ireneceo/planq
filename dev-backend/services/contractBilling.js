@@ -291,7 +291,7 @@ async function notifyFailure(terms, post, code) {
     title: (lang) => (lang === 'en' ? 'Could not create invoice draft' : '청구서 초안을 못 만들었습니다'),
     body: (lang) => (code === 'no_client'
       ? (lang === 'en' ? `«${post.title}» is signed, but its billing terms have no client. Create the invoice from the document.` : `«${post.title}» 서명은 끝났지만 청구 조건의 고객이 없어 초안을 못 만들었습니다. 문서에서 [청구서 만들기] 로 이어 주세요.`)
-      : (lang === 'en' ? `«${post.title}» is signed, but creating the invoice draft failed. It will retry tonight, or create it from the document.` : `«${post.title}» 서명은 끝났지만 청구서 초안 만들기에 실패했습니다. 오늘 밤 다시 시도하며, 문서에서 바로 만들 수도 있습니다.`)),
+      : (lang === 'en' ? `«${post.title}» is signed, but creating the invoice draft failed. We'll retry tonight, or you can create it from the document now.` : `«${post.title}» 서명은 끝났지만 청구서 초안 만들기에 실패했습니다. 오늘 밤 다시 시도하며, 문서에서 바로 만들 수도 있습니다.`)),
     link: `${APP_URL}/docs?post=${post.id}`,
     entityType: 'post', entityId: post.id,
     skipChannels: ['email'], suppressEscalation: true,

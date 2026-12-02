@@ -14,7 +14,7 @@
     "fromFileResult": "{{ok}} added, {{skip}} skipped",
     "exportCsv": "CSV Download",
     "csvUpload": "CSV Upload",
-    "aiIngest": "AI Add",
+    "aiIngest": "Add with AI",
     "loading": "Loading…",
     "filters": "Filters",
     "allScopes": "All scopes",
@@ -93,7 +93,7 @@
     "readyNoChunksHint": "No content index yet, so Cue does not use this. Saving the body will re-index it."
   },
   "drawer": {
-    "title": "Knowledge detail",
+    "title": "Info details",
     "body": "Body",
     "source": "Source",
     "chunks": "Chunks",
@@ -113,7 +113,7 @@
     "close": "Close",
     "catSaveErr": "Failed to save category",
     "removeColumn": "Remove field",
-    "newColumn": "New item",
+    "newColumn": "New field",
     "colType": "Field type",
     "removeColumnConfirm": "This removes the field \"{{name}}\". Its value \"{{value}}\" stays under \"Removed fields\" below and can be restored.",
     "removedCols": "Removed fields",
@@ -139,7 +139,7 @@
   "empty": {
     "title": "No information yet",
     "desc": "Collect information you keep reusing — accounts, contacts, pricing, policies, checklists — item by item. Cue finds answers here too.",
-    "cta": "+ Add knowledge"
+    "cta": "+ Add info"
   },
   "modal": {
     "title": "Register new info",
@@ -199,7 +199,7 @@
     "noFiles": "No files in workspace",
     "noPosts": "No docs in workspace",
     "errTitleRequired": "Title is required",
-    "errContentRequired": "Body or attachments (files/docs) is required",
+    "errContentRequired": "A body or an attachment (file/doc) is required",
     "errProjectRequired": "Project scope requires picking a project",
     "errClientRequired": "Client scope requires picking a client",
     "errSave": "Save failed: {{msg}}",
@@ -211,7 +211,7 @@
     "uploadFiles": "Upload new files",
     "attachExistingFiles": "Link existing files",
     "attachExistingPosts": "Link existing docs",
-    "errContentRequired2": "Add at least one thing besides the title — write a body, fill in an item, or attach a file or document",
+    "errContentRequired2": "Add at least one thing besides the title — write a body, fill in a field, or attach a file or document",
     "errUploadFailed": "Couldn't upload {{n}} file(s): {{files}}",
     "attach": "Attach material",
     "close": "Close",
@@ -279,12 +279,12 @@
     "tagsPh": "Tags (comma separated)",
     "text": "Content",
     "textPh": "Paste text here. Multiple topics are split automatically.",
-    "title": "AI auto add",
+    "title": "Add automatically with AI",
     "titlePh": "Title",
     "translate": "Auto translate",
     "translateOff": "No translation",
     "translateOn": "Translate into both languages (uses Cue)",
-    "visHide": "Hide (only users of that language)",
+    "visHide": "Hide (visible only to users of that language)",
     "visibility": "For users of other languages",
     "visShow": "Show the original (with a language badge)",
     "visTranslate": "Show translated (same as auto translate on)"

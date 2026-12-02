@@ -189,7 +189,7 @@
     "project": "Project",
     "schedule": "Schedule",
     "readOnly": "Read only",
-    "readOnlyHint": "Only the creator or workspace owner can edit",
+    "readOnlyHint": "Only the creator or an admin can edit",
     "reissueMeeting": "Reissue link",
     "reissuing": "Reissuing...",
     "reissueHint": "Reissue expired links. Recurring meetings require one link valid for all occurrences.",

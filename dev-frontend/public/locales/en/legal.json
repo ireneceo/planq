@@ -49,7 +49,7 @@
         "Meta Platforms, Inc. (USA) — Meta Pixel: the information in Section 8, sent when you visit our public pages or the sign-up screen; retained per Meta's policy. To refuse: turn it off under «Cookie settings» at the bottom of the site",
         "When a workspace connects its own Stripe account to receive card payments from its clients (Q Bill), payment data is processed directly between the client and that workspace's Stripe account and does not pass through the Company. The Company stores only the transaction ID and amount for invoice processing; the workspace operator is the data controller for such payments.",
         "OpenAI, L.L.C. (USA) — Cue AI feature: partial conversation content. Q sale card reading: the business card photo you upload (the name, company and contact details printed on it) — used only to read the text. Not used for model training (per OpenAI API terms).",
-        "For client and contact information registered by a workspace (including business card details and photos), the workspace operator is the personal information controller; the company processes it to provide the service.",
+        "For client and contact information registered by a workspace (including business card details and photos), the workspace operator is the personal information controller; the Company processes it to provide the service.",
         "When you connect an external AI app (e.g. ChatGPT, Claude) to PlanQ (optional): tasks, notes, clients, projects and events you ask it about, and — only if you separately allow it — email contents (attachments excluded). Retention and training of transferred data follow that AI service's terms and your settings there. You can disconnect at any time in Settings.",
         "Deepgram, Inc. (USA) — Q Note recording: audio data. Not used for model training."
       ]
@@ -81,7 +81,7 @@
     },
     "s6": {
       "title": "6. Data Destruction",
-      "content": "Personal data that has exceeded its retention period or fulfilled its purpose is destroyed without delay. Electronic files are permanently deleted in an unrecoverable manner."
+      "content": "Personal data that has exceeded its retention period or fulfilled its purpose is destroyed without delay. Electronic files are permanently deleted in an unrecoverable manner, and printed materials are shredded or incinerated."
     },
     "s7": {
       "title": "7. Security Measures",
@@ -111,7 +111,7 @@
     },
     "s10": {
       "title": "10. Changes to This Policy",
-      "content": "Material changes will be announced via a service notice (a banner in the app and this page) at least 7 days before taking effect. Significant changes may require re-consent. Change history: 2026-10-28 — added visit statistics and ad measurement tools on our public pages (Sections 8 and 3). · 2026-11-03 — listed the overseas transfer to our service hosting provider (IONOS SE, Germany) in Section 3, and updated the security measures in Section 7 to the measures actually in operation."
+      "content": "Changes to this policy will be announced via a service notice (a banner in the app and this page) at least 7 days before taking effect. Significant changes may require re-consent. Change history: 2026-10-28 — added visit statistics and ad measurement tools on our public pages (Sections 8 and 3). · 2026-11-03 — listed the overseas transfer to our service hosting provider (IONOS SE, Germany) in Section 3, and updated the security measures in Section 7 to the measures actually in operation."
     },
     "s11": {
       "title": "11. Contact",
@@ -232,7 +232,7 @@
       ]
     },
     "s12": {
-      "title": "Article 12 (Governing Law)",
+      "title": "Article 12 (Dispute Resolution)",
       "items": [
         "These Terms are governed by the laws of the Republic of Korea.",
         "Disputes shall be settled in the Seoul Central District Court as the court of first instance.",
@@ -306,7 +306,7 @@
       "title": "5. If you are the only person in a workspace",
       "items": [
         "A workspace with no other members is scheduled for deletion together with your account",
-        "If you own a workspace that still has other members, you need to transfer ownership or wind the workspace down first. The deletion screen tells you what is blocking"
+        "If you own a workspace that still has other members, you need to transfer ownership or wind the workspace down first. The deletion screen will guide you through it"
       ]
     },
     "s6": {

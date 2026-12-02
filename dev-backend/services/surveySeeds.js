@@ -6,15 +6,15 @@ const crypto = require('crypto');
 const SETS = {
   project_review: [
     ['이번 프로젝트 전체 만족도', 'Overall satisfaction with this project', 'rating', '1 = 매우 불만 · 5 = 매우 만족', '1 = very dissatisfied · 5 = very satisfied'],
-    ['저희를 지인에게 추천할 의향', 'How likely are you to recommend us', 'scale'],
+    ['저희를 지인에게 추천할 의향', 'How likely are you to recommend us?', 'scale'],
     ['가장 좋았던 점', 'What went well', 'longtext'],
     ['아쉬웠던 점', 'What could be better', 'longtext'],
-    ['다음에도 함께할 의향', 'Would you work with us again', 'yesno'],
+    ['다음에도 함께할 의향', 'Would you work with us again?', 'yesno'],
   ],
   new_client: [
-    ['시작 과정이 매끄러웠나요', 'Was onboarding smooth', 'rating'],
+    ['시작 과정이 매끄러웠나요', 'Was onboarding smooth?', 'rating'],
     ['기대와 다른 점', 'Anything different from what you expected', 'longtext'],
-    ['가장 먼저 해결되길 바라는 것', 'What should we address first', 'text'],
+    ['가장 먼저 해결되길 바라는 것', 'What should we address first?', 'text'],
     ['추천 의향', 'Likelihood to recommend', 'scale'],
   ],
   periodic: [

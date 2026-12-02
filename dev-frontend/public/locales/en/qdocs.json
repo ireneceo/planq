@@ -289,7 +289,7 @@
     "cancel": "Cancel request",
     "cancelConfirm": "Cancel this signature request?",
     "cancelTitle": "Cancel signature request",
-    "cancelMessage": "Canceling \"{{email}}\" 's request. The token URL expires immediately.",
+    "cancelMessage": "Cancel the signature request for \"{{email}}\". The link they received expires immediately.",
     "cancelConfirmBtn": "Cancel request",
     "followup": {
       "allSigned": "All parties signed",
@@ -506,7 +506,7 @@
       "namePhUs": "e.g. Acme Inc., CEO Jane Kim",
       "namePhThem": "e.g. Client company · contact",
       "nameHint": "This name is printed above the signature spot. Leave it blank to print “{{party}}”. You'll set the email in the next step.",
-      "foundTitle": "Found {{n}} hand-written signature spots in the text",
+      "foundTitle": "Found {{n}} manually typed signature spots in the text",
       "foundBody": "{{people}} signer(s) · signatures/stamps {{sign}} · dates {{date}}. Nothing gets filled into typed placeholders — convert them to signature items and they will be filled in place.",
       "convert": "Convert these to signature items",
       "emptyTitle": "This document has no signature spots, so it can’t be sent",
@@ -517,7 +517,7 @@
       "locked": "Signature spots can’t be changed after a signature request is sent. You can still assign more signers to these spots.",
       "removeAll": "Remove all signature spots",
       "removeHint": "If this document doesn't need signatures, remove them to make it a regular document again.",
-      "removeMessage": "This deletes every signature field (signature, date, name). The rest of the document stays as is. If you converted handwritten «Signature: ____» text, that text won't come back.",
+      "removeMessage": "This deletes every signature field (signature, date, name). The rest of the document stays as is. If you converted manually typed «Signature: ____» text, that text won't come back.",
       "removeConfirm": "Remove all",
       "removeCancel": "Keep",
       "captionHint": "This signer has more than one signature box. Name each box — the signer sees these names when filling them in.",
@@ -553,9 +553,9 @@
     "resendPrefilled": "We filled in last time's recipients. Change only what you need.",
     "resendNoteDefault": "I've made the changes you requested.",
     "floor": {
-      "project": "A document with a signature or confirmation request can't stay Private. Sending makes it visible to the project members and the project's client.",
-      "members": "A document with a signature or confirmation request can't stay Private. Sending makes it visible to the signers and the workspace owners and admins.",
-      "projectRestricted": "A document with a signature request can't stay \"Only me\". Once sent, project members can see it. (Project clients can't, because of its security level.)"
+      "project": "A document with a signature or confirmation request can't stay \"Only me\". Sending makes it visible to the project members and the project's client.",
+      "members": "A document with a signature or confirmation request can't stay \"Only me\". Sending makes it visible to the signers and the workspace owners and admins.",
+      "projectRestricted": "A document with a signature or confirmation request can't stay \"Only me\". Once sent, project members can see it. (Project clients can't, because of its security level.)"
     },
     "level": {
       "warn": "This is a {{level}} document — signers will see its full text."
@@ -663,9 +663,9 @@
     "openLabel": "Visibility",
     "button": "Visibility",
     "change": "Change visibility",
-    "changeHint": "Change visibility — Private / Team (project members) / Workspace / External",
+    "changeHint": "Change visibility — Only me / Team (project members) / Workspace / External",
     "label": "Visibility",
-    "signatureFloor": "A document with a signature or confirmation request is a company record, so it can't be set to Private. Cancel all requests to choose it again."
+    "signatureFloor": "A document with a signature or confirmation request is a company record, so it can't be set to \"Only me\". Cancel all requests to choose it again."
   },
   "share": {
     "button": "Share",
@@ -1340,7 +1340,7 @@
     "btn": "AI edit",
     "btnHint": "Tell AI what to change — it drafts edits and shows before and after first",
     "dropped": "{{n}} drafted edits didn't fit the cell type (number or choice) and were left out.",
-    "undoStale": "The document changed again after applying, so this can't be undone here. Use ⋯ > Change history."
+    "undoStale": "The document changed again after applying, so this can't be undone here. Use ⋯ > Version history."
   },
   "tableDescAdd": "Add table description",
   "survey": {
@@ -1506,7 +1506,7 @@
     "includePast": "Include past rounds",
     "searchPh": "Search document title or recipient",
     "loadFailed": "Couldn't load the list.",
-    "emptySent": "No signature requests sent yet. Use [Request signature] on a document.",
+    "emptySent": "No signature requests sent yet. Use [Get signatures] on a document.",
     "emptyManage": "No signature requests match.",
     "hiddenDoc": "Private document",
     "hiddenHint": "You can't read this document, so its details and actions are hidden",

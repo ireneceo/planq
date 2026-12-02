@@ -34,7 +34,7 @@
     "title1": "How many tools is your work",
     "title2": "scattered across right now?",
     "desc1": "More tools means slower work.",
-    "desc2": "Searching for where to check what becomes the work itself.",
+    "desc2": "Figuring out where to check what becomes a job in itself.",
     "items": [
       {
         "label": "Chat",
@@ -54,7 +54,7 @@
       }
     ],
     "arrow1": "4 tools, 4 context switches, 4× wasted time.",
-    "arrow2": "Work becomes a job."
+    "arrow2": "That's when work turns into a chore."
   },
   "value": {
     "tag": "Solution",
@@ -90,7 +90,7 @@
       },
       "note": {
         "name": "Q note",
-        "desc": "Live transcript and translation during meetings. Auto-detect key questions, suggest answers from materials you uploaded. Auto summary after."
+        "desc": "Live transcription and translation during meetings. Automatically detects key questions and suggests answers from materials you've uploaded. Then summarizes when the meeting ends."
       },
       "mail": {
         "name": "Q mail",
@@ -114,7 +114,7 @@
       },
       "bill": {
         "name": "Q bill",
-        "desc": "Create and email invoices. Send, payment confirmation, overdue management — all in one place."
+        "desc": "Create invoices and email them automatically. Sending, payment confirmation and overdue tracking — all in one place."
       },
       "sale": {
         "name": "Q sales",
@@ -143,7 +143,7 @@
     },
     "resultEm": "Turn time into money,",
     "resultRest": "your organization's profitability engine",
-    "resultSub1": "Who, on which project, for how many hours, made how much.",
+    "resultSub1": "Who spent how many hours on which project — and how much it earned.",
     "resultSub2": "PlanQ links work to revenue."
   },
   "compare": {
@@ -211,14 +211,14 @@
     "legal": "Legal · IP"
   },
   "finalCta": {
-    "head": "Stop letting work feel like a job — PlanQ",
+    "head": "Keep work from becoming a chore — PlanQ",
     "sub": "No install. Start in your browser.",
     "primary": "Start free",
     "secondary": "Explore features",
     "call": "Free 30-minute kickoff — workflow setup and data move →"
   },
   "footer": {
-    "tagline": "Don't let work become work. PlanQ",
+    "tagline": "Keep work from becoming a chore. PlanQ",
     "product": "PRODUCT",
     "company": "COMPANY",
     "legal": "LEGAL",
@@ -302,7 +302,7 @@
           "Uploading the same file again doesn't use more storage",
           "Company Google Drive storage + import from your own Google Drive + native PlanQ storage (personal)",
           "500MB / 2GB / 5GB / 20GB storage and 25MB / 100MB / 250MB / 500MB per file by plan",
-          "External share token links + previews"
+          "Secure external share links + previews"
         ],
         "shotAlt": "Q file screen — project files organized in per-client folders"
       },
@@ -327,11 +327,11 @@
     "ws": {
       "project": {
         "name": "Q project — Project workbench",
-        "lead": "Conversations, tasks, notes, issues, and files unified per project. Auto progress + transaction sequence.",
+        "lead": "Conversations, tasks, notes, issues, and files unified per project — with automatic progress tracking and a built-in deal sequence.",
         "bullets": [
           "Per-project unified workbench (chat · tasks · notes · issues · files)",
           "Project members + clients managed together",
-          "Transaction sequence — 4 templates auto-progressing through quote/contract/invoice/tax",
+          "Deal sequence — 4 templates that move automatically through quote, contract, invoice and tax invoice",
           "Kanban process + auto progress calculation"
         ]
       },
@@ -367,7 +367,7 @@
       },
       "sale": {
         "name": "Q sales — Sales & Consulting",
-        "lead": "Sales is not a separate system; it is an axis of the client. Consultation records accumulate on the client and flow straight into projects, tasks and billing.",
+        "lead": "Sales isn't a separate system — it's built around the client. Consultation records accumulate on the client and flow straight into projects, tasks and billing.",
         "bullets": [
           "Track inquiry-stage prospects separately from active clients — no account required",
           "Send any mail, chat message or Q note meeting into the record in one click",
@@ -407,9 +407,9 @@
         "name": "4-channel notification matrix",
         "lead": "7 events × 3 channels = 21 toggles. Inbox · in-app · device · email — 4 channels with inbox unified.",
         "bullets": [
-          "Inbox (permanent) · in-app toaster · device push · email — 4 channels",
+          "Inbox (permanent) · in-app toasts · device push · email — 4 channels",
           "Turn each notification type and channel (app, email, push) on or off",
-          "In-app toaster — top right, no focus steal, context-aware",
+          "In-app toasts — top right, no focus stealing, context-aware",
           "PWA Web Push (per user + browser) + dismissible inbox banner when push is off"
         ]
       }
@@ -482,7 +482,7 @@
         "name": "Q info · Guide",
         "lead": "An information DB for what your team keeps reusing — accounts, contacts, pricing, policies, checklists — stored item by item. Product how-tos are right alongside.",
         "bullets": {
-          "0": "Named fields line items up like a table · CSV import · secret fields stay masked",
+          "0": "Add fields to organize items like a table · bulk CSV import · secret fields stay masked",
           "1": "Korean-language help search",
           "2": "Grounds Cue & mail AI replies"
         }
@@ -509,9 +509,9 @@
         "name": "Focus mode",
         "lead": "Focus on one task and auto-log the time spent, so work hours accumulate on their own.",
         "bullets": {
-          "0": "Start a focus session → real time auto-accrues",
+          "0": "Start a focus session → actual time is logged automatically",
           "1": "Idle sessions auto-capped",
-          "2": "Real time-spent evidence per task"
+          "2": "Actual time-spent data for every task"
         }
       },
       "meeting": {
@@ -584,7 +584,7 @@
         },
         {
           "category": "Automation insights",
-          "title": "Scattered KakaoTalk · Notion vs PlanQ — measured time",
+          "title": "Scattered KakaoTalk + Notion vs. PlanQ — the time difference, measured",
           "desc": "From 27 minutes to 8 per customer interaction. Actual measurement data."
         },
         {
@@ -595,7 +595,7 @@
         {
           "category": "Customer case",
           "title": "A design studio using Q project",
-          "desc": "Per-project workbench through to billing — a real operations interview."
+          "desc": "From per-project workbenches all the way to billing — an interview on how they actually run it."
         },
         {
           "category": "How-to",
@@ -682,7 +682,7 @@
       }
     },
     "addon": {
-      "eyebrow": "ADDONS",
+      "eyebrow": "ADD-ONS",
       "title": "Add what you need",
       "items": [
         {
@@ -725,7 +725,7 @@
           "a": "Free and Starter include 1 person, Basic 5 and Pro 10. Teams can try it together for 30 days without paying. On Basic and Pro you can add more members one at a time (₩4,900/seat/mo)."
         },
         "data": {
-          "q": "Can I bring over my existing files and email?",
+          "q": "Can I bring over my existing KakaoTalk and email data?",
           "a": "Upload existing files to Q file or import them straight from Google Drive. Connect your mailbox to Q mail to bring in received email. Knowledge and FAQs can be uploaded to Q info in one CSV, and chat starts fresh in PlanQ. During a team trial our free «30-minute kickoff» plans the order with you, and if there's too much to move yourself, WOR-PRO Lab Studio offers bulk migration (quoted)."
         },
         "ownership": {
@@ -733,7 +733,7 @@
           "a": "Your workspace does. Owners and admins can download tasks, chats, clients, invoices, events, documents and files as a single ZIP from Settings > Data export, with records as CSV that opens in Excel. Cancelling doesn't delete your data right away, and if you ask us to delete it we remove everything within 60 days (except what the law requires us to keep). See «Security & data» for the full scope."
         },
         "addon": {
-          "q": "When do Addons get charged?",
+          "q": "When are add-ons charged?",
           "a": "Add as much as you need on the paid Starter, Basic and Pro plans; add-ons are billed monthly together with your plan. Anything added during a trial is free and included from your first payment."
         },
         "enterprise": {
@@ -757,8 +757,8 @@
   },
   "aboutPage": {
     "eyebrow": "BRAND STORY",
-    "title1": "Irene's PlanQ is still ing...",
-    "sub": "PlanQ was born on the floor, not in a theory.",
+    "title1": "Irene's PlanQ — still in the making...",
+    "sub": "PlanQ was born in real work, not in theory.",
     "cite": "The PlanQ brand story",
     "mission": {
       "eyebrow": "MISSION",
@@ -864,7 +864,7 @@
           "text": "In the end, outstanding results assume good people, and become possible when the system underneath them is sound. I studied entrepreneurship for my master's and I'm writing on the same subject in my DBA — the question of how work gets managed has never let go of me."
         }
       ],
-      "closing": "My work to keep work from becoming a burden isn't finished, and PlanQ sits on that road. PlanQ is a work management platform that connects tasks and projects, people and time, clients and billing. The way I kept searching for on the floor — we are building it into a tool."
+      "closing": "My journey to keep work from becoming a chore isn't over, and PlanQ is part of it. PlanQ is a work management platform that connects tasks and projects, people and time, clients and billing. The way of working I kept searching for in the field — we are now building it into a tool."
     },
     "introEyebrow": "ABOUT PLANQ",
     "what": {
@@ -1164,7 +1164,7 @@
     "fit": {
       "title": "A good fit if",
       "f0": "Work and decisions all converge on the founder",
-      "f1": "Work stops when a person changes",
+      "f1": "Work stops whenever someone leaves or changes roles",
       "f2": "You adopted AI but saw no effect",
       "f3": "Too much time goes into repetitive work",
       "f4": "You are about to start automating",
@@ -1324,7 +1324,7 @@
         "q": "Is it clear what team members can decide without the owner?",
         "o": [
           "Almost everything goes to the owner",
-          "Implicitly",
+          "Only implicitly",
           "There are clear rules"
         ]
       },
@@ -1347,7 +1347,7 @@
       "A2": {
         "q": "How do you use AI at work?",
         "o": [
-          "Hardly",
+          "Hardly at all",
           "Each person on their own",
           "Within the team's workflow"
         ]
@@ -1394,7 +1394,7 @@
           "planq": "In PlanQ: requests from Q talk and Q mail become Q tasks, and request → review → done is recorded."
         },
         "mid": {
-          "now": "Owners are set, but approvals are scattered.",
+          "now": "Owners are set, but review and approval records are scattered.",
           "change": "For work that needs sign-off, move review → approval into one place.",
           "planq": "In PlanQ: add a reviewer and every review, revision and approval stays on the task."
         },
@@ -1428,7 +1428,7 @@
           "planq": "In PlanQ: per-member permissions and review policies put that rule in the system."
         },
         "mid": {
-          "now": "There are implicit rules, but decisions are scattered.",
+          "now": "There are implicit rules, but the records are scattered.",
           "change": "Make a habit of logging each decision in one line on the related task or doc.",
           "planq": "In PlanQ: decisions stay in task comments, history and project notes."
         },
@@ -1501,7 +1501,7 @@
     "items": {
       "chatgpt": {
         "title": "Tell ChatGPT, and the task appears in PlanQ",
-        "body": "Ask «my tasks this week» or «save this call as a consultation» in chat. Due-date changes and completion ask once more; deleting, sending and billing are never possible.",
+        "body": "Ask «my tasks this week» or «save this call as a consultation» in chat. Changing a due date or completing a task asks you to confirm first; deleting, sending and billing are never possible.",
         "cond": "Paid ChatGPT or Claude plan"
       },
       "replyDraft": {
@@ -1635,7 +1635,7 @@
         "cond": "Member rates required"
       },
       "badgeSum": {
-        "title": "The to-check count equals the menu badges",
+        "title": "The Needs-attention count matches the sum of the menu badges",
         "body": "Nothing is counted twice, so you can trust the numbers."
       }
     }
@@ -1678,7 +1678,7 @@
         "t1": "Add this week’s work as tasks",
         "t2": "Request work from a colleague — it lands in their “Needs attention” and comes back to you as a review request",
         "t3": "Create a project and keep tasks inside it",
-        "t4": "Add tasks by voice — write or say it and AI splits it into tasks; you can also create tasks from ChatGPT or Claude",
+        "t4": "Add tasks in plain words — type or say a sentence and AI splits it into tasks; you can also create tasks from ChatGPT or Claude",
         "tip": "Rule for this stage: “requests go in as PlanQ tasks”"
       },
       "s2": {
@@ -1700,7 +1700,7 @@
       "s4": {
         "name": "Files and documents",
         "period": "Second month",
-        "habit": "End “where was that file?”.",
+        "habit": "No more “where was that file?”",
         "t0": "Upload files or import them from Google Drive",
         "t1": "Write minutes, plans and quotes in Q docs",
         "tip": "Files live with tasks and projects, not in the messenger"
@@ -1771,7 +1771,7 @@
       },
       "login": {
         "name": "Login protection",
-        "lead": "Passwords are stored only as bcrypt hashes, never in plain text, and login tokens rotate every 15 minutes. Eight failed logins from the same place within 15 minutes are temporarily blocked, and resetting your password signs you out of every device."
+        "lead": "Passwords are stored only as bcrypt hashes, never in plain text, and login tokens rotate every 15 minutes. After eight failed logins from the same place within 15 minutes, sign-in is briefly blocked, and resetting your password signs you out of every device."
       },
       "isolation": {
         "name": "Workspaces fully separated",
@@ -1796,7 +1796,7 @@
     },
     "ai": {
       "name": "AI doesn't train on your data",
-      "lead": "Cue, meeting transcription and business-card reading run on the OpenAI and Deepgram APIs, whose API terms don't use submitted content for model training. External AI apps such as ChatGPT or Claude work only through tokens bound to a person, a workspace and the scopes you allowed, and deleting, billing and sending are never handed to AI."
+      "lead": "Cue, meeting transcription and business-card reading run on the OpenAI and Deepgram APIs, and under both companies' API terms, submitted content is not used for model training. External AI apps such as ChatGPT or Claude work only through tokens bound to a person, a workspace and the scopes you allowed, and deleting, billing and sending are never handed to AI."
     },
     "backup": {
       "name": "Backups and retention",

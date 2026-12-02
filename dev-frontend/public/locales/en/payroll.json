@@ -139,7 +139,7 @@
     "item_locked": "This item is used by a confirmed run — earning/deduction, sign, totals and taxable can't change (the name can).",
     "item_in_use": "Used items can't be deleted. Turn off «Active».",
     "item_in_contracts": "This item is used in contract lines, so it must stay «Fixed».",
-    "base_item_locked": "Base pay is the basis for unpaid leave and can't be changed or deleted.",
+    "base_item_locked": "Base pay is the basis for unpaid-leave pro-rating and can't be changed or deleted.",
     "settlement_must_be_external": "Settlement items must be «External (register)».",
     "unpaid_leave_must_be_deduction": "Unpaid leave must be a deduction.",
     "invalid_rate": "Enter a rate between 0 and 100%.",
@@ -400,7 +400,7 @@
     },
     "sign": {
       "plus": "Adds",
-      "minus": "Subtracts (support)"
+      "minus": "Subtracts (e.g. subsidies)"
     },
     "rounding": {
       "round": "Round",

@@ -117,7 +117,7 @@
   },
   "notifications": {
     "sectionTitle": "Notifications",
-    "description": "Choose which events to receive on which channel. Frequently used notifications are recommended ON.",
+    "description": "Choose which events to receive on which channel. We recommend keeping frequently used notifications on.",
     "loading": "Loading...",
     "on": "On",
     "off": "Off",

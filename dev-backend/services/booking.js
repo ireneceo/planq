@@ -31,7 +31,7 @@ const { appUrl: getAppUrl } = require('../utils/appUrl');
 const PURPOSES = ['new_project', 'quote', 'ongoing', 'other'];
 const PURPOSE_LABEL = {
   ko: { new_project: '신규 프로젝트 상담', quote: '견적 상담', ongoing: '진행 중인 건', other: '기타 상담' },
-  en: { new_project: 'New project', quote: 'Quote', ongoing: 'Ongoing work', other: 'Other' },
+  en: { new_project: 'New project consultation', quote: 'Quote consultation', ongoing: 'Ongoing work', other: 'Other consultation' },
 };
 const ACTIVE = ['requested', 'proposed', 'confirmed'];
 const MEMO_MAX = 500;

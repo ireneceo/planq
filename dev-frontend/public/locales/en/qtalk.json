@@ -370,7 +370,7 @@
     "confirmDelete": {
       "title": "Delete this message?",
       "singleBody": "This message will be hidden from everyone. The original stays on record but the chat shows only \"Message deleted\".",
-      "bulkBody_one": "{{count}} selected messages will be hidden from everyone. Attachments remain on record.",
+      "bulkBody_one": "{{count}} selected message will be hidden from everyone. Attachments remain on record.",
       "bulkBody_other": "{{count}} selected messages will be hidden from everyone. Attachments remain on record."
     },
     "help": "Help / Feedback",
@@ -753,7 +753,7 @@
     "takeIt": "Assign to me",
     "joinHint": "The owner is added to this conversation",
     "reopenHint": "Reopens when the customer writes again",
-    "openTasks": "{{count}} open task(s) from this conversation stay open",
+    "openTasks": "{{count}} open task(s) from this conversation · tasks stay open even after it's resolved",
     "stateAria": "Inquiry status",
     "assigneeAria": "Owner",
     "failed": "Couldn't save"
@@ -769,7 +769,7 @@
     "title": "Forward to which chat?",
     "search": "Search chats or customers",
     "send": "Forward to “{{room}}”",
-    "count": "{{n}} messages",
+    "count": "{{n}} message(s)",
     "partial": "Only {{m}} of {{n}} will be forwarded (cards and deleted messages are skipped)",
     "clientRoom": "Customers can see this chat",
     "done": "Forwarded",

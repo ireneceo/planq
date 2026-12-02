@@ -191,7 +191,7 @@
     "restoreClient": "Restore",
     "archiveError": {
       "failed": "Couldn't do that. Please try again shortly.",
-      "prospect_use_stage": "Prospects aren't archived — close them by moving the stage to \"Lost\".",
+      "prospect_use_stage": "Prospects aren't archived — close them by moving the stage to \"Closed, no deal\".",
       "owner_only": "Only the owner can archive clients."
     },
     "deleteClientProjects_one": "This client is linked to {{count}} project ({{names}}).",
@@ -394,7 +394,7 @@
       "webform": "Web form"
     },
     "whyHint": {
-      "promoted": "Sent here with [Send to Sales] from mail or chat",
+      "promoted": "Sent here with [Send to consults] from mail or chat",
       "replied_theirs": "You replied, so it's their turn in mail. It stays here until registered or removed",
       "replied_needs": "You've replied before and it's your turn again",
       "personal": "Came in automatically because it was sent from a personal address",
@@ -406,7 +406,7 @@
     "dismissNote": "Dismiss",
     "removeFromSales": "Remove from Sales",
     "demoteTitle": "Remove this chat from Sales?",
-    "demoteBody": "It only leaves the Sales list. The chat stays in Q talk and you can send it again with [Send to Sales].",
+    "demoteBody": "It only leaves the Sales list. The chat stays in Q talk and you can send it again with [Send to consults].",
     "relayUseManual": "Web-form inquiries can't be registered directly because the sender isn't a person. The message has been put into the inquiry box at the top of Q sales — check the name and contact, then add it.",
     "dirOut": "Sent",
     "dirIn": "Received",
@@ -499,7 +499,7 @@
   },
   "inquiryBox": {
     "title": "New inquiries",
-    "hint": "Sent through the inquiry form on your public page.",
+    "hint": "Sent through the inquiry form on your public page or customer link.",
     "status": {
       "new": "New",
       "held": "Held",

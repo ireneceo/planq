@@ -190,7 +190,7 @@ async function notifyInviterSeatFull(inviterUserId, businessId, entityType, enti
   await notify({
     userId: inviterUserId, businessId, eventKind: 'invite',
     title: (lang) => (lang === 'en'
-      ? 'An invited client tried to join, but the client limit is full'
+      ? 'An invited client tried to join, but the client limit has been reached'
       : '초대한 고객이 입장하려 했지만 고객 한도가 찼습니다'),
     body: accepter?.name || accepter?.email || '',
     link: '/sale?tab=clients', ctaLabel: (lang) => (lang === 'en' ? 'View clients' : '고객 보기'),

@@ -55,7 +55,7 @@
     "emptyAskCue": "Ask Cue",
     "help": {
       "body": "Items you need to act on.\n\n• Incoming task requests\n• Pending approvals\n• Payment / signature requests\n• Task candidates (assigned to you or unassigned)",
-      "cuePrefill": "Tell me how items appear in the Inbox page"
+      "cuePrefill": "Explain in detail how items are chosen for the Inbox page"
     },
     "tour": {
       "step1": {
@@ -247,7 +247,7 @@
       },
       "request_task": {
         "label": "Request work from a colleague",
-        "why": "Set a colleague as assignee and it lands in their “Needs attention” (accepting a request counts too)",
+        "why": "Set a colleague as assignee and it lands in their “Inbox” (accepting a request counts too)",
         "wikiQuery": "Confirmation (review) workflow"
       },
       "project_task": {

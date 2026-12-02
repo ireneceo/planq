@@ -257,7 +257,7 @@
     "cancel": "Cancel",
     "reason": "Reason (required)",
     "reasonPh": "e.g. I left right after the meeting but auto clock-out closed later",
-    "notice": "Applied immediately. The original record is kept as history and managers are notified.",
+    "notice": "Applied immediately. The original record is kept as history and an admin is notified.",
     "close": "Close",
     "sentPending": "Sent for approval. It applies once your admin approves; until then the original record counts.",
     "noticeApproval": "Applies once your admin approves. Until then the original record counts, and it stays in the history.",
@@ -334,7 +334,7 @@
   },
   "schedule": {
     "title": "Work schedule",
-    "desc": "With a fixed schedule, arrivals after the set time are marked late and leaving before it is marked early. Changes apply from the start date — past records keep their judgment.",
+    "desc": "With a fixed schedule, arrivals after the set time are marked late and leaving before it is marked early. Changes apply from the start date — past records keep their original late/early status.",
     "mode": {
       "flexShort": "Flexible",
       "flexDesc": "No fixed start time (no late check)",
@@ -358,7 +358,7 @@
     "upcoming": "From {{date}}",
     "cancelUpcoming": "Cancel scheduled change",
     "memberTitle": "Per-person schedule & check-in",
-    "memberHint": "Change only people who work differently (owner, staggered hours). For people who only help out, turn off \"Clock in/out\" — they leave check-in prompts, auto clock-in and late/no-show checks.",
+    "memberHint": "Change only people who work differently (owner, staggered hours). For people who only help out, turn off \"Clock in/out\" — they are excluded from check-in prompts, auto clock-in and late/no-show checks.",
     "member": {
       "inherit": "Follows workspace",
       "flex": "Not applied (flexible)",

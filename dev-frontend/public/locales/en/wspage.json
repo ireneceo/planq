@@ -98,7 +98,7 @@
     "media": "Video & photo companies working on PlanQ — send an inquiry or book a consultation.",
     "consulting": "Management consulting companies working on PlanQ — send an inquiry or book a consultation.",
     "accounting": "Tax & accounting companies working on PlanQ — send an inquiry or book a consultation.",
-    "legal": "Legal, labor & patents companies working on PlanQ — send an inquiry or book a consultation.",
+    "legal": "Legal, labor & patent firms working on PlanQ — send an inquiry or book a consultation.",
     "translation": "Translation companies working on PlanQ — send an inquiry or book a consultation.",
     "education": "Education & coaching companies working on PlanQ — send an inquiry or book a consultation.",
     "interior": "Architecture & interior companies working on PlanQ — send an inquiry or book a consultation.",
@@ -151,7 +151,7 @@
     "turnOnTitle": "Reopen public pages?",
     "turnOnBody": "Approved public pages become visible again.",
     "err": {
-      "plan_required": "Not eligible (free plan).",
+      "plan_required": "Can't approve — not eligible (free plan).",
       "invalid_state": "State already changed — please refresh.",
       "reason_required": "Please enter a reason."
     }

@@ -228,7 +228,7 @@
     "reply_needed": "Reply needed",
     "inbox": "Handled",
     "marketing": "Automated · Marketing",
-    "uncertain": "Review suggested",
+    "uncertain": "Worth a look",
     "spam": "Spam",
     "archived": "Archived",
     "assigned": "Assigned to me",
@@ -289,8 +289,8 @@
     "handledDone": "Done",
     "extractTasks": "Extract tasks",
     "extractTasksHint": "Pull action items out of this email as candidates",
-    "markReplyNeeded": "To needs-reply",
-    "markReplyNeededHint": "Flags this mail as needing a reply. You can handle it from the Needs reply tab.",
+    "markReplyNeeded": "Move to Reply needed",
+    "markReplyNeededHint": "Moves this mail to Reply needed. You can handle it from the Reply needed tab.",
     "more": "More",
     "assigneePrefix": "Owner",
     "assignAria": "Assign owner",
@@ -304,8 +304,8 @@
     "promotedToSale": "Sent to consults",
     "follow": "Follow",
     "following": "Following",
-    "newLabel": "+ New label",
-    "removeLabel": "Remove label",
+    "newLabel": "+ New tag",
+    "removeLabel": "Remove tag",
     "unassigned": "Unassigned",
     "markReview": "Move to Worth a look",
     "markReviewHint": "Moves this mail to Worth a look. Do it twice for the same sender and PlanQ will put that sender there automatically.",
@@ -355,11 +355,11 @@
     "from": "From",
     "addAlias": "Add send-as address",
     "useReceived": "Add {{addr}} as a sending address",
-    "dismissHint": "No reply required. It moves to Needs review.",
+    "dismissHint": "No reply required. It moves to Worth a look.",
     "aiInstructionRequired": "You already have a draft. Tell AI how to revise it in the AI request box above.",
     "aliasHelp": "The customer wrote to {{addr}}, so your reply goes out from that address too.",
     "aiEchoed": "The draft only repeated the email you received. Tell AI what you want to say in the AI request box above.",
-    "keepNeeded": "Keep in “Needs reply” after sending (holding reply)",
+    "keepNeeded": "Keep in “Reply needed” after sending (holding reply)",
     "aiWorking": "AI is drafting your reply…",
     "aiSlow": "AI is still writing. This can take a little longer — you can also just write it yourself.",
     "aiEmpty": "AI could not produce a draft this time. Try again, or tell it what you want in the AI request box above.",
@@ -399,12 +399,12 @@
     "project": "Project",
     "noClient": "None",
     "noProject": "None",
-    "customerTitle": "This customer",
+    "customerTitle": "This client",
     "loading": "Loading…",
     "openTimeline": "Open unified timeline",
     "openInSale": "Open in Q sales",
     "noActivity": "No activity on other channels yet.",
-    "linkClientHint": "Link a customer to see their chats, tasks, and invoices here.",
+    "linkClientHint": "Link a client to see their chats, tasks, and invoices here.",
     "channel": {
       "chat": "Chat",
       "email": "Mail",
@@ -496,7 +496,7 @@
       "always_reply": "Always needs reply",
       "marketing": "Marketing",
       "spam": "Spam",
-      "review": "Needs a look"
+      "review": "Worth a look"
     },
     "kind": {
       "address": "By sender",
@@ -513,7 +513,7 @@
     },
     "empty": {
       "title": "No rules learned yet",
-      "body": "Mark the same sender \"Replied\" twice and a rule is created automatically (not for clients, members or people you have emailed — for them it means you replied). You can also add one yourself."
+      "body": "Mark the same sender \"No reply needed\" twice and a rule is created automatically (not for clients, members or people you have emailed — for them it means you already replied). You can also add one yourself."
     },
     "applied": "Sorted by a rule",
     "appliedHint": "You can review and delete this rule in Settings → Mail accounts → Mail sorting rules",
@@ -533,7 +533,7 @@
     "preset": {
       "label": "Start from an example",
       "airbnb": "Alerts from a platform you operate (e.g. airbnb.com)",
-      "siteInquiry": "Contact-form notices from your site (keyword)",
+      "siteInquiry": "Contact-form notices from your site (keyword: inquiry)",
       "industry": "Industry news and useful info (by domain)",
       "siteInquiryPattern": "inquiry"
     },
@@ -594,7 +594,7 @@
     "enSaveFail": "Could not save. Please check your permissions."
   },
   "alias": {
-    "title": "Send-as addresses",
+    "title": "Sending addresses",
     "desc": "If this mailbox receives several domains, register the addresses so you can pick one when sending. Replies always go out from the address the mail arrived at; \"Default for new mail\" is the address preselected when you compose a new message.",
     "accountAddr": "This mailbox",
     "default": "Default for new mail",
@@ -658,7 +658,7 @@
     "desc": "The default rule for alerts when new mail arrives in this mailbox. Each person can change or turn it off per address in Settings > Notifications, where you also pick how to receive them (in-app, mobile, email).",
     "replyOnly": "Reply needed only",
     "replyOnlyDesc": "Only mail where someone is waiting for your reply",
-    "recommended": "Reply needed + review",
+    "recommended": "Reply needed + Worth a look",
     "recommendedDesc": "Also mail worth a quick look (default)",
     "all": "Everything",
     "allDesc": "Includes ads and automated mail",
@@ -809,7 +809,7 @@
     "offDesc": "Nothing is extracted automatically. You can still open a mail and press [Extract tasks] any time.",
     "replyNeeded": "Reply needed only",
     "replyNeededDesc": "Only mail classified as needing a reply. The quietest option.",
-    "recommended": "Include review-suggested",
+    "recommended": "Include Worth a look",
     "recommendedDesc": "Adds mail that needs a closer look, on top of reply-needed."
   },
   "sendError": {
@@ -870,7 +870,7 @@
   "inquiryBadge": "Inquiry",
   "inquiryBadgeHint": "This email appears in the Q sales consult list",
   "inquiryBadgeCandidate": "Possible lead",
-  "inquiryBadgeCandidateHint": "Matches the auto rule, but Sales intake is manual. Use [Send to Sales].",
+  "inquiryBadgeCandidateHint": "Matches the auto rule, but consult intake is set to manual, so it wasn't added to consults. Use [Send to consults].",
   "filter": {
     "inquiryOnly": "Possible leads only",
     "clear": "Clear"
@@ -938,7 +938,7 @@
     },
     "inbound_action": {
       "title": "A new order, inquiry or reply has arrived",
-      "desc": "Even when sent automatically, notices like “New order”, “New inquiry”, “Your inquiry has been answered” or “New ticket” go to Reply needed. Subject only. Delivery notices for things we bought, PlanQ's own notices and (광고) ads are excluded."
+      "desc": "Even when sent automatically, notices like “New order”, “New inquiry”, “Your inquiry has been answered” or “New ticket” go to Reply needed. Subject only. Delivery notices for things we bought, PlanQ's own notices and ads labelled (광고) — the legal Korean ad prefix — are excluded."
     },
     "direct_request": {
       "title": "A stranger asks us something directly",
@@ -981,7 +981,7 @@
       "desc": "Mail from a person that did not meet any Reply needed rule (including notices from role addresses). This is where such mail lands, so it can't be turned off."
     },
     "ad_prefix": {
-      "title": "(광고) ad label",
+      "title": "(광고) ad label (Korean)",
       "desc": "Mail whose subject starts with the legal Korean ad label (광고)."
     },
     "bulk_headers": {
@@ -1016,7 +1016,7 @@
       "title": "PlanQ learns from what you click",
       "body": "Mark the same sender “No reply needed” {{d}} times and it is treated as not needing replies; move it to Reply needed {{n}} times and it always goes there; move it to Worth a look {{n}} times and it goes there. Every learned rule is listed under Mail sorting rules below and can be deleted at any time — deleting it restores the previous sorting."
     },
-    "ownerOnly": "Only the workspace owner or admins can turn criteria on or off. Anyone can add or delete learned rules below.",
+    "ownerOnly": "Only the workspace owner or admins can turn criteria on or off. You can add or delete learned rules below.",
     "loadFailed": "Couldn't load the sorting criteria.",
     "saveFailed": "Couldn't save. Please try again shortly.",
     "previewFailed": "Couldn't count how many mails would move. Please try again shortly.",
@@ -1111,7 +1111,7 @@
   },
   "responsible": {
     "title": "Person in charge of this address",
-    "desc": "When set, reply-needed mail to this address appears only in that person's To-do. Everyone can still read the mailbox. (A per-mail \"Reply owner\" takes priority.)",
+    "desc": "When set, reply-needed mail to this address appears only in that person's Inbox. Everyone can still read the mailbox. (A per-mail \"Reply owner\" takes priority.)",
     "none": "Not set — shown to everyone",
     "chip": "In charge: {{name}}"
   },

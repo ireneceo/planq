@@ -92,7 +92,7 @@
     "taxEmail": "Tax invoice email",
     "crPhone": "Mobile (cash receipt)",
     "contactEmail": "Email",
-    "helper": "Auto-fills tax invoice / cash receipt details when issuing invoices. Also saved here when the customer enters it on the invoice."
+    "helper": "Auto-fills tax invoice / cash receipt details when issuing invoices. Also saved here when the client enters it on the invoice."
   },
   "projectStatus": {
     "active": "Active",
@@ -220,13 +220,13 @@
     "errAction": "Could not complete this. Please try again shortly."
   },
   "timeline": {
-    "title": "Customer Timeline",
+    "title": "Client Timeline",
     "titleNamed": "{{name}} · Timeline",
     "back": "Clients",
     "loading": "Loading…",
     "error": "Couldn't load the timeline. Please try again shortly.",
     "empty": "No activity yet",
-    "emptyDesc": "Chats, emails, tasks, and invoices with this customer will appear here in order.",
+    "emptyDesc": "Chats, emails, tasks, and invoices with this client will appear here in order.",
     "received": "Received",
     "sent": "Sent",
     "filter": {

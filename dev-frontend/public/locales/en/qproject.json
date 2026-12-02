@@ -78,7 +78,7 @@
     "pause": "Pause",
     "close": "Close project",
     "closeConfirmTitle": "Close this project?",
-    "closeConfirmBody": "\"{{name}}\" will be closed. Data is preserved and can be re-shown via the filter.",
+    "closeConfirmBody": "\"{{name}}\" will be closed. Its data is preserved and you can still see it using the filter.",
     "closeAction": "Close",
     "members": "Members",
     "clients": "Clients",
@@ -379,7 +379,7 @@
   },
   "convs": {
     "empty": "None",
-    "channelCustomer": "Customer",
+    "channelCustomer": "Client",
     "channelInternal": "Internal",
     "channelGroup": "Group",
     "archive": "Delete chat room",
@@ -696,7 +696,7 @@
       "purgeFailed": "Could not delete the file.",
       "quotaFull": "Storage is full, so this file cannot be restored. Please free up space first.",
       "bytesGone": "This file's contents are already gone and cannot be restored.",
-      "viaGdrive": "Deleted in Google Drive",
+      "viaGdrive": "{{who}} (deleted in Google Drive)",
       "viaGdriveEdit": "Version before the Google Drive edit"
     },
     "loadError": {
@@ -902,7 +902,7 @@
     "editInDetails": "Edit in details",
     "overviewEmpty": {
       "cta": "Fill in from details",
-      "desc": "Fill in the background, goals, success metrics and key initiatives and this becomes an at-a-glance project dashboard.",
+      "desc": "Fill in the background, goals, success metrics and workstreams and this becomes an at-a-glance project dashboard.",
       "title": "The project overview is empty"
     }
   },
@@ -1020,7 +1020,7 @@
     "pickClientBoth": "To share with every client, make one link per client — they won't see each other's chats. Don't give it to someone who isn't a client (they'd see that client's chat).",
     "overviewThin": "Description and dates are empty, so the link overview looks thin — fill them in on the Details tab.",
     "filesNote": "On the link, images and PDFs can be viewed only · downloads are for externally shared (L4) files.",
-    "historyNote": "Only key updates with “Visible to client” turned on in History appear on the link."
+    "historyNote": "Only key events with “Visible to client” turned on in the History tab appear on the link."
   },
   "duplicate": {
     "failed": "Could not duplicate. Please try again shortly."

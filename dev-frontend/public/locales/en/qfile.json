@@ -7,8 +7,8 @@
   "drive": {
     "connectCta": "Connect in My integrations",
     "empty": "No files brought in yet",
-    "loadFailed": "Connect Google Drive to see the files PlanQ saved to your Drive here.",
-    "loading": "Couldn't load",
+    "loadFailed": "Couldn't load",
+    "loading": "Loading…",
     "notConnected": "Connect My Drive to see the Drive files you've brought into PlanQ here.",
     "searchPlaceholder": "Search brought-in files (Enter)"
   },

@@ -112,7 +112,7 @@
     "assignee": "Assignee",
     "reviewer": "Reviewer",
     "requester": "Requester",
-    "observer": "Watcher"
+    "observer": "CC"
   },
   "columnGroup": {
     "requestReceived": "Request received",
@@ -138,7 +138,7 @@
   },
   "scope": {
     "mine": "My tasks",
-    "workspace": "All workspace"
+    "workspace": "All tasks"
   },
   "view": {
     "list": "List view",
@@ -146,7 +146,7 @@
   },
   "tab": {
     "week": "This Week",
-    "all": "All Tasks",
+    "all": "All My Tasks",
     "requested": "Requested",
     "weeklyReview": "Weekly Review",
     "weeklyReviewMine": "My Work Report",
@@ -254,8 +254,10 @@
     "presetLabel": "Repeats",
     "presetDaily": "Daily",
     "presetWeekly": "Weekly on {{day}}",
-    "presetMonthly": "Monthly on the {{day}}",
-    "presetYearly": "Annually on {{month}} {{day}}",
+    "presetMonthly": "Monthly on day {{day}}",
+    "presetYearly": "Annually on {{month}}/{{day}}",
+    "presetMonthlyPlain": "Monthly",
+    "presetYearlyPlain": "Yearly",
     "presetCustom": "Custom...",
     "instance": "Auto-generated instance from a recurring task",
     "endLabel": "Ends",
@@ -302,8 +304,8 @@
     "presetMonthlyNth": "Nth weekday of month",
     "nthLabel": "Which weekday",
     "nthLast": "Last",
-    "nthN": "{{n}}th",
-    "monthlyNth": "{{n}}th {{day}} of every month",
+    "nthN": "#{{n}}",
+    "monthlyNth": "#{{n}} {{day}} of every month",
     "monthlyLastNamed": "Last {{day}} of every month",
     "weeklyMulti": "Weekly on {{days}}",
     "advancedBadge": "Custom rule",
@@ -443,7 +445,7 @@
       "moveDown": "Move down",
       "menu": "Group menu",
       "delete": "Delete group",
-      "deleteHint": "Tasks in this group move to unassigned",
+      "deleteHint": "Tasks in this group become ungrouped",
       "collapse": "Collapse",
       "expand": "Expand",
       "empty": "No tasks in this group — add below or drag one in",
@@ -577,7 +579,7 @@
     "description": "Description",
     "descriptionSelf": "My work notes",
     "descriptionRequest": "Request content",
-    "descPlaceholder": "Brief description (1-2 lines)",
+    "descPlaceholder": "Enter a description...",
     "body": "Deliverable",
     "bodyPlaceholder": "Write the deliverable. Paste/drag images.",
     "dailyLog": "Daily Log",
@@ -669,7 +671,7 @@
     "chip": {
       "fromLabel": "Requested by {{name}}",
       "fromLabelAnon": "Received request",
-      "toLabel": "Requested to {{name}}",
+      "toLabel": "Request sent to {{name}}",
       "toLabelAnon": "Sent request",
       "assigneePrefix": "Assignee",
       "creatorPrefix": "Author",
@@ -721,9 +723,9 @@
         "due_change": "changed schedule",
         "title_change": "renamed task",
         "project_change": "moved project",
-        "requester_change": "Requester changed",
-        "watcher_add": "CC added",
-        "watcher_remove": "CC removed"
+        "requester_change": "changed requester",
+        "watcher_add": "added CC",
+        "watcher_remove": "removed CC"
       }
     },
     "revert": {
@@ -793,15 +795,15 @@
       "openReport": "Open report",
       "editReport": "Update report",
       "writeReport": "Write report",
-      "saved": "Report saved. You can find it in My reports.",
+      "saved": "Report saved. You can find it in My Work Report.",
       "saveError": "Save failed. Please try again shortly."
     },
     "tab": {
       "empty": "No saved reviews yet",
-      "emptyHint": "Use \"Wrap Up Week\" button or enable auto-save to build your history.",
+      "emptyHint": "Use \"Wrap Up Week\" on Friday or Sunday, or let auto-finalize save it, to build your history.",
       "autoBadge": "Auto",
       "manualBadge": "Manual",
-      "weekLabel": "Week {{w}} of {{n}}",
+      "weekLabel": "{{n}}/W{{w}}",
       "weekly": "Weekly report",
       "monthly": "Monthly report"
     },
