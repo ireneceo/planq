@@ -74,7 +74,7 @@ async function findAccountForMutation(req, { allowRemediation = true } = {}) {
 }
 
 // IMAP 자격 검증·비밀번호 정규화 — services/email_credentials.js (라우트 슬림화)
-const { normalizeImapPassword, verifyImapCredentials, verifySmtpCredentials, verifyImapAllowingPop3 } = require('../services/email_credentials');
+const { normalizeImapPassword, verifyImapCredentials, verifySmtpCredentials, verifyImapAllowingPop3, findImapHost } = require('../services/email_credentials');
 const { deriveSmtpHost } = require('../services/emailSend');
 
 // 응답 시 비밀번호 hash 제외 (frontend 노출 X)
@@ -164,15 +164,14 @@ router.post('/:businessId/email-accounts', authenticateToken, checkBusinessAcces
     if (dup) return errorResponse(res, 'duplicate_email', 409);
     // ★ 목적지 검사 먼저 — 사용자가 적은 호스트로 그냥 붙으면 서버가 **내부망 포트 스캐너**가 된다
     //   (예외 메시지가 그대로 응답에 실려 오라클이 된다). utils/netGuard 단일 지점.
-    const hostOk = await assertOutboundHostAllowed(b.imap_host, Number(b.imap_port) || 993);
-    if (!hostOk.ok) return res.status(400).json({ success: false, message: hostOk.code });
+    //   받기 서버 검사는 verifyImapAllowingPop3 가 실제로 붙을 호스트로 한다(이름이 없으면 mail.<도메인>·MX 를 찾는다)
     if (b.smtp_host) {
       const sOk = await assertOutboundHostAllowed(b.smtp_host, Number(b.smtp_port) || 587);
       if (!sOk.ok) return res.status(400).json({ success: false, message: sOk.code });
     }
     // 저장 전 실연결 검증(실패 = 등록 거부 + 원인별 코드) · POP3 포트(995·110)면 같은 서버 IMAP 993 으로 바꿔 검사·저장
     const { ep, verify } = await verifyImapAllowingPop3({
-      host: b.imap_host, port: Number(b.imap_port) || 993, tls: b.imap_tls !== false,
+      host: b.imap_host, port: Number(b.imap_port) || 993, tls: b.imap_tls !== false, email,
       username: b.imap_username, password: imapPassword, folder: b.imap_folder || 'INBOX',
     });
     Object.assign(b, { imap_host: ep.host, imap_port: ep.port, imap_tls: ep.tls });
@@ -260,7 +259,7 @@ router.put('/:businessId/email-accounts/:id', authenticateToken, checkBusinessAc
     // ★ 수정 경로도 같은 검사. 옛 코드는 imap 만 보고 **smtp_host 는 검증이 아예 없었다** —
     //   저장된 뒤 발송 때마다 그 호스트로 붙고, OAuth 계정은 살아 있는 access token 을 함께 보낸다.
     if (b.imap_host !== undefined || b.imap_port !== undefined) {
-      const r = await assertOutboundHostAllowed(b.imap_host ?? acc.imap_host, Number(b.imap_port ?? acc.imap_port) || 993);
+      const r = await assertOutboundHostAllowed(await findImapHost(b.imap_host ?? acc.imap_host, acc.email), Number(b.imap_port ?? acc.imap_port) || 993);
       if (!r.ok) return res.status(400).json({ success: false, message: r.code });
     }
     if ((b.smtp_host !== undefined && b.smtp_host) || (b.smtp_port !== undefined && b.smtp_port)) {
@@ -302,12 +301,12 @@ router.put('/:businessId/email-accounts/:id', authenticateToken, checkBusinessAc
       const { ep, verify } = await verifyImapAllowingPop3({   // POP3 포트면 IMAP 993 으로 바꿔 검사·저장
         host: b.imap_host !== undefined ? b.imap_host : acc.imap_host,
         port: Number(b.imap_port !== undefined ? b.imap_port : acc.imap_port) || 993,
-        tls: b.imap_tls !== undefined ? !!b.imap_tls : acc.imap_tls,
+        tls: b.imap_tls !== undefined ? !!b.imap_tls : acc.imap_tls, email: acc.email,
         username: b.imap_username !== undefined ? b.imap_username : acc.imap_username,
         password,
         folder: b.imap_folder !== undefined ? (b.imap_folder || 'INBOX') : acc.imap_folder,
       });
-      if (ep.switchedFromPop3) Object.assign(patch, { imap_host: ep.host, imap_port: ep.port, imap_tls: true });
+      Object.assign(patch, { imap_host: ep.host, imap_port: ep.port }, ep.switchedFromPop3 ? { imap_tls: true } : {});   // 찾은 서버·바꾼 포트로 저장
       if (!verify.ok) return res.status(400).json({ success: false, message: verify.code });
       // 검증 통과 → 실패 이력 리셋 · 성공한 연결 길을 다시 적는다(서버를 바꿨으면 길도 바뀔 수 있다)
       patch.last_sync_error = null;

@@ -36,18 +36,36 @@ async function relayAddresses(host, port, tls, authType) {
 //   POP3 포트가 들어오면 **같은 서버의 IMAP 993 으로 바꿔** 검사하고, 되면 993 으로 저장한다.
 //   호스트가 pop./pop3. 로 시작하면 imap. 이름이 있을 때 그쪽을 쓴다.
 const POP3_PORTS = new Set([995, 110]);
-async function imapEndpointFromPop3({ host, port, tls }) {
+// ★ 2026-12-02 — 받기 서버를 몰라도 붙는다. 화면은 직접 입력 도메인에 «imap.<도메인>» 을 넣는데
+//   gmate.co.kr 처럼 그런 이름이 없는 회사가 많다(실제 서버는 mail.gmate.co.kr = 그 도메인의 메일 서버(MX)).
+//   적은 이름이 DNS 에 없으면 imap.<d> → mail.<d> → 메일 서버(MX, 큰 회사 MX 는 그 회사 IMAP 주소로) → <d> 순으로
+//   **이름이 있는 첫 곳**을 쓴다. 연결 검사는 그다음 한 번 — 후보마다 붙어 보지 않는다(10초씩 쌓인다).
+const MX_TO_IMAP = [[/(^|\.)google(mail)?\.com$/i, 'imap.gmail.com'], [/(^|\.)(outlook|office365)\.com$/i, 'outlook.office365.com'],
+  [/(^|\.)naver\.com$/i, 'imap.naver.com'], [/(^|\.)daum\.net$/i, 'imap.daum.net'], [/(^|\.)worksmobile\.com$/i, 'imap.worksmobile.com']];
+async function resolvable(h) {
+  try { const r = await require('dns').promises.lookup(h); return !!(r && r.address); } catch { return false; }
+}
+async function findImapHost(host, email) {
+  const h = String(host || '').trim().toLowerCase();
+  if (h && await resolvable(h)) return h;
+  const d = String(email || '').split('@')[1] || h.replace(/^(imap|pop3?|mail)\./, '');
+  if (!d || !d.includes('.')) return h;
+  const cands = [`imap.${d}`, `mail.${d}`];
+  try {
+    const mx = (await require('dns').promises.resolveMx(d)).sort((a, b) => a.priority - b.priority).map((m) => m.exchange.toLowerCase());
+    for (const m of mx) { const hit = MX_TO_IMAP.find(([re]) => re.test(m)); cands.push(hit ? hit[1] : m); }
+  } catch { /* MX 없음 */ }
+  cands.push(d);
+  for (const c of cands) if (c !== h && await resolvable(c)) return c;
+  return h;
+}
+// POP3 포트가 들어오면 같은 서버의 IMAP 993 으로 바꾼다(위 머리말). 호스트가 pop./pop3. 로 시작하면 imap. 이름이 있을 때 그쪽.
+async function imapEndpointFromPop3({ host, port, tls, email }) {
   const p = Number(port) || 993;
-  if (!POP3_PORTS.has(p)) return { host, port: p, tls, switchedFromPop3: false };
-  let h = String(host || '').trim();
+  let h = await findImapHost(host, email);
+  if (!POP3_PORTS.has(p)) return { host: h, port: p, tls, switchedFromPop3: false };
   const m = h.match(/^pop3?\.(.+)$/i);
-  if (m) {
-    const alt = `imap.${m[1]}`;
-    try {
-      const r = await require('dns').promises.lookup(alt);
-      if (r && r.address) h = alt;
-    } catch { /* imap. 이름이 없으면 같은 서버 그대로 */ }
-  }
+  if (m && await resolvable(`imap.${m[1]}`)) h = `imap.${m[1]}`;
   return { host: h, port: 993, tls: true, switchedFromPop3: true };
 }
 
@@ -56,12 +74,12 @@ async function imapEndpointFromPop3({ host, port, tls }) {
 //   비밀번호가 맞다면 그 메일함에 IMAP 이 꺼져 있을 가능성이 크다. 응답 없음(해외 차단)은 그 안내(허용 요청서)를 그대로 둔다.
 async function verifyImapAllowingPop3(args) {
   const ep = await imapEndpointFromPop3(args);
-  if (ep.switchedFromPop3) {
-    const { assertOutboundHostAllowed } = require('../utils/netGuard');
-    const g = await assertOutboundHostAllowed(ep.host, ep.port);
-    if (!g.ok) return { ep, verify: { ok: false, code: g.code } };
-  }
-  const verify = await verifyImapCredentials({ ...args, host: ep.host, port: ep.port, tls: ep.tls });
+  // 목적지 검사(내부망 차단)는 실제로 붙을 호스트·포트로 — 라우트가 따로 하지 않는다
+  const { assertOutboundHostAllowed } = require('../utils/netGuard');
+  const g = await assertOutboundHostAllowed(ep.host, ep.port);
+  if (!g.ok) return { ep, verify: { ok: false, code: g.code } };
+  const { email: _e, ...rest } = args;
+  const verify = await verifyImapCredentials({ ...rest, host: ep.host, port: ep.port, tls: ep.tls });
   if (!verify.ok && ep.switchedFromPop3) {
     if (verify.code === 'imap_auth_failed') verify.code = 'imap_pop3_auth_failed';
     else if (verify.code === 'imap_connect_failed') verify.code = 'imap_pop3_no_imap';
@@ -170,6 +188,7 @@ module.exports = {
   APP_PASSWORD_HOSTS,
   POP3_PORTS,
   imapEndpointFromPop3,
+  findImapHost,
   verifyImapAllowingPop3,
   normalizeImapPassword,
   verifyImapCredentials,

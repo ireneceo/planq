@@ -69,7 +69,9 @@
 - Irene «pop 설정으로 연결하는 거라는데 imap만 되어서 안되는 거 아니야?» → 맞다. PlanQ 받기 = IMAP 만. 995(POP3)에 IMAP 으로 말을 걸어 10초 뒤 imap_connect_failed(12-01 운영 재현과 같음).
 - 고침: services/email_credentials `imapEndpointFromPop3` — 받기 포트 995·110 이면 같은 서버(pop./pop3. 이면 imap. 이름이 있을 때 그쪽) IMAP 993 TLS 로 검사·저장(등록·수정). 그래도 안 되면 `imap_pop3_no_imap`(IMAP 켜 달라고 요청) · 로그인 거절 `imap_pop3_auth_failed`. 보내기 587 무응답(직접 길)이면 465 재시도 → 되면 465 저장. 화면: 포트 995·110 입력 시 노란 안내 한 줄.
 - 실측: 수정 전 길 pop.gmail.com:995 = imap_connect_failed 10.1s(증상 재현) → 수정 후 POST = imap.gmail.com 993 로 바뀌어 gmail_auth_invalid 0.1s · outlook 995 → imap_pop3_no_imap(실제 «Logging in is disabled») · PUT 995 실패 시 저장값 그대로 · SMTP 흉내 3경우(465 성공 port 465 / 둘 다 무응답 / 465 인증 실패).
-- 운영 반영: 다음 배포 때. 그 뒤 gmate 계정은 받기 포트 995 그대로 넣어도 993 으로 붙는다 — gmate 가 그 메일함 IMAP 을 막았으면 «IMAP 켜 달라» 안내가 뜬다(그때 gmate 에 요청).
+- 2차(같은 날, Irene 스크린샷 «mail.gmate.co.kr 인데 일반인이 어떻게 해?»): 화면이 직접 입력 도메인에 imap.<도메인> 을 넣는데 imap.gmate.co.kr 은 DNS 에 없다 → `findImapHost` — 이름이 없으면 imap.<d> → mail.<d> → MX(구글·MS·네이버·다음·웍스 MX 는 그 IMAP 주소) → <d> 중 이름 있는 첫 곳. 목적지 검사(netGuard)는 찾은 호스트로(verifyImapAllowingPop3 안). 실측: imap.gmate.co.kr → mail.gmate.co.kr · anthropic.com(MX 구글) → imap.gmail.com 로 POST 0.15s 로그인 단계 · 없는 도메인 host_unresolved · 127.0.0.1 host_not_allowed(POST·PUT). gmate 에는 시험 접속 안 함(개발 IP 차단 이력).
+- 스크린샷의 172.22.1.250:143 · 172.22.1.253:588 은 gmate 웹메일 내부 주소(밖에서 못 씀) — 바깥 앱은 mail.gmate.co.kr 993(SSL)·465(SSL).
+- 운영 반영: 다음 배포 때. 그 뒤 gmate 계정은 이메일·비밀번호만 넣어도(서버·포트 몰라도) 받기 서버·포트 995 그대로 넣어도 993 으로 붙는다 — gmate 가 그 메일함 IMAP 을 막았으면 «IMAP 켜 달라» 안내가 뜬다(그때 gmate 에 요청).
 
 ### ⏸ 답 기다림 (이전) — gmate 계정 993·465 로 다시 등록해 보기 (방 a0a49cdb · 2026-12-01 · [Opus])
 - 사실: 19:11~19:14 KST Irene 4회 시도 = 운영 → gmate 직접(중계 안 탐 — 운영 IP 87.106.78.146 에서 993/995/143/465 열림이라 설계대로 직접) · 각 400·49B·10.5~10.8s = imap_connect_failed. 운영 코드로 포트 995 재현 시 정확히 같음(imap_connect_failed 10.556s 49B, 로그인 미전송). 요청 본문은 기록되지 않아 995 입력은 «재현 일치» 까지만 확인.
