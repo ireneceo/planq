@@ -74,7 +74,7 @@ async function findAccountForMutation(req, { allowRemediation = true } = {}) {
 }
 
 // IMAP 자격 검증·비밀번호 정규화 — services/email_credentials.js (라우트 슬림화)
-const { normalizeImapPassword, verifyImapCredentials, verifySmtpCredentials } = require('../services/email_credentials');
+const { normalizeImapPassword, verifyImapCredentials, verifySmtpCredentials, verifyImapAllowingPop3 } = require('../services/email_credentials');
 const { deriveSmtpHost } = require('../services/emailSend');
 
 // 응답 시 비밀번호 hash 제외 (frontend 노출 X)
@@ -170,11 +170,12 @@ router.post('/:businessId/email-accounts', authenticateToken, checkBusinessAcces
       const sOk = await assertOutboundHostAllowed(b.smtp_host, Number(b.smtp_port) || 587);
       if (!sOk.ok) return res.status(400).json({ success: false, message: sOk.code });
     }
-    // 저장 전 실연결 검증 — 실패 시 등록 자체를 거부 + 원인별 안내 코드
-    const verify = await verifyImapCredentials({
+    // 저장 전 실연결 검증(실패 = 등록 거부 + 원인별 코드) · POP3 포트(995·110)면 같은 서버 IMAP 993 으로 바꿔 검사·저장
+    const { ep, verify } = await verifyImapAllowingPop3({
       host: b.imap_host, port: Number(b.imap_port) || 993, tls: b.imap_tls !== false,
       username: b.imap_username, password: imapPassword, folder: b.imap_folder || 'INBOX',
     });
+    Object.assign(b, { imap_host: ep.host, imap_port: ep.port, imap_tls: ep.tls });
     //   ★ `detail`(연결 에러 원문)은 돌려주지 않는다 — ECONNREFUSED/timeout/TLS 실패의 차이가
     //     그대로 **내부망 포트 오라클**이 된다(보안감사 H-5). 사용자에겐 code 로 충분하다.
     if (!verify.ok) return res.status(400).json({ success: false, message: verify.code });
@@ -203,7 +204,7 @@ router.post('/:businessId/email-accounts', authenticateToken, checkBusinessAcces
       imap_tls: b.imap_tls !== false,
       imap_folder: b.imap_folder || 'INBOX',
       smtp_host: b.smtp_host || null,
-      smtp_port: Number(b.smtp_port) || (b.smtp_host ? 587 : null),
+      smtp_port: smtpVerify.port || Number(b.smtp_port) || (b.smtp_host ? 587 : null),   // 587 무응답 → 465 로 된 경우 465
       smtp_username: b.smtp_username || null,
       smtp_password_encrypted: smtpPassword ? encrypt(smtpPassword) : null,
       smtp_tls: b.smtp_tls !== false,
@@ -298,7 +299,7 @@ router.put('/:businessId/email-accounts/:id', authenticateToken, checkBusinessAc
     const imapTouched = ['imap_host', 'imap_port', 'imap_username', 'imap_password'].some((k) => b[k] !== undefined && b[k]);
     if (imapTouched) {
       const password = (b.imap_password && normalizeImapPassword(b.imap_host || acc.imap_host, b.imap_password)) || decrypt(acc.imap_password_encrypted);
-      const verify = await verifyImapCredentials({
+      const { ep, verify } = await verifyImapAllowingPop3({   // POP3 포트면 IMAP 993 으로 바꿔 검사·저장
         host: b.imap_host !== undefined ? b.imap_host : acc.imap_host,
         port: Number(b.imap_port !== undefined ? b.imap_port : acc.imap_port) || 993,
         tls: b.imap_tls !== undefined ? !!b.imap_tls : acc.imap_tls,
@@ -306,6 +307,7 @@ router.put('/:businessId/email-accounts/:id', authenticateToken, checkBusinessAc
         password,
         folder: b.imap_folder !== undefined ? (b.imap_folder || 'INBOX') : acc.imap_folder,
       });
+      if (ep.switchedFromPop3) Object.assign(patch, { imap_host: ep.host, imap_port: ep.port, imap_tls: true });
       if (!verify.ok) return res.status(400).json({ success: false, message: verify.code });
       // 검증 통과 → 실패 이력 리셋 · 성공한 연결 길을 다시 적는다(서버를 바꿨으면 길도 바뀔 수 있다)
       patch.last_sync_error = null;
@@ -333,6 +335,7 @@ router.put('/:businessId/email-accounts/:id', authenticateToken, checkBusinessAc
         preferRoute: patch.connect_route || acc.connect_route || null,
       });
       if (!sv.ok) return res.status(400).json({ success: false, message: sv.code });
+      if (sv.port) patch.smtp_port = sv.port;   // 587 무응답 → 465 로 된 경우
     }
     const prevOwner = acc.owner_user_id;
     const prevResponsible = acc.responsible_user_id ?? null;

@@ -66,7 +66,7 @@ const needsAdvanced = (f: FormNoSecret): boolean => {
   return false;
 };
 // 직접 입력 계정에서 이 거절은 접힌 아이디·포트가 원인일 수 있다 → 펼쳐 보여 준다
-const CUSTOM_OPEN_CODES = ['imap_auth_failed', 'imap_connect_failed', 'imap_unreachable'];
+const CUSTOM_OPEN_CODES = ['imap_auth_failed', 'imap_connect_failed', 'imap_unreachable', 'imap_pop3_no_imap', 'imap_pop3_auth_failed'];
 
 interface FormProps {
   initial: EmailAccountRow | null;
@@ -441,6 +441,9 @@ const MailAccountEditForm: React.FC<FormProps> = ({ initial, businessId, scope, 
                   />
                 </Field>
               </Grid2>
+              {(Number(form.imap_port) === 995 || Number(form.imap_port) === 110) && (
+                <PortHint data-testid="mail-account-pop3-hint">{t('settings.portPop3Hint') as string}</PortHint>
+              )}
               <Field>
                 <Label>{t('settings.fieldUsername', '로그인 아이디') as string} <Required>*</Required></Label>
                 <Input
@@ -542,6 +545,7 @@ const Field = styled.div`display: flex; flex-direction: column; gap: 5px;`;
 const Label = styled.label`font-size: 0.75rem; font-weight: 600; color: #475569; display: flex; align-items: center; gap: 4px;`;
 const FieldHint = styled.span`font-size: 0.6875rem; font-weight: 500; color: #94A3B8; line-height: 1.5;`;
 const Required = styled.span`color: #EF4444;`;
+const PortHint = styled.div`font-size: 0.75rem; font-weight: 500; color: #B45309; background: #FFFBEB; border: 1px solid #FDE68A; border-radius: 8px; padding: 8px 10px; line-height: 1.5;`;
 const PasswordHint = styled.span`font-size: 0.6875rem; color: #94A3B8; font-weight: 500; margin-left: 4px;`;
 const Optional = styled.span`font-size: 0.6875rem; color: #94A3B8; font-weight: 500; margin-left: 4px;`;
 const Input = styled.input<{ $invalid?: boolean }>`

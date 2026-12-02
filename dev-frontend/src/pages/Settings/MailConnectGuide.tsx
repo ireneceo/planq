@@ -95,6 +95,9 @@ export const IMAP_ERROR_GUIDE: Record<string, { key: string; def: string; preset
   imap_host_not_found: { key: 'settings.err.hostNotFound', def: '', field: 'imap_host' },
   imap_connect_failed: { key: 'settings.err.connectFailed', def: '', field: 'imap_host' },
   imap_unreachable: { key: 'settings.err.unreachable', def: '', field: 'imap_host' },
+  // POP3 포트(995·110)를 넣었을 때 — 서버가 같은 서버 IMAP 993 으로 바꿔 시도한 뒤의 실패 (2026-12-02)
+  imap_pop3_no_imap: { key: 'settings.err.pop3NoImap', def: '', field: 'imap_host' },
+  imap_pop3_auth_failed: { key: 'settings.err.pop3AuthFailed', def: '', field: 'imap_password' },
   // 목적지 검사(utils/netGuard) — 받기·보내기 서버 둘 다 이 코드를 쓴다. 받기 칸으로 보낸다.
   invalid_host: { key: 'settings.err.hostNotFound', def: '', field: 'imap_host' },
   host_unresolved: { key: 'settings.err.hostNotFound', def: '', field: 'imap_host' },

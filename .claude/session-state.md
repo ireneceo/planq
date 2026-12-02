@@ -65,7 +65,13 @@
 - 답이 오면: 고른 묶음을 Fable decision(판정 조건 변경) 1회 → 구현 → 검증. 운영 배포 전 읽기 점검: 운영 kb_documents 에 source_type='file' ∧ auto_indexed 없음 ∧ categories ["file"] 행 0 인지(Fable 비차단 ①).
 - 운영 반영: 다음 배포 때 (스키마·.env 변경 없음 · dev MCP 프로세스는 배포 때 재시작돼 AI 도구 변경 반영)
 
-### ⏸ 답 기다림 — gmate 계정 993·465 로 다시 등록해 보기 (방 a0a49cdb · 2026-12-01 · [Opus])
+### ✅ 메일 받기 POP3 포트 → IMAP 993 자동 전환 · 보내기 587 무응답 → 465 (방 683c7d5d · 2026-12-02 · [Opus] · Fable 안 씀 — 검사 포트 바꾸기·안내 문구, 권한·발송 규칙 불변 · Fable 미검증(자체 검증))
+- Irene «pop 설정으로 연결하는 거라는데 imap만 되어서 안되는 거 아니야?» → 맞다. PlanQ 받기 = IMAP 만. 995(POP3)에 IMAP 으로 말을 걸어 10초 뒤 imap_connect_failed(12-01 운영 재현과 같음).
+- 고침: services/email_credentials `imapEndpointFromPop3` — 받기 포트 995·110 이면 같은 서버(pop./pop3. 이면 imap. 이름이 있을 때 그쪽) IMAP 993 TLS 로 검사·저장(등록·수정). 그래도 안 되면 `imap_pop3_no_imap`(IMAP 켜 달라고 요청) · 로그인 거절 `imap_pop3_auth_failed`. 보내기 587 무응답(직접 길)이면 465 재시도 → 되면 465 저장. 화면: 포트 995·110 입력 시 노란 안내 한 줄.
+- 실측: 수정 전 길 pop.gmail.com:995 = imap_connect_failed 10.1s(증상 재현) → 수정 후 POST = imap.gmail.com 993 로 바뀌어 gmail_auth_invalid 0.1s · outlook 995 → imap_pop3_no_imap(실제 «Logging in is disabled») · PUT 995 실패 시 저장값 그대로 · SMTP 흉내 3경우(465 성공 port 465 / 둘 다 무응답 / 465 인증 실패).
+- 운영 반영: 다음 배포 때. 그 뒤 gmate 계정은 받기 포트 995 그대로 넣어도 993 으로 붙는다 — gmate 가 그 메일함 IMAP 을 막았으면 «IMAP 켜 달라» 안내가 뜬다(그때 gmate 에 요청).
+
+### ⏸ 답 기다림 (이전) — gmate 계정 993·465 로 다시 등록해 보기 (방 a0a49cdb · 2026-12-01 · [Opus])
 - 사실: 19:11~19:14 KST Irene 4회 시도 = 운영 → gmate 직접(중계 안 탐 — 운영 IP 87.106.78.146 에서 993/995/143/465 열림이라 설계대로 직접) · 각 400·49B·10.5~10.8s = imap_connect_failed. 운영 코드로 포트 995 재현 시 정확히 같음(imap_connect_failed 10.556s 49B, 로그인 미전송). 요청 본문은 기록되지 않아 995 입력은 «재현 일치» 까지만 확인.
 - 운영 IP 에서 587 무응답(smtp_unreachable 재현) · 465 정상(EHLO 응답 «Postcow») · IMAP 993 Dovecot(IMAP·IDLE 지원) · POP3 995 Dovecot.
 - 개발 IP·서울 중계 IP 는 지금 gmate 메일 포트 전부 닫힘(중계 IP 는 내 시험의 가짜 로그인 실패 뒤 차단). 중계 기록에 운영(pqrelay_prod) 연결 0건.

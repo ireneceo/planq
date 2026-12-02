@@ -30,6 +30,45 @@ async function relayAddresses(host, port, tls, authType) {
   return g.ok ? g.addresses : null;
 }
 
+// ★ 2026-12-02 — PlanQ 는 받기를 **IMAP 으로만** 한다(폴더·보낸편지함·실시간 IDLE 이 IMAP 에만 있다).
+//   업체 메일(gmate 등) 안내문이 «POP3 995» 를 주면 사용자는 그대로 넣고, 우리는 POP3 서버에 IMAP 으로 말을 걸어
+//   10초 뒤 «서버 연결 실패» 만 보였다(2026-12-01 운영 재현). 같은 서버가 IMAP(993)도 여는 경우가 대부분이라
+//   POP3 포트가 들어오면 **같은 서버의 IMAP 993 으로 바꿔** 검사하고, 되면 993 으로 저장한다.
+//   호스트가 pop./pop3. 로 시작하면 imap. 이름이 있을 때 그쪽을 쓴다.
+const POP3_PORTS = new Set([995, 110]);
+async function imapEndpointFromPop3({ host, port, tls }) {
+  const p = Number(port) || 993;
+  if (!POP3_PORTS.has(p)) return { host, port: p, tls, switchedFromPop3: false };
+  let h = String(host || '').trim();
+  const m = h.match(/^pop3?\.(.+)$/i);
+  if (m) {
+    const alt = `imap.${m[1]}`;
+    try {
+      const r = await require('dns').promises.lookup(alt);
+      if (r && r.address) h = alt;
+    } catch { /* imap. 이름이 없으면 같은 서버 그대로 */ }
+  }
+  return { host: h, port: 993, tls: true, switchedFromPop3: true };
+}
+
+// 받기 검사 — POP3 포트면 같은 서버 IMAP 993 으로 바꿔 검사한다(등록·수정 라우트가 부른다).
+//   바꾼 뒤 실패는 «서버 연결 실패» 대신 «PlanQ 는 IMAP 으로 받아요» 로 안내한다. 로그인 거절은 따로:
+//   비밀번호가 맞다면 그 메일함에 IMAP 이 꺼져 있을 가능성이 크다. 응답 없음(해외 차단)은 그 안내(허용 요청서)를 그대로 둔다.
+async function verifyImapAllowingPop3(args) {
+  const ep = await imapEndpointFromPop3(args);
+  if (ep.switchedFromPop3) {
+    const { assertOutboundHostAllowed } = require('../utils/netGuard');
+    const g = await assertOutboundHostAllowed(ep.host, ep.port);
+    if (!g.ok) return { ep, verify: { ok: false, code: g.code } };
+  }
+  const verify = await verifyImapCredentials({ ...args, host: ep.host, port: ep.port, tls: ep.tls });
+  if (!verify.ok && ep.switchedFromPop3) {
+    if (verify.code === 'imap_auth_failed') verify.code = 'imap_pop3_auth_failed';
+    else if (verify.code === 'imap_connect_failed') verify.code = 'imap_pop3_no_imap';
+  }
+  return { ep, verify };
+}
+
 // 결과의 `route`(direct|relay)는 등록·수정이 계정에 저장한다. `account` 를 주면 mailRoute 가 직접 기억한다.
 async function verifyImapCredentials({ host, port, tls, username, password, folder, account = null, authType = 'password' }) {
   let addresses = null;
@@ -86,6 +125,13 @@ async function verifySmtpCredentials({ host, port, username, password, tls, pref
   if (route === 'relay' && !addresses) return { ok: false, code: 'smtp_host_not_found' };
   const res = await verifySmtpOnce({ host, port: p, username, password, tls, route, addresses, fallback: false });
   if (!res.ok && res.code === 'smtp_unreachable' && route === 'relay') return { ...res, code: 'smtp_unreachable_relay' };
+  // 587 이 아무 응답이 없으면 같은 서버의 465(SSL)로 한 번 더 — 2026-12-01 gmate 실측: 587 무응답 · 465 정상.
+  //   되면 결과에 `port: 465` 를 실어 등록·수정이 그 포트로 저장한다(발송도 저장된 포트를 쓴다).
+  if (!res.ok && res.code === 'smtp_unreachable' && route === 'direct' && p === 587) {
+    const r465 = await verifySmtpOnce({ host, port: 465, username, password, tls, route, addresses, fallback: false });
+    if (r465.ok) return { ...r465, port: 465 };
+    if (r465.code !== 'smtp_unreachable') return { ...r465, port: 465 };
+  }
   return res;
 }
 
@@ -122,6 +168,9 @@ async function verifySmtpOnce({ host, port: p, username, password, tls, route, a
 
 module.exports = {
   APP_PASSWORD_HOSTS,
+  POP3_PORTS,
+  imapEndpointFromPop3,
+  verifyImapAllowingPop3,
   normalizeImapPassword,
   verifyImapCredentials,
   verifySmtpCredentials,

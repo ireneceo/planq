@@ -165,7 +165,9 @@
       "smtpUnreachableRelay": "The outgoing (SMTP) server did not respond even through our Korea relay. Check the outgoing server address and port (465 or 587).",
       "certInvalid": "We couldn't verify the mail server's security certificate (name mismatch or expired), so we didn't connect. Ask your mail host about the certificate.",
       "smtpCertInvalid": "We couldn't verify the outgoing (SMTP) server's security certificate, so we didn't connect. Ask your mail host about the certificate.",
-      "relayUnavailable": "PlanQ's connection server has a temporary problem. Please try again in a few minutes, and let us know if it continues."
+      "relayUnavailable": "PlanQ's connection server has a temporary problem. Please try again in a few minutes, and let us know if it continues.",
+      "pop3NoImap": "You entered a POP3 port (995/110). PlanQ receives mail over IMAP, so we tried IMAP (993) on the same server, but it didn't connect. Ask your mail admin or host to enable IMAP (993) for this mailbox, then try again.",
+      "pop3AuthFailed": "We tried IMAP (993) on the same server instead of the POP3 port (995/110), but the login was rejected. If the password is correct, IMAP is probably turned off for this mailbox. Ask your mail admin to enable IMAP."
     },
     "gmailOauthDenied": "Google connection was not completed — you may have cancelled, or one-click connection is limited for this account until PlanQ finishes Google app review. Use the app-password method in \"Add account\" below.",
     "gmailOauthFailed": "Gmail connection failed: {{code}} — try again later or use the app-password method.",
@@ -221,7 +223,8 @@
       },
       "langKo": "한국어",
       "langEn": "English"
-    }
+    },
+    "portPop3Hint": "995/110 are POP3 ports. PlanQ receives over IMAP — when you save, we'll connect to IMAP (993) on the same server."
   },
   "folders": {
     "title": "Mailboxes",
