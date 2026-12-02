@@ -421,40 +421,71 @@ const MailAccountEditForm: React.FC<FormProps> = ({ initial, businessId, scope, 
             <AdvancedBox data-testid="mail-account-advanced">
               <AdvancedHint>{t('settings.advancedHint', '대부분은 그대로 두면 돼요. 메일 호스팅 업체가 다른 값을 알려 줬을 때만 바꾸세요.') as string}</AdvancedHint>
               <SectionTitle>{t('settings.imapSection', '받기 (IMAP)') as string}</SectionTitle>
-              <Grid2>
-                {knownPreset ? (
+              {/* 받기 칸 정렬 (2026-12-02 Irene «로그인 아이디 옆에 포트») —
+                  알려진 계정: «서버 + 포트» 한 줄, 로그인 아이디는 아래 한 줄.
+                  직접 입력: 서버 칸은 위 «받는 메일 서버» 에 있으니 «로그인 아이디 + 포트» 한 줄.
+                  도움말은 줄 아래 전체 폭 — 두 입력창 위아래가 맞게. */}
+              {(() => {
+                const portField = (
                   <Field>
-                    <Label>{t('settings.fieldHost', '서버') as string}</Label>
+                    <Label>{t('settings.fieldPort', '포트') as string}</Label>
                     <Input
-                      type="text" value={form.imap_host}
-                      ref={bindField('imap_host')} $invalid={isBad('imap_host')} aria-invalid={isBad('imap_host') || undefined}
-                      onChange={e => { touch('imap_host'); setForm({ ...form, imap_host: e.target.value }); }}
+                      type="number" value={form.imap_port} data-testid="mail-account-imap-port"
+                      onChange={e => setForm({ ...form, imap_port: Number(e.target.value) || 993 })}
                     />
-                    {fieldError('imap_host')}
                   </Field>
-                ) : <span />}
-                <Field>
-                  <Label>{t('settings.fieldPort', '포트') as string}</Label>
-                  <Input
-                    type="number" value={form.imap_port} data-testid="mail-account-imap-port"
-                    onChange={e => setForm({ ...form, imap_port: Number(e.target.value) || 993 })}
-                  />
-                </Field>
-              </Grid2>
-              {(Number(form.imap_port) === 995 || Number(form.imap_port) === 110) && (
-                <PortHint data-testid="mail-account-pop3-hint">{t('settings.portPop3Hint') as string}</PortHint>
-              )}
-              <Field>
-                <Label>{t('settings.fieldUsername', '로그인 아이디') as string} <Required>*</Required></Label>
-                <Input
-                  type="text" value={form.imap_username} data-testid="mail-account-imap-user"
-                  ref={bindField('imap_username')} $invalid={isBad('imap_username')} aria-invalid={isBad('imap_username') || undefined}
-                  onChange={e => { touch('imap_username'); setForm({ ...form, imap_username: e.target.value }); }}
-                  placeholder={form.email}
-                />
-                <FieldHint>{t('settings.loginIdHint', '메일 서비스에 로그인할 때 쓰는 아이디예요. Gmail·네이버·Outlook 은 위 이메일 주소와 같아요(자동으로 채워져요).') as string}</FieldHint>
-                {fieldError('imap_username')}
-              </Field>
+                );
+                const usernameField = (
+                  <Field>
+                    <Label>{t('settings.fieldUsername', '로그인 아이디') as string} <Required>*</Required></Label>
+                    <Input
+                      type="text" value={form.imap_username} data-testid="mail-account-imap-user"
+                      ref={bindField('imap_username')} $invalid={isBad('imap_username')} aria-invalid={isBad('imap_username') || undefined}
+                      onChange={e => { touch('imap_username'); setForm({ ...form, imap_username: e.target.value }); }}
+                      placeholder={form.email}
+                    />
+                    {fieldError('imap_username')}
+                  </Field>
+                );
+                const usernameHint = (
+                  <FieldHint>{t('settings.loginIdHint', '메일 서비스에 로그인할 때 쓰는 아이디예요. Gmail·네이버·Outlook 은 위 이메일 주소와 같아요(자동으로 채워져요).') as string}</FieldHint>
+                );
+                const pop3Hint = (Number(form.imap_port) === 995 || Number(form.imap_port) === 110) && (
+                  <PortHint data-testid="mail-account-pop3-hint">{t('settings.portPop3Hint') as string}</PortHint>
+                );
+                return knownPreset ? (
+                  <>
+                    <Grid2>
+                      <Field>
+                        <Label>{t('settings.fieldHost', '서버') as string}</Label>
+                        <Input
+                          type="text" value={form.imap_host}
+                          ref={bindField('imap_host')} $invalid={isBad('imap_host')} aria-invalid={isBad('imap_host') || undefined}
+                          onChange={e => { touch('imap_host'); setForm({ ...form, imap_host: e.target.value }); }}
+                        />
+                        {fieldError('imap_host')}
+                      </Field>
+                      {portField}
+                    </Grid2>
+                    {pop3Hint}
+                    <Field>
+                      {usernameField}
+                      {usernameHint}
+                    </Field>
+                  </>
+                ) : (
+                  <>
+                    <Field>
+                      <Grid2 data-testid="mail-account-imap-login-row">
+                        {usernameField}
+                        {portField}
+                      </Grid2>
+                      {usernameHint}
+                    </Field>
+                    {pop3Hint}
+                  </>
+                );
+              })()}
 
               <SectionTitle>{t('settings.smtpSection', '보내기 (SMTP)') as string} <Optional>{t('settings.optional', '선택') as string}</Optional></SectionTitle>
               <SmtpHint>{t('settings.smtpHint') as string}</SmtpHint>
