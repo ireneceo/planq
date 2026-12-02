@@ -109,6 +109,8 @@
 
 ### (이전) — gmate 계정 993·465 로 다시 등록해 보기 (방 a0a49cdb · 2026-12-01 · [Opus])
 - ✅ 해결(12-02 운영 읽기): #10 irene@gmate.co.kr · imap 993 · smtp 465 · connect_route=relay · fail 0 · IDLE 성립·첫 수신 12통 · 중계 기록 pqrelay_prod → 1.234.54.22:993 12건·:465 4건.
+- 마무리 점검(12-02 18시대 KST, 운영 읽기만): 운영 DB 의 gmate 계정은 #10 irene@gmate.co.kr(개인, ws21) 1개뿐 — seongjun.tak@gmate.co.kr 행은 0개 · #10 받은 메일 12통(마지막 07:54 UTC)·last_sync 09:00 UTC·fail 0·IDLE 성립 · 보낸 메일 0통(중계 기록 465 4건 = 등록 때 보내기 로그인 검사) → 보내기 실제 1통은 확인 못 함.
+- 서울 중계(49.247.139.87)는 «직접 무응답일 때만» 쓰는 예비 경로로 유지(Irene 12-02). 이 계정은 등록 때 직접이 무응답이라 relay 로 저장됨 — 하루 한 번 직접 재확인이 열리면 direct 로 돌아감.
 - 사실: 19:11~19:14 KST Irene 4회 시도 = 운영 → gmate 직접(중계 안 탐 — 운영 IP 87.106.78.146 에서 993/995/143/465 열림이라 설계대로 직접) · 각 400·49B·10.5~10.8s = imap_connect_failed. 운영 코드로 포트 995 재현 시 정확히 같음(imap_connect_failed 10.556s 49B, 로그인 미전송). 요청 본문은 기록되지 않아 995 입력은 «재현 일치» 까지만 확인.
 - 운영 IP 에서 587 무응답(smtp_unreachable 재현) · 465 정상(EHLO 응답 «Postcow») · IMAP 993 Dovecot(IMAP·IDLE 지원) · POP3 995 Dovecot.
 - 개발 IP·서울 중계 IP 는 지금 gmate 메일 포트 전부 닫힘(중계 IP 는 내 시험의 가짜 로그인 실패 뒤 차단). 중계 기록에 운영(pqrelay_prod) 연결 0건.
