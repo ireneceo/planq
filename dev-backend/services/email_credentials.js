@@ -105,6 +105,9 @@ async function verifyImapCredentials({ host, port, tls, username, password, fold
     if (e && e.pqCode === 'cert') return { ok: false, code: 'imap_cert_invalid', detail: e.message };
     const msg = String((e && e.message) || e);
     const h = String(host || '').toLowerCase();
+    // 서버가 돌려준 거절 문구 원문을 서버 로그에만 남긴다(응답에는 code 만 — 보안감사 H-5). 비밀번호는 싣지 않는다.
+    //   2026-12-02 gmate: 맥 메일은 되는데 PlanQ 는 «아이디·비밀번호 틀림» — 원문이 없어 원인을 가를 수 없었다.
+    console.warn('[mail-verify] imap', `${h}:${port}`, `user=${String(username || '').replace(/^(.{2}).*(@.*)$/, '$1***$2')}`, `source=${(e && e.source) || '-'}`, msg.slice(0, 200));
     if (/invalid credentials|authenticat|login fail|auth|application-specific password/i.test(msg)) {
       // 구글은 두 갈래로 거절한다 — 화면 안내가 달라야 한다(2단계 인증 꺼진 사람이 «앱 비밀번호 만들기» 로 가면 막힌다).
       //   ① 2단계 인증 켜짐 + 계정 비밀번호 → «Application-specific password required» → 앱 비밀번호를 만들면 된다
