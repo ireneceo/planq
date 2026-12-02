@@ -71,7 +71,12 @@
 - 답이 오면: 고른 묶음을 Fable decision(판정 조건 변경) 1회 → 구현 → 검증. 운영 배포 전 읽기 점검: 운영 kb_documents 에 source_type='file' ∧ auto_indexed 없음 ∧ categories ["file"] 행 0 인지(Fable 비차단 ①).
 - 운영 반영: 다음 배포 때 (스키마·.env 변경 없음 · dev MCP 프로세스는 배포 때 재시작돼 AI 도구 변경 반영)
 
-### ⏸ 답 기다림 — gmate 로그인 거절: 맥 메일 «서버 설정» 캡처 (방 683c7d5d · 2026-12-02 · [Opus])
+### ⏸ 답 기다림 — gmate 로그인 거절: 앱 비밀번호 메뉴 확인 / 없으면 gmate 관리자 문의 (방 683c7d5d · 2026-12-02 17:1x)
+- Irene 가 다시 보낸 캡처는 gmate 웹메일(SOGo, mailcow 로 보임 — SMTP EHLO «Postcow») 계정 화면 = 내부 주소. 맥 메일 화면 아님. 아이디 irene@gmate.co.kr 은 PlanQ 와 같음 → 값 차이 없음.
+- 남은 원인: ① 바깥 앱용 앱 비밀번호 필요 ② gmate 가 해외 IP(운영 87.106.78.146) 로그인 거절. 개발 IP 는 gmate 전 포트 막힘(재확인).
+- 답이 오면: 앱 비밀번호로 성공 → 끝(화면 안내에 «앱 비밀번호» 문구 추가 검토) / 메뉴 없음·실패 → gmate 관리자 요청 문구(운영 IP·시각·IMAP 993/SMTP 465 로그인 허용) 작성.
+
+### ⏸ 답 기다림 (이전) — gmate 로그인 거절: 맥 메일 «서버 설정» 캡처 (방 683c7d5d · 2026-12-02 · [Opus])
 - 사실: 운영에서 mail.gmate.co.kr:993 · irene@gmate.co.kr → «아이디 또는 비밀번호가 올바르지 않아»(imap_auth_failed) = 연결·TLS 는 통과, gmate 가 LOGIN 거절. 같은 비번으로 웹메일·맥 메일은 됨.
 - 확인: 응답 없음(타임아웃)은 imap-simple 이 «connection timed out» 으로 내 비번 오진 아님(재현). 거절 원문은 응답에 안 실려 모름 → `[mail-verify]` 서버 로그 추가(다음 배포부터 원문 보임).
 - 물은 것: 맥 메일 › 설정 › 계정 › 서버 설정 캡처(사용자 이름·호스트·포트·인증 방식). 재시도 잠시 멈춤 요청(mailcow 가 실패 반복 IP 를 막음 — 서울 중계 IP 전례).
