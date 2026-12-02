@@ -8,7 +8,7 @@
 //   ④ 필터를 만지는 동안 `/api/guest/` 요청 0건 · 필터 결과 수 == 같은 술어로 센 수
 //   ⑤ 개요 — 마일스톤 목록 == 업무 중 is_milestone · 다음 마감 == 미완료 min(due)
 //   ⑥ «고객으로 등록» → 시트에 [로그인]·[계정 요청하기] 둘이 보인다 · 로그인 주소의 redirect 로 **돌아온다**
-//   ⑦ 잠긴 문서·로그인 후 받기 파일을 누르면 같은 시트가 뜬다
+//   ⑦ 잠긴 파일·로그인 후 받기 파일을 누르면 같은 시트가 뜬다 · 내부 문서는 카드 없음(2026-12-01)
 //   ⑧ (§I-3, 2026-10-10) 파일 «보기» — general 이미지·PDF 는 링크 토큰 아래 미리보기(원본 아님) · 그 밖은 404 ·
 //      PDF 쪽수·상한 · 응답 원문에 stored name·경로 0 · 회수하면 닫힘 · 뷰어(3폭은 ①에서) · 분당 상한
 //   ⑨ (§I-2) 주요 이슈 — 켠 항목만 · 키 4개 · PATCH 권한·감사 · 개요 3건 == /history 상위 3 · 히스토리 탭
@@ -391,18 +391,22 @@ async function run() {
       `완료 ${doneShown}/${doneExpect} · 진행 ${openShown}/${openExpect} · 검색 ${qShown}/${qExpect}`);
     push('④ 필터를 만지는 동안 서버 요청 0건', guestReqs.length === before, `${guestReqs.length - before}건`);
 
-    // ⑦ 잠긴 문서 · 로그인 후 받기 → 같은 시트
+    // ⑦ 잠긴 자리 · 로그인 후 받기 → 같은 시트
+    // ★ 2026-12-01 CONFIDENTIAL_TIGHTEN §1.3 B — 게스트 문서는 «일반» 만 싣는다. 내부 문서의 «잠긴 자리» 는 없앴다(로그인해도 못 여니 거짓 안내).
+    //   잠긴 자리는 파일(내부 등급 fIn)에만 남는다 → 시트·잠김 그림은 그 카드로 잰다.
     await open('docs');
-    await page.click(`[data-testid="guest-doc-${pInternal.id}"]`).catch(() => null); await sleep(600);
-    const s1 = await page.evaluate(() => !!document.querySelector('[data-testid="guest-login-sheet"][aria-modal="true"]'));
-    push('⑦ 잠긴 문서 → 로그인 시트', s1, s1 ? '떴다' : '안 떴다');
-    // 잠김 표시는 **그림**이다 — 이모지는 기기 글꼴에 따라 ☒ 로 깨진다.
-    const lockSvg = await page.evaluate((id) => !!document.querySelector(`[data-testid="guest-doc-${id}"] svg rect`) && !/🔒/.test(document.body.innerText), pInternal.id);
-    push('⑦ 잠긴 카드의 잠김 표시가 SVG 로 그려진다(이모지 아님)', lockSvg, lockSvg ? 'svg' : '이모지이거나 없음');
-    await page.keyboard.press('Escape'); await sleep(300);
     const genOpen = await page.evaluate((id) => !!document.querySelector(`[data-testid="guest-doc-${id}"]`), pGeneral.id);
-    push('⑦ 공개 문서 카드가 있다 · 기밀/개인은 카드가 없다', genOpen && !(await page.evaluate(() => /기밀문서|개인문서/.test(document.body.innerText))), 'innerText 검사');
+    const inCard = await page.evaluate((id) => !!document.querySelector(`[data-testid="guest-doc-${id}"]`), pInternal.id);
+    push('⑦ 공개 문서 카드가 있다 · 내부/기밀/개인은 카드가 없다', genOpen && !inCard && !(await page.evaluate(() => /내부문서|기밀문서|개인문서/.test(document.body.innerText))),
+      `일반 ${genOpen} · 내부 카드 ${inCard}`);
     await open('files');
+    await page.click(`[data-testid="guest-file-${fIn}"]`).catch(() => null); await sleep(600);
+    const s1 = await page.evaluate(() => !!document.querySelector('[data-testid="guest-login-sheet"][aria-modal="true"]'));
+    push('⑦ 잠긴 파일 → 로그인 시트', s1, s1 ? '떴다' : '안 떴다');
+    await page.keyboard.press('Escape'); await sleep(300);
+    // 잠김 표시는 **그림**이다 — 이모지는 기기 글꼴에 따라 ☒ 로 깨진다.
+    const lockSvg = await page.evaluate((id) => !!document.querySelector(`[data-testid="guest-file-${id}"] svg`) && !/🔒/.test(document.body.innerText), fIn);
+    push('⑦ 잠긴 카드의 잠김 표시가 SVG 로 그려진다(이모지 아님)', lockSvg, lockSvg ? 'svg' : '이모지이거나 없음');
     // ★ 2026-10-10 — L2 png 는 이제 «보기» 다. 볼 수도 받을 수도 없는 파일(docx)이 «로그인 후 받기» 다.
     await page.click(`[data-testid="guest-file-${fDocx}"]`).catch(() => null); await sleep(600);
     const s2 = await page.evaluate(() => !!document.querySelector('[data-testid="guest-login-sheet"]'));

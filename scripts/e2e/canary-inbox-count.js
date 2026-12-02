@@ -235,7 +235,8 @@ async function run() {
       !!(seen.task && seen.task.visible && Number(seen.task.text) > 0),
       seen.task ? `"${seen.task.text}" ${seen.task.w}×${seen.task.h} @(${seen.task.x},${seen.task.y}) 보임=${seen.task.visible}` : '배지 요소 자체가 없다 (신고 원인)');
     push('확인 필요 배지가 Q Task 배지 이상이다',
-      !!(seen.task && seen.inbox && Number(seen.inbox.text) >= Number(seen.task.text)),
+      // ★ 배지는 100 이상이면 «99+» 로 그린다 — Number('99+') 는 NaN 이라 늘 거짓이었다(2026-12-01 밤 dev 확인필요 101). parseInt 로 «99 이상» 으로 읽는다.
+      !!(seen.task && seen.inbox && parseInt(seen.inbox.text, 10) >= parseInt(seen.task.text, 10)),
       `확인필요 ${seen.inbox && seen.inbox.text} ≥ Q Task ${seen.task && seen.task.text} — 확인필요는 메뉴 배지들의 합이다`);
 
     // ── 음성 대조군: 지우면 기준선으로 돌아온다

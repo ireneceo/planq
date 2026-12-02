@@ -10,7 +10,7 @@
 //   ③ 상세 밴드2 에 **아이콘만** 복사 버튼이 편집 옆에 있다 (글자 없음 · 32px)
 //   ④ 눌러 보면 복사본이 만들어지고 **그 문서가 열린다**
 //   ⑤ 복사본에 서명·공유 링크는 따라가지 않는다 (음성 대조군)
-//   ⑥ 청구서 — 상세에서 복사 버튼이 보이고, 눌러 만든 복사본은 번호가 새로 붙고 draft 다
+//   ⑥ 청구서 — 상세 ⋯ 메뉴에 복사가 보이고, 눌러 만든 복사본은 번호가 새로 붙고 draft 다
 //   ⑦ 프로젝트 — 카드 ⋮ 에 «복사» 가 있고, 눌러 만든 복사본에 업무·문서가 안 따라온다
 //   ★ 글자는 전 메뉴가 «복사» 하나다(«복제» 가 남아 있으면 같은 기능이 둘로 읽힌다)
 const b = require('./lib/browser');
@@ -186,6 +186,9 @@ async function run() {
       //   청구서 목록이 아예 안 그려지고 드로어도 안 열린다(2026-09-22 실측: 드로어=false).
       await b.goto(page, `/bills?tab=invoices&invoice=${srcInvId}`);
       await b.sleep(3000); await b.dismissBlockers(page).catch(() => {});
+      // ★ 2026-12-01 상세 버튼 4칸 정리(755771c29) — [복사] 는 ⋯ 메뉴 안으로 들어갔다. 메뉴를 먼저 연다.
+      await page.click('[data-testid="invoice-more-menu"]').catch(() => {});
+      await b.sleep(500);
       // ★ 못 찾았을 때 **왜** 인지 말하게 한다 — 드로어가 안 열린 것과 버튼이 없는 것은 다른 문제다
       const btn = await page.evaluate(`(() => {
         const el = document.querySelector('[data-testid="invoice-duplicate"]');
@@ -193,7 +196,7 @@ async function run() {
         const drawer = document.querySelector('[data-pq-drawer-panel], [aria-modal="true"]');
         const body = document.body.innerText || '';
         return { found: false, why: '드로어=' + !!drawer + ' · url=' + location.pathname + location.search
-          + ' · 편집=' + body.includes('편집') + ' · 발송=' + body.includes('발송') + ' · PDF=' + body.includes('PDF') };
+          + ' · ⋯메뉴=' + !!document.querySelector('[data-testid="invoice-more-menu"]') + ' · 편집=' + body.includes('편집') + ' · 발송=' + body.includes('발송') + ' · PDF=' + body.includes('PDF') };
       })()`);
       let made = null;
       if (btn.found) {

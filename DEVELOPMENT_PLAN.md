@@ -1,5 +1,7 @@
 # PlanQ - 개발 진행 현황
 
+> **최종 업데이트:** 2026-12-02 ([Opus] Opus 5.5, 방 c007ac5f · 정기 점검 12/03 00:15 개발완료) — 12/01 오후~12/02 작업 기록(청구서 → 채팅방 755771c2 Fable 3차 PASS · 기밀 «팀 밖 어디에도 안 나감» fccc1118 Fable 설계+완료 PASS · 영어 번역 전체 점검 e7a16d41 · 메일 연결 POP3→IMAP 993·587→465·받기 서버 찾기 9221ea66·c80f5840·c69ddb2d · 탭 이름 = 페이지 이름 3cc10d5e · 메일 고급 설정 포트 정렬 9136f5ca · gmate 운영 연결(한국 중계) · 밤 검사 desktop H 4728f196) · Q위키 2곳 · 운영 반영: 다음 배포 때
+> ── 이전 ──
 > **최종 업데이트:** 2026-12-01 ([Opus] Opus 5.5, 방 c00255ab · 정기 점검 12/02 00:15 개발완료) — 12/01 작업 기록(청구서 날짜 고치기 cb6ac359 Fable 설계+완료 PASS · 분할 청구서 세금계산서 방식 f32b9e50 Fable 2차 PASS · 상황판 서버 연결 열쇠 99d50e30 Fable PASS · 보안등급 일관 적용 b32d8195 Fable 2차 PASS · 메일 한국 중계 운영 켬 Fable 재검증 PASS · 맥 서명 확인 장치 630aaa84·28450e41 · 업무 «특정 프로젝트» 안내 74a5e454 · Q talk 긴 글 도구줄 fb3970a1 · 메일 검색 날짜순 7dd69e72 · /app 윈도우 Store 주소만 046724e9) · Q위키 2곳 · 운영 반영: 다음 배포 때
 > ── 이전 ──
 > **최종 업데이트:** 2026-11-30 ([Opus] Opus 5.5, 방 6aa7c3c4 · 정기 점검 12/01 00:15 개발완료) — 11/30 작업 기록(문서 페이지 블록 d0e28f42 Fable 2차 PASS · AI 앱 재연결 2060d941 Fable PASS · 메일 답장 없음 알림 따로 끄기 5ab2528e · 문의 #475·#476 · App Store 1.0.1 재제출) · Q위키 2곳 · 운영 반영: 다음 배포 때
@@ -128,6 +130,32 @@
 > 오전([Opus] Opus 5.5, 1M): **운영 배포 6회(v1.61.0 ~ v1.63.5).**
 > 게스트 진입(P0·A·B) · 이미지 보안 2a·2b(0~2단계) · 감사 1~3순위(328→98) · PDF 이미지 · **남의 워크스페이스에 쓰던 권한 결함 3건**.
 > ★ v1.63.3 의 PDF 수정이 이미지 많은 문서를 500 으로 만든 회귀를 **배포 후 운영 실측**으로 잡아 v1.63.4 로 되돌렸다.
+
+---
+
+## ✅ 완료: 2026-12-02 [Opus](+[Fable]) — 청구서 → 채팅방 · 기밀 «팀 밖 어디에도 안 나감» · 영어 번역 전체 점검 · 메일 연결 포트·서버 찾기 · 탭 이름 (기록 c007ac5f · 정기 점검 12/03)
+
+### 완료된 작업
+
+| 작업 | 설명 | 상태 |
+|------|------|:----:|
+| 청구서 → 채팅방 (755771c29) | 고객 방에 다시 올리기(추적 발송·동시 200+409) · 팀 방 참고 카드(qbill 읽기만 금액) · 상세 버튼 11개 → 4칸 · Fable 1차·2차 FAIL → 3차 PASS | ✅ 완료 |
+| 기밀 «팀 밖 어디에도 안 나감» (fccc11187) | 고객·게스트 앱 안에서도 내부·기밀 안 보임 · 공개 링크·OG 열 때 등급 재검사 · 개인 내보내기 · 서명 경고 · Fable 설계 DESIGN-READY + 완료 PASS | ✅ 완료 |
+| 영어 번역 전체 점검 (e7a16d41a) | 화면 약 165개 + 서버 8곳 · 반복 고르기 목록 빈 칸 · Fable 미검증(자체 검증) | ✅ 완료 |
+| 메일 연결 (9221ea664·c80f58407·c69ddb2d9) | POP3 포트 → IMAP 993 · 587 무응답 → 465 · 받기 서버 이름 없으면 mail.<도메인>/MX · 실패 원문 로그(비밀번호 없음) · Fable 미검증(자체 검증) | ✅ 완료 |
+| gmate 메일 운영 연결 | 한국 중계 경유로 붙음(중계 기록 확인) · 코드 변경 없음 | ✅ 완료 |
+| 탭 이름 = 페이지 이름 (3cc10d5e6) | 쿼리 붙은 메뉴 · 창 제목 한 벌(tabLabel.ts) · 남던 제목 · 페이지 머리 3곳 · Fable 미검증(자체 검증) | ✅ 완료 |
+| 메일 고급 설정 포트 정렬 (9136f5caa) | 직접 입력 계정 «로그인 아이디 + 포트» 한 줄 · Fable 미검증(자체 검증) | ✅ 완료 |
+| 밤 검사 desktop H (4728f1963) | «오늘 시작» 창을 시험 동안 닫음 | ✅ 완료 |
+| Q위키 (정기 점검) | issue-invoice 에 채팅방 보내기·팀 방 카드 · who-can-edit-document 에 내부·기밀 고객 비노출 · 커버리지 통과 | ✅ 완료 |
+
+### 수정된 파일
+- `dev-backend/routes/invoice_chat.js`·`server.js`·`services/invoiceDelivery.js`·`services/cardResolver.js`·`utils/messageVisibility.js`·`pages/QBill/InvoiceDetailDrawer.tsx`·`InvoiceIssuerActions`·`InvoiceTeamShareModal` (755771c29)
+- `dev-backend/middleware/access_scope.js`·`middleware/ogMeta.js`·`routes/docs.js`·`export.js`·`files.js`·`guest.js`·`guest_project.js`·`kb.js`·`posts.js`·`tasks.js` (fccc11187)
+- `dev-frontend/public/locales/en/*.json`·`dev-backend/services/{booking,contractBilling,emailService,invites,surveySeeds}.js` (e7a16d41a)
+- `dev-backend/routes/email_accounts.js`·`services/email_credentials.js`·`pages/Settings/MailAccountEditForm.tsx`·`MailConnectGuide.tsx` (9221ea664·c80f58407·c69ddb2d9·9136f5caa)
+- `dev-frontend/src/components/Tab/{TabAppShell,TabStrip,tabLabel}`·`config/navMenus.ts`·`stores/tabStore.ts` (3cc10d5e6)
+- `scripts/e2e/canary-desktop.js` (4728f1963) · `dev-backend/seed-wiki-content.js` (정기 점검)
 
 ---
 
