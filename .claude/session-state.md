@@ -65,6 +65,11 @@
 - 답이 오면: 고른 묶음을 Fable decision(판정 조건 변경) 1회 → 구현 → 검증. 운영 배포 전 읽기 점검: 운영 kb_documents 에 source_type='file' ∧ auto_indexed 없음 ∧ categories ["file"] 행 0 인지(Fable 비차단 ①).
 - 운영 반영: 다음 배포 때 (스키마·.env 변경 없음 · dev MCP 프로세스는 배포 때 재시작돼 AI 도구 변경 반영)
 
+### ⏸ 답 기다림 — gmate 메일 운영에서 993·465 값으로 등록해 본 문구 (방 683c7d5d · 2026-12-02 · [Opus])
+- 무엇: Irene «안된다니까 … mail.gmate.co.kr 이게 서버라는데 아닌 거야?» — 아래 고침은 개발에만 있고 운영은 옛 코드. 운영 로그 읽기는 이 방 권한 거부.
+- 물은 것: 운영에서 받기 mail.gmate.co.kr:993 · 아이디 irene@gmate.co.kr · 보내기 mail.gmate.co.kr:465 로 등록 → 뜬 문구.
+- 답이 오면: 비밀번호/로그인 문구 → gmate 에 그 메일함 IMAP 허용 요청 안내 · 응답 없음 → 해외 차단(허용 요청서/중계) · 연결 실패 → 그 문구로 다시 판정. 성공 → 끝.
+
 ### ✅ 메일 받기 POP3 포트 → IMAP 993 자동 전환 · 보내기 587 무응답 → 465 (방 683c7d5d · 2026-12-02 · [Opus] · Fable 안 씀 — 검사 포트 바꾸기·안내 문구, 권한·발송 규칙 불변 · Fable 미검증(자체 검증))
 - Irene «pop 설정으로 연결하는 거라는데 imap만 되어서 안되는 거 아니야?» → 맞다. PlanQ 받기 = IMAP 만. 995(POP3)에 IMAP 으로 말을 걸어 10초 뒤 imap_connect_failed(12-01 운영 재현과 같음).
 - 고침: services/email_credentials `imapEndpointFromPop3` — 받기 포트 995·110 이면 같은 서버(pop./pop3. 이면 imap. 이름이 있을 때 그쪽) IMAP 993 TLS 로 검사·저장(등록·수정). 그래도 안 되면 `imap_pop3_no_imap`(IMAP 켜 달라고 요청) · 로그인 거절 `imap_pop3_auth_failed`. 보내기 587 무응답(직접 길)이면 465 재시도 → 되면 465 저장. 화면: 포트 995·110 입력 시 노란 안내 한 줄.
