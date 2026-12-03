@@ -1,5 +1,7 @@
 # PlanQ - 개발 진행 현황
 
+> **최종 업데이트:** 2026-12-03 ([Opus] Opus 5.5, 방 8e118b8a · 정기 점검 12/04 00:15 개발완료) — 12/03 작업 기록(청구서 메일 참조(CC) f16f71c93 Fable 설계 + 완료 2차 PASS · 메일 목록 긴 제목 말줄임 a811fec22 · 다운로드 느림 원인 측정(거리 — BBR sudo 대기) · 배포 버튼 대기) · Q위키 1곳(issue-invoice 참조) · 운영 반영: 다음 배포 때
+> ── 이전 ──
 > **최종 업데이트:** 2026-12-02 ([Opus] Opus 5.5, 방 c007ac5f · 정기 점검 12/03 00:15 개발완료) — 12/01 오후~12/02 작업 기록(청구서 → 채팅방 755771c2 Fable 3차 PASS · 기밀 «팀 밖 어디에도 안 나감» fccc1118 Fable 설계+완료 PASS · 영어 번역 전체 점검 e7a16d41 · 메일 연결 POP3→IMAP 993·587→465·받기 서버 찾기 9221ea66·c80f5840·c69ddb2d · 탭 이름 = 페이지 이름 3cc10d5e · 메일 고급 설정 포트 정렬 9136f5ca · gmate 운영 연결(한국 중계) · 밤 검사 desktop H 4728f196) · Q위키 2곳 · 운영 반영: 다음 배포 때
 > ── 이전 ──
 > **최종 업데이트:** 2026-12-01 ([Opus] Opus 5.5, 방 c00255ab · 정기 점검 12/02 00:15 개발완료) — 12/01 작업 기록(청구서 날짜 고치기 cb6ac359 Fable 설계+완료 PASS · 분할 청구서 세금계산서 방식 f32b9e50 Fable 2차 PASS · 상황판 서버 연결 열쇠 99d50e30 Fable PASS · 보안등급 일관 적용 b32d8195 Fable 2차 PASS · 메일 한국 중계 운영 켬 Fable 재검증 PASS · 맥 서명 확인 장치 630aaa84·28450e41 · 업무 «특정 프로젝트» 안내 74a5e454 · Q talk 긴 글 도구줄 fb3970a1 · 메일 검색 날짜순 7dd69e72 · /app 윈도우 Store 주소만 046724e9) · Q위키 2곳 · 운영 반영: 다음 배포 때
@@ -130,6 +132,24 @@
 > 오전([Opus] Opus 5.5, 1M): **운영 배포 6회(v1.61.0 ~ v1.63.5).**
 > 게스트 진입(P0·A·B) · 이미지 보안 2a·2b(0~2단계) · 감사 1~3순위(328→98) · PDF 이미지 · **남의 워크스페이스에 쓰던 권한 결함 3건**.
 > ★ v1.63.3 의 PDF 수정이 이미지 많은 문서를 500 으로 만든 회귀를 **배포 후 운영 실측**으로 잡아 v1.63.4 로 되돌렸다.
+
+---
+
+## ✅ 완료: 2026-12-03 [Opus](+[Fable]) — 청구서 메일 참조(CC) · 메일 목록 긴 제목 말줄임 · 다운로드 느림 측정 (기록 8e118b8a · 정기 점검 12/04)
+
+### 완료된 작업
+
+| 작업 | 설명 | 상태 |
+|------|------|:----:|
+| 청구서 메일 참조(CC) (f16f71c93) | 고객별 `clients.invoice_cc_emails` · 외부 수신 `invoices.cc_emails` · 발송·재발송·독촉·정기청구·구독청구 5길 cc · 확인 창에 받는 주소·참조 · 확인 뒤 바뀌면 409 · 독촉 500 옛 버그 · 첨부 칸 겹침 · Fable 설계 DESIGN-FIX + 완료 1차 FAIL → 2차 PASS | ✅ 완료 |
+| 메일 목록 긴 제목 말줄임 (a811fec22) | flex 안 글자를 감싸 한 줄 «…» · 마우스 올리면 전체 제목 · Fable 미검증(자체 검증) | ✅ 완료 |
+| 채팅·파일 다운로드 느림 측정 | 원인 = 거리(베를린↔서울 왕복 255~282ms·손실) · 프로그램·nginx 정상 · BBR 설정 Irene 서버 창 대기 · 코드 변경 없음 | ⏸ 대기 |
+| Q위키 (정기 점검) | issue-invoice 에 «참조» 안내(고객 증빙 정보·청구서 상세·확인 창) · 커버리지 통과 | ✅ 완료 |
+
+### 수정된 파일
+- `dev-backend/models/{Client,Invoice,EmailLog}.js`·`routes/invoice_cc.js`·`routes/invoices.js`·`services/{invoiceCc,invoiceRecipient,invoiceDelivery,emailService,recurring_invoice,clientSubscriptionBilling,workspacePurge}.js`·`scripts/migrate-invoice-cc.js`·`server.js`·`scripts/deploy-planq.sh` (f16f71c93)
+- `dev-frontend/src/components/QBill/InvoiceCc{Line,Modal}.tsx`·`pages/QBill/{InvoiceDetailDrawer,InvoiceIssuerActions,invoiceErrors}`·`components/Clients/ClientBillingInfoForm.tsx`·`locales/{ko,en}/{qbill,clients}.json` (f16f71c93)
+- `dev-frontend/src/pages/QMail/{MailThreadRow.tsx,MailPage.styles.ts}` (a811fec22) · `dev-backend/seed-wiki-content.js` (정기 점검)
 
 ---
 

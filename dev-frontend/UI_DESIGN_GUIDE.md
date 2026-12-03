@@ -551,6 +551,14 @@ const TranslatedText = styled.div`
 - 회귀는 카나리가 막는다: `node scripts/e2e/run.js --suite tablefit`
   (기본값 · [폭 맞춤] 후 · 좁은 폭 3가지를 픽셀로 잰다).
 
+### 1.12 한 줄 말줄임(«…»)은 **글자를 감싼 자식**에 건다 (2026-12-03)
+
+> Irene: *"제목이 길다고 그냥 잘려버리는데 원래 ... 붙이고 끝나지 않아?"* (메일 목록 a811fec22)
+
+`display:flex` 줄에 글자를 맨몸으로 넣으면 글자가 **익명 flex 항목**이 되어 `text-overflow: ellipsis` 가 먹지 않고 그냥 잘린다.
+글자를 span 으로 감싸고 그 span 에 `min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis` 를 건다.
+잘릴 수 있는 제목에는 `title` 로 전체 글자를 같이 둔다.
+
 ## 2. 페이지 레이아웃 (필수 — 2026-04-17 표준화)
 
 **모든 신규 페이지는 아래 2가지 레이아웃 중 하나만 사용한다. 페이지 루트에 직접 styled `<Page>`/`<Header>` 선언 금지.**
