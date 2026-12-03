@@ -12,6 +12,7 @@
 - 화면 쪽: 다운로드 매니저가 다 받은 뒤 저장(3MB 에선 영향 없음) — 고칠 것 아님.
 - 권고: ① 지금 — 두 서버에 BBR + fq + slow_start_after_idle=0 (sudo, Irene 서버 창, 되돌리기 = 파일 지우고 sysctl --system) ② 나중 결정 — 파일을 한국 가까운 곳(CDN·서울 서버)에서 내보내기(근본, 비용·공개 주소 설계 → Fable 설계 대상).
 - 확인 못 함: 한국 쪽에서 우리 서버로 직접 재기(서울 중계 경유 측정·운영 ssh 읽기 둘 다 권한 거부) · 운영 nginx 설정.
+- 12-03 Irene «권고대로» → sudo 가 필요해 이 방이 못 함(dev 확인: 아직 cubic · fq_codel · 1) → 서버 창 명령 2줄 act 질문 다시 올림.
 - 답이 오면: dev `sysctl net.ipv4.tcp_congestion_control` 이 bbr 인지 읽고, 운영은 Irene 명령 출력으로 확인 → 작업기록 ✅.
 
 ### ✅ 청구서 메일 참조(CC) — 만듦 (방 318c3517 · 2026-12-03 · [Opus] · Fable 설계 1회 DESIGN-FIX 반영 · 완료 검증은 아래)
