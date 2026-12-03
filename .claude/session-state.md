@@ -4,6 +4,16 @@
 
 
 
+### 답 기다림: 서버 전송 설정(BBR) 바꾸기 — 채팅·파일 다운로드 느림 (방 e0d40a85 · 2026-12-03 · [Opus] · 코드 변경 0줄 · Fable 안 씀 — 측정·설정 권고)
+- Irene «채팅에서 파일 다운로드 왜 이렇게 느려? 3메가도 안 되는데. 다른 곳도 다».
+- 실측: 서버 안 직통 9MB 0.07초·18MB 0.09초 · dev.planq.kr(nginx·HTTP/2) 9MB 0.08초 → **프로그램·nginx 는 느리지 않다**.
+  원인 = 거리: 서버가 독일 베를린(IONOS) · 서울까지 왕복 255~282ms · ping 손실 11.7%(60개 중 7). 같은 3MB 를 한국 서버(카카오·KAIST)에서 받으면 2.9~3.9초, 독일 서버에서 0.13초.
+  우리 서버 전송 설정: 혼잡 제어 cubic(손실에 약함) · 쉬었다 보내면 다시 천천히 시작(tcp_slow_start_after_idle=1).
+- 화면 쪽: 다운로드 매니저가 다 받은 뒤 저장(3MB 에선 영향 없음) — 고칠 것 아님.
+- 권고: ① 지금 — 두 서버에 BBR + fq + slow_start_after_idle=0 (sudo, Irene 서버 창, 되돌리기 = 파일 지우고 sysctl --system) ② 나중 결정 — 파일을 한국 가까운 곳(CDN·서울 서버)에서 내보내기(근본, 비용·공개 주소 설계 → Fable 설계 대상).
+- 확인 못 함: 한국 쪽에서 우리 서버로 직접 재기(서울 중계 경유 측정·운영 ssh 읽기 둘 다 권한 거부) · 운영 nginx 설정.
+- 답이 오면: dev `sysctl net.ipv4.tcp_congestion_control` 이 bbr 인지 읽고, 운영은 Irene 명령 출력으로 확인 → 작업기록 ✅.
+
 ### ✅ 청구서 메일 참조(CC) — 만듦 (방 318c3517 · 2026-12-03 · [Opus] · Fable 설계 1회 DESIGN-FIX 반영 · 완료 검증은 아래)
 - 저장: 등록 고객 = `clients.invoice_cc_emails`(그 고객의 모든 청구서 메일·자동 정기청구 포함) · 외부 수신 = `invoices.cc_emails`. 정본 `invoiceRecipient.mailTargetsOf`. 규칙 `.claude/rules/qbill.md` 끝 절 · 설계 `docs/INVOICE_CC_DESIGN.md`.
 - 5길(발송·재발송·독촉·정기청구·구독청구) 모두 cc · 미리보기는 cc 없음 · 확인 창 본 값과 다르면 409 cc_changed · 재발송·독촉에 확인 창 새로.
