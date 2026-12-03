@@ -385,6 +385,12 @@ export const ThreadSubject = styled.div<{ $unread: boolean }>`
     font-size: 0.9375rem;
   }
 `;
+// 제목 글자 — 부모(ThreadSubject)가 flex 라 글자를 직접 두면 익명 flex 항목이 되어
+// 말줄임(…) 없이 잘린다(2026-12-03 Irene «원래 ... 붙이고 끝나지 않아?»). 글자 칸이 말줄임을 진다. 한 줄 유지.
+export const ThreadSubjectText = styled.span`
+  flex: 1 1 auto; min-width: 0;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+`;
 export const UnreadDot = styled.span`
   display: inline-block; flex-shrink: 0;
   width: 8px; height: 8px; border-radius: 50%;

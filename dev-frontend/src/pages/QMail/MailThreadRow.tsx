@@ -6,7 +6,7 @@ import MatchReason from '../../components/Common/MatchReason';
 import { waitingDays, type Folder, type Thread } from './mailTypes';
 import {
   ThreadItem, ThreadRow1, ThreadSender, ThreadRow1Right, ListClip, ClipIcon, ThreadTime,
-  ThreadSubject, UnreadDot, SentTag, ClientTag, PromoteErrTag, ThreadPreview, FollowUpChip,
+  ThreadSubject, ThreadSubjectText, UnreadDot, SentTag, ClientTag, PromoteErrTag, ThreadPreview, FollowUpChip,
   ImpersonationBadge, SpamReasonBadge, UncertainBadge, UncertainInline, ReplyNeededBadge,
   InquiryBadge, HoldingBadge, RuleBadge, ReplyRow, HandledBadge, OverdueChip, RowBtn, SendArrow,
   RowLabels, FolderChip, LabelChip, ResponsibleChip,
@@ -119,7 +119,9 @@ export default function MailThreadRow({
             {tSale(`promoteError.${promoteErr.key}`) as string}
           </PromoteErrTag>
         )}
-        <HighlightText text={mt.subject || '(no subject)'} query={qDebounced} />
+        <ThreadSubjectText data-testid="mail-thread-subject-text" title={mt.subject || undefined}>
+          <HighlightText text={mt.subject || '(no subject)'} query={qDebounced} />
+        </ThreadSubjectText>
       </ThreadSubject>
       {(mt.reply_preview || mt.last_message_preview) && (
         <ThreadPreview data-testid="mail-thread-preview">
