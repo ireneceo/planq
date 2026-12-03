@@ -184,10 +184,14 @@ async function notifyPayer({ invoice, actorUserId }) {
 
 // ── 이메일 ──────────────────────────────────────────────────────────
 //   to 를 지정하면 그 주소로 보낸다(미리보기: 본인에게). 없으면 고객 주소를 찾는다.
-async function deliverEmail({ invoice, actorUserId, message, shareUrl, to: forcedTo }) {
+//   ★ 참조(cc)는 고객에게 보내는 길에서만 — 미리보기(forcedTo · audience 'self')는 **참조 없음**을 코드로 못박는다.
+//     안 그러면 «나에게 미리보기» 가 아직 안 보낸 초안을 고객 회계 담당에게 보낸다(Fable 2026-12-03 ②).
+async function deliverEmail({ invoice, actorUserId, message, shareUrl, to: forcedTo, audience }) {
   const { sendInvoiceEmail } = require('./emailService');
   const { payerCodeOf, receiptKindOf } = require('./receiptsDue');
-  const recipient = forcedTo || await resolveRecipient(invoice);
+  const toCustomer = audience === 'customer' && !forcedTo;
+  const targets = toCustomer ? await require('./invoiceRecipient').mailTargetsOf(invoice) : { to: forcedTo, cc: [] };
+  const recipient = targets.to;
   if (!recipient) return { status: 'failed', reason: 'no_recipient_email' };
 
   const business = await Business.findByPk(invoice.business_id, {
@@ -207,10 +211,13 @@ async function deliverEmail({ invoice, actorUserId, message, shareUrl, to: force
 
   // ★ Client 가 include 안 된 경로가 있다 — invoice.Client 만 믿으면 입금 코드가 조용히 빈다
   const mailClient = invoice.Client || (invoice.client_id ? await Client.findByPk(invoice.client_id) : null);
-  const ok = await sendInvoiceEmail({
+  const res = await sendInvoiceEmail({
     payerCode: payerCodeOf(invoice, mailClient),
     willIssueTax: receiptKindOf(invoice, mailClient) === 'tax' && invoice.tax_invoice_status !== 'issued',
     to: recipient,
+    cc: targets.cc,
+    businessId: invoice.business_id,
+    invoiceId: invoice.id,
     invoiceNumber: invoice.invoice_number,
     title: invoice.title,
     total: Number(invoice.grand_total || 0),
@@ -223,9 +230,11 @@ async function deliverEmail({ invoice, actorUserId, message, shareUrl, to: force
     attachments,
   });
   // 실패에도 pdf_attached 를 남긴다 — "메일이 안 갔다" 와 "PDF 를 못 만들었다" 는 다른 사고다.
-  return ok
-    ? { status: 'sent', to: recipient, pdf_attached: !!attachments }
-    : { status: 'failed', to: recipient, reason: 'smtp_rejected', pdf_attached: !!attachments };
+  //   참조는 실제로 실은 것(cc)과 막혀 뺀 것(cc_dropped)을 같이 남긴다 — 상세 발송 칩·이력이 읽는다.
+  const ccInfo = { cc: res.cc || [], ...(res.cc_dropped && res.cc_dropped.length ? { cc_dropped: res.cc_dropped } : {}) };
+  return res.status === 'sent'
+    ? { status: 'sent', to: recipient, ...ccInfo, pdf_attached: !!attachments }
+    : { status: 'failed', to: recipient, ...ccInfo, reason: 'smtp_rejected', pdf_attached: !!attachments };
 }
 
 /**
@@ -273,7 +282,7 @@ function queueDelivery({ invoiceId, actorUserId, sendChat, sendEmail, message, s
       await patchMeta(invoiceId, { email_delivery: { status: 'sending', queued_at: now } });
       await broadcast(io, invoiceId);
       try {
-        patch.email_delivery = { ...(await deliverEmail({ invoice, actorUserId, message, shareUrl, to: emailTo })), finished_at: new Date().toISOString() };
+        patch.email_delivery = { ...(await deliverEmail({ invoice, actorUserId, message, shareUrl, to: emailTo, audience })), finished_at: new Date().toISOString() };
       } catch (e) {
         patch.email_delivery = { status: 'failed', reason: e.message, finished_at: new Date().toISOString() };
       }
@@ -295,6 +304,7 @@ function queueDelivery({ invoiceId, actorUserId, sendChat, sendEmail, message, s
           chat: patch.chat_delivery?.status || null,
           email: patch.email_delivery?.status || null,
           email_to: patch.email_delivery?.to || null,
+          email_cc: patch.email_delivery?.cc && patch.email_delivery.cc.length ? patch.email_delivery.cc : null,
           chat_conversation_id: patch.chat_delivery?.conversation_id || null,
         },
       });

@@ -163,7 +163,8 @@ export interface ApiInvoice {
   receipt_profile_effective?: ApiInvoice['receipt_profile'];
   receipt_profile_source?: 'customer' | 'history' | 'client' | 'recipient' | null;
   /** 받는 쪽 표시값 — 서버 services/invoiceRecipient 한 벌(상세 GET 만). 등록 고객이면 지금 고객 값이 먼저. 발송·PDF 와 같은 값 */
-  recipient?: { name: string | null; tax_id: string | null; ceo: string | null; address: string | null; email: string | null };
+  /** cc = 메일 참조(직원 응답에만 — 서버 invoiceRecipient.mailTargetsOf) */
+  recipient?: { name: string | null; tax_id: string | null; ceo: string | null; address: string | null; email: string | null; cc?: string[] };
   receipt_requested_at?: string | null;
   cash_receipt_status?: 'none' | 'pending' | 'issued' | 'failed' | 'canceled';
   cash_receipt_no?: string | null;
@@ -210,6 +211,8 @@ export interface SendInvoicePayload {
   send_chat?: boolean;
   send_email?: boolean;
   message?: string;
+  /** 확인 창에서 본 참조 — 서버 지금 값과 다르면 409 cc_changed (2026-12-03) */
+  cc_confirmed?: string[];
 }
 
 /** 발송 진행 상태. 서버(services/invoiceDelivery.js)와 같은 값 목록이다.
@@ -597,12 +600,12 @@ export interface SendReminderResult {
 }
 
 export async function sendInvoiceReminder(
-  businessId: number, invoiceId: number, message?: string
+  businessId: number, invoiceId: number, message?: string, ccConfirmed?: string[]
 ): Promise<SendReminderResult> {
   const r = await apiFetch(`/api/invoices/${businessId}/${invoiceId}/send-reminder`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(message ? { message } : {}),
+    body: JSON.stringify({ ...(message ? { message } : {}), ...(ccConfirmed ? { cc_confirmed: ccConfirmed } : {}) }),
   });
   return expectOk<SendReminderResult>(r);
 }
@@ -630,14 +633,41 @@ export async function sendInvoicePreview(
 
 /** 재발송 — 이미 보낸 청구서를 원본 그대로(PDF 포함, 독촉 톤 없음) 고객에게 다시. 상태 무변경. */
 export async function resendInvoice(
-  businessId: number, invoiceId: number, message?: string
-): Promise<{ queued: boolean; to: string; resend_count: number }> {
+  businessId: number, invoiceId: number, message?: string, ccConfirmed?: string[]
+): Promise<{ queued: boolean; to: string; cc?: string[]; resend_count: number }> {
   const r = await apiFetch(`/api/invoices/${businessId}/${invoiceId}/resend`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(message ? { message } : {}),
+    body: JSON.stringify({ ...(message ? { message } : {}), ...(ccConfirmed ? { cc_confirmed: ccConfirmed } : {}) }),
   });
-  return expectOk<{ queued: boolean; to: string; resend_count: number }>(r);
+  return expectOk<{ queued: boolean; to: string; cc?: string[]; resend_count: number }>(r);
+}
+
+// ─── 메일 참조(CC) — 2026-12-03 · 서버 routes/invoice_cc.js ───
+//   등록 고객이면 고객 칸(그 고객의 모든 청구서 메일·자동 정기청구 포함), 외부 수신이면 그 청구서.
+export interface InvoiceCcView {
+  to: string | null;
+  cc: string[];
+  scope: 'client' | 'invoice';
+  max: number;
+  suggestions?: { email: string; name: string | null }[];
+  can_edit?: boolean;
+}
+export async function getInvoiceCc(businessId: number, invoiceId: number): Promise<InvoiceCcView> {
+  return expectOk<InvoiceCcView>(await apiFetch(`/api/invoices/${businessId}/${invoiceId}/cc`));
+}
+export async function saveInvoiceCc(businessId: number, invoiceId: number, cc: string[]): Promise<InvoiceCcView> {
+  return expectOk<InvoiceCcView>(await apiFetch(`/api/invoices/${businessId}/${invoiceId}/cc`, {
+    method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cc_emails: cc }),
+  }));
+}
+export async function getClientInvoiceCc(businessId: number, clientId: number): Promise<InvoiceCcView> {
+  return expectOk<InvoiceCcView>(await apiFetch(`/api/invoices/${businessId}/clients/${clientId}/cc`));
+}
+export async function saveClientInvoiceCc(businessId: number, clientId: number, cc: string[]): Promise<InvoiceCcView> {
+  return expectOk<InvoiceCcView>(await apiFetch(`/api/invoices/${businessId}/clients/${clientId}/cc`, {
+    method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cc_emails: cc }),
+  }));
 }
 
 export async function listSourceCandidates(

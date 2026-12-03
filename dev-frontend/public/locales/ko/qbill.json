@@ -1368,5 +1368,36 @@
       "canceled": "취소된 청구서는 첨부를 바꿀 수 없습니다",
       "uploadFailed": "일부 파일을 올리지 못했습니다"
     }
+  },
+  "cc": {
+    "title": "메일 참조",
+    "to": "받는 사람",
+    "noTo": "없음 — 메일이 나가지 않습니다",
+    "scopeClient": "이 고객에게 가는 모든 청구서 메일(발송·다시 보내기·결제 독촉·자동 정기청구)에 함께 갑니다.",
+    "scopeInvoice": "이 청구서 메일(발송·다시 보내기)에만 함께 갑니다.",
+    "label": "참조 (최대 {{max}}명)",
+    "none": "없음",
+    "placeholder": "주소를 입력하고 Enter",
+    "fromContacts": "고객 담당자에서 고르기",
+    "save": "저장",
+    "saving": "저장 중…",
+    "loadFailed": "참조를 불러오지 못했어요",
+    "change": "바꾸기",
+    "add": "참조 추가",
+    "rowLabel": "참조",
+    "confirmLine": "참조: {{list}}",
+    "confirmTo": "받는 사람: {{email}}",
+    "confirmAsk": "이 주소로 보낼까요?",
+    "confirmSend": "보내기",
+    "resendTitle": "메일 다시 보내기",
+    "remindTitle": "결제 독촉 보내기",
+    "changed": "그 사이 참조가 바뀌었어요. 바뀐 참조를 확인한 뒤 다시 보내 주세요",
+    "err": {
+      "invalid": "보낼 수 없는 주소가 있어요(예시·시험용 주소 등)",
+      "tooMany": "참조는 {{max}}명까지예요",
+      "forbidden": "참조를 바꿀 권한이 없어요(청구서·고객 쓰기 권한 필요)",
+      "failed": "저장하지 못했어요. 다시 시도해 주세요",
+      "format": "주소 형식이 아니에요: {{addr}}"
+    }
   }
 }

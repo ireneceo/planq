@@ -684,6 +684,7 @@ app.use('/api/entity-workspace', require('./routes/entity_workspace'));
 // 청구서 AI 작성 — 기존 청구서 라우터보다 앞(라우트마다 미들웨어, 전역 use 없음)
 app.use('/api/invoices', require('./routes/invoice_ai'));
 app.use('/api/invoices', require('./routes/invoice_attachments'));   // 꼬리 /attachments… 만 — invoices.js 보다 먼저
+app.use('/api/invoices', require('./routes/invoice_cc'));            // 꼬리 /cc 만(청구서 메일 참조 2026-12-03) — invoices.js 보다 먼저
 app.use('/api/invoices', require('./routes/invoice_dates'));         // 꼬리 /dates 만(보낸 청구서 날짜 고치기) — invoices.js 보다 먼저
 app.use('/api/invoices', require('./routes/invoices'));
 app.use('/api/client-subscriptions', require('./routes/client_subscriptions'));

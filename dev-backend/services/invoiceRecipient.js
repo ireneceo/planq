@@ -46,4 +46,73 @@ async function recipientEmailOf(invoice) {
   return recipientOf(invoice, cl).email;
 }
 
-module.exports = { recipientOf, recipientEmailOf, RECIPIENT_CLIENT_ATTRS };
+// ── 참조(CC) — 2026-12-03 Irene «참조인들 있어야 하면» · Fable 설계(docs/INVOICE_CC_DESIGN.md) ──
+//   정본: 등록 고객이면 clients.invoice_cc_emails(그 고객의 모든 청구서 메일 — 자동 정기청구 포함),
+//         외부 수신이면 invoices.cc_emails. 청구서 메일 5길(발송·재발송·독촉·정기청구·구독청구)이 mailTargetsOf 하나만 쓴다.
+const CC_MAX = 5;
+class CcError extends Error {
+  constructor(code, detail) { super(code); this.code = code; this.detail = detail || null; }
+}
+
+// 저장·발송 공용 정규화 — 소문자·trim·중복 제거·받는 주소(to) 제외·≤5.
+//   strict(저장): 형식 불량·차단 주소·6개 이상이면 CcError 를 던진다(400).
+//   strict:false(발송·읽기): 던지지 않고 거른다 — 옛 값이 깨져 있어도 to 는 나간다.
+function normalizeCc(list, to, { strict = true } = {}) {
+  const { emailBlockReason } = require('./emailService');
+  const { isSingleAddress } = require('./emailService');
+  const arr = Array.isArray(list) ? list : (list == null || list === '' ? [] : [list]);
+  const toL = String(to || '').trim().toLowerCase();
+  const out = [];
+  // ★ 원소 하나에 주소 여러 개(«a@x,b@y»)를 넣으면 상한·중복·받는 주소 제외를 통째로 뚫었다(Fable 2026-12-03 차단 2) —
+  //   먼저 쪼개고, 조각 하나가 정확히 주소 하나여야 한다(이름<주소>·괄호·254자 초과 = 형식 불량).
+  for (const raw of arr) {
+    if (raw != null && typeof raw !== 'string') { if (strict) throw new CcError('cc_invalid', String(raw)); continue; }
+    for (const part of String(raw == null ? '' : raw).split(/[,;\s]+/)) {
+      const a = part.trim().toLowerCase();
+      if (!a) continue;
+      if (!isSingleAddress(a) || emailBlockReason(a)) {
+        if (strict) throw new CcError('cc_invalid', a);
+        continue;
+      }
+      if (a === toL || out.includes(a)) continue;
+      out.push(a);
+    }
+  }
+  if (out.length > CC_MAX) {
+    if (strict) throw new CcError('cc_too_many', CC_MAX);
+    out.length = CC_MAX;
+  }
+  return out;
+}
+
+// 저장된 원본(받는 주소 제외 전) — 등록 고객이면 고객 칸, 아니면 청구서 칸
+function storedCcOf(invoice, client) {
+  if (invoice && invoice.client_id) return (client && client.invoice_cc_emails) || [];
+  return (invoice && invoice.cc_emails) || [];
+}
+
+// 메일 한 통의 받는 쪽 { to, cc } — 고객 행을 직접 읽는다(business_id 조건). 발송 5길의 유일한 입구.
+async function mailTargetsOf(invoice) {
+  if (!invoice) return { to: null, cc: [] };
+  let client = null;
+  if (invoice.client_id) {
+    const { Client } = require('../models');
+    client = await Client.findOne({
+      where: { id: invoice.client_id, business_id: invoice.business_id },
+      attributes: [...RECIPIENT_CLIENT_ATTRS, 'invoice_cc_emails'],
+    });
+  }
+  const to = recipientOf(invoice, client).email;
+  const cc = to ? normalizeCc(storedCcOf(invoice, client), to, { strict: false }) : [];
+  return { to, cc };
+}
+
+// 확인 창이 본 참조와 지금 서버 값이 같은가 — 순서 무관(Fable ③ TOCTOU). confirmed 가 undefined 면 옛 화면 → 검사 안 함.
+function sameCc(confirmed, current) {
+  if (confirmed === undefined) return true;
+  const a = normalizeCc(confirmed, null, { strict: false }).slice().sort();
+  const b = (current || []).slice().sort();
+  return a.length === b.length && a.every((x, i) => x === b[i]);
+}
+
+module.exports = { recipientOf, recipientEmailOf, RECIPIENT_CLIENT_ATTRS, normalizeCc, mailTargetsOf, storedCcOf, sameCc, CcError, CC_MAX };

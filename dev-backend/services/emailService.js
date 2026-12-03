@@ -388,7 +388,7 @@ function emailBlockReason(to) {
 //   ★ 공용 인자로 열지 않는다(Fable 2026-11-15): 그 헤더는 PlanQ 알림이 Q mail 로 되수집될 때 «사람 메일» 로 분류되는
 //     자기 오염을 막는 장치다(emailTriage.isAutomated). 공용 sendEmail 은 이 인자를 받지도 넘기지도 않는다.
 const deliverEmail = async ({
-  to, subject: rawSubject, html, attachments, fromName, replyTo,
+  to, cc, subject: rawSubject, html, attachments, fromName, replyTo,
   template, businessId, relatedEntityType, relatedEntityId, initiatedBy,
 }, internal = {}) => {
   const humanReply = internal.humanReply === true;
@@ -397,8 +397,28 @@ const deliverEmail = async ({
   //   여기서 한 번 정리한다(새 호출부가 생겨도 자동으로 적용된다).
   //   메일 헤더에서 연속 공백은 의미가 없으므로 접는 것이 안전하다.
   const subject = String(rawSubject == null ? '' : rawSubject).replace(/\s+/g, ' ').trim();
+  // 참조(CC) — 주소마다 차단 검사를 따로 한다. 하나가 막혔다고 받는 사람(to)까지 멈추지 않는다(Fable 2026-12-03 ④).
+  //   막힌 주소는 결과 cc_dropped 로 돌려준다. 저장 때 이미 400 으로 거르므로 여기는 마지막 방어선이다.
+  //   ★ 원소 하나 = 주소 하나. «a@x,b@y» 처럼 묶인 원소는 쪼개 하나씩 보고, 주소 꼴이 아니면 뺀다 —
+  //     emailBlockReason 은 콤마 목록을 허용하므로 그대로 넘기면 상한·받는 주소 제외를 뚫는다(Fable 2026-12-03 차단 2).
+  const ccIn = Array.isArray(cc) ? cc : (cc ? [cc] : []);
+  const ccOk = [];
+  const ccDropped = [];
+  const toSet = new Set(String(to || '').split(',').map((x) => x.trim().toLowerCase()).filter(Boolean));
+  for (const raw of ccIn) {
+    for (const part of String(raw == null ? '' : raw).split(CC_SPLIT)) {
+      const a = part.trim().toLowerCase();
+      if (!a) continue;
+      if (!isSingleAddress(a) || emailBlockReason(a)) { ccDropped.push(a); continue; }
+      if (toSet.has(a) || ccOk.includes(a)) continue;
+      if (ccOk.length >= CC_SEND_MAX) { ccDropped.push(a); continue; }
+      ccOk.push(a);
+    }
+  }
+  const ccPart = { cc: ccOk, cc_dropped: ccDropped };
   const baseLog = {
     to_email: to, subject,
+    cc_emails: ccOk.length ? ccOk.join(', ') : null,
     template: template || null,
     business_id: businessId || null,
     related_entity_type: relatedEntityType || null,
@@ -411,7 +431,7 @@ const deliverEmail = async ({
   if (emailSendingDisabled()) {
     console.warn(`Email suppressed (sending disabled on this server): to=${to}, subject=${subject}`);
     await recordLog({ ...baseLog, status: 'skipped', error_message: 'sending disabled (non-prod)' });
-    return { status: 'skipped', error: 'sending_disabled' };
+    return { status: 'skipped', error: 'sending_disabled', ...ccPart };
   }
 
   // ② 가짜/테스트/형식불량 주소 차단 — 바운스·발신평판 보호
@@ -419,14 +439,14 @@ const deliverEmail = async ({
   if (blocked) {
     console.warn(`Email blocked (${blocked}): to=${to}, subject=${subject}`);
     await recordLog({ ...baseLog, status: 'skipped', error_message: `blocked: ${blocked}` });
-    return { status: 'skipped', error: `blocked_${blocked}` };
+    return { status: 'skipped', error: `blocked_${blocked}`, ...ccPart };
   }
 
   const transport = getTransporter();
   if (!transport) {
     console.warn(`Email skipped (no SMTP): to=${to}, subject=${subject}`);
     await recordLog({ ...baseLog, status: 'skipped', error_message: 'SMTP not configured' });
-    return { status: 'skipped', error: 'smtp_not_configured' };
+    return { status: 'skipped', error: 'smtp_not_configured', ...ccPart };
   }
 
   const fromAddr = process.env.SMTP_FROM || PLATFORM.supportEmail;
@@ -443,6 +463,7 @@ const deliverEmail = async ({
     await transport.sendMail({
       from,
       to,
+      ...(ccOk.length ? { cc: ccOk } : {}),
       subject,
       html,
       // 자동발송 표식 (RFC 3834) — 이 메일들은 사람이 답장할 대상이 아니다.
@@ -461,12 +482,12 @@ const deliverEmail = async ({
       ...(replyTo ? { replyTo } : {}),
     });
     await recordLog({ ...baseLog, status: 'sent' });
-    return { status: 'sent', error: null };
+    return { status: 'sent', error: null, ...ccPart };
   } catch (error) {
     console.error('Email send failed:', error.message);
     const msg = String(error.message || '').slice(0, 1000);
     await recordLog({ ...baseLog, status: 'failed', error_message: msg });
-    return { status: 'failed', error: msg || 'send_failed' };
+    return { status: 'failed', error: msg || 'send_failed', ...ccPart };
   }
 };
 
@@ -1022,16 +1043,38 @@ function invoiceEmailHtml({ invoiceNumber, title, total, currency, dueDate, send
   return emailWrap({ title: `청구서 — ${title}`, body, preheader: `청구서 ${invoiceNumber} — ${totalStr}${dueStr ? `, 결제 기한 ${dueStr}` : ''}`, footerOptions: { workspaceName, workspaceContact } });
 }
 
-async function sendInvoiceEmail({ to, invoiceNumber, title, total, currency, dueDate, senderName, workspaceName, message, shareUrl, attachments, fromName, replyTo, payerCode, willIssueTax }) {
-  if (!to) return false;
+// 청구서 메일의 참조(cc)는 **필수 인자**다 — 빠뜨린 새 발송 길이 조용히 참조 없이 나가지 않게 여기서 멈춘다
+//   (Fable 2026-12-03 ⑤ · queueDelivery audience 선례). 참조가 없으면 [] 를 넘긴다. 값은 invoiceRecipient.mailTargetsOf 한 곳에서.
+// 참조 주소 한 칸 판정 — 주소 하나(이름<주소>·콤마·공백·괄호 없음), 254자 이하. invoiceRecipient.normalizeCc 와 같은 함수.
+const CC_SPLIT = /[,;\s]+/;
+const CC_SEND_MAX = 5;
+function isSingleAddress(a) {
+  const s = String(a || '');
+  // 제어문자(NUL 등)는 \s 에 안 든다 — 따로 막는다(Fable 재검증 비차단 지적)
+  // eslint-disable-next-line no-control-regex
+  return s.length <= 254 && !/[\x00-\x1f\x7f]/.test(s)
+    && /^[^\s@<>,;:"()\[\]\\]+@[^\s@<>,;:"()\[\]\\]+\.[^\s@<>,;:"()\[\]\\]+$/.test(s);
+}
+
+function requireCc(cc, fn) {
+  if (!Array.isArray(cc)) throw new Error(`${fn}: cc must be an array (invoiceRecipient.mailTargetsOf)`);
+  return cc;
+}
+
+// 돌려주는 값: deliverEmail 결과 { status: sent|failed|skipped, error, cc, cc_dropped } (to 가 없으면 { status:'failed', error:'no_recipient' })
+async function sendInvoiceEmail({ to, cc, invoiceNumber, title, total, currency, dueDate, senderName, workspaceName, message, shareUrl, attachments, fromName, replyTo, payerCode, willIssueTax, businessId, invoiceId }) {
+  requireCc(cc, 'sendInvoiceEmail');
+  if (!to) return { status: 'failed', error: 'no_recipient', cc: [], cc_dropped: [] };
   const subject = `청구서 — ${invoiceNumber} ${title}`;
   // 워크스페이스 회신처(mail_reply_to) 가 있으면 푸터에 "문의·회신" 으로 노출 — 보낸 주체의 기본 연락처
   const workspaceContact = contactOf(replyTo);
-  return sendEmail({
-    to, subject,
+  return deliverEmail({
+    to, cc, subject,
     html: invoiceEmailHtml({ invoiceNumber, title, total, currency, dueDate, senderName, workspaceName, workspaceContact, message, shareUrl, payerCode, willIssueTax }),
     attachments, fromName, replyTo,
-    template: 'invoice', relatedEntityType: 'invoice',
+    // 워크스페이스·청구서를 로그에 남긴다 — 여태 비어 있어 «어느 워크스페이스의 청구서 메일인가» 를 못 셌다(Fable ④)
+    template: 'invoice', relatedEntityType: 'invoice', relatedEntityId: invoiceId || null,
+    businessId: businessId || null,
   });
 }
 
@@ -1067,12 +1110,14 @@ function paymentReminderEmailHtml({ invoiceNumber, title, total, currency, dueDa
   return emailWrap({ title: `결제 안내 — ${title}`, body, preheader: `청구서 ${invoiceNumber} — ${totalStr}${daysOverdue > 0 ? `, ${daysOverdue}일 연체` : dueStr ? `, 결제 기한 ${dueStr}` : ''}`, footerOptions: { workspaceName, workspaceContact } });
 }
 
-async function sendPaymentReminderEmail({ to, invoiceNumber, title, total, currency, dueDate, daysOverdue, workspaceName, message, shareUrl, fromName, replyTo, businessId, invoiceId, payerCode }) {
-  if (!to) return false;
+// 돌려주는 값: sendInvoiceEmail 과 같은 결과 객체
+async function sendPaymentReminderEmail({ to, cc, invoiceNumber, title, total, currency, dueDate, daysOverdue, workspaceName, message, shareUrl, fromName, replyTo, businessId, invoiceId, payerCode }) {
+  requireCc(cc, 'sendPaymentReminderEmail');
+  if (!to) return { status: 'failed', error: 'no_recipient', cc: [], cc_dropped: [] };
   const overdue = Number(daysOverdue) > 0;
   const subject = `${overdue ? '결제 기한 안내' : '결제 안내'} — ${invoiceNumber} ${title}`;
-  return sendEmail({
-    to, subject,
+  return deliverEmail({
+    to, cc, subject,
     html: paymentReminderEmailHtml({ invoiceNumber, title, total, currency, dueDate, daysOverdue, workspaceName, message, shareUrl, payerCode, workspaceContact: contactOf(replyTo) }),
     fromName, replyTo,
     template: 'payment_reminder', relatedEntityType: 'invoice', relatedEntityId: invoiceId,
@@ -1751,7 +1796,7 @@ async function sendTermsNoticeEmail({ to, name, lang, userId, effectiveOn, templ
 module.exports = {
   sendTrialRefundDoneEmail,
   MAIL_FONT_STACK,
-  sendEmail, emailSendingDisabled,
+  sendEmail, emailSendingDisabled, isSingleAddress,
   sendInviteEmail, normalizeInviteMessage, sendPostShareEmail, sendEntityShareEmail, sendSignatureRequestEmail, sendSignatureOtpEmail,
   sendSurveyInviteEmail,
   sendInvoiceEmail, sendPaymentReminderEmail, sendReceiptIssuedEmail, sendReceiptCorrectionEmail, sendVerificationCodeEmail,

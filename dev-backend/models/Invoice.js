@@ -1,7 +1,22 @@
 const { DataTypes, Model } = require('sequelize');
 const { sequelize } = require('../config/database');
 
-class Invoice extends Model {}
+class Invoice extends Model {
+  // 참조(CC) 주소는 응답에 통째로 싣지 않는다 — 고객 역할·공개 페이지·AI 가 행을 그대로 받는 길이 있다(Fable 2026-12-03 ⑦).
+  //   직원 화면은 상세 GET 의 payload.recipient.cc 로만 받는다(invoiceRecipient.mailTargetsOf).
+  // 참조(CC) 주소는 어떤 응답에도 싣지 않는다 — 고객 역할 상세·목록이 meta 를 그대로 내보내 발송 이력의 cc 가 샜다(Fable 2026-12-03 완료 검증 차단 1).
+  //   직원 화면의 지금 참조는 상세 GET recipient.cc(invoiceRecipient.mailTargetsOf) · 보낸 이력은 email_logs.cc_emails · 감사 로그에 있다.
+  toJSON() {
+    const o = super.toJSON();
+    delete o.cc_emails;
+    const ed = o.meta && o.meta.email_delivery;
+    if (ed && typeof ed === 'object' && ('cc' in ed || 'cc_dropped' in ed)) {
+      const { cc: _cc, cc_dropped: _dropped, ...rest } = ed;
+      o.meta = { ...o.meta, email_delivery: rest };
+    }
+    return o;
+  }
+}
 
 Invoice.init({
   id: {
@@ -177,6 +192,9 @@ Invoice.init({
   stripe_payment_intent: { type: DataTypes.STRING(255), allowNull: true, comment: 'Stripe PaymentIntent id (webhook 착지 기록, 단일 발행)' },
   // 연체 알림 단계 등 보조 정보
   meta: { type: DataTypes.JSON, allowNull: true, comment: 'last_overdue_notify_stage / paused_due_to_invoice 등 보조 정보' },
+  // 외부 수신(client 없음) 청구서의 메일 참조(CC). 등록 고객이면 clients.invoice_cc_emails 를 쓴다 — 정본 invoiceRecipient.mailTargetsOf.
+  //   ★ meta 에 두지 않는다: 재발송·독촉·연체 처리가 읽어 둔 meta 를 통째로 다시 써서 조용히 지워진다(Fable 2026-12-03 ①).
+  cc_emails: { type: DataTypes.JSON, allowNull: true, comment: '외부 수신 청구서 메일 참조 주소 배열(≤5)' },
 
   // 정기청구 멱등키 — "이 구독/프로젝트의 이 회차는 청구서 한 장" 을 DB 가 보장한다.
   //   sub:{subscription_id}:{period}  (고객 구독 정기청구)

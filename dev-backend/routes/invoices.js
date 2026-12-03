@@ -1268,6 +1268,7 @@ router.get('/:businessId/:id', authenticateToken, attachWorkspaceScope(), requir
     payload.receipt_profile_source = rpDetail.source;
     // 받는 쪽 표시값 — 발송·PDF 와 같은 함수(등록 고객이면 지금 고객 값이 먼저). 화면은 이것을 그대로 그린다.
     payload.recipient = require('../services/invoiceRecipient').recipientOf(invoice, invoice.Client || null);
+    if (isMemberOrAbove(req.scope)) payload.recipient.cc = (await require('../services/invoiceRecipient').mailTargetsOf(invoice)).cc;   // 참조 — 직원만(고객 역할 응답에 싣지 않는다)
     // 세금 이름(워크스페이스 설정) — 금액 표기 «VAT 포함/별도» 에 쓴다(PDF·공개 페이지와 같은 값, 2026-10-24)
     payload.tax_label = (await Business.findByPk(invoice.business_id, { attributes: ['tax_label'] }))?.tax_label || null;
     // 출처 문서 — 보여줄 때 보는 사람 기준(공유 규칙 5): 못 읽는 문서는 카드째 뺀다. 서명 상태는 문서 목록과 같은 함수.
@@ -1459,6 +1460,8 @@ router.post('/:businessId/:id/send', authenticateToken, checkBusinessAccess, req
     });
     if (!invoice) { await t.rollback(); return errorResponse(res, 'Invoice not found', 404); }
     if (invoice.status !== 'draft') { await t.rollback(); return errorResponse(res, 'invalid_state — only draft can be sent', 400); }
+    // 확인 창이 본 참조와 지금 값이 다르면 409(services/invoiceCc · Fable 2026-12-03 ③)
+    if (send_email && !(await require('../services/invoiceCc').confirmOr409(req, res, invoice))) { await t.rollback(); return; }
     const crypto = require('crypto');
     const prevStatus = invoice.status;
     const updates = { status: 'sent', issued_at: new Date(), sent_at: new Date() };
@@ -1575,8 +1578,10 @@ router.post('/:businessId/:id/send-reminder', authenticateToken, reminderLimiter
       return errorResponse(res, 'not_remindable', 400);
     }
     if (!invoice.client_id) return errorResponse(res, 'no_client', 400);
-    // 받는 주소 — 발송·재발송과 같은 함수(services/invoiceRecipient)
-    const recipient = await require('../services/invoiceRecipient').recipientEmailOf(invoice);
+    // 받는 주소·참조 — 발송·재발송과 같은 함수(invoiceRecipient.mailTargetsOf) + 확인 창이 본 참조와 같은지(409)
+    const targets = await require('../services/invoiceCc').confirmOr409(req, res, invoice);
+    if (!targets) return;
+    const recipient = targets.to;
     if (!recipient) return errorResponse(res, 'no_recipient', 400);
 
     // 같은 청구서 도배 방지 — 6시간 쿨다운
@@ -1607,8 +1612,10 @@ router.post('/:businessId/:id/send-reminder', authenticateToken, reminderLimiter
     // #274 — 독촉 메일이야말로 입금자명 코드가 필요하다(Fable 재게이트 지적).
     //   이 라우트는 client 를 이미 로드해 두므로 폴백 불요.
     const sent = await sendPaymentReminderEmail({
-      payerCode: payerCodeOf(invoice, invoice.Client || client || null),
+      // ★ 2026-12-03 고침 — 옛 줄 `invoice.Client || client` 의 client 가 어디에도 없어 독촉이 늘 500(ReferenceError)이었다
+      payerCode: payerCodeOf(invoice, await Client.findOne({ where: { id: invoice.client_id, business_id: businessId } })),
       to: recipient,
+      cc: targets.cc,
       invoiceNumber: invoice.invoice_number,
       title: invoice.title,
       total: invoice.grand_total,
@@ -1621,7 +1628,7 @@ router.post('/:businessId/:id/send-reminder', authenticateToken, reminderLimiter
       businessId,
       invoiceId: invoice.id,
     });
-    if (!sent) return errorResponse(res, 'email_send_failed', 502);
+    if (sent.status !== 'sent') return errorResponse(res, 'email_send_failed', 502);
 
     meta.last_reminder_at = new Date().toISOString();
     meta.reminder_count = (Number(meta.reminder_count) || 0) + 1;
@@ -1631,7 +1638,7 @@ router.post('/:businessId/:id/send-reminder', authenticateToken, reminderLimiter
       action: 'invoice.send_reminder',
       targetType: 'invoice',
       targetId: invoice.id,
-      newValue: { invoice_number: invoice.invoice_number, recipient, days_overdue: daysOverdue, reminder_count: meta.reminder_count },
+      newValue: { invoice_number: invoice.invoice_number, recipient, cc: sent.cc, cc_dropped: sent.cc_dropped, days_overdue: daysOverdue, reminder_count: meta.reminder_count },
     });
     const io = req.app.get('io');
     if (io) io.to(`business:${businessId}`).emit('invoice:updated', invoiceSignal(invoice));
@@ -1681,8 +1688,10 @@ router.post('/:businessId/:id/resend', authenticateToken, reminderLimiter, check
     const invoice = await Invoice.findOne({ where: { id: req.params.id, business_id: businessId } });
     if (!invoice) return errorResponse(res, 'Invoice not found', 404);
     if (invoice.status === 'draft' || invoice.status === 'canceled') return errorResponse(res, 'not_resendable', 400);
-    // 수신자 — 발송 라우트와 같은 함수(services/invoiceRecipient: 등록 고객이면 지금 고객 주소가 먼저)
-    const recipient = await require('../services/invoiceRecipient').recipientEmailOf(invoice);
+    // 수신자·참조 — 발송 라우트와 같은 함수(invoiceRecipient.mailTargetsOf) + 확인 창이 본 참조와 같은지(409)
+    const targets = await require('../services/invoiceCc').confirmOr409(req, res, invoice);
+    if (!targets) return;
+    const recipient = targets.to;
     if (!recipient) return errorResponse(res, 'no_recipient', 400);
     // share_token 보장
     let shareToken = invoice.share_token;
@@ -1709,12 +1718,12 @@ router.post('/:businessId/:id/resend', authenticateToken, reminderLimiter, check
     await invoice.update({ meta });
     require('../services/auditService').logAudit(req, {
       action: 'invoice.resend', targetType: 'invoice', targetId: invoice.id,
-      newValue: { invoice_number: invoice.invoice_number, recipient, resend_count: meta.resend_count },
+      newValue: { invoice_number: invoice.invoice_number, recipient, cc: targets.cc, resend_count: meta.resend_count },
     });
     const io = req.app.get('io');
     if (io) io.to(`business:${businessId}`).emit('invoice:updated', invoiceSignal(invoice));
     // sent:true 는 '보내기를 걸었다' 는 뜻이다 — 실제 도달 여부는 meta.email_delivery 가 말한다.
-    return successResponse(res, { queued: true, to: recipient, resend_count: meta.resend_count }, 'resend_queued');
+    return successResponse(res, { queued: true, to: recipient, cc: targets.cc, resend_count: meta.resend_count }, 'resend_queued');
   } catch (error) { next(error); }
 });
 

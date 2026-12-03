@@ -4,6 +4,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import AutoSaveField from '../Common/AutoSaveField';
+import InvoiceCcLine from '../QBill/InvoiceCcLine';
 import styled from 'styled-components';
 import { putClientFields, type BizRegRead, type ClientBilling } from '../../services/sale';
 import BizRegReadButton from './BizRegReadButton';
@@ -108,6 +109,11 @@ export default function ClientBillingInfoForm({ businessId, clientId, billing, c
           <BizField label={t('billing.contactEmail', { defaultValue: '이메일' }) as string} value={billing.billing_contact_email} disabled={disabled} inputMode="email" onSave={(val) => save({ billing_contact_email: val })} />
         </>
       )}
+      {/* 청구서 메일 참조(CC) — 청구서 상세 «받는 쪽» 과 같은 칸·같은 부품(2026-12-03). 사업자·개인 둘 다 */}
+      <BizRow data-testid="client-invoice-cc-row">
+        <BizLabel>{t('billing.invoiceCc', { defaultValue: '청구서 메일 참조' }) as string}</BizLabel>
+        <InvoiceCcLine target={{ kind: 'client', businessId, clientId }} canEdit={canEdit} onChanged={onSaved} />
+      </BizRow>
       <Helper>{t('billing.helper', { defaultValue: '청구서 발행 시 세금계산서·현금영수증 정보가 자동으로 채워집니다. 고객이 청구서에서 직접 입력해도 여기에 저장됩니다.' }) as string}</Helper>
     </Section>
   );

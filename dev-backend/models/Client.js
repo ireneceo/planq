@@ -1,7 +1,11 @@
 const { DataTypes, Model } = require('sequelize');
 const { sequelize } = require('../config/database');
 
-class Client extends Model {}
+class Client extends Model {
+  // 청구서 참조(CC) 주소도 같은 이유로 통째로 싣지 않는다(고객 역할·고객 홈·AI 디렉터리) — 직원 화면은
+  //   청구서 상세 payload.recipient.cc · Q sale 고객 상세 invoice_cc 로 명시적으로 받는다.
+  toJSON() { const o = super.toJSON(); delete o.invoice_cc_emails; return o; }
+}
 
 Client.init({
   id: {
@@ -161,7 +165,9 @@ Client.init({
   billing_contact_name: { type: DataTypes.STRING(100), allowNull: true },
   billing_contact_email: { type: DataTypes.STRING(200), allowNull: true },
   billing_contact_phone: { type: DataTypes.STRING(40), allowNull: true, comment: '세금계산서 담당자 연락처' },
-  email_aliases: { type: DataTypes.JSON, allowNull: true, comment: '추가 이메일 별칭 배열 — 메일 수신 시 client 자동 매칭용' }
+  email_aliases: { type: DataTypes.JSON, allowNull: true, comment: '추가 이메일 별칭 배열 — 메일 수신 시 client 자동 매칭용' },
+  // 청구서 메일 참조(CC) — 이 고객에게 가는 모든 청구서 메일(발송·재발송·독촉·자동 정기청구)에 붙는다. 정규화는 invoiceRecipient.normalizeCc 한 곳(2026-12-03 Fable)
+  invoice_cc_emails: { type: DataTypes.JSON, allowNull: true, comment: '청구서 메일 참조 주소 배열(≤5)' }
 }, {
   sequelize,
   tableName: 'clients',

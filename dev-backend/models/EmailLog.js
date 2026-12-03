@@ -19,6 +19,8 @@ EmailLog.init({
   related_entity_type: { type: DataTypes.STRING(40), allowNull: true },
   related_entity_id: { type: DataTypes.BIGINT, allowNull: true },
   business_id: { type: DataTypes.INTEGER, allowNull: true, references: { model: 'businesses', key: 'id' } },
+  // 참조(CC)로 실제 실은 주소(콤마) — 외부 발송 로그 규칙: 누가 받았는지 남긴다(2026-12-03 청구서 참조)
+  cc_emails: { type: DataTypes.TEXT, allowNull: true },
   // 응답 신원 (요청한 사용자, 있으면)
   initiated_by: { type: DataTypes.INTEGER, allowNull: true, references: { model: 'users', key: 'id' } },
   // 재발송 카운트 — 0 부터 시작, retry endpoint 호출 시 증가

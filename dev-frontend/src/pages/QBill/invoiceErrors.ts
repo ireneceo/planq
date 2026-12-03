@@ -14,6 +14,8 @@ const CODE_KEY: Record<string, string> = {
   attachment_target_not_found: 'attach.error.notFound',
   attachment_target_invalid: 'attach.error.failed',
   too_many_attachments: 'attach.error.tooMany',
+  // 메일 참조 — 확인 창이 본 참조와 서버 값이 다를 때(409). 드로어가 다시 읽어 바뀐 참조를 보여 준다
+  cc_changed: 'cc.changed',
 };
 
 /** 알려진 거절 코드면 qbill 문구, 아니면 null(부르는 쪽이 자기 기본 문구를 쓴다). t 는 useTranslation('qbill').t */

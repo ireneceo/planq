@@ -227,7 +227,8 @@ async function billOneSubscription(sub, today = new Date()) {
     setImmediate(async () => {
       try {
         const { sendInvoiceEmail } = require('./emailService');
-        const recipient = billRecipientOf(client);
+        // 받는 주소·참조 — 수동 발송과 같은 한 함수(invoiceRecipient.mailTargetsOf · 2026-12-03 Fable ⑥)
+        const { to: recipient, cc } = await require('./invoiceRecipient').mailTargetsOf(invoice);
         if (!recipient) { console.warn('[clientSub email] sub', sub.id, 'no recipient'); return; }
         const shareUrl = `${appUrl()}/public/invoices/${shareToken}`;
         // PDF 첨부 — 실패해도 메일은 발송(수동 발송 라우트와 동일 정책). 조용히 넘어가지 않는다.
@@ -248,7 +249,8 @@ async function billOneSubscription(sub, today = new Date()) {
           } catch { /* 알림 실패가 발송을 막지 않는다 */ }
         }
         await sendInvoiceEmail({
-          to: recipient, invoiceNumber, title, total: line.invoice.grand_total, currency: invoice.currency,
+          to: recipient, cc, businessId: invoice.business_id, invoiceId: invoice.id,
+          invoiceNumber, title, total: line.invoice.grand_total, currency: invoice.currency,
           dueDate: invoice.due_date, senderName: business.brand_name || business.name || '',
           ...require('./workspaceSender').workspaceSender(business),
           // 첨부 유무 분기 — 첨부 없이 "첨부된 청구서" 라고 안내하면 거짓.

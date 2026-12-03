@@ -92,7 +92,8 @@
     "taxEmail": "Tax invoice email",
     "crPhone": "Mobile (cash receipt)",
     "contactEmail": "Email",
-    "helper": "Auto-fills tax invoice / cash receipt details when issuing invoices. Also saved here when the client enters it on the invoice."
+    "helper": "Auto-fills tax invoice / cash receipt details when issuing invoices. Also saved here when the client enters it on the invoice.",
+    "invoiceCc": "Invoice email CC"
   },
   "projectStatus": {
     "active": "Active",

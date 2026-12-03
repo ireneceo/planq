@@ -32,3 +32,14 @@ paths:
   송금은 경리 직원이 하는 일이 많다 — 담당자 개인 이름을 먼저 쓰지 않는다. 드로어·공개 페이지·메일은 서버 값을 그대로 쓴다.
 - 고치는 문 `PATCH /api/invoices/:biz/:id/payer-label`(qbill 쓰기, 빈 값 = 자동) · 화면 `pages/QBill/PayerCodeEditor`(이름 부분을 누르면 입력칸).
 - 받는 쪽(공개 페이지·메일)에는 «번호만 그대로면 이름은 바꿔 써도 된다» 를 같이 적는다.
+
+## 청구서 메일 참조(CC)도 **한 함수**가 정한다 (2026-12-03 박제 — Fable 설계 `docs/INVOICE_CC_DESIGN.md`)
+
+> Irene: *"청구서 발행하는 거 보낼 때 참조인들 있어야 하면 어떻게 해?"*
+
+- 정본 `services/invoiceRecipient.mailTargetsOf(invoice)` → `{to, cc}` — 등록 고객이면 `clients.invoice_cc_emails`(그 고객의 **모든** 청구서 메일 · 자동 정기청구·구독청구 포함), 외부 수신이면 `invoices.cc_emails`(meta 아님 — meta 는 통째로 덮인다).
+- 청구서 메일 5길(발송·재발송·독촉·정기청구 cron·구독청구 cron)이 모두 이 함수. 미리보기(본인)는 cc 없음. `sendInvoiceEmail`·`sendPaymentReminderEmail` 은 `cc` 가 배열이 아니면 throw(빠뜨린 새 길이 조용히 cc 없이 나가지 않게).
+- 확인 창이 본 참조를 `cc_confirmed` 로 보낸다 — 서버 값과 다르면 409 `cc_changed`(`services/invoiceCc.confirmOr409`). 재발송·독촉도 확인 창이 있다.
+- 저장 `PUT /api/invoices/:biz/:id/cc`(qbill 쓰기 + 등록 고객이면 Q sale 쓰기) · `…/clients/:clientId/cc`(Q sale). 차단 주소는 저장 때 400, 발송 때는 빼고 `cc_dropped` 기록. 상한 5. 로그 `email_logs.cc_emails`.
+- cc 칸은 모델 toJSON 이 내린다 — 고객 역할 응답·공개 페이지·PDF·AI 에 없다. 직원 상세에만 `recipient.cc`.
+- 화면: `components/QBill/InvoiceCcLine`(청구서 상세 «받는 쪽» · Q sale 증빙 정보 같은 부품) + `InvoiceCcModal`.

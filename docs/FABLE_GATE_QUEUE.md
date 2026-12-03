@@ -1,6 +1,14 @@
 # Fable 게이트 대기열 → **판정 기록 보관소** (2026-10-08 부터)
 
 
+### 2026-12-03 방 318c3517 — 청구서 메일 참조(CC) — 설계 **DESIGN-FIX**(§4 반영) · 완료 1차 **FAIL** → 2차 **PASS**
+- 1차 FAIL(차단 2): ① 고객 역할 청구서 상세·목록이 meta 를 그대로 내보내 `meta.email_delivery.cc` 로 참조 주소가 샘(설계 ⑦) ② 원소 하나에 «a,b,c» 묶음이면 상한 5·받는 주소 제외·중복이 뚫려 7개 + to 로 실제 발송(판정 5)
+- 수정: Invoice.toJSON 이 meta.email_delivery 의 cc·cc_dropped 를 모든 응답에서 뺌(DB·email_logs·감사엔 남음) · `emailService.isSingleAddress` 한 함수 — normalizeCc(저장)와 deliverEmail(발송) 둘 다 원소를 쪼개 주소 하나씩 검사, 상한·to·중복은 쪼갠 뒤
+- 2차 PASS 근거: 고객 역할 14곳 표식 0(대조군 DB 표식 있음) · 콤마·세미콜론·공백·탭 묶음 6+ → 400 cc_too_many · 이름<주소>·따옴표·괄호·255자·객체 → 400 · 옛 묶음 DB 값도 GET·실발송 5개·to 없음 · 마지막 방어선 sendMail.cc 5개 + dropped · 기존 시험 30/30 · 9/9. 1차에서 통과: 권한(qbill 쓰기 + Q sale 쓰기 · 외부 수신 qbill 만) · 실 sendMail 포착(발송·재발송·독촉 성공 길·구독 청구 cron·미리보기 cc 없음·409 때 0통)
+- 비차단 남김: ① cc_confirmed 안 보내면 검사 없이 통과(옛 화면 허용) — 새 화면 배포 뒤 필수로 조이기 권고 ② 기존 결함 bill_events ENUM 에 'delivered' 없음 → email_cc 이력도 안 남음 ③ 상세 참조 줄 canEdit 고정(편집 창이 서버 can_edit 로 읽기 전용이라 403 길 없음) ④ 구독 등록 확인 창에 참조 안 보임 ⑤ 제어문자 주소 → PASS 뒤 isSingleAddress 에 \x00-\x1f\x7f 차단 추가(자체 검증 30/30·12/0)
+- 덤: 결제 독촉 늘 500(ReferenceError) 고침 — Fable 이 실발송 길 200 reminder_sent 로 확인 · 청구서 상세 첨부 칸 여러 벌(형제 key 충돌 — 위 7cba867e 비차단 ⑤) 고침, 3폭 한 벌 확인
+
+
 ### 2026-12-02 방 7cba867e — 청구서 채팅방 공유(고객 방 다시 올리기 · 팀 방 참고 카드) · 상세 버튼 정리 — 설계 권고 · 완료 1차 **FAIL** → 2차 **FAIL** → 3차 **PASS**
 - 1차 FAIL(차단 2): 결제 완료 건을 올리면 카드가 «결제 요청»(deliverChat 이 status sent·paid_at null 고정) + 고객에게 «청구서 도착» 알림 · 동시 두 번 누르면 카드 2장·결제자 알림 2건(판정이 백그라운드로 만들어지는 카드를 봄)
 - 수정: deliverChat 카드 status/paid_at = 지금 값 · chat-post 가 청구서 행 FOR UPDATE 안에서 판정하고 chat_delivery=queued 를 커밋한 뒤 발송 · 결제 완료 건은 결제자 알림 안 함

@@ -31,6 +31,7 @@ import InvoiceDatesSection from './InvoiceDatesSection';
 import CardPayLinkSection, { cardPayLinkVisible } from './CardPayLinkSection';
 import PayerCodeEditor from './PayerCodeEditor';
 import InvoiceAttachmentsField from '../../components/QBill/InvoiceAttachmentsField';
+import InvoiceCcLine from '../../components/QBill/InvoiceCcLine';
 import InvoiceIssuerActions from './InvoiceIssuerActions';
 import { useTimeFormat } from '../../hooks/useTimeFormat';
 import { isEnterAction } from '../../utils/imeKey';
@@ -383,7 +384,7 @@ export default function InvoiceDetailDrawer({ invoice: initialInvoice, onClose, 
   //   (sendBusy 훅 선언은 위 useState 블록 — early return 위 — 에 있다)
   // 수신처가 없으면 보낼 곳이 없다 — 버튼을 비활성화하고 이유를 붙인다.
   // 받을 곳(메일·채팅)은 InvoiceIssuerActions 가 확인 창에서 고르게 한다 — 채팅방이 있으면 «메일·채팅 모두 / 메일만».
-  const doSendInvoice = async (opts: { send_email: boolean; send_chat: boolean }) => {
+  const doSendInvoice = async (opts: { send_email: boolean; send_chat: boolean; cc_confirmed?: string[] }) => {
     if (sendBusy) return;
     setSendBusy(true); setRemindNote(null);
     try {
@@ -393,7 +394,7 @@ export default function InvoiceDetailDrawer({ invoice: initialInvoice, onClose, 
     }
     // 위 :201 주석의 규칙 — 재무 헬퍼는 throw 한다(403 owner_only·400 invalid_state 등).
     //   catch 가 없으면 다른 탭이 먼저 발송했을 때 스피너만 풀리고 draft 인 채로 침묵한다.
-    catch (e) { financeErr(e); }
+    catch (e) { financeErr(e); if (e instanceof Error && e.message === 'cc_changed') void refresh(); }
     finally { setSendBusy(false); }
   };
 
@@ -433,17 +434,20 @@ export default function InvoiceDetailDrawer({ invoice: initialInvoice, onClose, 
       setPreviewBusy(false);
     }
   };
-  const handleSendReminder = async () => {
+  const handleSendReminder = async (ccConfirmed?: string[]) => {
     if (!invoice || remindBusy) return;
     setRemindBusy(true);
     setRemindNote(null);
     try {
-      await sendInvoiceReminder(invoice.business_id, invoice.id);
+      await sendInvoiceReminder(invoice.business_id, invoice.id, undefined, ccConfirmed);
       setRemindNote({ tone: 'ok', text: t('detail.reminder.sent', { defaultValue: '독촉 메일을 보냈습니다' }) as string });
       await refresh();
     } catch (e) {
       const msg = e instanceof Error ? e.message : '';
-      if (msg.includes('cooldown')) {
+      if (msg === 'cc_changed') {
+        setRemindNote({ tone: 'warn', text: t('cc.changed', { defaultValue: '그 사이 참조가 바뀌었어요. 바뀐 참조를 확인한 뒤 다시 보내 주세요' }) as string });
+        await refresh();
+      } else if (msg.includes('cooldown')) {
         setRemindNote({ tone: 'warn', text: t('detail.reminder.cooldown', { defaultValue: '최근에 보냈어요. 잠시 후 다시 시도해 주세요' }) as string });
       } else if (msg.includes('no_recipient')) {
         setRemindNote({ tone: 'warn', text: t('detail.reminder.noRecipient', { defaultValue: '고객 이메일이 없어 보낼 수 없어요' }) as string });
@@ -466,18 +470,21 @@ export default function InvoiceDetailDrawer({ invoice: initialInvoice, onClose, 
       setOverdueNotifyBusy(false);
     }
   };
-  const handleResend = async () => {
+  const handleResend = async (ccConfirmed?: string[]) => {
     if (!invoice || resendBusy) return;
     setResendBusy(true);
     setResendNote(null);
     try {
-      const r = await resendInvoice(invoice.business_id, invoice.id);
+      const r = await resendInvoice(invoice.business_id, invoice.id, undefined, ccConfirmed);
       // 백그라운드 발송 — 결과는 위 발송 상태 줄이 말한다
       setResendNote({ tone: 'ok', text: t('detail.resend.queued', { to: r.to, defaultValue: `${r.to} 로 다시 보내는 중입니다` }) as string });
       await refresh();
     } catch (e) {
       const msg = e instanceof Error ? e.message : '';
-      if (msg.includes('no_recipient')) {
+      if (msg === 'cc_changed') {
+        setResendNote({ tone: 'warn', text: t('cc.changed', { defaultValue: '그 사이 참조가 바뀌었어요. 바뀐 참조를 확인한 뒤 다시 보내 주세요' }) as string });
+        await refresh();
+      } else if (msg.includes('no_recipient')) {
         setResendNote({ tone: 'warn', text: t('detail.resend.noRecipient', { defaultValue: '고객 이메일이 없어 보낼 수 없어요' }) as string });
       } else if (msg.includes('cooldown') || msg.includes('rate')) {
         setResendNote({ tone: 'warn', text: t('detail.resend.cooldown', { defaultValue: '최근에 보냈어요. 잠시 후 다시 시도해 주세요' }) as string });
@@ -539,6 +546,7 @@ export default function InvoiceDetailDrawer({ invoice: initialInvoice, onClose, 
           isOwner={isOwner}
           isSplit={isSplit}
           sendEmail={sendEmail || null}
+          ccEmails={invoice.recipient?.cc || []}
           shareUrl={shareUrl}
           linkCopied={copiedMemo}
           busy={{ send: sendBusy, preview: previewBusy, resend: resendBusy, remind: remindBusy, pdf: pdfBusy, dup: dupBusy, status: busy }}
@@ -663,8 +671,9 @@ export default function InvoiceDetailDrawer({ invoice: initialInvoice, onClose, 
         )}
 
         {/* 첨부(파일·문서) — 우리 쪽은 붙이기·떼기·«고객에게 보이기», 고객은 보이는 것만(없으면 안 그린다) */}
+        {/* ★ 같은 Body 안 형제끼리 key 가 같으면(InvoiceDatesSection 도 invoice.id) React 가 옛 칸을 못 지워 «첨부» 가 여러 벌 쌓였다(2026-12-03 실측 6벌) — 접두어로 가른다 */}
         <InvoiceAttachmentsField
-          key={invoice.id}
+          key={`attach-${invoice.id}`}
           businessId={invoice.business_id}
           invoiceId={invoice.id}
           canEdit={caps.showIssuerActions && invoice.status !== 'canceled'}
@@ -699,6 +708,12 @@ export default function InvoiceDetailDrawer({ invoice: initialInvoice, onClose, 
                   <MetaVal>{sendEmail || <Missing>{t('detail.parties.noEmail', { defaultValue: '이메일 없음 · 발송 불가' })}</Missing>}</MetaVal>
                 </MetaRow>
               )}
+              {caps.showIssuerActions && sendEmail && (
+                <MetaRow data-testid="invoice-cc-row">
+                  <MetaKey>{t('cc.rowLabel', { defaultValue: '참조' }) as string}</MetaKey>
+                  <MetaVal><InvoiceCcLine target={{ kind: 'invoice', businessId: invoice.business_id, invoiceId: invoice.id }} cc={invoice.recipient?.cc || []} canEdit onChanged={() => { void refresh(); }} /></MetaVal>
+                </MetaRow>
+              )}
               {client?.is_business ? (
                 <>
                   <MetaRow>
@@ -722,7 +737,7 @@ export default function InvoiceDetailDrawer({ invoice: initialInvoice, onClose, 
         </Parties>
 
         {/* 날짜 — 발행일·결제 기한·회차 기한. 보낸 청구서도 여기서 바로 고친다(대표만 · 메일 안 감, 2026-12-01) */}
-        {caps.showIssuerActions && <InvoiceDatesSection key={invoice.id} invoice={invoice} canEdit={isOwner} onSaved={refresh} />}
+        {caps.showIssuerActions && <InvoiceDatesSection key={`dates-${invoice.id}`} invoice={invoice} canEdit={isOwner} onSaved={refresh} />}
 
         {/* 항목 */}
         <Section>

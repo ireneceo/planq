@@ -30,20 +30,22 @@ interface Props {
   isSplit: boolean;
   /** 받는 사람 메일(없으면 null) — 확인 창에 적는다 */
   sendEmail: string | null;
+  /** 메일 참조(서버 값) — 확인 창에 적고, 보낼 때 cc_confirmed 로 같이 보낸다(서버가 다르면 409) */
+  ccEmails: string[];
   shareUrl: string | null;
   linkCopied: boolean;
   busy: { send: boolean; preview: boolean; resend: boolean; remind: boolean; pdf: boolean; dup: boolean; status: boolean };
   onEdit?: () => void;
   onDuplicate: () => void;
-  onSend: (opts: { send_email: boolean; send_chat: boolean }) => void;
+  onSend: (opts: { send_email: boolean; send_chat: boolean; cc_confirmed?: string[] }) => void;
   onPreview: () => void;
   onDelete: () => void;
   onCopyLink: () => void;
   onDownloadPdf: () => void;
   onMarkPaid: () => void;
   onUnmarkPaid: () => void;
-  onResend: () => void;
-  onRemind: () => void;
+  onResend: (ccConfirmed: string[]) => void;
+  onRemind: (ccConfirmed: string[]) => void;
   onCancel: () => void;
 }
 
@@ -71,17 +73,21 @@ export default function InvoiceIssuerActions(p: Props) {
 
   const room = target?.conversation ? (target.conversation.title || t('detail.chatPost.roomFallback', '고객 대화방') as string) : null;
 
+  // 참조 한 줄 — 확인 창 문구 끝에 붙인다(외부 발송은 어디로 가는지 주소를 적는다). 없으면 빈 문자열
+  const cc = p.ccEmails;
+  const ccLine = cc.length ? `\n${t('cc.confirmLine', { list: cc.join(', '), defaultValue: '참조: {{list}}' })}` : '';
+
   // ── 초안 발송: 채팅방이 있으면 «메일·채팅 모두» / «메일만» ─────────────
   const askSend = () => {
     const email = p.sendEmail;
     if (room && email) {
       setAsk({
         title: t('detail.confirm.sendTitle', '청구서 발송') as string,
-        message: t('detail.confirm.sendMsgBoth', { email, room, defaultValue: '보낼 곳\n· 메일: {{email}}\n· 채팅: «{{room}}» 방\n\n보낸 뒤에는 되돌릴 수 없습니다.' }) as string,
+        message: `${t('detail.confirm.sendMsgBoth', { email, room, defaultValue: '보낼 곳\n· 메일: {{email}}\n· 채팅: «{{room}}» 방\n\n보낸 뒤에는 되돌릴 수 없습니다.' })}${ccLine}`,
         confirmText: t('detail.confirm.sendBoth', '메일·채팅 모두') as string,
         secondaryText: t('detail.confirm.sendMailOnly', '메일만') as string,
-        onConfirm: () => { setAsk(null); p.onSend({ send_email: true, send_chat: true }); },
-        onSecondary: () => { setAsk(null); p.onSend({ send_email: true, send_chat: false }); },
+        onConfirm: () => { setAsk(null); p.onSend({ send_email: true, send_chat: true, cc_confirmed: cc }); },
+        onSecondary: () => { setAsk(null); p.onSend({ send_email: true, send_chat: false, cc_confirmed: cc }); },
       });
     } else if (room) {
       setAsk({
@@ -93,11 +99,22 @@ export default function InvoiceIssuerActions(p: Props) {
       setAsk({
         title: t('detail.confirm.sendTitle', '청구서 발송') as string,
         message: (email
-          ? t('detail.confirm.sendMsgTo', { email, defaultValue: '{{email}} 로 청구서 메일을 보냅니다. 보낸 뒤에는 되돌릴 수 없습니다. 계속할까요?' })
+          ? `${t('detail.confirm.sendMsgTo', { email, defaultValue: '{{email}} 로 청구서 메일을 보냅니다. 보낸 뒤에는 되돌릴 수 없습니다. 계속할까요?' })}${ccLine}`
           : t('detail.confirm.sendMsgNoEmail', '이 고객은 이메일 주소가 없어 메일은 나가지 않습니다. 계속할까요?')) as string,
-        onConfirm: () => { setAsk(null); p.onSend({ send_email: true, send_chat: false }); },
+        onConfirm: () => { setAsk(null); p.onSend({ send_email: true, send_chat: false, cc_confirmed: cc }); },
       });
     }
+  };
+
+  // ── 메일 다시 보내기·결제 독촉 — 받는 사람·참조를 적고 묻는다(참조가 붙으면 받는 사람이 늘어나는 외부 발송 · Fable 2026-12-03 ⑥)
+  const askMail = (kind: 'resend' | 'remind') => {
+    const email = p.sendEmail || '';
+    setAsk({
+      title: (kind === 'resend' ? t('cc.resendTitle', '메일 다시 보내기') : t('cc.remindTitle', '결제 독촉 보내기')) as string,
+      message: `${t('cc.confirmTo', { email, defaultValue: '받는 사람: {{email}}' })}${ccLine}\n\n${t('cc.confirmAsk', '이 주소로 보낼까요?')}`,
+      confirmText: t('cc.confirmSend', '보내기') as string,
+      onConfirm: () => { setAsk(null); if (kind === 'resend') p.onResend(cc); else p.onRemind(cc); },
+    });
   };
 
   // ── 고객 채팅방에 올리기 ─────────────────────────────────────────
@@ -173,7 +190,7 @@ export default function InvoiceIssuerActions(p: Props) {
       // 언제 마지막으로 보냈는지는 메뉴 글자에 붙인다(옛 버튼은 마우스를 올려야 보였다)
       label: p.busy.resend ? t('detail.resend.sending', '보내는 중…') as string
         : `${t('detail.resend.menu', '메일 다시 보내기')}${inv.meta?.last_resent_at ? ` (${t('detail.resend.lastSent', { days: daysSinceIso(inv.meta.last_resent_at), defaultValue: '최근 재발송 · {{days}}일 전' })})` : ''}`,
-      onClick: p.onResend,
+      onClick: () => askMail('resend'),
     });
   }
   if (live && inv.client_id) {
@@ -181,7 +198,7 @@ export default function InvoiceIssuerActions(p: Props) {
       key: 'remind', testId: 'invoice-send-menu-remind', disabled: p.busy.remind,
       label: p.busy.remind ? t('detail.reminder.sending', '보내는 중…') as string
         : `${t('detail.reminder.action', '결제 독촉 보내기')}${inv.meta?.last_reminder_at ? ` (${t('detail.reminder.lastSent', { days: daysSinceIso(inv.meta.last_reminder_at), defaultValue: '최근 발송 · {{days}}일 전' })})` : ''}`,
-      onClick: p.onRemind,
+      onClick: () => askMail('remind'),
     });
   }
   sendItems.push({

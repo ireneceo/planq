@@ -164,7 +164,8 @@ async function billOneProject(project, today = new Date()) {
     setImmediate(async () => {
       try {
         const { sendInvoiceEmail } = require('./emailService');
-        const recipient = client.tax_invoice_email || client.billing_contact_email || client.invite_email;
+        // 받는 주소·참조 — 수동 발송과 같은 한 함수(invoiceRecipient.mailTargetsOf · 2026-12-03 Fable ⑥)
+        const { to: recipient, cc } = await require('./invoiceRecipient').mailTargetsOf(invoice);
         if (!recipient) {
           console.warn('[recurring_invoice email] proj', project.id, 'no recipient');
           return;
@@ -192,6 +193,9 @@ async function billOneProject(project, today = new Date()) {
         }
         await sendInvoiceEmail({
           to: recipient,
+          cc,
+          businessId: invoice.business_id,
+          invoiceId: invoice.id,
           invoiceNumber,
           title: invoice.title,
           total: grandTotal,

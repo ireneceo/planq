@@ -119,11 +119,13 @@ async function purgeRest(businessId) {
         display_name: '삭제된 고객', display_name_localized: null, invite_token: null, invite_email: null,
         phone: null, email_aliases: null, notes: null, summary: null, summary_json: null,
         billing_contact_name: null, billing_contact_email: null, billing_contact_phone: null,
-        job_title: null, department: null,
+        job_title: null, department: null, invoice_cc_emails: null,
       }, { where: { id: { [Op.in]: clientIds } }, transaction: t });
       // 대화방 제목에 고객 이름이 박제돼 있다(clientOnboarding) — 계정 탈퇴 익명화와 같은 처리
       await M.Conversation.update({ title: '삭제된 고객' }, { where: { client_id: { [Op.in]: clientIds } }, transaction: t });
     }
+    // 외부 수신 청구서의 참조(CC) 주소 — 세무 증빙이 아니라 연락처다(2026-12-03 청구서 참조)
+    await M.Invoice.update({ cc_emails: null }, { where: { ...where, cc_emails: { [Op.ne]: null } }, transaction: t });
 
     await M.Subscription.update(
       { status: 'canceled', cancel_reason: 'workspace_purged' },

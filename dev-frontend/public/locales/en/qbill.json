@@ -1368,5 +1368,36 @@
       "canceled": "Attachments can't be changed on a canceled invoice",
       "uploadFailed": "Some files couldn't be uploaded"
     }
+  },
+  "cc": {
+    "title": "Email CC",
+    "to": "To",
+    "noTo": "None — no email will be sent",
+    "scopeClient": "Copied on every invoice email to this client (send, resend, payment reminder and automatic recurring billing).",
+    "scopeInvoice": "Copied on this invoice's emails only (send and resend).",
+    "label": "CC (up to {{max}})",
+    "none": "None",
+    "placeholder": "Type an address and press Enter",
+    "fromContacts": "Pick from client contacts",
+    "save": "Save",
+    "saving": "Saving…",
+    "loadFailed": "Couldn't load CC",
+    "change": "Change",
+    "add": "Add CC",
+    "rowLabel": "CC",
+    "confirmLine": "CC: {{list}}",
+    "confirmTo": "To: {{email}}",
+    "confirmAsk": "Send to these addresses?",
+    "confirmSend": "Send",
+    "resendTitle": "Resend email",
+    "remindTitle": "Send payment reminder",
+    "changed": "The CC list changed in the meantime. Check the new CC and send again.",
+    "err": {
+      "invalid": "Some addresses can't receive email (example or test addresses)",
+      "tooMany": "Up to {{max}} CC addresses",
+      "forbidden": "You don't have permission to change CC (needs invoice and client write access)",
+      "failed": "Couldn't save. Please try again",
+      "format": "Not an email address: {{addr}}"
+    }
   }
 }
