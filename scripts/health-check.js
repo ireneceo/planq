@@ -1883,6 +1883,7 @@ function defineAccessTests() {
     ['invite', 'invite_mail', '초대 메일 실패가 응답에 보인다 (0-F)'],
     ['displayname', 'displayname', 'Q sale 담당·등록자·단계 변경자 = 워크스페이스 표시명 · 응답 원문에 계정 이름 0 (2026-10-23)'],
     ['displayname', 'displayname_wide', '프로젝트·업무·문서 응답 원문에 계정 이름 0 · 표시명 실림 (2026-10-23)'],
+    ['displayname', 'displayname_wide2', '채팅·프로젝트 목록·메시지·노트·이슈·멤버·파일·Q info 응답 원문에 계정 이름 0 (2026-12-03)'],
     ['retention', 'content_purge', '문서·정보 휴지통 회차가 만료 행만 지운다 · 리포트 모드 기본 · 라우트와 같은 함수 (0-D)'],
   ];
   let swept = false;

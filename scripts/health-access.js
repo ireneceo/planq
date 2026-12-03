@@ -734,6 +734,54 @@ const cases = {
     return `${seen.join(' · ')} — 계정 이름 0 · 표시명 실림(대조군)`;
   },
 
+  // 2026-12-03 Irene «채팅에서 프로젝트 정보에 프로필 본명 나오잖아 … 모든 것» — 프로젝트 목록(채팅 우측 프로젝트 정보가 읽는 응답)이
+  //   멤버 name 을 계정 이름 그대로 실었다. 사람이 실리는 채팅·프로젝트·자료 조회를 넓게 훑는다(위 케이스와 같은 판정).
+  async displayname_wide2() {
+    const w = await makeWorld();
+    await M.User.update({ name: `ACCT${stamp}a` }, { where: { id: w.A.id }, hooks: false });
+    await M.User.update({ name: `ACCT${stamp}o` }, { where: { id: w.O.id }, hooks: false });
+    await M.BusinessMember.update({ name: `WSN${stamp}a` }, { where: { business_id: w.biz.id, user_id: w.A.id } });
+    await M.BusinessMember.update({ name: `WSN${stamp}o` }, { where: { business_id: w.biz.id, user_id: w.O.id } });
+    const proj = await M.Project.create({ business_id: w.biz.id, name: `[ha] p ${stamp}`, owner_user_id: w.O.id, visibility: 'workspace' }, { hooks: false });
+    await M.ProjectMember.create({ project_id: proj.id, user_id: w.A.id, role: 'member', is_pm: true });
+    const conv = await M.Conversation.create({ business_id: w.biz.id, project_id: proj.id, title: `[ha] conv ${stamp}`, status: 'active', channel_type: 'internal' }, { hooks: false });
+    for (const u of [w.O, w.A]) await M.ConversationParticipant.create({ conversation_id: conv.id, user_id: u.id, role: 'member' }, { hooks: false });
+    await M.Message.create({ conversation_id: conv.id, sender_id: w.A.id, content: `ha msg ${stamp}` }, { hooks: false });
+    await M.ProjectNote.create({ project_id: proj.id, conversation_id: conv.id, business_id: w.biz.id, author_user_id: w.A.id, body: 'ha note', visibility: 'internal' }, { hooks: false }).catch(() => null);
+    await M.ProjectIssue.create({ project_id: proj.id, conversation_id: conv.id, business_id: w.biz.id, author_user_id: w.A.id, body: 'ha issue' }, { hooks: false }).catch(() => null);
+    await makeFile(w.biz, w.A, { project_id: proj.id });
+    await makeKb(w.biz, w.A, 'L4');
+    const cli = await M.Client.create({ business_id: w.biz.id, display_name: `[ha] c ${stamp}`, status: 'managed' }, { hooks: false });
+    await M.AuditLog.create({ business_id: w.biz.id, user_id: w.A.id, action: 'client.update', target_type: 'client', target_id: cli.id });
+    const reqs = [
+      ['고객 변경 이력', `/api/clients/${w.biz.id}/${cli.id}/history`],
+      ['프로젝트 목록(채팅 프로젝트 정보)', `/api/projects?business_id=${w.biz.id}`],
+      ['프로젝트 대화방', `/api/projects/${proj.id}/conversations`],
+      ['대화방 목록', `/api/conversations/${w.biz.id}`],
+      ['대화방 상세', `/api/conversations/${w.biz.id}/${conv.id}`],
+      ['대화 참여자', `/api/conversations/${w.biz.id}/${conv.id}/participants`],
+      ['메시지', `/api/projects/conversations/${conv.id}/messages`],
+      ['대화 노트', `/api/projects/conversations/${conv.id}/notes`],
+      ['대화 이슈', `/api/projects/conversations/${conv.id}/issues`],
+      ['프로젝트 노트', `/api/projects/${proj.id}/notes`],
+      ['프로젝트 이슈', `/api/projects/${proj.id}/issues`],
+      ['멤버 목록', `/api/businesses/${w.biz.id}/members`],
+      ['파일 목록', `/api/files/${w.biz.id}`],
+      ['Q info 목록', `/api/businesses/${w.biz.id}/kb/documents`],
+    ];
+    const seen = []; const bad = []; const noPerson = [];
+    for (const [label, path] of reqs) {
+      const r = await call(w.O, 'GET', path);
+      if (r.status !== 200) { bad.push(`${label} ${r.status}`); continue; }
+      const at = r.raw.indexOf(`ACCT${stamp}`);
+      if (at >= 0) { bad.push(`${label} 계정 이름 — …${r.raw.slice(Math.max(0, at - 100), at + 24)}… (${path})`); continue; }
+      if (!r.raw.includes(`WSN${stamp}`)) { noPerson.push(label); continue; }
+      seen.push(label);
+    }
+    assert(!bad.length, bad.join(' | '));
+    return `${seen.join(' · ')} — 계정 이름 0 · 표시명 실림(대조군)${noPerson.length ? ` · 사람 안 실림(판정 밖): ${noPerson.join(', ')}` : ''}`;
+  },
+
 };
 
 (async () => {

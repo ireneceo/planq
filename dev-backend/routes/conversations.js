@@ -246,6 +246,9 @@ router.get('/:businessId', authenticateToken, attachWorkspaceScope(), async (req
       if (req.scope?.isClient) delete obj.project_auto_join;   // 고객 응답에는 싣지 않는다(Fable 판정 1)
       return obj;
     });
+    // 참여자 이름 = 워크스페이스 표시명(2026-12-03 — 대화방 목록 참여자가 계정 실명으로 나갔다 · health-check displayname_wide2)
+    const allParts = enriched.flatMap((o) => (Array.isArray(o.participants) ? o.participants : []));
+    if (allParts.length) await applyMemberDisplayName(allParts, Number(req.params.businessId), ['User']);
     // 정렬: 핀 우선 (pinned_at NOT NULL DESC), 그 안에서 last_message_at DESC
     enriched.sort((a, b) => {
       const ap = a.my_pinned_at ? 1 : 0;

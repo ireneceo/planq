@@ -389,6 +389,9 @@ router.get('/', authenticateToken, async (req, res, next) => {
         json.projectMembers = json.projectMembers.map(m => {
           const bm = bmMap.get(m.user_id);
           if (m.User && bm) {
+            // name 도 덮는다 — 상세(loadProjectDetail)와 같은 규칙. display_name 을 안 보는 화면(채팅 프로젝트 정보)이 계정 실명을 보였다(2026-12-03)
+            if (bm.name) m.User.name = bm.name;
+            if (bm.name_localized) m.User.name_localized = bm.name_localized;
             m.User.display_name = bm.name || null;
             m.User.display_name_localized = bm.name_localized || null;
             m.User.workspace_role = bm.role;

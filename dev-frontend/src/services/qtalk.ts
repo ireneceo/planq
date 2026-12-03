@@ -18,7 +18,7 @@ export interface ApiProjectMember {
   user_id: number;
   role: string | null;
   role_order: number;
-  User?: { id: number; name: string; email: string };
+  User?: { id: number; name: string; email: string; name_localized?: Record<string, string> | null; display_name?: string | null; display_name_localized?: Record<string, string> | null };
 }
 
 export interface ApiProjectClient {

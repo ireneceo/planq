@@ -1089,7 +1089,12 @@ router.get('/:businessId/members', authenticateToken, checkBusinessAccess, async
       //   ★ 다른 필드는 건드리지 않는다 — 여기서 더 걷어내면 멤버 선택자·표시명이 조용히 깨진다.
       delete o.hourly_rate;
       delete o.monthly_salary;
-      if (o.user) { o.user.display_name = m.name || null; o.user.display_name_localized = m.name_localized || null; }
+      if (o.user) {
+        // name 도 덮는다 — user.name 을 그대로 읽는 화면(담당자·참여자 고르기 등 20여 곳)이 계정 실명을 보였다(2026-12-03 health-check displayname_wide2)
+        if (m.name) o.user.name = m.name;
+        if (m.name_localized) o.user.name_localized = m.name_localized;
+        o.user.display_name = m.name || null; o.user.display_name_localized = m.name_localized || null;
+      }
       return o;
     });
     // 드로어 «마지막 활동» — 로그인 ∨ 세션 갱신 중 늦은 쪽(services/lastActive)

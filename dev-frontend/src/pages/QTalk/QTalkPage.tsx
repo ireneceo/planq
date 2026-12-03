@@ -95,7 +95,7 @@ function apiProjectToMock(p: qtalkApi.ApiProject): MockProject {
     color: p.color || null,
     members: (p.projectMembers || []).map((m) => ({
       user_id: m.user_id,
-      name: m.User?.name || `user ${m.user_id}`,
+      name: displayName(m.User, i18n.language) || `user ${m.user_id}`,
       role: m.role,
       avatar_color: '#64748B',
       is_default_assignee: m.user_id === p.default_assignee_user_id,

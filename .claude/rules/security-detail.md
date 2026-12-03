@@ -101,6 +101,7 @@ paths:
   `users.name`(계정 이름)을 그대로 내보내지 않는다. `services/displayName.applyMemberDisplayName` 으로 덮거나 `display_name` 을 같이 싣는다.
   dev 시험 워크스페이스는 표시명이 비어 있어 **화면으로는 안 보인다** — 판정은 `health-check --category=displayname`(계정 이름·표시명을 서로 다른 고유 문자열로 두고
   응답 원문으로 · 대조군 = 표시명이 실렸는가). 사람이 실리는 새 화면 API 는 `scripts/health-access.js displayname_wide` 의 목록에 한 줄 더한다.
+  ★ 2026-12-03 (Irene «채팅 프로젝트 정보에 프로필 본명 … 모든 것») — `display_name` 만 같이 싣고 `name` 을 계정 이름으로 두면 `name` 을 읽는 화면에서 샌다(프로젝트 목록·멤버 목록·대화방 목록·고객 변경 이력이 그랬다). **표시명이 있으면 `name` 도 덮는다**(applyMemberDisplayName 과 같은 규칙). 넓은 훑기 `displayname_wide2`(채팅·메시지·노트·이슈·멤버·파일·고객 이력 12곳).
 - **관리자는 남의 개인 메일 계정을 끄기만 한다**(공용 전환은 주인만, 2026-10-09 D4).
 - **멤버 초대는 수락할 때만 계정을 붙인다** (2026-10-15 Fable D1) — 멤버십을 읽는 곳은 `user_id` 로 찾고 `joined_at` 을 안 보므로,
   초대 순간 `business_members.user_id` 를 채우면 **수락 전부터 멤버**다(거절 불가·만료 뒤에도). 초대 행은 `user_id NULL` 로 만들고

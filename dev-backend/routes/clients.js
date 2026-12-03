@@ -259,7 +259,10 @@ router.get('/:businessId/:id/history', authenticateToken, checkBusinessAccess, r
       order: [['created_at', 'DESC']],
       limit: 100,
     });
-    successResponse(res, rows);
+    // 바꾼 사람 이름 = 워크스페이스 표시명(2026-12-03 — 고객 변경 이력이 계정 실명을 보였다)
+    const out = rows.map((r) => r.toJSON());
+    await require('../services/displayName').applyMemberDisplayName(out, Number(req.params.businessId), ['User']);
+    successResponse(res, out);
   } catch (error) { next(error); }
 });
 
