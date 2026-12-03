@@ -25,7 +25,7 @@
 - 운영 반영: 다음 배포 때.
 
 
-### 답 기다림: 서버 전송 설정(BBR) 바꾸기 — 채팅·파일 다운로드 느림 (방 e0d40a85 · 2026-12-03 · [Opus] · 코드 변경 0줄 · Fable 안 씀 — 측정·설정 권고)
+### ✅ 서버 전송 설정 BBR 로 바꿈 — 채팅·파일 다운로드 느림 (방 e0d40a85 · 2026-12-03 · [Opus] · 코드 변경 0줄 · Fable 안 씀 — 측정·설정 권고)
 - Irene «채팅에서 파일 다운로드 왜 이렇게 느려? 3메가도 안 되는데. 다른 곳도 다».
 - 실측: 서버 안 직통 9MB 0.07초·18MB 0.09초 · dev.planq.kr(nginx·HTTP/2) 9MB 0.08초 → **프로그램·nginx 는 느리지 않다**.
   원인 = 거리: 서버가 독일 베를린(IONOS) · 서울까지 왕복 255~282ms · ping 손실 11.7%(60개 중 7). 같은 3MB 를 한국 서버(카카오·KAIST)에서 받으면 2.9~3.9초, 독일 서버에서 0.13초.
@@ -34,7 +34,9 @@
 - 권고: ① 지금 — 두 서버에 BBR + fq + slow_start_after_idle=0 (sudo, Irene 서버 창, 되돌리기 = 파일 지우고 sysctl --system) ② 나중 결정 — 파일을 한국 가까운 곳(CDN·서울 서버)에서 내보내기(근본, 비용·공개 주소 설계 → Fable 설계 대상).
 - 확인 못 함: 한국 쪽에서 우리 서버로 직접 재기(서울 중계 경유 측정·운영 ssh 읽기 둘 다 권한 거부) · 운영 nginx 설정.
 - 12-03 Irene «권고대로» → sudo 가 필요해 이 방이 못 함(dev 확인: 아직 cubic · fq_codel · 1) → 서버 창 명령 2줄 act 질문 다시 올림.
-- 답이 오면: dev `sysctl net.ipv4.tcp_congestion_control` 이 bbr 인지 읽고, 운영은 Irene 명령 출력으로 확인 → 작업기록 ✅.
+- 12-04 02:24 KST Irene 이 두 서버에 `/etc/sysctl.d/90-bbr.conf` 넣고 적용. 확인: dev 직접 읽기 bbr · fq · slow_start_after_idle 0 (파일 3줄 일치) · 운영은 Irene 출력(bbr · fq). dev.planq.kr·planq.kr 응답 200.
+- 한국 쪽 체감 속도 변화는 확인 못 함(한국→우리 서버 측정 길 없음). 부족하면 다음 단계 = 한국 쪽 파일 전달 설계(Fable 설계 대상).
+- 되돌리기: 두 서버에서 `sudo rm /etc/sysctl.d/90-bbr.conf && sudo sysctl --system`.
 
 ### ✅ 청구서 메일 참조(CC) — 만듦 (방 318c3517 · 2026-12-03 · [Opus] · Fable 설계 1회 DESIGN-FIX 반영 · 완료 검증은 아래)
 - 저장: 등록 고객 = `clients.invoice_cc_emails`(그 고객의 모든 청구서 메일·자동 정기청구 포함) · 외부 수신 = `invoices.cc_emails`. 정본 `invoiceRecipient.mailTargetsOf`. 규칙 `.claude/rules/qbill.md` 끝 절 · 설계 `docs/INVOICE_CC_DESIGN.md`.
