@@ -24,6 +24,15 @@ async function mkLog(o, agoMs) { const r = await PushLog.create(o); made.logs.pu
     ok(classifyPushFailure('web', 503, '') === 'transient', '503 = 일시');
     ok(classifyPushFailure('web', 429, '') === 'ours', '429 = 우리');
     ok(classifyPushFailure('web', 0, 'p256dh value should be 65 bytes long') === 'device', '깨진 키 = 기기');
+    // Fable 완료 검증 FAIL(2026-12-04) — 네트워크 계층 오류가 «기기» 로 떨어지면 오만료·거짓 메일
+    for (const [ch, rs] of [['web', 'getaddrinfo EAI_AGAIN web.push.apple.com'], ['web', 'getaddrinfo ENOTFOUND fcm.googleapis.com'],
+      ['web', 'connect ECONNREFUSED 1.2.3.4:443'], ['apns', 'ENOTFOUND (재시도 1회 후)'], ['apns', 'ERR_HTTP2_GOAWAY_SESSION (재시도 1회 후)'],
+      ['apns', 'connect_error (재시도 1회 후)'], ['fcm', 'EAI_AGAIN (재시도 1회 후)'], ['fcm', 'fetch failed'], ['fcm', 'fcm_token_empty'],
+      ['web', 'Deadlock found when trying to get lock'], ['web', null]]) {
+      ok(classifyPushFailure(ch, 0, rs) === 'transient', `코드 없는 «${rs}» = 일시`);
+    }
+    ok(classifyPushFailure('apns', 0, 'no_token') === 'device', '토큰 없음 = 기기');
+    ok(classifyPushFailure('apns', 0, 'token_error') === 'ours', '우리 키 생성 실패 = 우리');
 
     console.log('① 3회 영구 실패(1시간 넘게) + 같은 host 다른 구독 성공 → 만료');
     const a = await mkSub(UID, tag + '/a'); const other = await mkSub(UID + 0, tag + '/other');
@@ -51,6 +60,12 @@ async function mkLog(o, agoMs) { const r = await PushLog.create(o); made.logs.pu
     for (const ago of [2 * H1, H1, 0]) await mkLog({ user_id: UID, subscription_id: d.id, endpoint_host: HOST, status: 'failed', status_code: 503 }, ago);
     ok(await H.maybeSelfHeal(d, UID) === null, '그대로');
 
+    console.log('④-2 네트워크 오류 3회(1시간+, 성공 증거 있음) → 만료 안 됨');
+    const n = await mkSub(UID, tag + '/net');
+    for (const ago of [2 * H1, H1, 0]) await mkLog({ user_id: UID, subscription_id: n.id, endpoint_host: HOST, status: 'failed', status_code: null, error_message: 'getaddrinfo EAI_AGAIN ' + HOST }, ago);
+    await mkLog({ user_id: UID, subscription_id: other.id, endpoint_host: HOST, status: 'sent', status_code: 201 }, 100);
+    ok(await H.maybeSelfHeal(n, UID) === null, '그대로');
+
     console.log('⑦ APNs provider 403 → 만료 안 됨');
     const e = await mkSub(UID, 'apns:test' + Date.now());
     for (const ago of [2 * H1, H1, 0]) await mkLog({ user_id: UID, subscription_id: e.id, endpoint_host: 'apns', status: 'failed', status_code: 403, error_message: 'InvalidProviderToken' }, ago);
@@ -65,6 +80,7 @@ async function mkLog(o, agoMs) { const r = await PushLog.create(o); made.logs.pu
     ok(H.judgeSystemic([r(1, 1), r(2, 2), r(3, 3)]).alert, '⑥ 기기 3·사용자 3 → 경보 1');
     ok(H.judgeSystemic([r(62, 9, 403, 'apns', 'InvalidProviderToken'), r(62, 9, 403, 'apns', 'InvalidProviderToken'), r(62, 9, 403, 'apns', 'InvalidProviderToken')]).alert, '⑦ 우리 탓 3건 → 경보 1');
     ok(!H.judgeSystemic([r(1, 1, 503), r(2, 2, 503), r(3, 3, 503)]).alert, '일시 실패만 → 경보 0');
+    ok(!H.judgeSystemic([r(1, 1, null, 'fcm', 'fetch failed'), r(2, 2, null, 'web.push.apple.com', 'getaddrinfo EAI_AGAIN web.push.apple.com'), r(3, 3, 0, 'apns', 'ENOTFOUND (재시도 1회 후)')]).alert, '네트워크 순간 장애 3명·3기기 → 경보 0');
 
     console.log('⑥ 실제 집계 + 6시간 스로틀 + 메일만');
     H._resetForTest();

@@ -56,6 +56,8 @@ function isTransientPushFailure(status, reason) {
 //               단 «같은 host 에서 다른 구독은 성공» 이라는 증거가 있을 때만 만료한다(services/pushHealth).
 // channel: 'web' | 'apns' | 'fcm' — PushLog.endpoint_host 로도 다시 판정할 수 있게 같은 함수 하나.
 const OURS_REASON = /provider\s*token|ProviderToken|BadCertificate|token_error|fcm_token_http|PERMISSION_DENIED|THIRD_PARTY_AUTH|no_apns_key|no_fcm_key|no_vapid|VAPID/i;
+// 응답 코드 없이 «그 구독이 깨졌다» 고 확실히 말할 수 있는 사유 — web-push 키 형식 오류 · 토큰 없는 행
+const DEVICE_REASON_NO_STATUS = /p256dh|auth secret|subscription keys|should be \d+ bytes|^no_token$/i;
 function channelOfHost(host) {
   if (host === 'apns') return 'apns';
   if (host === 'fcm') return 'fcm';
@@ -64,6 +66,15 @@ function channelOfHost(host) {
 function classifyPushFailure(channel, status, reason) {
   const s = Number(status) || 0;
   const r = String(reason || '');
+  if (s === 0) {
+    // 응답 코드가 없는 실패(DNS·연결·HTTP/2 끊김·fetch failed·발송 뒤 DB 오류 …)는 **기본이 일시적**이다.
+    //   재시도 판정(isTransientPushFailure)은 사유 완전 일치라 «(재시도 1회 후)» 꼬리·FCM «fetch failed» 가 빠진다 —
+    //   그 판정을 그대로 쓰면 네트워크 순간 장애가 «기기 고장» 으로 세어져 멀쩡한 구독 만료·거짓 [운영] 메일이 난다(Fable 완료 검증 FAIL 2026-12-04).
+    //   예외는 알려진 두 갈래뿐: 우리 쪽 설정(OURS_REASON) · 그 구독 자체가 깨짐(키 형식 오류·토큰 없음).
+    if (OURS_REASON.test(r)) return 'ours';
+    if (DEVICE_REASON_NO_STATUS.test(r)) return 'device';
+    return 'transient';
+  }
   if (isTransientPushFailure(s, r)) return 'transient';
   if (s === 401 || s === 413 || s === 429) return 'ours';
   if (OURS_REASON.test(r)) return 'ours';
