@@ -24,7 +24,13 @@ paths:
 8. **외부 발송 입력 검증 + 실패율 모니터링 (사이클 N+12 박제)** — push/email/sms 라우트는 형식 검증 표준:
    - web push: `p256dh.length >= 80` (base64url 65 bytes), `auth.length >= 8`
    - email: RFC 5322 form, sms: E.164
-   존재 검사만으로 부족 — 깨진 데이터가 DB 저장되면 발송 시점 silent fail. 동일 user 5분 윈도우 3회 실패 → platform_admin email 알림 (push 채널은 본인이 실패 중일 수 있어 사용 금지). 헬스체크에 24h 실패율 임계치 항목 추가. `services/push_service.js:maybeAlertOnFailure()` 패턴 참조. 박제: `feedback_external_dispatch_validation.md`.
+   존재 검사만으로 부족 — 깨진 데이터가 DB 저장되면 발송 시점 silent fail. 헬스체크에 24h 실패율 임계치 항목 추가. 박제: `feedback_external_dispatch_validation.md`.
+   ★ **실패 뒤처리 = `services/pushHealth` 한 곳** (2026-12-04, Irene «Push 발송 실패 누적 — user 62 … 이런 거 왜 알림 와?» · Fable 설계 DESIGN-FIX) —
+   옛 «한 사용자 5분 3회 → 관리자 메일»(`maybeAlertOnFailure`)은 **지웠다**: 채팅 몇 통이면 기기 하나 고장으로 울렸고 관리자가 할 일이 없었다(10-08 부터는 종·푸시로도 «피드백» 처럼 갔다).
+   - 실패 분류 `pushTransient.classifyPushFailure` 한 함수 — transient(5xx·네트워크) / ours(401·413·429·APNs provider 403·우리 키) / device(웹 400·403·깨진 키·APNs 400 등).
+   - **자가 치유**: 구독의 최신 3행이 모두 device 실패 + 처음~끝 1시간 이상 + 같은 host 다른 구독의 성공(첫 실패 이후) → `markExpired`(앱을 열면 자동 재구독). ours 는 절대 만료 안 함.
+   - **관리자 메일은 전체 장애일 때만**: 30분 영구 실패가 기기 주소 3개+·사용자 3명+, 또는 ours 3건+ · 6시간 1번 · `notifyPlatformAdmins({emailOnly:true})` 제목 «[운영]» (종·푸시 금지).
+   - 만료 표기 `expired:<id>:<원본>` 은 `pushHealth.expiredEndpointOf` 하나(routes/push.js 같이 씀). 회귀 `node dev-backend/scripts/check-push-health.js`(22개 · 성공 증거 가드 양성 대조 포함).
 
 13. **메시지/status 전이 라우트는 notify 호출 강제 (사이클 N+13 박제)** — 새 메시지 발송 라우트, status 전이 라우트, reviewer/assignee 변경 라우트는 **반드시 `routes/notifications.js` 의 `notify` / `notifyMany` 호출 코드 포함**. 누락 시 OS push 영영 0. 사이클 N+13 회귀 실사례: `routes/projects.js POST /conversations/:id/messages` (frontend qtalk.ts sendMessage 호출) + `routes/task_workflow.js` 7 라우트 (ack, submit-review, cancel-review, approve, revision, complete, reviewers POST) 모두 notify 누락 상태였음. 운영 데이터로 PushLog 검증 시 `'테스트 알림' 또는 admin 직접 발송' 만 sent` 패턴이면 trigger 누락 강한 의심. 검증 패턴 — node test 스크립트: login → POST → sleep 3000 → `SELECT FROM push_logs WHERE user_id IN (...) AND created_at >= since` row ≥ 1 확인. 박제: `feedback_notify_trigger_required.md`.
 

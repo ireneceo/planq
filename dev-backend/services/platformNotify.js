@@ -19,7 +19,8 @@ const APP_URL = appUrl();
 
 const EMAIL_ONLY_KINDS = new Set(['client_crash']);
 
-async function notifyPlatformAdmins({ eventKind, title, body, link, ctaLabel, relatedEntityId }) {
+// emailOnly — 이번 호출만 메일로(종·기기 푸시 없음). 푸시 장애 경보처럼 «푸시로 알리면 안 되는» 것에 쓴다(2026-12-04).
+async function notifyPlatformAdmins({ eventKind, title, body, link, ctaLabel, relatedEntityId, emailOnly = false }) {
   try {
     const admins = await User.findAll({
       where: { platform_role: 'platform_admin', status: 'active' },
@@ -44,7 +45,7 @@ async function notifyPlatformAdmins({ eventKind, title, body, link, ctaLabel, re
       }).catch(() => null);
       sent += 1;
     }
-    if (!EMAIL_ONLY_KINDS.has(eventKind)) {
+    if (!emailOnly && !EMAIL_ONLY_KINDS.has(eventKind)) {
       const { notify } = notifications;
       await Promise.all(admins.map((adm) => notify({
         userId: adm.id,

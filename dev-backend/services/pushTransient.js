@@ -48,7 +48,34 @@ function isTransientPushFailure(status, reason) {
   return /socket hang up|ECONNRESET|ETIMEDOUT|EPIPE|network|timeout/i.test(r);
 }
 
+// 영구 실패를 «누구 탓인가» 로 나눈다 (2026-12-04 · Fable 설계 DESIGN-FIX).
+//   transient — 일시적(5xx·네트워크). 세지도 만료하지도 않는다.
+//   ours      — 우리 쪽 설정·키·요청 문제(APNs provider 토큰 403·401·413·429·우리 키 생성 실패).
+//               기기를 만료하면 안 된다 — 고쳐야 할 것은 우리 설정이다. 전체 장애 경보에만 센다.
+//   device    — 그 기기 구독이 죽었다(웹 400/403·깨진 키·APNs 400 BadDeviceToken 등). 자가 치유 후보.
+//               단 «같은 host 에서 다른 구독은 성공» 이라는 증거가 있을 때만 만료한다(services/pushHealth).
+// channel: 'web' | 'apns' | 'fcm' — PushLog.endpoint_host 로도 다시 판정할 수 있게 같은 함수 하나.
+const OURS_REASON = /provider\s*token|ProviderToken|BadCertificate|token_error|fcm_token_http|PERMISSION_DENIED|THIRD_PARTY_AUTH|no_apns_key|no_fcm_key|no_vapid|VAPID/i;
+function channelOfHost(host) {
+  if (host === 'apns') return 'apns';
+  if (host === 'fcm') return 'fcm';
+  return 'web';
+}
+function classifyPushFailure(channel, status, reason) {
+  const s = Number(status) || 0;
+  const r = String(reason || '');
+  if (isTransientPushFailure(s, r)) return 'transient';
+  if (s === 401 || s === 413 || s === 429) return 'ours';
+  if (OURS_REASON.test(r)) return 'ours';
+  if (s === 403) {
+    // APNs·FCM 403 은 우리 인증서·프로젝트 문제(SENDER_ID_MISMATCH 만 그 토큰 탓). 웹 403 은 그 구독을 만든 키가 다름 → 기기.
+    if (channel === 'fcm' && /SENDER_ID_MISMATCH/i.test(r)) return 'device';
+    return channel === 'web' ? 'device' : 'ours';
+  }
+  return 'device';
+}
+
 const RETRY_DELAY_MS = 300;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-module.exports = { isTransientPushFailure, RETRY_DELAY_MS, sleep };
+module.exports = { isTransientPushFailure, classifyPushFailure, channelOfHost, RETRY_DELAY_MS, sleep };

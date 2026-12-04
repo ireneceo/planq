@@ -20,6 +20,7 @@ const { authenticateToken } = require('../middleware/auth');
 const { successResponse, errorResponse } = require('../middleware/errorHandler');
 const { PushSubscription } = require('../models');
 const { getPublicKey, sendPushToUser } = require('../services/push_service');
+const { markExpired, expiredEndpointOf } = require('../services/pushHealth');
 
 // 같은 user 의 같은 push service host (web.push.apple.com / fcm.googleapis.com / ...) 의
 // 다른 active sub 들 만료. 한 사용자가 한 host 당 active 1개만 유지.
@@ -42,10 +43,7 @@ async function expireSameHostZombies(userId, newEndpoint, keepId) {
   let n = 0;
   for (const p of peers) {
     if (endpointHostOf(p.endpoint) === host) {
-      await p.update({
-        endpoint: `expired:${p.id}:${p.endpoint}`.slice(0, 500),
-        expired_at: new Date(),
-      });
+      await markExpired(p);
       n++;
     }
   }
@@ -66,7 +64,7 @@ async function expireNativeSiblings(userId, kind, deviceName, keepId) {
   });
   let n = 0;
   for (const p of peers) {
-    await p.update({ endpoint: `expired:${p.id}:${p.endpoint}`.slice(0, 500), expired_at: new Date() });
+    await markExpired(p);
     n++;
   }
   return n;
@@ -96,7 +94,7 @@ async function settleOtherUsers(req, endpoint) {
   let expired = 0; let kept = 0;
   for (const o of others) {
     if (keep.has(o.user_id)) { kept++; continue; }
-    await o.update({ endpoint: `expired:${o.id}:${o.endpoint}`.slice(0, 500), expired_at: new Date() });
+    await markExpired(o);
     expired++;
   }
   return { expired, kept };
@@ -123,7 +121,7 @@ async function carryCoAccounts(req, prevEndpoint, newEndpoint, fields) {
       order: [['id', 'DESC']],
       limit: 300,
     });
-    if (!expiredMine.some((r) => r.endpoint === `expired:${r.id}:${prevEndpoint}`.slice(0, 500))) return 0;
+    if (!expiredMine.some((r) => r.endpoint === expiredEndpointOf({ id: r.id, endpoint: prevEndpoint }))) return 0;
   }
   const rows = await PushSubscription.findAll({
     where: { endpoint: prevEndpoint, user_id: { [Op.ne]: req.user.id }, expired_at: null },
@@ -135,7 +133,7 @@ async function carryCoAccounts(req, prevEndpoint, newEndpoint, fields) {
     const dup = await PushSubscription.findOne({ where: { endpoint: newEndpoint, user_id: r.user_id } });
     if (dup) {
       // 그 계정이 이미 새 주소에 있다 — 옛 행만 정리
-      await r.update({ endpoint: `expired:${r.id}:${r.endpoint}`.slice(0, 500), expired_at: new Date() });
+      await markExpired(r);
       continue;
     }
     await r.update({ endpoint: newEndpoint, ...fields, expired_at: null, last_used_at: new Date() });
