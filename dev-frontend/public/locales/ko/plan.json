@@ -80,7 +80,8 @@
       "payroll_extract": "급여 대장 읽기(PDF)",
       "card_read": "명함 사진 읽기",
       "bizreg_read": "사업자등록증 읽기",
-      "ai_template_refine": "템플릿 AI 고쳐 넣기"
+      "ai_template_refine": "템플릿 AI 고쳐 넣기",
+      "task_estimate": "업무 시간 AI 추정"
     },
     "prospects": "문의 고객",
     "warningOver": "한도 초과 — 새로 추가할 수 없어요",

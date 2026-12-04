@@ -80,7 +80,8 @@
       "payroll_extract": "Payroll register (PDF)",
       "card_read": "Business card scan",
       "bizreg_read": "Business registration reading",
-      "ai_template_refine": "Template AI refine"
+      "ai_template_refine": "Template AI refine",
+      "task_estimate": "AI task time estimate"
     },
     "prospects": "Prospects",
     "warningOver": "Over limit — can't add more",

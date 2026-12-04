@@ -327,6 +327,8 @@ router.post('/help', authenticateToken, ...helpLimiter, async (req, res, next) =
             //   cue_orchestrator 는 이 값을 넘기지 않는다(기본값 'none' = 안 싣는다).
             personalScope: 'self',
             scope,
+            // 이 턴은 읽기 도구 루프가 돈다(아래 useTools 와 같은 조건) — 커버리지 선언이 «못 본다» 대신 «찾아본다» 로 말한다
+            readTools: CUE_TOOLS_ENABLED,
           });
           if (ctx.markdown) ctxBlock += `\n\n# 워크스페이스 현황\n${ctx.markdown}`;
           workspaceBizId = businessId;

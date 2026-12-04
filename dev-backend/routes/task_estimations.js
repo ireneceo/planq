@@ -68,7 +68,7 @@ async function callAiEstimate(title, description, businessId = null) {
   try { sys += await require('../services/cueKnowledge').getWorkPatternPromptBlock(businessId); } catch { /* noop */ }
   const user = `제목: ${title}${description ? `\n설명: ${description.slice(0, 600)}` : ''}`;
   try {
-    const { content, fallback } = await callLLM({
+    const { content, fallback, model, input_tokens, output_tokens } = await callLLM({
       purpose: 'task_estimate',
       messages: [
         { role: 'system', content: sys },
@@ -78,6 +78,9 @@ async function callAiEstimate(title, description, businessId = null) {
       fallback: '',
     });
     if (fallback) return null;   // 게이트웨이가 재시도까지 하고도 실패 — 추정 없이 진행 (옛 동작 동일)
+    // 원장에 실비만 남긴다(count 0 = Cue 한도는 안 씀) — 여태 이 호출은 원장 밖이라 AI 활용·비용을 숫자로 못 봤다(2026-12-04).
+    if (businessId) require('../services/cue_orchestrator').recordUsage(businessId, 'task_estimate', model, input_tokens || 0, output_tokens || 0, { count: 0 })
+      .catch((e) => console.warn('[ai-estimate usage]', e.message));
     const parsed = JSON.parse(content || '{}');
     let hours = Number(parsed.hours);
     if (!Number.isFinite(hours)) return null;

@@ -10,19 +10,36 @@ const MIN_SAMPLES = 5;      // 표본 미만 카테고리는 제안하지 않음
 const WINDOW_DAYS = 180;
 const MAX_CARDS_IN_PROMPT = 10;
 
-async function getActiveCards(businessId, limit = MAX_CARDS_IN_PROMPT) {
+// ★ 카드가 상한보다 많으면 **이번 질문과 겹치는 카드부터** 싣는다(2026-12-04 Cue 학습 검토).
+//   옛 동작은 최근 수정순 10장 — 카드가 늘면 질문과 무관한 10장이 실리고 정작 맞는 카드는 빠진다.
+//   terms = cue_context.queryTerms(질문). 겹침이 같으면(또는 terms 가 없으면) 최근 수정순 그대로.
+const CANDIDATE_CAP = 300;
+function cardScore(card, terms) {
+  if (!terms || !terms.length) return 0;
+  const title = String(card.title || '').toLowerCase();
+  const body = String(card.body || '').toLowerCase();
+  let s = 0;
+  for (const t of terms) { if (title.includes(t)) s += 2; else if (body.includes(t)) s += 1; }
+  return s;
+}
+async function getActiveCards(businessId, limit = MAX_CARDS_IN_PROMPT, terms = []) {
   const { CueKnowledge } = require('../models');
-  return CueKnowledge.findAll({
+  const rows = await CueKnowledge.findAll({
     where: { business_id: businessId, status: 'active' },
     order: [['updated_at', 'DESC']],
-    limit,
+    limit: terms && terms.length ? CANDIDATE_CAP : limit,
   });
+  if (rows.length <= limit) return rows;
+  // 안정 정렬 — 점수 같으면 원래(최근 수정) 순서
+  return rows.map((c, i) => ({ c, i, s: cardScore(c, terms) }))
+    .sort((a, b) => (b.s - a.s) || (a.i - b.i))
+    .slice(0, limit).map((x) => x.c);
 }
 
 // active 카드 → 프롬프트 섹션 텍스트 (없으면 '')
-async function buildKnowledgeBlock(businessId) {
+async function buildKnowledgeBlock(businessId, terms = []) {
   try {
-    const cards = await getActiveCards(businessId);
+    const cards = await getActiveCards(businessId, MAX_CARDS_IN_PROMPT, terms);
     if (!cards.length) return '';
     // ★ kind 는 DB ENUM 이다 — 그대로 실으면 답변에 'work_pattern' 이 나간다(Fable 권고).
     const { label } = require('./cueLabels');
@@ -129,4 +146,4 @@ function initCueKnowledgeCron() {
   console.log('[cueKnowledge] cron registered (Mon 05:20 KST)');
 }
 
-module.exports = { getActiveCards, buildKnowledgeBlock, getWorkPatternPromptBlock, computeWorkPatternStats, mineWorkPatterns, runKnowledgeMining, initCueKnowledgeCron };
+module.exports = { cardScore, getActiveCards, buildKnowledgeBlock, getWorkPatternPromptBlock, computeWorkPatternStats, mineWorkPatterns, runKnowledgeMining, initCueKnowledgeCron };

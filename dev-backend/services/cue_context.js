@@ -63,11 +63,35 @@ const UNCOVERED_DOMAINS = [
 // ★ 이번 **요청에서 실제로 조회한 것** 기준으로 만든다(Fable A-6).
 //   정적 배열을 그대로 쓰면, 고객 대화방(client_facing) 경로처럼 신규 영역을 안 싣는 턴에서도
 //   "조회함" 이라고 선언해 **커버리지 선언 자체가 거짓말**이 된다.
-function coverageBlock(covered = COVERED_DOMAINS, uncovered = UNCOVERED_DOMAINS) {
+// ★ 찾기 도구로 직접 볼 수 있는 영역(2026-12-04 Cue 학습 검토 — 정찰 qmx958iu2 A).
+//   2026-10-12 도구 접힘 뒤로 Q helper(workspace 모드)는 아래 도구를 **같은 턴에** 부를 수 있는데,
+//   선언은 여전히 «못 봅니다. 메뉴에서 보세요» 라고 시켰다. 개발 기록 45턴 중 문서·파일·회의록 찾기 0회 · 메일 1회.
+//   그래서 도구가 있는 턴(readTools)에만, 컨텍스트에 안 실린 영역을 «먼저 찾아본다» 로 바꿔 말한다.
+//   ★ 정직성 계약은 그대로 — 찾아보지 않고 «없다» 금지 · 찾아봤는데 없으면 «찾아봤는데 없었다».
+//   고객 대화방(cue_orchestrator)은 도구가 없으므로 readTools=false — 옛 문구 그대로.
+const READ_TOOL_FOR = [
+  [`문서(${M.docs})`, 'search_documents · get_document'],
+  [`파일(${M.file})`, 'list_files'],
+  [`메일(${M.qmail})`, 'search_mail · get_mail_thread'],
+  ['고객 활동 이력', 'list_client_interactions'],
+  [`회의록(${M.note})`, 'search_meeting_notes · get_meeting_note'],
+];
+function toolLinesFor(uncovered) {
+  return READ_TOOL_FOR.filter(([k]) => uncovered.some((u) => u.startsWith(k))).map(([k, tools]) => `${k} → ${tools}`);
+}
+function coverageBlock(covered = COVERED_DOMAINS, uncovered = UNCOVERED_DOMAINS, { readTools = false } = {}) {
+  const toolLines = readTools ? toolLinesFor(uncovered) : [];
+  const toolRule = toolLines.length ? `
+★ **이번 턴에는 찾기 도구가 있다.** 아래 영역은 컨텍스트에 안 실렸을 뿐 **직접 찾아볼 수 있다**:
+  ${toolLines.join(' · ')}
+  질문이 이 영역에 관한 것이면 «못 봅니다 / 메뉴에서 보세요» 로 끝내지 말고 **먼저 도구로 찾아본 뒤** 찾은 것으로 답한다
+  (아래와 시스템 지시의 «제가 아직 그 영역은 조회하지 못합니다» 문구보다 이 줄이 우선한다 — 그 문구는 도구가 없는 영역에만 쓴다).
+  찾아봤는데 없으면 «찾아봤는데 ○○ 에서는 못 찾았어요» 라고 **찾아본 범위를 밝혀** 말한다 — 찾아보지 않고 «없다» 고 단정하는 것은 여전히 금지.
+` : '';
   return `## Cue 가 이번 답변에서 조회한 범위
 - 조회함: ${covered.join(' · ')}
 - **아직 조회하지 못함: ${uncovered.join(' · ')}**
-
+${toolRule}
 ★ 위 '아직 조회하지 못함' 영역에 대해서는 **"없다" 고 단정하지 말 것.**
   그 영역은 데이터가 없는 것이 아니라 내가 아직 안 본 것이다.
   "제가 아직 그 영역은 못 봅니다. ${M.docs} 메뉴에서 바로 보실 수 있어요" 처럼 **영역과 메뉴를 짚어서** 답한다.
@@ -1407,7 +1431,7 @@ function composeMarkdown({ history, project, client, kb, userSnap, matches, over
 //   이지 "받는 사람이 묻는 사람 하나" 가 아니다. 지금은 우연히 같지만, 나중에 내부 공유
 //   대화방용 경로가 `internal` 로 들어오면 **남의 눈에 내 회의록이 조용히 실린다**.
 //   뜻이 다른 두 가지는 값도 나눈다(memory: feedback_comment_lies_predicate_drifts).
-async function buildCueContext({ businessId, conversationId, emailThreadId = null, projectId, clientId, userId, query, businessTimezone, scope, audience = 'client_facing', personalScope = 'none', business = null }) {
+async function buildCueContext({ businessId, conversationId, emailThreadId = null, projectId, clientId, userId, query, businessTimezone, scope, audience = 'client_facing', personalScope = 'none', business = null, readTools = false }) {
   // 개별 스냅샷 실패가 컨텍스트 전체를 죽이면 안 됨 (memo 컬럼 실사고 재발 방지) — 모두 개별 .catch
   // 1. 대화 히스토리
   const historyP = getConversationHistory(conversationId, HISTORY_TURN_LIMIT, businessId).catch(() => []);
@@ -1460,7 +1484,7 @@ async function buildCueContext({ businessId, conversationId, emailThreadId = nul
   //    ★ 내부 화면에서만(2026-10-16 Fable 판정 A) — 카드에는 공개 대상 칸이 없고 고객 특성(다른 고객 것)·업무 실측·
   //      결정 같은 내부 사실이 실린다. 고객 대화방 답변에는 싣지 않는다.
   const knowledgeP = audience === 'internal'
-    ? require('./cueKnowledge').buildKnowledgeBlock(businessId).catch(() => '')
+    ? require('./cueKnowledge').buildKnowledgeBlock(businessId, queryTerms(query)).catch(() => '')
     : Promise.resolve('');
   // 9. 근태·휴가 / 주간 보고서 (2026-09-08) — 커버리지에 '못 봄' 으로 남아 있던 두 영역.
   //    Irene: "cue가 워크스페이스 정보를 탄탄하게 소통해줘야 해."
@@ -1544,7 +1568,7 @@ async function buildCueContext({ businessId, conversationId, emailThreadId = nul
     }
   }
   // 커버리지 선언을 **맨 앞**에 — 뒤에 붙이면 긴 컨텍스트에 묻힌다.
-  markdown = `${coverageBlock(covered, uncovered)}\n\n${markdown}`;
+  markdown = `${coverageBlock(covered, uncovered, { readTools: !!readTools && audience === 'internal' })}\n\n${markdown}`;
   return { markdown, kb, history, project, client, userSnap, matches, overview };
 }
 
