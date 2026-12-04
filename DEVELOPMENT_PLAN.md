@@ -1,5 +1,7 @@
 # PlanQ - 개발 진행 현황
 
+> **최종 업데이트:** 2026-12-04 ([Opus] Opus 5.5, 방 1605ea41 · 정기 점검 12/05 00:15 개발완료) — 12/03 오후~12/04 작업 기록(채팅 등 계정 실명 → 워크스페이스 표시명 3389e14a0 · 푸시 실패 관리자 메일 정리 4338c555a·878f1f93c Fable 설계 + 완료 1차 FAIL → 2차 PASS · BBR 적용 확인 · Cue 찾기 도구 턴 안내·지식 카드 관련순·시간 추정 원장 8dcea2ad9) · Q위키 조치 없음(버그·내부) · 운영 반영: 다음 배포 때
+> ── 이전 ──
 > **최종 업데이트:** 2026-12-03 ([Opus] Opus 5.5, 방 8e118b8a · 정기 점검 12/04 00:15 개발완료) — 12/03 작업 기록(청구서 메일 참조(CC) f16f71c93 Fable 설계 + 완료 2차 PASS · 메일 목록 긴 제목 말줄임 a811fec22 · 다운로드 느림 원인 측정(거리 — BBR sudo 대기) · 배포 버튼 대기) · Q위키 1곳(issue-invoice 참조) · 운영 반영: 다음 배포 때
 > ── 이전 ──
 > **최종 업데이트:** 2026-12-02 ([Opus] Opus 5.5, 방 c007ac5f · 정기 점검 12/03 00:15 개발완료) — 12/01 오후~12/02 작업 기록(청구서 → 채팅방 755771c2 Fable 3차 PASS · 기밀 «팀 밖 어디에도 안 나감» fccc1118 Fable 설계+완료 PASS · 영어 번역 전체 점검 e7a16d41 · 메일 연결 POP3→IMAP 993·587→465·받기 서버 찾기 9221ea66·c80f5840·c69ddb2d · 탭 이름 = 페이지 이름 3cc10d5e · 메일 고급 설정 포트 정렬 9136f5ca · gmate 운영 연결(한국 중계) · 밤 검사 desktop H 4728f196) · Q위키 2곳 · 운영 반영: 다음 배포 때
@@ -132,6 +134,25 @@
 > 오전([Opus] Opus 5.5, 1M): **운영 배포 6회(v1.61.0 ~ v1.63.5).**
 > 게스트 진입(P0·A·B) · 이미지 보안 2a·2b(0~2단계) · 감사 1~3순위(328→98) · PDF 이미지 · **남의 워크스페이스에 쓰던 권한 결함 3건**.
 > ★ v1.63.3 의 PDF 수정이 이미지 많은 문서를 500 으로 만든 회귀를 **배포 후 운영 실측**으로 잡아 v1.63.4 로 되돌렸다.
+
+---
+
+## ✅ 완료: 2026-12-04 [Opus](+[Fable]) — 계정 실명 → 표시명 · 푸시 실패 관리자 메일 정리 · BBR 확인 · Cue 찾기 안내 (기록 1605ea41 · 정기 점검 12/05)
+
+### 완료된 작업
+
+| 작업 | 설명 | 상태 |
+|------|------|:----:|
+| 계정 실명 → 워크스페이스 표시명 (3389e14a0) | 프로젝트 목록·멤버 목록·대화방 참여자·고객 변경 이력 응답의 name 을 표시명으로 · 채팅 화면 displayName() · health `displayname_wide2` 12곳(양성 대조) · Fable 미검증(자체 검증) | ✅ 완료 |
+| 푸시 실패 관리자 메일 정리 (4338c555a·878f1f93c) | 죽은 구독 자가 치유 · 여러 기기 동시·우리 설정 실패일 때만 «[운영]» 메일(6시간 1번) · 코드 없는 네트워크 실패는 일시 · Fable 설계 DESIGN-FIX + 완료 1차 FAIL → 2차 PASS · 회귀 37/0 | ✅ 완료 |
+| 서버 BBR 적용 확인 (814b9c94c) | Irene 서버 창 적용 · dev·운영 bbr·fq·slow_start_after_idle 0 · 코드 변경 없음 | ✅ 완료 |
+| Cue 찾기 안내·지식 카드·원장 (8dcea2ad9) | 찾기 도구 있는 턴엔 «못 봅니다» 대신 먼저 찾아보기 · 지식 카드 질문 관련순 · 업무 시간 AI 추정 사용량 원장 기록 · Fable 미검증(자체 검증) | ✅ 완료 |
+| Cue 학습 루프 2단계 | 설계 시작 여부 Irene 답 기다림 | ⏸ 대기 |
+
+### 수정된 파일
+- `dev-backend/routes/{businesses,clients,conversations,projects}.js`·`dev-frontend/src/pages/QTalk/QTalkPage.tsx`·`services/qtalk.ts`·`scripts/health-access.js` (3389e14a0)
+- `dev-backend/services/{pushHealth,pushTransient,push_service,platformNotify}.js`·`routes/push.js`·`scripts/check-push-health.js` (4338c555a·878f1f93c)
+- `dev-backend/routes/{cue,task_estimations}.js`·`services/{cueKnowledge,cue_context}.js`·`locales/{ko,en}/plan.json` (8dcea2ad9)
 
 ---
 
