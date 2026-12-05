@@ -490,6 +490,8 @@ const DocsTab: React.FC<Props> = (props) => {
 
   const selectedFiles = useMemo(() => files.filter(f => selectedIds.has(f.id)), [files, selectedIds]);
   const selectedDeletable = selectedFiles.filter(f => f.deletable);
+  // 일괄 이동은 끌어 옮기기와 같은 술어(isMovableInApp) — 지울 수 있다고 폴더에 넣을 수 있는 것은 아니다(채팅·업무 첨부, UX 점검 A13)
+  const selectedMovable = selectedFiles.filter(isMovableInApp);
   // 지우기·범위 좁히기 확인창의 «연결된 곳»(2026-11-25 · docs/FILE_USAGE_DESIGN.md) — 막지 않고 알린다
   const delUsage = useUsageSummary(scope.businessId, deleteConfirm ? { fileIds: [fileIdOfRow(deleteConfirm) || 0] } : bulkDeleteOpen ? { fileIds: selectedDeletable.map(f => fileIdOfRow(f) || 0).filter(Boolean) } : null);
   const narrow = useNarrowConfirm(scope.businessId);
@@ -1035,15 +1037,15 @@ const DocsTab: React.FC<Props> = (props) => {
 
   /** 지금 들어 있는 폴더. 여러 건이면 **모두 같을 때만** 값이 나온다(제각각이면 표시가 거짓이 된다). */
   const moveFrom = useMemo<number | null | undefined>(() => {
-    const targets = moveSingle ? [moveSingle] : selectedDeletable;
+    const targets = moveSingle ? [moveSingle] : selectedMovable;
     if (!targets.length) return undefined;
     const first = targets[0].folder_id ?? null;
     return targets.every(f => (f.folder_id ?? null) === first) ? first : undefined;
-  }, [moveSingle, selectedDeletable]);
+  }, [moveSingle, selectedMovable]);
 
   const onMoveTo = useCallback(async (targetFolderId: number | null) => {
     // 한 건(아이콘 버튼)과 여러 건(일괄 바)이 **같은 문**을 쓴다 — 따로 쓰면 한쪽만 고쳐진다.
-    const targets = moveSingle ? [moveSingle] : selectedDeletable;
+    const targets = moveSingle ? [moveSingle] : selectedMovable;
     // ★ 서버가 거절한 것은 옮긴 것으로 그리지 않는다 — 여태 결과를 버리고 전부 옮긴 척했다
     //   (다른 프로젝트 폴더로는 400 인데 화면은 옮겨져 있다가 새로고침하면 제자리 = «이동이 안 된다»).
     const moved = new Set<string>();
@@ -1058,7 +1060,7 @@ const DocsTab: React.FC<Props> = (props) => {
     if (!moveSingle) setSelectedIds(new Set());
     setMoveSingle(null);
     setMoveTargetOpen(false);
-  }, [selectedDeletable, businessId, moveSingle, t]);
+  }, [selectedMovable, businessId, moveSingle, t]);
 
   // 다른 파일을 열거나 패널을 닫으면 펼친 이동 목록도 접는다(다음 파일에 이전 파일의 «현재 위치» 가 남지 않게)
   useEffect(() => { setPvMoveOpen(false); }, [preview?.id]);
@@ -1451,7 +1453,7 @@ const DocsTab: React.FC<Props> = (props) => {
                 </BulkBtn>
                 <BulkBtn type="button" data-testid="files-bulk-share-revoke" disabled={selectedFiles.length !== 1 || selectedFiles[0]?.source !== 'direct'} onClick={() => setShareRevokeAsk(selectedFiles[0]?.id || null)}>{t('docs.bulk.shareRevoke', '링크 해제')}</BulkBtn>
                 <BulkBtnSep />
-                <BulkBtn type="button" disabled={selectedDeletable.length === 0} onClick={() => setMoveTargetOpen(true)}>
+                <BulkBtn type="button" disabled={selectedMovable.length === 0} onClick={() => setMoveTargetOpen(true)}>
                   {t('docs.bulk.move', '이동')}
                 </BulkBtn>
                 <BulkBtn $danger type="button" disabled={selectedDeletable.length === 0} onClick={() => setBulkDeleteOpen(true)}>

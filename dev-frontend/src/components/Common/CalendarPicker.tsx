@@ -188,8 +188,11 @@ const CalendarPicker: React.FC<CalendarPickerProps> = ({
       //   **내일**이 되어 끝보다 뒤에 오던 결함도 같이 막는다(나머지 연산).
       const ws = getDatePrefs().week_start === 'sun' ? 0 : 1;
       start = new Date(now); start.setDate(now.getDate() - ((now.getDay() - ws + 7) % 7));
+      // 끝 = 그 주 마지막 날. 여태 끝이 «오늘» 이라 마감 칸에서 «이번 주» 를 누르면 마감이 오늘로 당겨졌다(UX 점검 A5).
+      end = new Date(start); end.setDate(start.getDate() + 6);
     } else if (preset === 'this_month') {
       start = new Date(now.getFullYear(), now.getMonth(), 1);
+      end = new Date(now.getFullYear(), now.getMonth() + 1, 0);   // 그 달 마지막 날
     } else if (preset === 'today') {
       start = now;
     } else return;

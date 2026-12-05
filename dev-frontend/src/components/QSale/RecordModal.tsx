@@ -6,8 +6,8 @@ import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
 import StandardModal from '../Common/StandardModal';
 import ActionButton from '../Common/ActionButton';
-import InteractionFields from './InteractionFields';
 import { useDraftKey, useDraftText } from '../../hooks/useDraftText';
+import InteractionFields, { localTodayStr, occurredIso } from './InteractionFields';
 import { createInteraction, type InteractionKind } from '../../services/sale';
 
 export default function RecordModal({ open, businessId, clientId, onClose, onSaved }: {
@@ -16,7 +16,7 @@ export default function RecordModal({ open, businessId, clientId, onClose, onSav
   const { t } = useTranslation('qsale');
   const [kind, setKind] = useState<InteractionKind>('call');
   const [direction, setDirection] = useState<'inbound' | 'outbound' | ''>('');
-  const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [date, setDate] = useState(() => localTodayStr());
   const [time, setTime] = useState(() => new Date().toTimeString().slice(0, 5));
   const [title, setTitle] = useState('');
   const [minutes, setMinutes] = useState('');
@@ -30,7 +30,7 @@ export default function RecordModal({ open, businessId, clientId, onClose, onSav
   useEffect(() => {
     if (!open) return;
     setKind('call'); setDirection(''); setTitle(''); setMinutes(''); setErr(null);
-    setDate(new Date().toISOString().slice(0, 10));
+    setDate(localTodayStr());
     setTime(new Date().toTimeString().slice(0, 5));
   }, [open]);
 
@@ -43,7 +43,7 @@ export default function RecordModal({ open, businessId, clientId, onClose, onSav
       await createInteraction(businessId, clientId, {
         kind,
         direction: direction || null,
-        occurred_at: new Date(`${date}T${time || '00:00'}`).toISOString(),
+        occurred_at: occurredIso(date, time) || new Date().toISOString(),
         duration_seconds: minutes ? Math.round(Number(minutes) * 60) : null,
         title: title.trim() || null,
         body: body.trim() || null,

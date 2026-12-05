@@ -136,7 +136,7 @@ interface Props {
    *    안 그러면 배지 51 · 목록 35 가 되어 사용자가 또 "숫자가 안 맞는다" 를 겪는다. */
   hiddenCount?: number;
   onOpenDrawer?: (item: TodoItem) => void;
-  onInviteAction?: (item: TodoItem, action: 'accept' | 'decline') => void;
+  onInviteAction?: (item: TodoItem) => void;
   // 인박스 task_candidate 카드 클릭 시 inline 모달 (사이클 N+26)
   onOpenCandidate?: (item: TodoItem) => void;
 }
@@ -294,13 +294,9 @@ const TodoList: React.FC<Props> = ({ items, hiddenCount = 0, loading, groupBy = 
                   <CardRight>
                     {it.inline === 'invite' ? (
                       <>
-                        <InlineBtn type="button" $variant="primary"
-                          onClick={(e) => { e.stopPropagation(); onInviteAction?.(it, 'accept'); }}>
+                        <InlineBtn type="button" $variant="primary" data-testid="todo-invite-accept"
+                          onClick={(e) => { e.stopPropagation(); onInviteAction?.(it); }}>
                           {t('todo.action.accept')}
-                        </InlineBtn>
-                        <InlineBtn type="button" $variant="ghost"
-                          onClick={(e) => { e.stopPropagation(); onInviteAction?.(it, 'decline'); }}>
-                          {t('todo.action.decline')}
                         </InlineBtn>
                       </>
                     ) : (

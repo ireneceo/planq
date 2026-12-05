@@ -21,6 +21,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
 import { apiFetch, useAuth } from '../../contexts/AuthContext';
+import { applyTaskCreateFollowups } from './taskCreateFollowups';
 import CreateDrawer from '../Common/CreateDrawer';
 import CalendarPicker from '../Common/CalendarPicker';
 import PlanQSelect from '../Common/PlanQSelect';
@@ -176,6 +177,9 @@ const TaskCreateForm: React.FC<TaskCreateFormProps> = ({
   const [existingPostIds, setExistingPostIds] = useState<number[]>([]);
   const [showAttach, setShowAttach] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [submitErr, setSubmitErr] = useState<string | null>(null); const [partial, setPartial] = useState<string | null>(null);
+  const noteRef = useRef<HTMLDivElement>(null);   // 폼이 길어 [추가] 를 누른 자리에선 안 보인다 — 뜨면 보이게 굴린다
+  useEffect(() => { if (submitErr || partial) noteRef.current?.scrollIntoView({ block: 'nearest' }); }, [submitErr, partial]);
   const [datePickerOpen, setDatePickerOpen] = useState(false);
   const dateAnchorRef = useRef<HTMLButtonElement>(null);
 
@@ -370,7 +374,8 @@ const TaskCreateForm: React.FC<TaskCreateFormProps> = ({
   const watcherIds = watcherPick.filter((id) => id !== assigneeId && id !== myId && !reviewerIds.includes(id));
 
   const submit = async () => {
-    if (submitting || invalid || !bizId) return;
+    if (submitting || invalid || !bizId || partial) return;
+    setSubmitErr(null);
     // 담당자 결정
     //   · 내 업무(오늘·이번 주·전체) : 언제나 나(assigneeLockedToMe — 위 assigneeId 가 이미 나다).
     //     남에게 맡기려면 폼 안 [요청하기] 로 바꾼다.
@@ -410,72 +415,17 @@ const TaskCreateForm: React.FC<TaskCreateFormProps> = ({
           ...(canPickSecurity ? { vlevel: vis.vlevel, target_member_ids: vis.target_member_ids, security_level: securityLevel } : {}),
         }),
       })).json();
-      if (!r?.success) return;
+      if (!r?.success) { setSubmitErr(t('add.failCreate', '업무를 만들지 못했어요. 잠시 후 다시 시도해 주세요.') as string); return; }
       const newTaskId = r.data.id;
-      // 1) 새 업로드 파일 — **업무에 바로** 올린다(업무 상세의 의뢰 명세 첨부와 같은 문).
-      //   ★ 운영 #444 (2026-10-02, Irene: *"업무설명에 이미지 첨부했는데 다른 직원이 안보인대."*)
-      //     여태 `/api/files/:biz` 로 **올린 사람의 내 파일(L1·프로젝트 없음)** 을 만든 뒤 업무에 연결했다.
-      //     첨부 사본은 원본 File 등급으로 판정되므로(imageViewer.denyPrivateCopy) 그 업무의 담당자에게도
-      //     이미지가 404 였다. 상세 화면(DescriptionAttachments)은 처음부터 업무 첨부 라우트로 올려 문제가 없었다
-      //     — 같은 일을 하는 두 문이 갈라져 있었다. 업무를 볼 수 있는 사람이 첨부도 본다(canAccessTask).
-      const uploadedFileIds: number[] = [...existingFileIds];
-      for (const f of uploads) {
-        try {
-          const fd = new FormData();
-          fd.append('file', f, f.name);
-          const upR = await apiFetch(`/api/tasks/${newTaskId}/attachments?context=description_attach`, { method: 'POST', body: fd });
-          if (!upR.ok) console.warn('[task upload] HTTP', upR.status);
-        } catch (err) { console.warn('[task upload]', err); }
-      }
-      // 2) 모은 fileId·post 를 task 에 link.
-      //   ★ 운영 #256 — context 는 'description_attach' 다. 업무를 **추가하는 시점**의 첨부는
-      //     의뢰 명세에 딸린 자료이지 수행자가 낸 결과물이 아니다('task' 로 붙이면 상세의
-      //     **업무 결과물** 아래에 렌더된다). 권한도 이쪽이 맞다 — 생성자는 곧 작성자다.
-      if (uploadedFileIds.length > 0 || existingPostIds.length > 0) {
-        try {
-          const linkRes = await apiFetch(`/api/tasks/${newTaskId}/attachments/link`, {
-            method: 'POST', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ file_ids: uploadedFileIds, post_ids: existingPostIds, context: 'description_attach' }),
-          });
-          if (!linkRes.ok) console.warn('[task attach link] HTTP', linkRes.status);
-        } catch (err) { console.warn('[task attach link]', err); }
-      }
-      // 3) 컨펌자 — 업무 상세의 [+ 컨펌자 추가] 와 같은 문. 실패해도 업무는 이미 만들어졌으니 되돌리지 않는다.
-      for (const uid of reviewerIds) {
-        try {
-          const rvRes = await apiFetch(`/api/tasks/${newTaskId}/reviewers`, {
-            method: 'POST', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ user_id: uid }),
-          });
-          if (!rvRes.ok) console.warn('[task reviewers] HTTP', rvRes.status);
-        } catch (err) { console.warn('[task reviewers]', err); }
-      }
-      // 3-b) 참조자 — 같은 행동(addWatcher: 게이트·감사·알림). 실패해도 업무는 되돌리지 않는다.
-      for (const uid of watcherIds) {
-        try {
-          const wRes = await apiFetch(`/api/tasks/${newTaskId}/watchers`, {
-            method: 'POST', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ user_id: uid }),
-          });
-          if (!wRes.ok) console.warn('[task watchers] HTTP', wRes.status);
-        } catch (err) { console.warn('[task watchers]', err); }
-      }
-      // 4) 태그 (#236/#250) — 실패해도 업무 생성은 이미 성공이라 되돌리지 않는다.
-      if (tagIds.length > 0) {
-        try {
-          const tagRes = await apiFetch(`/api/tasks/${newTaskId}/tags`, {
-            method: 'PUT', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ tag_ids: tagIds }),
-          });
-          if (!tagRes.ok) console.warn('[task tags] HTTP', tagRes.status);
-        } catch (err) { console.warn('[task tags]', err); }
-      }
+      const failed = await applyTaskCreateFollowups(newTaskId, { uploads, existingFileIds, existingPostIds, reviewerIds, watcherIds, tagIds });
       // 제출이 끝난 뒤에만 초안을 비운다 — 실패를 삼키고 비우면 저장 실패가 곧 글 삭제다.
       titleDraft.clear();
       descDraft.clear();
       onCreated?.(r.data as TaskCreatedTask);
+      // 일부를 못 붙였으면 닫지 않고 말한다 — 업무는 이미 있으니 [추가] 는 막고 무엇을 상세에서 다시 붙일지 알린다(UX 점검 A7)
+      if (failed.length) { setPartial(failed.map((k) => t(`add.part.${k}`, k) as string).join(', ')); return; }
       onClose();
-    } catch (e) { console.error('[TaskCreateForm submit]', e); }
+    } catch (e) { console.error('[TaskCreateForm submit]', e); setSubmitErr(t('add.failCreate', '업무를 만들지 못했어요. 잠시 후 다시 시도해 주세요.') as string); }
     finally { setSubmitting(false); }
   };
 
@@ -736,10 +686,10 @@ const TaskCreateForm: React.FC<TaskCreateFormProps> = ({
       <>
         {/* data-task-add-form — 바깥클릭 핸들러가 폼 내부 클릭을 외부로 읽지 않게 하는 마커 */}
         <InlineAddBox data-task-add-form data-testid="task-create-form">
-          {fields}
+          {fields}{(submitErr || partial) && <SubmitNote ref={noteRef} role="alert" data-testid="task-create-error">{partial ? t('add.partialDone', { defaultValue: '업무는 만들었지만 {{what}} 은(는) 붙이지 못했어요. 업무 상세에서 다시 붙여 주세요.', what: partial }) : submitErr}</SubmitNote>}
           <AddBtnRow>
             <AddCancelBtn type="button" onClick={onClose}>{t('add.cancel', '취소')}</AddCancelBtn>
-            <AddSaveBtn type="button" data-testid="task-create-submit" onClick={submit} disabled={submitting || invalid}>
+            <AddSaveBtn type="button" data-testid="task-create-submit" onClick={submit} disabled={submitting || invalid || !!partial}>
               {submitting ? t('add.saving', '저장 중...') : (submitLabel ?? t('add.save', '추가'))}
             </AddSaveBtn>
           </AddBtnRow>
@@ -757,10 +707,10 @@ const TaskCreateForm: React.FC<TaskCreateFormProps> = ({
         onSubmit={submit}
         submitting={submitting}
         submitLabel={submitLabel ?? t('add.save', '추가')}
-        submitDisabled={invalid}
+        submitDisabled={invalid || !!partial}
         submitTestId="task-create-submit"
       >
-        <PanelAddForm data-testid="task-create-form">{fields}</PanelAddForm>
+        <PanelAddForm data-testid="task-create-form">{fields}{(submitErr || partial) && <SubmitNote ref={noteRef} role="alert" data-testid="task-create-error">{partial ? t('add.partialDone', { defaultValue: '업무는 만들었지만 {{what}} 은(는) 붙이지 못했어요. 업무 상세에서 다시 붙여 주세요.', what: partial }) : submitErr}</SubmitNote>}</PanelAddForm>
       </CreateDrawer>
     </>
   );
@@ -795,3 +745,4 @@ const AddBtnRow = styled.div`display:flex;justify-content:flex-end;gap:6px;`;
 const AddSaveBtn = styled.button`flex:0 0 auto;padding:6px 14px;font-size:0.8125rem;font-weight:600;background:#14B8A6;color:#FFFFFF;border:none;border-radius:6px;cursor:pointer;&:hover:not(:disabled){background:#0D9488;}&:disabled{background:#CBD5E1;cursor:not-allowed;}`;
 const AddCancelBtn = styled.button`flex:0 0 auto;padding:6px 10px;font-size:0.8125rem;color:#64748B;background:transparent;border:1px solid #E2E8F0;border-radius:6px;cursor:pointer;&:hover{background:#F8FAFC;color:#0F172A;}`;
 const RecurRow = styled.div`display:flex;flex-direction:column;gap:6px;padding:8px 10px;background:#FFFFFF;border:1px solid #E2E8F0;border-radius:6px;`;
+const SubmitNote = styled.div`margin-top:8px;font-size:0.8125rem;color:#dc2626;`;

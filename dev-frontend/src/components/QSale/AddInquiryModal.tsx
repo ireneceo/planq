@@ -5,11 +5,11 @@ import { useTranslation } from 'react-i18next';
 import StandardModal from '../Common/StandardModal';
 import PlanQSelect from '../Common/PlanQSelect';
 import ActionButton from '../Common/ActionButton';
-import InteractionFields, { emptyInteraction, type InteractionValue } from './InteractionFields';
+import InteractionFields, { emptyInteraction, occurredIso, type InteractionValue } from './InteractionFields';
 import EmailInput, { isEmailUsable } from '../Common/EmailInput';
 import PhoneInput, { isPhoneUsable } from '../Common/PhoneInput';
 import { useDraftKey, useDraftText } from '../../hooks/useDraftText';
-import { saveAsClient, SALE_SOURCES, type SaleSource } from '../../services/sale';
+import { saveAsClient, createInteraction, SALE_SOURCES, type SaleSource } from '../../services/sale';
 
 // ─── 문의 추가 ────────────────────────────────────────────────────
 export default function AddInquiryModal({ open, businessId, onClose, onDone }: {
@@ -27,6 +27,8 @@ export default function AddInquiryModal({ open, businessId, onClose, onDone }: {
   const [rec, setRec] = useState<InteractionValue>(() => emptyInteraction());
   const [saving, setSaving] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  // 고객은 만들어졌는데 첫 기록만 실패했을 때 — 다시 누르면 고객을 또 만들지 않고 그 고객에 기록만 다시 넣는다
+  const [savedClientId, setSavedClientId] = useState<number | null>(null);
 
   // 붙여넣은 글·상담 메모는 길다 — 쓰다 닫아도 남는다(입력 초안 계약).
   //   대상이 하나뿐인 폼이라 entityId 는 고정값이고, 비우는 것은 **저장 성공**뿐이다.
@@ -36,7 +38,7 @@ export default function AddInquiryModal({ open, businessId, onClose, onDone }: {
 
   useEffect(() => {
     // ★ 초안(붙여넣은 글·메모)은 **여기서 비우지 않는다** — 열 때마다 지우면 초안이 아니다.
-    if (open) { setName(''); setCompany(''); setPhone(''); setEmail(''); setSource('manual'); setRec(emptyInteraction()); setErr(null); }
+    if (open) { setName(''); setCompany(''); setPhone(''); setEmail(''); setSource('manual'); setRec(emptyInteraction()); setErr(null); setSavedClientId(null); }
   }, [open]);
 
   const submit = async () => {
@@ -48,6 +50,25 @@ export default function AddInquiryModal({ open, businessId, onClose, onDone }: {
     setSaving(true);
     try {
       const body = note.text.trim();
+      const interaction = body ? {
+        kind: rec.kind, body,
+        direction: rec.direction || 'inbound' as const,
+        occurred_at: occurredIso(rec.date, rec.time),
+        title: rec.title.trim() || undefined,
+        duration_minutes: rec.minutes ? Number(rec.minutes) : undefined,
+      } : undefined;
+      if (savedClientId && interaction) {
+        // 두 번째 시도 — 고객은 이미 있다. 기록만 같은 문(고객응대 내역)으로 넣는다
+        await createInteraction(businessId, savedClientId, {
+          kind: interaction.kind, direction: interaction.direction, body: interaction.body,
+          occurred_at: interaction.occurred_at || new Date().toISOString(),
+          title: interaction.title || null,
+          duration_seconds: interaction.duration_minutes ? Math.round(interaction.duration_minutes * 60) : null,
+        });
+        note.clear();
+        onDone(savedClientId);
+        return;
+      }
       const out = await saveAsClient(businessId, {
         from: 'manual',
         display_name: name.trim() || undefined,
@@ -57,14 +78,16 @@ export default function AddInquiryModal({ open, businessId, onClose, onDone }: {
         sales_source: source,
         // 내용이 있을 때만 기록을 만든다(빈 기록은 원장을 더럽힌다)
         // 시각·제목·길이까지 같이 보낸다 — 칸이 생겼는데 안 보내면 사용자가 적은 것이 사라진다
-        interaction: body ? {
-          kind: rec.kind, body,
-          direction: rec.direction || 'inbound',
-          occurred_at: rec.date && rec.time ? `${rec.date}T${rec.time}` : undefined,
-          title: rec.title.trim() || undefined,
-          duration_minutes: rec.minutes ? Number(rec.minutes) : undefined,
-        } : undefined,
+        interaction,
       });
+      // ★ 고객은 저장됐는데 첫 기록이 거절되면 서버가 interaction_error 로 알린다(UX 점검 A2).
+      //   여태 이 값을 안 읽고 초안까지 지워 쓴 내용이 사라졌다 → 초안을 남기고 창을 연 채 이유를 말한다.
+      if (out.interaction_error) {
+        setSavedClientId(out.client.id);
+        setErr(t(out.interaction_error === 'occurred_in_future' ? 'record.futureNotAllowed' : 'inquiry.recordFailedClientSaved',
+          { defaultValue: '고객은 저장했지만 상담 내용은 저장하지 못했어요. 내용을 확인하고 다시 저장해 주세요.' }) as string);
+        return;
+      }
       // 저장이 끝난 뒤에만 초안을 비운다 — 실패를 삼키고 비우면 저장 실패가 곧 글 삭제다
       note.clear();
       onDone(out.client.id);

@@ -184,6 +184,7 @@ import {
 import { pickableMembers } from '../../utils/pickableMembers';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { BP } from '../../theme/breakpoints';
+import { isPanelToggleKey } from '../../utils/panelShortcut';
 
 
 
@@ -330,8 +331,7 @@ const MailPage: React.FC = () => {
   }, []);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      const mod = e.metaKey || e.ctrlKey; if (!mod) return;
-      if (e.key === '/' || e.key === '\\') { e.preventDefault(); toggleRightCollapsed(); }
+      if (isPanelToggleKey(e)) { e.preventDefault(); toggleRightCollapsed(); }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);

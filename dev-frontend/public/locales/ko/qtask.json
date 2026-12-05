@@ -295,7 +295,15 @@
     "urgentLabel": "긴급",
     "urgentOff": "긴급으로 요청",
     "urgentOn": "긴급 요청",
-    "urgentHint": "담당자에게 강조 알림이 가고, 확인할 때까지 업무리스트 맨 위에 남습니다. 마감은 오늘로 먼저 정해집니다"
+    "urgentHint": "담당자에게 강조 알림이 가고, 확인할 때까지 업무리스트 맨 위에 남습니다. 마감은 오늘로 먼저 정해집니다",
+    "failCreate": "업무를 만들지 못했어요. 잠시 후 다시 시도해 주세요.",
+    "partialDone": "업무는 만들었지만 {{what}} 은(는) 붙이지 못했어요. 업무 상세에서 다시 붙여 주세요.",
+    "part": {
+      "attachments": "첨부",
+      "reviewers": "컨펌자",
+      "watchers": "참조자",
+      "tags": "태그"
+    }
   },
   "recur": {
     "toggle": "반복하기",
@@ -490,7 +498,8 @@
     "failForbidden": "{{what}} 을(를) 바꿀 권한이 없어 저장하지 못했어요.",
     "error": "저장 실패",
     "saved": "저장됨",
-    "saving": "저장 중"
+    "saving": "저장 중",
+    "thisChange": "이 변경"
   },
   "descAttach": {
     "add": "파일·문서 첨부",

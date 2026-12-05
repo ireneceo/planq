@@ -327,7 +327,8 @@ const EventDrawer: React.FC<Props> = ({
   const saveSchedule = async (sd: string, ed: string, st: string, et: string, allDay: boolean) => {
     const sISO = mkISO(sd, st, allDay, false, wsTz);
     const eISO = mkISO(ed, et, allDay, true, wsTz);
-    if (new Date(eISO) < new Date(sISO)) return;
+    // 끝 < 시작은 저장하지 않고 **칸을 저장된 값으로 되돌린다** — 화면에 남겨 두면 저장된 것처럼 보였다(UX 점검 A6)
+    if (new Date(eISO) < new Date(sISO)) { resetFromEvent(); return; }
     if (event && new Date(sISO).getTime() === new Date(event.start_at).getTime()
       && new Date(eISO).getTime() === new Date(event.end_at).getTime() && allDay === !!event.all_day) return;
     await saveWithNotify({ start_at: sISO, end_at: eISO, all_day: allDay });

@@ -110,7 +110,10 @@ const NewEventModal: React.FC<Props> = ({ initialStart, initialTitle, initialDes
   const [location, setLocation] = useState(seed?.location || '');
 
   const [startDate, setStartDate] = useState<string>(toDateKey(initialStart));
-  const [endDate, setEndDate] = useState<string>(toDateKey(seed?.end && seed.end >= initialStart ? seed.end : initialStart));
+  // 끝 날짜 기본 = 기본 끝 시각(시작 +1시간)이 떨어지는 날 — 23:30 칸을 누르면 끝은 **다음 날** 00:30 이다.
+  //   여태 같은 날 00:30 이 되어 끝 < 시작 → [저장] 이 말없이 안 됐다(UX 점검 A6).
+  const [endDate, setEndDate] = useState<string>(toDateKey(seed?.end && seed.end >= initialStart ? seed.end
+    : (initialAllDay === true ? initialStart : new Date(initialStart.getTime() + 3600000))));
   const [startTime, setStartTime] = useState<string>(() => {
     const h = String(initialStart.getHours()).padStart(2, '0');
     const m = initialStart.getMinutes() >= 30 ? '30' : '00';
@@ -124,6 +127,8 @@ const NewEventModal: React.FC<Props> = ({ initialStart, initialTitle, initialDes
   });
 
   const [allDay, setAllDay] = useState(initialAllDay === true);
+  const [rangeError, setRangeError] = useState(false);
+  useEffect(() => { setRangeError(false); }, [startDate, endDate, startTime, endTime, allDay]);
   const [category, setCategory] = useState<EventCategory>(seed?.category || 'meeting');
   // 분류 정본 = id(워크스페이스가 정한 분류). 처음엔 code(시드)로 CategoryPicker 가 찾아 채운다
   const [categoryId, setCategoryId] = useState<number | null>(null);
@@ -362,7 +367,7 @@ const NewEventModal: React.FC<Props> = ({ initialStart, initialTitle, initialDes
     };
     const sISO = mkISO(startDate, startTime);
     const eISO = mkISO(endDate, endTime, true);
-    if (new Date(eISO) < new Date(sISO)) return;
+    if (new Date(eISO) < new Date(sISO)) { setRangeError(true); return; }   // 말없이 멈추지 않는다 — 이유를 보인다
 
     setSubmitting(true);
     // N+66 — vlevel 우선. hook 가 visibility 자동 동기.
@@ -528,6 +533,11 @@ const NewEventModal: React.FC<Props> = ({ initialStart, initialTitle, initialDes
                 </TimePair>
               )}
             </DateRow>
+            {rangeError && (
+              <RangeError role="alert" data-testid="event-range-error">
+                {t('newEvent.endBeforeStart', '끝나는 시각이 시작보다 앞이에요. 끝 날짜나 시각을 고쳐 주세요.')}
+              </RangeError>
+            )}
             {!allDay && startDate && endDate && (
               <TzLines wsTz={wsTz} myTz={myTz} testIdPrefix="new-event"
                 startIso={wallStringsToIso(startDate, startTime, wsTz)} endIso={wallStringsToIso(endDate, endTime, wsTz)} />
@@ -726,4 +736,8 @@ const Textarea = styled.textarea`
   font-size: 0.8125rem; color: #0F172A; outline: none; resize: vertical;
   font-family: inherit;
   &:focus { border-color: #14B8A6; box-shadow: 0 0 0 3px rgba(20, 184, 166, 0.12); }
+`;
+
+const RangeError = styled.div`
+  margin-top: 6px; font-size: 0.8125rem; color: #dc2626;
 `;

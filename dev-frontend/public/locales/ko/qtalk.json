@@ -257,7 +257,8 @@
     "manageRoles": "역할 관리",
     "clientSearchPlaceholder": "기존 고객 검색",
     "clientNewTag": "새 초대",
-    "clientRemove": "빼기"
+    "clientRemove": "빼기",
+    "createFailed": "프로젝트를 만들지 못했어요. 입력한 내용은 그대로 있어요 — 잠시 후 다시 시도해 주세요."
   },
   "chat": {
     "noProject": "대화를 시작해 보세요",

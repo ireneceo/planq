@@ -352,7 +352,8 @@
     "noteKindLabel": "Consultation type",
     "noteLabel": "Consultation note (optional)",
     "notePlaceholder": "What came up on the call or visit — saved as the first consultation record",
-    "invalidPhone": "Check the phone number format"
+    "invalidPhone": "Check the phone number format",
+    "recordFailedClientSaved": "The client was saved, but the consultation note wasn't. Check it and save again."
   },
   "empty": {
     "title": "No customers in progress yet",

@@ -35,6 +35,7 @@ import { usePanelWidth } from '../../components/Layout/PanelResizeHandle';
 import type { ConvCare } from './careList';
 import { displayName } from '../../utils/displayName';
 import { createOnceById } from '../../utils/onceById';
+import { isPanelToggleKey } from '../../utils/panelShortcut';
 
 /**
  * QTalkPage — 실데이터 기반 (시드 데이터 로드)
@@ -489,8 +490,7 @@ const QTalkPage: React.FC<QTalkPageProps> = ({ embedded = false, initialConvId =
   // 키보드 단축키: ⌘/ (mac) · Ctrl+\ (win) → 우측 패널 토글 (Q Task/Q mail 통일)
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      const mod = e.metaKey || e.ctrlKey; if (!mod) return;
-      if (e.key === '/' || e.key === '\\') { e.preventDefault(); setRightCollapsed((v) => { const next = !v; try { localStorage.setItem(STORAGE_RIGHT, next ? '1' : '0'); } catch { /* quota */ } return next; }); }
+      if (isPanelToggleKey(e)) { e.preventDefault(); setRightCollapsed((v) => { const next = !v; try { localStorage.setItem(STORAGE_RIGHT, next ? '1' : '0'); } catch { /* quota */ } return next; }); }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);

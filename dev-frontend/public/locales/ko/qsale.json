@@ -352,7 +352,8 @@
     "noteKindLabel": "상담 종류",
     "noteLabel": "상담 내용 (선택)",
     "notePlaceholder": "통화·방문에서 나온 이야기를 적어두면 첫 상담 기록으로 남습니다",
-    "invalidPhone": "전화번호 형식을 확인해주세요"
+    "invalidPhone": "전화번호 형식을 확인해주세요",
+    "recordFailedClientSaved": "고객은 저장했지만 상담 내용은 저장하지 못했어요. 내용을 확인하고 다시 저장해 주세요."
   },
   "empty": {
     "title": "아직 영업 중인 고객이 없습니다",

@@ -166,8 +166,8 @@ const QProjectPage: React.FC = () => {
         channels: data.channels,
       })
     });
-    const j = await res.json();
-    if (j.success && j.data?.id) {
+    const j = await res.json().catch(() => null);
+    if (j?.success && j.data?.id) {
       setNewProjectOpen(false);
       navigate(`/projects/p/${j.data.id}`);
       return true; // 만들기 성공 — 모달이 입력 초안을 지운다

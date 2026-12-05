@@ -283,16 +283,24 @@ const TodoPage: React.FC = () => {
   const closeTaskDrawer = () => { setSelectedTaskId(null); setSelectedTaskBizId(null); };
   const closeEventDrawer = () => { setSelectedEvent(null); };
 
-  const handleInviteAction = (item: TodoItem, action: 'accept' | 'decline') => {
-    // Phase 9: 실 초대 수락 API 연결. 지금은 UI 제거만.
-    console.log('[todo] invite', item.id, action);
-    if (data) {
-      setData({
-        ...data,
-        items: data.items.filter(i => i.id !== item.id),
-        total: data.total - 1,
-      });
-    }
+  // 초대 수락 — 시작하기 화면(/welcome)과 같은 문(POST /api/me/invites/:type/:id/accept).
+  //   ★ 2026-12-05 (UX 점검 A1): 여태 «지금은 UI 제거만» 이라 줄만 지우고 서버를 안 불렀다 — 새로고침하면 돌아오고 멤버도 안 됐다.
+  //   실패(이메일 미인증·자리 없음·만료)는 이유를 말해 주는 시작하기 화면으로 보낸다 — 같은 안내를 여기 다시 그리지 않는다.
+  //   «거절» 은 없앴다: 서버에 거절이 없고(시작하기 화면에도 없다) 화면에서만 지우면 다시 돌아오는 거짓 동작이었다.
+  const handleInviteAction = async (item: TodoItem) => {
+    const m = /^invite-(member|client)-(\d+)$/.exec(String(item.id));
+    if (!m) return;
+    const type = m[1] === 'member' ? 'workspace_member' : 'workspace_client';
+    try {
+      const r = await apiFetch(`/api/me/invites/${type}/${m[2]}/accept`, { method: 'POST' });
+      const j = await r.json().catch(() => ({}));
+      if (r.ok && j?.success) {
+        const to = typeof j.data?.redirect === 'string' && j.data.redirect.startsWith('/') ? j.data.redirect : '/dashboard';
+        window.location.assign(to);   // 새 워크스페이스 소속으로 앱을 다시 띄운다(시작하기 화면과 같은 동작)
+        return;
+      }
+    } catch { /* 아래에서 안내 화면으로 */ }
+    navigate('/welcome');
   };
 
   // ack/approve/complete 는 TaskDetailDrawer 가 단일 진입점으로 처리.

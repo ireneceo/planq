@@ -247,7 +247,15 @@
     "urgentLabel": "Urgent",
     "urgentOff": "Mark as urgent",
     "urgentOn": "Urgent request",
-    "urgentHint": "The assignee gets a highlighted alert, and it stays at the top of their task list until they acknowledge it. The due date is set to today first"
+    "urgentHint": "The assignee gets a highlighted alert, and it stays at the top of their task list until they acknowledge it. The due date is set to today first",
+    "failCreate": "Couldn't create the task. Please try again shortly.",
+    "partialDone": "The task was created, but {{what}} couldn't be added. Please add them again in the task details.",
+    "part": {
+      "attachments": "attachments",
+      "reviewers": "reviewers",
+      "watchers": "watchers",
+      "tags": "tags"
+    }
   },
   "recur": {
     "toggle": "Repeat",
@@ -490,7 +498,8 @@
     "failForbidden": "Couldn't save {{what}} — you don't have permission to change it.",
     "error": "Save failed",
     "saved": "Saved",
-    "saving": "Saving"
+    "saving": "Saving",
+    "thisChange": "This change"
   },
   "descAttach": {
     "add": "Attach file/document",

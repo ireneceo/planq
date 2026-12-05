@@ -385,7 +385,7 @@ export type SaveAsClientInput =
 export const saveAsClient = (businessId: number, input: SaveAsClientInput) =>
   apiFetch(`/api/sale/${businessId}/save-as-client`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(input),
-  }).then(j<{ client: SaleClient; linked_existing: boolean }>);
+  }).then(j<{ client: SaleClient; linked_existing: boolean; interaction_error?: string | null }>);
 
 /** #449 D5 — 웹폼 문의의 마지막 수신 본문(등록 폼에 미리 채운다). */
 export const getWebformText = (businessId: number, emailThreadId: number) =>

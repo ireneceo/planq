@@ -87,6 +87,7 @@ import { SegmentedToggle, SegmentedBtn } from '../../components/Common/segmented
 import { HeaderCta, CtaPlus } from '../../components/Common/headerCta';
 import { useRevealRow } from '../../hooks/useRevealRow';
 import { orderProjectsForMe } from '../../utils/projectOrder';
+import { isPanelToggleKey } from '../../utils/panelShortcut';
 
 // #249 — 우측 패널을 인라인으로 붙여둘 최소 뷰포트 폭.
 //   이보다 좁으면 overlay(기본 닫힘 + 떠 있는 토글 + ⌘/·Ctrl+\)로 전환해 리스트가 전폭을 쓴다.
@@ -376,9 +377,7 @@ const QTaskPage:React.FC=()=>{
   // 키보드 단축키: ⌘/ (mac) · Ctrl+\ (win) → 우측 패널 토글
   useEffect(()=>{
     const onKey=(e:KeyboardEvent)=>{
-      const mod=e.metaKey||e.ctrlKey;
-      if(!mod)return;
-      if(e.key==='/'||e.key==='\\'){
+      if(isPanelToggleKey(e)){
         e.preventDefault();
         if(isNarrow)setRightOverlayOpen(x=>!x);
         else setRightCollapsed(x=>!x);
@@ -1121,9 +1120,10 @@ const QTaskPage:React.FC=()=>{
     try{
       const r=await apiFetch(`/api/tasks/by-business/${bizId}/${taskId}`,{method:'PUT',headers:{'Content-Type':'application/json'},
         body:JSON.stringify(patch)});
-      if(!r.ok)return;  // 실패 시 낙관적 적용 금지
+      // 실패 시 낙관적 적용 금지 — 그리고 말한다(UX 점검 A8: 여태 조용히 멈춰 바꾼 줄 알았다)
+      if(!r.ok){reportSaveFail(t('save.thisChange','이 변경') as string,r.status);return;}
       setAllTasks(prev=>prev.map(t=>t.id===taskId?{...t,...patch}:t));
-    }catch{}
+    }catch{reportSaveFail(t('save.thisChange','이 변경') as string);}
   };
   const saveTaskField=async(taskId:number,field:string,value:unknown)=>saveTaskFields(taskId,{[field]:value});
 
@@ -2539,7 +2539,8 @@ const QTaskPage:React.FC=()=>{
                                   apiFetch(`/api/tasks/by-business/${bizId}/${task.id}`, {
                                     method: 'PUT', headers: { 'Content-Type': 'application/json' },
                                     body: JSON.stringify({ assignee_id: uid }),
-                                  }).then(r => { if (!r.ok) revert(); }).catch(revert);
+                                  }).then(r => { if (!r.ok) { revert(); reportSaveFail(t('col.assignee', '담당자') as string, r.status); } })
+                                    .catch(() => { revert(); reportSaveFail(t('col.assignee', '담당자') as string); });
                                 }
                               }
                             }}

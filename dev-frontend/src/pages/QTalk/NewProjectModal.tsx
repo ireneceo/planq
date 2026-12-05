@@ -71,6 +71,9 @@ interface MemberInput {
 
 const NewProjectModal: React.FC<Props> = ({ businessId, open, onClose, onCreate, prefillClient = null }) => {
   const { t } = useTranslation('qtalk');
+  const [createFailed, setCreateFailed] = useState(false);
+  const failRef = useRef<HTMLDivElement>(null);   // 긴 폼 끝에 뜨므로 보이게 굴린다
+  useEffect(() => { if (createFailed) failRef.current?.scrollIntoView({ block: 'nearest' }); }, [createFailed]);
   // 역할은 워크스페이스 역할 사전(설정 > 멤버 «역할 관리» 와 같은 목록). 여기서 새로 친 역할도 사전에 생긴다.
   //   옛 하드코딩 목록(기획·디자인·개발…)은 2026-10-15 폐기 — docs/MEMBER_ROLES_DESIGN.md
   const roleDict = useMemberRoleDict(open ? businessId : null);
@@ -236,7 +239,7 @@ const NewProjectModal: React.FC<Props> = ({ businessId, open, onClose, onCreate,
 
   const handleCreate = async () => {
     if (!name.trim() || submitting) return;
-    setSubmitting(true);
+    setSubmitting(true); setCreateFailed(false);
     try {
       const ok = await onCreate({
         name: name.trim(),
@@ -256,8 +259,9 @@ const NewProjectModal: React.FC<Props> = ({ businessId, open, onClose, onCreate,
           ...(createInternalChannel ? [{ channel_type: 'internal' as const, name: internalChatName.trim() || t('newProject.internalChannelName', { defaultValue: '{{name}} 내부', name: name.trim() }), participant_user_ids: Array.from(internalParticipants) }] : []),
         ],
       });
-      if (ok === true) draft.clear();
-    } finally {
+      // 실패를 말한다(UX 점검 A9) — 여태 [만들기] 가 아무 반응 없이 멈췄다
+      if (ok === true) draft.clear(); else setCreateFailed(true);
+    } catch { setCreateFailed(true); } finally {
       setSubmitting(false);
     }
   };
@@ -528,6 +532,11 @@ const NewProjectModal: React.FC<Props> = ({ businessId, open, onClose, onCreate,
               );
             })}
           </Field>
+          {createFailed && (
+            <CreateError ref={failRef} role="alert" data-testid="project-create-error">
+              {t('modal.createFailed', '프로젝트를 만들지 못했어요. 입력한 내용은 그대로 있어요 — 잠시 후 다시 시도해 주세요.')}
+            </CreateError>
+          )}
     </CreateDrawer>
     <RoleManageModal open={roleManageOpen} onClose={() => setRoleManageOpen(false)}
       bizId={businessId} dict={roleDict.dict} canManage={canManageRoles} onChanged={roleDict.reload} />
@@ -726,3 +735,6 @@ const Swatch = styled.button<{ $color: string; $active: boolean }>`
   &:focus-visible { outline: none; box-shadow: 0 0 0 3px ${(p) => p.$color}66; }
 `;
 
+const CreateError = styled.div`
+  margin-top: 12px; font-size: 0.8125rem; color: #dc2626;
+`;

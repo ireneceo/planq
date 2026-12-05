@@ -22,11 +22,25 @@ export interface InteractionValue {
   minutes: string;
 }
 
+/** 오늘 날짜(YYYY-MM-DD) — **내 기기 시간대**로. toISOString 은 세계 표준시라 한국 오전 9시 전엔 «어제» 였다(UX 점검 A3). */
+export function localTodayStr(now: Date = new Date()): string {
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${now.getFullYear()}-${p(now.getMonth() + 1)}-${p(now.getDate())}`;
+}
+
+/** 칸에 적은 날짜·시각(기기 시간대) → 시간대가 붙은 ISO. 시간대 없이 보내면 서버가 세계 표준시로 읽어
+ *  한국 오후 2시가 «오후 11시» 가 되고, 지금보다 뒤라 «미래 기록» 으로 거절됐다(UX 점검 A2). */
+export function occurredIso(date: string, time: string): string | undefined {
+  if (!date) return undefined;
+  const d = new Date(`${date}T${time || '00:00'}`);
+  return Number.isNaN(d.getTime()) ? undefined : d.toISOString();
+}
+
 export function emptyInteraction(): InteractionValue {
   const now = new Date();
   return {
     kind: 'call', direction: '',
-    date: now.toISOString().slice(0, 10),
+    date: localTodayStr(now),
     time: now.toTimeString().slice(0, 5),
     title: '', minutes: '',
   };

@@ -22,6 +22,8 @@ import { fetchTodo, type TodoResponse, type TodoItem } from '../../services/dash
 import { useNotifications } from '../../hooks/useNotifications';
 import { useTimeFormat } from '../../hooks/useTimeFormat';
 import { isEnterAction } from '../../utils/imeKey';
+import { dateStrInTz, detectBrowserTz, todayInTz } from '../../utils/timezones';
+import { formatClock } from '../../utils/dateFormat';
 
 interface CalEventLite {
   id: number;
@@ -111,9 +113,14 @@ const DashboardPage: React.FC = () => {
   const todayCount = todo?.counts?.today || 0;
   const top5 = (todo?.items || []).slice(0, 5);
 
-  const fmtTime = (iso: string) => iso?.slice(11, 16) || '';
-  const fmtDate = (iso: string) => iso?.slice(5, 10).replace('-', '/') || '';
-  const isToday = (iso: string) => iso?.slice(0, 10) === new Date().toISOString().slice(0, 10);
+  // ★ 시각은 **워크스페이스 시간대**로 읽는다(캘린더와 같은 기준 — QCalendarPage wsTz). 여태 ISO 문자열을 잘라
+  //   세계 표준시 «01:00» 이 오전 10시 일정에 찍혔고, «오늘» 판정이 오전 9시 전엔 하루 어긋났다(UX 점검 A4).
+  //   날짜만 있는 값(업무 마감 'YYYY-MM-DD')은 시간대가 없으니 그대로 쓴다.
+  const wsTz = user?.workspace_timezone || detectBrowserTz();
+  const dayOf = (iso: string) => (!iso ? '' : iso.length <= 10 ? iso.slice(0, 10) : dateStrInTz(new Date(iso), wsTz));
+  const fmtTime = (iso: string) => (!iso || iso.length <= 10 ? '' : formatClock(iso, { tz: wsTz }));
+  const fmtDate = (iso: string) => dayOf(iso).slice(5, 10).replace('-', '/');
+  const isToday = (iso: string) => !!iso && dayOf(iso) === todayInTz(wsTz);
 
   const navTo = useCallback((path: string) => () => navigate(path), [navigate]);
 

@@ -448,5 +448,8 @@
       "reorder": "Couldn't change the order",
       "delete": "Couldn't delete"
     }
+  },
+  "newEvent": {
+    "endBeforeStart": "The end is before the start. Please fix the end date or time."
   }
 }
