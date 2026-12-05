@@ -373,6 +373,7 @@ const ProjectTaskList: React.FC<Props> = ({
   const tablePrefsStore = useTablePrefsStore();   // 계정별 저장(사람 × 워크스페이스)
   const ptColumns = useTableColumns(showTimeline ? 'project-tasks-timeline' : 'project-tasks', ptDefs, { titleMinW: 240, padX: 24, gap: 6, active: ptActive, store: tablePrefsStore });
 
+  const [assigneeColShown, datesColShown] = (['assignee', 'dates'] as const).map(k => !ptColumns.phone && ptColumns.columns.some(c => c.key === k));
   // ─── 단일 업무 행 렌더 (그룹/플랫 공용) ───
   const renderTaskRow = (task: TaskRow) => {
     const isDelayed = !!(task.due_date && task.due_date.slice(0, 10) < today && task.status !== 'completed' && task.status !== 'canceled');
@@ -447,13 +448,14 @@ const ProjectTaskList: React.FC<Props> = ({
               {(() => {
                 if (task.assignee_id === myId && (task.source === 'internal_request' || task.source === 'qtalk_extract') && task.requester?.name)
                   return <NameChip $type="from">{task.requester.name}</NameChip>;
+                if (assigneeColShown) return null; // 담당자 칸과 같은 말 — 업무 이름 자리만 먹는다(12-05)
                 if ((task.request_by_user_id === myId || task.created_by === myId) && task.assignee?.name && task.assignee_id !== myId)
                   return <NameChip $type="to">{task.assignee.name}</NameChip>;
                 if (task.assignee?.name && task.assignee_id !== myId)
                   return <NameChip $type="observer">{task.assignee.name}</NameChip>;
                 return null;
               })()}
-              {isDelayed && <DelayBadge>{t('status.delayed', '지연')}</DelayBadge>}</PhoneLine2>
+              {isDelayed && !datesColShown && <DelayBadge>{t('status.delayed', '지연')}</DelayBadge>}</PhoneLine2>
               <Spacer />
               {(grouped || !!workstreams?.length) && (
                 <GroupMoveMenu
@@ -668,7 +670,7 @@ const ProjectTaskList: React.FC<Props> = ({
             $center={PT_CENTER.has(c.key) || c.key === 'gantt'} onClick={sk ? () => handleSort(sk as SortKey) : undefined}>
             {c.key === 'gantt' && range ? <GanttHeader registry={gantt} range={range} tickMode="auto" />
               : <>{t(c.labelKey.replace('qtask:', ''), c.defaultValue)}{sk ? <> {sortIcon(sk as SortKey)}</> : null}</>}
-            {!c.flex && <ColumnResizeHandle api={ptColumns} colKey={c.key} />}
+            {(!c.flex || (c.resizable && ptColumns.columns.some(o => o.key !== c.key && o.flex))) && <ColumnResizeHandle api={ptColumns} colKey={c.key} />}
           </Col>
         );
       })}

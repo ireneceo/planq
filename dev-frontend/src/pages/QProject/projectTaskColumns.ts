@@ -1,5 +1,6 @@
 // 프로젝트 업무 목록 열 정의 — Q task 목록과 같은 훅(hooks/useTableColumns)·같은 cellStyle().
 // 기본 폭은 옛 `$w` 그대로(타임라인을 같이 펴면 좁은 값). 자동으로 빠지는 순서: 설명 → 진행률 → 담당자.
+// 업무 칸만 flex 이면서 폭 손잡이가 있다(2026-12-05).
 import type { CSSProperties } from 'react';
 import type { ColumnDef } from '../../components/Common/DataTable/columns';
 
@@ -8,7 +9,8 @@ export type PtColKey = 'title' | 'assignee' | 'status' | 'progress' | 'dates' | 
 export function projectTaskColumnDefs(showTimeline: boolean): ColumnDef<PtColKey>[] {
   const tl = showTimeline;
   return [
-    { key: 'title', labelKey: 'qtask:col.task', defaultValue: '업무', width: 0, minWidth: 240, maxWidth: 0, flex: 2, hideable: false },
+    // 업무 칸은 경계를 끌어 폭을 정할 수 있다(resizable) — 남는 폭은 설명·타임라인이 갖는다. 타임라인을 펴면 기본 3:2(업무 이름이 먼저).
+    { key: 'title', labelKey: 'qtask:col.task', defaultValue: '업무', width: 0, minWidth: 240, maxWidth: 1200, flex: tl ? 3 : 2, hideable: false, resizable: true },
     { key: 'assignee', labelKey: 'qtask:col.assignee', defaultValue: '담당자', width: tl ? 90 : 150, minWidth: 64, maxWidth: 240, hideable: true, dropOrder: 3, phoneHide: true },
     { key: 'status', labelKey: 'qtask:col.status', defaultValue: '상태', width: tl ? 60 : 100, minWidth: 56, maxWidth: 200, hideable: true, phoneHide: true },
     { key: 'progress', labelKey: 'qtask:col.progressPercent', defaultValue: '진행률', width: tl ? 110 : 180, minWidth: 60, maxWidth: 260, hideable: true, dropOrder: 2, phoneHide: true },

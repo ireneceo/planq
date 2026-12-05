@@ -108,14 +108,21 @@ export function useTableColumns<K extends string>(tableId: string, defs: ColumnD
       .map(k => defByKey.get(k)!)
       .filter(d => d && isOn(d.key) && !prefs.hidden.includes(d.key))
       .map(d => ({ ...d, effWidth: Math.min(d.maxWidth || Infinity, Math.max(d.minWidth, prefs.widths[d.key] ?? d.width)), compact: false }));
+    // 폭을 정한 flex 열(업무) — 남는 폭을 받을 다른 flex 열이 보일 때만 그 폭을 쓴다.
+    //   그 폭은 아래 자동 빠짐 계산에 그대로 들어간다 — 넓힌 만큼 진행률·담당자가 먼저 빠진다(열 설정에 «좁아서 숨겨짐»)
+    cols = cols.map(c => (c.flex && c.resizable && prefs.widths[c.key] != null
+      && cols.some(o => o.key !== c.key && o.flex && !(o.resizable && prefs.widths[o.key] != null)))
+      ? { ...c, sized: true } : c);
     const dropped: K[] = [];
     if (boxW > 0) {
       const need = (cs: ResolvedColumn<K>[]) => padX + gap * Math.max(0, cs.length - 1)
-        + cs.reduce((s, c) => s + (c.flex ? (c.hideable ? c.minWidth : titleMinW) : c.effWidth), 0);
+        + cs.reduce((s, c) => s + (c.flex && !c.sized ? (c.hideable ? c.minWidth : titleMinW) : c.effWidth), 0);
       if (need(cols) > boxW) cols = cols.map(c => (c.compactWidth ? { ...c, effWidth: c.compactWidth, compact: true } : c));
       const order = cols.filter(c => c.dropOrder != null).sort((a, b) => a.dropOrder! - b.dropOrder!);
+      const sizedOn = cols.some(c => c.sized);
       for (const c of order) {
         if (need(cols) <= boxW) break;
+        if (sizedOn && c.flex) continue; // 넓힌 업무 칸의 남는 폭을 받는 칸(설명)은 빼지 않는다
         cols = cols.filter(x => x.key !== c.key);
         dropped.push(c.key);
       }
@@ -146,14 +153,25 @@ export function useTableColumns<K extends string>(tableId: string, defs: ColumnD
   }, [columns]);
   const setWidth = useCallback((key: K, px: number) => {
     const d = defByKey.get(key);
-    if (!d || d.flex) return;
-    const w = Math.round(Math.min(d.maxWidth, Math.max(d.minWidth, px)));
+    if (!d || (d.flex && !d.resizable)) return;
+    const w = Math.round(Math.min(d.maxWidth || 4000, Math.max(d.minWidth, px)));
     setPrefs(p => {
       const widths = { ...p.widths };
-      if (w === d.width) delete widths[key]; else widths[key] = w;
+      if (!d.flex && w === d.width) delete widths[key]; else widths[key] = w;
       return { ...p, widths };
     });
   }, [defByKey]);
+  /** 기본 폭으로(flex 열은 다시 남는 폭을 나눠 갖는다) */
+  const resetWidth = useCallback((key: K) => {
+    setPrefs(p => {
+      if (p.widths[key] == null) return p;
+      const widths = { ...p.widths }; delete widths[key];
+      return { ...p, widths };
+    });
+  }, []);
+  /** 폭을 바꿀 수 있는 칸인가 */
+  const canResize = (c: { flex?: number; resizable?: boolean; minWidth: number; maxWidth: number }) =>
+    c.flex ? !!c.resizable : c.minWidth < c.maxWidth;
   const toggleHidden = useCallback((key: K) => {
     const d = defByKey.get(key);
     if (!d?.hideable) return;
@@ -255,8 +273,11 @@ export function useTableColumns<K extends string>(tableId: string, defs: ColumnD
         if (edge) {
           e.preventDefault();
           // 폭을 못 바꾸는 칸(업무·# 처럼 고정·채움)의 경계면 아무것도 하지 않는다 — 순서를 바꾸지도 않는다
-          if (!edge.flex && edge.minWidth < edge.maxWidth) {
-            edgeRef.current = { key: edge.key, x: e.clientX, w: edge.effWidth };
+          if (canResize(edge)) {
+            // flex 칸은 지금 그려진 폭에서 시작한다(effWidth 는 최소폭일 뿐)
+            const el = edge.key === key ? e.currentTarget : row.querySelector<HTMLElement>(`[data-col-key="${edge.key}"]`);
+            const w0 = edge.flex && el ? Math.round(el.getBoundingClientRect().width) : edge.effWidth;
+            edgeRef.current = { key: edge.key, x: e.clientX, w: w0 };
             document.body.style.cursor = 'col-resize';
           }
           return;
@@ -291,7 +312,8 @@ export function useTableColumns<K extends string>(tableId: string, defs: ColumnD
       tabIndex: 0,
       onPointerDown: (e: React.PointerEvent<HTMLElement>) => {
         e.stopPropagation(); e.preventDefault();
-        resizeRef.current = { key, x: e.clientX, w: cur };
+        const cell = d.flex ? e.currentTarget.closest<HTMLElement>('[data-col-key]') : null;
+        resizeRef.current = { key, x: e.clientX, w: cell ? Math.round(cell.getBoundingClientRect().width) : cur };
         try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* 캡처 못 해도 이동은 받는다 */ }
       },
       onPointerMove: (e: React.PointerEvent<HTMLElement>) => {
@@ -306,16 +328,17 @@ export function useTableColumns<K extends string>(tableId: string, defs: ColumnD
         try { e.currentTarget.releasePointerCapture(e.pointerId); } catch { /* 이미 풀림 */ }
       },
       onClick: (e: React.MouseEvent) => e.stopPropagation(),
-      onDoubleClick: (e: React.MouseEvent) => { e.stopPropagation(); setWidth(key, d.width); },
+      onDoubleClick: (e: React.MouseEvent) => { e.stopPropagation(); if (d.flex) resetWidth(key); else setWidth(key, d.width); },
       onKeyDown: (e: React.KeyboardEvent) => {
-        if (e.key === 'ArrowLeft') { e.preventDefault(); setWidth(key, cur - KEY_STEP_PX); }
-        if (e.key === 'ArrowRight') { e.preventDefault(); setWidth(key, cur + KEY_STEP_PX); }
-        if (e.key === 'Home') { e.preventDefault(); setWidth(key, d.width); }
+        const now = d.flex ? (e.currentTarget.closest<HTMLElement>('[data-col-key]')?.getBoundingClientRect().width ?? cur) : cur;
+        if (e.key === 'ArrowLeft') { e.preventDefault(); setWidth(key, now - KEY_STEP_PX); }
+        if (e.key === 'ArrowRight') { e.preventDefault(); setWidth(key, now + KEY_STEP_PX); }
+        if (e.key === 'Home') { e.preventDefault(); if (d.flex) resetWidth(key); else setWidth(key, d.width); }
       },
     };
   };
 
-  return { containerRef, columns, autoHidden, phone, prefs, defs, move, step, setWidth, toggleHidden, reset, isCustomized, headerProps, resizeProps, isActive: (k: K) => (active ? active(k) : true) };
+  return { containerRef, columns, autoHidden, phone, prefs, defs, move, step, setWidth, resetWidth, canResize, toggleHidden, reset, isCustomized, headerProps, resizeProps, isActive: (k: K) => (active ? active(k) : true) };
 }
 
 export type TableColumnsApi<K extends string> = ReturnType<typeof useTableColumns<K>>;

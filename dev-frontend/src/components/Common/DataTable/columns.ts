@@ -15,6 +15,10 @@ export type ColumnDef<K extends string> = {
   maxWidth: number;
   /** 남는 폭을 나눠 갖는 열(업무·설명·간트). 값 = flex-grow. 손잡이 없음 */
   flex?: number;
+  /** flex 열인데 손잡이로 폭을 정할 수 있다(프로젝트 업무 칸 — 2026-12-05 Irene «업무이름을 볼 수가 없어»).
+   *  정한 폭은 `flex: 0 1 <폭>` — 목록이 좁으면 최소폭까지 줄고, 남는 폭은 다른 flex 열(설명·타임라인)이 갖는다.
+   *  다른 flex 열이 안 보이면 정한 폭을 쓰지 않는다(오른쪽이 비지 않게). maxWidth 를 꼭 준다. */
+  resizable?: boolean;
   /** false = 숨길 수 없다(업무 칸) */
   hideable: boolean;
   /** 목록 폭이 모자랄 때 먼저 빠지는 순서(작을수록 먼저). 없으면 자동으로 빠지지 않는다 */
@@ -71,7 +75,7 @@ export function normalizeTablePrefs<K extends string>(defs: ColumnDef<K>[], raw:
   if (r.widths && typeof r.widths === 'object') {
     for (const [k, v] of Object.entries(r.widths as Record<string, unknown>)) {
       const d = byKey.get(k);
-      if (!d || d.flex || typeof v !== 'number' || !Number.isFinite(v)) continue;
+      if (!d || (d.flex && !d.resizable) || typeof v !== 'number' || !Number.isFinite(v)) continue;
       widths[k as K] = Math.round(Math.min(d.maxWidth, Math.max(d.minWidth, v)));
     }
   }
@@ -85,12 +89,13 @@ export function normalizeTablePrefs<K extends string>(defs: ColumnDef<K>[], raw:
   return { v: 1, order, widths, hidden };
 }
 
-export type ResolvedColumn<K extends string> = ColumnDef<K> & { effWidth: number; compact: boolean };
+export type ResolvedColumn<K extends string> = ColumnDef<K> & { effWidth: number; compact: boolean; /** resizable flex 열이 정한 폭을 쓰는 중 */ sized?: boolean };
 
 /** 머리 칸·행 칸이 폭을 받는 **유일한** 함수 */
 export function cellStyle<K extends string>(col: ResolvedColumn<K>, opts: { phone: boolean; titleMinW?: number }): CSSProperties {
   if (col.flex) {
     const min = opts.phone ? 0 : (col.hideable ? col.minWidth : (opts.titleMinW ?? col.minWidth));
+    if (col.sized && !opts.phone) return { flex: `0 1 ${col.effWidth}px`, minWidth: min };
     return { flex: `${col.flex} 1 0`, minWidth: min };
   }
   return { flex: `0 0 ${col.effWidth}px`, width: col.effWidth };
