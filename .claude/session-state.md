@@ -14,7 +14,7 @@
 - 새 scope `project_view`(ENUM 끝 append · 방/고객 NULL · 쓰기 0) · attachGuest 가 GET 아닌 요청 404. 운영 `migrate-guest-link-scope-project-view.js`(배포 슬롯 · 운영 반영: 다음 배포 때).
 - 자체 검증: 실HTTP 37/37(대조군 뒤집힘) · 카나리 `--suite guestprojectview` 3폭 25/25 · tenant 0 · health 104/104 · 가드 88/89(문서 신선도 경고) · 빌드 EXIT 0. «[확인용]» 보기 전용 링크(프로젝트 47) 남김.
 - 다음 할 일(Fable 비차단): ① 회귀 스크립트 inquiries 404||429 ② `view_only` true 아니면 400 ⑤ 교체 확인창 문구 보기 전용용 ⑥ 기존 `/api/conversations/6/null/guest-links` 500 NaN(guest_admin.js) · 배포 때 운영 FK 삭제 규칙 로그 확인.
-- 답 기다림: 고객 0·1명 프로젝트에도 «보기 전용» 선택지를 넣을지(서버는 이미 됨, 화면만).
+- 고객 0·1명 프로젝트에도 넣음(Irene «권고대로» 16:52): 링크 단추가 늘 고르기 창을 연다 — 0명 «문의 받는 링크(대화 탭, 옛 동작)» + «보기 전용» · 1명 그 고객 + «보기 전용». 카나리 ④ 3폭 · 전체 31/31 · 빌드 EXIT 0 · 가드 88/89. Fable 안 씀 — 화면 한 곳·문구(서버 불변) · Fable 미검증(자체 검증).
 
 
 

@@ -1025,7 +1025,12 @@
     "pickViewOnlySub": "Shows overview, tasks, history, docs and files with no Chat tab. No client conversation is visible, whoever opens it.",
     "viewOnlyTitle": "View-only link",
     "viewOnlyLead": "Anyone with this link can view {{name}} progress, tasks, docs and files without signing in. There is no Chat tab, so it does not take questions.",
-    "viewOnlyNote": "No client is selected, so no client conversation is visible — fine to send to partners or other stakeholders."
+    "viewOnlyNote": "No client is selected, so no client conversation is visible — fine to send to partners or other stakeholders.",
+    "pickKindTitle": "Which link do you want?",
+    "pickClientLeadOne": "The client link opens {{name}}'s chat in the Chat tab, and whoever opens it chats as that client. For anyone who isn't the client, use a view-only link.",
+    "pickNoClientLead": "This project has no client yet. Choose a link that takes questions, or one that is view only.",
+    "pickNoClientChat": "Link that takes questions — with Chat tab",
+    "pickNoClientChatSub": "Whoever opens the link can ask questions in the Chat tab."
   },
   "duplicate": {
     "failed": "Could not duplicate. Please try again shortly."

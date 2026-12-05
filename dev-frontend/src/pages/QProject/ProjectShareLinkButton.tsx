@@ -21,7 +21,8 @@ export default function ProjectShareLinkButton({ projectId, projectName, busines
   projectId: number; projectName: string; businessId: number;
   /** 설명·기간이 비어 있다 — 링크 개요가 빈약해 보인다는 것을 **채울 사람 화면에서** 말한다(§I-1). */
   overviewThin?: boolean;
-  /** 이 프로젝트에 연결된 고객 — 둘 이상이면 «누구에게 줄 링크인가» 를 먼저 고른다(2026-10-07).
+  /** 이 프로젝트에 연결된 고객 — 늘 «어떤 링크인가» 를 먼저 고른다(고객 링크 · 보기 전용, 2026-12-05 고객 수와 상관없이).
+   *  둘 이상이면 «누구에게 줄 링크인가» 도 함께 고른다(2026-10-07).
    *  고객 채널은 프로젝트 × 고객이라 링크도 고객마다 따로다. 고르지 않고 첫 방에 걸면 다른 고객이 남의 방을 본다. */
   clients?: Array<{ id: number; name: string }>;
 }) {
@@ -112,11 +113,23 @@ export default function ProjectShareLinkButton({ projectId, projectName, busines
   return (
     <>
     {pickOpen && (
-      <Modal isOpen onClose={() => setPickOpen(false)} title={t('share.pickClientTitle') as string} zIndex={2150}>
-        <PickLead>{t('share.pickClientLead') as string}</PickLead>
+      <Modal isOpen onClose={() => setPickOpen(false)}
+        title={(uniq.length === 0 ? t('share.pickKindTitle') : t('share.pickClientTitle')) as string} zIndex={2150}>
+        {/* 고객 수마다 설명이 다르다 — 0명: 문의 받는 링크(주인 없는 고객 방, 옛 동작) vs 보기 전용 · 1명: 그 고객 링크 vs 보기 전용 ·
+            2명+: 고객마다 링크 vs 보기 전용 (2026-12-05 Irene «권고대로» — 보기 전용은 고객 수와 상관없이). */}
+        <PickLead>{(uniq.length === 0 ? t('share.pickNoClientLead')
+          : uniq.length === 1 ? t('share.pickClientLeadOne', { name: uniq[0].name })
+          : t('share.pickClientLead')) as string}</PickLead>
         {/* Irene 2026-10-29 «두 사람 다에게 주면? 다른 사람에게 주면?» — 고르는 이유와 함께 답을 창에 적는다 */}
-        <PickNote>{t('share.pickClientBoth') as string}</PickNote>
+        {uniq.length >= 2 && <PickNote>{t('share.pickClientBoth') as string}</PickNote>}
         <PickList data-testid="project-share-pick">
+          {uniq.length === 0 && (
+            <PickBtn type="button" data-testid="project-share-pick-chat"
+              onClick={() => { setClientId(null); setPickOpen(false); setOpen(true); }}>
+              {t('share.pickNoClientChat') as string}
+              <PickSub>{t('share.pickNoClientChatSub') as string}</PickSub>
+            </PickBtn>
+          )}
           {uniq.map((c) => (
             <PickBtn key={c.id} type="button" onClick={() => { setClientId(c.id); setPickOpen(false); setOpen(true); }}>{c.name}</PickBtn>
           ))}
@@ -128,7 +141,7 @@ export default function ProjectShareLinkButton({ projectId, projectName, busines
         </PickList>
       </Modal>
     )}
-    <ShareBtn type="button" onClick={() => (uniq.length >= 2 ? setPickOpen(true) : setOpen(true))}
+    <ShareBtn type="button" onClick={() => setPickOpen(true)}
       data-testid="project-share-link"
       title={liveCount > 0 ? (t('share.projectLinkLive', { defaultValue: '외부 열람 링크 — 지금 열려 있습니다' }) as string) : label}
       aria-label={label}>
