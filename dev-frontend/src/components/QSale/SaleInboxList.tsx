@@ -11,7 +11,7 @@
 //   그 대화에 링크가 붙고, 서버는 그 링크로 등록할 수 있다(2026-09-12 Irene: "채팅할 때 고객이 이메일 넣으면?").
 //   링크가 없는 순수 대화방(`ref.kind === 'conversation'`)에만 버튼을 숨긴다.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { InboxWhyTag, IntakeNoteLine, LostAskModal, ThreadCountTag, previewDirection } from './SaleInboxBits';   // #449·#450 이유 칩 · 수동 모드 안내
+import { InboxWhyTag, IntakeNoteLine, LostAskModal, ThreadCountTag, XIcon, previewDirection } from './SaleInboxBits';   // #449·#450 이유 칩 · 수동 모드 안내
 import styled from 'styled-components';
 import { useInboxItemActions } from './useInboxItemActions';
 import { useTranslation } from 'react-i18next';
@@ -27,6 +27,7 @@ import { tabStore } from '../../stores/tabStore';
 import TaskCreateForm from '../QTask/TaskCreateForm';
 import ClientPanel from './ClientPanel';
 import { usePersonRemove } from './inboxPersonRemove';
+import { useSaleInboxBulk, BulkCheck } from './SaleInboxBulk';   // 여러 줄 골라 치우기·단계 바꾸기(2026-12-05)
 // 상담 한 줄 → 패널이 그리는 값. 확인 필요(Todo)도 **같은 변환**을 쓴다(베끼면 갈라진다)
 import { inquiryViewOf } from '../../utils/saleInquiryView';
 // 등록(+초대)도 한 벌 — 확인 필요(Todo)의 같은 버튼이 같은 함수를 부른다
@@ -42,11 +43,9 @@ import ChipPopover from '../Common/ChipPopover';
 import { OptionList, OptionBtn, OptName, OptHint } from '../Common/optionList';
 // 일정 추가 — 상세·패널과 같은 창(다음 연락 정하기). 고객이 일정에 연결된다
 import NextContactModal from './NextContactModal';
-// 상담 기록(메모) — 같은 창을 쓴다
 import { useAuth } from '../../contexts/AuthContext';
 // 메모(댓글)는 별도 파일 — 이 파일이 800줄을 넘어 분리했다(god-file 가드)
 import SaleNoteThread from './SaleNoteThread';
-// 히스토리 항목 → 갈 곳. 새 탭으로 연다(목록을 잃지 않게)
 
 interface Props {
   businessId: number;
@@ -245,6 +244,7 @@ const SaleInboxList: React.FC<Props> = ({
     businessId, rows, busyId, setBusyId, setActionError, errorText: t('error.saveFailed') as string,
     selectedId: selected?.id ?? null, clearSelected: () => setSelected(null), reload: () => load({ silent: true }),
   });
+  const bulk = useSaleInboxBulk({ businessId, rows, setActionError, selectedId, clearSelected: () => setSelected(null), reload: () => load({ silent: true }) });
 
   // 업무 추가 — **기존 업무 추가 폼 그대로**(components/QTask/TaskCreateForm).
   //   Irene 2026-09-12: *"업무추가 팝업이 왜 새거야? 기존 업무추가 항목들하고 기능하고 다르고?"*
@@ -272,7 +272,6 @@ const SaleInboxList: React.FC<Props> = ({
             {sourceLabel(s)} <b>{sourceCount(s)}</b>
           </FilterChip>
         ))}
-        
         {/* ★ 보관함은 **소스가 아니라 판단의 결과**다(사람이 [문의 아님] 이라고 내린 것).
             일반 소스 칩 사이에 끼우면 "게스트/메일/채팅" 과 같은 층으로 읽힌다 — 오른쪽에 따로 둔다. */}
         <ChipRight>
@@ -281,6 +280,7 @@ const SaleInboxList: React.FC<Props> = ({
               행동도 그것을 말한다 — [상담으로 보내기] 0회 · [보관/무시] 7회. 열어서 버리기만 했다.
               ★ [상담으로 보내기] **문은 Q mail 목록 우클릭·상세 ⋯ 에 그대로 있다.**
                 메일을 읽다가 «이건 문의다» 하고 올리는 쪽이 노이즈를 뒤지는 것보다 자연스럽다. */}
+          {bulk.toggleButton}
           <FilterChip type="button" data-testid="sale-inbox-source-dismissed"
             $on={source === 'dismissed'}
             onClick={() => setSource((v) => (v === 'dismissed' ? '' : 'dismissed'))}>
@@ -296,6 +296,7 @@ const SaleInboxList: React.FC<Props> = ({
       <IntakeNoteLine businessId={businessId} counts={counts} onOpenMail={() => navigate('/mail?folder=all&inquiry=1')} onOpenSettings={() => navigate('/business/settings/permissions?focus=sales-intake')} />
 
       {actionError && <ErrorBar role="alert">{actionError}</ErrorBar>}
+      {bulk.bulkBar}
 
       {loading ? (
         <Center>{t('timeline.loading', { defaultValue: '불러오는 중…' }) as string}</Center>
@@ -320,8 +321,10 @@ const SaleInboxList: React.FC<Props> = ({
                  메모판이 카드 **아래 · 좌우 풀폭**으로 열리게 한다 — 카드 자체는 그대로다. */
               <RowWrap key={it.id}>
               <Row data-testid={`sale-inbox-row-${it.id}`}>
+                {bulk.selectMode && <BulkCheck id={it.id} who={who} checked={bulk.isPicked(it.id)} onToggle={bulk.toggle} />}
                 <RowMain type="button" $sel={selectedId === it.id}
                   onClick={() => {
+                    if (bulk.selectMode) { bulk.toggle(it.id); return; } // 선택 모드에선 줄 클릭 = 고르기(우측 패널 대신)
                     // ★ 2026-09-13 — 행이 무엇이든 **같은 패널**을 연다(Irene: "상담에서 열든 고객에서
                     //   열든 우측 패널은 고객에서 연 창이야"). 등록된 상담이면 고객 id 가 같이 실리고,
                     //   미등록이면 문의 박스만 있는 같은 패널이 열린다. 재클릭은 해제(CLAUDE.md).
@@ -451,16 +454,14 @@ const SaleInboxList: React.FC<Props> = ({
                         aria-label={t('action.purgeFromInbox', { defaultValue: '상담에서 영구히 빼기' }) as string}
                         title={t('action.purgeFromInbox', { defaultValue: '상담에서 영구히 빼기' }) as string}
                         onClick={() => askRemove(it, () => setPurgeAsk(it))}>
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                          strokeWidth="2.4" strokeLinecap="round"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg>
+                        <XIcon />
                       </IconX>
                     </>
                   ) : it.ref.kind === 'conversation' && it.meta?.promoted ? (
                     <IconX type="button" disabled={busy} data-testid={`sale-inbox-demote-${it.id}`}
                       aria-label={t('inbox.removeFromSales') as string} title={t('inbox.removeFromSales') as string}
                       onClick={() => askRemove(it, () => setDismissAsk(it))}>{/* #449 D4 올린 채팅 빼기 */}
-                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                        strokeWidth="2.4" strokeLinecap="round"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg>
+                      <XIcon />
                     </IconX>
                   ) : it.ref.kind !== 'email_thread' ? (
                     /* ★ 2026-09-14 (Irene: *"X가 왜 따로 추가한 고객응대내역 추가한 리스트에는 안 떠?"*)
@@ -472,8 +473,7 @@ const SaleInboxList: React.FC<Props> = ({
                       aria-label={t('action.removeFromInbox') as string}
                       title={t('action.removeFromInbox') as string}
                       onClick={() => askRemove(it, () => setClearStageAsk(it))}>
-                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                        strokeWidth="2.4" strokeLinecap="round"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg>
+                      <XIcon />
                     </IconX>
                   ) : (
                     <IconX type="button" disabled={busy}
@@ -481,8 +481,7 @@ const SaleInboxList: React.FC<Props> = ({
                       aria-label={t('action.removeFromInbox') as string}
                       title={t('action.removeFromInbox') as string}
                       onClick={() => askRemove(it, () => setDismissAsk(it))}>
-                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                        strokeWidth="2.4" strokeLinecap="round"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg>
+                      <XIcon />
                     </IconX>
                   )}
                 </RowActions>
@@ -582,6 +581,7 @@ const SaleInboxList: React.FC<Props> = ({
         onConfirm={() => { const a = stageAsk; setStageAsk(null); if (a) { if (a.to === 'lost') setLostAsk(a.it); else void applyStage(a.it, a.to); } }}
       />
       {personDialog}
+      {bulk.dialogs}
       <LostAskModal item={lostAsk} businessId={businessId} onClose={() => setLostAsk(null)} onConfirm={(it, extra) => applyStage(it, 'lost', extra)} />
       {/* 미등록 문의도 **같은 패널**에서 본다 — 고객이면 ClientPanel, 문의면 inquiry 분기.
           화면을 따로 만들면 필드가 갈라진다(2026-09-12 박제). */}

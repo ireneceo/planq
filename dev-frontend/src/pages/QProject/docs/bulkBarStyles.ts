@@ -27,3 +27,13 @@ export const BulkBtn = styled.button<{ $danger?: boolean; $primary?: boolean }>`
   }
   &:disabled{opacity:.4;cursor:not-allowed;}
 `;
+/** [선택]/[선택 종료] 토글 — 파일 탭 · Q sale 상담 목록이 같이 쓴다(2026-12-05 DocsTab 에서 옮김, 값 무변경) */
+export const SelectToggle = styled.button<{ $on: boolean }>`
+  height:36px;padding:0 14px;
+  background:${p => p.$on ? '#14B8A6' : '#fff'};
+  color:${p => p.$on ? '#fff' : '#0F172A'};
+  border:1px solid ${p => p.$on ? '#14B8A6' : '#CBD5E1'};
+  border-radius:8px;font-size:0.75rem;font-weight:600;cursor:pointer;
+  &:hover{border-color:${p => p.$on ? '#1E293B' : '#94A3B8'};}
+  &:focus-visible{outline:2px solid #14B8A6;outline-offset:2px;}
+`;

@@ -417,7 +417,32 @@
     "personRemoveOnly": "Just this one",
     "personPurgeTitle": "Permanently remove all {{n}} archived items from {{who}}?",
     "personPurgeBody": "These will never appear in consultations or the archive again. The mails themselves stay in Q mail.",
-    "personPurgeAll": "Remove all permanently ({{n}})"
+    "personPurgeAll": "Remove all permanently ({{n}})",
+    "bulk": {
+      "enter": "Select",
+      "exit": "Done",
+      "selected": "{{n}} selected",
+      "pickHint": "Pick inquiries or press Select all",
+      "pickFirst": "Select inquiries first",
+      "selectAll": "Select all",
+      "clear": "Clear",
+      "changeStage": "Change stage",
+      "remove": "Remove from list",
+      "purge": "Remove permanently",
+      "checkLabel": "Select {{who}}",
+      "noClientTarget": "None of the selected inquiries is a registered client — stages belong to clients",
+      "noRemovable": "None of the selected inquiries can be removed",
+      "stageConfirmTitle": "Change stage to “{{stage}}”?",
+      "stageConfirmBody": "The sales stage of {{n}} client(s) will change to “{{stage}}”. Other inquiries from the same client change too.",
+      "stageSkipped": "{{n}} not-yet-registered item(s) will be skipped (register them one by one first).",
+      "stageConfirm": "Change {{n}}",
+      "removeConfirmTitle": "Remove {{n}} inquiries from the list?",
+      "removeConfirmBody": "They disappear from the inquiry list. Original mail and client info are not deleted; mail can be restored from the archive. Client rows only get their sales stage set to “None”.",
+      "removeSkipped": "{{n}} item(s) that can't be removed will be skipped.",
+      "purgeConfirmTitle": "Remove {{n}} inquiries permanently?",
+      "purgeConfirmBody": "They will never show in the inquiry list or archive again. The mail itself stays in Q mail.",
+      "partialFail": "{{n}} item(s) could not be processed — please check the list"
+    }
   },
   "cuebar": {
     "placeholder": "Paste the conversation — \"Call from GreenTech, Seojun Park, quote request, 010-2345-6789\" (Ctrl+Enter)",

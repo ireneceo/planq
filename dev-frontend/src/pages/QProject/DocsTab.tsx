@@ -7,7 +7,7 @@ import type { TFunction } from 'i18next';
 import { useTimeFormat } from '../../hooks/useTimeFormat';
 import { useMarqueeSelect } from '../../hooks/useMarqueeSelect';
 import { FolderSvg, FolderMoveSvg } from './docs/treeIcons';
-import { BulkBar, BulkBarLeft, BulkBarRight, BulkBtnSep, BulkBtn } from './docs/bulkBarStyles';
+import { BulkBar, BulkBarLeft, BulkBarRight, BulkBtnSep, BulkBtn, SelectToggle } from './docs/bulkBarStyles';
 import ProjectGroups from './docs/ProjectGroups';
 import FolderTree from './docs/FolderTree';
 import SubfolderStrip, { childFoldersOf } from './docs/SubfolderStrip';
@@ -2330,15 +2330,6 @@ const VT = styled.button<{ $active: boolean }>`
 `;
 /* ★ 2026-09-15 — 툴바 한 줄 안의 컨트롤은 **같은 높이 36px** 이다(검색 36 · 정렬 셀렉트 36).
      실측에서 버튼만 32/30 이라 줄이 들쭉날쭉했다. components/Common/filterBar 의 같은 계약. */
-const SelectToggle = styled.button<{ $on: boolean }>`
-  height:36px;padding:0 14px;
-  background:${p => p.$on ? '#14B8A6' : '#fff'};
-  color:${p => p.$on ? '#fff' : '#0F172A'};
-  border:1px solid ${p => p.$on ? '#14B8A6' : '#CBD5E1'};
-  border-radius:8px;font-size:0.75rem;font-weight:600;cursor:pointer;
-  &:hover{border-color:${p => p.$on ? '#1E293B' : '#94A3B8'};}
-  &:focus-visible{outline:2px solid #14B8A6;outline-offset:2px;}
-`;
 
 // Split layout
 /* 개인 보관함(personal)은 좌측 폴더 트리를 렌더하지 않는다. 그런데 컬럼은 220px 1fr 그대로여서
