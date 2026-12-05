@@ -27,6 +27,7 @@ function devCode(as, next = '/') {
   return `v1.${p}.${b64u(crypto.createHmac('sha256', process.env.DEV_LOGIN_SECRET).update(p).digest())}`;
 }
 const FIX_TITLE = '[확인용] 폰 밴드 긴 문서';
+const FIX_TASK_TITLE = '[검사 고정] 폰 밴드 업무';
 
 // 밴드 오른쪽(마지막 자식)에서 **보이는** 버튼 — 화면 안 · elementFromPoint 로 실제 그려짐
 const BAND = `(sel) => {
@@ -78,7 +79,18 @@ async function run() {
     }
     const [[thread]] = await sequelize.query('SELECT id FROM email_threads WHERE business_id=6 ORDER BY id DESC LIMIT 1');
     // 고정 픽스처 — «가장 새 업무» 는 다른 방이 업무를 만들 때마다 바뀌어(배너·상태 카드가 달라) 판정이 흔들렸다
-    const task = { id: Number(process.env.PB_TASK_ID || 11214) };
+    //   (2026-12-06) 번호 11214 고정은 그 업무가 [확인용] 7일 정리(/개발완료 7단계 cleanup-check-data)로 지워지자 12-04 밤부터 3건 빨강 —
+    //   제목으로 찾고 없으면 만든다. 제목은 [확인용]·[카나리] 가 아니어야 정리에 안 걸린다.
+    let task = process.env.PB_TASK_ID ? { id: Number(process.env.PB_TASK_ID) } : null;
+    if (!task) {
+      const [[t]] = await sequelize.query('SELECT id FROM tasks WHERE business_id=6 AND title=? ORDER BY id LIMIT 1', { replacements: [FIX_TASK_TITLE] });
+      task = t || null;
+    }
+    if (!task) {
+      const r = await (await fetch(API + '/tasks', { method: 'POST', headers: H, body: JSON.stringify({ business_id: 6, title: FIX_TASK_TITLE, description: '폰 밴드 검사 고정 업무 — 지우지 마세요(검사가 다시 만듭니다).' }) })).json();
+      task = { id: r?.data?.id };
+      if (!task.id) throw new Error('픽스처 업무 생성 실패: ' + JSON.stringify(r).slice(0, 200));
+    }
 
     const launched = await b.launch({ mobile: true }); browser = launched.browser;
     const page = launched.page;
