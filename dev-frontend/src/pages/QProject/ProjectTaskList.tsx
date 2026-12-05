@@ -91,7 +91,7 @@ import { formatDay } from '../../utils/dateFormat';
 import { toPlainText } from '../../utils/searchMatch';
 import useWorkstreamOps from './useWorkstreamOps';
 import { sortTaskRows, type TaskSortKey, type TaskSortDir, type TaskGroupMode } from './ProjectTaskFilters';
-import { placeCopiesBelow, copiedTask } from '../../utils/copyPlacement';
+import { placeCopiesBelow, copiedTask } from '../../utils/copyPlacement'; import { collaboratorIdsOf } from '../../utils/taskPeople';
 
 export interface TaskRow {
   id: number; project_id: number | null; business_id: number;
@@ -107,7 +107,7 @@ export interface TaskRow {
   requester?: { id: number; name: string; display_name?: string | null; display_name_localized?: Record<string, string> | null } | null;
   source?: string; request_by_user_id?: number | null; created_by?: number;
   request_ack_at?: string | null; review_round?: number | null;
-  reviewers?: Array<{ id: number; user_id: number; state: 'pending'|'approved'|'revision'; is_client?: boolean }>;
+  reviewers?: Array<{ id: number; user_id: number; state: 'pending'|'approved'|'revision'; is_client?: boolean }>; watchers?: Array<{ user_id: number; role?: string | null }>;  // role — 함께 하는 사람 «+N»
 }
 
 type SortKey = TaskSortKey;
@@ -478,7 +478,7 @@ const ProjectTaskList: React.FC<Props> = ({
               </>),
               assignee: (<>
             <AssigneeLabel data-dropdown onClick={e => { e.stopPropagation(); setAssigneeOpenId(assigneeOpenId === task.id ? null : task.id); }}>
-              {task.assignee?.name || <span style={{ color: '#CBD5E1' }}>{t('listRow.assigneePlaceholder', '담당자')}</span>}
+              {task.assignee?.name || <span style={{ color: '#CBD5E1' }}>{t('listRow.assigneePlaceholder', '담당자')}</span>}{collaboratorIdsOf(task).length > 0 && <span data-testid="pt-collab-more" title={collaboratorIdsOf(task).map(id => members.find(m => m.user_id === id)?.name || `user ${id}`).join(', ')} style={{ color: '#64748B', fontWeight: 600 }}> +{collaboratorIdsOf(task).length}</span>}
             </AssigneeLabel>
             {assigneeOpenId === task.id && (
               <FloatingMenu onDismiss={() => setAssigneeOpenId(null)}><AssigneeDropdown data-dropdown onClick={e => e.stopPropagation()}>

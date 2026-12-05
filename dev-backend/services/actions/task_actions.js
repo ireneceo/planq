@@ -1657,6 +1657,14 @@ async function requestRevision(task, actor, { note } = {}) {
     previewPolicy: 'excerpt',
     ctaLabel: '수정 시작',
   });
+  // 함께 하는 사람에게도 — 같이 한 일이 되돌아왔다(2026-12-05 설계 2.3). 담당·행위자와 겹치면 한 통.
+  try {
+    const wsNameRv = await workspaceName(task.business_id);
+    for (const id of await activeWatcherIds(task, { role: 'collaborator' })) {
+      if (id === Number(task.assignee_id) || id === Number(actor.userId)) continue;
+      notifyTask({ userId: id, task, wsName: wsNameRv, action: 'task_revision', body: feedback.length > 140 ? feedback.slice(0, 140) + '…' : feedback, previewPolicy: 'excerpt' });
+    }
+  } catch (e) { console.warn('[notify collaborators revision]', e.message); }
 
   // Cue 가 담당자면 수정 노트를 물고 자동 재실행.
   //   triggeredBy = 수정을 요청한 컨펌자(감사용). Cue 의 실행 권한은 여전히 **업무 위임자** 기준이다
@@ -2102,19 +2110,25 @@ async function handoverNamedRoles(task, actor, { from, to, assignUnassignedL1 = 
     // 참조자 — from 의 참조 행은 to 로. to 가 이미 이름 박힌 사람(담당·요청·작성·컨펌·참조)이면 from 행만 지운다.
     //   담당/요청이 to 로 바뀌었으면 to 의 참조 행은 흡수(한 사람 한 역할).
     const fromWatch = await TaskWatcher.findOne({ where: { task_id: task.id, user_id: fromId }, transaction: t });
-    if (patch.assignee_id === toId || patch.request_by_user_id === toId) await absorbWatchers(task.id, [toId], t);
+    if (patch.assignee_id === toId) await absorbWatchers(task.id, [toId], t);
+    else if (patch.request_by_user_id === toId) await absorbWatchers(task.id, [toId], t, { role: 'watcher' });   // 의뢰자도 함께 하는 사람일 수 있다
     if (fromWatch) {
+      const collab = fromWatch.role === 'collaborator';
+      const ev = collab ? 'collaborator' : 'watcher';
+      const h = Number(fromWatch.actual_hours) || 0;
+      const hNote = h > 0 ? `handover hours=${h}` : 'handover';
       const toNamed = nextAssignee === toId || task.request_by_user_id === toId || task.created_by === toId
         || !!(await TaskReviewer.findOne({ where: { task_id: task.id, user_id: toId }, transaction: t }))
         || !!(await TaskWatcher.findOne({ where: { task_id: task.id, user_id: toId }, transaction: t }));
       if (toNamed) {
         await fromWatch.destroy({ transaction: t });
-        await logHistory({ taskId: task.id, eventType: 'watcher_remove', actorUserId: actor.userId, targetUserId: fromId, note: 'handover', transaction: t });
+        await logHistory({ taskId: task.id, eventType: `${ev}_remove`, actorUserId: actor.userId, targetUserId: fromId, note: hNote, transaction: t });
       } else {
-        await fromWatch.update({ user_id: toId }, { transaction: t });
-        await logHistory({ taskId: task.id, eventType: 'watcher_add', actorUserId: actor.userId, targetUserId: toId, note: 'handover', transaction: t });
+        // 시간은 전임자의 기록 — 후임에게 넘기지 않는다(이력 note 에 남김)
+        await fromWatch.update({ user_id: toId, actual_hours: 0 }, { transaction: t });
+        await logHistory({ taskId: task.id, eventType: `${ev}_add`, actorUserId: actor.userId, targetUserId: toId, note: hNote, transaction: t });
       }
-      roles.push('watcher');
+      roles.push(collab ? 'collaborator' : 'watcher');
     }
 
     const reviewers = await TaskReviewer.findAll({ where: { task_id: task.id }, transaction: t });
@@ -2169,10 +2183,17 @@ async function handoverNamedRoles(task, actor, { from, to, assignUnassignedL1 = 
 //   · 한 사람 한 역할 — 담당·작성·요청·컨펌자는 참조로 못 넣고(409), 참조자가 담당·컨펌자가 되면 참조 행을 흡수한다
 // ─────────────────────────────────────────────
 /** 참조 행 흡수 — 담당·컨펌자로 올라간 사람의 참조 행을 지운다(같은 트랜잭션). */
-async function absorbWatchers(taskId, userIds, transaction) {
+async function absorbWatchers(taskId, userIds, transaction, { role } = {}) {
   const ids = (userIds || []).filter(Boolean).map(Number);
   if (!ids.length) return 0;
-  return TaskWatcher.destroy({ where: { task_id: taskId, user_id: ids }, transaction });
+  const where = { task_id: taskId, user_id: ids, ...(role ? { role } : {}) };
+  // 함께 하는 사람이 담당·컨펌자가 되면 행이 사라진다 — 적어 둔 시간이 말없이 지워지지 않게 이력에 남긴다(2026-12-05 설계 2.1)
+  const collabs = await TaskWatcher.findAll({ where: { ...where, role: role || 'collaborator' }, attributes: ['user_id', 'role', 'actual_hours'], transaction });
+  for (const c of collabs.filter((r) => r.role === 'collaborator')) {
+    const h = Number(c.actual_hours) || 0;
+    await logHistory({ taskId, eventType: 'collaborator_remove', actorUserId: null, targetUserId: c.user_id, note: h > 0 ? `absorbed hours=${h}` : 'absorbed', transaction });
+  }
+  return TaskWatcher.destroy({ where, transaction });
 }
 
 /**
@@ -2181,19 +2202,28 @@ async function absorbWatchers(taskId, userIds, transaction) {
  *   extraNamed = 같은 호출에서 컨펌자가 될 사람(만들기 전 판정용).
  *   ★ 자격은 «내부 멤버»(isMemberOrAbove ∧ !AI) — assertAssignable(고객도 통과)을 쓰지 않는다.
  */
-async function checkWatcherCandidate(task, userId, { extraNamed = [] } = {}) {
+async function checkWatcherCandidate(task, userId, { extraNamed = [], role = 'watcher' } = {}) {
   const uid = Number(userId);
   if (!Number.isInteger(uid) || uid <= 0) return fail('user_id_required');
-  const named = [task.assignee_id, task.created_by, task.request_by_user_id, ...extraNamed].filter((x) => x != null).map(Number);
+  const collab = role === 'collaborator';
+  // 함께 하는 사람은 작성자·의뢰자도 될 수 있다(«내가 만들어 맡기고 나도 같이 한다» — 2026-12-05 Fable 설계 2.1 표)
+  const named = [task.assignee_id, ...(collab ? [] : [task.created_by, task.request_by_user_id]), ...extraNamed].filter((x) => x != null).map(Number);
   if (named.includes(uid)) return fail('already_named', 409);
+  let promote = null;
   if (task.id) {
     if (await TaskReviewer.findOne({ where: { task_id: task.id, user_id: uid }, attributes: ['id'] })) return fail('already_named', 409);
-    if (await TaskWatcher.findOne({ where: { task_id: task.id, user_id: uid }, attributes: ['id'] })) return fail('already_watcher', 409);
+    const row = await TaskWatcher.findOne({ where: { task_id: task.id, user_id: uid }, attributes: ['id', 'role'] });
+    if (row && collab) {
+      if (row.role === 'collaborator') return fail('already_collaborator', 409);
+      promote = row.id;   // 참조자 → 함께 하는 사람: 같은 행의 role 을 올린다
+    } else if (row) {
+      return fail(row.role === 'collaborator' ? 'already_named' : 'already_watcher', 409);
+    }
   }
   // 내부 멤버만(AI·고객·외부 파트너·다른 워크스페이스 제외)
   const target = await getUserScope(uid, task.business_id);
-  if (!isMemberOrAbove(target) || target.isAi) return fail('watcher_must_be_member', 400);
-  return done({ user_id: uid });
+  if (!isMemberOrAbove(target) || target.isAi) return fail(collab ? 'collaborator_must_be_member' : 'watcher_must_be_member', 400);
+  return done({ user_id: uid, promote_row_id: promote });
 }
 
 /** 참조자 추가 — 관리 권한은 컨펌자와 같은 사람(canManageReviewers) */
@@ -2233,7 +2263,8 @@ async function removeWatcher(task, actor, { userId } = {}) {
   const self = uid === Number(actor.userId);
   if (!self && !(await canManageReviewers(task, actor.userId))) return fail('forbidden', 403);
   const row = await TaskWatcher.findOne({ where: { task_id: task.id, user_id: uid } });
-  if (!row) return fail('watcher_not_found', 404);
+  // 주소가 역할을 넘지 않게 — 함께 하는 사람은 /collaborators 로만 뺀다
+  if (!row || row.role === 'collaborator') return fail('watcher_not_found', 404);
 
   const t = await sequelize.transaction();
   try {
@@ -2261,9 +2292,10 @@ async function notifyWatchersCompleted(task, actorUserId, wsName) {
   } catch (e) { console.warn('[notify watchers completed]', e.message); }
 }
 
-/** 참조자 user_id 목록 — 현직 멤버만(퇴사자 행으로 알림이 가지 않게). 알림 수신자용. */
-async function activeWatcherIds(task) {
-  const rows = await TaskWatcher.findAll({ where: { task_id: task.id }, attributes: ['user_id'] });
+/** 참조자·함께 하는 사람 user_id 목록 — 현직 멤버만(퇴사자 행으로 알림이 가지 않게). 알림 수신자용.
+ *  role 을 주면 그 역할만(기본 = 전부). 역할을 가르는 곳은 여기 한 곳(2026-12-05). */
+async function activeWatcherIds(task, { role } = {}) {
+  const rows = await TaskWatcher.findAll({ where: { task_id: task.id, ...(role ? { role } : {}) }, attributes: ['user_id'] });
   const ids = rows.map((r) => Number(r.user_id));
   if (!ids.length) return [];
   const live = await BusinessMember.findAll({ where: { business_id: task.business_id, user_id: ids, removed_at: null }, attributes: ['user_id'] });
@@ -2446,6 +2478,8 @@ module.exports = {
   revertStatus, addReviewer, removeReviewer, setPolicy,
   // 행동 — 참조자(2026-10-27)
   addWatcher, removeWatcher, checkWatcherCandidate, absorbWatchers, activeWatcherIds, notifyWatchersCompleted,
+  // 함께 하는 사람(services/actions/task_collaborator_actions.js)이 같은 부수효과를 쓰게
+  _side: { logHistory, notifyTask, audit, workspaceName },
   // 행동 — 인수인계(사람 교체, docs/ORG_STAGE0_DESIGN.md 9절)
   handoverNamedRoles,
   // 행동 — 결과물 회차 되돌리기 (#271·#307)

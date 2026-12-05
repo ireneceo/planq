@@ -18,6 +18,8 @@ paths:
 
 **Q Task 워크플로우 (4):** task_comments, task_daily_progress, **task_reviewers**, **task_status_history**
 
+**업무 참조·함께 하는 사람 (1):** **task_watchers** — `role` ENUM('watcher','collaborator') 기본 watcher · `actual_hours` DECIMAL(6,2) 기본 0(함께 하는 사람 본인이 적은 시간, 업무 실제 시간 합계에 안 들어간다). 2026-12-05 «함께 하는 사람» 이 같은 표의 role 행 — 볼 권한·실시간·반복·인계·흡수가 참조자 길을 그대로 탄다. 운영 `migrate-task-collaborators.js`(배포 슬롯). 설계 docs/TASK_COLLABORATORS_DESIGN.md
+
 **파일 시스템 (3):** **file_folders**, **business_storage_usage**, **ops_capacity_log**
 
 **Q docs (4):** document_templates, documents, document_revisions, document_shares, posts, post_attachments, post_categories

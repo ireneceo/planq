@@ -106,8 +106,18 @@ async function loadCanonicalSet(uid, businessId, from, to, tx) {
  *
  * @returns {{ changed: Array<{id, priority_order, business_id, project_id}> }}
  */
+/** 내가 «함께 하는 사람» 일 뿐인 업무 id — 번호는 대표 담당 것이라 내 재인덱스·토글이 건드리지 않는다(2026-12-05 설계 2.3) */
+async function collabOnlyIds(uid, ids, tx) {
+  if (!ids.length) return new Set();
+  const { TaskWatcher } = require('../models');
+  const rows = await TaskWatcher.findAll({ where: { user_id: Number(uid), role: 'collaborator', task_id: ids }, attributes: ['task_id'], transaction: tx });
+  return new Set(rows.map(r => Number(r.task_id)));
+}
+
 async function reindexInTx(uid, businessId, from, to, tx) {
-  const all = await loadCanonicalSet(uid, businessId, from, to, tx);
+  const loaded = await loadCanonicalSet(uid, businessId, from, to, tx);
+  const skip = await collabOnlyIds(uid, loaded.map(t => t.id), tx);
+  const all = loaded.filter(t => !skip.has(t.id));
   const ranked = all.filter(t => t.priority_order != null).sort(byPriorityChain);
   const desired = new Map();
   ranked.forEach((t, i) => desired.set(t.id, i + 1));
@@ -147,6 +157,7 @@ async function togglePriority(uid, businessId, taskId, from, to) {
     const all = await loadCanonicalSet(uid, businessId, from, to, tx);
     const target = all.find(t => t.id === Number(taskId));
     if (!target) { await tx.rollback(); return { error: 'not_in_week_set' }; }
+    if ((await collabOnlyIds(uid, [target.id], tx)).size) { await tx.rollback(); return { error: 'not_owner_of_priority' }; }
 
     const assigning = target.priority_order == null;
     if (!assigning) {

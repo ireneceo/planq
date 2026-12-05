@@ -64,11 +64,9 @@ function notFutureOnly(monday, sunday) {
   };
 }
 
-function myAssignedWeekWhere(uid, monday, sunday, opts = {}) {
-  const id = Number(uid);
-  const branch = {
-    assignee_id: id,
-    [Op.or]: [
+/** 담당자가 «이번 주» 로 보는 날짜·상태 규칙 — 담당자 갈래와 함께 하는 사람 갈래가 **같이 쓴다**(사본 금지, 2026-12-05 설계 2.3) */
+function weekStageOr(monday, sunday, opts = {}) {
+  return [
       {
         status: { [Op.in]: ['completed', 'canceled'] },
         ...completedInWeek(monday, sunday, opts.tzOffset),
@@ -97,7 +95,25 @@ function myAssignedWeekWhere(uid, monday, sunday, opts = {}) {
       //   옛: 착수한 것과 같이 날짜 무관이라, 1월 일을 확인하는 순간 1월까지 매주 이번 주 목록에 남았다
       //   (Irene «기간에 맞지 않게 … 1월 달건데 리스트에 다 나와» · Fable decision B). 날짜 없는 것·이번 주·지연은 그대로 남는다.
       { status: 'waiting', ...notFutureOnly(monday, sunday) },
-    ],
+  ];
+}
+
+function myAssignedWeekWhere(uid, monday, sunday, opts = {}) {
+  const branch = { assignee_id: Number(uid), [Op.or]: weekStageOr(monday, sunday, opts) };
+  if (opts.createdBefore) branch.created_at = { [Op.lte]: opts.createdBefore };
+  return branch;
+}
+
+/**
+ * 내가 «함께 하는 사람» 인 업무 — 담당자와 같은 날짜·상태 규칙(weekStageOr).
+ * ★ 목록(myWeekWhere)에만 든다. 집계(myAssignedWeekWhere → 가용시간·주간보고·today_review)는 대표 담당만(v1).
+ *   프론트 미러: QTaskPage inWeekCanonical · utils/todayTaskSet.inTodaySet — 한쪽만 바꾸지 말 것.
+ */
+function myCollabWeekWhere(uid, monday, sunday, opts = {}) {
+  const id = Number(uid);
+  const branch = {
+    id: { [Op.in]: literal(`(SELECT task_id FROM task_watchers WHERE user_id = ${id} AND role = 'collaborator')`) },
+    [Op.or]: weekStageOr(monday, sunday, opts),
   };
   if (opts.createdBefore) branch.created_at = { [Op.lte]: opts.createdBefore };
   return branch;
@@ -135,6 +151,8 @@ function myWeekWhere(uid, businessId, monday, sunday, opts = {}) {
     business_id: businessId,
     [Op.or]: [
       myAssignedWeekWhere(id, monday, sunday, opts),
+      // 내가 함께 하는 사람인 업무 — 담당자와 같은 날짜 규칙(2026-12-05)
+      myCollabWeekWhere(id, monday, sunday, opts),
       // 미확인 받은 요청 — 날짜 무관, 단 날짜가 전부 다음 주 이후면 제외 (위 unackedRequestWhere 머리말). 프론트 QTaskPage inWeekCanonical 미러.
       unackedRequestWhere(id, monday, sunday),
       // 내가 pending 컨펌자인 활성 업무 — 날짜 무관 (메인 filtered 의 myRev pending 분기 미러).
@@ -170,4 +188,4 @@ function myWeekWhere(uid, businessId, monday, sunday, opts = {}) {
   };
 }
 
-module.exports = { myAssignedWeekWhere, myWeekWhere, completedInWeek, unackedRequestWhere, notFutureOnly };
+module.exports = { myAssignedWeekWhere, myCollabWeekWhere, weekStageOr, myWeekWhere, completedInWeek, unackedRequestWhere, notFutureOnly };

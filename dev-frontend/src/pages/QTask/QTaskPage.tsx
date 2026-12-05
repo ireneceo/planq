@@ -88,6 +88,7 @@ import { HeaderCta, CtaPlus } from '../../components/Common/headerCta';
 import { useRevealRow } from '../../hooks/useRevealRow';
 import { orderProjectsForMe } from '../../utils/projectOrder';
 import { isPanelToggleKey } from '../../utils/panelShortcut';
+import { collaboratorIdsOf, isCollaboratorOf, isWatcherOnlyOf, isCollabOnlyFor } from '../../utils/taskPeople';
 
 // #249 — 우측 패널을 인라인으로 붙여둘 최소 뷰포트 폭.
 //   이보다 좁으면 overlay(기본 닫힘 + 떠 있는 토글 + ⌘/·Ctrl+\)로 전환해 리스트가 전폭을 쓴다.
@@ -150,7 +151,7 @@ interface TaskRow {
   review_round?: number | null;
   review_policy?: 'all' | 'any';
   reviewers?: Array<{ id: number; user_id: number; state: 'pending'|'approved'|'revision'; is_client?: boolean }>;
-  watchers?: Array<{ id: number; user_id: number }>;
+  watchers?: Array<{ id: number; user_id: number; role?: 'watcher'|'collaborator' }>;  // role — 함께 하는 사람(2026-12-05)
   Project?: { id: number; name: string } | null;
   assignee?: { id: number; name: string } | null;
   requester?: { id: number; name: string } | null;
@@ -1259,7 +1260,8 @@ const QTaskPage:React.FC=()=>{
     // 2) 내가 행동해야 하는 것 + 완료 포함 여부
     // 담당자=나: 활성 단계(reviewing 포함) 모두 표시. 마감 책임이 끝까지 담당자에게 있어
     // 컨펌 대기 중이라도 본인 화면에서 사라지면 안 됨. completed/canceled 는 아래 완료 분기가 담당.
-    if(t.assignee_id===myId){
+    // 함께 하는 사람(2026-12-05) — 대표 담당과 같은 선(서버 myCollabWeekWhere 미러). 우선순위 번호는 weekSet 에서 뺀다.
+    if(t.assignee_id===myId||isCollaboratorOf(t,myId)){
       if(!isDone) return true;
     }
     // 운영 #375 — 외부컨펌을 건 사람이 컨펌 완료 시점을 관리한다. 담당자 분기에만 잔류 규칙이
@@ -1272,7 +1274,7 @@ const QTaskPage:React.FC=()=>{
     // 내가 관여한 이번 주 완료 (리스트에서는 "완료 가리기" OFF 일 때만, 번호 정본에서는 항상)
     if(includeDone && isDone){
       const involved =
-        t.assignee_id===myId ||
+        t.assignee_id===myId || isCollaboratorOf(t,myId) ||
         t.request_by_user_id===myId ||
         t.created_by===myId ||
         !!myRev;
@@ -1283,8 +1285,8 @@ const QTaskPage:React.FC=()=>{
 
   // 우선순위 번호·재인덱스의 정본 집합 (보기 옵션 무관). week 탭 밖에서는 쓰지 않는다.
   const weekSet=useMemo(()=>(
-    scope==='mine'&&(tab==='week'||tab==='today') ? allTasks.filter(t=>inWeekCanonical(t,true)) : []
-  ),[allTasks,scope,tab,inWeekCanonical]);
+    scope==='mine'&&(tab==='week'||tab==='today') ? allTasks.filter(t=>inWeekCanonical(t,true)&&!isCollabOnlyFor(t,myId)) : []  // 함께로만 든 업무는 번호 밖(서버 taskPriority.collabOnlyIds)
+  ),[allTasks,scope,tab,inWeekCanonical,myId]);
 
   // ── Client-side filtering (no reload) ──
   const filtered=useMemo(()=>{
@@ -1303,11 +1305,11 @@ const QTaskPage:React.FC=()=>{
         // 판정은 canonical 과 **같은 함수** — 다른 건 완료 표시 여부뿐이다.
         list=list.filter(t=>inWeekCanonical(t,!hideCompletedInWeek));
       }
-      if(tab==='all')list=list.filter(t=>t.assignee_id===myId||(t.reviewers||[]).some(rv=>rv.user_id===myId));
+      if(tab==='all')list=list.filter(t=>t.assignee_id===myId||isCollaboratorOf(t,myId)||(t.reviewers||[]).some(rv=>rv.user_id===myId));
       // «요청하기» 탭 = 내가 요청한 것만(request_by). 내가 만들어 남에게 배정한 일반 업무는 요청이 아니다(2026-11-18 Fable §4-7).
       if(tab==='requested')list=list.filter(t=>t.request_by_user_id===myId);
       // 참조(2026-10-27) — 내 할 일이 아니라 알아야 하는 업무. 오늘·이번 주·배지에는 넣지 않는다(Fable 설계 판정)
-      if(tab==='watching')list=list.filter(t=>(t.watchers||[]).some(w=>w.user_id===myId));
+      if(tab==='watching')list=list.filter(t=>isWatcherOnlyOf(t,myId));  // 함께 하는 사람은 내 업무 쪽(2026-12-05)
     }
     if(search){const q=search.toLowerCase();list=list.filter(t=>t.title.toLowerCase().includes(q)||(t.Project?.name||'').toLowerCase().includes(q));}
     if(statusFilter)list=list.filter(t=>t.status===statusFilter);
@@ -1512,7 +1514,7 @@ const QTaskPage:React.FC=()=>{
     //   업무 = 담당자가 나 / 요청 = 담당자가 내가 아닌데 목록에 있는 것(= 내가 컨펌해야 할 확인 요청.
     //   utils/todayTaskSet ⑦ 분기가 그것만 끌어온다). 둘의 합이 화면에 보이는 행 수와 같아야
     //   "리스트는 13개인데 헤더는 10건" 같은 어긋남이 생기지 않는다.
-    const mineCount = filtered.filter(t=>t.assignee_id===myId).length;
+    const mineCount = filtered.filter(t=>t.assignee_id===myId||isCollaboratorOf(t,myId)).length;  // 함께 하는 업무도 «업무»(요청 아님)
     const reqCount = filtered.length - mineCount;
     return {
       count: filtered.length,
@@ -1572,7 +1574,7 @@ const QTaskPage:React.FC=()=>{
       today: week.filter(t=>inTodaySet(t,todayStr,myId,wsTz,false)).length,
       week: week.length,
       // 내 전체업무 탭 목록과 같은 술어 (담당자=나 또는 내가 컨펌자)
-      all: allTasks.filter(t=>isOpen(t)&&(t.assignee_id===myId||(t.reviewers||[]).some(rv=>rv.user_id===myId))).length,
+      all: allTasks.filter(t=>isOpen(t)&&(t.assignee_id===myId||isCollaboratorOf(t,myId)||(t.reviewers||[]).some(rv=>rv.user_id===myId))).length,
       // 요청하기 탭 목록과 같은 술어 (내가 의뢰했거나, 내가 만들어 남에게 맡긴 것)
       requested: allTasks.filter(t=>isOpen(t)&&t.request_by_user_id===myId).length,   // 위 탭 목록과 같은 술어(2026-11-18)
     };
@@ -2244,7 +2246,8 @@ const QTaskPage:React.FC=()=>{
                     const dueStr=(task.due_date||'').slice(0,10);
                     const lateDays=isDelayed&&dueStr?Math.floor((new Date(todayStr).getTime()-new Date(dueStr).getTime())/86400000):0;
                     const relation=scope==='workspace'
-                      ? (task.assignee?.name?<NameChip $type="observer">{displayName(task.assignee, i18nClient.language)}</NameChip>:null)
+                      ? (task.assignee?.name?<NameChip $type="observer">{displayName(task.assignee, i18nClient.language)}{collaboratorIdsOf(task).length>0?` +${collaboratorIdsOf(task).length}`:''}</NameChip>:null)
+                      : isCollabOnlyFor(task,myId) ? <NameChip $type="observer" data-testid="task-row-collab-chip">{t('collab.chip','함께')}</NameChip>
                       : (task.assignee_id===myId&&(task.source==='internal_request'||task.source==='qtalk_extract')&&task.requester?.name)
                         ? <NameChip $type="from" title={t('chip.fromRequester','Requester') as string}>{displayName(task.requester, i18nClient.language)}</NameChip>
                         : ((task.request_by_user_id===myId||task.created_by===myId)&&task.assignee?.name&&task.assignee_id!==myId)
@@ -2307,7 +2310,7 @@ const QTaskPage:React.FC=()=>{
                       // 열 순서·폭은 qtColumns(useTableColumns) 한 곳에서 — 칸 내용만 여기에 둔다.
                       const cells:Record<QtColKey,React.ReactNode>={
                       // 폰에서는 번호가 붙은 행만 칸을 둔다 — 빈 점 원이 행마다 30px 를 먹었다(번호 매기기는 데스크탑·팝아웃).
-                      prio:(<>
+                      prio:(isCollabOnlyFor(task,myId)?null:<>
                         <PrioNum $active={!!task.priority_order} $disabled={task.status==='completed'||task.status==='canceled'}
                           disabled={prioBusy}
                           onClick={e=>{e.stopPropagation();if(task.status!=='completed'&&task.status!=='canceled')togglePriority(task.id);}}>
@@ -2444,6 +2447,8 @@ const QTaskPage:React.FC=()=>{
                           // workspace 뷰는 담당자 컬럼이 별도로 있어 chip 중복 → 표시 안 함.
                           // mine 뷰만 본인 관계 표시 (요청자/내가 의뢰한 담당자 등)
                           if(scope==='workspace') return null;
+                          // 함께 하는 사람으로 든 업무 — «함께» (대표 담당 이름은 툴팁)
+                          if(isCollabOnlyFor(task,myId)) return <NameChip $type="observer" data-testid="task-row-collab-chip" title={displayName(task.assignee, i18nClient.language) || undefined}>{t('collab.chip','함께')}</NameChip>;
                           // 내가 받은 요청 → 요청자 (로즈)
                           if(task.assignee_id===myId&&(task.source==='internal_request'||task.source==='qtalk_extract')&&task.requester?.name){
                             return <NameChip $type="from" title={t('chip.fromRequester','Requester') as string}>{displayName(task.requester, i18nClient.language)}</NameChip>;
@@ -2509,7 +2514,7 @@ const QTaskPage:React.FC=()=>{
                         행 onClick 이 이어받는다. */
                       assignee:(<>
                         {/* D1 후속 — 담당자 소속(부서·팀)은 hover tooltip 으로 (행 밀집 노이즈 0) */}
-                        <div onClick={e=>e.stopPropagation()} title={(()=>{const am=members.find(m=>m.user_id===task.assignee_id);return am?identityText({type:'member',department:am.department,team:am.team},i18nClient.language)||undefined:undefined;})()}>
+                        <AssigneeBox onClick={e=>e.stopPropagation()} title={(()=>{const am=members.find(m=>m.user_id===task.assignee_id);return am?identityText({type:'member',department:am.department,team:am.team},i18nClient.language)||undefined:undefined;})()}>
                           <PlanQSelect size="sm" variant="cell" isClearable
                             placeholder={t('list.assigneePh','담당자') as string}
                             value={task.assignee_id==null ? null : {
@@ -2545,7 +2550,9 @@ const QTaskPage:React.FC=()=>{
                               }
                             }}
                             options={members.map(m=>({value:String(m.user_id),label:m.name+(m.user_id===myId?t('detail.meSuffix',' (나)'):'')}))} />
-                        </div>
+                          {(()=>{const ids=collaboratorIdsOf(task);if(!ids.length)return null;  /* 함께 하는 사람 «+N» — 이름은 툴팁(칸이 좁으면 먼저 잘린다) */
+                            return <CollabMore data-testid="task-row-collab-more" title={ids.map(id=>members.find(m=>m.user_id===id)?.name||`user ${id}`).join(', ')}>+{ids.length}</CollabMore>;})()}
+                        </AssigneeBox>
                       </>),
                       status:(<>
                       {showFocusCol&&<TaskRowFocusButton focus={focus} task={task} />}
@@ -3908,6 +3915,8 @@ const KanbanEmptyBoard=styled.div`
   border-radius:12px;
 `;
 const ScopeBtn=SegmentedBtn;
+const AssigneeBox=styled.div`display:flex;align-items:center;gap:2px;min-width:0;&>:first-child{flex:1 1 auto;min-width:0;}`;
+const CollabMore=styled.span`flex:0 1 auto;min-width:0;overflow:hidden;font-size:0.6875rem;font-weight:600;color:#64748B;white-space:nowrap;`;
 const NameChip=styled.span<{$type:'from'|'to'|'observer'}>`
   display:inline-block;margin-left:6px;padding:1px 7px;font-size:0.6875rem;font-weight:600;
   border-radius:10px;white-space:nowrap;max-width:120px;overflow:hidden;text-overflow:ellipsis;vertical-align:middle;

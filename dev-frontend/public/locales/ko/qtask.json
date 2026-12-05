@@ -301,6 +301,7 @@
     "part": {
       "attachments": "첨부",
       "reviewers": "컨펌자",
+      "collaborators": "함께 하는 사람",
       "watchers": "참조자",
       "tags": "태그"
     }
@@ -736,7 +737,9 @@
         "project_change": "프로젝트 이관",
         "requester_change": "요청자 변경",
         "watcher_add": "참조자 추가",
-        "watcher_remove": "참조자 제거"
+        "watcher_remove": "참조자 제거",
+        "collaborator_add": "함께 하는 사람 추가",
+        "collaborator_remove": "함께 하는 사람 제거"
       }
     },
     "revert": {
@@ -1808,6 +1811,30 @@
       "title": "{{level}} 업무에 고객을 지정합니다",
       "body": "{{name}} 님(고객)에게 이 업무의 제목·본문·공유 댓글이 보입니다. 지정할까요?",
       "ok": "지정하기"
+    }
+  },
+  "collab": {
+    "label": "함께 하는 사람",
+    "chip": "함께",
+    "lead": "대표",
+    "placeholder": "선택 — 이 일을 같이 하는 사람",
+    "empty": "없음",
+    "fromWatcherHint": "참조자를 고르면 참조에서 옮겨져요",
+    "hoursOf": "{{name}} {{h}}시간",
+    "myHours": "내가 쓴 시간",
+    "leave": "함께 하기에서 빠지기",
+    "more": "외 {{count}}명",
+    "createLabel": "함께 하는 사람",
+    "err": {
+      "default": "처리하지 못했어요. 잠시 후 다시 해 주세요.",
+      "already_named": "이미 담당자나 컨펌자로 들어간 사람이에요",
+      "already_collaborator": "이미 함께 하는 사람이에요",
+      "collaborator_must_be_member": "워크스페이스 멤버만 함께 할 수 있어요",
+      "too_many_collaborators": "함께 하는 사람은 10명까지예요",
+      "forbidden": "이 업무의 사람을 바꿀 권한이 없어요",
+      "collaborator_not_found": "이미 빠진 사람이에요",
+      "invalid_hours": "시간은 0~999.99 사이로 적어 주세요",
+      "not_collaborator": "함께 하는 사람만 자기 시간을 적을 수 있어요"
     }
   }
 }

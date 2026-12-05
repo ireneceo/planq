@@ -179,17 +179,20 @@ async function createOccurrence(parent, nextDateStr, io = null, notifyBucket = n
 
     // 참조자 복사(2026-10-27) — 시리즈의 성질. 퇴사자와 이 회차에 이미 이름 박힌 사람(담당·작성·요청·컨펌)은 뺀다.
     try {
-      const parentWatchers = await TaskWatcher.findAll({ where: { task_id: parent.id }, attributes: ['user_id', 'added_by_user_id'] });
+      // 2026-12-05 함께 하는 사람도 role 째 복사(시간은 0 — 회차마다 새로 쓴다). 함께 하는 사람은 작성·의뢰자와 겹쳐도 남는다.
+      const parentWatchers = await TaskWatcher.findAll({ where: { task_id: parent.id }, attributes: ['user_id', 'added_by_user_id', 'role'] });
       if (parentWatchers.length) {
         const ids = parentWatchers.map((w) => Number(w.user_id));
         const live = new Set((await BusinessMember.findAll({
           where: { business_id: inst.business_id, user_id: ids, removed_at: null }, attributes: ['user_id'],
         })).map((m) => Number(m.user_id)));
-        const named = new Set([inst.assignee_id, inst.created_by, inst.request_by_user_id].filter(Boolean).map(Number));
+        const named = new Set([inst.assignee_id].filter(Boolean).map(Number));
+        const creators = new Set([inst.created_by, inst.request_by_user_id].filter(Boolean).map(Number));
         for (const r of await TaskReviewer.findAll({ where: { task_id: inst.id }, attributes: ['user_id'] })) named.add(Number(r.user_id));
         const rows = parentWatchers
-          .filter((w) => live.has(Number(w.user_id)) && !named.has(Number(w.user_id)))
-          .map((w) => ({ task_id: inst.id, user_id: w.user_id, added_by_user_id: w.added_by_user_id }));
+          .filter((w) => live.has(Number(w.user_id)) && !named.has(Number(w.user_id))
+            && (w.role === 'collaborator' || !creators.has(Number(w.user_id))))
+          .map((w) => ({ task_id: inst.id, user_id: w.user_id, added_by_user_id: w.added_by_user_id, role: w.role || 'watcher' }));
         if (rows.length) await TaskWatcher.bulkCreate(rows, { ignoreDuplicates: true });
       }
     } catch (e) {

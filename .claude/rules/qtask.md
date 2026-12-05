@@ -97,3 +97,10 @@ paths:
 > - «OO에게 요청해줘» 에 카드 없이 답하면(«메시지는 못 보낸다») 한 번 되돌려 create_task 를 부르게 한다(`looksLikeTaskRequest` — 메일·휴가 결재·질문 제외).
 > - 역할 힌트로 동료에게 배정하는 것은 **프로젝트 전체 일정 짜기(planCtx)만** — Cue 업무 바·일반 AI 업무 추가는 이름을 말했을 때만 남에게 간다.
 > - 회귀 `node dev-backend/scripts/check-member-mention.js`(LLM 없음 · dev DB 읽기 · 옛 정확 일치 대조군).
+
+> **함께 하는 사람 — 대표 담당 1명 + 돕는 사람 N명 (2026-12-05, Irene «업무담당자가 2명 이상인 경우도 있는데 … 모든 권한 같으면 이상해?» → «권고대로» · Fable 설계 `docs/TASK_COLLABORATORS_DESIGN.md`)**
+> - 저장은 `task_watchers.role='collaborator'` + 자기 `actual_hours`. 행동은 `services/actions/task_collaborator_actions.js`(추가·빼기·내 시간) — 자격 판정은 참조자와 같은 `checkWatcherCandidate`(role 인자: 담당·컨펌자 409, 참조자는 같은 행 승격, 작성자·요청자 허용, 10명).
+> - **업무 필드 권한은 바꾸지 않았다** — 상태·완료·진행률·기간·결과물은 대표 담당. 함께 하는 사람 시간은 업무 실제 시간 합계·가용시간·보고서에 넣지 않는다(2차 후보).
+> - 내 업무 목록에만 든다(`weekTaskSet.myCollabWeekWhere` ↔ `QTaskPage.inWeekCanonical` 미러) · 우선순위 번호 밖(`taskPriority.collabOnlyIds` ↔ weekSet `isCollabOnlyFor`) · «참조» 탭은 role watcher 만(`utils/taskPeople`).
+> - 담당·컨펌자로 바뀌면 행 흡수(이력 note 에 시간) · 반복 회차는 role 유지·시간 0 · 복사·템플릿은 안 따라감 · 인계는 후임에게 시간 0. AI 도구는 v1 에 없음(`watchersOf` 는 watcher 만).
+> - 회귀 `node dev-backend/scripts/check-task-collaborators.js`(실 HTTP 3003).

@@ -159,6 +159,7 @@ async function apply({ businessId, fromUserId, toUserId, actor, io }) {
       if (r.data.roles.includes('reviewer')) moved.reviewing += 1;
       if (r.data.roles.includes('requester')) moved.requested += 1;
       if (r.data.roles.includes('watcher')) moved.watching += 1;
+      if (r.data.roles.includes('collaborator')) moved.collaborating = (moved.collaborating || 0) + 1;
     }
   }
 

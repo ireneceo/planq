@@ -23,7 +23,7 @@ const PERSON_INCLUDE = [
   { model: User, as: 'assignee', attributes: ['id', 'name', 'name_localized'], required: false },
   { model: User, as: 'requester', attributes: ['id', 'name', 'name_localized'], required: false },
   // 참조자(2026-10-27) — 참조로 막 추가된 사람의 «참조» 탭이 새로고침 없이 그 행을 받게. 고객용 직렬화는 이 칸을 지운다(taskClientView).
-  { model: TaskWatcher, as: 'watchers', attributes: ['id', 'user_id'], required: false },
+  { model: TaskWatcher, as: 'watchers', attributes: ['id', 'user_id', 'role'], required: false },
 ];
 
 // 이미 include 를 붙여 조회한 Sequelize 인스턴스(또는 plain object) 배열을 받아

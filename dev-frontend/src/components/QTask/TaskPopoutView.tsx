@@ -87,6 +87,7 @@ import { requestMainNavigate } from '../Common/PopoutBridge';
 import ImportanceChip from './ImportanceChip';
 import { pickableMembers } from '../../utils/pickableMembers';
 import PopoutEmbedHead, { type PopoutEmbedded } from './PopoutEmbedHead';
+import { isCollabOnlyFor, isCollaboratorOf } from '../../utils/taskPeople';
 
 interface PopoutTask {
   id: number;
@@ -115,6 +116,8 @@ interface PopoutTask {
   reviewers?: Array<{ id?: number; user_id: number; state?: string; is_client?: boolean }>;
   // #250 — my-week 가 배치 2차 쿼리로 실어 보낸다. **이름 사전순 정렬된 상태**라 [0] 이 대표 태그다.
   tags?: TaskTagLite[] | null;
+  /** 참조·함께 하는 사람(role) — my-week 가 싣는다(2026-12-05). 함께로 든 행에 «함께» 칩 */
+  watchers?: Array<{ user_id: number; role?: string | null }> | null;
   Project?: { id: number; name: string } | null;
 }
 
@@ -437,7 +440,7 @@ const TaskPopoutView: React.FC<TaskPopoutViewProps> = ({ pinSlot, embedded }) =>
     () => tasks.filter((tk) => CLOSED.includes(tk.status) && inTab(tk, true)).sort(sortRule), [tasks, viewMode, sortKey, inTab, tagRank, projectRank]);    // eslint-disable-line react-hooks/exhaustive-deps
   const visible = showDone ? [...openTasks, ...doneTasks] : openTasks;
   // 헤더 카운트 — 보이는 행을 담당자 기준으로 가른다(메인 리스트 summary 와 같은 정의).
-  const mineCount = useMemo(() => visible.filter((tk) => tk.assignee_id === myId).length, [visible, myId]);
+  const mineCount = useMemo(() => visible.filter((tk) => tk.assignee_id === myId || isCollaboratorOf(tk, myId)).length, [visible, myId]);  // 함께 하는 업무도 «업무»
   const reqCount = visible.length - mineCount;
 
   // 끌어 옮기기 — 정렬이 «직접 정렬» 일 때만(이름순 등에서 끌면 되돌아와 헷갈린다). 열린 업무만, 같은 그룹 안에서만.
@@ -696,6 +699,7 @@ const TaskPopoutView: React.FC<TaskPopoutViewProps> = ({ pinSlot, embedded }) =>
                             같은 걸 행마다 또 그리면 노이즈다(헤더=tags[0], 칩=tags[0] 으로 100% 중복이었다).
                             대표만 빼고 나머지는 남긴다 — 전부 숨기면 다중 태그 정보가 사라진다. */}
                         <TagChips tags={effView === 'tag' ? (tk.tags || []).slice(1) : tk.tags} max={1} />
+                        {isCollabOnlyFor(tk, myId) && <MetaChip data-testid="popout-collab-chip">{t('collab.chip', '함께')}</MetaChip>}
                         {tk.Project?.name && (compact
                           ? (effView !== 'project' && <CompactProject title={tk.Project.name}>{tk.Project.name}</CompactProject>)
                           : <MetaChip>{tk.Project.name}</MetaChip>)}

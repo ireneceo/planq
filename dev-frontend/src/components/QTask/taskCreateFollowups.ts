@@ -4,11 +4,11 @@
 //   업무 자체는 이미 만들어졌으니 되돌리지 않는다(종전과 같은 결정).
 import { apiFetch } from '../../contexts/AuthContext';
 
-export type FollowupFailure = 'attachments' | 'reviewers' | 'watchers' | 'tags';
+export type FollowupFailure = 'attachments' | 'reviewers' | 'collaborators' | 'watchers' | 'tags';
 
 export async function applyTaskCreateFollowups(taskId: number, p: {
   uploads: File[]; existingFileIds: number[]; existingPostIds: number[];
-  reviewerIds: number[]; watcherIds: number[]; tagIds: number[];
+  reviewerIds: number[]; collaboratorIds?: number[]; watcherIds: number[]; tagIds: number[];
 }): Promise<FollowupFailure[]> {
   const failed = new Set<FollowupFailure>();
   const ok = async (kind: FollowupFailure, run: () => Promise<Response>) => {
@@ -32,6 +32,12 @@ export async function applyTaskCreateFollowups(taskId: number, p: {
   // 3) 컨펌자 — 업무 상세의 [+ 컨펌자 추가] 와 같은 문
   for (const uid of p.reviewerIds) {
     await ok('reviewers', () => apiFetch(`/api/tasks/${taskId}/reviewers`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ user_id: uid }),
+    }));
+  }
+  // 3-a) 함께 하는 사람(2026-12-05) — 업무 상세와 같은 문(addCollaborator: 권한·겹침·알림·감사). 참조자보다 먼저.
+  for (const uid of p.collaboratorIds || []) {
+    await ok('collaborators', () => apiFetch(`/api/tasks/${taskId}/collaborators`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ user_id: uid }),
     }));
   }

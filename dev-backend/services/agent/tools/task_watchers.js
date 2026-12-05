@@ -17,7 +17,8 @@ const actions = () => require('../../actions/task_actions');
 /** 참조자 명단 — 화면 GET /api/tasks/:id/workflow 와 같은 행(전부, 추가 순). 이름은 워크스페이스 표시명. */
 async function watchersOf(p, taskId) {
   const { TaskWatcher } = require('../../../models');
-  const rows = await TaskWatcher.findAll({ where: { task_id: taskId }, attributes: ['user_id'], order: [['created_at', 'ASC'], ['id', 'ASC']] });
+  // 참조자만 — 함께 하는 사람(role collaborator)을 «참조자» 라고 부르지 않는다(2026-12-05, AI 쓰기는 v1 에 없음)
+  const rows = await TaskWatcher.findAll({ where: { task_id: taskId, role: 'watcher' }, attributes: ['user_id'], order: [['created_at', 'ASC'], ['id', 'ASC']] });
   return Promise.all(rows.map(async (r) => ({ user_id: r.user_id, name: await tasks().memberName(p, r.user_id) })));
 }
 

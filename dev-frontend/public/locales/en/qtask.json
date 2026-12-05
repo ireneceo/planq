@@ -253,6 +253,7 @@
     "part": {
       "attachments": "attachments",
       "reviewers": "reviewers",
+      "collaborators": "collaborators",
       "watchers": "watchers",
       "tags": "tags"
     }
@@ -736,7 +737,9 @@
         "project_change": "moved project",
         "requester_change": "changed requester",
         "watcher_add": "added CC",
-        "watcher_remove": "removed CC"
+        "watcher_remove": "removed CC",
+        "collaborator_add": "added collaborator",
+        "collaborator_remove": "removed collaborator"
       }
     },
     "revert": {
@@ -1808,6 +1811,30 @@
       "title": "Adding a client to a {{level}} task",
       "body": "{{name}} (client) will see this task's title, description, and shared comments. Add them?",
       "ok": "Add"
+    }
+  },
+  "collab": {
+    "label": "Collaborators",
+    "chip": "Collab",
+    "lead": "Lead",
+    "placeholder": "Select — people working on this with you",
+    "empty": "None",
+    "fromWatcherHint": "Picking a CC moves them out of CC",
+    "hoursOf": "{{name}} {{h}}h",
+    "myHours": "My time",
+    "leave": "Leave as collaborator",
+    "more": "+{{count}} more",
+    "createLabel": "Collaborators",
+    "err": {
+      "default": "Couldn't do that. Please try again shortly.",
+      "already_named": "Already the assignee or a reviewer",
+      "already_collaborator": "Already a collaborator",
+      "collaborator_must_be_member": "Only workspace members can collaborate",
+      "too_many_collaborators": "Up to 10 collaborators",
+      "forbidden": "You can't change the people on this task",
+      "collaborator_not_found": "Already removed",
+      "invalid_hours": "Enter hours between 0 and 999.99",
+      "not_collaborator": "Only collaborators can log their own time"
     }
   }
 }

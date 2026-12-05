@@ -68,6 +68,8 @@ export interface TaskCreateInitial {
   reviewerIds?: number[];
   /** 참조자 — 담당·나·컨펌자와 겹치면 저장 때 빠진다(watcherIds 계산) */
   watcherIds?: number[];
+  /** 함께 하는 사람(2026-12-05) — 담당·컨펌자와 겹치면 빠진다 */
+  collaboratorIds?: number[];
   /** 태그 이름 — 사전(tagDict)에 있는 것만 칸에 들어간다 */
   tagNames?: string[];
   estimatedHours?: number | null;
@@ -172,6 +174,7 @@ const TaskCreateForm: React.FC<TaskCreateFormProps> = ({
   const [reviewerPick, setReviewerIds] = useState<number[]>([]);
   // 참조자(2026-10-27) — 알아야 하거나 일부 도울 사람. 만든 뒤 업무 상세와 같은 문(POST /api/tasks/:id/watchers)으로 한 명씩.
   const [watcherPick, setWatcherIds] = useState<number[]>([]);
+  const [collabPick, setCollabIds] = useState<number[]>([]);  // 함께 하는 사람 — 만든 뒤 POST /collaborators 로 한 명씩
   const [uploads, setUploads] = useState<File[]>([]);
   const [existingFileIds, setExistingFileIds] = useState<number[]>(initial?.fileIds ?? []);
   const [existingPostIds, setExistingPostIds] = useState<number[]>([]);
@@ -240,6 +243,7 @@ const TaskCreateForm: React.FC<TaskCreateFormProps> = ({
     }
     if (initial.reviewerIds !== undefined) setReviewerIds(initial.reviewerIds);
     if (initial.watcherIds !== undefined) setWatcherIds(initial.watcherIds);
+    if (initial.collaboratorIds !== undefined) setCollabIds(initial.collaboratorIds);
     if (initial.estimatedHours !== undefined) setEstHours(initial.estimatedHours == null ? '' : String(initial.estimatedHours));
     if (initial.priorityLevel !== undefined) setPriorityLevelState(asPriorityLevel(initial.priorityLevel));
     else if (initial.urgent !== undefined) setPriorityLevelState(initial.urgent ? 'urgent' : null);
@@ -371,7 +375,8 @@ const TaskCreateForm: React.FC<TaskCreateFormProps> = ({
   // 담당자는 컨펌자가 될 수 없다(서버 assignee_cannot_be_reviewer) — 담당자를 바꾸면 그 사람은 컨펌자 칸에서 빠진다.
   const reviewerIds = reviewerPick.filter((id) => id !== assigneeId);
   // 한 사람 한 역할 — 나(작성자)·담당자·컨펌자는 참조로 못 넣는다(서버 409 already_named)
-  const watcherIds = watcherPick.filter((id) => id !== assigneeId && id !== myId && !reviewerIds.includes(id));
+  const collaboratorIds = collabPick.filter((id) => id !== assigneeId && !reviewerIds.includes(id)).slice(0, 10);
+  const watcherIds = watcherPick.filter((id) => id !== assigneeId && id !== myId && !reviewerIds.includes(id) && !collaboratorIds.includes(id));
 
   const submit = async () => {
     if (submitting || invalid || !bizId || partial) return;
@@ -417,7 +422,7 @@ const TaskCreateForm: React.FC<TaskCreateFormProps> = ({
       })).json();
       if (!r?.success) { setSubmitErr(t('add.failCreate', '업무를 만들지 못했어요. 잠시 후 다시 시도해 주세요.') as string); return; }
       const newTaskId = r.data.id;
-      const failed = await applyTaskCreateFollowups(newTaskId, { uploads, existingFileIds, existingPostIds, reviewerIds, watcherIds, tagIds });
+      const failed = await applyTaskCreateFollowups(newTaskId, { uploads, existingFileIds, existingPostIds, reviewerIds, collaboratorIds, watcherIds, tagIds });
       // 제출이 끝난 뒤에만 초안을 비운다 — 실패를 삼키고 비우면 저장 실패가 곧 글 삭제다.
       titleDraft.clear();
       descDraft.clear();
@@ -531,10 +536,16 @@ const TaskCreateForm: React.FC<TaskCreateFormProps> = ({
                 .map((e) => ({ value: String(e.user_id), label: e.name, icon: <PartnerKindBadge kind={e.kind} size="xs" /> })),
             ]} />
         </AddOptField>
+        <AddOptField data-field="collaborators" data-testid="task-add-collaborators" style={{ flex: '1 1 200px' }}>
+          <AddOptLabel>{t('collab.createLabel', '함께 하는 사람')}</AddOptLabel>
+          <TaskWatcherSelect businessId={bizId ? Number(bizId) : null} myId={myId} value={collaboratorIds}
+            placeholder={t('collab.placeholder', '선택 — 이 일을 같이 하는 사람') as string}
+            excludeIds={[assigneeId, ...reviewerIds, ...watcherIds]} onChange={setCollabIds} />
+        </AddOptField>
         <AddOptField data-field="watchers" data-testid="task-add-watchers" style={{ flex: '1 1 200px' }}>
           <AddOptLabel>{t('watchers.label', '참조')}</AddOptLabel>
           <TaskWatcherSelect businessId={bizId ? Number(bizId) : null} myId={myId} value={watcherIds}
-            excludeIds={[assigneeId, myId, ...reviewerIds]} onChange={setWatcherIds} />
+            excludeIds={[assigneeId, myId, ...reviewerIds, ...collaboratorIds]} onChange={setWatcherIds} />
         </AddOptField>
         <TaskImportanceField value={priorityLevel} onChange={(v) => setPriorityLevel(v, assignedToOther)}
           showUrgentHint={assignedToOther} Field={AddOptField} Label={AddOptLabel} />

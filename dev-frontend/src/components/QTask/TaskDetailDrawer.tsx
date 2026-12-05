@@ -78,6 +78,7 @@ import { orderProjectsForMe } from '../../utils/projectOrder';
 import { StarGlyph } from '../../components/Common/StarToggle';
 import TaskWorkstreamSelect, { useProjectWorkstreams } from './TaskWorkstreamSelect';
 import TaskWatcherSelect from './TaskWatcherSelect';
+import TaskCollaboratorsField, { type CollaboratorRow } from './TaskCollaboratorsField';
 import { MetaLock } from './metaLock';
 import TaskOutputKindsField from './TaskOutputKindsField';
 import { ToProduceLine } from './OutputKindChips';
@@ -303,6 +304,7 @@ const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
   const [kbErr, setKbErr] = useState(false);
   const [reviewers, setReviewers] = useState<ReviewerRow[]>([]);
   const [watchers, setWatchers] = useState<WatcherRow[]>([]);
+  const [collabs, setCollabs] = useState<CollaboratorRow[]>([]);  // 함께 하는 사람(workflow.collaborators — 2026-12-05)
   const [history, setHistory] = useState<HistoryRow[]>([]);
   const [reviewPolicy, setReviewPolicy] = useState<'all'|'any'>('all');
 
@@ -629,7 +631,7 @@ const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
     try {
       const r = await (await apiFetch(`/api/tasks/${id}/workflow`)).json();
       if (r.success) {
-        setReviewers(r.data.reviewers || []); setWatchers(r.data.watchers || []);
+        setReviewers(r.data.reviewers || []); setWatchers(r.data.watchers || []); setCollabs(r.data.collaborators || []);
         setHistory(r.data.history || []);
         setReviewPolicy(r.data.task?.review_policy || 'all');
       }
@@ -749,7 +751,7 @@ const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
     //   그 선택이 **새 업무**에 저장될 수 있었다(saveFields 가 지금 업무를 쓴다)
     parkSeriesRef.current(taskId);
     setDetailTask(null);
-    setReviewers([]); setWatchers([]); setHistory([]);
+    setReviewers([]); setWatchers([]); setCollabs([]); setHistory([]);
     setEditingTitle(false); setStatusOpen(false);
     setOpenHistory(false); setOpenDaily(false);
     // ★ 운영 #367 — 여기서 댓글 입력을 비우면 **떠나는 업무의 초안이 지워진다**.
@@ -1173,7 +1175,7 @@ const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
         apiFetch(`/api/tasks/${id}/detail`).then(r => r.json()),
       ]);
       if (wfR.success) {
-        setReviewers(wfR.data.reviewers || []); setWatchers(wfR.data.watchers || []);
+        setReviewers(wfR.data.reviewers || []); setWatchers(wfR.data.watchers || []); setCollabs(wfR.data.collaborators || []);
         setHistory(wfR.data.history || []);
         setReviewPolicy(wfR.data.task?.review_policy || 'all');
       }
@@ -1194,7 +1196,7 @@ const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
     try {
       const wfR = await apiFetch(`/api/tasks/${id}/workflow`).then(r => r.json());
       if (wfR.success) {
-        setReviewers(wfR.data.reviewers || []); setWatchers(wfR.data.watchers || []);
+        setReviewers(wfR.data.reviewers || []); setWatchers(wfR.data.watchers || []); setCollabs(wfR.data.collaborators || []);
         setHistory(wfR.data.history || []);
         setReviewPolicy(wfR.data.task?.review_policy || 'all');
       }
@@ -1970,7 +1972,7 @@ const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
                     한 번 정하고 잘 안 바꾸는 것이라 아래 «설정» 묶음(반복하기와 함께)으로 내렸다.
                     기본값이 아니면(나만·특정·내부·기밀) 제목 아래 배지 줄에도 보인다. */}
                 <MetaCell>
-                  <MetaLabel>{t('detail.meta.assignee', '담당자')}</MetaLabel>
+                  <MetaLabel>{t('detail.meta.assignee', '담당자')}{collabs.length > 0 && <LeadTag>{t('collab.lead', '대표')}</LeadTag>}</MetaLabel>
                   <PlanQSelect size="sm" variant="inline" isClearable
                     placeholder={t('detail.meta.assigneePh', '담당자 선택') as string}
                     value={selectedAssigneeOption}
@@ -2007,6 +2009,12 @@ const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
                     if (ext) return <IdentityContext person={{ type: 'client', company_name: ext.company_name }} lang={i18n.language} />;
                     return null;
                   })()}
+                </MetaCell>
+                <MetaCell data-testid="task-detail-collaborators">
+                  <MetaLabel>{t('collab.label', '함께 하는 사람')}{!canAddReviewer && <MetaLock title={t('detail.readOnly', '읽기 전용') as string} aria-label={t('detail.readOnly', '읽기 전용') as string} />}</MetaLabel>
+                  <TaskCollaboratorsField key={detailTask.id} taskId={detailTask.id} businessId={bizId} myId={myId} rows={collabs} canManage={canAddReviewer}
+                    excludeIds={[detailTask.assignee_id, ...reviewers.map(rv => rv.user_id)]} watcherIds={watchers.map(w => w.user_id)}
+                    onChanged={() => { void refreshWorkflowOnly(detailTask.id); onRefresh?.(); }} />
                 </MetaCell>
                 {/* 2026-10-27 Irene «업무상세에도 컨펌자 선택하는게 위에 나와야 … 업무등록폼만 혼자 수정» —
                     맨 아래 접힌 «컨펌자 (N)» 칸을 담당자 옆 속성 줄로. 업무 추가 폼(TaskCreateForm)과 같은 여러 명 고르기.
@@ -2050,7 +2058,7 @@ const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
                   <TaskWatcherSelect variant="inline" businessId={bizId} myId={myId} disabled={!canAddReviewer || actionBusy}
                     placeholder={canAddReviewer ? undefined : t('watchers.empty', '없음') as string}
                     value={watchers.map(w => w.user_id)} names={Object.fromEntries(watchers.map(w => [w.user_id, w.user?.name || '']))}
-                    excludeIds={[detailTask.assignee_id, detailTask.created_by, detailTask.request_by_user_id, ...reviewers.map(rv => rv.user_id)]}
+                    excludeIds={[detailTask.assignee_id, detailTask.created_by, detailTask.request_by_user_id, ...reviewers.map(rv => rv.user_id), ...collabs.map(c => c.user_id)]}
                     onChange={changeWatchers} />
                   {!canAddReviewer && watchers.some(w => w.user_id === myId) && (
                     <WatcherLeaveBtn type="button" data-testid="task-detail-watcher-leave" disabled={actionBusy}
@@ -3820,6 +3828,7 @@ const PolicySegBtn = styled.button<{ $active: boolean }>`padding:3px 10px;font-s
 // 확인 중 컨펌자 추가 경고 — 속성 줄 두 칸을 다 쓴다(한 칸 218px 에 문장이 안 들어간다).
 const MetaWide = styled.div`grid-column:1 / -1;`;
 // 참조자 본인 빠지기 — 관리 권한이 없어 칸이 잠겨 있을 때만(관리자는 칸에서 바로 뺀다)
+const LeadTag = styled.span`margin-left:6px;padding:0 5px;border-radius:4px;background:#F0FDFA;color:#0F766E;font-size:0.625rem;font-weight:700;`;
 const WatcherLeaveBtn = styled.button`justify-self:start;margin-top:4px;padding:0;border:none;background:none;font-size:0.6875rem;font-weight:600;color:#64748B;cursor:pointer;text-decoration:underline;&:hover{color:#0F766E;}&:disabled{cursor:not-allowed;opacity:0.5;}`;
 const WarnDialog = styled.div`margin-top:8px;padding:10px;background:#FEF2F2;border:1px solid #FECACA;border-radius:8px;display:flex;flex-direction:column;gap:6px;`;
 const WarnTitle = styled.div`font-size:0.75rem;font-weight:700;color:#991B1B;`;
@@ -3841,7 +3850,7 @@ const TimelineDot = styled.div<{ $event: string }>`position:absolute;left:-13px;
   if (e === 'review_submit') return 'background:#92400E;';
   if (e === 'ack') return 'background:#3730A3;';
   if (e === 'revert' || e === 'review_cancel') return 'background:#94A3B8;';
-  if (e === 'reviewer_add' || e === 'reviewer_remove' || e === 'watcher_add' || e === 'watcher_remove') return 'background:#1E40AF;';
+  if (e === 'reviewer_add' || e === 'reviewer_remove' || e === 'watcher_add' || e === 'watcher_remove' || e === 'collaborator_add' || e === 'collaborator_remove') return 'background:#1E40AF;';
   return 'background:#CBD5E1;';
 }}`;
 const TimelineBody = styled.div`flex:1;font-size:0.75rem;color:#334155;`;

@@ -145,7 +145,7 @@ router.get('/my-week', authenticateToken, async (req, res, next) => {
         { model: User, as: 'assignee', attributes: ['id', 'name', 'name_localized'], required: false },
         // 관점별 라벨·퀵액션 분기가 all-tasks 와 같은 근거로 판정되게 reviewer row 를 같이 준다.
         { model: TaskReviewer, as: 'reviewers', attributes: ['id', 'user_id', 'state', 'is_client'], required: false },
-        { model: TaskWatcher, as: 'watchers', attributes: ['id', 'user_id'], required: false },
+        { model: TaskWatcher, as: 'watchers', attributes: ['id', 'user_id', 'role'], required: false },
       ],
       order: [['due_date', 'ASC'], ['priority_order', 'ASC'], ['created_at', 'ASC']],
     });

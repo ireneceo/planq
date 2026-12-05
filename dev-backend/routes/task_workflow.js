@@ -302,6 +302,48 @@ router.delete('/:id/watchers/:userId', authenticateToken, async (req, res, next)
 });
 
 // ─────────────────────────────────────────────
+// 함께 하는 사람 (2026-12-05 · docs/TASK_COLLABORATORS_DESIGN.md) — 대표 담당을 돕는 사람 N명.
+//   본체는 services/actions/task_collaborator_actions.js · 고객은 세 문 모두 403(내부 멤버만의 축).
+// ─────────────────────────────────────────────
+const collabActions = require('../services/actions/task_collaborator_actions');
+router.post('/:id/collaborators', authenticateToken, async (req, res, next) => { // audit-exempt: 감사는 행동 계층(task_collaborator_actions audit())이 남긴다
+  try {
+    const task = await loadTaskOrFail(req.params.id, res, req);
+    if (!task) return;
+    if (await isClientUser(task, req.user.id)) return errorResponse(res, 'forbidden', 403);
+    const result = await collabActions.addCollaborator(task, actorFrom(req), { userId: req.body?.user_id });
+    if (!result.ok) return errorResponse(res, result.code, result.http || 400);
+    const series = await applyToSeries(req, task,
+      (t) => collabActions.addCollaborator(t, actorFrom(req), { userId: req.body?.user_id }));
+    return successResponse(res, { ...result.data, series_scope: series.scope, series_applied: series.applied });
+  } catch (err) { next(err); }
+});
+
+// PUT /api/tasks/:id/collaborators/me/hours — 내가 쓴 시간(함께 하는 사람 본인만). /:userId 보다 먼저 둔다.
+router.put('/:id/collaborators/me/hours', authenticateToken, async (req, res, next) => { // audit-exempt: 감사는 행동 계층(task_collaborator_actions audit())이 남긴다
+  try {
+    const task = await loadTaskOrFail(req.params.id, res, req);
+    if (!task) return;
+    const result = await collabActions.setMyHours(task, actorFrom(req), { hours: req.body?.actual_hours });
+    return sendResult(res, result, (data) => successResponse(res, data));
+  } catch (err) { next(err); }
+});
+
+router.delete('/:id/collaborators/:userId', authenticateToken, async (req, res, next) => { // audit-exempt: 감사는 행동 계층(task_collaborator_actions audit())이 남긴다
+  try {
+    const task = await loadTaskOrFail(req.params.id, res, req);
+    if (!task) return;
+    if (await isClientUser(task, req.user.id)) return errorResponse(res, 'forbidden', 403);
+    const result = await collabActions.removeCollaborator(task, actorFrom(req), { userId: req.params.userId });
+    if (result.ok !== false) {
+      await applyToSeries({ body: { series_scope: req.body?.series_scope || req.query?.series_scope } }, task,
+        (t) => collabActions.removeCollaborator(t, actorFrom(req), { userId: req.params.userId }));
+    }
+    return sendResult(res, result, (data) => successResponse(res, data));
+  } catch (err) { next(err); }
+});
+
+// ─────────────────────────────────────────────
 // PATCH /api/tasks/:id/policy — 컨펌 정책 변경
 // Body: { review_policy: 'all' | 'any' }
 // ─────────────────────────────────────────────
@@ -358,8 +400,12 @@ router.get('/:id/workflow', authenticateToken, async (req, res, next) => {
     await applyMemberDisplayName(reviewersJson, task.business_id, ['user']);
     // 참조자 — 내부 멤버만이라 고객 화면에는 싣지 않는다(1차 · Fable 설계 판정)
     const viewerIsClient = await isClientUser(task, req.user.id);
-    const watchersJson = viewerIsClient ? [] : watchers.map((w) => w.toJSON());
-    await applyMemberDisplayName(watchersJson, task.business_id, ['user']);
+    // 함께 하는 사람(role collaborator)은 따로 싣는다 — watchers 는 참조자만(2026-12-05). 시간은 상세에서만(목록·방송엔 없음).
+    const allWatch = viewerIsClient ? [] : watchers.map((w) => w.toJSON());
+    await applyMemberDisplayName(allWatch, task.business_id, ['user']);
+    const watchersJson = allWatch.filter((w) => w.role !== 'collaborator').map(({ actual_hours, ...w }) => w);
+    const collaboratorsJson = allWatch.filter((w) => w.role === 'collaborator')
+      .map((w) => ({ ...w, actual_hours: Number(w.actual_hours) || 0 }));
     await applyMemberDisplayName(historyJson, task.business_id, ['actor', 'target']);
     // 옛 행 가리기 — 2026-08-25 이전 assignee_change/project_change 는 note 에 **id 원문**이
     //   들어 있다("5 → 1000279"). 프로젝트 히스토리와 **같은 술어**를 쓴다(두 벌로 가르면 갈라진다).
@@ -377,6 +423,7 @@ router.get('/:id/workflow', authenticateToken, async (req, res, next) => {
       task: (await isClientUser(task, req.user.id)) ? serializeTaskForClient(wfTaskJson) : wfTaskJson,
       reviewers: reviewersJson,
       watchers: watchersJson,
+      collaborators: collaboratorsJson,
       history: historyJson,
     });
   } catch (err) { next(err); }

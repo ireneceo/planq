@@ -604,6 +604,13 @@ if (session.task_id) {
 > 한 번 시작한(in_progress~) 일은 끝낼 책임이 이번 주에 계속 살아있으니 날짜와 무관하게 남는다.
 > 완료는 *언제 끝냈나(completed_at)* 가 그 일이 어느 주의 성과인지를 결정한다.
 
+### 5-b. 함께 하는 사람 갈래 (2026-12-05 · docs/TASK_COLLABORATORS_DESIGN.md)
+- 업무의 «함께 하는 사람»(`task_watchers.role='collaborator'`)에게도 그 업무가 **대표 담당과 같은 날짜·상태 선**으로 이번 주 목록에 든다 —
+  서버 `weekTaskSet.myCollabWeekWhere`(같은 `weekStageOr`) · 프론트 `QTaskPage.inWeekCanonical` 의 `isCollaboratorOf` 분기(미러).
+- **목록에만** 든다. `myAssignedWeekWhere`(보고서·today_review)·summary·주간 그래프·가용시간은 대표 담당 기준 그대로(계산 정의 불변).
+- **우선순위 번호 밖** — `priority_order` 는 업무 한 칸이라 대표 담당의 번호다. 함께로만 든 업무는 재인덱스·토글에서 빠진다
+  (서버 `taskPriority.collabOnlyIds` → 토글 400 `not_owner_of_priority` · 프론트 weekSet `isCollabOnlyFor` 제외).
+
 ---
 
 ## 6. 주간 진척 그래프 + 가용시간 통계 재설계 (2026-06-25 확정 — 30년차 통계/UX 관점)
