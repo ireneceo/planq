@@ -177,6 +177,7 @@ const SupportRoom = require('./SupportRoom');
 const CueQuestionTopic = require('./CueQuestionTopic');
 const CueQuestionRaw = require('./CueQuestionRaw');
 const CueKnowledge = require('./CueKnowledge');
+const CueCorrection = require('./CueCorrection');
 // ─── Q Mail (Phase 9 — M1) ───
 const EmailAccount = require('./EmailAccount');
 const EmailAccountAlias = require('./EmailAccountAlias');
@@ -833,6 +834,7 @@ module.exports = {
   CueQuestionTopic,
   CueQuestionRaw,
   CueKnowledge,
+  CueCorrection,
   // Q Mail (Phase 9 M1)
   EmailAccount,
   EmailThread,

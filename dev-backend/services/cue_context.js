@@ -1483,8 +1483,13 @@ async function buildCueContext({ businessId, conversationId, emailThreadId = nul
   // 8. KNOWLEDGE_LOOP 축1 — 팀이 확정한 워크스페이스 지식 카드 (active 만)
   //    ★ 내부 화면에서만(2026-10-16 Fable 판정 A) — 카드에는 공개 대상 칸이 없고 고객 특성(다른 고객 것)·업무 실측·
   //      결정 같은 내부 사실이 실린다. 고객 대화방 답변에는 싣지 않는다.
-  const knowledgeP = audience === 'internal'
+  //    ★ 2026-12-05 (Fable 차단 1) — audience 만 보면 고객(Client)이 Q helper workspace 모드(/help, audience internal)로
+  //      팀 카드를 받는다. 질문자가 내부 사람일 때만(internalAsker). 개인 카드는 + 그 사람 본인이 묻는 경로(personalScope self).
+  const knowledgeP = (audience === 'internal' && internalAsker)
     ? require('./cueKnowledge').buildKnowledgeBlock(businessId, queryTerms(query)).catch(() => '')
+    : Promise.resolve('');
+  const personalP = (audience === 'internal' && internalAsker && personalScope === 'self' && userId)
+    ? require('./cueKnowledge').buildPersonalBlock(businessId, userId, queryTerms(query)).catch(() => '')
     : Promise.resolve('');
   // 9. 근태·휴가 / 주간 보고서 (2026-09-08) — 커버리지에 '못 봄' 으로 남아 있던 두 영역.
   //    Irene: "cue가 워크스페이스 정보를 탄탄하게 소통해줘야 해."
@@ -1492,9 +1497,10 @@ async function buildCueContext({ businessId, conversationId, emailThreadId = nul
   const hrP = getHrSnapshot({ businessId, userId, scope, businessTimezone }).catch(() => null);
   const weeklyP = getWeeklyReportSnapshot({ businessId, scope }).catch(() => null);
 
-  const [history, project, client, userSnap, kb, matches, overview, knowledgeBlock, sched, thread, hr, weekly] = await Promise.all([historyP, projectP, clientP, userP, kbP, matchesP, overviewP, knowledgeP, schedP, threadP, hrP, weeklyP]);
+  const [history, project, client, userSnap, kb, matches, overview, knowledgeBlock, sched, thread, hr, weekly, personalBlock] = await Promise.all([historyP, projectP, clientP, userP, kbP, matchesP, overviewP, knowledgeP, schedP, threadP, hrP, weeklyP, personalP]);
   let markdown = composeMarkdown({ history, project, client, kb, userSnap, matches, overview, businessTimezone, sched, thread, hr, weekly, viewingConversation: !!conversationId && audience === 'internal' });
   if (knowledgeBlock) markdown = `${knowledgeBlock}\n\n${markdown}`;
+  if (personalBlock) markdown = `${personalBlock}\n\n${markdown}`;
   // ★ 커버리지는 **이번 요청에서 실제로 조회한 것** 기준(Fable A-6).
   //   개인 일정을 조회한 턴에만 '조회함' 으로 옮긴다 — 안 옮기면 선언이 데이터와 어긋나고,
   //   문구가 데이터와 어긋나면 그게 다음 신고다.

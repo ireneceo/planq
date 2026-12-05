@@ -1,108 +1,74 @@
-// KNOWLEDGE_LOOP 축1 — Cue 워크스페이스 지식 카드 CRUD (docs/KNOWLEDGE_LOOP_DESIGN.md)
-//   조회는 멤버, 변경(추가/수락/거절/수정/삭제)은 owner/admin.
+// KNOWLEDGE_LOOP 축1 — Cue 지식 카드 (docs/KNOWLEDGE_LOOP_DESIGN.md · 2단계 docs/CUE_LEARNING_LOOP_2_DESIGN.md)
+//   워크스페이스 카드: 조회는 멤버, 바꾸기는 대표·관리자(추가는 멤버도 — 멤버 추가분은 pending).
+//   개인 카드(/mine): 본인만 · 대표도 못 본다.
+//   ★ 만들기·고치기·지우기는 services/actions/cue_knowledge_actions 한 문 — 상태(active/pending)는 서버가 역할로 정한다.
+//   ★ 모든 조회에 scope 술어(Fable 차단 2) — 워크스페이스 목록에 개인 카드가 섞이지 않고, 대표가 남의 개인 카드 id 로 고치지 못한다(404).
 const express = require('express');
 const router = express.Router();
 const { CueKnowledge } = require('../models');
 const { authenticateToken, checkBusinessAccess } = require('../middleware/auth');
 const { successResponse, errorResponse } = require('../middleware/errorHandler');
-const { createAuditLog } = require('../middleware/audit');
+const actions = require('../services/actions/cue_knowledge_actions');
 
-function isAdmin(req) {
-  return req.businessRole === 'owner'
-    || req.businessRole === 'admin'
-    || req.user?.platform_role === 'platform_admin';
-}
+const who = (req) => ({ userId: req.user.id, platformRole: req.user.platform_role || null });
+const send = (res, r, created = false) => (r.ok
+  ? successResponse(res, r.data, created ? 'created' : undefined, created ? 201 : 200)
+  : errorResponse(res, r.code, r.http || 400));
 
-const KINDS = ['work_pattern', 'client_trait', 'terminology', 'decision', 'custom'];
-
-// GET — 목록 (status 필터). 멤버 이상.
+// GET — 워크스페이스 카드 목록 (status 필터). 직원(대표·관리자·멤버)만 — 고객은 403.
 router.get('/:businessId/cue-knowledge', authenticateToken, checkBusinessAccess, async (req, res, next) => {
   try {
-    const where = { business_id: req.params.businessId };
+    const bid = Number(req.params.businessId);
+    if (!(await actions.staffRoleOf(bid, req.user.id, req.user.platform_role))) return errorResponse(res, 'staff_only', 403);
+    const where = { business_id: bid, scope: 'workspace' };
     if (req.query.status && ['pending', 'active', 'rejected'].includes(req.query.status)) where.status = req.query.status;
-    const rows = await CueKnowledge.findAll({
-      where,
-      order: [['status', 'ASC'], ['updated_at', 'DESC']],
-      limit: 200,
-    });
+    const rows = await CueKnowledge.findAll({ where, order: [['status', 'ASC'], ['updated_at', 'DESC']], limit: 200 });
     return successResponse(res, rows);
   } catch (err) { next(err); }
 });
 
-// POST — 직접 추가 (admin). 사용자 등록은 즉시 active.
+// ── 개인 카드 «내 Cue 기억» — /:id 경로보다 앞에 둔다 ──
+router.get('/:businessId/cue-knowledge/mine', authenticateToken, checkBusinessAccess, async (req, res, next) => {
+  try { return send(res, await actions.listMine(who(req), Number(req.params.businessId))); } catch (err) { next(err); }
+});
+router.post('/:businessId/cue-knowledge/mine', authenticateToken, checkBusinessAccess, async (req, res, next) => {
+  try {
+    const b = req.body || {};
+    return send(res, await actions.createCard(who(req), { businessId: Number(req.params.businessId), scope: 'personal', title: b.title, body: b.body, source: 'user' }), true);
+  } catch (err) { next(err); }
+});
+router.put('/:businessId/cue-knowledge/mine/:id', authenticateToken, checkBusinessAccess, async (req, res, next) => {
+  try { return send(res, await actions.updateMine(who(req), Number(req.params.businessId), Number(req.params.id), req.body || {})); } catch (err) { next(err); }
+});
+router.delete('/:businessId/cue-knowledge/mine/:id', authenticateToken, checkBusinessAccess, async (req, res, next) => {
+  try { return send(res, await actions.deleteMine(who(req), Number(req.params.businessId), Number(req.params.id))); } catch (err) { next(err); }
+});
+
+// POST — 워크스페이스 카드 추가. 대표·관리자 = 바로 반영 / 멤버 = 확인 기다림 / reply_style = 누구든 확인 기다림.
 router.post('/:businessId/cue-knowledge', authenticateToken, checkBusinessAccess, async (req, res, next) => {
   try {
-    if (!isAdmin(req)) return errorResponse(res, 'admin_required', 403);
     const b = req.body || {};
-    const title = String(b.title || '').trim();
-    const body = String(b.body || '').trim();
-    if (!title || !body) return errorResponse(res, 'title_body_required', 400);
-    const kind = KINDS.includes(b.kind) ? b.kind : 'custom';
-    const row = await CueKnowledge.create({
-      business_id: req.params.businessId,
-      kind,
-      title: title.slice(0, 200),
-      body: body.slice(0, 2000),
-      source: 'user',
-      status: 'active',
-      created_by: req.user.id,
-    });
-    await createAuditLog({
-      userId: req.user.id, businessId: req.params.businessId,
-      action: 'cue_knowledge.create', targetType: 'CueKnowledge', targetId: row.id,
-      newValue: { kind, title: row.title },
-    });
-    return successResponse(res, row, 'created', 201);
+    return send(res, await actions.createCard(who(req), { businessId: Number(req.params.businessId), scope: 'workspace', kind: b.kind, title: b.title, body: b.body, source: 'user' }), true);
   } catch (err) { next(err); }
 });
 
-// PUT — 수정 / 수락(status active) / 거절(rejected). admin.
+// PUT — 수정 / 수락(active) / 거절(rejected). 대표·관리자. reply_style 을 켜려면 confirm_customer_facing:true(화면 확인창).
 router.put('/:businessId/cue-knowledge/:id', authenticateToken, checkBusinessAccess, async (req, res, next) => {
-  try {
-    if (!isAdmin(req)) return errorResponse(res, 'admin_required', 403);
-    const row = await CueKnowledge.findOne({ where: { id: req.params.id, business_id: req.params.businessId } });
-    if (!row) return errorResponse(res, 'not_found', 404);
-    const b = req.body || {};
-    const patch = {};
-    if (b.title !== undefined) patch.title = String(b.title).trim().slice(0, 200);
-    if (b.body !== undefined) patch.body = String(b.body).trim().slice(0, 2000);
-    if (b.kind !== undefined && KINDS.includes(b.kind)) patch.kind = b.kind;
-    if (b.status !== undefined && ['pending', 'active', 'rejected'].includes(b.status)) {
-      patch.status = b.status;
-      patch.decided_by = req.user.id;
-      patch.decided_at = new Date();
-    }
-    await row.update(patch);
-    await createAuditLog({
-      userId: req.user.id, businessId: req.params.businessId,
-      action: 'cue_knowledge.update', targetType: 'CueKnowledge', targetId: row.id,
-      newValue: { fields: Object.keys(patch), status: row.status },
-    });
-    return successResponse(res, row);
-  } catch (err) { next(err); }
+  try { return send(res, await actions.updateWorkspaceCard(who(req), Number(req.params.businessId), Number(req.params.id), req.body || {})); } catch (err) { next(err); }
 });
 
-// DELETE — admin.
+// DELETE — 대표·관리자.
 router.delete('/:businessId/cue-knowledge/:id', authenticateToken, checkBusinessAccess, async (req, res, next) => {
-  try {
-    if (!isAdmin(req)) return errorResponse(res, 'admin_required', 403);
-    const row = await CueKnowledge.findOne({ where: { id: req.params.id, business_id: req.params.businessId } });
-    if (!row) return errorResponse(res, 'not_found', 404);
-    await row.destroy();
-    await createAuditLog({
-      userId: req.user.id, businessId: req.params.businessId,
-      action: 'cue_knowledge.delete', targetType: 'CueKnowledge', targetId: Number(req.params.id),
-    });
-    return successResponse(res, null, 'deleted');
-  } catch (err) { next(err); }
+  try { return send(res, await actions.deleteWorkspaceCard(who(req), Number(req.params.businessId), Number(req.params.id))); } catch (err) { next(err); }
 });
 
-// POST /mine/run — 채굴 수동 트리거 (admin, 검증·즉시 갱신용)
+// POST /mine/run — 채굴 수동 트리거 (대표·관리자, 검증·즉시 갱신용)
 router.post('/:businessId/cue-knowledge/mine/run', authenticateToken, checkBusinessAccess, async (req, res, next) => {
   try {
-    if (!isAdmin(req)) return errorResponse(res, 'admin_required', 403);
-    const { mineWorkPatterns } = require('../services/cueKnowledge');
-    const result = await mineWorkPatterns(Number(req.params.businessId));
+    const role = await actions.staffRoleOf(Number(req.params.businessId), req.user.id, req.user.platform_role);
+    if (role !== 'owner' && role !== 'admin') return errorResponse(res, 'admin_required', 403);
+    const { mineAll } = require('../services/cueKnowledge');
+    const result = await mineAll(Number(req.params.businessId));
     return successResponse(res, result);
   } catch (err) { next(err); }
 });
