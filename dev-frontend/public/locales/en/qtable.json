@@ -129,7 +129,7 @@
     "blocked": "Documents whose security level isn't «General» can't collect responses from outside.",
     "on": "Collecting",
     "off": "Off",
-    "count": "{{n}} responses",
+    "count": "{{n}} {{n, plural(one: response; other: responses)}}",
     "copy": "Copy link",
     "copied": "Copied",
     "preview": "View response form",
@@ -194,7 +194,7 @@
       "alreadyResponded": "You've already answered. Thank you."
     },
     "answer": {
-      "starN": "{{n}} stars"
+      "starN": "{{n}} {{n, plural(one: star; other: stars)}}"
     },
     "copySuffix": "(copy)",
     "newQuestion": "Question {{n}}",
@@ -209,7 +209,7 @@
     "delete": "Delete",
     "helpPh": "Help text (optional)",
     "optionsLabel": "Options (one per line)",
-    "otherColumns": "{{n}} column(s) not shown to respondents (attachments, URL, checkbox…) appear only in the Responses table.",
+    "otherColumns": "{{n}} {{n, plural(one: column; other: columns)}} not shown to respondents (attachments, URL, checkbox…) {{n, plural(one: appears; other: appear)}} only in the Responses table.",
     "addQuestion": "Add question",
     "settingsTitle": "Settings",
     "anonymous": "Anonymous responses",
@@ -217,7 +217,7 @@
     "thanks": "Thank-you message",
     "thanksPh": "e.g. Thanks for your feedback — we'll use it to serve you better.",
     "deleteQuestionTitle": "Delete this question?",
-    "deleteQuestionMsg": "Answers to this question will also be removed from the {{n}} responses already received.",
+    "deleteQuestionMsg": "Answers to this question will also be removed from the {{n}} {{n, plural(one: response; other: responses)}} already received.",
     "cancel": "Cancel",
     "convertBanner": "This table is collecting survey responses.",
     "convert": "Convert to survey",
@@ -236,7 +236,7 @@
     "tabStats": "Stats",
     "failed": "Couldn't load stats.",
     "empty": "No responses yet. Once they arrive, they'll be summarized by column.",
-    "summary": "{{total}} rows · {{survey}} survey responses",
+    "summary": "{{total}} {{total, plural(one: row; other: rows)}} · {{survey}} survey {{survey, plural(one: response; other: responses)}}",
     "answered": "{{n}} answered",
     "yes": "Yes",
     "no": "No",
@@ -256,7 +256,7 @@
     "promoters": "Promoters (9–10)",
     "yesShare": "yes",
     "multiHint": "Multiple picks allowed — totals can exceed 100%",
-    "summaryV2": "{{total}} responses"
+    "summaryV2": "{{total}} {{total, plural(one: response; other: responses)}}"
   },
   "colType": {
     "yesno": "Yes / No",
@@ -295,7 +295,7 @@
     },
     "mapHint": "Even if the email matches an existing client, we never link automatically — you choose when creating.",
     "inboxTitle": "Intake inbox",
-    "inboxCount": "{{n}} responses without a case",
+    "inboxCount": "{{n}} {{n, plural(one: response; other: responses)}} without a case",
     "inboxEmpty": "No responses yet.",
     "noName": "Unnamed response",
     "openCase": "View case →",
@@ -310,7 +310,7 @@
     "loading": "Loading…",
     "pvProject": "Project to create",
     "pvTemplate": "Task template",
-    "pvTemplateVal": "{{name}} · {{n}} tasks",
+    "pvTemplateVal": "{{name}} · {{n}} {{n, plural(one: task; other: tasks)}}",
     "pvContact": "Respondent",
     "pvClient": "Client link",
     "recipientClient": "Linked to «{{name}}», the client this survey was sent to.",

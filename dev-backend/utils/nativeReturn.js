@@ -66,7 +66,39 @@ function androidIntentUrl(params = {}, fallbackUrl) {
  *   안 이동에는 App Link 를 안 건다. 즉 https 링크는 **어느 플랫폼에서도 앱을 열지 못한다** —
  *   그것이 여는 것은 언제나 브라우저 세션이다.
  *   → 앱을 여는 1차 버튼은 **iOS: 커스텀 스킴**(사용자 탭이면 SFSVC 가 "PlanQ에서 열기" 를 띄운다),
- *     **Android: intent://**(앱 있으면 앱, 없으면 fallback). https 는 "앱 없이 브라우저에서 계속"
+ *     **Android: intent://** Accept-Language(또는 'ko'/'en')에서 화면 언어 — 첫 언어가 한국어면 ko, 다른 언어면 en, 값이 없으면 ko. */
+function pickLang(v) {
+  const first = String(v || '').split(',')[0].trim().toLowerCase();
+  if (!first) return 'ko';
+  return first.startsWith('ko') ? 'ko' : 'en';
+}
+
+const TEXT = {
+  ko: {
+    title: 'PlanQ 로 돌아갑니다', altLabel: '계속하기', primary: 'PlanQ 계속하기',
+    hintIos: '확인 창이 뜨면 ‘열기’ 를 누르세요.',
+    hintAndroid: '잠시 뒤 앱이 열리지 않으면 아래 버튼을 누르세요.',
+    hintOther: '아래 버튼을 누르면 앱이 열립니다.',
+    more: '앱이 열리지 않나요?',
+    step1: '이 창을 닫으세요(‘완료’ 또는 아래로 쓸어내리기). PlanQ 에 뜨는 칸에 이 코드를 입력하면 로그인이 끝납니다.',
+    codeHint: '10분 동안 유효합니다. 다른 사람에게 알려주지 마세요.',
+    step2: '앱 없이 쓰려면 이 브라우저에서 계속할 수 있습니다.',
+    webBtn: '이 브라우저에서 계속',
+  },
+  en: {
+    title: 'Returning to PlanQ', altLabel: 'Continue', primary: 'Continue in PlanQ',
+    hintIos: 'When a prompt appears, tap “Open”.',
+    hintAndroid: "If the app doesn't open in a moment, tap the button below.",
+    hintOther: 'Tap the button below to open the app.',
+    more: "App didn't open?",
+    step1: 'Close this window (tap “Done” or swipe down). Enter this code in the box PlanQ shows to finish signing in.',
+    codeHint: "Valid for 10 minutes. Don't share it with anyone.",
+    step2: 'To keep going without the app, you can continue in this browser.',
+    webBtn: 'Continue in this browser',
+  },
+};
+
+/**(앱 있으면 앱, 없으면 fallback). https 는 "앱 없이 브라우저에서 계속"
  *     이라는 **명시적 선택지**로만 남긴다. 자동으로 https 로 떠나는 코드는 없다(F-1 도 그대로 지킨다:
  *     코드가 있는 화면은 스스로 떠나지 않는다).
  *   → 문구에서 "앱으로 돌아가기" 를 뺐다 — 팝오버는 앱 위에 떠 있어 사용자에겐 여기가 곧 앱이다
@@ -94,22 +126,29 @@ function sendNativeReturn(res, params = {}, opts = {}) {
   const primaryHref = isAndroid ? androidIntentUrl(params, webUrl || undefined) : url;
   const primary = esc(primaryHref);
   const pairCode = opts.pairCode ? esc(opts.pairCode) : '';
-  const title = esc(opts.title || 'PlanQ 로 돌아갑니다');
+  // 언어 — 이 창은 앱 밖 시스템 브라우저라 앱 설정을 못 읽는다. 기기 언어(Accept-Language)를 따른다
+  //   (앱도 기기 언어로 뜬다 — dev-frontend i18n.ts 네이티브 언어 보정). 2026-12-05 Irene «영어 문구를 넣어 언어 설정을 따르게».
+  const lang = pickLang(opts.lang || (res.req && typeof res.req.get === 'function' && res.req.get('accept-language')));
+  const L = (v, fallback) => {
+    const x = v == null ? fallback : v;
+    return x && typeof x === 'object' ? (x[lang] || x.ko || '') : String(x || '');
+  };
+  const T = TEXT[lang];
+  const title = esc(L(opts.title, T.title));
   const altUrl = opts.altUrl ? esc(opts.altUrl) : '';
-  const altLabel = esc(opts.altLabel || '계속하기');
+  const altLabel = esc(L(opts.altLabel, T.altLabel));
   const web = webUrl ? esc(webUrl) : '';
-  const primaryLabel = esc(opts.primaryLabel || 'PlanQ 계속하기');
+  const primaryLabel = esc(L(opts.primaryLabel, T.primary));
   // 플랫폼별 한 줄 안내 — iOS 는 시스템 확인 창이 한 번 뜬다.
-  const platformHint = isIos
-    ? '확인 창이 뜨면 ‘열기’ 를 누르세요.'
-    : (isAndroid ? '잠시 뒤 앱이 열리지 않으면 아래 버튼을 누르세요.' : '아래 버튼을 누르면 앱이 열립니다.');
+  const platformHint = isIos ? T.hintIos : (isAndroid ? T.hintAndroid : T.hintOther);
   // 실패 착지(params.error)는 사유를 먼저 말하고, 앱으로 돌아가는 힌트를 뒤에 붙인다.
-  const hint = opts.message ? `${opts.message} ${platformHint}` : platformHint;
+  const message = opts.message ? L(opts.message) : '';
+  const hint = message ? `${message} ${platformHint}` : platformHint;
   res.set('Content-Type', 'text/html; charset=utf-8');
   res.set('Cache-Control', 'no-store');
   // 스킴 자동 시도 스크립트는 같은 출처 파일(routes/oauth_popup.js native-return.js) — 인라인은 helmet CSP 가 막아
   //   한 번도 돌지 않았다(2026-10-12 발견). 주소는 data-return-url 로 넘긴다.
-  return res.status(200).send(`<!doctype html><html lang="ko"><head>
+  return res.status(200).send(`<!doctype html><html lang="${lang}"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>PlanQ</title>
 <style>
@@ -138,14 +177,14 @@ function sendNativeReturn(res, params = {}, opts = {}) {
 <a class="btn" id="go" href="${primary}">${primaryLabel}</a>
 ${altUrl ? `<a class="s" id="alt" href="${altUrl}">${altLabel}</a>` : ''}
 ${pairCode || web ? `<details id="more">
-<summary>앱이 열리지 않나요?</summary>
-${pairCode ? `<p class="step">① 이 창을 닫으세요(‘완료’ 또는 아래로 쓸어내리기). PlanQ 에 뜨는 칸에 이 코드를 입력하면 로그인이 끝납니다.</p>
+<summary>${T.more}</summary>
+${pairCode ? `<p class="step">① ${T.step1}</p>
 <div class="codebox"><div class="code">${pairCode.slice(0, 3)} ${pairCode.slice(3)}</div>
-<p class="hint">10분 동안 유효합니다. 다른 사람에게 알려주지 마세요.</p></div>` : ''}
-${web ? `<p class="step">${pairCode ? '②' : ''} 앱 없이 쓰려면 이 브라우저에서 계속할 수 있습니다.</p>
-<a class="s" id="web" href="${web}">이 브라우저에서 계속</a>` : ''}
+<p class="hint">${T.codeHint}</p></div>` : ''}
+${web ? `<p class="step">${pairCode ? '② ' : ''}${T.step2}</p>
+<a class="s" id="web" href="${web}">${T.webBtn}</a>` : ''}
 </details>` : ''}
 </div><script src="/api/oauth/native-return.js"></script></body></html>`);
 }
 
-module.exports = { NATIVE_SCHEME, ANDROID_PACKAGE, nativeReturnUrl, androidIntentUrl, sendNativeReturn };
+module.exports = { NATIVE_SCHEME, ANDROID_PACKAGE, nativeReturnUrl, androidIntentUrl, sendNativeReturn, pickLang };

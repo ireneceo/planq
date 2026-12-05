@@ -1,6 +1,6 @@
 {
   "extract": {
-    "found": "{{count}} task candidate(s) extracted",
+    "found": "{{count}} {{count, plural(one: task candidate; other: task candidates)}} extracted",
     "noNewMessages": "No new messages to extract from",
     "noTasksFound": "No actionable tasks were found in the messages",
     "llmUnavailable": "AI extraction is not configured. Ask your admin to set OPENAI_API_KEY",
@@ -32,7 +32,7 @@
     "issues": {
       "title": "Key Issues",
       "add": "Add",
-      "showMore": "Show {{n}} more past issues",
+      "showMore": "Show {{n}} {{n, plural(one: more past issue; other: more past issues)}}",
       "collapse": "Collapse",
       "empty": "No issues yet",
       "newPlaceholder": "New issue (Enter to save)",
@@ -242,7 +242,7 @@
       "projectNotAllowed": "{{name}} joined this chat only. Only workspace owners and admins can add project members.",
       "projectLinkHint": "This is a project chat — inviting a member also adds them to the project.",
       "projectLinkHintMember": "This is a project chat. People who are not project members join this chat only (only owners and admins can add project members).",
-      "projectAddedRooms": "{{name}} was also added to the project and joined {{count}} chat(s) with auto-join on.",
+      "projectAddedRooms": "{{name}} was also added to the project and joined {{count}} {{count, plural(one: chat; other: chats)}} with auto-join on.",
       "projectAddedOnly": "{{name}} was also added to the project. They didn't join any other chat.",
       "projectLinkHint2": "This is a project chat, so inviting a member also adds them to the project. They join other chats only where auto-join is on."
     },
@@ -253,12 +253,12 @@
       "hintOff": "Only people invited here directly join. Adding a member to the project won't bring them into this chat.",
       "adminOnly": "Only workspace owners and admins can change this.",
       "offDone": "Auto-join is off. Current participants stay.",
-      "onDone": "Auto-join is on. {{count}} people joined.",
+      "onDone": "Auto-join is on. {{count}} {{count, plural(one: person; other: people)}} joined.",
       "onDoneNone": "Auto-join is on. All project members were already here.",
       "changed": "Project members changed in the meantime. Please check the new list.",
       "confirmTitle": "Turn on auto-join",
       "confirmBtn": "Turn on",
-      "confirmJoin": "{{count}} project members who aren't in this chat will join right away.\n{{names}}",
+      "confirmJoin": "{{count}} {{count, plural(one: project member who isn't; other: project members who aren't)}} in this chat will join right away.\n{{names}}",
       "confirmNone": "Nobody joins right now. Members added to the project later will join this chat.",
       "confirmCustomer": "This is a client chat — the client will see these people in the participant list."
     }
@@ -352,8 +352,8 @@
       "more": "More",
       "selectMulti": "Select multiple",
       "delete": "Delete",
-      "promoteToSale": "Send to consults",
-      "promotedToSale": "Sent to consults",
+      "promoteToSale": "Send to Consultations",
+      "promotedToSale": "Sent to Consultations",
       "forward": "Forward"
     },
     "pinned": {
@@ -524,7 +524,7 @@
     "loadFailed": "Load failed: {{msg}}",
     "projectCreated": "Project \"{{name}}\" created",
     "createFailed": "Create failed: {{msg}}",
-    "attachPartFailed": "{{count}} of {{total}} attachments could not be attached — please upload them again",
+    "attachPartFailed": "{{count}} of {{total}} {{total, plural(one: attachment; other: attachments)}} could not be attached — please upload them again",
     "loadFailedShort": "Failed to load project list",
     "projectCreateFailed": "Failed to create project",
     "chatCreated": "Chat \"{{title}}\" created",
@@ -706,7 +706,7 @@
     "internalChannelName": "{{name}} internal"
   },
   "preview": {
-    "attachments": "[{{count}} attachments]",
+    "attachments": "[{{count}} {{count, plural(one: attachment; other: attachments)}}]",
     "card": "[Card]"
   },
   "docPopout": {
@@ -737,7 +737,7 @@
     "loading": "Searching…",
     "error": "Search failed. Please try again shortly",
     "none": "No matching messages",
-    "count": "{{count}} results",
+    "count": "{{count}} {{count, plural(one: result; other: results)}}",
     "countMore": "Showing the latest {{count}} — narrow your search",
     "jumping": "Opening…"
   },
@@ -754,7 +754,7 @@
     "takeIt": "Assign to me",
     "joinHint": "The owner is added to this conversation",
     "reopenHint": "Reopens when the customer writes again",
-    "openTasks": "{{count}} open task(s) from this conversation · tasks stay open even after it's resolved",
+    "openTasks": "{{count}} {{count, plural(one: open task; other: open tasks)}} from this conversation · tasks stay open even after it's resolved",
     "stateAria": "Inquiry status",
     "assigneeAria": "Owner",
     "failed": "Couldn't save"
@@ -770,7 +770,7 @@
     "title": "Forward to which chat?",
     "search": "Search chats or customers",
     "send": "Forward to “{{room}}”",
-    "count": "{{n}} message(s)",
+    "count": "{{n}} {{n, plural(one: message; other: messages)}}",
     "partial": "Only {{m}} of {{n}} will be forwarded (cards and deleted messages are skipped)",
     "clientRoom": "Customers can see this chat",
     "done": "Forwarded",

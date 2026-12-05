@@ -172,7 +172,7 @@ const ContactPage: React.FC = () => {
             ? t('contactPage.call.sub', '30분 화상 미팅으로 지금 일하는 방식을 듣고, PlanQ 에서 어떻게 나누고 쓰면 좋을지 맞춰 안내해 드려요.')
             : isQuote
             ? t('contactPage.quoteSub', '')
-            : t('contactPage.sub', '도입 문의·기술 지원·제휴 어떤 주제든 환영합니다. 24시간 안에 답변드립니다.')}</Sub>
+            : t('contactPage.sub', '도입 문의·기술 지원·제휴 어떤 주제든 환영합니다. 확인하는 대로 답변드립니다.')}</Sub>
         </Container>
       </SubHero>
 

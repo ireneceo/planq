@@ -134,7 +134,7 @@
     "rev_approved": "I approved",
     "on_hold": "On hold",
     "external_review": "External review",
-    "completedRecent": "Done · last {{n}} days"
+    "completedRecent": "Done · last {{n}} {{n, plural(one: day; other: days)}}"
   },
   "scope": {
     "mine": "My tasks",
@@ -178,7 +178,7 @@
     "planCapOver": "Planned {{plan}}h / capacity {{cap}}h · {{rem}}h left · {{over}}h over",
     "planCap2": "Planned {{plan}}h / capacity {{cap}}h",
     "planCapOver2": "Planned {{plan}}h / capacity {{cap}}h · {{over}}h over",
-    "taskReqCount": "{{n}} tasks, {{r}} requests"
+    "taskReqCount": "{{n}} {{n, plural(one: task; other: tasks)}}, {{r}} {{r, plural(one: request; other: requests)}}"
   },
   "col": {
     "project": "Project",
@@ -266,6 +266,8 @@
     "presetYearly": "Annually on {{month}}/{{day}}",
     "presetMonthlyPlain": "Monthly",
     "presetYearlyPlain": "Yearly",
+    "presetWeeklyPlain": "Weekly",
+    "presetBiweeklyPlain": "Every other week",
     "presetCustom": "Custom...",
     "instance": "Auto-generated instance from a recurring task",
     "endLabel": "Ends",
@@ -302,10 +304,10 @@
     "presetBiweeklyShort": "Every other week",
     "presetMonthlyShort": "Monthly",
     "presetYearlyShort": "Yearly",
-    "everyNDays": "Every {{count}} days",
-    "everyNWeeks": "Every {{count}} weeks",
-    "everyNMonths": "Every {{count}} months",
-    "everyNYears": "Every {{count}} years",
+    "everyNDays": "Every {{count}} {{count, plural(one: day; other: days)}}",
+    "everyNWeeks": "Every {{count}} {{count, plural(one: week; other: weeks)}}",
+    "everyNMonths": "Every {{count}} {{count, plural(one: month; other: months)}}",
+    "everyNYears": "Every {{count}} {{count, plural(one: year; other: years)}}",
     "weekdays": "Every weekday",
     "quarterly": "Every quarter",
     "monthlyLastWeekday": "Last weekday of the month",
@@ -362,7 +364,7 @@
     "freshLoad": "New {{h}}h",
     "suggest": "Measured {{pct}}% (last {{weeks}}w)",
     "suggestApply": "Apply",
-    "suggestHint": "Based on {{focus}}h of focus tracked over the last {{weeks}} weeks. Accurate when you track most work with focus.",
+    "suggestHint": "Based on {{focus}}h of focus tracked over the last {{weeks}} {{weeks, plural(one: week; other: weeks)}}. Accurate when you track most work with focus.",
     "available": "Available this week",
     "doneWork": "Progress (est. hours)",
     "doneThisWeek": "{{h}}h added this week",
@@ -372,7 +374,7 @@
     "remainingEst": "Estimate left",
     "workDays": "Workdays this week",
     "workDaysValue": "{{n}} d",
-    "workDaysFormula": "{{base}} workdays − {{holiday}} holiday − {{leave}} leave",
+    "workDaysFormula": "{{base}} {{base, plural(one: workday; other: workdays)}} − {{holiday}} {{holiday, plural(one: holiday; other: holidays)}} − {{leave}} leave",
     "manualHoliday": "Manual day off +{{n}}",
     "manualHolidayClear": "Clear manual day off",
     "requestLeave": "Request leave",
@@ -566,7 +568,7 @@
       "inProgressDot": "In progress",
       "timeHint": "Actual hours are auto-accumulated when you start/finish (enter a different value to confirm)",
       "timeHintToggle": "About actual hours",
-      "reviewReminder": "Progress reached 100% — click \"Submit for review\" to ask {{count}} reviewer(s) to start the completion flow",
+      "reviewReminder": "Progress reached 100% — click \"Submit for review\" to ask {{count}} {{count, plural(one: reviewer; other: reviewers)}} to start the completion flow",
       "createdOn": "Created",
       "requestedOn": "Requested",
       "tags": "Tags",
@@ -582,7 +584,7 @@
       "toggleRecur": "Repeats",
       "toggleClose": "Hide",
       "toggleDue": "Due {{date}}",
-      "toggleReviewers": "{{count}} reviewer(s)",
+      "toggleReviewers": "{{count}} {{count, plural(one: reviewer; other: reviewers)}}",
       "boardRequestedOn": "Board request"
     },
     "description": "Description",
@@ -1000,7 +1002,7 @@
       "execSummary": "Executive summary",
       "execPh": "Summarize org-wide judgment, results, and risks for this period (auto-saved)",
       "execEmpty": "No executive summary yet.",
-      "membersN": "{{n}} members"
+      "membersN": "{{n}} {{n, plural(one: member; other: members)}}"
     },
     "unit": {
       "loadError": "Failed to load the report",
@@ -1018,8 +1020,8 @@
       "auto": "Auto",
       "confirm": "Confirm",
       "reopen": "Reopen",
-      "confirmPartial": "Only {{n}} of {{total}} days are recorded so far. Confirming now freezes it that way.",
-      "confirmAnyway": "Confirm with {{n}} day(s)",
+      "confirmPartial": "Only {{n}} of {{total}} days {{n, plural(one: is; other: are)}} recorded so far. Confirming now freezes it that way.",
+      "confirmAnyway": "Confirm with {{n}} {{n, plural(one: day; other: days)}}",
       "narrative": "Owner comment",
       "narrativePh": "Summarize key results, issues, and next plans for this period (auto-saved)",
       "noNarrative": "No comment yet",
@@ -1147,15 +1149,15 @@
     "title": "Add tasks from template",
     "loading": "Loading templates...",
     "empty": "No templates available.",
-    "itemCount": "{{n}} items",
-    "duration": "{{n}} days",
+    "itemCount": "{{n}} {{n, plural(one: item; other: items)}}",
+    "duration": "{{n}} {{n, plural(one: day; other: days)}}",
     "systemBadge": "Preset",
     "startDate": "Start date",
     "startHint": "All task dates are calculated from this date.",
     "assignees": "Assignee mapping (optional)",
     "assigneesHint": "Leave empty to auto-match from workspace member roles.",
     "roleAutoMatch": "Auto match",
-    "preview": "Preview ({{n}} tasks)",
+    "preview": "Preview ({{n}} {{n, plural(one: task; other: tasks)}})",
     "applyN": "Add {{n}}",
     "applying": "Applying...",
     "edit": "Edit",
@@ -1168,7 +1170,7 @@
     "delete": "Delete",
     "confirmDelete": "Delete this template?",
     "searchPh": "Search templates (name, description, category)",
-    "searchResult": "{{n}} results",
+    "searchResult": "{{n}} {{n, plural(one: result; other: results)}}",
     "totalCount": "{{n}} total",
     "searchEmpty": "No matching templates.",
     "categoryPh": "Category (free input — e.g. Web Dev, Marketing, Education)",
@@ -1209,14 +1211,14 @@
     "endDate": "End date",
     "rangeHint": "Stretches or shrinks the whole schedule to this period. Task order and spacing ratios stay; same-day tasks stay same-day.",
     "startOnlyHint": "Keeps the saved spacing, starting from the start date.",
-    "spanInfo": "{{n}} days in total",
+    "spanInfo": "{{n}} {{n, plural(one: day; other: days)}} in total",
     "scheduleMissing": "This template has no schedule (saved by an older version). All tasks would land on the start date — add dates in [Edit] or save the project as a template again.",
     "rangeDisabled": "This template has no schedule, so fitting to a period is unavailable.",
     "endBeforeStart": "The end date is before the start date.",
     "noDate": "No date",
     "hasBody": "Body",
     "milestone": "Key",
-    "actionsChip": "{{n}} deliverable actions",
+    "actionsChip": "{{n}} deliverable {{n, plural(one: action; other: actions)}}",
     "sampleStart": "Sample start date",
     "sampleStartHint": "Pick dates as if this is day one. On save they become \"days from day one\" and follow the start date you pick when applying.",
     "itemDue": "Due",
@@ -1248,7 +1250,7 @@
       "partial": "Added {{added}}. {{failed}} could not be added — fix them and add again.",
       "rowFailed": "This task could not be added — check the assignee and dates",
       "addedSoFar": "{{n}} already added",
-      "addWithReviewers": "Add {{n}} · notify {{m}} reviewers"
+      "addWithReviewers": "Add {{n}} · notify {{m}} {{m, plural(one: reviewer; other: reviewers)}}"
     },
     "title": "Add tasks with AI",
     "contextProject": "Project context is auto-injected.",
@@ -1286,7 +1288,7 @@
       "organized": "Cue organized it like this",
       "close": "Close",
       "hintEnter": "Press Enter to send to Cue · Shift+Enter for a new line",
-      "shortfall": "Only {{got}} of the {{expected}} items you listed were organized — send the missing ones again",
+      "shortfall": "Only {{got}} of the {{expected}} items you listed {{got, plural(one: was; other: were)}} organized — send the missing ones again",
       "examples": [
         "Finish the main draft by tomorrow",
         "Write a competitor comparison table this week",
@@ -1296,7 +1298,7 @@
     },
     "recommend": {
       "title": "Almost the same as your saved '{{name}}' template",
-      "meta": "{{n}} tasks",
+      "meta": "{{n}} {{n, plural(one: task; other: tasks)}}",
       "use": "Use this template",
       "dismiss": "Dismiss"
     },
@@ -1310,12 +1312,12 @@
     "assigneeUnmatchedProject": "Could not find \"{{name}}\" among members — pick an assignee. If you confirm as-is, it goes to the project default assignee.",
     "completedAdd": "Add as completed",
     "completedHint": "Recorded as already finished under today's date — repeat is not applied",
-    "completedSkipped": "{{n}} of them are assigned to someone else, so they were added without being marked complete",
+    "completedSkipped": "{{n}} of them {{n, plural(one: is; other: are)}} assigned to someone else, so {{n, plural(one: it was; other: they were)}} added without being marked complete",
     "close": "Close",
     "assigneeUnknown": "Unknown assignee",
     "recurRuleClear": "Clear repeat rule",
     "workstreamChip": "Group {{name}}",
-    "instructionShow": "Show guide ({{n}} chars)",
+    "instructionShow": "Show guide ({{n}} {{n, plural(one: char; other: chars)}})",
     "instructionHide": "Hide guide",
     "instructionTruncated": "The guide was too long and got trimmed",
     "modeLabel": "What should I build",
@@ -1336,16 +1338,16 @@
       "nameLabel": "Area name",
       "existing": "Reuses existing area",
       "new": "New",
-      "taskCount": "{{n}} tasks",
-      "droppedHint": "{{n}} tasks will be created without an area (nothing is deleted)"
+      "taskCount": "{{n}} {{n, plural(one: task; other: tasks)}}",
+      "droppedHint": "{{n}} {{n, plural(one: task; other: tasks)}} will be created without an area (nothing is deleted)"
     },
     "load": {
       "title": "Recurring load by weekday",
       "sub": "Based on {{n}} proposed",
       "subWithExisting": "{{n}} proposed + {{m}} already running",
-      "monthly": "{{n}} monthly/quarterly/yearly items are counted separately",
-      "unparsed": "{{n}} items were not counted — their recurrence rule could not be read",
-      "tooHeavy": "The busiest weekday has {{n}} items. Above {{cap}} a day it will not last — move some to a weekly cadence or drop them.",
+      "monthly": "{{n}} monthly/quarterly/yearly {{n, plural(one: item is; other: items are)}} counted separately",
+      "unparsed": "{{n}} {{n, plural(one: item was; other: items were)}} not counted — the recurrence rule could not be read",
+      "tooHeavy": "The busiest weekday has {{n}} {{n, plural(one: item; other: items)}}. Above {{cap}} a day it will not last — move some to a weekly cadence or drop them.",
       "none": "No task has a recurrence rule",
       "day": {
         "mon": "Mon",
@@ -1361,15 +1363,15 @@
     "shortfall": {
       "areas_too_few": "Only {{n}} areas were proposed — the structure is shallow. Split them yourself if needed.",
       "no_pipeline": "No links were created between the routines (daily → weekly → monthly)",
-      "no_recurrence": "{{n}} tasks have no recurrence rule",
-      "instruction_short": "{{n}} guides are under {{min}} characters — fill them in yourself if needed",
-      "no_area_assignment": "{{n}} areas were proposed but no task was assigned to any of them — they will be created without an area"
+      "no_recurrence": "{{n}} {{n, plural(one: task has; other: tasks have)}} no recurrence rule",
+      "instruction_short": "{{n}} {{n, plural(one: guide is; other: guides are)}} under {{min}} {{min, plural(one: character; other: characters)}} — fill them in yourself if needed",
+      "no_area_assignment": "{{n}} {{n, plural(one: area was; other: areas were)}} proposed but no task was assigned to any of them — they will be created without an area"
     },
     "workstreamNone": "No group",
     "workstreamCreate": "Create '{{name}}' as a new group",
     "baseHint": "Changing the start date recalculates every schedule automatically.",
     "startDate": "Start date",
-    "truncatedPartial": "The result was long, so only the first {{count}} tasks were made. Ask again for the rest.",
+    "truncatedPartial": "The result was long, so only the first {{count}} {{count, plural(one: task was; other: tasks were)}} made. Ask again for the rest.",
     "truncatedOneoff": "The result was too long and got cut off. Split the tasks into a few smaller requests.",
     "tooManyItems": "You can add up to {{max}} at once. You listed {{got}} — please add them in smaller batches.",
     "assigneeDefaultMe": "Me (default)",
@@ -1377,20 +1379,20 @@
     "hasBody": "Has body",
     "milestone": "Key",
     "noDate": "No date",
-    "refineRejected": "{{n}} change(s) from the AI did not fit and were not applied.",
+    "refineRejected": "{{n}} {{n, plural(one: change; other: changes)}} from the AI did not fit and {{n, plural(one: was; other: were)}} not applied.",
     "completedChip": "Add as done",
     "detailShow": "More settings",
     "detailHide": "Hide settings",
     "plan": {
-      "summaryTasks": "{{n}} tasks",
-      "summaryPhases": "{{n}} phases",
+      "summaryTasks": "{{n}} {{n, plural(one: task; other: tasks)}}",
+      "summaryPhases": "{{n}} {{n, plural(one: phase; other: phases)}}",
       "summaryHours": "{{n}}h total",
-      "makeGroups": "Create {{n}} phases as task groups",
+      "makeGroups": "Create {{n}} {{n, plural(one: phase as a task group; other: phases as task groups)}}",
       "selectPhase": "Select all in {{name}}",
       "noPhase": "No phase",
       "newGroup": "New group",
       "phaseCount": "{{n}}",
-      "shortfall": "Only {{got}} tasks were planned (recommended {{expected}}+) — tell [Regenerate] which phases are missing."
+      "shortfall": "Only {{got}} {{got, plural(one: task was; other: tasks were)}} planned (recommended {{expected}}+) — tell [Regenerate] which phases are missing."
     }
   },
   "bar": {
@@ -1438,7 +1440,7 @@
   "weekHold": {
     "chip": "On hold {{n}}",
     "emptyTitle": "No active tasks this week",
-    "emptyDesc": "{{n}} on-hold task(s) are in the All tab",
+    "emptyDesc": "{{n}} on-hold {{n, plural(one: task is; other: tasks are)}} in the All tab",
     "emptyCta": "View on-hold tasks"
   },
   "popout": {
@@ -1505,7 +1507,7 @@
     "hideDoneFilter": "Hide completed ({{count}})",
     "openBtn": "My tasks today",
     "openBtnHint": "Open my today/this-week tasks in a separate window — pin it inside to keep it on top",
-    "countSummary": "{{n}} tasks, {{r}} requests",
+    "countSummary": "{{n}} {{n, plural(one: task; other: tasks)}}, {{r}} {{r, plural(one: request; other: requests)}}",
     "sortLabel": "Sort",
     "sortRecent": "Newest first",
     "sortDue": "Due date",
@@ -1519,7 +1521,7 @@
     "reorderFailed": "Couldn’t save the order — it’s back to how it was. Please drag again.",
     "urgent": {
       "title": "Urgent requests",
-      "head": "{{n}} urgent request(s) — please acknowledge",
+      "head": "{{n}} urgent {{n, plural(one: request; other: requests)}} — please acknowledge",
       "from": "Requested by {{name}}",
       "due": "Due {{date}}",
       "ack": "Acknowledge",
@@ -1531,7 +1533,7 @@
       "head": "{{n}} to check",
       "expand": "Show all items to check",
       "collapse": "Collapse items to check",
-      "inUrgent": "{{n}} urgent request(s) are in the band above",
+      "inUrgent": "{{n}} urgent {{n, plural(one: request is; other: requests are)}} in the band above",
       "more": "+{{n}} more",
       "openMain": "Open in To check"
     },
@@ -1555,14 +1557,14 @@
     "renameFailed": "Could not rename the tag",
     "deleteFailed": "Could not delete the tag",
     "deleting": "Deleting…",
-    "usageCount": "{{count}} tasks",
-    "deleteConfirm": "Delete “{{name}}” and remove it from {{count}} tasks?",
+    "usageCount": "{{count}} {{count, plural(one: task; other: tasks)}}",
+    "deleteConfirm": "Delete “{{name}}” and remove it from {{count}} {{count, plural(one: task; other: tasks)}}?",
     "createNamed": "Create tag '{{name}}'",
     "quickTitle": "Add tags",
     "quickPh": "Search or create a tag",
     "quickEmpty": "No tags yet. Type a name to create one.",
     "saveFailed": "Could not save tags",
-    "maxPerTask": "Up to {{count}} tags per task",
+    "maxPerTask": "Up to {{count}} {{count, plural(one: tag; other: tags)}} per task",
     "manageHint": "Rename or delete tags",
     "manage": "Manage tags",
     "reorderFailed": "Couldn't change the order"
@@ -1621,7 +1623,7 @@
   },
   "attach": {
     "failed": "Couldn't upload the attachments. Please attach them again from the comments.",
-    "partialFail": "The revision request was sent, but {{n}} attachment(s) didn't upload. Please attach them again from the comments."
+    "partialFail": "The revision request was sent, but {{n}} {{n, plural(one: attachment; other: attachments)}} didn't upload. Please attach {{n, plural(one: it; other: them)}} again from the comments."
   },
   "importance": {
     "label": "Importance",
@@ -1665,10 +1667,10 @@
     "saving": "Saving...",
     "title": "Save as template",
     "hint2": "Saves this project's tasks and workstreams as a template — with descriptions, bodies, importance, key tasks, categories, tags, deliverable actions and links. Dates become \"days from day one\" (a period) and follow the start date (or period) you pick when applying.",
-    "summary": "{{n}} tasks · {{g}} work groups",
-    "undated": "{{n}} undated task(s) will be saved without dates",
+    "summary": "{{n}} {{n, plural(one: task; other: tasks)}} · {{g}} work {{g, plural(one: group; other: groups)}}",
+    "undated": "{{n}} undated {{n, plural(one: task; other: tasks)}} will be saved without dates",
     "hideDone": "Hide completed (leave out {{n}} completed/canceled)",
-    "privateSkipped": "{{n}} \"only me\" task(s) are not included"
+    "privateSkipped": "{{n}} \"only me\" {{n, plural(one: task is; other: tasks are)}} not included"
   },
   "weekdayShort": {
     "0": "Sun",
@@ -1788,8 +1790,8 @@
     "manageHint": "Only outputs you added can be renamed or deleted",
     "manageEmpty": "No custom outputs yet",
     "newPh": "New output name",
-    "usageCount": "{{count}} tasks",
-    "deleteConfirm": "Remove “{{name}}” from {{count}} tasks and delete it?",
+    "usageCount": "{{count}} {{count, plural(one: task; other: tasks)}}",
+    "deleteConfirm": "Remove “{{name}}” from {{count}} {{count, plural(one: task; other: tasks)}} and delete it?",
     "createFailed": "Couldn't add the output",
     "saveFailed": "Couldn't save outputs",
     "renameFailed": "Couldn't rename",

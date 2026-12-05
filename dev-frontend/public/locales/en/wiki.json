@@ -7,7 +7,7 @@
     "overviewTitle": "Where would you like to start?",
     "overviewDesc": "Pick a category to learn how to use PlanQ.",
     "allCategories": "All",
-    "articleCount": "{{count}} articles",
+    "articleCount": "{{count}} {{count, plural(one: article; other: articles)}}",
     "empty": "No help articles to show.",
     "searchEmpty": "No results for ‘{{q}}’.",
     "loading": "Loading…",

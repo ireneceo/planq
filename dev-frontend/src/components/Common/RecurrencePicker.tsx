@@ -103,8 +103,8 @@ const RecurrencePicker: React.FC<Props> = ({ value, onChange, anchorDate, disabl
   const presetOptions: { value: RecurPreset; label: string }[] = [
     { value: 'daily', label: t('recur.presetDaily', '매일') },
     { value: 'weekdays', label: t('recur.weekdays', '평일 매일') },
-    { value: 'weekly', label: t('recur.presetWeekly', { day: '', defaultValue: '매주' }) as string },
-    { value: 'biweekly', label: t('recur.presetBiweekly', { day: '', defaultValue: '격주' }) as string },
+    { value: 'weekly', label: t('recur.presetWeeklyPlain', '매주') },
+    { value: 'biweekly', label: t('recur.presetBiweeklyPlain', '격주') },
     { value: 'monthly', label: t('recur.presetMonthlyPlain', '매월') },
     { value: 'monthlyNthWeekday', label: t('recur.presetMonthlyNth', '매월 n번째 요일') },
     { value: 'monthlyLastWeekday', label: t('recur.monthlyLastWeekday', '매월 마지막 평일') },

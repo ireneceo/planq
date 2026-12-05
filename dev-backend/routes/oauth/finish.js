@@ -36,17 +36,18 @@ function failLogin(req, res, reason, { native, provider = 'google' } = {}) {
   }
   res.clearCookie('oauth_native', { path: '/api/auth' });
   const label = PROVIDER_LABEL[provider] || provider;
+  // 복귀 화면은 기기 언어로 뜬다(utils/nativeReturn pickLang) — 문구는 ko/en 한 쌍.
   const MSG = {
-    access_denied: `${label} 로그인이 취소됐습니다.`,
-    user_cancelled_authorize: `${label} 로그인이 취소됐습니다.`,
-    invalid_state: '로그인 시간이 초과됐습니다. 앱에서 다시 시도해 주세요.',
-    email_not_verified: `이메일이 확인되지 않은 ${label} 계정입니다.`,
-    email_missing: `${label} 계정의 이메일을 받지 못했습니다. 앱에서 다시 시도해 주세요.`,
-    account_suspended: '사용할 수 없는 계정입니다. 관리자에게 문의해 주세요.',
+    access_denied: { ko: `${label} 로그인이 취소됐습니다.`, en: `${label} sign-in was canceled.` },
+    user_cancelled_authorize: { ko: `${label} 로그인이 취소됐습니다.`, en: `${label} sign-in was canceled.` },
+    invalid_state: { ko: '로그인 시간이 초과됐습니다. 앱에서 다시 시도해 주세요.', en: 'Sign-in timed out. Please try again in the app.' },
+    email_not_verified: { ko: `이메일이 확인되지 않은 ${label} 계정입니다.`, en: `This ${label} account's email isn't verified.` },
+    email_missing: { ko: `${label} 계정의 이메일을 받지 못했습니다. 앱에서 다시 시도해 주세요.`, en: `We didn't receive an email address from your ${label} account. Please try again in the app.` },
+    account_suspended: { ko: '사용할 수 없는 계정입니다. 관리자에게 문의해 주세요.', en: 'This account can\'t be used. Please contact an administrator.' },
   };
   return sendNativeReturn(res, { error: code }, {
-    title: '로그인을 마치지 못했습니다',
-    message: MSG[code] || `${label} 로그인을 마치지 못했습니다. 앱에서 다시 시도해 주세요.`,
+    title: { ko: '로그인을 마치지 못했습니다', en: "Couldn't finish signing in" },
+    message: MSG[code] || { ko: `${label} 로그인을 마치지 못했습니다. 앱에서 다시 시도해 주세요.`, en: `Couldn't finish ${label} sign-in. Please try again in the app.` },
     userAgent: req.get('user-agent'),
   });
 }
@@ -114,9 +115,9 @@ async function finishOauthLogin(req, res, { provider, profile, native, pairId, l
       if (native) {
         res.clearCookie('oauth_native', { path: '/api/auth' });
         return sendNativeReturn(res, { confirm: confirmToken }, {
-          title: '계정 연결 확인이 필요합니다',
+          title: { ko: '계정 연결 확인이 필요합니다', en: 'Please confirm the account link' },
           altUrl: `/oauth/connect-confirm?token=${encodeURIComponent(confirmToken)}`,
-          altLabel: '연결 확인하기',
+          altLabel: { ko: '연결 확인하기', en: 'Confirm link' },
           userAgent: req.get('user-agent'),
         });
       }
@@ -196,7 +197,7 @@ async function finishOauthLogin(req, res, { provider, profile, native, pairId, l
     // ★ 앱에 입력할 6자리 — **이 브라우저 화면에서만** 생겨난다(공격자가 가져갈 수 없다).
     const pairCode = await oauthPairing.attach(pairId, user.id);
     return sendNativeReturn(res, { code, new: isNewUser ? '1' : '0' }, {
-      title: '로그인이 끝났습니다',
+      title: { ko: '로그인이 끝났습니다', en: 'You’re signed in' },
       // web-return 은 공급자와 무관하다(일회용 code 만 본다) — 구글 경로를 그대로 쓴다.
       webUrl: `${origin}/api/auth/google/web-return?code=${encodeURIComponent(code)}`,
       userAgent: req.get('user-agent'),

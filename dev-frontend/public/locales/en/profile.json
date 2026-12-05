@@ -197,7 +197,7 @@
       "body": "Your name is attached to your own speech in Q Note meetings of workspaces you belong to. It is not used in other workspaces or outside PlanQ.",
       "bodyClient": "Your name is shown next to your own speech in consultation meeting notes. It is only used in meetings you are connected to as a client, and nowhere else."
     },
-    "retention": "Deleted automatically after {{months}} months without use (we will notify you 30 days before).",
+    "retention": "Deleted automatically after {{months}} {{months, plural(one: month; other: months)}} without use (we will notify you 30 days before).",
     "consent": {
       "label": "I agree to store my voice signature and show my name in meetings",
       "show": "Read full text",
@@ -326,7 +326,7 @@
   },
   "accountDeletion": {
     "title": "Delete account",
-    "desc": "When you delete your account, your personal data is permanently anonymized after {{days}} days. You can recover it by signing in again during the grace period.",
+    "desc": "When you delete your account, your personal data is permanently anonymized after {{days}} {{days, plural(one: day; other: days)}}. You can recover it by signing in again during the grace period.",
     "exportHint": "We recommend exporting your data before deleting.",
     "exportLink": "Export data →",
     "blockTransferTitle": "Wind down your workspaces first",
@@ -337,7 +337,7 @@
     "soloWarn": "These empty workspaces will be deleted along with your account:",
     "deleteButton": "Delete account",
     "confirmTitle": "Delete your account?",
-    "confirmWarn": "This becomes irreversible after {{days}} days. Your personal data, private vault, and meeting notes are permanently deleted. Messages and task history in workspaces remain as “Deleted user”.",
+    "confirmWarn": "This becomes irreversible after {{days}} {{days, plural(one: day; other: days)}}. Your personal data, private vault, and meeting notes are permanently deleted. Messages and task history in workspaces remain as “Deleted user”.",
     "typeEmail": "Type your email ({{email}}) to confirm",
     "password": "Password",
     "cancel": "Cancel",

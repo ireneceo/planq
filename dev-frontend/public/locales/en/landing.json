@@ -53,7 +53,7 @@
         "tool": "Docs · Notes"
       }
     ],
-    "arrow1": "4 tools, 4 context switches, 4× wasted time.",
+    "arrow1": "4 tools, 4 context switches — and the wasted time keeps adding up.",
     "arrow2": "That's when work turns into a chore."
   },
   "value": {
@@ -118,7 +118,7 @@
       },
       "sale": {
         "name": "Q sales",
-        "desc": "From first inquiry to signed deal. Collect conversations from mail, chat and meeting notes onto each client, and move them through inquiry → consulting → proposal → negotiation → won."
+        "desc": "From first inquiry to signed deal. Collect consultations from mail, chat and meeting notes onto each client, and move them through inquiry → consultation → proposal → negotiation → won."
       }
     }
   },
@@ -274,10 +274,10 @@
         "name": "Q task — Task execution",
         "lead": "Request, progress, review and completion in one flow. Everyone sees it from their own role — assignee, reviewer, requester or watcher — with time tracked along the way.",
         "bullets": [
-          "7 statuses (not_started → waiting → in_progress → reviewing → revision_requested → completed)",
+          "7 statuses (not_started → waiting → in_progress → reviewing → revision_requested → done_feedback → completed)",
           "Perspective-aware labels (assignee/reviewer/requester/observer) — same task reads differently per role",
           "Hours tracking (estimated · actual · progress%) + capacity dashboard + burndown chart",
-          "This week / All mine / Requests — three tabs separating incoming and outgoing",
+          "Today / This week / All my tasks / Requested / CC / My work report — six tabs, with incoming and outgoing requests kept apart",
           "Confirmation workflow (all/any policy) + AI deliverable-based task naming"
         ],
         "shotAlt": "Q task screen — this week's tasks with available hours and progress chart"
@@ -366,12 +366,12 @@
         ]
       },
       "sale": {
-        "name": "Q sales — Sales & Consulting",
+        "name": "Q sales — Sales & Consultations",
         "lead": "Sales isn't a separate system — it's built around the client. Consultation records accumulate on the client and flow straight into projects, tasks and billing.",
         "bullets": [
           "Track inquiry-stage prospects separately from active clients — no account required",
-          "Send any mail, chat message or Q note meeting into the record in one click",
-          "Six sales stages (inquiry, consulting, proposal, negotiation, won, lost) with automatic stage history",
+          "Send any mail, chat message or Q note meeting into the record with one click on [Send to Consultations]",
+          "Six sales stages (inquiry, consultation, proposal, negotiation, won, lost) with automatic stage history",
           "See chat, mail, tasks, invoices, notes and events on one client timeline"
         ]
       }
@@ -387,25 +387,25 @@
         "bullets": [
           "Task extraction (messages → Q task) + answer generation (Q note)",
           "Learns meeting summaries, your terminology and transcription corrections over time",
-          "Action limits per plan (Free 0 / Basic 100 / Pro 500)",
+          "Monthly action limits per plan (Free 20 / Starter 50 / Basic 1,500 / Pro 7,500)",
           "Global help drawer (⌘?) + cue:ask event receiver"
         ]
       },
       "insights": {
         "label": "ANALYTICS",
         "name": "Insights — Profitability dashboard",
-        "lead": "7 tabs — revenue · cost · profit · time · customers · forecast. AI insight box (observe → diagnose → prescribe).",
+        "lead": "8 tabs — Overview / Tasks & Time / Weekly trends / Project Profitability / Team Productivity / Finance / Client acquisition / Reports. AI insight box (observe → diagnose → prescribe).",
         "bullets": [
-          "Revenue / Cost / Profit / Time / Customers / Projects / Forecast — 7 tabs",
+          "Overview / Tasks & Time / Weekly trends / Project Profitability / Team Productivity / Finance / Client acquisition / Reports — 8 tabs",
           "Tasks & Time tab — Estimated vs AI vs Actual three-way comparison ★",
-          "AI insight box — three layers (Observe → Diagnose → Prescribe)",
+          "AI insight box (Observe → Diagnose → Prescribe)",
           "Per-project progress + workspace-wide capacity chart"
         ]
       },
       "notifications": {
         "label": "NOTIFICATIONS",
         "name": "4-channel notification matrix",
-        "lead": "7 events × 3 channels = 21 toggles. Inbox · in-app · device · email — 4 channels with inbox unified.",
+        "lead": "19 notification types × 4 channels = 76 toggles. Inbox · in-app · device · email — 4 channels with inbox unified.",
         "bullets": [
           "Inbox (permanent) · in-app toasts · device push · email — 4 channels",
           "Turn each notification type and channel (app, email, push) on or off",
@@ -574,23 +574,23 @@
       "items": [
         {
           "category": "Guide video",
-          "title": "Q talk in 5 minutes",
+          "title": "Getting started with Q talk",
           "desc": "For first-time users — workspace setup and inviting your first customer."
         },
         {
           "category": "How-to",
-          "title": "7 message patterns for AI task extraction",
+          "title": "Message patterns for AI task extraction",
           "desc": "Real examples of message patterns where AI extraction works best."
         },
         {
           "category": "Automation insights",
           "title": "Scattered KakaoTalk + Notion vs. PlanQ — the time difference, measured",
-          "desc": "From 27 minutes to 8 per customer interaction. Actual measurement data."
+          "desc": "How long one customer interaction takes, compared tool by tool."
         },
         {
           "category": "Brand video",
-          "title": "PlanQ in 30 seconds — Work, just work",
-          "desc": "30-second brand video. See how the workflow simplifies at a glance."
+          "title": "PlanQ brand film — Work, just work",
+          "desc": "A short brand video. See how the workflow simplifies at a glance."
         },
         {
           "category": "Customer case",
@@ -876,7 +876,7 @@
   "contactPage": {
     "eyebrow": "CONTACT",
     "title": "Get in touch",
-    "sub": "Sales, support, partnerships — anything goes. We reply within 24 hours.",
+    "sub": "Sales, support, partnerships — anything goes. We'll get back to you as soon as we can.",
     "side": {
       "title": "Direct",
       "support": "Tech support",
@@ -1256,7 +1256,7 @@
     "mailTitle": "Get the result by email (optional)",
     "email": "Email",
     "company": "Company (optional)",
-    "consent": "I agree to share my email and company to receive one result email and to be contacted about it. (No marketing emails.)",
+    "consent": "I agree to share my email and company to receive one result email and to be contacted for a consultation. (No marketing emails.)",
     "send": "Send to email",
     "sent": "Sent — please check your inbox.",
     "sendFailed": "Couldn’t send. Please try again shortly.",
@@ -1519,7 +1519,7 @@
       },
       "guestLink": {
         "title": "Clients join with a single link — no sign-up",
-        "body": "Chat, signing, invoice payment and booking all work from a link. No need to ask clients to install anything."
+        "body": "Chat, signing, invoice payment and consultation booking all work from a link. No need to ask clients to install anything."
       },
       "booking": {
         "title": "Clients pick a consultation slot themselves",

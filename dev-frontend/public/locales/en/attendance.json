@@ -98,10 +98,10 @@
     "grantHint": "To correct, enter a negative number — or click a member in «Leave overview» below to edit or delete their grants.",
     "balance": {
       "remaining": "Paid leave left",
-      "days": "{{count}} day(s)",
+      "days": "{{count}} {{count, plural(one: day; other: days)}}",
       "detail": "Granted {{granted}} · Used {{used}} · Pending {{pending}}",
-      "thisRequest": "This request counts as {{days}} workday(s) (days off and holidays excluded)",
-      "short": "{{days}} day(s) short. Choose an unpaid leave type, or ask an admin to grant more.",
+      "thisRequest": "This request counts as {{days}} {{days, plural(one: workday; other: workdays)}} (days off and holidays excluded)",
+      "short": "{{days}} {{days, plural(one: day; other: days)}} short. Choose an unpaid leave type, or ask an admin to grant more.",
       "none": "No {{cat}} granted this year. An admin can grant it in Settings > Attendance.",
       "remainingOf": "{{cat}} left"
     },
@@ -124,7 +124,7 @@
       "unpaid": "Unpaid · doesn't reduce your balance"
     },
     "byType": {
-      "remaining": "{{n}} day(s) left",
+      "remaining": "{{n}} {{n, plural(one: day; other: days)}} left",
       "detail": "Granted {{g}} · Used {{u}} · Pending {{p}}",
       "unpaidUsed": "Unpaid · used {{u}} · pending {{p}}"
     },

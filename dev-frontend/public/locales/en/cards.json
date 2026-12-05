@@ -173,10 +173,10 @@
     "delete": "Delete brand",
     "deleteTitle": "Delete this brand?",
     "deleteMsg": "This brand will be deleted.",
-    "deleteMsgCards": "It will be removed from {{count}} business card(s).",
+    "deleteMsgCards": "It will be removed from {{count}} business {{count, plural(one: card; other: cards)}}.",
     "drawerAria": "Edit brand",
-    "linkCount": "{{count}} links",
-    "cardCount": "{{count}} cards",
+    "linkCount": "{{count}} {{count, plural(one: link; other: links)}}",
+    "cardCount": "{{count}} {{count, plural(one: card; other: cards)}}",
     "name": "Brand name",
     "nameEn": "Name (English)",
     "tagline": "Short description",
@@ -220,7 +220,7 @@
       "image_unreadable": "We can't read this image. Please use PNG, JPG or WebP.",
       "logo_too_large": "The logo is too large (4MB max).",
       "too_many_brands": "You can't add more brands (limit reached).",
-      "too_many_brands_card": "A card can have up to {{max}} brands.",
+      "too_many_brands_card": "A card can have up to {{max}} {{max, plural(one: brand; other: brands)}}.",
       "last_brand": "You can't delete the workspace's last brand (it is the workspace name).",
       "generic": "Couldn't save."
     }

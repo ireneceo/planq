@@ -47,7 +47,7 @@
     "size": "Size",
     "download": "Download ZIP",
     "downloadBackup": "Download Backup ZIP",
-    "confidentialNote": "{{n}} confidential item(s) included. Exported with admin permission and recorded in the audit log.",
+    "confidentialNote": "{{n}} {{n, plural(one: confidential item; other: confidential items)}} included. Exported with admin permission and recorded in the audit log.",
     "errEmpty": "Nothing to export.",
     "errGeneric": "Something went wrong during download. Please try again shortly.",
     "trTitle": "Transfer to another workspace",
@@ -56,7 +56,7 @@
     "trAction": "Copy",
     "trConfirmTitle": "Copy to workspace",
     "trConfirmMsg": "Copy your personal data to the selected workspace. The original stays intact. Continue?",
-    "trDone": "Copied to {{name}}. {{f}} file(s), {{d}} document(s).",
+    "trDone": "Copied to {{name}}. {{f}} {{f, plural(one: file; other: files)}}, {{d}} {{d, plural(one: document; other: documents)}}.",
     "trErr": "Something went wrong during transfer. Please try again shortly.",
     "trDesc2": "Move your personal (private) data to another workspace you belong to. Choose copy (keep originals) or move (clean up original files only). Transferred documents arrive as drafts in the target workspace. Processed in the background.",
     "trModeLabel": "Transfer mode",
@@ -89,7 +89,7 @@
     "wsMaking": "Creating backup…",
     "wsRunning": "A backup is being created. We'll notify you when it's ready.",
     "jobWsBackup": "Workspace backup",
-    "confidentialSkipped": "{{n}} confidential item(s) will be left out — only the owner or admins can export them.",
+    "confidentialSkipped": "{{n}} {{n, plural(one: confidential item; other: confidential items)}} will be left out — only the owner or admins can export them.",
     "confidentialOnly": "Nothing to export. Confidential items can only be exported by the owner or admins."
   },
   "workManagement": {
@@ -252,8 +252,8 @@
     "option_all": "Allow all members",
     "option_all_badge": "Recommended",
     "option_pm": "PM or owner only",
-    "preview_all": "{{total}} members can do this",
-    "preview_pm": "{{pm}} PMs + owner can do this",
+    "preview_all": "{{total}} {{total, plural(one: member; other: members)}} can do this",
+    "preview_pm": "{{pm}} {{pm, plural(one: PM; other: PMs)}} + owner can do this",
     "loading": "Loading…",
     "saving": "Saving…",
     "saved": "Saved",
@@ -265,7 +265,7 @@
       "preview_on": "Members appear with their display names. Client names are always shown."
     },
     "owner_only_toggle": "Only owners can change this.",
-    "entryMoved": "The customer desk (page link, intro, services, bookings) has moved to «Public page».",
+    "entryMoved": "The customer desk (page link, intro, services, consultation bookings) has moved to «Public page».",
     "entryMovedGo": "Open public page →"
   },
   "storage": {
@@ -346,8 +346,8 @@
       "preview": "PlanQ uses the folder you give as its storage folder. It does not create another folder inside it.",
       "openToVerify": "Open folder",
       "change": "Change folder",
-      "okChanged": "Folder changed. {{n}} existing item(s) moved with it.",
-      "okPartial": "Folder changed. {{n}} item(s) moved; the rest stayed in the old folder.",
+      "okChanged": "Folder changed. {{n}} {{n, plural(one: existing item; other: existing items)}} moved with it.",
+      "okPartial": "Folder changed. {{n}} {{n, plural(one: item; other: items)}} moved; the rest stayed in the old folder.",
       "errSame": "Files already go to that folder."
     },
     "finderShare": {
@@ -566,13 +566,13 @@
       "privateNow": "{{n}} “Only me” tasks will be visible only to the successor (not to the owner).",
       "privateLater": "{{n}} “Only me” tasks can be handed over from {{date}}, when the updated Terms take effect. They stay as they are for now.",
       "createdOnly": "{{n}} “Only me” tasks this person only created already have an assignee, so they stay as they are.",
-      "extras": "Also {{mail}} assigned mail threads and {{booking}} booking requests — please move them yourself.",
+      "extras": "Also {{mail}} {{mail, plural(one: assigned mail thread; other: assigned mail threads)}} and {{booking}} {{booking, plural(one: consultation booking; other: consultation bookings)}} — please move them yourself.",
       "notMoved": "Documents, files and memos are not handed over (authorship stays as recorded).",
       "pick": "Successor",
       "errRecipient": "Please choose the successor again.",
       "errFailed": "Could not hand over. Please try again shortly.",
-      "done": "Handed over {{tasks}} tasks · {{projects}} projects · {{clients}} clients.",
-      "skipConfirm": "If you remove without handing over, {{n}} assigned tasks stay without an owner. Remove anyway?",
+      "done": "Handed over {{tasks}} {{tasks, plural(one: task; other: tasks)}} · {{projects}} {{projects, plural(one: project; other: projects)}} · {{clients}} {{clients, plural(one: client; other: clients)}}.",
+      "skipConfirm": "If you remove without handing over, {{n}} {{n, plural(one: assigned task stays; other: assigned tasks stay)}} without an owner. Remove anyway?",
       "skipRemove": "Remove without handover",
       "submitRemove": "Hand over and remove",
       "submit": "Hand over",
@@ -590,7 +590,7 @@
       "orgPlaceholder": "Department / team (optional)",
       "tooMany": "You can invite up to 20 people at once.",
       "nothingToSend": "There is no address to send to.",
-      "overQuota": "Only {{remaining}} seats are left but you are inviting {{n}}. Add seats in your plan or invite fewer people.",
+      "overQuota": "Only {{remaining}} {{remaining, plural(one: seat is; other: seats are)}} left but you are inviting {{n}}. Add seats in your plan or invite fewer people.",
       "errOrg": "Please choose the department/team again.",
       "rowAlreadyMember": "already a member",
       "rowAlreadyInvited": "already invited",
@@ -599,7 +599,7 @@
       "rowInvited": "sent",
       "rowOk": "can be sent",
       "confirmTitle": "Send the invitations?",
-      "confirmLead": "Invitations will be emailed to these {{n}} people.",
+      "confirmLead": "Invitations will be emailed to {{n}} {{n, plural(one: person; other: people)}}.",
       "confirmSkipped": "Not sent: {{list}}",
       "confirmSeats": "Seats left after sending: {{n}}",
       "confirmSend": "Send",
@@ -828,7 +828,7 @@
     "loading": "Loading...",
     "label": "Default billing owner",
     "noneOption": "(none)",
-    "hint": "Select from {{count}} candidate(s). Auto-filled on new invoice creation."
+    "hint": "Select from {{count}} {{count, plural(one: candidate; other: candidates)}}. Auto-filled on new invoice creation."
   },
   "common": {
     "saved": "Saved",
@@ -934,7 +934,7 @@
     "none": "No customer desk address yet.",
     "create": "Create desk address",
     "ownerOnly": "Only the owner can create this",
-    "visitors": "{{count}} visitor(s) verified their email",
+    "visitors": "{{count}} {{count, plural(one: visitor; other: visitors)}} verified their email",
     "noVisitors": "No visitor has verified their email yet.",
     "introLabel": "Introduction",
     "introPh": "Describe what your company does in two or three lines.",
@@ -953,14 +953,14 @@
     "qrHint": "Print it on business cards or flyers. Long-press or right-click the image to save it.",
     "booking": {
       "title": "Accept consultation bookings",
-      "desc": "Adds a «Book» tab to your customer desk. Only customers who verified their email can pick a time, and requests appear in the host's Inbox.",
+      "desc": "Adds a «Book a consultation» tab to your customer desk. Only customers who verified their email can pick a time, and requests appear in the host's Inbox.",
       "member": "Host",
       "memberOwner": "Owner",
       "memberHint": "If the customer already has an assigned member, that person hosts first.",
       "duration": "Length",
       "minN": "{{count}} min",
       "lead": "Minimum notice",
-      "leadN": "{{count}} hours ahead",
+      "leadN": "{{count}} {{count, plural(one: hour; other: hours)}} ahead",
       "max": "Daily limit",
       "maxN": "{{count}} per day",
       "hours": "Bookable hours",
@@ -981,7 +981,7 @@
     "blockTitle": "Block this visitor?",
     "blockOk": "Block",
     "blockBody": "Their personal link closes right away, and verifying the email again won't let them back in. The conversation history stays.",
-    "sigPrefix": "Inquiries & bookings",
+    "sigPrefix": "Inquiries & consultation bookings",
     "copySignature": "Copy email signature line"
   },
   "holidays": {
@@ -1034,13 +1034,13 @@
     "delete": "Delete"
   },
   "salesIntake": {
-    "title": "Sales intake",
+    "title": "Consultation intake",
     "ownerOnly": "Only the workspace owner can change this.",
     "mail": {
-      "label": "Email into Sales inquiries",
+      "label": "Email into Q sales consultations",
       "manualShort": "Manual",
       "autoShort": "Auto",
-      "manual": "Manual — only what you send with [Send to Sales] from mail or chat.",
+      "manual": "Manual — only what you send with [Send to Consultations] from mail or chat.",
       "auto": "Auto — also emails from people you replied to or personal addresses.",
       "hint": "In manual mode, emails matching the auto rule are tagged \"Possible lead\" in Q mail. Chat and guest inquiries come in regardless."
     },
@@ -1049,7 +1049,7 @@
       "hint": "Checked from top to bottom for person-sent mail in Q mail that isn't linked to a client yet. In manual mode only “sent by you” and “always a consultation” count; mail that meets the other automatic criteria is shown as an “inquiry candidate”.",
       "vsMail": "The consultation list answers a different question from the mail folders — mail folders ask “is it my turn now?”, consultations ask “is this a sales relationship?”. That's why a mail you replied to leaves the mail folder but stays in consultations.",
       "promoted": {
-        "title": "Sent to consultations by a person",
+        "title": "Sent with [Send to Consultations] by a person",
         "desc": "Anything moved here from mail or chat comes in without being checked against the other criteria."
       },
       "domain_always": {
@@ -1074,11 +1074,11 @@
       },
       "no_relationship": {
         "title": "Not without evidence of a relationship",
-        "desc": "Mail that meets none of the above. Bring in a missed inquiry with right-click → Send to consultations in Q mail. Keywords are not used — they leaked twice."
+        "desc": "Mail that meets none of the above. Bring in a missed inquiry with right-click → [Send to Consultations] in Q mail. Keywords are not used — they leaked twice."
       },
       "domain_never": {
         "title": "Never a consultation — addresses/domains you added",
-        "desc": "These addresses or domains never come in, even if we replied or the address looks personal. Anything you send to consultations yourself still comes in."
+        "desc": "These addresses or domains never come in, even if we replied or the address looks personal. Anything you send with [Send to Consultations] yourself still comes in."
       },
       "placeholder": "name@company.com or company.com",
       "add": "Add",
@@ -1121,7 +1121,7 @@
     "okFolded": "Done — the limit is raised now. {{addon}} was added to your amount due, which is now {{total}}.",
     "okNextBill": "Done — free during your trial; {{addon}} is included from your first payment.",
     "okSeparate": "Done — a separate {{amount}} invoice was issued alongside the one awaiting confirmation. See “Add-on invoice” above for payment details.",
-    "okProrated": "Done — a {{amount}} invoice for the remaining {{days}} days was issued. See “Add-on invoice” above for payment details. {{addon}} is included from your next bill.",
+    "okProrated": "Done — a {{amount}} invoice for the remaining {{days}} {{days, plural(one: day; other: days)}} was issued. See “Add-on invoice” above for payment details. {{addon}} is included from your next bill.",
     "names": {
       "member": "Extra member (1 seat)",
       "clients_10": "Extra client slots (10)",
@@ -1136,7 +1136,7 @@
       "nextBill": "Add {{name}} × {{qty}}. Nothing is charged now (it is free during a trial); {{addon}}/month is billed from your next payment.",
       "folded": "Add {{name}} × {{qty}}. {{addon}} is added to the amount due, making it {{total}}.",
       "separate": "Add {{name}} × {{qty}}. A separate {{amount}} invoice is issued now (your other payment is awaiting confirmation), and {{addon}}/month is billed from the next payment. If you cancel only the add-on, the amount paid is not refunded.",
-      "prorated": "Add {{name}} × {{qty}}. A {{amount}} invoice for the remaining {{days}} days of this period is issued now, and {{addon}}/month is billed from the next payment. If you cancel only the add-on, the amount paid is not refunded.",
+      "prorated": "Add {{name}} × {{qty}}. A {{amount}} invoice for the remaining {{days}} {{days, plural(one: day; other: days)}} of this period is issued now, and {{addon}}/month is billed from the next payment. If you cancel only the add-on, the amount paid is not refunded.",
       "okCharge": "Add and get a {{amount}} invoice",
       "ok": "Add"
     }
@@ -1223,17 +1223,17 @@
   },
   "wsDeletion": {
     "title": "Delete workspace",
-    "desc": "Deleting this workspace locks out every member and client right away. For {{days}} days you can restore it from «Workspaces pending deletion» on your profile; after that, files and external connections (mail, Drive, AI apps) are removed.",
+    "desc": "Deleting this workspace locks out every member and client right away. For {{days}} {{days, plural(one: day; other: days)}} you can restore it from «Workspaces pending deletion» on your profile; after that, files and external connections (mail, Drive, AI apps) are removed.",
     "oauthTitle": "This account can't delete the workspace yet",
     "oauthBody": "This account signs in with Google or Apple only, so we can't confirm a password. Email code confirmation is coming — contact us if you need it deleted now.",
     "deleteButton": "Delete workspace",
     "confirmTitle": "Delete workspace",
-    "confirmWarn": "You are deleting «{{name}}». Members and clients lose access immediately; no email or push is sent. You can restore it within {{days}} days.",
+    "confirmWarn": "You are deleting «{{name}}». Members and clients lose access immediately; no email or push is sent. You can restore it within {{days}} {{days, plural(one: day; other: days)}}.",
     "lossTitle": "Also closed",
-    "lossMembers": "{{count}} members",
-    "lossClients": "{{count}} clients",
-    "lossUnpaid": "{{count}} invoices with money still due ({{amount}})",
-    "lossSubscription": "{{days}} days left in your plan",
+    "lossMembers": "{{count}} {{count, plural(one: member; other: members)}}",
+    "lossClients": "{{count}} {{count, plural(one: client; other: clients)}}",
+    "lossUnpaid": "{{count}} {{count, plural(one: invoice; other: invoices)}} with money still due ({{amount}})",
+    "lossSubscription": "{{days}} {{days, plural(one: day; other: days)}} left in your plan",
     "kept": "Invoices, payments, tax invoices and records are kept for legal retention.",
     "refundNote": "The remaining plan period is not refunded automatically. Contact us if you need a refund.",
     "typeName": "To confirm, type the workspace name «{{name}}» exactly",
@@ -1265,7 +1265,7 @@
   "joinRequests": {
     "title": "Join requests",
     "desc": "People who found this workspace by company email or join code. Requests disappear after 14 days without approval.",
-    "seats": "· {{n}} seats left",
+    "seats": "· {{n}} {{n, plural(one: seat; other: seats)}} left",
     "noSeat": "No seats left, so you can't approve right now · add seats in Settings › Plan.",
     "loadFailed": "Couldn't load join requests.",
     "empty": "No join requests.",
@@ -1315,7 +1315,7 @@
     "addService": "Add service",
     "editService": "Edit service",
     "extrasTitle": "Extra details",
-    "extrasDesc": "Add up to {{count}} more lines — founding year, Instagram, certifications. Values that are web addresses (https://…) become links.",
+    "extrasDesc": "Add up to {{count}} {{count, plural(one: more line; other: more lines)}} — founding year, Instagram, certifications. Values that are web addresses (https://…) become links.",
     "extraLabelPh": "Label (e.g. Founded)",
     "extraValuePh": "Value (e.g. 2019)",
     "extraLabel": "Label",

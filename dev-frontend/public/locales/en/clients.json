@@ -127,7 +127,7 @@
   "deleteModal": {
     "title": "Confirm client deletion",
     "body": "will be removed from this workspace permanently.",
-    "impactWarn": "Disconnects from <1>{{count}} linked project(s)</1>:",
+    "impactWarn": "Disconnects from <1>{{count}} linked {{count, plural(one: project; other: projects)}}</1>:",
     "noImpact": "No other project links — disappears from this workspace after deletion.",
     "caveat": "The user account itself (login) is preserved. You can re-invite anytime.",
     "cancel": "Cancel",
@@ -401,7 +401,7 @@
     "same": "Same",
     "fill": "Fill",
     "replace": "Replace",
-    "apply": "Apply {{n}} fields",
+    "apply": "Apply {{n}} {{n, plural(one: field; other: fields)}}",
     "applyFailed": "Couldn't save (client edit permission required). Please try again.",
     "fileFailed": "Values were saved, but the certificate file couldn't be kept.",
     "fileNote": "When applied, the certificate is kept as this client's file (members only).",

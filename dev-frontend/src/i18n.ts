@@ -64,6 +64,22 @@ i18n
     },
   });
 
+// ★ 2026-12-05 — 영어 «1 days»·«1 people» (Irene «1일 때 단수로»). 숫자 변수 이름이 count 가 아닌 문구가
+//   수백 곳이라 호출부를 다 바꾸지 않고 번역 문구 안에서 고른다:
+//   "{{n}} {{n, plural(one: day; other: days)}}" → 1 이면 one, 아니면 other. 숫자·«1,234» 문자열 둘 다.
+//   한국어 문구는 이 형식을 쓰지 않는다(단위가 수에 따라 안 바뀜).
+const registerPluralFormatter = () => {
+  const f = i18n.services?.formatter;
+  if (!f) return;
+  f.add('plural', (value: unknown, _lng: string | undefined, options: Record<string, unknown>) => {
+    const num = typeof value === 'number' ? value : Number(String(value ?? '').replace(/,/g, '').trim());
+    const pick = num === 1 || num === -1 ? options.one : options.other;
+    return typeof pick === 'string' ? pick : String(pick ?? '');
+  });
+};
+registerPluralFormatter();
+i18n.on('initialized', registerPluralFormatter);
+
 // 공개 첫 화면이면 나머지 네임스페이스를 첫 글자가 나온 뒤 받는다(로그인 뒤 앱 화면이 기다리지 않게).
 if (isPublicFirstPath) {
   const loadRest = () => { i18n.loadNamespaces(ALL_NS).catch(() => { /* 화면이 쓸 때 다시 받는다 */ }); };

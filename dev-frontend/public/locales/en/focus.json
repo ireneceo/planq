@@ -22,9 +22,9 @@
     "stop": "Stop",
     "view": "Open task",
     "startedAt": "from {{time}}",
-    "elapsedAria": "Elapsed {{seconds}} seconds",
+    "elapsedAria": "Elapsed {{seconds}} {{seconds, plural(one: second; other: seconds)}}",
     "idleDetectedTitle": "Stepped away?",
-    "idleDetectedDesc": "No activity for {{min}} minutes",
+    "idleDetectedDesc": "No activity for {{min}} {{min, plural(one: minute; other: minutes)}}",
     "idleDiscard": "Discard idle time",
     "idleKeep": "Keep running",
     "taskFor": "Task {{time}}"

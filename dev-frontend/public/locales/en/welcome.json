@@ -17,7 +17,7 @@
     "roleAdmin": "Admin",
     "roleClient": "Client",
     "by": "Invited by {{name}}",
-    "daysLeft": "{{n}} days left",
+    "daysLeft": "{{n}} {{n, plural(one: day; other: days)}} left",
     "enter": "Join",
     "expired": "Expired",
     "quota": "No seats left right now. Let the owner of {{workspace}} know.",

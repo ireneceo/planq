@@ -194,7 +194,7 @@
     },
     "installments": {
       "title": "Installment schedule",
-      "subtitle": "{{count}} installments",
+      "subtitle": "{{count}} {{count, plural(one: installment; other: installments)}}",
       "no": "#",
       "label": "Round",
       "milestone": "Milestone",
@@ -680,8 +680,8 @@
       "useLast": "Reuse last invoice items",
       "useTime": "Add recorded time",
       "timeItemDesc": "Work hours",
-      "coverage": "Time is recorded on {{with}} of {{total}} tasks — the total may be understated",
-      "itemCount": "{{count}} items"
+      "coverage": "Time is recorded on {{with}} of {{total}} {{total, plural(one: task; other: tasks)}} — the total may be understated",
+      "itemCount": "{{count}} {{count, plural(one: item; other: items)}}"
     },
     "source": {
       "title": "Source document (optional)",
@@ -715,7 +715,7 @@
       "intro": "Give a client and materials, and AI fills in items, amounts and a title in the invoice form. Nothing is saved or sent — review and issue it yourself.",
       "hint": "Client (rough is fine)",
       "hintPh": "e.g. Brand Partners, Acme Inc., business no. or email",
-      "client": "Existing or inquiry client",
+      "client": "Existing or consultation client",
       "clientPh": "Choose a client",
       "clientHelp": "If you choose a client and give no other materials, the client's consultation notes are used (when you can view Q sale). If no client matches, nothing is created — the form uses «External (direct)».",
       "text": "Paste (quote, email, notes)",
@@ -751,10 +751,10 @@
         "removed": "«{{title}}» is a contract with billing terms, but its invoice was deleted, so it will not be created again automatically — use «Create invoice» on the document's billing terms card. It is not filled here."
       },
       "warn": {
-        "total_lines_dropped": "Removed {{count}} subtotal/VAT/total lines from the items.",
+        "total_lines_dropped": "Removed {{count}} subtotal/VAT/total {{count, plural(one: line; other: lines)}} from the items.",
         "price_missing": "Some items have no amount — enter the unit price yourself.",
         "vat_mixed": "Items differ in VAT basis — the tax basis was left as is, please check.",
-        "post_has_invoices": "{{count}} invoice(s) already exist from «{{title}}».",
+        "post_has_invoices": "{{count}} {{count, plural(one: invoice already exists; other: invoices already exist)}} from «{{title}}».",
         "client_differs": "The materials seem to name «{{name}}» — your chosen client was kept.",
         "material_truncated": "Materials were long; only the beginning was read.",
         "tax_exempt": "The materials say tax-exempt / no tax. The tax rate was not changed.",
@@ -774,7 +774,7 @@
         "other_material": "Other materials were given, so consultation notes were not used for items (so past amounts are not added)."
       },
       "err": {
-        "tooMany": "You can link up to {{max}} documents and {{max}} files.",
+        "tooMany": "You can link up to {{max}} {{max, plural(one: document; other: documents)}} and {{max}} {{max, plural(one: file; other: files)}}.",
         "no_readable_material": "Nothing readable — paste some text or add other materials.",
         "usage_limit": "This month's Cue usage limit has been reached.",
         "ai_unavailable": "AI is not responding right now. Please try again shortly.",
@@ -789,7 +789,7 @@
       "field": {
         "client": "client",
         "title": "title",
-        "items": "{{count}} item line(s)",
+        "items": "{{count}} item {{count, plural(one: line; other: lines)}}",
         "tax": "tax basis",
         "notes": "notes"
       },
@@ -862,7 +862,7 @@
       "recipientTitle": "Receipts you will receive",
       "recipientDesc": "Issuing status of tax invoices and cash receipts for invoices you paid. You can check here once issued."
     },
-    "overdueBanner": "{{count}} receipt(s) have passed their issuance deadline. Issue them first to avoid penalties.",
+    "overdueBanner": "{{count}} {{count, plural(one: receipt has passed its; other: receipts have passed their)}} issuance deadline. Issue them first to avoid penalties.",
     "kind": {
       "tax": "Tax invoice",
       "cash": "Cash receipt"
@@ -1331,7 +1331,7 @@
       "labelPh": "VAT · GST · Sales tax",
       "labelHint": "Shown next to amounts on invoices, PDFs and payment pages",
       "defaultMode": "Default amount basis",
-      "offWarn": "{{subs}} existing subscriptions and {{monthly}} project monthly fees keep billing at their current rate. New ones start at 0%.",
+      "offWarn": "{{subs}} existing {{subs, plural(one: subscription; other: subscriptions)}} and {{monthly}} project monthly {{monthly, plural(one: fee; other: fees)}} keep billing at their current rate. New ones start at 0%.",
       "snapshotNote": "Changing this doesn't affect rates on existing subscriptions, monthly fees or invoices",
       "ownerOnly": "Only owners and admins can change tax settings — they change billed amounts and the invoices customers receive."
     }
@@ -1363,7 +1363,7 @@
     "error": {
       "failed": "Couldn't update attachments",
       "load": "Couldn't load attachments.",
-      "tooMany": "Up to {{max}} attachments per invoice",
+      "tooMany": "Up to {{max}} {{max, plural(one: attachment; other: attachments)}} per invoice",
       "notFound": "Item not found or you don't have access",
       "canceled": "Attachments can't be changed on a canceled invoice",
       "uploadFailed": "Some files couldn't be uploaded"
@@ -1394,7 +1394,7 @@
     "changed": "The CC list changed in the meantime. Check the new CC and send again.",
     "err": {
       "invalid": "Some addresses can't receive email (example or test addresses)",
-      "tooMany": "Up to {{max}} CC addresses",
+      "tooMany": "Up to {{max}} CC {{max, plural(one: address; other: addresses)}}",
       "forbidden": "You don't have permission to change CC (needs invoice and client write access)",
       "failed": "Couldn't save. Please try again",
       "format": "Not an email address: {{addr}}"

@@ -222,7 +222,7 @@
     "stripeGuide3": "Click \"Refund\" at the top right → full amount → \"Refund\".",
     "stripeGuide4": "If the payment shows \"Refunded\" or \"Pending\", check the box below and press \"Stripe refund done\". If it shows \"Failed\", do not press it.",
     "trialRefundAddons": "Add-ons for the same period are settled too — refunded with it: {{paid}} ({{amount}}) · canceled (unpaid): {{pending}}. Limits stay, as add-ons are free during the trial.",
-    "trialRefundCancelNotified": "I checked that no transfer arrived for the {{n}} add-on invoice(s) marked “I’ve paid” — cancel them too. (If it did arrive, confirm the deposit first; it will then be refunded too.)"
+    "trialRefundCancelNotified": "I checked that no transfer arrived for the {{n}} add-on {{n, plural(one: invoice; other: invoices)}} marked “I’ve paid” — cancel {{n, plural(one: it; other: them)}} too. (If it did arrive, confirm the deposit first; it will then be refunded too.)"
   },
   "subs": {
     "title": "Subscriptions",
@@ -268,7 +268,7 @@
     "payer": "Payer",
     "exempt": "Exempt",
     "pastRecord": "past record",
-    "exemptNotice": "{{n}} billing-exempt workspace(s) are excluded from the overdue / grace / downgraded counts. Change exemptions in Workspace management.",
+    "exemptNotice": "{{n}} billing-exempt {{n, plural(one: workspace is; other: workspaces are)}} excluded from the overdue / grace / downgraded counts. Change exemptions in Workspace management.",
     "trialEnd": "Trial ends",
     "joinedAt": "Joined",
     "noOwner": "No owner info",
@@ -367,7 +367,7 @@
     "count": "{{count}}"
   },
   "list": {
-    "member": "{{count}} members",
+    "member": "{{count}} {{count, plural(one: member; other: members)}}",
     "planBadge": {
       "free": "Free",
       "starter": "Starter",
@@ -406,7 +406,7 @@
       "count": "{{n}}",
       "countOf": "{{used}} / {{max}}",
       "bytes": "{{n}}",
-      "actions": "{{n}} calls",
+      "actions": "{{n}} {{n, plural(one: call; other: calls)}}",
       "minutes": "{{n}} min"
     },
     "infinite": "Unlimited",
@@ -535,7 +535,7 @@
     "spent": "Used since baseline",
     "perDay": "Daily average",
     "baseAt": "Baseline date",
-    "daysLeft": "{{d}} days left",
+    "daysLeft": "{{d}} {{d, plural(one: day; other: days)}} left",
     "exhausted": "Exhausted",
     "noBurn": "No usage",
     "notSet": "Not set",
@@ -608,7 +608,7 @@
     "topPages": "Top pages",
     "sources": "Sources",
     "devices": "Devices",
-    "lastDays": "Last {{count}} days",
+    "lastDays": "Last {{count}} {{count, plural(one: day; other: days)}}",
     "src": {
       "direct": "Direct / bookmark",
       "naver": "Naver",
@@ -840,7 +840,7 @@
     },
     "body": "Copy",
     "firstComment": "First comment (link)",
-    "chars": "{{n}} / {{max}} chars",
+    "chars": "{{n}} / {{max}} {{max, plural(one: char; other: chars)}}",
     "overLimit": "Over the channel limit — please shorten it",
     "approve": "Approve",
     "cancel": "Cancel",
@@ -899,9 +899,9 @@
     "never": "Never",
     "setup": "Setup",
     "trialLeft": "Trial left",
-    "days": "{{count}} days",
+    "days": "{{count}} {{count, plural(one: day; other: days)}}",
     "mail": "Mail {{count}}",
-    "members": "{{count}} members",
+    "members": "{{count}} {{count, plural(one: member; other: members)}}",
     "truncated": "Showing the first 50 only",
     "timeline": "Timeline",
     "setupKey": {
@@ -916,12 +916,12 @@
       "member": "Member"
     },
     "signal": {
-      "inactive": "No visits for {{days}} days",
-      "trial_ending": "{{days}} trial days left",
-      "solo": "Used alone for {{days}} days",
-      "mail_error": "{{count}} mail sync errors",
-      "stage_stalled": "Still on stage {{stage}} after {{days}} days",
-      "trial_ended": "Trial ended {{days}} days ago"
+      "inactive": "No visits for {{days}} {{days, plural(one: day; other: days)}}",
+      "trial_ending": "{{days}} trial {{days, plural(one: day; other: days)}} left",
+      "solo": "Used alone for {{days}} {{days, plural(one: day; other: days)}}",
+      "mail_error": "{{count}} mail sync {{count, plural(one: error; other: errors)}}",
+      "stage_stalled": "Still on stage {{stage}} after {{days}} {{days, plural(one: day; other: days)}}",
+      "trial_ended": "Trial ended {{days}} {{days, plural(one: day; other: days)}} ago"
     },
     "event": {
       "workspace_created": "Workspace created",
@@ -966,7 +966,7 @@
       "human_requested": "We've let the PlanQ team know. They'll reply here as soon as they can.",
       "cue_failed": "Cue couldn't find an answer this time. We've passed it to the PlanQ team."
     },
-    "recipients": "{{name}} help room · {{count}} people get an app notification",
+    "recipients": "{{name}} help room · {{count}} {{count, plural(one: person gets; other: people get)}} an app notification",
     "unfilled": "The draft still has an unfilled placeholder (double braces). Edit it before sending."
   },
   "followup": {
@@ -974,7 +974,7 @@
     "desc": "Workspaces that signed up recently or are on trial. Check their status, pick a suggested help item and message them directly in their help room. Nothing is sent automatically.",
     "searchPh": "Search workspace or email",
     "daysLabel": "Signed up within",
-    "days": "{{count}} days",
+    "days": "{{count}} {{count, plural(one: day; other: days)}}",
     "sortLabel": "Sort",
     "sortRecent": "Newest first",
     "sortHelp": "Needs help first",

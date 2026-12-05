@@ -100,7 +100,7 @@
     "errEmail": "Please check the email address.",
     "errName": "Please enter your name.",
     "errConsent": "Your consent is required.",
-    "errCode": "That code doesn't match. {{left}} attempts left",
+    "errCode": "That code doesn't match. {{left}} {{left, plural(one: attempt; other: attempts)}} left",
     "errLocked": "Too many attempts. Please try again in 30 minutes.",
     "errTooMany": "Too many requests. Please try again shortly.",
     "errFailed": "Something went wrong. Please try again shortly.",
@@ -143,7 +143,7 @@
     "lockedAria": "{{title}} — locked document",
     "hiddenCount_one": "{{count}} document is not shown because it cannot be shared.",
     "hiddenCount_other": "{{count}} documents are not shown because they cannot be shared.",
-    "hiddenCount": "{{count}} document(s) that cannot be shared are not listed."
+    "hiddenCount": "{{count}} {{count, plural(one: document that cannot be shared is; other: documents that cannot be shared are)}} not listed."
   },
   "files": {
     "failed": "Could not load the files.",
@@ -151,7 +151,7 @@
     "download": "Download",
     "hiddenCount_one": "{{count}} file is not shown because it cannot be shared.",
     "hiddenCount_other": "{{count}} files are not shown because they cannot be shared.",
-    "hiddenCount": "{{count}} file(s) that cannot be shared are not listed.",
+    "hiddenCount": "{{count}} {{count, plural(one: file that cannot be shared is; other: files that cannot be shared are)}} not listed.",
     "lockedTag": "Locked",
     "loginDownload": "Sign in to download",
     "view": "View"
@@ -208,7 +208,7 @@
     "projectsOpen": "You can view this workspace's projects in the app.",
     "projectsLocked": "Sign in with your invited customer account to view projects.",
     "tabsAria": "Customer desk tabs",
-    "tabBook": "Book",
+    "tabBook": "Consultation booking",
     "goBook": "Book a consultation",
     "intro": "About",
     "workHours": "Hours",
@@ -235,11 +235,11 @@
     "step1": "Topic",
     "step2": "Time",
     "step3": "Confirm",
-    "off": "Bookings are closed right now. Please leave a message instead.",
-    "purposeQ": "What would you like to discuss?",
+    "off": "Consultation bookings are closed right now. Please leave a message under Ask instead.",
+    "purposeQ": "What is the consultation about?",
     "purpose": {
-      "new_project": "New project",
-      "quote": "Quote",
+      "new_project": "New project consultation",
+      "quote": "Quote consultation",
       "ongoing": "Ongoing work",
       "other": "Other"
     },
@@ -262,14 +262,14 @@
       "slot_unavailable": "That time was just taken. Please pick another.",
       "too_many_open": "You already have several requests waiting. Please try again after they're reviewed.",
       "too_many_requests": "Please try again in a moment.",
-      "booking_disabled": "Bookings are closed right now.",
+      "booking_disabled": "Consultation bookings are closed right now.",
       "prospect_limit": "New requests can't be accepted right now. Please leave a message instead.",
       "verify_required": "Please verify your email first.",
       "invalid_state": "This was already handled. The list has been refreshed.",
       "past": "That time has already passed.",
       "error": "Something went wrong. Please try again shortly."
     },
-    "mineTitle": "Consultations",
+    "mineTitle": "Consultations & meetings",
     "status": {
       "requested": "Awaiting review",
       "proposed": "New time proposed",
@@ -289,7 +289,7 @@
   },
   "home": {
     "title": "Home",
-    "todo": "You have {{count}} item(s) to check",
+    "todo": "You have {{count}} {{count, plural(one: item; other: items)}} to check",
     "todoOpen": "Open To-do",
     "loadFail": "Couldn't load your home.",
     "tabsAria": "Home tabs",
@@ -349,7 +349,7 @@
     "err": {
       "invalid": "You can send photos (jpg, png, webp, gif, heic) and PDFs only.",
       "tooLarge": "That file is too large. Up to {{mb}}MB per file.",
-      "tooMany": "You can send up to {{n}} files at a time.",
+      "tooMany": "You can send up to {{n}} {{n, plural(one: file; other: files)}} at a time.",
       "cap": "This link has reached its file limit. Please let your contact know.",
       "rate": "Please try again in a moment.",
       "storage": "Files can’t be received right now. Please let your contact know."

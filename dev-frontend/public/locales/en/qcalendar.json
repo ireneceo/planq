@@ -29,7 +29,7 @@
     "reconnect": "Reconnect",
     "syncNow": "Fetch now",
     "checkOrphans": "Check leftover copies",
-    "delayHint": "Edits made in Google are applied automatically within {{minutes}} minute(s). Press \"Fetch now\" to check immediately.",
+    "delayHint": "Edits made in Google are applied automatically within {{minutes}} {{minutes, plural(one: minute; other: minutes)}}. Press \"Fetch now\" to check immediately.",
     "checkedJustNow": "checked just now",
     "checkedAgo_one": "checked {{count}} minute ago",
     "checkedAgo_other": "checked {{count}} minutes ago",
@@ -298,10 +298,10 @@
     "lead": {
       "requested": "A customer requested a consultation at this time.",
       "proposed": "You proposed a different time. It's confirmed once the customer accepts.",
-      "confirmed": "Confirmed. The customer was sent a calendar file.",
+      "confirmed": "This consultation is confirmed. The customer was sent a calendar file.",
       "declined": "You declined this request.",
       "canceled": "This consultation was canceled.",
-      "done": "This consultation is over. A record is added to the customer's page automatically."
+      "done": "This consultation is over. Consultation notes are added to the customer's page automatically."
     },
     "withMeet": "Create a Google Meet link when approving (needs your own Google Calendar)",
     "sendPropose": "Send proposal",
@@ -354,16 +354,16 @@
     "docKind": "Q docs document",
     "uploading": "Uploading…",
     "failed": "Couldn't attach the file",
-    "skipped": "{{count}} item(s) you can't view were not attached",
+    "skipped": "{{count}} {{count, plural(one: item; other: items)}} you can't view {{count, plural(one: was; other: were)}} not attached",
     "visibilityHint": "Files uploaded here are visible to project members if a project is linked, otherwise to workspace members",
-    "askNotify": "Attachments changed. Notify {{count}} attendee(s) ({{names}})?",
+    "askNotify": "Attachments changed. Notify {{count}} {{count, plural(one: attendee; other: attendees)}} ({{names}})?",
     "notify": "Notify",
     "notNow": "Don't notify",
     "notifying": "Notifying…",
-    "notified": "Notified {{count}} attendee(s)",
+    "notified": "Notified {{count}} {{count, plural(one: attendee; other: attendees)}}",
     "notifyFailed": "Couldn't notify attendees",
     "remove": "Remove attachment",
-    "notifyOnCreate": "Also notify {{count}} attendee(s) about the attachments",
+    "notifyOnCreate": "Also notify {{count}} {{count, plural(one: attendee; other: attendees)}} about the attachments",
     "addToggle": "Attach files"
   },
   "taskLink": {
@@ -377,14 +377,14 @@
     "deleted": "Deleted task"
   },
   "notify": {
-    "onCreate": "Notify {{count}} attendee(s)",
+    "onCreate": "Notify {{count}} {{count, plural(one: attendee; other: attendees)}}",
     "messagePh": "Add a short message (optional)",
     "andMore": "and {{n}} more",
     "cancel": "Cancel",
     "saveOnly": "Save without notifying",
     "saveAndSend": "Save and notify",
     "changeTitle": "Notify attendees about the change?",
-    "changeLead": "We'll tell {{count}} attendee(s) about the new time or place.\n{{names}}"
+    "changeLead": "We'll tell {{count}} {{count, plural(one: attendee; other: attendees)}} about the new time or place.\n{{names}}"
   },
   "chipTimeHour": "{{hour}}:00",
   "event": {
@@ -411,7 +411,7 @@
     "googleListFailed": "Couldn't load your Google calendar list. Please try again shortly.",
     "googleNeedList": "Only the calendar PlanQ adds events to is shown right now. To also see your other calendars (secondary, shared, holidays), allow \"See your calendar list\" in Google once more.",
     "sourceGoogle": "Google · {{name}}",
-    "googleAccounts": "{{count}} accounts",
+    "googleAccounts": "{{count}} {{count, plural(one: account; other: accounts)}}",
     "googleGroup": "Google calendars"
   },
   "categories": {
@@ -428,10 +428,10 @@
     "on": "On",
     "off": "Off",
     "system": "Default",
-    "usage": "{{count}} events",
+    "usage": "{{count}} {{count, plural(one: event; other: events)}}",
     "empty": "No categories",
     "otherLocked": "“Other” can't be turned off — events from deleted categories move there",
-    "deleteConfirm": "Delete “{{name}}”? {{count}} events in this category will move to “Other”. This can't be undone.",
+    "deleteConfirm": "Delete “{{name}}”? {{count}} {{count, plural(one: event; other: events)}} in this category will move to “Other”. This can't be undone.",
     "deleteConfirmEmpty": "Delete “{{name}}”? This can't be undone.",
     "err": {
       "generic": "Couldn't save. Please try again.",

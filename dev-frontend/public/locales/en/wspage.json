@@ -84,7 +84,7 @@
     "noResult": "No companies match “{{q}}” yet.",
     "empty": "No companies listed yet.",
     "otherCats": "Browse other industries →",
-    "resultCount": "{{n}} companies",
+    "resultCount": "{{n}} {{n, plural(one: company; other: companies)}}",
     "moreServices": "+{{n}} more",
     "view": "View page",
     "loadMore": "Load more",

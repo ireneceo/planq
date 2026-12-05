@@ -114,7 +114,7 @@
       "activeProjects": "Active projects",
       "newClients": "New clients",
       "firstResponse": "First response time",
-      "firstResponseSamples": "Median across {{n}} client messages",
+      "firstResponseSamples": "Median across {{n}} client {{n, plural(one: message; other: messages)}}",
       "firstResponseEmpty": "No client messages in this period"
     },
     "chart": {
@@ -145,7 +145,7 @@
       "internalHours": "Internal hours",
       "internalCost": "Internal cost"
     },
-    "internalNote": "{{n}} internal project(s) · {{h}}h excluded from profitability — see the \"Internal\" tab",
+    "internalNote": "{{n}} internal {{n, plural(one: project; other: projects)}} · {{h}}h excluded from profitability — see the \"Internal\" tab",
     "internal": {
       "tableTitle": "Investment by internal project",
       "empty": "No internal projects — mark a project as \"Internal\" in project settings"
@@ -189,7 +189,7 @@
       "projects": "Projects"
     },
     "partial": "partial",
-    "partialHint": "{{h}}h from {{n}} member(s) without a rate is excluded from labor cost — real cost is higher."
+    "partialHint": "{{h}}h from {{n}} {{n, plural(one: member; other: members)}} without a rate is excluded from labor cost — real cost is higher."
   },
   "team": {
     "kpi": {
@@ -353,7 +353,7 @@
     },
     "step": {
       "visitors": "Verified visitors",
-      "requested": "Requests",
+      "requested": "Consultation requests",
       "confirmed": "Confirmed",
       "registered": "Became clients"
     }
@@ -372,7 +372,7 @@
     "kpi": {
       "accuracy": "Estimate accuracy",
       "completion": "Completion rate",
-      "title": "Average of the last {{n}} weeks",
+      "title": "Average of the last {{n}} {{n, plural(one: week; other: weeks)}}",
       "utilization": "Capacity use",
       "weeks": "Weeks recorded"
     }

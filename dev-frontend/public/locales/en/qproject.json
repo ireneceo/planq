@@ -209,7 +209,7 @@
       "unpaid": "Outstanding",
       "unitDocs": "doc(s)",
       "noDoc": "No documents",
-      "invoicesCount": "{{n}} invoice(s)",
+      "invoicesCount": "{{n}} {{n, plural(one: invoice; other: invoices)}}",
       "overdue": "{{n}} overdue",
       "taxPending": "{{n}} tax pending",
       "normal": "OK"
@@ -545,7 +545,7 @@
       "loadingPdfFirst": "Loading the first page…",
       "pdfOpenFull": "Open full PDF · {{size}}",
       "pdfFirstPageAlt": "{{name}} — first page",
-      "zipCount": "{{n}} items in archive",
+      "zipCount": "{{n}} {{n, plural(one: item; other: items)}} in archive",
       "zipTooBig": "Archive is too large to list here. Download it to check.",
       "zipUnreadable": "Could not read the archive listing. Download it to check.",
       "imageBlocked": "This format is not opened inside the app for safety. Download it to view.",
@@ -563,7 +563,7 @@
     },
     "wsUpload": {
       "title": "Which project should these go to?",
-      "desc": "Pick a project for {{n}} file(s)",
+      "desc": "Pick a project for {{n}} {{n, plural(one: file; other: files)}}",
       "noProject": "No projects yet",
       "confirm": "Upload"
     },
@@ -571,7 +571,7 @@
       "title": "Delete this file?",
       "desc": "This cannot be undone",
       "descTrash": "Deleted files move to the trash. You can restore them within the period set by your plan.",
-      "descTrashWithDays": "Deleted files move to the trash. You can restore them within {{days}} days."
+      "descTrashWithDays": "Deleted files move to the trash. You can restore them within {{days}} {{days, plural(one: day; other: days)}}."
     },
     "bulk": {
       "enter": "Select",
@@ -599,14 +599,14 @@
       "cancel": "Cancel"
     },
     "bulkDelete": {
-      "title": "Delete {{n}} files?",
+      "title": "Delete {{n}} {{n, plural(one: file; other: files)}}?",
       "more": "and {{n}} more"
     },
     "move": {
       "title": "Move to folder",
       "current": "Current",
       "here": "This file is already here",
-      "failed": "Couldn't move {{count}} file(s) there — the folder belongs to another project or the file can't be moved."
+      "failed": "Couldn't move {{count}} {{count, plural(one: file; other: files)}} there — the folder belongs to another project or the file can't be moved."
     },
     "folder": {
       "all": "All",
@@ -634,13 +634,13 @@
       "collapse": "Collapse",
       "newChildAction": "Add subfolder",
       "nameLabel": "Folder name",
-      "deleteCount": "This folder and its subfolders hold {{n}} file(s).",
+      "deleteCount": "This folder and its subfolders hold {{n}} {{n, plural(one: file; other: files)}}.",
       "deleteChoiceMove": "Delete folder only moves the files up one level, where they stay.",
       "deleteChoiceTrash": "“Delete files too” sends the files to the trash. You can restore them within the period set by your plan.",
       "deleteOnlyFolder": "Delete folder only",
       "deleteWithFilesAction": "Delete files too",
-      "deleteBlocked": "{{n}} file(s) in this folder can’t be deleted by you. You can move the files to the parent folder and delete only the folder.",
-      "deleteChoiceTrashWithDays": "“Delete files too” sends the files to the trash. You can restore them within {{days}} days.",
+      "deleteBlocked": "{{n}} {{n, plural(one: file; other: files)}} in this folder can’t be deleted by you. You can move the files to the parent folder and delete only the folder.",
+      "deleteChoiceTrashWithDays": "“Delete files too” sends the files to the trash. You can restore them within {{days}} {{days, plural(one: day; other: days)}}.",
       "starred": "Favorite",
       "subfolders": "Subfolders",
       "share": "Share link",
@@ -663,7 +663,7 @@
       "retryAll": "Retry all",
       "clearFailed": "Clear failed",
       "cancelAll": "Cancel all",
-      "truncated": "Only {{n}} files are taken at once. Please upload the rest separately."
+      "truncated": "Only {{n}} {{n, plural(one: file is; other: files are)}} taken at once. Please upload the rest separately."
     },
     "meta": {
       "name": "File name",
@@ -681,7 +681,7 @@
       "loading": "Loading…",
       "emptyTitle": "Trash is empty",
       "emptyDesc": "Deleted files are kept here and can be restored.",
-      "retention": "Items are cleared automatically after {{days}} days. Until then you can restore them.",
+      "retention": "Items are cleared automatically after {{days}} {{days, plural(one: day; other: days)}}. Until then you can restore them.",
       "restore": "Restore",
       "purge": "Delete permanently",
       "empty": "Empty trash",
@@ -691,7 +691,7 @@
       "purgeTitle": "Delete permanently",
       "purgeMsg": "\"{{name}}\" will be deleted permanently. This cannot be undone.",
       "emptyMsg": "All files in the trash will be deleted permanently. This cannot be undone.",
-      "emptyPartial": "{{n}} item(s) were kept — you do not have permission to delete them.",
+      "emptyPartial": "{{n}} {{n, plural(one: item was; other: items were)}} kept — you do not have permission to delete them.",
       "restoreFailed": "Could not restore the file.",
       "purgeFailed": "Could not delete the file.",
       "quotaFull": "Storage is full, so this file cannot be restored. Please free up space first.",
@@ -735,13 +735,13 @@
       "full": "Storage is full ({{used}} / {{quota}})"
     },
     "dup": {
-      "title": "{{n}} file(s) with the same name already exist",
+      "title": "{{n}} {{n, plural(one: file with the same name already exists; other: files with the same name already exist)}}",
       "desc": "Your choice applies to every file in this upload.",
       "descOverwrite": "Overwrite uploads the new file and sends the previous one to the trash. You can restore it within the period set by your plan.",
       "skip": "Skip",
       "rename": "Save with a new name",
       "overwrite": "Overwrite",
-      "descOverwriteWithDays": "Overwrite uploads the new file and sends the previous one to the trash. You can restore it within {{days}} days."
+      "descOverwriteWithDays": "Overwrite uploads the new file and sends the previous one to the trash. You can restore it within {{days}} {{days, plural(one: day; other: days)}}."
     },
     "visibility": "Visibility",
     "driveImport": {
@@ -976,7 +976,7 @@
       "closed": "Closed"
     },
     "bundle": {
-      "taskCreated": "{{n}} tasks added"
+      "taskCreated": "{{n}} {{n, plural(one: task; other: tasks)}} added"
     },
     "add": {
       "open": "Add entry",

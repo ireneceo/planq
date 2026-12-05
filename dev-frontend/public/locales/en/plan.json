@@ -14,7 +14,7 @@
     "ctaNotified": "Notify again",
     "linePlan": "{{name}} plan",
     "lineAddon": "{{name}} × {{qty}}",
-    "lineMonths": " × {{months}} months",
+    "lineMonths": " × {{months}} {{months, plural(one: month; other: months)}}",
     "addonName": {
       "member": "Extra member",
       "clients_10": "Extra client slots (10)",
@@ -29,8 +29,8 @@
     "trial": "Trialing",
     "grace": "Grace Period",
     "expires": "Until {{date}}",
-    "trialEnds": "{{days}} days left in trial",
-    "graceEnds": "Ends in {{days}} days",
+    "trialEnds": "{{days}} {{days, plural(one: day; other: days)}} left in trial",
+    "graceEnds": "Ends in {{days}} {{days, plural(one: day; other: days)}}",
     "scheduledDown": "Switching to {{plan}} on {{date}}",
     "cancelSchedule": "Cancel Schedule",
     "upgrade": "Change Plan"
@@ -108,7 +108,7 @@
     "contactSales": "Contact Sales",
     "startTeamTrial": "30-day team trial",
     "usdNote": "USD prices are for reference. Payment is made in Korean won (₩).",
-    "trialCapNote": "During the trial you can use up to {{cue}} Cue actions and {{minutes}} recording minutes a month; paying raises them to the plan limits below."
+    "trialCapNote": "During the trial you can use up to {{cue}} Cue {{cue, plural(one: action; other: actions)}} and {{minutes}} recording {{minutes, plural(one: minute; other: minutes)}} a month; paying raises them to the plan limits below."
   },
   "features": {
     "members": "Members",
@@ -155,7 +155,7 @@
       "desc": "Payment due since {{date}}. Grace period starting soon."
     },
     "grace": {
-      "title": "Grace period — {{days}} day(s) left",
+      "title": "Grace period — {{days}} {{days, plural(one: day; other: days)}} left",
       "desc": "After grace ends, this workspace will be downgraded to Free. Data is preserved but new actions are restricted."
     },
     "demoted": {
@@ -221,9 +221,9 @@
       "failed": "Couldn't start the card payment. Please try again in a moment.",
       "taxBlocked": "Korean tax invoices are issued for bank transfers only — card payments are collected by our overseas entity, which cannot issue them. If you need a tax invoice, please pay by bank transfer to the account above."
     },
-    "bonusPeriod": "{{total}} months (1 month paid + {{bonus}} free)",
+    "bonusPeriod": "{{total}} {{total, plural(one: month; other: months)}} (1 month paid + {{bonus}} free)",
     "nextBilling": "Next payment on {{date}}",
-    "trialCarry": "Your remaining {{days}} trial days carry over",
+    "trialCarry": "Your remaining {{days}} trial {{days, plural(one: day carries; other: days carry)}} over",
     "tax": {
       "address": "Business address",
       "bizItem": "Business item",
@@ -247,7 +247,7 @@
       "title": "Payment History",
       "empty": "No payment records",
       "receipt": "Receipt",
-      "lines": "Plan {{plan}} + {{count}} add-on(s)",
+      "lines": "Plan {{plan}} + {{count}} {{count, plural(one: add-on; other: add-ons)}}",
       "receiptFailed": "Couldn't get the receipt. Please try again."
     },
     "cycle": {
@@ -337,11 +337,11 @@
   },
   "prepay": {
     "label": "Trial option",
-    "title": "Pay now and get {{months}} extra month(s)",
-    "desc": "Use PlanQ for {{total}} months at the price of one. Your next charge is in {{total}} months — cancel before then and nothing further is billed.",
+    "title": "Pay now and get {{months}} extra {{months, plural(one: month; other: months)}}",
+    "desc": "Use PlanQ for {{total}} {{total, plural(one: month; other: months)}} at the price of one. Your next charge is in {{total}} {{total, plural(one: month; other: months)}} — cancel before then and nothing further is billed.",
     "refundNote": "Cancel before the trial ends for a full refund. After the trial ends, refunds follow Article 4 of the Terms (Refund policy).",
     "cta": "Pay now",
-    "descTrial": "Keep your trial to the end, then use {{total}} months starting the day it ends (for one month's price). The next charge comes after that; cancel before then and nothing more is charged."
+    "descTrial": "Keep your trial to the end, then use {{total}} {{total, plural(one: month; other: months)}} starting the day it ends (for one month's price). The next charge comes after that; cancel before then and nothing more is charged."
   },
   "trialSwitch": {
     "cta": "Try this plan",

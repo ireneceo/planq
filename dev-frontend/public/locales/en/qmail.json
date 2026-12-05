@@ -29,7 +29,7 @@
     "justNow": "Just now",
     "minutesAgo": "{{n}}m ago",
     "hoursAgo": "{{n}}h ago",
-    "failCount": "{{n}} failures",
+    "failCount": "{{n}} {{n, plural(one: failure; other: failures)}}",
     "test": "Test connection",
     "testing": "Testing...",
     "testOk": "Connected",
@@ -302,9 +302,9 @@
     "noMoreLabels": "No other tags to add",
     "assignSearch": "Find by name",
     "meShort": "Me",
-    "promoteToSale": "Send to consults",
-    "promoteToSaleHint": "Send this email to the Q sales consult list",
-    "promotedToSale": "Sent to consults",
+    "promoteToSale": "Send to Consultations",
+    "promoteToSaleHint": "Send this email to the Q sales Consultations list",
+    "promotedToSale": "Sent to Consultations",
     "follow": "Follow",
     "following": "Following",
     "newLabel": "+ New tag",
@@ -330,11 +330,11 @@
     "to": "To",
     "date": "Date",
     "subject": "Subject",
-    "origAttach": "Includes {{n}} original attachment(s)",
+    "origAttach": "Includes {{n}} {{n, plural(one: original attachment; other: original attachments)}}",
     "originalIncluded": "The original email is attached below as is — just write what you want to add above it (you can leave it empty)",
     "previewTitle": "Original to forward"
   },
-  "messageCount": "{{n}} messages",
+  "messageCount": "{{n}} {{n, plural(one: message; other: messages)}}",
   "reply": {
     "faqUsed": "Based on a saved FAQ",
     "aiGated": "AI replies aren't suggested for automated · marketing mail",
@@ -350,7 +350,7 @@
     "sendFailed": "Send failed",
     "aiDraft": "AI draft reply",
     "dismiss": "No reply needed",
-    "waitingDays": "{{n}} days waiting",
+    "waitingDays": "{{n}} {{n, plural(one: day; other: days)}} waiting",
     "aiLimitExceeded": "You've used all AI actions this month.",
     "aiHint": "Tell AI what you want to say and it drafts the reply · leave empty to let it decide",
     "aiInstructionPlaceholder": "Ask AI to revise (e.g., more polite · emphasize price · shorter) · Enter",
@@ -493,7 +493,7 @@
     "delete": "Delete",
     "placeholder": "noreply@company.com or company.com",
     "addFailed": "Check the address or domain format (e.g. noreply@company.com or company.com)",
-    "hits": "applied {{n}} times",
+    "hits": "applied {{n}} {{n, plural(one: time; other: times)}}",
     "verdict": {
       "no_reply": "No reply needed",
       "always_reply": "Always needs reply",
@@ -508,11 +508,11 @@
     },
     "evidence": {
       "manual": "Added manually",
-      "dismiss": "Learned after you marked it no-reply {{n}} times",
-      "spam": "Learned after you marked it spam {{n}} times",
+      "dismiss": "Learned after you marked it no-reply {{n}} {{n, plural(one: time; other: times)}}",
+      "spam": "Learned after you marked it spam {{n}} {{n, plural(one: time; other: times)}}",
       "domain": "Promoted to the whole domain after several addresses were learned as no-reply",
-      "markReply": "Learned after moving to Reply needed {{n}} times",
-      "markReview": "Learned after moving to Worth a look {{n}} times"
+      "markReply": "Learned after moving to Reply needed {{n}} {{n, plural(one: time; other: times)}}",
+      "markReview": "Learned after moving to Worth a look {{n}} {{n, plural(one: time; other: times)}}"
     },
     "empty": {
       "title": "No rules learned yet",
@@ -541,10 +541,10 @@
       "siteInquiryPattern": "inquiry"
     },
     "preview": "See how many",
-    "previewCount": "{{n}}{{more}} mails you already have match this",
+    "previewCount": "{{n}}{{more}} {{n, plural(one: email you already have matches; other: emails you already have match)}} this",
     "previewNone": "Nothing you already have matches. The rule will apply to mail from now on.",
     "previewFailed": "Could not check the condition. Check the address/domain format or keyword length.",
-    "appliedCount": "Moved {{n}} existing mails to “{{where}}”",
+    "appliedCount": "Moved {{n}} {{n, plural(one: existing email; other: existing emails)}} to “{{where}}”",
     "appliedNone": "Rule saved. It applies to mail from now on.",
     "noSubject": "(no subject)",
     "deleteConfirmTitle": "Delete this mail rule?",
@@ -843,7 +843,7 @@
       "danger": "Warning signs"
     },
     "situation": {
-      "line": "{{count}} messages · last one {{days}} days ago",
+      "line": "{{count}} {{count, plural(one: message; other: messages)}} · last one {{days}} {{days, plural(one: day; other: days)}} ago",
       "replyNeeded": "reply needed"
     },
     "signal": {
@@ -871,9 +871,9 @@
     }
   },
   "inquiryBadge": "Inquiry",
-  "inquiryBadgeHint": "This email appears in the Q sales consult list",
+  "inquiryBadgeHint": "This email appears in the Q sales Consultations list",
   "inquiryBadgeCandidate": "Possible lead",
-  "inquiryBadgeCandidateHint": "Matches the auto rule, but consult intake is set to manual, so it wasn't added to consults. Use [Send to consults].",
+  "inquiryBadgeCandidateHint": "Matches the auto rule, but consultation intake is set to manual, so it wasn't added to Consultations. Use [Send to Consultations].",
   "filter": {
     "inquiryOnly": "Possible leads only",
     "clear": "Clear"
@@ -1017,7 +1017,7 @@
     },
     "learn": {
       "title": "PlanQ learns from what you click",
-      "body": "Mark the same sender “No reply needed” {{d}} times and it is treated as not needing replies; move it to Reply needed {{n}} times and it always goes there; move it to Worth a look {{n}} times and it goes there. Every learned rule is listed under Mail sorting rules below and can be deleted at any time — deleting it restores the previous sorting."
+      "body": "Mark the same sender “No reply needed” {{d}} {{d, plural(one: time; other: times)}} and it is treated as not needing replies; move it to Reply needed {{n}} {{n, plural(one: time; other: times)}} and it always goes there; move it to Worth a look {{n}} {{n, plural(one: time; other: times)}} and it goes there. Every learned rule is listed under Mail sorting rules below and can be deleted at any time — deleting it restores the previous sorting."
     },
     "ownerOnly": "Only the workspace owner or admins can turn criteria on or off. You can add or delete learned rules below.",
     "loadFailed": "Couldn't load the sorting criteria.",
@@ -1026,11 +1026,11 @@
     "moveLine": "{{from}} → {{to}}: {{n}}",
     "stateOn": "turned on",
     "stateOff": "turned off",
-    "doneMoved": "“{{name}}” {{state}} — moved {{n}} mails you already received.",
+    "doneMoved": "“{{name}}” {{state}} — moved {{n}} {{n, plural(one: email; other: emails)}} you already received.",
     "doneNone": "“{{name}}” {{state}} — no existing mail moved; it applies to new mail.",
     "confirmOffTitle": "Turn off “{{name}}”?",
     "confirmOnTitle": "Turn on “{{name}}”?",
-    "confirmBody": "{{n}}{{more}} mails you already received will move ({{moves}}). You can switch it back any time, and no mail is deleted.",
+    "confirmBody": "{{n}}{{more}} {{n, plural(one: email; other: emails)}} you already received will move ({{moves}}). You can switch it back any time, and no mail is deleted.",
     "confirmOff": "Turn off",
     "confirmOn": "Turn on",
     "impersonation": {

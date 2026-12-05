@@ -34,8 +34,8 @@
     "notFound": "Brief not found",
     "backToDocs": "Back to documents",
     "summary": "Summary",
-    "timelineCount": "{{count}} timeline entries",
-    "sourceCount": "{{count}} source(s)",
+    "timelineCount": "{{count}} {{count, plural(one: timeline entry; other: timeline entries)}}",
+    "sourceCount": "{{count}} {{count, plural(one: source; other: sources)}}",
     "viewTime": "Timeline",
     "viewFileSingle": "Source",
     "viewFileMulti": "By source",
@@ -311,7 +311,7 @@
     },
     "cancelAll": "Cancel all",
     "cancelAllTitle": "Cancel all signature requests",
-    "cancelAllMessage": "Cancel all {{n}} pending signature requests. Links sent to recipients expire immediately, and the document can be edited again.",
+    "cancelAllMessage": "Cancel all {{n}} {{n, plural(one: pending signature request; other: pending signature requests)}}. Links sent to recipients expire immediately, and the document can be edited again.",
     "cancelUsMessage": "Cancel the signature request for {{name}} (sender side).",
     "statusRevise": "Changes requested",
     "statusSuperseded": "Replaced by a newer version",
@@ -402,7 +402,7 @@
       "failed": "Could not process. Please try again in a moment."
     },
     "attachments": "Attachments ({{n}}) — part of this document",
-    "scopeNotice": "You are signing the document below and its {{n}} attachment(s). The content is frozen as of the request, so what you see here is what you sign.",
+    "scopeNotice": "You are signing the document below and its {{n}} {{n, plural(one: attachment; other: attachments)}}. The content is frozen as of the request, so what you see here is what you sign.",
     "scopeNoticeNoAttach": "You are signing the document below. The content is frozen as of the request, so what you see here is what you sign.",
     "noticeSlot": "Box {{n}} (red outline) in the document below is <1>where you sign</1>.",
     "noticeNoteLabel": "Note from the sender",
@@ -413,7 +413,7 @@
     "itemsRequired": "Please fill every signature spot.",
     "imageTooLarge": "The image is too large. Please upload a smaller one.",
     "signDescItems": "For each signature spot, draw or upload an image (signature, seal or company stamp). The date and name are filled in automatically when you sign.",
-    "linkedDocs": "{{n}} linked document(s) — sent together with this document",
+    "linkedDocs": "{{n}} {{n, plural(one: linked document; other: linked documents)}} — sent together with this document",
     "linkedLoading": "Loading…",
     "linkedError": "Could not open the document. Please tap again in a moment.",
     "mySlotHint": "tap to reopen the signing window",
@@ -476,7 +476,7 @@
     "noSigners": "Enter at least one signer email",
     "failed": "Signature request failed",
     "doneTitle": "Signature requests sent",
-    "doneEmail": "Sent emails to {{n}} signer(s)",
+    "doneEmail": "Sent {{n, plural(one: an email; other: emails)}} to {{n}} {{n, plural(one: signer; other: signers)}}",
     "doneChat": "Card sent to chat",
     "doneExpiry": "Track progress in the document detail",
     "again": "Add more",
@@ -497,7 +497,7 @@
       "hint": "These are the spots for signatures, dates and names. Signatures go only into these spots.",
       "labelAria": "Signer label",
       "partyAria": "Sender / Recipient",
-      "signN": "{{n}} signature spot(s)",
+      "signN": "{{n}} {{n, plural(one: signature spot; other: signature spots)}}",
       "partyLabel": "Who signs",
       "partyUsLong": "Our side · signs in the app",
       "partyThemLong": "Other party · signs by email",
@@ -506,8 +506,8 @@
       "namePhUs": "e.g. Acme Inc., CEO Jane Kim",
       "namePhThem": "e.g. Client company · contact",
       "nameHint": "This name is printed above the signature spot. Leave it blank to print “{{party}}”. You'll set the email in the next step.",
-      "foundTitle": "Found {{n}} manually typed signature spots in the text",
-      "foundBody": "{{people}} signer(s) · signatures/stamps {{sign}} · dates {{date}}. Nothing gets filled into typed placeholders — convert them to signature items and they will be filled in place.",
+      "foundTitle": "Found {{n}} {{n, plural(one: manually typed signature spot; other: manually typed signature spots)}} in the text",
+      "foundBody": "{{people}} {{people, plural(one: signer; other: signers)}} · signatures/stamps {{sign}} · dates {{date}}. Nothing gets filled into typed placeholders — convert them to signature items and they will be filled in place.",
       "convert": "Convert these to signature items",
       "emptyTitle": "This document has no signature spots, so it can’t be sent",
       "emptyBody": "Add sender and recipient spots at the end, or place them anywhere in the editor with [Signature items].",
@@ -544,12 +544,12 @@
     },
     "scope": {
       "label": "Also shared with the recipient",
-      "counts": "{{files}} attached file(s) · {{docs}} linked document(s)",
+      "counts": "{{files}} {{files, plural(one: attached file; other: attached files)}} · {{docs}} {{docs, plural(one: linked document; other: linked documents)}}",
       "held": "Not sent because of security level (internal/confidential): {{names}}",
       "hint": "Frozen as of now and opened from the signing link. Later edits to the originals do not change what the recipient sees."
     },
     "slotPickPh": "Search members or clients — or type below",
-    "doneInApp": "{{n}} signer(s) on your side sign in this document without email (also listed in Inbox)",
+    "doneInApp": "{{n}} {{n, plural(one: signer on your side signs; other: signers on your side sign)}} in this document without email (also listed in Inbox)",
     "resendPrefilled": "We filled in last time's recipients. Change only what you need.",
     "resendNoteDefault": "I've made the changes you requested.",
     "floor": {
@@ -567,7 +567,7 @@
     "title": "Draft with AI",
     "cueOver": "AI quota exceeded — upgrade your plan to continue.",
     "cueOver_native": "AI quota exceeded — resets next month.",
-    "cueNear": "{{remaining}} actions left — a confirmation dialog will appear.",
+    "cueNear": "{{remaining}} {{remaining, plural(one: action; other: actions)}} left — a confirmation dialog will appear.",
     "cueNormal": "1 AI action will be used ({{used}}/{{limit}} this month)",
     "cueConfirmTitle": "AI quota nearly full — proceed?",
     "cueConfirmDesc": "AI usage this month: {{used}}/{{limit}} — {{remaining}} left. This action uses 1.",
@@ -722,7 +722,7 @@
     },
     "linkError": "Link update failed",
     "attach": {
-      "title": "{{n}} attachments on this document",
+      "title": "{{n}} {{n, plural(one: attachment; other: attachments)}} on this document",
       "shared": "Downloadable via link",
       "notShared": "Not shared via link",
       "makePublic": "Let the link download these too",
@@ -730,7 +730,7 @@
       "failed": "{{n}} could not be changed. Please try again."
     },
     "linked": {
-      "title": "{{n}} linked document(s)",
+      "title": "{{n}} {{n, plural(one: linked document; other: linked documents)}}",
       "shared": "Viewable and downloadable via link",
       "notShared": "Not included in link",
       "makePublic": "Make linked documents viewable via link too",
@@ -900,7 +900,7 @@
       "label": "Outline",
       "title": "Outline",
       "empty": "Add headings (H1·H2·H3) and they will appear here.",
-      "stats": "{{chars}} characters (no spaces) · about {{minutes}} min read"
+      "stats": "{{chars}} {{chars, plural(one: character; other: characters)}} (no spaces) · about {{minutes}} min read"
     },
     "insertDoc": {
       "open": "Insert another document — copies its body at the cursor",
@@ -948,7 +948,7 @@
       "preview": "Preview",
       "fromTable": "Chart",
       "fromTableHint": "Make a chart from this table's values and insert it below (the table stays)",
-      "aiDropped": "AI rewriting dropped {{count}} chart(s). Try regenerating with the instruction \"keep the charts\".",
+      "aiDropped": "AI rewriting dropped {{count}} {{count, plural(one: chart; other: charts)}}. Try regenerating with the instruction \"keep the charts\".",
       "cancel": "Cancel"
     },
     "imageUnavailable": "This image can't be shown",
@@ -1102,7 +1102,7 @@
     "title": "Change history",
     "loading": "Loading history…",
     "empty": "No change history yet. Edits to slots/body are auto-recorded.",
-    "fieldsCount": "{{n}} fields",
+    "fieldsCount": "{{n}} {{n, plural(one: field; other: fields)}}",
     "noChanges": "No changes",
     "bodyEdited": "Body edited"
   },
@@ -1126,7 +1126,7 @@
     "restore": "Restore",
     "restoreFailed": "Restore failed",
     "trashedHint": "The person who deleted it or the owner can restore it",
-    "hiddenCount": "{{n}} attachment(s) you don't have access to"
+    "hiddenCount": "{{n}} {{n, plural(one: attachment; other: attachments)}} you don't have access to"
   },
   "autosave": {
     "saving": "Saving draft…",
@@ -1171,8 +1171,8 @@
     "restoreLocked": "Documents with signatures in progress can't be restored",
     "titleChanged": "Title changed",
     "categoryChanged": "Category changed",
-    "charsAdded": "+{{count}} chars",
-    "charsRemoved": "−{{count}} chars",
+    "charsAdded": "+{{count}} {{count, plural(one: char; other: chars)}}",
+    "charsRemoved": "−{{count}} {{count, plural(one: char; other: chars)}}",
     "backToList": "All versions",
     "first": "First version",
     "untitled": "(Untitled)",
@@ -1187,7 +1187,7 @@
   "revertEditShort": "Revert",
   "doneEditing": "Done",
   "trash": {
-    "retentionDays": "You can restore within {{count}} days of deleting",
+    "retentionDays": "You can restore within {{count}} {{count, plural(one: day; other: days)}} of deleting",
     "title": "Trash",
     "btn": "Trash",
     "openHint": "Restore deleted docs and info (30 days)",
@@ -1280,7 +1280,7 @@
   "cat": {
     "delete": "Delete",
     "deleteMessage": "Delete the \"{{name}}\" category?",
-    "deleteMessageInUse": "Delete the \"{{name}}\" category? Its {{count}} documents stay; only the category is cleared.",
+    "deleteMessageInUse": "Delete the \"{{name}}\" category? Its {{count}} {{count, plural(one: document stays; other: documents stay)}}; only the category is cleared.",
     "deleteTitle": "Delete category",
     "rename": "Rename"
   },
@@ -1304,7 +1304,7 @@
     "repropose": "Draft again",
     "proposing": "Drafting edits…",
     "none": "Nothing matched your instruction, so no edits were drafted. Describe more specifically what to change and how.",
-    "count": "{{n}} drafted edits",
+    "count": "{{n}} {{n, plural(one: drafted edit; other: drafted edits)}}",
     "selectAll": "Select all",
     "unselectAll": "Clear all",
     "pick": "Apply this edit",
@@ -1313,7 +1313,7 @@
     "notDone": "Not included in the draft",
     "emptied": "Clearing a whole cell isn't supported yet ({{n}}) — clear it in Edit.",
     "apply": "Apply {{n}} selected to document",
-    "done": "Applied {{n}} AI edits to the document.",
+    "done": "Applied {{n}} {{n, plural(one: AI edit; other: AI edits)}} to the document.",
     "undone": "The edits were undone.",
     "undo": "Undo",
     "loc": {
@@ -1339,7 +1339,7 @@
     },
     "btn": "AI edit",
     "btnHint": "Tell AI what to change — it drafts edits and shows before and after first",
-    "dropped": "{{n}} drafted edits didn't fit the cell type (number or choice) and were left out.",
+    "dropped": "{{n}} {{n, plural(one: drafted edit; other: drafted edits)}} didn't fit the cell type (number or choice) and were left out.",
     "undoStale": "The document changed again after applying, so this can't be undone here. Use ⋯ > Version history."
   },
   "tableDescAdd": "Add table description",
@@ -1362,7 +1362,7 @@
     "confirmSubject": "Subject: {{v}}",
     "confirmCloses": "Closes: {{v}}",
     "candidatesFailed": "Couldn't load clients.",
-    "quotaLeft": "{{left}} sends left this month (limit {{limit}})",
+    "quotaLeft": "{{left}} {{left, plural(one: send; other: sends)}} left this month (limit {{limit}})",
     "recipients": "Recipients",
     "searchClient": "Search by name, company or email",
     "pickProject": "Fill with a project's clients",
@@ -1402,12 +1402,12 @@
       "manual": "Manual",
       "sent": "Sent {{n}}",
       "opened": "Opened {{n}}",
-      "rate": "{{n}} responses ({{pct}}%)",
+      "rate": "{{n}} {{n, plural(one: response; other: responses)}} ({{pct}}%)",
       "failed": "Failed {{n}}",
       "closed": "Closed",
       "closes": "Closes {{d}}"
     },
-    "peopleN": "{{n}} people",
+    "peopleN": "{{n}} {{n, plural(one: person; other: people)}}",
     "resendMissing": "Resend to {{n}} unanswered",
     "resend": "Resend",
     "revoke": "Revoke",
@@ -1447,7 +1447,7 @@
   "metaSummary": {
     "label": "Category · links",
     "empty": "None",
-    "tasks": "{{count}} tasks"
+    "tasks": "{{count}} {{count, plural(one: task; other: tasks)}}"
   },
   "coedit": {
     "othersTyping": "{{names}} is also editing now. If you both change the same part, your saves may clash.",

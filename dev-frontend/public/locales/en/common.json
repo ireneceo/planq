@@ -297,15 +297,15 @@
       "assigneeProjectDefault": "Project default assignee",
       "assigneeUnresolvedProject": "Could not find \"{{name}}\" — if left as is, it will be assigned to the project's default assignee",
       "hdrMove": "Move events",
-      "doMove": "Move {{count}} event(s)",
+      "doMove": "Move {{count}} {{count, plural(one: event; other: events)}}",
       "moveTo": "Move to",
       "moveRemove": "Leave this event out",
       "moveNoNotify": "Some events have attendees — they won't be notified of the new time. To notify them, edit the event in Calendar and choose «Send notification».",
-      "movedDone": "Moved {{count}} event(s)",
-      "movedSomeFailed": "{{count}} event(s) could not be moved — no permission, or a recurring/booking event. Please check Calendar.",
+      "movedDone": "Moved {{count}} {{count, plural(one: event; other: events)}}",
+      "movedSomeFailed": "{{count}} {{count, plural(one: event; other: events)}} could not be moved — no permission, or a recurring or consultation booking event. Please check Calendar.",
       "errEventOwner": "Only the creator (or an admin) can move this event.",
       "errRecurring": "Please move recurring events directly in Calendar.",
-      "errBooking": "Change a booking with «Propose another time».",
+      "errBooking": "Change a consultation booking with «Propose another time».",
       "errEvent": "That event could not be found.",
       "errNoMoves": "There are no events to move.",
       "errTags": "That tag does not exist in this workspace. Create it in Q task first.",
@@ -326,10 +326,10 @@
       "meetLinkCopy": "Copy",
       "meetLinkCopied": "Copied",
       "meetWarn": "The event was saved, but the meeting link could not be created — check your Google Calendar connection.",
-      "notifiedN": "Notified {{count}} attendee(s)",
+      "notifiedN": "Notified {{count}} {{count, plural(one: attendee; other: attendees)}}",
       "now": "Now",
-      "reviewersFailed": "Couldn't add {{count}} reviewer(s) — add them in the task details.",
-      "watchersFailed": "Couldn't add {{count}} watcher(s) — add them in the task details.",
+      "reviewersFailed": "Couldn't add {{count}} {{count, plural(one: reviewer; other: reviewers)}} — add them in the task details.",
+      "watchersFailed": "Couldn't add {{count}} {{count, plural(one: watcher; other: watchers)}} — add them in the task details.",
       "editInForm": "Edit in full form",
       "handed": "Continuing in the full form",
       "reopenForm": "Reopen form",
@@ -488,7 +488,7 @@
       "remember_for_cue": "Remember"
     },
     "toolDone": {
-      "task_batch": "Added {{n}} tasks",
+      "task_batch": "Added {{n}} {{n, plural(one: task; other: tasks)}}",
       "create_task": "Task added",
       "update_task": "Task updated",
       "reschedule_task": "Task dates changed",
@@ -511,7 +511,7 @@
       "create_project": "Project created",
       "create_memo": "Memo saved",
       "add_project_note": "Note added",
-      "add_client_interaction": "Record saved",
+      "add_client_interaction": "Consultation record saved",
       "create_knowledge_item": "Item created",
       "create_mail_reply_draft": "Draft created (not sent)",
       "remember_for_cue": "Saved to Cue memory",
@@ -617,7 +617,7 @@
       "mail": "Mail"
     },
     "note": {
-      "notify": "{{count}} person(s) will be notified",
+      "notify": "{{count}} {{count, plural(one: person; other: people)}} will be notified",
       "meet_personal": "The meeting is created on your Google Calendar",
       "meet_workspace": "The meeting is created on the workspace (owner) Google Calendar",
       "meet_none": "Google Calendar is not connected — only the event is saved",
@@ -630,7 +630,7 @@
       "assignee_unresolved": "Couldn't find \"{{names}}\" among members — pick an assignee. If you run it as is, it becomes your task.",
       "assignee_ambiguous": "Couldn't tell who you meant ({{names}}) — pick an assignee.",
       "reviewer_requester_auto": "You (the requester) become a reviewer automatically",
-      "reviewers_notified": "{{count}} reviewer(s) will be notified",
+      "reviewers_notified": "{{count}} {{count, plural(one: reviewer; other: reviewers)}} will be notified",
       "watchers_notified": "Watchers are notified and can see this task: {{names}}"
     },
     "correction": {
@@ -920,7 +920,7 @@
     "typeFolder": "Folder",
     "folderCount": "{{count}}",
     "folderEmpty": "empty",
-    "folderCapped": "This folder has {{total}} files; only the first {{count}} were added."
+    "folderCapped": "This folder has {{total}} {{total, plural(one: file; other: files)}}; only the first {{count}} were added."
   },
   "installPrompt": {
     "title": "Use PlanQ like an app",
@@ -980,7 +980,7 @@
       "pickProject": "Which project should it go in?",
       "companyMeta": "Outside projects · only you",
       "backToProjects": "← Another project",
-      "saveN": "Save here ({{n}} file(s))",
+      "saveN": "Save here ({{n}} {{n, plural(one: file; other: files)}})",
       "companyNote": "Company files are visible only to you. Change the sharing scope to share with your team."
     },
     "chatExport": {
@@ -1038,7 +1038,7 @@
     "uploadingN": "Uploading… {{done}}/{{total}}",
     "done": {
       "title": "Saved to “{{where}}”",
-      "files": "{{n}} file(s)",
+      "files": "{{n}} {{n, plural(one: file; other: files)}}",
       "open": "Open",
       "again": "Send somewhere else too",
       "close": "Close"
@@ -1231,19 +1231,19 @@
   },
   "trialBanner": {
     "trial": {
-      "title": "{{days}} days left in your {{plan}} trial",
+      "title": "{{days}} {{days, plural(one: day; other: days)}} left in your {{plan}} trial",
       "desc": "You can use {{plan}} features during the trial (AI actions and recording within the trial limits)."
     },
     "trialEnding": {
-      "title": "{{days}} days left — pay to keep going",
+      "title": "{{days}} {{days, plural(one: day; other: days)}} left — pay to keep going",
       "desc": "If you don't pay, nothing locks — you move to the Free plan. Pay ahead to keep your current plan.",
-      "titleNative": "{{days}} day(s) left in trial",
+      "titleNative": "{{days}} {{days, plural(one: day; other: days)}} left in trial",
       "descNative": "When the trial ends you move to the Free plan."
     },
     "pastDue": {
-      "title": "Payment due in {{days}} days",
+      "title": "Payment due in {{days}} {{days, plural(one: day; other: days)}}",
       "desc": "If you don't pay, you move down to the Free plan. Your records stay.",
-      "titleNative": "Payment due in {{days}} days",
+      "titleNative": "Payment due in {{days}} {{days, plural(one: day; other: days)}}",
       "descNative": "After that you move to the Free plan."
     },
     "canceled": {
@@ -1257,8 +1257,8 @@
       "payNow": "Pay now"
     },
     "prepay": {
-      "desc": "Pay now and get {{months}} extra month(s) — keep your trial to the end, then use {{total}} months starting the day it ends · cancel before the trial ends for a full refund.",
-      "cta": "Pay & get +{{months}} month(s)"
+      "desc": "Pay now and get {{months}} extra {{months, plural(one: month; other: months)}} — keep your trial to the end, then use {{total}} {{total, plural(one: month; other: months)}} starting the day it ends · cancel before the trial ends for a full refund.",
+      "cta": "Pay & get +{{months}} {{months, plural(one: month; other: months)}}"
     }
   },
   "toaster": {
@@ -1272,9 +1272,9 @@
     "taskExternalReview": "Task sent for external review",
     "taskResumed": "Task resumed",
     "attachImage": "An image was attached",
-    "attachImages": "{{n}} images were attached",
+    "attachImages": "{{n}} {{n, plural(one: image was; other: images were)}} attached",
     "attachFile": "A file was attached",
-    "attachFiles": "{{n}} files were attached",
+    "attachFiles": "{{n}} {{n, plural(one: file was; other: files were)}} attached",
     "clearAll": "Close all ({{n}})",
     "close": "Close",
     "installmentPaid": "Payment received",
@@ -1338,14 +1338,14 @@
       "link": "Link"
     },
     "folder": {
-      "visible": "{{count}} files in this folder are visible through the link (subfolders included).",
-      "excludedBy": "{{count}} are left out — only-me {{priv}} · named members only {{targeted}} · confidential {{conf}}. Change a file's visibility to include it.",
-      "openMine": "Make my {{count}} files visible to the workspace",
-      "openMineFailed": "Couldn't change {{count}} files.",
+      "visible": "{{count}} {{count, plural(one: file; other: files)}} in this folder {{count, plural(one: is; other: are)}} visible through the link (subfolders included).",
+      "excludedBy": "{{count}} {{count, plural(one: is; other: are)}} left out — only-me {{priv}} · named members only {{targeted}} · confidential {{conf}}. Change a file's visibility to include it.",
+      "openMine": "Make my {{count}} {{count, plural(one: file; other: files)}} visible to the workspace",
+      "openMineFailed": "Couldn't change {{count}} {{count, plural(one: file; other: files)}}.",
       "openMineTitle": "Make my files visible to the workspace",
-      "openMineMsg": "The {{count}} \"only me\" files you uploaded to this folder will become visible to all workspace members and to the folder link. Other people's files won't change.",
+      "openMineMsg": "The {{count}} \"only me\" {{count, plural(one: file; other: files)}} you uploaded to this folder will become visible to all workspace members and to the folder link. Other people's files won't change.",
       "openMineConfirm": "Change",
-      "truncated": "Only the first {{count}} files appear in the link.",
+      "truncated": "Only the first {{count}} {{count, plural(one: file appears; other: files appear)}} in the link.",
       "live": "Files you add to this folder later will also appear in the link (including files coming in from Google Drive)."
     }
   },
@@ -1372,7 +1372,7 @@
       "bundleTitle": "Shared materials",
       "bundleEmpty": "No shared materials.",
       "backToList": "Back to list",
-      "bundleCount": "{{count}} items",
+      "bundleCount": "{{count}} {{count, plural(one: item; other: items)}}",
       "noBody": "This document has no content.",
       "created": "Created",
       "updated": "Updated"
@@ -1432,7 +1432,7 @@
     },
     "promoCopy": "A profitability engine that links work, projects, people, time, clients, and billing — turning time into revenue.",
     "folder": {
-      "count": "{{count}} files · {{size}}",
+      "count": "{{count}} {{count, plural(one: file; other: files)}} · {{size}}",
       "empty": "There are no files to show in this folder.",
       "subEmpty": "Empty",
       "truncated": "Showing the first {{count}} of {{total}}.",
@@ -1504,7 +1504,7 @@
     "confidentialHint": "No external sharing or personal drive; export by admins only",
     "blockedShare": "Internal/Confidential files can't be shared externally. Lower the level to General to share.",
     "saveFailed": "Couldn’t save the security level. Please choose it again on the document.",
-    "clientHidden": "{{count}} project client(s) can no longer see this.",
+    "clientHidden": "{{count}} project {{count, plural(one: client; other: clients)}} can no longer see this.",
     "exposeConfirm": {
       "title": "Clients will be able to see this",
       "body": "Lowering the security level to General lets {{names}} ({{count}}) see this item. Lower it?",
@@ -1857,7 +1857,7 @@
       "info": "Info"
     },
     "sectionContent": "Docs & info",
-    "retention": "You can restore items within {{count}} days of deleting. After that they are removed automatically."
+    "retention": "You can restore items within {{count}} {{count, plural(one: day; other: days)}} of deleting. After that they are removed automatically."
   },
   "attachList": {
     "download": "Download",
@@ -1871,8 +1871,8 @@
     "kindDiagnosis": "Self-check leads",
     "kindDiagnosisShort": "Self-check",
     "diagStats": {
-      "title": "Self-check responses — last {{days}} days",
-      "counts": "{{count}} responses · {{email}} left an email",
+      "title": "Self-check responses — last {{days}} {{days, plural(one: day; other: days)}}",
+      "counts": "{{count}} {{count, plural(one: response; other: responses)}} · {{email}} left an email",
       "weakestN": "weakest {{n}}",
       "failed": "Couldn't load stats"
     },
@@ -2129,7 +2129,7 @@
     "newPh": "New role name",
     "empty": "No roles yet.",
     "usage": "Projects {{project}} · Default {{def}}",
-    "deleteConfirm": "Delete the role “{{name}}”? It will be cleared from {{project}} project member(s) and {{def}} default role(s).",
+    "deleteConfirm": "Delete the role “{{name}}”? It will be cleared from {{project}} project {{project, plural(one: member; other: members)}} and {{def}} default {{def, plural(one: role; other: roles)}}.",
     "renameFailed": "Could not rename",
     "deleteFailed": "Could not delete"
   },
@@ -2269,7 +2269,7 @@
     "add": "Add account",
     "logoutAll": "Log out of all accounts",
     "reloginNeeded": "Sign in again",
-    "unread": "{{count}} unread notifications",
+    "unread": "{{count}} unread {{count, plural(one: notification; other: notifications)}}",
     "limit": "You can keep up to 5 accounts on this device",
     "failed": "Please try again in a moment",
     "syncBanner": "The account was switched in another window",

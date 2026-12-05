@@ -38,7 +38,7 @@
   },
   "todo": {
     "title": "Inbox",
-    "count": "{{count}} item(s)",
+    "count": "{{count}} {{count, plural(one: item; other: items)}}",
     "signaturesArchive": "Signature archive",
     "signaturesHint": "Only pending signatures here. Full history at",
     "tab": {
@@ -174,7 +174,7 @@
       "task": "Status changed",
       "mailReply": "Needs a reply",
       "mailCheck": "Needs a look",
-      "chat": "{{count}} new messages",
+      "chat": "{{count}} new {{count, plural(one: message; other: messages)}}",
       "eventNew": "New event",
       "eventChanged": "Event changed"
     },
@@ -190,7 +190,7 @@
       "moved": "Moved since yesterday",
       "todayEvents": "Today's schedule"
     },
-    "overdueDays": "{{n}} days past due",
+    "overdueDays": "{{n}} {{n, plural(one: day; other: days)}} past due",
     "dueTodayShort": "due today",
     "blockingWhy": "Blocked until you approve",
     "nothing": "No new context since yesterday",
@@ -307,7 +307,7 @@
       "installGuide": "Get the apps"
     },
     "stagesTitle": "Team adoption stages",
-    "stageProgress": "{{done}}/{{total}} stages",
+    "stageProgress": "{{done}}/{{total}} {{total, plural(one: stage; other: stages)}}",
     "stageAria": "Stage {{n}} {{name}}",
     "stageLabel": "Stage {{n}} · {{name}}",
     "now": "Now",
