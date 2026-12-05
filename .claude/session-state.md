@@ -28,6 +28,13 @@
 - 확인용 데이터: Acme Corp 와의 소통(대화방 68, ws 6) 메시지 15963 «[확인용] PDF 칩 여백 시험»(긴 이름 PDF).
 - 빌드 EXIT 0 · error TS 0 · guard 88/89(남은 1건은 전부터). 운영 반영: 다음 배포 때.
 
+### ✅ 플랫폼 관리자 «AI 사용량» — 워크스페이스별·사용자별 (방 8c5d926b · 2026-12-05 · [Opus] · 커밋 37902cfec · Fable 미검증(자체 검증) — 읽기 전용 관리자 화면 + 장부 귀속 작은 버그)
+- 선검사: 방 7cd083b5 가 되돌린 같은 요청. 그 뒤 실비 장부 `ai_usage_daily`(사용자 축 있음)가 생겨 DB 변경 없이 화면만 남아 있었음 → 이 방이 만듦.
+- 메뉴: 관리자 사이드바 «확인 필요» 바로 아래 · 화면 `/admin/ai-usage`(기간 오늘/7/30/90일 · 합계 · 워크스페이스별 → 누르면 사용자·용도·날짜 좁힘 · 용도·모델별 · 날짜별) · 서버 `routes/admin_ai_usage.js`(platform_admin 전용).
+- 장부 귀속 고침: dev 13줄 전부 워크스페이스 0 이었음(Cue 등 access_scope 안 지나는 라우트) → `aiUsageContext.currentOwner` 가 `req.workspaceId`(창 헤더 = 서버 정본일 때만)로 메움. 실측 Cue 1회 → ws6·user 15 로 기록.
+- 남은 것: Q note(파이썬) 호출은 워크스페이스·사용자 0(파이썬이 안 넘김) · 12-05 이전 기록 없음(옛 cue_usage 는 사용자 축 없어 안 섞음).
+- 검증: 실HTTP owner 403·무인증 401 · 합 일치 295=295=295=295=295 · 경계 days=abc→30·9999→400·business_id=xyz→전체 · 3폭(390·820·1440) 가로 넘침 0·필터 동작 · 빌드 EXIT 0·error TS 0 · guard 88/89(전과 같음) · health 104/104. 운영 반영: 다음 배포 때.
+
 ### 답 기다림: Cue 횟수 세는 법·요금 — 권고안(무게)·대안(1회=1회) 중 무엇으로 (방 c6219b66 · 2026-12-05 · [Opus] · Fable 계산)
 - ② Cue 질문 원가: 도구 고정 규칙을 캐시 앞부분으로 → 새 질문 평균 $0.01315 → $0.01179(−10%) · 왕복·카드 10/10 같음 · 커밋 1ca2f7b93 · Fable 설계 DESIGN-READY · 자체 검증. 모델 나누기는 비교로 기각(4.1-mini 오답·5-mini 빈 답). 운영 반영: 다음 배포 때.
 - ③ Fable 계산 `docs/AI_COST_AUDIT_2026-12-05.md` §10: 권고 = 질문 3회·문서 고치기 2회·지식 문서/외부 AI 앱 0회 + Pro 7,500→3,000 · 추가 1,000회 ₩4,900→₩25,000 · Free 30 · Starter 150 (최악 원가 ≤ 가격의 40%). 대안 = 1회=1회 + Basic 700·Pro 1,400·추가 100회 ₩4,900.
@@ -50,7 +57,7 @@
 - 만든 것: 실비 장부 `ai_usage_daily`(모든 게이트웨이 호출 + Q note, 하루·워크스페이스·사용자·용도·모델) · 일일 브레이크(1차 뒷일 멈춤 · 2차 전부 · 기본 개발 1/3 · 운영 3/10 USD, env LLM_DAILY_BUDGET_USD/LLM_DAILY_HARD_USD) · 막힌 요청 Cue 횟수 안 깎음 · 관리자 알림 하루 1번 · 단가표 `services/llmPricing.js` 한 곳 + health-check 빠짐 검사. 상세 docs/AI_COST_AUDIT_2026-12-05.md §8.
 - 2단계 보완: docs/AI_MULTI_MODEL_STRATEGY.md «0단계»·«2단계 추가작업 a~g».
 - 검증: 동시 20건 = 20 · 브레이크 양성 대조(1차·2차) · 실HTTP user 15 기록 · 내부 주소 키 없으면 403 · Q note 실번역이 장부로 · health-check 103/103 · guard 88/89(이전과 같음) · 단가표 검사 양성 대조.
-- 운영 반영: 다음 배포 때(배포 슬롯 migrate-ai-usage-daily 등록). 배포 때 운영 .env LLM_MODEL_* 가 단가표에 있는지 볼 것. Fable 비차단 11건은 docs/FABLE_GATE_QUEUE.md 2026-12-05 (후속 — 2차 알림 빠짐·알림 먼저 적기·Q note /summary 500 등). 관리자 사용량 화면은 대기열 앞 일(이 표를 읽으면 됨).
+- 운영 반영: 다음 배포 때(배포 슬롯 migrate-ai-usage-daily 등록). 배포 때 운영 .env LLM_MODEL_* 가 단가표에 있는지 볼 것. Fable 비차단 11건은 docs/FABLE_GATE_QUEUE.md 2026-12-05 (후속 — 2차 알림 빠짐·알림 먼저 적기·Q note /summary 500 등). 관리자 사용량 화면은 대기열 앞 일(이 표를 읽으면 됨) → 12-05 방 8c5d926b 완료(37902cfec).
 - 영상 공방 관리 화면 · 여러 AI 1·2단계 설계는 대기열에 안 넣음(Irene 답이 «지금 상태 해결» 이라 보류 — 다음 지시 때).
 
 ### Irene 할 일
