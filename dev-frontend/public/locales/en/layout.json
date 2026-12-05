@@ -239,7 +239,8 @@
       "info": "Team info",
       "files": "Files",
       "bill": "Billing"
-    }
+    },
+    "aiUsage": "AI usage"
   },
   "user": {
     "profile": "My Profile",

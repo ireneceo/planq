@@ -23,7 +23,9 @@ function currentOwner(explicit) {
   const s = store();
   const req = s && s.req;
   const pick = (v) => { const n = Number(v); return Number.isInteger(n) && n > 0 ? n : 0; };
-  const businessId = pick(explicit && explicit.businessId) || pick(req && req.businessId);
+  // req.workspaceId — 창 헤더(X-Workspace-Id)가 서버 정본(active_business_id)과 같을 때만 채워진다(middleware/workspaceContext.observe).
+  //   access_scope 를 안 지나는 라우트(Cue /api/cue/help 등)가 0 으로 찍히던 것(2026-12-05 dev 실측 13줄 전부 0)을 메운다. 요청 값을 그대로 믿지 않는다.
+  const businessId = pick(explicit && explicit.businessId) || pick(req && req.businessId) || pick(req && req.workspaceId);
   const userId = pick(explicit && explicit.userId) || pick(req && req.user && req.user.id);
   return { businessId, userId };
 }

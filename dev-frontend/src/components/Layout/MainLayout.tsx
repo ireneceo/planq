@@ -6,6 +6,7 @@ import MenuHiddenPage from '../Common/MenuHiddenPage';
 import EditableNavSection, { type MoreRowProps } from './EditableNavSection';   // 사이드바 «메뉴 편집»(2026-10-16)
 import { useNavPrefsSave } from '../../hooks/useNavPrefsSave';
 import styled, { css } from 'styled-components';
+import ContentSkeleton from './ContentSkeleton';
 // ⑥ 멀티탭 chrome RR 탈피 — MainLayout 은 router-less zone 후보라 react-router 훅/Link 미사용.
 //   TabStore 소비로 전환(미러 모드에서 단일탭 동작 동일). Link → ChromeLink, useLocation/Navigate → chromeNav.
 import ChromeLink from '../Tab/ChromeLink'; import { withNavDesc, NavHoverTip } from './SidebarNavDesc';
@@ -1408,6 +1409,12 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children, tabMode: tabModeProp 
                     </InboxBadge>
                   )}
                 </NavItem>
+                {/* AI 사용량(2026-12-05, Irene «좌측 메뉴 상단 즈음») — 워크스페이스·사용자별 실비 장부 */}
+                <NavItem to="/admin/ai-usage" $isCollapsed={isCollapsed} $active={isActive('/admin/ai-usage')} data-testid="nav-admin-ai-usage"
+                  title={isCollapsed ? t('nav.aiUsage', 'AI 사용량') : undefined}>
+                  <NavIcon $isCollapsed={isCollapsed}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg></NavIcon>
+                  <NavLabel $isCollapsed={isCollapsed}>{t('nav.aiUsage', 'AI 사용량')}</NavLabel>
+                </NavItem>
               </NavSection>
               <NavSection>
                 <NavTitle $isCollapsed={isCollapsed}>{t('nav.adminSecSupport','고객 응대')}</NavTitle>
@@ -2581,37 +2588,6 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children, tabMode: tabModeProp 
 };
 
 export default MainLayout;
-
-// 페이지 로딩 중 본문 자리 — 껍데기(사이드바·헤더)는 그대로 두고 여기만 뛴다.
-//   하얀 화면보다 낫다. 레이아웃이 남아 있으면 사용자는 "느리다" 고 느끼지 "멈췄다" 고 느끼지 않는다.
-const ContentSkeleton: React.FC = () => (
-  <SkelWrap aria-busy="true" aria-live="polite">
-    <SkelHeader />
-    <SkelRow $w="70%" />
-    <SkelRow $w="92%" />
-    <SkelRow $w="84%" />
-    <SkelRow $w="60%" />
-  </SkelWrap>
-);
-const SkelWrap = styled.div`
-  display: flex; flex-direction: column; gap: 12px;
-  padding: 20px;
-`;
-const SkelHeader = styled.div`
-  height: 36px; width: 220px; border-radius: 10px;
-  background: linear-gradient(90deg, #F1F5F9 25%, #F8FAFC 50%, #F1F5F9 75%);
-  background-size: 200% 100%;
-  animation: planqSkel 1.2s ease-in-out infinite;
-  @keyframes planqSkel { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
-  @media (prefers-reduced-motion: reduce) { animation: none; }
-`;
-const SkelRow = styled.div<{ $w: string }>`
-  height: 56px; width: ${(p) => p.$w}; border-radius: 12px;
-  background: linear-gradient(90deg, #F1F5F9 25%, #F8FAFC 50%, #F1F5F9 75%);
-  background-size: 200% 100%;
-  animation: planqSkel 1.2s ease-in-out infinite;
-  @media (prefers-reduced-motion: reduce) { animation: none; }
-`;
 
 // #208 — 근무 상태 한 덩어리 (근태 + 업무 흐름)
 // 폰에서 시계·근태가 메뉴 스크롤 끝에 붙을 때의 자리.

@@ -133,6 +133,8 @@ export const ADMIN_MENUS: NavMenuEntry[] = [
   // 순서 = 사이드바 순서 (2026-10-08 정리 — 확인 필요 · 고객 응대 · 결제·구독 · 사용자 · 콘텐츠 · 모니터링 · 설정)
   { key: 'admin-dashboard', to: '/admin/dashboard', labelKey: 'nav.dashboard', section: 'admin', roles: 'any' },
   { key: 'admin-inbox', to: '/admin/inbox', labelKey: 'nav.inbox', section: 'admin', roles: 'any' },
+  // AI 사용량(2026-12-05) — 워크스페이스·사용자별 실비. Irene «좌측 메뉴 상단 즈음»
+  { key: 'admin-ai-usage', to: '/admin/ai-usage', labelKey: 'nav.aiUsage', section: 'admin', roles: 'any' },
   { key: 'admin-inquiries', to: '/admin/inquiries', labelKey: 'nav.inquiries', section: 'admin', roles: 'any' },
   { key: 'admin-feedback', to: '/admin/feedback', labelKey: 'nav.feedback', section: 'admin', roles: 'any' },
   { key: 'admin-support', to: '/admin/support', labelKey: 'nav.support', section: 'admin', roles: 'any' },

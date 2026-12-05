@@ -239,7 +239,8 @@
       "info": "팀 정보 DB",
       "files": "파일",
       "bill": "청구·입금"
-    }
+    },
+    "aiUsage": "AI 사용량"
   },
   "user": {
     "profile": "내 프로필",

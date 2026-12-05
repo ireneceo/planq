@@ -55,6 +55,7 @@ const DevStatusPage = lazyRetry(() => import('../pages/Admin/DevStatusPage'));
 const AdminLandingVisitsPage = lazyRetry(() => import('../pages/Admin/AdminLandingVisitsPage'));
 const AdminSocialPage = lazyRetry(() => import('../pages/Admin/AdminSocialPage'));
 const AdminCueQuestionsPage = lazyRetry(() => import('../pages/Admin/AdminCueQuestionsPage'));
+const AdminAiUsagePage = lazyRetry(() => import('../pages/Admin/AdminAiUsagePage'));
 const AdminWikiPage = lazyRetry(() => import('../pages/Admin/AdminWikiPage'));
 const AdminEmailLogsPage = lazyRetry(() => import('../pages/Admin/AdminEmailLogsPage'));
 const AdminPushLogsPage = lazyRetry(() => import('../pages/Admin/AdminPushLogsPage'));
@@ -139,6 +140,7 @@ export const APP_ROUTES: AppRouteDef[] = [
   { path: '/admin/feedback', roles: ['platform_admin'], element: <AdminFeedbackPage /> },
   { path: '/admin/dev-status', roles: ['platform_admin'], element: <DevStatusPage /> },
   { path: '/admin/landing-visits', roles: ['platform_admin'], element: <AdminLandingVisitsPage /> },
+  { path: '/admin/ai-usage', roles: ['platform_admin'], element: <AdminAiUsagePage /> },
   { path: '/admin/cue-questions', roles: ['platform_admin'], element: <AdminCueQuestionsPage /> },
   { path: '/admin/guide', roles: ['platform_admin'], element: <AdminWikiPage /> },
   // ★ 라우트 표는 두 벌이다(App.tsx = shell / 여기 = 탭 모드). 한쪽만 넣으면 탭에서 빈 화면이 된다
