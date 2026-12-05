@@ -1,0 +1,102 @@
+{
+  "version": "1.70.24",
+  "date": "2026-12-05",
+  "_auto": true,
+  "_range": "f32b9e50..544f08a7",
+  "summary": {
+    "ko": "청구서 메일 CC·날짜 수정, 메일·푸시·업무 화면 사용성이 좋아졌어요",
+    "en": "Invoice CC and date editing added, with smoother email, push, and workspace experience"
+  },
+  "items": [
+    {
+      "ko": {
+        "title": "청구서 메일에 고객별 참조(CC) 주소 지정",
+        "body": "Q Bill에서 청구서를 보낼 때 고객별로 참조(CC) 주소를 저장해 둘 수 있어요. 발송·재발송·독촉·자동 청구까지 모두 같은 CC가 적용되고, 보내기 전 확인 창에서도 CC 주소를 한눈에 볼 수 있습니다."
+      },
+      "en": {
+        "title": "Set per-customer CC addresses for invoice emails",
+        "body": "In Q Bill, you can now save a CC address for each customer when sending invoices. The same CC is applied to send, resend, reminder, and automatic invoices, and you can review the CC address in the confirmation dialog before sending."
+      }
+    },
+    {
+      "ko": {
+        "title": "보낸 청구서 날짜를 바로 고칠 수 있어요",
+        "body": "Q Bill에서 이미 보낸 청구서의 발행일, 결제 기한, 회차 기한을 취소·재발송 없이 바로 수정할 수 있습니다. 잘못된 날짜로 보낸 청구서를 더 빠르게 정리하세요."
+      },
+      "en": {
+        "title": "Edit sent invoice dates without canceling",
+        "body": "In Q Bill, you can now directly edit the issue date, payment due date, and installment due date of already sent invoices, without canceling or resending them. Fix incorrect dates on sent invoices more quickly."
+      }
+    },
+    {
+      "ko": {
+        "title": "청구서를 고객 Q Talk 방에 다시 올려 추적 발송",
+        "body": "청구서 화면에서 고객 Q Talk 방에 청구서를 다시 올려 추적 발송할 수 있습니다. 팀 방에는 참고용 카드가 붙고, 상세 버튼 구성이 4칸으로 정리되어 필요한 기능을 더 쉽게 찾을 수 있습니다."
+      },
+      "en": {
+        "title": "Repost invoices to customer Q Talk rooms for tracking",
+        "body": "From the invoice screen, you can repost invoices to the customer’s Q Talk room for tracking. A reference card is added to team rooms, and the detail buttons are reorganized into four slots so you can find key actions more easily."
+      }
+    },
+    {
+      "ko": {
+        "title": "메일 연결 시 서버·포트를 더 똑똑하게 맞춰줘요",
+        "body": "메일 계정 연결에서 받기 서버 이름이 비어 있으면 mail.도메인이나 메일 서버 정보를 자동으로 찾아 붙입니다. POP3 포트로 연결을 시도하면 같은 서버의 IMAP 993으로 바꿔 연결하고, 보내기 587 무응답 시 465로 재시도해 연결 성공률을 높였습니다."
+      },
+      "en": {
+        "title": "Smarter server and port handling for mail connections",
+        "body": "When connecting mail accounts, if the incoming server name is empty, PlanQ now auto-fills it using mail.domain or mail server records. If a POP3 port is used, it switches to IMAP 993 on the same server, and if sending on port 587 fails, it retries on 465 to improve connection success."
+      }
+    },
+    {
+      "ko": {
+        "title": "메일 목록 긴 제목도 한 줄로 깔끔하게 표시",
+        "body": "Q mail 목록에서 제목이 긴 메일도 한 줄로 말줄임표(…)로 정리되어 보입니다. 줄이 어긋나거나 글자가 잘리는 현상을 줄여 읽기 편해졌습니다."
+      },
+      "en": {
+        "title": "Long email subjects now neatly truncated in one line",
+        "body": "In Q mail lists, long email subjects are now displayed on a single line with an ellipsis (…). This reduces misaligned rows and cut-off text, making long subject lines easier to scan."
+      }
+    },
+    {
+      "ko": {
+        "title": "업무·알림 화면 탭 이름과 창 제목을 통일",
+        "body": "내 메일 계정·내 데이터 등 쿼리가 붙는 화면의 탭 이름과 창 제목이 실제 메뉴 이름과 같게 맞춰졌습니다. 알림·활동 기록·내 업무 환경 등 화면 간 이동 시에도 제목이 뒤섞이지 않고 일관되게 보입니다."
+      },
+      "en": {
+        "title": "Unified tab and window titles across work screens",
+        "body": "For screens like My Mail Accounts and My Data, tab names and window titles now match the actual menu names, even when query parameters are used. When moving between Notifications, Activity Log, My Workspace, and similar screens, titles stay consistent instead of being mixed up."
+      }
+    },
+    {
+      "ko": {
+        "title": "채팅·프로젝트·고객 이력에 워크스페이스 표시명 사용",
+        "body": "채팅 프로젝트 정보, 멤버 목록, 대화방, 고객 이력 등에서 계정 실명 대신 워크스페이스에서 설정한 표시명이 보이도록 바뀌었습니다. 팀에서 쓰는 이름 기준으로 화면을 더 자연스럽게 볼 수 있습니다."
+      },
+      "en": {
+        "title": "Workspace display names shown in chats and project info",
+        "body": "In chat project info, member lists, rooms, and customer history, PlanQ now shows the workspace display name instead of the account’s real name. This makes screens more natural to read based on the names your team actually uses."
+      }
+    },
+    {
+      "ko": {
+        "title": "그 밖의 개선",
+        "body": "푸시 알림 실패가 일시적인 경우 운영 알림이 과하게 쌓이지 않도록 조정했습니다. 업무 공개 범위에서 ‘특정 프로젝트’를 선택했는데 연결된 프로젝트가 없으면 이유와 연결 방법을 안내하고, 잘못된 설정은 적용되지 않도록 막았습니다."
+      },
+      "en": {
+        "title": "Other improvements",
+        "body": "Operational alerts for push notification failures are now reduced when the issue is only temporary. When selecting “Specific project” for task visibility with no linked project, PlanQ now explains why and how to link one, and prevents applying invalid settings."
+      }
+    },
+    {
+      "ko": {
+        "title": "보안과 안정성 강화",
+        "body": "데이터를 더 안전하게 지키도록 보안과 안정성을 강화했습니다."
+      },
+      "en": {
+        "title": "Security and stability improvements",
+        "body": "We strengthened security and stability to keep your data safer."
+      }
+    }
+  ]
+}
