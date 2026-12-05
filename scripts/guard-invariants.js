@@ -4093,7 +4093,24 @@ function checkNavRegistry() {
       if (!allowed.has(strip(l))) fails.push(`${name}: ${l} — config/navMenus 표에 없다(권한 숨김·검색·탭 + 에서 빠진다)`);
     }
   }
-  report('navregistry', `사이드바 메뉴 경로 ⊂ 메뉴 표 (${n}개 경로)`, fails.length === 0, fails);
+  // ② 워크스페이스 사이드바 메뉴는 «무엇을 하는 곳인지» 설명이 ko/en 둘 다 있어야 한다 (2026-12-05 — SidebarNavDesc).
+  //    빠지면 그 메뉴만 말풍선이 조용히 안 뜬다(설명 없는 메뉴 = 원래 줄 그대로라 눈에 안 띈다).
+  //    대상 = 기본·협업·개인 칸(main·features·personal). 통계·설정 하위 줄은 이름이 곧 뜻이라 제외.
+  const keyOfTo = new Map([...nav.slice(wsStart, adStart).matchAll(/key:\s*'([^']+)',\s*to:\s*'([^']+)'[^}]*section:\s*'(main|features|personal)'/g)].map((m) => [m[2], m[1]]));
+  const loc = (lang) => { try { return JSON.parse(read(`${ROOT}/dev-frontend/public/locales/${lang}/layout.json`)).nav || {}; } catch { return {}; } };
+  const navKo = loc('ko'); const navEn = loc('en');
+  const wsBody = region('workspace') || '';
+  let d = 0;
+  for (const m of wsBody.matchAll(/\bto="([^"]+)"/g)) {
+    const key = keyOfTo.get(m[1]);
+    if (!key) continue;   // 메뉴 표 밖 경로는 위 ① 이 잡는다
+    d += 1;
+    for (const [lang, n2] of [['ko', navKo], ['en', navEn]]) {
+      if (!n2.desc || !String(n2.desc[key] || '').trim()) fails.push(`${m[1]}: 메뉴 설명 nav.desc.${key} 가 ${lang}/layout.json 에 없다(사이드바 말풍선이 안 뜬다)`);
+    }
+  }
+  if (!d) fails.push('워크스페이스 구간에서 설명 대상 메뉴 0건 — 판정 불가(거짓 통과 방지)');
+  report('navregistry', `사이드바 메뉴 경로 ⊂ 메뉴 표 (${n}개 경로) · 메뉴 설명 ko/en (${d}개)`, fails.length === 0, fails);
 }
 
 // ═══════════════════════════════════════════════

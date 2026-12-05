@@ -8,7 +8,7 @@ import { useNavPrefsSave } from '../../hooks/useNavPrefsSave';
 import styled, { css } from 'styled-components';
 // ⑥ 멀티탭 chrome RR 탈피 — MainLayout 은 router-less zone 후보라 react-router 훅/Link 미사용.
 //   TabStore 소비로 전환(미러 모드에서 단일탭 동작 동일). Link → ChromeLink, useLocation/Navigate → chromeNav.
-import ChromeLink from '../Tab/ChromeLink';
+import ChromeLink from '../Tab/ChromeLink'; import { withNavDesc, NavHoverTip } from './SidebarNavDesc';
 import { useChromeLocation, useChromeNav } from '../../hooks/useChromeNav';
 import { useTranslation } from 'react-i18next';
 import { displayName } from '../../utils/displayName';
@@ -375,7 +375,7 @@ const navItemCss = css<{ $active?: boolean; $isCollapsed?: boolean }>`
     &:active { background: rgba(255, 255, 255, 0.16); }
   }
 `;
-const NavItem = styled(ChromeLink).attrs({ paintFirst: true })<{ $active?: boolean; $isCollapsed?: boolean }>`${navItemCss}`;
+const NavItem = withNavDesc(styled(ChromeLink).attrs({ paintFirst: true })<{ $active?: boolean; $isCollapsed?: boolean }>`${navItemCss}`);   // 메뉴 설명 표식(SidebarNavDesc)
 // «더보기 (n)» 줄 — 메뉴 줄과 같은 모양(같은 css 한 벌)의 버튼
 const NavMoreBtn = styled.button<{ $active?: boolean; $isCollapsed?: boolean }>`
   ${navItemCss}
@@ -1274,7 +1274,7 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children, tabMode: tabModeProp 
         )}
       </MobileHeader>
 
-      <Overlay $show={sidebarOpen} onClick={() => setSidebarOpen(false)} />
+      <Overlay $show={sidebarOpen} onClick={() => setSidebarOpen(false)} /><NavHoverTip />
 
       <Sidebar data-pq-sidebar="" $isOpen={sidebarOpen} $isCollapsed={isCollapsed} $tabMode={tabMode} onClick={closeMenuOnNav}>
         <SidebarHeader $isCollapsed={isCollapsed}>

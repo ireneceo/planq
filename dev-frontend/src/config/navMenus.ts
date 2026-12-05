@@ -351,3 +351,14 @@ export function workspaceSwitchLanding(currentPath: string, target: {
   const best = workspaceMenuForPath(currentPath);
   return isVisible(best) ? (best as NavMenuEntry).to : fallback;
 }
+
+/**
+ * 사이드바 메뉴 줄의 «무엇을 하는 곳인지» 설명 (2026-12-05, Irene «좌측 메뉴에 마우스 오버하면 … 실제 메뉴의 역할과 목적을 보이게»).
+ *   문구는 layout 네임스페이스 `nav.desc.<메뉴 key>`(설명 한 줄) · `nav.role.<메뉴 key>`(제품 이름 메뉴만 — «상담 관리» 같은 짧은 뜻).
+ *   메뉴 key 를 정본으로 쓰므로 표에 메뉴를 더하면 설명 키도 같이 생긴다 — 빠뜨리면 가드 navregistry 가 막는다.
+ *   사이드바 링크는 메뉴의 첫 화면(`to`)과 똑같은 주소라 **정확히 같은 것만** 짝짓는다(하위 경로 X — 관리 화면 링크가 엉뚱한 설명을 받지 않게).
+ */
+export function sidebarMenuDescKeys(to: string): { descKey: string; roleKey: string } | null {
+  const m = WORKSPACE_MENUS.find((x) => x.to === to);
+  return m ? { descKey: `nav.desc.${m.key}`, roleKey: `nav.role.${m.key}` } : null;
+}
