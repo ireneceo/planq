@@ -39,6 +39,7 @@
     "pricing": "Pricing"
   },
   "scope": {
+    "private": "Personal vault",
     "workspace": "Whole workspace",
     "project": "Specific project",
     "client": "Specific client"

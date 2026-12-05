@@ -39,6 +39,7 @@
     "pricing": "가격"
   },
   "scope": {
+    "private": "개인 보관함",
     "workspace": "전체 워크스페이스",
     "project": "특정 프로젝트",
     "client": "특정 고객"
