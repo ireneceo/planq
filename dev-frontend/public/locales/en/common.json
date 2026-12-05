@@ -456,7 +456,8 @@
       "add_project_note": "Project note",
       "add_client_interaction": "Consultation record",
       "create_knowledge_item": "Create Q info item",
-      "create_mail_reply_draft": "Mail reply draft"
+      "create_mail_reply_draft": "Mail reply draft",
+      "remember_for_cue": "Have Cue remember this"
     },
     "toolDo": {
       "create_task": "Add task",
@@ -483,7 +484,8 @@
       "add_project_note": "Add note",
       "add_client_interaction": "Save record",
       "create_knowledge_item": "Create",
-      "create_mail_reply_draft": "Create draft"
+      "create_mail_reply_draft": "Create draft",
+      "remember_for_cue": "Remember"
     },
     "toolDone": {
       "task_batch": "Added {{n}} tasks",
@@ -511,7 +513,11 @@
       "add_project_note": "Note added",
       "add_client_interaction": "Record saved",
       "create_knowledge_item": "Item created",
-      "create_mail_reply_draft": "Draft created (not sent)"
+      "create_mail_reply_draft": "Draft created (not sent)",
+      "remember_for_cue": "Saved to Cue memory",
+      "remember_personal": "Saved to my Cue memory",
+      "remember_active": "Saved to workspace knowledge — Cue uses it from now on",
+      "remember_pending": "Proposed — Cue uses it once an owner or admin confirms"
     },
     "field": {
       "title": "Title",
@@ -596,7 +602,11 @@
       "completed": "Completed",
       "reviewing": "In review",
       "in_progress": "In progress",
-      "not_started": "Not started"
+      "not_started": "Not started",
+      "terminology": "Terminology",
+      "decision": "Decision",
+      "client_trait": "Client trait",
+      "reply_style": "Client reply style"
     },
     "target": {
       "task": "Task",
@@ -622,6 +632,17 @@
       "reviewer_requester_auto": "You (the requester) become a reviewer automatically",
       "reviewers_notified": "{{count}} reviewer(s) will be notified",
       "watchers_notified": "Watchers are notified and can see this task: {{names}}"
+    },
+    "correction": {
+      "open": "That's wrong",
+      "ph": "Tell Cue the correct answer in one line",
+      "send": "Send",
+      "cancel": "Cancel",
+      "doneActive": "Corrected — Cue uses this from now on",
+      "donePending": "Sent — Cue uses it once an owner or admin confirms",
+      "errSecret": "Values that look like passwords, tokens or keys cannot be saved.",
+      "errStaff": "Only team members can correct Cue.",
+      "errGeneric": "Could not send. Please try again shortly."
     }
   },
   "cue": {

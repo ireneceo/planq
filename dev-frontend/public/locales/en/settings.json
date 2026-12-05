@@ -856,12 +856,45 @@
       "client_trait": "Client trait",
       "terminology": "Terminology",
       "decision": "Decision",
-      "custom": "Other"
+      "custom": "Other",
+      "reply_style": "Client reply style"
     },
     "removeConfirmTitle": "Delete this knowledge card?",
     "removeConfirmBody": "Cue will no longer refer to \"{{title}}\".",
     "removeFailed": "Couldn't delete. Please try again shortly.",
-    "cancel": "Cancel"
+    "cancel": "Cancel",
+    "propose": "Propose knowledge",
+    "proposeConfirm": "Propose",
+    "addedPending": "Proposed — Cue uses it once an owner or admin accepts it",
+    "replyStyleHint": "Describe only the tone, format and order of Cue replies to clients. Contacts, amounts and addresses are not allowed, and an owner or admin confirms it first.",
+    "pendingGroup2": "Proposals — review needed",
+    "replyConfirmTitle": "Use as client reply style?",
+    "replyConfirmBody": "\"{{title}}\" will be used in Cue replies that go to clients (client chat drafts and auto replies). Cue follows it only for tone, format and order, never as a source of facts.",
+    "replyConfirmOk": "Use in client replies",
+    "err": {
+      "secret": "Values that look like passwords, tokens or keys cannot be saved.",
+      "replyFact": "Client reply style cannot contain emails, phone numbers, addresses or amounts. Describe tone, format and order only.",
+      "staffOnly": "Only team members can do this.",
+      "generic": "Something went wrong. Please try again shortly."
+    },
+    "source": {
+      "auto_mined": "Auto-suggested",
+      "user": "",
+      "cue_chat": "From a Cue chat",
+      "correction": "Learned from draft edits",
+      "feedback": "From \"That's wrong\""
+    },
+    "mine": {
+      "title": "My Cue memory",
+      "desc": "Your own preferences Cue uses only when you ask Q helper (answer format, length, order…). Only you can see them — not even owners or admins.",
+      "add": "Add memory",
+      "titlePh": "e.g. Report format",
+      "bodyPh": "e.g. Summaries as three bullets, conclusion first",
+      "save": "Save",
+      "edit": "Edit",
+      "empty": "Nothing yet. You can also tell Q helper \"from now on, …\".",
+      "removeTitle": "Delete this memory?"
+    }
   },
   "pushDiag": {
     "env": "Environment",

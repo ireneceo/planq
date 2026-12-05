@@ -22,6 +22,7 @@ export interface CueTurn {
   sources?: Array<{ slug: string; title: string }>;  // Q위키 RAG 근거 article
   logId?: number | null;                              // KNOWLEDGE_LOOP 축2 — 피드백 대상 로그
   feedback?: 'helpful' | 'not_helpful';               // 제출된 피드백 (재클릭 차단)
+  correction?: 'active' | 'pending';                   // «틀렸어요» 로 보낸 바로잡음 — 반영됨 / 확인 기다림 (재제출 차단)
   /** #81 — Cue 실행 제안(확인 카드). 한 답에 최대 3장, 서로 독립 — 카드마다 상태·결과를 따로 든다(2026-10-12 Fable D2). */
   actions?: CueTurnAction[];
   /** 흘려 받는 중 서버가 «워크스페이스에서 찾는 중» 이라 알렸다(docs/CUE_STREAMING_DESIGN.md). 글이 흐르기 시작하면 글이 보인다. */
@@ -255,6 +256,23 @@ export function useCueChat(opts: Options) {
     } catch { /* 피드백 실패는 조용히 무시 */ }
   }, [isGuest, setTurns]);
 
+  // «틀렸어요» — 워크스페이스 답에 맞는 내용 한 줄을 보내 지식 카드로(2026-12-05 · 설계 §3 ⑤). 실패는 사유 키를 돌려 화면이 말한다.
+  const sendCorrection = useCallback(async (turnIdx: number, correct: string, businessId: number): Promise<{ ok: boolean; message?: string }> => {
+    const target = turnsRef.current[turnIdx];
+    if (!target || target.correction || !correct.trim()) return { ok: false };
+    try {
+      const r = await apiFetch(`/api/businesses/${businessId}/cue-knowledge/correction`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ correct: correct.trim(), question: target.q, answer_excerpt: String(target.a || '').slice(0, 200) }),
+      });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok || !j.success) return { ok: false, message: j.message || 'failed' };
+      const status: 'active' | 'pending' = j.data?.status === 'active' ? 'active' : 'pending';
+      setTurns((prev) => prev.map((tn, i) => (i === turnIdx ? { ...tn, correction: status } : tn)));
+      return { ok: true };
+    } catch { return { ok: false, message: 'failed' }; }
+  }, [setTurns]);
+
   const setAction = useCallback((turnIdx: number, cardIdx: number, patch: Partial<CueTurnAction>) => {
     setTurns((prev) => prev.map((tn, i) => i === turnIdx
       ? { ...tn, actions: (tn.actions || []).map((x, k) => k === cardIdx ? { ...x, ...patch } : x) }
@@ -274,6 +292,6 @@ export function useCueChat(opts: Options) {
     //   버튼을 잠근다. 별도 상태로 쪼개면 이번 추출이 "동작 무변경" 이 아니게 된다.
     //   새 표면(우측 패널)은 이걸 쓸 일이 없다.
     setSubmitting,
-    submit, sendAnswerFeedback, onActionExecuted, onActionDismiss,
+    submit, sendAnswerFeedback, sendCorrection, onActionExecuted, onActionDismiss,
   };
 }

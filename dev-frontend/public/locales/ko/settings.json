@@ -856,12 +856,45 @@
       "client_trait": "고객 특성",
       "terminology": "용어",
       "decision": "결정 사항",
-      "custom": "기타"
+      "custom": "기타",
+      "reply_style": "고객 답장 방식"
     },
     "removeConfirmTitle": "지식 카드를 삭제할까요?",
     "removeConfirmBody": "«{{title}}» 을 Cue 가 더 이상 참고하지 않습니다.",
     "removeFailed": "삭제하지 못했어요. 잠시 후 다시 시도해 주세요.",
-    "cancel": "취소"
+    "cancel": "취소",
+    "propose": "지식 제안",
+    "proposeConfirm": "제안",
+    "addedPending": "제안했어요 — 대표·관리자가 수락하면 Cue 가 씁니다",
+    "replyStyleHint": "고객에게 가는 Cue 답의 말투·형식·순서만 적어 주세요. 연락처·금액·주소는 넣을 수 없고, 대표·관리자가 확인한 뒤 쓰입니다.",
+    "pendingGroup2": "제안 — 검토 필요",
+    "replyConfirmTitle": "고객 답장 방식으로 켤까요?",
+    "replyConfirmBody": "«{{title}}» 은 고객에게 가는 Cue 답(고객 대화방 초안·자동 답장)에 쓰입니다. 말투·형식·순서만 따르고 사실의 근거로는 쓰지 않습니다.",
+    "replyConfirmOk": "고객 답에 쓰기",
+    "err": {
+      "secret": "비밀번호·토큰·키처럼 보이는 값은 저장할 수 없어요.",
+      "replyFact": "고객 답장 방식에는 이메일·전화·주소·금액을 넣을 수 없어요. 말투·형식·순서만 적어 주세요.",
+      "staffOnly": "팀 멤버만 쓸 수 있어요.",
+      "generic": "처리하지 못했어요. 잠시 후 다시 시도해 주세요."
+    },
+    "source": {
+      "auto_mined": "자동 제안됨",
+      "user": "",
+      "cue_chat": "Cue 대화에서",
+      "correction": "초안 고침에서 배움",
+      "feedback": "«틀렸어요» 에서"
+    },
+    "mine": {
+      "title": "내 Cue 기억",
+      "desc": "내가 Q helper 에 물을 때만 Cue 가 참고하는 나의 선호입니다(답 형식·길이·순서 등). 나만 보이고 대표·관리자도 볼 수 없습니다.",
+      "add": "기억 추가",
+      "titlePh": "예: 보고 형식",
+      "bodyPh": "예: 요약은 세 줄 글머리표로, 결론을 먼저",
+      "save": "저장",
+      "edit": "고치기",
+      "empty": "아직 없습니다. Q helper 에 «앞으로는 ~ 해 줘» 라고 말해도 저장할 수 있어요.",
+      "removeTitle": "이 기억을 지울까요?"
+    }
   },
   "pushDiag": {
     "env": "실행 환경",

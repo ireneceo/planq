@@ -1644,6 +1644,8 @@ router.delete('/:businessId/:id', authenticateToken, checkBusinessAccess, async 
       );
       // 2. messages
       await Message.destroy({ where: { conversation_id: convId }, transaction: t });
+      //    Cue 초안 고침 기록(학습 재료 — 원문이 들어 있다)도 대화와 같이 지운다(2026-12-05 · Fable 차단 6)
+      await require('../models').CueCorrection.destroy({ where: { conversation_id: convId }, transaction: t });
       // 3. conversation_participants
       await removeRows({ conversation_id: convId }, { transaction: t });   // viewer 행까지(FK)
       // 4. task_candidates

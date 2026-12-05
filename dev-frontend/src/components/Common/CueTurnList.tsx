@@ -4,7 +4,9 @@
 // 확인 카드·근거 링크·피드백 버튼이 한쪽에만 붙는 일이 생긴다 — 이 저장소가 여러 번 겪었다.
 //
 // 동작(상태·API)은 hooks/useCueChat.ts 가 갖는다. 여기는 그리기만 한다.
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { isEnterAction } from '../../utils/imeKey';
 import CueActionCard from './CueActionCard';
 import CueTaskBatch, { isTaskBatch } from '../QTask/CueTaskBatch';
 import CueMeetingLink from './CueMeetingLink';
@@ -23,10 +25,12 @@ interface Props {
   onOpenResult: (r: CueActionResult) => void;
   /** Q위키 근거 링크 클릭 — 표면마다 여는 방식이 다르다 */
   onOpenSource?: (slug: string) => void;
+  /** «틀렸어요» — 워크스페이스 답에 맞는 내용을 보내 지식 카드로(설계 §3 ⑤). 없으면 버튼을 안 그린다 */
+  onCorrect?: (turnIdx: number, correct: string, businessId: number) => Promise<{ ok: boolean; message?: string }>;
 }
 
 export default function CueTurnList({
-  turns, mode, businessId, onFeedback, onActionExecuted, onActionDismiss, onOpenResult, onOpenSource,
+  turns, mode, businessId, onFeedback, onActionExecuted, onActionDismiss, onOpenResult, onOpenSource, onCorrect,
 }: Props) {
   const { t } = useTranslation('common');
   const { t: tw } = useTranslation('wiki');
@@ -64,6 +68,8 @@ export default function CueTurnList({
                       ? t('qhelper.toolDone.task_batch', { n: act.result.count || 0, defaultValue: `업무 ${act.result.count || 0}개를 추가했어요` })
                       : act.result.replayed
                       ? t('qhelper.action.replayed', '이미 처리된 요청이에요')
+                      : act.result.card_status
+                        ? t(`qhelper.toolDone.remember_${act.result.card_status}`, { defaultValue: t('qhelper.toolDone.remember_for_cue', '기억해 두었어요') as string })
                       : act.result.moved_ids
                         ? t('qhelper.action.movedDone', { count: act.result.moved_ids.length, defaultValue: `일정 ${act.result.moved_ids.length}건을 옮겼어요` })
                         : t(`qhelper.toolDone.${act.result.tool}`, { defaultValue: t('qhelper.action.doneGeneric', '처리했어요') as string })}</span>
@@ -159,6 +165,9 @@ export default function CueTurnList({
                 )}
               </FeedbackRow>
             )}
+            {mode === 'workspace' && onCorrect && businessId != null && !tn.loading && !tn.error && tn.a && (
+              <CorrectionRow turnIdx={i} done={tn.correction} onCorrect={(ti, c) => onCorrect(ti, c, businessId)} />
+            )}
           </A>
         </TurnRow>
       ))}
@@ -166,7 +175,61 @@ export default function CueTurnList({
   );
 }
 
+/** «틀렸어요» 한 버튼 → 한 줄 입력(맞는 내용). 보낸 뒤에는 반영됨 / 확인 기다림 한 줄. */
+function CorrectionRow({ turnIdx, done, onCorrect }: { turnIdx: number; done?: 'active' | 'pending'; onCorrect: (turnIdx: number, correct: string) => Promise<{ ok: boolean; message?: string }> }) {
+  const { t } = useTranslation('common');
+  const [open, setOpen] = useState(false);
+  const [text, setText] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  if (done) {
+    return <FeedbackDone data-testid="cue-correction-done">{done === 'active'
+      ? t('qhelper.correction.doneActive', '고쳐 두었어요 — 이제 Cue 가 이 내용을 씁니다')
+      : t('qhelper.correction.donePending', '보냈어요 — 대표·관리자가 확인하면 Cue 가 씁니다')}</FeedbackDone>;
+  }
+  if (!open) {
+    return (
+      <FeedbackRow>
+        <FeedbackBtn type="button" data-testid="cue-correction-open" onClick={() => setOpen(true)}>{t('qhelper.correction.open', '틀렸어요')}</FeedbackBtn>
+      </FeedbackRow>
+    );
+  }
+  const send = async () => {
+    if (busy || !text.trim()) return;
+    setBusy(true); setErr(null);
+    const r = await onCorrect(turnIdx, text);
+    setBusy(false);
+    if (!r.ok) {
+      setErr(r.message === 'secret_not_allowed' ? t('qhelper.correction.errSecret', '비밀번호·토큰·키처럼 보이는 값은 저장할 수 없어요.') as string
+        : r.message === 'staff_only' ? t('qhelper.correction.errStaff', '팀 멤버만 고칠 수 있어요.') as string
+          : t('qhelper.correction.errGeneric', '보내지 못했어요. 잠시 후 다시 시도해 주세요.') as string);
+    }
+  };
+  return (
+    <CorrectionBox>
+      {/* draft-exempt: 답 한 개에 붙는 한 줄 바로잡음 — 그 답(턴)이 사라지면 고칠 대상도 없다 */}
+      <CorrectionInput
+        data-testid="cue-correction-input" autoFocus value={text} maxLength={1000}
+        placeholder={t('qhelper.correction.ph', '맞는 내용을 한 줄로 알려 주세요') as string}
+        onChange={(e) => setText(e.target.value)}
+        onKeyDown={(e) => { if (isEnterAction(e)) { e.preventDefault(); void send(); } }}
+      />
+      <FeedbackBtn type="button" data-testid="cue-correction-send" disabled={busy || !text.trim()} onClick={() => void send()}>{t('qhelper.correction.send', '보내기')}</FeedbackBtn>
+      <FeedbackBtn type="button" onClick={() => { setOpen(false); setErr(null); }}>{t('qhelper.correction.cancel', '취소')}</FeedbackBtn>
+      {err && <CorrectionErr role="alert">{err}</CorrectionErr>}
+    </CorrectionBox>
+  );
+}
+
 import styled from 'styled-components';
+
+const CorrectionBox = styled.div`display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 4px;`;
+const CorrectionInput = styled.input`
+  flex: 1 1 200px; min-width: 0; height: 32px; padding: 0 10px; font-size: 0.8125rem;
+  border: 1px solid #E2E8F0; border-radius: 8px; background: #fff;
+  &:focus { outline: none; border-color: #14B8A6; }
+`;
+const CorrectionErr = styled.div`flex-basis: 100%; font-size: 0.75rem; color: #B91C1C;`;
 
 const TurnRow = styled.div`
   margin-bottom: 16px;

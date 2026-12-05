@@ -39,6 +39,8 @@ export interface CueProposal {
   card?: CueCard;
 }
 export interface CueActionResult {
+  /** remember_for_cue — personal | active | pending (결과 줄 문구) */
+  card_status?: string;
   tool: string;
   entity_type: string | null;
   entity_id: number | null;

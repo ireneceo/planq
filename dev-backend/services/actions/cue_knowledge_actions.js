@@ -13,7 +13,8 @@ const { fail, done } = require('./_subject');
 // 감사 — createAuditLog 는 경로에 따라 Promise 가 아닐 수 있다(undefined.catch 로 저장 뒤 500 이 났다). 실패해도 본 동작은 산다.
 function audit(entry) {
   try {
-      const p = createAuditLog(entry);
+    const { createAuditLog } = require('../auditService');
+    const p = createAuditLog(entry);
     if (p && typeof p.catch === 'function') p.catch(() => {});
   } catch { /* 감사 실패는 본 동작을 막지 않는다 */ }
 }
@@ -26,8 +27,11 @@ const SOURCES = ['auto_mined', 'user', 'cue_chat', 'correction', 'feedback'];
 //   ② 잘 알려진 키 접두(sk-, ghp_, xox?-, AKIA…) · «Bearer <긴 값>» · JWT(eyJ….….)
 //   ③ 공백 없는 24자 이상 무작위열(영문 대소문자·숫자가 섞인 것)
 //   음성 대조: «비밀번호는 각자 관리한다»(값 없음) · «견적서에 VAT 별도» · URL(경로 단어) · 한글 긴 문장은 통과.
+const SECRET_NAME = '(비밀번호|비번|패스워드|암호|password|passwd|pwd|\\bpw\\b|secret|시크릿|api[\\s_-]?(key|키)|access[\\s_-]?key|token|토큰|인증키)';
 const SECRET_PATTERNS = [
-  /(비밀번호|패스워드|password|passwd|\bpw\b|secret|시크릿|api[\s_-]?key|access[\s_-]?key|token|토큰|인증키)\s*(은|는|이|가)?\s*[:=：]\s*\S{4,}/i,
+  // 이름 뒤 값 — 구분자(:=)·조사(은는이가)·«is» 는 있어도 없어도 된다(«서버 비밀번호는 Abc12345!», «와이파이 비번 planq2026!!»).
+  //   값 = 공백 없는 ASCII 6자 이상 + 글자와 (숫자 또는 특수문자)가 섞인 것 — «비밀번호는 각자 관리한다»(한글 값)는 통과한다.
+  new RegExp(`${SECRET_NAME}\\s*(은|는|이|가|을|를)?\\s*(:|=|：|is|was)?\\s*(?=[!-~]*[A-Za-z])(?=[!-~]*[0-9!@#$%^&*_+=~?-])[!-~]{6,}`, 'i'),
   /\b(sk|pk|rk)-[A-Za-z0-9_-]{16,}/,
   /\b(ghp|gho|ghu|ghs|github_pat)_[A-Za-z0-9_]{20,}/,
   /\bxox[abpr]-[A-Za-z0-9-]{10,}/,
@@ -49,7 +53,8 @@ const CUSTOMER_FACT_PATTERNS = [
   /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/,                       // 이메일
   /(\+?\d{1,3}[\s.-]?)?\(?0?\d{1,3}\)?[\s.-]?\d{3,4}[\s.-]?\d{4}/,          // 전화
   /https?:\/\/|www\.[A-Za-z0-9-]+\.|\b[a-z0-9-]+\.(com|net|kr|co|io|org)\b/i, // 주소
-  /[₩$€¥£]\s?\d|\d[\d,.]*\s?(원|만\s?원|천\s?원|억|달러|usd|krw|eur)\b/i,    // 금액
+  // 금액 — 한글 단위 뒤에는 \b 를 쓰지 않는다(JS \b 는 ASCII 경계라 «50,000원 이라고» 가 빠졌다 — Fable 완료 검증 차단 2)
+  /[₩$€¥£]\s?\d|\d[\d,.]*\s?(만\s?원|천\s?원|원|억|만|달러|유로|엔)|\d[\d,.]*\s?(usd|krw|eur|jpy|won)\b/i,
 ];
 function hasCustomerFact(text) {
   const s = String(text || '');
@@ -187,6 +192,7 @@ async function updateMine(who, businessId, id, b = {}) {
   if (!title || !body) return fail('title_body_required', 400);
   if (looksSecret(`${title}\n${body}`)) return fail('secret_not_allowed', 400);
   await row.update({ title, body });
+  audit({ userId: who.userId, businessId, action: 'cue_knowledge.update', targetType: 'CueKnowledge', targetId: row.id, newValue: { scope: 'personal' } });
   return done(row);
 }
 async function deleteMine(who, businessId, id) {
@@ -194,6 +200,7 @@ async function deleteMine(who, businessId, id) {
   if (!role) return fail('staff_only', 403);
   const { CueKnowledge } = require('../../models');
   const n = await CueKnowledge.destroy({ where: { id, ...personalWhere(businessId, who.userId) } });
+  if (n) audit({ userId: who.userId, businessId, action: 'cue_knowledge.delete', targetType: 'CueKnowledge', targetId: Number(id), newValue: { scope: 'personal' } });
   return n ? done(null) : fail('not_found', 404);
 }
 

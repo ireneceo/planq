@@ -1,5 +1,5 @@
 {
-  "_generated": "2026-12-03",
+  "_generated": "2026-12-05",
   "_db": "planq_dev_db",
   "_note": "스키마 변경 후 `node scripts/dump-schema.js` 로 갱신할 것. guard-invariants schemacol 이 읽는다.",
   "tables": {
@@ -744,9 +744,25 @@
       "archived_by_user_id",
       "project_auto_join"
     ],
+    "cue_corrections": [
+      "id",
+      "business_id",
+      "source_type",
+      "source_id",
+      "conversation_id",
+      "action",
+      "original_text",
+      "final_text",
+      "user_id",
+      "mined_at",
+      "created_at",
+      "updated_at"
+    ],
     "cue_knowledge": [
       "id",
       "business_id",
+      "scope",
+      "user_id",
       "kind",
       "title",
       "body",

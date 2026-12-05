@@ -1812,7 +1812,9 @@ router.post('/messages/:id/approve-draft', authenticateToken, async (req, res, n
       updates.is_edited = true;
       updates.edited_at = new Date();
     }
+    const originalText = msg.content;   // 승인이 content 를 덮어쓰기 전에 읽는다(Cue 학습 — 고친 차이)
     await msg.update(updates);
+    if (updates.content) await require('../services/cueCorrections').recordDraftCorrection('edited', { msg, conv, originalText, finalText: updates.content, userId: req.user.id });
     logAudit(req, { action: 'cue.draft_approve', targetType: 'message', targetId: msg.id, businessId: conv?.business_id ?? null, newValue: { conversation_id: msg.conversation_id, edited: !!updates.content } }); // 본문은 싣지 않는다
 
     const full = await Message.findByPk(msg.id, {
@@ -1895,6 +1897,7 @@ router.post('/messages/:id/reject-draft', authenticateToken, async (req, res, ne
     }
 
     await msg.update({ ai_draft_approved: false, ai_draft_approved_by: req.user.id, ai_draft_approved_at: new Date() });
+    await require('../services/cueCorrections').recordDraftCorrection('rejected', { msg, conv, originalText: msg.content, userId: req.user.id });
     logAudit(req, { action: 'cue.draft_reject', targetType: 'message', targetId: msg.id, businessId: conv?.business_id ?? null, newValue: { conversation_id: msg.conversation_id } });
 
     const io = req.app.get('io');

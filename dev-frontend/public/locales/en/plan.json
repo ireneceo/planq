@@ -81,7 +81,8 @@
       "card_read": "Business card scan",
       "bizreg_read": "Business registration reading",
       "ai_template_refine": "Template AI refine",
-      "task_estimate": "AI task time estimate"
+      "task_estimate": "AI task time estimate",
+      "cue_learn": "Cue learning (reply style)"
     },
     "prospects": "Prospects",
     "warningOver": "Over limit — can't add more",

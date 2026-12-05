@@ -55,6 +55,8 @@ const PURPOSES = {
   //   4o-mini 출력 상한(16,384) 안에서 그 최악을 담는 값이다. 지침이 길어 90초로는
   //   모자랄 수 있어 timeout 도 함께 올린다.
   routine_plan:   { model: 'gpt-4o-mini', temperature: 0.2, maxTokens: 12_000, timeoutMs: 120_000, maxInputChars: 24_000 },
+  // Cue 학습 — 고객방 초안 고침 묶음(주 1회·워크스페이스당 1회) → «답장 방식» 제안 카드 최대 3장(services/cueReplyStyleLearn)
+  cue_learn:      { model: 'gpt-4o-mini', temperature: 0.2, maxTokens: 900,  timeoutMs: 45_000, maxInputChars: 14_000 },
   task_estimate:  { model: 'gpt-4o-mini', temperature: 0.2, maxTokens: 100,  timeoutMs: 20_000, maxInputChars: 12_000 },
   mail_reply:     { model: 'gpt-4o-mini', temperature: 0.3, maxTokens: 800,  timeoutMs: 45_000, maxInputChars: 24_000 },
   // 플랫폼 관리자 피드백·문의 답변 초안(services/adminReplyDraft) — 저장·발송 없음, 비용은 플랫폼 몫

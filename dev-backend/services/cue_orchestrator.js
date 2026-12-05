@@ -149,7 +149,9 @@ async function callLLM(model, messages, opts = {}) {
 }
 
 // ─── 프롬프트 구성 ───
-function buildSystemPrompt(business, searchResults) {
+// replyStyle — «고객 답장 방식» 카드 블록(cueKnowledge.getReplyStyleBlock, 대표·관리자가 확인창을 보고 켠 것만 · Fable Q2).
+//   규칙 뒤에 둔다 — 형식만 따르고 위 규칙(추측 금지·handoff)이 우선이다.
+function buildSystemPrompt(business, searchResults, replyStyle = '') {
   const brandName = business.brand_name || business.name || 'Workspace';
   const brandToneEn = business.default_language === 'en';
   const lang = brandToneEn ? 'English' : 'Korean';
@@ -185,7 +187,7 @@ Rules for "reply":
 3. If the provided sources contain the answer, use them verbatim and cite briefly
 4. Answer only what the sources/context support — do not guess facts, prices, dates or promises
 5. Be warm and professional, matching ${brandName}'s tone
-${sources}`;
+${replyStyle ? `\n${replyStyle}\n` : ''}${sources}`;
 }
 
 // ─── 답할 대상 묶음 (2026-11-25 Fable B2 축소판) ───
@@ -295,7 +297,8 @@ async function respondToMessage({ message, conversation, business, client }) {
   const searchResults = ctx.kb || { has_results: false };
 
   // 5. LLM 호출 — system prompt 에 전방위 컨텍스트 + KB 결과 포함
-  const systemPrompt = buildSystemPrompt(business, searchResults) + (ctx.markdown ? `\n\n# 워크스페이스 현황 (참고)\n${ctx.markdown}` : '');
+  const replyStyle = await require('./cueKnowledge').getReplyStyleBlock(business.id).catch(() => '');
+  const systemPrompt = buildSystemPrompt(business, searchResults, replyStyle) + (ctx.markdown ? `\n\n# 워크스페이스 현황 (참고)\n${ctx.markdown}` : '');
   // ★ 모델을 여기서 고르지 않는다 (2026-09-03) — services/llm.js 의 purpose 레지스트리가 단일 원천.
   //   여태 KB 검색 결과 유무로 mini/nano 를 갈랐는데, 그 분기는 **답이 필요 없을 때 더 나쁜 모델을
   //   쓰는** 것이라 검색이 빈 질문일수록 답이 나빠졌다 — Irene 이 겪은 "딴 소리" 가 정확히 그 구간이다.

@@ -36,7 +36,7 @@ const CUE_WRITE = [
   'create_event', 'update_event', 'add_meeting_to_event', 'reschedule_events',
   'create_document', 'append_to_document', 'update_document', 'link_documents', 'move_document_to_project',
   'create_project', 'create_memo', 'add_project_note', 'add_client_interaction', 'create_knowledge_item',
-  'create_mail_reply_draft', 'create_client_inquiry',
+  'create_mail_reply_draft', 'create_client_inquiry', 'remember_for_cue',
 ];
 const CUE_READ = [
   'search_all', 'search_tasks', 'get_task', 'get_task_notes', 'search_members', 'search_clients', 'get_client',
@@ -651,7 +651,7 @@ function entityOf(res) {
     ['project', res.project, (o) => o.project_id], ['memo', res.memo, (o) => o.memo_id], ['knowledge', res.knowledge_item, (o) => o.kb_id],
     ['mail_draft', res.draft, (o) => o.thread_id || o.draft_id], ['interaction', res.interaction, (o) => o.client_id || o.interaction_id],
     ['project_note', res.project_note, (o) => o.project_id || o.note_id], ['note', typeof res.note === 'object' ? res.note : null, (o) => o.task_id || o.note_id],
-    ['file', res.file, (o) => o.file_id],
+    ['file', res.file, (o) => o.file_id], ['knowledge_card', res.knowledge_card, (o) => o.card_id],
   ];
   for (const [type, o, id] of pick) {
     if (o && typeof o === 'object') return { entity_type: type, entity_id: id(o) || null, open_url: o.url || res.client?.url || res.project?.url || null };
@@ -688,6 +688,8 @@ async function executeTool(actor, businessId, name, rawParams, opts = {}) {
       // 참조 — 같은 모양(2026-11-18 Fable 비차단 1). 만들기 전 판정이 있어 드물지만, 못 넣었으면 결과 줄이 말한다.
       ...(r.watchers_added ? { watchers_added: r.watchers_added.length } : {}),
       ...(r.watchers_failed ? { watchers_failed: r.watchers_failed.length } : {}),
+      // «기억해 둬» — 결과 줄이 «내 기억에 저장 / 팀 지식에 저장 / 대표·관리자 확인 뒤 적용» 을 가른다(설계 §3 ①)
+      ...(r.knowledge_card ? { card_status: r.knowledge_card.scope === 'personal' ? 'personal' : r.knowledge_card.status, open_url: '/business/settings/cue' } : {}),
     },
   };
 }

@@ -63,7 +63,7 @@ const riskOf = (tool, args) => (tool.riskOf ? tool.riskOf(args || {}) : tool.ris
  */
 async function proposeTool(p, name, rawArgs) {
   const tool = byName.get(name);
-  if (!tool || !tool.write) return envelope(err('NOT_FOUND', 'unknown_tool'));
+  if (!tool || !tool.write || (tool.appOnly && !(p && p.provider === 'cue'))) return envelope(err('NOT_FOUND', 'unknown_tool'));
   try {
     if (!cfg.enabledFor(p) || !cfg.writeEnabledFor(p)) throw err('PERMISSION_DENIED', 'agent_write_disabled');
     const missing = tool.scopes.filter((s) => !(p.scopes || []).includes(s));
@@ -92,6 +92,8 @@ async function runTool(p0, name, rawArgs, opts = {}) {
   const svc = require('../agent_oauth/service');
   const service = svc.isServicePrincipal(p);
   if (service && !svc.SERVICE_TOOLS.includes(name)) return envelope(err('NOT_FOUND', 'unknown_tool'));
+  // 앱 안 전용 도구(appOnly)는 Cue 밖(외부 AI 앱·서버 열쇠)에서 «없는 도구» 와 같은 답(2026-12-05 Fable Q1)
+  if (tool.appOnly && !(p && p.provider === 'cue')) return envelope(err('NOT_FOUND', 'unknown_tool'));
   let args = rawArgs || {};
   let idemKey = null;
   let lockOnly = false;

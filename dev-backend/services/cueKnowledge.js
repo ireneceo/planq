@@ -162,8 +162,9 @@ async function proposeMined(businessId, { key, kind, title, body, meta, num, leg
   const fullMeta = { ...meta, key, num };
   if (pending) { await pending.update({ title, body, meta: { ...(pending.meta || {}), ...fullMeta } }); return 'updated'; }
   if (active) {
-    const prev = Number(active.meta?.num ?? active.meta?.avg_h);
-    await active.update({ meta: { ...(active.meta || {}), ...meta, key, num } });
+    // 기준 수치는 처음 본 값으로 고정한다(base_num) — 매주 덮어쓰면 조금씩 변하는 값이 ±30% 문턱에 영영 안 걸린다(Fable 비차단 5)
+    const prev = Number(active.meta?.base_num ?? active.meta?.num ?? active.meta?.avg_h);
+    await active.update({ meta: { ...(active.meta || {}), ...meta, key, num, base_num: Number.isFinite(prev) ? prev : num } });
     if (Number.isFinite(prev) && prev > 0 && Math.abs(num - prev) / prev > 0.3) {
       await CueKnowledge.create({ business_id: businessId, scope: 'workspace', kind, title, body, source: 'auto_mined', status: 'pending', meta: { ...fullMeta, update_of: active.id } });
       return 'created';
@@ -294,7 +295,17 @@ function initCueKnowledgeCron() {
   cron.schedule('20 5 * * 1', () => {
     runKnowledgeMining().catch((e) => console.error('[cueKnowledge] cron', e.message));
   }, { timezone: 'Asia/Seoul' });
-  console.log('[cueKnowledge] cron registered (Mon 05:20 KST)');
+  // 주 1회 월 05:40 KST — 고객방 초안 고침 → «고객 답장 방식» 제안(지운 워크스페이스 제외는 그 함수가)
+  cron.schedule('40 5 * * 1', () => {
+    require('./cueReplyStyleLearn').runReplyStyleLearning().catch((e) => console.error('[cueReplyStyleLearn] cron', e.message));
+  }, { timezone: 'Asia/Seoul' });
+  // 매일 04:50 KST — 고침 원문 정리(학습에 쓰인 것 + 60일 지난 것)
+  cron.schedule('50 4 * * *', () => {
+    require('./cueCorrections').cleanupCorrections()
+      .then((n) => { if (n) console.log(`[cueCorrections] cleanup ${n}건`); })
+      .catch((e) => console.error('[cueCorrections] cleanup', e.message));
+  }, { timezone: 'Asia/Seoul' });
+  console.log('[cueKnowledge] cron registered (Mon 05:20 mining · Mon 05:40 reply style · daily 04:50 cleanup KST)');
 }
 
 module.exports = {

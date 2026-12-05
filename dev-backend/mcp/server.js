@@ -26,7 +26,8 @@ const { logAudit } = require('../services/auditService');
 const agentCfg = require('../services/agent_oauth/config');
 const { provider: agentProvider } = require('../services/agent_oauth/provider');
 const agentGrants = require('../services/agent_oauth/grants');
-const { TOOLS: AGENT_TOOLS } = require('../services/agent/registry');
+// 앱 안 전용(appOnly) 도구는 외부 앱에 싣지 않는다 — EXTERNAL_TOOLS 만 쓴다(가드 agentsurface)
+const { EXTERNAL_TOOLS: AGENT_TOOLS } = require('../services/agent/registry');
 const { runTool } = require('../services/agent/execute');
 const { authorizationHandler } = require('@modelcontextprotocol/sdk/server/auth/handlers/authorize.js');
 const { tokenHandler } = require('@modelcontextprotocol/sdk/server/auth/handlers/token.js');

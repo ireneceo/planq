@@ -329,6 +329,7 @@ const GlobalSearchModal: React.FC<Props> = ({ open, onClose, businessId, onNavig
                 mode="workspace"
                 businessId={user?.business_id ?? null}
                 onFeedback={cue.sendAnswerFeedback}
+                onCorrect={cue.sendCorrection}
                 onActionExecuted={cue.onActionExecuted}
                 onActionDismiss={cue.onActionDismiss}
                 // 만든 것은 **새 탭**으로 — 검색창은 하던 일 위에 얹히는 자리다.

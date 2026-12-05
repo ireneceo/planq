@@ -1233,7 +1233,7 @@ function checkAgentSurface() {
     //   이름 규칙으로 대조하고, 규칙 밖 이름은 아래 명시 표에 있어야 통과한다(새 이름은 표에 넣으며 분류를 정한다).
     const DEDUPE_EXPLICIT = {
       add_task_reviewers: 'state', add_task_watchers: 'state', attach_files_to_task: 'state', attach_files_to_document: 'state',
-      add_meeting_to_event: 'args', submit_review: 'state',   // 회의 추가는 부를 때마다 새 회의·새 링크(2026-11-24 감사) → args
+      add_meeting_to_event: 'args', submit_review: 'state', remember_for_cue: 'args',   // 회의 추가는 부를 때마다 새 회의·새 링크(2026-11-24 감사) → args
     };
     const dedupeByName = (n) => (DEDUPE_EXPLICIT[n]
       || (/^(create_|append_|upload_)|^add_[a-z_]*_note$|^add_client_interaction$/.test(n) ? 'args'
@@ -1254,6 +1254,16 @@ function checkAgentSurface() {
     }
     const declared = (src.match(/^\s+name: '/gm) || []).length;
     if (declared !== tools.length) bad.push(`registry.js: 도구 ${declared}개 중 ${tools.length}개만 규약 한 줄로 선언됨`);
+  }
+  // 앱 안 전용 도구(appOnly, 2026-12-05 Fable Q1) — 외부 AI 앱 목록·실행 두 문 모두에서 빠져야 한다(이름만 빼서 숨기지 않는다)
+  {
+    const srvFile = path.join(ROOT, 'dev-backend/mcp/server.js');
+    if (fs.existsSync(srvFile) && !/EXTERNAL_TOOLS: AGENT_TOOLS \} = require\('\.\.\/services\/agent\/registry'\)/.test(read(srvFile))) bad.push('mcp/server.js: 외부 앱 도구 목록이 EXTERNAL_TOOLS 가 아님 — 앱 안 전용 도구가 ChatGPT·Claude 에 보인다');
+    const exsFile = path.join(dir, 'execute.js');
+    const exsSrc = fs.existsSync(exsFile) ? read(exsFile) : '';
+    if ((exsSrc.match(/tool\.appOnly && !\(p && p\.provider === 'cue'\)/g) || []).length < 2) bad.push('services/agent/execute.js: runTool·proposeTool 둘 다 appOnly 를 Cue 밖에서 막아야 한다');
+    const regSrc = fs.existsSync(reg) ? read(reg) : '';
+    if (/name: 'remember_for_cue'/.test(regSrc) && !/name: 'remember_for_cue'[^\n]*\n\s*appOnly: true/.test(regSrc)) bad.push('registry.js: remember_for_cue 에 appOnly: true 가 없음 — 외부 앱에 열린다');
   }
   const tasksTool = path.join(dir, 'tools/tasks.js');
   if (fs.existsSync(tasksTool) && !/Task\.findOne\(\{\s*where:\s*\{\s*id:\s*taskId,\s*business_id:\s*p\.businessId\s*\}/.test(read(tasksTool))) {

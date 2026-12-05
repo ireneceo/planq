@@ -104,7 +104,7 @@ const CueHelpDrawer: React.FC<{
   // #227 — 대화 동작은 훅(단일 원천)으로. 채팅·메일 우측 패널이 같은 것을 쓴다.
   const {
     input, setInput, turns, setTurns, submitting, setSubmitting,
-    submit, sendAnswerFeedback, onActionExecuted, onActionDismiss,
+    submit, sendAnswerFeedback, sendCorrection, onActionExecuted, onActionDismiss,
   } = useCueChat({
     isGuest,
     mode,
@@ -770,6 +770,7 @@ const CueHelpDrawer: React.FC<{
                 mode={mode}
                 businessId={user?.business_id ?? null}
                 onFeedback={sendAnswerFeedback}
+                onCorrect={sendCorrection}
                 onActionExecuted={onActionExecuted}
                 onActionDismiss={onActionDismiss}
                 onOpenResult={openActionResult}

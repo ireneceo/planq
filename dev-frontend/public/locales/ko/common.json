@@ -456,7 +456,8 @@
       "add_project_note": "프로젝트 메모",
       "add_client_interaction": "상담 기록",
       "create_knowledge_item": "Q info 항목 만들기",
-      "create_mail_reply_draft": "메일 답장 초안"
+      "create_mail_reply_draft": "메일 답장 초안",
+      "remember_for_cue": "Cue 에게 기억시키기"
     },
     "toolDo": {
       "create_task": "업무 추가",
@@ -483,7 +484,8 @@
       "add_project_note": "메모 남기기",
       "add_client_interaction": "기록하기",
       "create_knowledge_item": "만들기",
-      "create_mail_reply_draft": "초안 만들기"
+      "create_mail_reply_draft": "초안 만들기",
+      "remember_for_cue": "기억하기"
     },
     "toolDone": {
       "task_batch": "업무 {{n}}개를 추가했어요",
@@ -511,7 +513,11 @@
       "add_project_note": "프로젝트 메모를 남겼어요",
       "add_client_interaction": "상담 기록을 남겼어요",
       "create_knowledge_item": "Q info 항목을 만들었어요",
-      "create_mail_reply_draft": "답장 초안을 만들었어요(보내지 않았어요)"
+      "create_mail_reply_draft": "답장 초안을 만들었어요(보내지 않았어요)",
+      "remember_for_cue": "기억해 두었어요",
+      "remember_personal": "내 Cue 기억에 저장했어요",
+      "remember_active": "워크스페이스 지식에 저장했어요 — 이제 Cue 가 씁니다",
+      "remember_pending": "제안했어요 — 대표·관리자가 확인하면 Cue 가 씁니다"
     },
     "field": {
       "title": "제목",
@@ -596,7 +602,11 @@
       "completed": "완료",
       "reviewing": "검토 중",
       "in_progress": "진행 중",
-      "not_started": "시작 전"
+      "not_started": "시작 전",
+      "terminology": "용어",
+      "decision": "결정",
+      "client_trait": "고객 특성",
+      "reply_style": "고객 답장 방식"
     },
     "target": {
       "task": "업무",
@@ -622,6 +632,17 @@
       "reviewer_requester_auto": "요청한 분(나)은 자동으로 컨펌자가 돼요",
       "reviewers_notified": "컨펌자 {{count}}명에게 알림이 가요",
       "watchers_notified": "참조 알림이 가고 이 업무를 볼 수 있게 돼요: {{names}}"
+    },
+    "correction": {
+      "open": "틀렸어요",
+      "ph": "맞는 내용을 한 줄로 알려 주세요",
+      "send": "보내기",
+      "cancel": "취소",
+      "doneActive": "고쳐 두었어요 — 이제 Cue 가 이 내용을 씁니다",
+      "donePending": "보냈어요 — 대표·관리자가 확인하면 Cue 가 씁니다",
+      "errSecret": "비밀번호·토큰·키처럼 보이는 값은 저장할 수 없어요.",
+      "errStaff": "팀 멤버만 고칠 수 있어요.",
+      "errGeneric": "보내지 못했어요. 잠시 후 다시 시도해 주세요."
     }
   },
   "cue": {

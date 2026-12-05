@@ -161,6 +161,7 @@ export default function CuePanelSection({ surface, subjectId, location, contextP
             mode="workspace"
             businessId={user?.business_id ?? null}
             onFeedback={chat.sendAnswerFeedback}
+            onCorrect={chat.sendCorrection}
             onActionExecuted={chat.onActionExecuted}
             onActionDismiss={chat.onActionDismiss}
             // ★ 새 탭 — 보던 채팅·메일을 덮지 않는다.

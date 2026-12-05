@@ -83,6 +83,8 @@ async function anonymizeUser(user) {
     await File.update({ deleted_at: new Date() }, { where: { uploader_id: uid, visibility: 'L1', deleted_at: null }, transaction: t });
     await Post.destroy({ where: { author_id: uid, vlevel: 'L1' }, transaction: t });
     await KbDocument.destroy({ where: { uploaded_by: uid, scope: 'private' }, transaction: t });
+    // «내 Cue 기억»(개인 지식 카드) — 본인 선호 글이라 익명화 때 지운다(2026-12-05 Fable 완료 검증 비차단 2)
+    await require('../models').CueKnowledge.destroy({ where: { scope: 'personal', user_id: uid }, transaction: t });
 
     // 5) 토큰/연동 purge — ★ 각 모델의 실제 user FK 컬럼명(EmailAccount 만 owner_user_id).
     //   컬럼명이 맞으면 destroy 는 매칭 0건이어도 에러 없음. catch 없이 진짜 에러는 rollback.

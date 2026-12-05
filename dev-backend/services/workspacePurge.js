@@ -131,6 +131,10 @@ async function purgeRest(businessId) {
       { status: 'canceled', cancel_reason: 'workspace_purged' },
       { where: { ...where, status: { [Op.notIn]: ['canceled', 'replaced'] } }, transaction: t });
 
+    // Cue 학습 재료 — 초안 고침 원문 · 개인 «내 Cue 기억»(2026-12-05 · Fable 차단 6). 팀 지식 카드는 업무 기록처럼 남긴다.
+    if (M.CueCorrection) await M.CueCorrection.destroy({ where, transaction: t });
+    if (M.CueKnowledge) await M.CueKnowledge.destroy({ where: { ...where, scope: 'personal' }, transaction: t });
+
     await M.Business.update({ purged_at: new Date() }, { where: { id: businessId }, transaction: t });
     await t.commit();
   } catch (e) { await t.rollback().catch(() => {}); throw e; }

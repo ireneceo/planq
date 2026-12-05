@@ -18,6 +18,7 @@ const proj = require('./tools/projects');
 const kbw = require('./tools/knowledge_write');
 const tw = require('./tools/task_watchers');
 const cw = require('./tools/clients_write');
+const cuem = require('./tools/cue_memory');
 const { pageInput, LIST_SUFFIX } = require('./page');
 
 const dateOnly = t.dateOnly;
@@ -715,6 +716,20 @@ const TOOLS = [
     },
     handler: (p, a, actor) => kbw.createKnowledgeItem(p, a, actor),
   },
+  // 앱 안 Cue 전용(appOnly) — 외부 AI 앱 목록·실행에서 빠진다(2026-12-05 Fable Q1). 상태는 서버가 역할로 정한다.
+  {
+    name: 'remember_for_cue', risk: 'LOW', write: true, dedupe: 'args', scopes: ['docs:write'],
+    appOnly: true,
+    description: 'Save something the user wants Cue to remember, when they say "remember…", "from now on…", "we always…". scope "personal" = the user\'s own preference (how they like answers: format, length, order) — only they see it. scope "workspace" = a fact or rule for the whole team (terminology, a decision, a client trait, how replies to clients should be written = reply_style, or custom); owners and admins save it right away, members propose it and an owner or admin confirms. reply_style is always confirmed first and may only describe tone, format and order. Never save passwords, tokens, keys or personal contact details.',
+    input: {
+      scope: z.enum(['personal', 'workspace']),
+      kind: z.enum(['terminology', 'decision', 'client_trait', 'reply_style', 'custom']).optional().describe('Only for scope "workspace"'),
+      title: z.string().trim().min(1).max(200),
+      body: z.string().trim().min(1).max(2000),
+      idempotency_key: idem,
+    },
+    handler: (p, a) => cuem.rememberForCue(p, a),
+  },
   // ── M2-a — MEDIUM(확인 2단계): 첫 호출은 미리보기만, 동의 후 confirmation_token 으로 실행 ──
   {
     name: 'reschedule_task', risk: 'MEDIUM', write: true, dedupe: 'state', scopes: ['tasks:write'],
@@ -835,5 +850,7 @@ for (const tool of TOOLS) {
 }
 
 const byName = new Map(TOOLS.map((x) => [x.name, x]));
+// 외부 AI 앱(ChatGPT·Claude)에 보이는 도구 — 앱 안 전용(appOnly)을 뺀다. mcp/server.js 는 이 목록만 쓴다(가드 agentsurface).
+const EXTERNAL_TOOLS = TOOLS.filter((x) => !x.appOnly);
 
-module.exports = { TOOLS, byName, HIGH_PATTERNS };
+module.exports = { TOOLS, EXTERNAL_TOOLS, byName, HIGH_PATTERNS };
