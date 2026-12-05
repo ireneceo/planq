@@ -237,7 +237,7 @@ router.post('/help', authenticateToken, ...helpLimiter, async (req, res, next) =
     const wikiP = require('../services/wikiSearch').retrieveForAnswer(retrievalQuery, { limit: 4, app: inApp });
 
     // 페이지 컨텍스트는 두 모드 모두 공유 (현재 보고 있는 화면)
-    let ctxBlock = '';
+    let ctxBlock = ''; let toolRulesInPrefix = false;   // toolRulesInPrefix — 도구 고정 규칙을 첫 system(캐시 앞부분)에 실었나
     if (page_context && typeof page_context === 'object') {
       ctxBlock += `현재 페이지: ${page_context.path || '?'}${page_context.section ? ` · 섹션: ${page_context.section}` : ''}`;
     }
@@ -334,7 +334,8 @@ router.post('/help', authenticateToken, ...helpLimiter, async (req, res, next) =
           workspaceBizId = businessId;
           // #81 — 툴 활성 시 오늘/시간대/멤버 로스터 주입 (담당자 이름 정확 해석의 핵심)
           if (CUE_TOOLS_ENABLED) {
-            try { ctxBlock += `\n\n${await cueTools.buildToolSystemContext(businessId, undefined, req.user.id)}`; }
+            toolRulesInPrefix = true;   // 고정 규칙은 첫 system 으로 — 여기는 날짜·명단만(Fable ② (a), docs/AI_COST_AUDIT_2026-12-05.md §9)
+            try { ctxBlock += `\n\n${await cueTools.buildToolSystemContext(businessId, undefined, req.user.id, { withRules: false })}`; }
             catch (e) { console.warn('[cue/help tools ctx]', e.message); }
             // 옮길 수 있는 일정 목록(#id·요일·시각, 일정 얘기일 때만) — 없으면 «목요일 일정 옮겨줘» 를 못 알아듣는다
             try { const ev = await cueTools.buildEventEditContext(businessId, req.user.id, req.user.platform_role, retrievalQuery); if (ev) ctxBlock += `\n\n${ev}`; } catch (e) { console.warn('[cue/help event ctx]', e.message); }
@@ -369,7 +370,7 @@ router.post('/help', authenticateToken, ...helpLimiter, async (req, res, next) =
 
     // ★ 고정 지시문 / 매번 바뀌는 컨텍스트를 두 메시지로 — 캐시는 같은 앞부분만 적중하고 도구 목록(≈8.2천 토큰)은 첫 system 뒤에 붙는다(실측 1,408 → 9,728 적중).
     const messages = [
-      { role: 'system', content: systemPrompt + cueQA.CLASSIFY_INSTRUCTION },
+      { role: 'system', content: systemPrompt + cueQA.CLASSIFY_INSTRUCTION + (toolRulesInPrefix ? `\n\n${cueTools.toolRulesText()}` : '') },
       ...(ctxBlock ? [{ role: 'system', content: `[컨텍스트]\n${ctxBlock}` }] : []),
       ...history.flatMap((h) => [{ role: 'user', content: h.q }, { role: 'assistant', content: historyAnswer(h) }]),
       { role: 'user', content: q },

@@ -192,32 +192,11 @@ async function normalizeCall(businessId, name, raw = {}, ctx = null) {
 // ─────────────────────────────────────────────
 // /help 프롬프트 — 오늘/요일/시간대/멤버 로스터(user_id 포함). 날짜 계산·담당자 해석의 바탕.
 // ─────────────────────────────────────────────
-async function buildToolSystemContext(businessId, todayIso, askerId = null) {
-  const biz = await Business.findByPk(businessId, { attributes: ['timezone'] });
-  const tz = biz?.timezone || 'Asia/Seoul';
-  const now = todayIso ? new Date(todayIso) : new Date();
-  let dateStr = '';
-  try { dateStr = new Intl.DateTimeFormat('ko-KR', { timeZone: tz, dateStyle: 'full' }).format(now); } catch { dateStr = now.toISOString().slice(0, 10); }
-  const bms = await BusinessMember.findAll({
-    where: { business_id: businessId, removed_at: null },
-    include: [{ model: User, as: 'user', attributes: ['id', 'name'] }],
-  });
-  const ids = bms.filter((m) => m.role !== 'ai' && m.role !== 'client' && m.user_id).map((m) => m.user_id);
-  const nameMap = await getMemberNameMap(businessId, ids);
-  // 직함·전문 분야도 싣는다 — «대표님께», «디자이너한테» 를 사람으로 알아듣게(2026-11-27). 같은 사람이 두 줄이면 한 줄만.
-  const seenIds = new Set();
-  const roster = bms.filter((m) => m.role !== 'ai' && m.role !== 'client' && m.user_id && !seenIds.has(m.user_id) && seenIds.add(m.user_id)).map((m) => {
-    const dn = nameMap.get(m.user_id);
-    const job = [m.job_title, m.expertise].filter(Boolean).join(' · ');
-    return `- ${dn?.name || dn?.name_localized || m.user?.name || `#${m.user_id}`} (user_id ${m.user_id}${m.role ? `, ${m.role}` : ''}${job ? `, ${job}` : ''})`;
-  }).join('\n');
-  // 질문자 — 없으면 «담당자는 나» 를 로스터의 다른 사람으로 골랐다(2026-10-12 실측: 김오너가 물었는데 김미정 배정).
-  const askerDn = askerId ? nameMap.get(askerId) : null;
-  const askerBm = askerId ? bms.find((m) => m.user_id === askerId) : null;   // 로스터와 같은 이름 해석(표시명 → 계정명)
-  const askerLine = askerId && ids.includes(askerId)
-    ? `[질문자] ${askerDn?.name || askerDn?.name_localized || askerBm?.user?.name || `#${askerId}`} (user_id ${askerId}) — «나·내·저» 는 이 사람이다.\n` : '';
-  return `[오늘] ${dateStr} · [시간대] ${tz}\n${askerLine}[멤버] 담당자·참석자로 지정 가능한 워크스페이스 멤버:\n${roster || '- (없음)'}\n`
-    + `[도구 사용] 무엇을 고치거나 연결하려면 먼저 찾기 도구(search_*, list_events, get_*)로 대상의 id 를 확인한다. 제목으로 지목한 업무는 담당자와 무관하게 search_tasks 에 assignee:'anyone' 으로 찾는다. `
+// 고정 규칙(질문·사람·날짜와 무관) — /help 는 이것을 첫 system 메시지(캐시되는 앞부분)에 싣고, 아래 함수에는 withRules:false 로 날짜·명단만 받는다.
+//   2026-12-05 실측: 이 글(약 3천 자)이 매번 바뀌는 워크스페이스 현황 뒤에 있어 한 번도 캐시되지 않았다(Fable 설계 ② (a), docs/AI_COST_AUDIT_2026-12-05.md §9).
+//   글자는 한 곳 — 바꾸면 /help 와 음성(routes/voice.js, withRules 기본 true)이 같이 바뀐다.
+function toolRulesText() {
+  return `[도구 사용] 무엇을 고치거나 연결하려면 먼저 찾기 도구(search_*, list_events, get_*)로 대상의 id 를 확인한다. 제목으로 지목한 업무는 담당자와 무관하게 search_tasks 에 assignee:'anyone' 으로 찾는다. `
     + `쓰기 도구는 요청에 쓰기가 여럿이면 각각 부른다(한 답 최대 ${MAX_WRITES}개, 카드마다 사람이 따로 확인해 실행한다) — 카드끼리 같은 것을 두 번 만들지 않는다. `
     + `업무를 여러 개 만들어 달라고 하면 사용자가 말한 항목마다 create_task 를 **하나씩 전부** 부른다(최대 ${MAX_CONFIRM_CANDIDATES}개 — 이 개수는 위 상한에 세지 않는다). 항목을 합치거나 빼거나 쪼개지 말고 순서·문구를 지킨다 — 화면이 한 목록으로 묶어 사람이 고친 뒤 한 번에 추가한다. `
     + `카드는 서로 독립이어야 한다: 새로 만드는 것에 딸린 설정은 그 도구의 칸으로 한 번에 넣는다(업무의 컨펌자 = create_task reviewer_user_ids · 일정의 참석자·화상회의 = create_event attendee_user_ids·create_meeting · 이미 있는 업무 연결 = create_event task_id). `
@@ -242,6 +221,34 @@ async function buildToolSystemContext(businessId, todayIso, askerId = null) {
     + `문서(회의록·초안·보고서) create_document · 문서에 덧붙이기 append_to_document · 문서 고치기 update_document · 문서 연결 link_documents · 문서 프로젝트 옮기기 move_document_to_project · `
     + `프로젝트 만들기 create_project · 프로젝트 메모 add_project_note · Q note 메모(회의·개인 메모) create_memo · Q info 항목(계정·연락처·가격·규정·체크리스트처럼 다시 꺼내 쓰는 정보) create_knowledge_item · 고객 상담 기록 add_client_interaction · 메일 답장 초안 create_mail_reply_draft(보내지는 않는다).\n`
     + `못 하는 일(삭제·메일 발송·청구/결제·권한·워크스페이스 설정·반복 일정 시리즈 편집)만 «못 한다» 고 말하고 어느 화면에서 하는지 알려 준다.`;
+}
+
+async function buildToolSystemContext(businessId, todayIso, askerId = null, { withRules = true } = {}) {
+  const biz = await Business.findByPk(businessId, { attributes: ['timezone'] });
+  const tz = biz?.timezone || 'Asia/Seoul';
+  const now = todayIso ? new Date(todayIso) : new Date();
+  let dateStr = '';
+  try { dateStr = new Intl.DateTimeFormat('ko-KR', { timeZone: tz, dateStyle: 'full' }).format(now); } catch { dateStr = now.toISOString().slice(0, 10); }
+  const bms = await BusinessMember.findAll({
+    where: { business_id: businessId, removed_at: null },
+    include: [{ model: User, as: 'user', attributes: ['id', 'name'] }],
+  });
+  const ids = bms.filter((m) => m.role !== 'ai' && m.role !== 'client' && m.user_id).map((m) => m.user_id);
+  const nameMap = await getMemberNameMap(businessId, ids);
+  // 직함·전문 분야도 싣는다 — «대표님께», «디자이너한테» 를 사람으로 알아듣게(2026-11-27). 같은 사람이 두 줄이면 한 줄만.
+  const seenIds = new Set();
+  const roster = bms.filter((m) => m.role !== 'ai' && m.role !== 'client' && m.user_id && !seenIds.has(m.user_id) && seenIds.add(m.user_id)).map((m) => {
+    const dn = nameMap.get(m.user_id);
+    const job = [m.job_title, m.expertise].filter(Boolean).join(' · ');
+    return `- ${dn?.name || dn?.name_localized || m.user?.name || `#${m.user_id}`} (user_id ${m.user_id}${m.role ? `, ${m.role}` : ''}${job ? `, ${job}` : ''})`;
+  }).join('\n');
+  // 질문자 — 없으면 «담당자는 나» 를 로스터의 다른 사람으로 골랐다(2026-10-12 실측: 김오너가 물었는데 김미정 배정).
+  const askerDn = askerId ? nameMap.get(askerId) : null;
+  const askerBm = askerId ? bms.find((m) => m.user_id === askerId) : null;   // 로스터와 같은 이름 해석(표시명 → 계정명)
+  const askerLine = askerId && ids.includes(askerId)
+    ? `[질문자] ${askerDn?.name || askerDn?.name_localized || askerBm?.user?.name || `#${askerId}`} (user_id ${askerId}) — «나·내·저» 는 이 사람이다.\n` : '';
+  return `[오늘] ${dateStr} · [시간대] ${tz}\n${askerLine}[멤버] 담당자·참석자로 지정 가능한 워크스페이스 멤버:\n${roster || '- (없음)'}\n`
+    + (withRules ? toolRulesText() : '');
 }
 
 // ─────────────────────────────────────────────
@@ -701,6 +708,7 @@ module.exports = {
   ALIASES,
   principalOf,
   buildToolSystemContext,
+  toolRulesText,
   buildEventEditContext,
   buildProposedAction,
   converse,
