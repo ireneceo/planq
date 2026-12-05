@@ -72,7 +72,7 @@ const AttachmentField: React.FC<Props> = ({
 }) => {
   // searchPostsPlaceholder is deprecated — 통합 검색에서는 searchPlaceholder 만 사용
   const { t, i18n } = useTranslation('common');
-  const { formatDate } = useTimeFormat();
+  const { formatDate, formatDateTime } = useTimeFormat();
   const [internalFiles, setInternalFiles] = useState<ProjectFile[]>([]);
   const [posts, setPosts] = useState<PostRow[]>([]);
   // 폴더째 첨부(#469) — 폴더를 고르면 그 순간의 파일 id 로 풀어 넣는다(attachFolders)
@@ -125,8 +125,12 @@ const AttachmentField: React.FC<Props> = ({
     wsFiles.map(f => ({
       value: String(f.id).replace('direct-', ''),
       label: `${f.file_name} (${formatBytes(f.file_size)})`,
+      // 둘째 줄 — 올린 사람 · 올린 때(시각까지) · 프로젝트. 이름이 비슷하거나 판이 다른 파일을 가르려면
+      //   언제 올렸는지가 보여야 한다(Irene 2026-12-05 «업로드된 날짜들이라도 나와야»). 문서의 postSubline 과 같은 순서.
+      subline: [f.uploader_name, f.uploaded_at ? formatDateTime(f.uploaded_at) : '', f.project_context?.name || '']
+        .filter(Boolean).join(' · ') || undefined,
     })),
-    [wsFiles]
+    [wsFiles, formatDateTime]
   );
 
   const valueOptions = useMemo(() =>
@@ -288,7 +292,7 @@ const AttachmentField: React.FC<Props> = ({
               : t('attach.folderEmpty', '비어 있음')})`,
             isDisabled: fo.fileIds.length === 0,
           })),
-          ...fileOptions.map(o => ({ value: `f:${o.value}`, label: `[${t('attach.typeFile', '파일')}] ${o.label}` })),
+          ...fileOptions.map(o => ({ value: `f:${o.value}`, label: `[${t('attach.typeFile', '파일')}] ${o.label}`, subline: o.subline })),
           ...(includePosts ? posts.map(p => ({
             value: `p:${p.id}`,
             label: `[${t('attach.typePost', '문서')}] ${p.title}`,

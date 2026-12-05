@@ -17,12 +17,18 @@ function extPalette(ext: string): ExtPalette {
   if (['txt', 'md'].includes(e)) return { bg: '#F1F5F9', fg: '#475569' };
   return { bg: '#F1F5F9', fg: '#64748B' };
 }
+const SHORT_EXT: Record<string, string> = { DOCX: 'DOC', XLSX: 'XLS', PPTX: 'PPT', HWPX: 'HWP', JPEG: 'JPG' };
 export const FileExtIcon: React.FC<{ ext: string; size?: number; large?: boolean }> = ({ ext, size = 32, large }) => {
   const p = extPalette(ext);
-  const label = (ext || '—').toUpperCase().slice(0, 4);
+  const full = (ext || '—').toUpperCase().slice(0, 4);
+  // ★ 2026-12-05 — 작은 상자(32px)에 4글자면 좌우 여백이 0.6px(DOCX)·넘침(HWPX)이었다(실측, Irene «글자 주위에 좌우여백이 없이 바로 붙어»).
+  //   작은 상자는 같은 종류의 3글자 표기(DOC·XLS·PPT·HWP·JPG)로 쓰고, 그 밖의 4글자는 글자를 1px 줄이고 자간을 뺀다.
+  const small = !large && size < 48;
+  const label = small ? (SHORT_EXT[full] || full) : full;
+  const tight = small && label.length >= 4;
   // ★ 글자 크기 배율을 따라가려면 상자도 같이 rem 이어야 한다 — 글자만 키우면 32px 상자를 넘친다.
   return (
-    <FileExtBox style={{ width: `${size / 16}rem`, height: `${size / 16}rem`, background: p.bg, color: p.fg, fontSize: `${(large ? 13 : 10) / 16}rem` }}>
+    <FileExtBox style={{ width: `${size / 16}rem`, height: `${size / 16}rem`, background: p.bg, color: p.fg, fontSize: `${(large ? 13 : tight ? 9 : 10) / 16}rem`, letterSpacing: tight ? 0 : undefined }}>
       {label}
     </FileExtBox>
   );

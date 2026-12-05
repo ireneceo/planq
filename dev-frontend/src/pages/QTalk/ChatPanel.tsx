@@ -2272,7 +2272,7 @@ const ChatPanel: React.FC<Props> = ({
                           file_id: a.file_id ?? null,
                           drive_editable: !!a.drive_editable,
                         })}>
-                        <AttachIcon>{a.file_name.split('.').pop()?.slice(0, 3).toUpperCase() || 'FILE'}</AttachIcon>
+                        <AttachIcon>{a.file_name.split('.').pop()?.slice(0, 4).toUpperCase() || 'FILE'}</AttachIcon>
                         <AttachName>{a.file_name}</AttachName>
                         <AttachSize>{(a.file_size / 1024).toFixed(0)}KB</AttachSize>
                         {/* 카드에서 바로 내려받기 — 업무 첨부와 같은 규칙(2026-10-02). 카드 자체는 미리보기를 연다. */}
@@ -4397,9 +4397,11 @@ const AttachFileLink = styled.a`
   text-decoration: none; color: #0F172A; font-size: 0.75rem; max-width: 260px;
   &:hover { background: #F0FDFA; border-color: #14B8A6; }
 `;
+// ★ 2026-12-05 — 칩 안에서 눌리지 않게(flex-shrink 0) + 좌우 여백. 이름이 긴 파일이면 이 칸이 19px 로 눌려
+//   «PDF» 글자가 테두리에 붙었다(Irene «pdf 글자 주위에 좌우여백이 없이 바로 붙어있어»). 4글자(DOCX·HWPX)도 같은 여백.
 const AttachIcon = styled.span`
-  display: inline-flex; align-items: center; justify-content: center;
-  width: 28px; height: 28px; background: #14B8A6; color: #FFFFFF;
+  display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; box-sizing: border-box;
+  min-width: 28px; height: 28px; padding: 0 4px; background: #14B8A6; color: #FFFFFF;
   border-radius: 6px; font-size: 0.5625rem; font-weight: 800; letter-spacing: 0.3px;
 `;
 const AttachName = styled.span`font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 160px;`;
