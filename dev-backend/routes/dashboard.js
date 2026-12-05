@@ -20,6 +20,14 @@ const { getMemberNameMap } = require('../services/displayName');
 // 회귀 fix: name_localized 는 {en, ja, ...} 로케일 맵(JSON 객체)이라 문자열에 직접 끼우면
 // "[object Object]" 가 된다. 워크스페이스/계정 표시명(name)을 우선 쓰고, name_localized 는
 // 문자열일 때만(또는 객체면 첫 로케일 값) 보조 사용 — 절대 객체를 그대로 반환하지 않는다.
+/* ★ 2026-12-05 — 확인필요 줄(subject·context)은 서버가 글로 만든다. 영어 계정에도 «154일째 미발행»·«담당:» 이
+   한국어로 나갔다. 받는 사람 언어(req.user.language)로 고른다 — 한국어가 아니면 영어. */
+const isEnLang = (lang) => !/^ko\b/i.test(String(lang || 'ko'));
+const tx = (lang, ko, en) => (isEnLang(lang) ? en : ko);
+const fmtMoney = (lang, n, currency) => (currency === 'USD'
+  ? '$' + Number(n).toLocaleString('en-US')
+  : (isEnLang(lang) ? '₩' + Number(n).toLocaleString('en-US') : Number(n).toLocaleString('ko-KR') + '원'));
+
 function localizedToString(v) {
   if (typeof v === 'string') return v.trim() || null;
   if (v && typeof v === 'object') {
@@ -84,7 +92,7 @@ const { COLLECT_LIMIT, safeToIso } = require('../services/todo/common');
 const { collectSale } = require('../services/todo/saleBucket');
 const { collectBookings } = require('../services/todo/bookingBucket');
 
-async function collectTasks(businessId, userId) {
+async function collectTasks(businessId, userId, lang) {
   const items = [];
 
   // 워크스페이스 표시명 map (1회 fetch, 아래 4 블록에서 재사용)
@@ -137,7 +145,7 @@ async function collectTasks(businessId, userId) {
       priority: bucketByDue(due),
       verb: 'ack',
       subject: t.title,
-      context: t.requester ? `요청: ${resolveName(t.requester, nameMap)}` : null,
+      context: t.requester ? `${tx(lang, '요청', 'Requested by')}: ${resolveName(t.requester, nameMap)}` : null,
       dueAt: due ? due.toISOString() : null,
       createdAt: safeToIso(t.createdAt),
       actor: t.requester ? { name: resolveName(t.requester, nameMap) } : null,
@@ -166,7 +174,7 @@ async function collectTasks(businessId, userId) {
       priority: due && due < new Date() ? 'urgent' : 'today',
       verb: 'revise',
       subject: t.title,
-      context: t.requester ? `요청: ${resolveName(t.requester, nameMap)}` : null,
+      context: t.requester ? `${tx(lang, '요청', 'Requested by')}: ${resolveName(t.requester, nameMap)}` : null,
       dueAt: due ? due.toISOString() : null,
       createdAt: safeToIso(t.updatedAt),
       actor: t.requester ? { name: resolveName(t.requester, nameMap) } : null,
@@ -202,7 +210,7 @@ async function collectTasks(businessId, userId) {
       priority: bucketByDue(due) === 'week' ? 'waiting' : bucketByDue(due),
       verb: 'confirm',
       subject: t.title,
-      context: t.assignee ? `담당: ${resolveName(t.assignee, nameMap)}` : null,
+      context: t.assignee ? `${tx(lang, '담당', 'Assignee')}: ${resolveName(t.assignee, nameMap)}` : null,
       dueAt: due ? due.toISOString() : null,
       createdAt: safeToIso(r.createdAt),
       actor: t.assignee ? { name: resolveName(t.assignee, nameMap) } : null,
@@ -244,7 +252,7 @@ async function collectTasks(businessId, userId) {
       priority: bucketByDue(due) === 'week' ? 'waiting' : bucketByDue(due),
       verb: 'awaiting_confirm',
       subject: t.title,
-      context: t.assignee ? `담당: ${resolveName(t.assignee, nameMap)}` : null,
+      context: t.assignee ? `${tx(lang, '담당', 'Assignee')}: ${resolveName(t.assignee, nameMap)}` : null,
       dueAt: due ? due.toISOString() : null,
       createdAt: safeToIso(t.updatedAt),
       actor: t.assignee ? { name: resolveName(t.assignee, nameMap) } : null,
@@ -267,7 +275,7 @@ async function collectTasks(businessId, userId) {
     items.push({
       id: `task-${t.id}-finish`, stage: stageOf(t), type: 'task',
       priority: bucketByDue(due), verb: 'finish', subject: t.title,
-      context: t.requester ? `요청: ${resolveName(t.requester, nameMap)}` : null,
+      context: t.requester ? `${tx(lang, '요청', 'Requested by')}: ${resolveName(t.requester, nameMap)}` : null,
       dueAt: due ? due.toISOString() : null, createdAt: safeToIso(t.updatedAt),
       actor: t.requester ? { name: resolveName(t.requester, nameMap) } : null,
       drawer: { kind: 'task', id: t.id },
@@ -367,14 +375,14 @@ async function collectEvents(businessId, userId) {
    ★ 본인 신청은 제외 — 자기 신청이 자기 확인필요에 뜨면 처리할 것이 아니라 기다리는 것이다.
    ──────────────────────────────────────────── */
 /** 표시 라벨 — 연차/무급 + 반차·시간 단위 (예: "연차 반차", "연차 4시간"). */
-function unitLabel(r, TYPE, UNIT, typeName = '') {
+function unitLabel(r, TYPE, UNIT, typeName = '', lang = 'ko') {
   const base = typeName || TYPE[r.leave_type] || r.leave_type;
-  if (r.unit === 'half_day') return `${base} ${UNIT.half_day}${r.half_kind ? `(${r.half_kind === 'am' ? '오전' : '오후'})` : ''}`;
+  if (r.unit === 'half_day') return `${base} ${UNIT.half_day}${r.half_kind ? `(${r.half_kind === 'am' ? tx(lang, '오전', 'AM') : tx(lang, '오후', 'PM')})` : ''}`;
   if (r.unit === 'hours' && r.hours) return `${base} ${Number(r.hours)}${UNIT.hours}`;
   return base;
 }
 
-async function collectLeaveApprovals(businessId, userRole, userId) {
+async function collectLeaveApprovals(businessId, userRole, userId, lang) {
   // owner·admin(그리고 platform_admin) 만 승인권자다. member 에게는 보이지 않아야 한다.
   if (!['owner', 'admin', 'platform_admin'].includes(userRole)) return [];
   if (!(await require('../services/modules').moduleOnFor(businessId, 'attendance'))) return [];   // 근태·휴가 꺼짐 — 승인 할 일도 없다
@@ -400,8 +408,8 @@ async function collectLeaveApprovals(businessId, userRole, userId) {
   // ★ 라벨은 종류 이름(2026-10-22 — 회사가 정한 이름, 없으면 기본 이름). 옛 `{paid:'연차'}` 는 유급 병가도
   //   «연차» 로 보였다. 종류가 없는 행(이행 전)만 박제로 폴백한다.
   const { displayName } = require('../services/leaveTypes');
-  const TYPE = { paid: '연차', unpaid: '무급' };
-  const UNIT = { half_day: '반차', hours: '시간' };
+  const TYPE = isEnLang(lang) ? { paid: 'Annual leave', unpaid: 'Unpaid leave' } : { paid: '연차', unpaid: '무급' };
+  const UNIT = isEnLang(lang) ? { half_day: 'half day', hours: 'h' } : { half_day: '반차', hours: '시간' };
   for (const r of pend) {
     const start = r.start_date instanceof Date ? r.start_date.toISOString().slice(0, 10) : String(r.start_date).slice(0, 10);
     const end = r.end_date instanceof Date ? r.end_date.toISOString().slice(0, 10) : String(r.end_date).slice(0, 10);
@@ -410,8 +418,8 @@ async function collectLeaveApprovals(businessId, userRole, userId) {
       type: 'leave',
       priority: 'waiting',
       verb: 'approve',
-      subject: `${nameMap.get(r.user_id) || '팀원'} · ${unitLabel(r, TYPE, UNIT, displayName(r.type))} ${start === end ? start : `${start} ~ ${end}`}`,
-      context: '휴가 승인 대기',
+      subject: `${nameMap.get(r.user_id) || tx(lang, '팀원', 'Member')} · ${unitLabel(r, TYPE, UNIT, displayName(r.type), lang)} ${start === end ? start : `${start} ~ ${end}`}`,
+      context: tx(lang, '휴가 승인 대기', 'Leave awaiting approval'),
       createdAt: safeToIso(r.created_at || r.createdAt),
       actor: { name: nameMap.get(r.user_id) || null },
       link: '/attendance',
@@ -423,7 +431,7 @@ async function collectLeaveApprovals(businessId, userRole, userId) {
 /* ─────────────────────────────────────────────
    초대 집계 — 내 이메일로 온 미수락 초대 (멤버/클라이언트)
    ──────────────────────────────────────────── */
-async function collectInvites(userEmail) {
+async function collectInvites(userEmail, lang) {
   if (!userEmail) return [];
   const items = [];
 
@@ -444,8 +452,8 @@ async function collectInvites(userEmail) {
       type: 'invite',
       priority: 'waiting',
       verb: 'accept',
-      subject: `${m.Business ? m.Business.name : '워크스페이스'} 멤버 초대`,
-      context: '초대 수락 대기',
+      subject: tx(lang, `${m.Business ? m.Business.name : '워크스페이스'} 멤버 초대`, `Member invitation — ${m.Business ? m.Business.name : 'Workspace'}`),
+      context: tx(lang, '초대 수락 대기', 'Invitation awaiting acceptance'),
       createdAt: safeToIso(m.createdAt),
       actor: m.Business ? { name: m.Business.name } : null,
       inline: 'invite',
@@ -469,8 +477,8 @@ async function collectInvites(userEmail) {
       type: 'invite',
       priority: 'waiting',
       verb: 'accept',
-      subject: `${c.Business ? c.Business.name : '워크스페이스'} 고객 초대`,
-      context: '초대 수락 대기',
+      subject: tx(lang, `${c.Business ? c.Business.name : '워크스페이스'} 고객 초대`, `Client invitation — ${c.Business ? c.Business.name : 'Workspace'}`),
+      context: tx(lang, '초대 수락 대기', 'Invitation awaiting acceptance'),
       createdAt: safeToIso(c.createdAt),
       actor: c.Business ? { name: c.Business.name } : null,
       inline: 'invite',
@@ -562,7 +570,7 @@ async function collectCandidates(businessId, currentUserId, userRole) {
    (옛 버그: role/recipient 필터 없이 워크스페이스 전 청구서를 발행자·고객 모두에게 'pay' 로 노출 →
     ① 발행자가 자기가 보낸 청구서를 "확인 필요"로 받음  ② 고객이 남의 청구서까지 봄)
    ──────────────────────────────────────────── */
-async function collectInvoices(businessId, userRole, userId) {
+async function collectInvoices(businessId, userRole, userId, lang) {
   if (!businessId) return [];
   // 결제는 고객의 액션 — 발행자(merchant) 인박스에서는 제외
   if (userRole !== 'client') return [];
@@ -599,8 +607,8 @@ async function collectInvoices(businessId, userRole, userId) {
       type: 'invoice',
       priority: overdue ? 'urgent' : (dueStr === todayStr ? 'today' : 'week'),
       verb: 'pay',
-      subject: `${inv.recipient_business_name || inv.invoice_number} — ${inv.currency === 'USD' ? '$' + Number(total - paid).toLocaleString('ko-KR') : Number(total - paid).toLocaleString('ko-KR') + '원'}`,
-      context: dueStr ? (overdue ? `결제 기한: ${dueStr} (지남)` : `결제 기한: ${dueStr}`) : null,
+      subject: `${inv.recipient_business_name || inv.invoice_number} — ${fmtMoney(lang, total - paid, inv.currency)}`,
+      context: dueStr ? (overdue ? tx(lang, `결제 기한: ${dueStr} (지남)`, `Due: ${dueStr} (overdue)`) : tx(lang, `결제 기한: ${dueStr}`, `Due: ${dueStr}`)) : null,
       dueAt: safeToIso(dueAt),
       createdAt: safeToIso(inv.sent_at || inv.createdAt),
       amount: total - paid,
@@ -618,7 +626,7 @@ async function collectInvoices(businessId, userRole, userId) {
    - 워크스페이스 발행분 진행 중 (waiting other party — owner/admin 만)
    - 거절 받음 (today, owner/admin 만)
    ──────────────────────────────────────────── */
-async function collectSignatures(businessId, userEmail, userRole, userId = null) {
+async function collectSignatures(businessId, userEmail, userRole, userId = null, lang = 'ko') {
   const items = [];
   const now = new Date();
   const oneDayMs = 24 * 60 * 60 * 1000;
@@ -673,7 +681,7 @@ async function collectSignatures(businessId, userEmail, userRole, userId = null)
         verb: (sr.kind === 'confirm') ? 'doc_confirm' : 'sign',   // 'confirm' 은 이미 업무 '승인 대기' 라 겹친다
         kind: sr.kind || 'sign',
         subject,
-        context: expiresAt ? `만료: ${formatDateShort(expiresAt)}` : null,
+        context: expiresAt ? `${tx(lang, '만료', 'Expires')}: ${formatDateShort(expiresAt)}` : null,
         dueAt: safeToIso(expiresAt),
         createdAt: safeToIso(sr.createdAt),
         actor: { name: sr.signer_name || sr.signer_email },
@@ -737,7 +745,7 @@ async function collectSignatures(businessId, userEmail, userRole, userId = null)
         verb: isComment ? 'doc_commented' : (isRevise ? 'sign_revise' : 'sign_rejected'),
         kind: sr.kind || 'sign',
         subject,
-        context: `${who} ${isComment ? '의견' : (isRevise ? '수정 요청' : '거절')}${excerpt ? ` — ${String(excerpt).slice(0, 40)}` : ''}`,
+        context: `${who} ${isComment ? tx(lang, '의견', 'commented') : (isRevise ? tx(lang, '수정 요청', 'requested changes') : tx(lang, '거절', 'declined'))}${excerpt ? ` — ${String(excerpt).slice(0, 40)}` : ''}`,
         dueAt: safeToIso(at),
         createdAt: safeToIso(at),
         actor: { name: sr.signer_name || sr.signer_email },
@@ -758,7 +766,7 @@ function formatDateShort(d) {
 /* ─────────────────────────────────────────────
    결제 알림 — 고객이 송금 완료 알림 보낸 후 발행자 마킹 대기 (Phase C)
    ──────────────────────────────────────────── */
-async function collectPaymentNotifies(businessId, userRole) {
+async function collectPaymentNotifies(businessId, userRole, lang) {
   if (!businessId) return [];
   // owner/admin 만 (결제 마킹 권한)
   if (userRole !== 'owner' && userRole !== 'admin') return [];
@@ -783,19 +791,19 @@ async function collectPaymentNotifies(businessId, userRole) {
     const paid = Number(inv.paid_amount || 0);
     if (total <= paid) continue;
     const clientName = inv.Client?.biz_name || inv.Client?.company_name || inv.Client?.display_name || '';
-    const fmtAmt = (n) => inv.currency === 'USD' ? '$' + Number(n).toLocaleString('ko-KR') : Number(n).toLocaleString('ko-KR') + '원';
+    const fmtAmt = (n) => fmtMoney(lang, n, inv.currency);
     items.push({
       id: `paynotify-inv-${inv.id}`,
       type: 'payment_notify',
       priority: 'urgent',
       verb: 'mark_paid',
       subject: `${inv.invoice_number} · ${fmtAmt(total - paid)} ${clientName ? `· ${clientName}` : ''}`.trim(),
-      context: `송금 완료 알림 받음${inv.notify_payer_name ? ` · 입금자명: ${inv.notify_payer_name}` : ''}`,
+      context: `${tx(lang, '송금 완료 알림 받음', 'Client says payment was sent')}${inv.notify_payer_name ? ` · ${tx(lang, '입금자명', 'Payer')}: ${inv.notify_payer_name}` : ''}`,
       dueAt: safeToIso(inv.notify_paid_at),
       createdAt: safeToIso(inv.notify_paid_at),
       amount: total - paid,
       currency: inv.currency || 'KRW',
-      actor: { name: inv.notify_payer_name || clientName || '고객' },
+      actor: { name: inv.notify_payer_name || clientName || tx(lang, '고객', 'Client') },
       link: `/bills?tab=invoices&invoice=${inv.id}`,
     });
   }
@@ -820,19 +828,19 @@ async function collectPaymentNotifies(businessId, userRole) {
     if (!inst.Invoice) continue;
     const inv = inst.Invoice;
     const clientName = inv.Client?.biz_name || inv.Client?.company_name || inv.Client?.display_name || '';
-    const fmtAmt = (n) => inv.currency === 'USD' ? '$' + Number(n).toLocaleString('ko-KR') : Number(n).toLocaleString('ko-KR') + '원';
+    const fmtAmt = (n) => fmtMoney(lang, n, inv.currency);
     items.push({
       id: `paynotify-inst-${inst.id}`,
       type: 'payment_notify',
       priority: 'urgent',
       verb: 'mark_paid',
       subject: `${inv.invoice_number} · ${inst.label} · ${fmtAmt(inst.amount)} ${clientName ? `· ${clientName}` : ''}`.trim(),
-      context: `송금 완료 알림 받음${inst.notify_payer_name ? ` · 입금자명: ${inst.notify_payer_name}` : ''}`,
+      context: `${tx(lang, '송금 완료 알림 받음', 'Client says payment was sent')}${inst.notify_payer_name ? ` · ${tx(lang, '입금자명', 'Payer')}: ${inst.notify_payer_name}` : ''}`,
       dueAt: safeToIso(inst.notify_paid_at),
       createdAt: safeToIso(inst.notify_paid_at),
       amount: Number(inst.amount),
       currency: inv.currency || 'KRW',
-      actor: { name: inst.notify_payer_name || clientName || '고객' },
+      actor: { name: inst.notify_payer_name || clientName || tx(lang, '고객', 'Client') },
       link: `/bills?tab=invoices&invoice=${inv.id}`,
     });
   }
@@ -844,7 +852,7 @@ async function collectPaymentNotifies(businessId, userRole) {
    세금계산서 발행 마감 — 사업자 고객 paid 회차 중 미발행
    (단일 invoice 도 사업자 고객이고 paid 면 포함 — 분할 회차 단위로 묶어서 처리)
    ──────────────────────────────────────────── */
-async function collectTaxInvoices(businessId, userRole) {
+async function collectTaxInvoices(businessId, userRole, lang) {
   if (!businessId) return [];
   if (userRole !== 'owner' && userRole !== 'admin') return [];
 
@@ -856,24 +864,24 @@ async function collectTaxInvoices(businessId, userRole) {
   const rows = await fetchReceiptRows({ Invoice, Client, InvoiceInstallment }, { business_id: businessId });
   for (const r of rows) {
     if (r.status !== 'pending') continue;
-    const kindLabel = r.kind === 'cash' ? '현금영수증' : '세금계산서';
-    const fmtAmt = (n) => r.currency === 'USD' ? '$' + Number(n).toLocaleString('ko-KR') : Number(n).toLocaleString('ko-KR') + '원';
+    const kindLabel = r.kind === 'cash' ? tx(lang, '현금영수증', 'Cash receipt') : tx(lang, '세금계산서', 'Tax invoice');
+    const fmtAmt = (n) => fmtMoney(lang, n, r.currency);
     const paidAt = r.paid_at ? new Date(r.paid_at) : null;
     const overdue = r.urgency === 'overdue';
     const priority = overdue ? 'urgent' : (r.urgency === 'soon' ? 'today' : 'week');
-    const roundPart = r.installment_no ? ` · ${r.installment_label || `${r.installment_no}차`}` : '';
+    const roundPart = r.installment_no ? ` · ${r.installment_label || tx(lang, `${r.installment_no}차`, `Installment ${r.installment_no}`)}` : '';
     items.push({
       id: r.installment_id ? `tax-inst-${r.installment_id}` : `receipt-inv-${r.invoice_id}`,
       type: 'tax_invoice',
       priority,
       verb: 'issue_tax',
       subject: `${kindLabel} · ${r.invoice_number}${roundPart} · ${fmtAmt(r.amount)} · ${r.recipient_name || ''}`,
-      context: paidAt ? `결제일: ${formatDateShort(paidAt)}${overdue ? ' · 발행기한 지남' : ''}` : null,
+      context: paidAt ? `${tx(lang, '결제일', 'Paid')}: ${formatDateShort(paidAt)}${overdue ? tx(lang, ' · 발행기한 지남', ' · Issue deadline passed') : ''}` : null,
       dueAt: r.due_at,
       createdAt: safeToIso(paidAt),
       amount: Number(r.amount),
       currency: r.currency || 'KRW',
-      actor: { name: r.recipient_name || '고객' },
+      actor: { name: r.recipient_name || tx(lang, '고객', 'Client') },
       link: `/bills?tab=tax-invoices`,
     });
   }
@@ -886,7 +894,7 @@ async function collectTaxInvoices(businessId, userRole) {
    draft_review 모드로 만든 초안(meta.recurring). owner/admin 인박스에 "발행하기"로 노출.
    (버그 #108: bell 알림만 가고 Q Bill 뱃지·확인요청엔 안 잡혀 owner 가 발행해야 하는지 몰랐음.)
    ──────────────────────────────────────────── */
-async function collectRecurringDrafts(businessId, userRole) {
+async function collectRecurringDrafts(businessId, userRole, lang) {
   if (!businessId) return [];
   if (userRole !== 'owner' && userRole !== 'admin') return [];
   const drafts = await Invoice.findAll({
@@ -902,14 +910,16 @@ async function collectRecurringDrafts(businessId, userRole) {
     if (!rec) continue; // 정기청구 cron 이 만든 초안만 (수동 draft 는 제외)
     const total = Number(inv.grand_total || 0);
     const ageDays = inv.createdAt ? Math.floor((now - new Date(inv.createdAt).getTime()) / 86400000) : 0;
-    const amtText = inv.currency === 'USD' ? '$' + total.toLocaleString('ko-KR') : total.toLocaleString('ko-KR') + '원';
+    const amtText = fmtMoney(lang, total, inv.currency);
     items.push({
       id: `recurring-draft-${inv.id}`,
       type: 'invoice_draft',
       priority: ageDays >= 1 ? 'urgent' : 'today',
       verb: 'issue',
-      subject: `정기 청구서 발행 대기 — ${inv.title || inv.invoice_number} · ${amtText}`,
-      context: ageDays >= 1 ? `${ageDays}일째 미발행 · 검토 후 발행하세요` : '오늘 생성된 정기 청구서 초안 · 검토 후 발행하세요',
+      subject: `${tx(lang, '정기 청구서 발행 대기', 'Recurring invoice to issue')} — ${inv.title || inv.invoice_number} · ${amtText}`,
+      context: ageDays >= 1
+        ? tx(lang, `${ageDays}일째 미발행 · 검토 후 발행하세요`, `Not issued for ${ageDays} ${ageDays === 1 ? 'day' : 'days'} · review and issue`)
+        : tx(lang, '오늘 생성된 정기 청구서 초안 · 검토 후 발행하세요', 'Recurring invoice draft created today · review and issue'),
       dueAt: null,
       createdAt: safeToIso(inv.createdAt),
       amount: total,
@@ -1025,7 +1035,7 @@ async function collectChats(businessId, userId) {
   return out.slice(0, COLLECT_LIMIT).map(({ _at, ...it }) => it);
 }
 
-async function collectMails(businessId, userId) {
+async function collectMails(businessId, userId, lang) {
   const oneDayMs = 24 * 60 * 60 * 1000;
   const { EmailThread } = require('../models');
   // 귀속(스레드 답변 담당 > 메일함 책임자 > 전원)은 services/mailTodoWhere 한 곳 — SQL 술어라 LIMIT 가 그 뒤에 걸린다
@@ -1059,7 +1069,7 @@ async function collectMails(businessId, userId) {
       priority,
       // 임시 답변을 보내 둔 스레드는 아직 답변 필요지만 «아무것도 안 했다» 와 다르다 — 동사를 갈라 화면이 말하게 한다.
       verb: th.reply_needed_reason === 'holding' ? 'reply_holding' : 'reply',
-      subject: th.subject || '(제목 없음)',
+      subject: th.subject || tx(lang, '(제목 없음)', '(No subject)'),
       context: accMap[th.account_id] || null,
       dueAt: null,
       createdAt: safeToIso(th.last_message_at || th.createdAt),
@@ -1083,7 +1093,7 @@ async function collectMails(businessId, userId) {
  * ★ 한 항목 = 한 버킷 — 메일에서 온 문의는 collectMails 가 이미 세므로 여기서 빼고,
  *   ①로 이미 뜬 고객은 ③으로 또 세지 않는다.
  */
-async function collectPlanqSubscription(businessId, userRole) {
+async function collectPlanqSubscription(businessId, userRole, lang) {
   if (userRole !== 'owner') return [];  // owner 만 결제 영역 알림
   const { Subscription } = require('../models');
   const subs = await Subscription.findAll({
@@ -1096,22 +1106,22 @@ async function collectPlanqSubscription(businessId, userRole) {
   const items = [];
   for (const s of subs) {
     const planLabel = (s.plan_code || '').toUpperCase();
-    const cycleLabel = s.cycle === 'monthly' ? '월' : '연';
+    const cycleLabel = s.cycle === 'monthly' ? tx(lang, '월', 'monthly') : tx(lang, '연', 'yearly');
     const priceText = `${s.currency} ${Math.round(Number(s.price)).toLocaleString('ko-KR')}`;
     let priority = 'waiting'; let verb = 'pay'; let subject = ''; let context = '';
     if (s.status === 'pending') {
       priority = 'waiting';
-      subject = `PlanQ ${planLabel} ${cycleLabel} ${priceText} 결제 대기`;
-      context = '계좌이체 후 입금자명을 알려주세요';
+      subject = tx(lang, `PlanQ ${planLabel} ${cycleLabel} ${priceText} 결제 대기`, `PlanQ ${planLabel} ${cycleLabel} ${priceText} — payment pending`);
+      context = tx(lang, '계좌이체 후 입금자명을 알려주세요', 'After the bank transfer, tell us the payer name');
     } else if (s.status === 'past_due') {
       priority = 'urgent';
-      subject = `PlanQ ${planLabel} 결제 기한 지남`;
-      context = '즉시 결제하지 않으면 유예 기간 후 Free 로 강등됩니다';
+      subject = tx(lang, `PlanQ ${planLabel} 결제 기한 지남`, `PlanQ ${planLabel} — payment overdue`);
+      context = tx(lang, '즉시 결제하지 않으면 유예 기간 후 Free 로 강등됩니다', 'If not paid now, the plan moves to Free after the grace period');
     } else if (s.status === 'grace') {
       const daysLeft = s.grace_ends_at ? Math.max(0, Math.ceil((new Date(s.grace_ends_at) - new Date()) / 86400000)) : 0;
       priority = 'urgent';
-      subject = `PlanQ ${planLabel} 유예 기간 ${daysLeft}일 남음`;
-      context = '결제하지 않으면 곧 Free 로 강등됩니다';
+      subject = tx(lang, `PlanQ ${planLabel} 유예 기간 ${daysLeft}일 남음`, `PlanQ ${planLabel} — ${daysLeft} ${daysLeft === 1 ? 'day' : 'days'} left in grace period`);
+      context = tx(lang, '결제하지 않으면 곧 Free 로 강등됩니다', 'If not paid, the plan will soon move to Free');
     }
     items.push({
       id: `planq_subscription-${s.id}`,
@@ -1137,6 +1147,7 @@ async function collectPlanqSubscription(businessId, userRole) {
 router.get('/todo', authenticateToken, async (req, res, next) => {
   try {
     const userId = req.user.id;
+    const lang = req.user.language || 'ko';
     const isPlatformAdmin = req.user.platform_role === 'platform_admin';
     // 범위: 명시값 → 창의 워크스페이스(X-Workspace-Id) → (헤더 없는 옛 번들만) 전 워크스페이스 합산.
     //   ★ 여태 인자가 없으면 무조건 합산이라, 범위를 빠뜨린 호출이 조용히 남의 워크스페이스까지 셌다(규칙 5).
@@ -1194,22 +1205,22 @@ router.get('/todo', authenticateToken, async (req, res, next) => {
     const allBuckets = await Promise.all(workspaces.map(async (w) => {
       const userRole = w.role === 'admin' ? 'admin' : w.role;
       const [tasks, events, candidates, invoices, signatures, paymentNotifies, taxInvoices, planqSubs, recurringDrafts, mails, chats, leaveApprovals, sales, bookings] = await Promise.all([
-        collectTasks(w.business_id, userId),
+        collectTasks(w.business_id, userId, lang),
         collectEvents(w.business_id, userId),
         // N+30 — 사용자 정책: task_candidate 는 채팅 옆 (RightPanel) + 본인 전체 업무 옆 (QTaskPage 인박스) 만 노출.
         // dashboard 인박스에서 제거 (옛 N+26 박제 reverse) — "확인요청 (대기)" 그룹에 섞여 사용자 혼란 유발.
         // collectCandidates 함수 자체는 보존 (향후 별도 카테고리 또는 옵트인 활용 가능성).
         Promise.resolve([]),
-        collectInvoices(w.business_id, userRole, userId),
-        collectSignatures(w.business_id, req.user.email, userRole, req.user.id),
-        collectPaymentNotifies(w.business_id, userRole),
-        collectTaxInvoices(w.business_id, userRole),
-        collectPlanqSubscription(w.business_id, userRole),
-        collectRecurringDrafts(w.business_id, userRole),
-        collectMails(w.business_id, userId),
+        collectInvoices(w.business_id, userRole, userId, lang),
+        collectSignatures(w.business_id, req.user.email, userRole, req.user.id, lang),
+        collectPaymentNotifies(w.business_id, userRole, lang),
+        collectTaxInvoices(w.business_id, userRole, lang),
+        collectPlanqSubscription(w.business_id, userRole, lang),
+        collectRecurringDrafts(w.business_id, userRole, lang),
+        collectMails(w.business_id, userId, lang),
         // Q Talk 안 읽은 대화방 (2026-09-15) — 고객도 받는다(자기 방만 보인다).
         collectChats(w.business_id, userId),
-        collectLeaveApprovals(w.business_id, userRole, userId),
+        collectLeaveApprovals(w.business_id, userRole, userId, lang),
         // Q sale — 고객 역할에게는 이 수집기가 애초에 돌지 않는다(아래 role 검사)
         w.role === 'client' ? Promise.resolve([]) : collectSale(w.business_id, userId, userRole),
         // 상담 신청(창구 P2) — 담당 멤버에게. 고객 역할은 일정을 만들지 않으므로 늘 0건이지만 명시로 막는다.
@@ -1222,7 +1233,7 @@ router.get('/todo', authenticateToken, async (req, res, next) => {
     }));
 
     // invites 는 이메일 기반 (워크스페이스 무관) — 1번만 호출
-    const invites = await collectInvites(req.user.email);
+    const invites = await collectInvites(req.user.email, lang);
     const all = [...allBuckets.flat(), ...invites];
 
     // Sort: priority order → dueAt asc

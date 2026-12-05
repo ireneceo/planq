@@ -380,7 +380,7 @@ export default function ProfilePage() {
 
   const langOptions = LANGUAGES.map((l: LanguageOption) => ({
     value: l.code,
-    label: `${l.label} · ${l.native}`,
+    label: (l.native === l.label ? l.label : `${l.label} · ${l.native}`),
   }));
 
   return (

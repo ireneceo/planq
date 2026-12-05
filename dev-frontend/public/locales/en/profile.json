@@ -1,12 +1,12 @@
 {
   "header": {
     "title": "My Profile",
-    "subtitle": "Manage voice fingerprints and default settings"
+    "subtitle": "Manage your voice registration and default settings"
   },
   "timezone": {
     "previewLabel": "Your default time",
     "primaryTitle": "Your Timezone",
-    "primaryDesc": "All times you see are displayed in this timezone. If you are a Korean national living abroad, set this to your current city.",
+    "primaryDesc": "All times you see are displayed in this timezone. If you live abroad, set this to the city you are in now.",
     "primaryLabel": "Default Timezone",
     "referenceTitle": "Your Reference Timezones",
     "referenceDesc": "Timezones you check often appear alongside yours in the sidebar clock.",
@@ -103,7 +103,7 @@
     "sectionTitleNamed": "{{workspace}} — Q note context",
     "workspaceScopeNote": "This profile applies only to the current workspace. Q Note uses it as your personal context when generating answers.",
     "sectionTitle": "My Profile (for Q note answer generation)",
-    "description": "Information Q note uses to <1>answer as \"me\"</1> during meetings. Filling in job title/company/expertise/bio helps the AI speak on your behalf with more accurate and natural answers.<2></2>If empty, answers fall back to generic AI responses.",
+    "description": "Q note uses this to <1>answer as you</1> during meetings. Filling in your company, job title, expertise and bio helps the AI answer on your behalf more accurately and naturally.<2></2>If left empty, answers are generic.",
     "organization": "Company / Organization",
     "organizationPlaceholder": "e.g. LG Electronics, Warplo Lab",
     "jobTitle": "Job Title",
@@ -151,7 +151,7 @@
       "unset": "—"
     },
     "sectionTitle": "My Language Level (for answer difficulty)",
-    "description": "Set your level for <1>reading · speaking · listening · writing</1> per language. When Q note generates answers, it adapts to your level — <2>avoiding overly difficult words and using easier-to-pronounce sentences</2>.<3></3>The <4>reading · speaking levels</4> matter most for languages you'll read aloud (e.g. English).",
+    "description": "For each language, set your level in <1>reading · speaking · listening · writing</1>. Q note writes answers to match it — <2>avoiding words that are too difficult and using sentences that are easy to say aloud</2>.<3></3>For a language you read answers aloud in (e.g. English), the <4>reading and speaking levels</4> matter most.",
     "col": {
       "lang": "Language",
       "reading": "Reading",
@@ -176,7 +176,7 @@
       "advanced_sample": "Precise terms and end-to-end flow focus.",
       "expert5": "5 Expert",
       "expert5_sample": "Exact terminology, depth, assumptions and limits.",
-      "hint": "This is <1>your level as the speaker</1>, not the listener's. Expert keeps precise terminology; novice uses plain language."
+      "hint": "Set <1>your own level as the one answering</1> — not the listener's. At Expert, answers keep precise terms; at Novice, they use plain language."
     }
   },
   "voice": {
@@ -227,11 +227,11 @@
     "finishSuffix": "({{seconds}}s more)",
     "cancel": "Cancel",
     "hintLine": "Finish the sentence and press \"Finish Recording\" yourself. Automatically stops at {{hardMax}}s.",
-    "processing": "Computing embedding..."
+    "processing": "Processing your voice..."
   },
   "privacy": {
     "sectionTitle": "Privacy",
-    "item1": "<1>Registered data</1>: Raw audio is not stored. Only the 256-dim vector (mathematical features) extracted by the Resemblyzer model is saved to the DB, and the original voice <2>cannot be reconstructed</2> from it. This is why there is no playback feature.",
+    "item1": "<1>What is stored</1>: The original recording is not kept. Only 256 numbers describing your voice (extracted by the Resemblyzer model) are saved, and your voice <2>cannot be rebuilt</2> from them. That is why there is no playback.",
     "item2": "<1>Usage</1>: Automatically detect your speech during meetings and merge your utterances after meetings end. Never sent to external services.",
     "item3": "<1>Meeting audio</1>: Temporarily buffered in memory during meetings and discarded immediately when the meeting ends.",
     "item4": "<1>Right to delete</1>: You can revoke your registration at any time via the \"Delete\" or \"Delete All\" buttons above."

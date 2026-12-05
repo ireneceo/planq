@@ -281,7 +281,7 @@ export default function VoiceProfileSection({ variant = 'member' }: Props) {
   const registeredCodes = new Set((fpList?.languages || []).map((l) => l.language));
   const addableOptions = LANGUAGES
     .filter((l) => !registeredCodes.has(l.code))
-    .map((l) => ({ value: l.code, label: `${l.label} · ${l.native}` }));
+    .map((l) => ({ value: l.code, label: (l.native === l.label ? l.label : `${l.label} · ${l.native}`) }));
   const sampleSentence = SAMPLE_SENTENCES[recLanguage] || SAMPLE_SENTENCES.ko;
   const softTarget = recPurpose === 'verify' ? VERIFY_SOFT_TARGET : REG_SOFT_TARGET;
   const hardMax = recPurpose === 'verify' ? VERIFY_MAX_SEC : REG_MAX_SEC;
