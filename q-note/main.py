@@ -25,8 +25,15 @@ async def lifespan(app: FastAPI):
   import asyncio as _asyncio
   from services.voice_retention import loop as _voice_retention_loop
   _retention_task = _asyncio.create_task(_voice_retention_loop())
+  # AI 실비 장부 — 시작할 때 브레이크 상태를 한 번 묻고(60초 루프는 첫 AI 호출 때 뜬다), 끝날 때 남은 몫을 보낸다
+  from services import ai_usage as _ai_usage
+  _ai_usage._ensure_loop()
   yield
   _retention_task.cancel()
+  try:
+    await _ai_usage.flush()
+  except Exception:
+    pass
   logger.info('Q Note shutting down')
 
 

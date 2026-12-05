@@ -1,0 +1,162 @@
+# Q note AI 사용량 → 백엔드 실비 장부(ai_usage_daily) + 일일 브레이크 상태.  2026-12-05
+#
+# Irene «결제가 막 되고 있어. 고객도 없는데» · 설계 Fable DESIGN-READY (docs/AI_COST_AUDIT_2026-12-05.md §8 C)
+#
+# Q note 는 백엔드 게이트웨이(dev-backend/services/llm.js)를 안 지나 OpenAI 를 직접 부른다 → 여태 장부에 하나도 안 남았다
+# (운영 회의 날 하루 800~1,350 호출). 이 파일이 OpenAI 클라이언트를 **한 번** 감싼다(wrap_client) —
+# 호출부 15곳(llm_service 13 · embedding_service 2)은 그대로 두고, 클라이언트를 만드는 두 곳만 감싼다.
+#
+#  - 응답의 usage 를 메모리에 모아 60초마다 백엔드 /api/internal/ai-usage 로 보낸다(x-internal-api-key, 새 공개 표면 아님).
+#  - 금액은 백엔드가 같은 단가표로 센다. 여기에는 단가표를 두지 않는다(Fable 23).
+#  - 응답 hard_blocked=true 면 그 뒤 호출을 부르지 않고 AIBudgetBlocked 를 던진다 → 호출부의 기존 except 로 대체 결과.
+#    받아쓰기(Deepgram)는 이 길이 아니므로 그대로 돈다. 1차 한도에서는 안 멈춘다(고객이 분으로 내는 본체 — Fable 21).
+#  - 백엔드에 못 닿으면 열어 둔다(막지 않는다) — 모은 것은 다음에 다시 보낸다(Fable 22).
+import asyncio
+import inspect
+import logging
+import os
+import time
+from typing import Optional
+
+import httpx
+
+logger = logging.getLogger('q-note.ai_usage')
+
+FLUSH_SEC = 60
+_MAX_KEYS = 2000          # 백엔드가 오래 죽어 있을 때 메모리 상한
+
+# (purpose, model) → [calls, tokens_in, tokens_cached, tokens_out, blocked_calls]
+_pending: dict = {}
+_hard_blocked = False
+_last_flush = 0.0
+_flush_task: Optional[asyncio.Task] = None
+_lock = asyncio.Lock()
+
+
+class AIBudgetBlocked(RuntimeError):
+  """일일 2차 한도로 AI 호출을 안 함 — 호출부는 기존 실패 경로(대체 결과)로 간다."""
+
+
+def _node_base() -> str:
+  return (
+    os.environ.get('PLANQ_NODE_BASE_URL')
+    or os.environ.get('PLANQ_BACKEND_URL')
+    or 'http://localhost:3003'
+  )
+
+
+def _key() -> Optional[str]:
+  return os.environ.get('INTERNAL_API_KEY')
+
+
+def is_hard_blocked() -> bool:
+  return _hard_blocked
+
+
+def _add(purpose: str, model: str, calls=0, tin=0, tcached=0, tout=0, blocked=0):
+  k = (purpose or 'qnote', model or 'unknown')
+  if k not in _pending and len(_pending) >= _MAX_KEYS:
+    k = ('qnote_overflow', model or 'unknown')
+  row = _pending.setdefault(k, [0, 0, 0, 0, 0])
+  row[0] += calls; row[1] += tin; row[2] += tcached; row[3] += tout; row[4] += blocked
+
+
+def _usage_numbers(resp):
+  u = getattr(resp, 'usage', None)
+  if u is None:
+    return 0, 0, 0
+  tin = int(getattr(u, 'prompt_tokens', 0) or 0)
+  tout = int(getattr(u, 'completion_tokens', 0) or 0)
+  details = getattr(u, 'prompt_tokens_details', None)
+  tcached = int(getattr(details, 'cached_tokens', 0) or 0) if details is not None else 0
+  return tin, tcached, tout
+
+
+def _caller_purpose() -> str:
+  # 감싼 함수 → 그 함수를 부른 Q note 함수 이름(예: _translate_single·generate_summary)을 용도로 쓴다.
+  f = inspect.currentframe()
+  try:
+    caller = f.f_back.f_back if f and f.f_back else None
+    name = caller.f_code.co_name if caller else 'qnote'
+  finally:
+    del f
+  return ('qn_' + name.lstrip('_'))[:40]
+
+
+async def flush():
+  """모은 사용량을 보낸다. items 가 비어도 브레이크 상태를 물어본다."""
+  global _hard_blocked, _last_flush
+  key = _key()
+  _last_flush = time.time()
+  if not key:
+    return
+  async with _lock:
+    snap = dict(_pending)
+    _pending.clear()
+  items = [
+    {'purpose': p, 'model': m, 'calls': v[0], 'tokens_in': v[1], 'tokens_cached': v[2], 'tokens_out': v[3], 'blocked_calls': v[4]}
+    for (p, m), v in snap.items()
+  ]
+  try:
+    async with httpx.AsyncClient(timeout=5.0) as client:
+      r = await client.post(f'{_node_base()}/api/internal/ai-usage', headers={'x-internal-api-key': key}, json={'items': items})
+      if r.status_code == 200:
+        d = (r.json() or {}).get('data') or {}
+        was = _hard_blocked
+        _hard_blocked = bool(d.get('hard_blocked'))
+        if _hard_blocked and not was:
+          logger.warning('[ai_usage] 일일 2차 한도 — Q note AI 다듬기·번역을 멈춘다(받아쓰기는 계속)')
+        return
+      raise RuntimeError(f'status {r.status_code}')
+  except Exception as e:
+    # 못 보냈으면 되돌려 놓는다(다음에 다시). 브레이크 상태는 그대로(열어 둔 쪽).
+    async with _lock:
+      for (p, m), v in snap.items():
+        _add(p, m, *v)
+    logger.warning(f'[ai_usage] 장부 보내기 실패 — 다음에 다시: {e}')
+
+
+async def _loop():
+  while True:
+    await asyncio.sleep(FLUSH_SEC)
+    try:
+      await flush()
+    except Exception as e:  # 루프는 죽지 않는다
+      logger.warning(f'[ai_usage] flush loop: {e}')
+
+
+def _ensure_loop():
+  global _flush_task
+  if _flush_task is None or _flush_task.done():
+    try:
+      _flush_task = asyncio.get_running_loop().create_task(_loop())
+    except RuntimeError:
+      pass  # 이벤트 루프 밖(스크립트) — 다음 호출 때 다시 시도
+
+
+def wrap_client(client):
+  """AsyncOpenAI 클라이언트의 chat.completions.create · embeddings.create 를 한 번 감싼다(멱등)."""
+  if getattr(client, '_planq_usage_wrapped', False):
+    return client
+
+  def _wrap(orig, kind):
+    async def wrapped(*args, **kwargs):
+      _ensure_loop()
+      model = str(kwargs.get('model') or 'unknown')
+      purpose = _caller_purpose() if kind == 'chat' else 'qn_embed'
+      if _hard_blocked:
+        _add(purpose, model, blocked=1)
+        raise AIBudgetBlocked('ai_daily_hard_limit')
+      resp = await orig(*args, **kwargs)
+      if kwargs.get('stream'):
+        _add(purpose, model, calls=1)   # 흘려 받기는 usage 가 조각 끝에 온다 — 지금 Q note 에는 없다. 횟수만.
+      else:
+        tin, tcached, tout = _usage_numbers(resp)
+        _add(purpose, model, calls=1, tin=tin, tcached=tcached, tout=tout)
+      return resp
+    return wrapped
+
+  client.chat.completions.create = _wrap(client.chat.completions.create, 'chat')
+  client.embeddings.create = _wrap(client.embeddings.create, 'embed')
+  client._planq_usage_wrapped = True
+  return client

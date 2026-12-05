@@ -30,6 +30,9 @@ def _get_client() -> AsyncOpenAI:
     if not OPENAI_API_KEY:
       raise RuntimeError('OPENAI_API_KEY not configured for embeddings')
     _client = AsyncOpenAI(api_key=OPENAI_API_KEY)
+    # 실비 장부·일일 브레이크 — 모든 호출을 한 번 감싼다(services/ai_usage.py)
+    from services.ai_usage import wrap_client
+    wrap_client(_client)
   return _client
 
 

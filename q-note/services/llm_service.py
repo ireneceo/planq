@@ -35,6 +35,9 @@ def get_client() -> AsyncOpenAI:
       raise RuntimeError('OPENAI_API_KEY not configured')
     # OpenAI 응답 hang 시 q-note 요청 무한 대기 방지 — 30초 hard timeout, 1회 자동 retry
     _client = AsyncOpenAI(api_key=OPENAI_API_KEY, timeout=30.0, max_retries=1)
+    # 실비 장부·일일 브레이크 — 모든 호출을 한 번 감싼다(services/ai_usage.py)
+    from services.ai_usage import wrap_client
+    wrap_client(_client)
   return _client
 
 
