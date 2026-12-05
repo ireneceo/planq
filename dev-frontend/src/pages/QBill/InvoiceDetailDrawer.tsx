@@ -1062,11 +1062,11 @@ export default function InvoiceDetailDrawer({ invoice: initialInvoice, onClose, 
                     <StatusHistMain>
                       {ev.from_status && (
                         <>
-                          <StatusHistChip>{t(`status.${ev.from_status}`, { defaultValue: ev.from_status })}</StatusHistChip>
+                          <StatusHistChip>{t(`invoices.status.${ev.from_status}`, { defaultValue: ev.from_status })}</StatusHistChip>
                           <StatusHistArrow>→</StatusHistArrow>
                         </>
                       )}
-                      <StatusHistChip $to>{t(`status.${ev.to_status}`, { defaultValue: ev.to_status })}</StatusHistChip>
+                      <StatusHistChip $to>{t(`invoices.status.${ev.to_status}`, { defaultValue: ev.to_status })}</StatusHistChip>
                     </StatusHistMain>
                     <StatusHistMeta>
                       {formatDateTime(ev.created_at)}

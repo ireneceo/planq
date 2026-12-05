@@ -1196,7 +1196,10 @@ router.get('/:businessId/:id/status-history', authenticateToken, attachWorkspace
       id: r.id,
       from_status: r.from_status,
       to_status: r.to_status,
-      note: r.note || null,
+      // ★ note 칸에는 사람이 쓴 사유가 아니라 «어느 길로 바뀌었나» 내부 표시만 들어 있다
+      //   (recordInvoiceStatusChange 호출부: 'send invoice'·'mark-paid'·'PATCH /:id/status' …).
+      //   그대로 내보내면 화면 상태 이력에 영어 코드가 보인다(2026-12-05) — 화면에는 내보내지 않는다.
+      note: null,
       created_at: r.createdAt, // underscored 모델 — 인스턴스 접근자는 createdAt (created_at 컬럼 매핑)
       changer: r.changer ? { id: r.changer.id, name: r.changer.name, name_localized: r.changer.name_localized } : null,
     }));

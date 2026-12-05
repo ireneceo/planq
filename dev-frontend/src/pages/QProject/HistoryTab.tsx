@@ -75,7 +75,7 @@ const SOURCE_ICON: Record<string, string> = {
 };
 
 export default function HistoryTab({ projectId }: Props) {
-  const { t } = useTranslation('qproject');
+  const { t } = useTranslation(['qproject', 'qbill']);
   const { user } = useAuth();
   // 지금 글을 고치는 줄 — 그 줄은 링크를 끈다(입력칸이 링크 안이면 누르는 순간 이동한다)
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -203,7 +203,11 @@ export default function HistoryTab({ projectId }: Props) {
   const detail = (e: HistoryEvent): string | null => {
     const parts: string[] = [];
     if (e.from_status && e.to_status && e.from_status !== e.to_status) {
-      parts.push(`${t(`history.status.${e.from_status}`, { defaultValue: e.from_status })} → ${t(`history.status.${e.to_status}`, { defaultValue: e.to_status })}`);
+      // 청구서 상태(draft·sent·paid…)는 Q bill 상태 이름이 정본이다 — 업무·프로젝트 상태 사전에는 없어 원문 코드가 보였다.
+      const st = (v: string) => (e.source === 'invoice'
+        ? t(`qbill:invoices.status.${v}`, { defaultValue: v })
+        : t(`history.status.${v}`, { defaultValue: v }));
+      parts.push(`${st(e.from_status)} → ${st(e.to_status)}`);
     }
     if (e.target_name) parts.push(`→ ${e.target_name}`);
     if (e.round) parts.push(`R${e.round}`);
