@@ -2557,10 +2557,11 @@ const QTaskPage:React.FC=()=>{
                       status:(<>
                       {showFocusCol&&<TaskRowFocusButton focus={focus} task={task} />}
                       <StatusPillSlot>
-                      <StatusPill $bg={sc.bg} $fg={sc.fg} $clickable
-                        onClick={e=>{e.stopPropagation();setStatusDropdownId(statusDropdownId===task.id?null:task.id);}}
-                        title={task.status==='on_hold'&&task.hold_reason ? task.hold_reason : t('list.statusHint','클릭하면 단계 선택')}
-                        aria-haspopup="listbox" aria-expanded={statusDropdownId===task.id}
+                      {/* 함께로만 든 업무는 상태가 대표 담당 몫 — 눌리지 않는다(설계 2.3, 403 받는 드롭다운을 열지 않는다) */}
+                      <StatusPill $bg={sc.bg} $fg={sc.fg} $clickable={!isCollabOnlyFor(task,myId)} data-testid="task-row-status"
+                        onClick={e=>{e.stopPropagation();if(isCollabOnlyFor(task,myId))return;setStatusDropdownId(statusDropdownId===task.id?null:task.id);}}
+                        title={task.status==='on_hold'&&task.hold_reason ? task.hold_reason : isCollabOnlyFor(task,myId) ? t('collab.statusByLead','상태는 대표 담당이 바꿔요') : t('list.statusHint','클릭하면 단계 선택')}
+                        aria-haspopup={isCollabOnlyFor(task,myId)?undefined:'listbox'} aria-expanded={statusDropdownId===task.id}
                       >{focus.liveFor(task)?<LiveStatusText live>{_statusLabel}</LiveStatusText>:<><StatusGlyph code={task.status} /> {_statusLabel}</>}</StatusPill>
                       {statusDropdownId===task.id&&(
                         <FloatingMenu align="center" onDismiss={()=>setStatusDropdownId(null)}><StatusDropdown data-dropdown="status">

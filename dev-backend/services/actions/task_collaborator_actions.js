@@ -85,7 +85,8 @@ async function setMyHours(task, actor, { hours } = {}) {
   const { audit } = sideOf();
   const row = await TaskWatcher.findOne({ where: { task_id: task.id, user_id: Number(actor.userId) } });
   if (!row || row.role !== 'collaborator') return fail('not_collaborator', 403);
-  if (hours === null || hours === undefined || hours === '' || typeof hours === 'boolean') return fail('invalid_hours', 400);
+  // 숫자 또는 숫자 글자만 — 배열·공백·지수 표기(«1e2»)는 거절(Fable 검증 비차단 지적 2)
+  if (!(typeof hours === 'number' || (typeof hours === 'string' && /^\d{1,3}(\.\d{1,2})?$/.test(hours.trim())))) return fail('invalid_hours', 400);
   const n = Number(hours);
   if (!Number.isFinite(n) || n < 0 || n > 999.99) return fail('invalid_hours', 400);
   const v = Math.round(n * 100) / 100;

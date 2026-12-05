@@ -1821,6 +1821,7 @@
     "empty": "없음",
     "fromWatcherHint": "참조자를 고르면 참조에서 옮겨져요",
     "hoursOf": "{{name}} {{h}}시간",
+    "statusByLead": "상태는 대표 담당이 바꿔요",
     "myHours": "내가 쓴 시간",
     "leave": "함께 하기에서 빠지기",
     "more": "외 {{count}}명",

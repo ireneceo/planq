@@ -1821,6 +1821,7 @@
     "empty": "None",
     "fromWatcherHint": "Picking a CC moves them out of CC",
     "hoursOf": "{{name}} {{h}}h",
+    "statusByLead": "Only the lead assignee can change the status",
     "myHours": "My time",
     "leave": "Leave as collaborator",
     "more": "+{{count}} more",
