@@ -1,5 +1,7 @@
 # PlanQ - 개발 진행 현황
 
+> **최종 업데이트:** 2026-12-05 ([Opus] Opus 5.5, 방 8c5d926b · 개발완료) — 12/05 작업 기록(AI 실비 장부·일일 브레이크 092fa7853 Fable PASS · 관리자 AI 사용량 화면 37902cfec · 프로젝트 «보기 전용» 링크 77fd4b34e Fable PASS · 업무 «함께 하는 사람» 24f608192 Fable PASS · Cue 학습 2단계 ①~⑥ · Cue 원가·모델 조정 · UX 점검 11건 · 영어 2·3차 등) · Q위키 조치 없음(관리자 전용·버그) · 운영 반영: 다음 배포 때
+> ── 이전 ──
 > **최종 업데이트:** 2026-12-04 ([Opus] Opus 5.5, 방 1605ea41 · 정기 점검 12/05 00:15 개발완료) — 12/03 오후~12/04 작업 기록(채팅 등 계정 실명 → 워크스페이스 표시명 3389e14a0 · 푸시 실패 관리자 메일 정리 4338c555a·878f1f93c Fable 설계 + 완료 1차 FAIL → 2차 PASS · BBR 적용 확인 · Cue 찾기 도구 턴 안내·지식 카드 관련순·시간 추정 원장 8dcea2ad9) · Q위키 조치 없음(버그·내부) · 운영 반영: 다음 배포 때
 > ── 이전 ──
 > **최종 업데이트:** 2026-12-03 ([Opus] Opus 5.5, 방 8e118b8a · 정기 점검 12/04 00:15 개발완료) — 12/03 작업 기록(청구서 메일 참조(CC) f16f71c93 Fable 설계 + 완료 2차 PASS · 메일 목록 긴 제목 말줄임 a811fec22 · 다운로드 느림 원인 측정(거리 — BBR sudo 대기) · 배포 버튼 대기) · Q위키 1곳(issue-invoice 참조) · 운영 반영: 다음 배포 때
@@ -134,6 +136,28 @@
 > 오전([Opus] Opus 5.5, 1M): **운영 배포 6회(v1.61.0 ~ v1.63.5).**
 > 게스트 진입(P0·A·B) · 이미지 보안 2a·2b(0~2단계) · 감사 1~3순위(328→98) · PDF 이미지 · **남의 워크스페이스에 쓰던 권한 결함 3건**.
 > ★ v1.63.3 의 PDF 수정이 이미지 많은 문서를 500 으로 만든 회귀를 **배포 후 운영 실측**으로 잡아 v1.63.4 로 되돌렸다.
+
+---
+
+## ✅ 완료: 2026-12-05 [Opus](+[Fable]) — AI 실비 장부·브레이크 · 관리자 AI 사용량 · 프로젝트 «보기 전용» 링크 · 업무 «함께 하는 사람» · Cue 학습 2단계 (기록 8c5d926b)
+
+### 완료된 작업
+
+| 작업 | 설명 | 상태 |
+|------|------|:----:|
+| AI 실비 장부·일일 브레이크 (092fa7853·ab5a186ef) | `ai_usage_daily`(하루·워크스페이스·사용자·용도·모델) · 1차/2차 한도 · 막힌 요청 Cue 횟수 안 깎음 · Q note 사용량도 장부로 · Fable 설계 + 완료 PASS | ✅ 완료 |
+| 플랫폼 관리자 AI 사용량 (37902cfec) | 메뉴 «확인 필요» 아래 · 워크스페이스별 → 사용자·용도·날짜 좁힘 · 장부 워크스페이스 귀속 고침(창 헤더=서버 정본) · Fable 미검증(자체 검증) | ✅ 완료 |
+| 프로젝트 «보기 전용» 외부 링크 (77fd4b34e·2f34d801d) | 고객 지정 없는 보기 전용 scope project_view · 고객 0·1명 프로젝트에도 고르기 창 · Fable 설계 + 완료 PASS | ✅ 완료 |
+| 업무 «함께 하는 사람» (24f608192·a830b65ae) | 대표 담당 1명 + 같이 하는 사람 여러 명 · Fable PASS | ✅ 완료 |
+| Cue 학습 2단계 ①~⑥ (4f46ac560·9c6ddcb1f·1900719c3) | 지식 카드 팀/개인 · «기억해 둬» · 틀렸어요 · 숫자 비밀 거절 | ✅ 완료 |
+| Cue 원가·모델 (1ca2f7b93·d56642dd9) | 도구 규칙 캐시 앞부분(−10%) · 사용법 안내 gpt-4.1-mini(−70%) | ✅ 완료 |
+| 화면 고침 묶음 | UX 점검 11건(b2f5f1116) · 메뉴 말풍선(a3b735a99) · Q sale 일괄 선택(d4a0ecaa9) · 영어 2·3차 · 사이드바 아이콘 · 첨부 검색 날짜·PDF 칩 · Q talk 목록 이름 · 업무 이름 칸 폭 | ✅ 완료 |
+| Cue 횟수 세는 법·요금 | Irene 결정 기다림 | ⏸ 대기 |
+
+### 수정된 파일
+- `dev-backend/services/{aiBudget,aiUsageContext,llmPricing,llm}.js`·`scripts/migrate-ai-usage-daily.js`·`q-note/services/ai_usage.py` (092fa7853·ab5a186ef)
+- `dev-backend/routes/admin_ai_usage.js`·`dev-frontend/src/pages/Admin/AdminAiUsagePage.tsx`·`components/Layout/{MainLayout,ContentSkeleton}.tsx`·`config/navMenus.ts` (37902cfec)
+- `dev-frontend/src/pages/QProject/ProjectShareLinkButton.tsx`·게스트 project_view 라우트 (77fd4b34e·2f34d801d)
 
 ---
 
