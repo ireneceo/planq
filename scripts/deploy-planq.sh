@@ -660,6 +660,9 @@ sync_database() {
   #   · conversation_id NULL 허용. 멱등(2회차 no-op). ★ 순서: PM2 reload 보다 먼저 —
   #   ENUM 에 값이 없는 채 신 코드가 뜨면 창구 발급이 1265/잘림으로 죽는다.
   prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-guest-link-scope-workspace.js 2>&1 | tail -10"
+  # 2026-12-05 프로젝트 «보기 전용» 외부 링크 — guest_links.scope ENUM 끝에 'project_view' append. 멱등(2회차 no-op).
+  #   ★ 순서: 위 workspace 스크립트 뒤 · PM2 reload 보다 먼저 — 값이 없는 채 신 코드가 보기 전용을 발급하면 1265.
+  prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-guest-link-scope-project-view.js 2>&1 | tail -8"
   # 2026-09-25 상담 예약(CLIENT_ENTRY P2) — calendar_events.booking_status ENUM NULL + 인덱스. 멱등.
   #   ★ 순서: PM2 reload 보다 먼저 — 모델이 이 칸을 SELECT 하므로 없으면 캘린더 전체가 500.
   prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-calendar-booking-status.js 2>&1 | tail -10"

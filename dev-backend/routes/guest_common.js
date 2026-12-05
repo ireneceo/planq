@@ -27,6 +27,12 @@ async function attachGuest(req, res, next) {
     ip: req.headers['x-forwarded-for'] || req.ip,
   });
   if (!ctx) return errorResponse(res, 'not_found', 404);
+  // ★ 프로젝트 «보기 전용»(scope='project_view')은 **읽기만** 있는 문이다 — GET 이 아닌 요청은 전부 없는 것.
+  //   메시지·첨부·계정 요청·답글 알림(OTP 메일)·예약·문의, 그리고 앞으로 생길 쓰기 라우트까지 여기 한 줄로 닫힌다
+  //   (라우트마다 적으면 새 라우트에서 빠진다 — 이 파일이 있는 이유). 2026-12-05 Fable 설계.
+  if (ctx.link.scope === 'project_view' && req.method !== 'GET' && req.method !== 'HEAD') {
+    return errorResponse(res, 'not_found', 404);
+  }
   req.guest = ctx;
   next();
 }

@@ -666,6 +666,7 @@
     "replaceTitle": "Replace with a new link?",
     "replaceBody": "The current link will close and a new address will be created. Anyone using the old address, and anyone signed up for reply alerts, will be cut off. Messages and files stay as they are.",
     "scopeProject": "Project view",
+    "scopeProjectView": "View only",
     "scopeConversation": "Chat only",
     "mailSend": "Send by email",
     "shareOther": "Share to another app",

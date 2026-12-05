@@ -598,3 +598,19 @@ https://dev.planq.kr/g/AbC…                 [복사] [공유]      ← 원문�
 
 **Q3. 업무 탭에 담당자 표시명을 보일지 — 보인다(제안) vs 숨긴다**
 로그인 고객 화면(`ProjectTaskList.tsx:656`)과 공개 업무 미리보기(`SHARE_PREVIEW_POLICY.md §2`)가 이미 담당자 이름을 보인다. 워크스페이스 표시명(예: "루아")만 나가고 이메일·id 는 없다. 숨기면 고객은 "누구한테 물어봐야 하나" 를 대화 탭에서 다시 묻게 된다.
+
+---
+
+## 추가 (2026-12-05) — 고객 지정 없는 «보기 전용» 링크 `scope='project_view'`
+
+> Irene: «프로젝트 링크 생성이 왜 고객사 이름으로만 만들 수 있어? 보기만 되는 거 원래 되지 않아?» → «권고대로 진행해 줘»
+> Fable 설계 판정 DESIGN-READY (방 f3bd7ff3).
+
+- 배경: 2026-10-07 부터 링크는 고객별 대화방에 걸린다(고객 2명+ 는 고르기 필수 · 400 `client_required`). «문의 보내기 허용» 을 꺼도 고른 고객의 **대화 탭이 보인다** — 협력사·관계자에게 줄 링크가 없었다.
+- 결정: ENUM 끝에 `project_view`. 방·고객 없음 · 쓰기 0 · 탭 = 개요·업무·히스토리·문서·파일(내용은 고객별 링크와 같다). 대화·문의·첨부·답글 알림·계정 요청 없음.
+- 기각: (a) `scope='project' + conversation_id NULL` — `resolveGuestToken` 의 fail-closed(«workspace 아닌데 방 없으면 닫음», Fable E6)에 뜻을 싣게 되고, 방이 비게 된 고객 링크가 보기 전용으로 살아남는다. (c) boolean 칸 — 같은 줄을 건드린다.
+- 서버: `ROOMLESS_SCOPES` · project_view 에 방/고객/쓰기가 붙으면 닫힘 · `attachGuest` 가 project_view 의 GET 아닌 요청 404 · `guestPost.PROJECT_SCOPES`/`opensProject` · `findLiveSharedLink` project 분기는 방 없으면 null · 발급 `{view_only:true}` · 목록 `?view_only=1`.
+- 화면: 고르기 창 맨 아래 줄 · 발급 창(문의 허용·메일 칸 없음, 종류 칩 «보기 전용») · 게스트 페이지(대화 탭·문의 버튼·답글 알림·고객 등록 없음, `?tab=chat` → 개요).
+- 고객 0·1명 프로젝트에는 아직 선택지를 내지 않았다(서버는 고객 수 조건 없음) — 넣을지는 Irene 결정.
+- 회귀 `dev-backend/scripts/check-guest-project-view.js`.
+

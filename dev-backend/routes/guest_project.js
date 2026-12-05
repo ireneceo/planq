@@ -35,7 +35,7 @@ const APP_URL = appUrl();
 router.get('/:token/tasks', guestLimiter('guest-tasks', { windowMs: 60 * 1000, max: 30 }), attachGuest, async (req, res, next) => {
   try {
     const { link } = req.guest;
-    if (link.scope !== 'project' || !link.project_id) return errorResponse(res, 'not_found', 404);
+    if (!require('../services/guestPost').opensProject(link)) return errorResponse(res, 'not_found', 404);
     const { Task, Project } = require('../models');
     // 테넌트 이중 검증 — 링크의 워크스페이스와 프로젝트가 어긋나면 없는 것으로 친다.
     const project = await Project.findByPk(link.project_id, { attributes: ['id', 'business_id'] });

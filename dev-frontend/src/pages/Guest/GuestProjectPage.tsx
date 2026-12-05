@@ -73,19 +73,23 @@ type Props = {
   /** 계정 요청을 이미 보냈는가 — 서버 ctx.account_requested. */
   accountRequested?: boolean;
   onGone: () => void;
+  /** 프로젝트 «보기 전용» 링크(고객 지정 없음, 2026-12-05) — 대화 탭·문의 버튼·답글 알림·고객 등록이 없다(서버도 그 문이 404). */
+  viewOnly?: boolean;
 };
 
 type TabKey = 'overview' | 'tasks' | 'history' | 'docs' | 'files' | 'chat';
 const TABS: TabKey[] = ['overview', 'tasks', 'history', 'docs', 'files', 'chat'];
+const VIEW_ONLY_TABS: TabKey[] = TABS.filter((k) => k !== 'chat');
 const CLOSED = new Set(['completed', 'canceled']);
 
-export default function GuestProjectPage({ token, project, workspace, canWrite, accountRequested, onGone }: Props) {
+export default function GuestProjectPage({ token, project, workspace, canWrite, accountRequested, onGone, viewOnly = false }: Props) {
   const { t } = useTranslation('guest');
   // 탭은 URL 에 싱크한다 — 뒤로가기·새로고침·공유가 탭을 지킨다(CLAUDE.md 드로어 URL 싱크와 같은 규칙).
   //   필터는 싣지 않는다 — 공유되는 주소에 검색어가 실리면 안 된다(§F).
   const [sp, setSp] = useSearchParams();
   const raw = sp.get('tab') as TabKey | null;
-  const tab: TabKey = raw && TABS.includes(raw) ? raw : 'overview';
+  // 보기 전용이면 ?tab=chat 도 개요로 — 없는 탭을 주소로 열 수 없다.
+  const tab: TabKey = raw && (viewOnly ? VIEW_ONLY_TABS : TABS).includes(raw) ? raw : 'overview';
   const setTab = (next: TabKey) => {
     const p = new URLSearchParams(sp);
     if (next === 'overview') p.delete('tab'); else p.set('tab', next);
@@ -275,7 +279,7 @@ export default function GuestProjectPage({ token, project, workspace, canWrite, 
             <HeadBtn type="button" data-testid="guest-open-app" onClick={() => { window.location.assign(access.appUrl as string); }}>
               {t('login.openInApp', { defaultValue: '앱에서 열기' })}
             </HeadBtn>
-          ) : (
+          ) : viewOnly ? null : (
             <HeadBtn type="button" data-testid="guest-register" onClick={() => setSheet('register')}>
               {requested
                 ? t('login.registerSent', { defaultValue: '요청 보냄' })
@@ -307,10 +311,12 @@ export default function GuestProjectPage({ token, project, workspace, canWrite, 
           data-testid="guest-tab-files" onClick={() => setTab('files')}>
           {t('tabs.files', { defaultValue: '파일' })}
         </Tab>
-        <Tab type="button" role="tab" aria-selected={tab === 'chat'} $on={tab === 'chat'}
-          data-testid="guest-tab-chat" onClick={() => setTab('chat')}>
-          {t('tabs.chat', { defaultValue: '대화' })}
-        </Tab>
+        {!viewOnly && (
+          <Tab type="button" role="tab" aria-selected={tab === 'chat'} $on={tab === 'chat'}
+            data-testid="guest-tab-chat" onClick={() => setTab('chat')}>
+            {t('tabs.chat', { defaultValue: '대화' })}
+          </Tab>
+        )}
       </TabBar>
 
       {tab === 'overview' && (
@@ -488,11 +494,13 @@ export default function GuestProjectPage({ token, project, workspace, canWrite, 
             </OvSection>
           )}
           {/* 문의 창구 — 문장이 아니라 **버튼**이다(§E-4). */}
-          <AskBtn type="button" data-testid="guest-ov-ask" onClick={() => setTab('chat')}>
-            {wsName
-              ? t('ov.askWs', { defaultValue: '{{name}}에 문의하기', name: wsName })
-              : t('ov.ask', { defaultValue: '담당자에게 문의하기' })}
-          </AskBtn>
+          {!viewOnly && (
+            <AskBtn type="button" data-testid="guest-ov-ask" onClick={() => setTab('chat')}>
+              {wsName
+                ? t('ov.askWs', { defaultValue: '{{name}}에 문의하기', name: wsName })
+                : t('ov.ask', { defaultValue: '담당자에게 문의하기' })}
+            </AskBtn>
+          )}
         </GuestTabPane>
       )}
 
@@ -628,11 +636,13 @@ export default function GuestProjectPage({ token, project, workspace, canWrite, 
 
       {/* 대화 탭은 **패널을 계속 붙여 둔다** — 탭을 오갈 때마다 다시 만들면 쓰던 글이 사라진다.
           보이지 않을 때는 폴링만 멈춘다(active=false). */}
-      <ChatWrap $on={tab === 'chat'} data-testid="guest-tab-body-chat">
-        {/* 답글 알림 신청 — 대화 화면과 **같은 부품**(설계 §7.1, 2026-09-05 Fable 지적 D3). */}
-        <NotifyColumn><GuestNotifySection token={token} onGone={onGone} /></NotifyColumn>
-        <GuestChatPanel token={token} canWrite={canWrite} active={tab === 'chat'} onGone={onGone} column onNeedLogin={() => needLogin('download')} />
-      </ChatWrap>
+      {!viewOnly && (
+        <ChatWrap $on={tab === 'chat'} data-testid="guest-tab-body-chat">
+          {/* 답글 알림 신청 — 대화 화면과 **같은 부품**(설계 §7.1, 2026-09-05 Fable 지적 D3). */}
+          <NotifyColumn><GuestNotifySection token={token} onGone={onGone} /></NotifyColumn>
+          <GuestChatPanel token={token} canWrite={canWrite} active={tab === 'chat'} onGone={onGone} column onNeedLogin={() => needLogin('download')} />
+        </ChatWrap>
+      )}
 
       <LoginRequiredSheet
         open={!!sheet}
@@ -644,6 +654,7 @@ export default function GuestProjectPage({ token, project, workspace, canWrite, 
         onRequested={() => setRequested(true)}
         notInvited={!!access && !access.canAccess}
         onGone={onGone}
+        canRequest={!viewOnly}
       />
     </Wrap>
   );

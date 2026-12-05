@@ -32,9 +32,11 @@ type Props = {
   /** 로그인했는데 이 프로젝트에 초대된 계정이 아니다(auth-check canAccess=false). */
   notInvited?: boolean;
   onGone: () => void;
+  /** 계정 요청 문이 있는 링크인가 — 프로젝트 «보기 전용» 링크(대화방 없음)는 알릴 방 멤버가 없어 서버가 404 다(2026-12-05). */
+  canRequest?: boolean;
 };
 
-export default function LoginRequiredSheet({ open, onClose, reason, token, tab, requested, onRequested, notInvited, onGone }: Props) {
+export default function LoginRequiredSheet({ open, onClose, reason, token, tab, requested, onRequested, notInvited, onGone, canRequest = true }: Props) {
   const { t } = useTranslation('guest');
   const ref = useRef<HTMLDivElement>(null);
   useBodyScrollLock(open);
@@ -90,7 +92,7 @@ export default function LoginRequiredSheet({ open, onClose, reason, token, tab, 
             {t('login.login', { defaultValue: '로그인' })}
           </SheetBtn>
         )}
-        {requested ? (
+        {!canRequest ? null : requested ? (
           <Sent data-testid="guest-login-requested">
             {t('acct.sent', { defaultValue: '요청을 보냈어요. 담당자가 초대 메일을 보내면 계정을 만들 수 있어요.' })}
           </Sent>

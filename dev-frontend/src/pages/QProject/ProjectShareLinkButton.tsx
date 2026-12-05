@@ -30,6 +30,9 @@ export default function ProjectShareLinkButton({ projectId, projectName, busines
   const uniq = clients.filter((c, i, a) => a.findIndex((x) => x.id === c.id) === i);
   const [pickOpen, setPickOpen] = useState(false);
   const [clientId, setClientId] = useState<number | null>(null);
+  // 고객 지정 없음 — 보기 전용(대화 탭 없음) 링크 (2026-12-05, Irene «보기만 되는 거 원래 되지 않아?» · Fable 설계).
+  //   고객 채널에 걸리지 않으므로 고객이 여럿이어도 남의 대화가 보일 일이 없다. 서버 scope='project_view'.
+  const [viewOnly, setViewOnly] = useState(false);
   const q = uniq.length >= 2 && clientId ? `?client_id=${clientId}` : '';
   const picked = uniq.find((c) => c.id === clientId);
   // ★ 지금 이 프로젝트가 **밖에서 열려 있는가** 를 멤버가 알아야 한다(설계 §7.2·§7.3).
@@ -38,14 +41,44 @@ export default function ProjectShareLinkButton({ projectId, projectName, busines
   //   유효 판정은 components/QTalk/guestLink.ts 단일 원천(모달 목록과 같은 술어).
   const [liveCount, setLiveCount] = useState(0);
   const loadLive = useCallback(async () => {
-    const r = await apiFetch(`/api/projects/${projectId}/guest-links`);
-    if (!r.ok) return;                       // 조용히 — 이 표시가 실패해도 화면은 살아야 한다
-    const j = await r.json().catch(() => null);
-    if (j?.success) setLiveCount(((j.data || []) as GuestLink[]).filter(isLiveGuestLink).length);
+    // 고객별 링크와 보기 전용 링크는 목록이 따로다(서버가 섞지 않는다) — 둘 다 세야 «밖에서 열려 있다» 가 맞다.
+    let n = 0;
+    for (const qs of ['', '?view_only=1']) {
+      const r = await apiFetch(`/api/projects/${projectId}/guest-links${qs}`);
+      if (!r.ok) continue;                   // 조용히 — 이 표시가 실패해도 화면은 살아야 한다
+      const j = await r.json().catch(() => null);
+      if (j?.success) n += ((j.data || []) as GuestLink[]).filter(isLiveGuestLink).length;
+    }
+    setLiveCount(n);
   }, [projectId]);
   useEffect(() => { void loadLive(); }, [loadLive]);
 
   const label = t('share.projectLink', { defaultValue: '외부 열람 링크' }) as string;
+
+  if (open && viewOnly) {
+    return (
+      <GuestLinkButton
+        businessId={businessId}
+        conversationId={0}
+        clientName={projectName}
+        autoOpen
+        scope="project_view"
+        onClosed={() => { setOpen(false); setViewOnly(false); void loadLive(); }}
+        title={t('share.viewOnlyTitle') as string}
+        lead={t('share.viewOnlyLead', { name: projectName }) as string}
+        notes={[
+          ...(overviewThin ? [t('share.overviewThin', { defaultValue: '설명·기간이 비어 있어 링크 개요가 빈약해요 — 상세정보 탭에서 채우세요.' }) as string] : []),
+          t('share.viewOnlyNote') as string,
+          t('share.filesNote', { defaultValue: '링크에서 파일은 이미지·PDF 보기만 돼요 · 받기는 외부 공개(L4) 파일만.' }) as string,
+        ]}
+        endpoints={{
+          list: `/api/projects/${projectId}/guest-links?view_only=1`,
+          issue: `/api/projects/${projectId}/guest-links`,
+          revoke: (id: number) => `/api/projects/${projectId}/guest-links/${id}`,
+        }}
+      />
+    );
+  }
 
   if (open) {
     return (
@@ -87,6 +120,11 @@ export default function ProjectShareLinkButton({ projectId, projectName, busines
           {uniq.map((c) => (
             <PickBtn key={c.id} type="button" onClick={() => { setClientId(c.id); setPickOpen(false); setOpen(true); }}>{c.name}</PickBtn>
           ))}
+          <PickBtn type="button" data-testid="project-share-pick-viewonly"
+            onClick={() => { setClientId(null); setViewOnly(true); setPickOpen(false); setOpen(true); }}>
+            {t('share.pickViewOnly') as string}
+            <PickSub>{t('share.pickViewOnlySub') as string}</PickSub>
+          </PickBtn>
         </PickList>
       </Modal>
     )}
@@ -116,8 +154,9 @@ const LiveDot = styled.span`
 const PickLead = styled.p`margin:0 0 12px;font-size:0.875rem;color:#475569;line-height:1.5;`;
 const PickNote = styled.p`margin:-4px 0 12px;font-size:0.8125rem;color:#64748B;line-height:1.5;`;
 const PickList = styled.div`display:flex;flex-direction:column;gap:8px;padding-bottom:4px;`;
+const PickSub = styled.span`display:block;margin-top:2px;font-size:0.75rem;font-weight:500;color:#64748B;`;
 const PickBtn = styled.button`
-  min-height:44px;padding:0 14px;text-align:left;border:1px solid #E2E8F0;border-radius:10px;background:#FFFFFF;
+  min-height:44px;padding:8px 14px;text-align:left;border:1px solid #E2E8F0;border-radius:10px;background:#FFFFFF;
   font-size:0.875rem;font-weight:600;color:#0F172A;cursor:pointer;
   &:hover{border-color:#14B8A6;background:#F0FDFA;}
   &:focus-visible{outline:2px solid #14B8A6;outline-offset:2px;}

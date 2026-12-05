@@ -11,6 +11,14 @@ paths:
 **게스트 링크 (1):** **guest_links** — 무로그인 링크(#259). **2026-09-05: `scope` ENUM('conversation','project') 추가, 기본값 `conversation`.** 이 컬럼이 곧 **여는 것의 상한**이다 — `conversation` 토큰으로 프로젝트 탭 라우트(`/api/guest/:token/tasks` 등)를 부르면 **404**. 기본값을 conversation 으로 둔 이유: **이미 나가 있는 링크가 조용히 넓어지면 안 된다**(운영 기존 행은 전부 conversation 으로 남는다). 운영 적용은 `dev-backend/scripts/migrate-guest-link-scope.js`(멱등) — **코드 배포 전에** 실행한다(컬럼이 없으면 500). 발급 가능 판정은 `services/guest_link.js assertGuestLinkIssuable` **한 함수**(대화방·프로젝트 두 라우트가 같이 부른다 — 복사했다가 한쪽에서 죽은 코드가 된 전례). 설계 docs/PROJECT_EXTERNAL_VIEW_DESIGN.md
 
 
+**프로젝트 «보기 전용» 링크 — `scope='project_view'` (2026-12-05, Irene «보기만 되는 거 원래 되지 않아?» → «권고대로» · Fable 설계 DESIGN-READY)**
+- 고객 2명 이상 프로젝트의 고르기 창 맨 아래 «고객 지정 없음 — 보기 전용». 개요·업무·히스토리·문서·파일만 — **방·고객이 없다**(conversation_id·client_id NULL, can_write 0). 탭 내용은 고객별 프로젝트 링크와 같다(탭 라우트는 고객 축을 쓰지 않는다).
+- 종류는 **scope 값**으로 가른다 — «방 없음(NULL)» 에 뜻을 싣지 않는다(방이 비게 된 고객 링크가 보기 전용으로 살아나면 안 된다). `resolveGuestToken`: 방 없이 사는 scope 는 `ROOMLESS_SCOPES`(workspace·project_view) 뿐 · project_view 에 방·고객·쓰기가 붙어 있으면 **닫는다**.
+- 프로젝트 탭을 여는 scope 목록은 `services/guestPost.PROJECT_SCOPES`/`opensProject` 한 곳(ctx 진행·탭 라우트·auth-check). `link.scope === 'project'` 를 새로 쓰지 않는다.
+- 쓰기 문은 `routes/guest_common.attachGuest` 한 줄이 닫는다 — project_view 는 **GET 아닌 요청 전부 404**(메시지·첨부·계정 요청·답글 알림 OTP 메일·예약·문의·앞으로 생길 쓰기). GET 대화 문은 `requireRoom`.
+- 발급 `POST /api/projects/:id/guest-links {view_only:true}` — 방을 만들지 않고 body 의 can_write·client_id 는 무시. 목록은 `?view_only=1` 일 때만(기본·`?client_id` 목록에 안 섞인다). `findLiveSharedLink` 의 project 분기는 방이 없으면 null(아무 고객 링크나 재사용하던 잠복 구멍).
+- 운영 `dev-backend/scripts/migrate-guest-link-scope-project-view.js`(ENUM 끝 append · 멱등 · 배포 슬롯, PM2 reload 전). 회귀 `node dev-backend/scripts/check-guest-project-view.js`(37개 · 대조군 포함).
+
 **워크스페이스 공개 페이지(창구 «안내») — 데이터 한 벌 (2026-11-20, 설계 docs/WORKSPACE_PUBLIC_PAGE_DESIGN.md · Irene «권고대로»)**
 - 저장 모양·기본값·밖으로 나가는 모양은 `services/workspacePage.js` **한 곳**(`normalizeEntry`·`entryOf`·`publicView`·`PROFILE_ATTRS`). 창구 안내 탭·로그인 고객 홈·설정 미리 보기·(P3) 공개 주소가 같은 `publicView` 를 지난다 — 라우트에서 손으로 모양을 쓰지 않는다.
 - **가린 항목은 응답에 싣지 않는다**(화면에서 숨기지 않는다). 기본 가림: 처음 꾸미는 워크스페이스 = 이메일·대표자·업태 / 저장값 없이 창구 링크만 있던 곳 = 대표자·업태(지금까지 보이던 이메일 유지). 새 기본은 창구 링크를 처음 만들 때·링크 없이 처음 저장할 때 저장으로 박는다.

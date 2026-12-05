@@ -44,7 +44,7 @@ router.get('/:token/auth-check',
       }
 
       // 프로젝트 링크만 앱 안에 대응하는 화면이 있다. 대화 링크는 별도(#259 1차 범위 밖).
-      if (link.scope !== 'project' || !link.project_id) {
+      if (!require('../services/guestPost').opensProject(link)) {
         return successResponse(res, { canAccess: false, appUrl: null });
       }
 

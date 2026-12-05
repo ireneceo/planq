@@ -666,6 +666,7 @@
     "replaceTitle": "새 링크로 교체할까요?",
     "replaceBody": "지금 링크는 닫히고 새 주소가 만들어집니다. 이전 주소로 들어오던 사람·답글 알림 신청자가 끊깁니다. 주고받은 대화와 파일은 그대로 남습니다.",
     "scopeProject": "프로젝트 열람",
+    "scopeProjectView": "보기 전용",
     "scopeConversation": "대화만",
     "mailSend": "메일로 보내기",
     "shareOther": "다른 앱으로 공유",

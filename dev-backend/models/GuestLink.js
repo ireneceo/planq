@@ -41,12 +41,16 @@ GuestLink.init({
   //   'project'      — 프로젝트 페이지(개요·업무·대화). 대화 탭은 같은 방을 그대로 쓴다.
   //   'workspace'    — 워크스페이스 창구(안내·문의·상담 예약·내 문의). **프로젝트 내용은 안 연다**
   //                    (docs/CLIENT_ENTRY_DESIGN.md §3-D2 — 이메일 확인은 로그인보다 약하다).
+  //   'project_view' — 프로젝트 «보기 전용»(2026-12-05, 고객 지정 없음). 개요·업무·히스토리·문서·파일만 —
+  //                    **대화방·고객이 없다**(conversation_id·client_id NULL 이어야 열린다, resolveGuestToken).
+  //                    대화·문의·첨부·답글 알림·계정 요청은 문이 없다(GET 아닌 요청은 attachGuest 가 404).
+  //                    따로 둔 이유: «방 없음(NULL)» 에 뜻을 실으면 방이 비게 된 고객 링크가 보기 전용으로 살아남는다(Fable 설계).
   //   기본값이 'conversation' 인 이유: **이미 나가 있는 링크가 조용히 넓어지면 안 된다.**
   //   기존 행은 전부 conversation 으로 남고, 넓은 링크는 새로 발급해야만 생긴다.
   //   ★ ENUM 값은 **끝에만 붙인다** — MySQL ENUM 은 순서가 곧 정수라 중간에 끼우면
   //     기존 행이 조용히 다른 라벨이 된다.
   scope: {
-    type: DataTypes.ENUM('conversation', 'project', 'workspace'),
+    type: DataTypes.ENUM('conversation', 'project', 'workspace', 'project_view'),
     allowNull: false,
     defaultValue: 'conversation',
   },

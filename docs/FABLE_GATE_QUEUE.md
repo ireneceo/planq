@@ -1,5 +1,10 @@
 # Fable 게이트 대기열 → **판정 기록 보관소** (2026-10-08 부터)
 
+## 2026-12-05 — 프로젝트 «보기 전용» 외부 링크(scope=project_view) · 방 f3bd7ff3
+- 설계 DESIGN-READY(새 scope 값 · 방 NULL 에 뜻 싣지 않음) → 이 커밋 → 완료 **PASS**(차단 0).
+- 근거: 동시 5회 발급 행 하나 · body can_write/client_id 무시 · 고객 403·익명 401·다른 ws 403·닫힌 프로젝트 409 · 목록 섞임 없음 · tasks/posts/files/history 고객 링크와 JSON 일치(프로젝트 35·47·2218) · 쓰기·대화·예약·알림 문 전부 404(메서드 오버라이드 헤더 포함) · 교체·회수 404 · resolveGuestToken 호출처 3곳 전수 · scope==='project' 이분법 0 · e2e guestprojectview/guestproject/tenant 0 실패 · health 104/104 · guard 88/89 · 마이그레이션 멱등.
+- 비차단(후속): ① check-guest-project-view 의 POST inquiries 가 IP 한도로 429(404||429 로 받기) ② `view_only` 가 `=== true` 만 — 키는 있는데 true 아니면 400 이 안전(화면 경로 없음) ③(커밋 반영) 새 파일 3개 ④ 운영 conversation_id FK 삭제 규칙 — 배포 로그에서 확인 ⑤ 교체 확인창 문구가 보기 전용에 안 맞음 ⑥ 기존 결함 `/api/conversations/6/null/guest-links` 500 NaN(guest_admin.js) ⑦ 고객 0·1명 프로젝트 화면 선택지 — Irene 결정.
+
 ## 2026-12-05 — AI 실비 장부·일일 브레이크 · 방 7cd083b5
 - 설계 DESIGN-READY(고칠 점 ①~⑤) → 092fa7853 · ab5a186ef · 54c15c67e → 완료 **PASS**(차단 0).
 - 근거: NOT NULL 0 + 동시 20 한 줄 · 모르는 모델 16.5(최고가) · DB 실패 시 열어 둠 · 2차에서 cue_reply·이미지·임베딩 blocked·OpenAI 0회·Cue 횟수 2→2(평소 대조 정상 차감) · 1차 뒷일 7용도 막힘/사람 일 통과 · 알림 하루 1번(두 번째 프로세스 0) · 날짜 넘김 · 실HTTP owner/member1 동시 6건 사용자 분리 · 내부 주소 키 없음·틀림·XFF·외부 주소 403 · 흘려 받기·임베딩 실기록 · Q note 감싸기 동시 10·백엔드 500 보존·hard 시 차단 · health 104/104 · guard 88/89.

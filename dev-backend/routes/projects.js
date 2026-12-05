@@ -1246,8 +1246,10 @@ router.get('/:id/guest-links', authenticateToken, async (req, res, next) => {
     //   그것이다(Irene 2026-09-10: "그 아래 코드 같은 건 뭐지?").
     //   대화방 경로(routes/guest_admin.js)는 같은 이유로 이미 kind:'shared' 를 걸고 있었다.
     // ?client_id= 가 있으면 그 고객의 방에 걸린 링크만(고객마다 링크가 따로다).
-    const linkWhere = { project_id: project.id, business_id: project.business_id, scope: 'project', kind: 'shared', revoked_at: null };
-    if (req.query.client_id) {
+    // ?view_only=1 — 고객 지정 없는 «보기 전용» 링크만(scope='project_view', 2026-12-05). 기본·?client_id 목록에는 섞이지 않는다.
+    const viewOnly = req.query.view_only === '1' || req.query.view_only === 'true';
+    const linkWhere = { project_id: project.id, business_id: project.business_id, scope: viewOnly ? 'project_view' : 'project', kind: 'shared', revoked_at: null };
+    if (!viewOnly && req.query.client_id) {
       const pick = await guestLinkClientOf(project, req.query.client_id);
       if (pick.error) return errorResponse(res, pick.error.code, pick.error.status);
       const { findClientChannel } = require('../services/project_channel');
@@ -1297,6 +1299,36 @@ router.post('/:id/guest-links', authenticateToken, async (req, res, next) => {
     // ★ 닫힌 프로젝트에는 링크를 내지 않는다 — 멤버가 "끝났다" 고 표시한 것을 링크가 되살리면
     //   그 자체가 사고다(2026-09-05 Fable 실측: closed 프로젝트에 201 + 새 고객채널 생성).
     if (project.status === 'closed') return errorResponse(res, 'project_closed', 409);
+
+    // ── 보기 전용(고객 지정 없음, 2026-12-05 Irene «보기만 되는 거 원래 되지 않아?» · Fable 설계) ──
+    //   방을 찾지도 만들지도 않는다 — 대화 탭이 없는 링크다. 고객·문의 허용은 요청 값을 **무시하고** 없음·끔으로 박는다
+    //   (DB 기본값 can_write=1 이라 명시해야 한다). 킬스위치 판정은 같은 함수(assertGuestLinkIssuable)를 지난다.
+    if (req.body?.view_only === true) {
+      const blockedV = await assertGuestLinkIssuable(null, project.business_id, { scope: 'project_view' });
+      if (blockedV) return errorResponse(res, blockedV.code, blockedV.status);
+      const { issueOrReuseSharedLink: issueV } = require('../services/guest_link');
+      let rv;
+      try {
+        rv = await issueV({
+          businessId: project.business_id, scope: 'project_view', conversationId: null, projectId: project.id,
+          client: null, createdBy: req.user.id, canWrite: false,
+          guestName: req.body?.guest_name || null, replace: req.body?.replace === true, upgradeLegacy: false,
+        });
+      } catch (e) {
+        if (e.code === 'guest_link_secret_missing') return errorResponse(res, 'guest_link_secret_missing', 500);
+        throw e;
+      }
+      if (!rv.reused) {
+        createAuditLog({
+          userId: req.user.id, businessId: project.business_id,
+          action: rv.replacedId ? 'guest_link.replace' : 'guest_link.create', targetType: 'GuestLink', targetId: rv.link.id,
+          oldValue: rv.replacedId ? { link_id: rv.replacedId } : undefined,
+          newValue: { scope: 'project_view', project_id: project.id, conversation_id: null, can_write: false },
+        });
+      }
+      return successResponse(res, { ...serializeGuestLink(rv.link), url: rv.url },
+        rv.reused ? 'reused' : 'issued', rv.reused ? 200 : 201);
+    }
 
     // 링크가 걸릴 방 — 있으면 그 방(보관된 것도 포함), 하나도 없으면 만든다. 판단은 서버에.
     // 고객마다 방이 따로다 — 고객을 정하고 그 고객의 방에 건다. 고객이 없으면 옛 동작(주인 없는 고객 채널).

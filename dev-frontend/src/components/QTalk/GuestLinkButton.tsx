@@ -38,8 +38,11 @@ export default function GuestLinkButton({ businessId, conversationId, clientName
   notes?: string[];
   title?: string;
   /** 이 모달이 **만드는** 링크의 종류. 발급이 이 종류로 멱등이다 — 다른 종류 링크는 목록에만 보인다. */
-  scope?: 'conversation' | 'project';
+  scope?: 'conversation' | 'project' | 'project_view';
 }) {
+  // 프로젝트 «보기 전용»(고객 지정 없음 · 대화 탭 없음, 2026-12-05) — 문의 허용 칸·메일 보내기·알림 신청자가 뜻이 없다.
+  //   서버가 쓰기·고객을 강제로 끄므로 화면도 그 칸을 내지 않는다(눌러도 안 되는 칸을 두지 않는다).
+  const viewOnly = scope === 'project_view';
   const { t, i18n } = useTranslation('qtalk');
   const api = endpoints || {
     list: `/api/conversations/${businessId}/${conversationId}/guest-links`,
@@ -88,7 +91,7 @@ export default function GuestLinkButton({ businessId, conversationId, clientName
         //   보내는 것은 이 링크로 **문의까지 되게 할지**와, 기존 링크를 **교체**할지뿐이다.
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          can_write: canWrite,
+          ...(viewOnly ? { view_only: true } : { can_write: canWrite }),
           ...(mode === 'replace' ? { replace: true } : {}),
           ...(mode === 'upgrade' ? { upgrade_legacy: true } : {}),
         }),
@@ -199,9 +202,14 @@ export default function GuestLinkButton({ businessId, conversationId, clientName
       setErr(t('guestLink.mailFailed', { defaultValue: '메일을 보내지 못했습니다. 잠시 후 다시 시도해 주세요.' }) as string);
     } finally { setBusy(false); }
   };
-  const scopeChip = (l: Link) => ((l.scope || 'conversation') === 'project'
-    ? t('guestLink.scopeProject', { defaultValue: '프로젝트 열람' })
-    : t('guestLink.scopeConversation', { defaultValue: '대화만' }));
+  // 종류 라벨 — 모르는 값은 그 값 그대로 보인다(기본값으로 떨어뜨리지 않는다, 상태값 규약).
+  const scopeChip = (l: Link) => {
+    const sc = l.scope || 'conversation';
+    if (sc === 'project') return t('guestLink.scopeProject', { defaultValue: '프로젝트 열람' });
+    if (sc === 'project_view') return t('guestLink.scopeProjectView', { defaultValue: '보기 전용' });
+    if (sc === 'conversation') return t('guestLink.scopeConversation', { defaultValue: '대화만' });
+    return sc;
+  };
   const linkMeta = (l: Link) => (
     <>
       {/* "살아 있다" 가 무슨 뜻인지 **날짜로** 말한다. 만료는 열 때마다 뒤로 밀린다. */}
@@ -214,7 +222,7 @@ export default function GuestLinkButton({ businessId, conversationId, clientName
       {l.message_count > 0 && ` · ${t('guestLink.msgs', { defaultValue: '{{n}}건 작성', n: l.message_count })}`}
     </>
   );
-  const writeRow = (
+  const writeRow = viewOnly ? null : (
     // 문의 허용 — 기본 켬. 끄면 읽기 전용 링크(설계 §5). 규칙을 설명하지 않고
     //   **꺼졌을 때 무엇이 되는지**만 한 줄로 말한다. 링크가 있으면 «교체할 새 링크» 의 값이다.
     <WriteRow>
@@ -265,12 +273,14 @@ export default function GuestLinkButton({ businessId, conversationId, clientName
                     <UrlText readOnly value={url} data-testid="guest-link-url" onFocus={(e) => e.currentTarget.select()} />
                   </UrlRow>
                   <BtnRow>
-                    <ActionButton tone="primary" size="sm" onClick={() => setConfirmMail(true)}
-                      disabled={!recipient?.email || !api.email || busy} loading={busy && confirmMail}
-                      data-testid="guest-link-mail">
-                      {t('guestLink.mailSend', { defaultValue: '메일로 보내기' })}
-                    </ActionButton>
-                    <ActionButton tone="secondary" size="sm" onClick={copy}>
+                    {!viewOnly && (
+                      <ActionButton tone="primary" size="sm" onClick={() => setConfirmMail(true)}
+                        disabled={!recipient?.email || !api.email || busy} loading={busy && confirmMail}
+                        data-testid="guest-link-mail">
+                        {t('guestLink.mailSend', { defaultValue: '메일로 보내기' })}
+                      </ActionButton>
+                    )}
+                    <ActionButton tone={viewOnly ? 'primary' : 'secondary'} size="sm" onClick={copy} data-testid="guest-link-copy">
                       {copied ? t('guestLink.copied', { defaultValue: '복사됨' }) : t('guestLink.copy', { defaultValue: '복사' })}
                     </ActionButton>
                     {canShare && (
@@ -279,7 +289,7 @@ export default function GuestLinkButton({ businessId, conversationId, clientName
                       </ActionButton>
                     )}
                   </BtnRow>
-                  {mailedTo ? (
+                  {viewOnly ? null : mailedTo ? (
                     <MailNote data-testid="guest-link-mailed">{mailSuppressed
                       ? t('guestLink.mailSuppressed', { defaultValue: '개발 서버라 실제 메일은 나가지 않았어요 ({{email}}). 운영에서는 바로 보내집니다.', email: mailedTo })
                       : t('guestLink.mailSent', { defaultValue: '{{email}} 로 메일을 보냈어요.', email: mailedTo })}</MailNote>

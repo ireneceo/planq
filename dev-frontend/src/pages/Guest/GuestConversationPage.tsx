@@ -23,7 +23,7 @@ import GuestWorkspacePage, { type EntryInfo } from './GuestWorkspacePage';
 
 type GuestCtx = {
   // 링크가 여는 것의 종류. 없으면 옛 링크 = 대화(fail-closed: 넓은 쪽으로 추정하지 않는다).
-  scope?: 'conversation' | 'project' | 'workspace';
+  scope?: 'conversation' | 'project' | 'workspace' | 'project_view';
   guest_name: string; can_write: boolean; client_name: string | null; account_requested?: boolean;
   // ★ **null 일 수 있다** — 워크스페이스 창구(scope='workspace')의 공유 링크에는 방이 없다.
   //   방은 방문자가 이메일을 확인하면 개인 링크마다 생긴다(docs/CLIENT_ENTRY_DESIGN.md §4.2).
@@ -139,10 +139,12 @@ export default function GuestConversationPage() {
   }
 
   // ── 프로젝트 링크 — 화면의 주인이 프로젝트다(대화는 탭 하나).
-  if (ctx.scope === 'project' && ctx.project) {
+  // 보기 전용(scope='project_view', 고객 지정 없음)도 같은 페이지 — 대화 탭·문의·알림·계정 요청만 빠진다. 판정은 여기 한 번.
+  if ((ctx.scope === 'project' || ctx.scope === 'project_view') && ctx.project) {
     return (
       <GuestProjectPage
         token={token || ''}
+        viewOnly={ctx.scope === 'project_view'}
         project={ctx.project}
         workspace={ctx.workspace ?? null}
         accountRequested={!!ctx.account_requested}

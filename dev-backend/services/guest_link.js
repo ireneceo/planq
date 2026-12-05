@@ -42,7 +42,9 @@ function generateToken() {
  *   오류가 없어서 오래 안 보이는 계열이다(memory feedback_same_value_multiple_formulas).
  * ★ 모르는 값은 **가장 좁은 쪽**으로 떨어뜨린다(fail-closed). 넓은 쪽 기본값은 곧 가시성 확대다.
  */
-const GUEST_SCOPES = ['conversation', 'project', 'workspace'];
+const GUEST_SCOPES = ['conversation', 'project', 'workspace', 'project_view'];
+// 대화방 없이 사는 scope — 창구(방은 방문자마다 나중에 생김)와 프로젝트 보기 전용(방이 아예 없음). 이 밖에서 방이 NULL 이면 닫는다.
+const ROOMLESS_SCOPES = ['workspace', 'project_view'];
 const normalizeScope = (v) => (GUEST_SCOPES.includes(v) ? v : 'conversation');
 
 /**
@@ -132,9 +134,12 @@ async function resolveGuestToken(raw, { touch = false, ip = null } = {}) {
         });
         if (!own) return null;
       }
-    } else if (link.scope !== 'workspace') {
+    } else if (!ROOMLESS_SCOPES.includes(link.scope)) {
       return null;
     }
+    // ★ 보기 전용은 **반대 방향도** 닫는다 — 방·고객이 붙어 있으면 데이터가 어긋난 것이다(Fable 설계).
+    //   보기 전용 행에 방이 들어가면 대화 문(requireRoom)이 열리고, 고객이 들어가면 «누구의 링크» 가 된다.
+    if (link.scope === 'project_view' && (link.conversation_id || link.client_id || link.can_write)) return null;
 
     // 고객은 **선택**이다. 붙어 있으면 테넌트 이중 검증까지 하고, 없으면 그냥 지나간다.
     let client = null;
@@ -239,7 +244,7 @@ async function assertGuestLinkIssuable(conv, businessId, { scope = 'conversation
   // ★ 워크스페이스 창구(scope='workspace')는 **대화방에 붙지 않는다** — 검사할 방이 없다.
   //   그래서 ①② 를 건너뛴다. 그래도 이 함수를 지나게 하는 이유는 ③ 이다: 킬스위치가 꺼져 있는데
   //   발급만 201 이 나면 담당자가 죽은 주소를 고객에게 보낸다(아래 ③ 주석과 같은 사고).
-  if (normalizeScope(scope) !== 'workspace') {
+  if (!ROOMLESS_SCOPES.includes(normalizeScope(scope))) {
     // ① 내부 대화방에 링크를 내주면 **내부 대화가 통째로 밖으로 열린다.**
     if (!conv || conv.channel_type !== 'customer') return { code: 'not_customer_channel', status: 403 };
     // ② 보관된 방 — 끝난 대화를 다시 여는 링크는 만들 수 없다.
@@ -339,9 +344,17 @@ async function findLiveSharedLink({ businessId, scope, projectId = null, convers
     expires_at: { [Op.gt]: new Date() },
   };
   if (sc === 'project') {
-    where.project_id = projectId;
     // 프로젝트 링크도 **고객의 방마다** 하나다(고객 채널 = 프로젝트 × 고객). 옛 링크는 그 방 그대로라 계속 재사용된다.
-    if (conversationId) where.conversation_id = conversationId;
+    // ★ 방 없이 찾지 않는다(2026-12-05 Fable) — 전에는 방을 안 주면 그 프로젝트의 **아무 고객 링크**나 돌려줬다.
+    //   지금 부르는 곳(routes/projects.js)은 늘 방을 넘기지만, 빠뜨리는 순간 남의 고객 링크가 나간다.
+    if (!conversationId) return null;
+    where.project_id = projectId;
+    where.conversation_id = conversationId;
+  } else if (sc === 'project_view') {
+    // 보기 전용은 프로젝트에 **하나** — 방·고객이 없는 행만(고객별 링크와 서로 재사용되지 않는다).
+    where.project_id = projectId;
+    where.conversation_id = null;
+    where.client_id = null;
   }
   else if (sc === 'conversation') where.conversation_id = conversationId;
   // workspace 는 좁히는 조건이 없다 — business_id + scope 가 곧 자리다.
@@ -369,7 +382,7 @@ async function issueOrReuseSharedLink({ businessId, scope, conversationId, proje
     //   ★ 잠그는 행이 곧 «자리» 다. workspace 는 자리가 워크스페이스 자체이므로 businesses 행을 잡는다 —
     //     여기서 아무것도 잠그지 않으면 [링크 만들기] 를 두 번 누른 순간 창구가 둘이 되고,
     //     둘 중 어느 것이 «그 워크스페이스의 주소» 인지 아무도 모른다.
-    if (sc === 'project') await Project.findByPk(projectId, { transaction: t, lock: t.LOCK.UPDATE });
+    if (sc === 'project' || sc === 'project_view') await Project.findByPk(projectId, { transaction: t, lock: t.LOCK.UPDATE });
     else if (sc === 'workspace') await Business.findByPk(businessId, { transaction: t, lock: t.LOCK.UPDATE });
     else await Conversation.findByPk(conversationId, { transaction: t, lock: t.LOCK.UPDATE });
     const live = await findLiveSharedLink({ businessId, scope: sc, projectId, conversationId, transaction: t });
@@ -441,6 +454,8 @@ function normalizeEmail(raw) {
  *   코드도 없이 링크를 손에 쥔다.
  */
 async function ensurePersonalLink({ parentLink, email, name = null, locale = null }) {
+  // 보기 전용 링크에는 답글 알림이 없다 — 알릴 대화가 없다(라우트는 attachGuest 가 이미 닫는다 · 심층 방어).
+  if (!parentLink || normalizeScope(parentLink.scope) === 'project_view') return null;
   const normalized = normalizeEmail(email);
   if (!normalized) return null;
 

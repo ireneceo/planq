@@ -1015,12 +1015,17 @@
     "projectLink": "External view link",
     "projectLinkLead": "A link to view {{name}} progress and tasks — and ask questions — without signing in. Share it by chat or email.",
     "projectLinkLive": "External view link — currently open",
-    "pickClientTitle": "Who will chat through this link?",
+    "pickClientTitle": "Who is this link for?",
     "pickClientLead": "The overview, tasks and files are the same for every client — only the Chat tab opens the chat of the client you pick. Whoever opens the link chats as that client.",
     "pickClientBoth": "To share with every client, make one link per client — they won't see each other's chats. Don't give it to someone who isn't a client (they'd see that client's chat).",
     "overviewThin": "Description and dates are empty, so the link overview looks thin — fill them in on the Details tab.",
     "filesNote": "On the link, images and PDFs can be viewed only · downloads are for externally shared (L4) files.",
-    "historyNote": "Only key events with “Visible to client” turned on in the History tab appear on the link."
+    "historyNote": "Only key events with “Visible to client” turned on in the History tab appear on the link.",
+    "pickViewOnly": "No client — view only",
+    "pickViewOnlySub": "Shows overview, tasks, history, docs and files with no Chat tab. No client conversation is visible, whoever opens it.",
+    "viewOnlyTitle": "View-only link",
+    "viewOnlyLead": "Anyone with this link can view {{name}} progress, tasks, docs and files without signing in. There is no Chat tab, so it does not take questions.",
+    "viewOnlyNote": "No client is selected, so no client conversation is visible — fine to send to partners or other stakeholders."
   },
   "duplicate": {
     "failed": "Could not duplicate. Please try again shortly."

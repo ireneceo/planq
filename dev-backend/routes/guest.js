@@ -107,7 +107,7 @@ router.get('/:token', guestLimiter('guest-ctx', { windowMs: 60 * 1000, max: 60 }
         //     (docs/PROJECT_EXTERNAL_VIEW_DESIGN.md §2.2). 채팅 링크는 예나 지금이나
         //     프로젝트 이름·설명·상태·기간 5필드만 본다 — 그 화면의 문구가 다시 참이 된다.
         //   숫자와 라벨만 내보낸다. 업무 제목·담당자는 업무 탭 라우트(/tasks)의 몫이다.
-        if (link.scope === 'project') {
+        if (require('../services/guestPost').opensProject(link)) {
           const { ProjectStage, Task } = require('../models');
 
           // 거래 단계 — 라벨·종류·상태만. linked_entity_id 같은 내부 키는 내보내지 않는다.
