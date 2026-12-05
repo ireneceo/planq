@@ -15,6 +15,9 @@
 - 자체 검증: 실HTTP 37/37(대조군 뒤집힘) · 카나리 `--suite guestprojectview` 3폭 25/25 · tenant 0 · health 104/104 · 가드 88/89(문서 신선도 경고) · 빌드 EXIT 0. «[확인용]» 보기 전용 링크(프로젝트 47) 남김.
 - 다음 할 일(Fable 비차단): ① 회귀 스크립트 inquiries 404||429 ② `view_only` true 아니면 400 ⑤ 교체 확인창 문구 보기 전용용 ⑥ 기존 `/api/conversations/6/null/guest-links` 500 NaN(guest_admin.js) · 배포 때 운영 FK 삭제 규칙 로그 확인.
 - 고객 0·1명 프로젝트에도 넣음(Irene «권고대로» 16:52): 링크 단추가 늘 고르기 창을 연다 — 0명 «문의 받는 링크(대화 탭, 옛 동작)» + «보기 전용» · 1명 그 고객 + «보기 전용». 카나리 ④ 3폭 · 전체 31/31 · 빌드 EXIT 0 · 가드 88/89. Fable 안 씀 — 화면 한 곳·문구(서버 불변) · Fable 미검증(자체 검증).
+- 🔄 Irene 실측(«47 고객 2명인데 0명 창»): 원인 = 2291 탭에서 연 고르기 창(body 포털)이 탭을 옮겨도 47 위에 남음(재현 dbg: 옮긴 뒤 «아직 고객이 없어요» 창 보임). 고객 판정은 같은 project_clients(정상).
+  고침: `UI/Modal`·`StandardModal` 이 숨은 앱탭(useTabActive=false)에선 안 그림(상태는 유지 → 돌아오면 다시 보임) · ProjectShareLinkButton 이 projectId 바뀌면 창 닫음 · 카나리 ⑤(0명 창 연 채 47 로 → 앞 창 안 보임 · 47 고객 줄 2 + 보기 전용).
+  검증: 고치기 전 재현(옮긴 뒤 앞 창 보임) → 고친 뒤 안 보임 · guestprojectview 39/39(3폭) · modaltop 22/22 · 가드 88/89 · 빌드 EXIT 0. Fable 안 씀 — 화면 버그 · Fable 미검증(자체 검증).
 
 
 

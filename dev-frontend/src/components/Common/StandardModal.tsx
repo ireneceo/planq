@@ -21,6 +21,7 @@ import styled from 'styled-components';
 import { modalFooterRadius } from './modalShell';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
 import { useEscapeStack } from '../../hooks/useEscapeStack';
+import { useTabActive } from '../../contexts/TabActiveContext';
 
 export type ModalSize = 'sm' | 'md' | 'lg' | 'xl' | 'full';
 
@@ -73,9 +74,14 @@ const StandardModal: React.FC<Props> & {
   closeOnBackdrop = true, closeOnEscape = true,
   headerExtra, hideCloseButton, ariaLabel,
 }) => {
-  useBodyScrollLock(open);
-  useEscapeStack(open && closeOnEscape, onClose);
-  if (!open) return null;
+  // ★ 2026-12-05 — 숨은 앱탭의 창은 그리지 않는다. 창은 body 로 포털되어 탭이 숨어도 화면 위에 남았다
+  //   (Irene: 2291 탭에서 연 «아직 고객이 없어요» 창이 47 탭 위에 떠 «고객 2명인데 0명» 으로 보였다).
+  //   열림 상태는 그대로 두므로 그 탭으로 돌아오면 다시 보인다. 단일탭(Provider 없음)은 늘 true.
+  const tabActive = useTabActive();
+  const shown = open && tabActive;
+  useBodyScrollLock(shown);
+  useEscapeStack(shown && closeOnEscape, onClose);
+  if (!shown) return null;
 
   // children 이 .Body / .Footer 컴포넌트 포함이면 그대로, 아니면 Body 로 wrap
   const childArr = React.Children.toArray(children);

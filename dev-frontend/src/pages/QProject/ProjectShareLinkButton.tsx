@@ -53,6 +53,9 @@ export default function ProjectShareLinkButton({ projectId, projectName, busines
     setLiveCount(n);
   }, [projectId]);
   useEffect(() => { void loadLive(); }, [loadLive]);
+  // 같은 화면이 다른 프로젝트로 바뀌면(폰 미러 모드·같은 탭 이동) 열려 있던 고르기·링크 창을 닫는다 —
+  //   앞 프로젝트의 고객 목록으로 연 창이 새 프로젝트 위에 남으면 «고객이 없어요» 처럼 거짓을 말한다(2026-12-05 Irene 실측).
+  useEffect(() => () => { setPickOpen(false); setOpen(false); setViewOnly(false); setClientId(null); }, [projectId]);
 
   const label = t('share.projectLink', { defaultValue: '외부 열람 링크' }) as string;
 

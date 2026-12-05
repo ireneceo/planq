@@ -4,6 +4,7 @@ import styled from 'styled-components';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
 import { useFocusTrap } from '../../hooks/useFocusTrap';
 import { useEscapeStack } from '../../hooks/useEscapeStack';
+import { useTabActive } from '../../contexts/TabActiveContext';
 
 export const ModalOverlay = styled.div`
   position: fixed;
@@ -231,14 +232,19 @@ const ModalComponentInternal: React.FC<ModalComponentProps> = ({
   isOpen, onClose, title, children, footer, maxWidth, size = 'medium', headerActions, zIndex
 }) => {
   const contentRef = useRef<HTMLDivElement>(null);
+  // ★ 2026-12-05 — 숨은 앱탭의 창은 그리지 않는다. 창은 body 로 포털되어 탭이 숨어도 화면 위에 남았다
+  //   (Irene: 2291 탭에서 연 «아직 고객이 없어요» 창이 47 탭 위에 떠 «고객 2명인데 0명» 으로 보였다).
+  //   열림 상태는 그대로 두므로 그 탭으로 돌아오면 다시 보인다. 단일탭(Provider 없음)은 늘 true.
+  const tabActive = useTabActive();
+  const shown = isOpen && tabActive;
   // ★ 2026-09-12 — 접근성 훅 3종이 **하나도 없었다**(CLAUDE.md '드로어 접근성' 필수).
   //   Esc 로 닫히지 않고, 열린 동안 배경이 스크롤되고, Tab 이 뒤 화면으로 새어 나갔다.
   //   훅은 early return **위**에 둔다 — 아래에 두면 닫힐 때 훅 수가 달라져 React 가 깨진다.
-  useBodyScrollLock(isOpen);
-  useEscapeStack(isOpen, onClose);
-  useFocusTrap(contentRef, isOpen);
+  useBodyScrollLock(shown);
+  useEscapeStack(shown, onClose);
+  useFocusTrap(contentRef, shown);
 
-  if (!isOpen) return null;
+  if (!shown) return null;
 
   const getMaxWidth = () => {
     if (maxWidth) return maxWidth;

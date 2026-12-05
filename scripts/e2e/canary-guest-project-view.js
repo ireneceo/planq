@@ -9,6 +9,8 @@
 //   ③ 양성 대조군 — 같은 프로젝트의 고객 A 링크로 열면 대화 탭·문의 버튼이 **있다**(판정이 «늘 없음» 이 아니다)
 //   ④ 고객 0명·1명 프로젝트도 고르기 창이 뜨고 «보기 전용» 줄이 보인다(2026-12-05 Irene «권고대로») — 0명은 «문의 받는 링크»(옛 동작) 줄도,
 //      1명은 그 고객 줄 하나. 대상 프로젝트는 DB 에서 그때 고른다(ws 6 · 진행 중 · 번호 고정 안 함 — [확인용] 정리로 사라진다).
+//   ⑤ 고객 0명 프로젝트에서 고르기 창을 연 채 앱 안에서 47 로 옮기면 앞 창이 안 보이고, 47 단추는 고객 줄 둘 + 보기 전용
+//      (2026-12-05 Irene 실측 — 숨은 탭의 창이 body 포털이라 남아 «고객 2명인데 0명» 으로 보였다. 고침: UI/Modal·StandardModal 이 숨은 탭에선 안 그림)
 // 사용: node scripts/e2e/run.js --suite guestprojectview
 //   보기 전용 링크는 이미 있으면 그것을 쓰고(멱등), 이 카나리가 새로 만든 링크만 끝에 회수한다.
 const crypto = require('crypto');
@@ -169,6 +171,42 @@ async function run() {
           });
           const ok = n === 0 ? (r.view && r.chat && r.rows === 2) : (r.view && !r.chat && r.rows === 2);
           push(`④ ${vp.label} 고객 ${n}명(프로젝트 ${few[n]}) 고르기 창 — «보기 전용» 보임${n === 0 ? ' · «문의 받는 링크» 보임' : ' · 고객 줄 1'} · 링크 창 바로 안 뜸`, ok && !r.linkModal, JSON.stringify(r));
+        }
+
+        // ── ⑤ 고객 0명 프로젝트에서 고르기 창을 연 채 앱 안에서 고객 2명 프로젝트로 옮긴다(2026-12-05 Irene 실측 순서).
+        //   앞 창(«아직 고객이 없어요»)이 남아 있으면 안 되고, 새 프로젝트 단추는 고객 줄 둘 + 보기 전용을 연다.
+        if (few[0] && st === 200) {
+          await page.goto(`${BASE}/projects/p/${few[0]}`, { waitUntil: 'networkidle2' });
+          await sleep(1200);
+          await dismissBlockers(page).catch(() => null);
+          let b0 = null;
+          for (const h of await page.$$('[data-testid="project-share-link"]')) { const bb = await h.boundingBox(); if (bb && bb.width > 0) b0 = h; }
+          if (b0) {
+            await b0.click();
+            await page.waitForSelector('[data-testid="project-share-pick-chat"]', { timeout: 8000 }).catch(() => null);
+            await page.evaluate((pid) => { window.history.pushState({}, '', `/projects/p/${pid}`); window.dispatchEvent(new PopStateEvent('popstate')); }, PID);
+            await sleep(3000);
+            const stale = await page.evaluate(() => {
+              const vis = (el) => { const b = el.getBoundingClientRect(); return b.width > 0 && b.height > 0; };
+              return [...document.querySelectorAll('[data-testid="project-share-pick-chat"]')].filter(vis).length;
+            });
+            push(`⑤ ${vp.label} 고객 0명 창을 연 채 프로젝트 ${PID} 로 옮김 — 앞 창 안 보임`, stale === 0, `보이는 «문의 받는 링크» 줄 ${stale}`);
+            let b47 = null;
+            for (const h of await page.$$('[data-testid="project-share-link"]')) { const bb = await h.boundingBox(); if (bb && bb.width > 0) b47 = h; }
+            if (b47) {
+              await b47.click();
+              await page.waitForSelector('[data-testid="project-share-pick-viewonly"]', { timeout: 8000 }).catch(() => null);
+              const rows = await page.evaluate(() => {
+                const vis = (el) => { const b = el.getBoundingClientRect(); return b.width > 0 && b.height > 0; };
+                const list = [...document.querySelectorAll('[data-testid="project-share-pick"]')].filter(vis);
+                return list.map((l) => [...l.querySelectorAll('button')].map((b) => b.getAttribute('data-testid') || 'client'));
+              });
+              const one = rows.length === 1 ? rows[0] : [];
+              push(`⑤ ${vp.label} 프로젝트 ${PID} 단추 — 보이는 고르기 창 하나 · 고객 줄 ${cids.length} + 보기 전용`,
+                rows.length === 1 && one.filter((x) => x === 'client').length === cids.length && one.includes('project-share-pick-viewonly') && !one.includes('project-share-pick-chat'),
+                JSON.stringify(rows));
+            } else results.push({ name: `⑤ ${vp.label} 프로젝트 ${PID} 단추`, unmeasured: true, details: ['⚪ 보이는 단추 없음'] });
+          } else results.push({ name: `⑤ ${vp.label} 옮김`, unmeasured: true, details: ['⚪ 고객 0명 프로젝트 단추 없음'] });
         }
 
         if (vp.label === 'phone') {
