@@ -15,6 +15,9 @@
 //   누가 부를 자격이 있는가는 도메인이 안다 — memory: project_agent_permission_model.
 const OPENAI_API_KEY = process.env.OPENAI_API_KEY;
 const API_BASE = process.env.OPENAI_API_BASE || 'https://api.openai.com/v1';
+// 실비 장부·일일 브레이크(services/aiBudget) + «누구 몫»(services/aiUsageContext) — 모든 호출이 여기를 지나므로 장부에서 빠지는 호출이 없다.
+const aiBudget = require('./aiBudget');
+const { currentOwner, markBudgetBlocked, inRequest } = require('./aiUsageContext');
 
 // 용도별 모델·기본값 레지스트리. 모델 교체는 여기 한 줄 (또는 env LLM_MODEL_<PURPOSE>).
 //   maxInputChars — 프롬프트 총량 상한. 넘으면 잘라서 보낸다(요금은 입력 토큰에도 붙는다).
@@ -62,7 +65,7 @@ const PURPOSES = {
   // 플랫폼 관리자 피드백·문의 답변 초안(services/adminReplyDraft) — 저장·발송 없음, 비용은 플랫폼 몫
   //   2026-11-02 gpt-4o-mini → gpt-5.1: mini 는 관리자 지시(«보완했으니 확인해 보라고»)를 무시하고 접수 때 조사(«기능 없음»)를
   //   매번 같은 말로 따랐다(Irene «내가 입력한 거 참고도 안 하고 멋대로 같은 말»). 관리자 전용·하루 100회 한도라 비용은 작다.
-  admin_reply:    { model: 'gpt-5.1', temperature: 0.3, maxTokens: 1200, timeoutMs: 45_000, maxInputChars: 16_000 },
+  admin_reply:    { model: 'gpt-5.1', temperature: 0.3, maxTokens: 1200, timeoutMs: 45_000, maxInputChars: 16_000, tier: 'background' },
   mail_summary:   { model: 'gpt-4o-mini', temperature: 0.2, maxTokens: 500,  timeoutMs: 45_000, maxInputChars: 24_000 },
   // Q sale 히스토리 요약 (docs/Q_SALE_DESIGN.md §10) — 입력은 타임라인 전 채널이고 출력은
   //   문장마다 **근거 인덱스(refs)** 를 단 JSON 이다. 근거를 요구하면 답이 길어지므로 mail_summary 보다 넉넉히.
@@ -79,16 +82,16 @@ const PURPOSES = {
   // 인사이트 글 SNS 소재(2026-10-22, docs/SNS_PUBLISH_DESIGN.md §6) — 채널 6곳 본문 + 훅 5개 + 카드 4장 문구 JSON.
   //   Irene «마케팅 탁월하게» — 회피·밋밋한 문장이 곧 결함이라 Cue 답과 같은 gpt-5.1. 출력이 길어 상한 넉넉히.
   //   비용은 플랫폼 몫(cue_usage 에 안 센다) · 관리자 perUserLimiter 가 막는다.
-  release_note:   { model: 'gpt-5.1', temperature: 0.3, maxTokens: 6000, timeoutMs: 120_000, maxInputChars: 60_000 },
-  social_draft:   { model: 'gpt-5.1', temperature: 0.6, maxTokens: 6000, timeoutMs: 120_000, maxInputChars: 20_000 },
+  release_note:   { model: 'gpt-5.1', temperature: 0.3, maxTokens: 6000, timeoutMs: 120_000, maxInputChars: 60_000, tier: 'background' },
+  social_draft:   { model: 'gpt-5.1', temperature: 0.6, maxTokens: 6000, timeoutMs: 120_000, maxInputChars: 20_000, tier: 'background' },
   translation:    { model: 'gpt-4o-mini', temperature: 0.1, maxTokens: 2000, timeoutMs: 20_000, maxInputChars: 16_000 },
   // 메일 본문 번역 — 채팅 한 줄과 달리 수천 자다. 20초/2000토큰이면 JSON 이 중간에서 잘려
   // 재시도까지 겹쳐 2분 대기 후 실패했다(#197). 다른 mail_* 와 같은 45초로 정렬.
   translation_long: { model: 'gpt-4o-mini', temperature: 0.1, maxTokens: 4000, timeoutMs: 45_000, maxInputChars: 24_000 },
-  kb_extract:     { model: 'gpt-4o-mini', temperature: 0.1, maxTokens: 4000, timeoutMs: 45_000, maxInputChars: 32_000 },
+  kb_extract:     { model: 'gpt-4o-mini', temperature: 0.1, maxTokens: 4000, timeoutMs: 45_000, maxInputChars: 32_000, tier: 'background' },
   // kb_tags — 옛 호출부는 temperature 를 아예 안 줬다(= API 기본 1.0). 키워드 추출에 1.0 은 실수에 가깝다
   //   (같은 문서에서 매번 다른 태그가 나온다). **의도적으로** 0.3 으로 낮춘다 — 이 한 줄만 1:1 이 아니다.
-  kb_tags:        { model: 'gpt-4o-mini', temperature: 0.3, maxTokens: 200,  timeoutMs: 45_000, maxInputChars: 8_000 },
+  kb_tags:        { model: 'gpt-4o-mini', temperature: 0.3, maxTokens: 200,  timeoutMs: 45_000, maxInputChars: 8_000, tier: 'background' },
   // #379/Cue 확장 — 문서·파일·메일·개인일정·고객이력을 실으면 최악 컨텍스트가 ~31K chars 로
   //   32K 상한에 딱 붙는다. 상한에 걸리면 **꼬리(KB 블록)부터 조용히 잘려** 답이 나빠지는데
   //   어디서 잘렸는지 화면에 안 나온다. 여유를 준다(호출당 비용 증가는 $0.001 미만).
@@ -105,8 +108,8 @@ const PURPOSES = {
   brief:          { model: 'gpt-4o-mini', temperature: 0.2, maxTokens: 4000, timeoutMs: 45_000, maxInputChars: 110_000 },
   // report — 옛 호출부가 데이터를 40,000자로 잘라 보냈다. 게이트웨이 상한을 그보다 낮추면 리포트가
   //   조용히 짧아진다(동작 변경). 옛 값을 그대로 존중한다.
-  report:         { model: 'gpt-4o-mini', temperature: 0.3, maxTokens: 1200, timeoutMs: 45_000, maxInputChars: 44_000 },
-  wiki_cluster:   { model: 'gpt-4o-mini', temperature: 0.3, maxTokens: 1500, timeoutMs: 45_000, maxInputChars: 24_000 },
+  report:         { model: 'gpt-4o-mini', temperature: 0.3, maxTokens: 1200, timeoutMs: 45_000, maxInputChars: 44_000, tier: 'background' },
+  wiki_cluster:   { model: 'gpt-4o-mini', temperature: 0.3, maxTokens: 1500, timeoutMs: 45_000, maxInputChars: 24_000, tier: 'background' },
   template:       { model: 'gpt-4o-mini', temperature: 0.2, maxTokens: 1500, timeoutMs: 45_000, maxInputChars: 16_000 },
   // 급여(docs/PAYROLL_DESIGN.md §7) — 항목 틀 제안(사람·금액 안 보냄) · PDF 대장 → 표(주민번호·계좌 모양을 가린 본문만)
   payroll_preset: { model: 'gpt-4o-mini', temperature: 0.2, maxTokens: 1500, timeoutMs: 45_000, maxInputChars: 4_000 },
@@ -172,6 +175,8 @@ function resolve(purpose, opts = {}) {
     maxTokens: opts.maxTokens || base.maxTokens,
     timeoutMs: opts.timeoutMs || base.timeoutMs,
     maxInputChars: opts.maxInputChars || base.maxInputChars,
+    // 일일 브레이크 등급 — 'background'(뒷일) 는 1차 한도에서 멈추고, 나머지(사람이 누른 일)는 2차에서만 멈춘다(services/aiBudget)
+    tier: base.tier || 'interactive',
   };
 }
 
@@ -215,7 +220,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
  * @param {*} [p.fallback]     실패 시 content 로 돌려줄 값 (LLM 은 없으면 못 쓰는 게 아니라 덜 똑똑해질 뿐)
  * @returns {{content, tool_calls, input_tokens, output_tokens, fallback, model, ms, attempts, truncated}}
  */
-async function callLLM({ purpose = 'generic', messages, json = false, tools = null, toolChoice = undefined, cacheKey = null, fallback = '', onDelta = null, onToolStart = null, ...opts }) {
+async function callLLM({ purpose = 'generic', messages, json = false, tools = null, toolChoice = undefined, cacheKey = null, fallback = '', onDelta = null, onToolStart = null, ctx = null, ...opts }) {
   const cfg = resolve(purpose, opts);
   const started = Date.now();
   stats.calls++; bump(purpose, 'calls');
@@ -225,6 +230,18 @@ async function callLLM({ purpose = 'generic', messages, json = false, tools = nu
     // 관찰성 — 키 미설정으로 LLM 이 조용히 안 도는 상태를 /health 에 남긴다(#179 추출 무반응 근본).
     stats.last_error = { at: new Date().toISOString(), purpose, status: 0, message: 'llm_disabled_no_api_key' };
     return { content: fallback, tool_calls: [], finish_reason: null, input_tokens: 0, output_tokens: 0, fallback: true, model: cfg.model, ms: 0, attempts: 0, truncated: false };
+  }
+
+  // 일일 지출 브레이크 — 막으면 OpenAI 를 부르지 않고 기존 실패 모양 그대로(fallback:true) + blocked:'budget'.
+  //   화면·호출부는 «AI 잠시 못 씀» 과 같은 길로 간다(새 문구 없음 — Fable 19). 장부엔 blocked_calls 로 남긴다.
+  const owner = currentOwner(ctx);
+  const blocked = aiBudget.check(cfg.tier);
+  if (blocked) {
+    stats.fallback++; stats.blocked = (stats.blocked || 0) + 1; bump(purpose, 'failed');
+    stats.last_error = { at: new Date().toISOString(), purpose, status: 0, message: `budget_${blocked}` };
+    markBudgetBlocked();
+    aiBudget.record({ source: 'backend', businessId: owner.businessId, userId: owner.userId, purpose, model: cfg.model, calls: 0, blockedCalls: 1 });
+    return { content: fallback, tool_calls: [], finish_reason: null, input_tokens: 0, output_tokens: 0, fallback: true, blocked: 'budget', model: cfg.model, ms: 0, attempts: 0, truncated: false };
   }
 
   const capped = capMessages(messages || [], cfg.maxInputChars);
@@ -291,6 +308,11 @@ async function callLLM({ purpose = 'generic', messages, json = false, tools = nu
         };
         console.warn(`[llm] ${purpose} 응답 본문이 비었다 — model=${cfg.model} finish=${data.choices?.[0]?.finish_reason} reasoning=${reasoned}/${cfg.maxTokens}`);
       }
+      // 실비 장부 — 성공한 호출만 금액이 생긴다(실패는 OpenAI 가 과금하지 않음). 기다리지 않는다.
+      aiBudget.record({
+        source: 'backend', businessId: owner.businessId, userId: owner.userId, purpose, model: cfg.model,
+        tokensIn: inTok, tokensCached: data.usage?.prompt_tokens_details?.cached_tokens || 0, tokensOut: outTok,
+      });
       return {
         content: _content,
         // 툴 제안 (실행 아님). tools 를 안 준 호출은 항상 빈 배열이라 기존 호출부에 영향 0.
@@ -407,9 +429,18 @@ async function callLLMImage({ purpose = 'card_read', system, text = '', imageJpe
 }
 
 /** 임베딩 — 실패 시 null (호출부가 키워드 검색으로 폴백한다) */
-async function embed(text, { model = EMBED_MODEL } = {}) {
+async function embed(text, { model = EMBED_MODEL, ctx = null } = {}) {
   const t = String(text || '').slice(0, EMBED_MAX_CHARS).trim();
   if (!t || !isEnabled()) return null;
+  // 일일 브레이크 — 요청 문맥 없는 임베딩(색인 작업·cron)은 뒷일, 사람이 검색할 때는 사람이 누른 일(Fable 12). 막히면 null(호출부가 키워드 검색으로 폴백).
+  const owner = currentOwner(ctx);
+  const blocked = aiBudget.check(inRequest() ? 'interactive' : 'background');
+  if (blocked) {
+    stats.blocked = (stats.blocked || 0) + 1; bump('embed', 'failed');
+    markBudgetBlocked();
+    aiBudget.record({ source: 'backend', businessId: owner.businessId, userId: owner.userId, purpose: 'embed', model, calls: 0, blockedCalls: 1 });
+    return null;
+  }
   const started = Date.now();
   stats.calls++; bump('embed', 'calls');
 
@@ -439,6 +470,7 @@ async function embed(text, { model = EMBED_MODEL } = {}) {
       stats.ok++; stats.total_ms += ms;
       stats.input_tokens += data.usage?.prompt_tokens || 0;
       bump('embed', 'ok'); bump('embed', 'ms', ms);
+      aiBudget.record({ source: 'backend', businessId: owner.businessId, userId: owner.userId, purpose: 'embed', model, tokensIn: data.usage?.prompt_tokens || 0 });
       return data.data?.[0]?.embedding || null;
     } catch (err) {
       if (attempt < MAX_ATTEMPTS) { stats.retries++; continue; }

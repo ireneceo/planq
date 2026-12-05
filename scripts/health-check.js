@@ -317,6 +317,29 @@ function defineInfraTests() {
     return true;
   });
 
+  // ─── AI 단가표 빠짐 (2026-12-05 Fable 고칠 점 ②) ───
+  //   실비 장부·일일 브레이크(dev-backend/services/aiBudget)는 단가표에 없는 모델을 **가장 비싼 단가**로 센다 —
+  //   새 모델을 PURPOSES·Q note 에 넣고 표에 안 넣으면 장부가 부풀고 브레이크가 일찍 걸린다. 쓰는 모델이 모두 표에 있는지 본다.
+  test('infra', 'AI 단가표 — 쓰는 모델이 모두 llmPricing 에 있다', () => {
+    const fs = require('fs');
+    const root = path.join(__dirname, '..');
+    const { PRICING } = require(path.join(root, 'dev-backend/services/llmPricing.js'));
+    const used = new Set();
+    const llmSrc = fs.readFileSync(path.join(root, 'dev-backend/services/llm.js'), 'utf8');
+    for (const m of llmSrc.matchAll(/\bmodel:\s*'([^']+)'/g)) used.add(m[1]);
+    const em = llmSrc.match(/EMBED_MODEL\s*=\s*process\.env\.EMBED_MODEL\s*\|\|\s*'([^']+)'/);
+    if (!em) throw new Error('llm.js EMBED_MODEL 기본값을 못 읽음 — 이 검사를 고칠 것');
+    used.add(em[1]);
+    for (const f of ['q-note/services/llm_service.py', 'q-note/services/embedding_service.py']) {
+      const src = fs.readFileSync(path.join(root, f), 'utf8');
+      for (const m of src.matchAll(/os\.getenv\('(?:LLM_MODEL(?:_[A-Z_]+)?|EMBED_MODEL)',\s*'([^']+)'\)/g)) used.add(m[1]);
+    }
+    if (used.size < 4) throw new Error(`모델을 ${used.size}개밖에 못 읽음 — 읽는 식이 낡았다`);
+    const missing = [...used].filter((m) => !Object.prototype.hasOwnProperty.call(PRICING, m));
+    if (missing.length) throw new Error(`단가표에 없음: ${missing.join(', ')} — dev-backend/services/llmPricing.js 에 추가`);
+    return true;
+  });
+
   test('infra', 'Q Note /health', async () => {
     const r = await http('GET', `${QNOTE}/health`);
     if (r.status !== 'ok') throw new Error(`status=${r.status}`);

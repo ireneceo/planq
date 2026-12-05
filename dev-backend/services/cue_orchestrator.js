@@ -21,21 +21,9 @@ const kbService = require('./kb_service');
 const MODEL_NANO = 'gpt-4.1-nano';
 const MODEL_MINI = 'gpt-4o-mini';
 
-// 비용 (1M tokens 기준). 출처: developers.openai.com/api/docs/pricing (2026-09-03 확인)
+// 비용 단가표 — services/llmPricing.js 한 곳(실비 장부 ai_usage_daily·일일 브레이크와 같은 표). 여기서는 다시 내보내기만.
 //   ★ 여기에 없는 모델을 쓰면 원장이 거짓이 된다 — 아래 recordUsage 참조.
-const PRICING = {
-  'gpt-4.1-nano': { input: 0.10, output: 0.40 },
-  'gpt-4o-mini': { input: 0.15, output: 0.60 },
-  'gpt-4o': { input: 2.50, output: 10.00 },
-  // 사업자등록증 읽기(bizreg_read, 2026-10-23) — 4o-mini 는 high 이미지를 토큰 ~33배로 세서 4.1-mini 가 더 싸고 더 정확했다(실측)
-  'gpt-4.1-mini': { input: 0.40, output: 1.60, cachedInput: 0.10 },
-  // Cue 답변 계열 (2026-09-03 승격). 4o-mini 대비 입력 8.3배 · 출력 16.7배 —
-  //   답 한 건(입력 ~6K · 출력 ~200 토큰) 기준 약 $0.001 → $0.0095.
-  'gpt-5.1': { input: 1.25, output: 10.00, cachedInput: 0.125 },
-  'gpt-5.2': { input: 1.75, output: 14.00, cachedInput: 0.175 },
-};
-// 캐시 적중 입력 단가 — 표에 없으면 정가로 센다(모르는 할인을 가정하지 않는다 — 원장이 실비보다 작아지면 안 된다).
-const cachedRate = (pr) => (pr.cachedInput != null ? pr.cachedInput : pr.input);
+const { PRICING, cachedRate } = require('./llmPricing');
 
 // 플랜 한도 — services/plan.js + config/plans.js 경유로 통합 (이 상수는 DEPRECATED, 제거 예정)
 // 하위 호환을 위해 한 곳 남겨두되 실제 조회는 plan engine 사용
@@ -75,7 +63,14 @@ async function checkUsageLimit(businessId /*, plan */) {
 //                    한도 합산(getCueActionsThisMonth)은 action_count 를 더하므로 0 행은 구조적으로 한도에 안 든다 — 제외 목록이 필요 없다.
 // opts.cachedTokens — inputTokens 중 공급자 프롬프트 캐시 적중분(단가 1/10). 안 주면 0(정가 — 실비보다 작게 적지 않는다).
 async function recordUsage(businessId, actionType, model, inputTokens, outputTokens, opts = {}) {
-  const count = Number.isInteger(opts.count) && opts.count >= 0 ? opts.count : 1;
+  let count = Number.isInteger(opts.count) && opts.count >= 0 ? opts.count : 1;
+  // ★ 일일 지출 브레이크(services/aiBudget)에 막혀 AI 를 부르지도 않은 요청은 고객의 Cue 횟수를 깎지 않는다(Fable 2026-12-05 고칠 점 ④).
+  //   호출부 32곳이 결과(fallback)를 안 보고 recordUsage 를 부르므로 한 곳에서 막는다:
+  //   ① 같은 요청 문맥에서 막힌 호출이 있었다 ② 문맥 밖(cron)이면 토큰 0 + 지금 2차 한도가 걸려 있다.
+  if (count > 0 && !(inputTokens > 0 || outputTokens > 0)) {
+    const ctx = require('./aiUsageContext');
+    if (ctx.wasBudgetBlocked() || require('./aiBudget').hardBlocked()) count = 0;
+  }
   const cachedTokens = Math.min(Math.max(0, Number(opts.cachedTokens) || 0), inputTokens || 0);
   const ym = currentYearMonth();
   // ★ 모르는 모델을 **가장 싼 단가로 조용히 기록하지 않는다.** 옛 코드는 PRICING[MODEL_NANO] 로
@@ -84,7 +79,7 @@ async function recordUsage(businessId, actionType, model, inputTokens, outputTok
   //   모르면 0 으로 두고 로그에 남긴다. 단가를 PRICING 에 채우는 것이 유일한 해결이다.
   const pricing = PRICING[model];
   if (!pricing) {
-    console.warn(`[cue] 단가 미등록 모델 '${model}' — cost_usd 0 으로 기록한다. services/cue_orchestrator.js PRICING 에 추가할 것`);
+    console.warn(`[cue] 단가 미등록 모델 '${model}' — cost_usd 0 으로 기록한다. services/llmPricing.js PRICING 에 추가할 것`);
   }
   const cost = pricing
     ? ((inputTokens - cachedTokens) / 1e6) * pricing.input + (cachedTokens / 1e6) * cachedRate(pricing) + (outputTokens / 1e6) * pricing.output

@@ -363,6 +363,8 @@ app.use(compression({
 app.use(require('./middleware/requestTiming'));
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
+// AI 호출 «누구 몫» 문맥 — 실비 장부(ai_usage_daily)가 호출 순간 req.user·req.businessId 를 읽는다(services/aiUsageContext). 판정 로직 무변경.
+app.use(require('./services/aiUsageContext').aiUsageContextMiddleware);
 app.use(cookieParser());
 
 // 모든 요청에 request_id 부여 — 사용자 신고 → 로그 매칭. response 에 X-Request-Id 헤더.

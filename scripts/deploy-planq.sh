@@ -619,6 +619,8 @@ sync_database() {
   prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-task-watchers.js 2>&1 | tail -5"
   # 2026-12-05 업무 «함께 하는 사람» — task_watchers.role·actual_hours(멱등). ★ 위 표 뒤·PM2 reload 앞 — 없으면 업무 상세·내 업무가 500.
   prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-task-collaborators.js 2>&1 | tail -5"
+  # 2026-12-05 AI 실비 장부·일일 브레이크 — ai_usage_daily · ai_budget_alerts(멱등). ★ PM2 reload 앞 — 없으면 장부가 비고 브레이크는 열어 둔 채 돈다.
+  prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-ai-usage-daily.js 2>&1 | tail -5"
   # 2026-10-27 프로젝트 연결(문서·파일을 다른 프로젝트에도) — project_refs 테이블(멱등). ★ PM2 reload 앞 — 없으면 프로젝트 파일 탭·연결 칩이 500.
   prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-project-refs.js 2>&1 | tail -5"
   # 2026-11-02 자동 히스토리 글 고치기 — history_overrides 테이블(멱등). ★ PM2 reload 앞 — 없으면 프로젝트 히스토리·업무 상세가 500.
