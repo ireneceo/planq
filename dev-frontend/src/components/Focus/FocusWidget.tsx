@@ -11,6 +11,8 @@ import styled, { keyframes, css } from 'styled-components';
 import { useTranslation } from 'react-i18next';
 import { useChromeNav } from '../../hooks/useChromeNav';
 import ChromeLink from '../Tab/ChromeLink';
+import CollapsedStatusIcon from '../Layout/CollapsedStatusIcon';
+import { IconFocusTimer } from '../Layout/navIcons';
 import { apiFetch, useAuth } from '../../contexts/AuthContext';
 import { useActivityTracker } from '../../hooks/useActivityTracker';
 import { onSocket } from '../../services/socket';
@@ -281,12 +283,11 @@ const FocusWidget: React.FC<Props> = ({ isCollapsed, embedded }) => {
   })();
 
   if (isCollapsed) {
-    // collapsed: 12px dot
+    // 접힌 사이드바 — 초시계 아이콘 + 상태 색 점(옛 12px 점 하나는 무엇인지 알 수 없었다, 2026-12-05)
     const state = !session ? 'idle' : session.auto_paused ? 'idle_detected' : session.state;
     return (
-      <CollapsedDot $state={state} title={t('widget.title') as string} aria-label={t(`widget.state.${state}`) as string}>
-        <DotInner $state={state} />
-      </CollapsedDot>
+      <CollapsedStatusIcon icon={<IconFocusTimer />} color={DOT_COLOR[state]}
+        label={`${t('widget.title')} · ${t(`widget.state.${state}`)}`} testid="focus-collapsed" />
     );
   }
 
@@ -579,21 +580,6 @@ const GotoLink = styled(ChromeLink)`
   background: rgba(255, 255, 255, 0.1); color: #FFFFFF;
   &:hover { background: rgba(255, 255, 255, 0.18); color: #FFFFFF; }
   svg { flex-shrink: 0; }
-`;
-const CollapsedDot = styled.button<{ $state: DotState }>`
-  width: 36px; height: 36px;
-  margin: 4px auto 12px;
-  display: flex; align-items: center; justify-content: center;
-  background: transparent; border: none; cursor: pointer; padding: 0;
-  border-radius: 50%;
-  &:hover { background: rgba(255, 255, 255, 0.08); }
-`;
-const DotInner = styled.span<{ $state: DotState }>`
-  display: inline-block;
-  width: 12px; height: 12px; border-radius: 50%;
-  background: ${p => DOT_COLOR[p.$state]};
-  ${p => p.$state === 'active' && css`animation: ${breath} 1.6s ease-in-out infinite;`}
-  ${p => p.$state === 'idle_detected' && css`animation: ${pulseAlert} 1.2s ease-in-out infinite;`}
 `;
 
 // Idle prompt — 유휴 감지 시 사이드바 위젯 내부에 인라인 표시

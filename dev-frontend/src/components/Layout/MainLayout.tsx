@@ -56,6 +56,7 @@ import {
   IconBill, IconMail, IconSale, IconInsights, IconGear, IconShield,
   IconBell, IconBuilding, IconReceipt, IconCreditCard, IconMembers, IconUsers,
   IconPlug, IconIdCard, IconSliders, IconInbox, IconBusinesses, IconStatsTime,
+  IconInfo, IconVault, IconSignature, IconAttendance, IconPayroll, IconFeedback,
   IconStatsProfit, IconStatsTeam, IconStatsFinance, IconStatsReports, IconStatsOverview, IconChevronLeft,
   IconChevronRight, IconLogout, IconHamburger, IconClose,
 } from './navIcons';
@@ -1024,6 +1025,8 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children, tabMode: tabModeProp 
     setMobileExpandedSection(section);
   };
   useEffect(() => { writeLS(LS_COLLAPSED, isCollapsed); }, [isCollapsed]);
+  // 접힌 아래칸 상태 아이콘(근태·업무 흐름)을 누르면 펼친다 — components/Layout/CollapsedStatusIcon
+  useEffect(() => { const h = () => setIsCollapsed(false); window.addEventListener('pq:sidebar-expand', h); return () => window.removeEventListener('pq:sidebar-expand', h); }, []);
 
   // ⌘K / Ctrl+K 글로벌 검색 단축키
   //   ★ 2026-10-08 0-J — `Ctrl+\` 를 뺐다. 그 키는 우측 패널 토글 표준(CLAUDE.md «⌘/ · Ctrl+\»)이라
@@ -1713,7 +1716,7 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children, tabMode: tabModeProp 
                       <NavItem to="/info" $isCollapsed={isCollapsed} $active={isActive('/info') || isActive('/knowledge')}
                         title={isCollapsed ? t('nav.qinfo', 'Q info') : undefined}>
                         <NavIcon $isCollapsed={isCollapsed}>
-                          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 6.253v13"/><path d="M12 6.253C10.832 5.477 9.246 5 7.5 5 5.754 5 4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253"/><path d="M12 6.253C13.168 5.477 14.754 5 16.5 5c1.746 0 3.332.477 4.5 1.253v13C19.832 18.477 18.246 18 16.5 18s-3.332.477-4.5 1.253"/></svg>
+                          <IconInfo />
                         </NavIcon>
                         <NavLabel $isCollapsed={isCollapsed}>{t('nav.qinfo', 'Q info')}</NavLabel>
                       </NavItem>
@@ -1755,9 +1758,7 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children, tabMode: tabModeProp 
                     { key: 'personal-vault', label: t('nav.personalVault', '개인 보관함') as string, count: 0, active: isActive('/personal-vault'), node: show('/personal-vault') && (
                       <NavItem to="/personal-vault" $isCollapsed={isCollapsed} $active={isActive('/personal-vault')}
                         title={isCollapsed ? t('nav.personalVault', '개인 보관함') : undefined}>
-                        <NavIcon $isCollapsed={isCollapsed}>
-                          {/* archive icon — 자물쇠 아님 (자물쇠는 Q note·visibility 배지 전용) */}
-                          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="2" y="3" width="20" height="5" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><line x1="10" y1="12" x2="14" y2="12"/></svg>
+                        <NavIcon $isCollapsed={isCollapsed}><IconVault />
                         </NavIcon>
                         <NavLabel $isCollapsed={isCollapsed}>{t('nav.personalVault', '개인 보관함')}</NavLabel>
                       </NavItem>
@@ -1768,9 +1769,7 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children, tabMode: tabModeProp 
                     { key: 'received-signatures', label: t('nav.signatures', '받은·보낸 서명') as string, count: signMenuCount, active: isActive('/signatures/received') || isActive('/signatures/sent'), node: show('/signatures/received') && (
                       <NavItem to="/signatures/received" $isCollapsed={isCollapsed} $active={isActive('/signatures/received') || isActive('/signatures/sent')}
                         title={isCollapsed ? t('nav.signatures', '받은·보낸 서명') : undefined}>
-                        <NavIcon $isCollapsed={isCollapsed}>
-                          {/* pen/signature icon */}
-                          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 19l7-7 3 3-7 7-3-3z"/><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/><path d="M2 2l7.586 7.586"/><circle cx="11" cy="11" r="2"/></svg>
+                        <NavIcon $isCollapsed={isCollapsed}><IconSignature />
                         </NavIcon>
                         <NavLabel $isCollapsed={isCollapsed}>{t('nav.signatures', '받은·보낸 서명')}</NavLabel>
                         {signMenuCount > 0 && (
@@ -1787,7 +1786,7 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children, tabMode: tabModeProp 
                       <NavItem to="/attendance" $isCollapsed={isCollapsed} $active={isActive('/attendance')}
                         title={isCollapsed ? t('nav.attendance', '근태·휴가') : undefined}>
                         <NavIcon $isCollapsed={isCollapsed}>
-                          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg>
+                          <IconAttendance />
                         </NavIcon>
                         <NavLabel $isCollapsed={isCollapsed}>{t('nav.attendance', '근태·휴가')}</NavLabel>
                         {attendanceMenuCount > 0 && (
@@ -1803,7 +1802,7 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children, tabMode: tabModeProp 
                       <NavItem to="/payroll" $isCollapsed={isCollapsed} $active={isActive('/payroll')}
                         data-testid="nav-payroll" title={isCollapsed ? t('nav.payroll', '급여·계약') : undefined}>
                         <NavIcon $isCollapsed={isCollapsed}>
-                          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 9v.01M18 15v.01"/></svg>
+                          <IconPayroll />
                         </NavIcon>
                         <NavLabel $isCollapsed={isCollapsed}>{t('nav.payroll', '급여·계약')}</NavLabel>
                       </NavItem>
@@ -1813,7 +1812,7 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children, tabMode: tabModeProp 
                       <NavItem to="/me/feedback" $isCollapsed={isCollapsed} $active={isActive('/me/feedback')}
                         title={isCollapsed ? t('nav.myFeedback', '문의·피드백') : undefined}>
                         <NavIcon $isCollapsed={isCollapsed}>
-                          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+                          <IconFeedback />
                         </NavIcon>
                         <NavLabel $isCollapsed={isCollapsed}>
                           {t('nav.myFeedback', '문의·피드백')}

@@ -11,6 +11,8 @@ import { attendanceTrackedHere } from '../../utils/workspaceModules';
 import { useAttendance, formatHm, formatHours } from '../../hooks/useAttendance';
 import StandardModal from '../Common/StandardModal';
 import ActionButton from '../Common/ActionButton';
+import CollapsedStatusIcon from '../Layout/CollapsedStatusIcon';
+import { IconWorkBag } from '../Layout/navIcons';
 import CorrectDayModal from '../../pages/Attendance/CorrectDayModal';
 
 // 확인한 자동 기록의 시각을 박제 — 새로고침해도 같은 건으로 다시 뜨지 않게(다음 건은 at 이 달라 다시 뜬다)
@@ -121,9 +123,8 @@ const AttendanceWidget: React.FC<Props> = ({ variant = 'sidebar', isCollapsed, e
     const key = state || 'none';
     return (
       <>
-        <CollapsedDot title={t(`state.${key}`) as string} aria-label={t(`state.${key}`) as string}>
-          <DotInner $state={state} />
-        </CollapsedDot>
+        <CollapsedStatusIcon icon={<IconWorkBag />} color={DOT[state || 'none'] || DOT.none}
+          label={`${t('widget.title')} · ${t(`state.${key}`)}`} testid="attn-collapsed" />
         {autoModal}
         {correctModal}
       </>
@@ -256,14 +257,6 @@ const Dot = styled.span<{ $state: S }>`
   width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0;
   background: ${p => DOT[p.$state || 'none']};
   ${p => p.$state === 'working' && css`animation: ${breath} 1.6s ease-in-out infinite;`}
-`;
-const DotInner = styled.span<{ $state: S }>`
-  width: 8px; height: 8px; border-radius: 50%;
-  background: ${p => DOT[p.$state || 'none']};
-`;
-const CollapsedDot = styled.div`
-  display: flex; align-items: center; justify-content: center;
-  width: 100%; height: 20px; margin-bottom: 8px;
 `;
 const Label = styled.span<{ $dark: boolean }>`
   font-size: ${p => (p.$dark ? 11 : 13) / 16}rem; font-weight: 700; letter-spacing: 0.2px;
