@@ -97,3 +97,37 @@
 2. **Cue 질문 원가 낮추기** — 문맥 1.5~2만 → 8천 이하 목표, 쉬운 질문 작은 모델(품질 비교 시험 포함). Fable 설계 1회.
 3. **Cue 횟수 세는 법 고치기 + 요금 손익 맞추기** — 문서 넣기(`kb_embed`)는 0회 · Cue 질문 무게(예: 1질문=3회) 또는 Pro 한도·추가 1,000회 가격 조정 · `voice_capture`·`canvas_draft` 원장에 실제 비용. Fable calc 1회 → Irene 결정.
 4. 검사 가짜 응답 — 아끼는 돈이 한 달 몇 센트라 **하지 않음 권고**.
+
+## 8. 지금 상태 해결 — 실비 장부 + 일일 브레이크 (2026-12-05 · 방 7cd083b5 · [Opus] 구현 · Fable 설계 DESIGN-READY)
+
+> Irene: «결제가 막 되고 있어. 고객도 없는데. 이걸 어떻게 운영해? fable이 검토하고 일단 지금 상태를 해결해.»
+
+### Fable 판정 요지
+- PlanQ 가 실제로 쓴 AI 값은 한 달 2~3달러 수준(Q note 를 더해도 하루 몇 센트). 카드에 그보다 큰 돈이 여러 번 찍히면 **PlanQ 사용량이 원인일 가능성은 낮다**.
+  남는 후보: ① OpenAI **자동 충전**(잔액이 기준 아래로 내려갈 때마다 정한 금액 선결제 — «막 결제된다» 와 가장 닮음) ② 같은 키를 쓰는 다른 서비스 ③ 키 유출 ④ API 가 아닌 ChatGPT 구독 결제.
+- **먼저 볼 것**: OpenAI Billing → Payment history + Auto recharge. **지금 당장 멈추는 길**: 자동 충전 끄기. 카드 결제를 멈추는 진짜 장치는 OpenAI 화면의 한도다 — 서버 브레이크는 «PlanQ 가 폭주할 때» 만 막는다.
+- Irene 할 일 카드 `todomxakr9h0` 에 합침(결제 내역·자동 충전·환경별 키·월 한도 개발 $10 / 운영 $30).
+
+### 만든 것
+| 무엇 | 어디 |
+|---|---|
+| 단가표 한 곳 | `dev-backend/services/llmPricing.js`(cue_orchestrator 는 다시 내보내기만 · 임베딩 단가 추가 · 모르는 모델: 한도 원장은 0, 실비 장부는 최고가) |
+| 실비 장부 `ai_usage_daily` | UTC 날짜 × source(backend/qnote) × provider × business_id × user_id × purpose × model — 한 줄 upsert(`INSERT … ON DUPLICATE KEY UPDATE`). business/user 모르면 0(NULL 아님 — UNIQUE 가 NULL 을 서로 다르게 봄). 운영 `migrate-ai-usage-daily.js`(배포 슬롯) |
+| 기록 지점 | 게이트웨이 `services/llm.js` `callLLM`(이미지 포함)·`embed` 성공 직전 — 기다리지 않음. «누구 몫» 은 `services/aiUsageContext`(요청 문맥에 req 참조만, 인증 미들웨어 무변경) |
+| 일일 브레이크 | `services/aiBudget` — 1차 `LLM_DAILY_BUDGET_USD`(기본 개발 1 · 운영 3) 넘으면 뒷일(tier background: 위키 묶기·보고서 문장·새 소식·SNS 글·관리자 답장 초안·지식 태그/뽑기·요청 문맥 없는 임베딩) 멈춤 · 2차 `LLM_DAILY_HARD_USD`(개발 3 · 운영 10) 넘으면 전부 멈춤(면제 없음). 막힌 호출은 OpenAI 를 안 부르고 기존 실패 모양(fallback)+`blocked:'budget'`. DB 를 못 읽으면 열어 둔다 |
+| Cue 횟수 보호 | 막힌 요청은 고객 Cue 횟수를 깎지 않음(`recordUsage` 한 곳) |
+| 알림 | 80%·1차·2차 각 하루 1번 플랫폼 관리자(중복 방지 표 `ai_budget_alerts`) — 오늘 금액·많이 쓴 용도 3개·푸는 법 |
+| Q note | `q-note/services/ai_usage.py` 가 OpenAI 클라이언트를 한 번 감쌈(호출부 15곳 그대로) → 60초마다 `/api/internal/ai-usage`(내부 키) · 2차 한도면 다듬기·번역 건너뜀(받아쓰기 그대로) · 백엔드에 못 닿으면 열어 두고 다음에 다시 |
+| 검사 | health-check infra «AI 단가표 — 쓰는 모델이 모두 llmPricing 에 있다»(양성 대조: nano 를 빼면 빨강) |
+
+### 자체 검증 숫자
+- 동시 20건 기록 → calls 20 · tokens_in 2000 (정확)
+- 1차 0.000001 로 낮춤: 뒷일(wiki_cluster) 막힘·OpenAI 안 부름 / 사람이 누른 일(task_estimate) 통과 / 요청 밖 임베딩 null / 알림 1번
+- 2차까지 낮춤: 전부 막힘 · Cue 횟수 그대로(1 → 1)
+- 실 HTTP: owner 로그인 → AI 추정 1회 → 장부에 user 15 · gpt-4o-mini · 280/26 토큰 · $0.000058 / 내부 주소 키 없으면 403
+- 확인 못 함: 장부 하루 합계 ↔ OpenAI 화면 그날 금액 ±10% — 키를 환경별로 나눈 뒤에만 가능
+
+### 남은 것
+- 관리자 «AI 사용량» 화면(워크스페이스·사용자별) — 대기열 앞에 있는 일. 이제 `ai_usage_daily` 를 읽으면 된다. 단 business_id 는 서버가 판정한 값(`req.businessId`)만 쓰므로 body 로 워크스페이스를 받는 라우트(AI 추정 등)는 0 으로 남는다 — 화면 만들 때 그런 호출부에 ctx 를 넘길지 정한다.
+- 운영 키 교체·운영 반영은 Irene 지시·배포 절차로만.
+- 요금 손익(§5) — Fable calc 1회 → Irene 결정(미룸).
