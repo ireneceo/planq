@@ -29,7 +29,7 @@ async function answerQhelper({ question, history = [], usageContext = '' }) {
     ...history.flatMap((h) => [{ role: 'user', content: h.q }, { role: 'assistant', content: h.a }]),
     { role: 'user', content: q },
   ];
-  const r = await callLLM({ purpose: 'kb_answer', temperature: 0.3, fallback: '', cacheKey: 'planq-cue-qhelper', messages });
+  const r = await callLLM({ purpose: 'kb_help', temperature: 0.3, fallback: '', cacheKey: 'planq-cue-qhelper', messages });
   if (r.fallback) return { ok: false, answer: '', cls: {}, answered: false, topArticleId: null, usage: {} };
   const cls = cueQA.parseClassification(r.content);
   return {

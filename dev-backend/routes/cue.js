@@ -166,7 +166,7 @@ router.post('/help-public', async (req, res, next) => {
     }
 
     const { content, fallback } = await callLLM({
-      purpose: 'kb_answer',
+      purpose: 'kb_help',
       messages: [
         { role: 'system', content: (isAppBody(req.body) ? appSafePrompt(SYSTEM_PROMPT_GUEST) : SYSTEM_PROMPT_GUEST) + cueQA.CLASSIFY_INSTRUCTION },
         { role: 'user', content: q },
@@ -379,7 +379,7 @@ router.post('/help', authenticateToken, ...helpLimiter, async (req, res, next) =
     // #81 — workspace 모드 + 킬스위치 on 이면 도구를 쓴다. 2026-10-12: 에이전트 카탈로그 위로 접었다(docs/CUE_REGISTRY_FOLD_DESIGN.md) —
     //   읽기는 루프가 실행(상한 라운드 4·읽기 6·12초), 쓰기는 **제안만**(카드). 실행은 execute-action 하나.
     const useTools = CUE_TOOLS_ENABLED && finalMode === 'workspace' && !!workspaceBizId;
-    const llmOpts = { purpose: 'kb_answer', temperature: 0.3, fallback: '', cacheKey: `planq-cue-${finalMode}${inApp ? '-app' : ''}` };   // maxTokens 는 덮지 않는다(services/llm.js kb_answer 단일 원천)
+    const llmOpts = { purpose: finalMode === 'qhelper' ? 'kb_help' : 'kb_answer', temperature: 0.3, fallback: '', cacheKey: `planq-cue-${finalMode}${inApp ? '-app' : ''}` };   // maxTokens 는 덮지 않는다(services/llm.js kb_answer 단일 원천)
     let content; let fallback; let usedModel; let input_tokens; let output_tokens; let cached_tokens = 0; let proposedAction = null; let proposedActions = [];
     if (useTools) {
       const conv = await cueTools.converse({ p: await cueTools.principalOf(req.user.id, workspaceBizId, req.user.platform_role), messages, callLLM, llmOpts,

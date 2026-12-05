@@ -97,6 +97,10 @@ const PURPOSES = {
   //   어디서 잘렸는지 화면에 안 나온다. 여유를 준다(호출당 비용 증가는 $0.001 미만).
   //   ★ Cue 검색창·Q helper·게스트 안내가 전부 이 purpose 로 온다 — 사용자가 Cue 라고 부르는 것의 본체.
   kb_answer:      { model: 'gpt-5.1', temperature: 0.2, maxTokens: 2000, timeoutMs: 45_000, maxInputChars: 40_000 },
+  // kb_help — 제품 사용법 안내(Q helper 모드·/help-public 게스트·고객지원방 Q helper)만. 도구·내 데이터 없이 도움말 문서로 답한다.
+  //   2026-12-05 Fable 판정(docs/AI_COST_AUDIT_2026-12-05.md §11) + 20문항 비교: 4.1-mini 가 5.1 과 같은 수준(틀린 문항은 둘 다 검색 탓) · 원가 약 −70%.
+  //   Cue 모드(내 데이터·작업)는 kb_answer(5.1) 그대로 — 4.1-mini 오답 실측. 되돌리기: LLM_MODEL_KB_HELP=gpt-5.1
+  kb_help:        { model: 'gpt-4.1-mini', temperature: 0.2, maxTokens: 2000, timeoutMs: 45_000, maxInputChars: 40_000 },
   // 문서 AI 수정(docs/DOC_AI_EDIT_DESIGN.md) — 칸 목록을 읽고 «어느 칸을 어떻게» 만 JSON 으로 낸다.
   //   «소고기 가격» 처럼 표의 행·열머리를 맞춰 칸을 골라야 해 판단이 필요하다 → 답변 계열과 같은 모델.
   //   출력은 바뀐 칸만이라 짧지만, 문서 전체 칸을 바꾸는 지시(번역·높임말)를 대비해 상한을 넉넉히.
@@ -114,6 +118,9 @@ const PURPOSES = {
   // 급여(docs/PAYROLL_DESIGN.md §7) — 항목 틀 제안(사람·금액 안 보냄) · PDF 대장 → 표(주민번호·계좌 모양을 가린 본문만)
   payroll_preset: { model: 'gpt-4o-mini', temperature: 0.2, maxTokens: 1500, timeoutMs: 45_000, maxInputChars: 4_000 },
   payroll_extract: { model: 'gpt-4o-mini', temperature: 0, maxTokens: 8000, timeoutMs: 90_000, maxInputChars: 32_000 },
+  // invoice_draft — 청구서 AI 작성(services/invoiceExtract.js). 등록이 없어 generic(출력 800·입력 16,000자)으로 떨어지고 있었다 —
+  //   재료는 24,000자 + 지시 ~1,500자까지, 품목 30줄 JSON 은 800 토큰을 넘을 수 있다. 모델은 그대로(금액 뽑기 상향은 일치율 시험 뒤).
+  invoice_draft:  { model: 'gpt-4o-mini', temperature: 0, maxTokens: 4000, timeoutMs: 60_000, maxInputChars: 28_000 },
   generic:        { model: 'gpt-4o-mini', temperature: 0.3, maxTokens: 800,  timeoutMs: 45_000, maxInputChars: 16_000 },
 };
 
