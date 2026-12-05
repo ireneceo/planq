@@ -4,6 +4,7 @@ import { type LeftFilterMode } from './LeftFilter';
 import LeftSearchSection from './LeftSearchSection';
 import { isMyOpenInquiry } from './careList';
 import { CareRowTag } from './CareChips';
+import { MenuRoot, MenuBtn, Popover, MenuItem, MenuIcon, MenuDivider } from './leftPanelMenu.styles';
 import { listRowTitleCss } from '../../theme/tokens';
 import { useTranslation } from 'react-i18next';
 import HighlightText from '../../components/Common/HighlightText';
@@ -292,9 +293,6 @@ const LeftPanel: React.FC<Props> = ({
               <ChatBody>
                 <ChatTop>
                   <ChatName $active={isActive}><HighlightText text={isSupport ? supportName : c.name} query={query} /></ChatName>
-                  {c.channel_type === 'customer' && !isClient && <CustomerTag>{t('channelBadge.customer', '고객')}</CustomerTag>}
-                  {c.channel_type === 'customer' && !isClient && <CareRowTag care={c.care} />}
-                  {isSupport && <CustomerTag data-testid="qtalk-support-tag">PlanQ</CustomerTag>}
                   {muted && (
                     <MutedIcon data-testid="qtalk-muted-icon" width="13" height="13" role="img" aria-label={t('mute.badge', '알림 꺼짐') as string}
                       viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -314,6 +312,13 @@ const LeftPanel: React.FC<Props> = ({
                   return hit && !hit.shown ? <MatchReason field={hit.field} snippet={hit.snippet} query={query} /> : null;
                 })()}
                 {/* 사이클 N+15-D — WhatsApp 패턴 마지막 대화 한 줄. preview 있으면 우선, 없으면 "아직 대화가 없어요". */}
+                {/* 2026-12-05 Irene «담당자 넣었더니 채팅방 이름을 확인할 수가 없어» — 고객·담당(응대)·PlanQ 칩은
+                    이름 줄이 아니라 **둘째 줄 앞**에 둔다. 이름 줄에 두면 담당 칩(≤88px)+고객 칩이 이름 칸을 먹어
+                    좁은 목록에서 방 이름이 몇 글자만 남았다. 이름 줄 = 이름(+알림 꺼짐 아이콘)만. */}
+                <MetaLine>
+                {c.channel_type === 'customer' && !isClient && <CustomerTag>{t('channelBadge.customer', '고객')}</CustomerTag>}
+                {c.channel_type === 'customer' && !isClient && <CareRowTag care={c.care} />}
+                {isSupport && <CustomerTag data-testid="qtalk-support-tag">PlanQ</CustomerTag>}
                 {c.last_message_preview ? (
                   <LastMessagePreview $unread={c.unread_count > 0 && !isActive}>
                     {c.last_message_preview.sender_id === Number(user?.id || 0) ? (
@@ -331,6 +336,7 @@ const LeftPanel: React.FC<Props> = ({
                   //   (운영 실측: 워크스페이스 1 의 활성 대화 15개 중 메시지 0건인 4개). 없으면 없다고 말한다.
                   <ProjectName>{t('left.preview.empty', '아직 대화가 없어요')}</ProjectName>
                 )}
+                </MetaLine>
               </ChatBody>
               {!isActive && c.unread_count > 0 && <Unread data-testid="qtalk-unread-badge" $muted={muted}>{c.unread_count}</Unread>}
               {onTogglePin && (
@@ -533,8 +539,8 @@ const SkeletonList = styled.div`
 const SkeletonRow = styled.div`
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 10px 10px;
+  gap: 8px;
+  padding: 10px 8px 10px 10px;
   margin: 2px 0;
   border-radius: 10px;
   animation: pq-skel-pulse 1.6s ease-in-out infinite;
@@ -602,8 +608,8 @@ const ChatRow = styled.div<{ $active: boolean }>`
   /* 사이클 N+22: 별·⋮ 가 row 중앙에 정렬되도록 center. flex-start 였을 땐 2줄 body 옆에서 위로 떠있어 시각 노이즈 + 거리감.
      body 는 flex column 이라 자체 정렬 영향 없음. */
   align-items: center;
-  gap: 10px;
-  padding: 10px 10px;
+  gap: 8px;
+  padding: 10px 8px 10px 10px;
   margin: 2px 0;
   border-radius: 10px;
   cursor: pointer;
@@ -626,7 +632,17 @@ const ChatBody = styled.div`
 const ChatTop = styled.div`
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
+`;
+
+// 둘째 줄 — [고객][담당/상태] 칩 + 마지막 대화(남는 폭에서 말줄임). 칩은 줄지 않고 미리보기가 줄어든다.
+const MetaLine = styled.div`
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  margin-top: 2px;
+  > :last-child { flex: 1; min-width: 0; }
 `;
 
 const ChatName = styled.div<{ $active: boolean }>`
@@ -674,7 +690,6 @@ const LastMessagePreview = styled.div<{ $unread: boolean }>`
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  margin-top: 2px;
   line-height: 1.35;
 `;
 const PreviewSenderTag = styled.span`
@@ -710,81 +725,3 @@ const Unread = styled.div<{ $muted?: boolean }>`
 `;
 
 // 핀(즐겨찾기) 토글은 공용 components/Common/StarToggle (2026-10-23 — 프로젝트 별과 한 벌).
-
-// ⋮ 채팅방 관리 메뉴 — workspace owner / project owner / platform admin 만 노출.
-// 데스크탑: hover-only 노이즈 최소. 모바일: 상시 노출 (별 버튼 패턴 일치).
-// 사이클 N+22: 별 옆에 바짝 붙임 — 옛 ChatRow gap:10px 만큼 떨어져있던 거리를 -6px negative margin 으로 보정.
-const MenuRoot = styled.div`
-  position: relative;
-  flex-shrink: 0;
-  align-self: center;
-  margin-left: -6px;
-`;
-
-// 사이클 N+15-E — 상시 노출. 옛 hover-only 는 사용자가 발견하지 못함 + 호버 깜빡임 노이즈.
-// 평소 연회색, 호버/오픈 시 진한 색 + 배경 tint.
-const MenuBtn = styled.button<{ $open: boolean }>`
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  margin: 0;
-  padding: 0;
-  background: ${(p) => (p.$open ? '#F1F5F9' : 'transparent')};
-  border: none;
-  border-radius: 6px;
-  cursor: pointer;
-  color: ${(p) => (p.$open ? '#14B8A6' : '#CBD5E1')};
-  transition: background 0.15s, color 0.15s;
-  &:hover { background: #F1F5F9; color: #0F172A; }
-  &:focus-visible { outline: 2px solid #14B8A6; outline-offset: 1px; }
-`;
-
-// Popover — Linear/Slack 패턴. 우측 정렬해서 ⋮ 바로 아래 펼침.
-const Popover = styled.div`
-  /* 자리(fixed·위아래·높이)는 FloatingMenu(공용 placeFloating) 가 준다 — 2026-10-27 드롭다운 잘림 통합 */
-  min-width: 200px;
-  background: #FFFFFF;
-  border: 1px solid #E2E8F0;
-  border-radius: 8px;
-  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08);
-  padding: 4px;
-  animation: pq-popover-in 0.12s ease-out;
-  @keyframes pq-popover-in {
-    from { opacity: 0; transform: translateY(-4px); }
-    to { opacity: 1; transform: translateY(0); }
-  }
-`;
-
-const MenuItem = styled.button<{ $danger?: boolean }>`
-  width: 100%;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 12px;
-  background: transparent;
-  border: none;
-  border-radius: 6px;
-  cursor: pointer;
-  font-size: 0.8125rem;
-  font-weight: 500;
-  color: ${(p) => (p.$danger ? '#B91C1C' : '#334155')};
-  text-align: left;
-  white-space: nowrap;
-  transition: background 0.1s;
-  &:hover { background: ${(p) => (p.$danger ? '#FEF2F2' : '#F8FAFC')}; }
-  &:focus-visible { outline: 2px solid #14B8A6; outline-offset: -2px; }
-`;
-
-const MenuIcon = styled.svg`
-  width: 14px;
-  height: 14px;
-  flex-shrink: 0;
-`;
-
-const MenuDivider = styled.div`
-  height: 1px;
-  background: #F1F5F9;
-  margin: 4px 0;
-`;
