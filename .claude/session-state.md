@@ -14,6 +14,8 @@
 - 검증: 빌드 EXIT 0·error TS 0 · guard 88/89(문서 신선도) · secrets 20/20 · 실HTTP 발행/취소/재발행 19/19 · SNS 가짜 공급자 44/44·OAuth 28/28 · 3폭(390·820·1440) 공개 6화면·관리자 4화면 가로 넘침 0.
 - Fable 완료 검증 2차 PASS(3ea0cc91c). **SNS 자동 발송 켜기 전에 고칠 것** — 재발행 뒤 옛 각도 게시물 되살려 승인 시 옛 링크 본문 통과(restore·approve 에서 본문 유튜브 id ↔ mv 현재 id 대조) · 스킴 없는 주소 검사 틈(«x,evil.com») · 취소된 영상 썸네일 vi/null.
 - 남은 것(비차단, Fable 1차): «확인 필요» 알림(자동 승인에서 떨어진 SNS 게시물) · 같은 채널 계정 둘이면 마지막 계정 · 영상 글이 위키 단건 주소로도 열림 · dev nginx CSP 스니펫 미적용(sudo — Irene).
+- **답 기다림: 개발 서버 nginx 에 유튜브 재생 허용** · 왜: dev 응답 frame-src 에 youtube-nocookie 없음 → 영상 누르면 재생 막힘(sudo 필요) · 답이 오면: `curl -sI https://dev.planq.kr/features | grep frame-src` 로 youtube-nocookie 확인 → 3폭에서 «1분 만에 보기» 눌러 재생 창 뜨는지 확인.
+- ### Irene 할 일(따로 카드): Meta 앱·권한 심사(todomxbjch73) · LinkedIn 앱·Community Management API(todomxbjchdi).
 - 다음 할 일: ① 렌더 끝나면(«링크 대기» 30) 영상 공방에서 mp4·유튜브 글 확인 ② 운영 배포 뒤 운영 [전 기능 영상 계획 넣기] → 작업자 VIDEO_API_BASE 를 운영으로(운영 작업자 토큰) → replay 로 운영 «링크 대기» ③ Irene 유튜브 업로드 → 운영 [링크 여러 개 붙여 넣기] = 발행 ④ SNS 앱 심사 끝나면 연결 → 시험 1건 → 준비됨.
 
 ### ✅ 정기 점검 12/06 00:15 — 개발완료 건너뜀 + 개발시작 (방 9fc373e9 · 2026-12-05 UTC · [Opus] · Fable 안 씀 — 검사기만, 제품 코드 0줄)
