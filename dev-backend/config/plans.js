@@ -26,7 +26,7 @@ const PLANS = {
       conversations_max: 5,       // 고객 3 + 여유 2
       storage_bytes: 500 * MB,
       file_size_max_bytes: 25 * MB,
-      cue_actions_monthly: 20,
+      cue_actions_monthly: 30,      // 2026-12-06 20→30 (Cue 횟수 무게 도입 · docs/AI_COST_AUDIT_2026-12-05.md §10)
       qnote_minutes_monthly: 60,  // 회의 한 번을 끝까지 담는 최소(클로바 300분은 따라가지 않는다)
       // 설문 발송 월 한도(받는 사람 1명 = 1건) — Fable «설문 월 3개» × 고객 3명 ≈ 10건
       survey_sends_monthly: 10,
@@ -62,7 +62,7 @@ const PLANS = {
       conversations_max: 20,
       storage_bytes: 2 * GB,
       file_size_max_bytes: 100 * MB,
-      cue_actions_monthly: 50,
+      cue_actions_monthly: 150,     // 2026-12-06 50→150 (무게 도입 — 질문 1번=3회라 질문 50번 그대로)
       qnote_minutes_monthly: 180,
       // 설문 발송 월 한도(받는 사람 1명 = 1건, 수동·자동 공통 — 2026-10-12 Irene «권고대로», docs/SURVEY_V2_DESIGN.md §7.4)
       survey_sends_monthly: 20,
@@ -134,7 +134,7 @@ const PLANS = {
       conversations_max: Infinity,
       storage_bytes: 20 * GB,
       file_size_max_bytes: 500 * MB,
-      cue_actions_monthly: 7_500,
+      cue_actions_monthly: 3_000,   // 2026-12-06 7,500→3,000 (무게 도입 · 최악 원가 213%→37% · Irene «권고대로»)
       qnote_minutes_monthly: 60 * 60,     // 60h Soft Cap (Fair Use)
       // 설문 발송 월 한도(받는 사람 1명 = 1건, 수동·자동 공통 — 2026-10-12 Irene «권고대로», docs/SURVEY_V2_DESIGN.md §7.4)
       survey_sends_monthly: 500,
@@ -187,6 +187,23 @@ const PLANS = {
   },
 };
 
+// ─── Cue 횟수 무게 — 단일 원천 (2026-12-06, Irene «권고대로» · Fable 계산 docs/AI_COST_AUDIT_2026-12-05.md §10) ───
+// 기능마다 원가가 달라 «1번 = 1회» 로 세면 비싼 기능만 쓰는 곳이 요금보다 원가가 컸다(Pro 최악 213%).
+// 무게 = 올림(그 기능 1번 최대 원가 ÷ $0.007). 표에 없는 기능 = 1.
+//   ★ 기록(cue_orchestrator.recordUsage 의 기본 count)과 사전 검사(plan.can('use_cue', { actionType }))가 이 함수 하나를 읽는다.
+//   ★ 지난 기록은 다시 세지 않는다 — action_count 에 이미 적힌 값 그대로.
+//   사용법 안내(Q helper)·손님 안내는 원래 기록 자체를 안 한다(무료 — routes/cue.js).
+const CUE_ACTION_WEIGHTS = {
+  help: 3,          // Cue 에게 묻기(내 데이터·작업) — 도구 왕복 포함 최대 약 $0.016
+  docs_edit: 2,     // 문서 AI 고치기 — 최대 약 $0.010
+  kb_embed: 0,      // 지식 문서 넣기(임베딩) — 원가 ≈ 0
+  agent_tool: 0,    // 외부 AI 앱(ChatGPT·Claude 연결) 도구 호출 — LLM 원가는 그 앱 쪽
+};
+function cueWeight(actionType) {
+  const w = CUE_ACTION_WEIGHTS[actionType];
+  return Number.isInteger(w) && w >= 0 ? w : 1;
+}
+
 // 2026-11-25 free 다시 카탈로그에 — 무료가 맨 앞(planAtLeast 순서의 바닥).
 const PLAN_ORDER = ['free', 'starter', 'basic', 'pro', 'enterprise'];
 
@@ -198,7 +215,7 @@ const PLAN_ORDER = ['free', 'starter', 'basic', 'pro', 'enterprise'];
 //   - 멤버 1인 추가: ₩4,900/월 (Slack ₩9,500 / Notion ₩12,000 의 절반 가격)
 //   - 고객 슬롯 10명: ₩2,900/월 (인당 ₩290)
 //   - Q Note 10시간: ₩9,900/월 (Deepgram STT ₩3,600 + LLM 후처리 ₩1,000 + 마진)
-//   - Cue 액션 1,000회: ₩4,900/월 (직접비 약 ₩2,500)
+//   - Cue 액션 1,000회: ₩25,000/월 (최악 원가 약 ₩9,800 — 2026-12-06 ₩4,900 에서 올림, §10)
 //   - 스토리지 5GB: ₩4,900/월
 const ADDONS = {
   member: {
@@ -234,7 +251,9 @@ const ADDONS = {
     code: 'cue_1000',
     name_ko: 'Cue AI 액션 추가 (1,000회)',
     name_en: 'Extra Cue actions (1,000)',
-    price_monthly: { KRW: 4_900, USD: 5 },
+    // 2026-12-06 ₩4,900→₩25,000 (Irene «권고대로» · Fable §10) — 1,000회 최악 원가 약 $7(≈₩9,800)라 옛 값은 원가의 2배 손해였다.
+    //   옛 조건 소진 코드는 없다 — 배포 시점 운영 보유 0(2026-12-06 실측)이라 적용 대상이 없다. 배포 직전 보유 0 을 한 번 더 조회할 것.
+    price_monthly: { KRW: 25_000, USD: 25 },
     unit: 1000,
     field: 'addon_cue_actions',
     available_in: ['starter', 'basic', 'pro'],
@@ -313,7 +332,9 @@ function planSummaryForPrompt() {
     return `• ${p.name} — ${price} · 멤버 ${fmtLimit(L.members_max)} · 고객 ${fmtLimit(L.clients_max)}`
       + ` · 프로젝트 ${fmtLimit(L.projects_max)} · Cue ${fmtLimit(L.cue_actions_monthly)}회/월`
       + ` · 저장공간 ${fmtBytes(L.storage_bytes)}`;
-  }).join('\n');
+  }).join('\n')
+    // 세는 법도 같은 표에서 만든다(손으로 적지 않는다 — 위 2026-09-03 교훈)
+    + `\n• Cue 횟수 세는 법 — Cue 에게 내 일·데이터 묻기 1번 = ${cueWeight('help')}회 · 문서 AI 고치기 1번 = ${cueWeight('docs_edit')}회 · 업무 뽑기·번역·요약·메일 답 초안 같은 다른 AI 기능 1번 = 1회 · 사용법 안내(Q helper) 질문·지식 문서 넣기·외부 AI 앱 연결 = 0회(세지 않음)`;
 }
 
 // ─── 가입 체험 선택지 (2026-09-23, Irene 지시) ─────────────────────────────
@@ -359,7 +380,7 @@ const DEFAULT_SIGNUP_PLAN = 'basic';
 // 체험 중 외부 비용 캡 — 혼자 체험은 종전 그대로, 팀 체험은 Q Note 5시간·Cue 300회(다 써도 1회 약 3,000원).
 //   상한 없이 Basic 을 그대로 풀면 원가가 최대 요금의 절반 가까이 든다.
 const TRIAL_COST_CAPS_BY_PLAN = {
-  starter: { cue_actions_monthly: 50, qnote_minutes_monthly: 60 },
+  starter: { cue_actions_monthly: 150, qnote_minutes_monthly: 60 },   // 2026-12-06 50→150 — Starter 정가 한도와 같은 값(무게 도입, Fable 완료 검증 권고 · 최악 $1.05/14일)
   basic:   { cue_actions_monthly: 300, qnote_minutes_monthly: 300 },
   pro:     { cue_actions_monthly: 300, qnote_minutes_monthly: 300 },
 };
@@ -417,6 +438,8 @@ function toPublicJson(code) {
 
 module.exports = {
   PLANS,
+  CUE_ACTION_WEIGHTS,
+  cueWeight,
   unavailableAddonFields,
   trialSummaryForPrompt,
   PLAN_ORDER,

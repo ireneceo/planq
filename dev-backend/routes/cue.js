@@ -217,7 +217,7 @@ router.post('/help', authenticateToken, ...helpLimiter, async (req, res, next) =
       if (stale) return staleResponse(res, stale);
       if (bizId) {
         const planEngine = require('../services/plan');
-        const planCan = await planEngine.can(bizId, 'use_cue', { actions: 1 });
+        const planCan = await planEngine.can(bizId, 'use_cue', { actions: 1, actionType: 'help' });   // 무게 3 — 기록과 같은 표(config/plans.cueWeight)
         if (!planCan.ok) {
           return res.status(422).json(planEngine.buildQuotaError(planCan, bizId));
         }

@@ -452,7 +452,8 @@ async function canInner(businessId, action, ctx = {}) {
       return { ok: false, reason: 'plan_required', required: 'pro' };
     }
     case 'use_cue': {
-      const needed = Number(ctx.actions || 1);
+      // ctx.actionType 이 있으면 그 기능의 무게(config/plans.cueWeight — 기록과 같은 표)로 센다. 없으면 종전대로 1.
+      const needed = Number(ctx.actions || 1) * (ctx.actionType ? require('../config/plans').cueWeight(ctx.actionType) : 1);
       const cur = await getCueActionsThisMonth(businessId);
       if (cur + needed > limits.cue_actions_monthly) {
         return { ok: false, reason: 'cue_quota_exceeded', limit: limits.cue_actions_monthly, current: cur };

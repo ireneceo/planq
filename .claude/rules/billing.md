@@ -64,7 +64,7 @@ paths:
 - **체험 중 플랜 바꾸기는 `POST /api/plan/:biz/trial-plan` 하나**(옛 start-trial 도 같은 처리기). 판정 `planEngine.canSwitchTrialPlan`(체험 중 ∧ 기간 안 ∧
   플랜 결제 0건 ∧ 면제 아님) = /status `trial_plan_switch`. 체험 종료일은 바뀌지 않는다 · 내릴 때 인원 등이 넘으면 409 `over_limit` ·
   옛 금액 사전청구는 `billing.replacePendingCheckout` 로 닫는다(cron 이 다음 날 새 플랜으로 다시 만든다).
-- **체험 중 비용 캡** — 혼자(Starter) Cue 월 50·녹음 60분 · 팀(Basic·Pro) Cue 300·녹음 300분(`config/plans.trialCostCaps(plan)` 한 곳). `getEffectiveLimits` 가 덮으므로 게이트가 실제로 막는다.
+- **체험 중 비용 캡** — 혼자(Starter) Cue 월 150(2026-12-06 50→150, 무게 도입)·녹음 60분 · 팀(Basic·Pro) Cue 300·녹음 300분(`config/plans.trialCostCaps(plan)` 한 곳). `getEffectiveLimits` 가 덮으므로 게이트가 실제로 막는다.
   화면의 사용량·남은 횟수는 `/status.effective_limits` 를 읽는다(`plan.limits` 는 정가라 캡을 모른다).
   (옛 «유예 7일엔 캡이 풀린다» 구멍은 체험 유예가 없어지며 닫혔다 — 2026-11-25)
 - 이력 reason 은 ENUM 이라 `trial_start` + 메모로 남기고, 감사 `plan.trial_plan_change` 로 가른다(운영 스키마 변경 없이).

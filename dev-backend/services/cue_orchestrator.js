@@ -59,11 +59,12 @@ async function checkUsageLimit(businessId /*, plan */) {
 }
 
 // ─── 사용량 기록 (UPSERT) ───
-// opts.count       — 횟수(한도)에 더할 값. 기본 1. **0 이면 실비만 남기고 한도는 건드리지 않는다**(Cue 카드 제안 턴 'help_card').
+// opts.count       — 횟수(한도)에 더할 값. 기본 = 기능 무게(cueWeight, 표에 없으면 1). **0 이면 실비만 남기고 한도는 건드리지 않는다**(Cue 카드 제안 턴 'help_card').
 //                    한도 합산(getCueActionsThisMonth)은 action_count 를 더하므로 0 행은 구조적으로 한도에 안 든다 — 제외 목록이 필요 없다.
 // opts.cachedTokens — inputTokens 중 공급자 프롬프트 캐시 적중분(단가 1/10). 안 주면 0(정가 — 실비보다 작게 적지 않는다).
 async function recordUsage(businessId, actionType, model, inputTokens, outputTokens, opts = {}) {
-  let count = Number.isInteger(opts.count) && opts.count >= 0 ? opts.count : 1;
+  // 기본 count = 그 기능의 무게(config/plans.cueWeight — 2026-12-06 · 사전 검사와 같은 표). 호출부가 count 를 주면 그 값(0 = 실비만).
+  let count = Number.isInteger(opts.count) && opts.count >= 0 ? opts.count : require('../config/plans').cueWeight(actionType);
   // ★ 일일 지출 브레이크(services/aiBudget)에 막혀 AI 를 부르지도 않은 요청은 고객의 Cue 횟수를 깎지 않는다(Fable 2026-12-05 고칠 점 ④).
   //   호출부 32곳이 결과(fallback)를 안 보고 recordUsage 를 부르므로 한 곳에서 막는다:
   //   ① 같은 요청 문맥에서 막힌 호출이 있었다 ② 문맥 밖(cron)이면 토큰 0 + 지금 2차 한도가 걸려 있다.

@@ -328,7 +328,8 @@ const cases = {
       });
       return billing.ensureRenewalPayment(sub);
     };
-    const addonMonthly = 2 * 4900 + 4900;
+    const { ADDONS } = require(`${BE}/config/plans`);   // 가격은 설정에서 읽는다(2026-12-06 cue_1000 ₩4,900→₩25,000 때 옛 리터럴이 빨갛게 됐다)
+    const addonMonthly = 2 * ADDONS.member.price_monthly.KRW + ADDONS.cue_1000.price_monthly.KRW;
     {
       const r = await mk('monthly', { addon_members: 2, addon_cue_actions: 1000 });
       const want = planPrice('basic') + addonMonthly;
@@ -529,7 +530,7 @@ const cases = {
     const plan = await M.Payment.create({ ...base, subscription_id: sub.id, kind: 'plan', status: 'paid', amount: 39000, paid_at: new Date(now), refund_requested_at: new Date(now) });
     const aPend = await M.Payment.create({ ...base, kind: 'addon', addon_code: 'clients_10', addon_quantity: 1, status: 'pending', amount: 2900 });
     const aPaid = await M.Payment.create({ ...base, kind: 'addon', addon_code: 'storage_5gb', addon_quantity: 1, status: 'paid', amount: 4900, paid_at: new Date(now) });
-    const aNoti = await M.Payment.create({ ...base, kind: 'addon', addon_code: 'cue_1000', addon_quantity: 1, status: 'pending', amount: 4900, notify_paid_at: new Date(now) });
+    const aNoti = await M.Payment.create({ ...base, kind: 'addon', addon_code: 'cue_1000', addon_quantity: 1, status: 'pending', amount: 25000, notify_paid_at: new Date(now) });
     const before = await M.Payment.count({ where: { business_id: biz.id, kind: 'addon', status: 'pending' } });
     assert(before === 2, `픽스처 미결제 애드온 ${before} (2 여야 대조가 된다)`);
     // 상태 표시 금액 = 플랜 + 낸 애드온

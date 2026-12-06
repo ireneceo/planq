@@ -43,7 +43,7 @@
     "conversations": "Conversations",
     "storage": "Storage",
     "files": "Files",
-    "cue": "Cue AI",
+    "cue": "Cue AI (question 3 · doc edit 2 · other 1)",
     "qnote": "Q Note",
     "unlimited": "Unlimited",
     "warningSoon": "Approaching limit",
@@ -117,7 +117,7 @@
     "conversations": "Conversations",
     "storage": "Built-in Storage",
     "fileSize": "Per File Max",
-    "cue": "Cue AI / month",
+    "cue": "Cue AI / month (1 question = 3)",
     "qnote": "Q Note / month",
     "retention": "Trash Retention",
     "audit": "Audit Log Retention",
@@ -346,7 +346,7 @@
   "trialSwitch": {
     "cta": "Try this plan",
     "payNow": "Pay now",
-    "note": "During the trial you can switch plans at no charge. Your trial end date stays the same; trial limits are 50 AI actions and 60 recording minutes a month on a solo trial, and 300 AI actions and 300 minutes a month on a team trial.",
+    "note": "During the trial you can switch plans at no charge. Your trial end date stays the same; trial limits are 150 AI actions and 60 recording minutes a month on a solo trial, and 300 AI actions and 300 minutes a month on a team trial.",
     "overLimit": "Current usage is over that plan's limits, so you can't switch — {{items}}",
     "error": "Couldn't switch. Please try again shortly."
   },

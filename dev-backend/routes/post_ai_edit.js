@@ -70,7 +70,7 @@ router.post('/:id/ai-edit/propose', authenticateToken, proposeLimiter, async (re
     if (totalChars > DOC_TEXT_CAP) return errorResponse(res, 'doc_too_long', 400);
 
     const planEngine = require('../services/plan');
-    const can = await planEngine.can(post.business_id, 'use_cue');
+    const can = await planEngine.can(post.business_id, 'use_cue', { actionType: 'docs_edit' });   // 무게 2 — 기록과 같은 표
     if (!can.ok) return res.status(422).json(planEngine.buildQuotaError(can, post.business_id));
 
     const { callLLM } = require('../services/llm');

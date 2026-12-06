@@ -159,7 +159,7 @@ async function runTool(p0, name, rawArgs, opts = {}) {
       // 서버 열쇠는 한도·사용 기록 밖(FIX-6) — LLM 비용이 없고 Cue 행동이 아니다. 한도가 차서 닫기가 막히면 확인필요에 닫히지 않는 요청이 남는다.
       if (!(p.provider === 'cue' && p.meter === false) && !service) {
         const plan = require('../plan');
-        const can = await plan.can(p.businessId, 'use_cue', { actions: 1 });
+        const can = await plan.can(p.businessId, 'use_cue', { actions: 1, actionType: 'agent_tool' });   // 무게 0(2026-12-06) — 기록과 같은 표라 한도로 막지 않는다
         if (!can.ok) throw err('QUOTA_EXCEEDED', can.reason || 'quota', { limit: can.limit ?? null, current: can.current ?? null });
       }
 

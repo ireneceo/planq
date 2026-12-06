@@ -1184,7 +1184,7 @@
       "title": "Cue AI monthly limit reached",
       "desc": "You've used all Cue actions this month. Add capacity or it resets on the 1st.",
       "desc_native": "You've used all Cue actions this month. They reset on the 1st.",
-      "addon": "Cue add-on: ₩4,900/mo for 1,000 actions"
+      "addon": "Cue add-on: ₩25,000/mo for 1,000 actions"
     },
     "qnote": {
       "title": "Q Note monthly hours reached",

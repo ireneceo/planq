@@ -387,7 +387,8 @@
         "bullets": [
           "Task extraction (messages → Q task) + answer generation (Q note)",
           "Learns meeting summaries, your terminology and transcription corrections over time",
-          "Monthly action limits per plan (Free 20 / Starter 50 / Basic 1,500 / Pro 7,500)",
+          "Monthly action limits per plan (Free 30 / Starter 150 / Basic 1,500 / Pro 3,000)",
+          "Asking Cue = 3 actions · AI document edit = 2 · other AI features = 1 · product help, adding knowledge documents and external AI app connections are not counted",
           "Global help drawer (⌘?) + cue:ask event receiver"
         ]
       },
@@ -632,7 +633,7 @@
           "1 member (teams: Basic)",
           "10 customers / 10 projects",
           "2GB storage",
-          "Cue (AI teammate) — 50 actions/mo",
+          "Cue (AI teammate) — 150 actions/mo",
           "Q note — 180 minutes/mo",
           "Q talk · Q task · Q file · Q bill basics"
         ],
@@ -660,7 +661,7 @@
           "10 members / 100 customers",
           "Unlimited projects",
           "20GB storage",
-          "Cue — 7,500 actions/mo",
+          "Cue — 3,000 actions/mo",
           "Q note — 60 hours/mo",
           "Priority support"
         ],
@@ -674,7 +675,7 @@
           "1 member (you)",
           "3 customers / 2 active projects",
           "500MB storage",
-          "Cue (AI teammate) — 20 actions/mo",
+          "Cue (AI teammate) — 30 actions/mo",
           "Q note — 60 minutes/mo",
           "Nothing locks when a trial ends · your records stay"
         ],
@@ -697,7 +698,7 @@
         },
         {
           "name": "More Cue actions",
-          "price": "₩4,900/1,000 actions/mo",
+          "price": "₩25,000/1,000 actions/mo",
           "desc": "When you need more AI extraction, summaries and reply suggestions than your monthly limit."
         },
         {
