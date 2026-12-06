@@ -3,6 +3,21 @@
 **작업 상태:** 완료 (방 8c5d926b — 관리자 AI 사용량 · 개발완료 12-05) · 이전: 완료 (방 cae322cb — 기밀 좁히기 · 시험 데이터 복구) · 이전: 완료 (방 98bd063b — 맥 서명 빌드 준비, Codemagic 빌드는 Irene 할 일) · 이전: 완료 (방 53eac775 — 상황판 서버 연결 열쇠) · 이전: 완료 (방 6aa7c3c4 — 정기 점검 12/01) · 이전: 완료 (방 9147a08f — 정기 점검 11/30) · 이전: 완료 (방 9edb7dca — 정기 점검 11/29) · 이전: 완료 (방 8e9ba42d — 아이패드 느림·#474) · 이전: 완료 (방 61d217c5 — 정기 점검 11/28) · 이전: 완료 (방 222d8b00 — 파일 공개 범위 ≠ 프로젝트 소속) · 이전: 완료 (방 e039b01b — Q sale 고객 중심 B·C·D) · 이전: 완료 (방 dd0e68e9 — 일정 분류 커스텀) · 이전: 완료 (방 a56b8c07 — 서명 완료 문서 파일로 저장) · 이전: 완료 (방 7aae37b7 — 묶음 2건 중 1건의 화면 몫 · 나머지 대기열 앞으로) · 이전: 완료 (방 80483c66 — 묶음 3건 중 2건 · 1건 대기열 앞으로) · 이전: 완료 (방 55f436ef — 정기 점검 11/27) · 이전: 완료 (방 1bd7dfcd — 접수 양식 → 사건 만들기) · 이전: 완료 (방 6d10982b — 정기 점검 11/26: 개발완료 ✅ · 개발시작 ✅ · 밤 검사 하니스 c1c25793·5f558b6f)
 
 
+### ✅ AI 앱 재연결 반복 — 진짜 원인: Claude 연결 둘이 서로 닫는 핑퐁 (방 14940891 · 2026-12-06 · [Opus] · Fable 검증 PASS)
+- 원문: «클로드나 챗지피티가 계속 재연결을 물어봐. 왜 이러는 거야? 이거 해결 해야해» (상황판 «안 됐어요 — 다시 하기»). 11-30 수정(2060d9412)은 12-05 v1.70.24 로 운영에 나갔지만 다른 원인이었다.
+- 운영 실측(Irene 가 `scripts/diag-agent-reconnect.sh 1 21` 실행, 읽기 전용): Irene 의 Claude 연결 둘(기본 ws1 · ws21, 서로 함께 허용)이 둘 다 돌아갈 주소 `claude.ai/api/mcp/auth_callback` → `grants.supersedeSiblings` 가 «같은 앱» 으로 보고 11-16~12-03 사이 13번 서로 닫음(reason client · replaced_by 상대). 닫힌 쪽 401 revoked → refresh 400 → Claude «다시 연결». reuse_detected 0 · replay 0.
+- 수정: `config.SHARED_REDIRECT_URIS`(Claude 콜백 2 + chatgpt 공용 콜백) · `isSharedRedirect` → 그 주소면 client_id 가 같을 때만 같은 앱. ChatGPT 커넥터별 주소는 종전대로. rules/ai-agent.md · 다중 워크스페이스 설계서 ④ 보강.
+- 검증: dev 실호출 OAuth(등록→동의→토큰→도구→refresh) 9/9 · 옛 코드 양성 대조 4/9(운영 증상 재현) · guard-invariants 88/89 · Fable 독립 검증 PASS(새 코드 12/12 · 옛 코드 4건 FAIL).
+- ChatGPT 쪽: grant 20 은 11-26 부터 살아 있음(끊김 아님). scope 13개 = 11-27 에 생긴 `clients:write` 가 빠진 모양 → get_context up_to_date=false → ChatGPT 가 대화마다 «다시 연결 권함». Irene 가 ChatGPT 에서 한 번 다시 연결하면 사라짐 → 상황판 Irene 할 일 카드.
+- Fable 비차단(후속 할 일): ① 두 Claude 연결 client_id 가 다른지 운영 확인 못 함 — 배포 뒤 며칠 진단(1절 client 칸 추가함)으로 anthropic reason=client 0 확인 ② 새 client 로 재연결한 옛 Claude 연결이 목록에 남음 — refresh 만료 연결 정리·«마지막 사용» 눈에 띄게 ③ chatgpt 공용 콜백도 이제 client_id 로만.
+- 운영 반영: 다음 배포 때(MCP 프로세스 재시작 필요 · 스키마 변경 없음).
+
+### ✅ 정기 점검 12/07 00:15 — 개발완료 건너뜀 + 개발시작 (방 4c66b449 · 2026-12-06 UTC · [Opus] · Fable 안 씀 — 검사기만, 제품 코드 0줄 · Fable 미검증(자체 검증))
+- 개발완료: 안 함 — 미커밋 = 위 «AI 앱 재연결 반복»(방 14940891, 답 기다림) 일(session-state 절 · `scripts/diag-agent-reconnect.sh` · 점검 중 `services/agent_oauth/config.js`·`grants.js` 도 생김). 지난 개발완료(5d86b11bf) 뒤 커밋 12건 origin 보다 앞(푸시 안 함) — 다음 개발완료 때 기록·푸시.
+- 운영 문의: 진행대기 0 · 반영중 0 · 검토중 2(fb#456·#434 — 답함 10-07, 새 글 없음) → 상황판 «들어온 문의» 2건. 운영 배포 커밋 = 8aca83eb4.
+- 밤 검사 12-05: 순찰 0 · 전체 188 중 실패 3 + 죽음 1(tabs·modaltop·mobilepanels·tablecols). 다시 돌림: tabs·tablecols 통과 · modaltop = **검사기 결함** — 끝 정리가 `work_date = CURDATE()`(UTC)라 UTC 15~24시(밤 검사 시간)엔 서울 날짜 근태 행을 못 지워 자동 출근 창이 뒤 스위트를 가림 → 81732c95a 어제~내일 정리(전: 행 2339 남음 → 후: 0).
+- mobilepanels 는 여전히 15~16 실패(픽스처 «확인필요 카드 없음»·«전체 업무 탭 없음»·Q file 0개 선택) — 목록이 1.6초 안에 안 뜸(6초면 카드 61개). 서버 부하 12~14 / CPU 4 · 1위 = 영상 작업자 Remotion 렌더(`planq-video-worker`, 12-06 07:19~, 30편 하루+). **오늘 밤 검사도 부하로 빨강이 늘 수 있음.** 다음 할 일: 영상 작업자 렌더를 메모리 자리표/무거운 작업 게이트에 넣거나 밤 검사 시간(18~23 UTC)엔 쉬게 → mobilepanels 다시 돌려 확인(확인 못 함 — 남의 작업자라 멈추지 않음).
+
 ### ✅ 고객·멤버 이름 → 사람 카드 연동 (방 5725e773 · 2026-12-06 · [Opus] · Fable 안 씀 — 화면만(서버·권한 불변) · Fable 미검증(자체 검증))
 - Irene «고객 이름이나 멤버 이름 여기저기 나오는 곳 다 찾아서 클릭하면 프로필 확인하게 다 연동 좀 해» · 정찰 계획 `.claude/plans/qmxbg49lv.md`.
 - 공용: `components/Common/PersonName`(`<PersonName userId|clientId bizId? name/>` · `withPersonName` 번역 문장 · 전역 `PersonCardHost` = App 루트 한 곳). 고객 계정·id 없음 = 그냥 글자 · 누르면 행 동작 막음(stopPropagation) · span role=button.

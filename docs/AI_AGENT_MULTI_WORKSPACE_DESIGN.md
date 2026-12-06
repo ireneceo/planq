@@ -58,6 +58,7 @@
 ## 5. Fable 설계 판정 (2026-10-15) — PASS-WITH-CHANGES, 10개 전부 반영
 ① 확인 토큰 지문·멱등 키 세 분기에 해석된 워크스페이스 ② resolveWorkspace 는 새 객체(요청당 principal 공유) · Cue 는 workspace_id 를 떼지 않아 strict 거절
 ③ «메일은 기본만» 별도 사유 `mail_default_workspace_only`(grants.mailDeniedReason 한 술어 — execute·sources·search_all) ④ supersedeSiblings = 워크스페이스 집합 겹침
+  ★ 2026-12-06 보강: 모두가 같이 쓰는 돌아갈 주소(config.SHARED_REDIRECT_URIS — Claude 콜백)는 client_id 가 같을 때만 같은 앱. 주소로 묶던 때 Irene 의 Claude 연결 둘(ws1·ws21)이 13번 서로 닫았다(운영 감사). 대가: Claude 가 새 client 로 재연결한 옛 연결은 남는다(정리는 후속).
 ⑤ 연결 감사(create·revoke)를 닿는 워크스페이스마다 ⑥ grantsTouchingWorkspaceWhere 한 벌(연결 목록·온보딩) ⑦ 동의 POST 검증(정수·중복·기본 제거·하나라도 불가면 403)
 ⑧ 기본 워크스페이스 상실 = 연결 전체 종료(의도) ⑨ 해석 거절 봉투는 workspace:null + requested + allowed ⑩ 가드 agentsurface 6줄(양성 대조군 6/6 뒤집힘).
 비차단: 워크스페이스 단위 «AI 앱 연결 막기» 스위치는 다음 사이클 후보.

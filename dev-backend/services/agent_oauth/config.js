@@ -59,6 +59,18 @@ function providerForRedirect(uri) {
   return null;
 }
 
+// 모든 사용자·계정·조직이 **같이 쓰는** 돌아갈 주소 — 이 주소로는 «같은 앱(같은 커넥터)» 을 가를 수 없다(2026-12-06).
+//   운영 실측: Irene 의 Claude 연결 둘(기본 워크스페이스 1 / 21)이 둘 다 claude.ai/api/mcp/auth_callback 이라
+//   한쪽을 연결할 때마다 다른 쪽을 «같은 앱» 으로 닫았다 — 11-16~12-03 사이 13번 서로 끊음(감사 reason client).
+//   ChatGPT 커넥터는 커넥터마다 주소가 다르다(connector/oauth/<id>) — 그쪽은 주소로 묶는 것이 맞다.
+//   grants.supersedeSiblings 가 이 목록의 주소면 client_id 가 같을 때만 같은 앱으로 본다.
+const SHARED_REDIRECT_URIS = [
+  'https://claude.ai/api/mcp/auth_callback',
+  'https://claude.com/api/mcp/auth_callback',
+  'https://chatgpt.com/connector_platform_oauth_redirect',
+];
+const isSharedRedirect = (uri) => SHARED_REDIRECT_URIS.includes(String(uri || '').replace(/\/+$/, ''));
+
 const ACCESS_TTL_SEC = 60 * 60;            // 1시간 — 매 호출 grant 를 다시 읽으므로 해제는 즉시 반영된다
 const REFRESH_TTL_MS = 90 * 24 * 3600 * 1000;   // 90일 sliding
 const AUTHREQ_TTL_MS = 10 * 60 * 1000;     // 동의 화면에서 머무를 수 있는 시간
@@ -83,6 +95,7 @@ function tokenSecret() {
 module.exports = {
   APP_URL, ISSUER, RESOURCE, CONSENT_URL,
   READ_SCOPES, WRITE_SCOPES, OPT_IN_SCOPES, BUNDLE_SCOPES, ALL_SCOPES, SCOPE_ABILITIES, PROVIDERS, providerForRedirect,
+  SHARED_REDIRECT_URIS, isSharedRedirect,
   ACCESS_TTL_SEC, REFRESH_TTL_MS, AUTHREQ_TTL_MS, CODE_TTL_MS, CODE_MAX_ATTEMPTS,
   enabled, writeEnabled, enabledFor, writeEnabledFor, cueEnabled, tokenSecret,
 };

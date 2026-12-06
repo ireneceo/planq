@@ -346,6 +346,7 @@ async function revokeGrant(grant, reason, extra = {}) {
  * 같은 사람 × 겹치는 워크스페이스 × **같은 앱**(돌아갈 주소가 같은 클라이언트)의 다른 살아 있는 연결을 닫는다.
  *   ChatGPT 는 커넥터를 다시 추가할 때 클라이언트를 새로 등록하기도 해서(client_id 가 바뀐다) client_id 로는 못 묶는다.
  *   돌아갈 주소(커넥터 주소)는 그대로라 그것으로 묶는다. 다른 앱(Claude 등)·다른 워크스페이스 연결은 건드리지 않는다.
+ *   ★ 단 모두가 같이 쓰는 주소(config.SHARED_REDIRECT_URIS — Claude)는 client_id 로만 묶는다(2026-12-06 운영 핑퐁 13회).
  *   이유 값은 'client'(앱이 다시 연결해 바꿨다) — ENUM 을 늘리지 않으려고. 감사에 replaced_by 를 남긴다.
  */
 async function supersedeSiblings(grant, redirectUri) {
@@ -359,8 +360,14 @@ async function supersedeSiblings(grant, redirectUri) {
     where: { user_id: grant.user_id, revoked_at: null, id: { [Op.ne]: grant.id } },
   })).filter((g) => workspaceIdsOf(g).some((id) => mine.has(id)));
   if (!others.length) return 0;
-  const clients = await AgentClient.findAll({ where: { client_id: [...new Set(others.map((g) => g.client_id))] }, attributes: ['client_id', 'redirect_uris'] });
-  const sameApp = new Set(clients.filter((c) => (Array.isArray(c.redirect_uris) ? c.redirect_uris : []).includes(redirectUri)).map((c) => c.client_id));
+  // 여러 사람·계정이 같이 쓰는 주소(Claude 등)면 주소로는 같은 앱을 못 가른다 — client_id 가 같을 때만 같은 앱이다.
+  //   (Claude 는 연결마다 새로 등록하므로 같은 커넥터를 다시 연결한 옛 연결은 남는다. 그 토큰은 다시 쓰이지 않고,
+  //   프로필 › 연결된 AI 앱에서 마지막 사용일로 보고 끊을 수 있다. 쓰이는 연결을 끊는 것보다 낫다.)
+  const sameApp = new Set([grant.client_id]);
+  if (!cfg.isSharedRedirect(redirectUri)) {
+    const clients = await AgentClient.findAll({ where: { client_id: [...new Set(others.map((g) => g.client_id))] }, attributes: ['client_id', 'redirect_uris'] });
+    for (const c of clients) if ((Array.isArray(c.redirect_uris) ? c.redirect_uris : []).includes(redirectUri)) sameApp.add(c.client_id);
+  }
   let n = 0;
   for (const g of others) {
     if (!sameApp.has(g.client_id)) continue;

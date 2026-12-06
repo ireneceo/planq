@@ -64,6 +64,7 @@ paths:
 - **켜는 스위치**: `.env` `AGENT_ENABLED=1` + `AGENT_TOKEN_SECRET`(JWT_SECRET 과 **다른 값**, 32자 이상). 없으면 `/agent/*` 404. **쓰기 도구는 `AGENT_WRITE_ENABLED=1` 이 있어야 켜진다**(기본 꺼짐 — `config.writeEnabled`). 2026-10-04 운영에 셋 다 넣었다.
 - **nginx**: `location /agent/` · `location /.well-known/oauth-` → `127.0.0.1:3005`. 운영 스키마 `scripts/migrate-agent-oauth.js`(멱등, 배포 슬롯).
 - **refresh 회전은 겹친·재시도 갱신을 받아 준다**(2026-11-30, Irene «클로드랑 챗지피티가 왜 플랜큐를 계속 리커넥트 시켜?» · Fable 검증 PASS) — 새 refresh = `grants.nextRefreshFor`(옛 해시에서 HMAC) · 판정 `grants.exchangeRefresh` 한 곳 · 직전 토큰 5분 유예 재응답 · 5분 밖은 reuse_detected. 회전 시각을 `refresh_expires_at − REFRESH_TTL_MS` 로 역산하므로 TTL 을 바꾸면 회전 시각 컬럼부터(설계서 §5 ⑦).
+- **«같은 앱» 정리(supersedeSiblings)는 같이 쓰는 주소면 client_id 로만 묶는다**(2026-12-06, Irene «클로드나 챗지피티가 계속 재연결을 물어봐» · Fable 검증 PASS) — Claude 콜백(`claude.ai/api/mcp/auth_callback`)은 모든 사용자·계정이 같은 주소라 주소로 묶으면 같은 사람의 다른 Claude 연결을 닫는다(운영 ws1↔ws21 핑퐁 13회). 목록 `config.SHARED_REDIRECT_URIS` 한 곳. ChatGPT 는 커넥터마다 주소가 달라 종전대로 주소로 묶는다. 운영 진단은 `scripts/diag-agent-reconnect.sh`(읽기 전용).
 - 회귀: `--suite agentconsent`(동의 화면 3폭) · 왕복 검사는 dev 전용 스크립트(OAuth 26검사 — 커밋하지 않는다).
 
 - **날짜·시각 입력은 `services/agent/datetime.parseAgentTime` 한 벌**(2026-11-05, Fable 2차 PASS) — 오프셋 없는 값 = 사용자 시간대(users.timezone → 워크스페이스),
