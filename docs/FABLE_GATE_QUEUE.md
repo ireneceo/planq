@@ -1,5 +1,10 @@
 # Fable 게이트 대기열 → **판정 기록 보관소** (2026-10-08 부터)
 
+## 2026-12-06 — 영상 공방·링크=발행(E′)·SNS 발송 단계 2 · 방 881df350
+- 설계 §21.8(Fable) → 완료 1차 **FAIL**(차단 2: 배포 슬롯에 마이그레이션 2개 없음 · 발행 취소 뒤 다시 낼 길 없음) → 고침 → 2차 **PASS**(3ea0cc91c).
+- 근거: 배포 순서 sync(563) → migrate-social(856) → migrate-video(865) → marketing-videos(869) → social-stage2(872) → reload(1326) · CREATE DDL 임시 표 실행 · 실HTTP 29/29(취소 → 링크 대기·링크/자리 비움·공개 0·블로그 404·취소된 것 자리 409·재발행 같은 행·옛 게시물 기록 + 새 각도·옛 링크 다른 영상에 OK·쓰는 링크 duplicate_link) · 동시 발행 하나만 이김 · 무인증 401·대표 403 · SEO 정적 페이지 지움/복구 · 본문 주소 검사 14건 중 13.
+- 비차단(후속): A 재발행 뒤 옛 각도 게시물을 되살려 승인하면 옛 링크 본문이 재검사 통과(socialSender recheck·수동 approve 가 본문 id 를 안 봄) — **SNS 자동 발송 켜기 전에 고친다** · C 스킴 없는 주소 검사가 «x,evil.com» · 스킴 없는 다른 유튜브 id 통과 · D 취소된 영상 썸네일 주소 vi/null · 1차 2 dev nginx CSP(sudo) · 3 자동 승인에서 떨어진 게시물 «확인 필요» 알림 없음 · 4 같은 채널 계정 둘이면 마지막 · 5 영상 글이 위키 단건 주소로 열림 · 7 실패 게시물 미디어 주소 1시간.
+
 ## 2026-12-05 — 프로젝트 «보기 전용» 외부 링크(scope=project_view) · 방 f3bd7ff3
 - 설계 DESIGN-READY(새 scope 값 · 방 NULL 에 뜻 싣지 않음) → 이 커밋 → 완료 **PASS**(차단 0).
 - 근거: 동시 5회 발급 행 하나 · body can_write/client_id 무시 · 고객 403·익명 401·다른 ws 403·닫힌 프로젝트 409 · 목록 섞임 없음 · tasks/posts/files/history 고객 링크와 JSON 일치(프로젝트 35·47·2218) · 쓰기·대화·예약·알림 문 전부 404(메서드 오버라이드 헤더 포함) · 교체·회수 404 · resolveGuestToken 호출처 3곳 전수 · scope==='project' 이분법 0 · e2e guestprojectview/guestproject/tenant 0 실패 · health 104/104 · guard 88/89 · 마이그레이션 멱등.
