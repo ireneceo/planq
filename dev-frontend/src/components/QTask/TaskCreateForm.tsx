@@ -19,6 +19,7 @@
 //     비우는 것은 제출 성공·명시 취소뿐이다(입력 초안 계약, docs/DRAFT_PERSISTENCE_DESIGN.md).
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import styled from 'styled-components';
+import { mediaPhone } from '../../theme/breakpoints';
 import { useTranslation } from 'react-i18next';
 import { apiFetch, useAuth } from '../../contexts/AuthContext';
 import { applyTaskCreateFollowups } from './taskCreateFollowups';
@@ -519,29 +520,33 @@ const TaskCreateForm: React.FC<TaskCreateFormProps> = ({
               ...externals.map((e) => ({ value: String(e.user_id), label: e.name, icon: <PartnerKindBadge kind={e.kind} size="xs" /> })),
             ]} />
         </AddOptField>
-        <AddOptField data-field="reviewers" data-testid="task-add-reviewers" style={{ flex: '1 1 200px' }}>
-          <AddOptLabel>{t('add.reviewers', '컨펌자')}</AddOptLabel>
-          <PlanQSelect<true> size="sm" isMulti isClearable isSearchable
-            placeholder={t('add.reviewersPh', '선택 — 끝내기 전에 확인할 사람') as string}
-            value={reviewerIds.map((id) => ({
-              value: String(id),
-              label: (members.find((m) => m.user_id === id)?.name || externals.find((e) => e.user_id === id)?.name || '-')
-                + (id === myId ? t('detail.meSuffix', ' (나)') : ''),
-            }))}
-            onChange={(v) => setReviewerIds((v || []).map((o) => Number(o.value)))}
-            options={[
-              ...members.filter((m) => m.user_id !== assigneeId)
-                .map((m) => ({ value: String(m.user_id), label: m.name + (m.user_id === myId ? t('detail.meSuffix', ' (나)') : '') })),
-              ...externals.filter((e) => e.user_id !== assigneeId && !members.some((m) => m.user_id === e.user_id))
-                .map((e) => ({ value: String(e.user_id), label: e.name, icon: <PartnerKindBadge kind={e.kind} size="xs" /> })),
-            ]} />
-        </AddOptField>
-        <AddOptField data-field="collaborators" data-testid="task-add-collaborators" style={{ flex: '1 1 200px' }}>
-          <AddOptLabel>{t('collab.createLabel', '함께 하는 사람')}</AddOptLabel>
-          <TaskWatcherSelect businessId={bizId ? Number(bizId) : null} myId={myId} value={collaboratorIds}
-            placeholder={t('collab.placeholder', '선택 — 이 일을 같이 하는 사람') as string}
-            excludeIds={[assigneeId, ...reviewerIds, ...watcherIds]} onChange={setCollabIds} />
-        </AddOptField>
+        {/* 2026-12-06 Irene «함께 일하는 사람은 담당자 다음에 바로 … 모바일에서 추가 담당자랑 컨펌자 2열로» —
+            순서 담당자 → 함께 → 컨펌자 → 참조(업무 상세와 같다). 폰에서는 두 칸을 한 줄 2열로 묶는다. */}
+        <AddOptPair>
+          <AddOptField data-field="collaborators" data-testid="task-add-collaborators" style={{ flex: '1 1 200px' }}>
+            <AddOptLabel>{t('collab.createLabel', '함께 하는 사람')}</AddOptLabel>
+            <TaskWatcherSelect businessId={bizId ? Number(bizId) : null} myId={myId} value={collaboratorIds}
+              placeholder={t('collab.placeholder', '선택 — 이 일을 같이 하는 사람') as string}
+              excludeIds={[assigneeId, ...reviewerIds, ...watcherIds]} onChange={setCollabIds} />
+          </AddOptField>
+          <AddOptField data-field="reviewers" data-testid="task-add-reviewers" style={{ flex: '1 1 200px' }}>
+            <AddOptLabel>{t('add.reviewers', '컨펌자')}</AddOptLabel>
+            <PlanQSelect<true> size="sm" isMulti isClearable isSearchable
+              placeholder={t('add.reviewersPh', '선택 — 끝내기 전에 확인할 사람') as string}
+              value={reviewerIds.map((id) => ({
+                value: String(id),
+                label: (members.find((m) => m.user_id === id)?.name || externals.find((e) => e.user_id === id)?.name || '-')
+                  + (id === myId ? t('detail.meSuffix', ' (나)') : ''),
+              }))}
+              onChange={(v) => setReviewerIds((v || []).map((o) => Number(o.value)))}
+              options={[
+                ...members.filter((m) => m.user_id !== assigneeId)
+                  .map((m) => ({ value: String(m.user_id), label: m.name + (m.user_id === myId ? t('detail.meSuffix', ' (나)') : '') })),
+                ...externals.filter((e) => e.user_id !== assigneeId && !members.some((m) => m.user_id === e.user_id))
+                  .map((e) => ({ value: String(e.user_id), label: e.name, icon: <PartnerKindBadge kind={e.kind} size="xs" /> })),
+              ]} />
+          </AddOptField>
+        </AddOptPair>
         <AddOptField data-field="watchers" data-testid="task-add-watchers" style={{ flex: '1 1 200px' }}>
           <AddOptLabel>{t('watchers.label', '참조')}</AddOptLabel>
           <TaskWatcherSelect businessId={bizId ? Number(bizId) : null} myId={myId} value={watcherIds}
@@ -745,6 +750,8 @@ const AttachToggleBtn = styled.button`display:inline-flex;align-items:center;gap
 const AttachCount = styled.span`display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:18px;padding:0 5px;background:#14B8A6;color:#FFF;border-radius:8px;font-size:0.625rem;font-weight:700;`;
 const AttachInlineBox = styled.div`background:#F8FAFC;border:1px solid #E2E8F0;border-radius:8px;padding:14px;`;
 const AddOptField = styled.div`flex:1 1 140px;min-width:120px;display:flex;flex-direction:column;gap:3px;`;
+// 넓은 폭: 묶음이 없는 것처럼(display:contents — 칸이 AddOptRow 의 flex 항목 그대로). 폰: 한 줄 2열.
+const AddOptPair = styled.div`display:contents;${mediaPhone}{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;flex:1 1 100%;min-width:0;& > *{min-width:0;}}`;
 const AddOptLabel = styled.label`font-size:0.6875rem;color:#64748B;font-weight:600;`;
 const AddEstWrap = styled.div`display:flex;gap:6px;align-items:stretch;`;
 const AddEstNumberInput = styled.input`width:60px;flex-shrink:0;height:30px;padding:0 8px;font-size:0.8125rem;color:#0F172A;border:1px solid #E2E8F0;border-radius:6px;background:#FFF;font-family:inherit;text-align:right;&:focus{outline:none;border-color:#14B8A6;}`;
