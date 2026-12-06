@@ -3,6 +3,15 @@
 **작업 상태:** 완료 (방 8c5d926b — 관리자 AI 사용량 · 개발완료 12-05) · 이전: 완료 (방 cae322cb — 기밀 좁히기 · 시험 데이터 복구) · 이전: 완료 (방 98bd063b — 맥 서명 빌드 준비, Codemagic 빌드는 Irene 할 일) · 이전: 완료 (방 53eac775 — 상황판 서버 연결 열쇠) · 이전: 완료 (방 6aa7c3c4 — 정기 점검 12/01) · 이전: 완료 (방 9147a08f — 정기 점검 11/30) · 이전: 완료 (방 9edb7dca — 정기 점검 11/29) · 이전: 완료 (방 8e9ba42d — 아이패드 느림·#474) · 이전: 완료 (방 61d217c5 — 정기 점검 11/28) · 이전: 완료 (방 222d8b00 — 파일 공개 범위 ≠ 프로젝트 소속) · 이전: 완료 (방 e039b01b — Q sale 고객 중심 B·C·D) · 이전: 완료 (방 dd0e68e9 — 일정 분류 커스텀) · 이전: 완료 (방 a56b8c07 — 서명 완료 문서 파일로 저장) · 이전: 완료 (방 7aae37b7 — 묶음 2건 중 1건의 화면 몫 · 나머지 대기열 앞으로) · 이전: 완료 (방 80483c66 — 묶음 3건 중 2건 · 1건 대기열 앞으로) · 이전: 완료 (방 55f436ef — 정기 점검 11/27) · 이전: 완료 (방 1bd7dfcd — 접수 양식 → 사건 만들기) · 이전: 완료 (방 6d10982b — 정기 점검 11/26: 개발완료 ✅ · 개발시작 ✅ · 밤 검사 하니스 c1c25793·5f558b6f)
 
 
+### ✅ 고객·멤버 이름 → 사람 카드 연동 (방 5725e773 · 2026-12-06 · [Opus] · Fable 안 씀 — 화면만(서버·권한 불변) · Fable 미검증(자체 검증))
+- Irene «고객 이름이나 멤버 이름 여기저기 나오는 곳 다 찾아서 클릭하면 프로필 확인하게 다 연동 좀 해» · 정찰 계획 `.claude/plans/qmxbg49lv.md`.
+- 공용: `components/Common/PersonName`(`<PersonName userId|clientId bizId? name/>` · `withPersonName` 번역 문장 · 전역 `PersonCardHost` = App 루트 한 곳). 고객 계정·id 없음 = 그냥 글자 · 누르면 행 동작 막음(stopPropagation) · span role=button.
+  `UserInfoPopover`: clientId(계정 없는 고객) · fallbackName · Q sale 권한 없음 문구(qtalk `userInfo.noAccess`).
+- 붙인 곳 ~35: 업무 상세(관계 칩·작성자·댓글·이력) · 업무 목록(행·카드·칸반·오른쪽 요청/피드백) · 폰 긴급 요청 띠 · 프로젝트(업무 칩·간트·개요 멤버/고객·이력·고객 담당·이슈/노트) · Q sale(목록 담당·상세·패널 등록자·감사) · 일정(만든 사람·참석자) · NoteThread(대화·문서·메일·상담 메모) · 결과물 이력 · 문서(목록·카드·작성자·수정자) · 서명 · 파일 올린이 · 근태 · 조직 · 팀 상태 · 공지 · 작업대.
+- god-file 래칫 때문에 뗀 것: `ProjectTaskRelationChip`(ProjectTaskList) · `signatureProgressChips`(SignatureProgressSection).
+- 검증: 빌드 EXIT 0·error TS 0 · guard 전체 통과 · 카나리 `--suite personcard` 3폭 25/25 ×3회(①b 대조군 = 제목 누르면 상세 열림 · ⑥ 대조군 = owner 같은 화면 이름 > 0). 확인용 업무 12943 «[확인용] 사람 카드 — 박개발이 보낸 요청».
+- 남은 것(2차): 서버가 이름만 주는 곳(HistoryNote edited_by_name·상태 이력·청구서·근태 decided_by_name) · 고객 계정 화면(카드 API 직원 전용 — 넓히려면 Fable 설계) · 폰 업무 목록은 사람 이름을 안 그린다(설계).
+
 ### 🔄 영상 공방 화면 + 전 기능 영상 일괄 + 링크=발행 + SNS 단계 2 (방 881df350 · 2026-12-06 · [Opus] · Fable 설계 §21.8 · 완료 2차 PASS)
 - 원인(«메뉴 어디서든 볼 수 없어»): 영상 공방 화면(D′2)은 만든 적이 없었다 — 백엔드·작업자 API·엔진만 있었다. → 관리자 메뉴 «영상 공방» `/admin/videos`(계획표·링크 대기·확인 필요·발행됨 · 일정 · 상세 · 재생·mp4 받기 · 유튜브 글 · 링크 붙여 넣기 발행 · 랜딩 자리).
 - 서버: `services/video/featureCatalog`(15 기능 × 설명·쇼츠 = 30편 · Q mail 은 장면 없음) · plan-features · 작업자 replay(out/features) · 유튜브 메타·SNS 본문 LLM · 링크=발행(미리보기→발행) · 발행 취소 = «링크 대기» 로 + 링크·자리 풀기(Fable 1차 차단 2) · 랜딩 자리 PUT /placement · `marketing_videos` · 공개 API `/api/public/marketing-videos` · 블로그 자동 글(videos·guide-video) · VideoObject · CSP youtube-nocookie(두 벌).

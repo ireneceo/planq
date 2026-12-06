@@ -2,6 +2,7 @@
 //   결정: 멤버 전원이 서로의 **상태만** 본다(시각·기록 없음) · 고객에게는 이 줄 자체가 없다.
 //   상태는 useTeamPresence 한 저장소 — 채팅 이름 옆 점과 같은 값이다(따로 세면 갈라진다).
 //   ★ 목록은 body 로 포털한다 — 사이드바가 transform(폰 슬라이드)을 가져 fixed 가 사이드바 기준이 된다.
+import PersonName from '../Common/PersonName';
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import styled from 'styled-components';
@@ -100,7 +101,7 @@ const TeamPresenceRow: React.FC = () => {
             {others.map(({ m, st }) => (
               <Item key={m.id} data-testid="team-presence-item">
                 <LetterAvatar name={memberName(m, i18n.language)} src={m.user?.avatar_url || undefined} size={24} />
-                <Name>{memberName(m, i18n.language)}</Name>
+                <Name><PersonName userId={m.user_id} name={memberName(m, i18n.language)} testId="team-presence-name" /></Name>
                 <St data-state={st}>{st !== 'untracked' && <Dot style={{ background: PRESENCE_DOT[st] }} aria-hidden="true" />}{t(`state.${st}`) as string}</St>
               </Item>
             ))}

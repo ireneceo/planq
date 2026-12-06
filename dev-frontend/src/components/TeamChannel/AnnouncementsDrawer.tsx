@@ -1,6 +1,7 @@
 // 공지 목록 — «전체» 방에 올린 공지 전부(게시 중 = 핀 · 게시 끝 = 핀 해제, 목록엔 남는다). 2026-11-16 Fable 설계 B.
 //   읽음 «N명 중 M명» 은 모두에게, 누가 읽었는지 명단은 작성자·대표·관리자만(서버가 같은 선으로 막는다).
 //   껍데기는 우측 곁패널 공용 DetailDrawer. 실시간: 공지·수정·삭제·핀 신호 + 탭 복귀 + 소켓 재연결 때 다시 읽는다.
+import PersonName from '../Common/PersonName';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
@@ -107,7 +108,7 @@ const AnnouncementsDrawer: React.FC<Props> = ({ open, onClose, businessId, conve
                     <CardTitle type="button" onClick={() => onJump?.(a.id)} title={t('team.list.jump', '대화에서 보기') as string}>{a.title}</CardTitle>
                   </CardTop>
                   <Meta>
-                    {senderName} · {fmt(a.created_at)}
+                    <PersonName userId={a.sender_id} name={senderName} /> · {fmt(a.created_at)}
                     {a.is_edited && <> · {t('team.list.edited', '수정됨')}</>}
                   </Meta>
                   <Body>{a.content}</Body>

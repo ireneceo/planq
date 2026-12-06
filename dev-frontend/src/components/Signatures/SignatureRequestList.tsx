@@ -5,6 +5,7 @@
 //   관리 동작은 기존 문 그대로 — 재알림(받는 주소를 확인창에 적는다) · 요청 취소. «삭제» 는 없다(서명 기록은 증빙이다).
 //   «수정» 은 문서로 간다 — 문서의 [고쳐서 다시 보내기] 가 회차를 닫는다.
 //   서버가 읽을 수 없는 문서의 행은 가려서 준다(hidden) — 제목 대신 «비공개 문서», 동작 없음.
+import PersonName, { withPersonName } from '../Common/PersonName';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import styled from 'styled-components';
 import EmailLink from '../People/EmailLink';
@@ -261,7 +262,7 @@ export default function SignatureRequestList({ mode, businessId }: { mode: 'sent
                         <RowMeta>
                           <StatusPill $status={st} data-testid={`sig-status-${s.id}`}>{t(`received.statusFull.${st}`, st)}</StatusPill>
                           {mode === 'manage' && s.requester && (
-                            <span data-testid={`sig-requester-${s.id}`}>{t('sigManage.requestedBy', '요청 {{name}}', { name: personName(s.requester) })}</span>
+                            <span data-testid={`sig-requester-${s.id}`}>{withPersonName(t('sigManage.requestedBy', '요청 {{name}}', { name: '\u0000' }) as string, <PersonName userId={s.requester.id} name={personName(s.requester)} />)}</span>
                           )}
                           {live && s.expires_at && <span>{t('received.expiresAt', '{{date}} 만료', { date: formatDate(s.expires_at) })}</span>}
                           {st === 'signed' && s.signed_at && <span>{t('received.signedAt', '{{date}} 서명', { date: formatDateTime(s.signed_at) })}</span>}

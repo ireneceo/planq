@@ -617,6 +617,7 @@
     "noName": "(이름 없음)",
     "openCard": "명함 보기",
     "directMessage": "1:1 메시지",
+    "noAccess": "이 사람의 정보를 볼 권한이 없어요",
     "dmFailed": "1:1 대화를 열지 못했어요"
   },
   "popout": {

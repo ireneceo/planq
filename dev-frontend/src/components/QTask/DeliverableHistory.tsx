@@ -9,6 +9,7 @@
 //   - 목록은 본문을 받지 않는다(회차가 쌓이면 응답이 수 MB). 회차를 펼칠 때만 단건 조회
 //   - #271 이전 회차는 스냅샷이 없다 → `has_body` 로 구분해 "고장" 처럼 보이지 않게 한다
 //   - 되돌리기는 비파괴적 — 서버가 되돌리기 직전 상태를 먼저 박제한 뒤 덮는다
+import PersonName from '../Common/PersonName';
 import React, { useCallback, useEffect, useState } from 'react';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
@@ -157,7 +158,7 @@ const DeliverableHistory: React.FC<Props> = ({ taskId, canRestore, onRestored, o
                 <Badge $o={v.submitted ? v.outcome : 'pending'}>
                   {v.submitted ? outcomeLabel(v.outcome) : t('deliv.savedOnly', '저장본')}
                 </Badge>
-                <Who>{v.submitter?.name || '—'}</Who>
+                <Who>{v.submitter?.name ? <PersonName userId={v.submitter.id} name={v.submitter.name} /> : '—'}</Who>
                 <When>{formatDayTime(v.submitted_at, { year: 'always' })}</When>
               </RowHead>
 

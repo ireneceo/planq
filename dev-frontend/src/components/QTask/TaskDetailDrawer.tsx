@@ -81,6 +81,7 @@ import TaskWatcherSelect from './TaskWatcherSelect';
 import TaskCollaboratorsField, { type CollaboratorRow } from './TaskCollaboratorsField';
 import { MetaLock } from './metaLock';
 import TaskOutputKindsField from './TaskOutputKindsField';
+import PersonName, { withPersonName } from '../Common/PersonName';
 import { ToProduceLine } from './OutputKindChips';
 import type { OutputKindLite } from './outputKindLabel';
 
@@ -1858,7 +1859,8 @@ const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
                   if (detailTask.assignee_id === myId && isReq) {
                     return <DrawerNameChip $type="from" title={t('detail.chip.fromRequester', '요청자') as string}>
                       {reqName
-                        ? t('detail.chip.fromLabel', '{{name}}에게 요청받음', { name: reqName })
+                        ? withPersonName(t('detail.chip.fromLabel', '{{name}}에게 요청받음', { name: '\u0000' }) as string,
+                          <PersonName userId={reqUserId} bizId={bizId} name={reqName} testId="task-detail-requester-name" />)
                         : t('detail.chip.fromLabelAnon', '요청받음')}
                     </DrawerNameChip>;
                   }
@@ -1866,7 +1868,8 @@ const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
                   if ((reqUserId === myId) && detailTask.assignee_id != null && detailTask.assignee_id !== myId) {
                     return <DrawerNameChip $type="to" title={t('detail.chip.toAssignee', '담당자') as string}>
                       {asgName
-                        ? t('detail.chip.toLabel', '{{name}}에게 요청함', { name: asgName })
+                        ? withPersonName(t('detail.chip.toLabel', '{{name}}에게 요청함', { name: '\u0000' }) as string,
+                          <PersonName userId={detailTask.assignee_id} bizId={bizId} name={asgName} testId="task-detail-assignee-name" />)
                         : t('detail.chip.toLabelAnon', '요청함')}
                     </DrawerNameChip>;
                   }
@@ -1879,7 +1882,7 @@ const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
                   // 타인 담당 (관찰자/컨펌자 관점) — 작성자는 옆 작성 칩이 늘 보여 주므로 여기는 담당만(2026-10-27)
                   if (asgName) {
                     return <DrawerNameChip $type="observer" title={t('detail.chip.assignee', '담당자') as string}>
-                      {`${t('detail.chip.assigneePrefix', '담당')} · ${asgName}`}
+                      {`${t('detail.chip.assigneePrefix', '담당')} · `}<PersonName userId={detailTask.assignee_id} bizId={bizId} name={asgName} testId="task-detail-assignee-name" />
                     </DrawerNameChip>;
                   }
                   return null;
@@ -1890,6 +1893,7 @@ const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
                 {detailTask.created_at && (() => {
                   const isReq = detailTask.source === 'internal_request' || detailTask.source === 'qtalk_extract';
                   const who = (isReq ? (detailTask.requester?.name || detailTask.creator?.name) : detailTask.creator?.name) || '';
+                  const whoId = isReq ? (detailTask.requester?.id || detailTask.request_by_user_id || detailTask.created_by) : (detailTask.creator?.id || detailTask.created_by);
                   const via = detailTask.created_via === 'agent' ? 'ai' : detailTask.created_via === 'cue' ? 'cue' : detailTask.created_via === 'board' ? 'board' : '';
                   const verb = isReq
                     ? (via === 'ai' ? t('detail.meta.aiRequestedOn', 'AI 요청') : via === 'board' ? t('detail.meta.boardRequestedOn', '상황판 요청') : t('detail.meta.requestedOn', '요청'))
@@ -1902,7 +1906,7 @@ const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
                       : via === 'board' ? t('provenance.boardHint', { ns: 'common' }) : '';
                   return (
                     <MetaDate data-testid="task-detail-byline" title={hint ? `${date} · ${hint}` : date}>
-                      {who && <MetaByName>{who}</MetaByName>}{who && ' · '}{verb as string} {date}
+                      {who && <MetaByName><PersonName userId={whoId} bizId={bizId} name={who} testId="task-detail-author-name" /></MetaByName>}{who && ' · '}{verb as string} {date}
                     </MetaDate>
                   );
                 })()}
@@ -2728,7 +2732,7 @@ const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
               ) : (((c: CommentRow) => (
                 <CommentItem key={c.id} data-testid={`task-comment-${c.id}`} $flash={flashCommentId === c.id}>
                   <CommentHead>
-                    <strong>{c.author?.name}</strong>
+                    <strong><PersonName userId={c.author?.id} bizId={bizId} name={c.author?.name} testId="task-comment-author" /></strong>
                     <span>{rowAt(c).slice(5, 16).replace('T', ' ')}</span>
                     {c.author?.id === myId && (
                       <CommentMoreBtn type="button" data-testid="task-comment-more"
@@ -3067,7 +3071,7 @@ const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
                         <TimelineDot $event={h.event_type}/>
                         <TimelineBody>
                           <TimelineHead>
-                            <strong>{h.actor?.name || '—'}</strong>
+                            <strong>{h.actor?.name ? <PersonName userId={h.actor.id} bizId={bizId} name={h.actor.name} testId="task-history-actor" /> : '—'}</strong>
                             <TimelineEvent>{
                               // #206 — 보류/해제는 event_type 을 'status_change' 로 기록한다(시간 엔진이
                               //   라운드 경계를 보려면 그래야 한다 — taskActualHours.js:46). 사람이 읽는
@@ -3078,7 +3082,7 @@ const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
                                   : h.to_status === 'external_review' ? t('hold.externalAction', 'External confirm')
                                     : t(`detail.history.event.${h.event_type}`, h.event_type)
                             }</TimelineEvent>
-                            {h.target?.name && <TimelineTarget>→ {h.target.name}</TimelineTarget>}
+                            {h.target?.name && <TimelineTarget>→ <PersonName userId={h.target.id} bizId={bizId} name={h.target.name} /></TimelineTarget>}
                             {h.round != null && <TimelineRound>R{h.round}</TimelineRound>}
                           </TimelineHead>
                           <HistoryNote row={h} variant="box" clientSees onChanged={() => refreshWorkflowOnly(detailTask.id)} />

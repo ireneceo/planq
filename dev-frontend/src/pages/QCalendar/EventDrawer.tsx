@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import PersonName from '../../components/Common/PersonName';
 import { toWall, wallStringsToIso, tzFriendlyName, formatRangeIn } from './calTz';
 import { allDayDates, allDayIsoRange, localDateOf } from '../../utils/allDayDate';
 import ChangeNotifyDialog, { type NotifyChoice } from './ChangeNotifyDialog';
@@ -380,7 +381,7 @@ const EventDrawer: React.FC<Props> = ({
               <VisibilityTag>{t(`visibility.${event.visibility}`)}</VisibilityTag>
               {/* 작성자는 헤더 메타 — 본문 맨 아래 칸을 따로 둘 정보가 아니다(2026-10-07 Irene) */}
               {event.creator?.name && (
-                <CreatorMeta data-testid="event-creator">{t('drawer.createdBy')} · {event.creator.name}</CreatorMeta>
+                <CreatorMeta data-testid="event-creator">{t('drawer.createdBy')} · <PersonName userId={event.creator.id || event.created_by} bizId={event.business_id} name={event.creator.name} /></CreatorMeta>
               )}
               {event.rrule && (
                 <RecurrenceBadge>
@@ -806,7 +807,7 @@ const EventDrawer: React.FC<Props> = ({
                   return (
                     <AttendeeRow key={a.id}>
                       <Avatar>{rawName[0]}</Avatar>
-                      <AttendeeName>{name}</AttendeeName>
+                      <AttendeeName>{isMe ? name : <PersonName userId={a.user_id} clientId={a.user_id ? null : (a.client?.id ?? a.client_id)} bizId={event.business_id} name={name} testId="event-attendee-name" />}</AttendeeName>
                       {isMe ? (
                         /* ★ 여태 이 칩은 **표시 전용**이었다 — 서버에는 응답 변경 라우트가 있는데
                            화면에서 부르는 곳이 0곳이라, 참석자는 수락도 거절도 할 수 없었고

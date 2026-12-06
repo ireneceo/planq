@@ -1,5 +1,6 @@
 // Q조직 (Workspace Org) D1 — 조직 관리. 부서/팀 + 멤버 소속·직책 배정.
 //   owner/admin. 부서 카드(색·부서장·멤버수·팀) + 멤버 배정 테이블(AutoSave).
+import PersonName from '../../components/Common/PersonName';
 import NameCardViewDrawer, { MemberCardButton } from '../../components/NameCard/NameCardViewDrawer';
 import { useCallback, useEffect, useState } from 'react';
 import styled from 'styled-components';
@@ -256,7 +257,7 @@ const OrgPage = () => {
                 return (
                   <AssignRow key={m.user_id}>
                     <MemberName>
-                      {displayName(m.user, i18n.language) || `#${m.user_id}`}
+                      <PersonName userId={m.user_id} bizId={bizId} name={displayName(m.user, i18n.language) || `#${m.user_id}`} />
                       {savedRows[m.user_id!] && <SavedBadge aria-live="polite">✓</SavedBadge>}
                       {bizId && hasCard[m.user_id!] && <MemberCardButton businessId={bizId} userId={m.user_id!} known onOpen={setCardUserId} />}
                     </MemberName>

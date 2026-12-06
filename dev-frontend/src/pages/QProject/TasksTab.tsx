@@ -1,4 +1,5 @@
 // 프로젝트 업무 탭 — 리스트 / 타임라인 / 캘린더 3뷰 + 추가
+import PersonName from '../../components/Common/PersonName';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import styled from 'styled-components';
 import { useLocation, useNavigate } from 'react-router-dom';
@@ -358,7 +359,7 @@ const TimelineView: React.FC<{ tasks: TaskRow[]; onOpen: (id: number) => void; t
               <TLTitle>{task.title}</TLTitle>
               <TLMeta>
                 <StatusPillSm $bg={sc.bg} $fg={sc.fg}>{statusLabel}</StatusPillSm>
-                {task.assignee?.name && <TLAssignee>{task.assignee.name}</TLAssignee>}
+                {task.assignee?.name && <TLAssignee><PersonName userId={task.assignee_id} bizId={task.business_id} name={task.assignee.name} /></TLAssignee>}
                 <TLProgress>{prog}%</TLProgress>
               </TLMeta>
             </TLLabelCol>

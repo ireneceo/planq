@@ -7,6 +7,7 @@
 // 겹칠 수 있다 — 같은 업무를 다른 관점으로 본다. 건수 있는 그룹만 펼친다.
 //
 // 데이터: GET /api/tasks/context (한 번에 3버킷). 실시간은 socket task:new/updated/deleted.
+import PersonName from '../Common/PersonName';
 import { useCallback, useEffect, useState } from 'react';
 import { listRowTitleCss } from '../../theme/tokens';
 import styled from 'styled-components';
@@ -148,7 +149,7 @@ export default function ContextTaskList({
                       <RowMain>
                         <RowTitle>{task.title}</RowTitle>
                         <RowMeta>
-                          {task.assignee?.name && <Who>{task.assignee.name}</Who>}
+                          {task.assignee?.name && <Who><PersonName userId={task.assignee.id ?? task.assignee_id} name={task.assignee.name} /></Who>}
                           {task.project_name && <Proj>{task.project_name}</Proj>}
                           {due && <Due $overdue={due.overdue}>{due.text}</Due>}
                         </RowMeta>

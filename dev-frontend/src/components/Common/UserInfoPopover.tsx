@@ -65,10 +65,12 @@ interface UserInfo {
   // D1 후속 — 소속(부서/팀)
   department?: OrgUnit | null;
   team?: OrgUnit | null;
+  /** 못 찾았고, 고객 목록을 볼 권한이 없어서일 수 있다 */
+  denied?: boolean;
 }
 
 // 워크스페이스별 캐시 — 첫 열림 시 1회 fetch, 이후 popover 재오픈 빠름
-const memberCache = new Map<number, { ts: number; members: MemberRow[]; clients: ClientRow[] }>();
+const memberCache = new Map<number, { ts: number; members: MemberRow[]; clients: ClientRow[]; clientsDenied?: boolean }>();
 // 프로필이 바뀌면 캐시를 버린다 — 다음에 열 때 새로 읽는다(2026-10-22 사람 카드 동기화)
 let cacheWired = false;
 function wireCacheInvalidation() {
@@ -79,15 +81,17 @@ function wireCacheInvalidation() {
 }
 const CACHE_TTL = 60 * 1000;
 
-async function fetchAndResolve(businessId: number, userId: number): Promise<UserInfo | null> {
+async function fetchAndResolve(businessId: number, userId: number, clientId?: number | null): Promise<UserInfo | null> {
   wireCacheInvalidation();
   const cached = memberCache.get(businessId);
   const fresh = cached && Date.now() - cached.ts < CACHE_TTL;
   let members: MemberRow[] = [];
   let clients: ClientRow[] = [];
+  let clientsDenied = false;
   if (fresh && cached) {
     members = cached.members;
     clients = cached.clients;
+    clientsDenied = !!cached.clientsDenied;
   } else {
     try {
       const [mRes, cRes] = await Promise.all([
@@ -98,10 +102,11 @@ async function fetchAndResolve(businessId: number, userId: number): Promise<User
       const cJson = await cRes.json().catch(() => null);
       if (mJson?.success) members = mJson.data || [];
       if (cJson?.success) clients = cJson.data || [];
-      memberCache.set(businessId, { ts: Date.now(), members, clients });
+      else clientsDenied = cRes.status === 403;   // Q sale 읽기 권한이 없는 멤버 — 고객 정보는 못 본다
+      memberCache.set(businessId, { ts: Date.now(), members, clients, clientsDenied });
     } catch { return null; }
   }
-  const member = members.find((m) => m.user_id === userId);
+  const member = userId ? members.find((m) => m.user_id === userId) : undefined;
   if (member) {
     return {
       scope: 'member',
@@ -116,7 +121,9 @@ async function fetchAndResolve(businessId: number, userId: number): Promise<User
       team: member.team || null,
     };
   }
-  const client = clients.find((c) => c.user_id === userId);
+  // 고객은 계정(user_id)으로도, 고객 번호(clientId — 초대 전·직접 관리 고객은 계정이 없다)로도 찾는다 (2026-12-06)
+  const client = (clientId ? clients.find((c) => c.id === clientId) : undefined)
+    || (userId ? clients.find((c) => c.user_id === userId) : undefined);
   if (client) {
     return {
       scope: 'client',
@@ -129,7 +136,7 @@ async function fetchAndResolve(businessId: number, userId: number): Promise<User
       phone: client.phone || null,
     };
   }
-  return { scope: 'unknown', name: '' };
+  return { scope: 'unknown', name: '', denied: clientsDenied };
 }
 
 interface Props {
@@ -140,9 +147,13 @@ interface Props {
   onClose: () => void;
   /** 멤버의 «워크스페이스 기본 명함» 열기 — 있으면 [명함 보기] 를 그린다(드로어는 부르는 쪽이 들고 있다 — 팝오버는 닫히며 사라진다) */
   onOpenCard?: (userId: number) => void;
+  /** 계정이 없는 고객(초대 전·직접 관리)은 고객 번호로 찾는다 — userId 는 0 */
+  clientId?: number | null;
+  /** 못 찾았을 때 «(외부 사용자)» 대신 보일 이름(누른 자리에 보이던 이름) */
+  fallbackName?: string | null;
 }
 
-const UserInfoPopover: React.FC<Props> = ({ open, userId, businessId, anchorEl, onClose, onOpenCard }) => {
+const UserInfoPopover: React.FC<Props> = ({ open, userId, businessId, anchorEl, onClose, onOpenCard, clientId, fallbackName }) => {
   const { t, i18n } = useTranslation('qtalk');
   // D1 후속 — 부서/팀 이름 현지화 (en 이면 name_en, 없으면 name fallback)
   const orgName = (u?: OrgUnit | null) => u ? ((i18n.language?.startsWith('en') && u.name_en) ? u.name_en : u.name) : '';
@@ -176,13 +187,13 @@ const UserInfoPopover: React.FC<Props> = ({ open, userId, businessId, anchorEl, 
     let cancelled = false;
     setLoading(true);
     setInfo(null);
-    fetchAndResolve(businessId, userId).then((r) => {
+    fetchAndResolve(businessId, userId, clientId).then((r) => {
       if (cancelled) return;
       setInfo(r);
       setLoading(false);
     });
     return () => { cancelled = true; };
-  }, [open, userId, businessId]);
+  }, [open, userId, businessId, clientId]);
 
   const handleOutside = useCallback((e: MouseEvent) => {
     if (!popoverRef.current) return;
@@ -220,6 +231,7 @@ const UserInfoPopover: React.FC<Props> = ({ open, userId, businessId, anchorEl, 
         ) : info ? (
           (() => {
           const displayName = info.name
+            || fallbackName
             || (info.scope === 'unknown'
               ? t('userInfo.externalUser', '(외부 사용자)')
               : t('userInfo.noName', '(이름 없음)'));
@@ -273,7 +285,9 @@ const UserInfoPopover: React.FC<Props> = ({ open, userId, businessId, anchorEl, 
               )}
               {!info.email && !info.job_title && !info.organization && !info.company_name && !info.phone
                 && !info.department && !info.team && (
-                <NoInfo>{t('userInfo.noInfo', '추가 정보가 없습니다')}</NoInfo>
+                <NoInfo>{info.scope === 'unknown' && info.denied
+                  ? t('userInfo.noAccess', '이 사람의 정보를 볼 권한이 없어요')
+                  : t('userInfo.noInfo', '추가 정보가 없습니다')}</NoInfo>
               )}
             </FieldList>
             {/* ★ 프로필로 가는 문 (Irene: "채팅에서 고객이나 멤버 아이콘 누르면 프로필로 가야지

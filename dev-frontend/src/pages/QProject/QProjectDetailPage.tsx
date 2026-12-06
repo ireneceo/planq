@@ -1,4 +1,5 @@
 // /projects/p/:id — 프로젝트 허브 (대시보드/업무/문서/고객/프로세스 파트 5탭)
+import PersonName from '../../components/Common/PersonName';
 import { canManageProjectMembers } from '../../utils/projectMemberPerm';
 import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import HistoryNote, { type HistoryNoteFields } from '../../components/Common/HistoryNote';
@@ -310,8 +311,8 @@ const QProjectDetailPage: React.FC = () => {
   // 프로젝트 > 고객 [+ 고객 추가] — Q sale 과 같은 «초대 / 직접 관리» 폼(ClientAddDrawer, Fable 판정 3)
   const [clientAddOpen, setClientAddOpen] = useState(false);
   const [panelClientId, setPanelClientId] = useState<number | null>(null);
-  const [issues, setIssues] = useState<{ id: number; body: string; author?: { name: string }; created_at: string }[]>([]);
-  const [notes, setNotes] = useState<{ id: number; body: string; visibility: string; author?: { name: string }; created_at: string }[]>([]);
+  const [issues, setIssues] = useState<{ id: number; body: string; author?: { id?: number; name: string }; created_at: string }[]>([]);
+  const [notes, setNotes] = useState<{ id: number; body: string; visibility: string; author?: { id?: number; name: string }; created_at: string }[]>([]);
   const [newIssue, setNewIssue] = useState('');
   const [newNote, setNewNote] = useState('');
   const [newNoteVis, setNewNoteVis] = useState<'personal' | 'internal'>('internal');
@@ -1183,7 +1184,7 @@ const QProjectDetailPage: React.FC = () => {
                             title={t('clients.openProfile', '고객 프로필 열기') as string}>
                             {c.contact_name}
                           </ClientNameBtn>
-                        ) : <strong>{c.contact_name}</strong>}
+                        ) : <strong><PersonName userId={c.contact_user_id} bizId={project?.business_id} name={c.contact_name} /></strong>}
                         <PersonBasics person={person} inline />
                       </ClientMain>
                       {!joined && !managedOnly && c.invited_at && (
@@ -1326,7 +1327,7 @@ const QProjectDetailPage: React.FC = () => {
                 {issues.map(i => (
                   <IssueRow key={i.id}>
                     <IssueBody>{i.body}</IssueBody>
-                    <IssueMeta>{i.author?.name || t('info.noValue', '—')} · {i.created_at?.slice(5, 10).replace('-', '/')}</IssueMeta>
+                    <IssueMeta>{i.author?.name ? <PersonName userId={i.author.id} bizId={project?.business_id} name={i.author.name} /> : t('info.noValue', '—')} · {i.created_at?.slice(5, 10).replace('-', '/')}</IssueMeta>
                   </IssueRow>
                 ))}
               </IssueList>
@@ -1351,7 +1352,7 @@ const QProjectDetailPage: React.FC = () => {
                       {n.visibility === 'internal' && <VisTag $internal>{t('notes.visInternal', '내부')}</VisTag>}
                       {n.body}
                     </IssueBody>
-                    <IssueMeta>{n.author?.name || t('info.noValue', '—')} · {n.created_at?.slice(5, 10).replace('-', '/')}</IssueMeta>
+                    <IssueMeta>{n.author?.name ? <PersonName userId={n.author.id} bizId={project?.business_id} name={n.author.name} /> : t('info.noValue', '—')} · {n.created_at?.slice(5, 10).replace('-', '/')}</IssueMeta>
                   </IssueRow>
                 ))}
               </IssueList>

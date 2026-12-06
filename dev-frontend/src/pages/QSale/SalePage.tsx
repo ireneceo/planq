@@ -1,6 +1,7 @@
 // pages/QSale/SalePage.tsx — Q sale 목록 (docs/Q_SALE_DESIGN.md §5.2)
 //   관리 리스트 패턴(PageShell) — 고객 관리 목록과 같은 규격.
 //   ★ 접근 종류·한도 포함 여부는 서버가 준 값만 쓴다(화면이 user_id 로 판정하지 않는다).
+import PersonName from '../../components/Common/PersonName';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { canManageClients } from '../../components/Clients/clientPermissions';
 import { BetaNotice } from '../../components/Common/BetaChip';   // #449
@@ -575,7 +576,7 @@ export default function SalePage({ embedded = false }: { embedded?: boolean } = 
                     <Td><Dim>{c.email || '—'}</Dim></Td>
                     <Td><AccessBadge $kind={c.access_kind} title={t(`access.${c.access_kind}_hint`) as string}>{t(`access.${c.access_kind}`) as string}</AccessBadge></Td>
                     <Td><StageBadge $stage={c.sales_stage} title={t(`stage.${c.sales_stage}_hint`) as string}>{t(`stage.${c.sales_stage}`) as string}</StageBadge></Td>
-                    <Td><Dim>{c.assigned_member?.name || '—'}</Dim></Td>
+                    <Td><Dim>{c.assigned_member?.name ? <PersonName userId={c.assigned_member.id} name={c.assigned_member.name} testId="sale-assignee-name" /> : '—'}</Dim></Td>
                     <Td>
                       {c.last_touch_at
                         ? <Dim title={formatDateTime(c.last_touch_at)}>{formatTimeAgo(c.last_touch_at)}</Dim>

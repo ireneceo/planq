@@ -1,5 +1,6 @@
 // 고객 변경 이력(감사 기록) — 누가 언제 초대·보관·수정했는가. 접힘이 기본(열 때 한 번 읽는다).
 //   2026-10-16 설정 > 고객 드로어에서 빼서 Q sale 패널·상세 페이지가 같이 쓴다. 통합 히스토리(대화·메일·업무)와는 다른 축이다.
+import PersonName from '../Common/PersonName';
 import { useEffect, useState } from 'react';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
@@ -85,7 +86,7 @@ export default function ClientAuditHistory({ businessId, clientId }: { businessI
                     const d = detailOf(h);
                     return (
                       <Item key={h.id}>
-                        <Head><strong>{h.User?.name || '—'}</strong><Ev>{labelFor(h.action, t)}</Ev></Head>
+                        <Head><strong>{h.User?.name ? <PersonName userId={h.User.id} name={h.User.name} /> : '—'}</strong><Ev>{labelFor(h.action, t)}</Ev></Head>
                         {d && <Note>{d}</Note>}
                         <When>{formatDate(h.created_at)}</When>
                       </Item>

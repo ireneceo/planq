@@ -1,5 +1,6 @@
 // 문서(포스팅) 공용 페이지 — 워크스페이스·프로젝트 공용
 // 레이아웃 패턴: Q Note 와 동일 (Sidebar + Content 2컬럼 + PanelHeader)
+import PersonName, { withPersonName } from '../Common/PersonName';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 // 연결 입력 문구는 한 곳에서 온다 (화면마다 적으면 갈라진다)
 import { CONNECT_PROMPT } from '../../components/Common/connectPrompts';
@@ -2021,7 +2022,7 @@ const PostsPage: React.FC<Props> = ({ scope, pinnedPostId, onEditingChange }) =>
                       )}
                       <AtCardMeta>
                         <span>{listDate(r)}</span>
-                        {r.author?.name && <CardAuthor>{r.author.name}</CardAuthor>}
+                        {r.author?.name && <CardAuthor><PersonName userId={r.author.id} name={r.author.name} /></CardAuthor>}
                         {r.category && <CategoryMini>#{r.category}</CategoryMini>}
                         {r.linked && <LinkedMini project={r.project} />}
                         <RowVisChip $level={(r.vlevel as string) || ''}>{visLabel(r.vlevel)}</RowVisChip>
@@ -2290,7 +2291,7 @@ const PostsPage: React.FC<Props> = ({ scope, pinnedPostId, onEditingChange }) =>
                   ? <RowPreview data-testid="docs-row-snippet"><HighlightText text={r.match.snippet} query={query} /></RowPreview>
                   : r.content_preview && <RowPreview><HighlightText text={r.content_preview} query={query} /></RowPreview>}
                 <RowMeta>
-                  <span>{displayName(r.author, i18n.language) || '—'}</span>
+                  <span>{r.author ? <PersonName userId={r.author.id} name={displayName(r.author, i18n.language) || '—'} /> : '—'}</span>
                   <span>·</span>
                   <span>{listDate(r)}</span>
                   {r.category && <CategoryMini>#<HighlightText text={r.category} query={query} /></CategoryMini>}
@@ -2770,12 +2771,12 @@ const PostsPage: React.FC<Props> = ({ scope, pinnedPostId, onEditingChange }) =>
                 아이콘 전용이라 hover 해야 알 수 있었던 것들이라, 글자 라벨이 붙어 오히려 읽힌다. */}
             <ViewMeta $phoneOneLine data-testid="docs-view-meta">
               <MetaLeft>
-              <span>{displayName(detail.author, i18n.language) || '—'}</span>
+              <span>{detail.author ? <PersonName userId={detail.author.id} bizId={detail.business_id} name={displayName(detail.author, i18n.language) || '—'} testId="docs-author-name" /> : '—'}</span>
               <span>·</span>
               <span>{formatDate(detail.created_at)}</span>
               {/* 폰 한 줄 밴드 — 누르지 않는 정보 둘(수정한 사람·상대 시각)만 뺀다(Fable 설계) */}
               {!isPhone && detail.editor && detail.editor.id !== detail.author?.id && (
-                <><span>·</span><span>{t('editedBy', '수정: {{name}}', { name: detail.editor.name })}</span></>
+                <><span>·</span><span>{withPersonName(t('editedBy', '수정: {{name}}', { name: '\u0000' }) as string, <PersonName userId={detail.editor.id} bizId={detail.business_id} name={detail.editor.name} />)}</span></>
               )}
               {!isPhone && detail.updated_at && detail.updated_at !== detail.created_at && (
                 <><span>·</span><span title={formatDate(detail.updated_at)}>{formatTimeAgo(detail.updated_at)}</span></>

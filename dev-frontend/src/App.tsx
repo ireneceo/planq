@@ -36,6 +36,7 @@ const AccountSyncGuard = lazyRetry(() => import('./components/Common/AccountSync
 const SignupSourceReporter = lazyRetry(() => import('./components/Common/SignupSourceReporter'));
 const MarketingTags = lazyRetry(() => import('./components/Landing/MarketingTags'));
 const LeaveDecisionGuard = lazyRetry(() => import('./components/Common/LeaveDecisionGuard'));
+const PersonCardHost = lazyRetry(() => import('./components/Common/PersonName').then((m) => ({ default: m.PersonCardHost })));
 const RecordingLeaveGuard = lazyRetry(() => import('./components/Common/RecordingLeaveGuard'));
 const KeyboardDismissButton = lazyRetry(() => import('./components/Common/KeyboardDismissButton'));
 const DownloadTray = lazyRetry(() => import('./components/Common/DownloadTray'));
@@ -1020,6 +1021,8 @@ function App() {
       <Suspense fallback={null}><AppContextMenu /></Suspense>
       {/* 다운로드 진행 트레이 — 어느 화면에서 눌렀든 같은 카드·같은 숫자(services/downloadManager). 같은 이유로 **루트 한 곳** */}
       <Suspense fallback={null}><DownloadTray /></Suspense>
+      {/* 사람 이름 → 사람 카드(components/Common/PersonName) — 어느 화면의 이름이든 카드는 여기 하나. 같은 이유로 **루트 한 곳** (2026-12-06) */}
+      <Suspense fallback={null}><PersonCardHost /></Suspense>
       {/* 키보드 내리기 단추 — 앱(아이폰·아이패드·안드로이드)에서 화면 키보드가 떠 있을 때만. 같은 이유로 **루트 한 곳** (2026-11-02) */}
       {isNativeApp() && <Suspense fallback={null}><KeyboardDismissButton /></Suspense>}
       {/* 공유 미리보기(업무·파일·Q info·일정·청구서 카드) — 폰·앱에서 앱 안 창으로(utils/openPreviewWindow). 같은 이유로 **루트 한 곳** (2026-11-04) */}

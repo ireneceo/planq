@@ -4,6 +4,8 @@
 // - 빈 상태: "아직 서명 요청 없음" + 서명 받기 CTA
 // - 양사 모두 signed → 후속 액션 카드 (계약/SOW → 분할 청구, 견적 → 청구서)
 // - 거절 1명 → 거절 알림 카드
+import PersonName from '../Common/PersonName';
+import { PartyChip, SlotChip, SignNowBtn } from './signatureProgressChips';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import EmailLink from '../People/EmailLink';
 import styled from 'styled-components';
@@ -363,7 +365,7 @@ const SignatureProgressSection: React.FC<Props> = ({ postId, inferredKind, reloa
                   <Avatar $signed={sr.status === 'signed'}>{(sr.signer_name || sr.signer_email)[0]?.toUpperCase()}</Avatar>
                   <SignerInfo>
                     <SignerName>
-                      {sr.signer_name || sr.signer_email}
+                      {sr.signer_user_id ? <PersonName userId={sr.signer_user_id} name={sr.signer_name || sr.signer_email} /> : (sr.signer_name || sr.signer_email)}
                       {sr.party === 'us' && (
                         <PartyChip $us>{t('signProgress.partyUs', { defaultValue: '보내는 쪽' }) as string}</PartyChip>
                       )}
@@ -780,20 +782,4 @@ const MenuItem = styled.button<{ $danger?: boolean }>`
   transition: background 0.15s;
   &:hover:not(:disabled) { background: ${p => p.$danger ? '#FEF2F2' : '#F1F5F9'}; }
   &:disabled { opacity: 0.5; cursor: not-allowed; }
-`;
-
-// 서명란 — 칸 번호 · 구분 (2026-09-22)
-const PartyChip = styled.span<{ $us?: boolean }>`
-  margin-left:6px;padding:1px 6px;border-radius:999px;font-size:0.625rem;font-weight:700;
-  background:${p => (p.$us ? '#F0FDFA' : '#F1F5F9')};color:${p => (p.$us ? '#0F766E' : '#475569')};
-`;
-const SlotChip = styled.span`
-  margin-left:4px;display:inline-flex;align-items:center;justify-content:center;
-  min-width:16px;padding:1px 4px;border-radius:5px;background:#F1F5F9;color:#64748B;
-  font-size:0.5625rem;font-weight:700;line-height:1.2;
-`;
-const SignNowBtn = styled.button`
-  border:1px solid #14B8A6;background:#14B8A6;color:#fff;border-radius:8px;
-  padding:5px 10px;font-size:0.75rem;font-weight:700;cursor:pointer;white-space:nowrap;
-  &:hover { background:#0F9488;border-color:#0F9488; }
 `;

@@ -617,6 +617,7 @@
     "noName": "(No name)",
     "openCard": "View card",
     "directMessage": "Direct message",
+    "noAccess": "You don't have access to this person's details",
     "dmFailed": "Couldn't open the direct chat"
   },
   "popout": {

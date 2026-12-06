@@ -3,6 +3,7 @@
 // R1-C3: workstreams prop 이 오면 워크스트림(업무 그룹) 단위로 묶어 표시.
 //   그룹 헤더(색·인라인 이름·카운트·진행바·▲▼·삭제) + "(그룹 없음)" + 인라인 추가 그룹
 //   + 행별 그룹 드롭다운 + 드래그 핸들. 캔버스↔업무리스트 단일 진실 원천(project_workstreams) 양방향 동기화.
+import ProjectTaskRelationChip from './ProjectTaskRelationChip';
 import React, { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useTableColumns } from '../../hooks/useTableColumns';
@@ -53,7 +54,6 @@ import {
   InlineAddRow,
   InlineInput,
   InlineSpacer,
-  NameChip,
   SliderFill,
   SliderPct,
   SliderRange,
@@ -445,16 +445,7 @@ const ProjectTaskList: React.FC<Props> = ({
               {/* #353 ⑤ 중요도 — Q Task 목록과 같은 칩. 폰은 둘째 줄(PhoneLine2)에 상태·마감·사람·지연을 모은다 — 상태·기간 칸이 폰에서 숨는다. */}
               <PhoneBreak aria-hidden="true" /><PhoneLine2><PhoneStatus $bg={sc.bg} $fg={sc.fg}>{statusLabel}</PhoneStatus>{!isDelayed && task.due_date && <PhoneMeta>{t('popout.due', '마감 {{date}}', { date: fmtDueShort(task.due_date) })}</PhoneMeta>}
               <ImportanceChip level={task.priority_level} />
-              {(() => {
-                if (task.assignee_id === myId && (task.source === 'internal_request' || task.source === 'qtalk_extract') && task.requester?.name)
-                  return <NameChip $type="from">{task.requester.name}</NameChip>;
-                if (assigneeColShown) return null; // 담당자 칸과 같은 말 — 업무 이름 자리만 먹는다(12-05)
-                if ((task.request_by_user_id === myId || task.created_by === myId) && task.assignee?.name && task.assignee_id !== myId)
-                  return <NameChip $type="to">{task.assignee.name}</NameChip>;
-                if (task.assignee?.name && task.assignee_id !== myId)
-                  return <NameChip $type="observer">{task.assignee.name}</NameChip>;
-                return null;
-              })()}
+              <ProjectTaskRelationChip task={task} myId={myId} businessId={businessId} assigneeColShown={assigneeColShown} />
               {isDelayed && !datesColShown && <DelayBadge>{t('status.delayed', '지연')}</DelayBadge>}</PhoneLine2>
               <Spacer />
               {(grouped || !!workstreams?.length) && (

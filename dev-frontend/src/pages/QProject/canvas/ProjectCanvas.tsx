@@ -1,5 +1,6 @@
 // 프로젝트 캔버스 (D3 #65) — 전략(Why)→실행(How)→산출물·추적을 한 화면에.
 // 컨설팅 논리(SCQA·피라미드·MECE) 구조. /api/projects/:id/canvas 단일 집계 + 실시간(§16).
+import PersonName from '../../../components/Common/PersonName';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import styled, { keyframes } from 'styled-components';
 import { useTranslation } from 'react-i18next';
@@ -270,7 +271,7 @@ export default function ProjectCanvas({ projectId, businessId, readOnly = false 
                 <People>
                   {data.stakeholders.members.map((m) => (
                     <Person key={`m-${m.user_id}`}>
-                      <PName>{m.name}</PName>
+                      <PName><PersonName userId={m.user_id} name={m.name} /></PName>
                       {m.dept && <DeptBadge>{m.dept}{m.team ? ` · ${m.team}` : ''}</DeptBadge>}
                     </Person>
                   ))}
@@ -278,7 +279,7 @@ export default function ProjectCanvas({ projectId, businessId, readOnly = false 
                 {data.stakeholders.clients.length > 0 && <GroupLabel>{t('canvas.stakeholders.clients')}</GroupLabel>}
                 <People>
                   {data.stakeholders.clients.map((c) => (
-                    <Person key={`c-${c.id}`}><PName>{c.name}</PName><PartnerKindBadge kind={c.kind} size="xs" /></Person>
+                    <Person key={`c-${c.id}`}><PName><PersonName clientId={c.id} name={c.name} /></PName><PartnerKindBadge kind={c.kind} size="xs" /></Person>
                   ))}
                 </People>
               </>

@@ -17,6 +17,7 @@
 //
 // ★ 정본은 `GET /api/sale/:biz/clients/:id` 하나다. 화면마다 따로 모으면 반드시 갈라진다.
 //   목록용 직렬화는 이메일을 하나로 접지만(초대→계정→청구), 상세는 **종류별로 펴서** 내려온다.
+import PersonName from '../Common/PersonName';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
@@ -568,7 +569,8 @@ const ClientPanel: React.FC<Props> = ({
               <Section>
                 {/* 누가 언제 등록했는가 — 값은 줄곧 원장에 있었고 **화면에 없었을 뿐**이다(Irene 2026-09-12).
                     ★ "등록" 이라는 제목은 뺐다 — 칸 라벨이 이미 "등록자"·"등록 시각" 이라 같은 말이 두 번이다. */}
-                <Row label={t('panel.registeredBy') as string} value={data.registered_by?.name || null} />
+                <Row label={t('panel.registeredBy') as string} value={data.registered_by?.name || null}
+                  node={data.registered_by ? <PersonName userId={data.registered_by.id} name={data.registered_by.name} /> : null} />
                 <Row label={t('panel.registeredAt') as string}
                   value={data.registered_at ? formatDateTime(data.registered_at) : null} />
               </Section>
@@ -704,8 +706,8 @@ const ClientPanel: React.FC<Props> = ({
   );
 };
 
-const Row: React.FC<{ label: string; value?: string | null; email?: boolean }> = ({ label, value, email }) => (value
-  ? <FieldRow><FieldLabel>{label}</FieldLabel><FieldValue>{email ? <EmailLink email={value} /> : value}</FieldValue></FieldRow> : null);
+const Row: React.FC<{ label: string; value?: string | null; email?: boolean; node?: React.ReactNode }> = ({ label, value, email, node }) => (value
+  ? <FieldRow><FieldLabel>{label}</FieldLabel><FieldValue>{node ?? (email ? <EmailLink email={value} /> : value)}</FieldValue></FieldRow> : null);
 
 export default ClientPanel;
 

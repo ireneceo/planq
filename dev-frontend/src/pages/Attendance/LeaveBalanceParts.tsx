@@ -3,6 +3,7 @@
 //   숫자는 전부 서버 getBalance 한 벌(by_type) — 화면이 따로 세지 않는다(승인 판정과 같은 공식).
 //   · ByTypeList — 내 휴가 카드 안: 종류마다 «남음 / 부여 · 사용 · 신청 중»
 //   · LeaveBalancesSection — 설정 › 근태 관리: 멤버 × 종류 표 + 줄을 누르면 그 사람의 부여 이력(고치기·지우기)
+import PersonName from '../../components/Common/PersonName';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import styled from 'styled-components';
@@ -93,7 +94,7 @@ export const LeaveBalancesSection: React.FC<{
                 <React.Fragment key={m.user_id}>
                   <ClickRow data-testid={`leave-balance-row-${m.user_id}`} $open={open === m.user_id}
                     onClick={() => setOpen((o) => (o === m.user_id ? null : m.user_id))}>
-                    <Td><strong>{nameOf(m.user_id)}</strong></Td>
+                    <Td><strong><PersonName userId={m.user_id} bizId={bizId} name={nameOf(m.user_id)} /></strong></Td>
                     {cols.map((c) => {
                       const b = m.by_type.find((x) => x.id === c.id);
                       if (!b) return <Td key={c.id}><Muted>—</Muted></Td>;

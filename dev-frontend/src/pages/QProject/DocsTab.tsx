@@ -1,5 +1,6 @@
 // 프로젝트 문서 허브 — 직접 업로드 + Q Talk / Q Task / Q Note 자동 집계 (실 API: services/files.ts)
 // 기능: 좌측 폴더 트리 · 대량 선택/삭제/이동 · 그리드/리스트 · 드로어 미리보기
+import PersonName from '../../components/Common/PersonName';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
@@ -1615,7 +1616,7 @@ const DocsTab: React.FC<Props> = (props) => {
                       {f.visibility && <VisibilityBadge level={f.visibility as 'L1' | 'L2' | 'L3' | 'L4'} compact />}
                       {f.security_level && f.security_level !== 'general' && <SecurityLevelBadge level={f.security_level} />}
                       <MetaFixed>{formatBytes(f.file_size)}</MetaFixed>
-                      {f.uploader_name && <><MetaSep>·</MetaSep><MetaFlex title={f.uploader_name}>{f.uploader_name}</MetaFlex></>}
+                      {f.uploader_name && <><MetaSep>·</MetaSep><MetaFlex title={f.uploader_name}><PersonName userId={f.uploader_id} name={f.uploader_name} /></MetaFlex></>}
                       <MetaSep>·</MetaSep>
                       <MetaFixed>{formatDate(f.uploaded_at)}</MetaFixed>
                       {/* ★ 그리드가 **기본 뷰**다 — 폰도 여기로 시작한다. 여기에 [폴더로 이동] 이 없으면
@@ -1702,7 +1703,7 @@ const DocsTab: React.FC<Props> = (props) => {
                       {f.folder_id && <FolderChip data-folder-chip title={currentFolderName(f)}>{currentFolderName(f)}</FolderChip>}
                     </RowSrc>
                     <RowSize>{formatBytes(f.file_size)}</RowSize>
-                    <RowUp>{f.uploader_name}</RowUp>
+                    <RowUp>{f.uploader_name ? <PersonName userId={f.uploader_id} name={f.uploader_name} /> : null}</RowUp>
                     <RowDate>{formatDate(f.uploaded_at)}</RowDate>
                     <RowAct>
                       {/* 목록에서 바로 받기 — 전에는 미리보기를 열어야만 받을 수 있었다.
@@ -1770,7 +1771,7 @@ const DocsTab: React.FC<Props> = (props) => {
                   <PvTitle data-testid="file-preview-title">{preview.file_name}</PvTitle>
                   <PvSubRow data-testid="file-preview-meta">
                     <SourcePill $src={preview.source}>{sourceShortLabel(preview.source, tr)}</SourcePill>
-                    <PvSub>{formatBytes(preview.file_size)} · {preview.uploader_name}</PvSub>
+                    <PvSub>{formatBytes(preview.file_size)} · <PersonName userId={preview.uploader_id} name={preview.uploader_name} /></PvSub>
                     {/* ★ 2026-09-20 (Irene: *"제목은 첫줄에 다 나오고 버튼들은 직접 업로드 172b
                         업로드한 사람 이름 나오는 줄에 같은 줄로 나와야 하는 거 아니야? 우측 정렬해서?
                         제목이 다 잘리고 불필요하게 두 줄이 되는데."*) —
@@ -1891,7 +1892,7 @@ const DocsTab: React.FC<Props> = (props) => {
                 />
               )}
               <MetaList>
-                <MetaItem><MetaKey>{t('docs.col.uploader', '업로더')}</MetaKey><MetaVal>{preview.uploader_name}</MetaVal></MetaItem>
+                <MetaItem><MetaKey>{t('docs.col.uploader', '업로더')}</MetaKey><MetaVal><PersonName userId={preview.uploader_id} name={preview.uploader_name} /></MetaVal></MetaItem>
                 <MetaItem><MetaKey>{t('docs.col.date', '업로드')}</MetaKey><MetaVal>{formatDate(preview.uploaded_at)}</MetaVal></MetaItem>
                 <MetaItem><MetaKey>{t('docs.col.size', '크기')}</MetaKey><MetaVal>{formatBytes(preview.file_size)}</MetaVal></MetaItem>
                 <MetaItem><MetaKey>{t('docs.col.mime', '형식')}</MetaKey><MetaVal>{preview.mime_type || '—'}</MetaVal></MetaItem>

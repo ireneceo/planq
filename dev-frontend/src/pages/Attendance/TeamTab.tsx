@@ -1,4 +1,5 @@
 // 근태 — 팀 관리 탭 (#208). AttendancePage 에서 분리(컴포넌트 800줄 가드).
+import PersonName from '../../components/Common/PersonName';
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import styled from 'styled-components';
@@ -110,7 +111,7 @@ export const TeamTab: React.FC<{
           {presence.map((p) => (
             <PresenceChip key={p.user_id} data-testid={`attn-presence-${p.user_id}`} data-tracked={p.tracked === false ? '0' : '1'} $state={p.on_leave_today ? 'leave' : p.state}>
               {p.tracked !== false || p.on_leave_today ? <Dot $state={p.on_leave_today ? 'leave' : p.state} /> : null}
-              {nameOf(p.user_id)}
+              <PersonName userId={p.user_id} bizId={bizId} name={nameOf(p.user_id)} />
               <PresenceState>
                 {p.on_leave_today ? t('widget.onLeaveToday') : p.tracked === false ? t('state.untracked') : t(`state.${p.state || 'none'}`)}
               </PresenceState>
@@ -138,7 +139,7 @@ export const TeamTab: React.FC<{
             {pending.map((r) => (
               <HighlightRow key={r.id} data-row-id={r.id} $highlight={r.id === highlightLeaveId}>
                 <RowMain>
-                  <RowTitle>{nameOf(r.user_id)} · {r.start_date}{r.end_date !== r.start_date ? ` ~ ${r.end_date}` : ''}</RowTitle>
+                  <RowTitle><PersonName userId={r.user_id} bizId={bizId} name={nameOf(r.user_id)} /> · {r.start_date}{r.end_date !== r.start_date ? ` ~ ${r.end_date}` : ''}</RowTitle>
                   <RowMeta>{r.type ? `${labelOf(r.type, t)} · ` : ''}{t(`leave.${r.leave_type}`)} · {t(`leave.${unitKey(r.unit)}`)}{r.reason ? ` · ${r.reason}` : ''}</RowMeta>
                 </RowMain>
                 <ActionButton tone="primary" size="sm" onClick={() => onDecide(r.id, 'approve')}>{t('leave.approve')}</ActionButton>
@@ -194,7 +195,7 @@ export const TeamTab: React.FC<{
               <tbody>
                 {teamDays.map((d) => (
                   <tr key={d.id}>
-                    <Td>{nameOf(d.user_id)}</Td>
+                    <Td><PersonName userId={d.user_id} bizId={bizId} name={nameOf(d.user_id)} /></Td>
                     <Td>{hhmm(d.clock_in_at)}</Td>
                     <Td>{d.clock_out_at ? hhmm(d.clock_out_at) : <Muted>{t('my.inProgress')}</Muted>}</Td>
                     <Td>{formatHours(d.break_sec)}</Td>
@@ -215,7 +216,7 @@ export const TeamTab: React.FC<{
                 ))}
                 {teamNoShows.map((x) => (
                   <tr key={`ns-${x.user_id}-${x.work_date}`} data-testid="attn-team-noshow-row">
-                    <Td>{nameOf(x.user_id)}</Td>
+                    <Td><PersonName userId={x.user_id} bizId={bizId} name={nameOf(x.user_id)} /></Td>
                     <Td>–</Td><Td>–</Td><Td>–</Td><Td>–</Td>
                     <Td><PunctBadges punct={x.punct} />{excuseBtn(x.user_id, x.work_date, x.punct)}</Td>
                   </tr>
@@ -251,7 +252,7 @@ export const TeamTab: React.FC<{
               <tbody>
                 {stats.map((r) => (
                   <tr key={r.user_id}>
-                    <Td>{nameOf(r.user_id)}</Td>
+                    <Td><PersonName userId={r.user_id} bizId={bizId} name={nameOf(r.user_id)} /></Td>
                     <Td>{r.work_days}</Td>
                     <Td><strong>{r.work_hours}h</strong></Td>
                     <Td>{r.break_hours}h</Td>

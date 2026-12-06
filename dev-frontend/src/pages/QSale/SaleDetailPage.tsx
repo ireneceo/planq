@@ -6,6 +6,7 @@
 //   대상이 바뀌면 key 로 인스턴스를 가른다
 //   (같은 인스턴스를 다른 고객에 재사용하면 떠난 고객의 마지막 입력이 새 고객으로 저장된다).
 // ★ 다른 워크스페이스 고객 id 는 404 로 온다 — findOtherWorkspaceOf 로 물어 "전환 안내" 를 그린다.
+import PersonName from '../../components/Common/PersonName';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { fromClient, orgLine } from '../../components/People/personBasics';
 import { tabStore } from '../../stores/tabStore';
@@ -268,7 +269,7 @@ export default function SaleDetailPage() {
           {/* ★ 이름만 떠 있어 무엇인지 알 수 없었다(Irene: "고객 프로필에 우측에 irene이 왜 나와?
               이것도 뭐야? 담당이야 뭐야?"). 값 앞에 **무엇인지**를 붙인다. */}
           <MetaDim>
-            {t('list.assignee') as string} · {client.assigned_member?.name || (t('list.assigneeNone') as string)}
+            {t('list.assignee') as string} · {client.assigned_member?.name ? <PersonName userId={client.assigned_member.id} name={client.assigned_member.name} /> : (t('list.assigneeNone') as string)}
           </MetaDim>
           {/* ★ 2026-09-13 (Irene: "고객 전체프로필에서 Q sale로 돌아가는 링크 좀 추가할까? …
               뒤로가기가 우측 상단에 있어서 꽤나 불편하네.")
@@ -377,7 +378,7 @@ export default function SaleDetailPage() {
                           {h.origin === 'auto' && <TagDim>{t('record.auto') as string}</TagDim>}
                         </HistoryText>
                         <HistoryMeta title={formatDateTime(h.at)}>
-                          {h.changed_by?.name || (t('stage.changed_manual') as string)}
+                          {h.changed_by?.name ? <PersonName userId={h.changed_by.id} name={h.changed_by.name} /> : (t('stage.changed_manual') as string)}
                         </HistoryMeta>
                       </HistoryRow>
                     ))}

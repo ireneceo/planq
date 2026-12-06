@@ -1,4 +1,5 @@
 import React, { Fragment, useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import PersonName from '../../components/Common/PersonName';
 import { useTableColumns } from '../../hooks/useTableColumns';
 import { cellStyle } from '../../components/Common/DataTable/columns';
 import { useTablePrefsStore } from '../../hooks/useTablePrefsStore';
@@ -164,7 +165,7 @@ interface TaskRow {
 interface IssueRow { id: number; body: string; author?: { name: string }; projectName?: string; }
 interface NoteRow { id: number; body: string; author?: { name: string }; visibility?: string; projectName?: string; }
 interface CommentAttach { id: number; stored_name?: string; original_name: string; file_size: number; mime_type: string | null; }
-interface CommentRow { id: number; content: string; createdAt: string; author?: { name: string }; Task?: { id: number; title: string }; attachments?: CommentAttach[]; context?: string | null; }
+interface CommentRow { id: number; content: string; createdAt: string; author?: { id?: number; name: string }; Task?: { id: number; title: string }; attachments?: CommentAttach[]; context?: string | null; }
 interface CandidateRow { id: number; title: string; description: string | null; project_name?: string; guessedAssignee?: { id: number; name: string }; guessed_due_date: string | null; }
 
 // 라벨·displayStatus·STATUS_COLOR 는 utils 로 이동 — 관점별 라벨 반영
@@ -2246,12 +2247,12 @@ const QTaskPage:React.FC=()=>{
                     const dueStr=(task.due_date||'').slice(0,10);
                     const lateDays=isDelayed&&dueStr?Math.floor((new Date(todayStr).getTime()-new Date(dueStr).getTime())/86400000):0;
                     const relation=scope==='workspace'
-                      ? (task.assignee?.name?<NameChip $type="observer">{displayName(task.assignee, i18nClient.language)}{collaboratorIdsOf(task).length>0?` +${collaboratorIdsOf(task).length}`:''}</NameChip>:null)
+                      ? (task.assignee?.name?<NameChip $type="observer"><PersonName userId={task.assignee_id} name={displayName(task.assignee, i18nClient.language)} />{collaboratorIdsOf(task).length>0?` +${collaboratorIdsOf(task).length}`:''}</NameChip>:null)
                       : isCollabOnlyFor(task,myId) ? <NameChip $type="observer" data-testid="task-row-collab-chip">{t('collab.chip','함께')}</NameChip>
                       : (task.assignee_id===myId&&(task.source==='internal_request'||task.source==='qtalk_extract')&&task.requester?.name)
-                        ? <NameChip $type="from" title={t('chip.fromRequester','Requester') as string}>{displayName(task.requester, i18nClient.language)}</NameChip>
+                        ? <NameChip $type="from" title={t('chip.fromRequester','Requester') as string}><PersonName userId={(task.requester?.id||task.request_by_user_id)} name={displayName(task.requester, i18nClient.language)} /></NameChip>
                         : ((task.request_by_user_id===myId||task.created_by===myId)&&task.assignee?.name&&task.assignee_id!==myId)
-                          ? <NameChip $type="to" title={t('chip.toAssignee','My requestee') as string}>{displayName(task.assignee, i18nClient.language)}</NameChip>
+                          ? <NameChip $type="to" title={t('chip.toAssignee','My requestee') as string}><PersonName userId={task.assignee_id} name={displayName(task.assignee, i18nClient.language)} /></NameChip>
                           : null;
                     return(
                       <PhoneTaskRow
@@ -2451,11 +2452,11 @@ const QTaskPage:React.FC=()=>{
                           if(isCollabOnlyFor(task,myId)) return <NameChip $type="observer" data-testid="task-row-collab-chip" title={displayName(task.assignee, i18nClient.language) || undefined}>{t('collab.chip','함께')}</NameChip>;
                           // 내가 받은 요청 → 요청자 (로즈)
                           if(task.assignee_id===myId&&(task.source==='internal_request'||task.source==='qtalk_extract')&&task.requester?.name){
-                            return <NameChip $type="from" title={t('chip.fromRequester','Requester') as string}>{displayName(task.requester, i18nClient.language)}</NameChip>;
+                            return <NameChip $type="from" title={t('chip.fromRequester','Requester') as string}><PersonName userId={(task.requester?.id||task.request_by_user_id)} name={displayName(task.requester, i18nClient.language)} /></NameChip>;
                           }
                           // 내가 보낸 요청 → 담당자 (티일)
                           if((task.request_by_user_id===myId||task.created_by===myId)&&task.assignee?.name&&task.assignee_id!==myId){
-                            return <NameChip $type="to" title={t('chip.toAssignee','My requestee') as string}>{displayName(task.assignee, i18nClient.language)}</NameChip>;
+                            return <NameChip $type="to" title={t('chip.toAssignee','My requestee') as string}><PersonName userId={task.assignee_id} name={displayName(task.assignee, i18nClient.language)} /></NameChip>;
                           }
                           return null;
                         })()}
@@ -2908,13 +2909,13 @@ const QTaskPage:React.FC=()=>{
                                 <SecurityLevelBadge level={task.security_level || undefined} />
                                 {(() => {
                                   if(task.assignee_id===myId&&(task.source==='internal_request'||task.source==='qtalk_extract')&&task.requester?.name){
-                                    return <NameChip $type="from">{displayName(task.requester, i18nClient.language)}</NameChip>;
+                                    return <NameChip $type="from"><PersonName userId={(task.requester?.id||task.request_by_user_id)} name={displayName(task.requester, i18nClient.language)} /></NameChip>;
                                   }
                                   if((task.request_by_user_id===myId||task.created_by===myId)&&task.assignee?.name&&task.assignee_id!==myId){
-                                    return <NameChip $type="to">{displayName(task.assignee, i18nClient.language)}</NameChip>;
+                                    return <NameChip $type="to"><PersonName userId={task.assignee_id} name={displayName(task.assignee, i18nClient.language)} /></NameChip>;
                                   }
                                   if(task.assignee?.name&&task.assignee_id!==myId){
-                                    return <NameChip $type="observer">{displayName(task.assignee, i18nClient.language)}</NameChip>;
+                                    return <NameChip $type="observer"><PersonName userId={task.assignee_id} name={displayName(task.assignee, i18nClient.language)} /></NameChip>;
                                   }
                                   return null;
                                 })()}
@@ -3345,7 +3346,7 @@ const QTaskPage:React.FC=()=>{
                       <CandTitle>{x.title}</CandTitle>
                       <IMeta>
                         {x.Project?.name&&<IProjTag>{x.Project.name}</IProjTag>}
-                        {x.requester?.name&&<span>{x.requester.name}</span>}
+                        {x.requester?.name&&<span><PersonName userId={x.requester.id||x.request_by_user_id} name={x.requester.name} /></span>}
                       </IMeta>
                     </CandCard>
                   ))}
@@ -3359,7 +3360,7 @@ const QTaskPage:React.FC=()=>{
                       <CandTitle>{x.title}</CandTitle>
                       <IMeta>
                         {x.Project?.name&&<IProjTag>{x.Project.name}</IProjTag>}
-                        {x.assignee?.name&&<span>{x.assignee.name}</span>}
+                        {x.assignee?.name&&<span><PersonName userId={x.assignee_id} name={x.assignee.name} /></span>}
                       </IMeta>
                     </CandCard>
                   ))}
@@ -3373,7 +3374,7 @@ const QTaskPage:React.FC=()=>{
                       <CandTitle>{x.title}</CandTitle>
                       <IMeta>
                         {x.Project?.name&&<IProjTag>{x.Project.name}</IProjTag>}
-                        {x.assignee?.name&&<span>{x.assignee.name}</span>}
+                        {x.assignee?.name&&<span><PersonName userId={x.assignee_id} name={x.assignee.name} /></span>}
                       </IMeta>
                     </CandCard>
                   ))}
@@ -3392,7 +3393,7 @@ const QTaskPage:React.FC=()=>{
                       <CandTitle>{x.title}</CandTitle>
                       <IMeta>
                         {x.Project?.name&&<IProjTag>{x.Project.name}</IProjTag>}
-                        {x.requester?.name&&<span>{x.requester.name}</span>}
+                        {x.requester?.name&&<span><PersonName userId={x.requester.id||x.request_by_user_id} name={x.requester.name} /></span>}
                       </IMeta>
                     </CandCard>
                   ))}
@@ -3406,7 +3407,7 @@ const QTaskPage:React.FC=()=>{
                       <CandTitle>{x.title}</CandTitle>
                       <IMeta>
                         {x.Project?.name&&<IProjTag>{x.Project.name}</IProjTag>}
-                        {x.assignee?.name&&<span>{x.assignee.name}</span>}
+                        {x.assignee?.name&&<span><PersonName userId={x.assignee_id} name={x.assignee.name} /></span>}
                       </IMeta>
                     </CandCard>
                   ))}
@@ -3420,7 +3421,7 @@ const QTaskPage:React.FC=()=>{
                       <CandTitle>{x.title}</CandTitle>
                       <IMeta>
                         {x.Project?.name&&<IProjTag>{x.Project.name}</IProjTag>}
-                        {x.assignee?.name&&<span>{x.assignee.name}</span>}
+                        {x.assignee?.name&&<span><PersonName userId={x.assignee_id} name={x.assignee.name} /></span>}
                       </IMeta>
                     </CandCard>
                   ))}
@@ -3430,7 +3431,7 @@ const QTaskPage:React.FC=()=>{
                 <RSTitle>{t('right.recentFeedback','Recent feedback')}</RSTitle>
                 {requestedComments.map(c=>(
                   <CommentItem key={c.id} onClick={()=>c.Task&&openDetail(c.Task.id)} style={{cursor:'pointer'}}>
-                    <CommentHead><strong>{c.author?.name}</strong><span>{c.createdAt?.slice(5,16).replace('T',' ')}</span></CommentHead>
+                    <CommentHead><strong><PersonName userId={c.author?.id} name={c.author?.name} /></strong><span>{c.createdAt?.slice(5,16).replace('T',' ')}</span></CommentHead>
                     {c.Task&&<IProjTag>{c.Task.title}</IProjTag>}
                     <CommentBody><CommentContextTag context={c.context} />{c.content}</CommentBody>
                   </CommentItem>

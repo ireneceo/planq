@@ -5,6 +5,7 @@
 //
 // 여러 원장(업무·문서·파일·노트·청구·프로젝트 상태)을 서버가 병합해 내려준다. 병합 스트림이라
 // 페이지 번호가 성립하지 않아 **커서(before) + 더보기** 방식이다.
+import PersonName from '../../components/Common/PersonName';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
@@ -414,7 +415,7 @@ export default function HistoryTab({ projectId }: Props) {
                   )}
                   <Row2>
                     <span>{formatDayTime(e.at, { year: 'always' })}</span>
-                    {e.actor_name && <><Sep>·</Sep><span>{e.actor_name}{e.actor_is_ai ? ' (AI)' : ''}</span></>}
+                    {e.actor_name && <><Sep>·</Sep><span>{e.actor_is_ai ? e.actor_name : <PersonName userId={e.actor_user_id} name={e.actor_name} />}{e.actor_is_ai ? ' (AI)' : ''}</span></>}
                     {!e.actor_name && e.counterpart_name && <><Sep>·</Sep><span>{e.counterpart_name}</span></>}
                     {e.source === 'manual' && e.entity_id && canEditManual(e) && manualEdit?.eventId !== e.id && (
                       <ManualEditBtn type="button" data-testid={`history-manual-edit-open-${e.entity_id}`}

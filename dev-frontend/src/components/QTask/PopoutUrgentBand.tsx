@@ -5,6 +5,7 @@
 //   · 새 요청이 생기면 소리 한 번 + 창이 뒤에 있으면 창 제목이 깜빡인다(팝아웃은 앱 안 토스트를 일부러 끈 창이다 — #84).
 //   · [확인] = 요청 확인(ack) — 확인필요 «요청 확인» 과 같은 문(POST /api/tasks/:id/ack). 확인하면 띠에서 빠진다.
 //   · 제목을 누르면 이 창의 업무 상세가 열린다.
+import PersonName, { withPersonName } from '../Common/PersonName';
 import React, { useEffect, useRef, useState } from 'react';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
@@ -87,7 +88,7 @@ const PopoutUrgentBand: React.FC<Props> = ({ items, onOpen, onAcked }) => {
           <ItemMain type="button" onClick={() => onOpen(it.id)}>
             <ItemTitle>{it.title}</ItemTitle>
             <ItemMeta>
-              {it.requester?.name ? t('popout.urgent.from', { name: it.requester.name, defaultValue: '{{name}} 님 요청' }) : ''}
+              {it.requester?.name ? withPersonName(t('popout.urgent.from', { name: '\u0000', defaultValue: '{{name}} 님 요청' }) as string, <PersonName userId={it.requester.id} name={it.requester.name} />) : ''}
               {it.due_date ? ` · ${t('popout.urgent.due', { date: String(it.due_date).slice(0, 10), defaultValue: '마감 {{date}}' })}` : ''}
             </ItemMeta>
           </ItemMain>
