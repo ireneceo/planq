@@ -25,6 +25,7 @@
 - 남은 것(비차단, Fable 1차): «확인 필요» 알림(자동 승인에서 떨어진 SNS 게시물) · 같은 채널 계정 둘이면 마지막 계정 · 영상 글이 위키 단건 주소로도 열림 · dev nginx CSP 스니펫 미적용(sudo — Irene).
 - ✅ 개발 서버 nginx 유튜브 재생 허용(Irene 12-06 적용) — frame-src youtube-nocookie 4화면 · 3폭 누르면 재생 창(가로 358×201·712×401 / 쇼츠 200×356) · 보안 설정 오류 0. 운영은 배포 때 `sudo …/apply-nginx-security-headers.sh prod`.
 - ### Irene 할 일(따로 카드): Meta 앱·권한 심사(todomxbjch73) · LinkedIn 앱·Community Management API(todomxbjchdi).
+- 12-06 Irene «영상 공방 어디냐 · 메뉴에서 못 찾음» → 원인: 운영(planq.kr) 번들에 admin/videos 0건(미배포) · dev 는 플랫폼 관리자 > 콘텐츠 > «영상 공방»(SNS 발송 아래) 보임. 설명 영상 14 + 쇼츠 1 = 15편 완료(링크 대기) → zip 2개 + upload-list.md 상황판 내려받기 · 유튜브 올리기 카드 todomxc13whk. 남은 쇼츠 14편 렌더 중.
 - 다음 할 일: ① 렌더 끝나면(«링크 대기» 30) 영상 공방에서 mp4·유튜브 글 확인 ② 운영 배포 뒤 운영 [전 기능 영상 계획 넣기] → 작업자 VIDEO_API_BASE 를 운영으로(운영 작업자 토큰) → replay 로 운영 «링크 대기» ③ Irene 유튜브 업로드 → 운영 [링크 여러 개 붙여 넣기] = 발행 ④ SNS 앱 심사 끝나면 연결 → 시험 1건 → 준비됨.
 
 ### ✅ 정기 점검 12/06 00:15 — 개발완료 건너뜀 + 개발시작 (방 9fc373e9 · 2026-12-05 UTC · [Opus] · Fable 안 씀 — 검사기만, 제품 코드 0줄)
