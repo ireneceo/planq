@@ -27,6 +27,8 @@ const {
   Task, File, FileFolder, BusinessStorageUsage,
   Invoice, InvoiceItem, InvoicePayment, PlatformSetting,
   Post, PostCategory,
+  CalendarEvent, CalendarEventAttendee, KbDocument, ClientInteraction, ClientStageHistory,
+  AttendanceDay, AttendanceEvent, Notification, CalendarEventAttachment, PostComment,
 } = require('../models');
 
 // ★ 시간 필드를 넘길 때는 create 의 두 번째 인자에 { silent: true } 를 반드시 같이 준다.
@@ -41,6 +43,8 @@ const DEMO_EMAIL_SUFFIX = '@demo.planq.kr';   // 데모 계정 식별자 (실 �
 const UPLOAD_ROOT = path.join(__dirname, '..', 'uploads');
 
 const CAPTURE_EMAIL = `capture${DEMO_EMAIL_SUFFIX}`;
+// Cue(AI 팀원) 시스템 계정 — 새 워크스페이스가 만드는 것과 같은 주소 모양(services/workspaceCreate.js)
+const cueEmailOf = (bizId) => `cue+${bizId}@system.planq.kr`;
 
 // ─────────────────────────────────────────────
 // 날짜 유틸 (상대 날짜 — 캡처 시점 기준으로 항상 "최근"으로 보인다)
@@ -49,6 +53,13 @@ const now = () => new Date();
 function hoursAgo(n) { const d = new Date(); d.setHours(d.getHours() - n); return d; }
 function daysAgo(n) { const d = new Date(); d.setDate(d.getDate() - n); return d; }
 function dateFromNow(n) { const d = new Date(); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); }
+// 한국 시각 기준 «오늘 + n일» 의 h시 m분 (서버 시간대와 무관하게 화면(Asia/Seoul)에서 그 시각으로 보인다)
+function kstAt(dayOffset, h = 0, m = 0) {
+  const k = new Date(Date.now() + 9 * 3600000);
+  return new Date(Date.UTC(k.getUTCFullYear(), k.getUTCMonth(), k.getUTCDate() + dayOffset, h - 9, m));
+}
+function kstDate(dayOffset) { return kstAt(dayOffset, 12).toISOString().slice(0, 10); }
+function kstWeekday(dayOffset) { return kstAt(dayOffset, 12).getUTCDay(); }
 function mondayThisWeek() {
   const d = new Date();
   const day = d.getDay();
@@ -149,10 +160,11 @@ async function assertDemoAccountsIsolated(demoBusinessId) {
     });
     const memberIds = members.map((m) => m.user_id);
     if (memberIds.length) {
-      const outsiders = await User.findAll({
+      // 예외는 이 워크스페이스의 Cue(AI 팀원) 시스템 계정 하나뿐 — 사람 계정이 아니다(services/workspaceCreate 와 같은 모양).
+      const outsiders = (await User.findAll({
         where: { id: memberIds, email: { [Op.notLike]: `%${DEMO_EMAIL_SUFFIX}` } },
-        attributes: ['id', 'email'],
-      });
+        attributes: ['id', 'email', 'is_ai'],
+      })).filter((u) => !(u.is_ai && u.email === cueEmailOf(demoBusinessId)));
       if (outsiders.length) {
         abort(`데모 워크스페이스에 데모 계정이 아닌 멤버가 있습니다: ${outsiders.map((o) => o.email).join(', ')}`);
       }
@@ -180,7 +192,7 @@ async function upsertUser({ email, name, jobTitle }) {
   };
   let user = await User.findOne({ where: { email } });
   if (user) {
-    await user.update({ name, username, password_hash, status: 'active', language: 'ko', email_verified_at: user.email_verified_at || now(), ...consent });
+    await user.update({ name, username, password_hash, status: 'active', language: 'ko', timezone: 'Asia/Seoul', email_verified_at: user.email_verified_at || now(), ...consent });
     return user;
   }
   user = await User.create({
@@ -192,6 +204,7 @@ async function upsertUser({ email, name, jobTitle }) {
     platform_role: 'user',
     status: 'active',
     language: 'ko',
+    timezone: 'Asia/Seoul',   // 근태·시각 표시가 한국 시각으로 보이게(없으면 UTC 로 보인다 — 실측)
     email_verified_at: now(),
     ...consent,
   });
@@ -231,6 +244,11 @@ async function upsertBusiness(ownerId) {
 // 자식 데이터 정리 (멱등 — 데모 워크스페이스 것만)
 // ─────────────────────────────────────────────
 async function wipeDemoData(businessId) {
+  // 일정 첨부·문서 댓글은 파일·문서를 가리킨다 — 파일·문서보다 먼저 지운다(FK)
+  await sequelize.query('DELETE FROM calendar_event_attachments WHERE business_id = :b', { replacements: { b: businessId } }).catch(() => {});
+  await sequelize.query('DELETE FROM post_comments WHERE business_id = :b', { replacements: { b: businessId } }).catch(() => {});
+  // 프로젝트 없는 대화(전체 방) 메모 — 대화보다 먼저
+  await sequelize.query('DELETE FROM project_notes WHERE project_id IS NULL AND conversation_id IN (SELECT id FROM conversations WHERE business_id = :b)', { replacements: { b: businessId } }).catch(() => {});
   const convs = await Conversation.findAll({ where: { business_id: businessId }, attributes: ['id'] });
   const convIds = convs.map((c) => c.id);
   if (convIds.length) {
@@ -305,8 +323,33 @@ async function wipeDemoData(businessId) {
     await Project.destroy({ where: { id: projIds } });
   }
 
+  // 일정 · Q info · 상담 기록 · 지난 근태 · 알림(지운 청구서·업무를 가리키는 옛 알림이 대시보드에 남지 않게)
+  const evs = await CalendarEvent.findAll({ where: { business_id: businessId }, attributes: ['id'] });
+  const evIds = evs.map((e) => e.id);
+  if (evIds.length) {
+    for (const table of ['calendar_event_attendees', 'calendar_event_attachments', 'calendar_event_gcal_links']) {
+      await sequelize.query(`DELETE FROM ${table} WHERE event_id IN (:ids)`, { replacements: { ids: evIds } }).catch(() => {});
+    }
+    await CalendarEvent.destroy({ where: { id: evIds } });
+  }
+  const kbs = await KbDocument.findAll({ where: { business_id: businessId }, attributes: ['id'], paranoid: false });
+  const kbIds = kbs.map((k) => k.id);
+  if (kbIds.length) {
+    await sequelize.query('DELETE FROM kb_chunks WHERE kb_document_id IN (:ids)', { replacements: { ids: kbIds } }).catch(() => {});
+    await KbDocument.destroy({ where: { id: kbIds }, force: true });
+  }
+  await ClientInteraction.destroy({ where: { business_id: businessId } });
+  await sequelize.query('DELETE FROM client_stage_history WHERE business_id = :b', { replacements: { b: businessId } }).catch(() => {});
+  const oldDays = await AttendanceDay.findAll({ where: { business_id: businessId, work_date: { [Op.lt]: kstDate(0) } }, attributes: ['id'] });
+  if (oldDays.length) {
+    await AttendanceEvent.destroy({ where: { attendance_day_id: oldDays.map((d) => d.id) } });
+    await AttendanceDay.destroy({ where: { id: oldDays.map((d) => d.id) } });
+  }
+  await Notification.destroy({ where: { business_id: businessId } });
+
   await Client.destroy({ where: { business_id: businessId } });
 
+  console.log(`  정리: 일정 ${evIds.length} · Q info ${kbIds.length} · 지난 근태 ${oldDays.length}`);
   console.log(`  정리: 대화 ${convIds.length} · 업무 ${taskIds.length} · 청구서 ${invIds.length} · 파일 ${files.length} · 문서 ${postIds.length} · 프로젝트 ${projIds.length}`);
 }
 
@@ -496,6 +539,10 @@ async function seed() {
     auto_extract_enabled: false, cue_enabled: true, last_message_at: hoursAgo(3),
   });
 
+  // 팀 대화방을 워크스페이스 «전체» 방으로(services/team_channel 이 가리키는 칸) — 안 그러면 Q talk 를 열 때
+  //   빈 «전체» 방이 새로 생겨 목록에 «아직 대화가 없어요» 가 찍힌다(시연 영상 talk-d 검수에서 걸림)
+  await biz.update({ team_conversation_id: convTeam.id });
+
   const addParticipants = async (conv, entries) => {
     for (const e of entries) {
       await ConversationParticipant.create({
@@ -528,7 +575,14 @@ async function seed() {
   await msg(convHaneul, owner, '네, 컬러 시스템 제안서도 같이 준비하겠습니다. 기존 로고 원본(AI) 파일만 전달 부탁드려요.', daysAgo(2));
   await msg(convHaneul, clientUser, '방금 자료실에 올려두었습니다. 확인 부탁드립니다.', hoursAgo(44));
   await msg(convHaneul, users.jimin, '확인했습니다. 시안 작업 착수했고 금요일 오전까지 PDF로 정리해 드리겠습니다.', daysAgo(1));
-  await msg(convHaneul, clientUser, '좋습니다. 경쟁사 비교 자료도 한 장 넣어주시면 보고에 도움이 될 것 같아요.', hoursAgo(5));
+  const reqMsg = await msg(convHaneul, clientUser, '좋습니다. 경쟁사 비교 자료도 한 장 넣어주시면 보고에 도움이 될 것 같아요.', hoursAgo(5));
+  // 대화에서 찾은 업무 후보 — talk-d «업무 후보» 패널(실제 추출은 LLM 호출이라 시드는 결과 행만 둔다)
+  await sequelize.models.TaskCandidate.create({
+    project_id: projects.haneul.id, conversation_id: convHaneul.id, business_id: biz.id,
+    extracted_at: hoursAgo(4), extracted_by_user_id: owner.id, source_message_ids: [reqMsg.id],
+    title: '경쟁사 비교 자료 1장 추가', description: '임원 보고용 — 1차 로고 시안 PDF 에 경쟁사 브랜드 비교표 한 장을 함께 넣는다.',
+    guessed_assignee_user_id: users.jimin.id, guessed_due_date: kstDate(3), status: 'pending',
+  });
 
   await msg(convBrick, owner, '강민재 대표님, 앱 랜딩 리뉴얼 범위 정리해서 견적서 초안 준비 중입니다. 페이지는 5개 기준으로 잡았습니다.', daysAgo(4));
   await msg(convBrick, users.junho, '현재 랜딩 성능 점검도 같이 진행 중입니다. 결과 나오면 개선 포인트와 함께 공유드리겠습니다.', daysAgo(1));
@@ -763,7 +817,209 @@ async function seed() {
       updatedAt: at,
     }, { silent: true });
   }
+  // 문서 댓글 — 상세 아래 «아직 댓글이 없습니다» 대신 팀이 실제로 주고받는 모습
+  const docComments = [
+    { title: '브랜드 리뉴얼 진행 가이드', by: users.jimin, text: '컬러 시스템 중립 3단계 기준 확인했습니다. 이번 노들커머스 건부터 이대로 갈게요.', ago: 9 },
+    { title: '브랜드 리뉴얼 진행 가이드', by: owner, text: '좋아요. 시안 선택 기준은 회차마다 이 문서 아래에 한 줄씩 남겨 주세요.', ago: 8 },
+    { title: '주간 팀 미팅 회의록 — 7월 4주', by: users.junho, text: '성능 점검 리포트는 내일 오전 10시 전에 자료실에 올리겠습니다.', ago: 3 },
+    { title: '자료 전달 · 파일 이름 규칙', by: users.jimin, text: '시안 파일 이름도 같은 규칙으로 맞추겠습니다.', ago: 20 },
+  ];
+  for (const c of docComments) {
+    const post = await Post.findOne({ where: { business_id: biz.id, title: c.title } });
+    if (!post) continue;
+    const at = daysAgo(c.ago);
+    await PostComment.create({ post_id: post.id, business_id: biz.id, user_id: c.by.id, content: c.text, visibility: 'internal', createdAt: at, updatedAt: at }, { silent: true });
+  }
   console.log(`문서 ${docSpecs.length}건 (카테고리 ${Object.keys(docCats).length})`);
+
+  // ─────────────────────────────────────────────
+  // 9-C) 시연 영상 장면 보강 (2026-12-06 · docs/DEMO_VIDEO_DESIGN.md §21.1 — 장면 10개가 빈 화면으로 찍히지 않게)
+  //   전부 이 워크스페이스 행으로만 만든다. 외부 연결·발송·LLM 호출 없음.
+  // ─────────────────────────────────────────────
+
+  // (a) Cue(AI 팀원) 시스템 계정 — 새 워크스페이스가 처음부터 갖는 것(services/workspaceCreate 와 같은 모양)
+  let cueUser = await User.findOne({ where: { email: cueEmailOf(biz.id) } });
+  if (cueUser && !cueUser.is_ai) abort(`${cueUser.email} 이 AI 계정이 아닙니다`);
+  if (!cueUser) {
+    cueUser = await User.create({
+      email: cueEmailOf(biz.id),
+      password_hash: await bcrypt.hash(crypto.randomBytes(24).toString('hex'), 12),
+      name: 'Cue', avatar_url: '/static/cue.svg', is_ai: true, platform_role: 'user', status: 'active', language: 'ko',
+    });
+  }
+  if (biz.cue_user_id !== cueUser.id) await biz.update({ cue_user_id: cueUser.id });
+  const cueBm = await BusinessMember.findOne({ where: { business_id: biz.id, user_id: cueUser.id } });
+  if (cueBm) await cueBm.update({ role: 'ai', removed_at: null });
+  else await BusinessMember.create({ business_id: biz.id, user_id: cueUser.id, role: 'ai', joined_at: daysAgo(120) });
+
+  // Cue 가 팀 대화방에서 일하는 모습 — 미리 만들어 둔 답(실제 LLM 호출 없음)
+  await msg(convTeam, owner, 'Cue, 이번 주 마감인 업무랑 담당자 한 번에 정리해 줄래?', hoursAgo(2));
+  const cueAt = new Date(hoursAgo(2).getTime() + 40000);
+  await Message.create({
+    conversation_id: convTeam.id, sender_id: cueUser.id, kind: 'text', is_ai: true,
+    content: [
+      '이번 주 마감 업무 4건이에요.',
+      '',
+      '• 경쟁사 브랜드 비교표 1장 정리 — 김서연 · 내일 마감 · 40%',
+      '• 모눈스터디 랜딩 성능 점검 리포트 작성 — 박준호 · 내일 마감 · 70%',
+      '• 노들커머스 로고 시안 3종 PDF 납품 — 이지민 · 모레 마감 · 60%',
+      '• 컬러 시스템 제안서(Primary·Secondary) 작성 — 이지민 · 3일 뒤 · 35%',
+      '',
+      '노들커머스 임원 보고가 다음 주 화요일이라 로고 시안과 비교표를 먼저 챙기면 좋겠어요.',
+    ].join('\n'),
+    ai_source: 'general', ai_mode_used: 'auto', ai_draft_approved: true, ai_confidence: 0.92,
+    is_internal: false, createdAt: cueAt, updatedAt: cueAt,
+  }, { silent: true });
+  await convTeam.update({ last_message_at: cueAt });
+
+  // (b) 청구서 증빙 — 지난 수금 건의 세금계산서는 이미 발행된 상태(확인 필요가 «발행기한 지남» 으로만 차지 않게)
+  await Invoice.update(
+    { tax_invoice_status: 'issued', tax_invoice_issued_at: sequelize.col('paid_at') },
+    { where: { business_id: biz.id, status: 'paid' } },
+  );
+
+  // (c) Q calendar 일정 — 오늘 기준 앞뒤 2주
+  const calCats = require('../services/calendarCategories');
+  await calCats.ensureDefaults(biz.id);
+  const catId = {};
+  for (const code of ['meeting', 'work', 'deadline', 'personal', 'other']) {
+    const c = await calCats.resolveByCode(biz.id, code); catId[code] = c ? c.id : null;
+  }
+  const eventSpecs = [
+    { title: '디자인 레퍼런스 스터디', cat: 'work', day: -8, h: 16, dur: 60, who: ['seoyeon', 'jimin'] },
+    { title: '노들커머스 브랜드 리뉴얼 킥오프', cat: 'meeting', day: -5, h: 14, dur: 90, proj: 'haneul', who: ['seoyeon', 'jimin'], client: 'haneul', loc: '노들커머스 본사 3층 회의실', desc: '리뉴얼 범위·일정 합의 · 기존 로고 원본 전달 요청' },
+    { title: '월간 운영 리포트 마감', cat: 'deadline', day: -2, allDay: true, who: ['seoyeon'] },
+    { title: '주간 팀 미팅', cat: 'meeting', day: 0, h: 10, dur: 60, who: ['seoyeon', 'jimin', 'junho'], loc: '온무늬 스튜디오', desc: '이번 주 우선순위 · 노들커머스 시안 납품 일정 점검', files: ['랜딩_성능점검_결과.pdf'] },
+    { title: '로고 시안 1차 내부 리뷰', cat: 'work', day: 1, h: 15, dur: 60, proj: 'haneul', who: ['seoyeon', 'jimin'], loc: '온무늬 스튜디오 회의실', desc: 'A·B·C안 비교 — 고객 전달 전 최종 점검', files: ['로고_시안_3종_v1.pdf', '컬러시스템_가이드.pdf'] },
+    { title: '모눈스터디 랜딩 와이어프레임 공유', cat: 'meeting', day: 2, h: 11, dur: 60, proj: 'brick', who: ['seoyeon', 'junho'], client: 'brick', loc: '온라인 화상 회의', desc: '5개 섹션 구조 확인 · 성능 점검 결과 함께 공유' },
+    { title: '노들커머스 로고 시안 납품', cat: 'deadline', day: 4, allDay: true, proj: 'haneul', who: ['jimin'] },
+    { title: '노들커머스 임원 보고 대응', cat: 'meeting', day: 7, h: 16, dur: 60, proj: 'haneul', who: ['seoyeon', 'jimin'], client: 'haneul', loc: '노들커머스 본사', desc: '임원 보고 피드백 정리 · 2차 시안 방향 결정' },
+    { title: '들녘테이블 시즌 패키지 미팅', cat: 'meeting', day: 9, h: 13, m: 30, dur: 60, who: ['seoyeon', 'jimin'], client: 'green', loc: '성수동 들녘테이블 본사' },
+    { title: '모눈스터디 랜딩 오픈', cat: 'deadline', day: 14, allDay: true, proj: 'brick', who: ['junho'] },
+  ];
+  for (const e of eventSpecs) {
+    const start = e.allDay ? kstAt(e.day, 0) : kstAt(e.day, e.h, e.m || 0);
+    const end = e.allDay ? kstAt(e.day, 23, 59) : new Date(start.getTime() + e.dur * 60000);
+    const ev = await CalendarEvent.create({
+      business_id: biz.id, project_id: e.proj ? projects[e.proj].id : null,
+      title: e.title, description: e.desc || null, location: e.loc || null,
+      start_at: start, end_at: end, all_day: !!e.allDay,
+      category: e.cat, category_id: catId[e.cat],
+      visibility: 'business', vlevel: 'L3', created_by: owner.id, created_via: 'manual',
+    });
+    for (const k of e.who) await CalendarEventAttendee.create({ event_id: ev.id, user_id: users[k].id, response: 'accepted' });
+    if (e.client) await CalendarEventAttendee.create({ event_id: ev.id, client_id: clients[e.client].id, response: 'accepted' });
+    // 일정 자료 — 상세에 «첨부한 파일이 없습니다» 가 찍히지 않게 이미 있는 자료실 파일을 붙인다
+    for (const [i, fname] of (e.files || []).entries()) {
+      const f = await File.findOne({ where: { business_id: biz.id, file_name: fname } });
+      if (f) await CalendarEventAttachment.create({ business_id: biz.id, event_id: ev.id, file_id: f.id, sort_order: i, created_by: owner.id });
+    }
+  }
+  console.log(`일정 ${eventSpecs.length}건`);
+
+  // (d) Q info — 팀이 같이 보는 정보(Cue 도 답할 때 읽는다). 색인(임베딩)은 돌리지 않는다 — 화면 목록·상세만 쓴다
+  const kbSpecs = [
+    { title: '서비스 요금 안내', cat: 'pricing', age: 40, tags: ['요금', '견적'], body: '브랜드 리뉴얼 패키지 — 로고 · 컬러 시스템 · 브랜드 가이드: 900만 원부터\n랜딩 페이지 기획 · 디자인 · 퍼블리싱: 페이지당 44만 원\n패키지 디자인: 종당 80만 원, 인쇄 감리 별도 60만 원\n착수금 50% · 납품 후 잔금 50% · 세금계산서 발행' },
+    { title: '브랜드 리뉴얼 작업 절차', cat: 'manual', age: 30, tags: ['브랜드', '절차'], body: '1. 킥오프 — 범위·일정·의사결정자 확인\n2. 리서치 — 경쟁사 비교표 1장\n3. 로고 시안 3종 — 회차마다 선택 기준 기록\n4. 컬러 시스템 — 메인 1 · 보조 2 · 중립 3단계\n5. 브랜드 가이드 PDF 납품 · 원본은 자료실' },
+    { title: '시안 수정 횟수 기준', cat: 'faq', age: 21, tags: ['시안', '수정'], body: '로고·패키지 시안 수정은 2회까지 기본 포함입니다. 3회째부터는 회당 30만 원이 추가되며, 방향 자체를 바꾸는 경우 새 시안으로 봅니다.' },
+    { title: '외주 계약 기본 조건', cat: 'policy', age: 55, tags: ['계약'], body: '저작권은 잔금 입금 후 고객에게 넘어갑니다. 원본 파일(AI·PSD)은 계약서에 명시한 경우에만 전달합니다. 일정 지연이 고객 사유이면 납기를 같은 기간만큼 늦춥니다.' },
+    { title: '고객 응대 원칙', cat: 'about', age: 12, tags: ['응대'], body: '문의는 업무 시간 안에 2시간 이내 첫 답을 드립니다. 일정·금액은 대화방에 남기고, 결정 사항은 업무로 바로 등록합니다.' },
+  ];
+  for (const k of kbSpecs) {
+    const at = daysAgo(k.age);
+    await KbDocument.create({
+      business_id: biz.id, title: k.title, body: k.body, source_type: 'manual',
+      category: k.cat, categories: [k.cat], scope: 'workspace', vlevel: 'L3', read_policy: 'all',
+      tags: k.tags, status: 'ready', chunk_count: 0, uploaded_by: owner.id, source_language: 'ko',
+      createdAt: at, updatedAt: at,
+    }, { silent: true });
+  }
+  console.log(`Q info ${kbSpecs.length}건`);
+
+  // (e) Q sale — 영업 단계 · 상담 기록 · 히스토리 요약(시드에 미리 — AI 호출 없음)
+  const prospect = await Client.create({
+    business_id: biz.id, user_id: null, display_name: '오세린', company_name: '하늘정원 카페',
+    status: 'prospect', kind: 'customer', country: 'KR', is_business: true, invited_by: owner.id,
+    assigned_member_id: owner.id, notes: '대표 · 오세린', phone: '010-2345-6789', sales_source: 'web',
+  });
+  const stagePlan = [
+    { c: clients.haneul, stage: 'won', src: 'referral', amount: 10000000 },
+    { c: clients.brick, stage: 'proposal', src: 'email', amount: 2200000 },
+    { c: clients.green, stage: 'won', src: 'referral', amount: 3000000 },
+    ...(prospect ? [{ c: prospect, stage: 'consulting', src: 'web', amount: 4500000 }] : []),
+  ];
+  const interactionSpecs = [
+    { c: clients.haneul, kind: 'meeting', ago: 5, dur: 90, title: '브랜드 리뉴얼 킥오프 미팅', body: '리뉴얼 범위 합의 — 로고 · 컬러 시스템 · 가이드. 1차 시안 3종 금요일 납품. 임원 보고는 다음 주 화요일.', points: ['1차 시안 3종 금요일 납품', '컬러 시스템 제안 함께', '임원 보고 다음 주 화요일'] },
+    { c: clients.haneul, kind: 'call', dir: 'inbound', ago: 2, dur: 600, title: '정민아 팀장 전화 — 보고 자료 요청', body: '임원 보고용으로 경쟁사 비교 자료 한 장을 함께 받고 싶다고 함. 시안과 같은 PDF 에 넣기로.', points: ['경쟁사 비교표 1장 추가'] },
+    { c: clients.brick, kind: 'call', dir: 'outbound', ago: 6, dur: 900, title: '강민재 대표 — 랜딩 범위 확인', body: '페이지 5개 기준 견적 요청. 성능 개선 포함 여부 확인 — 포함 희망.', points: ['페이지 5개', '성능 개선 포함'] },
+    { c: clients.brick, kind: 'memo', ago: 1, title: '견적 메모', body: '기획·디자인 160만 + 퍼블리싱·성능 60만. 다음 주 초 견적서 발송.' },
+    { c: clients.green, kind: 'visit', ago: 3, dur: 3600, title: '패키지 최종 납품 방문', body: '인쇄 감리 완료본 전달 · 납품 확인서 서명. 시즌 한정 패키지 추가 논의 예정.' },
+    ...(prospect ? [
+      { c: prospect, kind: 'call', dir: 'inbound', ago: 1, dur: 720, title: '신규 문의 — 카페 브랜드 리뉴얼', body: '2호점 오픈에 맞춰 로고·메뉴판·간판 리뉴얼 문의. 예산 400~500만 원, 3월 오픈 목표.', points: ['예산 400~500만 원', '3월 오픈 목표'] },
+    ] : []),
+  ];
+  const interIds = new Map();
+  for (const it of interactionSpecs) {
+    const at = daysAgo(it.ago);
+    const row = await ClientInteraction.create({
+      business_id: biz.id, client_id: it.c.id, kind: it.kind, direction: it.dir || null,
+      occurred_at: at, duration_seconds: it.dur || null, title: it.title, body: it.body,
+      key_points: it.points || null, origin: 'manual', source_kind: 'manual', created_by: owner.id,
+      createdAt: at, updatedAt: at,
+    }, { silent: true });
+    if (!interIds.has(it.c.id)) interIds.set(it.c.id, []);
+    interIds.get(it.c.id).push({ id: row.id, at });
+  }
+  for (const sp of stagePlan) {
+    const touches = interIds.get(sp.c.id) || [];
+    const last = touches.reduce((a, b) => (b.at > a ? b.at : a), daysAgo(30));
+    await sp.c.update({
+      sales_stage: sp.stage, sales_stage_changed_at: daysAgo(sp.stage === 'won' ? 20 : 4), sales_source: sp.src,
+      expected_amount: sp.amount, expected_currency: 'KRW', last_touch_at: last,
+    });
+    const stAt = daysAgo(sp.stage === 'won' ? 20 : 4);
+    await ClientStageHistory.create({ business_id: biz.id, client_id: sp.c.id, from_stage: 'none', to_stage: sp.stage, origin: 'manual', changed_by: owner.id, createdAt: stAt }, { silent: true });
+  }
+  // 노들커머스 히스토리 요약 — 근거(refs)는 위 상담 기록
+  const hn = interIds.get(clients.haneul.id) || [];
+  const ref = (i) => (hn[i] ? [{ type: 'interaction', id: hn[i].id }] : []);
+  const hSummary = {
+    situation: [{ text: '브랜드 리뉴얼 진행 중 — 1차 로고 시안 3종 이번 주 금요일 납품', refs: ref(0) }],
+    needs: [{ text: '임원 보고 전에 컬러 시스템과 경쟁사 비교표 1장을 함께 보고 싶어 함', refs: ref(1) }],
+    decisions: [{ text: '시안 PDF 에 비교표를 함께 넣어 전달하기로 함', refs: ref(1) }],
+    open_issues: [{ text: '임원 보고(다음 주 화요일) 피드백에 따라 2차 시안 범위 결정', refs: ref(0) }],
+    next_steps: [{ text: '금요일 오전 시안 납품 · 화요일 보고 뒤 피드백 미팅', refs: ref(0) }],
+  };
+  await clients.haneul.update({
+    summary: Object.values(hSummary).flat().map((r) => r.text).join('\n'),
+    summary_json: hSummary, summary_as_of: new Date(), summary_updated_at: new Date(),
+    summary_item_count: 12, summary_manual: false,
+  });
+  console.log(`상담 기록 ${interactionSpecs.length}건 · 영업 단계 ${stagePlan.length}곳`);
+
+  // (f) 근태 — 지난 평일 출퇴근 기록(오늘 출근은 아래 서비스 문 clockIn 이 만든다)
+  let attDays = 0;
+  for (let d = 1; d <= 7; d++) {
+    const wd = kstWeekday(-d);
+    if (wd === 0 || wd === 6) continue;
+    for (const [i, t] of TEAM.entries()) {
+      const u = users[t.key];
+      const inAt = kstAt(-d, 9, 2 + ((d * 7 + i * 11) % 25));
+      const outAt = kstAt(-d, 18, 5 + ((d * 13 + i * 5) % 40));
+      const brS = kstAt(-d, 12, 30); const brE = kstAt(-d, 13, 30);
+      const breakSec = 3600;
+      const day = await AttendanceDay.create({
+        business_id: biz.id, user_id: u.id, work_date: kstDate(-d), state: 'done',
+        clock_in_at: inAt, clock_out_at: outAt, break_total_sec: breakSec,
+        work_total_sec: Math.round((outAt - inAt) / 1000) - breakSec, close_confirmed_at: outAt,
+      });
+      for (const [kind, at] of [['clock_in', inAt], ['break_start', brS], ['break_end', brE], ['clock_out', outAt]]) {
+        await AttendanceEvent.create({ business_id: biz.id, user_id: u.id, attendance_day_id: day.id, kind, at, source: 'user', actor_user_id: u.id });
+      }
+      attDays += 1;
+    }
+  }
+  console.log(`지난 근태 ${attDays}일치`);
 
   // 10) Q note — 별도 백엔드(FastAPI + SQLite)라 전용 파이썬 시드를 호출한다
   const { spawnSync } = require('child_process');
@@ -781,8 +1037,14 @@ async function seed() {
   //   ③ 프로젝트 메모 한 줄(작업대 «아직 메모가 없습니다» 대신) — 생성은 행동 계층 한 문(createProjectNote)
   const { createProjectNote } = require('../services/actions/project_note_actions');
   const pn = await createProjectNote({ kind: 'user', userId: owner.id, platformRole: 'user', req: null },
-    { projectId: projects.haneul.id, body: '킥오프 합의 — 1차 로고 시안 3종 금요일 납품 · 컬러 시스템 제안 함께 · 임원 보고는 다음 주 화요일' }).catch((e) => ({ ok: false, code: e.message }));
+    { projectId: projects.haneul.id, visibility: 'internal', body: '킥오프 합의 — 1차 로고 시안 3종 금요일 납품 · 컬러 시스템 제안 함께 · 임원 보고는 다음 주 화요일' }).catch((e) => ({ ok: false, code: e.message }));
   if (!pn.ok) console.warn(`⚠️ 프로젝트 메모 시드 실패(스킵): ${pn.code}`);
+  //   ③-a 고객 본인 메모(고객은 자기 메모만 본다 — client-d 작업대 «아직 메모가 없습니다» 대신)
+  const pc = await createProjectNote({ kind: 'user', userId: clientUser.id, platformRole: 'user', req: null },
+    { projectId: projects.haneul.id, conversationId: convHaneul.id, visibility: 'personal', body: '임원 보고(화) 전에 컬러 시스템 · 경쟁사 비교표 같이 받기' }).catch((e) => ({ ok: false, code: e.message }));
+  if (!pc.ok) console.warn(`⚠️ 고객 메모 시드 실패(스킵): ${pc.code}`);
+  //   ③-b 전체 방(프로젝트 없는 대화) 메모 — Cue 장면 작업대에 «아직 메모가 없습니다» 대신. 행동 계층 문은 프로젝트 메모만 받는다 → 모델로 직접
+  await sequelize.models.ProjectNote.create({ project_id: null, conversation_id: convTeam.id, author_user_id: owner.id, visibility: 'internal', body: '이번 주 우선순위 — 노들커머스 로고 시안 금요일 납품 · 모눈스터디 성능 리포트 내일 오전 공유' });
   const { setOnboardingDismissed } = require('../services/onboarding');
   const A = require('../services/attendanceTransition');
   for (const t of TEAM) {

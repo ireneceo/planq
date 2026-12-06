@@ -67,8 +67,52 @@ function applyOverrides(script, overrides) {
   return script;
 }
 
+// 기능 영상(§21)의 허용 장면 — 정본 dev-backend/services/video/featureCatalog(작업자는 dev 에서만 돈다). 기능 영상이 아니면 null(전체).
+function featureScenes(project) {
+  if (!project.feature_key) return null;
+  const FC = require('/opt/planq/dev-backend/services/video/featureCatalog');
+  const ids = JSON.parse(fs.readFileSync(path.join(ROOT, 'capture', 'catalog.json'), 'utf8')).map((c) => c.id);
+  return FC.allowedScenes(project.feature_key, ids);
+}
+
+// replay(§21.8 차단 2) — 같은 기능 키 완성본을 dev 에 남겨 두고, 운영 연결 뒤 같은 키 요청이 오면 렌더 없이 그대로 올린다.
+const FEATURE_DIR = path.join(ROOT, 'out', 'features');
+const featureSlot = (project) => (project.feature_key && project.variant ? path.join(FEATURE_DIR, `${project.feature_key}--${project.variant}`) : null);
+function md5File(f) { return require('crypto').createHash('md5').update(fs.readFileSync(f)).digest('hex'); }
+function saveFeatureResult(project, script, rendered) {
+  const dir = featureSlot(project); if (!dir) return;
+  fs.mkdirSync(dir, { recursive: true });
+  const files = [];
+  for (const r of rendered) { const dst = path.join(dir, `${r.aspect}.mp4`); fs.copyFileSync(r.out, dst); files.push({ aspect: r.aspect, file: path.basename(dst), seconds: r.seconds, bytes: r.bytes, md5: md5File(dst) }); }
+  fs.writeFileSync(path.join(dir, 'result.json'), JSON.stringify({ project_id: project.id, saved_at: new Date().toISOString(), script, files }, null, 1));
+}
+function loadFeatureResult(project, aspects) {
+  const dir = featureSlot(project); if (!dir) return null;
+  try {
+    const r = JSON.parse(fs.readFileSync(path.join(dir, 'result.json'), 'utf8'));
+    const files = r.files.filter((f) => aspects.includes(f.aspect));
+    if (files.length !== aspects.length) return null;
+    for (const f of files) if (md5File(path.join(dir, f.file)) !== f.md5) return null;   // 깨진 사본이면 다시 렌더
+    return { script: r.script, from_project: r.project_id, rendered: files.map((f) => ({ aspect: f.aspect, out: path.join(dir, f.file), seconds: f.seconds, bytes: f.bytes })) };
+  } catch { return null; }
+}
+
 async function produce(claimed, { remote, stage, log }) {
   const { job, project, version } = claimed;
+  // replay — 같은 키 완성본이 있고 사람이 고친 판이 아니면 렌더를 건너뛴다(다른 요청에서 만든 것만 — 운영 정본 요청이 dev 완성본을 받는 길)
+  {
+    const asp = (project.aspects && project.aspects.length ? project.aspects : ['landscape', 'portrait']);
+    const prev = !version && loadFeatureResult(project, asp);
+    if (prev && prev.from_project !== project.id) {
+      stage('upload');
+      log(`replay — ${project.feature_key}/${project.variant} 완성본(dev 요청 ${prev.from_project})을 그대로 올림`);
+      const script = { ...prev.script, id: `vp${project.id}-j${job.id}` };
+      await remote.call('POST', `/jobs/${job.id}/version`, { json: { script, ai_meta: { replayed_from: 'dev', from_project: prev.from_project }, approve: true } });
+      const outputs = [];
+      for (const r of prev.rendered) { const u = await remote.uploadFile(job.id, r.aspect, r.out); outputs.push({ upload_id: u.upload_id, seconds: r.seconds }); }
+      return { outputs };
+    }
+  }
   const p = job.payload || {};
   const aspects = (project.aspects && project.aspects.length ? project.aspects : ['landscape', 'portrait']);
   let script; let versionId = version && version.id;
@@ -77,7 +121,7 @@ async function produce(claimed, { remote, stage, log }) {
   if (version && version.script) { script = version.script; log(`사람이 승인한 판 v${version.version_no} 으로 — AI 건너뜀`); }
   else {
     const { generate } = require('./ai/script');
-    script = await generate({ mode: project.mode, template: project.template || undefined, seconds: project.target_seconds, music: project.music || undefined, id: `vp${project.id}-j${job.id}`, instruction: `${project.title}\n${project.brief || ''}`.trim() });
+    script = await generate({ mode: project.mode, template: project.template || undefined, seconds: project.target_seconds, music: project.music || undefined, id: `vp${project.id}-j${job.id}`, instruction: `${project.title}\n${project.brief || ''}`.trim(), scenes: featureScenes(project) });
   }
   script.id = `vp${project.id}-j${job.id}`;
   applyOverrides(script, p.gate_overrides);
@@ -108,6 +152,7 @@ async function produce(claimed, { remote, stage, log }) {
   const { renderAll } = require('./render');
   // 한 화면비만이면 그 장면 목록 파일을 직접 준다(renderAll 은 id 로 받으면 가로·세로 두 파일을 다 연다)
   const rendered = await renderAll({ arg0: aspects.length === 1 ? path.join(ROOT, 'out', 'storyboards', `${script.id}.${aspects[0]}.json`) : script.id, log });
+  saveFeatureResult(project, script, rendered);
   // 4) 올리기
   stage('upload');
   const outputs = [];

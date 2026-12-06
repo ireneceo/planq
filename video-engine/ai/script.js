@@ -103,14 +103,19 @@ function validate(script, catalog) {
 }
 
 // 대본 만들기 — CLI(main)와 작업자(worker.js produce)가 같이 쓴다. 파일에 쓰고 대본 객체를 돌려준다.
-async function generate({ mode = 'instruction', template, seconds, id, instruction = '', music, voice: voiceId, face } = {}) {
+//   scenes = 쓸 수 있는 녹화 장면 id 울타리(기능 영상 §21.8 비차단 2 — 다른 기능 장면으로 메우지 않게). null = 전체.
+async function generate({ mode = 'instruction', template, seconds, id, instruction = '', music, voice: voiceId, face, scenes = null } = {}) {
   const tplId = template || (mode === 'brand' ? 'emotional-brand' : 'fast-shorts');
   seconds = +(seconds || (mode === 'brand' ? 25 : 30));
   id = id || `${mode}-${Date.now()}`;
   const voiceJ = voiceId ? JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'voice', voiceId, 'voice.json'), 'utf8')) : null;
   if (!instruction && !voiceJ) throw new Error('지시문이 없음');
   const tpl = JSON.parse(fs.readFileSync(path.join(ROOT, 'templates', `${tplId}.json`), 'utf8'));
-  const catalog = JSON.parse(fs.readFileSync(path.join(ROOT, 'capture', 'catalog.json'), 'utf8'));
+  let catalog = JSON.parse(fs.readFileSync(path.join(ROOT, 'capture', 'catalog.json'), 'utf8'));
+  if (Array.isArray(scenes)) {
+    catalog = catalog.filter((c) => scenes.includes(c.id));
+    if (!catalog.length) throw Object.assign(new Error('이 기능의 녹화 장면이 없음'), { code: 'no_scenes' });
+  }
   // 장면별 녹화 길이(배속 전) — 길이 감 잡게
   for (const c of catalog) { try { c.seconds = JSON.parse(fs.readFileSync(path.join(ROOT, 'out', 'shots', c.id, 'shot.json'), 'utf8')).duration; } catch { /* 녹화 전 */ } }
   const user = [

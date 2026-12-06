@@ -195,6 +195,8 @@ function mk(page, rec, vp) {
 async function boot(vp, who, route) {
   const { browser, page } = await launch();
   await page.setViewport(vp);
+  // 녹화 서버(UTC)가 아니라 데모 회사(서울) 시각으로 — 브라우저 시간대를 쓰는 화면(근태 등)이 9시간 어긋나 찍혔다
+  await page.emulateTimezone('Asia/Seoul');
   if (vp.isMobile) await page.setUserAgent(MOBILE_UA);
   await login(page, { email: ACCOUNTS[who], password: PW });
   await page.evaluate(() => {
@@ -219,7 +221,7 @@ async function boot(vp, who, route) {
 
 // «고객이 아직 이 대화를 볼 수 없습니다» 안내는 대화방마다 [나중에] 로 닫힌다(localStorage) — 녹화 전에 한 번 열어 닫아 둔다
 async function dismissGuestPrompt(page, route) {
-  const opened = await page.evaluate(() => { const e = [...document.querySelectorAll('[data-qtalk-chat]')].find((el) => el.textContent.includes('노들커머스')); if (e) e.click(); return !!e; });
+  const opened = await page.evaluate(() => { const e = [...document.querySelectorAll('[data-qtalk-chat]')].find((el) => el.textContent.includes('노들커머스 · 브랜드')); if (e) e.click(); return !!e; });
   if (!opened) return;
   await sleep(1500);
   await page.evaluate(() => { const b = [...document.querySelectorAll('button')].find((x) => (x.textContent || '').trim() === '나중에'); if (b) b.click(); });
@@ -229,8 +231,22 @@ async function dismissGuestPrompt(page, route) {
 
 // 대화방을 미리 열어 내용이 다 뜬 상태에서 녹화를 시작한다(로딩 뼈대·빈 상태가 영상에 들어가지 않게 — Fable A 점검 1번)
 async function openChat(page) {
-  await page.evaluate(() => { const e = [...document.querySelectorAll('[data-qtalk-chat]')].find((el) => el.textContent.includes('노들커머스')); if (e) e.click(); });
-  await page.waitForFunction(() => document.body.innerText.includes('방금 자료실에'), { timeout: 10000, polling: 100 }).catch(() => {});
+  // 목록이 늦게 그려지면 누를 것이 없어 맨 위 방(전체)이 열린 채 남는다 — 고객 방 줄이 생길 때까지 기다렸다 누른다
+  await page.waitForFunction(() => [...document.querySelectorAll('[data-qtalk-chat]')].some((el) => el.textContent.includes('노들커머스 · 브랜드')), { timeout: 15000, polling: 100 }).catch(() => {});
+  await sleep(400);
+  // 방 이름(«노들커머스 · 브랜드»)으로 찾는다 — «노들커머스» 만 보면 팀 방 미리보기(Cue 답)에 같은 낱말이 있어 팀 방을 눌렀다
+  // 첫 방 자동 선택이 클릭 뒤에 덮어쓸 수 있다 — 고객 방 대화가 보일 때까지 실제 마우스로 몇 번 누른다
+  // 판정은 주소의 ?conv= 가 고객 방 줄의 id 인지 — 방 머리줄 제목은 «전체»(프로젝트 대화방 이름)라 팀 방과 구별되지 않는다.
+  //   이미 열린 방을 다시 누르면 닫힌다(목록 재클릭 = 선택 해제) — 그래서 누르기 전에 먼저 본다
+  const opened = () => page.evaluate(() => { const e = [...document.querySelectorAll('[data-qtalk-chat]')].find((el) => el.textContent.includes('노들커머스 · 브랜드')); return !!e && new URLSearchParams(location.search).get('conv') === e.getAttribute('data-qtalk-chat'); });
+  for (let i = 0; i < 4; i += 1) {
+    if (await opened()) break; // 이미 열린 방을 다시 누르면 닫힌다
+    const r = await page.evaluate(() => { const e = [...document.querySelectorAll('[data-qtalk-chat]')].find((el) => el.textContent.includes('노들커머스 · 브랜드')); if (!e) return null; const b = e.getBoundingClientRect(); return { x: b.x + b.width * 0.35, y: b.y + b.height / 2 }; });
+    if (r) await page.mouse.click(r.x, r.y);
+    const ok = await page.waitForFunction(() => { const e = [...document.querySelectorAll('[data-qtalk-chat]')].find((el) => el.textContent.includes('노들커머스 · 브랜드')); return !!e && new URLSearchParams(location.search).get('conv') === e.getAttribute('data-qtalk-chat'); }, { timeout: 4000, polling: 100 }).then(() => true).catch(() => false);
+    if (ok) break;
+  }
+  await page.mouse.move(5, 5);
   await sleep(900);
 }
 
@@ -399,6 +415,221 @@ const SHOTS = [
       await h.scroll(380, 1300); await h.hold(700); await h.scroll(-380, 900); await h.hold(500);
       const row = await h.rectOf('경쟁사 브랜드 비교표') || await h.rectOf('월간 운영 리포트');
       if (row) { await h.click(row, { dx: 0.4 }); await h.wait(1400, 'drawer'); h.beat('open'); await h.hold(1600); await h.scroll(300, 1000); await h.hold(900); }
+    },
+  },
+  // ───────── 기능별 장면 (2026-12-06 · 설계 §21.1 — 기능마다 설명 영상·쇼츠를 만들 녹화 장면) ─────────
+  {
+    id: 'start-d', device: 'desktop', who: 'owner', route: '/dashboard',
+    desc: '시작하기(대시보드) 데스크탑 — 로그인하면 처음 보는 화면. 오늘 확인할 일(확인 필요)과 새 메시지·고객 대응, 이번 주 일정이 한 화면에 모인다.',
+    beats: { overview: '확인 필요 카드 — 오늘 챙길 일 수', preview: '확인 필요 미리보기 — 새 메시지·고객 대응', schedule: '이번 주 일정' },
+    async run(h) {
+      await h.hold(500);
+      const card = await h.blockOf('확인 필요', { maxH: 140, maxW: 420, minX: 230 });
+      h.beat('overview');
+      if (card) { h.focus(card, { label: '확인 필요', pad: 6 }); await h.moveTo(card, { dx: 0.3, dy: 0.5, ms: 900 }); await h.hold(2200); h.unfocus(); }
+      const pv = await h.rectOf('확인 필요 미리보기');
+      if (pv) {
+        h.beat('preview'); h.focus({ x: pv.x - 10, y: pv.y - 10, w: h.vp.width - pv.x - 10, h: 310 }, { label: '확인 필요', pad: 0, zoom: false });
+        await h.move(700, pv.y + 70, 900); await h.move(700, pv.y + 200, 900); await h.hold(1600); h.unfocus();
+      }
+      const sc = await h.rectOf('이번 주 일정');
+      if (sc) {
+        if (sc.y > h.vp.height - 260) { await h.scroll(sc.y - (h.vp.height - 300), 900); await h.hold(400); }
+        const sc2 = await h.rectOf('이번 주 일정');
+        h.beat('schedule'); h.focus({ x: sc2.x - 10, y: sc2.y - 10, w: h.vp.width - sc2.x - 10, h: 200 }, { label: '이번 주 일정', pad: 0 });
+        await h.move(500, sc2.y + 90, 900); await h.hold(2400); h.unfocus();
+      }
+      await h.hold(500);
+    },
+  },
+  {
+    id: 'docs-d', device: 'desktop', who: 'owner', route: '/docs',
+    desc: 'Q docs 데스크탑 — 팀이 함께 읽는 문서 목록(가이드·회의록·공지, 프로젝트 연결)을 보고, 문서 하나를 열어 본문을 읽는다.',
+    beats: { list: '문서 목록 — 분류·프로젝트별', open: '문서 하나 열기(본문)' },
+    // 오른쪽이 «문서를 시작하세요» 빈 칸으로 찍히지 않게 회의록 하나를 미리 열어 둔다
+    async prep(page) {
+      await page.evaluate(() => { const e = [...document.querySelectorAll('body *')].find((x) => x.children.length === 0 && (x.textContent || '').trim().startsWith('주간 팀 미팅 회의록')); if (e) e.click(); });
+      await page.waitForFunction(() => document.body.innerText.includes('최우선 과제는 노들커머스'), { timeout: 10000, polling: 100 }).catch(() => {});
+      await sleep(900);
+    },
+    async run(h) {
+      await h.hold(400);
+      const first = await h.rectOf('브랜드 리뉴얼 진행 가이드', { maxX: 520 });
+      h.beat('list');
+      if (first) {
+        h.focus({ x: 222, y: first.y - 20, w: 296, h: 330 }, { label: '문서 목록', pad: 0 });
+        await h.moveTo(first, { dx: 0.6, ms: 900 }); await h.hold(2200); h.unfocus();
+        await h.click(first, { dx: 0.5 });
+        // 목록 미리보기에도 같은 글이 있다 — 오른쪽(본문 칸)에 떴는지로 기다린다
+        await h.waitFor(() => [...document.querySelectorAll('body *')].some((e) => e.getBoundingClientRect().x > 520 && [...e.childNodes].some((c) => c.nodeType === 3 && c.textContent.trim().startsWith('로고 시안은 3종을'))), null, { label: 'open', timeout: 10000 });
+      }
+      const body = await h.blockOf('로고 시안은 3종을 기본으로', { maxH: 260, maxW: 1100, minX: 520 });
+      h.beat('open');
+      if (body) { h.focus(body, { label: '문서 본문', pad: 10 }); await h.moveTo(body, { dx: 0.5, dy: 0.5, ms: 900 }); await h.hold(2600); h.unfocus(); }
+      await h.hold(500);
+    },
+  },
+  {
+    id: 'calendar-d', device: 'desktop', who: 'owner', route: '/calendar?view=month',
+    desc: 'Q calendar 데스크탑 — 한 달 일정(회의·마감·업무)을 월 보기로 훑고, 주 보기로 바꾼 뒤 일정 하나를 열어 시간·장소·참석자를 본다.',
+    beats: { month: '월 보기 — 회의·마감·업무가 한 달력에', week: '주 보기 — 시간대별 일정', detail: '일정 상세 — 시간·장소·참석자' },
+    async run(h) {
+      await h.hold(500);
+      const today = await h.rectSel('[data-testid="calendar-today"]');
+      h.beat('month');
+      h.focus({ x: 240, y: (today ? today.y : 180) + 46, w: h.vp.width - 260, h: 470 }, { label: '월 보기', pad: 0, zoom: false });
+      await h.move(900, 450, 1000); await h.move(1250, 560, 900); await h.hold(1600); h.unfocus();
+      // 보기 고르기(월 → 주)
+      const sel = await h.rectOf('월', { exact: true, minX: 1380 });
+      if (sel) {
+        await h.click(sel, { dx: 0.4 }); await h.wait(500, 'menu');
+        const wk = await h.page.evaluate(() => {
+          const e = [...document.querySelectorAll('body *')].find((x) => x.children.length === 0 && (x.textContent || '').trim() === '주' && x.getBoundingClientRect().y > 80 && x.getBoundingClientRect().x > 1300);
+          if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height };
+        });
+        if (wk) { await h.click(wk, { dx: 0.5, ms: 500 }); await h.wait(1200, 'week'); } else await h.page.keyboard.press('Escape');
+      }
+      h.beat('week');
+      await h.move(900, 480, 1000); await h.hold(1800);
+      // 지난 일정은 흐리게 보인다 — 앞으로 할 일정(자료가 붙은 내부 리뷰)을 연다
+      const ev = await h.rectOf('로고 시안 1차 내부 리뷰', { minX: 230 }) || await h.rectOf('모눈스터디 랜딩 와이어프레임', { minX: 230 });
+      if (ev) {
+        await h.click(ev, { dx: 0.4 });
+        await h.waitFor(() => !!document.querySelector('[data-pq-drawer-panel], [aria-modal="true"]'), null, { label: 'drawer' });
+        await h.wait(700, 'drawer');
+        const panel = await h.rectSel('[data-pq-drawer-panel]') || await h.rectSel('[aria-modal="true"]');
+        h.beat('detail');
+        if (panel) { h.focus({ x: panel.x, y: panel.y, w: panel.w, h: Math.min(panel.h, 520) }, { label: '일정 상세', pad: 0 }); await h.moveTo({ x: panel.x + 160, y: panel.y + 220, w: 1, h: 1 }, { ms: 900 }); await h.hold(2600); h.unfocus(); }
+      }
+      await h.hold(500);
+    },
+    async after(page) { await page.keyboard.press('Escape'); },
+  },
+  {
+    id: 'sale-d', device: 'desktop', who: 'owner', route: '/sale?tab=clients',
+    desc: 'Q sale 데스크탑 — 고객 목록에서 영업 단계(상담·제안·성사)와 마지막 접점을 보고, 고객 하나를 열어 AI 히스토리 요약과 상담 기록(전화·미팅)을 본다.',
+    beats: { list: '고객 목록 — 영업 단계·마지막 접점', open: '고객 상세 — AI 히스토리 요약', record: '상담 기록(전화) 타임라인' },
+    async run(h) {
+      await h.hold(500);
+      const row = await h.rectOf('정민아', { minX: 230 });
+      h.beat('list');
+      if (row) {
+        h.focus({ x: 240, y: row.y - 200, w: h.vp.width - 260, h: 300 }, { label: '고객 목록', pad: 0, zoom: false });
+        await h.move(1060, row.y - 90, 900); await h.move(1060, row.y + 10, 700); await h.hold(1800); h.unfocus();
+        await h.click(row, { dx: 0.4 });
+        await h.waitFor(() => /\/sale\/\d+/.test(location.pathname) || document.body.innerText.includes('히스토리 요약'), null, { label: 'panel', timeout: 6000 });
+        await h.wait(800, 'panel');
+      }
+      // 우측 패널로 열렸으면 «전체 보기» 로 상세 화면까지(요약 + 타임라인)
+      if (!/\/sale\/\d+/.test(await h.page.evaluate(() => location.pathname))) {
+        const full = await h.page.evaluate(() => {
+          const b = [...document.querySelectorAll('button, a')].find((x) => /전체 ?보기|크게 보기|전체 화면/.test((x.getAttribute('aria-label') || '') + (x.getAttribute('title') || '') + (x.textContent || '')) && x.getBoundingClientRect().x > 900);
+          if (!b) return null; const r = b.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height };
+        });
+        if (full) { await h.click(full); await h.waitFor(() => /\/sale\/\d+/.test(location.pathname) && document.body.innerText.includes('히스토리 요약'), null, { label: 'open' }); await h.wait(900, 'load'); }
+      }
+      const sum = await h.rectOf('히스토리 요약');
+      h.beat('open');
+      if (sum) { h.focus({ x: sum.x - 16, y: sum.y - 16, w: 360, h: 380 }, { label: 'AI 히스토리 요약', pad: 0 }); await h.moveTo({ x: sum.x + 200, y: sum.y + 160, w: 1, h: 1 }, { ms: 900 }); await h.hold(2600); h.unfocus(); }
+      const rec = await h.blockOf('정민아 팀장 전화', { maxH: 110, maxW: 1000, minX: 600 });
+      if (rec) { h.beat('record'); h.focus(rec, { label: '상담 기록', pad: 6 }); await h.moveTo(rec, { dx: 0.4, ms: 900 }); await h.hold(2400); h.unfocus(); }
+      await h.hold(500);
+    },
+  },
+  {
+    id: 'info-d', device: 'desktop', who: 'owner', route: '/info',
+    desc: 'Q info 데스크탑 — 요금·절차·FAQ·계약 조건처럼 팀이 같이 쓰는 정보 목록을 보고, 하나를 열어 내용을 본다(Cue 도 이 정보로 답한다).',
+    beats: { list: '정보 목록 — 정책·매뉴얼·FAQ·가격', open: '정보 하나 열기' },
+    async run(h) {
+      await h.hold(500);
+      const row = await h.rectOf('서비스 요금 안내', { minX: 470 });
+      h.beat('list');
+      h.focus({ x: 240, y: 168, w: h.vp.width - 260, h: 250 }, { label: '정보 목록', pad: 0, zoom: false });
+      await h.move(800, 240, 900); await h.move(800, row ? row.y + 10 : 340, 900); await h.hold(1600); h.unfocus();
+      if (row) {
+        await h.click(row, { dx: 0.2 });
+        await h.waitFor(() => document.body.innerText.includes('페이지당 44만 원'), null, { label: 'open' });
+        await h.wait(600, 'open');
+        const body = await h.blockOf('브랜드 리뉴얼 패키지', { maxH: 260, maxW: 1200, minX: 230 });
+        h.beat('open');
+        if (body) { h.focus(body, { label: '요금 안내', pad: 10 }); await h.moveTo(body, { dx: 0.5, ms: 900 }); await h.hold(2600); h.unfocus(); }
+      }
+      await h.hold(500);
+    },
+    async after(page) { await page.keyboard.press('Escape'); },
+  },
+  {
+    id: 'attendance-d', device: 'desktop', who: 'owner', route: '/attendance',
+    desc: '근태 데스크탑 — 오늘 출근(근무 중·근무 시간)과 이번 주 근무 합계, 날짜별 출근·퇴근·휴게 기록.',
+    beats: { today: '오늘 근무 중 — 출근 시각·근무 시간·이번 주 합계', week: '이번 주 출퇴근 기록' },
+    async run(h) {
+      await h.hold(500);
+      const st = await h.rectOf('근무중', { minX: 230 }) || await h.rectOf('근무 중', { minX: 230 });
+      h.beat('today');
+      if (st) { h.focus({ x: 240, y: st.y - 24, w: h.vp.width - 260, h: 132 }, { label: '오늘', pad: 0 }); await h.move(1460, st.y + 40, 900); await h.hold(2400); h.unfocus(); }
+      const th = await h.rectOf('출근', { exact: true, minX: 400 });
+      if (th) { h.beat('week'); h.focus({ x: 240, y: th.y - 18, w: h.vp.width - 260, h: 380 }, { label: '이번 주 기록', pad: 0 }); await h.move(1100, th.y + 160, 1000); await h.move(1100, th.y + 300, 900); await h.hold(1800); h.unfocus(); }
+      await h.hold(500);
+    },
+  },
+  {
+    id: 'cue-d', device: 'desktop', who: 'owner', route: '/talk',
+    desc: 'Cue(AI 팀원) 데스크탑 — 팀 대화방에서 대표가 Cue 에게 이번 주 마감 업무를 물으면, Cue 가 업무·담당자·진행률을 정리해 답한다.',
+    beats: { ask: 'Cue 에게 묻기(팀 대화방)', answer: 'Cue 의 답 — 마감 업무·담당·진행률 정리' },
+    async prep(page) {
+      await page.evaluate(() => { const e = [...document.querySelectorAll('[data-qtalk-chat]')].find((el) => el.textContent.includes('이번 주 마감')); if (e) e.click(); });
+      await page.waitForFunction(() => document.body.innerText.includes('이번 주 마감 업무 4건이에요'), { timeout: 10000, polling: 100 }).catch(() => {});
+      await sleep(900);
+    },
+    async run(h) {
+      await h.hold(400);
+      const q = await h.blockOf('Cue, 이번 주 마감인 업무', { maxH: 120, maxW: 760, minX: 520 });
+      h.beat('ask');
+      if (q) { h.focus(q, { label: 'Cue 에게 묻기', pad: 10 }); await h.moveTo(q, { dx: 0.6, ms: 900 }); await h.hold(2200); h.unfocus(); }
+      const a = await h.blockOf('이번 주 마감 업무 4건이에요', { maxH: 360, maxW: 900, minX: 520 });
+      h.beat('answer');
+      if (a) { h.focus(a, { label: 'Cue 의 답', pad: 10 }); await h.moveTo(a, { dx: 0.55, dy: 0.6, ms: 1000 }); await h.hold(3200); h.unfocus(); }
+      await h.hold(500);
+    },
+  },
+  {
+    id: 'insights-d', device: 'desktop', who: 'owner', route: '/stats/overview',
+    desc: 'Insights(통계) 데스크탑 — 매출·영업이익·가동률 카드와 12개월 매출·이익 그래프, 팀 생산성(직원별 가동률) 그래프.',
+    beats: { kpi: '핵심 숫자 카드 — 매출·이익·가동률', chart: '12개월 매출·이익 추이 그래프', team: '팀 생산성 — 직원별 가동률' },
+    async run(h) {
+      await h.hold(600);
+      const k = await h.rectOf('매출 (수금)', { minX: 450 }) || await h.rectOf('매출', { minX: 450 });
+      if (k) { h.beat('kpi'); h.focus({ x: 460, y: k.y - 26, w: h.vp.width - 480, h: 190 }, { label: '핵심 숫자', pad: 0 }); await h.move(900, k.y + 30, 900); await h.hold(2200); h.unfocus(); }
+      const c = await h.rectOf('12개월 매출', { minX: 450 });
+      if (c) { h.beat('chart'); h.focus({ x: 460, y: c.y - 10, w: h.vp.width - 480, h: 390 }, { label: '12개월 추이', pad: 0 }); await h.move(1300, c.y + 140, 1000); await h.hold(2400); h.unfocus(); }
+      const tab = await h.rectOf('팀 생산성', { maxX: 440 });
+      if (tab) {
+        await h.click(tab, { dx: 0.4 });
+        await h.waitFor(() => document.body.innerText.includes('직원별 가동률'), null, { label: 'tab' }); await h.wait(900, 'chart');
+        const t2 = await h.rectOf('직원별 가동률', { minX: 450 });
+        h.beat('team');
+        if (t2) { h.focus({ x: 460, y: t2.y - 10, w: h.vp.width - 480, h: 380 }, { label: '팀 생산성', pad: 0 }); await h.move(710, t2.y + 200, 1000); await h.hold(2400); h.unfocus(); }
+      }
+      await h.hold(500);
+    },
+  },
+  {
+    id: 'settings-d', device: 'desktop', who: 'owner', route: '/business/members',
+    desc: '설정·권한 데스크탑 — 멤버(대표·멤버·Cue AI 팀원)와 역할을 보고, 권한 화면에서 메뉴별 권한을 본다.',
+    beats: { members: '멤버 목록 — 역할(오너·멤버·Cue)', perms: '권한 — 메뉴별 접근 범위' },
+    async run(h) {
+      await h.hold(500);
+      const m = await h.rectOf('김서연', { minX: 470 });
+      h.beat('members');
+      if (m) { h.focus({ x: 470, y: m.y - 30, w: h.vp.width - 490, h: 300 }, { label: '멤버', pad: 0 }); await h.move(1460, m.y + 10, 900); await h.move(1460, m.y + 160, 900); await h.hold(1800); h.unfocus(); }
+      const p = await h.rectOf('권한', { exact: true, maxX: 440 });
+      if (p) {
+        await h.click(p, { dx: 0.4 });
+        await h.waitFor(() => /permissions/.test(location.pathname), null, { label: 'tab' }); await h.wait(1200, 'load');
+        h.beat('perms');
+        await h.move(1000, 420, 1000); await h.hold(2600);
+      }
+      await h.hold(400);
     },
   },
 ];
