@@ -29,6 +29,8 @@ export const DRAFT_KINDS = {
   'sale-interaction-body': { ttlMs: 7 * DAY, mode: 'append', owners: ['components/QSale/RecordModal.tsx'] },
   // 플랫폼 관리자 손님 문의 회신 초안 — 서버에 저장하지 않고 메일 앱으로 넘기는 글. 문의마다 따로(2026-10-29).
   'admin-inquiry-reply': { ttlMs: 7 * DAY, mode: 'append', owners: ['pages/Admin/AdminInquiriesPage.tsx'] },
+  // 플랫폼 관리자 영상 공방 — 새 영상 요청의 설명(길게 쓰는 지시문). 등록 전 창을 닫으면 사라지던 값(2026-12-06).
+  'admin-video-brief': { ttlMs: 7 * DAY, mode: 'append', owners: ['pages/Admin/videos/VideoRequestDrawer.tsx'] },
   // PlanQ 안내방 — PlanQ 팀이 워크스페이스에 쓰는 답(2026-11-04). 방(워크스페이스)마다 따로. 안내방·신규 고객 팔로업이 같은 부품.
   'admin-support-reply': { ttlMs: 7 * DAY, mode: 'append', owners: ['pages/Admin/AdminSupportThread.tsx'] },
   'sale-lost-note': { ttlMs: 7 * DAY, mode: 'append', owners: ['components/QSale/LostReasonModal.tsx'] },

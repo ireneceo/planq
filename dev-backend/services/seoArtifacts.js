@@ -276,7 +276,11 @@ async function generateSeoArtifacts({ dir = frontendDir(), log = console } = {})
   const urls = [];     // sitemap 항목
 
   // 글 목록은 목록 페이지(/insights/ · /guide/)의 본문 링크로도 쓴다 — 크롤러가 글로 따라 들어가게
-  const blog = await HelpArticle.findAll({ where: BLOG_WHERE, attributes: ['slug', 'title_ko', 'summary_ko', 'body_ko', 'blog_published_at', 'updatedAt', 'og_image_path'] });
+  const blog = await HelpArticle.findAll({ where: BLOG_WHERE, attributes: ['slug', 'title_ko', 'summary_ko', 'body_ko', 'blog_published_at', 'updatedAt', 'og_image_path', 'marketing_video_id'] });
+  // 영상 자동 글의 머리 영상 — 공개 술어 한 함수(marketingVideo.publishedWhere) · VideoObject JSON-LD (DEMO_VIDEO_DESIGN §10·§21.8)
+  const MV = require('./video/marketingVideo');
+  const videoIds = blog.map((a) => a.marketing_video_id).filter(Boolean);
+  const videoById = new Map(videoIds.length ? (await require('../models').MarketingVideo.findAll({ where: MV.publishedWhere({ id: videoIds }) })).map((m) => [m.id, m]) : []);
   const wiki = await HelpArticle.findAll({ where: WIKI_PUBLIC_WHERE, attributes: ['slug', 'title_ko', 'summary_ko', 'body_ko', 'updatedAt'] });
   const blogSlugSet = new Set(blog.map((a) => a.slug));
   const listBlocks = (kind) => (kind === 'insights'
@@ -371,6 +375,7 @@ async function generateSeoArtifacts({ dir = frontendDir(), log = console } = {})
           ent.org,
           ...(st.faq.length ? [faqLd(st.faq)] : []),
           { '@type': 'Article', headline: a.title_ko, description: desc, url: loc, inLanguage: 'ko', datePublished: a.blog_published_at, dateModified: a.updatedAt, author: org, publisher: org },
+          ...(a.marketing_video_id && videoById.has(a.marketing_video_id) ? [(() => { const v = MV.videoJsonLd(videoById.get(a.marketing_video_id)); delete v['@context']; return v; })()] : []),
           breadcrumb(origin, [{ name: 'PlanQ', path: '/' }, { name: '인사이트', path: '/insights/' }, { name: a.title_ko, path: `/insights/${encodeURIComponent(a.slug)}/` }]),
         ] },
       }).replace('<html lang="ko">', '<html lang="ko" data-seo-generated="1">'),

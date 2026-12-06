@@ -79,12 +79,14 @@ function visibilityWhere(req) {
 
 // #194 — 'updates'(제품 공지) 카테고리 id 캐시. 위키 read 표면(목록·검색)에서 공지를 걸러낸다.
 //   콘텐츠 원천은 help_articles 이지만 updates 는 도움말이 아니므로 위키 브라우즈에 섞이면 안 됨.
-let _updatesCatId; let _updatesCatAt = 0;
-async function updatesCategoryId() {
-  if (_updatesCatId !== undefined && Date.now() - _updatesCatAt < 300000) return _updatesCatId;
-  const c = await HelpCategory.findOne({ where: { slug: 'updates' }, attributes: ['id'] });
-  _updatesCatId = c ? c.id : null; _updatesCatAt = Date.now();
-  return _updatesCatId;
+//   2026-12-06 'videos'(기능 영상 자동 글 — 블로그용)도 같은 이유로 거른다(DEMO_VIDEO_DESIGN §21.8 차단 1).
+const NON_HELP_SLUGS = ['updates', 'videos'];
+let _updatesCatIds; let _updatesCatAt = 0;
+async function nonHelpCategoryIds() {
+  if (_updatesCatIds !== undefined && Date.now() - _updatesCatAt < 300000) return _updatesCatIds;
+  const cs = await HelpCategory.findAll({ where: { slug: NON_HELP_SLUGS }, attributes: ['id'] });
+  _updatesCatIds = cs.map((c) => c.id); _updatesCatAt = Date.now();
+  return _updatesCatIds;
 }
 
 // ─── GET /categories — 발행 article 있는 카테고리만 ───
@@ -96,7 +98,7 @@ router.get('/categories', optionalAuth, async (req, res, next) => {
     // #194 — 'updates'(제품 공지/체인지로그) 카테고리는 도움말이 아니므로 위키 목록에서 제외.
     const inApp = isAppRequest(req);
     const cats = await HelpCategory.findAll({
-      where: { slug: { [Op.ne]: 'updates' } },
+      where: { slug: { [Op.notIn]: NON_HELP_SLUGS } },
       include: [{
         // 앱이면 거를 글 본문까지 읽어 센다(앱에서 0건이 되는 분류는 빠진다)
         model: HelpArticle, as: 'articles',
@@ -137,8 +139,8 @@ router.get('/articles', optionalAuth, async (req, res, next) => {
       where.category_id = catId;
     } else {
       // 카테고리 필터가 없으면 updates(제품 공지)는 위키 목록에서 제외 (#194)
-      const upId = await updatesCategoryId();
-      if (upId) where.category_id = { [Op.ne]: upId };
+      const upIds = await nonHelpCategoryIds();
+      if (upIds.length) where.category_id = { [Op.notIn]: upIds };
     }
 
     const q = String(req.query.q || '').trim();

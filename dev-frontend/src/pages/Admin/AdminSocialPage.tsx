@@ -15,28 +15,33 @@ import { listRowTitleCss } from '../../theme/tokens';
 import { formatDay } from '../../utils/dateFormat';
 import { onSocket } from '../../services/socket';
 import SocialArticleDrawer from './social/SocialArticleDrawer';
-import { SOCIAL_API, socialCall, type SocialAccount, type SocialArticleRow, type SocialChannel } from './social/socialApi';
+import SocialVideosPanel from './social/SocialVideosPanel';
+import { SOCIAL_API, socialCall, type SocialAccount, type SocialArticleRow, type SocialChannel, type SocialReady, type TestAccountFor } from './social/socialApi';
+import SocialChannelsPanel from './social/SocialChannelsPanel';
 
 interface Overview { channels: SocialChannel[]; accounts: SocialAccount[]; publish_enabled: boolean }
 
 export default function AdminSocialPage() {
   const { t } = useTranslation('admin');
   const [params, setParams] = useSearchParams();
-  const tab = params.get('tab') === 'channels' ? 'channels' : 'articles';
+  const tabParam = params.get('tab');
+  const tab = tabParam === 'channels' || params.get('connected') || params.get('connect_error') ? 'channels' : tabParam === 'videos' ? 'videos' : 'articles';
+  const [videoCount, setVideoCount] = useState<number | null>(null);
   const articleId = Number(params.get('article')) || null;
   const [category, setCategory] = useState('');
   const [overview, setOverview] = useState<Overview | null>(null);
   const [rows, setRows] = useState<SocialArticleRow[] | null>(null);
   const [err, setErr] = useState<string | null>(null);
-  const [openGuide, setOpenGuide] = useState<string | null>(null);
+  const [ready, setReady] = useState<SocialReady | null>(null);
 
   const load = useCallback(async () => {
     try {
-      const [ov, list] = await Promise.all([
+      const [ov, list, rd] = await Promise.all([
         socialCall<Overview>(`${SOCIAL_API}/overview`),
         socialCall<SocialArticleRow[]>(`${SOCIAL_API}/articles${category ? `?category=${encodeURIComponent(category)}` : ''}`),
+        socialCall<SocialReady>(`${SOCIAL_API}/ready`),
       ]);
-      setOverview(ov); setRows(list); setErr(null);
+      setOverview(ov); setRows(list); setReady(rd); setErr(null);
     } catch (e) { setErr((e as Error).message); }
   }, [category]);
   useEffect(() => { void load(); }, [load]);
@@ -64,15 +69,24 @@ export default function AdminSocialPage() {
   ];
   const catLabel = (c: string | null) => (c && ['insights', 'updates'].includes(c) ? t(`social.cat.${c}`) : c || t('social.cat.none'));
   const channels = overview?.channels || [];
+  // 자동 발송이 켜져 있고(서버) 계정이 연결됐는데 그 채널이 아직 «준비됨» 이 아니면 — 승인된 게시물 카드에 [시험으로 지금 보내기]
+  const testAccountFor: TestAccountFor = (provider) => {
+    if (!ready?.publish_enabled) return null;
+    if (ready.providers.find((x) => x.provider === provider)?.ready) return null;
+    const acc = overview?.accounts.find((a) => a.provider === provider && a.status === 'active');
+    return acc ? { id: acc.id, name: acc.display_name || '' } : null;
+  };
 
   return (
     <PageShell
       title={t('social.title') as string}
-      count={tab === 'articles' && rows ? rows.length : undefined}
+      count={tab === 'articles' && rows ? rows.length : tab === 'videos' && videoCount != null ? videoCount : undefined}
       actions={(
         <SegmentedToggle role="tablist">
           <SegmentedBtn type="button" role="tab" $active={tab === 'articles'} aria-selected={tab === 'articles'}
             onClick={() => setQuery({ tab: null })}>{t('social.tabArticles')}</SegmentedBtn>
+          <SegmentedBtn type="button" role="tab" $active={tab === 'videos'} aria-selected={tab === 'videos'}
+            data-testid="social-tab-videos" onClick={() => setQuery({ tab: 'videos', article: null })}>{t('social.tabVideos')}</SegmentedBtn>
           <SegmentedBtn type="button" role="tab" $active={tab === 'channels'} aria-selected={tab === 'channels'}
             data-testid="social-tab-channels" onClick={() => setQuery({ tab: 'channels', article: null })}>{t('social.tabChannels')}</SegmentedBtn>
         </SegmentedToggle>
@@ -119,34 +133,16 @@ export default function AdminSocialPage() {
             </List>
           )}
         </>
+      ) : tab === 'videos' ? (
+        <SocialVideosPanel channels={channels} accounts={overview?.accounts || []} testAccountFor={testAccountFor} onError={setErr} onCount={setVideoCount} />
       ) : (
-        <ChannelGrid>
-          {channels.map((ch) => {
-            const acc = overview?.accounts.find((a) => a.provider === ch.provider && a.status === 'active');
-            const semi = ch.mode === 'semi';
-            return (
-              <ChannelCard key={ch.provider} data-testid={`social-channel-${ch.provider}`}>
-                <ChHead>
-                  <ChName>{t(`social.provider.${ch.provider}`)}</ChName>
-                  <ChState $ok={semi || !!acc}>
-                    {semi ? t('social.mode.semi') : acc ? t('social.channels.connected') : t('social.channels.notConnected')}
-                  </ChState>
-                </ChHead>
-                <ChDesc>{semi ? t('social.channels.semiReady') : acc ? acc.display_name : t('social.channels.autoLater')}</ChDesc>
-                <GuideToggle type="button" aria-expanded={openGuide === ch.provider}
-                  onClick={() => setOpenGuide(openGuide === ch.provider ? null : ch.provider)}>
-                  {t('social.channels.howTo')} {openGuide === ch.provider ? '▴' : '▾'}
-                </GuideToggle>
-                {openGuide === ch.provider && <Guide>{t(`social.channels.guide.${ch.provider}`)}</Guide>}
-              </ChannelCard>
-            );
-          })}
-        </ChannelGrid>
+        <SocialChannelsPanel channels={channels} accounts={overview?.accounts || []} ready={ready} onChanged={() => { void load(); }} onError={setErr} />
       )}
 
       <SocialArticleDrawer
         articleId={tab === 'articles' ? articleId : null}
         channels={channels}
+        testAccountFor={testAccountFor}
         onClose={() => setQuery({ article: null })}
         onListChanged={() => { void load(); }}
       />
@@ -189,17 +185,3 @@ const CountChip = styled.span<{ $s: string }>`
   padding: 1px 8px; border-radius: 999px; font-size: 0.75rem; font-weight: 600;
   background: ${(p) => COUNT_COLOR[p.$s][0]}; color: ${(p) => COUNT_COLOR[p.$s][1]};
 `;
-const ChannelGrid = styled.div`display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px;`;
-const ChannelCard = styled.section`border: 1px solid #E2E8F0; border-radius: 12px; padding: 14px; background: #fff; display: flex; flex-direction: column; gap: 8px;`;
-const ChHead = styled.div`display: flex; align-items: center; justify-content: space-between; gap: 8px;`;
-const ChName = styled.h3`margin: 0; font-size: 0.9375rem; font-weight: 700; color: #0F172A;`;
-const ChState = styled.span<{ $ok: boolean }>`
-  font-size: 0.75rem; padding: 2px 10px; border-radius: 999px;
-  background: ${(p) => (p.$ok ? '#FEF3C7' : '#F1F5F9')}; color: ${(p) => (p.$ok ? '#92400E' : '#64748B')};
-`;
-const ChDesc = styled.p`margin: 0; font-size: 0.8125rem; color: #475569; line-height: 1.5;`;
-const GuideToggle = styled.button`
-  align-self: flex-start; height: 32px; padding: 0 10px; border-radius: 6px; border: 1px solid #E2E8F0; background: #fff;
-  font-size: 0.75rem; color: #0D9488; cursor: pointer; &:hover { border-color: #14B8A6; }
-`;
-const Guide = styled.p`margin: 0; font-size: 0.75rem; color: #475569; line-height: 1.6; background: #F8FAFC; border-radius: 8px; padding: 10px 12px;`;

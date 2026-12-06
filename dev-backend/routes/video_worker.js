@@ -45,7 +45,8 @@ router.post('/claim', async (req, res) => {
     const version = r.job.payload && r.job.payload.approved_version_id ? await VideoVersion.findByPk(r.job.payload.approved_version_id) : null;
     return successResponse(res, {
       job: { id: r.job.id, kind: r.job.kind, attempts: r.job.attempts, payload: r.job.payload },
-      project: { id: p.id, title: p.title, mode: p.mode, brief: p.brief, target_seconds: p.target_seconds, aspects: p.aspects || ['landscape', 'portrait'], template: p.template, music: p.music },
+      // feature_key·variant(§21.8 차단 2) — 작업자가 허용 장면 울타리·replay(같은 키 완성본) 판정에 쓴다
+      project: { id: p.id, title: p.title, mode: p.mode, brief: p.brief, target_seconds: p.target_seconds, aspects: p.aspects || ['landscape', 'portrait'], template: p.template, music: p.music, feature_key: p.feature_key || null, variant: p.variant || null },
       version: version && version.project_id === p.id ? { id: version.id, version_no: version.version_no, script: version.script } : null,
     });
   } catch (e) { return fail(res, e); }
@@ -140,6 +141,8 @@ router.post('/jobs/:id/complete', async (req, res) => {
       await T.move(p, 'awaiting_link', { reason: 'rendered', patch: { attempts: 0, review_reason: null, review_detail: null, drive_folder_id: req.body.drive && req.body.drive.folder_id ? String(req.body.drive.folder_id).slice(0, 120) : p.drive_folder_id } }, t);
       return { project_id: p.id, status: 'awaiting_link' };
     });
+    // 유튜브 메타·SNS 본문(LLM 1회) — 커밋 뒤 뒤에서. 실패해도 완료는 그대로(관리자 [메타 다시 만들기])
+    setImmediate(() => { require('../services/video/youtubeMeta').generateYoutubeMeta(out.project_id).catch((e) => console.error('[video] youtube meta', e.message)); });
     return successResponse(res, out);
   } catch (e) { return fail(res, e); }
 });

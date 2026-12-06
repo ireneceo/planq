@@ -132,6 +132,7 @@ const AdminFeedbackPage = lazyRetry(() => import('./pages/Admin/AdminFeedbackPag
 const DevStatusPage = lazyRetry(() => import('./pages/Admin/DevStatusPage'));
 const AdminLandingVisitsPage = lazyRetry(() => import('./pages/Admin/AdminLandingVisitsPage'));
 const AdminSocialPage = lazyRetry(() => import('./pages/Admin/AdminSocialPage'));
+const AdminVideosPage = lazyRetry(() => import('./pages/Admin/AdminVideosPage'));
 const AdminCueQuestionsPage = lazyRetry(() => import('./pages/Admin/AdminCueQuestionsPage'));
 const AdminAiUsagePage = lazyRetry(() => import('./pages/Admin/AdminAiUsagePage'));
 const AdminWikiPage = lazyRetry(() => import('./pages/Admin/AdminWikiPage'));
@@ -716,6 +717,12 @@ function ShellApp() {
         <Route path="/admin/social" element={
           <ProtectedRoute requiredRole={['platform_admin']}>
             <MainLayout><AdminSocialPage /></MainLayout>
+          </ProtectedRoute>
+        } />
+        {/* 영상 공방 — 기능 영상 계획표·제작·유튜브 링크·발행(2026-12-06, docs/DEMO_VIDEO_DESIGN.md §20.9·§21) */}
+        <Route path="/admin/videos" element={
+          <ProtectedRoute requiredRole={['platform_admin']}>
+            <MainLayout><AdminVideosPage /></MainLayout>
           </ProtectedRoute>
         } />
         <Route path="/admin/updates" element={

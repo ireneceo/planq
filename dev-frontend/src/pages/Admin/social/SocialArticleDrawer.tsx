@@ -10,7 +10,7 @@ import { onSocket } from '../../../services/socket';
 import SocialPostCard from './SocialPostCard';
 import {
   SOCIAL_API, socialCall, jsonInit, fetchBlobUrl, mediaPath, downloadMedia,
-  type SocialChannel, type SocialPost, type SocialArticleRow,
+  type TestAccountFor, type SocialChannel, type SocialPost, type SocialArticleRow,
 } from './socialApi';
 
 interface Detail { article: SocialArticleRow; posts: SocialPost[] }
@@ -18,11 +18,12 @@ interface Detail { article: SocialArticleRow; posts: SocialPost[] }
 interface Props {
   articleId: number | null;
   channels: SocialChannel[];
+  testAccountFor: TestAccountFor;
   onClose: () => void;
   onListChanged: () => void;
 }
 
-export default function SocialArticleDrawer({ articleId, channels, onClose, onListChanged }: Props) {
+export default function SocialArticleDrawer({ articleId, channels, testAccountFor, onClose, onListChanged }: Props) {
   const { t } = useTranslation('admin');
   const [detail, setDetail] = useState<Detail | null>(null);
   const [angle, setAngle] = useState<number | null>(null);
@@ -142,7 +143,7 @@ export default function SocialArticleDrawer({ articleId, channels, onClose, onLi
             {posts.map((p) => (
               <SocialPostCard key={p.id} post={p} slug={a.slug}
                 maxChars={channels.find((c) => c.provider === p.provider)?.max_chars || 5000}
-                onChanged={onPostChanged} onError={setErr} />
+                testAccount={testAccountFor(p.provider)} onChanged={onPostChanged} onError={setErr} />
             ))}
           </>
         )}

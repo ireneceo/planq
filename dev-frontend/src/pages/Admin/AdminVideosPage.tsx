@@ -1,0 +1,229 @@
+// 플랫폼 관리자 > 영상 공방 (2026-12-06) — 기능 소개·쇼츠 영상 계획표 → 작업자 제작 → 유튜브 링크 대기 → 발행.
+//   서버 dev-backend/routes/admin_videos.js · 설계 docs/DEMO_VIDEO_DESIGN.md §20.9(D′2 화면) · §21(전 기능 일괄).
+//   Irene 12-06: «우리 영상편집하는 기능 어디에 있어? 지금 플랫폼관리에서 메뉴 어디서든 볼 수가 없어» — 화면이 없던 것.
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import styled from 'styled-components';
+import { useTranslation } from 'react-i18next';
+import PageShell from '../../components/Layout/PageShell';
+import EmptyState from '../../components/Common/EmptyState';
+import { SegmentedToggle, SegmentedBtn } from '../../components/Common/segmentedToggle';
+import { useVisibilityRefresh } from '../../hooks/useVisibilityRefresh';
+import { listRowTitleCss } from '../../theme/tokens';
+import { formatDay } from '../../utils/dateFormat';
+import { onSocket } from '../../services/socket';
+import { VIDEO_API, videoCall, jsonInit, type VideoProject, type VideoSettings, type VideoStatus } from './videos/videoApi';
+import VideoRequestDrawer from './videos/VideoRequestDrawer';
+import VideoProjectDrawer from './videos/VideoProjectDrawer';
+import VideoBulkPublish from './videos/VideoBulkPublish';
+import VideoScheduleDrawer from './videos/VideoScheduleDrawer';
+import VideoPlanTools from './videos/VideoPlanTools';
+
+type Tab = 'plan' | 'await' | 'review' | 'published';
+const TAB_STATUSES: Record<Tab, VideoStatus[]> = {
+  plan: ['producing', 'planned'],
+  await: ['awaiting_link'],
+  review: ['needs_review', 'failed'],
+  published: ['published'],
+};
+const TABS: Tab[] = ['plan', 'await', 'review', 'published'];
+const WORKER_FRESH_MS = 3 * 60_000;
+
+export default function AdminVideosPage() {
+  const { t } = useTranslation('admin');
+  const [params, setParams] = useSearchParams();
+  const tab: Tab = (TABS as string[]).includes(params.get('tab') || '') ? (params.get('tab') as Tab) : 'plan';
+  const openId = Number(params.get('video')) || null;
+  const [rows, setRows] = useState<VideoProject[] | null>(null);
+  const [settings, setSettings] = useState<VideoSettings | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [creating, setCreating] = useState(false);
+  const [scheduleOpen, setScheduleOpen] = useState(false);
+  const [moving, setMoving] = useState(false);
+
+  const load = useCallback(async () => {
+    try {
+      const [list, st] = await Promise.all([
+        videoCall<VideoProject[]>(`${VIDEO_API}/projects?status=planned,producing,needs_review,failed,awaiting_link,published`),
+        videoCall<VideoSettings>(`${VIDEO_API}/settings`),
+      ]);
+      setRows(list); setSettings(st); setErr(null);
+    } catch (e) { setErr((e as Error).message); }
+  }, []);
+  useEffect(() => { void load(); }, [load]);
+  useVisibilityRefresh(() => { void load(); });
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const off = onSocket('video:changed', () => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => { void load(); }, 250);
+    });
+    const onRe = () => { void load(); };
+    window.addEventListener('socket:reconnected', onRe);
+    return () => { off(); window.removeEventListener('socket:reconnected', onRe); if (timer) clearTimeout(timer); };
+  }, [load]);
+  // 작업자 신호·진행률은 상태 전이가 아니라 소켓이 없다 — 제작 중인 것이 있고 화면이 보일 때만 30초마다
+  const producing = (rows || []).some((r) => r.status === 'producing');
+  useEffect(() => {
+    if (!producing) return undefined;
+    const id = setInterval(() => { if (document.visibilityState === 'visible') void load(); }, 30_000);
+    return () => clearInterval(id);
+  }, [producing, load]);
+
+  const setQuery = (patch: Record<string, string | null>) => {
+    const next = new URLSearchParams(params);
+    for (const [k, v] of Object.entries(patch)) { if (v == null) next.delete(k); else next.set(k, v); }
+    setParams(next, { replace: true });
+  };
+  const openVideo = (id: number) => setQuery({ video: openId === id ? null : String(id) }); // 재클릭 = 닫기
+
+  const byTab = useMemo(() => {
+    const out: Record<Tab, VideoProject[]> = { plan: [], await: [], review: [], published: [] };
+    for (const r of rows || []) for (const k of TABS) if (TAB_STATUSES[k].includes(r.status)) out[k].push(r);
+    out.plan.sort((a, b) => (a.status === b.status ? a.plan_order - b.plan_order || a.id - b.id : a.status === 'producing' ? -1 : 1));
+    out.published.sort((a, b) => String(b.published_at || '').localeCompare(String(a.published_at || '')));
+    return out;
+  }, [rows]);
+  const list = byTab[tab];
+
+  // 계획표 순서 — 위/아래 한 칸(planned 끼리만)
+  const move = async (id: number, dir: -1 | 1) => {
+    const planned = byTab.plan.filter((r) => r.status === 'planned');
+    const i = planned.findIndex((r) => r.id === id);
+    const j = i + dir;
+    if (i < 0 || j < 0 || j >= planned.length || moving) return;
+    const ids = planned.map((r) => r.id);
+    [ids[i], ids[j]] = [ids[j], ids[i]];
+    setMoving(true);
+    try { await videoCall(`${VIDEO_API}/projects/reorder`, jsonInit('POST', { ids })); await load(); } catch (e) { setErr((e as Error).message); } finally { setMoving(false); }
+  };
+
+  const seen = settings?.worker_seen_at ? new Date(settings.worker_seen_at) : null;
+  const workerOn = !!seen && Date.now() - seen.getTime() < WORKER_FRESH_MS;
+  const sc = settings?.schedule;
+  const why = settings?.now_allows && !settings.now_allows.ok ? settings.now_allows.why : null;
+  const nextPlanned = byTab.plan.find((r) => r.status === 'planned');
+
+  return (
+    <PageShell
+      title={t('video.title') as string}
+      count={rows ? list.length : undefined}
+      actions={(
+        <SegmentedToggle role="tablist">
+          {TABS.map((k) => (
+            <SegmentedBtn key={k} type="button" role="tab" $active={tab === k} aria-selected={tab === k}
+              data-testid={`video-tab-${k}`} onClick={() => setQuery({ tab: k === 'plan' ? null : k, video: null })}>
+              {t(`video.tab.${k}`)}{k !== 'plan' && byTab[k].length > 0 ? ` ${byTab[k].length}` : ''}
+            </SegmentedBtn>
+          ))}
+        </SegmentedToggle>
+      )}
+    >
+      <StatusBar data-testid="video-status">
+        <Dot $on={workerOn} aria-hidden />
+        <span>{workerOn ? t('video.worker.on') : seen ? t('video.worker.lastSeen', { when: formatDay(seen.toISOString()) }) : t('video.worker.never')}</span>
+        <Sep aria-hidden>·</Sep>
+        <span>
+          {sc?.enabled
+            ? t('video.schedule.summary', { from: sc.window.from, to: sc.window.to, n: sc.per_day })
+            : t('video.schedule.off')}
+          {nextPlanned ? ` · ${t('video.schedule.next', { title: nextPlanned.title })}` : ''}
+          {why && sc?.enabled ? ` · ${t(`video.schedule.why.${why}`, { defaultValue: why })}` : ''}
+        </span>
+        <BarBtn type="button" onClick={() => setScheduleOpen(true)} data-testid="video-schedule-open">{t('video.schedule.edit')}</BarBtn>
+      </StatusBar>
+      {err && <ErrLine role="alert">{t(`video.err.${err}`, { defaultValue: t('video.err.generic', { code: err }) })}</ErrLine>}
+
+      {tab === 'plan' && (
+        <VideoPlanTools onNew={() => setCreating(true)} onChanged={() => { void load(); }} onError={setErr} />
+      )}
+      {tab === 'await' && <Note>{t('video.awaitNote')}</Note>}
+      {tab === 'await' && byTab.await.length > 0 && <VideoBulkPublish rows={byTab.await} onPublished={() => { void load(); }} />}
+
+      {!rows ? <Dim>{t('video.loading')}</Dim> : list.length === 0 ? (
+        <EmptyState title={t(`video.empty.${tab}.title`) as string} description={t(`video.empty.${tab}.desc`) as string} />
+      ) : (
+        <List>
+          {list.map((r, idx) => {
+            const plannedIdx = tab === 'plan' && r.status === 'planned' ? byTab.plan.filter((x) => x.status === 'planned').findIndex((x) => x.id === r.id) : -1;
+            const plannedCount = byTab.plan.filter((x) => x.status === 'planned').length;
+            return (
+              <Row key={r.id} $active={openId === r.id} data-testid={`video-row-${r.id}`}>
+                <RowBtn type="button" onClick={() => openVideo(r.id)}>
+                  {tab === 'plan' && <Order aria-hidden>{r.status === 'producing' ? '▶' : idx + 1 - byTab.plan.filter((x) => x.status === 'producing').length}</Order>}
+                  <RowMain>
+                    <RowTitle>{r.title}</RowTitle>
+                    <RowMeta>
+                      <StatusChip $s={r.status}>{t(`video.status.${r.status}`, { defaultValue: r.status })}</StatusChip>
+                      <span>{t(`video.mode.${r.mode}`, { defaultValue: r.mode })}</span>
+                      <span>{t('video.seconds', { n: r.target_seconds })}</span>
+                      <span>{(r.aspects || ['landscape', 'portrait']).map((a) => t(`video.aspect.${a}`)).join(' · ')}</span>
+                      {r.status === 'published' && r.published_at && <span>{formatDay(r.published_at)}</span>}
+                    </RowMeta>
+                    {(r.status === 'needs_review' || r.status === 'failed') && r.review_reason && (
+                      <Reason>{t(`video.reason.${r.review_reason}`, { defaultValue: t('video.reason.other', { code: r.review_reason }) })}</Reason>
+                    )}
+                  </RowMain>
+                </RowBtn>
+                {plannedIdx >= 0 && (
+                  <OrderBtns>
+                    <IconBtn type="button" aria-label={t('video.moveUp') as string} disabled={moving || plannedIdx === 0} onClick={() => { void move(r.id, -1); }}>▲</IconBtn>
+                    <IconBtn type="button" aria-label={t('video.moveDown') as string} disabled={moving || plannedIdx === plannedCount - 1} onClick={() => { void move(r.id, 1); }}>▼</IconBtn>
+                  </OrderBtns>
+                )}
+              </Row>
+            );
+          })}
+        </List>
+      )}
+
+      <VideoRequestDrawer open={creating} onClose={() => setCreating(false)} onSaved={() => { setCreating(false); void load(); }} />
+      <VideoProjectDrawer projectId={openId} onClose={() => setQuery({ video: null })} onChanged={() => { void load(); }} />
+      <VideoScheduleDrawer open={scheduleOpen} schedule={sc || null} onClose={() => setScheduleOpen(false)} onSaved={() => { setScheduleOpen(false); void load(); }} />
+    </PageShell>
+  );
+}
+
+const StatusBar = styled.div`
+  display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; margin-bottom: 12px; padding: 10px 12px;
+  border-radius: 10px; background: #fff; border: 1px solid #E2E8F0; font-size: 0.8125rem; color: #475569;
+`;
+const Dot = styled.span<{ $on: boolean }>`width: 8px; height: 8px; border-radius: 50%; background: ${(p) => (p.$on ? '#14B8A6' : '#CBD5E1')}; flex: none;`;
+const Sep = styled.span`color: #CBD5E1;`;
+const BarBtn = styled.button`
+  margin-left: auto; height: 32px; padding: 0 12px; border-radius: 6px; border: 1px solid #E2E8F0; background: #fff;
+  font-size: 0.8125rem; color: #0F172A; cursor: pointer; &:hover { border-color: #14B8A6; }
+`;
+const Note = styled.p`margin: 0 0 12px; padding: 12px 14px; border-radius: 10px; background: #F0FDFA; color: #134E4A; font-size: 0.8125rem; line-height: 1.6;`;
+const ErrLine = styled.div`margin-bottom: 12px; padding: 10px 12px; border-radius: 8px; background: #FFF1F2; color: #BE123C; font-size: 0.8125rem;`;
+const Dim = styled.div`color: #94A3B8; font-size: 0.8125rem; padding: 24px 0;`;
+const List = styled.div`display: flex; flex-direction: column; gap: 8px;`;
+const Row = styled.div<{ $active: boolean }>`
+  display: flex; align-items: center; gap: 8px; padding: 4px 8px 4px 4px; border-radius: 12px; background: #fff;
+  border: 1px solid ${(p) => (p.$active ? '#14B8A6' : '#E2E8F0')};
+  box-shadow: ${(p) => (p.$active ? '0 0 0 3px rgba(20,184,166,.12)' : 'none')};
+  &:hover { border-color: #5EEAD4; }
+`;
+const RowBtn = styled.button`
+  flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 8px; border: 0; background: none;
+  text-align: left; font: inherit; cursor: pointer;
+`;
+const Order = styled.span`flex: none; width: 28px; text-align: center; font-size: 0.8125rem; font-weight: 700; color: #0D9488;`;
+const RowMain = styled.div`flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 4px;`;
+const RowTitle = styled.div`${listRowTitleCss} color: #0F172A; line-height: 1.4; overflow-wrap: anywhere;`;
+const RowMeta = styled.div`display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; font-size: 0.75rem; color: #64748B;`;
+const Reason = styled.div`font-size: 0.75rem; color: #B45309;`;
+const STATUS_COLOR: Record<string, [string, string]> = {
+  planned: ['#F1F5F9', '#475569'], producing: ['#CCFBF1', '#0F766E'], needs_review: ['#FEF3C7', '#92400E'],
+  failed: ['#FFE4E6', '#BE123C'], awaiting_link: ['#E0F2FE', '#0369A1'], published: ['#DCFCE7', '#15803D'], archived: ['#F1F5F9', '#94A3B8'],
+};
+const StatusChip = styled.span<{ $s: string }>`
+  padding: 1px 8px; border-radius: 999px; font-size: 0.75rem; font-weight: 600;
+  background: ${(p) => (STATUS_COLOR[p.$s] || ['#F1F5F9', '#475569'])[0]}; color: ${(p) => (STATUS_COLOR[p.$s] || ['#F1F5F9', '#475569'])[1]};
+`;
+const OrderBtns = styled.div`display: flex; flex-direction: column; gap: 2px; flex: none;`;
+const IconBtn = styled.button`
+  width: 36px; height: 22px; border-radius: 6px; border: 1px solid #E2E8F0; background: #fff; color: #64748B; font-size: 0.625rem; cursor: pointer;
+  &:hover:not(:disabled) { border-color: #14B8A6; color: #0D9488; }
+  &:disabled { opacity: 0.35; cursor: default; }
+`;

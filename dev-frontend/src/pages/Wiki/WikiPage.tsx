@@ -4,6 +4,8 @@ import { useTranslation } from 'react-i18next';
 import styled from 'styled-components';
 import WikiFrame from './WikiFrame';
 import HighlightText from '../../components/Common/HighlightText';
+import YouTubeLite from '../../components/Common/YouTubeLite';
+import { useMarketingVideos } from '../../hooks/useMarketingVideos';
 import { fetchWikiCategories, fetchWikiArticles, wikiLang, type WikiCategory, type WikiArticleSummary } from '../../services/wiki';
 import { mediaPhone } from '../../theme/breakpoints';
 
@@ -73,6 +75,11 @@ export default function WikiPage() {
     setSp(next, { replace: true });
   };
 
+  // 카테고리 머리 영상 — 카테고리 slug = 기능 key(featureCatalog)일 때 그 기능 설명 영상(DEMO_VIDEO_DESIGN §21.3·§21.8 차단 1).
+  //   기능이 아닌 카테고리·영상 없음이면 서버가 빈 목록(또는 400) → 아무것도 안 그린다.
+  const { videos: catVideos } = useMarketingVideos({ feature: activeCategory, variant: 'explainer', enabled: !!activeCategory && !query });
+  const catVideo = catVideos.find((v) => v.feature_key === activeCategory) || null;
+
   const openArticle = (slug: string) => navigate(`/guide/a/${slug}`);
 
   const catById = useMemo(() => {
@@ -119,6 +126,12 @@ export default function WikiPage() {
               <Chip key={c.id} $active={activeCategory === c.slug} onClick={() => selectCategory(c.slug)}>{c.title}</Chip>
             ))}
           </Chips>
+
+          {catVideo && !query && (
+            <CatVideo data-testid="wiki-category-video" aria-label={t('page.categoryVideo', '이 기능 영상') as string}>
+              <YouTubeLite video={catVideo} />
+            </CatVideo>
+          )}
 
           {loading ? (
             <Muted>{t('page.loading')}</Muted>
@@ -172,6 +185,8 @@ const Chip = styled.button<{ $active?: boolean }>`
   font-size: 0.8125rem; font-weight: 600; padding: 7px 14px; border-radius: 999px; cursor: pointer;
   &:hover { border-color: #F43F5E; }
 `;
+
+const CatVideo = styled.section`max-width: 720px; margin: 0 0 20px;`;
 
 const ArtGrid = styled.div`
   display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px;

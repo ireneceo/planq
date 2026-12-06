@@ -17,6 +17,7 @@
     "directory": "회사 찾기"
   },
   "hero": {
+    "watchVideo": "1분 만에 보기",
     "slogan": "일이 일이 되지 않게",
     "preHeadline": "업무, 프로젝트, 사람, 시간, 고객, 청구를",
     "headline1": "하나로 연결해",
@@ -242,6 +243,7 @@
     "security": "보안·데이터 정책"
   },
   "featuresPage": {
+    "shortLabel": "영상으로 보기",
     "eyebrow": "FEATURES",
     "title": "필요한 건 전부 여기 있습니다.",
     "sub": "PlanQ는 하나의 흐름으로 연결됩니다. 도구를 옮겨 다닐 일이 없습니다.",
@@ -933,6 +935,7 @@
     "scopeMigration": "대량 자료 이전"
   },
   "blogPost": {
+    "featureVideo": "이 기능 영상으로 보기",
     "back": "인사이트 목록으로",
     "loading": "불러오는 중…",
     "notFound": "글을 찾을 수 없습니다.",

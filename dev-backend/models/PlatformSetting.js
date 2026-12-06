@@ -131,6 +131,11 @@ PlatformSetting.init({
   //   배포 닫기가 이 시각 전에 «고쳤지만 배포 전» 으로 단 옛 검토중만 옛 규칙대로 닫는다(services/feedbackStatus.approvalSince).
   //   ★ 칸 설명(COMMENT)에 두던 첫 구현은 sync-database(alter)가 배포마다 지워 운영에서 한 번도 안 먹었다(Fable 게이트 FAIL 실측).
   feedback_approval_since: { type: DataTypes.DATE, allowNull: true },
+  // SNS 발송 단계 2 (docs/DEMO_VIDEO_DESIGN.md §21.8 차단 4) — 채널별 «자동 발송 준비됨». 켜진 provider 만 cron 이 집는다.
+  //   읽기·쓰기는 services/social/socialSettings 한 곳. {threads:false,instagram:false,facebook:false,linkedin:false}
+  social_ready: { type: DataTypes.JSON, allowNull: true },
+  // 계정당 하루(KST) 자동 발송 몫 — 기본 1(도배 방지, §21.4). 1~5.
+  social_daily_quota: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 1 },
   updated_by_user_id: {
     type: DataTypes.INTEGER,
     allowNull: true,

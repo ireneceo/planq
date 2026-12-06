@@ -83,6 +83,8 @@ const PURPOSES = {
   //   Irene «마케팅 탁월하게» — 회피·밋밋한 문장이 곧 결함이라 Cue 답과 같은 gpt-5.1. 출력이 길어 상한 넉넉히.
   //   비용은 플랫폼 몫(cue_usage 에 안 센다) · 관리자 perUserLimiter 가 막는다.
   release_note:   { model: 'gpt-5.1', temperature: 0.3, maxTokens: 6000, timeoutMs: 120_000, maxInputChars: 60_000, tier: 'background' },
+  // 기능 영상 유튜브 제목·설명·태그 + 영문 제목·요약 + SNS 채널 본문 — 한 번에(§21.8 비차단 4·11). 영상 1편당 1회.
+  video_youtube_meta: { model: 'gpt-5.1', temperature: 0.5, maxTokens: 5000, timeoutMs: 120_000, maxInputChars: 16_000, tier: 'background' },
   social_draft:   { model: 'gpt-5.1', temperature: 0.6, maxTokens: 6000, timeoutMs: 120_000, maxInputChars: 20_000, tier: 'background' },
   translation:    { model: 'gpt-4o-mini', temperature: 0.1, maxTokens: 2000, timeoutMs: 20_000, maxInputChars: 16_000 },
   // 메일 본문 번역 — 채팅 한 줄과 달리 수천 자다. 20초/2000토큰이면 JSON 이 중간에서 잘려

@@ -8,6 +8,8 @@ import { useTranslation } from 'react-i18next';
 import LandingLayout from '../../components/Landing/LandingLayout';
 import { Container, SubHero, Eyebrow, Title, Sub, Anchors, Anchor, Group, GroupTag, GroupTitle, GroupDesc, SmallCard, SmallName, SmallLead, CtaBand, CtaTitle, CtaSub, CtaBtn } from '../../components/Landing/landingSections';
 import { useReveal } from '../../hooks/useReveal';
+import YouTubeLite from '../../components/Common/YouTubeLite';
+import { useMarketingVideos, pickFeatureVideo, type MarketingVideo } from '../../hooks/useMarketingVideos';
 
 const Reveal: React.FC<{ children: React.ReactNode; as?: React.ElementType }> = ({ children, as = 'div' }) => {
   const ref = useReveal<HTMLElement>();
@@ -50,8 +52,29 @@ const FOUNDATION = ['security', 'i18n', 'gdrive', 'billing', 'org', 'data', 'mob
 const MORE = ['inbox', 'clients', 'signature', 'wiki', 'vault', 'reports', 'focus', 'meeting',
   'attendance', 'guest'] as const;
 
+// Q 카드 → 영상 기능 key(= 도움말 카테고리 slug, 서버 featureCatalog). 카드에 그 기능 쇼츠가 있으면 작게 붙인다(§10 features_<q> · §21.8 차단 1).
+const CARD_FEATURE: Record<string, string> = {
+  talk: 'qtalk', task: 'qtask', note: 'qnote', file: 'qfile', bill: 'qbill',
+  project: 'qproject', calendar: 'qcalendar', docs: 'qdocs', mail: 'qmail', sale: 'qsale',
+};
+const CARD_FEATURE_KEYS = Object.values(CARD_FEATURE);
+
+const FeatureShort: React.FC<{ videos: MarketingVideo[]; card: string }> = ({ videos, card }) => {
+  const { t } = useTranslation('landing');
+  const fk = CARD_FEATURE[card];
+  const v = fk ? pickFeatureVideo(videos, fk, 'short') : null;
+  if (!v || v.variant !== 'short') return null;
+  return (
+    <ShortWrap data-testid={`features-short-${fk}`}>
+      <ShortLabel>{t('featuresPage.shortLabel', '영상으로 보기')}</ShortLabel>
+      <YouTubeLite video={v} compact />
+    </ShortWrap>
+  );
+};
+
 const FeaturesPage: React.FC = () => {
   const { t } = useTranslation('landing');
+  const { videos: shorts } = useMarketingVideos({ feature: CARD_FEATURE_KEYS, variant: 'short' });
 
   return (
     <LandingLayout transparentTop={false}>
@@ -92,6 +115,7 @@ const FeaturesPage: React.FC = () => {
                         </FeatureItem>
                       ))}
                     </FeatureList>
+                    <FeatureShort videos={shorts} card={k} />
                   </FeatureCopy>
                 </Reveal>
                 <Reveal>
@@ -134,6 +158,7 @@ const FeaturesPage: React.FC = () => {
                       </ModuleItem>
                     ))}
                   </ModuleList>
+                  <FeatureShort videos={shorts} card={k} />
                 </ModuleCard>
               </Reveal>
             ))}
@@ -405,4 +430,8 @@ const DarkItem = styled.li`
 `;
 
 // Foundation small card
-
+const ShortWrap = styled.div`
+  margin-top: 16px; display: flex; flex-direction: column; align-items: flex-start; gap: 8px;
+  & > div { margin: 0; }
+`;
+const ShortLabel = styled.span`font-size: 0.75rem; font-weight: 700; color: #0D9488; letter-spacing: 0.5px;`;

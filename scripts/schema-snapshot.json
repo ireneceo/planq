@@ -1,5 +1,5 @@
 {
-  "_generated": "2026-12-05",
+  "_generated": "2026-12-06",
   "_db": "planq_dev_db",
   "_note": "스키마 변경 후 `node scripts/dump-schema.js` 로 갱신할 것. guard-invariants schemacol 이 읽는다.",
   "tables": {
@@ -46,6 +46,30 @@
       "last_used_at",
       "revoked_at",
       "revoked_reason",
+      "created_at",
+      "updated_at"
+    ],
+    "ai_budget_alerts": [
+      "alert_date",
+      "level",
+      "total_usd",
+      "created_at"
+    ],
+    "ai_usage_daily": [
+      "id",
+      "usage_date",
+      "source",
+      "provider",
+      "business_id",
+      "user_id",
+      "purpose",
+      "model",
+      "calls",
+      "blocked_calls",
+      "tokens_in",
+      "tokens_cached",
+      "tokens_out",
+      "cost_usd",
       "created_at",
       "updated_at"
     ],
@@ -1448,7 +1472,9 @@
       "origin_meta",
       "blog_published_at",
       "blog_category",
-      "og_image_path"
+      "og_image_path",
+      "marketing_video_id",
+      "feature_keys"
     ],
     "help_categories": [
       "id",
@@ -1829,6 +1855,26 @@
       "updated_at",
       "match_field",
       "mark_important"
+    ],
+    "marketing_videos": [
+      "id",
+      "title_ko",
+      "title_en",
+      "summary_ko",
+      "summary_en",
+      "youtube_video_id",
+      "aspect",
+      "placement",
+      "feature_key",
+      "variant",
+      "video_project_id",
+      "sort",
+      "published",
+      "published_at",
+      "duration_seconds",
+      "created_by",
+      "created_at",
+      "updated_at"
     ],
     "member_roles": [
       "id",
@@ -2227,7 +2273,9 @@
       "image_gate_l1_off_until",
       "gtm_container_id",
       "feedback_approval_since",
-      "public_pages_enabled"
+      "public_pages_enabled",
+      "social_ready",
+      "social_daily_quota"
     ],
     "post_attachments": [
       "id",
@@ -2881,6 +2929,7 @@
     "social_posts": [
       "id",
       "article_id",
+      "marketing_video_id",
       "account_id",
       "provider",
       "angle",
@@ -2901,7 +2950,9 @@
       "metrics_at",
       "created_by",
       "created_at",
-      "updated_at"
+      "updated_at",
+      "sending_at",
+      "heartbeat_at"
     ],
     "subscriptions": [
       "id",
@@ -3420,6 +3471,8 @@
       "music",
       "placement",
       "channels",
+      "feature_key",
+      "variant",
       "status",
       "plan_order",
       "auto_approve",

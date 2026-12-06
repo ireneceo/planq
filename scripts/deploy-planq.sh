@@ -863,6 +863,13 @@ sync_database() {
   # 2026-11-04 시연 영상 정기 제작(docs/DEMO_VIDEO_DESIGN.md §20): video_projects·versions·jobs·settings 4표 + video_settings 1행. 멱등.
   #   sync-database 만으로는 video_settings 1행이 없어 일정 저장이 500 — 코드 reload 보다 먼저(Fable 비차단 1).
   prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-video.js 2>&1 | tail -6"
+  # 2026-12-06 링크=발행(docs/DEMO_VIDEO_DESIGN.md §21.8) — video_projects.feature_key·variant(위 migrate-video) 뒤에:
+  #   marketing_videos 표 · social_posts.marketing_video_id + article_id NULL 허용 + UNIQUE · help_articles.marketing_video_id·feature_keys ·
+  #   help_categories «videos» 1행(없으면 설명 영상 발행이 videos_category_missing). NULL 허용은 sync 가 못 한다 — 코드 reload 보다 먼저(Fable 완료 검증 차단 1).
+  prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-marketing-videos.js 2>&1 | tail -8"
+  # 2026-12-06 SNS 발송 단계 2 — social_posts.sending_at·heartbeat_at · platform_settings.social_ready·social_daily_quota ·
+  #   ephemeral_tokens.kind ENUM + social_oauth_state·social_media(ENUM 확장은 sync 가 못 한다). 모델이 SELECT 하므로 reload 전.
+  prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-social-stage2.js 2>&1 | tail -8"
   # 2026-10-12 내 순서(사람별 업무 순서) — task_user_orders 표(CREATE IF NOT EXISTS · 재조회 검증).
   #   ★ 순서: PM2 reload 전 — 신 코드의 /my-week 가 이 표를 SELECT 한다(없으면 팝아웃·주간 목록 500).
   prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-task-user-order.js 2>&1 | tail -3"

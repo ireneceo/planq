@@ -6,6 +6,7 @@
 //   매 전이: writeAudit(actor = 관리자 id, 작업자는 null + by:'video-worker') — 같은 트랜잭션.
 const { VideoProject, VideoJob } = require('../../models');
 const { writeAudit } = require('../auditService');
+const { videoSignal } = require('./videoSignal');
 
 class TransitionError extends Error {
   constructor(code, status = 409) { super(code); this.code = code; this.status = status; }
@@ -16,7 +17,7 @@ const ALLOWED = {
   producing: ['awaiting_link', 'needs_review', 'planned', 'failed', 'archived'],
   needs_review: ['planned', 'archived'],
   awaiting_link: ['published', 'archived'],
-  published: ['archived'],
+  published: ['awaiting_link', 'archived'],   // 발행 취소 = 링크 대기로(새 링크로 다시 발행 — Fable 완료 검증 차단 2)
   failed: ['planned', 'archived'],
   archived: [],
 };
@@ -42,6 +43,7 @@ async function move(project, to, { userId = null, reason = null, patch = {} } = 
     userId, businessId: null, action: `video.${to}`, targetType: 'video_project', targetId: project.id,
     oldValue: { status: from }, newValue: { status: to, reason, by: userId ? 'admin' : 'video-worker' },
   }, { transaction: t });
+  videoSignal({ id: project.id, status: to }, t);
   return project;
 }
 

@@ -101,6 +101,10 @@ HelpArticle.init({
     type: DataTypes.STRING(255),
     allowNull: true,
   },
+  // 영상 자동 글(카테고리 videos)의 머리 영상 — BlogPostPage·seoArtifacts 가 글 머리에 그린다(본문 블록 아님 · §21.8 차단 1)
+  marketing_video_id: { type: DataTypes.INTEGER, allowNull: true },
+  // 인사이트 글의 관련 기능(featureCatalog key, 최대 2) — 글 끝 «이 기능 영상으로 보기» 카드(§21.3 · 비차단 8)
+  feature_keys: { type: DataTypes.JSON, allowNull: true },
   // KNOWLEDGE_LOOP 축2 — 자동 클러스터 제안 초안 구분
   origin: {
     type: DataTypes.ENUM('manual', 'auto_cluster'),

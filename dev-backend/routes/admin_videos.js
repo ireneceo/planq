@@ -7,11 +7,22 @@ const { Op } = require('sequelize');
 const { sequelize } = require('../config/database');
 const { authenticateToken, requireRole } = require('../middleware/auth');
 const { successResponse, errorResponse } = require('../middleware/errorHandler');
-const { VideoProject, VideoVersion, VideoJob, VideoSetting } = require('../models');
+const { VideoProject, VideoVersion, VideoJob, VideoSetting, MarketingVideo } = require('../models');
 const T = require('../services/video/videoTransition');
 const { scheduleAllows } = require('../services/video/videoClaim');
 const { resolveVideoFile } = require('../services/video/videoUploads');
 const { writeAudit } = require('../services/auditService');
+const { videoSignal } = require('../services/video/videoSignal');
+const FC = require('../services/video/featureCatalog');
+const MV = require('../services/video/marketingVideo');
+const { generateYoutubeMeta } = require('../services/video/youtubeMeta');
+const { perUserDaily } = require('../middleware/costGuard');
+const path = require('path');
+
+// 녹화 장면 목록 — dev 에만 있다(video-engine). 운영엔 없으니 null = «모름»(장면 검사 건너뜀, 렌더는 dev 작업자 몫)
+function catalogIds() {
+  try { return JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'video-engine', 'capture', 'catalog.json'), 'utf8')).map((c) => c.id); } catch { return null; }
+}
 
 const router = express.Router();
 router.use(authenticateToken, requireRole('platform_admin'));
@@ -65,7 +76,8 @@ router.get('/projects/:id', async (req, res) => {
     if (!p) return errorResponse(res, 'not_found', 404);
     const versions = await VideoVersion.findAll({ where: { project_id: p.id }, order: [['version_no', 'DESC']] });
     const jobs = await VideoJob.findAll({ where: { project_id: p.id }, order: [['id', 'DESC']], limit: 20, attributes: ['id', 'kind', 'status', 'attempts', 'stage', 'progress', 'error_code', 'error_message', 'claimed_at', 'heartbeat_at', 'finished_at'] });
-    return successResponse(res, { ...view(p, versions), jobs });
+    const mv = await MarketingVideo.findOne({ where: { video_project_id: p.id }, attributes: ['id', 'placement', 'published', 'youtube_video_id'] });
+    return successResponse(res, { ...view(p, versions), jobs, marketing: mv ? mv.toJSON() : null });
   } catch (e) { return fail(res, e); }
 });
 
@@ -85,6 +97,7 @@ router.post('/projects', async (req, res) => {
       const max = await VideoProject.max('plan_order', { where: { status: 'planned' }, transaction: t });
       const row = await VideoProject.create({ aspects: ASPECTS, ...data, status: 'planned', plan_order: (Number.isFinite(max) ? max : 0) + 1, created_by: req.user.id }, { transaction: t });
       await writeAudit({ userId: req.user.id, businessId: null, action: 'video.create', targetType: 'video_project', targetId: row.id, newValue: { title: row.title, mode: row.mode } }, { transaction: t });
+      videoSignal({ id: row.id, status: 'planned' }, t);
       return row;
     });
     return successResponse(res, view(p), 'Created', 201);
@@ -100,14 +113,49 @@ router.patch('/projects/:id', async (req, res) => {
       const old = {}; for (const k of Object.keys(data)) old[k] = row[k];
       await row.update(data, { transaction: t });
       await writeAudit({ userId: req.user.id, businessId: null, action: 'video.edit', targetType: 'video_project', targetId: row.id, oldValue: old, newValue: data }, { transaction: t });
+      videoSignal({ id: row.id, status: row.status }, t);
       return row;
     });
     return successResponse(res, view(p));
   } catch (e) { return fail(res, e); }
 });
 
+// 전 기능 영상 계획 넣기(§21.1 · Fable 차단 1) — featureCatalog × (explainer, short) 중 아직 없는 쌍만(보관 포함 — 지운 것을 되살리지 않는다).
+//   장면이 하나도 없는 기능은 빼고 missing_scenes 로 알린다(비차단 2). ?dry=1 = 세기만.
+//   only = [{feature_key, variant}] — 시험 몇 편만(비차단 1: 32편 전에 설명 1 + 쇼츠 1). 모르는 키뿐이면 400
+router.post('/projects/plan-features', async (req, res) => {
+  try {
+    const dry = req.query.dry === '1';
+    const only = Array.isArray(req.body && req.body.only) && req.body.only.length
+      ? new Set(req.body.only.filter((o) => o && FC.isFeatureKey(o.feature_key) && FC.isVariant(o.variant)).map((o) => `${o.feature_key}|${o.variant}`)) : null;
+    if (only && !only.size) return errorResponse(res, 'bad_only', 400);
+    const ids = catalogIds();
+    const missing = ids ? FC.FEATURES.filter((f) => f.scenes && !FC.allowedScenes(f.key, ids).length).map((f) => f.key) : [];
+    const out = await sequelize.transaction(async (t) => {
+      const have = await VideoProject.findAll({ where: { feature_key: { [Op.ne]: null } }, attributes: ['id', 'feature_key', 'variant'], paranoid: false, transaction: t, lock: t.LOCK.UPDATE });
+      const taken = new Set(have.map((r) => `${r.feature_key}|${r.variant}`));
+      const todo = [];
+      for (const variant of FC.VARIANT_KEYS) {            // 설명 영상 먼저, 그다음 쇼츠
+        for (const f of FC.FEATURES) {
+          if (missing.includes(f.key) || taken.has(`${f.key}|${variant}`)) continue;
+          if (only && !only.has(`${f.key}|${variant}`)) continue;
+          todo.push(FC.projectFields(f, variant));
+        }
+      }
+      if (dry) return { to_add: todo.length, existing: taken.size, missing_scenes: missing };
+      const max = await VideoProject.max('plan_order', { where: { status: 'planned' }, transaction: t });
+      let order = Number.isFinite(max) ? max : 0;
+      const created = [];
+      for (const f of todo) created.push(await VideoProject.create({ ...f, status: 'planned', plan_order: ++order, created_by: req.user.id }, { transaction: t }));
+      await writeAudit({ userId: req.user.id, businessId: null, action: 'video.plan_features', targetType: 'video_project', targetId: null, newValue: { added: created.map((p) => p.id), missing_scenes: missing } }, { transaction: t });
+      if (created.length) videoSignal({ planned: created.length }, t);
+      return { added: created.length, missing_scenes: missing };
+    });
+    return successResponse(res, out);
+  } catch (e) { return fail(res, e); }
+});
+
 // 계획표 순서 — ids 순서대로 1,2,3… (planned 만)
-// deadroute-exempt: D′2 계획표 화면(끌어서 순서 바꾸기)이 부른다 — 화면을 붙이면 이 줄을 지운다
 router.post('/projects/reorder', async (req, res) => {
   try {
     const ids = (Array.isArray(req.body.ids) ? req.body.ids : []).map(Number).filter(Number.isInteger).slice(0, 500);
@@ -115,6 +163,7 @@ router.post('/projects/reorder', async (req, res) => {
     await sequelize.transaction(async (t) => {
       for (let i = 0; i < ids.length; i++) await VideoProject.update({ plan_order: i + 1 }, { where: { id: ids[i], status: 'planned' }, transaction: t });
       await writeAudit({ userId: req.user.id, businessId: null, action: 'video.reorder', targetType: 'video_project', targetId: null, newValue: { ids } }, { transaction: t });
+      videoSignal({ reorder: true }, t);
     });
     return successResponse(res, { ok: true });
   } catch (e) { return fail(res, e); }
@@ -125,11 +174,92 @@ router.post('/projects/:id/archive', async (req, res) => {
   try {
     const p = await sequelize.transaction(async (t) => {
       const row = await T.lockProject(Number(req.params.id), t);
-      if (row.status === 'published') throw Object.assign(new Error('x'), { code: 'use_unpublish', status: 409 }); // 발행 취소(미발송 SNS 취소)는 E′ 문으로
+      if (row.status === 'published') throw Object.assign(new Error('x'), { code: 'use_unpublish', status: 409 }); // 발행 취소는 /unpublish (공개 내림·SNS 취소)
       if (row.status === 'producing') await VideoJob.update({ status: 'canceled', finished_at: new Date() }, { where: { project_id: row.id, status: ['queued', 'running'] }, transaction: t });
       return T.move(row, 'archived', { userId: req.user.id, reason: 'archive' }, t);
     });
     return successResponse(res, view(p));
+  } catch (e) { return fail(res, e); }
+});
+
+// 링크 = 발행 (§20.5 · §21.8 차단 2) — 1단계 미리보기(oEmbed·중복·채널) → 2단계 발행. 한 줄 실패가 나머지를 막지 않는다.
+//   items = [{ project_id, youtube_url }] 최대 40줄.
+function publishItems(req) {
+  const items = Array.isArray(req.body && req.body.items) ? req.body.items.slice(0, 40) : [];
+  return items.map((it) => ({ project_id: Number(it && it.project_id) || null, youtube_url: String((it && it.youtube_url) || '').slice(0, 300) }));
+}
+// audit-exempt: 읽기만(oEmbed 확인 · 쓰기 없음)
+router.post('/publish/preview', async (req, res) => {
+  try {
+    const items = publishItems(req);
+    if (!items.length) return errorResponse(res, 'no_items', 400);
+    return successResponse(res, await MV.previewPublish(items));
+  } catch (e) { return fail(res, e); }
+});
+// audit-exempt: marketingVideo.publishOne 이 같은 트랜잭션에서 writeAudit(video.publish) + 전이 감사
+router.post('/publish', async (req, res) => {
+  try {
+    const items = publishItems(req);
+    if (!items.length) return errorResponse(res, 'no_items', 400);
+    const pre = await MV.previewPublish(items);   // oEmbed 는 트랜잭션 밖
+    const results = [];
+    for (const r of pre.rows) {
+      if (!r.ok) { results.push({ project_id: r.project_id, ok: false, error: r.error }); continue; }
+      try { results.push({ ok: true, ...(await MV.publishOne({ project_id: r.project_id, youtube_video_id: r.youtube_video_id }, req.user.id)) }); }
+      catch (e) { results.push({ project_id: r.project_id, ok: false, error: e.code || 'failed' }); }
+    }
+    if (results.some((x) => x.ok)) setImmediate(() => { require('../services/seoArtifacts').generateSeoArtifacts({ log: console }).catch((e) => console.error('[video] seo', e.message)); });
+    return successResponse(res, { results });
+  } catch (e) { return fail(res, e); }
+});
+
+// 발행 취소 — published → awaiting_link(새 링크로 다시 발행 · 필요 없으면 그 뒤 보관) · 공개 내림 · 링크·자리 놓기 · 블로그 글 비공개 · 미발송 SNS 취소(같은 트랜잭션)
+// audit-exempt: videoTransition.move(video.awaiting_link) + socialTransition 기록 + 아래 writeAudit(옛 유튜브 id 포함)
+router.post('/projects/:id/unpublish', async (req, res) => {
+  try {
+    const out = await sequelize.transaction(async (t) => {
+      const row = await T.lockProject(Number(req.params.id), t);
+      if (row.status !== 'published') throw Object.assign(new Error('x'), { code: `not_published_${row.status}`, status: 409 });
+      const r = await MV.unpublishInTx(row.id, req.user.id, t);
+      await writeAudit({ userId: req.user.id, businessId: null, action: 'video.unpublish', targetType: 'video_project', targetId: row.id, newValue: r }, { transaction: t });
+      await T.move(row, 'awaiting_link', { userId: req.user.id, reason: 'unpublish', patch: { youtube_url: null, youtube_video_id: null } }, t);
+      return view(row);
+    });
+    setImmediate(() => { require('../services/seoArtifacts').generateSeoArtifacts({ log: console }).catch(() => {}); });
+    return successResponse(res, out);
+  } catch (e) { return fail(res, e); }
+});
+
+// 공개 영상의 랜딩 자리(사람이 고른다 · 한 자리에 한 편) — placement NULL = 랜딩에 안 씀(기능·도움말·블로그는 feature_key 로 그대로)
+router.put('/projects/:id/placement', async (req, res) => {
+  try {
+    const placement = req.body && req.body.placement ? String(req.body.placement) : null;
+    if (placement && !['home_hero', 'home_flow', 'about_brand'].includes(placement)) return errorResponse(res, 'bad_placement', 400);
+    const out = await sequelize.transaction(async (t) => {
+      const mv = await MarketingVideo.findOne({ where: MV.publishedWhere({ video_project_id: Number(req.params.id) }), transaction: t, lock: t.LOCK.UPDATE });
+      if (!mv) throw Object.assign(new Error('x'), { code: 'not_published', status: 409 });
+      const old = mv.placement;
+      if (placement) await MarketingVideo.update({ placement: null }, { where: { placement, id: { [Op.ne]: mv.id } }, transaction: t });   // 그 자리의 앞 영상은 내린다
+      await mv.update({ placement }, { transaction: t });
+      await writeAudit({ userId: req.user.id, businessId: null, action: 'video.placement', targetType: 'marketing_video', targetId: mv.id, oldValue: { placement: old }, newValue: { placement } }, { transaction: t });
+      return { marketing_video_id: mv.id, placement };
+    });
+    videoSignal({ id: Number(req.params.id), status: 'published' });
+    return successResponse(res, out);
+  } catch (e) { return fail(res, e); }
+});
+
+// 유튜브 메타·SNS 본문 다시 만들기(LLM 1회 · 분 5·일 60)
+// audit-exempt: 메타 칸만 채운다(상태 불변) — 결과는 화면에 그대로 보인다
+router.post('/projects/:id/youtube-meta', ...perUserDaily('video-youtube-meta', { perMin: 5, perDay: 60 }), async (req, res) => {
+  try {
+    const p = await VideoProject.findByPk(Number(req.params.id));
+    if (!p) return errorResponse(res, 'not_found', 404);
+    if (!['awaiting_link', 'published'].includes(p.status)) return errorResponse(res, `status_${p.status}`, 409);
+    const r = await generateYoutubeMeta(p.id);
+    if (!r.ok) return errorResponse(res, r.reason, 502);
+    videoSignal({ id: p.id, status: p.status });
+    return successResponse(res, r.meta);
   } catch (e) { return fail(res, e); }
 });
 
@@ -173,7 +303,7 @@ router.put('/settings', async (req, res) => {
     const hm = (x, d) => (/^([01]\d|2[0-3]):[0-5]\d$/.test(String(x || '')) ? String(x) : d);
     const schedule = {
       enabled: !!b.enabled,
-      per_day: Math.max(1, Math.min(10, Math.round(+b.per_day) || 1)),
+      per_day: Math.max(1, Math.min(48, Math.round(+b.per_day) || 1)),   // 전 기능 일괄(§21.1) 동안 크게 — 렌더는 편마다 메모리 자리표를 잡고 놓는다
       window: { from: hm(b.window && b.window.from, '01:00'), to: hm(b.window && b.window.to, '06:00') },
       weekdays: (Array.isArray(b.weekdays) ? b.weekdays : [1, 2, 3, 4, 5, 6, 7]).map(Number).filter((d) => d >= 1 && d <= 7),
       publish_spread: b.publish_spread === 'daily' ? 'daily' : 'all',

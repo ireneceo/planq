@@ -17,6 +17,7 @@
     "directory": "Find a company"
   },
   "hero": {
+    "watchVideo": "Watch in 1 minute",
     "slogan": "WORK, JUST WORK",
     "preHeadline": "Tasks, projects, people, time, clients, billing —",
     "headline1": "One connected flow that",
@@ -242,6 +243,7 @@
     "security": "Security & data"
   },
   "featuresPage": {
+    "shortLabel": "Watch the video",
     "eyebrow": "FEATURES",
     "title": "Everything you need, right here.",
     "sub": "PlanQ ties everything into one flow. No more jumping between tools.",
@@ -933,6 +935,7 @@
     "scopeMigration": "Bulk data migration"
   },
   "blogPost": {
+    "featureVideo": "See this feature in a video",
     "back": "Back to insights",
     "loading": "Loading…",
     "notFound": "Post not found.",

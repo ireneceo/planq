@@ -1576,12 +1576,15 @@ function defineSecretTests() {
     try {
       const H = { Authorization: `Bearer ${fx.t}` };
       const raw = JSON.stringify(await http('GET', `${BACKEND}/api/admin/social/accounts`, { headers: H }))
-        + JSON.stringify(await http('GET', `${BACKEND}/api/admin/social/overview`, { headers: H }));
+        + JSON.stringify(await http('GET', `${BACKEND}/api/admin/social/overview`, { headers: H }))
+        // 단계 2(2026-12-06) — 자동 발송 설정 응답도 같은 원문 검사(앱 비밀값·토큰 0)
+        + JSON.stringify(await http('GET', `${BACKEND}/api/admin/social/ready`, { headers: H }));
       if (raw.includes(plain)) throw new Error('계정 응답에 토큰 원문이 있다');
+      if (/client_secret|CLIENT_SECRET/.test(raw)) throw new Error('응답에 앱 비밀값 칸이 있다');
       if (/_token_enc|access_token|refresh_token/.test(raw)) throw new Error('계정 응답에 토큰 칸이 실려 있다');
       if (!raw.includes(name)) throw new Error('넣은 계정 이름이 응답에 없다 — 빈 응답으로 거짓 통과');
       if (!raw.includes('"token_set":true')) throw new Error('token_set 이 true 가 아니다 — 보유 표시가 죽었다');
-      return '계정·개요 원문 — 토큰 0 · 이름·token_set 유지';
+      return '계정·개요·자동 발송 설정 원문 — 토큰·앱 비밀 0 · 이름·token_set 유지';
     } finally {
       run(`require('dotenv').config();const M=require('./models');M.SocialAccount.destroy({where:{id:${Number(fx.id)},external_id:'${name}'}}).then(()=>process.exit(0));`);
     }

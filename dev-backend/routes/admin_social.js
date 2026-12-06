@@ -1,7 +1,8 @@
 // 플랫폼 관리자 > SNS 발송 — 인사이트 글을 채널별 게시물로 (docs/SNS_PUBLISH_DESIGN.md, 단계 1: 외부 발송 없음).
 //   마운트: /api/admin/social (routes/admin.js 가 /api/admin/* 를 이미 platform_admin 으로 막지만, 이 라우터도 스스로 막는다).
 //   상태 전이는 services/social/socialTransition 한 문 · 채널 목록은 services/social/channels 한 벌.
-//   단계 1 에 없는 것: 계정 연결(OAuth)·예약 발송(cron)·공개 미디어 주소 — 자동 채널은 «승인» 에서 멈춘다.
+//   단계 2(2026-12-06): 계정 연결은 routes/social_oauth.js(/api/social-oauth) · 자동 발송 cron 은 services/social/socialSender ·
+//   여기는 채널별 «자동 발송 준비됨» 스위치(PUT /ready) · 시험 1건 보내기 · 연결 해제.
 const express = require('express');
 const fs = require('fs');
 const path = require('path');
@@ -9,13 +10,17 @@ const { Op } = require('sequelize');
 const { authenticateToken, requireRole } = require('../middleware/auth');
 const { successResponse, errorResponse } = require('../middleware/errorHandler');
 const { perUserDaily, perUserLimiter } = require('../middleware/costGuard');
-const { HelpArticle, SocialAccount, SocialPost, User } = require('../models');
+const { HelpArticle, SocialAccount, SocialPost, User, MarketingVideo } = require('../models');
 const { BLOG_WHERE } = require('../services/publicContent');
 const { CHANNELS, channelOf } = require('../services/social/channels');
 const { renderCards, renderOgImage, resolveSocialFile, removeFile } = require('../services/social/cardRender');
 const { draftForArticle } = require('../services/social/socialDraft');
 const transition = require('../services/social/socialTransition');
 const { writeAudit } = require('../services/auditService');
+const socialSettings = require('../services/social/socialSettings');
+const socialProviders = require('../services/social/socialProviders');
+const socialTokens = require('../services/social/socialTokens');
+const socialSender = require('../services/social/socialSender');
 
 const router = express.Router();
 router.use(authenticateToken, requireRole('platform_admin'));
@@ -23,6 +28,8 @@ router.use(authenticateToken, requireRole('platform_admin'));
 // 카드 렌더는 브라우저를, 소재 만들기는 LLM 을 쓴다 — 관리자라도 연타를 막는다(costGuard)
 const draftLimit = perUserDaily('social-draft', { perMin: 3, perDay: 40 });
 const renderLimit = perUserLimiter('social-render', { windowMs: 60_000, max: 10 });
+// 시험 1건 보내기 = 실제 외부 게시 — 분 2 · 일 10
+const testSendLimit = perUserDaily('social-test-send', { perMin: 2, perDay: 10 });
 
 /** 관리자 화면 신호 — 행 대신 id 만(받는 화면이 다시 읽는다). 관리자 전용 방이 없어 각자 user: 방으로. */
 async function signal(req, payload) {
@@ -43,10 +50,12 @@ const ogUrl = (a) => {
 function serializePost(p) {
   const ch = channelOf(p.provider);
   return {
-    id: p.id, article_id: p.article_id, provider: p.provider, mode: ch ? ch.mode : null, angle: p.angle, kind: p.kind,
+    id: p.id, article_id: p.article_id, marketing_video_id: p.marketing_video_id || null, provider: p.provider, mode: ch ? ch.mode : null, angle: p.angle, kind: p.kind,
+    // 영상 게시물 — 완성본 받기는 영상 공방 문(관리자 전용)을 그대로 쓴다
+    video_file_url: p.kind === 'video' && p.media && !Array.isArray(p.media) && p.media.version_id ? `/api/admin/videos/outputs/${Number(p.media.version_id)}/${p.media.aspect === 'portrait' ? 'portrait' : 'landscape'}` : null,
     body: p.body, first_comment: p.first_comment, link_url: p.link_url,
     media: (Array.isArray(p.media) ? p.media : []).map((m, i) => ({ index: i, w: m.w, h: m.h, template: m.template, has_jpg: !!m.jpg })),
-    status: p.status, approved_at: p.approved_at, sent_at: p.sent_at, external_url: p.external_url,
+    status: p.status, approved_at: p.approved_at, sent_at: p.sent_at, sending_at: p.sending_at || null, account_id: p.account_id || null, external_url: p.external_url,
     error_message: p.error_message, created_at: p.createdAt, updated_at: p.updatedAt,
   };
 }
@@ -65,15 +74,77 @@ function sendTransitionError(res, e, next) {
   return next(e);
 }
 
-// 채널 목록 + 연결된 계정 (단계 1 은 연결 문이 없어 계정이 비어 있다)
+/** 자동 발송 설정 — 채널별 준비됨 · 켤 수 있는가(실제 1건 성공 기록) · 앱 자격 있는가 */
+async function settingsView() {
+  const s = await socialSettings.getSettings();
+  const proven = await socialSettings.provenProviders();
+  return {
+    publish_enabled: socialSettings.publishEnabled(),
+    daily_quota: s.daily_quota,
+    providers: socialProviders.AUTO_PROVIDERS.map((p) => ({
+      provider: p, ready: s.ready[p], can_enable: proven.has(p), app_configured: socialProviders.configured(p),
+      redirect_uri: socialProviders.redirectUri(p),
+    })),
+  };
+}
+
+// 채널 목록 + 연결된 계정 + 자동 발송 설정
 router.get('/overview', async (req, res, next) => {
   try {
     const accounts = await SocialAccount.findAll({ order: [['provider', 'ASC'], ['id', 'ASC']] });
+    const sv = await settingsView();
     return successResponse(res, {
       channels: CHANNELS.map((c) => ({ provider: c.provider, mode: c.mode, max_chars: c.maxChars })),
       accounts: accounts.map(serializeAccount),
-      publish_enabled: false, // 예약·자동 발송은 단계 2
+      publish_enabled: sv.publish_enabled,
+      auto: sv,
     });
+  } catch (e) { next(e); }
+});
+
+router.get('/ready', async (req, res, next) => {
+  try { return successResponse(res, await settingsView()); } catch (e) { next(e); }
+});
+
+// 채널별 «자동 발송 준비됨» 켜기·끄기 · 계정당 하루 몫(1~5). 켜기는 그 채널에 실제 1건 성공 기록이 있어야(409 not_proven).
+router.put('/ready', async (req, res, next) => {
+  try {
+    const b = req.body || {};
+    const r = await socialSettings.update({ provider: b.provider, ready: b.ready, daily_quota: b.daily_quota });
+    await writeAudit({ userId: req.user.id, businessId: null, action: 'social.ready', targetType: 'platform_settings', targetId: null, oldValue: r.before, newValue: r.after });
+    await signal(req, { settings: true });
+    return successResponse(res, await settingsView());
+  } catch (e) {
+    if (e instanceof socialSettings.SettingsError) return errorResponse(res, e.code, e.status);
+    return next(e);
+  }
+});
+
+// 연결 해제 — 토큰을 지우고 revoked(게시물은 그대로 · 그 계정 approved 는 다시 연결할 때까지 안 나간다)
+router.delete('/accounts/:id', async (req, res, next) => {
+  try {
+    const a = await SocialAccount.findByPk(Number(req.params.id));
+    if (!a) return errorResponse(res, 'not_found', 404);
+    const sending = await SocialPost.count({ where: { account_id: a.id, status: 'sending' } });
+    if (sending) return errorResponse(res, 'sending_in_progress', 409);
+    await socialTokens.disconnect(a);
+    await writeAudit({ userId: req.user.id, businessId: null, action: 'social.disconnect', targetType: 'social_account', targetId: a.id, newValue: { provider: a.provider, external_id: a.external_id } });
+    await signal(req, { account_id: a.id });
+    return successResponse(res, serializeAccount(a));
+  } catch (e) { next(e); }
+});
+
+// 시험 1건 보내기 — 관리자가 고른 approved 게시물 1건을 지금 이 계정으로 실제 게시(준비됨 스위치를 켜기 위한 실측).
+//   화면은 ConfirmDialog 에 «어느 계정으로 · 어떤 본문» 을 적는다. 점유까지 확인하고 202 — 결과는 social:changed 신호 뒤 다시 읽기.
+// audit-exempt: 점유·결과 전이(socialTransition claimForSend/markSent/markFailed)가 같은 트랜잭션에서 감사를 남긴다
+router.post('/accounts/:id/test-post', ...testSendLimit, async (req, res, next) => {
+  try {
+    const postId = Number(req.body && req.body.post_id);
+    if (!postId) return errorResponse(res, 'post_id_required', 400);
+    const r = await socialSender.testSend(Number(req.params.id), postId, req.user.id);
+    if (!r.ok) return errorResponse(res, r.reason, ['account_inactive', 'post_not_found'].includes(r.reason) ? 404 : (r.reason === 'publish_disabled' ? 400 : 409));
+    await signal(req, { post_id: postId });
+    return res.status(202).json({ success: true, data: serializePost(r.post) });
   } catch (e) { next(e); }
 });
 
@@ -87,7 +158,8 @@ router.get('/accounts', async (req, res, next) => {
 // 대상 글 = 랜딩 /insights 와 같은 술어(BLOG_WHERE — how-to 제외, Fable 지적 11)
 router.get('/articles', async (req, res, next) => {
   try {
-    const where = { ...BLOG_WHERE };
+    // 영상 자동 글(marketing_video_id)은 빼다 — 그 영상의 SNS 게시물은 «영상» 칸이 다룬다(DEMO_VIDEO_DESIGN §21.8 비차단 5)
+    const where = { ...BLOG_WHERE, marketing_video_id: null };
     if (req.query.category && req.query.category !== 'all') where.blog_category = String(req.query.category).slice(0, 40);
     const rows = await HelpArticle.findAll({
       where,
@@ -173,6 +245,21 @@ router.post('/articles/:id/drafts', ...draftLimit, async (req, res, next) => {
     const posts = await transition.createDrafts(rows, req.user.id);
     await signal(req, { article_id: a.id });
     return successResponse(res, { hooks: d.hooks, angle: maxAngle + 1, posts: posts.map(serializePost) });
+  } catch (e) { next(e); }
+});
+
+// 공개 영상의 SNS 게시물 — 링크=발행이 만든 kind=video (DEMO_VIDEO_DESIGN §20.5). 계정 연결 전에는 여기서 사람이 승인·직접 올리고 [게시함 표시].
+router.get('/videos', async (req, res, next) => {
+  try {
+    const vids = await MarketingVideo.findAll({ order: [['published_at', 'DESC']], limit: 200 });
+    const posts = vids.length ? await SocialPost.findAll({ where: { marketing_video_id: vids.map((v) => v.id) }, order: [['id', 'ASC']] }) : [];
+    const by = {};
+    for (const p of posts) (by[p.marketing_video_id] = by[p.marketing_video_id] || []).push(serializePost(p));
+    return successResponse(res, vids.map((v) => ({
+      id: v.id, title_ko: v.title_ko, youtube_video_id: v.youtube_video_id, variant: v.variant, aspect: v.aspect, feature_key: v.feature_key,
+      published: v.published, published_at: v.published_at, thumbnail_url: `https://i.ytimg.com/vi/${v.youtube_video_id}/hqdefault.jpg`,
+      posts: by[v.id] || [],
+    })));
   } catch (e) { next(e); }
 });
 

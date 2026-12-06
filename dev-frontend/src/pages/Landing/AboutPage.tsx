@@ -9,6 +9,8 @@ import { useTranslation } from 'react-i18next';
 import { i18nArray } from '../../utils/i18nArray';
 import LandingLayout from '../../components/Landing/LandingLayout';
 import { useReveal } from '../../hooks/useReveal';
+import YouTubeLite from '../../components/Common/YouTubeLite';
+import { useMarketingVideos } from '../../hooks/useMarketingVideos';
 
 /** 브랜드 스토리 문단 — `pull' 이면 강조 문장(원문의 작은따옴표 대사). */
 type StoryBlock = { text: string; pull?: boolean };
@@ -26,6 +28,9 @@ const Reveal: React.FC<{ children: React.ReactNode; as?: React.ElementType }> = 
 
 const AboutPage: React.FC = () => {
   const { t } = useTranslation('landing');
+  // 브랜드 영상(placement about_brand · DEMO_VIDEO_DESIGN §10) — 없으면 아무것도 안 그린다.
+  const { videos: brandVideos } = useMarketingVideos({ placement: 'about_brand' });
+  const brandVideo = brandVideos[0] || null;
 
   return (
     <LandingLayout transparentTop={false}>
@@ -34,6 +39,7 @@ const AboutPage: React.FC = () => {
           <Eyebrow>{t('aboutPage.introEyebrow', 'ABOUT PLANQ')}</Eyebrow>
           <Title>{t('hero.slogan', '일이 일이 되지 않게')}</Title>
           <Sub>{t('hero.purpose1')}</Sub>
+          {brandVideo && <BrandVideo data-testid="about-brand-video"><YouTubeLite video={brandVideo} /></BrandVideo>}
         </Container>
       </SubHero>
 
@@ -367,3 +373,4 @@ const CtaSecondary = styled(Link)`
   transition: all 0.3s;
   &:hover { color: #FFFFFF; border-color: rgba(255,255,255,0.32); }
 `;
+const BrandVideo = styled.div`max-width: 760px; margin: 32px auto 0; text-align: left;`;

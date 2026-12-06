@@ -19,6 +19,9 @@ const { successResponse, errorResponse } = require('../middleware/errorHandler')
 //     드로어는 자기 엔드포인트(routes/whats_new.js)를 그대로 쓴다 — 두 곳에서 보이는 것이 맞다.
 // 조회 조건은 services/publicContent.js 한 곳 — 사이트맵·검색용 페이지 생성(seoArtifacts)도 같은 조건을 쓴다
 const { BLOG_WHERE, BLOG_EXCLUDED_CATEGORIES } = require('../services/publicContent');
+const { MarketingVideo } = require('../models');
+const MV = require('../services/video/marketingVideo');
+const FC = require('../services/video/featureCatalog');
 
 function serializeCard(a) {
   return {
@@ -57,10 +60,19 @@ router.get('/posts/:slug', async (req, res, next) => {
   try {
     const a = await HelpArticle.findOne({ where: { ...BLOG_WHERE, slug: String(req.params.slug || '') } });
     if (!a) return errorResponse(res, 'not_found', 404);
+    // 영상 자동 글이면 머리 영상(공개 술어 한 함수 — 발행 취소된 영상은 안 싣는다) · 인사이트 글이면 관련 기능 키(글 끝 영상 카드)
+    let video = null;
+    if (a.marketing_video_id) {
+      const mv = await MarketingVideo.findOne({ where: MV.publishedWhere({ id: a.marketing_video_id }) });
+      if (mv) video = MV.publicView(mv, req.query.lang === 'en' ? 'en' : 'ko');
+    }
+    const featureKeys = Array.isArray(a.feature_keys) ? a.feature_keys.filter((k) => FC.isFeatureKey(k)).slice(0, 2) : [];
     return successResponse(res, {
       ...serializeCard(a),
       body_ko: a.body_ko,
       body_en: a.body_en,
+      video,
+      feature_keys: video ? [] : featureKeys,
     });
   } catch (err) { next(err); }
 });

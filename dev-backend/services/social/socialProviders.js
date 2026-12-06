@@ -1,0 +1,156 @@
+// SNS 계정 연결 — 공급자별 OAuth 끝점·스코프·토큰 교환·갱신 한 벌 (docs/SNS_PUBLISH_DESIGN.md §5 · DEMO_VIDEO_DESIGN §21.8 비차단 10).
+//   끝점은 2026-12-06 공식 문서로 확인했다(아래 출처). 추측한 끝점은 두지 않는다.
+//   앱 자격은 .env `SOCIAL_<PROVIDER>_CLIENT_ID` · `SOCIAL_<PROVIDER>_CLIENT_SECRET` — 없으면 configured()=false → 연결 시작 400 not_configured.
+//   PKCE: 네 공급자 모두 서버(비밀값 보유) 웹 흐름 문서에 PKCE 가 없다 → state(1회 소비, ephemeralStore)로만 묶는다.
+//
+// 출처
+//   Threads   인가·교환  https://developers.facebook.com/docs/threads/get-started/get-access-tokens-and-permissions
+//             장기·갱신  https://developers.facebook.com/docs/threads/get-started/long-lived-tokens
+//   Instagram (Instagram 로그인 — 페이스북 페이지 연결 불필요)
+//             https://developers.facebook.com/docs/instagram-platform/instagram-api-with-instagram-login/business-login
+//   Facebook  로그인 대화창·교환  https://developers.facebook.com/docs/facebook-login/guides/advanced/manual-flow
+//             장기 사용자 토큰 → 페이지 토큰(만료 없음)  https://developers.facebook.com/docs/facebook-login/guides/access-tokens/get-long-lived
+//   LinkedIn  인가·교환  https://learn.microsoft.com/en-us/linkedin/shared/authentication/authorization-code-flow
+//             갱신(승인된 파트너만)  https://learn.microsoft.com/en-us/linkedin/shared/authentication/programmatic-refresh-tokens
+//             회사 페이지 관리자 찾기  https://learn.microsoft.com/en-us/linkedin/marketing/community-management/organizations/organization-access-control-by-role
+const { request } = require('./socialHttp');
+const { appUrl } = require('../../utils/appUrl');
+
+// 바깥 주소 — 시험 스크립트만 가짜 공급자로 바꾼다(운영에서는 거절)
+const HOSTS = {
+  threadsAuth: 'https://threads.com',
+  threadsGraph: 'https://graph.threads.com',
+  igAuth: 'https://www.instagram.com',
+  igApi: 'https://api.instagram.com',
+  igGraph: 'https://graph.instagram.com',
+  fbWww: 'https://www.facebook.com',
+  fbGraph: 'https://graph.facebook.com',
+  fbVideo: 'https://graph-video.facebook.com',
+  liWww: 'https://www.linkedin.com',
+  liApi: 'https://api.linkedin.com',
+};
+const DEFAULT_HOSTS = { ...HOSTS };
+// 문서 예시 버전(2026-12 기준) — Meta Graph v27.0 · Threads v1.0 · LinkedIn 월 버전 YYYYMM(202601 은 2027-01-15 종료 예고)
+const META_VER = 'v27.0';
+const THREADS_VER = 'v1.0';
+const LI_VERSION = '202611';
+
+function setHostsForTest(over) {
+  if (process.env.NODE_ENV === 'production') throw new Error('test_hosts_forbidden');
+  Object.assign(HOSTS, over || DEFAULT_HOSTS);
+}
+
+const AUTO_PROVIDERS = ['threads', 'instagram', 'facebook', 'linkedin'];
+
+const SCOPES = {
+  threads: ['threads_basic', 'threads_content_publish'],
+  instagram: ['instagram_business_basic', 'instagram_business_content_publish'],
+  // publish_video 는 Pages API 문서가 영상 게시에 요구 · pages_show_list 는 /me/accounts(페이지 목록)
+  facebook: ['pages_show_list', 'pages_read_engagement', 'pages_manage_posts', 'publish_video'],
+  // 회사 페이지 게시 + 관리자인 회사 찾기(organizationAcls) + 회사 이름
+  linkedin: ['w_organization_social', 'r_organization_social', 'rw_organization_admin'],
+};
+
+function creds(provider) {
+  const P = String(provider).toUpperCase();
+  return { id: process.env[`SOCIAL_${P}_CLIENT_ID`] || '', secret: process.env[`SOCIAL_${P}_CLIENT_SECRET`] || '' };
+}
+function configured(provider) { const c = creds(provider); return AUTO_PROVIDERS.includes(provider) && !!(c.id && c.secret); }
+function redirectUri(provider) { return `${appUrl().replace(/\/+$/, '')}/api/social-oauth/${provider}/callback`; }
+
+/** 공급자 동의 화면 주소 */
+function authorizeUrl(provider, state) {
+  const c = creds(provider);
+  const ru = redirectUri(provider);
+  let u;
+  if (provider === 'threads') u = new URL(`${HOSTS.threadsAuth}/oauth/authorize`);
+  else if (provider === 'instagram') u = new URL(`${HOSTS.igAuth}/oauth/authorize`);
+  else if (provider === 'facebook') u = new URL(`${HOSTS.fbWww}/${META_VER}/dialog/oauth`);
+  else if (provider === 'linkedin') u = new URL(`${HOSTS.liWww}/oauth/v2/authorization`);
+  else throw new Error('unknown_provider');
+  u.searchParams.set('client_id', c.id);
+  u.searchParams.set('redirect_uri', ru);
+  u.searchParams.set('response_type', 'code');
+  // Meta 는 쉼표, LinkedIn 은 공백 구분(문서대로)
+  u.searchParams.set('scope', provider === 'linkedin' ? SCOPES[provider].join(' ') : SCOPES[provider].join(','));
+  u.searchParams.set('state', state);
+  return u.toString();
+}
+
+const secToDate = (s) => (Number(s) > 0 ? new Date(Date.now() + Number(s) * 1000) : null);
+const liHeaders = (token) => ({ Authorization: `Bearer ${token}`, 'LinkedIn-Version': LI_VERSION, 'X-Restli-Protocol-Version': '2.0.0' });
+
+/**
+ * code → 연결할 계정 목록. 각 항목 {external_id, display_name, avatar_url, access_token, refresh_token, token_expires_at}.
+ *   Facebook·LinkedIn 은 한 번 동의로 여러 페이지/회사가 나올 수 있다(관리 권한이 있는 것만).
+ */
+async function exchangeAndList(provider, code) {
+  const c = creds(provider);
+  const ru = redirectUri(provider);
+  if (provider === 'threads') {
+    const short = (await request('POST', `${HOSTS.threadsGraph}/oauth/access_token`, { form: { client_id: c.id, client_secret: c.secret, code, grant_type: 'authorization_code', redirect_uri: ru }, step: 'token' })).body;
+    const long = (await request('GET', `${HOSTS.threadsGraph}/access_token`, { query: { grant_type: 'th_exchange_token', client_secret: c.secret, access_token: short.access_token }, step: 'long_token' })).body;
+    const me = (await request('GET', `${HOSTS.threadsGraph}/${THREADS_VER}/me`, { query: { fields: 'id,username,threads_profile_picture_url', access_token: long.access_token }, step: 'me' })).body;
+    return [{ external_id: String(me.id), display_name: me.username ? `@${me.username}` : null, avatar_url: me.threads_profile_picture_url || null, access_token: long.access_token, refresh_token: null, token_expires_at: secToDate(long.expires_in) }];
+  }
+  if (provider === 'instagram') {
+    let short = (await request('POST', `${HOSTS.igApi}/oauth/access_token`, { form: { client_id: c.id, client_secret: c.secret, grant_type: 'authorization_code', redirect_uri: ru, code }, step: 'token' })).body;
+    if (short && Array.isArray(short.data)) short = short.data[0]; // 문서 예시 일부는 data[] 로 감싼다
+    const long = (await request('GET', `${HOSTS.igGraph}/access_token`, { query: { grant_type: 'ig_exchange_token', client_secret: c.secret, access_token: short.access_token }, step: 'long_token' })).body;
+    const me = (await request('GET', `${HOSTS.igGraph}/${META_VER}/me`, { query: { fields: 'user_id,username,profile_picture_url', access_token: long.access_token }, step: 'me' })).body;
+    return [{ external_id: String(me.user_id || short.user_id), display_name: me.username ? `@${me.username}` : null, avatar_url: me.profile_picture_url || null, access_token: long.access_token, refresh_token: null, token_expires_at: secToDate(long.expires_in) }];
+  }
+  if (provider === 'facebook') {
+    const short = (await request('GET', `${HOSTS.fbGraph}/${META_VER}/oauth/access_token`, { query: { client_id: c.id, redirect_uri: ru, client_secret: c.secret, code }, step: 'token' })).body;
+    const long = (await request('GET', `${HOSTS.fbGraph}/${META_VER}/oauth/access_token`, { query: { grant_type: 'fb_exchange_token', client_id: c.id, client_secret: c.secret, fb_exchange_token: short.access_token }, step: 'long_token' })).body;
+    const me = (await request('GET', `${HOSTS.fbGraph}/${META_VER}/me`, { query: { fields: 'id', access_token: long.access_token }, step: 'me' })).body;
+    const pages = (await request('GET', `${HOSTS.fbGraph}/${META_VER}/${encodeURIComponent(me.id)}/accounts`, { query: { fields: 'id,name,access_token,tasks', access_token: long.access_token }, step: 'pages' })).body;
+    // 장기 사용자 토큰으로 받은 페이지 토큰은 만료가 없다(문서) — token_expires_at NULL
+    return (pages.data || []).filter((p) => p.access_token && (!Array.isArray(p.tasks) || p.tasks.includes('CREATE_CONTENT')))
+      .map((p) => ({ external_id: String(p.id), display_name: p.name || null, avatar_url: null, access_token: p.access_token, refresh_token: null, token_expires_at: null }));
+  }
+  if (provider === 'linkedin') {
+    const tok = (await request('POST', `${HOSTS.liWww}/oauth/v2/accessToken`, { form: { grant_type: 'authorization_code', code, client_id: c.id, client_secret: c.secret, redirect_uri: ru }, step: 'token' })).body;
+    const acls = (await request('GET', `${HOSTS.liApi}/rest/organizationAcls`, { query: { q: 'roleAssignee', role: 'ADMINISTRATOR', state: 'APPROVED' }, headers: liHeaders(tok.access_token), step: 'org_acls' })).body;
+    const out = [];
+    for (const el of (acls.elements || [])) {
+      const urn = el.organization || el.organizationTarget;
+      const m = /^urn:li:organization:(\d+)$/.exec(String(urn || ''));
+      if (!m) continue;
+      let name = null;
+      try {
+        const org = (await request('GET', `${HOSTS.liApi}/rest/organizations/${m[1]}`, { headers: liHeaders(tok.access_token), step: 'org' })).body;
+        name = org.localizedName || null;
+      } catch { /* 이름은 표시용 — 못 읽어도 연결은 한다 */ }
+      out.push({ external_id: m[1], display_name: name, avatar_url: null, access_token: tok.access_token, refresh_token: tok.refresh_token || null, token_expires_at: secToDate(tok.expires_in) });
+    }
+    return out;
+  }
+  throw new Error('unknown_provider');
+}
+
+/**
+ * 토큰 갱신 — {access_token, refresh_token?, token_expires_at} 또는 null(이 공급자는 갱신 길 없음).
+ *   Threads·Instagram: 24시간 지난 장기 토큰을 60일로 다시 · LinkedIn: 갱신 토큰이 있을 때만(승인 파트너) · Facebook 페이지 토큰: 만료 없음.
+ */
+async function refresh(provider, { accessToken, refreshToken }) {
+  const c = creds(provider);
+  if (provider === 'threads') {
+    const r = (await request('GET', `${HOSTS.threadsGraph}/refresh_access_token`, { query: { grant_type: 'th_refresh_token', access_token: accessToken }, step: 'refresh' })).body;
+    return { access_token: r.access_token, token_expires_at: secToDate(r.expires_in) };
+  }
+  if (provider === 'instagram') {
+    const r = (await request('GET', `${HOSTS.igGraph}/refresh_access_token`, { query: { grant_type: 'ig_refresh_token', access_token: accessToken }, step: 'refresh' })).body;
+    return { access_token: r.access_token, token_expires_at: secToDate(r.expires_in) };
+  }
+  if (provider === 'linkedin' && refreshToken) {
+    const r = (await request('POST', `${HOSTS.liWww}/oauth/v2/accessToken`, { form: { grant_type: 'refresh_token', refresh_token: refreshToken, client_id: c.id, client_secret: c.secret }, step: 'refresh' })).body;
+    return { access_token: r.access_token, refresh_token: r.refresh_token || refreshToken, token_expires_at: secToDate(r.expires_in) };
+  }
+  return null;
+}
+
+module.exports = {
+  HOSTS, META_VER, THREADS_VER, LI_VERSION, AUTO_PROVIDERS, SCOPES,
+  configured, redirectUri, authorizeUrl, exchangeAndList, refresh, liHeaders, setHostsForTest,
+};

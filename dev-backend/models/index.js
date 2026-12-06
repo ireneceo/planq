@@ -169,6 +169,7 @@ const SocialAccount = require('./SocialAccount');
 const SocialPost = require('./SocialPost');
 const SocialPostLog = require('./SocialPostLog');
 const VideoProject = require('./VideoProject');
+const MarketingVideo = require('./MarketingVideo');
 const VideoVersion = require('./VideoVersion');
 const VideoJob = require('./VideoJob');
 const VideoSetting = require('./VideoSetting');
@@ -708,7 +709,7 @@ module.exports = {
   PayrollRun, PayrollEntry, PayrollEntryLine, PayrollStatusHistory,
   LandingVisit, LandingVisitor,
   SocialAccount, SocialPost, SocialPostLog,
-  VideoProject, VideoVersion, VideoJob, VideoSetting,
+  VideoProject, VideoVersion, VideoJob, VideoSetting, MarketingVideo,
   ProjectHistoryEntry,
   HistoryOverride,
   ProviderCredit,

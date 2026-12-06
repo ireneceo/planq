@@ -512,6 +512,8 @@ const NON_TENANT_MODELS = new Set([
   'SocialAccount', 'SocialPost', 'SocialPostLog',
   // 시연 영상 공방(2026-11-04) — PlanQ 회사 마케팅 도구, business_id 없는 플랫폼 공통. routes/admin_videos.js 가 platform_admin 으로 막는다.
   'VideoProject', 'VideoVersion', 'VideoJob', 'VideoSetting',
+  // 공개 영상(2026-12-06) — 같은 마케팅 도구의 플랫폼 공통 표(business_id 없음). 관리자 라우터는 platform_admin, 공개 라우터는 published 술어 한 함수.
+  'MarketingVideo',
 ]);
 // 호출 스니펫 안에서 "테넌트 스코프 처리됨" 으로 인정하는 마커
 const TENANT_MARKERS = /business_id|businessId|listWhere|Where\(scope|scope\)|attachWorkspaceScope|canAccess|req\.workspace|findByPk/;

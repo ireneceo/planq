@@ -7,6 +7,8 @@ import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
 import LandingLayout from '../../components/Landing/LandingLayout';
 import type { BlogPostCard } from './BlogPage';
+import YouTubeLite from '../../components/Common/YouTubeLite';
+import { useMarketingVideos, pickFeatureVideo, type MarketingVideo } from '../../hooks/useMarketingVideos';
 
 interface BlogBlock {
   type: 'heading' | 'text' | 'step' | 'callout' | 'image';
@@ -17,7 +19,26 @@ interface BlogBlock {
 interface BlogPostDetail extends BlogPostCard {
   body_ko?: BlogBlock[] | null;
   body_en?: BlogBlock[] | null;
+  /** 영상 자동 글(guide-video) — 글 머리에 그린다(DEMO_VIDEO_DESIGN §21.8 차단 1) */
+  video?: MarketingVideo | null;
+  /** 이 글과 관련된 기능(≤2) — 영상이 없을 때 글 끝 «이 기능 영상으로 보기» 카드 */
+  feature_keys?: string[];
 }
+
+/** 글 끝 «이 기능 영상으로 보기» — 관련 기능 순서대로 설명 영상 우선, 없으면 쇼츠. 하나도 없으면 아무것도 안 그린다. */
+const FeatureVideoCard: React.FC<{ keys: string[] }> = ({ keys }) => {
+  const { t } = useTranslation('landing');
+  const { videos } = useMarketingVideos({ feature: keys, enabled: keys.length > 0 });
+  const video = keys.map((k) => pickFeatureVideo(videos, k, 'explainer')).find(Boolean) || null;
+  if (!video) return null;
+  return (
+    <FeatureVideo data-testid="blog-feature-video">
+      <FeatureVideoTitle>{t('blogPost.featureVideo', '이 기능 영상으로 보기')}</FeatureVideoTitle>
+      <FeatureVideoName>{video.title}</FeatureVideoName>
+      <YouTubeLite video={video} />
+    </FeatureVideo>
+  );
+};
 
 const BlogPostPage: React.FC = () => {
   const { slug = '' } = useParams();
@@ -32,7 +53,7 @@ const BlogPostPage: React.FC = () => {
     let alive = true;
     setStatus('loading');
     window.scrollTo(0, 0);
-    fetch(`/api/blog/posts/${encodeURIComponent(slug)}`)
+    fetch(`/api/blog/posts/${encodeURIComponent(slug)}?lang=${lang}`) // lang = 영상 제목 언어(본문은 두 언어 다 온다)
       .then((r) => r.json())
       .then((j) => {
         if (!alive) return;
@@ -40,7 +61,7 @@ const BlogPostPage: React.FC = () => {
       })
       .catch(() => { if (alive) setStatus('notfound'); });
     return () => { alive = false; };
-  }, [slug]);
+  }, [slug, lang]);
 
   // SEO — 제목/설명 meta (랜딩 공개 페이지)
   useEffect(() => {
@@ -87,6 +108,7 @@ const BlogPostPage: React.FC = () => {
               {((lang === 'en' ? post.summary_en : post.summary_ko) || post.summary_ko) && (
                 <Lead>{(lang === 'en' ? post.summary_en : post.summary_ko) || post.summary_ko}</Lead>
               )}
+              {post.video && <HeadVideo><YouTubeLite video={post.video} /></HeadVideo>}
               <Body>
                 {blocks.map((b, i) => {
                   if (b.type === 'heading') { stepNo = 0; return <H3 key={i}>{renderInlineBold(blockText(b))}</H3>; }
@@ -104,6 +126,7 @@ const BlogPostPage: React.FC = () => {
                   return <P key={i}>{renderInlineBold(blockText(b))}</P>;
                 })}
               </Body>
+              {!post.video && post.feature_keys && post.feature_keys.length > 0 && <FeatureVideoCard keys={post.feature_keys} />}
               <CtaBand>
                 <CtaTitle>{t('blogPost.ctaTitle', '읽는 것보다 써 보는 게 빠릅니다')}</CtaTitle>
                 <CtaBtn to="/register">{t('blogPage.cta.btn', '무료로 시작하기')}</CtaBtn>
@@ -150,6 +173,13 @@ const Figure = styled.figure`
   img { display: block; width: 100%; height: auto; }
   figcaption { font-size: 0.75rem; color: #94A3B8; padding: 8px 12px; }
 `;
+const HeadVideo = styled.div`margin: 0 0 28px;`;
+const FeatureVideo = styled.section`
+  margin-top: 40px; padding: 20px; border: 1px solid #E2E8F0; border-radius: 16px; background: #F8FAFC;
+  display: flex; flex-direction: column; gap: 8px;
+`;
+const FeatureVideoTitle = styled.h2`margin: 0; font-size: 0.75rem; font-weight: 700; color: #0D9488; letter-spacing: 0.5px;`;
+const FeatureVideoName = styled.p`margin: 0 0 6px; font-size: 1rem; font-weight: 700; color: #0F172A; line-height: 1.4; word-break: keep-all;`;
 const Muted = styled.div`color: #94A3B8; font-size: 0.875rem; padding: 60px 0; text-align: center;`;
 const CtaBand = styled.div`
   margin-top: 48px; padding: 36px 28px; border-radius: 16px; text-align: center;

@@ -10,6 +10,10 @@ export interface SocialAccount {
   id: number; provider: SocialProvider; display_name: string | null; status: string;
   token_expires_at: string | null; token_set: boolean;
 }
+export interface SocialReadyProvider { provider: SocialProvider; ready: boolean; can_enable: boolean; app_configured: boolean; redirect_uri: string | null }
+export interface SocialReady { publish_enabled: boolean; daily_quota: number; providers: SocialReadyProvider[] }
+/** 승인된 자동 채널 게시물을 «시험으로 지금 보내기» 할 계정 — 그 채널이 아직 «준비됨» 이 아닐 때만 */
+export type TestAccountFor = (provider: SocialProvider) => { id: number; name: string } | null;
 export interface SocialArticleRow {
   id: number; slug: string; title_ko: string; summary_ko: string | null; blog_category: string | null;
   published_at: string | null; og_image_url: string | null; post_counts: Partial<Record<SocialStatus, number>>;
@@ -19,6 +23,14 @@ export interface SocialPost {
   id: number; article_id: number; provider: SocialProvider; mode: 'auto' | 'semi' | null; angle: number; kind: string;
   body: string | null; first_comment: string | null; link_url: string | null; media: SocialMedia[];
   status: SocialStatus; approved_at: string | null; sent_at: string | null; external_url: string | null;
+  /** 영상 게시물(kind=video) — 공개 영상 id · 관리자 인증이 필요한 mp4 주소(blob 으로 받는다) */
+  marketing_video_id?: number | null; video_file_url?: string | null;
+}
+/** «영상» 칸 — 공개 영상과 그 채널별 게시물 (GET /api/admin/social/videos) */
+export interface SocialVideoRow {
+  id: number; title_ko: string; youtube_video_id: string; variant: 'explainer' | 'short' | null;
+  aspect: 'landscape' | 'portrait'; feature_key: string | null; published: boolean; published_at: string | null;
+  thumbnail_url: string; posts: SocialPost[];
 }
 
 export const SOCIAL_API = '/api/admin/social';

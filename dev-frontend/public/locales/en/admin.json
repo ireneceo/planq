@@ -775,7 +775,21 @@
     "title": "Social publishing",
     "tabArticles": "Articles",
     "tabChannels": "Channels",
-    "stageNote": "This is stage 1 — for each article, create a link preview image and social assets (4 cards + per-channel copy), edit them and approve them. For Naver Blog and Kakao Channel, copy the text, post it yourself and mark it as posted. Automatic publishing to LinkedIn, Facebook, Instagram and Threads turns on after accounts are connected (next stage).",
+    "tabVideos": "Videos",
+    "video": {
+      "emptyTitle": "No published videos",
+      "emptyDesc": "Publish a video with its YouTube link on the Videos screen and its channel posts will appear here.",
+      "noPosts": "No SNS posts for this video yet.",
+      "openYoutube": "Watch {{title}} on YouTube",
+      "published": "Public",
+      "unpublished": "Hidden",
+      "downloadMp4": "Download mp4",
+      "variant": {
+        "explainer": "Explainer",
+        "short": "Short"
+      }
+    },
+    "stageNote": "Create, edit and approve social material (cards and per-channel copy) for each article and video. For Naver Blog and Kakao Channel, copy the draft, post it yourself and mark it “Posted”. For LinkedIn, Facebook, Instagram and Threads, connect the account in the Channels tab; once one test post goes out, turn on “Ready for auto-posting” and approved posts go out automatically within each account’s daily quota.",
     "category": "Category",
     "catAll": "All",
     "cat": {
@@ -851,7 +865,7 @@
     "postedUrl": "Posted URL (optional)",
     "postedAt": "Posted {{date}}",
     "openPosted": "Open the post",
-    "autoWaiting": "Approved. This channel can be scheduled once its account is connected (next stage).",
+    "autoWaiting": "Approved. When this channel is “Ready for auto-posting”, it goes out in turn within each account’s daily quota.",
     "readOnly": "Posted or canceled assets can't be edited.",
     "editUnapproves": "Editing after approval turns it back into a draft — please approve the edited version again.",
     "confirmPostedTitle": "Mark as posted?",
@@ -877,17 +891,50 @@
       "notConnected": "Not connected",
       "connected": "Connected",
       "semiReady": "No connection needed — copy the text and post it yourself",
-      "autoLater": "Account connection opens in the next stage",
       "howTo": "How to connect",
       "guide": {
-        "linkedin": "You need an admin account for the LinkedIn company page. Create an app in the LinkedIn Developer portal and get the “Community Management API” approved to post on the company page.",
-        "facebook": "You need admin rights on the Facebook page and Meta business verification. Create an app in Meta for Developers and pass review for “pages_manage_posts”.",
-        "instagram": "Switch the Instagram account to “Business” and link it to the Facebook page. Pass review for “instagram_content_publish” in the same Meta app. Images are sent as JPEG.",
-        "threads": "Threads runs on the Instagram account. Add the Threads use case to the same Meta app and pass review for “threads_content_publish”. Posts are limited to 500 characters.",
+        "linkedin": "You need an ADMINISTRATOR account on the LinkedIn company page. Create an app in the LinkedIn Developer Portal, link it to the page and get “Community Management API” access (w_organization_social, r_organization_social, rw_organization_admin). Without automatic refresh, reconnect every 60 days.",
+        "facebook": "You need admin rights on the Facebook page and Meta business verification. Get pages_show_list, pages_read_engagement, pages_manage_posts and publish_video approved for your Meta app.",
+        "instagram": "Switch the Instagram account to Business or Creator (no Facebook page link needed). Add “Instagram API with Instagram Login” to your Meta app and get instagram_business_basic and instagram_business_content_publish approved. Photos go as JPEG, videos as Reels.",
+        "threads": "Add the Threads use case to the same Meta app and get threads_basic and threads_content_publish approved. Posts are up to 500 characters.",
         "naver": "Naver Blog has no posting API, so it can't be automated. Use [Copy text] and [Download] to paste into the blog editor, then press [Mark as posted].",
         "kakao": "Kakao Channel messages are sent from the Kakao admin center. Build the message with [Copy text] and [Download], then press [Mark as posted]."
-      }
-    }
+      },
+      "connect": "Connect account",
+      "reconnect": "Reconnect",
+      "disconnect": "Disconnect",
+      "expired": "Reconnect needed",
+      "reconnectNeeded": "The connection expired — reconnect to post.",
+      "noApp": "No app credentials yet — see “How to connect” below, create the app and add the keys on the server.",
+      "connectHint": "Connect an admin account to post approved posts automatically.",
+      "expires": "Connection expires {{date}}",
+      "ready": "Ready for auto-posting",
+      "readyOn": "On — approved posts go out automatically within each account’s daily quota.",
+      "readyCan": "Off — turn on to start posting approved posts automatically.",
+      "readyNotProven": "Available after one test post actually goes out (“Send now as a test” on an approved post).",
+      "redirect": "Redirect URL for the app settings:",
+      "quota": "Per account per day",
+      "quotaN": "{{n}}",
+      "quotaHint": "Failures count toward the day’s quota too (so a run of failures can’t drain the queue in one day).",
+      "publishOff": "Auto-posting is off on the server (SOCIAL_PUBLISH_ENABLED). You can connect and set things up, but nothing will actually be posted.",
+      "connectedNotice": "Connected {{channel}} ({{n}} account(s)).",
+      "connectErr": {
+        "generic": "Couldn’t connect {{channel}} ({{code}}).",
+        "denied": "Canceled on the {{channel}} consent screen.",
+        "invalid_state": "The connection request expired or was already used — press Connect again.",
+        "not_admin": "Only platform admins can connect accounts.",
+        "not_configured": "{{channel}} app credentials are missing on the server.",
+        "no_accounts": "No pages or accounts you can post to were found on {{channel}} (check admin rights).",
+        "exchange_failed": "Couldn’t get a token from {{channel}} — try connecting again shortly.",
+        "encryption_key_required": "The connection wasn’t saved because the server encryption key is missing.",
+        "missing_code": "{{channel}} didn’t return an authorization code."
+      },
+      "disconnectTitle": "Disconnect this account?",
+      "disconnectMsg": "Disconnect {{channel}} “{{name}}”. Approved posts won’t go out until you reconnect."
+    },
+    "testSend": "Send now as a test",
+    "testSendTitle": "Post this for real now?",
+    "testSendMsg": "This post will be published now to the {{channel}} account “{{name}}”. This can’t be undone — once it’s up you can turn on “Ready for auto-posting” for this channel."
   },
   "journey": {
     "title": "Journey",
@@ -1044,5 +1091,246 @@
     "showAll": "Show all",
     "qnote": "Q note",
     "rowCap": "Shows up to 300 rows, highest usage first."
+  },
+  "video": {
+    "title": "Video studio",
+    "tab": {
+      "plan": "Plan",
+      "await": "Awaiting link",
+      "review": "Needs review",
+      "published": "Published"
+    },
+    "worker": {
+      "on": "Worker online",
+      "lastSeen": "Worker last seen {{when}}",
+      "never": "No worker signal"
+    },
+    "schedule": {
+      "title": "Production schedule",
+      "edit": "Schedule",
+      "off": "Scheduled production off",
+      "summary": "Daily {{from}}–{{to}} · {{n}} per day",
+      "next": "Next: {{title}}",
+      "enabled": "Turn on scheduled production",
+      "enabledHint": "The worker makes videos from the top of the plan, up to the daily amount.",
+      "perDay": "Videos per day",
+      "window": "Production hours",
+      "windowHint": "Korea time. Early morning avoids daytime builds.",
+      "from": "From",
+      "to": "To",
+      "weekdays": "Days",
+      "day": {
+        "1": "Mon",
+        "2": "Tue",
+        "3": "Wed",
+        "4": "Thu",
+        "5": "Fri",
+        "6": "Sat",
+        "7": "Sun"
+      },
+      "why": {
+        "disabled": "Off now",
+        "weekday": "Rest day",
+        "window": "Outside production hours",
+        "busy": "Another video in progress",
+        "quota": "Today's amount done"
+      }
+    },
+    "err": {
+      "generic": "Could not complete ({{code}})",
+      "rate": "Too many requests. Try again shortly.",
+      "use_unpublish": "Use [Unpublish] for published videos.",
+      "bad_only": "Unknown feature.",
+      "not_found": "Not found.",
+      "no_items": "No links entered.",
+      "llm_unavailable": "AI did not respond. Try again shortly.",
+      "title_required": "Enter a title."
+    },
+    "status": {
+      "planned": "Planned",
+      "producing": "In production",
+      "needs_review": "Needs review",
+      "awaiting_link": "Awaiting link",
+      "published": "Published",
+      "failed": "Failed",
+      "archived": "Archived"
+    },
+    "mode": {
+      "instruction": "Instruction",
+      "brand": "Brand",
+      "recording": "Recording"
+    },
+    "modeHint": {
+      "instruction": "Write an instruction and AI writes the script and builds the video from recorded scenes.",
+      "brand": "Brand mood video — short, strong lines.",
+      "recording": "Built from a recorded voice."
+    },
+    "aspect": {
+      "landscape": "Landscape",
+      "portrait": "Portrait"
+    },
+    "seconds": "{{n}}s",
+    "reason": {
+      "other": "Needs review ({{code}})",
+      "awaiting_approval": "Script awaiting approval",
+      "gate_failed": "Some scenes failed review",
+      "timeout": "Timed out",
+      "failed": "Failed",
+      "no_scenes": "No recorded scenes for this feature",
+      "worker_offline": "Worker offline",
+      "link_check_failed": "Link check failed"
+    },
+    "empty": {
+      "plan": {
+        "title": "No videos planned",
+        "desc": "Start with [+ Request] or [Plan all feature videos]."
+      },
+      "await": {
+        "title": "No videos awaiting a link",
+        "desc": "Finished videos gather here. Upload to YouTube and add the link to publish."
+      },
+      "review": {
+        "title": "Nothing to review",
+        "desc": "Videos that failed review or production gather here."
+      },
+      "published": {
+        "title": "No published videos",
+        "desc": "Publishing with a link attaches the video to help, blog and feature pages."
+      }
+    },
+    "awaitNote": "Download the finished video, upload it to YouTube, then add the link to publish. Publishing attaches the video to help, blog and feature pages and creates SNS post drafts.",
+    "loading": "Loading…",
+    "moveUp": "Move up",
+    "moveDown": "Move down",
+    "new": "+ Request",
+    "planFeatures": {
+      "button": "Plan all feature videos",
+      "title": "Plan all feature videos",
+      "msg": "Adds {{add}} new videos to the plan ({{existing}} existing stay as they are).",
+      "missing": "Skipped — no recorded scenes yet: {{list}}",
+      "confirm": "Add {{n}}",
+      "done": "Added {{n}} videos to the plan."
+    },
+    "create": {
+      "title": "Video request",
+      "submit": "Add request"
+    },
+    "field": {
+      "title": "Title",
+      "mode": "Type",
+      "brief": "Instruction",
+      "briefPlaceholder": "Describe what to show",
+      "seconds": "Length (s)",
+      "aspects": "Aspect ratio",
+      "template": "Style",
+      "autoApprove": "Render right after review passes",
+      "autoApproveHint": "If off, it stops at Needs review once the script is ready."
+    },
+    "template": {
+      "calm-lecture": "Calm lecture",
+      "fast-shorts": "Fast shorts",
+      "emotional-brand": "Emotional brand"
+    },
+    "detail": {
+      "aria": "Video details",
+      "progress": "Progress",
+      "requeue": "Requeue",
+      "requeueHint": "Goes back to the top of the plan and is made again.",
+      "outputs": "Output (v{{v}})",
+      "ytMeta": "Text for YouTube upload",
+      "yt": {
+        "title": "Title",
+        "description": "Description",
+        "tags": "Tags"
+      },
+      "copy": "Copy",
+      "copied": "Copied",
+      "versions": "Versions",
+      "aiDropped": "{{n}} items dropped by AI",
+      "archive": "Archive",
+      "archiveTitle": "Archive video",
+      "archiveMsg": "Archive “{{title}}”? It leaves the plan and lists."
+    },
+    "stage": {
+      "queued": "Queued",
+      "start": "Starting",
+      "script": "Writing script",
+      "gate": "Reviewing",
+      "render": "Rendering",
+      "upload": "Uploading"
+    },
+    "source": {
+      "auto": "Auto (review passed)",
+      "ai": "AI",
+      "admin": "Human",
+      "manual": "Human"
+    },
+    "vstatus": {
+      "draft": "Draft",
+      "approved": "Approved",
+      "rendering": "Rendering",
+      "rendered": "Rendered",
+      "rejected": "Rejected"
+    },
+    "player": {
+      "play": "Play",
+      "loading": "Loading…",
+      "failed": "Could not load the video",
+      "download": "Download mp4",
+      "secs": "{{n}}s"
+    },
+    "channel": {
+      "threads": "Threads",
+      "instagram": "Instagram",
+      "facebook": "Facebook",
+      "linkedin": "LinkedIn"
+    },
+    "publish": {
+      "title": "Publish",
+      "link": "YouTube link",
+      "check": "Check link",
+      "button": "Publish {{n}}",
+      "ytTitle": "YouTube title: {{title}}",
+      "mismatch": "The YouTube title differs from this video's title — check the link.",
+      "blog": "Blog post",
+      "notConnected": "account not connected — draft only",
+      "done": "Published · {{n}} SNS posts created",
+      "hint": "Publishing makes the video public on help, blog and feature pages.",
+      "confirmTitle": "Publish {{n}}",
+      "confirmPublic": "{{n}} videos go public (help and feature pages, {{blog}} blog posts).",
+      "confirmSnsAuto": "Of {{total}} SNS posts, {{n}} on connected accounts will go out with the AI-written text, one per channel per day.",
+      "confirmSnsDraft": "{{n}} SNS posts are created as drafts only (send from [SNS posting] after connecting accounts).",
+      "unpublish": "Unpublish",
+      "unpublishTitle": "Unpublish",
+      "unpublishMsg": "Take down “{{title}}”? It leaves help, blog, feature pages and landing spots, and SNS posts not yet sent are canceled (sent ones stay). The video goes back to “Awaiting link” and its YouTube link is freed for other videos.",
+      "unpublishHint": "Taking it down sends it back to “Awaiting link” — publish again with a new link, or archive it if it’s no longer needed. Delete the YouTube video itself on YouTube.",
+      "makeMeta": "Write YouTube text",
+      "noMeta": "No YouTube title or description yet.",
+      "err": {
+        "not_found": "Video not found",
+        "bad_link": "Not a YouTube link",
+        "duplicate_link": "Link already used by another video",
+        "link_check_failed": "Private or missing video",
+        "link_check_retry": "YouTube check failed — try again shortly",
+        "status_published": "Already published",
+        "status_archived": "Archived video",
+        "failed": "Publish failed"
+      },
+      "placement": "Landing spot",
+      "placementHint": "One video per spot — choosing moves the previous one out. Help, feature pages and blog attach regardless of spot.",
+      "place": {
+        "none": "Not on landing",
+        "home_hero": "Home hero “Watch in 1 min”",
+        "home_flow": "Home, beside “Conversation becomes action”",
+        "about_brand": "Top of About page"
+      }
+    },
+    "bulk": {
+      "label": "Paste several links",
+      "placeholder": "Q task — your team's work at a glance → https://youtu.be/…\n#17 https://youtu.be/…",
+      "hint": "One per line: a title or #number and a YouTube link.",
+      "noMatch": "No matching video",
+      "noUrl": "No link"
+    }
   }
 }

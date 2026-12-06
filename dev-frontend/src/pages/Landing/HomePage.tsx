@@ -1,6 +1,7 @@
 // 랜딩 메인 — 다크 + teal 그라디언트 (Hero/Q Series/Engine/CTA),
 // 라이트 (Problem/Value/Compare/Trust/Target). 8 섹션 + 하단 CTA.
 // 애니메이션: useReveal hook 으로 스크롤 시 fade+up.
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import styled, { keyframes, css } from 'styled-components';
 import { useTranslation } from 'react-i18next';
@@ -8,6 +9,9 @@ import LandingLayout from '../../components/Landing/LandingLayout';
 import { useReveal } from '../../hooks/useReveal';
 import { SmallCard, SmallName, SmallLead } from '../../components/Landing/landingSections';
 import { HOME_DETAIL_IDS } from '../../components/Landing/details';
+import StandardModal from '../../components/Common/StandardModal';
+import YouTubeLite from '../../components/Common/YouTubeLite';
+import { useMarketingVideos } from '../../hooks/useMarketingVideos';
 
 const Q_SERIES = ['talk', 'task', 'note', 'mail', 'sale', 'docs', 'calendar', 'file', 'project', 'bill'] as const;
 const PROBLEM_ITEMS = [
@@ -23,6 +27,13 @@ const ENGINE_RIGHT = ['revenue', 'cost', 'overhead'] as const;
 
 const HomePage: React.FC = () => {
   const { t } = useTranslation('landing');
+  // 홈 영상 두 자리(DEMO_VIDEO_DESIGN §10) — 없으면 아무것도 안 그린다.
+  //   home_hero: CTA 아래 «1분 만에 보기» → 모달 재생(첫 화면 높이를 늘리지 않게 시작 가이드 줄과 한 줄) · home_flow: Solution 절 옆 세로 1편.
+  const { videos: heroVideos } = useMarketingVideos({ placement: 'home_hero' });
+  const { videos: flowVideos } = useMarketingVideos({ placement: 'home_flow' });
+  const heroVideo = heroVideos[0] || null;
+  const flowVideo = flowVideos[0] || null;
+  const [heroOpen, setHeroOpen] = useState(false);
 
   return (
     <LandingLayout>
@@ -42,9 +53,22 @@ const HomePage: React.FC = () => {
           </HeroHeadline>
           <HeroCta to="/register">{t('hero.cta', '무료로 시작하기')}</HeroCta>
           {/* 2026-10-12 — 시작 가이드는 GNB 의 «리소스» 묶음으로 옮겼다. 처음 온 사람이 스크롤 없이 보도록 CTA 아래 한 줄. */}
-          <HeroStartLink to="/start" data-testid="home-start-guide-link">{t('hero.startGuide', '처음이신가요? 시작 가이드 보기 →')}</HeroStartLink>
+          <HeroSubRow>
+            <HeroStartLink to="/start" data-testid="home-start-guide-link">{t('hero.startGuide', '처음이신가요? 시작 가이드 보기 →')}</HeroStartLink>
+            {heroVideo && (
+              <HeroVideoBtn type="button" onClick={() => setHeroOpen(true)} data-testid="home-hero-video">
+                <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden><path d="M8 5v14l11-7z" fill="currentColor" /></svg>
+                {t('hero.watchVideo', '1분 만에 보기')}
+              </HeroVideoBtn>
+            )}
+          </HeroSubRow>
         </HeroInner>
       </Hero>
+      {heroVideo && (
+        <StandardModal open={heroOpen} onClose={() => setHeroOpen(false)} title={heroVideo.title} size="xl">
+          {heroOpen && <YouTubeLite video={heroVideo} autoPlay />}
+        </StandardModal>
+      )}
 
       {/* Problem */}
       <Section $bg="white">
@@ -86,17 +110,24 @@ const HomePage: React.FC = () => {
             <br />
             {t('hero.purpose2', 'Google Calendar를 연결하면 PlanQ의 일정과 Google Calendar 일정을 연동하여 관리할 수 있습니다.')}
           </PurposeStatement></Reveal>
-          <Reveal>
-            <ValueCards>
-              {[1, 2, 3].map((n, i) => (
-                <ValueCard key={n} style={{ transitionDelay: `${i * 80}ms` }}>
-                  <ValueNum>{String(n).padStart(2, '0')}</ValueNum>
-                  <ValueH3>{t(`value.cards.${n}.title`)}</ValueH3>
-                  <ValueP>{t(`value.cards.${n}.desc`)}</ValueP>
-                </ValueCard>
-              ))}
-            </ValueCards>
-          </Reveal>
+          <ValueRow $withVideo={!!flowVideo}>
+            <Reveal>
+              <ValueCards $narrow={!!flowVideo}>
+                {[1, 2, 3].map((n, i) => (
+                  <ValueCard key={n} style={{ transitionDelay: `${i * 80}ms` }}>
+                    <ValueNum>{String(n).padStart(2, '0')}</ValueNum>
+                    <ValueH3>{t(`value.cards.${n}.title`)}</ValueH3>
+                    <ValueP>{t(`value.cards.${n}.desc`)}</ValueP>
+                  </ValueCard>
+                ))}
+              </ValueCards>
+            </Reveal>
+            {flowVideo && (
+              <FlowVideo data-testid="home-flow-video">
+                <YouTubeLite video={flowVideo} compact={false} />
+              </FlowVideo>
+            )}
+          </ValueRow>
         </Container>
       </Section>
 
@@ -446,10 +477,31 @@ const ProblemArrow = styled.div`
 `;
 
 // ===== Value =====
-const ValueCards = styled.div`
+const ValueRow = styled.div<{ $withVideo: boolean }>`
+  ${(p) => (p.$withVideo ? `
+    display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 32px; align-items: start; margin-top: 56px;
+    @media (max-width: 1024px) { grid-template-columns: 1fr; }
+  ` : '')}
+`;
+const ValueCards = styled.div<{ $narrow?: boolean }>`
   display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px;
-  margin-top: 56px;
+  margin-top: ${(p) => (p.$narrow ? '0' : '56px')};
   @media (max-width: 768px) { grid-template-columns: 1fr; }
+`;
+const FlowVideo = styled.div`
+  width: 100%; max-width: 280px; justify-self: center;
+  @media (max-width: 1024px) { max-width: 300px; }
+`;
+const HeroSubRow = styled.div`
+  display: flex; align-items: center; justify-content: center; gap: 8px 20px; flex-wrap: wrap; margin-top: 18px;
+  & > a { margin: 0; }
+`;
+const HeroVideoBtn = styled.button`
+  display: inline-flex; align-items: center; gap: 6px; padding: 0; border: 0; background: none; cursor: pointer;
+  color: rgba(255,255,255,0.9); font-family: inherit; font-size: 0.875rem; font-weight: 600;
+  &:hover { color: #FFFFFF; }
+  &:focus-visible { outline: 2px solid #5EEAD4; outline-offset: 3px; border-radius: 4px; }
+  svg { color: #5EEAD4; }
 `;
 const ValueCard = styled.div`
   background: #FFFFFF; border-radius: 16px;

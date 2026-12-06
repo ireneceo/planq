@@ -16,6 +16,9 @@ VideoProject.init({
   music: { type: DataTypes.STRING(120), allowNull: true },
   placement: { type: DataTypes.STRING(40), allowNull: true },
   channels: { type: DataTypes.JSON, allowNull: true },
+  // 기능 영상(§21) — services/video/featureCatalog key + 종류. 멱등 키 = (feature_key, variant)
+  feature_key: { type: DataTypes.STRING(40), allowNull: true },
+  variant: { type: DataTypes.ENUM('explainer', 'short'), allowNull: true },
   status: { type: DataTypes.ENUM('planned', 'producing', 'needs_review', 'awaiting_link', 'published', 'failed', 'archived'), allowNull: false, defaultValue: 'planned' },
   plan_order: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 },
   auto_approve: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: true },
@@ -43,7 +46,7 @@ VideoProject.init({
   timestamps: true,
   paranoid: true,
   underscored: true,
-  indexes: [{ fields: ['status', 'plan_order'], name: 'video_projects_plan' }, { fields: ['youtube_video_id'], name: 'video_projects_youtube' }],
+  indexes: [{ fields: ['status', 'plan_order'], name: 'video_projects_plan' }, { fields: ['youtube_video_id'], name: 'video_projects_youtube' }, { fields: ['feature_key', 'variant'], name: 'video_projects_feature' }],
 });
 
 module.exports = VideoProject;

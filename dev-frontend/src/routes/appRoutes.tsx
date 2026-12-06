@@ -54,6 +54,7 @@ const AdminFeedbackPage = lazyRetry(() => import('../pages/Admin/AdminFeedbackPa
 const DevStatusPage = lazyRetry(() => import('../pages/Admin/DevStatusPage'));
 const AdminLandingVisitsPage = lazyRetry(() => import('../pages/Admin/AdminLandingVisitsPage'));
 const AdminSocialPage = lazyRetry(() => import('../pages/Admin/AdminSocialPage'));
+const AdminVideosPage = lazyRetry(() => import('../pages/Admin/AdminVideosPage'));
 const AdminCueQuestionsPage = lazyRetry(() => import('../pages/Admin/AdminCueQuestionsPage'));
 const AdminAiUsagePage = lazyRetry(() => import('../pages/Admin/AdminAiUsagePage'));
 const AdminWikiPage = lazyRetry(() => import('../pages/Admin/AdminWikiPage'));
@@ -147,6 +148,7 @@ export const APP_ROUTES: AppRouteDef[] = [
   //   (memory feedback_unwired_guard_is_no_guard).
   { path: '/admin/updates', roles: ['platform_admin'], element: <AdminWikiPage mode="blog" /> },
   { path: '/admin/social', roles: ['platform_admin'], element: <AdminSocialPage /> },
+  { path: '/admin/videos', roles: ['platform_admin'], element: <AdminVideosPage /> },
   { path: '/admin/email-logs', roles: ['platform_admin'], element: <AdminEmailLogsPage /> },
   { path: '/admin/push-logs', roles: ['platform_admin'], element: <AdminPushLogsPage /> },
   { path: '/admin/platform-settings', roles: ['platform_admin'], element: <AdminPlatformSettingsPage /> },

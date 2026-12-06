@@ -1,6 +1,7 @@
 // SNS 발송 — 채널 한 곳의 소재(본문·첫 댓글·상태·행위). 상태 전이는 서버 한 문(services/social/socialTransition)이 판정한다.
 //   본문은 자동저장(AutoSaveField) — 승인한 뒤 고치면 서버가 초안으로 되돌린다(승인한 것과 나가는 것이 같아야 한다).
-//   반자동(네이버·카카오): [원고 복사]·[이미지 내려받기]·[게시함 표시]. 자동 채널은 단계 1 에선 «승인» 에서 멈춘다.
+//   반자동(네이버·카카오): [원고 복사]·[이미지 내려받기]·[게시함 표시]. 자동 채널은 승인 뒤 발송 cron 이 «준비됨» 채널만 보낸다(단계 2) —
+//   준비됨 전에는 [시험으로 지금 보내기] 한 건으로 그 채널을 증명한다.
 import { useEffect, useRef, useState } from 'react';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
@@ -9,6 +10,7 @@ import ActionButton from '../../../components/Common/ActionButton';
 import ConfirmDialog from '../../../components/Common/ConfirmDialog';
 import { formatDayTime } from '../../../utils/dateFormat';
 import { SOCIAL_API, socialCall, jsonInit, downloadMedia, type SocialPost } from './socialApi';
+import { downloadVideo } from '../videos/videoApi';
 
 interface Props {
   post: SocialPost;
@@ -16,11 +18,15 @@ interface Props {
   slug: string;
   onChanged: (p: SocialPost) => void;
   onError: (code: string) => void;
+  /** 자동 채널이지만 계정 연결 전이라 사람이 직접 올리는 게시물(영상) — [원고 복사]·[게시함 표시]를 반자동처럼 보인다 */
+  manual?: boolean;
+  /** 승인된 자동 채널 게시물을 지금 한 건 실제로 보낼 계정(그 채널이 아직 «준비됨» 전일 때만 부모가 준다) */
+  testAccount?: { id: number; name: string } | null;
 }
 
 const LOCKED = new Set(['sent', 'canceled', 'sending']);
 
-export default function SocialPostCard({ post, maxChars, slug, onChanged, onError }: Props) {
+export default function SocialPostCard({ post, maxChars, slug, onChanged, onError, manual = false, testAccount = null }: Props) {
   const { t } = useTranslation('admin');
   const [body, setBody] = useState(post.body || '');
   const [comment, setComment] = useState(post.first_comment || '');
@@ -29,7 +35,7 @@ export default function SocialPostCard({ post, maxChars, slug, onChanged, onErro
   const [busy, setBusy] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [postedUrl, setPostedUrl] = useState('');
-  const [ask, setAsk] = useState<'posted' | 'cancel' | null>(null);
+  const [ask, setAsk] = useState<'posted' | 'cancel' | 'test' | null>(null);
 
   // 서버가 바꾼 값(다른 관리자·다른 탭)을 받되, 입력 중인 칸은 덮지 않는다
   useEffect(() => {
@@ -41,7 +47,7 @@ export default function SocialPostCard({ post, maxChars, slug, onChanged, onErro
 
   const channel = t(`social.provider.${post.provider}`);
   const locked = LOCKED.has(post.status);
-  const semi = post.mode === 'semi';
+  const semi = post.mode === 'semi' || manual;
   const over = body.length > maxChars;
 
   const save = async (patch: Record<string, string>) => {
@@ -53,6 +59,16 @@ export default function SocialPostCard({ post, maxChars, slug, onChanged, onErro
     setBusy(action);
     try {
       const p = await socialCall<SocialPost>(`${SOCIAL_API}/posts/${post.id}/${action}`, jsonInit('POST', payload || {}));
+      onChanged(p);
+    } catch (e) { onError((e as Error).message); } finally { setBusy(null); }
+  };
+
+  // 시험 1건 — 실제 외부 게시(되돌릴 수 없다). 결과는 소켓 social:changed 뒤 다시 읽기로 온다(202 + sending)
+  const testSend = async () => {
+    if (!testAccount) return;
+    setBusy('test');
+    try {
+      const p = await socialCall<SocialPost>(`${SOCIAL_API}/accounts/${testAccount.id}/test-post`, jsonInit('POST', { post_id: post.id }));
       onChanged(p);
     } catch (e) { onError((e as Error).message); } finally { setBusy(null); }
   };
@@ -71,12 +87,19 @@ export default function SocialPostCard({ post, maxChars, slug, onChanged, onErro
     } catch (e) { onError((e as Error).message); } finally { setBusy(null); }
   };
 
+  const downloadMp4 = async () => {
+    if (!post.video_file_url) return;
+    setBusy('mp4');
+    try { await downloadVideo(post.video_file_url, `${slug}-${post.provider}.mp4`); } catch (e) { onError((e as Error).message); } finally { setBusy(null); }
+  };
+
   return (
     <Card data-testid={`social-post-${post.provider}`}>
       <Head>
         <Name>{channel}</Name>
         <ModeTag $semi={semi}>{t(`social.mode.${semi ? 'semi' : 'auto'}`)}</ModeTag>
-        <StatusChip $s={post.status}>{t(`social.status.${post.status}`)}</StatusChip>
+        {/* 상태 칩은 서버 상태값 그대로 — 모르는 값이면 키가 아니라 값이 보이게(status-values 규약) */}
+        <StatusChip $s={post.status}>{t(`social.status.${post.status}`, { defaultValue: post.status })}</StatusChip>
       </Head>
 
       <Label htmlFor={`sp-body-${post.id}`}>{t('social.body')}</Label>
@@ -130,7 +153,10 @@ export default function SocialPostCard({ post, maxChars, slug, onChanged, onErro
         {semi && (
           <>
             <ActionButton tone="secondary" size="sm" onClick={copyText}>{copied ? t('social.copied') : t('social.copy')}</ActionButton>
-            {post.media.length > 0 && (
+            {post.video_file_url && (
+              <ActionButton tone="secondary" size="sm" loading={busy === 'mp4'} onClick={downloadMp4}>{t('social.video.downloadMp4')}</ActionButton>
+            )}
+            {Array.isArray(post.media) && post.media.length > 0 && (
               <ActionButton tone="secondary" size="sm" loading={busy === 'download'} onClick={downloadAll}>{t('social.draft.downloadAll')}</ActionButton>
             )}
           </>
@@ -146,11 +172,25 @@ export default function SocialPostCard({ post, maxChars, slug, onChanged, onErro
           <ActionButton tone="primary" size="sm" data-testid={`social-approve-${post.provider}`} loading={busy === 'approve'}
             disabled={!body.trim() || !!busy} onClick={() => act('approve')}>{t('social.approve')}</ActionButton>
         )}
+        {!semi && post.status === 'approved' && testAccount && (
+          <ActionButton tone="primary" size="sm" data-testid={`social-test-${post.provider}`} loading={busy === 'test'}
+            disabled={!!busy} onClick={() => setAsk('test')}>{t('social.testSend')}</ActionButton>
+        )}
         {semi && post.status === 'approved' && (
           <ActionButton tone="primary" size="sm" loading={busy === 'mark-posted'} onClick={() => setAsk('posted')}>{t('social.markPosted')}</ActionButton>
         )}
       </Actions>
 
+      <ConfirmDialog
+        isOpen={ask === 'test'}
+        onClose={() => setAsk(null)}
+        onConfirm={() => { setAsk(null); void testSend(); }}
+        title={t('social.testSendTitle')}
+        message={t('social.testSendMsg', { channel, name: testAccount?.name || '' })}
+        confirmText={t('social.testSend')}
+        cancelText={t('social.close')}
+        variant="warning"
+      />
       <ConfirmDialog
         isOpen={ask === 'posted'}
         onClose={() => setAsk(null)}

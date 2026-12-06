@@ -4,6 +4,7 @@
 //   ★ 정본은 운영(§20.1 B′) — 운영에서도 돈다. **코드보다 먼저**(배포 슬롯, migrate-social 옆).
 //   롤백: 코드 revert 만. 표 잔존은 무해.
 //
+//   2026-12-06 §21: video_projects.feature_key·variant(+색인) 추가.
 //   사용: node scripts/migrate-video.js [--dry]
 require('dotenv').config();
 const { sequelize } = require('../config/database');
@@ -20,6 +21,30 @@ async function ensureTable(name, ddl) {
   console.log(`${TAG} ${name} 생성`);
   return true;
 }
+
+async function ensureColumn(table, col, ddl) {
+  const [c] = await sequelize.query(`SHOW COLUMNS FROM ${table} LIKE '${col}'`);
+  if (c.length) { console.log(`${TAG} ${table}.${col} 이미 있음 — skip`); return false; }
+  if (DRY) { console.log(`${TAG} (dry) ALTER TABLE ${table} ADD ${col}`); return true; }
+  await sequelize.query(`ALTER TABLE ${table} ADD COLUMN ${ddl}`);
+  console.log(`${TAG} ${table}.${col} 추가`);
+  return true;
+}
+
+async function ensureIndex(table, name, ddl) {
+  const [i] = await sequelize.query(`SHOW INDEX FROM ${table} WHERE Key_name = '${name}'`);
+  if (i.length) { console.log(`${TAG} ${table} 색인 ${name} 이미 있음 — skip`); return false; }
+  if (DRY) { console.log(`${TAG} (dry) ${table} 색인 ${name}`); return true; }
+  await sequelize.query(`ALTER TABLE ${table} ADD ${ddl}`);
+  console.log(`${TAG} ${table} 색인 ${name} 추가`);
+  return true;
+}
+
+// 2026-12-06 §21 전 기능 일괄(Fable 차단 1) — 기능 키 + 종류(explainer|short). 멱등 키 = 이 쌍(보관 포함).
+const COLUMNS = [
+  ['video_projects', 'feature_key', 'feature_key VARCHAR(40) NULL AFTER channels'],
+  ['video_projects', 'variant', "variant ENUM('explainer','short') NULL AFTER feature_key"],
+];
 
 const TABLES = [
   ['video_projects', `CREATE TABLE IF NOT EXISTS video_projects (
@@ -113,6 +138,8 @@ const TABLES = [
 (async () => {
   try {
     for (const [name, ddl] of TABLES) await ensureTable(name, ddl);
+    for (const [table, col, ddl] of COLUMNS) await ensureColumn(table, col, ddl);
+    await ensureIndex('video_projects', 'video_projects_feature', 'KEY video_projects_feature (feature_key, variant)');
     if (!DRY) {
       await sequelize.query(`INSERT IGNORE INTO video_settings (id, schedule, updated_at) VALUES (1, ?, NOW())`,
         { replacements: [JSON.stringify({ enabled: false, per_day: 1, window: { from: '01:00', to: '06:00' }, weekdays: [1, 2, 3, 4, 5, 6, 7], publish_spread: 'all' })] });

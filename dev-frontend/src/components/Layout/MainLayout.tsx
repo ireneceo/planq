@@ -1497,6 +1497,14 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children, tabMode: tabModeProp 
                   </NavIcon>
                   <NavLabel $isCollapsed={isCollapsed}>{t('nav.social', 'SNS 발송')}</NavLabel>
                 </NavItem>
+                {/* 영상 공방 — 기능 영상 계획표·제작·유튜브 링크·발행(2026-12-06, docs/DEMO_VIDEO_DESIGN.md §20.9·§21) */}
+                <NavItem to="/admin/videos" $isCollapsed={isCollapsed} $active={isActive('/admin/videos')}
+                  title={isCollapsed ? t('nav.videos', '영상 공방') : undefined}>
+                  <NavIcon $isCollapsed={isCollapsed}>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="2" y="5" width="15" height="14" rx="2"/><path d="m17 10 5-3v10l-5-3z"/></svg>
+                  </NavIcon>
+                  <NavLabel $isCollapsed={isCollapsed}>{t('nav.videos', '영상 공방')}</NavLabel>
+                </NavItem>
                 {/* 공지 배너 — 플랫폼 설정 안에 묻혀 있어 찾지 못했다(Irene). 진입점을 메뉴로 올린다. */}
                 <NavItem to="/admin/platform-settings#announcement" $isCollapsed={isCollapsed} $active={false}
                   title={isCollapsed ? t('nav.announcement', '공지 배너') : undefined}>

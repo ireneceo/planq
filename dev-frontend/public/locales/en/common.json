@@ -1,4 +1,7 @@
 {
+  "marketingVideo": {
+    "play": "Play video: {{title}}"
+  },
   "whatsNew": {
     "title": "What's new",
     "subtitle": "See the latest PlanQ updates",

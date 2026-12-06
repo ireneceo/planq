@@ -9,7 +9,9 @@ class SocialPost extends Model {}
 
 SocialPost.init({
   id: { type: DataTypes.INTEGER, primaryKey: true, autoIncrement: true },
-  article_id: { type: DataTypes.INTEGER, allowNull: false },
+  // 인사이트 글 게시물이면 article_id, 공개 영상 게시물(kind=video)이면 marketing_video_id — 둘 중 하나(§11 · migrate-marketing-videos)
+  article_id: { type: DataTypes.INTEGER, allowNull: true },
+  marketing_video_id: { type: DataTypes.INTEGER, allowNull: true },
   account_id: { type: DataTypes.INTEGER, allowNull: true },
   provider: { type: DataTypes.ENUM(...SocialAccount.PROVIDERS), allowNull: false },
   // 같은 글을 다른 각도로 다시 쓸 때 1, 2, 3 …
@@ -32,6 +34,9 @@ SocialPost.init({
   external_post_id: { type: DataTypes.STRING(200), allowNull: true },
   external_url: { type: DataTypes.STRING(500), allowNull: true },
   error_message: { type: DataTypes.STRING(500), allowNull: true },
+  // 단계 2 자동 발송 — sending 점유 시각 · 진행 신호(어댑터 onProgress). 시한 판정은 둘 중 늦은 것(socialSender.sweepStale)
+  sending_at: { type: DataTypes.DATE, allowNull: true },
+  heartbeat_at: { type: DataTypes.DATE, allowNull: true },
   metrics: { type: DataTypes.JSON, allowNull: true },
   metrics_at: { type: DataTypes.DATE, allowNull: true },
   created_by: { type: DataTypes.INTEGER, allowNull: true },
@@ -43,6 +48,7 @@ SocialPost.init({
   indexes: [
     { fields: ['article_id', 'provider'], name: 'social_posts_article' },
     { fields: ['status', 'scheduled_at'], name: 'social_posts_status' },
+    { unique: true, fields: ['marketing_video_id', 'provider', 'angle'], name: 'social_posts_video_unique' },
   ],
 });
 

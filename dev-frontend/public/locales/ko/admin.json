@@ -775,7 +775,21 @@
     "title": "SNS 발송",
     "tabArticles": "글",
     "tabChannels": "채널",
-    "stageNote": "지금은 1단계예요 — 글마다 링크 미리보기 이미지와 SNS 소재(카드 4장 + 채널별 본문)를 만들고, 고치고, 승인합니다. 네이버 블로그·카카오 채널은 원고를 복사해 직접 올리고 «게시함» 을 표시합니다. LinkedIn·Facebook·Instagram·Threads 자동 발송은 계정 연결 뒤(다음 단계)에 켜집니다.",
+    "tabVideos": "영상",
+    "video": {
+      "emptyTitle": "공개된 영상이 없습니다",
+      "emptyDesc": "영상 화면에서 유튜브 링크로 발행하면 채널별 게시물이 여기에 생깁니다.",
+      "noPosts": "이 영상의 SNS 게시물이 아직 없습니다.",
+      "openYoutube": "{{title}} 유튜브에서 보기",
+      "published": "공개",
+      "unpublished": "비공개",
+      "downloadMp4": "mp4 받기",
+      "variant": {
+        "explainer": "설명 영상",
+        "short": "쇼츠"
+      }
+    },
+    "stageNote": "글·영상마다 SNS 소재(카드·채널별 본문)를 만들고, 고치고, 승인합니다. 네이버 블로그·카카오 채널은 원고를 복사해 직접 올리고 «게시함» 을 표시합니다. LinkedIn·Facebook·Instagram·Threads 는 «채널» 탭에서 계정을 연결하고, 시험 1건이 실제로 올라간 뒤 «자동 발송 준비됨» 을 켜면 승인된 게시물이 계정마다 하루 몫만큼 자동으로 나갑니다.",
     "category": "분류",
     "catAll": "전체",
     "cat": {
@@ -851,7 +865,7 @@
     "postedUrl": "올린 주소 (선택)",
     "postedAt": "{{date}} 게시",
     "openPosted": "올린 글 열기",
-    "autoWaiting": "승인했어요. 이 채널은 계정을 연결한 뒤(다음 단계) 예약해 보낼 수 있어요.",
+    "autoWaiting": "승인했어요. 이 채널이 «자동 발송 준비됨» 이면 계정마다 하루 몫 안에서 차례로 나갑니다.",
     "readOnly": "게시했거나 취소한 소재는 고칠 수 없어요.",
     "editUnapproves": "승인한 뒤 고치면 다시 초안이 됩니다 — 고친 것을 다시 승인해 주세요.",
     "confirmPostedTitle": "게시함으로 표시할까요?",
@@ -877,17 +891,50 @@
       "notConnected": "연결 안 됨",
       "connected": "연결됨",
       "semiReady": "연결 없이 사용 — 원고를 복사해 직접 올립니다",
-      "autoLater": "계정 연결은 다음 단계에서 열립니다",
       "howTo": "연결하려면",
       "guide": {
-        "linkedin": "LinkedIn 회사 페이지의 관리자 계정이 필요합니다. LinkedIn 개발자 센터에서 앱을 만들고 «Community Management API» 사용 신청을 해 승인을 받아야 회사 페이지에 글을 올릴 수 있어요.",
-        "facebook": "Facebook 페이지의 관리자 권한과 Meta 비즈니스 인증이 필요합니다. Meta 개발자 센터에서 앱을 만들고 «pages_manage_posts» 권한 심사를 받습니다.",
-        "instagram": "Instagram 계정을 «비즈니스» 로 바꾸고 Facebook 페이지에 연결해야 합니다. 같은 Meta 앱에서 «instagram_content_publish» 권한 심사를 받습니다. 사진은 JPEG 로 보냅니다.",
-        "threads": "Threads 는 Instagram 계정으로 운영됩니다. 같은 Meta 앱에 Threads 사용 사례를 더하고 «threads_content_publish» 권한 심사를 받습니다. 본문은 500자까지예요.",
+        "linkedin": "LinkedIn 회사 페이지의 관리자(ADMINISTRATOR) 계정이 필요합니다. LinkedIn 개발자 센터에서 앱을 만들어 회사 페이지와 연결하고 «Community Management API» 사용 신청(w_organization_social·r_organization_social·rw_organization_admin)을 승인받아야 합니다. 자동 갱신이 안 되면 60일마다 다시 연결합니다.",
+        "facebook": "Facebook 페이지 관리자 권한과 Meta 비즈니스 인증이 필요합니다. Meta 개발자 센터 앱에서 pages_show_list·pages_read_engagement·pages_manage_posts·publish_video 권한 심사를 받습니다.",
+        "instagram": "Instagram 계정을 «비즈니스» 또는 «크리에이터» 로 바꿉니다(Facebook 페이지 연결은 필요 없음). Meta 개발자 센터 앱에 «Instagram API(Instagram 로그인)» 를 더하고 instagram_business_basic·instagram_business_content_publish 권한 심사를 받습니다. 사진은 JPEG, 영상은 릴스로 올라갑니다.",
+        "threads": "같은 Meta 앱에 Threads 사용 사례를 더하고 threads_basic·threads_content_publish 권한 심사를 받습니다. 본문은 500자까지예요.",
         "naver": "네이버 블로그는 글쓰기 API 가 없어 자동으로 보낼 수 없어요. 소재의 [원고 복사]·[이미지 내려받기] 로 블로그 글쓰기 화면에 붙여 넣고, 올린 뒤 [게시함 표시] 를 누릅니다.",
         "kakao": "카카오 채널 메시지는 관리자센터에서 직접 보냅니다. [원고 복사]·[이미지 내려받기] 로 메시지를 만들고, 보낸 뒤 [게시함 표시] 를 누릅니다."
-      }
-    }
+      },
+      "connect": "계정 연결",
+      "reconnect": "다시 연결",
+      "disconnect": "연결 해제",
+      "expired": "다시 연결 필요",
+      "reconnectNeeded": "연결이 만료됐어요 — 다시 연결해야 보낼 수 있어요.",
+      "noApp": "앱 자격이 아직 없어요 — 아래 «연결하려면» 을 보고 앱을 만든 뒤 서버에 키를 넣어야 합니다.",
+      "connectHint": "관리자 계정으로 연결하면 승인된 게시물을 자동으로 보낼 수 있어요.",
+      "expires": "연결 만료 {{date}}",
+      "ready": "자동 발송 준비됨",
+      "readyOn": "켜짐 — 승인된 게시물이 계정마다 하루 몫만큼 자동으로 나갑니다.",
+      "readyCan": "꺼짐 — 켜면 승인된 게시물이 자동으로 나가기 시작합니다.",
+      "readyNotProven": "시험 1건이 실제로 올라간 뒤에 켤 수 있어요(승인된 게시물의 [시험으로 지금 보내기]).",
+      "redirect": "앱 설정에 넣을 리디렉트 주소:",
+      "quota": "계정당 하루",
+      "quotaN": "{{n}}건",
+      "quotaHint": "실패도 그날 몫에 셉니다(실패가 이어져도 대기열을 하루에 다 쓰지 않게).",
+      "publishOff": "서버에서 자동 발송이 꺼져 있어요(SOCIAL_PUBLISH_ENABLED). 연결·준비 설정은 할 수 있지만 실제로 나가지는 않습니다.",
+      "connectedNotice": "{{channel}} 계정을 연결했어요({{n}}개).",
+      "connectErr": {
+        "generic": "{{channel}} 연결에 실패했어요({{code}}).",
+        "denied": "{{channel}} 동의 화면에서 취소했어요.",
+        "invalid_state": "연결 요청이 만료됐거나 이미 쓰였어요 — 다시 연결을 눌러 주세요.",
+        "not_admin": "플랫폼 관리자만 연결할 수 있어요.",
+        "not_configured": "{{channel}} 앱 자격이 서버에 없어요.",
+        "no_accounts": "{{channel}} 에서 게시할 수 있는 페이지·계정을 찾지 못했어요(관리자 권한 확인).",
+        "exchange_failed": "{{channel}} 에서 토큰을 받지 못했어요 — 잠시 뒤 다시 연결해 주세요.",
+        "encryption_key_required": "서버 암호화 키가 없어 연결을 저장하지 않았어요.",
+        "missing_code": "{{channel}} 에서 승인 코드가 오지 않았어요."
+      },
+      "disconnectTitle": "계정 연결을 해제할까요?",
+      "disconnectMsg": "{{channel}} «{{name}}» 연결을 해제합니다. 승인된 게시물은 다시 연결할 때까지 나가지 않아요."
+    },
+    "testSend": "시험으로 지금 보내기",
+    "testSendTitle": "지금 실제로 게시할까요?",
+    "testSendMsg": "{{channel}} «{{name}}» 계정에 이 게시물이 지금 실제로 올라갑니다. 되돌릴 수 없어요 — 올라가면 이 채널의 «자동 발송 준비됨» 을 켤 수 있습니다."
   },
   "journey": {
     "title": "여정",
@@ -1044,5 +1091,246 @@
     "showAll": "전체 보기",
     "qnote": "Q note",
     "rowCap": "많이 쓴 순으로 300줄까지 보여요."
+  },
+  "video": {
+    "title": "영상 공방",
+    "tab": {
+      "plan": "계획표",
+      "await": "링크 대기",
+      "review": "확인 필요",
+      "published": "발행됨"
+    },
+    "worker": {
+      "on": "작업자 켜짐",
+      "lastSeen": "작업자 마지막 신호 {{when}}",
+      "never": "작업자 신호 없음"
+    },
+    "schedule": {
+      "title": "정기 제작 일정",
+      "edit": "일정 설정",
+      "off": "정기 제작 꺼짐",
+      "summary": "매일 {{from}}–{{to}} · 하루 {{n}}편",
+      "next": "다음: {{title}}",
+      "enabled": "정기 제작 켜기",
+      "enabledHint": "켜면 작업자가 계획표 맨 위부터 하루 몫만큼 만듭니다.",
+      "perDay": "하루 몇 편",
+      "window": "만드는 시간",
+      "windowHint": "한국 시간. 낮 빌드와 겹치지 않게 새벽을 권합니다.",
+      "from": "시작",
+      "to": "끝",
+      "weekdays": "요일",
+      "day": {
+        "1": "월",
+        "2": "화",
+        "3": "수",
+        "4": "목",
+        "5": "금",
+        "6": "토",
+        "7": "일"
+      },
+      "why": {
+        "disabled": "지금은 꺼짐",
+        "weekday": "오늘은 쉬는 요일",
+        "window": "만드는 시간 밖",
+        "busy": "다른 영상 제작 중",
+        "quota": "오늘 몫 다 만듦"
+      }
+    },
+    "err": {
+      "generic": "처리하지 못했습니다 ({{code}})",
+      "rate": "요청이 너무 잦습니다. 잠시 뒤 다시 해 주세요.",
+      "use_unpublish": "발행된 영상은 [발행 취소]로 내립니다.",
+      "bad_only": "알 수 없는 기능입니다.",
+      "not_found": "찾을 수 없습니다.",
+      "no_items": "넣은 링크가 없습니다.",
+      "llm_unavailable": "AI 가 응답하지 않았습니다. 잠시 뒤 다시 해 주세요.",
+      "title_required": "제목을 넣어 주세요."
+    },
+    "status": {
+      "planned": "계획",
+      "producing": "만드는 중",
+      "needs_review": "확인 필요",
+      "awaiting_link": "링크 대기",
+      "published": "발행됨",
+      "failed": "실패",
+      "archived": "보관"
+    },
+    "mode": {
+      "instruction": "지시만",
+      "brand": "브랜드",
+      "recording": "녹음"
+    },
+    "modeHint": {
+      "instruction": "글로 지시하면 AI 가 대본을 쓰고 녹화 장면으로 영상을 만듭니다.",
+      "brand": "브랜드 감성 영상 — 짧고 강한 문장 위주.",
+      "recording": "녹음한 목소리로 만듭니다."
+    },
+    "aspect": {
+      "landscape": "가로",
+      "portrait": "세로"
+    },
+    "seconds": "{{n}}초",
+    "reason": {
+      "other": "확인 필요 ({{code}})",
+      "awaiting_approval": "대본 승인 대기",
+      "gate_failed": "검수에서 걸린 장면이 있음",
+      "timeout": "시간 초과",
+      "failed": "실패",
+      "no_scenes": "이 기능의 녹화 장면이 없음",
+      "worker_offline": "작업자 꺼짐",
+      "link_check_failed": "링크 확인 실패"
+    },
+    "empty": {
+      "plan": {
+        "title": "계획된 영상이 없습니다",
+        "desc": "[+ 요청] 이나 [전 기능 영상 계획 넣기]로 시작하세요."
+      },
+      "await": {
+        "title": "링크를 기다리는 영상이 없습니다",
+        "desc": "완성된 영상이 여기에 모입니다. 유튜브에 올린 뒤 링크를 넣으면 발행됩니다."
+      },
+      "review": {
+        "title": "확인할 것이 없습니다",
+        "desc": "검수에서 걸리거나 실패한 영상이 여기에 모입니다."
+      },
+      "published": {
+        "title": "발행된 영상이 없습니다",
+        "desc": "링크를 넣어 발행하면 도움말·블로그·기능 페이지에 붙습니다."
+      }
+    },
+    "awaitNote": "완성본을 받아 유튜브에 올리고, 받은 링크를 넣어 발행하세요. 발행하면 도움말·블로그·기능 페이지에 영상이 붙고 SNS 게시물 초안이 만들어집니다.",
+    "loading": "불러오는 중…",
+    "moveUp": "위로",
+    "moveDown": "아래로",
+    "new": "+ 요청",
+    "planFeatures": {
+      "button": "전 기능 영상 계획 넣기",
+      "title": "전 기능 영상 계획 넣기",
+      "msg": "새로 {{add}}편을 계획표에 넣습니다(이미 있는 {{existing}}편은 그대로).",
+      "missing": "녹화 장면이 아직 없어 빠지는 기능: {{list}}",
+      "confirm": "{{n}}편 넣기",
+      "done": "{{n}}편을 계획표에 넣었습니다."
+    },
+    "create": {
+      "title": "영상 요청",
+      "submit": "요청 넣기"
+    },
+    "field": {
+      "title": "제목",
+      "mode": "종류",
+      "brief": "지시",
+      "briefPlaceholder": "무엇을 보여 줄지 적어 주세요",
+      "seconds": "길이(초)",
+      "aspects": "화면비",
+      "template": "형식",
+      "autoApprove": "검수 통과하면 바로 렌더",
+      "autoApproveHint": "끄면 대본이 나오면 확인 필요로 멈춥니다."
+    },
+    "template": {
+      "calm-lecture": "차분한 강의형",
+      "fast-shorts": "빠른 쇼츠형",
+      "emotional-brand": "감성 브랜드형"
+    },
+    "detail": {
+      "aria": "영상 상세",
+      "progress": "진행",
+      "requeue": "다시 넣기",
+      "requeueHint": "계획표 맨 위로 돌아가 다시 만듭니다.",
+      "outputs": "완성본 (v{{v}})",
+      "ytMeta": "유튜브 올릴 때 쓸 글",
+      "yt": {
+        "title": "제목",
+        "description": "설명",
+        "tags": "태그"
+      },
+      "copy": "복사",
+      "copied": "복사됨",
+      "versions": "판 기록",
+      "aiDropped": "AI 가 버린 것 {{n}}개",
+      "archive": "보관",
+      "archiveTitle": "영상 보관",
+      "archiveMsg": "«{{title}}» 을(를) 보관합니다. 계획표·목록에서 빠집니다."
+    },
+    "stage": {
+      "queued": "대기",
+      "start": "시작",
+      "script": "대본 쓰는 중",
+      "gate": "검수 중",
+      "render": "렌더 중",
+      "upload": "올리는 중"
+    },
+    "source": {
+      "auto": "자동(검수 통과)",
+      "ai": "AI",
+      "admin": "사람",
+      "manual": "사람"
+    },
+    "vstatus": {
+      "draft": "초안",
+      "approved": "승인",
+      "rendering": "렌더 중",
+      "rendered": "완성",
+      "rejected": "버림"
+    },
+    "player": {
+      "play": "재생",
+      "loading": "불러오는 중…",
+      "failed": "영상을 불러오지 못했습니다",
+      "download": "mp4 받기",
+      "secs": "{{n}}초"
+    },
+    "channel": {
+      "threads": "Threads",
+      "instagram": "Instagram",
+      "facebook": "Facebook",
+      "linkedin": "LinkedIn"
+    },
+    "publish": {
+      "title": "발행",
+      "link": "유튜브 링크",
+      "check": "링크 확인",
+      "button": "{{n}}편 발행",
+      "ytTitle": "유튜브 제목: {{title}}",
+      "mismatch": "유튜브 제목이 이 영상 제목과 다릅니다 — 링크가 맞는지 확인하세요.",
+      "blog": "블로그 글",
+      "notConnected": "계정 연결 전 — 초안만",
+      "done": "발행됨 · SNS 게시물 {{n}}건 만듦",
+      "hint": "발행하면 도움말·블로그·기능 페이지에 영상이 공개됩니다.",
+      "confirmTitle": "{{n}}편 발행",
+      "confirmPublic": "{{n}}편을 공개합니다(도움말·기능 페이지, 블로그 글 {{blog}}편).",
+      "confirmSnsAuto": "SNS 게시물 {{total}}건 중 계정이 연결된 {{n}}건은 AI 가 쓴 본문 그대로 채널당 하루 1건씩 나갑니다.",
+      "confirmSnsDraft": "SNS 게시물 {{n}}건은 초안으로만 만듭니다(계정 연결 뒤 [SNS 발송]에서 보냄).",
+      "unpublish": "발행 취소",
+      "unpublishTitle": "발행 취소",
+      "unpublishMsg": "«{{title}}» 을(를) 내립니다. 도움말·블로그·기능 페이지·랜딩 자리에서 빠지고 아직 안 나간 SNS 게시물은 취소됩니다(이미 나간 것은 그대로). 이 영상은 «링크 대기» 로 돌아가고, 쓰던 유튜브 링크는 다른 영상에 쓸 수 있게 풀립니다.",
+      "unpublishHint": "내리면 «링크 대기» 로 돌아갑니다 — 새 링크를 넣어 다시 발행하거나, 필요 없으면 보관하세요. 유튜브 영상 자체는 유튜브에서 지우세요.",
+      "makeMeta": "유튜브 글 만들기",
+      "noMeta": "유튜브 제목·설명이 아직 없습니다.",
+      "err": {
+        "not_found": "영상을 찾을 수 없음",
+        "bad_link": "유튜브 링크가 아님",
+        "duplicate_link": "다른 영상에 이미 쓴 링크",
+        "link_check_failed": "비공개이거나 없는 영상",
+        "link_check_retry": "유튜브 확인 실패 — 잠시 뒤 다시",
+        "status_published": "이미 발행됨",
+        "status_archived": "보관된 영상",
+        "failed": "발행 실패"
+      },
+      "placement": "랜딩 자리",
+      "placementHint": "한 자리에 한 편 — 고르면 그 자리의 앞 영상은 내려갑니다. 도움말·기능 페이지·블로그는 자리와 상관없이 붙습니다.",
+      "place": {
+        "none": "랜딩에 안 씀",
+        "home_hero": "홈 첫 화면 «1분 만에 보기»",
+        "home_flow": "홈 «대화가 곧 실행» 옆",
+        "about_brand": "회사 소개 맨 위"
+      }
+    },
+    "bulk": {
+      "label": "링크 여러 개 붙여 넣기",
+      "placeholder": "Q task — 팀 업무를 한눈에 → https://youtu.be/…\n#17 https://youtu.be/…",
+      "hint": "한 줄에 «제목 또는 #번호» 와 유튜브 링크 하나씩.",
+      "noMatch": "맞는 영상 없음",
+      "noUrl": "링크 없음"
+    }
   }
 }

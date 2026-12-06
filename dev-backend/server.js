@@ -546,6 +546,11 @@ app.use('/api/whats-new', require('./routes/whats_new'));
 app.use('/api/org', require('./routes/org'));
 // 인사이트 글별 링크 미리보기 이미지(무인증, `/:slug/og.jpg` 꼬리 하나) — 로그인 Cue 카드 라우터보다 앞(2026-10-22 SNS 단계 1)
 app.use('/api/insights', require('./routes/insight_og'));
+app.use('/api/public/marketing-videos', require('./routes/public_marketing_videos'));   // 공개 영상 무인증 읽기(§10) — 인증 라우터보다 앞
+// SNS 발송 단계 2 (2026-12-06 · docs/SNS_PUBLISH_DESIGN.md §4·§5 · DEMO_VIDEO_DESIGN §21.8 차단 3) — 새 접두어 둘, 인증 라우터보다 앞.
+//   공개 미디어 주소(무인증 · 추측 불가 토큰 · SOCIAL_PUBLISH_ENABLED 없으면 404) · 계정 연결 OAuth(시작=platform_admin · 콜백=state 1회 소비만)
+app.use('/api/social-media', require('./routes/social_media'));
+app.use('/api/social-oauth', require('./routes/social_oauth'));
 // 시연 영상 작업자 API — dev 작업자 전용 문(§20.4). .env VIDEO_WORKER_TOKEN_SHA256 이 있을 때만 마운트(없으면 표면 없음 = 404).
 //   인증은 라우터 첫 줄 workerAuth(토큰 해시 + IP 허용 목록) — 사용자 토큰을 쓰지 않는다.
 if (require('./utils/workerAuth').configured()) app.use('/api/video-worker', require('./routes/video_worker'));
@@ -951,6 +956,9 @@ setInterval(() => { invoiceDelivery.sweepStaleDeliveries().catch(e => console.wa
 // 미읽음 알림 이메일 에스컬레이션 — push silent-drop 안전망 (운영: 알림 미수신 미팅 누락 사고)
 const { initUnreadEscalationCron } = require('./services/unreadEscalationCron');
 initUnreadEscalationCron();
+
+// SNS 자동 발송 cron (2분 단위) — .env SOCIAL_PUBLISH_ENABLED=1 일 때만 건다. 채널별 «자동 발송 준비됨» 이 켜진 계정만 집는다.
+require('./services/social/socialSender').initSocialSendCron();
 
 // 채팅 자동 업무 추출 디바운스 트리거 + cron fallback (사이클 N+27)
 const taskExtractorScheduler = require('./services/taskExtractorScheduler');

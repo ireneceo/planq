@@ -394,3 +394,84 @@ published ─(발행 취소 / 보관)→ archived : 같은 트랜잭션에서 �
 ### 20.15 Fable 완료 검증 D′1 (2026-11-04) — VERDICT: PASS · 차단 0 (독립 실HTTP 79항목 · 동시 claim 8 → 1건 3라운드 · nginx 경유 40MB 조각 · 실제 완성본 ffprobe h264/aac 16.9초)
 - 바로 고침: 1 배포 슬롯에 `migrate-video.js`(migrate-social 옆) · 2 job id 숫자 아님 → 404(500 이던 것) · 3 끊긴 작업 3번 → 요청 바로 failed(설계 20.3 대로) · 8 그대로 쓰기 중복 제거.
 - 뒤로(D′2·운영 연결 때): 5 health-check 비밀값 검사 1건 · 배포 사전 점검(운영 .env 두 값) · 6 **운영 nginx `client_max_body_size` ≥ 41M 확인**(작업자 표면을 켤 때 — 기본 1M 이면 모든 업로드 413) · 7 `uploads/videos/tmp` 정리 · 9 `GET /assets/:id`·`reupload-done`. 4(자체 보고의 IP 시험이 unit 이었다)는 Fable 이 실HTTP 로 채움.
+
+## 21. 전 기능 영상 일괄 제작 → 유튜브 → 도움말·인사이트·랜딩 → SNS 까지 자동화 (2026-12-06 Irene 요청 · [Opus] 초안 → Fable 설계 검토)
+> Irene 원문(12-06, 상황판): «우리 영상편집하는 기능 어디에 있어? 지금 플랫폼관리에서 메뉴 어디서든 볼 수가 없어. 제대로 알게 체크해줘.
+> 그리고 우리 도움말이랑 인사이트에 사용할 우리 기능들 모든 영상 한번에 만들어줘. 그럼 유투브에 올리고 다시 주소 주면 다 업로드하고 하는 작업까지 하자.
+> 그 후 sns 공유도 하자. 스레드, 링크드인 등. 이거 다 자동화로 처리되는 형태 설계해. 그리고 당장 모든 콘텐츠 뿌려지게 할거야.»
+
+### 21.0 지금 상태 (2026-12-06 실측)
+- **관리자 메뉴에 영상이 없는 이유 = 화면을 아직 안 만들었다.** §20.12 D′2(운영 화면 4탭)가 남아 있다. 있는 것: 백엔드 `/api/admin/videos`(계획표·순서·보관·다시 넣기·일정·완성본 스트리밍) · 작업자 API `/api/video-worker`(D′1, Fable PASS) · 엔진 `video-engine/` · 녹화 장면 9개(talk-d·task-d·note-d·bill-d·project-d·file-d·client-d·talk-m·task-m).
+- 작업자는 PM2 에 없다(시험 때 `--once` 로만 돌림). dev DB `video_projects` 16행 = 전부 `[확인용]` 시험.
+- 없는 것: 랜딩 노출(`marketing_videos`·공개 API·CSP) · 링크=발행(§20.5) · 도움말·인사이트에 영상 붙이기(설계 자체가 없음) · SNS 단계 2(계정 연결 OAuth·예약 발송·공개 미디어 주소·영상 어댑터) · 드라이브 보관. `social_accounts` 0행.
+- 블로그 카테고리에 `guide-video`·`brand-video` 가 이미 있다(글 0편) — 영상 글이 들어갈 자리.
+
+### 21.1 만들 영상 — 기능 목록 = 도움말 카테고리 (16)
+시작하기(전체 개요) · Q talk · Q task · Q project · Q note · Q docs · Q file · Q calendar · Q mail · Q bill · Q sale · Q info · 근태 · Cue(AI 팀원) · Insights(통계) · 설정·권한.
+- 기능마다 **2편**: ⓐ 설명 영상(가로 60~90초, `calm-lecture`) — 도움말·블로그 guide-video·유튜브 본편 · ⓑ 쇼츠(세로 20~30초, `fast-shorts`) — SNS·유튜브 쇼츠. = **32편**(각 편 가로·세로 둘 다 렌더 — 엔진 기본).
+- 녹화 장면이 없는 기능 10개(calendar·mail·docs·sale·info·attendance·cue·insights·settings·start)는 **장면을 먼저 녹화**한다(`capture/record.js` + 데모 시드 보강 — 메일은 시드 메일, 외부 발송 0). 장면 없이 AI 대본을 만들면 대본 울타리가 다른 기능 장면으로 메운다 → 거짓 영상.
+- 렌더 시간 실측 기준(75초 가로 ≈ 25분): 32편 ≈ 15~20시간 → 일정 `per_day` 를 이번 묶음 동안 크게(밤낮 창 00~24, 메모리 자리표·배포 대기는 그대로 기다림). 끝나면 기본(매일 밤 1편)으로 되돌림.
+- 계획표 넣기: 화면 [전 기능 영상 계획 넣기] — 기능 목록(정본 = 서버 상수 `services/video/featureCatalog.js`: key·도움말 카테고리 id·녹화 장면 id·지시문 ko/en)에서 **같은 key 의 요청이 없을 때만** 추가(멱등). `video_projects.feature_key` 새 칸.
+
+### 21.2 유튜브
+- 올리기는 사람(Irene 지시 «유투브에 올리고 다시 주소 주면»). 링크 대기 탭(§20.9-2)에서 mp4 받기 · 제목·설명·태그(AI 초안 `video_youtube_meta`) 복사 · **여러 링크 한 번에 붙여 넣기**.
+- 링크를 이 작업방(채팅)으로 줘도 같은 API(`POST /api/admin/videos/publish`)로 넣는다 — 정본은 하나.
+- (나중) YouTube Data API 업로드: 구글 앱 감사 전엔 비공개로만 올라간다 → 이번 범위 밖.
+
+### 21.3 붙이는 곳 — 링크 = 발행 때 자동 (§20.5 확장)
+`marketing_videos.placement` 에 형식 둘을 더한다(같은 표·같은 공개 술어 한 함수):
+1. `help_category:<id>` — 위키 카테고리 머리 + 그 카테고리 «개요» 글 맨 위에 설명 영상(가로). `featureCatalog` 가 카테고리 id 를 준다 → 사람 손 0.
+2. `blog` — 블로그 `guide-video` 글 자동 생성(영상 1편 = 글 1편: 제목·요약(대본 자막에서)·영상·관련 도움말 링크 · `help_articles` 행, `blog_category='guide-video'`, 발행 시각 = published_at). 영상 발행 취소 → 그 글 비공개.
+3. 인사이트 글: 글마다 관련 기능 1~2개(`help_articles.feature_keys` JSON 새 칸 — 처음 채우기는 AI 제안 → 관리자 화면에서 확인 한 번, 그 뒤 새 글은 작성 화면에서 고름) → 글 끝 «이 기능 영상으로 보기» 카드(쇼츠 세로 또는 설명 가로). 매핑이 없으면 아무것도 안 그림.
+4. 랜딩 §10 4곳(home_hero·home_flow·features_<q>·about_brand) 그대로 — `features_<q>` 는 featureCatalog 로 자동.
+- 재생은 §10 그대로(누르기 전 유튜브 요청 0 · youtube-nocookie · CSP frame-src 두 벌) · VideoObject JSON-LD.
+
+### 21.4 SNS — LinkedIn · Threads (+ Facebook·Instagram 릴스) (SNS 설계 단계 2 + 영상 어댑터 · Fable gate)
+- **SNS 단계 2 를 이번에 만든다**: 계정 연결(OAuth 콜백 `/api/social-oauth/:provider/callback` — SNS §11 비차단 2·3·8) · 예약 발송 cron(겹침 방지 GET_LOCK · `sending` 점유 · 보내기 직전 재검사 — SNS §11 비차단 5·6·7) · 공개 미디어 주소(추측 불가 이름·기한·video/mp4·Range).
+- 어댑터: `linkedin`(회사 페이지 — 영상: initializeUpload → 조각 PUT → finalize → posts) · `threads`(media_type=VIDEO + 공개 video_url → 컨테이너 상태 FINISHED 폴링 → publish) · `facebook`(페이지 영상) · `instagram`(REELS + 공개 video_url → 상태 폴링 → publish). 텍스트·이미지 게시도 같은 어댑터(인사이트 글 카드용 — 단계 1 소재 재사용).
+- 발행 흐름: 링크=발행 → 채널마다 social_post draft → 본문(`social_draft`) → `approveByPublishIntent` → cron 이 **채널당 하루 1~2건 간격**으로 보낸다(32편 + 인사이트 글을 한 번에 쏟으면 도배·알고리즘 불이익 — 기본 «채널당 하루 1건», 화면에서 조절). 유튜브 링크는 본문에 넣고(LinkedIn 은 첫 댓글 대신 본문 끝 — 첫 댓글 API 는 단계 3), 우리 도메인 링크는 utm.
+- 계정 연결 전·심사 전에는 approved 로 쌓이고 [SNS 발송] 화면에서 반자동(원고 복사·mp4 받기·게시함 표시).
+- 채널 앱 심사(Irene 외부 할 일 — 따로 카드): Meta 앱(비즈니스 인증 · pages_manage_posts · instagram_content_publish · threads_content_publish) · LinkedIn Community Management API 신청(수일~수주). 앱 자격(클라이언트 id·비밀)은 관리자 화면에 넣는다(`*_enc`, 운영 fallback 키면 저장 거절).
+
+### 21.5 «당장 뿌리기» — 순서와 막히는 것
+| 순서 | 무엇 | 누가 | 막히는 것 |
+|---|---|---|---|
+| 1 | D′2 화면(메뉴 보임) + featureCatalog + 전 기능 계획 넣기 + 녹화 장면 10개 | 이 방 | 없음 |
+| 2 | dev 작업자 PM2 상시 + 32편 렌더 | 이 방(밤낮) | 메모리 자리표 대기만 |
+| 3 | 링크 대기 → Irene 유튜브 업로드 → 링크 붙여 넣기 | Irene | 1·2 |
+| 4 | E′(marketing_videos·공개 API·도움말/블로그/인사이트/랜딩 붙이기·CSP) | 이 방 | Fable 완료 검증(공개 표면) |
+| 5 | SNS 단계 2 + 영상 어댑터 | 이 방 | Fable 완료 검증(외부 발송) · 채널 앱 심사(Irene 외부) |
+| 6 | 운영 반영 | 상황판 배포 | 운영 .env 2줄 · 운영 nginx 41M(서버 창 sudo) · 배포 슬롯 마이그레이션 |
+- **정본 위치(Fable 판정 요청)**: B′ 는 정본 = 운영. 그런데 운영엔 아직 D′/E′ 코드가 없다. 안 ⓐ 지금 dev 에서 만들고(작업자 → dev API), 운영 배포 뒤 작업자에 `export` 한 번 — dev 의 awaiting_link/published 요청·판·완성본을 운영 작업자 API 로 옮김(새 끝점 `POST /api/video-worker/import`, 같은 인증) · 안 ⓑ 운영 배포·연결을 먼저 하고 작업자를 운영에 붙여 처음부터 운영 정본으로(렌더 시작이 배포 뒤로 밀림 — 15~20시간 늦음) · 안 ⓒ 유튜브·임베드는 링크만 있으면 되므로 운영에는 `marketing_videos` 만(링크·위치) 넣고, SNS 영상 mp4 는 운영 작업자 `reupload` 작업으로 dev 에서 받아 감. 권고 ⓐ(렌더를 지금 시작 · 옮기기는 같은 인증 표면에 끝점 하나).
+
+### 21.6 하지 않는 것(이번)
+유튜브 자동 업로드 · X·TikTok · 네이버 블로그·카카오 자동(공식 API 없음 → 반자동 그대로) · 성과 읽기(SNS 단계 3) · 녹음 기반 영상(Irene 녹음 todomvtt2bas 받으면 따로).
+
+### 21.7 검증 계획 (추가분)
+- 계획 넣기 멱등(두 번 눌러도 32) · 장면 없는 기능 대본 → 울타리가 다른 기능 장면을 못 쓰게(대조군: 장면 목록에서 빼면 needs_review).
+- placement 술어 한 함수: 비공개·보관 영상 0건 · help_category 화면 3폭 · 블로그 글 발행 취소 → 비공개 · 인사이트 매핑 없는 글은 카드 0.
+- SNS: 채널 시험 계정 실제 1건씩(외부 발송 — Irene 지시 범위) · 동시 cron 2개 → 1건 · 하루 간격 · 토큰 응답 원문 0 · 공개 미디어 주소 기한 밖 404 · Range.
+- 화면 3폭 · i18n · e2e `videoadmin`.
+
+### 21.8 Fable 설계 판정 (2026-12-06) — VERDICT: FAIL · 차단 4 → 아래로 §21.1~21.5 를 **고친다**(판정문: «차단 1~4 를 §21 에 반영하면 재판정 없이 구현 가능», E′ 끝·SNS 단계 2 끝 완료 검증 각 1회)
+**차단 1 — 붙이는 축 = feature_key + variant (§21.1·§21.3 고침)**
+- `video_projects.feature_key` VARCHAR(40) NULL + `variant` ENUM('explainer','short') NULL · 멱등 키 = (feature_key, variant) — 보관 포함 이미 있으면 안 넣음.
+- featureCatalog 는 도움말 카테고리를 **slug** 로 가리킨다(dev·운영 id 가 다름).
+- `marketing_videos` = 영상 1편 1행 + `feature_key`·`variant`·`video_project_id`. `placement` 는 사람이 고르는 랜딩 자리(home_hero·home_flow·about_brand)만, NULL 허용. 도움말 카테고리 머리·features_<q>·인사이트 카드는 feature_key 로 푼다. 공개 API = `?feature=<key>&variant=` · `?placement=` 두 조회, 술어 `published=1` 한 함수.
+- 블로그 자동 글: 본문에 새 블록을 넣지 않는다 → `help_articles.marketing_video_id`(모델+마이그레이션) · BlogPostPage·seoArtifacts 가 글 머리에 그린다 · 전용 카테고리 slug `videos`(위키 목록·검색에서 `updates` 처럼 거름).
+- «카테고리 개요 글 맨 위» 없음 — 카테고리 머리 한 곳.
+**차단 2 — 운영 이관 = replay (§21.5 안 ⓐ 고침)**
+- `POST /api/video-worker/import` 안 만든다. 운영 배포 뒤 운영 [전 기능 계획 넣기] → planned 32 → 작업자 claim(응답 project 에 feature_key·variant) → 로컬에 같은 키 완성본(대본 JSON+mp4+md5)이 있으면 렌더 건너뛰고 기존 `/version` → `/uploads` → `/complete`(ai_meta.replayed_from='dev'). 새 인증 표면 0 · 정상 전이.
+- [발행]은 **운영 화면에서 사람만**. 채팅으로 받은 링크는 «제목 → 링크» 묶음으로 정리해 Irene 이 운영 [링크 여러 개 붙여 넣기]에 넣는다. dev [발행]은 [확인용] 시험만 — 실제 32편은 dev 에서 awaiting_link 까지(mp4 받기·메타 복사).
+- 유튜브 설명 끝 주소·영상 끝 CTA 는 환경 무관 `https://planq.kr` 고정.
+**차단 3 — SNS 발송 규칙 (§21.4 고침)**
+- 대기열 술어: 예약 시각을 박지 않는다. cron 마다 계정별 «오늘(KST) 보낸 수 < 하루 몫 ∧ sending 0» 이면 가장 오래된 approved 1건을 socialTransition 새 문으로 sending 점유(조건부 UPDATE 1행). `publish_after` 안 만듦.
+- 보내기 직전 재검사(영상): 프로젝트 published ∧ marketing_videos.published=1 ∧ 유튜브 id 가 승인 때와 같음 ∧ 계정 active ∧ 운영 사본 파일 있음(없으면 reupload 넣고 approved 유지) · 그 밖 failed+사유.
+- `approveByPublishIntent` 는 링크=발행에서 태어난 kind=video 만. 인사이트 글은 사람 승인 그대로 — [여러 건 한 번에 승인](계정·건수·마지막 게시 예정일).
+- 자동 승인 전 본문 검사: 길이 ≤ 채널 max_chars · URL 은 그 영상 유튜브 주소·planq.kr 만 · 빈 본문 불가 → 걸리면 draft + 확인 필요 알림.
+- sending 시한 영상 30분 + 진행 신호 · 2단계 채널 컨테이너 id 를 social_post_logs 에 · 자동 재시도 없음.
+- 공개 미디어 주소(영상): 그 게시물 판 outputs 경로만(uploads/videos 밖 404) · sending 동안+1시간 · video/mp4·Range·noindex · SOCIAL_PUBLISH_ENABLED 없으면 404 · 토큰당 한도.
+- UNIQUE(marketing_video_id, provider, angle) · 발행 확인 창 «N편 × M채널 = K건 · 채널당 하루 1건 · 마지막 게시 ○월 ○일».
+- 기본 채널: 쇼츠 = 4채널(Threads·Instagram·Facebook·LinkedIn) · 설명 영상 = LinkedIn·Facebook. 순서: 공통(OAuth `/api/social-oauth`·cron·공개 미디어) → Threads → Instagram → Facebook → LinkedIn.
+**차단 4 — 채널별 «자동 발송 준비됨» 스위치** — 시험 계정으로 실제 1건 성공 전에는 cron 이 그 provider 를 안 집는다(approved 로 쌓이고 반자동). «단계 2 완료» 보고·Fable 완료 검증은 실호출 숫자가 있는 채널만.
+**비차단(반영 위치)**: 1 시험 2편 먼저(§21.5 순서 2 앞) · 2 produce payload 에 허용 장면 id(«시작하기» 만 전체) · 장면 0 이면 계획에서 빼고 «장면 없음» · 3 메모리 자리표는 편마다 잡고 놓음 · 4 자동 글 발행일은 영상 발행 순서 · title_en/summary_en 은 유튜브 메타와 같은 호출 · 5 SNS 글 칸에서 marketing_video_id 글 제외 · 6 공개 토글·발행 취소 한 함수 · 7 발행 뒤 generateSeoArtifacts() · 8 feature_keys 는 catalog key 만·최대 2 · 9 영어 화면도 같은 영상(제목만 en) · 10 채널 끝점은 구현 때 공식 문서로 재확인 · 11 video_youtube_meta PURPOSES + perUserLimiter · 12 운영 연결 전 nginx 41M·.env 2값·tmp 정리.

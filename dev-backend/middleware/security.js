@@ -150,7 +150,7 @@ const cspMiddleware = (req, res, next) => {
     "media-src 'self' data: blob:",
     "connect-src 'self' blob: https: wss:",
     // docs/drive.google.com — Picker UI 자체가 iframe 이다.
-    "frame-src 'self' blob: data: https://docs.google.com https://drive.google.com",
+    "frame-src 'self' blob: data: https://docs.google.com https://drive.google.com https://www.youtube-nocookie.com",
     "worker-src 'self' blob:",
     "frame-ancestors 'self'",
     "base-uri 'self'",
