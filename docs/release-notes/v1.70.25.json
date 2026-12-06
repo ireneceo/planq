@@ -1,0 +1,112 @@
+{
+  "version": "1.70.25",
+  "date": "2026-12-06",
+  "_auto": true,
+  "_range": "544f08a7..8aca83eb",
+  "summary": {
+    "ko": "프로젝트 외부 링크와 Cue·Q task 개선, 여러 화면 사용성이 좋아졌어요",
+    "en": "Project external links, Cue and Q task improved, plus smoother experience across screens"
+  },
+  "items": [
+    {
+      "ko": {
+        "title": "프로젝트에 «보기 전용» 외부 링크를 만들 수 있어요",
+        "body": "프로젝트에서 고객을 지정하지 않은 «보기 전용» 링크를 만들 수 있습니다. 이 링크로 들어온 사람은 방·대화·문의 없이 읽기만 할 수 있어, 진행 상황을 안전하게 공유할 때 편리합니다."
+      },
+      "en": {
+        "title": "Create view-only external links for projects",
+        "body": "You can now create project external links without assigning a customer as pure view-only links. Visitors can only read project information without rooms, chats, or inquiries, making it safer and easier to share progress."
+      }
+    },
+    {
+      "ko": {
+        "title": "고객 0·1명 프로젝트도 외부 링크 옵션이 더 분명해졌어요",
+        "body": "고객이 0명인 프로젝트는 외부 링크 만들 때 «문의 받는 링크»와 «보기 전용» 중에서 고를 수 있습니다. 고객이 1명인 프로젝트는 그 고객에게 열리는 링크와 «보기 전용» 링크 중에서 선택할 수 있어요."
+      },
+      "en": {
+        "title": "Clearer external link choices for projects with 0 or 1 customer",
+        "body": "For projects without customers, you can choose between an inquiry link and a view-only link when creating an external link. For projects with one customer, you can choose between a link for that customer or a view-only link."
+      }
+    },
+    {
+      "ko": {
+        "title": "Q task 업무에 «함께 하는 사람»을 여러 명 넣을 수 있어요",
+        "body": "Q task 업무마다 대표 담당자 1명에 더해 «함께 하는 사람»을 여러 명 지정할 수 있습니다. 복잡한 업무도 누가 같이 일하는지 한눈에 볼 수 있어 협업이 더 쉬워집니다."
+      },
+      "en": {
+        "title": "Add multiple collaborators to each Q task",
+        "body": "In Q task, you can now set one main assignee and add multiple collaborators to each task. This makes it easier to see who is working together on complex work items at a glance."
+      }
+    },
+    {
+      "ko": {
+        "title": "사이드바에 메뉴 설명 말풍선이 생겼어요",
+        "body": "데스크탑에서 사이드바 메뉴에 마우스를 올리면 어떤 일을 하는 곳인지 짧은 설명이 말풍선으로 보입니다. 모바일 폰 서랍에서도 메뉴 이름 옆에 간단한 뜻이 함께 보여 처음 쓰는 분도 길을 찾기 쉬워졌어요."
+      },
+      "en": {
+        "title": "Sidebar now shows helpful tooltips for each menu",
+        "body": "On desktop, hovering over sidebar menus now shows a short tooltip explaining what each area is for. On mobile, the drawer also displays a brief description next to each menu name, making navigation easier for new users."
+      }
+    },
+    {
+      "ko": {
+        "title": "Q sale 상담을 여러 개 골라 한 번에 처리할 수 있어요",
+        "body": "Q sale 상담 목록에서 여러 줄을 한 번에 선택해 단계 변경이나 정리를 할 수 있습니다. 비슷한 상담을 모아서 빠르게 정리할 때 유용합니다."
+      },
+      "en": {
+        "title": "Bulk update stages in Q sale consultation list",
+        "body": "In Q sale, you can now select multiple consultations in the list and change their stage or clean them up in one go. This helps you quickly organize similar consultations together."
+      }
+    },
+    {
+      "ko": {
+        "title": "Q talk 목록에서 채팅방 이름이 더 잘 보이도록 정리했어요",
+        "body": "Q talk 목록에서 고객·담당·상태 칩을 둘째 줄로 옮겨 채팅방 이름 줄에는 이름만 보이도록 바꿨습니다. 줄 간격도 다듬어 많은 채팅방을 한 화면에서 더 편하게 볼 수 있습니다."
+      },
+      "en": {
+        "title": "Cleaner Q talk list so room names stand out",
+        "body": "In the Q talk list, customer, assignee, and status chips have been moved to the second line so the first line shows only the room name. Line spacing has been adjusted so you can see more conversations comfortably on one screen."
+      }
+    },
+    {
+      "ko": {
+        "title": "프로젝트 업무 이름 칸을 끌어서 더 넓게 볼 수 있어요",
+        "body": "프로젝트 업무 목록에서 업무 이름 칸 폭을 마우스로 끌어 넓힐 수 있습니다. 이름을 넓히면 진행률·담당자 정보가 먼저 줄어들어 긴 업무 제목도 잘려 보이지 않게 조정할 수 있습니다."
+      },
+      "en": {
+        "title": "Resize task name column in project task lists",
+        "body": "In project task lists, you can now drag to widen the task name column. When you make it wider, progress and assignee columns shrink first, helping long task titles stay visible without being cut off."
+      }
+    },
+    {
+      "ko": {
+        "title": "Cue와 Q note 사용량·요금 계산이 더 정확해졌어요",
+        "body": "Cue와 Q note에서 쓰는 AI 기능의 사용량을 내부에서 더 세밀하게 계산해 요금제별 한도와 비용을 정확히 반영합니다. 한도를 넘는 경우에는 일부 다듬기·번역 기능이 자동으로 건너뛰어 예기치 않은 사용을 줄입니다."
+      },
+      "en": {
+        "title": "More accurate usage and limits for Cue and Q note AI features",
+        "body": "Usage of AI features in Cue and Q note is now tracked more precisely so plan limits and costs are applied correctly. When secondary limits are reached, some refine/translate actions are automatically skipped to avoid unexpected usage."
+      }
+    },
+    {
+      "ko": {
+        "title": "그 밖의 개선: 사이드바·파일·Q bill·Q info 화면 다듬기",
+        "body": "사이드바 접힌 메뉴 아이콘과 상태 점을 정리해 어떤 메뉴인지 더 쉽게 구분할 수 있게 했습니다. 파일 첨부 검색 결과에 올린 사람·올린 때·프로젝트 정보를 보강하고, Q bill 상태 이력과 Q info 개인 보관함 범위 이름도 화면 언어에 맞게 자연스럽게 보이도록 고쳤습니다."
+      },
+      "en": {
+        "title": "Other improvements: sidebar, files, Q bill, and Q info polish",
+        "body": "We refined collapsed sidebar icons and status dots so menus are easier to distinguish. File attachment search now shows uploader, upload time, and project more clearly, and Q bill status history plus Q info personal storage scope names now appear in natural language matching your interface."
+      }
+    },
+    {
+      "ko": {
+        "title": "보안과 안정성 강화",
+        "body": "데이터를 더 안전하게 지키도록 보안과 안정성을 강화했습니다."
+      },
+      "en": {
+        "title": "Security and stability improvements",
+        "body": "We strengthened security and stability to keep your data safer."
+      }
+    }
+  ]
+}
