@@ -95,6 +95,26 @@ function probe() {
   };
 }
 
+// ★ 시험 계정의 «오늘» 근태 행을 지운다. 근태 날짜(work_date)는 **사용자 시간대(서울)** 날짜라
+//   DB 의 CURDATE()(UTC)와 UTC 15~24시에 하루 어긋난다 — 밤 전체 검사가 바로 그 시간대다.
+//   옛 정리가 `work_date = CURDATE()` 라 그 시간엔 아무것도 못 지워 자동 출근 창이 남아
+//   뒤 스위트(mobilepanels 등)를 가렸다(2026-12-06 실측: 행 2339 work_date=12-07, CURDATE=12-06).
+//   어제~내일을 지운다(검사용 계정·dev 전용). 남은 행 수를 돌려준다.
+const ATTN_RANGE = 'work_date BETWEEN DATE_SUB(CURDATE(), INTERVAL 1 DAY) AND DATE_ADD(CURDATE(), INTERVAL 1 DAY)';
+async function clearTestAttendance() {
+  const [rows] = await sequelize.query(
+    `SELECT id FROM attendance_days WHERE business_id = ? AND user_id = (SELECT id FROM users WHERE email = ?) AND ${ATTN_RANGE}`,
+    { replacements: [BIZ_ID, 'health-check@planq.kr'] });
+  for (const r of rows) {
+    await sequelize.query('DELETE FROM attendance_events WHERE attendance_day_id = ?', { replacements: [r.id] });
+    await sequelize.query('DELETE FROM attendance_days WHERE id = ?', { replacements: [r.id] });
+  }
+  const [after] = await sequelize.query(
+    `SELECT COUNT(*) c FROM attendance_days WHERE user_id = (SELECT id FROM users WHERE email = ?) AND ${ATTN_RANGE}`,
+    { replacements: ['health-check@planq.kr'] });
+  return Number(after[0].c);
+}
+
 async function run() {
   const raw = [];
   const results = [];
@@ -105,6 +125,8 @@ async function run() {
     await b.goto(page, '/tasks', { keepAttnNotice: true });
 
     // ─── 준비: 오늘 근태를 비우고, 업무를 '진행중' 으로 올려 자동 출근을 실제로 발생시킨다 ───
+    //   지난 실행이 남긴 행(다른 이벤트가 있으면 undo 가 안 먹는다)부터 DB 로 비운다.
+    await clearTestAttendance().catch(() => null);
     await api(page, '/api/attendance/undo-auto-clock-in', { method: 'POST', body: JSON.stringify({ business_id: BIZ_ID }) });
     await api(page, `/api/tasks/by-business/${BIZ_ID}/${TASK_ID}`, { method: 'PUT', body: JSON.stringify({ status: 'not_started' }) });
     await api(page, '/api/attendance/undo-auto-clock-in', { method: 'POST', body: JSON.stringify({ business_id: BIZ_ID }) });
@@ -228,17 +250,8 @@ async function run() {
     // 이 카나리가 만든 오늘 근태를 지운다(검사용 계정, dev 전용).
     let leftover = null;
     try {
-      const [rows] = await sequelize.query(
-        'SELECT id FROM attendance_days WHERE business_id = ? AND user_id = (SELECT id FROM users WHERE email = ?) AND work_date = CURDATE()',
-        { replacements: [BIZ_ID, 'health-check@planq.kr'] });
-      for (const r of rows) {
-        await sequelize.query('DELETE FROM attendance_events WHERE attendance_day_id = ?', { replacements: [r.id] });
-        await sequelize.query('DELETE FROM attendance_days WHERE id = ?', { replacements: [r.id] });
-      }
-      const [after] = await sequelize.query(
-        'SELECT COUNT(*) c FROM attendance_days WHERE user_id = (SELECT id FROM users WHERE email = ?) AND work_date = CURDATE()',
-        { replacements: ['health-check@planq.kr'] });
-      if (Number(after[0].c) > 0) leftover = `근태행 ${after[0].c}건 남음`;
+      const left = await clearTestAttendance();
+      if (left > 0) leftover = `근태행 ${left}건 남음`;
     } catch (e) { leftover = 'DB 정리 실패: ' + e.message; }
     if (leftover) raw.push({ name: '정리: 자동출근 알림 잔존', ok: false, msg: `🔴 ${leftover} — 뒤 스위트를 가린다` });
     // ★ 업무 상태 원복은 **브라우저를 닫기 전에**. 닫은 뒤에 부르면 page 가 죽어 조용히 실패한다
