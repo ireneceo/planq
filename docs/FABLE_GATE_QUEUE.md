@@ -2,6 +2,12 @@
 
 
 
+## 2026-12-07 Cue 파일 붙이기 · 파일 보고 답 · 파일/폴더/문서 도구 (방 ee55775e) — 설계 DESIGN-FIX → 완료 1차 FAIL → 2차 PASS
+- 설계 판정 반영: B1~B7 · D1=b′(Cue 전용 move_my_files_to_project_folder, 외부 AI 없음) · D2 메일 초안 · D3 무게 3 + file_chars 로그 · D4 드로어만. 설계 `docs/CUE_FILE_ATTACH_DESIGN.md` §3.1.
+- 1차 FAIL(B-1): 질문 칸을 CueComposer 로 옮기며 전체 guard draft 래칫 빨강(파일별 기준선) → d3b96c082 예외 표식 + 답 기다리는 중 보내기 막기(N-a) → 2차 PASS(전체 guard 88/89, 경고 1).
+- 근거(Fable 독립 실행 68건): cueFiles 16/16(멤버 남의 L1 0 · 못 여는 id 같은 줄 · 고객 0 · 휴지통 · 난수 울타리 · 16k 몫 · 쓰레기 id) · execute-action/b′ 22/22(거절 7종 DB 불변 · 성공 L2 · 비멤버 다운로드 403 · 외부 provider NOT_FOUND) · /help 실LLM 13/13(주입 3종 카드 0 · 이미지 글자) · 화면 17/17(드래그·붙여넣기 실제 이벤트).
+- 비차단(후속): N-b 카드 나온 턴 answer 빈 문자열(원인 미가름) · N-c 20MB 근처·DOCX/XLSX 추출 시간 미측정(동기 파싱은 5초로 못 끊음) · N-d 화면 5개 상한 연속 호출(서버가 자름) · 이미지 detail high 비용 관찰 · 설계 N7 화면 이동 L1 어긋남(Irene 에게 알림).
+
 ## 2026-12-07 결재자(최종 승인자) 지정 (방 c800b126) — 설계 DESIGN-READY → 완료 PASS(f52a524e6)
 - 설계 판정 변경 반영: 행 있는데 유효 0명 = 대표만(닫힘) · 남의 휴가 취소도 canDecide · 목록 can_decide + 버튼 숨김 · 판정 services/approvers.js 한 곳.
 - 근거: check-approvers 56/56 · health-check 104/104 · guard 88/89 · tenant 0 · 마이그레이션 멱등 · 독립 탐침 18건(무인증 401 · 고객 403 · 남 ws 403 · PUT 검증 400/403) · 결정 함수 호출처 전수 = 라우트 3곳.
