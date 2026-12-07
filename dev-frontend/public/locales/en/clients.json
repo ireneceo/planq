@@ -218,7 +218,13 @@
     "billBodyDraft": "An invoice is created as a draft. Review it in Q bill and send it from there (no email goes to the client yet).",
     "noRecipient": "Auto-send is on but there is no recipient — add a tax invoice or billing contact email under business details.",
     "errOwnerOnly": "Only the workspace owner can change subscriptions.",
-    "errAction": "Could not complete this. Please try again shortly."
+    "errAction": "Could not complete this. Please try again shortly.",
+    "edit": "Edit",
+    "editTitle": "Edit subscription",
+    "save": "Save",
+    "nextDate": "Next billing date",
+    "editHint": "Invoices already created don't change — edit or delete them in Q bill.",
+    "errPastDate": "Pick today or a later date"
   },
   "timeline": {
     "title": "Client Timeline",

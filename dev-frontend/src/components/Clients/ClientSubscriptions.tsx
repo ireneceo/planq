@@ -1,5 +1,5 @@
 // autosave-exempt: 자동저장이 아니다 — 일시정지/재개는 액션 버튼(busyId 로 잠금)이고,
-//   구독 등록 폼에는 별도 저장 버튼이 있다.
+//   구독 등록·수정 폼에는 별도 저장 버튼이 있다(금액·다음 청구일을 고치는 일이라 한 번에 확정).
 // 고객 정기 구독청구 — ClientsPage 드로어 임베드 (사이클 N+83).
 //   목록 + 인라인 "구독 시작" 폼 + 일시정지/재개/해지/지금 청구. popup-on-popup 회피(드로어 안 인라인 확장).
 import React, { useCallback, useEffect, useState } from 'react';
@@ -41,6 +41,8 @@ const ClientSubscriptions: React.FC<Props> = ({ businessId, clientId, canWrite }
   const [subs, setSubs] = useState<Sub[]>([]);
   const [loading, setLoading] = useState(false);
   const [formOpen, setFormOpen] = useState(false);
+  // 수정 중인 구독 — null 이면 새 구독. 폼은 한 벌(새로 그리지 않는다)
+  const [editingId, setEditingId] = useState<number | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [busyId, setBusyId] = useState<number | null>(null);
   // 되돌릴 수 없는 일(해지)·밖으로 나가는 일(지금 청구 = 자동 발송이면 고객 메일)은 묻는다
@@ -85,7 +87,17 @@ const ClientSubscriptions: React.FC<Props> = ({ businessId, clientId, canWrite }
     return () => { alive = false; };
   }, [businessId]);
 
-  const resetForm = () => { setPlan(''); setAmount(''); setIntervalV('monthly'); setAutoMode('draft_review'); setStartDate(todayStr()); setEndMode('never'); setMaxOcc(''); setEndDate(''); setFormErr(''); setVatRate(wsTax.rate); setTaxMode(wsTax.mode); };
+  const resetForm = () => { setEditingId(null); setPlan(''); setAmount(''); setIntervalV('monthly'); setAutoMode('draft_review'); setStartDate(todayStr()); setEndMode('never'); setMaxOcc(''); setEndDate(''); setFormErr(''); setVatRate(wsTax.rate); setTaxMode(wsTax.mode); };
+
+  // 수정 열기 — 지금 값으로 채운다. 날짜 칸은 «다음 청구일»
+  const openEdit = (s: Sub) => {
+    setEditingId(s.id); setPlan(s.plan_name); setAmount(String(Number(s.amount))); setIntervalV(s.interval);
+    setAutoMode(s.auto_mode); setStartDate(String(s.next_billing_at || '').slice(0, 10) || todayStr());
+    setVatRate(percentToFraction(s.vat_rate)); setTaxMode(s.tax_mode === 'inclusive' ? 'inclusive' : 'exclusive');
+    setEndMode(s.end_mode || 'never'); setMaxOcc(s.max_occurrences ? String(s.max_occurrences) : '');
+    setEndDate(s.end_date ? String(s.end_date).slice(0, 10) : ''); setFormErr(''); setFormOpen(true);
+  };
+  const editingSub = editingId != null ? subs.find((x) => x.id === editingId) || null : null;
 
   const submit = async () => {
     if (submitting) return;
@@ -94,8 +106,24 @@ const ClientSubscriptions: React.FC<Props> = ({ businessId, clientId, canWrite }
     if (!(amt > 0)) { setFormErr(t('subscription.errAmount', '금액을 올바르게 입력하세요') as string); return; }
     if (endMode === 'after_count' && !(Number(maxOcc) >= 1)) { setFormErr(t('subscription.errMaxOcc', '종료 회차를 1 이상 입력하세요') as string); return; }
     if (endMode === 'until_date' && !/^\d{4}-\d{2}-\d{2}$/.test(endDate)) { setFormErr(t('subscription.errEndDate', '종료일을 선택하세요') as string); return; }
+    if (editingId != null && startDate !== String(editingSub?.next_billing_at || '').slice(0, 10) && startDate < todayStr()) {
+      setFormErr(t('subscription.errPastDate', '다음 청구일은 오늘 이후로 고르세요') as string); return;
+    }
     setSubmitting(true); setFormErr('');
     try {
+      if (editingId != null) {
+        const r = await apiFetch(`/api/client-subscriptions/${businessId}/${editingId}`, {
+          method: 'PUT', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ plan_name: plan.trim(), amount: amt, interval, auto_mode: autoMode, next_billing_at: startDate,
+            vat_rate: Math.round(vatRate * 10000) / 100, tax_mode: taxMode,
+            end_mode: endMode, max_occurrences: endMode === 'after_count' ? Number(maxOcc) : null, end_date: endMode === 'until_date' ? endDate : null }),
+        });
+        const j = await r.json().catch(() => ({}));
+        if (j.success) { resetForm(); setFormOpen(false); await load(); }
+        else setFormErr(r.status === 403 ? (t('subscription.errOwnerOnly') as string)
+          : j.message === 'next_billing_in_past' ? (t('subscription.errPastDate') as string) : (j.message || 'error'));
+        return;
+      }
       const r = await apiFetch(`/api/client-subscriptions/${businessId}`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ client_id: clientId, plan_name: plan.trim(), amount: amt, interval, auto_mode: autoMode, start_date: startDate,
@@ -154,7 +182,8 @@ const ClientSubscriptions: React.FC<Props> = ({ businessId, clientId, canWrite }
       </Head>
 
       {formOpen && (
-        <Form>
+        <Form data-testid="client-sub-form">
+          {editingId != null && <FormTitle>{t('subscription.editTitle', '구독 수정')}</FormTitle>}
           <Field>
             <Lbl>{t('subscription.planName', '구독명')}</Lbl>
             <Inp value={plan} onChange={(e) => setPlan(e.target.value)} placeholder={t('subscription.planPh', '예: 월 유지보수') as string} maxLength={200} />
@@ -173,7 +202,7 @@ const ClientSubscriptions: React.FC<Props> = ({ businessId, clientId, canWrite }
           </Row2>
           <Row2>
             <Field>
-              <Lbl>{t('subscription.startDate', '시작일')}</Lbl>
+              <Lbl>{editingId != null ? t('subscription.nextDate', '다음 청구일') : t('subscription.startDate', '시작일')}</Lbl>
               <SingleDateField value={startDate} onChange={setStartDate} minDate={todayStr()} />
             </Field>
             <Field>
@@ -216,13 +245,14 @@ const ClientSubscriptions: React.FC<Props> = ({ businessId, clientId, canWrite }
             ? <TaxFormula testId="client-sub-formula" charge={splitTax({ amount: Number(amount), rate: vatRate, mode: taxMode, currency: wsTax.currency })} rate={vatRate} currency={wsTax.currency} label={taxLabel} />
             : <Helper>{tBill(taxMode === 'inclusive' ? 'tax.modeHint_inclusive' : 'tax.modeHint_exclusive')}</Helper>}
           {!wsTax.enabled && <Helper>{tBill('tax.offNote')}</Helper>}
-          {formErr && <Err>{formErr}</Err>}
+          {editingId != null && editingSub && (editingSub.occurrences_count || 0) > 0 && <Helper>{t('subscription.editHint', '이미 만든 청구서는 바뀌지 않습니다 — Q bill 에서 고치거나 지우세요.')}</Helper>}
+          {formErr && <Err role="alert">{formErr}</Err>}
           <FormActions>
             <ActionButton tone="secondary" size="sm" onClick={() => { setFormOpen(false); resetForm(); }} disabled={submitting}>
               {t('subscription.formCancel', '취소')}
             </ActionButton>
-            <ActionButton tone="primary" size="sm" loading={submitting} onClick={submit}>
-              {t('subscription.create', '구독 시작')}
+            <ActionButton tone="primary" size="sm" loading={submitting} onClick={submit} data-testid="client-sub-submit">
+              {editingId != null ? t('subscription.save', '저장') : t('subscription.create', '구독 시작')}
             </ActionButton>
           </FormActions>
         </Form>
@@ -281,7 +311,9 @@ const ClientSubscriptions: React.FC<Props> = ({ businessId, clientId, canWrite }
                     )}
                     <MoreSlot>
                       <OverflowMenu label={t('subscription.more') as string} data-testid={`client-sub-more-${s.id}`}
-                        items={[{ key: 'cancel', label: t('subscription.cancel', '해지') as string, danger: true, disabled: busy,
+                        items={[{ key: 'edit', label: t('subscription.edit', '수정') as string, disabled: busy || formOpen,
+                          testId: `client-sub-edit-${s.id}`, onClick: () => openEdit(s) },
+                        { key: 'cancel', label: t('subscription.cancel', '해지') as string, danger: true, disabled: busy,
                           testId: `client-sub-cancel-${s.id}`, onClick: () => setAsk({ kind: 'cancel', sub: s }) }]} />
                     </MoreSlot>
                   </CardActions>
@@ -327,6 +359,7 @@ const Inp = styled.input`height:36px;padding:0 10px;border:1px solid #CBD5E1;bor
   &:focus{outline:none;border-color:#14B8A6;box-shadow:0 0 0 3px rgba(20,184,166,0.15);}`;
 const Helper = styled.div`font-size:0.6875rem;color:#94A3B8;`;
 const Err = styled.div`font-size:0.75rem;color:#EF4444;`;
+const FormTitle = styled.div`font-size:0.8125rem;font-weight:700;color:#0F172A;`;
 const FormActions = styled.div`display:flex;justify-content:flex-end;gap:8px;`;
 const List = styled.div`display:flex;flex-direction:column;gap:8px;`;
 const Card = styled.div<{ $paused?: boolean }>`display:flex;flex-direction:column;gap:6px;

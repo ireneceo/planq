@@ -168,14 +168,23 @@ router.put('/:businessId/:id', authenticateToken, checkBusinessAccess, requireMe
     if (taxErr) return errorResponse(res, taxErr, 400);
     const patch = {};
     if (b.plan_name && String(b.plan_name).trim()) patch.plan_name = String(b.plan_name).trim().slice(0, 200);
-    if (b.amount != null) { const a = Number(b.amount); if (a > 0) patch.amount = a; }
-    if (b.interval && INTERVALS.includes(b.interval)) patch.interval = b.interval;
+    // ★ 틀린 값은 조용히 무시하지 않는다(2026-12-07 — 화면 «수정» 이 생기며). 무시하면 200 인데 안 바뀐다.
+    if (b.amount != null) { const a = Number(b.amount); if (!(a > 0)) return errorResponse(res, 'amount_must_be_positive', 400); patch.amount = a; }
+    if (b.interval != null) { if (!INTERVALS.includes(b.interval)) return errorResponse(res, 'invalid_interval', 400); patch.interval = b.interval; }
     if (b.vat_rate != null) patch.vat_rate = Number(b.vat_rate);
     if (b.tax_mode != null) patch.tax_mode = b.tax_mode;
     if (b.auto_mode) patch.auto_mode = b.auto_mode === 'auto' ? 'auto' : 'draft_review';
     if (b.due_days != null) patch.due_days = Number(b.due_days);
     if (b.notes != null) patch.notes = b.notes ? String(b.notes).slice(0, 500) : null;
-    if (b.next_billing_at && /^\d{4}-\d{2}-\d{2}$/.test(b.next_billing_at)) patch.next_billing_at = b.next_billing_at;
+    if (b.next_billing_at != null) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(String(b.next_billing_at))) return errorResponse(res, 'invalid_next_billing_at', 400);
+      // 바꿀 때만 과거를 막는다 — 과거 날짜면 다음 청구 cron(next_billing_at <= 오늘)이 곧바로 청구서를 만든다.
+      //   «오늘» 은 엔진과 같은 기준(services/clientSubscriptionBilling todayStr — UTC 날짜).
+      if (b.next_billing_at !== dateOnlyOf(sub.next_billing_at)) {
+        if (b.next_billing_at < new Date().toISOString().slice(0, 10)) return errorResponse(res, 'next_billing_in_past', 400);
+        patch.next_billing_at = b.next_billing_at;
+      }
+    }
     if (b.status && ['active', 'paused'].includes(b.status)) {
       patch.status = b.status; // canceled 는 DELETE 로만
     }
@@ -186,10 +195,13 @@ router.put('/:businessId/:id', authenticateToken, checkBusinessAccess, requireMe
       Object.assign(patch, endCond);
     }
     if (!Object.keys(patch).length) return errorResponse(res, 'no_fields', 400);
+    // 금액·청구일 정정 이력 — 바뀐 키의 이전 값도 남긴다(감사 old/new)
+    const oldValue = {};
+    for (const k of Object.keys(patch)) oldValue[k] = k === 'next_billing_at' || k === 'end_date' ? dateOnlyOf(sub[k]) : sub[k];
     await sub.update(patch);
     await createAuditLog({
       userId: req.user.id, businessId, action: 'client_subscription.updated',
-      targetType: 'client_subscription', targetId: sub.id, newValue: patch,
+      targetType: 'client_subscription', targetId: sub.id, oldValue, newValue: patch,
     });
     broadcast(req, businessId, { id: sub.id, client_id: sub.client_id, status: sub.status });
     return successResponse(res, serialize(sub));
