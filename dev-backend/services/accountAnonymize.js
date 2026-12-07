@@ -95,6 +95,9 @@ async function anonymizeUser(user) {
     await ExternalConnection.destroy({ where: { user_id: uid }, transaction: t });
     await EmailAccount.destroy({ where: { owner_user_id: uid }, transaction: t });
     await NotificationPref.destroy({ where: { user_id: uid }, transaction: t });
+    // 메신저 알림 번호·설정 — 전화번호 원문을 남기지 않는다(설계 §11 비차단 4)
+    await require('../models').MessengerContact.destroy({ where: { user_id: uid }, transaction: t });
+    await require('../models').MessengerSetting.destroy({ where: { user_id: uid }, transaction: t });
     // 메일함별 알림 덮어쓰기(회사 메일함 몫) — users 행이 남는 흐름이라 FK CASCADE 에 기대지 않는다
     await EmailAccountNotifyPref.destroy({ where: { user_id: uid }, transaction: t });
 

@@ -1,5 +1,5 @@
 {
-  "_generated": "2026-12-06",
+  "_generated": "2026-12-07",
   "_db": "planq_dev_db",
   "_note": "스키마 변경 후 `node scripts/dump-schema.js` 로 갱신할 것. guard-invariants schemacol 이 읽는다.",
   "tables": {
@@ -85,6 +85,14 @@
       "revoked_at",
       "created_at",
       "updated_at"
+    ],
+    "approval_approvers": [
+      "id",
+      "business_id",
+      "kind",
+      "user_id",
+      "created_by",
+      "created_at"
     ],
     "attendance_activity": [
       "id",
@@ -1943,6 +1951,56 @@
       "cue_rating_at",
       "cue_rating_by_user_id"
     ],
+    "messenger_contacts": [
+      "id",
+      "user_id",
+      "channel",
+      "phone_e164",
+      "phone_hash",
+      "consent_at",
+      "verified_at",
+      "verify_code_hash",
+      "verify_expires_at",
+      "verify_attempts",
+      "fail_streak",
+      "needs_check",
+      "revoked_at",
+      "revoked_reason",
+      "created_at",
+      "updated_at"
+    ],
+    "messenger_logs": [
+      "id",
+      "user_id",
+      "business_id",
+      "channel",
+      "kind",
+      "notification_ids",
+      "template",
+      "status",
+      "skip_reason",
+      "provider_message_id",
+      "status_code",
+      "error_message",
+      "cost_krw",
+      "created_at",
+      "updated_at"
+    ],
+    "messenger_settings": [
+      "user_id",
+      "delay_min",
+      "quiet_on",
+      "created_at",
+      "updated_at"
+    ],
+    "messenger_verify_logs": [
+      "id",
+      "user_id",
+      "channel",
+      "phone_hash",
+      "status",
+      "created_at"
+    ],
     "name_card_brands": [
       "card_id",
       "brand_id",
@@ -2001,7 +2059,8 @@
       "email_escalated_at",
       "created_at",
       "updated_at",
-      "preview_policy"
+      "preview_policy",
+      "messenger_escalated_at"
     ],
     "oauth_connections": [
       "id",
@@ -3088,6 +3147,7 @@
       "conversation_id",
       "extracted_at",
       "extracted_by_user_id",
+      "owner_user_id",
       "source_message_ids",
       "title",
       "description",
@@ -3104,7 +3164,9 @@
       "email_thread_id",
       "source_email_message_ids",
       "qnote_session_id",
-      "business_id"
+      "business_id",
+      "bundle_key",
+      "bundle_title"
     ],
     "task_comments": [
       "id",
@@ -3548,6 +3610,26 @@
       "read_at",
       "created_at",
       "updated_at"
+    ],
+    "work_events": [
+      "id",
+      "occurred_at",
+      "business_id",
+      "kind",
+      "actor_kind",
+      "actor_user_id",
+      "on_behalf_of_user_id",
+      "via",
+      "task_id",
+      "project_id",
+      "client_id",
+      "source_type",
+      "source_id",
+      "from_value",
+      "to_value",
+      "meta",
+      "dedupe_key",
+      "created_at"
     ],
     "workspace_holidays": [
       "id",

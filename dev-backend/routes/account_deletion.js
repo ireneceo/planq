@@ -133,6 +133,8 @@ router.post('/me/deletion-request', authenticateToken, async (req, res, next) =>
 
       // 2) 토큰 purge — 즉시 세션 무효
       await RefreshToken.destroy({ where: { user_id: userId }, transaction: t }).catch(() => {});
+      // 메신저 알림 연결 끊기 — 유예 중에는 아무것도 보내지 않는다(복구하면 다시 연결)
+      await require('../models').MessengerContact.update({ revoked_at: now, revoked_reason: 'account_deleted' }, { where: { user_id: userId, revoked_at: null }, transaction: t });
       await ApiToken.destroy({ where: { user_id: userId }, transaction: t }).catch(() => {});
       await PushSubscription.destroy({ where: { user_id: userId }, transaction: t }).catch(() => {});
 

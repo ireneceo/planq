@@ -12,6 +12,7 @@ import { Switch, SwitchKnob } from '../../components/Common/switchShell';
 import PwaInstallSection from './PwaInstallSection';
 import DesktopLinkPrefSection from './DesktopLinkPrefSection';
 import MailPerAccountNotifySection from './MailPerAccountNotifySection';
+import MessengerNotifySection from './MessengerNotifySection';
 import WeeklyReviewAutoSection from '../../components/QTask/WeeklyReviewAutoSection';
 import { isIOSDevice } from '../../utils/device';
 
@@ -303,6 +304,15 @@ const NotificationSettings: React.FC<Props> = ({ businessId }) => {
           </PolicyItem>
         </PolicyBox>
       </Section>
+
+      {/* 2026-12-07 — 카카오톡·WhatsApp 으로 업무 알림 (docs/messenger-integration/STEP1_OUTBOUND_NOTIFY_DESIGN.md) */}
+      {businessId && (
+        <Section data-testid="messenger-notify">
+          <SectionTitle>{t('notifications.messenger.title')}</SectionTitle>
+          <SectionDesc>{t('notifications.messenger.desc')}</SectionDesc>
+          <MessengerNotifySection businessId={businessId} />
+        </Section>
+      )}
 
       {/* 2026-10-22 — 메일함(주소)별로 내가 받을 범위 (docs/MAIL_NOTIFY_PER_ADDRESS_DESIGN.md D5) */}
       {businessId && (

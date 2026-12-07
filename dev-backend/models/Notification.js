@@ -62,6 +62,8 @@ Notification.init({
   //   push 가 OS/브라우저/푸시중계 구간에서 silent drop 되어도 미팅·중요 알림을 놓치지 않게 하는 안전망.
   //   unreadEscalationCron 이 일정 시간(기본 5분) 미읽음 알림을 이메일로 1회 발송 후 이 컬럼 마킹.
   email_escalated_at: { type: DataTypes.DATE, allowNull: true },
+  // 메신저(카카오톡·WhatsApp) 알림을 이 행으로 처리한 시점 — 보냈든 건너뛰었든 **먼저 찍고 보낸다**(services/messenger/escalation, 설계 §11 B2).
+  messenger_escalated_at: { type: DataTypes.DATE, allowNull: true },
 }, {
   sequelize,
   tableName: 'notifications',

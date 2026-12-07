@@ -702,6 +702,31 @@ function defineExternalTests() {
     return true;
   });
 
+  // 메신저(카카오톡·WhatsApp) 알림 24h 실패율 — 템플릿 반려·키 만료는 «보낸 줄 알았는데 0통» 으로 조용히 죽는다
+  //   (설계 docs/messenger-integration/STEP1_OUTBOUND_NOTIFY_DESIGN.md §11 비차단 10). 발송 10건 미만은 판정 안 함.
+  test('external', 'messenger_logs 24h 실패율 < 30%', async () => {
+    const { spawnSync } = require('child_process');
+    const r = spawnSync('node', ['-e', `
+      const { MessengerLog } = require('./models');
+      const { Op } = require('sequelize');
+      (async () => {
+        const w = { created_at: { [Op.gte]: new Date(Date.now() - 86400000) }, kind: 'alert' };
+        const total = await MessengerLog.count({ where: { ...w, status: { [Op.in]: ['sent', 'failed'] } } });
+        const failed = await MessengerLog.count({ where: { ...w, status: 'failed' } });
+        process.stdout.write(JSON.stringify({ total, failed }));
+        process.exit(0);
+      })().catch(e => { process.stderr.write(e.message); process.exit(1); });
+    `], { cwd: '/opt/planq/dev-backend', encoding: 'utf-8', timeout: 10000 });
+    if (r.status !== 0) throw new Error('child process failed: ' + (r.stderr || 'unknown'));
+    const match = String(r.stdout || '').match(/\{[^{}]*"total"\s*:\s*\d+[^{}]*\}/);
+    if (!match) throw new Error('parse failed: ' + (r.stdout || '').slice(0, 100));
+    const { total, failed } = JSON.parse(match[0]);
+    if (total < 10) return true;
+    const rate = (failed / total) * 100;
+    if (rate >= 30) throw new Error(`24h 메신저 실패율 ${rate.toFixed(1)}% (${failed}/${total}) — 템플릿 심사·키·딜러 잔액 점검`);
+    return true;
+  });
+
   // 메일 "우리 주소" 커버리지 — buildOwnEmailSet 이 현실의 도착 주소를 덮고 있는가.
   //   집합이 현실보다 작으면 isAddressedToUs 가 거짓이 되어 **명백한 요청이 확인 권장으로 강등된다**
   //   (#221 → 재발). 그때 유출된 이유는 "ownEmails ⊇ 실제 도착 주소" 불변식이 검증 항목에

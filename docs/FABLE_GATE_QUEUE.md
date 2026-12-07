@@ -2,6 +2,13 @@
 
 
 
+## 2026-12-07 · 카톡·WhatsApp 업무 알림 보내기 ① (방 fa3a9891) — 설계 DESIGN-FIX → v2 → 완료 1차 FAIL → 2차 PASS
+- 범위: 표 4개 + notifications.messenger_escalated_at(migrate-messenger.js 배포 슬롯) · services/messenger/*(phone·outsideTitle·providers·send·contacts·paid·escalation) · routes/messenger.js · 알림 설정 «카카오톡·WhatsApp 으로 받기». 실발송 0(키 없음).
+- 1차 차단 B-1: 서명 알림 `/sign/<토큰>`(무인증)이 버튼 경로로 솔라피·Meta 로 나감 → 버튼 경로 허용 목록 `safeLink` + notify(suppressEscalation) 가 messenger_escalated_at 도 찍음.
+- 1차 차단 B-2: 체험·무료 계정도 코드 발송(남의 번호로 돈 드는 발송)이 열려 있음 → 유료 판정 한 벌 `services/messenger/paid.js` 를 연결 자격에도.
+- 2차 PASS 근거(Fable 실행): 토큰 경로 → `notifications?ws=6`·대조 `tasks?task=128&ws=6` · 무료(user 60)·체험(user 1043445) 403·발송 0 · 실패도 분당 한도 · 동시 틀림 8 → 400×5·429×3.
+- 비차단: ① `..` 우회 모양 → 반영(safeLink 가 `..`·`%2e`·`\` 거절, 우리 앱 절대 주소는 경로로) ② entity_type NULL 알림(업무 절반)은 중립 문구 — 알림 생성 쪽에 entityType 을 넣을지 후속 ③ outsideTitle 이 entity.business_id 와 행 business_id 대조 안 함(위험 경로 없음) ④ 실발송(딜러·Meta 인자·폰 2대)·개인정보처리방침 위탁 목록은 운영 키 전 할 일.
+
 ## 2026-12-07 · Cue 고위험 1차(고객 보관·되살리기·삭제 — 앱 안 Cue 만) · 방 7660e22b — 1차 FAIL → 2차 PASS
 - 1차 FAIL 차단 B1: 흔적 판정이 Q info 다중 고객 칸(`kb_documents.client_ids`)을 안 봄 → `CLIENT_JSON_COLUMNS` JSON_CONTAINS + 가드 cuehigh 칸 기준(양성 대조 2). 실호출: 둘째 고객 Cue 삭제 거절 · 카드 뒤 자료 붙으면 실행 때 거절 · 대조 고객은 카드.
 - 2차 PASS(읽기 전용 실측 + 코드 판독; 쓰기 시험은 Fable 쪽 권한 분류기가 막아 구현 방 원문에 근거). 비차단: 운영 배포 전 흔적 표(intake_cases·post_billing_terms·survey_recipients·workspace_inquiries·survey_issues·calendar_event_attendees·client_stage_history) 존재 점검 — 없으면 Cue 삭제가 전부 거절(안전 쪽) · FK 없는 흔적 표는 판정~삭제 사이 끼어들기 못 막음(스냅샷 감사로 보완) · survey_issues 추가·표 없음 처리·단추 문구 반영.

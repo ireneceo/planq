@@ -58,7 +58,8 @@ NotificationPref.init({
     allowNull: false,
   },
   channel: {
-    type: DataTypes.ENUM('inbox', 'chat', 'email', 'push'),
+    // kakao·whatsapp = 메신저 알림(2026-12-07, docs/messenger-integration/STEP1_OUTBOUND_NOTIFY_DESIGN.md) — 기본 꺼짐, 판정은 notificationPrefs.isOptedIn
+    type: DataTypes.ENUM('inbox', 'chat', 'email', 'push', 'kakao', 'whatsapp'),
     allowNull: false,
   },
   enabled: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: true },

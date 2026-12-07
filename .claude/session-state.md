@@ -20,7 +20,17 @@
 - 운영 반영: 다음 배포 때(migrate-approval-approvers.js 배포 슬롯 등록됨).
 - 다음 할 일(후보): 팀장 1차 → 최종 두 단계 결재(휴가 상태 전이 새 상태 — 별도 설계) · tenant 스위트에 /businesses/:id/approvers 한 줄 · 참여 승인 때 관리자가 관리자 권한으로 들이는 것(종전 동작) 막을지.
 
-### 답 기다림: 외부 메신저 연동 — 공식 계정 길(①카톡·WA 업무 알림 보내기 → ②회사 WhatsApp 번호·카카오 채널로 받기 → 내보내기 파일 보완)로 갈까 (방 fa3a9891 · 2026-12-07 · [Opus] 조사 · Fable 안 씀 — 읽기 전용 조사, 방향 정해지면 설계 1회)
+### ✅ 카톡·WhatsApp 업무 알림 보내기 ① — 코드 끝, 실발송은 키 받은 뒤 (방 fa3a9891 · 2026-12-07 · [Opus] 구현 · Fable 설계 DESIGN-FIX → v2 · Fable 완료 1차 FAIL → 2차 PASS)
+- Irene 답(12-07): «권고대로 진행해 줘. (권고: A — 공식 길. 개인 대화 자동 수집은 법률 검토 결과를 보고 다시 정하기)»
+- 설계 `docs/messenger-integration/STEP1_OUTBOUND_NOTIFY_DESIGN.md` v2 §11. 구현: 표 4개(messenger_contacts·settings·logs·verify_logs) + notifications.messenger_escalated_at(`migrate-messenger.js` 배포 슬롯 등록) ·
+  `services/messenger/`(phone·outsideTitle·providers 솔라피/Meta·send·contacts·escalation 매분) · `routes/messenger.js` · 알림 설정 «카카오톡·WhatsApp 으로 받기» 칸(`MessengerNotifySection`).
+- 검증: 실HTTP+크론 44/44 · Fable 차단 2건 고친 것 17/17 + 경로 8/8 · guard 90/91 · health secrets 20/20 · external 6/6(메신저 실패율 항목 새로) · build EXIT 0 · 화면 3폭(넘침 0).
+- Fable 1차 FAIL(서명 토큰 경로가 버튼으로 나감 · 체험/무료 계정 코드 발송) → 고침 → 2차 PASS. 기록 docs/FABLE_GATE_QUEUE.md.
+- 실발송은 키가 없어 0건 — Irene 외부 일 카드 2장(todomxd2q41c 카카오·솔라피 / todomxd2q465 Meta·WhatsApp). 키가 오면: 운영 아닌 dev `.env` 에 넣고 허용 번호(MESSENGER_DEV_ALLOW_NUMBERS)로 실발송 1통 확인.
+- 배포 전 할 일: 개인정보처리방침 위탁 목록에 솔라피·Meta 추가 · 템플릿 심사(알림·묶음·인증 3종 × 2채널).
+- 다음: ② 회사 WhatsApp 번호·카카오 채널로 받기(설계부터).
+
+### 답 기다림 (이전): 외부 메신저 연동 — 공식 계정 길(①카톡·WA 업무 알림 보내기 → ②회사 WhatsApp 번호·카카오 채널로 받기 → 내보내기 파일 보완)로 갈까 (방 fa3a9891 · 2026-12-07 · [Opus] 조사 · Fable 안 씀 — 읽기 전용 조사, 방향 정해지면 설계 1회)
 - 원문: «우리 에이전트 여기까지 확장하자. 검토하고 제대로 말해» + 지시서(카톡·WA 대화 자동 인식) + 합친 요청 «업무 카톡·왓츠앱 알림 · 클릭하면 보게».
 - 보고서 `docs/messenger-integration/PHASE1_FEASIBILITY.md`. 결론: 보내기 알림 = 됨(알림톡 10~13원/건·WA Cloud API, 2~3주) · 회사 공식 계정 받기 = 됨(웹훅 → Q talk → 기존 후보 추출) · 개인 카톡·WA 데스크톱 자동 수집 = 공식 길 없음(알림 엿보기/화면 읽기뿐 — 알림 끈 방·보낸 메시지 빠짐·업데이트마다 깨짐·WA 약관 정지 사유·상대방 동의 없음 → 법률 검토 먼저), 권하지 않음.
 - 실기(윈도우·맥) 시험 0건 — 이 서버 리눅스 · 실고객 대화 0 · 소스 변경 0.

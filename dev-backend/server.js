@@ -546,6 +546,7 @@ app.use('/api', require('./routes/external_connections'));
 app.use('/api', require('./routes/personal_calendar'));  // 개인 Google 캘린더 overlay·수정 (분리)
 app.use('/api/places', require('./routes/places'));   // 일정 «위치» 칸 장소 자동완성 프록시(카카오 로컬 · 2026-10-29 Fable 설계) — 고유 접두어
 app.use('/api/notifications', require('./routes/notifications'));
+app.use('/api/messenger', require('./routes/messenger'));   // 메신저 업무 알림 번호 연결(docs/messenger-integration/STEP1_OUTBOUND_NOTIFY_DESIGN.md)
 app.use('/api/feedback', require('./routes/feedback'));
 app.use('/api/cue', require('./routes/cue'));
 app.use('/api/wiki', require('./routes/wiki'));
@@ -973,6 +974,8 @@ setInterval(() => { invoiceDelivery.sweepStaleDeliveries().catch(e => console.wa
 // 미읽음 알림 이메일 에스컬레이션 — push silent-drop 안전망 (운영: 알림 미수신 미팅 누락 사고)
 const { initUnreadEscalationCron } = require('./services/unreadEscalationCron');
 initUnreadEscalationCron();
+// 메신저(카카오톡·WhatsApp) 업무 알림 — 안 읽은 알림 N분 뒤 한 통. 키 없으면 연결된 사람이 없어 아무것도 안 한다.
+require('./services/messenger/escalation').initMessengerEscalationCron();
 
 // SNS 자동 발송 cron (2분 단위) — .env SOCIAL_PUBLISH_ENABLED=1 일 때만 건다. 채널별 «자동 발송 준비됨» 이 켜진 계정만 집는다.
 require('./services/social/socialSender').initSocialSendCron();

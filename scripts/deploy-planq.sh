@@ -873,6 +873,9 @@ sync_database() {
   prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-approval-approvers.js 2>&1 | tail -3"
   # 2026-12-07 청구서 전달 결과 — bill_events.event_type ENUM 끝에 delivered(멱등, ENUM 확장은 sync 가 못 한다).
   prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-bill-event-delivered.js 2>&1 | tail -3"
+  # 2026-12-07 메신저 업무 알림(docs/messenger-integration/STEP1_OUTBOUND_NOTIFY_DESIGN.md) — prefs channel ENUM + notifications.messenger_escalated_at + messenger_* 4표(멱등).
+  #   모델이 새 칸을 SELECT 하므로 reload 전(없으면 알림 목록 500).
+  prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-messenger.js 2>&1 | tail -8"
   # 2026-12-07 업무 사건 기록 work_events 표 + task_candidates.owner_user_id (Phase 2 ①, 멱등 · 코드보다 먼저)
   prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-work-events.js 2>&1 | tail -3"
   # 2026-12-06 SNS 발송 단계 2 — social_posts.sending_at·heartbeat_at · platform_settings.social_ready·social_daily_quota ·

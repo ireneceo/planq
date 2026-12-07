@@ -130,6 +130,10 @@ const ContactInquiry = require('./ContactInquiry');
 const ContactInquiryReply = require('./ContactInquiryReply');
 const NotificationPref = require('./NotificationPref');
 const Notification = require('./Notification');
+const MessengerContact = require('./MessengerContact');
+const MessengerSetting = require('./MessengerSetting');
+const MessengerLog = require('./MessengerLog');
+const MessengerVerifyLog = require('./MessengerVerifyLog');
 const EmailLog = require('./EmailLog');
 const PlatformSetting = require('./PlatformSetting');
 // ─── Q docs (문서·템플릿 통합 시스템) ───
@@ -829,6 +833,10 @@ module.exports = {
   ContactInquiryReply,
   NotificationPref,
   Notification,
+  MessengerContact,
+  MessengerSetting,
+  MessengerLog,
+  MessengerVerifyLog,
   EmailLog,
   PlatformSetting,
   // OAuth Connections (N+70)

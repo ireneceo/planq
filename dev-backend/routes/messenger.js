@@ -1,0 +1,96 @@
+// 메신저(카카오톡·WhatsApp) 알림 — 내 번호 연결·설정 (설계 docs/messenger-integration/STEP1_OUTBOUND_NOTIFY_DESIGN.md).
+//   모두 본인 것만(authenticateToken). 연결은 직원 계정만(고객·게스트 403). 번호 전체는 응답에 싣지 않는다.
+//   GET    /api/messenger                  — 채널 준비·내 연결(가린 번호)·설정·보낼 수 있는 종류
+//   POST   /api/messenger/:channel/start   — { phone, consent } 그 메신저로 6자리 코드 발송 (외부 발송 — 화면이 번호를 적어 확인받는다)
+//   POST   /api/messenger/:channel/confirm — { code } 연결
+//   DELETE /api/messenger/:channel         — 끊기(즉시 발송 0)
+//   PUT    /api/messenger/settings         — { delay_min: 1|5|30, quiet_on }
+const express = require('express');
+const router = express.Router();
+const { authenticateToken } = require('../middleware/auth');
+const { successResponse, errorResponse } = require('../middleware/errorHandler');
+const { perUserLimiter } = require('../middleware/costGuard');
+const contacts = require('../services/messenger/contacts');
+const { configured } = require('../services/messenger/providers');
+const { MESSENGER_KINDS, OPT_IN_CHANNELS } = require('../services/notificationPrefs');
+const { writeAudit } = require('../services/auditService');
+
+const CHANNEL_OK = (ch) => OPT_IN_CHANNELS.includes(ch);
+const startLimiter = perUserLimiter('messenger-start', { windowMs: 60 * 1000, max: 3 });
+const confirmLimiter = perUserLimiter('messenger-confirm', { windowMs: 60 * 1000, max: 10 });
+
+async function settingsOf(userId) {
+  const { MessengerSetting } = require('../models');
+  const s = await MessengerSetting.findByPk(userId);
+  return { delay_min: s ? s.delay_min : 5, quiet_on: s ? !!s.quiet_on : false };
+}
+
+router.get('/', authenticateToken, async (req, res, next) => {
+  try {
+    const out = {};
+    for (const ch of OPT_IN_CHANNELS) {
+      const c = await contacts.activeContact(req.user.id, ch);
+      out[ch] = { ready: configured(ch), contact: contacts.publicView(c) };
+    }
+    return successResponse(res, {
+      channels: out,
+      settings: await settingsOf(req.user.id),
+      kinds: MESSENGER_KINDS,
+      eligible: await contacts.isEligibleAccount(req.user.id),
+    });
+  } catch (err) { next(err); }
+});
+
+// audit-exempt: 코드 요청은 messenger_verify_logs 에 남는다(번호는 해시만) — 연결이 되는 순간(confirm)에 감사 기록
+router.post('/:channel/start', authenticateToken, startLimiter, async (req, res, next) => {
+  try {
+    const ch = req.params.channel;
+    if (!CHANNEL_OK(ch)) return errorResponse(res, 'invalid_channel', 400);
+    const r = await contacts.startConnect({
+      userId: req.user.id, channel: ch, phoneInput: req.body?.phone, consent: req.body?.consent === true,
+      lang: req.user.language === 'en' ? 'en' : 'ko',
+    });
+    if (r.error) return errorResponse(res, r.error, r.status);
+    return successResponse(res, r);
+  } catch (err) { next(err); }
+});
+
+router.post('/:channel/confirm', authenticateToken, confirmLimiter, async (req, res, next) => {
+  try {
+    const ch = req.params.channel;
+    if (!CHANNEL_OK(ch)) return errorResponse(res, 'invalid_channel', 400);
+    const r = await contacts.confirmConnect({ userId: req.user.id, channel: ch, code: req.body?.code, ioApp: req.app });
+    if (r.error) return res.status(r.status).json({ success: false, message: r.error, ...(r.attempts_left != null ? { attempts_left: r.attempts_left } : {}) });
+    await writeAudit({ userId: req.user.id, action: 'messenger.connect', targetType: 'messenger_contact', newValue: { channel: ch, phone: r.contact.phone_masked } }).catch(() => {});
+    return successResponse(res, r.contact);
+  } catch (err) { next(err); }
+});
+
+router.delete('/:channel', authenticateToken, async (req, res, next) => {
+  try {
+    const ch = req.params.channel;
+    if (!CHANNEL_OK(ch)) return errorResponse(res, 'invalid_channel', 400);
+    const n = await contacts.revoke({ userId: req.user.id, channel: ch, reason: 'user' });
+    if (n) await writeAudit({ userId: req.user.id, action: 'messenger.disconnect', targetType: 'messenger_contact', newValue: { channel: ch } }).catch(() => {});
+    return successResponse(res, { channel: ch, revoked: n });
+  } catch (err) { next(err); }
+});
+
+// audit-exempt: 본인 메신저 알림 지연·조용한 시간(알림 설정과 같은 수준)
+// audit-exempt: 내 알림 지연·밤 시간 선호(알림 설정 표와 같은 개인 설정)
+router.put('/settings', authenticateToken, async (req, res, next) => {
+  try {
+    const { MessengerSetting } = require('../models');
+    const delay = Number(req.body?.delay_min);
+    if (req.body?.delay_min != null && !MessengerSetting.DELAYS.includes(delay)) return errorResponse(res, 'invalid_delay', 400);
+    const cur = await settingsOf(req.user.id);
+    const next_ = {
+      delay_min: req.body?.delay_min != null ? delay : cur.delay_min,
+      quiet_on: req.body?.quiet_on != null ? !!req.body.quiet_on : cur.quiet_on,
+    };
+    await MessengerSetting.upsert({ user_id: req.user.id, ...next_ });
+    return successResponse(res, next_);
+  } catch (err) { next(err); }
+});
+
+module.exports = router;

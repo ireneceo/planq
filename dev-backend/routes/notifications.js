@@ -35,6 +35,7 @@ router.put('/prefs', authenticateToken, async (req, res, next) => {
     const enabled = !!req.body?.enabled;
     if (!EVENT_KINDS.includes(eventKind)) return errorResponse(res, 'invalid_event_kind', 400);
     if (!CHANNELS.includes(channel)) return errorResponse(res, 'invalid_channel', 400);
+    const optErr = await prefsSvc.optInWriteError(req.user.id, eventKind, channel, enabled); if (optErr) return errorResponse(res, optErr.code, optErr.status); // 메신저(§11 B1)
 
     const [row] = await NotificationPref.findOrCreate({
       where: {
@@ -57,13 +58,14 @@ router.put('/prefs/bulk', authenticateToken, async (req, res, next) => {
     const businessId = req.body?.business_id ? Number(req.body.business_id) : null;
     const channel = String(req.body?.channel || ''), enabled = !!req.body?.enabled;
     if (!CHANNELS.includes(channel)) return errorResponse(res, 'invalid_channel', 400);
+    const optErr = await prefsSvc.optInWriteError(req.user.id, null, channel, enabled); if (optErr) return errorResponse(res, optErr.code, optErr.status);
     const matrix = await prefsSvc.setChannelForAll(req.user.id, businessId, channel, enabled);
     return successResponse(res, { channel, enabled, matrix, business_id: businessId });
   } catch (err) { next(err); }
 });
-
-// 알림 발송 시점 helper — false 면 차단 (다른 모듈에서 require 시 export)
+// 알림 발송 시점 helper — false 면 차단 · 메신저 채널은 «행 없으면 켜짐» 이 아님(isOptedIn)
 async function isAllowed(userId, businessId, eventKind, channel) {
+  if (prefsSvc.isOptInChannel(channel)) return !!(await prefsSvc.isOptedIn(userId, businessId, eventKind, channel));
   try {
     const row = await NotificationPref.findOne({
       where: {
@@ -259,7 +261,7 @@ async function notify({ userId, businessId, eventKind, title, titleSpec, body, l
         //   `skipChannels:['email']` 는 지금 보내는 메일만 끈다 — 5분 뒤 unreadEscalationCron 은 이 행을 보고
         //   메일을 **또** 보낸다(초대 메일이 따로 나가는 알림이면 두 통). 크론은 이 칸이 비어 있는 행만 집는다.
         //   skipChannels 의 뜻은 바꾸지 않는다 — 채팅 안전망이 «지금 메일 끄고 나중에 재알림» 에 기댄다.
-        email_escalated_at: suppressEscalation ? new Date() : null,
+        email_escalated_at: suppressEscalation ? new Date() : null, messenger_escalated_at: suppressEscalation ? new Date() : null,
       });
       results.inbox = !!row.id;
       inboxRowId = row.id || null;
