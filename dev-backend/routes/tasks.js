@@ -2517,6 +2517,7 @@ router.get('/requested-comments', authenticateToken, async (req, res, next) => {
 // ============================================
 // GET /api/tasks/extracted-candidates — 전체업무 탭용: Q Talk 추출 후보
 // ============================================
+// deadroute-exempt: 옛 화면 번들(배포 전 열린 창)이 아직 부른다 — 2-C 뒤 화면은 /api/task-candidates. 배포 후 한 주 지나면 지운다
 router.get('/extracted-candidates', authenticateToken, async (req, res, next) => {
   try {
     const businessId = Number(req.query.business_id);
@@ -2528,69 +2529,15 @@ router.get('/extracted-candidates', authenticateToken, async (req, res, next) =>
     const { getUserScope: getScope, isMemberOrAbove } = require('../middleware/access_scope');
     const candScope = await getScope(req.user.id, businessId, req.user.platform_role);
     if (!isMemberOrAbove(candScope)) return errorResponse(res, 'forbidden', 403);
-    const { TaskCandidate, Project: ProjectModel } = require('../models');
-    const projs = await ProjectModel.findAll({ where: { business_id: businessId }, attributes: ['id', 'name'] });
-    const projIds = projs.map(p => p.id);
-    const projMap = new Map(projs.map(p => [p.id, p.name]));
-    // ★ 프로젝트 축만 보면 **메일 후보가 영영 안 보인다**(project_id 없음). 실제로 그랬다 —
-    //   메일에서 뽑은 후보는 그 스레드를 열었을 때의 우측 패널에서만 보였고, 업무 인박스에는
-    //   한 번도 오지 않았다. 그래서 "만들어도 아무도 안 보는 후보" 가 된다.
-    //   메일 후보는 business_id 로 직접 격리해 같이 모은다(Op.or 로 한 쿼리).
-    //   ※ 프로젝트가 하나도 없어도 메일 후보는 있을 수 있으므로 조기 return 하지 않는다.
-    const { EmailThread, Conversation: ConvModel } = require('../models');
-    // ★ 보는 사람 범위 (2026-12-07 감사 P1) — 전엔 워크스페이스 모든 프로젝트·모든 메일의 후보를 멤버 누구에게나 보였다.
-    //   후보는 대화·메일 발췌(제목·설명)를 들고 있으므로 **원본을 볼 수 있는 사람에게만**:
-    //   대화 후보 = 대화방 목록과 같은 술어(conversationListWhere — 사적 방·프로젝트 공개 범위) · 대시보드 collectCandidates 와 같다.
-    //   메일 후보 = 메일 메뉴 읽기 권한 ∧ 공용 계정 + 내 개인 계정(accessibleAccountIds — 메일 스레드 패널과 같다).
-    //   좁히기만 한다 — 보이던 대상 종류(프로젝트 대화 후보·메일 후보)는 그대로.
-    const { conversationListWhere } = require('../middleware/access_scope');
-    const convWhere = await conversationListWhere(req.user.id, businessId, candScope);
-    const convIds = convWhere && projIds.length
-      ? (await ConvModel.findAll({ where: { [Op.and]: [convWhere, { business_id: businessId, project_id: projIds }] }, attributes: ['id'] })).map((c) => c.id)
-      : [];
-    const canMail = await require('../middleware/menu_permission').menuAllows(businessId, req.user, 'qmail', 'read');
-    const acctIds = canMail ? await require('../services/mailIdentity').accessibleAccountIds(businessId, req.user.id) : [];
-    const ors = [];
-    if (convIds.length) ors.push({ project_id: projIds, conversation_id: convIds, email_thread_id: null });
-    // 대화·메일·노트 없이 프로젝트에만 달린 후보 — 그 프로젝트를 볼 수 있으면(access_scope.visibleProjectIds, null = 제한 없음)
-    const seeProj = candScope.visibleProjectIds == null ? projIds : projIds.filter((id) => candScope.visibleProjectIds.includes(id));
-    if (seeProj.length) ors.push({ project_id: seeProj, conversation_id: null, email_thread_id: null, qnote_session_id: null });
-    // Q note 후보는 사적 공간 — 프로젝트에 붙어 있어도 **뽑은 사람(= 그 노트를 연 사람)만**. 세션 주인 판정은 q-note 문이 따로라
-    //   목록에서는 뽑은 사람 축만 쓴다(노트 화면 브릿지는 주인도 본다 — routes/qnote_bridge.js isNoteOwner).
-    ors.push({ business_id: businessId, qnote_session_id: { [Op.ne]: null }, extracted_by_user_id: req.user.id });
-    // 메일 후보 — 계정·보관/스팸 조건을 **SQL 안에서** 건다. JS 로 거르면 limit 이 먼저 걸려,
-    //   내가 못 보는 개인 계정 후보가 최신 N건을 채울 때 내 목록이 통째로 비었다(Fable 2026-12-07 FAIL 실측: 61건 → 대표 0).
-    if (acctIds.length) {
-      const acctList = acctIds.map((n) => Number(n)).filter(Number.isFinite).join(',');
-      ors.push({
-        business_id: businessId,
-        email_thread_id: { [Op.in]: literal(`(SELECT et.id FROM email_threads et WHERE et.business_id = ${Number(businessId)} AND et.account_id IN (${acctList}) AND et.status NOT IN ('archived','spam'))`) },
-      });
-    }
-    if (!ors.length) return successResponse(res, []);
-    const candWhere = { status: 'pending', [Op.or]: ors };
-    // ★ 30일 지난 후보는 cron(services/candidateCleanup.js)이 hidden_at 을 찍는다 — 대화방 패널(projects.js)만
-    //   그걸 보고 여기는 안 봐서, 숨긴 후보가 업무 인박스에 계속 떴다(2026-12-07 Irene «필요없는데 계속 나와»).
-    if (req.query.include_hidden !== 'true') candWhere.hidden_at = null;
-    const cands = await TaskCandidate.findAll({
-      where: candWhere,
-      include: [
-        { model: User, as: 'guessedAssignee', attributes: ['id', 'name', 'name_localized'], required: false },
-        // 메일 후보의 맥락 — 어느 메일에서 나왔는지 보여주려면 제목이 필요하다.
-        { model: EmailThread, attributes: ['id', 'subject', 'status'], required: false },
-      ],
-      order: [['extracted_at', 'DESC']],
-      limit: 20,   // 볼 수 있는 것만 SQL 로 고른 뒤 자른다(보관·스팸 스레드 후보도 위 SQL 에서 뺐다)
+    // 보기 판정은 services/candidateAccess 한 곳(2-C R1) — 프로젝트 없는 대화 후보도 나온다(R6: 옛 코드는 project_id 로 좁혀 빠뜨렸다).
+    //   새 화면은 GET /api/task-candidates?scope=mine 을 쓴다. 이 문은 옛 번들 호환(볼 수 있는 전부, 최신 20).
+    const ca = require('../services/candidateAccess');
+    const rows = (await ca.listFor(req.user, businessId, { scope: 'all', includeHidden: req.query.include_hidden === 'true' })).slice(0, 20);
+    const nm = await require('../services/displayName').getMemberNameMap(businessId, rows.map((c) => c.guessed_assignee_user_id));
+    const candsJson = rows.map((c) => {
+      const j = ca.serialize(c, new Map([...nm.entries()].map(([k, v]) => [Number(k), v.name || null])));
+      return { ...j, guessedAssignee: j.guessed_assignee, email_subject: c._thread?.subject || null };
     });
-    const candsJson = cands
-      .map(c => ({
-        ...c.toJSON(),
-        project_name: projMap.get(c.project_id),
-        // 출처 표시 — 화면이 "어디서 왔는지" 를 말할 수 있게
-        source: c.email_thread_id ? 'mail' : (c.qnote_session_id ? 'note' : 'chat'),
-        email_subject: c.EmailThread ? c.EmailThread.subject : null,
-      }));
-    await applyMemberDisplayName(candsJson, businessId, ['guessedAssignee']);
     return successResponse(res, candsJson);
   } catch (err) { next(err); }
 });

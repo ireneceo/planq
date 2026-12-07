@@ -24,12 +24,14 @@ async function runCleanup() {
 
     // 1) 30일 이전 pending → hidden_at 마크 (+ 업무 사건 candidate.expired — 일괄 update 라 모델 훅이 안 타서 여기서 남긴다)
     const hideWhere = { status: 'pending', hidden_at: null, extracted_at: { [Op.lt]: hideCutoff } };
-    const toHide = await TaskCandidate.findAll({ where: hideWhere, attributes: ['id', 'business_id', 'project_id', 'conversation_id'], raw: true });
+    const toHide = await TaskCandidate.findAll({ where: hideWhere, attributes: ['id', 'business_id', 'project_id', 'conversation_id', 'email_thread_id', 'qnote_session_id', 'extracted_by_user_id', 'owner_user_id', 'status'], raw: true });
     const [hiddenCount] = await TaskCandidate.update(
       { hidden_at: new Date() },
       { where: { ...hideWhere, id: { [Op.in]: toHide.map((r) => r.id) } } }
     );
     if (toHide.length) await require('./workEvents').recordCandidatesExpired(toHide).catch((e) => console.warn('[candidateCleanup] events', e.message));
+    // 숨긴 후보는 «확인 필요» 숫자에서 빠진다 — 볼 수 있던 사람들에게 신호(출처별 한 번 · services/candidateSignal · 2-C R7)
+    if (toHide.length) await require('./candidateSignal').emitCandidates(null, toHide, 'candidate:updated');
 
     // 2) 90일 이전 rejected → hard delete
     const rejectedDeleted = await TaskCandidate.destroy({

@@ -913,6 +913,9 @@ async function registerCandidate(candidateId, userId, overrides = {}) {
 
   const t = await sequelize.transaction();
   try {
+    // 행 잠금을 **업무 만들기 전에** — 동시에 두 번 누르면 두 번째는 여기서 기다렸다가 409(업무가 두 개 생기지 않는다)
+    const locked = await TaskCandidate.findByPk(candidate.id, { transaction: t, lock: t.LOCK.UPDATE });
+    if (!locked || locked.status !== 'pending') { const e = new Error('candidate_already_resolved'); e.http = 409; throw e; }
     const { businessId, emailClientId } = await resolveCandidateBusiness(candidate);
 
     // 사용자 편집값 우선. 미입력 시 LLM 추측, 그래도 없으면 fallback.
@@ -954,19 +957,31 @@ async function registerCandidate(candidateId, userId, overrides = {}) {
     if (!result.ok) throw createTaskFailure(result);   // rollback 은 바깥 catch 가 한다 (이중 롤백 방지)
     const task = result.data.task;
 
+    // 추정값과 달라진 칸(2-C R9 — 추정이 없던 칸을 채운 것도 «고침»). 사건 기록 candidate.sent 의 edited 로 2년 남는다.
+    const ymd = (v) => (v ? (v instanceof Date ? v.toISOString().slice(0, 10) : String(v).slice(0, 10)) : null);
+    //   사람이 보낸 칸만 비교한다 — 안 보낸 칸을 서버가 채운 것(담당 미정 → 나)은 «고침» 이 아니다.
+    const has = (k) => Object.prototype.hasOwnProperty.call(overrides, k);
+    const edited = [];
+    if (has('title') && finalTitle !== String(candidate.title || '').trim()) edited.push('title');
+    if (has('assignee_id') && Number(finalAssignee || 0) !== Number(candidate.guessed_assignee_user_id || 0)) edited.push('assignee');
+    if (has('due_date') && ymd(finalDue) !== ymd(candidate.guessed_due_date)) edited.push('due');
+
     // 후보 상태 갱신 (같은 트랜잭션 — 업무 생성과 원자적)
-    await candidate.update({
+    await locked.update({
       status: 'registered',
       registered_task_id: task.id,
       resolved_at: new Date(),
       resolved_by_user_id: userId,
+      edited_fields: edited.length ? edited.join(',') : null,
     }, { transaction: t });
+    candidate.set(locked.get());
 
     await t.commit();
+    signalResolved([candidate]);
 
     return { candidate: candidate.toJSON(), task: task.toJSON() };
   } catch (err) {
-    await t.rollback();
+    if (!t.finished) await t.rollback();
     throw err;
   }
 }
@@ -1067,67 +1082,80 @@ async function registerCandidatesAsOne(candidateIds, userId, overrides = {}) {
       }, { transaction: t });
     }
     await t.commit();
+    signalResolved(sorted);
     return {
       task: task.toJSON(),
       business_id: businessId,
       candidates: sorted.map((c) => ({ id: c.id, status: c.status, registered_task_id: task.id })),
     };
   } catch (err) {
-    await t.rollback();
+    if (!t.finished) await t.rollback();
     throw err;
   }
 }
 
 // ─── 후보 → 기존 업무에 병합 ───
 async function mergeCandidate(candidateId, targetTaskId, userId) {
+  // 2-C R8 — 기존 업무 «설명» 에 덧붙이지 않는다(설명은 작성자만 · 행동 계층·감사·방송을 건너뛰었다).
+  //   그 업무에 **내부 댓글**(visibility internal — 고객에게 안 보임)로 붙인다. 댓글은 행동 계층 createComment 한 문.
   const candidate = await TaskCandidate.findByPk(candidateId);
   if (!candidate) throw new Error('candidate_not_found');
-  if (candidate.status !== 'pending') throw new Error('candidate_already_resolved');
-
+  if (candidate.status !== 'pending') { const e = new Error('candidate_already_resolved'); e.http = 409; throw e; }
   const targetTask = await Task.findByPk(targetTaskId);
   if (!targetTask) throw new Error('target_task_not_found');
 
   const t = await sequelize.transaction();
   try {
-    // 기존 업무 description에 후보 내용 추가
-    const separator = '\n\n---\n';
-    const appendText = `[${new Date().toISOString().slice(0, 10)}] ${candidate.title}${candidate.description ? ': ' + candidate.description : ''}`;
-    const newDesc = targetTask.description
-      ? targetTask.description + separator + appendText
-      : appendText;
-
-    await targetTask.update({ description: newDesc }, { transaction: t });
-
-    // 후보 상태 갱신
-    await candidate.update({
+    const locked = await TaskCandidate.findByPk(candidate.id, { transaction: t, lock: t.LOCK.UPDATE });
+    if (!locked || locked.status !== 'pending') { const e = new Error('candidate_already_resolved'); e.http = 409; throw e; }
+    const text = `${locked.title}${locked.description ? `\n${locked.description}` : ''}`;
+    const { createComment } = require('./actions/task_actions');
+    const r = await createComment({ kind: 'user', userId }, targetTask, { content: text, visibility: 'internal' });
+    if (!r.ok) throw createTaskFailure(r);
+    await locked.update({
       status: 'merged',
       registered_task_id: targetTask.id,
       resolved_at: new Date(),
       resolved_by_user_id: userId,
     }, { transaction: t });
-
     await t.commit();
-
-    return { candidate: candidate.toJSON(), task: targetTask.toJSON() };
+    signalResolved([locked]);
+    return { candidate: locked.toJSON(), task: { id: targetTask.id, title: targetTask.title }, comment: r.data };
   } catch (err) {
-    await t.rollback();
+    if (!t.finished) await t.rollback();
     throw err;
   }
 }
 
 // ─── 후보 거절 ───
-async function rejectCandidate(candidateId, userId) {
-  const candidate = await TaskCandidate.findByPk(candidateId);
-  if (!candidate) throw new Error('candidate_not_found');
-  if (candidate.status !== 'pending') throw new Error('candidate_already_resolved');
+// 처리 뒤 신호 — 커밋 뒤 한 번(services/candidateSignal: 본문 없이, 출처를 볼 수 있는 사람에게만 + inbox:refresh).
+//   모든 처리 길(통합 문·옛 출처별 문·합쳐 등록)이 이 서비스를 지나므로 여기 한 곳에서 쏜다(2-C R7).
+function signalResolved(cands) {
+  setImmediate(() => { require('./candidateSignal').emitCandidates(null, cands, 'candidate:updated'); });
+}
 
-  await candidate.update({
-    status: 'rejected',
-    resolved_at: new Date(),
-    resolved_by_user_id: userId,
-  });
-
-  return candidate.toJSON();
+// 버린 사유 — 서버 화이트리스트(자유 글 없음, 2-C R9). 옛 화면은 사유 없이 부른다(null).
+const REJECT_REASONS = ['done', 'not_task', 'duplicate', 'other'];
+async function rejectCandidate(candidateId, userId, reason = null) {
+  if (reason != null && !REJECT_REASONS.includes(reason)) { const e = new Error('invalid_reason'); e.http = 400; throw e; }
+  const t = await sequelize.transaction();
+  try {
+    const candidate = await TaskCandidate.findByPk(candidateId, { transaction: t, lock: t.LOCK.UPDATE });
+    if (!candidate) throw new Error('candidate_not_found');
+    if (candidate.status !== 'pending') { const e = new Error('candidate_already_resolved'); e.http = 409; throw e; }
+    await candidate.update({
+      status: 'rejected',
+      resolved_at: new Date(),
+      resolved_by_user_id: userId,
+      reject_reason: reason,
+    }, { transaction: t });
+    await t.commit();
+    signalResolved([candidate]);
+    return candidate.toJSON();
+  } catch (err) {
+    if (!t.finished) await t.rollback();
+    throw err;
+  }
 }
 
 module.exports = {
@@ -1140,6 +1168,7 @@ module.exports = {
   mergedDefaults,
   mergeCandidate,
   rejectCandidate,
+  REJECT_REASONS,
   buildExtractionPrompt,  // 디버그·테스트용 노출
   finalizeBundles,        // 덩어리 제안 측정(scripts/check-candidate-bundle.js)용 노출
   buildAssigneePool,      // #90 디버그·테스트용 노출

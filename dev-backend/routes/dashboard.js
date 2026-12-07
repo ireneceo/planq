@@ -499,75 +499,24 @@ async function collectInvites(userEmail, lang) {
    답이 오면 종 알림(services/feedbackRespond notify)만 간다. 안 읽은 답 표시는 /me/feedback 목록의 «새 답변» 칩(reply_seen_at)이 맡는다. */
 
 /* ─────────────────────────────────────────────
-   Q Talk/Q Note 추출 후보 — pending 상태만
-   사용자: "확인 필요" inbox 에 실데이터 표시
-
-   권한 정책 (사이클 N+26):
-   - verb='accept' (본인이 추정 담당자) → 모든 role 노출. 본인 행동(수락) 필요
-   - verb='assign' (담당자 미지정) → owner/admin 만 노출. 멤버/클라이언트에게는 의미 없는 알림
-     (담당자 지정 권한이 없는 사용자에게 띄워봤자 클릭해도 할 수 있는 액션 없음)
+   업무 후보 — «내가 정리할 것» 만 (2-C · docs/ai-work-automation/PHASE2_2C_CANDIDATES_DESIGN.md R4, Fable 배지 결정 «합산»)
+   ★ 판정은 services/candidateAccess.mineFor 한 곳 — Q task 인박스·업무 후보 갈래(GET /api/task-candidates?scope=mine)와 같은 함수.
+   ★ 후보는 total·taskCount 에만 들어가고 items·counts·shown·hidden(«당장 할 일» 목록)에는 섞이지 않는다 —
+     N+30 에 «확인요청(대기)» 묶음에 섞여 혼란을 준 길을 서버에서 막는다(아래 todo 라우트).
+   고객 역할은 0건(candidateAccess 가 멤버 이상만).
    ──────────────────────────────────────────── */
-async function collectCandidates(businessId, currentUserId, userRole) {
+async function collectCandidates(businessId, currentUserId) {
   if (!businessId) return [];
-  // task_candidates 는 business_id 컬럼이 없음 → conversation 또는 project 경유.
-  // archive 된 conversation 의 candidate 는 인박스에서 제외 (사이클 N+9).
-  // ★ 후보는 대화 발췌를 들고 있다 — 그 대화방을 볼 수 있는 사람에게만(사적 대화방은 참여자만, 2026-10-09 D3).
-  //   대화방 목록과 **같은 술어**(conversationListWhere).
-  const convWhere = await require('../middleware/access_scope').conversationListWhere(currentUserId, businessId);
-  if (!convWhere) return [];
-  const cands = await TaskCandidate.findAll({
-    where: { status: 'pending' },
-    include: [
-      {
-        model: Conversation,
-        attributes: ['id', 'title', 'display_name', 'business_id', 'archived_at'],
-        where: { [Op.and]: [convWhere, { business_id: businessId, archived_at: null }] },
-        required: true,
-      },
-      // 추정 담당자 정보 — 담당자 미지정 시 "담당자 지정 필요" 표시용
-      {
-        model: User, as: 'guessedAssignee',
-        attributes: ['id', 'name', 'name_localized'],
-        required: false,
-      },
-    ],
-    order: [['extracted_at', 'DESC']],
-    limit: COLLECT_LIMIT,
-  });
-  const canAssign = userRole === 'owner' || userRole === 'admin';
-  return cands.flatMap((c) => {
-    const assigneeName = c.guessedAssignee?.name || null;
-    const isMine = c.guessedAssignee?.id === currentUserId;
-    // 인박스 = "내가 직접 행동해야 할 것" 만. 다른 사람 담당 candidate 는 그 사람 인박스에 가야 함.
-    if (assigneeName && !isMine) return [];
-
-    // 담당자 미지정 후보 — owner/admin 만 표시 (지정 권한 없는 사용자에게 노이즈 X)
-    if (!assigneeName && !canAssign) return [];
-
-    // 사이클 N+26 hotfix: 인박스 카드 클릭 = 즉시 등록/반려 모달 (이동 X).
-    // candidate_id / guessed_assignee / conversation_id 응답 → 모달이 default 채움.
-    // link 는 fallback 용 (모달이 마운트 안 된 경우 / 옛 클라이언트).
-    const link = `/tasks?scope=mine&tab=all&candidate=${c.id}`;
-    const convName = c.Conversation?.display_name || c.Conversation?.title || '';
-    const context = convName || null;
-    return [{
-      id: `candidate-${c.id}`,
-      type: 'task_candidate',
-      // 담당자 미지정 → 'assign' (담당자 지정 필요), 본인 담당 → 'accept'
-      verb: !assigneeName ? 'assign' : 'accept',
-      priority: 'waiting',
-      subject: c.title,
-      context,
-      dueAt: null,
-      createdAt: safeToIso(c.extracted_at || c.extractedAt),
-      actor: { name: 'Q Talk' },
-      link,
-      // 인박스 inline 모달용 추가 데이터 (사이클 N+26)
-      candidate_id: c.id,
-      conversation_id: c.Conversation?.id || null,
-      guessed_assignee: c.guessedAssignee ? { id: c.guessedAssignee.id, name: c.guessedAssignee.name } : null,
-    }];
-  });
+  const rows = await require('../services/candidateAccess').mineFor({ id: currentUserId }, businessId);
+  return rows.map((c) => ({
+    id: `candidate-${c.id}`,
+    type: 'task_candidate',
+    priority: 'waiting',
+    subject: c.title,
+    candidate_id: c.id,
+    source: c._source,
+    createdAt: safeToIso(c.extracted_at),
+  }));
 }
 
 /* ─────────────────────────────────────────────
@@ -1219,10 +1168,8 @@ router.get('/todo', authenticateToken, async (req, res, next) => {
       const [tasks, events, candidates, invoices, signatures, paymentNotifies, taxInvoices, planqSubs, recurringDrafts, mails, chats, leaveApprovals, sales, bookings] = await Promise.all([
         collectTasks(w.business_id, userId, lang),
         collectEvents(w.business_id, userId),
-        // N+30 — 사용자 정책: task_candidate 는 채팅 옆 (RightPanel) + 본인 전체 업무 옆 (QTaskPage 인박스) 만 노출.
-        // dashboard 인박스에서 제거 (옛 N+26 박제 reverse) — "확인요청 (대기)" 그룹에 섞여 사용자 혼란 유발.
-        // collectCandidates 함수 자체는 보존 (향후 별도 카테고리 또는 옵트인 활용 가능성).
-        Promise.resolve([]),
+        // 업무 후보(2-C) — 숫자(total·taskCount·candidateCount)에만. 목록(items)에는 섞지 않는다(아래 actionAll).
+        w.role === 'client' ? Promise.resolve([]) : collectCandidates(w.business_id, userId),
         collectInvoices(w.business_id, userRole, userId, lang),
         collectSignatures(w.business_id, req.user.email, userRole, req.user.id, lang),
         collectPaymentNotifies(w.business_id, userRole, lang),
@@ -1258,8 +1205,11 @@ router.get('/todo', authenticateToken, async (req, res, next) => {
       return da - db;
     });
 
+    // «당장 할 일» = 후보를 뺀 것. 목록·묶음 수·자르기는 이것만 본다(2-C R4 — 후보는 «업무 후보» 갈래에만).
+    const actionAll = all.filter((it) => it.type !== 'task_candidate');
+    const candidateCount = all.length - actionAll.length;
     const counts = { urgent: 0, today: 0, waiting: 0, week: 0 };
-    all.forEach(it => { counts[it.priority] += 1; });
+    actionAll.forEach(it => { counts[it.priority] += 1; });
 
     // ── 목록만 자른다. 숫자는 자르지 않는다. ──
     //   메일이 인박스를 덮지 않게 종류별 상한을 두는 것은 옛 의도 그대로다
@@ -1267,17 +1217,18 @@ router.get('/todo', authenticateToken, async (req, res, next) => {
     //   자르지 않는다**는 점이다 — total 은 자르기 전 값이다.
     const DISPLAY_CAP = 30;
     const shownByType = {};
-    const displayed = all.filter((it) => {
+    const displayed = actionAll.filter((it) => {
       const n = (shownByType[it.type] || 0) + 1;
       shownByType[it.type] = n;
       return n <= DISPLAY_CAP;
     });
-    const hiddenCount = all.length - displayed.length;
+    const hiddenCount = actionAll.length - displayed.length;
 
     // Q Task 메뉴 뱃지용 — Q Task 우측 패널이 세는 것과 같은 집합(받은 요청·수정 요청·내가 컨펌·보낸 요청).
     //   2026-09-07 Irene: "Q task 에 옆에 숫자알림 안떠. 3개 떠야지." — 다른 메뉴엔 다 있는데 여기만 없었다.
     //   ★ collectTasks 가 만든 것만 센다. 여기서 따로 세면 두 숫자가 갈라진다(#297 과 같은 계열).
-    const taskCount = all.filter(it => it.type === 'task').length;   // ★ all 로 센다 — displayed 로 세면 다시 잘린다
+    //   업무 후보(내가 정리할 것)도 Q task 배지에 더한다 — 메뉴 없는 항목을 total 에만 넣으면 «메뉴 합 ≠ 확인 필요» 가 다시 온다(2-C R4).
+    const taskCount = all.filter(it => it.type === 'task').length + candidateCount;   // ★ all 로 센다 — displayed 로 세면 다시 잘린다
 
     // Q sale 메뉴 뱃지 — **내게 귀속된** 영업 확인 항목(담당자 = 나 · 담당 없음/떠난 사람은 owner·admin).
     //   귀속만 세므로 total 의 부분집합이고, Q mail 같은 예외가 필요 없다(docs/Q_SALE_DESIGN.md §16 U1).
@@ -1325,7 +1276,9 @@ router.get('/todo', authenticateToken, async (req, res, next) => {
     return successResponse(res, {
       items: displayed,
       counts,
-      total: all.length,          // ★ 진짜 개수 — 목록 상한과 무관하다
+      total: all.length,          // ★ 진짜 개수 — 목록 상한과 무관하다 (= actionCount + candidateCount)
+      actionCount: actionAll.length,   // «당장 할 일» 알약 — 화면에서 더하거나 빼지 않는다
+      candidateCount,                   // «업무 후보» 알약 = GET /api/task-candidates?scope=mine 의 mine_count (같은 함수)
       shown: displayed.length,
       hidden: hiddenCount,        // 화면이 "외 N건" 을 말할 수 있게
       taskCount, billCount, billTabCounts, mailReplyCount, talkCount, saleCount,

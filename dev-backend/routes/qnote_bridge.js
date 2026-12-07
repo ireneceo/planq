@@ -63,7 +63,8 @@ router.post('/:businessId/qnote-sessions/:sid/extract-tasks',
       });
       if (out.skipped === 'usage_limit_exceeded') return errorResponse(res, 'cue_usage_limit_exceeded', 429);
       if ((out.candidates || []).length) {
-        broadcast(req, businessId, 'candidate:new', { qnote_session_id: sid, count: out.candidates.length });
+        // 노트 후보는 사적 공간 — 뽑은 사람·주인에게만 신호(services/candidateSignal · 2-C R7)
+        await require('../services/candidateSignal').emitCandidates(req.app.get('io'), out.candidates, 'candidate:new');
       }
       return successResponse(res, { candidates: out.candidates || [], reason: out.reason || null });
     } catch (err) { next(err); }

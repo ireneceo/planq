@@ -134,12 +134,8 @@ async function runExtract(threadId, businessId, io) {
   if (made > 0) {
     console.log(`[mailAutoExtract] thread ${threadId} → 후보 ${made}건`);
     // 실시간 반영 (CLAUDE.md 운영 규칙 16) — 수동 경로와 같은 신호를 쓴다.
-    try {
-      const sock = io || global.__planqIo || null;
-      if (sock) sock.to(`business:${businessId}`).emit('candidate:new', {
-        email_thread_id: threadId, count: made,
-      });
-    } catch { /* 브로드캐스트 실패가 추출을 죽이면 안 된다 */ }
+    //   개인 메일함 후보는 주인에게만 — 워크스페이스 방 전원에게 보내지 않는다(services/candidateSignal · 2-C R7)
+    await require('./candidateSignal').emitCandidates(io, result.candidates, 'candidate:new');
   }
 }
 

@@ -1623,6 +1623,8 @@ router.delete('/:businessId/:id', authenticateToken, checkBusinessAccess, async 
       });
     }
 
+    // 대기 후보가 있으면 받을 사람을 지우기 전에 잡아 둔다 — 지운 뒤 숫자가 새로고침 없이 빠지게(services/candidateSignal · 2-C R7)
+    const candRemoval = await require('../services/candidateSignal').prepareConvRemoval(conv);
     const t = await sequelize.transaction();
     try {
       const MessageAttachment = require('../models').MessageAttachment;
@@ -1674,6 +1676,8 @@ router.delete('/:businessId/:id', authenticateToken, checkBusinessAccess, async 
       await t.rollback();
       throw e;
     }
+
+    candRemoval.flush(req.app.get('io'));
 
     // 물리 파일 제거 + 쿼터 반환 — 반드시 트랜잭션 commit "후"에 실행.
     //   releasePlanqUpload 는 자체 트랜잭션(BusinessStorageUsage FOR UPDATE)을 열어 self-deadlock 회피.

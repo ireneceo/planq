@@ -16,46 +16,14 @@ const { Op } = require('sequelize');
 const router = express.Router();
 const { TaskCandidate } = require('../models');
 const { authenticateToken } = require('../middleware/auth');
-const { menuAllows } = require('../middleware/menu_permission');
 const { successResponse, errorResponse } = require('../middleware/errorHandler');
 const { logAudit } = require('../services/auditService');
-const { loadProjectOrForbidden, requireBusinessMember, loadStandaloneConvOrForbidden } = require('../services/projectAccess');
 const extractor = require('../services/task_extractor');
 
-// 출처별 접근 판정 — 통과면 null, 막히면 { code, message }
+// 출처별 접근 판정 — 통과면 null, 막히면 { code, message }.
+//   2-C R1: 판정은 services/candidateAccess.actError 한 곳(통합 처리 문·옛 출처별 문과 같은 술어) — 여기서 다시 쓰지 않는다.
 async function sourceAccessError(cand, user) {
-  const key = extractor.candidateSourceKey(cand);
-  const kind = key ? key.split(':')[0] : null;
-  if (kind === 'mail') {
-    const EmailThread = require('../models/EmailThread');
-    const thread = await EmailThread.findByPk(cand.email_thread_id, { attributes: ['id', 'business_id', 'account_id'] });
-    if (!thread) return { code: 404, message: 'thread_not_found' };
-    if (!(await requireBusinessMember(user.id, thread.business_id)) && user.platform_role !== 'platform_admin') return { code: 403, message: 'not_workspace_member' };
-    if (!(await menuAllows(thread.business_id, user, 'qmail', 'write'))) return { code: 403, message: 'menu_forbidden' };
-    const { accessibleAccountIds } = require('../services/mailIdentity');
-    const acctIds = await accessibleAccountIds(thread.business_id, user.id);
-    if (!acctIds.includes(thread.account_id)) return { code: 404, message: 'thread_not_found' };
-    return null;
-  }
-  if (kind === 'note') {
-    if (!cand.business_id) return { code: 400, message: 'candidate_business_unresolved' };
-    // 사적 공간 — 세션 주인 또는 뽑은 사람만(services/noteCandidateAccess). 남의 노트 후보는 없는 것과 같은 404.
-    if (!(await require('../services/noteCandidateAccess').canHandleNoteCandidate(user.id, cand))) return { code: 404, message: 'candidate_not_found' };
-    if (!(await requireBusinessMember(user.id, cand.business_id)) && user.platform_role !== 'platform_admin') return { code: 403, message: 'not_workspace_member' };
-    if (!(await menuAllows(cand.business_id, user, 'qtask', 'write'))) return { code: 403, message: 'menu_forbidden' };
-    return null;
-  }
-  if (cand.project_id) {
-    const { role, error } = await loadProjectOrForbidden(cand.project_id, user.id);
-    if (error) return error;
-    if (role === 'client') return { code: 403, message: 'forbidden' };
-    return null;
-  }
-  if (cand.conversation_id) {
-    const { error } = await loadStandaloneConvOrForbidden(cand.conversation_id, user.id);
-    return error || null;
-  }
-  return { code: 400, message: 'candidate_unowned' };
+  return require('../services/candidateAccess').actError(user, cand);
 }
 
 router.post('/merge-register', authenticateToken, async (req, res, next) => {
@@ -68,6 +36,7 @@ router.post('/merge-register', authenticateToken, async (req, res, next) => {
     if (typeof body.title !== 'string' || !body.title.trim()) return errorResponse(res, 'title_required', 400);
     if (body.title.trim().length > 300) return errorResponse(res, 'title_too_long', 400);
 
+    // 고른 id 확인용 — 보기·처리 판정은 아래 후보마다 candidateAccess.actError
     const cands = await TaskCandidate.findAll({ where: { id: { [Op.in]: ids } } });
     if (cands.length !== ids.length) return errorResponse(res, 'candidate_not_found', 404);
     const keys = new Set(cands.map(extractor.candidateSourceKey));

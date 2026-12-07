@@ -34,7 +34,7 @@ const KINDS = {
   'task.review_decided': ['decision', 'round'],
   'task.deleted': [],
   'candidate.extracted': ['source', 'bundle'],
-  'candidate.sent': ['task_id'],
+  'candidate.sent': ['task_id', 'edited'],   // edited = 추정값과 달라진 칸(title,assignee,due — 2-C R9)
   'candidate.merged': ['task_id'],
   'candidate.rejected': ['reason'],
   'candidate.expired': [],
@@ -193,7 +193,7 @@ function candidateEvents(c, { created = false, actor } = {}) {
   if (!created && kind) {
     out.push({ ...base, kind, occurred_at: c.resolved_at || new Date(), fallback_user_id: c.resolved_by_user_id,
       task_id: c.registered_task_id || null, to_value: c.status,
-      meta: { task_id: c.registered_task_id || null, reason: c.reject_reason || null }, dedupe_key: `cand:${c.id}:${c.status}` });
+      meta: { task_id: c.registered_task_id || null, reason: c.reject_reason || null, edited: c.edited_fields || null }, dedupe_key: `cand:${c.id}:${c.status}` });
   }
   return out;
 }

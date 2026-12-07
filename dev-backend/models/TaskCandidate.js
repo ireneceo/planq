@@ -42,6 +42,10 @@ TaskCandidate.init({
   //   AI 는 제안만, 합치기는 사람이 확정(POST /api/task-candidates/merge-register). 운영 칸: scripts/migrate-candidate-bundle.js
   bundle_key: { type: DataTypes.STRING(64), allowNull: true },
   bundle_title: { type: DataTypes.STRING(300), allowNull: true },
+  // 2026-12-07 2-C 정리 재료(PHASE2_2C_CANDIDATES_DESIGN.md R9) — 행은 90일 뒤 지워지고 사유·고친 칸은 work_events 에 2년 남는다.
+  //   운영 칸: scripts/migrate-candidate-triage.js
+  reject_reason: { type: DataTypes.STRING(20), allowNull: true },   // done | not_task | duplicate | other (candidateActions.REJECT_REASONS)
+  edited_fields: { type: DataTypes.STRING(60), allowNull: true },   // title,assignee,due
 }, {
   sequelize,
   tableName: 'task_candidates',

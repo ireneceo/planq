@@ -2204,7 +2204,8 @@ router.post('/:businessId/email-threads/:id/extract-tasks', // audit-exempt: 대
       if (out.fallback) return errorResponse(res, 'ai_unavailable', 503);
       if (lastMsg) await thread.update({ last_extracted_email_message_id: lastMsg.id });
       if ((out.candidates || []).length) {
-        broadcastMail(req, businessId, 'email_candidate:created', { thread_id: thread.id, count: out.candidates.length });
+        // 메일 후보 신호 — 개인 메일함은 주인에게만(services/candidateSignal · 2-C R7)
+        await require('../services/candidateSignal').emitCandidates(req.app.get('io'), out.candidates, 'candidate:new');
       }
       return successResponse(res, { candidates: out.candidates || [], message_count: out.message_count || 0, reason: out.reason || null });
     } catch (err) {
