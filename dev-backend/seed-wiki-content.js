@@ -205,6 +205,9 @@ const ARTICLES = [
         'If your team has fixed hours, an owner or admin sets «Fixed» and the hours for each day in Settings > Attendance > «Work schedule». Arriving after that time shows as late, and no record shows as no-show; people can leave a reason or an admin can excuse it. Changes apply from tomorrow.'),
       note('일만 도와주거나 연결만 된 사람처럼 출퇴근을 하지 않는 멤버는 «사람별 일정·출퇴근» 줄에서 «출퇴근 기록» 을 끄면 됩니다. 그 워크스페이스에서만 출근 묻기·자동 출근·출퇴근 카드·지각/미출근 표시가 빠지고, 휴가와 지난 기록은 그대로입니다. 다른 워크스페이스의 출퇴근에는 영향이 없습니다.',
         'For members who do not clock in — for example people who only help out or are just connected — turn off «Clock in/out» on their row under «Per-person schedule & check-in». Only in that workspace, check-in prompts, auto clock-in, the clock card and late/no-show marks go away; leave and past records stay. Other workspaces are not affected.'),
+      // 2026-12-07 4cbdb85a5 — 출근 묻기 창의 «나만 끄기»·«출퇴근 설정» · 플랫폼 관리 화면에서는 묻지 않음
+      note('출근 묻기 창 맨 위에는 어느 워크스페이스의 출근인지 이름이 나옵니다. 대표는 그 창에서 «이 워크스페이스에서 나는 출퇴근 안 함» 으로 자기 출퇴근만 끌 수 있고, 대표·관리자는 «출퇴근 설정» 으로 바로 근태 관리(워크스페이스 전체 끄기·멤버별 끄기)로 갈 수 있습니다. 관리자·멤버 자신의 출퇴근 기록은 대표가 정합니다.',
+        'The check-in prompt shows which workspace it is for at the top. The owner can turn off only their own clock in/out from the prompt with «I don\'t clock in/out in this workspace», and owners and admins can jump to Attendance settings (turn it off for the whole workspace or per member) with «Attendance settings». The owner decides clock in/out for admins and members.'),
     ] },
   { cat: 'attendance', slug: 'request-leave', visibility: 'public', linked_route: '/attendance', est: 2,
     title: t('휴가 신청하고 승인받기', 'Request and approve leave'),

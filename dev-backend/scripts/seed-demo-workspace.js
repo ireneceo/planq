@@ -898,8 +898,10 @@ async function seed() {
     { title: '모눈스터디 랜딩 오픈', cat: 'deadline', day: 14, allDay: true, proj: 'brick', who: ['junho'] },
   ];
   for (const e of eventSpecs) {
-    const start = e.allDay ? kstAt(e.day, 0) : kstAt(e.day, e.h, e.m || 0);
-    const end = e.allDay ? kstAt(e.day, 23, 59) : new Date(start.getTime() + e.dur * 60000);
+    // 종일은 UTC 자정 부호화(utils/allDayDate — 서울 자정 instant 로 넣으면 health-check «옛 부호화 종일» 이 배포 게이트를 막는다, 2026-12-07)
+    const allDay = e.allDay ? require('../utils/allDayDate').normalizeAllDay(kstAt(e.day, 0), kstAt(e.day, 23, 59)) : null;
+    const start = allDay ? allDay.start_at : kstAt(e.day, e.h, e.m || 0);
+    const end = allDay ? allDay.end_at : new Date(start.getTime() + e.dur * 60000);
     const ev = await CalendarEvent.create({
       business_id: biz.id, project_id: e.proj ? projects[e.proj].id : null,
       title: e.title, description: e.desc || null, location: e.loc || null,

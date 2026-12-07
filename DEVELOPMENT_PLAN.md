@@ -1,5 +1,7 @@
 # PlanQ - 개발 진행 현황
 
+> **최종 업데이트:** 2026-12-07 ([Opus] Opus 5.5, 방 d680117b · 개발완료) — 12/05 밤~12/07 작업 기록(플랫폼 관리 화면 출근 묻기·역할별 끄기 4cbdb85a5 · 업무 추가 «함께 하는 사람» 자리 b112b0aa4 · AI 앱 재연결 핑퐁 ea13b3504 Fable PASS · 사람 카드 35곳 d5a326fbb · 영상 공방·링크=발행·SNS 단계 2 3ea0cc91c Fable 2차 PASS · 영상 장면 18개 3a02f3c8e · Cue 횟수 무게·요금 420149fb1 · 숨은 탭 창 bc4e946b7 · 밤 검사 modaltop 81732c95a) · Q위키 조치 없음(버그·관리자 전용) · 운영 반영: 다음 배포 때
+> ── 이전 ──
 > **최종 업데이트:** 2026-12-05 ([Opus] Opus 5.5, 방 8c5d926b · 개발완료) — 12/05 작업 기록(AI 실비 장부·일일 브레이크 092fa7853 Fable PASS · 관리자 AI 사용량 화면 37902cfec · 프로젝트 «보기 전용» 링크 77fd4b34e Fable PASS · 업무 «함께 하는 사람» 24f608192 Fable PASS · Cue 학습 2단계 ①~⑥ · Cue 원가·모델 조정 · UX 점검 11건 · 영어 2·3차 등) · Q위키 조치 없음(관리자 전용·버그) · 운영 반영: 다음 배포 때
 > ── 이전 ──
 > **최종 업데이트:** 2026-12-04 ([Opus] Opus 5.5, 방 1605ea41 · 정기 점검 12/05 00:15 개발완료) — 12/03 오후~12/04 작업 기록(채팅 등 계정 실명 → 워크스페이스 표시명 3389e14a0 · 푸시 실패 관리자 메일 정리 4338c555a·878f1f93c Fable 설계 + 완료 1차 FAIL → 2차 PASS · BBR 적용 확인 · Cue 찾기 도구 턴 안내·지식 카드 관련순·시간 추정 원장 8dcea2ad9) · Q위키 조치 없음(버그·내부) · 운영 반영: 다음 배포 때
@@ -136,6 +138,30 @@
 > 오전([Opus] Opus 5.5, 1M): **운영 배포 6회(v1.61.0 ~ v1.63.5).**
 > 게스트 진입(P0·A·B) · 이미지 보안 2a·2b(0~2단계) · 감사 1~3순위(328→98) · PDF 이미지 · **남의 워크스페이스에 쓰던 권한 결함 3건**.
 > ★ v1.63.3 의 PDF 수정이 이미지 많은 문서를 500 으로 만든 회귀를 **배포 후 운영 실측**으로 잡아 v1.63.4 로 되돌렸다.
+
+---
+
+## ✅ 완료: 2026-12-07 [Opus](+[Fable]) — 출근 묻기 역할별 끄기 · AI 앱 재연결 핑퐁 · 사람 카드 · 영상 공방·SNS 단계 2 · Cue 횟수 무게 (기록 d680117b)
+
+### 완료된 작업
+
+| 작업 | 설명 | 상태 |
+|------|------|:----:|
+| 출근 묻기 역할별 끄기 (4cbdb85a5) | 플랫폼 관리 화면(/admin)에서 묻지 않음 · 창에 워크스페이스 이름 · 대표 «나만 끄기» · 대표·관리자 «출퇴근 설정» 바로가기 · 카나리 attnpromptroles 3폭 19/19 · Fable 미검증(자체 검증) | ✅ 완료 |
+| 업무 추가 «함께 하는 사람» 자리 (b112b0aa4) | 담당자 바로 뒤 · 폰 2열 | ✅ 완료 |
+| AI 앱 재연결 핑퐁 (ea13b3504) | Claude 연결 둘이 같은 돌아갈 주소로 서로 닫던 것 — 공용 콜백은 client_id 로만 같은 앱 · Fable PASS | ✅ 완료 |
+| 사람 카드 (d5a326fbb) | 고객·멤버 이름 누르면 사람 카드 — 35곳 · 카나리 personcard | ✅ 완료 |
+| 영상 공방·링크=발행·SNS 단계 2 (3ea0cc91c·3a02f3c8e) | 관리자 «영상 공방» · 30편 계획 · 유튜브 링크 = 발행 · SNS OAuth·발송 cron(꺼짐) · 장면 18개 · Fable 완료 2차 PASS | ✅ 완료 |
+| Cue 횟수 무게·요금 (420149fb1) | 기능별 무게 · 플랜 한도 · 추가 1,000회 | ✅ 완료 |
+| 숨은 탭 창 (bc4e946b7) · 밤 검사 modaltop (81732c95a) | 숨은 앱탭 모달 안 그림 · 근태 정리 날짜 범위 | ✅ 완료 |
+| 데모 시드 종일 일정 부호화 (개발완료 커밋) | 영상 데모 시드가 종일 일정을 옛 부호화(서울 자정)로 넣어 배포 게이트 health-check 1건 실패 → 시드를 UTC 자정으로 · dev 3행 migrate-allday-utc-date | ✅ 완료 |
+
+### 수정된 파일
+- `dev-frontend/src/components/Attendance/AttendancePromptHost.tsx`·`public/locales/{ko,en}/attendance.json`·`scripts/e2e/canary-attn-prompt-roles.js` (4cbdb85a5)
+- `dev-backend/scripts/seed-demo-workspace.js`·`seed-wiki-content.js`(출근 묻기 note) (개발완료 커밋)
+- `dev-backend/services/agent_oauth/{config,grants}.js` (ea13b3504)
+- `dev-frontend/src/components/Common/PersonName*` 외 35곳 (d5a326fbb)
+- `dev-backend/services/video/*`·`routes/admin_videos*`·`dev-frontend/src/pages/Admin/AdminVideos*` (3ea0cc91c)
 
 ---
 
