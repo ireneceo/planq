@@ -673,15 +673,9 @@ const QTalkPage: React.FC<QTalkPageProps> = ({ embedded = false, initialConvId =
       }
     });
 
-    // 후보 생성 — POST 응답과 socket broadcast 가 둘 다 들어오므로 id 기준 dedup 필수
-    on('candidates:created', (data: { project_id: number; candidates: qtalkApi.ApiTaskCandidate[] }) => {
-      const mapped = data.candidates.map(apiCandidateToMock);
-      setCandidates((prev) => {
-        const existing = new Set(prev.map((c) => c.id));
-        const fresh = mapped.filter((c) => !existing.has(c.id));
-        return fresh.length === 0 ? prev : [...fresh, ...prev];
-      });
-    });
+    // 후보 신호 — 본문 없이 신호만 온다(services/candidateSignal · 2-C R7). 보고 있는 범위의 후보만 다시 읽는다.
+    on('candidate:new', () => setCandReloadTick((v) => v + 1));
+    on('candidate:updated', () => setCandReloadTick((v) => v + 1));
 
     // 이슈 생성
     on('issue:new', (issue: qtalkApi.ApiIssue) => {
@@ -1403,6 +1397,7 @@ const QTalkPage: React.FC<QTalkPageProps> = ({ embedded = false, initialConvId =
   //     다시 불리고 "활성 대화 자동 선택" 까지 재발화해 보고 있던 대화가 튄다.
   //     토글이 바꾸는 건 후보 목록뿐이므로 **후보만** 다시 부른다.
   const hiddenToggleMounted = useRef(false);
+  const [candReloadTick, setCandReloadTick] = useState(0);
   useEffect(() => {
     // 최초 1회는 위 두 effect 가 이미 같은 값으로 불렀다 — 중복 호출 방지.
     if (!hiddenToggleMounted.current) { hiddenToggleMounted.current = true; return; }
@@ -1428,7 +1423,7 @@ const QTalkPage: React.FC<QTalkPageProps> = ({ embedded = false, initialConvId =
       }
     })();
     return () => { cancelled = true; };
-  }, [showHiddenCandidates, activeProjectId, activeConversationId]);
+  }, [showHiddenCandidates, activeProjectId, activeConversationId, candReloadTick]);
 
   const toggleLeft = () => {
     setLeftCollapsed((v) => {

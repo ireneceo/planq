@@ -59,6 +59,7 @@ import { displayName } from '../../utils/displayName';
 import { deleteTaskRequest } from '../../utils/taskDeleteError';
 import { placeCopiesBelow, copiedTask } from '../../utils/copyPlacement';
 import TaskCandidateCard from '../../components/Common/TaskCandidateCard';
+import { useMyCandidates } from '../../components/Candidates/useMyCandidates';
 import i18nClient from '../../i18n';
 import { formatRRuleLabel } from '../../utils/recurrence';
 import WeeklyReviewModal from '../../components/QTask/WeeklyReviewModal';
@@ -167,7 +168,6 @@ interface IssueRow { id: number; body: string; author?: { name: string }; projec
 interface NoteRow { id: number; body: string; author?: { name: string }; visibility?: string; projectName?: string; }
 interface CommentAttach { id: number; stored_name?: string; original_name: string; file_size: number; mime_type: string | null; }
 interface CommentRow { id: number; content: string; createdAt: string; author?: { id?: number; name: string }; Task?: { id: number; title: string }; attachments?: CommentAttach[]; context?: string | null; }
-interface CandidateRow { id: number; title: string; description: string | null; project_name?: string; email_thread_id?: number | null; guessedAssignee?: { id: number; name: string }; guessed_due_date: string | null; }
 
 // 라벨·displayStatus·STATUS_COLOR 는 utils 로 이동 — 관점별 라벨 반영
 // (utils/taskLabel.ts + utils/taskRoles.ts)
@@ -628,7 +628,8 @@ const QTaskPage:React.FC=()=>{
   const[aiEstLoading,setAiEstLoading]=useState<Record<number,boolean>>({});
   const[aiEstFlash,setAiEstFlash]=useState<Record<number,boolean>>({});
   const[requestedComments,setRequestedComments]=useState<CommentRow[]>([]);
-  const[candidates,setCandidates]=useState<CandidateRow[]>([]);
+  // 업무 후보 = «내가 정리할 것»(확인 필요·Q task 배지와 같은 서버 함수 · 2-C R10) + 실시간
+  const{candidates,setCandidates}=useMyCandidates(bizId??null,scope==='mine'&&tab==='all');
   const[periodPickerOpen,setPeriodPickerOpen]=useState(false);
   const periodAnchorRef=React.useRef<HTMLButtonElement>(null);
   const[dailyProgress,setDailyProgress]=useState<{date:string;est_used:number;act_used:number}[]>([]);
@@ -840,15 +841,6 @@ const QTaskPage:React.FC=()=>{
         try{
           const rc=await(await apiFetch(`/api/tasks/requested-comments?business_id=${bizId}`)).json();
           if(rc.success)setRequestedComments(rc.data||[]);
-        }catch{}
-      })();
-    }
-    if(tab==='all'&&!ran.all){
-      ran.all=true;
-      (async()=>{
-        try{
-          const ec=await(await apiFetch(`/api/tasks/extracted-candidates?business_id=${bizId}`)).json();
-          if(ec.success)setCandidates(ec.data||[]);
         }catch{}
       })();
     }
@@ -1130,14 +1122,8 @@ const QTaskPage:React.FC=()=>{
   };
   const saveTaskField=async(taskId:number,field:string,value:unknown)=>saveTaskFields(taskId,{[field]:value});
 
-  // 후보의 주인 문 — 메일에서 뽑은 후보(프로젝트·대화 없음)는 메일 스레드 문으로 간다.
-  //   프로젝트 문은 그 후보를 candidate_unowned 400 으로 거절한다(2026-12-07 감사 E4).
-  const candidateBase=(candId:number)=>{
-    const c=candidates.find(x=>x.id===candId);
-    return c?.email_thread_id
-      ?`/api/businesses/${bizId}/email-threads/${c.email_thread_id}/task-candidates/${candId}`
-      :`/api/projects/task-candidates/${candId}`;
-  };
+  // 후보 처리 문은 하나 — 출처(대화·메일·회의)와 무관하게 같은 판정(services/candidateAccess · 2-C R5)
+  const candidateBase=(candId:number)=>`/api/task-candidates/${candId}`;
   const registerCandidate=async(candId:number,overrides?:{title?:string;assignee_id?:number|null;start_date?:string|null;due_date?:string|null})=>{
     try{
       const r=await apiFetch(`${candidateBase(candId)}/register`,{
@@ -1156,10 +1142,10 @@ const QTaskPage:React.FC=()=>{
     }catch{reportSaveFail(t('candidate.registerWhat','업무 등록') as string);}
   };
   // 운영 #46 — 채팅 후보 카드와 동일하게 거절도 지원 (공유 TaskCandidateCard 사용).
-  const rejectCandidate=async(candId:number)=>{
+  const rejectCandidate=async(candId:number,reason:string)=>{
     try{
-      const r=await apiFetch(`${candidateBase(candId)}/reject`,{method:'POST'});
-      if(r.ok)setCandidates(prev=>prev.filter(c=>c.id!==candId));
+      const r=await apiFetch(`${candidateBase(candId)}/reject`,{method:'POST',body:JSON.stringify({reason})});
+      if(r.ok||r.status===409||r.status===404)setCandidates(prev=>prev.filter(c=>c.id!==candId));
       else reportSaveFail(t('candidate.rejectWhat','후보 거절') as string,r.status);
     }catch{reportSaveFail(t('candidate.rejectWhat','후보 거절') as string);}
   };
@@ -3464,13 +3450,13 @@ const QTaskPage:React.FC=()=>{
                       <TaskCandidateCard
                         candidate={{
                           id:c.id, title:c.title, description:c.description,
-                          guessed_assignee:c.guessedAssignee?{user_id:c.guessedAssignee.id,name:c.guessedAssignee.name}:null,
+                          guessed_assignee:c.guessed_assignee?{user_id:c.guessed_assignee.id,name:c.guessed_assignee.name||''}:null,
                           guessed_due_date:c.guessed_due_date,
                         }}
                         members={members.map(m=>({user_id:m.user_id,name:m.name}))}
                         myUserId={myId}
                         onRegister={(id,ov)=>registerCandidate(id,ov)}
-                        onReject={(id)=>rejectCandidate(id)}
+                        onReject={()=>undefined} onRejectReason={(id,r)=>rejectCandidate(id,r)} canAct={c.can_act}
                       />
                     </div>
                   ))}

@@ -6,6 +6,11 @@ import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
 import PlanQSelect from './PlanQSelect';
 import CalendarPicker from './CalendarPicker';
+import FloatingMenu from './FloatingMenu';
+
+// 버린 사유 — 서버 화이트리스트와 같은 순서(task_extractor.REJECT_REASONS · 2-C R9)
+export const REJECT_REASONS = ['done', 'not_task', 'duplicate', 'other'] as const;
+export type RejectReason = typeof REJECT_REASONS[number];
 
 export interface CandidateData {
   id: number;
@@ -38,11 +43,20 @@ interface Props {
   // 합치기 체크박스(CandidateMergeBar 와 같이) — onToggleSelect 를 주면 제목 왼쪽에 체크박스가 생긴다
   selected?: boolean;
   onToggleSelect?: (id: number) => void;
+  // 2-C «확인 필요 > 업무 후보» 갈래 (PHASE2_2C_CANDIDATES_DESIGN.md R10) — 주지 않으면 종전 카드 그대로
+  /** 제목 위 한 줄(출처·경과일·원문 보기·정리 책임자) */
+  header?: React.ReactNode;
+  /** false 면 처리 버튼을 숨긴다(볼 수만 있는 사람 — 서버 can_act) */
+  canAct?: boolean;
+  /** 주면 [버리기 ▾] 가 사유 4개 메뉴를 연다(고르면 즉시 버린다 — 메뉴가 한 단계 확인 역할) */
+  onRejectReason?: (id: number, reason: RejectReason) => void;
+  /** 비슷한 업무 제목 — 주면 [기존 업무에 합치기] 와 그 제목 줄을 보인다 */
+  similarTitle?: string | null;
 }
 
 const NO_ASSIGNEE = 0;
 
-const TaskCandidateCard: React.FC<Props> = ({ candidate, members, myUserId, onRegister, onMerge, onReject, busy, selected, onToggleSelect }) => {
+const TaskCandidateCard: React.FC<Props> = ({ candidate, members, myUserId, onRegister, onMerge, onReject, busy, selected, onToggleSelect, header, canAct = true, onRejectReason, similarTitle }) => {
   const { t } = useTranslation('common');
   const [title, setTitle] = useState<string>(candidate.title || '');
   const [assigneeId, setAssigneeId] = useState<number | null>(candidate.guessed_assignee?.user_id ?? null);
@@ -51,6 +65,7 @@ const TaskCandidateCard: React.FC<Props> = ({ candidate, members, myUserId, onRe
   const [pickerOpen, setPickerOpen] = useState(false);
   const dateAnchorRef = useRef<HTMLButtonElement | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [reasonOpen, setReasonOpen] = useState(false);
   const doneState = candidate.status && candidate.status !== 'pending' ? candidate.status : null;
 
   const assigneeOptions = useMemo(() => {
@@ -103,12 +118,13 @@ const TaskCandidateCard: React.FC<Props> = ({ candidate, members, myUserId, onRe
 
   return (
     <Card $selected={!!selected}>
+      {header}
       <TitleRow>
         {onToggleSelect && (
           <SelectBox type="checkbox" checked={!!selected} onChange={() => onToggleSelect(candidate.id)}
             data-testid="candidate-select" aria-label={t('candidate.mergeBox.selectOne', { defaultValue: '합칠 후보로 고르기' }) as string} />
         )}
-        <TitleInput value={title} onChange={(e) => setTitle(e.target.value)}
+        <TitleInput value={title} onChange={(e) => setTitle(e.target.value)} readOnly={!canAct}
           placeholder={t('candidate.titlePlaceholder', { defaultValue: '업무 제목' }) as string} spellCheck={false} />
       </TitleRow>
       {candidate.description && <Desc>{candidate.description}</Desc>}
@@ -132,7 +148,7 @@ const TaskCandidateCard: React.FC<Props> = ({ candidate, members, myUserId, onRe
         </MetaCol>
       </MetaRow>
 
-      {candidate.similar_task_id && (
+      {candidate.similar_task_id && similarTitle === undefined && (
         <SimilarWarning>
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
             <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
@@ -142,15 +158,44 @@ const TaskCandidateCard: React.FC<Props> = ({ candidate, members, myUserId, onRe
         </SimilarWarning>
       )}
 
-      <Actions>
+      {similarTitle && (
+        <SimilarWarning data-testid="candidate-similar">
+          {t('candidate.similarTo', { defaultValue: '비슷한 업무: {{title}}', title: similarTitle }) as string}
+        </SimilarWarning>
+      )}
+
+      {canAct && (<Actions>
         <PrimaryBtn type="button" onClick={handleSubmit} disabled={disabled}>
           {buttonMode === 'request' ? t('candidate.request', { defaultValue: '요청' }) as string : t('candidate.register', { defaultValue: '등록' }) as string}
         </PrimaryBtn>
-        {candidate.similar_task_id && onMerge && (
-          <SecondaryBtn type="button" onClick={() => onMerge(candidate.id)}>{t('candidate.merge', { defaultValue: '내용 추가' }) as string}</SecondaryBtn>
+        {candidate.similar_task_id && onMerge && (similarTitle === undefined || similarTitle) && (
+          <SecondaryBtn type="button" data-testid="candidate-merge" onClick={() => onMerge(candidate.id)}>
+            {similarTitle ? t('candidate.mergeInto', { defaultValue: '기존 업무에 합치기' }) as string : t('candidate.merge', { defaultValue: '내용 추가' }) as string}
+          </SecondaryBtn>
         )}
-        <GhostBtn type="button" onClick={() => onReject(candidate.id)} title={t('candidate.rejectHint', { defaultValue: '이 후보를 모두에게서 제거합니다 (개인 거절 아님)' }) as string}>{t('candidate.reject', { defaultValue: '삭제' }) as string}</GhostBtn>
-      </Actions>
+        {onRejectReason ? (
+          <ReasonWrap>
+            <GhostBtn type="button" data-testid="candidate-reject" aria-haspopup="menu" aria-expanded={reasonOpen}
+              onClick={() => setReasonOpen((v) => !v)}>
+              {t('candidate.discard', { defaultValue: '버리기' }) as string} ▾
+            </GhostBtn>
+            {reasonOpen && (
+              <FloatingMenu onDismiss={() => setReasonOpen(false)}>
+                <ReasonMenu role="menu" onMouseLeave={() => setReasonOpen(false)}>
+                  {REJECT_REASONS.map((r) => (
+                    <ReasonItem key={r} type="button" role="menuitem" data-testid={`candidate-reject-${r}`}
+                      onClick={() => { setReasonOpen(false); onRejectReason(candidate.id, r); }}>
+                      {t(`candidate.rejectReason.${r}`, { defaultValue: { done: '이미 함', not_task: '업무 아님', duplicate: '중복', other: '기타' }[r] }) as string}
+                    </ReasonItem>
+                  ))}
+                </ReasonMenu>
+              </FloatingMenu>
+            )}
+          </ReasonWrap>
+        ) : (
+          <GhostBtn type="button" onClick={() => onReject(candidate.id)} title={t('candidate.rejectHint', { defaultValue: '이 후보를 모두에게서 제거합니다 (개인 거절 아님)' }) as string}>{t('candidate.reject', { defaultValue: '삭제' }) as string}</GhostBtn>
+        )}
+      </Actions>)}
     </Card>
   );
 };
@@ -210,12 +255,29 @@ const PrimaryBtn = styled.button`
   padding: 6px 14px; background: #14B8A6; color: #FFFFFF; border: none; border-radius: 6px;
   font-size: 0.75rem; font-weight: 700; cursor: pointer; transition: background 0.15s;
   &:hover:not(:disabled) { background: #0D9488; } &:disabled { opacity: 0.5; cursor: not-allowed; }
+
+  @media (max-width: 640px) { min-height: 44px; }  /* 폰 터치 44 (2-C R10) */
 `;
 const SecondaryBtn = styled.button`
   padding: 6px 14px; background: #FFFFFF; color: #475569; border: 1px solid #CBD5E1; border-radius: 6px;
   font-size: 0.75rem; font-weight: 600; cursor: pointer; &:hover { background: #F8FAFC; }
+
+  @media (max-width: 640px) { min-height: 44px; }  /* 폰 터치 44 (2-C R10) */
 `;
 const GhostBtn = styled.button`
   padding: 6px 14px; background: transparent; color: #94A3B8; border: none; border-radius: 6px;
   font-size: 0.75rem; font-weight: 500; cursor: pointer; &:hover { color: #EF4444; }
+
+  @media (max-width: 640px) { min-height: 44px; }  /* 폰 터치 44 (2-C R10) */
+`;
+const ReasonWrap = styled.span`position: relative; display: inline-flex;`;
+const ReasonMenu = styled.div`
+  min-width: 140px; background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12); padding: 4px; display: flex; flex-direction: column; z-index: 1000;
+`;
+const ReasonItem = styled.button`
+  text-align: left; padding: 8px 10px; min-height: 36px; background: transparent; border: none; border-radius: 6px;
+  font-size: 0.8125rem; color: #0F172A; cursor: pointer;
+  &:hover { background: #F1F5F9; }
+  @media (max-width: 640px) { min-height: 44px; }
 `;

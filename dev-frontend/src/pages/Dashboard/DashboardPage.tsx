@@ -222,6 +222,13 @@ const DashboardPage: React.FC = () => {
         </FlatList>
       )}
 
+      {/* 업무 후보는 줄로 섞지 않고 한 줄로만 말한다 — 위 «확인 필요» 숫자 = 당장 할 일 + 이 수(2-C R10) */}
+      {!todoLoading && (todo?.candidateCount || 0) > 0 && (
+        <CandSummary type="button" onClick={navTo('/inbox?seg=candidates')} data-testid="dashboard-candidates-summary">
+          {t('todo.candSummary', { n: todo?.candidateCount, defaultValue: '업무 후보 {{n}}건 정리하기' })} →
+        </CandSummary>
+      )}
+
       {/* N+63 — 최근 알림 (Activity Feed, 확인 필요와 분리) */}
       <NotificationsPreview navTo={navTo} />
 
@@ -372,6 +379,13 @@ const InboxLabel = styled.div`
 const InboxCount = styled.div<{ $highlight: boolean }>`
   font-size: 2rem; font-weight: 700; line-height: 1;
   color: ${(p) => (p.$highlight ? '#0F766E' : '#94A3B8')};
+`;
+const CandSummary = styled.button`
+  display: flex; align-items: center; width: 100%; min-height: 40px; margin-top: 8px; padding: 0 14px;
+  background: #F0FDFA; border: 1px solid #CCFBF1; border-radius: 8px;
+  font-size: 0.8125rem; font-weight: 600; color: #0F766E; cursor: pointer; text-align: left;
+  &:hover { background: #CCFBF1; }
+  @media (max-width: 640px) { min-height: 44px; }
 `;
 const InboxBreakdown = styled.div`display: flex; gap: 6px; flex-wrap: wrap; min-height: 22px; align-items: center;`;
 const Pill = styled.span<{ $kind: 'urgent' | 'today' }>`

@@ -130,6 +130,10 @@ export interface TodoResponse {
   calendarCount?: number;       // Q calendar 메뉴 — 참석 응답·상담 신청
   attendanceCount?: number;     // 근태 메뉴 — 휴가 승인
   workspaces?: TodoWorkspace[];
+  /** «당장 할 일» 알약 = total − candidateCount (서버가 준다 — 화면에서 더하거나 빼지 않는다 · 2-C R4) */
+  actionCount?: number;
+  /** «업무 후보» 알약 — 내가 정리할 후보 수 = GET /api/task-candidates?scope=mine 의 mine_count */
+  candidateCount?: number;
 }
 
 const PRIORITY_ORDER: TodoPriority[] = ['urgent', 'today', 'waiting', 'week'];

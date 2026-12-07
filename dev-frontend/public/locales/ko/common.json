@@ -1449,7 +1449,36 @@
       "submitting": "만드는 중…",
       "suggest": "AI: 이 {{count}}개는 한 가지 일로 보여요",
       "suggestAction": "합치기"
-    }
+    },
+    "triagedBy": "정리: {{name}}",
+    "viewSource": "원문 보기",
+    "takenByOther": "다른 사람이 먼저 처리했어요",
+    "mergedAsComment": "기존 업무에 댓글로 붙였어요",
+    "showAll": "전체 보기",
+    "scopeMine": "내가 정리할 것",
+    "source": {
+      "chat": "대화",
+      "mail": "메일",
+      "note": "회의",
+      "project": "프로젝트"
+    },
+    "ageToday": "오늘",
+    "ageDays": "{{n}}일 전",
+    "failForbidden": "이 후보를 처리할 권한이 없어요.",
+    "failSave": "처리하지 못했어요. 잠시 뒤 다시 시도해 주세요.",
+    "loadFail": "업무 후보를 불러오지 못했어요.",
+    "retry": "다시 시도",
+    "emptyInbox": "정리할 업무 후보가 없어요",
+    "emptyInboxDesc": "대화·메일·회의에서 업무로 보이는 말이 나오면 여기에 모여요.",
+    "discard": "버리기",
+    "rejectReason": {
+      "done": "이미 함",
+      "not_task": "업무 아님",
+      "duplicate": "중복",
+      "other": "기타"
+    },
+    "similarTo": "비슷한 업무: {{title}}",
+    "mergeInto": "기존 업무에 합치기"
   },
   "public": {
     "kb": {

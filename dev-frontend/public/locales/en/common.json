@@ -1449,7 +1449,36 @@
       "submitting": "Creating…",
       "suggest": "AI: these {{count}} look like one piece of work",
       "suggestAction": "Merge"
-    }
+    },
+    "triagedBy": "Owner: {{name}}",
+    "viewSource": "View source",
+    "takenByOther": "Already handled by someone else",
+    "mergedAsComment": "Added to the task as a comment",
+    "showAll": "Show all",
+    "scopeMine": "Mine to review",
+    "source": {
+      "chat": "Chat",
+      "mail": "Mail",
+      "note": "Meeting",
+      "project": "Project"
+    },
+    "ageToday": "Today",
+    "ageDays": "{{n}}d ago",
+    "failForbidden": "You don't have permission to handle this suggestion.",
+    "failSave": "Couldn't complete that. Please try again shortly.",
+    "loadFail": "Couldn't load suggestions.",
+    "retry": "Try again",
+    "emptyInbox": "No suggestions to review",
+    "emptyInboxDesc": "When something in chats, mail or meetings looks like a task, it gathers here.",
+    "discard": "Discard",
+    "rejectReason": {
+      "done": "Already done",
+      "not_task": "Not a task",
+      "duplicate": "Duplicate",
+      "other": "Other"
+    },
+    "similarTo": "Similar task: {{title}}",
+    "mergeInto": "Add to existing task"
   },
   "public": {
     "kb": {

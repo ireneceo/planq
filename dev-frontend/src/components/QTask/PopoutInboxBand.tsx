@@ -27,7 +27,7 @@ interface Props {
 }
 
 function usePopoutInbox(bizId: number) {
-  const [data, setData] = useState<{ items: TodoItem[]; total: number } | null>(null);
+  const [data, setData] = useState<{ items: TodoItem[]; total: number; actionCount?: number; candidateCount?: number } | null>(null);
   const load = useCallback(async () => {
     try {
       const r = await fetchTodo(bizId);
@@ -120,8 +120,14 @@ const PopoutInboxBand: React.FC<Props> = ({ bizId, onOpenTask, excludeTaskIds = 
           {dupCount > 0 && (
             <Note>{t('popout.inbox.inUrgent', { n: dupCount, defaultValue: '긴급 요청 {{n}}건은 위 띠에 있어요' })}</Note>
           )}
-          {data.total > data.items.length && (
-            <Note>{t('popout.inbox.more', { n: data.total - data.items.length, defaultValue: '외 {{n}}건' })}</Note>
+          {/* «외 N건» 은 당장 할 일만 센다 — 업무 후보는 줄로 넣지 않고 아래 한 줄로 말한다(2-C R10 · 띠 숫자 = 줄 + 후보) */}
+          {(data.actionCount ?? data.total) > data.items.length && (
+            <Note>{t('popout.inbox.more', { n: (data.actionCount ?? data.total) - data.items.length, defaultValue: '외 {{n}}건' })}</Note>
+          )}
+          {(data.candidateCount || 0) > 0 && (
+            <MainLink type="button" onClick={() => openMain('/inbox?seg=candidates')} data-testid="task-popout-inbox-candidates">
+              {td('todo.candSummary', { n: data.candidateCount, defaultValue: '업무 후보 {{n}}건 정리하기' })} →
+            </MainLink>
           )}
           <MainLink type="button" onClick={() => openMain('/inbox')} data-testid="task-popout-inbox-open-main">
             {t('popout.inbox.openMain', '확인 필요 화면에서 보기')}

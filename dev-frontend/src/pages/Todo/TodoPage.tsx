@@ -11,7 +11,8 @@ import TodoList from '../../components/Dashboard/TodoList';
 import TodayReview from '../../components/Dashboard/TodayReview';
 import OpenTaskPopoutButton from '../../components/QTask/OpenTaskPopoutButton';
 import DailyStartModal from '../../components/Focus/DailyStartModal';
-import CandidateActionModal from '../../components/Focus/CandidateActionModal';
+import CandidateInbox from '../../components/Candidates/CandidateInbox';
+import { SegmentedToggle, SegmentedBtn } from '../../components/Common/segmentedToggle';
 // 상담 목록과 **같은 변환·같은 등록 함수**를 쓴다 — 베끼면 두 화면이 갈라진다
 import { inquiryItemOfDrawer, inquiryViewOf } from '../../utils/saleInquiryView';
 // ★ 2026-11-02 — 상세 패널 넷은 **열 때** 받는다. 확인필요는 앱이 처음 여는 화면인데, 닫혀 있는 업무 상세가
@@ -40,7 +41,9 @@ interface MemberOpt { user_id: number; name: string; }
 // "전체" 가 default 로 priority 그룹 통합 뷰 유지. 카테고리 탭은 좁히기 용도.
 type InboxTab = 'all' | 'work' | 'mail' | 'sale' | 'chat' | 'signature' | 'billing';
 const TYPE_TO_TAB: Record<string, Exclude<InboxTab, 'all'>> = {
-  task: 'work', event: 'work', invite: 'work', mention: 'work', task_candidate: 'work',
+  // 업무 후보(task_candidate)는 여기 없다 — «당장 할 일» 목록이 아니라 맨 위 «업무 후보» 갈래에만 나온다(2-C R10).
+  //   서버도 items 에 싣지 않는다(routes/dashboard.js actionAll).
+  task: 'work', event: 'work', invite: 'work', mention: 'work',
   // 휴가 승인 — 여기 없으면 탭 분류에서 떨어져 목록에서 사라진다(상태값 규약)
   leave: 'work',
   // 메일은 별도 탭 — "답장하면 끝" 인 1회성 액션이라 확인 필요에 들어온다
@@ -76,6 +79,17 @@ const TodoPage: React.FC = () => {
     const q = new URLSearchParams(location.search).get('tab') as InboxTab | null;
     return q && TAB_LIST.includes(q) ? q : 'all';
   }, [location.search]);
+  // 맨 위 두 갈래 — «당장 할 일»(기본) / «업무 후보» (2-C · PHASE2_2C_CANDIDATES_DESIGN.md R10). URL ?seg=candidates.
+  //   고객 역할은 갈래 자체가 없다(후보는 내부 자산).
+  const isClientRole = user?.business_role === 'client';
+  const seg: 'action' | 'candidates' = useMemo(() => (
+    !isClientRole && new URLSearchParams(location.search).get('seg') === 'candidates' ? 'candidates' : 'action'
+  ), [location.search, isClientRole]);
+  const setSeg = (next: 'action' | 'candidates') => {
+    const sp = new URLSearchParams(location.search);
+    if (next === 'action') sp.delete('seg'); else sp.set('seg', next);
+    navigate(`${location.pathname}${sp.toString() ? `?${sp.toString()}` : ''}`, { replace: true });
+  };
   const setActiveTab = (tab: InboxTab) => {
     const sp = new URLSearchParams(location.search);
     if (tab === 'all') sp.delete('tab'); else sp.set('tab', tab);
@@ -110,16 +124,6 @@ const TodoPage: React.FC = () => {
   const [selectedInquiryBizId, setSelectedInquiryBizId] = useState<number | null>(null);
   // 등록·초대 실패는 패널 안에서 말한다(눌렀는데 아무 일도 없는 버튼을 만들지 않는다)
   const [panelNotice, setPanelNotice] = useState<string | null>(null);
-  // 인박스 task_candidate 카드 클릭 시 inline 모달 (사이클 N+26)
-  const [candidateInfo, setCandidateInfo] = useState<{
-    candidate_id: number;
-    title: string;
-    conversation_id: number | null;
-    conversation_name: string | null;
-    guessed_assignee: { id: number; name: string } | null;
-    workspace_name: string | null;
-    workspace_business_id: number | null;
-  } | null>(null);
 
   // silent=true 이면 skeleton 으로 되돌리지 않고 백그라운드 교체만. 드로어 내부 수정 후
   // 리스트를 업데이트할 때 뒤 리스트가 "깜빡"이지 않도록.
@@ -220,19 +224,6 @@ const TodoPage: React.FC = () => {
       .catch(() => { /* noop */ });
   }, [bizId]);
 
-  // task_candidate 인박스 카드 클릭 핸들러
-  const handleOpenCandidate = (item: TodoItem) => {
-    if (!item.candidate_id) return;
-    setCandidateInfo({
-      candidate_id: item.candidate_id,
-      title: item.subject,
-      conversation_id: item.conversation_id ?? null,
-      conversation_name: item.context || null,
-      guessed_assignee: item.guessed_assignee || null,
-      workspace_name: item.workspace?.brand_name || null,
-      workspace_business_id: item.workspace?.business_id ?? bizId ?? null,
-    });
-  };
 
   const handleOpenDrawer = async (item: TodoItem) => {
     if (item.drawer?.kind === 'task') {
@@ -367,8 +358,30 @@ const TodoPage: React.FC = () => {
       {/* 오늘의 업무 리뷰 (Context Center) — Irene 2026-08-24.
           아래 목록이 "행동" 이라면 이건 "맥락" 이다. 접힌 채로 시작하고, 접혀 있어도 요약 숫자는 보인다. */}
       <TodayReview businessId={bizId} refreshKey={reviewTick} />
-      {/* 카테고리 탭 — 전체 default + 업무·서명·청구 카운트 분리 */}
-      {(() => {
+      {/* 맨 위 두 갈래 — 숫자는 서버(actionCount·candidateCount)가 준 그대로. 합 = 머리 숫자(total) */}
+      {!isClientRole && (
+        <SegRow>
+          <SegmentedToggle role="tablist" aria-label={t('todo.seg.label', '확인 필요 갈래') as string}>
+            <SegBtn type="button" role="tab" aria-selected={seg === 'action'} $active={seg === 'action'}
+              data-testid="todo-seg-action" onClick={() => setSeg('action')}>
+              {t('todo.seg.action', '당장 할 일')}<SegCount>{data?.actionCount ?? (data ? data.total : '')}</SegCount>
+            </SegBtn>
+            <SegBtn type="button" role="tab" aria-selected={seg === 'candidates'} $active={seg === 'candidates'}
+              data-testid="todo-seg-candidates" onClick={() => setSeg('candidates')}>
+              {t('todo.seg.candidates', '업무 후보')}<SegCount>{data?.candidateCount ?? 0}</SegCount>
+            </SegBtn>
+          </SegmentedToggle>
+        </SegRow>
+      )}
+      {seg === 'candidates' && bizId ? (
+        <CandidateInbox
+          businessId={bizId}
+          myUserId={myId}
+          canSeeAll={user?.business_role === 'owner' || user?.business_role === 'admin'}
+          members={members}
+          onRegistered={(taskId) => { silentLoad(); setSelectedTaskId(taskId); setSelectedTaskBizId(bizId); }}
+        />
+      ) : (() => {
         const items = data?.items || [];
         const counts: Record<InboxTab, number> = { all: items.length, work: 0, mail: 0, sale: 0, chat: 0, signature: 0, billing: 0 };
         items.forEach((it) => {
@@ -417,7 +430,6 @@ const TodoPage: React.FC = () => {
                   loading={loading}
                   onOpenDrawer={handleOpenDrawer}
                   onInviteAction={handleInviteAction}
-                  onOpenCandidate={handleOpenCandidate}
                 />}
           </>
         );
@@ -491,25 +503,26 @@ const TodoPage: React.FC = () => {
       {/* 업무 흐름 — 오늘 시작 안내 모달 (focus_enabled + daily_prompt true 일 때만) */}
       <DailyStartModal />
 
-      {/* 인박스 task_candidate 카드 클릭 = inline 등록/반려 모달 (사이클 N+26) */}
-      <CandidateActionModal
-        open={!!candidateInfo}
-        info={candidateInfo}
-        onClose={() => setCandidateInfo(null)}
-        onRegistered={(taskId, businessBizId) => {
-          silentLoad();
-          // 등록된 task drawer 자동 오픈
-          setSelectedTaskId(taskId);
-          setSelectedTaskBizId(businessBizId);
-        }}
-        onRejected={() => { silentLoad(); }}
-      />
     </PageShell>
   );
 };
 
 export default TodoPage;
 
+// 두 갈래 — 공용 연회색 알약(segmentedToggle). 폰은 전체 폭 50/50 · 터치 44(R10)
+const SegRow = styled.div`
+  display: flex; margin-bottom: 12px;
+  @media (max-width: 640px) {
+    & > div { width: 100%; height: 44px; }
+  }
+`;
+const SegBtn = styled(SegmentedBtn)`
+  gap: 6px;
+  @media (max-width: 640px) { flex: 1 1 0; }
+`;
+const SegCount = styled.span`
+  font-variant-numeric: tabular-nums; font-weight: 700; color: inherit; opacity: 0.85;
+`;
 const TabBar = styled.div`
   display: flex; gap: 4px;
   padding: 0 4px;

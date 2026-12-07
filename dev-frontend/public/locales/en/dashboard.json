@@ -151,7 +151,13 @@
     },
     "hidden": "Showing up to 30 of each kind — {{count}} more not listed.",
     "chatUnread": "{{count}} unread",
-    "mailResponsible": "In charge: {{name}}"
+    "mailResponsible": "In charge: {{name}}",
+    "seg": {
+      "label": "Inbox sections",
+      "action": "To do now",
+      "candidates": "Suggestions"
+    },
+    "candSummary": "Review {{n}} suggestions"
   },
   "review": {
     "title": "Today's review",

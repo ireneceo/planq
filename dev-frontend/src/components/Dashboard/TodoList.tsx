@@ -108,7 +108,7 @@ function formatRelativeTime(iso: string | null | undefined, t: ReturnType<typeof
    ──────────────────────────────────────────── */
 // 카테고리 그룹 — "전체" 탭에서 무엇에 대한 일인지 먼저 보이게 한다 (업무·메일·서명·청구).
 const CATEGORY_OF: Record<string, string> = {
-  task: 'work', event: 'work', invite: 'work', mention: 'work', task_candidate: 'work',
+  task: 'work', event: 'work', invite: 'work', mention: 'work',
   // 휴가 승인 — 여기 없으면 '전체' 탭(카테고리 묶음)에서 어느 섹션에도 안 들어가 **사라진다**(상태값 규약)
   leave: 'work',
   email: 'mail',
@@ -137,11 +137,9 @@ interface Props {
   hiddenCount?: number;
   onOpenDrawer?: (item: TodoItem) => void;
   onInviteAction?: (item: TodoItem) => void;
-  // 인박스 task_candidate 카드 클릭 시 inline 모달 (사이클 N+26)
-  onOpenCandidate?: (item: TodoItem) => void;
 }
 
-const TodoList: React.FC<Props> = ({ items, hiddenCount = 0, loading, groupBy = 'priority', hideHeader, onOpenDrawer, onInviteAction, onOpenCandidate }) => {
+const TodoList: React.FC<Props> = ({ items, hiddenCount = 0, loading, groupBy = 'priority', hideHeader, onOpenDrawer, onInviteAction }) => {
   const { t } = useTranslation('dashboard');
   const navigate = useNavigate();
   const fmt = useTimeFormat();
@@ -179,11 +177,6 @@ const TodoList: React.FC<Props> = ({ items, hiddenCount = 0, loading, groupBy = 
   }
 
   const handleClick = (it: TodoItem) => {
-    // task_candidate — 인박스 inline 모달 (등록/반려 즉시)
-    if (it.type === 'task_candidate' && onOpenCandidate && it.candidate_id) {
-      onOpenCandidate(it);
-      return;
-    }
     if (it.drawer && onOpenDrawer) {
       onOpenDrawer(it);
       return;
