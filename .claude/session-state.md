@@ -20,6 +20,7 @@
 - 운영 반영: 다음 배포 때(migrate-approval-approvers.js 배포 슬롯 등록됨).
 - 다음 할 일(후보): 팀장 1차 → 최종 두 단계 결재(휴가 상태 전이 새 상태 — 별도 설계) · tenant 스위트에 /businesses/:id/approvers 한 줄 · 참여 승인 때 관리자가 관리자 권한으로 들이는 것(종전 동작) 막을지.
 
+### 나중에 — 카톡·WhatsApp 실발송 확인: 솔라피·Meta 키(카드 todomxd2q41c·todomxd2q465)가 오면 · dev .env 에 넣고 허용 번호로 1통씩 → 템플릿 3종 심사 · 개인정보처리방침 위탁 목록
 ### ✅ 카톡·WhatsApp 업무 알림 보내기 ① — 코드 끝, 실발송은 키 받은 뒤 (방 fa3a9891 · 2026-12-07 · [Opus] 구현 · Fable 설계 DESIGN-FIX → v2 · Fable 완료 1차 FAIL → 2차 PASS)
 - Irene 답(12-07): «권고대로 진행해 줘. (권고: A — 공식 길. 개인 대화 자동 수집은 법률 검토 결과를 보고 다시 정하기)»
 - 설계 `docs/messenger-integration/STEP1_OUTBOUND_NOTIFY_DESIGN.md` v2 §11. 구현: 표 4개(messenger_contacts·settings·logs·verify_logs) + notifications.messenger_escalated_at(`migrate-messenger.js` 배포 슬롯 등록) ·
