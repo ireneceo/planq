@@ -2,6 +2,12 @@
 
 
 
+## 2026-12-07 업무관리 자동화 Phase 2 · 2-A 업무 사건 기록 work_events (방 c3e54f8b) — 완료 1차 FAIL → 82cd3f26a → 2차 PASS
+- 범위: 352d4361c(표·모델 훅 한 곳·사전·대조·2년 정리·가드/health workevents·노트 후보 owner_user_id) + 82cd3f26a(수정).
+- 1차 차단 B1: Cue 자동 실행의 제출이 «사람·screen» 으로 남음(요청 문맥의 요청자를 원본 주체보다 먼저 씀) → executeForTask 를 withActor(cue) 로 감쌈 + 원본 사람 우선 + is_ai 방어선. 2차: 실제 executeForTask 8회(LLM·알림만 스텁) — 사람 요청 안·외부 AI 문맥 안·동시 6건 모두 cue/19/on_behalf 위임자, 섞임 0.
+- 근거: 표 고장(RENAME) 중 API 생성·진행·완료 200 · 원본 커밋 · 대조 채움 3→재실행 0 · 동시 20/12요청 주체 섞임 0 · health 양성 대조(빠진 사건 3 → FAIL → 대조 후 PASS) · guard 양성 대조(사전 밖 이름+직접 쓰기 → 2건) · 2년 경계(731일 삭제·729일 유지) · 노트 후보 3명×3화면 표 + 남의 후보 처리 13건 404 · 마이그레이션 색인 멱등.
+- 비차단(후속 — 2-B 에서): ① N4 절반 — record() 는 교착을 다시 던지지만 TaskStatusHistory·TaskCandidate 훅의 catch 가 다시 삼킴(두 훅 catch 에서 같은 코드 재던지기) · 잠금 대기 초과 주석 «이미 롤백» 은 교착에만 맞음 ② 대조 채움 행의 task.created to_value·거절 reason 비어 들어감(§6-1 편차 범위) ③ 서버 열쇠 on_behalf 비어 있음·손님/서명자 구분 없음(§6-1).
+
 ## 2026-12-07 Cue 파일 붙이기 · 파일 보고 답 · 파일/폴더/문서 도구 (방 ee55775e) — 설계 DESIGN-FIX → 완료 1차 FAIL → 2차 PASS
 - 설계 판정 반영: B1~B7 · D1=b′(Cue 전용 move_my_files_to_project_folder, 외부 AI 없음) · D2 메일 초안 · D3 무게 3 + file_chars 로그 · D4 드로어만. 설계 `docs/CUE_FILE_ATTACH_DESIGN.md` §3.1.
 - 1차 FAIL(B-1): 질문 칸을 CueComposer 로 옮기며 전체 guard draft 래칫 빨강(파일별 기준선) → d3b96c082 예외 표식 + 답 기다리는 중 보내기 막기(N-a) → 2차 PASS(전체 guard 88/89, 경고 1).
