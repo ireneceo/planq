@@ -24,6 +24,8 @@ type Props = {
   count?: number | string;          // 제목 우측에 보여줄 카운트 배지 (선택)
   helpDot?: ReactNode;              // 제목 옆 도움말 ⓘ (HelpDot 컴포넌트 권장)
   actions?: ReactNode;              // 헤더 우측 영역 (검색·버튼 등)
+  /** 제목 바로 오른쪽 — 같은 줄에 붙는 짧은 상태 줄(프로젝트 «업무 흐름» · 2026-12-07). 머리줄 높이를 바꾸지 않는다(한 줄 · 넘치면 줄어든다). */
+  titleAside?: ReactNode;
   /**
    * 뒤로 가기 — 제목 **왼쪽**에 붙는 표준 화살표. PanelHeader.onBack 과 같은 자리·같은 모양.
    * ★ 2026-09-07 (Irene: "프로젝트 들어간 다음 뒤로가기 안나와" · "우측패널은 돌아가기 있고
@@ -46,6 +48,7 @@ export default function PageShell({
   count,
   helpDot,
   actions,
+  titleAside,
   onBack,
   backLabel,
   children,
@@ -97,13 +100,15 @@ export default function PageShell({
             {helpDot}
           </TitleGroup>
           {count !== undefined && count !== '' && <Count>{count}</Count>}
+          {/* 폰은 제목 줄이 좁아 셋(제목·칸·다음)이 다 잘렸다(390 실측) — 폰에서는 아래 액션 줄 맨 앞으로 내린다(한 곳에만 렌더) */}
+          {!isPhone && titleAside}
         </HeaderLeft>
         <HeaderRight>
           {!isPhone && actions}
           <UserChip />
         </HeaderRight>
       </Header>}
-      {!hideHeader && isPhone && actions && <PhoneActionRow>{actions}</PhoneActionRow>}
+      {!hideHeader && isPhone && (actions || titleAside) && <PhoneActionRow>{titleAside}{actions}</PhoneActionRow>}
       <Body ref={bodyRef} data-testid="page-body" style={bodyPadding ? { padding: bodyPadding } : undefined}>
         {children}
       </Body>

@@ -1443,6 +1443,28 @@ const ARTICLES = [
 
   // ── Insights ──
   // ── 업무 가이드 (2026-09-22 · AEO) — 사실만 쓴다: 각 문장은 실제 기능과 대조했다 ──
+  { cat: 'playbook', slug: 'customer-work-flow', visibility: 'authenticated', linked_route: '/projects', est: 3, published: '2026-12-07',
+    title: t('고객 업무 흐름 — 문의부터 정산까지 5칸', 'The customer work flow — five steps from inquiry to wrap-up'),
+    summary: t('프로젝트 머리줄과 Q sale 고객 화면의 «업무 흐름» 줄이 지금 어디에 있고 다음에 무엇을 하면 되는지 알려 줍니다', 'The «Work flow» line on a project and on a Q sale client shows where the work is and what to do next'),
+    body: [
+      p('고객사의 일은 대개 다섯 칸으로 흐릅니다 — <strong>문의·상담 → 계약 → 진행 → 검토·전달 → 정산·마무리</strong>. PlanQ 는 이 흐름을 따로 입력하게 하지 않습니다. 이미 하고 있는 일(고객 단계·거래 문서·업무 상태·청구서)을 읽어 지금 칸과 다음 할 일 하나를 보여 줍니다.',
+        'Client work usually flows through five steps — <strong>Inquiry → Contract → In progress → Review → Wrap-up</strong>. PlanQ does not ask you to enter this flow separately. It reads what you already do (client stage, deal documents, task status, invoices) and shows the current step and the one next thing to do.'),
+      h('어디에 보이나요', 'Where does it show?'),
+      s('프로젝트 상세 — 제목 옆에 «지금 칸 · 3/5» 와 [다음] 버튼이 있습니다.', 'Project detail — next to the title you see «current step · 3/5» and a [Next] button.'),
+      s('Q sale 고객 상세와 우측 패널 — 맨 위 «업무 흐름» 칸에 같은 줄이 있습니다. 진행 중인 프로젝트가 여럿이면 프로젝트마다 지금 칸을 보여 줍니다.', 'Q sale client detail and side panel — the «Work flow» box at the top shows the same line. With several active projects, each project shows its own step.'),
+      h('각 칸에서 하는 일', 'What happens in each step'),
+      p('<strong>① 문의·상담</strong> — Q sale 에서 문의를 받고 상담 기록을 남깁니다. 성사되면 [프로젝트 만들기] 가 그 고객을 붙여 프로젝트를 엽니다.', '<strong>① Inquiry</strong> — take the inquiry and log consultations in Q sale. When the deal is won, [Create project] opens a project with that client attached.'),
+      p('<strong>② 계약</strong> — 견적·계약서를 거래 탭에서 주고받고, 할 일을 정합니다. 업무가 아직 없으면 [업무 정하기] 가 템플릿·AI 나누기로 안내합니다.', '<strong>② Contract</strong> — exchange quotes and contracts in the Deal tab and plan the work. With no tasks yet, [Plan tasks] offers a template or an AI split.'),
+      p('<strong>③ 진행</strong> — 담당자가 업무를 진행합니다. 거래 문서를 아직 안 썼다면 거래 안내는 펼친 풀이 안의 작은 링크로만 보입니다.', '<strong>③ In progress</strong> — assignees do the work. If no deal documents exist yet, deal steps appear only as a small link inside the explainer.'),
+      p('<strong>④ 검토·전달</strong> — 확인 요청이 오면 확인할 사람에게 [확인할 업무 n건] 이 뜹니다.', '<strong>④ Review</strong> — when a review is requested, the reviewer sees [Review n].'),
+      p('<strong>⑤ 정산·마무리</strong> — 업무가 다 끝나면 청구서를 만들고, 받으면 프로젝트를 마무리합니다. 마무리 창은 안 끝난 업무와 미수 청구서를 먼저 알려 줍니다.', '<strong>⑤ Wrap-up</strong> — once every task is done, create the invoice and wrap up the project after payment. The wrap-up dialog first lists unfinished tasks and unpaid invoices.'),
+      h('자주 묻는 것', 'Common questions'),
+      p('<strong>계약서 서명이 끝나면 고객 단계가 저절로 «성사» 가 되나요?</strong> 아니요. 저절로 바꾸지 않고 «협상 → 성사로?» 를 제안합니다. 누르면 바뀌고, 바로 되돌릴 수 있습니다.', '<strong>Does the client become «Won» automatically when the contract is signed?</strong> No. PlanQ suggests «Negotiation → Won?» instead. One click changes it, and you can undo right away.'),
+      p('<strong>내부 프로젝트는요?</strong> 고객이 없는 프로젝트는 진행·검토 두 칸만 봅니다.', '<strong>What about internal projects?</strong> Projects without a client only show the two steps In progress and Review.'),
+      p('<strong>성사했는데 프로젝트를 안 만들면?</strong> 14일 동안 «확인 필요» 에 «성사 — 프로젝트를 만드세요» 가 뜹니다. 프로젝트 없이 바로 청구서를 만들면 빠집니다.', '<strong>What if a deal is won but no project is created?</strong> For 14 days «Needs attention» shows «Deal won — create the project». It goes away if you invoice the client directly without a project.'),
+      note('칸 이름을 누르면 다섯 칸 풀이가 열리고, 각 칸의 화면으로 바로 갈 수 있습니다.', 'Click the step name to open the five-step explainer and jump to each step\'s screen.'),
+    ] },
+
   { cat: 'playbook', slug: 'agency-workflow', visibility: 'public', linked_route: null, est: 6, published: '2026-09-22',
     title: t('에이전시·디자인 스튜디오 업무관리 — 고객 요청부터 청구까지 한 흐름으로', 'Work management for agencies and design studios — from client request to invoice in one flow'),
     summary: t('카톡·메일로 흩어지는 고객 요청, 끝없는 시안 수정, 빠지는 청구를 한 곳에서 정리하는 방법', 'How to stop client requests scattering across chat and email, keep revision rounds under control and never miss an invoice'),
@@ -2003,8 +2025,12 @@ async function run() {
   let blogCount = 0;
   let blogSeq = 0;
   const articleIds = [];
+  // --only=slug1,slug2 — 그 글만 업서트·임베딩(새 글 하나 넣을 때 전체 재임베딩 비용을 쓰지 않는다 · 2026-12-07)
+  const onlyArg = (process.argv.find((x) => x.startsWith('--only=')) || '').slice(7);
+  const only = onlyArg ? new Set(onlyArg.split(',').map((x) => x.trim()).filter(Boolean)) : null;
   for (let i = 0; i < ARTICLES.length; i++) {
     const a = ARTICLES[i];
+    if (only && !only.has(a.slug)) continue;
     const categoryId = catBySlug[a.cat];
     if (!categoryId) { console.warn('카테고리 없음:', a.cat); continue; }
     const blogCat = BLOG_MAP[a.slug] || null;

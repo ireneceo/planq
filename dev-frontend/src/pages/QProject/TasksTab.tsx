@@ -100,7 +100,17 @@ const TasksTab: React.FC<Props> = ({ projectId, businessId, projectName, tasks, 
   const [aiOpen, setAiOpen] = useState(false);
   // 템플릿 적용 화면에서 «AI 로 고쳐 넣기» — 템플릿 항목으로 AI 업무추가를 연다(닫으면 비운다).
   const [aiSeed, setAiSeed] = useState<AiSeed | null>(null);
-  const [tplOpen, setTplOpen] = useState(false);
+  // ?template=1 — 흐름 줄 «업무 정하기» 가 템플릿 창을 열고 들어온다(한 번 읽고 주소에서 지운다)
+  const [tplOpen, setTplOpen] = useState(() => new URLSearchParams(location.search).get('template') === '1');
+  useEffect(() => {
+    const sp = new URLSearchParams(location.search);
+    if (sp.get('template') !== '1') return;
+    setTplOpen(true);
+    sp.delete('template');
+    const qs = sp.toString();
+    navigate(qs ? `${location.pathname}?${qs}` : location.pathname, { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [location.search]);
   const [tplInitialId, setTplInitialId] = useState<number | null>(null);
   const [tplSaveOpen, setTplSaveOpen] = useState(false);
   // ★ 업무 추가 폼은 **components/QTask/TaskCreateForm 한 벌**이다(2026-09-12).
@@ -237,6 +247,26 @@ const TasksTab: React.FC<Props> = ({ projectId, businessId, projectName, tasks, 
         group={prefs.group} onGroup={(g) => updatePrefs({ group: g })}
         sortKey={prefs.sortKey} onSort={(k) => updatePrefs({ sortKey: k, sortDir: defaultSortDir(k) })}
         onAddGroupTop={isListView && prefs.group === 'workstream' ? () => { setFilter(EMPTY_FILTER); setAddGroupTop(true); } : undefined} />
+
+      {/* 업무 0개 — «업무가 없습니다» 한 줄로 끝내지 않고 시작하는 세 길을 둔다(흐름 점검 P1-b, 2026-12-07).
+          버튼은 툴바의 것과 같은 동작(새 폼 없음). */}
+      {localTasks.length === 0 && !filterOn && adding === null && (
+        <StartBox data-testid="project-task-start">
+          <StartTitle>{tp('startEmpty.title', '이 프로젝트에서 할 일을 정하세요')}</StartTitle>
+          <StartDesc>{tp('startEmpty.desc', '자주 하는 일은 템플릿으로 한 번에 불러오고, 담당자를 정해 업무를 나눠요.')}</StartDesc>
+          <StartActions>
+            <TemplateBtn type="button" data-testid="project-task-start-template" onClick={() => setTplOpen(true)}>
+              {tp('startEmpty.template', '템플릿 불러오기')}
+            </TemplateBtn>
+            <TemplateBtn type="button" data-testid="project-task-start-ai" onClick={() => setAiOpen(true)}>
+              {tp('startEmpty.ai', 'AI 로 업무 나누기')}
+            </TemplateBtn>
+            <AddTaskBtn type="button" data-testid="project-task-start-add" onClick={() => setAdding('top')}>
+              <CtaPlus /><span data-cta-label>{tp('addTask.addLabel', '업무 추가')}</span>
+            </AddTaskBtn>
+          </StartActions>
+        </StartBox>
+      )}
 
       {/* 거른 결과가 0건 — «업무가 없습니다» 가 아니라 조건 탓임을 말하고 바로 풀 길을 준다(Fable) */}
       {filterOn && filtered.length === 0 ? (
@@ -469,6 +499,10 @@ const AddTaskBtn = styled.button<{ $phoneIcon?: boolean }>`display:inline-flex;a
 const TableWrap = styled.div`background:#FFF;border:1px solid #E2E8F0;border-radius:8px;overflow-x:auto;overflow-y:hidden;&::-webkit-scrollbar{height:6px;}&::-webkit-scrollbar-thumb{background:#E2E8F0;border-radius:3px;}`;
 const BottomAddLink = styled.button`margin-top:10px;padding:8px 14px;background:transparent;color:#94A3B8;border:none;font-size:0.8125rem;font-weight:500;cursor:pointer;text-align:left;display:block;font-family:inherit;&:hover{color:#0F766E;}`;
 const ClearFilterBtn = styled.button`background:none;border:none;padding:0;color:#0F766E;font:inherit;font-weight:600;cursor:pointer;text-decoration:underline;`;
+const StartBox = styled.div`background:#F0FDFA;border:1px solid #99F6E4;border-radius:8px;padding:16px 18px;margin-bottom:12px;display:flex;flex-direction:column;gap:6px;`;
+const StartTitle = styled.div`font-size:0.875rem;font-weight:700;color:#0F172A;`;
+const StartDesc = styled.div`font-size:0.8125rem;color:#475569;line-height:1.5;`;
+const StartActions = styled.div`display:flex;flex-wrap:wrap;gap:8px;margin-top:6px;`;
 const EmptyBox = styled.div`padding:40px;text-align:center;color:#94A3B8;font-size:0.8125rem;background:#FFF;border:1px solid #E2E8F0;border-radius:8px;`;
 
 // Timeline

@@ -2458,5 +2458,77 @@
       "label": "Hide from search",
       "hint": "When on, members without access won't see this item even as locked"
     }
+  },
+  "flow": {
+    "label": "Work flow",
+    "nowHere": "You are here",
+    "next": "Next",
+    "stepOf": "{{n}}/{{total}}",
+    "stage": {
+      "inquiry": "Inquiry",
+      "contract": "Contract",
+      "work": "In progress",
+      "review": "Review",
+      "settle": "Wrap-up"
+    },
+    "desc": {
+      "inquiry": "Take the inquiry and consult — Q sale",
+      "contract": "Exchange quote and contract, plan the work — Deal & Docs",
+      "work": "Assign owners and do the work — Tasks",
+      "review": "Review requested work and deliver it — Tasks",
+      "settle": "Bill, get paid and wrap up the project — Q bill"
+    },
+    "open": {
+      "inquiry": "Open Q sale",
+      "contract": "Open Deal tab",
+      "work": "Open Tasks tab",
+      "review": "Open Tasks tab",
+      "settle": "Open billing"
+    },
+    "nx": {
+      "create_project": "Create project",
+      "add_tasks": "Plan tasks",
+      "review_n": "Review {{count}}",
+      "finish_n": "Finish {{count}}",
+      "close_project": "Wrap up project",
+      "all_done": "All tasks are done",
+      "none": "Nothing to do now",
+      "deal": {
+        "create_post": "Create deal document",
+        "publish_post": "Share deal document",
+        "request_signature": "Request signature",
+        "review_signature": "Check signature",
+        "wait_signature": "Waiting for signature",
+        "create_invoice": "Create invoice",
+        "send_invoice": "Send invoice",
+        "mark_paid": "Confirm payment",
+        "mark_tax_invoice": "Mark tax invoice issued",
+        "wait_payment": "Waiting for payment",
+        "wait_or_proceed": "Go to next deal step"
+      },
+      "ownerOnly": "Owner only",
+      "noPerm": "No permission"
+    },
+    "aside": "To start the deal too",
+    "won": {
+      "suggest": "{{from}} → Won?",
+      "done": "Marked as won",
+      "undo": "Undo",
+      "hint": "The contract is fully signed"
+    },
+    "clients": "Client",
+    "money": {
+      "title": "Billing",
+      "summary": "{{invoices}} invoices · {{unpaid}} unpaid · {{drafts}} drafts",
+      "none": "No invoices yet"
+    },
+    "projects": "Projects",
+    "hiddenN": "{{count}} other projects",
+    "moreN": "+{{count}} more",
+    "noProject": "No project yet",
+    "wiki": "How the work flow works",
+    "internal": "Internal project — only progress and review",
+    "error": "Couldn't load the flow",
+    "unlinked": "{{count}} contacts not linked to a client — link them in Settings"
   }
 }

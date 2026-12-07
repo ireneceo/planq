@@ -119,7 +119,7 @@ const QProjectPage: React.FC = () => {
   );
   const [newProjectOpen, setNewProjectOpen] = useState(false);
   // ★ Q sale 상담 → "프로젝트 만들기" (?new=1&client=:id). 받는 쪽이 읽지 않으면 죽은 링크다.
-  const [prefillClient, setPrefillClient] = useState<{ name: string; email: string } | null>(null);
+  const [prefillClient, setPrefillClient] = useState<{ client_id?: number; name: string; email: string } | null>(null);
   const [sp, setSp] = useSearchParams();
   useEffect(() => {
     if (sp.get('new') !== '1') return;
@@ -131,7 +131,10 @@ const QProjectPage: React.FC = () => {
       try {
         const { getSaleClient } = await import('../../services/sale');
         const d = await getSaleClient(Number(user.business_id), cid);
+        // ★ 그 고객 «자체» 로 붙인다(client_id) — 이름·이메일만 넘기면 «새 연락처» 로 저장돼
+        //   프로젝트가 고객과 안 묶이고 초대 열쇠가 하나 더 생겼다(2026-12-07 흐름 점검 P0-a).
         setPrefillClient({
+          client_id: cid,
           name: d.display_name || d.company_name || '',
           email: d.contact?.invite_email || d.contact?.account_email || d.email || '',
         });

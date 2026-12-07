@@ -17,7 +17,7 @@
     "negotiation": "Negotiating",
     "negotiation_hint": "Working out contract terms",
     "won": "Signed",
-    "won_hint": "Contract signed by both sides",
+    "won_hint": "Deal won (PlanQ asks once the contract is signed)",
     "lost": "Closed, no deal",
     "lost_hint": "Decided not to proceed (reason logged)",
     "changed_auto": "Automatic — {{reason}}",

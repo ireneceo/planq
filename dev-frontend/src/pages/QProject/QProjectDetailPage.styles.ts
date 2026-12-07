@@ -387,3 +387,9 @@ export const StatusNoteInput = styled.input`
   &:focus{outline:none;border-color:#14B8A6;box-shadow:0 0 0 3px rgba(20,184,166,.15);}
 `;
 export const StatusNoteHint = styled.div`margin-top:6px;font-size:0.75rem;color:#94A3B8;`;
+
+// 닫기 창 «남은 것» 한 줄 — 안 끝난 업무·미수 청구서(2026-12-07 흐름 잇기)
+export const CloseLeft = styled.div`
+  display:flex;flex-wrap:wrap;gap:4px 12px;margin-bottom:10px;padding:8px 10px;border-radius:8px;
+  background:#FFFBEB;border:1px solid #FDE68A;color:#92400E;font-size:0.8125rem;font-weight:600;
+`;

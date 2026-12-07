@@ -2458,5 +2458,77 @@
       "label": "검색에서 숨기기",
       "hint": "켜면 볼 권한이 없는 멤버의 검색에 잠금으로도 나오지 않아요"
     }
+  },
+  "flow": {
+    "label": "업무 흐름",
+    "nowHere": "지금 여기",
+    "next": "다음",
+    "stepOf": "{{n}}/{{total}}",
+    "stage": {
+      "inquiry": "문의·상담",
+      "contract": "계약",
+      "work": "진행",
+      "review": "검토·전달",
+      "settle": "정산·마무리"
+    },
+    "desc": {
+      "inquiry": "고객 문의를 받고 상담해요 — Q sale",
+      "contract": "견적·계약서를 주고받고 할 일을 정해요 — 거래·문서",
+      "work": "담당자를 정해 업무를 진행해요 — 업무",
+      "review": "확인 요청을 받아 검토하고 고객에게 전달해요 — 업무",
+      "settle": "청구하고 받으면 프로젝트를 마무리해요 — Q bill"
+    },
+    "open": {
+      "inquiry": "Q sale 열기",
+      "contract": "거래 탭 열기",
+      "work": "업무 탭 열기",
+      "review": "업무 탭 열기",
+      "settle": "청구 열기"
+    },
+    "nx": {
+      "create_project": "프로젝트 만들기",
+      "add_tasks": "업무 정하기",
+      "review_n": "확인할 업무 {{count}}건",
+      "finish_n": "마무리할 업무 {{count}}건",
+      "close_project": "프로젝트 마무리하기",
+      "all_done": "모든 업무가 끝났어요",
+      "none": "지금 할 일 없음",
+      "deal": {
+        "create_post": "거래 문서 만들기",
+        "publish_post": "거래 문서 공유하기",
+        "request_signature": "서명 요청하기",
+        "review_signature": "서명 확인하기",
+        "wait_signature": "서명 기다리는 중",
+        "create_invoice": "청구서 만들기",
+        "send_invoice": "청구서 보내기",
+        "mark_paid": "입금 확인하기",
+        "mark_tax_invoice": "세금계산서 발행 표시",
+        "wait_payment": "입금 기다리는 중",
+        "wait_or_proceed": "다음 거래 단계 진행"
+      },
+      "ownerOnly": "대표만 할 수 있어요",
+      "noPerm": "권한이 없어요"
+    },
+    "aside": "거래도 시작하려면",
+    "won": {
+      "suggest": "{{from}} → 성사로?",
+      "done": "성사로 바꿨어요",
+      "undo": "되돌리기",
+      "hint": "계약 서명이 끝났어요"
+    },
+    "clients": "고객",
+    "money": {
+      "title": "청구",
+      "summary": "청구서 {{invoices}}건 · 미수 {{unpaid}}건 · 작성 중 {{drafts}}건",
+      "none": "아직 청구서가 없어요"
+    },
+    "projects": "프로젝트",
+    "hiddenN": "다른 프로젝트 {{count}}개",
+    "moreN": "외 {{count}}개",
+    "noProject": "아직 프로젝트가 없어요",
+    "wiki": "업무 흐름 안내 보기",
+    "internal": "내부 프로젝트 — 진행과 검토 두 칸만 봐요",
+    "error": "흐름을 불러오지 못했어요",
+    "unlinked": "고객과 안 묶인 연락처 {{count}}명 — 설정에서 고객으로 붙이세요"
   }
 }

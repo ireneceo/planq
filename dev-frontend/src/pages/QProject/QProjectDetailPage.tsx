@@ -20,6 +20,8 @@ import { joinRoom, leaveRoom, onSocket } from '../../services/socket';
 import DetailFallback from '../../components/Common/DetailFallback';
 import type { DetailStatus } from '../../hooks/useDetailResource';
 import PageShell from '../../components/Layout/PageShell';
+import FlowStrip, { useFlow } from '../../components/WorkFlow/FlowStrip';
+import { getProjectFlow } from '../../services/workFlow';
 import { usePersonPopover, PersonNameButton } from '../../components/Common/usePersonPopover';
 import { useTabTitle } from '../../hooks/useTabTitle';
 import AutoSaveField, { type AutoSaveHandle } from '../../components/Common/AutoSaveField';
@@ -110,6 +112,7 @@ import {
   CloseFooter,
   CFCancelBtn,
   CFConfirmBtn,
+  CloseLeft,
   StatusNoteLabel,
   StatusNoteInput,
   StatusNoteHint,
@@ -559,6 +562,8 @@ const QProjectDetailPage: React.FC = () => {
   // N+39-2 — 실시간 동기화 (CLAUDE.md 16번) + PWA visibility 안전망
   const projectBizId = project?.business_id;
   useVisibilityRefresh(useCallback(() => { void load({ silent: true }); }, [load]));
+  // 고객 업무 흐름 «지금 여기 · 다음 할 일» (2026-12-07 · docs/CUSTOMER_FLOW_CONNECT_DESIGN.md) — 내부 사람만(고객은 서버도 404)
+  const flow = useFlow(!isClient && projectId ? () => getProjectFlow(Number(projectId)) : null, [projectId, isClient]);
   useEffect(() => {
     if (!projectBizId || !projectId) return;
     let pending: number | null = null;
@@ -767,6 +772,11 @@ const QProjectDetailPage: React.FC = () => {
   return (
     <PageShell
       title={project.name}
+      titleAside={!isClient && flow.data ? (
+        <FlowStrip data={flow.data} variant="inline" businessId={Number(project.business_id)}
+          onIntent={(it) => { if (it === 'close_project') setCloseModalOpen(true); }}
+          onChanged={() => { void flow.reload(); }} />
+      ) : undefined}
       actions={
         <HeaderActions>
           {/* 내 즐겨찾기(별) — 목록 카드·Q talk 대화방과 같은 별(공용 StarToggle). 켜면 프로젝트 목록·고르는 칸에서 맨 위. */}
@@ -1498,6 +1508,13 @@ const QProjectDetailPage: React.FC = () => {
           <CloseDialog>
             <CloseHeader>{t('close.title', '프로젝트 완료 처리')}</CloseHeader>
             <CloseBody>
+              {/* 닫기 전에 남은 것 — 흐름 조회의 «보는 사람 기준» 건수(Fable 2). 0 이면 줄을 그리지 않는다. */}
+              {flow.data && ((flow.data.counts?.open || 0) > 0 || (flow.data.money?.unpaid || 0) > 0) && (
+                <CloseLeft data-testid="project-close-left">
+                  {(flow.data.counts?.open || 0) > 0 && <span>{t('close.leftTasks', { count: flow.data.counts!.open })}</span>}
+                  {(flow.data.money?.unpaid || 0) > 0 && <span>{t('close.leftUnpaid', { count: flow.data.money!.unpaid })}</span>}
+                </CloseLeft>
+              )}
               <p>{t('close.intro1', '이 프로젝트를 완료 상태로 전환합니다.')}</p>
               <ul>
                 <li>{t('close.intro2', '연결된 대화는 자동으로 보관됩니다 (내용은 유지).')}</li>
@@ -1575,3 +1592,4 @@ const QProjectDetailPage: React.FC = () => {
 };
 
 export default QProjectDetailPage;
+

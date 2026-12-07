@@ -22,10 +22,14 @@ import ChipPopover from '../../components/Common/ChipPopover';
 // 팝오버 선택 목록은 **공용 한 벌** — 우측 패널(ClientPanel)과 같은 것을 쓴다(따로 그리면 갈라진다)
 import { OptionList, OptionBtn, OptName, OptHint } from '../../components/Common/optionList';
 import ActionButton from '../../components/Common/ActionButton';
+import OverflowMenu from '../../components/Common/OverflowMenu';
+import { makeContract, invoiceLinkFor, projectLinkFor } from '../../components/QSale/clientMakeActions';
 import ConfirmDialog from '../../components/Common/ConfirmDialog';
 import DetailFallback from '../../components/Common/DetailFallback';
 import ClientTimeline from '../../components/Clients/ClientTimeline';
 import SummaryCard from '../../components/QSale/SummaryCard';
+import FlowStrip, { useFlow } from '../../components/WorkFlow/FlowStrip';
+import { getClientFlow } from '../../services/workFlow';
 // 업무·파일·프로젝트 연결 — 우측 패널과 같은 한 벌(따로 그리면 갈라진다)
 import ClientLinksSection from '../../components/QSale/ClientLinksSection';
 // 프로필 입력은 **우측 패널과 같은 폼**이다 — 여기 인라인으로 두면 패널이 쓸 수 없어 읽기 전용이 된다
@@ -69,6 +73,8 @@ export default function SaleDetailPage() {
   const { formatDateTime } = useTimeFormat();
   const businessId = user?.business_id ? Number(user.business_id) : null;
   const cid = Number(clientId);
+  // 고객 업무 흐름 «지금 여기 · 다음 할 일» — 본문 첫 블록(밴드 아님 · Fable 5). 서버가 판정한다(services/workFlowStatus).
+  const flow = useFlow(businessId && cid ? () => getClientFlow(businessId, cid) : null, [businessId, cid]);
 
   const [status, setStatus] = useState<LoadStatus>('loading');
   const [otherBiz, setOtherBiz] = useState<number | null>(null);
@@ -218,6 +224,22 @@ export default function SaleDetailPage() {
           <ActionButton tone="primary" size="sm" data-testid="sale-add-record" onClick={() => setRecordOpen(true)}>
             {t('action.addRecord') as string}
           </ActionButton>
+          {/* 만들기 셋 — 우측 패널 ⋯ 와 같은 항목·같은 함수(components/QSale/clientMakeActions · 2026-12-07 P0-d) */}
+          <OverflowMenu label={t('action.more') as string} data-testid="sale-detail-more" items={[
+            { key: 'invoice', label: t('action.createInvoice') as string, testId: 'sale-detail-invoice',
+              groupLabel: t('panel.menuGroup.make') as string, onClick: () => navigate(invoiceLinkFor(cid)) },
+            { key: 'project', label: t('action.createProject') as string, testId: 'sale-detail-project',
+              onClick: () => navigate(projectLinkFor(cid)) },
+            { key: 'contract', label: t('action.createContract') as string, testId: 'sale-detail-contract',
+              onClick: () => {
+                if (!businessId) return;
+                void makeContract({
+                  businessId, clientId: cid, flow: flow.data, navigate,
+                  who: client.display_name || client.company_name || `#${cid}`,
+                  title: t('action.contractTitle', { defaultValue: '계약서' }) as string,
+                }).catch(() => { /* 실패하면 아무 데도 안 간다 — 다시 누를 수 있다 */ });
+              } },
+          ]} />
         </ActionSlot>
       </PanelHeader>
 
@@ -286,6 +308,7 @@ export default function SaleDetailPage() {
 
       <Body>
         <LeftCol>
+          <FlowStrip data={flow.data} variant="block" businessId={businessId ?? undefined} onChanged={() => { void flow.reload(); }} />
           {/* 히스토리 요약 — 좌측 최상단(§5.3). 요약이 틀렸을 때 **원문으로 내려가는 길**을 같이 둔다 */}
           <SummaryCard
             key={`summary-${client.id}`}

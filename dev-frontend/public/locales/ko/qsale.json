@@ -17,7 +17,7 @@
     "negotiation": "협상",
     "negotiation_hint": "계약 조건을 다루는 중",
     "won": "성사",
-    "won_hint": "계약 서명이 끝났다",
+    "won_hint": "계약이 성사됐다 (서명이 끝나면 PlanQ 가 바꿀지 물어봐요)",
     "lost": "종결",
     "lost_hint": "진행하지 않기로 했다 (사유 기록)",
     "changed_auto": "자동 — {{reason}}",

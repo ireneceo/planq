@@ -36,7 +36,7 @@ import {
   type SaleClientDetail, type LostReason, type TimelineItem, type TimelineType,
   type SaleInboxItem, type InboxThreadSummary,
 } from '../../services/sale';
-import { createPost } from '../../services/posts';
+import { makeContract, invoiceLinkFor, projectLinkFor } from './clientMakeActions';
 import { apiFetch } from '../../contexts/AuthContext';
 // 등록(+초대)은 한 벌 — 상담 목록·확인 필요·이 패널이 같은 함수를 부른다
 import { registerInquiryAsClient } from '../../services/saleRegister';
@@ -52,6 +52,8 @@ import InquiryInfoBox from './InquiryInfoBox';
 import { SegmentedToggle, SegmentedBtn } from '../Common/segmentedToggle';
 import DetailFallback from '../Common/DetailFallback';
 import ClientStatusBanner from '../Clients/ClientStatusBanner';
+import FlowStrip, { useFlow } from '../WorkFlow/FlowStrip';
+import { getClientFlow } from '../../services/workFlow';
 import ClientRecordSections from '../Clients/ClientRecordSections';
 import ClientAuditHistory from '../Clients/ClientAuditHistory';
 import ClientAddDrawer from '../Clients/ClientAddDrawer';
@@ -136,6 +138,8 @@ const ClientPanel: React.FC<Props> = ({
   const inquiryKey = inquiry ? `${inquiry.ref.kind}:${inquiry.ref.id}` : '';
   useEffect(() => { setAutoId(null); }, [clientId, inquiryKey]);
   const cid = clientId ?? autoId;
+  // 고객 업무 흐름 — 고객 탭 첫 블록(좁은 패널 모양 · Fable 5·7)
+  const flow = useFlow(businessId && cid ? () => getClientFlow(businessId, cid) : null, [businessId, cid]);
   // 위쪽 탭 — 상담에서 열면 «상담 내용», 고객 목록에서 열면 «고객 정보» 가 먼저. 대상이 바뀌면 그 기본값으로.
   const [ptab, setPtab] = useState<'consult' | 'client'>(inquiry ? 'consult' : 'client');
   const hasInquiry = !!inquiry;
@@ -323,20 +327,18 @@ const ClientPanel: React.FC<Props> = ({
     finally { setBusy(false); }
   }, [businessId, cid, busy, onChanged, onClose, t]);
 
-  // 계약서 — Q docs 문서를 만들고 그 문서를 연다(받는 화면이 `?post=` 를 읽는다)
+  // 계약서 — 이 고객의 프로젝트 문서로 만든다(components/QSale/clientMakeActions — 상세 페이지와 한 벌)
   const createContract = useCallback(async (forId: number) => {
     if (busy) return;
     setBusy(true);
     try {
       const who = data?.display_name || data?.company_name || inquiry?.who || `#${forId}`;
-      const post = await createPost({
-        business_id: businessId,
-        title: `${t('action.contractTitle', { defaultValue: '계약서' }) as string} — ${who}`,
-        status: 'draft',
+      await makeContract({
+        businessId, clientId: forId, who, flow: forId === cid ? flow.data : null, navigate,
+        title: t('action.contractTitle', { defaultValue: '계약서' }) as string,
       });
-      navigate(`/docs?post=${post.id}`);
     } catch { setError(true); } finally { setBusy(false); }
-  }, [businessId, data, inquiry, busy, navigate, t]);
+  }, [businessId, data, inquiry, busy, navigate, t, cid, flow.data]);
 
   // 이름 — 고객이 있으면 고객 이름, 아니면 문의의 이름. **헤더에만 둔다**(본문 중복 제거).
   const name = (cid ? (data?.display_name || data?.company_name || '') : '') || (cid && !data ? previewName : '') || inquiry?.who || '';
@@ -356,11 +358,11 @@ const ClientPanel: React.FC<Props> = ({
       key: 'invoice', label: t('action.createInvoice') as string, testId: 'client-panel-invoice',
       groupLabel: t('panel.menuGroup.make') as string,
       // ★ 경로는 **/bills** 다(`/bill` 은 라우트가 없다 — 가드 `--category=routelink` 가 잡았다).
-      onClick: () => withClient((id) => navigate(`/bills?tab=invoices&new=1&client=${id}`)),
+      onClick: () => withClient((id) => navigate(invoiceLinkFor(id))),
     });
     if (canMake) out.push({
       key: 'project', label: t('action.createProject') as string, testId: 'client-panel-project',
-      onClick: () => withClient((id) => navigate(`/projects?new=1&client=${id}`)),
+      onClick: () => withClient((id) => navigate(projectLinkFor(id))),
     });
     if (canMake) out.push({
       key: 'contract', label: t('action.createContract') as string, testId: 'client-panel-contract',
@@ -537,6 +539,7 @@ const ClientPanel: React.FC<Props> = ({
                   ★ 대상이 바뀌면 key 로 인스턴스를 가른다(떠난 고객의 마지막 입력이 새 고객으로 저장되지 않게). */}
               {/* ★ 항목명 없이 바로 입력칸 (Irene: *"굳이 프로필 이라고 항목명 없어도 돼"*).
                   칸마다 라벨이 이미 있어 제목이 한 겹 더 붙으면 같은 말이 두 번이다. */}
+              <FlowStrip data={flow.data} variant="block" narrow businessId={businessId} onChanged={() => { void flow.reload(); }} />
               <ClientStatusBanner businessId={businessId} canManage={canManage}
                 client={{ ...data, invite_email: data.contact?.invite_email || null }}
                 onInvite={() => setInviteFormOpen(true)} onRestore={relation.toggleArchive}

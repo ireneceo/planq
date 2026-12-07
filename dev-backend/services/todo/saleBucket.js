@@ -262,6 +262,56 @@ async function collectSale(businessId, userId, userRole) {
     }
   }
 
+  // ⑦ 성사했는데 프로젝트가 없다 (2026-12-07 · docs/CUSTOMER_FLOW_CONNECT_DESIGN.md §3.3 + Fable 9) —
+  //   성사(won)는 영업 목록(IN_PROGRESS)에서 빠지므로 여태 다음 안내 없이 조용히 사라졌다.
+  //   같은 메뉴 권한·담당 술어(위 ownerWhere) · 기준 시각 sales_stage_changed_at 14일 안 ·
+  //   «프로젝트 필요 없는 성사» 의 출구: 성사 뒤 그 고객에게 청구서가 있으면 뺀다(14일 동안 못 지우는 숫자가 되지 않게).
+  //   «프로젝트 0» 은 가시성과 무관한 실제 존재(project_clients.client_id) — 이미 있는데 또 만들라고 하지 않는다(Fable 3).
+  {
+    const { ProjectClient, Invoice } = require('../../models');
+    const since14 = new Date(now - 14 * DAY);
+    const won = await Client.findAll({
+      where: {
+        business_id: businessId, sales_stage: 'won', sales_stage_changed_at: { [Op.gte]: since14 },
+        [Op.and]: [{ [Op.or]: [{ status: null }, { status: { [Op.ne]: 'archived' } }] }],
+        ...ownerWhere,
+      },
+      attributes: ['id', 'display_name', 'company_name', 'sales_stage_changed_at'],
+      limit: COLLECT_LIMIT,
+      order: [['sales_stage_changed_at', 'DESC']],
+    });
+    if (won.length) {
+      const ids = won.map((c) => c.id);
+      // «프로젝트 있음» = 흐름 조회(workFlowStatus.forClient)와 같은 술어 — 연결 행 + 이 워크스페이스에 살아 있는 프로젝트
+      const { Project } = require('../../models');
+      const pcRows = await ProjectClient.findAll({ where: { client_id: { [Op.in]: ids } }, attributes: ['client_id', 'project_id'], raw: true });
+      const alivePids = new Set(pcRows.length ? (await Project.findAll({
+        where: { id: { [Op.in]: [...new Set(pcRows.map((r) => r.project_id))] }, business_id: businessId }, attributes: ['id'], raw: true,
+      })).map((r) => Number(r.id)) : []);
+      const withProject = new Set(pcRows.filter((r) => alivePids.has(Number(r.project_id))).map((r) => Number(r.client_id)));
+      const invRows = await Invoice.findAll({
+        where: { business_id: businessId, client_id: { [Op.in]: ids }, status: { [Op.ne]: 'canceled' } }, attributes: ['client_id', 'created_at'], raw: true,
+      });
+      for (const c of won) {
+        if (withProject.has(Number(c.id))) continue;
+        const wonAt = new Date(c.sales_stage_changed_at).getTime();
+        if (invRows.some((r) => Number(r.client_id) === Number(c.id) && new Date(r.created_at).getTime() >= wonAt)) continue;
+        out.push({
+          id: `sale-${c.id}-make-project`,
+          type: 'sale',
+          priority: 'today',
+          verb: 'sale_make_project',
+          subject: c.display_name || c.company_name || `#${c.id}`,
+          context: c.company_name && c.display_name ? c.company_name : null,
+          dueAt: null,
+          createdAt: safeToIso(c.sales_stage_changed_at),
+          // 고객 상세 — 맨 위 흐름 줄의 [프로젝트 만들기] 가 고객을 붙여 연다
+          link: `/sale/${c.id}`,
+        });
+      }
+    }
+  }
+
   return out;
 }
 

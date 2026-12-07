@@ -34,7 +34,7 @@ interface Props {
   /** 만들기에 성공했으면 true 를 돌려준다 — 그때만 입력 초안을 지운다(실패를 삼키는 핸들러 뒤에서 지우면 실패가 곧 입력 삭제다) */
   onCreate: (data: ProjectFormData) => void | boolean | Promise<void | boolean>;
   /** Q sale 상담에서 "프로젝트 만들기" 로 진입 — 고객·회사를 미리 채운다(죽은 링크를 만들지 않는다) */
-  prefillClient?: { name: string; email: string; company?: string } | null;
+  prefillClient?: { client_id?: number; name: string; email: string; company?: string } | null;
 }
 
 export interface ProjectFormData {
@@ -100,7 +100,10 @@ const NewProjectModal: React.FC<Props> = ({ businessId, open, onClose, onCreate,
     if (!open || !prefillClient) return;
     const nm = prefillClient.name || prefillClient.email;
     if (!nm) return;
-    setClients((prev) => (prev.some((c) => c.name === nm) ? prev : [...prev, { name: nm, email: prefillClient.email || '' }]));
+    const cid = prefillClient.client_id;
+    setClients((prev) => (prev.some((c) => (cid ? c.client_id === cid : c.name === nm))
+      ? prev
+      : [...prev, { ...(cid ? { client_id: cid } : {}), name: nm, email: prefillClient.email || '' }]));
   }, [open, prefillClient]);
   const [submitting, setSubmitting] = useState(false);
   const [datePickerOpen, setDatePickerOpen] = useState(false);

@@ -450,7 +450,9 @@
     "exportHint": "Checked clients are removed from this project. If they aren't in other projects, they also disappear from the workspace. Deleting the client identity itself is done from the Clients page.",
     "cancel": "Cancel",
     "processing": "Processing…",
-    "confirm": "Mark as completed"
+    "confirm": "Mark as completed",
+    "leftTasks": "{{count}} tasks not done",
+    "leftUnpaid": "{{count}} unpaid invoices"
   },
   "members": {
     "empty": "No members yet",
@@ -1082,5 +1084,11 @@
     "noMatch": "No tasks match these filters",
     "clear": "Clear filters",
     "addGroupTopHint": "Add a workstream at the top of the list (active search and filters are cleared)"
+  },
+  "startEmpty": {
+    "title": "Plan the work for this project",
+    "desc": "Load a template for work you do often, then split it into tasks with owners.",
+    "template": "Load a template",
+    "ai": "Split into tasks with AI"
   }
 }

@@ -613,6 +613,8 @@ app.use('/api/sale', require('./routes/sale_summary'));
 app.use('/api/sale', require('./routes/sale_contacts'));
 // 공개 페이지·창구 문의 폼의 «신규 문의» (2026-11-20) — `/:businessId/inquiries*` 꼬리만 가진다(다른 sale 라우터와 겹치지 않음)
 app.use('/api/sale', require('./routes/sale_inquiries'));
+// 고객 업무 흐름 «지금 여기 · 다음 할 일» (2026-12-07 · docs/CUSTOMER_FLOW_CONNECT_DESIGN.md) — 읽기 전용, 자기 접두어
+app.use('/api/work-flow', require('./routes/work_flow'));
 app.use('/api/invites', require('./routes/invites'));
 app.use('/api/me/invites', require('./routes/me_invites'));   // 나에게 온 초대 — «시작하기»(/welcome), 이메일 인증 뒤에만
 app.use('/api/join', require('./routes/join'));   // 워크스페이스 참여 신청(신청자 쪽) — 로그인+이메일 인증, 이름 검색 없음
