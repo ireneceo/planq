@@ -276,6 +276,7 @@ async function sendLinkAgain(sr) {
     message: sr.note,
     signUrl: `${appUrl()}/sign/${sr.token}`,
     expiresAt: sr.expires_at,
+    businessId: sr.business_id, relatedEntityId: sr.id, initiatedBy: null,   // 서명자가 링크를 다시 요청 — 보낸 사람 없음(시스템)
   });
   await sr.update({ reminder_count: sr.reminder_count + 1, last_reminder_at: new Date() });
   createAuditLog({

@@ -633,14 +633,18 @@ function signatureRequestEmailHtml({ docTitle, senderName, workspaceName, signer
   return emailWrap({ title: `서명 요청 — ${docTitle}`, body, preheader: `서명 요청 — "${docTitle}"${expiresAt ? ` (기한 ${String(expiresAt).slice(0, 10)})` : ''}`, footerOptions: { workspaceName, workspaceContact } });
 }
 
-async function sendSignatureRequestEmail({ to, docTitle, senderName, workspaceName, signerName, message, signUrl, expiresAt, fromName, replyTo }) {
-  if (!to) return false;
+// 돌려주는 값: deliverEmail 결과 { status: 'sent'|'failed'|'skipped', error } (to 없으면 { status:'skipped', error:'no_recipient' }).
+//   2026-12-07 감사 E3 — 전엔 참/거짓만 돌려주고 호출부가 .catch(()=>null) 로 삼켜 «실패해도 sent» 였고,
+//   메일 기록(email_logs)에 어느 서명 요청·워크스페이스·누가 보냈는지가 비어 있었다 → businessId·relatedEntityId·initiatedBy 를 싣는다.
+async function sendSignatureRequestEmail({ to, docTitle, senderName, workspaceName, signerName, message, signUrl, expiresAt, fromName, replyTo, businessId, relatedEntityId, initiatedBy }) {
+  if (!to) return { status: 'skipped', error: 'no_recipient' };
   const subject = `서명 요청 — "${docTitle}"`;
-  return sendEmail({
+  return deliverEmail({
     to, subject,
     html: signatureRequestEmailHtml({ docTitle, senderName, workspaceName, signerName, message, signUrl, expiresAt, workspaceContact: contactOf(replyTo) }),
     fromName, replyTo,
     template: 'signature_request', relatedEntityType: 'signature',
+    businessId: businessId || null, relatedEntityId: relatedEntityId || null, initiatedBy: initiatedBy || null,
   });
 }
 
