@@ -2548,7 +2548,15 @@ router.get('/extracted-candidates', authenticateToken, async (req, res, next) =>
     // 대화 없이 프로젝트에만 달린 후보(Q note 등) — 그 프로젝트를 볼 수 있으면(access_scope.visibleProjectIds, null = 제한 없음)
     const seeProj = candScope.visibleProjectIds == null ? projIds : projIds.filter((id) => candScope.visibleProjectIds.includes(id));
     if (seeProj.length) ors.push({ project_id: seeProj, conversation_id: null, email_thread_id: null });
-    if (acctIds.length) ors.push({ business_id: businessId, email_thread_id: { [Op.ne]: null } });
+    // 메일 후보 — 계정·보관/스팸 조건을 **SQL 안에서** 건다. JS 로 거르면 limit 이 먼저 걸려,
+    //   내가 못 보는 개인 계정 후보가 최신 N건을 채울 때 내 목록이 통째로 비었다(Fable 2026-12-07 FAIL 실측: 61건 → 대표 0).
+    if (acctIds.length) {
+      const acctList = acctIds.map((n) => Number(n)).filter(Number.isFinite).join(',');
+      ors.push({
+        business_id: businessId,
+        email_thread_id: { [Op.in]: literal(`(SELECT et.id FROM email_threads et WHERE et.business_id = ${Number(businessId)} AND et.account_id IN (${acctList}) AND et.status NOT IN ('archived','spam'))`) },
+      });
+    }
     if (!ors.length) return successResponse(res, []);
     const candWhere = { status: 'pending', [Op.or]: ors };
     // ★ 30일 지난 후보는 cron(services/candidateCleanup.js)이 hidden_at 을 찍는다 — 대화방 패널(projects.js)만
@@ -2559,18 +2567,12 @@ router.get('/extracted-candidates', authenticateToken, async (req, res, next) =>
       include: [
         { model: User, as: 'guessedAssignee', attributes: ['id', 'name', 'name_localized'], required: false },
         // 메일 후보의 맥락 — 어느 메일에서 나왔는지 보여주려면 제목이 필요하다.
-        { model: EmailThread, attributes: ['id', 'subject', 'status', 'account_id'], required: false },
+        { model: EmailThread, attributes: ['id', 'subject', 'status'], required: false },
       ],
       order: [['extracted_at', 'DESC']],
-      limit: 60,   // 아래에서 접근 불가 메일 후보를 걸러낸 뒤 20개로 자른다
+      limit: 20,   // 볼 수 있는 것만 SQL 로 고른 뒤 자른다(보관·스팸 스레드 후보도 위 SQL 에서 뺐다)
     });
-    const acctSet = new Set(acctIds);
     const candsJson = cands
-      // 메일 후보는 내가 볼 수 있는 계정의 스레드만 (스레드가 없어진 후보도 뺀다)
-      .filter(c => !c.email_thread_id || (c.EmailThread && acctSet.has(c.EmailThread.account_id)))
-      // 보관·스팸 스레드의 후보는 올리지 않는다 (손 뗀 대화다)
-      .filter(c => !c.EmailThread || !['archived', 'spam'].includes(String(c.EmailThread.status)))
-      .slice(0, 20)
       .map(c => ({
         ...c.toJSON(),
         project_name: projMap.get(c.project_id),
