@@ -1368,6 +1368,22 @@
       "registered": "Registered",
       "merged": "Merged",
       "rejected": "Removed"
+    },
+    "mergeBox": {
+      "selectOne": "Select to merge",
+      "selected": "{{count}} selected",
+      "needTwo": "Select 2 or more to merge into one task",
+      "clear": "Clear",
+      "open": "Merge into one task",
+      "title": "Merge {{count}} candidates into one task",
+      "defaultTitle": "{{first}} + {{count}} more",
+      "titleLabel": "Task title",
+      "descLabel": "Items (added to the task description)",
+      "cancel": "Cancel",
+      "submit": "Create task",
+      "submitting": "Creating…",
+      "suggest": "AI: these {{count}} look like one piece of work",
+      "suggestAction": "Merge"
     }
   },
   "public": {

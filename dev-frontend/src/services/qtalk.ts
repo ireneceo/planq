@@ -375,6 +375,8 @@ export interface ApiTaskCandidate {
   status: 'pending' | 'registered' | 'merged' | 'rejected';
   extracted_at: string;
   guessedAssignee?: { id: number; name: string };
+  bundle_key?: string | null;     // AI 덩어리 제안 (docs/TASK_CANDIDATE_MERGE_DESIGN.md B)
+  bundle_title?: string | null;
 }
 
 export async function listProjectConversations(projectId: number): Promise<ApiConversation[]> {
@@ -814,6 +816,29 @@ export async function registerCandidate(candidateId: number, overrides?: Registe
     body: overrides ? JSON.stringify(overrides) : undefined,
   });
   return handle<RegisterResult>(res);
+}
+
+// 후보 여러 개 → 새 업무 하나 (docs/TASK_CANDIDATE_MERGE_DESIGN.md) — 같은 출처끼리만, 2~20개
+export interface MergeRegisterInput {
+  candidate_ids: number[];
+  title: string;
+  description?: string;
+  assignee_id?: number | null;
+  start_date?: string | null;
+  due_date?: string | null;
+}
+export interface MergeRegisterResult {
+  task: ApiTask;
+  business_id: number;
+  candidates: { id: number; status: 'registered' | 'merged'; registered_task_id: number }[];
+}
+export async function mergeRegisterCandidates(input: MergeRegisterInput): Promise<MergeRegisterResult> {
+  const res = await apiFetch('/api/task-candidates/merge-register', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(input),
+  });
+  return handle<MergeRegisterResult>(res);
 }
 
 export async function mergeCandidate(candidateId: number, targetTaskId: number): Promise<MergeResult> {

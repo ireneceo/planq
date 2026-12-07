@@ -35,6 +35,10 @@ TaskCandidate.init({
   // 90일 이전 + status='rejected' 또는 hidden_at>60일 → cron 이 hard delete.
   // "이전 후보 보기" 토글로 hidden_at 무관 회복 가능.
   hidden_at: { type: DataTypes.DATE, allowNull: true },
+  // 2026-12-07 덩어리 제안 (docs/TASK_CANDIDATE_MERGE_DESIGN.md B) — 같은 추출 묶음 안에서 «한 가지 일로 보이는» 후보끼리 같은 값.
+  //   AI 는 제안만, 합치기는 사람이 확정(POST /api/task-candidates/merge-register). 운영 칸: scripts/migrate-candidate-bundle.js
+  bundle_key: { type: DataTypes.STRING(64), allowNull: true },
+  bundle_title: { type: DataTypes.STRING(300), allowNull: true },
 }, {
   sequelize,
   tableName: 'task_candidates',

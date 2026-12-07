@@ -867,6 +867,8 @@ sync_database() {
   #   marketing_videos 표 · social_posts.marketing_video_id + article_id NULL 허용 + UNIQUE · help_articles.marketing_video_id·feature_keys ·
   #   help_categories «videos» 1행(없으면 설명 영상 발행이 videos_category_missing). NULL 허용은 sync 가 못 한다 — 코드 reload 보다 먼저(Fable 완료 검증 차단 1).
   prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-marketing-videos.js 2>&1 | tail -8"
+  # 2026-12-07 업무 후보 덩어리 제안 — task_candidates.bundle_key·bundle_title(멱등). 모델이 SELECT 하므로 reload 전.
+  prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-candidate-bundle.js 2>&1 | tail -3"
   # 2026-12-06 SNS 발송 단계 2 — social_posts.sending_at·heartbeat_at · platform_settings.social_ready·social_daily_quota ·
   #   ephemeral_tokens.kind ENUM + social_oauth_state·social_media(ENUM 확장은 sync 가 못 한다). 모델이 SELECT 하므로 reload 전.
   prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-social-stage2.js 2>&1 | tail -8"

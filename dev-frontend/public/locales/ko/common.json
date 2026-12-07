@@ -1368,6 +1368,22 @@
       "registered": "등록됨",
       "merged": "병합됨",
       "rejected": "삭제됨"
+    },
+    "mergeBox": {
+      "selectOne": "합칠 후보로 고르기",
+      "selected": "{{count}}개 선택",
+      "needTwo": "2개 이상 고르면 하나로 합칠 수 있어요",
+      "clear": "선택 해제",
+      "open": "합쳐서 업무 만들기",
+      "title": "후보 {{count}}개를 업무 하나로",
+      "defaultTitle": "{{first}} 외 {{count}}건",
+      "titleLabel": "업무 제목",
+      "descLabel": "할 일 목록 (업무 설명에 들어갑니다)",
+      "cancel": "취소",
+      "submit": "업무 만들기",
+      "submitting": "만드는 중…",
+      "suggest": "AI: 이 {{count}}개는 한 가지 일로 보여요",
+      "suggestAction": "합치기"
     }
   },
   "public": {

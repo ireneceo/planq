@@ -10,7 +10,8 @@ import { useTranslation } from 'react-i18next';
 import { apiFetch } from '../../contexts/AuthContext';
 import PlanQSelect from '../../components/Common/PlanQSelect';
 import AutoSaveField from '../../components/Common/AutoSaveField';
-import TaskCandidateCard, { type RegisterOverrides } from '../../components/Common/TaskCandidateCard';
+import TaskCandidateCard, { type RegisterOverrides, type CandidateData } from '../../components/Common/TaskCandidateCard';
+import CandidateMergeBar from '../../components/Common/CandidateMergeBar';
 import AiAssistButton from '../../components/Common/AiAssistButton';
 import NoteThread from '../../components/Common/NoteThread';
 import WorkbenchSection, { WorkbenchEmptyRow, WorkbenchSectionLink } from '../../components/Workbench/WorkbenchSection';
@@ -40,6 +41,8 @@ interface Candidate {
   guessed_assignee_user_id?: number | null;
   guessedAssignee?: { id: number; name: string } | null;
   guessed_due_date?: string | null;
+  bundle_key?: string | null;     // AI 덩어리 제안 (docs/TASK_CANDIDATE_MERGE_DESIGN.md B)
+  bundle_title?: string | null;
 }
 interface Props {
   businessId: number;
@@ -104,6 +107,8 @@ const MailContextPanel: React.FC<Props> = ({ businessId, thread, members, myUser
   const [extractBusy, setExtractBusy] = useState(false);
   const [extractMsg, setExtractMsg] = useState<string | null>(null);
   const [rowBusy, setRowBusy] = useState<number | null>(null);
+  // 합칠 후보 선택 (CandidateMergeBar) — 메일 스레드가 바뀌면 비운다(아래 후보 로드 효과)
+  const [mergeSel, setMergeSel] = useState<number[]>([]);
   // ★ 2026-10-20 (Irene: *"다시 받은 메일이랑 연결된 우리가 보낸 메일이나 과거 메일을 알 수가 없네."*)
   //   같은 사람과 오간 메일이라도 제목이 바뀌거나 새로 보낸 메일이면 다른 대화(스레드)다. 그 목록은
   //   주소 메뉴 «이 주소의 메일 보기» 안에만 있어서 메일을 열어도 보이지 않았다 → 여기서 최근 것 몇 개를 보여 준다.
@@ -168,6 +173,16 @@ const MailContextPanel: React.FC<Props> = ({ businessId, thread, members, myUser
     () => members.filter((m) => !(m as { is_ai?: boolean; role?: string }).is_ai && (m as { role?: string }).role !== 'ai'),
     [members],
   );
+  // 카드·합치기 바가 같은 모양을 쓴다(담당 추정 이름은 멤버 목록에서)
+  const cardCandidates = useMemo<CandidateData[]>(() => candidates.map((c) => ({
+    id: c.id,
+    title: c.title,
+    description: c.description,
+    guessed_assignee: c.guessedAssignee ? { user_id: c.guessedAssignee.id, name: c.guessedAssignee.name } : (c.guessed_assignee_user_id ? { user_id: c.guessed_assignee_user_id, name: members.find(m => m.user_id === c.guessed_assignee_user_id)?.name || '' } : null),
+    guessed_due_date: c.guessed_due_date,
+    bundle_key: c.bundle_key ?? null,
+    bundle_title: c.bundle_title ?? null,
+  })), [candidates, members]);
   const lastClientRef = useRef<number | null>(null);
 
   const clientId = thread.client?.id ?? null;
@@ -249,7 +264,7 @@ const MailContextPanel: React.FC<Props> = ({ businessId, thread, members, myUser
   // 기존 pending 업무 후보 로드 (스레드 전환 시)
   useEffect(() => {
     let alive = true;
-    setCandidates([]); setExtractMsg(null); setCandOpen(null);
+    setCandidates([]); setExtractMsg(null); setCandOpen(null); setMergeSel([]);
     (async () => {
       try {
         const r = await apiFetch(`/api/businesses/${businessId}/email-threads/${thread.id}/task-candidates`);
@@ -530,20 +545,26 @@ const MailContextPanel: React.FC<Props> = ({ businessId, thread, members, myUser
             : t('context.tasksGated', { defaultValue: '자동·마케팅 메일에서는 업무를 추출하지 않아요.' }) as string}</WorkbenchEmptyRow>
         ) : (
           <CandList>
-            {candidates.map((c) => (
+            <CandidateMergeBar
+              candidates={cardCandidates}
+              selectedIds={mergeSel}
+              onChangeSelected={setMergeSel}
+              members={taskMembers}
+              onMerged={(ids) => {
+                setCandidates((prev) => prev.filter((p) => !ids.includes(p.id)));
+                setTasksKey((k) => k + 1);   // 만든 업무가 바로 아래 리스트에 나타나야 한다
+              }}
+            />
+            {cardCandidates.map((c) => (
               <TaskCandidateCard
                 key={c.id}
-                candidate={{
-                  id: c.id,
-                  title: c.title,
-                  description: c.description,
-                  guessed_assignee: c.guessedAssignee ? { user_id: c.guessedAssignee.id, name: c.guessedAssignee.name } : (c.guessed_assignee_user_id ? { user_id: c.guessed_assignee_user_id, name: members.find(m => m.user_id === c.guessed_assignee_user_id)?.name || '' } : null),
-                  guessed_due_date: c.guessed_due_date,
-                }}
+                candidate={c}
                 members={taskMembers}
                 busy={rowBusy === c.id}
                 onRegister={register}
                 onReject={reject}
+                selected={mergeSel.includes(c.id)}
+                onToggleSelect={(id) => setMergeSel((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]))}
               />
             ))}
           </CandList>

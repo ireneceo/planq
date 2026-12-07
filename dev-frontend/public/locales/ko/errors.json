@@ -72,5 +72,12 @@
   "onboarding_slot_duplicate": "같은 희망 시간이 두 번 들어갔어요.",
   "ai_patch_invalid": "AI 답을 읽지 못했어요. 목록은 그대로예요 — 요청을 조금 바꿔 다시 시도해 주세요.",
   "end_before_start": "끝날짜가 시작일보다 앞이에요.",
-  "ai_unavailable": "지금은 AI 를 쓸 수 없어요. 잠시 후 다시 시도해 주세요."
+  "ai_unavailable": "지금은 AI 를 쓸 수 없어요. 잠시 후 다시 시도해 주세요.",
+  "mixed_sources": "같은 대화(또는 같은 메일·같은 노트)에서 나온 후보끼리만 합칠 수 있어요.",
+  "candidate_already_resolved": "이미 등록·삭제된 후보가 있어요. 목록을 새로 고쳐 다시 골라 주세요.",
+  "candidate_count_invalid": "후보를 2개 이상(20개까지) 골라 주세요.",
+  "title_required": "업무 제목을 적어 주세요.",
+  "candidate_not_found": "후보를 찾을 수 없어요. 이미 처리됐을 수 있어요.",
+  "invalid_date": "날짜 형식이 올바르지 않아요.",
+  "invalid_assignee": "담당자를 다시 골라 주세요."
 }

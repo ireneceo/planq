@@ -14,7 +14,8 @@ import { useIsNarrow } from '../../hooks/useMediaQuery';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
 import { useBackToClose } from '../../hooks/useBackToClose';
 import TaskCandidateCard from '../../components/Common/TaskCandidateCard';
-import type { RegisterCandidateOverrides } from '../../services/qtalk';
+import CandidateMergeBar from '../../components/Common/CandidateMergeBar';
+import type { RegisterCandidateOverrides, MergeRegisterResult } from '../../services/qtalk';
 import NoteThread from '../../components/Common/NoteThread';
 import WorkbenchSection, { WorkbenchEmptyRow, WorkbenchSectionLink } from '../../components/Workbench/WorkbenchSection';
 import CuePanelSection from '../../components/Common/CuePanelSection';
@@ -42,6 +43,8 @@ interface Props {
   onResizeStart?: (e: React.MouseEvent) => void;
   onRegisterCandidate: (id: number, overrides?: RegisterCandidateOverrides) => void;
   onMergeCandidate: (id: number) => void;
+  // 후보 여러 개 → 업무 하나로 합친 뒤 (CandidateMergeBar) — 주면 카드에 체크박스가 생긴다
+  onMergedCandidates?: (candidateIds: number[], result: MergeRegisterResult) => void;
   onRejectCandidate: (id: number) => void;
   onAddIssue: (body: string) => void;
   onUpdateIssue: (id: number, body: string) => void;
@@ -65,7 +68,7 @@ const RightPanel: React.FC<Props> = ({
   project, activeConversationId, conversations, tasks, notes, issues, candidates, collapsed, onToggleCollapsed,
   width, onResizeStart,
   showHiddenCandidates = false, onToggleHiddenCandidates,
-  onRegisterCandidate, onMergeCandidate, onRejectCandidate,
+  onRegisterCandidate, onMergeCandidate, onRejectCandidate, onMergedCandidates,
   onAddIssue, onUpdateIssue, onDeleteIssue, onAddNote,
   businessId = null, members = [], activeConv = null, extracting = false,
   onOpenExtract, onToggleAutoExtract, onOpenTask,
@@ -83,6 +86,9 @@ const RightPanel: React.FC<Props> = ({
   );
   // 업무 리스트 갱신 신호 — 한 줄 등록·후보 승격 후 즉시 반영
   const [tasksKey, setTasksKey] = useState(0);
+  // 합칠 후보 선택 — 대화방이 바뀌면 비운다(다른 대화 후보와 섞이면 서버가 mixed_sources 로 거절)
+  const [mergeSel, setMergeSel] = useState<number[]>([]);
+  useEffect(() => { setMergeSel([]); }, [activeConversationId]);
   const isClient = user?.business_role === 'client';
   // ★ early return 위에서 부른다. 아래에 두면 렌더마다 훅 개수가 달라져 React #310 이 난다
   //   (이 저장소가 겪은 계열 — tsc·가드는 못 잡는다).
@@ -312,17 +318,32 @@ const RightPanel: React.FC<Props> = ({
             )}
             {candidates.length === 0 ? (
               <WorkbenchEmptyRow>{t('right.candidates.empty', 'AI 가 대화에서 할 일을 찾으면 여기에 나타납니다.') as string}</WorkbenchEmptyRow>
-            ) : candidates.map((c) => (
-              <TaskCandidateCard
-                key={c.id}
-                candidate={c}
-                members={taskMembers}
-                myUserId={myUserId}
-                onRegister={(id, o) => { onRegisterCandidate(id, o); setTasksKey((k) => k + 1); }}
-                onMerge={onMergeCandidate}
-                onReject={onRejectCandidate}
-              />
-            ))}
+            ) : (
+              <>
+                {onMergedCandidates && (
+                  <CandidateMergeBar
+                    candidates={candidates}
+                    selectedIds={mergeSel}
+                    onChangeSelected={setMergeSel}
+                    members={taskMembers}
+                    onMerged={(ids, r) => { onMergedCandidates(ids, r); setTasksKey((k) => k + 1); }}
+                  />
+                )}
+                {candidates.map((c) => (
+                  <TaskCandidateCard
+                    key={c.id}
+                    candidate={c}
+                    members={taskMembers}
+                    myUserId={myUserId}
+                    onRegister={(id, o) => { onRegisterCandidate(id, o); setTasksKey((k) => k + 1); }}
+                    onMerge={onMergeCandidate}
+                    onReject={onRejectCandidate}
+                    selected={mergeSel.includes(c.id)}
+                    onToggleSelect={onMergedCandidates ? (id) => setMergeSel((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id])) : undefined}
+                  />
+                ))}
+              </>
+            )}
           </WorkbenchSection>
         )}
 

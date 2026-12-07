@@ -280,6 +280,8 @@ function apiCandidateToMock(c: qtalkApi.ApiTaskCandidate): MockTaskCandidate {
     guessed_due_date: c.guessed_due_date || undefined,
     similar_task_id: c.similar_task_id || undefined,
     status: c.status,
+    bundle_key: c.bundle_key ?? null,
+    bundle_title: c.bundle_title ?? null,
   };
 }
 
@@ -1350,6 +1352,11 @@ const QTalkPage: React.FC<QTalkPageProps> = ({ embedded = false, initialConvId =
   }, [activeProjectId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── 독립 대화 선택 시 conv 스코프 데이터 fetch (notes/issues/candidates/tasks) ──
+  // ★ 2026-12-07 — 주소(?conv=)로 바로 열거나 새로고침하면 activeConversationId 가 대화 목록보다 먼저 정해진다.
+  //   deps 가 activeConversationId 뿐이라 그 순간 목록에 없어 return 하고 **다시 안 불렀다** → 독립 대화 작업대의
+  //   후보·메모·이슈가 0 으로 남았다(업무 후보 합치기 실브라우저 검사가 잡음). «이 대화가 독립 대화로 확인됨» 을 deps 에 둔다
+  //   — 목록 전체를 deps 에 넣으면 새 메시지마다 다시 불린다.
+  const activeStandaloneKnown = !!activeConversationId && conversations.some((c) => c.id === activeConversationId && !c.project_id);
   useEffect(() => {
     if (!activeConversationId) return;
     // 활성 대화가 프로젝트 연결이면 프로젝트 useEffect 가 이미 처리함
@@ -1386,7 +1393,7 @@ const QTalkPage: React.FC<QTalkPageProps> = ({ embedded = false, initialConvId =
     })();
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeConversationId]);
+  }, [activeConversationId, activeStandaloneKnown]);
 
   // ── #298 "이전 후보 보기" 가 아무 일도 안 하던 것 ──
   //   위 두 effect 는 showHiddenCandidates 를 **읽으면서 deps 에는 넣지 않았다**(게다가
@@ -1884,6 +1891,12 @@ const QTalkPage: React.FC<QTalkPageProps> = ({ embedded = false, initialConvId =
     }
   };
 
+  // 후보 여러 개 → 업무 하나로 합친 뒤 (CandidateMergeBar)
+  const handleMergedCandidates = (ids: number[], result: qtalkApi.MergeRegisterResult) => {
+    setCandidates((prev) => prev.filter((c) => !ids.includes(c.id)));
+    if (result.task) setTasks((prev) => [apiTaskToMock(result.task), ...prev]);
+  };
+
   // 청크 3: 후보 거절
   const handleRejectCandidate = async (id: number) => {
     try {
@@ -2116,6 +2129,7 @@ const QTalkPage: React.FC<QTalkPageProps> = ({ embedded = false, initialConvId =
         onResizeStart={startRightResize}
         onRegisterCandidate={handleRegisterCandidate}
         onMergeCandidate={handleMergeCandidate}
+        onMergedCandidates={handleMergedCandidates}
         onRejectCandidate={handleRejectCandidate}
         onAddIssue={handleAddIssue}
         onUpdateIssue={handleUpdateIssue}

@@ -235,6 +235,8 @@ export interface MockTaskCandidate {
   guessed_due_date?: string;
   similar_task_id?: number;
   status: 'pending' | 'registered' | 'merged' | 'rejected';
+  bundle_key?: string | null;     // AI 덩어리 제안 (docs/TASK_CANDIDATE_MERGE_DESIGN.md B)
+  bundle_title?: string | null;
 }
 
 export interface MockTask {

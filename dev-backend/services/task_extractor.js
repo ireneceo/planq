@@ -108,6 +108,27 @@ description 에 원문에서 언급된 핵심 컨텍스트를 verbatim 포함:
 - 파일명/문서명이 언급됐으면 그대로
 - 핵심 요구사항 한 줄 요약
 
+═══ BUNDLE HINT (suggestion only — still extract every item separately) ═══
+
+Extract each item as its own task exactly as above. THEN mark items that are really ONE piece of work:
+give them the same "bundle_key" (any short string, e.g. "b1") and the same "bundle_title"
+(the whole piece of work, e.g. "메인 시안 1차 수정 반영"). Items not in a bundle: bundle_key = null.
+For EVERY task also fill:
+- "change_kind": "revision" when it changes/fixes something that already exists or was already delivered (a draft, page, file, document); "new" when it asks to create something new
+- "deliverable": the WHOLE deliverable this item belongs to — the draft/page/file/document being reviewed — NOT the part being changed.
+  e.g. in "상세페이지 시안 수정 요청 … 가격 표 글씨 키워 주세요 … 하단 배너 빼 주세요" every item's deliverable is "상세페이지 시안" (not "가격 표", not "하단 배너").
+  Short noun phrase, and the IDENTICAL wording for every item about the same deliverable.
+Bundle ONLY when ALL are true:
+- every item asks to CHANGE/FIX an already existing or in-progress deliverable (수정·변경·바꿔·키워·줄여·교체·빼·추가해 주세요 on the same thing), NOT a new creation
+- the SAME deliverable/object (same design draft, screen, document, file)
+- the SAME requester
+- the SAME batch: one message, or that requester's consecutive messages within 30 minutes with no other person's work request in between; for email, the same single mail; for notes, the same speaker's consecutive remarks
+- assignee and due date do not conflict (same or unknown)
+- 2 to 10 items
+NEVER bundle: new deliverables together (로고 제작 + 명함 제작) · different deliverables · different requesters ·
+items with explicitly different assignees or dates · a mix of revisions and new work · different rounds (1차 vs 2차).
+When unsure, do NOT bundle (bundle_key = null). Bundling never reduces the number of tasks you return.
+
 ═══ CONVERSATION PARTICIPANTS ═══
 ${conversationParticipantNames}
 
@@ -117,7 +138,7 @@ ${memberNames}
 ═══ OUTPUT FORMAT (return JSON object) ═══
 
 Return a JSON object with this exact shape:
-{"tasks": [{"title": "...", "description": "...", "guessed_role": "...|null", "guessed_assignee_name": "...|null", "guessed_due_date": "YYYY-MM-DD|null", "source_message_ids": [msg_id, ...]}]}
+{"tasks": [{"title": "...", "description": "...", "guessed_role": "...|null", "guessed_assignee_name": "...|null", "guessed_due_date": "YYYY-MM-DD|null", "source_message_ids": [msg_id, ...], "change_kind": "revision|new", "deliverable": "...", "bundle_key": "...|null", "bundle_title": "...|null"}]}
 
 If no actionable tasks (only questions, reports, or chitchat), return JSON: {"tasks": []}
 Write title and description in ${lang}. Be conservative — empty result is better than wrong extraction.
@@ -285,6 +306,57 @@ async function findSimilarTasks(candidates, projectId) {
 }
 
 // ─── 메인: 업무 후보 추출 ───
+// ─── 덩어리 제안 마무리 (docs/TASK_CANDIDATE_MERGE_DESIGN.md B) ───
+//   모델이 준 bundle_key 를 **이번 추출 한 번** 안으로 가두고(다른 추출의 «b1» 과 섞이지 않게),
+//   걸러진 뒤 2개 미만·10개 초과인 묶음, 담당자·마감이 서로 다른 묶음은 버린다(규칙 ⑤⑥ — 모델이 어겨도 걸리는 둘째 그물).
+//   저장 칸: bundle_key(64)·bundle_title(300). 제안일 뿐 — 합치기는 사람이 확정한다.
+const BUNDLE_MIN = 2;
+const BUNDLE_MAX = 10;
+const BUNDLE_GAP_MS = 30 * 60 * 1000;
+const normDeliverable = (v) => String(v || '').normalize('NFC').toLowerCase().replace(/[\s\p{P}\p{S}_]+/gu, '');   // \W 는 한글까지 지운다
+// opts.timeOf(sourceId) → ms — 채팅처럼 메시지 시각을 아는 경로만 «같은 묶음(연속 30분)» 을 코드로도 본다
+function finalizeBundles(list, opts = {}) {
+  const run = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+  const groups = new Map();
+  list.forEach((c, i) => {
+    const k = c && typeof c.bundle_key === 'string' ? c.bundle_key.trim() : '';
+    if (!k || k.toLowerCase() === 'null') return;
+    groups.set(k, [...(groups.get(k) || []), i]);
+  });
+  const out = list.map((c) => ({ ...c, _bundle_key: null, _bundle_title: null }));
+  let n = 0;
+  for (const [k, idxs] of groups) {
+    if (idxs.length < BUNDLE_MIN || idxs.length > BUNDLE_MAX) continue;
+    const items = idxs.map((i) => list[i]);
+    const assignees = new Set(items.map((c) => c.guessed_assignee_user_id || null).filter(Boolean));
+    const dues = new Set(items.map((c) => (typeof c.guessed_due_date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(c.guessed_due_date.trim()) ? c.guessed_due_date.trim() : null)).filter(Boolean));
+    if (assignees.size > 1 || dues.size > 1) continue;
+    // ① 수정 요청끼리만 — 새로 만드는 일이 하나라도 섞이면 묶지 않는다
+    if (items.some((c) => String(c.change_kind || '').toLowerCase() !== 'revision')) continue;
+    // ② 같은 결과물 — 고치는 대상 이름이 모두 같아야(공백·기호 무시). 비었으면 판단 못 함 → 묶지 않음
+    //   이름이 서로 포함되면 같은 것으로 본다(«제안서 PPT» ⊃ «제안서» · «패키지 라벨 시안» ⊃ «라벨»). 하나라도 엇갈리면 묶지 않는다.
+    const objs = [...new Set(items.map((c) => normDeliverable(c.deliverable)))];
+    if (objs.some((o) => !o)) continue;
+    if (!objs.every((a) => objs.every((b) => a.includes(b) || b.includes(a)))) continue;
+    // ④ 같은 묶음 — 메일은 같은 메일 1통(모든 항목이 공통 출처 메일 하나를 가짐)
+    if (opts.sourceField) {
+      const sets = items.map((c) => new Set((c[opts.sourceField] || []).map(Number)));
+      const common = [...sets[0]].filter((id) => sets.every((st) => st.has(id)));
+      if (!common.length) continue;
+    }
+    // ④ 같은 묶음 — 시각을 알면 연속 메시지 사이가 30분 이내
+    if (typeof opts.timeOf === 'function') {
+      const times = items.flatMap((c) => (c.source_message_ids || []).map((id) => opts.timeOf(Number(id)))).filter(Number.isFinite).sort((a, b) => a - b);
+      if (times.some((tm, i) => i > 0 && tm - times[i - 1] > BUNDLE_GAP_MS)) continue;
+    }
+    n += 1;
+    const title = (items.find((c) => typeof c.bundle_title === 'string' && c.bundle_title.trim())?.bundle_title || '').trim();
+    const key = `${run}:${n}:${k}`.slice(0, 64);
+    idxs.forEach((i) => { out[i]._bundle_key = key; out[i]._bundle_title = title ? sanitizeTitle(title).slice(0, 300) : null; });
+  }
+  return out;
+}
+
 async function extractTaskCandidates({ conversationId, userId, businessId }) {
   const conversation = await Conversation.findByPk(conversationId);
   if (!conversation) throw new Error('conversation_not_found');
@@ -348,7 +420,9 @@ async function extractTaskCandidates({ conversationId, userId, businessId }) {
     // 메시지 텍스트 구성 (표시명 사용)
     const messagesText = msgs.map((m) => {
       const name = nameOf(m.sender_id, m.sender?.name || `user_${m.sender_id}`);
-      return `[msg_id:${m.id}] ${name}: ${m.content}`;
+      // 시각(HH:MM) — 덩어리 제안의 «같은 묶음(30분 이내 연속)» 판정 재료
+      const at = m.created_at ? new Date(m.created_at).toISOString().slice(11, 16) : '';
+      return `[msg_id:${m.id}${at ? ' ' + at : ''}] ${name}: ${m.content}`;
     }).join('\n');
 
     // 담당자 후보 목록 (표시명 + role) — LLM role/이름 매칭용 (standalone 도 참여자로 채워짐)
@@ -478,7 +552,8 @@ async function extractTaskCandidates({ conversationId, userId, businessId }) {
     const t = await sequelize.transaction();
     try {
       const created = [];
-      for (const c of withSimilar) {
+      const msgTime = new Map(msgs.map((m) => [m.id, m.created_at ? new Date(m.created_at).getTime() : NaN]));
+      for (const c of finalizeBundles(withSimilar, { timeOf: (id) => msgTime.get(id) })) {
         // 사이클 N+14 hotfix — guessed_due_date sanitize.
         // LLM 이 빈 문자열 / 'null' / 'Invalid date' / 'YYYY-MM-DD' 외 형식 반환 시 DATE INSERT fail.
         // 유효한 YYYY-MM-DD 형식만 통과시키고 나머지는 null.
@@ -504,6 +579,8 @@ async function extractTaskCandidates({ conversationId, userId, businessId }) {
           guessed_due_date: safeDate,
           similar_task_id: c.similar_task_id || null,
           recurrence_hint: c.recurrence_hint || null,
+          bundle_key: c._bundle_key || null,
+          bundle_title: c._bundle_title || null,
           status: 'pending',
         }, { transaction: t });
         created.push(candidate);
@@ -633,7 +710,7 @@ NOT tasks: notices that something is already done (발행 완료·결제 완료�
   const tx = await sequelize.transaction();
   try {
     const created = [];
-    for (const c of withSimilar) {
+    for (const c of finalizeBundles(withSimilar, { sourceField: 'source_email_message_ids' })) {
       const rawDate = c.guessed_due_date; let safeDate = null;
       if (rawDate && typeof rawDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(rawDate.trim())) {
         const d = new Date(rawDate.trim() + 'T00:00:00'); if (!isNaN(d.getTime())) safeDate = rawDate.trim();
@@ -657,6 +734,8 @@ NOT tasks: notices that something is already done (발행 완료·결제 완료�
         guessed_due_date: safeDate,
         similar_task_id: c.similar_task_id || null,
         recurrence_hint: c.recurrence_hint || null,
+        bundle_key: c._bundle_key || null,
+        bundle_title: c._bundle_title || null,
         status: 'pending',
       }, { transaction: tx });
       created.push(cand);
@@ -723,7 +802,7 @@ async function extractNoteTaskCandidates({ text, title, qnoteSessionId, userId, 
   const tx = await sequelize.transaction();
   try {
     const created = [];
-    for (const c of extracted) {
+    for (const c of finalizeBundles(extracted)) {
       const rawDate = c.guessed_due_date; let safeDate = null;
       if (rawDate && typeof rawDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(rawDate.trim())) {
         const d = new Date(rawDate.trim() + 'T00:00:00'); if (!isNaN(d.getTime())) safeDate = rawDate.trim();
@@ -743,6 +822,8 @@ async function extractNoteTaskCandidates({ text, title, qnoteSessionId, userId, 
         guessed_due_date: safeDate,
         similar_task_id: null,
         recurrence_hint: c.recurrence_hint || null,
+        bundle_key: c._bundle_key || null,
+        bundle_title: c._bundle_title || null,
         status: 'pending',
       }, { transaction: tx });
       created.push(cand);
@@ -760,6 +841,71 @@ async function extractNoteTaskCandidates({ text, title, qnoteSessionId, userId, 
 // ─── 후보 → 정식 업무 등록 ───
 // overrides: 우측 패널에서 사용자가 인라인 편집한 값 (title/assignee_id/due_date) 우선 적용.
 // 30년차 시각: LLM 추측은 hint 일 뿐, 등록 시점에 사용자 결정이 source of truth.
+// ─── 후보의 워크스페이스 해석 — 메일 스레드 / 프로젝트 / 대화 / Q Note 순 ───
+//   메일이면 client_id 도 같이(업무를 고객에 연결). 등록·합쳐 등록이 같이 쓴다.
+async function resolveCandidateBusiness(candidate) {
+  let businessId = null;
+  let emailClientId = null;
+  if (candidate.email_thread_id) {
+    const EmailThread = require('../models/EmailThread');
+    const th = await EmailThread.findByPk(candidate.email_thread_id, { attributes: ['business_id', 'client_id'] });
+    businessId = th?.business_id; emailClientId = th?.client_id || null;
+  }
+  if (!businessId && candidate.project_id) {
+    businessId = (await Project.findByPk(candidate.project_id, { attributes: ['business_id'] }))?.business_id;
+  }
+  if (!businessId && candidate.conversation_id) {
+    const conv = await Conversation.findByPk(candidate.conversation_id, { attributes: ['business_id'] });
+    businessId = conv?.business_id;
+  }
+  // N+88 — Q Note 후보는 candidate.business_id 직접 사용 (cross-DB, linked 엔티티 없음)
+  if (!businessId && candidate.qnote_session_id) businessId = candidate.business_id;
+  if (!businessId) throw new Error('candidate_business_unresolved');
+  return { businessId, emailClientId };
+}
+
+// ─── 후보의 출처 열쇠 — 합쳐 등록은 같은 열쇠끼리만 ───
+//   업무는 출처 하나에만 연결되고 권한 검사가 출처마다 다르다(docs/TASK_CANDIDATE_MERGE_DESIGN.md A).
+//   ★ 열쇠는 «권한 검사가 같은 답을 내는 단위» 여야 한다 (Fable 검증 FAIL 2026-12-07 실측):
+//     Q Note 세션 번호는 워크스페이스를 넘어 겹칠 수 있다(추출 문이 세션 소유를 막지 않는다) → 워크스페이스를 넣는다.
+//     같은 대화라도 후보의 project_id 가 다르면 검사 대상이 달라진다 → 프로젝트도 넣는다.
+function candidateSourceKey(c) {
+  if (c.email_thread_id) return `mail:${c.email_thread_id}`;
+  if (c.qnote_session_id) return c.business_id ? `note:${c.business_id}:${c.qnote_session_id}` : null;
+  if (c.conversation_id) return `conv:${c.conversation_id}:${c.project_id || 0}`;
+  if (c.project_id) return `proj:${c.project_id}`;
+  return null;
+}
+
+// 후보 → 업무 생성 옵션(createTask 세 번째 인자) — 등록·합쳐 등록 공통. 이 경로 고유 규칙:
+//   Cue 를 담당자로 승격 금지 — 등록 경로엔 실행 트리거가 없어 아무도 안 하는 좀비 업무가 된다.
+//   자동 컨펌자의 is_client 는 항상 false (옛 동작). 이 경로만 '미배정'(assignee_id: null) 업무를 남길 수 있다 (옛 동작).
+const CANDIDATE_CREATE_OPTS = { demoteCueAssignee: true, autoReviewerIsClient: false, allowUnassigned: true };
+
+// 후보 → createTask 의 출처 연결 칸 (메일 스레드·고객 / Q Note 세션)
+function candidateSourceParams(candidate, emailClientId) {
+  return {
+    projectId: candidate.project_id,   // null 허용
+    conversationId: candidate.conversation_id,
+    sourceMessageId: candidate.source_message_ids?.[0] || null,
+    ...(candidate.email_thread_id ? {
+      emailThreadId: candidate.email_thread_id,
+      sourceEmailMessageId: candidate.source_email_message_ids?.[0] || null,
+      clientId: emailClientId,
+    } : {}),
+    ...(candidate.qnote_session_id ? { qnoteSessionId: candidate.qnote_session_id } : {}),
+  };
+}
+
+function createTaskFailure(result) {
+  // 에러 문자열도, 상태 코드도 계약이다. http 를 버리면 행동 계층이 403 으로 막은 것(menu_forbidden 등)이
+  //   caller 에서 500 으로 새어 나간다 — 거부인지 서버 장애인지 화면이 구분 못 한다.
+  const err = new Error(result.code);
+  err.code = String(result.code).startsWith('cannot_assign:') ? 'cannot_assign' : result.code;
+  err.http = result.http || 400;
+  return err;
+}
+
 async function registerCandidate(candidateId, userId, overrides = {}) {
   const candidate = await TaskCandidate.findByPk(candidateId);
   if (!candidate) throw new Error('candidate_not_found');
@@ -767,24 +913,7 @@ async function registerCandidate(candidateId, userId, overrides = {}) {
 
   const t = await sequelize.transaction();
   try {
-    // business_id 해석 — 메일 스레드 / 프로젝트 / 대화 순. 메일이면 client_id 도 같이 (업무를 고객에 연결).
-    let businessId = null;
-    let emailClientId = null;
-    if (candidate.email_thread_id) {
-      const EmailThread = require('../models/EmailThread');
-      const th = await EmailThread.findByPk(candidate.email_thread_id, { attributes: ['business_id', 'client_id'] });
-      businessId = th?.business_id; emailClientId = th?.client_id || null;
-    }
-    if (!businessId && candidate.project_id) {
-      businessId = (await Project.findByPk(candidate.project_id, { attributes: ['business_id'] })).business_id;
-    }
-    if (!businessId && candidate.conversation_id) {
-      const conv = await Conversation.findByPk(candidate.conversation_id, { attributes: ['business_id'] });
-      businessId = conv?.business_id;
-    }
-    // N+88 — Q Note 후보는 candidate.business_id 직접 사용 (cross-DB, linked 엔티티 없음)
-    if (!businessId && candidate.qnote_session_id) businessId = candidate.business_id;
-    if (!businessId) throw new Error('candidate_business_unresolved');
+    const { businessId, emailClientId } = await resolveCandidateBusiness(candidate);
 
     // 사용자 편집값 우선. 미입력 시 LLM 추측, 그래도 없으면 fallback.
     const finalTitle = (overrides.title || candidate.title || '').trim();
@@ -812,17 +941,8 @@ async function registerCandidate(candidateId, userId, overrides = {}) {
     const { createTask } = require('./actions/task_actions');
     const result = await createTask({ kind: 'user', userId }, {
       businessId,
-      projectId: candidate.project_id,   // null 허용
-      conversationId: candidate.conversation_id,
-      sourceMessageId: candidate.source_message_ids?.[0] || null,
-      // 메일 후보 — 업무를 스레드 + 고객에 연결 (Q Mail ↔ Q Task ↔ 타임라인)
-      ...(candidate.email_thread_id ? {
-        emailThreadId: candidate.email_thread_id,
-        sourceEmailMessageId: candidate.source_email_message_ids?.[0] || null,
-        clientId: emailClientId,
-      } : {}),
-      // Q Note 후보 → 세션 역참조
-      ...(candidate.qnote_session_id ? { qnoteSessionId: candidate.qnote_session_id } : {}),
+      // 출처 연결 — 메일 후보는 스레드 + 고객(Q Mail ↔ Q Task ↔ 타임라인), Q Note 후보는 세션 역참조
+      ...candidateSourceParams(candidate, emailClientId),
       title: finalTitle,
       description: finalDesc,
       assigneeId: finalAssignee,
@@ -830,23 +950,8 @@ async function registerCandidate(candidateId, userId, overrides = {}) {
       startDate: finalStart,
       dueDate: finalDue,
       fromCandidateId: candidate.id,
-    }, {
-      transaction: t,
-      // 이 경로 고유 규칙:
-      //   Cue 를 담당자로 승격 금지 — 등록 경로엔 실행 트리거가 없어 아무도 안 하는 좀비 업무가 된다.
-      //   자동 컨펌자의 is_client 는 항상 false (옛 동작).
-      demoteCueAssignee: true,
-      autoReviewerIsClient: false,
-      allowUnassigned: true,             // 이 경로만 '미배정'(assignee_id: null) 업무를 남길 수 있다 (옛 동작)
-    });
-    if (!result.ok) {
-      // 에러 문자열도, 상태 코드도 계약이다. http 를 버리면 행동 계층이 403 으로 막은 것(menu_forbidden 등)이
-      //   caller 에서 500 으로 새어 나간다 — 거부인지 서버 장애인지 화면이 구분 못 한다.
-      const err = new Error(result.code);
-      err.code = String(result.code).startsWith('cannot_assign:') ? 'cannot_assign' : result.code;
-      err.http = result.http || 400;
-      throw err;   // rollback 은 바깥 catch 가 한다 (이중 롤백 방지)
-    }
+    }, { transaction: t, ...CANDIDATE_CREATE_OPTS });
+    if (!result.ok) throw createTaskFailure(result);   // rollback 은 바깥 catch 가 한다 (이중 롤백 방지)
     const task = result.data.task;
 
     // 후보 상태 갱신 (같은 트랜잭션 — 업무 생성과 원자적)
@@ -860,6 +965,113 @@ async function registerCandidate(candidateId, userId, overrides = {}) {
     await t.commit();
 
     return { candidate: candidate.toJSON(), task: task.toJSON() };
+  } catch (err) {
+    await t.rollback();
+    throw err;
+  }
+}
+
+// ─── 후보 여러 개 → 새 업무 하나로 합쳐 등록 (docs/TASK_CANDIDATE_MERGE_DESIGN.md A) ───
+//   같은 출처끼리만 · 전부 pending · 한 트랜잭션(부분 성공 없음).
+//   대표(가장 이른 후보) = registered, 나머지 = merged, 모두 registered_task_id = 새 업무.
+//   접근 검사는 호출 라우트(routes/task_candidates_merge.js)가 출처별 등록 라우트와 같은 술어로 먼저 한다.
+const MERGE_MIN = 2;
+const MERGE_MAX = 20;
+
+function earliestSourceId(c) {
+  const ids = [...(c.source_message_ids || []), ...(c.source_email_message_ids || [])].map(Number).filter(Number.isFinite);
+  return ids.length ? Math.min(...ids) : Number.MAX_SAFE_INTEGER;
+}
+
+// 합친 설명 — 항목별 «• 제목 — 설명», 원문 순서
+function composeMergedDescription(cands) {
+  return cands.map((c) => {
+    const d = (c.description || '').trim();
+    return d ? `• ${c.title} — ${d}` : `• ${c.title}`;
+  }).join('\n');
+}
+
+function sortCandidatesBySource(cands) {
+  return [...cands].sort((a, b) => (earliestSourceId(a) - earliestSourceId(b)) || (Number(a.id) - Number(b.id)));
+}
+
+// 합칠 때 기본값 — 화면 창 미리보기와 서버가 같은 규칙
+function mergedDefaults(cands) {
+  const sorted = sortCandidatesBySource(cands);
+  const assignees = new Set(sorted.map((c) => c.guessed_assignee_user_id || null));
+  // DATEONLY 가 Date 객체로 올 수 있다 — 문자열(YYYY-MM-DD)로 맞춘 뒤 비교(Date 를 sort() 하면 요일 글자순이 된다)
+  const ymd = (v) => (v instanceof Date ? v.toISOString().slice(0, 10) : String(v).slice(0, 10));
+  const dues = sorted.map((c) => c.guessed_due_date).filter(Boolean).map(ymd).sort();
+  return {
+    sorted,
+    assigneeId: (assignees.size === 1 && !assignees.has(null)) ? [...assignees][0] : null,
+    dueDate: dues[0] || null,
+    description: composeMergedDescription(sorted),
+  };
+}
+
+async function registerCandidatesAsOne(candidateIds, userId, overrides = {}) {
+  const ids = [...new Set((candidateIds || []).map(Number).filter((n) => Number.isInteger(n) && n > 0))];
+  if (ids.length < MERGE_MIN || ids.length > MERGE_MAX) {
+    const e = new Error('candidate_count_invalid'); e.http = 400; throw e;
+  }
+  const title = typeof overrides.title === 'string' ? overrides.title.trim() : '';
+  if (!title) { const e = new Error('title_required'); e.http = 400; throw e; }
+
+  const t = await sequelize.transaction();
+  try {
+    // 행 잠금 — 두 사람이 같은 후보를 동시에 합치거나 하나는 등록·하나는 합치기 하는 경합 차단
+    const cands = await TaskCandidate.findAll({ where: { id: { [Op.in]: ids } }, transaction: t, lock: t.LOCK.UPDATE });
+    if (cands.length !== ids.length) { const e = new Error('candidate_not_found'); e.http = 404; throw e; }
+    if (cands.some((c) => c.status !== 'pending')) { const e = new Error('candidate_already_resolved'); e.http = 409; throw e; }
+    const keys = new Set(cands.map(candidateSourceKey));
+    if (keys.size !== 1 || keys.has(null)) { const e = new Error('mixed_sources'); e.http = 400; throw e; }
+
+    const { sorted, assigneeId, dueDate, description } = mergedDefaults(cands);
+    const lead = sorted[0];
+    const { businessId, emailClientId } = await resolveCandidateBusiness(lead);
+    // 이중 그물 — 열쇠가 같아도 모든 후보가 같은 워크스페이스로 해석되는지 다시 본다(다르면 출처가 섞인 것).
+    for (const c of sorted) {
+      if (c.id === lead.id) continue;
+      if ((await resolveCandidateBusiness(c)).businessId !== businessId) { const e = new Error('mixed_sources'); e.http = 400; throw e; }
+    }
+
+    const has = (k) => Object.prototype.hasOwnProperty.call(overrides, k);
+    const finalAssignee = has('assignee_id') ? overrides.assignee_id : (assigneeId || userId);
+    const finalStart = has('start_date') ? (overrides.start_date || null) : null;
+    const finalDue = has('due_date') ? (overrides.due_date || null) : dueDate;
+    const finalDesc = typeof overrides.description === 'string' ? overrides.description : description;
+
+    const { createTask } = require('./actions/task_actions');
+    const result = await createTask({ kind: 'user', userId }, {
+      businessId,
+      ...candidateSourceParams(lead, emailClientId),
+      title,
+      description: finalDesc,
+      assigneeId: finalAssignee,
+      status: 'not_started',
+      startDate: finalStart,
+      dueDate: finalDue,
+      fromCandidateId: lead.id,
+    }, { transaction: t, ...CANDIDATE_CREATE_OPTS });
+    if (!result.ok) throw createTaskFailure(result);
+    const task = result.data.task;
+
+    const now = new Date();
+    for (const c of sorted) {
+      await c.update({
+        status: c.id === lead.id ? 'registered' : 'merged',
+        registered_task_id: task.id,
+        resolved_at: now,
+        resolved_by_user_id: userId,
+      }, { transaction: t });
+    }
+    await t.commit();
+    return {
+      task: task.toJSON(),
+      business_id: businessId,
+      candidates: sorted.map((c) => ({ id: c.id, status: c.status, registered_task_id: task.id })),
+    };
   } catch (err) {
     await t.rollback();
     throw err;
@@ -923,9 +1135,13 @@ module.exports = {
   extractEmailTaskCandidates,
   extractNoteTaskCandidates,
   registerCandidate,
+  registerCandidatesAsOne,
+  candidateSourceKey,
+  mergedDefaults,
   mergeCandidate,
   rejectCandidate,
   buildExtractionPrompt,  // 디버그·테스트용 노출
+  finalizeBundles,        // 덩어리 제안 측정(scripts/check-candidate-bundle.js)용 노출
   buildAssigneePool,      // #90 디버그·테스트용 노출
   resolveAssignees,       // #90 디버그·테스트용 노출
 };

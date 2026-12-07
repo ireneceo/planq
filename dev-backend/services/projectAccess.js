@@ -105,4 +105,20 @@ function canManageProjectMembers(user, role) {
   return user?.platform_role === 'platform_admin' || role === 'owner' || role === 'admin';
 }
 
-module.exports = { canManageProjectMembers, loadProjectOrForbidden, requireBusinessMember, visibleProjectWhere, projectForClient, PROJECT_CLIENT_HIDDEN };
+// 독립 대화(project_id null) scope 체크 — 워크스페이스 멤버여야 접근 가능.
+//   routes/projects.js 지역 선언이었다 — 후보 합치기 라우트(task_candidates_merge)가 같은 판정을 써야 해서 옮김(2026-12-07).
+// 반환: { conversation, role } 또는 { error }. role 은 'owner'|'member'.
+async function loadStandaloneConvOrForbidden(convId, userId) {
+  const { Conversation } = require('../models');
+  const conv = await Conversation.findByPk(convId);
+  if (!conv) return { error: { code: 404, message: 'conversation_not_found' } };
+  const bm = await requireBusinessMember(userId, conv.business_id);
+  if (!bm) return { error: { code: 403, message: 'not_workspace_member' } };
+  // 사적 대화방(사람을 골라 만든 팀 대화)은 참여자만 — 메모·이슈·업무 후보·추출·대화방 수정이 이 문을 지난다(2026-10-09 D3).
+  if (!(await require('../middleware/access_scope').canAccessConversation(userId, conv))) {
+    return { error: { code: 404, message: 'conversation_not_found' } };
+  }
+  return { conversation: conv, role: bm.role };
+}
+
+module.exports = { canManageProjectMembers, loadProjectOrForbidden, requireBusinessMember, visibleProjectWhere, projectForClient, PROJECT_CLIENT_HIDDEN, loadStandaloneConvOrForbidden };

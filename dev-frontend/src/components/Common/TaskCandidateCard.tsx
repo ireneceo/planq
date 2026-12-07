@@ -16,6 +16,9 @@ export interface CandidateData {
   similar_task_id?: number | null;
   // #298 — "이전 후보 보기" 로 함께 내려오는 처리 완료 후보. 없으면(=pending) 기존 편집 카드.
   status?: 'pending' | 'registered' | 'merged' | 'rejected';
+  // AI 덩어리 제안(2026-12-07 · docs/TASK_CANDIDATE_MERGE_DESIGN.md B) — 같은 값끼리 한 가지 일로 보인다는 뜻. 합치기는 사람이 확정.
+  bundle_key?: string | null;
+  bundle_title?: string | null;
 }
 export interface CandidateMember { user_id: number; name: string }
 export interface RegisterOverrides {
@@ -32,11 +35,14 @@ interface Props {
   onMerge?: (id: number) => void;
   onReject: (id: number) => void;
   busy?: boolean; // 부모가 제출 중 표시
+  // 합치기 체크박스(CandidateMergeBar 와 같이) — onToggleSelect 를 주면 제목 왼쪽에 체크박스가 생긴다
+  selected?: boolean;
+  onToggleSelect?: (id: number) => void;
 }
 
 const NO_ASSIGNEE = 0;
 
-const TaskCandidateCard: React.FC<Props> = ({ candidate, members, myUserId, onRegister, onMerge, onReject, busy }) => {
+const TaskCandidateCard: React.FC<Props> = ({ candidate, members, myUserId, onRegister, onMerge, onReject, busy, selected, onToggleSelect }) => {
   const { t } = useTranslation('common');
   const [title, setTitle] = useState<string>(candidate.title || '');
   const [assigneeId, setAssigneeId] = useState<number | null>(candidate.guessed_assignee?.user_id ?? null);
@@ -96,9 +102,15 @@ const TaskCandidateCard: React.FC<Props> = ({ candidate, members, myUserId, onRe
   }
 
   return (
-    <Card>
-      <TitleInput value={title} onChange={(e) => setTitle(e.target.value)}
-        placeholder={t('candidate.titlePlaceholder', { defaultValue: '업무 제목' }) as string} spellCheck={false} />
+    <Card $selected={!!selected}>
+      <TitleRow>
+        {onToggleSelect && (
+          <SelectBox type="checkbox" checked={!!selected} onChange={() => onToggleSelect(candidate.id)}
+            data-testid="candidate-select" aria-label={t('candidate.mergeBox.selectOne', { defaultValue: '합칠 후보로 고르기' }) as string} />
+        )}
+        <TitleInput value={title} onChange={(e) => setTitle(e.target.value)}
+          placeholder={t('candidate.titlePlaceholder', { defaultValue: '업무 제목' }) as string} spellCheck={false} />
+      </TitleRow>
       {candidate.description && <Desc>{candidate.description}</Desc>}
 
       <MetaRow>
@@ -145,8 +157,8 @@ const TaskCandidateCard: React.FC<Props> = ({ candidate, members, myUserId, onRe
 
 export default TaskCandidateCard;
 
-const Card = styled.div<{ $muted?: boolean }>`
-  background: ${p => p.$muted ? '#F8FAFC' : '#FFFFFF'}; border: 1px solid #E2E8F0; border-radius: 10px;
+const Card = styled.div<{ $muted?: boolean; $selected?: boolean }>`
+  background: ${p => p.$muted ? '#F8FAFC' : '#FFFFFF'}; border: 1px solid ${p => p.$selected ? '#14B8A6' : '#E2E8F0'}; border-radius: 10px;
   padding: 12px 14px; display: flex; flex-direction: column; gap: ${p => p.$muted ? '6px' : '10px'};
   & + & { margin-top: 10px; }
 `;
@@ -166,6 +178,10 @@ const DoneBadge = styled.span<{ $state: string }>`
 const DoneTitle = styled.div`
   font-size: 0.8125rem; font-weight: 600; color: #475569; line-height: 1.4;
   word-break: break-word;
+`;
+const TitleRow = styled.div`display: flex; align-items: center; gap: 8px; min-width: 0;`;
+const SelectBox = styled.input`
+  flex-shrink: 0; margin: 0; accent-color: #14B8A6; cursor: pointer; transform: scale(1.15);
 `;
 const TitleInput = styled.input`
   font-size: 0.875rem; font-weight: 600; color: #0F172A;

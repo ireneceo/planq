@@ -42,25 +42,13 @@ const { fetchProjectStats } = require('../services/weeklyReviewSnapshot');
 // 접근 판정은 services/projectAccess.js **한 곳**이다 — 여기 지역 선언으로 두었더니
 //   새 라우트가 export 를 못 써서 손으로 다시 쓸 수밖에 없는 상태였다(2026-09-10).
 //   호출부 64곳은 그대로 이 이름을 쓴다.
-const { loadProjectOrForbidden, requireBusinessMember, visibleProjectWhere, projectForClient } = require('../services/projectAccess');
+const { loadProjectOrForbidden, requireBusinessMember, visibleProjectWhere, projectForClient, loadStandaloneConvOrForbidden } = require('../services/projectAccess');
 const { serializeTasksForClient } = require('../utils/taskClientView');
 const { appUrl } = require('../utils/appUrl');
 // 고객용 업무 목록 — 내부 칸·공유 열쇠는 taskClientView 한 곳이 뺀다.
 const clientTasks = (rows) => serializeTasksForClient(rows);
 
-// 독립 대화(project_id null) scope 체크 — 워크스페이스 멤버여야 접근 가능.
-// 반환: { conversation, role } 또는 { error }. role 은 'owner'|'member'.
-async function loadStandaloneConvOrForbidden(convId, userId) {
-  const conv = await Conversation.findByPk(convId);
-  if (!conv) return { error: { code: 404, message: 'conversation_not_found' } };
-  const bm = await requireBusinessMember(userId, conv.business_id);
-  if (!bm) return { error: { code: 403, message: 'not_workspace_member' } };
-  // 사적 대화방(사람을 골라 만든 팀 대화)은 참여자만 — 메모·이슈·업무 후보·추출·대화방 수정이 이 문을 지난다(2026-10-09 D3).
-  if (!(await require('../middleware/access_scope').canAccessConversation(userId, conv))) {
-    return { error: { code: 404, message: 'conversation_not_found' } };
-  }
-  return { conversation: conv, role: bm.role };
-}
+// 독립 대화 scope 체크 — services/projectAccess.loadStandaloneConvOrForbidden 한 곳(후보 합치기 라우트도 같이 쓴다).
 
 // 업무 공개 범위 조각 — 읽기 판정 한 곳(access_scope.taskListWhere)을 where 의 Op.and 에 넣는다(2026-10-12).
 //   프로젝트 화면(캔버스·보고서·타임라인·파일 탭·AI 초안)이 업무 제목을 보여 주므로 남의 «나만 보기»·지정 멤버 업무를 뺀다.
