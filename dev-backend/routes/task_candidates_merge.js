@@ -39,6 +39,8 @@ async function sourceAccessError(cand, user) {
   }
   if (kind === 'note') {
     if (!cand.business_id) return { code: 400, message: 'candidate_business_unresolved' };
+    // 사적 공간 — 세션 주인 또는 뽑은 사람만(services/noteCandidateAccess). 남의 노트 후보는 없는 것과 같은 404.
+    if (!(await require('../services/noteCandidateAccess').canHandleNoteCandidate(user.id, cand))) return { code: 404, message: 'candidate_not_found' };
     if (!(await requireBusinessMember(user.id, cand.business_id)) && user.platform_role !== 'platform_admin') return { code: 403, message: 'not_workspace_member' };
     if (!(await menuAllows(cand.business_id, user, 'qtask', 'write'))) return { code: 403, message: 'menu_forbidden' };
     return null;

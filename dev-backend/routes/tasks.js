@@ -2580,7 +2580,7 @@ router.get('/extracted-candidates', authenticateToken, async (req, res, next) =>
         ...c.toJSON(),
         project_name: projMap.get(c.project_id),
         // 출처 표시 — 화면이 "어디서 왔는지" 를 말할 수 있게
-        source: c.email_thread_id ? 'mail' : 'chat',
+        source: c.email_thread_id ? 'mail' : (c.qnote_session_id ? 'note' : 'chat'),
         email_subject: c.EmailThread ? c.EmailThread.subject : null,
       }));
     await applyMemberDisplayName(candsJson, businessId, ['guessedAssignee']);

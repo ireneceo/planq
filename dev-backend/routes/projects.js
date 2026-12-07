@@ -3286,7 +3286,8 @@ router.get('/:id/task-candidates', authenticateToken, async (req, res, next) => 
     if (error) return errorResponse(res, error.message, error.code);
     if (role === 'client') return errorResponse(res, 'forbidden', 403);
     const status = req.query.status || 'pending';
-    const where = { project_id: project.id };
+    // Q note 후보는 사적 공간 — 프로젝트에 붙어 있어도 뽑은 사람만(services/noteCandidateAccess, 2026-12-07)
+    const where = { project_id: project.id, [Op.and]: [require('../services/noteCandidateAccess').noteVisibleWhere(req.user.id)] };
     if (status !== 'all') where.status = status;
     // N+36 옵션 D — 기본 hidden_at=null. ?include_hidden=true 시 모두.
     if (req.query.include_hidden !== 'true') where.hidden_at = null;
@@ -3352,6 +3353,14 @@ router.post('/conversations/:convId/task-candidates/extract', authenticateToken,
   }
 });
 
+// 프로젝트 없는 Q note 후보를 이 문으로 처리할 때의 문턱 — 노트 브릿지와 같다(워크스페이스 멤버 + 업무 쓰기).
+async function noteCandidateGate(req, businessId) {
+  const { requireBusinessMember } = require('../services/projectAccess');
+  if (!(await requireBusinessMember(req.user.id, businessId)) && req.user.platform_role !== 'platform_admin') return { code: 403, message: 'not_workspace_member' };
+  if (!(await require('../middleware/menu_permission').menuAllows(businessId, req.user, 'qtask', 'write'))) return { code: 403, message: 'menu_forbidden' };
+  return null;
+}
+
 // ============================================
 // POST /api/projects/task-candidates/:id/register — 후보 → 정식 업무 등록
 // ============================================
@@ -3359,6 +3368,8 @@ router.post('/task-candidates/:id/register', authenticateToken, async (req, res,
   try {
     const candidate = await TaskCandidate.findByPk(req.params.id);
     if (!candidate) return errorResponse(res, 'candidate_not_found', 404);
+    // Q note 후보 — 세션 주인 또는 뽑은 사람만(그 밖은 없는 것과 같은 404). services/noteCandidateAccess 한 곳.
+    if (!(await require('../services/noteCandidateAccess').canHandleNoteCandidate(req.user.id, candidate))) return errorResponse(res, 'candidate_not_found', 404);
     if (candidate.project_id) {
       const { role, error } = await loadProjectOrForbidden(candidate.project_id, req.user.id);
       if (error) return errorResponse(res, error.message, error.code);
@@ -3366,6 +3377,10 @@ router.post('/task-candidates/:id/register', authenticateToken, async (req, res,
     } else if (candidate.conversation_id) {
       const { error } = await loadStandaloneConvOrForbidden(candidate.conversation_id, req.user.id);
       if (error) return errorResponse(res, error.message, error.code);
+    } else if (candidate.qnote_session_id && candidate.business_id) {
+      // 프로젝트 없는 노트 후보(업무 인박스에서 처리) — 노트 브릿지와 같은 문턱: 멤버 + 업무 쓰기 (주인·뽑은 사람은 위에서 봤다)
+      const noteGate = await noteCandidateGate(req, candidate.business_id);
+      if (noteGate) return errorResponse(res, noteGate.message, noteGate.code);
     } else {
       return errorResponse(res, 'candidate_unowned', 400);
     }
@@ -3402,6 +3417,8 @@ router.post('/task-candidates/:id/merge-into/:taskId', authenticateToken, async 
   try {
     const candidate = await TaskCandidate.findByPk(req.params.id);
     if (!candidate) return errorResponse(res, 'candidate_not_found', 404);
+    // Q note 후보 — 세션 주인 또는 뽑은 사람만(그 밖은 없는 것과 같은 404). services/noteCandidateAccess 한 곳.
+    if (!(await require('../services/noteCandidateAccess').canHandleNoteCandidate(req.user.id, candidate))) return errorResponse(res, 'candidate_not_found', 404);
     const { project: candProject, role, error } = await loadProjectOrForbidden(candidate.project_id, req.user.id);
     if (error) return errorResponse(res, error.message, error.code);
     if (role === 'client') return errorResponse(res, 'forbidden', 403);
@@ -3433,6 +3450,8 @@ router.post('/task-candidates/:id/reject', authenticateToken, async (req, res, n
   try {
     const candidate = await TaskCandidate.findByPk(req.params.id);
     if (!candidate) return errorResponse(res, 'candidate_not_found', 404);
+    // Q note 후보 — 세션 주인 또는 뽑은 사람만(그 밖은 없는 것과 같은 404). services/noteCandidateAccess 한 곳.
+    if (!(await require('../services/noteCandidateAccess').canHandleNoteCandidate(req.user.id, candidate))) return errorResponse(res, 'candidate_not_found', 404);
     // 운영 #47 — register 와 동일하게 프로젝트 후보 + 독립 대화(채팅) 후보 모두 처리.
     //   기존엔 project_id 만 검사해 conversation_id 만 있는 채팅 추출 후보는 거절이 막혔다(등록만 됨).
     let candBizId = null;
@@ -3445,6 +3464,10 @@ router.post('/task-candidates/:id/reject', authenticateToken, async (req, res, n
       const { conversation: cc, error } = await loadStandaloneConvOrForbidden(candidate.conversation_id, req.user.id);
       if (error) return errorResponse(res, error.message, error.code);
       candBizId = cc.business_id;
+    } else if (candidate.qnote_session_id && candidate.business_id) {
+      const noteGate = await noteCandidateGate(req, candidate.business_id);
+      if (noteGate) return errorResponse(res, noteGate.message, noteGate.code);
+      candBizId = candidate.business_id;
     } else {
       return errorResponse(res, 'candidate_unowned', 400);
     }

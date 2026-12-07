@@ -28,21 +28,10 @@ function broadcast(req, businessId, event, payload) {
   io.to(`business:${businessId}`).emit(event, payload);
 }
 
-// ★ Q note 후보는 사적 공간이다 (2026-12-07 감사 — Phase 2 Fable 설계 판정이 짚고 실호출로 확인:
-//   세션 번호만 바꾸면 업무 메뉴 읽기 권한이 있는 누구나 남의 노트에서 뽑은 후보 제목·설명을 읽고 처리할 수 있었다).
-//   볼 수 있는 사람 = 세션 주인(q-note 내부 문 verifyQnoteSession) 또는 그 후보를 직접 뽑은 사람.
-//   q-note 가 응답하지 않으면 주인 판정은 «아님» 으로 떨어진다(닫힌 쪽).
-async function isNoteOwner(req, businessId, sid) {
-  try {
-    const { verifyQnoteSession } = require('../services/qnoteOwnership');
-    const v = await verifyQnoteSession({ sessionId: sid, userId: req.user.id, businessId });
-    return !!v.ok;
-  } catch { return false; }
-}
-async function canHandleNoteCandidate(req, businessId, sid, cand) {
-  if (Number(cand.extracted_by_user_id) === Number(req.user.id)) return true;
-  return isNoteOwner(req, businessId, sid);
-}
+// ★ Q note 후보는 사적 공간이다 — 판정은 services/noteCandidateAccess 한 곳(세션 주인 또는 뽑은 사람).
+const noteAccess = require('../services/noteCandidateAccess');
+async function isNoteOwner(req, businessId, sid) { return noteAccess.isNoteOwner(req.user.id, businessId, sid); }
+async function canHandleNoteCandidate(req, businessId, sid, cand) { return noteAccess.canHandleNoteCandidate(req.user.id, cand); }
 
 // POST extract-tasks — Q Note 세션 text 에서 업무 후보 추출
 router.post('/:businessId/qnote-sessions/:sid/extract-tasks',
