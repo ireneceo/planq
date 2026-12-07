@@ -76,7 +76,10 @@ router.post('/merge-register', authenticateToken, async (req, res, next) => {
     //   검사 결과가 갈리는 칸 묶음(출처·프로젝트·대화·워크스페이스)이 같은 것은 한 번만 본다.
     const seen = new Set();
     for (const c of cands) {
-      const sig = [c.email_thread_id, c.qnote_session_id, c.conversation_id, c.project_id, c.business_id].join('|');
+      // 노트 후보는 후보마다 권한이 다르다(뽑은 사람 축 — services/noteCandidateAccess) → 뽑은 사람까지 묶음 기준에 넣는다.
+      //   빠뜨리면 «자기 후보 1개 + 같은 세션의 남의 후보» 가 첫 후보 검사만 통과하고 남의 본문이 업무 설명으로 나왔다(Fable 2차 FAIL 실측).
+      const sig = [c.email_thread_id, c.qnote_session_id, c.conversation_id, c.project_id, c.business_id,
+        c.qnote_session_id ? `by:${c.extracted_by_user_id || 0}` : ''].join('|');
       if (seen.has(sig)) continue;
       seen.add(sig);
       const denied = await sourceAccessError(c, req.user);
