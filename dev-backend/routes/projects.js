@@ -1066,7 +1066,23 @@ router.delete('/:id', authenticateToken, async (req, res, next) => {
     if (role === 'client') return errorResponse(res, 'forbidden', 403);
     const isPlatformAdmin = req.user.platform_role === 'platform_admin';
     if (!isPlatformAdmin && role !== 'owner') return errorResponse(res, 'owner_only', 403);
+    // ★ 이전 상태는 바꾸기 **전에** 읽는다 — 바꾼 뒤 읽어 감사의 «이전 상태» 가 늘 closed 였다(2026-12-07 감사 E2, 234/234).
+    const prevStatus = project.status;
     await project.update({ status: 'closed' });
+    // 상태 이력 — PUT 문과 같은 표에 남긴다(이 문만 빠져 있어 «언제 종료됐나» 를 이력으로 못 읽었다). 이미 closed 면 남기지 않는다.
+    if (prevStatus !== 'closed') {
+      try {
+        const { ProjectStatusHistory } = require('../models');
+        await ProjectStatusHistory.create({
+          project_id: project.id,
+          business_id: project.business_id,
+          from_status: prevStatus,
+          to_status: 'closed',
+          changed_by: req.user.id,
+          note: null,
+        });
+      } catch (e) { console.warn('[ProjectStatusHistory create]', e.message); }
+    }
     // cascade: 대화 archived
     // #240 — 두 축을 함께 (위 PUT cascade 와 같은 규칙)
     await Conversation.update(
@@ -1074,7 +1090,7 @@ router.delete('/:id', authenticateToken, async (req, res, next) => {
       // 멀티테넌트 — project_id 만으로도 사실상 한정되지만 business_id 를 명시한다(CLAUDE.md 격리 규칙).
         { where: { business_id: project.business_id, project_id: project.id, status: 'active' } },
     );
-    require('../services/auditService').logAudit(req, { action: 'project.delete', targetType: 'project', targetId: project.id, businessId: project.business_id, oldValue: { status: project.status, name: project.name }, newValue: { status: 'closed' } }); // 감사 — 프로젝트 종료(보관)
+    require('../services/auditService').logAudit(req, { action: 'project.delete', targetType: 'project', targetId: project.id, businessId: project.business_id, oldValue: { status: prevStatus, name: project.name }, newValue: { status: 'closed' } }); // 감사 — 프로젝트 종료(보관)
     // §16 — 종료도 열린 화면에 알린다(2026-11-03: 목록·Q talk 가 새로고침 전까지 종료된 프로젝트를 그대로 보였다). 신호만.
     try {
       const io = req.app.get('io');
