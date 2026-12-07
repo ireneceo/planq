@@ -214,7 +214,8 @@ async function runTool(p0, name, rawArgs, opts = {}) {
 
     const actor = { kind: 'user', userId: p.userId, platformRole: p.platformRole, req: null,
       channel: { kind: 'agent', provider: p.provider, grant_id: p.grantId, client_id: p.clientId } };
-    const data = await tool.handler(p, args, actor);
+    // 업무 사건 기록(work_events)의 주체 — 이 도구 실행 안에서 생긴 기록은 «AI 앱·Cue·서버 열쇠» 로 남는다(services/workEvents)
+    const data = await require('../workEvents').withActor(actor, () => tool.handler(p, args, actor));
     const target = data?.draft ? { target_type: 'email_draft', target_id: data.draft.draft_id }
       : data?.task ? { target_type: 'task', target_id: data.task.task_id }
       // ★ note 는 메모 도구만 객체로 준다 — 문서 도구는 안내 **문자열** note 를 같이 돌려줘서, 이 줄이 문자열에

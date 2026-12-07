@@ -56,6 +56,8 @@ const CATEGORIES = [
   'displayname',
   // 2026-11-18 Drive(파인더) 지우기·고치기 반영 (docs/GDRIVE_FINDER_EDIT_SYNC_DESIGN.md §4.6) — 픽스처 health-drive-sync.js
   'drivesync',
+  // 2026-12-07 업무 사건 기록(work_events) 대조 — 원본(이력·업무·후보)에 있는데 사건이 빠진 수 (Phase 2 ①)
+  'workevents',
 ];
 
 const args = process.argv.slice(2);
@@ -1197,6 +1199,30 @@ function defineRetentionTests() {
       throw new Error(`저장 사용량이 어긋났다 — ${list}. \`node scripts/reconcile-storage-usage.js --apply\` 로 맞추고, 어느 쓰기 경로가 감산을 빠뜨렸는지 찾을 것`);
     }
     return `워크스페이스 ${r.n}곳 모두 임계 안`;
+  });
+
+  // ★ 2026-12-07 업무 사건 기록(work_events) — 원본이 정본이고 사건은 파생이다. 기록 시작 이후 원본 행마다 사건이 있어야 한다
+  //   (설계 docs/ai-work-automation/PHASE2_WORK_EVENT_DESIGN.md §2-1 조건 3). 빠진 것은 하루 1회 대조 작업이 채우므로,
+  //   **최근 10분 안 행은 빼고** 센다(막 생긴 행·같은 요청 안의 것). 그 밖에서 빠졌으면 훅이 끊긴 것이다.
+  test('workevents', '업무 사건 기록 — 시작 이후 상태 전이·업무 생성·후보 처리마다 사건이 있다', async () => {
+    const r = dbEval(
+      `const{sequelize}=require('./config/database');`
+      + `const[[st]]=await sequelize.query(\\"SELECT MIN(created_at) s FROM work_events\\");`
+      + `if(!st.s){process.stdout.write('<<'+JSON.stringify({none:true}));process.exit(0);}`
+      + `const q=async(x)=>Number((await sequelize.query(x,{replacements:{s:st.s}}))[0][0].n);`
+      + `const tr=await q(\\"SELECT COUNT(*) n FROM task_status_history h JOIN tasks t ON t.id=h.task_id LEFT JOIN work_events w ON w.business_id=t.business_id AND w.dedupe_key=CONCAT('tsh:',h.id,':status') WHERE h.created_at>=:s AND h.created_at<NOW()-INTERVAL 10 MINUTE AND h.from_status IS NOT NULL AND h.to_status IS NOT NULL AND h.from_status<>h.to_status AND w.id IS NULL\\");`
+      + `const tc=await q(\\"SELECT COUNT(*) n FROM tasks t LEFT JOIN work_events w ON w.business_id=t.business_id AND w.dedupe_key=CONCAT('task:',t.id,':created') WHERE t.created_at>=:s AND t.created_at<NOW()-INTERVAL 10 MINUTE AND w.id IS NULL\\");`
+      + `const cr=await q(\\"SELECT COUNT(*) n FROM task_candidates c LEFT JOIN work_events w ON w.source_type='candidate' AND w.source_id=c.id AND w.kind IN ('candidate.sent','candidate.merged','candidate.rejected') WHERE c.resolved_at>=:s AND c.resolved_at<NOW()-INTERVAL 10 MINUTE AND c.status<>'pending' AND w.id IS NULL\\");`
+      + `const all=await q(\\"SELECT COUNT(*) n FROM work_events WHERE created_at>=:s\\");`
+      + `process.stdout.write('<<'+JSON.stringify({tr,tc,cr,all}));process.exit(0);`);
+    if (r.err) throw new Error(r.err);
+    if (r.none) return '기록 시작 전(표가 비어 있음)';
+    const miss = [];
+    if (r.tr) miss.push(`상태 전이 ${r.tr}건`);
+    if (r.tc) miss.push(`업무 생성 ${r.tc}건`);
+    if (r.cr) miss.push(`후보 처리 ${r.cr}건`);
+    if (miss.length) throw new Error(`사건이 빠졌다 — ${miss.join(' · ')}. 원본은 그대로다. services/workEvents 의 모델 훅이 끊겼는지 보고, \`reconcileAndPurge\` 로 채운다`);
+    return `빠진 사건 0 · 시작 이후 사건 ${r.all}건`;
   });
 
   test('retention', '보관기간 회차 — 최근 48시간 안에 돌았고 모드가 무엇인가', async () => {

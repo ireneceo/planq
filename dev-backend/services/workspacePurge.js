@@ -135,6 +135,9 @@ async function purgeRest(businessId) {
     if (M.CueCorrection) await M.CueCorrection.destroy({ where, transaction: t });
     if (M.CueKnowledge) await M.CueKnowledge.destroy({ where: { ...where, scope: 'personal' }, transaction: t });
 
+    // 업무 사건 기록(work_events) — 판단 재료일 뿐 증빙이 아니다. 워크스페이스와 같이 지운다(Phase 2 ① D2).
+    if (M.WorkEvent) await M.WorkEvent.destroy({ where, transaction: t });
+
     await M.Business.update({ purged_at: new Date() }, { where: { id: businessId }, transaction: t });
     await t.commit();
   } catch (e) { await t.rollback().catch(() => {}); throw e; }

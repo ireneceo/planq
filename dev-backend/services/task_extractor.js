@@ -753,7 +753,7 @@ NOT tasks: notices that something is already done (발행 완료·결제 완료�
 // ─── Q Note 세션 → 업무 후보 (cross-DB 브릿지, N+88) ───
 // qnote 는 SQLite 라 Node 가 직접 못 읽음 → 프론트가 text(transcript/summary)+title+qnote_session_id 전달.
 // 개인 노트라 프로젝트 미연결 기본 (담당자는 등록 시 사용자 선택). business_id 후보에 직접 저장 (tenant 격리).
-async function extractNoteTaskCandidates({ text, title, qnoteSessionId, userId, businessId, projectId = null }) {
+async function extractNoteTaskCandidates({ text, title, qnoteSessionId, userId, businessId, projectId = null, ownerUserId = null }) {
   const BusinessMember = require('../models/BusinessMember');
   const clean = String(text || '').replace(/\s+/g, ' ').trim();
   if (!clean) return { candidates: [], reason: 'no_text' };
@@ -813,7 +813,7 @@ async function extractNoteTaskCandidates({ text, title, qnoteSessionId, userId, 
         //   여태 null 고정이라 프로젝트 안에서 뽑은 업무가 워크스페이스 업무로 떨어졌다.
         project_id: projectId || null, conversation_id: null, email_thread_id: null,
         qnote_session_id: qnoteSessionId, business_id: businessId,
-        extracted_at: new Date(), extracted_by_user_id: userId,
+        extracted_at: new Date(), extracted_by_user_id: userId, owner_user_id: ownerUserId || null,
         source_message_ids: null, source_email_message_ids: null,
         title: sanitizeTitle(c.title),
         description: c.description ? String(c.description).slice(0, 2000) : null,

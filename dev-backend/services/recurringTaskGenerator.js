@@ -509,7 +509,11 @@ async function generateOneSeries(parent, today = new Date(), io = null, notifyBu
 }
 
 // io: server.js 가 cron 진입점에서 주입.
-async function runDailyRecurringTaskGen(today = new Date(), io = null) {
+// 업무 사건 기록의 주체 = 자동 작업(services/workEvents — via cron:recurringTask)
+function runDailyRecurringTaskGen(today = new Date(), io = null) {
+  return require('./workEvents').withActor({ kind: 'system', via: 'cron:recurringTask' }, () => runDailyRecurringTaskGenInner(today, io));
+}
+async function runDailyRecurringTaskGenInner(today = new Date(), io = null) {
   const cutoffDate = new Date(today);
   cutoffDate.setDate(today.getDate() + 7);
   const cutoffStr = toDateOnlyStr(cutoffDate);

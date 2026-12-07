@@ -48,15 +48,18 @@ router.post('/:businessId/qnote-sessions/:sid/extract-tasks',
       //   (그래서 여기서는 소유 확인을 «차단» 이 아니라 «알아내기» 로만 쓴다 — 팀원이 공유받은
       //    노트에서 뽑는 정상 경로를 막지 않기 위해서다.)
       let projectId = null;
+      // 주인이면 후보에 owner_user_id 를 남긴다 — 주인 목록에는 «주인이 뽑았거나 주인 것으로 확인된» 후보만 보인다(services/noteCandidateAccess).
+      let ownerUserId = null;
       try {
         const { verifyQnoteSession } = require('../services/qnoteOwnership');
         const v = await verifyQnoteSession({ sessionId: sid, userId: req.user.id, businessId });
+        if (v.ok) ownerUserId = req.user.id;
         if (v.ok && v.session && v.session.project_id) projectId = Number(v.session.project_id);
       } catch { /* 못 알아내면 워크스페이스 업무로 — 종전 동작 */ }
 
       const extractor = require('../services/task_extractor');
       const out = await extractor.extractNoteTaskCandidates({
-        text: String(text), title: title ? String(title) : '', qnoteSessionId: sid, userId: req.user.id, businessId, projectId,
+        text: String(text), title: title ? String(title) : '', qnoteSessionId: sid, userId: req.user.id, businessId, projectId, ownerUserId,
       });
       if (out.skipped === 'usage_limit_exceeded') return errorResponse(res, 'cue_usage_limit_exceeded', 429);
       if ((out.candidates || []).length) {
@@ -81,9 +84,19 @@ router.get('/:businessId/qnote-sessions/:sid/task-candidates',
         include: [{ model: User, as: 'guessedAssignee', attributes: ['id', 'name'], required: false }],
         order: [['id', 'DESC']],
       });
-      const mine = (r) => Number(r.extracted_by_user_id) === Number(req.user.id);
-      const owner = rows.every(mine) ? true : await isNoteOwner(req, businessId, sid);
-      const items = rows.filter((r) => owner || mine(r)).map((r) => r.toJSON());
+      // 판정은 noteCandidateAccess 한 곳 — 뽑은 사람 ∨ 저장된 주인, 옛 행(둘 다 없음)만 q-note 에 묻는다(한 번만).
+      let ownerCache;
+      const legacyOwner = async () => { if (ownerCache === undefined) ownerCache = await isNoteOwner(req, businessId, sid); return ownerCache; };
+      const me = Number(req.user.id);
+      const items = [];
+      for (const r of rows) {
+        let ok;
+        if (Number(r.extracted_by_user_id) === me) ok = true;
+        else if (r.owner_user_id) ok = Number(r.owner_user_id) === me;
+        else if (r.extracted_by_user_id) ok = false;
+        else ok = await legacyOwner();
+        if (ok) items.push(r.toJSON());
+      }
       await applyMemberDisplayName(items, businessId, ['guessedAssignee']);
       return successResponse(res, items);
     } catch (err) { next(err); }

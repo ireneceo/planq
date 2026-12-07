@@ -15,6 +15,9 @@ TaskCandidate.init({
   business_id: { type: DataTypes.BIGINT, allowNull: true },
   extracted_at: { type: DataTypes.DATE, defaultValue: DataTypes.NOW },
   extracted_by_user_id: { type: DataTypes.INTEGER, allowNull: true },
+  // Q note 후보의 세션 주인(뽑을 때 q-note 가 «이 사람 것» 이라고 답했을 때만 = 뽑은 사람). 공유받은 노트에서 남이 뽑으면 NULL —
+  //   주인 목록에 남이 넣은 후보가 끼지 않는다. 판정 services/noteCandidateAccess (2026-12-07 Phase 2 ①).
+  owner_user_id: { type: DataTypes.INTEGER, allowNull: true },
   source_message_ids: { type: DataTypes.JSON, allowNull: true },  // 채팅 메시지 id (email 이면 null)
   source_email_message_ids: { type: DataTypes.JSON, allowNull: true }, // N+87 — 메일 메시지 id
   title: { type: DataTypes.STRING(300), allowNull: false },

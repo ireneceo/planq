@@ -6,6 +6,7 @@
 //
 // 매일 03:00 (워크스페이스 영업 시간 외) 1회 실행.
 
+// cronalive-exempt: 후보 숨김·삭제는 지운 워크스페이스도 같은 위생 규칙(외부 발송 없음)
 const cron = require('node-cron');
 const { Op } = require('sequelize');
 const { TaskCandidate } = require('../models');
@@ -21,11 +22,14 @@ async function runCleanup() {
     const deleteRejectedCutoff = new Date(now - DELETE_REJECTED_AFTER_DAYS * 24 * 3600 * 1000);
     const deleteHiddenCutoff = new Date(now - DELETE_HIDDEN_AFTER_DAYS * 24 * 3600 * 1000);
 
-    // 1) 30일 이전 pending → hidden_at 마크
+    // 1) 30일 이전 pending → hidden_at 마크 (+ 업무 사건 candidate.expired — 일괄 update 라 모델 훅이 안 타서 여기서 남긴다)
+    const hideWhere = { status: 'pending', hidden_at: null, extracted_at: { [Op.lt]: hideCutoff } };
+    const toHide = await TaskCandidate.findAll({ where: hideWhere, attributes: ['id', 'business_id', 'project_id', 'conversation_id'], raw: true });
     const [hiddenCount] = await TaskCandidate.update(
       { hidden_at: new Date() },
-      { where: { status: 'pending', hidden_at: null, extracted_at: { [Op.lt]: hideCutoff } } }
+      { where: { ...hideWhere, id: { [Op.in]: toHide.map((r) => r.id) } } }
     );
+    if (toHide.length) await require('./workEvents').recordCandidatesExpired(toHide).catch((e) => console.warn('[candidateCleanup] events', e.message));
 
     // 2) 90일 이전 rejected → hard delete
     const rejectedDeleted = await TaskCandidate.destroy({

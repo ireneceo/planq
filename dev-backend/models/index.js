@@ -29,6 +29,7 @@ const ProjectIssue = require('./ProjectIssue');
 const ProjectHistoryEntry = require('./ProjectHistoryEntry');
 const HistoryOverride = require('./HistoryOverride');
 const TaskCandidate = require('./TaskCandidate');
+const WorkEvent = require('./WorkEvent');
 const TaskComment = require('./TaskComment');
 const TaskDailyProgress = require('./TaskDailyProgress');
 const TaskReviewer = require('./TaskReviewer');
@@ -707,7 +708,12 @@ EmailAccount.hasMany(EmailAccountNotifyPref, { foreignKey: 'email_account_id', a
 EmailAccount.hasMany(EmailAccountFolder, { foreignKey: 'account_id', as: 'extraFolders', onDelete: 'CASCADE' });
 EmailAccountFolder.belongsTo(EmailAccount, { foreignKey: 'account_id', as: 'account' });
 
+// ─── 업무 사건 기록(work_events) — 업무·후보 원본 행이 생기고 바뀔 때 같은 트랜잭션(저장점)에서 (Phase 2 ①) ───
+//   길마다 부르지 않고 모델 훅 한 곳 — 화면·Cue·외부 AI·자동 작업 어느 길로 만들어도 빠지지 않게. services/workEvents.
+require('../services/workEvents').registerHooks({ Task, TaskStatusHistory, TaskCandidate });
+
 module.exports = {
+  WorkEvent,
   PayrollPerson, EmploymentContract, PayItem, ContractPayLine,
   PayrollRun, PayrollEntry, PayrollEntryLine, PayrollStatusHistory,
   LandingVisit, LandingVisitor,

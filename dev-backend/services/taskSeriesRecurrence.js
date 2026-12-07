@@ -144,6 +144,7 @@ async function applySeriesRuleChange({
       status: 'not_started',
       due_date: fromToday ? { [Op.gt]: today } : { [Op.gte]: fromDate },
     },
+    individualHooks: true,   // 업무 사건 task.deleted(services/workEvents 모델 훅) — 지운 회차도 기록에 남게
   });
 
   // 생성 커서 — 새 규칙의 경계일 이후 첫 회차. 지금 고친 업무가 경계 위에 남아 있으면 그 날짜는 건너뛴다.

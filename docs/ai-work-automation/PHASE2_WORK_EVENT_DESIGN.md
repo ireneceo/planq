@@ -246,6 +246,14 @@ Phase 1 과 Fable 판정으로 확인한 지금 모습:
 
 ---
 
+### 6-1. 2-A 구현 기록 (2026-12-07, D2 = 2년 고정 · Irene «권고대로»)
+
+- **쓰는 곳 = 모델 훅 한 곳**(`services/workEvents.registerHooks`, models/index.js 끝) — 설계 §2-4 «행동 계층의 한 지점» 보다 한 층 아래로 내렸다. `TaskStatusHistory.create` 를 직접 부르는 곳이 행동 계층 밖에도 10곳+(반복 생성·taskTransition·routes/tasks) 있어, 한 함수를 감싸면 그 길들이 빠진다. 훅은 `options.transaction` 을 받아 **같은 트랜잭션의 저장점**에서 쓰므로 조건 2(같은 트랜잭션)를 지키고, 기록 실패는 원본을 롤백하지 않는다.
+- 주체: `workEvents.withActor` — 외부 AI·Cue·서버 열쇠는 `services/agent/execute` 가 도구 실행을 감싸고, 반복 생성 cron 은 `cron:recurringTask`. 없으면 요청 안 = 사람(`screen`, 요청 보낸 사람), 요청 밖 = `system/cron`. 판정 `_subject.eventActor`(감사 «경유» 와 같은 축).
+- 대조: 03:20 KST `reconcileAndPurge`(최근 48시간 원본 → 빠진 사건 채움 · 2년 지난 행 삭제). health `--category=workevents`(10분 지난 원본 중 사건 없는 것 0 · 양성 대조군 확인). 가드 `--category=workevents`.
+- Q note 후보 `owner_user_id` — 뽑을 때 q-note 가 «이 사람 것» 이라 답하면 채운다. 판정(`noteCandidateAccess`): 뽑은 사람 ∨ 저장된 주인, 옛 행(둘 다 없음)만 q-note 에 묻는다. **남이 공유 노트에서 뽑은 후보는 주인 목록에 안 보인다**(세션 번호만 알면 주인 패널에 끼워 넣던 길 — Fable 비차단 지적을 닫음).
+- 실측에서 본 것(2-B 재료): 요청 업무의 `ack`·`approve` 는 이력 행에 이전·이후 상태를 안 적어(`from_status` NULL) 상태 전이 사건이 생기지 않는다 — 원본(이력)이 그러므로 사건도 따른다. 2-B «상태 한 길» 에서 같이 고친다.
+
 ## 7. Irene 님이 정할 것
 
 **Fable 판정으로 정해 통보만 하는 것** — 업무 판단 기록을 감사 원장과 **따로** 둔다(D1) · Q note 후보는 **노트 주인에게만**(사적 공간 규칙) · 자동 작업 실행 기록은 사건 층에 넣지 않는다 · 자동 배치 숫자는 2-F 에서 실데이터로.

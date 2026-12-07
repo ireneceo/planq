@@ -3021,6 +3021,40 @@ function checkDupRoute() {
 }
 
 // ═══════════════════════════════════════════════
+// workevents — **업무 사건 기록은 사전 안의 이름만, 쓰는 문은 하나** (2026-12-07 · docs/ai-work-automation/PHASE2_WORK_EVENT_DESIGN.md §2-3·2-4) [HARD]
+//
+//   ① 백엔드 어디서든 `kind: 'task.…'`·`'candidate.…'` 글자로 사건을 적으면 services/workEvents.js 의 KINDS 에 있어야 한다
+//      (사전 밖 이름은 쓰는 함수가 실행 때 버린다 — 조용히 빠지기 전에 여기서 막는다).
+//   ② work_events 에 직접 쓰지 않는다 — WorkEvent.create/bulkCreate/update 와 `INSERT INTO work_events` 는 services/workEvents.js 안에서만
+//      (마이그레이션·대조군 시험은 예외 — scripts/ 는 보지 않는다).
+// ═══════════════════════════════════════════════
+function checkWorkEvents() {
+  const wePath = `${ROOT}/dev-backend/services/workEvents.js`;
+  const bad = [];
+  if (!fs.existsSync(wePath)) { report('workevents', '업무 사건 사전 · 쓰는 문 하나', false, ['services/workEvents.js 없음']); return; }
+  const weSrc = read(wePath);
+  const kindsBlock = weSrc.slice(weSrc.indexOf('const KINDS = {'), weSrc.indexOf('};', weSrc.indexOf('const KINDS = {')));
+  const kinds = new Set([...kindsBlock.matchAll(/'((?:task|candidate)\.[a-z_]+)'\s*:/g)].map((m) => m[1]));
+  if (!kinds.size) bad.push('services/workEvents.js — KINDS 사전을 읽지 못했다');
+  const files = [];
+  for (const d of ['services', 'routes', 'middleware']) walk(`${ROOT}/dev-backend/${d}`, ['.js'], files);
+  let lits = 0;
+  for (const f of files) {
+    const src = read(f);
+    const r = f.replace(`${ROOT}/dev-backend/`, '');
+    for (const m of src.matchAll(/kind:\s*'((?:task|candidate)\.[a-z_]+)'/g)) {
+      lits += 1;
+      if (!kinds.has(m[1])) bad.push(`${r} — 사전에 없는 사건 이름 '${m[1]}' (services/workEvents.js KINDS 에 먼저 넣는다)`);
+    }
+    if (r === 'services/workEvents.js') continue;
+    if (/WorkEvent\.(create|bulkCreate|update|upsert)\(|INSERT\s+(IGNORE\s+)?INTO\s+`?work_events/i.test(src)) {
+      bad.push(`${r} — work_events 에 직접 쓴다. services/workEvents.record 한 문으로`);
+    }
+  }
+  report('workevents', `업무 사건 사전 · 쓰는 문 하나 (하드 게이트 · 사전 ${kinds.size}개 · 사건 이름 ${lits}곳)`, bad.length === 0, bad);
+}
+
+// ═══════════════════════════════════════════════
 // platformroom — **PlanQ 안내방(channel_type 'platform')은 워크스페이스 대화가 아니다** (2026-11-04 · docs/PLANQ_GUIDE_ROOM_DESIGN.md §1) [래칫]
 //
 //   안내방을 conversations 에 넣었기 때문에, channel_type 을 안 보고 business_id 로만 세는 곳은 조용히 오염된다
@@ -4223,6 +4257,7 @@ const CATEGORIES = {
   capci: checkCapCi,
   savemerge: checkSaveMerge,
   duproute: checkDupRoute,
+  workevents: checkWorkEvents,
   cronalive: checkCronAlive,
   platformroom: checkPlatformRoom,
   modulegate: checkModuleGate,
