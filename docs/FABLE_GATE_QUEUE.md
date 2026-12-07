@@ -2,6 +2,10 @@
 
 
 
+## 2026-12-07 · 세금계산서 «결제 전 발행»(선발행) 설계 (방 15d7bbca) — 설계 DESIGN-FIX (재판정 없이 구현 가능)
+- 고칠 점 6: 회차 노출은 지급기한 14일 창(발송 때 전 회차 sent 라 status 로 못 가름) · receiptTimingOf 순서(발행자>고객 희망>고객 기본값 라이브>after) · 프로젝트 결제 단계 «먼저 발행» 분기 · 법 문구 단정 금지 · «한 번에» 문구 분기 · 대시보드/증빙 탭 «결제 전» 표시.
+- 결정: B(표시한 건만) · 권장 기한 max(발송+3, 지급기한−7) · 미입금 경고는 대시보드 X · clients.tax_invoice_before_payment 1칸 · once+선발행 허용(발행자 확정만). 완료 게이트 필요. 정본 docs/TAX_INVOICE_PRE_ISSUE_DESIGN.md §6.
+
 ## 2026-12-07 · 카톡·WhatsApp 업무 알림 보내기 ① (방 fa3a9891) — 설계 DESIGN-FIX → v2 → 완료 1차 FAIL → 2차 PASS
 - 범위: 표 4개 + notifications.messenger_escalated_at(migrate-messenger.js 배포 슬롯) · services/messenger/*(phone·outsideTitle·providers·send·contacts·paid·escalation) · routes/messenger.js · 알림 설정 «카카오톡·WhatsApp 으로 받기». 실발송 0(키 없음).
 - 1차 차단 B-1: 서명 알림 `/sign/<토큰>`(무인증)이 버튼 경로로 솔라피·Meta 로 나감 → 버튼 경로 허용 목록 `safeLink` + notify(suppressEscalation) 가 messenger_escalated_at 도 찍음.
