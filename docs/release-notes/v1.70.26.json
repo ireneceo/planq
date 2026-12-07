@@ -1,0 +1,112 @@
+{
+  "version": "1.70.26",
+  "date": "2026-12-07",
+  "_auto": true,
+  "_range": "8aca83eb..93eef378",
+  "summary": {
+    "ko": "업무 후보·흐름 정리와 메신저 알림, 세금계산서 선발행까지 지원합니다",
+    "en": "Clearer task candidates & flow, messenger alerts, and pre-issue tax invoices"
+  },
+  "items": [
+    {
+      "ko": {
+        "title": "업무 인박스에 «당장 할 일 / 업무 후보» 구분",
+        "body": "업무 인박스에서 지금 바로 처리할 일과 «업무 후보»를 두 갈래로 나눠 볼 수 있습니다. 후보는 따로 모아 정리함에서 한꺼번에 검토·정리할 수 있습니다."
+      },
+      "en": {
+        "title": "Separate “Do now” and “Task candidates” in Inbox",
+        "body": "In the task Inbox, you can now view immediate tasks and “task candidates” in two separate sections. Candidates are collected in a dedicated tray so you can review and organize them in one place."
+      }
+    },
+    {
+      "ko": {
+        "title": "업무 흐름에 «지금 여기·다음 할 일» 한눈에 보기",
+        "body": "업무 흐름 화면에서 각 고객의 «지금 여기» 단계와 «다음 할 일»을 한 줄로 볼 수 있습니다. 프로젝트·Q sale 진행 상황을 함께 보고, 고객 자체를 프로젝트에 바로 붙일 수 있습니다."
+      },
+      "en": {
+        "title": "See “Now” and “Next step” in the task flow",
+        "body": "On the task flow screen, you can now see each customer’s current step (“Now”) and “Next task” in a single line. Project and Q sale progress show together, and you can directly attach the customer to a project."
+      }
+    },
+    {
+      "ko": {
+        "title": "업무 후보를 체크해서 하나의 업무로 합치기",
+        "body": "여러 곳에서 따로 뽑힌 업무 후보를 체크해 하나의 업무로 합칠 수 있습니다. AI가 «한 덩어리» 후보를 제안해 주고, 실제 합치기는 사용자가 확정합니다."
+      },
+      "en": {
+        "title": "Merge multiple task candidates into one task",
+        "body": "You can now select multiple task candidates that were created separately and merge them into a single task. The AI suggests which candidates belong together, and you make the final decision to merge."
+      }
+    },
+    {
+      "ko": {
+        "title": "세금계산서 «결제 전 발행»(선발행) 지원",
+        "body": "Q Bill에서 결제 전에 미리 발행할 세금계산서를 표시해 둘 수 있습니다. 표시한 건만 «발행 필요» 목록에 모여, 선발행 대상을 한 번에 관리할 수 있습니다."
+      },
+      "en": {
+        "title": "Support for pre-issuing tax invoices before payment",
+        "body": "In Q Bill, you can now mark tax invoices that should be issued before payment. Only marked items appear in the “Need to issue” list, so you can manage pre-issued invoices in one place."
+      }
+    },
+    {
+      "ko": {
+        "title": "카카오톡·WhatsApp으로 안 읽은 업무 알림 받기",
+        "body": "안 읽은 업무 알림을 카카오톡(알림톡)과 WhatsApp으로 받아볼 수 있습니다. 번호를 연결하고 알림 종류별로 켜거나 끄며, 메시지의 [PlanQ 에서 보기] 버튼으로 바로 열 수 있습니다."
+      },
+      "en": {
+        "title": "Get unread task alerts via KakaoTalk and WhatsApp",
+        "body": "You can now receive unread task alerts through KakaoTalk (notification messages) and WhatsApp. Link your phone number, choose which alert types to receive, and open items directly with the “View in PlanQ” button."
+      }
+    },
+    {
+      "ko": {
+        "title": "Cue에서 질문에 파일 붙이고 바로 열어보기",
+        "body": "Cue에 질문을 보낼 때 파일을 함께 첨부할 수 있고, 답변에서 해당 파일을 바로 열어볼 수 있습니다. Cue에서 파일·폴더·문서 도구도 곧바로 띄울 수 있습니다."
+      },
+      "en": {
+        "title": "Attach and open files directly in Cue conversations",
+        "body": "When asking questions in Cue, you can now attach files and open them directly from the answer. You can also launch file, folder, and document tools right from Cue."
+      }
+    },
+    {
+      "ko": {
+        "title": "사람 이름을 누르면 «사람 카드»로 관련 업무 한눈에",
+        "body": "고객·멤버 이름을 누르면 사람 카드가 열려, 그 사람과 관련된 업무·프로젝트·Q sale·일정·문서·서명·파일·근태 등을 한 화면에서 볼 수 있습니다."
+      },
+      "en": {
+        "title": "Open a “Person card” with all related work by name",
+        "body": "Clicking a customer or member name now opens a person card, where you can see their related tasks, projects, Q sale items, schedules, documents, signatures, files, and attendance in one view."
+      }
+    },
+    {
+      "ko": {
+        "title": "Q Talk에서 상대방 «입력 중…» 상태 표시",
+        "body": "Q Talk 채팅에서 상대가 메시지를 입력하는 동안 입력줄 위에 점 세 개와 이름으로 «입력 중…» 상태가 표시됩니다. 대화 타이밍을 더 자연스럽게 맞출 수 있습니다."
+      },
+      "en": {
+        "title": "See “typing…” indicators in Q Talk chats",
+        "body": "In Q Talk chats, when the other side is typing, you’ll now see a “typing…” indicator with three dots and their name above the input bar. This makes conversation timing feel more natural."
+      }
+    },
+    {
+      "ko": {
+        "title": "그 밖의 개선 및 자잘한 오류 수정",
+        "body": "메일에서 뽑은 업무 후보 등록·거절 시 멈추던 문제를 고쳤고, 자동 숨김된 후보가 인박스·패널에 계속 보이던 현상을 수정했습니다. Q Talk 채팅 머리·Cue 답변 보기, 근태 설정·출근 묻기 화면, 맥 앱 아이콘 등도 더 자연스럽게 다듬었습니다."
+      },
+      "en": {
+        "title": "Other improvements and minor fixes",
+        "body": "We fixed an issue where registering or rejecting email-based task candidates could freeze the screen, and another where auto-hidden candidates still appeared in Inbox and panels. We also refined Q Talk headers and Cue answer display, attendance prompts and settings, and the macOS app icon for a smoother overall experience."
+      }
+    },
+    {
+      "ko": {
+        "title": "보안과 안정성 강화",
+        "body": "데이터를 더 안전하게 지키도록 보안과 안정성을 강화했습니다."
+      },
+      "en": {
+        "title": "Security and stability improvements",
+        "body": "We strengthened security and stability to keep your data safer."
+      }
+    }
+  ]
+}
