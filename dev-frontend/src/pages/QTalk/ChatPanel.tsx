@@ -4082,6 +4082,9 @@ const DraftBody = styled.div`
   color: #1E293B;
   line-height: 1.5;
   margin-bottom: 8px;
+  /* 초안 본문의 줄바꿈을 그대로 — 수정 칸(textarea)과 같은 모양으로 보이게 */
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 `;
 
 const DraftEditArea = styled.textarea`
