@@ -2534,6 +2534,9 @@ router.get('/extracted-candidates', authenticateToken, async (req, res, next) =>
     const candWhere = projIds.length > 0
       ? { status: 'pending', [Op.or]: [{ project_id: projIds }, { business_id: businessId, email_thread_id: { [Op.ne]: null } }] }
       : { status: 'pending', business_id: businessId, email_thread_id: { [Op.ne]: null } };
+    // ★ 30일 지난 후보는 cron(services/candidateCleanup.js)이 hidden_at 을 찍는다 — 대화방 패널(projects.js)만
+    //   그걸 보고 여기는 안 봐서, 숨긴 후보가 업무 인박스에 계속 떴다(2026-12-07 Irene «필요없는데 계속 나와»).
+    if (req.query.include_hidden !== 'true') candWhere.hidden_at = null;
     const cands = await TaskCandidate.findAll({
       where: candWhere,
       include: [

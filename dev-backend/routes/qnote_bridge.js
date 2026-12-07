@@ -70,7 +70,9 @@ router.get('/:businessId/qnote-sessions/:sid/task-candidates',
       const businessId = Number(req.params.businessId);
       const sid = Number(req.params.sid);
       const rows = await TaskCandidate.findAll({
-        where: { qnote_session_id: sid, business_id: businessId, status: 'pending' },
+        where: { qnote_session_id: sid, business_id: businessId, status: 'pending',
+          // 30일 지난 후보는 cron 이 숨긴다(candidateCleanup) — 대화방 패널과 같은 술어
+          ...(req.query.include_hidden === 'true' ? {} : { hidden_at: null }) },
         include: [{ model: User, as: 'guessedAssignee', attributes: ['id', 'name'], required: false }],
         order: [['id', 'DESC']],
       });

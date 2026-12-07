@@ -2222,7 +2222,9 @@ router.get('/:businessId/email-threads/:id/task-candidates',
       const thread = await accessibleThread(req);
       if (!thread) return errorResponse(res, 'thread_not_found', 404);
       const rows = await TaskCandidate.findAll({
-        where: { email_thread_id: thread.id, status: 'pending' },
+        where: { email_thread_id: thread.id, status: 'pending',
+          // 30일 지난 후보는 cron 이 숨긴다(candidateCleanup) — 대화방 패널과 같은 술어
+          ...(req.query.include_hidden === 'true' ? {} : { hidden_at: null }) },
         include: [{ model: User, as: 'guessedAssignee', attributes: ['id', 'name'], required: false }],
         order: [['id', 'DESC']],
       });
