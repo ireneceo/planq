@@ -73,8 +73,8 @@ function billEventMeta(type: ApiBillEvent['event_type'], detail: Record<string, 
       // 채팅·메일 전달 결과 — 한 채널이라도 실패면 실패로 보인다
       const failed = detail && (detail.chat === 'failed' || detail.email === 'failed');
       return failed
-        ? { key: 'delivery_failed', fallback: '전달 실패', color: '#DC2626' }
-        : { key: 'delivered', fallback: '전달 완료', color: '#14B8A6' };
+        ? { key: 'delivery_failed', fallback: 'Delivery failed', color: '#DC2626' }
+        : { key: 'delivered', fallback: 'Delivered', color: '#14B8A6' };
     }
     case 'commented':
       if (kind === 'payment_notified') return { key: 'payment_alert', fallback: '송금 완료 알림', color: '#F59E0B' };
