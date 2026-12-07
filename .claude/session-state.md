@@ -14,10 +14,11 @@
 - 운영 반영: 다음 배포 때 — `migrate-candidate-bundle.js` 는 deploy-planq.sh 에 reload 전 등록됨.
 - 다음 할 일(비차단): 합치기 창이 카드에서 고친 제목을 반영 · 배포 뒤 덩어리 제안 수락률 보고 3회 측정 다시(`node dev-backend/scripts/check-candidate-bundle.js --runs 3 --base <이 커밋 이전>`) · 별건 «내용 추가»(merge-into) 작성자 규칙.
 
-### 🔄 업무관리 자동화 — 결함 E1~E5·P1 고침 + Phase 2 설계 초안 (방 c3e54f8b · 2026-12-07 · [Opus] 구현 · Fable 완료 검증·설계 판정 진행 중)
-- 결함 커밋(dev 실호출 확인): e813a2c63 E1 청구서 전달 결과 ENUM delivered(마이그레이션 `migrate-bill-event-delivered.js` 배포 슬롯 등록) · a9c8ade1c E2 프로젝트 종료 이전 상태·이력 · 1d587b77a E3 서명 메일 결과 기록(email_logs 연결·실패 감사) · 6ac652caa E4 메일 후보 등록/거절 문 + 실패 알림 · a290750d6 P1 후보 목록 보는 사람 범위 · f32c27578 E5 감사 경유 agent:<공급자>(_subject.auditVia) · 2b2e6feba 이름표 기본값.
-- Phase 2 설계 초안 `docs/ai-work-automation/PHASE2_WORK_EVENT_DESIGN.md` — 운영 읽기 실측(후보 59: 보냄 17·버림 6·무시 25(42%) · 추출 1회 $0.0003) 포함. 결정 D1~D5 는 Fable 판정 뒤 Irene 에게 단계별로.
-- 다음: Fable 판정 반영 → Irene 에게 2-A(업무 사건 표) 부터 합의 질문.
+### 답 기다림: 업무관리 자동화 Phase 2 — 순서·범위(v2)대로 갈까 · 첫 단계(업무 판단 기록) 보관 2년 고정으로 할까 (방 c3e54f8b · 2026-12-07 · [Opus] · Fable 설계 DESIGN-FIX → v2 반영 · 결함 묶음 Fable 완료 검증 PASS)
+- 한 일(커밋, dev 실호출 확인): e813a2c63 E1 청구서 전달 결과(ENUM delivered · 마이그레이션 배포 슬롯) · a9c8ade1c E2 프로젝트 종료 이력 · 1d587b77a E3 서명 메일 기록 · 6ac652caa E4 메일 후보 등록 문 · a290750d6+fba70285f P1 후보 목록 보는 사람 범위 · f32c27578 E5 감사 경유 · 11901760f+b5472c30b+2d1bb4841 Q note 후보 사적 공간(새로 찾은 노출 — 남의 노트 후보를 세션 번호로 읽음). Fable: 결함 묶음 1차 FAIL→2차 PASS · 노트 후보 1·2차 FAIL→3차 PASS.
+- 설계: `docs/ai-work-automation/PHASE2_WORK_EVENT_DESIGN.md` v2 — 순서 ① 업무 판단 기록 표 → ③ «확인 필요» 업무 후보 칸 → ② 상태 한 길 → 추출 기본 켬 → ④ 완료 제안(운영 맞는 사례 0 — 먼저 조용히 잰다) → ⑤ 자동 배치. 질문은 단계 직전에 하나씩(D2 → N1·N2·N4 → N3 → D3).
+- 묻는 것: Phase 2 를 v2 순서·범위로 진행 + 2-A 업무 판단 기록 보관 2년 고정(대안 1년 / 플랜 보관기간 따름).
+- 답이 오면: 2-A 구현(work_events 표·쓰는 문·사전·가드·대조 검사·노트 후보 owner_user_id) → Fable 완료 검증 → 2-C 질문(N1·N2·N4).
 
 ### 답 기다림 (이전): 업무관리 자동화 Phase 1 보고서 승인 · 결함 먼저 고칠지 · 추출 방향 → Irene «권고대로»(12-07) (방 c3e54f8b · 2026-12-07 · [Opus] · Fable 안 씀 — 읽기 전용 조사·실측)
 - 원문: «업무상태를 우리 플랫폼 안에서 스스로 파악해서 완료 관리 … 업무추출 더 적극적으로 … 확인필요에서 추출리스트·업무로보내기 한곳에서 … 모든 단계를 나하고 기획적으로 정확히 소통» + Phase 1~7 지시서(지금은 개발 안 함 · Phase 1 감사 → 승인 대기).
