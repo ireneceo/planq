@@ -1553,7 +1553,7 @@ async function approve(task, actor, { note = null } = {}) {
   let newStatus = task.status;
   const t = await sequelize.transaction();
   try {
-    await reviewer.update({ state: 'approved', action_at: new Date() }, { transaction: t });
+    await reviewer.update({ state: 'approved', action_at: new Date(), seen_at: reviewer.seen_at || new Date() }, { transaction: t });
     await logHistory({
       taskId: task.id, eventType: 'approve',
       actorUserId: actor.userId, actorRole: 'reviewer',
@@ -1627,7 +1627,8 @@ async function requestRevision(task, actor, { note } = {}) {
   let revisionComment = null;
   const t = await sequelize.transaction();
   try {
-    await reviewer.update({ state: 'revision', action_at: new Date() }, { transaction: t });
+    await reviewer.update({ state: 'revision', action_at: new Date(), seen_at: reviewer.seen_at || new Date() }, { transaction: t });
+    await task.update({ revision_seen_at: null }, { transaction: t });   // 담당자 «열어봄» 은 이 수정요청부터 다시
     // 수정 요청은 댓글을 반드시 남긴다 (#112 — 이 댓글에 참고 파일을 첨부한다).
     //   사유를 비웠으면 본문도 비운다 — «위 댓글 참고» 는 화면이 언어별로 그린다(DB 에 문구를 넣지 않는다).
     revisionComment = await TaskComment.create({
@@ -2003,7 +2004,7 @@ async function addReviewer(task, actor, { userId } = {}) {
     // 진행 중인 라운드에 추가되면 전체 리셋 (아직 안 본 사람이 생겼다)
     if (inReviewRound(task)) {
       await TaskReviewer.update(
-        { state: 'pending', reverted_once: false, action_at: null },
+        { state: 'pending', reverted_once: false, action_at: null, seen_at: null, seen_tracked: true },
         { where: { task_id: task.id }, transaction: t }
       );
       await task.update({ status: 'reviewing' }, { transaction: t });

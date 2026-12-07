@@ -114,6 +114,8 @@ export const AddTaskInGroupBtn = styled.button`display:inline-flex;align-items:c
 export const AddTaskInGroupRow = styled.div`display:flex;align-items:center;gap:8px;padding:6px 12px 6px 40px;min-width:520px;@media(max-width:640px){min-width:0;}`;
 export const AddTaskInGroupInput = styled.input`flex:0 1 360px;font-size:0.8125rem;color:#0F172A;border:1px solid #14B8A6;background:#F0FDFA;padding:5px 10px;border-radius:6px;font-family:inherit;height:30px;box-sizing:border-box;&:focus{outline:none;box-shadow:0 0 0 2px rgba(20,184,166,0.15);}&::placeholder{color:#94A3B8;}`;
 export const AddTaskInGroupGo = styled.button`height:30px;padding:0 14px;background:#14B8A6;color:#FFF;border:none;border-radius:6px;font-size:0.75rem;font-weight:700;cursor:pointer;font-family:inherit;&:hover:not(:disabled){background:#0D9488;}&:disabled{opacity:0.5;cursor:not-allowed;}`;
+// «열어봄»(docs/TASK_REVIEW_SEEN_DESIGN.md) — 상태 칸이 좁아 알약 아래 작은 글로 둔다
+export const SeenUnder = styled.span`display:block;font-size:0.625rem;line-height:1.1;color:#64748B;white-space:nowrap;text-align:center;`;
 export const StatusPill = styled.span<{$bg:string;$fg:string;$clickable?:boolean}>`
   padding:2px 8px;background:${p=>p.$bg};color:${p=>p.$fg};font-size:0.625rem;font-weight:600;
   border-radius:8px;white-space:nowrap;${p=>p.$clickable?'cursor:pointer;user-select:none;&:hover{filter:brightness(0.96);}':''}

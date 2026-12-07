@@ -144,7 +144,7 @@ router.get('/my-week', authenticateToken, async (req, res, next) => {
         { model: Project, attributes: ['id', 'name'], required: false },
         { model: User, as: 'assignee', attributes: ['id', 'name', 'name_localized'], required: false },
         // 관점별 라벨·퀵액션 분기가 all-tasks 와 같은 근거로 판정되게 reviewer row 를 같이 준다.
-        { model: TaskReviewer, as: 'reviewers', attributes: ['id', 'user_id', 'state', 'is_client'], required: false },
+        { model: TaskReviewer, as: 'reviewers', attributes: ['id', 'user_id', 'state', 'is_client', 'seen_at', 'seen_tracked'], required: false },
         { model: TaskWatcher, as: 'watchers', attributes: ['id', 'user_id', 'role'], required: false },
       ],
       order: [['due_date', 'ASC'], ['priority_order', 'ASC'], ['created_at', 'ASC']],
@@ -195,6 +195,13 @@ router.get('/my-week', authenticateToken, async (req, res, next) => {
     //   내부 운영 라벨이 고객 화면에 그대로 나간다(Fable 실증 F2). all-tasks 와 같은 게이트.
     const tagScope = await getUserScope(uid, businessId, req.user.platform_role);
     if (!tagScope.isClient) await require('./task_tags').attachTagsTo(tasksJson, businessId);
+    // «열어봄»(docs/TASK_REVIEW_SEEN_DESIGN.md)은 우리 쪽만 — 이 라우트는 고객 직렬화를 안 태우므로 여기서 지운다.
+    if (tagScope.isClient) {
+      for (const tj of tasksJson) {
+        delete tj.revision_seen_at;
+        for (const r of tj.reviewers || []) { delete r.seen_at; delete r.seen_tracked; }
+      }
+    }
     // 직접 정렬(사람별·보기별 업무 순서) — my_order {tag?,project?,due?}. 2차 쿼리 1회. 정본 services/taskUserOrder.js (docs/TASK_USER_ORDER_DESIGN.md)
     if (!tagScope.isClient) {
       const posMap = await require('../services/taskUserOrder').readPositions(uid, businessId, tasksJson.map((t) => t.id));

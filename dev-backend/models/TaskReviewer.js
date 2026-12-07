@@ -41,6 +41,20 @@ TaskReviewer.init({
     allowNull: true,
     comment: '마지막 승인/수정요청 액션 시각',
   },
+  // 이번 회차에 이 컨펌자가 업무 상세를 처음 연 시각 (2026-12-07 docs/TASK_REVIEW_SEEN_DESIGN.md).
+  //   단계 계산·확인필요·배지에는 쓰지 않는다 — 기다리는 담당자에게 «열어봄» 을 보여 주는 정보일 뿐.
+  //   다시 확인요청(회차 초기화)·확인 중 컨펌자 추가 때 비운다. 찍는 문은 services/actions/task_seen_actions.js 하나.
+  seen_at: {
+    type: DataTypes.DATE,
+    allowNull: true,
+  },
+  // 이 행의 «열어봄» 을 믿어도 되는가 — 기능 전에 시작된 회차(옛 행)는 0 이라 «아직 안 열어봄» 을 그리지 않는다.
+  //   새 행·새 회차는 1. 운영 칸은 scripts/migrate-task-review-seen.js (옛 행 0 · 기본값 1).
+  seen_tracked: {
+    type: DataTypes.BOOLEAN,
+    allowNull: false,
+    defaultValue: true,
+  },
   added_by_user_id: {
     type: DataTypes.INTEGER,
     allowNull: false,

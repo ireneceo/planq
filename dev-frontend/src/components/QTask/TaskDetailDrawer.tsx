@@ -21,6 +21,8 @@ import { onFlushPendingSaves } from '../../services/pendingSaves';
 import { keepaliveJson } from '../../services/keepaliveFetch';
 import { draftStorageKey, readDraftRecord, writeDraftRecord, clearDraftRecord } from '../../services/draftStore';
 import { formatDate } from '../../utils/dateFormat';
+import { reviewerSeenSuffix, revisionSeenText } from './reviewSeen';
+import { onSocket } from '../../services/socket';
 import CalendarPicker from '../Common/CalendarPicker';
 import SingleDateField from '../Common/SingleDateField';
 import PlanQSelect from '../Common/PlanQSelect';
@@ -138,6 +140,7 @@ const rowAt = (r: { createdAt?: string; created_at?: string } | null | undefined
 interface ReviewerRow {
   id: number; user_id: number; state: 'pending'|'approved'|'revision';
   is_client: boolean; reverted_once: boolean; action_at: string | null;
+  seen_at?: string | null; seen_tracked?: boolean | number | null;   // «열어봄»(docs/TASK_REVIEW_SEEN_DESIGN.md) — 고객 응답엔 없음
   user?: { id: number; name: string };
 }
 /** 참조자(2026-10-27) — 상태 없음. 보기·댓글·첨부만 */
@@ -166,6 +169,7 @@ interface CueMeta {
 }
 interface TaskDetail {
   id: number; title: string; description: string | null; body: string | null;
+  revision_seen_at?: string | null;   // 수정요청 뒤 담당자 «열어봄» — 고객 응답엔 없음
   status: string; priority_order: number | null;
   // #250 — 서버가 이름 사전순으로 실어 보낸다. 편집은 PUT /api/tasks/:id/tags 전용 경로.
   tags?: TaskTagLite[] | null;
@@ -678,6 +682,7 @@ const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
   }, [detailTask?.comments, verEvents]);
 
 
+  const seenPostedRef = useRef<number | null>(null);
   const loadDetail = useCallback(async (id: number) => {
     // ★ 실패를 삼키지 않는다 (2026-08-30). 여태는 `if (dr.success)` 만 처리하고 catch 가
     //   전부 무시해서, 404·403·429·500·네트워크 순단이 **전부 같은 침묵**으로 떨어졌다.
@@ -706,6 +711,8 @@ const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
         return;
       }
       setDetailTask(dr.data);
+      // «열어봄» — 상세를 열 때 한 번(컨펌자: 확인요청 · 담당자: 수정요청). 찍을지는 서버가 정한다(docs/TASK_REVIEW_SEEN_DESIGN.md).
+      if (seenPostedRef.current !== id) { seenPostedRef.current = id; void apiFetch(`/api/tasks/${id}/seen`, { method: 'POST' }).catch(() => null); }
       // 서버 본문을 새로 받았으니 에디터 초안 기억도 버린다 — 안 버리면 옛 초안이
       //   다음 제출에 실려 서버가 방금 준 본문을 되돌린다.
       bodyDraftRef.current = null;
@@ -800,6 +807,18 @@ const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
       if (r.ok && j.success) setKbSaved(true); else setKbErr(true);
     } catch { setKbErr(true); } finally { setKbSaving(false); }
   }, [detailTask, bizId, kbSaving, kbSaved]);
+
+  // §16 — 다른 사람이 승인·수정요청·«열어봄» 하면 서버가 task:updated 를 쏜다 → 컨펌자 칸·이력만 다시 읽는다(본문은 그대로).
+  useEffect(() => {
+    let timer: number | null = null;
+    const off = onSocket<{ id?: number; revision_seen_at?: string | null }>('task:updated', (row) => {
+      if (Number(row?.id) !== taskId) return;
+      if (row && 'revision_seen_at' in row) setDetailTask(prev => prev && prev.id === taskId ? { ...prev, revision_seen_at: row.revision_seen_at ?? null } : prev);
+      if (timer) window.clearTimeout(timer);
+      timer = window.setTimeout(() => { void loadWorkflow(taskId); }, 250);
+    });
+    return () => { off(); if (timer) window.clearTimeout(timer); };
+  }, [taskId, loadWorkflow]);
 
   // #105 — 포커스 일시정지/재개 시 "실제" 시간 즉시 반영.
   //   backend 는 pause 시점에 recomputeActualHours + broadcast 까지 하지만
@@ -1812,6 +1831,7 @@ const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
                   {detailTask.review_round != null && detailTask.review_round > 0 &&
                     (detailTask.status === 'reviewing' || detailTask.status === 'revision_requested') &&
                     <RoundBadge title={t('detail.reviewers.roundTip', 'Review round') as string}>R{detailTask.review_round}</RoundBadge>}
+                  {revisionSeenText(detailTask, reviewers, myId, t as never) && <SeenNote data-testid="task-revision-seen">{revisionSeenText(detailTask, reviewers, myId, t as never)}</SeenNote>}
                   {statusOpen && (
                     <FloatingMenu onDismiss={() => setStatusOpen(false)}><StatusDropdown data-dropdown="status-detail">
                       {/* reviewers 는 별도 로드된 state — detailTask.reviewers(stale/누락 가능) 대신 사용해야
@@ -2050,6 +2070,10 @@ const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
                       ...memberOptions.map(m => ({ value: String(m.user_id), label: m.name + meSuffix(m.user_id) })),
                       ...externalReviewerOptions.map(e => ({ value: String(e.user_id), label: e.name, icon: <PartnerKindBadge kind={e.kind} size="xs" /> })),
                     ]} />
+                  {/* «열어봄»(docs/TASK_REVIEW_SEEN_DESIGN.md) — 이름표(칩)는 폭이 좁아 꼬리가 잘린다(데스크탑 86px 실측) → 칸 아래 줄로 */}
+                  {(() => { const inRound = ['reviewing', 'revision_requested', 'external_review'].includes(detailTask.status);
+                    const lines = reviewers.map(rv => { const sfx = reviewerSeenSuffix(rv, myId, inRound, t as never); return sfx ? { id: rv.user_id, text: (rv.user?.name || `user ${rv.user_id}`) + sfx } : null; }).filter(Boolean) as Array<{ id: number; text: string }>;
+                    return lines.length ? <SeenList data-testid="task-reviewers-seen">{lines.map(l => <span key={l.id}>{l.text}</span>)}</SeenList> : null; })()}
                   {canAddReviewer && reviewers.length > 1 && <PolicySeg>
                     <PolicySegBtn $active={reviewPolicy === 'all'} onClick={() => changePolicy('all')} disabled={actionBusy}>{t('detail.reviewers.policyAll', 'All must approve')}</PolicySegBtn>
                     <PolicySegBtn $active={reviewPolicy === 'any'} onClick={() => changePolicy('any')} disabled={actionBusy}>{t('detail.reviewers.policyAny', 'Any one is enough')}</PolicySegBtn>
@@ -3487,6 +3511,8 @@ const HoldActionRow = styled.div`display:flex;gap:8px;flex-wrap:wrap;padding:2px
 const StatusBadgeWrap = styled.span`position:relative;display:inline-flex;align-items:center;gap:4px;`;
 const StatusBadge = styled.span<{ $bg: string; $fg: string }>`display:inline-flex;align-items:center;gap:2px;padding:3px 10px;font-size:0.6875rem;font-weight:700;background:${p => p.$bg};color:${p => p.$fg};border:none;border-radius:10px;cursor:pointer;user-select:none;&:hover{filter:brightness(0.95);}`;
 const RoundBadge = styled.span`display:inline-flex;align-items:center;padding:2px 6px;font-size:0.625rem;font-weight:800;color:#92400E;background:#FEF3C7;border-radius:6px;letter-spacing:0.3px;`;
+const SeenNote = styled.span`font-size:0.75rem;color:#64748B;white-space:nowrap;`;
+const SeenList = styled.div`display:flex;flex-direction:column;gap:2px;margin-top:4px;font-size:0.75rem;line-height:1.4;color:#64748B;`;
 // N+93 (#10) — 되돌리기 버튼
 const RevertBtn = styled.button`
   display:inline-flex; align-items:center; gap:4px; padding:3px 9px;

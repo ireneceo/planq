@@ -104,3 +104,12 @@ paths:
 > - 내 업무 목록에만 든다(`weekTaskSet.myCollabWeekWhere` ↔ `QTaskPage.inWeekCanonical` 미러) · 우선순위 번호 밖(`taskPriority.collabOnlyIds` ↔ weekSet `isCollabOnlyFor`) · «참조» 탭은 role watcher 만(`utils/taskPeople`).
 > - 담당·컨펌자로 바뀌면 행 흡수(이력 note 에 시간) · 반복 회차는 role 유지·시간 0 · 복사·템플릿은 안 따라감 · 인계는 후임에게 시간 0. AI 도구는 v1 에 없음(`watchersOf` 는 watcher 만).
 > - 회귀 `node dev-backend/scripts/check-task-collaborators.js`(실 HTTP 3003).
+
+> **확인요청·수정요청 뒤 «열어봄» — 단계가 아니라 표시 (2026-12-07, Irene «확인완료/피드백 대기 단계 추가하면 불필요하겠지? 좋은 방법 없을까» → Fable 판정 · «권고대로»(고객 컨펌자 포함) · 설계 `docs/TASK_REVIEW_SEEN_DESIGN.md`)**
+> - **새 단계를 만들지 않는다** — 단계 = «다음에 누가 움직이나». 컨펌자가 봤든 안 봤든 다음 행동이 같다. 빈 곳은 기다리는 사람이 «상대가 열어봤나» 를 모르는 것 하나.
+> - 저장 `task_reviewers.seen_at`·`seen_tracked`(옛 회차 0 → «아직 안 열어봄» 을 안 그림) · `tasks.revision_seen_at`. 찍는 문은 **`services/actions/task_seen_actions.markSeen` 하나**(`POST /api/tasks/:id/seen` — 화면이 상세를 열 때 한 번) + 승인·수정요청 때 같이 찍음. 사칭은 안 찍음.
+> - 비우는 곳: 다시 확인요청(`taskTransition.submitForReview`)·확인 중 컨펌자 추가(회차 초기화) · 수정요청이 올 때 `revision_seen_at`. 화면은 마지막 수정요청 시각보다 뒤일 때만 «담당자 열어봄».
+> - **단계 계산·확인필요·배지·정렬·알림·이력에 섞지 않는다.** 알림 `read_at` 을 «열어봄» 으로 쓰지 않는다.
+> - **고객 응답엔 칸이 없다** — `taskClientView`(revision_seen_at + reviewers[].seen_*) · workflow GET(고객 보는 사람) · my-week(고객 범위). 화면 문구는 `components/QTask/reviewSeen.ts` 한 곳.
+> - 보이는 곳: 상세 컨펌자 칸 아래 줄(칩은 폭이 좁아 꼬리가 잘린다 — 데스크탑 86px 실측) · 상태 옆 «담당자 열어봄» · 목록은 담당자 눈에만(표 = 알약 아래 작은 글, 폰 카드·팝아웃 = 알약 꼬리).
+> - 운영 `migrate-task-review-seen.js`(배포 슬롯) · 회귀 `node dev-backend/scripts/check-task-review-seen.js`(실 HTTP · 진짜 고객 연락처 — dev «client@test» 는 ws 6 멤버 행이 있어 고객으로 안 잡힌다).

@@ -62,7 +62,7 @@ import {
   Spacer,
   StatusDropdown,
   StatusOption,
-  StatusPill,
+  StatusPill, SeenUnder,
   TCell,
   TRow,
   TaskCheck,
@@ -75,6 +75,7 @@ import GroupMoveMenu from './GroupMoveMenu';
 import FloatingMenu from '../../components/Common/FloatingMenu';
 import { GanttHeader, GanttRowTrack, GanttBar, useGanttScrollSync, type GanttRange } from '../../components/Common/GanttTrack';
 import { STATUS_COLOR, displayStatus, getStatusLabel, statusOptionsFor, type StatusCode } from '../../utils/taskLabel';
+import { listSeenText } from '../../components/QTask/reviewSeen';
 import { StatusGlyph } from '../../components/Common/Icons';
 import { getRoles, primaryPerspective } from '../../utils/taskRoles';
 import { deleteTaskRequest } from '../../utils/taskDeleteError';
@@ -380,7 +381,7 @@ const ProjectTaskList: React.FC<Props> = ({
     const dispStatus = displayStatus(task, today);
     const sc = STATUS_COLOR[dispStatus as StatusCode] || STATUS_COLOR.not_started;
     const role = primaryPerspective(getRoles(task, myId));
-    const statusLabel = getStatusLabel(task, role, today, (k, f) => t(k, f || k));
+    const statusLabel = getStatusLabel(task, role, today, (k, f) => t(k, f || k)); const seenText = listSeenText(task, myId, t as never);   // «열어봄» — 표는 알약 아래, 폰은 꼬리
     const isEditing = editingTitle === task.id;
     const prog = task.progress_percent || 0;
     // #206 — 보류/외부컨펌도 완료와 같은 회색(흐르지 않는 상태의 시각 언어)
@@ -443,7 +444,7 @@ const ProjectTaskList: React.FC<Props> = ({
                 {task.title}
               </TaskTitle>
               {/* #353 ⑤ 중요도 — Q Task 목록과 같은 칩. 폰은 둘째 줄(PhoneLine2)에 상태·마감·사람·지연을 모은다 — 상태·기간 칸이 폰에서 숨는다. */}
-              <PhoneBreak aria-hidden="true" /><PhoneLine2><PhoneStatus $bg={sc.bg} $fg={sc.fg}>{statusLabel}</PhoneStatus>{!isDelayed && task.due_date && <PhoneMeta>{t('popout.due', '마감 {{date}}', { date: fmtDueShort(task.due_date) })}</PhoneMeta>}
+              <PhoneBreak aria-hidden="true" /><PhoneLine2><PhoneStatus $bg={sc.bg} $fg={sc.fg}>{statusLabel}{seenText ? ` · ${seenText}` : ''}</PhoneStatus>{!isDelayed && task.due_date && <PhoneMeta>{t('popout.due', '마감 {{date}}', { date: fmtDueShort(task.due_date) })}</PhoneMeta>}
               <ImportanceChip level={task.priority_level} />
               <ProjectTaskRelationChip task={task} myId={myId} businessId={businessId} assigneeColShown={assigneeColShown} />
               {isDelayed && !datesColShown && <DelayBadge>{t('status.delayed', '지연')}</DelayBadge>}</PhoneLine2>
@@ -495,7 +496,7 @@ const ProjectTaskList: React.FC<Props> = ({
               onClick={e => { e.stopPropagation(); setStatusOpenId(statusOpenId === task.id ? null : task.id); }}
               aria-haspopup="listbox" aria-expanded={statusOpenId === task.id}>
               <StatusGlyph code={task.status} /> {statusLabel}
-            </StatusPill>
+            </StatusPill>{seenText && <SeenUnder data-testid="project-task-row-seen">{seenText}</SeenUnder>}
             {statusOpenId === task.id && (
               <FloatingMenu align="center" onDismiss={() => setStatusOpenId(null)}><StatusDropdown data-dropdown>
                 {statusOptionsFor(task).map(s => {

@@ -180,9 +180,9 @@ async function submitForReview({
       autoReviewerAdded = true;
       reviewers = [{ user_id: autoReviewer.userId }];
     }
-    // 새 라운드 — 모든 컨펌자 state 리셋
+    // 새 라운드 — 모든 컨펌자 state 리셋 («열어봄» 도 이 회차부터 다시 센다 — docs/TASK_REVIEW_SEEN_DESIGN.md)
     await TaskReviewer.update(
-      { state: 'pending', reverted_once: false, action_at: null },
+      { state: 'pending', reverted_once: false, action_at: null, seen_at: null, seen_tracked: true },
       { where: { task_id: task.id }, transaction: t }
     );
     await task.update(

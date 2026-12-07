@@ -3246,6 +3246,8 @@
       "state",
       "reverted_once",
       "action_at",
+      "seen_at",
+      "seen_tracked",
       "added_by_user_id",
       "created_at",
       "updated_at"
@@ -3386,6 +3388,7 @@
       "source",
       "request_by_user_id",
       "request_ack_at",
+      "revision_seen_at",
       "cue_kind",
       "cue_context_ref",
       "recurrence_rule",

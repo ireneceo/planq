@@ -82,6 +82,19 @@ router.post('/:id/ack', authenticateToken, async (req, res, next) => { // audit-
 });
 
 // ─────────────────────────────────────────────
+// POST /api/tasks/:id/seen — 상세를 열었다(컨펌자: 확인요청 · 담당자: 수정요청). 찍을지는 서버가 판정한다.
+//   표시 정보일 뿐 — 단계·알림·이력 없음. docs/TASK_REVIEW_SEEN_DESIGN.md
+// ─────────────────────────────────────────────
+router.post('/:id/seen', authenticateToken, async (req, res, next) => { // audit-exempt: «열어봄» 시각은 표시 정보라 감사·이력에 남기지 않는다(설계 §3)
+  try {
+    const task = await loadTaskOrFail(req.params.id, res, req);
+    if (!task) return;
+    const result = await require('../services/actions/task_seen_actions').markSeen(task, actorFrom(req));
+    return sendResult(res, result, (d) => successResponse(res, d));
+  } catch (err) { next(err); }
+});
+
+// ─────────────────────────────────────────────
 // POST /api/tasks/:id/submit-review — 담당자 컨펌 요청 (라운드 시작)
 // Body: { note?: string, body?: string }
 //   ★ `body` 는 **제출 시점의 결과물 본문**이다. 화면이 자동저장을 기다리지 않고 제출해도
@@ -392,7 +405,10 @@ router.get('/:id/workflow', authenticateToken, async (req, res, next) => {
     ]);
 
     const wfTaskJson = task.toJSON();
-    const reviewersJson = reviewers.map((r) => r.toJSON());
+    const viewerIsClientForSeen = await isClientUser(task, req.user.id);
+    // «열어봄» 은 우리 쪽(담당·요청·관찰)만 본다 — 고객 화면에는 싣지 않는다(설계 §2).
+    const reviewersJson = reviewers.map((r) => r.toJSON())
+      .map((r) => (viewerIsClientForSeen ? (({ seen_at, seen_tracked, ...rest }) => rest)(r) : r));
     // ★ 시각은 **두 이름으로** 싣는다 (utils/rowTimestamps.js) — `h.toJSON()` 은 최상위라
     //   전역 override 가 `createdAt` 을 지우는데 화면은 그 이름을 읽어, 히스토리 시각이
     //   2026-04-25 부터 **빈칸**이었다(Fable 실측: 업무 #692 2건 모두 ""). 댓글과 같은 계열.

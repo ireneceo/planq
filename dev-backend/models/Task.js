@@ -161,6 +161,12 @@ Task.init({
     allowNull: true,
     comment: '담당자가 [요청 확인완료] 누른 시각',
   },
+  // 수정요청 뒤 담당자가 업무 상세를 처음 연 시각(2026-12-07 docs/TASK_REVIEW_SEEN_DESIGN.md) — 표시 정보일 뿐(단계·배지 X).
+  //   수정요청이 올 때마다 비운다. 화면은 마지막 수정요청 시각보다 뒤일 때만 «담당자 열어봄» 으로 그린다. 고객에게는 싣지 않는다.
+  revision_seen_at: {
+    type: DataTypes.DATE,
+    allowNull: true,
+  },
   // ★ 아래 둘은 **이름이 비슷하지만 완전히 다른 개념**이다. 헷갈리면 사고가 난다.
   //   · priority_order — 사용자가 **주간 목록에서 손으로 매기는 랭킹**(1=맨 위).
   //     쓰기 경로가 routes/task_priority.js 하나뿐이고(다른 경로는 400 으로 막힘),

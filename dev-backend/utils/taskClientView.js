@@ -45,6 +45,8 @@ const BLOCKED_FIELDS = [
   'security_level',
   // 2026-10-27 참조자 — 내부 멤버 목록이다(1차는 고객 참조자 없음 · Fable 설계 판정).
   'watchers',
+  // 2026-12-07 «열어봄» — 우리 쪽만 보는 표시(docs/TASK_REVIEW_SEEN_DESIGN.md). 컨펌자 행의 seen_* 는 아래에서 지운다.
+  'revision_seen_at',
 ];
 
 // 단일 task plain object 를 고객용으로 정제 (in-place 아님 — 얕은 복사 후 반환).
@@ -54,6 +56,14 @@ function serializeTaskForClient(json) {
 
   for (const f of BLOCKED_FIELDS) {
     if (f in out) delete out[f];
+  }
+
+  if (Array.isArray(out.reviewers)) {
+    out.reviewers = out.reviewers.map((r) => {
+      if (!r || typeof r !== 'object') return r;
+      const { seen_at, seen_tracked, ...rest } = r;
+      return rest;
+    });
   }
 
   // 댓글: shared(고객 공유) 만 노출. internal/personal 차단.

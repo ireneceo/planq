@@ -471,7 +471,12 @@
     "hasUnread": "New activity (comments · changes) — clears when opened",
     "capped": "There are many tasks — showing the latest {{n}}. Narrow it down with search or filters.",
     "loadingRest": "Loading the rest of your tasks…",
-    "moreRows": "Showing more…"
+    "moreRows": "Showing more…",
+    "seen": {
+      "one": "Opened",
+      "none": "Not opened",
+      "count": "{{n}}/{{total}} opened"
+    }
   },
   "empty": {
     "title": "Start your first task",
@@ -715,7 +720,10 @@
       "warnBody": "Adding a reviewer during an active round resets all reviewers to pending. Previous approvals will need to be re-confirmed.",
       "warnConfirm": "Add and reset",
       "external": "External",
-      "roundTip": "Review round"
+      "roundTip": "Review round",
+      "seenAt": "Opened {{time}}",
+      "notSeen": "Not opened yet",
+      "assigneeSeenAt": "Assignee opened {{time}}"
     },
     "history": {
       "title": "History",

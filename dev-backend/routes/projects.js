@@ -3059,7 +3059,7 @@ router.get('/:id/tasks', authenticateToken, async (req, res, next) => {
       include: [
         { model: User, as: 'assignee', attributes: ['id', 'name', 'name_localized'], required: false },
         { model: User, as: 'requester', attributes: ['id', 'name', 'name_localized'], required: false },
-        { model: TaskReviewer, as: 'reviewers', attributes: ['id', 'user_id', 'state', 'is_client'], required: false },
+        { model: TaskReviewer, as: 'reviewers', attributes: ['id', 'user_id', 'state', 'is_client', 'seen_at', 'seen_tracked'], required: false },
         { model: TaskWatcher, as: 'watchers', attributes: ['id', 'user_id', 'role'], required: false },
       ],
       order: [['created_at', 'DESC']],
@@ -3537,7 +3537,7 @@ router.get('/workspace/:businessId/all-tasks', authenticateToken, async (req, re
         { model: Project, attributes: ['id', 'name', 'client_company', 'status'] },
         { model: User, as: 'assignee', attributes: ['id', 'name', 'name_localized'], required: false },
         { model: User, as: 'requester', attributes: ['id', 'name', 'name_localized'], required: false },
-        { model: TaskReviewer, as: 'reviewers', attributes: ['id', 'user_id', 'state', 'is_client'], required: false },
+        { model: TaskReviewer, as: 'reviewers', attributes: ['id', 'user_id', 'state', 'is_client', 'seen_at', 'seen_tracked'], required: false },
         { model: TaskWatcher, as: 'watchers', attributes: ['id', 'user_id', 'role'], required: false },
       ],
       // id 로 순서를 못 박는다 — 같은 초에 만든 업무(일괄 생성·AI 분해)는 created_at 이 같아 쪽마다 순서가 달라지고,

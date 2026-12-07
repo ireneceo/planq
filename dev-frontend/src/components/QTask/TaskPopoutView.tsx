@@ -64,6 +64,7 @@ import TaskDetailDrawer, { type DrawerMemberOption } from './TaskDetailDrawer';
 import PopoutUrgentBand, { type UrgentRequestItem } from './PopoutUrgentBand';
 import PopoutInboxBand from './PopoutInboxBand';
 import { STATUS_COLOR, displayStatus, getStatusLabel, type StatusCode } from '../../utils/taskLabel';
+import { listSeenSuffix } from './reviewSeen';
 import { getRoles, primaryPerspective } from '../../utils/taskRoles';
 import TagChips, { type TaskTagLite } from './TagChips';
 import TagQuickMenu from './TagQuickMenu';
@@ -687,7 +688,7 @@ const TaskPopoutView: React.FC<TaskPopoutViewProps> = ({ pinSlot, embedded }) =>
                           ? <StatusDot $bg={color.bg} $fg={color.fg} role="img" data-testid="task-popout-status-dot"
                             aria-label={focus.liveFor(tk) ? t('popout.act.workingNow', '지금 작업중') as string : getStatusLabel(tk, role, todayStr, t as never)}
                             title={focus.liveFor(tk) ? t('popout.act.workingNow', '지금 작업중') as string : getStatusLabel(tk, role, todayStr, t as never)} />
-                          : <Badge $bg={color.bg} $fg={color.fg}><LiveStatusText live={focus.liveFor(tk)}>{getStatusLabel(tk, role, todayStr, t as never)}</LiveStatusText></Badge>}
+                          : <Badge $bg={color.bg} $fg={color.fg}><LiveStatusText live={focus.liveFor(tk)}>{getStatusLabel(tk, role, todayStr, t as never) + listSeenSuffix(tk, myId, t as never)}</LiveStatusText></Badge>}
                         <RowTitle data-row-title="">{tk.title}</RowTitle>
                         {/* #353 ⑤ 중요도 — 목록·프로젝트 목록과 **같은 칩**을 쓴다(베끼면 갈라진다). */}
                         <ImportanceChip level={tk.priority_level} />

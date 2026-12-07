@@ -26,6 +26,7 @@ import PlanQSelect from '../../components/Common/PlanQSelect';
 import { todayInTz, mondayOfDateStr, addDaysStr, detectBrowserTz } from '../../utils/timezones';
 import { inTodaySet, isUnackedRequestToMe, isFutureOnly } from '../../utils/todayTaskSet';
 import { STATUS_CODES, STATUS_COLOR, displayStatus, getStatusLabel, statusOptionsFor, type StatusCode } from '../../utils/taskLabel';
+import { listSeenText } from '../../components/QTask/reviewSeen';
 import { getRoles, primaryPerspective } from '../../utils/taskRoles';
 import TaskQuickSearch from '../../components/QTask/TaskQuickSearch';
 import TaskDetailDrawer from '../../components/QTask/TaskDetailDrawer';
@@ -2243,6 +2244,7 @@ const QTaskPage:React.FC=()=>{
                 const sc=STATUS_COLOR[_dispStatus as StatusCode]||STATUS_COLOR.not_started;
                 const _role=primaryPerspective(getRoles(task,myId));
                 const _statusLabel=getStatusLabel(task,_role,todayStr,(k,f)=>t(k,f||k));
+                const _seenText=listSeenText(task,myId,t as never);   // «열어봄»(docs/TASK_REVIEW_SEEN_DESIGN.md) — 표는 알약 아래, 폰은 꼬리
                 const prog=task.progress_percent||0;
                 const _due=task.due_date?task.due_date.slice(0,10):'';
                 const dColor=(!_due||task.status==='completed'||task.status==='canceled')?'default':(_due<todayStr?'overdue':(_due===todayStr?'today':'default'));
@@ -2267,8 +2269,8 @@ const QTaskPage:React.FC=()=>{
                     return(
                       <PhoneTaskRow
                         taskId={task.id} title={task.title}
-                        statusCode={_dispStatus} statusPlain={String(_statusLabel)}
-                        statusLabel={<LiveStatusText live={focus.liveFor(task)}>{_statusLabel}</LiveStatusText>}
+                        statusCode={_dispStatus} statusPlain={String(_statusLabel)+(_seenText?` · ${_seenText}`:'')}
+                        statusLabel={<LiveStatusText live={focus.liveFor(task)}>{_statusLabel}{_seenText?` · ${_seenText}`:''}</LiveStatusText>}
                         color={sc} compact={phoneDensity.compact} qa={qa}
                         completeBlocked={completeBlocked(task.status)}
                         completeBlockedHint={t('hold.completeBlocked','보류 해제 후 완료 처리할 수 있어요') as string}
@@ -2574,6 +2576,7 @@ const QTaskPage:React.FC=()=>{
                         title={task.status==='on_hold'&&task.hold_reason ? task.hold_reason : isCollabOnlyFor(task,myId) ? t('collab.statusByLead','상태는 대표 담당이 바꿔요') : t('list.statusHint','클릭하면 단계 선택')}
                         aria-haspopup={isCollabOnlyFor(task,myId)?undefined:'listbox'} aria-expanded={statusDropdownId===task.id}
                       >{focus.liveFor(task)?<LiveStatusText live>{_statusLabel}</LiveStatusText>:<><StatusGlyph code={task.status} /> {_statusLabel}</>}</StatusPill>
+                      {_seenText&&<SeenUnder data-testid="task-row-seen">{_seenText}</SeenUnder>}
                       {statusDropdownId===task.id&&(
                         <FloatingMenu align="center" onDismiss={()=>setStatusDropdownId(null)}><StatusDropdown data-dropdown="status">
                           {statusOptionsFor(task).map(s=>{const c=STATUS_COLOR[s as StatusCode]||STATUS_COLOR.not_started;return(
@@ -3734,8 +3737,9 @@ const UnreadDotSpacer=styled.span`flex-shrink:0;width:6px;height:6px;display:inl
 //   버튼+칩 묶음을 통째로 가운데 맞추면 칩 글자 길이(진행중 44 · 진행대기 53 · 확인요청중 62px)만큼
 //   버튼이 행마다 0~15px 씩 옆으로 밀려 열이 삐뚤삐뚤했다. 칩과 상태 메뉴는 이 칸이 기준이다.
 const StatusPillSlot=styled.span`
-  display:inline-flex;align-items:center;min-width:0;position:relative;
+  display:inline-flex;flex-direction:column;align-items:center;gap:1px;min-width:0;position:relative;
 `;
+const SeenUnder=styled.span`font-size:0.625rem;line-height:1.1;color:#64748B;white-space:nowrap;`;
 const StatusPill=styled.span<{$bg:string;$fg:string;$clickable?:boolean}>`
   padding:2px 8px;background:${p=>p.$bg};color:${p=>p.$fg};font-size:0.625rem;font-weight:700;
   border-radius:8px;white-space:nowrap;${p=>p.$clickable?'cursor:pointer;user-select:none;&:hover{opacity:0.8;}':''}

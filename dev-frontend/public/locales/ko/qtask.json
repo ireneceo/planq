@@ -184,7 +184,12 @@
     "hasUnread": "새 활동(댓글·변경) — 열면 사라집니다",
     "capped": "업무가 많아 최근 {{n}}건만 보여요. 검색이나 필터로 좁혀 보세요.",
     "loadingRest": "나머지 업무를 불러오는 중…",
-    "moreRows": "이어서 보여 주는 중…"
+    "moreRows": "이어서 보여 주는 중…",
+    "seen": {
+      "one": "열어봄",
+      "none": "안 열어봄",
+      "count": "{{n}}/{{total}} 열어봄"
+    }
   },
   "empty": {
     "title": "업무를 시작해 보세요",
@@ -715,7 +720,10 @@
       "warnBody": "컨펌자를 추가하면 모든 컨펌자가 대기 상태로 리셋됩니다. 이미 승인한 분들도 다시 검토가 필요합니다.",
       "warnConfirm": "추가하고 리셋",
       "external": "외부",
-      "roundTip": "컨펌 회차"
+      "roundTip": "컨펌 회차",
+      "seenAt": "열어봄 {{time}}",
+      "notSeen": "아직 안 열어봄",
+      "assigneeSeenAt": "담당자 열어봄 {{time}}"
     },
     "history": {
       "title": "히스토리",
