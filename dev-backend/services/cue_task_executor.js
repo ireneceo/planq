@@ -190,7 +190,13 @@ function inferCueKind(task) {
 
 // ─── 메인 entrypoint ──────────────────────────────────────
 
-async function executeForTask(taskId, opts = {}) {
+// 업무 사건 기록(work_events)의 주체 = Cue(계정 + 맡긴 사람) — 바깥 요청·외부 AI 도구의 문맥을 덮는다(Fable 2-A 차단 B1:
+//   자동 실행의 제출이 «사람 · screen» 으로 남았다). 맡긴 사람은 아래에서 권한 주체를 확인한 뒤 채운다.
+function executeForTask(taskId, opts = {}) {
+  const we = require('./workEvents');
+  return we.withActor({ kind: 'cue', userId: null, onBehalfOfUserId: null }, () => executeForTaskInner(taskId, opts));
+}
+async function executeForTaskInner(taskId, opts = {}) {
   // opts.revisionNote  — revision_requested 시 사용자 피드백 (system prompt 에 포함)
   // opts.commentNote   — task 댓글에서 트리거된 경우 댓글 본문
   // opts.triggeredBy   — 이번 실행을 유발한 사람 (감사 기록용. 권한 주체가 아님 — 권한은 위임자 기준)
@@ -214,6 +220,7 @@ async function executeForTask(taskId, opts = {}) {
     return { ok: false, reason: principal.reason };
   }
   const ctx = { principalId: principal.principalId, scope: principal.scope };
+  require('./workEvents').updateActor({ userId: cueUserId, onBehalfOfUserId: principal.principalId });
 
   // #81 — cue_kind 미지정이면 추론해서 진행
   if (!task.cue_kind) {

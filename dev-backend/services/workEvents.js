@@ -43,7 +43,9 @@ const ACTOR_KINDS = new Set(['user', 'cue', 'agent', 'service', 'system', 'guest
 
 const als = new AsyncLocalStorage();
 /** 이 함수 안에서 일어난 기록의 주체를 정한다(외부 AI 도구 실행·자동 작업). */
-function withActor(actor, fn) { return als.run({ actor }, fn); }
+function withActor(actor, fn) { return als.run({ actor: { ...actor } }, fn); }
+/** 지금 문맥의 주체 칸을 채운다(실행 중에 알게 된 값 — Cue 자동 실행의 계정·맡긴 사람). 문맥 밖이면 아무것도 안 한다. */
+function updateActor(fields) { const st = als.getStore(); if (st && st.actor) Object.assign(st.actor, fields); }
 
 function inRequest() {
   try { return require('./aiUsageContext').inRequest(); } catch { return false; }
@@ -54,12 +56,14 @@ function currentActor(fallbackUserId) {
   const s = als.getStore();
   if (s && s.actor) return require('./actions/_subject').eventActor(s.actor, fallbackUserId);
   if (inRequest()) {
-    // 요청 안 — 그 요청을 보낸 사람(인증 미들웨어가 채운 req.user). 원본 행에 사람 칸이 없는 사건(삭제)도 비지 않게.
+    // 요청 안 — 원본 행에 주체(이력 actor·업무 created_by·후보 처리자)가 있으면 **그 사람**, 없을 때만(삭제) 요청 보낸 사람.
+    //   요청자를 먼저 쓰면 같은 요청 안에서 Cue 가 낸 제출이 «사람» 으로 남는다(Fable 2-A B1).
     let uid = null;
-    try { uid = require('./aiUsageContext').currentOwner().userId || null; } catch { /* 없음 */ }
-    return { actor_kind: 'user', actor_user_id: uid || fallbackUserId || null, on_behalf_of_user_id: null, via: 'screen', meta: {} };
+    if (!fallbackUserId) { try { uid = require('./aiUsageContext').currentOwner().userId || null; } catch { /* 없음 */ } }
+    return { actor_kind: 'user', actor_user_id: fallbackUserId || uid || null, on_behalf_of_user_id: null, via: 'screen', meta: {} };
   }
-  return { actor_kind: 'system', actor_user_id: fallbackUserId || null, on_behalf_of_user_id: null, via: 'cron', meta: {} };
+  // 요청 밖·문맥 없음 — 자동 작업. 설계 §2-2: system 의 사람 칸은 비운다.
+  return { actor_kind: 'system', actor_user_id: null, on_behalf_of_user_id: null, via: 'cron', meta: {} };
 }
 
 const short = (v, n = 40) => (v === null || v === undefined ? null : String(v).slice(0, n));
@@ -108,6 +112,7 @@ function shape(evt) {
  * 사건 기록 — 원본 트랜잭션이 있으면 그 안의 저장점에서, 없으면 바로. 절대 던지지 않는다.
  * @returns {Promise<boolean>} 썼으면(또는 이미 있으면) true
  */
+const aiUserCache = new Map();   // users.is_ai 는 바뀌지 않는다(Cue 계정)
 async function record(evts, { transaction } = {}) {
   const list = (Array.isArray(evts) ? evts : [evts]).map((e) => {
     const r = shape(e);
@@ -118,6 +123,15 @@ async function record(evts, { transaction } = {}) {
   const WorkEvent = require('../models/WorkEvent');
   const { sequelize } = require('../config/database');
   try {
+    // 주체 문맥 없이 원본 행의 사람이 Cue 계정(users.is_ai)이면 «사람» 이 아니라 Cue 다 — 방어선(정상 길은 executeForTask 의 withActor).
+    const ask = [...new Set(list.filter((r) => r.actor_kind === 'user' && r.actor_user_id && !aiUserCache.has(r.actor_user_id)).map((r) => r.actor_user_id))];
+    if (ask.length) {
+      const rows = await sequelize.query('SELECT id, is_ai FROM users WHERE id IN (:ids)', { replacements: { ids: ask }, type: require('sequelize').QueryTypes.SELECT, transaction });
+      for (const id of ask) aiUserCache.set(id, !!(rows.find((x) => Number(x.id) === id) || {}).is_ai);
+    }
+    for (const r of list) {
+      if (r.actor_kind === 'user' && aiUserCache.get(r.actor_user_id)) { r.actor_kind = 'cue'; r.via = 'cue'; }
+    }
     if (transaction) {
       await sequelize.transaction({ transaction }, (sp) => WorkEvent.bulkCreate(list, { ignoreDuplicates: true, transaction: sp }));
     } else {
@@ -125,6 +139,9 @@ async function record(evts, { transaction } = {}) {
     }
     return true;
   } catch (e) {
+    // 교착·잠금 대기 초과는 **바깥 트랜잭션이 이미 롤백된** 상태다 — 삼키면 호출부가 죽은 트랜잭션 위에서 계속 쓴다(Fable 2-A N4).
+    const code = e?.parent?.code || e?.original?.code || e?.code;
+    if (transaction && (code === 'ER_LOCK_DEADLOCK' || code === 'ER_LOCK_WAIT_TIMEOUT')) throw e;
     console.warn('[workEvents] write failed (대조 작업이 채운다):', list[0].kind, e.message);
     return false;
   }
@@ -252,15 +269,15 @@ async function reconcileAndPurge({ sinceHours = 48 } = {}) {
     const since = new Date(Math.max(new Date(start).getTime(), Date.now() - sinceHours * 3600 * 1000));
     const sys = { actor_kind: 'system', via: 'reconcile' };
     const hist = await sequelize.query(
-      `SELECT h.*, t.business_id, t.project_id, t.client_id FROM task_status_history h JOIN tasks t ON t.id = h.task_id
+      `SELECT h.id, h.task_id, h.event_type, h.from_status, h.to_status, h.actor_user_id, h.target_user_id, h.round, h.created_at, t.business_id, t.project_id, t.client_id FROM task_status_history h JOIN tasks t ON t.id = h.task_id
         WHERE h.created_at >= :since`, { replacements: { since }, type: QueryTypes.SELECT });
     const evts = [];
     for (const h of hist) {
       for (const e of historyEvents(h, h)) evts.push({ ...e, actor: { ...sys, actor_user_id: h.actor_user_id } });
     }
-    const tasks = await sequelize.query('SELECT * FROM tasks WHERE created_at >= :since', { replacements: { since }, type: QueryTypes.SELECT });
+    const tasks = await sequelize.query('SELECT id, business_id, project_id, client_id, created_by, created_at, source, request_by_user_id, from_candidate_id, recurrence_parent_id FROM tasks WHERE created_at >= :since', { replacements: { since }, type: QueryTypes.SELECT });
     for (const t of tasks) evts.push({ ...taskCreatedEvent(t), actor: { ...sys, actor_user_id: t.created_by } });
-    const cands = await sequelize.query('SELECT * FROM task_candidates WHERE extracted_at >= :since OR resolved_at >= :since',
+    const cands = await sequelize.query('SELECT id, business_id, project_id, conversation_id, email_thread_id, qnote_session_id, bundle_key, status, extracted_at, extracted_by_user_id, resolved_at, resolved_by_user_id, registered_task_id FROM task_candidates WHERE extracted_at >= :since OR resolved_at >= :since',
       { replacements: { since }, type: QueryTypes.SELECT });
     for (const c of cands) {
       const bid = await candidateBusinessId(c);
@@ -290,6 +307,6 @@ function initWorkEventsCron() {
 }
 
 module.exports = {
-  KINDS, RETENTION_DAYS, record, withActor, currentActor, registerHooks, recordCandidatesExpired,
+  KINDS, RETENTION_DAYS, record, withActor, updateActor, currentActor, registerHooks, recordCandidatesExpired,
   reconcileAndPurge, initWorkEventsCron, _historyEvents: historyEvents,
 };

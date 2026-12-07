@@ -42,6 +42,12 @@ const CREATE = `CREATE TABLE IF NOT EXISTS \`work_events\` (
     else if (DRY) console.log(`${TAG} (dry) CREATE TABLE work_events`);
     else { await sequelize.query(CREATE); console.log(`${TAG} work_events 만듦`); }
 
+    // sync(alter) 가 먼저 표를 만든 경우에도 정리용 색인이 있게(멱등)
+    const [ix] = await sequelize.query("SHOW INDEX FROM `work_events` WHERE Key_name = 'idx_work_events_created'").catch(() => [[]]);
+    if (ix.length) console.log(`${TAG} idx_work_events_created 이미 있음 — skip`);
+    else if (DRY) console.log(`${TAG} (dry) ADD INDEX idx_work_events_created`);
+    else { await sequelize.query('ALTER TABLE `work_events` ADD INDEX `idx_work_events_created` (`created_at`)'); console.log(`${TAG} idx_work_events_created 추가`); }
+
     const [c] = await sequelize.query("SHOW COLUMNS FROM `task_candidates` LIKE 'owner_user_id'");
     if (c.length) console.log(`${TAG} task_candidates.owner_user_id 이미 있음 — skip`);
     else if (DRY) console.log(`${TAG} (dry) ADD COLUMN task_candidates.owner_user_id`);

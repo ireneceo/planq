@@ -59,8 +59,8 @@ function auditVia(actor) {
 //   사람 user · Cue cue(맡긴 사람 = on_behalf) · 외부 AI agent(연결한 사람 · via agent:<공급자>) ·
 //   서버 열쇠 service(서버 AI · 열쇠를 낸 대표는 grant 쪽 기록) · 자동 작업 system(via cron:<이름>).
 function eventActor(actor, fallbackUserId = null) {
-  if (!actor) return { actor_kind: 'system', actor_user_id: fallbackUserId, on_behalf_of_user_id: null, via: 'cron', meta: {} };
-  if (actor.kind === 'system') return { actor_kind: 'system', actor_user_id: actor.userId || fallbackUserId || null, on_behalf_of_user_id: null, via: actor.via || 'cron', meta: {} };
+  if (!actor) return { actor_kind: 'system', actor_user_id: null, on_behalf_of_user_id: null, via: 'cron', meta: {} };
+  if (actor.kind === 'system') return { actor_kind: 'system', actor_user_id: actor.userId || null, on_behalf_of_user_id: null, via: actor.via || 'cron', meta: {} };
   const ch = actor.channel;
   if (ch?.kind === 'agent') {
     const grant = ch.grant_id ? { agent_grant_id: ch.grant_id } : {};

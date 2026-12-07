@@ -39,6 +39,8 @@ WorkEvent.init({
     { fields: ['business_id', 'task_id', 'occurred_at'], name: 'idx_work_events_task' },
     { fields: ['business_id', 'kind', 'occurred_at'], name: 'idx_work_events_kind' },
     { fields: ['source_type', 'source_id'], name: 'idx_work_events_source' },
+    // 2년 정리·대조 시작점(MIN created_at) — 운영은 sync 가 마이그레이션보다 먼저 표를 만들므로 모델에도 있어야 한다(Fable 2-A N1)
+    { fields: ['created_at'], name: 'idx_work_events_created' },
   ],
 });
 

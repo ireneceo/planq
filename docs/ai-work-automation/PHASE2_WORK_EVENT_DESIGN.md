@@ -252,6 +252,8 @@ Phase 1 과 Fable 판정으로 확인한 지금 모습:
 - 주체: `workEvents.withActor` — 외부 AI·Cue·서버 열쇠는 `services/agent/execute` 가 도구 실행을 감싸고, 반복 생성 cron 은 `cron:recurringTask`. 없으면 요청 안 = 사람(`screen`, 요청 보낸 사람), 요청 밖 = `system/cron`. 판정 `_subject.eventActor`(감사 «경유» 와 같은 축).
 - 대조: 03:20 KST `reconcileAndPurge`(최근 48시간 원본 → 빠진 사건 채움 · 2년 지난 행 삭제). health `--category=workevents`(10분 지난 원본 중 사건 없는 것 0 · 양성 대조군 확인). 가드 `--category=workevents`.
 - Q note 후보 `owner_user_id` — 뽑을 때 q-note 가 «이 사람 것» 이라 답하면 채운다. 판정(`noteCandidateAccess`): 뽑은 사람 ∨ 저장된 주인, 옛 행(둘 다 없음)만 q-note 에 묻는다. **남이 공유 노트에서 뽑은 후보는 주인 목록에 안 보인다**(세션 번호만 알면 주인 패널에 끼워 넣던 길 — Fable 비차단 지적을 닫음).
+- Fable 완료 검증 1차 FAIL(차단 B1) 뒤 고친 것: Cue 자동 실행(`cue_task_executor.executeForTask`)을 `withActor({kind:'cue'})` 로 감싸 바깥 요청·외부 AI 문맥을 덮는다(계정·맡긴 사람은 권한 주체 확인 뒤 `updateActor`) · 문맥 없는 요청 안에서는 **원본 행의 사람**을 먼저 쓰고(요청자는 주체 칸 없는 삭제만), 그 사람이 Cue 계정(`users.is_ai`)이면 `cue` · 요청 밖 system 은 사람 칸을 비운다 · 교착·잠금 초과는 삼키지 않고 다시 던진다 · 정리용 `idx_work_events_created` 를 모델에도 둔다(운영은 sync 가 표를 먼저 만든다) · 대조는 필요한 칸만 읽는다.
+- 설계 §2-2 와 다른 채로 둔 것(사용처가 생기는 2-F 전에 다시 본다): 서버 열쇠의 `on_behalf_of_user_id`(열쇠를 낸 대표)는 비어 있다 · 손님·서명자 구분 길 없음(요청 안 = user/screen) · 대조가 채운 행은 `system/reconcile` 이라 원래 길이 사라지고 `task.created` 의 `to_value` 는 대조 시점 상태, 고장 중 지워진 업무의 `task.deleted` 는 남지 않는다(원본이 없다).
 - 실측에서 본 것(2-B 재료): 요청 업무의 `ack`·`approve` 는 이력 행에 이전·이후 상태를 안 적어(`from_status` NULL) 상태 전이 사건이 생기지 않는다 — 원본(이력)이 그러므로 사건도 따른다. 2-B «상태 한 길» 에서 같이 고친다.
 
 ## 7. Irene 님이 정할 것
