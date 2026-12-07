@@ -83,7 +83,8 @@ async function createOrReapply({ businessId, user, source, message, io, actorReq
   const biz = await Business.findByPk(businessId, { attributes: ['id', 'brand_name', 'name'] });
   const wsName = biz?.brand_name || biz?.name || '';
   const { notify } = require('../routes/notifications');
-  const managers = await workspaceManagerIds(businessId);
+  // 받는 사람 = 결재자 판정 한 곳(services/approvers 'join') — 지정 없음이면 대표·관리자 전원(옛 동작).
+  const managers = (await require('./approvers').resolver(businessId, 'join')).targets(user.id);
   for (const uid of managers) {
     notify({
       userId: uid, businessId, eventKind: 'invite',
@@ -119,7 +120,15 @@ async function cancel({ requestId, userId, io, actorReq }) {
  * 승인 — 멤버 행(기본 member · admin 선택 가능) + 고객 흔적 → 멤버(clientToMember) + 행 approved.
  * @throws JoinError(join_request_not_found 404 · already_member 409 · quota 422)
  */
+/** 결정 권한 — services/approvers 'join' 한 곳(지정 밖 관리자 403 not_designated_approver). 라우트 requireAdmin 뒤에 한 번 더. */
+async function assertCanDecide(businessId, approver) {
+  const v = (await require('./approvers').resolver(businessId, 'join'))
+    .canDecide({ actorId: approver.id, isPlatformAdmin: approver.platform_role === 'platform_admin', applicantId: null });
+  if (!v.ok) throw new JoinError(v.code === 'forbidden' ? 'workspace_admin_required' : v.code, 403);
+}
+
 async function approve({ businessId, requestId, role, approver, io, actorReq }) {
+  await assertCanDecide(businessId, approver);
   const accessRole = require('./memberInvite').resolveAccessRole(role);
   if (accessRole.error) throw new JoinError(accessRole.error, 400);
   const t = await sequelize.transaction();
@@ -174,6 +183,7 @@ async function approve({ businessId, requestId, role, approver, io, actorReq }) 
 }
 
 async function reject({ businessId, requestId, note, approver, io, actorReq }) {
+  await assertCanDecide(businessId, approver);
   const row = await WorkspaceJoinRequest.findOne({ where: { id: requestId, business_id: businessId } });
   if (!row || !isLive(row)) throw new JoinError('join_request_not_found', 404);
   const now = new Date();
@@ -200,6 +210,6 @@ async function reject({ businessId, requestId, note, approver, io, actorReq }) {
 }
 
 module.exports = {
-  JoinError, isLive, requestView, createOrReapply, cancel, approve, reject, workspaceManagerIds,
+  JoinError, isLive, requestView, createOrReapply, cancel, approve, reject, workspaceManagerIds, assertCanDecide,
   PENDING_MS, COOLDOWN_MS, SHOW_DECIDED_MS, SHOW_EXPIRED_MS,
 };

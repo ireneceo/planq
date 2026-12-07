@@ -91,6 +91,7 @@
     "approve": "승인",
     "reject": "반려",
     "noPending": "대기 중인 신청이 없습니다.",
+    "notDesignated": "지정된 결재자가 결정해요",
     "grantTitle": "연간 부여",
     "grantDays": "부여 일수",
     "grantNote": "사유",
@@ -330,11 +331,13 @@
     "approve": "승인",
     "reject": "반려",
     "rejectPh": "반려 사유 (필수 — 멤버에게 보입니다)",
+    "notDesignated": "지정된 결재자가 처리해요",
     "err": {
       "generic": "처리하지 못했어요. 잠시 후 다시 시도해 주세요.",
       "day_changed": "그사이 이 날 기록이 바뀌었어요. 멤버에게 다시 요청하게 해 주세요.",
       "cannot_decide_own": "본인 요청은 다른 관리자가 처리해요.",
-      "not_pending": "이미 처리된 요청이에요."
+      "not_pending": "이미 처리된 요청이에요.",
+      "not_designated_approver": "지정된 결재자만 처리할 수 있어요."
     }
   },
   "schedule": {

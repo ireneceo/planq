@@ -74,7 +74,9 @@ router.get('/:businessId/join-requests', authenticateToken, checkBusinessAccess,
       });
     }
     const seats = await require('../services/memberInvite').seatsRemaining(businessId);
-    return successResponse(res, { requests: out, seats_remaining: Number.isFinite(seats.remaining) ? seats.remaining : null });
+    // 결정 권한(결재자 지정 — services/approvers 'join'). 목록은 관리자 전원이 보고, 버튼은 can_decide 일 때만.
+    const canDecide = await JR.assertCanDecide(businessId, req.user).then(() => true, () => false);
+    return successResponse(res, { requests: out, can_decide: canDecide, seats_remaining: Number.isFinite(seats.remaining) ? seats.remaining : null });
   } catch (e) { next(e); }
 });
 

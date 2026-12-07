@@ -519,6 +519,7 @@ app.use('/api/businesses', require('./routes/member_overview'));   // 멤버 상
 app.use('/api/businesses', require('./routes/member_handover'));   // 퇴사 인수인계 (2026-10-22, docs/ORG_STAGE0_DESIGN.md) — «/:businessId/members/:memberId/handover»·«/members-departed» 꼬리만, businesses.js 보다 앞
 app.use('/api/businesses', require('./routes/member_permissions'));   // 멤버 메뉴 권한·역할·멤버 기본 권한 (2026-10-23 businesses.js 에서 옮김) — 꼬리 경로만, businesses.js 보다 앞
 app.use('/api/businesses', require('./routes/join_admin'));   // 참여 신청 승인·참여 설정 (docs/SIGNUP_START_JOIN_DESIGN.md) — 꼬리 경로만, businesses.js 보다 앞
+app.use('/api/businesses', require('./routes/approvers'));   // 결재자 지정(docs/APPROVERS_DESIGN.md) — 꼬리 경로만, businesses.js 보다 앞
 app.use('/api/me/brands', require('./routes/brands').myBrands);            // 개인 브랜드(내 명함용, 본인 것만)
 app.use('/api/businesses', require('./routes/workspace_deletion').deleteRouter);   // 워크스페이스 삭제 (2026-10-29) — «/:id/delete»·«/:id/deletion-preflight» 꼬리만, businesses.js 보다 앞
 app.use('/api/businesses', require('./routes/businesses'));

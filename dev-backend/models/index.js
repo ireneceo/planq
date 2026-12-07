@@ -55,6 +55,7 @@ const LeaveGrant = require('./LeaveGrant');
 const LeaveRequest = require('./LeaveRequest');
 const LeaveType = require('./LeaveType');
 const WorkspaceHoliday = require('./WorkspaceHoliday');
+const ApprovalApprover = require('./ApprovalApprover');   // 결재자 지정(2026-12-07)
 const TaskAttachment = require('./TaskAttachment');
 const TaskLink = require('./TaskLink');
 const TaskActionItem = require('./TaskActionItem');
@@ -619,6 +620,8 @@ LeaveGrant.belongsTo(LeaveType, { as: 'type', foreignKey: 'leave_type_id' });
 LeaveRequest.belongsTo(LeaveType, { as: 'type', foreignKey: 'leave_type_id' });
 LeaveRequest.belongsTo(Business, { foreignKey: 'business_id' });
 WorkspaceHoliday.belongsTo(Business, { foreignKey: 'business_id' });
+ApprovalApprover.belongsTo(Business, { foreignKey: 'business_id' });
+ApprovalApprover.belongsTo(User, { as: 'user', foreignKey: 'user_id' });
 LeaveRequest.belongsTo(User, { foreignKey: 'user_id' });
 LeaveRequest.belongsTo(User, { as: 'decider', foreignKey: 'decided_by' });
 
@@ -713,7 +716,7 @@ module.exports = {
   ProjectHistoryEntry,
   HistoryOverride,
   ProviderCredit,
-  AttendanceDay, AttendanceEvent, AttendanceFixRequest, AttendanceActivity, AttendanceSchedule, AttendanceException, LeaveGrant, LeaveRequest, LeaveType, WorkspaceHoliday,
+  AttendanceDay, AttendanceEvent, AttendanceFixRequest, AttendanceActivity, AttendanceSchedule, AttendanceException, LeaveGrant, LeaveRequest, LeaveType, WorkspaceHoliday, ApprovalApprover,
   TaskDeliverableVersion,
   EmailAccountAlias,
   EmailAccountNotifyPref,

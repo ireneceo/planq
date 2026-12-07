@@ -869,6 +869,8 @@ sync_database() {
   prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-marketing-videos.js 2>&1 | tail -8"
   # 2026-12-07 업무 후보 덩어리 제안 — task_candidates.bundle_key·bundle_title(멱등). 모델이 SELECT 하므로 reload 전.
   prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-candidate-bundle.js 2>&1 | tail -3"
+  # 2026-12-07 결재자 지정(docs/APPROVERS_DESIGN.md) — approval_approvers 표(멱등, 백필 없음 = 지금 그대로). 모델이 SELECT 하므로 reload 전.
+  prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-approval-approvers.js 2>&1 | tail -3"
   # 2026-12-07 청구서 전달 결과 — bill_events.event_type ENUM 끝에 delivered(멱등, ENUM 확장은 sync 가 못 한다).
   prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-bill-event-delivered.js 2>&1 | tail -3"
   # 2026-12-06 SNS 발송 단계 2 — social_posts.sending_at·heartbeat_at · platform_settings.social_ready·social_daily_quota ·

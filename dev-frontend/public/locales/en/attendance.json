@@ -91,6 +91,7 @@
     "approve": "Approve",
     "reject": "Reject",
     "noPending": "No pending requests.",
+    "notDesignated": "A designated approver decides",
     "grantTitle": "Annual grant",
     "grantDays": "Days",
     "grantNote": "Note",
@@ -330,11 +331,13 @@
     "approve": "Approve",
     "reject": "Reject",
     "rejectPh": "Reason for rejecting (required — the member sees it)",
+    "notDesignated": "A designated approver handles this",
     "err": {
       "generic": "Couldn't process. Please try again shortly.",
       "day_changed": "This day's record changed in the meantime. Ask the member to request again.",
       "cannot_decide_own": "Another admin handles your own request.",
-      "not_pending": "This request was already handled."
+      "not_pending": "This request was already handled.",
+      "not_designated_approver": "Only designated approvers can handle this."
     }
   },
   "schedule": {

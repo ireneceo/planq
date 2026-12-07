@@ -393,6 +393,13 @@ async function collectLeaveApprovals(businessId, userRole, userId, lang) {
     order: [['start_date', 'ASC']],
     limit: COLLECT_LIMIT,
   });
+  // 결재자 지정(2026-12-07) — «확인 필요» 는 알림 받는 사람과 같은 집합(services/approvers.targets).
+  //   지정 없음 = 대표·관리자 전원 − 신청자(옛 동작). 지정 있음 = 유효 결재자만(대표도 지정 안 됐으면 0 — 목록에서는 결정 가능).
+  const R = await require('../services/approvers').resolver(businessId, 'leave');
+  const keepAll = userRole === 'platform_admin' && !R.designated;
+  for (let i = pend.length - 1; i >= 0; i -= 1) {
+    if (!keepAll && !R.targets(pend[i].user_id).includes(userId)) pend.splice(i, 1);
+  }
   if (pend.length === 0) return items;
   // ★ getMemberNameMap 은 **Map** 을 돌려준다 — 객체처럼 nameMap[id] 로 읽으면 언제나 undefined 라
   //   전원이 '팀원' 으로 표시된다(2026-08-25 실호출 검증에서 잡음).
@@ -1159,7 +1166,9 @@ router.get('/todo', authenticateToken, async (req, res, next) => {
     // business_id 가 명시되면 그 워크스페이스만 (권한 검증 후), 아니면 사용자가 속한 **모든** 워크스페이스 cross-workspace 집계
     if (oneBusinessId && !isPlatformAdmin) {
       const scope = await getUserScope(userId, oneBusinessId, req.user.platform_role);
-      if (!scope.isOwner && !scope.isMember && !scope.isClient) {
+      // ★ isAdmin 도 — getUserScope 의 isMember 는 role==='member' 만이라, 관리자(admin)가 자기 워크스페이스의
+      //   «확인 필요»·메뉴 배지를 403 으로 못 받았다(2026-12-07 결재자 지정 점검 — «관리자 1명» 전제의 구멍).
+      if (!scope.isOwner && !scope.isAdmin && !scope.isMember && !scope.isClient) {
         return errorResponse(res, 'forbidden', 403);
       }
     }

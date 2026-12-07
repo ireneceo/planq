@@ -120,3 +120,5 @@ paths:
 
 > **2026-11-27 — 일정 분류 커스텀** — `calendar_categories` 표(워크스페이스 공용 · code 시스템 5개 meeting/work/deadline/personal/other만, 커스텀 NULL · name 30자(시스템 NULL = i18n 라벨) · color #RRGGBB(시스템 NULL = 기존 팔레트) · is_active · sort_order · UNIQUE(business_id, code)) ·
 > `calendar_events.category_id` INT NULL FK RESTRICT + 색인(business_id, category_id) — 정본. 옛 `category` ENUM 은 거울(시스템 = code · 커스텀 = 'other')로 남긴다. 운영 `dev-backend/scripts/migrate-calendar-categories.js`(표·칸·씨앗·백필, 멱등, 배포 슬롯 PM2 reload 전). 설계 `docs/CALENDAR_CATEGORIES_DESIGN.md` · 문 `services/calendarCategories` 한 곳.
+
+> **2026-12-07 — 결재자 지정** — `approval_approvers` 표(business_id · kind VARCHAR(32) 화이트리스트 leave/attendance_fix/join · user_id · created_by · created_at · UNIQUE(business_id,kind,user_id)). 행 0개 = 옛 동작(대표·관리자 누구나). 읽고 쓰는 문 `services/approvers` 한 곳(유효 = 지정 ∩ 활성 owner/admin · 행 있는데 유효 0 = 대표만). 운영 `dev-backend/scripts/migrate-approval-approvers.js`(배포 슬롯, reload 전, 백필 없음) · 롤백 코드만. 설계 `docs/APPROVERS_DESIGN.md` · 회귀 `node dev-backend/scripts/check-approvers.js`.

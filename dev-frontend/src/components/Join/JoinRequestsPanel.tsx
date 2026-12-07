@@ -33,6 +33,8 @@ const JoinRequestsPanel: React.FC<{ businessId: number }> = ({ businessId }) => 
   const { t } = useTranslation('settings');
   const [rows, setRows] = useState<PendingJoinRequest[] | null>(null);
   const [seats, setSeats] = useState<number | null>(null);
+  // 결재자 지정(services/approvers 'join') — false 면 목록만 보고 버튼 대신 까닭. 없으면(옛 서버) 결정 가능
+  const [canDecide, setCanDecide] = useState(true);
   const [roles, setRoles] = useState<Record<number, 'member' | 'admin'>>({});
   const [busy, setBusy] = useState<number | null>(null);
   const [err, setErr] = useState('');
@@ -42,7 +44,7 @@ const JoinRequestsPanel: React.FC<{ businessId: number }> = ({ businessId }) => 
   const load = useCallback(async () => {
     try {
       const d = await getJoinRequests(businessId);
-      setRows(d.requests); setSeats(d.seats_remaining);
+      setRows(d.requests); setSeats(d.seats_remaining); setCanDecide(d.can_decide !== false);
     } catch { setErr(t('joinRequests.loadFailed', '참여 신청을 불러오지 못했어요.') as string); }
   }, [businessId, t]);
   useEffect(() => { void load(); }, [load]);
@@ -96,7 +98,10 @@ const JoinRequestsPanel: React.FC<{ businessId: number }> = ({ businessId }) => 
             </Meta>
             {r.message && <Msg>{r.message}</Msg>}
           </Main>
-          {!r.expired && (
+          {!r.expired && !canDecide && (
+            <NotApprover data-testid="join-request-not-approver">{t('joinRequests.notDesignated', '지정된 결재자가 처리해요')}</NotApprover>
+          )}
+          {!r.expired && canDecide && (
             <Actions>
               <RoleSlot data-testid="join-request-role">
                 <PlanQSelect
@@ -146,6 +151,10 @@ const JoinRequestsPanel: React.FC<{ businessId: number }> = ({ businessId }) => 
 };
 
 export default JoinRequestsPanel;
+
+const NotApprover = styled.span`
+  font-size: 0.75rem; color: #64748B; align-self: center; white-space: nowrap;
+`;
 
 const Card = styled.section`
   background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 24px; margin-bottom: 16px;

@@ -41,7 +41,7 @@ export const requestJoin = (p: { business_id: number; source: 'domain' | 'code';
 export const getMyJoinRequests = () => call<JoinWorkspaceCard[]>('/api/join/requests/mine');
 export const cancelJoinRequest = (id: number) => call<{ id: number }>(`/api/join/requests/${id}`, { method: 'DELETE' });
 
-export const getJoinRequests = (bizId: number) => call<{ requests: PendingJoinRequest[]; seats_remaining: number | null }>(`/api/businesses/${bizId}/join-requests`);
+export const getJoinRequests = (bizId: number) => call<{ requests: PendingJoinRequest[]; seats_remaining: number | null; can_decide?: boolean }>(`/api/businesses/${bizId}/join-requests`);
 export const approveJoinRequest = (bizId: number, rid: number, role: 'member' | 'admin') =>
   call<{ id: number; role: string }>(`/api/businesses/${bizId}/join-requests/${rid}/approve`, json('POST', { role }));
 export const rejectJoinRequest = (bizId: number, rid: number, note?: string) =>

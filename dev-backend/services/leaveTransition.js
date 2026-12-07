@@ -157,14 +157,14 @@ function broadcast(request) {
 async function notifyManagers(request, actorUserId) {
   try {
     const { notifyMany } = require('../routes/notifications');
-    const mgrs = await BusinessMember.findAll({
-      where: { business_id: request.business_id, role: { [Op.in]: ['owner', 'admin'] }, removed_at: null },
-      attributes: ['user_id'],
-    });
+    // 받는 사람 = 결재자 판정 한 곳(services/approvers) — 지정이 없으면 대표·관리자 전원(옛 동작), 있으면 유효 결재자만.
+    const R = await require('./approvers').resolver(request.business_id, 'leave');
+    const targets = R.targets(request.user_id);
+    if (!targets.length) return;
     const biz = await Business.findByPk(request.business_id, { attributes: ['name'] });
     const applicant = await User.findByPk(request.user_id, { attributes: ['name'] });
     await notifyMany({
-      userIds: mgrs.map((m) => m.user_id),
+      userIds: targets,
       businessId: request.business_id,
       eventKind: 'leave',
       title: `휴가 신청 — ${applicant?.name || ''}`,

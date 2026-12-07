@@ -12,6 +12,8 @@ export interface LeaveRequestRow {
   days_charged: number; reason: string | null;
   status: 'pending' | 'approved' | 'rejected' | 'canceled';
   decide_note: string | null;
+  /** 관리자 목록(scope=all)에서만 — 이 사람이 결정할 수 있나(결재자 지정 · services/approvers). 없으면 옛 서버 = 결정 가능 */
+  can_decide?: boolean;
 }
 export interface Balance {
   year: number; granted: number; used: number; pending: number; remaining: number;

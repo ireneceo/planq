@@ -199,7 +199,9 @@ async function submit({ day, userId, origin, events, reason, before: beforeOverr
   if (origin === 'manual' || needApproval) {
     const me = await require('./displayName').getMemberDisplayNameByUser(businessId, userId).catch(() => null);
     const name = me?.name || '멤버';
-    for (const m of managers) {
+    // 받는 사람 = 결재자 판정 한 곳(services/approvers 'attendance_fix') — 지정 없음이면 대표·관리자 전원(옛 동작).
+    const targets = (await require('./approvers').resolver(businessId, 'attendance_fix')).targets(userId);
+    for (const m of targets) {
       if (m === userId) continue;
       await notifyOne({
         userId: m, businessId, actorUserId: userId, requestId: request.id, workDate, ioApp,
@@ -212,37 +214,41 @@ async function submit({ day, userId, origin, events, reason, before: beforeOverr
 }
 
 /** 관리자 «확인함» — applied → confirmed. 다른 상태는 건너뛰고 건수만 돌려준다. */
-async function confirm({ businessId, ids, actorUserId }) {
+async function confirm({ businessId, ids, actorUserId, isPlatformAdmin = false }) {
   const rows = await AttendanceFixRequest.findAll({
     where: { business_id: businessId, id: { [Op.in]: ids.map(Number).filter(Boolean) } },
   });
   let done = 0; let skipped = 0;
   // 자기 것은 자기가 못 정한다 — «확인함» 도 같다(대표만 예외 · Fable 완료 검증 B3).
-  const ownerId = await ownerIdOf(businessId);
-  let ownSkipped = 0;
+  //   결재자 지정(2026-12-07): 끔 모드 «확인함» 도 같은 kind — 지정 밖 관리자는 건너뛴다(not_designated 로 센다).
+  const R = await require('./approvers').resolver(businessId, 'attendance_fix');
+  let ownSkipped = 0; let notDesignated = 0;
   for (const r of rows) {
     if (r.status !== 'applied') { skipped += 1; continue; }
-    if (r.user_id === actorUserId && actorUserId !== ownerId) { skipped += 1; ownSkipped += 1; continue; }
+    const v = R.canDecide({ actorId: actorUserId, isPlatformAdmin, applicantId: r.user_id });
+    if (!v.ok) { skipped += 1; if (v.code === 'self') ownSkipped += 1; else notDesignated += 1; continue; }
     await r.update({ status: 'confirmed', decided_by: actorUserId, decided_at: new Date() });
     await audit('attendance.fix_confirm', r, actorUserId, { status: 'applied' }, { status: 'confirmed' });
     emitFix(r.id, [r.user_id, ...(await managerIds(businessId))]);
     done += 1;
   }
   skipped += ids.length - rows.length;
-  return { confirmed: done, skipped, own_skipped: ownSkipped };
+  return { confirmed: done, skipped, own_skipped: ownSkipped, not_designated: notDesignated };
 }
 
-async function loadForDecision({ businessId, id, actorUserId }) {
+async function loadForDecision({ businessId, id, actorUserId, isPlatformAdmin = false }) {
   const r = await AttendanceFixRequest.findOne({ where: { id: Number(id), business_id: businessId } });
   if (!r) throw new FixError('not_found', 404);
   if (r.status !== 'pending') throw new FixError('not_pending', 409);
-  // 자기 것은 자기가 못 정한다 — 대표만 예외.
-  if (r.user_id === actorUserId && actorUserId !== (await ownerIdOf(businessId))) throw new FixError('cannot_decide_own', 403);
+  // 누가 정하나 = services/approvers 한 곳. 자기 것은 자기가 못 정한다 — 대표만 예외. 지정 밖 관리자 403.
+  const v = (await require('./approvers').resolver(businessId, 'attendance_fix'))
+    .canDecide({ actorId: actorUserId, isPlatformAdmin, applicantId: r.user_id });
+  if (!v.ok) throw new FixError(v.code === 'self' ? 'cannot_decide_own' : v.code, 403);
   return r;
 }
 
-async function approve({ businessId, id, actorUserId, decideNote, ioApp }) {
-  const r = await loadForDecision({ businessId, id, actorUserId });
+async function approve({ businessId, id, actorUserId, decideNote, ioApp, isPlatformAdmin = false }) {
+  const r = await loadForDecision({ businessId, id, actorUserId, isPlatformAdmin });
   const day = await AttendanceDay.findByPk(r.attendance_day_id);
   if (!day) throw new FixError('not_found', 404);
   if (!stillSame(r.origin, r.before || {}, day)) throw new FixError('day_changed', 409);
@@ -274,9 +280,9 @@ async function approve({ businessId, id, actorUserId, decideNote, ioApp }) {
   return { request: r, day: updated };
 }
 
-async function reject({ businessId, id, actorUserId, decideNote, ioApp }) {
+async function reject({ businessId, id, actorUserId, decideNote, ioApp, isPlatformAdmin = false }) {
   if (!decideNote || !String(decideNote).trim()) throw new FixError('decide_note_required');
-  const r = await loadForDecision({ businessId, id, actorUserId });
+  const r = await loadForDecision({ businessId, id, actorUserId, isPlatformAdmin });
   const [claimed] = await AttendanceFixRequest.update(
     { status: 'rejected', decided_by: actorUserId, decided_at: new Date(), decide_note: String(decideNote).slice(0, 300) },
     { where: { id: r.id, business_id: businessId, status: 'pending' } },

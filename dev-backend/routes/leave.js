@@ -28,6 +28,15 @@ async function requireMember(req, res, businessId) {
   return scope;
 }
 const isManager = (scope) => !!(scope.isOwner || scope.isAdmin || scope.isPlatformAdmin);
+const AP = require('../services/approvers');
+/** 결정 가능 여부 — {ok, code}. code: forbidden · self_decision_forbidden · not_designated_approver */
+async function decideVerdict(req, scope, request, R = null) {
+  if (!isManager(scope)) return { ok: false, code: 'forbidden' };
+  const r = R || await AP.resolver(request.business_id, 'leave');
+  const v = r.canDecide({ actorId: req.user.id, isPlatformAdmin: !!scope.isPlatformAdmin, applicantId: request.user_id });
+  if (v.ok) return v;
+  return { ok: false, code: v.code === 'self' ? 'self_decision_forbidden' : v.code };
+}
 
 function serializeRequest(r) {
   return {
@@ -215,7 +224,13 @@ router.get('/requests', authenticateToken, async (req, res, next) => {
       where, order: [['start_date', 'DESC'], ['id', 'DESC']], limit, offset,
       include: [{ model: LeaveType, as: 'type', required: false }],
     });
-    return paginatedResponse(res, rows.map(serializeRequest), count, { limit, page, offset });
+    // 관리자 목록은 줄마다 can_decide — 결정 못 하는 줄에 버튼을 두지 않는다(눌러서 403 나는 버튼 금지).
+    let out = rows.map(serializeRequest);
+    if (all) {
+      const R = await AP.resolver(businessId, 'leave');
+      out = out.map((o) => ({ ...o, can_decide: R.canDecide({ actorId: req.user.id, isPlatformAdmin: !!scope.isPlatformAdmin, applicantId: o.user_id }).ok }));
+    }
+    return paginatedResponse(res, out, count, { limit, page, offset });
   } catch (err) { next(err); }
 });
 
@@ -243,11 +258,10 @@ function decisionHandler(fn) {
       if (!request) return errorResponse(res, 'not_found', 404);
       const scope = await requireMember(req, res, request.business_id);
       if (!scope) return;
-      if (!isManager(scope)) return errorResponse(res, 'forbidden', 403);
-      // 본인 신청 자가승인은 owner 만 — 혼자인 워크스페이스에서 휴가를 영영 못 쓰게 되면 기능이 죽는다(§4.2).
-      if (request.user_id === req.user.id && !(scope.isOwner || scope.isPlatformAdmin)) {
-        return errorResponse(res, 'self_decision_forbidden', 403);
-      }
+      // 누가 결정하나 = services/approvers 한 곳(결재자 지정 · 2026-12-07 docs/APPROVERS_DESIGN.md).
+      //   지정 없음 = 대표·관리자 누구나(옛 동작) · 본인 신청 자가승인은 대표만(혼자인 워크스페이스 — §4.2) · 지정 밖 관리자 403.
+      const verdict = await decideVerdict(req, scope, request);
+      if (!verdict.ok) return errorResponse(res, verdict.code, 403);
       const updated = await fn({ requestId: request.id, actorUserId: req.user.id, decideNote: req.body.decide_note });
       updated.type = await LeaveType.findByPk(updated.leave_type_id);
       return successResponse(res, serializeRequest(updated));
@@ -266,7 +280,9 @@ router.post('/requests/:id/cancel', authenticateToken, async (req, res, next) =>
     if (!request) return errorResponse(res, 'not_found', 404);
     const scope = await requireMember(req, res, request.business_id);
     if (!scope) return;
-    const updated = await L.cancel({ requestId: request.id, actorUserId: req.user.id, isManager: isManager(scope) });
+    // 남의 휴가 취소는 결정을 뒤집는 일 — 결재자 판정과 같은 술어(Fable 설계 «빠진 것 1»). 본인 취소는 옛 그대로.
+    const mgr = request.user_id === req.user.id ? isManager(scope) : (await decideVerdict(req, scope, request)).ok;
+    const updated = await L.cancel({ requestId: request.id, actorUserId: req.user.id, isManager: mgr });
     updated.type = await LeaveType.findByPk(updated.leave_type_id);
     return successResponse(res, serializeRequest(updated));
   } catch (err) {

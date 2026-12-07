@@ -1152,11 +1152,12 @@ ALTER TABLE invoices
 | `feedback_items` (FeedbackItem) | 사용자 → 운영팀 피드백 위젯 (parent_id 스레드) | user_id, business_id, parent_id, category, priority, title, body, attachments, page_url, status, admin_response, responded_by/at, approved_by/at, ai_triage(JSON)·ai_triage_verdict·ai_triage_at (AI 원인 조사 — 관리자 전용, 2026-10-29), ack_sent_at(접수 확인 알림 시각, 2026-11-15) |
 | `export_jobs` (ExportJob) | 데이터 내보내기/이전 비동기 작업 (cron 워커 드레인, 재시도 3회) | user_id, business_id, kind, mode, target_business_id, include_qnote, status, attempts, result, download_path·download_token, expires_at |
 
-#### 권한 (1)
+#### 권한 (2)
 
 | 테이블 (모델) | 용도 | 핵심 컬럼 |
 |---|---|---|
 | `business_member_permissions` (BusinessMemberPermission) | 멤버 메뉴 권한 Layer 3 (UNIQUE biz+user+menu_key — row 없음 = write 전권) | business_id, user_id, menu_key(`middleware/menu_permission.js` VALID_MENUS 12종 — 11 메뉴 + weekly_team), level('none'/'read'/'write' — insights·weekly_team 은 read 코어스), updated_by |
+| `approval_approvers` (ApprovalApprover) | 결재자 지정 — 휴가·근태 수정·참여 신청을 누가 결정하나 (row 없음 = 대표·관리자 누구나, 2026-12-07 · docs/APPROVERS_DESIGN.md) | business_id, kind('leave'/'attendance_fix'/'join' 문자열), user_id, created_by — UNIQUE(business_id, kind, user_id) |
 
 ### 7.3 실측 요약
 

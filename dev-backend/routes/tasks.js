@@ -1056,7 +1056,7 @@ router.get('/by-business/:businessId', authenticateToken, async (req, res, next)
   try {
     const businessId = Number(req.params.businessId);
     const scope = await getUserScope(req.user.id, businessId, req.user.platform_role);
-    if (!scope.isPlatformAdmin && !scope.isOwner && !scope.isMember && !scope.isClient) {
+    if (!scope.isPlatformAdmin && !scope.isOwner && !scope.isAdmin && !scope.isMember && !scope.isClient) {   // isAdmin — 관리자 403 구멍(2026-12-07, dashboard todo 와 같은 계열)
       return errorResponse(res, 'forbidden', 403);
     }
     // client 면 자기 관련 task 만 화이트리스트
@@ -2227,7 +2227,7 @@ router.post('/:id/cue/rerun', authenticateToken, async (req, res, next) => { // 
 
     // 워크스페이스 멤버 이상만 재실행 가능 (Cue 결과는 내부 작업)
     const scope = await getUserScope(req.user.id, task.business_id, req.user.platform_role);
-    if (!(scope.isPlatformAdmin || scope.isOwner || scope.isMember)) {
+    if (!(scope.isPlatformAdmin || scope.isOwner || scope.isAdmin || scope.isMember)) {   // isAdmin — 관리자 403 구멍(2026-12-07)
       return errorResponse(res, 'forbidden', 403);
     }
 

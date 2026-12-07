@@ -34,7 +34,7 @@ async function assertBusinessAccess(userId, businessId, platformRole) {
 // 조회용 — client 도 통과 (자기 client_id 의 document)
 async function assertReadAccess(userId, businessId, platformRole) {
   const scope = await getUserScope(userId, businessId, platformRole);
-  if (scope.isPlatformAdmin || scope.isOwner || scope.isMember || scope.isClient) return { ok: true, scope };
+  if (scope.isPlatformAdmin || scope.isOwner || scope.isAdmin || scope.isMember || scope.isClient) return { ok: true, scope };   // isAdmin — 관리자 403 구멍(2026-12-07)
   return { ok: false, scope: null };
 }
 

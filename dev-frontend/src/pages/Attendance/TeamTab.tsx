@@ -20,6 +20,11 @@ import {
   List, HighlightRow, RowMain, RowTitle, RowMeta, Hint, NumInput, TextInput,
 } from './shared';
 
+const NotApprover = styled.span`
+  font-size: 0.75rem; color: #64748B; white-space: nowrap;
+  @media (max-width: 640px) { white-space: normal; }
+`;
+
 const DecidedNote = styled.div`
   margin-bottom: 10px; padding: 10px 12px; border-radius: 8px;
   background: #F1F5F9; border: 1px solid #E2E8F0;
@@ -142,8 +147,15 @@ export const TeamTab: React.FC<{
                   <RowTitle><PersonName userId={r.user_id} bizId={bizId} name={nameOf(r.user_id)} /> · {r.start_date}{r.end_date !== r.start_date ? ` ~ ${r.end_date}` : ''}</RowTitle>
                   <RowMeta>{r.type ? `${labelOf(r.type, t)} · ` : ''}{t(`leave.${r.leave_type}`)} · {t(`leave.${unitKey(r.unit)}`)}{r.reason ? ` · ${r.reason}` : ''}</RowMeta>
                 </RowMain>
-                <ActionButton tone="primary" size="sm" onClick={() => onDecide(r.id, 'approve')}>{t('leave.approve')}</ActionButton>
-                <ActionButton tone="danger" size="sm" onClick={() => onDecide(r.id, 'reject')}>{t('leave.reject')}</ActionButton>
+                {/* 결재자 지정 — 결정할 수 없는 줄에는 버튼 대신 까닭(눌러서 403 나는 버튼을 두지 않는다) */}
+                {r.can_decide === false ? (
+                  <NotApprover data-testid="leave-not-approver">{t('leave.notDesignated')}</NotApprover>
+                ) : (
+                  <>
+                    <ActionButton tone="primary" size="sm" onClick={() => onDecide(r.id, 'approve')}>{t('leave.approve')}</ActionButton>
+                    <ActionButton tone="danger" size="sm" onClick={() => onDecide(r.id, 'reject')}>{t('leave.reject')}</ActionButton>
+                  </>
+                )}
               </HighlightRow>
             ))}
           </List>

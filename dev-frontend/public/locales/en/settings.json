@@ -1262,7 +1262,24 @@
     "rotateConfirm": "Create",
     "cancel": "Cancel"
   },
+  "approvers": {
+    "title": "Approvers (final sign-off)",
+    "desc": "With several admins, choose who decides. Only the people you pick are notified and can approve or reject. Leave it empty and, as now, the owner or any admin decides. The owner can always decide.",
+    "kind": {
+      "leave": "Leave approval",
+      "attendance_fix": "Attendance fix approval",
+      "join": "Join request approval"
+    },
+    "anyManager": "Owner or any admin",
+    "anyManagerHint": "No one chosen — the owner and all admins are notified and anyone can decide.",
+    "designatedHint": "Only the people chosen are notified. Their own requests go to another approver, or to the owner if none.",
+    "ownerOnlyWarn": "The chosen person is no longer an admin, so only the owner decides. Please choose approvers again.",
+    "notManager": "not an admin",
+    "ownerOnly": "Only the owner can change approvers.",
+    "loadFailed": "Couldn't load approver settings."
+  },
   "joinRequests": {
+    "notDesignated": "A designated approver handles this",
     "title": "Join requests",
     "desc": "People who found this workspace by company email or join code. Requests disappear after 14 days without approval.",
     "seats": "· {{n}} {{n, plural(one: seat; other: seats)}} left",

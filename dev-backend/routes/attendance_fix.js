@@ -151,7 +151,13 @@ router.get('/fix-requests', authenticateToken, async (req, res, next) => {
       where, order: [['created_at', 'DESC'], ['id', 'DESC']], limit, offset,
     });
     // 고정 근무면 «지각 25분 → 정상» 처럼 판정 변화를 붙인다(docs/ATTENDANCE_FIXED_SCHEDULE_DESIGN.md §5.4)
-    const list = await require('../services/attendancePunctuality').attachToFixRequests(businessId, await F.serializeList(rows, businessId));
+    let list = await require('../services/attendancePunctuality').attachToFixRequests(businessId, await F.serializeList(rows, businessId));
+    // 관리자 목록은 줄마다 can_decide(결재자 지정 — services/approvers 한 곳). 결정 못 하는 줄엔 버튼을 두지 않는다.
+    if (all) {
+      const R = await require('../services/approvers').resolver(businessId, 'attendance_fix');
+      const pa = req.user.platform_role === 'platform_admin';
+      list = list.map((o) => ({ ...o, can_decide: R.canDecide({ actorId: req.user.id, isPlatformAdmin: pa, applicantId: o.user_id }).ok }));
+    }
     return paginatedResponse(res, list, count, { limit, page, offset });
   } catch (err) { return sendErr(res, next, err); }
 });
@@ -171,7 +177,7 @@ router.post('/fix-requests/confirm', authenticateToken, fixLimiter, async (req, 
     if (!businessId) return;
     const ids = Array.isArray(req.body.ids) ? req.body.ids.slice(0, 500) : [];
     if (!ids.length) return errorResponse(res, 'ids_required', 400);
-    return successResponse(res, await F.confirm({ businessId, ids, actorUserId: req.user.id }));
+    return successResponse(res, await F.confirm({ businessId, ids, actorUserId: req.user.id, isPlatformAdmin: req.user.platform_role === 'platform_admin' }));
   } catch (err) { return sendErr(res, next, err); }
 });
 
@@ -180,7 +186,7 @@ router.post('/fix-requests/:id/approve', authenticateToken, fixLimiter, async (r
   try {
     const businessId = await managerScope(req, res);
     if (!businessId) return;
-    const r = await F.approve({ businessId, id: req.params.id, actorUserId: req.user.id, decideNote: req.body.decide_note, ioApp: req.app });
+    const r = await F.approve({ businessId, id: req.params.id, actorUserId: req.user.id, decideNote: req.body.decide_note, ioApp: req.app, isPlatformAdmin: req.user.platform_role === 'platform_admin' });
     return successResponse(res, (await F.serializeList([r.request], businessId))[0]);
   } catch (err) { return sendErr(res, next, err); }
 });
@@ -188,7 +194,7 @@ router.post('/fix-requests/:id/reject', authenticateToken, fixLimiter, async (re
   try {
     const businessId = await managerScope(req, res);
     if (!businessId) return;
-    const r = await F.reject({ businessId, id: req.params.id, actorUserId: req.user.id, decideNote: req.body.decide_note, ioApp: req.app });
+    const r = await F.reject({ businessId, id: req.params.id, actorUserId: req.user.id, decideNote: req.body.decide_note, ioApp: req.app, isPlatformAdmin: req.user.platform_role === 'platform_admin' });
     return successResponse(res, (await F.serializeList([r.request], businessId))[0]);
   } catch (err) { return sendErr(res, next, err); }
 });

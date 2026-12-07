@@ -23,6 +23,8 @@ interface FixRow extends Omit<SelfFix, 'request_id'> {
   user_id: number;
   user_name: string | null;
   work_date: string;
+  /** 결재자 지정(services/approvers) — false 면 이 사람은 이 줄을 결정할 수 없다. 없으면(옛 서버) 결정 가능 */
+  can_decide?: boolean;
   created_at: string | null;
   /** 고정 근무일 때만 — 정정 전 스냅숏 판정 / 지금 판정 (docs/ATTENDANCE_FIXED_SCHEDULE_DESIGN.md §5.4) */
   punct_before?: Punct | null;
@@ -104,6 +106,8 @@ export default function AttendanceFixSection({ businessId }: { businessId: numbe
   const changedFirst = (list: FixRow[]) => [...list].sort((x, y) => Number(!!punctChange(y)) - Number(!!punctChange(x)));
   const pending = changedFirst(rows.filter((r) => r.status === 'pending'));
   const unconfirmed = changedFirst(rows.filter((r) => r.status === 'applied'));
+  // «모두 확인함» 은 내가 정할 수 있는 줄만 보낸다(지정 밖 줄은 서버가 건너뛰지만, 버튼 숫자가 거짓이 되지 않게)
+  const confirmable = unconfirmed.filter((r) => r.can_decide !== false);
 
   const renderRow = (r: FixRow) => {
     const changes = fixChanges({ ...r, request_id: r.id } as SelfFix);
@@ -133,7 +137,10 @@ export default function AttendanceFixSection({ businessId }: { businessId: numbe
           )}
         </ItemMain>
         <Btns>
-          {r.status === 'pending' && rejecting !== r.id && (
+          {(r.status === 'pending' || r.status === 'applied') && r.can_decide === false && (
+            <Muted data-testid="attn-fixreq-not-approver">{t('fixAdmin.notDesignated')}</Muted>
+          )}
+          {r.status === 'pending' && r.can_decide !== false && rejecting !== r.id && (
             <>
               <ActionButton tone="secondary" size="sm" disabled={busy !== null} onClick={() => { setRejecting(r.id); setRejectNote(''); }} data-testid="attn-fixreq-reject">
                 {t('fixAdmin.reject')}
@@ -144,7 +151,7 @@ export default function AttendanceFixSection({ businessId }: { businessId: numbe
               </ActionButton>
             </>
           )}
-          {r.status === 'applied' && (
+          {r.status === 'applied' && r.can_decide !== false && (
             <ActionButton tone="secondary" size="sm" loading={busy === r.id} disabled={busy !== null && busy !== r.id}
               onClick={() => post(r.id, 'fix-requests/confirm', { ids: [r.id] })} data-testid="attn-fixreq-confirm">
               {t('fixAdmin.confirm')}
@@ -176,10 +183,10 @@ export default function AttendanceFixSection({ businessId }: { businessId: numbe
 
       <ListHead>
         <span>{t('fixAdmin.listTitle')}</span>
-        {unconfirmed.length > 1 && (
+        {confirmable.length > 1 && (
           <ActionButton tone="secondary" size="sm" loading={busy === 'all'} disabled={busy !== null && busy !== 'all'}
-            onClick={() => post('all', 'fix-requests/confirm', { ids: unconfirmed.map((r) => r.id) })} data-testid="attn-fixreq-confirm-all">
-            {t('fixAdmin.confirmAll', { count: unconfirmed.length })}
+            onClick={() => post('all', 'fix-requests/confirm', { ids: confirmable.map((r) => r.id) })} data-testid="attn-fixreq-confirm-all">
+            {t('fixAdmin.confirmAll', { count: confirmable.length })}
           </ActionButton>
         )}
       </ListHead>
