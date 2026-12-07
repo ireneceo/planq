@@ -260,6 +260,8 @@ router.get('/:businessId/clients/:clientId', ...readChain, async (req, res, next
       billing_contact_name: client.billing_contact_name || null,
       billing_contact_email: client.billing_contact_email || null,
       billing_contact_phone: client.billing_contact_phone || null,
+      // 세금계산서 결제 전 발행(선발행) 기본값 — 켜면 이 고객의 미결제 세금계산서 청구서가 «발행 필요» 에 오른다(receiptsDue.receiptTimingOf)
+      tax_invoice_before_payment: !!client.tax_invoice_before_payment,
     };
     out.notes = client.notes || null;
     out.reinvite_count = client.reinvite_count || 0;

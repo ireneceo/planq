@@ -883,9 +883,12 @@ async function collectTaxInvoices(businessId, userRole, lang) {
       priority,
       verb: 'issue_tax',
       subject: `${kindLabel} · ${r.invoice_number}${roundPart} · ${fmtAmt(r.amount)} · ${r.recipient_name || ''}`,
-      context: paidAt ? `${tx(lang, '결제일', 'Paid')}: ${formatDateShort(paidAt)}${overdue ? tx(lang, ' · 발행기한 지남', ' · Issue deadline passed') : ''}` : null,
+      // 결제 전 발행(선발행) 행 — 결제일이 없다. 기한은 법정이 아니라 «권장» 이라 «발행기한 지남» 문구를 쓰지 않는다(Fable 2026-12-07).
+      context: r.stage === 'before_payment'
+        ? `${tx(lang, '결제 전', 'Before payment')}${r.pay_due_date ? ` · ${tx(lang, '지급기한', 'Payment due')} ${formatDateShort(new Date(`${r.pay_due_date}T00:00:00`))}` : ''}${r.timing_by === 'client' ? tx(lang, ' · 고객 요청', ' · Client request') : ''}`
+        : (paidAt ? `${tx(lang, '결제일', 'Paid')}: ${formatDateShort(paidAt)}${overdue ? tx(lang, ' · 발행기한 지남', ' · Issue deadline passed') : ''}` : null),
       dueAt: r.due_at,
-      createdAt: safeToIso(paidAt),
+      createdAt: r.stage === 'before_payment' ? (r.sent_at || null) : safeToIso(paidAt),
       amount: Number(r.amount),
       currency: r.currency || 'KRW',
       actor: { name: r.recipient_name || tx(lang, '고객', 'Client') },

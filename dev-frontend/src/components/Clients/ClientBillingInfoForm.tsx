@@ -58,6 +58,11 @@ export default function ClientBillingInfoForm({ businessId, clientId, billing, c
   // 클릭으로 이미 뒤집힌 값을 저장해야 한다 — 클로저는 뒤집기 전 값을 본다(자동저장 규약)
   const isBizRef = useRef(isBiz);
   isBizRef.current = isBiz;
+  // 세금계산서 결제 전 발행(선발행) 기본값 — 사업자일 때만 보인다
+  const [taxFirst, setTaxFirst] = useState(!!billing.tax_invoice_before_payment);
+  useEffect(() => { setTaxFirst(!!billing.tax_invoice_before_payment); }, [billing.tax_invoice_before_payment, clientId]);
+  const taxFirstRef = useRef(taxFirst);
+  taxFirstRef.current = taxFirst;
   const save = async (patch: Partial<ClientBilling>) => {
     await putClientFields(businessId, clientId, patch);
     onSaved?.();
@@ -102,6 +107,18 @@ export default function ClientBillingInfoForm({ businessId, clientId, billing, c
           </BizTwoCol>
           <BizField label={t('billing.bizAddress', { defaultValue: '사업장 주소' }) as string} value={billing.biz_address} disabled={disabled} onSave={(val) => save({ biz_address: val })} />
           <BizField label={t('billing.taxEmail', { defaultValue: '세금계산서 이메일' }) as string} value={billing.tax_invoice_email} disabled={disabled} inputMode="email" placeholder="tax@company.com" onSave={(val) => save({ tax_invoice_email: val })} />
+          {/* 결제 전 발행 — 켜면 이 고객의 미결제 세금계산서 청구서가 «발행 필요» 에 오른다(정기·구독 자동 청구서 포함) */}
+          <BizToggleRow data-testid="client-tax-before-payment-row">
+            <AutoSaveField type="toggle" onSave={async () => { await save({ tax_invoice_before_payment: taxFirstRef.current }); }}>
+              <SwitchWrap>
+                <SwitchInput type="checkbox" checked={taxFirst} disabled={disabled} data-testid="client-tax-before-payment"
+                  onChange={(e) => setTaxFirst(e.target.checked)} />
+                <SwitchTrack />
+                <SwitchLabel>{t('billing.taxBeforePayment', { defaultValue: '세금계산서를 먼저 받아야 지급하는 고객' }) as string}</SwitchLabel>
+              </SwitchWrap>
+            </AutoSaveField>
+          </BizToggleRow>
+          <Helper>{t('billing.taxBeforePaymentHelp', { defaultValue: '켜면 이 고객의 청구서는 결제 전에도 세금계산서 «발행 필요» 목록에 올라갑니다.' }) as string}</Helper>
         </>
       ) : (
         <>

@@ -151,6 +151,15 @@ export interface ApiInvoice {
     at: string | null;
     locked_reason: 'installment_issued' | 'invoice_issued' | null;
   } | null;
+  // 세금계산서 발행 시점 — 서버 receiptsDue.receiptTimingOf 판정값(null = 세금계산서 대상 아님).
+  //   by: issuer 확정 · client 고객 희망 · client_default 고객 기본값(Q sale) · null 기본(결제 후).
+  receipt_timing?: {
+    mode: ReceiptTiming;
+    by: 'issuer' | 'client' | 'client_default' | null;
+    at: string | null;
+    client_default: boolean;
+    locked_reason: 'tax_issued' | 'not_open' | null;
+  } | null;
   receipt_profile?: {
     biz_type?: 'business' | 'individual';
     biz_name?: string | null; biz_tax_id?: string | null; biz_ceo?: string | null;
@@ -414,6 +423,14 @@ export async function setInvoiceDates(
 }
 
 export type ReceiptIssueMode = 'per_installment' | 'once';
+export type ReceiptTiming = 'after_payment' | 'before_payment';
+// 세금계산서 발행 시점 확정(발행자, 대표 전용) — 결제 전 발행이면 미결제여도 «발행 필요» 목록에 오른다.
+export async function setReceiptTiming(businessId: number, invoiceId: number, mode: ReceiptTiming): Promise<unknown> {
+  const r = await apiFetch(`/api/invoices/${businessId}/${invoiceId}/receipt-timing`, {
+    method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mode }),
+  });
+  return expectOk(r);
+}
 // 분할 청구서 세금계산서 발행 방식 확정(발행자) — 고객 희망보다 우선하고, 확정하면 고객 화면에서 바꿀 수 없다.
 export async function setReceiptIssueMode(
   businessId: number, invoiceId: number, mode: ReceiptIssueMode,
@@ -468,7 +485,18 @@ export interface ReceiptDueRow {
   issued_no: string | null;
   issued_at: string | null;
   due_at: string | null;
-  due_kind: 'legal' | 'recommended';
+  /** pre_payment = 결제 전 발행(선발행) 권장일 — 법정 기한이 아니다 */
+  due_kind: 'legal' | 'recommended' | 'pre_payment';
+  /** 결제 전 발행 행이면 'before_payment' */
+  stage?: 'before_payment' | null;
+  /** 세금계산서 발행 시점과 누가 정했나 (receiptsDue.receiptTimingOf) */
+  timing?: 'after_payment' | 'before_payment';
+  timing_by?: 'issuer' | 'client' | 'client_default' | null;
+  /** 청구서(회차) 지급기한 YYYY-MM-DD */
+  pay_due_date?: string | null;
+  /** 발행했는데 아직 입금 전인 일수 — 입금됐으면 null */
+  unpaid_days_after_issue?: number | null;
+  sent_at?: string | null;
   /** #217 — 발행 마킹 시 고객에게 통지될 주소. null 이면 등록된 수신 주소가 없어 발송 불가.
    *  발송 함수와 같은 서버 헬퍼(services/receiptNotify)로 계산된 값이라 화면과 실제가 갈라지지 않는다. */
   receipt_notify_email?: string | null;

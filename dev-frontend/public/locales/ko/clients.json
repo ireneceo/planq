@@ -93,7 +93,9 @@
     "crPhone": "휴대폰번호 (현금영수증)",
     "contactEmail": "이메일",
     "helper": "청구서 발행 시 세금계산서·현금영수증 정보가 자동으로 채워집니다. 고객이 청구서에서 직접 입력해도 여기에 저장됩니다.",
-    "invoiceCc": "청구서 메일 참조"
+    "invoiceCc": "청구서 메일 참조",
+    "taxBeforePayment": "세금계산서를 먼저 받아야 지급하는 고객",
+    "taxBeforePaymentHelp": "켜면 이 고객의 청구서는 결제 전에도 세금계산서 «발행 필요» 목록에 올라갑니다."
   },
   "projectStatus": {
     "active": "진행",

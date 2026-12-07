@@ -16,7 +16,7 @@ import { openExternalUrl } from '../../services/native';
 import { usePublicRevalidate } from '../../hooks/usePublicRevalidate';
 import i18next from 'i18next';
 import { formatRate, taxTagKey } from '../../utils/taxCalc';
-import { PublicReceiptIssueBlock, PublicReceiptIssueChoice, RcToggleRow, RcToggleBtn, type IssueMode } from './PublicReceiptIssue';
+import { PublicReceiptIssueBlock, PublicReceiptIssueChoice, PublicReceiptTimingChoice, PublicReceiptTimingLine, RcToggleRow, RcToggleBtn, type IssueMode, type PublicTiming, type ReceiptTimingMode } from './PublicReceiptIssue';
 
 interface Installment {
   id: number;
@@ -113,6 +113,8 @@ interface PublicInvoice {
     cash_receipt_file?: boolean;
     // 분할 + 세금계산서 발행 방식 — mode null 이면 선택 대상 아님. 고객 선택은 «희망», 발행자가 확정.
     issue?: { mode: IssueMode | null; can_choose: boolean; locked_reason: string | null };
+    // 세금계산서 결제 전 발행(선발행) — null 이면 대상 아님(세금계산서 아님)
+    timing?: PublicTiming | null;
   };
 }
 
@@ -190,6 +192,9 @@ const PublicInvoicePage: React.FC = () => {
   // 확인-only 뷰 (Fable 설계): 프리필이 충분하면 읽기전용 요약(confirm), 아니면 전체 폼(edit).
   const [rcMode, setRcMode] = useState<'confirm' | 'edit'>('edit');
   const [rcIssueMode, setRcIssueMode] = useState<IssueMode>('per_installment');
+  // 세금계산서 «결제 전에 먼저 받기» 희망 — 고객이 바꿨을 때만 싣는다(그대로 보내면 고객 기본값을 «희망» 으로 덮는다)
+  const [rcTiming, setRcTiming] = useState<ReceiptTimingMode>('after_payment');
+  const [rcTimingTouched, setRcTimingTouched] = useState(false);
   const [rcCanConfirm, setRcCanConfirm] = useState(false);
 
   const load = useCallback(async (silent = false) => {
@@ -314,6 +319,8 @@ const PublicInvoicePage: React.FC = () => {
       : f.biz_tax_id.replace(/[^0-9]/g, '').length === 10 && !!f.biz_name.trim();
 
   const openReceipt = () => {
+    setRcTimingTouched(false);
+    setRcTiming(invoice?.receipt?.timing?.mode || 'after_payment');
     const p = invoice?.receipt?.profile;
     const type: 'business' | 'individual' = p?.biz_type === 'individual' ? 'individual' : 'business';
     const nextForm = {
@@ -356,6 +363,9 @@ const PublicInvoicePage: React.FC = () => {
       // 분할 세금계산서 발행 방식(희망) — 고를 수 있을 때만 싣는다. 잠겼으면 서버도 무시한다.
       if (rcBizType === 'business' && invoice?.receipt?.issue?.mode && invoice.receipt.issue.can_choose) {
         (body as Record<string, unknown>).issue_mode = rcIssueMode;
+      }
+      if (rcBizType === 'business' && rcTimingTouched && invoice?.receipt?.timing?.can_choose) {
+        (body as Record<string, unknown>).timing = rcTiming;
       }
       const r = await fetch(`/api/invoices/public/${token}/receipt-request`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
@@ -712,6 +722,7 @@ const PublicInvoicePage: React.FC = () => {
             <Section>
               <SectionTitle>{t('public.receipt.title', '증빙 발행 (세금계산서 · 현금영수증)')}</SectionTitle>
               {/* 분할 + 세금계산서 — 발행 방식과 회차별 발행 상태(서버 파생값만 읽는다) */}
+              <PublicReceiptTimingLine timing={rc.timing} />
               {rc.issue?.mode && <PublicReceiptIssueBlock fmt={formatMoney} issue={rc.issue} installments={invoice.installments} grandTotal={invoice.grand_total} currency={invoice.currency} token={token || ''} />}
               {(taxIssued || cashIssued) ? (
                 <>
@@ -856,6 +867,10 @@ const PublicInvoicePage: React.FC = () => {
                 <strong>{formatMoney(invoice.grand_total, invoice.currency)} <em>({taxTag})</em></strong>
               </RcAmountBox>
               {/* 분할 + 사업자 — 세금계산서를 회차마다 받을지, 완납 뒤 한 번에 받을지(희망). 발행자가 확정한다. */}
+              {rcBizType === 'business' && invoice.receipt?.timing && (
+                <PublicReceiptTimingChoice timing={invoice.receipt.timing} value={rcTimingTouched ? rcTiming : invoice.receipt.timing.mode}
+                  onChange={(m) => { setRcTiming(m); setRcTimingTouched(true); }} />
+              )}
               {rcBizType === 'business' && invoice.receipt?.issue?.mode && (
                 <PublicReceiptIssueChoice fmt={formatMoney} issue={invoice.receipt.issue} value={rcIssueMode} onChange={setRcIssueMode}
                   installments={invoice.installments} currency={invoice.currency} />

@@ -156,10 +156,10 @@ async function progressProject(projectId) {
     loadDealDocs(projectId),
     Invoice.findAll({
       where: { project_id: projectId },
-      attributes: ['id', 'status', 'paid_at', 'sent_at', 'paid_amount', 'grand_total', 'installment_mode', 'tax_invoice_status', 'tax_invoice_external_id', 'meta'],   // meta·external_id — 분할 발행 방식 판정(receiptIssueModeOf)
+      attributes: ['id', 'status', 'paid_at', 'sent_at', 'paid_amount', 'grand_total', 'installment_mode', 'tax_invoice_status', 'tax_invoice_external_id', 'meta', 'receipt_type', 'due_date', 'currency'],   // meta·external_id·receipt_type — 분할 발행 방식 판정(receiptIssueModeOf)
       include: [
         { model: InvoiceInstallment, as: 'installments', separate: true, order: [['installment_no', 'ASC']] },
-        { model: Client, attributes: ['is_business', 'country'] },
+        { model: Client, attributes: ['is_business', 'country', 'tax_invoice_before_payment'] },
       ],
       order: [['created_at', 'ASC']],
     }),
@@ -421,7 +421,10 @@ async function deriveActionForStage(stage, projectId) {
     case 'invoice': {
       const invoices = await Invoice.findAll({
         where: { project_id: projectId },
-        include: [{ model: InvoiceInstallment, as: 'installments', separate: true }],
+        include: [
+          { model: InvoiceInstallment, as: 'installments', separate: true },
+          { model: Client, attributes: ['is_business', 'country', 'tax_invoice_before_payment'] },
+        ],
         order: [['created_at', 'DESC']],
       });
       const latestPostId = await findContractPostId(projectId);
@@ -445,6 +448,19 @@ async function deriveActionForStage(stage, projectId) {
       // 미발송(draft) 청구서 우선
       const draft = invoices.find(i => i.status === 'draft');
       if (draft) return { ...base, action_kind: 'send_invoice', label: '청구서 발송하기', hint: `${draft.invoice_number} 초안을 발송하세요`, link: `/bills?tab=invoices&invoice=${draft.id}` };
+      // 세금계산서 «결제 전 발행»(선발행) — 고객이 계산서를 받아야 지급하므로 우리가 먼저 발행해야 한다(Fable 2026-12-07).
+      //   판정은 증빙 큐와 같은 술어(receiptsDue.taxIssueUnitsOf — pre = 결제 전 발행 단위)
+      {
+        const { taxIssueUnitsOf } = require('./receiptsDue');
+        for (const inv of invoices) {
+          if (inv.status === 'draft' || inv.status === 'canceled') continue;
+          const u = taxIssueUnitsOf(inv);
+          if (u.pre > 0) {
+            const hint = u.target && u.target.label ? `${inv.invoice_number} · ${u.target.label} · 세금계산서를 먼저 받아야 지급하는 고객` : `${inv.invoice_number} · 세금계산서를 먼저 받아야 지급하는 고객`;
+            return { ...base, action_kind: 'mark_tax_invoice', label: '세금계산서 먼저 발행하기', hint, link: `/bills?tab=invoices&invoice=${inv.id}` };
+          }
+        }
+      }
       // 모두 발송됨 — 결제 대기
       const partial = invoices.find(i => i.status === 'partially_paid' || i.status === 'sent' || i.status === 'overdue');
       if (partial) return { ...base, action_kind: 'wait_payment', label: '결제 대기 중', hint: `${partial.invoice_number} — 고객 입금 대기`, link: `/bills?tab=invoices&invoice=${partial.id}` };
@@ -457,7 +473,7 @@ async function deriveActionForStage(stage, projectId) {
         where: { project_id: projectId },
         include: [
           { model: InvoiceInstallment, as: 'installments', separate: true },
-          { model: Client, attributes: ['is_business', 'country', 'biz_name', 'display_name'] },
+          { model: Client, attributes: ['is_business', 'country', 'biz_name', 'display_name', 'tax_invoice_before_payment'] },
         ],
         order: [['created_at', 'ASC']],
       });

@@ -2,6 +2,11 @@
 
 
 
+## 2026-12-07 · 세금계산서 «결제 전 발행»(선발행) 구현 완료 검증 (방 15d7bbca) — 1차 FAIL → 2차 PASS
+- 1차 차단 3: 대시보드 «지급기한 NaN/NaN»(DATE 값에 T00:00:00 덧붙임) · taxIssueUnitsOf 가 종류를 'tax' 로 강제해 현금영수증·개인·해외에 «먼저 발행하기» · 고객 희망 once 만으로 총액 선발행 행.
+- 고침: pay_due_date ymd 정규화 · receiptTimingOf(inv,c) 종류 판정 + 외화 null · onceConfirmedByIssuer. 2차: 순수 42/42 · 실HTTP 29/29 · units≡rows 14픽스처 · once×by 표 · 대시보드 세 경우 날짜 → PASS.
+- 비차단(다음 할 일): 증빙 탭 독촉 버튼 · 결제 전 발행 메일 지급기한 안내 · 배포 전 켜진 고객 수 출력 · 초안 PATCH 비대칭 · 고객 once+결제 전 희망 시 상세에 «발행 방식 확정 필요» 안내 · 고객 역할 응답의 receipt_timing.client_default 미확인.
+
 ## 2026-12-07 · 세금계산서 «결제 전 발행»(선발행) 설계 (방 15d7bbca) — 설계 DESIGN-FIX (재판정 없이 구현 가능)
 - 고칠 점 6: 회차 노출은 지급기한 14일 창(발송 때 전 회차 sent 라 status 로 못 가름) · receiptTimingOf 순서(발행자>고객 희망>고객 기본값 라이브>after) · 프로젝트 결제 단계 «먼저 발행» 분기 · 법 문구 단정 금지 · «한 번에» 문구 분기 · 대시보드/증빙 탭 «결제 전» 표시.
 - 결정: B(표시한 건만) · 권장 기한 max(발송+3, 지급기한−7) · 미입금 경고는 대시보드 X · clients.tax_invoice_before_payment 1칸 · once+선발행 허용(발행자 확정만). 완료 게이트 필요. 정본 docs/TAX_INVOICE_PRE_ISSUE_DESIGN.md §6.

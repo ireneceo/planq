@@ -93,7 +93,9 @@
     "crPhone": "Mobile (cash receipt)",
     "contactEmail": "Email",
     "helper": "Auto-fills tax invoice / cash receipt details when issuing invoices. Also saved here when the client enters it on the invoice.",
-    "invoiceCc": "Invoice email CC"
+    "invoiceCc": "Invoice email CC",
+    "taxBeforePayment": "Needs the tax invoice before paying",
+    "taxBeforePaymentHelp": "When on, this client's invoices appear in \"To issue\" for tax invoices even before payment."
   },
   "projectStatus": {
     "active": "Active",

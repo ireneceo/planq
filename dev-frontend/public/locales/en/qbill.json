@@ -273,7 +273,29 @@
         "perInstStatus": "Issued per installment {{issued}}/{{total}}",
         "perInstDesc": "Enter the issue number from the ⋮ menu of each paid installment.",
         "perInstDescRecipient": "Issued for each installment once its payment is confirmed.",
-        "onceDesc": "One tax invoice for the full amount after all installments are paid."
+        "onceDesc": "One tax invoice for the full amount after all installments are paid.",
+        "onceBefore": "Total upfront",
+        "onceBeforeDesc": "Issue one tax invoice for the total before payment.",
+        "perInstBeforeDesc": "Enter the issue number from the ⋮ menu, starting with the installment due soonest. You can do this before payment.",
+        "perInstBeforeDescRecipient": "We issue a tax invoice for each installment first. Please pay after you receive it."
+      },
+      "willIssueBeforeDesc": "We will issue the tax invoice first. Please pay after you receive it.",
+      "timing": {
+        "title": "When to issue the tax invoice",
+        "after_payment": "After payment",
+        "before_payment": "Before payment",
+        "by": {
+          "issuer": "Confirmed",
+          "client": "Client request",
+          "client_default": "Client default"
+        },
+        "locked": {
+          "tax_issued": "A tax invoice has already been issued, so this can't change.",
+          "not_open": "This can't change once the invoice is paid or before it is sent."
+        },
+        "hint": "With \"Before payment\", the invoice shows under \"To issue\" in the Receipts tab even before payment. Set a client default in Q sale business & receipt info.",
+        "issueBeforeDesc": "Before payment — issue it externally (e.g. Hometax), then enter the issue number.",
+        "requestedRecipient": "We passed on your request to receive the tax invoice first."
       }
     },
     "bank": {
@@ -860,7 +882,7 @@
     },
     "info": {
       "title": "Receipts are issued externally (Hometax/Popbill) — only marked here",
-      "desc": "Pending tax invoices and cash receipts for paid invoices. Items with approaching or passed deadlines are sorted to the top.",
+      "desc": "Pending tax invoices and cash receipts for paid invoices and for invoices set to issue before payment. Items with approaching or passed deadlines are sorted to the top.",
       "recipientTitle": "Receipts you will receive",
       "recipientDesc": "Issuing status of tax invoices and cash receipts for invoices you paid. You can check here once issued."
     },
@@ -986,6 +1008,15 @@
     "recipient": {
       "issued": "Issued",
       "willIssue": "To be issued"
+    },
+    "prePay": {
+      "badge": "Before payment",
+      "clientRequest": "Client request",
+      "dueOn": "{{date}} suggested",
+      "duePassed": "Past suggested date",
+      "dueHint": "Suggested date for issuing before payment — the later of 3 days after sending or 7 days before the payment due date. Not a legal deadline.",
+      "unpaidAfterIssue": "Unpaid {{n}} days after issue",
+      "unpaidHint": "No payment for more than 7 days after issuing. Check the payment terms in the contract."
     }
   },
   "settings": {
@@ -1226,6 +1257,14 @@
         },
         "perInstHint": "Issued for each installment you pay, in that amount — {{list}}",
         "onceHint": "One tax invoice for the full amount after all installments are paid."
+      },
+      "timing": {
+        "title": "When to receive the tax invoice",
+        "after_payment": "After payment",
+        "before_payment": "Before payment",
+        "note": "If you need the tax invoice before you can approve payment, choose \"Before payment\". The issuer will review and issue it.",
+        "confirmed": "We will issue the tax invoice first. Please pay after you receive it.",
+        "requested": "We passed on your request to receive the tax invoice first."
       }
     },
     "contact": "Contact us",

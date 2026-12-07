@@ -75,7 +75,8 @@ export default function TaxInvoicesTab() {
   }, [tab, rows]);
 
   const pendingCount = rows.filter(r => r.status === 'pending').length;
-  const overdueCount = rows.filter(r => r.status === 'pending' && r.urgency === 'overdue').length;
+  // 가산세 안내는 법정 기한 행만 — 결제 전 발행 행의 기한은 «권장» 이다(Fable 2026-12-07)
+  const overdueCount = rows.filter(r => r.status === 'pending' && r.urgency === 'overdue' && r.due_kind !== 'pre_payment').length;
 
   const onIssued = () => { setIssuingFor(null); reload(); };
 
@@ -148,7 +149,14 @@ export default function TaxInvoicesTab() {
               <Cell style={{ width: 112, textAlign: 'right' }}>
                 <Amt>{formatMoney(r.amount, r.currency)}</Amt>
               </Cell>
-              <Cell style={{ width: 100 }}>{r.paid_at ? r.paid_at.split('T')[0] : '—'}</Cell>
+              <Cell style={{ width: 100 }}>
+                {r.paid_at ? r.paid_at.split('T')[0] : r.stage === 'before_payment' ? (
+                  <PrePayWrap data-testid="tax-row-before-payment">
+                    <PrePayPill>{t('taxInvoices.prePay.badge') as string}</PrePayPill>
+                    {!isRecipient && r.timing_by === 'client' && <PrePaySub>{t('taxInvoices.prePay.clientRequest') as string}</PrePaySub>}
+                  </PrePayWrap>
+                ) : '—'}
+              </Cell>
               <Cell style={{ width: 120 }}><DueCell row={r} t={t} /></Cell>
               <Cell style={{ width: 130 }}>
                 {r.effective === 'correction_pending'
@@ -157,7 +165,17 @@ export default function TaxInvoicesTab() {
                     ? <CorrBadge title={r.correction.corrected_no} $canceled={r.effective === 'canceled'}>
                         {t(`taxInvoices.corrections.eff.${r.effective}`, { defaultValue: r.effective })} · {r.correction.corrected_no}
                       </CorrBadge>
-                    : r.issued_no ? <IssueNo>{r.issued_no}</IssueNo> : <Pending>{t('taxInvoices.misc.pending', '대기')}</Pending>}
+                    : r.issued_no ? (
+                      <>
+                        <IssueNo>{r.issued_no}</IssueNo>
+                        {/* 발행 후 7일 넘게 미입금 — 법 판정이 아니라 중립 안내(계약서 지급 조건 확인) */}
+                        {!isRecipient && (r.unpaid_days_after_issue ?? -1) >= 7 && (
+                          <UnpaidWarn data-testid="tax-row-unpaid-after-issue" title={t('taxInvoices.prePay.unpaidHint') as string}>
+                            {t('taxInvoices.prePay.unpaidAfterIssue', { n: r.unpaid_days_after_issue }) as string}
+                          </UnpaidWarn>
+                        )}
+                      </>
+                    ) : <Pending>{t('taxInvoices.misc.pending', '대기')}</Pending>}
               </Cell>
               <Cell style={{ width: 92, textAlign: 'right' }}>
                 {/* 발행·정정은 발행자 액션이다. 고객에겐 상태 문구만 보여준다. */}
@@ -195,6 +213,11 @@ function DueCell({ row, t }: { row: ReceiptDueRow; t: (k: string, opts?: any) =>
   if (!row.due_at) return <DueMuted>—</DueMuted>;
   const dateStr = row.due_at.split('T')[0];
   const days = Math.ceil((new Date(row.due_at).getTime() - Date.now()) / 86400000);
+  // 결제 전 발행 — 법정 기한이 아니라 «권장일»(발송 3일 뒤 · 지급기한 7일 전 중 늦은 날). «기한 지남» 을 쓰지 않는다.
+  if (row.due_kind === 'pre_payment') {
+    if (row.urgency === 'overdue') return <DuePill $tone="soon" title={t('taxInvoices.prePay.dueHint') as string}>{t('taxInvoices.prePay.duePassed') as string}</DuePill>;
+    return <DueMuted title={t('taxInvoices.prePay.dueHint') as string}>{t('taxInvoices.prePay.dueOn', { date: dateStr }) as string}</DueMuted>;
+  }
   if (row.urgency === 'overdue') {
     return <DuePill $tone="overdue">{t('taxInvoices.due.overdue', '기한 지남') as string}</DuePill>;
   }
@@ -594,6 +617,15 @@ const DuePill = styled.span<{ $tone: 'overdue' | 'soon' }>`
 const IssueNo = styled.span`
   font-size: 0.6875rem; font-weight: 600; color: #166534; background: #DCFCE7;
   padding: 3px 8px; border-radius: 4px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+`;
+const PrePayWrap = styled.span`display: inline-flex; flex-direction: column; gap: 2px; align-items: flex-start;`;
+const PrePayPill = styled.span`
+  font-size: 0.6875rem; font-weight: 700; color: #0F766E; background: #F0FDFA; border: 1px solid #99F6E4;
+  padding: 2px 7px; border-radius: 4px; white-space: nowrap;
+`;
+const PrePaySub = styled.span`font-size: 0.6875rem; color: #64748B; white-space: nowrap;`;
+const UnpaidWarn = styled.span`
+  display: block; margin-top: 3px; font-size: 0.6875rem; font-weight: 600; color: #92400E; white-space: normal; word-break: keep-all;
 `;
 const Pending = styled.span`
   font-size: 0.6875rem; font-weight: 700; color: #92400E; background: #FEF3C7;

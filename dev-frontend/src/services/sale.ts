@@ -68,6 +68,8 @@ export interface ClientBilling {
   billing_contact_name: string | null;
   billing_contact_email: string | null;
   billing_contact_phone: string | null;
+  /** 세금계산서 결제 전 발행(선발행) 기본값 — 켜면 미결제 청구서도 «발행 필요» 에 오른다 */
+  tax_invoice_before_payment?: boolean;
 }
 
 export interface SaleClientDetail extends SaleClient {

@@ -167,7 +167,10 @@ Client.init({
   billing_contact_phone: { type: DataTypes.STRING(40), allowNull: true, comment: '세금계산서 담당자 연락처' },
   email_aliases: { type: DataTypes.JSON, allowNull: true, comment: '추가 이메일 별칭 배열 — 메일 수신 시 client 자동 매칭용' },
   // 청구서 메일 참조(CC) — 이 고객에게 가는 모든 청구서 메일(발송·재발송·독촉·자동 정기청구)에 붙는다. 정규화는 invoiceRecipient.normalizeCc 한 곳(2026-12-03 Fable)
-  invoice_cc_emails: { type: DataTypes.JSON, allowNull: true, comment: '청구서 메일 참조 주소 배열(≤5)' }
+  invoice_cc_emails: { type: DataTypes.JSON, allowNull: true, comment: '청구서 메일 참조 주소 배열(≤5)' },
+  // 세금계산서 «결제 전 발행»(선발행) 기본값 — 켜면 이 고객의 미결제 세금계산서 청구서가 결제 전에 «발행 필요» 로 오른다.
+  //   생성 때 복사하지 않고 읽을 때 본다(receiptsDue.receiptTimingOf). 멤버 화면에서만 바꾼다(공개 링크 X). 2026-12-07 Fable 설계
+  tax_invoice_before_payment: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false, comment: '세금계산서 결제 전 발행 기본값' }
 }, {
   sequelize,
   tableName: 'clients',

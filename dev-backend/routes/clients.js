@@ -217,6 +217,11 @@ router.put('/:businessId/:id', authenticateToken, checkBusinessAccess, requireMe
       const nv = !!req.body.is_business;
       if (nv !== client.is_business) { patch.is_business = nv; before.is_business = client.is_business; }
     }
+    // 세금계산서 «결제 전 발행»(선발행) 기본값 — 멤버 화면에서만(공개 링크는 이 칸을 못 쓴다). 2026-12-07 Fable 설계
+    if (req.body.tax_invoice_before_payment !== undefined) {
+      const nv = !!req.body.tax_invoice_before_payment;
+      if (nv !== !!client.tax_invoice_before_payment) { patch.tax_invoice_before_payment = nv; before.tax_invoice_before_payment = !!client.tax_invoice_before_payment; }
+    }
 
     // ★ 2026-10-16 — 옛 코드는 **아무것도 안 바뀐 경우에만** 방송했고 실제로 저장한 뒤엔 방송이 없었다.
     //   그래서 다른 창의 고객 패널·목록이 사업자 정보 수정을 못 따라왔다. 바뀐 것이 없으면 조용히, 바뀌면 방송한다.
@@ -235,6 +240,15 @@ router.put('/:businessId/:id', authenticateToken, checkBusinessAccess, requireMe
       oldValue: before, newValue: patch,
     });
     broadcastClient(req, client, 'client:updated');
+    // 선발행 기본값·사업자 여부가 바뀌면 이 고객 청구서의 «발행 필요» 목록·프로젝트 단계가 바뀐다(읽을 때 판정 — 생성 때 복사 안 함)
+    if (patch.tax_invoice_before_payment !== undefined || patch.is_business !== undefined) {
+      const io = req.app.get('io');
+      if (io) io.to(`business:${req.params.businessId}`).emit('inbox:refresh', { reason: 'receipt_timing', client_id: client.id });
+      const { Invoice } = require('../models');
+      const invs = await Invoice.findAll({ where: { business_id: req.params.businessId, client_id: client.id }, attributes: ['id', 'project_id'] });
+      const engine = require('../services/projectStageEngine');
+      for (const inv of invs) if (inv.project_id) engine.onInvoiceChanged(inv.id).catch(() => null);
+    }
     successResponse(res, stripClientSecrets(withRelation(client, client.toJSON())));
   } catch (error) { next(error); }
 });

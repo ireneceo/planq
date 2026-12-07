@@ -5,6 +5,9 @@ import { useTranslation } from 'react-i18next';
 import styled from 'styled-components';
 
 export type IssueMode = 'per_installment' | 'once';
+export type ReceiptTimingMode = 'after_payment' | 'before_payment';
+/** 서버 publicTimingView — confirmed = 발행자 확정·고객 기본값(약속) / requested = 고객 희망(요청 전달) */
+export interface PublicTiming { mode: ReceiptTimingMode; confirmed: boolean; requested: boolean; can_choose: boolean; locked_reason: string | null }
 export interface PublicIssue { mode: IssueMode | null; can_choose: boolean; locked_reason: string | null }
 interface IssueInstallment {
   id: number; installment_no: number; label: string; amount: number; status: string;
@@ -131,3 +134,44 @@ const IssueRowState = styled.span<{ $done: boolean }>`
 const IssueFileLink = styled.a`font-size: 0.6875rem; font-weight: 600; color: #0F766E; text-decoration: underline;`;
 const IssueOnceLine = styled.div`font-size: 0.8125rem; color: #334155;`;
 const IssueNote = styled.div`font-size: 0.6875rem; color: #64748B; line-height: 1.5;`;
+
+// 세금계산서 «결제 전 발행» 상태 한 줄 — 약속(확정·고객 기본값)과 요청 전달(고객 희망)을 가른다(Fable 2026-12-07).
+export function PublicReceiptTimingLine({ timing }: { timing: PublicTiming | null | undefined }) {
+  const { t } = useTranslation('qbill');
+  if (!timing || timing.mode !== 'before_payment') return null;
+  return (
+    <TimingLine data-testid="public-receipt-timing-line">
+      {timing.confirmed ? t('public.receipt.timing.confirmed') : t('public.receipt.timing.requested')}
+    </TimingLine>
+  );
+}
+
+// 신청 창 — 세금계산서를 결제 전에 먼저 받을지(희망). 고를 수 없으면(발행자 확정·발행됨) 지금 값만 보인다.
+export function PublicReceiptTimingChoice({ timing, value, onChange }: {
+  timing: PublicTiming; value: ReceiptTimingMode; onChange: (m: ReceiptTimingMode) => void;
+}) {
+  const { t } = useTranslation('qbill');
+  return (
+    <ChoiceField data-testid="public-receipt-timing-choice">
+      <ChoiceLabel>{t('public.receipt.timing.title')}</ChoiceLabel>
+      {timing.can_choose ? (
+        <RcToggleRow role="radiogroup" aria-label={t('public.receipt.timing.title') as string}>
+          {(['after_payment', 'before_payment'] as const).map(m => (
+            <RcToggleBtn key={m} type="button" role="radio" aria-checked={value === m} $active={value === m}
+              onClick={() => onChange(m)} data-testid={`public-receipt-timing-${m}`}>
+              {t(`public.receipt.timing.${m}`)}
+            </RcToggleBtn>
+          ))}
+        </RcToggleRow>
+      ) : (
+        <IssueOnceLine>{t(`public.receipt.timing.${timing.mode}`)}</IssueOnceLine>
+      )}
+      <IssueNote>{t('public.receipt.timing.note')}</IssueNote>
+    </ChoiceField>
+  );
+}
+
+const TimingLine = styled.div`
+  margin: 0 0 10px; padding: 8px 12px; border-radius: 8px; background: #F0FDFA; border: 1px solid #99F6E4;
+  font-size: 0.8125rem; color: #0F766E; line-height: 1.5;
+`;

@@ -43,3 +43,12 @@ paths:
 - 저장 `PUT /api/invoices/:biz/:id/cc`(qbill 쓰기 + 등록 고객이면 Q sale 쓰기) · `…/clients/:clientId/cc`(Q sale). 차단 주소는 저장 때 400, 발송 때는 빼고 `cc_dropped` 기록. 상한 5. 로그 `email_logs.cc_emails`.
 - cc 칸은 모델 toJSON 이 내린다 — 고객 역할 응답·공개 페이지·PDF·AI 에 없다. 직원 상세에만 `recipient.cc`.
 - 화면: `components/QBill/InvoiceCcLine`(청구서 상세 «받는 쪽» · Q sale 증빙 정보 같은 부품) + `InvoiceCcModal`.
+
+## 세금계산서 «결제 전 발행»(선발행) — 표시한 건만 목록에 (2026-12-07 박제 — Fable 설계 `docs/TAX_INVOICE_PRE_ISSUE_DESIGN.md` §6)
+
+> Irene: *"세금계산서를 먼저 발행해야 지급할 수 있는 경우가 많아 … 결제완료 전에도 세금계산서 발행 항목으로 리스트업 되어야"* → «권고대로(B)».
+
+- 시점 판정 `services/receiptsDue.receiptTimingOf(inv, client)` **한 곳** — 발행자 확정(meta.receipt_timing by issuer) > 고객 희망(by client) > 고객 기본값(`clients.tax_invoice_before_payment`) > 결제 후. 세금계산서 대상만(현금영수증·외화 null).
+- 증빙 탭·확인 필요·프로젝트 단계가 같은 술어(`buildReceiptRows`·`taxIssueUnitsOf` — pending 에 선발행 포함). 대상 상태 sent·partially_paid·overdue. 분할은 지급기한 14일 안 미결제·미발행 회차(기한 없으면 가장 앞 1개 — 발송 때 전 회차가 sent 가 되므로 상태로 고르지 않는다). 권장일 max(발송+3, 지급기한−7) · `due_kind:'pre_payment'`(연체 수에 안 셈).
+- 법 문구(법정 기한·위반·가산세) 금지 — 발행 후 7일 넘게 미입금이면 «발행 후 N일 미입금»(증빙 탭만, 대시보드엔 없음).
+- 확정 문 `PATCH /:biz/:id/receipt-timing`(대표 전용 · 발행됐거나 미결제 발송 상태가 아니면 바꿀 때 409) — `routes/invoice_receipt_settings.js`(invoices.js 앞 마운트). 공개 receipt-request 의 `timing` 은 희망뿐(발행자 확정·발행됨·열린 청구서 아님이면 무시 `timing_ignored`) · 공개 응답에 고객 기본값 칸 없음 · 고객 문구는 확정이면 «먼저 발행해 드립니다», 희망뿐이면 «요청을 전달했습니다».

@@ -7,7 +7,10 @@
 //  - 세금계산서: 법정 발행 기한 = 공급일이 속한 달의 다음 달 10일. (우리 모델은 입금후발행 → 공급일 ≈ 결제일)
 //  - 현금영수증: 거래 시점 즉시 발급이 원칙 → 권장 기한 = 결제일 + 7일 (법정 문구 아님, 운영 가이드용).
 //  - 발행 대상 판정: invoice.receipt_type 우선. 레거시(none)는 한국 사업자 고객이면 세금계산서로 fallback.
-//  - 발행은 "입금완료(paid)" 후에만 가능 (입금후발행 정책). 분할은 회차별 paid 기준.
+//  - 발행 시점 기본은 "입금완료(paid)" 후(입금후발행). 분할은 회차별 paid 기준.
+//  - 예외: 세금계산서 «결제 전 발행»(선발행, 2026-12-07 Fable 설계 docs/TAX_INVOICE_PRE_ISSUE_DESIGN.md) — receiptTimingOf 가
+//    before_payment 면 미결제 청구서(회차)도 «발행 필요» 로 오른다. 기한은 법정이 아니라 «권장»(due_kind 'pre_payment').
+//    PlanQ 는 공급시기를 모른다 — 법 판정(적법·가산세)을 말하지 않고 «발행 후 N일 미입금» 만 중립으로 알린다.
 
 const { Op } = require('sequelize');
 const { resolveReceiptNotifyEmailSync } = require('./receiptNotify');
@@ -161,23 +164,119 @@ function receiptIssueLockOf(inv, installments, who) {
 }
 
 /**
+ * 세금계산서 발행 시점 — 'after_payment'(입금 후, 기본) | 'before_payment'(결제 전 발행 = 선발행).
+ *   순서(Fable 2026-12-07): 청구서 발행자 확정(meta.receipt_timing by issuer) > 청구서 고객 희망(by client)
+ *     > 고객 기본값 clients.tax_invoice_before_payment(**생성 때 복사하지 않고 지금 값**) > after.
+ *   세금계산서가 아니면 null(현금영수증·외화·개인은 대상 아님 — receiptKindOf 가 거른다).
+ * @returns {{ mode: 'after_payment'|'before_payment', by: 'issuer'|'client'|'client_default'|null, at: string|null } | null}
+ */
+const RECEIPT_TIMINGS = ['after_payment', 'before_payment'];
+function receiptTimingOf(inv, client, kind) {
+  if (!inv) return null;
+  const c = client !== undefined ? client : (inv.Client || inv.client || null);
+  const k = kind !== undefined ? kind : receiptKindOf(inv, c);
+  if (k !== 'tax') return null;
+  if (inv.currency && inv.currency !== 'KRW') return null; // 외화 청구서는 선발행 대상 아님(설계 §6)
+  const meta = inv.meta && typeof inv.meta === 'object' ? inv.meta : {};
+  const rt = meta.receipt_timing;
+  if (rt && RECEIPT_TIMINGS.includes(rt.mode) && rt.by === 'issuer') return { mode: rt.mode, by: 'issuer', at: rt.at || null };
+  if (rt && RECEIPT_TIMINGS.includes(rt.mode) && rt.by === 'client') return { mode: rt.mode, by: 'client', at: rt.at || null };
+  if (c && (c.tax_invoice_before_payment === true || c.tax_invoice_before_payment === 1)) return { mode: 'before_payment', by: 'client_default', at: null };
+  return { mode: 'after_payment', by: null, at: null };
+}
+
+/** 분할 «한 번에»(총액 1장) 선발행은 발행자가 그 방식을 확정했을 때만 — 고객 희망 once 만으로는 총액을 미리 발행 대상으로 올리지 않는다(Fable 완료 검증 3). */
+function onceConfirmedByIssuer(inv) {
+  const meta = inv && inv.meta && typeof inv.meta === 'object' ? inv.meta : {};
+  return !!(meta.receipt_issue && meta.receipt_issue.mode === 'once' && meta.receipt_issue.by === 'issuer');
+}
+/** DATE·DATEONLY 값 → 'YYYY-MM-DD' (Date 는 로컬 날짜) */
+function ymdOf(v) {
+  if (!v) return null;
+  if (v instanceof Date) {
+    if (isNaN(v.getTime())) return null;
+    return `${v.getFullYear()}-${String(v.getMonth() + 1).padStart(2, '0')}-${String(v.getDate()).padStart(2, '0')}`;
+  }
+  const m = /^(\d{4}-\d{2}-\d{2})/.exec(String(v));
+  return m ? m[1] : null;
+}
+
+/** 결제 전 발행 대상이 되는 청구서 상태 — 발송된 미결제(부분 결제·연체 포함). 초안·취소·완납은 아님. */
+const PRE_PAY_STATUSES = ['sent', 'partially_paid', 'overdue'];
+
+const DAY_MS = 86400 * 1000;
+/** DATEONLY('YYYY-MM-DD')|Date → 그날 23:59:59 (로컬) */
+function endOfDay(v) {
+  if (!v) return null;
+  const d = v instanceof Date ? new Date(v.getTime()) : new Date(String(v).length <= 10 ? `${v}T00:00:00` : v);
+  if (isNaN(d.getTime())) return null;
+  d.setHours(23, 59, 59, 0);
+  return d;
+}
+/** 결제 전 발행 권장 기한 = max(발송일+3일, 지급기한−7일). 지급기한이 없으면 발송일+3일. (법정 기한 아님) */
+function prePaymentDueDate(sentAt, dueDate) {
+  const sent = sentAt ? new Date(sentAt) : null;
+  const a = sent && !isNaN(sent.getTime()) ? new Date(sent.getTime() + 3 * DAY_MS) : null;
+  const due = endOfDay(dueDate);
+  const b = due ? new Date(due.getTime() - 7 * DAY_MS) : null;
+  if (a && b) return a > b ? a : b;
+  return a || b || null;
+}
+
+/**
+ * 선발행 «회차마다» 에서 지금 발행 필요로 올릴 회차 — 발송 때 모든 회차가 한꺼번에 sent 가 되므로 status 로 못 가른다(Fable).
+ *   미결제·미발행·미취소 회차 중 지급기한 ≤ 오늘+14일. 지급기한 없는 회차는 가장 앞선 미결제 회차일 때만.
+ */
+const PRE_PAY_WINDOW_DAYS = 14;
+function prePayInstallments(installments, now = new Date()) {
+  const open = [...(installments || [])]
+    .filter((i) => i.status !== 'paid' && i.status !== 'canceled' && !i.tax_invoice_no)
+    .sort((a, b) => Number(a.installment_no) - Number(b.installment_no));
+  const limit = new Date(now.getTime() + PRE_PAY_WINDOW_DAYS * DAY_MS);
+  return open.filter((i, idx) => {
+    const d = endOfDay(i.due_date);
+    if (!d) return idx === 0;
+    return d.getTime() - DAY_MS < limit.getTime(); // 그날 00:00 기준 ≤ 오늘+14일
+  });
+}
+
+/** 발행했는데 아직 입금 전인 일수(발행일 기준). 입금됐거나 발행 안 됐으면 null. */
+function unpaidDaysSinceIssue(issuedAt, paid, now = new Date()) {
+  if (paid || !issuedAt) return null;
+  const d = new Date(issuedAt);
+  if (isNaN(d.getTime())) return null;
+  return Math.max(0, Math.floor((now.getTime() - d.getTime()) / DAY_MS));
+}
+const UNPAID_AFTER_ISSUE_WARN_DAYS = 7;
+
+/**
  * 세금계산서 미발행 «발행 단위» — 증빙 큐·프로젝트 단계·거래 요약이 같은 술어를 쓴다(Fable 검증 2026-12-01 차단 지적).
  *   분할 + 회차마다: 결제된 회차 중 발행번호 없는 것 / 분할 + 한 번에 · 단건: 완납인데 청구서 단위 미발행.
  * @returns {{ paid: number, pending: number, target: object|null }} target = 다음에 발행할 회차(없으면 null = 청구서 단위)
  */
-function taxIssueUnitsOf(inv) {
+function taxIssueUnitsOf(inv, client) {
+  const c = client !== undefined ? client : (inv.Client || inv.client || null);
   const insts = inv.installments || [];
+  // 종류는 증빙 목록과 같은 판정(receiptKindOf) — 현금영수증·개인·해외·외화는 선발행 0 (Fable 완료 검증 2)
+  const timing = receiptTimingOf(inv, c);
+  const before = !!timing && timing.mode === 'before_payment' && PRE_PAY_STATUSES.includes(inv.status);
   const perInst = inv.installment_mode === 'split' && insts.length > 0
     && receiptIssueModeOf(inv, insts, 'tax') !== 'once';
   if (perInst) {
     const paid = insts.filter((i) => i.status === 'paid');
     const pend = paid.filter((i) => !i.tax_invoice_no);
-    return { paid: paid.length, pending: pend.length, target: pend[0] || null };
+    // 결제 전 발행 — 지급기한 창 안의 미결제 회차(prePayInstallments)를 더한다. pending 은 «지금 발행할 단위» 전부.
+    const pre = before ? prePayInstallments(insts) : [];
+    return { paid: paid.length, pending: pend.length + pre.length, pre: pre.length, target: pend[0] || pre[0] || null };
   }
-  if (inv.status !== 'paid') return { paid: 0, pending: 0, target: null };
   // 발행 판정은 증빙 큐(buildReceiptRows 단건 분기)와 같은 술어 — 상태값 또는 발행번호
   const issued = inv.tax_invoice_status === 'issued' || !!inv.tax_invoice_external_id;
-  return { paid: 1, pending: issued ? 0 : 1, target: null };
+  if (inv.status !== 'paid') {
+    const onceBlocked = inv.installment_mode === 'split' && insts.length > 0 && !onceConfirmedByIssuer(inv);
+    if (before && !issued && !onceBlocked) return { paid: 0, pending: 1, pre: 1, target: null };
+    return { paid: 0, pending: 0, pre: 0, target: null };
+  }
+  return { paid: 1, pending: issued ? 0 : 1, pre: 0, target: null };
 }
 
 /**
@@ -204,12 +303,20 @@ function buildReceiptRows(invoices, corrections = {}) {
       recipient_name,
       tax_id,
       receipt_requested_at: iso(inv.receipt_requested_at),
+      sent_at: iso(inv.sent_at),
       // 발송 함수와 **같은 함수**로 계산한다. 화면이 보여주는 주소와 실제 발송 주소가 갈라지면 안 된다.
       //   null 이면 화면이 "등록된 수신 주소 없음" 으로 안내하고 발송 체크박스를 잠근다
       //   (여태는 조용히 안 나가서 사용자가 몰랐다).
       receipt_notify_email: resolveReceiptNotifyEmailSync(inv, client),
       _canceled: isCanceled,
     };
+    // 세금계산서 발행 시점 — 결제 전 발행(선발행)이면 미결제도 «발행 필요» 로 오른다(receiptTimingOf 한 곳).
+    const timing = kind === 'tax' ? receiptTimingOf(inv, client, kind) : null;
+    const beforePay = !!timing && timing.mode === 'before_payment' && PRE_PAY_STATUSES.includes(inv.status);
+    if (timing) {
+      base.timing = timing.mode;
+      base.timing_by = timing.by;
+    }
 
     // 분할 + 세금계산서 «한 번에» 면 회차 분기를 건너뛰고 아래 단건 분기를 그대로 탄다(완납 뒤 총액 1장, 청구서 단위 칸).
     const issueOnce = receiptIssueModeOf(inv, inv.installments || [], kind) === 'once';
@@ -220,20 +327,27 @@ function buildReceiptRows(invoices, corrections = {}) {
 
     if (installments.length > 0) {
       // 분할 — 회차별 (paid 회차 발행 대상 + 발행된 증빙은 취소건에서도 정정 추적용 노출).
+      //   결제 전 발행이면 지급기한 창 안의 미결제 회차도 발행 대상(prePayInstallments — taxIssueUnitsOf 와 같은 술어).
+      const preIds = beforePay ? new Set(prePayInstallments(installments).map((i) => i.id)) : new Set();
       for (const ins of installments) {
         const insIssuedNo = kind === 'tax' ? ins.tax_invoice_no : ins.cash_receipt_no;
-        if (ins.status !== 'paid' && !insIssuedNo) continue;
+        const prePay = preIds.has(ins.id) && ins.status !== 'paid' && !insIssuedNo;
+        if (ins.status !== 'paid' && !insIssuedNo && !prePay) continue;
         if (kind === 'tax') {
-          const dueAt = taxInvoiceDueDate(ins.paid_at);
           const issued = !!ins.tax_invoice_no;
+          const insPaid = ins.status === 'paid';
+          const dueAt = prePay ? prePaymentDueDate(inv.sent_at, ins.due_date) : taxInvoiceDueDate(ins.paid_at);
           rows.push({
             ...base,
             installment_id: ins.id, installment_no: ins.installment_no, installment_label: ins.label || null,
             amount: Number(ins.amount || 0), supply: supplyOf.get(ins.id), vat: roundMoney(Number(ins.amount || 0) - supplyOf.get(ins.id), inv.currency), paid_at: iso(ins.paid_at),
             status: issued ? 'issued' : 'pending',
             issued_no: ins.tax_invoice_no || null, issued_at: iso(ins.tax_invoice_at),
-            due_at: dueAt ? dueAt.toISOString() : null, due_kind: 'legal',
+            due_at: dueAt ? dueAt.toISOString() : null, due_kind: prePay ? 'pre_payment' : 'legal',
             urgency: issued ? 'done' : urgencyOf(dueAt),
+            stage: prePay ? 'before_payment' : null,
+            pay_due_date: ymdOf(ins.due_date),
+            unpaid_days_after_issue: issued && !isCanceled ? unpaidDaysSinceIssue(ins.tax_invoice_at, insPaid) : null,
           });
         } else {
           const dueAt = cashReceiptDueDate(ins.paid_at);
@@ -252,11 +366,15 @@ function buildReceiptRows(invoices, corrections = {}) {
     } else {
       // invoice-level — 단건(분할 아님). 완납(paid) 발행대상 + 발행된 증빙은 취소건에서도 정정 추적용 노출.
       const invIssuedNo = kind === 'tax' ? inv.tax_invoice_external_id : inv.cash_receipt_no;
-      if (inv.status !== 'paid' && !invIssuedNo) continue;
+      const taxIssuedInv = kind === 'tax' && (inv.tax_invoice_status === 'issued' || !!inv.tax_invoice_external_id);
+      // 결제 전 발행(단건·분할 «한 번에» = 총액 1장 먼저) — 미결제여도 미발행이면 발행 대상
+      const prePay = beforePay && kind === 'tax' && inv.status !== 'paid' && !taxIssuedInv
+        && !(issueOnce && !onceConfirmedByIssuer(inv));
+      if (inv.status !== 'paid' && !invIssuedNo && !prePay) continue;
       const amount = Number(inv.grand_total || inv.total_amount || 0);
       if (kind === 'tax') {
-        const dueAt = taxInvoiceDueDate(inv.paid_at);
-        const issued = inv.tax_invoice_status === 'issued' || !!inv.tax_invoice_external_id;
+        const dueAt = prePay ? prePaymentDueDate(inv.sent_at, inv.due_date) : taxInvoiceDueDate(inv.paid_at);
+        const issued = taxIssuedInv;
         rows.push({
           ...base,
           installment_id: null, installment_no: null, installment_label: null,
@@ -265,8 +383,11 @@ function buildReceiptRows(invoices, corrections = {}) {
           issued_no: inv.tax_invoice_external_id || null,
           issued_at: iso(inv.tax_invoice_issued_at),
           due_at: dueAt ? dueAt.toISOString() : null,
-          due_kind: 'legal',
+          due_kind: prePay ? 'pre_payment' : 'legal',
           urgency: issued ? 'done' : urgencyOf(dueAt),
+          stage: prePay ? 'before_payment' : null,
+          pay_due_date: ymdOf(inv.due_date),
+          unpaid_days_after_issue: issued && !isCanceled ? unpaidDaysSinceIssue(inv.tax_invoice_issued_at, inv.status === 'paid') : null,
           ...(issueOnce ? { issue_mode: 'once' } : {}),
         });
       } else {
@@ -343,7 +464,7 @@ async function fetchReceiptRows(models, where) {
         // #217 — 증빙 탭에서 마킹 **전에** "이 메일이 누구에게 가는지" 를 보여주려면 수신자 후보가 필요하다.
         //   이미 join 하고 있는 Client 라 컬럼만 늘리면 되고 추가 쿼리는 없다.
         attributes: ['id', 'display_name', 'company_name', 'biz_name', 'biz_tax_id', 'is_business', 'country',
-          'tax_invoice_email', 'billing_contact_email', 'invite_email'],
+          'tax_invoice_email', 'billing_contact_email', 'invite_email', 'tax_invoice_before_payment'],
         required: false,
       },
       { model: InvoiceInstallment, as: 'installments', separate: true, order: [['installment_no', 'ASC']] },
@@ -380,6 +501,14 @@ module.exports = {
   receiptIssueLockOf,
   RECEIPT_ISSUE_MODES,
   taxIssueUnitsOf,
+  receiptTimingOf,
+  RECEIPT_TIMINGS,
+  PRE_PAY_STATUSES,
+  prePaymentDueDate,
+  prePayInstallments,
+  unpaidDaysSinceIssue,
+  UNPAID_AFTER_ISSUE_WARN_DAYS,
+  onceConfirmedByIssuer,
 };
 
 // ─────────────────────────────────────────────

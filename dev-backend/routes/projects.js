@@ -2896,10 +2896,10 @@ router.get('/:id/transactions', authenticateToken, async (req, res, next) => {
       attributes: ['id', 'invoice_number', 'title', 'status', 'installment_mode',
                    'grand_total', 'paid_amount', 'currency', 'issued_at', 'due_date', 'sent_at',
                    'paid_at', 'notify_paid_at', 'source_post_id', 'created_at',
-                   'tax_invoice_status', 'tax_invoice_external_id', 'meta'],   // 분할 발행 방식 판정(receiptsDue.taxIssueUnitsOf)
+                   'tax_invoice_status', 'tax_invoice_external_id', 'meta', 'receipt_type'],   // 분할 발행 방식·발행 시점 판정(receiptsDue.taxIssueUnitsOf)
       include: [
         { model: InvoiceInstallment, as: 'installments', separate: true, order: [['installment_no', 'ASC']] },
-        { model: Client, attributes: ['id', 'display_name', 'biz_name', 'company_name', 'is_business'] },
+        { model: Client, attributes: ['id', 'display_name', 'biz_name', 'company_name', 'is_business', 'country', 'tax_invoice_before_payment'] },
       ],
       order: [['created_at', 'ASC']],
     });

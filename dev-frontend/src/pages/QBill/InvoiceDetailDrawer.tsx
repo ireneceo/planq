@@ -17,7 +17,7 @@ import {
   formatMoney, invoiceStatusColor, installmentStatusColor,
   getInvoice, markInstallmentPaid, unmarkInstallmentPaid, unmarkInvoicePaid,
   markInstallmentTaxInvoice, cancelInstallment, updateInvoiceStatus,
-  markInvoiceTaxInvoice, markInvoiceCashReceipt, setReceiptIssueMode, type ReceiptIssueMode,
+  markInvoiceTaxInvoice, markInvoiceCashReceipt, setReceiptIssueMode, type ReceiptIssueMode, setReceiptTiming, type ReceiptTiming,
   findConversationForClient, deleteInvoice, sendInvoiceReminder, sendInvoicePreview, resendInvoice, downloadInvoicePdf,
   sendInvoice, duplicateInvoice,
   setInvoiceOverdueNotify,
@@ -318,6 +318,14 @@ export default function InvoiceDetailDrawer({ invoice: initialInvoice, onClose, 
     if (busy || !invoice.receipt_issue || invoice.receipt_issue.mode === mode && invoice.receipt_issue.by === 'issuer') return;
     setBusy(true);
     try { await setReceiptIssueMode(invoice.business_id, invoice.id, mode); await refresh(); }
+    catch (e) { financeErr(e); }
+    finally { setBusy(false); }
+  };
+  // 세금계산서 발행 시점(결제 전 / 결제 후) 확정 — 선택 자체가 결과인 액션. 서버가 잠금(409)을 판정한다.
+  const handleTiming = async (mode: ReceiptTiming) => { // autosave-exempt: 두 값 중 고르는 즉시 확정되는 액션
+    if (busy || !invoice.receipt_timing || invoice.receipt_timing.mode === mode && invoice.receipt_timing.by === 'issuer') return;
+    setBusy(true);
+    try { await setReceiptTiming(invoice.business_id, invoice.id, mode); await refresh(); }
     catch (e) { financeErr(e); }
     finally { setBusy(false); }
   };
@@ -822,6 +830,7 @@ export default function InvoiceDetailDrawer({ invoice: initialInvoice, onClose, 
                   onUnmarkPaid={handleUnmarkPaid}
                   onMarkTax={handleMarkTax}
                   taxOnce={invoice.receipt_issue?.mode === 'once'}
+                  taxBeforePay={invoice.receipt_timing?.mode === 'before_payment'}
                   onCancel={handleCancelInst}
                   // #274 — 회차 ⋮ 메뉴(결제완료·발행 마킹·결제취소·회차취소)는 전부 발행자 액션이다.
                   //   분할 청구서를 받은 고객에게 "결제 완료로 표시" 가 보이면 안 된다.
@@ -909,6 +918,10 @@ export default function InvoiceDetailDrawer({ invoice: initialInvoice, onClose, 
           // 분할 + 세금계산서: 발행 방식(회차마다 / 완납 뒤 한 번에). 회차마다면 상태는 회차 발행 수로 말한다 —
           //   청구서 단위 상태(tax_invoice_status)는 회차 발행을 모른다.
           const ri = invoice.receipt_issue || null;
+          // 세금계산서 발행 시점(결제 전 발행 = 선발행). 고객에게 약속하는 말은 발행자 확정·고객 기본값일 때만.
+          const rt = !isCash ? (invoice.receipt_timing || null) : null;
+          const before = !!rt && rt.mode === 'before_payment';
+          const beforeConfirmed = before && (rt!.by === 'issuer' || rt!.by === 'client_default');
           const perInst = !!ri && ri.mode === 'per_installment';
           const liveInsts = installments.filter(i => i.status !== 'canceled');
           const instIssued = liveInsts.filter(i => !!i.tax_invoice_no).length;
@@ -946,6 +959,32 @@ export default function InvoiceDetailDrawer({ invoice: initialInvoice, onClose, 
                   )}
                 </ReceiptInfoBox>
               )}
+              {rt && (caps.canMarkReceipt || before) && (
+                <IssueModeBox data-testid="invoice-receipt-timing">
+                  <IssueModeHead>
+                    <span>{t('detail.tax.timing.title')}</span>
+                    {rt.by && caps.canMarkReceipt && <IssueModeBy>{t(`detail.tax.timing.by.${rt.by}`)}</IssueModeBy>}
+                  </IssueModeHead>
+                  {caps.canMarkReceipt && !rt.locked_reason ? (
+                    <SegmentedToggle role="radiogroup" aria-label={t('detail.tax.timing.title') as string}>
+                      {(['after_payment', 'before_payment'] as const).map(m => (
+                        <SegmentedBtn key={m} type="button" role="radio" aria-checked={rt.mode === m}
+                          $active={rt.mode === m} disabled={busy}
+                          data-testid={`invoice-receipt-timing-${m}`}
+                          onClick={() => { void handleTiming(m); }}>
+                          {t(`detail.tax.timing.${m}`)}
+                        </SegmentedBtn>
+                      ))}
+                    </SegmentedToggle>
+                  ) : (
+                    <IssueModeValue>{viewer === 'recipient' && before && !beforeConfirmed
+                      ? t('detail.tax.timing.requestedRecipient')
+                      : t(`detail.tax.timing.${rt.mode}`)}</IssueModeValue>
+                  )}
+                  {caps.canMarkReceipt && rt.locked_reason && <IssueModeNote>{t(`detail.tax.timing.locked.${rt.locked_reason}`)}</IssueModeNote>}
+                  {caps.canMarkReceipt && <IssueModeNote>{t('detail.tax.timing.hint')}</IssueModeNote>}
+                </IssueModeBox>
+              )}
               {ri && (
                 <IssueModeBox data-testid="invoice-receipt-issue">
                   <IssueModeHead>
@@ -959,12 +998,12 @@ export default function InvoiceDetailDrawer({ invoice: initialInvoice, onClose, 
                           $active={ri.mode === m} disabled={busy}
                           data-testid={`invoice-receipt-issue-${m}`}
                           onClick={() => { void handleIssueMode(m); }}>
-                          {t(`detail.tax.issueMode.${m}`)}
+                          {t(m === 'once' && before ? 'detail.tax.issueMode.onceBefore' : `detail.tax.issueMode.${m}`)}
                         </SegmentedBtn>
                       ))}
                     </SegmentedToggle>
                   ) : (
-                    <IssueModeValue>{t(`detail.tax.issueMode.${ri.mode}`)}</IssueModeValue>
+                    <IssueModeValue>{t(ri.mode === 'once' && before ? 'detail.tax.issueMode.onceBefore' : `detail.tax.issueMode.${ri.mode}`)}</IssueModeValue>
                   )}
                   {ri.locked_reason && <IssueModeNote>{t(`detail.tax.issueMode.locked.${ri.locked_reason}`)}</IssueModeNote>}
                   {caps.canMarkReceipt && <IssueModeNote>{t('detail.tax.issueMode.hint')}</IssueModeNote>}
@@ -981,8 +1020,8 @@ export default function InvoiceDetailDrawer({ invoice: initialInvoice, onClose, 
                   <TaxBody>
                     <TaxLabel>{t('detail.tax.issueMode.perInstStatus', { issued: instIssued, total: liveInsts.length })}</TaxLabel>
                     <TaxDesc>{viewer === 'recipient'
-                      ? t('detail.tax.issueMode.perInstDescRecipient')
-                      : t('detail.tax.issueMode.perInstDesc')}</TaxDesc>
+                      ? t(beforeConfirmed ? 'detail.tax.issueMode.perInstBeforeDescRecipient' : before ? 'detail.tax.timing.requestedRecipient' : 'detail.tax.issueMode.perInstDescRecipient')
+                      : t(before ? 'detail.tax.issueMode.perInstBeforeDesc' : 'detail.tax.issueMode.perInstDesc')}</TaxDesc>
                   </TaxBody>
                 </TaxBox>
               ) : (
@@ -1005,10 +1044,13 @@ export default function InvoiceDetailDrawer({ invoice: initialInvoice, onClose, 
                     라벨만 "발행 예정" 으로 갈고 이 줄을 놓쳐서, 고객이 바로 아래에서 그대로 읽고 있었다.
                     고객에겐 무엇을 받게 되는지만 말한다. */}
                 {status === 'pending' && (viewer === 'recipient'
-                  ? <TaxDesc>{t('detail.tax.willIssueDesc', { defaultValue: '입금이 확인되면 발행해 드립니다.' }) as string}</TaxDesc>
+                  ? <TaxDesc>{beforeConfirmed
+                      ? t('detail.tax.willIssueBeforeDesc')
+                      : before ? t('detail.tax.timing.requestedRecipient')
+                      : t('detail.tax.willIssueDesc', { defaultValue: '입금이 확인되면 발행해 드립니다.' }) as string}</TaxDesc>
                   : <TaxDesc>{ri && ri.mode === 'once'
-                      ? t('detail.tax.issueMode.onceDesc')
-                      : t('detail.tax.issuePromptDesc')}</TaxDesc>)}
+                      ? t(before ? 'detail.tax.issueMode.onceBeforeDesc' : 'detail.tax.issueMode.onceDesc')
+                      : before ? t('detail.tax.timing.issueBeforeDesc') : t('detail.tax.issuePromptDesc')}</TaxDesc>)}
                 </TaxBody>
               </TaxBox>
               )}
@@ -1209,11 +1251,13 @@ interface InstallmentRowProps {
   onMarkTax: (id: number) => void;
   /** 세금계산서를 «완납 뒤 한 번에» 발행 — 회차 발행 메뉴를 숨긴다(서버도 400). */
   taxOnce?: boolean;
+  /** 세금계산서 결제 전 발행 — 미결제 회차에도 발행번호 입력을 연다 */
+  taxBeforePay?: boolean;
   onCancel: (id: number) => void;
   /** #274 — 발행자 액션(⋮ 메뉴)을 그릴지. 고객·member 는 false. 없으면 **안 그리는 쪽**이 기본(fail-closed). */
   canManage?: boolean;
 }
-function InstallmentRow({ ins, currency, busy, onMarkPaid, onUnmarkPaid, onMarkTax, onCancel, canManage = false, taxOnce = false }: InstallmentRowProps) {
+function InstallmentRow({ ins, currency, busy, onMarkPaid, onUnmarkPaid, onMarkTax, onCancel, canManage = false, taxOnce = false, taxBeforePay = false }: InstallmentRowProps) {
   const { t } = useTranslation('qbill');
   const sc = installmentStatusColor(ins.status);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -1265,7 +1309,7 @@ function InstallmentRow({ ins, currency, busy, onMarkPaid, onUnmarkPaid, onMarkT
                   {t('detail.installments.menu.markPaid')}
                 </MenuItem>
               )}
-              {ins.status === 'paid' && !ins.tax_invoice_no && !taxOnce && (
+              {(ins.status === 'paid' || (taxBeforePay && ins.status !== 'canceled')) && !ins.tax_invoice_no && !taxOnce && (
                 <MenuItem type="button" onClick={() => { setMenuOpen(false); onMarkTax(ins.id); }}>
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
                   {t('detail.installments.menu.markTax')}
