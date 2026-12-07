@@ -273,85 +273,30 @@ router.get('/:businessId/:id/history', authenticateToken, checkBusinessAccess, r
 // Archive / activate toggle — POST body { status: 'active' | 'archived' }. 미지정 시 토글.
 // 권한: owner/platform_admin 만 (고객 상태 변경은 조직 관리 영역 · PERMISSION_MATRIX.md §5.5)
 router.post('/:businessId/:id/archive', authenticateToken, checkBusinessAccess, requireMenu('qsale', 'write'), async (req, res, next) => {
-  try {
-    if (req.businessRole !== 'owner' && req.user.platform_role !== 'platform_admin') {
-      return errorResponse(res, 'owner_only', 403);
+  try { // audit-exempt: 감사(client.archived·client.activated)는 행동 계층 client_actions.archiveClient 가 쓴다
+    // 본문은 행동 계층 한 곳(services/actions/client_actions.archiveClient) — 앱 안 Cue 카드도 같은 함수(2026-12-07)
+    const { archiveClient } = require('../services/actions/client_actions');
+    const actor = { userId: req.user.id, platformRole: req.user.platform_role, req };
+    const r = await archiveClient(actor, Number(req.params.businessId), Number(req.params.id), req.body?.status);
+    if (!r.ok) {
+      if (r.code === 'quota') return res.status(422).json(r.quota);
+      return errorResponse(res, r.code, r.http);
     }
-    const client = await Client.findOne({ where: { id: req.params.id, business_id: req.params.businessId } });
-    if (!client) return errorResponse(res, 'Client not found', 404);
-    const want = req.body?.status || (client.status === 'archived' ? 'active' : 'archived');
-    if (!['active', 'archived'].includes(want)) return errorResponse(res, 'invalid status', 400);
-    // 문의 고객을 보관하면 한도 계수(≠prospect)에 들어가 조용히 정식 고객이 된다 — 종결은 Q sale «무산» 단계로
-    if (client.status === 'prospect') return errorResponse(res, 'prospect_use_stage', 409);
-    // 되살릴 상태는 «active» 고정이 아니라 증거로 파생한다 — 계정 없는 고객이 «활성(가입)» 으로 둔갑하던 것
-    const { reactivatedStatusOf } = require('../services/clientAccess');
-    const target = want === 'archived' ? 'archived' : reactivatedStatusOf(client);
-    if (target === client.status) return successResponse(res, stripClientSecrets(client.toJSON()));
-    // 되살려 «입장한 고객»(active)이 되면 고객 한도 자리를 새로 쓴다 — 초대·입장과 같은 게이트(2026-11-15)
-    const planEngine = require('../services/plan');
-    if (target === 'active' && client.user_id && client.status !== 'active') {
-      const planCan = await planEngine.can(req.params.businessId, 'add_client');
-      if (!planCan.ok) return res.status(422).json(planEngine.buildQuotaError(planCan, req.params.businessId));
-    }
-    const before = { status: client.status };
-    await client.update({ status: target });
-    try { planEngine.invalidateBusinessCache(req.params.businessId); } catch { /* 캐시일 뿐이다 */ }
-    if (target === 'archived') await require('../services/inviteNotify').dismissInviteNotice('client', client.id);
-    await createAuditLog({
-      userId: req.user.id, businessId: req.params.businessId,
-      action: target === 'archived' ? 'client.archived' : 'client.activated',
-      targetType: 'client', targetId: client.id,
-      oldValue: before, newValue: { status: target },
-    });
-    broadcastClient(req, client, 'client:updated');
-    successResponse(res, stripClientSecrets(client.toJSON()), target === 'archived' ? 'Client archived' : 'Client activated');
+    successResponse(res, stripClientSecrets(r.client.toJSON()), r.target === 'archived' ? 'Client archived' : 'Client activated');
   } catch (error) { next(error); }
 });
 
 // Hard delete — 워크스페이스에서 고객 완전 삭제. 연결된 ProjectClient 도 같이 정리.
 // User 계정 자체는 유지 (다른 워크스페이스/플랫폼 계정일 수 있음).
 // 권한: owner/platform_admin 만 (PERMISSION_MATRIX.md §5.5 — 고객 삭제는 조직 인사 영역)
+// 본문은 행동 계층 한 곳(client_actions.eraseClient · 트랜잭션 + 행 잠금). 정기 구독·게스트 링크가 남은 고객은 409(옛 500 — FK NO ACTION).
 router.delete('/:businessId/:id', authenticateToken, checkBusinessAccess, requireMenu('qsale', 'write'), async (req, res, next) => {
-  try {
-    if (req.businessRole !== 'owner' && req.user.platform_role !== 'platform_admin') {
-      return errorResponse(res, 'owner_only', 403);
-    }
-    const { ProjectClient, Project, User } = require('../models');
-    const client = await Client.findOne({
-      where: { id: req.params.id, business_id: req.params.businessId },
-      include: [{ model: User, as: 'user', attributes: ['id', 'email', 'name'] }],
-    });
-    if (!client) return errorResponse(res, 'Client not found', 404);
-
-    // 이 고객의 프로젝트 연결만 지운다 — 연결 판정은 화면과 같은 술어(clientAccess.projectLinkWhere: client_id 또는 계정 contact_user_id).
-    //   ★ 2026-10-23 전엔 contact_name(이름)으로도 찾았다 — 이름이 같은 중복 행(옛 «이름만» 초대)을 지우면
-    //     **진짜 고객의 프로젝트 연결까지** 같이 지워졌다. 이름은 사람을 가리키지 않는다.
-    //   옛 행(client_id 없이 이메일로만 붙은 줄)은 이메일이 정확히 같고 다른 고객·계정에 안 묶인 것만.
-    const { Op } = require('sequelize');
-    const { projectLinkWhere } = require('../services/clientAccess');
-    const email = client.user?.email || client.invite_email || null;
-    const pcWhere = {
-      [Op.or]: [
-        projectLinkWhere(client),
-        ...(email ? [{ client_id: null, contact_user_id: null, contact_email: email }] : []),
-      ],
-    };
-    const pcRows = await ProjectClient.findAll({
-      include: [{ model: Project, attributes: ['id', 'business_id'], where: { business_id: req.params.businessId } }],
-      where: pcWhere,
-    });
-    const removedProjectLinks = pcRows.length;
-    { const dn = require('../services/inviteNotify').dismissInviteNotice; await dn('client', client.id); await dn('project_client', pcRows.map((pc) => pc.id)); }
-    for (const pc of pcRows) await pc.destroy();
-
-    await client.destroy();
-    try { require('../services/plan').invalidateBusinessCache(req.params.businessId); } catch { /* 캐시일 뿐이다 */ }
-    await createAuditLog({
-      userId: req.user.id, businessId: req.params.businessId,
-      action: 'client.deleted', targetType: 'client', targetId: Number(req.params.id),
-      oldValue: { display_name: client.display_name, email, removed_project_links: removedProjectLinks }, newValue: null,
-    });
-    successResponse(res, { id: Number(req.params.id), removed_project_links: removedProjectLinks });
+  try { // audit-exempt: 감사(client.deleted + 고객 행 스냅샷)는 행동 계층 client_actions.eraseClient 가 쓴다
+    const { eraseClient } = require('../services/actions/client_actions');
+    const actor = { userId: req.user.id, platformRole: req.user.platform_role, req };
+    const r = await eraseClient(actor, Number(req.params.businessId), Number(req.params.id));
+    if (!r.ok) return r.footprint ? res.status(r.http).json({ success: false, message: r.code, footprint: r.footprint }) : errorResponse(res, r.code, r.http);
+    successResponse(res, { id: r.id, removed_project_links: r.removed_project_links });
   } catch (error) { next(error); }
 });
 

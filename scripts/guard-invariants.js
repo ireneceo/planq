@@ -1196,6 +1196,83 @@ function checkCueTools() {
   report('cuetools', 'Cue 대화형 실행 — 카탈로그 어댑터 · /help 쓰기 0 · 확인 면제 cue 한정 · 재무 봉쇄', bad.length === 0, bad);
 }
 
+
+// ═══════════════════════════════════════════════
+// 8-g2. cuehigh — 앱 안 Cue 전용 고위험 행동(고객 보관·삭제) 의 불변식 (2026-12-07 · docs/CUE_HIGH_ACTIONS_DESIGN.md v2)
+//   ① 외부 AI 표면(services/agent/**·mcp/**)에 이름 0  ② Cue 쓰기 목록(CUE_WRITE)에 섞이지 않는다(다른 Set)
+//   ③ 실행 문에 서명 토큰 검증·1회용·시도 한도·이름 대조·행동 계층 재판정  ④ 자동 실행·음성·묶음 경로에 이름 0
+//   ⑤ 고객 행 destroy 는 행동 계층 한 곳  ⑥ client_id 칸을 가진 모델 전부가 흔적 표(CLIENT_REF_TABLES)에 분류돼 있다
+// ═══════════════════════════════════════════════
+function checkCueHigh() {
+  const bad = [];
+  const B = path.join(ROOT, 'dev-backend');
+  const NAMES = /\b(archive_client|erase_client)\b/;
+  const strip = (src) => src.split('\n').filter((l) => !/^\s*\/\//.test(l)).join('\n');
+  const walk = (d, out = []) => { if (!fs.existsSync(d)) return out; for (const f of fs.readdirSync(d)) { const q = path.join(d, f); if (fs.statSync(q).isDirectory()) walk(q, out); else if (f.endsWith('.js')) out.push(q); } return out; };
+  for (const f of [...walk(path.join(B, 'services/agent')), ...walk(path.join(B, 'mcp'))]) {
+    if (NAMES.test(strip(read(f)))) bad.push(`${path.relative(ROOT, f)}: Cue 전용 고위험 이름이 외부 AI 표면에 있다`);
+  }
+  const hiFile = path.join(B, 'services/cue_high_actions.js');
+  const ctFile = path.join(B, 'services/cue_tools.js');
+  if (!fs.existsSync(hiFile)) { bad.push('services/cue_high_actions.js 없음'); report('cuehigh', 'Cue 전용 고위험 행동', false, bad); return; }
+  const hi = strip(read(hiFile));
+  const ct = strip(read(ctFile));
+  const cueWrite = (ct.match(/const CUE_WRITE = \[([\s\S]*?)\];/) || [])[1] || '';
+  if (!cueWrite) bad.push('cue_tools.js: CUE_WRITE 목록을 찾지 못함');
+  if (NAMES.test(cueWrite)) bad.push('cue_tools.js: 고위험 이름이 CUE_WRITE 에 섞였다 — 예산 끝 강제 선택·음성에 들어간다');
+  if (!/cueHigh\.HIGH_TOOLS\.has\(name\)\) return opts\.batch \? \{ ok: false/.test(ct)) bad.push('cue_tools.js executeTool: 묶음 실행이 고위험을 거절하지 않는다');
+  if (!/isHigh\(w\) \? !highAlone : hasHighAccepted\(\)/.test(ct)) bad.push('cue_tools.js converse: 고위험 카드 «한 장·혼자» 규칙이 없다');
+  const exe = (hi.match(/async function execute\([\s\S]*?\n\}/) || [''])[0];
+  const need = [
+    [/const t = verify\(token\)/, '서명 토큰 검증'],
+    [/t\.exp < Date\.now\(\)/, '만료'],
+    [/t\.uid !== actor\.userId \|\| t\.biz !== Number\(businessId\)/, '같은 사람·워크스페이스'],
+    [/store\.bumpAttempts\(RATE_KIND/, '시도 한도'],
+    [/store\.setIfAbsent\(USED_KIND, USED_PREFIX \+ t\.jti/, '1회용(jti)'],
+    [/fail\('name_mismatch'/, '이름 대조'],
+    [/requireNoHistory: true, expectNameHash: t\.nh/, '삭제 재판정(흔적·이름 해시)'],
+  ];
+  for (const [re, what] of need) if (!re.test(exe)) bad.push(`cue_high_actions.execute: ${what} 없음`);
+  if (!/crypto\.timingSafeEqual/.test(hi)) bad.push('cue_high_actions: 서명 비교가 timingSafeEqual 이 아니다');
+  for (const rel of ['services/cue_orchestrator.js', 'routes/voice.js', 'routes/tasks.js', 'services/cue_task_executor.js']) {
+    const f = path.join(B, rel);
+    if (fs.existsSync(f) && NAMES.test(strip(read(f)))) bad.push(`${rel}: 고위험 이름이 자동 실행·음성·묶음 경로에 있다`);
+  }
+  // ⑤ 고객 행 destroy — 행동 계층 한 곳
+  for (const f of [...walk(path.join(B, 'routes')), ...walk(path.join(B, 'services'))]) {
+    const rel = path.relative(ROOT, f);
+    if (rel.endsWith('services/actions/client_actions.js')) continue;
+    const src = strip(read(f));
+    if (/\b(client|Client)\.destroy\(/.test(src)) bad.push(`${rel}: 고객 행 destroy — services/actions/client_actions.eraseClient 로`);
+  }
+  // ⑥ 흔적 표 전수 분류
+  const caSrc = read(path.join(B, 'services/actions/client_actions.js'));
+  const tblBlock = (caSrc.match(/const CLIENT_REF_TABLES = \{([\s\S]*?)\};/) || [])[1] || '';
+  const classified = new Set([...tblBlock.matchAll(/([a-z_]+):\s*'(block|allow|unrelated)'/g)].map((m) => m[1]));
+  if (!classified.size) bad.push('client_actions.js: CLIENT_REF_TABLES 를 찾지 못함');
+  const jsonBlock = (caSrc.match(/const CLIENT_JSON_COLUMNS = \{([^}]*)\}/) || [])[1] || '';
+  const jsonCols = Object.fromEntries([...jsonBlock.matchAll(/([a-z_]+):\s*'([a-z_]+)'/g)].map((m) => [m[1], m[2]]));
+  if (!Object.keys(jsonCols).length) bad.push('client_actions.js: CLIENT_JSON_COLUMNS 를 찾지 못함');
+  const CLASSIFIED_BLOCK_UNRELATED = (tn) => (tblBlock.match(new RegExp(`\\b${tn}:\\s*'(\\w+)'`)) || [])[1] === 'unrelated';
+  for (const f of walk(path.join(B, 'models'))) {
+    const src = read(f);
+    const tn = (src.match(/tableName:\s*'([a-z_]+)'/) || [])[1];
+    if (!tn || tn === 'clients') continue;
+    if (/^\s+client_id:\s*\{/m.test(src) || /_?client_ids:\s*\{/.test(src) || /subject_type:[^\n]*'client'/.test(src)) {
+      if (!classified.has(tn)) bad.push(`models/${path.basename(f)}: 표 ${tn} 에 고객 참조 칸이 있는데 CLIENT_REF_TABLES 에 분류 안 됨(block/allow/unrelated)`);
+    }
+    // 칸 기준 — JSON 배열 칸(*client_ids)은 흔적 판정이 그 칸을 직접 봐야 한다(표 분류만으로는 둘째 칸을 못 본다 — Fable 2026-12-07 B1)
+    for (const m of src.matchAll(/^\s+(\w*client_ids):\s*\{/gm)) {
+      if (CLASSIFIED_BLOCK_UNRELATED(tn)) continue;
+      if (jsonCols[tn] !== m[1]) bad.push(`models/${path.basename(f)}: ${tn}.${m[1]} 이 CLIENT_JSON_COLUMNS 에 없다 — clientFootprint 가 그 칸의 고객을 못 센다`);
+    }
+    if (/subject_type:[^\n]*'client'/.test(src) && !new RegExp(`FROM ${tn} WHERE subject_type = 'client'`).test(caSrc)) {
+      bad.push(`models/${path.basename(f)}: ${tn} 의 subject_type='client' 참조를 clientFootprint 가 안 센다`);
+    }
+  }
+  report('cuehigh', 'Cue 전용 고위험 행동(고객 보관·삭제) 불변식', bad.length === 0, bad);
+}
+
 // ═══════════════════════════════════════════════
 // 8-g. agentsurface — AI 에이전트 표면(#439, ChatGPT·Claude)의 불변식
 //
@@ -4293,6 +4370,7 @@ const CATEGORIES = {
   cuetools: checkCueTools,
   mcpreadonly: checkMcpReadonly,
   agentsurface: checkAgentSurface,
+  cuehigh: checkCueHigh,
   godfile: checkGodfile,
   spalink: checkSpaLink,
   applinks: checkAppLinks,

@@ -26,6 +26,10 @@ const cfg = require('./agent_oauth/config');
 const { wallOf } = require('../utils/wallTime');
 // 업무 묶음 상한 — 확정 라우트(/api/tasks/ai-create/confirm)와 같은 값 하나(Fable 2026-10-12 (다))
 const { MAX_CONFIRM_CANDIDATES } = require('./aiTaskPlanner');
+// 앱 안 Cue 전용 고위험 행동(고객 보관·삭제) — 레지스트리 밖 별도 목록(docs/CUE_HIGH_ACTIONS_DESIGN.md · 가드 cuehigh).
+//   WRITE_TOOLS 와 **다른 Set** 이다 — 예산 끝 강제 선택(WRITE_ONLY_CHOICE)·음성(buildProposedAction)·업무 묶음·일반 실행 문에 섞이지 않는다.
+//   제안은 /help 대화 루프(converse)만, 실행은 executeTool 의 별도 갈래만.
+const cueHigh = require('./cue_high_actions');
 
 // ── Cue 가 쓸 수 있는 도구(허용목록) ─────────────────────────
 //   쓰기: 업무·일정·문서·프로젝트·메모·상담·Q info·메일 답장 초안. 파일 올리기(upload_file)는 외부 URL 을 받는 문이라 빼둔다.
@@ -71,7 +75,7 @@ function schemaOf(tool) {
   delete js.$schema;
   return { type: 'function', function: { name: tool.name, description: tool.description.slice(0, 1000), parameters: js } };
 }
-const TOOL_SCHEMAS = TOOLS.filter((t) => WRITE_TOOLS.has(t.name) || READ_TOOLS.has(t.name)).map(schemaOf);
+const TOOL_SCHEMAS = [...TOOLS.filter((t) => WRITE_TOOLS.has(t.name) || READ_TOOLS.has(t.name)).map(schemaOf), ...cueHigh.TOOL_SCHEMAS];
 
 // ─────────────────────────────────────────────
 // principal — 로그인 세션이 동의다. scopes 는 «표면»: 묶음 전부 + 메일은 동의 화면과 같은 술어(워크스페이스 스위치 ∧ qmail 메뉴)일 때만.
@@ -206,7 +210,11 @@ function toolRulesText() {
     + `카드는 서로 독립이어야 한다: 새로 만드는 것에 딸린 설정은 그 도구의 칸으로 한 번에 넣는다(업무의 컨펌자 = create_task reviewer_user_ids · 일정의 참석자·화상회의 = create_event attendee_user_ids·create_meeting · 이미 있는 업무 연결 = create_event task_id). `
     + `이번 답에서 새로 만드는 업무에 일정을 연결해야 하면 업무 카드와 일정 카드(task_id 없이)를 **둘 다** 내고, 답에 «업무 카드를 실행한 뒤 '그 업무에 일정 연결해' 라고 말해 주시면 연결할게요» 를 쓴다 — 다음 턴에 앞 대화의 [실행됨] 줄(#번호)로 update_event task_id 카드를 낸다. `
     + `카드를 낼 때도 답을 비우지 않는다 — 한두 문장으로 카드 몇 장에 무엇이 들어 있고 각각 확인해 실행하면 된다는 것을 말한다. `
-    + `지우기·보내기·청구는 할 수 없다(업무 «삭제» 요청은 cancel_task 로 취소를 제안한다).\n`
+    + `보내기·청구는 할 수 없다. 지우기는 아래 [고객 보관·삭제] 만 — 그 밖의 «삭제» 요청은 업무면 cancel_task 로 취소를 제안한다.\n`
+    // 2026-12-07 Irene «Cue에게 권한을 더 … 사용하는 유저의 권한만큼» · Fable B (docs/CUE_HIGH_ACTIONS_DESIGN.md)
+    + `[고객 보관·삭제] 고객을 «삭제·지워·빼» 달라고 하면 먼저 search_clients(include_archived:true)로 그 고객을 찾는다(사용자가 고객 번호(숫자)를 말하면 그것이 client_id 다 — get_client 로 확인한다). 같은 이름이 둘 이상이면 카드를 내지 말고 이메일·회사·상태로 어느 고객인지 묻는다. `
+    + `먼저 보관(archive_client status:'archived' — 목록에서 빠지고 나중에 되살릴 수 있다)을 권한다. 초대만 보내고 아무 기록 없는 고객(초대 중·중복 초대·잘못 넣은 고객)을 지워 달라고 분명히 하면 erase_client 카드를 낸다 — 사용자가 카드에서 고객 이름을 다시 입력해야 지워진다(되돌릴 수 없다). `
+    + `client_has_history 로 거절되면 무엇이 남아 있는지 말하고 보관을 권하며, 완전 삭제는 고객 상세 화면 ⋯ › 삭제에서 한다고 안내한다. 보관한 고객 되살리기는 archive_client status:'active'. 고객 보관·삭제는 한 답에 한 고객만, 다른 카드와 함께 내지 않는다 — 다른 요청이 같이 오면 고객 카드만 먼저 내고 나머지는 «이걸 실행한 뒤 이어서 할게요» 라고 말한다(«못 한다» 고 하지 않는다). 대표만 할 수 있다.\n`
     // 2026-11-27 Irene «큐에게 업무를 요청하면 기본적으로는 요청한 사람에게 … 누구한테 요청 넣어 달라고 하면 그 사람이 담당»
     //   실측: «대표님께 계약서 검토 요청해줘» 에 «메신저는 못 보낸다» 며 복붙 문구만 줬고, «루아에게 …» 는 카드 없이 멤버 목록만 읊었다.
     + `[업무 담당자] 사람을 지목하지 않은 업무는 assignee 를 비운다(= 질문자 본인 업무). 다른 사람 이름이 **언급만** 된 것(«OO가 보내준 자료 정리», «OO에게 받은 파일»)은 지목이 아니다. `
@@ -229,7 +237,7 @@ function toolRulesText() {
     + `[파일] 폴더 찾기 list_folders · 폴더 만들기 create_folder · 이미 그 프로젝트(또는 프로젝트 없는 파일 → 워크스페이스 폴더)에 있는 파일을 폴더로 move_files_to_folder · `
     + `내가 올린 «나만 보기» 파일(이 대화에 붙인 파일 등)을 **프로젝트** 폴더에 넣기 move_my_files_to_project_folder(그 프로젝트 파일이 된다) · 업무에 파일 붙이기 attach_files_to_task · 문서에 붙이기 attach_files_to_document · `
     + `업무·문서를 만들며 붙이기 create_task/create_document 의 file_ids · 글을 텍스트 파일로 저장 create_text_file(.txt — 서식 있는 글은 create_document). «파일 보고 문서로 만들어줘» 는 파일 내용을 정리해 create_document 를 부른다.\n`
-    + `못 하는 일(삭제·메일 발송·청구/결제·권한·워크스페이스 설정·반복 일정 시리즈 편집)만 «못 한다» 고 말하고 어느 화면에서 하는지 알려 준다.`;
+    + `못 하는 일(고객 보관·삭제 밖의 삭제·메일 발송·청구/결제·권한·워크스페이스 설정·반복 일정 시리즈 편집)만 «못 한다» 고 말하고 어느 화면에서 하는지 알려 준다.`;
 }
 
 async function buildToolSystemContext(businessId, todayIso, askerId = null, { withRules = true } = {}) {
@@ -659,10 +667,14 @@ async function converse({ p, messages, callLLM, llmOpts = {}, onEvent = null, is
     forceTask = false;
 
     // 쓰기 호출이 있으면 그 라운드의 쓰기를 **전부** 제안으로(실행 X). 같은 라운드의 읽기는 버린다.
-    const writes = calls.filter((c) => WRITE_TOOLS.has(c?.function?.name) || isAlias(c?.function?.name));
+    const writes = calls.filter((c) => WRITE_TOOLS.has(c?.function?.name) || isAlias(c?.function?.name) || cueHigh.HIGH_TOOLS.has(c?.function?.name));
     if (writes.length) {
       const replies = [];
       let rejected = 0;
+      // 고위험(고객 보관·삭제)은 한 답에 **한 장만, 혼자서만** — 다른 쓰기와 섞이거나 2장 이상이면 전부 빼고 하나씩 되묻는다(Fable FIX-5)
+      const isHigh = (w) => cueHigh.HIGH_TOOLS.has(w?.function?.name);
+      const highAlone = writes.length === 1 && isHigh(writes[0]) && !accepted.length;
+      const hasHighAccepted = () => accepted.some((x) => cueHigh.HIGH_TOOLS.has(x.tool));
       // create_task 는 D2 상한(3)에 세지 않는다 — 2개 이상이면 업무 묶음 한 덩이가 된다(상한 = 확정 라우트와 같은 40)
       const isTask = (w) => w?.function?.name === 'create_task';
       let otherSeen = 0;
@@ -677,10 +689,16 @@ async function converse({ p, messages, callLLM, llmOpts = {}, onEvent = null, is
             : { code: 'VALIDATION_ERROR', message: 'too_many_writes', hint: `At most ${MAX_WRITES} write cards per answer. Tell the user to ask for the rest after running these.` } } });
           continue;
         }
+        if (isHigh(w) ? !highAlone : hasHighAccepted()) {
+          rejected += 1;
+          replies.push({ id: w.id, out: { ok: false, error: { code: 'VALIDATION_ERROR', message: 'high_risk_alone',
+            hint: 'Archiving or deleting a client must be its own single card, never together with other changes and never more than one client per answer. Nothing was proposed. Tell the user you will do them one at a time and ask which one first.' } } });
+          continue;
+        }
         if (!task) otherSeen += 1;
         let args = {};
         try { args = JSON.parse(w.function.arguments || '{}'); } catch { args = {}; }
-        const pr = await proposeOne(p, w.function.name, args, {
+        const pr = isHigh(w) ? await cueHigh.propose(p, w.function.name, args) : await proposeOne(p, w.function.name, args, {
           lastText: userTexts[userTexts.length - 1] || '', userText: userTexts.join('\n'),
           taskCount: writes.filter(isTask).length,
         });
@@ -747,6 +765,8 @@ async function executeTool(actor, businessId, name, rawParams, opts = {}) {
   const p = await principalOf(actor.userId, businessId, actor.platformRole);
   // Cue 카드·업무 묶음 실행은 계량하지 않는다 — 카드를 낸 /help 턴이 1회 셌다(2026-10-12 턴 과금, Irene «권고대로»).
   p.meter = false;
+  // 고위험(고객 보관·삭제) — 레지스트리·runTool 이 아니라 별도 갈래(서명 카드·이름 대조·시도 한도·행동 계층 재판정)
+  if (cueHigh.HIGH_TOOLS.has(name)) return opts.batch ? { ok: false, code: 'unknown_tool', http: 400 } : cueHigh.execute(actor, businessId, name, rawParams);
   const { tool, args } = await normalizeCall(businessId, name, rawParams);
   if (!WRITE_TOOLS.has(tool)) return { ok: false, code: 'unknown_tool', http: 400 };
   const r = await runTool(p, tool, args, { humanConfirmed: true });
@@ -779,6 +799,7 @@ module.exports = {
   TOOL_SCHEMAS,
   WRITE_TOOLS,
   READ_TOOLS,
+  HIGH_TOOLS: cueHigh.HIGH_TOOLS,
   ALIASES,
   principalOf,
   buildToolSystemContext,

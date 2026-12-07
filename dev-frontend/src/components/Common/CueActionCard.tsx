@@ -32,6 +32,11 @@ interface MoveItem {
 export interface CueCard {
   summary_key: string; fields: CardField[]; targets: CardTarget[]; changes: CardChange[]; notes: CardNote[];
   items?: MoveItem[]; timezone?: string;
+  /** 고위험 카드(앱 안 Cue 전용 — 고객 보관·삭제, docs/CUE_HIGH_ACTIONS_DESIGN.md). 값은 서버가 DB 에서 다시 읽은 것 */
+  danger?: 'irreversible' | 'reversible';
+  subject?: { name: string; company: string | null; email: string | null; status: string };
+  /** 있으면 사람이 이 이름을 그대로 다시 입력해야 [실행] 이 켜진다(서버도 다시 대조) */
+  confirm_name?: string;
 }
 export interface CueProposal {
   tool: CueToolName;
@@ -91,6 +96,9 @@ const CueActionCard: React.FC<Props> = ({ proposal, onExecuted, onDismiss, onHan
   const [error, setError] = useState<string | null>(null);
   // 폼으로 넘긴 뒤에는 카드 [추가] 를 잠근다 — 폼 저장은 execute-action 을 거치지 않아 서버의 «같은 인자 10분 재실행 방지» 가 못 막는다
   const [handed, setHanded] = useState(false);
+  // 고위험 삭제 카드 — 사람이 다시 쓴 고객 이름(서버도 같은 정규화로 대조: NFC·앞뒤 공백·연속 공백)
+  const [typedName, setTypedName] = useState('');
+  const normName = (x: string) => x.normalize('NFC').trim().replace(/\s+/g, ' ');
   useEffect(() => { setParams({ ...proposal.params }); setItems(card.items || []); }, [proposal]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const set = (k: string, v: unknown) => setParams((p) => {
@@ -115,6 +123,16 @@ const CueActionCard: React.FC<Props> = ({ proposal, onExecuted, onDismiss, onHan
       gcal_scope_missing: t('qhelper.action.errGcal', '구글 캘린더가 연결되어 있지 않아요. 설정 > 파일·외부 연동에서 연결해 주세요.'),
       cannot_create_meeting_for_private_event: t('qhelper.action.errMeetPrivate', '나만 보기 일정에는 화상회의를 만들 수 없어요. 팀 공개로 바꿔 주세요.'),
       invalid_input: t('qhelper.action.errInput', '입력값을 확인해 주세요.'),
+      name_mismatch: t('qhelper.action.errNameMismatch', '입력한 이름이 고객 이름과 달라요.'),
+      card_expired: t('qhelper.action.errCardExpired', '카드가 만료됐어요(10분). Cue 에게 다시 요청해 주세요.'),
+      card_used: t('qhelper.action.errCardUsed', '이미 실행한 카드예요.'),
+      card_invalid: t('qhelper.action.errCardExpired', '카드가 만료됐어요(10분). Cue 에게 다시 요청해 주세요.'),
+      card_mismatch: t('qhelper.action.errCardExpired', '카드가 만료됐어요(10분). Cue 에게 다시 요청해 주세요.'),
+      target_changed: t('qhelper.action.errTargetChanged', '그 사이 고객 정보가 바뀌었어요. Cue 에게 다시 요청해 주세요.'),
+      client_has_history: t('qhelper.action.errClientHistory', '이 고객에게 기록이 생겨 Cue 로는 지울 수 없어요. 보관하거나 고객 화면에서 삭제해 주세요.'),
+      client_has_account: t('qhelper.action.errClientAccount', 'PlanQ 계정으로 들어온 고객이라 Cue 로는 지울 수 없어요. 보관해 주세요.'),
+      owner_only: t('qhelper.action.errOwnerOnly', '대표만 할 수 있어요.'),
+      rate_limited: t('qhelper.action.errHighRate', '잠시 후 다시 시도해 주세요(한 시간 10번까지).'),
     };
     if (known[c]) return known[c];
     if (/^menu_forbidden|^forbidden/.test(c)) return t('qhelper.action.errMenu', '이 작업에 필요한 권한이 없어요.');
@@ -146,11 +164,11 @@ const CueActionCard: React.FC<Props> = ({ proposal, onExecuted, onDismiss, onHan
     try {
       const body = isMove
         ? { tool: proposal.tool, params: { moves: movable.map((x) => ({ event_id: x.event_id, date: x.date, ...(x.start_time ? { start_time: x.start_time } : {}) })) } }
-        : { tool: proposal.tool, params };
+        : { tool: proposal.tool, params: card.confirm_name !== undefined ? { ...params, confirm_name: typedName } : params };
       const res = await apiFetch('/api/cue/execute-action', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
       const j = await res.json();
       if (!res.ok || !j.success) {
-        if (res.status === 422) { setError(t('qhelper.action.errQuota', 'Cue 사용 한도를 초과했어요.')); return; }
+        if (res.status === 422 && !card.danger) { setError(t('qhelper.action.errQuota', 'Cue 사용 한도를 초과했어요.')); return; }
         setError(mapError(j.code || j.message)); return;
       }
       onExecuted(j.data as CueActionResult);
@@ -161,12 +179,16 @@ const CueActionCard: React.FC<Props> = ({ proposal, onExecuted, onDismiss, onHan
     }
   };
 
-  const toolLabel = t(`qhelper.tool.${proposal.tool}`, { defaultValue: proposal.tool }) as string;
+  const toolLabel = (card.danger ? t(card.summary_key, { defaultValue: proposal.tool }) : t(`qhelper.tool.${proposal.tool}`, { defaultValue: proposal.tool })) as string;
   const doLabel = isMove
     ? t('qhelper.action.doMove', { count: movable.length, defaultValue: `일정 ${movable.length}건 옮기기` })
-    : t(`qhelper.toolDo.${proposal.tool}`, { defaultValue: t('qhelper.action.doGeneric', '실행') as string });
+    : card.danger
+      // 고위험 카드는 카드 종류(되살리기·초대 취소)대로 — summary_key 꼬리가 toolDo 키다
+      ? t(`qhelper.toolDo.${card.summary_key.split('.').pop()}`, { defaultValue: t(`qhelper.toolDo.${proposal.tool}`, { defaultValue: t('qhelper.action.doGeneric', '실행') as string }) as string })
+      : t(`qhelper.toolDo.${proposal.tool}`, { defaultValue: t('qhelper.action.doGeneric', '실행') as string });
   const titleField = card.fields.find((f) => f.key === 'title' || f.key === 'name');
-  const canSubmit = isMove ? movable.length > 0 : !(titleField && titleField.editable && !String(params[titleField.key] ?? '').trim());
+  const nameOk = card.confirm_name === undefined || (!!normName(typedName) && normName(typedName) === normName(card.confirm_name));
+  const canSubmit = (isMove ? movable.length > 0 : !(titleField && titleField.editable && !String(params[titleField.key] ?? '').trim())) && nameOk;
 
   // ── 값 모양 ────────────────────────────────
   const fmtValue = (key: string, v: unknown): string => {
@@ -336,8 +358,15 @@ const CueActionCard: React.FC<Props> = ({ proposal, onExecuted, onDismiss, onHan
   const notes = useMemo(() => card.notes.map((n) => t(`qhelper.note.${n.key}`, { count: n.count ?? 0, names: n.names || '', defaultValue: '' }) as string).filter(Boolean), [card.notes, t]);
 
   return (
-    <Card role="group" aria-label={toolLabel} data-testid="cue-action-card">
-      <Hdr>✦ {t('qhelper.action.proposeBy', 'Cue 제안')} · {toolLabel}</Hdr>
+    <Card role="group" aria-label={toolLabel} data-testid="cue-action-card" $danger={!!card.danger}>
+      <Hdr $danger={!!card.danger}>✦ {t('qhelper.action.proposeBy', 'Cue 제안')} · {toolLabel}</Hdr>
+      {card.danger && (
+        <DangerLine $irreversible={card.danger === 'irreversible'} data-testid="cue-action-danger">
+          {card.danger === 'irreversible'
+            ? t('qhelper.action.dangerIrreversible', '되돌릴 수 없어요. 지우면 이 고객 정보가 완전히 사라져요.')
+            : t('qhelper.action.dangerReversible', '보관하면 목록에서 빠지고, 나중에 다시 되살릴 수 있어요.')}
+        </DangerLine>
+      )}
 
       {card.targets.map((tg) => (
         <Field as="div" key={`${tg.type}-${tg.id}`}>
@@ -345,6 +374,21 @@ const CueActionCard: React.FC<Props> = ({ proposal, onExecuted, onDismiss, onHan
           <ReadVal>{tg.title || `#${tg.id}`}</ReadVal>
         </Field>
       ))}
+
+      {card.subject && (card.subject.company || card.subject.email || card.subject.status) && (
+        <SubjectMeta data-testid="cue-action-subject">
+          {[card.subject.company, card.subject.email, t(`qhelper.clientStatus.${card.subject.status}`, { defaultValue: card.subject.status }) as string].filter(Boolean).join(' · ')}
+        </SubjectMeta>
+      )}
+
+      {card.confirm_name !== undefined && (
+        <Field>
+          <Lbl>{t('qhelper.action.retypeName', { name: card.confirm_name, defaultValue: `지우려면 고객 이름 «${card.confirm_name}» 을 그대로 입력하세요` })}</Lbl>
+          {/* draft-exempt: 삭제 확인용 이름 다시 쓰기 — 남겨 두면 안 되는 일회성 확인 칸 */}
+          <Input value={typedName} onChange={(e) => setTypedName(e.target.value)} maxLength={200} autoComplete="off"
+            data-testid="cue-action-confirm-name" aria-invalid={!!typedName && !nameOk} />
+        </Field>
+      )}
 
       {card.changes.length > 0 && (
         <ChangeList>
@@ -419,7 +463,7 @@ const CueActionCard: React.FC<Props> = ({ proposal, onExecuted, onDismiss, onHan
                 {t('qhelper.action.editInForm', '자세히 편집')}
               </ActionButton>
             )}
-            <ActionButton tone="primary" size="sm" onClick={execute} loading={submitting} disabled={!canSubmit} data-testid="cue-action-execute">
+            <ActionButton tone={card.danger === 'irreversible' ? 'danger' : 'primary'} size="sm" onClick={execute} loading={submitting} disabled={!canSubmit} data-testid="cue-action-execute">
               {doLabel}
             </ActionButton>
           </>
@@ -445,12 +489,17 @@ function timeOptions(extra: string[]): PlanQSelectOption[] {
   return [...s].sort().map((v) => ({ value: v, label: v }));
 }
 
-const Card = styled.div`
-  margin-top: 8px; border: 1px solid #e2e8f0; border-radius: 12px;
+const Card = styled.div<{ $danger?: boolean }>`
+  margin-top: 8px; border: 1px solid ${(p) => (p.$danger ? '#fca5a5' : '#e2e8f0')}; border-radius: 12px;
   background: #f8fafc; padding: 12px; max-width: 100%;
   display: flex; flex-direction: column; gap: 8px;
 `;
-const Hdr = styled.div`font-size: 0.75rem; font-weight: 700; color: #0f766e; letter-spacing: -0.2px;`;
+const Hdr = styled.div<{ $danger?: boolean }>`font-size: 0.75rem; font-weight: 700; color: ${(p) => (p.$danger ? '#b91c1c' : '#0f766e')}; letter-spacing: -0.2px;`;
+const DangerLine = styled.div<{ $irreversible: boolean }>`
+  font-size: 0.75rem; font-weight: 600; border-radius: 6px; padding: 6px 8px;
+  color: ${(p) => (p.$irreversible ? '#b91c1c' : '#92400e')}; background: ${(p) => (p.$irreversible ? '#fef2f2' : '#fffbeb')};
+`;
+const SubjectMeta = styled.div`font-size: 0.75rem; color: #64748b; margin-top: -4px; overflow-wrap: anywhere;`;
 const Field = styled.label`display: flex; flex-direction: column; gap: 3px; min-width: 0;`;
 const Lbl = styled.span`font-size: 0.6875rem; color: #64748b; font-weight: 600;`;
 const Input = styled.input`

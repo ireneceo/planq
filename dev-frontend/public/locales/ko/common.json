@@ -336,7 +336,18 @@
       "editInForm": "자세히 편집",
       "handed": "폼에서 이어서 작성 중이에요",
       "reopenForm": "폼 다시 열기",
-      "close": "닫기"
+      "close": "닫기",
+      "errNameMismatch": "입력한 이름이 고객 이름과 달라요.",
+      "errCardExpired": "카드가 만료됐어요(10분). Cue 에게 다시 요청해 주세요.",
+      "errCardUsed": "이미 실행한 카드예요.",
+      "errTargetChanged": "그 사이 고객 정보가 바뀌었어요. Cue 에게 다시 요청해 주세요.",
+      "errClientHistory": "이 고객에게 기록이 생겨 Cue 로는 지울 수 없어요. 보관하거나 고객 화면에서 삭제해 주세요.",
+      "errClientAccount": "PlanQ 계정으로 들어온 고객이라 Cue 로는 지울 수 없어요. 보관해 주세요.",
+      "errOwnerOnly": "대표만 할 수 있어요.",
+      "errHighRate": "잠시 후 다시 시도해 주세요(한 시간 10번까지).",
+      "dangerIrreversible": "되돌릴 수 없어요. 지우면 이 고객 정보가 완전히 사라져요.",
+      "dangerReversible": "보관하면 목록에서 빠지고, 나중에 다시 되살릴 수 있어요.",
+      "retypeName": "지우려면 고객 이름 «{{name}}» 을 그대로 입력하세요"
     },
     "backToGuide": "안내로 돌아가기",
     "cueEmptyHint": "현재 워크스페이스의 고객·업무·일정·회의를 기반으로 답변합니다. 다른 워크스페이스 데이터는 보지 않습니다.",
@@ -471,7 +482,11 @@
       "set_task_workstream": "업무 그룹 정하기",
       "append_to_task": "업무에 내용 덧붙이기",
       "cancel_task": "업무 취소",
-      "create_mail_draft": "새 메일 초안 만들기"
+      "create_mail_draft": "새 메일 초안 만들기",
+      "archive_client": "고객 보관",
+      "restore_client": "보관한 고객 되살리기",
+      "erase_client": "고객 삭제",
+      "erase_client_invite": "초대 취소(고객 삭제)"
     },
     "toolDo": {
       "create_task": "업무 추가",
@@ -499,7 +514,11 @@
       "add_client_interaction": "기록하기",
       "create_knowledge_item": "만들기",
       "create_mail_reply_draft": "초안 만들기",
-      "remember_for_cue": "기억하기"
+      "remember_for_cue": "기억하기",
+      "archive_client": "보관",
+      "erase_client": "삭제",
+      "restore_client": "되살리기",
+      "erase_client_invite": "초대 취소"
     },
     "toolDone": {
       "task_batch": "업무 {{n}}개를 추가했어요",
@@ -531,7 +550,10 @@
       "remember_for_cue": "기억해 두었어요",
       "remember_personal": "내 Cue 기억에 저장했어요",
       "remember_active": "워크스페이스 지식에 저장했어요 — 이제 Cue 가 씁니다",
-      "remember_pending": "제안했어요 — 대표·관리자가 확인하면 Cue 가 씁니다"
+      "remember_pending": "제안했어요 — 대표·관리자가 확인하면 Cue 가 씁니다",
+      "archive_client": "고객을 보관했어요",
+      "restore_client": "고객을 되살렸어요",
+      "erase_client": "고객을 삭제했어요"
     },
     "field": {
       "title": "제목",
@@ -682,6 +704,13 @@
       "failed": "올리지 못했어요",
       "file_size_exceeded": "파일이 너무 커서 올리지 못했어요",
       "storage_quota_exceeded": "저장 공간이 모자라 올리지 못했어요"
+    },
+    "clientStatus": {
+      "invited": "초대 중",
+      "active": "참여 중",
+      "archived": "보관됨",
+      "managed": "추가한 고객",
+      "prospect": "문의"
     }
   },
   "cue": {

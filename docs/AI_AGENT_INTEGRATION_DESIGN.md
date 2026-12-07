@@ -19,7 +19,7 @@
 | 권한 | 토큰 = (user × **하나의** workspace × scopes). 서버는 토큰에서만 신원을 읽고, 모델이 보낸 id 는 **대상 식별**에만 쓴다(테넌트 판단 ✕). 권한은 기존 `getUserScope`·`canAccessTask`·`assertMenuWrite` 그대로 |
 | 쓰기 | 전부 **행동 계층**(`task_actions` 등)을 지난다 — Cue·사람과 **같은 문**. 이력·알림·broadcast·감사 자동 |
 | 감사 | `audit_logs.new_value.acting_for = { permission_basis:'oauth_grant', provider:'openai', client_id, grant_id }` + `tasks.created_via='agent'` |
-| 위험도 | LOW(읽기·메모·단건 생성) 즉시 / MEDIUM(담당자·마감·상태·다건) **서버측 2단계 확인** / HIGH(삭제·금액·계약·외부발송·권한) **툴 자체를 두지 않는다** |
+| 위험도 | LOW(읽기·메모·단건 생성) 즉시 / MEDIUM(담당자·마감·상태·다건) **서버측 2단계 확인** / HIGH(삭제·금액·계약·외부발송·권한) **툴 자체를 두지 않는다**(외부 AI 기준 — 앱 안 Cue 의 고객 보관·삭제 예외는 `docs/CUE_HIGH_ACTIONS_DESIGN.md`, 레지스트리 밖) |
 | 오류 | `{ ok:false, error:{ code, message, candidates?, fields? } }` — NOT_FOUND · MULTIPLE_MATCHES · PERMISSION_DENIED · VALIDATION_ERROR · AUTH_REQUIRED · CONFIRMATION_REQUIRED · CONFLICT · RATE_LIMITED · QUOTA_EXCEEDED |
 | 멱등 | 쓰기 툴은 `idempotency_key`(선택) 또는 **파라미터 지문** 으로 10분 창 안 재호출을 같은 결과로 되돌린다 |
 | 첫 milestone | `search_tasks` · `create_task` · `get_task_notes` · `add_task_note` (+ 보조 `get_context`) — 약 **6~7 작업일** |

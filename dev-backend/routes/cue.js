@@ -458,7 +458,7 @@ router.post('/execute-action', authenticateToken, ...helpLimiter, async (req, re
   try {
     if (!CUE_TOOLS_ENABLED) return errorResponse(res, 'tools_disabled', 403);
     const { tool, params } = req.body || {};
-    if (!tool || !(cueTools.WRITE_TOOLS.has(tool) || cueTools.isAlias(tool))) return errorResponse(res, 'unknown_tool', 400);
+    if (!tool || !(cueTools.WRITE_TOOLS.has(tool) || cueTools.isAlias(tool) || cueTools.HIGH_TOOLS.has(tool))) return errorResponse(res, 'unknown_tool', 400);   // HIGH_TOOLS(고객 보관·삭제)는 executeTool 의 별도 갈래 — docs/CUE_HIGH_ACTIONS_DESIGN.md
 
     // businessId 는 인증 컨텍스트에서 서버가 도출 (클라 business_id 불신). 행동 계층이 멤버십 재검증.
     //   ★ 여태 active 가 안 실려 **첫 멤버십 워크스페이스에 생성·과금**되고 있었다 — 전환해도 그대로.
@@ -470,7 +470,7 @@ router.post('/execute-action', authenticateToken, ...helpLimiter, async (req, re
 
     const actor = { kind: 'user', userId: req.user.id, platformRole: req.user.platform_role, req };
     const r = await cueTools.executeTool(actor, businessId, tool, params || {});
-    if (!r.ok) return errorResponse(res, r.code, r.http || 400);
+    if (!r.ok) return r.footprint ? res.status(r.http || 409).json({ success: false, message: r.code, footprint: r.footprint }) : errorResponse(res, r.code, r.http || 400);
 
     // 감사(agent.<tool>, provider cue)는 runTool 이 1행 남긴다 — 여기서 또 쓰면 두 번이 된다(설계 A).
     //   결과: entity_type·entity_id·open_url + 완료 못 간 사유·옮기기 결과·Meet 경고·replayed(두 번 누름). 카드가 안내한다.

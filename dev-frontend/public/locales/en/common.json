@@ -336,7 +336,18 @@
       "editInForm": "Edit in full form",
       "handed": "Continuing in the full form",
       "reopenForm": "Reopen form",
-      "close": "Close"
+      "close": "Close",
+      "errNameMismatch": "The name you typed doesn't match the client's name.",
+      "errCardExpired": "This card has expired (10 minutes). Ask Cue again.",
+      "errCardUsed": "This card was already used.",
+      "errTargetChanged": "The client changed in the meantime. Ask Cue again.",
+      "errClientHistory": "This client now has records, so Cue cannot delete it. Archive it, or delete it from the client screen.",
+      "errClientAccount": "This client joined with a PlanQ account, so Cue cannot delete it. Archive it instead.",
+      "errOwnerOnly": "Only the workspace owner can do this.",
+      "errHighRate": "Please try again later (up to 10 times an hour).",
+      "dangerIrreversible": "This cannot be undone. The client will be removed completely.",
+      "dangerReversible": "Archived clients leave the list and can be restored later.",
+      "retypeName": "To delete, type the client name «{{name}}» exactly"
     },
     "backToGuide": "Back to guide",
     "cueEmptyHint": "Answers based on the current workspace's clients, tasks, schedule, and meetings. Other workspaces' data is not used.",
@@ -471,7 +482,11 @@
       "set_task_workstream": "Set task group",
       "append_to_task": "Add to task",
       "cancel_task": "Cancel task",
-      "create_mail_draft": "Create new mail draft"
+      "create_mail_draft": "Create new mail draft",
+      "archive_client": "Archive client",
+      "restore_client": "Restore archived client",
+      "erase_client": "Delete client",
+      "erase_client_invite": "Cancel invite (delete client)"
     },
     "toolDo": {
       "create_task": "Add task",
@@ -499,7 +514,11 @@
       "add_client_interaction": "Save record",
       "create_knowledge_item": "Create",
       "create_mail_reply_draft": "Create draft",
-      "remember_for_cue": "Remember"
+      "remember_for_cue": "Remember",
+      "archive_client": "Archive",
+      "erase_client": "Delete",
+      "restore_client": "Restore",
+      "erase_client_invite": "Cancel invite"
     },
     "toolDone": {
       "task_batch": "Added {{n}} {{n, plural(one: task; other: tasks)}}",
@@ -531,7 +550,10 @@
       "remember_for_cue": "Saved to Cue memory",
       "remember_personal": "Saved to my Cue memory",
       "remember_active": "Saved to workspace knowledge — Cue uses it from now on",
-      "remember_pending": "Proposed — Cue uses it once an owner or admin confirms"
+      "remember_pending": "Proposed — Cue uses it once an owner or admin confirms",
+      "archive_client": "Client archived",
+      "restore_client": "Client restored",
+      "erase_client": "Client deleted"
     },
     "field": {
       "title": "Title",
@@ -682,6 +704,13 @@
       "failed": "Upload failed",
       "file_size_exceeded": "File is too large",
       "storage_quota_exceeded": "Not enough storage"
+    },
+    "clientStatus": {
+      "invited": "Invited",
+      "active": "Joined",
+      "archived": "Archived",
+      "managed": "Added client",
+      "prospect": "Inquiry"
     }
   },
   "cue": {

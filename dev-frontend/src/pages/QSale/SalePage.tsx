@@ -221,6 +221,7 @@ export default function SalePage({ embedded = false }: { embedded?: boolean } = 
     const offs = [
       onSocket('client:new', debounced),
       onSocket('client:updated', debounced),
+      onSocket('client:deleted', debounced),
       onSocket('interaction:new', debounced),
       onSocket('interaction:updated', debounced),
       onSocket('interaction:deleted', debounced),

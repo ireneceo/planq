@@ -2,6 +2,10 @@
 
 
 
+## 2026-12-07 · Cue 고위험 1차(고객 보관·되살리기·삭제 — 앱 안 Cue 만) · 방 7660e22b — 1차 FAIL → 2차 PASS
+- 1차 FAIL 차단 B1: 흔적 판정이 Q info 다중 고객 칸(`kb_documents.client_ids`)을 안 봄 → `CLIENT_JSON_COLUMNS` JSON_CONTAINS + 가드 cuehigh 칸 기준(양성 대조 2). 실호출: 둘째 고객 Cue 삭제 거절 · 카드 뒤 자료 붙으면 실행 때 거절 · 대조 고객은 카드.
+- 2차 PASS(읽기 전용 실측 + 코드 판독; 쓰기 시험은 Fable 쪽 권한 분류기가 막아 구현 방 원문에 근거). 비차단: 운영 배포 전 흔적 표(intake_cases·post_billing_terms·survey_recipients·workspace_inquiries·survey_issues·calendar_event_attendees·client_stage_history) 존재 점검 — 없으면 Cue 삭제가 전부 거절(안전 쪽) · FK 없는 흔적 표는 판정~삭제 사이 끼어들기 못 막음(스냅샷 감사로 보완) · survey_issues 추가·표 없음 처리·단추 문구 반영.
+
 ## 2026-12-07 업무관리 자동화 Phase 2 · 2-A 업무 사건 기록 work_events (방 c3e54f8b) — 완료 1차 FAIL → 82cd3f26a → 2차 PASS
 - 범위: 352d4361c(표·모델 훅 한 곳·사전·대조·2년 정리·가드/health workevents·노트 후보 owner_user_id) + 82cd3f26a(수정).
 - 1차 차단 B1: Cue 자동 실행의 제출이 «사람·screen» 으로 남음(요청 문맥의 요청자를 원본 주체보다 먼저 씀) → executeForTask 를 withActor(cue) 로 감쌈 + 원본 사람 우선 + is_ai 방어선. 2차: 실제 executeForTask 8회(LLM·알림만 스텁) — 사람 요청 안·외부 AI 문맥 안·동시 6건 모두 cue/19/on_behalf 위임자, 섞임 0.

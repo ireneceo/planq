@@ -28,6 +28,7 @@ preview 계약 `{ summary_key, fields:[{key,label_key,value,type,editable,option
 
 2차: 일정 PUT 전체 위임 · 메일 compose 초안 · 프로젝트 수정 · 메모/Q info 수정 · 여러 카드.
 영구 금지: 발송·삭제·외부 이메일 초대·반복 시리즈 편집·예약 전이·청구·권한·20건 초과·워크스페이스 설정.
+  ★ 예외(2026-12-07 Irene «권고대로» B · Fable 설계 v2): **앱 안 Cue 에서만** 고객 보관·되살리기(`archive_client`)·기록 없는 고객 삭제(`erase_client`, 초대 취소)를 연다 — 레지스트리 밖 `services/cue_high_actions.js`(서명 카드·이름 다시 입력·1회용·시도 한도·대표만). 외부 AI 에는 없다. 설계 `docs/CUE_HIGH_ACTIONS_DESIGN.md`, 가드 `--category=cuehigh`.
 
 ## D. 검증(필수)
 옛 7종 동등(행 1·감사 1·계량 +1) · /help 쓰기 0(양성 대조군) · 격리 · 스위치 4조합 · 루프 상한 · 두 번 누름 replayed · 카드 편집값 반영 · Meet(연동/L1/미연동) · 참석자 알림 수 · update_event 알림·409 · update_task 비작성자 설명 거절 · 가드·health·빌드·e2e·카드 3폭.

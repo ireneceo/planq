@@ -313,7 +313,8 @@ const ClientPanel: React.FC<Props> = ({
       const r = await apiFetch(`/api/clients/${businessId}/${cid}`, { method: 'DELETE' });
       if (!r.ok) {
         const j = await r.json().catch(() => null);
-        setLocalNotice(j?.message || (t('error.saveFailed') as string));
+        // 정기 구독·게스트 링크가 남은 고객은 서버가 409 로 막는다(지우면 DB 가 거절 — 옛 500). 이유를 말한다.
+        setLocalNotice(j?.message === 'client_has_billing_or_links' ? (t('action.deleteClientBlocked') as string) : (j?.message || (t('error.saveFailed') as string)));
         return;
       }
       onChanged?.();
