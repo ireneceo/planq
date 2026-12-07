@@ -310,7 +310,12 @@
       "outside_work_date": "Only times within that date can be entered.",
       "not_auto_closed": "Only auto-closed days can be fixed here.",
       "already_clocked_in_today": "You already have a clock-in today."
-    }
+    },
+    "workspace": "Workspace · {{ws}}",
+    "selfOff": "I don't clock in/out in this workspace",
+    "settings": "Attendance settings",
+    "selfOffTitle": "Turn off your clock in/out in {{ws}}?",
+    "selfOffMsg": "Only in this workspace: check-in prompts, auto clock-in, the attendance widget and late/absent marks go away. Other workspaces stay the same. If you're working now, you'll be clocked out at the current time. To turn it back on, switch on «Clock in/out» in your row under Settings › Attendance › Work schedule."
   },
   "fixAdmin": {
     "approvalTitle": "Members' own edits need approval",

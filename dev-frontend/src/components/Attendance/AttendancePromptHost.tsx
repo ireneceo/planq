@@ -8,7 +8,9 @@
 import React, { useEffect, useState } from 'react';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
-import { useAuth } from '../../contexts/AuthContext';
+import { useChromeLocation, useChromeNav } from '../../hooks/useChromeNav';   // 탭 모드 크롬은 Router 밖이다 — react-router 훅을 쓰면 앱이 통째로 죽는다(MainLayout 과 같은 훅)
+import { apiFetch, useAuth } from '../../contexts/AuthContext';
+import ConfirmDialog from '../Common/ConfirmDialog';
 import { attendanceTrackedHere } from '../../utils/workspaceModules';
 import { isPopoutWindow } from '../../utils/popout';
 import { useAttendance } from '../../hooks/useAttendance';
@@ -37,9 +39,19 @@ function md(ymd: string): string {
 
 const AttendancePromptHost: React.FC = () => {
   const { t } = useTranslation('attendance');
-  const { user } = useAuth();
+  const { user, refreshUser } = useAuth();
+  const location = useChromeLocation();
+  const navigate = useChromeNav();
   const staff = !!user && user.business_role !== 'client';
-  const bizId = (staff && attendanceTrackedHere(user) && !isPopoutWindow()) ? Number(user!.business_id) : null;   // «출퇴근 안 함» 이면 묻지 않는다
+  // 플랫폼 관리 화면(/admin/*)에서는 묻지 않는다 — 그 화면은 워크스페이스 일이 아니다(2026-12-07 Irene «플랫폼관리자에서 왜 출퇴근 물어보는게 나와?»).
+  //   판정은 MainLayout isAdminMode 와 같은 술어(경로 + platform_role). 워크스페이스 화면으로 돌아오면 그 워크스페이스 기준으로 다시 묻는다.
+  const adminMode = location.pathname.startsWith('/admin') && user?.platform_role === 'platform_admin';
+  const bizId = (staff && !adminMode && attendanceTrackedHere(user) && !isPopoutWindow()) ? Number(user!.business_id) : null;   // «출퇴근 안 함» 이면 묻지 않는다
+  // «나만 끄기» — 자기 출퇴근은 대표만 바꾼다(서버 services/attendanceTracking.setTracked · MemberTrackingSwitch 와 같은 규칙).
+  //   관리자·멤버에게는 안 보이고, 대표·관리자에게는 근태 설정(워크스페이스 전체 끄기·멤버별) 바로가기를 준다.
+  const isOwner = user?.business_role === 'owner';
+  const canManage = isOwner || user?.business_role === 'admin';
+  const [confirmSelfOff, setConfirmSelfOff] = useState(false);
   const a = useAttendance(bizId);
 
   const [inEdit, setInEdit] = useState<string | null>(null);     // 출근 시각 고치기 칸(HH:MM)
@@ -81,6 +93,18 @@ const AttendancePromptHost: React.FC = () => {
   };
 
   const later = () => { void a.answerPrompt('later'); };
+  // autosave-exempt: «나만 끄기» 는 입력칸이 아니라 확인창을 거친 한 번의 동작이다(누르면 이 창 자체가 사라진다)
+  const turnOffMine = () => run(async () => {
+    const r = await apiFetch(`/api/attendance/members/${user!.id}/tracking`, {
+      method: 'PUT', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ business_id: bizId, tracked: false }),
+    });
+    const j = await r.json().catch(() => null);
+    if (!r.ok || !j?.success) return { error: j?.message || 'generic' };
+    await refreshUser();   // attendance_tracked=false → 이 창·위젯이 바로 사라진다
+    return { ok: true };
+  });
+  const openSettings = () => { later(); navigate('/business/settings/attendance'); };
   const notToday = () => { void a.answerPrompt('not_today'); };
 
   return (
@@ -92,11 +116,14 @@ const AttendancePromptHost: React.FC = () => {
       footer={(
         <Footer>
           {prompt && <TextBtn type="button" onClick={notToday} disabled={busy} data-testid="attn-prompt-not-today">{t('prompt.notToday')}</TextBtn>}
+          {isOwner && <TextBtn type="button" onClick={() => setConfirmSelfOff(true)} disabled={busy} data-testid="attn-prompt-self-off">{t('prompt.selfOff')}</TextBtn>}
+          {canManage && <TextBtn type="button" onClick={openSettings} disabled={busy} data-testid="attn-prompt-settings">{t('prompt.settings')}</TextBtn>}
           <span style={{ flex: 1 }} />
           <ActionButton tone="secondary" size="sm" onClick={later} disabled={busy} data-testid="attn-prompt-later">{t('prompt.later')}</ActionButton>
         </Footer>
       )}
     >
+      {user?.business_name && <WsLine data-testid="attn-prompt-ws">{t('prompt.workspace', { ws: user.business_name })}</WsLine>}
       {close && (
         <Section data-testid="attn-close-check">
           <Line>{t('prompt.closeLine', { date: md(close.work_date), time: hhmm(close.clock_out_at) })}</Line>
@@ -160,6 +187,10 @@ const AttendancePromptHost: React.FC = () => {
       )}
       {sentPending && <Hint>{t('prompt.sentPending')}</Hint>}
       {error && <Err role="alert">{error}</Err>}
+      <ConfirmDialog isOpen={confirmSelfOff} onClose={() => setConfirmSelfOff(false)} variant="warning"
+        title={t('prompt.selfOffTitle', { ws: user?.business_name || '' }) as string}
+        message={t('prompt.selfOffMsg') as string} confirmText={t('tracking.offConfirm') as string}
+        onConfirm={() => { setConfirmSelfOff(false); void turnOffMine(); }} />
     </StandardModal>
   );
 };
@@ -181,6 +212,7 @@ const TimeInput = styled.input`
   font-size: 0.875rem; font-family: inherit; color: #0F172A; background: #FFFFFF;
   &:focus { outline: none; border-color: #14B8A6; box-shadow: 0 0 0 3px rgba(20,184,166,0.1); }
 `;
+const WsLine = styled.div`font-size: 0.75rem; font-weight: 600; color: #0F766E; margin-bottom: 10px;`;
 const Hint = styled.div`font-size: 0.75rem; color: #64748B; line-height: 1.5;`;
 const Err = styled.div`font-size: 0.75rem; color: #DC2626; margin-top: 8px;`;
 const Footer = styled.div`
