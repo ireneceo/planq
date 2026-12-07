@@ -4,6 +4,12 @@
 
 
 
+### ✅ Claude 연결 팝업에 앱 화면이 잘려 뜨던 것 (방 10832894 · 2026-12-07 · [Opus] · Fable 미검증(자체 검증) — 로그인 뒤 돌아갈 주소 전달 버그, 서버 검증·권한 불변)
+- 원인: 로그아웃 상태 팝업 → /login 이 돌아갈 곳을 router state 에만 받음 → 구글·애플 버튼엔 redirect 없음 → 콜백 뒤 /inbox → 데스크탑 탭 셸이 팝업 크기로 뜸(동의 화면은 탭 안).
+- 고침 d0fe5e0f0: LoginPage 돌아갈 곳 한 벌(?redirect·?next·state.from) · ModeGate 가 앱 틀 밖 딥링크(/connect 등)는 탭 대신 단독 화면으로.
+- 검증(600×700 팝업 크기, 고치기 전 → 후): 구글 시작 주소 redirect 없음 → `/connect/agent?request=…` 실림 · 회원가입 링크 `/register` → redirect 붙음 · 남은 딥링크 탭 셸 안 → 단독 동의 화면 · 이메일 로그인 복귀 단독 동의 화면 유지 · 서버 state 에 redirect 저장(dev DB) · --suite agentconsent 실패 0 · 빌드 EXIT 0·error TS 0 · i18n 가드 통과.
+- 확인 못 함: 실제 Claude 팝업 + 구글 로그인 왕복 · 운영 로그로 신고 당시 경로 확인(운영 접속 권한 거부).
+
 ### ✅ 업무 후보 합치기 + AI 덩어리 제안 (방 42769c4c · 2026-12-07 · [Opus] 구현 · Fable 설계 1 + 완료 검증 1(1차 FAIL → 고침 → 2차 PASS))
 - 원문: «업무 추출할 때 수정요청은 일일이 따로 쓰는 거 아닌데 업무 추출이 각각 되거든. 체크해서 합쳐서 한가지 일로 … 덩어리로 할 일인지 아닌지 판단하는 건 좀 어려울까? fable 판단이 필요해»
 - 설계 `docs/TASK_CANDIDATE_MERGE_DESIGN.md`. A 합치기: 후보 카드 체크 → «N개 합쳐서 업무 만들기» 창(제목 «첫 후보 외 N건»·담당·마감·할 일 목록 설명) → `POST /api/task-candidates/merge-register`. 같은 출처(같은 대화/메일 스레드/노트)끼리만 · 대표 후보 registered + 나머지 merged · 접근 검사는 출처별 등록 문과 같은 술어(후보 묶음마다). Q talk 작업대·Q mail 패널.
