@@ -2,6 +2,12 @@
 
 
 
+## 2026-12-07 결재자(최종 승인자) 지정 (방 c800b126) — 설계 DESIGN-READY → 완료 PASS(f52a524e6)
+- 설계 판정 변경 반영: 행 있는데 유효 0명 = 대표만(닫힘) · 남의 휴가 취소도 canDecide · 목록 can_decide + 버튼 숨김 · 판정 services/approvers.js 한 곳.
+- 근거: check-approvers 56/56 · health-check 104/104 · guard 88/89 · tenant 0 · 마이그레이션 멱등 · 독립 탐침 18건(무인증 401 · 고객 403 · 남 ws 403 · PUT 검증 400/403) · 결정 함수 호출처 전수 = 라우트 3곳.
+- 설계 밖 추가 허용: admin 403 구멍 4곳(dashboard /todo · tasks /by-business · cue rerun · docs 읽기) — access_scope 정본(admin = owner 급 데이터 접근)에 맞춤.
+- 비차단(후속): ① 같은 줄 동시 PUT 연타 시 409 가능(500 없음) ② tenant 스위트에 /businesses/:id/approvers 한 줄 추가 ③ Cue 재실행이 권한 검사보다 not_a_cue_task 를 먼저 냄(종전 순서) ④ join approve 가 admin 권한 부여 허용(종전).
+
 ## 2026-12-07 Q note 업무 후보 사적 공간 (방 c3e54f8b) — 1차 FAIL → 2차 FAIL → 3차 PASS
 - 계기: Phase 2 설계 판정이 짚은 노출(남의 노트 후보를 세션 번호로 읽음) — 실호출 확인 후 11901760f.
 - 1차 FAIL(B1~B4): 프로젝트 후보 목록·프로젝트 문 처리 3개·합쳐 등록이 남의 노트 후보를 줌 + 인박스 노트 후보 처리 400 → b5472c30b(판정 한 곳 services/noteCandidateAccess).
