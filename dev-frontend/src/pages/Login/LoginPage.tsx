@@ -394,7 +394,14 @@ const LoginPage: React.FC = () => {
   const location = useLocation();
   // 돌아갈 곳(?redirect · 공개 페이지가 보내는 ?next) — 구글·애플 로그인과 «회원가입» 링크에도 실어 보낸다(0-F F-2).
   //   검증은 아래 착지 로직과 서버(safeRedirectPath)가 한다. 여기서는 나르기만 한다.
-  const redirectParam = (() => { const q = new URLSearchParams(location.search); return q.get('redirect') || q.get('next') || null; })();
+  //   주소에 없으면 ProtectedRoute 가 router state(from)에 실어 보낸 곳을 쓴다 — 빠지면 구글·애플 로그인 뒤 /inbox 로 떨어져
+  //   AI 앱 연결 팝업(/connect/agent)에 앱 전체가 팝업 크기로 떴다(2026-12-07).
+  const redirectParam = (() => {
+    const q = new URLSearchParams(location.search);
+    const fromLoc = (location.state as { from?: { pathname?: string; search?: string; hash?: string } } | null)?.from;
+    const fromPath = fromLoc?.pathname ? `${fromLoc.pathname}${fromLoc.search || ''}${fromLoc.hash || ''}` : null;
+    return q.get('redirect') || q.get('next') || fromPath || null;
+  })();
   const { login, logout, user, isAuthenticated, isLoading: authLoading, switchWorkspace } = useAuth();
   const wsSwitchingRef = React.useRef(false);   // 전환 뒤 다시 로드되기 전에 이 effect 가 또 이동하지 않게
   // 한 기기 여러 계정 — «계정 추가»(?add=1). 로그인된 채로 이 화면을 쓴다(기존 계정은 그대로 남는다).
@@ -515,14 +522,11 @@ const LoginPage: React.FC = () => {
       // 사이클 N+52 — state.from 의 pathname + search + hash 모두 보존.
       // PWA Share Target 시나리오: 미인증 사용자가 외부 앱에서 공유 → /share-receive?shared=1
       // 진입 → 로그인 후 ?shared=1 query 잃으면 SW Cache 안 읽어 빈 페이지 노출.
-      const fromLoc = (location.state as { from?: { pathname: string; search?: string; hash?: string } })?.from;
-      const fromPath = fromLoc ? `${fromLoc.pathname || ''}${fromLoc.search || ''}${fromLoc.hash || ''}` : null;
+      // 돌아갈 곳 = redirectParam(?redirect · ?next · state.from 순) — 구글·애플 버튼과 같은 한 벌.
       // `redirect` 가 정본이지만 공개 페이지 몇 곳(PublicFilePage·PublicTaskPage·PublicCalendarEventPage)이
       //   `?next=` 로 보낸다 — 여태 읽지 않아 로그인 뒤 조용히 대시보드로 떨어졌다(2026-09-24 Fable 보안 점검 관찰).
-      //   둘 다 **아래 같은 검증**(`/` 시작 · `//` 금지 · `javascript:` 금지)을 지난다 — 인자 이름만 둘이다.
-      const qs = new URLSearchParams(location.search);
-      const redirectQuery = qs.get('redirect') || qs.get('next');
-      const target = redirectQuery || fromPath;
+      //   모두 **아래 같은 검증**(`/` 시작 · `//` 금지 · `javascript:` 금지)을 지난다 — 인자 이름만 여럿이다.
+      const target = redirectParam;
       const isValidPath = target && target.startsWith('/') && !target.startsWith('//') && !target.includes('javascript:');
       if (isValidPath && !target.startsWith('/login') && !target.startsWith('/register')) {
         // 다른 워크스페이스 링크(?ws=)를 들고 로그인했으면 그 워크스페이스로 전환해 연다(utils/workspaceLink — ModeGate 와 같은 판정)
@@ -542,7 +546,7 @@ const LoginPage: React.FC = () => {
         navigate(user.business_role === 'client' ? '/home' : '/dashboard', { replace: true });
       }
     }
-  }, [authLoading, isAuthenticated, user, navigate, location, switchWorkspace, add.active]);
+  }, [authLoading, isAuthenticated, user, navigate, location, redirectParam, switchWorkspace, add.active]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

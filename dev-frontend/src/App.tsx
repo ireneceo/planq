@@ -979,6 +979,8 @@ function ModeGate() {
         let boot = window.location.pathname + (window.location.search || '');
         const dl = sessionStorage.getItem('planq_boot_deeplink');
         if (dl) { boot = dl; sessionStorage.removeItem('planq_boot_deeplink'); }
+        // 앱 틀 밖 화면(AI 앱 연결 동의 /connect 등)을 탭 안에 넣지 않는다 — 단독 화면으로 다시 연다(2026-12-07 팝업 잘림)
+        if (dl && (isNonAppPath(dl.split('?')[0]) || isPublicSurfacePath(dl.split('?')[0]))) { window.location.replace(dl); return; }
         // 부팅 경로 판정은 store 단일 착지점(applyBootPath) — 여기서 분기하지 않는다.
         //   딥링크(explicit)는 언제나 이기고, 앱이 스스로 여는 start_url 은 복원된 마지막 위치를 못 이긴다.
         tabStore.applyBootPath(boot || '/dashboard', { explicit: !!dl });
