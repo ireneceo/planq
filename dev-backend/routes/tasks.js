@@ -2544,10 +2544,13 @@ router.get('/extracted-candidates', authenticateToken, async (req, res, next) =>
     const canMail = await require('../middleware/menu_permission').menuAllows(businessId, req.user, 'qmail', 'read');
     const acctIds = canMail ? await require('../services/mailIdentity').accessibleAccountIds(businessId, req.user.id) : [];
     const ors = [];
-    if (convIds.length) ors.push({ project_id: projIds, conversation_id: convIds });
-    // 대화 없이 프로젝트에만 달린 후보(Q note 등) — 그 프로젝트를 볼 수 있으면(access_scope.visibleProjectIds, null = 제한 없음)
+    if (convIds.length) ors.push({ project_id: projIds, conversation_id: convIds, email_thread_id: null });
+    // 대화·메일·노트 없이 프로젝트에만 달린 후보 — 그 프로젝트를 볼 수 있으면(access_scope.visibleProjectIds, null = 제한 없음)
     const seeProj = candScope.visibleProjectIds == null ? projIds : projIds.filter((id) => candScope.visibleProjectIds.includes(id));
-    if (seeProj.length) ors.push({ project_id: seeProj, conversation_id: null, email_thread_id: null });
+    if (seeProj.length) ors.push({ project_id: seeProj, conversation_id: null, email_thread_id: null, qnote_session_id: null });
+    // Q note 후보는 사적 공간 — 프로젝트에 붙어 있어도 **뽑은 사람(= 그 노트를 연 사람)만**. 세션 주인 판정은 q-note 문이 따로라
+    //   목록에서는 뽑은 사람 축만 쓴다(노트 화면 브릿지는 주인도 본다 — routes/qnote_bridge.js isNoteOwner).
+    ors.push({ business_id: businessId, qnote_session_id: { [Op.ne]: null }, extracted_by_user_id: req.user.id });
     // 메일 후보 — 계정·보관/스팸 조건을 **SQL 안에서** 건다. JS 로 거르면 limit 이 먼저 걸려,
     //   내가 못 보는 개인 계정 후보가 최신 N건을 채울 때 내 목록이 통째로 비었다(Fable 2026-12-07 FAIL 실측: 61건 → 대표 0).
     if (acctIds.length) {
