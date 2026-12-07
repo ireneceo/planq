@@ -229,6 +229,9 @@ const ARTICLES = [
         'Hourly leave is converted using your own daily working hours — with a 6-hour day, 3 hours counts as 0.5 days.'),
       note('승인된 휴가만큼 그 주 가용시간이 줄어듭니다. 화면·주간보고·월간보고가 같은 값을 씁니다.',
         'Approved leave reduces that week’s capacity, and the screen, weekly report, and monthly report all use the same number.'),
+      // 2026-12-07 f52a524e6 — 결재자 지정
+      note('관리자가 여러 명이면 대표가 설정 › 권한의 **«결재자 (최종 승인자)»** 에서 휴가 승인·근태 수정 승인·참여 신청 승인을 누가 결정할지 정할 수 있습니다. 지정한 사람만 알림을 받고 승인·반려합니다. 비워 두면 대표·관리자 누구나 결정하고, 대표는 지정과 관계없이 늘 결정할 수 있습니다.',
+        'With several admins, the owner can choose who decides leave approvals, attendance-fix approvals and join requests under Settings › Permissions › **«Approvers (final sign-off)»**. Only those people are notified and can approve or reject. Left empty, any owner or admin decides; the owner can always decide.'),
     ] },
   { cat: 'getting-started', slug: 'invite-team', visibility: 'public', linked_route: '/business/members', est: 2,
     title: t('팀 멤버 초대하기', 'Invite team members'),
@@ -273,6 +276,9 @@ const ARTICLES = [
         'The number next to Q Talk in the sidebar counts rooms too. Inside the chat list, each room still shows its unread message count.'),
       note('방을 열어 읽으면 확인 필요에서도 곧바로 사라집니다.',
         'Opening the room clears it from the inbox right away.'),
+      // 2026-12-07 ce0e7ab66 — 확인 필요 «당장 할 일 / 업무 후보»
+      note('확인 필요 맨 위는 **«당장 할 일»** 과 **«업무 후보»** 두 갈래입니다. 업무 후보에는 대화·메일·회의에서 뽑힌 할 일 중 내가 정리할 것이 모이고, 등록·버리기·비슷한 업무에 합치기로 정리합니다. 대표·관리자는 «전체 보기» 로 모든 후보를 볼 수 있습니다.',
+        'The top of your inbox has two lanes: **«To do now»** and **«Suggestions»**. Suggestions collects the to-dos pulled from chat, mail and meetings that are yours to sort — add them, discard them, or merge them into a similar task. Owners and admins can use «Show all» to see every candidate.'),
     ] },
   // 2026-09-25 — 고객 창구(워크스페이스 전용 문의 주소) · 상담 예약 · 로그인 고객 홈(v1.64.0).
   { cat: 'qsale', slug: 'customer-entry-booking', visibility: 'public', linked_route: '/business/settings/permissions', est: 4,
@@ -512,6 +518,9 @@ const ARTICLES = [
       // 2026-11-18 0391c0d3 — 컨펌 대기 중 완료 막기
       note('확인자의 승인을 기다리는 동안에는 상태를 «완료» 로 바로 바꿀 수 없습니다. 확인자가 모두 승인하면 자동으로 완료됩니다.',
         'While waiting for reviewer approval, the status can’t be switched straight to Done. It completes automatically once all reviewers approve.'),
+      // 2026-12-07 64d58cd57 — 확인요청 뒤 «열어봄»
+      note('확인 요청을 보낸 뒤 확인자가 업무를 열어 보면 확인자 칸 아래에 **«열어봄»** 과 시각이 표시됩니다(목록에는 «1/2 열어봄»). 수정 요청을 보낸 뒤에는 «담당자 열어봄» 이 보입니다. 고객 화면에는 이 표시가 나오지 않습니다.',
+        'After you send for review, an **«Opened»** mark with the time appears under each reviewer once they open the task (lists show «1/2 opened»). After a revision request, «Assignee opened» appears. Clients never see these marks.'),
     ] },
   { cat: 'qtask', slug: 'focus-weekly', visibility: 'public', linked_route: '/tasks', est: 2,
     title: t('포커스와 주간 업무 진척', 'Focus and weekly progress'),
@@ -619,6 +628,9 @@ const ARTICLES = [
         'PlanQ does not auto-file with Hometax/Popbill — it tracks issuance and deadlines.'),
       note('분할 청구서는 세금계산서를 «회차마다» 또는 «완납 뒤 한 번에»(총액 1장) 중에서 고릅니다. 고객은 신청할 때 희망 방식을 고를 수 있고, 발행자가 청구서 상세에서 확정합니다. 회차 세금계산서가 이미 발행됐으면 회차마다로 고정됩니다.',
         'For split invoices, choose «Per installment» or «Once after full payment» (one tax invoice for the total). The client can state a preference when requesting; the issuer confirms it in the invoice detail. Once an installment tax invoice is issued, it stays per installment.'),
+      // 2026-12-07 e89209b03 — 세금계산서 결제 전 발행(선발행)
+      note('세금계산서를 먼저 받아야 지급하는 고객이면 청구서 상세의 **«세금계산서 발행 시점»** 을 «결제 전 발행» 으로 고릅니다. 입금 전에도 «발행 필요» 목록에 올라갑니다. 고객마다 기본값은 Q sale 의 «세금계산서를 먼저 받아야 지급하는 고객» 스위치로 정합니다. 세금계산서를 이미 발행했으면 바꿀 수 없습니다.',
+        'For clients who pay only after receiving a tax invoice, set **«Tax invoice timing»** in the invoice detail to «Before payment» — it then appears in the to-issue list even before payment. Set the per-client default with the «Needs the tax invoice before paying» switch in Q Sale. It can’t be changed once the tax invoice is issued.'),
     ] },
 
   // ── Q Note ──

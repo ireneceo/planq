@@ -1,5 +1,7 @@
 # PlanQ - 개발 진행 현황
 
+> **최종 업데이트:** 2026-12-08 ([Opus] Opus 5.5, 방 56b5cec6 · 정기 점검 12/08 00:15 개발완료) — 12/07 낮~밤 작업 기록(업무관리 자동화 2-A 업무 사건 기록 352d4361c·82cd3f26a Fable 2차 PASS · 2-C 확인 필요 «당장 할 일 / 업무 후보» ab9271465·ce0e7ab66·58f50553d Fable PASS · 업무 후보 권한 구멍 4건 a290750d6·fba70285f·11901760f·b5472c30b · 업무 후보 합치기 4c9775cf6 Fable 2차 PASS · 결재자 지정 f52a524e6 Fable PASS · Cue 파일 붙이기 fda301789 Fable 2차 PASS · Cue 고객 보관·삭제 9de5aac9a Fable 2차 PASS · 카톡·WhatsApp 업무 알림 ① 80de934ed Fable 2차 PASS(실발송은 키 뒤) · 확인요청 «열어봄» 64d58cd57 · 세금계산서 선발행 e89209b03 Fable 2차 PASS · 고객 업무 흐름 50faae488 Fable PASS · 청구서 전달 기록 e813a2c63 외 묶음 · 운영 v1.70.26 배포됨) · Q위키 4곳(결재자 · 선발행 · 열어봄 · 확인 필요 두 갈래) · 운영 반영: v1.70.26 뒤 커밋은 다음 배포 때
+> ── 이전 ──
 > **최종 업데이트:** 2026-12-07 ([Opus] Opus 5.5, 방 d680117b · 개발완료) — 12/05 밤~12/07 작업 기록(플랫폼 관리 화면 출근 묻기·역할별 끄기 4cbdb85a5 · 업무 추가 «함께 하는 사람» 자리 b112b0aa4 · AI 앱 재연결 핑퐁 ea13b3504 Fable PASS · 사람 카드 35곳 d5a326fbb · 영상 공방·링크=발행·SNS 단계 2 3ea0cc91c Fable 2차 PASS · 영상 장면 18개 3a02f3c8e · Cue 횟수 무게·요금 420149fb1 · 숨은 탭 창 bc4e946b7 · 밤 검사 modaltop 81732c95a) · Q위키 조치 없음(버그·관리자 전용) · 운영 반영: 다음 배포 때
 > ── 이전 ──
 > **최종 업데이트:** 2026-12-05 ([Opus] Opus 5.5, 방 8c5d926b · 개발완료) — 12/05 작업 기록(AI 실비 장부·일일 브레이크 092fa7853 Fable PASS · 관리자 AI 사용량 화면 37902cfec · 프로젝트 «보기 전용» 링크 77fd4b34e Fable PASS · 업무 «함께 하는 사람» 24f608192 Fable PASS · Cue 학습 2단계 ①~⑥ · Cue 원가·모델 조정 · UX 점검 11건 · 영어 2·3차 등) · Q위키 조치 없음(관리자 전용·버그) · 운영 반영: 다음 배포 때
@@ -138,6 +140,35 @@
 > 오전([Opus] Opus 5.5, 1M): **운영 배포 6회(v1.61.0 ~ v1.63.5).**
 > 게스트 진입(P0·A·B) · 이미지 보안 2a·2b(0~2단계) · 감사 1~3순위(328→98) · PDF 이미지 · **남의 워크스페이스에 쓰던 권한 결함 3건**.
 > ★ v1.63.3 의 PDF 수정이 이미지 많은 문서를 500 으로 만든 회귀를 **배포 후 운영 실측**으로 잡아 v1.63.4 로 되돌렸다.
+
+---
+
+## ✅ 완료: 2026-12-07 낮~밤 [Opus](+[Fable]) — 업무관리 자동화 2-A·2-C · 결재자 지정 · Cue 파일·고객 권한 · 메신저 알림 ① · 선발행 · 열어봄 · 고객 업무 흐름 (기록 56b5cec6 · 정기 점검 12/08)
+
+### 완료된 작업
+
+| 작업 | 설명 | 상태 |
+|------|------|:----:|
+| 업무관리 자동화 2-A (352d4361c·82cd3f26a) | 업무 사건 기록 work_events(사전 이름·주체·경로, 보관 2년) · Q note 후보 세션 주인 · Fable 1차 FAIL → 2차 PASS | ✅ 완료 |
+| 업무관리 자동화 2-C (ab9271465·ce0e7ab66·265433f5f·58f50553d) | 확인 필요 맨 위 «당장 할 일 / 업무 후보» · 정리 책임자 · 통합 처리 문 · 신호만 방송 · Fable 설계 DESIGN-FIX + 완료 PASS(비차단 2건 고침) | ✅ 완료 |
+| 업무 후보 권한 구멍 (a290750d6·fba70285f·11901760f·b5472c30b·2d1bb4841·6ac652caa) | 원본을 볼 수 있는 사람에게만 · Q note 사적 공간 판정 한 곳(noteCandidateAccess) · 메일 후보 처리 문 | ✅ 완료 |
+| 업무 후보 합치기 (4c9775cf6) | 체크해 업무 하나로 · AI 는 덩어리 제안만 · Fable 2차 PASS | ✅ 완료 |
+| 결재자 지정 (f52a524e6) | 휴가·근태 수정·참여 신청 결정자 지정(approval_approvers) · 관리자 403 구멍 4곳 · Fable 설계+완료 PASS | ✅ 완료 |
+| Cue 파일 붙이기 (fda301789·d3b96c082) | 질문에 파일 · 파일 보고 답 · 폴더·문서 도구 · Fable 2차 PASS | ✅ 완료 |
+| Cue 고객 보관·삭제 (9de5aac9a) | 앱 안 Cue 만 확인 카드로 · 외부 AI 는 막음 · Fable 2차 PASS | ✅ 완료 |
+| 카톡·WhatsApp 업무 알림 ① (80de934ed) | 번호 연결·종류별 켜기 · 실발송은 키 받은 뒤 · Fable 2차 PASS | ✅ 완료(코드) |
+| 확인요청 «열어봄» (64d58cd57) | 새 단계 없이 열어봄 표시 · 고객 화면엔 안 보임 | ✅ 완료 |
+| 세금계산서 선발행 (e89209b03) | 고객 기본값 + 청구서별 확정 · 같은 술어(receiptsDue) · Fable 2차 PASS | ✅ 완료 |
+| 고객 업무 흐름 (50faae488) | 프로젝트·Q sale «지금 여기 · 다음 할 일» · Fable PASS | ✅ 완료 |
+| 묶음·작은 고침 | 알림 두 장 · 입력 중 표시 · 구독 청구 수정 · 채팅 머리 줄 · 후보 30일 숨김 · Cue 초안 줄바꿈 · 맥 아이콘 · AI 앱 연결 팝업 · 청구서 전달 기록·서명 메일 기록·프로젝트 종료 기록 · AI 연결 감사 경유 | ✅ 완료 |
+| 운영 배포 v1.70.26 (914e94b80·638d52c4a) | help@planq.kr 별칭 등록으로 배포 막힘 풀고 배포 · 새 소식 | ✅ 완료 |
+| Q위키 4곳 (개발완료 커밋) | request-leave 결재자 · tax-cash-receipt 선발행 · confirm-review 열어봄 · inbox-chat 두 갈래 | ✅ 완료 |
+
+### 수정된 파일
+- `dev-backend/services/{workEvents,candidateAccess,candidateSignal,noteCandidateAccess,approvers}.js`·`routes/task_candidates_triage.js`·`routes/approvers.js` 외
+- `dev-frontend/src/components/Candidates/*`·`pages/Todo/TodoPage.tsx`·`pages/QTask/QTaskPage.tsx`
+- `dev-backend/services/receiptsDue.js`·`routes/invoice_receipt_settings.js` (선발행)
+- `dev-backend/seed-wiki-content.js` (개발완료 커밋)
 
 ---
 

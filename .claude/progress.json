@@ -1,14 +1,42 @@
 {
-  "updatedAt": "2026-12-07",
-  "now": "App Store 1.0.1 심사 대기 · 12/05~12/07 AI 실비 장부·관리자 AI 사용량·보기 전용 링크·함께 하는 사람·Cue 횟수 무게·요금·사람 카드·영상 공방·SNS 단계 2·AI 앱 재연결 핑퐁·출근 묻기 역할별 끄기 개발서버 완료(운영 미배포 — 배포 버튼 대기)",
+  "updatedAt": "2026-12-08",
+  "now": "업무관리 자동화 Phase 2 — 2-A 업무 사건 기록·2-C 확인 필요 «당장 할 일 / 업무 후보» 개발서버 완료(운영 v1.70.26 반영 12-07) · 다음 2-B 업무 상태 한 길 · App Store 1.0.1 심사 대기",
   "issues": [
+    "운영 nginx 유튜브 재생 허용 — 운영 서버 sudo 한 줄(Irene 답 기다림, 방 36695c87)",
+    "카톡·WhatsApp 업무 알림 — 코드 끝, 실발송은 솔라피·Meta 키 받은 뒤(Irene 할 일 카드)",
     "App Store 1.0.1 — 심사 대기(11-30 재제출). 통과 → 맞춤 제품 페이지 / 반려 → 웹 조직 판매 강화 설계",
     "데스크탑 앱 — 맥 서명 빌드 #3 원인 = p12 암호 다름 · 윈도우는 인증서 보류 → Microsoft Store 경로",
-    "운영 미배포 커밋 쌓임 — 배포 버튼 대기(마지막 배포 12-05 v1.70.24) · 다음 배포 슬롯 migrate-ai-usage-daily · 운영 .env LLM_MODEL_* 단가표 확인",
-    "채팅·파일 다운로드 느림 — BBR 두 서버 적용함(12-04) · 체감 부족하면 한국 가까운 곳에서 내보내기 설계(나중 결정)",
-    "OpenAI 결제 — 자동 충전 끄기·월 한도(Irene 할 일 카드) · Cue 횟수 세는 법·요금(Irene 결정)"
+    "OpenAI 결제 — 자동 충전 끄기·월 한도(Irene 할 일 카드)"
   ],
   "tracks": [
+    {
+      "name": "업무관리 자동화 Phase 2",
+      "doc": "docs/ai-work-automation/PHASE2_WORK_EVENT_DESIGN.md",
+      "steps": [
+        {
+          "title": "2-A 업무 사건 기록(work_events)",
+          "done": true,
+          "commit": "82cd3f26a"
+        },
+        {
+          "title": "2-C «확인 필요» 업무 후보 칸",
+          "done": true,
+          "commit": "58f50553d"
+        },
+        {
+          "title": "2-B 범용 전이 함수",
+          "done": false
+        },
+        {
+          "title": "2-D 추출 기본 켬 + 설정 한 곳",
+          "done": false
+        },
+        {
+          "title": "2-E 완료 제안",
+          "done": false
+        }
+      ]
+    },
     {
       "name": "App Store 1.0.1 재제출",
       "doc": "docs/APPSTORE_SUBMISSION_PREP.md",
