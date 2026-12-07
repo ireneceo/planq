@@ -93,7 +93,8 @@ async function tapOrClick(page, sel, touch) {
 }
 async function openConv(page, id) {
   await b.goto(page, `/talk?conv=${id}`);
-  await page.waitForFunction(() => !!document.querySelector('[data-testid="chat-header-band2"]') && !!document.querySelector('[data-testid="qtalk-messages"]'), { timeout: 20000 }).catch(() => null);
+  // 밴드2 는 정보가 있을 때만 선다(2026-12-07 — 독립 내부 방엔 없음). 분류 칩(밴드1)과 메시지 목록을 기다린다.
+  await page.waitForFunction(() => !!document.querySelector('[data-testid="chat-channel-tag"]') && !!document.querySelector('[data-testid="qtalk-messages"]'), { timeout: 20000 }).catch(() => null);
   await b.sleep(900);
 }
 
@@ -129,8 +130,21 @@ async function run() {
       push(`${key} · 내부 방엔 칩 없음`, noChip, `칩 없음=${noChip}`);
       push(`${key} · 고객 방 상태·담당 칩이 그려짐(행 없음 → «응대 상태 정하기»)`, st.ok && as.ok && /응대 상태 정하기|Set status/.test(stText),
         `상태 ${JSON.stringify(st)} · 담당 ${JSON.stringify(as)} · «${stText}»`);
-      push(`${key} · 밴드2 한 줄 · 본문 시작 y 같음(칩 없을 때와)`, !!base && !!withChip && base.h === withChip.h && base.listTop === withChip.listTop,
-        `칩 없음 ${JSON.stringify(base)} · 칩 있음 ${JSON.stringify(withChip)}`);
+      // ★ 2026-12-07 — 분류 칩(고객)이 밴드1 로 올라가, 고객 연결·소속 없는 고객 방은 밴드2 에 상태·담당 칩만 남는다.
+      //   칩을 숨긴 «기준선» 은 빈 밴드가 되어 비교가 뜻을 잃었다 → 지키려던 것(칩이 밴드2 를 두 줄로 만들지 않는다)을 직접 잰다:
+      //   밴드2 왼쪽 칸의 자식·상태 칩·담당 칩이 한 줄(top 차 ≤ 4px)이고, 밴드 높이가 칩 한 줄 + 여백(≤ 칩 높이 + 40)을 넘지 않는다.
+      const oneRow = await page.evaluate(() => {
+        const band = document.querySelector('[data-testid="chat-header-band2"]');
+        const left = band && band.firstElementChild;
+        if (!left) return null;
+        const kids = [...left.children, ...document.querySelectorAll('[data-testid="chat-care-state"],[data-testid="chat-care-assignee"]')].filter((k) => k.getBoundingClientRect().height > 0);
+        const tops = kids.map((k) => Math.round(k.getBoundingClientRect().top));
+        const chipH = Math.max(...kids.map((k) => k.getBoundingClientRect().height));
+        return { n: kids.length, spread: Math.max(...tops) - Math.min(...tops), bandH: Math.round(band.getBoundingClientRect().height), chipH: Math.round(chipH) };
+      });
+      void base;
+      push(`${key} · 밴드2 한 줄(상태·담당 칩이 줄을 늘리지 않음)`, !!oneRow && oneRow.n >= 3 && oneRow.spread <= 4 && oneRow.bandH <= oneRow.chipH + 40,
+        `${JSON.stringify(oneRow)} · 칩 있음 ${JSON.stringify(withChip)}`);
       if (phone) {
         const h = await page.addStyleTag({ content: '[data-testid="chat-care-state"]{visibility:hidden!important}' });
         const bad = await page.evaluate(PAINTED, '[data-testid="chat-care-state"]');

@@ -1602,6 +1602,11 @@ const ChatPanel: React.FC<Props> = ({
               >
                 {isSupportRoom ? t('supportRoom.name', 'PlanQ 안내') : channelLabel(activeConv.name)}
               </ChatName>
+              {/* 분류 칩(내부·고객)은 제목 옆 — 밴드2 를 이 칩 하나 때문에 세우지 않는다(2026-12-07 Irene
+                  «[내부][고객] 이것만 표시하라고 상단에 한 행이 불필요하게 있잖아»). 고객에게는 안 보인다(2026-11-03). */}
+              {!isClient && !isSupportRoom && (activeConv.channel_type === 'customer'
+                ? <CustomerTag data-testid="chat-channel-tag">{t('channelBadge.customer', '고객')}</CustomerTag>
+                : <InternalTag data-testid="chat-channel-tag">{t('channelBadge.internal', '내부')}</InternalTag>)}
             </ChatNameRow>
           )}
         </HeaderLeft>
@@ -1676,16 +1681,20 @@ const ChatPanel: React.FC<Props> = ({
       </HeaderBar>
 
       {/* 밴드2 — **정보만**. 액션은 위 밴드에 있다.
-          내용이 비는 대화방(소속·고객·형제 채널 없음)에서도 분류 칩이 남아 밴드 수가 **데이터에 따라
-          달라지지 않는다** — 방을 옮길 때 본문 시작 y 가 튀면 그게 곧 "정돈 안 돼 보임" 이다. */}
+          ★ 보여 줄 정보가 있을 때만 세운다(2026-12-07). 옛 계약은 «분류 칩 하나라도 남겨 밴드 수를 고정» 이었는데,
+            그 결과 독립 내부 방은 «내부» 한 글자짜리 57px 줄이 됐다(Irene «불필요하게 한 행»). 분류 칩은 밴드1 제목 옆으로 옮겼다. */}
+      {(() => {
+        const hasBand2 = (!isClient && isSupportRoom)
+          || (!isClient && !isSupportRoom && activeConv.channel_type === 'customer' && !!businessId)
+          || (!isClient && activeConv.channel_type === 'customer' && !!activeConv.client)
+          || !!project
+          || channels.some((c) => c.id !== activeConv.id);
+        if (!hasBand2) return null;
+        return (
       <ChatMetaBar data-testid="chat-header-band2">
         <DetailMetaLeft>
-          {/* 고객에게는 «고객» 칩·자기 이름 링크(→ 직원용 Q sales, 고객은 403)를 보이지 않는다(2026-11-03 첫 길 점검) */}
-          {isClient ? null : isSupportRoom
-            ? <InternalTag>{t('supportRoom.band', 'Cue · PlanQ 팀이 PlanQ 사용법을 안내해요')}</InternalTag>
-            : activeConv.channel_type === 'customer'
-            ? <CustomerTag>{t('channelBadge.customer', '고객')}</CustomerTag>
-            : <InternalTag>{t('channelBadge.internal', '내부')}</InternalTag>}
+          {/* 고객에게는 자기 이름 링크(→ 직원용 Q sales, 고객은 403)를 보이지 않는다(2026-11-03 첫 길 점검) */}
+          {!isClient && isSupportRoom && <InternalTag>{t('supportRoom.band', 'Cue · PlanQ 팀이 PlanQ 사용법을 안내해요')}</InternalTag>}
           {/* 응대 상태·담당(직원 · 고객 방만 — docs/QTALK_CARE_DESIGN.md). 칩·팝오버는 CareChips 한 곳 */}
           {!isClient && !isSupportRoom && activeConv.channel_type === 'customer' && businessId && (
             <CareChips businessId={businessId} conversationId={activeConv.id} care={activeConv.care} myUserId={user?.id ? Number(user.id) : null} onCareChange={onCareChange} />
@@ -1722,6 +1731,8 @@ const ChatPanel: React.FC<Props> = ({
           ))}
         </DetailMetaLeft>
       </ChatMetaBar>
+        );
+      })()}
       {muteNotice && (
         <MuteNoticeLine role="status" data-testid="chat-mute-notice" $error={muteNotice.kind === 'error'}>{muteNotice.text}</MuteNoticeLine>
       )}
@@ -3064,7 +3075,7 @@ const CustomerLink = styled.button`
   &:focus-visible { outline: 2px solid #14B8A6; outline-offset: 2px; }
   span { font-size: 0.8125rem; line-height: 1; }
 `;
-// 내부 대화방 분류 칩 — 밴드2 가 비지 않게 하는 기준 칩. 고객 칩과 같은 모양·중립 색.
+// 내부 대화방 분류 칩 — 밴드1 제목 옆(2026-12-07). 고객 칩과 같은 모양·중립 색.
 const InternalTag = styled.span`
   padding: 1px 7px;
   background: #F1F5F9;
