@@ -35,7 +35,8 @@ interface MemberRow {
   // D1 후속 — 멤버 소속(부서/팀)
   department?: OrgUnit | null;
   team?: OrgUnit | null;
-  user: { id: number; name: string; email: string; phone?: string | null; job_title?: string | null; organization?: string | null; avatar_url?: string | null };
+  // 계정이 지워진 멤버 행은 user 가 null 로 온다(2026-12-08 밤 순찰 /business/org — 카드가 null.name 으로 죽었다)
+  user: { id: number; name: string; email: string; phone?: string | null; job_title?: string | null; organization?: string | null; avatar_url?: string | null } | null;
 }
 
 interface ClientRow {
@@ -110,13 +111,13 @@ async function fetchAndResolve(businessId: number, userId: number, clientId?: nu
   if (member) {
     return {
       scope: 'member',
-      name: member.name || member.user.name,
-      email: member.user.email,
-      phone: member.user.phone,
-      job_title: member.job_title || member.user.job_title,
-      organization: member.organization || member.user.organization,
+      name: member.name || member.user?.name || '',
+      email: member.user?.email || null,
+      phone: member.user?.phone || null,
+      job_title: member.job_title || member.user?.job_title || null,
+      organization: member.organization || member.user?.organization || null,
       role: member.role,
-      avatar_url: member.user.avatar_url,
+      avatar_url: member.user?.avatar_url || null,
       department: member.department || null,
       team: member.team || null,
     };
