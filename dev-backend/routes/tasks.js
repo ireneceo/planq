@@ -2530,10 +2530,27 @@ router.get('/extracted-candidates', authenticateToken, async (req, res, next) =>
     //   한 번도 오지 않았다. 그래서 "만들어도 아무도 안 보는 후보" 가 된다.
     //   메일 후보는 business_id 로 직접 격리해 같이 모은다(Op.or 로 한 쿼리).
     //   ※ 프로젝트가 하나도 없어도 메일 후보는 있을 수 있으므로 조기 return 하지 않는다.
-    const { EmailThread } = require('../models');
-    const candWhere = projIds.length > 0
-      ? { status: 'pending', [Op.or]: [{ project_id: projIds }, { business_id: businessId, email_thread_id: { [Op.ne]: null } }] }
-      : { status: 'pending', business_id: businessId, email_thread_id: { [Op.ne]: null } };
+    const { EmailThread, Conversation: ConvModel } = require('../models');
+    // ★ 보는 사람 범위 (2026-12-07 감사 P1) — 전엔 워크스페이스 모든 프로젝트·모든 메일의 후보를 멤버 누구에게나 보였다.
+    //   후보는 대화·메일 발췌(제목·설명)를 들고 있으므로 **원본을 볼 수 있는 사람에게만**:
+    //   대화 후보 = 대화방 목록과 같은 술어(conversationListWhere — 사적 방·프로젝트 공개 범위) · 대시보드 collectCandidates 와 같다.
+    //   메일 후보 = 메일 메뉴 읽기 권한 ∧ 공용 계정 + 내 개인 계정(accessibleAccountIds — 메일 스레드 패널과 같다).
+    //   좁히기만 한다 — 보이던 대상 종류(프로젝트 대화 후보·메일 후보)는 그대로.
+    const { conversationListWhere } = require('../middleware/access_scope');
+    const convWhere = await conversationListWhere(req.user.id, businessId, candScope);
+    const convIds = convWhere && projIds.length
+      ? (await ConvModel.findAll({ where: { [Op.and]: [convWhere, { business_id: businessId, project_id: projIds }] }, attributes: ['id'] })).map((c) => c.id)
+      : [];
+    const canMail = await require('../middleware/menu_permission').menuAllows(businessId, req.user, 'qmail', 'read');
+    const acctIds = canMail ? await require('../services/mailIdentity').accessibleAccountIds(businessId, req.user.id) : [];
+    const ors = [];
+    if (convIds.length) ors.push({ project_id: projIds, conversation_id: convIds });
+    // 대화 없이 프로젝트에만 달린 후보(Q note 등) — 그 프로젝트를 볼 수 있으면(access_scope.visibleProjectIds, null = 제한 없음)
+    const seeProj = candScope.visibleProjectIds == null ? projIds : projIds.filter((id) => candScope.visibleProjectIds.includes(id));
+    if (seeProj.length) ors.push({ project_id: seeProj, conversation_id: null, email_thread_id: null });
+    if (acctIds.length) ors.push({ business_id: businessId, email_thread_id: { [Op.ne]: null } });
+    if (!ors.length) return successResponse(res, []);
+    const candWhere = { status: 'pending', [Op.or]: ors };
     // ★ 30일 지난 후보는 cron(services/candidateCleanup.js)이 hidden_at 을 찍는다 — 대화방 패널(projects.js)만
     //   그걸 보고 여기는 안 봐서, 숨긴 후보가 업무 인박스에 계속 떴다(2026-12-07 Irene «필요없는데 계속 나와»).
     if (req.query.include_hidden !== 'true') candWhere.hidden_at = null;
@@ -2542,14 +2559,18 @@ router.get('/extracted-candidates', authenticateToken, async (req, res, next) =>
       include: [
         { model: User, as: 'guessedAssignee', attributes: ['id', 'name', 'name_localized'], required: false },
         // 메일 후보의 맥락 — 어느 메일에서 나왔는지 보여주려면 제목이 필요하다.
-        { model: EmailThread, attributes: ['id', 'subject', 'status'], required: false },
+        { model: EmailThread, attributes: ['id', 'subject', 'status', 'account_id'], required: false },
       ],
       order: [['extracted_at', 'DESC']],
-      limit: 20,
+      limit: 60,   // 아래에서 접근 불가 메일 후보를 걸러낸 뒤 20개로 자른다
     });
+    const acctSet = new Set(acctIds);
     const candsJson = cands
+      // 메일 후보는 내가 볼 수 있는 계정의 스레드만 (스레드가 없어진 후보도 뺀다)
+      .filter(c => !c.email_thread_id || (c.EmailThread && acctSet.has(c.EmailThread.account_id)))
       // 보관·스팸 스레드의 후보는 올리지 않는다 (손 뗀 대화다)
       .filter(c => !c.EmailThread || !['archived', 'spam'].includes(String(c.EmailThread.status)))
+      .slice(0, 20)
       .map(c => ({
         ...c.toJSON(),
         project_name: projMap.get(c.project_id),
