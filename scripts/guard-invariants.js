@@ -797,13 +797,15 @@ function checkConvBroadcast() {
     ...walk(`${ROOT}/dev-backend/services`, ['.js']),
   ];
   const bad = [];
-  const re = /\.to\(\s*`business:[^`]*`\s*\)\.emit\(\s*'(message:new|message:reaction|candidates:created)'/;
+  // 업무 후보 사건(2-C R7)도 같은 문 — 후보는 대화·메일·노트 발췌라 워크스페이스 방 전원에게 보내지 않는다(services/candidateSignal).
+  const re = /\.to\(\s*`business:[^`]*`\s*\)\.emit\(\s*'(message:new|message:reaction|candidates:created|candidate:new|candidate:updated|email_candidate:created)'/;
+  const reHelper = /\b(broadcast|broadcastMail)\(\s*req\s*,[^,]+,\s*'(candidate:new|candidate:updated|candidates:created|email_candidate:created)'/;
   for (const f of files) {
     if (rel(f).endsWith('services/convBroadcast.js')) continue;
     read(f).split('\n').forEach((l, i) => {
       const t = l.trim();
       if (t.startsWith('//') || t.startsWith('*')) return;
-      if (re.test(l)) bad.push(`${rel(f)}:${i + 1}: ${t.slice(0, 100)}`);
+      if (re.test(l) || (!rel(f).endsWith('services/candidateSignal.js') && reHelper.test(l))) bad.push(`${rel(f)}:${i + 1}: ${t.slice(0, 100)}`);
     });
   }
   report('broadcast', `대화방 사건 워크스페이스 방 직접 송신 0 — emitConvWide 한 문 (${bad.length}건)`, bad.length === 0, bad);
@@ -3132,6 +3134,33 @@ function checkWorkEvents() {
 }
 
 // ═══════════════════════════════════════════════
+// candidatelist — **업무 후보 목록은 services/candidateAccess 한 곳에서 고른다** (2026-12-07 · 2-C R14) [래칫]
+//
+//   라우트가 TaskCandidate.findAll 로 후보를 직접 고르면 보기 술어가 갈라진다 — 프로젝트 후보 목록이 프로젝트 문만 보고
+//   대화방 참여를 안 봐서 그 방에 없는 멤버에게 방 후보가 보였다(Fable 설계 실측: member1 × 대화 3676 16건).
+//   routes/* 의 TaskCandidate.findAll 은 candidateAccess(filterVisible·listFor)를 거치는 줄만 허용, 나머지는 개수 동결.
+// ═══════════════════════════════════════════════
+function checkCandidateList() {
+  const current = {};
+  const samples = [];
+  for (const f of walk(`${ROOT}/dev-backend/routes`, ['.js'])) {
+    const lines = read(f).split('\n');
+    let n = 0;
+    lines.forEach((l, i) => {
+      if (!/TaskCandidate\.findAll\(/.test(l)) return;
+      const ctx = lines.slice(Math.max(0, i - 1), i + 1).join(' ');
+      if (/candidateAccess/.test(ctx)) return;   // filterVisible(…, await TaskCandidate.findAll(…)) 꼴
+      n += 1;
+      if (samples.length < 8) samples.push(`${rel(f)}:${i + 1}: ${l.trim().slice(0, 90)}`);
+    });
+    if (n) current[rel(f)] = n;
+  }
+  const rt = ratchet('candidatelist', current, samples);
+  report('candidatelist', `업무 후보 목록은 candidateAccess 를 거친다 (현재 ${rt.curTotal} / 베이스 ${rt.baseTotal})`,
+    rt.fails.length === 0, rt.fails.length ? rt.fails : rt.sampleLines);
+}
+
+// ═══════════════════════════════════════════════
 // platformroom — **PlanQ 안내방(channel_type 'platform')은 워크스페이스 대화가 아니다** (2026-11-04 · docs/PLANQ_GUIDE_ROOM_DESIGN.md §1) [래칫]
 //
 //   안내방을 conversations 에 넣었기 때문에, channel_type 을 안 보고 business_id 로만 세는 곳은 조용히 오염된다
@@ -4337,6 +4366,7 @@ const CATEGORIES = {
   workevents: checkWorkEvents,
   cronalive: checkCronAlive,
   platformroom: checkPlatformRoom,
+  candidatelist: checkCandidateList,
   modulegate: checkModuleGate,
   convparticipants: checkConvParticipants,
   trialplan: checkTrialPlan,

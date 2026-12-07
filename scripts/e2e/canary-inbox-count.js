@@ -152,7 +152,8 @@ async function run() {
     const BILL_TYPES = ['invoice', 'invoice_draft', 'tax_invoice', 'payment_notify'];
     const cnt = (pred) => (base.items || []).filter(pred).length;
     const AXES = [
-      { key: 'task', badge: base.taskCount || 0, listed: cnt((it) => it.type === 'task') },
+      // 2-C — taskCount 에는 «내가 정리할 업무 후보» 가 더해진다(목록 items 에는 후보가 없다) → 업무 줄과 비교할 때는 뺀다
+      { key: 'task', badge: (base.taskCount || 0) - (base.candidateCount || 0), listed: cnt((it) => it.type === 'task') },
       { key: 'sale', badge: base.saleCount || 0, listed: cnt((it) => it.type === 'sale') },
       { key: 'mail', badge: base.mailReplyCount || 0, listed: cnt((it) => it.type === 'email') },
       // 채팅 — 배지도 목록도 **방 단위**다. 메시지 수를 세면 여기서 갈라진다.
@@ -176,9 +177,9 @@ async function run() {
 
     push('가려진 건수를 정확히 알려준다',
       typeof base.shown === 'number' && typeof base.hidden === 'number'
-        && base.shown + base.hidden === base.total
+        && base.shown + base.hidden === (base.actionCount ?? base.total)
         && base.shown === (base.items || []).length,
-      `shown ${base.shown} + hidden ${base.hidden} = ${base.total} · items ${(base.items || []).length}`
+      `shown ${base.shown} + hidden ${base.hidden} = 당장 할 일 ${base.actionCount} · items ${(base.items || []).length}`
         + ' — 화면이 "외 N건" 을 말할 근거다');
     const baseTask = base.taskCount || 0;
     const baseTotal = base.total;
@@ -238,6 +239,52 @@ async function run() {
       // ★ 배지는 100 이상이면 «99+» 로 그린다 — Number('99+') 는 NaN 이라 늘 거짓이었다(2026-12-01 밤 dev 확인필요 101). parseInt 로 «99 이상» 으로 읽는다.
       !!(seen.task && seen.inbox && parseInt(seen.inbox.text, 10) >= parseInt(seen.task.text, 10)),
       `확인필요 ${seen.inbox && seen.inbox.text} ≥ Q Task ${seen.task && seen.task.text} — 확인필요는 메뉴 배지들의 합이다`);
+
+    // ── 2-C 업무 후보 축 (docs/ai-work-automation/PHASE2_2C_CANDIDATES_DESIGN.md R4·R14)
+    //   배지(candidateCount) = 업무 후보 갈래 목록(GET /api/task-candidates?scope=mine) — 같은 서버 함수.
+    //   total = 당장 할 일 + 후보 · 목록(items)에는 후보가 한 줄도 없다(N+30 섞임 재발 방지).
+    //   양성: 나에게 추정 배정된 후보 1 → +1 / 음성: 다른 멤버에게 추정 배정된 후보 → 내 숫자 그대로 / 버리면 돌아온다.
+    {
+      const CONV = 273;   // biz 5 · 프로젝트·고객 없는 일반 방 — health-check(대표)·ASSIGNEE 둘 다 참여
+      const candList = async () => {
+        const r = await fetch(`${API}/api/task-candidates?business_id=${BIZ}&scope=mine`, { headers: { Authorization: `Bearer ${token}` } });
+        return (await r.json()).data;
+      };
+      const seedCand = async (title, guessed) => {
+        const [id] = await sequelize.query(
+          `INSERT INTO task_candidates (conversation_id, title, guessed_assignee_user_id, status, extracted_at) VALUES (?, ?, ?, 'pending', NOW())`,
+          { replacements: [CONV, title, guessed] });
+        return id;
+      };
+      const t0 = await todo(token);
+      const l0 = await candList();
+      push('후보 배지 = 업무 후보 목록 (한 함수)',
+        typeof t0.candidateCount === 'number' && t0.candidateCount === l0.mine_count && l0.items.length === l0.mine_count,
+        `todo.candidateCount ${t0.candidateCount} · 목록 mine_count ${l0.mine_count} · 줄 ${l0.items.length}`);
+      push('total = 당장 할 일 + 후보 · 목록엔 후보 없음',
+        t0.total === (t0.actionCount || 0) + (t0.candidateCount || 0) && !(t0.items || []).some((it) => it.type === 'task_candidate'),
+        `total ${t0.total} = action ${t0.actionCount} + cand ${t0.candidateCount} · items 후보 ${(t0.items || []).filter((it) => it.type === 'task_candidate').length}`);
+      let mineId = null, otherId = null;
+      try {
+        mineId = await seedCand('[canary] 내 후보', ME);
+        otherId = await seedCand('[canary] 남 후보', ASSIGNEE);
+        const t1 = await todo(token);
+        const l1 = await candList();
+        push('나에게 추정 배정된 후보만 내 숫자에 +1 (남 후보는 그대로)',
+          t1.candidateCount === t0.candidateCount + 1 && t1.total === t0.total + 1 && t1.taskCount === t0.taskCount + 1
+            && l1.items.some((c) => c.id === mineId) && !l1.items.some((c) => c.id === otherId),
+          `cand ${t0.candidateCount}→${t1.candidateCount} · total ${t0.total}→${t1.total} · task ${t0.taskCount}→${t1.taskCount} (기대 각 +1)`);
+        const bad = await fetch(`${API}/api/task-candidates/${mineId}/reject`, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ reason: 'nope' }) });
+        const ok = await fetch(`${API}/api/task-candidates/${mineId}/reject`, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ reason: 'other' }) });
+        const again = await fetch(`${API}/api/task-candidates/${mineId}/reject`, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ reason: 'other' }) });
+        const t2 = await todo(token);
+        push('버리면 숫자가 돌아온다 · 틀린 사유 400 · 두 번째 409',
+          bad.status === 400 && ok.status === 200 && again.status === 409 && t2.candidateCount === t0.candidateCount && t2.total === t0.total,
+          `사유 틀림 ${bad.status} · 버림 ${ok.status} · 다시 ${again.status} · cand ${t2.candidateCount} (기준 ${t0.candidateCount}) · total ${t2.total} (기준 ${t0.total})`);
+      } finally {
+        for (const id of [mineId, otherId]) if (id) await sequelize.query('DELETE FROM task_candidates WHERE id = ?', { replacements: [id] }).catch(() => {});
+      }
+    }
 
     // ── 음성 대조군: 지우면 기준선으로 돌아온다
     await dropTask(sentId); sentId = null;

@@ -487,5 +487,9 @@
     "dev-frontend/src/components/QTask/TagQuickMenu.tsx": 1,
     "dev-frontend/src/pages/QMail/RecipientInput.tsx": 1,
     "dev-frontend/src/pages/QTalk/ReactionPickerPopover.tsx": 1
+  },
+  "candidatelist": {
+    "dev-backend/routes/email_threads.js": 1,
+    "dev-backend/routes/qnote_bridge.js": 1
   }
 }
