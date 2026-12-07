@@ -283,7 +283,9 @@ export default function NotificationToaster() {
       // ★ 다른 워크스페이스 알림도 띄운다(이름 줄 + 누르면 전환) — 2026-10-23 Irene «데스크탑앱에는 안 왔어». 옛 Q7 은 여기서 버렸다.
       //   종 목록·숫자는 그대로 지금 워크스페이스 범위(CLAUDE.md 워크스페이스 계약 7). 플랫폼 공지(null)는 종전대로.
       const foreign = isForeign(row.business_id) ? Number(row.business_id) : undefined;
-      // 배너 2번 방지: 채팅류는 message:new 가 토스트 담당 → 여기선 skip. 단 다른 워크스페이스 채팅은 그 방에 join 안 해 여기서만 뜬다.
+      // 배너 2번 방지: 같은 워크스페이스 채팅은 message:new 가 토스트 담당 → 여기선 skip.
+      //   다른 워크스페이스 채팅은 여기(이름 줄 + 전환 링크)가 맡는다 — message:new 도 user: 방으로 오지만(convBroadcast 가
+      //   business_id 를 실음) 그쪽 핸들러가 버린다(2026-12-07 «같은 알림인데 왜 두 번»).
       const chatKind = row.event_kind === 'message' || row.event_kind === 'mention' || row.event_kind === 'comment_mention';
       if (chatKind && !foreign) return;
       const link = notificationRowToToastLink(row);
@@ -342,6 +344,8 @@ export default function NotificationToaster() {
     // 채팅 메시지 — 본인이 보낸 건 제외 (sender_id !== userId)
     const offMsg = onSocket('message:new', (msg: { id: number; conversation_id: number; sender_id: number; content?: string; attachment_hint?: { kind: 'image' | 'file'; count: number }; sender?: { name?: string; display_name?: string | null } }) => {
       if (msg.sender_id === Number(user.id)) return;
+      // 다른 워크스페이스 채팅은 notification:new 카드(워크스페이스 이름 줄·전환 링크)가 맡는다 — 여기서도 띄우면 두 장이 된다
+      if (isForeign((msg as { business_id?: number | null }).business_id)) return;
       // 알림 끈 방 — 토스트·소리 없음. @멘션은 notification:new(mention)로 따로 와서 그대로 뜬다(docs/QTALK_MUTE_DESIGN.md §4).
       if (isConversationMuted(msg.conversation_id)) return;
       // 중복 차단 — 같은 메시지가 conv room + business room 양쪽으로 도착 (백엔드 2회 emit). msg.id 로 1회만 처리.

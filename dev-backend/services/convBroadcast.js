@@ -9,6 +9,11 @@
 
 async function emitConvWide(io, conv, event, payload) {
   if (!io || !conv) return;
+  // `user:` 방은 워크스페이스와 무관하게 모든 소켓이 든다 → 받는 창이 «다른 워크스페이스 사건» 인지 알 수 있게
+  //   워크스페이스 id 를 싣는다(2026-12-07 — 다른 워크스페이스 채팅 알림이 두 장 뜨던 것). 받는 사람 목록은 그대로.
+  if (conv.business_id && payload && typeof payload === 'object' && !Array.isArray(payload) && payload.business_id == null) {
+    payload = { ...payload, business_id: conv.business_id };
+  }
   const { isPrivateConversation } = require('../middleware/access_scope');
   if (await isPrivateConversation(conv)) {
     const { ConversationParticipant } = require('../models');
