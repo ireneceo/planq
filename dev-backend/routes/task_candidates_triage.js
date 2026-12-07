@@ -38,7 +38,13 @@ router.get('/', authenticateToken, async (req, res, next) => {
     const scope = await getUserScope(req.user.id, businessId, req.user.platform_role);
     if (!isMemberOrAbove(scope)) return errorResponse(res, 'forbidden', 403);   // 고객·비소속 — 후보는 내부 자산
     const filter = {};
-    for (const k of FILTERS) if (req.query[k]) filter[k] = Number(req.query[k]);
+    for (const k of FILTERS) {
+      if (req.query[k] === undefined || req.query[k] === '') continue;
+      const v = Number(req.query[k]);
+      // 출처 id 는 양의 정수만 — `=0`·`=abc` 로 «출처 없이 전체» 403 을 비껴가던 것(Fable 비차단 2)
+      if (!Number.isInteger(v) || v <= 0) return errorResponse(res, `invalid_${k}`, 400);
+      filter[k] = v;
+    }
     const want = req.query.scope === 'all' ? 'all' : 'mine';
     // 출처 없이 «전체» 는 대표·관리자만(R10 [전체 보기]). 출처 패널은 «그 출처에서 내가 볼 수 있는 전부».
     if (want === 'all' && !Object.keys(filter).length && !(scope.isOwner || scope.isAdmin || scope.isPlatformAdmin)) {

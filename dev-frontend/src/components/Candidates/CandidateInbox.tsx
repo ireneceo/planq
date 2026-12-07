@@ -121,6 +121,12 @@ const CandidateInbox: React.FC<Props> = ({ businessId, myUserId, canSeeAll, memb
     try {
       const r = await apiFetch(`/api/task-candidates/${id}/${path}`, { method: 'POST', body: JSON.stringify(body) });
       const j = await r.json().catch(() => ({}));
+      // 합칠 업무가 사라진 404 는 후보가 아직 남아 있다 — 카드를 빼지 않고 목록을 다시 읽어 «비슷한 업무» 줄만 걷는다(Fable 비차단 3)
+      if (r.status === 404 && j?.message === 'target_task_not_found') {
+        say('err', t('candidate.failSave', { defaultValue: '처리하지 못했어요. 잠시 뒤 다시 시도해 주세요.' }) as string);
+        load(true);
+        return;
+      }
       if (r.status === 409 || r.status === 404) {
         drop(id);
         say('ok', t('candidate.takenByOther', { defaultValue: '다른 사람이 먼저 처리했어요' }) as string);
