@@ -481,7 +481,9 @@
   },
   "candidate": {
     "missingTitle": "Couldn't find this task candidate in the current workspace",
-    "missingDesc": "It may belong to another workspace, or it may have already been registered or dismissed. Check the latest list in the \"Extracted tasks\" panel on the right."
+    "missingDesc": "It may belong to another workspace, or it may have already been registered or dismissed. Check the latest list in the \"Extracted tasks\" panel on the right.",
+    "registerWhat": "Task registration",
+    "rejectWhat": "Rejecting the candidate"
   },
   "common": {
     "total": "Total",

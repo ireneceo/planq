@@ -166,7 +166,7 @@ interface IssueRow { id: number; body: string; author?: { name: string }; projec
 interface NoteRow { id: number; body: string; author?: { name: string }; visibility?: string; projectName?: string; }
 interface CommentAttach { id: number; stored_name?: string; original_name: string; file_size: number; mime_type: string | null; }
 interface CommentRow { id: number; content: string; createdAt: string; author?: { id?: number; name: string }; Task?: { id: number; title: string }; attachments?: CommentAttach[]; context?: string | null; }
-interface CandidateRow { id: number; title: string; description: string | null; project_name?: string; guessedAssignee?: { id: number; name: string }; guessed_due_date: string | null; }
+interface CandidateRow { id: number; title: string; description: string | null; project_name?: string; email_thread_id?: number | null; guessedAssignee?: { id: number; name: string }; guessed_due_date: string | null; }
 
 // 라벨·displayStatus·STATUS_COLOR 는 utils 로 이동 — 관점별 라벨 반영
 // (utils/taskLabel.ts + utils/taskRoles.ts)
@@ -1129,28 +1129,38 @@ const QTaskPage:React.FC=()=>{
   };
   const saveTaskField=async(taskId:number,field:string,value:unknown)=>saveTaskFields(taskId,{[field]:value});
 
+  // 후보의 주인 문 — 메일에서 뽑은 후보(프로젝트·대화 없음)는 메일 스레드 문으로 간다.
+  //   프로젝트 문은 그 후보를 candidate_unowned 400 으로 거절한다(2026-12-07 감사 E4).
+  const candidateBase=(candId:number)=>{
+    const c=candidates.find(x=>x.id===candId);
+    return c?.email_thread_id
+      ?`/api/businesses/${bizId}/email-threads/${c.email_thread_id}/task-candidates/${candId}`
+      :`/api/projects/task-candidates/${candId}`;
+  };
   const registerCandidate=async(candId:number,overrides?:{title?:string;assignee_id?:number|null;start_date?:string|null;due_date?:string|null})=>{
     try{
-      const r=await apiFetch(`/api/projects/task-candidates/${candId}/register`,{
+      const r=await apiFetch(`${candidateBase(candId)}/register`,{
         method:'POST',
         headers:overrides?{'Content-Type':'application/json'}:undefined,
         body:overrides?JSON.stringify(overrides):undefined,
       });
-      const j=await r.json();
-      if(!r.ok||!j?.success)return;  // 실패 시 candidate 유지(성공 전 제거 금지 — 거짓 등록 방지)
+      const j=await r.json().catch(()=>null);
+      // 실패 시 candidate 유지(성공 전 제거 금지 — 거짓 등록 방지) + 말한다(2026-12-07 감사 E4: 메일 후보가 400 으로 조용히 멈췄다)
+      if(!r.ok||!j?.success){reportSaveFail(t('candidate.registerWhat','업무 등록') as string,r.status);return;}
       setCandidates(prev=>prev.filter(c=>c.id!==candId));
       await load();
       if(j?.data?.task?.id){
         openDetail(j.data.task.id);
       }
-    }catch{}
+    }catch{reportSaveFail(t('candidate.registerWhat','업무 등록') as string);}
   };
   // 운영 #46 — 채팅 후보 카드와 동일하게 거절도 지원 (공유 TaskCandidateCard 사용).
   const rejectCandidate=async(candId:number)=>{
     try{
-      const r=await apiFetch(`/api/projects/task-candidates/${candId}/reject`,{method:'POST'});
+      const r=await apiFetch(`${candidateBase(candId)}/reject`,{method:'POST'});
       if(r.ok)setCandidates(prev=>prev.filter(c=>c.id!==candId));
-    }catch{}
+      else reportSaveFail(t('candidate.rejectWhat','후보 거절') as string,r.status);
+    }catch{reportSaveFail(t('candidate.rejectWhat','후보 거절') as string);}
   };
 
   // 업무 종류별 선택 가능한 단계 목록
