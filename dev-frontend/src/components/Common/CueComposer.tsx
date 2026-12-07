@@ -22,7 +22,7 @@ export default function CueComposer({ input, setInput, submit, submitting, input
   const attach = useCueAttachments(attachBusinessId);
   const attachOn = !!attachBusinessId;
   const sendCue = () => {
-    if (attach.uploading || !input.trim()) return;
+    if (submitting || attach.uploading || !input.trim()) return;   // 답 기다리는 중 Enter·붙여넣기로 칩만 사라지던 것(Fable N-a)
     const files = attachOn ? attach.ready : [];
     void submit(undefined, files.length ? { files } : undefined);
     if (attach.items.length) attach.clear();
@@ -34,6 +34,7 @@ export default function CueComposer({ input, setInput, submit, submitting, input
     {attachOn && <CueAttachChips items={attach.items} notice={attach.notice} onRemove={attach.remove} />}
     <InputWrap>
       {attachOn && <CueAttachButton onPick={attach.add} disabled={submitting} />}
+      {/* draft-exempt: Cue 질문 칸 — 입력은 useCueChat 상태(App 루트 드로어)에 남아 닫았다 열어도 그대로, 보내면 끝나는 대화 입력(옛 CueHelpDrawer 에서 옮김) */}
       <InputTextarea
         ref={inputRef}
         value={input}
