@@ -68,6 +68,8 @@ for (const f of fs.readdirSync(path.join(ROOT, 'src'))) {
   fs.writeFileSync(path.join(STAGE, 'src', f), code);
 }
 fs.copyFileSync(path.join(ROOT, 'build', 'icon.png'), path.join(STAGE, 'build', 'icon.png'));
+// 맥 독·런치패드 아이콘 — 애플 격자(824 둥근 사각형 꽉 채움) 그림. 투명 Q 만 넣으면 macOS 26 이 회색 상자 안에 작게 넣는다(scripts/make-mac-icon.js)
+fs.copyFileSync(path.join(ROOT, 'build', 'icon-mac.png'), path.join(STAGE, 'build', 'icon-mac.png'));
 fs.copyFileSync(path.join(ROOT, 'build', 'entitlements.mac.plist'), path.join(STAGE, 'build', 'entitlements.mac.plist'));   // 맥 서명 권한(마이크)
 if (STORE) {
   // Store 타일 그림(build/appx — scripts/make-appx-assets.js) · 자동 실행 StartupTask
@@ -99,6 +101,7 @@ const config = {
   mac: {
     target: [{ target: 'dmg', arch: ['universal'] }, { target: 'zip', arch: ['universal'] }],   // zip 은 자동 업데이트용
     category: 'public.app-category.productivity',
+    icon: 'build/icon-mac.png',   // 1024 — electron-builder 가 .icns 로 바꾼다(윈도우·트레이는 build/icon.png 그대로)
     hardenedRuntime: true,
     // 서명·공증 때만 의미가 있다 — 마이크 권한(audio-input)이 없으면 서명한 앱에서 Q note 녹음이 막힌다.
     entitlements: 'build/entitlements.mac.plist',
