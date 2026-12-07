@@ -37,7 +37,8 @@ async function run() {
         ORDER BY sp.id LIMIT 1`);
     const [[{ n: expectRows }]] = await sequelize.query(
       `SELECT COUNT(*) n FROM help_articles WHERE blog_published_at IS NOT NULL AND is_published = 1 AND visibility = 'public'
-          AND (blog_category IS NULL OR blog_category <> 'how-to')`);
+          AND (blog_category IS NULL OR blog_category <> 'how-to')
+          AND marketing_video_id IS NULL`);   // 영상 자동 글은 목록에서 뺀다(3ea0cc91c · routes/admin_social /articles 와 같은 술어)
 
     const [[ps]] = await sequelize.query('SELECT terms_version, privacy_version FROM platform_settings LIMIT 1');
     const [id] = await sequelize.query(
@@ -106,7 +107,7 @@ async function run() {
         await b.goto(page, '/admin/social?tab=channels');
         await page.waitForSelector('[data-testid="social-channel-threads"]', { timeout: 10000 }).catch(() => null);
         const chBefore = await page.evaluate(() => [...document.querySelectorAll('[data-testid^="social-channel-"]')].map((e) => e.getAttribute('data-testid').slice(15)));
-        await page.evaluate(() => { const btn = document.querySelector('[data-testid="social-channel-threads"] button'); if (btn) btn.click(); });
+        await page.evaluate(() => { const btn = document.querySelector('[data-testid="social-channel-threads"] button[aria-expanded]'); if (btn) btn.click(); });   // 안내 열기 = aria-expanded 버튼(3ea0cc91c 뒤 첫 버튼은 [연결])
         await sleep(300);
         const guide = await page.evaluate(() => {
           const card = document.querySelector('[data-testid="social-channel-threads"]');

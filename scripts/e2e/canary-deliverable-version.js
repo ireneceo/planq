@@ -201,7 +201,9 @@ async function run() {
       seq.push(await page.evaluate(() => Array.from(
         document.querySelectorAll('[data-testid^="task-comment-"]'),
       ).filter((el) => /^task-comment-\d+$/.test(el.dataset.testid)).map((el) => {
-        const head = el.querySelector('span');
+        // 시각 = 머리줄의 **직계** span. 2026-12-06 사람 카드(PersonName) 뒤로 첫 span 은 이름이다 — 첫 span 을 잡으면 이름을 시각으로 읽는다
+        const headRow = el.firstElementChild;
+        const head = headRow ? Array.from(headRow.children).find((c) => c.tagName === 'SPAN') : null;
         return {
           id: Number(el.dataset.testid.replace('task-comment-', '')),
           body: (el.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 40),
