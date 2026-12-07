@@ -163,7 +163,7 @@ async function createDocument(actor, params = {}) {
     targetType: 'document',
     targetId: doc.id,
     businessId: doc.business_id,
-    newValue: { title: doc.title, kind: doc.kind, status: doc.status, template_id: templateId, via: actor.kind === 'cue' ? 'cue' : 'user' },
+    newValue: { title: doc.title, kind: doc.kind, status: doc.status, template_id: templateId, ...require('./_subject').auditVia(actor) },
   });
 
   return done({ document: doc });

@@ -275,7 +275,7 @@ async function createEvent(actor, params = {}) {
     action: 'event.created',
     target_type: 'calendar_event',
     target_id: event.id,
-    new_value: { title: event.title, start_at: event.start_at, end_at: event.end_at, via: actor.kind === 'cue' ? 'cue' : 'user' },
+    new_value: { title: event.title, start_at: event.start_at, end_at: event.end_at, ...require('./_subject').auditVia(actor) },
     ip_address: actor.req?.ip || null,
   });
 

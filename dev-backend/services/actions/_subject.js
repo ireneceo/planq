@@ -45,4 +45,14 @@ async function assertMenuWrite(subjectId, businessId, menuKey, platformRole = nu
 const fail = (code, http = 400) => ({ ok: false, code, http });
 const done = (data) => ({ ok: true, data });
 
-module.exports = { resolveSubject, assertMenuWrite, fail, done };
+// 감사 행의 «경유» 칸 — 사람(user) / Cue(cue) / 외부 AI 에이전트(agent:<공급자> + 허가 id).
+//   2026-12-07 감사 E5 — 일정·문서 생성은 cue/user 둘만 갈라 외부 에이전트가 만든 것을 «사람» 으로 남겼다.
+//   업무(task_actions.audit)와 같은 표기 — channel 은 표시·감사 전용이고 권한 판단에 쓰지 않는다.
+function auditVia(actor) {
+  if (actor?.channel?.kind === 'agent') {
+    return { via: `agent:${actor.channel.provider || 'unknown'}`, agent_grant_id: actor.channel.grant_id || null };
+  }
+  return { via: actor?.kind === 'cue' ? 'cue' : 'user' };
+}
+
+module.exports = { auditVia, resolveSubject, assertMenuWrite, fail, done };
