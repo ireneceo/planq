@@ -13,7 +13,7 @@ const { callLLM, isEnabled } = require('../services/llm');
 
 // #81 Cue 대화형 실행 — 툴 카탈로그·검증·dispatch (services/cue_tools.js).
 //   /help 는 스키마·컨텍스트만 가져가 LLM 에 제안시키고, 실행은 execute-action 에서만.
-const cueTools = require('../services/cue_tools');
+const cueTools = require('../services/cue_tools'); const cueFiles = require('../services/cueFiles');
 // 킬스위치 — 운영 중 오작동 시 CUE_TOOLS_ENABLED=0 + 재시작으로 즉시 옛 동작(답변만)으로 롤백.
 const CUE_TOOLS_ENABLED = process.env.CUE_TOOLS_ENABLED !== '0';
 
@@ -197,7 +197,7 @@ router.post('/help', authenticateToken, ...helpLimiter, async (req, res, next) =
     const q = question.trim().slice(0, 1000);
     const reqStarted = Date.now();
     // 앞선 대화(본인이 본 것, 크기만 묶음) — 없으면 자기가 단 "2번" 도 못 알아듣는다(2026-10-06). 짧은 후속은 직전 질문을 붙여 찾는다.
-    const history = normalizeHistory(req.body?.history);
+    const history = normalizeHistory(req.body?.history); const fileIds = cueFiles.parseTurnFileIds(req.body, history); let fileCtx = null;   // 2026-12-07 붙인 파일 — 숫자만, 판정·본문은 cueFiles 가 매 턴(docs/CUE_FILE_ATTACH_DESIGN.md)
     const retrievalQuery = history.length ? `${history[history.length - 1].q}\n${q}` : q;
     let workspaceBizId = null;   // #81 — 툴 제안(로스터 주입·proposed_action)에 재사용
 
@@ -328,8 +328,9 @@ router.post('/help', authenticateToken, ...helpLimiter, async (req, res, next) =
             personalScope: 'self',
             scope,
             // 이 턴은 읽기 도구 루프가 돈다(아래 useTools 와 같은 조건) — 커버리지 선언이 «못 본다» 대신 «찾아본다» 로 말한다
-            readTools: CUE_TOOLS_ENABLED,
+            readTools: CUE_TOOLS_ENABLED, skipFileTextIds: fileIds.all,   // 붙인 파일은 이름 매칭 발췌에서 뺀다(아래 파일 블록과 중복 방지)
           });
+          fileCtx = await cueFiles.loadTurnFiles(req, { businessId, scope, ids: fileIds });   // 질문자 scope · 고객이면 0(Fable B2)
           if (ctx.markdown) ctxBlock += `\n\n# 워크스페이스 현황\n${ctx.markdown}`;
           workspaceBizId = businessId;
           // #81 — 툴 활성 시 오늘/시간대/멤버 로스터 주입 (담당자 이름 정확 해석의 핵심)
@@ -369,24 +370,24 @@ router.post('/help', authenticateToken, ...helpLimiter, async (req, res, next) =
     const sse = cueStream.wantsStream(req) ? cueStream.openCueStream(res) : null;
 
     // ★ 고정 지시문 / 매번 바뀌는 컨텍스트를 두 메시지로 — 캐시는 같은 앞부분만 적중하고 도구 목록(≈8.2천 토큰)은 첫 system 뒤에 붙는다(실측 1,408 → 9,728 적중).
-    const messages = [
+    const messages = cueFiles.withFileMessages([
       { role: 'system', content: systemPrompt + cueQA.CLASSIFY_INSTRUCTION + (toolRulesInPrefix ? `\n\n${cueTools.toolRulesText()}` : '') },
       ...(ctxBlock ? [{ role: 'system', content: `[컨텍스트]\n${ctxBlock}` }] : []),
       ...history.flatMap((h) => [{ role: 'user', content: h.q }, { role: 'assistant', content: historyAnswer(h) }]),
       { role: 'user', content: q },
-    ];
+    ], fileCtx);   // 붙인 파일: 블록은 [컨텍스트] 뒤 별도 몫(Fable B3) · 이미지는 질문 바로 앞 · 질문은 문자열 그대로
 
     // #81 — workspace 모드 + 킬스위치 on 이면 도구를 쓴다. 2026-10-12: 에이전트 카탈로그 위로 접었다(docs/CUE_REGISTRY_FOLD_DESIGN.md) —
     //   읽기는 루프가 실행(상한 라운드 4·읽기 6·12초), 쓰기는 **제안만**(카드). 실행은 execute-action 하나.
     const useTools = CUE_TOOLS_ENABLED && finalMode === 'workspace' && !!workspaceBizId;
-    const llmOpts = { purpose: finalMode === 'qhelper' ? 'kb_help' : 'kb_answer', temperature: 0.3, fallback: '', cacheKey: `planq-cue-${finalMode}${inApp ? '-app' : ''}` };   // maxTokens 는 덮지 않는다(services/llm.js kb_answer 단일 원천)
+    const purpose = finalMode === 'qhelper' ? 'kb_help' : 'kb_answer'; const llmOpts = { purpose, temperature: 0.3, fallback: '', cacheKey: `planq-cue-${finalMode}${inApp ? '-app' : ''}`, ...cueFiles.llmOptsFor(fileCtx, purpose) };   // maxTokens 는 덮지 않는다(services/llm.js kb_answer 단일 원천)
     let content; let fallback; let usedModel; let input_tokens; let output_tokens; let cached_tokens = 0; let proposedAction = null; let proposedActions = [];
     if (useTools) {
       const conv = await cueTools.converse({ p: await cueTools.principalOf(req.user.id, workspaceBizId, req.user.platform_role), messages, callLLM, llmOpts,
         ...(sse ? { onEvent: sse.onEvent, isCanceled: sse.gone } : {}) });
       ({ content = '', fallback = false } = conv); proposedAction = conv.proposal || null; proposedActions = conv.proposals || (proposedAction ? [proposedAction] : []);
       ({ model: usedModel, input_tokens, output_tokens, cached_tokens = 0 } = conv.usage || {});
-      console.info(`[cue/help usage] rounds=${conv.usage?.rounds || 0} in=${input_tokens || 0} cached=${conv.usage?.cached_tokens || 0} out=${output_tokens || 0} reads=${conv.reads?.length || 0} cards=${proposedActions.length} ctx_ms=${ctxMs} round_ms=${(conv.usage?.round_ms || []).join('/')} total_ms=${Date.now() - reqStarted}`);
+      console.info(`[cue/help usage] rounds=${conv.usage?.rounds || 0} in=${input_tokens || 0} cached=${conv.usage?.cached_tokens || 0} out=${output_tokens || 0} reads=${conv.reads?.length || 0} cards=${proposedActions.length} ${cueFiles.usageLog(fileCtx)} ctx_ms=${ctxMs} round_ms=${(conv.usage?.round_ms || []).join('/')} total_ms=${Date.now() - reqStarted}`);
       if (conv.reads?.length) require('../services/auditService').logAudit(req, { action: 'cue.help_reads', targetType: 'business', targetId: workspaceBizId, businessId: workspaceBizId, newValue: { reads: conv.reads } });
     } else {
       ({ content, fallback, model: usedModel, input_tokens, output_tokens, cached_tokens = 0 } = await callLLM({ ...llmOpts, messages,

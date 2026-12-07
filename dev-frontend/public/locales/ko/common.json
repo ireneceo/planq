@@ -460,7 +460,18 @@
       "add_client_interaction": "상담 기록",
       "create_knowledge_item": "Q info 항목 만들기",
       "create_mail_reply_draft": "메일 답장 초안",
-      "remember_for_cue": "Cue 에게 기억시키기"
+      "remember_for_cue": "Cue 에게 기억시키기",
+      "attach_files_to_task": "업무에 파일 첨부",
+      "attach_files_to_document": "문서에 파일 첨부",
+      "create_folder": "폴더 만들기",
+      "move_files_to_folder": "파일을 폴더로 옮기기",
+      "move_my_files_to_project_folder": "내 파일을 프로젝트 폴더에 넣기",
+      "create_text_file": "텍스트 파일 만들기",
+      "create_workstream": "업무 그룹 만들기",
+      "set_task_workstream": "업무 그룹 정하기",
+      "append_to_task": "업무에 내용 덧붙이기",
+      "cancel_task": "업무 취소",
+      "create_mail_draft": "새 메일 초안 만들기"
     },
     "toolDo": {
       "create_task": "업무 추가",
@@ -573,7 +584,16 @@
       "assignee": "담당자",
       "priority_level": "중요도",
       "project": "프로젝트",
-      "as_request": "요청으로 보내기 — 끝낼 때 내 컨펌을 받아요"
+      "as_request": "요청으로 보내기 — 끝낼 때 내 컨펌을 받아요",
+      "folder_id": "폴더",
+      "parent_folder_id": "상위 폴더",
+      "file_name": "파일 이름",
+      "attach_to": "붙일 곳",
+      "reason": "까닭",
+      "workstream_id": "업무 그룹",
+      "to": "받는 사람",
+      "subject": "제목",
+      "account_id": "보낼 메일 계정"
     },
     "opt": {
       "low": "낮음",
@@ -617,7 +637,8 @@
       "project": "프로젝트",
       "client": "고객",
       "document": "문서",
-      "mail": "메일"
+      "mail": "메일",
+      "folder": "폴더"
     },
     "note": {
       "notify": "알림을 받는 사람: {{count}}명",
@@ -634,7 +655,13 @@
       "assignee_ambiguous": "누구인지 하나로 정하지 못했어요({{names}}) — 담당자를 골라 주세요.",
       "reviewer_requester_auto": "요청한 분(나)은 자동으로 컨펌자가 돼요",
       "reviewers_notified": "컨펌자 {{count}}명에게 알림이 가요",
-      "watchers_notified": "참조 알림이 가고 이 업무를 볼 수 있게 돼요: {{names}}"
+      "watchers_notified": "참조 알림이 가고 이 업무를 볼 수 있게 돼요: {{names}}",
+      "clients_see_files": "이 고객도 파일을 보게 돼요: {{names}}",
+      "project_members_see": "«{{names}}» 프로젝트 멤버 {{count}}명이 파일을 보게 돼요",
+      "file_audience_workspace": "워크스페이스 전체가 볼 수 있는 파일로 만들어요",
+      "file_audience_project": "«{{names}}» 프로젝트 사람들이 볼 수 있는 파일로 만들어요",
+      "file_audience_task": "그 업무를 볼 수 있는 사람이 이 파일을 봐요",
+      "file_audience_document": "그 문서를 볼 수 있는 사람이 이 파일을 봐요"
     },
     "correction": {
       "open": "틀렸어요",
@@ -646,6 +673,15 @@
       "errSecret": "비밀번호·토큰·키처럼 보이는 값은 저장할 수 없어요.",
       "errStaff": "팀 멤버만 고칠 수 있어요.",
       "errGeneric": "보내지 못했어요. 잠시 후 다시 시도해 주세요."
+    },
+    "attach": "파일 붙이기",
+    "attachMax": "파일은 한 번에 {{n}}개까지 붙일 수 있어요",
+    "attachSaved": "내 파일(나만 보기)에 저장돼요",
+    "attachRemove": "이번 질문에서 빼기",
+    "attachErr": {
+      "failed": "올리지 못했어요",
+      "file_size_exceeded": "파일이 너무 커서 올리지 못했어요",
+      "storage_quota_exceeded": "저장 공간이 모자라 올리지 못했어요"
     }
   },
   "cue": {

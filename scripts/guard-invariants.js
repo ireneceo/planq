@@ -1266,6 +1266,10 @@ function checkAgentSurface() {
     if ((exsSrc.match(/tool\.appOnly && !\(p && p\.provider === 'cue'\)/g) || []).length < 2) bad.push('services/agent/execute.js: runTool·proposeTool 둘 다 appOnly 를 Cue 밖에서 막아야 한다');
     const regSrc = fs.existsSync(reg) ? read(reg) : '';
     if (/name: 'remember_for_cue'/.test(regSrc) && !/name: 'remember_for_cue'[^\n]*\n\s*appOnly: true/.test(regSrc)) bad.push('registry.js: remember_for_cue 에 appOnly: true 가 없음 — 외부 앱에 열린다');
+    // 2026-12-07 (Fable D1 b′) — 내 개인 파일 → 프로젝트 폴더(가시성 L1→L2)는 앱 안 Cue 카드 전용. 외부 AI 앱에 열리면 안 된다.
+    for (const n of ['move_my_files_to_project_folder']) {
+      if (new RegExp(`name: '${n}'`).test(regSrc) && !new RegExp(`name: '${n}'[^\\n]*\\n\\s*appOnly: true`).test(regSrc)) bad.push(`registry.js: ${n} 에 appOnly: true 가 없음 — 외부 앱에 열린다`);
+    }
   }
   const tasksTool = path.join(dir, 'tools/tasks.js');
   if (fs.existsSync(tasksTool) && !/Task\.findOne\(\{\s*where:\s*\{\s*id:\s*taskId,\s*business_id:\s*p\.businessId\s*\}/.test(read(tasksTool))) {

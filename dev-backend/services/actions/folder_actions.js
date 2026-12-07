@@ -215,4 +215,69 @@ function mirrorMove(file, folderId) {
   });
 }
 
-module.exports = { createFolder, moveFiles, isSharedPublicly, folderPath, ancestorChain, MAX_DEPTH, MAX_NAME };
+// ─────────────────────────────────────────────
+// 내 개인 파일을 프로젝트 폴더에 넣기 — 앱 안 Cue 전용(2026-12-07 · docs/CUE_FILE_ATTACH_DESIGN.md D1 b′ · Fable DESIGN-FIX)
+//   Irene «어디에 파일 넣어달라면 넣어도 주고». Cue 창에서 올린 파일은 «나만 보기(L1)·프로젝트 없음» 이라 moveFiles(strict)가 거절한다.
+//   결과는 «그 프로젝트 폴더에 화면에서 올린 것» 과 같다(routes/files.js 업로드 «폴더가 곧 소속»): folder_id + project_id + L2.
+//   ★ moveFiles 의 strict 를 느슨하게 만들지 않는다 — 외부 AI 의 «이동은 가시성을 안 바꾼다» 계약은 그대로.
+//   ★ 조건은 전부 DB 로(«이번 대화에서 올린» 은 서버가 증명 못 한다): 올린 사람 = 나 ∧ 프로젝트 없음 ∧ L1 ∧ 명단 없음 ∧ 메일 첨부 아님 ∧
+//     휴지통 아님 ∧ 폴더의 프로젝트가 보임 ∧ 폴더(조상 포함) 공개 링크 없음 ∧ 전부 또는 0건.
+//   preview:true 면 바꾸지 않고 «누가 보게 되나» 만 돌려준다(MEDIUM 확인 카드).
+// ─────────────────────────────────────────────
+async function placeOwnFilesInProjectFolder(actor, params = {}, { preview = false } = {}) {
+  const subj = await resolveSubject(actor);
+  if (!subj.ok) return subj;
+  const businessId = Number(params.businessId);
+  const AS = require('../../middleware/access_scope');
+  const scope = await AS.getUserScope(subj.subjectId, businessId, subj.platformRole);
+  if (!AS.isMemberOrAbove(scope)) return fail('forbidden', 403);
+  const ids = [...new Set((params.fileIds || []).map(Number).filter((n) => Number.isInteger(n) && n > 0))];
+  if (!ids.length) return fail('file_ids required', 400);
+  const folder = await FileFolder.findOne({ where: { id: Number(params.folderId), business_id: businessId } });
+  if (!folder || !folder.project_id || !AS.canSeeProject(scope, folder.project_id)) return fail('folder_not_found', 404);
+  if (await isSharedPublicly(folder)) return fail('folder_shared_publicly', 403, { folder_id: folder.id });
+  const project = await Project.findOne({ where: { id: folder.project_id, business_id: businessId }, attributes: ['id', 'name'] });
+  if (!project) return fail('folder_not_found', 404);
+
+  const files = await File.findAll({ where: { id: { [Op.in]: ids }, business_id: businessId, deleted_at: null } });
+  const byId = new Map(files.map((f) => [f.id, f]));
+  const mailIds = new Set(await require('../mailAttachmentFiles').mailAttachmentFileIds(businessId));
+  for (const id of ids) {
+    const f = byId.get(id);
+    if (!f || Number(f.uploader_id) !== Number(subj.subjectId)) return fail('file_not_found', 404, { file_id: id });   // 남이 올린 것 = 못 찾음과 같은 답
+    if (mailIds.has(f.id)) return fail('mail_attachment_not_movable', 400, { file_id: id });
+    const lvl = f.vlevel || f.visibility;
+    if (f.project_id || lvl !== 'L1' || AS.fileMemberList(f).length) return fail('file_not_private', 400, { file_id: id });
+  }
+
+  // 보게 될 사람 — 프로젝트 멤버 수 + 계정 있는 프로젝트 고객(보안등급 일반인 파일이 있을 때만 고객에게 열린다)
+  const memberCount = await ProjectMember.count({ where: { project_id: project.id } });
+  const anyClientOpen = files.some((f) => AS.clientLevelOpen(f));
+  let clients = [];
+  if (anyClientOpen) {
+    const { ProjectClient, Client } = require('../../models');
+    const pcs = await ProjectClient.findAll({ where: { project_id: project.id, contact_user_id: { [Op.ne]: null } }, attributes: ['contact_user_id'] });
+    for (const pc of pcs) {
+      const c = await Client.findOne({ where: { business_id: businessId, user_id: pc.contact_user_id }, attributes: ['display_name', 'company_name'] });
+      clients.push({ user_id: pc.contact_user_id, name: c ? (c.display_name || c.company_name || null) : null });
+    }
+  }
+  const path = await folderPath(folder);
+  const info = { folder, project, path, files, member_count: memberCount, clients };
+  if (preview) return done(info);
+
+  const sh = require('../share_helper');
+  for (const f of files) {
+    const prev = { folder_id: f.folder_id, project_id: f.project_id, vlevel: f.vlevel, visibility: f.visibility };
+    await f.update({ folder_id: folder.id, project_id: project.id, vlevel: 'L2', visibility: 'L2', ...sh.shareOffPatch(f) });
+    audit(actor, { action: 'file.move', targetType: 'file', targetId: f.id, businessId, oldValue: prev, newValue: { folder_id: folder.id, project_id: project.id, vlevel: 'L2', visibility: 'L2', via_cue_place: true } });
+    signalFile(f);
+    setImmediate(() => {
+      require('../fileIndex').indexFile(f.id).catch(() => {});
+      require('../gdriveMirror').mirrorOnUpload(f.id, businessId).catch(() => {});   // 자격(L2 프로젝트)이 생겼으면 Drive 사본 — 업로드와 같은 함수
+    });
+  }
+  return done(info);
+}
+
+module.exports = { createFolder, moveFiles, placeOwnFilesInProjectFolder, isSharedPublicly, folderPath, ancestorChain, MAX_DEPTH, MAX_NAME };

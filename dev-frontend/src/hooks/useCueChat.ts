@@ -27,7 +27,10 @@ export interface CueTurn {
   actions?: CueTurnAction[];
   /** 흘려 받는 중 서버가 «워크스페이스에서 찾는 중» 이라 알렸다(docs/CUE_STREAMING_DESIGN.md). 글이 흐르기 시작하면 글이 보인다. */
   phase?: 'searching';
+  /** 이 질문에 붙인 파일(2026-12-07, docs/CUE_FILE_ATTACH_DESIGN.md) — 내 말 아래 칩 · 다음 턴 history 에 번호로 실린다(«아까 그 파일»). */
+  files?: CueFileRef[];
 }
+export interface CueFileRef { id: number; name: string }
 export interface CueTurnAction {
   proposal: CueProposal;
   status: 'pending' | 'done' | 'dismissed';
@@ -48,6 +51,8 @@ export function cueActionDeepLink(r: CueActionResult): string {
     case 'memo': return `/notes`;
     case 'knowledge': return `/info?doc=${id}`;
     case 'mail_draft': return `/mail?thread=${id}&reply=1`;
+    case 'file': return `/files?file=${id}`;
+    case 'folder': return '/files';
     default: return '/dashboard';
   }
 }
@@ -149,9 +154,11 @@ export function useCueChat(opts: Options) {
    * ★ 함정: `onClick={submit}` 처럼 **직접 넘기지 말 것** — 클릭 이벤트 객체가 qOverride 자리에
    *   들어간다. `onClick={() => submit()}` 로 감싼다. (타입이 잡아주지만 any 경유면 샌다.)
    */
-  const submit = useCallback(async (qOverride?: string) => {
+  const submit = useCallback(async (qOverride?: string, extra?: { files?: CueFileRef[] }) => {
     const q = (qOverride ?? input).trim();
     if (!q || submitting) return;
+    // 붙인 파일 — 번호만 보낸다. 읽기 권한·본문은 서버가 매 턴 다시 본다(services/cueFiles).
+    const files = (extra?.files || []).filter((f) => Number.isInteger(f.id) && f.id > 0).slice(0, 5);
     setSubmitting(true);
     // ★ 앞선 대화(답이 온 턴만)를 같이 보낸다. 여태 질문 한 줄만 보내 Cue 가 매번 처음 듣는 사람처럼
     //   굴었다 — 자기가 단 "2) …" 를 사용자가 "2번" 이라 해도 못 알아들었다(2026-10-06 신고).
@@ -164,10 +171,11 @@ export function useCueChat(opts: Options) {
           tool: x.result!.tool, entity_type: x.result!.entity_type, entity_id: x.result!.entity_id,
           title: String(x.proposal.params?.title ?? x.proposal.params?.name ?? ''),
         })),
+        ...(tn.files?.length ? { file_ids: tn.files.map((f) => f.id) } : {}),
       }))
       .filter((h) => h.a || h.actions.length)
       .slice(-4);
-    setTurns((prev) => [...prev.slice(-4), { q, a: '', loading: true }]);   // 최근 5턴 유지
+    setTurns((prev) => [...prev.slice(-4), { q, a: '', loading: true, ...(files.length ? { files } : {}) }]);   // 최근 5턴 유지
     setInput('');
     onAfterSend?.();
     try {
@@ -181,6 +189,7 @@ export function useCueChat(opts: Options) {
             mode,
             history,
             app,
+            ...(files.length ? { file_ids: files.map((f) => f.id) } : {}),
             // ★ search 를 반드시 같이 보낸다. 서버는 path+search 를 이어 붙여
             //   `?conv=` `?thread=` `?project=` 를 읽는다 — 빼면 컨텍스트가 통째로 죽는다.
             page_context: { path: location.pathname, search: location.search || undefined },

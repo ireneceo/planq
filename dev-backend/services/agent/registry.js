@@ -645,6 +645,19 @@ const TOOLS = [
     },
     handler: (p, a, actor) => filesw.moveFilesToFolder(p, a, actor),
   },
+  // 앱 안 Cue 전용(appOnly) — 내 개인 파일을 프로젝트 폴더에 넣으면 그 프로젝트 파일이 된다(가시성 L1→L2). 2026-12-07 Fable D1 b′.
+  {
+    name: 'move_my_files_to_project_folder', risk: 'MEDIUM', write: true, dedupe: 'state', scopes: ['files:write'],
+    appOnly: true,
+    description: 'Put the user\'s OWN private files (uploaded by them, "only me", not in any project yet — e.g. files they attached in this Cue chat) into a folder of a project. The files then become files of that project: the project\'s members (and its clients with a PlanQ account, for general-security files) can see them — exactly like uploading into that project folder. For files that already belong to the folder\'s project use move_files_to_folder. Folders shared by public link cannot receive files. All files move or none. Requires confirmation: the first call only returns a preview with who will see the files.',
+    input: {
+      file_ids: z.array(z.number().int().positive()).min(1).max(10),
+      folder_id: z.number().int().positive().describe('Target project folder (list_folders)'),
+      confirmation_token: confirm, idempotency_key: idem,
+    },
+    preview: (p, a) => filesw.previewPlaceInProjectFolder(p, a),
+    handler: (p, a, actor) => filesw.placeInProjectFolder(p, a, actor),
+  },
   {
     name: 'create_text_file', risk: 'LOW', write: true, dedupe: 'args', scopes: ['files:write'],
     description: 'Save text you wrote in this conversation as a file in PlanQ (works in Claude and ChatGPT) — e.g. a final schedule, notes or a list — optionally into a folder and/or attached to a document, task or project. Plain text only (.txt); the file name must end in .txt. For formatted documents use create_document. Plan size and storage limits apply. Nothing is sent to anyone.',

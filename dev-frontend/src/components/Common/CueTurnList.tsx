@@ -10,6 +10,7 @@ import { isEnterAction } from '../../utils/imeKey';
 import CueActionCard from './CueActionCard';
 import CueTaskBatch, { isTaskBatch } from '../QTask/CueTaskBatch';
 import CueMeetingLink from './CueMeetingLink';
+import { CueTurnFiles } from './CueAttach';
 import type { CueTurn } from '../../hooks/useCueChat';
 import type { CueActionResult } from './CueActionCard';
 
@@ -42,6 +43,7 @@ export default function CueTurnList({
           <Q>
             <QuLabel>{t('qhelper.you', '나')}</QuLabel>
             <QText>{tn.q}</QText>
+            <CueTurnFiles files={tn.files} />
           </Q>
           <A $variant="qhelper">
             <ALabel $variant="qhelper">

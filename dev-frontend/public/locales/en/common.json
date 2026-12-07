@@ -460,7 +460,18 @@
       "add_client_interaction": "Consultation record",
       "create_knowledge_item": "Create Q info item",
       "create_mail_reply_draft": "Mail reply draft",
-      "remember_for_cue": "Have Cue remember this"
+      "remember_for_cue": "Have Cue remember this",
+      "attach_files_to_task": "Attach files to task",
+      "attach_files_to_document": "Attach files to document",
+      "create_folder": "Create folder",
+      "move_files_to_folder": "Move files to folder",
+      "move_my_files_to_project_folder": "Put my files in project folder",
+      "create_text_file": "Create text file",
+      "create_workstream": "Create task group",
+      "set_task_workstream": "Set task group",
+      "append_to_task": "Add to task",
+      "cancel_task": "Cancel task",
+      "create_mail_draft": "Create new mail draft"
     },
     "toolDo": {
       "create_task": "Add task",
@@ -573,7 +584,16 @@
       "assignee": "Assignee",
       "priority_level": "Priority",
       "project": "Project",
-      "as_request": "Send as a request — they need my sign-off to finish"
+      "as_request": "Send as a request — they need my sign-off to finish",
+      "folder_id": "Folder",
+      "parent_folder_id": "Parent folder",
+      "file_name": "File name",
+      "attach_to": "Attach to",
+      "reason": "Reason",
+      "workstream_id": "Task group",
+      "to": "To",
+      "subject": "Subject",
+      "account_id": "Send from"
     },
     "opt": {
       "low": "Low",
@@ -617,7 +637,8 @@
       "project": "Project",
       "client": "Client",
       "document": "Document",
-      "mail": "Mail"
+      "mail": "Mail",
+      "folder": "Folder"
     },
     "note": {
       "notify": "{{count}} {{count, plural(one: person; other: people)}} will be notified",
@@ -634,7 +655,13 @@
       "assignee_ambiguous": "Couldn't tell who you meant ({{names}}) — pick an assignee.",
       "reviewer_requester_auto": "You (the requester) become a reviewer automatically",
       "reviewers_notified": "{{count}} {{count, plural(one: reviewer; other: reviewers)}} will be notified",
-      "watchers_notified": "Watchers are notified and can see this task: {{names}}"
+      "watchers_notified": "Watchers are notified and can see this task: {{names}}",
+      "clients_see_files": "These clients will also see the files: {{names}}",
+      "project_members_see": "{{count}} members of “{{names}}” will see the files",
+      "file_audience_workspace": "The whole workspace will be able to see this file",
+      "file_audience_project": "People in “{{names}}” will be able to see this file",
+      "file_audience_task": "Anyone who can see that task will see this file",
+      "file_audience_document": "Anyone who can see that document will see this file"
     },
     "correction": {
       "open": "That's wrong",
@@ -646,6 +673,15 @@
       "errSecret": "Values that look like passwords, tokens or keys cannot be saved.",
       "errStaff": "Only team members can correct Cue.",
       "errGeneric": "Could not send. Please try again shortly."
+    },
+    "attach": "Attach files",
+    "attachMax": "You can attach up to {{n}} files at a time",
+    "attachSaved": "Saved to My files (only you)",
+    "attachRemove": "Remove from this question",
+    "attachErr": {
+      "failed": "Upload failed",
+      "file_size_exceeded": "File is too large",
+      "storage_quota_exceeded": "Not enough storage"
     }
   },
   "cue": {

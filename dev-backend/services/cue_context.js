@@ -561,7 +561,7 @@ function likeAny(fields, terms) {
   return { [Op.or]: fields.flatMap((f) => terms.map((t) => ({ [f]: { [Op.like]: `%${t}%` } }))) };
 }
 
-async function getWorkspaceMatches({ businessId, scope, query, audience = 'client_facing', personalScope = 'none', userId = null }) {
+async function getWorkspaceMatches({ businessId, scope, query, audience = 'client_facing', personalScope = 'none', userId = null, skipFileTextIds = null }) {
   const terms = queryTerms(query);
   if (!businessId || !scope || terms.length === 0) return null;
   const isStaff = isMemberOrAbove(scope);
@@ -708,7 +708,9 @@ const NOTE_SNIPPET_CHARS = 700;
         //   ★ 상한: 3건 × 1,500자. 이 캡이 토큰 예산과 프롬프트 주입 표면을 동시에 누른다.
         if (hit.length) {
           const { extractFileText } = require('./fileText');
-          const picked = hit.slice(0, FILE_TEXT_MAX_FILES);
+          // 사용자가 이번 대화에 직접 붙인 파일은 따로(services/cueFiles) 싣는다 — 같은 본문을 두 번 싣지 않는다(Fable B3)
+          const skip = new Set((skipFileTextIds || []).map(Number));
+          const picked = hit.filter((f) => !skip.has(Number(f.id))).slice(0, FILE_TEXT_MAX_FILES);
           const texts = await Promise.all(picked.map(async (f) => {
             const body = await extractFileText(f, { maxChars: FILE_TEXT_MAX_CHARS });
             return body ? { id: f.id, file_name: f.file_name, body } : null;
@@ -1431,7 +1433,7 @@ function composeMarkdown({ history, project, client, kb, userSnap, matches, over
 //   이지 "받는 사람이 묻는 사람 하나" 가 아니다. 지금은 우연히 같지만, 나중에 내부 공유
 //   대화방용 경로가 `internal` 로 들어오면 **남의 눈에 내 회의록이 조용히 실린다**.
 //   뜻이 다른 두 가지는 값도 나눈다(memory: feedback_comment_lies_predicate_drifts).
-async function buildCueContext({ businessId, conversationId, emailThreadId = null, projectId, clientId, userId, query, businessTimezone, scope, audience = 'client_facing', personalScope = 'none', business = null, readTools = false }) {
+async function buildCueContext({ businessId, conversationId, emailThreadId = null, projectId, clientId, userId, query, businessTimezone, scope, audience = 'client_facing', personalScope = 'none', business = null, readTools = false, skipFileTextIds = null }) {
   // 개별 스냅샷 실패가 컨텍스트 전체를 죽이면 안 됨 (memo 컬럼 실사고 재발 방지) — 모두 개별 .catch
   // 1. 대화 히스토리
   const historyP = getConversationHistory(conversationId, HISTORY_TURN_LIMIT, businessId).catch(() => []);
@@ -1473,7 +1475,7 @@ async function buildCueContext({ businessId, conversationId, emailThreadId = nul
     : Promise.resolve({ has_results: false });
   // 6. #61 — 질문 기반 워크스페이스 전방위 검색 (권한 scope 있을 때만)
   const matchesP = (query && scope)
-    ? getWorkspaceMatches({ businessId, scope, query, audience, personalScope, userId }).catch(() => null)
+    ? getWorkspaceMatches({ businessId, scope, query, audience, personalScope, userId, skipFileTextIds }).catch(() => null)
     : Promise.resolve(null);
   // 7. #61 — 권한 스코프 워크스페이스 현황 (쿼리 무관, scope 있으면 항상)
   const overviewP = scope

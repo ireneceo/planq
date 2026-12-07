@@ -35,6 +35,7 @@ function folderFail(r) {
   if (c === 'folder_in_other_project') return err('VALIDATION_ERROR', c, { file_id: r.detail?.file_id ?? null, hint: 'A file can only go into a folder of its own project (or a workspace folder if it has no project). Changing a file\'s project is done in PlanQ.' });
   if (c === 'mail_attachment_not_movable') return err('VALIDATION_ERROR', c, { file_id: r.detail?.file_id ?? null, hint: 'Saved mail attachments stay under Mail in Q file and cannot be put in folders.' });
   if (c === 'file_move_forbidden') return err('PERMISSION_DENIED', c, { file_id: r.detail?.file_id ?? null, hint: 'Only the uploader, the workspace owner or the project PM can move this file.' });
+  if (c === 'file_not_private') return err('VALIDATION_ERROR', c, { file_id: r.detail?.file_id ?? null, hint: 'Only your own private files (not in a project yet) can be put into a project folder here. Use move_files_to_folder for files that already belong to that project.' });
   if (c === 'file_not_found') return err('NOT_FOUND', c, { file_id: r.detail?.file_id ?? null });
   if (c === 'folder_not_found' || c === 'Invalid parent_id') return err('NOT_FOUND', 'folder_not_found');
   if (c === 'folder_too_deep') return err('VALIDATION_ERROR', c, { hint: `Folders can be at most ${folderActions().MAX_DEPTH} levels deep.` });
@@ -258,4 +259,28 @@ async function createTextFile(p, a, actor) {
   });
 }
 
-module.exports = { listFolders, createFolder, moveFilesToFolder, uploadFile, createTextFile, TEXT_MAX_CHARS, UPLOAD_HINT };
+// ── move_my_files_to_project_folder (앱 안 Cue 전용 · MEDIUM) — 내 개인 파일 → 프로젝트 폴더(= 그 프로젝트 파일, L2) ──
+//   docs/CUE_FILE_ATTACH_DESIGN.md D1 b′. 판정·변경은 folder_actions.placeOwnFilesInProjectFolder 한 곳(미리보기도 같은 함수).
+function placeView(d) {
+  return {
+    folder: { folder_id: d.folder.id, path: d.path, project_id: d.project.id, project_name: d.project.name, url: `${cfg.APP_URL}/projects/p/${d.project.id}?tab=docs` },
+    files: d.files.map((f) => ({ file_id: f.id, name: f.file_name, url: fileUrl(f.id) })),
+    project_member_count: d.member_count,
+    clients_who_will_see_files: d.clients,
+  };
+}
+async function previewPlaceInProjectFolder(p, a) {
+  await assertMenu(p, 'qfile', 'write');
+  const actor = { kind: 'user', userId: p.userId, platformRole: p.platformRole };
+  const r = await folderActions().placeOwnFilesInProjectFolder(actor, { businessId: p.businessId, fileIds: a.file_ids, folderId: a.folder_id }, { preview: true });
+  if (!r.ok) throw folderFail(r);
+  return { ...placeView(r.data), note: 'The files become files of this project: its members (and the listed clients) will be able to see them. Show this to the user before confirming.' };
+}
+async function placeInProjectFolder(p, a, actor) {
+  await assertMenu(p, 'qfile', 'write');
+  const r = await folderActions().placeOwnFilesInProjectFolder(actor, { businessId: p.businessId, fileIds: a.file_ids, folderId: a.folder_id });
+  if (!r.ok) throw folderFail(r);
+  return placeView(r.data);
+}
+
+module.exports = { previewPlaceInProjectFolder, placeInProjectFolder, listFolders, createFolder, moveFilesToFolder, uploadFile, createTextFile, TEXT_MAX_CHARS, UPLOAD_HINT };

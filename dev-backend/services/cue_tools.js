@@ -37,12 +37,16 @@ const CUE_WRITE = [
   'create_document', 'append_to_document', 'update_document', 'link_documents', 'move_document_to_project',
   'create_project', 'create_memo', 'add_project_note', 'add_client_interaction', 'create_knowledge_item',
   'create_mail_reply_draft', 'create_client_inquiry', 'remember_for_cue',
+  // 2026-12-07 (Irene «어디에 파일 넣어달라면 넣어도 주고 … 플랜큐 안에서 할 수 있는 건 다» · docs/CUE_FILE_ATTACH_DESIGN.md · Fable DESIGN-FIX)
+  //   외부 AI 에 이미 열려 있던 파일·폴더·추진과제·업무 취소·새 메일 초안 + Cue 전용 «내 파일 → 프로젝트 폴더»(appOnly). 전부 카드 → 사람이 [실행].
+  'attach_files_to_task', 'attach_files_to_document', 'create_folder', 'move_files_to_folder', 'move_my_files_to_project_folder',
+  'create_text_file', 'create_workstream', 'set_task_workstream', 'append_to_task', 'cancel_task', 'create_mail_draft',
 ];
 const CUE_READ = [
   'search_all', 'search_tasks', 'get_task', 'get_task_notes', 'search_members', 'search_clients', 'get_client',
   'search_projects', 'get_project', 'list_events', 'list_project_notes', 'list_client_interactions',
   'list_mail_accounts', 'search_mail', 'get_mail_thread', 'get_mail_message', 'search_documents', 'get_document',
-  'list_files', 'search_meeting_notes', 'get_meeting_note', 'search_knowledge', 'get_knowledge_item',
+  'list_files', 'list_folders', 'search_meeting_notes', 'get_meeting_note', 'search_knowledge', 'get_knowledge_item',
 ];
 const WRITE_TOOLS = new Set(CUE_WRITE);
 const READ_TOOLS = new Set(CUE_READ);
@@ -202,7 +206,7 @@ function toolRulesText() {
     + `카드는 서로 독립이어야 한다: 새로 만드는 것에 딸린 설정은 그 도구의 칸으로 한 번에 넣는다(업무의 컨펌자 = create_task reviewer_user_ids · 일정의 참석자·화상회의 = create_event attendee_user_ids·create_meeting · 이미 있는 업무 연결 = create_event task_id). `
     + `이번 답에서 새로 만드는 업무에 일정을 연결해야 하면 업무 카드와 일정 카드(task_id 없이)를 **둘 다** 내고, 답에 «업무 카드를 실행한 뒤 '그 업무에 일정 연결해' 라고 말해 주시면 연결할게요» 를 쓴다 — 다음 턴에 앞 대화의 [실행됨] 줄(#번호)로 update_event task_id 카드를 낸다. `
     + `카드를 낼 때도 답을 비우지 않는다 — 한두 문장으로 카드 몇 장에 무엇이 들어 있고 각각 확인해 실행하면 된다는 것을 말한다. `
-    + `지우기·보내기·청구는 할 수 없다.\n`
+    + `지우기·보내기·청구는 할 수 없다(업무 «삭제» 요청은 cancel_task 로 취소를 제안한다).\n`
     // 2026-11-27 Irene «큐에게 업무를 요청하면 기본적으로는 요청한 사람에게 … 누구한테 요청 넣어 달라고 하면 그 사람이 담당»
     //   실측: «대표님께 계약서 검토 요청해줘» 에 «메신저는 못 보낸다» 며 복붙 문구만 줬고, «루아에게 …» 는 카드 없이 멤버 목록만 읊었다.
     + `[업무 담당자] 사람을 지목하지 않은 업무는 assignee 를 비운다(= 질문자 본인 업무). 다른 사람 이름이 **언급만** 된 것(«OO가 보내준 자료 정리», «OO에게 받은 파일»)은 지목이 아니다. `
@@ -219,7 +223,12 @@ function toolRulesText() {
     + `업무 만들기 create_task · 업무 수정(제목·설명·태그·분류·예상시간) update_task(설명·결과물은 통째로 바뀐다 — «설명에 추가해줘» 면 get_task 의 기존 설명 끝에 새 내용을 이어 붙인 전체를 보낸다) · 마감 reschedule_task · 담당 assign_task · 완료 complete_task · 검토 요청 submit_review · 컨펌자 add_task_reviewers · 참조(알아야 할 사람 — 승인 의무 없음) add_task_watchers 또는 create_task 의 watcher_user_ids · 업무 메모 add_task_note · 업무 프로젝트 옮기기 move_task_to_project · `
     + `일정 만들기 create_event · 일정 수정 update_event · 여러 일정 옮기기 reschedule_events · 화상회의 추가 add_meeting_to_event · `
     + `문서(회의록·초안·보고서) create_document · 문서에 덧붙이기 append_to_document · 문서 고치기 update_document · 문서 연결 link_documents · 문서 프로젝트 옮기기 move_document_to_project · `
-    + `프로젝트 만들기 create_project · 프로젝트 메모 add_project_note · Q note 메모(회의·개인 메모) create_memo · Q info 항목(계정·연락처·가격·규정·체크리스트처럼 다시 꺼내 쓰는 정보) create_knowledge_item · 고객 상담 기록 add_client_interaction · 메일 답장 초안 create_mail_reply_draft(보내지는 않는다).\n`
+    + `프로젝트 만들기 create_project · 프로젝트 메모 add_project_note · Q note 메모(회의·개인 메모) create_memo · Q info 항목(계정·연락처·가격·규정·체크리스트처럼 다시 꺼내 쓰는 정보) create_knowledge_item · 고객 상담 기록 add_client_interaction · 메일 답장 초안 create_mail_reply_draft · 새 메일 초안 create_mail_draft(둘 다 보내지는 않는다) · `
+    + `업무 설명에 덧붙이기 append_to_task · 업무 그룹(추진과제) 만들기 create_workstream · 업무를 그룹에 넣기 set_task_workstream · 업무 취소(«삭제해줘» 도 — 지우지 않고 취소 상태, PlanQ 에서 되돌릴 수 있다) cancel_task.\n`
+    // 2026-12-07 (docs/CUE_FILE_ATTACH_DESIGN.md) — 파일·폴더. 붙인 파일 번호는 [사용자가 이 대화에 첨부한 파일] 의 #번호.
+    + `[파일] 폴더 찾기 list_folders · 폴더 만들기 create_folder · 이미 그 프로젝트(또는 프로젝트 없는 파일 → 워크스페이스 폴더)에 있는 파일을 폴더로 move_files_to_folder · `
+    + `내가 올린 «나만 보기» 파일(이 대화에 붙인 파일 등)을 **프로젝트** 폴더에 넣기 move_my_files_to_project_folder(그 프로젝트 파일이 된다) · 업무에 파일 붙이기 attach_files_to_task · 문서에 붙이기 attach_files_to_document · `
+    + `업무·문서를 만들며 붙이기 create_task/create_document 의 file_ids · 글을 텍스트 파일로 저장 create_text_file(.txt — 서식 있는 글은 create_document). «파일 보고 문서로 만들어줘» 는 파일 내용을 정리해 create_document 를 부른다.\n`
     + `못 하는 일(삭제·메일 발송·청구/결제·권한·워크스페이스 설정·반복 일정 시리즈 편집)만 «못 한다» 고 말하고 어느 화면에서 하는지 알려 준다.`;
 }
 
@@ -278,7 +287,7 @@ async function buildEventEditContext(businessId, userId, platformRole, text) {
 // 확인 카드 데이터 — preview 계약(설계 B): { summary_key, fields, notes, targets, items? }. 라벨은 i18n 키.
 //   필드 종류는 레지스트리 zod 에서 읽는다(도구별 손그림 없음). id 대상(task_id·event_id…)은 편집 불가.
 // ─────────────────────────────────────────────
-const TARGET_KEYS = { task_id: 'task', event_id: 'event', project_id: 'project', client_id: 'client', document_id: 'document', thread_id: 'mail' };
+const TARGET_KEYS = { task_id: 'task', event_id: 'event', project_id: 'project', client_id: 'client', document_id: 'document', thread_id: 'mail', folder_id: 'folder' };
 const MEMBER_KEYS = new Set(['assignee_user_id', 'attendee_user_ids', 'reviewer_user_ids', 'watcher_user_ids', 'member_user_ids', 'default_assignee_user_id']);
 const CLIENT_KEYS = new Set(['client_ids', 'attendee_client_ids']);
 
@@ -328,11 +337,64 @@ function fieldType(key, def) {
   return 'readonly';
 }
 
+/** 폴더 → «프로젝트 › 경로» (볼 수 있는 폴더만 — 못 보면 null, 카드는 #번호). */
+async function folderLabel(p, id) {
+  const { FileFolder, Project } = require('../models');
+  const AS = require('../middleware/access_scope');
+  const f = await FileFolder.findOne({ where: { id: Number(id), business_id: p.businessId } });
+  if (!f) return null;
+  const scope = await AS.getUserScope(p.userId, p.businessId, p.platformRole);
+  if (!AS.canSeeProject(scope, f.project_id)) return null;
+  // 경로는 읽기만(이름 사슬) — 행동 계층을 부르지 않는다(가드 cuetools)
+  const names = [f.name]; let cur = f; const seen = new Set([f.id]);
+  while (cur.parent_id && names.length < 12) {
+    const par = await FileFolder.findOne({ where: { id: cur.parent_id, business_id: p.businessId }, attributes: ['id', 'name', 'parent_id'] });
+    if (!par || seen.has(par.id)) break;
+    names.unshift(par.name); seen.add(par.id); cur = par;
+  }
+  const path = names.join('/');
+  const prj = f.project_id ? await Project.findOne({ where: { id: f.project_id, business_id: p.businessId }, attributes: ['name'] }) : null;
+  return prj ? `${prj.name} › ${path}` : path;
+}
+/** 파일 id → 이름(볼 수 있는 것만, 못 보면 #번호) — 카드가 숫자 대신 이름을 보인다(Fable B5). */
+async function fileLabels(p, ids) {
+  const { File } = require('../models');
+  const AS = require('../middleware/access_scope');
+  const list = (Array.isArray(ids) ? ids : []).map(Number).filter((n) => Number.isInteger(n) && n > 0);
+  if (!list.length) return '';
+  const rows = await File.findAll({ where: { id: list, business_id: p.businessId, deleted_at: null } });
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  const scope = await AS.getUserScope(p.userId, p.businessId, p.platformRole);
+  const out = [];
+  for (const id of list) { const f = byId.get(id); out.push(f && await AS.canAccessFileByLevel(p.userId, f, scope) ? f.file_name : `#${id}`); }
+  return out.join(', ');
+}
+/** create_text_file 결과를 누가 보게 되나(Fable B6) — files_write.resolveTarget 과 같은 규칙: 폴더/붙일 곳 없으면 워크스페이스 멤버 전체. */
+async function textFileAudienceNote(p, args) {
+  try {
+    if (args.attach_to?.kind === 'document') return { key: 'file_audience_document' };
+    if (args.attach_to?.kind === 'task' || args.attach_to?.kind === 'project' || args.folder_id) {
+      let projectName = null;
+      if (args.folder_id) {
+        const { FileFolder, Project } = require('../models');
+        const f = await FileFolder.findOne({ where: { id: Number(args.folder_id), business_id: p.businessId }, attributes: ['project_id'] });
+        if (f?.project_id) projectName = (await Project.findOne({ where: { id: f.project_id, business_id: p.businessId }, attributes: ['name'] }))?.name || null;
+        if (!f?.project_id && !args.attach_to) return { key: 'file_audience_workspace' };
+      }
+      if (args.attach_to?.kind === 'project') projectName = await targetTitle(p, 'project', args.attach_to.id);
+      if (args.attach_to?.kind === 'task') return { key: 'file_audience_task' };
+      return projectName ? { key: 'file_audience_project', names: projectName } : { key: 'file_audience_workspace' };
+    }
+    return { key: 'file_audience_workspace' };
+  } catch { return { key: 'file_audience_workspace' }; }
+}
+
 async function targetTitle(p, kind, id) {
   const call = { task: ['get_task', { task_id: id }], project: ['get_project', { project_id: id }], client: ['get_client', { client_id: id }],
     document: ['get_document', { post_id: id }], mail: ['get_mail_thread', { thread_id: id }] }[kind];
   try {
     if (kind === 'event') return null;   // 일정 제목은 preview(previewUpdateEvent 등)가 권한을 본 뒤 준다
+    if (kind === 'folder') return await folderLabel(p, id);
     if (!call) return null;
     const r = await runTool(p, call[0], call[1], { quietRead: true });
     if (!r.ok) return null;
@@ -358,6 +420,11 @@ function notesOf(preview) {
   if ((preview.reviewers_skipped || []).some((x) => x.reason === 'requester_auto_reviewer')) out.push({ key: 'reviewer_requester_auto' });
   if (Array.isArray(preview.add_reviewers) && preview.add_reviewers.length) out.push({ key: 'reviewers_notified', count: preview.add_reviewers.length });
   if (Array.isArray(preview.add_watchers) && preview.add_watchers.length) out.push({ key: 'watchers_notified', names: preview.add_watchers.map((w) => w.name).slice(0, 10).join(', ') });
+  if (Array.isArray(preview.clients_who_will_see_files) && preview.clients_who_will_see_files.length) {
+    out.push({ key: 'clients_see_files', names: preview.clients_who_will_see_files.map((c) => c.name || '?').slice(0, 10).join(', ') });
+  }
+  if (preview.folder?.project_name && preview.project_member_count != null) out.push({ key: 'project_members_see', count: preview.project_member_count, names: preview.folder.project_name });
+  if (preview.document_visible_to) out.push({ key: 'file_audience_document' });
   if (Array.isArray(preview.clients)) {
     const see = preview.clients.filter((c) => c.has_planq_account).map((c) => c.name);
     if (see.length) out.push({ key: 'clients_see', names: see.slice(0, 10).join(', ') });
@@ -393,6 +460,9 @@ async function buildCard(p, tool, args, preview) {
       ...(type === 'select' ? { options: d._def.values } : {}),
       ...(options ? { options } : {}),
       ...(key === 'project_id' ? { type: 'readonly', editable: false, display: await targetTitle(p, 'project', args[key]) } : {}),
+      ...(key === 'file_ids' ? { type: 'readonly', editable: false, display: await fileLabels(p, args[key]) } : {}),
+      ...(key === 'parent_folder_id' && args[key] ? { type: 'readonly', editable: false, display: await folderLabel(p, args[key]) } : {}),
+      ...(key === 'attach_to' && args[key] ? { type: 'readonly', editable: false, display: (await targetTitle(p, args[key].kind, args[key].id)) || `#${args[key].id}` } : {}),
     });
   }
   // before → after (reschedule_task·assign_task·complete_task·submit_review 등 preview 가 주는 변화)
@@ -404,9 +474,11 @@ async function buildCard(p, tool, args, preview) {
       if (JSON.stringify(b) !== JSON.stringify(a)) changes.push({ key: k, label_key: `qhelper.field.${k}`, before: show(b) ?? null, after: show(a) ?? null });
     }
   }
+  const notes = notesOf(preview);
+  if (tool === 'create_text_file') notes.unshift(await textFileAudienceNote(p, args));
   return {
     summary_key: `qhelper.tool.${tool}`,
-    fields, targets, changes, notes: notesOf(preview),
+    fields, targets, changes, notes,
     ...(Array.isArray(preview?.items) ? { items: preview.items, timezone: preview.timezone } : {}),
   };
 }
@@ -659,9 +731,11 @@ function entityOf(res) {
     ['mail_draft', res.draft, (o) => o.thread_id || o.draft_id], ['interaction', res.interaction, (o) => o.client_id || o.interaction_id],
     ['project_note', res.project_note, (o) => o.project_id || o.note_id], ['note', typeof res.note === 'object' ? res.note : null, (o) => o.task_id || o.note_id],
     ['file', res.file, (o) => o.file_id], ['knowledge_card', res.knowledge_card, (o) => o.card_id],
+    // 2026-12-07 파일·폴더·추진과제 도구(Cue 에 새로 연 것) — 결과 줄이 «열기» 로 데려갈 곳
+    ['folder', res.folder, (o) => o.folder_id], ['workstream', res.workstream, (o) => o.workstream_id],
   ];
   for (const [type, o, id] of pick) {
-    if (o && typeof o === 'object') return { entity_type: type, entity_id: id(o) || null, open_url: o.url || res.client?.url || res.project?.url || null };
+    if (o && typeof o === 'object') return { entity_type: type, entity_id: id(o) || null, open_url: o.url || res.client?.url || res.project?.url || res.url || null };
   }
   if (res.moved_event_ids) return { entity_type: 'event', entity_id: res.moved_event_ids[0] || null, open_url: null };
   return { entity_type: null, entity_id: null, open_url: null };
