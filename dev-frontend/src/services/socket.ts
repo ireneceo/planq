@@ -183,6 +183,18 @@ export function registerViewing(convId: number, visible: () => boolean): () => v
 /** 등록한 화면의 보임 여부가 바뀌었을 때(탭 전환 등) 즉시 다시 보낸다. */
 export function refreshViewing(): void { sendViewing(); }
 
+// ── «○○님이 입력 중…» (서버 services/chatTyping — 받는 사람·이름은 서버가 정한다) ──
+/** 이 대화방에서 글을 치고 있다. 서버가 2초에 한 번만 내보내므로 화면도 2초 간격으로만 보낸다(호출부 책임). */
+export function sendTyping(convId: number): void {
+  const s = socket;
+  if (s?.connected && convId) s.emit('conversation:typing', convId);
+}
+/** 치기를 멈췄다(보냄·입력칸 비움·방 옮김). */
+export function sendTypingStop(convId: number): void {
+  const s = socket;
+  if (s?.connected && convId) s.emit('conversation:typing:stop', convId);
+}
+
 /** 로그아웃 시 호출 — 세션 소켓 완전 정리. 리스너 버퍼는 각 구독자 cleanup 이 비운다. */
 export function teardownSocket(): void {
   if (socket) {

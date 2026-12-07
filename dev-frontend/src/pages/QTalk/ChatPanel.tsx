@@ -64,6 +64,7 @@ import { isNativeApp } from '../../services/native';
 import { formatDayTime } from '../../utils/dateFormat';
 import { useTeamPresence, PRESENCE_DOT } from '../../hooks/useTeamPresence';
 import { registerViewing } from '../../services/socket';
+import { useTypingSender, useConversationTyping, TypingIndicator } from './ChatTyping';
 
 // 운영 #367 — 작성 중 메시지 초안의 저장 키. **사용자별로 갈라야 한다** — 한 브라우저를 둘이
 //   나눠 쓰면(공용 PC·로그아웃 후 재로그인) 앞사람이 쓰다 만 글이 뒷사람 입력칸에 그대로 떴다.
@@ -517,6 +518,9 @@ const ChatPanel: React.FC<Props> = ({
     setInput(d);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeConversationId]);
+  // «○○님이 입력 중…» — 보내기·받기 모두 ChatTyping 한 곳(왓츠앱처럼, 2026-12-07)
+  useTypingSender(activeConversationId, input, textInputRef);
+  const typingNames = useConversationTyping(activeConversationId, user?.id ? Number(user.id) : null);
 
   // 모바일 키보드 가림 fix — 사이클 N+28 (점프 진동 회귀 fix):
   // 옛 코드: scrollIntoView({block:'end', behavior:'smooth'}) 를 visualViewport.resize once + setTimeout 350ms 두 번 호출.
@@ -2567,6 +2571,7 @@ const ChatPanel: React.FC<Props> = ({
 
       {/* 입력창 */}
       <InputBar>
+        <TypingIndicator names={typingNames} />
         {replyTarget && <ReplyComposerBand target={replyTarget} onCancel={() => setReplyTarget(null)} />}
         {sharedStaged && (
           <SharedBand role="status" data-testid="chat-shared-band">

@@ -831,5 +831,11 @@
       "read": "Read {{count}}",
       "none": "None"
     }
+  },
+  "typing": {
+    "one": "{{name}} is typing…",
+    "two": "{{a}} and {{b}} are typing…",
+    "many": "Several people are typing…",
+    "someone": "Someone"
   }
 }

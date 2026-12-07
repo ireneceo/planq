@@ -256,9 +256,20 @@ io.on('connection', (socket) => {
     require('./services/presence').recordViewing(socket, raw);
   });
 
+  // «○○님이 입력 중…» — services/chatTyping 한 곳(받는 사람 = 이미 든 conv:<id> 방 · 이름은 서버가)
+  socket.on('conversation:typing', (raw) => {
+    const conversationId = roomId(raw);
+    if (conversationId) require('./services/chatTyping').typing(socket, conversationId).catch(() => {});
+  });
+  socket.on('conversation:typing:stop', (raw) => {
+    const conversationId = roomId(raw);
+    if (conversationId) require('./services/chatTyping').stop(socket, conversationId);
+  });
+
   socket.on('leave:conversation', (raw) => {
     const conversationId = roomId(raw);
     if (conversationId) {
+      require('./services/chatTyping').stop(socket, conversationId);
       socket.leave(`conv:${conversationId}`);
       socket.leave(`conv:${conversationId}:staff`);
     }
@@ -324,6 +335,9 @@ io.on('connection', (socket) => {
   socket.on('debug:rooms', (cb) => {
     if (typeof cb === 'function') cb(Array.from(socket.rooms || []));
   });
+
+  // 끊기기 직전(방 목록이 아직 있을 때) — 치던 방에 «입력 멈춤»
+  socket.on('disconnecting', () => { require('./services/chatTyping').stopAll(socket); });
 
   socket.on('disconnect', () => {
     // 편집 중이던 문서에서 내 표식을 걷는다 — 안 하면 나간 사람이 영영 "편집 중" 으로 남는다.
