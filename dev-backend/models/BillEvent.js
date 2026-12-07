@@ -13,7 +13,10 @@ BillEvent.init({
     type: DataTypes.ENUM(
       'created', 'sent', 'viewed', 'accepted', 'rejected', 'converted',
       'paid_partial', 'paid_full', 'overdue', 'canceled', 'refunded',
-      'tax_issued', 'tax_failed', 'commented'
+      'tax_issued', 'tax_failed', 'commented',
+      // 2026-12-07 — 청구서 전달 결과(채널별 sent/failed). services/invoiceDelivery 가 쓴다.
+      //   이 값이 없어 그동안 매번 저장에 실패했다(조용히). 운영: scripts/migrate-bill-event-delivered.js
+      'delivered'
     ),
     allowNull: false,
   },

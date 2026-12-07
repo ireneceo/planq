@@ -534,7 +534,7 @@ export async function getInvoiceStatusHistory(businessId: number, invoiceId: num
 export type BillEventType =
   | 'created' | 'sent' | 'viewed' | 'accepted' | 'rejected' | 'converted'
   | 'paid_partial' | 'paid_full' | 'overdue' | 'canceled' | 'refunded'
-  | 'tax_issued' | 'tax_failed' | 'commented';
+  | 'tax_issued' | 'tax_failed' | 'commented' | 'delivered';
 export interface ApiBillEvent {
   id: number;
   event_type: BillEventType;

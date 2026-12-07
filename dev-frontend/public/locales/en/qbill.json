@@ -314,6 +314,8 @@
         "payment_alert": "Payment alert",
         "refunded": "Refunded",
         "cash_issued": "Cash receipt issued",
+        "delivered": "Delivered",
+        "delivery_failed": "Delivery failed",
         "correction": "Receipt correction"
       },
       "by": "by {{actor}}",

@@ -69,6 +69,13 @@ function billEventMeta(type: ApiBillEvent['event_type'], detail: Record<string, 
       return kind === 'cash'
         ? { key: 'cash_issued', fallback: '현금영수증 발행', color: '#6B21A8' }
         : { key: 'tax_issued', fallback: '세금계산서 발행', color: '#6B21A8' };
+    case 'delivered': {
+      // 채팅·메일 전달 결과 — 한 채널이라도 실패면 실패로 보인다
+      const failed = detail && (detail.chat === 'failed' || detail.email === 'failed');
+      return failed
+        ? { key: 'delivery_failed', fallback: '전달 실패', color: '#DC2626' }
+        : { key: 'delivered', fallback: '전달 완료', color: '#14B8A6' };
+    }
     case 'commented':
       if (kind === 'payment_notified') return { key: 'payment_alert', fallback: '송금 완료 알림', color: '#F59E0B' };
       if (kind === 'correction') return { key: 'correction', fallback: '증빙 정정', color: '#DC2626' };
@@ -1099,7 +1106,7 @@ export default function InvoiceDetailDrawer({ invoice: initialInvoice, onClose, 
                 if (isResend) suffixParts.unshift(t('detail.events.resendTag', { defaultValue: '재발송' }) as string);
                 const suffix = suffixParts.join(' · ');
                 const destParts: string[] = [];
-                if (ev.event_type === 'sent') {
+                if (ev.event_type === 'sent' || ev.event_type === 'delivered') {
                   const emailTo = (typeof d.email_to === 'string' && d.email_to) ? d.email_to : (typeof d.to === 'string' ? d.to : '');
                   if (emailTo) destParts.push(t('detail.events.sentEmail', { email: emailTo, defaultValue: `📧 ${emailTo}` }) as string);
                   if (typeof d.chat_title === 'string' && d.chat_title) destParts.push(t('detail.events.sentChat', { name: d.chat_title, defaultValue: `💬 ${d.chat_title}` }) as string);

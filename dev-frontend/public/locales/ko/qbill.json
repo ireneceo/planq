@@ -314,6 +314,8 @@
         "payment_alert": "송금 완료 알림",
         "refunded": "환불",
         "cash_issued": "현금영수증 발행",
+        "delivered": "전달 완료",
+        "delivery_failed": "전달 실패",
         "correction": "증빙 정정"
       },
       "by": "{{actor}}",
