@@ -1589,12 +1589,26 @@ const DocsTab: React.FC<Props> = (props) => {
                               출처 태그와 한 줄로 묶는다.
                               ★ 태그가 각자 `absolute` 라 두 개 이상이면 **서로 겹쳐 있었다**(출처가 둘인 파일).
                                 줄로 묶으면서 같이 풀린다. */}
-                          <TagRow>
+                          <TagRow $withAct={isMovableInApp(f) && !selectMode && folders.length > 0}>
                             {srcsOf(f).map(sc => (
                               <SourceTag key={sc} $src={sc}>{sourceShortLabel(sc, tr)}</SourceTag>
                             ))}
                             {f.folder_id && <FolderChip data-folder-chip $onThumb title={currentFolderName(f)}>{currentFolderName(f)}</FolderChip>}
                           </TagRow>
+                          {/* ★ 그리드가 **기본 뷰**다 — 폰도 여기로 시작한다. 여기에 [폴더로 이동] 이 없으면
+                              폰에서는 옮길 방법이 없다(드래그가 안 된다). 리스트 뷰에만 붙였다가
+                              Fable 재검증에서 잡혔다: "리스트 뷰에만 있다 · 폰 기본 뷰에서는 0개".
+                              2026-12-08 메타 줄 → 썸네일 오른쪽 위(메타 줄은 휴지통 자리). 폴더 칩과 같은 줄. */}
+                          {isMovableInApp(f) && !selectMode && folders.length > 0 && (
+                            <ThumbMoveBtn type="button"
+                              title={t('docs.moveTo') as string} aria-label={t('docs.moveTo') as string}
+                              data-testid={`docs-file-move-${f.id}`}
+                              draggable={false}
+                              onMouseDown={e => e.stopPropagation()}
+                              onClick={e => { e.stopPropagation(); setMoveSingle(f); setMoveTargetOpen(true); }}>
+                              <FolderMoveSvg />
+                            </ThumbMoveBtn>
+                          )}
                           {!selectMode && <QuickViewButton file={f} onCard onOpen={setQuickFile} />}
                         </Thumb>
                       );
@@ -1616,20 +1630,30 @@ const DocsTab: React.FC<Props> = (props) => {
                       {f.visibility && <VisibilityBadge level={f.visibility as 'L1' | 'L2' | 'L3' | 'L4'} compact />}
                       {f.security_level && f.security_level !== 'general' && <SecurityLevelBadge level={f.security_level} />}
                       <MetaFixed>{formatBytes(f.file_size)}</MetaFixed>
-                      {f.uploader_name && <><MetaSep>·</MetaSep><MetaFlex title={f.uploader_name}><PersonName userId={f.uploader_id} name={f.uploader_name} /></MetaFlex></>}
+                      {f.uploader_name && <><MetaSep data-meta-uploader>·</MetaSep><MetaFlex data-meta-uploader title={f.uploader_name}><PersonName userId={f.uploader_id} name={f.uploader_name} /></MetaFlex></>}
                       <MetaSep>·</MetaSep>
                       <MetaFixed>{formatDate(f.uploaded_at)}</MetaFixed>
-                      {/* ★ 그리드가 **기본 뷰**다 — 폰도 여기로 시작한다. 여기에 [폴더로 이동] 이 없으면
-                          폰에서는 옮길 방법이 여전히 없다(드래그가 안 된다). 리스트 뷰에만 붙였다가
-                          Fable 재검증에서 잡혔다: "리스트 뷰에만 있다 · 폰 기본 뷰에서는 0개".
-                          ★ 폴더 **이름**은 여기 두지 않는다 — 날짜를 민다. 분류는 썸네일의 태그 줄로. */}
-                      {isMovableInApp(f) && !selectMode && folders.length > 0 && (
-                        <MoveBtn type="button" style={{ marginLeft: 'auto' }}
-                          title={t('docs.moveTo') as string} aria-label={t('docs.moveTo') as string}
-                          data-testid={`docs-file-move-${f.id}`}
-                          onClick={e => { e.stopPropagation(); setMoveSingle(f); setMoveTargetOpen(true); }}>
-                          <FolderMoveSvg />
-                        </MoveBtn>
+                      {/* ★ 폴더 **이름**은 여기 두지 않는다 — 날짜를 민다. 분류는 썸네일의 태그 줄로. */}
+                      {/* ★ 2026-12-08 (Irene: *"뭔가 지금 불편해. 삭제가."* · Fable UX 판정) — 기본 뷰(그리드)에만
+                          삭제가 없어 «카드 열기 → 드로어 휴지통 → 확인» 3단계였다. 리스트 행과 같은 휴지통을
+                          **항상 보이게**(호버 전용 X — 같은 줄의 이동 버튼이 항상 보이므로 규칙이 둘이 된다).
+                          아이콘은 휴지통 — × 는 첨부 목록의 «떼기» 다. 확인창(연결된 곳 경고)은 그대로 거친다.
+                          ★ 두 버튼을 메타 줄에 같이 두면 180~188px 카드에서 26~44px 넘쳤다(실측) → [폴더로 이동] 은
+                            썸네일 오른쪽 위로 옮겼다(Fable 재판정 — 잘못 눌러도 폴더 고르기 창뿐이라 큰 면 위에 둬도 된다). */}
+                      {f.deletable && !selectMode && (
+                        <CardActs>
+                          <CardIconBtn type="button" title={tr('docs.delete', '삭제')} aria-label={tr('docs.delete', '삭제')}
+                            data-testid={`docs-file-delete-${f.id}`}
+                            draggable={false}
+                            onMouseDown={e => e.stopPropagation()}
+                            onClick={e => { e.stopPropagation(); setDeleteConfirm(f); }}>
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                              <polyline points="3 6 5 6 21 6" />
+                              <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+                              <path d="M10 11v6M14 11v6" />
+                            </svg>
+                          </CardIconBtn>
+                        </CardActs>
                       )}
                     </CardMeta>
                   </Card>
@@ -2420,7 +2444,7 @@ const MarqueeBox = styled.div`
 `;
 const Grid = styled.div`display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px;`;
 const Card = styled.div<{ $selected?: boolean }>`
-  position:relative;background:#fff;
+  position:relative;background:#fff;container:filecard / inline-size;
   border:2px solid ${p => p.$selected ? '#14B8A6' : '#E2E8F0'};
   border-radius:10px;overflow:hidden;cursor:pointer;
   display:flex;flex-direction:column;transition:border-color .15s, box-shadow .15s, opacity .15s;
@@ -2445,8 +2469,8 @@ const ThumbImg = styled.img`
   width:100%;height:100%;object-fit:contain;display:block;
 `;
 /* 썸네일 좌상단의 **분류 줄** — 출처 태그와 폴더 칩이 같이 선다(각자 absolute 면 겹친다). */
-const TagRow = styled.div`
-  position:absolute;top:8px;left:8px;right:8px;
+const TagRow = styled.div<{ $withAct?: boolean }>`
+  position:absolute;top:8px;left:8px;right:${p => p.$withAct ? '48px' : '8px'};
   /* ★ wrap 하지 않는다 — 폴더 이름이 길면 다음 줄로 떨어져 «옆에» 계약이 데이터에 따라 깨진다.
      넘치면 칩이 줄어들고 말줄임표가 된다(실측: 카드 폭 180px 에서 wrap 이면 23px 아래로 내려갔다). */
   display:flex;flex-wrap:nowrap;gap:4px;align-items:center;pointer-events:none;overflow:hidden;
@@ -2460,6 +2484,10 @@ const CardMeta = styled.div`padding:0 10px;font-size:0.6875rem;color:#64748B;dis
   /* 한 줄 계약 — 넘치면 업로더가 줄어든다(아래 MetaFlex). 줄바꿈하지 않는다. */
   align-items:center;flex-wrap:nowrap;min-width:0;white-space:nowrap;
   &:last-child{padding-bottom:10px;margin-top:2px;}
+  /* 좁은 카드(≈180px)에선 업로더가 이미 0px 로 줄어 안 보인다 — 빈 칸과 구분점이 자리만 먹어
+     용량이 «181.7 KB» 처럼 길면 줄이 9~11px 넘쳤다(2026-12-08 실측). 그 폭에선 아예 뺀다.
+     컨테이너 질의를 모르는 옛 앱 브라우저는 종전 모양 그대로다. */
+  @container filecard (max-width: 200px){ [data-meta-uploader]{display:none;} }
 `;
 /* 길이가 정해진 것 — 용량·날짜. 줄어들지 않는다(잘리면 뜻을 잃는다). */
 const MetaFixed = styled.span`flex-shrink:0;`;
@@ -2505,6 +2533,22 @@ const FolderChip = styled.span<{ $onThumb?: boolean }>`
 /* 폴더로 이동 — 받기·삭제와 **같은 규격**의 아이콘 버튼. IconBtn 을 상속해 크기를 다시 적지 않는다. */
 const MoveBtn = styled(IconBtn)`
   &:hover{background:#F0FDFA;color:#0F766E;}
+`;
+/* 그리드 카드 메타 줄 오른쪽 끝 버튼 묶음 — 이동이 없는 카드에서도 휴지통이 끝에 붙게 묶음이 민다. */
+const CardActs = styled.span`margin-left:auto;flex-shrink:0;display:flex;align-items:center;gap:4px;`;
+/* 터치 폭(≤1024)에선 누르기 쉬운 크기로 — 데스크탑은 리스트 행·옛 이동 버튼과 같은 28px. */
+const CardIconBtn = styled(IconBtn)`
+  @media (max-width:1024px){width:36px;height:36px;margin-right:-6px;}
+`;
+/* 썸네일 오른쪽 위 [폴더로 이동] — «크게 보기»(QuickView, 오른쪽 아래)와 같은 흰 바탕 상자. 늘 보인다. */
+const ThumbMoveBtn = styled.button`
+  position:absolute;top:6px;right:6px;z-index:2;
+  width:32px;height:32px;display:inline-flex;align-items:center;justify-content:center;
+  border:1px solid #E2E8F0;border-radius:8px;background:rgba(255,255,255,0.95);color:#334155;cursor:pointer;
+  box-shadow:0 1px 3px rgba(15,23,42,0.12);
+  &:hover{color:#0F766E;border-color:#14B8A6;background:#fff;}
+  &:focus-visible{outline:2px solid #14B8A6;outline-offset:2px;}
+  @media (max-width:1024px){width:36px;height:36px;}
 `;
 
 const Dim = styled.div`padding:30px;text-align:center;font-size:0.8125rem;color:#94A3B8;background:#fff;border:1px solid #E2E8F0;border-radius:10px;`;
