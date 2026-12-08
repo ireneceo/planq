@@ -1637,6 +1637,7 @@ router.post('/:id/share/email', authenticateToken, ...postShareEmailLimiter, asy
         ...wsSender,
         message: message ? String(message).slice(0, 1000) : null,
         shareUrl,
+        businessId: post.business_id,
       });
       results.push({ to: email, sent: ok });
     }

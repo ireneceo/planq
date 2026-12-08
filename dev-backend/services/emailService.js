@@ -630,26 +630,36 @@ async function sendInviteEmail({ to, workspaceName, inviterName, targetName, kin
 // ═══════════════════════════════════════════════════════════════
 // 2. 문서 공유
 // ═══════════════════════════════════════════════════════════════
-function postShareEmailHtml({ docTitle, senderName, workspaceName, message, shareUrl, workspaceContact }) {
+// ★ 2026-12-09 — 공유·서명·설문·환불 메일 영어판(해외 고객 전수검사). lang = 받는 사람(resolveRecipientLang — 계정 언어 → 워크스페이스 기본 언어).
+const SHARE_MAIL_TEXT_EN = {
+  sharedDoc: (who) => `${who} shared a document with you.`,
+  docCta: 'View document',
+  docPre: (title, who) => `Document "${title}" — shared by ${who}`,
+  docSubject: (who, title) => `${who || 'Someone'} shared "${title}" with you`,
+};
+function postShareEmailHtml({ docTitle, senderName, workspaceName, message, shareUrl, workspaceContact, lang }) {
+  const en = mailLang(lang) === 'en';
+  const who = `<b>${escapeHtml(senderName || '')}</b>${workspaceName ? ` · ${escapeHtml(workspaceName)}` : ''}`;
   const body = `
     <div style="font-size:14px;color:#64748B;margin-bottom:6px;">
-      <b>${escapeHtml(senderName || '')}</b>${workspaceName ? ` · ${escapeHtml(workspaceName)}` : ''} 님이 문서를 공유했습니다.
+      ${en ? SHARE_MAIL_TEXT_EN.sharedDoc(who) : `${who} 님이 문서를 공유했습니다.`}
     </div>
     <div style="font-size:18px;font-weight:700;color:#0F172A;line-height:1.4;">${escapeHtml(docTitle)}</div>
     ${quoteBlock(message)}
     <div style="margin-top:20px;text-align:center;">
-      ${ctaButton(shareUrl, '문서 보기')}
+      ${ctaButton(shareUrl, en ? SHARE_MAIL_TEXT_EN.docCta : '문서 보기')}
     </div>
-    ${fallbackLink(shareUrl)}`;
-  return emailWrap({ title: docTitle, body, preheader: `문서 "${docTitle}" — ${senderName || ''}님이 공유했습니다`, footerOptions: { workspaceName, workspaceContact } });
+    ${fallbackLink(shareUrl, lang)}`;
+  return emailWrap({ title: docTitle, body, preheader: en ? SHARE_MAIL_TEXT_EN.docPre(docTitle, senderName || '') : `문서 "${docTitle}" — ${senderName || ''}님이 공유했습니다`, footerOptions: { workspaceName, workspaceContact }, lang });
 }
 
-async function sendPostShareEmail({ to, docTitle, senderName, workspaceName, message, shareUrl, fromName, replyTo }) {
+async function sendPostShareEmail({ to, docTitle, senderName, workspaceName, message, shareUrl, fromName, replyTo, businessId, lang }) {
   if (!to) return false;
-  const subject = `${senderName || ''}님이 "${docTitle}" 문서를 공유했습니다`;
+  const L = mailLang(lang || await resolveRecipientLang({ email: to, businessId }));
+  const subject = L === 'en' ? SHARE_MAIL_TEXT_EN.docSubject(senderName, docTitle) : `${senderName || ''}님이 "${docTitle}" 문서를 공유했습니다`;
   return sendEmail({
     to, subject,
-    html: postShareEmailHtml({ docTitle, senderName, workspaceName, message, shareUrl, workspaceContact: contactOf(replyTo) }),
+    html: postShareEmailHtml({ docTitle, senderName, workspaceName, message, shareUrl, workspaceContact: contactOf(replyTo), lang: L }),
     fromName, replyTo,
     template: 'post_share', relatedEntityType: 'post',
   });
@@ -657,35 +667,38 @@ async function sendPostShareEmail({ to, docTitle, senderName, workspaceName, mes
 
 // 통합 공유 5차 — entity 무관 일반 공유 메일 (task/file/kb_document/calendar_event)
 const ENTITY_LABEL = {
-  task:           { ko: '업무',     cta: '업무 보기',     password_hint_ko: '업무를 보려면 비밀번호를 입력하세요.' },
-  file:           { ko: '파일',     cta: '파일 열기',     password_hint_ko: '파일을 보려면 비밀번호를 입력하세요.' },
-  kb_document:    { ko: '대화 자료', cta: '자료 보기',    password_hint_ko: '자료를 보려면 비밀번호를 입력하세요.' },
-  calendar_event: { ko: '일정',     cta: '일정 보기',     password_hint_ko: '일정을 보려면 비밀번호를 입력하세요.' },
+  task:           { ko: '업무',     cta: '업무 보기',     password_hint_ko: '업무를 보려면 비밀번호를 입력하세요.', en: 'task', cta_en: 'View task' },
+  file:           { ko: '파일',     cta: '파일 열기',     password_hint_ko: '파일을 보려면 비밀번호를 입력하세요.', en: 'file', cta_en: 'Open file' },
+  kb_document:    { ko: '대화 자료', cta: '자료 보기',    password_hint_ko: '자료를 보려면 비밀번호를 입력하세요.', en: 'document', cta_en: 'View document' },
+  calendar_event: { ko: '일정',     cta: '일정 보기',     password_hint_ko: '일정을 보려면 비밀번호를 입력하세요.', en: 'event', cta_en: 'View event' },
 };
 
-function entityShareEmailHtml({ entityType, entityTitle, senderName, workspaceName, message, shareUrl, hasPassword, workspaceContact }) {
-  const label = ENTITY_LABEL[entityType] || { ko: '항목', cta: '열기' };
+function entityShareEmailHtml({ entityType, entityTitle, senderName, workspaceName, message, shareUrl, hasPassword, workspaceContact, lang }) {
+  const label = ENTITY_LABEL[entityType] || { ko: '항목', cta: '열기', en: 'item', cta_en: 'Open' };
+  const en = mailLang(lang) === 'en';
+  const who = `<b>${escapeHtml(senderName || '')}</b>${workspaceName ? ` · ${escapeHtml(workspaceName)}` : ''}`;
   const body = `
     <div style="font-size:14px;color:#64748B;margin-bottom:6px;">
-      <b>${escapeHtml(senderName || '')}</b>${workspaceName ? ` · ${escapeHtml(workspaceName)}` : ''} 님이 ${label.ko}을 공유했습니다.
+      ${en ? `${who} shared a ${label.en} with you.` : `${who} 님이 ${label.ko}을 공유했습니다.`}
     </div>
     <div style="font-size:18px;font-weight:700;color:#0F172A;line-height:1.4;">${escapeHtml(entityTitle)}</div>
     ${quoteBlock(message)}
     <div style="margin-top:20px;text-align:center;">
-      ${ctaButton(shareUrl, label.cta)}
+      ${ctaButton(shareUrl, en ? label.cta_en : label.cta)}
     </div>
-    ${hasPassword ? `<div style="margin-top:14px;padding:10px 14px;background:#F0FDFA;border-left:3px solid #14B8A6;font-size:12px;color:#0F766E;border-radius:4px;">${escapeHtml(label.password_hint_ko)}</div>` : ''}
-    ${fallbackLink(shareUrl)}`;
-  return emailWrap({ title: entityTitle, body, preheader: `${label.ko} "${entityTitle}" — ${senderName || ''}님이 공유했습니다`, footerOptions: { workspaceName, workspaceContact } });
+    ${hasPassword ? `<div style="margin-top:14px;padding:10px 14px;background:#F0FDFA;border-left:3px solid #14B8A6;font-size:12px;color:#0F766E;border-radius:4px;">${escapeHtml(en ? `Enter the password to view this ${label.en}.` : label.password_hint_ko)}</div>` : ''}
+    ${fallbackLink(shareUrl, lang)}`;
+  return emailWrap({ title: entityTitle, body, preheader: en ? `${label.en} "${entityTitle}" — shared by ${senderName || ''}` : `${label.ko} "${entityTitle}" — ${senderName || ''}님이 공유했습니다`, footerOptions: { workspaceName, workspaceContact }, lang });
 }
 
-async function sendEntityShareEmail({ to, entityType, entityTitle, senderName, workspaceName, message, shareUrl, hasPassword, fromName, replyTo }) {
+async function sendEntityShareEmail({ to, entityType, entityTitle, senderName, workspaceName, message, shareUrl, hasPassword, fromName, replyTo, businessId, lang }) {
   if (!to) return false;
-  const label = ENTITY_LABEL[entityType] || { ko: '항목' };
-  const subject = `${senderName || ''}님이 "${entityTitle}" ${label.ko}을 공유했습니다`;
+  const label = ENTITY_LABEL[entityType] || { ko: '항목', en: 'item' };
+  const L = mailLang(lang || await resolveRecipientLang({ email: to, businessId }));
+  const subject = L === 'en' ? `${senderName || 'Someone'} shared "${entityTitle}" with you` : `${senderName || ''}님이 "${entityTitle}" ${label.ko}을 공유했습니다`;
   return sendEmail({
     to, subject,
-    html: entityShareEmailHtml({ entityType, entityTitle, senderName, workspaceName, message, shareUrl, hasPassword, workspaceContact: contactOf(replyTo) }),
+    html: entityShareEmailHtml({ entityType, entityTitle, senderName, workspaceName, message, shareUrl, hasPassword, workspaceContact: contactOf(replyTo), lang: L }),
     fromName, replyTo,
     template: 'entity_share', relatedEntityType: entityType,
   });
@@ -694,11 +707,31 @@ async function sendEntityShareEmail({ to, entityType, entityTitle, senderName, w
 // ═══════════════════════════════════════════════════════════════
 // 3. 서명 요청 (외부 서명자)
 // ═══════════════════════════════════════════════════════════════
-function signatureRequestEmailHtml({ docTitle, senderName, workspaceName, signerName, message, signUrl, expiresAt, workspaceContact }) {
-  const expireStr = expiresAt ? new Date(expiresAt).toLocaleDateString('ko-KR') : '';
+function signatureRequestEmailHtml({ docTitle, senderName, workspaceName, signerName, message, signUrl, expiresAt, workspaceContact, lang }) {
+  const en = mailLang(lang) === 'en';
+  const expireStr = expiresAt ? new Date(expiresAt).toLocaleDateString(en ? 'en-US' : 'ko-KR', en ? { year: 'numeric', month: 'short', day: 'numeric' } : undefined) : '';
+  const who = `<b>${escapeHtml(senderName || '')}</b>${workspaceName ? ` · ${escapeHtml(workspaceName)}` : ''}`;
+  if (en) {
+    const bodyEn = `
+    <div style="font-size:14px;color:#64748B;margin-bottom:6px;">
+      Hi${signerName ? ` ${escapeHtml(signerName)}` : ''}, ${who} has asked you to sign a document.
+    </div>
+    <div style="font-size:18px;font-weight:700;color:#0F172A;line-height:1.4;">${escapeHtml(docTitle)}</div>
+    ${quoteBlock(message)}
+    <div style="margin-top:20px;text-align:center;">
+      ${ctaButton(signUrl, 'Review and sign')}
+    </div>
+    <div style="margin-top:18px;padding:12px 14px;background:#FFFBEB;border:1px solid #FDE68A;border-radius:8px;font-size:12px;color:#92400E;line-height:1.6;">
+      <b>How signing works</b><br>
+      ① Review the document → ② Enter the code we email you → ③ Sign → ④ Confirm
+      ${expireStr ? `<br>This request is valid until <b>${expireStr}</b>.` : ''}
+    </div>
+    ${fallbackLink(signUrl, 'en')}`;
+    return emailWrap({ title: `Signature request — ${docTitle}`, body: bodyEn, preheader: `Signature request — "${docTitle}"${expireStr ? ` (due ${expireStr})` : ''}`, footerOptions: { workspaceName, workspaceContact }, lang: 'en' });
+  }
   const body = `
     <div style="font-size:14px;color:#64748B;margin-bottom:6px;">
-      안녕하세요${signerName ? ` ${escapeHtml(signerName)}님` : ''}, <b>${escapeHtml(senderName || '')}</b>${workspaceName ? ` · ${escapeHtml(workspaceName)}` : ''} 님이 서명을 요청했습니다.
+      안녕하세요${signerName ? ` ${escapeHtml(signerName)}님` : ''}, ${who} 님이 서명을 요청했습니다.
     </div>
     <div style="font-size:18px;font-weight:700;color:#0F172A;line-height:1.4;">${escapeHtml(docTitle)}</div>
     ${quoteBlock(message)}
@@ -717,12 +750,13 @@ function signatureRequestEmailHtml({ docTitle, senderName, workspaceName, signer
 // 돌려주는 값: deliverEmail 결과 { status: 'sent'|'failed'|'skipped', error } (to 없으면 { status:'skipped', error:'no_recipient' }).
 //   2026-12-07 감사 E3 — 전엔 참/거짓만 돌려주고 호출부가 .catch(()=>null) 로 삼켜 «실패해도 sent» 였고,
 //   메일 기록(email_logs)에 어느 서명 요청·워크스페이스·누가 보냈는지가 비어 있었다 → businessId·relatedEntityId·initiatedBy 를 싣는다.
-async function sendSignatureRequestEmail({ to, docTitle, senderName, workspaceName, signerName, message, signUrl, expiresAt, fromName, replyTo, businessId, relatedEntityId, initiatedBy }) {
+async function sendSignatureRequestEmail({ to, docTitle, senderName, workspaceName, signerName, message, signUrl, expiresAt, fromName, replyTo, businessId, relatedEntityId, initiatedBy, lang }) {
   if (!to) return { status: 'skipped', error: 'no_recipient' };
-  const subject = `서명 요청 — "${docTitle}"`;
+  const L = mailLang(lang || await resolveRecipientLang({ email: to, businessId }));
+  const subject = L === 'en' ? `Please sign: "${docTitle}"` : `서명 요청 — "${docTitle}"`;
   return deliverEmail({
     to, subject,
-    html: signatureRequestEmailHtml({ docTitle, senderName, workspaceName, signerName, message, signUrl, expiresAt, workspaceContact: contactOf(replyTo) }),
+    html: signatureRequestEmailHtml({ docTitle, senderName, workspaceName, signerName, message, signUrl, expiresAt, workspaceContact: contactOf(replyTo), lang: L }),
     fromName, replyTo,
     template: 'signature_request', relatedEntityType: 'signature',
     businessId: businessId || null, relatedEntityId: relatedEntityId || null, initiatedBy: initiatedBy || null,
@@ -732,7 +766,21 @@ async function sendSignatureRequestEmail({ to, docTitle, senderName, workspaceNa
 // ═══════════════════════════════════════════════════════════════
 // 4. 서명 OTP (보안 메일 — 매트릭스 무관)
 // ═══════════════════════════════════════════════════════════════
-function otpEmailHtml({ docTitle, code }) {
+function otpEmailHtml({ docTitle, code, lang }) {
+  if (mailLang(lang) === 'en') {
+    const bodyEn = `
+    <div style="font-size:14px;color:#334155;line-height:1.6;text-align:center;">
+      Your verification code to sign <b>${escapeHtml(docTitle)}</b>.
+    </div>
+    <div style="margin:24px 0 12px;text-align:center;">
+      <div style="display:inline-block;padding:18px 36px;background:#F0FDFA;border:1px solid #14B8A6;border-radius:12px;font-size:32px;font-weight:800;letter-spacing:8px;color:#0F766E;font-family:ui-monospace,monospace;">${escapeHtml(code)}</div>
+    </div>
+    <div style="margin-top:8px;font-size:12px;color:#64748B;line-height:1.6;text-align:center;">
+      The code is valid for <b>5 minutes</b>.<br>
+      If you didn't request it, you can ignore this email.
+    </div>`;
+    return emailWrap({ title: `${PLATFORM.brand} signing code`, body: bodyEn, lang: 'en' });
+  }
   const body = `
     <div style="font-size:14px;color:#334155;line-height:1.6;text-align:center;">
       <b>${escapeHtml(docTitle)}</b> 서명 본인 확인 인증 코드입니다.
@@ -747,12 +795,13 @@ function otpEmailHtml({ docTitle, code }) {
   return emailWrap({ title: `${PLATFORM.brand} 서명 인증`, body });
 }
 
-async function sendSignatureOtpEmail({ to, docTitle, code, fromName, replyTo }) {
+async function sendSignatureOtpEmail({ to, docTitle, code, fromName, replyTo, businessId, lang }) {
   if (!to) return false;
-  const subject = `서명 인증 코드 ${code}`;
+  const L = mailLang(lang || await resolveRecipientLang({ email: to, businessId }));
+  const subject = L === 'en' ? `Your signing code: ${code}` : `서명 인증 코드 ${code}`;
   // 보낸 사람 = 서명을 요청한 워크스페이스 — 요청은 «워프로랩», 코드는 «PlanQ» 로 오면 피싱처럼 보인다(Fable 2026-10-22).
   return sendEmail({
-    to, subject, html: otpEmailHtml({ docTitle, code }),
+    to, subject, html: otpEmailHtml({ docTitle, code, lang: L }),
     fromName, replyTo,
     template: 'signature_otp', relatedEntityType: 'signature',
   });
@@ -1070,8 +1119,23 @@ async function sendWorkspaceInquiryAckEmail(p) {
 // ═══════════════════════════════════════════════════════════════
 // 설문 요청 (survey v2 — docs/SURVEY_V2_DESIGN.md §5.1) — 받는 사람마다 개인 링크(응답 1회)
 // ═══════════════════════════════════════════════════════════════
-function surveyInviteEmailHtml({ surveyTitle, workspaceName, recipientName, message, respondUrl, closesAt, workspaceContact }) {
+function surveyInviteEmailHtml({ surveyTitle, workspaceName, recipientName, message, respondUrl, closesAt, workspaceContact, lang }) {
   const closesStr = closesAt ? new Date(closesAt).toISOString().slice(0, 10) : '';
+  if (mailLang(lang) === 'en') {
+    const bodyEn = `
+    <div style="font-size:14px;color:#64748B;margin-bottom:6px;">
+      ${recipientName ? `Hi <b>${escapeHtml(recipientName)}</b>, ` : ''}${workspaceName ? `${escapeHtml(workspaceName)} would` : 'We would'} love your answers to a short survey.
+    </div>
+    <div style="font-size:18px;font-weight:700;color:#0F172A;line-height:1.4;margin-top:8px;">${escapeHtml(surveyTitle)}</div>
+    ${closesStr ? `<div style="font-size:12px;color:#92400E;margin-top:6px;font-weight:500;">Closes ${closesStr}</div>` : ''}
+    ${quoteBlock(message)}
+    <div style="margin-top:20px;text-align:center;">
+      ${ctaButton(respondUrl, 'Answer the survey')}
+    </div>
+    <div style="margin-top:12px;font-size:12px;color:#64748B;line-height:1.6;text-align:center;">No sign-in needed — you can answer once. This link is just for you.</div>
+    ${fallbackLink(respondUrl, 'en')}`;
+    return emailWrap({ title: `Survey — ${surveyTitle}`, body: bodyEn, preheader: `${workspaceName || ''} survey — "${surveyTitle}"${closesStr ? ` (closes ${closesStr})` : ''}`, footerOptions: { workspaceName, workspaceContact }, lang: 'en' });
+  }
   const body = `
     <div style="font-size:14px;color:#64748B;margin-bottom:6px;">
       ${recipientName ? `<b>${escapeHtml(recipientName)}</b>님, ` : ''}${workspaceName ? `${escapeHtml(workspaceName)}에서 ` : ''}설문 응답을 부탁드립니다.
@@ -1087,12 +1151,13 @@ function surveyInviteEmailHtml({ surveyTitle, workspaceName, recipientName, mess
   return emailWrap({ title: `설문 — ${surveyTitle}`, body, preheader: `${workspaceName || ''} 설문 — "${surveyTitle}"${closesStr ? ` (마감 ${closesStr})` : ''}`, footerOptions: { workspaceName, workspaceContact } });
 }
 
-async function sendSurveyInviteEmail({ to, subject: subjectOverride, surveyTitle, workspaceName, recipientName, message, respondUrl, closesAt, fromName, replyTo, businessId, recipientId, initiatedBy }) {
+async function sendSurveyInviteEmail({ to, subject: subjectOverride, surveyTitle, workspaceName, recipientName, message, respondUrl, closesAt, fromName, replyTo, businessId, recipientId, initiatedBy, lang }) {
   if (!to) return false;
-  const subject = subjectOverride || `설문 — ${surveyTitle}`;
+  const L = mailLang(lang || await resolveRecipientLang({ email: to, businessId }));
+  const subject = subjectOverride || (L === 'en' ? `Survey — ${surveyTitle}` : `설문 — ${surveyTitle}`);
   return sendEmail({
     to, subject,
-    html: surveyInviteEmailHtml({ surveyTitle, workspaceName, recipientName, message, respondUrl, closesAt, workspaceContact: contactOf(replyTo) }),
+    html: surveyInviteEmailHtml({ surveyTitle, workspaceName, recipientName, message, respondUrl, closesAt, workspaceContact: contactOf(replyTo), lang: L }),
     fromName, replyTo,
     template: 'survey_invite', relatedEntityType: 'survey_recipient', relatedEntityId: recipientId || null,
     businessId, initiatedBy,
@@ -1547,8 +1612,33 @@ async function sendBillingInstructionEmail({ to, kind, workspaceName, itemName, 
 
 // ─── 체험 중 결제 환불 완료 안내 (2026-10-09, docs/TRIAL_REFUND_DESIGN.md §3-8) ───
 //   restoredTo 'trialing' = 체험이 그대로 이어짐(종료일 불변) / 'past_due' = 체험이 이미 끝나 유예(grace) 중.
-async function sendTrialRefundDoneEmail({ to, workspaceName, amount, currency = 'KRW', method, paymentId, restoredTo, trialEndsAt, graceEndsAt, businessId }) {
+async function sendTrialRefundDoneEmail({ to, workspaceName, amount, currency = 'KRW', method, paymentId, restoredTo, trialEndsAt, graceEndsAt, businessId, lang }) {
   if (!to) return false;
+  if (mailLang(lang || await resolveRecipientLang({ email: to, businessId })) === 'en') {
+    const amtEn = currency === 'KRW' ? `₩${Number(amount).toLocaleString('en-US')}` : `${currency === 'USD' ? '$' : `${currency} `}${Number(amount).toLocaleString('en-US', { minimumFractionDigits: currency === 'USD' ? 2 : 0, maximumFractionDigits: 2 })}`;
+    const fmtEn = (d) => (d ? new Date(d).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }) : '');
+    const whereEn = method === 'stripe' || method === 'card' ? 'It has been refunded to the card you paid with (your bank may take 3–7 business days to show it).' : 'It has been sent to the bank account you gave us.';
+    const nextEn = restoredTo === 'trialing'
+      ? `Your trial continues until <b>${escapeHtml(fmtEn(trialEndsAt))}</b>.`
+      : `Your trial has already ended. If no payment is made by <b>${escapeHtml(fmtEn(graceEndsAt))}</b>, the workspace moves to the Free plan (your data stays).`;
+    const bodyEn = `
+    <div style="font-size:18px;font-weight:700;color:#0F172A;line-height:1.4;">Your refund is complete</div>
+    <div style="margin-top:10px;font-size:14px;color:#475569;line-height:1.7;">We refunded the payment made during the trial of ${escapeHtml(workspaceName || 'your workspace')} in full. ${whereEn}</div>
+    <table cellpadding="0" cellspacing="0" role="presentation" style="width:100%;background:#F0FDFA;border:1px solid #99F6E4;border-radius:10px;margin-top:16px;">
+      <tr><td style="padding:14px 16px;">
+        <div style="font-size:11px;color:#0F766E;font-weight:700;letter-spacing:0.4px;">REFUND AMOUNT</div>
+        <div style="margin-top:4px;font-size:24px;font-weight:800;color:#0F172A;letter-spacing:-0.3px;">${amtEn}</div>
+        <div style="margin-top:4px;font-size:12px;color:#475569;font-family:ui-monospace,monospace;">Payment #${paymentId}</div>
+      </td></tr>
+    </table>
+    <div style="margin-top:16px;font-size:14px;color:#475569;line-height:1.7;">${nextEn}</div>`;
+    return sendEmail({
+      to,
+      subject: `${subjectPrefix(workspaceName)} Refund complete #${paymentId}`,
+      html: emailWrap({ title: 'Refund complete', body: bodyEn, lang: 'en' }),
+      template: 'trial_refund_done', relatedEntityType: 'payment', relatedEntityId: paymentId || null, businessId: businessId || null,
+    });
+  }
   const amountStr = currency === 'KRW'
     ? `${Number(amount).toLocaleString('ko-KR')}원`
     : `${currency} ${Number(amount).toLocaleString('en-US')}`;

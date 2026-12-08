@@ -150,6 +150,7 @@ router.post('/email', authenticateToken, ...shareEmailLimiter, async (req, res, 
         message: message ? String(message).slice(0, 1000) : null,
         shareUrl,
         hasPassword: !!entity.share_password_hash,
+        businessId: entity.business_id ?? null,
       });
       results.push({ to: email, sent: ok });
     }
