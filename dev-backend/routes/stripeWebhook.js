@@ -62,6 +62,18 @@ router.post('/', async (req, res) => {
           console.error(`[stripe-webhook] 닫힌 청구에 카드 결제 도착 — 결제 #${pay.id} status=${pay.status}`);
           alertAdmins(pay, `닫힌 청구(${pay.status})에 카드 결제가 들어옴 — Stripe 에서 환불하거나 수동 처리`);
         }
+        // 이미 확정된 청구에 **다른** 결제가 또 도착 — 같은 청구를 두 번 낸 것(웹훅 전 결제창 재오픈 · 입금 확인 뒤 열려 있던 카드 창).
+        //   같은 결제의 재전송(PI 가 같음)은 조용히 넘긴다(Fable 2026-12-08 3차 비차단 1).
+        if (pay && pay.status === 'paid' && event.type === 'checkout.session.completed') {
+          const pi = typeof obj.payment_intent === 'string' ? obj.payment_intent : null;
+          if (pi && pay.stripe_payment_intent && pi !== pay.stripe_payment_intent) {
+            console.error(`[stripe-webhook] 이미 확정된 청구에 다른 카드 결제 도착 — 결제 #${pay.id} (${pay.stripe_payment_intent} ≠ ${pi})`);
+            alertAdmins(pay, `이미 결제 완료된 청구에 카드 결제가 한 번 더 들어옴(${pi}) — Stripe 에서 환불`);
+          } else if (pi && !pay.stripe_payment_intent) {
+            console.error(`[stripe-webhook] 계좌이체로 확정된 청구에 카드 결제 도착 — 결제 #${pay.id} (${pi})`);
+            alertAdmins(pay, `이미 결제 완료(카드 아님)된 청구에 카드 결제가 들어옴(${pi}) — Stripe 에서 환불`);
+          }
+        }
         if (pay && pay.status === 'pending') {
           // ★ 금액·통화 대조 — Stripe 가 받은 값이 결제 건과 다르면 확정하지 않는다(설계 docs/OVERSEAS_USD_BILLING_DESIGN.md «불일치 → 확정 안 됨»).
           //   session 은 amount_total, payment_intent 는 amount. 값이 없는 이벤트는 대조 없이(옛 동작).

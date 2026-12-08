@@ -127,7 +127,11 @@ export default function CheckoutModal({
                 ? t('checkout.errors.usdCardUnavailable', '해외 카드 결제를 준비하고 있습니다. 지금 결제하시려면 support@planq.kr 로 문의해 주세요.')
                 : res.error === 'currency_locked'
                   ? t('checkout.errors.currencyLocked', '이미 결제한 통화가 있어 결제 국가를 바꿀 수 없습니다. support@planq.kr 로 문의해 주세요.')
-                  : t('checkout.errors.checkoutFailed'));
+                  : res.error === 'card_payment_in_progress'
+                    ? t('checkout.errors.cardInProgress')
+                    : res.error === 'card_session_check_failed'
+                      ? t('checkout.errors.cardCheckFailed')
+                      : t('checkout.errors.checkoutFailed'));
           return;
         }
         setPaymentId(res.payment_id);

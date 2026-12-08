@@ -270,6 +270,8 @@ const PlanSettings: React.FC<Props> = ({ businessId }) => {
       if (r.exceeds && r.exceeds.length) {
         const parts = r.exceeds.map((x) => `${t(`usage.${x.key === 'storage_bytes' ? 'storage' : x.key}`, x.key)} ${x.key === 'storage_bytes' ? formatBytes(x.used) : x.used} / ${x.key === 'storage_bytes' ? formatBytes(x.limit) : x.limit}`);
         setTrialSwitchErr(t('trialSwitch.overLimit', { items: parts.join(', '), defaultValue: '지금 사용량이 그 플랜 한도를 넘어 바꿀 수 없어요 — {{items}}' }) as string);
+      } else if (r.error === 'card_payment_in_progress' || r.error === 'card_session_check_failed') {
+        setTrialSwitchErr(t(r.error === 'card_payment_in_progress' ? 'checkout.errors.cardInProgress' : 'checkout.errors.cardCheckFailed') as string);
       } else {
         setTrialSwitchErr(t('trialSwitch.error', '바꾸지 못했어요. 잠시 뒤 다시 시도해 주세요.') as string);
       }

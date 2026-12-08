@@ -210,6 +210,8 @@
       "notifyFailed": "Failed to send notification. Please try again.",
       "paymentInProgress": "A payment is already in progress (transfer reported or card checkout open). Try again after it completes, or check with the workspace owner.",
       "downgradeOwnerOnly": "Only the workspace owner can move to a lower plan.",
+      "cardInProgress": "A card payment is already being processed. Refresh in a moment — if this keeps appearing, contact support@planq.kr.",
+      "cardCheckFailed": "We couldn't check the card payment status. Please try again in a moment.",
       "usdCardUnavailable": "International card payments are coming soon. To subscribe now, please contact support@planq.kr.",
       "currencyLocked": "Your workspace already pays in another currency, so the billing country can't be changed. Please contact support@planq.kr."
     },

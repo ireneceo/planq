@@ -129,7 +129,9 @@ const c = {
 // HTTP 헬퍼
 // ============================================
 async function http(method, url, { headers = {}, body, expectStatus = 200 } = {}) {
-  const hdrs = { ...headers };
+  // Connection: close — 이 파일은 시험 사이에 execSync 로 몇 초씩 막힌다. 그동안 서버가 닫은 keep-alive 소켓을
+  //   다음 요청이 다시 집어 «fetch failed»(UND_ERR_SOCKET)가 났다(2026-12-08 Fable 실측 — 서버 결함이 아니다).
+  const hdrs = { Connection: 'close', ...headers };
   const init = { method, headers: hdrs };
   if (body !== undefined) {
     hdrs['Content-Type'] = 'application/json';

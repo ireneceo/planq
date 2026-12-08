@@ -233,7 +233,7 @@ export async function startTrial(businessId: number, planCode: Exclude<PlanCode,
 
 // 체험 플랜 바꾸기(결제 없음, 체험 종료일 그대로) — 내릴 때 사용량이 넘으면 서버가 409 over_limit + 넘는 항목을 준다.
 export async function switchTrialPlan(businessId: number, planCode: Exclude<PlanCode, 'free' | 'enterprise'>):
-  Promise<{ ok: boolean; exceeds?: Array<{ key: string; used: number; limit: number }> }> {
+  Promise<{ ok: boolean; error?: string; exceeds?: Array<{ key: string; used: number; limit: number }> }> {
   const r = await apiFetch(`/api/plan/${businessId}/trial-plan`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -241,7 +241,7 @@ export async function switchTrialPlan(businessId: number, planCode: Exclude<Plan
   });
   const j = await r.json().catch(() => null);
   if (r.ok && j?.success) return { ok: true };
-  return { ok: false, exceeds: j?.data?.exceeds };
+  return { ok: false, error: j?.message, exceeds: j?.data?.exceeds };
 }
 
 export async function changePlan(
