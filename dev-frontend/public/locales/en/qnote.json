@@ -274,7 +274,10 @@
       "translationLanguage": "Translation language"
     },
     "loadMore": "Load more",
-    "loadingMore": "Loading…"
+    "loadingMore": "Loading…",
+    "notices": {
+      "settingsRestart": "Transcription language or vocabulary changed, so recording is paused. Press [Resume recording] to continue with the new settings."
+    }
   },
   "memoPopup": {
     "title": "Memo",
@@ -511,7 +514,8 @@
         "long": "Long"
       }
     },
-    "footerNote": "You can change settings even while recording"
+    "footerNote": "You can change settings even while recording",
+    "editRecordingHint": "Recording is on — if you change the transcription language or vocabulary, recording pauses and [Resume recording] continues with the new settings. Translation, purpose and participants apply right away."
   },
   "newNoteModal": {
     "title": "New note",

@@ -49,6 +49,8 @@ interface Props {
   presetCaptureMode?: CaptureMode;
   // 업로드 노트처럼 녹음 방식이 없는 노트는 녹음 방식 줄을 그리지 않는다.
   captureHidden?: boolean;
+  // 편집을 녹음 중(또는 멈춤)에 열었다 — 언어·어휘는 다시 시작해야 먹는다는 것을 미리 알린다(2026-12-08)
+  recordingActive?: boolean;
   onClose: () => void;
   onStart: (config: StartConfig) => void;
 }
@@ -122,7 +124,7 @@ function getLanguageLabel(code: string): string {
   return LANGUAGES.find((l) => l.code === code)?.label || code;
 }
 
-const StartMeetingModal = ({ open, userLanguage, editMode, initialConfig, editingSessionId, presetCaptureMode, captureHidden, onClose, onStart }: Props) => {
+const StartMeetingModal = ({ open, userLanguage, editMode, initialConfig, editingSessionId, presetCaptureMode, captureHidden, recordingActive, onClose, onStart }: Props) => {
   const { t } = useTranslation('qnote');
   const { t: tErr } = useTranslation('errors');
   const effectiveUserLanguage = userLanguage || getDefaultLanguageFromBrowser();
@@ -810,6 +812,11 @@ const StartMeetingModal = ({ open, userLanguage, editMode, initialConfig, editin
             <EditModeBanner>
               <strong>{t('startModal.editBanner.prefix', '편집 모드')}</strong>{t('startModal.editBanner.body', ' — 기존 자료는 DB 에 안전하게 저장되어 있습니다. 여기서 ')}<strong>{t('startModal.editBanner.addHighlight', '추가한 항목은 기존 자료에 합쳐')}</strong>{t('startModal.editBanner.middle', '지며, ')}<strong>{t('startModal.editBanner.removeHighlight', 'X 버튼으로 개별 삭제')}</strong>{t('startModal.editBanner.suffix', '할 수 있습니다.')}
               {loadingExisting && <span style={{ marginLeft: 8, color: '#0d9488' }}>{t('startModal.editBanner.loading', '(기존 자료 불러오는 중...)')}</span>}
+            </EditModeBanner>
+          )}
+          {editMode && recordingActive && (
+            <EditModeBanner data-testid="qnote-edit-recording-hint">
+              {t('startModal.editRecordingHint', '녹음 중이에요 — 받아쓰기 언어·어휘를 바꾸면 녹음이 잠시 멈추고, [녹음 이어하기]를 누르면 새 설정으로 녹음돼요. 번역·회의 목적·참석자는 바로 적용돼요.')}
             </EditModeBanner>
           )}
           <Field>

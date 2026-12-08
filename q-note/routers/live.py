@@ -436,6 +436,43 @@ async def _prefetch_answer(
     logger.warning(f'prefetch_answer failed: session={session_id} utt={utterance_id} err={e}')
 
 
+def _parse_allowed_languages(meeting_languages_json: str | None) -> list[str] | None:
+  if not meeting_languages_json:
+    return None
+  try:
+    parsed = json.loads(meeting_languages_json)
+  except (TypeError, ValueError):
+    return None
+  if isinstance(parsed, list) and parsed:
+    return [str(x) for x in parsed if isinstance(x, str)]
+  return None
+
+
+def _build_meeting_context(row) -> dict | None:
+  """LLM 호출용 회의 맥락(목적·참석자·붙여 넣은 자료). 연결 때와 녹음 중 다시 읽기가 같이 쓴다."""
+  ctx = {}
+  if row['brief']:
+    ctx['brief'] = row['brief']
+  if row['participants']:
+    try:
+      ctx['participants'] = json.loads(row['participants'])
+    except (TypeError, ValueError):
+      pass
+  if row['pasted_context']:
+    ctx['pasted_context'] = row['pasted_context']
+  return ctx or None
+
+
+def _parse_keywords(keywords_json: str | None) -> list[str]:
+  if not keywords_json:
+    return []
+  try:
+    raw = json.loads(keywords_json)
+  except (TypeError, ValueError):
+    return []
+  return [str(x) for x in raw if isinstance(x, str)] if isinstance(raw, list) else []
+
+
 def _resolve_deepgram_language(meeting_languages_json: str | None) -> str:
   """
   meeting_languages 에 따라 Deepgram 언어 모드 결정.
@@ -560,38 +597,11 @@ async def websocket_live(websocket: WebSocket, session_id: int = Query(...)):
       translate_enabled = bool(session['translate_enabled'])
       translation_language = session['translation_language'] or None
 
-      # 세션의 allowed languages 파싱 (언어 필터용)
-      allowed_languages: list[str] | None = None
-      if session['meeting_languages']:
-        try:
-          parsed = json.loads(session['meeting_languages'])
-          if isinstance(parsed, list) and parsed:
-            allowed_languages = [str(x) for x in parsed if isinstance(x, str)]
-        except (TypeError, ValueError):
-          pass
-
-      # Build meeting context for LLM calls
-      ctx = {}
-      if session['brief']:
-        ctx['brief'] = session['brief']
-      if session['participants']:
-        try:
-          ctx['participants'] = json.loads(session['participants'])
-        except (TypeError, ValueError):
-          pass
-      if session['pasted_context']:
-        ctx['pasted_context'] = session['pasted_context']
-      meeting_context = ctx or None
-
+      # 세션의 allowed languages 파싱 (언어 필터용) · 회의 맥락 · 어휘 — 녹음 중 다시 읽기(settings:reload)와 같은 함수
+      allowed_languages = _parse_allowed_languages(session['meeting_languages'])
+      meeting_context = _build_meeting_context(session)
       # 세션의 사전 어휘 사전 (사용자 검토된 STT 보정 키워드 리스트)
-      session_keywords: list[str] = []
-      if session['keywords']:
-        try:
-          raw = json.loads(session['keywords'])
-          if isinstance(raw, list):
-            session_keywords = [str(x) for x in raw if isinstance(x, str)]
-        except (TypeError, ValueError):
-          pass
+      session_keywords: list[str] = _parse_keywords(session['keywords'])
   except Exception as e:
     logger.error(f'Session check failed: {e}')
     await websocket.close(code=1011)
@@ -1173,15 +1183,27 @@ async def websocket_live(websocket: WebSocket, session_id: int = Query(...)):
               async with db_connect() as _db:
                 _db.row_factory = aiosqlite.Row
                 _cur = await _db.execute(
-                  'SELECT translate_enabled, translation_language FROM sessions WHERE id = ?',
+                  'SELECT translate_enabled, translation_language, meeting_languages, brief, participants, '
+                  'pasted_context, keywords FROM sessions WHERE id = ?',
                   (session_id,)
                 )
                 _row = await _cur.fetchone()
               if _row:
+                # 2026-12-08 (Irene «녹음 중 설정을 바꾸면 적용이 안 되고 … 다시 시작하게 안내»)
+                #   지금 연결에서 바로 바꿀 수 있는 것: 번역 · 언어 거름 · 회의 맥락(목적·참석자·자료).
+                #   Deepgram 연결에 박힌 것(받아쓰기 언어 · 어휘)은 새 연결이어야 먹는다 → needs_restart 로 화면에 알린다.
                 translate_enabled = bool(_row['translate_enabled'])
                 translation_language = _row['translation_language'] or None
+                allowed_languages = _parse_allowed_languages(_row['meeting_languages'])
+                meeting_context = _build_meeting_context(_row)
+                _new_lang = _resolve_deepgram_language(_row['meeting_languages'])
+                _new_kw = _parse_keywords(_row['keywords'])
+                _needs_restart = (_new_lang != dg_language) or (sorted(_new_kw) != sorted(session_keywords))
                 logger.info(f'session={session_id} settings reloaded: '
-                            f'translate={translate_enabled} to={translation_language}')
+                            f'translate={translate_enabled} to={translation_language} '
+                            f'lang={dg_language}->{_new_lang} kw_changed={sorted(_new_kw) != sorted(session_keywords)} '
+                            f'needs_restart={_needs_restart}')
+                await websocket.send_json({'type': 'settings_reloaded', 'needs_restart': _needs_restart})
             except Exception as _e:
               logger.warning(f'settings reload failed: {_e}')
         except json.JSONDecodeError:
