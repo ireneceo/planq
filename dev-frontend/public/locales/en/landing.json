@@ -486,7 +486,7 @@
         "lead": "An information DB for what your team keeps reusing — accounts, contacts, pricing, policies, checklists — stored item by item. Product how-tos are right alongside.",
         "bullets": {
           "0": "Add fields to organize items like a table · bulk CSV import · secret fields stay masked",
-          "1": "Korean-language help search",
+          "1": "Searchable product help, in English and Korean",
           "2": "Grounds Cue & mail AI replies"
         }
       },
