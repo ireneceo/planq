@@ -34,7 +34,7 @@ Fable 은 되돌릴 수 없는 것(권한·결제·공개 링크·외부 발송)
 | 무엇 | 판정 | 검사 |
 |---|---|---|
 | 기능이 죽음 | 누르면 오류 화면·pageerror·«찾을 수 없음» · 눌러도 화면/요청/이동/파일창/내려받기 0 | `patrol` |
-| 화면이 깨짐 | 화면 밖 삐져나감 · 누를 것끼리 겹침 · 그려지지 않는 버튼 · 가로 넘침 | `screenbreak` `patrol` |
+| 화면이 깨짐 | 화면 밖 삐져나감 · 누를 것끼리 겹침 · 그려지지 않는 버튼 · 가로 넘침 · **글자 칸 짓눌림(3줄 이상인데 한 줄이 글자 4개 폭 미만 = 세로로 쌓임)** | `screenbreak` `patrol`(연 창 안) · 판정기 `scripts/e2e/lib/crushed-text.js` |
 | 연 창이 깨짐 | 창이 화면 밖 · 위/아래가 헤더 등에 가려짐 · 내용 잘림 · 폰 패널 빈자리 | `patrol`(연 창 판정) `mobilepanels` `modaltop` |
 | 모바일 입력 | 키보드 위에 보임 · 헤더 밑에 안 숨음 · 내리면 원래대로 · 입력 중 캐럿 보임 · 한글 조합 | `mobile` `mobilesweep` `caret` `hangulime` |
 | 통일 | 머리줄 같은 자리·높이 · 스크롤에 안 딸려 감 · 밴드 2개 · 본문 여백 · 프로젝트 탭 열 · 컨트롤 높이 | `headerdrift` `detailband` `bodygutter` `projecttabs` `headerrow` `tabletchrome` |
@@ -50,6 +50,17 @@ Fable 은 되돌릴 수 없는 것(권한·결제·공개 링크·외부 발송)
 
 **UI 묶음** (프론트 화면을 만졌으면 /검증에서 필수): `screenbreak,mobilesweep,mobilepanels,headerdrift,modaltop,dropdowns`
 + `PATROL_ROUTES=<고친 화면> node scripts/e2e/run.js --suite patrol`(그 화면 7환경 버튼·연 창).
+
+### 3-4. 2026-12-08 — «누를 것» 만 재던 구멍
+> Irene: *"업무후보 선택해서 나오는 이 영역이 엉망이야. 한줄로 긴 문장이 개판으로 나와 … 이런 ui가 절대 완료되지 않게 검증에서 ui/ux 점검 못해??"*
+
+Q talk 우측 «업무 후보» 합치기 바의 안내 문구가 `flex:1; min-width:0` 이라 옆 단추 두 개에 밀려 데스크탑(패널 291px)에서
+**폭 14px·19줄** 로 세로로 쌓였다. `screenbreak`·`patrol` 은 버튼·링크·입력(누를 것)의 넘침·겹침·가림만 쟀고, 단추는 멀쩡히 보이고
+눌렸으니 전부 초록이었다. 후보 합치기 카나리도 «바가 있나·단추가 켜지나» 만 봤다(기능만 재고 모양은 안 잼).
+- 판정기 `lib/crushed-text.js` — 텍스트 노드를 Range 로 줄별로 재서 «3줄+ · 가장 넓은 줄 < 글자 크기×4» 면 실패. 양성 대조군 `crushedControl`.
+- 연결: `screenbreak`(18화면×3폭 전체 · 대조군 포함) · `patrol`(누를 때마다 연 창 안) · `candmerge`(1개·2개 고른 바 · 안내 2줄 이하).
+- 고치기 전 화면으로 돌려 빨강(1440 «16줄 폭 10px» · 390 «안내 3줄») 확인 → 고친 뒤 초록.
+- ★ **새 «선택 바·안내 줄» 을 만들면** 글 칸에 `flex:1; min-width:0` 만 주고 단추와 한 줄에 두지 않는다 — 글 칸에 최소 폭(basis)을 주고 단추 묶음은 `margin-left:auto` 로, 모자라면 다음 줄로 감기게.
 
 ## 4. 검사기 자체를 믿는 법
 - **양성 대조군**: 결함을 일부러 되살렸을 때 빨개지는지(`PATROL_CONTROL=1` 등). 안 빨개지면 초록은 거짓이다.

@@ -9,10 +9,13 @@
 //        (층이 다르면 — 우하단 떠 있는 버튼·배너·드로어 — 의도된 겹침이다. 스크롤 상자에 잘려 안 보이는 것도 뺀다)
 //     ③ 그려지지 않는 버튼 — 화면 안에 있는데 가운데를 눌러도 그 버튼이 아닌 것이 잡힌다
 //        (단, 우하단 떠 있는 버튼·드로어처럼 **의도적으로 위에 뜨는 것**에 가린 것은 따로 센다 — 경고)
+//     ④ 글자 칸 짓눌림 — 글이 3줄 이상인데 가장 넓은 줄이 글자 4개 폭도 안 된다(세로로 쌓임 · lib/crushed-text.js)
+//        (2026-12-08 Irene «한줄로 긴 문장이 개판» — 업무 후보 합치기 바 안내가 14px 로 눌려 19줄. ①~③ 은 누를 것만 재서 못 봤다)
 //   경고(실패 아님): 터치 폭에서 36px 미만 누를 것 개수 — 전부 고칠 대상이 아니라 추세를 본다.
 //
 //   ★ 양성 대조군 — 가로로 넘치는 요소와 겹치는 버튼 두 개를 심으면 ①② 가 실패로 뒤집혀야 한다.
 const b = require('./lib/browser');
+const { crushedText, crushedControl } = require('./lib/crushed-text');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const ROUTES = [
@@ -149,6 +152,8 @@ async function run() {
       await page.evaluate(() => { const x = document.getElementById('__sb_probe'); x && x.remove(); });
       push(`${v.key} · 대조군: 심은 삐져나감·겹침을 잡는다`, ctl.offRight.some((o) => /CCCC/.test(o)) && ctl.overlaps.some((o) => /AAAA/.test(o) && /BBBB/.test(o)),
         `삐져나감 ${JSON.stringify(ctl.offRight)} · 겹침 ${JSON.stringify(ctl.overlaps.filter((o) => /AAAA/.test(o)))}`);
+      const crushCtl = await crushedControl(page);
+      push(`${v.key} · 대조군: 심은 «글자 세로 쌓임» 을 잡는다`, crushCtl, `잡음=${crushCtl}`);
 
       for (const route of ROUTES) {
         await b.gotoSPA(page, route);
@@ -161,6 +166,8 @@ async function run() {
         if (m.offRight.length) bad.push(`화면 밖으로 삐져나감 ${m.offRight.length}: ${m.offRight.join(' / ')}`);
         if (m.overlaps.length) bad.push(`겹침 ${m.overlaps.length}: ${m.overlaps.slice(0, 3).join(' / ')}`);
         if (m.hidden.length) bad.push(`안 그려짐 ${m.hidden.length}: ${m.hidden.slice(0, 3).join(' / ')}`);
+        const crushed = await crushedText(page);
+        if (crushed.length) bad.push(`글자 세로로 쌓임 ${crushed.length}: ${crushed.slice(0, 3).map((c) => `«${c.text}» ${c.lines}줄·폭 ${c.width}px @ ${c.where}`).join(' / ')}`);
         const info = `누를 것 ${m.n} · 떠 있는 층에 가림 ${m.coveredByFloating}${v.touch ? ` · 36px 미만 ${m.small}(경고)` : ''}`;
         push(`${v.key} · ${route}`, bad.length === 0, bad.length ? `${bad.join(' · ')} · ${info}` : info);
       }
@@ -172,4 +179,4 @@ async function run() {
   return results;
 }
 
-module.exports = { name: '화면 깨짐 전수 점검 — 가로 넘침·버튼 겹침·안 그려진 버튼 (주요 18화면 × 3폭)', run };
+module.exports = { name: '화면 깨짐 전수 점검 — 가로 넘침·버튼 겹침·안 그려진 버튼·글자 세로 쌓임 (주요 18화면 × 3폭)', run };

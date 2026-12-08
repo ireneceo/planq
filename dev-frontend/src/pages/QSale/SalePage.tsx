@@ -543,6 +543,9 @@ export default function SalePage({ embedded = false }: { embedded?: boolean } = 
         </EmptyBox>
       ) : (
         <>
+          {/* 좁은 폭(태블릿·폰)에서는 표를 눌러 담지 않고 옆으로 민다 — 눌러 담으면 담당자 이름이 37px 로 3줄이 되고
+              «예상» 열이 화면 밖으로 잘렸다(2026-12-08 screenbreak «글자 세로 쌓임» 834px 실측) */}
+          <TableScroll data-testid="sale-clients-table-scroll">
           <Table>
             <thead>
               <tr>
@@ -577,7 +580,7 @@ export default function SalePage({ embedded = false }: { embedded?: boolean } = 
                     <Td><Dim>{c.email || '—'}</Dim></Td>
                     <Td><AccessBadge $kind={c.access_kind} title={t(`access.${c.access_kind}_hint`) as string}>{t(`access.${c.access_kind}`) as string}</AccessBadge></Td>
                     <Td><StageBadge $stage={c.sales_stage} title={t(`stage.${c.sales_stage}_hint`) as string}>{t(`stage.${c.sales_stage}`) as string}</StageBadge></Td>
-                    <Td><Dim>{c.assigned_member?.name ? <PersonName userId={c.assigned_member.id} name={c.assigned_member.name} testId="sale-assignee-name" /> : '—'}</Dim></Td>
+                    <Td><OneLine>{c.assigned_member?.name ? <PersonName userId={c.assigned_member.id} name={c.assigned_member.name} testId="sale-assignee-name" /> : '—'}</OneLine></Td>
                     <Td>
                       {c.last_touch_at
                         ? <Dim title={formatDateTime(c.last_touch_at)}>{formatTimeAgo(c.last_touch_at)}</Dim>
@@ -594,6 +597,7 @@ export default function SalePage({ embedded = false }: { embedded?: boolean } = 
               })}
             </tbody>
           </Table>
+          </TableScroll>
           <FootRow>
             <Dim>{t('list.count', { count: total }) as string}</Dim>
             {/* 보이는 목록(검색·필터 적용본)을 그대로 내보낸다 — 옛 설정 > 고객 의 [엑셀] 을 옮겼다(#225) */}
@@ -696,8 +700,11 @@ const QuotaCta = styled.button`
   text-decoration: underline; text-underline-offset: 2px;
   &:hover { color: #E11D48; }
 `;
+const TableScroll = styled.div`
+  overflow-x: auto; -webkit-overflow-scrolling: touch; border-radius: 12px;
+`;
 const Table = styled.table`
-  width: 100%; border-collapse: separate; border-spacing: 0;
+  width: 100%; min-width: 900px; border-collapse: separate; border-spacing: 0;
   background: #fff; border: 1px solid #E2E8F0; border-radius: 12px; overflow: hidden;
 `;
 const Th = styled.th`
@@ -715,6 +722,7 @@ const NameCell = styled.div`display: flex; flex-direction: column; gap: 2px; min
   strong { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }`;
 const CompanySub = styled.span`font-size: 0.75rem; color: #94A3B8;`;
 const Dim = styled.span`font-size: 0.75rem; color: #64748B;`;
+const OneLine = styled(Dim)`display: block; max-width: 160px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;`;
 /* 배지는 컨트롤이 아니다 — 높이를 고정하지 않고 padding 으로 키운다(글자 배율을 따라가야 한다) */
 const AccessBadge = styled.span<{ $kind: AccessKind }>`
   display: inline-flex; align-items: center; padding: 3px 8px; border-radius: 999px; line-height: 1.3;

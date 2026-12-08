@@ -21,6 +21,7 @@ const fs = require('fs');
 const path = require('path');
 const puppeteer = require('/opt/planq/dev-backend/node_modules/puppeteer');
 const b = require('./lib/browser');
+const { crushedText } = require('./lib/crushed-text');
 
 const ROUTES_ALL = [
   '/dashboard', '/inbox', '/tasks', '/talk', '/mail', '/calendar', '/notes', '/docs', '/files', '/info',
@@ -451,6 +452,9 @@ async function patrolEnv(browser, env, routes, maxN, report, creds) {
           await b.sleep(300);
           const oj = await page.evaluate(OPENED_JUDGE).catch(() => null);
           if (oj && oj.issues.length) findings.push({ route, button: name, kind: '연 창 모양', detail: `[${oj.name}] ${oj.issues.join(' · ')}`.slice(0, 260), severity: 'FAIL' });
+          // 연 창 안 글자 칸이 짓눌려 세로로 쌓였나 (2026-12-08 — 업무 후보 합치기 바 안내 14px·19줄)
+          const crushed = await crushedText(page, '[aria-modal="true"], [data-pq-drawer-panel]');
+          if (crushed.length) findings.push({ route, button: name, kind: '글자 세로로 쌓임', detail: crushed.slice(0, 3).map((c) => `«${c.text}» ${c.lines}줄·폭 ${c.width}px @ ${c.where}`).join(' / ').slice(0, 260), severity: 'FAIL' });
           openedJudged += 1;
         }
         if (react.fallback.length) {

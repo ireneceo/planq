@@ -135,12 +135,18 @@ const CandidateMergeBar: React.FC<Props> = ({ candidates, selectedIds, onChangeS
 
       {selected.length > 0 && (
         <Bar data-testid="candidate-merge-bar">
-          <BarCount>{t('candidate.mergeBox.selected', { count: selected.length, defaultValue: '{{count}}개 선택' }) as string}</BarCount>
-          <BarHint>{selected.length < 2 ? (t('candidate.mergeBox.needTwo', { defaultValue: '2개 이상 고르면 하나로 합칠 수 있어요' }) as string) : ''}</BarHint>
-          <BarClear type="button" onClick={() => onChangeSelected([])}>{t('candidate.mergeBox.clear', { defaultValue: '선택 해제' }) as string}</BarClear>
-          <BarPrimary type="button" data-testid="candidate-merge-open" disabled={selected.length < 2} onClick={() => openDialog(selected)}>
-            {t('candidate.mergeBox.open', { defaultValue: '합쳐서 업무 만들기' }) as string}
-          </BarPrimary>
+          {/* 글줄(개수·안내)과 단추 줄을 나눈다 — 자리가 모자라면 단추가 아래 줄로 내려가고 글은 패널 폭을 다 쓴다.
+              (2026-12-08 Irene «한줄로 긴 문장이 개판»: 안내가 flex:1·min-width:0 이라 단추에 밀려 14px 로 눌려 글자가 19줄로 세로로 쌓였다) */}
+          <BarText $hint={selected.length < 2}>
+            <BarCount>{t('candidate.mergeBox.selected', { count: selected.length, defaultValue: '{{count}}개 선택' }) as string}</BarCount>
+            {selected.length < 2 && <BarHint>{t('candidate.mergeBox.needTwo', { defaultValue: '2개 이상 고르면 하나로 합칠 수 있어요' }) as string}</BarHint>}
+          </BarText>
+          <BarActions>
+            <BarClear type="button" onClick={() => onChangeSelected([])}>{t('candidate.mergeBox.clear', { defaultValue: '선택 해제' }) as string}</BarClear>
+            <BarPrimary type="button" data-testid="candidate-merge-open" disabled={selected.length < 2} onClick={() => openDialog(selected)}>
+              {t('candidate.mergeBox.open', { defaultValue: '합쳐서 업무 만들기' }) as string}
+            </BarPrimary>
+          </BarActions>
         </Bar>
       )}
 
@@ -190,13 +196,13 @@ const CandidateMergeBar: React.FC<Props> = ({ candidates, selectedIds, onChangeS
 export default CandidateMergeBar;
 
 const Suggest = styled.div`
-  display: flex; align-items: center; gap: 8px; margin-bottom: 10px;
+  display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 10px;
   padding: 8px 10px; border-radius: 8px; background: #FFF1F2; border: 1px solid #FECDD3;
 `;
-const SuggestText = styled.div`flex: 1; min-width: 0; font-size: 0.75rem; font-weight: 600; color: #9F1239; line-height: 1.4; word-break: break-word;`;
+const SuggestText = styled.div`flex: 1 1 160px; min-width: 0; font-size: 0.75rem; font-weight: 600; color: #9F1239; line-height: 1.4; word-break: keep-all; overflow-wrap: anywhere;`;
 const SuggestTitle = styled.span`font-weight: 500; color: #BE123C;`;
 const SuggestBtn = styled.button`
-  flex-shrink: 0; padding: 5px 12px; border-radius: 6px; border: 1px solid #FDA4AF; background: #FFF;
+  flex-shrink: 0; margin-left: auto; white-space: nowrap; padding: 5px 12px; border-radius: 6px; border: 1px solid #FDA4AF; background: #FFF;
   color: #BE123C; font-size: 0.75rem; font-weight: 700; cursor: pointer; &:hover { background: #FFE4E6; }
 `;
 const Bar = styled.div`
@@ -204,13 +210,21 @@ const Bar = styled.div`
   display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; margin-bottom: 10px;
   padding: 8px 10px; border-radius: 8px; background: #F0FDFA; border: 1px solid #99F6E4;
 `;
-const BarCount = styled.span`font-size: 0.75rem; font-weight: 700; color: #0F766E;`;
-const BarHint = styled.span`flex: 1; min-width: 0; font-size: 0.6875rem; color: #64748B;`;
+// 안내가 있으면 글줄이 최소 200px 를 요구한다 — 패널이 좁으면(데스크탑 291px·태블릿 391px) 단추가 아래 줄로 내려간다
+const BarText = styled.div<{ $hint: boolean }>`
+  flex: ${(p) => (p.$hint ? '1 1 200px' : '1 1 auto')}; min-width: 0;
+  display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px;
+`;
+const BarActions = styled.div`display: flex; align-items: center; gap: 4px; margin-left: auto; flex-shrink: 0;`;
+const BarCount = styled.span`font-size: 0.75rem; font-weight: 700; color: #0F766E; white-space: nowrap;`;
+const BarHint = styled.span`font-size: 0.6875rem; color: #64748B; line-height: 1.4; word-break: keep-all; overflow-wrap: anywhere;`;
 const BarClear = styled.button`
+  white-space: nowrap;
   padding: 5px 10px; border: none; background: transparent; color: #64748B; font-size: 0.75rem; font-weight: 500; cursor: pointer;
   &:hover { color: #0F172A; }
 `;
 const BarPrimary = styled.button`
+  white-space: nowrap;
   padding: 6px 12px; background: #14B8A6; color: #FFF; border: none; border-radius: 6px;
   font-size: 0.75rem; font-weight: 700; cursor: pointer;
   &:hover:not(:disabled) { background: #0D9488; } &:disabled { opacity: 0.5; cursor: not-allowed; }

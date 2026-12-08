@@ -2,12 +2,33 @@ require('./lib/mem-slot');
 // 업무 후보 합치기 (2026-12-07 · docs/TASK_CANDIDATE_MERGE_DESIGN.md) — Q talk 우측 «업무 후보» 칸 실브라우저 판정.
 //   폭 3개(1440·1024·390): ① 후보 카드에 체크박스 ② 1개 고르면 바 + «합치기» 비활성 ③ 2개 고르면 활성
 //   ④ AI 덩어리 제안 띠가 보이는가(bundle_key 같은 후보 2개) ⑤ 창이 화면 안에 보이고(elementFromPoint) 제목·할 일 목록이 채워짐
+//   ②b·②c·③b 바 모양 — 글자 세로 쌓임 0 · 안내 2줄 이하 · 단추가 바 안 (2026-12-08)
 //   ⑥ [업무 만들기] → 후보가 목록에서 빠지고 DB 에 업무 1개 + 후보 registered/merged.
 //   시험 데이터: ws6 대화 3661 에 [확인용] 후보를 폭마다 새로 심는다(만든 업무는 [확인용] 이라 7일 뒤 정리).
 //   ★ 검사한 수를 같이 출력한다(0개 검사 통과 ≠ 통과).
 require('/opt/planq/dev-backend/node_modules/dotenv').config({ path: '/opt/planq/dev-backend/.env' });
 const { sequelize } = require('/opt/planq/dev-backend/config/database');
 const { launch, login, goto, sleep } = require('./lib/browser');
+const { crushedText, crushedControl } = require('./lib/crushed-text');
+
+// 바·제안 띠 모양 (2026-12-08 Irene «한줄로 긴 문장이 개판» — 안내가 14px 로 눌려 19줄이던 것)
+//   글자 세로 쌓임 0 · 안내 문구 2줄 이하 · 단추가 바 안에 있고 글과 겹치지 않음
+async function barShape(page) {
+  const crushed = await crushedText(page, '[data-testid="candidate-merge-bar"], [data-testid="candidate-bundle-suggest"]');
+  const geo = await page.evaluate(() => {
+    const bar = document.querySelector('[data-testid="candidate-merge-bar"]');
+    if (!bar) return { ok: false };
+    const br = bar.getBoundingClientRect();
+    const btn = bar.querySelector('[data-testid="candidate-merge-open"]').getBoundingClientRect();
+    const hint = [...bar.querySelectorAll('span')].find((e) => (e.textContent || '').length > 12);
+    let hintLines = 0;
+    if (hint) { const r = document.createRange(); r.selectNodeContents(hint); const tops = []; [...r.getClientRects()].forEach((q) => { if (!tops.some((t) => Math.abs(t - q.top) < 4)) tops.push(q.top); }); hintLines = tops.length; }
+    const hr = hint ? hint.getBoundingClientRect() : null;
+    const overlap = hr ? !(hr.right <= btn.left || hr.left >= btn.right || hr.bottom <= btn.top || hr.top >= btn.bottom) : false;
+    return { ok: true, barW: Math.round(br.width), barH: Math.round(br.height), hintLines, overlap, btnInside: btn.right <= br.right + 1 && btn.left >= br.left - 1 };
+  });
+  return { crushed, geo };
+}
 
 const CONV = 3661;
 const CREDS = { email: 'owner@test.planq.kr', password: 'Test1234!' };
@@ -40,6 +61,7 @@ async function run() {
     try {
       await page.setViewport({ width: vp.w, height: vp.h, isMobile: vp.mobile, hasTouch: vp.mobile });
       await login(page, CREDS);
+      if (vp.w === 1440) check(await crushedControl(page), '대조군: 심은 «글자 세로 쌓임» 을 판정기가 잡는다');
       // 작업대(우측 패널) 펼침 상태로
       await page.evaluate(() => { try { localStorage.setItem('qtalk_right_collapsed', '0'); } catch { /* */ } });
       await goto(page, `/talk?conv=${CONV}`);
@@ -82,10 +104,16 @@ async function run() {
         return { bar: !!bar, disabled: btn ? btn.disabled : null };
       });
       check(st1.bar && st1.disabled === true, `② 1개 → 바 보임·합치기 비활성 (bar=${st1.bar} disabled=${st1.disabled})`);
+      const sh1 = await barShape(page);
+      check(sh1.crushed.length === 0, `②b 바·제안 띠 글자 세로 쌓임 0 (${sh1.crushed.map((c) => `«${c.text}» ${c.lines}줄 폭${c.width}`).join(' / ') || '없음'})`);
+      check(sh1.geo.ok && sh1.geo.hintLines >= 1 && sh1.geo.hintLines <= 2 && !sh1.geo.overlap && sh1.geo.btnInside,
+        `②c 안내 ${sh1.geo.hintLines}줄(1~2) · 단추와 안 겹침 · 단추 바 안 (바 ${sh1.geo.barW}×${sh1.geo.barH})`);
       check(await pick(`별건 문구 ${tag}`), '둘째 후보 체크');
       await sleep(300);
       const st2 = await page.evaluate(() => { const b = document.querySelector('[data-testid="candidate-merge-open"]'); return b ? b.disabled : null; });
       check(st2 === false, `③ 2개 → 합치기 활성 (disabled=${st2})`);
+      const sh2 = await barShape(page);
+      check(sh2.crushed.length === 0 && sh2.geo.btnInside, `③b 2개일 때 바 글자 세로 쌓임 0 · 단추 바 안 (바 ${sh2.geo.barW}×${sh2.geo.barH})`);
       await page.evaluate(() => document.querySelector('[data-testid="candidate-merge-open"]').click());
       await sleep(700);
       const dlg = await page.evaluate(() => {
