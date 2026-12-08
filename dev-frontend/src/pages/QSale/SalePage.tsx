@@ -701,7 +701,7 @@ const QuotaCta = styled.button`
   &:hover { color: #E11D48; }
 `;
 const TableScroll = styled.div`
-  overflow-x: auto; -webkit-overflow-scrolling: touch; border-radius: 12px;
+  overflow-x: auto; border-radius: 12px;
 `;
 const Table = styled.table`
   width: 100%; min-width: 900px; border-collapse: separate; border-spacing: 0;
