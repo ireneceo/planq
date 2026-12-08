@@ -98,6 +98,9 @@ const BASE_CSS = `
   .body-content ul[data-type="taskList"] { list-style: none; padding-left: 4px; }
   .body-content ul[data-type="taskList"] li { display: flex; gap: 6px; align-items: flex-start; }
   .body-content ul[data-type="taskList"] li[data-checked="true"] > div { color: #94A3B8; text-decoration: line-through; }
+  /* 할 일 칸 — 안쪽 문단 여백이 글을 아래로 밀어 ☑ 가 글보다 떠 보였다(2026-12-08 실측). 문단 여백은 항목 사이로 옮긴다 */
+  .body-content ul[data-type="taskList"] li { margin: 0 0 4px; }
+  .body-content ul[data-type="taskList"] li > div > p { margin: 0; }
   /* 페이지 블록(2026-11-30) — 화면과 같은 모양 한 벌(utils/pqPageBlocks PAGE_CSS) */
   ${require('../utils/pqPageBlocks').PAGE_CSS}
 `;
@@ -367,7 +370,11 @@ function nodeToHtml(n) {
     case 'codeBlock': return `<pre><code>${inner}</code></pre>`;
     case 'horizontalRule': return `<hr/>`;
     case 'hardBreak': return `<br/>`;
-    case 'table': return `<table>${inner}</table>`;
+    case 'table': {
+      // 머리 줄(칸이 전부 th 인 첫 줄)은 thead 로 — 표가 쪽을 넘으면 다음 쪽에도 머리 줄이 다시 찍힌다(2026-12-08 Fable 비차단 지적)
+      const m = /^<tr>((?:<th[\s>][\s\S]*?<\/th>)+)<\/tr>/.exec(inner);
+      return m ? `<table><thead>${m[0]}</thead><tbody>${inner.slice(m[0].length)}</tbody></table>` : `<table>${inner}</table>`;
+    }
     case 'tableRow': return `<tr>${inner}</tr>`;
     // 칸 채우기 색(2026-10-12) — #rrggbb 모양만(편집기 PqTableCell 과 같은 규칙)
     case 'tableCell': return `<td${span}${cellFillAttr(a)}>${inner}</td>`;

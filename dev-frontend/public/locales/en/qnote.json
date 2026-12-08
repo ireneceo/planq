@@ -754,7 +754,9 @@
     "aiRequest": "AI request",
     "transcript": "Transcript",
     "body": "Body",
-    "brief": "Meeting brief"
+    "brief": "Meeting brief",
+    "kindVoice": "Meeting notes",
+    "kindMemo": "Memo"
   },
   "recorderDevice": {
     "sameDevice": "another tab on this device",

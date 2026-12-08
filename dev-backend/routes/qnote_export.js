@@ -61,6 +61,10 @@ function readPayload(req) {
   const b = req.body || {};
   const title = String(b.title || '').trim().slice(0, 200) || 'note';
   const subtitle = String(b.subtitle || '').trim().slice(0, 500);
+  // 머리 줄 날짜 = 노트 날짜(화면이 자기 시간대로 YYYY-MM-DD 로 보낸다 — 서버가 UTC 로 자르면 하루 어긋난다)
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(String(b.date || '')) ? String(b.date) : null;
+  // 머리 줄 맨 위 작은 글자(«회의록»·«메모») — 없으면 «NOTE»
+  const kind = String(b.kind || '').replace(/[\r\n]/g, ' ').trim().slice(0, 20) || 'note';
   let raw = b.content;
   if (typeof raw === 'string') {
     if (raw.length > MAX_JSON_CHARS) return { error: 'too_large' };
@@ -72,7 +76,7 @@ function readPayload(req) {
   const content = sanitize(raw, counter);
   if (!content || content.type !== 'doc') return { error: 'invalid_content' };
   if (counter.n > MAX_NODES) return { error: 'too_large' };
-  return { title, subtitle, content };
+  return { title, subtitle, date, kind, content };
 }
 
 async function businessForHeader(req) {
@@ -89,8 +93,14 @@ async function buildHtml(req, p) {
   const business = await businessForHeader(req);
   // 문서 PDF 와 같은 틀 — 머리 줄 «NOTE · 워크스페이스 · 날짜 · 부제(길이·참석자)»
   return postPdfHtml({
-    title: p.title, category: 'note', content_json: p.content, created_at: new Date().toISOString(),
+    title: p.title, category: p.kind, content_json: p.content, created_at: p.date || new Date().toISOString(),
   }, p.subtitle ? { name: p.subtitle } : null, business, null);
+}
+
+/** 파일 이름 — 화면 utils/qnoteExportDoc.fileSafe 와 같은 규칙(금지 글자 · 60자 · 끝 마침표/공백 떼기 — «…했습니다..pdf» 방지) */
+function fileBase(title) {
+  const v = String(title || '').replace(/[\\/:*?"<>|\r\n\t]/g, '_').replace(/\s+/g, ' ').trim().slice(0, 60).replace(/[.\s]+$/, '');
+  return v || 'note';
 }
 
 const limiter = perUserDaily('qnote-export', { perMin: 10, perDay: 200 });
@@ -104,8 +114,11 @@ router.post('/:format', authenticateToken, ...limiter, async (req, res, next) =>
 
     if (format === 'docx') {
       const { buildDocx, sendDocx } = require('../services/docxService');
-      const buf = await buildDocx({ title: p.title, subtitle: p.subtitle, content: p.content });
-      return sendDocx(res, buf, p.title);
+      // 워드 머리 줄도 PDF 와 같은 정보 — «회의록 · 워크스페이스 · 날짜 · 참석자»
+      const biz = await businessForHeader(req);
+      const bizName = biz.legal_name || biz.brand_name || biz.name || '';
+      const buf = await buildDocx({ title: p.title, subtitle: [p.kind === 'note' ? '' : p.kind, bizName, p.date, p.subtitle].filter(Boolean).join(' · '), content: p.content });
+      return sendDocx(res, buf, fileBase(p.title));
     }
     const html = await buildHtml(req, p);
     if (format === 'html') {
@@ -115,13 +128,19 @@ router.post('/:format', authenticateToken, ...limiter, async (req, res, next) =>
       return res.send(html);
     }
     const { renderPdfFromHtml } = require('../services/pdfService');
-    const pdf = await renderPdfFromHtml(html);
-    const asciiName = p.title.replace(/[^\w-]/g, '_').slice(0, 80) || 'note';
+    // 쪽 번호 — 여러 쪽 회의록을 인쇄해 돌려도 순서가 보이게(아래 여백 안, 머리는 비움)
+    const pdf = await renderPdfFromHtml(html, {
+      headerTemplate: '<div></div>',
+      footerTemplate: '<div style="width:100%;font-size:8px;color:#94A3B8;text-align:center;"><span class="pageNumber"></span> / <span class="totalPages"></span></div>',
+    });
+    const base = fileBase(p.title);
+    const asciiName = base.replace(/[^\w-]/g, '_') || 'note';
     res.setHeader('Content-Type', 'application/pdf');
-    res.setHeader('Content-Disposition', `attachment; filename="${asciiName}.pdf"; filename*=UTF-8''${encodeURIComponent(`${p.title}.pdf`)}`);
+    res.setHeader('Content-Disposition', `attachment; filename="${asciiName}.pdf"; filename*=UTF-8''${encodeURIComponent(`${base}.pdf`)}`);
     return res.send(pdf);
   } catch (err) { next(err); }
 });
 
 module.exports = router;
+module.exports._fileBase = fileBase;
 module.exports._sanitize = (n) => sanitize(n, { n: 0 });

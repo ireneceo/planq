@@ -754,7 +754,9 @@
     "aiRequest": "AI 추가 요청",
     "transcript": "녹취",
     "body": "본문",
-    "brief": "회의 안내"
+    "brief": "회의 안내",
+    "kindVoice": "회의록",
+    "kindMemo": "메모"
   },
   "recorderDevice": {
     "sameDevice": "이 기기의 다른 탭",

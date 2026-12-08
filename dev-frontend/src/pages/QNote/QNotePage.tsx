@@ -103,7 +103,7 @@ import { orderProjectsForMe } from '../../utils/projectOrder';
 import { useLiveReload } from '../../hooks/useLiveReload';
 import NoteAiRequest from '../../components/QNote/NoteAiRequest';
 import NoteExportMenu from '../../components/QNote/NoteExportMenu';
-import { noteExportLabels, type NoteExportInput } from '../../utils/qnoteExportDoc';
+import { noteExportLabels, noteDate, type NoteExportInput } from '../../utils/qnoteExportDoc';
 import { lazyRetry } from '../../utils/lazyWithRetry';
 
 const QNOTE_EVENTS = ['qnote:changed'] as const;
@@ -1489,11 +1489,13 @@ const QNotePage = ({ scope, onRecordingChange }: QNotePageProps = {}) => {
   // 내려받기·인쇄 재료 — 화면에 보이는 그대로(화자 이름·번역·요약·AI 추가 요청 결과). 조립은 utils/qnoteExportDoc 한 곳.
   const buildExportInput = (): NoteExportInput => {
     const s = activeSession!;
-    const meta = [fmtWsDate(s.created_at)];
-    if (s.participants && s.participants.length) meta.push(s.participants.map((p) => p.name).filter(Boolean).join(', '));
+    // 내려받은 문서는 밖으로 나간다 — 화면의 «나» 는 받는 사람에게 뜻이 없으니 내 이름으로 바꾼다
+    const myName = user?.name || speakerLabels.self;
     return {
       title: s.title || (t('export.untitled', '노트') as string),
-      subtitle: meta.filter(Boolean).join(' · '),
+      date: noteDate(s.created_at),
+      kind: t('export.kindVoice', '회의록') as string,
+      subtitle: (s.participants || []).map((p) => p.name).filter(Boolean).join(', '),
       brief: s.brief,
       keyPoints: s.summary_key_points || [],
       summary: s.summary_full || '',
@@ -1502,7 +1504,7 @@ const QNotePage = ({ scope, onRecordingChange }: QNotePageProps = {}) => {
         .filter((b) => b.kind === 'speech' || b.kind === 'question')
         .map((b) => {
           const tr = joinTranslation(b.segments);
-          return { speaker: b.speakerLabel, text: joinText(b.segments), translation: tr.hasAny ? tr.text : null };
+          return { speaker: b.speakerLabel === speakerLabels.self ? myName : b.speakerLabel, text: joinText(b.segments), translation: tr.hasAny ? tr.text : null };
         })
         .filter((l) => l.text),
       labels: noteExportLabels(t),

@@ -19,8 +19,7 @@ import type { QNoteSession } from '../../services/qnote';
 import { useAuth } from '../../contexts/AuthContext';
 import NoteAiRequest from '../../components/QNote/NoteAiRequest';
 import NoteExportMenu from '../../components/QNote/NoteExportMenu';
-import { noteExportLabels } from '../../utils/qnoteExportDoc';
-import { useTimeFormat } from '../../hooks/useTimeFormat';
+import { noteExportLabels, noteDate } from '../../utils/qnoteExportDoc';
 import { saveSummaryAsDoc } from '../../utils/qnoteSummaryDoc';
 import { useNoteTaskExtraction } from '../../hooks/useNoteTaskExtraction';
 import TaskCandidateCard, { type CandidateData } from '../../components/Common/TaskCandidateCard';
@@ -289,10 +288,9 @@ const MemoView: React.FC<Props> = ({ session, businessId, prefillProjectId, pref
   void tick;
 
   const titleDisplay = deriveTitleFromDoc(doc) || (t('memoPopup.idleNew') as string);
-  const { formatDate: fmtWsDate } = useTimeFormat();
   const buildExportInput = () => ({   // 내려받기·인쇄 재료 — 편집기 본문(doc) 그대로 + 요약·AI 추가 요청 결과 (2026-12-08)
     title: titleDisplay,
-    subtitle: session?.created_at ? fmtWsDate(session.created_at) : '',
+    date: noteDate(session?.created_at), kind: t('export.kindMemo', '메모') as string, subtitle: '',
     keyPoints: session?.summary_key_points || [],
     summary: session?.summary_full || '',
     aiRequest: session?.ai_request_result ? { prompt: session.ai_request_text || null, result: session.ai_request_result } : null,

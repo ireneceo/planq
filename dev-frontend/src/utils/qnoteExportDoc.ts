@@ -38,8 +38,21 @@ export function noteExportLabels(t: (k: string, d?: any) => unknown): NoteExport
   };
 }
 
+/** 노트 날짜 → 이 기기 시간대 YYYY-MM-DD (서버는 UTC 로 자르면 하루 어긋난다) */
+export function noteDate(iso: string | null | undefined): string {
+  const d = iso ? new Date(iso) : new Date();
+  const v = isNaN(d.getTime()) ? new Date() : d;
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${v.getFullYear()}-${p(v.getMonth() + 1)}-${p(v.getDate())}`;
+}
+
 export interface NoteExportInput {
   title: string;
+  /** 머리 줄 날짜 — 노트 날짜(이 기기 시간대 YYYY-MM-DD). 내려받은 날이 아니다 */
+  date: string;
+  /** 머리 줄 맨 위 작은 글자 — «회의록»·«메모» */
+  kind: string;
+  /** 머리 줄 날짜 뒤 — 참석자 등(날짜는 넣지 않는다 — date 와 두 번 찍힌다) */
   subtitle: string;
   brief?: string | null;
   keyPoints: string[];
@@ -55,6 +68,29 @@ export interface NoteExportInput {
 const h2 = (text: string): TiptapNode => ({ type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text }] });
 const para = (text: string, marks?: Array<{ type: string }>): TiptapNode =>
   (text ? { type: 'paragraph', content: [{ type: 'text', text, ...(marks ? { marks } : {}) }] } : { type: 'paragraph' });
+
+const h3 = (text: string): TiptapNode => ({ type: 'heading', attrs: { level: 3 }, content: [{ type: 'text', text }] });
+const nodeText = (n: TiptapNode): string => (n.text || '') + (n.content || []).map(nodeText).join('');
+
+/** 요약 글(«■ 제목» · «- 항목» 줄)을 문서 모양으로 — 줄마다 문단이면 소제목·목록이 구분되지 않는다.
+ *  «■ » 줄 = 소제목, 이어지는 «- »·«• »·«· » 줄 = 글머리 목록. 나머지는 그대로 문단. 표(table)는 손대지 않는다. */
+export function shapeSummaryBlocks(nodes: TiptapNode[]): TiptapNode[] {
+  const out: TiptapNode[] = [];
+  let list: TiptapNode | null = null;
+  nodes.forEach((n) => {
+    const txt = n.type === 'paragraph' && !(n.content || []).some((c) => c.type !== 'text') ? nodeText(n).trim() : null;
+    const item = txt !== null ? /^[-•·]\s+(.+)$/.exec(txt) : null;
+    if (item) {
+      if (!list) { list = { type: 'bulletList', content: [] }; out.push(list); }
+      list.content!.push({ type: 'listItem', content: [para(item[1])] });
+      return;
+    }
+    list = null;
+    const head = txt !== null ? /^[■□▶◆●]\s*(.+)$/.exec(txt) : null;
+    out.push(head ? h3(head[1]) : n);
+  });
+  return out;
+}
 
 function parseBody(v: unknown): TiptapNode | null {
   if (!v) return null;
@@ -79,19 +115,24 @@ export function buildNoteExportDoc(input: NoteExportInput): TiptapNode {
   // 요약 — «문서로 저장» 과 같은 모양
   if (input.keyPoints.length || input.summary) {
     const s = buildSummaryDoc(input.keyPoints, input.summary, { keyPoints: labels.keyPoints, full: labels.full });
-    (s.content || []).forEach((n) => { if (n.type !== 'paragraph' || n.content) content.push(n); });
+    shapeSummaryBlocks((s.content || []).filter((n) => n.type !== 'paragraph' || n.content)).forEach((n) => content.push(n));
   }
   if (input.aiRequest && input.aiRequest.result.trim()) {
     content.push(h2(labels.aiRequest));
     if (input.aiRequest.prompt) content.push(para(input.aiRequest.prompt, [{ type: 'italic' }]));
     const s = buildSummaryDoc([], input.aiRequest.result, { keyPoints: '', full: '' });
     // buildSummaryDoc 이 붙인 빈 제목(full='')은 뺀다
-    (s.content || []).filter((n) => n.type !== 'heading').forEach((n) => content.push(n));
+    shapeSummaryBlocks((s.content || []).filter((n) => n.type !== 'heading')).forEach((n) => content.push(n));
   }
   const body = parseBody(input.body);
   if (body && Array.isArray(body.content) && body.content.length) {
-    content.push(h2(labels.body));
-    body.content.forEach((n) => content.push(n));
+    // 메모 제목은 본문 첫 줄에서 온다 — 첫 줄이 제목과 같으면 머리 줄과 두 번 찍히지 않게 뺀다
+    const blocks = body.content.slice();
+    if (blocks.length && nodeText(blocks[0]).trim() === input.title.trim()) blocks.shift();
+    if (blocks.length) {
+      if (content.length) content.push(h2(labels.body));   // 요약·AI 칸이 없으면 «본문» 머리도 필요 없다
+      blocks.forEach((n) => content.push(n));
+    }
   }
   if (input.lines && input.lines.length) {
     content.push(h2(labels.transcript));
@@ -99,11 +140,13 @@ export function buildNoteExportDoc(input: NoteExportInput): TiptapNode {
       const runs: TiptapNode[] = [];
       if (l.speaker) runs.push({ type: 'text', text: `${l.speaker}: `, marks: [{ type: 'bold' }] });
       runs.push({ type: 'text', text: l.text });
-      content.push({ type: 'paragraph', content: runs });
-      // 번역은 원문 바로 아래 기울임 — 원문(들린 그대로)이 정본이고 번역은 곁들임이다
+      // 번역은 원문 바로 아래 기울임 — 원문(들린 그대로)이 정본이고 번역은 곁들임이다.
+      //   같은 문단 안에서 줄만 바꾼다 — 따로 문단이면 «원문↔번역» 간격이 «발화↔발화» 간격과 같아 짝이 안 보인다(2026-12-08 실측)
       if (l.translation && l.translation.trim() && l.translation.trim() !== l.text.trim()) {
-        content.push(para(`→ ${l.translation.trim()}`, [{ type: 'italic' }]));
+        runs.push({ type: 'hardBreak' });
+        runs.push({ type: 'text', text: `→ ${l.translation.trim()}`, marks: [{ type: 'italic' }] });
       }
+      content.push({ type: 'paragraph', content: runs });
     });
   }
   if (!content.length) content.push({ type: 'paragraph' });
@@ -112,7 +155,13 @@ export function buildNoteExportDoc(input: NoteExportInput): TiptapNode {
 
 export type NoteExportFormat = 'pdf' | 'docx' | 'html';
 
-async function postExport(format: NoteExportFormat, payload: { title: string; subtitle: string; content: TiptapNode; business_id?: number | null }): Promise<Response> {
+type ExportPayload = { title: string; subtitle: string; date: string; kind: string; content: TiptapNode; business_id?: number | null };
+const payloadOf = (input: NoteExportInput, businessId?: number | null): ExportPayload => ({
+  title: input.title, subtitle: input.subtitle, date: input.date, kind: input.kind,
+  content: buildNoteExportDoc(input), business_id: businessId ?? null,
+});
+
+async function postExport(format: NoteExportFormat, payload: ExportPayload): Promise<Response> {
   const r = await apiFetch(`/api/qnote-export/${format}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -126,18 +175,20 @@ async function postExport(format: NoteExportFormat, payload: { title: string; su
   return r;
 }
 
-const fileSafe = (s: string) => (s || 'note').replace(/[\\/:*?"<>|]/g, '_').slice(0, 80);
+/** 파일 이름 — 금지 글자 바꾸고, 60자에서 자르고, 끝의 마침표·공백을 뗀다(«…했습니다..pdf» 방지). 서버 fileBase 와 같은 규칙 */
+export const fileSafe = (s: string) => {
+  const v = (s || '').replace(/[\\/:*?"<>|\r\n\t]/g, '_').replace(/\s+/g, ' ').trim().slice(0, 60).replace(/[.\s]+$/, '');
+  return v || 'note';
+};
 
 export async function downloadNote(format: 'pdf' | 'docx', input: NoteExportInput, businessId?: number | null): Promise<void> {
-  const content = buildNoteExportDoc(input);
-  const r = await postExport(format, { title: input.title, subtitle: input.subtitle, content, business_id: businessId ?? null });
+  const r = await postExport(format, payloadOf(input, businessId));
   await downloadBlob(await r.blob(), `${fileSafe(input.title)}.${format}`);
 }
 
 /** 인쇄 — 서버가 만든 문서 PDF 와 같은 HTML 을 숨은 틀에 넣어 인쇄 창을 띄운다(지금 화면은 건드리지 않는다). */
 export async function printNote(input: NoteExportInput, businessId?: number | null): Promise<void> {
-  const content = buildNoteExportDoc(input);
-  const r = await postExport('html', { title: input.title, subtitle: input.subtitle, content, business_id: businessId ?? null });
+  const r = await postExport('html', payloadOf(input, businessId));
   const html = await r.text();
   const frame = document.createElement('iframe');
   frame.setAttribute('aria-hidden', 'true');

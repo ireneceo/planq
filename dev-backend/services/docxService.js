@@ -40,8 +40,16 @@ function paraXml(runs, opts = {}) {
   if (opts.listId) {
     pr.push(`<w:numPr><w:ilvl w:val="${opts.level || 0}"/><w:numId w:val="${opts.listId}"/></w:numPr>`);
   }
+  if (opts.center) pr.push('<w:jc w:val="center"/>');
   if (opts.quote) pr.push('<w:ind w:left="480"/><w:pBdr><w:left w:val="single" w:sz="12" w:space="8" w:color="CBD5E1"/></w:pBdr>');
   return `<w:p>${pr.length ? `<w:pPr>${pr.join('')}</w:pPr>` : ''}${runs || ''}</w:p>`;
+}
+
+/** 이미 만든 글 조각(run)마다 글자 속성을 더한다 — 완료 할 일 취소선·표 머리 굵게(PDF 와 같은 모양, 2026-12-08 Fable 비차단 지적) */
+function withRunProps(runs, extra) {
+  return String(runs || '')
+    .replace(/<w:r><w:rPr>/g, `<w:r><w:rPr>${extra}`)
+    .replace(/<w:r><w:t /g, `<w:r><w:rPr>${extra}</w:rPr><w:t `);
 }
 
 // ── TipTap(JSON) → OOXML ─────────────────────────────────────────
@@ -78,7 +86,8 @@ function tableXml(node) {
   const body = rows.map((row) => {
     const cells = (row.content || []).filter((c) => c.type === 'tableCell' || c.type === 'tableHeader');
     const tcs = cells.map((c) => {
-      const inner = (c.content || []).map((p) => paraXml(inlineRuns(p))).join('') || paraXml('');
+      const head = c.type === 'tableHeader';
+      const inner = (c.content || []).map((p) => paraXml(head ? withRunProps(inlineRuns(p), '<w:b/>') : inlineRuns(p), head ? { center: true } : {})).join('') || paraXml('');
       // 칸 채우기 색(2026-10-12) — 칠한 칸은 그 색, 아니면 머리칸만 옅은 회색
       const fill = /^#[0-9a-fA-F]{6}$/.test(String(c.attrs?.backgroundColor || '')) ? String(c.attrs.backgroundColor).slice(1).toUpperCase()
         : (c.type === 'tableHeader' ? 'F1F5F9' : '');
@@ -113,7 +122,8 @@ function blockXml(node, ctx) {
       return (node.content || []).map((li) => {
         const checked = li.attrs?.checked ? '☑ ' : '☐ ';
         const inner = (li.content || []).map(inlineRuns).join('');
-        return paraXml(runXml(checked) + inner);
+        // 끝낸 항목은 회색 취소선 — PDF(pdfTemplates taskItem)와 같은 모양
+        return paraXml(runXml(checked) + (li.attrs?.checked ? withRunProps(inner, '<w:strike/><w:color w:val="94A3B8"/>') : inner));
       }).join('');
     case 'blockquote':
       return (node.content || []).map((p) => paraXml(inlineRuns(p), { quote: true })).join('');
