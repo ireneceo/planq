@@ -87,6 +87,8 @@ router.get('/:businessId/status', authenticateToken, checkBusinessAccess, async 
     ]);
 
     const pendingPayment = payable ? payable.payment : null;
+    // 결제 통화·수단(체크아웃과 같은 함수) — 아래 billing 칸과 «체험 중 정기 요금» 통화가 같은 값을 쓴다.
+    const billingInfo = await require('../services/billingCurrency').resolveBilling(businessId);
     successResponse(res, {
       plan: toPublicJson(plan.code),
       active,
@@ -143,7 +145,7 @@ router.get('/:businessId/status', authenticateToken, checkBusinessAccess, async 
         if (!plan || plan.code === 'free' || plan.code === 'enterprise' || exempt) return null;
         const sub = (subscription && subscription.plan_code === plan.code)
           ? subscription
-          : { plan_code: plan.code, cycle: 'monthly', currency: 'KRW', price: null };
+          : { plan_code: plan.code, cycle: 'monthly', currency: billingInfo.currency || 'KRW', price: null };   // 구독 전(체험) = 결제할 통화 — 해외 워크스페이스에 ₩ 가 뜨던 것(2026-12-09)
         const lines = billing.buildRenewalLines(sub, biz);
         const amount = lines.reduce((acc, l) => acc + Number(l.amount || 0), 0);
         return { cycle: sub.cycle, currency: sub.currency || 'KRW', amount, line_items: lines };
@@ -176,7 +178,7 @@ router.get('/:businessId/status', authenticateToken, checkBusinessAccess, async 
         return { available: av.available, requested_at: av.requested_at };
       })(),
       // 결제 통화·수단 — 판정은 services/billingCurrency.resolveBilling 한 곳(체크아웃과 같은 함수). 화면은 이것만 본다.
-      billing: await require('../services/billingCurrency').resolveBilling(businessId),
+      billing: billingInfo,
       prepay_bonus: {
         available: await billing.isFirstPlanPayment(businessId),
         months: bonusMonthsForTrialOption('prepay_1m_bonus'),
