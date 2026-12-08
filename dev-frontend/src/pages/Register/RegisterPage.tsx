@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import LangSwitch from '../../components/Common/LangSwitch';
 import { useNavigate, useLocation, Link, Navigate } from 'react-router-dom';
 import { isNativeApp } from '../../services/native';
 import { useTranslation } from 'react-i18next';
@@ -30,6 +31,13 @@ const Container = styled.div`
     justify-content: flex-start;
     padding: 16px 12px calc(24px + var(--pq-safe-bottom, 0px) + var(--pq-consent-h, 0px));
   }
+`;
+
+// 언어 바꾸기 줄 — 카드 위 오른쪽. 고른 언어가 가입 때 계정 언어(default_language)로 간다. 2026-12-08 외국인 사용성.
+const LangRow = styled.div`
+  width: 100%; max-width: 900px;
+  display: flex; justify-content: flex-end;
+  margin-bottom: 8px;
 `;
 
 const RegisterBox = styled.div`
@@ -460,6 +468,7 @@ const RegisterPage: React.FC = () => {
 
   return (
     <Container>
+      <LangRow><LangSwitch /></LangRow>
       <RegisterBox>
         <LeftSection>
           <BrandLogo>Plan<span>Q</span></BrandLogo>

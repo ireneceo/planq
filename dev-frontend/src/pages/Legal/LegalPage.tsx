@@ -1,5 +1,6 @@
 // Privacy / Terms 공용 레이아웃 — 로그인 불필요, 공개 접근
 import React, { useEffect, useState } from 'react';
+import LangSwitch from '../../components/Common/LangSwitch';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
 import { i18nArray } from '../../utils/i18nArray';
@@ -27,8 +28,7 @@ const asItems = (v: unknown): string[] => i18nArray<string>(v);
 const LegalPage: React.FC<Props> = ({ doc, effectiveDate, lastUpdated }) => {
   const [hasTags, setHasTags] = useState(false);
   useEffect(() => { let alive = true; void loadContainerId().then((id) => { if (alive) setHasTags(!!id); }); return () => { alive = false; }; }, []);
-  const { t, i18n, ready } = useTranslation('legal');
-  const isKo = i18n.language?.startsWith('ko') !== false;
+  const { t, ready } = useTranslation('legal');
 
   // ★ 법인명·등록번호는 **문구에 박지 않는다** — `config/legalEntities.ts` 한 곳에서 보간한다.
   //   약관·개인정보처리방침·결제 화면·푸터가 같은 값을 쓰게 하려면 원천이 하나여야 한다.
@@ -112,11 +112,7 @@ const LegalPage: React.FC<Props> = ({ doc, effectiveDate, lastUpdated }) => {
       <Container>
         <TopBar>
           <Brand to="/"><img src="/planQ-slogan_color.svg" alt="PlanQ" style={{ display: 'block', width: 130, height: 'auto' }} /></Brand>
-          <Lang>
-            <LangBtn $active={isKo} type="button" onClick={() => i18n.changeLanguage('ko')}>KO</LangBtn>
-            <LangDiv>·</LangDiv>
-            <LangBtn $active={!isKo} type="button" onClick={() => i18n.changeLanguage('en')}>EN</LangBtn>
-          </Lang>
+          <LangSwitch />
         </TopBar>
 
         <Title>{t(`${rootKey}.title`)}</Title>
@@ -217,15 +213,6 @@ const Brand = styled(Link)`
   display:inline-block;text-decoration:none;
   &:hover{opacity:0.85;}
 `;
-const Lang = styled.div`display:inline-flex;align-items:center;gap:4px;`;
-const LangBtn = styled.button<{ $active: boolean }>`
-  background:none;border:none;padding:4px 8px;
-  font-size:0.75rem;font-weight:${p => p.$active ? 700 : 500};
-  color:${p => p.$active ? '#0F766E' : '#94A3B8'};
-  cursor:pointer;
-  &:hover{color:#0F172A;}
-`;
-const LangDiv = styled.span`color:#CBD5E1;`;
 const Title = styled.h1`
   margin:0 0 8px;font-size:1.75rem;font-weight:800;color:#0F172A;letter-spacing:-0.4px;
   @media (max-width: 640px){ font-size:1.375rem; }

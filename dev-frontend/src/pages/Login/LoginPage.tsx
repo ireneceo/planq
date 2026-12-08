@@ -8,6 +8,7 @@ import { mapApiError } from '../../utils/apiError';
 import styled from 'styled-components';
 import { useAuth } from '../../contexts/AuthContext';
 import { isNativeApp } from '../../services/native';
+import LangSwitch from '../../components/Common/LangSwitch';
 import { foreignWorkspaceOf, enterWorkspaceLink, splitWorkspaceParam } from '../../utils/workspaceLink';
 
 const Container = styled.div`
@@ -34,6 +35,17 @@ const Container = styled.div`
        스크롤로 넘어가야 한다. */
     height: auto;
     min-height: var(--vvh, 100dvh);
+  }
+`;
+
+// 언어 바꾸기 줄 — 카드 위 오른쪽(폰은 풀스크린 카드 위, 상태바 아래). 2026-12-08 외국인 사용성.
+const LangRow = styled.div`
+  width: 100%; max-width: 900px;
+  display: flex; justify-content: flex-end;
+  margin-bottom: 8px;
+  @media (max-width: 768px) {
+    padding: calc(var(--pq-safe-top, 0px) + 8px) 12px 0;
+    margin-bottom: 0;
   }
 `;
 
@@ -598,6 +610,7 @@ const LoginPage: React.FC = () => {
 
   return (
     <Container>
+      <LangRow><LangSwitch /></LangRow>
       <LoginBox>
         <LeftSection>
           {/* ★ 로고는 홈으로 가는 길이다 (Irene 2026-09-05 "로그인 페이지에서 다시 홈으로 갈 수가 없어").
