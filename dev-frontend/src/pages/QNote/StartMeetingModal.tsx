@@ -896,10 +896,10 @@ const StartMeetingModal = ({ open, userLanguage, editMode, initialConfig, editin
             </PurposeRow>
             <Hint data-testid="qnote-start-role-hint">{t(`startModal.myRole.${myRole}Hint`)}</Hint>
             {myRole === 'answer' && captureMode === 'microphone' && voiceRegistered === false && (
-              <Hint data-testid="qnote-start-role-voice">
-                {t('startModal.myRole.voiceHint', '목소리를 등록하면 내 질문을 자동으로 구분합니다')}{' '}
+              <VoiceHintRow data-testid="qnote-start-role-voice">
+                <span>{t('startModal.myRole.voiceHint', '목소리를 등록하면 내 질문을 자동으로 구분합니다')}</span>
                 <ProfileBannerLink href="/profile" target="_blank" rel="noreferrer">{t('startModal.myRole.voiceCta', '목소리 등록 →')}</ProfileBannerLink>
-              </Hint>
+              </VoiceHintRow>
             )}
           </Field>
 
@@ -1633,6 +1633,18 @@ const Label = styled.label`
 
 const Required = styled.span`
   color: #dc2626;
+`;
+
+// 안내 문장 + [목소리 등록 →] — 폭이 모자라면 알약이 문장 아래 줄로 내려간다(폰에서 겹치던 것 — 2026-12-08 Fable 완성 점검 1)
+const VoiceHintRow = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  font-size: 0.75rem;
+  color: #94a3b8;
+  margin-top: 4px;
+  & > span { min-width: 0; }
 `;
 
 const Hint = styled.div`

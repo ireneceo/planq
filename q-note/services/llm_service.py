@@ -145,8 +145,10 @@ def _build_answer_style_prefix(
   expertise_level: Optional[str],
   meeting_style: Optional[str],
   meeting_length: Optional[str],
+  spoken: bool = True,
 ) -> str:
-  """답변 생성용 스타일/난이도/길이 규칙 블록."""
+  """답변 생성용 스타일/난이도/길이 규칙 블록.
+  spoken=False — «듣는 쪽» 노트의 설명용 답(소리 내 읽을 대본이 아니다): «말하기 좋은 단어» 절을 뺀다."""
   lines = ['## Answer Style Rules — CRITICAL, obey exactly']
 
   # 답변 길이
@@ -214,7 +216,8 @@ def _build_answer_style_prefix(
       '- 日本語ルール: 漢語より和語 (例: 「実施する」→「やる」). 長い名詞句を動詞句に. '
       '自然な会話体, 専門用語は必要最小限.'
     )
-  lines.append('\n'.join(speakable))
+  if spoken:
+    lines.append('\n'.join(speakable))
 
   # 회의별 사용자 지정 스타일
   if meeting_style and meeting_style.strip():
@@ -1463,6 +1466,24 @@ Respond ONLY with strict JSON:
 {{"answer": "...", "confidence": "high"|"medium"|"low"}}
 """
 
+# «듣는 쪽» 노트(sessions.my_role='listen') — 강의·세미나에서 남이 한 질문의 답을 **듣는 사용자에게 설명**한다.
+#   위 두 프롬프트는 «사용자가 소리 내 말할 1인칭 대본» 이라 듣는 사람에게는 «확인해서 알려드릴게요» 같은 쓸모없는 약속이 나왔다
+#   (2026-12-08 Fable 완성 화면 점검 차단 3). 답하는 쪽·옛 노트는 바뀌지 않는다.
+ANSWER_SYSTEM_LISTENER = """The user is LISTENING in a meeting or lecture. Someone else in the room asked the question below.
+Explain the answer TO THE USER so they understand it. The user will read this silently; they will not say it aloud.
+
+Rules:
+1. Answer in {answer_lang_name}. Address the user directly as a helpful explainer. Do NOT write as the speaker or as the person who must answer.
+2. Never promise to follow up or check later (no "I'll get back to you", "I'll check and share", "확인해서 알려드릴게요").
+3. {grounding}
+4. If the question is about the specific company, product, project or people in this meeting (their prices, timelines, plans) and no excerpt covers it, say it has not been stated in the meeting materials and what to listen for or ask — do not guess a typical figure. For general questions, give the well-known answer.
+5. Do not invent numbers, prices, dates or names.
+6. Respect the Length rule strictly. Short means SHORT. Do not pad.
+
+Respond ONLY with strict JSON:
+{{"answer": "...", "confidence": "high"|"medium"|"low"}}
+"""
+
 ANSWER_SYSTEM_GENERAL = """You are preparing an answer that the user (described in "Your Profile" above) will SPEAK ALOUD in their meeting.
 
 **CRITICAL: You are NOT an AI assistant. You ARE the person described in the profile.**
@@ -1519,9 +1540,11 @@ async def generate_answer(
   meeting_style: Optional[str] = None,
   meeting_length: Optional[str] = None,
   session_history: Optional[list] = None,
+  listener: bool = False,
 ) -> dict:
   """
   답변 생성 (번역 없음 — 속도 우선).
+  listener=True — «듣는 쪽» 노트: 1인칭 대본이 아니라 듣는 사용자에게 설명(프로필 «너는 이 사람» 절·말하기 단어 절 없음).
   context_chunks 유무에 따라 RAG vs general 프롬프트 분기.
   style_prefix 로 언어 레벨/길이/말하기 규칙/회의별 스타일 주입.
   session_history: 같은 세션의 이전 질문-답변 리스트 (중복 방지용). [{q, a}]
@@ -1536,6 +1559,7 @@ async def generate_answer(
     expertise_level=expertise_level,
     meeting_style=meeting_style,
     meeting_length=meeting_length,
+    spoken=not listener,
   )
 
   # 세션 이력: 최근 Q&A 3-5개 주입 (중복 답변 방지)
@@ -1561,6 +1585,13 @@ async def generate_answer(
   else:
     user_msg = f'Question: {question}'
     system_prompt = ANSWER_SYSTEM_GENERAL.replace('{answer_lang_name}', ans_lang_name)
+  if listener:
+    grounding = (
+      'Ground the explanation in the context excerpts below. Say which part comes from the materials.'
+      if context_chunks else
+      'No meeting materials are available — use well-known general knowledge only, and say it is general knowledge.'
+    )
+    system_prompt = ANSWER_SYSTEM_LISTENER.replace('{answer_lang_name}', ans_lang_name).replace('{grounding}', grounding)
 
   client = get_client()
   # 길이 규칙을 프롬프트 맨 끝에 다시 한번 강조 — LLM 은 마지막 텍스트를 더 잘 따른다
@@ -1569,8 +1600,12 @@ async def generate_answer(
     f'{_LENGTH_INSTRUCTIONS.get(meeting_length or "medium", _LENGTH_INSTRUCTIONS["medium"])}\n'
     f'Write only the answer. Count your words before returning JSON.'
   )
+  # 듣는 쪽은 «너는 이 사람이다» 프로필 절을 넣지 않는다(1인칭으로 끌려간다) — 브리프·참여자만.
+  ctx_for_prefix = meeting_context
+  if listener and meeting_context:
+    ctx_for_prefix = {k: v for k, v in meeting_context.items() if k != 'user_profile'}
   system_content = (
-    _build_context_prefix(meeting_context)
+    _build_context_prefix(ctx_for_prefix)
     + style_prefix
     + history_block
     + system_prompt

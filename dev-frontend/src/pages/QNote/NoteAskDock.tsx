@@ -160,6 +160,7 @@ const NoteAskDock: React.FC<Props> = ({ sessionId, isOwner, inProgress, listenRo
         busy={mode === 'ask' ? busy : sayBusy}
         placeholder={mode === 'ask' ? askPlaceholder : undefined}
         mode={isOwner ? mode : undefined}
+        sayLabel={listenRole ? (t('page.noteAsk.modeSayListen', '자료에서 답 찾기') as string) : undefined}
         onModeChange={isOwner ? setUserMode : undefined}
       />
     </Dock>

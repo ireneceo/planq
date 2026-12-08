@@ -166,11 +166,14 @@
       "incomplete": "질문이 불완전해요 — 눌러서 고치면 답을 찾아요",
       "roleBadge": {
         "toAnswer": "답할 질문",
-        "heard": "들린 질문",
-        "mine": "내 질문"
+        "heard": "들린 질문"
       },
-      "markMine": "내가 한 질문",
-      "markMineTitle": "이 화자를 «나» 로 지정합니다 — 내 질문에는 답을 찾지 않아요"
+      "markMine": "내 질문이에요",
+      "markMineTitle": "이 사람이 나예요 — 이 화자의 질문에는 답을 찾지 않아요",
+      "markMineConfirmTitle": "이 화자를 «나» 로 지정할까요?",
+      "markMineConfirmMessage": "이 화자의 질문 카드 {{count}}개가 사라지고, 앞으로 이 화자의 질문에는 답을 찾지 않아요. 카드는 다시 되살릴 수 없어요.",
+      "markMineConfirm": "나로 지정",
+      "findAnswerListen": "답 찾기"
     },
     "popover": {
       "title": "이 사람은",
@@ -195,8 +198,7 @@
       "submit": "답변 생성",
       "submitting": "처리 중...",
       "retry": "다시 시도",
-      "timeout": "답을 찾는 데 시간이 너무 걸려 멈췄어요.",
-      "listenPlaceholder": "궁금한 것을 AI에게 물어보세요"
+      "timeout": "답을 찾는 데 시간이 너무 걸려 멈췄어요."
     },
     "readiness": {
       "summaryReady": "준비 완료 · 문서 {{docs}} · Q&A {{qa}} · 어휘 {{voc}}",
@@ -297,7 +299,11 @@
       "settingsRestart": "받아쓰기 언어·어휘 설정이 바뀌어 녹음을 잠시 멈췄어요. [녹음 이어하기]를 누르면 새 설정으로 이어서 녹음해요."
     },
     "myRole": {
-      "label": "내 역할"
+      "label": "내 역할",
+      "notice": {
+        "answer": "다음 질문부터 답을 미리 찾아요",
+        "listen": "다음 질문부터 표시만 해요"
+      }
     },
     "noteAsk": {
       "modeLabel": "질문 방식",
@@ -319,7 +325,8 @@
       "errBudget": "오늘 AI 사용 한도에 닿았어요.",
       "errRate": "질문이 너무 잦아요. 잠시 후 다시 물어보세요.",
       "errGeneric": "답을 만들지 못했어요.",
-      "dismiss": "닫기"
+      "dismiss": "닫기",
+      "modeSayListen": "자료에서 답 찾기"
     }
   },
   "memoPopup": {

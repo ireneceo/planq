@@ -166,11 +166,14 @@
       "incomplete": "Incomplete question — tap to edit and find an answer",
       "roleBadge": {
         "toAnswer": "To answer",
-        "heard": "Heard",
-        "mine": "My question"
+        "heard": "Heard"
       },
-      "markMine": "I asked this",
-      "markMineTitle": "Marks this speaker as you — your own questions get no answers"
+      "markMine": "That was me",
+      "markMineTitle": "This speaker is me — no answers are found for my questions",
+      "markMineConfirmTitle": "Mark this speaker as you?",
+      "markMineConfirmMessage": "{{count}} question card(s) from this speaker will be removed, and no answers will be found for this speaker's questions. Removed cards can't be restored.",
+      "markMineConfirm": "Mark as me",
+      "findAnswerListen": "Find answer"
     },
     "popover": {
       "title": "This person is",
@@ -195,8 +198,7 @@
       "submit": "Generate Answer",
       "submitting": "Processing...",
       "retry": "Try again",
-      "timeout": "Finding an answer took too long, so it stopped.",
-      "listenPlaceholder": "Ask AI what you're wondering about"
+      "timeout": "Finding an answer took too long, so it stopped."
     },
     "readiness": {
       "summaryReady": "Ready · Docs {{docs}} · Q&A {{qa}} · Vocab {{voc}}",
@@ -297,7 +299,11 @@
       "settingsRestart": "Transcription language or vocabulary changed, so recording is paused. Press [Resume recording] to continue with the new settings."
     },
     "myRole": {
-      "label": "My role"
+      "label": "My role",
+      "notice": {
+        "answer": "From the next question, answers are found in advance",
+        "listen": "From the next question, questions are only marked"
+      }
     },
     "noteAsk": {
       "modeLabel": "Question mode",
@@ -319,7 +325,8 @@
       "errBudget": "Today's AI usage limit has been reached.",
       "errRate": "Too many questions. Please wait a moment and ask again.",
       "errGeneric": "Couldn't create an answer.",
-      "dismiss": "Close"
+      "dismiss": "Close",
+      "modeSayListen": "Find in materials"
     }
   },
   "memoPopup": {

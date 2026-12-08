@@ -523,6 +523,16 @@ def wants_translation(
   )
 
 
+async def _is_listener_session(session_id: int) -> bool:
+  try:
+    async with db_connect() as db:
+      cur = await db.execute('SELECT my_role FROM sessions WHERE id = ?', (session_id,))
+      row = await cur.fetchone()
+    return bool(row and row[0] == 'listen')
+  except Exception:
+    return False
+
+
 async def _get_session_languages(
   session_id: int,
 ) -> tuple[Optional[str], Optional[str], Optional[str], bool]:
@@ -856,6 +866,9 @@ async def find_answer(
   if m:
     return await _qa_result(m, 'generated')
 
+  # «듣는 쪽» 노트는 생성 답을 설명 모양으로(1인칭 대본 아님 — 2026-12-08 Fable 차단 3). 등록 답(priority·custom·generated)은 사용자가 만든 것이라 그대로.
+  listener = await _is_listener_session(session_id)
+
   # 이력에서 최근 Q&A 3-5개 추출 (generate_answer 에 주입)
   history = await _load_session_history(session_id, limit=5)
   session_history_payload = [
@@ -874,6 +887,7 @@ async def find_answer(
       meeting_style=meeting_style,
       meeting_length=meeting_length,
       session_history=session_history_payload,
+      listener=listener,
     )
     answer_text = result.get('answer', '')
     if answer_text and '찾지 못했습니다' not in answer_text and 'not in the context' not in answer_text.lower():
@@ -896,6 +910,7 @@ async def find_answer(
     meeting_style=meeting_style,
     meeting_length=meeting_length,
     session_history=session_history_payload,
+    listener=listener,
   )
   answer_text = result.get('answer', '')
   if answer_text:

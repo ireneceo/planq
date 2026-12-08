@@ -20,12 +20,14 @@ interface Props {
   busy: boolean;
   /** «듣는 쪽» 노트는 «궁금한 것을 AI에게 물어보세요» — 같은 칸, 안내만 다르다(2026-12-08 Fable) */
   placeholder?: string;
+  /** «말할 답» 탭 이름 바꾸기 — 듣는 쪽 노트는 «자료에서 답 찾기»(말할 답이 없다 — Fable 완성 점검 8) */
+  sayLabel?: string;
   /** 주면 칸 앞에 두 모드 알약이 선다(생성자만 — NoteAskDock). 안 주면 옛 «말할 답» 한 가지 */
   mode?: ComposerMode;
   onModeChange?: (m: ComposerMode) => void;
 }
 
-const ManualQuestionComposer: React.FC<Props> = ({ onSubmit, busy, placeholder, mode, onModeChange }) => {
+const ManualQuestionComposer: React.FC<Props> = ({ onSubmit, busy, placeholder, mode, onModeChange, sayLabel }) => {
   const { t } = useTranslation('qnote');
   const [value, setValue] = useState('');
   const submit = () => {
@@ -39,7 +41,7 @@ const ManualQuestionComposer: React.FC<Props> = ({ onSubmit, busy, placeholder, 
         <ModeToggle role="tablist" aria-label={t('page.noteAsk.modeLabel', '질문 방식') as string}>
           <SegmentedBtn type="button" role="tab" aria-selected={mode === 'say'} $active={mode === 'say'}
             data-testid="qnote-mode-say" onClick={() => onModeChange('say')}>
-            {t('page.noteAsk.modeSay', '말할 답')}
+            {sayLabel || t('page.noteAsk.modeSay', '말할 답')}
           </SegmentedBtn>
           <SegmentedBtn type="button" role="tab" aria-selected={mode === 'ask'} $active={mode === 'ask'}
             data-testid="qnote-mode-ask" onClick={() => onModeChange('ask')}>
