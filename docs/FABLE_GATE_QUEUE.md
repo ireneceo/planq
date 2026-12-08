@@ -2,6 +2,12 @@
 
 
 
+## 2026-12-08 · 해외 USD 카드 구독 완료 2차 검증 (방 01857a08) — PASS
+- 범위 cbb226b41 · efe70be98 · 26cf9eac7 (1차 FAIL 차단 3 + 비차단 5 고침). 설계 docs/OVERSEAS_USD_BILLING_DESIGN.md.
+- 실측 33건 실패 0: Stripe 꺼짐 409 usd_card_unavailable·결제 0·나라 복원 · 본문 currency 무시 · 잠금 409 · USD notify-paid 400 · 세션 3900/79000/500 usd · 웹훅 금액·통화 불일치 3종 미확정 · USD 애드온 saas_addon 확정·재전송 멱등. health 106/106 · e2e billingcountry·prepay·tenant·adminpaybadge 0 실패 · 메일 10종×2.
+- 비차단(운영 Stripe 켜기 전 필수 ①②): ①USD 애드온 청구 카드 문구가 계좌이체 안내(PendingAddonInvoices addonDue.hint) ②열린 카드 세션이 남은 채 새 체크아웃 → 옛 세션 결제 시 canceled 결제에 돈만 들어옴(releaseStripeSession 또는 세션 있는 대기 결제 잠금) ③웹훅 불일치·닫힌 결제 도착에 관리자 알림 없음 ④guard uispec +1(abf48d543 구분선) ⑤normalizeCountry 두 글자 아무거나.
+- 못 잰 것: 실 Stripe 서명·응답 모양 · 카드 켜진 화면.
+
 ## 2026-12-08 · 리퍼럴(추천) 완료 2차 검증 (방 192092c3) — PASS
 - 범위 1ac10d957^..38b59ce8d (기능 + 1차 FAIL B1·B2 고침 + Irene «권고대로» B 상한 lower_plan). 정본 docs/REFERRAL_PROPOSAL_2026-12-08.md §6.
 - 실측 57건 중 55 통과(1건 검사 방식 탓 · 1건 아래 비차단 ①): 권한 401/403/200 · 없는 코드 400·워크스페이스 0 · 신규 1개월(월 59일·연 396일) · 조건 +14일 · 환불 되돌림 · 지급 39,000→31,200 · lower_plan held·관리자 승인 · 같은 입금자(공백 차이) held · revoke 24→12→null·청구 복귀·409 · 영수증 «할인» 줄 · 마이그레이션 멱등.
