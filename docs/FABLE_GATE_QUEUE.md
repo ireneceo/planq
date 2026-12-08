@@ -12,6 +12,12 @@
 - 설계 docs/IOS_WIDGET_DESIGN.md «판정» 절. 새 표 widget_tokens · 전용 미들웨어 · req.user 안 만듦 · 확인 필요 computeTodo 공유 · 오늘 업무 서버 미러(A).
 - 필수 7: 회수 4곳(+가드) · 로그인 끊기는 모든 길에서 키체인 지움 · ThisDeviceOnly·재설치 첫 실행 지움 · computeTodo 명시 인자 · 오늘 미러 패리티 가드 · 대외비 제목 서버 가림 · origin 허용 목록·no-store.
 
+## 2026-12-08 · 해외 USD — 운영 Stripe 켜기 전 필수 3건 검증 (방 01857a08) — PASS
+- 범위 bb65901c1 · 1a69c1ec0 (옛 카드 결제창 만료 후 교체 · 확정 못 한 카드 결제 관리자 알림 · 달러 추가 청구 카드 문구 · 영어 랜딩 $). Irene «스트라이프 법인 말레이시아라서 그냥 해».
+- 실측: 실 라우트 + Stripe 스텁 실HTTP 전부 PASS(open 창 expire · complete 창 409 card_payment_in_progress · 조회/만료 실패 409 card_session_check_failed · 체험 플랜 전환 같은 규칙 · 키 없음 건너뜀) · 웹훅 닫힌 청구/불일치 알림 · 브라우저 3폭 랜딩 en $·ko 안내 줄 · 추가 청구 카드 문구.
+- 비차단 6: ①paid 청구에 다른 결제 도착 알림 없음 → 060bfdc05 반영 ②애드온·기타 닫기 길(closeOrphanAddonPending·체험 환불·면제·삭제·예약 취소)은 세션 expire 안 함 — ③ 알림으로만 잡힘 ③불일치로 남은 pending+complete 세션은 관리자 처리 전까지 새 체크아웃 409 · 알림 2건(session+PI) ④새 409 화면 문구 없음 → 060bfdc05 반영 ⑤health-check keep-alive 소켓 재사용 fetch failed → 060bfdc05 반영 ⑥영어 랜딩 «paid by card» 는 운영 Stripe 키·스위치와 같은 배포로 · index.html JSON-LD priceCurrency KRW(가격 0) 그대로.
+- 못 잰 것: 실 Stripe 서명·expire 실제 응답·결제와 expire 겹침 · 한국어 추가 청구 카드 화면(키만 확인).
+
 ## 2026-12-08 · 해외 USD 카드 구독 완료 2차 검증 (방 01857a08) — PASS
 - 범위 cbb226b41 · efe70be98 · 26cf9eac7 (1차 FAIL 차단 3 + 비차단 5 고침). 설계 docs/OVERSEAS_USD_BILLING_DESIGN.md.
 - 실측 33건 실패 0: Stripe 꺼짐 409 usd_card_unavailable·결제 0·나라 복원 · 본문 currency 무시 · 잠금 409 · USD notify-paid 400 · 세션 3900/79000/500 usd · 웹훅 금액·통화 불일치 3종 미확정 · USD 애드온 saas_addon 확정·재전송 멱등. health 106/106 · e2e billingcountry·prepay·tenant·adminpaybadge 0 실패 · 메일 10종×2.
