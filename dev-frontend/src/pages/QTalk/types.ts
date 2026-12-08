@@ -172,6 +172,8 @@ export interface MockMessage {
   attachments?: { id: number; file_name: string; file_size: number; mime_type?: string | null; preview_url?: string | null;
     /** 원본 File id — 미리보기에서 Drive 편집기를 여는 데 쓴다(없으면 편집 버튼을 감춘다). */
     file_id?: number | null; drive_editable?: boolean }[];
+  /** 원본 파일을 휴지통에 넣어 빠진 첨부 수 — 직원에게만 서버가 준다(이름 없음). «삭제된 파일» 자리표시(2026-12-08). */
+  removed_attachment_count?: number;
   // #138 — 이모지 리액션 (백엔드가 메시지에 동봉)
   reactions?: { id: number; user_id: number; emoji: string }[];
   card?: PostCardMeta | SignatureCardMeta | InvoiceCardMeta | TaskCardMeta | FileCardMeta | KbDocCardMeta | CalendarEventCardMeta | NameCardMeta | ProfileCardMeta | InvoiceRefCardMeta | null;

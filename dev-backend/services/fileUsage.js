@@ -7,8 +7,9 @@
 // 두 부류:
 //   live — 원본 File 을 거쳐 열리는 곳. 원본을 지우거나 범위를 좁히면 그곳에서 빠진다.
 //          문서 첨부 · 문서 본문 그림 · 일정 미팅자료 · 프로젝트 연결(project_refs) · 청구 증빙 · 연락처 사진
-//   copy — 자기 행에 바이트 경로를 복사해 둔 곳. 원본을 지워도 그대로 열린다(fileRefs.countLiveRefs 가 바이트를 지킨다).
-//          업무 첨부 · 채팅 첨부
+//   copy — 자기 행에 바이트 경로를 복사해 둔 곳. 업무 첨부는 원본을 지워도 그대로 열린다(fileRefs.countLiveRefs 가 바이트를 지킨다).
+//          업무 첨부 · 채팅 첨부 — ★ 채팅 첨부는 2026-12-08 부터 원본 휴지통을 따라 숨는다(services/chatAttachmentTrash,
+//          Fable 설계 qmxee0csz). «곳» 분류는 copy 로 두되 요약은 chat_places·task_places 로 가른다.
 // 빼는 것: 메일 첨부(출처이지 사용처가 아니다 — 출처 칩) · Q info(자동 색인과 수동 가져오기를 가를 수 없다) · 문서 버전 기록.
 //
 // 보여 주기: 보는 사람이 그곳을 볼 수 있을 때만 {kind, id, title, link}. 제목은 저장하지 않고 매번 읽는다.
@@ -99,7 +100,7 @@ async function collectRaw(files) {
   for (const r of await q(
     `SELECT ma.file_id, ma.file_path, m.conversation_id FROM message_attachments ma
        JOIN messages m ON m.id = ma.message_id JOIN conversations c ON c.id = m.conversation_id
-      WHERE c.business_id = :b AND ${require('../middleware/access_scope').notPlatformSql('c')} AND (m.is_deleted IS NULL OR m.is_deleted = 0)
+      WHERE c.business_id = :b AND ${require('../middleware/access_scope').notPlatformSql('c')} AND (m.is_deleted IS NULL OR m.is_deleted = 0) AND ma.deleted_at IS NULL
         AND (ma.file_id IN (:ids) ${variants.length ? 'OR ma.file_path IN (:v)' : ''})`, { b: businessId, ids, v: variants.length ? variants : [''] })) {
     const fid = out.has(r.file_id) ? r.file_id : varToFile.get(r.file_path);
     push(fid, 'chat', r.conversation_id);
@@ -200,7 +201,9 @@ async function listUsage(file, viewer, scope) {
  */
 async function summarize(files, viewer, scope) {
   const list = files.slice(0, MAX_FILES);
-  const out = { files_with_live: 0, live_places: 0, copy_places: 0, top: [], truncated: files.length > MAX_FILES };
+  // chat_places · task_places = copy_places 를 둘로 가른 것(2026-12-08) — 채팅 첨부는 원본을 지우면 같이 사라지고(services/chatAttachmentTrash),
+  //   업무 첨부는 사본으로 남는다. 확인창이 «채팅 N곳에서도 사라짐 · 업무 사본 M곳은 그대로» 를 따로 말한다.
+  const out = { files_with_live: 0, live_places: 0, copy_places: 0, chat_places: 0, task_places: 0, top: [], truncated: files.length > MAX_FILES };
   if (!list.length) { if (!scope || !scope.isClient) out.hidden_places = 0; return out; }
   const businessId = list[0].business_id;
   if (!scope) scope = await viewerScope(viewer, businessId);
@@ -220,7 +223,7 @@ async function summarize(files, viewer, scope) {
   const live = [];
   for (const { row, v } of seen.values()) {
     const isCopy = COPY_KINDS.includes(row.kind);
-    if (isCopy) out.copy_places += 1; else out.live_places += 1;
+    if (isCopy) { out.copy_places += 1; out[row.kind === 'chat' ? 'chat_places' : 'task_places'] += 1; } else out.live_places += 1;
     if (!v) { if (!isCopy) hidden += 1; continue; }
     if (!isCopy) live.push({ kind: row.kind, id: row.id, ...v });
   }

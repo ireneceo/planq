@@ -61,7 +61,7 @@ const onlyBiz = (args.find((a) => a.startsWith('--business=')) || '').split('=')
           FROM message_attachments ma
           JOIN messages m ON m.id = ma.message_id
           JOIN conversations c ON c.id = m.conversation_id
-         WHERE ma.file_path IS NOT NULL AND ma.file_id IS NULL
+         WHERE ma.file_path IS NOT NULL AND ma.file_id IS NULL AND ma.deleted_at IS NULL
            AND (ma.storage_provider IS NULL OR ma.storage_provider = 'planq') ${wM}
       ) u GROUP BY business_id, file_path
     ) d GROUP BY business_id

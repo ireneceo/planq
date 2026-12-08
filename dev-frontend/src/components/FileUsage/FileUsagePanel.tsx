@@ -56,10 +56,17 @@ const FileUsagePanel: React.FC<{ businessId: number; fileId: number }> = ({ busi
           {data.live.map((p) => <UsagePlaceRow key={`${p.kind}-${p.id}`} place={p} testid={`file-usage-live-${p.kind}-${p.id}`} />)}
         </Group>
       )}
-      {data && data.copy.length > 0 && (
+      {/* 채팅 첨부는 원본을 따라간다(2026-12-08) — 지우면 채팅에서도 사라지고 복구하면 돌아온다. 업무 첨부만 사본. */}
+      {data && data.copy.some((p) => p.kind === 'chat') && (
         <Group>
-          <GroupHead>{t('usage.copyHead', { n: data.copy.length, defaultValue: '사본 {{n}}곳 — 업무·채팅에 올린 사본이라 지워도 그대로 남습니다' })}</GroupHead>
-          {data.copy.map((p) => <UsagePlaceRow key={`${p.kind}-${p.id}`} place={p} testid={`file-usage-copy-${p.kind}-${p.id}`} />)}
+          <GroupHead>{t('usage.chatHead', { n: data.copy.filter((p) => p.kind === 'chat').length, defaultValue: '채팅 {{n}}곳 — 이 파일을 지우면 채팅에서도 사라집니다' })}</GroupHead>
+          {data.copy.filter((p) => p.kind === 'chat').map((p) => <UsagePlaceRow key={`${p.kind}-${p.id}`} place={p} testid={`file-usage-copy-${p.kind}-${p.id}`} />)}
+        </Group>
+      )}
+      {data && data.copy.some((p) => p.kind !== 'chat') && (
+        <Group>
+          <GroupHead>{t('usage.taskCopyHead', { n: data.copy.filter((p) => p.kind !== 'chat').length, defaultValue: '업무 사본 {{n}}곳 — 업무에 올린 사본이라 지워도 그대로 남습니다' })}</GroupHead>
+          {data.copy.filter((p) => p.kind !== 'chat').map((p) => <UsagePlaceRow key={`${p.kind}-${p.id}`} place={p} testid={`file-usage-copy-${p.kind}-${p.id}`} />)}
         </Group>
       )}
       {hidden > 0 && <Muted data-testid="file-usage-hidden">{t('usage.hidden', { n: hidden, defaultValue: '볼 수 없는 곳 {{n}}곳' })}</Muted>}

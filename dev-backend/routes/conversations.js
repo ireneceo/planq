@@ -187,7 +187,7 @@ router.get('/:businessId', authenticateToken, attachWorkspaceScope(), async (req
                      ELSE COALESCE(NULLIF(bm.name, ''), u.name) END AS sender_name,
                 CASE WHEN u.is_guest = 1 THEN NULL
                      ELSE COALESCE(bm.name_localized, u.name_localized) END AS sender_name_localized,
-                (SELECT COUNT(*) FROM message_attachments ma WHERE ma.message_id = m1.id) AS att_count
+                (SELECT COUNT(*) FROM message_attachments ma WHERE ma.message_id = m1.id AND ma.deleted_at IS NULL) AS att_count
            FROM messages m1
            INNER JOIN (
              -- ★ MAX(id). created_at 으로 잡으면 **같은 초에 쓴 메시지가 여럿일 때 동점**이 나서
@@ -1059,6 +1059,8 @@ router.get('/:businessId/:id', authenticateToken, attachWorkspaceScope(), async 
     //   표시명을 다 적용한 뒤에 부른다: 게스트 이름이 meta 에서 오기 때문 (그 함수 주석 참조).
     maskDeletedMessages(result.messages);
     serializeMessageAttachments(result.messages);
+    // 원본 휴지통으로 숨긴 첨부 — 직원에게만 이름 없는 개수(Fable 설계 qmxee0csz 1). 고객 응답엔 키 없음.
+    if (!req.scope?.isClient) await require('../services/chatAttachmentTrash').attachRemovedCounts(result.messages);
     if (Array.isArray(result.participants)) {
       // participants[i].User 로 nested 됨 → path 'User'
       await applyMemberDisplayName(result.participants, Number(req.params.businessId), ['User']);
@@ -1293,6 +1295,8 @@ router.put('/:businessId/:id/messages/:msgId', authenticateToken, attachWorkspac
     const content = String(req.body?.content || '').trim();
     if (!content) return errorResponse(res, 'empty_content', 400);
     await msg.update({ content, is_edited: true, edited_at: new Date() });
+    // 원본 휴지통으로 숨긴 첨부만 있던 메시지에 본문이 생기면 «고객에게 숨김» 깃발을 다시 맞춘다(Fable 게이트 B1)
+    if (msg.meta && msg.meta.att_trashed) { await require('../services/chatAttachmentTrash').refreshMessageFlags([msg.id]); await msg.reload(); }
 
     const fullMsg = await Message.findByPk(msg.id, {
       include: [{ model: User, as: 'sender', attributes: ['id', 'name', 'name_localized'] }],
@@ -1630,6 +1634,7 @@ router.delete('/:businessId/:id', authenticateToken, checkBusinessAccess, async 
       const MessageAttachment = require('../models').MessageAttachment;
       const TaskCandidate = require('../models').TaskCandidate;
       // 1. message_attachments — messages.conversation_id 기반 IN 절
+      //    ★ 원본 휴지통으로 숨긴 첨부(deleted_at)도 같이 지운다 — 원시 SQL 이라 defaultScope 를 안 탄다(의도).
       await sequelize.query(
         `DELETE ma FROM message_attachments ma
          INNER JOIN messages m ON ma.message_id = m.id

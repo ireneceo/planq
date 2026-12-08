@@ -40,7 +40,7 @@ import ChatPinnedBar, { AnnouncementHead } from './ChatPinnedBar';
 import NameCardViewDrawer from '../../components/NameCard/NameCardViewDrawer';
 import { fetchWorkspaceFiles, uploadMyFile, isImage as isRenderableImage } from '../../services/files';
 import AttachmentPreviewDrawer, { type PreviewAttachment } from '../../components/Common/AttachmentPreviewDrawer';
-import { DownloadAllButton } from '../../components/Common/AttachmentList';
+import { DownloadAllButton, RemovedAttachNote } from '../../components/Common/AttachmentList';
 import { mediaTablet } from '../../theme/breakpoints';
 import { mapApiError } from '../../utils/apiError';
 import { uploadErrorText } from '../../utils/uploadError';
@@ -2310,7 +2310,7 @@ const ChatPanel: React.FC<Props> = ({
                 </AttachRow>
                 );
               })()}
-
+              {!isDeleted && !isClient && <RemovedAttachNote count={m.removed_attachment_count} />}{/* 원본 휴지통으로 빠진 첨부(직원만 · 2026-12-08) */}
               {/* 출처 인용 (Cue 메시지일 때) */}
               {!isDeleted && m.ai_sources && m.ai_sources.length > 0 && (
                 <SourceBox>

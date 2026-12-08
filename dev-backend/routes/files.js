@@ -1419,7 +1419,9 @@ router.delete('/:businessId/:id', authenticateToken, checkBusinessAccess, async 
       return errorResponse(res, '본인 업로드 · 오너 · 프로젝트 PM 만 삭제할 수 있습니다', 403);
     }
 
-    const livePlaces = await require('../services/fileUsage').summarize([file], { id: req.user.id, platform_role: req.user.platform_role }).then((u) => u.live_places).catch(() => null);   // 감사용 — 빠지는 곳 수(2026-11-25)
+    const usageSum = await require('../services/fileUsage').summarize([file], { id: req.user.id, platform_role: req.user.platform_role }).catch(() => null);   // 감사용 — 빠지는 곳 수(2026-11-25 · 채팅 2026-12-08)
+    const livePlaces = usageSum ? usageSum.live_places : null;
+    const chatPlaces = usageSum ? usageSum.chat_places : null;
     const t = await sequelize.transaction();
     try {
       const mq = [];   // ★ 요청 스코프 — 전역이면 롤백 잔여가 다음 요청에서 터진다(Fable 9차 N1)
@@ -1431,7 +1433,7 @@ router.delete('/:businessId/:id', authenticateToken, checkBusinessAccess, async 
         action: 'file.delete',
         targetType: 'file',
         targetId: file.id,
-        oldValue: { name: file.file_name, size: Number(file.file_size) || 0, live_places: livePlaces },
+        oldValue: { name: file.file_name, size: Number(file.file_size) || 0, live_places: livePlaces, chat_places: chatPlaces },
       });
       broadcastFile(req, { id: file.id, business_id: file.business_id, project_id: file.project_id }, 'file:deleted');
       successResponse(res, null, 'File deleted');
@@ -1538,6 +1540,12 @@ async function trashFile(file, req, transaction, mirrorQueue) {
   // 색인 회수 — 목록에서 지운 파일이 **Cue 답변에는 남아 있으면** 지운 것이 아니다
   //   (memory: feedback_delete_needs_all_surfaces). 복구하면 다시 색인된다.
   setImmediate(() => { require('../services/fileIndex').removeFileIndex(file.id, file.business_id).catch(() => {}); });
+
+  // 채팅 첨부도 따라 숨긴다 (2026-12-08, Fable 설계 qmxee0csz — «채팅 첨부 = 사본» 을 채팅만 뒤집음).
+  //   ★ 순서 계약: **숨김이 쿼터 판정보다 먼저**다 — 숨긴 첨부는 바이트를 붙잡지 않으므로 그 뒤의 isLastLiveRef 가
+  //   «마지막 산 참조» 를 바르게 본다. 복구는 반대 순서(쿼터 → 되살림, routes/file_trash.js). 어긋나면 왕복마다 쿼터가 벌어진다.
+  //   단건·여러 개·폴더째·Drive 동기화 네 호출자가 모두 여기를 지난다. 신호는 커밋 뒤(롤백되면 안 나감).
+  await require('../services/chatAttachmentTrash').hideForTrashedFile(file, file.deleted_by, transaction);
 
   // 쿼터 반환 (자체 스토리지만 쿼터 사용) — 바이트는 남지만 사용자 한도에서는 즉시 빠진다.
   //

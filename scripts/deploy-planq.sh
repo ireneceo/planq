@@ -862,6 +862,11 @@ sync_database() {
   #   모델이 선언하므로 PM2 reload 전(없으면 로그인 포함 users 조회 500). sync-database 가 칸만 먼저 만들고 옛 4열 키를 남기므로
   #   스크립트는 «키의 열 구성» 으로 판정한다(Fable 설계 2026-12-08). 실패 = exit 1 → 배포 멈춤.
   prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-country-stats.js 2>&1 | tail -6"
+  # 2026-12-08 채팅 첨부가 원본 파일 휴지통을 따라감 — message_attachments.deleted_at·deleted_by·deleted_via_file_id + 인덱스(멱등).
+  #   모델이 칸 + defaultScope(deleted_at IS NULL)를 선언하므로 PM2 reload 전(없으면 대화 조회 500). 실패 = exit 1 → 배포 멈춤.
+  prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-message-attachment-trash.js 2>&1 | tail -5"
+  #   이미 지운 파일의 옛 채팅 첨부 숨기기 — **시험 실행(건수·id)만**. 적용(--apply)은 Irene 지시 뒤(운영 데이터 쓰기 · Fable 6-g «운영 적용 전에 건수 보고»).
+  prod_run "cd $PROD_BE && NODE_ENV=production node scripts/backfill-message-attachment-trash.js 2>&1 | grep backfill | cut -c1-400 || true"
   # 2026-10-30 메일 번역·서명 읽기 저장 — email_messages.translations · signature_read JSON NULL. 모델이 선언하므로 PM2 reload 전(없으면 메일 조회 500).
   prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-mail-translations.js 2>&1 | tail -5"
   # 2026-10-22 — 인사이트 글 SNS 발송 단계 1(docs/SNS_PUBLISH_DESIGN.md): help_articles.og_image_path + social_* 표 3. 멱등.

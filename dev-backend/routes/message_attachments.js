@@ -161,6 +161,8 @@ router.post('/:conversationId/:messageId',
       }
 
       // Socket.IO broadcast: 같은 대화방에 첨부 알림
+      // 산 첨부가 붙었으니 «본문 없이 첨부 전부 숨김» 깃발을 다시 맞춘다(Fable 게이트 B1 — 숨긴 첨부가 있던 메시지일 때만 일이 있다)
+      if (msg.meta && msg.meta.att_trashed) { await require('../services/chatAttachmentTrash').refreshMessageFlags([msg.id]); await msg.reload(); }
       const io = req.app.get('io');
       if (io) {
         // ★ 2026-11-06 — 내부 메모·미승인 초안의 첨부는 직원 방으로만. `conv:<id>` 에는 고객이 있다 —
@@ -197,8 +199,9 @@ router.post('/:conversationId/:messageId/link-existing',
       if (!msg) return errorResponse(res, 'message_not_found', 404);
       if (msg.sender_id !== req.user.id) return errorResponse(res, 'forbidden', 403);
 
+      // ★ 휴지통 파일은 붙이지 않는다 — 원본이 휴지통이면 채팅에도 없다는 계약(services/chatAttachmentTrash)의 입구(Fable 게이트 C1)
       const file = await FileModel.findOne({
-        where: { id: file_id, business_id: req._conversation.business_id }
+        where: { id: file_id, business_id: req._conversation.business_id, deleted_at: null }
       });
       if (!file) return errorResponse(res, 'file_not_found', 404);
       // ★ 붙이는 사람이 **볼 수 있는 파일만** — 못 보는 파일(남의 개인 L1 등)을 붙이면 대화방 전원·사본 경로로 퍼진다.
@@ -227,6 +230,8 @@ router.post('/:conversationId/:messageId/link-existing',
       });
 
       require('../services/auditService').logAudit(req, { action: 'message.attach_existing', targetType: 'message', targetId: msg.id, businessId: req._conversation.business_id, newValue: { file_id: file.id, conversation_id: req._conversation.id } }); // 감사 — 붙이는 순간 대화방 전원에게 열린다
+      // 산 첨부가 붙었으니 «본문 없이 첨부 전부 숨김» 깃발을 다시 맞춘다(Fable 게이트 B1 — 숨긴 첨부가 있던 메시지일 때만 일이 있다)
+      if (msg.meta && msg.meta.att_trashed) { await require('../services/chatAttachmentTrash').refreshMessageFlags([msg.id]); await msg.reload(); }
       const io = req.app.get('io');
       if (io) {
         // ★ 2026-11-06 — 내부 메모·미승인 초안의 첨부는 직원 방으로만. `conv:<id>` 에는 고객이 있다 —

@@ -277,6 +277,8 @@ export interface ApiMessage {
   //   서버(routes/conversations.js·projects.js·guest.js 소켓)와 같은 값을 쓴다 (#259).
   sender?: { id: number; name: string; email: string; is_guest?: boolean };
   attachments?: ApiMessageAttachment[];
+  /** 원본 휴지통으로 빠진 첨부 수 — 직원 응답에만(2026-12-08) */
+  removed_attachment_count?: number;
   meta?: ApiMessageMeta | null;
   translations?: Partial<Record<SupportedLang, string>> | null;
   detected_language?: SupportedLang | null;

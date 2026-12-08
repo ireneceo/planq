@@ -23,13 +23,11 @@
     "empty": "Not used anywhere yet.",
     "untitled": "(Untitled)",
     "liveHead": "Linked in {{n}} — deleting this file removes it from these",
-    "copyHead": "Copied to {{n}} — task and chat copies stay even if you delete this file",
     "hidden": "{{n}} {{n, plural(one: place; other: places)}} you can't see",
     "checking": "Checking where this file is used…",
     "warnDelete": "This file will be removed from {{n}} linked {{n, plural(one: place; other: places)}}. Restoring it from the trash brings it back.",
     "warnNarrow": "In {{n}} {{n, plural(one: place; other: places)}} this file is attached to, people outside the new visibility won't see it.",
     "more": "and {{n}} more",
-    "copyStays": "{{n}} {{n, plural(one: copy; other: copies)}} in tasks and chats will stay.",
     "truncated": "Many files — only the first 200 were checked.",
     "narrowTitle": "Narrow the visibility?",
     "narrowConfirm": "Narrow",
@@ -42,6 +40,10 @@
       "contact": "Client contact",
       "task": "Task",
       "chat": "Chat"
-    }
+    },
+    "chatHead": "In {{n}} {{n, plural(one: chat; other: chats)}} — deleting this file removes it there too",
+    "taskCopyHead": "Copied to {{n}} {{n, plural(one: task; other: tasks)}} — task copies stay even if you delete this file",
+    "chatGone": "It will also disappear from {{n}} {{n, plural(one: chat; other: chats)}}. Restoring from the trash brings it back.",
+    "taskCopyStays": "{{n}} {{n, plural(one: copy; other: copies)}} in tasks will stay."
   }
 }

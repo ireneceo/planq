@@ -453,7 +453,8 @@
       "notAvailable": "지금은 볼 수 없는 청구서 (삭제됨)",
       "loadFailed": "청구서를 불러오지 못했어요",
       "label": "청구서 · 팀 공유"
-    }
+    },
+    "attachRemoved": "삭제된 파일 {{count}}개"
   },
   "page": {
     "title": "Q talk",

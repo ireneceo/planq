@@ -6,6 +6,8 @@ export interface UsagePlace { kind: UsageKind; id: number; title: string; link: 
 export interface FileUsage { live: UsagePlace[]; copy: UsagePlace[]; hidden?: number }
 export interface UsageSummary {
   files_with_live: number; live_places: number; copy_places: number;
+  /** copy_places 를 둘로 — 채팅 첨부는 원본과 같이 사라지고 업무 첨부는 사본으로 남는다(2026-12-08). 옛 서버는 없음. */
+  chat_places?: number; task_places?: number;
   hidden_places?: number; top: UsagePlace[]; truncated: boolean;
 }
 

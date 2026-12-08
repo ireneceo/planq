@@ -9,7 +9,7 @@
 //
 // ★ 게스트(routes/guest.js `visibleToGuest`)와 **같은 규칙**이다. 로그인 고객과 링크 게스트가
 //   다른 것을 보면 그 차이가 곧 사고다. 술어를 바꾸면 양쪽을 같이 바꾼다.
-const { Op, where, fn, json } = require('sequelize');
+const { Op, where, fn, json, col } = require('sequelize');
 
 // Sequelize where 조각 — 고객 조회 쿼리에 그대로 spread 한다.
 //
@@ -40,7 +40,15 @@ const CLIENT_VISIBLE_MESSAGE_WHERE = {
       //   열 이름은 별칭 없이 `meta` — 이 술어가 붙는 조회에서 meta 칸은 messages 하나뿐이다(Invoice·CueKnowledge 등과 조인하는 곳에 붙이지 말 것).
       where(fn('COALESCE', json('meta.card_type'), ''), { [Op.notIn]: STAFF_ONLY_CARD_TYPES }),
     ],
-  }],
+  },
+  // 본문 없이 첨부가 전부 원본 휴지통으로 숨겨진 메시지(services/chatAttachmentTrash 가 meta.att_trashed='1')는 고객·게스트에게 메시지째 없다.
+  //   (2026-12-08, Fable 설계 qmxee0csz 1-b) — 직원에게는 «삭제된 파일» 자리표시로 남는다. 같은 COALESCE 모양(위 card_type 주석).
+  //   ★ 깃발만 보지 않고 «본문 없음» 도 같이 본다 — 깃발이 낡아도(편집으로 본문이 생김 · 산 첨부가 새로 붙음) 메시지를 잘못 숨기지 않게(Fable 게이트 B1).
+  { [Op.or]: [
+    where(fn('COALESCE', json('meta.att_trashed'), ''), { [Op.ne]: '1' }),
+    where(fn('TRIM', fn('COALESCE', col('content'), '')), { [Op.ne]: '' }),
+  ] },
+  ],
 };
 
 // 같은 술어의 **raw SQL 판** — 원시 SQL 집계(안읽음 카운트·목록 미리보기)에 AND 로 붙인다.
@@ -58,7 +66,8 @@ function clientVisibleSql(alias = 'm') {
                  OR ${a}ai_mode_used IS NULL OR ${a}ai_mode_used <> 'draft'
                  OR ${a}ai_draft_approved = 1)
             AND NOT (${a}kind = 'card'
-                 AND COALESCE(JSON_UNQUOTE(JSON_EXTRACT(${a}meta, '$.card_type')), '') IN (${STAFF_ONLY_CARD_TYPES.map((x) => `'${x}'`).join(',')}))`;
+                 AND COALESCE(JSON_UNQUOTE(JSON_EXTRACT(${a}meta, '$.card_type')), '') IN (${STAFF_ONLY_CARD_TYPES.map((x) => `'${x}'`).join(',')}))
+            AND (COALESCE(JSON_UNQUOTE(JSON_EXTRACT(${a}meta, '$.att_trashed')), '') <> '1' OR TRIM(COALESCE(${a}content, '')) <> '')`;
 }
 
 // 같은 술어의 메모리 판정판 — 이미 가져온 배열을 거를 때(소켓 payload 등) 쓴다.
@@ -73,12 +82,18 @@ function isStaffOnlyCard(m) {
   if (typeof meta === 'string') { try { meta = JSON.parse(meta); } catch { meta = null; } }
   return !!meta && STAFF_ONLY_CARD_TYPES.includes(meta.card_type);
 }
+function attachmentsTrashed(m) {
+  let meta = m && m.meta;
+  if (typeof meta === 'string') { try { meta = JSON.parse(meta); } catch { meta = null; } }
+  return !!meta && String(meta.att_trashed || '') === '1' && !String(m.content || '').trim();
+}
 function isVisibleToClient(m) {
   if (!m) return false;
   if (truthy(m.is_deleted)) return false;
   if (truthy(m.is_internal)) return false;
   if (truthy(m.is_ai) && m.ai_mode_used === 'draft' && !truthy(m.ai_draft_approved)) return false;
   if (isStaffOnlyCard(m)) return false;
+  if (attachmentsTrashed(m)) return false;
   return true;
 }
 

@@ -71,6 +71,9 @@ const fmtSize = (n?: number | null) => {
  * 「전체 다운로드 (N)」 한 벌 — 목록 모양이 다른 곳(채팅 말풍선·메일 메시지)도 **같은 버튼·같은 묶음**을 쓴다.
  * 묶음 id(`task-12` · `chat-34` · `direct-56`)를 받아 기존 `/bulk-download` 로 zip 한 번에 받는다.
  */
+// «삭제된 파일 N개» 자리표시도 첨부 보여 주기 한 벌에 둔다(채팅 말풍선이 DownloadAllButton 과 같이 가져다 쓴다 · 2026-12-08)
+export { default as RemovedAttachNote } from './RemovedAttachNote';
+
 export function DownloadAllButton({ businessId, zipIds, testId }: { businessId: number; zipIds: string[]; testId?: string }) {
   const { t } = useTranslation('common');
   const { user } = useAuth();

@@ -3,6 +3,8 @@
 > Irene: *"파일 위치를 이동하거나 해도 연결해둔 문서에서 끊기지 않게 하거나 꼭 구조상 끊어야 하면 알려줘야 할 것 같아. 그리고 파일이나 문서들이 서로 어디에 연결되어 있는지 제대로 다 알게 통합적인 UI가 되고 있나"* → 점검(`docs/FILE_LINK_REVIEW_2026-11-25.md`) → «권고대로 진행해 줘»
 > [Opus] 조사·구현 · Fable 설계 판정 DESIGN-CHANGE(아래 표가 반영본)
 
+> **2026-12-08 개정 (Fable 설계 qmxee0csz)** — 결정 1·8·12 를 **채팅만** 뒤집었다: 채팅 첨부는 원본 휴지통을 따라 숨고 복구하면 돌아온다(`services/chatAttachmentTrash`, `message_attachments.deleted_at`·`deleted_via_file_id`). 업무 첨부는 사본 그대로. 요약은 `copy_places` 를 `chat_places`·`task_places` 로 가른다. 정본 규칙 `.claude/rules/qfile.md` «채팅 첨부는 원본을 따라간다».
+
 ## 0. 전제 (실호출로 확정 — 2026-11-25)
 - 폴더 이동은 `files.folder_id` 만 바꾼다 → 모든 연결 유지(Drive 사본도 같이 이동).
 - 원본을 휴지통에 넣어도 **업무 첨부 내려받기 200**(자기 행에 바이트 경로 복사 = «사본»). 채팅 첨부도 같은 구조(`message_attachments.file_path`, `fileRefs.countLiveRefs` 가 바이트를 지킨다).

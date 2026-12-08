@@ -119,6 +119,8 @@ router.post('/:businessId/:id/restore', authenticateToken, checkBusinessAccess, 
         usage.file_count = usage.file_count + 1;
         await usage.save({ transaction: t });
       }
+      // 채팅 첨부 되살림 — ★ 쿼터 판정(위 isLastLiveRef) **뒤에**. 그 삭제가 숨긴 것만(deleted_via_file_id).
+      await require('../services/chatAttachmentTrash').restoreForFile(file, t);
       file.deleted_at = null;
       file.deleted_by = null;
       // ★ 보존기간 도장도 지운다 (2026-09-17, Fable N11). 안 지우면 산 파일이 «N일 후 영구삭제»

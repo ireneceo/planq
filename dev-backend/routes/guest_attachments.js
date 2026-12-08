@@ -70,7 +70,7 @@ async function linkUsage(guest) {
   const [[row]] = await sequelize.query(
     `SELECT COUNT(ma.id) AS n, COALESCE(SUM(ma.file_size), 0) AS bytes
        FROM message_attachments ma JOIN messages m ON m.id = ma.message_id
-      WHERE m.sender_id = :uid AND m.conversation_id = :cid`,
+      WHERE m.sender_id = :uid AND m.conversation_id = :cid AND ma.deleted_at IS NULL`,
     { replacements: { uid: guest.guestUser.id, cid: guest.conversation.id } });
   return { count: Number(row.n || 0), bytes: Number(row.bytes || 0) };
 }

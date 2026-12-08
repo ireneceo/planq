@@ -508,7 +508,8 @@
       "notAvailable": "Invoice no longer available (deleted)",
       "loadFailed": "Couldn’t load the invoice",
       "label": "Invoice · team share"
-    }
+    },
+    "attachRemoved": "{{count}} deleted file(s)"
   },
   "page": {
     "title": "Q talk",

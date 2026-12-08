@@ -34,7 +34,7 @@ const TRUTH_SQL = `
             FROM message_attachments ma
             JOIN messages m ON m.id = ma.message_id
             JOIN conversations c ON c.id = m.conversation_id
-           WHERE ma.storage_provider = 'planq' AND ma.file_path IS NOT NULL
+           WHERE ma.storage_provider = 'planq' AND ma.file_path IS NOT NULL AND ma.deleted_at IS NULL
         ) u
        GROUP BY biz, path
     ) d

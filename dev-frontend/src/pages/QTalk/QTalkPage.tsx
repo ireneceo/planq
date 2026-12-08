@@ -36,6 +36,7 @@ import type { ConvCare } from './careList';
 import { displayName } from '../../utils/displayName';
 import { createOnceById } from '../../utils/onceById';
 import { isPanelToggleKey } from '../../utils/panelShortcut';
+import { bindAttachmentTrashSignals } from './attachmentTrashSignals';
 
 /**
  * QTalkPage — 실데이터 기반 (시드 데이터 로드)
@@ -197,6 +198,7 @@ function apiMessageToMock(m: qtalkApi.ApiMessage): MockMessage {
       file_id: a.file_id ?? null,
       drive_editable: !!a.drive_editable,
     })),
+    removed_attachment_count: m.removed_attachment_count || 0,
     card: (() => {
       if (m.kind !== 'card' || !m.meta) return null;
       const ct = (m.meta as { card_type?: string }).card_type;
@@ -778,6 +780,9 @@ const QTalkPage: React.FC<QTalkPageProps> = ({ embedded = false, initialConvId =
         return touched ? next : prev;
       });
     });
+
+    // 원본 파일 휴지통 ↔ 채팅 첨부 숨김·되살림 (2026-12-08 · 서버 services/chatAttachmentTrash)
+    bindAttachmentTrashSignals(on, setMessages, () => userRef.current?.business_role === 'client', () => activeConversationIdRef.current, mapVisibleMessages);
 
     // 사이클 N+15-C — 다른 참여자가 대화방을 읽음 → 내 메시지의 read_by_count 실시간 갱신.
     // 같은 conv room 의 모든 socket 으로 broadcast 됨 (자기 자신 포함될 수 있어 sender_id 분기).
