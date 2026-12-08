@@ -22,6 +22,12 @@ import { isNativeApp } from '../../services/native';
 import { INDUSTRY_CODES } from '../../config/industries';
 import { readReferralCode, clearReferralCode, normalizeReferralCode } from '../../utils/referralCode';
 
+// 새 워크스페이스 시간대 = 만드는 사람 브라우저 시간대(2026-12-08 외국인 사용성 — 전엔 늘 Asia/Seoul 이라
+//   해외 팀의 알림·근태·주간회고가 서울 시각으로 돌았다). 못 읽으면 보내지 않는다(서버 기본값).
+function browserTimeZone(): string | undefined {
+  try { return Intl.DateTimeFormat().resolvedOptions().timeZone || undefined; } catch { return undefined; }
+}
+
 interface InviteRow {
   type: 'workspace_member' | 'workspace_client' | 'project_client';
   id: number;
@@ -201,7 +207,7 @@ const WelcomePage: React.FC = () => {
       const lang = (user?.language === 'en') ? 'en' : 'ko';
       const r = await apiFetch('/api/businesses', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ brand_name: name.trim(), industry, tax_id: taxId.trim() || undefined, plan_code: plan, default_language: lang, referral_code: (!hasWorkspace && normalizeReferralCode(refCode)) || undefined }),
+        body: JSON.stringify({ brand_name: name.trim(), industry, tax_id: taxId.trim() || undefined, plan_code: plan, default_language: lang, timezone: browserTimeZone(), referral_code: (!hasWorkspace && normalizeReferralCode(refCode)) || undefined }),
       });
       const j = await r.json().catch(() => ({}));
       if (r.status === 400 && j?.message === 'tax_id_invalid') { setCreateErr(t('create.taxIdInvalid') as string); setCreating(false); return; }

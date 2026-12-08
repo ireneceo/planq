@@ -96,6 +96,7 @@ router.post('/', authenticateToken, async (req, res, next) => {
     const firstOwned = !(await Business.findOne({ where: { owner_id: req.user.id }, attributes: ['id'], transaction }));
     const business = await wc.createWorkspace(req.user.id, {
       name: v.name, brand_name_en, lang: default_language, plan_code: req.body?.plan_code, industry: v.industry, tax_id: v.tax_id,
+      timezone: req.body?.timezone,
       referral_code: req.body?.referral_code || null,
     }, { transaction });
 

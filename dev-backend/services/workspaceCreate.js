@@ -35,7 +35,15 @@ function validateWorkspaceInput(body = {}) {
   return { name, industry, tax_id: taxId || null };
 }
 
-async function createWorkspace(userId, { name, brand_name_en = null, lang = 'ko', plan_code = null, industry = null, tax_id = null, referral_code = null }, { transaction }) {
+// 만드는 사람 브라우저 시간대(IANA) — 실제로 있는 이름일 때만. 아니면 undefined(모델 기본 Asia/Seoul).
+//   2026-12-08 외국인 사용성 점검 P1: 해외 팀의 알림·근태·주간회고가 서울 시각으로 돌던 것.
+function validTimeZone(tz) {
+  const v = String(tz || '').trim();
+  if (!v || v.length > 64 || !/^[A-Za-z_+\-0-9]+(\/[A-Za-z_+\-0-9]+){0,2}$/.test(v)) return undefined;
+  try { new Intl.DateTimeFormat('en-US', { timeZone: v }); return v; } catch { return undefined; }
+}
+
+async function createWorkspace(userId, { name, brand_name_en = null, lang = 'ko', plan_code = null, industry = null, tax_id = null, referral_code = null, timezone = null }, { transaction }) {
   const bName = String(name || '').trim();
   const language = lang === 'en' ? 'en' : 'ko';
   const slug = await uniqueSlug(bName, transaction);
@@ -47,6 +55,7 @@ async function createWorkspace(userId, { name, brand_name_en = null, lang = 'ko'
     slug, owner_id: userId, default_language: language,
     industry: industry || null, tax_id: tax_id || null,
     cue_mode: 'smart', cue_paused: false,
+    ...(validTimeZone(timezone) ? { timezone: validTimeZone(timezone) } : {}),
     ...trialFields,
   }, { transaction });
 
