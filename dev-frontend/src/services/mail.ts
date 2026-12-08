@@ -290,9 +290,19 @@ export const setMailCriterion = (businessId: number, id: string, enabled: boolea
 
 /** 손으로 옮길 때 서버가 돌려주는 학습 진행 — 폴더 머리 한 줄 안내가 읽는다 */
 export interface MailMarkLearning {
-  email: string; verdict: 'always_reply' | 'review'; threshold: number; progress: number;
+  email: string; verdict: 'always_reply' | 'review' | 'no_reply' | 'spam'; threshold: number; progress: number;
   learned: boolean; rule_id: number | null; moved: number;
+  /** 문턱에 닿아 «앞으로도 그렇게 할까요?» 를 물을 차례(2026-12-08 — 서버는 묻기만 하고 규칙을 만들지 않는다) */
+  ready?: boolean;
+  /** «앞으로도 그렇게» 를 누르면 이미 받은 메일 중 옮겨질 수 */
+  would_move?: number;
 }
+/** 학습 «앞으로도 그렇게» — 서버가 다시 세고 문턱에 닿았을 때만 규칙을 만든다. */
+export const confirmMailLearn = (businessId: number, threadId: number, verdict: MailMarkLearning['verdict']) =>
+  apiFetch(`/api/businesses/${businessId}/email-threads/learn-confirm`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ thread_id: threadId, verdict }),
+  }).then((r) => okData<MailMarkLearning>(r));
 export const markMailReview = (businessId: number, threadId: number) =>
   apiFetch(`/api/businesses/${businessId}/email-threads/${threadId}/mark-review`, { method: 'POST' })
     .then((r) => okData<{ id: number; status: string; learning: MailMarkLearning | null }>(r));

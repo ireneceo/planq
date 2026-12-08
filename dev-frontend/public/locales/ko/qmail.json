@@ -1039,14 +1039,22 @@
     }
   },
   "learnBar": {
-    "progress": "«{{email}}» 을(를) 한 번 더 같은 곳으로 옮기면 앞으로 자동으로 «{{where}}» 에 둡니다.",
+    "progress": "«{{email}}» 을(를) 한 번 더 같은 곳으로 옮기면, 앞으로도 «{{where}}» 에 둘지 물어볼게요.",
     "learned": "앞으로 «{{email}}» 메일은 «{{where}}» 에 둡니다.",
     "settings": "설정에서 보기",
     "undo": "되돌리기",
     "close": "닫기",
     "undone": "«{{email}}» 학습을 되돌렸어요.",
     "whereReply": "답변 필요",
-    "whereReview": "확인 권장"
+    "whereReview": "확인 권장",
+    "ask": "«{{email}}» 메일을 두 번 같은 곳으로 옮겼어요. 앞으로 이 주소 메일을 늘 «{{where}}» 에 둘까요? 이미 받은 {{n}}건도 같이 옮겨집니다.",
+    "accept": "앞으로도 그렇게",
+    "decline": "이번만",
+    "declined": "«{{email}}» 는 이번만 옮겼어요. 규칙은 만들지 않았어요.",
+    "whereNoReply": "답변 필요 아님",
+    "askSpam": "«{{email}}» 에서 온 메일을 두 번 스팸 처리했어요. 앞으로 이 도메인 메일을 늘 스팸함에 둘까요?",
+    "askNoMove": "«{{email}}» 메일을 두 번 같은 곳으로 옮겼어요. 앞으로 이 주소 메일을 늘 «{{where}}» 에 둘까요?",
+    "whereSpam": "스팸"
   },
   "impersonation": {
     "row": "사칭 의심",
@@ -1139,5 +1147,14 @@
   "client": {
     "badge": "고객",
     "viewHint": "고객 상세 열기"
+  },
+  "rowTask": {
+    "button": "업무로",
+    "hint": "이 메일을 나중에 확인할 업무로 등록합니다(담당: 나).",
+    "title": "메일 확인: {{subject}}",
+    "noSubject": "(제목 없음)",
+    "done": "«{{title}}» 업무로 등록했어요. 마감·담당은 열어서 바꿀 수 있어요.",
+    "failed": "업무를 등록하지 못했어요. 다시 눌러 주세요.",
+    "open": "업무 열기"
   }
 }

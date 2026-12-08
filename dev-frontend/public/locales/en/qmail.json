@@ -1039,14 +1039,22 @@
     }
   },
   "learnBar": {
-    "progress": "Move “{{email}}” the same way once more and PlanQ will put it in {{where}} automatically from now on.",
+    "progress": "Move “{{email}}” the same way once more and PlanQ will ask whether to always put it in {{where}}.",
     "learned": "From now on, mail from “{{email}}” goes to {{where}}.",
     "settings": "See in settings",
     "undo": "Undo",
     "close": "Close",
     "undone": "Undid the rule for “{{email}}”.",
     "whereReply": "Reply needed",
-    "whereReview": "Worth a look"
+    "whereReview": "Worth a look",
+    "ask": "You moved mail from “{{email}}” the same way twice. Always put mail from this address in {{where}}? {{n}} mails you already have will move too.",
+    "accept": "Yes, from now on",
+    "decline": "Just this once",
+    "declined": "Moved “{{email}}” just this once. No rule was created.",
+    "whereNoReply": "No reply needed",
+    "askSpam": "You marked mail from “{{email}}” as spam twice. Always send mail from this domain to Spam?",
+    "askNoMove": "You moved mail from “{{email}}” the same way twice. Always put mail from this address in {{where}}?",
+    "whereSpam": "Spam"
   },
   "impersonation": {
     "row": "Possible impersonation",
@@ -1139,5 +1147,14 @@
   "client": {
     "badge": "Client",
     "viewHint": "Open client details"
+  },
+  "rowTask": {
+    "button": "To task",
+    "hint": "Add this mail as a task to check later (assigned to you).",
+    "title": "Check email: {{subject}}",
+    "noSubject": "(no subject)",
+    "done": "Added “{{title}}” as a task. Open it to set a due date or assignee.",
+    "failed": "Couldn’t add the task. Please try again.",
+    "open": "Open task"
   }
 }

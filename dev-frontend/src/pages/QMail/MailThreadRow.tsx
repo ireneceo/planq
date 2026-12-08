@@ -30,6 +30,9 @@ interface Props {
   markReplyNeeded: RowAction;
   markReviewRow: RowAction;
   markSpamRow: RowAction;
+  /** 2026-12-08 — 목록에서 바로 «업무로» 등록(나중에 확인할 일). MailRowNotes.useMailRowTask */
+  createTask: (e: React.MouseEvent, threadId: number, subject: string | null) => void;
+  taskBusy: boolean;
   labelColor: (name: string) => string;
   formatTimeAgo: (v: string) => string;
   /** 메일함 책임자 표시명 — 회사 공용 메일함에 지정됐을 때만 */
@@ -38,10 +41,22 @@ interface Props {
 
 export default function MailThreadRow({
   mt, active, handled, promoted, promoteErr, folder, qDebounced, addressMode, dismissingId,
-  onOpen, dismissReply, markHandled, markReplyNeeded, markReviewRow, markSpamRow, labelColor, formatTimeAgo, responsibleName,
+  onOpen, dismissReply, markHandled, markReplyNeeded, markReviewRow, markSpamRow, createTask, taskBusy, labelColor, formatTimeAgo, responsibleName,
 }: Props) {
   const { t } = useTranslation('qmail');
   const { t: tSale } = useTranslation('qsale');
+  // «업무로» — 답장은 필요 없지만 나중에 확인할 메일을 할 일로 남긴다(Irene 2026-12-08). 세 행 줄 모두 같은 단추.
+  const taskBtn = (
+    <RowBtn
+      type="button"
+      data-testid="mail-row-task"
+      disabled={taskBusy}
+      title={t('rowTask.hint', { defaultValue: '이 메일을 나중에 확인할 업무로 등록합니다(담당: 나).' }) as string}
+      onClick={(e) => createTask(e, mt.id, mt.subject)}
+    >
+      {t('rowTask.button', { defaultValue: '업무로' }) as string}
+    </RowBtn>
+  );
   return (
     <ThreadItem
       type="button"
@@ -229,6 +244,7 @@ export default function MailThreadRow({
           >
             {t('reply.dismiss', { defaultValue: '답변 불필요' }) as string}
           </RowBtn>
+          {taskBtn}
         </ReplyRow>
       )}
       {/* 확인 권장 — 판단이 끝난 메일을 여기서 바로 내린다. 못 내리면 이 폴더는 영영 안 줄고
@@ -275,6 +291,7 @@ export default function MailThreadRow({
               <line x1="5" y1="12" x2="19" y2="12" /><polyline points="13 6 19 12 13 18" />
             </SendArrow>
           </RowBtn>
+          {taskBtn}
           <RowBtn
             type="button"
             $danger
@@ -323,6 +340,7 @@ export default function MailThreadRow({
               <line x1="5" y1="12" x2="19" y2="12" /><polyline points="13 6 19 12 13 18" />
             </SendArrow>
           </RowBtn>
+          {taskBtn}
         </ReplyRow>
       )}
       {/* 검색은 폴더를 넘으므로, 지금 보고 있는 폴더가 아닌 곳에서 온 결과는 어디 것인지 말한다.

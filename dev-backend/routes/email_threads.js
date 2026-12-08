@@ -709,18 +709,20 @@ router.post('/:businessId/email-threads/:id/mark-spam',
       await thread.update({ status: 'spam' });
       if (spamPrevStatus !== 'spam') logAudit(req, { action: 'mail.mark_spam', targetType: 'email_thread', targetId: thread.id, businessId: Number(req.params.businessId), oldValue: { status: spamPrevStatus }, newValue: { status: 'spam' } });
 
-      // 학습 — 같은 도메인을 2번 스팸 처리하면 도메인 단위 규칙 (사용자가 지울 수 있다)
+      // 학습 — 같은 도메인을 2번 스팸 처리하면 도메인 단위 규칙을 **물어서** 만든다 (2026-12-08 · 사용자가 지울 수 있다)
       let learned = null;
+      let suggest = null;
       try {
         const sender = await lastInboundSender(Number(req.params.businessId), thread.id);
         if (sender?.email) {
           const rules = require('../services/mailSenderRules');
           const r = await rules.onMarkSpam({ businessId: Number(req.params.businessId), fromEmail: sender.email, userId: req.user.id });
           if (r.learned) learned = { pattern: r.rule.pattern };
+          if (r.ready) suggest = { email: r.domain, verdict: 'spam', threshold: r.threshold, progress: r.progress, ready: true, learned: false, rule_id: null, moved: 0, would_move: 0 };
         }
       } catch (e) { console.warn('[mailSenderRules spam]', e.message); }
 
-      return successResponse(res, { id: thread.id, status: 'spam', learned });
+      return successResponse(res, { id: thread.id, status: 'spam', learned, learning: suggest });
     } catch (err) { next(err); }
   }
 );
@@ -861,6 +863,7 @@ router.post('/:businessId/email-threads/:id/dismiss-reply',
       // 학습 — 같은 발신자를 2번 "답변 완료" 하면 앞으로 안 묻는다 (규칙 생성 + 그 발신자 미처리 일괄 정리).
       //   LLM 0. 사용자가 클릭으로 알려준 정답을 그대로 규칙화한다.
       let learned = null;
+      let suggest = null;
       try {
         const sender = await lastInboundSender(businessId, thread.id);
         if (sender?.email) {
@@ -870,6 +873,8 @@ router.post('/:businessId/email-threads/:id/dismiss-reply',
             subject: thread.subject, userId: req.user.id,
           });
           if (r.learned) learned = { pattern: r.rule.pattern, cleaned: r.cleaned };
+          // 문턱에 닿았으면 묻는다(2026-12-08) — 화면이 폴더 머리 줄에 «앞으로도 그렇게 / 이번만» 을 띄운다.
+          if (r.ready) suggest = { email: sender.email, verdict: 'no_reply', threshold: r.threshold, progress: r.progress, ready: true, learned: false, rule_id: null, moved: 0, would_move: r.would_move };
         }
       } catch (e) { console.warn('[mailSenderRules dismiss]', e.message); }
 
@@ -878,7 +883,7 @@ router.post('/:businessId/email-threads/:id/dismiss-reply',
       try {
         await require('../services/mailReplyTask').onReplyNotNeeded({ thread, actorUserId: req.user.id, platformRole: req.user.platform_role || null, reason: 'mail_reply_not_needed' });
       } catch (e) { console.warn('[mailReplyTask dismiss]', e.message); }
-      return successResponse(res, { id: thread.id, reply_needed: false, learned });
+      return successResponse(res, { id: thread.id, reply_needed: false, learned, learning: suggest });
     } catch (err) { next(err); }
   }
 );
@@ -943,9 +948,57 @@ async function learnFromMarkSafe(businessId, threadId, userId, verdict) {
       progress: r.learned ? r.threshold : (r.progress || 0),
       learned: !!r.learned, rule_id: r.rule?.id || null,
       moved: r.applied?.changed || 0,
+      ready: !!r.ready, would_move: r.would_move || 0,
     };
   } catch (e) { console.warn('[mailSenderRules mark]', e.message); return null; }
 }
+
+// ─────────────────────────────────────────────
+// POST learn-confirm — 학습 «앞으로도 그렇게» (2026-12-08)
+//   Irene: *"이런 짓은 하기 전에 자동으로 적용한다고 물어봐야지"* — 손으로 옮기기·답변 불필요가 문턱(2회)에 닿으면
+//   서버는 **묻기만** 하고(ready), 사람이 이 문을 눌러야 규칙을 만들고 이미 받은 메일에 적용한다.
+//   다시 센다 — 화면이 보낸 수를 믿지 않는다(문턱 미달이면 아무것도 안 만든다).
+//   주소는 «이 사람이 볼 수 있는 메일의 보낸 사람» 에서만 온다(주소를 직접 받지 않는다 — 남의 메일함 주소로 규칙을 못 만들게).
+// ─────────────────────────────────────────────
+router.post('/:businessId/email-threads/learn-confirm',
+  authenticateToken, checkBusinessAccess, requireMenu('qmail', 'read'),
+  async (req, res, next) => {
+    try {
+      const businessId = Number(req.params.businessId);
+      const verdict = String(req.body?.verdict || '');
+      const threadId = Number(req.body?.thread_id) || 0;
+      if (!['always_reply', 'review', 'no_reply', 'spam'].includes(verdict)) return errorResponse(res, 'invalid_verdict', 400);
+      const acctIds = await accessibleAccountIds(businessId, req.user.id);
+      const thread = await EmailThread.findOne({
+        where: { id: threadId, business_id: businessId, account_id: { [Op.in]: acctIds.length ? acctIds : [0] } },
+      });
+      if (!thread) return errorResponse(res, 'thread_not_found', 404);
+      const sender = await lastInboundSender(businessId, thread.id);
+      if (!sender?.email) return errorResponse(res, 'sender_not_found', 404);
+      const rules = require('../services/mailSenderRules');
+      let out;
+      if (verdict === 'spam') {
+        const r = await rules.onMarkSpam({ businessId, fromEmail: sender.email, userId: req.user.id, confirm: true });
+        out = { email: rules.domainOf(sender.email), verdict, threshold: rules.SPAM_THRESHOLD, progress: r.progress || rules.SPAM_THRESHOLD, learned: !!r.learned, rule_id: r.rule?.id || null, moved: 0 };
+      } else if (verdict === 'no_reply') {
+        const r = await rules.onDismissReply({ businessId, fromEmail: sender.email, threadId: thread.id, subject: thread.subject, userId: req.user.id, confirm: true });
+        out = { email: sender.email, verdict, threshold: rules.DISMISS_THRESHOLD, progress: r.progress || 0, learned: !!r.learned, rule_id: r.rule?.id || null, moved: r.cleaned || 0, reason: r.reason || null };
+      } else {
+        const r = await rules.learnFromMark({ businessId, fromEmail: sender.email, userId: req.user.id, verdict, confirm: true });
+        out = { email: sender.email, verdict, threshold: r.threshold, progress: r.learned ? r.threshold : (r.progress || 0), learned: !!r.learned, rule_id: r.rule?.id || null, moved: r.applied?.changed || 0 };
+      }
+      if (out.learned) {
+        broadcastMail(req, businessId, 'mail:updated', { id: thread.id });
+        await createAuditLog({
+          userId: req.user.id, businessId,
+          action: 'mail.rule_learn_confirm', targetType: 'mail_sender_rule', targetId: out.rule_id,
+          oldValue: null, newValue: { pattern: sender.email, verdict, moved: out.moved },
+        });
+      }
+      return successResponse(res, out);
+    } catch (err) { next(err); }
+  }
+);
 
 // ─────────────────────────────────────────────
 // POST mark-review — «확인 권장으로» (2026-10-15, docs/MAIL_CRITERIA_DESIGN.md §3.4)

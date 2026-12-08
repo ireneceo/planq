@@ -166,7 +166,11 @@ router.delete('/:businessId/mail-rules/:ruleId',
       const restored = await restoreThreadsForRule(businessId, rule.id, rule.verdict);
       await rule.destroy();
       broadcastMail(req, businessId, 'mail:updated', { rule_deleted: Number(req.params.ruleId) });
-      return successResponse(res, { deleted: true, restored }, restored > 0 ? `규칙을 삭제하고 메일 ${restored}건을 답변 필요로 되돌렸습니다` : '규칙을 삭제했습니다');
+      // 올린 규칙(always_reply·review)을 지우면 «되돌린» 것은 내린 것이다 — 문구가 반대로 말하지 않게(Fable 2026-12-08).
+      const msg = restored > 0
+        ? (['always_reply', 'review'].includes(rule.verdict) ? `규칙을 삭제하고 이 규칙이 올린 메일 ${restored}건을 원래대로 내렸습니다` : `규칙을 삭제하고 메일 ${restored}건을 답변 필요로 되돌렸습니다`)
+        : '규칙을 삭제했습니다';
+      return successResponse(res, { deleted: true, restored }, msg);
     } catch (err) { next(err); }
   }
 );

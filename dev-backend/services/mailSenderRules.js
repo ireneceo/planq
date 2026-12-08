@@ -158,7 +158,7 @@ async function threadsFromSender(businessId, addr) {
  * 같은 발신자를 DISMISS_THRESHOLD 회 이상 눌렀으면 no_reply 규칙을 만든다.
  * @returns {Promise<{learned: boolean, rule?: object, cleaned?: number}>}
  */
-async function onDismissReply({ businessId, fromEmail, threadId, subject, userId }) {
+async function onDismissReply({ businessId, fromEmail, threadId, subject, userId, confirm = false }) {
   const addr = normalizeEmail(fromEmail);
   if (!businessId || !addr) return { learned: false };
 
@@ -194,6 +194,12 @@ async function onDismissReply({ businessId, fromEmail, threadId, subject, userId
     },
   });
   if (dismissedCount < DISMISS_THRESHOLD) return { learned: false, progress: dismissedCount };
+  // ★ 2026-12-08 (Irene «이런 짓은 하기 전에 자동으로 적용한다고 물어봐야지») — 문턱에 닿아도 **묻기만** 한다.
+  //   규칙은 사람이 «앞으로도 그렇게» 를 눌렀을 때(confirm) 만든다. 묻는 줄에 옮겨질 수를 같이 싣는다.
+  if (!confirm) {
+    const wouldMove = await EmailThread.count({ where: { business_id: businessId, id: { [Op.in]: senderThreadIds }, reply_needed: true } });
+    return { learned: false, ready: true, progress: dismissedCount, threshold: DISMISS_THRESHOLD, would_move: wouldMove };
+  }
 
   // 학습 — no_reply 규칙 생성
   const dismissedThreads = await EmailThread.findAll({
@@ -304,6 +310,18 @@ async function restoreThreadsForRule(businessId, ruleId, verdict) {
     restored = n || 0;
   } else {
     // 올린 규칙(review·always_reply) → 올린 것만 내린다. 답변 필요를 새로 켜지 않는다.
+    // ★ 2026-12-08 — always_reply 는 **답변 필요만** 켰다(폴더 상태는 그대로 두고, 스팸만 open 으로 꺼냈다).
+    //   그런데 되돌리기가 review 와 같이 status 'open'·uncertain_reason null 로 덮어 확인 권장 메일이 자동 폴더로 떨어졌다
+    //   (운영 ws1 help@ 652건 실측). 한 일의 반대만 한다 — 이 규칙이 켠 답변 필요만 끈다(소급 때 스팸함·이미 답변 필요는 표시하지 않는다).
+    if (verdict === 'always_reply') {
+      // 이 규칙이 켠 것(reason 'rule')만 끈다. 상태(확인 권장·스팸 등)는 규칙이 바꾸지 않았으니 그대로 둔다.
+      const [a] = await EmailThread.update(
+        { reply_needed: false, reply_needed_at: null, reply_needed_reason: null, rule_id: null },
+        { where: { business_id: businessId, rule_id: ruleId, reply_needed_reason: 'rule' } }
+      );
+      await EmailThread.update({ rule_id: null }, { where: { business_id: businessId, rule_id: ruleId } });
+      return a || 0;
+    }
     const [n] = await EmailThread.update(
       { status: 'open', uncertain_reason: null, reply_needed: false, reply_needed_reason: 'rule_removed', rule_id: null },
       {
@@ -381,7 +399,7 @@ async function threadsMatchingRule(businessId, rule, { limit = 1000 } = {}) {
   const rows = await EmailThread.findAll({
     where: threadWhere,
     include: [{ model: EmailMessage, as: 'messages', required: true, where: msgWhere, attributes: [] }],
-    attributes: ['id', 'subject', 'status', 'reply_needed', 'triage', 'rule_id'],
+    attributes: ['id', 'subject', 'status', 'reply_needed', 'reply_needed_reason', 'uncertain_reason', 'triage', 'rule_id'],
     order: [['last_message_at', 'DESC']],
     limit,
     subQuery: false,
@@ -398,10 +416,18 @@ function threadFieldsForVerdict(verdict, thread, ruleId) {
   const base = { rule_id: ruleId };
   switch (verdict) {
     case 'review':      // 확인 권장으로 올린다 — 답장 상대는 없지만 눈으로 봐야 하는 것
+      // ★ 2026-12-08 — 이미 확인 권장·스팸함·답변 필요인 것은 건드리지 않는다. 표시하면 되돌릴 때(open·답변 끔) 원래 상태를 잃는다.
+      if (thread.status === 'uncertain' || thread.status === 'spam' || thread.reply_needed) return null;
       return { ...base, status: 'uncertain', uncertain_reason: 'rule', reply_needed: false, reply_needed_reason: 'rule' };
     case 'always_reply':
-      return { ...base, reply_needed: true, reply_needed_reason: 'rule', status: thread.status === 'spam' ? 'open' : thread.status };
+      // ★ 2026-12-08 (Fable 차단 B-1·B-2) — **이 규칙이 켤 것만** 표시한다. 이미 답변 필요인 것에 'rule' 을 덮으면
+      //   규칙을 지울 때 원래 답변 필요까지 꺼졌다. 스팸함 메일은 꺼내지 않는다(새로 온 메일의 applyRules 도 상태를 안 바꾼다) —
+      //   꺼내면 되돌릴 때 «규칙이 꺼낸 것» 과 «사람이 스팸 해제한 것» 을 가를 수 없다.
+      if (thread.reply_needed || thread.status === 'spam') return null;
+      return { ...base, reply_needed: true, reply_needed_reason: 'rule' };
     case 'no_reply':
+      // ★ 2026-12-08 — 답변 필요였던 것만 끈다. 원래 답변 필요가 아니던 것에 'rule' 을 찍으면 규칙을 지울 때 전부 답변 필요로 켜진다.
+      if (!thread.reply_needed) return null;
       return { ...base, reply_needed: false, reply_needed_reason: 'rule', triage: thread.triage === 'spam' ? 'spam' : 'automated' };
     case 'marketing':
       return { ...base, triage: 'marketing', status: 'open', reply_needed: false, reply_needed_reason: 'rule', uncertain_reason: null };
@@ -410,6 +436,19 @@ function threadFieldsForVerdict(verdict, thread, ruleId) {
     default:
       return null;
   }
+}
+
+/** 소급 적용이 **바꿀** 스레드 수 — applyRuleToExisting 과 같은 대상·같은 «이미 같으면 건너뜀» (쓰기 없음). */
+async function countWouldApply(businessId, ruleLike) {
+  const rows = await threadsMatchingRule(businessId, ruleLike);
+  let n = 0;
+  for (const th of rows) {
+    const fields = threadFieldsForVerdict(ruleLike.verdict, th, null);
+    if (!fields) continue;
+    delete fields.rule_id;
+    if (!Object.entries(fields).every(([k, v]) => th[k] === v)) n++;
+  }
+  return n;
 }
 
 /** 규칙을 **이미 받은 메일에 소급 적용**한다. @returns {{matched:number, changed:number}} */
@@ -453,7 +492,7 @@ async function removeRules(businessId, rules) {
  * @param {'always_reply'|'review'} verdict
  * @returns {Promise<{learned:boolean, progress?:number, threshold:number, rule?:object, removed?:number, applied?:object}>}
  */
-async function learnFromMark({ businessId, fromEmail, userId, verdict }) {
+async function learnFromMark({ businessId, fromEmail, userId, verdict, confirm = false }) {
   const addr = normalizeEmail(fromEmail);
   if (!businessId || !addr || !OPPOSITE[verdict]) return { learned: false, threshold: MARK_THRESHOLD };
   const dom = domainOf(addr);
@@ -468,6 +507,13 @@ async function learnFromMark({ businessId, fromEmail, userId, verdict }) {
     : { uncertain_reason: 'manual' };
   const count = await EmailThread.count({ where: { business_id: businessId, id: { [Op.in]: senderThreadIds }, ...markWhere } });
   if (count < MARK_THRESHOLD) return { learned: false, progress: count, threshold: MARK_THRESHOLD };
+  // ★ 2026-12-08 (Irene: 자동메일 하나를 두 번 «답변 필요로» 올렸더니 묻지도 않고 그 주소 메일 652건이 답변 필요로 쏟아졌다 —
+  //   «이런 짓은 하기 전에 자동으로 적용한다고 물어봐야지») — 문턱에 닿으면 **묻기만** 하고, 사람이 «앞으로도 그렇게» 를
+  //   눌렀을 때(confirm) 규칙을 만들고 이미 받은 메일에 적용한다. 묻는 줄에 옮겨질 수를 그대로 싣는다(미리보기 수 = 옮긴 수).
+  if (!confirm) {
+    const wouldMove = await countWouldApply(businessId, { pattern: addr, pattern_type: 'address', verdict });
+    return { learned: false, ready: true, progress: count, threshold: MARK_THRESHOLD, would_move: wouldMove };
+  }
 
   // 반대 규칙(이 주소 · 숨기는 쪽이면 이 도메인도) 해제 + 이 주소에 다른 판정 규칙이 있으면 그것도 갈아 끼운다
   //   (주소 규칙은 (business_id, pattern) 이 유일하다 — 남겨 두면 새 규칙 생성이 중복으로 실패한다. Fable 비차단 지적).
@@ -509,7 +555,7 @@ async function learnFromMark({ businessId, fromEmail, userId, verdict }) {
 }
 
 /** 학습 신호 — "스팸으로" 2회 → 도메인 spam 규칙 */
-async function onMarkSpam({ businessId, fromEmail, userId }) {
+async function onMarkSpam({ businessId, fromEmail, userId, confirm = false }) {
   const addr = normalizeEmail(fromEmail);
   const dom = domainOf(addr);
   if (!businessId || !addr || !dom) return { learned: false };
@@ -529,6 +575,8 @@ async function onMarkSpam({ businessId, fromEmail, userId }) {
     distinct: true,
   });
   if (spamCount < SPAM_THRESHOLD) return { learned: false, progress: spamCount };
+  // 2026-12-08 — 도메인 전체가 앞으로 스팸함으로 가는 규칙이다. 다른 학습과 같이 **묻고** 만든다(Fable 비차단 1).
+  if (!confirm) return { learned: false, ready: true, progress: spamCount, threshold: SPAM_THRESHOLD, would_move: 0, domain: dom };
 
   const rule = await MailSenderRule.create({
     business_id: businessId,
@@ -576,6 +624,7 @@ async function onReplySent({ businessId, toEmails }) {
 
 module.exports = {
   learnFromMark,
+  countWouldApply,
   removeRules,
   MARK_THRESHOLD,
   findRuleFor,

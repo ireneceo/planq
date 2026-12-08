@@ -73,6 +73,10 @@ paths:
 >   `Precedence: bulk` 는 `Auto-Submitted` 가 없을 때만 광고 증거) · `spam_rescue`(스팸이지만 아는 상대 → 확인 권장) · `platform_notice`(PlanQ 알림 분리).
 >   역할 주소(info@·help@)의 안내는 **확인 권장 유지**(Fable 결정 ④ — 뒤집으면 dev 950건) — 꼭 받을 곳은 «답변 필요로» 2회 학습·규칙.
 >   학습 확대: «답변 필요로» 2회 → 주소 `always_reply` · «확인 권장으로»(`POST …/mark-review`) 2회 → 주소 `review` · 반대 규칙은 갈아 끼운다.
+>   ★ **학습은 묻고 만든다** (2026-12-08, Irene *"이런 짓은 하기 전에 자동으로 적용한다고 물어봐야지"* — 자동메일 2통 «답변 필요로» → 묻지 않고 운영 652건 소급) —
+>   문턱(2회)에 닿으면 `learnFromMark`·`onDismissReply`·`onMarkSpam` 은 `ready`+`would_move` 만 준다. 목록 위 줄(`MailRowNotes.MailLearnBar`) [앞으로도 그렇게] → `POST …/email-threads/learn-confirm` 이 다시 세고 만든다(미리보기 수 = 옮긴 수).
+>   소급(`threadFieldsForVerdict`)은 **규칙이 바꿀 것만 표시**한다 — always_reply 는 이미 답변 필요·스팸함 제외(상태 불변) · review 는 확인 권장·스팸함·답변 필요 제외 · no_reply 는 답변 필요인 것만. 그래야 규칙 삭제(«되돌리기»)가 한 일의 반대만 한다(Fable 재검증: 삭제 전후 차이 0행). 설정에서 손으로 만든 규칙도 같은 함수다.
+>   행 «업무로»(`useMailRowTask`) = 기존 `ai-create/confirm` + `context.email_thread_id`(담당 나).
 >   Q sale 도 같은 목록 컴포넌트 — `sales_intake.off`(replied·personal) · `domains.always/never`(키워드·자동 학습 없음).
 >   설계 `docs/MAIL_CRITERIA_DESIGN.md` · 운영 `migrate-mail-criteria.js`(배포 슬롯) · 옛 메일은 `retriage-mail.js --promote-only --promote-reply-criterion=inbound_action`(+ `--fill-criterion`) 수동.
 >   **모르는 상대 ④ 는 두 단이다** (2026-11-03, Irene *"이런 메일이 답변필요에 안갔어. 말이 돼?"* · Fable 판정) — 에이비씨마트 견적 문의가
