@@ -70,6 +70,16 @@ function decideAddonCharge({ running, pendingPay, frozen, unitPrice, qty, curren
   return { mode: 'next_bill', cycle, nextPeriodAmount, chargeAmount: 0, daysRemain: null };
 }
 
+// 애드온 청구 통화 — 돌고 있는 유료 기간 → 미결제 청구 → 결제 통화 판정(billingCurrency) 순. 미리보기·신청·목록 화면이 이 한 함수를 쓴다
+//   (목록 카드가 원화를 고정으로 보여 해외 워크스페이스에 ₩ 가 뜨던 것 — 2026-12-09 해외 전수검사).
+async function addonCurrencyContext(businessId) {
+  const payable = await require('./billing').findPayablePending(businessId);
+  const pendingPay = payable ? payable.payment : null;
+  const running = await runningPaidPeriod(businessId, null);
+  const currency = (running && running.sub.currency) || (pendingPay && pendingPay.currency) || (await require('./billingCurrency').resolveBilling(businessId)).currency;  // 폴백도 판정 한 곳(옛 'KRW' 고정 — 해외 첫 애드온이 원화가 됐다)
+  return { currency, running, pendingPay };
+}
+
 // 신청 전 미리보기 — GET /addons 항목의 quote. 읽기만 한다(잠금·쓰기 없음).
 //   ★ 신청 직전에 열린 카드 결제창을 닫으므로(releaseStripeSession) 카드 결제창만 열린 청구는 «얼음» 이 풀려 folded 가 될 수 있다 —
 //     그래서 frozen 은 입금 통보(notify_paid_at)만 본다(신청 때 확실히 남는 얼음).
@@ -79,10 +89,7 @@ async function quoteAddon({ businessId, addonCode, quantity = 1, biz = null }) {
   const qty = Math.max(1, Math.min(100, Number(quantity) || 1));
   const b = biz || await Business.findByPk(businessId);
   if (!b || !addon.available_in.includes(b.plan)) return null;
-  const payable = await require('./billing').findPayablePending(businessId);
-  const pendingPay = payable ? payable.payment : null;
-  const running = await runningPaidPeriod(businessId, null);
-  const currency = (running && running.sub.currency) || (pendingPay && pendingPay.currency) || (await require('./billingCurrency').resolveBilling(businessId)).currency;  // 폴백도 판정 한 곳(옛 'KRW' 고정 — 해외 첫 애드온이 원화가 됐다)
+  const { currency, running, pendingPay } = await addonCurrencyContext(businessId);
   const unitPrice = (addon.price_monthly && addon.price_monthly[currency]) ?? 0;
   const d = decideAddonCharge({ running, pendingPay, frozen: !!(pendingPay && pendingPay.notify_paid_at), unitPrice, qty, currency });
   return {
@@ -378,6 +385,7 @@ async function safeSendInstructionEmail({ biz, payment, addon, quantity, daysRem
 }
 
 module.exports = {
+  addonCurrencyContext,
   quoteAddon,
   decideAddonCharge,
   revokeUnitsInTx,

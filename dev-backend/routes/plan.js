@@ -688,6 +688,8 @@ router.get('/:businessId/addons', authenticateToken, checkBusinessAccess, async 
       catalog,
       current: currentBy,
       effective: await planEngine.getEffectiveLimits(businessId),
+      // 카드에 보일 통화 — 미리보기·신청과 같은 판정(addonBilling.addonCurrencyContext)
+      currency: (await require('../services/addonBilling').addonCurrencyContext(businessId)).currency,
     });
   } catch (err) { next(err); }
 });

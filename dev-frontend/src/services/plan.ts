@@ -363,7 +363,7 @@ export function formatBytes(bytes: number | null): string {
 
 export function formatMinutes(min: number | null): string {
   if (min === null || min === undefined) return '∞';
-  if (min < 60) return `${min}분`;
+  if (min < 60) return String(i18next.language || '').startsWith('ko') ? `${min}분` : `${min} min`;   // 영어 화면에 «0분» 이 뜨던 것
   const h = Math.floor(min / 60);
   const rem = min % 60;
   return rem ? `${h}h ${rem}m` : `${h}h`;
@@ -391,6 +391,7 @@ export interface AddonStatus {
   catalog: AddonItem[];
   current: Record<AddonField, number>;
   effective: Record<string, number | null>;
+  currency?: Currency;   // 카드 가격 통화(서버 addonCurrencyContext) — 없으면(옛 서버) 원화
 }
 
 export async function fetchAddons(businessId: number): Promise<AddonStatus> {

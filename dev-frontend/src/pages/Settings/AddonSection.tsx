@@ -2,7 +2,7 @@
 import React, { useEffect, useState } from 'react';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
-import { fetchAddons, requestAddon, fetchAddonQuote, type AddonItem, type AddonStatus, type AddonField, type AddonQuote, type Currency, formatBytes, formatMinutes } from '../../services/plan';
+import { fetchAddons, requestAddon, fetchAddonQuote, type AddonItem, type AddonStatus, type AddonField, type AddonQuote, type Currency, formatBytes, formatMinutes, formatPrice } from '../../services/plan';
 import ConfirmDialog from '../../components/Common/ConfirmDialog';
 import { mapApiError } from '../../utils/apiError';
 
@@ -29,7 +29,7 @@ const AddonSection: React.FC<Props> = ({ businessId, isOwner, onChanged }) => {
     t(`addon.names.${item.code}`, { defaultValue: isKo ? item.name_ko : (item.name_en || item.name_ko) }) as string;
   const money = (n: number | null | undefined, cur: Currency | string = 'KRW') => (cur === 'KRW'
     ? t('addon.krw', { amount: Number(n ?? 0).toLocaleString('ko-KR'), defaultValue: '{{amount}}원' })
-    : `${cur} ${Number(n ?? 0).toLocaleString()}`) as string;
+    : formatPrice(Number(n ?? 0), cur as Currency)) as string;   // 달러는 요금표와 같은 표기($5)
 
   const reload = async () => {
     setLoading(true);
@@ -130,12 +130,14 @@ const AddonSection: React.FC<Props> = ({ businessId, isOwner, onChanged }) => {
       <Grid>
         {data.catalog.map((item) => {
           const q = Number(qty[item.code]) || 1;
-          const totalKrw = (item.price_monthly?.KRW || 0) * q;   // 표시 통화는 원화 — 결제·청구가 원화다(services/addonBilling currency 기본 KRW)
+          const cur = data.currency || 'KRW';   // 청구 통화(서버 addonCurrencyContext — 미리보기·신청과 같은 판정)
+          const unit = Number((item.price_monthly as Record<string, number> | undefined)?.[cur] ?? 0);
+          const total = unit * q;
           return (
             <Card key={item.code}>
               <CardName>{addonName(item)}</CardName>
               <CardPrice>
-                {money(item.price_monthly?.KRW || 0)}
+                {money(unit, cur)}
                 <PriceUnit>{t('addon.perMonth', '/ 월')}</PriceUnit>
               </CardPrice>
               {isOwner && (
@@ -147,7 +149,7 @@ const AddonSection: React.FC<Props> = ({ businessId, isOwner, onChanged }) => {
                   <BuyBtn type="button" disabled={!!requestingCode} onClick={() => openConfirm(item)} data-testid={`addon-request-${item.code}`}>
                     {requestingCode === item.code ? t('addon.requesting', '신청 중...') : t('addon.requestBuy', '신청하기')}
                   </BuyBtn>
-                  <TotalPrice>{money(totalKrw)}</TotalPrice>
+                  <TotalPrice>{money(total, cur)}</TotalPrice>
                 </BuyRow>
               )}
             </Card>

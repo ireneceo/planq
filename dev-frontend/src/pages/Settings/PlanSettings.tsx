@@ -708,7 +708,8 @@ const PlanSettings: React.FC<Props> = ({ businessId }) => {
                 </HistoryChange>
                 <HistoryReason>{t(`history.reason.${h.reason}`)}</HistoryReason>
                 <HistoryActor>{h.changed_by || t('history.system')}</HistoryActor>
-                {h.note && <HistoryNote title={h.note}>{h.note}</HistoryNote>}
+                {/* 메모는 서버가 한국어로 적는 내부 기록(«가입 체험 시작» 등) — 한국어 아닌 화면에선 한글 메모를 숨긴다(이유 칸은 이미 번역됨) */}
+                {h.note && (String(i18n.language || '').startsWith('ko') || !/[\uAC00-\uD7A3]/.test(h.note)) && <HistoryNote title={h.note}>{h.note}</HistoryNote>}
               </HistoryRow>
             ))}
           </HistoryList>
@@ -885,13 +886,15 @@ const UsageRow: React.FC<UsageRowProps> = ({ label, current, limit, formatter, u
         ? (ratio >= 1 ? t('usage.warningFull') : t('usage.warningSoon'))
         : color === 'warn' ? t('usage.warningSoon') : null;
   const fmt = formatter || ((n: number | null) => n === null ? '∞' : n.toLocaleString());
+  // 영어 단위(«actions»)는 숫자와 띄운다 — «0actions» 로 붙어 보이던 것. 한국어 단위(«회»)는 붙인다.
+  const u = unit ? (/^[A-Za-z]/.test(unit) ? ` ${unit}` : unit) : '';
   return (
     <UsageBlock>
       <UsageLabel>{label}</UsageLabel>
       <UsageValueRow>
-        <UsageValue>{fmt(current)}{unit ? unit : ''}</UsageValue>
+        <UsageValue>{fmt(current)}{u}</UsageValue>
         <UsageDivider>/</UsageDivider>
-        <UsageLimit>{fmt(limit)}{unit ? unit : ''}</UsageLimit>
+        <UsageLimit>{fmt(limit)}{u}</UsageLimit>
         {!isUnlimited && (
           <UsagePct $color={color}>{Math.round(ratio * 100)}%</UsagePct>
         )}
