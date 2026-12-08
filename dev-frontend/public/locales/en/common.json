@@ -1219,13 +1219,13 @@
       "title": "Member limit reached",
       "desc": "You've hit your plan's member cap. Add seats one at a time with the member add-on, or upgrade to a higher plan.",
       "desc_native": "This workspace has reached its member limit. Please contact your workspace admin.",
-      "addon": "Member add-on (Basic and Pro): ₩4,900/seat/mo — instant"
+      "addon": "Member add-on (Basic and Pro): $5/seat/mo (₩4,900 in Korea) — instant"
     },
     "clients": {
       "title": "Client limit reached",
       "desc": "The number of clients who joined by invite has reached your plan's limit. Add an add-on or upgrade your plan.",
       "desc_native": "The number of clients who joined by invite has reached the limit. Please contact your workspace admin.",
-      "addon": "Client slots add-on: ₩2,900/mo for 10"
+      "addon": "Client slots add-on: $3/mo for 10 (₩2,900 in Korea)"
     },
     "projects": {
       "title": "Project limit reached",
@@ -1241,7 +1241,7 @@
       "title": "Storage quota exceeded",
       "desc": "Storage is full. Upgrade your plan or add storage. If you connect Google Drive, files kept in Drive do not use PlanQ storage.",
       "desc_native": "Storage is full. Remove files you no longer need or contact your workspace admin.",
-      "addon": "Storage add-on: ₩4,900/mo for 5GB · or connect Google Drive"
+      "addon": "Storage add-on: $5/mo for 5GB (₩4,900 in Korea) · or connect Google Drive"
     },
     "fileSize": {
       "title": "File too large",
@@ -1252,13 +1252,13 @@
       "title": "Cue AI monthly limit reached",
       "desc": "You've used all Cue actions this month. Add capacity or it resets on the 1st.",
       "desc_native": "You've used all Cue actions this month. They reset on the 1st.",
-      "addon": "Cue add-on: ₩25,000/mo for 1,000 actions"
+      "addon": "Cue add-on: $25/mo for 1,000 actions (₩25,000 in Korea)"
     },
     "qnote": {
       "title": "Q Note monthly hours reached",
       "desc": "You've used all Q Note minutes this month.",
       "desc_native": "You've used all Q Note minutes this month. They reset on the 1st.",
-      "addon": "Q Note add-on: ₩9,900/mo for 10 hours"
+      "addon": "Q Note add-on: $10/mo for 10 hours (₩9,900 in Korea)"
     },
     "feature": {
       "title": "Not in your plan",

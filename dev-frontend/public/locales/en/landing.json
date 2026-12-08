@@ -625,11 +625,12 @@
     "title": "Start free, scale as needed",
     "sub": "Work plans for businesses and teams. Free for one person with up to 3 customers; paid once you have more customers or work as a team. Start without a credit card — nothing locks when a trial ends.",
     "bizOnly": "PlanQ is a work tool for businesses and organizations (including sole proprietors). There are no consumer or family plans.",
+    "currencyNote": "Prices in USD, paid by card. No VAT added. Businesses based in Korea pay in KRW (₩9,900 · ₩39,000 · ₩79,000 a month, VAT included).",
     "recommended": "Recommended",
     "plans": {
       "starter": {
         "name": "Starter",
-        "price": "₩9,900/mo",
+        "price": "$9/mo",
         "sub": "The plan for working solo · 14-day trial",
         "features": [
           "1 member (teams: Basic)",
@@ -643,7 +644,7 @@
       },
       "basic": {
         "name": "Basic",
-        "price": "₩39,000/mo",
+        "price": "$39/mo",
         "sub": "Small business · teams of 1–5",
         "features": [
           "5 members / 20 customers",
@@ -657,7 +658,7 @@
       },
       "pro": {
         "name": "Pro",
-        "price": "₩79,000/mo",
+        "price": "$79/mo",
         "sub": "Agencies · studios (5–10 members)",
         "features": [
           "10 members / 100 customers",
@@ -671,7 +672,7 @@
       },
       "free": {
         "name": "Free",
-        "price": "₩0",
+        "price": "$0",
         "sub": "Getting started solo · sole proprietors and invited customers",
         "features": [
           "1 member (you)",
@@ -690,27 +691,27 @@
       "items": [
         {
           "name": "Extra members",
-          "price": "₩4,900/seat/mo",
+          "price": "$5/seat/mo",
           "desc": "On Basic and Pro, add people one at a time beyond the plan’s seats."
         },
         {
           "name": "Extra storage",
-          "price": "₩4,900/5GB/mo",
+          "price": "$5/5GB/mo",
           "desc": "Expand Q file capacity in 5GB blocks."
         },
         {
           "name": "More Cue actions",
-          "price": "₩25,000/1,000 actions/mo",
+          "price": "$25/1,000 actions/mo",
           "desc": "When you need more AI extraction, summaries and reply suggestions than your monthly limit."
         },
         {
           "name": "Extra customers",
-          "price": "₩2,900/10 customers/mo",
+          "price": "$3/10 customers/mo",
           "desc": "Add customer slots in blocks of 10 when you need more than your plan includes."
         },
         {
           "name": "Extra Q note recording",
-          "price": "₩9,900/10 hours/mo",
+          "price": "$10/10 hours/mo",
           "desc": "Add meeting recording and transcription time in 10-hour blocks."
         }
       ]
@@ -725,7 +726,7 @@
         },
         "team": {
           "q": "How many teammates can I invite?",
-          "a": "Free and Starter include 1 person, Basic 5 and Pro 10. Teams can try it together for 30 days without paying. On Basic and Pro you can add more members one at a time (₩4,900/seat/mo)."
+          "a": "Free and Starter include 1 person, Basic 5 and Pro 10. Teams can try it together for 30 days without paying. On Basic and Pro you can add more members one at a time ($5/seat/mo)."
         },
         "data": {
           "q": "Can I bring over my existing chat and email data?",

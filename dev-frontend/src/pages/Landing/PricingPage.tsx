@@ -29,6 +29,8 @@ const PricingPage: React.FC = () => {
           <Sub>{t('pricingPage.sub')}</Sub>
           {/* 사업자·조직 전용 판매 — App Store 3.1.1 대응(2026-11-16). 약관 «사업 목적 전용» 조항과 같은 말 */}
           <BizOnly data-testid="pricing-biz-only">{t('pricingPage.bizOnly')}</BizOnly>
+          {/* 가격 통화 안내 — 영어 = 달러(카드), 한국어 = 원화(부가세 포함). 결제 통화는 화면 언어가 아니라 «결제 국가»(services/billingCurrency) */}
+          <BizOnly data-testid="pricing-currency-note">{t('pricingPage.currencyNote')}</BizOnly>
         </Container>
       </SubHero>
 
