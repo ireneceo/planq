@@ -10,7 +10,7 @@ from services.database import DB_PATH, connect as db_connect
 import logging
 from datetime import datetime, timezone
 
-from services.llm_service import translate_and_detect_question, generate_summary, generate_custom_request
+from services.llm_service import translate_and_detect_question, generate_summary, generate_custom_request, resolve_summary_language
 
 logger = logging.getLogger(__name__)
 
@@ -26,6 +26,7 @@ class SummaryRequest(BaseModel):
   transcript: str
   session_id: Optional[int] = None
   instruction: Optional[str] = None  # N+88 재요약 요구사항
+  ui_language: Optional[str] = None  # 화면 언어 — 회의 언어가 2개 이상이고 번역이 꺼졌을 때 요약 언어(resolve_summary_language ③)
 
 
 class CustomRequestBody(BaseModel):
@@ -80,7 +81,19 @@ async def summary(body: SummaryRequest, user: dict = Depends(get_current_user)):
   meeting_context = None
   if body.session_id is not None:
     meeting_context = await _load_meeting_context(body.session_id, user['user_id'])
-  result = await generate_summary(body.transcript, meeting_context=meeting_context, instruction=body.instruction)
+  summary_language = None
+  if body.session_id is not None:
+    async with db_connect() as db:
+      db.row_factory = aiosqlite.Row
+      cur = await db.execute(
+        'SELECT user_id, translate_enabled, translation_language, meeting_languages FROM sessions WHERE id = ?',
+        (body.session_id,))
+      srow = await cur.fetchone()
+    if srow and srow['user_id'] == user['user_id']:
+      summary_language = resolve_summary_language(
+        bool(srow['translate_enabled']), srow['translation_language'], srow['meeting_languages'], body.ui_language)
+  result = await generate_summary(body.transcript, meeting_context=meeting_context, instruction=body.instruction,
+                                  language=summary_language)
   # N+88 — 요약 영속 (휘발 방지). 본인 세션일 때만 저장.
   if body.session_id is not None:
     async with db_connect() as db:

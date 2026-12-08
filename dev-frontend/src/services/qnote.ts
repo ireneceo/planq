@@ -2,6 +2,7 @@ import { apiFetch, getAccessToken } from '../contexts/AuthContext';
 import { deviceInfo, getDeviceId } from './recorderDevice';
 import type { RecorderDeviceKind, RecorderPlatform } from './recorderDevice';
 import { downloadBlob } from '../utils/download';
+import i18next from 'i18next';
 
 const BASE = '/qnote/api';
 
@@ -235,7 +236,11 @@ export async function generateSessionSummary(
   const res = await fetch(`${BASE}/llm/summary`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${getAccessToken()}` },
-    body: JSON.stringify({ session_id: sessionId, transcript, instruction: instruction || undefined }),
+    // ui_language — 회의 언어가 2개 이상이고 번역이 꺼진 노트는 화면 언어로 요약한다(서버 resolve_summary_language).
+    body: JSON.stringify({
+      session_id: sessionId, transcript, instruction: instruction || undefined,
+      ui_language: (i18next.language || '').startsWith('en') ? 'en' : 'ko',
+    }),
   });
   const j = await res.json();
   if (!j.success) throw new Error(j.message || j.detail || 'summary_failed');

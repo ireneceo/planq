@@ -1086,7 +1086,7 @@ A reader who did not attend must be able to act on your notes without listening 
 - full_summary: plain text (no markdown symbols other than those below), organized into these sections IN THIS ORDER.
   Write each section heading on its own line starting with "■ ", in the transcript's language.
   OMIT a section entirely if the meeting has nothing for it. Separate sections with one blank line.
-  (Korean headings / English headings)
+  (Korean heading / English heading — write only ONE of the two forms per section, never both)
   ■ 결정 사항 / ■ Decisions
     "- " bullets. What was decided or agreed, with conditions and numbers.
     ONLY items the transcript shows were actually settled (both sides agreed, or the person with authority confirmed it).
@@ -1195,16 +1195,55 @@ def _normalize_summary(data: Any) -> dict:
   return {'key_points': [str(x).strip() for x in kp if str(x).strip()], 'full_summary': full}
 
 
-async def generate_summary(transcript: str, meeting_context: Optional[dict] = None, instruction: Optional[str] = None) -> dict:
+_SUMMARY_LANG_LINE = 'Match the language of the transcript (Korean → Korean output, English → English output, mixed → the dominant language).'
+
+
+def resolve_summary_language(translate_enabled: bool, translation_language: Optional[str],
+                             meeting_languages_json: Optional[str], ui_language: Optional[str]) -> Optional[str]:
+  """요약 출력 언어 (2026-12-08 · Fable 설계 docs/QNOTE_MULTILANG_MEETING.md §3-5).
+  ① 번역이 켜져 있으면 번역 언어 ② 꺼져 있고 회의 언어가 1개면 그 언어 ③ 2개 이상이면 화면 언어.
+  None = 정하지 않음(회의 언어가 없는 메모 등) → 옛 규칙(녹취 언어를 따름) 그대로."""
+  if translate_enabled and translation_language:
+    return translation_language
+  langs: list = []
+  if meeting_languages_json:
+    try:
+      raw = json.loads(meeting_languages_json)
+      if isinstance(raw, list):
+        langs = [x for x in raw if isinstance(x, str) and x]
+    except (TypeError, ValueError):
+      langs = []
+  if len(langs) == 1:
+    return langs[0]
+  if len(langs) >= 2 and ui_language:
+    return ui_language
+  return None
+
+
+def _summary_system_for(language: Optional[str]) -> str:
+  if not language or language not in _LANG_NAMES:
+    return SUMMARY_SYSTEM
+  name = _LANG_NAMES[language]
+  # 맨 앞과 끝 두 곳에 박는다 — 끝 한 줄만 바꿨더니 한국어가 많은 녹취에서 화면 언어(영어)를 무시하고 한국어로 썼다(2026-12-08 실측).
+  rule = (f'OUTPUT LANGUAGE: {name}. Write every heading, key point and sentence in {name}, translating what was said in any '
+          f'other language — cover every language spoken. Only proper nouns, product names and numbers stay as spoken. '
+          f'Each section heading appears ONCE, in {name} only (never write both the Korean and English heading).')
+  return rule + '\n\n' + SUMMARY_SYSTEM.replace(_SUMMARY_LANG_LINE, rule).replace(
+    "in the transcript's language.", f'in {name}.')
+
+
+async def generate_summary(transcript: str, meeting_context: Optional[dict] = None, instruction: Optional[str] = None,
+                           language: Optional[str] = None) -> dict:
   """Returns: {"key_points": list[str], "full_summary": str}
 
   instruction: 재요약 시 사용자가 "어떻게 고쳐달라"는 요구사항 (예: "더 짧게", "결정사항 위주로").
+  language: 요약 출력 언어(resolve_summary_language). None 이면 녹취 언어를 따른다.
   """
   if not transcript.strip():
     return {'key_points': [], 'full_summary': ''}
 
   client = get_client()
-  system_content = _build_context_prefix(meeting_context) + SUMMARY_SYSTEM
+  system_content = _build_context_prefix(meeting_context) + _summary_system_for(language)
   # N+88 — 재요약 요구사항 주입 (사용자 불만족 → 어떻게 고칠지). 가장 우선 반영.
   #   단 «짧게» 요청이어도 수치·사실·할 일은 지우지 않는다(줄이는 것은 논의 서술 쪽).
   if instruction and instruction.strip():
