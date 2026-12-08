@@ -688,7 +688,7 @@ function entityShareEmailHtml({ entityType, entityTitle, senderName, workspaceNa
     </div>
     ${hasPassword ? `<div style="margin-top:14px;padding:10px 14px;background:#F0FDFA;border-left:3px solid #14B8A6;font-size:12px;color:#0F766E;border-radius:4px;">${escapeHtml(en ? `Enter the password to view this ${label.en}.` : label.password_hint_ko)}</div>` : ''}
     ${fallbackLink(shareUrl, lang)}`;
-  return emailWrap({ title: entityTitle, body, preheader: en ? `${label.en} "${entityTitle}" — shared by ${senderName || ''}` : `${label.ko} "${entityTitle}" — ${senderName || ''}님이 공유했습니다`, footerOptions: { workspaceName, workspaceContact }, lang });
+  return emailWrap({ title: entityTitle, body, preheader: en ? `${label.en.charAt(0).toUpperCase()}${label.en.slice(1)} "${entityTitle}" — shared by ${senderName || ''}` : `${label.ko} "${entityTitle}" — ${senderName || ''}님이 공유했습니다`, footerOptions: { workspaceName, workspaceContact }, lang });
 }
 
 async function sendEntityShareEmail({ to, entityType, entityTitle, senderName, workspaceName, message, shareUrl, hasPassword, fromName, replyTo, businessId, lang }) {
@@ -750,9 +750,13 @@ function signatureRequestEmailHtml({ docTitle, senderName, workspaceName, signer
 // 돌려주는 값: deliverEmail 결과 { status: 'sent'|'failed'|'skipped', error } (to 없으면 { status:'skipped', error:'no_recipient' }).
 //   2026-12-07 감사 E3 — 전엔 참/거짓만 돌려주고 호출부가 .catch(()=>null) 로 삼켜 «실패해도 sent» 였고,
 //   메일 기록(email_logs)에 어느 서명 요청·워크스페이스·누가 보냈는지가 비어 있었다 → businessId·relatedEntityId·initiatedBy 를 싣는다.
+// 제목 없는 문서의 서버 폴백(«문서»)을 영어 메일에서는 영어로 — 영어 메일에 한글 한 낱말이 끼던 것(Fable 비차단 5)
+const docTitleFor = (title, L) => (L === 'en' && (!title || title === '문서') ? 'Document' : title);
+
 async function sendSignatureRequestEmail({ to, docTitle, senderName, workspaceName, signerName, message, signUrl, expiresAt, fromName, replyTo, businessId, relatedEntityId, initiatedBy, lang }) {
   if (!to) return { status: 'skipped', error: 'no_recipient' };
   const L = mailLang(lang || await resolveRecipientLang({ email: to, businessId }));
+  docTitle = docTitleFor(docTitle, L);
   const subject = L === 'en' ? `Please sign: "${docTitle}"` : `서명 요청 — "${docTitle}"`;
   return deliverEmail({
     to, subject,
@@ -798,6 +802,7 @@ function otpEmailHtml({ docTitle, code, lang }) {
 async function sendSignatureOtpEmail({ to, docTitle, code, fromName, replyTo, businessId, lang }) {
   if (!to) return false;
   const L = mailLang(lang || await resolveRecipientLang({ email: to, businessId }));
+  docTitle = docTitleFor(docTitle, L);
   const subject = L === 'en' ? `Your signing code: ${code}` : `서명 인증 코드 ${code}`;
   // 보낸 사람 = 서명을 요청한 워크스페이스 — 요청은 «워프로랩», 코드는 «PlanQ» 로 오면 피싱처럼 보인다(Fable 2026-10-22).
   return sendEmail({

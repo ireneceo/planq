@@ -121,12 +121,14 @@ if (isPublicFirstPath) {
 // 브라우저는 이 값을 보고 ①번역 제안 ②화면낭독기 발음 ③`:lang()` 규칙을 정한다.
 // 한국어로 그려 놓고 `lang="en"` 이라고 적어 두면 크롬이 한국어 문서를 영어로 오인해
 // "이 페이지를 번역하시겠습니까?" 를 거꾸로 띄운다. 감지 결과를 그대로 반영한다.
+// index.html <title> 과 같은 글자일 때만 바꾼다 — «PlanQ …» 로 시작하는 문서·팝아웃 제목을 덮지 않게(Fable 비차단 2).
+const DEFAULT_TITLE_KO = 'PlanQ \u2014 \uC77C\uC744 \uC77C\uB2F5\uAC8C \uD558\uB2E4';
 const syncHtmlLang = (lng?: string) => {
   try {
     const base = String(lng || i18n.language || 'en').split('-')[0];
     if (typeof document !== 'undefined') document.documentElement.lang = base;
     // index.html 의 기본 탭 제목(한국어 슬로건)이 영어 화면(가입·로그인·시작하기)에 그대로 남던 것 — 페이지가 제목을 정하지 않았을 때만 바꾼다.
-    if (typeof document !== 'undefined' && base !== 'ko' && document.title.startsWith('PlanQ') && /[\uAC00-\uD7A3]/.test(document.title)) {
+    if (typeof document !== 'undefined' && base !== 'ko' && document.title === DEFAULT_TITLE_KO) {
       const tt = i18n.t('common:appTitle');
       if (tt && tt !== 'appTitle') document.title = tt;
     }

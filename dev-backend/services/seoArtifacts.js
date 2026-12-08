@@ -236,7 +236,7 @@ async function entityGraph(origin, cfg) {
     applicationCategory: 'BusinessApplication', operatingSystem: 'Web, iOS, Android', url: origin,
     ...(def ? { description: def } : {}),
     publisher: { '@id': `${origin}/#org` }, inLanguage: ['ko', 'en'],
-    offers: { '@type': 'Offer', price: '0', priceCurrency: 'KRW', description: '14일 무료 체험' },
+    offers: { '@type': 'Offer', price: '0', priceCurrency: 'KRW', description: '무료 체험 — 혼자 14일 · 팀 30일' },   // 요금 메타와 같은 말(TRIAL_DAYS_BY_PLAN)
     ...(sameAs.length ? { sameAs } : {}),
   };
   const site = { '@type': 'WebSite', '@id': `${origin}/#site`, name: 'PlanQ', url: origin, inLanguage: ['ko', 'en'], publisher: { '@id': `${origin}/#org` } };
