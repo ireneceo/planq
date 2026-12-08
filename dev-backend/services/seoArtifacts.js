@@ -238,7 +238,15 @@ async function entityGraph(origin, cfg) {
     ...(sameAs.length ? { sameAs } : {}),
   };
   const site = { '@type': 'WebSite', '@id': `${origin}/#site`, name: 'PlanQ', url: origin, inLanguage: ['ko', 'en'], publisher: { '@id': `${origin}/#org` } };
-  return { org, app, site };
+  // 영어 공개 페이지(/en/…)용 — 영어 방문자는 달러로 낸다(config/plans.js USD · 2026-12-08 영어권 먼저).
+  //   같은 @id 의 같은 앱이라 통화·설명 문구만 영어판으로 바꾼다.
+  const defEn = (cfg.definition && cfg.definition.en) || null;
+  const appEn = {
+    ...app,
+    ...(defEn ? { description: defEn } : {}),
+    offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD', description: 'Free 14-day trial' },
+  };
+  return { org, app, appEn, site };
 }
 
 /** 영어 페이지를 만드는 공개 페이지 — 문구가 영어로 다 있는 것만(약관은 한국어 글이라 제외).
@@ -273,6 +281,9 @@ async function generateSeoArtifacts({ dir = frontendDir(), log = console } = {})
   const cfg = JSON.parse(fs.readFileSync(pagesPath, 'utf8'));
   const origin = cfg.origin || 'https://planq.kr';
   const ent = await entityGraph(origin, cfg);
+  // 영어 페이지의 SNS 미리보기 기본 이미지 — 기본(og-default.png)은 한국어 슬로건이 박혀 있다.
+  //   만들기: node dev-backend/scripts/generate-og-default.js --en (2026-12-08)
+  const enOgImage = `${origin}/og-default-en.png`;
   const hasEn = (p) => !p.noPrerender && !EN_SKIP.has(p.path) && p.title && p.title.en && p.description && p.description.en;
 
   const nav = cfg.pages.filter((p) => !p.noPrerender).map((p) => ({ href: p.path, label: p.label || (p.h1 && p.h1.ko) || p.title.ko }));
@@ -355,11 +366,11 @@ async function generateSeoArtifacts({ dir = frontendDir(), log = console } = {})
     const faq = p.faq ? faqPairs(landingEn, p.faq) : [];
     const graph = [
       { '@type': 'WebPage', name: p.title.en, description: p.description.en, url: loc, inLanguage: 'en', isPartOf: { '@id': `${origin}/#site` }, publisher: org },
-      ent.org, ent.app, ent.site,
+      ent.org, ent.appEn, ent.site,
       ...(faq.length ? [{ '@type': 'FAQPage', mainEntity: faq.map((f) => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: f.a } })) }] : []),
     ];
     const html = renderPage(template, {
-      lang: 'en', title: p.title.en, description: p.description.en, url: loc, canonical: loc,
+      lang: 'en', title: p.title.en, description: p.description.en, url: loc, canonical: loc, image: enOgImage,
       h1: p.h1 && p.h1.en, paragraphs: (p.intro && p.intro.en) || [], blocks, nav: navEn,
       jsonld: { '@context': 'https://schema.org', '@graph': graph },
       alternates: { ko: origin + p.path, en: loc },
@@ -423,7 +434,7 @@ async function generateSeoArtifacts({ dir = frontendDir(), log = console } = {})
   }
 
   // ②-en·③-en 영어 인사이트·도움말 글 (2026-12-08) — 영어 본문이 있는 글만, 한국어 글과 hreflang 짝
-  const enArts = buildEnglishArticles({ origin, template, renderPage, breadcrumb, faqLd, articleStructure, blocksToParagraphs,
+  const enArts = buildEnglishArticles({ origin, enOgImage, template, renderPage, breadcrumb, faqLd, articleStructure, blocksToParagraphs,
     isoDate, blog, wiki, blogSlugSet, navEn, ent, org, MV, videoById });
   out.push(...enArts.out); urls.push(...enArts.urls);
 

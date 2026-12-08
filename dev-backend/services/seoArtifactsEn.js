@@ -9,7 +9,7 @@ const path = require('path');
 
 const hasEnArticle = (a, blocksToParagraphs) => !!(a && a.title_en && a.body_en && blocksToParagraphs(a.body_en, 'en').length);
 
-function buildEnglishArticles({ origin, template, renderPage, breadcrumb, faqLd, articleStructure, blocksToParagraphs,
+function buildEnglishArticles({ origin, enOgImage, template, renderPage, breadcrumb, faqLd, articleStructure, blocksToParagraphs,
   isoDate, blog, wiki, blogSlugSet, navEn, ent, org, MV, videoById }) {
   const out = []; const urls = [];
   const enc = encodeURIComponent;
@@ -24,7 +24,7 @@ function buildEnglishArticles({ origin, template, renderPage, breadcrumb, faqLd,
     out.push({
       rel: path.join('en', 'insights', a.slug, 'index.html'),
       html: renderPage(template, {
-        lang: 'en', title: `${a.title_en} | PlanQ`, description: desc, url: loc, canonical: loc, ogType: 'article', image: null,
+        lang: 'en', title: `${a.title_en} | PlanQ`, description: desc, url: loc, canonical: loc, ogType: 'article', image: enOgImage || null,
         h1: a.title_en, paragraphs: [a.summary_en, ...blocksToParagraphs(a.body_en, 'en')].filter(Boolean), nav: navEn,
         blocks: [...(a.summary_en ? [{ tag: 'p', text: a.summary_en }] : []), ...st.blocks],
         alternates: { ko: `${origin}/insights/${enc(a.slug)}/`, en: loc },
@@ -50,7 +50,7 @@ function buildEnglishArticles({ origin, template, renderPage, breadcrumb, faqLd,
     out.push({
       rel: path.join('en', 'guide', 'a', a.slug, 'index.html'),
       html: renderPage(template, {
-        lang: 'en', title: `${a.title_en} | Guide — PlanQ`, description: desc, url: own, canonical, ogType: 'article',
+        lang: 'en', title: `${a.title_en} | Guide — PlanQ`, description: desc, url: own, canonical, ogType: 'article', image: enOgImage || null,
         h1: a.title_en, paragraphs: [a.summary_en, ...blocksToParagraphs(a.body_en, 'en')].filter(Boolean), nav: navEn,
         blocks: [...(a.summary_en ? [{ tag: 'p', text: a.summary_en }] : []), ...st.blocks],
         alternates: { ko: `${origin}/guide/a/${enc(a.slug)}/`, en: own },
