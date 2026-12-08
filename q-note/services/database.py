@@ -52,6 +52,11 @@ async def _run_migrations(db):
     ('capture_mode', "TEXT NOT NULL DEFAULT 'microphone'"),  # 'microphone' | 'web_conference'
     ('active_recorder_token', 'TEXT'),          # 현재 녹음 중인 탭/기기의 토큰 (UUID)
     ('recorder_heartbeat_at', 'TEXT'),          # 마지막 heartbeat ISO 시각 — 30s 초과 시 stale
+    # 2026-12-08 여러 기기 녹음(docs/QNOTE_MULTIDEVICE_RECORDING_DESIGN.md) — 어느 기기가 녹음 중인가. 값은 정해진 낱말만(자유 글 X)
+    ('recorder_device_id', 'TEXT'),             # 설치당 고정 값(화면 localStorage) — «이 기기» 판정용, 응답에 싣지 않는다
+    ('recorder_device_kind', 'TEXT'),           # phone | tablet | desktop_app | browser
+    ('recorder_platform', 'TEXT'),              # ios | android | windows | mac | web
+    ('recorder_started_at', 'TEXT'),            # 이 기기가 녹음을 시작한 시각(옮기면 새로)
     # #383 녹음파일 업로드 — 과금 원장의 stream_id 를 세션에 **영속** 저장한다.
     #   qnote_usage_events 는 UNIQUE(stream_id, segment_seq) 로 이중집계를 막는데,
     #   업로드는 WS 연결이 없어 stream_id 가 없다. 작업 UUID 를 그 자리에 넣고 seq=0 고정.

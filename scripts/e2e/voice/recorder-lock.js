@@ -1,0 +1,107 @@
+// 여러 기기 녹음 — 잠금=스트림·보는 기기·옮겨 녹음 회귀 (2026-12-08 Fable U1~U3 · docs/QNOTE_MULTIDEVICE_RECORDING_DESIGN.md)
+// 실행: node scripts/e2e/voice/recorder-lock.js  (dev q-note 8000 · health-check 계정 · 만든 노트는 지운다)
+require('/opt/planq/dev-backend/node_modules/dotenv').config({ path: '/opt/planq/dev-backend/.env' });
+const fs = require('fs');
+const WebSocket = require('/opt/planq/dev-backend/node_modules/ws');
+const jwt = require('/opt/planq/dev-backend/node_modules/jsonwebtoken');
+const API = 'http://localhost:3003', QN = 'http://localhost:8000';
+let pass = 0, fail = 0;
+const ok = (c, m) => { if (c) { pass++; console.log('PASS', m); } else { fail++; console.log('FAIL', m); } };
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const PCM = fs.readFileSync('/opt/planq/scripts/e2e/fixtures/voice/orion-b.wav').subarray(44);
+let H, tok, sid;
+const j = async (method, path, body, h = H) => { const r = await fetch(QN + path, { method, headers: { ...h, 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined }); let d = null; const txt = await r.text(); try { d = JSON.parse(txt); } catch {} return { status: r.status, d, txt }; };
+function openWs(url) {
+  const ws = new WebSocket(url); const ev = []; let closeCode = null;
+  ws.on('message', (m) => { try { ev.push(JSON.parse(m.toString())); } catch {} });
+  ws.on('close', (c) => { closeCode = c; });
+  ws.on('error', () => {});
+  return { ws, ev, code: () => closeCode, opened: new Promise((r) => { ws.on('open', r); ws.on('close', r); }) };
+}
+async function waitFor(fn, ms = 8000) { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (fn()) return true; await sleep(100); } return false; }
+let pumping = true;
+async function pump(c, buf) { const frame = 3200; let o = 0; while (pumping && c.ws.readyState === 1) { const chunk = buf ? buf.subarray(o, o + frame) : Buffer.alloc(frame); if (buf && chunk.length < frame) { buf = null; continue; } c.ws.send(chunk); o += frame; await sleep(100); } }
+(async () => {
+  const lj = await (await fetch(`${API}/api/auth/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: 'health-check@planq.kr', password: 'HealthCheck2026!' }) })).json();
+  tok = lj.data.token || lj.data.accessToken; H = { Authorization: `Bearer ${tok}` };
+  const other = jwt.sign({ userId: 16, email: 'member1@test.planq.kr' }, process.env.JWT_SECRET, { expiresIn: '10m' });
+  const r0 = await j('POST', '/api/sessions', { business_id: 5, title: '[검증] 여러 기기 녹음', meeting_languages: ['en'], capture_mode: 'microphone' });
+  sid = r0.d.data.id; console.log('session', sid);
+  ok(!/active_recorder_token|recorder_device_id/.test(r0.txt), '생성 응답에 잠금 칸 없음');
+  const tA = 'tokA-' + Date.now(), tB = 'tokB-' + Date.now(), tC = 'tokC-' + Date.now();
+  // acquire A (phone/ios)
+  let r = await j('POST', `/api/sessions/${sid}/recorder/acquire`, { token: tA, device_id: 'devA', device_kind: 'phone', platform: 'ios' });
+  ok(r.status === 200, 'A 잠금 획득');
+  r = await j('POST', `/api/sessions/${sid}/recorder/acquire`, { token: 'x'.repeat(10) }, { Authorization: `Bearer ${other}` });
+  ok(r.status === 403, `다른 사용자 잠금 획득 403 (${r.status})`);
+  const A = openWs(`ws://localhost:8000/ws/live?session_id=${sid}&token=${tok}&lock_token=${tA}`);
+  await waitFor(() => A.ev.some((e) => e.type === 'ready'));
+  ok(A.ev.some((e) => e.type === 'ready'), 'A 녹음 연결 ready');
+  // watcher
+  const W = openWs(`ws://localhost:8000/ws/watch?session_id=${sid}&token=${tok}`);
+  await waitFor(() => W.ev.some((e) => e.type === 'recorder_state'));
+  const rs = W.ev.find((e) => e.type === 'recorder_state');
+  ok(rs && rs.recording && rs.device_kind === 'phone' && rs.platform === 'ios', `보는 기기 첫 상태 = 휴대폰(ios) 녹음 중 ${JSON.stringify(rs)}`);
+  const Wo = openWs(`ws://localhost:8000/ws/watch?session_id=${sid}&token=${other}`);
+  await waitFor(() => Wo.code() != null, 4000);
+  ok(Wo.code() === 4003, `다른 사용자 보기 4003 (${Wo.code()})`);
+  // B with different token → 4009
+  const B = openWs(`ws://localhost:8000/ws/live?session_id=${sid}&token=${tok}&lock_token=${tB}`);
+  await waitFor(() => B.code() != null, 5000);
+  ok(B.code() === 4009 && !B.ev.some((e) => e.type === 'ready'), `토큰 다른 B → 4009, ready 없음 (${B.code()})`);
+  // stream audio on A; watcher should see finalized
+  pumping = true; const pA = pump(A, PCM);
+  const got = await waitFor(() => W.ev.some((e) => e.type === 'finalized'), 25000);
+  ok(got, '보는 기기가 확정 문장(finalized) 실시간 수신');
+  ok(W.ev.some((e) => e.type === 'transcript'), '보는 기기가 말하는 중 글(transcript) 수신');
+  ok(!W.ev.some((e) => e.type === 'ready' || e.type === 'error' || e.type === 'warning'), '보는 기기엔 화이트리스트 밖 사건 없음');
+  // detail lock shape
+  r = await j('GET', `/api/sessions/${sid}?mine_token=${tA}&device_id=devA`);
+  const L = r.d.data.recorder_lock;
+  ok(L.active && L.mine && L.same_device && L.device_kind === 'phone', `상세 잠금 모양 mine/same_device ${JSON.stringify(L)}`);
+  ok(!r.txt.includes(tA) && !/recorder_device_id|devA/.test(r.txt), '상세 응답에 토큰·기기 id 없음');
+  r = await j('GET', `/api/sessions?business_id=5&limit=50`);
+  const row = (r.d.data || []).find((x) => x.id === sid);
+  ok(row && row.recorder_live === true && row.recorder_device_kind === 'phone' && !r.txt.includes(tA), `목록 recorder_live·기기 ${row && row.recorder_live}`);
+  // no client heartbeat for 20s — still active
+  await sleep(20000);
+  r = await j('GET', `/api/sessions/${sid}`);
+  ok(r.d.data.recorder_lock.active === true, '화면 심박 없이 20초 — 잠금 유지(서버 심박)');
+  // takeover by C (desktop_app/mac)
+  const t0 = Date.now();
+  r = await j('POST', `/api/sessions/${sid}/recorder/takeover`, { token: tC, device_id: 'devC', device_kind: 'desktop_app', platform: 'mac' });
+  ok(r.status === 200, '옮겨 녹음(takeover) 200');
+  await waitFor(() => A.code() != null, 5000);
+  ok(A.code() === 4009 && Date.now() - t0 < 3000, `A 가 3초 안에 4009 로 닫힘 (${A.code()}, ${Date.now() - t0}ms)`);
+  pumping = false; await pA;
+  const C = openWs(`ws://localhost:8000/ws/live?session_id=${sid}&token=${tok}&lock_token=${tC}`);
+  await waitFor(() => C.ev.some((e) => e.type === 'ready'));
+  ok(C.ev.some((e) => e.type === 'ready'), 'C 녹음 연결 ready');
+  await waitFor(() => W.ev.filter((e) => e.type === 'recorder_state' && e.device_kind === 'desktop_app').length > 0, 4000);
+  ok(W.ev.some((e) => e.type === 'recorder_state' && e.recording && e.device_kind === 'desktop_app'), '보는 기기에 «데스크탑 앱에서 녹음 중» 으로 바뀜');
+  pumping = true; const pC = pump(C, null);
+  await sleep(3000);
+  // A's old token can't come back
+  const A2 = openWs(`ws://localhost:8000/ws/live?session_id=${sid}&token=${tok}&lock_token=${tA}`);
+  await waitFor(() => A2.code() != null, 5000);
+  ok(A2.code() === 4009, `옮긴 뒤 옛 토큰 재접속 4009 (${A2.code()})`);
+  // abrupt close of C → lock released fast
+  pumping = false; await pC;
+  C.ws.terminate();
+  await sleep(1500);
+  r = await j('GET', `/api/sessions/${sid}`);
+  ok(r.d.data.recorder_lock.active === false, '연결이 끊기면(반납 호출 없이) 잠금 풀림');
+  await waitFor(() => W.ev.some((e) => e.type === 'recorder_state' && e.recording === false), 3000);
+  ok(W.ev.some((e) => e.type === 'recorder_state' && e.recording === false), '보는 기기에 녹음 끝남 알림');
+  // positive control: legacy (no lock_token) connects even while lock acquired by other token
+  await j('POST', `/api/sessions/${sid}/recorder/acquire`, { token: tA });
+  const LG = openWs(`ws://localhost:8000/ws/live?session_id=${sid}&token=${tok}`);
+  await waitFor(() => LG.ev.some((e) => e.type === 'ready') || LG.code() != null, 8000);
+  ok(LG.ev.some((e) => e.type === 'ready'), '대조군: 토큰 없는 옛 연결은 잠금을 안 보고 붙는다(이번 배포만 허용) — 토큰 검사가 막는 것을 확인');
+  LG.ws.close(); W.ws.close();
+  await sleep(1000);
+  await j('POST', `/api/sessions/${sid}/recorder/release`, { token: tA });
+  await j('DELETE', `/api/sessions/${sid}`);
+  console.log(`\n${pass} pass / ${fail} fail`);
+  process.exit(fail ? 1 : 0);
+})().catch((e) => { console.error(e); process.exit(2); });

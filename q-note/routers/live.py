@@ -14,6 +14,7 @@ from services.billing_client import (
     check_membership, check_quota, record_usage, alert_flush_failure, billed_seconds,
 )
 from services.database import DB_PATH, connect as db_connect
+from services import live_registry as reg
 from services.llm_service import (
   translate_and_detect_question, detect_question_fast, guard_core_question, is_incomplete_question,
   _DEMONSTRATIVE_RE,
@@ -505,7 +506,7 @@ _active_live_streams: dict[int, int] = {}
 
 
 @router.websocket('/ws/live')
-async def websocket_live(websocket: WebSocket, session_id: int = Query(...)):
+async def websocket_live(websocket: WebSocket, session_id: int = Query(...), lock_token: str | None = Query(None)):
   """
   Real-time STT WebSocket endpoint.
 
@@ -526,6 +527,16 @@ async def websocket_live(websocket: WebSocket, session_id: int = Query(...)):
   except Exception as e:
     logger.warning(f'WS auth failed: {e}')
     return
+
+  # ★ 2026-12-08 (Fable U1·U2) 내보내기 한 문 — 녹음하는 기기에 보내고, 받아쓰기 사건은 보는 기기에도 넣는다.
+  #   아래 모든 websocket.send_json 이 이 문을 지난다(도우미 함수에 넘기는 websocket 도 이것).
+  raw_ws = websocket
+  websocket = reg.FanoutSocket(raw_ws, session_id)
+  lock_token = (lock_token or '').strip()[:64] or None
+  registered = False
+  rec_device_kind = None
+  rec_platform = None
+  rec_started_at = None
 
   # 라이브 오디오 버퍼 + 화자별 수집기 (배치 클러스터링용)
   audio_buf = RollingAudioBuffer(max_seconds=60)
@@ -572,7 +583,8 @@ async def websocket_live(websocket: WebSocket, session_id: int = Query(...)):
       db.row_factory = aiosqlite.Row
       cursor = await db.execute(
         'SELECT id, business_id, user_id, meeting_languages, brief, participants, pasted_context, capture_mode, keywords, '
-        'translate_enabled, translation_language, project_id, client_id '
+        'translate_enabled, translation_language, project_id, client_id, '
+        'active_recorder_token, recorder_heartbeat_at, recorder_device_id, recorder_device_kind, recorder_platform, recorder_started_at '
         'FROM sessions WHERE id = ?',
         (session_id,)
       )
@@ -585,8 +597,31 @@ async def websocket_live(websocket: WebSocket, session_id: int = Query(...)):
         await websocket.send_json({'type': 'error', 'message': 'Forbidden'})
         await websocket.close(code=4003)
         return
+      # ★ 2026-12-08 (Fable U1) 잠금과 스트림을 묶는다 — 살아 있는 잠금을 남이 쥐고 있으면 소리를 받지 않는다.
+      #   (전엔 이 연결이 잠금을 안 봐서 같은 계정 두 기기가 같은 노트에 동시에 소리를 보낼 수 있었다 — M1)
+      _ls = reg.lock_state(session)
+      if lock_token:
+        if _ls['active'] and _ls['token'] != lock_token:
+          logger.info(f'WS live: session={session_id} lock held by another device → 4009')
+          await websocket.send_json({'type': 'error', 'message': 'recorder_locked'})
+          await websocket.close(code=reg.CLOSE_MOVED)
+          return
+        rec_device_kind = _ls['device_kind'] if _ls['token'] == lock_token else None
+        rec_platform = _ls['platform'] if _ls['token'] == lock_token else None
+        rec_started_at = _ls['started_at'] if _ls['token'] == lock_token else None
+        await db.execute(
+          "UPDATE sessions SET active_recorder_token = ?, recorder_heartbeat_at = datetime('now') WHERE id = ?",
+          (lock_token, session_id),
+        )
+        await db.commit()
+      else:
+        # 옛 번들(잠금 토큰 없이 연결) — 이번 배포만 통과시킨다. 다음 배포에서 거절로 바꾼다(작업기록 «다음 할 일»).
+        logger.warning(f'WS live: session={session_id} connected WITHOUT lock_token (legacy bundle)')
+      # 같은 노트의 옛 녹음 스트림은 닫는다(반쯤 죽은 연결이 상한을 먹고 잠금을 붙잡던 것)
+      reg.evict(session_id, keep_ws=raw_ws)
       # 비용폭탄 C1 — per-user 동시 STT 스트림 상한 초과 시 조기 거부 (한 계정 무제한 병렬 스트림 차단).
-      if _active_live_streams.get(user['user_id'], 0) >= MAX_LIVE_STREAMS_PER_USER:
+      #   닫히는 중인(옮겨진) 스트림은 아직 finally 가 안 돌아 수에 남아 있다 — 빼고 센다.
+      if _active_live_streams.get(user['user_id'], 0) - reg.evicted_same_user_count(user['user_id']) >= MAX_LIVE_STREAMS_PER_USER:
         await websocket.send_json({'type': 'error', 'message': 'too_many_active_recordings'})
         await websocket.close(code=4029)
         return
@@ -1015,7 +1050,7 @@ async def websocket_live(websocket: WebSocket, session_id: int = Query(...)):
   #   체크와 증가 사이 await 없음 → race-safe. main try/finally 가 stream_reserved flag 로 해제.
   _uid_for_stream = user['user_id']
   stream_reserved = False
-  if _active_live_streams.get(_uid_for_stream, 0) >= MAX_LIVE_STREAMS_PER_USER:
+  if _active_live_streams.get(_uid_for_stream, 0) - reg.evicted_same_user_count(_uid_for_stream) >= MAX_LIVE_STREAMS_PER_USER:
     try:
       await websocket.send_json({'type': 'error', 'message': 'too_many_active_recordings'})
     except Exception:
@@ -1042,6 +1077,24 @@ async def websocket_live(websocket: WebSocket, session_id: int = Query(...)):
   flush_fail_streak = 0
   should_stop = False
   FLUSH_INTERVAL_SEC = 300.0  # 5분
+  # ★ 2026-12-08 (Fable U1) 잠금 심박은 서버가 한다 — 소리를 받는 동안 5초마다. 화면 심박 타이머·«되찾기» 는 없앴다.
+  #   갱신이 0행이면(잠금이 다른 토큰으로 바뀜 = 다른 기기로 옮겨짐) 이 연결을 4009 로 끝낸다.
+  last_lock_beat = last_log_time
+  lock_lost = False
+
+  async def _lock_beat():
+    nonlocal lock_lost
+    try:
+      async with db_connect() as _db:
+        _cur = await _db.execute(
+          "UPDATE sessions SET recorder_heartbeat_at = datetime('now') WHERE id = ? AND active_recorder_token = ?",
+          (session_id, lock_token),
+        )
+        await _db.commit()
+        if _cur.rowcount == 0:
+          lock_lost = True
+    except Exception as _e:
+      logger.warning(f'session={session_id} lock beat failed: {_e}')
 
   async def _do_flush(seq: int, delta_bytes: int, secs: int):
     """usage 세그먼트 기록(비차단). 성공 시에만 flushed_bytes/seq 전진 → 실패 시 다음 flush 가
@@ -1068,6 +1121,9 @@ async def websocket_live(websocket: WebSocket, session_id: int = Query(...)):
   try:
     _active_live_streams[_uid_for_stream] = _active_live_streams.get(_uid_for_stream, 0) + 1
     stream_reserved = True
+    # 이 노트의 녹음 스트림으로 등록 — 보는 기기에 «녹음 중 · 어느 기기» 를 알린다(Fable U1·U2)
+    reg.register(session_id, raw_ws, lock_token, int(user['user_id']), rec_device_kind, rec_platform, rec_started_at)
+    registered = True
 
     # Connect to Deepgram with keyword boosting → 실패 시 키워드 없이 재시도.
     #   2026-12-08 — 연결은 DgLink 가 쥔다: Deepgram 쪽이 끊기면(2중언어 회의에서 «다 멈춰버려») 다시 잇는다.
@@ -1153,6 +1209,18 @@ async def websocket_live(websocket: WebSocket, session_id: int = Query(...)):
         chunks_received += 1
         # 5초마다 오디오 유입량 로깅 (디버깅용, 매 청크 로깅하면 시끄러움)
         now = asyncio.get_event_loop().time()
+        if lock_token:
+          if lock_lost:
+            logger.info(f'session={session_id} lock moved to another device → closing 4009')
+            try:
+              await websocket.send_json({'type': 'error', 'message': 'recorder_moved'})
+              await raw_ws.close(code=reg.CLOSE_MOVED)
+            except Exception:
+              pass
+            break
+          if now - last_lock_beat >= 5.0:
+            last_lock_beat = now
+            asyncio.create_task(_lock_beat())
         # 비용폭탄 C1 — 세션 최장시간 캡. 초과 시 경고 후 종료(무한 스트리밍 과금 차단).
         if now - stream_start > MAX_LIVE_SESSION_SECONDS:
           try:
@@ -1246,6 +1314,19 @@ async def websocket_live(websocket: WebSocket, session_id: int = Query(...)):
   except Exception as e:
     logger.error(f'WS error: {e}')
   finally:
+    # 등록부에서 빼고(내가 지금 주인일 때만) 내 토큰이면 잠금을 반납한다 — 화면이 반납을 못 하고 사라져도(앱 종료·망 끊김) 풀린다.
+    _was_owner = reg.unregister(session_id, raw_ws) if registered else True
+    if lock_token and _was_owner:
+      try:
+        async with db_connect() as _dbr:
+          await _dbr.execute(
+            "UPDATE sessions SET active_recorder_token = NULL, recorder_heartbeat_at = NULL "
+            "WHERE id = ? AND active_recorder_token = ?",
+            (session_id, lock_token),
+          )
+          await _dbr.commit()
+      except Exception as _e:
+        logger.warning(f'session={session_id} lock release on close failed: {_e}')
     # 비용폭탄 C1 — 예약한 경우에만 동시성 카운트 해제(예약 실패/거부 시 오차감·음수 방지).
     if stream_reserved:
       try:
@@ -1314,3 +1395,73 @@ async def websocket_live(websocket: WebSocket, session_id: int = Query(...)):
       await websocket.close()
     except Exception:
       pass
+
+
+# ─────────────────────────────────────────────────────────
+# 보는 기기 — 같은 노트를 다른 기기에서 녹음하는 동안 받아쓰기를 실시간으로 본다
+# (2026-12-08 · Fable 설계 U2 · docs/QNOTE_MULTIDEVICE_RECORDING_DESIGN.md)
+#   생성자 본인만(공개 범위로 읽는 사람도 4003) · Deepgram·과금 없음 · 녹음 동시 상한(2)에 안 센다 · 사용자당 3개.
+#   넘기는 사건은 live_registry.WATCH_EVENTS 화이트리스트뿐.
+# ─────────────────────────────────────────────────────────
+@router.websocket('/ws/watch')
+async def websocket_watch(websocket: WebSocket, session_id: int = Query(...)):
+  await websocket.accept()
+  try:
+    user = await ws_authenticate(websocket)
+  except Exception as e:
+    logger.warning(f'WS watch auth failed: {e}')
+    return
+  uid = int(user['user_id'])
+  try:
+    async with db_connect() as db:
+      db.row_factory = aiosqlite.Row
+      cur = await db.execute('SELECT id, user_id FROM sessions WHERE id = ?', (session_id,))
+      row = await cur.fetchone()
+  except Exception as e:
+    logger.error(f'WS watch session check failed: {e}')
+    try:
+      await websocket.close(code=1011)
+    except Exception:
+      pass
+    return
+  if not row or int(row['user_id']) != uid:
+    try:
+      await websocket.close(code=4003)
+    except Exception:
+      pass
+    return
+  q = reg.add_watcher(session_id, uid)
+  if q is None:
+    try:
+      await websocket.close(code=4029)
+    except Exception:
+      pass
+    return
+  logger.info(f'WS watch: session={session_id} user={uid} watchers={reg.watcher_count(session_id)}')
+
+  async def _pump():
+    while True:
+      item = await q.get()
+      await websocket.send_json(item)
+
+  pump = asyncio.create_task(_pump())
+  try:
+    # 처음 상태 — 지금 녹음 중인 기기
+    r = reg.recorders.get(session_id)
+    await websocket.send_json({
+      'type': 'recorder_state', 'recording': bool(r),
+      'device_kind': r['device_kind'] if r else None,
+      'platform': r['platform'] if r else None,
+      'started_at': r['started_at'] if r else None,
+    })
+    while True:
+      msg = await websocket.receive()
+      if msg.get('type') == 'websocket.disconnect':
+        break
+  except WebSocketDisconnect:
+    pass
+  except Exception as e:
+    logger.warning(f'WS watch error: {e}')
+  finally:
+    pump.cancel()
+    reg.remove_watcher(session_id, uid, q)

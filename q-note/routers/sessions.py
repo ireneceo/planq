@@ -699,6 +699,9 @@ def _deserialize_session(row: aiosqlite.Row) -> dict:
       data[col] = None
   # 'urls' 컬럼은 deprecated — 응답에서 제거 (프론트는 documents[source_type='url']을 사용)
   data.pop('urls', None)
+  # 녹음 잠금 칸(토큰·기기)은 어떤 응답에도 그대로 싣지 않는다 — 잠금 상태는 row 에서 따로 유도해 모양을 정한다(2026-12-08).
+  #   (전엔 생성·수정·최근 메모 응답이 active_recorder_token 을 그대로 실었다)
+  _strip_lock_cols(data)
   return data
 
 
@@ -757,43 +760,43 @@ async def _validate_linked_voice_session(
 
 # ─────────────────────────────────────────────────────────
 # Recorder lock (같은 세션 동시 녹음 방지)
+#   2026-12-08 (Fable U1) 잠금의 주인은 녹음 연결(/ws/live?lock_token=)이다 — 소리를 받는 동안 서버가 심박하고,
+#   연결이 끊기면 서버가 반납한다. 아래 heartbeat 라우트는 옛 번들용으로만 남는다.
+#   판정·모양은 services/live_registry 한 곳(lock_state · public_lock).
+#   ★ 잠금 쓰기(acquire·heartbeat·release·takeover)는 **생성자만**(M7) — 공개 범위로 읽는 사람이 잠금을 쥐면 주인의 녹음이 막힌다.
 # ─────────────────────────────────────────────────────────
-RECORDER_LOCK_STALE_SECONDS = 12  # heartbeat 5s × 2회 + 버퍼 — 탭이 정상 release 못 해도 빠르게 회복
+from services import live_registry as _reg
+
+RECORDER_LOCK_STALE_SECONDS = _reg.RECORDER_LOCK_STALE_SECONDS
 
 
 def _recorder_lock_state(row: aiosqlite.Row) -> dict:
-  """세션 row 에서 녹음 락 상태를 유도. stale(30s 초과) 이면 active=False."""
-  from datetime import datetime, timezone
-  token = None
-  hb = None
-  try:
-    token = row['active_recorder_token']
-  except (KeyError, IndexError):
-    pass
-  try:
-    hb = row['recorder_heartbeat_at']
-  except (KeyError, IndexError):
-    pass
-  if not token or not hb:
-    return {'active': False, 'token': None, 'heartbeat_at': hb, 'stale': False}
-  try:
-    hb_dt = datetime.fromisoformat(hb.replace('Z', '+00:00'))
-    if hb_dt.tzinfo is None:
-      hb_dt = hb_dt.replace(tzinfo=timezone.utc)
-    age = (datetime.now(timezone.utc) - hb_dt).total_seconds()
-  except Exception:
-    age = RECORDER_LOCK_STALE_SECONDS + 1
-  stale = age > RECORDER_LOCK_STALE_SECONDS
-  return {
-    'active': not stale,
-    'token': token,
-    'heartbeat_at': hb,
-    'stale': stale,
-  }
+  return _reg.lock_state(row)
 
 
 class RecorderLockBody(BaseModel):
   token: str = Field(..., min_length=8, max_length=64)
+  device_id: Optional[str] = Field(None, max_length=64)
+  device_kind: Optional[str] = Field(None, max_length=16)
+  platform: Optional[str] = Field(None, max_length=16)
+
+
+async def _load_own_session_for_lock(db, session_id: int, user: dict):
+  row = await _load_session_or_403(db, session_id, user['user_id'], user.get('business_id'))
+  if row['user_id'] != user['user_id']:
+    raise HTTPException(status_code=403, detail='recording_owner_only')
+  return row
+
+
+async def _write_lock(db, session_id: int, body: RecorderLockBody):
+  kind, plat = _reg.clean_device(body.device_kind, body.platform)
+  await db.execute(
+    "UPDATE sessions SET active_recorder_token = ?, recorder_heartbeat_at = datetime('now'), "
+    "recorder_device_id = ?, recorder_device_kind = ?, recorder_platform = ?, recorder_started_at = datetime('now') "
+    "WHERE id = ?",
+    (body.token, (body.device_id or None), kind, plat, session_id)
+  )
+  await db.commit()
 
 
 @router.post('/{session_id}/recorder/acquire')
@@ -805,7 +808,7 @@ async def recorder_acquire(
   """녹음 시작 시 호출. 다른 탭/기기가 이미 활성 락을 쥐고 있으면 409."""
   async with db_connect() as db:
     db.row_factory = aiosqlite.Row
-    row = await _load_session_or_403(db, session_id, user['user_id'], user.get('business_id'))
+    row = await _load_own_session_for_lock(db, session_id, user)
     state = _recorder_lock_state(row)
     if state['active'] and state['token'] != body.token:
       raise HTTPException(
@@ -813,15 +816,27 @@ async def recorder_acquire(
         detail={
           'message': 'recorder_locked',
           'heartbeat_at': state['heartbeat_at'],
+          'lock': _reg.public_lock(state, None, body.device_id),
         }
       )
-    await db.execute(
-      "UPDATE sessions SET active_recorder_token = ?, recorder_heartbeat_at = datetime('now') "
-      "WHERE id = ?",
-      (body.token, session_id)
-    )
-    await db.commit()
+    await _write_lock(db, session_id, body)
     return success({'token': body.token})
+
+
+@router.post('/{session_id}/recorder/takeover')
+async def recorder_takeover(
+  session_id: int,
+  body: RecorderLockBody,
+  user: dict = Depends(get_current_user)
+):
+  """«이 기기로 옮겨 녹음» (Fable U3) — 잠금을 새 토큰으로 바꾸고 지금 녹음 스트림을 4009 로 닫는다.
+  화면은 이 기기 마이크 권한을 먼저 얻은 뒤 부른다. 겹쳐 녹음하지 않는다(옛 스트림이 닫힌 뒤 새 연결이 붙는다)."""
+  async with db_connect() as db:
+    db.row_factory = aiosqlite.Row
+    await _load_own_session_for_lock(db, session_id, user)
+    await _write_lock(db, session_id, body)
+  _reg.evict(session_id)
+  return success({'token': body.token})
 
 
 @router.post('/{session_id}/recorder/heartbeat')
@@ -830,16 +845,16 @@ async def recorder_heartbeat(
   body: RecorderLockBody,
   user: dict = Depends(get_current_user)
 ):
-  """녹음 중 5초마다 호출. 내 토큰이 아니면 409 → 프론트가 녹음 중단."""
+  """(옛 번들용) 녹음 중 5초마다 호출. 내 토큰이 아니면 409 → 프론트가 녹음 중단."""
   async with db_connect() as db:
     db.row_factory = aiosqlite.Row
-    row = await _load_session_or_403(db, session_id, user['user_id'], user.get('business_id'))
+    row = await _load_own_session_for_lock(db, session_id, user)
     state = _recorder_lock_state(row)
     if state['token'] != body.token:
       # 다른 탭이 가로챘거나 이미 release 됨
       raise HTTPException(
         status_code=409,
-        detail={'message': 'recorder_lost', 'current_token': state['token']}
+        detail={'message': 'recorder_lost'}
       )
     await db.execute(
       "UPDATE sessions SET recorder_heartbeat_at = datetime('now') WHERE id = ?",
@@ -858,16 +873,25 @@ async def recorder_release(
   """녹음 종료/일시정지 시 호출. 내 토큰일 때만 해제."""
   async with db_connect() as db:
     db.row_factory = aiosqlite.Row
-    row = await _load_session_or_403(db, session_id, user['user_id'], user.get('business_id'))
+    row = await _load_own_session_for_lock(db, session_id, user)
     state = _recorder_lock_state(row)
     if state['token'] == body.token:
       await db.execute(
         "UPDATE sessions SET active_recorder_token = NULL, recorder_heartbeat_at = NULL "
-        "WHERE id = ?",
-        (session_id,)
+        "WHERE id = ? AND active_recorder_token = ?",
+        (session_id, body.token)
       )
       await db.commit()
     return success({'released': True})
+
+
+_LOCK_PRIVATE_COLS = ('active_recorder_token', 'recorder_heartbeat_at', 'recorder_device_id',
+                      'recorder_device_kind', 'recorder_platform', 'recorder_started_at')
+
+
+def _strip_lock_cols(d: dict):
+  for k in _LOCK_PRIVATE_COLS:
+    d.pop(k, None)
 
 
 async def session_read_allowed(row, user_id: int) -> bool:
@@ -1477,8 +1501,14 @@ async def list_sessions(
     def _for_viewer(r):
       d = _deserialize_session(r)
       # 녹음 락 토큰은 누구에게도 내보내지 않는다(상세 GET 과 같은 규칙) · 외부 공유 링크는 생성자에게만
-      d.pop('active_recorder_token', None)
-      d.pop('recorder_heartbeat_at', None)
+      # 목록 «녹음 중» 배지는 status 가 아니라 **살아 있는 잠금**으로(M5 — q-note 가 죽었다 살아나면 status 가 남는다).
+      #   어느 기기인지는 생성자에게만(공개 범위 독자에겐 녹음 여부만).
+      _ls = _reg.lock_state(r)
+      d['recorder_live'] = bool(_ls['active'])
+      _strip_lock_cols(d)
+      if d.get('user_id') == uid and _ls['active']:
+        d['recorder_device_kind'] = _ls['device_kind']
+        d['recorder_platform'] = _ls['platform']
       if d.get('user_id') != uid:
         d.pop('share_token', None)
       return d
@@ -1524,6 +1554,7 @@ async def _get_user_project_ids(user_id: int, business_id: int) -> list:
 async def get_session(
   session_id: int,
   mine_token: str | None = None,
+  device_id: str | None = None,
   user: dict = Depends(get_current_user)
 ):
   # mine_token — 호출한 탭이 쥐고 있다고 믿는 녹음 락 토큰. 서버가 대조해서 `mine` 만 돌려준다
@@ -1593,14 +1624,13 @@ async def get_session(
     data['detected_questions'] = detected_questions
     data['question_interpretations'] = question_interpretations
     lock_state = _recorder_lock_state(row)
-    data['recorder_lock'] = {
-      'active': lock_state['active'],
-      'heartbeat_at': lock_state['heartbeat_at'],
-      # 이 락을 쥔 것이 호출자 자신인가 — 토큰을 보내지 않았으면 판단 불가라 False.
-      'mine': bool(mine_token) and lock_state['active'] and lock_state['token'] == mine_token,
-    }
-    data.pop('active_recorder_token', None)
-    data.pop('recorder_heartbeat_at', None)
+    # mine — 이 락을 쥔 것이 호출자 자신인가(토큰을 보내지 않았으면 False) · same_device — 이 기기의 다른 탭인가.
+    #   어느 기기인지(device_kind·platform)는 생성자에게만.
+    _pl = _reg.public_lock(lock_state, mine_token, device_id)
+    if row['user_id'] != user['user_id']:
+      _pl = {'active': _pl['active'], 'heartbeat_at': _pl['heartbeat_at'], 'mine': False}
+    data['recorder_lock'] = _pl
+    _strip_lock_cols(data)
     # 외부 공유 링크(L4 share_token)는 생성자만 — 그 토큰을 알면 무인증으로 여는 링크 그 자체다.
     if row['user_id'] != user['user_id']:
       data.pop('share_token', None)
