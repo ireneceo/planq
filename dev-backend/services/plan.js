@@ -47,6 +47,8 @@ async function getBusinessPlan(businessId) {
       'billing_exempt', 'billing_exempt_kind', 'billing_exempt_plan', 'billing_exempt_until',
       // 예약 다운그레이드 — /status 표시·cancel-schedule 이 이 객체를 읽는다(빠지면 예약이 화면에 안 보이고 취소가 400).
       'scheduled_plan',
+      // 리퍼럴 — 추천한 곳 할인 끝(/status recurring_charge 가 billing.buildRenewalLines 로 할인 줄을 보인다)
+      'referral_discount_until',
     ],
   });
   if (!biz) {

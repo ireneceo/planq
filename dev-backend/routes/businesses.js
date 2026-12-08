@@ -88,9 +88,15 @@ router.post('/', authenticateToken, async (req, res, next) => {
     const wc = require('../services/workspaceCreate');
     const v = wc.validateWorkspaceInput(req.body);   // 상호·업종 필수 · 사업자등록번호 선택(App Store 3.1.1 사업자 전용)
     if (v.error) { await transaction.rollback(); return errorResponse(res, v.error, 400); }
+    // 추천 코드를 적었는데 없는 코드면 만들지 않고 알린다 — 조용히 통과하면 «1개월 더» 를 받는 줄 안다(Fable 비차단 6)
+    const refNorm = require('../services/referral').normalizeCode(req.body?.referral_code);
+    if (refNorm && !(await require('../models').ReferralCode.findOne({ where: { code: refNorm }, attributes: ['id'], transaction }))) {
+      await transaction.rollback(); return errorResponse(res, 'referral_code_not_found', 400);
+    }
     const firstOwned = !(await Business.findOne({ where: { owner_id: req.user.id }, attributes: ['id'], transaction }));
     const business = await wc.createWorkspace(req.user.id, {
       name: v.name, brand_name_en, lang: default_language, plan_code: req.body?.plan_code, industry: v.industry, tax_id: v.tax_id,
+      referral_code: req.body?.referral_code || null,
     }, { transaction });
 
     await transaction.commit();

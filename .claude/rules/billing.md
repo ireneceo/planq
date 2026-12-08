@@ -114,3 +114,17 @@ paths:
   «썼나» 는 플랜 이력(`trial_start` → basic/pro 또는 `trial_end` ← basic/pro)으로 읽는다 — 이력을 남기지 않는 새 체험 경로를 만들면 같이 남긴다.
 - **사람 손(시작 안내 30분)은 팀 체험에만** — `onboardingCall.availability` `solo_trial`. 무료·혼자 체험은 도움말로(Irene 시간 보호).
 - 2단계(PlanQ 표시·초과 자료 읽기 전용·휴대폰 인증·메일 상한·원가 총상한 등)는 설계 문서 §8 «아직 안 한 것».
+
+## 추천(리퍼럴) — 추천한 곳 1년 20% · 새 곳 첫 결제 1개월 더 (2026-12-08 박제)
+
+> Irene: *"친구는 쓰고 있는 사람이잖아. 그냥 앞으로 1년 20% 하고, 신규 가입자 한달 무료. 이렇게 하자."* · 정본 `docs/REFERRAL_PROPOSAL_2026-12-08.md` §6
+
+- **숫자는 `config/plans.js REFERRAL_POLICY` 한 곳** — 화면은 `/api/plan/:biz/referral` 의 `policy` 를 그대로 쓴다(따로 적지 않는다).
+- **할인은 청구 줄이다, 크레딧이 아니다** — `businesses.referral_discount_until` 이 남았으면 `billing.buildRenewalLines` 가 `kind:'referral_discount'`(음수) 줄을 넣는다.
+  그 칸을 바꾸는 문은 `services/referral.grantReward` 하나(pay → biz 잠금 · `syncPendingPlanAmount` · 감사 `referral.rewarded`). 칸을 직접 고치면 미결제 청구 금액이 갈라진다.
+- **새 곳의 1개월은 `bonus_months` 의 기존 길** — `createPendingSubscription` 에서 `max(선결제 보너스, 추천 1)`(겹치지 않음). 자격은 `referral.inviteeOffer` 한 함수(요금제 카드·첫 체크아웃 생성이 같이 본다).
+- **귀속은 워크스페이스를 만드는 문 하나**(`workspaceCreate` → `attributeNewWorkspace`) — 새 고객(다른 워크스페이스 0)만 · 직원·같은 사업자번호 거절.
+- **보상 시점은 매일 cron `referral.processDue`** — 두 번째 월 결제(연간 = 첫 결제) + 14일. 환불이면 되돌리고, 입금자 같으면 held(관리자 판단).
+- 줄 종류(`kind`)를 늘리면 **세 곳**(요금제 `renderChargeLines` · `PaymentHistory` · 영수증 PDF `billing.js` lineRows)을 같이 고친다 — 모르는 kind 가 «애드온»·«플랜» 으로 떨어진다(영수증이 할인 줄을 «플랜» 으로 찍었다 — Fable 완료 검증 B2).
+- **조건은 «서로 다른 유료 기간»** — 첫 유료 기간 시작 + 27일 뒤에 시작하는 기간의 결제(건수로 세면 같은 날 두 번 결제로 채워진다 · B1). 지급 시각 = 그 결제 + 14일과 그 기간 시작 중 늦은 쪽.
+- **되돌리는 문은 `referral.revokeReward` 하나**(관리자 [지급 취소] — 같은 잠금·동기화·감사 `referral.revoked`). 이미 할인이 실린 미결제 청구는 기간이 끝나도 할인을 유지한다(`keepReferralDiscount`) — 지급 취소로 칸이 비면 빠진다.

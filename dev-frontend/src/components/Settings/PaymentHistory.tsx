@@ -79,7 +79,14 @@ const PaymentHistory: React.FC<Props> = ({ businessId, payments, isOwner, trialR
                   const planStr = p.currency === 'KRW' ? t('amountKrw', { amount: planAmt.toLocaleString() }) : `${p.currency} ${planAmt.toLocaleString()}`;
                   return (
                     <PaymentLines>
-                      {t('billing.history.lines', { plan: planStr, count: p.line_items.filter(l => l.kind === 'addon').length, defaultValue: '플랜 {{plan}} + 애드온 {{count}}건' })}
+                      {p.line_items.some(l => l.kind === 'addon')
+                        ? t('billing.history.lines', { plan: planStr, count: p.line_items.filter(l => l.kind === 'addon').length, defaultValue: '플랜 {{plan}} + 애드온 {{count}}건' })
+                        : t('billing.history.linesPlanOnly', { plan: planStr, defaultValue: '플랜 {{plan}}' })}
+                      {/* 추천 할인 줄(음수) — 금액이 플랜표보다 작은 까닭 */}
+                      {p.line_items.some(l => l.kind === 'referral_discount') && t('billing.history.referral', {
+                        amount: Math.abs(p.line_items.filter(l => l.kind === 'referral_discount').reduce((a, l) => a + Number(l.amount), 0)).toLocaleString(),
+                        defaultValue: ' · 추천 할인 −{{amount}}',
+                      })}
                     </PaymentLines>
                   );
                 })()}

@@ -1457,6 +1457,14 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children, tabMode: tabModeProp 
                     </InboxBadge>
                   )}
                 </NavItem>
+                {/* 추천(리퍼럴) 관리 — 보류 건 승인·무효(2026-12-08). 배지 없음(보통은 cron 이 처리) */}
+                <NavItem to="/admin/referrals" $isCollapsed={isCollapsed} $active={isActive('/admin/referrals')}
+                  title={isCollapsed ? t('nav.referrals', '추천 관리') : undefined}>
+                  <NavIcon $isCollapsed={isCollapsed}>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/></svg>
+                  </NavIcon>
+                  <NavLabel $isCollapsed={isCollapsed}>{t('nav.referrals', '추천 관리')}</NavLabel>
+                </NavItem>
               </NavSection>
               <NavSection>
                 <NavTitle $isCollapsed={isCollapsed}>{t('nav.adminSecPeople','사용자·워크스페이스')}</NavTitle>

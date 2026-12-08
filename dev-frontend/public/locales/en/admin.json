@@ -1332,5 +1332,54 @@
       "noMatch": "No matching video",
       "noUrl": "No link"
     }
+  },
+  "referrals": {
+    "title": "Referrals",
+    "all": "All",
+    "hint": "Most referrals are processed automatically every day. «On hold» means the referrer and the referred workspace share a payer name, so a person must check.",
+    "loadFailed": "Could not load the list.",
+    "actFailed": "Could not process ({{reason}})",
+    "empty": "No referrals here.",
+    "gone": "(gone)",
+    "created": "Signed up {{date}}",
+    "qualifyAt": "Discount due {{date}}",
+    "until": "Discount until {{date}}",
+    "approve": "Grant discount",
+    "void": "Void",
+    "voidTitle": "Void this referral?",
+    "approveTitle": "Grant the referral discount?",
+    "voidMsg": "The referral {{referrer}} → {{invitee}} will be voided. No discount will be given.",
+    "approveMsg": "{{referrer}} gets 20% off for 12 months (extended by 12 months if already active, up to 36 months). Only an in-app notification is sent.",
+    "status": {
+      "signed_up": "Signed up",
+      "qualifying": "Being confirmed",
+      "rewarded": "Rewarded",
+      "held": "On hold",
+      "void": "Void"
+    },
+    "source": {
+      "link": "Referral link",
+      "code": "Referral code",
+      "client_invite": "Client invite"
+    },
+    "reason": {
+      "same_payer": "Same payer",
+      "offer_expired": "No payment within 12 months",
+      "billing_exempt": "Billing-exempt workspace",
+      "invitee_gone": "Referred workspace deleted",
+      "admin": "Voided by admin",
+      "referrer_gone": "Referrer deleted",
+      "revoked": "Revoked"
+    },
+    "revoke": "Revoke",
+    "revokeTitle": "Revoke the discount?",
+    "revokeMsg": "Moves the discount end date of {{referrer}} 12 months earlier (removed if that is before today). Unpaid bills are updated right away.",
+    "err": {
+      "condition_not_met": "Condition not met — no second payment (e.g. refunded)",
+      "status_rewarded": "Already rewarded",
+      "status_void": "Already void",
+      "status_signed_up": "Condition not reached yet",
+      "referral_not_found": "Referral not found"
+    }
   }
 }

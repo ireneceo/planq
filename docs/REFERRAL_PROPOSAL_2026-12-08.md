@@ -171,3 +171,32 @@ Basic 1곳이 1년 남으면 468,000원 → 비용 약 8%. 광고로 유료 1곳
 - **기존 정가 고객 형평**: 추천인에게 상시 20% 는 주지 않는다(소개 안 해도 받게 됨). 소개 1건 = 한 달 무료, 12건이면 1년 무료라 20% 보다 크다.
 - **같이 바뀌는 것**: 13개월째 «가격 오른 느낌» → 청구서마다 정가 + «추천 할인 −7,800(○월까지)» 줄, 끝나기 한 달 전 앱 안 알림 · §3-1 은 «크레딧 ≤ 친구가 실제 낸 돈, 두 번째 결제 뒤» 로 · §3-5 는 «할인 끝나는 날 칸 + 무료 달 지급 표시» 로.
 - **문구**: «친구는 한 달 무료 + 1년 20%, 나는 한 달 무료».
+
+## 6. 최종 정책과 구현 (2026-12-08 · 이 절이 §1~§5 의 가격·대상을 대신한다)
+> Irene: «아니야. 친구는 쓰고 있는 사람이잖아. 그냥 앞으로 1년 20% 하고, 신규 가입자 한달 무료. 이렇게 하자. 어때?»
+> → **추천한 사람(이미 쓰는 고객)이 1년 20% 할인, 새로 가입한 곳이 한 달 무료.** 크레딧 장부는 만들지 않는다(할인 기간 칸 하나).
+
+| 누구 | 받는 것 | 언제 |
+|---|---|---|
+| 새로 가입한 곳 | **1개월 무료** — 첫 결제 때 한 달 더(1개월 값으로 2개월) | 추천 귀속 뒤 12개월 안의 첫 플랜 결제. «지금 결제하면 1개월 더» 와 **겹치지 않음(최대 1개월)** |
+| 추천한 곳 | **12개월 동안 청구서마다 플랜 금액 20% 할인 줄** | 새 곳이 **두 번째 월 결제**(연간은 첫 결제)를 낸 뒤 + 14일(환불 기간) — 매일 cron |
+| 여러 건 | 건마다 할인 기간 +12개월(% 는 안 쌓임) · **오늘부터 최대 36개월 앞까지** | |
+
+- 확인 질문(상황판 askmxe223sx): 위 ①겹침 없음 ②두 번째 결제 + 14일 ③+12개월·최대 36개월 — **답 오기 전 기본값으로 구현**, 숫자는 `config/plans.js REFERRAL_POLICY` 한 곳이라 답에 따라 바꾸기 쉽다.
+- 귀속 거절: 이미 다른 워크스페이스를 가진 사람(not_new_customer) · 추천한 곳의 직원(self) · 같은 사업자번호(same_tax_id) · 없는 코드. 코드 없이도 **추천한 곳의 고객 계정**이 자기 워크스페이스를 만들면 자동 귀속(client_invite).
+- 보류: 두 곳의 입금자명이 같으면 held → 관리자 `/admin/referrals` 에서 [할인 주기]/[무효]. 환불로 조건이 깨지면 signed_up 으로 되돌림. 12개월 안에 결제 없으면 void(offer_expired). 추천한 곳이 지워졌으면 void(referrer_gone).
+- 결제 면제 워크스페이스는 보상 없음(billing_exempt).
+
+### 구현 지도
+- 숫자: `config/plans.js REFERRAL_POLICY` · 판정·지급: `services/referral.js`(attributeNewWorkspace · inviteeOffer · onPlanPaid · processDue · grantReward · discountLine · summary)
+- 할인 줄: `billing.buildRenewalLines` 가 `businesses.referral_discount_until` 이 남았으면 플랜 줄 다음에 `kind:'referral_discount'`(음수) — 미결제 청구 금액 동기화(`pendingPlanSync`)·/status 정기 요금이 같은 함수를 탄다.
+- 신규 1개월: `billing.createPendingSubscription` 의 `bonus_months = max(선결제 보너스, 추천 1)` — `markPaymentPaid` wasFirst 에서만 더해지는 기존 길 그대로.
+- 표: `referral_codes`(워크스페이스당 코드 1) · `referrals`(새 워크스페이스당 1) · `businesses.referral_discount_until` — 운영 `dev-backend/scripts/migrate-referral.js`(멱등, 배포 슬롯 등록).
+- API: `GET /api/plan/:biz/referral`(대표·관리자) · `GET /api/admin/referrals` · `POST /api/admin/referrals/:id/approve|void` · 워크스페이스 만들기 `referral_code`.
+- 화면: `/r/:code`(코드를 30일 들고 가입·시작하기로) · 시작하기 «추천 코드» 칸(처음 만드는 사람만) · 요금제 «추천하고 할인 받기» 카드 · 청구 내역 «추천 할인 20%» 줄 · 관리자 «추천 관리».
+- 알림: 할인이 생기면 추천한 곳 대표에게 **앱 안 알림만**(메일 없음).
+
+### 아직 안 한 것
+- 할인 끝나기 한 달 전 앱 안 알림(§5 «같이 바뀌는 것») — 첫 할인이 끝나는 2027-12 전까지 만든다.
+- 랜딩·가입 화면의 추천 안내 문구(지금은 시작하기 칸·요금제 카드만).
+- 연 12건 상한은 «최대 36개월 앞» 으로 대신했다(할인 방식이라 건수가 아니라 기간이 비용이다).

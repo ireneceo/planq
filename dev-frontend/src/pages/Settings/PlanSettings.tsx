@@ -1,6 +1,7 @@
 // 구독 플랜 페이지 — 현재 플랜 카드 + 사용량 바 + 비교표 + Enterprise 문의 + 이력
 import TrialRefundRequest from '../../components/Settings/TrialRefundRequest';
 import PaymentHistory from '../../components/Settings/PaymentHistory';
+import ReferralCard from '../../components/Settings/ReferralCard';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
@@ -136,6 +137,8 @@ const PlanSettings: React.FC<Props> = ({ businessId }) => {
           <span>
             {l.kind === 'plan'
               ? t('payDue.linePlan', { name: (catalog.find(p => p.code === l.code)?.name_ko) || l.label, defaultValue: '{{name}} 플랜' })
+              : l.kind === 'referral_discount'
+              ? t('payDue.lineReferral', { pct: l.pct || 20, defaultValue: '추천 할인 {{pct}}%' })
               : t('payDue.lineAddon', {
                 name: t(`payDue.addonName.${l.code}`, { defaultValue: l.label }),
                 qty: l.quantity || 1,
@@ -310,7 +313,7 @@ const PlanSettings: React.FC<Props> = ({ businessId }) => {
                 {formatPrice(Number(status.pending_payment.amount), (status.pending_payment.currency as Currency) || 'KRW')}
               </PayDueAmount>
               {/* 애드온이 실린 청구면 내역 — 플랜만 보이면 «멤버를 추가해도 금액이 같다» 로 읽힌다 */}
-              {(status.pending_payment.line_items || []).some(l => l.kind === 'addon') && (
+              {(status.pending_payment.line_items || []).some(l => l.kind !== 'plan') && (
                 renderChargeLines(status.pending_payment.line_items || [], (status.pending_payment.currency as Currency) || 'KRW', 'paydue-lines')
               )}
               <PayDueHint>
@@ -366,7 +369,7 @@ const PlanSettings: React.FC<Props> = ({ businessId }) => {
           )}
         </PriceRow>
         )}
-        {canPurchaseInApp() && status.recurring_charge && status.recurring_charge.line_items.some(l => l.kind === 'addon') &&
+        {canPurchaseInApp() && status.recurring_charge && status.recurring_charge.line_items.some(l => l.kind !== 'plan') &&
           renderChargeLines(status.recurring_charge.line_items, status.recurring_charge.currency, 'plan-current-lines')}
         <MetaRow>
           {status.in_trial && status.trial_ends_at && (
@@ -667,6 +670,9 @@ const PlanSettings: React.FC<Props> = ({ businessId }) => {
           <AddonSection businessId={businessId} isOwner={user?.business_role === 'owner' || user?.business_role === 'admin' || user?.platform_role === 'platform_admin'} onChanged={load} />
         </Section>
       )}
+
+      {/* 리퍼럴 — 내 추천 링크·현황·할인 기간(대표·관리자만 — 서버 403 이면 카드가 안 그려진다). 앱 안에서는 요금 표면이라 숨긴다(3.1.1) */}
+      {canPurchaseInApp() && businessId && <ReferralCard businessId={businessId} />}
 
       {/* P-2 결제 이력 — 영수증 PDF */}
       <Section>

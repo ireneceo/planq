@@ -113,7 +113,7 @@ export interface PendingPayment {
 
 // 결제 금액 내역 한 줄(FIX_0AB A-④) — 플랜 1줄 + 애드온 n줄
 export interface PaymentLineItem {
-  kind: 'plan' | 'addon';
+  kind: 'plan' | 'addon' | 'referral_discount';   // referral_discount = 추천 할인(음수 금액, 2026-12-08)
   code: string;
   label: string;
   amount: number;
@@ -121,6 +121,8 @@ export interface PaymentLineItem {
   quantity?: number;
   unit_price?: number;
   months?: number;
+  pct?: number;     // referral_discount — 할인 %
+  until?: string;   // referral_discount — 할인 끝
 }
 
 export interface PaymentRecord {

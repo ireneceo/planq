@@ -208,6 +208,9 @@ Business.init({
   // 응답 비밀값(models/index SECRET_HASH_KEYS) — GET …/join-settings 만 내보낸다
   join_code: { type: DataTypes.STRING(12), allowNull: true, unique: 'uq_businesses_join_code' },
   join_code_rotated_at: { type: DataTypes.DATE, allowNull: true },
+  // ─── 리퍼럴(추천) — 추천한 워크스페이스의 요금 할인 끝 시각 (2026-12-08 · services/referral.js 만 쓴다) ───
+  //   billing.buildRenewalLines 가 «청구를 만드는 지금 < 이 값» 이면 플랜 줄에 할인 줄(config REFERRAL_POLICY %)을 단다.
+  referral_discount_until: { type: DataTypes.DATE, allowNull: true },
   // ─── Cue 설정 ───
   cue_mode: {
     type: DataTypes.ENUM('smart', 'auto', 'draft'),

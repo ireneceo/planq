@@ -241,11 +241,14 @@ export default function CheckoutModal({
               <SummaryRow>
                 <SummaryLabel>{t('checkout.summary.period', '이용 기간')}</SummaryLabel>
                 <BonusValue>
-                  {t('checkout.bonusPeriod', {
-                    total: bonusMonths + 1,
-                    bonus: bonusMonths,
-                    defaultValue: '{{total}}개월 (1개월 요금 + {{bonus}}개월 추가)',
-                  })}
+                  {/* 연간이면 12개월 요금 + 보너스(추천 1개월은 연간에도 붙는다 — 2026-12-08) */}
+                  {cycle === 'yearly'
+                    ? t('checkout.bonusPeriodYearly', { total: bonusMonths + 12, bonus: bonusMonths, defaultValue: '{{total}}개월 (12개월 요금 + {{bonus}}개월 추가)' })
+                    : t('checkout.bonusPeriod', {
+                      total: bonusMonths + 1,
+                      bonus: bonusMonths,
+                      defaultValue: '{{total}}개월 (1개월 요금 + {{bonus}}개월 추가)',
+                    })}
                 </BonusValue>
               </SummaryRow>
             )}

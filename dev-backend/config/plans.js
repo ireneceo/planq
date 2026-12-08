@@ -436,8 +436,26 @@ function toPublicJson(code) {
   };
 }
 
+// ─── 리퍼럴(추천) 정책 — 단일 원천 (2026-12-08 Irene «앞으로 1년 20% 하고, 신규 가입자 한달 무료» ·
+//     제안서 docs/REFERRAL_PROPOSAL_2026-12-08.md §6) ───
+//   ★ 숫자는 여기 한 곳. services/referral.js · billing.buildRenewalLines · /status 가 이 표를 읽는다.
+//   ★ 신규 «한 달 무료» 는 **첫 결제 때** 붙는 보너스 개월이다(0원 시작 아님 — 체험+무료달을 안 내고 쓰고 떠나는 구멍).
+//     기존 «지금 결제하면 1개월 더»(prepay_1m_bonus)와 **더하지 않는다** — 둘 다 해당해도 최대 invitee_bonus_months.
+//   ★ 추천한 쪽 20% 는 추천받은 곳이 월 결제 qualify_monthly_payments 번(연간은 1번) + qualify_hold_days 일 뒤 시작.
+//     여러 건이면 % 를 더하지 않고 1건당 referrer_discount_months 개월씩 늘린다(지금부터 최대 referrer_max_months_ahead).
+const REFERRAL_POLICY = {
+  referrer_discount_pct: 20,
+  referrer_discount_months: 12,
+  referrer_max_months_ahead: 36,
+  invitee_bonus_months: 1,
+  invitee_offer_months: 12,        // 귀속 뒤 이 안에 첫 결제해야 신규 혜택 · 지나면 추천 무효
+  qualify_monthly_payments: 2,
+  qualify_hold_days: 14,
+};
+
 module.exports = {
   PLANS,
+  REFERRAL_POLICY,
   CUE_ACTION_WEIGHTS,
   cueWeight,
   unavailableAddonFields,

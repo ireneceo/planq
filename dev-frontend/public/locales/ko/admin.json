@@ -1332,5 +1332,54 @@
       "noMatch": "맞는 영상 없음",
       "noUrl": "링크 없음"
     }
+  },
+  "referrals": {
+    "title": "추천 관리",
+    "all": "전체",
+    "hint": "보통은 매일 자동으로 처리됩니다. «보류» 는 추천한 곳과 추천받은 곳의 입금자명이 같아 사람이 확인해야 하는 건입니다.",
+    "loadFailed": "목록을 불러오지 못했습니다.",
+    "actFailed": "처리하지 못했습니다 ({{reason}})",
+    "empty": "해당하는 추천이 없습니다.",
+    "gone": "(없음)",
+    "created": "가입 {{date}}",
+    "qualifyAt": "할인 예정 {{date}}",
+    "until": "할인 {{date}} 까지",
+    "approve": "할인 주기",
+    "void": "무효",
+    "voidTitle": "추천을 무효로 할까요?",
+    "approveTitle": "추천 할인을 줄까요?",
+    "voidMsg": "{{referrer}} → {{invitee}} 추천을 무효로 합니다. 할인은 생기지 않습니다.",
+    "approveMsg": "{{referrer}} 의 요금이 12개월 동안 20% 할인됩니다(이미 받고 있으면 12개월 늘어남, 최대 36개월). 앱 안 알림만 갑니다.",
+    "status": {
+      "signed_up": "가입",
+      "qualifying": "확인 중",
+      "rewarded": "할인 줌",
+      "held": "보류",
+      "void": "무효"
+    },
+    "source": {
+      "link": "추천 링크",
+      "code": "추천 코드",
+      "client_invite": "고객 초대"
+    },
+    "reason": {
+      "same_payer": "같은 입금자",
+      "offer_expired": "12개월 안에 결제 없음",
+      "billing_exempt": "결제 면제 워크스페이스",
+      "invitee_gone": "추천받은 곳 삭제",
+      "admin": "관리자 무효",
+      "referrer_gone": "추천한 곳 삭제",
+      "revoked": "지급 취소"
+    },
+    "revoke": "지급 취소",
+    "revokeTitle": "준 할인을 취소할까요?",
+    "revokeMsg": "{{referrer}} 의 할인 끝 날짜를 12개월 당깁니다(오늘보다 앞이면 할인이 없어집니다). 아직 입금 안 한 청구서 금액도 바로 맞춰집니다.",
+    "err": {
+      "condition_not_met": "조건 안 됨 — 환불 등으로 두 번째 결제가 없음",
+      "status_rewarded": "이미 할인 줌",
+      "status_void": "이미 무효",
+      "status_signed_up": "아직 조건 전",
+      "referral_not_found": "없는 추천"
+    }
   }
 }

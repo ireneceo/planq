@@ -20,6 +20,7 @@ import PlanQSelect from '../../components/Common/PlanQSelect';
 import { purchaseCopyKeys } from '../../utils/purchase';
 import { isNativeApp } from '../../services/native';
 import { INDUSTRY_CODES } from '../../config/industries';
+import { readReferralCode, clearReferralCode, normalizeReferralCode } from '../../utils/referralCode';
 
 interface InviteRow {
   type: 'workspace_member' | 'workspace_client' | 'project_client';
@@ -186,6 +187,9 @@ const WelcomePage: React.FC = () => {
   const [industry, setIndustry] = useState('');
   const [taxId, setTaxId] = useState('');
   const [plan, setPlan] = useState<TrialPlanCode>(() => parseTrialPlan(qs.get('plan')) || DEFAULT_TRIAL_PLAN);
+  // 추천 코드 — /r/<code> 로 왔으면 미리 채운다. 혜택 판정은 서버(services/referral) 한 곳.
+  const [refCode, setRefCode] = useState<string>(() => readReferralCode());
+  const fromReferralLink = useState<boolean>(() => !!readReferralCode())[0];
   const [creating, setCreating] = useState(false);
   const [createErr, setCreateErr] = useState('');
   const create = async () => {
@@ -197,12 +201,14 @@ const WelcomePage: React.FC = () => {
       const lang = (user?.language === 'en') ? 'en' : 'ko';
       const r = await apiFetch('/api/businesses', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ brand_name: name.trim(), industry, tax_id: taxId.trim() || undefined, plan_code: plan, default_language: lang }),
+        body: JSON.stringify({ brand_name: name.trim(), industry, tax_id: taxId.trim() || undefined, plan_code: plan, default_language: lang, referral_code: (!hasWorkspace && normalizeReferralCode(refCode)) || undefined }),
       });
       const j = await r.json().catch(() => ({}));
       if (r.status === 400 && j?.message === 'tax_id_invalid') { setCreateErr(t('create.taxIdInvalid') as string); setCreating(false); return; }
       if (r.status === 400 && j?.message === 'industry_required') { setCreateErr(t('create.industryRequired') as string); setCreating(false); return; }
+      if (r.status === 400 && j?.message === 'referral_code_not_found') { setCreateErr(t('create.referralNotFound', '없는 추천 코드예요. 코드를 확인하거나 칸을 비워 주세요.') as string); setCreating(false); return; }
       if (!r.ok || !j?.success) throw new Error(j?.message || 'create');
+      clearReferralCode();
       window.location.assign('/dashboard');
     } catch {
       setCreateErr(t('create.failed') as string);
@@ -352,6 +358,23 @@ const WelcomePage: React.FC = () => {
             data-testid="welcome-create-taxid"
             autoComplete="off"
           />
+          {/* 추천 혜택은 처음 워크스페이스를 만드는 사람만(서버 «새 고객» 판정) — 이미 가진 사람에게는 칸을 안 보인다 */}
+          {!hasWorkspace && (<>
+          <FieldLabel htmlFor="welcome-create-referral">{t('create.referralLabel', '추천 코드 (선택)')}</FieldLabel>
+          <NameInput
+            id="welcome-create-referral"
+            value={refCode}
+            maxLength={16}
+            placeholder={t('create.referralPlaceholder', '받은 추천 링크의 코드 8자리') as string}
+            onChange={(e) => { setRefCode(normalizeReferralCode(e.target.value)); setCreateErr(''); }}
+            data-testid="welcome-create-referral"
+            autoCapitalize="characters"
+            autoComplete="off"
+          />
+          {(fromReferralLink || refCode.length >= 6) && (
+            <Hint data-testid="welcome-referral-hint">{t('create.referralHint', '추천 코드가 확인되면 첫 결제 때 1개월을 무료로 더 드려요.')}</Hint>
+          )}
+          </>)}
           <PickerGap><TrialPlanPicker value={plan} onChange={setPlan} disabled={creating} /></PickerGap>
           <Notice data-testid="welcome-trial-notice">{t(purchaseCopyKeys('create.trialNotice'))}</Notice>
           {createErr && <ErrText>{createErr}</ErrText>}

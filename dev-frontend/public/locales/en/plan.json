@@ -21,7 +21,8 @@
       "qnote_10h": "Extra Q Note hours (10h)",
       "cue_1000": "Extra Cue actions (1,000)",
       "storage_5gb": "Extra storage (5GB)"
-    }
+    },
+    "lineReferral": "Referral discount {{pct}}%"
   },
   "current": {
     "title": "Current Plan",
@@ -240,7 +241,8 @@
       "requiredFields": "Business number, company name, representative and email are required.",
       "toggle": "Business — request a tax invoice"
     },
-    "noticeAddon": "After transferring to the PlanQ account, click \"I have paid\" to notify us. This invoice is marked paid once the PlanQ team confirms the deposit."
+    "noticeAddon": "After transferring to the PlanQ account, click \"I have paid\" to notify us. This invoice is marked paid once the PlanQ team confirms the deposit.",
+    "bonusPeriodYearly": "{{total}} months (12 months paid + {{bonus}} free)"
   },
   "billing": {
     "history": {
@@ -248,7 +250,9 @@
       "empty": "No payment records",
       "receipt": "Receipt",
       "lines": "Plan {{plan}} + {{count}} {{count, plural(one: add-on; other: add-ons)}}",
-      "receiptFailed": "Couldn't get the receipt. Please try again."
+      "receiptFailed": "Couldn't get the receipt. Please try again.",
+      "linesPlanOnly": "Plan {{plan}}",
+      "referral": " · referral discount −{{amount}}"
     },
     "cycle": {
       "monthly": "Monthly",
@@ -404,5 +408,18 @@
     "period": "For {{from}} – {{to}}",
     "hint": "The limit is already applied. Pay by bank transfer, then click \"I have paid\".",
     "waitingHint": "We received your payment notice. It is marked paid once an admin confirms it."
+  },
+  "referral": {
+    "title": "Refer and save",
+    "desc": "Introduce PlanQ to businesses you know. They get {{bonus}} extra month(s) free with their first payment, and once they have paid {{n}} times, your plan is {{pct}}% off for {{months}} months.",
+    "copy": "Copy link",
+    "copied": "Copied",
+    "codeHint": "Referral code {{code}} — it can also be entered in the «Referral code» field on the Get started screen.",
+    "statSignedUp": "Signed up",
+    "statQualifying": "Being confirmed",
+    "statRewarded": "Rewarded",
+    "active": "Referral discount active — {{pct}}% off until {{date}}",
+    "inviteeOffer": "You were referred — you get {{months}} extra month(s) free with your first payment.",
+    "loadFailed": "Could not load referral info."
   }
 }

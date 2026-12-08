@@ -35,7 +35,7 @@ function validateWorkspaceInput(body = {}) {
   return { name, industry, tax_id: taxId || null };
 }
 
-async function createWorkspace(userId, { name, brand_name_en = null, lang = 'ko', plan_code = null, industry = null, tax_id = null }, { transaction }) {
+async function createWorkspace(userId, { name, brand_name_en = null, lang = 'ko', plan_code = null, industry = null, tax_id = null, referral_code = null }, { transaction }) {
   const bName = String(name || '').trim();
   const language = lang === 'en' ? 'en' : 'ko';
   const slug = await uniqueSlug(bName, transaction);
@@ -70,6 +70,9 @@ async function createWorkspace(userId, { name, brand_name_en = null, lang = 'ko'
   await BusinessMember.create({
     business_id: business.id, user_id: cueUser.id, role: 'ai', joined_at: new Date(),
   }, { transaction });
+
+  // 리퍼럴 귀속 — 추천 링크 코드 또는 «우리 업체가 초대한 고객» (services/referral 한 곳 · 같은 트랜잭션)
+  await require('./referral').attributeNewWorkspace({ business, userId, code: referral_code, transaction });
 
   // 만든 사람의 지금 워크스페이스를 새 워크스페이스로
   await User.update({ active_business_id: business.id }, { where: { id: userId }, transaction });

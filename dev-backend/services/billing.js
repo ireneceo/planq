@@ -183,9 +183,13 @@ function planLine(sub) {
     : Number(getPlanPrice(sub.plan_code, sub.cycle, sub.currency || 'KRW') || 0);
   return { kind: 'plan', code: sub.plan_code, label: (plan && (plan.name_ko || plan.name)) || sub.plan_code, cycle: sub.cycle, amount };
 }
-function buildRenewalLines(sub, biz) {
+function buildRenewalLines(sub, biz, { keepReferralDiscount = false } = {}) {
   const { renewalAddonLines } = require('./addonBilling');   // lazy — addonBilling 이 plan 엔진을 끌어온다
-  return [planLine(sub), ...renewalAddonLines(biz || {}, sub.cycle, sub.currency || 'KRW')];
+  const plan = planLine(sub);
+  // 리퍼럴 — 추천한 곳이면 청구를 만드는 지금 할인 기간 안일 때 플랜 줄의 % 를 뺀 줄(services/referral.discountLine 한 곳).
+  //   ★ biz 에 referral_discount_until 이 실려야 한다 — 이 함수를 부르는 곳(체크아웃·갱신·금액 맞추기·/status)이 그 칸을 읽는다.
+  const disc = require('./referral').discountLine(plan, biz, sub.currency || 'KRW', { keep: keepReferralDiscount });
+  return [plan, ...(disc ? [disc] : []), ...renewalAddonLines(biz || {}, sub.cycle, sub.currency || 'KRW')];
 }
 
 // ─── 결제 면제 (운영 #275) ───
@@ -433,6 +437,9 @@ async function createPendingSubscription({ businessId, planCode, cycle, userId, 
       const candidate = PLANS.bonusMonthsForTrialOption(trialOption);
       if (candidate > 0 && await isFirstPlanPayment(businessId, t)) bonusMonths = candidate;
     }
+    // 리퍼럴 신규 혜택 — 첫 결제 때 1개월 더. «지금 결제하면 1개월 더» 와 더하지 않는다(큰 쪽 하나 · REFERRAL_POLICY).
+    const refOffer = await require('./referral').inviteeOffer(businessId, { transaction: t });
+    if (refOffer.available) bonusMonths = Math.max(bonusMonths, refOffer.bonus_months);
 
     const sub = await Subscription.create({
       business_id: businessId,
@@ -446,7 +453,7 @@ async function createPendingSubscription({ businessId, planCode, cycle, userId, 
     // 금액 = 플랜 + 현재 애드온(연간 ×12) — 갱신 청구와 같은 내역 함수(2026-11-15 Fable R4).
     //   옛: 플랜 줄 하나 → 애드온이 있는 채 업그레이드·재결제하면 새 기간 애드온이 통째로 빠졌다.
     const addonFields = Object.values(PLANS.ADDONS || {}).map((a) => a.field);
-    const lineBiz = await Business.findByPk(businessId, { attributes: ['id', ...addonFields], transaction: t });
+    const lineBiz = await Business.findByPk(businessId, { attributes: ['id', 'referral_discount_until', ...addonFields], transaction: t });
     const lines = buildRenewalLines(sub, lineBiz);
     const { roundMoney } = require('./money');
     const amount = roundMoney(lines.reduce((acc, l) => acc + Number(l.amount || 0), 0), currency);
@@ -640,6 +647,9 @@ async function markPaymentPaid({ paymentId, markedByUserId, payerName, payerMemo
       }, { transaction: t });
     }
 
+    // 리퍼럴 — 추천받은 곳의 플랜 결제가 조건(월 2번·연간 1번)을 채우면 qualifying(지급은 cron, 환불 기간 뒤)
+    await require('./referral').onPlanPaid({ businessId: sub.business_id, transaction: t });
+
     // ★ 감사는 **트랜잭션 안·writeAudit** — 돈이다. 감사 행이 실패하면 결제도 롤백되고(웹훅이면 500 → Stripe 재시도),
     //   «결제는 됐는데 기록이 없는» 상태가 생기지 않는다. alreadyPaid(멱등 재전송)는 위에서 먼저 return 해 0행이다.
     await require('./auditService').writeAudit({
@@ -768,7 +778,7 @@ async function ensureRenewalPayment(sub) {
 
   const { ADDONS } = PLANS;
   const addonFields = Object.values(ADDONS || {}).map((a) => a.field);
-  const biz = await Business.findByPk(sub.business_id, { attributes: ['id', 'plan', 'scheduled_plan', ...addonFields] });
+  const biz = await Business.findByPk(sub.business_id, { attributes: ['id', 'plan', 'scheduled_plan', 'referral_discount_until', ...addonFields] });
 
   // 가드 1 — 현재 워크스페이스 플랜과 다른 구독이면 갱신 청구를 만들지 않는다.
   // 옛/중복 구독(예: 업그레이드 후 남은 stale starter)에 청구를 만들면, 결제 시
@@ -1056,9 +1066,13 @@ async function buildReceiptPdf(paymentId) {
   const esc = (v) => String(v == null ? '' : v).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const money = (n) => (pay.currency === 'KRW' ? `${Number(n || 0).toLocaleString()}원` : `${pay.currency} ${Number(n || 0).toLocaleString()}`);
   const lineItems = Array.isArray(pay.line_items) ? pay.line_items : null;
-  const lineRows = lineItems && lineItems.length ? lineItems.map((l) => (l.kind === 'addon'
-    ? `<tr><th>애드온</th><td>${esc(l.label)} × ${Number(l.quantity || 1)}${Number(l.months) > 1 ? ` × ${Number(l.months)}개월` : ''} — ${money(l.amount)}</td></tr>`
-    : `<tr><th>플랜</th><td>${esc(l.label || planLabel)} (${cycleLabel}) — ${money(l.amount)}</td></tr>`)).join('') : '';
+  // 줄 종류마다 칸 이름 — 모르는 kind 를 «플랜» 으로 떨어뜨리지 않는다(추천 할인 줄이 «플랜» 으로 찍혔다 · Fable 완료 검증 B2)
+  const lineRows = lineItems && lineItems.length ? lineItems.map((l) => {
+    if (l.kind === 'addon') return `<tr><th>애드온</th><td>${esc(l.label)} × ${Number(l.quantity || 1)}${Number(l.months) > 1 ? ` × ${Number(l.months)}개월` : ''} — ${money(l.amount)}</td></tr>`;
+    if (l.kind === 'referral_discount') return `<tr><th>할인</th><td>${esc(l.label || '추천 할인')} — ${money(l.amount)}</td></tr>`;
+    if (l.kind === 'plan') return `<tr><th>플랜</th><td>${esc(l.label || planLabel)} (${cycleLabel}) — ${money(l.amount)}</td></tr>`;
+    return `<tr><th>기타</th><td>${esc(l.label || l.kind)} — ${money(l.amount)}</td></tr>`;
+  }).join('') : '';
 
   const html = `<!doctype html><html><head><meta charset="utf-8"><style>
     /* ★ 2026-08-27 글꼴 통일(고딕) — 옛 값은 'Malgun Gothic' 단독이었다. 그것은 윈도우 전용이라

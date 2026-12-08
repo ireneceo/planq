@@ -241,7 +241,8 @@
       "files": "Files",
       "bill": "Billing"
     },
-    "aiUsage": "AI usage"
+    "aiUsage": "AI usage",
+    "referrals": "Referrals"
   },
   "user": {
     "profile": "My Profile",

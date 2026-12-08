@@ -120,6 +120,8 @@ const InvoiceInstallment = require('./InvoiceInstallment');
 // ─── 자체 결제 / 구독 (P-2) ───
 const Subscription = require('./Subscription');
 const Payment = require('./Payment');
+const ReferralCode = require('./ReferralCode');
+const Referral = require('./Referral');
 const BillEvent = require('./BillEvent');
 const OverheadItem = require('./OverheadItem');
 const ProjectExpense = require('./ProjectExpense');
@@ -717,6 +719,7 @@ EmailAccountFolder.belongsTo(EmailAccount, { foreignKey: 'account_id', as: 'acco
 require('../services/workEvents').registerHooks({ Task, TaskStatusHistory, TaskCandidate });
 
 module.exports = {
+  ReferralCode, Referral,
   WorkEvent,
   PayrollPerson, EmploymentContract, PayItem, ContractPayLine,
   PayrollRun, PayrollEntry, PayrollEntryLine, PayrollStatusHistory,

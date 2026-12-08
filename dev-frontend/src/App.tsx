@@ -99,6 +99,7 @@ const OrgPage = lazyRetry(() => import('./pages/Settings/OrgPage'));
 const LegacyClientsRedirect = lazyRetry(() => import('./components/Clients/LegacyClientsRedirect'));
 const InvitePage = lazyRetry(() => import('./pages/Invite/InvitePage'));
 const WelcomePage = lazyRetry(() => import('./pages/Welcome/WelcomePage'));
+const ReferralLanding = lazyRetry(() => import('./pages/Referral/ReferralLanding'));
 const AgentConsentPage = lazyRetry(() => import('./pages/Connect/AgentConsentPage'));
 const QCalendarPage = lazyRetry(() => import('./pages/QCalendar/QCalendarPage'));
 const QDocsPage = lazyRetry(() => import('./pages/QDocs/QDocsPage'));
@@ -142,6 +143,7 @@ const AdminPushLogsPage = lazyRetry(() => import('./pages/Admin/AdminPushLogsPag
 const AdminPlatformSettingsPage = lazyRetry(() => import('./pages/Admin/AdminPlatformSettingsPage'));
 const AdminSubscriptionsPage = lazyRetry(() => import('./pages/Admin/AdminSubscriptionsPage'));
 const AdminPaymentsPage = lazyRetry(() => import('./pages/Admin/AdminPaymentsPage'));
+const AdminReferralsPage = lazyRetry(() => import('./pages/Admin/AdminReferralsPage'));
 const AdminInboxPage = lazyRetry(() => import('./pages/Admin/AdminInboxPage'));
 const AdminSupportPage = lazyRetry(() => import('./pages/Admin/AdminSupportPage'));
 const AdminFollowupPage = lazyRetry(() => import('./pages/Admin/AdminFollowupPage'));
@@ -317,6 +319,8 @@ function ShellApp() {
         <Route path="/dev-login" element={<DevLoginPage />} />
         <Route path="/oauth/connect-confirm" element={<OauthConnectConfirmPage />} />
         <Route path="/register" element={<I18nReady ns={['auth', 'errors', 'common', 'landing']}><RegisterPage /></I18nReady>} />
+        {/* 추천 링크 — 코드를 브라우저에 들고 가입/시작하기로(2026-12-08 리퍼럴) */}
+        <Route path="/r/:code" element={<ReferralLanding />} />
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
         <Route path="/reset-password/:token" element={<ResetPasswordPage />} />
         <Route path="/verify-email/:token" element={<VerifyEmailPage />} />
@@ -774,6 +778,11 @@ function ShellApp() {
         <Route path="/admin/payments" element={
           <ProtectedRoute requiredRole={['platform_admin']}>
             <MainLayout><AdminPaymentsPage /></MainLayout>
+          </ProtectedRoute>
+        } />
+        <Route path="/admin/referrals" element={
+          <ProtectedRoute requiredRole={['platform_admin']}>
+            <MainLayout><AdminReferralsPage /></MainLayout>
           </ProtectedRoute>
         } />
         <Route path="/admin/billing-settings" element={

@@ -21,7 +21,8 @@
       "qnote_10h": "Q Note 시간 추가(10시간)",
       "cue_1000": "Cue AI 액션 추가(1,000회)",
       "storage_5gb": "스토리지 추가(5GB)"
-    }
+    },
+    "lineReferral": "추천 할인 {{pct}}%"
   },
   "current": {
     "title": "현재 플랜",
@@ -240,7 +241,8 @@
       "requiredFields": "사업자번호·상호·대표자·이메일은 필수입니다.",
       "toggle": "사업자 — 세금계산서 발행 받기"
     },
-    "noticeAddon": "PlanQ 계좌로 입금하신 뒤 \"입금했어요\" 를 눌러 통보해 주세요. PlanQ 운영팀이 입금을 확인하면 이 청구가 결제 완료로 바뀝니다."
+    "noticeAddon": "PlanQ 계좌로 입금하신 뒤 \"입금했어요\" 를 눌러 통보해 주세요. PlanQ 운영팀이 입금을 확인하면 이 청구가 결제 완료로 바뀝니다.",
+    "bonusPeriodYearly": "{{total}}개월 (12개월 요금 + {{bonus}}개월 추가)"
   },
   "billing": {
     "history": {
@@ -248,7 +250,9 @@
       "empty": "결제 내역이 없습니다",
       "receipt": "영수증",
       "lines": "플랜 {{plan}} + 애드온 {{count}}건",
-      "receiptFailed": "영수증을 받지 못했습니다. 다시 시도해 주세요."
+      "receiptFailed": "영수증을 받지 못했습니다. 다시 시도해 주세요.",
+      "linesPlanOnly": "플랜 {{plan}}",
+      "referral": " · 추천 할인 −{{amount}}"
     },
     "cycle": {
       "monthly": "월간",
@@ -404,5 +408,18 @@
     "period": "{{from}} ~ {{to}} 기간분",
     "hint": "한도는 이미 적용돼 있습니다. 계좌이체로 입금하신 뒤 \"입금했어요\" 를 눌러주세요.",
     "waitingHint": "입금 통보가 접수되었습니다. 관리자가 확인하면 결제 완료로 바뀝니다."
+  },
+  "referral": {
+    "title": "추천하고 할인 받기",
+    "desc": "아는 업체에 PlanQ 를 소개해 주세요. 소개받은 곳은 첫 결제 때 {{bonus}}개월을 무료로 더 받고, 그곳이 {{n}}번째 결제를 하면 우리 요금이 {{months}}개월 동안 {{pct}}% 할인됩니다.",
+    "copy": "링크 복사",
+    "copied": "복사됨",
+    "codeHint": "추천 코드 {{code}} — 시작하기 화면의 «추천 코드» 칸에 넣어도 됩니다.",
+    "statSignedUp": "가입",
+    "statQualifying": "확인 중",
+    "statRewarded": "할인 받음",
+    "active": "추천 할인 적용 중 — {{date}} 까지 요금 {{pct}}% 할인",
+    "inviteeOffer": "추천으로 오셨어요 — 첫 결제 때 {{months}}개월을 무료로 더 드려요.",
+    "loadFailed": "추천 정보를 불러오지 못했습니다."
   }
 }

@@ -1,5 +1,5 @@
 {
-  "_generated": "2026-12-07",
+  "_generated": "2026-12-08",
   "_db": "planq_dev_db",
   "_note": "스키마 변경 후 `node scripts/dump-schema.js` 로 갱신할 것. guard-invariants schemacol 이 읽는다.",
   "tables": {
@@ -452,7 +452,8 @@
       "public_region",
       "public_published_at",
       "public_block_reason",
-      "attendance_fix_approval"
+      "attendance_fix_approval",
+      "referral_discount_until"
     ],
     "calendar_categories": [
       "id",
@@ -681,7 +682,8 @@
       "member_converted_at",
       "job_title",
       "department",
-      "invoice_cc_emails"
+      "invoice_cc_emails",
+      "tax_invoice_before_payment"
     ],
     "contact_inquiries": [
       "id",
@@ -2814,6 +2816,30 @@
       "created_at",
       "updated_at"
     ],
+    "referral_codes": [
+      "id",
+      "business_id",
+      "code",
+      "created_by",
+      "created_at",
+      "updated_at"
+    ],
+    "referrals": [
+      "id",
+      "referrer_business_id",
+      "invitee_business_id",
+      "invitee_user_id",
+      "source",
+      "status",
+      "qualify_at",
+      "rewarded_at",
+      "reward_until",
+      "hold_reason",
+      "void_reason",
+      "decided_by",
+      "created_at",
+      "updated_at"
+    ],
     "refresh_tokens": [
       "id",
       "user_id",
@@ -3166,7 +3192,9 @@
       "qnote_session_id",
       "business_id",
       "bundle_key",
-      "bundle_title"
+      "bundle_title",
+      "reject_reason",
+      "edited_fields"
     ],
     "task_comments": [
       "id",

@@ -43,7 +43,11 @@
     "taxIdPlaceholder": "e.g. 123-45-67890 — you can add it later in Settings",
     "taxIdInvalid": "Use 4–50 characters: digits, letters or hyphens.",
     "required": "Required",
-    "nativeNone": "You're not in any workspace yet. When your organization invites you, it will appear here."
+    "nativeNone": "You're not in any workspace yet. When your organization invites you, it will appear here.",
+    "referralLabel": "Referral code (optional)",
+    "referralPlaceholder": "8-character code from your referral link",
+    "referralHint": "Once your referral code is confirmed, you get 1 extra month free with your first payment.",
+    "referralNotFound": "This referral code does not exist. Check it or leave the field empty."
   },
   "join": {
     "title": "Join your company's workspace",

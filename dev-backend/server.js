@@ -678,6 +678,7 @@ app.use('/api/folders', require('./routes/file_folders'));
 app.use('/api/cloud', require('./routes/cloud'));
 app.use('/api/plan', require('./routes/plan'));
 app.use('/api/plan', require('./routes/plan_refund'));   // 체험 중 결제 환불 요청 — 꼬리 경로가 plan.js 와 겹치지 않는다
+app.use('/api/plan', require('./routes/plan_referral'));   // 리퍼럴 — 내 추천 링크·현황(꼬리 경로 /referral)
 app.use('/api/admin', require('./routes/admin'));
 // 외부 API 선불 크레딧 — 같은 /api/admin 아래. admin.js god-file 분리본.
 app.use('/api/admin', require('./routes/admin_credits'));
@@ -802,6 +803,9 @@ function scheduleNextMidnight() {
     // Cue 질문 보존 — 질문 로그 90일(소급) · 가명 원문 30일 · 주제 통계 400일. 멱등(날짜 기준 삭제).
     try { console.log('[cue-question prune]', JSON.stringify(await require('./services/cueQuestionAnalysis').pruneCueQuestionData())); }
     catch (e) { console.warn('[cue-question prune] failed', e.message); }
+    // 리퍼럴 — 조건 채운 추천은 추천한 곳에 20% 를 연다(갱신 청구 만들기 전에 — 그 청구에 할인이 실리게) · 오래된 신규 혜택 무효
+    try { const r = await require('./services/referral').processDue(); if (r.rewarded || r.held || r.reverted || r.voided || r.errors) console.log('[referral-cron]', r); }
+    catch (e) { console.warn('[referral-cron] failed', e.message); }
     try {
       const r = await billing.runDailyBillingCron();
       console.log('[billing-cron]', r);
