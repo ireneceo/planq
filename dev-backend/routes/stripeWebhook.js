@@ -35,15 +35,29 @@ router.post('/', async (req, res) => {
       // metadata 는 session·payment_intent 양쪽에 심어둠(startPlatformSubscriptionCheckout)
       const paymentId = Number(obj.metadata?.payment_id || 0);
       const kind = obj.metadata?.kind;
-      if (paymentId && kind === 'saas_subscription') {
+      if (paymentId && (kind === 'saas_subscription' || kind === 'saas_addon')) {
         const pay = await Payment.findByPk(paymentId);
         if (pay && pay.status === 'pending') {
+          // ★ 금액·통화 대조 — Stripe 가 받은 값이 결제 건과 다르면 확정하지 않는다(설계 docs/OVERSEAS_USD_BILLING_DESIGN.md «불일치 → 확정 안 됨»).
+          //   session 은 amount_total, payment_intent 는 amount. 값이 없는 이벤트는 대조 없이(옛 동작).
+          const paidMinor = obj.amount_total != null ? Number(obj.amount_total) : (obj.amount != null ? Number(obj.amount) : null);
+          const paidCur = obj.currency ? String(obj.currency).toUpperCase() : null;
+          const { toMinorUnits } = require('../services/money');
+          const wantMinor = toMinorUnits(pay.amount, pay.currency);
+          if ((paidMinor != null && paidMinor !== wantMinor) || (paidCur && paidCur !== String(pay.currency || 'KRW').toUpperCase())) {
+            console.error(`[stripe-webhook] 금액·통화 불일치 — 결제 #${pay.id} 확정 안 함 (받음 ${paidMinor} ${paidCur} / 결제 건 ${wantMinor} ${pay.currency})`);
+            return res.json({ received: true, mismatch: true });
+          }
           await pay.update({
             stripe_payment_intent: typeof obj.payment_intent === 'string' ? obj.payment_intent : (obj.id || pay.stripe_payment_intent),
             stripe_customer_id: obj.customer || pay.stripe_customer_id,
           });
           // 멱등 단일 착지점 — 이미 paid 면 내부에서 alreadyPaid 반환(webhook 재전송 안전). system 호출(marked_by=null).
-          await billing.markPaymentPaid({ paymentId: pay.id, markedByUserId: null, payerName: 'Stripe', source: 'stripe_webhook' });
+          if (pay.kind === 'addon') {
+            await require('../services/addonBilling').markAddonPaid({ paymentId: pay.id, markedByUserId: null, payerName: 'Stripe' });
+          } else {
+            await billing.markPaymentPaid({ paymentId: pay.id, markedByUserId: null, payerName: 'Stripe', source: 'stripe_webhook' });
+          }
         }
       }
     }

@@ -72,7 +72,7 @@ async function run() {
       if (!segOk) continue;
       // ① 영어 + 해외 → $
       const usd = await page.evaluate(comparisonText);
-      const bad = (usd.match(/₩|원|계좌|사업자|Bank account|bank transfer/gi) || []);
+      const bad = (usd.match(/₩|원|계좌|사업자|Bank account|bank transfer|VAT included/gi) || []);  // 달러는 VAT 별도 없음(설계 §3)
       add(`billingcountry:${vp.name} 해외 = $ · 원화 흔적 0`, !(/\$\s?\d/.test(usd) && bad.length === 0), bad.length ? `🔴 ${bad.join(',')}` : usd.slice(0, 120));
       // ② 결제창 — 선불 카드 단추가 있으면 연다(체험 중 첫 결제)
       if (vp.name === 'desktop') {

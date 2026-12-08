@@ -58,10 +58,11 @@ export default function CheckoutModal({
   const bankName = (isEn && bankInfo?.name_en) ? bankInfo.name_en : bankInfo?.name;
   const bankHolder = (isEn && bankInfo?.holder_en) ? bankInfo.holder_en : bankInfo?.holder;
   const ref = useRef<HTMLDivElement>(null);
-  const stripeEnabled = !!stripeEnabledProp && !itemLabel;
   // 서버가 돌려준 실제 통화가 정본 — 열 때는 prop, 체크아웃 응답이 오면 그 값.
   const [currency, setCurrency] = useState<Currency>(currencyProp);
   const cardOnly = currency !== 'KRW';
+  // 카드: 플랜 결제 · 달러 애드온 청구(달러는 카드가 유일한 길). 원화 애드온은 종전대로 계좌이체만.
+  const stripeEnabled = !!stripeEnabledProp && (!itemLabel || cardOnly);
   useBodyScrollLock(open);
   useEscapeStack(open, onClose);
   useFocusTrap(ref, open);

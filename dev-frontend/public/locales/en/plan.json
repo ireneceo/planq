@@ -114,7 +114,8 @@
     "countryKr": "Korea · ₩",
     "countryIntl": "Outside Korea · $",
     "countrySelect": "Country",
-    "usdCardSoon": "International card payments are coming soon. To subscribe now, please contact support@planq.kr."
+    "usdCardSoon": "International card payments are coming soon. To subscribe now, please contact support@planq.kr.",
+    "vatUsd": "USD · no VAT added"
   },
   "features": {
     "members": "Members",

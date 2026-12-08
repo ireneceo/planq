@@ -341,7 +341,7 @@ const PlanSettings: React.FC<Props> = ({ businessId }) => {
 
       {/* 따로 발행된 추가 구매 청구(일할·별도) — 카드 + 입금 창(2026-11-29 Fable 설계 5) */}
       {canPurchaseInApp() && (
-        <PendingAddonInvoices businessId={businessId} items={status.pending_addon_payments || []} plan={currentPlan} bankInfo={bankInfo} onPaid={load} />
+        <PendingAddonInvoices businessId={businessId} items={status.pending_addon_payments || []} plan={currentPlan} bankInfo={bankInfo} stripeEnabled={stripeEnabled} onPaid={load} />
       )}
 
       {/* 현재 플랜 카드 */}
@@ -576,7 +576,7 @@ const PlanSettings: React.FC<Props> = ({ businessId }) => {
                       </>
                     )}
                   </ColPriceRow>
-                  {price !== 0 && p.code !== 'enterprise' && <VatText>{t('comparison.vat')}</VatText>}
+                  {price !== 0 && p.code !== 'enterprise' && <VatText>{currency === 'KRW' ? t('comparison.vat') : t('comparison.vatUsd', 'USD · VAT 별도 없음')}</VatText>}
                   <PlanTarget>{(i18n.language || '').startsWith('en') ? (p.target || p.target_ko) : p.target_ko}</PlanTarget>
                 </PlanColHead>
 
@@ -717,6 +717,8 @@ const PlanSettings: React.FC<Props> = ({ businessId }) => {
       {canPurchaseInApp() && paymentOpen && actionPlan && actionPlan !== 'free' && actionPlan !== 'enterprise' && (() => {
         const targetPlan = catalog.find(p => p.code === actionPlan);
         if (!targetPlan) return null;
+        // 미결제 건은 같은 통화일 때만 다시 연다 — 나라를 바꿨으면 새 체크아웃(서버가 옛 미결제를 닫는다). 표는 $ 인데 결제창이 원화 계좌면 다른 값을 산 것처럼 보인다.
+        const reusePending = !!status.pending_payment && (status.pending_payment.currency || 'KRW') === currency;
         return (
           <CheckoutModal
             open={paymentOpen}
@@ -725,12 +727,12 @@ const PlanSettings: React.FC<Props> = ({ businessId }) => {
             cycle={cycle}
             bankInfo={bankInfo}
             stripeEnabled={stripeEnabled}
-            currency={(status.pending_payment?.currency as Currency) || currency}
-            billingCountry={status.pending_payment ? null : billingCountry}
-            existingPaymentId={status.pending_payment?.id || null}
-            existingAmount={status.pending_payment ? Number(status.pending_payment.amount) : null}
-            existingPeriodEnd={status.pending_payment?.period_end_preview || null}
-            existingTrialDaysCarried={status.pending_payment?.trial_days_carried ?? null}
+            currency={currency}
+            billingCountry={reusePending ? null : billingCountry}
+            existingPaymentId={reusePending ? status.pending_payment!.id : null}
+            existingAmount={reusePending ? Number(status.pending_payment!.amount) : null}
+            existingPeriodEnd={reusePending ? status.pending_payment!.period_end_preview || null : null}
+            existingTrialDaysCarried={reusePending ? status.pending_payment!.trial_days_carried ?? null : null}
             trialOption={prepayOption}
             onClose={() => { setPaymentOpen(false); setActionPlan(null); setPrepayOption(null); }}
             onPaid={handleCheckoutPaid}

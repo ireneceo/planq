@@ -114,7 +114,8 @@
     "countryKr": "한국 · ₩",
     "countryIntl": "해외 · $",
     "countrySelect": "나라",
-    "usdCardSoon": "해외 카드 결제를 준비하고 있습니다. 지금 결제하시려면 support@planq.kr 로 문의해 주세요."
+    "usdCardSoon": "해외 카드 결제를 준비하고 있습니다. 지금 결제하시려면 support@planq.kr 로 문의해 주세요.",
+    "vatUsd": "USD · VAT 별도 없음"
   },
   "features": {
     "members": "멤버",

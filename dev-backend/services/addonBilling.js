@@ -265,7 +265,8 @@ async function markAddonPaid({ paymentId, markedByUserId, payerName, payerMemo, 
       new_value: {
         addon_code: pay.addon_code,
         addon_quantity: pay.addon_quantity,
-        amount_krw: Number(pay.amount),
+        amount_krw: Number(pay.amount),   // 옛 칸 이름 — 통화는 아래 currency(달러 애드온이 생겼다)
+        currency: pay.currency,
       },
     }, { transaction: t });
 
@@ -278,7 +279,7 @@ async function markAddonPaid({ paymentId, markedByUserId, payerName, payerMemo, 
       const addonName = addon?.name_ko || pay.addon_code;
       notifyPlatformAdmins({
         eventKind: 'payment',
-        title: `Add-on 결제 입금 확인 — ${addonName}${pay.addon_quantity > 1 ? ` × ${pay.addon_quantity}` : ''} (${Number(pay.amount).toLocaleString()}원)`,
+        title: `Add-on 결제 입금 확인 — ${addonName}${pay.addon_quantity > 1 ? ` × ${pay.addon_quantity}` : ''} (${require('./money').formatMoney(pay.amount, pay.currency, 'ko')})`,
         body: `결제 #${pay.id} (Add-on) mark-paid. 워크스페이스 ID ${pay.business_id}.`,
         link: `${APP_URL}/admin/payments?id=${pay.id}`,
         ctaLabel: '결제 보기',

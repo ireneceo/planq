@@ -14,10 +14,12 @@ interface Props {
   items: PendingAddonPayment[];
   plan: PlanDef;
   bankInfo: BankInfo;
+  // 카드 결제 켜짐(플랫폼) — 달러 애드온 청구만 카드로 받는다
+  stripeEnabled?: boolean;
   onPaid: () => void;
 }
 
-const PendingAddonInvoices: React.FC<Props> = ({ businessId, items, plan, bankInfo, onPaid }) => {
+const PendingAddonInvoices: React.FC<Props> = ({ businessId, items, plan, bankInfo, stripeEnabled, onPaid }) => {
   const { t } = useTranslation('plan');
   const { t: tSet } = useTranslation('settings');
   const { formatDate } = useTimeFormat();
@@ -63,7 +65,8 @@ const PendingAddonInvoices: React.FC<Props> = ({ businessId, items, plan, bankIn
           plan={plan}
           cycle="monthly"
           bankInfo={bankInfo}
-          stripeEnabled={false}
+          // 원화 애드온은 계좌이체(종전) · 달러 애드온은 카드만(계좌 길이 없다 — Fable 완료 검증 차단 1)
+          stripeEnabled={(open.currency || 'KRW') !== 'KRW' && !!stripeEnabled}
           currency={((open.currency as Currency) || 'KRW')}
           existingPaymentId={open.id}
           existingAmount={Number(open.amount)}

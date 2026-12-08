@@ -31,12 +31,15 @@ async function startPlatformSubscriptionCheckout({ paymentId, successUrl, cancel
   const amount = toStripeAmount(pay.amount, pay.currency);
   if (amount <= 0) { const e = new Error('amount_must_be_positive'); e.code = 'INVALID_AMOUNT'; throw e; }
 
+  // 애드온 청구(kind addon)는 웹훅이 markAddonPaid 로 착지한다 — 구독 착지(markPaymentPaid)는 애드온 건에서 subscription_not_found 로 던진다
+  //   (2026-12-08 Fable 완료 검증 차단 1: 달러 애드온은 카드가 유일한 길).
+  const kind = pay.kind === 'addon' ? 'saas_addon' : 'saas_subscription';
   const session = await stripe.checkout.sessions.create({
     mode: 'payment',
     line_items: [{
       price_data: {
         currency,
-        product_data: { name: `PlanQ 구독 결제 #${pay.id}` },
+        product_data: { name: pay.kind === 'addon' ? `PlanQ add-on payment #${pay.id}` : `PlanQ subscription payment #${pay.id}` },
         unit_amount: amount,
       },
       quantity: 1,
@@ -44,8 +47,8 @@ async function startPlatformSubscriptionCheckout({ paymentId, successUrl, cancel
     success_url: successUrl,
     cancel_url: cancelUrl,
     // metadata 는 webhook 에서 Payment 매칭 키. payment_intent 에도 심어 payment_intent.succeeded 대비.
-    payment_intent_data: { metadata: { payment_id: String(pay.id), kind: 'saas_subscription', business_id: String(pay.business_id) } },
-    metadata: { payment_id: String(pay.id), kind: 'saas_subscription', business_id: String(pay.business_id) },
+    payment_intent_data: { metadata: { payment_id: String(pay.id), kind, business_id: String(pay.business_id) } },
+    metadata: { payment_id: String(pay.id), kind, business_id: String(pay.business_id) },
   });
 
   await pay.update({ method: 'stripe', stripe_session_id: session.id });

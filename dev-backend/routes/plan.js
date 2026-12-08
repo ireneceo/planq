@@ -404,17 +404,23 @@ router.post('/:businessId/checkout', authenticateToken, checkBusinessAccess, asy
     //   본문에서 받는 것은 청구 국가(billing_country)뿐이고, 살아 있는 구독·통보된 결제로 통화가 잠긴 뒤에는
     //   다른 통화가 되는 나라로 못 바꾼다(409 currency_locked — 갱신·애드온·환불 금액이 엇갈린다).
     const bc = require('../services/billingCurrency');
+    let prevCountry; // 바꿨다가 409 로 끝나면 되돌린다 — 카드가 꺼진 동안 «해외» 를 한 번 눌러 본 곳이 달러로 남아 체험 사전 청구가 조용히 빠졌다(Fable 비차단 2)
     if (req.body && req.body.billing_country !== undefined) {
       const want = bc.normalizeCountry(req.body.billing_country);
       if (!want) return errorResponse(res, 'invalid_billing_country', 400);
       const cur = await bc.resolveBilling(businessId);
       if (cur.locked && bc.currencyOfCountry(want) !== cur.currency) return errorResponse(res, 'currency_locked', 409);
-      await Business.update({ billing_country: want }, { where: { id: businessId } });
+      prevCountry = cur.country;
+      if (want !== cur.country) await Business.update({ billing_country: want }, { where: { id: businessId } });
+      else prevCountry = undefined;
     }
     const bill = await bc.resolveBilling(businessId);
     const currency = bill.currency;
     // 달러는 카드만 — 카드가 꺼져 있으면 낼 길이 없는 청구서·메일을 만들지 않는다.
-    if (bill.methods.length === 0) return errorResponse(res, 'usd_card_unavailable', 409);
+    if (bill.methods.length === 0) {
+      if (prevCountry !== undefined) await Business.update({ billing_country: prevCountry }, { where: { id: businessId } });
+      return errorResponse(res, 'usd_card_unavailable', 409);
+    }
     // 세금계산서는 한국 증빙 — 원화 결제에서만 받는다.
     const taxInvoiceIn = currency === 'KRW' && tax_invoice && tax_invoice.biz_no ? tax_invoice : null;
 
@@ -581,9 +587,7 @@ router.post('/:businessId/payments/:paymentId/notify-paid', authenticateToken, c
     if (isFresh) {
       setImmediate(() => {
         const { notifyPlatformAdmins, APP_URL } = require('../services/platformNotify');
-        const amountStr = pay.currency === 'KRW'
-          ? `${Number(pay.amount).toLocaleString()}원`
-          : `${pay.currency} ${Number(pay.amount).toLocaleString()}`;
+        const amountStr = require('../services/money').formatMoney(pay.amount, pay.currency, 'ko');
         // 링크는 그 건을 가리킨다 — 목록만 열면 체험 체크아웃(통보 없는 대기)들 사이에서 찾아야 한다.
         //   플랜 결제 → 구독 관리의 그 구독 행([입금 확인]) · 추가 구매 → 결제 이력의 그 결제 행. adminTodo 링크와 같은 규칙.
         const link = pay.kind === 'addon'

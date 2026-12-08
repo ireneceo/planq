@@ -682,7 +682,7 @@ async function markPaymentPaid({ paymentId, markedByUserId, payerName, payerMemo
       const { notifyPlatformAdmins, APP_URL } = require('./platformNotify');
       const planLabel = PLANS.PLANS?.[sub.plan_code]?.name_ko || sub.plan_code;
       const cycleLabel = sub.cycle === 'monthly' ? '월간' : sub.cycle === 'yearly' ? '연간' : sub.cycle;
-      const amountStr = pay.currency === 'KRW' ? `${Number(pay.amount).toLocaleString()}원` : `${pay.currency} ${Number(pay.amount).toLocaleString()}`;
+      const amountStr = require('./money').formatMoney(pay.amount, pay.currency, 'ko');
       notifyPlatformAdmins({
         eventKind: 'payment',
         // 비매출(내부·테스터)이면 제목에 표기 — admin 이 입금 확인 시점에 바로 인지하게.
