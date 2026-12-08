@@ -246,7 +246,8 @@
 - ✅ 개발 서버 nginx 유튜브 재생 허용(Irene 12-06 적용) — frame-src youtube-nocookie 4화면 · 3폭 누르면 재생 창(가로 358×201·712×401 / 쇼츠 200×356) · 보안 설정 오류 0. 운영은 배포 때 `sudo …/apply-nginx-security-headers.sh prod`.
 - ### Irene 할 일(따로 카드): Meta 앱·권한 심사(todomxbjch73) · LinkedIn 앱·Community Management API(todomxbjchdi).
 - 12-06 Irene «영상 공방 어디냐 · 메뉴에서 못 찾음» → 원인: 운영(planq.kr) 번들에 admin/videos 0건(미배포) · dev 는 플랫폼 관리자 > 콘텐츠 > «영상 공방»(SNS 발송 아래) 보임. 설명 영상 14 + 쇼츠 1 = 15편 완료(링크 대기) → zip 2개 + upload-list.md 상황판 내려받기 · 유튜브 올리기 카드 todomxc13whk. 남은 쇼츠 14편 렌더 중.
-- **답 기다림 (12-08): 운영이 dev 영상 30편을 받게 열기** · 왜: Irene «다운로드는 dev, 링크는 운영?» 혼란 → 한 곳(운영 영상 공방)으로 모음. 운영 배포됨(번들 admin/videos 있음 · marketing-videos 표 있음) · 운영 작업자 문 404(토큰 해시 없음). 토큰 `video-engine/.env.prod`(git 제외 600), 해시는 Irene 이 운영 .env 에 넣는 명령(상황판 askmxe1k5ka). · 답이 오면: ① `curl -X POST https://planq.kr/api/video-worker/claim` 401 확인 ② Irene 이 planq.kr/admin/videos [전 기능 영상 계획 넣기] ③ `pm2 start worker.js --name planq-video-worker-prod --cwd /opt/planq/video-engine --no-autorestart -- --remote` 에 .env.prod 값을 env 로(replay — 렌더 없이 30편 → 운영 링크 대기) ④ 운영 링크 대기 30 확인 → Irene: 거기서 mp4 받기·유튜브 올리기·[링크 여러 개 붙여 넣기]. dev zip·upload-list 상황판 파일과 카드 todomxc13whk 는 내림(혼란).
+- ✅ (12-08) 운영 작업자 문 열림(Irene 명령 · worker door 401 · 토큰 인증 통과) · 운영 작업자 PM2 `planq-video-worker-prod`(VIDEO_API_BASE=planq.kr · VIDEO_REPLAY_ONLY=1 · .env.prod) 대기 중 · dev replay 실측 #55 성공.
+- **답 기다림 (12-08): Irene 이 planq.kr/admin/videos [전 기능 영상 계획 넣기]** · 답이 오면: 운영 작업자 로그로 30편 replay 확인(qmail 2편은 no_dev_copy 로 3번 뒤 실패 — 운영 catalog 없어 장면 없음 판정이 안 됨) → Irene: 운영 링크 대기에서 mp4·유튜브 글 → 유튜브 → [링크 여러 개 붙여 넣기].
 - 다음 할 일: ① 렌더 끝나면(«링크 대기» 30) 영상 공방에서 mp4·유튜브 글 확인 ② 운영 배포 뒤 운영 [전 기능 영상 계획 넣기] → 작업자 VIDEO_API_BASE 를 운영으로(운영 작업자 토큰) → replay 로 운영 «링크 대기» ③ Irene 유튜브 업로드 → 운영 [링크 여러 개 붙여 넣기] = 발행 ④ SNS 앱 심사 끝나면 연결 → 시험 1건 → 준비됨.
 
 ### ✅ 정기 점검 12/06 00:15 — 개발완료 건너뜀 + 개발시작 (방 9fc373e9 · 2026-12-05 UTC · [Opus] · Fable 안 씀 — 검사기만, 제품 코드 0줄)
