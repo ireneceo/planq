@@ -20,7 +20,7 @@ DEVICE_KINDS = {'phone', 'tablet', 'desktop_app', 'browser'}
 PLATFORMS = {'ios', 'android', 'windows', 'mac', 'web'}
 
 # 보는 기기에 넘기는 사건 — 이것 말고는 녹음하는 기기에만 간다(질문 답·오류·경고·과금 신호 등)
-WATCH_EVENTS = {'transcript', 'finalized', 'enrichment', 'speaker_named', 'utterance_end', 'recorder_state'}
+WATCH_EVENTS = {'transcript', 'interim_translation', 'finalized', 'enrichment', 'speaker_named', 'utterance_end', 'recorder_state'}
 MAX_WATCH_PER_USER = 3
 WATCH_QUEUE_MAX = 500
 

@@ -17,8 +17,9 @@ from services.database import DB_PATH, connect as db_connect
 from services import live_registry as reg
 from services.llm_service import (
   translate_and_detect_question, detect_question_fast, guard_core_question, is_incomplete_question,
-  _DEMONSTRATIVE_RE,
+  _DEMONSTRATIVE_RE, translate_interim,
 )
+from services.ai_usage import AIBudgetBlocked
 from services.answer_service import find_answer as _find_answer, translate_answer_text
 from services.audio_buffer import RollingAudioBuffer, SpeakerAudioCollector
 from services.voice_fingerprint import (
@@ -222,6 +223,16 @@ async def _load_recent_utterances(session_id: int, before_id: int, limit: int = 
     return []
 
 
+def _want_translate(translate_enabled, translation_language, session_language) -> bool:
+  """#241 번역 술어 — 단일 원천. 목적지가 없거나 회의 언어와 같으면 번역하지 않는다.
+  확정 번역(_enrich_and_persist)과 말하는 중 임시 번역이 같이 부른다 — 갈라지면 안 된다."""
+  return bool(
+    translate_enabled
+    and translation_language
+    and translation_language != (session_language or '')
+  )
+
+
 async def _enrich_and_persist(
   session_id: int,
   websocket: WebSocket,
@@ -246,11 +257,7 @@ async def _enrich_and_persist(
     #   여태 이 경로는 프롬프트에 "영어 번역" 이 박혀 있어 **무슨 설정을 해도 영어**가 나왔다.
     #   ★ 번역을 안 해도 이 호출 자체는 반드시 한다 — 같은 호출이 formatted_original(STT 교정)과
     #     is_question(질문 카드)도 만든다. 호출을 건너뛰면 그 둘이 같이 죽는다.
-    want_translate = bool(
-      translate_enabled
-      and translation_language
-      and translation_language != (session_language or '')
-    )
+    want_translate = _want_translate(translate_enabled, translation_language, session_language)
     enriched = await translate_and_detect_question(
       text,
       meeting_context=meeting_context,
@@ -585,9 +592,27 @@ async def websocket_live(websocket: WebSocket, session_id: int = Query(...), loc
   # channel_index → pending buffer (is_multichannel 은 세션 로드 후 설정)
   pending_buffers: dict[int, dict] = {0: _make_pending()}
 
+  # 말하는 중 임시 번역 상태 (2026-12-08 Irene · Fable DESIGN-READY) — 채널별.
+  #   gen = 그 채널 버퍼 세대. 버퍼를 비울 때(commit) 첫 await 전에 올린다 → 응답이 늦게 와도
+  #   gen 이 다르면 보내지 않으므로 같은 채널에서 finalized 뒤에 임시 번역이 나갈 수 없다.
+  interim_state: dict[int, dict] = {}
+  interim_conn = {'calls': 0, 'off': False, 'tasks': set()}
+
+  def _interim_st(ch: int) -> dict:
+    st = interim_state.get(ch)
+    if st is None:
+      st = {'gen': 0, 'running': False, 'dirty': False, 'count': 0, 'last_len': 0, 'last_at': 0.0}
+      interim_state[ch] = st
+    return st
+
   def _reset_pending(ch: int = 0):
     pending_buffers[ch] = _make_pending()
     pending_buffers[ch]['channel_index'] = ch
+    st = _interim_st(ch)
+    st['gen'] += 1
+    st['count'] = 0
+    st['last_len'] = 0
+    st['dirty'] = False
 
   # Verify session ownership + load meeting_languages and context for Deepgram/LLM
   meeting_context: dict | None = None
@@ -1009,6 +1034,116 @@ async def websocket_live(websocket: WebSocket, session_id: int = Query(...), loc
         pass
     return False
 
+  # ── 말하는 중 임시 번역 (2026-12-08 · Irene «번역도 바로 바로 … 최종본은 마지막에서 수정» · Fable DESIGN-READY) ──
+  #   2026-08-29 Fable «부분 번역 안 쏨» 을 **부분만** 뒤집는다: 강제 commit 은 그대로, 최종 번역은 여전히
+  #   commit → enrichment 한 벌. 그 위에 **버리는 임시 번역**(화면 전용 · DB 저장·질문 판정 없음)을 얹는다.
+  #   상한(전부 AND): 공백 뺀 8자 이상 · 직전 임시 번역 뒤 새 글자 8자 이상 · 발화당 4회 · 연결당 600회 ·
+  #   채널당 동시 1건 · 간격 1초 · 타임아웃 3초 · 한도(AIBudgetBlocked)면 그 연결은 조용히 끔.
+  _INTERIM_MIN_CHARS = 8
+  _INTERIM_MIN_NEW_CHARS = 8
+  _INTERIM_MAX_PER_UTTERANCE = 4
+  _INTERIM_MAX_PER_CONN = 600
+  _INTERIM_MIN_GAP_SEC = 1.0
+  _INTERIM_TIMEOUT_SEC = 3.0
+
+  def _buffer_text(buf) -> str:
+    # commit 과 같은 중복 제거(Deepgram 재전송 조각)
+    seen = set()
+    out = []
+    for p in (buf.get('text_parts') or []):
+      key = ''.join((p or '').split())
+      if key and key not in seen:
+        seen.add(key)
+        out.append(p)
+    return ' '.join(out).strip()
+
+  def _interim_target_ok(buf) -> bool:
+    if interim_conn['off']:
+      return False
+    if not _want_translate(translate_enabled, translation_language, dg_language):
+      return False
+    lang = (buf.get('language') or dg_language or '').split('-')[0]
+    if not lang or lang == 'multi':
+      return False   # multi 세션에서 언어 모름 → 쏘지 않는다(다국어 회의 설계 진행 중 · 보수적으로)
+    if translation_language and lang == translation_language.split('-')[0]:
+      return False
+    if allowed_languages and lang not in allowed_languages:
+      return False
+    return True
+
+  def _maybe_interim_translate(ch: int):
+    buf = pending_buffers.get(ch)
+    if not buf or not _interim_target_ok(buf):
+      return
+    st = _interim_st(ch)
+    if st['running']:
+      st['dirty'] = True
+      return
+    if st['count'] >= _INTERIM_MAX_PER_UTTERANCE:
+      return
+    n = len(''.join(_buffer_text(buf).split()))
+    if n < _INTERIM_MIN_CHARS or n - st['last_len'] < _INTERIM_MIN_NEW_CHARS:
+      return
+    if interim_conn['calls'] >= _INTERIM_MAX_PER_CONN:
+      interim_conn['off'] = True
+      logger.info(f'session={session_id} interim translation off: per-connection cap')
+      return
+    st['running'] = True
+    task = asyncio.create_task(_run_interim_translate(ch, st['gen']))
+    interim_conn['tasks'].add(task)
+    task.add_done_callback(interim_conn['tasks'].discard)
+
+  async def _run_interim_translate(ch: int, gen: int):
+    st = _interim_st(ch)
+    try:
+      wait = _INTERIM_MIN_GAP_SEC - (time.monotonic() - st['last_at'])
+      if wait > 0:
+        await asyncio.sleep(wait)
+      if st['gen'] != gen:
+        return
+      buf = pending_buffers.get(ch)
+      if not buf or not _interim_target_ok(buf) or st['count'] >= _INTERIM_MAX_PER_UTTERANCE:
+        return
+      text = _buffer_text(buf)[:200]
+      n = len(''.join(text.split()))
+      if n < _INTERIM_MIN_CHARS or n - st['last_len'] < _INTERIM_MIN_NEW_CHARS:
+        return
+      st['count'] += 1
+      st['last_len'] = n
+      st['last_at'] = time.monotonic()
+      st['dirty'] = False
+      interim_conn['calls'] += 1
+      try:
+        translation = await asyncio.wait_for(
+          translate_interim(text, translation_language), timeout=_INTERIM_TIMEOUT_SEC)
+      except AIBudgetBlocked:
+        interim_conn['off'] = True
+        logger.info(f'session={session_id} interim translation off: AI daily limit')
+        return
+      except asyncio.TimeoutError:
+        return
+      # 낡은 결과는 버린다 — 그 사이 commit(finalized)됐으면 gen 이 바뀌어 있다.
+      if st['gen'] != gen or not translation:
+        return
+      if ''.join(translation.split()) == ''.join(text.split()):
+        return
+      try:
+        await websocket.send_json({
+          'type': 'interim_translation', 'channel_index': ch, 'gen': gen, 'translation': translation,
+        })
+      except Exception:
+        return
+      logger.info(f'[QNOTE-INTERIM] session={session_id} ch={ch} gen={gen} n={st["count"]} chars={n}')
+    except asyncio.CancelledError:
+      raise
+    except Exception as e:
+      logger.warning(f'interim translate error: {e}')
+    finally:
+      st['running'] = False
+      if st['dirty']:
+        st['dirty'] = False
+        _maybe_interim_translate(ch)
+
   # Forward transcripts back to client and accumulate/commit utterances
   async def on_transcript(result: dict):
     try:
@@ -1059,12 +1194,16 @@ async def websocket_live(websocket: WebSocket, session_id: int = Query(...), loc
       #   상대는 아무것도 못 본다("긴 말 다 할때까지 계속 번역 안나와서 대화가 안돼").
       #   Deepgram 은 500ms 만 쉬어도 speech_final 을 주므로, 문제는 **쉼 없는 장문**이다.
       #
-      #   Fable 결정 — 부분 번역을 따로 쏘지 않는다(같은 텍스트를 두 번 번역하게 되고
-      #   화면 글자가 튄다). 대신 **commit 자체를 앞당긴다**. 그러면 기존 파이프라인
+      #   Fable 결정(08-29) — 최종 번역은 commit 을 앞당겨 기존 파이프라인
       #   (insert → finalized → 질문판정 → enrich)이 **한 벌 그대로** 돈다.
+      #   ★ 2026-12-08 부분 변경(Irene «번역도 바로 바로 … 조금의 미스는 열어두는 걸로» · Fable DESIGN-READY):
+      #     commit 안 한 조각에는 화면 전용 **버리는 임시 번역**을 얹는다(_maybe_interim_translate · 저장 안 함).
       #   ★ 커트는 반드시 is_final 조각 경계에서만 — 조각 중간을 자르면 번역이 망가진다.
       if _should_force_commit(pending_buffers.get(ch)):
         await _commit_pending_utterance(ch)
+        return
+      # 말하는 중 임시 번역 — commit 하지 않은 is_final 조각에서만(비확정 partial 은 쓰지 않는다).
+      _maybe_interim_translate(ch)
       return
 
     # 그 외 이벤트 (interim transcript, metadata 등) 는 위에서 프론트로 전달만 하고 종료.
@@ -1373,6 +1512,9 @@ async def websocket_live(websocket: WebSocket, session_id: int = Query(...), loc
             logger.error(f'[billing] FINAL flush failed session={session_id} seq={segment_seq} bytes={_remaining}')
       except Exception as _e:
         logger.error(f'[billing] final flush error: {_e}')
+    # 말하는 중 임시 번역 태스크 정리(연결이 닫혔으니 보낼 곳이 없다)
+    for _t in list(interim_conn['tasks']):
+      _t.cancel()
     # WS 종료 시 모든 채널 버퍼 강제 flush — 사용자가 문장 중간에 일시중지/종료한 경우 drop 방지
     for ch_key in list(pending_buffers.keys()):
       try:

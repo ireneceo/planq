@@ -57,3 +57,9 @@ q-note `POST /api/llm/custom`·`/custom/clear` 는 **생성자만**(LLM 실행 �
 - 실측: Deepgram nova-3 `multi` 는 한·영 섞인 회의에서 **영어 문장을 대부분 버린다**(실시간·업로드·hint 모두). 단일 언어 스트림은 남의 언어를 버린다. → **새 세션에서 `multi` 를 쓰지 않는다** — 2개 이상은 «언어별 단일 스트림 N개 + 서버 병합»(1b, 아직 미구현). 회의 언어 다중 선택 화면만 먼저 내지 않는다(`multi` 로 떨어져 더 나빠짐).
 - 요약 출력 언어(1a, 구현됨) — `llm_service.resolve_summary_language` 한 곳: ① 번역 켜짐 → 번역 언어 ② 회의 언어 1개 → 그 언어 ③ 2개 이상 → 화면 언어(`ui_language`) · 회의 언어 없음 = 녹취 언어. 재료는 원문(번역문 아님).
 - 과금(1b 때): 언어 스트림 수만큼 곱한다(권고 · Irene 결정 대기) — `qnote_usage_events.stream_count`.
+
+**말하는 중 번역 — 임시 번역은 버리는 것, 최종본은 enrichment (2026-12-08 · Irene «번역도 바로 바로 인지되게 나오다가 최종본은 마지막에서 수정 … 조금의 미스는 열어두는 걸로» · Fable DESIGN-READY):**
+- 08-29 «부분 번역 안 쏨» 을 **부분만** 뒤집었다 — 강제 commit 은 그대로, 최종 번역·DB 저장은 여전히 commit → `_enrich_and_persist` 한 벌. 그 위에 화면 전용 `interim_translation {channel_index, gen, translation}`(저장·질문 판정·감사 없음).
+- 서버 `live._maybe_interim_translate` — **commit 안 한 is_final 조각에서만**(비확정 partial X) · 채널당 동시 1건(도는 중 새 조각 = dirty 1회 더) · 간격 1초 · 타임아웃 3초 · 공백 뺀 8자↑ · 새 글자 8자↑ · 발화당 4회 · 연결당 600회 · 한도(`AIBudgetBlocked`)면 그 연결 끔. 낡은 결과는 `gen`(버퍼 비울 때 첫 await 전에 올림)이 다르면 안 보낸다.
+- 번역 술어는 `live._want_translate` 한 곳(확정·임시 공용) + 임시만: Deepgram 언어가 목적 언어와 같음·허용 언어 밖·**언어 모름(multi)** 이면 안 쏜다. 호출은 `llm_service.translate_interim`(차단을 삼키지 않는다 — `translate_text` 재사용 금지) · 장부 용도 `qn_translate_interim`. 보는 기기(`WATCH_EVENTS`)에도 보낸다.
+- 화면: `liveInterim` 저장소 `setTranslation(ch)`(확정 글자 없으면 버림) → 말하는 중 줄 아래 확정 블록과 같은 `SpeechTranslation`. finalized 때 같은 채널 임시 번역을 블록에 `translationProvisional` 로 옮겨 enrichment 까지 번역 줄이 비지 않게 한다 · enrichment 가 덮는다. 화상회의 «내 발화 처리 안 함» 이면 채널 0 것은 무시.

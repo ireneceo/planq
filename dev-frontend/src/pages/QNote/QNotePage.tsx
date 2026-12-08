@@ -154,6 +154,8 @@ interface BlockSegment {
   outOfScope?: boolean;
   /** 번역·정제가 실패했다. 조용히 비어 있는 것과 구별해 사용자에게 표시한다. */
   translationFailed?: boolean;
+  /** 말하는 중 임시 번역을 이어 보여 주는 중 — enrichment 번역이 오면 덮인다(저장 안 됨) */
+  translationProvisional?: boolean;
 }
 
 interface TranscriptBlock {
@@ -1109,11 +1111,23 @@ const QNotePage = ({ scope, onRecordingChange }: QNotePageProps = {}) => {
       return;
     }
 
+    if (ev.type === 'interim_translation') {
+      // 말하는 중 임시 번역(2026-12-08 Irene «번역도 바로 바로 … 최종본은 마지막에서 수정» · Fable DESIGN-READY).
+      //   화상회의 «내 발화 처리 안 함» 이면 채널 0(나)의 것은 무시한다.
+      if (selfModeRef.current === 'skip' && ev.channel_index === 0
+        && activeSessionRef.current?.capture_mode === 'web_conference') return;
+      interimStore.setTranslation(ev.channel_index ?? 0, (ev.translation || '').trim());
+      return;
+    }
+
     if (ev.type === 'finalized') {
       // 말이 실제로 인식됐으면 «소리가 안 들어온다» 안내는 사실이 아니다 — 지운다(다른 오류는 그대로 둔다)
       const noAudioMsg = t('page.errors.noAudio', { defaultValue: '마이크에서 소리가 들어오지 않습니다. 다른 앱이 마이크를 쓰고 있는지, 입력 장치가 맞는지 확인해 주세요.' }) as string;
       setLiveError((prev) => (prev === noAudioMsg ? null : prev));
       // speech_final 기반 — 한 utterance = 한 문장. 즉시 블록으로 승격.
+      //   지우기 전에 같은 채널의 임시 번역을 꺼내 둔다 — enrichment 가 올 때까지 블록 번역 줄을 비우지 않는다(깜빡임 방지).
+      const carriedTr = interimStore.getTranslation();
+      const provisionalTr = carriedTr && carriedTr.ch === (ev.channel_index ?? 0) ? carriedTr.text : null;
       clearInterim();
       pendingRef.current = null;
       setPending(null);
@@ -1152,7 +1166,8 @@ const QNotePage = ({ scope, onRecordingChange }: QNotePageProps = {}) => {
       const newSegment: BlockSegment = {
         utteranceId: ev.utterance_id,
         original: text,
-        translation: null,
+        translation: provisionalTr,
+        translationProvisional: provisionalTr ? true : undefined,
         start: segStart,
         end: segEnd,
       };
@@ -1190,6 +1205,7 @@ const QNotePage = ({ scope, onRecordingChange }: QNotePageProps = {}) => {
         // GPT 가 정제한 원문(한국어 띄어쓰기 등)이 있으면 교체
         original: ev.formatted_original || seg.original,
         translation: ev.translation,
+        translationProvisional: undefined,
         detectedLanguage: ev.detected_language ?? seg.detectedLanguage ?? null,
         outOfScope: ev.out_of_scope ?? seg.outOfScope ?? false,
       });
@@ -3213,13 +3229,17 @@ const QNotePage = ({ scope, onRecordingChange }: QNotePageProps = {}) => {
                       {t('page.interim.listening')}
                     </InterimLine>
                   )}
-                  renderLive={(liveText) => (
+                  renderLive={(liveText, liveTr) => (
                     <SpeechBlockWrap data-testid="qnote-live-typing">
                       <SpeechTextCol>
                         <SpeechOriginal>
                           {liveText}
                           <LiveCaret aria-hidden="true" />
                         </SpeechOriginal>
+                        {liveTr && (
+                          // 말하는 중 임시 번역 — 확정 블록 번역 줄과 같은 모양. 문장이 끝나면 최종 번역이 덮는다.
+                          <SpeechTranslation data-testid="qnote-live-translation">{liveTr}</SpeechTranslation>
+                        )}
                       </SpeechTextCol>
                     </SpeechBlockWrap>
                   )}

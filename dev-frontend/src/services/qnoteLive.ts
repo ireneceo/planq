@@ -15,6 +15,14 @@ export interface LiveTranscriptEvent {
   deepgram_speaker_id?: number | null;
 }
 
+// 말하는 중 임시 번역(2026-12-08 · Fable DESIGN-READY) — 화면 전용, 저장 안 됨. 문장이 끝나면 enrichment 번역이 덮는다.
+export interface LiveInterimTranslationEvent {
+  type: 'interim_translation';
+  channel_index: number;
+  gen: number;
+  translation: string;
+}
+
 export interface LiveEnrichmentEvent {
   type: 'enrichment';
   /** 번역·정제가 실패했다. 이 값이 true 면 나머지 필드는 비어 있다 — 덮어쓰지 말 것. */
@@ -73,6 +81,7 @@ export interface LiveQuestionInterpretedEvent {
 
 export type LiveEvent =
   | LiveTranscriptEvent
+  | LiveInterimTranslationEvent
   | LiveFinalizedEvent
   | LiveEnrichmentEvent
   | LiveQuickQuestionEvent

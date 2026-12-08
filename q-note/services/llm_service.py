@@ -1568,6 +1568,39 @@ async def translate_text(text: str, target_language: str) -> str:
     return ''
 
 
+async def translate_interim(text: str, target_language: str) -> str:
+  """
+  말하는 중 임시 번역 (2026-12-08 Irene «번역도 바로 바로 … 최종본은 마지막에서 수정» · Fable DESIGN-READY).
+  화면 표시 전용 — DB 에 저장하지 않고, 문장이 끝나면 enrichment 번역이 덮는다.
+  ★ translate_text 를 재사용하지 않는다 — 그쪽은 except Exception 이 AIBudgetBlocked 를 삼켜 '' 를 돌려주므로
+    한도에 걸려도 매번 다시 시도한다. 여기서는 한도 차단을 다시 던져 호출부가 그 연결의 임시 번역을 끈다.
+  장부 용도는 함수 이름에서 저절로 qn_translate_interim (ai_usage._caller_purpose).
+  """
+  if not text or not text.strip():
+    return ''
+  from services.ai_usage import AIBudgetBlocked
+  target_name = _lang_name(target_language)
+  client = get_client()
+  try:
+    response = await client.chat.completions.create(
+      model=LLM_MODEL,  # gpt-4.1-nano
+      messages=[
+        {'role': 'system', 'content': (
+          f'Translate the text to {target_name}. The text may be an unfinished sentence that is still being spoken. '
+          'Translate only what is there — do not complete, extend or add anything. Output ONLY the translation.'
+        )},
+        {'role': 'user', 'content': text},
+      ],
+      max_completion_tokens=200,
+    )
+    return (response.choices[0].message.content or '').strip()
+  except AIBudgetBlocked:
+    raise
+  except Exception as e:
+    logger.warning(f'translate_interim failed: {e}')
+    return ''
+
+
 # ─────────────────────────────────────────────────────────
 # Q&A Generation from documents
 # ─────────────────────────────────────────────────────────
