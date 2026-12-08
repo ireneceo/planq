@@ -9,6 +9,7 @@ import aiosqlite
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect, Query
 from middleware.auth import ws_authenticate
 from services.deepgram_service import DeepgramSession
+from services.deepgram_link import DgLink
 from services.billing_client import (
     check_membership, check_quota, record_usage, alert_flush_failure, billed_seconds,
 )
@@ -1068,35 +1069,64 @@ async def websocket_live(websocket: WebSocket, session_id: int = Query(...)):
     _active_live_streams[_uid_for_stream] = _active_live_streams.get(_uid_for_stream, 0) + 1
     stream_reserved = True
 
-    # Connect to Deepgram with keyword boosting → 실패 시 키워드 없이 재시도
-    dg = DeepgramSession(
-      language=dg_language, on_transcript=on_transcript,
-      keywords=dg_keywords, multichannel=is_multichannel,
-    )
+    # Connect to Deepgram with keyword boosting → 실패 시 키워드 없이 재시도.
+    #   2026-12-08 — 연결은 DgLink 가 쥔다: Deepgram 쪽이 끊기면(2중언어 회의에서 «다 멈춰버려») 다시 잇는다.
+    #   처음 연결과 재연결이 같은 _dg_factory 를 쓴다. 새 연결은 시간을 0 부터 세므로 offset 을 더해 넘긴다.
+    _dg_kw = [dg_keywords]
+
+    async def _dg_factory(time_offset: float, on_closed):
+      async def _ot(result: dict):
+        if time_offset and result.get('type') == 'transcript':
+          if result.get('start') is not None:
+            result['start'] = float(result['start']) + time_offset
+          if result.get('end') is not None:
+            result['end'] = float(result['end']) + time_offset
+        await on_transcript(result)
+      s1 = DeepgramSession(language=dg_language, on_transcript=_ot, keywords=_dg_kw[0],
+                           multichannel=is_multichannel, on_closed=on_closed)
+      try:
+        await s1.connect()
+        return s1
+      except Exception as e:
+        if not _dg_kw[0]:
+          raise
+        logger.warning(f'Deepgram connect failed with keywords ({len(_dg_kw[0])}), retrying without: {e}')
+        _dg_kw[0] = []
+        s2 = DeepgramSession(language=dg_language, on_transcript=_ot, keywords=[],
+                             multichannel=is_multichannel, on_closed=on_closed)
+        await s2.connect()
+        return s2
+
+    async def _dg_notify(code: str):
+      try:
+        if code == 'stt_disconnected':
+          await websocket.send_json({'type': 'error', 'message': 'stt_disconnected'})
+        else:
+          await websocket.send_json({'type': 'warning', 'code': code})
+      except Exception:
+        pass
+
+    async def _dg_before_reconnect():
+      # 끊기기 전까지 쌓인 조각은 먼저 저장(새 연결의 조각과 섞이지 않게)
+      for _ch in list(pending_buffers.keys()):
+        await _commit_pending_utterance(_ch)
+
+    dg = DgLink(_dg_factory, 32000 * (2 if is_multichannel else 1), _dg_notify, _dg_before_reconnect)
     logger.info(f'WS live: connecting Deepgram lang={dg_language} multichannel={is_multichannel} keywords={len(dg_keywords)}')
     try:
-      await dg.connect()
+      await dg.start()
       logger.info(f'WS live: Deepgram connected OK session={session_id}')
-    except Exception as e:
-      logger.warning(f'Deepgram connect failed with keywords ({len(dg_keywords)}), retrying without: {e}')
-      dg = DeepgramSession(
-        language=dg_language, on_transcript=on_transcript,
-        keywords=[], multichannel=is_multichannel,
-      )
+    except Exception as e2:
+      logger.error(f'Failed to connect to Deepgram (retry without keywords): {e2}')
       try:
-        await dg.connect()
-        logger.info(f'WS live: Deepgram connected OK session={session_id} (retry without keywords)')
-      except Exception as e2:
-        logger.error(f'Failed to connect to Deepgram (retry without keywords): {e2}')
-        try:
-          await websocket.send_json({'type': 'error', 'message': f'STT connection failed: {str(e2)}'})
-        except Exception:
-          pass
-        try:
-          await websocket.close(code=1011)
-        except Exception:
-          pass
-        return  # finally 가 예약분 해제 + dg.close 가드 수행 (별도 인라인 해제 불필요)
+        await websocket.send_json({'type': 'error', 'message': f'STT connection failed: {str(e2)}'})
+      except Exception:
+        pass
+      try:
+        await websocket.close(code=1011)
+      except Exception:
+        pass
+      return  # finally 가 예약분 해제 + dg.close 가드 수행 (별도 인라인 해제 불필요)
 
     # 'ready' 는 예약·연결 확정 후 최초 신호 — 이 try 안이라 전송 중 클라이언트 이탈도 finally 가 커버.
     await websocket.send_json({'type': 'ready', 'language': dg_language})
@@ -1107,6 +1137,9 @@ async def websocket_live(websocket: WebSocket, session_id: int = Query(...)):
           await websocket.send_json({'type': 'error', 'message': 'qnote_quota_exceeded'})
         except Exception:
           pass
+        break
+      # Deepgram 재연결을 끝내 못 했다 — 화면엔 이미 stt_disconnected 를 보냈다. 닫으면 화면이 paused 로 간다.
+      if dg.failed:
         break
 
       message = await websocket.receive()
@@ -1170,7 +1203,7 @@ async def websocket_live(websocket: WebSocket, session_id: int = Query(...)):
           remote_buf.append(_st[1::2].tobytes())
         else:
           audio_buf.append(chunk)
-        await dg.send_audio(chunk)
+        await dg.send(chunk)
       elif 'text' in message and message['text'] is not None:
         try:
           control = json.loads(message['text'])

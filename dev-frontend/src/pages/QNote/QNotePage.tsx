@@ -1182,6 +1182,8 @@ const QNotePage = ({ scope, onRecordingChange }: QNotePageProps = {}) => {
       not_workspace_member: 'page.errors.notMember',
       too_many_active_recordings: 'page.errors.tooManyRecordings',
       session_time_limit: 'page.errors.sessionTimeLimit',
+      // 받아쓰기(Deepgram) 연결이 끊겨 서버가 3번 다시 잇다 실패 — 녹음은 멈춤(paused)으로 간다.
+      stt_disconnected: 'page.errors.sttDisconnected',
     };
     // 한도 소진 안내는 네이티브에서 업그레이드를 권하면 안 된다 (App Store 3.1.1) — _native 변형 우선.
     return map[msg] ? (t(purchaseCopyKeys(map[msg])) as string) : msg;
@@ -1383,6 +1385,16 @@ const QNotePage = ({ scope, onRecordingChange }: QNotePageProps = {}) => {
     if (ev.type === 'warning' && ev.code === 'silent_input') {
       // 소리 조각은 오는데 계속 무음 — 마이크 음소거·다른 입력 장치·앱 마이크 권한. 같은 안내를 쓴다(원인이 같은 쪽이다).
       setLiveError(t('page.errors.noAudio', { defaultValue: '마이크에서 소리가 들어오지 않습니다. 다른 앱이 마이크를 쓰고 있는지, 입력 장치가 맞는지 확인해 주세요.' }) as string);
+      return;
+    }
+    // 2026-12-08 «2중언어 … 다 멈춰버려» — 받아쓰기 연결이 끊기면 서버가 다시 잇는다. 그동안 안내를 띄우고, 이어지면 그 안내만 지운다.
+    if (ev.type === 'warning' && ev.code === 'stt_reconnecting') {
+      setLiveError(t('page.errors.sttReconnecting', '받아쓰기 연결이 끊겨 다시 잇는 중입니다…') as string);
+      return;
+    }
+    if (ev.type === 'warning' && ev.code === 'stt_resumed') {
+      const reconnectingMsg = t('page.errors.sttReconnecting', '받아쓰기 연결이 끊겨 다시 잇는 중입니다…') as string;
+      setLiveError((prev) => (prev === reconnectingMsg ? null : prev));
       return;
     }
     if (ev.type === 'settings_reloaded') {

@@ -50,9 +50,14 @@ def _resolve_model_for_language(language: str) -> str:
 class DeepgramSession:
   """Manages a single Deepgram WebSocket connection for real-time STT."""
 
-  def __init__(self, language='multi', on_transcript=None, keywords=None, multichannel=False):
+  def __init__(self, language='multi', on_transcript=None, keywords=None, multichannel=False, on_closed=None):
     self.language = language
     self.on_transcript = on_transcript
+    # Deepgram 쪽이 먼저 닫았을 때(우리가 close() 한 게 아닐 때) 한 번 부른다 — async (code, reason).
+    #   2026-12-08 «2중언어 노트 … 다 멈춰버려»: 옛 코드는 로그 한 줄만 남기고 끝나서, 화면은 «듣는 중» 인데
+    #   받아쓰기가 영영 멈춰 있었다. 부르는 쪽(services/deepgram_link.DgLink)이 다시 잇는다.
+    self.on_closed = on_closed
+    self._closed_notified = False
     self.keywords = keywords or []
     self.multichannel = multichannel  # True → 2ch stereo (web_conference)
     self._ws = None
@@ -122,13 +127,32 @@ class DeepgramSession:
     except asyncio.CancelledError:
       pass
 
-  async def send_audio(self, audio_data: bytes):
+  async def send_audio(self, audio_data: bytes) -> bool:
+    """보냈으면 True. 닫혀 있으면 False(부르는 쪽이 모아 뒀다가 새 연결에 보낸다)."""
     if self._ws and not self._closed:
       try:
         await self._ws.send(audio_data)
         self._bytes_sent += len(audio_data)
-      except ConnectionClosed:
+        return True
+      except ConnectionClosed as e:
         logger.warning('Deepgram connection closed while sending audio')
+        await self._notify_closed(getattr(e, 'code', None), getattr(e, 'reason', ''))
+        return False
+      except Exception as e:
+        logger.warning(f'Deepgram send failed: {e}')
+        await self._notify_closed(None, str(e))
+        return False
+    return False
+
+  async def _notify_closed(self, code, reason):
+    if self._closed or self._closed_notified:
+      return
+    self._closed_notified = True
+    if self.on_closed:
+      try:
+        await self.on_closed(code, reason)
+      except Exception as e:
+        logger.error(f'Deepgram on_closed handler error: {e}')
 
   async def close(self):
     self._closed = True
@@ -165,12 +189,20 @@ class DeepgramSession:
           logger.warning('Non-JSON message from Deepgram')
         except Exception as e:
           logger.error(f'Deepgram handle_message error: {e}', exc_info=True)
+      # 정상 닫힘(1000)은 예외 없이 여기로 온다 — 우리가 닫은 게 아니면 그것도 끊김이다.
+      if not self._closed:
+        code = getattr(self._ws, 'close_code', None)
+        reason = getattr(self._ws, 'close_reason', '')
+        logger.warning(f'Deepgram WebSocket closed by server: code={code} reason={reason} lang={self.language}')
+        await self._notify_closed(code, reason)
     except ConnectionClosed as e:
-      logger.warning(f'Deepgram WebSocket disconnected: code={e.code} reason={e.reason}')
+      logger.warning(f'Deepgram WebSocket disconnected: code={e.code} reason={e.reason} lang={self.language}')
+      await self._notify_closed(e.code, e.reason)
     except asyncio.CancelledError:
       pass
     except Exception as e:
       logger.error(f'Deepgram receive loop error: {e}')
+      await self._notify_closed(None, str(e))
 
   async def _handle_message(self, data: dict):
     msg_type = data.get('type', '')
@@ -245,4 +277,4 @@ class DeepgramSession:
       logger.info(f'Deepgram metadata: {data.get("request_id", "")}')
 
     elif msg_type == 'Error':
-      logger.error(f'Deepgram error: {data}')
+      logger.error(f'Deepgram error (lang={self.language}): {data}')
