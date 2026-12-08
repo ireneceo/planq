@@ -64,6 +64,7 @@ const PendingAddonInvoices: React.FC<Props> = ({ businessId, items, plan, bankIn
           cycle="monthly"
           bankInfo={bankInfo}
           stripeEnabled={false}
+          currency={((open.currency as Currency) || 'KRW')}
           existingPaymentId={open.id}
           existingAmount={Number(open.amount)}
           itemLabel={labelOf(open)}

@@ -11,6 +11,8 @@ const cases = [
   ['invite-member', (l) => T.inviteEmailHtml({ workspaceName: 'Acme', inviterName: 'Bob', targetName: 'Ann', kind: 'workspace_member', inviteUrl: 'https://x/i', message: 'hi', lang: l })],
   ['invite-client', (l) => T.inviteEmailHtml({ workspaceName: 'Acme', inviterName: 'Bob', kind: 'workspace_client', inviteUrl: 'https://x/i', lang: l })],
   ['invite-project', (l) => T.inviteEmailHtml({ workspaceName: 'Acme', inviterName: 'Bob', kind: 'project', contextName: 'Site', inviteUrl: 'https://x/i', lang: l })],
+  ['billing-usd-card', (l) => T.billingInstructionEmailHtml({ kind: 'plan', workspaceName: 'Acme', itemName: 'Basic', cycle: 'monthly', amount: 39, currency: 'USD', paymentId: 9, configured: false, lang: l })],
+  ['billing-krw-addon', (l) => T.billingInstructionEmailHtml({ kind: 'addon', workspaceName: 'Acme', itemName: 'Extra member', quantity: 2, daysRemain: 15, amount: 4900, currency: 'KRW', paymentId: 9, configured: true, accountInfo: 'KB 123', lang: l })],
   ['unread', (l) => T.unreadNotificationEmailHtml({ name: 'Ann', items: [{ title: 'Task done' }, { title: 'New message' }], count: 3, workspaceName: 'Acme', lang: l })],
   ['notify', (l) => T.notificationEmailHtml({ title: 'Task done', body: 'x', link: 'https://x/t', workspaceName: 'Acme', lang: l })],
 ];

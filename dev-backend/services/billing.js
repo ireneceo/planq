@@ -1057,7 +1057,21 @@ async function runDailyBillingCron() {
 }
 
 // ─── 5. 영수증 PDF (Puppeteer 재사용) ───
-async function buildReceiptPdf(paymentId) {
+// 영수증 문구 ko/en — 언어 = 내려받는 사람(users.language). 2026-12-08 해외 USD 결제(§3).
+const RECEIPT_TEXT = {
+  ko: { title: '영수증 / Receipt', no: '영수번호', paidAt: '결제일', plan: '플랜', addon: '애드온', discount: '할인', other: '기타',
+    referral: '추천 할인', period: '이용 기간', amount: '결제 금액', method: '결제 방식', payer: '입금자명', months: (m) => ` × ${m}개월`,
+    cycle: { monthly: '월간', yearly: '연간' }, methods: { bank_transfer: '계좌이체', stripe: '카드', card: '카드' },
+    issuer: '발행자 정보', legal: '상호', taxId: '사업자등록번호', rep: '대표자', addr: '주소' },
+  en: { title: 'Receipt', no: 'Receipt no.', paidAt: 'Paid on', plan: 'Plan', addon: 'Add-on', discount: 'Discount', other: 'Other',
+    referral: 'Referral discount', period: 'Service period', amount: 'Amount paid', method: 'Payment method', payer: 'Payer', months: (m) => ` × ${m} months`,
+    cycle: { monthly: 'monthly', yearly: 'yearly' }, methods: { bank_transfer: 'Bank transfer', stripe: 'Card', card: 'Card' },
+    issuer: 'Issuer', legal: 'Company', taxId: 'Business registration no.', rep: 'Representative', addr: 'Address' },
+};
+
+async function buildReceiptPdf(paymentId, { lang } = {}) {
+  const L = /^en\b/i.test(String(lang || '')) ? 'en' : 'ko'; const T = RECEIPT_TEXT[L];
+  const { formatMoney } = require('./money');
   const pay = await Payment.findByPk(paymentId, {
     include: [{ model: Subscription }],
   });
@@ -1066,25 +1080,33 @@ async function buildReceiptPdf(paymentId) {
     attributes: ['name', 'brand_name', 'legal_name', 'tax_id', 'representative', 'address', 'bank_name'],
   });
   const plan = PLANS.PLANS?.[pay.Subscription?.plan_code] || {};
-  const planLabel = plan.name_ko || plan.name || pay.Subscription?.plan_code || '';
-  const cycleLabel = pay.cycle === 'monthly' ? '월간' : '연간';
-  const amount = pay.currency === 'KRW' ? `${Number(pay.amount).toLocaleString()}원` : `${pay.currency} ${Number(pay.amount).toLocaleString()}`;
+  const planLabel = planNameFor(plan, L) || pay.Subscription?.plan_code || '';
+  const cycleLabel = T.cycle[pay.cycle] || T.cycle.yearly;
+  const amount = formatMoney(pay.amount, pay.currency, L);
   const periodStart = pay.period_start ? new Date(pay.period_start).toISOString().slice(0, 10) : '—';
   const periodEnd = pay.period_end ? new Date(pay.period_end).toISOString().slice(0, 10) : '—';
   const paidAt = pay.paid_at ? new Date(pay.paid_at).toISOString().slice(0, 10) : '—';
   // 금액 내역(A-④) — line_items 가 있으면 줄마다 한 행(플랜 / 애드온 라벨 × 수량), 없으면 종전 한 줄
   const esc = (v) => String(v == null ? '' : v).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  const money = (n) => (pay.currency === 'KRW' ? `${Number(n || 0).toLocaleString()}원` : `${pay.currency} ${Number(n || 0).toLocaleString()}`);
+  const money = (n) => formatMoney(n || 0, pay.currency, L);
+  // 줄 라벨은 결제 때 한국어로 박제된다 — 영어 영수증은 코드로 이름을 다시 찾는다(없으면 박제값).
+  const lineLabel = (l) => {
+    if (L !== 'en') return l.label;
+    if (l.kind === 'plan') return planNameFor(PLANS.PLANS?.[l.code] || PLANS[l.code], 'en') || l.label;
+    if (l.kind === 'addon') { const a = Object.values(PLANS.ADDONS || {}).find((x) => x.code === l.code); return (a && a.name_en) || l.label; }
+    if (l.kind === 'referral_discount') return `${T.referral}${l.pct ? ` ${l.pct}%` : ''}`;
+    return l.label;
+  };
   const lineItems = Array.isArray(pay.line_items) ? pay.line_items : null;
   // 줄 종류마다 칸 이름 — 모르는 kind 를 «플랜» 으로 떨어뜨리지 않는다(추천 할인 줄이 «플랜» 으로 찍혔다 · Fable 완료 검증 B2)
   const lineRows = lineItems && lineItems.length ? lineItems.map((l) => {
-    if (l.kind === 'addon') return `<tr><th>애드온</th><td>${esc(l.label)} × ${Number(l.quantity || 1)}${Number(l.months) > 1 ? ` × ${Number(l.months)}개월` : ''} — ${money(l.amount)}</td></tr>`;
-    if (l.kind === 'referral_discount') return `<tr><th>할인</th><td>${esc(l.label || '추천 할인')} — ${money(l.amount)}</td></tr>`;
-    if (l.kind === 'plan') return `<tr><th>플랜</th><td>${esc(l.label || planLabel)} (${cycleLabel}) — ${money(l.amount)}</td></tr>`;
-    return `<tr><th>기타</th><td>${esc(l.label || l.kind)} — ${money(l.amount)}</td></tr>`;
+    if (l.kind === 'addon') return `<tr><th>${T.addon}</th><td>${esc(lineLabel(l))} × ${Number(l.quantity || 1)}${Number(l.months) > 1 ? T.months(Number(l.months)) : ''} — ${money(l.amount)}</td></tr>`;
+    if (l.kind === 'referral_discount') return `<tr><th>${T.discount}</th><td>${esc(lineLabel(l) || T.referral)} — ${money(l.amount)}</td></tr>`;
+    if (l.kind === 'plan') return `<tr><th>${T.plan}</th><td>${esc(lineLabel(l) || planLabel)} (${cycleLabel}) — ${money(l.amount)}</td></tr>`;
+    return `<tr><th>${T.other}</th><td>${esc(lineLabel(l) || l.kind)} — ${money(l.amount)}</td></tr>`;
   }).join('') : '';
 
-  const html = `<!doctype html><html><head><meta charset="utf-8"><style>
+  const html = `<!doctype html><html lang="${L}"><head><meta charset="utf-8"><style>
     /* ★ 2026-08-27 글꼴 통일(고딕) — 옛 값은 'Malgun Gothic' 단독이었다. 그것은 윈도우 전용이라
        이 PDF 를 렌더하는 리눅스 서버에 없고, 우연한 sans-serif 폴백으로만 고딕이 나오고 있었다.
        청구서 PDF(pdfTemplates.js)와 같은 스택 + 실제 설치명('Noto Sans CJK KR')을 명시한다. */
@@ -1096,24 +1118,24 @@ async function buildReceiptPdf(paymentId) {
     th { background: #F8FAFC; font-weight: 700; width: 30%; }
     .amount { font-size: 20px; font-weight: 700; color: #0D9488; }
   </style></head><body>
-    <h1>영수증 / Receipt</h1>
-    <div class="sub">PlanQ — ${biz?.brand_name || biz?.name || ''}</div>
+    <h1>${T.title}</h1>
+    <div class="sub">PlanQ — ${esc(biz?.brand_name || biz?.name || '')}</div>
     <table>
-      <tr><th>영수번호</th><td>R-${pay.id}-${new Date(pay.paid_at || pay.created_at).getFullYear()}</td></tr>
-      <tr><th>결제일</th><td>${paidAt}</td></tr>
-      ${lineRows || `<tr><th>플랜</th><td>${planLabel} (${cycleLabel})</td></tr>`}
-      <tr><th>이용 기간</th><td>${periodStart} ~ ${periodEnd}</td></tr>
-      <tr><th>결제 금액</th><td class="amount">${amount}</td></tr>
-      <tr><th>결제 방식</th><td>${pay.method === 'bank_transfer' ? '계좌이체' : pay.method}</td></tr>
-      ${pay.payer_name ? `<tr><th>입금자명</th><td>${pay.payer_name}</td></tr>` : ''}
+      <tr><th>${T.no}</th><td>R-${pay.id}-${new Date(pay.paid_at || pay.created_at).getFullYear()}</td></tr>
+      <tr><th>${T.paidAt}</th><td>${paidAt}</td></tr>
+      ${lineRows || `<tr><th>${T.plan}</th><td>${esc(planLabel)} (${cycleLabel})</td></tr>`}
+      <tr><th>${T.period}</th><td>${periodStart} ~ ${periodEnd}</td></tr>
+      <tr><th>${T.amount}</th><td class="amount">${amount}</td></tr>
+      <tr><th>${T.method}</th><td>${esc(T.methods[pay.method] || pay.method)}</td></tr>
+      ${pay.payer_name ? `<tr><th>${T.payer}</th><td>${esc(pay.payer_name)}</td></tr>` : ''}
     </table>
     ${biz?.legal_name || biz?.tax_id ? `
-    <h2 style="margin-top:32px;font-size:14px;">발행자 정보</h2>
+    <h2 style="margin-top:32px;font-size:14px;">${T.issuer}</h2>
     <table>
-      ${biz.legal_name ? `<tr><th>상호</th><td>${biz.legal_name}</td></tr>` : ''}
-      ${biz.tax_id ? `<tr><th>사업자등록번호</th><td>${biz.tax_id}</td></tr>` : ''}
-      ${biz.representative ? `<tr><th>대표자</th><td>${biz.representative}</td></tr>` : ''}
-      ${biz.address ? `<tr><th>주소</th><td>${biz.address}</td></tr>` : ''}
+      ${biz.legal_name ? `<tr><th>${T.legal}</th><td>${esc(biz.legal_name)}</td></tr>` : ''}
+      ${biz.tax_id ? `<tr><th>${T.taxId}</th><td>${esc(biz.tax_id)}</td></tr>` : ''}
+      ${biz.representative ? `<tr><th>${T.rep}</th><td>${esc(biz.representative)}</td></tr>` : ''}
+      ${biz.address ? `<tr><th>${T.addr}</th><td>${esc(biz.address)}</td></tr>` : ''}
     </table>` : ''}
   </body></html>`;
 

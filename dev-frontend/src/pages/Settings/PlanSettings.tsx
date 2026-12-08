@@ -8,7 +8,7 @@ import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router-dom';
 import {
   fetchCatalog, fetchStatus, changePlan, cancelScheduledChange, startTrial, switchTrialPlan,
-  formatPrice, formatLimit, formatBytes, formatMinutes, usageColor,
+  formatPrice, formatLimit, formatBytes, formatMinutes, usageColor, planDisplayName,
   type PlanDef, type PlanStatus, type PlanCode, type BillingCycle, type Currency, type PaymentLineItem,
 } from '../../services/plan';
 import { submitInquiry } from '../../services/inquiries';
@@ -18,13 +18,16 @@ import CheckoutModal from './CheckoutModal';
 import PendingAddonInvoices from './PendingAddonInvoices';
 import { PayDueCard, PayDueHead, PayDueLabel, PayDueRow, PayDueInfo, PayDuePlan, PayDueAmount, PayDueLines, PayDueHint, PayDueBtn, StateBadge } from './payDueStyles';
 import AddonSection from './AddonSection';
+import { browserRegion } from '../../utils/countries';
+import BillingCountryPicker from './BillingCountryPicker';
+import { Seg, SegBtn } from './planSegStyles';
 import { CheckIcon } from '../../components/Common/Icons';
 import { canPurchaseInApp } from '../../utils/purchase';
 
 interface Props { businessId: number; }
 
 const PlanSettings: React.FC<Props> = ({ businessId }) => {
-  const { t } = useTranslation('plan');
+  const { t, i18n } = useTranslation('plan');
   const { formatDate } = useTimeFormat();
   const { user } = useAuth();
   const isOwnerRole = user?.business_role === 'owner' || user?.platform_role === 'platform_admin';
@@ -32,7 +35,9 @@ const PlanSettings: React.FC<Props> = ({ businessId }) => {
   const [catalog, setCatalog] = useState<PlanDef[]>([]);
   const [status, setStatus] = useState<PlanStatus | null>(null);
   const [loading, setLoading] = useState(true);
-  const [currency, setCurrency] = useState<Currency>('KRW');
+  // 결제 국가 — 통화는 서버 판정(status.billing)이 정한다. 잠기지 않았을 때만 사람이 나라를 고른다
+  //   (KR = 원화 · 그 밖 = 달러 카드). 2026-12-08 해외 USD 결제(docs/OVERSEAS_USD_BILLING_DESIGN.md) — 옛 KRW/USD «참고 가격» 토글을 바꿈.
+  const [countryPick, setCountryPick] = useState<string | null>(null);
   const [cycle, setCycle] = useState<BillingCycle>('monthly');
   const [actionPlan, setActionPlan] = useState<PlanCode | null>(null);  // 업그레이드/다운그레이드 모달 대상
   const [paymentOpen, setPaymentOpen] = useState(false);
@@ -127,6 +132,10 @@ const PlanSettings: React.FC<Props> = ({ businessId }) => {
   const currentPlan = status?.plan;
   const usage = status?.usage;
   // 사용량 막대의 한도 = 실제로 적용되는 한도(체험 중 Cue·녹음 캡, add-on 합산). 없으면 플랜 정가 한도.
+  const billing = status?.billing;
+  const billingCountry = billing?.locked ? null
+    : (countryPick || billing?.country || (billing?.suggested_country === 'KR' ? 'KR' : (browserRegion() || 'US')));
+  const currency: Currency = billing?.locked ? billing.currency : (billingCountry === 'KR' ? 'KRW' : 'USD');
   const effLimits = currentPlan ? { ...currentPlan.limits, ...(status?.effective_limits || {}) } : null;
 
   // 금액 내역 줄(플랜 + 애드온) — 미결제 청구 카드와 현재 플랜 카드가 같이 쓴다.
@@ -136,7 +145,7 @@ const PlanSettings: React.FC<Props> = ({ businessId }) => {
         <li key={`${l.kind}-${l.code}-${i}`}>
           <span>
             {l.kind === 'plan'
-              ? t('payDue.linePlan', { name: (catalog.find(p => p.code === l.code)?.name_ko) || l.label, defaultValue: '{{name}} 플랜' })
+              ? t('payDue.linePlan', { name: planDisplayName(catalog.find(p => p.code === l.code)) || l.label, defaultValue: '{{name}} 플랜' })
               : l.kind === 'referral_discount'
               ? t('payDue.lineReferral', { pct: l.pct || 20, defaultValue: '추천 할인 {{pct}}%' })
               : t('payDue.lineAddon', {
@@ -305,7 +314,7 @@ const PlanSettings: React.FC<Props> = ({ businessId }) => {
           <PayDueRow>
             <PayDueInfo>
               <PayDuePlan>
-                {(catalog.find(p => p.code === (status.subscription?.plan_code || currentPlan.code))?.name_ko) || currentPlan.name_ko}
+                {planDisplayName(catalog.find(p => p.code === (status.subscription?.plan_code || currentPlan.code))) || planDisplayName(currentPlan)}
                 {' · '}
                 {status.pending_payment.cycle === 'yearly' ? t('comparison.yearly') : t('comparison.monthly')}
               </PayDuePlan>
@@ -338,7 +347,7 @@ const PlanSettings: React.FC<Props> = ({ businessId }) => {
       {/* 현재 플랜 카드 */}
       <CurrentCard $plan={currentPlan.code}>
         <CardHead>
-          <PlanBadge $code={currentPlan.code}>{currentPlan.name_ko}</PlanBadge>
+          <PlanBadge $code={currentPlan.code}>{planDisplayName(currentPlan)}</PlanBadge>
           <PlanTitle>{currentPlan.name}</PlanTitle>
           <StatusBadges>
             {status.in_trial && <StateBadge $kind="trial">{t('current.trial')}</StateBadge>}
@@ -381,7 +390,7 @@ const PlanSettings: React.FC<Props> = ({ businessId }) => {
           {status.scheduled_plan && (
             <Meta style={{ color: '#C2410C' }}>
               {t('current.scheduledDown', {
-                plan: catalog.find(p => p.code === status.scheduled_plan)?.name_ko || status.scheduled_plan,
+                plan: planDisplayName(catalog.find(p => p.code === status.scheduled_plan)) || status.scheduled_plan,
                 date: status.plan_expires_at ? formatDate(status.plan_expires_at) : '-'
               })}
               <LinkBtn type="button" onClick={() => setCancelScheduleOpen(true)}>{t('current.cancelSchedule')}</LinkBtn>
@@ -522,10 +531,7 @@ const PlanSettings: React.FC<Props> = ({ businessId }) => {
         <SectionHeadRow>
           <SectionTitle>{t('comparison.title')}</SectionTitle>
           <Controls>
-            <Seg role="group" aria-label="currency">
-              <SegBtn $active={currency === 'KRW'} type="button" onClick={() => setCurrency('KRW')}>KRW</SegBtn>
-              <SegBtn $active={currency === 'USD'} type="button" onClick={() => setCurrency('USD')}>USD</SegBtn>
-            </Seg>
+            <BillingCountryPicker billing={billing} currency={currency} country={billingCountry} onPick={setCountryPick} />
             <Seg role="group" aria-label="cycle">
               <SegBtn $active={cycle === 'monthly'} type="button" onClick={() => setCycle('monthly')}>{t('comparison.monthly')}</SegBtn>
               <SegBtn $active={cycle === 'yearly'} type="button" onClick={() => setCycle('yearly')}>
@@ -534,7 +540,6 @@ const PlanSettings: React.FC<Props> = ({ businessId }) => {
             </Seg>
           </Controls>
         </SectionHeadRow>
-        {/* 결제·청구는 원화다(체크아웃이 KRW 로 만든다) — USD 를 고르고 $39 를 본 뒤 39,000원 결제창이 열리면 다른 값을 산 것처럼 보인다 */}
         {/* 비교표 숫자는 그 플랜의 정가 한도 — 체험 중에는 AI·녹음이 체험 한도(서버 effective_limits)라 같이 말한다 */}
         {status.in_trial && status.effective_limits && (
           <UsdNote data-testid="plan-trial-cap-note">{t('comparison.trialCapNote', {
@@ -543,9 +548,11 @@ const PlanSettings: React.FC<Props> = ({ businessId }) => {
             defaultValue: '체험 중에는 Cue 월 {{cue}}회 · 녹음 월 {{minutes}}분까지 쓸 수 있고, 결제하면 아래 플랜 한도로 늘어납니다.',
           })}</UsdNote>
         )}
-        {currency === 'USD' && <UsdNote data-testid="plan-usd-note">{t('comparison.usdNote', 'USD 는 참고 가격입니다. 결제는 원화(₩)로 진행됩니다.')}</UsdNote>}
+        {currency === 'USD' && billing && !billing.methods.includes('card') && (
+          <UsdNote data-testid="plan-usd-note">{t('comparison.usdCardSoon', '해외 카드 결제를 준비하고 있습니다. 지금 결제하시려면 support@planq.kr 로 문의해 주세요.')}</UsdNote>
+        )}
 
-        <PlanGrid $count={comparisonPlans.length}>
+        <PlanGrid $count={comparisonPlans.length} data-testid="plan-compare-grid">
           {comparisonPlans.map(p => {
             const isCurrent = p.code === currentPlan.code;
             const price = cycle === 'yearly' ? p.price_yearly[currency] : p.price_monthly[currency];
@@ -555,7 +562,7 @@ const PlanSettings: React.FC<Props> = ({ businessId }) => {
                 {isCurrent && <TopRibbon>{t('comparison.current')}</TopRibbon>}
                 {isScheduled && <TopRibbon $warn>{t('comparison.scheduled')}</TopRibbon>}
                 <PlanColHead>
-                  <PlanName>{p.name_ko}</PlanName>
+                  <PlanName>{planDisplayName(p)}</PlanName>
                   <PlanEn>{p.name}</PlanEn>
                   <ColPriceRow>
                     {p.code === 'enterprise' ? (
@@ -570,7 +577,7 @@ const PlanSettings: React.FC<Props> = ({ businessId }) => {
                     )}
                   </ColPriceRow>
                   {price !== 0 && p.code !== 'enterprise' && <VatText>{t('comparison.vat')}</VatText>}
-                  <PlanTarget>{p.target_ko}</PlanTarget>
+                  <PlanTarget>{(i18n.language || '').startsWith('en') ? (p.target || p.target_ko) : p.target_ko}</PlanTarget>
                 </PlanColHead>
 
                 <FeatureList>
@@ -718,6 +725,8 @@ const PlanSettings: React.FC<Props> = ({ businessId }) => {
             cycle={cycle}
             bankInfo={bankInfo}
             stripeEnabled={stripeEnabled}
+            currency={(status.pending_payment?.currency as Currency) || currency}
+            billingCountry={status.pending_payment ? null : billingCountry}
             existingPaymentId={status.pending_payment?.id || null}
             existingAmount={status.pending_payment ? Number(status.pending_payment.amount) : null}
             existingPeriodEnd={status.pending_payment?.period_end_preview || null}
@@ -733,7 +742,7 @@ const PlanSettings: React.FC<Props> = ({ businessId }) => {
       {actionPlan && !paymentOpen && !isUpgrade(actionPlan) && actionPlan !== 'enterprise' && (
         <Modal onMouseDown={e => { if (e.target === e.currentTarget) setActionPlan(null); }}>
           <Dialog>
-            <DTitle>{t('confirm.downgradeTitle', { plan: catalog.find(p => p.code === actionPlan)?.name_ko || actionPlan })}</DTitle>
+            <DTitle>{t('confirm.downgradeTitle', { plan: planDisplayName(catalog.find(p => p.code === actionPlan)) || actionPlan })}</DTitle>
             <DBody>
               <p>{t('confirm.downgradeDesc', {
                 date: status.plan_expires_at ? formatDate(status.plan_expires_at) : t('confirm.nextBillingDate', '다음 결제일')
@@ -774,7 +783,7 @@ const PlanSettings: React.FC<Props> = ({ businessId }) => {
           <Dialog>
             <DTitle>{t('confirm.cancelScheduleTitle')}</DTitle>
             <DBody>
-              <p>{t('confirm.cancelScheduleDesc', { plan: catalog.find(p => p.code === status.scheduled_plan)?.name_ko || status.scheduled_plan })}</p>
+              <p>{t('confirm.cancelScheduleDesc', { plan: planDisplayName(catalog.find(p => p.code === status.scheduled_plan)) || status.scheduled_plan })}</p>
             </DBody>
             <DFooter>
               <BtnGhost type="button" onClick={() => setCancelScheduleOpen(false)}>{t('confirm.cancel')}</BtnGhost>
@@ -973,16 +982,7 @@ const Section = styled.div`background:#fff;border:1px solid #E2E8F0;border-radiu
 const SectionTitle = styled.h3`margin:0 0 16px;font-size:0.875rem;font-weight:700;color:#0F172A;`;
 const SectionHeadRow = styled.div`display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:16px;
   h3{margin:0;}`;
-const Controls = styled.div`display:flex;gap:8px;`;
-const Seg = styled.div`display:inline-flex;background:#F1F5F9;border:1px solid #E2E8F0;border-radius:8px;padding:2px;gap:2px;`;
-const SegBtn = styled.button<{ $active: boolean }>`
-  height:28px;padding:0 12px;font-size:0.75rem;font-weight:600;border:none;border-radius:6px;cursor:pointer;
-  display:inline-flex;align-items:center;gap:6px;
-  background:${p => p.$active ? '#fff' : 'transparent'};
-  color:${p => p.$active ? '#0F766E' : '#64748B'};
-  box-shadow:${p => p.$active ? '0 1px 2px rgba(15,23,42,0.06)' : 'none'};
-  &:focus-visible{outline:2px solid #14B8A6;outline-offset:2px;}
-`;
+const Controls = styled.div`display:flex;gap:8px;flex-wrap:wrap;`;
 const SmallBadge = styled.span`padding:1px 6px;background:#F43F5E;color:#fff;border-radius:4px;font-size:0.5625rem;font-weight:700;`;
 
 /* 사용량 */

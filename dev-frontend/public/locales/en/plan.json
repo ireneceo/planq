@@ -109,7 +109,12 @@
     "contactSales": "Contact Sales",
     "startTeamTrial": "30-day team trial",
     "usdNote": "USD prices are for reference. Payment is made in Korean won (₩).",
-    "trialCapNote": "During the trial you can use up to {{cue}} Cue {{cue, plural(one: action; other: actions)}} and {{minutes}} recording {{minutes, plural(one: minute; other: minutes)}} a month; paying raises them to the plan limits below."
+    "trialCapNote": "During the trial you can use up to {{cue}} Cue {{cue, plural(one: action; other: actions)}} and {{minutes}} recording {{minutes, plural(one: minute; other: minutes)}} a month; paying raises them to the plan limits below.",
+    "billingCountry": "Billing country",
+    "countryKr": "Korea · ₩",
+    "countryIntl": "Outside Korea · $",
+    "countrySelect": "Country",
+    "usdCardSoon": "International card payments are coming soon. To subscribe now, please contact support@planq.kr."
   },
   "features": {
     "members": "Members",
@@ -203,7 +208,9 @@
       "markPaidFailed": "Failed to mark as paid. Check the payment ID and amount, then try again.",
       "notifyFailed": "Failed to send notification. Please try again.",
       "paymentInProgress": "A payment is already in progress (transfer reported or card checkout open). Try again after it completes, or check with the workspace owner.",
-      "downgradeOwnerOnly": "Only the workspace owner can move to a lower plan."
+      "downgradeOwnerOnly": "Only the workspace owner can move to a lower plan.",
+      "usdCardUnavailable": "International card payments are coming soon. To subscribe now, please contact support@planq.kr.",
+      "currencyLocked": "Your workspace already pays in another currency, so the billing country can't be changed. Please contact support@planq.kr."
     },
     "notify": "I have paid",
     "notified": {
@@ -242,7 +249,8 @@
       "toggle": "Business — request a tax invoice"
     },
     "noticeAddon": "After transferring to the PlanQ account, click \"I have paid\" to notify us. This invoice is marked paid once the PlanQ team confirms the deposit.",
-    "bonusPeriodYearly": "{{total}} months (12 months paid + {{bonus}} free)"
+    "bonusPeriodYearly": "{{total}} months (12 months paid + {{bonus}} free)",
+    "cardOnly": "Payments from outside Korea are by card only. Your plan activates as soon as the payment goes through."
   },
   "billing": {
     "history": {

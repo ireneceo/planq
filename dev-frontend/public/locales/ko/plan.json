@@ -109,7 +109,12 @@
     "contactSales": "영업 문의",
     "startTeamTrial": "30일 팀 체험",
     "usdNote": "USD 는 참고 가격입니다. 결제는 원화(₩)로 진행됩니다.",
-    "trialCapNote": "체험 중에는 Cue 월 {{cue}}회 · 녹음 월 {{minutes}}분까지 쓸 수 있고, 결제하면 아래 플랜 한도로 늘어납니다."
+    "trialCapNote": "체험 중에는 Cue 월 {{cue}}회 · 녹음 월 {{minutes}}분까지 쓸 수 있고, 결제하면 아래 플랜 한도로 늘어납니다.",
+    "billingCountry": "결제 국가",
+    "countryKr": "한국 · ₩",
+    "countryIntl": "해외 · $",
+    "countrySelect": "나라",
+    "usdCardSoon": "해외 카드 결제를 준비하고 있습니다. 지금 결제하시려면 support@planq.kr 로 문의해 주세요."
   },
   "features": {
     "members": "멤버",
@@ -203,7 +208,9 @@
       "markPaidFailed": "입금 완료 처리 실패. 결제 ID 와 금액을 확인 후 다시 시도해 주세요.",
       "notifyFailed": "입금 통보 실패. 잠시 후 다시 시도해 주세요.",
       "paymentInProgress": "이미 입금 통보했거나 카드 결제가 진행 중인 결제가 있어요. 그 결제가 끝난 뒤 다시 시도하거나 대표에게 확인해 주세요.",
-      "downgradeOwnerOnly": "지금보다 낮은 플랜으로 바꾸는 것은 워크스페이스 대표만 할 수 있어요."
+      "downgradeOwnerOnly": "지금보다 낮은 플랜으로 바꾸는 것은 워크스페이스 대표만 할 수 있어요.",
+      "usdCardUnavailable": "해외 카드 결제를 준비하고 있습니다. 지금 결제하시려면 support@planq.kr 로 문의해 주세요.",
+      "currencyLocked": "이미 결제한 통화가 있어 결제 국가를 바꿀 수 없습니다. support@planq.kr 로 문의해 주세요."
     },
     "notify": "입금했어요",
     "notified": {
@@ -242,7 +249,8 @@
       "toggle": "사업자 — 세금계산서 발행 받기"
     },
     "noticeAddon": "PlanQ 계좌로 입금하신 뒤 \"입금했어요\" 를 눌러 통보해 주세요. PlanQ 운영팀이 입금을 확인하면 이 청구가 결제 완료로 바뀝니다.",
-    "bonusPeriodYearly": "{{total}}개월 (12개월 요금 + {{bonus}}개월 추가)"
+    "bonusPeriodYearly": "{{total}}개월 (12개월 요금 + {{bonus}}개월 추가)",
+    "cardOnly": "해외 결제는 카드로만 받습니다. 결제가 끝나면 바로 활성화됩니다."
   },
   "billing": {
     "history": {

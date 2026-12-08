@@ -142,7 +142,24 @@ export interface PaymentRecord {
   refund_requested_at?: string | null;   // 환불 요청 중(routes/plan_refund)
 }
 
+// 결제 통화·수단 — 서버 판정(services/billingCurrency.resolveBilling) 그대로. 화면은 이것만 본다.
+export interface BillingInfo {
+  currency: Currency;
+  country: string | null;           // 저장된 청구 국가
+  suggested_country: string | null; // 'KR' 이면 원화 제안, null 이면 해외
+  locked: boolean;                  // 살아 있는 구독·통보된 결제로 통화가 잠김
+  methods: Array<'bank_transfer' | 'card'>;
+  card_enabled: boolean;
+}
+
+/** 플랜 이름 — 화면 언어(영어면 Basic, 한국어면 베이직) */
+export function planDisplayName(p: { name?: string; name_ko?: string } | null | undefined): string {
+  if (!p) return '';
+  return (i18next.language || '').startsWith('en') ? (p.name || p.name_ko || '') : (p.name_ko || p.name || '');
+}
+
 export interface PlanStatus {
+  billing?: BillingInfo;
   plan: PlanDef;
   active: boolean;
   in_trial: boolean;
@@ -255,14 +272,16 @@ export async function checkout(
   businessId: number,
   planCode: Exclude<PlanCode, 'free' | 'enterprise'>,
   cycle: BillingCycle,
-  currency: Currency = 'KRW',
+  // 청구 국가(2글자) — 통화는 서버가 정한다(본문 통화는 안 받는다 · docs/OVERSEAS_USD_BILLING_DESIGN.md).
+  //   통화가 잠긴 워크스페이스는 null(보내지 않음).
+  billingCountry: string | null = null,
   // 체험 선택지 코드. 개월 수는 **서버가 정한다** — 여기로 숫자를 보내지 않는다.
   trialOption?: string | null
-): Promise<{ subscription_id: number; payment_id: number; amount: number; currency: Currency; bonus_months?: number; period_end_preview?: string | null; trial_days_carried?: number } | { error: string }> {
+): Promise<{ subscription_id: number; payment_id: number; amount: number; currency: Currency; methods?: string[]; bonus_months?: number; period_end_preview?: string | null; trial_days_carried?: number } | { error: string }> {
   const r = await apiFetch(`/api/plan/${businessId}/checkout`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ plan_code: planCode, cycle, currency, ...(trialOption ? { trial_option: trialOption } : {}) }),
+    body: JSON.stringify({ plan_code: planCode, cycle, ...(billingCountry ? { billing_country: billingCountry } : {}), ...(trialOption ? { trial_option: trialOption } : {}) }),
   });
   const j = await r.json();
   // 실패는 서버 코드를 그대로 돌려준다 — 관리자 결제의 «진행 중 결제 있음»·«내리기는 대표만» 을 화면이 가려 말한다.

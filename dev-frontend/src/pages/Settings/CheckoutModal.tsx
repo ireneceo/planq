@@ -13,7 +13,7 @@ import styled from 'styled-components';
 import { modalFooterRadius, phoneSheetFlow } from '../../components/Common/modalShell';
 import { useTranslation } from 'react-i18next';
 import { billingEntityVars } from '../../config/legalEntities';
-import { checkout, notifyPaymentPaid, startStripeCheckout, type PlanCode, type BillingCycle, type PlanDef, type TaxInvoiceInput } from '../../services/plan';
+import { checkout, notifyPaymentPaid, startStripeCheckout, formatPrice, planDisplayName, type PlanCode, type BillingCycle, type PlanDef, type TaxInvoiceInput, type Currency } from '../../services/plan';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
 import { useEscapeStack } from '../../hooks/useEscapeStack';
 import { useFocusTrap } from '../../hooks/useFocusTrap';
@@ -28,6 +28,10 @@ interface Props {
   bankInfo?: { name?: string; account?: string; holder?: string; name_en?: string | null; holder_en?: string | null; swift?: string | null } | null;
   // 카드 결제(Stripe) 활성 시에만 "카드로 결제" 버튼 노출 ("설정하면 켜짐")
   stripeEnabled?: boolean;
+  // 결제 통화 — 서버 판정(status.billing) 또는 기존 결제 건의 통화. 달러 = 카드만(계좌·입금 통보·세금계산서 없음).
+  currency?: Currency;
+  // 청구 국가(통화가 잠기지 않았을 때만) — 체크아웃이 서버에 넘긴다. 통화는 서버가 정한다.
+  billingCountry?: string | null;
   // 기존 pending payment 가 있으면 재사용 (또 만들지 않음)
   existingPaymentId?: number | null;
   existingAmount?: number | null;
@@ -45,7 +49,7 @@ interface Props {
 type Step = 'instructions' | 'notified';
 
 export default function CheckoutModal({
-  open, businessId, plan, cycle, bankInfo, stripeEnabled: stripeEnabledProp, existingPaymentId, existingAmount, existingPeriodEnd, existingTrialDaysCarried, trialOption, itemLabel, onClose, onPaid,
+  open, businessId, plan, cycle, bankInfo, stripeEnabled: stripeEnabledProp, currency: currencyProp = 'KRW', billingCountry = null, existingPaymentId, existingAmount, existingPeriodEnd, existingTrialDaysCarried, trialOption, itemLabel, onClose, onPaid,
 }: Props) {
   const { t, i18n } = useTranslation('plan');
   const { formatDate } = useTimeFormat();
@@ -55,6 +59,9 @@ export default function CheckoutModal({
   const bankHolder = (isEn && bankInfo?.holder_en) ? bankInfo.holder_en : bankInfo?.holder;
   const ref = useRef<HTMLDivElement>(null);
   const stripeEnabled = !!stripeEnabledProp && !itemLabel;
+  // 서버가 돌려준 실제 통화가 정본 — 열 때는 prop, 체크아웃 응답이 오면 그 값.
+  const [currency, setCurrency] = useState<Currency>(currencyProp);
+  const cardOnly = currency !== 'KRW';
   useBodyScrollLock(open);
   useEscapeStack(open, onClose);
   useFocusTrap(ref, open);
@@ -63,7 +70,7 @@ export default function CheckoutModal({
   const [paymentId, setPaymentId] = useState<number | null>(existingPaymentId ?? null);
   const [amount, setAmount] = useState<number>(
     existingAmount != null ? Number(existingAmount) :
-    cycle === 'monthly' ? plan.price_monthly.KRW || 0 : plan.price_yearly.KRW || 0
+    cycle === 'monthly' ? plan.price_monthly[currencyProp] || 0 : plan.price_yearly[currencyProp] || 0
   );
   const [payerName, setPayerName] = useState('');
   // 서버가 붙인 보너스 개월 (0 이면 안내를 띄우지 않는다 — 자격 미달이면 거짓말이 된다)
@@ -96,6 +103,7 @@ export default function CheckoutModal({
     setBonusMonths(0);
     setPeriodEnd(null);
     setTrialCarry(0);
+    setCurrency(currencyProp);
     if (existingPaymentId) {
       setPaymentId(existingPaymentId);
       setAmount(Number(existingAmount || 0));
@@ -106,7 +114,7 @@ export default function CheckoutModal({
     if (plan.code === 'free' || plan.code === 'enterprise') return;
     let alive = true;
     setSubmitting(true);
-    checkout(businessId, plan.code as Exclude<PlanCode, 'free' | 'enterprise'>, cycle, 'KRW', trialOption)
+    checkout(businessId, plan.code as Exclude<PlanCode, 'free' | 'enterprise'>, cycle, billingCountry, trialOption)
       .then(res => {
         if (!alive) return;
         if ('error' in res) {
@@ -114,11 +122,16 @@ export default function CheckoutModal({
             ? t('checkout.errors.paymentInProgress')
             : res.error === 'downgrade_owner_only'
               ? t('checkout.errors.downgradeOwnerOnly')
-              : t('checkout.errors.checkoutFailed'));
+              : res.error === 'usd_card_unavailable'
+                ? t('checkout.errors.usdCardUnavailable', '해외 카드 결제를 준비하고 있습니다. 지금 결제하시려면 support@planq.kr 로 문의해 주세요.')
+                : res.error === 'currency_locked'
+                  ? t('checkout.errors.currencyLocked', '이미 결제한 통화가 있어 결제 국가를 바꿀 수 없습니다. support@planq.kr 로 문의해 주세요.')
+                  : t('checkout.errors.checkoutFailed'));
           return;
         }
         setPaymentId(res.payment_id);
         setAmount(Number(res.amount || 0));
+        if (res.currency) setCurrency(res.currency);
         // 서버가 실제로 보너스를 붙였는지는 응답이 말한다 — 화면이 추정하지 않는다.
         setBonusMonths(Number(res.bonus_months || 0));
         setPeriodEnd(res.period_end_preview || null);
@@ -127,7 +140,7 @@ export default function CheckoutModal({
       .catch(() => { if (alive) setError(t('checkout.errors.checkoutFailed')); })
       .finally(() => { if (alive) setSubmitting(false); });
     return () => { alive = false; };
-  }, [open, businessId, plan.code, cycle, existingPaymentId, existingAmount, existingPeriodEnd, existingTrialDaysCarried, trialOption, t]);
+  }, [open, businessId, plan.code, cycle, billingCountry, currencyProp, existingPaymentId, existingAmount, existingPeriodEnd, existingTrialDaysCarried, trialOption, t]);
 
   if (!open) return null;
 
@@ -172,7 +185,7 @@ export default function CheckoutModal({
       : t('checkout.stripe.failed', '카드 결제를 시작하지 못했습니다. 잠시 후 다시 시도해 주세요.'));
   };
 
-  const fmtAmount = t('amountKrw', { amount: Number(amount || 0).toLocaleString() });
+  const fmtAmount = currency === 'KRW' ? t('amountKrw', { amount: Number(amount || 0).toLocaleString() }) : formatPrice(Number(amount || 0), currency);
   const cycleLabel = cycle === 'monthly' ? t('checkout.cycle.monthly') : t('checkout.cycle.yearly');
 
   return (
@@ -196,7 +209,7 @@ export default function CheckoutModal({
                 <NotifiedTitle>{t('checkout.notified.title', '입금 통보가 접수되었습니다')}</NotifiedTitle>
                 <NotifiedDesc>{itemLabel ? t('checkout.notified.descAddon', 'PlanQ 운영팀이 입금을 확인하면 이 청구가 결제 완료로 바뀝니다. 한도는 이미 적용돼 있습니다.') : t('checkout.notified.desc', 'PlanQ 운영팀이 입금을 확인하면 구독이 활성화됩니다. 확인까지 잠시 시간이 걸릴 수 있습니다.')}</NotifiedDesc>
                 <NotifiedMeta>
-                  <span>{itemLabel || `${plan.name_ko || plan.name} · ${cycleLabel}`}</span>
+                  <span>{itemLabel || `${planDisplayName(plan)} · ${cycleLabel}`}</span>
                   <strong>{fmtAmount}</strong>
                 </NotifiedMeta>
               </NotifiedBox>
@@ -213,7 +226,7 @@ export default function CheckoutModal({
           <Summary>
             <SummaryRow>
               <SummaryLabel>{itemLabel ? t('checkout.summary.item', '항목') : t('checkout.summary.plan')}</SummaryLabel>
-              <SummaryValue>{itemLabel || `${plan.name_ko || plan.name} · ${cycleLabel}`}</SummaryValue>
+              <SummaryValue>{itemLabel || `${planDisplayName(plan)} · ${cycleLabel}`}</SummaryValue>
             </SummaryRow>
             <SummaryRow>
               <SummaryLabel>{t('checkout.summary.amount')}</SummaryLabel>
@@ -271,6 +284,12 @@ export default function CheckoutModal({
             )}
           </Summary>
 
+          {/* 달러 = 카드만 — 계좌·입금자명·세금계산서·입금 통보가 없다(docs/OVERSEAS_USD_BILLING_DESIGN.md §2). */}
+          {cardOnly ? (
+            <CardOnlyNote data-testid="checkout-card-only">{stripeEnabled
+              ? t('checkout.cardOnly', '해외 결제는 카드로만 받습니다. 결제가 끝나면 바로 활성화됩니다.')
+              : t('checkout.errors.usdCardUnavailable', '해외 카드 결제를 준비하고 있습니다. 지금 결제하시려면 support@planq.kr 로 문의해 주세요.')}</CardOnlyNote>
+          ) : (
           <BankBox>
             <BankLabel>{t('checkout.bank.title')}</BankLabel>
             {bankName && bankInfo?.account ? (
@@ -323,11 +342,12 @@ export default function CheckoutModal({
             )}
             <BankHint>{t('checkout.bank.memoHint', { paymentId: paymentId || '—' })}</BankHint>
           </BankBox>
+          )}
 
           {/* 카드 결제 (Stripe) — 활성 시에만. 즉시 활성화(webhook). 은행송금과 택일. */}
           {stripeEnabled && paymentId && (
             <StripeBlock>
-              <OrDivider><span>{t('checkout.or', '또는')}</span></OrDivider>
+              {!cardOnly && <OrDivider><span>{t('checkout.or', '또는')}</span></OrDivider>}
               {/* ★ 세금계산서를 요청한 상태에서는 카드 결제를 막는다 (2026-09-14).
                   세금계산서는 **계좌이체를 수취하는 한국 법인**만 발행할 수 있다 —
                   카드 결제는 말레이시아 법인이 수취하므로 발행 주체가 아니다.
@@ -352,6 +372,7 @@ export default function CheckoutModal({
             </StripeBlock>
           )}
 
+          {!cardOnly && (<>
           <Field>
             <FieldLabel>{t('checkout.payerName.label')}</FieldLabel>
             <Input
@@ -411,21 +432,25 @@ export default function CheckoutModal({
               </Field>
             </TaxFields>
           )}
+          </>)}
 
           {error && <ErrorBox>{error}</ErrorBox>}
 
-          <Notice>{itemLabel
+          {!cardOnly && <Notice>{itemLabel
             ? t('checkout.noticeAddon', 'PlanQ 계좌로 입금하신 뒤 "입금했어요" 를 눌러 통보해 주세요. PlanQ 운영팀이 입금을 확인하면 이 청구가 결제 완료로 바뀝니다.')
-            : t('checkout.notice', 'PlanQ 계좌로 입금하신 뒤 "입금했어요" 를 눌러 통보해 주세요. PlanQ 운영팀이 입금을 확인하면 구독이 활성화됩니다.')}</Notice>
+            : t('checkout.notice', 'PlanQ 계좌로 입금하신 뒤 "입금했어요" 를 눌러 통보해 주세요. PlanQ 운영팀이 입금을 확인하면 구독이 활성화됩니다.')}</Notice>}
         </Body>
 
         <Footer>
           <SecondaryBtn type="button" onClick={onClose} disabled={submitting}>
             {t('checkout.cancel')}
           </SecondaryBtn>
+          {/* 달러는 «입금했어요» 가 없다 — 카드 버튼이 본문에 있다(카드가 꺼져 있으면 서버가 결제 건을 만들지 않아 오류 문구만). */}
+          {!cardOnly && (
           <PrimaryBtn type="button" onClick={handleNotify} disabled={submitting || !paymentId}>
             {submitting ? t('checkout.processing') : t('checkout.notify', '입금했어요')}
           </PrimaryBtn>
+          )}
         </Footer>
         </>
         )}
@@ -434,6 +459,10 @@ export default function CheckoutModal({
   );
 }
 
+const CardOnlyNote = styled.div`
+  padding: 12px 14px; background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 10px;
+  font-size: 0.8125rem; color: #475569; line-height: 1.6;
+`;
 const NotifiedBox = styled.div`
   display: flex; flex-direction: column; align-items: center; text-align: center;
   gap: 12px; padding: 24px 8px;

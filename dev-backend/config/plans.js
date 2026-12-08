@@ -15,7 +15,7 @@ const PLANS = {
     name_ko: '무료',
     price_monthly: { KRW: 0, USD: 0 },
     price_yearly:  { KRW: 0, USD: 0 },
-    target: 'Solo · getting started',
+    target: 'Solo · freelancers and invited clients',
     target_ko: '혼자 시작 · 1인 사업자·초대받은 고객',
     limits: {
       members_max: 1,
@@ -50,7 +50,7 @@ const PLANS = {
     name_ko: '스타터',
     price_monthly: { KRW: 9_900,  USD: 9 },
     price_yearly:  { KRW: 99_000, USD: 90 },  // 2달 무료
-    target: '1인 사업자·혼자 일하는 본 요금',
+    target: 'Solo professionals working on their own',
     target_ko: '1인 사업자·혼자 일하는 본 요금',
     // 2026-11-25 무료 재도입과 함께 가격 그대로 한도만 올림(고객 5→10 · 프로젝트 5→10 · Q Note 60→180분 · PlanQ 표시 없음).
     //   올리지 않으면 무료와의 차이가 고객 2명뿐이라 살 이유가 사라진다. 다 써도 외부 원가 약 1,500원(요금의 15%).
@@ -90,7 +90,7 @@ const PLANS = {
     //   프로(79,000)와 정확히 2배 간격 → 업그레이드 설득선 정리.
     price_monthly: { KRW: 39_000,  USD: 39 },
     price_yearly:  { KRW: 390_000, USD: 390 },  // 2달 무료
-    target: '소상공인·팀 (1~5명)',
+    target: 'Small teams (1–5 people)',
     target_ko: '소상공인·팀 (1~5명)',
     limits: {
       members_max: 5,
@@ -124,7 +124,7 @@ const PLANS = {
     name_ko: '프로',
     price_monthly: { KRW: 79_000,  USD: 79 },
     price_yearly:  { KRW: 790_000, USD: 790 },
-    target: '에이전시·스튜디오 (5~10명)',
+    target: 'Agencies and studios (5–10 people)',
     target_ko: '에이전시·스튜디오 (5~10명)',
     limits: {
       members_max: 10,
@@ -158,7 +158,7 @@ const PLANS = {
     name_ko: '엔터프라이즈',
     price_monthly: { KRW: null, USD: null },  // 문의
     price_yearly:  { KRW: null, USD: null },
-    target: '대규모 조직 (50명+)',
+    target: 'Large organizations (50+ people)',
     target_ko: '대규모 조직 (50명+)',
     limits: {
       members_max: Infinity,

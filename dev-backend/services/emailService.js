@@ -1395,12 +1395,7 @@ const BILL_MAIL_TEXT = {
     holder: 'Account holder',
   },
 };
-function billAmountStr(amount, currency, L) {
-  const n = Number(amount);
-  if (currency === 'KRW') return L === 'en' ? `₩${n.toLocaleString('en-US')}` : `${n.toLocaleString('ko-KR')}원`;
-  if (currency === 'USD') return `$${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-  return `${currency} ${n.toLocaleString('en-US')}`;
-}
+function billAmountStr(amount, currency, L) { return require('./money').formatMoney(amount, currency, L); }
 
 function billingInstructionEmailHtml({ kind, workspaceName, itemName, cycle, quantity, daysRemain, amount, currency, paymentId, accountInfo, configured, lang }) {
   const L = mailLang(lang); const T = BILL_MAIL_TEXT[L];

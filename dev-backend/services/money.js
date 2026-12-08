@@ -17,4 +17,18 @@ function toMinorUnits(n, currency) {
   return Math.round(roundMoney(n, currency) * 10 ** decimalsOf(currency));
 }
 
-module.exports = { ZERO_DECIMAL, decimalsOf, roundMoney, toMinorUnits };
+// 금액 표기 한 곳 — 메일·영수증·알림이 같이 쓴다(2026-12-08 해외 USD 결제 · docs/OVERSEAS_USD_BILLING_DESIGN.md §3).
+//   KRW: 한국어 «39,000원» · 영어 «₩39,000» / USD: «$39.00» / 그 밖: «JPY 1,000»
+function formatMoney(amount, currency = 'KRW', lang = 'ko') {
+  const cur = String(currency || 'KRW').toUpperCase();
+  const n = roundMoney(amount, cur);
+  const en = /^en\b/i.test(String(lang || ''));
+  const d = decimalsOf(cur);
+  const num = Math.abs(n).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
+  const sign = n < 0 ? '-' : '';
+  if (cur === 'KRW') return en ? `${sign}₩${num}` : `${sign}${num}원`;
+  if (cur === 'USD') return `${sign}$${num}`;
+  return `${sign}${cur} ${num}`;
+}
+
+module.exports = { ZERO_DECIMAL, decimalsOf, roundMoney, toMinorUnits, formatMoney };

@@ -626,7 +626,7 @@ router.get('/:businessId/payments/:paymentId/receipt.pdf', authenticateToken, ch
     const pay = await Payment.findOne({ where: { id: paymentId, business_id: businessId } });
     if (!pay) return errorResponse(res, 'payment_not_found', 404);
     if (pay.status !== 'paid') return errorResponse(res, 'not_paid_yet', 400);
-    const pdf = await billing.buildReceiptPdf(paymentId);
+    const pdf = await billing.buildReceiptPdf(paymentId, { lang: req.user.language });
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader('Content-Disposition', `attachment; filename="receipt-${pay.id}.pdf"`);
     res.send(pdf);
