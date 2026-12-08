@@ -384,6 +384,9 @@ app.use(cookieParser());
 // 모든 요청에 request_id 부여 — 사용자 신고 → 로그 매칭. response 에 X-Request-Id 헤더.
 app.use(requestIdMiddleware);
 
+// 실패 응답 문구 언어 (2026-12-08) — 영어 사용자에게 서버의 한국어 실패 문구를 영어로. message 한 칸만 바꾼다(middleware/errorLocale.js).
+app.use(require('./middleware/errorLocale').errorLocaleMiddleware);
+
 // 점검 모드 (2026-05-05) — platform_settings.maintenance_mode=true 면 platform_admin 외 503
 const { maintenanceMiddleware } = require('./middleware/maintenance');
 app.use(maintenanceMiddleware);

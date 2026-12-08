@@ -23,23 +23,44 @@ const esc = (s) => String(s == null ? '' : s)
 
 const KO_DAYS = ['일', '월', '화', '수', '목', '금', '토'];
 
-/** 인용 머리말 — 두 언어 모두 CUT_MARKERS 에 걸리는 형태로 만든다. */
-function buildAttribution(date, name, email, locale = 'ko') {
-  const d = date ? new Date(date) : new Date();
-  const who = name ? `${name} <${email || ''}>` : `<${email || ''}>`;
-  if (locale === 'en') {
-    const s = d.toLocaleString('en-US', {
-      weekday: 'short', month: 'short', day: 'numeric', year: 'numeric',
-      hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Asia/Seoul',
-    });
-    return `On ${s}, ${who} wrote:`;
-  }
-  const kst = new Date(d.toLocaleString('en-US', { timeZone: 'Asia/Seoul' }));
-  const h = kst.getHours();
+// 인용 머리 시각의 시간대 — 보내는 사람 시간대(부르는 쪽이 users.timezone → businesses.timezone 순으로 넘긴다).
+//   2026-12-08 전에는 늘 Asia/Seoul 이었다 — 해외 팀이 답장하면 원문 시각이 서울 시각으로 찍혔다(외국인 사용성 P2).
+//   모르는 값·빈 값은 서울(종전 그대로).
+const DEFAULT_TZ = 'Asia/Seoul';
+function safeTimeZone(tz) {
+  if (!tz) return DEFAULT_TZ;
+  try { new Intl.DateTimeFormat('en-US', { timeZone: tz }); return tz; } catch { return DEFAULT_TZ; }
+}
+function koStamp(d, tz) {
+  const z = new Date(d.toLocaleString('en-US', { timeZone: tz }));
+  const h = z.getHours();
   const ampm = h < 12 ? '오전' : '오후';
   const h12 = h % 12 === 0 ? 12 : h % 12;
-  const mm = String(kst.getMinutes()).padStart(2, '0');
-  return `${kst.getFullYear()}년 ${kst.getMonth() + 1}월 ${kst.getDate()}일 (${KO_DAYS[kst.getDay()]}) ${ampm} ${h12}:${mm}, ${who} 님이 작성:`;
+  return `${z.getFullYear()}년 ${z.getMonth() + 1}월 ${z.getDate()}일 (${KO_DAYS[z.getDay()]}) ${ampm} ${h12}:${String(z.getMinutes()).padStart(2, '0')}`;
+}
+function enStamp(d, tz) {
+  return d.toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true, timeZone: tz });
+}
+
+/** 보내는 사람 시간대 — 개인 설정 → 워크스페이스 → 서울. 라우트가 부른다(인용·전달 머리 공용). */
+async function senderTimeZone(userId, businessId) {
+  try {
+    const { User, Business } = require('../models');
+    const u = userId ? await User.findByPk(userId, { attributes: ['timezone'] }) : null;
+    if (u && u.timezone) return safeTimeZone(u.timezone);
+    const b = businessId ? await Business.findByPk(businessId, { attributes: ['timezone'] }) : null;
+    if (b && b.timezone) return safeTimeZone(b.timezone);
+  } catch { /* 시간대 판정 실패는 서울 — 발송은 막지 않는다 */ }
+  return DEFAULT_TZ;
+}
+
+/** 인용 머리말 — 두 언어 모두 CUT_MARKERS 에 걸리는 형태로 만든다. */
+function buildAttribution(date, name, email, locale = 'ko', timeZone) {
+  const d = date ? new Date(date) : new Date();
+  const tz = safeTimeZone(timeZone);
+  const who = name ? `${name} <${email || ''}>` : `<${email || ''}>`;
+  if (locale === 'en') return `On ${enStamp(d, tz)}, ${who} wrote:`;
+  return `${koStamp(d, tz)}, ${who} 님이 작성:`;
 }
 
 /** 원문 HTML 에서 인용에 쓸 부분만 — <body> 안쪽 + <style> 제거(문서 전역 스타일 누출 차단). */
@@ -56,13 +77,13 @@ const MAX_QUOTE_BYTES = 200 * 1024;
  * 답장 인용 블록 생성. 원문이 없거나 지나치게 크면 null (그 경우 인용 없이 발송 — 헤더 스레딩은 유지).
  * 반환 { html, text }.
  */
-function buildQuote({ date, fromName, fromEmail, bodyHtml, bodyText, locale = 'ko' }) {
+function buildQuote({ date, fromName, fromEmail, bodyHtml, bodyText, locale = 'ko', timeZone }) {
   const rawHtml = extractQuotableHtml(bodyHtml);
   const rawText = bodyText || (rawHtml ? htmlToText(rawHtml) : '');
   if (!rawHtml && !rawText) return null;
   if (Buffer.byteLength(rawHtml || rawText, 'utf8') > MAX_QUOTE_BYTES) return null;
 
-  const attr = buildAttribution(date, fromName, fromEmail, locale === 'en' ? 'en' : 'ko');
+  const attr = buildAttribution(date, fromName, fromEmail, locale === 'en' ? 'en' : 'ko', timeZone);
   // gmail_quote 를 사칭하지 않는다 — 우리 표식을 쓴다.
   const html = `<br><div class="planq_quote"><div>${esc(attr)}</div>`
     + `<blockquote style="margin:0 0 0 8px;padding-left:12px;border-left:2px solid #E2E8F0;color:#475569;">`
@@ -127,18 +148,11 @@ function isolateForwardedHtml(html) {
   return `${styles}<div${wrapStyle ? ` style="${wrapStyle}"` : ''}>${inner}</div>`;
 }
 
-function buildForwardHeader({ date, fromName, fromEmail, to, cc, subject, locale = 'ko' } = {}) {
+function buildForwardHeader({ date, fromName, fromEmail, to, cc, subject, locale = 'ko', timeZone } = {}) {
   const en = locale === 'en';
   const d = date ? new Date(date) : new Date();
-  const when = en
-    ? d.toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Asia/Seoul' })
-    : (() => {
-      const kst = new Date(d.toLocaleString('en-US', { timeZone: 'Asia/Seoul' }));
-      const h = kst.getHours();
-      const ampm = h < 12 ? '오전' : '오후';
-      const h12 = h % 12 === 0 ? 12 : h % 12;
-      return `${kst.getFullYear()}년 ${kst.getMonth() + 1}월 ${kst.getDate()}일 (${KO_DAYS[kst.getDay()]}) ${ampm} ${h12}:${String(kst.getMinutes()).padStart(2, '0')}`;
-    })();
+  const tz = safeTimeZone(timeZone);
+  const when = en ? enStamp(d, tz) : koStamp(d, tz);
   const L = en
     ? { title: '---------- Forwarded message ----------', from: 'From', date: 'Date', subject: 'Subject', to: 'To', cc: 'Cc' }
     : { title: '---------- 전달된 메시지 ----------', from: '보낸사람', date: '날짜', subject: '제목', to: '받는사람', cc: '참조' };
@@ -154,4 +168,4 @@ function buildForwardHeader({ date, fromName, fromEmail, to, cc, subject, locale
     + `${L.title}<br>${rows}</div>`;
 }
 
-module.exports = { buildQuote, buildAttribution, buildForwardHeader, isolateForwardedHtml, extractQuotableHtml, MAX_QUOTE_BYTES };
+module.exports = { buildQuote, buildAttribution, senderTimeZone, safeTimeZone, buildForwardHeader, isolateForwardedHtml, extractQuotableHtml, MAX_QUOTE_BYTES };

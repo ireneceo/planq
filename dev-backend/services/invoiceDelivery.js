@@ -74,9 +74,11 @@ async function deliverChat({ invoice, actorUserId, message, shareUrl, io }) {
   if (!conv) return { status: 'failed', reason: 'no_conversation' };
 
   const userMessage = String(message || '').slice(0, 1000);
+  // 카드 대체 글(목록 미리보기·푸시) — 고객이 받을 언어(메일·PDF 와 같은 판정 services/invoiceLang)
+  const tag = (await require('./invoiceLang').invoiceLangOf(invoice)) === 'en' ? '[Invoice]' : '[청구서]';
   const fallback = userMessage
-    ? `[청구서] ${invoice.invoice_number} · ${invoice.title} — ${userMessage}`
-    : `[청구서] ${invoice.invoice_number} · ${invoice.title}`;
+    ? `${tag} ${invoice.invoice_number} · ${invoice.title} — ${userMessage}`
+    : `${tag} ${invoice.invoice_number} · ${invoice.title}`;
   const msg = await Message.create({
     conversation_id: conv.id,
     sender_id: actorUserId,
@@ -212,6 +214,7 @@ async function deliverEmail({ invoice, actorUserId, message, shareUrl, to: force
   // ★ Client 가 include 안 된 경로가 있다 — invoice.Client 만 믿으면 입금 코드가 조용히 빈다
   const mailClient = invoice.Client || (invoice.client_id ? await Client.findByPk(invoice.client_id) : null);
   const res = await sendInvoiceEmail({
+    lang: await require('./invoiceLang').invoiceLangOf(invoice),   // 미리보기도 고객이 받을 언어로
     payerCode: payerCodeOf(invoice, mailClient),
     willIssueTax: receiptKindOf(invoice, mailClient) === 'tax' && invoice.tax_invoice_status !== 'issued',
     to: recipient,

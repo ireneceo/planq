@@ -1635,6 +1635,7 @@ router.post('/:businessId/:id/send-reminder', authenticateToken, reminderLimiter
     // #274 — 독촉 메일이야말로 입금자명 코드가 필요하다(Fable 재게이트 지적).
     //   이 라우트는 client 를 이미 로드해 두므로 폴백 불요.
     const sent = await sendPaymentReminderEmail({
+      lang: await require('../services/invoiceLang').invoiceLangOf(invoice),
       // ★ 2026-12-03 고침 — 옛 줄 `invoice.Client || client` 의 client 가 어디에도 없어 독촉이 늘 500(ReferenceError)이었다
       payerCode: payerCodeOf(invoice, await Client.findOne({ where: { id: invoice.client_id, business_id: businessId } })),
       to: recipient,
@@ -2038,6 +2039,7 @@ async function notifyCustomerReceiptIssued(req, invoice, kind, no, issuedAt) {
     const { sendReceiptIssuedEmail } = require('../services/emailService');
     await sendReceiptIssuedEmail({
       to, kind,
+      lang: await require('../services/invoiceLang').invoiceLangOf(invoice),
       invoiceNumber: invoice.invoice_number,
       title: invoice.title || '',
       receiptNo: no,
@@ -2154,6 +2156,7 @@ async function notifyCustomerReceiptCorrected(req, invoice, corr) {
     const { sendReceiptCorrectionEmail } = require('../services/emailService');
     await sendReceiptCorrectionEmail({
       to, kind: corr.kind, reason: corr.reason,
+      lang: await require('../services/invoiceLang').invoiceLangOf(invoice),
       invoiceNumber: invoice.invoice_number, title: invoice.title || '',
       correctedNo: corr.corrected_no, writtenAt: corr.written_at,
       ...require('../services/workspaceSender').workspaceSender(biz),

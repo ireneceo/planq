@@ -83,3 +83,12 @@ Q Note 목록). Express 는 **먼저 만난 것만** 부르므로 뒤엣것은 �
 
 ---
 
+
+## 실패 문구는 영어 사용자에게 영어로 — 응답 한 곳 (2026-12-08)
+
+> 외국인 사용성 점검 P2 (docs/FOREIGN_USER_AUDIT_2026-12-08.md) — 라우트 30여 곳이 한국어 실패 문장을 그대로 내보냈다.
+
+- `middleware/errorLocale.js`(server.js 에서 requestId 바로 뒤) 가 **실패 응답(success:false)의 message 한 칸만** 바꾼다 — 언어 = `req.user.language`, 로그인 전엔 Accept-Language.
+  응답에 `message_en` 이 있으면 그것을 쓴다(plan.js 한도 오류). 표에 없는 한국어는 그대로 두고 로그 `[errlocale] missing en:` 한 줄.
+- **새 한국어 실패 문구를 쓰면 그 표에 영어 한 줄을 같이 더한다** — 회귀 `node dev-backend/scripts/check-error-locale.js`(라우트·미들웨어 문구 전수 + 대조 5 · 표 한 줄을 빼면 FAIL 확인).
+- 새 문구는 처음부터 영어 code(`tag_name_required`)로 쓰고 화면이 i18n 으로 그리는 쪽이 더 낫다 — 이 층은 옛 문구를 위한 안전망이다.

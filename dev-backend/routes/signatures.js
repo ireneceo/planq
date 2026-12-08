@@ -282,7 +282,9 @@ router.post('/posts/:id/signatures', authenticateToken, async (req, res, next) =
         //   [서명하기] 는 본인 이메일을 받아 그 주소로 링크를 보낸다(POST /api/sign/request-link).
         // 카드 쓰기는 services/chatPost 한 문 — 방송·알림까지(2026-10-08 0-H, 옛: Message.create 만).
         const msg = await require('../services/chatPost').postCardMessage({
-          conv, senderId: req.user.id, content: `[서명 요청] ${docTitle}`, io: req.app.get('io'),
+          // 카드 대체 글(목록 미리보기·푸시)은 워크스페이스 기본 언어로 — 고객이 같이 보는 방이다(2026-12-08 외국인 사용성 P1)
+          conv, senderId: req.user.id, io: req.app.get('io'),
+          content: `${/^en/i.test((await Business.findByPk(post.business_id, { attributes: ['default_language'] }))?.default_language || '') ? '[Signature request]' : '[서명 요청]'} ${docTitle}`,
           meta: {
             card_type: 'signature_request',
             entity_type: 'post', entity_id: post.id,

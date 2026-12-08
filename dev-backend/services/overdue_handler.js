@@ -80,23 +80,25 @@ async function handleOverdueInvoice(invoice, today = new Date(), ioApp = null) {
   const graceDays = Number(business.overdue_grace_days || 7);
   const isLongOverdue = daysOverdue >= graceDays;
   const remindable = Boolean(invoice.client_id);
-  const totalStr = `${Number(invoice.grand_total || 0).toLocaleString()} ${invoice.currency || 'KRW'}`;
+  const totalStr = (l) => require('./money').formatMoney(Number(invoice.grand_total || 0), invoice.currency || 'KRW', l);
   const project = invoice.project_id ? await Project.findByPk(invoice.project_id, { attributes: ['id', 'name'] }) : null;
 
-  const title = isLongOverdue
-    ? `장기 연체 ${daysOverdue}일 — ${invoice.invoice_number}`
-    : `결제 기한 ${daysOverdue}일 지남 — ${invoice.invoice_number}`;
+  // 받는 멤버 언어로 — notify 가 함수를 그 사람 users.language 로 푼다(2026-12-08 외국인 사용성 P1)
+  const dayWord = (n) => `${n} day${n === 1 ? '' : 's'}`;
+  const title = (l) => (l === 'en'
+    ? (isLongOverdue ? `Long overdue (${dayWord(daysOverdue)}) — ${invoice.invoice_number}` : `${dayWord(daysOverdue)} past due — ${invoice.invoice_number}`)
+    : (isLongOverdue ? `장기 연체 ${daysOverdue}일 — ${invoice.invoice_number}` : `결제 기한 ${daysOverdue}일 지남 — ${invoice.invoice_number}`));
 
-  const askLine = remindable
-    ? '독촉 메일을 보낼지 확인해주세요. 이미 입금된 건이면 결제 완료로 표시하면 됩니다.'
-    : '고객 이메일이 없어 독촉 메일을 보낼 수 없습니다. 청구서에서 수신 이메일을 확인해주세요.';
+  const askLine = (l) => (remindable
+    ? (l === 'en' ? 'Decide whether to send a payment reminder. If it is already paid, mark it as paid.' : '독촉 메일을 보낼지 확인해주세요. 이미 입금된 건이면 결제 완료로 표시하면 됩니다.')
+    : (l === 'en' ? 'No customer email, so a reminder cannot be sent. Check the recipient email on the invoice.' : '고객 이메일이 없어 독촉 메일을 보낼 수 없습니다. 청구서에서 수신 이메일을 확인해주세요.'));
 
-  const bodyParts = [
-    `${invoice.title || invoice.invoice_number} · ${totalStr}`,
-    project ? `프로젝트 "${project.name}"` : null,
-    `결제 기한 ${String(invoice.due_date).slice(0, 10)}`,
-    askLine,
-  ].filter(Boolean);
+  const bodyOf = (l) => [
+    `${invoice.title || invoice.invoice_number} · ${totalStr(l)}`,
+    project ? (l === 'en' ? `Project "${project.name}"` : `프로젝트 "${project.name}"`) : null,
+    `${l === 'en' ? 'Due' : '결제 기한'} ${String(invoice.due_date).slice(0, 10)}`,
+    askLine(l),
+  ].filter(Boolean).join(' · ');
 
   const { notifyMany } = require('../routes/notifications');
   await notifyMany({
@@ -104,9 +106,9 @@ async function handleOverdueInvoice(invoice, today = new Date(), ioApp = null) {
     businessId: invoice.business_id,
     eventKind: 'invoice',
     title,
-    body: bodyParts.join(' · '),
+    body: bodyOf,
     link: `${appUrl()}/bills?tab=invoices&invoice=${invoice.id}`,
-    ctaLabel: remindable ? '독촉 보낼지 확인' : '청구서 보기',
+    ctaLabel: (l) => (remindable ? (l === 'en' ? 'Review reminder' : '독촉 보낼지 확인') : (l === 'en' ? 'View invoice' : '청구서 보기')),
     workspaceName,
     entityType: 'invoice',
     entityId: invoice.id,

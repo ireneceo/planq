@@ -18,9 +18,9 @@ function escapeHtml(s) {
     .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 }
 
-function formatMoney(n, currency = 'KRW') {
+function formatMoney(n, currency = 'KRW', lang = 'ko') {
   const num = Number(n || 0);
-  if (currency === 'KRW') return num.toLocaleString('ko-KR') + '원';
+  if (currency === 'KRW') return lang === 'en' ? '₩' + num.toLocaleString('en-US') : num.toLocaleString('ko-KR') + '원';
   if (currency === 'USD') return '$' + num.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   if (currency === 'EUR') return '€' + num.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   if (currency === 'JPY') return '¥' + num.toLocaleString('ja-JP');
@@ -103,8 +103,11 @@ const BASE_CSS = `
 `;
 
 // ─── 청구서 PDF ───
-function invoicePdfHtml(inv, sender, client) {
-  const isForeign = inv.currency && inv.currency !== 'KRW';
+function invoicePdfHtml(inv, sender, client, opts = {}) {
+  // 언어 = 받는 사람 언어(services/invoiceLang.invoiceLangOf) — 2026-12-08 부터. lang 을 안 주면 옛 규칙(통화)으로.
+  //   (변수 이름 isForeign 은 «영어판» 뜻으로 남겨 둔다 — 아래 40여 곳이 같이 쓴다)
+  const isForeign = opts.lang ? opts.lang === 'en' : !!(inv.currency && inv.currency !== 'KRW');
+  const moneyLang = isForeign ? 'en' : 'ko';
   const isSplit = inv.installment_mode === 'split' && Array.isArray(inv.installments) && inv.installments.length > 0;
   const tax = Number(inv.tax_amount || 0);
   const grand = Number(inv.grand_total || 0);
@@ -126,8 +129,8 @@ function invoicePdfHtml(inv, sender, client) {
     <tr>
       <td>${escapeHtml(it.description || it.name || '')}${it.detail ? `<br/><span style="color:#94A3B8;font-size:10px;white-space:pre-wrap;">${escapeHtml(it.detail)}</span>` : ''}</td>
       <td class="num">${Number(it.quantity || 1).toLocaleString()}</td>
-      <td class="num">${formatMoney(it.unit_price, inv.currency)}</td>
-      <td class="num">${formatMoney(it.amount || (Number(it.quantity || 1) * Number(it.unit_price || 0)), inv.currency)}</td>
+      <td class="num">${formatMoney(it.unit_price, inv.currency, moneyLang)}</td>
+      <td class="num">${formatMoney(it.amount || (Number(it.quantity || 1) * Number(it.unit_price || 0)), inv.currency, moneyLang)}</td>
     </tr>
   `).join('');
 
@@ -148,7 +151,7 @@ function invoicePdfHtml(inv, sender, client) {
             <td>${i.installment_no}</td>
             <td>${escapeHtml(i.label || '')}</td>
             <td class="num">${Number(i.percent || 0).toFixed(1)}</td>
-            <td class="num">${formatMoney(i.amount, inv.currency)}</td>
+            <td class="num">${formatMoney(i.amount, inv.currency, moneyLang)}</td>
             <td>${fmtDate(i.due_date)}</td>
             <td>${i.status === 'paid' ? (isForeign ? '✓ Paid' : '✓ 결제완료') : (i.status === 'overdue' ? (isForeign ? 'Overdue' : '연체') : (isForeign ? 'Pending' : '대기'))}</td>
           </tr>
@@ -224,11 +227,11 @@ function invoicePdfHtml(inv, sender, client) {
   </table>
 
   <div class="totals">
-    <div class="row"><div class="label">${isForeign ? `Subtotal (excl. ${escapeHtml(taxName)})` : `공급가액 (${escapeHtml(taxName)} 별도)`}</div><div class="val">${formatMoney(subtotal, inv.currency)}</div></div>
+    <div class="row"><div class="label">${isForeign ? `Subtotal (excl. ${escapeHtml(taxName)})` : `공급가액 (${escapeHtml(taxName)} 별도)`}</div><div class="val">${formatMoney(subtotal, inv.currency, moneyLang)}</div></div>
     ${tax > 0
-      ? `<div class="row"><div class="label">${escapeHtml(taxName)} ${ratePct}%</div><div class="val">${formatMoney(tax, inv.currency)}</div></div>`
-      : `<div class="row"><div class="label">${isForeign ? `No ${escapeHtml(taxName)}` : `${escapeHtml(taxName)} 없음`}</div><div class="val">${formatMoney(0, inv.currency)}</div></div>`}
-    <div class="row grand"><div class="label">${isForeign ? (tax > 0 ? `Total Due (incl. ${escapeHtml(taxName)})` : 'Total Due') : (tax > 0 ? `합계 (${escapeHtml(taxName)} 포함)` : '합계')}</div><div class="val">${formatMoney(grand, inv.currency)}</div></div>
+      ? `<div class="row"><div class="label">${escapeHtml(taxName)} ${ratePct}%</div><div class="val">${formatMoney(tax, inv.currency, moneyLang)}</div></div>`
+      : `<div class="row"><div class="label">${isForeign ? `No ${escapeHtml(taxName)}` : `${escapeHtml(taxName)} 없음`}</div><div class="val">${formatMoney(0, inv.currency, moneyLang)}</div></div>`}
+    <div class="row grand"><div class="label">${isForeign ? (tax > 0 ? `Total Due (incl. ${escapeHtml(taxName)})` : 'Total Due') : (tax > 0 ? `합계 (${escapeHtml(taxName)} 포함)` : '합계')}</div><div class="val">${formatMoney(grand, inv.currency, moneyLang)}</div></div>
   </div>
 
   ${installmentsBlock}

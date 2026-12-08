@@ -151,6 +151,9 @@ async function billOneSubscription(sub, today = new Date()) {
     return { subscription_id: sub.id, skipped: 'already_billed', invoice_id: already.id, healed };
   }
 
+  // 받는 사람 언어 — 청구서 메모(PDF 에 찍힘)·메일이 같은 언어(services/invoiceLang · 2026-12-08)
+  const invLang = await require('./invoiceLang').invoiceLangOf({ business_id: sub.business_id, client_id: client.id, currency: sub.currency || business.default_currency || 'KRW' });
+
   const invoicePayload = (number) => ({
     business_id: sub.business_id,
     project_id: null,
@@ -159,7 +162,7 @@ async function billOneSubscription(sub, today = new Date()) {
     idempotency_key: idemKey,
     title,
     due_date: dueDate.toISOString().slice(0, 10),
-    notes: '정기 구독 자동 청구',
+    notes: invLang === 'en' ? 'Recurring subscription invoice' : '정기 구독 자동 청구',
     created_by: creatorId,
     owner_user_id: creatorId,
     installment_mode: 'single',
@@ -254,9 +257,14 @@ async function billOneSubscription(sub, today = new Date()) {
           dueDate: invoice.due_date, senderName: business.brand_name || business.name || '',
           ...require('./workspaceSender').workspaceSender(business),
           // 첨부 유무 분기 — 첨부 없이 "첨부된 청구서" 라고 안내하면 거짓.
-          message: attachments
-            ? '정기 구독 자동 청구 메일입니다. 결제 안내는 첨부된 청구서를 참고해주세요.'
-            : '정기 구독 자동 청구 메일입니다. 아래 버튼으로 청구서를 확인하고 결제 안내를 참고해주세요.',
+          lang: invLang,
+          message: invLang === 'en'
+            ? (attachments
+              ? 'This is your subscription invoice. Payment details are in the attached invoice.'
+              : 'This is your subscription invoice. Use the button below to view it and see how to pay.')
+            : (attachments
+              ? '정기 구독 자동 청구 메일입니다. 결제 안내는 첨부된 청구서를 참고해주세요.'
+              : '정기 구독 자동 청구 메일입니다. 아래 버튼으로 청구서를 확인하고 결제 안내를 참고해주세요.'),
           shareUrl, attachments,
         });
       } catch (e) { console.warn('[clientSub email async] sub', sub.id, e.message); }
@@ -270,10 +278,13 @@ async function billOneSubscription(sub, today = new Date()) {
         const { notifyMany } = require('../routes/notifications');
         await notifyMany({
           userIds: members.map((m) => m.user_id), businessId: sub.business_id, eventKind: 'invoice',
-          title: '정기 구독 청구서 검토 요청',
-          body: `${title} 초안이 생성되었습니다. 검토 후 발송해주세요.`,
+          // 받는 멤버 언어로(notify 가 함수를 그 사람 users.language 로 푼다)
+          title: (l) => (l === 'en' ? 'Subscription invoice ready for review' : '정기 구독 청구서 검토 요청'),
+          body: (l) => (l === 'en'
+            ? `A draft invoice "${title}" was created. Review it and send.`
+            : `${title} 초안이 생성되었습니다. 검토 후 발송해주세요.`),
           link: `${appUrl()}/bills?tab=invoices&invoice=${invoice.id}`,
-          ctaLabel: '검토하기', workspaceName: business.brand_name || business.name || null,
+          ctaLabel: (l) => (l === 'en' ? 'Review' : '검토하기'), workspaceName: business.brand_name || business.name || null,
         });
       } catch (e) { console.warn('[clientSub notify async] sub', sub.id, e.message); }
     });

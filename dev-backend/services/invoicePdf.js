@@ -32,7 +32,8 @@ async function buildInvoicePdf(invoiceId) {
   const c = invoice.Client?.toJSON() || {};
   const r = recipientOf(invoice, invoice.Client || null);
   const recipient = { ...c, biz_name: r.name, biz_tax_id: r.tax_id, biz_ceo: r.ceo, biz_address: r.address };
-  const html = invoicePdfHtml(invoice.toJSON(), business?.toJSON() || {}, recipient);
+  const lang = await require('./invoiceLang').invoiceLangOf(invoice);
+  const html = invoicePdfHtml(invoice.toJSON(), business?.toJSON() || {}, recipient, { lang });
   return { pdf: await renderPdfFromHtml(html), invoice };
 }
 

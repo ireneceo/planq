@@ -1239,6 +1239,7 @@ router.post('/:businessId/email-threads/:id/messages',
             date: qSrc.sent_at, fromName: qSrc.from_name, fromEmail: qSrc.from_email,
             bodyHtml: qSrc.body_html, bodyText: qSrc.body_text,
             locale: locale === 'en' ? 'en' : 'ko',
+            timeZone: await require('../services/emailQuote').senderTimeZone(req.user.id, businessId),   // 보내는 사람 시간대(서울 고정이던 것)
           });
         }
       } catch (e) { console.warn('[qmail] buildQuote', e.message); }
@@ -1580,6 +1581,7 @@ router.post('/:businessId/email-threads/:id/forward',
           cc: addrLabel(srcMsg.cc_emails),
           subject: srcMsg.subject,
           locale: fwdLocale === 'en' ? 'en' : 'ko',
+          timeZone: await require('../services/emailQuote').senderTimeZone(req.user.id, businessId),
         });
         // 원문의 **내용은** 가공하지 않는다 — sanitize/에디터를 통과시키면 원문 보존이 깨진다.
         //   다만 <body> 껍데기의 배경은 원문 블록 안에 가둔다(isolateForwardedHtml).

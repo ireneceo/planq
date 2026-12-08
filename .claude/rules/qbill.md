@@ -52,3 +52,10 @@ paths:
 - 증빙 탭·확인 필요·프로젝트 단계가 같은 술어(`buildReceiptRows`·`taxIssueUnitsOf` — pending 에 선발행 포함). 대상 상태 sent·partially_paid·overdue. 분할은 지급기한 14일 안 미결제·미발행 회차(기한 없으면 가장 앞 1개 — 발송 때 전 회차가 sent 가 되므로 상태로 고르지 않는다). 권장일 max(발송+3, 지급기한−7) · `due_kind:'pre_payment'`(연체 수에 안 셈).
 - 법 문구(법정 기한·위반·가산세) 금지 — 발행 후 7일 넘게 미입금이면 «발행 후 N일 미입금»(증빙 탭만, 대시보드엔 없음).
 - 확정 문 `PATCH /:biz/:id/receipt-timing`(대표 전용 · 발행됐거나 미결제 발송 상태가 아니면 바꿀 때 409) — `routes/invoice_receipt_settings.js`(invoices.js 앞 마운트). 공개 receipt-request 의 `timing` 은 희망뿐(발행자 확정·발행됨·열린 청구서 아님이면 무시 `timing_ignored`) · 공개 응답에 고객 기본값 칸 없음 · 고객 문구는 확정이면 «먼저 발행해 드립니다», 희망뿐이면 «요청을 전달했습니다».
+
+## 청구서를 받는 사람 언어는 **한 함수**가 정한다 (2026-12-08)
+
+- 정본 `services/invoiceLang.invoiceLangOf(invoice)` — ① 고객 계정 users.language ② 받는 주소로 가입한 계정 ③ 원화 아닌 청구서 = 영어 ④ 워크스페이스 기본 언어 ⑤ 한국어.
+- 쓰는 곳: 청구서 PDF(`invoicePdf` → `invoicePdfHtml(..., { lang })`) · 청구서 메일(발송·재발송·미리보기·정기청구·구독청구) · 결제 안내(독촉) · 증빙 발행·정정 메일 · 고객 대화방 청구서 카드 대체 글 · 정기청구 제목/항목/메모(저장되는 글이라 만들 때 정한다).
+- 미리보기(나에게)도 **고객이 받을 언어**로 — 받는 주소가 아니라 청구서로 판정한다.
+- 한국어 메일은 종전과 바이트 단위로 같다(2026-12-08 실측 8/8). 영어판 문구 표 `emailService INVOICE_MAIL_TEXT` · 회귀 `node dev-backend/scripts/check-mail-lang.js`(청구 8종 포함 18종 × 2언어).

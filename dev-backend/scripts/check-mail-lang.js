@@ -14,6 +14,14 @@ const cases = [
   ['billing-usd-card', (l) => T.billingInstructionEmailHtml({ kind: 'plan', workspaceName: 'Acme', itemName: 'Basic', cycle: 'monthly', amount: 39, currency: 'USD', paymentId: 9, configured: false, lang: l })],
   ['billing-krw-addon', (l) => T.billingInstructionEmailHtml({ kind: 'addon', workspaceName: 'Acme', itemName: 'Extra member', quantity: 2, daysRemain: 15, amount: 4900, currency: 'KRW', paymentId: 9, configured: true, accountInfo: 'KB 123', lang: l })],
   ['unread', (l) => T.unreadNotificationEmailHtml({ name: 'Ann', items: [{ title: 'Task done' }, { title: 'New message' }], count: 3, workspaceName: 'Acme', lang: l })],
+  ['invoice-krw', (l) => T.invoiceEmailHtml({ invoiceNumber: 'INV-1', title: 'Web build', total: 1100000, currency: 'KRW', dueDate: '2026-12-31', senderName: 'Bob', workspaceName: 'Acme', message: 'thanks', shareUrl: 'https://x/p', payerCode: 'A12 Acme', willIssueTax: true, lang: l })],
+  ['invoice-usd', (l) => T.invoiceEmailHtml({ invoiceNumber: 'INV-2', title: 'Retainer', total: 390, currency: 'USD', senderName: 'Bob', workspaceName: 'Acme', shareUrl: 'https://x/p', lang: l })],
+  ['reminder-overdue', (l) => T.paymentReminderEmailHtml({ invoiceNumber: 'INV-1', title: 'Web build', total: 1100000, currency: 'KRW', dueDate: '2026-12-01', daysOverdue: 3, workspaceName: 'Acme', shareUrl: 'https://x/p', payerCode: 'A12 Acme', lang: l })],
+  ['reminder-due', (l) => T.paymentReminderEmailHtml({ invoiceNumber: 'INV-1', title: 'Web build', total: 39, currency: 'USD', dueDate: '2026-12-31', daysOverdue: 0, workspaceName: 'Acme', shareUrl: 'https://x/p', lang: l })],
+  ['receipt-tax', (l) => T.receiptIssuedEmailHtml({ kind: 'tax', invoiceNumber: 'INV-1', title: 'Web build', receiptNo: '2026-1', issuedAt: '2026-12-08', workspaceName: 'Acme', shareUrl: 'https://x/p', lang: l })],
+  ['receipt-cash', (l) => T.receiptIssuedEmailHtml({ kind: 'cash', invoiceNumber: 'INV-1', title: 'Web build', receiptNo: '99', workspaceName: 'Acme', shareUrl: 'https://x/p', lang: l })],
+  ['receipt-amend', (l) => T.receiptCorrectionEmailHtml({ kind: 'tax', reason: 'amount', invoiceNumber: 'INV-1', title: 'Web build', correctedNo: 'M-1', writtenAt: '2026-12-08', workspaceName: 'Acme', shareUrl: 'https://x/p', customerNote: 'note', lang: l })],
+  ['receipt-cash-cancel', (l) => T.receiptCorrectionEmailHtml({ kind: 'cash', reason: 'cancel', invoiceNumber: 'INV-1', title: 'Web build', correctedNo: 'C-1', workspaceName: 'Acme', lang: l })],
   ['notify', (l) => T.notificationEmailHtml({ title: 'Task done', body: 'x', link: 'https://x/t', workspaceName: 'Acme', lang: l })],
 ];
 let fail = 0;
