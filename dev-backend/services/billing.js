@@ -427,6 +427,9 @@ async function createPendingSubscription({ businessId, planCode, cycle, userId, 
   if (price == null) throw new Error('price_not_available');
   if (price === 0) throw new Error('use_downgrade_for_free');
 
+  // 옛 미결제 청구의 열린 카드 결제창을 먼저 닫는다 — 교체된 청구에 돈만 들어오는 길을 막는다(트랜잭션 전 · Stripe API).
+  await require('./pendingPlanSync').expireReplaceableSessions(businessId);
+
   const t = await sequelize.transaction();
   try {
     // 기존 '미결제 pending' 체크아웃만 replaced (재오픈/재클릭 dedupe).

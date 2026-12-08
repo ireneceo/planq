@@ -48,7 +48,9 @@ const PendingAddonInvoices: React.FC<Props> = ({ businessId, items, plan, bankIn
                     : ''}
                   {notified
                     ? t('addonDue.waitingHint', '입금 통보가 접수되었습니다. 관리자가 확인하면 결제 완료로 바뀝니다.')
-                    : t('addonDue.hint', '한도는 이미 적용돼 있습니다. 계좌이체로 입금하신 뒤 "입금했어요" 를 눌러주세요.')}
+                    : (ap.currency || 'KRW') !== 'KRW'
+                      ? t('addonDue.hintCard', '한도는 이미 적용돼 있습니다. «결제 진행하기» 를 눌러 카드로 결제해 주세요.')
+                      : t('addonDue.hint', '한도는 이미 적용돼 있습니다. 계좌이체로 입금하신 뒤 "입금했어요" 를 눌러주세요.')}
                 </PayDueHint>
               </PayDueInfo>
               <PayDueBtn type="button" onClick={() => setOpen(ap)} $notified={notified} data-testid={`addon-due-open-${ap.id}`}>

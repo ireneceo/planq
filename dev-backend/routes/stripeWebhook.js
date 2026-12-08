@@ -9,6 +9,25 @@ const { getStripeForMerchant, getStripeKeysForMerchant } = require('../services/
 const billing = require('../services/billing');
 const Payment = require('../models/Payment');
 
+// 확정하지 못한 카드 결제 — 돈은 Stripe 에 들어왔는데 PlanQ 청구는 그대로다. Stripe 에는 200 을 돌려줘 재전송이 없으므로
+//   사람이 알아야 한다(2026-12-08 Fable 해외 USD 2차 지적 ③). 알림 실패는 웹훅 응답을 막지 않는다.
+function alertAdmins(pay, what) {
+  setImmediate(() => {
+    try {
+      const { notifyPlatformAdmins, APP_URL } = require('../services/platformNotify');
+      const amountStr = require('../services/money').formatMoney(pay.amount, pay.currency, 'ko');
+      notifyPlatformAdmins({
+        eventKind: 'payment',
+        title: `카드 결제 확인 필요 — 결제 #${pay.id} (${amountStr})`,
+        body: `워크스페이스 ID ${pay.business_id}. ${what}.`,
+        link: `${APP_URL}/admin/payments?id=${pay.id}`,
+        ctaLabel: '결제 보기',
+        relatedEntityId: pay.id,
+      }).catch(() => null);
+    } catch { /* noop */ }
+  });
+}
+
 // audit-exempt: 결제 확정 감사는 services/billing.markPaymentPaid 가 쓴다. 서명 실패·불일치는 무인증 입력이라 감사하지 않는다(AUDIT_GAPS §B)
 router.post('/', async (req, res) => {
   const sig = req.headers['stripe-signature'];
@@ -37,6 +56,12 @@ router.post('/', async (req, res) => {
       const kind = obj.metadata?.kind;
       if (paymentId && (kind === 'saas_subscription' || kind === 'saas_addon')) {
         const pay = await Payment.findByPk(paymentId);
+        // 결제가 끝난 이벤트인데 청구가 이미 닫혀 있다(교체·취소) — 돈은 받았는데 확정할 곳이 없다. 관리자에게 알린다.
+        //   checkout.session.completed 만 본다(payment_intent.succeeded 는 같은 결제의 두 번째 이벤트라 알림이 겹친다).
+        if (pay && pay.status !== 'pending' && pay.status !== 'paid' && event.type === 'checkout.session.completed') {
+          console.error(`[stripe-webhook] 닫힌 청구에 카드 결제 도착 — 결제 #${pay.id} status=${pay.status}`);
+          alertAdmins(pay, `닫힌 청구(${pay.status})에 카드 결제가 들어옴 — Stripe 에서 환불하거나 수동 처리`);
+        }
         if (pay && pay.status === 'pending') {
           // ★ 금액·통화 대조 — Stripe 가 받은 값이 결제 건과 다르면 확정하지 않는다(설계 docs/OVERSEAS_USD_BILLING_DESIGN.md «불일치 → 확정 안 됨»).
           //   session 은 amount_total, payment_intent 는 amount. 값이 없는 이벤트는 대조 없이(옛 동작).
@@ -46,6 +71,7 @@ router.post('/', async (req, res) => {
           const wantMinor = toMinorUnits(pay.amount, pay.currency);
           if ((paidMinor != null && paidMinor !== wantMinor) || (paidCur && paidCur !== String(pay.currency || 'KRW').toUpperCase())) {
             console.error(`[stripe-webhook] 금액·통화 불일치 — 결제 #${pay.id} 확정 안 함 (받음 ${paidMinor} ${paidCur} / 결제 건 ${wantMinor} ${pay.currency})`);
+            alertAdmins(pay, `금액·통화 불일치 (받음 ${paidMinor} ${paidCur} / 청구 ${wantMinor} ${pay.currency})`);
             return res.json({ received: true, mismatch: true });
           }
           await pay.update({

@@ -427,11 +427,21 @@ router.post('/:businessId/checkout', authenticateToken, checkBusinessAccess, asy
     // ★ 보너스 개월은 **선택지 코드**로만 받는다. 개월 수를 본문으로 받으면 12 를 적어 1년을 가져간다.
     //   모르는 코드는 서비스가 0 으로 떨어뜨린다(fail-closed) — 여기서 400 을 내지 않는 이유는
     //   옛 프론트가 이 필드 없이 부르는 것을 그대로 통과시키기 위해서다.
-    const result = await billing.createPendingSubscription({
-      businessId, planCode: plan_code, cycle, userId: req.user.id, currency,
-      taxInvoice: taxInvoiceIn,
-      trialOption: typeof trial_option === 'string' ? trial_option : null,
-    });
+    let result;
+    try {
+      result = await billing.createPendingSubscription({
+        businessId, planCode: plan_code, cycle, userId: req.user.id, currency,
+        taxInvoice: taxInvoiceIn,
+        trialOption: typeof trial_option === 'string' ? trial_option : null,
+      });
+    } catch (e) {
+      // 옛 청구의 카드 결제창이 이미 결제됐거나(웹훅이 곧 확정) 확인이 안 되면 교체하지 않는다 — pendingPlanSync.expireReplaceableSessions
+      if (e.code === 'card_payment_in_progress' || e.code === 'card_session_check_failed') {
+        if (prevCountry !== undefined) await Business.update({ billing_country: prevCountry }, { where: { id: businessId } });
+        return errorResponse(res, e.code, 409);
+      }
+      throw e;
+    }
     // 사이클 N+51 — audit. 결제 요청 (Subscription + pending Payment)
     require('../services/auditService').logAudit(req, {
       action: 'subscription.checkout',

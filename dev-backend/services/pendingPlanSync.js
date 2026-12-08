@@ -33,6 +33,40 @@ async function releaseStripeSession(businessId) {
   }
 }
 
+// 미결제 플랜 청구를 «교체» 로 닫기 전에(새 체크아웃·체험 플랜 전환) — 그 청구들에 열린 카드 결제창이 있으면 먼저 만료시킨다.
+//   안 그러면 옛 결제창으로 낸 돈이 canceled 결제에 도착해 확정도 기록도 없이 남는다(2026-12-08 Fable 해외 USD 2차 지적 ②).
+//   이미 결제 완료(complete)된 창이 있으면 교체하지 않는다 — 웹훅이 곧 확정한다(409 card_payment_in_progress).
+//   Stripe 를 확인할 수 없으면(API 실패) 역시 교체하지 않는다(card_session_check_failed) — 돈만 들어오는 길보다 다시 누르게 하는 쪽.
+//   키가 아예 없으면(카드 결제를 끈 뒤) 열린 창도 결제될 수 없으므로 그대로 진행한다.
+async function expireReplaceableSessions(businessId) {
+  const { Op } = require('sequelize');
+  const pays = await Payment.findAll({
+    where: { business_id: businessId, kind: 'plan', status: 'pending', stripe_session_id: { [Op.ne]: null } },
+    attributes: ['id', 'stripe_session_id'],
+  });
+  if (!pays.length) return { expired: 0 };
+  let stripe;
+  try { stripe = await require('./stripeService').getStripeForMerchant('platform'); } catch { return { expired: 0, skipped: 'no_stripe' }; }
+  let expired = 0;
+  for (const pay of pays) {
+    let s;
+    try { s = await stripe.checkout.sessions.retrieve(pay.stripe_session_id); } catch (e) {
+      console.warn('[pendingPlanSync] session retrieve failed', pay.id, e.message);
+      const err = new Error('card_session_check_failed'); err.code = 'card_session_check_failed'; throw err;
+    }
+    if (s && s.status === 'complete') { const err = new Error('card_payment_in_progress'); err.code = 'card_payment_in_progress'; throw err; }
+    if (s && s.status === 'open') {
+      try { await stripe.checkout.sessions.expire(pay.stripe_session_id); } catch (e) {
+        console.warn('[pendingPlanSync] session expire failed', pay.id, e.message);
+        const err = new Error('card_session_check_failed'); err.code = 'card_session_check_failed'; throw err;
+      }
+    }
+    await Payment.update({ stripe_session_id: null }, { where: { id: pay.id, status: 'pending', stripe_session_id: pay.stripe_session_id } });
+    expired += 1;
+  }
+  return { expired };
+}
+
 // 트랜잭션 안에서 — 금액을 맞출 미결제 플랜 청구를 찾아 먼저 잠근다(biz 보다 먼저).
 async function lockPayablePending(businessId, t) {
   const billing = require('./billing');
@@ -102,4 +136,4 @@ function notifyIfChanged(result) {
   });
 }
 
-module.exports = { releaseStripeSession, lockPayablePending, syncPendingPlanAmount, notifyIfChanged, isFrozen };
+module.exports = { releaseStripeSession, expireReplaceableSessions, lockPayablePending, syncPendingPlanAmount, notifyIfChanged, isFrozen };

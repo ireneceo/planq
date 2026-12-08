@@ -67,6 +67,11 @@ async function trialPlanHandler(req, res, next) {
     }
 
     const fromPlan = biz.plan;
+    // 옛 사전청구의 열린 카드 결제창을 먼저 닫는다(교체된 청구에 돈만 들어오는 길 — pendingPlanSync.expireReplaceableSessions).
+    try { await require('../services/pendingPlanSync').expireReplaceableSessions(businessId); } catch (e) {
+      if (e.code === 'card_payment_in_progress' || e.code === 'card_session_check_failed') return errorResponse(res, e.code, 409);
+      throw e;
+    }
     const t = await sequelize.transaction();
     try {
       // 옛 플랜 금액으로 만든 미결제 사전청구를 닫는다 — 결제 확정과 같은 «교체» 표시(billing.replacePendingCheckout).

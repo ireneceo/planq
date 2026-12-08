@@ -416,6 +416,7 @@
     "waitingTitle": "Add-on invoice — awaiting confirmation",
     "period": "For {{from}} – {{to}}",
     "hint": "The limit is already applied. Pay by bank transfer, then click \"I have paid\".",
+    "hintCard": "The limit is already applied. Click \"Proceed to payment\" to pay by card.",
     "waitingHint": "We received your payment notice. It is marked paid once an admin confirms it."
   },
   "referral": {
