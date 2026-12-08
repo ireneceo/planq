@@ -262,7 +262,7 @@ const ScopeRow = styled.div`
   }
 `;
 const ScopeDivider = styled.span`
-  width: 1px; height: 20px; background: #E2E8F0; flex-shrink: 0;
+  width: 1px; height: 1.25rem;   /* 장식 구분선(컨트롤 아님) — 20px */ background: #E2E8F0; flex-shrink: 0;
   @media (max-width: 640px) { display: none; }
 `;
 const ScopeBtn = styled(SegmentedBtn)`
