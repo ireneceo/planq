@@ -2483,6 +2483,8 @@ const CardName = styled.div`padding:8px 10px 2px;font-size:0.875rem;font-weight:
 const CardMeta = styled.div`padding:0 10px;font-size:0.6875rem;color:#64748B;display:flex;gap:4px;
   /* 한 줄 계약 — 넘치면 업로더가 줄어든다(아래 MetaFlex). 줄바꿈하지 않는다. */
   align-items:center;flex-wrap:nowrap;min-width:0;white-space:nowrap;
+  /* 휴지통이 없는 카드(채팅 출처 등)와 있는 카드의 글자 줄이 같은 행에서 6px 어긋났다 — 버튼 높이를 하한으로. */
+  box-sizing:content-box;min-height:28px;@media (max-width:1024px){min-height:36px;} /* 하한은 바닥 여백(10px) 빼고 */
   &:last-child{padding-bottom:10px;margin-top:2px;}
   /* 좁은 카드(≈180px)에선 업로더가 이미 0px 로 줄어 안 보인다 — 빈 칸과 구분점이 자리만 먹어
      용량이 «181.7 KB» 처럼 길면 줄이 9~11px 넘쳤다(2026-12-08 실측). 그 폭에선 아예 뺀다.
@@ -2515,10 +2517,12 @@ const HCAct = styled.div``;
    칸이 좁아지면 **눌려 겹쳤다**(2026-09-20). 넘치면 가로로 자른다 — wrap 은 행 높이를 흔든다. */
 const SourcePill = styled.span<{ $src: FileSource }>`flex-shrink:0;white-space:nowrap;padding:2px 8px;border-radius:999px;font-size:0.625rem;font-weight:700;letter-spacing:.2px;${p => srcStyle(p.$src)}`;
 /* 진행률은 아이콘 자리에 그대로 들어간다 — 행 폭이 바뀌면 목록 전체가 흔들린다. */
+/* 기본색 #64748B — 옛 #94A3B8 은 흰 바탕 대비 2.6:1 로 폰에서 흐렸다(2026-12-08 Fable 완료 점검 지적). */
 const IconBtn = styled.button`
   width:28px;height:28px;display:flex;align-items:center;justify-content:center;
-  background:transparent;border:none;color:#94A3B8;border-radius:6px;cursor:pointer;
+  background:transparent;border:none;color:#64748B;border-radius:6px;cursor:pointer;
   &:hover{background:#FEE2E2;color:#DC2626;}
+  &:focus-visible{outline:2px solid #14B8A6;outline-offset:1px;}
 `;
 
 /* 분류 표시 — 출처 칩과 **같은 줄에 나란히**. 누르는 것이 아니다(버튼으로 만들면 이동과 헷갈린다). */
