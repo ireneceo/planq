@@ -165,7 +165,12 @@ function renderPage(template, p) {
     ...(p.paragraphs || []).map((t) => `<p>${esc(t)}</p>`),
     navHtml,
   ].join('\n      ');
-  h = h.replace(/<noscript>[\s\S]*?<\/noscript>/, `<noscript>\n      ${body}\n    </noscript>`);
+  // ★ 2026-12-08 — <body> 안의 noscript 만 바꾼다. 머리(<head>)에 글꼴용 <noscript><link…> 가 먼저 있어
+  //   종전 정규식(첫 noscript)이 그것을 페이지 요약으로 덮고, 본문의 «홈 한국어 요약»은 모든 페이지(/en/ 포함)에 남았다.
+  const bodyAt = h.indexOf('<body>');
+  if (bodyAt >= 0) {
+    h = h.slice(0, bodyAt) + h.slice(bodyAt).replace(/<noscript>[\s\S]*?<\/noscript>/, `<noscript>\n      ${body}\n    </noscript>`);
+  }
   // ★ 2026-09-22 — 본문을 <div id="root"> **안에도** 넣는다. <noscript> 는 구글이 가볍게 보고 AI 크롤러의
   //   본문 추출기는 버린다(네이버·GPTBot·Perplexity 는 JS 를 대개 돌리지 않는다 → 그동안 제목 한 줄만 봤다).
   //   화면에는 안 보이고(시각 숨김), 앱이 뜨면 React(createRoot)가 root 를 통째로 갈아끼워 사라진다 —
