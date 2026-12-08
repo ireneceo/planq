@@ -9,7 +9,9 @@
 - 전체 검사 189 중 실패 6: deploygate = 지난 개발완료에서 이미 고침(오늘 106/106) · delivver·socialadmin = **검사기 낡음**(12-06 사람 카드로 댓글 머리 첫 span 이 이름 · 3ea0cc91c 로 영상 자동 글이 목록에서 빠지고 채널 카드 첫 버튼이 [연결]) → 검사기 고침, 밤 실패(같은 화면) → 지금 통과 · docscollapse·saleintake·leavesave = 밤 부하 흔들림(재실행 통과). 5스위트 재실행 총 실패 0. guard 91/92 통과.
 - 운영 반영: 다음 배포 때. Fable 미검증(자체 검증) — 화면 null 방어 1곳 + 검사기 2개.
 
-### 답 기다림: 운영 nginx 보안 헤더에 유튜브 재생 허용 넣기 — 운영 서버에서 sudo 한 줄 (방 36695c87 · 2026-12-07 · [Opus])
+### ✅ 완료: 운영 배포 v1.70.26 + 운영 nginx 유튜브 재생 허용 (방 36695c87 · 2026-12-08 확인: planq.kr / · /talk · /admin/videos frame-src 에 youtube-nocookie 있음)
+
+### 답 기다림 (이전): 운영 nginx 보안 헤더에 유튜브 재생 허용 넣기 → Irene «했어요» — 운영 서버에서 sudo 한 줄 (방 36695c87 · 2026-12-07 · [Opus])
 - 배포 v1.70.26 성공: 상황판 runId depmxdes7tm result ok · exit 0 · 운영 표식 12-06 05:07 → 12-07 15:17:50 · 커밋 93eef3785 · planq.kr/api/health ok.
 - 남은 것: 배포 요약 «운영 CSP: MISMATCH» — 코드에만 frame-src https://www.youtube-nocookie.com (12-06 영상 공방 유튜브 재생). 운영은 그 전까지 유튜브 재생 창이 막힘.
 - Irene 행동: ssh -t irene@87.106.78.146 'sudo /opt/planq/scripts/apply-nginx-security-headers.sh prod' (스크립트는 배포가 운영에 실어 둠).
