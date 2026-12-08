@@ -119,7 +119,8 @@ async function closeTask(p) {
 function watchWrites(p, ids) {
   const list = [];
   const re = new RegExp(`/api/tasks/(${ids.join('|')})(/|\\?|$)`);
-  const on = (r) => { if (r.method() !== 'GET' && re.test(r.url())) list.push(`${r.method()} ${r.url().replace(/^https?:\/\/[^/]+/, '')}`); };
+  // 업무를 열면 «열어봄» 기록(POST /api/tasks/:id/seen, 2026-12-07 64d58cd57)이 나간다 — 초안 저장이 아니다.
+  const on = (r) => { if (r.method() !== 'GET' && re.test(r.url()) && !/\/seen(\?|$)/.test(r.url())) list.push(`${r.method()} ${r.url().replace(/^https?:\/\/[^/]+/, '')}`); };
   p.on('request', on);
   return { list, stop: () => p.off('request', on) };
 }
