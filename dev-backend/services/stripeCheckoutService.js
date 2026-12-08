@@ -10,6 +10,25 @@ const Payment = require('../models/Payment');
 const { ZERO_DECIMAL, toMinorUnits } = require('./money');
 const toStripeAmount = toMinorUnits;
 
+// 해외 달러(USD) 결제창에서만 — 약관 제14조(2026-12-08) 4·5항이 요구하는 것을 결제창이 실제로 받는다.
+//   청구 주소(필수) · 사업자 세금번호(EU VAT 등, 선택 입력 — EU 미제공은 약관상 거절·제한 가능) · 사업 목적 구매 진술.
+//   tax_id_collection 은 payment 모드에서 고객 객체가 있어야 해서 customer_creation 'always'.
+//   원화(KRW) 결제창은 바꾸지 않는다(한국 고객은 세금계산서 길이 따로 있다).
+//   Fable decision(2026-12-08 «첫 해외 결제 전 차단» 3) · docs/FOREIGN_TAX_LEGAL_REVIEW_2026-12-08.md
+function usdBusinessCheckoutParams(currency) {
+  if (String(currency || '').toLowerCase() !== 'usd') return {};
+  return {
+    billing_address_collection: 'required',
+    customer_creation: 'always',
+    tax_id_collection: { enabled: true },
+    custom_text: {
+      submit: {
+        message: 'Business purchase only. By paying you represent that you are buying as a business and agree to the [PlanQ Terms](https://planq.kr/terms) (Article 14: seller GIT CONSULTING SDN. BHD., prices exclude tax, reverse charge applies). EU customers: tick «purchasing as a business» and enter your VAT number.',
+      },
+    },
+  };
+}
+
 // SaaS 구독 결제 — 기존 pending Payment(createPendingSubscription 생성)를 Stripe Checkout(mode=payment)로 결제.
 //   성공은 webhook 이 markPaymentPaid 로 반영(멱등 단일 착지점). 이중결제 가드: 열린 세션 재사용(POS P1-3).
 async function startPlatformSubscriptionCheckout({ paymentId, successUrl, cancelUrl }) {
@@ -35,6 +54,7 @@ async function startPlatformSubscriptionCheckout({ paymentId, successUrl, cancel
   //   (2026-12-08 Fable 완료 검증 차단 1: 달러 애드온은 카드가 유일한 길).
   const kind = pay.kind === 'addon' ? 'saas_addon' : 'saas_subscription';
   const session = await stripe.checkout.sessions.create({
+    ...usdBusinessCheckoutParams(currency),
     mode: 'payment',
     line_items: [{
       price_data: {
@@ -90,4 +110,4 @@ async function startWorkspaceInvoiceCheckout({ businessId, invoiceId, installmen
   return { url: session.url, session_id: session.id };
 }
 
-module.exports = { startPlatformSubscriptionCheckout, startWorkspaceInvoiceCheckout, toStripeAmount, ZERO_DECIMAL };
+module.exports = { startPlatformSubscriptionCheckout, startWorkspaceInvoiceCheckout, toStripeAmount, ZERO_DECIMAL, usdBusinessCheckoutParams };
