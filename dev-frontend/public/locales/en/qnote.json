@@ -298,6 +298,28 @@
     },
     "myRole": {
       "label": "My role"
+    },
+    "noteAsk": {
+      "modeLabel": "Question mode",
+      "modeSay": "Answer to say",
+      "modeAsk": "Ask the note",
+      "submit": "Ask",
+      "placeholderLive": "Finds the answer in what's been recorded so far — e.g. What price did they quote?",
+      "placeholderSaved": "Finds the answer in this note's transcript",
+      "title": "My questions {{n}}",
+      "private": "Only you can see this",
+      "delete": "Delete this question",
+      "finding": "Searching the transcript…",
+      "notFoundLive": "That hasn't come up in the transcript so far.",
+      "notFoundSaved": "That isn't in the transcript.",
+      "unverified": "Some numbers couldn't be found in the transcript: {{nums}}",
+      "truncated": "The transcript is long, so only the part after {{time}} was checked",
+      "until": "Based on the transcript up to {{time}} of recording",
+      "errEmpty": "Nothing has been transcribed yet. Record a little more, then ask.",
+      "errBudget": "Today's AI usage limit has been reached.",
+      "errRate": "Too many questions. Please wait a moment and ask again.",
+      "errGeneric": "Couldn't create an answer.",
+      "dismiss": "Close"
     }
   },
   "memoPopup": {

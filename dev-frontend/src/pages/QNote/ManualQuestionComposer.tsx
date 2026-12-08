@@ -9,6 +9,10 @@ import React, { useState } from 'react';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
 import { isEnterAction } from '../../utils/imeKey';
+import { SegmentedToggle, SegmentedBtn } from '../../components/Common/segmentedToggle';
+
+/** say = «말할 답»(회의에서 내가 말할 답 — find-answer) · ask = «노트에게 묻기»(지금까지 녹취에서 찾아 답 — note_asks). 2026-12-08 Fable */
+export type ComposerMode = 'say' | 'ask';
 
 interface Props {
   /** 받아들였으면 true — 그때만 칸을 비운다 */
@@ -16,9 +20,12 @@ interface Props {
   busy: boolean;
   /** «듣는 쪽» 노트는 «궁금한 것을 AI에게 물어보세요» — 같은 칸, 안내만 다르다(2026-12-08 Fable) */
   placeholder?: string;
+  /** 주면 칸 앞에 두 모드 알약이 선다(생성자만 — NoteAskDock). 안 주면 옛 «말할 답» 한 가지 */
+  mode?: ComposerMode;
+  onModeChange?: (m: ComposerMode) => void;
 }
 
-const ManualQuestionComposer: React.FC<Props> = ({ onSubmit, busy, placeholder }) => {
+const ManualQuestionComposer: React.FC<Props> = ({ onSubmit, busy, placeholder, mode, onModeChange }) => {
   const { t } = useTranslation('qnote');
   const [value, setValue] = useState('');
   const submit = () => {
@@ -27,7 +34,19 @@ const ManualQuestionComposer: React.FC<Props> = ({ onSubmit, busy, placeholder }
     if (onSubmit(raw)) setValue('');
   };
   return (
-    <Bar data-testid="qnote-manual-question">
+    <Bar data-testid="qnote-manual-question" data-mode={mode || 'say'}>
+      {mode && onModeChange && (
+        <ModeToggle role="tablist" aria-label={t('page.noteAsk.modeLabel', '질문 방식') as string}>
+          <SegmentedBtn type="button" role="tab" aria-selected={mode === 'say'} $active={mode === 'say'}
+            data-testid="qnote-mode-say" onClick={() => onModeChange('say')}>
+            {t('page.noteAsk.modeSay', '말할 답')}
+          </SegmentedBtn>
+          <SegmentedBtn type="button" role="tab" aria-selected={mode === 'ask'} $active={mode === 'ask'}
+            data-testid="qnote-mode-ask" onClick={() => onModeChange('ask')}>
+            {t('page.noteAsk.modeAsk', '노트에게 묻기')}
+          </SegmentedBtn>
+        </ModeToggle>
+      )}
       <Input
         placeholder={placeholder || t('page.manualQuestion.placeholder', '직접 질문을 입력하세요 (어떤 언어든 OK — 회의언어로 자동 번역됩니다)') as string}
         value={value}
@@ -40,8 +59,9 @@ const ManualQuestionComposer: React.FC<Props> = ({ onSubmit, busy, placeholder }
           }
         }}
       />
-      <SubmitBtn onClick={submit} disabled={!value.trim() || busy}>
-        {busy ? t('page.manualQuestion.submitting', '처리 중...') : t('page.manualQuestion.submit', '답변 생성')}
+      <SubmitBtn onClick={submit} disabled={!value.trim() || busy} data-testid="qnote-manual-submit">
+        {busy ? t('page.manualQuestion.submitting', '처리 중...')
+          : mode === 'ask' ? t('page.noteAsk.submit', '묻기') : t('page.manualQuestion.submit', '답변 생성')}
       </SubmitBtn>
     </Bar>
   );
@@ -51,11 +71,14 @@ export default ManualQuestionComposer;
 
 const Bar = styled.div`
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   align-items: stretch;
   margin: 0 32px 16px;
   /* 하단 고정 UI 는 자신이 안전영역을 존중한다(앱 셸이 대신 비켜주지 않는다 — MainLayout 주석). */
   @media (max-width: 1024px) { margin: 0 16px calc(16px + var(--pq-safe-bottom, 0px)); }
+  /* 데스크탑 우하단 대화 버튼(FAB)이 오른쪽 끝 단추를 덮었다(2026-12-08 실측 1440 — 누르면 FAB 메뉴가 열림). 그 자리만큼 비운다 */
+  @media (min-width: 1025px) { margin-right: var(--pq-fab-clearance, 88px); }
   padding: 10px 12px;
   background: #ffffff;
   border: 1px solid #e2e8f0;
@@ -63,8 +86,18 @@ const Bar = styled.div`
   box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
 `;
 
+// 폰(≤640)은 알약을 입력칸 윗줄에 전체 폭으로, 그 아래 입력·단추 한 줄(Fable).
+const ModeToggle = styled(SegmentedToggle)`
+  align-self: center;
+  @media (max-width: 640px) {
+    flex-basis: 100%;
+    & > button { flex: 1; }
+  }
+`;
+
 const Input = styled.input`
   flex: 1;
+  min-width: 0;
   border: none;
   outline: none;
   font-size: 0.8125rem;

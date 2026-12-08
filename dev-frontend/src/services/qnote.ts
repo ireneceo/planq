@@ -278,6 +278,42 @@ export async function clearNoteAiRequest(sessionId: number): Promise<void> {
   if (!j.success) throw new Error(j.message || j.detail || 'ai_request_clear_failed');
 }
 
+// 2026-12-08 — 노트에게 묻기. 녹음 중·저장 후 «지금까지 녹취» 에서 AI 가 답한다(생성자 본인만 · 기록은 note_asks).
+//   녹취는 서버가 DB 에서 읽는다 — 화면은 질문만 보낸다.
+export interface NoteAskCitation { utterance_id: number; quote: string; speaker: string; time: string }
+export interface NoteAsk {
+  id: number;
+  question: string;
+  answer: string;
+  found: boolean;
+  citations: NoteAskCitation[];
+  flags: { unverified_numbers?: string[]; truncated?: boolean; from_time?: string };
+  during_recording: boolean;
+  until_time: string;
+  created_at: string;
+}
+async function noteAskJson<T>(res: Response): Promise<T> {
+  const j = await res.json().catch(() => ({}));
+  if (!res.ok || !j.success) throw new Error(j.detail || j.message || `HTTP ${res.status}`);
+  return j.data as T;
+}
+export async function createNoteAsk(sessionId: number, question: string, uiLanguage: string): Promise<NoteAsk> {
+  const res = await apiFetch(`${BASE}/sessions/${sessionId}/asks`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ question, ui_language: uiLanguage }),
+  });
+  return noteAskJson<NoteAsk>(res);
+}
+export async function listNoteAsks(sessionId: number, uiLanguage: string): Promise<NoteAsk[]> {
+  const res = await apiFetch(`${BASE}/sessions/${sessionId}/asks?ui_language=${encodeURIComponent(uiLanguage)}`);
+  return noteAskJson<NoteAsk[]>(res);
+}
+export async function deleteNoteAsk(sessionId: number, askId: number): Promise<void> {
+  const res = await apiFetch(`${BASE}/sessions/${sessionId}/asks/${askId}`, { method: 'DELETE' });
+  await noteAskJson<unknown>(res);
+}
+
 // ─── N+88 Q Note ↔ Q Task 브릿지 (Node API — /api/businesses) ───
 export interface NoteTaskCandidate {
   id: number;

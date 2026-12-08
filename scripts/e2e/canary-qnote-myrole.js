@@ -168,7 +168,8 @@ async function run() {
         `카드 ${n.card} · 배지 «${n.badge}» 보임 ${n.badgeSeen} · 왼선 ${n.border} · 답찾기 ${n.findSeen}`);
       push(`${vp.name}/③ 상단 «내 역할» 토글이 보임 · 듣는 쪽 눌림 · 가로 넘침 없음`, n.toggleSeen.length === 2 && n.toggleSeen.every(Boolean) && n.toggleChecked === 'qnote-my-role-listen' && !n.overflowX,
         `보임 [${n.toggleSeen}] · 눌림 ${n.toggleChecked} · 넘침 ${n.overflowX}`);
-      push(`${vp.name}/③ 입력칸 «궁금한 것을 AI에게 물어보세요»`, /궁금한 것/.test(n.placeholder), `«${n.placeholder}»`);
+      // 2026-12-08 «노트에게 묻기» — 듣는 쪽·저장된 노트는 질문 줄 기본이 «노트에게 묻기»(녹취에서 찾아 답) 로 바뀌었다(Fable)
+      push(`${vp.name}/③ 입력칸 «이 노트 녹취에서 찾아 답해요»(노트에게 묻기 기본)`, /녹취에서 찾아/.test(n.placeholder), `«${n.placeholder}»`);
       await page.screenshot({ path: `/tmp/qnote-myrole-${vp.width}-listen.png` }).catch(() => null);
 
       // ④ 토글 → 답하는 쪽 (양성 대조군 — 같은 판정이 뒤집혀야 한다)

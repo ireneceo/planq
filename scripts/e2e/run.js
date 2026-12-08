@@ -240,6 +240,7 @@ const SUITES = {
   agendatoday: () => require('./canary-agenda-today'),
   qnotenewnote: () => require('./canary-qnote-newnote'),
   qnotemyrole: () => require('./canary-qnote-myrole'),    // Q note «내 역할» 답하는 쪽/듣는 쪽(2026-12-08) — 설정 창 칩·노트 토글·카드 배지 3폭 · 실제 말소리 wav(STT 1분 미만)
+  qnotenoteask: () => require('./canary-qnote-noteask'),  // Q note «노트에게 묻기»(2026-12-08) — 기본 모드 3조합·묻기 묶음·근거 칩→블록·새로고침 3폭 · 실제 말소리 wav + 묻기 LLM 3회
   recleave: () => require('./canary-rec-leave'),   // Q note 녹음 중 이탈 보호(2026-11-19) — 가짜 마이크 실제 녹음 · STT 과금 몇 분
   recmulti: () => require('./canary-rec-multidevice'),   // Q note 여러 기기 녹음(2026-12-08) — 보는 기기·옮겨 녹음·다시 잇기 · 실제 말소리 wav · STT 과금 몇 분
   booking: () => require('./canary-booking'),

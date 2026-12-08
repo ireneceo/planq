@@ -298,6 +298,28 @@
     },
     "myRole": {
       "label": "내 역할"
+    },
+    "noteAsk": {
+      "modeLabel": "질문 방식",
+      "modeSay": "말할 답",
+      "modeAsk": "노트에게 묻기",
+      "submit": "묻기",
+      "placeholderLive": "지금까지 녹음된 내용에서 찾아 답해요 — 예: 아까 견적 얼마라고 했지?",
+      "placeholderSaved": "이 노트 녹취에서 찾아 답해요",
+      "title": "내 질문 {{n}}",
+      "private": "나만 보여요",
+      "delete": "이 질문 지우기",
+      "finding": "녹취에서 찾는 중…",
+      "notFoundLive": "지금까지의 녹취에는 그 내용이 없어요.",
+      "notFoundSaved": "녹취에 그 내용이 없어요.",
+      "unverified": "녹취에서 확인되지 않은 수치가 있어요: {{nums}}",
+      "truncated": "녹취가 길어 {{time}} 이후만 봤어요",
+      "until": "녹음 {{time}}까지의 녹취 기준",
+      "errEmpty": "아직 녹취된 문장이 없어요. 조금 더 녹음한 뒤 물어보세요.",
+      "errBudget": "오늘 AI 사용 한도에 닿았어요.",
+      "errRate": "질문이 너무 잦아요. 잠시 후 다시 물어보세요.",
+      "errGeneric": "답을 만들지 못했어요.",
+      "dismiss": "닫기"
     }
   },
   "memoPopup": {

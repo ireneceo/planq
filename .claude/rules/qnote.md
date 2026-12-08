@@ -63,3 +63,10 @@ q-note `POST /api/llm/custom`·`/custom/clear` 는 **생성자만**(LLM 실행 �
 - 서버 `live._maybe_interim_translate` — **commit 안 한 is_final 조각에서만**(비확정 partial X) · 채널당 동시 1건(도는 중 새 조각 = dirty 1회 더) · 간격 1초 · 타임아웃 3초 · 공백 뺀 8자↑ · 새 글자 8자↑ · 발화당 4회 · 연결당 600회 · 한도(`AIBudgetBlocked`)면 그 연결 끔. 낡은 결과는 `gen`(버퍼 비울 때 첫 await 전에 올림)이 다르면 안 보낸다.
 - 번역 술어는 `live._want_translate` 한 곳(확정·임시 공용) + 임시만: Deepgram 언어가 목적 언어와 같음·허용 언어 밖·**언어 모름(multi)** 이면 안 쏜다. 호출은 `llm_service.translate_interim`(차단을 삼키지 않는다 — `translate_text` 재사용 금지) · 장부 용도 `qn_translate_interim`. 보는 기기(`WATCH_EVENTS`)에도 보낸다.
 - 화면: `liveInterim` 저장소 `setTranslation(ch)`(확정 글자 없으면 버림) → 말하는 중 줄 아래 확정 블록과 같은 `SpeechTranslation`. finalized 때 같은 채널 임시 번역을 블록에 `translationProvisional` 로 옮겨 enrichment 까지 번역 줄이 비지 않게 한다 · enrichment 가 덮는다. 화상회의 «내 발화 처리 안 함» 이면 채널 0 것은 무시.
+
+**노트에게 묻기 — 녹음 중·저장 후 녹취에서 AI 가 답 (2026-12-08 · Irene «녹음하면서 … 지금까지 녹음한 것중에서 ai가 답하게» · «다 저장한 후에도» · Fable DESIGN-READY · `docs/QNOTE_NOTE_ASK_DESIGN.md`):**
+- 같은 질문 줄 알약 «말할 답»(옛 find-answer — 바꾸지 않음) / «노트에게 묻기»(`NoteAskDock` + `useNoteAsks`). 기본값 = 듣는 쪽 또는 녹음 끝 → 묻기 · 답하는 쪽 + 녹음 중 → 말할 답.
+- 답은 녹취 blocks 에 넣지 않는다(요약·문서 저장 재료 `speakerTranscript` 에 섞인다) — 입력줄 위 «나만 보는» 묶음. 생성자가 아니면 알약·묶음·목록 호출 없음.
+- 기록 `note_asks`(q-note) 는 **생성자 본인만**(공개 범위 열람자도 403) · 세션 응답·/ws/watch·요약·내보내기·공개 페이지에 싣지 않는다. 세션을 지우는 새 길을 만들면 `note_asks` 도 지운다.
+- 녹취는 서버가 `utterances` 직독(미확정 글자 제외) · 화자 이름 `services/note_ask.speaker_label_for` = 화면 `speakerLabelFor`(바꾸면 둘 다) · 상한 80k 자.
+- 프롬프트 `NOTE_ASK_SYSTEM` 을 고치면 dev 4세션(213·240·275·100000770) 안 5 + 밖 3 질문을 다시 잰다(2026-12-08: 안 15~17/20 · 밖 found=false 12/12 · 지어낸 숫자 0).

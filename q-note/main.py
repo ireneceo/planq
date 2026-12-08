@@ -14,7 +14,7 @@ logging.basicConfig(
 logger = logging.getLogger('q-note')
 
 from services.database import init_db
-from routers import live, sessions, llm, voice, audio_upload
+from routers import live, sessions, llm, voice, audio_upload, note_asks
 
 
 @asynccontextmanager
@@ -116,6 +116,7 @@ async def _request_timing(request, call_next):
 
 app.include_router(sessions.router)
 app.include_router(llm.router)
+app.include_router(note_asks.router)   # 2026-12-08 노트에게 묻기 (생성자 본인만)
 app.include_router(live.router)
 app.include_router(voice.router)
 app.include_router(audio_upload.router)   # #383 녹음파일 업로드 → STT

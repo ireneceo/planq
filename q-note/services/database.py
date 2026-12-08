@@ -459,6 +459,25 @@ CREATE TABLE IF NOT EXISTS speaker_embeddings (
   FOREIGN KEY (speaker_id) REFERENCES speakers(id) ON DELETE CASCADE
 );
 
+-- ─── 노트에게 묻기 (2026-12-08 · Irene «녹음하면서 … 지금까지 녹음한 것중에서 ai가 답하게» · Fable DESIGN-READY) ───
+-- 생성자 본인만 보는 «녹취에 묻고 답» 기록. 세션 응답·요약·문서 저장·공개 페이지에 싣지 않는다(별도 라우트 routers/note_asks.py 만).
+CREATE TABLE IF NOT EXISTS note_asks (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  session_id INTEGER NOT NULL,
+  user_id INTEGER NOT NULL,
+  question TEXT NOT NULL,
+  answer TEXT NOT NULL,
+  found INTEGER NOT NULL DEFAULT 1,
+  citations TEXT,                 -- JSON [{utterance_id, quote}]
+  flags TEXT,                     -- JSON {unverified_numbers:[…], truncated:bool}
+  until_utterance_id INTEGER,     -- 그때 본 마지막 발화
+  during_recording INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  FOREIGN KEY (session_id) REFERENCES sessions(id) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_note_asks_session ON note_asks(session_id, id);
+
 -- ─── Q&A 지식 베이스 ───
 -- 고객 직접 등록(custom) + AI 사전 생성(generated) Q&A 쌍.
 -- 답변 찾기 시 우선순위: custom > generated > RAG > general AI

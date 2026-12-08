@@ -474,6 +474,7 @@ async def internal_purge_user(
       await db.execute("DELETE FROM summaries WHERE session_id = ?", (sid,))
       await db.execute("DELETE FROM qa_pairs WHERE session_id = ?", (sid,))
       await db.execute("DELETE FROM detected_questions WHERE session_id = ?", (sid,))
+      await db.execute("DELETE FROM note_asks WHERE session_id = ?", (sid,))
     # 문서(user_id 기반) → document_chunks
     dcur = await db.execute("SELECT id FROM documents WHERE user_id = ?", (int(user_id),))
     docids = [r[0] for r in await dcur.fetchall()]
@@ -530,6 +531,7 @@ async def internal_purge_business(
       await db.execute("DELETE FROM summaries WHERE session_id = ?", (sid,))
       await db.execute("DELETE FROM qa_pairs WHERE session_id = ?", (sid,))
       await db.execute("DELETE FROM detected_questions WHERE session_id = ?", (sid,))
+      await db.execute("DELETE FROM note_asks WHERE session_id = ?", (sid,))
     dcur = await db.execute("SELECT id FROM documents WHERE business_id = ?", (business_id,))
     docids = [r[0] for r in await dcur.fetchall()]
     for did in docids:
@@ -1729,6 +1731,7 @@ async def delete_session(session_id: int, user: dict = Depends(get_current_user)
       'UPDATE sessions SET linked_voice_session_id = NULL WHERE linked_voice_session_id = ?',
       (session_id,),
     )
+    await db.execute('DELETE FROM note_asks WHERE session_id = ?', (session_id,))
     await db.execute('DELETE FROM sessions WHERE id = ?', (session_id,))
     await db.commit()
     return success({'id': session_id})

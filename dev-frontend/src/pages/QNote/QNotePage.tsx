@@ -96,7 +96,7 @@ import { ProjBrowse, Toolbar as AtToolbar, ToolbarRight as AtToolbarRight, Grid 
 import { PanelBackButton, PanelHeaderBar, DetailMetaBar } from '../../components/Layout/PanelHeader';
 import { isEnterAction } from '../../utils/imeKey';
 import { createInterimStore, LiveTypingLine, type InterimStore } from './liveInterim';
-import ManualQuestionComposer from './ManualQuestionComposer';
+import NoteAskDock from './NoteAskDock';
 import { withTimeout, isTimeoutError, MANUAL_TRANSLATE_TIMEOUT_MS, MANUAL_FIND_TIMEOUT_MS } from './manualQuestionTimeout';
 import { formatDayTime } from '../../utils/dateFormat';
 import { orderProjectsForMe } from '../../utils/projectOrder';
@@ -2098,6 +2098,13 @@ const QNotePage = ({ scope, onRecordingChange }: QNotePageProps = {}) => {
     return speakersRef.current.some((s) => s.id === block.speakerRowId && !!s.is_self);
   }, []);
 
+  // 노트에게 묻기 근거 칩 → 그 발화 블록으로(지금 화면에 그려진 블록만 — 숨긴 내 발화 등은 null 이라 칩이 글로만).
+  const resolveAskJump = (uttId: number): (() => void) | null => {
+    const b = renderBlocks.find((x) => !hiddenBlockIds.has(x.id) && (selfMode === 'show' || !!x.isManual || !isSelfBlock(x)) && x.segments.some((sg) => sg.utteranceId === uttId));
+    if (!b) return null;
+    return () => { const el = document.querySelector(`[data-block-id="${b.id}"]`) as HTMLElement | null; if (!el) return; el.scrollIntoView({ block: 'center', behavior: 'smooth' }); el.animate?.([{ backgroundColor: '#FEF3C7' }, { backgroundColor: 'transparent' }], { duration: 1500 }); };
+  };
+
   // ── Merge 상태 localStorage persistence ──
   // 세션별로 merge 정보만 저장/복원 (답변/로딩 상태는 저장 안 함)
   const mergeStorageKey = activeSession ? `qnote-merge-${activeSession.id}` : null;
@@ -2546,7 +2553,7 @@ const QNotePage = ({ scope, onRecordingChange }: QNotePageProps = {}) => {
       };
 
       return (
-        <QuestionCard key={block.id} $heard={heardOnly} data-testid="qnote-question-card" data-role-badge={roleBadgeKind}>
+        <QuestionCard key={block.id} $heard={heardOnly} data-testid="qnote-question-card" data-role-badge={roleBadgeKind} data-block-id={block.id}>
           <QuestionLeadCol>
             {liveLabel && <SpeakerInline $self={isSelfSpeaker}>{liveLabel}</SpeakerInline>}{autoMark}
             {renderAssignBtn()}
@@ -2652,7 +2659,7 @@ const QNotePage = ({ scope, onRecordingChange }: QNotePageProps = {}) => {
     }
 
     return (
-      <SpeechBlockWrap key={block.id} $dimmed={allOutOfScope}>
+      <SpeechBlockWrap key={block.id} $dimmed={allOutOfScope} data-block-id={block.id}>
         {liveLabel && <SpeakerInline $self={isSelfSpeaker}>{liveLabel}</SpeakerInline>}{autoMark}
         {renderAssignBtn()}
         <SpeechTextCol>
@@ -3247,12 +3254,10 @@ const QNotePage = ({ scope, onRecordingChange }: QNotePageProps = {}) => {
               )}
             </Transcript>
 
-            {phase !== 'prepared' && (
-              <ManualQuestionComposer
-                onSubmit={submitManualQuestion}
-                busy={manualSubmitting}
-                placeholder={myRole === 'listen' ? (t('page.manualQuestion.listenPlaceholder', '궁금한 것을 AI에게 물어보세요') as string) : undefined}
-              />
+            {phase !== 'prepared' && activeSession && (
+              <NoteAskDock key={activeSession.id} sessionId={activeSession.id} isOwner={String(activeSession.user_id) === String(user?.id)}
+                inProgress={phase === 'recording' || phase === 'paused'} listenRole={myRole === 'listen'}
+                onSaySubmit={submitManualQuestion} sayBusy={manualSubmitting} resolveJump={resolveAskJump} />
             )}
           </>
         )}
@@ -3544,11 +3549,9 @@ const QNotePage = ({ scope, onRecordingChange }: QNotePageProps = {}) => {
             </ReviewTranscript>
             </ReviewScroll>
 
-            <ManualQuestionComposer
-              onSubmit={submitManualQuestion}
-              busy={manualSubmitting}
-              placeholder={myRole === 'listen' ? (t('page.manualQuestion.listenPlaceholder', '궁금한 것을 AI에게 물어보세요') as string) : undefined}
-            />
+            <NoteAskDock key={activeSession.id} sessionId={activeSession.id} isOwner={String(activeSession.user_id) === String(user?.id)}
+              inProgress={false} listenRole={myRole === 'listen'}
+              onSaySubmit={submitManualQuestion} sayBusy={manualSubmitting} resolveJump={resolveAskJump} />
           </>
         )}
       </Panel>
