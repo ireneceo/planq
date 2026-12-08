@@ -107,6 +107,10 @@ async function run() {
     const tBar = await waitUntil(async () => (await ui(B)).barVisible, 12000);
     const b1 = await ui(B);
     push('W1 B(폰) 배너 «…에서 녹음 중» 보임', tBar >= 0 && /녹음 중|Recording on/.test(b1.bar || ''), [JSON.stringify(b1)]);
+    // 뜬 뒤 깜빡이지 않는다 — 3초 동안 0.1초마다 봐서 한 번도 안 사라짐(노트 전환이 배너를 지웠다가 다시 세우던 것)
+    let gaps = 0;
+    for (let i = 0; i < 30; i++) { if (!(await ui(B)).barVisible) gaps++; await sleep(100); }
+    push('W1 배너가 뜬 뒤 3초 동안 한 번도 안 사라짐', gaps === 0, [`사라진 표본 ${gaps}/30`]);
     const tWatch = await waitUntil(async () => /실시간|live too/.test((await ui(B)).bar || ''), 8000);
     push('W1 B 가 실시간으로 받는 중(보는 연결)', tWatch >= 0, [JSON.stringify(await ui(B))]);
     push('W1 B 안내는 배너 한 곳(옛 오류 줄 0)', (await ui(B)).lockedMsg === 0, [JSON.stringify(await ui(B))]);

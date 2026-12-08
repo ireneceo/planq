@@ -1032,7 +1032,7 @@ const QNotePage = ({ scope, onRecordingChange }: QNotePageProps = {}) => {
       setPhase(nextPhase);
       // 다른 탭/기기가 이 세션을 이미 녹음 중이면 lockedByOther = true
       // ★ 내 옛 잠금(앱을 다시 연 직후 12초 안)이면 막지 않는다 — 자기 잠금에 자기가 막히던 것(D3)
-      setOtherLock(detail.recorder_lock?.active && !detail.recorder_lock?.mine ? detail.recorder_lock : null);
+      setOtherLock(detail.recorder_lock?.active && !detail.recorder_lock?.mine ? detail.recorder_lock : null, sessionId);
       // paused 로 진입 시 서버 utterances 에서 blocks 재구성 → 화면에 바로 노출.
       // review 는 useMemo(reviewBlocks) 사용하므로 blocks 는 비움.
       if (nextPhase === 'paused') {

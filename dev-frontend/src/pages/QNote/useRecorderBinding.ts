@@ -4,7 +4,7 @@
 //   ① 엔진(services/qnoteRecorder)이 이 노트를 녹음 중이면 화면을 붙인다(사건 받기) — 폰에서 다른 메뉴에 갔다 와도 이어 그린다.
 //   ② 다른 기기·탭이 이 노트를 녹음 중인지 4초마다 본다(보이는 동안만) → otherLock(어느 기기·언제부터).
 //   ③ 다른 기기가 녹음 중이면 보는 연결(/ws/watch)을 열어 받아쓰기를 실시간으로 받는다 — 녹음이 끝나면 닫는다.
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useTabId } from '../../contexts/TabActiveContext';
 import { getSession, buildWatchSocketUrl } from '../../services/qnote';
 import { getDeviceKind } from '../../services/recorderDevice';
@@ -29,7 +29,19 @@ export function useRecorderBinding({ activeSessionId, phase, setPhase, reallyVis
   const tabId = useTabId();
   const engine = useSyncExternalStore(subscribeRecorder, getRecorderState, getRecorderState);
   const isMine = !!engine && engine.sessionId === activeSessionId;
-  const [otherLock, setOtherLock] = useState<RecorderLockInfo | null>(null);
+  // 어느 노트의 정보인지 같이 든다 — 노트가 바뀌면 «비우는 이펙트» 없이 저절로 안 보인다.
+  //   (옛 방식은 openReview 가 세운 배너를 노트 전환 이펙트가 지웠다가 폴링이 다시 세워 0.2초 깜빡였다 — Fable 비차단 1)
+  const [lockOf, setLockOf] = useState<{ sid: number | null; lock: RecorderLockInfo | null }>({ sid: null, lock: null });
+  const sidRef = useRef(activeSessionId);
+  sidRef.current = activeSessionId;
+  const otherLock = lockOf.sid === activeSessionId ? lockOf.lock : null;
+  const setOtherLock = useCallback((next: RecorderLockInfo | null | ((prev: RecorderLockInfo | null) => RecorderLockInfo | null), sid?: number) => {
+    setLockOf((cur) => {
+      const target = sid ?? sidRef.current;
+      const prev = cur.sid === target ? cur.lock : null;
+      return { sid: target, lock: typeof next === 'function' ? next(prev) : next };
+    });
+  }, []);
   const [watching, setWatching] = useState(false);
   const onEventRef = useRef(onEvent);
   onEventRef.current = onEvent;
@@ -49,8 +61,6 @@ export function useRecorderBinding({ activeSessionId, phase, setPhase, reallyVis
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isMine, activeSessionId, phase]);
 
-  // 노트가 바뀌면 다른 기기 정보는 비운다(새 노트에서 다시 읽는다)
-  useEffect(() => { setOtherLock(null); }, [activeSessionId]);
 
   // ② 다른 기기·탭이 녹음 중인가 — 내가 녹음 중이 아니고 화면이 보일 때만
   useEffect(() => {
@@ -66,7 +76,7 @@ export function useRecorderBinding({ activeSessionId, phase, setPhase, reallyVis
         const lock = detail.recorder_lock;
         if (!lock?.active) rememberLockToken(activeSessionId, null);
         // **남이 쥐고 있을 때만** 막는다. 내 옛 잠금(앱을 다시 연 직후)은 배너 없이 잊는다(12초 뒤 stale)
-        setOtherLock(lock?.active && !lock?.mine ? lock : null);
+        setOtherLock(lock?.active && !lock?.mine ? lock : null, activeSessionId);
       } catch { /* noop */ }
     };
     check();
