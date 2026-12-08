@@ -25,7 +25,9 @@ export interface NoteExportLabels {
 }
 
 /** 머리 글자 — 음성 노트·메모가 같은 문구를 쓴다(요약 칸 이름은 «문서로 저장» 과 같은 키) */
-export function noteExportLabels(t: (k: string, d?: string) => unknown): NoteExportLabels {
+// i18next TFunction 의 겹친 시그니처를 받으려고 두 번째 인자를 넓게 둔다(문자열 기본값만 넘긴다)
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export function noteExportLabels(t: (k: string, d?: any) => unknown): NoteExportLabels {
   return {
     keyPoints: String(t('page.summary.keyPointsLabel')),
     full: String(t('page.summary.fullLabel')),
