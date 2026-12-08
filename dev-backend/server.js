@@ -708,6 +708,8 @@ app.use('/api/posts', require('./routes/post_editors'));   // 문서 공동 편�
 app.use('/api/posts', require('./routes/post_billing_terms'));   // 문서 «청구 조건» — /:id/billing-terms 꼬리만 (docs/CONTRACT_AUTO_INVOICE_DESIGN.md)
 app.use('/api/posts', require('./routes/post_ai_edit'));   // 문서 AI 수정 — 제안·반영 (docs/DOC_AI_EDIT_DESIGN.md)
 app.use('/api/posts', require('./routes/posts'));
+// Q note 내려받기·인쇄 — 화면이 조립한 노트를 PDF·워드·인쇄용 HTML 로 (2026-12-08 · routes/qnote_export.js 머리 주석)
+app.use('/api/qnote-export', require('./routes/qnote_export'));
 app.use('/api/records', require('./routes/records'));
 app.use('/api/intake', require('./routes/intake_cases'));   // 접수 양식 응답 → [사건 만들기] (docs/INTAKE_AUTO_CASE_DESIGN.md §6)
 app.use('/api/search', require('./routes/search'));

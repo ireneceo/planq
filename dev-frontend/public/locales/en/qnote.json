@@ -684,5 +684,20 @@
     "errEmptyMemo": "This memo is empty. Write something first.",
     "errForbidden": "Only the note's creator can clear this.",
     "errFailed": "Couldn't process the AI request. Please try again."
+  },
+  "export": {
+    "more": "More",
+    "pdf": "Download PDF",
+    "docx": "Download as Word",
+    "print": "Print",
+    "working": "Preparing…",
+    "pdfError": "Couldn't create the PDF",
+    "docxError": "Couldn't create the Word file",
+    "printError": "Couldn't open the print view",
+    "untitled": "Note",
+    "aiRequest": "AI request",
+    "transcript": "Transcript",
+    "body": "Body",
+    "brief": "Meeting brief"
   }
 }

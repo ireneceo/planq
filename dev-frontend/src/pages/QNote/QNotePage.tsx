@@ -100,6 +100,8 @@ import { formatDayTime } from '../../utils/dateFormat';
 import { orderProjectsForMe } from '../../utils/projectOrder';
 import { useLiveReload } from '../../hooks/useLiveReload';
 import NoteAiRequest from '../../components/QNote/NoteAiRequest';
+import NoteExportMenu from '../../components/QNote/NoteExportMenu';
+import { noteExportLabels, type NoteExportInput } from '../../utils/qnoteExportDoc';
 import { lazyRetry } from '../../utils/lazyWithRetry';
 
 const QNOTE_EVENTS = ['qnote:changed'] as const;
@@ -1603,6 +1605,29 @@ const QNotePage = ({ scope, onRecordingChange }: QNotePageProps = {}) => {
       return b.speakerLabel ? `${b.speakerLabel}: ${said}` : said;
     })
     .join('\n');
+
+  // 내려받기·인쇄 재료 — 화면에 보이는 그대로(화자 이름·번역·요약·AI 추가 요청 결과). 조립은 utils/qnoteExportDoc 한 곳.
+  const buildExportInput = (): NoteExportInput => {
+    const s = activeSession!;
+    const meta = [fmtWsDate(s.created_at)];
+    if (s.participants && s.participants.length) meta.push(s.participants.map((p) => p.name).filter(Boolean).join(', '));
+    return {
+      title: s.title || (t('export.untitled', '노트') as string),
+      subtitle: meta.filter(Boolean).join(' · '),
+      brief: s.brief,
+      keyPoints: s.summary_key_points || [],
+      summary: s.summary_full || '',
+      aiRequest: s.ai_request_result ? { prompt: s.ai_request_text || null, result: s.ai_request_result } : null,
+      lines: renderBlocks
+        .filter((b) => b.kind === 'speech' || b.kind === 'question')
+        .map((b) => {
+          const tr = joinTranslation(b.segments);
+          return { speaker: b.speakerLabel, text: joinText(b.segments), translation: tr.hasAny ? tr.text : null };
+        })
+        .filter((l) => l.text),
+      labels: noteExportLabels(t),
+    };
+  };
 
   const runSummary = async (textOverride?: string, instruction?: string) => {
     if (!activeSession) return;
@@ -3303,6 +3328,8 @@ const QNotePage = ({ scope, onRecordingChange }: QNotePageProps = {}) => {
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
                   <IconCount>{(activeSession.detected_questions || []).length}</IconCount>
                 </QuestionChip>
+                {/* PDF·워드·인쇄 — 문서 상세 ⋯ 와 같은 세 항목 (2026-12-08). 읽을 수 있는 사람이면 누구나(보는 화면을 파일로) */}
+                <NoteExportMenu getInput={buildExportInput} businessId={businessId} />
               </HeaderRight>
             </MainHeader>
             {/* ★ 밴드2 — 이 노트가 **무엇에 속하는가**(분류·태그·프로젝트·고객).

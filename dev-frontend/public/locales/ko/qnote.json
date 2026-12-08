@@ -684,5 +684,20 @@
     "errEmptyMemo": "메모에 내용이 없어요. 먼저 내용을 적어 주세요.",
     "errForbidden": "이 노트를 만든 사람만 지울 수 있어요.",
     "errFailed": "AI 요청을 처리하지 못했어요. 다시 시도해 주세요."
+  },
+  "export": {
+    "more": "더보기",
+    "pdf": "PDF 다운로드",
+    "docx": "워드로 내려받기",
+    "print": "인쇄",
+    "working": "만드는 중…",
+    "pdfError": "PDF 를 만들지 못했어요",
+    "docxError": "워드 파일을 만들지 못했어요",
+    "printError": "인쇄 화면을 열지 못했어요",
+    "untitled": "노트",
+    "aiRequest": "AI 추가 요청",
+    "transcript": "녹취",
+    "body": "본문",
+    "brief": "회의 안내"
   }
 }

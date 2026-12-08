@@ -18,6 +18,9 @@ import { createSession, updateSession, generateSessionSummary } from '../../serv
 import type { QNoteSession } from '../../services/qnote';
 import { useAuth } from '../../contexts/AuthContext';
 import NoteAiRequest from '../../components/QNote/NoteAiRequest';
+import NoteExportMenu from '../../components/QNote/NoteExportMenu';
+import { noteExportLabels } from '../../utils/qnoteExportDoc';
+import { useTimeFormat } from '../../hooks/useTimeFormat';
 import { saveSummaryAsDoc } from '../../utils/qnoteSummaryDoc';
 import { useNoteTaskExtraction } from '../../hooks/useNoteTaskExtraction';
 import TaskCandidateCard, { type CandidateData } from '../../components/Common/TaskCandidateCard';
@@ -286,6 +289,16 @@ const MemoView: React.FC<Props> = ({ session, businessId, prefillProjectId, pref
   void tick;
 
   const titleDisplay = deriveTitleFromDoc(doc) || (t('memoPopup.idleNew') as string);
+  const { formatDate: fmtWsDate } = useTimeFormat();
+  const buildExportInput = () => ({   // 내려받기·인쇄 재료 — 편집기 본문(doc) 그대로 + 요약·AI 추가 요청 결과 (2026-12-08)
+    title: titleDisplay,
+    subtitle: session?.created_at ? fmtWsDate(session.created_at) : '',
+    keyPoints: session?.summary_key_points || [],
+    summary: session?.summary_full || '',
+    aiRequest: session?.ai_request_result ? { prompt: session.ai_request_text || null, result: session.ai_request_result } : null,
+    body: doc,
+    labels: noteExportLabels(t),
+  });
 
   return (
     <Wrap>
@@ -315,17 +328,14 @@ const MemoView: React.FC<Props> = ({ session, businessId, prefillProjectId, pref
               </svg>
             </IconBtn>
           )}
+          {/* PDF·워드·인쇄 + 삭제 — 음성 노트·문서 상세와 같은 ⋯ (2026-12-08). 삭제를 ⋯ 안으로 옮겨 머리줄 아이콘 버튼이 4개가 되지 않게(상세 헤더 규칙) */}
           {sessionId && (
-            <IconBtn
-              type="button"
-              onClick={() => setConfirmDelete(true)}
-              title={t('memoPopup.delete', { defaultValue: '메모 삭제' }) as string}
-              aria-label={t('memoPopup.delete', { defaultValue: '메모 삭제' }) as string}
-            >
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/>
-              </svg>
-            </IconBtn>
+            <NoteExportMenu getInput={buildExportInput} businessId={businessId} extraItems={[{
+                key: 'delete', testId: 'memo-delete', dividerBefore: true, danger: true,
+                label: t('memoPopup.delete', { defaultValue: '메모 삭제' }) as string,
+                icon: <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg>,
+                onClick: () => setConfirmDelete(true),
+              }]} />
           )}
           <IconBtn
             type="button"

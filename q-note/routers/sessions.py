@@ -3251,6 +3251,22 @@ async def get_public_session_by_token(token: str):
     )
     summary_row = await cursor.fetchone()
     summary = dict(summary_row) if summary_row else None
+    # ★ 2026-12-08 — 요약의 정본은 sessions.summary_*(N+88 «요약 생성» 이 여기만 쓴다). 옛 summaries 표만 읽어
+    #   요즘 만든 요약이 공유 링크에 한 번도 안 나왔다(dev 실측: 요약 있는 노트 11건 · summaries 표 3건).
+    #   응답 모양은 그대로(key_points = 줄바꿈으로 이은 글) — 공개 화면이 split('\n') 으로 읽는다.
+    _keys = row.keys()
+    if 'summary_full' in _keys and (row['summary_full'] or row['summary_key_points']):
+      _kp = row['summary_key_points']
+      try:
+        _kp_list = json.loads(_kp) if _kp else []
+      except (TypeError, ValueError):
+        _kp_list = [_kp] if _kp else []
+      if not isinstance(_kp_list, list):
+        _kp_list = [str(_kp_list)]
+      summary = {
+        'key_points': '\n'.join(f'· {str(x).strip()}' for x in _kp_list if str(x).strip()) or None,
+        'full_summary': row['summary_full'] or None,
+      }
 
     # 민감 필드 제외하고 응답 (active_recorder_token / heartbeat / pasted_context 등 제외)
     public_meta = {
