@@ -1456,6 +1456,7 @@
     "mergedAsComment": "Added to the task as a comment",
     "showAll": "Show all",
     "scopeMine": "Mine to review",
+    "scopeLabel": "Scope",
     "source": {
       "chat": "Chat",
       "mail": "Mail",

@@ -45,6 +45,8 @@ interface Props {
   canSeeAll: boolean;          // 대표·관리자
   members: CandidateMember[];
   onRegistered?: (taskId: number) => void;
+  /** 확인 필요 갈래 토글 — 범위 토글과 같은 줄 왼쪽에 둔다(2026-12-08 Irene «필터처럼 한 줄») */
+  leading?: React.ReactNode;
 }
 
 function sourceLink(c: InboxCandidate): string | null {
@@ -55,7 +57,7 @@ function sourceLink(c: InboxCandidate): string | null {
   return null;
 }
 
-const CandidateInbox: React.FC<Props> = ({ businessId, myUserId, canSeeAll, members, onRegistered }) => {
+const CandidateInbox: React.FC<Props> = ({ businessId, myUserId, canSeeAll, members, onRegistered, leading }) => {
   const { t } = useTranslation('common');
   const navigate = useNavigate();
   const [scope, setScope] = useState<'mine' | 'all'>('mine');
@@ -168,18 +170,24 @@ const CandidateInbox: React.FC<Props> = ({ businessId, myUserId, canSeeAll, memb
 
   return (
     <Wrap data-testid="candidate-inbox">
-      {canSeeAll && (
+      {(leading || canSeeAll) && (
         <ScopeRow>
-          <SegmentedToggle role="tablist">
-            <SegmentedBtn type="button" role="tab" aria-selected={scope === 'mine'} $active={scope === 'mine'}
-              data-testid="candidate-scope-mine" onClick={() => setScope('mine')}>
-              {t('candidate.scopeMine', { defaultValue: '내가 정리할 것' }) as string} {counts.mine}
-            </SegmentedBtn>
-            <SegmentedBtn type="button" role="tab" aria-selected={scope === 'all'} $active={scope === 'all'}
-              data-testid="candidate-scope-all" onClick={() => setScope('all')}>
-              {t('candidate.showAll', { defaultValue: '전체 보기' }) as string} {counts.all}
-            </SegmentedBtn>
-          </SegmentedToggle>
+          {leading}
+          {canSeeAll && (
+            <>
+              {leading && <ScopeDivider aria-hidden="true" />}
+              <SegmentedToggle role="tablist" aria-label={t('candidate.scopeLabel', { defaultValue: '정리 범위' }) as string}>
+                <ScopeBtn type="button" role="tab" aria-selected={scope === 'mine'} $active={scope === 'mine'}
+                  data-testid="candidate-scope-mine" onClick={() => setScope('mine')}>
+                  {t('candidate.scopeMine', { defaultValue: '내가 정리할 것' }) as string}<ScopeCount>{counts.mine}</ScopeCount>
+                </ScopeBtn>
+                <ScopeBtn type="button" role="tab" aria-selected={scope === 'all'} $active={scope === 'all'}
+                  data-testid="candidate-scope-all" onClick={() => setScope('all')}>
+                  {t('candidate.showAll', { defaultValue: '전체 보기' }) as string}<ScopeCount>{counts.all}</ScopeCount>
+                </ScopeBtn>
+              </SegmentedToggle>
+            </>
+          )}
         </ScopeRow>
       )}
       {notice && <Notice $tone={notice.tone} role="status">{notice.text}</Notice>}
@@ -245,7 +253,25 @@ export default CandidateInbox;
 
 // 정리 범위 토글도 카드 열(760)에 맞춘다 — 넓은 폭에서 토글만 화면 오른쪽 끝에 떨어져 있었다(1440 실측)
 const Wrap = styled.div`display: flex; flex-direction: column; gap: 12px; max-width: 760px;`;
-const ScopeRow = styled.div`display: flex; justify-content: flex-end;`;
+// 갈래 토글(leading) + 범위 토글 한 줄 — 같은 알약 두 개를 왼쪽부터 잇는다(오른쪽 끝으로 밀지 않는다).
+// 폰은 줄마다 전체 폭 50/50 · 터치 44(R10) — TodoPage SegRow 와 같은 값.
+const ScopeRow = styled.div`
+  display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+  @media (max-width: 640px) {
+    & > div { width: 100%; height: 44px; }
+  }
+`;
+const ScopeDivider = styled.span`
+  width: 1px; height: 20px; background: #E2E8F0; flex-shrink: 0;
+  @media (max-width: 640px) { display: none; }
+`;
+const ScopeBtn = styled(SegmentedBtn)`
+  gap: 6px;
+  @media (max-width: 640px) { flex: 1 1 0; }
+`;
+const ScopeCount = styled.span`
+  font-variant-numeric: tabular-nums; font-weight: 700; color: inherit; opacity: 0.85;
+`;
 const List = styled.div`display: flex; flex-direction: column; max-width: 760px;`;
 const SourceLine = styled.div`
   display: flex; align-items: center; gap: 8px; min-width: 0; flex-wrap: wrap;

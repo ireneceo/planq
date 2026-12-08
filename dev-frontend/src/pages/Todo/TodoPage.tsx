@@ -338,6 +338,20 @@ const TodoPage: React.FC = () => {
     setSelectedEvent(next);
   };
 
+  // 맨 위 두 갈래 — 숫자는 서버(actionCount·candidateCount)가 준 그대로. 합 = 머리 숫자(total)
+  const segToggle = (
+    <SegmentedToggle role="tablist" aria-label={t('todo.seg.label', '확인 필요 갈래') as string}>
+      <SegBtn type="button" role="tab" aria-selected={seg === 'action'} $active={seg === 'action'}
+        data-testid="todo-seg-action" onClick={() => setSeg('action')}>
+        {t('todo.seg.action', '당장 할 일')}<SegCount>{data?.actionCount ?? (data ? data.total : '')}</SegCount>
+      </SegBtn>
+      <SegBtn type="button" role="tab" aria-selected={seg === 'candidates'} $active={seg === 'candidates'}
+        data-testid="todo-seg-candidates" onClick={() => setSeg('candidates')}>
+        {t('todo.seg.candidates', '업무 후보')}<SegCount>{data?.candidateCount ?? 0}</SegCount>
+      </SegBtn>
+    </SegmentedToggle>
+  );
+
   return (
     <PageShell
       title={t('todo.title')}
@@ -358,27 +372,15 @@ const TodoPage: React.FC = () => {
       {/* 오늘의 업무 리뷰 (Context Center) — Irene 2026-08-24.
           아래 목록이 "행동" 이라면 이건 "맥락" 이다. 접힌 채로 시작하고, 접혀 있어도 요약 숫자는 보인다. */}
       <TodayReview businessId={bizId} refreshKey={reviewTick} />
-      {/* 맨 위 두 갈래 — 숫자는 서버(actionCount·candidateCount)가 준 그대로. 합 = 머리 숫자(total) */}
-      {!isClientRole && (
-        <SegRow>
-          <SegmentedToggle role="tablist" aria-label={t('todo.seg.label', '확인 필요 갈래') as string}>
-            <SegBtn type="button" role="tab" aria-selected={seg === 'action'} $active={seg === 'action'}
-              data-testid="todo-seg-action" onClick={() => setSeg('action')}>
-              {t('todo.seg.action', '당장 할 일')}<SegCount>{data?.actionCount ?? (data ? data.total : '')}</SegCount>
-            </SegBtn>
-            <SegBtn type="button" role="tab" aria-selected={seg === 'candidates'} $active={seg === 'candidates'}
-              data-testid="todo-seg-candidates" onClick={() => setSeg('candidates')}>
-              {t('todo.seg.candidates', '업무 후보')}<SegCount>{data?.candidateCount ?? 0}</SegCount>
-            </SegBtn>
-          </SegmentedToggle>
-        </SegRow>
-      )}
+      {/* 업무 후보 갈래(+ 범위 토글)는 CandidateInbox 가 같은 줄에 함께 그린다 — Irene 2026-12-08 «필터처럼 한 줄» */}
+      {!isClientRole && !(seg === 'candidates' && bizId) && <SegRow>{segToggle}</SegRow>}
       {seg === 'candidates' && bizId ? (
         <CandidateInbox
           businessId={bizId}
           myUserId={myId}
           canSeeAll={user?.business_role === 'owner' || user?.business_role === 'admin'}
           members={members}
+          leading={isClientRole ? undefined : segToggle}
           onRegistered={(taskId) => { silentLoad(); setSelectedTaskId(taskId); setSelectedTaskBizId(bizId); }}
         />
       ) : (() => {

@@ -1456,6 +1456,7 @@
     "mergedAsComment": "기존 업무에 댓글로 붙였어요",
     "showAll": "전체 보기",
     "scopeMine": "내가 정리할 것",
+    "scopeLabel": "정리 범위",
     "source": {
       "chat": "대화",
       "mail": "메일",
