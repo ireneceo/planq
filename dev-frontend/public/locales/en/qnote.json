@@ -186,7 +186,9 @@
     "manualQuestion": {
       "placeholder": "Type a question directly (any language OK — auto-translated to the recording language)",
       "submit": "Generate Answer",
-      "submitting": "Processing..."
+      "submitting": "Processing...",
+      "retry": "Try again",
+      "timeout": "Finding an answer took too long, so it stopped."
     },
     "readiness": {
       "summaryReady": "Ready · Docs {{docs}} · Q&A {{qa}} · Vocab {{voc}}",

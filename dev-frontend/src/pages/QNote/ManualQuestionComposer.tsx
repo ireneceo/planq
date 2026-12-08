@@ -1,0 +1,92 @@
+// Q note 녹음·노트 화면 아래 «직접 질문» 입력줄.
+//
+// 2026-12-08 Irene «녹음하면서 노트에 입력하다가 자꾸 멈춰 … 그냥 안되기만 하니까 괴로워» —
+//   ① 입력 글자를 QNotePage 최상위 state 로 들고 있어 **글자 하나 칠 때마다 화면 전체가 다시 그려졌다** → 글자를 이 칸 안에 둔다.
+//   ② 질문을 보내면 입력칸이 «처리 중» 으로 잠겨 번역·답 찾기가 끝날 때까지(시간 제한 없음) 아무것도 못 쳤다
+//      → 입력칸은 잠그지 않는다. 단추만 보내는 동안 잠깐 비활성(중복 제출 가드). 답은 카드가 따로 기다린다.
+// 녹음 화면·끝난 노트 화면 두 곳이 같은 컴포넌트를 쓴다(옛 복사본 두 벌).
+import React, { useState } from 'react';
+import styled from 'styled-components';
+import { useTranslation } from 'react-i18next';
+import { isEnterAction } from '../../utils/imeKey';
+
+interface Props {
+  /** 받아들였으면 true — 그때만 칸을 비운다 */
+  onSubmit: (text: string) => boolean;
+  busy: boolean;
+}
+
+const ManualQuestionComposer: React.FC<Props> = ({ onSubmit, busy }) => {
+  const { t } = useTranslation('qnote');
+  const [value, setValue] = useState('');
+  const submit = () => {
+    const raw = value.trim();
+    if (!raw || busy) return;
+    if (onSubmit(raw)) setValue('');
+  };
+  return (
+    <Bar data-testid="qnote-manual-question">
+      <Input
+        placeholder={t('page.manualQuestion.placeholder', '직접 질문을 입력하세요 (어떤 언어든 OK — 회의언어로 자동 번역됩니다)') as string}
+        value={value}
+        onChange={(e) => setValue(e.target.value)}
+        onKeyDown={(e) => {
+          // nativeEvent.isComposing 으로 IME 조합 중 Enter 무시 (한글/일본어 입력)
+          if (isEnterAction(e) && !e.shiftKey && !e.nativeEvent.isComposing) {
+            e.preventDefault();
+            submit();
+          }
+        }}
+      />
+      <SubmitBtn onClick={submit} disabled={!value.trim() || busy}>
+        {busy ? t('page.manualQuestion.submitting', '처리 중...') : t('page.manualQuestion.submit', '답변 생성')}
+      </SubmitBtn>
+    </Bar>
+  );
+};
+
+export default ManualQuestionComposer;
+
+const Bar = styled.div`
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+  margin: 0 32px 16px;
+  /* 하단 고정 UI 는 자신이 안전영역을 존중한다(앱 셸이 대신 비켜주지 않는다 — MainLayout 주석). */
+  @media (max-width: 1024px) { margin: 0 16px calc(16px + var(--pq-safe-bottom, 0px)); }
+  padding: 10px 12px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+`;
+
+const Input = styled.input`
+  flex: 1;
+  border: none;
+  outline: none;
+  font-size: 0.8125rem;
+  padding: 8px 10px;
+  color: #0f172a;
+  background: transparent;
+  &::placeholder { color: #94a3b8; }
+  &:disabled { opacity: 0.6; }
+`;
+
+const SubmitBtn = styled.button`
+  padding: 8px 16px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: #ffffff;
+  background: #F43F5E;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.15s ease;
+  &:hover:not(:disabled) { background: #E11D48; }
+  &:disabled {
+    background: #cbd5e1;
+    cursor: not-allowed;
+  }
+`;

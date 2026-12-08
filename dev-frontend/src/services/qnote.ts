@@ -801,20 +801,22 @@ export async function downloadPriorityQATemplate(): Promise<void> {
  * edited — 사용자가 카드에서 질문을 고쳐(또는 다음 문장을 합쳐) 찾는다. 서버는 그 문장을 이 발화의 질문으로 저장한다.
  *   edited 가 아니고 utteranceId 가 있으면 서버가 AI 정리문(있으면)으로 찾는다 — 화면이 고른 문장을 보내도 같다.
  */
-export async function findAnswer(sessionId: number, questionText: string, utteranceId?: number, edited = false) {
+export async function findAnswer(sessionId: number, questionText: string, utteranceId?: number, edited = false, signal?: AbortSignal) {
   const res = await apiFetch(`${BASE}/sessions/${sessionId}/find-answer`, {
     method: 'POST',
+    signal,
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ question_text: questionText, utterance_id: utteranceId, edited }),
   });
   return handle<FindAnswerResult>(res);
 }
 
-export async function translateAnswer(sessionId: number, text: string, targetLanguage?: string) {
+export async function translateAnswer(sessionId: number, text: string, targetLanguage?: string, signal?: AbortSignal) {
   const body: { question_text: string; target_language?: string } = { question_text: text };
   if (targetLanguage) body.target_language = targetLanguage;
   const res = await apiFetch(`${BASE}/sessions/${sessionId}/translate-answer`, {
     method: 'POST',
+    signal,
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   });

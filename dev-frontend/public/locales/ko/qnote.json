@@ -186,7 +186,9 @@
     "manualQuestion": {
       "placeholder": "직접 질문을 입력하세요 (어떤 언어든 OK — 사용 언어로 자동 번역됩니다)",
       "submit": "답변 생성",
-      "submitting": "처리 중..."
+      "submitting": "처리 중...",
+      "retry": "다시 시도",
+      "timeout": "답을 찾는 데 시간이 너무 걸려 멈췄어요."
     },
     "readiness": {
       "summaryReady": "준비 완료 · 문서 {{docs}} · Q&A {{qa}} · 어휘 {{voc}}",

@@ -96,6 +96,9 @@ import { ProjBrowse, Toolbar as AtToolbar, ToolbarRight as AtToolbarRight, Grid 
   Card as AtCard, CardName as AtCardName, CardMeta as AtCardMeta } from '../../components/Docs/assetTabLayout';
 import { PanelBackButton, PanelHeaderBar, DetailMetaBar } from '../../components/Layout/PanelHeader';
 import { isEnterAction } from '../../utils/imeKey';
+import { createInterimStore, LiveTypingLine, type InterimStore } from './liveInterim';
+import ManualQuestionComposer from './ManualQuestionComposer';
+import { withTimeout, isTimeoutError, MANUAL_TRANSLATE_TIMEOUT_MS, MANUAL_FIND_TIMEOUT_MS } from './manualQuestionTimeout';
 import { formatDayTime } from '../../utils/dateFormat';
 import { orderProjectsForMe } from '../../utils/projectOrder';
 import { useLiveReload } from '../../hooks/useLiveReload';
@@ -630,19 +633,20 @@ const QNotePage = ({ scope, onRecordingChange }: QNotePageProps = {}) => {
   // 그래야 이후 들어오는 live 이벤트가 자연스럽게 뒤에 붙어 시간 순서 보존.
   // 별도 manualQuestions state 금지. blocks 가 유일한 source of truth.
   // review 모드에서는 setBlocks 가 비어있으므로 reviewBlocks 뒤에 수동 블록만 표시.
-  const [manualInput, setManualInput] = useState('');
+  // 입력 글자는 ManualQuestionComposer 안에 있다(글자마다 이 화면 전체를 다시 그리지 않게 — 2026-12-08).
   const [manualSubmitting, setManualSubmitting] = useState(false);
+  const manualSubmittingRef = useRef(false);
   const manualIdRef = useRef(-1);
-  // 라이브 점진 표시:
-  // - interimConfirmed: Deepgram 의 is_final=true && !speech_final 청크 누적 (확정된 mid-final)
-  // - interimText: is_final=false 의 volatile partial (덮어쓰기)
-  // 표시 = confirmed + ' ' + volatile. finalized/일시정지 시 둘 다 clearInterim() 으로 비움.
-  const [interimText, setInterimText] = useState<string>('');
-  const [interimConfirmed, setInterimConfirmed] = useState<string>('');
-  const clearInterim = useCallback(() => {
-    setInterimText('');
-    setInterimConfirmed('');
-  }, []);
+  // 수동 질문 카드의 [다시 시도] — 시간 제한·오류로 멈춘 카드만 들어 있다(virtualId → 다시 찾기).
+  const manualRetryRef = useRef<Record<number, () => void>>({});
+  // 라이브 점진 표시 — 페이지 state 가 아니라 저장소(liveInterim.tsx). 그 줄만 구독해 다시 그린다.
+  // - appendConfirmed: Deepgram 의 is_final=true && !speech_final 청크 누적 (확정된 mid-final)
+  // - setVolatile: is_final=false 의 volatile partial (덮어쓰기)
+  // 표시 = confirmed + ' ' + volatile. finalized/일시정지 시 clearInterim() 으로 비움.
+  const interimStoreRef = useRef<InterimStore | null>(null);
+  if (!interimStoreRef.current) interimStoreRef.current = createInterimStore();
+  const interimStore = interimStoreRef.current;
+  const clearInterim = useCallback(() => { interimStore.clear(); }, [interimStore]);
   const [liveError, setLiveError] = useState<string | null>(null);
   const [liveNotice, setLiveNotice] = useState<string | null>(null);
   // 녹음 중 바꾼 설정 중 «다시 시작해야 먹는 것»(받아쓰기 언어·어휘)이 있다 — 잠시 멈추고 [녹음 이어하기] 를 안내한다(2026-12-08).
@@ -1190,11 +1194,10 @@ const QNotePage = ({ scope, onRecordingChange }: QNotePageProps = {}) => {
       if (!text) return;
       if (ev.is_final) {
         // 확정된 mid-final 청크 — 누적. volatile 은 비움 (다음 partial 부터 새로).
-        setInterimConfirmed((prev) => (prev ? `${prev} ${text}` : text));
-        setInterimText('');
+        interimStore.appendConfirmed(text);
       } else {
         // volatile partial — 덮어쓰기.
-        setInterimText(text);
+        interimStore.setVolatile(text);
       }
       return;
     }
@@ -2019,12 +2022,17 @@ const QNotePage = ({ scope, onRecordingChange }: QNotePageProps = {}) => {
   // ── 수동 질문 submit — 사용자가 직접 입력한 질문을 회의언어로 자동 번역 후 답변 생성 ──
   // 정책: 입력 언어 감지 없이 LLM auto-detect + translate to meeting_language.
   // synthetic TranscriptBlock 을 `blocks` 에 직접 push → live 이벤트와 시간 순서로 자연스럽게 혼재.
-  const submitManualQuestion = useCallback(async () => {
-    const raw = manualInput.trim();
-    if (!raw || manualSubmitting) return;
+  // 2026-12-08 «녹음하면서 노트에 입력하다가 자꾸 멈춰» — 각 호출에 시간 제한을 둔다(옛 코드는 무한 대기 → 입력칸이 잠긴 채).
+  //   번역 확인은 넘으면 원문으로 넘어가고, 답 찾기는 넘으면 카드에 오류 + [다시 시도].
+  const submitManualQuestion = useCallback((rawIn: string): boolean => {
+    const raw = rawIn.trim();
+    if (!raw || manualSubmittingRef.current) return false;
     const sess = activeSessionRef.current;
-    if (!sess) return;
+    if (!sess) return false;
     const sessId = sess.id;
+    manualSubmittingRef.current = true;
+    setManualSubmitting(true);
+    void (async () => {
 
     // 회의 언어 두 슬롯 — 메인(굵게) + 서브(번역). 자동 감지 질문과 동일 형태.
     const langs = sess.meeting_languages || [];
@@ -2057,7 +2065,7 @@ const QNotePage = ({ scope, onRecordingChange }: QNotePageProps = {}) => {
     const translateVerified = async (target: string): Promise<string> => {
       for (let i = 0; i < 2; i++) {
         try {
-          const res = await translateAnswer(sessId, raw, target);
+          const res = await withTimeout(MANUAL_TRANSLATE_TIMEOUT_MS, (signal) => translateAnswer(sessId, raw, target, signal));
           const out = (res.translation || '').trim();
           if (out && verifyLang(out, target)) return out;
         } catch { /* retry */ }
@@ -2065,7 +2073,6 @@ const QNotePage = ({ scope, onRecordingChange }: QNotePageProps = {}) => {
       return '';
     };
 
-    setManualSubmitting(true);
     const virtualId = manualIdRef.current--;
 
     // 슬롯별 채우기 전략:
@@ -2109,12 +2116,16 @@ const QNotePage = ({ scope, onRecordingChange }: QNotePageProps = {}) => {
       isManual: true,
     };
     setBlocks((prev) => [...prev, syntheticBlock]);
-    setAnswerData((prev) => ({ ...prev, [virtualId]: { loading: true, collapsed: false } }));
-    setManualInput('');
+    // 카드가 붙으면 단추를 푼다 — 답은 카드가 자기 «찾는 중» 으로 기다린다(다음 질문을 바로 보낼 수 있게).
+    manualSubmittingRef.current = false;
+    setManualSubmitting(false);
 
     // 3) 답변 생성 (utterance_id 없이 — detected_questions 에 저장 안 됨)
+    const runFind = async () => {
+    delete manualRetryRef.current[virtualId];
+    setAnswerData((prev) => ({ ...prev, [virtualId]: { ...prev[virtualId], loading: true, error: undefined, collapsed: false } }));
     try {
-      const result = await findAnswer(sessId, mainText);
+      const result = await withTimeout(MANUAL_FIND_TIMEOUT_MS, (signal) => findAnswer(sessId, mainText, undefined, false, signal));
       setAnswerData((prev) => ({
         ...prev,
         [virtualId]: {
@@ -2127,9 +2138,10 @@ const QNotePage = ({ scope, onRecordingChange }: QNotePageProps = {}) => {
         },
       }));
       // 답변 번역이 없으면 백그라운드로 가져옴 (#241 — 번역 OFF 세션은 부르지 않는다)
-      if (translateOn && result.answer && !result.answer_translation) {
+      const answerText = result.answer;
+      if (translateOn && answerText && !result.answer_translation) {
         try {
-          const tres = await translateAnswer(sessId, result.answer);
+          const tres = await withTimeout(MANUAL_TRANSLATE_TIMEOUT_MS, (signal) => translateAnswer(sessId, answerText, undefined, signal));
           setAnswerData((prev) => ({
             ...prev,
             [virtualId]: { ...prev[virtualId], answer_translation: tres.translation || '' },
@@ -2137,18 +2149,26 @@ const QNotePage = ({ scope, onRecordingChange }: QNotePageProps = {}) => {
         } catch { /* ignore */ }
       }
     } catch (err) {
+      manualRetryRef.current[virtualId] = () => { void runFind(); };
       setAnswerData((prev) => ({
         ...prev,
         [virtualId]: {
           ...prev[virtualId],
           loading: false,
-          error: mapApiError(err, tErr),
+          error: isTimeoutError(err)
+            ? (t('page.manualQuestion.timeout', '답을 찾는 데 시간이 너무 걸려 멈췄어요.') as string)
+            : mapApiError(err, tErr),
         },
       }));
-    } finally {
-      setManualSubmitting(false);
     }
-  }, [manualInput, manualSubmitting]);
+    };
+    await runFind();
+    })().catch(() => { /* 위에서 카드에 표시 */ }).finally(() => {
+      manualSubmittingRef.current = false;
+      setManualSubmitting(false);
+    });
+    return true;
+  }, [translateOn, t, tErr]);
 
   // ─── 화자 인라인 할당 팝오버 상태 ───────────────────
   // 자동 인식 실패 시 수동 지정이 필요하므로 recording 중에도 허용.
@@ -2284,7 +2304,13 @@ const QNotePage = ({ scope, onRecordingChange }: QNotePageProps = {}) => {
     if (!el) return;
     if (!stickToBottomRef.current) return;
     el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
-  }, [blocks, pending, interimText, interimConfirmed, phase]);
+  }, [blocks, pending, phase]);
+  // 말하는 중 글자가 늘 때 — 아래 붙이기(smooth 를 초당 여러 번 다시 걸지 않는다)
+  const stickLiveToBottom = useCallback(() => {
+    const el = transcriptRef.current;
+    if (!el || !stickToBottomRef.current) return;
+    el.scrollTop = el.scrollHeight;
+  }, []);
 
   // phase 전환 시 sticky 초기화
   useEffect(() => {
@@ -2697,7 +2723,16 @@ const QNotePage = ({ scope, onRecordingChange }: QNotePageProps = {}) => {
               </AnswerPanel>
             )}
             {ad?.loading && <AnswerLoading>{t('page.question.searching')}</AnswerLoading>}
-            {ad?.error && <AnswerError>{ad.error}</AnswerError>}
+            {ad?.error && (
+              <AnswerError>
+                {ad.error}
+                {questionUttId != null && manualRetryRef.current[questionUttId] && (
+                  <AnswerRetryBtn type="button" onClick={() => manualRetryRef.current[questionUttId]?.()}>
+                    {t('page.manualQuestion.retry', '다시 시도')}
+                  </AnswerRetryBtn>
+                )}
+              </AnswerError>
+            )}
           </QuestionBodyCol>
         </QuestionCard>
       );
@@ -3266,54 +3301,36 @@ const QNotePage = ({ scope, onRecordingChange }: QNotePageProps = {}) => {
                 .map((block, idx, arr) => renderBlock(block, idx > 0 ? arr[idx - 1] : null, idx, arr))}
               {renderPending()}
 
-              {phase === 'recording' && (() => {
+              {phase === 'recording' && (
                 // 2026-12-08 Irene «미리보기 말고 입력이 제대로 되고 마지막에 잘못되면 그냥 바꾸면» —
                 //   말하는 중인 글자를 회색 미리보기 줄이 아니라 **확정 블록과 같은 본문 모양**으로 바로 찍는다.
                 //   문장이 끝나면(finalized) 같은 자리에서 블록이 되고, enrichment 의 정제 원문·번역이 마지막에 덮어 고친다.
-                const liveText = [interimConfirmed, interimText].filter(Boolean).join(' ').trim();
-                if (!liveText) {
-                  return (
+                //   이 줄만 중간 결과를 구독한다 — 화면 전체는 다시 그리지 않는다(liveInterim.tsx).
+                <LiveTypingLine
+                  store={interimStore}
+                  onChange={stickLiveToBottom}
+                  renderIdle={() => (
                     <InterimLine>
                       <InterimDot />
                       {t('page.interim.listening')}
                     </InterimLine>
-                  );
-                }
-                return (
-                  <SpeechBlockWrap data-testid="qnote-live-typing">
-                    <SpeechTextCol>
-                      <SpeechOriginal>
-                        {liveText}
-                        <LiveCaret aria-hidden="true" />
-                      </SpeechOriginal>
-                    </SpeechTextCol>
-                  </SpeechBlockWrap>
-                );
-              })()}
+                  )}
+                  renderLive={(liveText) => (
+                    <SpeechBlockWrap data-testid="qnote-live-typing">
+                      <SpeechTextCol>
+                        <SpeechOriginal>
+                          {liveText}
+                          <LiveCaret aria-hidden="true" />
+                        </SpeechOriginal>
+                      </SpeechTextCol>
+                    </SpeechBlockWrap>
+                  )}
+                />
+              )}
             </Transcript>
 
             {phase !== 'prepared' && (
-              <ManualQuestionBar>
-                <ManualQuestionInput
-                  placeholder={t('page.manualQuestion.placeholder', '직접 질문을 입력하세요 (어떤 언어든 OK — 회의언어로 자동 번역됩니다)') as string}
-                  value={manualInput}
-                  onChange={(e) => setManualInput(e.target.value)}
-                  onKeyDown={(e) => {
-                    // nativeEvent.isComposing 으로 IME 조합 중 Enter 무시 (한글/일본어 입력)
-                    if (isEnterAction(e) && !e.shiftKey && !e.nativeEvent.isComposing) {
-                      e.preventDefault();
-                      submitManualQuestion();
-                    }
-                  }}
-                  disabled={manualSubmitting}
-                />
-                <ManualSubmitBtn
-                  onClick={submitManualQuestion}
-                  disabled={!manualInput.trim() || manualSubmitting}
-                >
-                  {manualSubmitting ? t('page.manualQuestion.submitting', '처리 중...') : t('page.manualQuestion.submit', '답변 생성')}
-                </ManualSubmitBtn>
-              </ManualQuestionBar>
+              <ManualQuestionComposer onSubmit={submitManualQuestion} busy={manualSubmitting} />
             )}
           </>
         )}
@@ -3605,26 +3622,7 @@ const QNotePage = ({ scope, onRecordingChange }: QNotePageProps = {}) => {
             </ReviewTranscript>
             </ReviewScroll>
 
-            <ManualQuestionBar>
-              <ManualQuestionInput
-                placeholder={t('page.manualQuestion.placeholder', '직접 질문을 입력하세요 (어떤 언어든 OK — 회의언어로 자동 번역됩니다)') as string}
-                value={manualInput}
-                onChange={(e) => setManualInput(e.target.value)}
-                onKeyDown={(e) => {
-                  if (isEnterAction(e) && !e.shiftKey && !e.nativeEvent.isComposing) {
-                    e.preventDefault();
-                    submitManualQuestion();
-                  }
-                }}
-                disabled={manualSubmitting}
-              />
-              <ManualSubmitBtn
-                onClick={submitManualQuestion}
-                disabled={!manualInput.trim() || manualSubmitting}
-              >
-                {manualSubmitting ? t('page.manualQuestion.submitting', '처리 중...') : t('page.manualQuestion.submit', '답변 생성')}
-              </ManualSubmitBtn>
-            </ManualQuestionBar>
+            <ManualQuestionComposer onSubmit={submitManualQuestion} busy={manualSubmitting} />
           </>
         )}
       </Panel>
@@ -5072,49 +5070,8 @@ const EmptyTranscript = styled.div`
 `;
 
 // ─── 직접 질문 입력 바 ─────────────────────────────
-const ManualQuestionBar = styled.div`
-  display: flex;
-  gap: 8px;
-  align-items: stretch;
-  margin: 0 32px 16px;
-  /* 하단 고정 UI 는 자신이 안전영역을 존중한다(앱 셸이 대신 비켜주지 않는다 — MainLayout 주석). */
-  @media (max-width: 1024px) { margin: 0 16px calc(16px + var(--pq-safe-bottom, 0px)); }
-  padding: 10px 12px;
-  background: #ffffff;
-  border: 1px solid #e2e8f0;
-  border-radius: 10px;
-  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
-`;
 
-const ManualQuestionInput = styled.input`
-  flex: 1;
-  border: none;
-  outline: none;
-  font-size: 0.8125rem;
-  padding: 8px 10px;
-  color: #0f172a;
-  background: transparent;
-  &::placeholder { color: #94a3b8; }
-  &:disabled { opacity: 0.6; }
-`;
 
-const ManualSubmitBtn = styled.button`
-  padding: 8px 16px;
-  font-size: 0.8125rem;
-  font-weight: 600;
-  color: #ffffff;
-  background: #F43F5E;
-  border: none;
-  border-radius: 6px;
-  cursor: pointer;
-  white-space: nowrap;
-  transition: background 0.15s ease;
-  &:hover:not(:disabled) { background: #E11D48; }
-  &:disabled {
-    background: #cbd5e1;
-    cursor: not-allowed;
-  }
-`;
 
 // ─── Speech 블록 (평문 transcript) ────────────────
 const SpeechBlockWrap = styled.div<{ $dimmed?: boolean }>`
@@ -5473,6 +5430,22 @@ const AnswerError = styled.div`
   margin-top: 6px;
   font-size: 0.75rem;
   color: #dc2626;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+`;
+
+const AnswerRetryBtn = styled.button`
+  padding: 4px 10px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #334155;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  cursor: pointer;
+  &:hover { background: #f8fafc; }
 `;
 
 
