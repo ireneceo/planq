@@ -27,6 +27,7 @@ import {
   deletePriorityQAByFile,
   refreshSessionVocabulary,
   getVoiceFingerprints,
+  getMultilangEnabled,
 } from '../../services/qnote';
 import type { QAPair, QNoteDocument } from '../../services/qnote';
 import { apiFetch, useAuth } from '../../contexts/AuthContext';
@@ -142,6 +143,8 @@ const StartMeetingModal = ({ open, userLanguage, editMode, initialConfig, editin
   const [pName, setPName] = useState('');
   const [pRole, setPRole] = useState('');
   const [meetingLang, setMeetingLang] = useState<string>('');
+  // 다국어 회의(2026-12-08 · docs/QNOTE_MULTILANG_MEETING.md) — 두 번째 언어(없으면 ''). 최대 2개 — 서버도 2개로 자른다.
+  const [extraLang, setExtraLang] = useState<string>('');
   const [translationLang, setTranslationLang] = useState<string>(effectiveUserLanguage);
   const [answerLang, setAnswerLang] = useState<string>('');
   const [showAdvanced, setShowAdvanced] = useState(false);
@@ -260,6 +263,7 @@ const StartMeetingModal = ({ open, userLanguage, editMode, initialConfig, editin
       myRoleTouchedRef.current = true;
       setParticipants(initialConfig.participants || []);
       setMeetingLang(initialConfig.meetingLanguages?.[0] || '');
+      setExtraLang(initialConfig.meetingLanguages?.[1] || '');
       setTranslateEnabled(!!initialConfig.translateEnabled);
       setTranslationLang(initialConfig.translationLanguage || effectiveUserLanguage);
       setAnswerLang(initialConfig.answerLanguage || '');
@@ -321,6 +325,7 @@ const StartMeetingModal = ({ open, userLanguage, editMode, initialConfig, editin
         setBrief(d.brief || '');
         setParticipants(Array.isArray(d.participants) ? d.participants : []);
         setMeetingLang(d.meetingLang || effectiveUserLanguage);
+        setExtraLang(typeof d.extraLang === 'string' && d.extraLang !== (d.meetingLang || effectiveUserLanguage) ? d.extraLang : '');
         setTranslateEnabled(!!d.translateEnabled);
         setTranslationLang(d.translationLang || effectiveUserLanguage);
         setAnswerLang(d.answerLang || '');
@@ -347,6 +352,7 @@ const StartMeetingModal = ({ open, userLanguage, editMode, initialConfig, editin
     setBrief('');
     setParticipants([]);
     setMeetingLang(effectiveUserLanguage);
+    setExtraLang('');
     setTranslateEnabled(false);
     setTranslationLang(effectiveUserLanguage);
     setAnswerLang('');
@@ -379,7 +385,7 @@ const StartMeetingModal = ({ open, userLanguage, editMode, initialConfig, editin
       try {
         const draft = {
           title, brief, participants,
-          meetingLang, translateEnabled, translationLang, answerLang, showAdvanced,
+          meetingLang, extraLang, translateEnabled, translationLang, answerLang, showAdvanced,
           captureMode, pastedContext, urls,
           priorityQAs, meetingAnswerStyle, meetingAnswerLength, purpose,
           myRole, myRoleTouched: myRoleTouchedRef.current,
@@ -402,7 +408,7 @@ const StartMeetingModal = ({ open, userLanguage, editMode, initialConfig, editin
       } catch { /* ignore quota errors */ }
     }, 500);
     return () => clearTimeout(handle);
-  }, [open, title, brief, participants, meetingLang, translationLang, answerLang,
+  }, [open, title, brief, participants, meetingLang, extraLang, translationLang, answerLang,
       showAdvanced, translateEnabled, captureMode, pastedContext, urls, priorityQAs, meetingAnswerStyle, meetingAnswerLength, purpose, myRole]);
 
   const clearDraft = () => {
@@ -417,6 +423,7 @@ const StartMeetingModal = ({ open, userLanguage, editMode, initialConfig, editin
     setParticipants([]);
     setPName('');
     setPRole('');
+    setExtraLang('');
     setMeetingLang(effectiveUserLanguage);   // 초안 지우기도 공란이 아니라 사용자 언어로 복귀
     setTranslateEnabled(false);
     setTranslationLang(effectiveUserLanguage);
@@ -437,6 +444,16 @@ const StartMeetingModal = ({ open, userLanguage, editMode, initialConfig, editin
     setMeetingAnswerStyle('');
     setMeetingAnswerLength('medium');
   };
+
+  // 다국어 회의(언어 2개)는 사람 녹음 실측 전까지 열린 워크스페이스에서만(서버와 같은 판정 — q-note services/multilang_gate).
+  //   닫힌 곳은 옛 한 칸 셀렉트 그대로 · 두 번째 언어는 보내지 않는다(서버도 옛 길로 받는다).
+  const [multilangOn, setMultilangOn] = useState(false);
+  useEffect(() => {
+    if (!open || !businessId) return;
+    let alive = true;
+    getMultilangEnabled(businessId).then((v) => { if (alive) setMultilangOn(v); }).catch(() => { if (alive) setMultilangOn(false); });
+    return () => { alive = false; };
+  }, [open, businessId]);
 
   // 참여자 고르기 — 멤버·고객 목록(캘린더 새 일정 창과 같은 원천: pickableMembers · listWorkspaceClients).
   //   고객 목록은 Q sale 읽기 권한이 없으면 403 → 멤버만 보인다(막지 않는다). 직접 입력은 그대로 둔다(외부 사람·그룹).
@@ -482,7 +499,8 @@ const StartMeetingModal = ({ open, userLanguage, editMode, initialConfig, editin
 
   if (!open) return null;
 
-  const selectedMeetingOpt = allLangOptions.find((o) => o.value === meetingLang) || null;
+  const selectedMeetingOpts = [meetingLang, extraLang].filter(Boolean)
+    .map((v) => allLangOptions.find((o) => o.value === v)).filter(Boolean) as typeof allLangOptions;
   const selectedTranslationOpt = allLangOptions.find((o) => o.value === translationLang) || null;
 
   const canStart = !!meetingLang;
@@ -775,7 +793,7 @@ const StartMeetingModal = ({ open, userLanguage, editMode, initialConfig, editin
       title: title.trim() || t('startModal.defaultTitle'),
       brief: brief.trim(),
       participants: finalParticipants,
-      meetingLanguages: [meetingLang],
+      meetingLanguages: multilangOn && extraLang && extraLang !== meetingLang ? [meetingLang, extraLang] : [meetingLang],
       // #241 — 목적지를 지어내지 않는다. 체크 안 했으면 빈 값 그대로 보낸다.
       translateEnabled,
       translationLanguage: translateEnabled ? translationLang : '',
@@ -907,12 +925,41 @@ const StartMeetingModal = ({ open, userLanguage, editMode, initialConfig, editin
             <Label>
               {t('startModal.meetingLanguageLabel')} <Required>*</Required>
             </Label>
-            <PlanQSelect
-              options={allLangOptions}
-              value={selectedMeetingOpt}
-              onChange={(opt: any) => setMeetingLang(opt?.value || '')}
-              placeholder={t('startModal.meetingLanguagePlaceholder')}
-            />
+            {multilangOn ? (
+              <>
+                <div data-testid="qnote-start-langs">
+                  <PlanQSelect
+                    isMulti
+                    isClearable={false}
+                    options={allLangOptions}
+                    value={selectedMeetingOpts}
+                    isOptionDisabled={() => selectedMeetingOpts.length >= 2}
+                    onChange={(opts: any) => {
+                      const vals = ((opts || []) as Array<{ value: string }>).map((o) => o.value).slice(0, 2);
+                      setMeetingLang(vals[0] || '');
+                      setExtraLang(vals[1] || '');
+                    }}
+                    placeholder={t('startModal.meetingLanguagePlaceholder')}
+                  />
+                </div>
+                <Hint data-testid="qnote-start-langs-hint">
+                  {!extraLang
+                    ? t('startModal.multiLang.oneHint', '고른 언어만 받아씁니다 — 회의에서 두 언어를 섞어 쓰면 두 번째 언어도 고르세요 (최대 2개)')
+                    : captureMode === 'web_conference'
+                      ? t('startModal.multiLang.twoHintOnline', '두 언어를 따로 받아써서 합칩니다 · 언어 2개 — 녹음 시간이 1.5배로 차감됩니다 (온라인 회의는 내 소리·상대 소리 두 채널이라 합쳐 3배)')
+                      : t('startModal.multiLang.twoHint', '두 언어를 따로 받아써서 합칩니다 · 언어 2개 — 녹음 시간이 1.5배로 차감됩니다')}
+                </Hint>
+              </>
+            ) : (
+              <div data-testid="qnote-start-langs-single">
+                <PlanQSelect
+                  options={allLangOptions}
+                  value={selectedMeetingOpts[0] || null}
+                  onChange={(opt: any) => { setMeetingLang(opt?.value || ''); setExtraLang(''); }}
+                  placeholder={t('startModal.meetingLanguagePlaceholder')}
+                />
+              </div>
+            )}
           </Field>
 
           <MoreSectionTitle />

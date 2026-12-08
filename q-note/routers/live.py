@@ -8,10 +8,15 @@ import numpy as np
 import aiosqlite
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect, Query
 from middleware.auth import ws_authenticate
-from services.deepgram_service import DeepgramSession
-from services.deepgram_link import DgLink
+from services.deepgram_service import DeepgramSession, postprocess_transcript
+from services.deepgram_link import DgLink, MultiLink
+from services.stt_merge import Merger, Word
+from services.multilang_gate import multilang_enabled
+from middleware.auth import get_current_user
+from fastapi import Depends
 from services.billing_client import (
     check_membership, check_quota, record_usage, alert_flush_failure, billed_seconds,
+    stt_seconds, MAX_LANG_STREAMS,
 )
 from services.database import DB_PATH, connect as db_connect
 from services import live_registry as reg
@@ -245,6 +250,7 @@ async def _enrich_and_persist(
   vocabulary: list[str] | None = None,
   translate_enabled: bool = True,
   translation_language: str | None = None,
+  fixed_language: bool = False,
 ):
   """
   Background task: translate + question-detect, then update DB and notify client.
@@ -271,6 +277,9 @@ async def _enrich_and_persist(
     translation = enriched.get('translation', '')
     is_question = enriched.get('is_question', False)
     detected_language = enriched.get('detected_language')
+    # 다국어 회의 — 발화 언어의 정본은 그 발화를 낸 스트림 언어다(Fable §3-4). LLM 추정으로 덮지 않는다.
+    if fixed_language and session_language:
+      detected_language = session_language
 
     # #241 — 정확성은 프롬프트가 아니라 여기서 보장한다(LLM 이 지시를 무시해도 결과는 옳다).
     #   또 multi 언어 세션은 연결 시점에 단일 회의 언어가 없어 위 술어가 성립하지 않으므로,
@@ -304,7 +313,8 @@ async def _enrich_and_persist(
            SET original_text = ?, translated_text = ?, is_question = ?,
                original_language = COALESCE(?, original_language)
            WHERE id = ?''',
-        (formatted_original, translation, 1 if final_is_question else 0, detected_language, utterance_id)
+        (formatted_original, translation, 1 if final_is_question else 0,
+         None if fixed_language else detected_language, utterance_id)
       )
       prior_answer_basis: str | None = None
       if final_is_question:
@@ -498,6 +508,32 @@ def _parse_keywords(keywords_json: str | None) -> list[str]:
   return [str(x) for x in raw if isinstance(x, str)] if isinstance(raw, list) else []
 
 
+# 다국어 회의(2026-12-08 · docs/QNOTE_MULTILANG_MEETING.md §3-1 · Fable DESIGN-READY)
+#   2개 이상이면 `multi` 를 쓰지 않고 언어마다 단일 스트림을 연다 — 실측: multi 는 한·영 섞인 회의에서 영어를 대부분 버렸다.
+#   첫 출시는 2개까지(MAX_LANG_STREAMS · 과금 배율 표와 같은 한 곳). 그 밖은 [] = 옛 길(_resolve_deepgram_language).
+_SPEAKER_NS = 50     # 언어 스트림마다 Deepgram 화자 번호가 따로라 겹치지 않게 — 두 번째 언어 스트림 화자 = 50+n.
+                     #   «상대 채널» 판정(>= MC_REMOTE_BASE 100 — 화면 QNotePage·note_ask)과 겹치지 않게 100 미만 폭에 둔다(Fable 비차단 1).
+
+
+def _resolve_stt_languages(meeting_languages_json: str | None, business_id=None) -> list[str]:
+  # 사람 녹음 실측 전에는 허용 워크스페이스만 — 그 밖은 옛 길 그대로(services/multilang_gate 한 곳)
+  if not multilang_enabled(business_id):
+    return []
+  try:
+    raw = json.loads(meeting_languages_json) if meeting_languages_json else []
+  except (TypeError, ValueError):
+    return []
+  if not isinstance(raw, list):
+    return []
+  langs: list[str] = []
+  for x in raw:
+    if isinstance(x, str) and x and x != 'multi' and x not in langs:
+      langs.append(x)
+  if len(langs) < 2:
+    return []
+  return langs[:MAX_LANG_STREAMS]
+
+
 def _resolve_deepgram_language(meeting_languages_json: str | None) -> str:
   """
   meeting_languages 에 따라 Deepgram 언어 모드 결정.
@@ -676,6 +712,7 @@ async def websocket_live(websocket: WebSocket, session_id: int = Query(...), loc
         await websocket.close(code=4029)
         return
       dg_language = _resolve_deepgram_language(session['meeting_languages'])
+      stt_langs = _resolve_stt_languages(session['meeting_languages'], session['business_id'])
       capture_mode = session['capture_mode'] or 'microphone'
       session_business_id = session['business_id']
       # #241 — 번역 설정. 연결 시 1회만 읽는다(발화마다 SELECT 하면 스트림이 느려진다).
@@ -696,6 +733,8 @@ async def websocket_live(websocket: WebSocket, session_id: int = Query(...), loc
   # multichannel (web_conference): 채널별 독립 버퍼 — Deepgram 이 ch0/ch1 결과를 인터리브로
   # 보내므로 하나의 버퍼에 합치면 두 화자의 텍스트가 섞인다.
   is_multichannel = capture_mode == 'web_conference'
+  n_mode = len(stt_langs) >= 2          # 다국어 회의 — 언어별 스트림 + 병합
+  stream_count = len(stt_langs) if n_mode else 1
   if is_multichannel:
     pending_buffers[1] = _make_pending()
     pending_buffers[1]['channel_index'] = 1
@@ -985,10 +1024,11 @@ async def websocket_live(websocket: WebSocket, session_id: int = Query(...), loc
     async def _delayed_enrich():
       await _enrich_and_persist(
         session_id, websocket, utterance_id, transcript_text, speaker_row_id,
-        meeting_context, allowed_languages, session_language=dg_language,
+        meeting_context, allowed_languages, session_language=(language if n_mode and language else dg_language),
         vocabulary=session_keywords,
         translate_enabled=translate_enabled,
         translation_language=translation_language,
+        fixed_language=bool(n_mode and language),
       )
 
     new_task = asyncio.create_task(_delayed_enrich())
@@ -1165,6 +1205,11 @@ async def websocket_live(websocket: WebSocket, session_id: int = Query(...), loc
       transcript_text = (result.get('transcript') or '').strip()
       if transcript_text:
         buf = pending_buffers.get(ch)
+        # 다국어 회의 — 한 발화 행 = 한 언어(Fable §3-2 6). 언어가 바뀌면 쌓인 것을 먼저 저장한다.
+        if (n_mode and buf is not None and buf['text_parts'] and buf.get('language')
+            and result.get('language') and result.get('language') != buf['language']):
+          await _commit_pending_utterance(ch)
+          buf = pending_buffers.get(ch)
         if buf is None:
           pending_buffers[ch] = _make_pending()
           pending_buffers[ch]['channel_index'] = ch
@@ -1226,6 +1271,11 @@ async def websocket_live(websocket: WebSocket, session_id: int = Query(...), loc
     return
   # Pipe audio from client to Deepgram
   dg = None  # 연결 전 None → finally 의 dg.close 가드용(연결 실패 시에도 안전)
+  # 다국어 회의 병합 상태 — 채널마다 병합기 하나(§3-2 1)
+  mergers: dict = {c: Merger(stt_langs) for c in ((0, 1) if is_multichannel else (0,))} if n_mode else {}
+  merge_locks: dict = {c: asyncio.Lock() for c in mergers}
+  interim_best: dict = {}
+  merge_tick_task = None
   bytes_received = 0
   chunks_received = 0
   window_peak = 0
@@ -1264,7 +1314,8 @@ async def websocket_live(websocket: WebSocket, session_id: int = Query(...), loc
     """usage 세그먼트 기록(비차단). 성공 시에만 flushed_bytes/seq 전진 → 실패 시 다음 flush 가
        같은 seq 로 더 큰 delta 재전송(멱등키가 중복 흡수, 유실 0). 성공 후 한도 재검사 graceful stop."""
     nonlocal flushed_bytes, segment_seq, flush_fail_streak, should_stop
-    okf = await record_usage(stream_id, seq, session_id, session_business_id, user['user_id'], secs, is_multichannel)
+    okf = await record_usage(stream_id, seq, session_id, session_business_id, user['user_id'], secs, is_multichannel,
+                             stream_count, int(round(stt_seconds(delta_bytes, is_multichannel, stream_count))))
     if okf:
       flushed_bytes += delta_bytes
       segment_seq = seq + 1
@@ -1317,6 +1368,110 @@ async def websocket_live(websocket: WebSocket, session_id: int = Query(...), loc
         await s2.connect()
         return s2
 
+    # ── 다국어 회의: 언어별 스트림 → 병합기 → 기존 on_transcript 한 벌 (docs/QNOTE_MULTILANG_MEETING.md §3-2) ──
+    def _ns_speaker(sp, idx: int):
+      return None if sp is None else int(sp) + _SPEAKER_NS * idx
+
+    def _lang_factory(lang: str, idx: int):
+      async def _factory(time_offset: float, on_closed):
+        async def _ot(result: dict):
+          if time_offset and result.get('type') == 'transcript':
+            for _k in ('start', 'end'):
+              if result.get(_k) is not None:
+                result[_k] = float(result[_k]) + time_offset
+            for _w in result.get('words') or []:
+              _w['start'] = float(_w['start']) + time_offset
+              _w['end'] = float(_w['end']) + time_offset
+          await _on_lang_result(lang, idx, result)
+        try:
+          s1 = DeepgramSession(language=lang, on_transcript=_ot, keywords=_dg_kw[0],
+                               multichannel=is_multichannel, on_closed=on_closed, emit_words=True)
+          await s1.connect()
+          return s1
+        except Exception as e:
+          if not _dg_kw[0]:
+            raise
+          logger.warning(f'Deepgram ({lang}) connect failed with keywords ({len(_dg_kw[0])}), retrying without: {e}')
+          _dg_kw[0] = []
+          s2 = DeepgramSession(language=lang, on_transcript=_ot, keywords=[],
+                               multichannel=is_multichannel, on_closed=on_closed, emit_words=True)
+          await s2.connect()
+          return s2
+      return _factory
+
+    def _frag_result(ch: int, f) -> dict:
+      text = f.orig_text or postprocess_transcript(' '.join(w.text for w in f.words), f.lang)
+      confs = [w.confidence for w in f.words]
+      return {
+        'type': 'transcript', 'transcript': text, 'is_final': True, 'speech_final': f.speech_final,
+        'confidence': (sum(confs) / len(confs)) if confs else 0, 'start': f.start, 'end': f.end,
+        'language': f.lang, 'deepgram_speaker_id': f.dg_speaker, 'channel_index': ch,
+      }
+
+    async def _merge_emit(ch: int, flush: bool = False):
+      m = mergers.get(ch)
+      if m is None:
+        return
+      async with merge_locks[ch]:
+        for _l in stt_langs:
+          m.set_alive(_l, not dg.reconnecting_of(_l))
+        frags = m.flush() if flush else m.ready(asyncio.get_event_loop().time())
+        if m.dropped:
+          # 진 조각 기록(§3-2 규칙 5) — 글은 남기지 않는다(언어·길이·신뢰도만). 찍고 비워 긴 녹음에서 쌓이지 않게.
+          logger.info(f'[stt_merge] session={session_id} ch={ch} dropped={m.dropped[:20]} n={len(m.dropped)}')
+          m.dropped.clear()
+        for f in frags:
+          await on_transcript(_frag_result(ch, f))
+
+    async def _merge_flush_all():
+      for _ch in list(mergers.keys()):
+        await _merge_emit(_ch, flush=True)
+
+    async def _on_lang_result(lang: str, idx: int, result: dict):
+      typ = result.get('type')
+      ch = result.get('channel_index', 0)
+      now = asyncio.get_event_loop().time()
+      if typ == 'utterance_end':
+        await _merge_emit(ch)
+        buf = pending_buffers.get(ch)
+        if buf and buf['text_parts'] and buf.get('language') == lang:
+          await on_transcript({'type': 'utterance_end', 'channel_index': ch})
+        return
+      if typ != 'transcript':
+        return
+      result['deepgram_speaker_id'] = _ns_speaker(result.get('deepgram_speaker_id'), idx)
+      if not result.get('is_final'):
+        # 말하는 중 글자 — 채널마다 최근 1초 안에 신뢰도가 가장 높은 스트림 것만 화면에(§3-2 8).
+        best = interim_best.setdefault(ch, {})
+        best[lang] = (now, float(result.get('confidence') or 0))
+        live_b = [(v[1], l) for l, v in best.items() if now - v[0] <= 1.0]
+        if live_b and max(live_b)[1] == lang:
+          result.pop('words', None)
+          try:
+            await websocket.send_json(result)
+          except Exception:
+            pass
+        return
+      m = mergers.get(ch)
+      if m is None:
+        return
+      words = [Word(w['text'], w['start'], w['end'], w['confidence']) for w in (result.get('words') or [])]
+      m.feed(lang, float(result.get('start') or 0), float(result.get('end') or 0), words, now,
+             bool(result.get('speech_final')), result.get('deepgram_speaker_id'), result.get('transcript') or None)
+      await _merge_emit(ch)
+
+    async def _merge_tick():
+      # 다른 스트림이 조용해도 보류 한도(1.2초)가 지나면 판정되게 — 0.3초마다
+      try:
+        while True:
+          await asyncio.sleep(0.3)
+          for _ch in list(mergers.keys()):
+            await _merge_emit(_ch)
+      except asyncio.CancelledError:
+        pass
+      except Exception as e:
+        logger.warning(f'merge tick error: {e}')
+
     async def _dg_notify(code: str):
       try:
         if code == 'stt_disconnected':
@@ -1328,14 +1483,26 @@ async def websocket_live(websocket: WebSocket, session_id: int = Query(...), loc
 
     async def _dg_before_reconnect():
       # 끊기기 전까지 쌓인 조각은 먼저 저장(새 연결의 조각과 섞이지 않게)
+      if n_mode:
+        await _merge_flush_all()
       for _ch in list(pending_buffers.keys()):
         await _commit_pending_utterance(_ch)
 
-    dg = DgLink(_dg_factory, 32000 * (2 if is_multichannel else 1), _dg_notify, _dg_before_reconnect)
-    logger.info(f'WS live: connecting Deepgram lang={dg_language} multichannel={is_multichannel} keywords={len(dg_keywords)}')
+    _bps = 32000 * (2 if is_multichannel else 1)
+    if n_mode:
+      dg = MultiLink({
+        _l: DgLink(_lang_factory(_l, _i), _bps, _dg_notify, _dg_before_reconnect)
+        for _i, _l in enumerate(stt_langs)
+      })
+      logger.info(f'WS live: connecting Deepgram langs={stt_langs} (per-language streams) multichannel={is_multichannel} keywords={len(dg_keywords)}')
+    else:
+      dg = DgLink(_dg_factory, _bps, _dg_notify, _dg_before_reconnect)
+      logger.info(f'WS live: connecting Deepgram lang={dg_language} multichannel={is_multichannel} keywords={len(dg_keywords)}')
     try:
       await dg.start()
       logger.info(f'WS live: Deepgram connected OK session={session_id}')
+      if n_mode:
+        merge_tick_task = asyncio.create_task(_merge_tick())
     except Exception as e2:
       logger.error(f'Failed to connect to Deepgram (retry without keywords): {e2}')
       try:
@@ -1425,7 +1592,7 @@ async def websocket_live(websocket: WebSocket, session_id: int = Query(...), loc
         if now - last_flush_time >= FLUSH_INTERVAL_SEC:
           _delta = bytes_received - flushed_bytes
           if _delta > 0:
-            _secs = int(round(billed_seconds(_delta, is_multichannel)))
+            _secs = int(round(billed_seconds(_delta, is_multichannel, stream_count)))
             asyncio.create_task(_do_flush(segment_seq, _delta, _secs))
           last_flush_time = now
         if is_multichannel and len(chunk) >= 4:
@@ -1463,7 +1630,10 @@ async def websocket_live(websocket: WebSocket, session_id: int = Query(...), loc
                 meeting_context = _build_meeting_context(_row)
                 _new_lang = _resolve_deepgram_language(_row['meeting_languages'])
                 _new_kw = _parse_keywords(_row['keywords'])
-                _needs_restart = (_new_lang != dg_language) or (sorted(_new_kw) != sorted(session_keywords))
+                # 언어별 스트림(다국어 회의)은 언어 묶음이 바뀌어도 새 연결이어야 한다 — multi 끼리 같아 보이는 것을 막는다(Fable 비차단 3)
+                _new_stt = _resolve_stt_languages(_row['meeting_languages'], session_business_id)
+                _needs_restart = ((_new_lang != dg_language) or (_new_stt != stt_langs)
+                                  or (sorted(_new_kw) != sorted(session_keywords)))
                 logger.info(f'session={session_id} settings reloaded: '
                             f'translate={translate_enabled} to={translation_language} '
                             f'lang={dg_language}->{_new_lang} kw_changed={sorted(_new_kw) != sorted(session_keywords)} '
@@ -1504,10 +1674,11 @@ async def websocket_live(websocket: WebSocket, session_id: int = Query(...), loc
       try:
         _remaining = bytes_received - flushed_bytes
         if _remaining > 0:
-          _fsecs = int(round(billed_seconds(_remaining, is_multichannel)))
+          _fsecs = int(round(billed_seconds(_remaining, is_multichannel, stream_count)))
           _okf = await record_usage(
             stream_id, segment_seq, session_id, session_business_id,
-            user['user_id'], _fsecs, is_multichannel)
+            user['user_id'], _fsecs, is_multichannel,
+            stream_count, int(round(stt_seconds(_remaining, is_multichannel, stream_count))))
           if not _okf:
             logger.error(f'[billing] FINAL flush failed session={session_id} seq={segment_seq} bytes={_remaining}')
       except Exception as _e:
@@ -1515,6 +1686,14 @@ async def websocket_live(websocket: WebSocket, session_id: int = Query(...), loc
     # 말하는 중 임시 번역 태스크 정리(연결이 닫혔으니 보낼 곳이 없다)
     for _t in list(interim_conn['tasks']):
       _t.cancel()
+    # 다국어 회의 — 병합기에 남은 조각부터 내보낸다(버퍼 flush 보다 먼저)
+    if merge_tick_task is not None:
+      merge_tick_task.cancel()
+    if n_mode:
+      try:
+        await _merge_flush_all()
+      except Exception as e:
+        logger.warning(f'final merge flush failed: {e}')
     # WS 종료 시 모든 채널 버퍼 강제 flush — 사용자가 문장 중간에 일시중지/종료한 경우 drop 방지
     for ch_key in list(pending_buffers.keys()):
       try:
@@ -1632,3 +1811,9 @@ async def websocket_watch(websocket: WebSocket, session_id: int = Query(...)):
   finally:
     pump.cancel()
     reg.remove_watcher(session_id, uid, q)
+
+
+@router.get('/api/live/multilang')
+async def live_multilang(business_id: int, user: dict = Depends(get_current_user)):
+  """설정 창이 언어 칩을 2개까지 열지 — 서버 받아쓰기와 같은 판정(services/multilang_gate)."""
+  return {'success': True, 'data': {'enabled': multilang_enabled(business_id)}}

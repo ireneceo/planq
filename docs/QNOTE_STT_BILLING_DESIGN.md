@@ -66,6 +66,7 @@ Node          *:3003 (0.0.0.0)   uvicorn 0.0.0.0:8000
 | user_id | INT | |
 | seconds | INT | **billed 초** (stereo 반영) |
 | is_stereo | TINYINT | 감사용 |
+| stream_count | TINYINT NULL (기본 1) | 2026-12-08 다국어 회의 — 받아쓰기 언어 스트림 수. seconds 는 한도 차감 초(언어 2개 = 1.5배, `billing_client.LANG_STREAM_QUOTA_FACTOR`), 원가는 `stt_seconds`(채널×스트림)로 따로 (`docs/QNOTE_MULTILANG_MEETING.md` §3-3) |
 | created_at | DATETIME | |
 
 **UNIQUE(stream_id, segment_seq)** — HTTP 재시도 이중집계 차단. **연결마다 UUID**라 재연결(모바일 네트워크 끊김)해도 새 stream_id → 충돌·유실 없음. (session_id 기준이면 재연결마다 seq=0 리셋 → 최초 1회만 집계되는 **quota 우회 구멍** — Fable BLOCK1.)
@@ -108,7 +109,7 @@ stereo(웹회의)는 벽시계 ×2로 집계 — **한도 목적이 비용상한
 ### 3.6 Node internal 라우트 (`routes/internal.js`)
 
 - `GET /qnote/can?business_id=&seconds=` → `plan.can(bizId, 'use_qnote', {seconds})` 위임. `{ ok, reason, limit, current }`.
-- `POST /qnote/usage` `{ stream_id, segment_seq, session_id, business_id, user_id, seconds, is_stereo }` → **한 트랜잭션:** `qnote_usage_events` INSERT(UNIQUE 충돌=중복 skip, 이미 집계됨) → **신규 삽입일 때만** `qnote_usage` 월행 `FOR UPDATE` 잠금 후 `seconds_used += seconds`, `minutes_used = FLOOR/60`, (첫 seq면 `session_count += 1`). 데드락 3회 재시도(`storageUsage.js` 패턴). = 정확히 한 번.
+- `POST /qnote/usage` `{ stream_id, segment_seq, session_id, business_id, user_id, seconds, is_stereo, stream_count?, stt_seconds? }` → **한 트랜잭션:** `qnote_usage_events` INSERT(UNIQUE 충돌=중복 skip, 이미 집계됨) → **신규 삽입일 때만** `qnote_usage` 월행 `FOR UPDATE` 잠금 후 `seconds_used += seconds`, `minutes_used = FLOOR/60`, (첫 seq면 `session_count += 1`). 데드락 3회 재시도(`storageUsage.js` 패턴). = 정확히 한 번.
 - `GET /business-membership/:userId/:businessId` → `BusinessMember(removed_at IS NULL)` + workspace owner. **Client 제외**(Q Note 차단 정책).
 
 ### 3.7 plan.js 초 단위

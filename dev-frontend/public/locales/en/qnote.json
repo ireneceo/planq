@@ -574,6 +574,11 @@
       "listenHint": "Questions are only marked; find answers on demand",
       "voiceHint": "Register your voice to tell your questions apart",
       "voiceCta": "Register voice →"
+    },
+    "multiLang": {
+      "oneHint": "Only the chosen languages are transcribed — if the meeting mixes two languages, pick the second one too (up to 2)",
+      "twoHint": "Each language is transcribed separately and merged · 2 languages — recording time counts 1.5×",
+      "twoHintOnline": "Each language is transcribed separately and merged · 2 languages — recording time counts 1.5× (online meetings record your audio and the other side as two channels, so 3× in total)"
     }
   },
   "newNoteModal": {

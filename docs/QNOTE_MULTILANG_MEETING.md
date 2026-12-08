@@ -56,10 +56,14 @@
 9. 화자: 온라인 ch0=나. 대면·상대는 스트림별 이름공간(첫 언어 스트림은 지금 번호). 두 언어 쓰는 사람이 화자 2명으로 보일 수 있음 — 목소리 프로필·수동 합치기로, 자동 합치기는 3단계.
 10. «직전 발화와 같은 글이면 skip» 유지.
 
-### 3-3. 과금 (Irene 결정 대기 — 권고 N배)
-- `billed_seconds = 벽시계 초 × 채널 수 × 그 채널 언어 스트림 수` (대면 2개 언어 2배 · 온라인 2개 4배 · 온라인 3개 6배). 1개 언어는 지금과 같음.
-- `qnote_usage_events.stream_count`(기본 1, nullable, 멱등 마이그레이션). UNIQUE·5분 flush·FOR UPDATE·4030 그대로. 배수는 연결 시점 고정.
-- Deepgram 실제 단가로 출시 전 원가 재계산(기억값 분당 약 $0.0077 — 미확인).
+### 3-3. 과금 — **Irene 결정 2026-12-08 «권고대로»: 언어 2개 = 1.5배** (구현됨)
+- 한도 차감 `billed_seconds = 벽시계 초 × 채널 수 × 배율` — 배율은 `q-note/services/billing_client.LANG_STREAM_QUOTA_FACTOR` 한 곳(1개 1.0 · 2개 1.5). 대면 2개 언어 60초 → 90초 · 온라인 2개 언어 60초 → 180초. 1개 언어는 지금과 같음.
+- 원가는 따로 센다 — q-note 가 `stt_seconds`(채널 × 실제 스트림 수)를 보내고 `qnote_usage.cost_usd` 는 그것으로 누적(1.5배로 세면 원가가 25% 덜 잡힌다). 옛 q-note(칸 없음)는 seconds 그대로 · 서버는 stt ≤ seconds×3 으로 자른다.
+- `qnote_usage_events.stream_count`(TINYINT NULL 기본 1 · `scripts/migrate-qnote-usage-stream-count.js` 배포 슬롯). UNIQUE·5분 flush·FOR UPDATE·4030 그대로. 스트림 수는 연결 시점 고정.
+- 3개 언어는 아직 열지 않는다 — 배율 표에 줄을 더할 때 같이 연다(`MAX_LANG_STREAMS`).
+- 원장 행에 `stt_seconds`(실제 처리 초)도 남긴다 — 선불 크레딧 추정·단가 보정(`providerCredit.deepgramSeconds`)이 `COALESCE(stt_seconds, seconds)` 를 센다(Fable 완료 검증 차단 1: seconds 만 세면 2언어가 25% 덜 잡히고 단가 보정이 부푼다).
+- **열림 범위(Fable 차단 2 → (b))**: 사람 녹음 실측 전에는 `QNOTE_MULTILANG_WORKSPACES` 허용 워크스페이스만(`q-note/services/multilang_gate` 한 곳 — 서버 받아쓰기·설정 창 칩). 운영 기본 = 닫힘. Irene 워크스페이스에서 실제 회의로 재고 통과하면 `*`.
+- 실측(dev, 37초 녹음): 한 언어 37초 · 대면 두 언어 55초(1.5배) · 온라인 두 언어 110초(2채널×1.5배) · 재전송 중복 0 · 원가 = 실제 처리 초 × 단가 일치.
 
 ### 3-4. 언어 필터·번역
 - N 모드: 발화 언어 정본 = 스트림 언어(`original_language` 를 LLM `detected_language` 로 덮지 않음). 정제 호출 `language` = 그 발화 스트림 언어. 번역 술어 `translate_enabled ∧ translation_language ∧ 발화 언어 ≠ translation_language`. `allowed_languages` 필터는 그대로(구조상 통과).

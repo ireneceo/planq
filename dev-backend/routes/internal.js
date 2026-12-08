@@ -250,7 +250,7 @@ router.get('/qnote/can', async (req, res, next) => {
 
 // STT 사용량 세그먼트 기록 — 멱등 원장 + 월 rollup 원자 증가(정확히 한 번).
 async function _attemptRecordUsage(args) {
-  const { streamId, seq, sessionId, bizId, userId, secs, isStereo } = args;
+  const { streamId, seq, sessionId, bizId, userId, secs, isStereo, streamCount, sttSecs } = args;
   const ym = _currentYearMonth();
   const t = await sequelize.transaction();
   try {
@@ -259,7 +259,8 @@ async function _attemptRecordUsage(args) {
     try {
       await QnoteUsageEvent.create({
         stream_id: streamId, segment_seq: seq, session_id: sessionId,
-        business_id: bizId, user_id: userId, seconds: secs, is_stereo: isStereo,
+        business_id: bizId, user_id: userId, seconds: secs, is_stereo: isStereo, stream_count: streamCount,
+        stt_seconds: sttSecs,
       }, { transaction: t });
     } catch (e) {
       if (e.name === 'SequelizeUniqueConstraintError') inserted = false;
@@ -287,7 +288,9 @@ async function _attemptRecordUsage(args) {
     //   seconds 는 이미 billed 초(스테레오 2배 반영)라 그대로 분 환산해 곱한다.
     //   단가는 보정된 실단가를 우선 쓴다(60초 캐시라 세그먼트마다 DB 를 치지 않는다).
     const _rate = await require('../services/providerCredit').getDeepgramRate();
-    row.cost_usd = Number(Number(row.cost_usd || 0) + (secs / 60) * _rate).toFixed(4);
+    //   ★ 2026-12-08 다국어 회의 — 한도 차감 초(secs, 언어 2개 = 1.5배)와 Deepgram 이 실제로 처리한 초(sttSecs, 스트림 수만큼)가 다르다.
+    //     원가는 실제 처리 초로 센다(1.5배로 세면 원가가 25% 덜 잡힌다). sttSecs 가 없으면(옛 q-note) secs 그대로.
+    row.cost_usd = Number(Number(row.cost_usd || 0) + ((sttSecs != null ? sttSecs : secs) / 60) * _rate).toFixed(4);
     if (seq === 0) row.session_count = Number(row.session_count || 0) + 1;  // 연결 최초 세그먼트 = 새 녹음 1건
     await row.save({ transaction: t });
     await t.commit();
@@ -299,7 +302,7 @@ async function _attemptRecordUsage(args) {
   }
 }
 
-// POST /api/internal/qnote/usage  { stream_id, segment_seq, session_id, business_id, user_id, seconds, is_stereo }
+// POST /api/internal/qnote/usage  { stream_id, segment_seq, session_id, business_id, user_id, seconds, is_stereo, stream_count?, stt_seconds? }
 router.post('/qnote/usage', async (req, res, next) => {
   try {
     const b = req.body || {};
@@ -307,6 +310,9 @@ router.post('/qnote/usage', async (req, res, next) => {
     const seq = Number(b.segment_seq);
     const bizId = Number(b.business_id);
     const secs = Math.max(0, Math.round(Number(b.seconds) || 0));
+    // 다국어 회의(2026-12-08) — 언어 스트림 수 1~3 · 실제 처리 초는 한도 차감 초의 3배를 넘지 못한다(잘못된 값이 원가를 부풀리지 않게)
+    const streamCount = Math.min(3, Math.max(1, Math.round(Number(b.stream_count) || 1)));
+    const sttSecs = b.stt_seconds == null ? null : Math.min(secs * 3, Math.max(0, Math.round(Number(b.stt_seconds) || 0)));
     if (!streamId || !Number.isInteger(seq) || seq < 0 || !bizId) {
       return errorResponse(res, 'invalid_usage_payload', 400);
     }
@@ -315,7 +321,7 @@ router.post('/qnote/usage', async (req, res, next) => {
       try {
         result = await _attemptRecordUsage({
           streamId, seq, sessionId: Number(b.session_id) || 0, bizId,
-          userId: Number(b.user_id) || 0, secs, isStereo: !!b.is_stereo,
+          userId: Number(b.user_id) || 0, secs, isStereo: !!b.is_stereo, streamCount, sttSecs,
         });
         break;
       } catch (e) {

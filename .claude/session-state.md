@@ -50,7 +50,7 @@
 - 개발시작: 운영 피드백 진행대기 0 · 반영중 0 · 승인 기다림(검토중) 2 — fb#456·fb#434(둘 다 10-07 답함, 새 글 없음) · 상황판 들어온 문의 2건 올림. 밤 순찰 12-07 실패 0 · 전체 검사 12-07 191개 중 실패 7(위 3 + docscollapse·edctx·drafts·mobilepanels 재실행 결과는 보고에).
 
 #### 다음 할 일
-- Q note 다국어 회의 과금 배수 답 기다림(아래) → 답 오면 1b.
+- Q note 다국어 회의 과금 배수 → Irene «권고대로» 1.5배 → 1b 구현(아래 «진행»).
 - 업무관리 자동화 2-B 범용 전이 함수(`docs/ai-work-automation/PHASE2_WORK_EVENT_DESIGN.md`).
 
 ### ✅ Q note «노트에게 묻기» — 녹음 중·저장 후 «지금까지 녹취» 에서 AI 가 답 (방 cdc23389 · 2026-12-08 · [Opus] 구현 · [Fable] 설계 DESIGN-READY 1회 · 완료 검증 1차 FAIL → 고침 → 2차 PASS)
@@ -80,7 +80,15 @@
 - 남은 비차단: 이미 영구삭제된 파일의 옛 채팅 행(file_id 없음)은 백필 대상 아님 · 직원 대화 목록 미리보기가 «본문 없음 + 첨부 전부 숨김» 이면 빈 줄일 수 있음(실측 안 함).
 - 사실 메모: dev 에서 client@test.planq.kr 이 ws6 멤버로 바뀌어 있어 고객 판정 시험이 안 된다 — 고객 시험은 conv 1999 고객(user 1025697)으로 했다.
 
-### 답 기다림: 다국어 회의 — 언어 2개 회의는 녹음 시간을 1.5배로 차감할까요? (Irene «X1.5정도가 원가대비 맞는 거 아니야?» → 원가 계산 §5: 원가 그대로는 1.75~1.85배, 1.5배도 Pro 최악 사용에 손해 없음)
+### ✅ 다국어 회의 1b — 언어별 받아쓰기 + 1.5배 차감 (방 516ea9a6 · 2026-12-08 · Irene «권고대로 진행해 줘» = 언어 2개 1.5배)
+- 구현: q-note `live._resolve_stt_languages`(회의 언어 2개 → 언어별 스트림, 1개·없음은 옛 길 그대로) · `deepgram_link.MultiLink` · `deepgram_service emit_words`(단어·빈 확정 워터마크) · 병합기 연결(채널마다 Merger · 0.3초 틱 · 언어 바뀌면 발화 끊음 · 화자 +1000 · 말하는 중 글자는 최근 1초 신뢰도 높은 스트림 · 발화 언어 = 스트림 언어) · 과금 `billing_client.LANG_STREAM_QUOTA_FACTOR {1:1.0, 2:1.5}` + `stt_seconds`(원가) + `stream_count` · 백엔드 `/qnote/usage` 원가는 stt_seconds 로 · `QnoteUsageEvent.stream_count` + `scripts/migrate-qnote-usage-stream-count.js`(배포 슬롯 등록) · 설정 창 언어 칩 최대 2개 + 안내 «언어 2개 — 녹음 시간이 1.5배로 차감됩니다»(ko/en).
+- 실측: 실제 녹음 연결(섞인 TTS 37초) — 대면 ko+en 6발화 전부(ko 3·en 3, 언어 표시 정확, 영어만 번역) · 한 언어 ko 는 영어 버림(옛 동작 그대로) · 온라인 ko+en 6발화 · 장부 37/55/110초 = 1배/1.5배/2채널×1.5배 · 재전송 중복 0 · 원가 = 실제 처리 초×단가 · 이상값 잘림 · 스트림 끊김(잠깐 → 다시 이음 / 끝내 못 이음 → 전체 stt_disconnected) · recorder-lock 32/32 · check_stt_merge 통과.
+- Fable 완료 검증: 1차 FAIL(차단 2: 크레딧 추정 25% 덜 셈 · 전 고객 개방) → 원장 `stt_seconds` + 허용 워크스페이스 판정 `q-note/services/multilang_gate`(env `QNOTE_MULTILANG_WORKSPACES`, 운영 기본 닫힘 · dev 3,6) → **2차 PASS**. 화자 +50 · 온라인 «합쳐 3배» 안내 · needs_restart 언어 묶음.
+- 자체 숫자: 설정 창 3폭 12/12 + 닫힌 대조 2/2 · 실녹음 ws6 2스트림(55/2/73) · ws7 옛 길(37/1/37) · 월 원가 Δ = 크레딧 Δ · build EXIT 0 · health 106/106 · e2e qnotenewnote·recleave·recmulti 0 실패 · recorder-lock 32/32.
+- 운영 반영: 다음 배포 때(닫힌 채 나간다 — 마이그레이션 배포 슬롯 등록).
+### 나중에 — 다국어 회의 전체 개방: 사람 녹음 R1~R7(허용 워크스페이스 3 «워프로랩» dev 에서 두 언어 회의 녹음) 실측이 §3-7 통과하면 `QNOTE_MULTILANG_WORKSPACES=*` · 운영에서 먼저 재려면 배포 뒤 운영 q-note .env 에 Irene 워크스페이스 id + q-note 재시작.
+
+### 답 기다림 (이전): 다국어 회의 — 언어 2개 회의는 녹음 시간을 1.5배로 차감할까요? (Irene «X1.5정도가 원가대비 맞는 거 아니야?» → 원가 계산 §5: 원가 그대로는 1.75~1.85배, 1.5배도 Pro 최악 사용에 손해 없음)
 
 ### 답 기다림 (이전): 다국어 회의 — 언어 2개를 고른 회의는 녹음 시간을 2배로 차감할까요? (방 516ea9a6 · 2026-12-08 · [Opus] 실측·구현 · [Fable] design DESIGN-READY)
 - 왜: Irene «2중 3중 언어로 미팅이 진행될 때». 실측(`docs/QNOTE_MULTILANG_MEETING.md` §2) — Deepgram `multi` 는 한·영 섞인 회의에서 영어 문장 대부분을 버림 · 지금 «회의 언어=한국어» 는 영어 발화를 녹취에서 버림(증상 재현) · **언어별 단일 스트림 2개(ko·en)를 시간 순으로 합치면 5문장 전부 정확**.

@@ -50,8 +50,13 @@ def _resolve_model_for_language(language: str) -> str:
 class DeepgramSession:
   """Manages a single Deepgram WebSocket connection for real-time STT."""
 
-  def __init__(self, language='multi', on_transcript=None, keywords=None, multichannel=False, on_closed=None):
+  def __init__(self, language='multi', on_transcript=None, keywords=None, multichannel=False, on_closed=None,
+               emit_words=False):
     self.language = language
+    # 다국어 회의(2026-12-08 · docs/QNOTE_MULTILANG_MEETING.md §3-2) — 언어별 스트림 병합기가 쓴다:
+    #   확정 조각에 단어(시각·신뢰도·화자)를 싣고, 빈 확정 조각도 보낸다(그 스트림이 거기까지 확정했다는 워터마크).
+    #   한 언어 회의는 False — 옛 동작 그대로.
+    self.emit_words = emit_words
     self.on_transcript = on_transcript
     # Deepgram 쪽이 먼저 닫았을 때(우리가 close() 한 게 아닐 때) 한 번 부른다 — async (code, reason).
     #   2026-12-08 «2중언어 노트 … 다 멈춰버려»: 옛 코드는 로그 한 줄만 남기고 끝나서, 화면은 «듣는 중» 인데
@@ -224,6 +229,13 @@ class DeepgramSession:
       best = alternatives[0]
       transcript = postprocess_transcript(best.get('transcript', '').strip(), self.language)
       if not transcript:
+        if self.emit_words and data.get('is_final') and self.on_transcript:
+          _st = data.get('start', 0)
+          await self.on_transcript({
+            'type': 'transcript', 'transcript': '', 'is_final': True, 'speech_final': bool(data.get('speech_final')),
+            'confidence': 0, 'start': _st, 'end': _st + data.get('duration', 0), 'language': self.language,
+            'deepgram_speaker_id': None, 'channel_index': channel_index, 'words': [],
+          })
         return
 
       is_final = data.get('is_final', False)
@@ -258,6 +270,12 @@ class DeepgramSession:
         'deepgram_speaker_id': speaker_id,
         'channel_index': channel_index,  # multichannel: 0=mic(나), 1=tab(상대)
       }
+      if self.emit_words:
+        result['words'] = [
+          {'text': w.get('punctuated_word') or w.get('word') or '', 'start': float(w.get('start', 0)),
+           'end': float(w.get('end', 0)), 'confidence': float(w.get('confidence', 0)), 'speaker': w.get('speaker')}
+          for w in words
+        ]
 
       if self.on_transcript:
         await self.on_transcript(result)

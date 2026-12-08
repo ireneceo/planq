@@ -28,12 +28,31 @@ def _key() -> Optional[str]:
   return os.environ.get('INTERNAL_API_KEY')
 
 
-def billed_seconds(delta_bytes: int, is_stereo: bool) -> float:
+# 다국어 회의(2026-12-08) — 언어 스트림 수 → 녹음 한도 차감 배율. 정본 한 곳.
+#   2 = 1.5 : Irene 결정(2026-12-08 «권고대로») — 원가 그대로는 1.75~1.85배지만 Pro 한도를 다 써도 손해 없음
+#   (docs/QNOTE_MULTILANG_MEETING.md §5). 3개 언어는 아직 열지 않는다(live.py 가 2개로 자른다) — 열 때 여기 한 줄.
+LANG_STREAM_QUOTA_FACTOR = {1: 1.0, 2: 1.5}
+MAX_LANG_STREAMS = max(LANG_STREAM_QUOTA_FACTOR)
+
+
+def quota_factor(stream_count: int) -> float:
+  f = LANG_STREAM_QUOTA_FACTOR.get(int(stream_count or 1))
+  if f is None:
+    raise ValueError(f'unsupported language stream count: {stream_count}')
+  return f
+
+
+def billed_seconds(delta_bytes: int, is_stereo: bool, stream_count: int = 1) -> float:
   """벽시계 초 × 채널수 = billed 초. Deepgram 은 채널별 과금 → stereo(웹회의)는 벽시계 ×2.
   결과적으로 mono·stereo 모두 delta_bytes/32000 이지만 채널 팩터를 명시해 자기문서화."""
   channels = 2 if is_stereo else 1
   wall = delta_bytes / (BYTES_PER_SEC_PER_CHANNEL * channels)
-  return wall * channels
+  return wall * channels * quota_factor(stream_count)
+
+
+def stt_seconds(delta_bytes: int, is_stereo: bool, stream_count: int = 1) -> float:
+  """Deepgram 이 실제로 처리한 초(원가) — 채널 × 언어 스트림 수. 한도 차감(billed_seconds)과 따로 센다."""
+  return delta_bytes / BYTES_PER_SEC_PER_CHANNEL * int(stream_count or 1)
 
 
 async def check_membership(user_id: int, business_id: int) -> Optional[bool]:
@@ -73,7 +92,8 @@ async def check_quota(business_id: int, seconds: int = 1) -> Optional[dict]:
 
 
 async def record_usage(stream_id: str, segment_seq: int, session_id: int,
-                       business_id: int, user_id: int, seconds: int, is_stereo: bool) -> bool:
+                       business_id: int, user_id: int, seconds: int, is_stereo: bool,
+                       stream_count: int = 1, stt_secs: Optional[int] = None) -> bool:
   """usage 세그먼트 기록. 재시도 3회. 성공 True / 최종실패 False (호출측이 롤포워드).
      시크릿 미설정(로컬)이면 no-op True."""
   key = _key()
@@ -82,7 +102,10 @@ async def record_usage(stream_id: str, segment_seq: int, session_id: int,
   payload = {
     'stream_id': stream_id, 'segment_seq': segment_seq, 'session_id': session_id,
     'business_id': business_id, 'user_id': user_id, 'seconds': seconds, 'is_stereo': bool(is_stereo),
+    'stream_count': int(stream_count or 1),
   }
+  if stt_secs is not None:
+    payload['stt_seconds'] = int(stt_secs)
   for attempt in range(3):
     try:
       async with httpx.AsyncClient(timeout=3.0) as client:

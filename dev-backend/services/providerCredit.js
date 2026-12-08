@@ -62,7 +62,12 @@ async function deepgramSeconds(since, until) {
   const { QnoteUsageEvent } = models();
   const where = {};
   if (since) { where.created_at = { [Op.gte]: since }; if (until) where.created_at[Op.lt] = until; }
-  return num(await QnoteUsageEvent.sum('seconds', { where }));
+  // 2026-12-08 다국어 회의 — seconds 는 한도 차감 초(언어 2개 = 1.5배)라 Deepgram 이 실제로 처리한 초가 아니다.
+  //   stt_seconds(실제 처리 초 · 채널×언어 스트림)가 있으면 그것을, 옛 행(NULL)은 seconds 를 센다(Fable 차단 1).
+  const rows = await QnoteUsageEvent.findAll({
+    attributes: [[fn('SUM', fn('COALESCE', col('stt_seconds'), col('seconds'))), 's']], where, raw: true,
+  });
+  return num(rows[0] && rows[0].s);
 }
 
 async function deepgramSpent(since, until) {

@@ -53,10 +53,11 @@ class Fragment:
   speech_final: bool = False
   arrived: float = 0.0          # 병합기에 들어온 시각(now)
   dg_speaker: Optional[int] = None
+  orig_text: Optional[str] = None   # 스트림이 준 다듬은 글(숫자 표기 등) — 단어를 하나도 안 버렸을 때만 그대로 쓴다
 
   @property
   def text(self) -> str:
-    return ' '.join(w.text for w in self.words)
+    return self.orig_text if self.orig_text else ' '.join(w.text for w in self.words)
 
 
 def script_matches(lang: str, text: str) -> Optional[bool]:
@@ -99,11 +100,11 @@ class Merger:
     self.alive[lang] = alive
 
   def feed(self, lang: str, start: float, end: float, words: List[Word], now: float,
-           speech_final: bool = False, dg_speaker: Optional[int] = None):
+           speech_final: bool = False, dg_speaker: Optional[int] = None, text: Optional[str] = None):
     if end > self.watermark.get(lang, 0.0):
       self.watermark[lang] = end
     if words:
-      self.pending.append(Fragment(lang, list(words), start, end, speech_final, now, dg_speaker))
+      self.pending.append(Fragment(lang, list(words), start, end, speech_final, now, dg_speaker, text))
 
   def _decidable(self, f: Fragment, now: float) -> bool:
     if now - f.arrived >= HOLD_SEC:
@@ -164,7 +165,8 @@ class Merger:
         self.dropped.append({'lang': f.lang, 'words': len(gone),
                              'conf': round(_avg_conf([f.words[k] for k in gone]), 3)})
       if kept:
-        out.append(Fragment(f.lang, kept, kept[0].start, kept[-1].end, f.speech_final, f.arrived, f.dg_speaker))
+        out.append(Fragment(f.lang, kept, kept[0].start, kept[-1].end, f.speech_final, f.arrived, f.dg_speaker,
+                            None if gone else f.orig_text))
     out.sort(key=lambda f: f.start)
     if out:
       self.last_lang = out[-1].lang
@@ -175,6 +177,7 @@ class Merger:
         self.dropped.append({'lang': f.lang, 'words': len(gone),
                              'conf': round(_avg_conf([f.words[k] for k in gone]), 3)})
         f.words = [w for k, w in enumerate(f.words) if k not in gone]
+        f.orig_text = None
     return out
 
   def _pick(self, a: Fragment, aw: List[Word], b: Fragment, bw: List[Word]) -> Fragment:

@@ -56,6 +56,13 @@ export interface SpeakerCandidate {
   is_me: boolean;
 }
 
+// 다국어 회의(언어 2개)가 이 워크스페이스에 열렸는지 — 서버 받아쓰기와 같은 판정(q-note services/multilang_gate)
+export async function getMultilangEnabled(businessId: number): Promise<boolean> {
+  const res = await apiFetch(`${BASE}/live/multilang?business_id=${businessId}`);
+  const d = await handle<{ enabled: boolean }>(res);
+  return !!d?.enabled;
+}
+
 // 화자 팝오버 «사람 고르기» — 이 회의의 워크스페이스 멤버 + 연결된 고객(생성자만)
 export async function getSpeakerCandidates(sessionId: number) {
   const res = await apiFetch(`${BASE}/sessions/${sessionId}/speaker-candidates`);

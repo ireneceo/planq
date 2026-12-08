@@ -57,9 +57,9 @@ q-note `POST /api/llm/custom`·`/custom/clear` 는 **생성자만**(LLM 실행 �
 - 바꾸는 곳 둘: 설정 창(`StartMeetingModal` 목적 아래 칩) · 노트 화면 참여자 줄 «내 발화» 옆 토글(생성자만). 회귀 `--suite qnotemyrole`(3폭 · 실제 말소리) · API/녹음 `dev-backend` 임시 시험 18건(질문 수 같음 · listen 자동 답 0 · 녹음 중 양방향 전환).
 
 **다국어(2·3중 언어) 회의 (2026-12-08 · Irene «2중 3중 언어로 미팅이 진행될 때» · Fable 설계 DESIGN-READY · `docs/QNOTE_MULTILANG_MEETING.md`):**
-- 실측: Deepgram nova-3 `multi` 는 한·영 섞인 회의에서 **영어 문장을 대부분 버린다**(실시간·업로드·hint 모두). 단일 언어 스트림은 남의 언어를 버린다. → **새 세션에서 `multi` 를 쓰지 않는다** — 2개 이상은 «언어별 단일 스트림 N개 + 서버 병합»(1b, 아직 미구현). 회의 언어 다중 선택 화면만 먼저 내지 않는다(`multi` 로 떨어져 더 나빠짐).
+- 실측: Deepgram nova-3 `multi` 는 한·영 섞인 회의에서 **영어 문장을 대부분 버린다**(실시간·업로드·hint 모두). 단일 언어 스트림은 남의 언어를 버린다. → **새 세션에서 `multi` 를 쓰지 않는다** — 2개 이상은 «언어별 단일 스트림 + 서버 병합»(`live._resolve_stt_languages` → `deepgram_link.MultiLink` → `services/stt_merge.Merger` → 기존 `on_transcript` 한 벌 · 2026-12-08 1b 구현, 2개까지). 발화 언어 = 그 스트림 언어(LLM 추정으로 덮지 않음) · 언어가 바뀌면 발화를 끊는다 · 말하는 중 글자는 최근 1초 신뢰도 높은 스트림 것만 · 스트림 하나가 끝내 못 이으면 전체 stt_disconnected(남은 언어로 조용히 계속하지 않는다). 설정 창은 언어 칩 최대 2개. ★ **사람 녹음 실측(R1~R7) 전에는 허용 워크스페이스만**(Fable 완료 검증 차단 2 → (b) 승인) — 판정 `q-note/services/multilang_gate.multilang_enabled` 한 곳(서버 `_resolve_stt_languages` · 화면 `GET /api/live/multilang` → 닫히면 옛 한 칸 셀렉트) · q-note `.env` `QNOTE_MULTILANG_WORKSPACES`(비면 닫힘 · `3,6` · `*` 전체). 화자 번호는 둘째 언어 +50(«상대 채널» >= 100 술어와 안 겹치게). 진 조각은 `[stt_merge] dropped=` 로그(글 없이 언어·길이·신뢰도).
 - 요약 출력 언어(1a, 구현됨) — `llm_service.resolve_summary_language` 한 곳: ① 번역 켜짐 → 번역 언어 ② 회의 언어 1개 → 그 언어 ③ 2개 이상 → 화면 언어(`ui_language`) · 회의 언어 없음 = 녹취 언어. 재료는 원문(번역문 아님).
-- 과금(1b 때): 언어 스트림 수만큼 곱한다(권고 · Irene 결정 대기) — `qnote_usage_events.stream_count`.
+- 과금: **언어 2개 = 녹음 시간 1.5배 차감**(Irene 2026-12-08 «권고대로») — 배율은 `billing_client.LANG_STREAM_QUOTA_FACTOR` 한 곳, 원가는 `stt_seconds`(실제 스트림 수)로 따로 센다 — 월 `cost_usd` 도, 선불 크레딧 추정 `providerCredit.deepgramSeconds`(COALESCE(stt_seconds, seconds)) 도 이 값 · `qnote_usage_events.stream_count`·`stt_seconds`. 설정 창 안내 «언어 2개 — 녹음 시간이 1.5배로 차감됩니다».
 
 **말하는 중 번역 — 임시 번역은 버리는 것, 최종본은 enrichment (2026-12-08 · Irene «번역도 바로 바로 인지되게 나오다가 최종본은 마지막에서 수정 … 조금의 미스는 열어두는 걸로» · Fable DESIGN-READY):**
 - 08-29 «부분 번역 안 쏨» 을 **부분만** 뒤집었다 — 강제 commit 은 그대로, 최종 번역·DB 저장은 여전히 commit → `_enrich_and_persist` 한 벌. 그 위에 화면 전용 `interim_translation {channel_index, gen, translation}`(저장·질문 판정·감사 없음).

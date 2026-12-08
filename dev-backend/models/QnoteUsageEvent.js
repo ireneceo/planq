@@ -19,6 +19,10 @@ QnoteUsageEvent.init({
   user_id: { type: DataTypes.INTEGER, allowNull: false },
   seconds: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 },  // billed 초 (stereo 반영)
   is_stereo: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
+  // 2026-12-08 다국어 회의 — 받아쓰기 언어 스트림 수(NULL = 옛 행 = 1). seconds 는 한도 차감 초(언어 2개 = 1.5배), 원가는 실제 스트림 수로 센다.
+  stream_count: { type: DataTypes.TINYINT.UNSIGNED, allowNull: true, defaultValue: 1 },
+  // Deepgram 이 실제로 처리한 초(채널 × 언어 스트림) — 선불 크레딧 추정·단가 보정이 읽는다. NULL = 옛 행 = seconds.
+  stt_seconds: { type: DataTypes.INTEGER, allowNull: true },
 }, {
   sequelize,
   tableName: 'qnote_usage_events',

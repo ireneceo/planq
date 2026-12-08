@@ -147,3 +147,48 @@ class DgLink:
         await self.session.close()
       except Exception:
         pass
+
+
+class MultiLink:
+  """다국어 회의(2026-12-08 · docs/QNOTE_MULTILANG_MEETING.md §3-1) — 언어별 DgLink 를 하나처럼 쓴다.
+
+  같은 오디오를 모든 언어 스트림에 보낸다. 스트림 하나가 끝내 못 이으면(failed) 전체를 failed 로 본다 —
+  남은 언어로 조용히 계속하면 그 언어의 말이 사라지는 것이 바로 고치려는 증상이다(Fable §3-1).
+  잠깐 재연결 중인 스트림은 병합기가 기다리지 않는다(reconnecting_of).
+  """
+
+  def __init__(self, links: dict):
+    self.links = links   # lang → DgLink
+
+  @property
+  def failed(self) -> bool:
+    return any(l.failed for l in self.links.values())
+
+  def reconnecting_of(self, lang: str) -> bool:
+    l = self.links.get(lang)
+    return bool(l and l.reconnecting)
+
+  async def start(self):
+    started = []
+    try:
+      for l in self.links.values():
+        await l.start()
+        started.append(l)
+    except Exception:
+      for l in started:
+        try:
+          await l.close()
+        except Exception:
+          pass
+      raise
+
+  async def send(self, chunk: bytes):
+    for l in self.links.values():
+      await l.send(chunk)
+
+  async def close(self):
+    for l in self.links.values():
+      try:
+        await l.close()
+      except Exception:
+        pass
