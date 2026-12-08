@@ -29,7 +29,7 @@ function buildEnglishArticles({ origin, enOgImage, template, renderPage, breadcr
         blocks: [...(a.summary_en ? [{ tag: 'p', text: a.summary_en }] : []), ...st.blocks],
         alternates: { ko: `${origin}/insights/${enc(a.slug)}/`, en: loc },
         jsonld: { '@context': 'https://schema.org', '@graph': [
-          ent.org,
+          ent.orgEn || ent.org,
           ...(st.faq.length ? [faqLd(st.faq)] : []),
           { '@type': 'Article', headline: a.title_en, description: desc, url: loc, inLanguage: 'en', datePublished: a.blog_published_at, dateModified: a.updatedAt, author: org, publisher: org },
           ...(a.marketing_video_id && videoById.has(a.marketing_video_id) ? [(() => { const v = MV.videoJsonLd(videoById.get(a.marketing_video_id)); delete v['@context']; return v; })()] : []),
@@ -56,7 +56,7 @@ function buildEnglishArticles({ origin, enOgImage, template, renderPage, breadcr
         alternates: { ko: `${origin}/guide/a/${enc(a.slug)}/`, en: own },
         jsonld: { '@context': 'https://schema.org', '@graph': [
           ...(st.faq.length && canonical === own ? [faqLd(st.faq)] : []),
-          ent.org,
+          ent.orgEn || ent.org,
           { '@type': 'TechArticle', headline: a.title_en, description: desc, url: canonical, inLanguage: 'en', dateModified: a.updatedAt, publisher: org },
           breadcrumb(origin, [{ name: 'PlanQ', path: '/en/' }, { name: 'Guide', path: '/en/guide/' }, { name: a.title_en, path: `/en/guide/a/${enc(a.slug)}/` }]),
         ] },

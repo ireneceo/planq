@@ -217,7 +217,8 @@ async function entityGraph(origin, cfg) {
     ps = await PlatformSetting.findOne({ order: [['id', 'ASC']], attributes: ['legal_entity', 'company_email', 'company_phone', 'company_address', 'app_ios_url', 'app_android_url'] });
   } catch { ps = null; }
   const v = (k) => (ps && ps[k] ? String(ps[k]) : null);
-  const sameAs = [v('app_ios_url'), v('app_android_url')].filter(Boolean);
+  // TestFlight(베타 초대) 주소는 «정체» 근거가 아니다 — 공개 스토어 주소만(2026-12-09 해외 전수검사 A6).
+  const sameAs = [v('app_ios_url'), v('app_android_url')].filter((u) => u && !/testflight\.apple\.com/i.test(u));
   const def = (cfg.definition && cfg.definition.ko) || null;
   const org = {
     '@type': 'Organization', '@id': `${origin}/#org`, name: 'PlanQ', alternateName: ['플랜큐', 'PlanQ 업무관리'],
@@ -226,7 +227,8 @@ async function entityGraph(origin, cfg) {
     ...(def ? { description: def } : {}),
     ...(v('company_email') ? { email: v('company_email') } : {}),
     ...(v('company_phone') ? { telephone: v('company_phone') } : {}),
-    address: { '@type': 'PostalAddress', addressCountry: 'KR', ...(v('company_address') ? { streetAddress: v('company_address') } : {}) },
+    // 나라를 글자로 박지 않는다 — 운영사(법인) 주소가 정본(platform_settings). 'KR' 고정이 해외 법인 표기와 어긋났다(A6).
+    ...(v('company_address') ? { address: { '@type': 'PostalAddress', streetAddress: v('company_address') } } : {}),
     ...(sameAs.length ? { sameAs } : {}),
   };
   const app = {
@@ -244,9 +246,23 @@ async function entityGraph(origin, cfg) {
   const appEn = {
     ...app,
     ...(defEn ? { description: defEn } : {}),
-    offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD', description: 'Free 14-day trial' },
+    // 요금표와 같은 숫자 — config/plans.js USD 한 곳에서 만든다(글자로 적으면 요금표와 갈라진다 · 2026-12-09 Fable B).
+    offers: (() => {
+      const P = require('../config/plans');
+      const { getPlanPrice } = require('./billing');
+      return ['free', 'starter', 'basic', 'pro'].map((code) => {
+        const pl = P.getPlan(code) || {};
+        const days = P.TRIAL_DAYS_BY_PLAN[code];
+        return {
+          '@type': 'Offer', name: pl.name || code, price: String(Number(getPlanPrice(code, 'monthly', 'USD') || 0)), priceCurrency: 'USD',
+          ...(code === 'free' ? { description: 'Free plan for one person' } : { description: `Per month${days ? ` · ${days}-day free trial` : ''}` }),
+        };
+      });
+    })(),
   };
-  return { org, app, appEn, site };
+  // 영어 페이지의 운영사 설명은 영어로 — 같은 @id, 설명만 바꾼다(141 영어 페이지가 한국어 설명을 싣던 것 · A6).
+  const orgEn = { ...org, ...(defEn ? { description: defEn } : {}) };
+  return { org, orgEn, app, appEn, site };
 }
 
 /** 영어 페이지를 만드는 공개 페이지 — 문구가 영어로 다 있는 것만(약관은 한국어 글이라 제외).
@@ -366,7 +382,7 @@ async function generateSeoArtifacts({ dir = frontendDir(), log = console } = {})
     const faq = p.faq ? faqPairs(landingEn, p.faq) : [];
     const graph = [
       { '@type': 'WebPage', name: p.title.en, description: p.description.en, url: loc, inLanguage: 'en', isPartOf: { '@id': `${origin}/#site` }, publisher: org },
-      ent.org, ent.appEn, ent.site,
+      ent.orgEn, ent.appEn, ent.site,
       ...(faq.length ? [{ '@type': 'FAQPage', mainEntity: faq.map((f) => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: f.a } })) }] : []),
     ];
     const html = renderPage(template, {

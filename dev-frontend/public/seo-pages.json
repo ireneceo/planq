@@ -157,8 +157,8 @@
         "en": "Pricing — Start free, scale as you grow | PlanQ"
       },
       "description": {
-        "ko": "신용카드 없이 14일 무료 체험. 언제든 해지 가능합니다. 팀 규모에 맞는 PlanQ 요금제를 비교해 보세요.",
-        "en": "14-day free trial, no credit card required. Cancel anytime. Compare PlanQ plans for your team."
+        "ko": "무료 플랜(1명)과 신용카드 없는 무료 체험 — 혼자 14일, 팀 30일. 언제든 해지 가능합니다. 팀 규모에 맞는 PlanQ 요금제를 비교해 보세요.",
+        "en": "Free plan for one person. Paid plans from $9/month with a free trial — 14 days solo, 30 days for teams, no credit card. Compare PlanQ plans."
       },
       "h1": {
         "ko": "시작은 무료, 필요한 만큼 확장",
@@ -166,10 +166,10 @@
       },
       "intro": {
         "ko": [
-          "신용카드 없이 14일 무료 체험. 언제든 해지 가능합니다."
+          "무료 플랜(1명)과 신용카드 없는 무료 체험 — 혼자 14일, 팀 30일. 언제든 해지 가능합니다."
         ],
         "en": [
-          "14-day free trial, no credit card required. Cancel anytime."
+          "A free plan for one person, and a free trial with no credit card — 14 days solo, 30 days for teams. Cancel anytime. Prices in USD."
         ]
       },
       "label": "요금제",

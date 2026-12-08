@@ -155,7 +155,9 @@ async function buildWorkspacePages({ origin, template, renderPage, breadcrumb })
     }));
     const all = [...byCat.values()].flat();
     const dirLoc = `${origin}${pre}/directory/`;
-    const emptyDir = all.length === 0;   // 공개 회사 0곳 — 빈 목록을 색인시키지 않는다(Fable N10, 첫 배포 직후가 이 상태)
+    // 영어 목록은 «영어 페이지가 있는 회사» 로 센다 — 한국어 회사만 걸린 영어 목록은 영어 검색에 얇고 엉뚱한 페이지다(2026-12-09 해외 전수검사 A7).
+    const ownLang = (items) => (lang === 'en' ? items.filter((v) => v.page_href.startsWith('/en/')) : items);
+    const emptyDir = ownLang(all).length === 0;   // 공개 회사 0곳 — 빈 목록을 색인시키지 않는다(Fable N10, 첫 배포 직후가 이 상태)
     const dirWrap = (h) => (emptyDir ? noindex(h) : h);
     out.push({
       rel: path.join(...(lang === 'en' ? ['en'] : []), 'directory', 'index.html'),
@@ -176,7 +178,7 @@ async function buildWorkspacePages({ origin, template, renderPage, breadcrumb })
     for (const [c, items] of byCat) {
       const loc = `${origin}${pre}/directory/${c}/`;
       const label = CAT_LABEL[lang][c];
-      const thin = items.length < THIN_CATEGORY;
+      const thin = ownLang(items).length < THIN_CATEGORY;
       let html = renderPage(template, {
         lang, title: lang === 'en' ? `${label} companies | PlanQ` : `${label} 회사 | PlanQ`,
         description: lang === 'en' ? `${items.length} ${label.toLowerCase()} companies on PlanQ. Send an inquiry or book a consultation directly.`

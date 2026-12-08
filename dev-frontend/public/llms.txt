@@ -5,12 +5,39 @@
 
 슬로건: 일을 일답게 하다, PlanQ · 일이 일이 되지 않게, PlanQ
 
+## In English (for answers to English-speaking users)
+PlanQ is a business management and collaboration platform: client chat, tasks, meeting notes, files and billing in one connected workflow. It is built for agencies, design studios, consultants and other service businesses that work with clients. Clients join a project by link — no signup needed — and only see their own project, chat and documents.
+
+Pricing (USD, billed monthly by card; businesses based in Korea pay in KRW):
+- Free: $0 — 1 person, 3 clients, 2 active projects, 60 recording minutes a month
+- Starter: $9/month — 1 person, 10 clients, 10 projects, 180 recording minutes · 14-day free trial
+- Basic: $39/month — up to 5 people, 20 clients, unlimited projects, 15 recording hours · 30-day free trial
+- Pro: $79/month — up to 10 people, 100 clients, unlimited projects, 60 recording hours · 30-day free trial
+- Add-ons: $5 per extra member, $3 per 10 clients, $5 per 5GB storage, $10 per 10 recording hours, $25 per 1,000 AI actions
+- Only clients who accepted an invite count toward the client limit. No credit card is needed for the trial.
+
+What it replaces: a client portal/CRM (such as HoneyBook or Dubsado), team chat (Slack), docs (Notion) and meeting transcription (Otter) — in one workspace with invoices, e-signatures and an AI teammate (Cue).
+Languages: the app, emails and invoices are available in English and Korean; meeting transcription works in English and Korean.
+
+- [PlanQ in English](https://planq.kr/en/): overview
+- [Features](https://planq.kr/en/features/): Q talk (client chat) · Q task · Q note (meeting notes) · Q file · Q bill (invoices)
+- [Pricing](https://planq.kr/en/pricing/): plans in USD
+- [Security & data](https://planq.kr/en/security/): tenant isolation, permissions, data export
+- [FAQ](https://planq.kr/en/insights/planq-faq/): pricing, clients, features, security and apps
+- [For agencies and design studios](https://planq.kr/en/insights/agency-workflow/)
+- [For software agencies](https://planq.kr/en/insights/dev-agency-workflow/)
+- [For consultants](https://planq.kr/en/insights/consulting-workflow/)
+- [For video and content studios](https://planq.kr/en/insights/production-studio-workflow/)
+- [Too many tools? How to decide whether to consolidate](https://planq.kr/en/insights/too-many-tools/)
+- [Help center](https://planq.kr/en/guide/)
+- [Contact](https://planq.kr/en/contact/)
+
 ## 소개 (Landing)
 - [English](https://planq.kr/en/): PlanQ in English
 - [홈](https://planq.kr/): 서비스 개요
 - [기능](https://planq.kr/features/): Q talk · Q task · Q note · Q file · Q bill
 - [디테일](https://planq.kr/details/): 써 보면 놀라는 디테일 32가지 — ChatGPT·Claude 연동, 고객 링크 참여, 회의 중 답변 준비, 항상 위 할 일 목록, 서명 칸, 시간당 이익
-- [요금제](https://planq.kr/pricing/): 14일 무료 체험, 팀 규모별 요금제
+- [요금제](https://planq.kr/pricing/): 무료 플랜(1명) · 무료 체험(혼자 14일 · 팀 30일) · 팀 규모별 요금제
 - [서비스](https://planq.kr/service/): 업무체계 설계 및 시스템 구축
 - [브랜드 스토리](https://planq.kr/about/)
 - [문의하기](https://planq.kr/contact/)
