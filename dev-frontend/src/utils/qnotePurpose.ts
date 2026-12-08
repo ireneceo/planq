@@ -9,3 +9,19 @@ export function canSaveToSale(session: { purpose?: string | null } | null | unde
   const p = session?.purpose || '';
   return !p || p === 'consultation';
 }
+
+// «내 역할» (2026-12-08 · Irene «답을 내가 하거나 듣기만 하다 궁금해서 질문 … 혼란없게» · Fable 설계 DESIGN-FIX)
+//   answer = 답하는 쪽(상대 질문에 AI 가 답을 미리 찾는다 — 옛 노트·NULL 도 이 동작)
+//   listen = 듣는 쪽(질문은 «들린 질문» 으로 표시만, 자동 답 없음 — [답 찾기] 로 직접. 서버 live._auto_answer_on 이 막는다)
+//   «둘 다» 는 두지 않는다 — 동작으로 설명할 수 없는 세 번째 칩은 그 자체가 혼란(Fable).
+export const QNOTE_MY_ROLES = ['answer', 'listen'] as const;
+export type QNoteMyRole = typeof QNOTE_MY_ROLES[number];
+
+export function myRoleOf(session: { my_role?: string | null } | null | undefined): QNoteMyRole {
+  return session?.my_role === 'listen' ? 'listen' : 'answer';
+}
+
+// 목적에서 고르는 기본값 — 화면에서만(서버는 추론하지 않는다). 강의 = 듣는 쪽, 나머지 = 답하는 쪽.
+export function defaultMyRoleFor(purpose: string | null | undefined): QNoteMyRole {
+  return purpose === 'lecture' ? 'listen' : 'answer';
+}

@@ -2,7 +2,7 @@ import { useState, useMemo, useRef, useEffect } from 'react';
 import styled from 'styled-components';
 import { useTranslation, Trans } from 'react-i18next';
 import PlanQSelect from '../../components/Common/PlanQSelect';
-import { QNOTE_PURPOSES } from '../../utils/qnotePurpose';
+import { QNOTE_PURPOSES, QNOTE_MY_ROLES, defaultMyRoleFor, type QNoteMyRole } from '../../utils/qnotePurpose';
 import {
   CloseIcon,
   PlusIcon,
@@ -26,6 +26,7 @@ import {
   deletePriorityQA,
   deletePriorityQAByFile,
   refreshSessionVocabulary,
+  getVoiceFingerprints,
 } from '../../services/qnote';
 import type { QAPair, QNoteDocument } from '../../services/qnote';
 import { apiFetch, useAuth } from '../../contexts/AuthContext';
@@ -89,6 +90,8 @@ export interface StartConfig {
   // 목적 칩(meeting·consultation·lecture·interview·memo·other, '' = 안 고름) — 서버 sessions.purpose.
   //   «상담» 일 때만 [상담 저장] 이 보인다(utils/qnotePurpose). 여태 화면 상태로만 있고 버려졌다.
   purpose: string;
+  // «내 역할» — answer(답하는 쪽·기본) / listen(듣는 쪽 — 질문은 표시만, 자동 답 안 함). 서버 sessions.my_role (2026-12-08 Fable)
+  myRole: QNoteMyRole;
   // NOTE: STT 보정용 어휘 사전은 서버가 세션 생성 시 자동 추출 (UI 노출 없음)
 }
 
@@ -131,6 +134,10 @@ const StartMeetingModal = ({ open, userLanguage, editMode, initialConfig, editin
   const [title, setTitle] = useState('');
   const [brief, setBrief] = useState('');
   const [purpose, setPurpose] = useState<string>('');
+  const [myRole, setMyRole] = useState<QNoteMyRole>('answer');
+  // 역할 칩을 직접 누른 뒤에는 목적을 바꿔도 따라가지 않는다(Fable D3)
+  const myRoleTouchedRef = useRef(false);
+  const [voiceRegistered, setVoiceRegistered] = useState<boolean | null>(null);
   const [participants, setParticipants] = useState<Participant[]>([]);
   const [pName, setPName] = useState('');
   const [pRole, setPRole] = useState('');
@@ -249,6 +256,8 @@ const StartMeetingModal = ({ open, userLanguage, editMode, initialConfig, editin
       setTitle(initialConfig.title || '');
       setBrief(initialConfig.brief || '');
       setPurpose(initialConfig.purpose || '');
+      setMyRole(initialConfig.myRole === 'listen' ? 'listen' : 'answer');
+      myRoleTouchedRef.current = true;
       setParticipants(initialConfig.participants || []);
       setMeetingLang(initialConfig.meetingLanguages?.[0] || '');
       setTranslateEnabled(!!initialConfig.translateEnabled);
@@ -324,6 +333,8 @@ const StartMeetingModal = ({ open, userLanguage, editMode, initialConfig, editin
         setMeetingAnswerStyle(d.meetingAnswerStyle || '');
         setMeetingAnswerLength((['short','medium','long'].includes(d.meetingAnswerLength) ? d.meetingAnswerLength : 'medium') as 'short'|'medium'|'long');
         setPurpose(typeof d.purpose === 'string' ? d.purpose : '');
+        setMyRole(d.myRole === 'listen' ? 'listen' : defaultMyRoleFor(typeof d.purpose === 'string' ? d.purpose : ''));
+        myRoleTouchedRef.current = !!d.myRoleTouched;
         hasDraftRef.current = true;
         setDraftRestored(true);
         return;
@@ -347,7 +358,19 @@ const StartMeetingModal = ({ open, userLanguage, editMode, initialConfig, editin
     setMeetingAnswerStyle('');
     setMeetingAnswerLength('medium');
     setPurpose('');
+    setMyRole('answer');
+    myRoleTouchedRef.current = false;
   }, [open, effectiveUserLanguage]);
+
+  // 대면 + 목소리 미등록이면 «내 질문 구분» 안내 한 줄 — 등록 여부만 본다(실패면 안내 안 함)
+  useEffect(() => {
+    if (!open) return;
+    let alive = true;
+    getVoiceFingerprints()
+      .then((s) => { if (alive) setVoiceRegistered(!!s.registered); })
+      .catch(() => { if (alive) setVoiceRegistered(null); });
+    return () => { alive = false; };
+  }, [open]);
 
   // 초안 자동 저장 — 필드 변경 시 debounce 500ms. 편집 모드는 저장 안 함.
   useEffect(() => {
@@ -359,6 +382,7 @@ const StartMeetingModal = ({ open, userLanguage, editMode, initialConfig, editin
           meetingLang, translateEnabled, translationLang, answerLang, showAdvanced,
           captureMode, pastedContext, urls,
           priorityQAs, meetingAnswerStyle, meetingAnswerLength, purpose,
+          myRole, myRoleTouched: myRoleTouchedRef.current,
           // 초안이 언제 것인지 — 오래된 초안이 오늘 회의 설정을 지배하지 않게 한다.
           savedAt: Date.now(),
         };
@@ -379,7 +403,7 @@ const StartMeetingModal = ({ open, userLanguage, editMode, initialConfig, editin
     }, 500);
     return () => clearTimeout(handle);
   }, [open, title, brief, participants, meetingLang, translationLang, answerLang,
-      showAdvanced, translateEnabled, captureMode, pastedContext, urls, priorityQAs, meetingAnswerStyle, meetingAnswerLength, purpose]);
+      showAdvanced, translateEnabled, captureMode, pastedContext, urls, priorityQAs, meetingAnswerStyle, meetingAnswerLength, purpose, myRole]);
 
   const clearDraft = () => {
     try { localStorage.removeItem(DRAFT_KEY); } catch { /* ignore */ }
@@ -388,6 +412,8 @@ const StartMeetingModal = ({ open, userLanguage, editMode, initialConfig, editin
     setTitle('');
     setBrief('');
     setPurpose('');
+    setMyRole('answer');
+    myRoleTouchedRef.current = false;
     setParticipants([]);
     setPName('');
     setPRole('');
@@ -764,6 +790,7 @@ const StartMeetingModal = ({ open, userLanguage, editMode, initialConfig, editin
       meetingAnswerStyle: meetingAnswerStyle.trim(),
       meetingAnswerLength,
       purpose,
+      myRole,
     });
   };
 
@@ -838,12 +865,42 @@ const StartMeetingModal = ({ open, userLanguage, editMode, initialConfig, editin
                   key={k}
                   type="button"
                   $active={purpose === k}
-                  onClick={() => setPurpose(purpose === k ? '' : k)}
+                  onClick={() => {
+                    const next = purpose === k ? '' : k;
+                    setPurpose(next);
+                    if (!myRoleTouchedRef.current) setMyRole(defaultMyRoleFor(next));
+                  }}
                 >
                   {t(`startModal.purpose.${k}`)}
                 </PurposeChip>
               ))}
             </PurposeRow>
+          </Field>
+
+          <Field>
+            <Label>{t('startModal.myRole.label', '내 역할')}</Label>
+            <PurposeRow role="radiogroup" aria-label={t('startModal.myRole.label', '내 역할') as string}>
+              {QNOTE_MY_ROLES.map(k => (
+                <PurposeChip
+                  key={k}
+                  type="button"
+                  role="radio"
+                  aria-checked={myRole === k}
+                  data-testid={`qnote-start-role-${k}`}
+                  $active={myRole === k}
+                  onClick={() => { myRoleTouchedRef.current = true; setMyRole(k); }}
+                >
+                  {t(`startModal.myRole.${k}`)}
+                </PurposeChip>
+              ))}
+            </PurposeRow>
+            <Hint data-testid="qnote-start-role-hint">{t(`startModal.myRole.${myRole}Hint`)}</Hint>
+            {myRole === 'answer' && captureMode === 'microphone' && voiceRegistered === false && (
+              <Hint data-testid="qnote-start-role-voice">
+                {t('startModal.myRole.voiceHint', '목소리를 등록하면 내 질문을 자동으로 구분합니다')}{' '}
+                <ProfileBannerLink href="/profile" target="_blank" rel="noreferrer">{t('startModal.myRole.voiceCta', '목소리 등록 →')}</ProfileBannerLink>
+              </Hint>
+            )}
           </Field>
 
           <Field>

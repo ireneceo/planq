@@ -112,6 +112,19 @@ async def _is_self_speaker(db, speaker_row_id: int | None) -> bool:
   return bool(row and row[0])
 
 
+async def _auto_answer_on(session_id: int) -> bool:
+  """«내 역할» — listen(듣는 쪽)이면 질문 자동 답을 찾지 않는다(감지·카드는 그대로, [답 찾기]로 직접).
+  연결 시점 캐시가 아니라 질문이 감지된 순간 DB 에서 읽는다 — 녹음 중 바꾸면 다음 질문부터(Fable 2026-12-08).
+  NULL·answer = 켜짐(옛 노트 동작 그대로). 읽기 실패도 켜짐 쪽(지금까지의 동작)."""
+  try:
+    async with db_connect() as db:
+      cur = await db.execute('SELECT my_role FROM sessions WHERE id = ?', (session_id,))
+      row = await cur.fetchone()
+    return not (row and row[0] == 'listen')
+  except Exception:
+    return True
+
+
 async def _auto_match_speaker(
   session_id: int,
   business_id: int | None,
@@ -387,7 +400,10 @@ async def _prefetch_answer(
   질문 감지 뒤 호출. 답변을 미리 찾아 detected_questions에 캐시.
   사용자가 "답변 찾기" 클릭 시 cached-answer API로 즉시 반환.
   basis: 'raw'(들린 그대로) · 'interpreted'(AI 정리문). interpreted/edited 로 찾은 답은 raw 결과가 덮지 않는다.
+  ★ 자동 답 세 호출 지점(정제·재정리·2.5초 안전망)이 모두 여기를 지난다 — «듣는 쪽» 노트는 여기서 멈춘다.
   """
+  if not await _auto_answer_on(session_id):
+    return
   try:
     result = await _find_answer(
       session_id, question_text, meeting_context, exclude_utterance_id=utterance_id,

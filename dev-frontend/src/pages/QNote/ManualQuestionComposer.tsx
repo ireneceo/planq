@@ -14,9 +14,11 @@ interface Props {
   /** 받아들였으면 true — 그때만 칸을 비운다 */
   onSubmit: (text: string) => boolean;
   busy: boolean;
+  /** «듣는 쪽» 노트는 «궁금한 것을 AI에게 물어보세요» — 같은 칸, 안내만 다르다(2026-12-08 Fable) */
+  placeholder?: string;
 }
 
-const ManualQuestionComposer: React.FC<Props> = ({ onSubmit, busy }) => {
+const ManualQuestionComposer: React.FC<Props> = ({ onSubmit, busy, placeholder }) => {
   const { t } = useTranslation('qnote');
   const [value, setValue] = useState('');
   const submit = () => {
@@ -27,7 +29,7 @@ const ManualQuestionComposer: React.FC<Props> = ({ onSubmit, busy }) => {
   return (
     <Bar data-testid="qnote-manual-question">
       <Input
-        placeholder={t('page.manualQuestion.placeholder', '직접 질문을 입력하세요 (어떤 언어든 OK — 회의언어로 자동 번역됩니다)') as string}
+        placeholder={placeholder || t('page.manualQuestion.placeholder', '직접 질문을 입력하세요 (어떤 언어든 OK — 회의언어로 자동 번역됩니다)') as string}
         value={value}
         onChange={(e) => setValue(e.target.value)}
         onKeyDown={(e) => {

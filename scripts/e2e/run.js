@@ -239,6 +239,7 @@ const SUITES = {
   // 폰 일정 목록 보기 «오늘» 맨 위 (2026-11-07 두 번째 신고) — 그대로 · 로딩 중 손가락 닿음(양성 대조군: 옛 코드 실패) · 사용자가 끈 자리 유지 · 다음 달→오늘. 폰 390·360.
   agendatoday: () => require('./canary-agenda-today'),
   qnotenewnote: () => require('./canary-qnote-newnote'),
+  qnotemyrole: () => require('./canary-qnote-myrole'),    // Q note «내 역할» 답하는 쪽/듣는 쪽(2026-12-08) — 설정 창 칩·노트 토글·카드 배지 3폭 · 실제 말소리 wav(STT 1분 미만)
   recleave: () => require('./canary-rec-leave'),   // Q note 녹음 중 이탈 보호(2026-11-19) — 가짜 마이크 실제 녹음 · STT 과금 몇 분
   recmulti: () => require('./canary-rec-multidevice'),   // Q note 여러 기기 녹음(2026-12-08) — 보는 기기·옮겨 녹음·다시 잇기 · 실제 말소리 wav · STT 과금 몇 분
   booking: () => require('./canary-booking'),

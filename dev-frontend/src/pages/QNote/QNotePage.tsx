@@ -70,7 +70,7 @@ import {
 import SharedEmptyState from '../../components/Common/EmptyState';
 import DetailFallback from '../../components/Common/DetailFallback';
 import { isOtherWorkspace } from '../../utils/workspaceMatch';
-import { canSaveToSale } from '../../utils/qnotePurpose';
+import { canSaveToSale, myRoleOf, QNOTE_MY_ROLES, type QNoteMyRole } from '../../utils/qnotePurpose';
 import { QuestionInterpLine, displayQuestion, interpFromDetail, type QuestionInterp } from './questionInterpret';
 import HighlightText from '../../components/Common/HighlightText';
 import SearchBoxCommon from '../../components/Common/SearchBox';
@@ -1064,6 +1064,7 @@ const QNotePage = ({ scope, onRecordingChange }: QNotePageProps = {}) => {
           meetingAnswerStyle: '',
           meetingAnswerLength: 'medium',
           purpose: detail.purpose || '',
+          myRole: myRoleOf(detail),
         });
       } else {
         setPendingConfig(null);
@@ -1358,6 +1359,7 @@ const QNotePage = ({ scope, onRecordingChange }: QNotePageProps = {}) => {
         meetingAnswerStyle: '',
         meetingAnswerLength: 'medium',
         purpose: activeSession.purpose || '',
+        myRole: myRoleOf(activeSession),
       };
       setPendingConfig(fallback);
     }
@@ -1558,6 +1560,7 @@ const QNotePage = ({ scope, onRecordingChange }: QNotePageProps = {}) => {
         meeting_answer_length: cfg.meetingAnswerLength || undefined,
         // 목적 — 빈 문자열이면 서버가 해제(NULL). 설정에서 «상담» 으로 바꾸면 [상담 저장] 이 생긴다.
         purpose: cfg.purpose ?? '',
+        my_role: cfg.myRole || 'answer',
       });
       // #241 — 녹음 중이면 서버의 번역 설정 캐시를 갱신시킨다.
       //   live.py 는 연결 시 1회만 읽으므로 이게 없으면 "회의 도중 켰는데 안 나온다" 가 된다.
@@ -1631,6 +1634,7 @@ const QNotePage = ({ scope, onRecordingChange }: QNotePageProps = {}) => {
       meetingAnswerStyle: '',
       meetingAnswerLength: 'medium',
       purpose: '',
+      myRole: 'answer',
     });
   };
 
@@ -1698,6 +1702,8 @@ const QNotePage = ({ scope, onRecordingChange }: QNotePageProps = {}) => {
         meeting_answer_length: cfg.meetingAnswerLength || user?.answer_length_default || 'medium',
         // 시작 창 «목적» — 상담일 때만 [상담 저장] 이 보인다(utils/qnotePurpose)
         ...(cfg.purpose ? { purpose: cfg.purpose } : {}),
+        // «내 역할» — 듣는 쪽이면 서버가 질문 자동 답을 찾지 않는다
+        my_role: cfg.myRole || 'answer',
         // keywords 는 서버가 자동 추출 — 프론트에서 전달하지 않음
         // ★ 프로젝트 안(embedded)에서 시작한 노트는 **그 프로젝트의 것**이다.
         //   여태 메모(createMemoSession)만 이 값을 실었고 음성메모·음성 노트·녹음 파일은 안 실어
@@ -1819,6 +1825,21 @@ const QNotePage = ({ scope, onRecordingChange }: QNotePageProps = {}) => {
   // 참여자 + «내 발화»(처리 안 함·숨김·보기) 줄 — 녹음 화면과 다 끝난 노트 화면이 같이 쓴다.
   // ★ 2026-09-07 녹음 화면 쪽을 «중복» 으로 지웠는데 두 화면은 서로 배타(showRecordingUI ↔ review)라
   //   중복이 아니었다 → 녹음 중에 «내 발화» 설정이 사라졌다(2026-11-11 Irene 신고). 한 곳에서 그린다.
+  const myRole = myRoleOf(activeSession);
+  const isNoteOwner = !!activeSession && String(activeSession.user_id) === String(user?.id);
+  const [myRoleSaving, setMyRoleSaving] = useState(false);
+  const changeMyRole = async (next: QNoteMyRole) => {
+    const sess = activeSessionRef.current;
+    if (!sess || myRoleOf(sess) === next || myRoleSaving) return;
+    setMyRoleSaving(true);
+    try {
+      const updated = await updateSession(sess.id, { my_role: next });
+      setActiveSession((prev) => applySessionPatch(prev, updated));
+      setSessions((prev) => prev.map((x) => (x.id === updated.id ? { ...x, ...updated } : x)));
+    } catch { /* 실패면 칩이 그대로 — 바뀐 척하지 않는다 */ } finally {
+      setMyRoleSaving(false);
+    }
+  };
   const renderParticipantBar = () => (activeSession ? (
     <ParticipantBar data-testid="qnote-participant-bar">
       <ParticipantBarLabel>{t('page.participantBar.label', { count: (activeSession.participants?.length ?? 0) + 1 })}</ParticipantBarLabel>
@@ -1829,7 +1850,24 @@ const QNotePage = ({ scope, onRecordingChange }: QNotePageProps = {}) => {
           {p.role && <ParticipantPillRole>{p.role}</ParticipantPillRole>}
         </ParticipantPill>
       ))}
-      <SelfModeGroup data-testid="qnote-self-mode">
+      {/* «내 역할» — 노트 값(생성자만 바꾼다). 바꾸면 서버가 다음 질문부터 자동 답을 켜고 끈다(live._auto_answer_on) */}
+      <SelfModeGroup data-testid="qnote-my-role" role="radiogroup" aria-label={t('page.myRole.label', '내 역할') as string}>
+        <SelfModeLabel>{t('page.myRole.label', '내 역할')}</SelfModeLabel>
+        {QNOTE_MY_ROLES.map((k) => (
+          <SelfModeBtn
+            key={k}
+            type="button"
+            role="radio"
+            aria-checked={myRole === k}
+            data-testid={`qnote-my-role-${k}`}
+            $active={myRole === k}
+            disabled={!isNoteOwner || myRoleSaving}
+            title={t(`startModal.myRole.${k}Hint`) as string}
+            onClick={() => changeMyRole(k)}
+          >{t(`startModal.myRole.${k}`)}</SelfModeBtn>
+        ))}
+      </SelfModeGroup>
+      <SelfModeGroup data-testid="qnote-self-mode" $follow>
         <SelfModeLabel>{t('page.selfMode.label', '내 발화')}</SelfModeLabel>
         <SelfModeBtn $active={selfMode === 'skip'} onClick={() => setSelfMode('skip')} title={t('page.selfMode.skipTitle', '내 발화는 아예 처리 안 함 (가장 빠름)')}>{t('page.selfMode.skip', '처리 안 함')}</SelfModeBtn>
         <SelfModeBtn $active={selfMode === 'hide'} onClick={() => setSelfMode('hide')} title={t('page.selfMode.hideTitle', '내 발화는 녹음·저장하되 화면에서 숨김')}>{t('page.selfMode.hide', '숨김')}</SelfModeBtn>
@@ -2266,11 +2304,10 @@ const QNotePage = ({ scope, onRecordingChange }: QNotePageProps = {}) => {
       );
     };
 
-    // 마이크 모드: 화자를 모르므로 모든 질문이 카드
-    // 웹 화상회의: 내 질문은 카드 아님 (기존 규칙)
-    const showAsQuestion = isMicMode
-      ? block.kind === 'question'
-      : block.kind === 'question' && !isSelfSpeaker;
+    // 내 질문은 카드 아님 — 두 녹음 방식 같은 규칙(서버 live.py `not is_self` 와 같은 술어).
+    //   대면(마이크)은 화자를 «나» 로 지정하기 전까지는 모르므로 모든 질문이 카드이고, 카드의 [내가 한 질문] 으로
+    //   그 화자를 나로 지정하면 일반 발화로 내려간다(2026-12-08 «내 역할» · Fable). 직접 입력한 질문은 늘 카드.
+    const showAsQuestion = block.kind === 'question' && (block.isManual || !isSelfSpeaker);
 
     if (showAsQuestion) {
       const questionUttId = block.segments[0]?.utteranceId;
@@ -2469,16 +2506,38 @@ const QNotePage = ({ scope, onRecordingChange }: QNotePageProps = {}) => {
 
       const hasNextBlock = blockIndex + 1 < visibleBlocks.length;
       const mergedCount = ad?.mergedBlockIds?.length || 0;
+      // «내 역할» 배지 — 카드가 누구 질문인지 적는다(2026-12-08 Fable): 답하는 쪽 = «답할 질문» · 듣는 쪽 = «들린 질문»(회색) ·
+      //   직접 입력 = 답하는 쪽 «입력한 질문» / 듣는 쪽 «내 질문». 역할은 지금 값 — 이미 받은 답은 역할이 바뀌어도 그대로 보인다.
+      const roleBadgeKind = block.isManual ? (myRole === 'listen' ? 'mine' : 'manual') : (myRole === 'listen' ? 'heard' : 'toAnswer');
+      const roleBadgeText = roleBadgeKind === 'manual' ? t('page.question.manualBadge', '입력한 질문')
+        : roleBadgeKind === 'mine' ? t('page.question.roleBadge.mine', '내 질문')
+        : roleBadgeKind === 'heard' ? t('page.question.roleBadge.heard', '들린 질문')
+        : t('page.question.roleBadge.toAnswer', '답할 질문');
+      const heardOnly = roleBadgeKind === 'heard' && !hasAnswer && !ad?.loading;
+      // 대면 + 화자가 «나» 가 아닌 카드 — 내가 물은 질문이면 한 번 눌러 그 화자를 나로(기존 화자 지정과 같은 API)
+      const canMarkMine = myRole === 'answer' && isMicMode && !block.isManual && block.speakerRowId != null
+        && !isSelfSpeaker && isNoteOwner && speakerAssignAllowed;
+      const markMine = async () => {
+        const sess = activeSessionRef.current;
+        if (!sess || block.speakerRowId == null) return;
+        setAssignSaving(true);
+        try {
+          await matchSpeaker(sess.id, block.speakerRowId, { is_self: true });
+          await refreshActiveSession();
+        } catch { /* 실패면 카드 그대로 */ } finally {
+          setAssignSaving(false);
+        }
+      };
 
       return (
-        <QuestionCard key={block.id}>
+        <QuestionCard key={block.id} $heard={heardOnly} data-testid="qnote-question-card" data-role-badge={roleBadgeKind}>
           <QuestionLeadCol>
             {liveLabel && <SpeakerInline $self={isSelfSpeaker}>{liveLabel}</SpeakerInline>}{autoMark}
             {renderAssignBtn()}
           </QuestionLeadCol>
           <QuestionBodyCol>
             <QuestionTopRow>
-              {block.isManual && <ManualBadge>{t('page.question.manualBadge', '입력한 질문')}</ManualBadge>}
+              <ManualBadge $tone={heardOnly ? 'muted' : 'accent'} data-testid="qnote-question-role-badge">{roleBadgeText}</ManualBadge>
               {isEditing ? (
                 <QuestionEditInput
                   defaultValue={ad?.editedQuestion ?? shownQuestion}
@@ -2492,7 +2551,7 @@ const QNotePage = ({ scope, onRecordingChange }: QNotePageProps = {}) => {
                   }}
                 />
               ) : (
-                <QuestionOriginal onClick={startEdit} title={t('page.header.editTitleHint')} style={{ cursor: 'text' }}>
+                <QuestionOriginal data-q-text onClick={startEdit} title={t('page.header.editTitleHint')} style={{ cursor: 'text' }}>
                   {ad?.editedQuestion || shownQuestion}
                   {ad?.editedQuestion && <EditedMark>{t('page.question.editedMark')}</EditedMark>}
                   {mergedCount > 0 && <MergedBadge>{t('page.question.mergedBadge', { count: mergedCount })}</MergedBadge>}
@@ -2504,6 +2563,12 @@ const QNotePage = ({ scope, onRecordingChange }: QNotePageProps = {}) => {
                 )}
                 {mergedCount > 0 && !isEditing && (
                   <UnmergeBtn onClick={handleUnmerge} title={t('page.question.unmergeTitle')}>{t('page.question.unmergeLabel')}</UnmergeBtn>
+                )}
+                {canMarkMine && !isEditing && (
+                  <MarkMineBtn type="button" onClick={markMine} disabled={assignSaving} data-testid="qnote-question-mark-mine"
+                    title={t('page.question.markMineTitle', '이 화자를 «나» 로 지정합니다 — 내 질문에는 답을 찾지 않아요') as string}>
+                    {t('page.question.markMine', '내가 한 질문')}
+                  </MarkMineBtn>
                 )}
                 <InlineTime>{block.timestamp}</InlineTime>
                 {hasAnswer ? (
@@ -3130,7 +3195,7 @@ const QNotePage = ({ scope, onRecordingChange }: QNotePageProps = {}) => {
 
               {renderBlocks
                 .filter((b) => !hiddenBlockIds.has(b.id))
-                .filter((b) => selfMode === 'show' || b.kind === 'question' || !isSelfBlock(b))
+                .filter((b) => selfMode === 'show' || !!b.isManual || !isSelfBlock(b))
                 .map((block, idx, arr) => renderBlock(block, idx > 0 ? arr[idx - 1] : null, idx, arr))}
               {renderPending()}
 
@@ -3163,7 +3228,11 @@ const QNotePage = ({ scope, onRecordingChange }: QNotePageProps = {}) => {
             </Transcript>
 
             {phase !== 'prepared' && (
-              <ManualQuestionComposer onSubmit={submitManualQuestion} busy={manualSubmitting} />
+              <ManualQuestionComposer
+                onSubmit={submitManualQuestion}
+                busy={manualSubmitting}
+                placeholder={myRole === 'listen' ? (t('page.manualQuestion.listenPlaceholder', '궁금한 것을 AI에게 물어보세요') as string) : undefined}
+              />
             )}
           </>
         )}
@@ -3450,12 +3519,16 @@ const QNotePage = ({ scope, onRecordingChange }: QNotePageProps = {}) => {
               {renderBlocks.length === 0 && <EmptyTranscript>{t('page.reviewEmpty')}</EmptyTranscript>}
               {renderBlocks
                 .filter((b) => !hiddenBlockIds.has(b.id))
-                .filter((b) => selfMode === 'show' || b.kind === 'question' || !isSelfBlock(b))
+                .filter((b) => selfMode === 'show' || !!b.isManual || !isSelfBlock(b))
                 .map((block, idx, arr) => renderBlock(block, idx > 0 ? arr[idx - 1] : null, idx, arr))}
             </ReviewTranscript>
             </ReviewScroll>
 
-            <ManualQuestionComposer onSubmit={submitManualQuestion} busy={manualSubmitting} />
+            <ManualQuestionComposer
+              onSubmit={submitManualQuestion}
+              busy={manualSubmitting}
+              placeholder={myRole === 'listen' ? (t('page.manualQuestion.listenPlaceholder', '궁금한 것을 AI에게 물어보세요') as string) : undefined}
+            />
           </>
         )}
       </Panel>
@@ -3550,6 +3623,7 @@ const QNotePage = ({ scope, onRecordingChange }: QNotePageProps = {}) => {
           meetingAnswerStyle: activeSession.meeting_answer_style || '',
           meetingAnswerLength: (activeSession.meeting_answer_length as 'short'|'medium'|'long') || 'medium',
           purpose: activeSession.purpose || '',
+          myRole: myRoleOf(activeSession),
         } : undefined}
         onClose={() => { setShowStartModal(false); setEditingSession(false); }}
         onStart={handleSaveSessionEdit}
@@ -4596,11 +4670,11 @@ const ParticipantBarLabel = styled.span`
   letter-spacing: 0.03em;
 `;
 
-const SelfModeGroup = styled.div`
+const SelfModeGroup = styled.div<{ $follow?: boolean }>`
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  margin-left: auto;
+  margin-left: ${(p) => (p.$follow ? '0' : 'auto')};
   padding-left: 8px;
   border-left: 1px solid #e2e8f0;
 `;
@@ -4621,9 +4695,10 @@ const SelfModeBtn = styled.button<{ $active?: boolean }>`
   cursor: pointer;
   white-space: nowrap;
   transition: all 120ms;
-  &:hover {
+  &:hover:not(:disabled) {
     border-color: ${(p) => (p.$active ? '#0f766e' : '#cbd5e1')};
   }
+  &:disabled { cursor: default; opacity: 0.7; }
 `;
 
 const ParticipantPill = styled.span`
@@ -5003,17 +5078,17 @@ const SpeechTranslation = styled.div`
 `;
 
 // ─── 질문 카드 — 좌측 화자열 + 우측 본문열 (원문·번역·답변 동일 좌측정렬) ─
-const QuestionCard = styled.div`
+const QuestionCard = styled.div<{ $heard?: boolean }>`
   display: flex;
   flex-direction: row;
   align-items: flex-start;
   gap: 10px;
-  background: #ffffff;
-  border: 1px solid #fecdd3;
-  border-left: 4px solid #f43f5e;
+  background: ${(p) => (p.$heard ? '#f8fafc' : '#ffffff')};
+  border: 1px solid ${(p) => (p.$heard ? '#e2e8f0' : '#fecdd3')};
+  border-left: 4px solid ${(p) => (p.$heard ? '#94a3b8' : '#f43f5e')};
   border-radius: 10px;
   padding: 12px 16px;
-  box-shadow: 0 1px 3px rgba(244, 63, 94, 0.06);
+  box-shadow: ${(p) => (p.$heard ? 'none' : '0 1px 3px rgba(244, 63, 94, 0.06)')};
 `;
 
 const QuestionLeadCol = styled.div`
@@ -5038,6 +5113,12 @@ const QuestionTopRow = styled.div`
   align-items: center;
   gap: 10px;
   min-width: 0;
+  /* 폰: 배지·버튼 줄 위, 질문 글은 아래 한 줄 전체 — 배지가 생겨 글이 한 낱말 폭으로 접히던 것(2026-12-08 «내 역할») */
+  @media (max-width: 640px) {
+    flex-wrap: wrap;
+    row-gap: 6px;
+    & > [data-q-text], & > input { order: 3; flex-basis: 100%; }
+  }
 `;
 
 const QuestionTopActions = styled.div`
@@ -5097,18 +5178,31 @@ const EditedMark = styled.span`
   margin-left: 6px;
 `;
 
-const ManualBadge = styled.span`
+const ManualBadge = styled.span<{ $tone?: 'accent' | 'muted' }>`
   display: inline-flex;
   align-items: center;
   padding: 2px 8px;
   font-size: 0.625rem;
   font-weight: 700;
-  color: #ffffff;
-  background: #F43F5E;
+  color: ${(p) => (p.$tone === 'muted' ? '#475569' : '#ffffff')};
+  background: ${(p) => (p.$tone === 'muted' ? '#e2e8f0' : '#F43F5E')};
   border-radius: 10px;
   letter-spacing: 0.03em;
   margin-right: 6px;
   flex-shrink: 0;
+`;
+
+const MarkMineBtn = styled.button`
+  font-size: 0.6875rem;
+  padding: 2px 8px;
+  border-radius: 4px;
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
+  color: #64748b;
+  cursor: pointer;
+  white-space: nowrap;
+  &:hover:not(:disabled) { border-color: #cbd5e1; color: #334155; }
+  &:disabled { opacity: 0.6; cursor: default; }
 `;
 
 const MergeNextBtn = styled.button`

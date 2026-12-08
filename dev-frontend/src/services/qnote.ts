@@ -158,6 +158,8 @@ export interface QNoteSession {
   tags?: string[] | null;
   // 시작 창 «목적» — NULL = 옛 노트(목적 없음)
   purpose?: string | null;
+  // «내 역할» answer|listen — NULL = answer (utils/qnotePurpose.myRoleOf)
+  my_role?: string | null;
 }
 
 /**
@@ -425,6 +427,8 @@ export interface CreateSessionPayload {
   tags?: string[];
   // 시작 창 «목적» — 빈 문자열 = 해제
   purpose?: string;
+  // «내 역할» answer|listen
+  my_role?: 'answer' | 'listen';
 }
 
 // opts.projectId — 프로젝트 탭(embedded Q Note)이 그 프로젝트 회의록만 본다.

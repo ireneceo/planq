@@ -163,7 +163,14 @@
       "aiRefined": "AI-refined question",
       "heardAs": "As heard",
       "unclear": "Unclear question — tap to edit and search again",
-      "incomplete": "Incomplete question — tap to edit and find an answer"
+      "incomplete": "Incomplete question — tap to edit and find an answer",
+      "roleBadge": {
+        "toAnswer": "To answer",
+        "heard": "Heard",
+        "mine": "My question"
+      },
+      "markMine": "I asked this",
+      "markMineTitle": "Marks this speaker as you — your own questions get no answers"
     },
     "popover": {
       "title": "This person is",
@@ -188,7 +195,8 @@
       "submit": "Generate Answer",
       "submitting": "Processing...",
       "retry": "Try again",
-      "timeout": "Finding an answer took too long, so it stopped."
+      "timeout": "Finding an answer took too long, so it stopped.",
+      "listenPlaceholder": "Ask AI what you're wondering about"
     },
     "readiness": {
       "summaryReady": "Ready · Docs {{docs}} · Q&A {{qa}} · Vocab {{voc}}",
@@ -287,6 +295,9 @@
     "loadingMore": "Loading…",
     "notices": {
       "settingsRestart": "Transcription language or vocabulary changed, so recording is paused. Press [Resume recording] to continue with the new settings."
+    },
+    "myRole": {
+      "label": "My role"
     }
   },
   "memoPopup": {
@@ -525,7 +536,16 @@
       }
     },
     "footerNote": "You can change settings even while recording",
-    "editRecordingHint": "Recording is on — if you change the transcription language or vocabulary, recording pauses and [Resume recording] continues with the new settings. Translation, purpose and participants apply right away."
+    "editRecordingHint": "Recording is on — if you change the transcription language or vocabulary, recording pauses and [Resume recording] continues with the new settings. Translation, purpose and participants apply right away.",
+    "myRole": {
+      "label": "My role",
+      "answer": "I answer",
+      "listen": "I listen",
+      "answerHint": "AI prepares answers to their questions",
+      "listenHint": "Questions are only marked; find answers on demand",
+      "voiceHint": "Register your voice to tell your questions apart",
+      "voiceCta": "Register voice →"
+    }
   },
   "newNoteModal": {
     "title": "New note",

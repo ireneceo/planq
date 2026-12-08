@@ -610,6 +610,7 @@ class CreateSessionRequest(BaseModel):
   category: Optional[str] = Field(None, max_length=100)  # 운영 #54 — 분류
   tags: Optional[List[str]] = None                       # 운영 #54 — 태그
   purpose: Optional[str] = Field(None, max_length=20)   # 시작 창 «목적» — 상담일 때만 [상담 저장]
+  my_role: Optional[str] = Field(None, max_length=20)   # «내 역할» answer|listen — listen 이면 질문 자동 답 안 함
   # ★ 2026-09-13 — 만들 때 바로 붙이는 연결.
   #   여태 이 두 필드가 **스키마에 없어서** 화면이 보내도 조용히 버려졌다(pydantic 이 무시한다).
   #   MemoView 는 사이클 N+17 부터 `project_id` 를 보내고 있었고 주석에는 "prefill 반영" 이라고
@@ -652,6 +653,7 @@ class UpdateSessionRequest(BaseModel):
   category: Optional[str] = Field(None, max_length=100)  # 운영 #54 — 분류
   tags: Optional[List[str]] = None                       # 운영 #54 — 태그
   purpose: Optional[str] = Field(None, max_length=20)   # 시작 창 «목적» — 상담일 때만 [상담 저장]
+  my_role: Optional[str] = Field(None, max_length=20)   # «내 역할» answer|listen — listen 이면 질문 자동 답 안 함
   # N+42 — 정리하기 모달이 트랜스크립트를 외부 자산(업무/지식/문서/공유) 으로 변환할 때 timestamp 기록
   mark_summarized: Optional[bool] = None
 
@@ -1151,6 +1153,8 @@ def _build_field_updates(body: UpdateSessionRequest):
     fields.append('tags = ?'); values.append(json.dumps(cleaned_tags) if cleaned_tags else None)
   if body.purpose is not None:
     fields.append('purpose = ?'); values.append(_clean_purpose(body.purpose))
+  if body.my_role is not None:
+    fields.append('my_role = ?'); values.append(_clean_my_role(body.my_role))
   return fields, values
 
 
@@ -1185,6 +1189,19 @@ def _clean_purpose(raw: str) -> Optional[str]:
     return None
   if v not in SESSION_PURPOSES:
     raise HTTPException(status_code=400, detail='invalid purpose')
+  return v
+
+
+SESSION_MY_ROLES = {'answer', 'listen'}
+
+
+def _clean_my_role(raw: str) -> Optional[str]:
+  """«내 역할». 빈 문자열 = 해제(NULL = answer). 모르는 값은 400."""
+  v = (raw or '').strip()
+  if not v:
+    return None
+  if v not in SESSION_MY_ROLES:
+    raise HTTPException(status_code=400, detail='invalid my_role')
   return v
 
 
@@ -1328,6 +1345,7 @@ async def create_session(body: CreateSessionRequest, user: dict = Depends(get_cu
   tags_list = _sanitize_tags(body.tags)
   tags_json = json.dumps(tags_list) if tags_list else None
   purpose_val = _clean_purpose(body.purpose) if body.purpose is not None else None
+  my_role_val = _clean_my_role(body.my_role) if body.my_role is not None else None
 
   # text 메모는 STT 단계 X → 'active' 로 바로 진입 (사용자 입력 중)
   # voice 는 기존 그대로 'prepared' → 사용자가 "녹음 시작" 누르면 'recording'
@@ -1354,8 +1372,8 @@ async def create_session(body: CreateSessionRequest, user: dict = Depends(get_cu
             user_name, user_bio, user_expertise, user_organization, user_job_title,
             user_language_levels, user_expertise_level, meeting_answer_style, meeting_answer_length,
             keywords, input_type, translate_enabled, linked_voice_session_id, body, category, tags,
-            project_id, client_id, purpose)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)''',
+            project_id, client_id, purpose, my_role)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)''',
       (
         body.business_id, user['user_id'], body.title, language, initial_status,
         body.brief, participants_json, languages_json,
@@ -1366,7 +1384,7 @@ async def create_session(body: CreateSessionRequest, user: dict = Depends(get_cu
         keywords_json,
         input_type, translate_enabled_int, body.linked_voice_session_id, body.body,
         category_val, tags_json,
-        body.project_id, body.client_id, purpose_val,
+        body.project_id, body.client_id, purpose_val, my_role_val,
       )
     )
     await db.commit()

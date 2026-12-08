@@ -45,3 +45,10 @@ q-note `POST /api/llm/custom`·`/custom/clear` 는 **생성자만**(LLM 실행 �
 - 폰은 화면이 꺼지거나 앱을 내리면 녹음이 멈춘다(백그라운드 오디오 권한 없음 — 네이티브 단계는 별도 설계). 녹음 중 화면 켜 둠(wakeLock).
 - 목록 «녹음 중» 배지는 `recorder_live`(살아 있는 연결)로 판정한다 — 상태값만 보면 끊긴 녹음이 두 기기에서 «녹음 중».
 - 회귀: `node scripts/e2e/voice/recorder-lock.js`(서버 실연결 22) · `--suite recmulti`(두 브라우저 · 보기·옮기기·다시 잇기) · `--suite recleave`(미러 모드 기대값 바뀜).
+
+**«내 역할» — 답하는 쪽 / 듣는 쪽 (2026-12-08 · Irene «질문 답변을 내가 하거나 듣기만 하다 궁금해서 질문 … 혼란없게 UI나 표시로» · Fable 설계 DESIGN-FIX):**
+- `sessions.my_role` = `answer`(답하는 쪽 · NULL 도 이것 — 옛 노트 동작 그대로) / `listen`(듣는 쪽). **«둘 다» 는 두지 않는다.** 값·기본값 함수는 화면 `utils/qnotePurpose`(`myRoleOf`·`defaultMyRoleFor` — 목적 «강의» → 듣는 쪽, 직접 누르면 목적을 따라가지 않는다), 서버는 추론하지 않고 받은 값만(`_clean_my_role`, 그 밖은 400).
+- 듣는 쪽 = 질문 감지·`is_question`·카드는 **그대로**, **자동 답만 끈다** — `live._prefetch_answer` 첫 줄 `_auto_answer_on`(질문 감지 순간 DB 에서 읽음 → 녹음 중 바꾸면 다음 질문부터). 자동 답 호출 길을 새로 만들면 이 함수를 지나게 한다. 답이 필요하면 카드의 [답변 생성](find-answer).
+- 카드 배지는 렌더 시점 역할: 답하는 쪽 «답할 질문» · 듣는 쪽 «들린 질문»(회색 카드) · 직접 입력 «입력한 질문»/«내 질문». 대면 카드 [내가 한 질문] = 그 화자를 «나» 로(기존 `speakers/:id/match is_self` — 서버가 그 화자 질문 행을 지운다).
+- 내 질문은 카드가 아니다 — **두 녹음 방식 같은 규칙**(옛 «마이크 모드는 모든 질문이 카드» 를 바꿈 · 서버 `not is_self` 와 같은 술어). «내 발화 숨김» 도 내 질문 블록을 숨긴다(직접 입력만 예외).
+- 바꾸는 곳 둘: 설정 창(`StartMeetingModal` 목적 아래 칩) · 노트 화면 참여자 줄 «내 발화» 옆 토글(생성자만). 회귀 `--suite qnotemyrole`(3폭 · 실제 말소리) · API/녹음 `dev-backend` 임시 시험 18건(질문 수 같음 · listen 자동 답 0 · 녹음 중 양방향 전환).
