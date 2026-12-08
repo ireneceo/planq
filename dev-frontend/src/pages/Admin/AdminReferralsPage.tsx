@@ -77,7 +77,7 @@ const AdminReferralsPage: React.FC = () => {
           <SegmentedBtn type="button" $active={status === 'all'} onClick={() => setStatus('all')}>{t('referrals.all', '전체')}</SegmentedBtn>
         </SegmentedToggle>
       </Bar>
-      <Hint>{t('referrals.hint', '보통은 매일 자동으로 처리됩니다. «보류» 는 추천한 곳과 추천받은 곳의 입금자명이 같아 사람이 확인해야 하는 건입니다.')}</Hint>
+      <Hint>{t('referrals.hint', '보통은 매일 자동으로 처리됩니다. «보류» 는 사람이 확인해야 하는 건입니다 — 입금자명이 같거나, 추천받은 곳 플랜이 추천한 곳보다 쌀 때.')}</Hint>
       {err && <Err>{err}</Err>}
       {rows && rows.length === 0 && <EmptyState title={t('referrals.empty', '해당하는 추천이 없습니다.') as string} />}
       <List>

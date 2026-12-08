@@ -1336,7 +1336,7 @@
   "referrals": {
     "title": "Referrals",
     "all": "All",
-    "hint": "Most referrals are processed automatically every day. «On hold» means the referrer and the referred workspace share a payer name, so a person must check.",
+    "hint": "Most referrals are processed automatically every day. «On hold» needs a person to check — the payer names match, or the referred plan is cheaper than the referrer’s.",
     "loadFailed": "Could not load the list.",
     "actFailed": "Could not process ({{reason}})",
     "empty": "No referrals here.",
@@ -1369,7 +1369,8 @@
       "invitee_gone": "Referred workspace deleted",
       "admin": "Voided by admin",
       "referrer_gone": "Referrer deleted",
-      "revoked": "Revoked"
+      "revoked": "Revoked",
+      "lower_plan": "Referred plan is cheaper — needs review"
     },
     "revoke": "Revoke",
     "revokeTitle": "Revoke the discount?",
