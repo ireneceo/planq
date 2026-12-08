@@ -40,7 +40,7 @@
     "industryPlaceholder": "Choose your industry",
     "industryRequired": "Please choose your industry.",
     "taxIdLabel": "Business registration number (optional)",
-    "taxIdPlaceholder": "e.g. 123-45-67890 — you can add it later in Settings",
+    "taxIdPlaceholder": "Company registration or VAT number — you can add it later in Settings",
     "taxIdInvalid": "Use 4–50 characters: digits, letters or hyphens.",
     "required": "Required",
     "nativeNone": "You're not in any workspace yet. When your organization invites you, it will appear here.",

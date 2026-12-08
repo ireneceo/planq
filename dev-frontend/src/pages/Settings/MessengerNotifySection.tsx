@@ -252,7 +252,7 @@ const ConnectModal: React.FC<{ channel: Ch; onClose: () => void; onDone: () => v
           <FormGroup>
             <FormLabel htmlFor="messenger-phone">{t('notifications.messenger.phoneLabel')}</FormLabel>
             <FormInput id="messenger-phone" inputMode="tel" autoComplete="tel" value={phone} onChange={(e) => setPhone(e.target.value)}
-              placeholder="010-1234-5678" data-testid="messenger-phone" />
+              placeholder={t('notifications.messenger.phonePlaceholder')} data-testid="messenger-phone" />
             <Hint>{t('notifications.messenger.phoneHint', { ch: chName })}</Hint>
           </FormGroup>
           <ConsentLabel>

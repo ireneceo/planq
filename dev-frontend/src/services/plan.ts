@@ -1,5 +1,6 @@
 // 플랜 서비스 래퍼
 import { apiFetch } from '../contexts/AuthContext';
+import i18next from 'i18next';
 
 export type PlanCode = 'free' | 'starter' | 'basic' | 'pro' | 'enterprise';
 export type BillingCycle = 'monthly' | 'yearly';
@@ -321,9 +322,11 @@ export function receiptPdfUrl(businessId: number, paymentId: number): string {
 // ─── Helpers ───
 
 export function formatPrice(value: number | null, currency: Currency): string {
-  if (value === null || value === undefined) return '문의';
-  if (currency === 'KRW') return `${value.toLocaleString()}원`;
-  return `$${value}`;
+  // 영어 화면은 «₩39,000» · «Contact us» (2026-12-08 외국인 사용성). 한국어는 종전 그대로.
+  const en = (i18next.language || '').startsWith('en');
+  if (value === null || value === undefined) return en ? 'Contact us' : '문의';
+  if (currency === 'KRW') return en ? `₩${value.toLocaleString('en-US')}` : `${value.toLocaleString()}원`;
+  return `$${Number.isInteger(value) ? value : value.toFixed(2)}`;
 }
 
 export function formatLimit(value: number | null): string {

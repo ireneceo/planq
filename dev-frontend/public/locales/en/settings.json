@@ -288,7 +288,8 @@
         "not_connected": "Connect your number first.",
         "kind_not_supported": "This alert can't be sent to messengers.",
         "invalid_delay": "That time value isn't valid."
-      }
+      },
+      "phonePlaceholder": "+1 415 555 0123"
     }
   },
   "permissions": {

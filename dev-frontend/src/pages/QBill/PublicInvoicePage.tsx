@@ -708,8 +708,9 @@ const PublicInvoicePage: React.FC = () => {
           </NotifyArea>
         )}
 
-        {/* 증빙 신청 (세금계산서 / 현금영수증) — 고객이 직접 정보 입력·확인 */}
-        {!isCanceled && invoice.receipt && (() => {
+        {/* 증빙 신청 (세금계산서 / 현금영수증) — 고객이 직접 정보 입력·확인.
+            한국 증빙이라 원화 청구서에만 보인다(2026-12-08 외국인 사용성 — 달러 청구서를 받은 해외 고객에게 사업자번호·010 칸이 떴다). */}
+        {!isCanceled && invoice.receipt && (invoice.currency || 'KRW') === 'KRW' && (() => {
           const rc = invoice.receipt;
           const taxIssued = rc.tax_invoice_status === 'issued';
           const cashIssued = rc.cash_receipt_status === 'issued';

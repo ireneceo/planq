@@ -363,7 +363,7 @@ export default function ClientAddDrawer({ open, onClose, businessId, prefill, fr
       <Field><FieldLabel>{t('inviteModal.name')} {!managed && <Req>*</Req>}</FieldLabel><FieldInput autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder={t('inviteModal.namePlaceholder') as string} /></Field>
       <Field><FieldLabel>{managed ? t('addModal.emailOptional') : <>{t('inviteModal.email')} <Req>*</Req></>}</FieldLabel><FieldInput value={email} onChange={(e) => setEmail(e.target.value)} placeholder="client@example.com" type="email" /></Field>
       {managed && (
-        <Field><FieldLabel>{t('addModal.phone')}</FieldLabel><FieldInput value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="010-1234-5678" type="tel" inputMode="tel" /></Field>
+        <Field><FieldLabel>{t('addModal.phone')}</FieldLabel><FieldInput value={phone} onChange={(e) => setPhone(e.target.value)} placeholder={t('addModal.phonePlaceholder')} type="tel" inputMode="tel" /></Field>
       )}
       <Field><FieldLabel>{t('inviteModal.company')}</FieldLabel><FieldInput value={company} onChange={(e) => setCompany(e.target.value)} placeholder={t('inviteModal.companyPlaceholder') as string} /></Field>
       {managed && (

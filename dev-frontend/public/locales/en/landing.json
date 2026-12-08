@@ -39,7 +39,7 @@
     "items": [
       {
         "label": "Chat",
-        "tool": "KakaoTalk · Slack"
+        "tool": "WhatsApp · Slack"
       },
       {
         "label": "Tasks",
@@ -83,7 +83,7 @@
     "q": {
       "talk": {
         "name": "Q talk",
-        "desc": "Customer-focused chat. Turn messages into tasks, share files, record agreements. As easy as Kakao, structured for work."
+        "desc": "Customer-focused chat. Turn messages into tasks, share files, record agreements. As easy as a messenger, structured for work."
       },
       "task": {
         "name": "Q task",
@@ -157,7 +157,7 @@
     "rows": {
       "request": {
         "label": "Customer requests",
-        "old": "Kakao → copy into Notion",
+        "old": "Messenger → copy into Notion",
         "planq": "Convert to tasks straight from chat"
       },
       "task": {
@@ -172,7 +172,7 @@
       },
       "agreement": {
         "label": "Recording agreements",
-        "old": "Kakao screenshots, email saves",
+        "old": "Chat screenshots, saved emails",
         "planq": "Auto-record + audit log"
       },
       "meeting": {
@@ -728,7 +728,7 @@
           "a": "Free and Starter include 1 person, Basic 5 and Pro 10. Teams can try it together for 30 days without paying. On Basic and Pro you can add more members one at a time (₩4,900/seat/mo)."
         },
         "data": {
-          "q": "Can I bring over my existing KakaoTalk and email data?",
+          "q": "Can I bring over my existing chat and email data?",
           "a": "Upload existing files to Q file or import them straight from Google Drive. Connect your mailbox to Q mail to bring in received email. Knowledge and FAQs can be uploaded to Q info in one CSV, and chat starts fresh in PlanQ. During a team trial our free «30-minute kickoff» plans the order with you, and if there's too much to move yourself, WOR-PRO Lab Studio offers bulk migration (quoted)."
         },
         "ownership": {
@@ -1080,7 +1080,7 @@
         "name": "Data Migration (bulk)",
         "en": "Data Migration",
         "lead": "We organize the data in your old tools and move it into PlanQ for you.",
-        "desc": "Work, clients and documents scattered across Notion, Slack, KakaoTalk exports, Excel and Google Drive are organized by project and client and moved over. If there isn't much, the free «30-minute kickoff» is enough.",
+        "desc": "Work, clients and documents scattered across Notion, Slack, chat exports, Excel and Google Drive are organized by project and client and moved over. If there isn't much, the free «30-minute kickoff» is enough.",
         "output": "Migration plan · reconciliation sheet of moved data · an organized PlanQ workspace"
       }
     },

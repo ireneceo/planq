@@ -1,6 +1,7 @@
 // Q Bill 청구서 API 클라이언트
 import { apiFetch } from '../contexts/AuthContext';
 import { downloadBlob } from '../utils/download';
+import i18next from 'i18next';
 
 // ─── 타입 ───
 export type InvoiceStatus = 'draft' | 'sent' | 'partially_paid' | 'paid' | 'overdue' | 'canceled';
@@ -908,7 +909,8 @@ export function roundMoney(n: number | string | null | undefined, currency: stri
 // 헬퍼: 금액 포맷
 export function formatMoney(amount: number | string | null | undefined, currency: Currency = 'KRW'): string {
   const n = typeof amount === 'string' ? parseFloat(amount) : (amount || 0);
-  if (currency === 'KRW') return `${n.toLocaleString('ko-KR')}원`;
+  // 영어 화면은 «₩39,000» (2026-12-08 외국인 사용성 — 영어 화면에 «39,000원» 이 나왔다). 한국어는 종전 그대로.
+  if (currency === 'KRW') return (i18next.language || '').startsWith('en') ? `₩${n.toLocaleString('en-US')}` : `${n.toLocaleString('ko-KR')}원`;
   if (currency === 'USD') return `$${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   if (currency === 'EUR') return `€${n.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   const d = currencyDecimals(currency);

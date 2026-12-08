@@ -313,7 +313,8 @@
     "sourceMail": "Saving links this mail, and mail from the same address, to this client.",
     "sourceChat": "Saving links this chat to this client.",
     "relayUseManual": "This inquiry came through a web form, so the sender is not a person. Enter the name and contact written in the message.",
-    "readFromBody": "Read contact from the message"
+    "readFromBody": "Read contact from the message",
+    "phonePlaceholder": "+1 415 555 0123"
   },
   "managed": {
     "title": "Managed client",

@@ -288,7 +288,8 @@
         "not_connected": "먼저 번호를 연결해 주세요.",
         "kind_not_supported": "이 알림은 메신저로 보낼 수 없어요.",
         "invalid_delay": "시간 값이 맞지 않아요."
-      }
+      },
+      "phonePlaceholder": "010-1234-5678"
     }
   },
   "permissions": {

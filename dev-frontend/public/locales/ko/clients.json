@@ -313,7 +313,8 @@
     "sourceMail": "저장하면 이 메일과 같은 주소에서 온 메일이 이 고객에 연결됩니다.",
     "sourceChat": "저장하면 이 대화가 이 고객에 연결됩니다.",
     "relayUseManual": "웹폼으로 들어온 문의라 보낸 주소가 사람이 아닙니다. 본문에 적힌 이름·연락처로 넣어 주세요.",
-    "readFromBody": "본문에서 연락처 읽기"
+    "readFromBody": "본문에서 연락처 읽기",
+    "phonePlaceholder": "010-1234-5678"
   },
   "managed": {
     "title": "직접 관리 고객",
