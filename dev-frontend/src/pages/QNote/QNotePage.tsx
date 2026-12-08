@@ -3266,12 +3266,30 @@ const QNotePage = ({ scope, onRecordingChange }: QNotePageProps = {}) => {
                 .map((block, idx, arr) => renderBlock(block, idx > 0 ? arr[idx - 1] : null, idx, arr))}
               {renderPending()}
 
-              {phase === 'recording' && (
-                <InterimLine>
-                  <InterimDot />
-                  {([interimConfirmed, interimText].filter(Boolean).join(' ').trim()) || t('page.interim.listening')}
-                </InterimLine>
-              )}
+              {phase === 'recording' && (() => {
+                // 2026-12-08 Irene «미리보기 말고 입력이 제대로 되고 마지막에 잘못되면 그냥 바꾸면» —
+                //   말하는 중인 글자를 회색 미리보기 줄이 아니라 **확정 블록과 같은 본문 모양**으로 바로 찍는다.
+                //   문장이 끝나면(finalized) 같은 자리에서 블록이 되고, enrichment 의 정제 원문·번역이 마지막에 덮어 고친다.
+                const liveText = [interimConfirmed, interimText].filter(Boolean).join(' ').trim();
+                if (!liveText) {
+                  return (
+                    <InterimLine>
+                      <InterimDot />
+                      {t('page.interim.listening')}
+                    </InterimLine>
+                  );
+                }
+                return (
+                  <SpeechBlockWrap data-testid="qnote-live-typing">
+                    <SpeechTextCol>
+                      <SpeechOriginal>
+                        {liveText}
+                        <LiveCaret aria-hidden="true" />
+                      </SpeechOriginal>
+                    </SpeechTextCol>
+                  </SpeechBlockWrap>
+                );
+              })()}
             </Transcript>
 
             {phase !== 'prepared' && (
@@ -5487,6 +5505,20 @@ const InterimLine = styled.div`
   color: #94a3b8;
   font-style: italic;
   padding: 4px 0;
+`;
+
+// 말하는 중 표시 — 본문 끝의 얇은 깜빡이는 커서(글자는 확정 본문과 같은 모양)
+const LiveCaret = styled.span`
+  display: inline-block;
+  width: 2px;
+  height: 1em;
+  margin-left: 2px;
+  vertical-align: text-bottom;
+  background: #14b8a6;
+  animation: liveCaretBlink 1s steps(2, start) infinite;
+  @keyframes liveCaretBlink {
+    to { visibility: hidden; }
+  }
 `;
 
 const InterimDot = styled.span`
