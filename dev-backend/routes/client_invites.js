@@ -26,6 +26,7 @@ async function sendClientInviteMail(req, { to, targetName, token, message }) {
       kind: 'workspace_client',
       token,
       message,
+      businessId: req.params.businessId,
     });
     return sent === true;
   } catch (e) { console.warn('invite email send failed:', e.message); return false; }
@@ -308,6 +309,7 @@ router.post('/:businessId/:id/resend-invite', authenticateToken, checkBusinessAc
         targetName: client.display_name || '',
         kind: 'workspace_client',
         token,
+        businessId: req.params.businessId,
       });
     } catch (e) { console.warn('resend invite email failed:', e.message); }
     await notifyClientInvitee(req, { email: client.invite_email, entityId: client.id, token });   // 안 읽은 알림이 있으면 helper 가 거른다

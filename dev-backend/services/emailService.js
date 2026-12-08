@@ -173,21 +173,51 @@ function emailHeader() {
 //       PlanQ 운영팀 정보만.
 //   - 문의 버튼은 본문 액션버튼(teal)과 구분되는 작은 회색 "PlanQ에 문의하기" (플랫폼 문의처임을 명시).
 //   - notificationSettings: 알림설정 링크 표시 여부 (워크스페이스 멤버 알림에만)
+// ★ 2026-12-08 — 메일 틀(바닥글·폴백 링크) 영어판. 받는 사람 언어(lang 'en')면 영어로 — 외국인 사용성 점검 P0-5
+//   (docs/FOREIGN_USER_AUDIT_2026-12-08.md). 영어로 쓴 본문 밑에 한국어 바닥글이 붙던 것.
+const FRAME_TEXT = {
+  ko: {
+    noReply: '이 메일은 발신 전용입니다 · 회신은 받지 못합니다',
+    sentFrom: '에서 보낸 메일입니다',
+    contact: '문의·회신',
+    notif: '알림은 워크스페이스 설정에 따라 발송됩니다',
+    notifLink: '알림 설정 변경',
+    sentVia: 'PlanQ 로 발송됨',
+    team: 'PlanQ 운영팀',
+    ask: 'PlanQ에 문의하기',
+    fallback: '버튼이 동작하지 않으면 아래 링크를 브라우저에 붙여 넣어주세요:',
+  },
+  en: {
+    noReply: 'This is a send-only address · replies are not received',
+    sentFrom: ' sent you this email',
+    contact: 'Questions & replies',
+    notif: 'Notifications follow your workspace settings',
+    notifLink: 'Change notification settings',
+    sentVia: 'Sent with PlanQ',
+    team: 'The PlanQ team',
+    ask: 'Contact PlanQ',
+    fallback: 'If the button doesn\'t work, paste this link into your browser:',
+  },
+};
+// 언어 값 정규화 — 'en', 'en-US' → en / 그 밖(없음 포함) → ko. 종전 기본값(한국어)을 그대로 둔다.
+function mailLang(v) { return /^en\b/i.test(String(v || '')) ? 'en' : 'ko'; }
+
 function emailFooter(options = {}) {
   const { notificationSettings = false, workspaceName = null, workspaceContact = null, replyableText = null } = options;
+  const F = FRAME_TEXT[mailLang(options.lang)];
   // replyableText — 사람이 쓴 회신(문의 직접 회신)은 답장을 받는다. «발신 전용» 두 줄을 모두 이 문구로 바꾼다.
-  const noReplyText = replyableText ? escapeHtml(replyableText) : '이 메일은 발신 전용입니다 · 회신은 받지 못합니다';
+  const noReplyText = replyableText ? escapeHtml(replyableText) : F.noReply;
   const siteHost = PLATFORM.website.replace(/^https?:\/\//, '');
 
   // 워크스페이스 발송 — 보낸 주체 블록 (상단, 강조)
   const workspaceBlock = workspaceName ? `
         <tr><td align="center" style="padding-bottom:4px;">
           <span style="font-size:13px;color:#0F172A;font-weight:700;">${escapeHtml(workspaceName)}</span>
-          <span style="font-size:11px;color:#94A3B8;">&nbsp;에서 보낸 메일입니다</span>
+          <span style="font-size:11px;color:#94A3B8;">&nbsp;${F.sentFrom}</span>
         </td></tr>
         ${workspaceContact ? `
         <tr><td align="center" style="padding-bottom:12px;">
-          <span style="font-size:11px;color:#64748B;">문의·회신: <a href="mailto:${escapeHtml(workspaceContact)}" style="color:#0D9488;text-decoration:none;">${escapeHtml(workspaceContact)}</a></span>
+          <span style="font-size:11px;color:#64748B;">${F.contact}: <a href="mailto:${escapeHtml(workspaceContact)}" style="color:#0D9488;text-decoration:none;">${escapeHtml(workspaceContact)}</a></span>
         </td></tr>` : `
         <tr><td align="center" style="padding-bottom:12px;color:#94A3B8;font-size:11px;">
           ${noReplyText}
@@ -199,14 +229,14 @@ function emailFooter(options = {}) {
 
   const notifRow = notificationSettings ? `
         <tr><td align="center" style="padding-top:10px;color:#94A3B8;font-size:11px;">
-          알림은 워크스페이스 설정에 따라 발송됩니다 ·
-          <a href="${APP_URL}/business/settings/notifications" style="color:#0D9488;text-decoration:underline;">알림 설정 변경</a>
+          ${F.notif} ·
+          <a href="${APP_URL}/business/settings/notifications" style="color:#0D9488;text-decoration:underline;">${F.notifLink}</a>
         </td></tr>` : '';
 
   // 플랫폼 strip — workspace 모드에선 'PlanQ 로 발송' 작게, 단독 모드에선 PlanQ 운영팀 강조
   const platformLine = workspaceName
-    ? `<span style="font-size:10px;color:#94A3B8;">PlanQ 로 발송됨 · <a href="${PLATFORM.website}" target="_blank" style="color:#94A3B8;text-decoration:underline;">${siteHost}</a></span>`
-    : `<a href="${PLATFORM.website}" target="_blank" style="color:#0D9488;text-decoration:none;font-weight:600;">${siteHost}</a><span style="color:#CBD5E1;">&nbsp;·&nbsp;</span><span style="color:#94A3B8;">PlanQ 운영팀</span>`;
+    ? `<span style="font-size:10px;color:#94A3B8;">${F.sentVia} · <a href="${PLATFORM.website}" target="_blank" style="color:#94A3B8;text-decoration:underline;">${siteHost}</a></span>`
+    : `<a href="${PLATFORM.website}" target="_blank" style="color:#0D9488;text-decoration:none;font-weight:600;">${siteHost}</a><span style="color:#CBD5E1;">&nbsp;·&nbsp;</span><span style="color:#94A3B8;">${F.team}</span>`;
 
   return `
     <tr><td style="padding:24px 28px 28px;border-top:1px solid #E2E8F0;background:#F8FAFC;border-bottom-left-radius:14px;border-bottom-right-radius:14px;">
@@ -217,7 +247,7 @@ function emailFooter(options = {}) {
           ${platformLine}
         </td></tr>
         <tr><td align="center" style="padding-top:10px;">
-          <a href="${PLATFORM.website}/contact" target="_blank" style="display:inline-block;padding:6px 14px;background:#EEF2F6;color:#475569;text-decoration:none;border:1px solid #E2E8F0;border-radius:6px;font-size:11px;font-weight:600;">PlanQ에 문의하기</a>
+          <a href="${PLATFORM.website}/contact" target="_blank" style="display:inline-block;padding:6px 14px;background:#EEF2F6;color:#475569;text-decoration:none;border:1px solid #E2E8F0;border-radius:6px;font-size:11px;font-weight:600;">${F.ask}</a>
         </td></tr>
         <tr><td align="center" style="padding-top:10px;color:#CBD5E1;font-size:10px;">
           © ${PLATFORM.copyrightYear} ${escapeHtml(PLATFORM.brand)}. All rights reserved.
@@ -276,7 +306,8 @@ function contactOf(replyTo) {
 // ─── 공통 layout — 헤더 + body + 푸터 ───
 //   width 는 모든 템플릿 동일 520 으로 통일.
 //   preheader: 받은편지함 미리보기 줄. 전달되면 '실제 내용', 없으면 슬로건 fallback.
-function emailWrap({ title, body, width = 520, footerOptions = {}, preheader }) {
+function emailWrap({ title, body, width = 520, footerOptions = {}, preheader, lang }) {
+  const L = mailLang(lang || footerOptions.lang);
   // 미리보기: 명시 preheader > body 의 실제 텍스트 > 슬로건(최종 fallback).
   //   슬로건 고정이던 옛 동작 → 모든 메일이 '실제 내용'을 미리보기로 노출.
   const previewText = (preheader && String(preheader).trim()) || plainPreheader(body) || PLATFORM.tagline;
@@ -284,7 +315,7 @@ function emailWrap({ title, body, width = 520, footerOptions = {}, preheader }) 
   //   미리보기로 끌어오지 못하게 한다 (zero-width + nbsp 반복).
   const previewPad = '&#847;&zwnj;&nbsp;'.repeat(60);
   return `<!DOCTYPE html>
-<html lang="ko"><head>
+<html lang="${L}"><head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="x-apple-disable-message-reformatting">
@@ -314,7 +345,7 @@ function emailWrap({ title, body, width = 520, footerOptions = {}, preheader }) 
         <tr><td class="pq-pad pq-body" style="padding:28px 28px 36px;word-break:break-word;overflow-wrap:anywhere;">
           ${body}
         </td></tr>
-        ${emailFooter(footerOptions)}
+        ${emailFooter({ ...footerOptions, lang: L })}
       </table>
     </td></tr>
   </table>
@@ -334,10 +365,10 @@ function ctaButton(href, label) {
 }
 
 // 폴백 링크 박스 — 모든 CTA 아래에 같이 표시
-function fallbackLink(url) {
+function fallbackLink(url, lang) {
   return `
     <div style="margin-top:18px;padding-top:14px;border-top:1px dashed #E2E8F0;font-size:11px;color:#94A3B8;line-height:1.5;">
-      버튼이 동작하지 않으면 아래 링크를 브라우저에 붙여 넣어주세요:<br>
+      ${FRAME_TEXT[mailLang(lang)].fallback}<br>
       <span style="color:#64748B;word-break:break-all;">${escapeHtml(url)}</span>
     </div>`;
 }
@@ -508,7 +539,39 @@ function normalizeInviteMessage(raw) {
   return Array.from(s).slice(0, 500).join('');   // 글자 단위(이모지 대리쌍을 반으로 자르지 않는다)
 }
 
-function inviteEmailHtml({ workspaceName, inviterName, targetName, kind, contextName, inviteUrl, message }) {
+// ★ 2026-12-08 — 초대 메일 영어판. lang = 받는 사람(계정이 있으면 그 사람 언어, 없으면 워크스페이스 기본 언어).
+const INVITE_MAIL_TEXT_EN = {
+  hello: (n) => `Hi${n ? ` ${n}` : ''},`,
+  role: (kind, ctx) => (kind === 'workspace_member' ? 'as a team member.'
+    : kind === 'workspace_client' ? 'as a client.'
+      : `as a client on the project <b>${escapeHtml(ctx || '')}</b>.`),
+  lead: (inviter, ws, role) => `<b>${escapeHtml(inviter || '')}</b> invited you to the <b>${escapeHtml(ws || '')}</b> workspace ${role}`,
+  cta: 'Accept invitation',
+  valid: 'This invitation link is valid for <b>30 days</b>. If this wasn\'t meant for you, you can ignore this email.',
+  title: 'PlanQ invitation',
+  pre: (inviter, ws, ctx) => `${inviter || ''} invited you to ${ws}${ctx ? ` · ${ctx}` : ''}`,
+  subjectMember: (inviter) => `${inviter || 'Someone'} invited you to their team`,
+  subjectClient: (inviter, ctx) => `${inviter || 'Someone'} invited you${ctx ? ` to ${ctx}` : ''}`,
+};
+
+function inviteEmailHtml({ workspaceName, inviterName, targetName, kind, contextName, inviteUrl, message, lang }) {
+  if (mailLang(lang) === 'en') {
+    const E = INVITE_MAIL_TEXT_EN;
+    const bodyEn = `
+    <div style="font-size:14px;color:#64748B;margin-bottom:8px;">${escapeHtml(E.hello(targetName))}</div>
+    <div style="font-size:15px;line-height:1.7;color:#0F172A;margin-bottom:8px;">
+      ${E.lead(inviterName, workspaceName, E.role(kind, contextName))}
+    </div>
+    ${quoteBlock(normalizeInviteMessage(message))}
+    <div style="margin-top:20px;text-align:center;">
+      ${ctaButton(inviteUrl, E.cta)}
+    </div>
+    <div style="margin-top:18px;font-size:12px;color:#94A3B8;line-height:1.6;">
+      ${E.valid}
+    </div>
+    ${fallbackLink(inviteUrl, 'en')}`;
+    return emailWrap({ title: E.title, body: bodyEn, preheader: E.pre(inviterName, workspaceName, contextName), footerOptions: { workspaceName }, lang: 'en' });
+  }
   const roleLine = kind === 'workspace_member'
     ? '에서 팀원으로 초대하셨습니다.'
     : kind === 'workspace_client'
@@ -530,17 +593,35 @@ function inviteEmailHtml({ workspaceName, inviterName, targetName, kind, context
   return emailWrap({ title: 'PlanQ 초대', body, preheader: `${inviterName || ''}님이 ${workspaceName}${contextName ? ` · ${contextName}` : ''}에 초대했습니다`, footerOptions: { workspaceName } });
 }
 
-async function sendInviteEmail({ to, workspaceName, inviterName, targetName, kind, contextName, token, fromName, replyTo, message }) {
+// 받는 사람 언어 — 계정이 있으면 그 사람 users.language, 없으면 워크스페이스 기본 언어(default_language), 그것도 없으면 ko.
+async function resolveRecipientLang({ email, businessId }) {
+  try {
+    const { User, Business } = require('../models');
+    if (email) {
+      const u = await User.findOne({ where: { email: String(email).toLowerCase().trim() }, attributes: ['language'] });
+      if (u && u.language) return mailLang(u.language);
+    }
+    if (businessId) {
+      const b = await Business.findByPk(businessId, { attributes: ['default_language'] });
+      if (b && b.default_language) return mailLang(b.default_language);
+    }
+  } catch { /* 언어 판정 실패는 한국어로 — 메일은 보낸다 */ }
+  return 'ko';
+}
+
+async function sendInviteEmail({ to, workspaceName, inviterName, targetName, kind, contextName, token, fromName, replyTo, message, lang, businessId }) {
   if (!to) return false;
+  if (!lang) lang = await resolveRecipientLang({ email: to, businessId });
   const inviteUrl = `${APP_URL}/invite/${token}`;
   // 멤버 초대는 멤버행(보낸 사람 PlanQ · [워크스페이스] 접두어), 고객·프로젝트 고객 초대는 고객행(보낸 사람 워크스페이스 · 접두어 없음).
   const member = kind === 'workspace_member';
+  const en = mailLang(lang) === 'en';
   const subject = member
-    ? `${subjectPrefix(workspaceName)} ${inviterName || ''}님이 팀에 초대했습니다`
-    : `${inviterName || ''}님이 ${contextName ? `${contextName} 에 ` : ''}초대했습니다`;
+    ? `${subjectPrefix(workspaceName)} ${en ? INVITE_MAIL_TEXT_EN.subjectMember(inviterName) : `${inviterName || ''}님이 팀에 초대했습니다`}`
+    : (en ? INVITE_MAIL_TEXT_EN.subjectClient(inviterName, contextName) : `${inviterName || ''}님이 ${contextName ? `${contextName} 에 ` : ''}초대했습니다`);
   return sendEmail({
     to, subject,
-    html: inviteEmailHtml({ workspaceName, inviterName, targetName, kind, contextName, inviteUrl, message }),
+    html: inviteEmailHtml({ workspaceName, inviterName, targetName, kind, contextName, inviteUrl, message, lang }),
     ...(member ? {} : { fromName, replyTo }),
     template: 'invite', relatedEntityType: 'invite_token',
   });
@@ -736,7 +817,7 @@ function guestVerifyCodeEmailHtml({ code, ttlMinutes, locale }) {
       ${T.otpIgnore}
     </div>`;
   // ★ preheader 도 고정 문구다 — 미리보기에 대화 정보가 실리면 여기서 막은 것이 그대로 샌다.
-  return emailWrap({ title: T.otpTitle, body, preheader: T.otpPre });
+  return emailWrap({ title: T.otpTitle, body, preheader: T.otpPre, lang: locale });
 }
 
 async function sendGuestVerifyCodeEmail({ to, code, ttlMinutes = 10, businessId, locale }) {
@@ -765,7 +846,7 @@ function guestReplyNotifyEmailHtml({ workspaceName, openUrl, unsubscribeUrl, loc
     <div style="margin-top:20px;text-align:center;">
       ${ctaButton(openUrl, T.replyCta)}
     </div>
-    ${fallbackLink(openUrl)}
+    ${fallbackLink(openUrl, locale)}
     <div style="margin-top:18px;font-size:11px;color:#94A3B8;line-height:1.6;text-align:center;">
       <a href="${unsubscribeUrl}" target="_blank" style="color:#94A3B8;">${escapeHtml(T.replyUnsub)}</a>
     </div>`;
@@ -774,7 +855,7 @@ function guestReplyNotifyEmailHtml({ workspaceName, openUrl, unsubscribeUrl, loc
   return emailWrap({
     title: T.replyTitle, body,
     preheader: T.replyPre,
-    footerOptions: { workspaceName },
+    footerOptions: { workspaceName }, lang: locale,
   });
 }
 
@@ -834,8 +915,8 @@ function guestLinkEmailHtml({ recipientName, workspaceName, openUrl, scope, loca
       ${ctaButton(openUrl, T.cta(project))}
     </div>
     <div style="margin-top:18px;font-size:12px;color:#94A3B8;line-height:1.6;">${escapeHtml(T.note)}</div>
-    ${fallbackLink(openUrl)}`;
-  return emailWrap({ title: T.cta(project), body, preheader: T.pre(workspaceName || PLATFORM.brand), footerOptions: { workspaceName } });
+    ${fallbackLink(openUrl, locale)}`;
+  return emailWrap({ title: T.cta(project), body, preheader: T.pre(workspaceName || PLATFORM.brand), footerOptions: { workspaceName }, lang: locale });
 }
 
 async function sendGuestLinkEmail({ to, recipientName, workspaceName, fromName, replyTo, openUrl, scope, businessId, conversationId, initiatedBy, locale }) {
@@ -920,14 +1001,14 @@ async function sendGuestBookingEmail(p) {
       ${meet ? `<br><b>${escapeHtml(T.meeting)}</b> · <a href="${escapeHtml(meet)}" target="_blank" style="color:#0F766E;">${escapeHtml(meet)}</a>` : ''}
     </div>` : ''}
     <div style="margin-top:20px;text-align:center;">${ctaButton(p.openUrl, T.cta)}</div>
-    ${fallbackLink(p.openUrl)}`;
+    ${fallbackLink(p.openUrl, p.locale)}`;
   const attachments = p.ics && p.kind === 'confirmed'
     ? [{ filename: 'invite.ics', content: p.ics, contentType: 'text/calendar; charset=utf-8; method=PUBLISH' }]
     : undefined;
   return sendEmail({
     to: p.to,
     subject: T.subject[p.kind](),
-    html: emailWrap({ title: T.subject[p.kind](), body, preheader: T.pre, footerOptions: { workspaceName: p.workspaceName, workspaceContact: contactOf(p.replyTo) } }),
+    html: emailWrap({ title: T.subject[p.kind](), body, preheader: T.pre, footerOptions: { workspaceName: p.workspaceName, workspaceContact: contactOf(p.replyTo) }, lang: p.locale }),
     fromName: p.fromName, replyTo: p.replyTo,
     attachments,
     template: `guest_booking_${p.kind}`,
@@ -972,12 +1053,12 @@ async function sendWorkspaceInquiryAckEmail(p) {
     <div style="margin-top:8px;font-size:14px;color:#334155;line-height:1.6;">${escapeHtml(T.body)}</div>
     ${entryUrl ? `<div style="margin-top:14px;font-size:13px;color:#475569;line-height:1.6;">${escapeHtml(T.entry)}</div>
     <div style="margin-top:16px;text-align:center;">${ctaButton(entryUrl, T.cta)}</div>
-    ${fallbackLink(entryUrl)}` : ''}
+    ${fallbackLink(entryUrl, p.locale)}` : ''}
     <div style="margin-top:18px;font-size:12px;color:#94A3B8;line-height:1.6;">${escapeHtml(T.note)}</div>`;
   return deliverEmail({
     to: p.to,
     subject: T.subject(ws),
-    html: emailWrap({ title: T.subject(ws), body, preheader: T.body, footerOptions: { workspaceName: ws, workspaceContact: contactOf(p.replyTo) } }),
+    html: emailWrap({ title: T.subject(ws), body, preheader: T.body, footerOptions: { workspaceName: ws, workspaceContact: contactOf(p.replyTo) }, lang: p.locale }),
     fromName: p.fromName, replyTo: p.replyTo,
     template: 'workspace_inquiry_ack',
     businessId: p.businessId || null,
@@ -1203,27 +1284,28 @@ async function sendReceiptCorrectionEmail({ to, kind, reason, invoiceNumber, tit
 // ═══════════════════════════════════════════════════════════════
 // 6. 이메일 변경 OTP (보안 메일 — 매트릭스 무관)
 // ═══════════════════════════════════════════════════════════════
-function verificationCodeEmailHtml({ code, ttlMinutes, userName }) {
+function verificationCodeEmailHtml({ code, ttlMinutes, userName, lang }) {
+  const L = mailLang(lang); const T = ACCOUNT_MAIL_TEXT[L];
   const body = `
-    <h1 style="margin:0 0 12px;font-size:20px;color:#0F172A;font-weight:700;">이메일 변경 확인 코드</h1>
+    <h1 style="margin:0 0 12px;font-size:20px;color:#0F172A;font-weight:700;">${escapeHtml(T.codeTitle)}</h1>
     <p style="margin:0 0 16px;font-size:14px;color:#475569;line-height:1.7;">
-      ${userName ? escapeHtml(userName) + '님, ' : ''}새 이메일 주소로 변경하기 위한 확인 코드입니다. 아래 코드를 입력해 주세요.
+      ${escapeHtml(T.codeLead(userName))}
     </p>
     <div style="margin:20px 0 8px;text-align:center;">
       <div style="display:inline-block;padding:18px 36px;background:#F0FDFA;border:1px solid #14B8A6;border-radius:12px;font-size:32px;font-weight:800;letter-spacing:8px;color:#0F766E;font-family:ui-monospace,monospace;">${escapeHtml(code)}</div>
     </div>
     <p style="margin:12px 0 0;font-size:12px;color:#94A3B8;line-height:1.6;">
-      이 코드는 ${ttlMinutes}분 동안 유효합니다. 본인이 요청한 게 아니면 이 메일을 무시하세요.
+      ${escapeHtml(T.codeTtl(Number(ttlMinutes)))}
     </p>`;
-  return emailWrap({ title: '이메일 변경 확인 코드', body });
+  return emailWrap({ title: T.codeTitle, body, lang: L });
 }
 
-async function sendVerificationCodeEmail({ to, code, ttlMinutes = 10, userName = '' }) {
+async function sendVerificationCodeEmail({ to, code, ttlMinutes = 10, userName = '', lang }) {
   if (!to || !code) return false;
   return sendEmail({
     to,
-    subject: `이메일 변경 코드 ${code}`,
-    html: verificationCodeEmailHtml({ code, ttlMinutes, userName }),
+    subject: ACCOUNT_MAIL_TEXT[mailLang(lang)].codeSubject(code),
+    html: verificationCodeEmailHtml({ code, ttlMinutes, userName, lang }),
     template: 'email_change_otp',
   });
 }
@@ -1412,7 +1494,7 @@ function inquiryReceivedEmailHtml({ name, message, inquiryId, locale, kind }) {
     <div style="margin-top:16px;padding:12px 14px;background:#F8FAFC;border-left:3px solid #14B8A6;border-radius:0 8px 8px 0;font-size:13px;color:#334155;line-height:1.6;white-space:pre-wrap;">${escapeHtml(message).slice(0, 800)}</div>
     ` : ''}
     <div style="margin-top:18px;font-size:12px;color:#94A3B8;line-height:1.6;">${t.foot}</div>`;
-  return emailWrap({ title: t.title, body });
+  return emailWrap({ title: t.title, body, lang: locale });
 }
 
 async function sendInquiryReceivedEmail({ to, name, message, inquiryId, locale, kind }) {
@@ -1460,6 +1542,7 @@ function inquiryReplyEmailHtml({ body, originalMessage, inquiredAt, locale }) {
     footerOptions: {
       replyableText: en ? 'Reply to this email to reach the PlanQ support team' : '이 메일에 회신하시면 PlanQ 운영팀이 받습니다',
     },
+    lang: locale,
   });
 }
 
@@ -1495,7 +1578,7 @@ function diagnosisResultEmailHtml({ scores, weakest, layerNames, locale, appUrl 
     </div>
     <div style="margin-top:20px;text-align:center;">${ctaButton(`${appUrl}/register`, en ? 'Start PlanQ free' : 'PlanQ 무료로 시작')}</div>
     <div style="margin-top:10px;text-align:center;font-size:12px;"><a href="${escapeHtml(`${appUrl}/contact?type=quote&scope=audit`)}" style="color:#0F766E;">${escapeHtml(en ? 'Request an expert assessment' : '전문가 진단 신청')}</a></div>`;
-  return emailWrap({ title, body: inner, preheader: plainPreheader(en ? `Start with: ${layerNames[weakest]}` : `가장 먼저 손볼 곳: ${layerNames[weakest]}`) });
+  return emailWrap({ title, body: inner, preheader: plainPreheader(en ? `Start with: ${layerNames[weakest]}` : `가장 먼저 손볼 곳: ${layerNames[weakest]}`) , lang: locale });
 }
 
 async function sendDiagnosisResultEmail({ to, scores, weakest, locale, responseId }) {
@@ -1514,23 +1597,23 @@ async function sendDiagnosisResultEmail({ to, scores, weakest, locale, responseI
 // ═══════════════════════════════════════════════════════════════
 // 9. 멤버 알림 (generic — 매트릭스 적용 대상)
 // ═══════════════════════════════════════════════════════════════
-function notificationEmailHtml({ title, body, link, ctaLabel, workspaceName }) {
+function notificationEmailHtml({ title, body, link, ctaLabel, workspaceName, lang }) {
   const inner = `
     ${workspaceName ? `<div style="font-size:11px;font-weight:700;color:#0D9488;text-transform:uppercase;letter-spacing:0.4px;margin-bottom:8px;">${escapeHtml(workspaceName)}</div>` : ''}
     <div style="font-size:18px;font-weight:700;color:#0F172A;line-height:1.4;">${escapeHtml(title)}</div>
     ${body ? `<div style="margin-top:12px;font-size:14px;color:#475569;line-height:1.7;white-space:pre-wrap;">${escapeHtml(body)}</div>` : ''}
-    ${link ? `<div style="margin-top:20px;text-align:center;">${ctaButton(link, ctaLabel || '바로 가기')}</div>` : ''}`;
+    ${link ? `<div style="margin-top:20px;text-align:center;">${ctaButton(link, ctaLabel || (mailLang(lang) === 'en' ? 'Open' : '바로 가기'))}</div>` : ''}`;
   // 미리보기 = 실제 알림 내용(body) 우선, 없으면 제목. 슬로건 대신 "딱 확인할 것"이 바로 보이게.
   const preheader = plainPreheader(body || title);
-  return emailWrap({ title, body: inner, preheader, footerOptions: { notificationSettings: true, workspaceName } });
+  return emailWrap({ title, body: inner, preheader, footerOptions: { notificationSettings: true, workspaceName }, lang });
 }
 
-async function sendNotificationEmail({ to, title, body, link, ctaLabel, workspaceName, businessId, eventKind, recipientUserId, relatedEntityId }) {
+async function sendNotificationEmail({ to, title, body, link, ctaLabel, workspaceName, businessId, eventKind, recipientUserId, relatedEntityId, lang }) {
   if (!to) return false;
   return sendEmail({
     to,
     subject: `${subjectPrefix(workspaceName)} ${title}`,
-    html: notificationEmailHtml({ title, body, link, ctaLabel, workspaceName }),
+    html: notificationEmailHtml({ title, body, link, ctaLabel, workspaceName, lang }),
     businessId, template: `notify:${eventKind || 'generic'}`,
     relatedEntityType: eventKind || null,
     relatedEntityId: relatedEntityId || null,
@@ -1541,28 +1624,63 @@ async function sendNotificationEmail({ to, title, body, link, ctaLabel, workspac
 // ═══════════════════════════════════════════════════════════════
 // 9. 비밀번호 재설정 (forgot/reset)
 // ═══════════════════════════════════════════════════════════════
-function passwordResetEmailHtml({ name, resetUrl, ttlMinutes = 60 }) {
+// ★ 2026-12-08 — 계정 메일(재설정·가입 인증·이메일 변경 코드) 영어판. lang = 받는 사람 users.language.
+const ACCOUNT_MAIL_TEXT = {
+  ko: {
+    resetSubject: '비밀번호 재설정 안내', resetTitle: '비밀번호 재설정',
+    resetHead: (n) => `${n || '안녕하세요'}님, 비밀번호 재설정 안내`,
+    resetLead: '아래 버튼을 눌러 새 비밀번호를 설정해주세요. 본인이 요청하지 않은 경우 이 메일을 무시하세요.',
+    resetCta: '비밀번호 재설정',
+    validMin: (m) => `이 링크는 <b>${m}분</b> 동안 유효합니다.`,
+    verifySubject: '이메일 인증 안내', verifyTitle: '이메일 인증 안내',
+    verifyHead: (n) => `${n || '안녕하세요'}님, PlanQ 가입을 환영합니다`,
+    verifyLead: '아래 버튼을 눌러 이메일 주소 인증을 완료해주세요.',
+    verifyCta: '이메일 인증하기',
+    validHours: (h) => `이 링크는 <b>${h}시간</b> 동안 유효합니다.`,
+    codeTitle: '이메일 변경 확인 코드', codeSubject: (c) => `이메일 변경 코드 ${c}`,
+    codeLead: (n) => `${n ? `${n}님, ` : ''}새 이메일 주소로 변경하기 위한 확인 코드입니다. 아래 코드를 입력해 주세요.`,
+    codeTtl: (m) => `이 코드는 ${m}분 동안 유효합니다. 본인이 요청한 게 아니면 이 메일을 무시하세요.`,
+  },
+  en: {
+    resetSubject: 'Reset your PlanQ password', resetTitle: 'Reset your password',
+    resetHead: (n) => `${n ? `Hi ${n}` : 'Hi there'}, let's reset your password`,
+    resetLead: 'Click the button below to set a new password. If you didn\'t ask for this, you can ignore this email.',
+    resetCta: 'Reset password',
+    validMin: (m) => `This link is valid for <b>${m} minutes</b>.`,
+    verifySubject: 'Verify your email for PlanQ', verifyTitle: 'Verify your email',
+    verifyHead: (n) => `${n ? `Hi ${n}` : 'Hi there'}, welcome to PlanQ`,
+    verifyLead: 'Click the button below to verify your email address.',
+    verifyCta: 'Verify email',
+    validHours: (h) => `This link is valid for <b>${h} hours</b>.`,
+    codeTitle: 'Email change code', codeSubject: (c) => `Your email change code: ${c}`,
+    codeLead: (n) => `${n ? `Hi ${n}, h` : 'H'}ere is the code to confirm your new email address. Enter it in PlanQ.`,
+    codeTtl: (m) => `This code is valid for ${m} minutes. If you didn't ask for this, you can ignore this email.`,
+  },
+};
+
+function passwordResetEmailHtml({ name, resetUrl, ttlMinutes = 60, lang }) {
+  const L = mailLang(lang); const T = ACCOUNT_MAIL_TEXT[L];
   const body = `
-    <div style="font-size:18px;font-weight:700;color:#0F172A;line-height:1.4;">${escapeHtml(name || '안녕하세요')}님, 비밀번호 재설정 안내</div>
+    <div style="font-size:18px;font-weight:700;color:#0F172A;line-height:1.4;">${escapeHtml(T.resetHead(name))}</div>
     <div style="margin-top:12px;font-size:14px;color:#475569;line-height:1.7;">
-      아래 버튼을 눌러 새 비밀번호를 설정해주세요. 본인이 요청하지 않은 경우 이 메일을 무시하세요.
+      ${escapeHtml(T.resetLead)}
     </div>
     <div style="margin-top:20px;text-align:center;">
-      ${ctaButton(resetUrl, '비밀번호 재설정')}
+      ${ctaButton(resetUrl, T.resetCta)}
     </div>
     <div style="margin-top:18px;font-size:12px;color:#94A3B8;line-height:1.6;">
-      이 링크는 <b>${ttlMinutes}분</b> 동안 유효합니다.
+      ${T.validMin(Number(ttlMinutes))}
     </div>
-    ${fallbackLink(resetUrl)}`;
-  return emailWrap({ title: '비밀번호 재설정', body });
+    ${fallbackLink(resetUrl, L)}`;
+  return emailWrap({ title: T.resetTitle, body, lang: L });
 }
 
-async function sendPasswordResetEmail({ to, name, resetToken, ttlMinutes = 60 }) {
+async function sendPasswordResetEmail({ to, name, resetToken, ttlMinutes = 60, lang }) {
   if (!to || !resetToken) return false;
   const resetUrl = `${APP_URL}/reset-password/${resetToken}`;
   return sendEmail({
-    to, subject: '비밀번호 재설정 안내',
-    html: passwordResetEmailHtml({ name, resetUrl, ttlMinutes }),
+    to, subject: ACCOUNT_MAIL_TEXT[mailLang(lang)].resetSubject,
+    html: passwordResetEmailHtml({ name, resetUrl, ttlMinutes, lang }),
     template: 'password_reset',
   });
 }
@@ -1570,28 +1688,29 @@ async function sendPasswordResetEmail({ to, name, resetToken, ttlMinutes = 60 })
 // ═══════════════════════════════════════════════════════════════
 // 10. 회원가입 이메일 인증 (signup verify)
 // ═══════════════════════════════════════════════════════════════
-function signupVerifyEmailHtml({ name, verifyUrl, ttlHours = 72 }) {
+function signupVerifyEmailHtml({ name, verifyUrl, ttlHours = 72, lang }) {
+  const L = mailLang(lang); const T = ACCOUNT_MAIL_TEXT[L];
   const body = `
-    <div style="font-size:18px;font-weight:700;color:#0F172A;line-height:1.4;">${escapeHtml(name || '안녕하세요')}님, PlanQ 가입을 환영합니다</div>
+    <div style="font-size:18px;font-weight:700;color:#0F172A;line-height:1.4;">${escapeHtml(T.verifyHead(name))}</div>
     <div style="margin-top:12px;font-size:14px;color:#475569;line-height:1.7;">
-      아래 버튼을 눌러 이메일 주소 인증을 완료해주세요.
+      ${escapeHtml(T.verifyLead)}
     </div>
     <div style="margin-top:20px;text-align:center;">
-      ${ctaButton(verifyUrl, '이메일 인증하기')}
+      ${ctaButton(verifyUrl, T.verifyCta)}
     </div>
     <div style="margin-top:18px;font-size:12px;color:#94A3B8;line-height:1.6;">
-      이 링크는 <b>${ttlHours}시간</b> 동안 유효합니다.
+      ${T.validHours(Number(ttlHours))}
     </div>
-    ${fallbackLink(verifyUrl)}`;
-  return emailWrap({ title: '이메일 인증 안내', body });
+    ${fallbackLink(verifyUrl, L)}`;
+  return emailWrap({ title: T.verifyTitle, body, lang: L });
 }
 
-async function sendSignupVerifyEmail({ to, name, verifyToken, ttlHours = 72 }) {
+async function sendSignupVerifyEmail({ to, name, verifyToken, ttlHours = 72, lang }) {
   if (!to || !verifyToken) return false;
   const verifyUrl = `${APP_URL}/verify-email/${verifyToken}`;
   return sendEmail({
-    to, subject: '이메일 인증 안내',
-    html: signupVerifyEmailHtml({ name, verifyUrl, ttlHours }),
+    to, subject: ACCOUNT_MAIL_TEXT[mailLang(lang)].verifySubject,
+    html: signupVerifyEmailHtml({ name, verifyUrl, ttlHours, lang }),
     template: 'signup_verify',
   });
 }
@@ -1622,7 +1741,8 @@ function shortenLongTokens(text, max = 60) {
   });
 }
 
-function unreadNotificationEmailHtml({ name, items, count, workspaceName }) {
+function unreadNotificationEmailHtml({ name, items, count, workspaceName, lang }) {
+  const en = mailLang(lang) === 'en';
   const rows = (items || []).map((it) => `
     <div style="padding:12px 14px;border:1px solid #E2E8F0;border-radius:10px;margin-bottom:8px;text-align:left;">
       <div style="font-weight:700;font-size:14px;color:#0F172A;line-height:1.4;word-break:break-word;overflow-wrap:anywhere;">${escapeHtml(shortenLongTokens(it.title || ''))}</div>
@@ -1633,32 +1753,33 @@ function unreadNotificationEmailHtml({ name, items, count, workspaceName }) {
   //   (모바일에서 긴 안내문이 실내용을 밀어내던 문제 fix)
   const body = `
     ${workspaceName ? `<div style="font-size:11px;font-weight:700;color:#0D9488;text-transform:uppercase;letter-spacing:0.4px;margin-bottom:8px;">${escapeHtml(workspaceName)}</div>` : ''}
-    <div style="font-size:18px;font-weight:700;color:#0F172A;line-height:1.4;">${escapeHtml(name || '안녕하세요')}님, 확인하지 않은 알림이 ${count}건 있습니다</div>
+    <div style="font-size:18px;font-weight:700;color:#0F172A;line-height:1.4;">${escapeHtml(en ? `${name ? `Hi ${name}` : 'Hi there'}, you have ${count} unread notification${count === 1 ? '' : 's'}` : `${name || '안녕하세요'}님, 확인하지 않은 알림이 ${count}건 있습니다`)}</div>
     <div style="margin-top:16px;">${rows}</div>
-    ${more > 0 ? `<div style="font-size:13px;color:#64748B;">외 ${more}건</div>` : ''}
-    <div style="margin-top:20px;text-align:center;">${ctaButton(`${APP_URL}/talk`, 'PlanQ에서 확인')}</div>
-    <div style="margin-top:18px;font-size:12px;color:#94A3B8;line-height:1.6;">앱 알림을 못 받으셨을 수 있어 메일로도 보내드렸어요.</div>`;
+    ${more > 0 ? `<div style="font-size:13px;color:#64748B;">${en ? `and ${more} more` : `외 ${more}건`}</div>` : ''}
+    <div style="margin-top:20px;text-align:center;">${ctaButton(`${APP_URL}/talk`, en ? 'Open PlanQ' : 'PlanQ에서 확인')}</div>
+    <div style="margin-top:18px;font-size:12px;color:#94A3B8;line-height:1.6;">${en ? 'You may have missed the app notification, so we sent it by email too.' : '앱 알림을 못 받으셨을 수 있어 메일로도 보내드렸어요.'}</div>`;
   // 미리보기(preheader) = 실제 첫 알림 제목 우선 — 안내 보일러플레이트가 미리보기줄을 잠식하지 않게
   const firstTitle = (items && items[0] && items[0].title) ? String(items[0].title).trim() : '';
   const preheader = firstTitle
-    ? (count > 1 ? `${firstTitle} 외 ${count - 1}건` : firstTitle)
-    : `확인하지 않은 알림 ${count}건`;
-  return emailWrap({ title: '확인하지 않은 알림', body, preheader });
+    ? (count > 1 ? (en ? `${firstTitle} and ${count - 1} more` : `${firstTitle} 외 ${count - 1}건`) : firstTitle)
+    : (en ? `${count} unread notifications` : `확인하지 않은 알림 ${count}건`);
+  return emailWrap({ title: en ? 'Unread notifications' : '확인하지 않은 알림', body, preheader, lang });
 }
 
-async function sendUnreadNotificationEmail({ to, name, items, count, workspaceName, businessId }) {
+async function sendUnreadNotificationEmail({ to, name, items, count, workspaceName, businessId, lang }) {
+  const en = mailLang(lang) === 'en';
   if (!to) return false;
   // 제목만으로 무슨 알림인지 유추 가능하게 — 첫 알림 제목을 노출 (없으면 일반 문구 fallback)
   //   접두어는 subjectPrefix 단일 원천 재사용 — 워크스페이스 맥락이면 [워크스페이스명], 없으면 **없음** (#149 · #425).
   const first = (items && items[0] && items[0].title) ? String(items[0].title).trim() : '';
   const subject = first
     ? (count > 1
-        ? `${subjectPrefix(workspaceName)} ${first} 외 ${count - 1}건`
+        ? `${subjectPrefix(workspaceName)} ${first} ${en ? `and ${count - 1} more` : `외 ${count - 1}건`}`
         : `${subjectPrefix(workspaceName)} ${first}`)
-    : `${subjectPrefix(workspaceName)} 확인하지 않은 알림 ${count}건`;
+    : `${subjectPrefix(workspaceName)} ${en ? `${count} unread notifications` : `확인하지 않은 알림 ${count}건`}`;
   return sendEmail({
     to, subject,
-    html: unreadNotificationEmailHtml({ name, items, count, workspaceName }),
+    html: unreadNotificationEmailHtml({ name, items, count, workspaceName, lang }),
     businessId: businessId || null,   // EmailLog 워크스페이스 귀속
     template: 'unread_escalation', relatedEntityType: 'notification',
   });
@@ -1707,9 +1828,9 @@ function policyNoticeEmailHtml({ name, lang }) {
       ${c.items.map((it) => `<li style="margin-bottom:6px;">${escapeHtml(it)}</li>`).join('')}
     </ul>
     <div style="margin-top:20px;">${ctaButton(url, c.cta)}</div>
-    ${fallbackLink(url)}
+    ${fallbackLink(url, lang)}
     <div style="margin-top:18px;font-size:12px;color:#94A3B8;line-height:1.6;">${escapeHtml(c.legal)}</div>`;
-  return emailWrap({ title: c.subject, body });
+  return emailWrap({ title: c.subject, body, lang });
 }
 async function sendPolicyNoticeEmail({ to, name, lang, userId }) {
   if (!to) return false;
@@ -1784,9 +1905,9 @@ function termsNoticeEmailHtml({ name, lang, effectiveOn, version, reaccept = tru
       ${items.map((it) => `<li style="margin-bottom:6px;">${escapeHtml(it)}</li>`).join('')}
     </ul>
     <div style="margin-top:20px;">${ctaButton(url, c.cta)}</div>
-    ${fallbackLink(url)}
+    ${fallbackLink(url, lang)}
     <div style="margin-top:18px;font-size:12px;color:#94A3B8;line-height:1.6;">${escapeHtml(c.legal)}</div>`;
-  return emailWrap({ title: c.subject(effectiveOn), body });
+  return emailWrap({ title: c.subject(effectiveOn), body, lang });
 }
 async function sendTermsNoticeEmail({ to, name, lang, userId, effectiveOn, template, version, reaccept = true }) {
   if (!to) return false;
@@ -1822,4 +1943,6 @@ module.exports = {
   emailBlockReason,         // Q Mail 발송(emailSend) 수신자 검증 재사용
   getLogoAttachment,        // #370 — 수신 첨부가 '우리 로고인지' 판정할 때 바이트 수 원천으로 쓴다
   LOGO_CID,
+  // 회귀 검사용(scripts/check-mail-lang.js) — 본문 HTML 만 만든다, 보내지 않는다
+  _mailLangTest: { mailLang, passwordResetEmailHtml, signupVerifyEmailHtml, verificationCodeEmailHtml, inviteEmailHtml, unreadNotificationEmailHtml, notificationEmailHtml },
 };

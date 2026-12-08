@@ -293,7 +293,7 @@ async function notify({ userId, businessId, eventKind, title, titleSpec, body, l
   if (!skip.has('email') && await isAllowed(userId, businessId, eventKind, 'email')) {
     try {
       const { User } = require('../models');
-      const user = await User.findByPk(userId, { attributes: ['email', 'is_guest'] });
+      const user = await User.findByPk(userId, { attributes: ['email', 'is_guest', 'language'] });
       // ★ #259 — **게스트 그림자 계정에는 메일을 보내지 않는다.**
       //   그림자 주소(guest+cN@guest.planq.kr)는 실재하지 않는다. 그리로 보내면 전부 반송되고
       //   발신 평판이 깎인다. 게스트에게 가는 알림은 별도 경로(대화 알림 메일)가
@@ -307,7 +307,7 @@ async function notify({ userId, businessId, eventKind, title, titleSpec, body, l
           to: user.email,
           // 메일함에는 모든 워크스페이스 알림이 온다 — 링크에 워크스페이스를 싣는다(notification_link.withWorkspace)
           title, body: outsideBody, link: require('../services/notification_link').withWorkspace(link, businessId), ctaLabel, workspaceName,
-          businessId, eventKind, recipientUserId: userId,
+          businessId, eventKind, recipientUserId: userId, lang: user.language,
         });
       }
     } catch (e) {

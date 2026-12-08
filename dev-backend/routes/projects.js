@@ -3654,6 +3654,7 @@ router.post('/:id/clients', authenticateToken, ...require('../middleware/costGua
           kind: 'project',
           contextName: project.name,
           token,
+          businessId: project.business_id,
           message: (req.body || {}).message,   // 함께 보낼 말(선택 · 2026-11-16) — emailService 가 다듬고 이스케이프
         });
       } catch (e) { console.warn('invite email send failed:', e.message); }
@@ -3701,6 +3702,7 @@ router.post('/:id/clients/:clientId/resend-invite', authenticateToken, async (re
         kind: 'project',
         contextName: project.name,
         token: row.invite_token,
+        businessId: project.business_id,
       });
     } catch (e) {
       console.warn('resend project invite email failed:', e.message);

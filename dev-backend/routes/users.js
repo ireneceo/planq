@@ -318,6 +318,7 @@ router.post('/:id/email-change-request', authenticateToken, async (req, res, nex
       code,
       ttlMinutes: OTP_TTL_MIN,
       userName: user.name || '',
+      lang: user.language,
     }).catch(() => false);
 
     if (!process.env.SMTP_HOST) {
@@ -442,6 +443,7 @@ router.post('/:id/email-verify-request', authenticateToken, ...perUserDaily('otp
       code,
       ttlMinutes: OTP_TTL_MIN,
       userName: user.name || '',
+      lang: user.language,
     }).catch(() => false);
 
     if (!process.env.SMTP_HOST) {
@@ -548,6 +550,7 @@ router.post('/:id/secondary-email-verify-request', authenticateToken, ...perUser
       code,
       ttlMinutes: OTP_TTL_MIN,
       userName: user.name || '',
+      lang: user.language,
     }).catch(() => false);
 
     if (!process.env.SMTP_HOST) {
@@ -662,6 +665,7 @@ router.post('/:id/secondary-email-change-request', authenticateToken, ...perUser
       code,
       ttlMinutes: OTP_TTL_MIN,
       userName: user.name || '',
+      lang: user.language,
     }).catch(() => false);
 
     if (!process.env.SMTP_HOST) {

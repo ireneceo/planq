@@ -454,6 +454,7 @@ router.post('/register', async (req, res, next) => {
         name: user.name,
         verifyToken: verifyTokenRaw,
         ttlHours: 72,
+        lang: user.language,
       }).catch(() => null);
     });
   } catch (error) {
@@ -1012,7 +1013,7 @@ router.post('/forgot-password', async (req, res, next) => {
       });
       const emailService = require('../services/emailService');
       emailService.sendPasswordResetEmail({
-        to: user.email, name: user.name, resetToken: tokenRaw, ttlMinutes: 60,
+        to: user.email, name: user.name, resetToken: tokenRaw, ttlMinutes: 60, lang: user.language,
       }).catch(() => null);
       // 감사 — 있는 활성 계정일 때만 쓴다(없는 이메일은 행을 만들지 않는다 — 열거 흔적·무인증 INSERT 방지). 이메일·토큰은 싣지 않는다.
       require('../services/auditService').logAudit(req, { action: 'auth.password_reset_request', targetType: 'User', targetId: user.id, userId: user.id, businessId: null });
@@ -1106,7 +1107,7 @@ router.post('/resend-verify-email', authenticateToken, resendVerifyLimit, async 
     await user.update({ email_verify_token: tokenHash, email_verify_expires: expires });
     const emailService = require('../services/emailService');
     emailService.sendSignupVerifyEmail({
-      to: user.email, name: user.name, verifyToken: tokenRaw, ttlHours: 72,
+      to: user.email, name: user.name, verifyToken: tokenRaw, ttlHours: 72, lang: user.language,
     }).catch(() => null);
     return successResponse(res, { sent: true });
   } catch (err) { next(err); }

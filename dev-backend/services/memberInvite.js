@@ -88,6 +88,7 @@ async function createInvite(req, businessId, { email, existingUserId, inviteRole
       kind: 'workspace_member',
       token,
       message,
+      businessId,
     });
   } catch (e) { console.warn('member invite email failed:', e.message); }
   if (existingUserId) {

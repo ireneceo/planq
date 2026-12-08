@@ -95,7 +95,7 @@ async function runUnreadEscalation() {
   const userCache = new Map();  // 멀티 워크스페이스 사용자 중복 조회 방지
   const getUser = async (uid) => {
     if (userCache.has(uid)) return userCache.get(uid);
-    const u = await User.findByPk(uid, { attributes: ['email', 'name'] });
+    const u = await User.findByPk(uid, { attributes: ['email', 'name', 'language'] });
     userCache.set(uid, u);
     return u;
   };
@@ -131,6 +131,7 @@ async function runUnreadEscalation() {
         const ok = await sendUnreadNotificationEmail({
           to: user.email,
           name: user.name,
+          lang: user.language,
           //   ★ 자유 텍스트 종류는 **제목·링크만** 보낸다(#407). 무엇이 왔는지는 제목이 말하고,
           //     내용은 로그인해서 본다. 나머지 종류(업무 상태·청구 등)는 시스템 문구라 그대로 싣는다.
           items: allowed.slice(0, 10).map((r) => ({
