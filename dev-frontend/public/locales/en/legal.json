@@ -13,7 +13,7 @@
       "items": [
         "Required: email address, password (hashed), name",
         "Optional: profile photo, phone number, organization name",
-        "Automatically collected: IP address, cookies, access logs, browser/device info",
+        "Automatically collected: IP address, cookies, access logs, browser/device info, and the country you sign up from (estimated from the IP address; the IP address itself is not stored)",
         "Payment: card payments are handled directly by our payment processor (Stripe); the Company stores only the transaction ID and amount. For bank-transfer payments, the Company checks the depositor name and amount solely to confirm the deposit, and does not separately collect or store bank account details.",
         "Guest (non-member) reply notifications: name and email address — used to send reply alerts and to let the assigned staff check the consultation history. Collected only when the guest opts in, and shown to the staff on that conversation",
         "Sensitive data (biometric) — only with your separate consent: a numeric signature of your voice for Q Note (256 values). Purpose: showing your name next to your own speech in Q Note meetings of workspaces you belong to (for clients: meetings you are connected to). No raw audio is kept and it is not sent outside PlanQ. You can delete it or turn off recognition at any time in your profile (clients: Home)",
@@ -100,7 +100,7 @@
       "items": [
         "Google Analytics 4 and Google Tag Manager (Google LLC): pages visited, referral source, device and browser information, cookie identifiers / Purpose: visit statistics / Retention: event data 14 months; aggregated statistics per Google's retention policy",
         "Meta Pixel (Meta Platforms, Inc.): pages visited, conversions such as sign-ups and inquiries, cookie identifiers / Purpose: ad measurement and personalized advertising / Retention: per Meta's policy",
-        "Our own visit counter: to count visits we combine connection information with the date and a secret into a one-way value used only to remove same-day duplicates. IP addresses and browser information are not stored, and the counts are deleted after 400 days",
+        "Our own visit counter: to count visits we combine connection information with the date and a secret into a one-way value used only to remove same-day duplicates. Only the visitor's country (estimated from the IP address) is kept in the counts; IP addresses and browser information are not stored, and the counts are deleted after 400 days",
         "For visitors whose browser language is not Korean and who are not in the Korea time zone, the two tools above are not loaded until they allow them. You can turn them on or off at any time under «Cookie settings» at the bottom of the site or of this policy page, or «Settings» in the first-visit notice, and you can also refuse cookies in your browser (some features may be limited)",
         "Names, email addresses, phone numbers and inquiry contents are never sent to these tools"
       ]

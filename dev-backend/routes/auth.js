@@ -393,6 +393,8 @@ router.post('/register', async (req, res, next) => {
       privacy_version: privacyVersion,
       email_verify_token: verifyTokenHash,
       email_verify_expires: verifyExpires,
+      // 가입 요청의 접속 나라(IP 미보관) — 세 번째 언어 고르기용 집계(2026-12-08)
+      signup_country: require('../services/geoCountry').countryOf(req.ip),
     }, { transaction });
 
     // 2. 워크스페이스는 만들지 않는다 (2026-11-06 · docs/SIGNUP_START_JOIN_DESIGN.md D1) — Irene «모르는 새 그냥 만들어지면 안되잖아».

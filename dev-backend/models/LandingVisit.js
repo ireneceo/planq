@@ -13,6 +13,8 @@ LandingVisit.init({
   // naver · google · daum · bing · direct · internal · other(그 밖의 도메인은 host 로)
   source: { type: DataTypes.STRING(80), allowNull: false, defaultValue: 'direct' },
   device: { type: DataTypes.ENUM('mobile', 'desktop'), allowNull: false, defaultValue: 'desktop' },
+  // 접속 나라 ISO 두 글자 — IP 로 추정만 하고 IP 는 저장하지 않는다(services/geoCountry). 'ZZ' = 모름·기록 전(2026-12-08)
+  country: { type: DataTypes.CHAR(2), allowNull: false, defaultValue: 'ZZ' },
   views: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 },
 }, {
   sequelize,
@@ -20,7 +22,7 @@ LandingVisit.init({
   timestamps: true,
   underscored: true,
   indexes: [
-    { unique: true, fields: ['visit_date', 'path', 'source', 'device'], name: 'uk_landing_visit' },
+    { unique: true, fields: ['visit_date', 'path', 'source', 'device', 'country'], name: 'uk_landing_visit' },
     { fields: ['visit_date'] },
   ],
 });

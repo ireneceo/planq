@@ -10,6 +10,8 @@ LandingVisitor.init({
   id: { type: DataTypes.BIGINT, primaryKey: true, autoIncrement: true },
   visit_date: { type: DataTypes.DATEONLY, allowNull: false },
   visitor_hash: { type: DataTypes.CHAR(32), allowNull: false },
+  // 그날 처음 본 나라(INSERT IGNORE 라 첫 값이 남는다) · 'ZZ' = 모름·기록 전 (2026-12-08)
+  country: { type: DataTypes.CHAR(2), allowNull: false, defaultValue: 'ZZ' },
 }, {
   sequelize,
   tableName: 'landing_visitors',

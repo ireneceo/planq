@@ -622,7 +622,21 @@
     },
     "signups": "Signup sources",
     "signupsEmpty": "No signups in this period",
-    "signupUnknown": "Before tracking / unknown"
+    "signupUnknown": "Before tracking / unknown",
+    "countries": {
+      "title": "By country",
+      "country": "Country",
+      "visitors": "Visitors",
+      "signups": "Sign-ups",
+      "signupRate": "Sign-up rate",
+      "paid": "Paid",
+      "paidRate": "Paid rate",
+      "unknown": "Unknown",
+      "other": "{{count}} other countries",
+      "empty": "No visits with a country recorded yet",
+      "note": "Country is estimated from the visitor's IP address (the IP is not stored; VPNs and corporate networks may show another country). «Unknown» includes visits and sign-ups from before country tracking started. Paid = people who signed up in this period and whose own workspace has paid for a plan (invited members and clients also count as sign-ups, so the paid rate reads low). Rates show «—» when the base is under 10.",
+      "credit": "IP Geolocation by DB-IP"
+    }
   },
   "cueQuestions": {
     "title": "Cue questions",

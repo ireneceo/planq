@@ -243,6 +243,9 @@ const SECRET_HASH_KEYS = new Set([
   'join_code',
   // 파일 출처 열쇠(서명 완료 사본 'signed-post:<문서>:<회차 지문>') — 서버 내부 판정용. 문서 id·회차를 고객 응답에 싣지 않는다(2026-11-27 Fable 지적)
   'source_key',
+  // 가입 나라·가입 출처(users) — 관리자 집계(GET /api/landing-visits/admin)가 SQL 로만 읽는다. 사람 응답(멤버 목록·프로필·/me)에
+  //   싣지 않는다(2026-12-08 Fable 설계 판정 — 화면이 쓰는 곳 0).
+  'signup_country', 'signup_source',
 ]);
 Sequelize.Model.prototype.toJSON = function () {
   const obj = _origToJSON.call(this);

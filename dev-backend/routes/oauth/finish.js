@@ -154,6 +154,8 @@ async function finishOauthLogin(req, res, { provider, profile, native, pairId, l
         terms_version: '1.0',
         privacy_accepted_at: new Date(),
         privacy_version: '1.0',
+        // 콜백 요청(구글 GET · 애플 form_post)도 손님 브라우저가 보낸다 → req.ip = 손님. IP 미보관(2026-12-08)
+        signup_country: require('../../services/geoCountry').countryOf(req.ip),
       }, { transaction: t });
       // 워크스페이스는 만들지 않는다 — 가입 = 계정만, 만들기는 «시작하기»(/welcome) 에서(docs/SIGNUP_START_JOIN_DESIGN.md D1)
       await OauthConnection.create({

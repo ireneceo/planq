@@ -20,6 +20,8 @@ const { authenticateToken, requireRole } = require('../middleware/auth');
 const { successResponse, errorResponse } = require('../middleware/errorHandler');
 const { perUserLimiter } = require('../middleware/costGuard');
 const { frontendDir } = require('../services/seoArtifacts');
+const { countryOf } = require('../services/geoCountry');
+const { countryStats } = require('../services/landingCountryStats');
 
 const BOT_RE = /bot|crawl|spider|slurp|yeti|daum(oa)?|bingpreview|facebookexternalhit|embedly|headless|lighthouse|pagespeed|curl|wget|python|axios|node-fetch|go-http|java\//i;
 const MOBILE_RE = /mobi|android|iphone|ipad|ipod/i;
@@ -93,18 +95,20 @@ router.post('/', visitLimiter, async (req, res) => {
     const date = kstDate();
     const source = sourceOf(b.r);
     const device = MOBILE_RE.test(ua) ? 'mobile' : 'desktop';
+    // 나라 — IP 로 추정한 두 글자만 남긴다(IP 는 저장하지 않음). 모르면 'ZZ'. countryOf 는 throw 하지 않는다.
+    const country = countryOf(req.ip);
     await sequelize.query(
-      `INSERT INTO landing_visits (visit_date, path, source, device, views, created_at, updated_at)
-       VALUES (?, ?, ?, ?, 1, NOW(), NOW())
+      `INSERT INTO landing_visits (visit_date, path, source, device, country, views, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, 1, NOW(), NOW())
        ON DUPLICATE KEY UPDATE views = views + 1, updated_at = NOW()`,
-      { replacements: [date, p, source, device] },
+      { replacements: [date, p, source, device, country] },
     );
     // 순방문자 — IP·브라우저는 해시에만 쓰고 버린다. 비밀은 저장하지 않으므로 날이 바뀌면 이어지지 않는다.
     const secret = process.env.JWT_SECRET || 'planq';
     const hash = crypto.createHash('sha256').update(`${secret}:${date}:${req.ip}:${ua}`).digest('hex').slice(0, 32);
     await sequelize.query(
-      'INSERT IGNORE INTO landing_visitors (visit_date, visitor_hash, created_at, updated_at) VALUES (?, ?, NOW(), NOW())',
-      { replacements: [date, hash] },
+      'INSERT IGNORE INTO landing_visitors (visit_date, visitor_hash, country, created_at, updated_at) VALUES (?, ?, ?, NOW(), NOW())',
+      { replacements: [date, hash, country] },
     );
   } catch (e) { console.warn('[landing-visit]', e.message); }
   return res.status(204).end();
@@ -163,12 +167,14 @@ router.get('/admin', authenticateToken, requireRole('platform_admin'), async (re
     );
     const signups = signupRows.map((x) => ({ key: x.k || null, count: Number(x.n) }));
     const totalViews = daily.reduce((a, r) => a + Number(r.views), 0);
+    // 나라별 방문·가입·유료(정의는 services/landingCountryStats 머리말 — Fable 판정)
+    const countries = await countryStats(since);
     // 들어온 경로 합계에서 사이트 안 이동(internal)은 빼고 «들어온 방문» 만 센다 — 페이지별은 전부 센다
     return successResponse(res, {
       days, since,
       totals: { entries: totalViews, visitor_days: Number(vt.n) },
       daily: daily.map((r) => ({ date: r.date, views: Number(r.views), visitors: Number(r.visitors) })),
-      pages, sources, devices, signups,
+      pages, sources, devices, signups, countries,
     });
   } catch (err) { next(err); }
 });

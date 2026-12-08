@@ -18,10 +18,20 @@ interface Data {
   pages: Row[]; sources: Row[]; devices: Row[];
   // 같은 기간 가입자의 처음 들어온 곳 — key null = 기록 이전 가입 또는 출처 미상
   signups?: { key: string | null; count: number }[];
+  // 나라별(2026-12-08) — 정의는 dev-backend/services/landingCountryStats.js 머리말(Fable 판정). 비율 null = 분모 10 미만·'ZZ'
+  countries?: {
+    rows: CountryRow[];
+    other: { countries: number; views: number; visitors: number } | null;
+    unknown: CountryRow | null;
+  };
+}
+interface CountryRow {
+  country: string; views: number; visitors: number; signups: number; paid: number;
+  signup_rate: number | null; paid_rate: number | null;
 }
 
 export default function AdminLandingVisitsPage() {
-  const { t } = useTranslation('admin');
+  const { t, i18n } = useTranslation('admin');
   const [days, setDays] = useState(30);
   const [data, setData] = useState<Data | null>(null);
   const [loading, setLoading] = useState(true);
@@ -44,6 +54,24 @@ export default function AdminLandingVisitsPage() {
   const signupLabel = (k: string | null) => (k === null
     ? t('landingVisits.signupUnknown') as string
     : k.startsWith('utm:') ? `UTM · ${k.slice(4)}` : srcLabel(k));
+
+  // 나라 이름은 브라우저가 아는 지역 이름(Intl) — 문구를 따로 두지 않는다. 모르는 코드는 코드 그대로.
+  const regionNames = (() => { try { return new Intl.DisplayNames([i18n.language || 'ko'], { type: 'region' }); } catch { return null; } })();
+  const countryLabel = (c: string) => {
+    if (c === 'ZZ') return t('landingVisits.countries.unknown') as string;
+    try { return regionNames?.of(c) || c; } catch { return c; }
+  };
+  const pct = (v: number | null) => (v === null ? '—' : `${v}%`);
+  const countryRow = (r: CountryRow) => (
+    <CRow key={r.country} data-testid={`lv-country-${r.country}`}>
+      <CName title={r.country}>{countryLabel(r.country)}</CName>
+      <CNum>{r.visitors.toLocaleString()}</CNum>
+      <CNum>{r.signups.toLocaleString()}</CNum>
+      <CNum $rate>{pct(r.signup_rate)}</CNum>
+      <CNum>{r.paid.toLocaleString()}</CNum>
+      <CNum $rate>{pct(r.paid_rate)}</CNum>
+    </CRow>
+  );
 
   return (
     <PageShell
@@ -104,6 +132,38 @@ export default function AdminLandingVisitsPage() {
                   ))}</Table>}
             </Card>
           </Grid>
+
+          {/* 2026-12-08 — 세 번째 언어를 데이터로 고르기(나라별 방문·가입·유료). 'ZZ' 는 맨 아래 고정. */}
+          {data.countries && (
+            <Card data-testid="lv-countries">
+              <CardTitle>{t('landingVisits.countries.title')}</CardTitle>
+              {data.countries.rows.length === 0 && !data.countries.unknown
+                ? <Dim>{t('landingVisits.countries.empty')}</Dim>
+                : (
+                  <>
+                    <CRow $head>
+                      <CName>{t('landingVisits.countries.country')}</CName>
+                      <CNum>{t('landingVisits.countries.visitors')}</CNum>
+                      <CNum>{t('landingVisits.countries.signups')}</CNum>
+                      <CNum $rate>{t('landingVisits.countries.signupRate')}</CNum>
+                      <CNum>{t('landingVisits.countries.paid')}</CNum>
+                      <CNum $rate>{t('landingVisits.countries.paidRate')}</CNum>
+                    </CRow>
+                    {data.countries.rows.map(countryRow)}
+                    {data.countries.other && (
+                      <CRow>
+                        <CName>{t('landingVisits.countries.other', { count: data.countries.other.countries })}</CName>
+                        <CNum>{data.countries.other.visitors.toLocaleString()}</CNum>
+                        <CNum>0</CNum><CNum $rate>—</CNum><CNum>0</CNum><CNum $rate>—</CNum>
+                      </CRow>
+                    )}
+                    {data.countries.unknown && countryRow(data.countries.unknown)}
+                  </>
+                )}
+              <CNote>{t('landingVisits.countries.note')}</CNote>
+              <CNote>{t('landingVisits.countries.credit')}</CNote>
+            </Card>
+          )}
         </>
       )}
     </PageShell>
@@ -131,4 +191,20 @@ const Grid = styled.div`display: grid; grid-template-columns: repeat(auto-fit, m
 const Table = styled.div`display: flex; flex-direction: column;`;
 const TRow = styled.div`display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-bottom: 1px solid #f1f5f9; font-size: 0.8125rem; &:last-child { border-bottom: none; }`;
 const TKey = styled.span`color: #334155; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;`;
+// 나라별 표 — 폰(<600px)에서는 비율 두 칸을 숨긴다(나라·순방문자·가입·유료 4칸).
+const CRow = styled.div<{ $head?: boolean }>`
+  display: grid; grid-template-columns: minmax(0, 1fr) repeat(5, 72px); gap: 8px; align-items: center;
+  padding: 6px 0; border-bottom: 1px solid #f1f5f9; font-size: 0.8125rem;
+  ${(p) => (p.$head ? 'font-size: 0.75rem; color: #64748b; font-weight: 600;' : '')}
+  &:last-of-type { border-bottom: none; }
+  @media (max-width: 599px) {
+    grid-template-columns: minmax(0, 1fr) repeat(3, 56px);
+  }
+`;
+const CName = styled.span`color: #334155; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;`;
+const CNum = styled.span<{ $rate?: boolean }>`
+  text-align: right; font-variant-numeric: tabular-nums; color: inherit;
+  @media (max-width: 599px) { ${(p) => (p.$rate ? 'display: none;' : '')} }
+`;
+const CNote = styled.p`margin: 10px 0 0; font-size: 0.6875rem; color: #94a3b8; line-height: 1.5;`;
 const TNum = styled.span`color: #0f172a; font-weight: 600; font-variant-numeric: tabular-nums; flex-shrink: 0;`;

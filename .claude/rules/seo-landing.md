@@ -37,3 +37,8 @@ dev 에만 있는 글이 운영에 샌다(그래서 배포 rsync 가 생성물�
 - 공개 회사 3곳 미만 업종 목록은 noindex + 사이트맵 제외. 영어 회사 페이지는 영어 소개글이 있을 때만(hreflang 짝).
 - **배포 rsync 는 `/w/`·`/directory/`·`/en/w/`·`/en/directory/` 와 하위 index.html.gz 를 뺀다**(dev 시험 회사가 운영에 새지 않게 — 생성은 운영 DB 로 운영에서).
 - 랜딩 머리줄은 9번째 항목 자리가 없다(1280~1440 에서 넘침 실측) — «회사 찾기» 는 리소스 첫 줄 + 바닥글.
+
+**★ 2026-12-08 — 방문·가입 나라(세 번째 언어를 데이터로 고르기, Fable 설계 PASS)** — `landing_visits.country`(고유키 5열)·`landing_visitors.country`·`users.signup_country` 두 글자.
+나라는 서버가 `services/geoCountry.countryOf(req.ip)` 로만 정한다(DB-IP Country Lite mmdb · 패키지 버전 고정 · 요청 본문에서 받지 않음) — **IP 는 저장하지 않는다**, 모르면 'ZZ'(절대 throw 안 함).
+가입 나라는 계정을 만드는 그 요청에서(`routes/auth.js` 이메일 · `routes/oauth/finish.js` 구글·애플). `signup_country`·`signup_source` 는 전역 toJSON 이 응답에서 내린다(관리자 집계 SQL 만 읽음).
+나라별 표 정의(유료 = 가입 코호트 · owner · plan paid is_revenue)는 `services/landingCountryStats.js` 머리말 — 바꾸려면 Fable calc. 출처 표기 «IP Geolocation by DB-IP» 는 관리자 카드 아래.

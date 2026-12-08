@@ -11,6 +11,7 @@
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1067.0",
     "@aws-sdk/s3-request-presigner": "^3.1067.0",
+    "@ip-location-db/dbip-country-mmdb": "2.3.2026060120",
     "@modelcontextprotocol/sdk": "^1.29.0",
     "archiver": "^7.0.1",
     "bcryptjs": "^3.0.2",
@@ -28,6 +29,7 @@
     "imap-simple": "^5.1.0",
     "jsonwebtoken": "^9.0.2",
     "mailparser": "^3.9.8",
+    "maxmind": "5.1.1",
     "multer": "^2.0.2",
     "mysql2": "^3.14.1",
     "node-cron": "^4.2.1",
