@@ -95,12 +95,15 @@ async function runDailyTrialCron() {
         },
       });
       if (existing) continue;
+      // 통화는 판정 한 곳(옛 'KRW' 고정 — 해외 워크스페이스에 원화 청구서가 갔다). 달러인데 카드가 꺼져 있으면 낼 길이 없어 만들지 않는다.
+      const bill = await require('./billingCurrency').resolveBilling(biz.id);
+      if (bill.methods.length === 0) continue;
       await billing.createPendingSubscription({
         businessId: biz.id,
         planCode: biz.plan,
         cycle: 'monthly',
         userId: biz.owner_id,
-        currency: 'KRW',
+        currency: bill.currency,
       });
       stats.pre_billed += 1;
       await safeNotify(biz, 'pre_bill');

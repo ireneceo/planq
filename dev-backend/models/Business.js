@@ -115,6 +115,12 @@ Business.init({
     allowNull: true,
     defaultValue: 'Asia/Seoul'
   },
+  // 청구 국가(2글자) — KR 이면 원화(계좌이체·카드), 그 밖은 달러(카드). 화면 언어가 아니다.
+  //   2026-12-08 docs/OVERSEAS_USD_BILLING_DESIGN.md · 판정은 services/billingCurrency.resolveBilling 한 곳.
+  billing_country: {
+    type: DataTypes.CHAR(2),
+    allowNull: true,
+  },
   // 워크스페이스 참조 타임존 배열 (문자열 배열 JSON)
   reference_timezones: {
     type: DataTypes.JSON,

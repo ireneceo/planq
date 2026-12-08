@@ -1,7 +1,7 @@
 // 플랜 API — 현재 플랜 조회 + 카탈로그 + 변경 + 체험 시작 + 예약 다운그레이드 + 이력
 const express = require('express');
 const router = express.Router();
-const { BusinessPlanHistory, User } = require('../models');
+const { BusinessPlanHistory, User, Business } = require('../models');
 const { authenticateToken, checkBusinessAccess } = require('../middleware/auth');
 const { successResponse, errorResponse } = require('../middleware/errorHandler');
 const planEngine = require('../services/plan');
@@ -175,6 +175,8 @@ router.get('/:businessId/status', authenticateToken, checkBusinessAccess, async 
         const av = await require('../services/onboardingCall').availability(businessId, req.user.id);
         return { available: av.available, requested_at: av.requested_at };
       })(),
+      // 결제 통화·수단 — 판정은 services/billingCurrency.resolveBilling 한 곳(체크아웃과 같은 함수). 화면은 이것만 본다.
+      billing: await require('../services/billingCurrency').resolveBilling(businessId),
       prepay_bonus: {
         available: await billing.isFirstPlanPayment(businessId),
         months: bonusMonthsForTrialOption('prepay_1m_bonus'),
@@ -390,7 +392,7 @@ router.post('/:businessId/checkout', authenticateToken, checkBusinessAccess, asy
     // 결제(지불)는 대표·관리자 둘 다 — 2026-11-16 Irene «관리자도 결제할 수 있어야». 환불·플랜 내리기는 대표만 그대로.
     if (!isWorkspaceAdminReq(req)) return errorResponse(res, 'owner_or_admin_only', 403);
     const businessId = Number(req.params.businessId);
-    const { plan_code, cycle = 'monthly', currency = 'KRW', tax_invoice, trial_option } = req.body || {};
+    const { plan_code, cycle = 'monthly', tax_invoice, trial_option } = req.body || {};
     if (!plan_code || !PLANS[plan_code]) return errorResponse(res, 'invalid_plan_code', 400);
     if (!['monthly', 'yearly'].includes(cycle)) return errorResponse(res, 'invalid_cycle', 400);
     if (plan_code === 'free') return errorResponse(res, 'use_downgrade_for_free', 400);
@@ -398,12 +400,30 @@ router.post('/:businessId/checkout', authenticateToken, checkBusinessAccess, asy
 
     const adminDenied = await adminCheckoutDenial(req, businessId, plan_code); if (adminDenied) return res.status(adminDenied.status).json(adminDenied.body);
 
+    // ★ 통화는 본문을 믿지 않는다 — 판정 한 곳(services/billingCurrency · docs/OVERSEAS_USD_BILLING_DESIGN.md).
+    //   본문에서 받는 것은 청구 국가(billing_country)뿐이고, 살아 있는 구독·통보된 결제로 통화가 잠긴 뒤에는
+    //   다른 통화가 되는 나라로 못 바꾼다(409 currency_locked — 갱신·애드온·환불 금액이 엇갈린다).
+    const bc = require('../services/billingCurrency');
+    if (req.body && req.body.billing_country !== undefined) {
+      const want = bc.normalizeCountry(req.body.billing_country);
+      if (!want) return errorResponse(res, 'invalid_billing_country', 400);
+      const cur = await bc.resolveBilling(businessId);
+      if (cur.locked && bc.currencyOfCountry(want) !== cur.currency) return errorResponse(res, 'currency_locked', 409);
+      await Business.update({ billing_country: want }, { where: { id: businessId } });
+    }
+    const bill = await bc.resolveBilling(businessId);
+    const currency = bill.currency;
+    // 달러는 카드만 — 카드가 꺼져 있으면 낼 길이 없는 청구서·메일을 만들지 않는다.
+    if (bill.methods.length === 0) return errorResponse(res, 'usd_card_unavailable', 409);
+    // 세금계산서는 한국 증빙 — 원화 결제에서만 받는다.
+    const taxInvoiceIn = currency === 'KRW' && tax_invoice && tax_invoice.biz_no ? tax_invoice : null;
+
     // ★ 보너스 개월은 **선택지 코드**로만 받는다. 개월 수를 본문으로 받으면 12 를 적어 1년을 가져간다.
     //   모르는 코드는 서비스가 0 으로 떨어뜨린다(fail-closed) — 여기서 400 을 내지 않는 이유는
     //   옛 프론트가 이 필드 없이 부르는 것을 그대로 통과시키기 위해서다.
     const result = await billing.createPendingSubscription({
       businessId, planCode: plan_code, cycle, userId: req.user.id, currency,
-      taxInvoice: tax_invoice && tax_invoice.biz_no ? tax_invoice : null,
+      taxInvoice: taxInvoiceIn,
       trialOption: typeof trial_option === 'string' ? trial_option : null,
     });
     // 사이클 N+51 — audit. 결제 요청 (Subscription + pending Payment)
@@ -418,7 +438,8 @@ router.post('/:businessId/checkout', authenticateToken, checkBusinessAccess, asy
         currency,
         payment_id: result.payment.id,
         amount: result.payment.amount,
-        tax_invoice_requested: !!(tax_invoice && tax_invoice.biz_no),
+        billing_country: bill.country,
+        tax_invoice_requested: !!taxInvoiceIn,
         // 요청한 선택지와 **실제로 부여된** 개월을 같이 남긴다 — 자격 미달로 0 이 된 경우가 보여야 한다.
         trial_option: typeof trial_option === 'string' ? trial_option : null,
         bonus_months: result.subscription.bonus_months,
@@ -429,6 +450,7 @@ router.post('/:businessId/checkout', authenticateToken, checkBusinessAccess, asy
       payment_id: result.payment.id,
       amount: result.payment.amount,
       currency: result.payment.currency,
+      methods: bill.methods,
       status: result.payment.status,
       // 화면이 «1개월 추가가 실제로 붙었는지» 를 스스로 판정하지 않게 서버가 알려준다.
       bonus_months: result.subscription.bonus_months,
@@ -503,6 +525,8 @@ router.post('/:businessId/payments/:paymentId/notify-paid', authenticateToken, c
     if (!pay) return errorResponse(res, 'payment_not_found', 404);
     if (pay.status === 'paid') return errorResponse(res, 'already_paid', 400);
     if (pay.status !== 'pending') return errorResponse(res, 'invalid_state', 400);
+    // 달러 결제는 카드만 — 계좌 입금 통보 길이 없다(관리자 수동 확정은 남김).
+    if (pay.currency !== 'KRW') return errorResponse(res, 'bank_transfer_krw_only', 400);
 
     const payerName = req.body?.payer_name ? String(req.body.payer_name).slice(0, 80).trim() : null;
     const payerMemo = req.body?.payer_memo ? String(req.body.payer_memo).slice(0, 255).trim() : null;

@@ -45,6 +45,12 @@ function computePeriodEnd(periodStart, cycle, bonusMonths = 0) {
   return end;
 }
 
+// 플랜 이름 — 받는 사람 언어(영어면 «Basic», 한국어면 name_ko).
+function planNameFor(plan, lang) {
+  if (!plan) return '';
+  return String(lang || '').startsWith('en') ? (plan.name || plan.name_ko) : (plan.name_ko || plan.name);
+}
+
 function getPlanPrice(planCode, cycle, currency = 'KRW') {
   const plan = PLANS.PLANS?.[planCode] || PLANS[planCode];
   if (!plan) return null;
@@ -495,16 +501,18 @@ async function createPendingSubscription({ businessId, planCode, cycle, userId, 
       });
       const owners = await BusinessMember.findAll({
         where: { business_id: businessId, role: 'owner', removed_at: null },
-        include: [{ model: User, as: 'user', attributes: ['email', 'name'] }],
+        include: [{ model: User, as: 'user', attributes: ['email', 'name', 'language'] }],
       });
       const wsName = biz?.brand_name || biz?.name || '';
-      for (const m of owners) {
+      // ★ 달러(해외 카드)는 입금 안내 메일이 없다 — 결제창이 바로 카드 결제로 간다(docs/OVERSEAS_USD_BILLING_DESIGN.md §2).
+      for (const m of (currency === 'KRW' ? owners : [])) {
         if (m.user?.email) {
           await sendBillingInstructionEmail({
             to: m.user.email,
             kind: 'plan',
             workspaceName: wsName,
-            itemName: plan.name_ko || plan.name,
+            itemName: planNameFor(plan, m.user.language),
+            lang: m.user.language,
             cycle,
             amount: Number(pay.amount),
             currency,
@@ -641,7 +649,7 @@ async function markPaymentPaid({ paymentId, markedByUserId, payerName, payerMemo
         business_id: sub.business_id,
         from_plan: fromPlan,
         to_plan: sub.plan_code,
-        reason: fromPlan === 'free' || PLANS.PLANS?.[fromPlan]?.price_monthly?.KRW < sub.price ? 'upgrade' : 'downgrade',
+        reason: fromPlan === 'free' || (PLANS.PLANS?.[fromPlan]?.price_monthly?.[sub.currency || 'KRW'] ?? 0) < Number(sub.price) ? 'upgrade' : 'downgrade',  // 같은 통화끼리 비교(USD 구독을 원화 값과 비교하면 늘 downgrade)
         changed_by: markedByUserId,
         note: `Payment #${pay.id} marked-paid`,
       }, { transaction: t });
@@ -851,17 +859,19 @@ async function notifyRenewalDue(sub, pay) {
   const biz = await Business.findByPk(sub.business_id, { attributes: ['name', 'brand_name'] });
   const owners = await BusinessMember.findAll({
     where: { business_id: sub.business_id, role: 'owner', removed_at: null },
-    include: [{ model: User, as: 'user', attributes: ['email', 'name', 'email_verified_at'] }],
+    include: [{ model: User, as: 'user', attributes: ['email', 'name', 'email_verified_at', 'language'] }],
   });
   const wsName = biz?.brand_name || biz?.name || '';
   for (const m of owners) {
     // 자동(cron) 발송이므로 인증된 이메일에만 — 미인증/test 주소 반송 방지 ([[feedback_no_automail_unverified]])
+    // 달러 갱신은 계좌 대신 «카드로 결제하기» 안내(메일 함수가 통화로 가른다).
     if (m.user?.email && m.user?.email_verified_at) {
       await sendBillingInstructionEmail({
         to: m.user.email,
         kind: 'plan',
         workspaceName: wsName,
-        itemName: plan.name_ko || plan.name,
+        itemName: planNameFor(plan, m.user.language),
+        lang: m.user.language,
         cycle: sub.cycle,
         amount: pay.amount,
         currency: pay.currency,

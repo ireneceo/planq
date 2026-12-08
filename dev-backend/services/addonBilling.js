@@ -82,7 +82,7 @@ async function quoteAddon({ businessId, addonCode, quantity = 1, biz = null }) {
   const payable = await require('./billing').findPayablePending(businessId);
   const pendingPay = payable ? payable.payment : null;
   const running = await runningPaidPeriod(businessId, null);
-  const currency = (running && running.sub.currency) || (pendingPay && pendingPay.currency) || 'KRW';
+  const currency = (running && running.sub.currency) || (pendingPay && pendingPay.currency) || (await require('./billingCurrency').resolveBilling(businessId)).currency;  // 폴백도 판정 한 곳(옛 'KRW' 고정 — 해외 첫 애드온이 원화가 됐다)
   const unitPrice = (addon.price_monthly && addon.price_monthly[currency]) ?? 0;
   const d = decideAddonCharge({ running, pendingPay, frozen: !!(pendingPay && pendingPay.notify_paid_at), unitPrice, qty, currency });
   return {
@@ -99,6 +99,8 @@ async function quoteAddon({ businessId, addonCode, quantity = 1, biz = null }) {
 //      그 청구가 이미 얼었고(입금 통보·Stripe) A 도 없으면 한 기간 전액을 별도 결제로.
 //   체험 중에는 무료(체험일 일할 폐지 — R6), 첫 결제부터 전액 포함.
 async function requestAddon({ businessId, addonCode, quantity = 1, userId, taxInvoice = null }) {
+  // 세금계산서는 한국 증빙 — 달러(해외) 결제 건에는 받지 않는다(docs/OVERSEAS_USD_BILLING_DESIGN.md §2).
+  if (taxInvoice && (await require('./billingCurrency').resolveBilling(businessId)).currency !== 'KRW') taxInvoice = null;
   // ★ 결제 면제 워크스페이스는 애드온 청구도 만들지 않는다 (운영 #275).
   //   게이트는 라우트가 아니라 서비스에 둔다 — pending Payment 를 만드는 3경로 중 하나다
   //   (Fable 재심 M-B). 면제 워크스페이스 한도 부여는 admin 전용 apply 경로로만.
@@ -125,7 +127,7 @@ async function requestAddon({ businessId, addonCode, quantity = 1, userId, taxIn
 
     const now = new Date();
     const running = await runningPaidPeriod(businessId, t, now);
-    const currency = (running && running.sub.currency) || (pendingPay && pendingPay.currency) || 'KRW';
+    const currency = (running && running.sub.currency) || (pendingPay && pendingPay.currency) || (await require('./billingCurrency').resolveBilling(businessId)).currency;  // 폴백도 판정 한 곳(옛 'KRW' 고정 — 해외 첫 애드온이 원화가 됐다)
     const unitPrice = (addon.price_monthly && addon.price_monthly[currency]) ?? 0;
 
     // 1. 한도 즉시 적용(사용자 결정 A 모델)
@@ -349,7 +351,7 @@ async function safeSendInstructionEmail({ biz, payment, addon, quantity, daysRem
   try {
     const owners = await BusinessMember.findAll({
       where: { business_id: biz.id, role: 'owner', removed_at: null },
-      include: [{ model: User, as: 'user', attributes: ['email', 'name'] }],
+      include: [{ model: User, as: 'user', attributes: ['email', 'name', 'language'] }],
     });
     const wsName = biz.brand_name || biz.name;
     for (const m of owners) {
@@ -358,7 +360,8 @@ async function safeSendInstructionEmail({ biz, payment, addon, quantity, daysRem
           to: m.user.email,
           kind: 'addon',
           workspaceName: wsName,
-          itemName: addon.name_ko || addon.name,
+          itemName: String(m.user.language || '').startsWith('en') ? (addon.name_en || addon.name_ko) : (addon.name_ko || addon.name_en),
+          lang: m.user.language,
           quantity,
           daysRemain,
           amount: Number(payment.amount),

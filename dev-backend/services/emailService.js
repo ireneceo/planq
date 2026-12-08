@@ -1350,70 +1350,128 @@ async function getPlanqBankInfo() {
   };
 }
 
-function billingInstructionEmailHtml({ kind, workspaceName, itemName, cycle, quantity, daysRemain, amount, currency, paymentId, accountInfo, configured }) {
-  const amountStr = currency === 'KRW'
-    ? `${Number(amount).toLocaleString('ko-KR')}원`
-    : `${currency} ${Number(amount).toLocaleString('en-US')}`;
-  const cycleLabel = cycle === 'monthly' ? '월간' : cycle === 'yearly' ? '연간' : '';
-  const titleLine = kind === 'addon'
-    ? `${escapeHtml(itemName)}${quantity && quantity > 1 ? ` × ${quantity}` : ''} 추가 결제 안내`
-    : `${escapeHtml(itemName)}${cycleLabel ? ` ${cycleLabel}` : ''} 결제 안내`;
-  const introLine = kind === 'addon'
-    ? `<b>${escapeHtml(itemName)}</b>${quantity && quantity > 1 ? ` × ${quantity}` : ''} 추가 신청이 접수됐습니다. 한도는 신청 즉시 적용됐습니다.`
-    : `${escapeHtml(workspaceName || '')} 워크스페이스의 ${escapeHtml(itemName)}${cycleLabel ? ` ${cycleLabel}` : ''} 결제 안내입니다.`;
+// ★ 2026-12-08 — 결제 안내 메일 ko/en + 통화별 길(docs/OVERSEAS_USD_BILLING_DESIGN.md §2·§4).
+//   원화 = 입금 계좌 안내(종전) · 달러 = 카드 결제 안내(계좌·입금자명 없음 — 해외는 카드만).
+//   언어 = 받는 사람 users.language(통화가 아니다).
+const BILL_MAIL_TEXT = {
+  ko: {
+    cycle: { monthly: '월간', yearly: '연간' },
+    titleAddon: (item, q) => `${item}${q > 1 ? ` × ${q}` : ''} 추가 결제 안내`,
+    titlePlan: (item, c) => `${item}${c ? ` ${c}` : ''} 결제 안내`,
+    introAddon: (item, q) => `<b>${item}</b>${q > 1 ? ` × ${q}` : ''} 추가 신청이 접수됐습니다. 한도는 신청 즉시 적용됐습니다.`,
+    introPlan: (ws, item, c) => `${ws} 워크스페이스의 ${item}${c ? ` ${c}` : ''} 결제 안내입니다.`,
+    noticeAddonBank: '입금이 7일 안에 확인되지 않으면 추가된 한도가 회수됩니다.',
+    noticePlanBank: '입금 후, PlanQ 운영팀이 입금을 확인하면 즉시 활성화됩니다. 24시간 내 미입금 시 자동 취소됩니다.',
+    noticeAddonCard: '7일 안에 결제되지 않으면 추가된 한도가 회수됩니다.',
+    noticePlanCard: '카드 결제가 끝나면 바로 활성화됩니다.',
+    account: '입금 계좌',
+    payerHint: (id, ws) => `입금자명에 결제번호 <b style="color:#0F172A;">#${id}</b>${ws ? ` 또는 워크스페이스명(<b>${ws}</b>)` : ''} 을 함께 적어주세요.`,
+    noAccount: (mail) => `현재 PlanQ 결제 계좌가 설정돼 있지 않습니다. 잠시 후 PlanQ 운영팀에서 입금 계좌를 별도로 안내드릴 예정입니다. 문의: ${mail}`,
+    amount: '결제 금액', prorated: (d) => ` (남은 ${d}일 일할 적용)`, payNo: (id) => `결제번호 #${id}`,
+    cardLead: 'PlanQ 의 플랜·결제 화면에서 카드로 결제해 주세요.', cardCta: '카드로 결제하기',
+    subjectAddon: (item, q, id) => `${item}${q > 1 ? ` × ${q}` : ''} 추가 결제 안내 #${id}`,
+    subjectPlan: (item, c, id) => `${item}${c ? ` ${c}` : ''} 결제 안내 #${id}`,
+    mailTitle: (item) => `결제 안내 — ${item}`,
+    holder: '예금주',
+  },
+  en: {
+    cycle: { monthly: 'monthly', yearly: 'yearly' },
+    titleAddon: (item, q) => `Payment for ${item}${q > 1 ? ` × ${q}` : ''}`,
+    titlePlan: (item, c) => `Payment for ${item}${c ? ` (${c})` : ''}`,
+    introAddon: (item, q) => `Your request for <b>${item}</b>${q > 1 ? ` × ${q}` : ''} was received. The extra limit is already active.`,
+    introPlan: (ws, item, c) => `Here is the payment for ${item}${c ? ` (${c})` : ''} for the ${ws} workspace.`,
+    noticeAddonBank: 'If the transfer isn\'t confirmed within 7 days, the added limit is removed.',
+    noticePlanBank: 'Your plan activates as soon as the PlanQ team confirms the transfer. Unpaid requests are cancelled after 24 hours.',
+    noticeAddonCard: 'If it isn\'t paid within 7 days, the added limit is removed.',
+    noticePlanCard: 'Your plan activates as soon as the card payment goes through.',
+    account: 'Bank account',
+    payerHint: (id, ws) => `Please include payment number <b style="color:#0F172A;">#${id}</b>${ws ? ` or your workspace name (<b>${ws}</b>)` : ''} as the sender name.`,
+    noAccount: (mail) => `The PlanQ bank account isn't set up yet. The PlanQ team will send you the account details shortly. Questions: ${mail}`,
+    amount: 'Amount due', prorated: (d) => ` (prorated for ${d} remaining days)`, payNo: (id) => `Payment #${id}`,
+    cardLead: 'Please pay by card on the Plan & billing page in PlanQ.', cardCta: 'Pay by card',
+    subjectAddon: (item, q, id) => `Payment for ${item}${q > 1 ? ` × ${q}` : ''} #${id}`,
+    subjectPlan: (item, c, id) => `Payment for ${item}${c ? ` (${c})` : ''} #${id}`,
+    mailTitle: (item) => `Payment — ${item}`,
+    holder: 'Account holder',
+  },
+};
+function billAmountStr(amount, currency, L) {
+  const n = Number(amount);
+  if (currency === 'KRW') return L === 'en' ? `₩${n.toLocaleString('en-US')}` : `${n.toLocaleString('ko-KR')}원`;
+  if (currency === 'USD') return `$${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  return `${currency} ${n.toLocaleString('en-US')}`;
+}
+
+function billingInstructionEmailHtml({ kind, workspaceName, itemName, cycle, quantity, daysRemain, amount, currency, paymentId, accountInfo, configured, lang }) {
+  const L = mailLang(lang); const T = BILL_MAIL_TEXT[L];
+  const card = currency !== 'KRW';   // 달러 = 카드만(계좌 안내 없음)
+  const amountStr = billAmountStr(amount, currency, L);
+  const cycleLabel = T.cycle[cycle] || '';
+  const item = escapeHtml(itemName);
+  const ws = escapeHtml(workspaceName || '');
+  const q = Number(quantity) || 0;
+  const titleLine = kind === 'addon' ? T.titleAddon(item, q) : T.titlePlan(item, cycleLabel);
+  const introLine = kind === 'addon' ? T.introAddon(item, q) : T.introPlan(ws, item, cycleLabel);
   const noticeLine = kind === 'addon'
-    ? '입금이 7일 안에 확인되지 않으면 추가된 한도가 회수됩니다.'
-    : '입금 후, PlanQ 운영팀이 입금을 확인하면 즉시 활성화됩니다. 24시간 내 미입금 시 자동 취소됩니다.';
-  const accountBlock = configured ? `
+    ? (card ? T.noticeAddonCard : T.noticeAddonBank)
+    : (card ? T.noticePlanCard : T.noticePlanBank);
+  const payUrl = `${APP_URL}/business/settings/plan`;
+  const accountBlock = card ? `
+    <div style="margin-top:14px;font-size:14px;color:#475569;line-height:1.7;">${escapeHtml(T.cardLead)}</div>
+    <div style="margin-top:16px;text-align:center;">${ctaButton(payUrl, T.cardCta)}</div>
+    ${fallbackLink(payUrl, L)}` : configured ? `
     <table cellpadding="0" cellspacing="0" role="presentation" style="width:100%;background:#F8FAFC;border:1px solid #E2E8F0;border-radius:10px;margin-top:14px;">
       <tr><td style="padding:14px 16px;">
-        <div style="font-size:11px;color:#64748B;font-weight:700;letter-spacing:0.5px;text-transform:uppercase;">입금 계좌</div>
+        <div style="font-size:11px;color:#64748B;font-weight:700;letter-spacing:0.5px;text-transform:uppercase;">${T.account}</div>
         <div style="margin-top:6px;font-size:15px;color:#0F172A;font-weight:700;line-height:1.6;">${escapeHtml(accountInfo)}</div>
       </td></tr>
       <tr><td style="padding:0 16px 14px;border-top:1px solid #E2E8F0;">
         <div style="margin-top:10px;font-size:12px;color:#64748B;line-height:1.6;">
-          입금자명에 결제번호 <b style="color:#0F172A;">#${paymentId}</b>${workspaceName ? ` 또는 워크스페이스명(<b>${escapeHtml(workspaceName)}</b>)` : ''} 을 함께 적어주세요.
+          ${T.payerHint(paymentId, ws)}
         </div>
       </td></tr>
     </table>` : `
     <div style="margin-top:14px;padding:14px 16px;background:#FEF2F2;border:1px solid #FECACA;border-radius:10px;font-size:13px;color:#B91C1C;line-height:1.7;">
-      현재 PlanQ 결제 계좌가 설정돼 있지 않습니다. 잠시 후 PlanQ 운영팀에서 입금 계좌를 별도로 안내드릴 예정입니다. 문의: <a href="mailto:${PLATFORM.supportEmail}" style="color:#B91C1C;font-weight:600;">${PLATFORM.supportEmail}</a>
+      ${T.noAccount(`<a href="mailto:${PLATFORM.supportEmail}" style="color:#B91C1C;font-weight:600;">${PLATFORM.supportEmail}</a>`)}
     </div>`;
   const body = `
     <div style="font-size:18px;font-weight:700;color:#0F172A;line-height:1.4;">${titleLine}</div>
     <div style="margin-top:10px;font-size:14px;color:#475569;line-height:1.7;">${introLine}</div>
     <table cellpadding="0" cellspacing="0" role="presentation" style="width:100%;background:#F0FDFA;border:1px solid #99F6E4;border-radius:10px;margin-top:16px;">
       <tr><td style="padding:14px 16px;">
-        <div style="font-size:11px;color:#0F766E;font-weight:700;letter-spacing:0.4px;text-transform:uppercase;">결제 금액${kind === 'addon' && daysRemain ? ` (남은 ${daysRemain}일 일할 적용)` : ''}</div>
+        <div style="font-size:11px;color:#0F766E;font-weight:700;letter-spacing:0.4px;text-transform:uppercase;">${T.amount}${kind === 'addon' && daysRemain ? T.prorated(daysRemain) : ''}</div>
         <div style="margin-top:4px;font-size:24px;font-weight:800;color:#0F172A;letter-spacing:-0.3px;">${amountStr}</div>
-        <div style="margin-top:4px;font-size:12px;color:#475569;font-family:ui-monospace,monospace;">결제번호 #${paymentId}</div>
+        <div style="margin-top:4px;font-size:12px;color:#475569;font-family:ui-monospace,monospace;">${T.payNo(paymentId)}</div>
       </td></tr>
     </table>
     ${accountBlock}
     <div style="margin-top:16px;font-size:12px;color:#94A3B8;line-height:1.6;">${noticeLine}</div>`;
   return emailWrap({
-    title: `결제 안내 — ${itemName}`,
+    title: T.mailTitle(itemName),
     body,
     footerOptions: { workspaceName },
+    lang: L,
   });
 }
 
-async function sendBillingInstructionEmail({ to, kind, workspaceName, itemName, cycle, quantity, daysRemain, amount, currency = 'KRW', paymentId, businessId }) {
+async function sendBillingInstructionEmail({ to, kind, workspaceName, itemName, cycle, quantity, daysRemain, amount, currency = 'KRW', paymentId, businessId, lang }) {
   if (!to) return false;
   if (kind !== 'plan' && kind !== 'addon') throw new Error('invalid_billing_kind');
-  const bank = await getPlanqBankInfo();
+  const L = mailLang(lang); const T = BILL_MAIL_TEXT[L];
+  const bank = currency === 'KRW' ? await getPlanqBankInfo() : { configured: false };
   const accountInfo = bank.configured
-    ? `${bank.name} ${bank.account} (예금주 ${bank.holder})`
+    ? (L === 'en' && bank.name_en ? `${bank.name_en} ${bank.account} (${T.holder} ${bank.holder_en || bank.holder})` : `${bank.name} ${bank.account} (${T.holder} ${bank.holder})`)
     : null;
+  const q = Number(quantity) || 0;
   const subject = kind === 'addon'
-    ? `${subjectPrefix(workspaceName)} ${itemName}${quantity && quantity > 1 ? ` × ${quantity}` : ''} 추가 결제 안내 #${paymentId}`
-    : `${subjectPrefix(workspaceName)} ${itemName}${cycle === 'monthly' ? ' 월간' : cycle === 'yearly' ? ' 연간' : ''} 결제 안내 #${paymentId}`;
+    ? `${subjectPrefix(workspaceName)} ${T.subjectAddon(itemName, q, paymentId)}`
+    : `${subjectPrefix(workspaceName)} ${T.subjectPlan(itemName, T.cycle[cycle] || '', paymentId)}`;
   return sendEmail({
     to, subject,
     html: billingInstructionEmailHtml({
       kind, workspaceName, itemName, cycle, quantity, daysRemain,
       amount, currency, paymentId,
-      accountInfo, configured: bank.configured,
+      accountInfo, configured: bank.configured, lang: L,
     }),
     template: kind === 'addon' ? 'addon_request' : 'plan_request',
     relatedEntityType: 'payment',
@@ -1944,5 +2002,5 @@ module.exports = {
   getLogoAttachment,        // #370 — 수신 첨부가 '우리 로고인지' 판정할 때 바이트 수 원천으로 쓴다
   LOGO_CID,
   // 회귀 검사용(scripts/check-mail-lang.js) — 본문 HTML 만 만든다, 보내지 않는다
-  _mailLangTest: { mailLang, passwordResetEmailHtml, signupVerifyEmailHtml, verificationCodeEmailHtml, inviteEmailHtml, unreadNotificationEmailHtml, notificationEmailHtml },
+  _mailLangTest: { mailLang, billingInstructionEmailHtml, passwordResetEmailHtml, signupVerifyEmailHtml, verificationCodeEmailHtml, inviteEmailHtml, unreadNotificationEmailHtml, notificationEmailHtml },
 };
