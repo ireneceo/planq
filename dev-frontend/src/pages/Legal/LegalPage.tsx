@@ -95,6 +95,7 @@ const LegalPage: React.FC<Props> = ({ doc, effectiveDate, lastUpdated }) => {
         { key: 'terms.s11', items: true },
         { key: 'terms.s12', items: true },
         { key: 'terms.s13', items: true },
+        { key: 'terms.s14', items: true },
       ];
 
   const rootKey = doc;  // 'privacy' | 'terms' | 'deletion'
@@ -165,6 +166,15 @@ const LegalPage: React.FC<Props> = ({ doc, effectiveDate, lastUpdated }) => {
               <ContactRow><ContactKey>{t('terms.contact.regNoLabel')}</ContactKey><ContactVal>{t('terms.contact.regNo', vars)}</ContactVal></ContactRow>
               <ContactRow><ContactKey>{t('terms.contact.addressLabel')}</ContactKey><ContactVal>{t('terms.contact.address', vars)}</ContactVal></ContactRow>
               <ContactRow><ContactKey>Email</ContactKey><ContactVal><a href={`mailto:${t('terms.contact.email', vars)}`}>{t('terms.contact.email', vars)}</a></ContactVal></ContactRow>
+            </ContactBox>
+            {/* 두 번째 법인 — 해외 달러 결제를 판매·수취하는 말레이시아 법인. 둘 다 표시한다(Irene 2026-12-08 «법인 둘다 표시해야지»).
+                값은 config/legalEntities 한 곳에서(vars) — 문구에 박지 않는다. */}
+            <SectionP data-testid="terms-billing-entity-title">{t('terms.contact.billingTitle')}</SectionP>
+            <ContactBox>
+              <ContactRow><ContactKey>{t('terms.contact.company')}</ContactKey><ContactVal>{t('terms.contact.billingName', vars)}</ContactVal></ContactRow>
+              <ContactRow><ContactKey>{t('terms.contact.billingRegNoLabel')}</ContactKey><ContactVal>{t('terms.contact.billingRegNo', vars)}</ContactVal></ContactRow>
+              <ContactRow><ContactKey>{t('terms.contact.addressLabel')}</ContactKey><ContactVal>{t('terms.contact.billingAddress', vars)}</ContactVal></ContactRow>
+              <ContactRow><ContactKey>Email</ContactKey><ContactVal><a href={`mailto:${t('terms.contact.billingEmail', vars)}`}>{t('terms.contact.billingEmail', vars)}</a></ContactVal></ContactRow>
             </ContactBox>
           </Section>
         )}

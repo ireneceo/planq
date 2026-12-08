@@ -151,9 +151,9 @@
         "Paid Services are billed monthly or yearly with automatic renewal.",
         "Payment methods: bank transfer, and card payment via Stripe where available. For bank transfers, the Company activates the subscription after confirming the deposit.",
         "Users may cancel anytime before the next billing date. Cancellation takes effect from the next billing cycle.",
-        "International users may be charged additional taxes (VAT, GST, sales tax) on top of listed prices.",
+        "Taxes on payments made in US dollars (USD) by international users are governed by Article 14.",
         "Failed payments enter a 7-day grace period. If unpaid, the account reverts to the Free plan.",
-        "The entity that collects your subscription fee depends on the payment method. Bank transfers are collected by the Company directly; card payments are collected by {{billingEntity}} (Malaysia), in which case that entity's name appears on your card statement and payment receipt. In either case the Company remains the service provider and your counterparty under these Terms, and service or refund inquiries should go to the Company. Card-payment inquiries may also be sent to {{billingEntityEmail}}."
+        "The entity that collects your subscription fee depends on the payment method and currency, and both entities — the Company and {{billingEntity}} (Malaysia) — are identified. For payments in Korean won (KRW), bank transfers are collected by the Company directly and card payments are collected by {{billingEntity}}; in that case that entity's name appears on your card statement and payment receipt, and the Company remains the service provider and your counterparty under these Terms. Payments in US dollars (USD) are sold and collected by {{billingEntity}} and governed by Article 14. Service or refund inquiries may go to the Company; card-payment and receipt inquiries may also be sent to {{billingEntityEmail}}."
       ]
     },
     "s4": {
@@ -236,8 +236,8 @@
       "items": [
         "These Terms are governed by the laws of the Republic of Korea.",
         "Disputes shall be settled in the Seoul Central District Court as the court of first instance.",
-        "International users agree to final resolution in Korean courts.",
-        "Even where {{billingEntity}} (Malaysia) collects the subscription fee, the Company remains your counterparty under these Terms, and the governing law and jurisdiction above continue to apply. The fact that the collecting entity is located abroad does not limit your rights."
+        "For payments in US dollars (USD) by international users, the governing law and jurisdiction are set out in Article 14.",
+        "Even where {{billingEntity}} (Malaysia) collects a subscription fee paid in Korean won (KRW), the Company remains your counterparty under these Terms, and the governing law and jurisdiction in paragraphs 1 and 2 above apply. The fact that the collecting entity is located abroad does not limit your rights."
       ]
     },
     "s13": {
@@ -259,7 +259,26 @@
       "regNoLabel": "Business registration no.",
       "regNo": "{{operatorRegNo}}",
       "addressLabel": "Address",
-      "address": "{{operatorAddress}}"
+      "address": "{{operatorAddress}}",
+      "billingTitle": "Card-payment collecting entity · Seller for international USD payments",
+      "billingName": "{{billingEntity}}",
+      "billingRegNoLabel": "Company reg. no. (Malaysia)",
+      "billingRegNo": "{{billingEntityRegNo}}",
+      "billingAddress": "{{billingEntityAddress}}",
+      "billingEmail": "{{billingEntityEmail}}"
+    },
+    "s14": {
+      "title": "Article 14 (Special Terms for International Users Paying in US Dollars)",
+      "items": [
+        "Scope: This Article applies where a workspace whose billing country is not the Republic of Korea pays in US dollars (USD) (\"USD Payments\"). Where this Article differs from any other provision, this Article prevails. This Article applies to USD Payments made after 7 days have passed from the date it is announced by service notice and email.",
+        "Roles of the two entities: Subscriptions paid by USD Payment are sold and collected by {{billingEntity}} (Malaysia · company reg. no. {{billingEntityRegNo}} · {{billingEntityAddress}}), an affiliate of the Company. The Company develops and operates the Service and processes user data. {{billingEntity}} appears on the checkout page, receipts and card statements. For a workspace that makes USD Payments, {{billingEntity}} is your contracting party (seller) under these Terms, and the Company, as its affiliate, actually provides and operates the Service. All rights, disclaimers and limitations of liability of the Company under these Terms apply equally to {{billingEntity}}. Personal data is processed under the Privacy Policy, for which the Company is responsible.",
+        "Payment method and currency: USD Payments are made by card through Stripe only. Listed prices, charges and refunds are all in US dollars. Workspaces whose billing country is the Republic of Korea pay in Korean won (KRW).",
+        "Business purpose: USD Payments are for business purchases only (Article 1). By making a USD Payment you represent and warrant that you are purchasing as a business, and you must provide your billing address and business tax ID at checkout or when {{billingEntity}} requests them.",
+        "Taxes: Listed prices exclude VAT, GST, sales tax and similar taxes, and {{billingEntity}} does not currently add them to your charge. You are responsible for reporting and paying any such tax under the laws of your country (including reverse charge in the EU, the UK and elsewhere). Customers in the European Union must provide a valid VAT number; if it is not provided, the USD Payment may be refused or restricted. If we become legally required to collect tax, we may add it to your charge after notifying you in advance.",
+        "Refunds: The refund rules in Article 4 apply. Refunds are made in the currency paid (US dollars) to the original payment method; exchange-rate differences and card fees are not compensated.",
+        "Governing law and jurisdiction: For a workspace that makes USD Payments, these Terms as a whole (including use of the Service) are governed by the laws of Malaysia, and disputes are subject to the exclusive jurisdiction of the courts of Malaysia sitting in Kuala Lumpur. This does not limit rights guaranteed to you by the mandatory laws of your country, and claims for injunctive relief, infringement of intellectual property or collection of unpaid fees may be brought in any court of competent jurisdiction.",
+        "Contact: Service and refund inquiries may go to the Company ({{operatorEmail}}); payment, receipt and tax inquiries may go to {{billingEntity}} ({{billingEntityEmail}})."
+      ]
     }
   },
   "deletion": {
