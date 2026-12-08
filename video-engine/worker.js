@@ -113,6 +113,8 @@ async function produce(claimed, { remote, stage, log }) {
       return { outputs };
     }
   }
+  // 운영 연결 작업자(VIDEO_REPLAY_ONLY=1)는 dev 완성본을 넘기기만 한다 — 운영 쪽 요청을 새로 렌더하지 않는다(dev 녹화 장면·데모 시드 기준이라)
+  if (process.env.VIDEO_REPLAY_ONLY === '1') throw Object.assign(new Error(`dev 완성본 없음 — ${project.feature_key || '-'}/${project.variant || '-'} (dev 에서 먼저 만든다)`), { code: 'no_dev_copy' });
   const p = job.payload || {};
   const aspects = (project.aspects && project.aspects.length ? project.aspects : ['landscape', 'portrait']);
   let script; let versionId = version && version.id;
