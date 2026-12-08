@@ -118,6 +118,11 @@
 - 운영 반영: 다음 배포 때(배포 뒤 운영에서 SEO 생성이 다시 돌면 반영).
 
 
+### ✅ Q note «내 역할» — Fable 완성 화면 점검 FAIL 9건 반영 (방 3c3425d3 · 2026-12-08 · [Opus] · 커밋 b4a79eb2f)
+- Irene: «fable이 ui/ux 혼란 없는지 디바이스별로 반응형 다 검증하고 … 유저 시뮬레이션 하고 판단해» → Fable FAIL(차단 5·비차단 4) → 전부 반영. 기록 `docs/FABLE_GATE_QUEUE.md` 맨 위.
+- 듣는 쪽 카드 끝까지 회색 · [답 찾기] 흰 외곽선 · 답은 설명(`ANSWER_SYSTEM_LISTENER`) · [내 질문이에요]+확인창(카드 수) · 배지 «입력한 질문» 하나 · 폰 겹침·버튼 높이 · 전환 안내 · 끝난 노트 글씨 · «자료에서 답 찾기».
+- 검증: qnotemyrole 41/41 · qnotenewnote 31/31 · 빌드 0. 가드 uispec +1 은 다른 방 커밋 52a8934cc(DocsTab min-height 28px) — 이 방 변경 아님.
+
 ### ✅ Q note «내 역할» — 답하는 쪽 / 듣는 쪽 (방 3c3425d3 · 2026-12-08 · [Opus] 구현 · Fable 설계 DESIGN-FIX 1회 · 완료 검증은 Fable 미검증(자체 검증))
 - 요청: «대면미팅도 질문 답변을 내가 하거나 듣기만 하다 궁금해서 질문 … 혼란없게 UI나 표시로». 정찰 계획 qmxef42gq.
 - 커밋 5f70b03d7. 규칙 `.claude/rules/qnote.md` «내 역할». Fable 판정 `docs/FABLE_GATE_QUEUE.md` 맨 위.
