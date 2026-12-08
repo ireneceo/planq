@@ -655,6 +655,12 @@ const ARTICLES = [
       // 2026-11-20 399ce934 — AI 추가 요청
       s('요약 아래 **«AI 추가 요청»** 에 원하는 것을 적으면(예: 고객에게 보낼 메일로, 결정 사항만 표로) 회의 내용을 그대로 가공합니다. 결과가 있으면 다음 요청은 그 결과를 다듬고, 복사하거나 문서로 저장할 수 있습니다.',
         'Under the summary, write what you need in «Ask AI for more» (e.g. turn it into an email to the client, or a table of decisions only) and it reworks the meeting content. Once there is a result, the next request refines it — copy it or save it as a document.'),
+      // 2026-12-08 22f7168fa·5f70b03d7·bd5126d69·8a941004a — 노트에게 묻기 · 내 역할 · 여러 기기 · 내려받기
+      s('녹음 중이나 저장한 뒤에 질문 줄의 «노트에게 묻기» 로 바꿔 물으면 지금까지 녹취에서 AI 가 답하고 근거 발화를 칩으로 보여 줍니다(누르면 그 자리로). 이 질문과 답은 나만 봅니다.',
+        'While recording or after saving, switch the question bar to «Ask the note» and AI answers from the transcript so far, with chips linking to the lines it used (tap to jump there). These questions and answers are visible only to you.'),
+      s('설정의 «내 역할» 에서 «답하는 쪽» 이면 들린 질문에 답을 자동으로 찾아 주고, «듣는 쪽» 이면 질문 카드만 보여 줍니다. 녹음은 한 노트에 한 기기만 할 수 있고, 다른 기기에서는 실시간으로 보거나 «이 기기로 옮겨 녹음» 할 수 있습니다.',
+        'Under «My role» in settings, «Answering» finds answers to heard questions automatically, while «Listening» only shows the question cards. Only one device can record a note at a time; other devices can watch live or «Move recording to this device».'),
+      s('노트는 PDF·워드로 내려받거나 인쇄할 수 있습니다.', 'You can download a note as PDF or Word, or print it.'),
       note('Q Note 는 기본적으로 개인 공간입니다 — 명시적으로 공유하기 전까지 다른 사람이 볼 수 없습니다.',
         'Q Note is private by default — no one else sees it until you explicitly share.'),
     ] },
@@ -967,6 +973,9 @@ const ARTICLES = [
       s('파일을 삭제하면 바로 사라지지 않고 휴지통으로 갑니다.', 'Deleting a file moves it to the trash instead of removing it immediately.'),
       s('Q File 화면 위쪽의 "휴지통" 을 누르면 지운 파일 목록이 열립니다.', 'Open "Trash" at the top of the Q File screen to see deleted files.'),
       s('되돌리려면 해당 파일의 "복구" 를 누릅니다. 원래 있던 자리로 돌아갑니다.', 'Press "Restore" on a file to put it back where it was.'),
+      // 2026-12-08 c1b75d264·87c440b33 — 카드 보기에서 바로 삭제 · 채팅 첨부도 같이
+      s('카드 보기에서도 카드마다 있는 휴지통 아이콘으로 바로 지울 수 있습니다. 채팅에 올렸던 파일이면 채팅의 그 첨부도 같이 사라지고(확인 창에 몇 곳인지 나옵니다), 복구하면 채팅에도 다시 나타납니다. 업무에 붙인 사본은 그대로 남습니다.',
+        'In card view you can delete straight from the trash icon on each card. If the file was posted in a chat, that chat attachment disappears too (the confirmation shows how many places), and restoring brings it back in the chat. Copies attached to tasks stay as they are.'),
       s('완전히 지우려면 "영구 삭제" 또는 "휴지통 비우기" 를 누릅니다. 이건 되돌릴 수 없습니다.', 'Use "Delete permanently" or "Empty trash" to remove files for good — this cannot be undone.'),
       note('보관 기간은 **요금제에 따라 다릅니다** (Free·Starter·Basic 30일 · Pro 90일 · Enterprise 365일). 휴지통 화면 위쪽에 그 워크스페이스의 기간이 표시되고, 파일마다 언제 비워지는지도 함께 나옵니다.',
         'The retention period depends on your plan (Free, Starter and Basic 30 days, Pro 90, Enterprise 365). The trash screen shows your workspace period, and each file shows when it will be cleared.'),

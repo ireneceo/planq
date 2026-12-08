@@ -1,5 +1,7 @@
 # PlanQ - 개발 진행 현황
 
+> **최종 업데이트:** 2026-12-09 ([Opus] Opus 5.5, 방 b934a633 · 정기 점검 12/09 00:15 개발완료) — 12/08 작업 기록(해외 USD 카드 구독 Fable 2차 PASS + 필수 3건 PASS · 리퍼럴 1ac10d957 Fable 2차 PASS · 아이폰 위젯 df5510546 Fable 2차 PASS · 영어 메일·청구서·로그인·랜딩 · 나라 집계 6bab0e83b Fable PASS · Q note 여러 기기·내 역할·말하는 중 번역·노트에게 묻기 22f7168fa Fable PASS · 채팅 첨부 삭제 연동 c1b75d264 Fable PASS · dev 시험 고객 계정 되돌림) · Q위키 2곳 · 운영 반영: 다음 배포 때
+> ── 이전 ──
 > **최종 업데이트:** 2026-12-08 ([Opus] Opus 5.5, 방 56b5cec6 · 정기 점검 12/08 00:15 개발완료) — 12/07 낮~밤 작업 기록(업무관리 자동화 2-A 업무 사건 기록 352d4361c·82cd3f26a Fable 2차 PASS · 2-C 확인 필요 «당장 할 일 / 업무 후보» ab9271465·ce0e7ab66·58f50553d Fable PASS · 업무 후보 권한 구멍 4건 a290750d6·fba70285f·11901760f·b5472c30b · 업무 후보 합치기 4c9775cf6 Fable 2차 PASS · 결재자 지정 f52a524e6 Fable PASS · Cue 파일 붙이기 fda301789 Fable 2차 PASS · Cue 고객 보관·삭제 9de5aac9a Fable 2차 PASS · 카톡·WhatsApp 업무 알림 ① 80de934ed Fable 2차 PASS(실발송은 키 뒤) · 확인요청 «열어봄» 64d58cd57 · 세금계산서 선발행 e89209b03 Fable 2차 PASS · 고객 업무 흐름 50faae488 Fable PASS · 청구서 전달 기록 e813a2c63 외 묶음 · 운영 v1.70.26 배포됨) · Q위키 4곳(결재자 · 선발행 · 열어봄 · 확인 필요 두 갈래) · 운영 반영: v1.70.26 뒤 커밋은 다음 배포 때
 > ── 이전 ──
 > **최종 업데이트:** 2026-12-07 ([Opus] Opus 5.5, 방 d680117b · 개발완료) — 12/05 밤~12/07 작업 기록(플랫폼 관리 화면 출근 묻기·역할별 끄기 4cbdb85a5 · 업무 추가 «함께 하는 사람» 자리 b112b0aa4 · AI 앱 재연결 핑퐁 ea13b3504 Fable PASS · 사람 카드 35곳 d5a326fbb · 영상 공방·링크=발행·SNS 단계 2 3ea0cc91c Fable 2차 PASS · 영상 장면 18개 3a02f3c8e · Cue 횟수 무게·요금 420149fb1 · 숨은 탭 창 bc4e946b7 · 밤 검사 modaltop 81732c95a) · Q위키 조치 없음(버그·관리자 전용) · 운영 반영: 다음 배포 때
@@ -140,6 +142,34 @@
 > 오전([Opus] Opus 5.5, 1M): **운영 배포 6회(v1.61.0 ~ v1.63.5).**
 > 게스트 진입(P0·A·B) · 이미지 보안 2a·2b(0~2단계) · 감사 1~3순위(328→98) · PDF 이미지 · **남의 워크스페이스에 쓰던 권한 결함 3건**.
 > ★ v1.63.3 의 PDF 수정이 이미지 많은 문서를 500 으로 만든 회귀를 **배포 후 운영 실측**으로 잡아 v1.63.4 로 되돌렸다.
+
+---
+
+## ✅ 완료: 2026-12-08 [Opus](+[Fable]) — 해외 USD 결제 · 리퍼럴 · 아이폰 위젯 · 영어 전면 · Q note 여러 기기·내 역할·말하는 중 번역·노트에게 묻기 · 채팅 첨부 삭제 연동 (기록 b934a633 · 정기 점검 12/09)
+
+### 완료된 작업
+
+| 작업 | 설명 | 상태 |
+|------|------|:----:|
+| 해외 USD 카드 구독 (cbb226b41·efe70be98·26cf9eac7·bb65901c1·060bfdc05·1a69c1ec0) | 통화·결제 수단 판정 한 곳(billingCurrency) · 결제 국가 화면 · 웹훅 금액/통화 대조 · 운영 Stripe 켜기 전 필수 3건 · 영어 랜딩 달러 · Fable 2차 PASS + 필수 3건 PASS | ✅ 완료(운영 Stripe 는 꺼진 채) |
+| 리퍼럴 (1ac10d957·38b59ce8d→f9e11e31b) | 추천한 곳 12개월 20% · 새 곳 첫 결제 1개월 · 추천 링크/코드 · 관리자 추천 관리 · Fable 2차 PASS · 싼 플랜 보류는 Irene «같은 프로세스로» 로 되돌림 | ✅ 완료 |
+| 아이폰 위젯 1차 (df5510546) | 확인 필요·오늘 업무·마감 임박·오늘 미팅 + 새 업무 바로가기 · widget_tokens · Fable 1차 FAIL → 2차 PASS | ✅ 완료(iOS 실기기 확인은 다음 TestFlight) |
+| 영어 전면 (e10153d3e·580d04ace·84ac7fab8·cce017ca1·3e768c7d4·513dc3f7d·f03a3e382·1aa5c1e53·985f0fae5·f4fa6636c) | 메일·청구서 PDF·서버 오류 문구 받는 사람 언어 · 로그인 KO/EN · 워크스페이스 시간대 · /en/insights·/en/guide · 영어 구조화 데이터·SNS 이미지 | ✅ 완료 |
+| 방문·가입 나라 집계 (6bab0e83b) | 관리자 나라별 방문·가입·유료 전환(IP 저장 안 함) · Fable 설계+완료 PASS | ✅ 완료 |
+| Q note 여러 기기 녹음 (f41f111eb·bd5126d69·6d88d0829·342ba0881) | 녹음 잠금 = 살아 있는 연결 · 다른 기기 실시간 보기·이어받기 · 화면 밖 녹음 엔진 · Fable 설계+재검증 PASS | ✅ 완료 |
+| Q note «내 역할» (5f70b03d7) | 답하는 쪽/듣는 쪽 · 듣는 쪽은 자동 답 안 찾음 · Fable DESIGN-FIX | ✅ 완료 |
+| Q note 받아쓰기·번역 (b49fad24d·f276e8863·bf3b49969·a3c650d95·88e828f8c) | 말하는 중 글자·번역 바로 · 끊기면 다시 잇기 · 녹음 중 입력 멈춤 · 녹음 중 설정 바꾸기 · Fable DESIGN-READY | ✅ 완료 |
+| Q note 노트에게 묻기 (22f7168fa) | 녹음 중·저장 후 지금까지 녹취에서 AI 답 · 나만 보는 질문 · 근거 칩 · Fable 1차 FAIL → 2차 PASS | ✅ 완료 |
+| Q note 내려받기·다국어 (8a941004a·f40af457c·0a6a06291) | PDF·워드·인쇄 · 요약 출력 언어 규칙 · 다국어 회의 단계 0(병합기) — 1b 는 과금 배수 답 기다림 | ✅ 완료(일부 답 기다림) |
+| 채팅 첨부 삭제 연동 · 파일 카드 삭제 (c1b75d264·87c440b33) | 원본 휴지통 → 채팅 첨부 숨김 · 복구 시 돌아옴 · 카드에서 바로 삭제 · Fable 설계+완료 FAIL→PASS | ✅ 완료 |
+| 작은 고침 | 사람 카드 지워진 멤버 · 확인 필요 갈래 필터 한 줄 · 빌드 타입 · 가드 래칫 · 밤 검사 검사기(delivver·socialadmin) · 영상 작업자 REPLAY_ONLY | ✅ 완료 |
+| Q위키 2곳 (개발완료 커밋) | file-trash-restore 카드 삭제·채팅 첨부 · record-meeting 노트에게 묻기·내 역할·여러 기기·내려받기 | ✅ 완료 |
+| dev 시험 고객 계정 되돌림 (개발완료 방) | 12/07 참여 신청 승인 시험이 client@test 를 ws6 멤버로 바꿔 밤 검사 3건(sigfloor·projectrefs·coeditors) 실패 — 감사 기록 스냅샷으로 되돌림 | ✅ 완료 |
+
+### 수정된 파일
+- `dev-backend/services/{billingCurrency,referral,geoCountry,landingCountryStats,chatAttachmentTrash,invoiceLang}.js`·`routes/{widget,plan_referral,admin_referral,landing_visits,stripeWebhook}.js` 외
+- `q-note/routers/live.py`·`services/llm_service.py` · `dev-frontend/src/pages/QNote/*`
+- `dev-backend/seed-wiki-content.js` (개발완료 커밋)
 
 ---
 
