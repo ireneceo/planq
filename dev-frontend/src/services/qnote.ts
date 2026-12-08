@@ -1,4 +1,6 @@
 import { apiFetch, getAccessToken } from '../contexts/AuthContext';
+import { deviceInfo, getDeviceId } from './recorderDevice';
+import type { RecorderDeviceKind, RecorderPlatform } from './recorderDevice';
 import { downloadBlob } from '../utils/download';
 
 const BASE = '/qnote/api';
@@ -126,7 +128,11 @@ export interface QNoteSession {
   meeting_answer_style?: string | null;
   meeting_answer_length?: string | null;
   keywords?: string[] | null;
-  recorder_lock?: { active: boolean; heartbeat_at: string | null; mine?: boolean } | null;
+  recorder_lock?: RecorderLockInfo | null;
+  /** 목록 전용 — 녹음이 지금 살아 있는가(status 가 아니라 서버 잠금으로) · 어느 기기(생성자에게만) */
+  recorder_live?: boolean;
+  recorder_device_kind?: RecorderDeviceKind | null;
+  recorder_platform?: RecorderPlatform | null;
   // 사이클 N+14 — visibility 4단계 (L1/L2/L3/L4)
   visibility?: 'L1' | 'L2' | 'L3' | 'L4' | null;
   project_id?: number | null;
@@ -315,16 +321,28 @@ export async function revokeSessionShareToken(sessionId: number): Promise<void> 
   if (!j.success) throw new Error(j.message || j.detail || 'revoke_failed');
 }
 
+export interface RecorderLockInfo {
+  active: boolean;
+  heartbeat_at: string | null;
+  mine?: boolean;
+  /** 이 기기(같은 저장소)의 다른 탭이 쥐고 있다 */
+  same_device?: boolean;
+  device_kind?: RecorderDeviceKind | null;
+  platform?: RecorderPlatform | null;
+  started_at?: string | null;
+}
+
 export interface RecorderLockError extends Error {
   status: number;
   heartbeat_at?: string | null;
+  lock?: RecorderLockInfo | null;
 }
 
-async function lockRequest(sessionId: number, action: 'acquire' | 'heartbeat' | 'release', token: string) {
+async function lockRequest(sessionId: number, action: 'acquire' | 'heartbeat' | 'release' | 'takeover', token: string) {
   const res = await apiFetch(`${BASE}/sessions/${sessionId}/recorder/${action}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ token }),
+    body: JSON.stringify({ token, ...deviceInfo() }),
   });
   if (res.status === 409) {
     let detail: any = null;
@@ -332,6 +350,7 @@ async function lockRequest(sessionId: number, action: 'acquire' | 'heartbeat' | 
     const err = new Error(detail?.message || 'recorder_locked') as RecorderLockError;
     err.status = 409;
     err.heartbeat_at = detail?.heartbeat_at ?? null;
+    err.lock = detail?.lock ?? null;
     throw err;
   }
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -346,6 +365,10 @@ export function heartbeatRecorderLock(sessionId: number, token: string) {
 }
 export function releaseRecorderLock(sessionId: number, token: string) {
   return lockRequest(sessionId, 'release', token).catch(() => false);
+}
+/** «이 기기로 옮겨 녹음» — 잠금을 새 토큰으로 바꾸고 지금 녹음 중인 기기의 연결을 닫는다(서버가 4009 로) */
+export function takeoverRecorderLock(sessionId: number, token: string) {
+  return lockRequest(sessionId, 'takeover', token);
 }
 
 interface ApiEnvelope<T> {
@@ -418,7 +441,10 @@ export async function listSessions(
 export async function getSession(sessionId: number, mineToken?: string | null) {
   // mineToken — 이 탭이 쥐고 있다고 믿는 녹음 락 토큰. 서버가 대조해 recorder_lock.mine 을 채운다.
   //   보내지 않으면 mine 은 언제나 false 라 기존 호출부는 동작이 안 바뀐다(운영 #388).
-  const qs = mineToken ? `?mine_token=${encodeURIComponent(mineToken)}` : '';
+  //   device_id — «이 기기의 다른 탭» 판정(same_device). 응답으로 돌아오지 않는다.
+  const p = new URLSearchParams({ device_id: getDeviceId() });
+  if (mineToken) p.set('mine_token', mineToken);
+  const qs = `?${p.toString()}`;
   const res = await apiFetch(`${BASE}/sessions/${sessionId}${qs}`);
   return handle<QNoteSession>(res);
 }
@@ -838,11 +864,22 @@ export async function getCachedAnswer(sessionId: number, utteranceId: number) {
  * Build WebSocket URL for /ws/live.
  * Auth via ?token= query (FastAPI ws_authenticate reads this).
  */
-export function buildLiveSocketUrl(sessionId: number): string {
+// lockToken — 이 연결이 쥔 녹음 잠금(2026-12-08 Fable U1). 서버가 잠금과 연결을 묶는다: 남이 쥐고 있으면 4009,
+//   소리를 받는 동안 서버가 심박하고 연결이 끊기면 서버가 반납한다.
+export function buildLiveSocketUrl(sessionId: number, lockToken?: string | null): string {
   const token = getAccessToken();
   if (!token) throw new Error('Not authenticated');
   const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-  return `${proto}//${window.location.host}/qnote/ws/live?session_id=${sessionId}&token=${encodeURIComponent(token)}`;
+  const lt = lockToken ? `&lock_token=${encodeURIComponent(lockToken)}` : '';
+  return `${proto}//${window.location.host}/qnote/ws/live?session_id=${sessionId}&token=${encodeURIComponent(token)}${lt}`;
+}
+
+/** 보는 기기 — 다른 기기가 녹음하는 동안 받아쓰기를 실시간으로 받는다(생성자 본인만 · 과금 없음) */
+export function buildWatchSocketUrl(sessionId: number): string {
+  const token = getAccessToken();
+  if (!token) throw new Error('Not authenticated');
+  const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+  return `${proto}//${window.location.host}/qnote/ws/watch?session_id=${sessionId}&token=${encodeURIComponent(token)}`;
 }
 
 

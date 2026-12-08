@@ -9,8 +9,9 @@
 //                 T5 새로고침 → beforeunload 창(dismiss=생존) · T6 로그아웃 → 확인창(취소=로그인·생존)
 //                 양성 대조군 P1: 탭 X → [녹음 멈추고 탭 닫기] → ③ 이 15초 안에 거짓으로 뒤집힌다(판정이 죽음을 잡는다)
 //                 음성 대조군 N1: 멈춘(paused) 뒤 메뉴 이동 → 확인창 0 · 같은 탭이 이동(과잉 차단 없음)
-//   미러 모드 390: M1 머리줄 버튼 이동 → 확인창(취소=생존·주소 그대로) · M2 뒤로 가기 → 확인창(취소=생존·주소 그대로)
-//                 P2: M1 → [녹음 멈추고 이동] → 이동됨 + ③ 거짓
+//   미러 모드 390 (2026-12-08 바뀜 · Fable U4): M1 머리줄 버튼 이동 → 묻지 않고 이동 + 녹음 계속 + 머리줄 «녹음 중» 알약
+//                 M2 뒤로 가기 → 묻지 않음 · M3 알약 → 그 노트 · P2: [중지] → ③ 거짓 + 알약 없음
+//   ③ 잠금은 이제 «서버가 보는 살아 있는 녹음 연결» 이다(화면 심박이 아니다) — 연결이 살아 있으면 참.
 require('./lib/mem-slot');
 const puppeteer = require('/opt/planq/dev-backend/node_modules/puppeteer');
 require('./lib/gate-header');
@@ -201,29 +202,38 @@ async function run() {
     const mStarted = await startRec(m, sid);
     push('미러 녹음 시작', mStarted, [JSON.stringify(await local(m))]);
     if (mStarted) {
+      // ★ 2026-12-08 (Irene «다른 메뉴를 가도 모바일은 계속 듣는 거지? 그럼 녹음중이라고 표시가 되어야 해» · Fable U4)
+      //   미러 모드는 이제 **묻지 않고 녹음을 이어 간다** — 녹음 엔진이 화면 밖에 살고, 머리줄에 «● 녹음 중» 알약이 뜬다.
       const p0 = (await local(m)).path;
-      // M1 머리줄 버튼(Q talk) → 확인창 → 취소
+      const pill = () => m.evaluate(() => { const e = document.querySelector('[data-testid="recording-pill"]'); if (!e) return null; const r = e.getBoundingClientRect(); const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return r.width > 0 && !!top && e.contains(top) ? (e.getAttribute('href') || '') : null; });
+      // M1 머리줄 버튼(Q talk) → 확인창 없이 이동 · 녹음은 계속(잠금 15초 뒤에도 살아 있음) · 알약 보임
       await m.click('[data-testid="mobile-header-talk"]').catch(() => null);
-      await sleep(1000);
+      await sleep(1500);
       const m1 = await local(m);
-      push('M1 미러 메뉴 이동 = 확인창', !!m1.dialog && m1.path === p0, [JSON.stringify(m1)]);
-      await clickDialogBtn(m, /^(녹음 계속하기|Keep recording)$/);
-      await aliveAfter('M1 취소 → 주소 그대로·녹음 생존', (l) => l.path === p0);
-      // M2 뒤로 가기 → 확인창 → 취소
-      await m.evaluate(() => { setTimeout(() => history.back(), 0); });
+      push('M1 미러 메뉴 이동 = 확인창 없이 이동', !m1.dialog && m1.path.startsWith('/talk'), [JSON.stringify(m1)]);
+      await sleep(LOCK_WAIT);
+      const m1lock = await lockActive(m, tok, sid);
+      const m1pill = await pill();
+      push('M1 이동 뒤에도 녹음 계속(flag·잠금) + 머리줄 알약', (await local(m)).flag && m1lock && !!m1pill && m1pill.includes(`/notes/${sid}`), [`lock=${m1lock} pill=${m1pill}`]);
+      // M2 다른 메뉴로 한 번 더 → 뒤로 가기도 묻지 않는다
+      await clickSidebar(m, '/tasks');
       await sleep(1200);
+      await m.evaluate(() => { setTimeout(() => history.back(), 0); });
+      await sleep(1500);
       const m2 = await local(m);
-      push('M2 미러 뒤로 가기 = 확인창·주소 그대로', !!m2.dialog && m2.path === p0, [JSON.stringify(m2)]);
-      await clickDialogBtn(m, /^(녹음 계속하기|Keep recording)$/);
-      await aliveAfter('M2 취소 → 녹음 생존', (l) => l.path === p0);
-      // P2 양성 대조군 — [녹음 멈추고 이동] → 실제로 이동 + 잠금 풀림
-      await m.click('[data-testid="mobile-header-talk"]').catch(() => null);
-      await sleep(900);
-      await clickDialogBtn(m, /^(녹음 멈추고 이동|Pause and leave)$/);
+      push('M2 미러 뒤로 가기 = 확인창 없음 · 녹음 계속', !m2.dialog && m2.flag, [JSON.stringify(m2)]);
+      // M3 알약 → 그 노트로 돌아오고 화면이 녹음 중 상태(정지 버튼)
+      await m.click('[data-testid="recording-pill"]').catch(() => null);
+      await sleep(2500);
+      const m3 = await local(m);
+      push('M3 알약 → 녹음 중인 노트로', m3.path.startsWith(p0.split('?')[0]) && m3.dom, [JSON.stringify(m3)]);
+      // P2 양성 대조군 — 노트에서 [중지] → 잠금 풀림 · 알약 사라짐(판정이 «멈춤» 을 잡는다)
+      await m.evaluate(() => { const b = [...document.querySelectorAll('button')].find((x) => /^(중지|Pause)$/.test((x.getAttribute('aria-label') || '').trim()) && x.getBoundingClientRect().width > 0); if (b) b.click(); });
       await sleep(LOCK_WAIT);
       const p2 = await local(m);
       const p2lock = await lockActive(m, tok, sid);
-      push('P2 대조군: 멈추고 이동 → /talk·잠금 풀림', p2.path.startsWith('/talk') && !p2.flag && !p2lock, [`lock=${p2lock} ${JSON.stringify(p2)}`]);
+      const p2pill = await pill();
+      push('P2 대조군: 중지 → flag 꺼짐·잠금 풀림·알약 없음', !p2.flag && !p2lock && !p2pill, [`lock=${p2lock} pill=${p2pill} ${JSON.stringify(p2)}`]);
     }
   } catch (e) {
     results.push({ name: 'recleave:error', fail: 1, fatal: 1, details: [String(e && e.stack || e).slice(0, 400)] });

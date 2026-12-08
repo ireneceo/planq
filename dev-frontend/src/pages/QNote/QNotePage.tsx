@@ -26,7 +26,7 @@ import FloatingMenu from '../../components/Common/FloatingMenu';
 import { getDefaultLanguageFromBrowser } from '../../constants/languages';
 import type { StartConfig } from './StartMeetingModal';
 import { getLanguageByCode } from '../../constants/languages';
-import { useAuth, getAccessToken, apiFetch } from '../../contexts/AuthContext';
+import { useAuth, apiFetch } from '../../contexts/AuthContext';
 import { useReallyVisible } from '../../contexts/TabActiveContext';
 import { useRecordingLeaveGuard } from './useRecordingLeaveGuard';
 import { useTabTitle } from '../../hooks/useTabTitle';
@@ -51,14 +51,13 @@ import {
   createPriorityQA,
   uploadPriorityQACSV,
   listQAPairs,
-  acquireRecorderLock,
-  heartbeatRecorderLock,
-  releaseRecorderLock,
   changeSessionVisibility,
   generateSessionSummary,
 } from '../../services/qnote';
 import type { QNoteSession, QNoteUtterance, QNoteSpeaker, SpeakerCandidate } from '../../services/qnote';
-import { LiveSession } from '../../services/qnoteLive';
+import { startRecorder, stopRecorder, getRecorderState, reloadRecorderSettings, isRecorderLive, recallLockToken } from '../../services/qnoteRecorder';
+import { useRecorderBinding, recorderStopText, shouldShowPhoneTip } from './useRecorderBinding';
+import RecorderLockBar from './RecorderLockBar';
 import type { LiveEvent } from '../../services/qnoteLive';
 import { mapApiError } from '../../utils/apiError';
 import {
@@ -386,7 +385,7 @@ const QNotePage = ({ scope, onRecordingChange }: QNotePageProps = {}) => {
       // 녹음 중인 세션을 지우는 경우 — 삭제 전에 먼저 마이크를 끄고 락을 반납한다.
       // 안 그러면 세션은 사라졌는데 녹음은 계속 도는 "정지 버튼 없는 좀비"가 되고,
       // 언마운트 cleanup 도 activeSession 이 null 이라 락을 영영 반납하지 못한다.
-      if (recordingSessionIdRef.current === sessionId) stopRecordingForNavigation();
+      if (getRecorderState()?.sessionId === sessionId) stopRecordingForNavigation();
       await deleteSession(sessionId);
       setSessions(prev => prev.filter(s => s.id !== sessionId));
       if (activeSession?.id === sessionId) { setActiveSession(null); setPhase('empty'); }
@@ -675,32 +674,8 @@ const QNotePage = ({ scope, onRecordingChange }: QNotePageProps = {}) => {
     return () => window.clearTimeout(t);
   }, [liveNotice]);
 
-  const liveRef = useRef<LiveSession | null>(null);
-  // ── Recorder lock (동시 녹음 방지) ──
-  // 이 탭이 녹음을 "쥐고 있을 때만" 토큰이 존재. heartbeat 5초, 서버는 30초 stale 로 판정.
-  const recorderTokenRef = useRef<string | null>(null);
-  // ★ 2026-08-27 운영 #388 — 락 토큰을 **앱 재시작 너머로** 기억한다.
-  //   ref 는 컴포넌트가 다시 마운트되면 사라지는데(아이폰 앱 백그라운드 복귀가 대표적)
-  //   서버 락은 stale(12초)까지 살아 있다. 그 창에서 폴링이 "락 있음" 만 보고
-  //   "다른 탭/기기에서 녹음 중" 을 띄웠다 — 남이 아니라 **자기 락에 자기가 막힌 것**이다.
-  //   토큰을 되찾아 오면 서버가 mine=true 로 답하므로 배너가 뜨지 않고, 반납·심박도 이어진다.
-  const lockKeyOf = (sid: number) => `planq_qnote_lock_${sid}`;
-  const rememberLockToken = (sid: number, tok: string | null) => {
-    try {
-      if (tok) localStorage.setItem(lockKeyOf(sid), tok);
-      else localStorage.removeItem(lockKeyOf(sid));
-    } catch { /* 사파리 프라이빗 등 — 기억 못 해도 12초 뒤 stale 로 회복된다 */ }
-  };
-  const recallLockToken = (sid: number): string | null => {
-    try { return localStorage.getItem(lockKeyOf(sid)); } catch { return null; }
-  };
-  const heartbeatTimerRef = useRef<number | null>(null);
-  // ★ 녹음 중인 세션 id 를 **락 획득 시점에 고정**한다.
-  //   heartbeat 가 activeSessionRef 를 따라가면, 녹음 중에 새 메모를 만드는 것만으로
-  //   심박이 엉뚱한 세션 id 로 나가 409 를 받고 → 녹음이 강제 중단됐다.
-  //   심박의 대상은 "화면에 보이는 세션"이 아니라 "내가 락을 쥔 세션"이다.
-  const recordingSessionIdRef = useRef<number | null>(null);
-  const [lockedByOther, setLockedByOther] = useState(false);
+  // 녹음(마이크·연결·잠금)은 화면 밖 엔진(services/qnoteRecorder)에 산다 — 폰에서 메뉴를 옮겨도 이어진다(2026-12-08 Fable U4).
+  //   다른 기기 잠금·보는 연결은 useRecorderBinding(아래, handleLiveEvent 뒤).
   const speakersRef = useRef<QNoteSpeaker[]>([]);
   const activeSessionRef = useRef<QNoteSession | null>(null);
   const pendingRef = useRef<PendingBuffer | null>(null);  // 즉시 읽기용
@@ -803,77 +778,6 @@ const QNotePage = ({ scope, onRecordingChange }: QNotePageProps = {}) => {
     }
   }, [urlSessionId, phase]);
 
-  useEffect(() => {
-    // 탭 닫기/새로고침/네비게이션 시 fetch keepalive 로 락 해제.
-    // sendBeacon 은 Authorization 헤더를 못 보내므로 JWT 기반 인증에서는 사용 불가.
-    // fetch(..., { keepalive: true }) 는 탭 종료 후에도 최대 64KB 요청 보장 + 헤더 허용.
-    const handleUnload = () => {
-      const tok = recorderTokenRef.current;
-      // 반납 대상은 "화면에 보이는 세션"이 아니라 "락을 쥔 세션" (heartbeat 와 동일 기준)
-      const sid = recordingSessionIdRef.current;
-      if (!tok || !sid) return;
-      try {
-        const accessToken = getAccessToken();
-        fetch(`/qnote/api/sessions/${sid}/recorder/release`, {
-          method: 'POST',
-          keepalive: true,
-          headers: {
-            'Content-Type': 'application/json',
-            ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
-          },
-          body: JSON.stringify({ token: tok }),
-        }).catch(() => { /* noop */ });
-      } catch { /* noop */ }
-    };
-    // ★ 반납은 pagehide 에서만 — beforeunload 는 «머무르기» 를 고를 수 있는 순간이다(services/recordingGuard 가 묻는다).
-    //   거기서 반납하면 머물러도 잠금이 이미 풀려 심박이 깨진다.
-    window.addEventListener('pagehide', handleUnload);
-    return () => {
-      window.removeEventListener('pagehide', handleUnload);
-      liveRef.current?.stop();
-      liveRef.current = null;
-      if (heartbeatTimerRef.current) { window.clearInterval(heartbeatTimerRef.current); heartbeatTimerRef.current = null; }
-      // React 언마운트(SPA 라우팅)에서는 fetch 로 정상 release
-      const tok = recorderTokenRef.current;
-      const sid = recordingSessionIdRef.current;
-      if (tok && sid) {
-        releaseRecorderLock(sid, tok);
-        rememberLockToken(sid, null);   // 기억도 같이 버린다 — 죽은 토큰을 들고 되묻지 않게
-        recorderTokenRef.current = null;
-        recordingSessionIdRef.current = null;
-      }
-    };
-  }, []);
-
-  // 다른 탭에서 이 세션을 녹음 중인지 주기 폴링 (내가 녹음 중이 아닐 때만)
-  useEffect(() => {
-    if (!activeSession) return;
-    if (phase !== 'prepared' && phase !== 'paused') return;
-    if (recorderTokenRef.current) return; // 내가 락을 쥐고 있으면 스킵
-    if (!reallyVisible) return;           // 9b — 숨은 탭에선 락 폴링 정지(활성 복귀 시 재실행)
-    let cancelled = false;
-    const check = async () => {
-      try {
-        // 지난 실행에서 내가 쥐었던 토큰을 같이 보낸다 — 서버가 "그 락이 너의 것인지" 를 답해준다.
-        const mineTok = recorderTokenRef.current || recallLockToken(activeSession.id);
-        const detail = await getSession(activeSession.id, mineTok);
-        if (cancelled) return;
-        const lock = detail.recorder_lock;
-        // **남이 쥐고 있을 때만** 막는다. 내 옛 락이면 배너를 띄우지 않고 조용히 잊는다
-        //   (12초 뒤 stale 로 풀리고, 그 전에 녹음을 누르면 같은 토큰이라 서버가 통과시킨다).
-        const lockedByOther = !!lock?.active && !lock?.mine;
-        if (lock?.active && lock?.mine && !recorderTokenRef.current) {
-          recorderTokenRef.current = mineTok;   // 내 락을 되찾는다 — 반납·심박이 다시 이어진다
-        }
-        if (!lock?.active) rememberLockToken(activeSession.id, null);
-        setLockedByOther(lockedByOther);
-      } catch { /* noop */ }
-    };
-    check();
-    const iv = window.setInterval(check, 4000);
-    return () => { cancelled = true; window.clearInterval(iv); };
-  }, [activeSession?.id, phase, reallyVisible]);
-
   // ── pending 을 블록으로 커밋 — 각 문장을 독립 블록으로 생성 (merge 없음) ──
   const commitPendingAsBlock = useCallback((p: PendingBuffer, kind: BlockKind) => {
     const dedup = (segs: BlockSegment[]) => {
@@ -895,7 +799,8 @@ const QNotePage = ({ scope, onRecordingChange }: QNotePageProps = {}) => {
       lastEnd: p.lastEnd,
       lastDgSpeakerId: p.dgSpeakerId,
     };
-    setBlocks((prev) => [...prev, newBlock]);
+    // 같은 발화가 두 번 오면(보는 기기: 다시 그린 본문 + 실시간 사건) 한 번만 — utterance_id 로 거른다(Fable U2)
+    setBlocks((prev) => (newBlock.segments.some((n) => prev.some((b) => b.segments.some((x) => x.utteranceId === n.utteranceId))) ? prev : [...prev, newBlock]));
   }, []);
 
   // pending 강제 flush (pause/end/speaker-change/silence 시)
@@ -910,25 +815,26 @@ const QNotePage = ({ scope, onRecordingChange }: QNotePageProps = {}) => {
   // ── 녹음 보호 가드 ────────────────────────────────────
   //   녹음을 죽이는 경로가 무경고로 열려 있었다. 실사고: 답변 카드를 접으면 포커스가 버튼으로 가고,
   //   그 상태에서 방향키를 누르면 useListKeyboardNav(window 전역 리스너)가 세션을 넘겨
-  //   openReview → liveRef.stop() 으로 **마이크가 그 자리에서 죽었다**.
+  //   openReview → 마이크 stop 으로 **마이크가 그 자리에서 죽었다**.
   //   더 나쁜 경로도 있었다 — 활성 세션 행 재클릭(토글 해제)은 stop 도 없이 화면만 비워
   //   "정지 버튼 없는 좀비 녹음"을 만들었다.
   //   원칙: 녹음은 사용자가 명시적으로 확인해야만 끊긴다.
   const [recGuard, setRecGuard] = useState<null | { run: () => void }>(null);
-  const isRecordingNow = () => phase === 'recording' && !!liveRef.current;
+  const isRecordingNow = () => phase === 'recording' && !!getRecorderState();
 
-  // 확인 후 실제 중단 — stop + heartbeat 정지 + 락 반납까지 한 번에 (좀비 방지)
-  const stopRecordingForNavigation = () => {
-    liveRef.current?.stop();
-    liveRef.current = null;
-    if (heartbeatTimerRef.current) { window.clearInterval(heartbeatTimerRef.current); heartbeatTimerRef.current = null; }
+  // ★ 녹음 정리는 이 함수 하나 (2026-12-08 Fable 설계 U0 — docs/QNOTE_MULTIDEVICE_RECORDING_DESIGN.md)
+  //   마이크 끄기 · 심박 멈춤 · 잠금 반납 · 기억해 둔 잠금 토큰 지우기 · ref 비우기. 일시 정지·연결 끊김·잠금 상실·
+  //   시작 실패·종료·이동이 모두 이것을 부른다 — 경로마다 베끼면 한 곳(옛 closed)이 심박을 살려 둬 자기 잠금에 막혔다.
+  //   phase 는 부르는 쪽이 정한다(종료는 review, 나머지는 paused).
+  const teardownRecording = useCallback(() => {
+    stopRecorder();
     clearInterim();
     flushPending();
-    const tok = recorderTokenRef.current;
-    const sid = recordingSessionIdRef.current;
-    if (tok && sid) { releaseRecorderLock(sid, tok); rememberLockToken(sid, null); }
-    recorderTokenRef.current = null;
-    recordingSessionIdRef.current = null;
+  }, [clearInterim, flushPending]);
+
+  // 확인 후 실제 중단 — 정리 + phase 내림
+  const stopRecordingForNavigation = () => {
+    teardownRecording();
     // phase 도 같이 내린다. 안 내리면 마이크는 죽었는데 빨간 뱃지·정지 버튼이 남고
     // (음성노트 모달을 취소한 경우) 방향키 nav 도 계속 잠긴 채로 남는다.
     // 이동 대상이 phase 를 다시 정하는 경로(openReview·토글 해제)는 그 값이 덮어쓴다.
@@ -945,7 +851,7 @@ const QNotePage = ({ scope, onRecordingChange }: QNotePageProps = {}) => {
   //   web_conference 캡처는 사용자가 회의 탭에 가 있는 게 정상 사용이라 Q Note 탭은 hidden —
   //   "hidden + 입력 중 아님" 조건이 그대로 맞아떨어져 배포가 뜰 때마다 녹음이 소리 없이 죽었다.
   //   + 메뉴 이동·탭 닫기·새로고침·로그아웃·전환 보호(services/recordingGuard). 프로젝트 탭이면 부모에게도 알린다(트리 유지).
-  useRecordingLeaveGuard(phase === 'recording', stopRecordingForNavigation, onRecordingChange);
+  useRecordingLeaveGuard(phase === 'recording', onRecordingChange);
 
   // 새 메모 즉시 생성 (사이클 N+22 드롭다운 경로). guardRecording 이 감쌀 수 있게 함수로 분리.
   const createMemoSession = async () => {
@@ -1039,13 +945,10 @@ const QNotePage = ({ scope, onRecordingChange }: QNotePageProps = {}) => {
     const _t0 = performance.now();
     // eslint-disable-next-line no-console
     console.log(`[QNOTE-TIMING] openReview(${sessionId}) start`);
-    if (liveRef.current) {
-      liveRef.current.stop();
-      liveRef.current = null;
-    }
     flushPending();
     try {
-      const detail = await getSession(sessionId);
+      // 지난 실행에서 내가 쥐었던 잠금 토큰을 같이 보낸다 — 서버가 recorder_lock.mine 으로 «내 잠금» 을 가려 준다(D3).
+      const detail = await getSession(sessionId, recallLockToken(sessionId));
       // eslint-disable-next-line no-console
       console.log(`[QNOTE-TIMING] ${Math.round(performance.now() - _t0)}ms getSession done (${detail.utterances?.length || 0} utt)`);
       // ★ 2026-09-11 (WORKSPACE_SCOPE_DESIGN Q6) — q-note 는 **본인 세션이면** 워크스페이스를 가리지 않고 돌려준다.
@@ -1128,7 +1031,8 @@ const QNotePage = ({ scope, onRecordingChange }: QNotePageProps = {}) => {
         detail.status === 'prepared' ? 'prepared' : 'paused';
       setPhase(nextPhase);
       // 다른 탭/기기가 이 세션을 이미 녹음 중이면 lockedByOther = true
-      setLockedByOther(!!detail.recorder_lock?.active);
+      // ★ 내 옛 잠금(앱을 다시 연 직후 12초 안)이면 막지 않는다 — 자기 잠금에 자기가 막히던 것(D3)
+      setOtherLock(detail.recorder_lock?.active && !detail.recorder_lock?.mine ? detail.recorder_lock : null);
       // paused 로 진입 시 서버 utterances 에서 blocks 재구성 → 화면에 바로 노출.
       // review 는 useMemo(reviewBlocks) 사용하므로 blocks 는 비움.
       if (nextPhase === 'paused') {
@@ -1406,21 +1310,31 @@ const QNotePage = ({ scope, onRecordingChange }: QNotePageProps = {}) => {
       setLiveError(t('page.errors.noAudio', { defaultValue: '마이크에서 소리가 들어오지 않습니다. 다른 앱이 마이크를 쓰고 있는지, 입력 장치가 맞는지 확인해 주세요.' }) as string);
       return;
     }
-    if (ev.type === 'closed') {
-      // 비용폭탄 C1 — 서버가 error JSON 을 close 전에 flush 못한 경우 대비, close code 로도 안내.
-      const codeKey: Record<number, string> = {
-        4030: 'page.errors.quotaExceeded',
-        4031: 'page.errors.notMember',
-        4029: 'page.errors.tooManyRecordings',
-      };
-      if (ev.code && codeKey[ev.code]) setLiveError(t(codeKey[ev.code]) as string);
+    // 녹음 엔진(services/qnoteRecorder)이 이미 정리를 끝내고 보낸 사건들 — 화면은 안내와 phase 만.
+    //   ★ 2026-12-08 (Irene «녹음하다 다시 키면 자꾸 다른 디바이스에서 하고 있대 … 앱을 닫았다 다시 열면 되고») 정리는 엔진 한 곳(D1).
+    if (ev.type === 'closed' || ev.type === 'recorder_moved' || ev.type === 'recorder_needs_tap') {
+      clearInterim();
+      flushPending();
+      setLiveError(recorderStopText(ev, t));
       setPhase((p) => (p === 'recording' ? 'paused' : p));
       return;
     }
-  }, [commitPendingAsBlock, liveErrorText, t]);
+    if (ev.type === 'recorder_reconnecting') { setLiveError(t('page.errors.recorderReconnecting', '연결이 끊겨 다시 잇는 중이에요…') as string); return; }
+    if (ev.type === 'recorder_resumed') {
+      setLiveError(null);
+      if (ev.gapSec >= 5) setLiveNotice(t('page.errors.recorderResumed', { defaultValue: '다시 이어서 녹음해요 — {{sec}}초 동안은 녹음되지 않았어요.', sec: ev.gapSec }) as string);
+      return;
+    }
+  }, [commitPendingAsBlock, liveErrorText, t, clearInterim, flushPending]);
+
+  // 녹음 엔진·다른 기기 잠금·보는 연결(받아쓰기 실시간) — pages/QNote/useRecorderBinding
+  const { tabId, otherLock, setOtherLock, watching } = useRecorderBinding({
+    activeSessionId: activeSession?.id ?? null, phase, setPhase, reallyVisible, onEvent: handleLiveEvent,
+  });
+  const lockedByOther = !!otherLock;
 
   // ── 녹음 시작 ──────────────────────────────────────────
-  const startRecording = async () => {
+  const startRecording = async (opts?: { takeover?: boolean }) => {
     if (!activeSession) {
       setLiveError(t('page.errors.noActiveSession'));
       return;
@@ -1455,82 +1369,17 @@ const QNotePage = ({ scope, onRecordingChange }: QNotePageProps = {}) => {
       setLiveNotice(t('page.errors.reshareTab'));
     }
 
-    // ── 1. 녹음 락 획득 — 다른 탭/기기가 이미 녹음 중이면 409 → 차단
-    const token = (crypto as any).randomUUID ? (crypto as any).randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    // ── 잠금 + 마이크 + 연결은 엔진이 한다(services/qnoteRecorder). 409 = 다른 기기·탭이 녹음 중 → 배너 한 곳(RecorderLockBar)만.
+    //   takeover = «이 기기로 옮겨 녹음»: 이 기기 마이크를 먼저 얻고, 잠금을 넘겨받고, 그 기기의 연결을 서버가 닫는다.
     try {
-      await acquireRecorderLock(activeSession.id, token);
-      recorderTokenRef.current = token;
-      rememberLockToken(activeSession.id, token);
-      recordingSessionIdRef.current = activeSession.id;   // 심박 대상 고정 (activeSession 이 바뀌어도 불변)
-      setLockedByOther(false);
-    } catch (err: any) {
-      if (err?.status === 409) {
-        setLockedByOther(true);
-        setLiveError(t('page.errors.recorderLocked', '이 회의는 다른 탭/기기에서 이미 녹음 중입니다. 그쪽에서 먼저 일시 정지하거나 종료해주세요.'));
-        return;
-      }
-      setLiveError(t('page.errors.startPrefix', { hint: err?.message || 'lock failed' }));
-      return;
-    }
-
-    const live = new LiveSession({
-      sessionId: activeSession.id,
-      captureMode,
-      onEvent: handleLiveEvent,
-    });
-    try {
-      await live.start();
-      liveRef.current = live;
+      await startRecorder({ sessionId: activeSession.id, captureMode, tabId, takeover: opts?.takeover });
+      setOtherLock(null);
       setPhase('recording');
-      // ── 2. heartbeat 시작 (5초) — 실패(409) 시 녹음 즉시 중단
-      if (heartbeatTimerRef.current) window.clearInterval(heartbeatTimerRef.current);
-      heartbeatTimerRef.current = window.setInterval(async () => {
-        const tok = recorderTokenRef.current;
-        // ★ activeSessionRef 가 아니라 락을 쥔 세션 id 로 보낸다 (녹음 중 새 메모 생성 시 오발사 차단)
-        const recSid = recordingSessionIdRef.current;
-        if (!tok || !recSid) return;
-        try {
-          await heartbeatRecorderLock(recSid, tok);
-        } catch (e: any) {
-          if (e?.status === 409) {
-            // ★ 2026-08-29 (Irene: "녹음 중에 끊기고 다른 사람이 들어왔다는 오류도 있으면 안되고")
-            //   409 를 곧바로 "남이 가로챘다" 로 읽지 않는다. 락이 stale 로 풀렸다가
-            //   비어 있는 경우에도 토큰이 어긋나 같은 409 가 오는데, 그때 녹음을 끊으면
-            //   **아무도 없는데 남 탓을 하며 녹음이 죽는다**. 통화 중 신호가 잠깐 끊기는
-            //   모바일에서 실제로 걸리는 창이다.
-            //   그래서 한 번 되찾아 본다 — 서버는 진짜로 남이 살아 있을 때만 다시 409 를 준다
-            //   (recorder_acquire: active 이고 토큰이 다를 때만 409). 되찾으면 그대로 이어 녹음한다.
-            const recovered = await (async () => {
-              try {
-                const fresh = (crypto as any).randomUUID
-                  ? (crypto as any).randomUUID()
-                  : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
-                await acquireRecorderLock(recSid, fresh);
-                recorderTokenRef.current = fresh;
-                rememberLockToken(recSid, fresh);
-                return true;
-              } catch { return false; }
-            })();
-            if (recovered) return;   // 남이 없었다 — 녹음은 끊지 않는다
-
-            // 진짜로 다른 탭/기기가 쥐고 있다 → 현재 녹음 중단
-            if (heartbeatTimerRef.current) { window.clearInterval(heartbeatTimerRef.current); heartbeatTimerRef.current = null; }
-            recorderTokenRef.current = null;
-            rememberLockToken(recSid, null);
-            recordingSessionIdRef.current = null;
-            liveRef.current?.stop();
-            liveRef.current = null;
-            clearInterim();
-            flushPending();
-            setPhase('paused');
-            setLockedByOther(true);
-            setLiveError(t('page.errors.recorderLost', '다른 탭에서 녹음을 이어받아 현재 탭의 녹음이 중단되었습니다.'));
-          }
-        }
-      }, 5000);
-    } catch (err) {
+      if (shouldShowPhoneTip()) setLiveNotice(t('page.errors.phoneTip', '화면을 끄거나 앱을 내리면 녹음이 멈춰요. 녹음하는 동안 화면을 켜 둘게요.') as string);
+    } catch (err: any) {
+      if (err?.status === 409) { setOtherLock(err.lock || { active: true, heartbeat_at: err.heartbeat_at ?? null }); return; }
       const msg = err instanceof Error ? err.message : String(err);
-      console.error('[QNote] live.start failed:', err);
+      console.error('[QNote] start recording failed:', err);
       let hint = mapApiError(err, tErr);
       if (/Permission denied|NotAllowedError/i.test(msg)) {
         hint = t('page.errors.permissionDenied');
@@ -1540,38 +1389,13 @@ const QNotePage = ({ scope, onRecordingChange }: QNotePageProps = {}) => {
         hint = t('page.errors.serverConnection');
       }
       setLiveError(t('page.errors.startPrefix', { hint }));
-      live.stop();
-      // live.start 실패 → 방금 획득한 락 해제
-      if (heartbeatTimerRef.current) { window.clearInterval(heartbeatTimerRef.current); heartbeatTimerRef.current = null; }
-      // 반납 대상은 다른 경로와 동일하게 "락을 쥔 세션" 기준으로 읽는다 (표기 통일)
-      if (recorderTokenRef.current && recordingSessionIdRef.current) {
-        await releaseRecorderLock(recordingSessionIdRef.current, recorderTokenRef.current);
-        recorderTokenRef.current = null;
-        recordingSessionIdRef.current = null;
-      }
     }
   };
 
-  // 락 정리 공통 유틸
-  const releaseLockIfHeld = useCallback(async () => {
-    if (heartbeatTimerRef.current) { window.clearInterval(heartbeatTimerRef.current); heartbeatTimerRef.current = null; }
-    const tok = recorderTokenRef.current;
-    const sid = recordingSessionIdRef.current;
-    if (tok && sid) {
-      await releaseRecorderLock(sid, tok);
-    }
-    recorderTokenRef.current = null;
-    recordingSessionIdRef.current = null;
-  }, []);
-
   // ── 녹음 일시 중지 ────────────────────────────────────
   const pauseRecording = async () => {
-    liveRef.current?.stop();
-    liveRef.current = null;
-    clearInterim();
-    flushPending();
+    teardownRecording();
     setPhase('paused');
-    await releaseLockIfHeld();
   };
 
   // 설정이 바뀌어 다시 시작해야 하면: 녹음 중이면 잠시 멈춘다(옛 설정으로 계속 받아쓰는 것이 문제 그 자체다).
@@ -1596,17 +1420,16 @@ const QNotePage = ({ scope, onRecordingChange }: QNotePageProps = {}) => {
   //   모달은 activeSession 만 있으면 되므로 기다리지 않는다.
   const endMeeting = async (opts?: { thenSaveToSale?: boolean }) => {
     if (opts?.thenSaveToSale) setSaveToSaleOpen(true);
-    liveRef.current?.stop();
-    liveRef.current = null;
+    const sid = activeSession?.id ?? null;
+    // 엔진이 **이 노트를** 녹음 중일 때만 멈춘다(폰에서 다른 노트를 녹음 중일 수 있다) — 잠금 반납도 엔진이
+    if (sid != null && getRecorderState()?.sessionId === sid) stopRecorder();
     clearInterim();
     flushPending();
-    const sid = activeSession?.id ?? null;
     // ── 슬로우 종료 fix (N+88, docs/QNOTE_POSTSESSION_REDESIGN §1-A) ──
     //   blocks(라이브 누적 transcript)가 이미 있어 review 가 즉시 렌더됨. DB 재조회(updateSession+getSession)를
     //   기다리지 않고 바로 전환 → 체감 지연 제거. status 변경·세션 새로고침·락 해제는 백그라운드.
     setPhase('review');
     setPendingConfig(null);
-    void releaseLockIfHeld();
     if (sid != null) {
       void (async () => {
         try {
@@ -1738,8 +1561,8 @@ const QNotePage = ({ scope, onRecordingChange }: QNotePageProps = {}) => {
       });
       // #241 — 녹음 중이면 서버의 번역 설정 캐시를 갱신시킨다.
       //   live.py 는 연결 시 1회만 읽으므로 이게 없으면 "회의 도중 켰는데 안 나온다" 가 된다.
-      liveRef.current?.reloadSettings();
-      if (langChanged && liveRef.current) setSettingsRestart(true);
+      if (getRecorderState()?.sessionId === activeSession.id) reloadRecorderSettings();
+      if (langChanged && isRecorderLive() && getRecorderState()?.sessionId === activeSession.id) setSettingsRestart(true);
       // 새로 추가된 Priority Q&A
       for (const pq of cfg.priorityQAs) {
         try {
@@ -1847,10 +1670,7 @@ const QNotePage = ({ scope, onRecordingChange }: QNotePageProps = {}) => {
     pendingRef.current = null;
     setPending(null);
     try {
-      if (liveRef.current) {
-        liveRef.current.stop();
-        liveRef.current = null;
-      }
+      if (getRecorderState()) stopRecorder();
 
       const created = await createSession({
         business_id: businessId,
@@ -2896,32 +2716,33 @@ const QNotePage = ({ scope, onRecordingChange }: QNotePageProps = {}) => {
           {filteredSessions.map((session) => {
             const isActive = activeSession?.id === session.id;
             const isTextMemo = session.input_type === 'text';
-            // 메모 (text) 와 회의 (voice) 별로 status label / 색 분리
+            // «녹음 중» 은 서버가 보는 살아 있는 녹음 연결로 판정한다(Fable M5 — 노트 상태값만 보면 끊긴 녹음도 두 기기에서 «녹음 중»)
+            const st = session.recorder_live === true ? 'recording' : (session.status === 'recording' && session.recorder_live === false ? 'paused' : session.status);
             const statusLabel = isTextMemo
               ? t('page.memoStatus', { defaultValue: '메모' })
-              : (session.status === 'recording' ? t('page.sessionStatus.recording') :
-                 session.status === 'processing' ? t('page.sessionStatus.processing') :
-                 session.status === 'failed' ? t('page.sessionStatus.failed') :
-                 session.status === 'paused' ? t('page.sessionStatus.paused') :
+              : (st === 'recording' ? t('page.sessionStatus.recording') :
+                 st === 'processing' ? t('page.sessionStatus.processing') :
+                 st === 'failed' ? t('page.sessionStatus.failed') :
+                 st === 'paused' ? t('page.sessionStatus.paused') :
                  // ★ 2026-09-07 — 'ended' 를 넣는다. q-note 는 종료된 세션을 'ended' 로도 쓰는데
                  //   (services/database.py:126 "share 활성화 조건: status='ended'") 이 사슬에 없어
                  //   **기본값 '대기' 로 떨어졌다** — 끝난 노트가 목록에서 "대기" 로 보였다.
                  //   CLAUDE.md 2026-08-30 사고와 같은 뿌리이고, 그때 상세 phase 만 고치고
                  //   **목록 라벨은 못 고친 채 남아 있었다**(오늘 코드로 확인).
-                 (session.status === 'completed' || session.status === 'ended') ? t('page.sessionStatus.completed') :
-                 session.status === 'prepared' ? t('page.sessionStatus.prepared') :
+                 (st === 'completed' || st === 'ended') ? t('page.sessionStatus.completed') :
+                 st === 'prepared' ? t('page.sessionStatus.prepared') :
                  // ★ 모르는 값은 **보이게** 렌더한다. '대기' 로 삼키면 다음에 상태가 늘 때
                  //   또 조용히 틀린다(CLAUDE.md "알 수 없는 값은 보이게 렌더").
-                 (session.status ? String(session.status) : t('page.sessionStatus.pending')));
+                 (st ? String(st) : t('page.sessionStatus.pending')));
             // Q Task 파스텔 pill 팔레트와 통일 (bg / fg 2톤)
             const statusStyle: { bg: string; fg: string } = isTextMemo
               ? { bg: '#F0FDFA', fg: '#0F766E' }   // teal — text 메모 표식 (MemoFab 와 같은 톤)
-              : (session.status === 'recording' ? { bg: '#FEE2E2', fg: '#B91C1C' } :
-                 session.status === 'processing' ? { bg: '#FEF3C7', fg: '#92400E' } :
-                 session.status === 'failed' ? { bg: '#FEE2E2', fg: '#B91C1C' } :
-                 session.status === 'paused' ? { bg: '#FEF3C7', fg: '#92400E' } :
-                 (session.status === 'completed' || session.status === 'ended') ? { bg: '#E2E8F0', fg: '#475569' } :
-                 session.status === 'prepared' ? { bg: '#CCFBF1', fg: '#0F766E' } :
+              : (st === 'recording' ? { bg: '#FEE2E2', fg: '#B91C1C' } :
+                 st === 'processing' ? { bg: '#FEF3C7', fg: '#92400E' } :
+                 st === 'failed' ? { bg: '#FEE2E2', fg: '#B91C1C' } :
+                 st === 'paused' ? { bg: '#FEF3C7', fg: '#92400E' } :
+                 (st === 'completed' || st === 'ended') ? { bg: '#E2E8F0', fg: '#475569' } :
+                 st === 'prepared' ? { bg: '#CCFBF1', fg: '#0F766E' } :
                  { bg: '#F1F5F9', fg: '#64748B' });
             const participants = session.participants || [];
             const participantNames = participants.map((p) => p.name).join(', ');
@@ -2990,7 +2811,7 @@ const QNotePage = ({ scope, onRecordingChange }: QNotePageProps = {}) => {
               <SessDelTitle>{t('page.sessionDeleteTitle', { defaultValue: '이 노트를 삭제할까요?' }) as string}</SessDelTitle>
               <SessDelDesc>{t('page.sessionDeleteDesc', { defaultValue: '발화·문서·QA 등 모든 데이터가 함께 삭제됩니다. 되돌릴 수 없습니다.' }) as string}</SessDelDesc>
               {/* 지우려는 세션이 지금 녹음 중이면 그 사실을 같은 다이얼로그에서 알린다 (팝업 위 팝업 금지) */}
-              {recordingSessionIdRef.current === sessionDeleteConfirmId && (
+              {getRecorderState()?.sessionId === sessionDeleteConfirmId && (
                 <SessDelDesc>{t('page.sessionDeleteRecording', { defaultValue: '이 노트는 녹음 중입니다. 삭제하면 녹음도 함께 중단됩니다.' }) as string}</SessDelDesc>
               )}
               <SessDelActions>
@@ -3190,7 +3011,7 @@ const QNotePage = ({ scope, onRecordingChange }: QNotePageProps = {}) => {
                   </SecondaryBtn>
                   )}
                   {phase === 'prepared' && (
-                    <PrimaryBtn $compact onClick={startRecording} disabled={lockedByOther} title={lockedByOther ? t('page.errors.recorderLockedBanner') : t('page.controls.startRecording')} aria-label={t('page.controls.startRecording')}>
+                    <PrimaryBtn $compact onClick={() => startRecording()} disabled={lockedByOther} title={lockedByOther ? t('page.errors.recorderLockedBanner') : t('page.controls.startRecording')} aria-label={t('page.controls.startRecording')}>
                       <MicIcon size={14} />
                       <BtnLabel>{t('page.controls.startRecording')}</BtnLabel>
                     </PrimaryBtn>
@@ -3208,7 +3029,7 @@ const QNotePage = ({ scope, onRecordingChange }: QNotePageProps = {}) => {
                     </>
                   )}
                   {phase === 'paused' && (
-                    <PrimaryBtn $compact onClick={startRecording} disabled={lockedByOther} title={lockedByOther ? t('page.errors.recorderLockedBanner') : t('page.controls.resume')} aria-label={t('page.controls.resume')}>
+                    <PrimaryBtn $compact onClick={() => startRecording()} disabled={lockedByOther} title={lockedByOther ? t('page.errors.recorderLockedBanner') : t('page.controls.resume')} aria-label={t('page.controls.resume')}>
                       <MicIcon size={14} />
                       <BtnLabel>{t('page.controls.resume')}</BtnLabel>
                     </PrimaryBtn>
@@ -3233,8 +3054,8 @@ const QNotePage = ({ scope, onRecordingChange }: QNotePageProps = {}) => {
                 {t('page.notices.settingsRestart', '받아쓰기 언어·어휘 설정이 바뀌어 녹음을 잠시 멈췄어요. [녹음 이어하기]를 누르면 새 설정으로 이어서 녹음해요.')}
               </NoticeBar>
             )}
-            {lockedByOther && phase !== 'recording' && (
-              <LockBar>{t('page.errors.recorderLockedBanner', '다른 탭/기기에서 이 회의를 녹음 중입니다. 중복 녹음은 되지 않습니다.')}</LockBar>
+            {lockedByOther && phase !== 'recording' && otherLock && (
+              <RecorderLockBar lock={otherLock} watching={watching} onTakeover={() => startRecording({ takeover: true })} />
             )}
 
             {(phase === 'prepared' || phase === 'paused') && readiness && (() => {
@@ -3298,7 +3119,7 @@ const QNotePage = ({ scope, onRecordingChange }: QNotePageProps = {}) => {
               );
             })()}
 
-            <Transcript ref={transcriptRef} onScroll={handleTranscriptScroll}>
+            <Transcript ref={transcriptRef} onScroll={handleTranscriptScroll} data-testid="qnote-transcript">
               {renderBlocks.length === 0 && !pending && phase === 'prepared' && (
                 <EmptyTranscript>
                   {t('page.prepared.ready')}
@@ -3313,7 +3134,7 @@ const QNotePage = ({ scope, onRecordingChange }: QNotePageProps = {}) => {
                 .map((block, idx, arr) => renderBlock(block, idx > 0 ? arr[idx - 1] : null, idx, arr))}
               {renderPending()}
 
-              {phase === 'recording' && (
+              {(phase === 'recording' || watching) && (
                 // 2026-12-08 Irene «미리보기 말고 입력이 제대로 되고 마지막에 잘못되면 그냥 바꾸면» —
                 //   말하는 중인 글자를 회색 미리보기 줄이 아니라 **확정 블록과 같은 본문 모양**으로 바로 찍는다.
                 //   문장이 끝나면(finalized) 같은 자리에서 블록이 되고, enrichment 의 정제 원문·번역이 마지막에 덮어 고친다.
@@ -4830,16 +4651,6 @@ const ErrorBar = styled.div`
   background: #fff1f2;
   color: #9f1239;
   border: 1px solid #fecdd3;
-  border-radius: 8px;
-  font-size: 0.8125rem;
-`;
-
-const LockBar = styled.div`
-  margin: 12px 32px 0;
-  padding: 10px 14px;
-  background: #fef3c7;
-  color: #92400e;
-  border: 1px solid #fde68a;
   border-radius: 8px;
   font-size: 0.8125rem;
 `;

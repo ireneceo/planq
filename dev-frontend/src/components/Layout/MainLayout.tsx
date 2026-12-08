@@ -9,7 +9,7 @@ import styled, { css } from 'styled-components';
 import ContentSkeleton from './ContentSkeleton';
 // ⑥ 멀티탭 chrome RR 탈피 — MainLayout 은 router-less zone 후보라 react-router 훅/Link 미사용.
 //   TabStore 소비로 전환(미러 모드에서 단일탭 동작 동일). Link → ChromeLink, useLocation/Navigate → chromeNav.
-import ChromeLink from '../Tab/ChromeLink'; import { withNavDesc, NavHoverTip } from './SidebarNavDesc';
+import ChromeLink from '../Tab/ChromeLink'; import RecordingPill, { useMirrorRecording } from '../QNote/RecordingPill'; import { withNavDesc, NavHoverTip } from './SidebarNavDesc';
 import { useChromeLocation, useChromeNav } from '../../hooks/useChromeNav';
 import { useTranslation } from 'react-i18next';
 import { displayName } from '../../utils/displayName';
@@ -877,6 +877,7 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children, tabMode: tabModeProp 
   const userInitial = userDisplayName?.charAt(0)?.toUpperCase() || 'U';
   const userAvatarContent = userPhoto ? <img src={userPhoto} alt="" /> : userInitial;
   const location = useChromeLocation();
+  const mirrorRecording = useMirrorRecording();
   const navigate = useChromeNav();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   // 폰/태블릿에서는 시계·근태 블록을 푸터에 고정하지 않고 메뉴 스크롤 안으로 넣는다.
@@ -1255,7 +1256,8 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children, tabMode: tabModeProp 
             로고가 22px 오른쪽으로 밀려 있었다. 빼면 좌우가 44:44 로 맞아 정확히 가운데다.
             (2026-08-31 에 "갇힌다" 는 호소로 넣었던 것을 되돌린 것 — 그 사이 패널 헤더의
             돌아가기가 자리를 잡았다는 Irene 판단.) */}
-        <Logo src="/planQ_white_new.svg" alt="PlanQ" />
+        {/* 녹음 중(폰)이면 로고 자리에 «● 녹음 중 12:34» — 누르면 그 노트로(2026-12-08 Fable U4) */}
+        {mirrorRecording ? <RecordingPill /> : <Logo src="/planQ_white_new.svg" alt="PlanQ" />}
         {/* 우측 — Q talk 바로가기. 모바일은 메뉴를 열어야 대화로 갈 수 있어서 왕복이 길었다(Irene).
             사이드바 Q talk 항목과 **같은 가시성 규칙·같은 내비게이션 계약**(ChromeLink, 주 내비라 새 탭 X)
             을 쓴다. 권한이 없으면 자리만 남겨 로고 가운데 정렬을 유지한다. */}

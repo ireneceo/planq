@@ -17,6 +17,9 @@ interface Owner {
   tabId: string | null;
   /** 확인 뒤 녹음을 멈춘다(종료가 아니라 멈춤 — 나중에 «녹음 이어하기») */
   stop: () => void;
+  /** 화면 이동(navigate·뒤로 가기)에는 묻지 않고 녹음을 그대로 둔다 — 녹음 엔진이 화면 밖에 사는 경우(폰 미러 모드).
+   *  로그아웃·워크스페이스·계정 전환·새로고침(scope 'all')은 그대로 묻는다. (2026-12-08 Fable U4) */
+  keepOnNavigate?: boolean;
 }
 
 export interface LeaveRequest {
@@ -75,7 +78,7 @@ export function unregisterRecording(key: string) {
 export function isRecordingActive(): boolean { return owners.size > 0; }
 /** 이 앱 탭(null = 미러/단일 창)에서 녹음이 도는가 */
 export function tabIsRecording(tabId: string | null): boolean {
-  for (const o of owners.values()) if (o.tabId === tabId) return true;
+  for (const o of owners.values()) if (o.tabId === tabId && !o.keepOnNavigate) return true;
   return false;
 }
 export function recordingTabIds(): Set<string> {
@@ -91,7 +94,7 @@ export function recordingTabIds(): Set<string> {
  */
 export function requestLeave(reason: LeaveReason, run: () => void, scope: 'all' | string | null = 'all', onCancel?: () => void): boolean {
   const keys: string[] = [];
-  for (const [k, o] of owners) if (scope === 'all' || o.tabId === scope) keys.push(k);
+  for (const [k, o] of owners) if (scope === 'all' || (o.tabId === scope && !o.keepOnNavigate)) keys.push(k);
   if (!keys.length) { run(); return true; }
   // 이미 묻는 중이면 마지막 요청이 이긴다(같은 버튼 두 번 누름 등) — 밀려난 요청은 «안 함» 으로 끝낸다
   const prev = pending;

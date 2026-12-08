@@ -82,6 +82,13 @@ export type LiveEvent =
   | LiveErrorEvent
   | { type: 'utterance_end' }
   | { type: 'closed'; code?: number }
+  // 녹음 엔진(services/qnoteRecorder)이 만드는 사건 — 끊겨서 다시 잇는 중 / 다시 이어짐 / 다른 기기로 옮겨짐 / 이어 녹음하려면 눌러야 함
+  | { type: 'recorder_reconnecting'; attempt: number }
+  | { type: 'recorder_resumed'; gapSec: number }
+  | { type: 'recorder_moved' }
+  | { type: 'recorder_needs_tap'; gapSec: number; code?: number }
+  // 보는 기기(/ws/watch) — 지금 녹음 중인 기기
+  | { type: 'recorder_state'; recording: boolean; device_kind?: string | null; platform?: string | null; started_at?: string | null }
   // 소리가 한 조각도 안 들어옴 — "녹음 중" 인데 아무것도 안 담기는 상태를 사용자에게 알리기 위한 신호.
   | { type: 'no_audio' }
   // 녹음 중 설정 저장 뒤 서버가 다시 읽었다 — needs_restart = 받아쓰기 언어·어휘가 바뀌어 새 연결이어야 먹는다(2026-12-08)
@@ -95,6 +102,8 @@ export type LiveEvent =
 export interface LiveSessionOptions {
   sessionId: number;
   captureMode: CaptureMode;
+  /** 이 연결이 쥔 녹음 잠금 토큰 — 서버가 잠금과 연결을 묶는다(2026-12-08 Fable U1) */
+  lockToken?: string | null;
   onEvent: (event: LiveEvent) => void;
 }
 
@@ -124,7 +133,7 @@ export class LiveSession {
     const stream = await this.capture.start();
     const isStereo = this.capture instanceof WebConferenceCapture;
 
-    const url = buildLiveSocketUrl(this.opts.sessionId);
+    const url = buildLiveSocketUrl(this.opts.sessionId, this.opts.lockToken);
     this.ws = new WebSocket(url);
     this.ws.binaryType = 'arraybuffer';
 

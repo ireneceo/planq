@@ -240,6 +240,7 @@ const SUITES = {
   agendatoday: () => require('./canary-agenda-today'),
   qnotenewnote: () => require('./canary-qnote-newnote'),
   recleave: () => require('./canary-rec-leave'),   // Q note 녹음 중 이탈 보호(2026-11-19) — 가짜 마이크 실제 녹음 · STT 과금 몇 분
+  recmulti: () => require('./canary-rec-multidevice'),   // Q note 여러 기기 녹음(2026-12-08) — 보는 기기·옮겨 녹음·다시 잇기 · 실제 말소리 wav · STT 과금 몇 분
   booking: () => require('./canary-booking'),
   // 같은 기능의 **서버 판정** 실 HTTP 검사(화면 없음) — 슬롯 모양·한도·전이·한 건=한 버킷·메일 시도·수정/삭제 409.
   bookingapi: () => require('./canary-booking-api'),

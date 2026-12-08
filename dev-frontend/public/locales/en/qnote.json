@@ -231,7 +231,13 @@
       "creditExhausted": "Speech recognition is temporarily unavailable. Please contact your administrator. (All other features continue to work.)",
       "noAudio": "We're not receiving any sound from your microphone. Check whether another app is using it, or whether the right input device is selected.",
       "sttReconnecting": "Transcription connection dropped — reconnecting…",
-      "sttDisconnected": "Transcription connection was lost. Press [Resume Recording]."
+      "sttDisconnected": "Transcription connection was lost. Press [Resume Recording].",
+      "connectionClosed": "The connection dropped, so recording stopped. Press [Resume Recording] to continue.",
+      "recorderMoved": "Recording moved to another device, so it stopped here.",
+      "recorderReconnecting": "Connection dropped — reconnecting…",
+      "recorderResumed": "Recording resumed — the last {{sec}} seconds were not recorded.",
+      "recorderNeedsTapGap": "Recording stopped — nothing was recorded for {{min}} min. Press [Resume Recording].",
+      "phoneTip": "Recording stops if you turn off the screen or leave the app. We'll keep the screen on while recording."
     },
     "tasks": {
       "title": "Tasks",
@@ -707,5 +713,30 @@
     "transcript": "Transcript",
     "body": "Body",
     "brief": "Meeting brief"
+  },
+  "recorderDevice": {
+    "sameDevice": "another tab on this device",
+    "phone": "phone",
+    "tablet": "tablet",
+    "desktop_app": "desktop app",
+    "browser": "web browser",
+    "unknown": "another device",
+    "platform": {
+      "ios": "iPhone/iPad",
+      "android": "Android",
+      "windows": "Windows",
+      "mac": "Mac"
+    }
+  },
+  "recorderBar": {
+    "recordingOn": "Recording on {{where}}",
+    "watching": "The transcript appears here live too.",
+    "notWatching": "A note can be recorded in only one place at a time.",
+    "takeover": "Record on this device",
+    "takeoverTitle": "Move recording to this device?",
+    "takeoverMessage": "Recording on {{where}} will stop and continue on this device. About 1–2 seconds are not recorded while switching.",
+    "takeoverConfirm": "Move and record",
+    "pill": "Recording",
+    "pillReconnecting": "Reconnecting"
   }
 }

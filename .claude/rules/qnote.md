@@ -28,10 +28,20 @@ paths:
 기계 가드 `summary_number_coverage` — 녹취의 두 자리 이상 숫자가 요약에 95% 미만 남으면 빠진 수치를 짚어 **한 번만** 다시 쓰게 하고 나빠지면 첫 결과. 빈 본문·잘린 JSON 도 한 번 재시도 · 요약 호출만 timeout 120초(기본 30초는 긴 회의에서 넘었다). 화면은 녹취 줄 앞에 화자 이름(`speakerLabel: `)을 붙여 보낸다(담당자 재료) · 요약 칸에 높이 제한을 두지 않는다(리뷰 스크롤 상자 안).
 프롬프트를 고치면 dev 녹취(세션 213·240·275·100000770) 옛/새 ×2 로 숫자 보존율·지어낸 숫자(영어 숫자 낱말→숫자 변환은 지어낸 것 아님)를 다시 잰다 — 2026-11-16 실측 옛 0% → 새 48~100%.
 
-**녹음 중 이탈 보호 (2026-11-19 · Irene «녹음 중 갑자기 나가게 되는 일 … 나가지 못하게 하고 안내» · Fable 설계 DESIGN-READY · `docs/QNOTE_RECORDING_LEAVE_GUARD_DESIGN.md`):** 한 지점 `services/recordingGuard.ts` — 녹음이 **실제로 도는 동안만**(phase recording) `useRecordingLeaveGuard` 가 등록한다(paused 는 지킬 것 없음). `body.dataset.recordingActive` 도 여기서만 세운다.
-탭 모드 = **묻지 않고 녹음 탭을 살린다**: 다른 화면으로 가는 이동(`tabStore.navigateActive`·화면 안 navigate·뒤로 가기)은 새 탭으로 돌리고(안내 줄 1회 + 탭 빨간 점) · LRU·탭 10개 상한은 녹음 탭을 고르지 않는다 · 탭 X 만 묻는다. 미러 모드(폰) = 이동·뒤로 가기마다 묻는다(`components/Tab/LeaveGate` 가 라우터 navigator 를 감싼다 — data router 가 아니라 useBlocker 없음). 새로고침·창 닫기 = beforeunload(**잠금 반납은 pagehide 에서만**) · 로그아웃·워크스페이스·계정 전환·탭 범위 교체 = `confirmLeaveAsync`.
+**녹음 중 이탈 보호 (2026-11-19 · Irene «녹음 중 갑자기 나가게 되는 일 … 나가지 못하게 하고 안내» · Fable 설계 DESIGN-READY · `docs/QNOTE_RECORDING_LEAVE_GUARD_DESIGN.md`):** 한 지점 `services/recordingGuard.ts` — 녹음이 **실제로 도는 동안만** 녹음 엔진(`services/qnoteRecorder`, 2026-12-08 부터 — 옛 `useRecordingLeaveGuard` 는 이제 탭 빨간 점만)이 등록한다(paused 는 지킬 것 없음). `body.dataset.recordingActive` 도 여기서만 세운다.
+탭 모드 = **묻지 않고 녹음 탭을 살린다**: 다른 화면으로 가는 이동(`tabStore.navigateActive`·화면 안 navigate·뒤로 가기)은 새 탭으로 돌리고(안내 줄 1회 + 탭 빨간 점) · LRU·탭 10개 상한은 녹음 탭을 고르지 않는다 · 탭 X 만 묻는다. 미러 모드(폰) = ~~이동·뒤로 가기마다 묻는다~~ → 2026-12-08 부터 **묻지 않고 녹음이 이어진다**(엔진 `keepOnNavigate` · 머리줄 알약 — 아래 «여러 기기 녹음»). `components/Tab/LeaveGate` 는 그대로 라우터 navigator 를 감싼다. 새로고침·창 닫기 = beforeunload(잠금 반납은 서버가 연결 종료로 — pagehide 반납 없음) · 로그아웃·워크스페이스·계정 전환·탭 범위 교체 = `confirmLeaveAsync`.
 확인창은 App 루트 `RecordingLeaveGuard` 한 벌 — [녹음 계속하기] / [녹음 멈추고 …](멈춤, 종료 아님). «새 창에서 계속» 은 넣지 않는다(스트림을 창 사이로 못 옮긴다). 녹음을 끊을 수 있는 새 길(화면을 통째로 버리는 동작)을 만들면 `requestLeave`/`confirmLeaveAsync` 를 지나게 한다. 회귀 `--suite recleave`(가짜 마이크 실제 녹음 · 대조군 P1·P2·N1).
 
 **AI 추가 요청 (2026-11-20 · Irene «요약할 때 AI로 가공해서 … 메일에 답변 작성하는 것처럼. 기본 요약기능 두고, 추가로 ai 추가요청»):** 기본 요약(`SUMMARY_SYSTEM`)은 그대로, 그 아래 `components/QNote/NoteAiRequest` 한 벌(음성 노트 요약 칸·메모 요약 패널 공용 — 입력 바는 메일 `MailAiBar`). 결과 1건을 `sessions.ai_request_text/result/at` 에 남긴다 — 결과가 있으면 다음 요청은 «지금 결과를 고쳐 줘»(current_result 동봉), [새로 요청] = `POST /api/llm/custom/clear`.
 q-note `POST /api/llm/custom`·`/custom/clear` 는 **생성자만**(LLM 실행 §5.8 — 남은 403, 공개 범위로 연 사람은 결과 읽기만, 화면도 바를 숨긴다). 프롬프트 `CUSTOM_REQUEST_SYSTEM` — 원문에 없는 사실은 `[확인 필요: …]` 자리표, 수치 원문 그대로, 평문(표는 « | » 줄, 구분선 없음). 문서 저장은 요약과 같은 `SummaryDocSaveModal`(content 덮어쓰기).
   ★ **« | » 줄은 진짜 표로 그린다** (2026-11-23 Irene «표를 달라고 하면 실제 표(칸·줄)로 … 문서로 저장했을 때도 표로») — 판정 `utils/pipeTable.parsePipeBlocks` 한 벌(칸 2개 이상 줄이 **2줄 이상** 이어지면 표 · 첫 줄 머리줄 · 줄 앞 «- »·«1. » 떼기 · Markdown 구분 줄 건너뜀 · 한 줄 «A | B» 문장은 글 그대로). 화면(NoteAiRequest)·복사(HTML 표 동봉)·문서 저장(`qnoteSummaryDoc` → table/tableHeader/tableCell, `services/agent/markdown.js` 와 같은 노드 모양)이 같은 함수를 쓴다. 프롬프트도 «첫 줄 머리줄 · 행 앞 목록 표시 없음 · 표 사이 빈 줄».
+
+**여러 기기 녹음 — 잠금 = 서버가 보는 살아 있는 녹음 연결 (2026-12-08 · Irene «데스크탑이랑 모바일이랑 누른 곳에서 제대로 … 한쪽은 보여주기만» · «다시 키면 자꾸 다른 디바이스에서 하고 있대» · Fable 설계 DESIGN-READY · `docs/QNOTE_MULTIDEVICE_RECORDING_DESIGN.md`):**
+- 잠금은 `/ws/live?lock_token=` 연결이 쥔다 — 서버가 소리를 받는 동안 5초마다 심박, 연결이 닫히면 `finally` 에서 반납(화면 심박·pagehide 반납 없음 — pagehide 반납은 살아 돌아오는 창을 4009 로 끊는다). 다른 토큰 연결 = 4009 `recorder_moved`. 같은 노트 연결은 하나(`services/live_registry.evict`). 잠금 쓰기는 생성자만(403). 토큰·기기 id 는 응답에 없다(`_strip_lock_cols`). ★ 토큰 없는 옛 연결은 **이번 배포만** 통과(경고 로그) — 다음 배포에서 거절로 바꾼다.
+- 화면 쪽 녹음은 **엔진 한 곳** `services/qnoteRecorder.ts`(화면 밖 — 폰에서 메뉴를 옮겨도 이어진다, 미러 모드는 이동에 묻지 않고 머리줄 `RecordingPill`). 정리(마이크·연결·잠금)는 엔진 `teardown` 하나 — 화면이 따로 타이머를 들지 않는다(D1 원인).
+- 다른 기기가 녹음 중이면 `RecorderLockBar` 한 곳(어느 기기·경과 시간·[이 기기로 옮겨 녹음] 확인창) + `/ws/watch`(생성자만·과금 없음·2개 상한에 안 셈·사건 화이트리스트)로 받아쓰기를 실시간으로. 오류 줄에 같은 안내를 또 띄우지 않는다.
+- 옮겨 녹음 = 이 기기 마이크 먼저 → `POST /recorder/takeover` → 옛 연결 4009(옛 기기는 다시 잇지 않음).
+- 끊김 자동 재개는 **보이는 화면에서만**(1·3·8초 3번 · 30분 창) — 숨은 화면에서 과금 연결을 열지 않는다. 다 실패하면 «n분 동안 녹음되지 않았어요» + [녹음 이어하기].
+- 폰은 화면이 꺼지거나 앱을 내리면 녹음이 멈춘다(백그라운드 오디오 권한 없음 — 네이티브 단계는 별도 설계). 녹음 중 화면 켜 둠(wakeLock).
+- 목록 «녹음 중» 배지는 `recorder_live`(살아 있는 연결)로 판정한다 — 상태값만 보면 끊긴 녹음이 두 기기에서 «녹음 중».
+- 회귀: `node scripts/e2e/voice/recorder-lock.js`(서버 실연결 22) · `--suite recmulti`(두 브라우저 · 보기·옮기기·다시 잇기) · `--suite recleave`(미러 모드 기대값 바뀜).
