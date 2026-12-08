@@ -101,6 +101,48 @@ async function pump(c, buf) { const frame = 3200; let o = 0; while (pumping && c
   LG.ws.close(); W.ws.close();
   await sleep(1000);
   await j('POST', `/api/sessions/${sid}/recorder/release`, { token: tA });
+
+  // ── Fable 완료 검증 B1 — «반쯤 죽은» 연결(서버는 끊긴 줄 모름) 뒤 같은 기기의 자동 재개 ──
+  const tH = 'tokH-' + Date.now(), tR = 'tokR-' + Date.now(), tX = 'tokX-' + Date.now();
+  r = await j('POST', `/api/sessions/${sid}/recorder/acquire`, { token: tH, device_id: 'devH', device_kind: 'phone', platform: 'android' });
+  const H1 = openWs(`ws://localhost:8000/ws/live?session_id=${sid}&token=${tok}&lock_token=${tH}`);
+  await waitFor(() => H1.ev.some((e) => e.type === 'ready'));
+  pumping = true; const pH = pump(H1, null);
+  await sleep(2500);
+  pumping = false; await pH;   // 소리를 멈추고 연결은 그대로 — 화면은 끊긴 줄 알고 서버는 모르는 상태
+  r = await j('POST', `/api/sessions/${sid}/recorder/acquire`, { token: tX, device_id: 'devOther', device_kind: 'browser', resume: true });
+  ok(r.status === 409, `대조군: 다른 기기의 resume 은 여전히 409 (${r.status})`);
+  r = await j('POST', `/api/sessions/${sid}/recorder/acquire`, { token: tR, device_id: 'devH', device_kind: 'phone', platform: 'android' });
+  ok(r.status === 409, `대조군: 같은 기기라도 사람이 누른 시작(resume 없음)은 409 — 다른 탭 보호 (${r.status})`);
+  const tr0 = Date.now();
+  r = await j('POST', `/api/sessions/${sid}/recorder/acquire`, { token: tR, device_id: 'devH', device_kind: 'phone', platform: 'android', resume: true });
+  ok(r.status === 200, `B1 같은 기기 자동 재개(resume) → 바로 200 (${r.status}, ${Date.now() - tr0}ms)`);
+  await waitFor(() => H1.code() != null, 4000);
+  ok(H1.code() === 4009, `B1 반쯤 죽은 옛 연결은 4009 로 닫힘 (${H1.code()})`);
+  const R1 = openWs(`ws://localhost:8000/ws/live?session_id=${sid}&token=${tok}&lock_token=${tR}`);
+  await waitFor(() => R1.ev.some((e) => e.type === 'ready') || R1.code() != null, 8000);
+  ok(R1.ev.some((e) => e.type === 'ready'), 'B1 다시 이은 연결 ready');
+  pumping = true; const pR = pump(R1, null);
+  await sleep(9000);
+  ok(R1.code() == null, `B1 다시 이은 연결이 9초 뒤에도 살아 있음 (${R1.code()})`);
+  r = await j('GET', `/api/sessions/${sid}`);
+  ok(r.d.data.recorder_lock.active === true, 'B1 잠금 유지(옛 연결 finally 가 새 잠금을 지우지 않음)');
+  // B1-a — 같은 토큰으로 두 번째 연결이 붙어도 새 연결이 살아남는다
+  const R2 = openWs(`ws://localhost:8000/ws/live?session_id=${sid}&token=${tok}&lock_token=${tR}`);
+  await waitFor(() => R2.ev.some((e) => e.type === 'ready') || R2.code() != null, 8000);
+  pumping = false; await pR;
+  await waitFor(() => R1.code() != null, 4000);
+  pumping = true; const pR2 = pump(R2, null);
+  await sleep(9000);
+  ok(R1.code() === 4009 && R2.code() == null, `B1-a 같은 토큰 재접속 — 옛 4009 · 새 연결 9초 뒤 살아 있음 (old=${R1.code()} new=${R2.code()})`);
+  r = await j('GET', `/api/sessions/${sid}`);
+  ok(r.d.data.recorder_lock.active === true, 'B1-a 잠금 유지');
+  pumping = false; await pR2;
+  R2.ws.close();
+  await sleep(1500);
+  r = await j('GET', `/api/sessions/${sid}`);
+  ok(r.d.data.recorder_lock.active === false, 'B1 마지막 연결을 닫으면 잠금 풀림');
+  await j('POST', `/api/sessions/${sid}/recorder/release`, { token: tA });
   await j('DELETE', `/api/sessions/${sid}`);
   console.log(`\n${pass} pass / ${fail} fail`);
   process.exit(fail ? 1 : 0);

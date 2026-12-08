@@ -121,7 +121,10 @@ function install() {
   installed = true;
   document.addEventListener('visibilitychange', onVisibility);
   // 실브라우저 시험 손잡이(scripts/e2e/canary-rec-multidevice.js) — 자기 녹음 연결을 «끊긴 것처럼» 만들 뿐, 다른 것을 못 건드린다
-  (window as unknown as { __pqRecorder?: unknown }).__pqRecorder = { simulateDrop: () => onClosed(1006), state: () => getRecorderState() };
+  //   개발서버·로컬에서만 싣는다(Fable 비차단 지적 — 운영 번들 창에 두지 않는다)
+  if (/^(dev\.|localhost$|127\.)/.test(window.location.hostname)) {
+    (window as unknown as { __pqRecorder?: unknown }).__pqRecorder = { simulateDrop: () => onClosed(1006), state: () => getRecorderState() };
+  }
 }
 
 // ── 녹음 보호 등록 ─────────────────────────────────────────────
@@ -242,9 +245,10 @@ async function tryResume() {
   emit({ type: 'recorder_reconnecting', attempt: attempts });
   const tok = newToken();
   try {
-    await acquireRecorderLock(sessionId, tok);
+    await acquireRecorderLock(sessionId, tok, true);
   } catch (e: any) {
-    if (e?.status === 409) {
+    // 같은 기기 잠금이면(서버가 옛 연결을 아직 붙잡고 있는 경우의 방어) «옮겨짐» 으로 단정하지 않고 남은 재시도를 이어 간다(Fable B1)
+    if (e?.status === 409 && !e?.lock?.same_device) {
       // 그 사이 다른 기기가 녹음을 시작했다 — 이 기기는 보는 기기가 된다
       teardown({ release: false });
       emitFor(sessionId, { type: 'recorder_moved' });

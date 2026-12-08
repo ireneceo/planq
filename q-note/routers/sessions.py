@@ -779,6 +779,10 @@ class RecorderLockBody(BaseModel):
   device_id: Optional[str] = Field(None, max_length=64)
   device_kind: Optional[str] = Field(None, max_length=16)
   platform: Optional[str] = Field(None, max_length=16)
+  # 끊긴 녹음을 **같은 기기가** 스스로 다시 잇는 중(엔진 자동 재개). 서버가 끊김을 아직 모르는 «반쯤 죽은» 옛 연결이
+  # 잠금을 쥐고 있어도 같은 기기면 넘겨받고 옛 연결을 닫는다(Fable 완료 검증 B1). 사람이 누른 시작은 False — 같은 기기의
+  # 다른 탭이 녹음 중이면 그대로 409(배너).
+  resume: bool = False
 
 
 async def _load_own_session_for_lock(db, session_id: int, user: dict):
@@ -810,7 +814,8 @@ async def recorder_acquire(
     db.row_factory = aiosqlite.Row
     row = await _load_own_session_for_lock(db, session_id, user)
     state = _recorder_lock_state(row)
-    if state['active'] and state['token'] != body.token:
+    same_device_resume = bool(body.resume and body.device_id and state.get('device_id') == body.device_id)
+    if state['active'] and state['token'] != body.token and not same_device_resume:
       raise HTTPException(
         status_code=409,
         detail={
@@ -820,7 +825,9 @@ async def recorder_acquire(
         }
       )
     await _write_lock(db, session_id, body)
-    return success({'token': body.token})
+  if same_device_resume and state['active']:
+    _reg.evict(session_id)
+  return success({'token': body.token})
 
 
 @router.post('/{session_id}/recorder/takeover')

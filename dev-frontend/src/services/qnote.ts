@@ -338,11 +338,11 @@ export interface RecorderLockError extends Error {
   lock?: RecorderLockInfo | null;
 }
 
-async function lockRequest(sessionId: number, action: 'acquire' | 'heartbeat' | 'release' | 'takeover', token: string) {
+async function lockRequest(sessionId: number, action: 'acquire' | 'heartbeat' | 'release' | 'takeover', token: string, resume = false) {
   const res = await apiFetch(`${BASE}/sessions/${sessionId}/recorder/${action}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ token, ...deviceInfo() }),
+    body: JSON.stringify({ token, ...deviceInfo(), ...(resume ? { resume: true } : {}) }),
   });
   if (res.status === 409) {
     let detail: any = null;
@@ -357,8 +357,9 @@ async function lockRequest(sessionId: number, action: 'acquire' | 'heartbeat' | 
   return true;
 }
 
-export function acquireRecorderLock(sessionId: number, token: string) {
-  return lockRequest(sessionId, 'acquire', token);
+/** resume = 끊긴 녹음을 이 기기가 스스로 다시 잇는 중 — 서버가 끊김을 아직 모르는 같은 기기 옛 연결을 닫고 넘겨받는다 */
+export function acquireRecorderLock(sessionId: number, token: string, resume = false) {
+  return lockRequest(sessionId, 'acquire', token, resume);
 }
 export function heartbeatRecorderLock(sessionId: number, token: string) {
   return lockRequest(sessionId, 'heartbeat', token);

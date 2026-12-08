@@ -91,12 +91,20 @@ async def _close_quiet(ws, code: int):
     pass
 
 
+_evicted: dict[int, int | None] = {}   # id(ws) → user_id — 옮겨져 닫히는 중인 스트림
+
+
 def evict(session_id: int, keep_ws=None) -> dict | None:
   """이 노트에 등록된 녹음 스트림을 4009 로 닫는다(새 스트림·옮겨 녹음). 닫은 항목을 돌려준다."""
   old = recorders.get(session_id)
   if not old or old['ws'] is keep_ws:
     return None
   old['evicted'] = True
+  # ★ 주인 자리에서 바로 뺀다(Fable 완료 검증 B1-a) — 옛 스트림의 finally 가 새 스트림 등록보다 먼저 돌아도
+  #   «내가 주인» 으로 읽어 잠금을 지우지 않게. 닫히는 중인 것은 동시 상한 계산용으로만 따로 센다.
+  recorders.pop(session_id, None)
+  _evicted[id(old['ws'])] = old.get('user_id')
+  broadcast(session_id, {'type': 'recorder_state', 'recording': False})
   asyncio.create_task(_close_quiet(old['ws'], CLOSE_MOVED))
   logger.info(f'session={session_id} recorder evicted (user={old.get("user_id")})')
   return old
@@ -113,6 +121,8 @@ def register(session_id: int, ws, token: str | None, user_id: int, device_kind=N
 
 def unregister(session_id: int, ws) -> bool:
   """내가 지금 이 노트의 주인이면 빼고 True. 옮겨져(evict) 이미 다른 스트림이 주인이면 False — 그땐 잠금도 건드리지 않는다."""
+  if _evicted.pop(id(ws), None) is not None:
+    return False
   cur = recorders.get(session_id)
   if cur and cur['ws'] is ws:
     recorders.pop(session_id, None)
@@ -123,7 +133,7 @@ def unregister(session_id: int, ws) -> bool:
 
 def evicted_same_user_count(user_id: int) -> int:
   """닫히는 중인(옮겨져 4009 를 받은) 스트림 — 아직 finally 가 안 돌아 동시 상한에 남아 있다. 상한 계산에서 뺀다."""
-  return sum(1 for r in recorders.values() if r.get('evicted') and r.get('user_id') == user_id)
+  return sum(1 for uid in _evicted.values() if uid == user_id)
 
 
 # ── 보는 기기 ──────────────────────────────────────────────

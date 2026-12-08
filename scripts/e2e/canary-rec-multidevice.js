@@ -11,6 +11,7 @@
 //     T2 옮긴 뒤 A 는 다시 잇지 않는다(10초 뒤에도 녹음 아님)
 //     R1 B 연결이 끊기면(보이는 화면) 10초 안에 스스로 다시 잇는다 · 잠금은 B
 //     R2 숨은 화면에서 끊기면 15초 동안 다시 잇지 않는다(과금 연결을 안 보이는 곳에서 열지 않음) — 대조: 보이면 잇는다
+//     H1 «반쯤 죽은» 연결(서버는 끊긴 줄 모름) → 같은 기기가 스스로 다시 잇고 거짓 «옮겨짐» 0 (Fable B1)
 //     D1 «녹음 이어하기» 뒤 «다른 기기에서 녹음 중» 이 뜨지 않는다(옛 결함 D1 — 자기 잠금에 막힘)
 require('./lib/mem-slot');
 const puppeteer = require('/opt/planq/dev-backend/node_modules/puppeteer');
@@ -175,6 +176,22 @@ async function run() {
     });
     const tR2 = await waitUntil(async () => (await recState(B)) === 'recording', 12000);
     push('R2 대조: 다시 보이면 이음', tR2 >= 0, [`tR2=${tR2}`]);
+
+    // H1 — «반쯤 죽은» 연결(Fable 완료 검증 B1): 화면은 끊긴 줄 알고 서버는 모른다(와이파이↔LTE 전환 같은 것)
+    //   옛 연결의 close·send 를 막은 채 끊김을 흉내 낸다 → 서버 잠금은 옛 연결이 쥐고 있다
+    await B.evaluate(() => {
+      const P = WebSocket.prototype; const c = P.close; const s = P.send;
+      P.close = function () {}; P.send = function () {};
+      try { window.__pqRecorder.simulateDrop(); } finally { P.close = c; P.send = s; }
+    });
+    const tH = await waitUntil(async () => (await recState(B)) === 'recording', 15000);
+    const uh = await ui(B);
+    const l5 = await lockOf(B, tok, sid);
+    push('H1 반쯤 죽은 연결 → 스스로 다시 이음(10초 안)', tH >= 0 && tH <= 10000, [`tH=${tH}`]);
+    push('H1 거짓 «옮겨짐» 안내 0 · 배너 0', uh.movedCount === 0 && !uh.barVisible, [JSON.stringify(uh)]);
+    push('H1 잠금 = B(폰) 살아 있음', !!l5 && l5.active && l5.device_kind === 'phone', [JSON.stringify(l5)]);
+    await sleep(6000);
+    push('H1 6초 뒤에도 녹음 중(옛 연결 정리가 새 녹음을 안 끊음)', (await recState(B)) === 'recording' && (await ui(B)).movedCount === 0, [JSON.stringify(await ui(B))]);
 
     // D1 — 멈춤 → 녹음 이어하기 → «다른 기기에서 녹음 중» 이 뜨지 않는다
     await B.evaluate(() => { const b = [...document.querySelectorAll('button')].find((x) => /^(중지|Pause)$/.test((x.getAttribute('aria-label') || '').trim()) && x.getBoundingClientRect().width > 0); if (b) b.click(); });

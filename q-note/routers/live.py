@@ -609,10 +609,19 @@ async def websocket_live(websocket: WebSocket, session_id: int = Query(...), loc
         rec_device_kind = _ls['device_kind'] if _ls['token'] == lock_token else None
         rec_platform = _ls['platform'] if _ls['token'] == lock_token else None
         rec_started_at = _ls['started_at'] if _ls['token'] == lock_token else None
-        await db.execute(
-          "UPDATE sessions SET active_recorder_token = ?, recorder_heartbeat_at = datetime('now') WHERE id = ?",
-          (lock_token, session_id),
-        )
+        if _ls['token'] == lock_token:
+          await db.execute(
+            "UPDATE sessions SET active_recorder_token = ?, recorder_heartbeat_at = datetime('now') WHERE id = ?",
+            (lock_token, session_id),
+          )
+        else:
+          # 화면이 acquire 없이 바로 붙었다(옛 잠금은 풀려 있음) — 옛 기기 칸을 남기지 않는다(Fable 비차단 지적)
+          await db.execute(
+            "UPDATE sessions SET active_recorder_token = ?, recorder_heartbeat_at = datetime('now'), "
+            "recorder_device_id = NULL, recorder_device_kind = NULL, recorder_platform = NULL, recorder_started_at = datetime('now') "
+            "WHERE id = ?",
+            (lock_token, session_id),
+          )
         await db.commit()
       else:
         # 옛 번들(잠금 토큰 없이 연결) — 이번 배포만 통과시킨다. 다음 배포에서 거절로 바꾼다(작업기록 «다음 할 일»).
