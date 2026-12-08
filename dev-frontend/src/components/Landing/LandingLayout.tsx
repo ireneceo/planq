@@ -259,7 +259,8 @@ const LandingLayout: React.FC<Props> = ({ children, transparentTop = true }) => 
               <FooterLink to="/pricing">{t('nav.pricing')}</FooterLink>
               <FooterLink to="/service">{t('nav.service')}</FooterLink>
               <FooterLink to="/insights">{t('nav.blog')}</FooterLink>
-              <FooterLink to="/directory">{t('nav.directory', '회사 찾기')}</FooterLink>
+              {/* 영어 화면엔 «회사 찾기» 를 걸지 않는다 — 목록이 한국어 회사뿐이라 해외 방문자에게 엉뚱하다(2026-12-09 해외 전수검사 A7 · 영어 회사 페이지가 생기면 되살린다) */}
+              {isKo && <FooterLink to="/directory">{t('nav.directory', '회사 찾기')}</FooterLink>}
               <FooterLink to="/guide">{t('nav.help')}</FooterLink>{/* F7 — 도움말 (같은 창 — 위 NAV_ITEMS 주석) */}
               {/* 앱 다운로드 — `/app` 라우트는 있었지만 **앱 어디에서도 링크가 없어**
                   주소를 아는 사람만 닿을 수 있었다(2026-09-04 Irene 신고: "아이폰 다운로드가 안 나와").

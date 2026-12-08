@@ -125,10 +125,16 @@ const syncHtmlLang = (lng?: string) => {
   try {
     const base = String(lng || i18n.language || 'en').split('-')[0];
     if (typeof document !== 'undefined') document.documentElement.lang = base;
+    // index.html 의 기본 탭 제목(한국어 슬로건)이 영어 화면(가입·로그인·시작하기)에 그대로 남던 것 — 페이지가 제목을 정하지 않았을 때만 바꾼다.
+    if (typeof document !== 'undefined' && base !== 'ko' && document.title.startsWith('PlanQ') && /[\uAC00-\uD7A3]/.test(document.title)) {
+      const tt = i18n.t('common:appTitle');
+      if (tt && tt !== 'appTitle') document.title = tt;
+    }
   } catch { /* 문서가 없거나 접근 불가 — 표시에만 쓰이므로 삼킨다 */ }
 };
 i18n.on('languageChanged', syncHtmlLang);
 i18n.on('initialized', () => syncHtmlLang());
+i18n.on('loaded', () => syncHtmlLang());   // common 네임스페이스가 늦게 오면 그때 제목을 맞춘다
 syncHtmlLang();
 
 export default i18n;

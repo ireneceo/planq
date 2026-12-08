@@ -2560,5 +2560,6 @@
     "internal": "Internal project — only progress and review",
     "error": "Couldn't load the flow",
     "unlinked": "{{count}} contacts not linked to a client — link them in Settings"
-  }
+  },
+  "appTitle": "PlanQ — Client chat, tasks, docs and invoices in one workspace"
 }
