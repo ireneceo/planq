@@ -652,7 +652,9 @@ router.post('/:id/follow-up', authenticateToken, async (req, res, next) => {
     const kind = VALID_KINDS.includes(rawKind) ? rawKind : 'custom';
     if (!['manual', 'ai'].includes(mode)) return errorResponse(res, 'invalid_mode', 400);
 
-    const title = String(rawTitle || `${KIND_LABEL_KO[kind] || kind} — ${parent.title}`).slice(0, 200);
+    const en = String(req.user.language || '').startsWith('en');
+    const kindLabel = (en ? KIND_LABEL_EN : KIND_LABEL_KO)[kind] || kind;
+    const title = String(rawTitle || `${kindLabel} — ${parent.title}`).slice(0, 200);
 
     let contentJson = null;
     let contentText = null;
@@ -666,7 +668,10 @@ router.post('/:id/follow-up', authenticateToken, async (req, res, next) => {
       const byFileText = (Array.isArray(meta.by_file) ? meta.by_file : []).slice(0, 20)
         .map((f) => `[${f.source}]\n요약: ${f.summary || ''}\n${(f.key_points || []).map(p => `• ${p}`).join('\n')}`).join('\n\n');
       const userPrompt = `## 원본 자료정리 요약\n${briefSummary}\n\n${timelineText ? `## 시점별\n${timelineText}\n\n` : ''}${byFileText ? `## 자료별\n${byFileText}\n\n` : ''}## 작성할 문서\n종류: ${KIND_LABEL_KO[kind] || kind}\n제목: ${title}\n위 자료를 바탕으로 ${KIND_LABEL_KO[kind] || kind}를 작성하세요.`;
-      const systemPrompt = `당신은 ${KIND_LABEL_KO[kind] || kind} 작성 전문가입니다. 주어진 자료를 바탕으로 ${KIND_LABEL_KO[kind] || kind} 형식의 문서를 한국어로 작성하세요. 문체는 비즈니스 격식체. 결론·핵심·실행 항목이 명확하게 구조화되도록 헤더(##)와 불릿(-) 적절히 사용. 마크다운 형식으로 작성.`;
+      // 작성 언어 = 요청한 사람 화면 언어(영어 사용자에게 한국어 문서가 나오던 것 — 2026-12-08)
+      const systemPrompt = en
+        ? `You are an expert at writing a ${KIND_LABEL_EN[kind] || kind}. Using the material provided, write the document as a ${KIND_LABEL_EN[kind] || kind} in English. Use a formal business tone. Structure conclusions, key points and action items clearly with headings (##) and bullets (-). Write in Markdown.`
+        : `당신은 ${KIND_LABEL_KO[kind] || kind} 작성 전문가입니다. 주어진 자료를 바탕으로 ${KIND_LABEL_KO[kind] || kind} 형식의 문서를 한국어로 작성하세요. 문체는 비즈니스 격식체. 결론·핵심·실행 항목이 명확하게 구조화되도록 헤더(##)와 불릿(-) 적절히 사용. 마크다운 형식으로 작성.`;
       const cueOrch = require('../services/cue_orchestrator');
       const result = await cueOrch.generateDocumentDraft(parent.business_id, { systemPrompt, userPrompt, maxTokens: 2500 });
       if (result.error === 'usage_limit_exceeded') {
@@ -714,6 +719,11 @@ router.post('/:id/follow-up', authenticateToken, async (req, res, next) => {
 const KIND_LABEL_KO = {
   meeting_note: '회의록', proposal: '제안서', quote: '견적서',
   contract: '계약서', nda: 'NDA', sop: '운영 가이드', custom: '문서',
+};
+// 영어 사용자용(2026-12-08 외국인 사용성) — 후속 문서 제목·AI 작성 언어가 늘 한국어였다.
+const KIND_LABEL_EN = {
+  meeting_note: 'Meeting notes', proposal: 'Proposal', quote: 'Quote',
+  contract: 'Contract', nda: 'NDA', sop: 'SOP', custom: 'Document',
 };
 
 
@@ -801,6 +811,7 @@ router.post('/brief', authenticateToken, async (req, res, next) => {
         attached_file_ids: fileIds,
         attached_post_ids: postIds,
         created_by: req.user.id,
+        lang: req.user.language,
       });
     } catch (e) {
       if (e.message === 'cue_limit_exceeded') {

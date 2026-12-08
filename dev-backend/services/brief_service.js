@@ -51,12 +51,14 @@ const SYSTEM_PROMPT = `당신은 자료 정리 전문가입니다. 사용자가 
    - 계약 협상 → contract 또는 nda
    - 절차·운영 가이드 → sop
    - 기타 → custom
-6. 모든 출력은 한국어 (입력이 다국어여도 정리는 한국어). 단 고유명사는 원어 유지`;
+6. 모든 출력은 {{OUT_LANG}} (입력이 다국어여도 정리는 {{OUT_LANG}}). 단 고유명사는 원어 유지`;
+// 정리 언어 = 요청한 사람 화면 언어(2026-12-08 외국인 사용성 — 늘 한국어였다). JSON 키·enum 값은 그대로.
+const systemPromptFor = (lang) => SYSTEM_PROMPT.split('{{OUT_LANG}}').join(String(lang || '').startsWith('en') ? '영어(English)' : '한국어');
 
 async function buildAndCreatePost(opts) {
   const {
     business_id, project_id = null, conversation_id = null,
-    title, text_blocks = [], attached_file_ids = [], attached_post_ids = [], created_by,
+    title, text_blocks = [], attached_file_ids = [], attached_post_ids = [], created_by, lang = 'ko',
   } = opts;
   if (!business_id || !created_by) throw new Error('business_id and created_by required');
   if (!title || !String(title).trim()) throw new Error('title required');
@@ -137,7 +139,7 @@ async function buildAndCreatePost(opts) {
   const res = await callLLM({
     purpose: 'brief',
     messages: [
-      { role: 'system', content: SYSTEM_PROMPT },
+      { role: 'system', content: systemPromptFor(lang) },
       { role: 'user', content: userMsg.slice(0, 100_000) },
     ],
     json: true,
