@@ -3,8 +3,8 @@
 
 
 ### 리퍼럴 — 끝(✅ 2026-12-08 · 방 192092c3 · [Opus] 구현 · [Fable] 완료 2차 PASS)
-- Irene «권고대로» B 반영(38b59ce8d: 싼 플랜 소개 held lower_plan). 마커 by:fable. 운영 배포 막음 r192092c3 — Irene 이 상황판에서 풀면 다음 배포에 나감.
-- 다음 할 일(Fable 비차단, docs/FABLE_GATE_QUEUE.md 2026-12-08): ① 30일 체험 같은 날 두 번 결제로 조건 참 → qualifyingPayment 를 paid_at 순·교체 구독 제외로(돈 조건이라 고치면 Fable 1회) ③ offer_expired 일괄 void 에 결제 여부·감사 ④ 관리자 승인 «기한 전 = 즉시 지급» 문구 ⑤ hold_reason 정리 · ② 지급 뒤 플랜 올리면 그 플랜 20% — 정책 결정 필요 · 할인 끝 한 달 전 알림(2027-12 전) · 랜딩 추천 문구.
+- Irene «권고대로» B 반영(38b59ce8d) → 이어서 Irene «같은 프로세스로 가. 왜 다르게?» 로 **싼 플랜 보류 뺌**(코드 1ac10d957 Fable 확인 상태로 되돌림). Fable 2차 PASS 마커 by:fable(38b59ce8d 기준). 운영 배포 막음 r192092c3 — Irene 이 상황판에서 풀면 다음 배포에 나감.
+- 다음 할 일(Fable 비차단, docs/FABLE_GATE_QUEUE.md 2026-12-08): ① 30일 체험 같은 날 두 번 결제로 조건 참 → qualifyingPayment 를 paid_at 순·교체 구독 제외로(돈 조건이라 고치면 Fable 1회) ③ offer_expired 일괄 void 에 결제 여부·감사 ④ 관리자 승인 «기한 전 = 즉시 지급» 문구 ⑤ hold_reason 정리 · ② 지급 뒤 플랜 올리면 그 플랜 20%(같은 처리 원칙상 그대로 둠) · 할인 끝 한 달 전 알림(2027-12 전) · 랜딩 추천 문구.
 
 ### 답 기다림 (이전): 리퍼럴 — 세 조건은 그대로 두고, 상한은 B(싼 플랜 소개는 관리자 확인)로 갈까요? (방 192092c3 · 2026-12-08 · [Opus] · 상황판 askmxe3l9vg — 앞 질문 askmxe223sx 를 묶음)
 - 커밋 1ac10d957(개발서버 반영) · **운영 배포 막음 r192092c3**(주인이 풂) — 돈 코드라 Fable 재검증 전.

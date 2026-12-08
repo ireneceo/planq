@@ -126,7 +126,7 @@ async function paidPlanPayments(businessId, transaction = null) {
   const { Payment } = require('../models');
   return Payment.findAll({
     where: { business_id: businessId, kind: 'plan', status: 'paid' },
-    attributes: ['id', 'subscription_id', 'cycle', 'paid_at', 'period_start', 'payer_name', 'amount'],
+    attributes: ['id', 'cycle', 'paid_at', 'period_start', 'payer_name', 'amount'],
     order: [['paid_at', 'ASC']], transaction,
   });
 }
@@ -171,18 +171,6 @@ async function samePayer(referrerId, inviteePaid, t) {
   if (!names.size) return false;
   const mine = await paidPlanPayments(referrerId, t);
   return mine.some((p) => names.has(String(p.payer_name || '').replace(/\s+/g, '')));
-}
-
-// 월 정가(KRW)로 비교 — 추천받은 곳이 조건을 채운 결제의 플랜 < 추천한 곳 지금 플랜이면 true
-async function lowerPlan(referrerId, inviteePaid) {
-  const { Subscription, Business } = require('../models');
-  const PLANS = require('../config/plans');
-  const price = (code) => Number((((PLANS.PLANS || PLANS)[code] || {}).price_monthly || {}).KRW || 0);
-  const q = qualifyingPayment(inviteePaid);
-  const sub = q && q.subscription_id ? await Subscription.findByPk(q.subscription_id, { attributes: ['plan_code'] }) : null;
-  const ref = await Business.findByPk(referrerId, { attributes: ['plan'] });
-  if (!sub || !ref) return false;
-  return price(sub.plan_code) < price(ref.plan);
 }
 
 /**
@@ -324,8 +312,6 @@ async function processDue(now = new Date()) {
       const q = qualifyAtFor(paid);
       if (q > now) { await cronTransition(r, { qualify_at: q }); continue; }   // 사이에 새 결제·미리 낸 달 — 그때까지
       if (await samePayer(r.referrer_business_id, paid)) { stats.held += await cronTransition(r, { status: 'held', hold_reason: 'same_payer' }); continue; }
-      // 추천받은 곳 플랜이 추천한 곳보다 싸면 자동 지급하지 않고 관리자 확인(Irene 2026-12-08 «권고대로» B — 싼 플랜 가짜 소개로 큰 할인 막기)
-      if (await lowerPlan(r.referrer_business_id, paid)) { stats.held += await cronTransition(r, { status: 'held', hold_reason: 'lower_plan' }); continue; }
       const g = await grantReward(r.id, { now });
       if (g.granted) stats.rewarded += 1;
     } catch (e) { stats.errors += 1; console.warn('[referral] processDue', r.id, e.message); }
