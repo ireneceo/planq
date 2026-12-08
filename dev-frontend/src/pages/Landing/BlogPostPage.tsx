@@ -2,7 +2,7 @@
 // 블록 렌더는 WikiArticlePage 와 같은 구조 (heading/text/step/callout/image), 랜딩 톤(teal).
 import { useEffect, useState } from 'react';
 import { renderInlineBold } from '../../utils/inlineBold';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
 import LandingLayout from '../../components/Landing/LandingLayout';
@@ -43,6 +43,9 @@ const FeatureVideoCard: React.FC<{ keys: string[] }> = ({ keys }) => {
 const BlogPostPage: React.FC = () => {
   const { slug = '' } = useParams();
   const navigate = useNavigate();
+  // /en/… 로 들어온 사람은 글 사이를 오가도 /en 을 잃지 않는다(한국어 주소로 떨어지면 검색 짝이 깨진다 — DirectoryPage 와 같은 규칙)
+  const { pathname: enPath } = useLocation();
+  const pre = enPath === '/en' || enPath.startsWith('/en/') ? '/en' : '';
   const { t, i18n } = useTranslation('landing');
   const [post, setPost] = useState<BlogPostDetail | null>(null);
   const [status, setStatus] = useState<'loading' | 'ok' | 'notfound'>('loading');
@@ -92,7 +95,7 @@ const BlogPostPage: React.FC = () => {
     <LandingLayout transparentTop={false}>
       <ArticleSection>
         <Container>
-          <Back type="button" onClick={() => navigate('/insights')}>← {t('blogPost.back', '인사이트 목록으로')}</Back>
+          <Back type="button" onClick={() => navigate(`${pre}/insights`)}>← {t('blogPost.back', '인사이트 목록으로')}</Back>
           {status === 'loading' ? (
             <Muted>{t('blogPost.loading', '불러오는 중…')}</Muted>
           ) : status === 'notfound' || !post ? (

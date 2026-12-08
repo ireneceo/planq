@@ -241,8 +241,9 @@ async function entityGraph(origin, cfg) {
   return { org, app, site };
 }
 
-/** 영어 페이지를 만드는 공개 페이지 — 문구가 영어로 다 있는 것만(목록·약관은 한국어 글이라 제외) */
-const EN_SKIP = new Set(['/insights/', '/guide/', '/privacy', '/terms']);
+/** 영어 페이지를 만드는 공개 페이지 — 문구가 영어로 다 있는 것만(약관은 한국어 글이라 제외).
+ *  2026-12-08 — 인사이트·도움말 목록도 영어로 연다(글마다 title_en·body_en 이 있다 · 영어 글은 seoArtifactsEn). */
+const EN_SKIP = new Set(['/privacy', '/terms']);
 const EN_PREFIX = '/en';
 const enPath = (p) => EN_PREFIX + p;   // '/' → '/en/' · '/features/' → '/en/features/'
 
@@ -281,18 +282,27 @@ async function generateSeoArtifacts({ dir = frontendDir(), log = console } = {})
   const urls = [];     // sitemap 항목
 
   // 글 목록은 목록 페이지(/insights/ · /guide/)의 본문 링크로도 쓴다 — 크롤러가 글로 따라 들어가게
-  const blog = await HelpArticle.findAll({ where: BLOG_WHERE, attributes: ['slug', 'title_ko', 'summary_ko', 'body_ko', 'blog_published_at', 'updatedAt', 'og_image_path', 'marketing_video_id'] });
+  const blog = await HelpArticle.findAll({ where: BLOG_WHERE, attributes: ['slug', 'title_ko', 'summary_ko', 'body_ko', 'title_en', 'summary_en', 'body_en', 'blog_published_at', 'updatedAt', 'og_image_path', 'marketing_video_id'] });
   // 영상 자동 글의 머리 영상 — 공개 술어 한 함수(marketingVideo.publishedWhere) · VideoObject JSON-LD (DEMO_VIDEO_DESIGN §10·§21.8)
   const MV = require('./video/marketingVideo');
   const videoIds = blog.map((a) => a.marketing_video_id).filter(Boolean);
   const videoById = new Map(videoIds.length ? (await require('../models').MarketingVideo.findAll({ where: MV.publishedWhere({ id: videoIds }) })).map((m) => [m.id, m]) : []);
-  const wiki = await HelpArticle.findAll({ where: WIKI_PUBLIC_WHERE, attributes: ['slug', 'title_ko', 'summary_ko', 'body_ko', 'updatedAt'] });
+  const wiki = await HelpArticle.findAll({ where: WIKI_PUBLIC_WHERE, attributes: ['slug', 'title_ko', 'summary_ko', 'body_ko', 'title_en', 'summary_en', 'body_en', 'updatedAt'] });
   const blogSlugSet = new Set(blog.map((a) => a.slug));
-  const listBlocks = (kind) => (kind === 'insights'
-    ? blog.slice().sort((x, y) => new Date(y.blog_published_at) - new Date(x.blog_published_at))
-      .map((a) => ({ tag: 'a', href: `/insights/${encodeURIComponent(a.slug)}/`, text: a.title_ko, sub: a.summary_ko || '' }))
-    : wiki.filter((a) => !blogSlugSet.has(a.slug))
-      .map((a) => ({ tag: 'a', href: `/guide/a/${encodeURIComponent(a.slug)}/`, text: a.title_ko, sub: a.summary_ko || '' })));
+  const { buildEnglishArticles, hasEnArticle } = require('./seoArtifactsEn');
+  const enOk = (a) => hasEnArticle(a, blocksToParagraphs);
+  const listBlocks = (kind, lang = 'ko') => {
+    const en = lang === 'en';
+    const pre = en ? '/en' : '';
+    const pickT = (a) => (en ? a.title_en : a.title_ko);
+    const pickS = (a) => (en ? a.summary_en : a.summary_ko) || '';
+    return kind === 'insights'
+      ? blog.filter((a) => !en || enOk(a)).sort((x, y) => new Date(y.blog_published_at) - new Date(x.blog_published_at))
+        .map((a) => ({ tag: 'a', href: `${pre}/insights/${encodeURIComponent(a.slug)}/`, text: pickT(a), sub: pickS(a) }))
+      : wiki.filter((a) => !blogSlugSet.has(a.slug) && (!en || enOk(a)))
+        .map((a) => ({ tag: 'a', href: `${pre}/guide/a/${encodeURIComponent(a.slug)}/`, text: pickT(a), sub: pickS(a) }));
+  };
+  const navEn = cfg.pages.filter(hasEn).map((x) => ({ href: enPath(x.path), label: (x.h1 && x.h1.en) || x.title.en }));
 
   // ① 공개 정적 페이지 (홈 포함)
   for (const p of cfg.pages) {
@@ -341,14 +351,13 @@ async function generateSeoArtifacts({ dir = frontendDir(), log = console } = {})
     const loc = origin + enPath(p.path);
     urls.push({ loc, changefreq: p.changefreq, priority: p.priority });
     const intro = ((p.intro && p.intro.en) || []).map((t) => ({ tag: 'p', text: t }));
-    const blocks = [...intro, ...sectionBlocks(landingEn, p.sections)];
+    const blocks = [...intro, ...sectionBlocks(landingEn, p.sections), ...(p.list ? listBlocks(p.list, 'en') : [])];
     const faq = p.faq ? faqPairs(landingEn, p.faq) : [];
     const graph = [
       { '@type': 'WebPage', name: p.title.en, description: p.description.en, url: loc, inLanguage: 'en', isPartOf: { '@id': `${origin}/#site` }, publisher: org },
       ent.org, ent.app, ent.site,
       ...(faq.length ? [{ '@type': 'FAQPage', mainEntity: faq.map((f) => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: f.a } })) }] : []),
     ];
-    const navEn = cfg.pages.filter(hasEn).map((x) => ({ href: enPath(x.path), label: (x.h1 && x.h1.en) || x.title.en }));
     const html = renderPage(template, {
       lang: 'en', title: p.title.en, description: p.description.en, url: loc, canonical: loc,
       h1: p.h1 && p.h1.en, paragraphs: (p.intro && p.intro.en) || [], blocks, nav: navEn,
@@ -374,6 +383,7 @@ async function generateSeoArtifacts({ dir = frontendDir(), log = console } = {})
       html: renderPage(template, {
         title: `${a.title_ko} | PlanQ`, description: desc, url: loc, canonical: loc, ogType: 'article',
         image: insightOgImageUrl(a),
+        alternates: enOk(a) ? { ko: loc, en: `${origin}/en/insights/${encodeURIComponent(a.slug)}/` } : null,
         h1: a.title_ko, paragraphs: [a.summary_ko, ...blocksToParagraphs(a.body_ko)].filter(Boolean), nav,
         blocks: [...(a.summary_ko ? [{ tag: 'p', text: a.summary_ko }] : []), ...st.blocks],
         jsonld: { '@context': 'https://schema.org', '@graph': [
@@ -398,6 +408,7 @@ async function generateSeoArtifacts({ dir = frontendDir(), log = console } = {})
       rel: path.join('guide', 'a', a.slug, 'index.html'),
       html: renderPage(template, {
         title: `${a.title_ko} | 도움말 — PlanQ`, description: desc, url: own, canonical, ogType: 'article',
+        alternates: enOk(a) ? { ko: own, en: `${origin}/en/guide/a/${encodeURIComponent(a.slug)}/` } : null,
         h1: a.title_ko, paragraphs: [a.summary_ko, ...blocksToParagraphs(a.body_ko)].filter(Boolean), nav,
         blocks: [...(a.summary_ko ? [{ tag: 'p', text: a.summary_ko }] : []), ...st.blocks],
         jsonld: { '@context': 'https://schema.org', '@graph': [
@@ -410,6 +421,11 @@ async function generateSeoArtifacts({ dir = frontendDir(), log = console } = {})
       }).replace('<html lang="ko">', '<html lang="ko" data-seo-generated="1">'),
     });
   }
+
+  // ②-en·③-en 영어 인사이트·도움말 글 (2026-12-08) — 영어 본문이 있는 글만, 한국어 글과 hreflang 짝
+  const enArts = buildEnglishArticles({ origin, template, renderPage, breadcrumb, faqLd, articleStructure, blocksToParagraphs,
+    isoDate, blog, wiki, blogSlugSet, navEn, ent, org, MV, videoById });
+  out.push(...enArts.out); urls.push(...enArts.urls);
 
   // 공개 회사 페이지·회사 찾기(2026-11-20 · docs/WORKSPACE_PUBLIC_PAGE_DESIGN.md §8) — 공개를 켜고 승인된 워크스페이스만.
   //   같은 목록 파일에 실리므로 공개를 끄면 다음 생성에서 «자기가 만든 파일» 로 지워진다(끄는 요청은 즉시 지운다).

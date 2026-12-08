@@ -2,7 +2,7 @@
 // KNOWLEDGE_LOOP 축3 — 콘텐츠 소스는 Q위키(help_articles 의 블로그 발행분). 별도 CMS 없음.
 // 카테고리 5종: 가이드 영상 / 홍보 영상 / 사용 가이드 / 자동화 인사이트 / 고객 사례.
 import { useEffect, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
 import LandingLayout from '../../components/Landing/LandingLayout';
@@ -34,6 +34,9 @@ const Reveal: React.FC<{ children: React.ReactNode; as?: React.ElementType }> = 
 
 const BlogPage: React.FC = () => {
   const { t, i18n } = useTranslation('landing');
+  // /en/… 로 들어온 사람은 글 사이를 오가도 /en 을 잃지 않는다(한국어 주소로 떨어지면 검색 짝이 깨진다 — DirectoryPage 와 같은 규칙)
+  const { pathname: enPath } = useLocation();
+  const pre = enPath === '/en' || enPath.startsWith('/en/') ? '/en' : '';
   const [searchParams] = useSearchParams();
   // #194 — URL ?category= 로 초기 탭 결정 (/changelog redirect 가 updates 로 착지).
   const initialCategory = (() => {
@@ -109,7 +112,7 @@ const BlogPage: React.FC = () => {
             <Reveal>
               <PreviewGrid>
                 {filtered.map((p) => (
-                  <PostCardLink key={p.slug} to={`/insights/${p.slug}`}>
+                  <PostCardLink key={p.slug} to={`${pre}/insights/${p.slug}`}>
                     <PreviewCard as="div">
                       <PreviewBadge>{t(`blogPage.categories.${p.blog_category || 'insights'}`, p.blog_category || '')}</PreviewBadge>
                       <PreviewItemTitle><HighlightText text={pick(p, 'title')} query={query} /></PreviewItemTitle>

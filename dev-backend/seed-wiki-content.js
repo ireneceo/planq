@@ -1625,7 +1625,7 @@ const ARTICLES = [
       h('누가 무엇을 맡았는지 보이게 합니다', 'Make ownership visible'),
       p('요청이 업무가 되면 요청한 사람·담당자·확인할 사람이 정해집니다. 확인이 필요한 일은 관련된 사람 모두의 «확인 필요» 에 뜨고, 한쪽이 처리하면 다른 쪽 화면에도 곧바로 반영됩니다. 담당자가 비워도 요청은 워크스페이스에 남아 있으므로 다른 사람이 이어받을 수 있습니다.',
         'Once a request becomes a task, it has a requester, an owner and a reviewer. Anything that needs attention shows for everyone involved, and when one person acts, it updates on the others\' screens right away. If the owner is away, the request stays in the workspace for someone else to pick up.'),
-      h('고객이 계속 카톡으로 보내면 어떻게 하나요?', 'What if the client keeps sending things by KakaoTalk?'),
+      h('고객이 계속 카톡으로 보내면 어떻게 하나요?', 'What if the client keeps sending things through messaging apps?'),
       p('처음 몇 번은 받은 내용을 대화방이나 업무에 옮겨 적고, 고객에게 대화 링크를 알려 주세요. 가입 없이 바로 쓸 수 있어 대부분 자연스럽게 옮겨 옵니다. 기존 대화 기록은 가져오지 않고 PlanQ 에서 새로 시작합니다.',
         'For the first few, copy what you received into the room or a task and share the conversation link with the client. Since they can use it without signing up, most clients move over naturally. Past chat history is not imported — you start fresh in PlanQ.'),
       h('메일은 어떤 계정을 연결할 수 있나요?', 'Which email accounts can I connect?'),
@@ -1669,7 +1669,7 @@ const ARTICLES = [
     summary: t('매출만 보면 놓치는 것: 투입 시간과 인건비를 더해 프로젝트가 실제로 남긴 것을 보는 방법', 'What revenue alone hides: adding hours and labor cost to see what a project really earned'),
     body: [
       p('매출이 큰 프로젝트가 꼭 좋은 프로젝트는 아닙니다. 1,000만 원짜리 프로젝트에 팀이 300시간을 썼다면, 500만 원짜리에 80시간을 쓴 프로젝트보다 덜 남았을 수 있습니다. 수익성을 제대로 보려면 매출에서 <strong>투입한 시간의 비용</strong>을 빼야 합니다.',
-        'A big project is not always a good one. If the team spent 300 hours on a 10-million-won project, it may have earned less than a 5-million-won project that took 80 hours. To see profitability properly, subtract <strong>the cost of the time you put in</strong> from revenue.'),
+        'A big project is not always a good one. If the team spent 300 hours on a large fixed-fee project, it may have earned less than a project half that size that took 80 hours. To see profitability properly, subtract <strong>the cost of the time you put in</strong> from revenue.'),
       h('계산식', 'The formula'),
       s('인건비 = 멤버별 투입 시간 × 그 멤버의 시간 단가', 'Labor cost = each member\'s hours × that member\'s hourly rate'),
       s('이익 = 매출 − 원가(인건비 포함)', 'Profit = revenue − cost (including labor)'),
@@ -1862,7 +1862,7 @@ const ARTICLES = [
       s('영업·제안 준비처럼 특정 고객을 위한 무상 작업은 그 고객 프로젝트에 두세요. 그래야 그 고객에게 든 실제 비용이 보입니다.', 'Keep unpaid pre-sales work for a specific client inside that client\'s project, so the true cost of winning that client is visible.'),
       h('예시로 보면', 'An example'),
       p('(예시) 5명 팀이 이번 달 고객 프로젝트 3개로 1,200만 원을 청구했고, 사내 홈페이지 개편에 120시간을 썼다고 해 봅시다. 둘을 섞으면 홈페이지 시간까지 원가로 잡혀 전체 마진이 뚝 떨어지고, 어느 고객 일이 문제인지 가려내기 어렵습니다. 홈페이지를 내부 프로젝트로 표시하면 고객 화면에는 1,200만 원을 번 세 프로젝트의 마진만 남고, 내부 탭에는 "홈페이지 개편 · 120시간 · 투자 원가" 가 따로 쌓입니다. 이제 "고객 일은 건강한가?" 와 "사내 개선에 얼마를 쓰고 있나?" 를 각각 답할 수 있습니다.',
-        '(Example) Say a five-person team billed 12 million won across three client projects this month and spent 120 hours rebuilding its own website. Mixed together, the website hours are counted as cost, overall margin drops sharply and it is hard to tell which client work is the problem. Mark the website as internal and the client view shows only the margins of the three paid projects, while the internal tab records "website rebuild · 120 hours · invested cost" separately. Now you can answer both "Is our client work healthy?" and "How much are we spending on ourselves?"'),
+        '(Example) Say a five-person team billed three client projects this month and spent 120 hours rebuilding its own website. Mixed together, the website hours are counted as cost, overall margin drops sharply and it is hard to tell which client work is the problem. Mark the website as internal and the client view shows only the margins of the three paid projects, while the internal tab records "website rebuild · 120 hours · invested cost" separately. Now you can answer both "Is our client work healthy?" and "How much are we spending on ourselves?"'),
       note('고객/내부 구분은 언제든 바꿀 수 있고, 바꾸면 통계에 바로 반영됩니다.', 'You can switch a project between client and internal at any time, and Insights updates right away.'),
     ] },
 

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import styled from 'styled-components';
 import WikiFrame from './WikiFrame';
@@ -16,6 +16,9 @@ export default function WikiPage() {
   // 랜딩 GNB 의 KO/EN 을 누르면 목록·카테고리를 그 언어로 다시 읽는다(콘텐츠는 언어별로 저장돼 있다)
   const lang = wikiLang(i18n.language);
   const navigate = useNavigate();
+  // /en/… 로 들어온 사람은 글 사이를 오가도 /en 을 잃지 않는다(한국어 주소로 떨어지면 검색 짝이 깨진다 — DirectoryPage 와 같은 규칙)
+  const { pathname: enPath } = useLocation();
+  const pre = enPath === '/en' || enPath.startsWith('/en/') ? '/en' : '';
   const [sp, setSp] = useSearchParams();
 
   const [categories, setCategories] = useState<WikiCategory[]>([]);
@@ -80,7 +83,7 @@ export default function WikiPage() {
   const { videos: catVideos } = useMarketingVideos({ feature: activeCategory, variant: 'explainer', enabled: !!activeCategory && !query });
   const catVideo = catVideos.find((v) => v.feature_key === activeCategory) || null;
 
-  const openArticle = (slug: string) => navigate(`/guide/a/${slug}`);
+  const openArticle = (slug: string) => navigate(`${pre}/guide/a/${slug}`);
 
   const catById = useMemo(() => {
     const m = new Map<number, WikiCategory>();

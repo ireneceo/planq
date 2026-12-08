@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { renderInlineBold } from '../../utils/inlineBold';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useLocation, useParams, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import styled from 'styled-components';
 import WikiFrame from './WikiFrame';
@@ -12,6 +12,9 @@ import { useAuth } from '../../contexts/AuthContext';
 export default function WikiArticlePage() {
   const { slug = '' } = useParams();
   const navigate = useNavigate();
+  // /en/… 로 들어온 사람은 글 사이를 오가도 /en 을 잃지 않는다(한국어 주소로 떨어지면 검색 짝이 깨진다 — DirectoryPage 와 같은 규칙)
+  const { pathname: enPath } = useLocation();
+  const pre = enPath === '/en' || enPath.startsWith('/en/') ? '/en' : '';
   const { t, i18n } = useTranslation('wiki');
   const { open: openLightbox, lightbox } = useImageLightbox();
   // 위키 본문은 비회원에게 완전 공개다. 다만 '화면 열기'는 로그인해야 닿는 앱 화면으로 점프하므로
@@ -46,7 +49,7 @@ export default function WikiArticlePage() {
 
   return (
     <WikiFrame title={t('page.title')} narrow>
-      <Back onClick={() => navigate('/guide')}>← {t('article.back')}</Back>
+      <Back onClick={() => navigate(`${pre}/guide`)}>← {t('article.back')}</Back>
 
       {loading ? (
         <Muted>{t('page.loading')}</Muted>
@@ -102,7 +105,7 @@ export default function WikiArticlePage() {
               <RelatedHead>{t('article.related')}</RelatedHead>
               <RelatedList>
                 {article.related.map((r) => (
-                  <RelatedItem key={r.id} onClick={() => navigate(`/guide/a/${r.slug}`)}>
+                  <RelatedItem key={r.id} onClick={() => navigate(`${pre}/guide/a/${r.slug}`)}>
                     <span>{r.title}</span>
                     {r.summary && <small>{r.summary}</small>}
                   </RelatedItem>

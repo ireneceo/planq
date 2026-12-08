@@ -338,6 +338,9 @@ function ShellApp() {
             WikiShell 로 GNB/푸터를 붙여 막다른 길 해소 (랜딩·로그인·가입·내 워크스페이스 진입로). */}
         <Route path="/guide" element={<WikiShell><WikiPage /></WikiShell>} />
         <Route path="/guide/a/:slug" element={<WikiShell><WikiArticlePage /></WikiShell>} />
+        {/* 영어 도움말·업무 가이드 (2026-12-08 해외 영어권 먼저) — 같은 화면을 en 으로. 검색용 영어 HTML 은 seoArtifacts */}
+        <Route path="/en/guide" element={<EnglishRoute><WikiShell><WikiPage /></WikiShell></EnglishRoute>} />
+        <Route path="/en/guide/a/:slug" element={<EnglishRoute><WikiShell><WikiArticlePage /></WikiShell></EnglishRoute>} />
         {/* 옛 주소 — 개명 전 링크·색인을 살린다 (위 WikiSlugRedirect 주석) */}
         <Route path="/wiki" element={<Navigate to="/guide" replace />} />
         <Route path="/wiki/a/:slug" element={<WikiSlugRedirect />} />
@@ -875,6 +878,9 @@ function ShellApp() {
         <Route path="/en/directory/:category" element={isNativeApp() ? <NativeMarketingRedirect /> : <EnglishRoute><LandingDirectory /></EnglishRoute>} />
         <Route path="/insights" element={isNativeApp() ? <NativeMarketingRedirect /> : <LandingBlog />} />
         <Route path="/insights/:slug" element={isNativeApp() ? <NativeMarketingRedirect /> : <LandingBlogPost />} />
+        {/* 영어 인사이트 (2026-12-08) — 글은 이미 title_en·body_en 이 있다. 주소가 없어 한국어 홈으로 떨어지던 것 */}
+        <Route path="/en/insights" element={isNativeApp() ? <NativeMarketingRedirect /> : <EnglishRoute><LandingBlog /></EnglishRoute>} />
+        <Route path="/en/insights/:slug" element={isNativeApp() ? <NativeMarketingRedirect /> : <EnglishRoute><LandingBlogPost /></EnglishRoute>} />
         {/* 옛 /blog URL → /insights 영구 이전 (SEO·외부 링크 보존) */}
         <Route path="/blog" element={<Navigate to="/insights" replace />} />
         <Route path="/blog/:slug" element={<BlogSlugRedirect />} />
