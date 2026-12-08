@@ -3189,6 +3189,69 @@ function checkPlatformRoom() {
 }
 
 // ═══════════════════════════════════════════════
+// widgetrevoke — 로그인을 사용자 단위로 끊는 곳은 아이폰 위젯 열쇠도 끊는다 (2026-12-08 · docs/IOS_WIDGET_DESIGN.md Fable 필수 1) [HARD]
+//
+//   위젯 열쇠(widget_tokens)는 refresh 토큰과 따로 산다 — 비밀번호를 재설정해도 위젯은 옛 열쇠로 오늘 업무를 계속 읽을 수 있었다.
+//   RefreshToken 을 user_id 로 update/destroy 하는 파일은 services/widgetTokens.revokeForUser(또는 익명화처럼 WidgetToken.destroy)도 부른다.
+//   새 «전부 로그아웃» 길을 만들면 여기서 걸린다.
+// ═══════════════════════════════════════════════
+function checkWidgetRevoke() {
+  const bad = [];
+  let sites = 0;
+  const files = ['routes', 'services', 'middleware'].flatMap((d) => walk(`${ROOT}/dev-backend/${d}`, ['.js']));
+  for (const f of files) {
+    const src = read(f);
+    const re = /RefreshToken\.(update|destroy)\(([\s\S]{0,240}?)\);/g;
+    let m; let userWide = false;
+    while ((m = re.exec(src))) {
+      const body = m[2];
+      if (/user_id\s*:/.test(body) && !/token_hash\s*:/.test(body) && !/\bid\s*:/.test(body.replace(/user_id|business_id|replaced_by_id/g, ''))) userWide = true;
+    }
+    if (!userWide) continue;
+    sites += 1;
+    if (!/widgetTokens'\)\.revokeForUser\(|widgetTokens\.revokeForUser\(|WidgetToken\.destroy\(/.test(src)) {
+      bad.push(`${rel(f)} — 로그인을 사용자 단위로 끊는데 위젯 열쇠는 그대로 둔다. require('../services/widgetTokens').revokeForUser(userId, '<이유>') 를 같이 부를 것`);
+    }
+  }
+  if (sites === 0) bad.push('RefreshToken 을 사용자 단위로 끊는 곳을 하나도 못 찾음 — 검사 패턴이 낡았다(비밀번호 재설정은 반드시 있다)');
+  report('widgetrevoke', `로그인 일괄 회수 = 위젯 열쇠도 회수 (하드 게이트 · ${sites}개 파일)`, bad.length === 0, bad);
+}
+
+// ═══════════════════════════════════════════════
+// todayparity — «오늘 내 업무» 서버 미러가 화면 정본과 같은 답을 낸다 (2026-12-08 아이폰 위젯 · docs/IOS_WIDGET_DESIGN.md Fable 필수 5) [HARD]
+//
+//   화면 dev-frontend/src/utils/todayTaskSet.ts inTodaySet 이 정본, 서버 dev-backend/services/todayTaskSet.js 가 미러다.
+//   위젯 «오늘 업무» 숫자가 앱 «오늘» 탭과 갈라지면 둘 다 못 믿는다. 같은 픽스처(scripts/fixtures/today-task-set.json)를
+//   두 함수에 넣고 includeDone 두 값 모두 결과가 같은지 + 픽스처 기대값과 같은지 본다. 한쪽만 고치면 여기서 빨개진다.
+// ═══════════════════════════════════════════════
+function checkTodayParity() {
+  const bad = [];
+  const fx = JSON.parse(read(`${ROOT}/scripts/fixtures/today-task-set.json`));
+  let ts;
+  try { ts = require(`${ROOT}/dev-frontend/node_modules/typescript`); } catch { bad.push('dev-frontend/node_modules/typescript 없음 — 화면 정본을 읽을 수 없다'); }
+  let feFn = null;
+  if (ts) {
+    const src = read(`${ROOT}/dev-frontend/src/utils/todayTaskSet.ts`);
+    const js = ts.transpileModule(src, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2019 } }).outputText;
+    const mod = { exports: {} };
+    // eslint-disable-next-line no-new-func
+    new Function('module', 'exports', 'require', js)(mod, mod.exports, () => ({}));
+    feFn = mod.exports.inTodaySet;
+    if (typeof feFn !== 'function') bad.push('todayTaskSet.ts 에서 inTodaySet 을 찾지 못함');
+  }
+  const be = require(`${ROOT}/dev-backend/services/todayTaskSet.js`).inTodaySet;
+  for (const cse of fx.cases) {
+    for (const [i, incl] of [false, true].entries()) {
+      const b = be(cse.t, fx.today, fx.myId, fx.tz, incl);
+      const f = feFn ? feFn(cse.t, fx.today, fx.myId, fx.tz, incl) : b;
+      if (b !== f) bad.push(`${cse.name} (includeDone=${incl}): 화면 ${f} ≠ 서버 ${b}`);
+      else if (b !== cse.expect[i]) bad.push(`${cse.name} (includeDone=${incl}): 둘 다 ${b} — 픽스처 기대값 ${cse.expect[i]}`);
+    }
+  }
+  report('todayparity', `«오늘 내 업무» 화면·서버 판정 일치 (하드 게이트 · 픽스처 ${fx.cases.length}건 × 2)`, bad.length === 0, bad);
+}
+
+// ═══════════════════════════════════════════════
 // cronalive — **자동 작업은 지운 워크스페이스를 건너뛴다** (2026-10-29 신설 · docs/WORKSPACE_DELETION_DESIGN.md ⑦) [HARD]
 //
 //   요청 경로는 middleware/workspaceAlive 가 닫지만 cron 은 요청이 아니라 그 문을 안 지난다 — 대표가 워크스페이스를
@@ -4429,6 +4492,8 @@ const CATEGORIES = {
   navregistry: checkNavRegistry,
   brandwrite: checkBrandWrite,
   deadroute: checkDeadRoute,
+  todayparity: checkTodayParity,
+  widgetrevoke: checkWidgetRevoke,
 };
 
 try {

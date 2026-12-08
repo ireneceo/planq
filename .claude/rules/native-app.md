@@ -46,3 +46,16 @@ Capacitor 가 `errorPath`(번들 안 로컬 파일)로 갈아끼우기 때문이
 
 ---
 
+
+## 아이폰 위젯 — 위젯 열쇠는 요약 하나만 연다 (2026-12-08 · 설계 `docs/IOS_WIDGET_DESIGN.md` · Fable DESIGN-FIX)
+
+> Irene: *"A — 1차는 보기 위젯(오늘 업무·확인 필요 수·마감 임박·오늘 미팅) + 새 업무 바로가기, 완료 체크는 2차."*
+
+- 위젯 확장(`ios/App/PlanQWidget`, 번들 `app.planq.Widget`, iOS 16+)은 앱 로그인(HttpOnly 쿠키)을 못 쓴다 → 서버가 **위젯 열쇠**(`planq_wgt_…`)를 주고 앱이 키체인(접근 그룹 = App Group `group.app.planq` · `AfterFirstUnlockThisDeviceOnly`)에 넣는다.
+  넣고 빼는 문은 `src/services/nativeWidget.ts` ↔ `App/WidgetBridgePlugin.swift` 한 쌍. 아이폰 앱이 아니면 아무것도 안 한다.
+- **열쇠로 열리는 것은 `GET /api/widget/summary` 하나다** — `req.user` 를 만들지 않는다(`req.widget` 만). 다른 라우트·MCP 는 401(회귀가 잰다). 열쇠로 쓰기 표면을 늘리려면(2차 «완료 체크») Fable 설계부터.
+- **숫자는 새로 세지 않는다** — 확인 필요 = `dashboard.computeTodo` · 오늘 업무 = `weekTaskSet.myWeekWhere` ∩ `services/todayTaskSet.inTodaySet`(화면 `utils/todayTaskSet.ts` 미러 — 가드 `--category=todayparity`, 한쪽만 고치면 빨강) · 마감 임박·오늘 일정 = `services/todayBrief`(오늘의 업무 리뷰와 같은 함수).
+- **보안 업무는 서버가 제목을 비운다**(`masked:true`) · 미팅에 장소 칸 없음 · 제목은 `privacySensitive`.
+- **로그인을 사람 단위로 끊는 곳은 위젯 열쇠도 끊는다** — `widgetTokens.revokeForUser`(비밀번호 재설정·정지·계정 삭제 · 익명화는 행 삭제). 가드 `--category=widgetrevoke`(HARD). 로그아웃·계정 전환은 화면이 옛 JWT 로 DELETE 후 키체인 비움, refresh 401 강제 로그아웃은 user=null 이 키체인을 비운다.
+- 새 확장 타깃은 `scripts/ios-beta-check.js` 의 `EXTS` 에 한 줄(버전·App Group 짝 · 위젯 문구 ko/en 키 짝).
+- 앱 번들 안의 것(위젯·플러그인)은 **새 TestFlight 빌드**로만 간다. 서버·화면 코드는 웹 배포로. Apple 에 App ID `app.planq.Widget`(App Group) 이 없으면 Codemagic 서명 단계에서 iOS 빌드 전체가 깨진다.

@@ -7,6 +7,12 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		PQ0000000000000000000602 /* PlanQWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = PQ0000000000000000000601 /* PlanQWidget.swift */; };
+		PQ0000000000000000000604 /* WidgetStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = PQ0000000000000000000605 /* WidgetStore.swift */; };
+		PQ0000000000000000000609 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = PQ0000000000000000000608 /* PrivacyInfo.xcprivacy */; };
+		PQ0000000000000000000617 /* Localizable.strings in Resources */ = {isa = PBXBuildFile; fileRef = PQ0000000000000000000616 /* Localizable.strings */; };
+		PQ0000000000000000000613 /* PlanQWidget.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = PQ0000000000000000000603 /* PlanQWidget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		PQ0000000000000000000702 /* WidgetBridgePlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = PQ0000000000000000000701 /* WidgetBridgePlugin.swift */; };
 		2FAD9763203C412B000D30F8 /* config.xml in Resources */ = {isa = PBXBuildFile; fileRef = 2FAD9762203C412B000D30F8 /* config.xml */; };
 		50379B232058CBB4000EE86E /* capacitor.config.json in Resources */ = {isa = PBXBuildFile; fileRef = 50379B222058CBB4000EE86E /* capacitor.config.json */; };
 		504EC3081FED79650016851F /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 504EC3071FED79650016851F /* AppDelegate.swift */; };
@@ -22,6 +28,13 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
+		PQ0000000000000000000615 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 504EC2FC1FED79650016851F /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = PQ000000000000000000060B;
+			remoteInfo = PlanQWidget;
+		};
 		PQ0000000000000000000515 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = 504EC2FC1FED79650016851F /* Project object */;
@@ -39,6 +52,7 @@
 			dstSubfolderSpec = 13;
 			files = (
 				PQ0000000000000000000513 /* ShareExtension.appex in Embed Foundation Extensions */,
+				PQ0000000000000000000613 /* PlanQWidget.appex in Embed Foundation Extensions */,
 			);
 			name = "Embed Foundation Extensions";
 			runOnlyForDeploymentPostprocessing = 0;
@@ -46,6 +60,15 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		PQ0000000000000000000601 /* PlanQWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlanQWidget.swift; sourceTree = "<group>"; };
+		PQ0000000000000000000603 /* PlanQWidget.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = PlanQWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		PQ0000000000000000000605 /* WidgetStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetStore.swift; sourceTree = "<group>"; };
+		PQ0000000000000000000606 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		PQ0000000000000000000607 /* PlanQWidget.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = PlanQWidget.entitlements; sourceTree = "<group>"; };
+		PQ0000000000000000000608 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		PQ0000000000000000000618 /* ko */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = ko; path = ko.lproj/Localizable.strings; sourceTree = "<group>"; };
+		PQ0000000000000000000619 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/Localizable.strings; sourceTree = "<group>"; };
+		PQ0000000000000000000701 /* WidgetBridgePlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetBridgePlugin.swift; sourceTree = "<group>"; };
 		2FAD9762203C412B000D30F8 /* config.xml */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = config.xml; sourceTree = "<group>"; };
 		50379B222058CBB4000EE86E /* capacitor.config.json */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.json; path = capacitor.config.json; sourceTree = "<group>"; };
 		504EC3041FED79650016851F /* App.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = App.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -83,6 +106,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		PQ000000000000000000060D /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -99,6 +129,7 @@
 			children = (
 				504EC3061FED79650016851F /* App */,
 				PQ000000000000000000050A /* ShareExtension */,
+				PQ000000000000000000060A /* PlanQWidget */,
 				504EC3051FED79650016851F /* Products */,
 				7F8756D8B27F46E3366F6CEA /* Pods */,
 				27E2DDA53C4D2A4D1A88CE4A /* Frameworks */,
@@ -110,6 +141,7 @@
 			children = (
 				504EC3041FED79650016851F /* App.app */,
 				PQ0000000000000000000503 /* ShareExtension.appex */,
+				PQ0000000000000000000603 /* PlanQWidget.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -120,6 +152,7 @@
 				50379B222058CBB4000EE86E /* capacitor.config.json */,
 				504EC3071FED79650016851F /* AppDelegate.swift */,
 				PQ0000000000000000000501 /* ShareReceivePlugin.swift */,
+				PQ0000000000000000000701 /* WidgetBridgePlugin.swift */,
 				504EC30B1FED79650016851F /* Main.storyboard */,
 				504EC30E1FED79650016851F /* Assets.xcassets */,
 				504EC3101FED79650016851F /* LaunchScreen.storyboard */,
@@ -151,6 +184,19 @@
 			path = ShareExtension;
 			sourceTree = "<group>";
 		};
+		PQ000000000000000000060A /* PlanQWidget */ = {
+			isa = PBXGroup;
+			children = (
+				PQ0000000000000000000601 /* PlanQWidget.swift */,
+				PQ0000000000000000000605 /* WidgetStore.swift */,
+				PQ0000000000000000000616 /* Localizable.strings */,
+				PQ0000000000000000000606 /* Info.plist */,
+				PQ0000000000000000000607 /* PlanQWidget.entitlements */,
+				PQ0000000000000000000608 /* PrivacyInfo.xcprivacy */,
+			);
+			path = PlanQWidget;
+			sourceTree = "<group>";
+		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
@@ -169,6 +215,7 @@
 			);
 			dependencies = (
 				PQ0000000000000000000514 /* PBXTargetDependency */,
+				PQ0000000000000000000614 /* PBXTargetDependency */,
 			);
 			name = App;
 			productName = App;
@@ -192,6 +239,23 @@
 			productReference = PQ0000000000000000000503 /* ShareExtension.appex */;
 			productType = "com.apple.product-type.app-extension";
 		};
+		PQ000000000000000000060B /* PlanQWidget */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = PQ000000000000000000060F /* Build configuration list for PBXNativeTarget "PlanQWidget" */;
+			buildPhases = (
+				PQ000000000000000000060C /* Sources */,
+				PQ000000000000000000060D /* Frameworks */,
+				PQ000000000000000000060E /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = PlanQWidget;
+			productName = PlanQWidget;
+			productReference = PQ0000000000000000000603 /* PlanQWidget.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -210,6 +274,10 @@
 						CreatedOnToolsVersion = 15.0;
 						ProvisioningStyle = Automatic;
 					};
+					PQ000000000000000000060B = {
+						CreatedOnToolsVersion = 15.0;
+						ProvisioningStyle = Automatic;
+					};
 				};
 			};
 			buildConfigurationList = 504EC2FF1FED79650016851F /* Build configuration list for PBXProject "App" */;
@@ -218,6 +286,7 @@
 			hasScannedForEncodings = 0;
 			knownRegions = (
 				en,
+				ko,
 				Base,
 			);
 			mainGroup = 504EC2FB1FED79650016851F;
@@ -229,6 +298,7 @@
 			targets = (
 				504EC3031FED79650016851F /* App */,
 				PQ000000000000000000050B /* ShareExtension */,
+				PQ000000000000000000060B /* PlanQWidget */,
 			);
 		};
 /* End PBXProject section */
@@ -252,6 +322,15 @@
 			buildActionMask = 2147483647;
 			files = (
 				PQ0000000000000000000509 /* PrivacyInfo.xcprivacy in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		PQ000000000000000000060E /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				PQ0000000000000000000609 /* PrivacyInfo.xcprivacy in Resources */,
+				PQ0000000000000000000617 /* Localizable.strings in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -300,6 +379,7 @@
 			files = (
 				504EC3081FED79650016851F /* AppDelegate.swift in Sources */,
 				PQ0000000000000000000502 /* ShareReceivePlugin.swift in Sources */,
+				PQ0000000000000000000702 /* WidgetBridgePlugin.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -311,6 +391,15 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		PQ000000000000000000060C /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				PQ0000000000000000000602 /* PlanQWidget.swift in Sources */,
+				PQ0000000000000000000604 /* WidgetStore.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -318,6 +407,11 @@
 			isa = PBXTargetDependency;
 			target = PQ000000000000000000050B /* ShareExtension */;
 			targetProxy = PQ0000000000000000000515 /* PBXContainerItemProxy */;
+		};
+		PQ0000000000000000000614 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = PQ000000000000000000060B /* PlanQWidget */;
+			targetProxy = PQ0000000000000000000615 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -336,6 +430,15 @@
 				504EC3111FED79650016851F /* Base */,
 			);
 			name = LaunchScreen.storyboard;
+			sourceTree = "<group>";
+		};
+		PQ0000000000000000000616 /* Localizable.strings */ = {
+			isa = PBXVariantGroup;
+			children = (
+				PQ0000000000000000000618 /* ko */,
+				PQ0000000000000000000619 /* en */,
+			);
+			name = Localizable.strings;
 			sourceTree = "<group>";
 		};
 /* End PBXVariantGroup section */
@@ -529,6 +632,46 @@
 			};
 			name = Release;
 		};
+		PQ0000000000000000000610 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = PlanQWidget/PlanQWidget.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				INFOPLIST_FILE = PlanQWidget/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
+				MARKETING_VERSION = 1.0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = app.planq.Widget;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		PQ0000000000000000000611 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = PlanQWidget/PlanQWidget.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				INFOPLIST_FILE = PlanQWidget/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
+				MARKETING_VERSION = 1.0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = app.planq.Widget;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -555,6 +698,15 @@
 			buildConfigurations = (
 				PQ0000000000000000000510 /* Debug */,
 				PQ0000000000000000000511 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		PQ000000000000000000060F /* Build configuration list for PBXNativeTarget "PlanQWidget" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				PQ0000000000000000000610 /* Debug */,
+				PQ0000000000000000000611 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

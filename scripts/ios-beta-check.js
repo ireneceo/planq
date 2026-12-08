@@ -93,34 +93,62 @@ function checkShareExtension() {
     (byBundle[id] = byBundle[id] || []).push({ build: get('CURRENT_PROJECT_VERSION'), ver: get('MARKETING_VERSION') });
   }
   const app = byBundle['app.planq'];
-  const ext = byBundle['app.planq.ShareExtension'];
   if (!app) { out.push('project.pbxproj 에 app.planq 설정이 없습니다'); return out; }
-  if (!ext) { console.log('  공유 확장: 타깃 없음 (건너뜀)'); return out; }
-  const vals = (k) => new Set([...app, ...ext].map((c) => c[k]));
-  for (const [k, label] of [['build', 'CURRENT_PROJECT_VERSION'], ['ver', 'MARKETING_VERSION']]) {
-    const s = vals(k);
-    if (s.size !== 1 || s.has(null)) out.push(`공유 확장과 본 앱의 ${label} 가 다릅니다 (${[...s].join(' / ')}) — 같은 값으로 맞추세요(다르면 업로드 거부).`);
-  }
-  // Info.plist — agvtool 이 숫자를 직접 써 넣었을 수도 있으니 두 파일 값도 맞춰 본다
+  // 확장 목록 — 공유 확장(#434 ②) · 아이폰 위젯(2026-12-08 docs/IOS_WIDGET_DESIGN.md). 새 확장도 여기에 한 줄.
+  const EXTS = [
+    { id: 'app.planq.ShareExtension', label: '공유 확장', dir: 'ShareExtension', ent: 'ShareExtension.entitlements' },
+    { id: 'app.planq.Widget', label: '위젯', dir: 'PlanQWidget', ent: 'PlanQWidget.entitlements' },
+  ];
   const plistVal = (rel, key) => {
     const t = fs.readFileSync(path.join(IOS, rel), 'utf8');
     const r = new RegExp(`<key>${key}</key>\\s*<string>([^<]*)</string>`).exec(t);
     return r ? r[1] : null;
   };
-  for (const key of ['CFBundleVersion', 'CFBundleShortVersionString']) {
-    const a = plistVal('App/Info.plist', key);
-    const e = plistVal('ShareExtension/Info.plist', key);
-    if (a !== e) out.push(`Info.plist ${key} 가 다릅니다 — 본 앱 ${a} / 공유 확장 ${e}`);
-  }
   const groups = (rel) => {
     const t = fs.readFileSync(path.join(IOS, rel), 'utf8');
     const r = /<key>com\.apple\.security\.application-groups<\/key>\s*<array>([\s\S]*?)<\/array>/.exec(t);
     return r ? [...r[1].matchAll(/<string>([^<]+)<\/string>/g)].map((x) => x[1]).sort().join(',') : '';
   };
   const ga = groups('App/App.entitlements');
-  const ge = groups('ShareExtension/ShareExtension.entitlements');
-  if (!ga || ga !== ge) out.push(`App Group 이 다르거나 없습니다 — 본 앱 [${ga}] / 공유 확장 [${ge}] (둘 다 group.app.planq)`);
-  if (!out.length) console.log(`  공유 확장: 버전·App Group 일치 (${[...vals('ver')][0]} (${[...vals('build')][0]}) · ${ga})`);
+  const okLines = [];
+  for (const X of EXTS) {
+    const ext = byBundle[X.id];
+    if (!ext) { console.log(`  ${X.label}: 타깃 없음 (건너뜀)`); continue; }
+    const before = out.length;
+    const vals = (k) => new Set([...app, ...ext].map((c) => c[k]));
+    for (const [k, label] of [['build', 'CURRENT_PROJECT_VERSION'], ['ver', 'MARKETING_VERSION']]) {
+      const s2 = vals(k);
+      if (s2.size !== 1 || s2.has(null)) out.push(`${X.label}과 본 앱의 ${label} 가 다릅니다 (${[...s2].join(' / ')}) — 같은 값으로 맞추세요(다르면 업로드 거부).`);
+    }
+    // Info.plist — agvtool 이 숫자를 직접 써 넣었을 수도 있으니 두 파일 값도 맞춰 본다
+    for (const key of ['CFBundleVersion', 'CFBundleShortVersionString']) {
+      const a = plistVal('App/Info.plist', key);
+      const e = plistVal(`${X.dir}/Info.plist`, key);
+      if (a !== e) out.push(`Info.plist ${key} 가 다릅니다 — 본 앱 ${a} / ${X.label} ${e}`);
+    }
+    const ge = groups(`${X.dir}/${X.ent}`);
+    if (!ga || ga !== ge) out.push(`App Group 이 다르거나 없습니다 — 본 앱 [${ga}] / ${X.label} [${ge}] (둘 다 group.app.planq)`);
+    if (out.length === before) okLines.push(`${X.label} ${[...vals('ver')][0]} (${[...vals('build')][0]})`);
+  }
+  // 위젯 문구 ko/en 키 짝 — 한쪽만 있으면 그 언어에서 키 이름이 그대로 보인다
+  const keysOf = (rel) => {
+    const f = path.join(IOS, rel);
+    if (!fs.existsSync(f)) return null;
+    return new Set([...fs.readFileSync(f, 'utf8').matchAll(/^"([^"]+)"\s*=/gm)].map((m) => m[1]));
+  };
+  const ko = keysOf('PlanQWidget/ko.lproj/Localizable.strings');
+  const en = keysOf('PlanQWidget/en.lproj/Localizable.strings');
+  if (ko || en) {
+    const miss = [...(ko || [])].filter((k) => !en || !en.has(k)).map((k) => `en 에 없음 ${k}`)
+      .concat([...(en || [])].filter((k) => !ko || !ko.has(k)).map((k) => `ko 에 없음 ${k}`));
+    if (miss.length) out.push(`위젯 문구 ko/en 키가 다릅니다 — ${miss.join(', ')}`);
+    // Swift 가 쓰는 키가 문구 파일에 있는가
+    const src = ['PlanQWidget.swift', 'WidgetStore.swift'].map((n) => fs.readFileSync(path.join(IOS, 'PlanQWidget', n), 'utf8')).join('\n');
+    const used = [...src.matchAll(/L\("([^"]+)"\)/g)].map((m) => m[1]);
+    const absent = [...new Set(used)].filter((k) => !ko || !ko.has(k));
+    if (absent.length) out.push(`위젯 코드가 쓰는 문구 키가 문구 파일에 없습니다 — ${absent.join(', ')}`);
+  }
+  if (!out.length && okLines.length) console.log(`  확장: 버전·App Group 일치 (${okLines.join(' · ')} · ${ga})`);
   return out;
 }
 

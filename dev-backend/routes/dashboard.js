@@ -1099,6 +1099,179 @@ async function collectPlanqSubscription(businessId, userRole, lang) {
   return items;
 }
 
+/**
+ * 확인 필요 계산 **한 벌** — `GET /api/dashboard/todo` 와 아이폰 위젯 요약(`routes/widget.js`)이 같이 부른다.
+ *   위젯이 숫자를 따로 세면 «확인 필요 = 메뉴 배지 합» 계약의 세 번째 공식이 된다(.claude/rules/badges.md).
+ *   권한·범위 판정(403·409)은 부르는 쪽 몫이다 — 여기서는 받은 범위로 계산만 한다.
+ * @param {{ id:number, email?:string, language?:string, platform_role?:string }} user
+ * @param {number|null} oneBusinessId  null = 소속 워크스페이스 전부 합산(헤더 없는 옛 번들)
+ */
+async function computeTodo(user, oneBusinessId) {
+  const userId = user.id;
+  const lang = user.language || 'ko';
+  const isPlatformAdmin = user.platform_role === 'platform_admin';
+
+  // 사용자가 속한 워크스페이스 목록 (member + client 양쪽)
+  let workspaces = [];
+  if (oneBusinessId) {
+    const biz = await Business.findByPk(oneBusinessId, { attributes: ['id', 'name', 'brand_name'] });
+    // removed_at 체크 추가 — cross-workspace 와 일관성 유지
+    const bm = await BusinessMember.findOne({
+      where: { user_id: userId, business_id: oneBusinessId, removed_at: null },
+      attributes: ['role'],
+    });
+    const cli = !bm ? await Client.findOne({
+      where: { user_id: userId, business_id: oneBusinessId, status: 'active' },
+      attributes: ['id'],
+    }) : null;
+    const role = bm?.role || (cli ? 'client' : (isPlatformAdmin ? 'admin' : null));
+    // 권한 없으면 빈 배열 (아래 collectors 가 빈 결과 반환)
+    if (biz && role) workspaces.push({ business_id: biz.id, brand_name: biz.brand_name || biz.name, role });
+  } else {
+    const memberships = await BusinessMember.findAll({
+      where: { user_id: userId, removed_at: null },
+      include: [{ model: Business, attributes: ['id', 'name', 'brand_name'] }],
+    });
+    const map = new Map();
+    for (const m of memberships) {
+      if (!m.Business || m.role === 'ai') continue;
+      map.set(m.business_id, { business_id: m.business_id, brand_name: m.Business.brand_name || m.Business.name, role: m.role });
+    }
+    const clientRows = await Client.findAll({
+      where: { user_id: userId, status: 'active' },
+      include: [{ model: Business, attributes: ['id', 'name', 'brand_name'] }],
+    });
+    for (const c of clientRows) {
+      if (!c.Business || map.has(c.business_id)) continue;
+      map.set(c.business_id, { business_id: c.business_id, brand_name: c.Business.brand_name || c.Business.name, role: 'client' });
+    }
+    workspaces = Array.from(map.values()).sort((a, b) => a.business_id - b.business_id);
+  }
+
+  // 각 워크스페이스에서 collector 돌리고 항목마다 workspace 라벨 부착
+  const allBuckets = await Promise.all(workspaces.map(async (w) => {
+    const userRole = w.role === 'admin' ? 'admin' : w.role;
+    const [tasks, events, candidates, invoices, signatures, paymentNotifies, taxInvoices, planqSubs, recurringDrafts, mails, chats, leaveApprovals, sales, bookings] = await Promise.all([
+      collectTasks(w.business_id, userId, lang),
+      collectEvents(w.business_id, userId),
+      // 업무 후보(2-C) — 숫자(total·taskCount·candidateCount)에만. 목록(items)에는 섞지 않는다(아래 actionAll).
+      w.role === 'client' ? Promise.resolve([]) : collectCandidates(w.business_id, userId),
+      collectInvoices(w.business_id, userRole, userId, lang),
+      collectSignatures(w.business_id, user.email, userRole, user.id, lang),
+      collectPaymentNotifies(w.business_id, userRole, lang),
+      collectTaxInvoices(w.business_id, userRole, lang),
+      collectPlanqSubscription(w.business_id, userRole, lang),
+      collectRecurringDrafts(w.business_id, userRole, lang),
+      collectMails(w.business_id, userId, lang),
+      // Q Talk 안 읽은 대화방 (2026-09-15) — 고객도 받는다(자기 방만 보인다).
+      collectChats(w.business_id, userId),
+      collectLeaveApprovals(w.business_id, userRole, userId, lang),
+      // Q sale — 고객 역할에게는 이 수집기가 애초에 돌지 않는다(아래 role 검사)
+      w.role === 'client' ? Promise.resolve([]) : collectSale(w.business_id, userId, userRole),
+      // 상담 신청(창구 P2) — 담당 멤버에게. 고객 역할은 일정을 만들지 않으므로 늘 0건이지만 명시로 막는다.
+      w.role === 'client' ? Promise.resolve([]) : collectBookings(w.business_id, userId),
+    ]);
+    const items = [...tasks, ...events, ...candidates, ...invoices, ...signatures, ...paymentNotifies, ...taxInvoices, ...planqSubs, ...recurringDrafts, ...mails, ...chats, ...leaveApprovals, ...sales, ...bookings];
+    // 워크스페이스 라벨 부착
+    for (const it of items) it.workspace = { business_id: w.business_id, brand_name: w.brand_name, role: w.role };
+    return items;
+  }));
+
+  // invites 는 이메일 기반 (워크스페이스 무관) — 1번만 호출
+  const invites = await collectInvites(user.email, lang);
+  const all = [...allBuckets.flat(), ...invites];
+
+  // Sort: priority order → dueAt asc
+  const PRI = { urgent: 0, today: 1, waiting: 2, week: 3 };
+  all.sort((a, b) => {
+    const pd = PRI[a.priority] - PRI[b.priority];
+    if (pd !== 0) return pd;
+    const da = a.dueAt ? new Date(a.dueAt).getTime() : Infinity;
+    const db = b.dueAt ? new Date(b.dueAt).getTime() : Infinity;
+    return da - db;
+  });
+
+  // «당장 할 일» = 후보를 뺀 것. 목록·묶음 수·자르기는 이것만 본다(2-C R4 — 후보는 «업무 후보» 갈래에만).
+  const actionAll = all.filter((it) => it.type !== 'task_candidate');
+  const candidateCount = all.length - actionAll.length;
+  const counts = { urgent: 0, today: 0, waiting: 0, week: 0 };
+  actionAll.forEach(it => { counts[it.priority] += 1; });
+
+  // ── 목록만 자른다. 숫자는 자르지 않는다. ──
+  //   메일이 인박스를 덮지 않게 종류별 상한을 두는 것은 옛 의도 그대로다
+  //   ("전부 쏟아내면 인박스가 메일로 덮인다"). 달라진 것은 **그 상한이 배지 숫자까지
+  //   자르지 않는다**는 점이다 — total 은 자르기 전 값이다.
+  const DISPLAY_CAP = 30;
+  const shownByType = {};
+  const displayed = actionAll.filter((it) => {
+    const n = (shownByType[it.type] || 0) + 1;
+    shownByType[it.type] = n;
+    return n <= DISPLAY_CAP;
+  });
+  const hiddenCount = actionAll.length - displayed.length;
+
+  // Q Task 메뉴 뱃지용 — Q Task 우측 패널이 세는 것과 같은 집합(받은 요청·수정 요청·내가 컨펌·보낸 요청).
+  //   2026-09-07 Irene: "Q task 에 옆에 숫자알림 안떠. 3개 떠야지." — 다른 메뉴엔 다 있는데 여기만 없었다.
+  //   ★ collectTasks 가 만든 것만 센다. 여기서 따로 세면 두 숫자가 갈라진다(#297 과 같은 계열).
+  //   업무 후보(내가 정리할 것)도 Q task 배지에 더한다 — 메뉴 없는 항목을 total 에만 넣으면 «메뉴 합 ≠ 확인 필요» 가 다시 온다(2-C R4).
+  const taskCount = all.filter(it => it.type === 'task').length + candidateCount;   // ★ all 로 센다 — displayed 로 세면 다시 잘린다
+
+  // Q sale 메뉴 뱃지 — **내게 귀속된** 영업 확인 항목(담당자 = 나 · 담당 없음/떠난 사람은 owner·admin).
+  //   귀속만 세므로 total 의 부분집합이고, Q mail 같은 예외가 필요 없다(docs/Q_SALE_DESIGN.md §16 U1).
+  const saleCount = all.filter(it => it.type === 'sale').length;
+
+  // Q Bill 메뉴 뱃지용 — 청구 관련 액션 대기 건수 (발행 대기 정기 draft·증빙 발행·입금알림·결제 대기)
+  const BILL_TYPES = new Set(['invoice', 'invoice_draft', 'tax_invoice', 'payment_notify']);
+  const billCount = all.filter(it => BILL_TYPES.has(it.type)).length;
+  // Q Bill 탭별 할 일 수 — 좌측 메뉴에만 숫자가 뜨고 정작 "어느 탭에 할 일이 있는지" 는 알 수 없었다.
+  //   invoices: 발행 대기 draft + 확인할 청구서 / payments: 입금 알림 / tax-invoices: 증빙 발행
+  const billTabCounts = {
+    invoices: all.filter(it => it.type === 'invoice' || it.type === 'invoice_draft').length,
+    payments: all.filter(it => it.type === 'payment_notify').length,
+    'tax-invoices': all.filter(it => it.type === 'tax_invoice').length,
+  };
+
+  // Q Mail 메뉴 뱃지 — 답변 필요 메일 건수.
+  //   ★ collectMails 가 만든 것만 센다 — task·sale·bill 배지와 **같은 공식**이다.
+  //   2026-09-15 정정: 여기 있던 주석은 "total 에 합산하지 않는다" 고 적혀 있었으나 **거짓이었다.**
+  //   collectMails 가 type:'email' 항목을 all 에 넣으므로 메일은 이미 total 안에 있다
+  //   (운영 실측 2026-09-15 · biz 1 · user 1: total 10 = email 4 + task 3 + sale 3).
+  //   게다가 배지는 같은 술어를 **두 번째 쿼리**로 다시 세고 있었고 그쪽엔 COLLECT_LIMIT 가 없어,
+  //   답변필요 메일이 120건을 넘는 순간 배지 > total 로 조용히 갈라진다
+  //   (memory feedback_same_value_multiple_formulas · 숫자 배지 계약 §2 부분집합 위반).
+  //   담당자 필터(남이 맡은 스레드 제외)·접근 가능한 계정 범위는 collectMails 안에 그대로 있다.
+  const mailReplyCount = all.filter((it) => it.type === 'email').length;
+
+  // Q Talk 메뉴 뱃지 — **안 읽은 대화방 수** (2026-09-15, Irene: "채팅방 기준으로 1개 채팅방이면 1개").
+  //   ★ 옛 배지는 `/api/conversations/me/unread-total-all` 의 **메시지 수**였다. 그 숫자는
+  //     확인필요에 없는 것이라 좌측 합이 확인필요보다 커 보였다("12 인데 10").
+  //     이제 채팅이 확인필요 안에 있으므로 배지도 **여기서** 온다 — 같은 공식, 부분집합 계약 유지.
+  //   ★ 채팅 **리스트**의 방별 숫자는 여전히 안 읽은 메시지 수다(routes/conversations.js). 거기선 그게 맞다.
+  const talkCount = all.filter((it) => it.type === 'chat').length;
+
+  // 배지가 없던 메뉴 넷 (2026-10-15, Irene: "확인필요랑 좌측 메뉴들 알림 숫자가 안맞아서 보니까 받은 서명에 알림이 안나오는 것 같아")
+  //   확인필요에는 들어가는데 어느 메뉴에도 숫자가 없어 «메뉴 합 ≠ 확인필요» 였다. 같은 공식(all.filter) — 다시 세지 않는다.
+  //   한 항목 = 한 메뉴: 받은 서명·확인 요청 → 받은 서명 / 내가 보낸 서명의 거절·의견 → Q docs(링크가 문서) /
+  //   참석 응답·상담 신청 → Q calendar(링크가 일정) / 휴가 승인 → 근태. 초대·요금 결제는 메뉴가 없다(확인필요에만).
+  const SIGN_RECEIVED_VERBS = new Set(['sign', 'doc_confirm']);
+  const signReceivedCount = all.filter((it) => it.type === 'signature' && SIGN_RECEIVED_VERBS.has(it.verb)).length;
+  const docsCount = all.filter((it) => it.type === 'signature' && !SIGN_RECEIVED_VERBS.has(it.verb)).length;
+  const calendarCount = all.filter((it) => it.type === 'event' || it.type === 'booking').length;
+  const attendanceCount = all.filter((it) => it.type === 'leave').length;
+
+  return {
+    items: displayed,
+    counts,
+    total: all.length,          // ★ 진짜 개수 — 목록 상한과 무관하다 (= actionCount + candidateCount)
+    actionCount: actionAll.length,   // «당장 할 일» 알약 — 화면에서 더하거나 빼지 않는다
+    candidateCount,                   // «업무 후보» 알약 = GET /api/task-candidates?scope=mine 의 mine_count (같은 함수)
+    shown: displayed.length,
+    hidden: hiddenCount,        // 화면이 "외 N건" 을 말할 수 있게
+    taskCount, billCount, billTabCounts, mailReplyCount, talkCount, saleCount,
+    signReceivedCount, docsCount, calendarCount, attendanceCount, workspaces,
+  };
+}
+
 /* ─────────────────────────────────────────────
    GET /api/dashboard/todo
    Query: ?business_id=... (생략 시 사용자 첫 biz)
@@ -1106,7 +1279,6 @@ async function collectPlanqSubscription(businessId, userRole, lang) {
 router.get('/todo', authenticateToken, async (req, res, next) => {
   try {
     const userId = req.user.id;
-    const lang = req.user.language || 'ko';
     const isPlatformAdmin = req.user.platform_role === 'platform_admin';
     // 범위: 명시값 → 창의 워크스페이스(X-Workspace-Id) → (헤더 없는 옛 번들만) 전 워크스페이스 합산.
     //   ★ 여태 인자가 없으면 무조건 합산이라, 범위를 빠뜨린 호출이 조용히 남의 워크스페이스까지 셌다(규칙 5).
@@ -1125,168 +1297,11 @@ router.get('/todo', authenticateToken, async (req, res, next) => {
       }
     }
 
-    // 사용자가 속한 워크스페이스 목록 (member + client 양쪽)
-    let workspaces = [];
-    if (oneBusinessId) {
-      const biz = await Business.findByPk(oneBusinessId, { attributes: ['id', 'name', 'brand_name'] });
-      // removed_at 체크 추가 — cross-workspace 와 일관성 유지
-      const bm = await BusinessMember.findOne({
-        where: { user_id: userId, business_id: oneBusinessId, removed_at: null },
-        attributes: ['role'],
-      });
-      const cli = !bm ? await Client.findOne({
-        where: { user_id: userId, business_id: oneBusinessId, status: 'active' },
-        attributes: ['id'],
-      }) : null;
-      const role = bm?.role || (cli ? 'client' : (isPlatformAdmin ? 'admin' : null));
-      // 권한 없으면 빈 배열 (아래 collectors 가 빈 결과 반환)
-      if (biz && role) workspaces.push({ business_id: biz.id, brand_name: biz.brand_name || biz.name, role });
-    } else {
-      const memberships = await BusinessMember.findAll({
-        where: { user_id: userId, removed_at: null },
-        include: [{ model: Business, attributes: ['id', 'name', 'brand_name'] }],
-      });
-      const map = new Map();
-      for (const m of memberships) {
-        if (!m.Business || m.role === 'ai') continue;
-        map.set(m.business_id, { business_id: m.business_id, brand_name: m.Business.brand_name || m.Business.name, role: m.role });
-      }
-      const clientRows = await Client.findAll({
-        where: { user_id: userId, status: 'active' },
-        include: [{ model: Business, attributes: ['id', 'name', 'brand_name'] }],
-      });
-      for (const c of clientRows) {
-        if (!c.Business || map.has(c.business_id)) continue;
-        map.set(c.business_id, { business_id: c.business_id, brand_name: c.Business.brand_name || c.Business.name, role: 'client' });
-      }
-      workspaces = Array.from(map.values()).sort((a, b) => a.business_id - b.business_id);
-    }
-
-    // 각 워크스페이스에서 collector 돌리고 항목마다 workspace 라벨 부착
-    const allBuckets = await Promise.all(workspaces.map(async (w) => {
-      const userRole = w.role === 'admin' ? 'admin' : w.role;
-      const [tasks, events, candidates, invoices, signatures, paymentNotifies, taxInvoices, planqSubs, recurringDrafts, mails, chats, leaveApprovals, sales, bookings] = await Promise.all([
-        collectTasks(w.business_id, userId, lang),
-        collectEvents(w.business_id, userId),
-        // 업무 후보(2-C) — 숫자(total·taskCount·candidateCount)에만. 목록(items)에는 섞지 않는다(아래 actionAll).
-        w.role === 'client' ? Promise.resolve([]) : collectCandidates(w.business_id, userId),
-        collectInvoices(w.business_id, userRole, userId, lang),
-        collectSignatures(w.business_id, req.user.email, userRole, req.user.id, lang),
-        collectPaymentNotifies(w.business_id, userRole, lang),
-        collectTaxInvoices(w.business_id, userRole, lang),
-        collectPlanqSubscription(w.business_id, userRole, lang),
-        collectRecurringDrafts(w.business_id, userRole, lang),
-        collectMails(w.business_id, userId, lang),
-        // Q Talk 안 읽은 대화방 (2026-09-15) — 고객도 받는다(자기 방만 보인다).
-        collectChats(w.business_id, userId),
-        collectLeaveApprovals(w.business_id, userRole, userId, lang),
-        // Q sale — 고객 역할에게는 이 수집기가 애초에 돌지 않는다(아래 role 검사)
-        w.role === 'client' ? Promise.resolve([]) : collectSale(w.business_id, userId, userRole),
-        // 상담 신청(창구 P2) — 담당 멤버에게. 고객 역할은 일정을 만들지 않으므로 늘 0건이지만 명시로 막는다.
-        w.role === 'client' ? Promise.resolve([]) : collectBookings(w.business_id, userId),
-      ]);
-      const items = [...tasks, ...events, ...candidates, ...invoices, ...signatures, ...paymentNotifies, ...taxInvoices, ...planqSubs, ...recurringDrafts, ...mails, ...chats, ...leaveApprovals, ...sales, ...bookings];
-      // 워크스페이스 라벨 부착
-      for (const it of items) it.workspace = { business_id: w.business_id, brand_name: w.brand_name, role: w.role };
-      return items;
-    }));
-
-    // invites 는 이메일 기반 (워크스페이스 무관) — 1번만 호출
-    const invites = await collectInvites(req.user.email, lang);
-    const all = [...allBuckets.flat(), ...invites];
-
-    // Sort: priority order → dueAt asc
-    const PRI = { urgent: 0, today: 1, waiting: 2, week: 3 };
-    all.sort((a, b) => {
-      const pd = PRI[a.priority] - PRI[b.priority];
-      if (pd !== 0) return pd;
-      const da = a.dueAt ? new Date(a.dueAt).getTime() : Infinity;
-      const db = b.dueAt ? new Date(b.dueAt).getTime() : Infinity;
-      return da - db;
-    });
-
-    // «당장 할 일» = 후보를 뺀 것. 목록·묶음 수·자르기는 이것만 본다(2-C R4 — 후보는 «업무 후보» 갈래에만).
-    const actionAll = all.filter((it) => it.type !== 'task_candidate');
-    const candidateCount = all.length - actionAll.length;
-    const counts = { urgent: 0, today: 0, waiting: 0, week: 0 };
-    actionAll.forEach(it => { counts[it.priority] += 1; });
-
-    // ── 목록만 자른다. 숫자는 자르지 않는다. ──
-    //   메일이 인박스를 덮지 않게 종류별 상한을 두는 것은 옛 의도 그대로다
-    //   ("전부 쏟아내면 인박스가 메일로 덮인다"). 달라진 것은 **그 상한이 배지 숫자까지
-    //   자르지 않는다**는 점이다 — total 은 자르기 전 값이다.
-    const DISPLAY_CAP = 30;
-    const shownByType = {};
-    const displayed = actionAll.filter((it) => {
-      const n = (shownByType[it.type] || 0) + 1;
-      shownByType[it.type] = n;
-      return n <= DISPLAY_CAP;
-    });
-    const hiddenCount = actionAll.length - displayed.length;
-
-    // Q Task 메뉴 뱃지용 — Q Task 우측 패널이 세는 것과 같은 집합(받은 요청·수정 요청·내가 컨펌·보낸 요청).
-    //   2026-09-07 Irene: "Q task 에 옆에 숫자알림 안떠. 3개 떠야지." — 다른 메뉴엔 다 있는데 여기만 없었다.
-    //   ★ collectTasks 가 만든 것만 센다. 여기서 따로 세면 두 숫자가 갈라진다(#297 과 같은 계열).
-    //   업무 후보(내가 정리할 것)도 Q task 배지에 더한다 — 메뉴 없는 항목을 total 에만 넣으면 «메뉴 합 ≠ 확인 필요» 가 다시 온다(2-C R4).
-    const taskCount = all.filter(it => it.type === 'task').length + candidateCount;   // ★ all 로 센다 — displayed 로 세면 다시 잘린다
-
-    // Q sale 메뉴 뱃지 — **내게 귀속된** 영업 확인 항목(담당자 = 나 · 담당 없음/떠난 사람은 owner·admin).
-    //   귀속만 세므로 total 의 부분집합이고, Q mail 같은 예외가 필요 없다(docs/Q_SALE_DESIGN.md §16 U1).
-    const saleCount = all.filter(it => it.type === 'sale').length;
-
-    // Q Bill 메뉴 뱃지용 — 청구 관련 액션 대기 건수 (발행 대기 정기 draft·증빙 발행·입금알림·결제 대기)
-    const BILL_TYPES = new Set(['invoice', 'invoice_draft', 'tax_invoice', 'payment_notify']);
-    const billCount = all.filter(it => BILL_TYPES.has(it.type)).length;
-    // Q Bill 탭별 할 일 수 — 좌측 메뉴에만 숫자가 뜨고 정작 "어느 탭에 할 일이 있는지" 는 알 수 없었다.
-    //   invoices: 발행 대기 draft + 확인할 청구서 / payments: 입금 알림 / tax-invoices: 증빙 발행
-    const billTabCounts = {
-      invoices: all.filter(it => it.type === 'invoice' || it.type === 'invoice_draft').length,
-      payments: all.filter(it => it.type === 'payment_notify').length,
-      'tax-invoices': all.filter(it => it.type === 'tax_invoice').length,
-    };
-
-    // Q Mail 메뉴 뱃지 — 답변 필요 메일 건수.
-    //   ★ collectMails 가 만든 것만 센다 — task·sale·bill 배지와 **같은 공식**이다.
-    //   2026-09-15 정정: 여기 있던 주석은 "total 에 합산하지 않는다" 고 적혀 있었으나 **거짓이었다.**
-    //   collectMails 가 type:'email' 항목을 all 에 넣으므로 메일은 이미 total 안에 있다
-    //   (운영 실측 2026-09-15 · biz 1 · user 1: total 10 = email 4 + task 3 + sale 3).
-    //   게다가 배지는 같은 술어를 **두 번째 쿼리**로 다시 세고 있었고 그쪽엔 COLLECT_LIMIT 가 없어,
-    //   답변필요 메일이 120건을 넘는 순간 배지 > total 로 조용히 갈라진다
-    //   (memory feedback_same_value_multiple_formulas · 숫자 배지 계약 §2 부분집합 위반).
-    //   담당자 필터(남이 맡은 스레드 제외)·접근 가능한 계정 범위는 collectMails 안에 그대로 있다.
-    const mailReplyCount = all.filter((it) => it.type === 'email').length;
-
-    // Q Talk 메뉴 뱃지 — **안 읽은 대화방 수** (2026-09-15, Irene: "채팅방 기준으로 1개 채팅방이면 1개").
-    //   ★ 옛 배지는 `/api/conversations/me/unread-total-all` 의 **메시지 수**였다. 그 숫자는
-    //     확인필요에 없는 것이라 좌측 합이 확인필요보다 커 보였다("12 인데 10").
-    //     이제 채팅이 확인필요 안에 있으므로 배지도 **여기서** 온다 — 같은 공식, 부분집합 계약 유지.
-    //   ★ 채팅 **리스트**의 방별 숫자는 여전히 안 읽은 메시지 수다(routes/conversations.js). 거기선 그게 맞다.
-    const talkCount = all.filter((it) => it.type === 'chat').length;
-
-    // 배지가 없던 메뉴 넷 (2026-10-15, Irene: "확인필요랑 좌측 메뉴들 알림 숫자가 안맞아서 보니까 받은 서명에 알림이 안나오는 것 같아")
-    //   확인필요에는 들어가는데 어느 메뉴에도 숫자가 없어 «메뉴 합 ≠ 확인필요» 였다. 같은 공식(all.filter) — 다시 세지 않는다.
-    //   한 항목 = 한 메뉴: 받은 서명·확인 요청 → 받은 서명 / 내가 보낸 서명의 거절·의견 → Q docs(링크가 문서) /
-    //   참석 응답·상담 신청 → Q calendar(링크가 일정) / 휴가 승인 → 근태. 초대·요금 결제는 메뉴가 없다(확인필요에만).
-    const SIGN_RECEIVED_VERBS = new Set(['sign', 'doc_confirm']);
-    const signReceivedCount = all.filter((it) => it.type === 'signature' && SIGN_RECEIVED_VERBS.has(it.verb)).length;
-    const docsCount = all.filter((it) => it.type === 'signature' && !SIGN_RECEIVED_VERBS.has(it.verb)).length;
-    const calendarCount = all.filter((it) => it.type === 'event' || it.type === 'booking').length;
-    const attendanceCount = all.filter((it) => it.type === 'leave').length;
-
-    return successResponse(res, {
-      items: displayed,
-      counts,
-      total: all.length,          // ★ 진짜 개수 — 목록 상한과 무관하다 (= actionCount + candidateCount)
-      actionCount: actionAll.length,   // «당장 할 일» 알약 — 화면에서 더하거나 빼지 않는다
-      candidateCount,                   // «업무 후보» 알약 = GET /api/task-candidates?scope=mine 의 mine_count (같은 함수)
-      shown: displayed.length,
-      hidden: hiddenCount,        // 화면이 "외 N건" 을 말할 수 있게
-      taskCount, billCount, billTabCounts, mailReplyCount, talkCount, saleCount,
-      signReceivedCount, docsCount, calendarCount, attendanceCount, workspaces,
-    });
+    return successResponse(res, await computeTodo(req.user, oneBusinessId));
   } catch (err) {
     return next(err);
   }
 });
 
 module.exports = router;
+module.exports.computeTodo = computeTodo;

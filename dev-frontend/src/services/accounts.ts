@@ -77,6 +77,12 @@ export function broadcastAccountSwitch(userId: number): void {
  * @returns 실패 이유(성공이면 페이지가 떠나므로 돌아오지 않는다)
  */
 export async function switchAccount(userId: number, opts: { next?: string } = {}): Promise<'relogin' | 'missing' | 'failed' | null> {
+  // 아이폰 위젯 열쇠 — 앞 계정의 JWT 가 살아 있을 때 끊는다(새 계정으로 다시 부팅하면 그 계정 열쇠를 받는다 · 아이폰 앱만).
+  //   서버의 같은 기기 회수는 «같은 사람» 만 하므로 여기서 안 끊으면 앞 계정 열쇠가 30일 산다(Fable 필수 2).
+  try {
+    const [{ revokeWidgetOnServer }, { getAccessToken }] = await Promise.all([import('./nativeWidget'), import('../contexts/AuthContext')]);
+    await revokeWidgetOnServer(getAccessToken());
+  } catch { /* noop */ }
   let r: Response;
   try {
     r = await fetch('/api/auth/switch', {

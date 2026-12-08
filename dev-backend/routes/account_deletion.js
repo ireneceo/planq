@@ -167,6 +167,8 @@ router.post('/me/deletion-request', authenticateToken, async (req, res, next) =>
     });
 
     require('../services/socketRevoke').disconnectUser(req.app.get('io'), userId);
+    // 아이폰 위젯 열쇠 — 복구하면 앱이 다시 받는다(docs/IOS_WIDGET_DESIGN.md 필수 1)
+    await require('../services/widgetTokens').revokeForUser(userId, 'account_deleted');
     return successResponse(res, { status: 'deleted', grace_until: scheduled, recoverable: true });
   } catch (err) { next(err); }
 });

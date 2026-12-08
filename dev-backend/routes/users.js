@@ -798,6 +798,8 @@ router.patch('/:id/status', authenticateToken, requireRole('platform_admin'), as
     await user.update({ status });
     // 정지하면 열린 실시간 연결도 끊는다(소켓 인증이 계정 상태를 보므로 다시 붙지 못한다).
     if (status === 'suspended') require('../services/socketRevoke').disconnectUser(req.app.get('io'), user.id);
+    // 위젯 열쇠도 회수(요청마다 계정 상태를 보지만 다시 활성화해도 옛 열쇠가 살아나지 않게)
+    if (status === 'suspended') await require('../services/widgetTokens').revokeForUser(user.id, 'suspended');
     // 사이클 N+51 — audit. platform admin 의 계정 상태 변경 (suspend/activate)
     require('../services/auditService').logAudit(req, {
       action: 'user.status_change',

@@ -1054,6 +1054,8 @@ router.post('/reset-password', async (req, res, next) => {
       { where: { user_id: user.id, revoked_at: null } },
     );
     require('../services/socketRevoke').disconnectUser(req.app.get('io'), user.id);
+    // 아이폰 위젯 열쇠도 — 비밀번호를 바꾼 사람의 홈 화면 요약이 옛 열쇠로 계속 읽히지 않게(docs/IOS_WIDGET_DESIGN.md 필수 1)
+    await require('../services/widgetTokens').revokeForUser(user.id, 'password_reset');
     // 감사 — 비밀번호 재설정은 계정 탈취의 마지막 단계와 모양이 같다. 누구 계정이 언제 어디서 바뀌었나(비밀번호·토큰은 싣지 않는다).
     require('../services/auditService').logAudit(req, { action: 'auth.password_reset', targetType: 'User', targetId: user.id, userId: user.id, businessId: null });
     return successResponse(res, { reset: true }, 'password_reset_success');

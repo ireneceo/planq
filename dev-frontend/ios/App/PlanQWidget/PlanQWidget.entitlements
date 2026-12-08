@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- 본 앱(App/App.entitlements)과 같은 App Group — 위젯 열쇠(키체인 접근 그룹 = 이 값)와 요약 캐시를 같이 쓴다.
+	     값이 다르면 scripts/ios-beta-check.js 가 막는다. -->
+	<key>com.apple.security.application-groups</key>
+	<array>
+		<string>group.app.planq</string>
+	</array>
+</dict>
+</plist>

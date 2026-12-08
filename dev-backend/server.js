@@ -661,6 +661,8 @@ app.use('/api/client-home', require('./routes/client_home'));
 // 오늘의 업무 리뷰(Context Center) — dashboard.js 가 이미 1,000줄대라 별도 파일로 둔다(god-file 래칫).
 //   같은 마운트 경로를 공유하므로 경로는 /api/dashboard/today-review 그대로다.
 app.use('/api/dashboard', require('./routes/today_review'));
+// 아이폰 위젯(2026-12-08 · docs/IOS_WIDGET_DESIGN.md) — 열쇠 발급·회수(JWT) + 오늘 요약(위젯 열쇠 planq_wgt_ 전용). 고유 접두어라 순서 무관.
+app.use('/api/widget', require('./routes/widget'));
 // ★ 휴지통이 **먼저**다. `/api/files/:businessId/trash` 는 files.js 의 `/:businessId/:id` 계열과
 //   같은 모양이라, 순서가 뒤바뀌면 'trash' 가 파일 id 로 해석돼 404 가 난다(라우트 순서 함정).
 app.use('/api/files', require('./routes/file_trash'));

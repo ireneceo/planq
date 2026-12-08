@@ -1,0 +1,17 @@
+/* iPhone widget strings (2026-12-08) — keys must match ko.lproj (scripts/ios-beta-check.js) */
+"widget.summary.name" = "PlanQ Today";
+"widget.summary.desc" = "To check · Today's tasks · Due soon · Today's meetings";
+"widget.new.name" = "New task";
+"widget.new.desc" = "Tap to add a task right away";
+"widget.todo" = "To check";
+"widget.today" = "Today";
+"widget.dueSoon" = "Due soon";
+"widget.meetings" = "Meetings";
+"widget.noTasks" = "No tasks for today";
+"widget.noMeetings" = "No meetings today";
+"widget.masked" = "Restricted task";
+"widget.allDay" = "All day";
+"widget.signIn" = "Sign in to the PlanQ app to see this";
+"widget.stale" = "Updated %@";
+"widget.newTask" = "New task";
+"widget.offline" = "Will update when online";

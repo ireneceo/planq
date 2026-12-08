@@ -216,6 +216,7 @@ const ClientInteraction = require('./ClientInteraction');
 const RefreshToken = require('./RefreshToken');
 const EphemeralToken = require('./EphemeralToken');
 const ApiToken = require('./ApiToken');
+const WidgetToken = require('./WidgetToken');
 const AgentClient = require('./AgentClient');
 const AgentGrant = require('./AgentGrant');
 const DiagnosisResponse = require('./DiagnosisResponse');
@@ -235,6 +236,8 @@ const _origToJSON = Sequelize.Model.prototype.toJSON;
 const SECRET_HASH_KEYS = new Set([
   'password_hash', 'share_password_hash', 'refresh_token_hash', 'prev_refresh_token_hash',
   'password_reset_token', 'email_verify_token', 'reset_token',
+  // 아이폰 위젯 열쇠 해시(widget_tokens · 2026-12-08) — 내보내는 라우트는 없지만 생기면 여기서 막힌다
+  'token_hash',
   'portone_api_secret', 'portone_webhook_secret', 'popbill_secret_key',
   // 워크스페이스 참여 코드 — 알면 참여 신청을 낼 수 있는 열쇠. 읽는 문은 GET …/join-settings(대표) 하나(2026-11-06)
   'join_code',
@@ -898,6 +901,7 @@ module.exports = {
   RefreshToken,
   EphemeralToken,
   ApiToken,
+  WidgetToken,
   AgentClient,
   AgentGrant,
   DiagnosisResponse,
@@ -1042,6 +1046,9 @@ User.hasMany(RefreshToken, { as: 'refreshTokens', foreignKey: 'user_id' });
 ApiToken.belongsTo(User, { foreignKey: 'user_id', onDelete: 'CASCADE' });
 ApiToken.belongsTo(Business, { foreignKey: 'business_id', onDelete: 'CASCADE' });
 User.hasMany(ApiToken, { as: 'apiTokens', foreignKey: 'user_id' });
+// WidgetToken — 아이폰 위젯 열쇠 (2026-12-08 · services/widgetTokens.js)
+WidgetToken.belongsTo(User, { foreignKey: 'user_id', onDelete: 'CASCADE' });
+WidgetToken.belongsTo(Business, { foreignKey: 'business_id', onDelete: 'CASCADE' });
 
 // FocusSession — 업무 흐름 (개인 시간 추적)
 FocusSession.belongsTo(User, { foreignKey: 'user_id', onDelete: 'CASCADE' });

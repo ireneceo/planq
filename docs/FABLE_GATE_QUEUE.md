@@ -2,6 +2,16 @@
 
 
 
+## 2026-12-08 · 아이폰 위젯 1차 완료 검증 (방 5681526d) — 1차 FAIL → 반영 → 2차 PASS
+- 1차 FAIL 차단 2: ① 대리 로그인(30분) JWT 로 30일 위젯 열쇠 발급(실측 201) → 발급 403 · ② 앱 켤 때 세션 복원 전 user=null 로 키체인 비움·겹친 요청 버림 → isLoading 건너뜀 + 세대 번호 큐 + setCredential 직전 재확인.
+- 2차 PASS 근거: check-widget 55/55(대리 발급 403 포함) · Node 모의 시험 7/7 · health-check 106/106 · 가드 widgetrevoke·todayparity 통과(양성 대조군 4개 뒤집힘) · e2e tenant 0 실패 · 표면 밖 20여 경로 401 · 헤더 변형 401.
+- 비차단(남김): 내보낸 멤버 재추가·워크스페이스 복구 시 30일 안 옛 열쇠 부활 · 회수/만료 행 정리 없음 · 메뉴 권한 꺼진 멤버·구독 잠금 미측정 · 계정 전환 실패 시 일시 끊김 · api_tokens 발급도 대리 로그인 검사 없음(범위 밖).
+- 확인 못 함: iOS 전부(Swift 컴파일·키체인·위젯 그리기·딥링크) — 다음 TestFlight.
+
+## 2026-12-08 · 아이폰 위젯 1차 설계 (방 5681526d) — DESIGN-FIX (재판정 없이 구현)
+- 설계 docs/IOS_WIDGET_DESIGN.md «판정» 절. 새 표 widget_tokens · 전용 미들웨어 · req.user 안 만듦 · 확인 필요 computeTodo 공유 · 오늘 업무 서버 미러(A).
+- 필수 7: 회수 4곳(+가드) · 로그인 끊기는 모든 길에서 키체인 지움 · ThisDeviceOnly·재설치 첫 실행 지움 · computeTodo 명시 인자 · 오늘 미러 패리티 가드 · 대외비 제목 서버 가림 · origin 허용 목록·no-store.
+
 ## 2026-12-08 · 해외 USD 카드 구독 완료 2차 검증 (방 01857a08) — PASS
 - 범위 cbb226b41 · efe70be98 · 26cf9eac7 (1차 FAIL 차단 3 + 비차단 5 고침). 설계 docs/OVERSEAS_USD_BILLING_DESIGN.md.
 - 실측 33건 실패 0: Stripe 꺼짐 409 usd_card_unavailable·결제 0·나라 복원 · 본문 currency 무시 · 잠금 409 · USD notify-paid 400 · 세션 3900/79000/500 usd · 웹훅 금액·통화 불일치 3종 미확정 · USD 애드온 saas_addon 확정·재전송 멱등. health 106/106 · e2e billingcountry·prepay·tenant·adminpaybadge 0 실패 · 메일 10종×2.

@@ -143,5 +143,6 @@ class PlanqBridgeViewController: CAPBridgeViewController {
     override open func capacitorDidLoad() {
         bridge?.registerPluginInstance(PlanqAuthSessionPlugin())
         bridge?.registerPluginInstance(ShareReceivePlugin())   // 공유 받기(#434 ② iOS) — ShareReceivePlugin.swift
+        bridge?.registerPluginInstance(WidgetBridgePlugin())   // 아이폰 위젯 열쇠(2026-12-08) — WidgetBridgePlugin.swift
     }
 }
