@@ -8,6 +8,7 @@ import { createPortal } from 'react-dom';
 import styled from 'styled-components';
 import { SharedCard, SharedCardIcon, DocCardBody, DocCardTitle, DocCardLabel, DocCardArrow } from './chatCardShell';
 import { renderTextWithLinks as linkify } from '../../utils/linkify';
+import { buildMentionMatcher, renderMentions } from './chatMention';
 import { useTranslation } from 'react-i18next';
 import { STATUS_COLOR, type StatusCode } from '../../utils/taskLabel';
 import { useSearchParams } from 'react-router-dom';
@@ -223,21 +224,10 @@ const ChatPanel: React.FC<Props> = ({
   const [signLinkCard, setSignLinkCard] = useState<import('./types').SignatureCardMeta | null>(null);
 
   // 메시지 본문 안 URL 자동 링크 — 정규식·앵커는 utils/linkify 단일 원천 (Q Task 댓글과 공유, #270).
-  // #68 — 평문 세그먼트에서 @멘션(실제 멤버 이름) 강조
-  const highlightSeg = (seg: string, keyBase: string): React.ReactNode[] => {
-    if (!seg || !seg.includes('@')) return [seg];
-    const re = /@([A-Za-z0-9_가-힣.\-]{2,30})/g;
-    const out: React.ReactNode[] = [];
-    let last = 0; let mm: RegExpExecArray | null;
-    while ((mm = re.exec(seg)) !== null) {
-      if (!mentionNameSet.has(mm[1])) continue; // 실제 멤버만 강조
-      if (mm.index > last) out.push(seg.slice(last, mm.index));
-      out.push(<Mention key={`${keyBase}-${mm.index}`}>@{mm[1]}</Mention>);
-      last = mm.index + mm[0].length;
-    }
-    if (last < seg.length) out.push(seg.slice(last));
-    return out.length > 0 ? out : [seg];
-  };
+  // #68 — @멘션 강조 + 누르면 아바타와 같은 사람 카드 (chatMention.tsx)
+  const highlightSeg = (seg: string, keyBase: string): React.ReactNode[] =>
+    renderMentions(seg, keyBase, mentionMatcher, t('chat.openUserInfo', '프로필 보기') as string,
+      isClient ? null : (userId, anchorEl) => { if (!selectionMode) setUserPopover({ userId, anchorEl }); });
 
   // 멘션 강조는 이 화면 고유(멤버 이름 집합이 필요)라 세그먼트 렌더러로 주입한다.
   const renderTextWithLinks = (text: string): React.ReactNode[] =>
@@ -354,10 +344,8 @@ const ChatPanel: React.FC<Props> = ({
 
   // 하이라이트용 이름 set — 참여자 + 워크스페이스 멤버 합집합.
   //   지난 메시지에는 지금 나간 사람의 @이름도 남아 있어서, 참여자만 보면 옛 멘션 강조가 풀린다.
-  const mentionNameSet = useMemo(
-    () => new Set([...mentionMembers, ...mentionParticipants].map((m) => m.name)),
-    [mentionMembers, mentionParticipants],
-  );
+  //   이름 → 사람 번호(누르면 그 사람 카드). 같은 이름이면 이 대화 참여자를 앞세운다.
+  const mentionMatcher = useMemo(() => buildMentionMatcher(mentionMembers, mentionParticipants), [mentionMembers, mentionParticipants]);
 
   // 자동완성 후보 — 현재 query 로 필터. 옛 상한 6 은 20~30명 방에서 «@» 만 치면 앞 6명만 보이고
   //   나머지가 있다는 표시도 없었다(2026-11-12). 목록은 220px 안에서 스크롤하고, 화살표로 고른 줄은 보이게 굴린다.
@@ -4164,13 +4152,6 @@ const DraftBtn = styled.button<{ $primary?: boolean; $ghost?: boolean }>`
 `;
 
 // #68 — @멘션 강조 + 자동완성 드롭다운
-const Mention = styled.span`
-  color: #0D9488;
-  font-weight: 700;
-  background: #F0FDFA;
-  border-radius: 4px;
-  padding: 0 2px;
-`;
 const MentionDropdown = styled.div`
   position: absolute;
   left: 16px;
