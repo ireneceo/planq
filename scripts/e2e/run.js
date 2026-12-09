@@ -381,6 +381,7 @@ const SUITES = {
   wssync: () => require('./canary-workspace-sync'),   // 워크스페이스 전환이 모든 창·팝아웃에 전해지는가 (WORKSPACE_SCOPE_DESIGN C4)
   phonebands: () => require('./canary-phone-bands'),
   personcard: () => require('./canary-person-card'),   // 이름 → 사람 카드 · 행 상세 안 열림(대조군) · 계정 없는 고객 · 고객 계정은 그냥 글자 (2026-12-06)   // 폰 상세 밴드2 한 줄 · 버튼 1개 · 나머지 ⋯ · 문서 내용만 보기 · 업무 속성 접기 (2026-11-27)
+  chatmention: () => require('./canary-chat-mention'),   // 채팅 @멘션 색 · 누르면 사람 카드(직원) · 고객은 색만 · 모르는 이름 대조군 (2026-12-09)
   wslastpath: () => require('./canary-ws-last-path'),   // 워크스페이스를 바꾸면 그 워크스페이스에서 마지막에 보던 화면으로 (2026-11-26)
   // Q sale 2차 신고 15건의 화면 계약 — 필터줄·헤더 배치·행 액션·메모판. 폰·태블릿·데스크탑 3폭.
   //   ★ 폭을 하나만 재면 거짓 통과한다(2026-09-14 프로젝트 탭 실측: 데스크탑만 0, 태블릿 20, 폰 398).
