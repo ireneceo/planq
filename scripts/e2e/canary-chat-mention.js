@@ -39,11 +39,12 @@ async function fixture() {
   return j.data.id;
 }
 
-(async () => {
-  await fixture();
-  const { browser } = await b.launch();
-  const fails = []; const rows = [];
+async function run() {
+  const results = [];
+  let browser;
   try {
+    await fixture();
+    ({ browser } = await b.launch());
     for (const as of ['owner', 'client']) {
       for (const vp of WIDTHS) {
         const page = await browser.newPage();
@@ -69,10 +70,11 @@ async function fixture() {
           await b.sleep(1000);
         }
         const tag = `${as}/${vp.name}`;
-        if (!r) { fails.push(`${tag}: 픽스처 말풍선 못 찾음`); await page.close(); continue; }
-        if (r.texts.join('|') !== '@이디자Renamed|@최고객') fails.push(`${tag}: 강조 ${JSON.stringify(r.texts)} (기대 @이디자Renamed|@최고객 — @없는사람 없어야)`);
-        if (!r.color || r.color === r.bubbleColor) fails.push(`${tag}: 멘션 색 ${r.color} = 본문 ${r.bubbleColor}`);
-        if (!r.visible) fails.push(`${tag}: 멘션 자리가 가려짐`);
+        const fails = [];
+        if (!r) { results.push({ name: tag, fail: 1, details: ['픽스처 말풍선 못 찾음'] }); await page.close(); continue; }
+        if (r.texts.join('|') !== '@이디자Renamed|@최고객') fails.push(`강조 ${JSON.stringify(r.texts)} (기대 @이디자Renamed|@최고객 — @없는사람 없어야)`);
+        if (!r.color || r.color === r.bubbleColor) fails.push(`멘션 색 ${r.color} = 본문 ${r.bubbleColor}`);
+        if (!r.visible) fails.push(`멘션 자리가 가려짐`);
         let card = null;
         if (r.visible) {
           await page.mouse.click(r.x, r.y);
@@ -81,15 +83,30 @@ async function fixture() {
             const d = [...document.querySelectorAll('[role=dialog][aria-modal=true]')].find((e) => e.getBoundingClientRect().height > 0);
             return d ? d.textContent.replace(/\s+/g, ' ').slice(0, 80) : null;
           });
-          if (as === 'owner' && (!card || !card.includes('이디자'))) fails.push(`${tag}: 눌러도 사람 카드 없음 (${card})`);
-          if (as === 'client' && card) fails.push(`${tag}: 고객인데 카드가 뜸 (${card})`);
+          if (as === 'owner' && (!card || !card.includes('이디자'))) fails.push(`눌러도 사람 카드 없음 (${card})`);
+          if (as === 'client' && card) fails.push(`고객인데 카드가 뜸 (${card})`);
         }
-        rows.push(`${tag}: 강조 ${r.texts.join(',')} · 색 ${r.color} / 본문 ${r.bubbleColor} · 카드 ${card ? '뜸 «' + card.slice(0, 30) + '»' : '없음'}`);
+        const row = `강조 ${r.texts.join(',')} · 색 ${r.color} / 본문 ${r.bubbleColor} · 카드 ${card ? '뜸 «' + card.slice(0, 30) + '»' : '없음'}`;
+        results.push({ name: tag, fail: fails.length ? 1 : 0, details: [row, ...fails] });
         await page.close();
       }
     }
-  } finally { await browser.close(); await sequelize.close(); }
-  rows.forEach((x) => console.log('  ' + x));
-  if (fails.length) { console.log('FAIL\n  ' + fails.join('\n  ')); process.exit(1); }
-  console.log('PASS chat-mention (6 조합)');
-})().catch((e) => { console.error(e); process.exit(2); });
+  } catch (e) {
+    results.push({ name: '실행', fail: 1, details: [String(e && e.stack || e).slice(0, 400)] });
+  } finally {
+    if (browser) await browser.close().catch(() => null);
+  }
+  return results;
+}
+
+module.exports = { run, name: 'canary-chat-mention' };
+
+if (require.main === module) {
+  run().then(async (results) => {
+    await sequelize.close().catch(() => null);
+    let fail = 0;
+    for (const r of results) { fail += r.fail; console.log(`${r.fail ? '✗' : '✓'} ${r.name} — ${r.details.join(' ')}`); }
+    console.log(`\n${results.length - fail}/${results.length} 통과`);
+    process.exit(fail ? 1 : 0);
+  });
+}
