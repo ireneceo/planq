@@ -52,12 +52,14 @@ export const HeadBtn = styled.button`
 export const TabBar = styled.div`
   display:flex;gap:2px;background:#fff;border-bottom:1px solid #e2e8f0;flex-shrink:0;
   overflow-x:auto;
-  /* 탭도 본문과 같은 기둥에 세운다 — 안 그러면 탭은 화면 끝, 글은 가운데가 된다. */
-  padding:0 12px;
+  /* 탭도 본문과 같은 기둥에 세운다 — 안 그러면 탭은 화면 끝, 글은 가운데가 된다.
+     ★ 2026-12-09 — 첫 탭의 **글자**가 본문 왼쪽 선에 오게 탭 안쪽 여백(14 · 폰 9)만큼 덜 민다.
+       전에는 12 + 14 를 더 밀어 글자가 본문보다 26px(폰 5px) 오른쪽에 섰다. 기둥 = max(본문 여백, (폭-880)/2). */
+  padding:0 calc(max(20px, (100% - ${READ_W}) / 2) - 14px);
+  @media (max-width:640px){ padding:0 7px; }
   > * { flex-shrink:0; }
   justify-content:flex-start;
   &::after { content:''; }
-  @media (min-width:${READ_W}) { padding-left:calc((100% - ${READ_W}) / 2 + 12px); padding-right:calc((100% - ${READ_W}) / 2 + 12px); }
 `;
 export const Tab = styled.button<{ $on: boolean }>`
   display:inline-flex;align-items:center;gap:6px;flex-shrink:0;

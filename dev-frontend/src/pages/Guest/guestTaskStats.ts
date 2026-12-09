@@ -97,3 +97,35 @@ export function computeTaskStats(tasks: StatTask[], opts: { now?: Date; serverTo
     capped: tasks.length >= cap && (opts.serverTotal ?? 0) > tasks.length,
   };
 }
+
+// ── 일정 순서 (2026-12-09, Irene «프로젝트 일정이 반대로 되어서 최신이 위야. 완료 빼고 과거부터 아래로 미래가 나와야지») ──
+//   서버는 만든 순서의 역순(created_at DESC)으로 준다 — 일정표로 읽으면 거꾸로다. 화면은 **일정 순** 한 술어로 줄 세운다.
+//   열쇠: 시작일(없으면 마감일) → 마감일 → id. 날짜가 하나도 없는 업무는 맨 끝.
+type SchedTask = { id: number; start_date: string | null; due_date: string | null };
+const schedKey = (k: SchedTask) => ymd(k.start_date) || ymd(k.due_date) || '9999-99-99';
+export function compareSchedule(a: SchedTask, b: SchedTask): number {
+  return schedKey(a).localeCompare(schedKey(b))
+    || (ymd(a.due_date) || '9999').localeCompare(ymd(b.due_date) || '9999')
+    || a.id - b.id;
+}
+/** 일정표의 달 머리 — 그 업무가 놓이는 달(YYYY-MM). 날짜가 없으면 ''. */
+export const scheduleMonth = (k: SchedTask) => (ymd(k.start_date) || ymd(k.due_date)).slice(0, 7);
+
+/** 업무 일정이 걸친 기간 — 가장 이른 시작(없으면 마감) ~ 가장 늦은 마감. 프로젝트 기간이 비었을 때 개요가 쓴다. */
+export function scheduleSpan(tasks: SchedTask[]): { from: string; to: string } | null {
+  let from = ''; let to = '';
+  for (const k of tasks) {
+    const s = ymd(k.start_date) || ymd(k.due_date); const e = ymd(k.due_date) || ymd(k.start_date);
+    if (s && (!from || s < from)) from = s;
+    if (e && (!to || e > to)) to = e;
+  }
+  return from ? { from, to } : null;
+}
+
+/** 다가오는 일정 — 끝나지 않았고 마감이 오늘 이후인 업무, 마감이 가까운 순. (지난 것은 «마감이 지난 업무» 칸이 따로 든다.) */
+export function upcomingTasks<T extends StatTask>(tasks: T[], opts: { now?: Date; limit?: number } = {}): { items: T[]; count: number } {
+  const today = localYmd(opts.now || new Date());
+  const all = tasks.filter((k) => !CLOSED.has(k.status) && ymd(k.due_date) >= today && !!ymd(k.due_date))
+    .sort((a, b) => ymd(a.due_date).localeCompare(ymd(b.due_date)) || a.id - b.id);
+  return { items: all.slice(0, opts.limit ?? 5), count: all.length };
+}

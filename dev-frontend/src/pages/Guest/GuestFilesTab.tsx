@@ -162,7 +162,7 @@ export default function GuestFilesTab({ token, onGone, onNeedLogin }: Props) {
                             : t('files.loginDownload', { defaultValue: '로그인 후 받기' })}
                     </CardTag>
                   </Thumb>
-                  <CardName>
+                  <CardName $clamp>
                     {f.locked && <Lock />}
                     <span>{f.file_name}</span>
                   </CardName>

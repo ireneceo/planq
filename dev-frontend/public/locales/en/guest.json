@@ -61,7 +61,7 @@
     "allDocs": "See all documents",
     "askWs": "Ask {{name}}",
     "ask": "Ask the team",
-    "info": "Overview",
+    "info": "Project info",
     "infoStatus": "Status",
     "infoPeriod": "Period",
     "infoTasks": "Tasks",
@@ -74,7 +74,10 @@
     "statsCapped": "based on the latest 200",
     "issues": "Key updates",
     "allHistory": "See all in History",
-    "issuesEmpty": "No key updates have been shared yet."
+    "issuesEmpty": "No key updates have been shared yet.",
+    "upcoming": "Coming up",
+    "allSchedule": "See full schedule",
+    "periodFromTasks": "(from task dates)"
   },
   "notify": {
     "cta": "Get notified when they reply?",
@@ -129,7 +132,8 @@
     "externalReview": "Awaiting external review"
   },
   "tasks": {
-    "failed": "Could not load tasks."
+    "failed": "Could not load tasks.",
+    "noDate": "No date"
   },
   "proj": {
     "active": "In progress",
@@ -168,7 +172,8 @@
     "state": "Status",
     "stateAll": "All",
     "stateOpen": "In progress",
-    "stateDone": "Done"
+    "stateDone": "Done",
+    "stateRemaining": "Remaining"
   },
   "login": {
     "lockedDocTitle": "Sign in to view",

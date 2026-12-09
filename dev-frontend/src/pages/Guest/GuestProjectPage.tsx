@@ -20,10 +20,11 @@
 //   새로 읽는 것은 /files(건수)와 /history(항목마다 켠 것만) 둘이다.
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { formatPublicDate } from '../../utils/dateFormat';
-import { computeTaskStats, STATUS_BUCKETS, localYmd, type StatusBucket } from './guestTaskStats';
+import { formatPublicDate, formatPublicDateRange } from '../../utils/dateFormat';
+import { computeTaskStats, STATUS_BUCKETS, localYmd, compareSchedule, scheduleSpan, upcomingTasks, type StatusBucket } from './guestTaskStats';
+import GuestTasksTab, { MiniTask, TaskList, TaskStatus, CLOSED, type GuestTask } from './GuestTasksTab';
 import {
-  InfoRow, Pair, InfoGrid, CapNote, StatGrid, StatCell, StatNum, StatName, DateSpan,
+  InfoRow, Pair, InfoGrid, CapNote, StatGrid, StatCell, StatNum, StatName,
   WeekBars, WeekCol, WeekNum, WeekTrack, WeekFill, IssueList, IssueRow, IssueDate, IssueTitle, IssueBody,
 } from './guestOverviewParts';
 import { useSearchParams } from 'react-router-dom';
@@ -41,10 +42,6 @@ import {
   Wrap, Head, HeadRow, HeadText, Title, HeadBtn, TabBar, Tab, Count, NotifyColumn,
 } from './guestShell';
 import { CardGrid, Card, CardName, CardMeta, CardChipRow, CardChip, LockCaption, MetaFixed } from './guestCards';
-import PlanQSelect from '../../components/Common/PlanQSelect';
-import SearchBox from '../../components/Common/SearchBox';
-import { FilterBar, FilterSlot, FilterSearchSlot, axisOption } from '../../components/Common/filterBar';
-import { SegmentedToggle, SegmentedBtn } from '../../components/Common/segmentedToggle';
 import { PublicWorkspaceMark, PublicSubline, type PublicWorkspace } from '../../components/Layout/PublicPageShell';
 
 export type GuestProject = {
@@ -54,11 +51,6 @@ export type GuestProject = {
   task_summary?: { total: number; completed: number };
 };
 
-type GuestTask = {
-  id: number; title: string; status: string; progress_percent: number;
-  start_date: string | null; due_date: string | null; completed_at: string | null;
-  is_milestone: boolean; category: string | null; assignee_name: string | null;
-};
 type GuestDoc = { id: number; title: string; category: string | null; updated_at: string | null; locked: boolean; author_name: string | null };
 /** 공개된 주요 이슈 — 서버 `/history` 가 주는 네 키뿐(§I-2). */
 type GuestIssue = { id: number; occurred_at: string; title: string; body: string | null };
@@ -80,7 +72,6 @@ type Props = {
 type TabKey = 'overview' | 'tasks' | 'history' | 'docs' | 'files' | 'chat';
 const TABS: TabKey[] = ['overview', 'tasks', 'history', 'docs', 'files', 'chat'];
 const VIEW_ONLY_TABS: TabKey[] = TABS.filter((k) => k !== 'chat');
-const CLOSED = new Set(['completed', 'canceled']);
 
 export default function GuestProjectPage({ token, project, workspace, canWrite, accountRequested, onGone, viewOnly = false }: Props) {
   const { t } = useTranslation('guest');
@@ -176,10 +167,7 @@ export default function GuestProjectPage({ token, project, workspace, canWrite, 
   useEffect(() => { if ((tab === 'overview' || tab === 'history') && issues === null && !issuesErr) void loadIssues(); }, [tab, issues, issuesErr, loadIssues]);
 
   // 날짜는 **보는 사람 로케일**로.
-  const period = (a: string | null, b: string | null) => {
-    if (!a && !b) return '';
-    return `${formatPublicDate(a)} ~ ${formatPublicDate(b)}`.trim();
-  };
+  const period = (a: string | null, b: string | null) => formatPublicDateRange(a, b);
   const done = project.task_summary?.completed ?? 0;
   const total = project.task_summary?.total ?? 0;
 
@@ -214,13 +202,18 @@ export default function GuestProjectPage({ token, project, workspace, canWrite, 
   };
 
   // ── 개요 보강(§E) — 이미 받은 목록에서 **파생**한다(두 번째 공식을 만들지 않는다).
-  const milestones = useMemo(() => (tasks || [])
-    .filter((k) => k.is_milestone)
-    .sort((a, b) => String(a.due_date || '9999').localeCompare(String(b.due_date || '9999')))
-    .slice(0, 6), [tasks]);
-  const nextDue = useMemo(() => (tasks || [])
-    .filter((k) => !CLOSED.has(k.status) && k.due_date)
-    .sort((a, b) => String(a.due_date).localeCompare(String(b.due_date)))[0] || null, [tasks]);
+  // 마일스톤 — 일정 순 6개. 넘치면 **이미 끝난 앞쪽**을 덜어 앞으로 올 것이 보이게(옛 것 6개로 칸이 차지 않게).
+  const milestones = useMemo(() => {
+    const ms = (tasks || []).filter((k) => k.is_milestone).sort(compareSchedule);
+    let from = 0;
+    while (ms.length - from > 6 && CLOSED.has(ms[from].status)) from += 1;
+    return ms.slice(from, from + 6);
+  }, [tasks]);
+  // 다가오는 일정 — 마감이 오늘 이후인 남은 업무(옛 «다음 마감» 은 지난 업무를 «다음» 이라 불렀다 · 2026-12-09).
+  const upcoming = useMemo(() => upcomingTasks(tasks || []), [tasks]);
+  // 프로젝트 기간이 비었으면 업무 일정이 걸친 기간으로 채운다 — 같은 링크가 이미 여는 업무 날짜뿐이다(새 서버 필드 없음).
+  const span = useMemo(() => (tasks ? scheduleSpan(tasks) : null), [tasks]);
+  const shownStages = (project.stages || []).filter((st) => st.status !== 'skipped');
   const recentDocs = useMemo(() => (docs || []).slice(0, 3), [docs]);
   // 업무 통계(§I-1) — 순수 함수 한 곳. 진행률은 여기서 내지 않는다(서버 task_summary 하나).
   const stats = useMemo(() => (tasks ? computeTaskStats(tasks, { serverTotal: total }) : null), [tasks, total]);
@@ -242,24 +235,6 @@ export default function GuestProjectPage({ token, project, workspace, canWrite, 
     }
     return out.sort((a, b) => String(b.at).localeCompare(String(a.at)));
   }, [issues, tasks]);
-
-  // ── 업무 필터(§F) — 화면 안에서만.
-  const [taskState, setTaskState] = useState<'all' | 'open' | 'done'>('all');
-  const [taskCat, setTaskCat] = useState('');
-  const [taskQ, setTaskQ] = useState('');
-  const taskCatOptions = useMemo(() => {
-    const cats = [...new Set((tasks || []).map((k) => k.category).filter(Boolean) as string[])].sort();
-    return [axisOption(t('filter.category', { defaultValue: '분류' }) as string), ...cats.map((c) => ({ value: c, label: c }))];
-  }, [tasks, t]);
-  const shownTasks = useMemo(() => {
-    const needle = taskQ.trim().toLowerCase();
-    return (tasks || []).filter((k) => {
-      if (taskState === 'open' && CLOSED.has(k.status)) return false;
-      if (taskState === 'done' && k.status !== 'completed') return false;
-      if (taskCat && k.category !== taskCat) return false;
-      return !needle || k.title.toLowerCase().includes(needle);
-    });
-  }, [tasks, taskState, taskCat, taskQ]);
 
   const wsName = workspace?.name || '';
 
@@ -327,7 +302,8 @@ export default function GuestProjectPage({ token, project, workspace, canWrite, 
             <InfoGrid>
               <InfoRow label={t('ov.infoStatus', { defaultValue: '상태' }) as string} value={projectStatusLabel(project.status)} testId="status" />
               <InfoRow label={t('ov.infoPeriod', { defaultValue: '기간' }) as string}
-                value={project.start_date || project.end_date ? period(project.start_date, project.end_date) : ''} testId="period" />
+                value={project.start_date || project.end_date ? period(project.start_date, project.end_date)
+                  : span ? `${period(span.from, span.to)} ${t('ov.periodFromTasks', { defaultValue: '(업무 일정 기준)' })}` : ''} testId="period" />
               <InfoRow label={t('ov.infoTasks', { defaultValue: '업무' }) as string}
                 value={t('ov.infoTaskVal', { defaultValue: '{{total}}건 (완료 {{done}})', total, done }) as string} testId="tasks" />
               <InfoRow label={t('ov.infoDocs', { defaultValue: '문서' }) as string}
@@ -341,9 +317,14 @@ export default function GuestProjectPage({ token, project, workspace, canWrite, 
           <Pair>
           <OvSection>
             <OvLabel>{t('ov.stages', { defaultValue: '진행 단계' })}</OvLabel>
-            {project.stages?.length ? (
+            {/* 건너뛴 단계는 이 프로젝트에 없는 단계다 — 예정과 같은 회색으로 두면 «아직 안 한 일» 로 읽힌다(2026-12-09). */}
+            {shownStages.length ? (
               <StageRow>
-                {project.stages.map((st, i) => <StageChip key={i} $state={st.status}>{st.label}</StageChip>)}
+                {shownStages.map((st, i) => (
+                  <StageChip key={i} $state={st.status} data-testid="guest-ov-stage" data-status={st.status}>
+                    {st.status === 'completed' && <span aria-hidden>✓ </span>}{st.label}
+                  </StageChip>
+                ))}
               </StageRow>
             ) : <OvEmpty>{t('ov.stagesEmpty', { defaultValue: '아직 등록된 단계가 없어요.' })}</OvEmpty>}
           </OvSection>
@@ -364,7 +345,7 @@ export default function GuestProjectPage({ token, project, workspace, canWrite, 
                 {stats.capped && <CapNote> · {t('ov.statsCapped', { defaultValue: '최근 200건 기준' })}</CapNote>}
               </OvLabel>
               <StatGrid>
-                {STATUS_BUCKETS.filter((b) => b !== 'other' || stats.buckets.other > 0).map((b) => (
+                {STATUS_BUCKETS.filter((b) => (b !== 'other' && b !== 'canceled') || stats.buckets[b] > 0).map((b) => (
                   <StatCell key={b} data-testid={`guest-ov-bucket-${b}`}>
                     <StatNum>{stats.buckets[b]}</StatNum>
                     <StatName>{bucketLabel(b)}</StatName>
@@ -381,45 +362,39 @@ export default function GuestProjectPage({ token, project, workspace, canWrite, 
               </StatGrid>
             </OvSection>
           )}
-          {stats && (stats.overdue.length > 0 || stats.dueThisWeek.length > 0) && (
+          {stats && (stats.overdue.length > 0 || upcoming.count > 0) && (
           <Pair>
           {stats.overdue.length > 0 && (
             <OvSection data-testid="guest-ov-overdue">
-              <OvLabel>{t('stats.overdueList', { defaultValue: '마감이 지난 업무' })}</OvLabel>
+              <OvLabel>{t('stats.overdueList', { defaultValue: '마감이 지난 업무' })}{stats.overdueCount > stats.overdue.length && <CapNote> · {stats.overdueCount}</CapNote>}</OvLabel>
               <TaskList>{stats.overdue.map((k) => <MiniTask key={k.id} title={k.title} status={taskStatusLabel(k.status)} date={formatPublicDate(k.due_date)} who={k.assignee_name} warn />)}</TaskList>
             </OvSection>
           )}
-          {stats.dueThisWeek.length > 0 && (
-            <OvSection data-testid="guest-ov-week">
-              <OvLabel>{t('stats.thisWeekList', { defaultValue: '이번 주 마감' })}</OvLabel>
-              <TaskList>{stats.dueThisWeek.map((k) => <MiniTask key={k.id} title={k.title} status={taskStatusLabel(k.status)} date={formatPublicDate(k.due_date)} who={k.assignee_name} />)}</TaskList>
+          {upcoming.count > 0 && (
+            <OvSection data-testid="guest-ov-upcoming">
+              <OvHeadRow>
+                <OvLabel>{t('ov.upcoming', { defaultValue: '다가오는 일정' })}</OvLabel>
+                <LinkBtn type="button" onClick={() => setTab('tasks')}>{t('ov.allSchedule', { defaultValue: '전체 일정 보기' })}</LinkBtn>
+              </OvHeadRow>
+              <TaskList>{upcoming.items.map((k) => <MiniTask key={k.id} testId={`guest-ov-up-${k.id}`} title={k.title} status={taskStatusLabel(k.status)} date={formatPublicDate(k.due_date)} who={k.assignee_name} />)}</TaskList>
             </OvSection>
           )}
           </Pair>
           )}
-          {stats && (stats.recentDone.length > 0 || stats.doneWithDate > 0) && (
-          <Pair>
-          {stats.recentDone.length > 0 && (
-            <OvSection data-testid="guest-ov-recent-done">
-              <OvLabel>{t('stats.recentDone', { defaultValue: '최근 완료' })}</OvLabel>
-              <TaskList>{stats.recentDone.map((k) => <MiniTask key={k.id} title={k.title} status={taskStatusLabel(k.status)} date={dayOf(k.completed_at)} who={k.assignee_name} done />)}</TaskList>
-            </OvSection>
-          )}
-          {stats.doneWithDate > 0 && (
-            <OvSection data-testid="guest-ov-weekly">
-              <OvLabel>{t('stats.weekly', { defaultValue: '주별 완료 (최근 8주)' })}</OvLabel>
-              <WeekBars role="img" aria-label={stats.weekly.map((w) => `${formatPublicDate(w.weekStart)} ${w.count}`).join(', ')}>
-                {stats.weekly.map((w) => (
-                  <WeekCol key={w.weekStart} data-testid="guest-ov-week-bar" data-count={w.count}>
-                    <WeekNum>{w.count || ''}</WeekNum>
-                    <WeekTrack><WeekFill style={{ height: `${Math.round((w.count / weekMax) * 100)}%` }} /></WeekTrack>
-                    <WeekLabel>{w.weekStart.slice(5).replace('-', '/')}</WeekLabel>
-                  </WeekCol>
+          {milestones.length > 0 && (
+            <OvSection data-testid="guest-ov-milestones">
+              <OvLabel>{t('ov.milestones', { defaultValue: '마일스톤' })}</OvLabel>
+              <MsList>
+                {milestones.map((k) => (
+                  <MsRow key={k.id} data-testid={`guest-ov-ms-${k.id}`}>
+                    <Milestone aria-hidden>◆</Milestone>
+                    <MsTitle>{k.title}</MsTitle>
+                    <TaskStatus $done={k.status === 'completed'}>{taskStatusLabel(k.status)}</TaskStatus>
+                    {(k.start_date || k.due_date) && <MsDate>{period(k.start_date, k.due_date)}</MsDate>}
+                  </MsRow>
                 ))}
-              </WeekBars>
+              </MsList>
             </OvSection>
-          )}
-          </Pair>
           )}
           {/* 주요 이슈 — 사람이 «고객에게 보이기» 를 켠 것만(§I-2). 없으면 숨기지 않고 말한다. */}
           <OvSection data-testid="guest-ov-issues">
@@ -448,26 +423,29 @@ export default function GuestProjectPage({ token, project, workspace, canWrite, 
               </IssueList>
             )}
           </OvSection>
-          {nextDue && (
-            <OvSection data-testid="guest-ov-nextdue">
-              <OvLabel>{t('ov.nextDue', { defaultValue: '다음 마감' })}</OvLabel>
-              <OvValue>{nextDue.title} · {formatPublicDate(nextDue.due_date)}</OvValue>
+          {stats && (stats.recentDone.length > 0 || stats.doneWithDate > 0) && (
+          <Pair>
+          {stats.recentDone.length > 0 && (
+            <OvSection data-testid="guest-ov-recent-done">
+              <OvLabel>{t('stats.recentDone', { defaultValue: '최근 완료' })}</OvLabel>
+              <TaskList>{stats.recentDone.map((k) => <MiniTask key={k.id} title={k.title} status={taskStatusLabel(k.status)} date={dayOf(k.completed_at)} who={k.assignee_name} done />)}</TaskList>
             </OvSection>
           )}
-          {milestones.length > 0 && (
-            <OvSection data-testid="guest-ov-milestones">
-              <OvLabel>{t('ov.milestones', { defaultValue: '마일스톤' })}</OvLabel>
-              <MsList>
-                {milestones.map((k) => (
-                  <MsRow key={k.id} data-testid={`guest-ov-ms-${k.id}`}>
-                    <Milestone aria-hidden>◆</Milestone>
-                    <MsTitle>{k.title}</MsTitle>
-                    <TaskStatus $done={k.status === 'completed'}>{taskStatusLabel(k.status)}</TaskStatus>
-                    {(k.start_date || k.due_date) && <MsDate>{period(k.start_date, k.due_date)}</MsDate>}
-                  </MsRow>
+          {stats.doneWithDate > 0 && (
+            <OvSection data-testid="guest-ov-weekly">
+              <OvLabel>{t('stats.weekly', { defaultValue: '주별 완료 (최근 8주)' })}</OvLabel>
+              <WeekBars role="img" aria-label={stats.weekly.map((w) => `${formatPublicDate(w.weekStart)} ${w.count}`).join(', ')}>
+                {stats.weekly.map((w) => (
+                  <WeekCol key={w.weekStart} data-testid="guest-ov-week-bar" data-count={w.count}>
+                    <WeekNum>{w.count || ''}</WeekNum>
+                    <WeekTrack><WeekFill style={{ height: `${Math.round((w.count / weekMax) * 100)}%` }} /></WeekTrack>
+                    <WeekLabel>{w.weekStart.slice(5).replace('-', '/')}</WeekLabel>
+                  </WeekCol>
                 ))}
-              </MsList>
+              </WeekBars>
             </OvSection>
+          )}
+          </Pair>
           )}
           {recentDocs.length > 0 && (
             <OvSection data-testid="guest-ov-docs">
@@ -506,81 +484,7 @@ export default function GuestProjectPage({ token, project, workspace, canWrite, 
 
       {tab === 'tasks' && (
         <GuestTabPane data-testid="guest-tab-body-tasks">
-          {tasksErr ? (
-            <OvEmpty>
-              {t('tasks.failed', { defaultValue: '업무를 불러오지 못했습니다.' })}{' '}
-              <RetryInline type="button" onClick={() => void loadTasks()}>{t('retry', { defaultValue: '다시 시도' })}</RetryInline>
-            </OvEmpty>
-          ) : tasks === null ? (
-            <OvEmpty>{t('loading', { defaultValue: '불러오는 중…' })}</OvEmpty>
-          ) : tasks.length === 0 ? (
-            <OvEmpty>{t('ov.tasksEmpty', { defaultValue: '아직 등록된 업무가 없어요.' })}</OvEmpty>
-          ) : (
-            <>
-              <FilterBar data-testid="guest-tasks-filter">
-                <FilterPills role="tablist" aria-label={t('filter.state', { defaultValue: '상태' }) as string}>
-                  {(['all', 'open', 'done'] as const).map((k) => (
-                    <SegmentedBtn key={k} type="button" role="tab" aria-selected={taskState === k} $active={taskState === k}
-                      data-testid={`guest-tasks-state-${k}`} onClick={() => setTaskState(k)}>
-                      {k === 'all' ? t('filter.stateAll', { defaultValue: '전체' })
-                        : k === 'open' ? t('filter.stateOpen', { defaultValue: '진행 중' })
-                          : t('filter.stateDone', { defaultValue: '완료' })}
-                    </SegmentedBtn>
-                  ))}
-                </FilterPills>
-                <FilterSearchSlot>
-                  <SearchBox value={taskQ} onChange={setTaskQ} width="100%"
-                    placeholder={t('filter.search', { defaultValue: '제목 검색' }) as string}
-                    ariaLabel={t('filter.search', { defaultValue: '제목 검색' }) as string} />
-                </FilterSearchSlot>
-                {taskCatOptions.length > 1 && (
-                  <FilterSlot width={140} testId="guest-tasks-cat">
-                    <PlanQSelect size="sm" isSearchable={false} options={taskCatOptions}
-                      aria-label={t('filter.category', { defaultValue: '분류' }) as string}
-                      value={taskCatOptions.find((o) => o.value === taskCat) || taskCatOptions[0]}
-                      onChange={(opt: unknown) => setTaskCat(String((opt as { value?: string } | null)?.value ?? ''))} />
-                  </FilterSlot>
-                )}
-              </FilterBar>
-              {shownTasks.length === 0 ? (
-                <Empty data-testid="guest-tasks-nomatch">{t('filter.noMatch', { defaultValue: '조건에 맞는 항목이 없어요.' })}</Empty>
-              ) : (
-                <TaskList>
-                  {/* PC(≥769) 는 칸으로 맞춘다 — 제목 · 담당 · 상태 · 기간 · 진행률(2026-10-11 «왼쪽에 쏠리고 쓸데없는 공백»).
-                      폰은 제목 아래 한 줄 메타(종전). 같은 값을 두 자리에 그리고 폭으로 하나만 보인다. */}
-                  <TaskHead aria-hidden>
-                    <span>{t('col.task', { defaultValue: '업무' })}</span>
-                    <span>{t('col.assignee', { defaultValue: '담당' })}</span>
-                    <span>{t('col.status', { defaultValue: '상태' })}</span>
-                    <span>{t('col.period', { defaultValue: '기간' })}</span>
-                    <span>{t('col.progress', { defaultValue: '진행률' })}</span>
-                  </TaskHead>
-                  {shownTasks.map((k) => (
-                    <TaskRow key={k.id} $grid data-testid={`guest-task-${k.id}`}>
-                      <TaskMain>
-                        <TaskTitle>
-                          {k.is_milestone && <Milestone aria-hidden>◆</Milestone>}
-                          {k.title}
-                        </TaskTitle>
-                        <TaskMeta data-meta="">
-                          {k.assignee_name && <span>{k.assignee_name}</span>}
-                          <TaskStatus $done={k.status === 'completed'}>{taskStatusLabel(k.status)}</TaskStatus>
-                          {(k.start_date || k.due_date) && <span>{period(k.start_date, k.due_date)}</span>}
-                        </TaskMeta>
-                      </TaskMain>
-                      <ColCell data-col="assignee">{k.assignee_name || '—'}</ColCell>
-                      <ColCell data-col="status"><TaskStatus $done={k.status === 'completed'}>{taskStatusLabel(k.status)}</TaskStatus></ColCell>
-                      <ColCell data-col="period">{(k.start_date || k.due_date) ? period(k.start_date, k.due_date) : '—'}</ColCell>
-                      <TaskPct data-col="progress">
-                        <PctBar aria-hidden><PctFill style={{ width: `${Math.max(0, Math.min(100, k.progress_percent ?? 0))}%` }} /></PctBar>
-                        <span>{k.progress_percent ?? 0}%</span>
-                      </TaskPct>
-                    </TaskRow>
-                  ))}
-                </TaskList>
-              )}
-            </>
-          )}
+          <GuestTasksTab tasks={tasks} failed={tasksErr} onRetry={() => void loadTasks()} statusLabel={taskStatusLabel} />
         </GuestTabPane>
       )}
 
@@ -597,7 +501,6 @@ export default function GuestProjectPage({ token, project, workspace, canWrite, 
             <Empty data-testid="guest-history-empty">{t('history.empty', { defaultValue: '아직 기록된 히스토리가 없어요.' })}</Empty>
           ) : (
             <>
-              {issues.length === 0 && <OvEmpty>{t('ov.issuesEmpty', { defaultValue: '공개된 주요 이슈가 없어요.' })}</OvEmpty>}
               <Timeline data-testid="guest-history-list">
                 {timeline.map((it, i) => {
                   const month = localYmd(new Date(it.at)).slice(0, 7);
@@ -660,22 +563,6 @@ export default function GuestProjectPage({ token, project, workspace, canWrite, 
   );
 }
 
-/** 개요의 업무 한 줄 — 업무 탭 행과 같은 부품(TaskRow·TaskTitle·TaskMeta)을 쓴다. */
-function MiniTask({ title, status, date, who, warn, done }: { title: string; status: string; date: string; who?: string | null; warn?: boolean; done?: boolean }) {
-  return (
-    <TaskRow>
-      <TaskMain>
-        <TaskTitle>{title}</TaskTitle>
-        <TaskMeta>
-          {who && <span>{who}</span>}
-          <TaskStatus $done={!!done}>{status}</TaskStatus>
-          {date && <DateSpan $warn={!!warn}>{date}</DateSpan>}
-        </TaskMeta>
-      </TaskMain>
-    </TaskRow>
-  );
-}
-
 const WeekLabel = styled.div`font-size:0.625rem;color:#94A3B8;white-space:nowrap;`;
 const Timeline = styled.ol`list-style:none;margin-top:0;margin-bottom:0;padding:0;display:flex;flex-direction:column;`;
 const MonthSep = styled.div`font-size:0.75rem;font-weight:700;color:#64748B;padding:14px 0 6px;`;
@@ -695,8 +582,6 @@ const TlMain = styled.div`
 `;
 const TlTitle = styled.div`font-size:0.875rem;color:#0F172A;line-height:1.4;word-break:break-word;`;
 const TlMeta = styled.div`margin-top:2px;font-size:0.6875rem;color:#94A3B8;`;
-// 필터 줄 안의 알약 — 한 줄 안 컨트롤은 **36** 이다(필터줄 계약). 머리줄용 32 를 그대로 쓰면 줄이 들쭉날쭉하다(Fable F4).
-const FilterPills = styled(SegmentedToggle)`height:36px;`;
 const OvSection = styled.div`display:flex;flex-direction:column;gap:6px;`;
 const OvHeadRow = styled.div`display:flex;align-items:center;justify-content:space-between;gap:8px;`;
 const OvLabel = styled.div`font-size:0.6875rem;font-weight:600;color:#94a3b8;letter-spacing:-0.1px;`;
@@ -725,43 +610,7 @@ const AskBtn = styled.button`
   &:hover{background:#0D9488;}
   &:focus-visible{outline:2px solid #0D9488;outline-offset:2px;}
 `;
-const TaskList = styled.div`display:flex;flex-direction:column;gap:0;background:#fff;border:1px solid #E2E8F0;border-radius:12px;overflow:hidden;`;
-// 업무 탭 칸 — PC 에서만 칸으로(≥769). 열 폭은 머리줄(TaskHead)과 **같은 한 값**을 쓴다.
-const TASK_COLS = 'minmax(0,1fr) 110px 96px 200px 112px';
-const TaskHead = styled.div`
-  display:none;
-  @media (min-width:769px){
-    display:grid;grid-template-columns:${TASK_COLS};gap:12px;align-items:center;
-    padding:9px 14px;border-bottom:1px solid #F1F5F9;background:#F8FAFC;
-    font-size:0.6875rem;font-weight:600;color:#94A3B8;
-    > span:last-child{text-align:right;}
-  }
-`;
-const ColCell = styled.div`
-  display:none;
-  @media (min-width:769px){ display:block;min-width:0;font-size:0.75rem;color:#64748B;overflow:hidden;text-overflow:ellipsis;white-space:nowrap; }
-`;
-const PctBar = styled.span`
-  display:none;
-  @media (min-width:769px){ display:inline-block;width:56px;height:5px;border-radius:999px;background:#F1F5F9;overflow:hidden;vertical-align:middle; }
-`;
-const PctFill = styled.span`display:block;height:100%;background:#14B8A6;border-radius:999px;`;
-const TaskRow = styled.div<{ $grid?: boolean }>`
-  display:flex;align-items:center;gap:10px;padding:11px 14px;border-bottom:1px solid #F1F5F9;
-  &:last-child{border-bottom:none;}
-  ${p => (p.$grid ? `@media (min-width:769px){
-    display:grid;grid-template-columns:${TASK_COLS};gap:12px;
-    [data-meta]{display:none;}
-    [data-col="progress"]{display:flex;align-items:center;justify-content:flex-end;gap:8px;}
-  }` : '')}
-`;
-const TaskMain = styled.div`flex:1 1 0;min-width:0;`;
-/* 업무 탭 줄 — PC 는 칸 그리드. 개요의 MiniTask 는 반쪽 칸에 서므로 그대로 한 줄 메타(아래 $grid 없음). */
-const TaskTitle = styled.div`font-size:0.875rem;color:#0F172A;line-height:1.4;word-break:break-word;`;
 const Milestone = styled.span`color:#14B8A6;margin-right:5px;`;
-const TaskMeta = styled.div`display:flex;gap:8px;flex-wrap:wrap;margin-top:3px;font-size:0.6875rem;color:#94A3B8;`;
-const TaskStatus = styled.span<{ $done: boolean }>`color:${p => (p.$done ? '#0F766E' : '#64748B')};font-weight:600;`;
-const TaskPct = styled.div`flex-shrink:0;font-size:0.75rem;font-weight:700;color:#475569;`;
 // 대화 탭 — 숨길 때도 **언마운트하지 않는다**(쓰던 글 보존). 자리만 접는다.
 const ChatWrap = styled.div<{ $on: boolean }>`
   display:${p => (p.$on ? 'flex' : 'none')};

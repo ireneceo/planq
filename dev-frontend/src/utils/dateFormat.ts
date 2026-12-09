@@ -189,6 +189,24 @@ export function formatPublicDate(v?: string | Date | null): string {
 }
 
 /**
+ * 공개 화면의 **기간 한 줄** — 같은 해·같은 달이면 겹치는 부분을 한 번만(«2026년 12월 2일~8일» · «Dec 2 – 8, 2026»).
+ * 같은 날이면 날짜 하나. 한쪽만 있으면 «시작 ~» / «~ 마감». (2026-12-09 고객 링크 — «Feb 17, 2027 ~ Feb 17, 2027» 같은 겹침)
+ */
+export function formatPublicDateRange(a?: string | null, b?: string | null): string {
+  const da = a ? String(a).slice(0, 10) : ''; const db = b ? String(b).slice(0, 10) : '';
+  if (!da && !db) return '';
+  if (!da) return `~ ${formatPublicDate(db)}`;
+  if (!db) return `${formatPublicDate(da)} ~`;
+  if (da === db) return formatPublicDate(da);
+  const fmt = new Intl.DateTimeFormat(publicLocale(), { year: 'numeric', month: 'short', day: 'numeric' }) as Intl.DateTimeFormat & { formatRange?: (x: Date, y: Date) => string };
+  const x = new Date(`${da}T00:00:00`); const y = new Date(`${db}T00:00:00`);
+  if (typeof fmt.formatRange === 'function' && !Number.isNaN(x.getTime()) && !Number.isNaN(y.getTime())) {
+    try { return fmt.formatRange(x, y); } catch { /* 옛 브라우저 */ }
+  }
+  return `${formatPublicDate(da)} ~ ${formatPublicDate(db)}`;
+}
+
+/**
  * 공개 화면의 **날짜+시각**.
  *
  * ★ 2026-09-22 — 공개 서명 완료 화면이 `toLocaleString('ko-KR')` 를 못 박고 있어,

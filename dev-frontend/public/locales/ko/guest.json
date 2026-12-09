@@ -74,7 +74,10 @@
     "statsCapped": "최근 200건 기준",
     "issues": "주요 이슈",
     "allHistory": "히스토리 탭 전체 보기",
-    "issuesEmpty": "공개된 주요 이슈가 없어요."
+    "issuesEmpty": "공개된 주요 이슈가 없어요.",
+    "upcoming": "다가오는 일정",
+    "allSchedule": "전체 일정 보기",
+    "periodFromTasks": "(업무 일정 기준)"
   },
   "notify": {
     "cta": "답글 오면 알려드릴까요?",
@@ -129,7 +132,8 @@
     "externalReview": "외부 확인 중"
   },
   "tasks": {
-    "failed": "업무를 불러오지 못했습니다."
+    "failed": "업무를 불러오지 못했습니다.",
+    "noDate": "날짜 없음"
   },
   "proj": {
     "active": "진행 중",
@@ -168,7 +172,8 @@
     "state": "상태",
     "stateAll": "전체",
     "stateOpen": "진행 중",
-    "stateDone": "완료"
+    "stateDone": "완료",
+    "stateRemaining": "남은 업무"
   },
   "login": {
     "lockedDocTitle": "로그인하면 볼 수 있어요",

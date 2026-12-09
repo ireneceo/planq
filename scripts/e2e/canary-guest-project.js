@@ -6,7 +6,7 @@
 //   ② 카드 열 수 — 375 에서 2열 · 1440 에서 4열(880 기둥 안)
 //   ③ preview_url — L4·general·png 만 있고, L2 png·internal 에는 **키가 없다** · 있는 주소는 실제 200 이미지
 //   ④ 필터를 만지는 동안 `/api/guest/` 요청 0건 · 필터 결과 수 == 같은 술어로 센 수
-//   ⑤ 개요 — 마일스톤 목록 == 업무 중 is_milestone · 다음 마감 == 미완료 min(due)
+//   ⑤ 개요 — 마일스톤 목록 == 업무 중 is_milestone · 다가오는 일정 == 미완료 ∧ 마감≥오늘 · ⑤b 업무 탭 남은 업무 일정 순
 //   ⑥ «고객으로 등록» → 시트에 [로그인]·[계정 요청하기] 둘이 보인다 · 로그인 주소의 redirect 로 **돌아온다**
 //   ⑦ 잠긴 파일·로그인 후 받기 파일을 누르면 같은 시트가 뜬다 · 내부 문서는 카드 없음(2026-12-01)
 //   ⑧ (§I-3, 2026-10-10) 파일 «보기» — general 이미지·PDF 는 링크 토큰 아래 미리보기(원본 아님) · 그 밖은 404 ·
@@ -370,9 +370,20 @@ async function run() {
     const msIds = new Set(tl.filter((k) => k.is_milestone).map((k) => k.id));
     const shownMs = await page.evaluate(() => [...document.querySelectorAll('[data-testid^="guest-ov-ms-"]')].map((e) => Number(e.dataset.testid.replace('guest-ov-ms-', ''))));
     push('⑤ 개요 마일스톤 == 업무 중 is_milestone(최대 6)', shownMs.length === Math.min(6, msIds.size) && shownMs.every((id) => msIds.has(id)), `화면 ${shownMs.length} · 기대 ${Math.min(6, msIds.size)}`);
-    const open2 = tl.filter((k) => !['completed', 'canceled'].includes(k.status) && k.due_date).sort((a, b) => String(a.due_date).localeCompare(String(b.due_date)))[0];
-    const nd = await page.evaluate(() => (document.querySelector('[data-testid="guest-ov-nextdue"]') || {}).innerText || '');
-    push('⑤ 다음 마감 == 미완료 min(due)', !!open2 && nd.includes(open2.title), `${open2 && open2.title} | ${nd.replace(/\n/g, ' ')}`);
+    // 2026-12-09 — «다음 마감»(지난 업무까지 «다음» 이라 불렀다) → «다가오는 일정» = 미완료 ∧ 마감 ≥ 오늘, 마감 순 5개.
+    const tdy = (() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; })();
+    const upExp = tl.filter((k) => !['completed', 'canceled'].includes(k.status) && k.due_date && k.due_date.slice(0, 10) >= tdy)
+      .sort((a, b) => a.due_date.slice(0, 10).localeCompare(b.due_date.slice(0, 10)) || a.id - b.id).slice(0, 5).map((k) => k.id);
+    const upShown = await page.evaluate(() => [...document.querySelectorAll('[data-testid^="guest-ov-up-"]')].map((e) => Number(e.dataset.testid.replace('guest-ov-up-', ''))));
+    push('⑤ 다가오는 일정 == 미완료 ∧ 마감≥오늘, 마감 순 5', upExp.length > 0 && JSON.stringify(upShown) === JSON.stringify(upExp), `${JSON.stringify(upShown)} vs ${JSON.stringify(upExp)}`);
+    // ⑤b 업무 탭 — 처음엔 «남은 업무»(완료·취소 없음) · 일정 순(시작일 → 마감일 → id) · 지난 일부터 아래로
+    await open('tasks');
+    const ord = await page.evaluate(() => [...document.querySelectorAll('[data-testid^="guest-task-"]')].map((e) => Number(e.dataset.testid.replace('guest-task-', ''))));
+    const ymd10 = (v) => (v ? String(v).slice(0, 10) : '');
+    const key = (k) => ymd10(k.start_date) || ymd10(k.due_date) || '9999-99-99';
+    const ordExp = tl.filter((k) => !['completed', 'canceled'].includes(k.status))
+      .sort((a, b) => key(a).localeCompare(key(b)) || (ymd10(a.due_date) || '9999').localeCompare(ymd10(b.due_date) || '9999') || a.id - b.id).map((k) => k.id);
+    push('⑤b 업무 탭 기본 = 남은 업무 · 일정 순(과거 → 미래)', ord.length > 1 && JSON.stringify(ord) === JSON.stringify(ordExp), `화면 ${ord.slice(0, 6)}… · 기대 ${ordExp.slice(0, 6)}…`);
 
     // ④ 필터 — 요청 0건 · 수 일치
     await open('tasks');
@@ -480,7 +491,7 @@ async function run() {
       const td = ymd(today); const we = ymd(new Date(today.getTime() + 7 * 86400000));
       const od = tl2.filter((k) => k.due_date && !['completed', 'canceled'].includes(k.status) && k.due_date.slice(0, 10) < td).length;
       const wk = tl2.filter((k) => k.due_date && !['completed', 'canceled'].includes(k.status) && k.due_date.slice(0, 10) >= td && k.due_date.slice(0, 10) < we).length;
-      push(`⑩ @${vp.w} 기본 정보 표가 보인다 · 빈 칸은 «—»`, ov.infoVis && ov.desc === (ctxJ.project.description || '—') && (ctxJ.project.start_date || ctxJ.project.end_date ? ov.period !== '—' : ov.period === '—') && /\d/.test(ov.files || ''),
+      push(`⑩ @${vp.w} 기본 정보 표가 보인다 · 빈 칸은 «—»`, ov.infoVis && ov.desc === (ctxJ.project.description || '—') && (ctxJ.project.start_date || ctxJ.project.end_date || tl2.some((k) => k.start_date || k.due_date) ? ov.period !== '—' : ov.period === '—') && /\d/.test(ov.files || ''),
         `desc=${(ov.desc || '').slice(0, 20)} · period=${ov.period} · files=${ov.files}`);
       push(`⑩ @${vp.w} 버킷 합 == 업무 수 · 지연 == ${od} · 이번 주 == ${wk}`, bsum === tl2.length && ov.overdue === od && ov.week === wk, `합 ${bsum}/${tl2.length} · 지연 ${ov.overdue} · 이번 주 ${ov.week}`);
       const pct = `${Math.round((ctxJ.project.task_summary.completed / Math.max(1, ctxJ.project.task_summary.total)) * 100)}%`;
