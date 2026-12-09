@@ -454,7 +454,10 @@
       "loadFailed": "청구서를 불러오지 못했어요",
       "label": "청구서 · 팀 공유"
     },
-    "attachRemoved": "삭제된 파일 {{count}}개"
+    "attachRemoved": "삭제된 파일 {{count}}개",
+    "cueChipOff": "Cue 꺼짐",
+    "cueChipUsage": "Cue 한도 초과",
+    "cueChipTitle": "이 방에서 Cue가 답하지 않아요 — 눌러서 설정 보기"
   },
   "page": {
     "title": "Q talk",
@@ -495,8 +498,6 @@
       "unread": "읽지 않음"
     },
     "state": {
-      "cueActive": "Cue 활동 중",
-      "cuePaused": "Cue 대기",
       "humanResponding": "사람 응답 중"
     },
     "sidebar": {
@@ -512,9 +513,7 @@
     "composer": {
       "placeholder": "메시지를 입력하세요...",
       "internal": "내부 메모",
-      "send": "보내기",
-      "pauseCue": "이 대화에서 Cue 멈추기",
-      "resumeCue": "Cue 재개"
+      "send": "보내기"
     },
     "message": {
       "cueBadge": "Cue",
@@ -598,6 +597,22 @@
       "confirmJoin": "지금 이 채팅에 없는 프로젝트 멤버 {{count}}명이 바로 들어옵니다.\n{{names}}",
       "confirmNone": "지금 들어올 사람은 없어요. 앞으로 프로젝트에 추가되는 멤버가 이 채팅에 들어옵니다.",
       "confirmCustomer": "고객 채팅이에요 — 고객이 참여자 목록에서 이 사람들을 봅니다."
+    },
+    "cue": {
+      "title": "Cue 답변",
+      "loadFailed": "Cue 설정을 불러오지 못했어요. 창을 닫았다 다시 열어 주세요.",
+      "inherit": "워크스페이스 설정 따름 (지금: {{mode}})",
+      "inheritHint": "워크스페이스 Cue 설정이 바뀌면 이 방도 같이 바뀝니다.",
+      "modeAuto": "바로 답변",
+      "modeAutoHint": "자료와 대화에 답이 있으면 Cue가 바로 보냅니다. 답을 모르면 아무것도 보내지 않고 담당자에게 넘깁니다. 환불·계약·큰 금액은 초안으로 남깁니다.",
+      "modeDraft": "초안만 — 확인하고 보냄",
+      "modeDraftHint": "Cue가 쓴 답은 직원에게만 보이고, 승인해야 고객에게 갑니다.",
+      "off": "답하지 않음",
+      "offHint": "이 방에서는 Cue가 답도 초안도 쓰지 않습니다.",
+      "blockedPaused": "워크스페이스 전체에서 Cue가 멈춰 있어 이 방에서도 답하지 않습니다.",
+      "blockedUsage": "이번 달 Cue 사용량을 다 썼습니다 ({{total}}/{{limit}}) — 다음 달까지 답하지 않습니다.",
+      "openWorkspace": "Cue 설정 열기",
+      "scopeHint": "Cue는 고객이 보낸 글에만 답합니다. 인사·감사처럼 답할 필요가 없는 글에는 말하지 않습니다."
     }
   },
   "userInfo": {

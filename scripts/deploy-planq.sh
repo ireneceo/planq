@@ -725,6 +725,9 @@ sync_database() {
   prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-invoice-defaults-set-at.js 2>&1 | tail -4"
   #   이어서 해외·손 안 댐·발행물 0 인 곳만 USD·세금 없음으로(대상 목록이 로그에 남는다 · 50곳 넘으면 안 쓰고 실패). 멱등.
   prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/backfill-overseas-invoice-defaults.js --apply 2>&1 | tail -60"
+  # 2026-12-09 방마다 Cue 답변 방식(services/cueReplyMode · Fable 설계) — conversations.cue_reply_mode ENUM NULL. 멱등 · 데이터 쓰기 없음.
+  #   ★ 순서: PM2 reload 보다 먼저 — Conversation 모델이 이 칸을 SELECT 하므로 없으면 대화 조회 전부 500.
+  prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-conversation-cue-reply-mode.js 2>&1 | tail -4"
   # 2026-10-15 멤버 초대 «수락 전 멤버» 되돌리기(docs/INVITE_INAPP_NOTIFY_DESIGN.md §4) — 배포 때는 **읽기만**(계획·점검 수치 출력).
   #   실제 적용(--apply)은 출력을 사람이 본 뒤 따로 한다(Fable D1 — ⒝=0 확인 후). 코드 앞·뒤 어느 쪽이든 무해.
   prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-invite-prefill.js 2>&1 | tail -20"

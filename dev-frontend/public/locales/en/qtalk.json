@@ -261,6 +261,22 @@
       "confirmJoin": "{{count}} {{count, plural(one: project member who isn't; other: project members who aren't)}} in this chat will join right away.\n{{names}}",
       "confirmNone": "Nobody joins right now. Members added to the project later will join this chat.",
       "confirmCustomer": "This is a client chat — the client will see these people in the participant list."
+    },
+    "cue": {
+      "title": "Cue replies",
+      "loadFailed": "Couldn't load Cue settings. Close and reopen this window.",
+      "inherit": "Follow workspace setting (now: {{mode}})",
+      "inheritHint": "If the workspace Cue setting changes, this room follows it.",
+      "modeAuto": "Answer right away",
+      "modeAutoHint": "Cue sends when the answer is in your materials or the conversation. If it doesn't know, it sends nothing and hands off to your team. Refunds, contracts and large amounts stay as drafts.",
+      "modeDraft": "Draft only — I review and send",
+      "modeDraftHint": "Cue's replies are visible to staff only and go out after approval.",
+      "off": "Don't answer",
+      "offHint": "Cue writes neither replies nor drafts in this room.",
+      "blockedPaused": "Cue is paused for the whole workspace, so it won't answer in this room either.",
+      "blockedUsage": "This month's Cue usage is used up ({{total}}/{{limit}}) — Cue won't answer until next month.",
+      "openWorkspace": "Open Cue settings",
+      "scopeHint": "Cue only answers messages from your customer. It stays quiet on greetings and thank-yous that don't need a reply."
     }
   },
   "modal": {
@@ -509,7 +525,10 @@
       "loadFailed": "Couldn’t load the invoice",
       "label": "Invoice · team share"
     },
-    "attachRemoved": "{{count}} deleted file(s)"
+    "attachRemoved": "{{count}} deleted file(s)",
+    "cueChipOff": "Cue off",
+    "cueChipUsage": "Cue limit reached",
+    "cueChipTitle": "Cue isn't answering in this room — click to see settings"
   },
   "page": {
     "title": "Q talk",
@@ -550,8 +569,6 @@
       "unread": "Unread"
     },
     "state": {
-      "cueActive": "Cue Active",
-      "cuePaused": "Cue Paused",
       "humanResponding": "Human Responding"
     },
     "sidebar": {
@@ -567,9 +584,7 @@
     "composer": {
       "placeholder": "Type a message...",
       "internal": "Internal Memo",
-      "send": "Send",
-      "pauseCue": "Pause Cue in this conversation",
-      "resumeCue": "Resume Cue"
+      "send": "Send"
     },
     "message": {
       "cueBadge": "Cue",

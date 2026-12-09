@@ -644,6 +644,8 @@ app.use('/api/surveys', require('./routes/survey_manage'));   // 설문 v2 «발
 app.use('/api/conversations', require('./routes/guest_admin'));
 // Q talk 문의 응대 상태·담당자 바꾸기(직원만, PUT …/:businessId/:id/care) — docs/QTALK_CARE_DESIGN.md
 app.use('/api/conversations', require('./routes/conversation_care'));
+// 대화방별 Cue 답변 방식·끄기(GET/PUT …/:businessId/:id/cue · POST …/cue/pause|resume, 직원만) — 고유 꼬리 경로. services/cueReplyMode
+app.use('/api/conversations', require('./routes/conversation_cue'));
 // Q talk 메시지 전달(POST …/:businessId/:id/forward, 멤버 이상) — 고유 꼬리 경로라 순서 영향 없음. docs/QTALK_FORWARD_DESIGN.md
 app.use('/api/conversations', require('./routes/conversation_forward'));
 // 워크스페이스 «전체» 대화방·공지(멤버 전용, 2026-11-16 Fable 설계 B) — 고유 접두어라 순서 영향 없음. services/team_channel.js

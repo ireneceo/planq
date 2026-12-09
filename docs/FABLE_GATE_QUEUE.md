@@ -1,5 +1,10 @@
 # Fable 게이트 대기열 → **판정 기록 보관소** (2026-10-08 부터)
 
+## 2026-12-09 · 방 521fe545 · Cue 고객방 답변 방식(방별 4택 · smart KB 관문 제거 · 권한·실시간·상태 칩) — 설계 DESIGN: READY · 완료 검증 1차 FAIL → 반영 → 2차 VERDICT: PASS
+- 설계: `conversations.cue_reply_mode` NULL=따름 · «답하지 않음»=cue_enabled false · 판정 `services/cueReplyMode` 한 곳 · smart=auto(KB ≥0.5 관문 없앰) · 민감어 초안 · handoff/none 0건 · 새 문 GET/PUT `/api/conversations/:biz/:id/cue`(직원만, 옛 pause/resume 포함).
+- 1차 차단: 고객 `GET /api/projects/:id/conversations`(routes/projects.js:1451)가 `cue_reply_mode` 를 내보냄 → 고객이면 지움. 2차: 고객 경로 28개+전체 대화 객체 세 곳 누출 0 · owner 대조군에는 실림.
+- 비차단(남김): 고객용 대화방 직렬화가 «지울 것 열거» 세 곳 — 한 함수(화이트리스트)로 모으기 권고 · 옛 /cue/pause 는 고객 방 아니어도 받음(종전 동작, 화면 안 씀).
+
 ## 2026-12-08 해외 달러 결제 약관 특칙(제14조) — [Fable] decision + 완료 검증 FAIL → 차단 2건 Fable 문구 그대로 반영 (방 b31341e1 · 커밋 2fd54055c)
 - decision: Stripe Tax 지금 안 씀(B2B 역과세) · EU VAT 번호 필수 · 약관 세금 유보 유지 · DPA 출시 뒤 2~4주 · 관할 위험 낮음. 문서 docs/FOREIGN_TAX_LEGAL_REVIEW_2026-12-08.md
 - 완료 검증 FAIL: B1 달러 고객 계약 당사자·말레이시아법 적용 범위·전속 관할·면책 승계 불명확 · B2 결제창이 아직 안 받는 수집을 사실로 서술 → 둘 다 Fable 제시 문구로 교체. 재검증 안 함(한 사안 2회 한도 · 정답 문구 대조).

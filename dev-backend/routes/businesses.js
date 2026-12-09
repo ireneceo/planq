@@ -1147,7 +1147,7 @@ router.get('/:businessId/cue', authenticateToken, checkBusinessAccess, async (re
     successResponse(res, {
       cue_user_id: business.cue_user_id,
       cue_user: business.cueUser,
-      mode: business.cue_mode,
+      mode: require('../services/cueReplyMode').normalizeWorkspaceMode(business.cue_mode),   // 옛 'smart' = 'auto'(2026-12-09)
       paused: business.cue_paused,
       usage: {
         year_month: ym,
@@ -1173,7 +1173,8 @@ router.put('/:businessId/cue', authenticateToken, checkBusinessAccess, async (re
     const { mode, paused } = req.body;
     const updates = {};
     if (mode !== undefined) {
-      if (!['smart', 'auto', 'draft'].includes(mode)) {
+      // 워크스페이스 방식은 둘(바로 답변 / 초안만) — 옛 'smart' 는 받지 않는다(services/cueReplyMode · 2026-12-09 Fable 설계 C)
+      if (!require('../services/cueReplyMode').WORKSPACE_MODES.includes(mode)) {
         return errorResponse(res, 'Invalid mode', 400);
       }
       updates.cue_mode = mode;
@@ -1192,7 +1193,7 @@ router.put('/:businessId/cue', authenticateToken, checkBusinessAccess, async (re
     });
 
     successResponse(res, {
-      mode: business.cue_mode,
+      mode: require('../services/cueReplyMode').normalizeWorkspaceMode(business.cue_mode),
       paused: business.cue_paused
     });
   } catch (error) {

@@ -194,6 +194,7 @@ export interface ApiConversation {
   project_auto_join?: boolean;
   auto_extract_enabled: boolean;
   cue_enabled: boolean;
+  cue_reply_mode?: 'auto' | 'draft' | null;   // 방별 Cue 답변 방식(직원 응답에만 · NULL = 워크스페이스 설정)
   last_extracted_message_id: number | null;
   last_message_at: string | null;
   created_at: string;
@@ -690,6 +691,25 @@ export async function setConversationAutoJoin(businessId: number, conversationId
     throw new Error(body?.message || 'HTTP 409');
   }
   return handle<{ project_auto_join: boolean; joined_user_ids: number[] }>(res);
+}
+
+// 대화방별 Cue 답변 방식 (직원만 · 고객 방만) — 서버 routes/conversation_cue.js · 판정 services/cueReplyMode (2026-12-09 Fable 설계)
+export type CueRoomMode = 'inherit' | 'auto' | 'draft' | 'off';
+export interface ConversationCueState {
+  room_mode: CueRoomMode;
+  workspace_mode: 'auto' | 'draft';
+  workspace_paused: boolean;
+  effective: 'auto' | 'draft' | 'off';
+  blocked: null | 'workspace_paused' | 'room_off' | 'usage_limit';
+  usage: { total: number; limit: number | null } | null;
+}
+export async function getConversationCue(businessId: number, conversationId: number): Promise<ConversationCueState> {
+  return handle<ConversationCueState>(await apiFetch(`/api/conversations/${businessId}/${conversationId}/cue`));
+}
+export async function setConversationCue(businessId: number, conversationId: number, mode: CueRoomMode): Promise<ConversationCueState> {
+  return handle<ConversationCueState>(await apiFetch(`/api/conversations/${businessId}/${conversationId}/cue`, {
+    method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mode }),
+  }));
 }
 
 // 참여자 패널 데이터 — 현재 참여자 + 추가 후보(멤버/고객) + 미수락 초대고객(안내)

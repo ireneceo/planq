@@ -29,7 +29,7 @@ export interface Workspace {
   plan?: 'free' | 'basic' | 'pro' | 'enterprise';
   plan_expires_at?: string | null;
   cue_user_id?: number | null;
-  cue_mode?: 'smart' | 'auto' | 'draft';
+  cue_mode?: 'smart' | 'auto' | 'draft';   // DB 원값 — 옛 smart 가 남아 있을 수 있다(읽을 때 auto · services/cueReplyMode)
   cue_paused?: boolean;
   owner_id?: number;
 }
@@ -76,7 +76,7 @@ export interface WorkspaceMember {
 export interface CueInfo {
   cue_user_id: number | null;
   cue_user?: { id: number; name: string; avatar_url: string | null } | null;
-  mode: 'smart' | 'auto' | 'draft';
+  mode: 'auto' | 'draft';   // 옛 smart 는 서버가 auto 로 정규화(2026-12-09)
   paused: boolean;
   usage: {
     year_month: string;
@@ -166,7 +166,7 @@ export async function getCueInfo(id: number): Promise<CueInfo> {
   return unwrap(await apiFetch(`/api/businesses/${id}/cue`));
 }
 
-export async function updateCue(id: number, payload: { mode?: 'smart' | 'auto' | 'draft'; paused?: boolean }): Promise<{ mode: string; paused: boolean }> {
+export async function updateCue(id: number, payload: { mode?: 'auto' | 'draft'; paused?: boolean }): Promise<{ mode: string; paused: boolean }> {
   return unwrap(await apiFetch(`/api/businesses/${id}/cue`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },

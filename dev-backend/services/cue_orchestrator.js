@@ -5,7 +5,7 @@
 //  2. cue_usage 월 한도 검사
 //  3. 하이브리드 검색 (Pinned FAQ + KB chunks)
 //  4. LLM 호출 (gpt-4.1-nano / gpt-4o-mini)
-//  5. confidence + 민감 키워드 판정 → Auto/Draft 분기
+//  5. 방·워크스페이스 답변 방식(services/cueReplyMode) + 민감 키워드 → Auto/Draft 분기
 //  6. Message 생성 (is_ai=true) + cue_usage 집계 + 감사 로그
 
 const { sequelize } = require('../config/database');
@@ -326,15 +326,12 @@ async function respondToMessage({ message, conversation, business, client }) {
   // 8. 민감 키워드 감지 → 강제 Draft
   const sensitive = isSensitive(target) || isSensitive(llmResult.content);
 
-  // 9. 모드 분기
-  let aiModeUsed;
-  if (business.cue_mode === 'draft' || sensitive) {
-    aiModeUsed = 'draft';
-  } else if (business.cue_mode === 'smart') {
-    aiModeUsed = confidence >= 0.5 ? 'auto' : 'draft';
-  } else {
-    aiModeUsed = 'auto';
-  }
+  // 9. 모드 분기 — 방 값 → 워크스페이스 값(services/cueReplyMode 한 곳 · 2026-12-09 Fable 설계).
+  //   ★ 옛 smart 의 «KB 점수 ≥0.5 일 때만 발송» 관문은 없앴다 — 프롬프트가 이미 «자료·맥락에 답이 없으면 handoff» 를 시키므로
+  //     KB 밖(프로젝트·일정·대화) 맥락으로 쓴 답이 전부 초안으로 빠져 고객에게는 «Cue 가 답을 안 한다» 로 보였다.
+  //   confidence·aiSource 는 기록용으로만 남는다. 민감어(환불·계약·큰 금액)는 어느 방식이든 초안.
+  const resolvedMode = require('./cueReplyMode').resolveCueReplyMode(business, conversation);
+  const aiModeUsed = (resolvedMode === 'draft' || sensitive) ? 'draft' : 'auto';
 
   // 10. 사용량 기록
   await recordUsage(business.id, 'answer', llmModel, llmResult.input_tokens, llmResult.output_tokens);

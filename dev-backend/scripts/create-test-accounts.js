@@ -82,7 +82,7 @@ async function ensureWorkspace(ownerId) {
       brand_name: WORKSPACE_NAME,
       legal_name: 'PlanQ 테스트 (주)',
       default_language: 'ko',
-      cue_mode: 'smart',
+      cue_mode: 'auto',
       timezone: 'Asia/Seoul',
     },
   });
@@ -129,7 +129,7 @@ async function ensurePartnersWorkspace(ownerId) {
       brand_name: '브랜드 파트너스',
       legal_name: '브랜드 파트너스 (주)',
       default_language: 'ko',
-      cue_mode: 'smart',
+      cue_mode: 'auto',
       timezone: 'Asia/Seoul',
     },
   });

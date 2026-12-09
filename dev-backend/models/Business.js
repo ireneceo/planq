@@ -218,9 +218,10 @@ Business.init({
   //   billing.buildRenewalLines 가 «청구를 만드는 지금 < 이 값» 이면 플랜 줄에 할인 줄(config REFERRAL_POLICY %)을 단다.
   referral_discount_until: { type: DataTypes.DATE, allowNull: true },
   // ─── Cue 설정 ───
+  // 'smart' 는 옛 값 — 2026-12-09 부터 'auto' 로 읽는다(services/cueReplyMode.normalizeWorkspaceMode · ENUM·데이터 그대로).
   cue_mode: {
     type: DataTypes.ENUM('smart', 'auto', 'draft'),
-    defaultValue: 'smart'
+    defaultValue: 'auto'
   },
   cue_user_id: {
     type: DataTypes.INTEGER,

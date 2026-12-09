@@ -244,6 +244,7 @@ router.get('/:businessId', authenticateToken, attachWorkspaceScope(), async (req
       obj.last_message_preview = lastMsgMap.get(c.id) || null;
       if (careMap) obj.care = careMap.get(c.id) || null;
       if (req.scope?.isClient) delete obj.project_auto_join;   // 고객 응답에는 싣지 않는다(Fable 판정 1)
+      if (req.scope?.isClient) delete obj.cue_reply_mode;   // 방별 Cue 답변 방식도 직원 몫(2026-12-09 Fable 설계 D)
       return obj;
     });
     // 참여자 이름 = 워크스페이스 표시명(2026-12-03 — 대화방 목록 참여자가 계정 실명으로 나갔다 · health-check displayname_wide2)
@@ -1045,6 +1046,7 @@ router.get('/:businessId/:id', authenticateToken, attachWorkspaceScope(), async 
 
     const result = conversation.toJSON();
     if (req.scope?.isClient) delete result.project_auto_join;   // 고객 응답에는 싣지 않는다(Fable 판정 1)
+    if (req.scope?.isClient) delete result.cue_reply_mode;   // 방별 Cue 답변 방식도 직원 몫(2026-12-09 Fable 설계 D)
     // toJSON 직후 — 워크스페이스 표시명을 sender · participants.User 양쪽에 일관 적용
     result.messages = await applyMemberDisplayName(
       messages.map(m => (m.toJSON ? m.toJSON() : m)),
@@ -1438,58 +1440,7 @@ router.get('/:businessId/:id/pinned', authenticateToken, attachWorkspaceScope(),
   } catch (err) { next(err); }
 });
 
-// ─────────────────────────────────────────────────────────
-// 대화별 Cue 일시정지/재개
-// ─────────────────────────────────────────────────────────
-router.post('/:businessId/:id/cue/pause', authenticateToken, checkBusinessAccess, async (req, res, next) => {
-  try {
-    const conversation = await Conversation.findOne({
-      where: { id: req.params.id, business_id: req.params.businessId }
-    });
-    if (!conversation) return errorResponse(res, 'Conversation not found', 404);
-    // 볼 수 있는 방에서만 — 사적 대화방은 참여자만(2026-10-09 D3).
-    if (!(await canAccessConversation(req.user.id, conversation))) return errorResponse(res, 'Conversation not found', 404);
-    await conversation.update({ cue_enabled: false });
-    await createAuditLog({
-      userId: req.user.id,
-      businessId: req.params.businessId,
-      action: 'cue.pause',
-      targetType: 'Conversation',
-      targetId: conversation.id
-    });
-    successResponse(res, { cue_enabled: false });
-  } catch (err) { next(err); }
-});
-
-router.post('/:businessId/:id/cue/resume', authenticateToken, checkBusinessAccess, async (req, res, next) => {
-  try {
-    const conversation = await Conversation.findOne({
-      where: { id: req.params.id, business_id: req.params.businessId }
-    });
-    if (!conversation) return errorResponse(res, 'Conversation not found', 404);
-    // 볼 수 있는 방에서만 — 사적 대화방은 참여자만(2026-10-09 D3).
-    if (!(await canAccessConversation(req.user.id, conversation))) return errorResponse(res, 'Conversation not found', 404);
-    if (await isTeamConversation(conversation)) return errorResponse(res, 'team_channel_locked', 409);   // «전체» 방은 Cue 끔(참여자 = 사람 멤버만 · Fable 검증 비차단 1)
-    // Cue 를 켜면 Cue 사용자를 참여자로 넣는다 — 켠 방의 참여자 목록에 Cue 가 보이게(설계 검토 5).
-    //   ★ 접근 판정은 바꾸지 않는다: Cue(ai 역할)는 canAccessConversation 의 멤버가 아니고, 자동응답은
-    //     고객 채널·고객 발화 전용이라 사적 방에서 답하는 경로는 원래 없다(Fable 완료 검증 2026-10-09 비차단 1).
-    try {
-      const biz = await Business.findByPk(conversation.business_id, { attributes: ['cue_user_id'] });
-      if (biz?.cue_user_id) {
-        await joinParticipant(conversation.id, biz.cue_user_id, 'member');
-      }
-    } catch (e) { console.warn('[cue/resume] add cue participant', e.message); }
-    await conversation.update({ cue_enabled: true });
-    await createAuditLog({
-      userId: req.user.id,
-      businessId: req.params.businessId,
-      action: 'cue.resume',
-      targetType: 'Conversation',
-      targetId: conversation.id
-    });
-    successResponse(res, { cue_enabled: true });
-  } catch (err) { next(err); }
-});
+// 대화별 Cue 일시정지/재개·답변 방식 — routes/conversation_cue.js (2026-12-09 옮김)
 
 // ============================================
 // POST /api/conversations/:businessId/:id/archive — 채팅방 soft delete

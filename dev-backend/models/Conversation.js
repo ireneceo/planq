@@ -38,6 +38,13 @@ Conversation.init({
     defaultValue: true,
     allowNull: false
   },
+  // 방별 Cue 답변 방식 — NULL = 워크스페이스 설정(businesses.cue_mode) 따름. «답하지 않음» 은 cue_enabled=false.
+  //   판정은 services/cueReplyMode.resolveCueReplyMode 한 곳(2026-12-09 Fable 설계). 고객 응답에는 싣지 않는다.
+  cue_reply_mode: {
+    type: DataTypes.ENUM('auto', 'draft'),
+    allowNull: true,
+    defaultValue: null
+  },
   // 사람이 타이핑 중일 때 해당 턴 스킵용 임시 억제 타임스탬프
   cue_suppressed_until: {
     type: DataTypes.DATE,

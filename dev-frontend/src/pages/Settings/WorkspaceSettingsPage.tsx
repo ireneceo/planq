@@ -955,7 +955,7 @@ export default function WorkspaceSettingsPage() {
     await refreshUser();
   }, [businessId, refreshUser]);
 
-  const changeCueMode = useCallback(async (mode: 'smart' | 'auto' | 'draft') => {
+  const changeCueMode = useCallback(async (mode: 'auto' | 'draft') => {
     if (!businessId) return;
     await updateCue(businessId, { mode });
     const c = await getCueInfo(businessId);
@@ -2048,7 +2048,7 @@ export default function WorkspaceSettingsPage() {
             <div style={{ marginTop: 8 }}>
               <Label>{t('cue.modeTitle')}</Label>
               <div style={{ marginTop: 10 }}>
-                {(['smart', 'auto', 'draft'] as const).map((m) => (
+                {(['auto', 'draft'] as const).map((m) => (
                   <ModeCard
                     key={m}
                     $active={cue.mode === m}

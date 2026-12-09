@@ -10,6 +10,8 @@ import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
 import { useAuth } from '../../contexts/AuthContext';
 import { phoneSheetFlow } from '../../components/Common/modalShell';
 import ConfirmDialog from '../../components/Common/ConfirmDialog';
+import { useNavigate } from 'react-router-dom';
+import { CueReplySetting } from './CueReplySetting';
 import {
   updateConversation,
   addConversationParticipant, removeConversationParticipant,
@@ -72,6 +74,8 @@ const ChatSettingsModal: React.FC<Props> = ({
   const [autoJoinAsk, setAutoJoinAsk] = useState<AutoJoinPerson[] | null>(null);
   const [autoJoinNote, setAutoJoinNote] = useState<string | null>(null);
   const isCustomerRoom = conversation.channel_type === 'customer';
+  const navigate = useNavigate();
+  const isWsAdmin = me?.business_role === 'owner' || me?.platform_role === 'platform_admin';   // Cue 설정 화면(navMenus ws-cue)이 대표 전용
 
   // 참여자 — 서버에서 fetch (prop 의존 시 빈 목록 오표시 → #1 fix). 추가/제거 시 로컬 즉시 반영.
   const [participants, setParticipants] = useState<Participant[]>([]);
@@ -288,6 +292,13 @@ const ChatSettingsModal: React.FC<Props> = ({
             )}
             {translationOn && sameLang && <ErrorMsg>{t('settings.translation.errSame', '두 언어를 다르게 선택하세요')}</ErrorMsg>}
           </Section>
+
+          {/* Cue 답변 — 고객 방 · 직원만(서버도 고객 403). 고르는 즉시 저장(저장 버튼과 따로) */}
+          {isCustomerRoom && me?.business_role !== 'client' && (
+            <CueReplySetting businessId={businessId} conversationId={conversation.id} canEditWorkspace={isWsAdmin}
+              onOpenWorkspaceSettings={() => { onClose(); navigate('/business/settings/cue'); }}
+              onSaved={(p) => onUpdated({ ...conversation, ...p })} />
+          )}
 
           {/* 자동 업무 추출 */}
           <Section>

@@ -56,6 +56,7 @@ import { ForwardFlow, ForwardedLabel, ForwardIcon } from './ForwardFlow';   // �
 import ChatSearchPanel from './ChatSearchPanel';   // 대화 안 찾기   // #380 입력창 이모지 (보내는 것)
 import { PanelBackButton, PanelHeaderBar, DetailMetaBar, DetailMetaLeft } from '../../components/Layout/PanelHeader';
 import CareChips from './CareChips';
+import { CueStatusChip } from './CueReplySetting';
 import type { ConvCare } from './careList';
 import { openPreviewWindow } from '../../utils/openPreviewWindow';
 import { isEnterAction, enterSends, isComposingEvent } from '../../utils/imeKey';
@@ -1689,7 +1690,8 @@ const ChatPanel: React.FC<Props> = ({
           {!isClient && isSupportRoom && <InternalTag>{t('supportRoom.band', 'Cue · PlanQ 팀이 PlanQ 사용법을 안내해요')}</InternalTag>}
           {/* 응대 상태·담당(직원 · 고객 방만 — docs/QTALK_CARE_DESIGN.md). 칩·팝오버는 CareChips 한 곳 */}
           {!isClient && !isSupportRoom && activeConv.channel_type === 'customer' && businessId && (
-            <CareChips businessId={businessId} conversationId={activeConv.id} care={activeConv.care} myUserId={user?.id ? Number(user.id) : null} onCareChange={onCareChange} />
+            <><CareChips businessId={businessId} conversationId={activeConv.id} care={activeConv.care} myUserId={user?.id ? Number(user.id) : null} onCareChange={onCareChange} />
+            <CueStatusChip businessId={businessId} conversationId={activeConv.id} onOpen={onOpenSettings} /></>
           )}
           {!isClient && activeConv.channel_type === 'customer' && activeConv.client && (
             <CustomerLink

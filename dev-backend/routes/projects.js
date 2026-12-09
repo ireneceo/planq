@@ -1447,8 +1447,8 @@ router.get('/:id/conversations', authenticateToken, async (req, res, next) => {
     const scope = await getUserScope(req.user.id, project.business_id);
     const ok = await Promise.all(convs.map((c) => canAccessConversation(req.user.id, c, scope)));
     convs = convs.filter((_, i) => ok[i]);
-    // 고객 응답에는 «자동 참여» 칸을 싣지 않는다(2026-11-24 Fable 판정 1)
-    return successResponse(res, convs.map((c) => { const j = c.toJSON(); if (role === 'client') delete j.project_auto_join; return j; }));
+    // 고객 응답에는 «자동 참여»·방별 Cue 답변 방식 칸을 싣지 않는다(2026-11-24 Fable 판정 1 · 2026-12-09 Fable 완료 검증 차단 1)
+    return successResponse(res, convs.map((c) => { const j = c.toJSON(); if (role === 'client') { delete j.project_auto_join; delete j.cue_reply_mode; } return j; }));
   } catch (err) { next(err); }
 });
 
