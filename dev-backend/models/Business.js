@@ -306,6 +306,9 @@ Business.init({
   monthly_finalize_enabled: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: true, comment: '월간 마감 시 미확정 자동확정' },
   // 청구서 기본 통화
   default_currency: { type: DataTypes.STRING(3), defaultValue: 'KRW', comment: '청구서 기본 통화' },
+  // 사람이 Q Bill 설정에서 청구서 기본값(통화·세금 다섯 칸)을 정한 시각 — NULL 이면 추정값(services/invoiceDefaults).
+  //   자동 맞춤(결제창 나라 변경·백필)은 NULL 일 때만 움직이고, 이 칸을 찍지 않는다(2026-12-09 Fable 설계).
+  invoice_defaults_set_at: { type: DataTypes.DATE, allowNull: true, comment: '청구서 기본값을 사람이 정한 시각(NULL=추정값)' },
   // 신규 파일 업로드 저장 위치 (운영 #29) — planq 자체 / gdrive / s3 독립서버
   default_storage_provider: { type: DataTypes.ENUM('planq', 'gdrive', 's3'), defaultValue: 'planq', comment: '신규 파일 저장소' },
   // ─── 정기 청구 기본값 (워크스페이스 단위 — 프로젝트가 override 가능) ───

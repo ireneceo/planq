@@ -720,6 +720,11 @@ sync_database() {
   # 2026-12-08 리퍼럴(추천 — docs/REFERRAL_PROPOSAL_2026-12-08.md §6) — referral_codes·referrals 표 + businesses.referral_discount_until. 멱등.
   #   ★ 순서: PM2 reload 보다 먼저 — Business 모델이 이 칸을 SELECT 하므로 없으면 워크스페이스 조회 전부 500.
   prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-referral.js 2>&1 | tail -6"
+  # 2026-12-09 해외 워크스페이스 청구서 기본값(services/invoiceDefaults · Fable 설계) — businesses.invoice_defaults_set_at + 이미 손댄 곳 표시. 멱등.
+  #   ★ 순서: PM2 reload 보다 먼저 — Business 모델이 이 칸을 SELECT 하므로 없으면 워크스페이스 조회 전부 500.
+  prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-invoice-defaults-set-at.js 2>&1 | tail -4"
+  #   이어서 해외·손 안 댐·발행물 0 인 곳만 USD·세금 없음으로(대상 목록이 로그에 남는다 · 50곳 넘으면 안 쓰고 실패). 멱등.
+  prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/backfill-overseas-invoice-defaults.js --apply 2>&1 | tail -60"
   # 2026-10-15 멤버 초대 «수락 전 멤버» 되돌리기(docs/INVITE_INAPP_NOTIFY_DESIGN.md §4) — 배포 때는 **읽기만**(계획·점검 수치 출력).
   #   실제 적용(--apply)은 출력을 사람이 본 뒤 따로 한다(Fable D1 — ⒝=0 확인 후). 코드 앞·뒤 어느 쪽이든 무해.
   prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-invite-prefill.js 2>&1 | tail -20"

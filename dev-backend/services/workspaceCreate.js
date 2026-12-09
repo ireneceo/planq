@@ -56,6 +56,9 @@ async function createWorkspace(userId, { name, brand_name_en = null, lang = 'ko'
     industry: industry || null, tax_id: tax_id || null,
     cue_mode: 'smart', cue_paused: false,
     ...(validTimeZone(timezone) ? { timezone: validTimeZone(timezone) } : {}),
+    // 청구서(Q Bill) 기본값 — 구독 통화와 같은 «해외» 술어(언어 ko·시간대 Asia/Seoul → 원화·부가세 10%, 아니면 USD·세금 없음).
+    //   시간대가 안 오면 모델 기본값 Asia/Seoul → 원화(지금과 같은 결과). 2026-12-09 Fable 설계 · services/invoiceDefaults
+    ...require('./invoiceDefaults').invoiceDefaultsFor({ default_language: language, timezone: validTimeZone(timezone) || 'Asia/Seoul' }),
     ...trialFields,
   }, { transaction });
 

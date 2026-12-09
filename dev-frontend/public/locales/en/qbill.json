@@ -830,6 +830,11 @@
         "toInclusive": "Amounts include VAT",
         "toExclusive": "Amounts exclude VAT"
       }
+    },
+    "defaultsGuessed": {
+      "text": "Defaults: {{currency}} · no tax — set from your workspace location.",
+      "change": "Change in settings",
+      "keep": "Keep these"
     }
   },
   "payments": {

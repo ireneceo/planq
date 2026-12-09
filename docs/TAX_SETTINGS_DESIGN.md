@@ -127,3 +127,12 @@ splitTax({ amount, rate /*분수*/, mode, currency }) → { subtotal, tax, total
 
 ### 구현 순서
 1 taxCalc + 검산 + 고칠 점 1·2·3(따로 커밋) → 2 마이그레이션 → 3 F1~F5 한 함수(엔진은 청구서+항목 단위) → 4 API 검증·스냅샷 전달 → 5 항목 금액 읽는 곳 → 6 설정·폼·표기 ko/en → 7 실호출·3폭. 완료 후 Fable 검증 1회.
+
+## 새 워크스페이스 기본값 — 나라에 맞게 (2026-12-09 · Fable 설계 DESIGN-READY · 구현 [Opus])
+- 판정은 구독 통화와 **같은 술어**: `billing_country`(KR/그 밖) → 없으면 `billingCurrency.suggestedCountryOf`(언어 ko 또는 시간대 Asia/Seoul → KR). 화면 언어·IP 는 안 쓴다.
+- 값 표 `services/invoiceDefaults.invoiceDefaultsFor` 한 곳 — KR = KRW·세금 켬·0.1(모델 기본값 그대로) / 해외 = **USD·세금 끔·0**(시간대로 EUR·JPY 추측 안 함 · 0.1 을 남기면 세금을 켜는 순간 10% 가 되살아난다).
+- `createWorkspace` 가 만들 때 넣는다. 결제창에서 나라를 저장·되돌리면 `syncIfUntouched` — `invoice_defaults_set_at` NULL ∧ 발행물 0(`hasBillingArtifacts`: 청구서·구독·견적·문서 청구 조건·**월정액 프로젝트** — recurring_invoice 가 발행 때 기본 통화를 직접 읽는다)일 때만, 감사 `workspace.invoice_defaults_auto`.
+- Q Bill 설정 PUT 에 다섯 칸 중 하나라도 오면 `set_at` 을 찍는다(값이 같아도). 그 뒤로 자동 경로는 손대지 않는다.
+- 새 청구서 창: `invoice_defaults_guessed`(set_at NULL ∧ 해외 ∧ **지금 값이 해외 표 그대로** — Fable 완료 검증 FAIL 1: 값을 안 보면 KRW·10% 인 곳에 «세금 없음» 이 떴다)일 때만 안내 한 줄 «기본값: USD · 세금 없음 — [설정에서 바꾸기] [이대로 사용]». 한국 워크스페이스엔 안 뜬다.
+- 이미 있는 곳: `scripts/backfill-overseas-invoice-defaults.js`(읽기 기본 · `--apply` · 50곳 넘으면 안 씀 · 감사 `workspace.invoice_defaults_backfill` · **한 번만** — 끝나면 `workspace.invoice_defaults_backfill_done` 표시, 이후 배포에선 할 일 없음). dev 실측 대상 3곳 → 적용 3 → 재실행 0.
+- 범위 밖(대기): 사람이 기본 통화를 직접 바꾸면 `recurring_invoice.js` 의 프로젝트 월정액 통화도 바뀐다(스냅샷 없음) — 별건.

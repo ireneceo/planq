@@ -799,6 +799,8 @@ export interface ApiBusinessInfo {
   tax_label?: string | null;
   default_tax_mode?: 'exclusive' | 'inclusive' | null;
   default_currency: string | null;
+  /** 청구서 기본값이 추정값(사람이 정한 적 없고 해외 판정) — 새 청구서 창 안내 (services/invoiceDefaults) */
+  invoice_defaults_guessed?: boolean;
   // 정기 청구 기본값 + 연체 정책
   auto_invoice_default_mode?: 'auto' | 'draft_review' | null;
   auto_invoice_default_billing_day?: number | null;

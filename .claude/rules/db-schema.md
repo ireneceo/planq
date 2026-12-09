@@ -41,6 +41,7 @@ paths:
 > **Q Bill 청구서 ↔ 출처 연결 (2026-04-27):** `invoices.source_post_id INT FK posts(id)` — 계약/견적/SOW/제안 post 참조 (1:N, 한 출처로 여러 회차 청구 가능). `Invoice.belongsTo(Post, as: 'sourcePost')` association.
 >
 > **Q Bill 워크스페이스 청구 설정 (2026-04-27):** `businesses.default_due_days INT default 14`, `businesses.default_currency VARCHAR(3) default 'KRW'` — 청구서 발행 모달에서 자동 prefill. PUT `/api/businesses/:id/billing` 으로 인라인 편집 (`/business/settings/billing` 통합 설정).
+> **청구서 기본값 추정 (2026-12-09):** `businesses.invoice_defaults_set_at DATETIME NULL` — 사람이 Q Bill 설정에서 통화·세금 다섯 칸을 정한 시각(NULL = 추정값). 새 워크스페이스·결제창 나라 변경·해외 백필은 `services/invoiceDefaults` 한 곳(해외 = USD·세금 없음 · 한국 = 모델 기본값). 운영 `migrate-invoice-defaults-set-at.js` → `backfill-overseas-invoice-defaults.js --apply`(배포 슬롯).
 >
 > **Phase D+1 거래 시퀀스 (2026-04-27 신규):** `project_stages` 테이블 — project_id, order_index, kind ('quote'|'proposal'|'contract'|'invoice'|'tax_invoice'|'custom'), label, status ('pending'|'active'|'completed'|'skipped'), linked_entity_type/id, metadata, is_template_seeded. 자동 진행 엔진 (`services/projectStageEngine.js`) 이 entity 상태 기반 멱등 재계산. 4 템플릿 (fixed/subscription/consulting/custom) 자동 시드. GET `/api/projects/:id/transactions` 응답에 stages + next_action 포함.
 >

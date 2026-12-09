@@ -152,7 +152,7 @@ CREATE TABLE businesses (
 - 파일당: Free 10MB, Basic 30MB, Pro 50MB
 - Cue 월 액션: Free 500, Basic 5,000, Pro 25,000
 
-> **2026-07-10 실측 정정:** plan ENUM은 `('free','starter','basic','pro','enterprise')` 5값 (+`scheduled_plan` 동일 ENUM). 스토리지 쿼터 현행은 **Free 1GB / Basic 50GB / Pro 500GB** (운영 기준, CLAUDE.md). 이후 컬럼이 약 80개로 확장 — 구독(trial_ends_at·grace_ends_at·addon_* 5종), 결제 키(stripe_*·portone_*·popbill_*), 청구 기본값(default_vat_rate·default_due_days·default_currency·default_billing_owner_id·auto_invoice_*), 은행/SWIFT, 메일(mail_from_name·mail_reply_to) 등. 전체는 `models/Business.js` + §7.1 참조.
+> **2026-07-10 실측 정정:** plan ENUM은 `('free','starter','basic','pro','enterprise')` 5값 (+`scheduled_plan` 동일 ENUM). 스토리지 쿼터 현행은 **Free 1GB / Basic 50GB / Pro 500GB** (운영 기준, CLAUDE.md). 이후 컬럼이 약 80개로 확장 — 구독(trial_ends_at·grace_ends_at·addon_* 5종), 결제 키(stripe_*·portone_*·popbill_*), 청구 기본값(default_vat_rate·default_due_days·default_currency·invoice_defaults_set_at(2026-12-09, 사람이 정한 시각)·default_billing_owner_id·auto_invoice_*), 은행/SWIFT, 메일(mail_from_name·mail_reply_to) 등. 전체는 `models/Business.js` + §7.1 참조.
 
 ### 2.3 BusinessMember (워크스페이스 멤버)
 ```sql

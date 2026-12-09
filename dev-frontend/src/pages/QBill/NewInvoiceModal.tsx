@@ -1074,6 +1074,27 @@ export default function NewInvoiceModal({ open, onClose, prefillSplit, prefillPo
                 <TaxModeSelect testId="new-invoice-tax-mode" value={taxMode} onChange={setTaxMode} />
               </Field>
             </FieldGrid>
+            {/* 청구서 기본값이 워크스페이스 위치로 추정한 값일 때만(해외 · 사람이 정한 적 없음) — 한국 워크스페이스엔 안 뜬다 (2026-12-09 services/invoiceDefaults) */}
+            {!editInvoiceId && businessInfo?.invoice_defaults_guessed && (
+              <DefaultsGuess data-testid="new-invoice-defaults-guessed">
+                <span>{t('newInvoice.defaultsGuessed.text', { currency: businessInfo.default_currency || 'USD' })}</span>
+                <DefaultsGuessActions>
+                  <DefaultsGuessBtn type="button" onClick={() => { onClose(); navigate('/business/settings/billing'); }}>
+                    {t('newInvoice.defaultsGuessed.change')}
+                  </DefaultsGuessBtn>
+                  <DefaultsGuessBtn type="button" data-testid="new-invoice-defaults-keep" onClick={async () => {
+                    const { apiFetch } = await import('../../contexts/AuthContext');
+                    const r = await apiFetch(`/api/businesses/${businessId}/billing`, {
+                      method: 'PUT', headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({ default_currency: businessInfo.default_currency || 'USD' }),
+                    }).catch(() => null);
+                    if (r && r.ok) setBusinessInfo((prev) => (prev ? { ...prev, invoice_defaults_guessed: false } : prev));
+                  }}>
+                    {t('newInvoice.defaultsGuessed.keep')}
+                  </DefaultsGuessBtn>
+                </DefaultsGuessActions>
+              </DefaultsGuess>
+            )}
           </Section>
 
           {/* ─── 항목 ─── */}
@@ -1308,6 +1329,15 @@ const AiBanner = styled.div`
 `;
 const AiBannerBtn = styled.button`
   border: 1px solid #FDBA74; background: #fff; color: #9A3412; border-radius: 6px; padding: 2px 8px; font-size: 0.75rem; cursor: pointer;
+`;
+const DefaultsGuess = styled.div`
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-top: 10px; padding: 8px 12px;
+  border-radius: 8px; background: #F0FDFA; border: 1px solid #99F6E4; font-size: 0.75rem; color: #115E59; line-height: 1.5;
+`;
+const DefaultsGuessActions = styled.div`display: flex; gap: 6px; flex-shrink: 0;`;
+const DefaultsGuessBtn = styled.button`
+  border: 1px solid #5EEAD4; background: #fff; color: #0F766E; border-radius: 6px; padding: 2px 8px; font-size: 0.75rem; cursor: pointer;
+  &:hover { background: #CCFBF1; }
 `;
 const Backdrop = styled.div`
   position: fixed; inset: var(--pq-popup-top, 0px) 0 0; background: rgba(15, 23, 42, 0.08); z-index: 1000;

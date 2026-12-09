@@ -154,7 +154,10 @@ router.get('/:businessId', authenticateToken, checkBusinessAccess, async (req, r
       ]
     });
     if (!business) return errorResponse(res, 'Workspace not found', 404);
-    successResponse(res, business);
+    // 청구서 기본값이 추정값인가(사람이 정한 적 없고 해외 판정) — 새 청구서 창 안내 한 줄 (2026-12-09 services/invoiceDefaults)
+    const out = business.toJSON();
+    out.invoice_defaults_guessed = require('../services/invoiceDefaults').isGuessed(business);
+    successResponse(res, out);
   } catch (error) {
     next(error);
   }
@@ -665,6 +668,11 @@ router.put('/:businessId/billing', authenticateToken, checkBusinessAccess, async
       }
     }
 
+    // 청구서 기본값 다섯 칸 중 하나라도 본문에 오면 «사람이 정함» — 값이 같아도 찍는다(«이대로 쓴다» 는 의사).
+    //   그 뒤로는 결제창 나라 변경·해외 백필이 이 워크스페이스를 건드리지 않는다(2026-12-09 services/invoiceDefaults).
+    if ([default_currency, tax_enabled, default_vat_rate, tax_label, default_tax_mode].some((v) => v !== undefined)) {
+      updates.invoice_defaults_set_at = new Date();
+    }
     await business.update(updates);
     if (card_payees !== undefined) {
       require('../services/auditService').logAudit(req, {
