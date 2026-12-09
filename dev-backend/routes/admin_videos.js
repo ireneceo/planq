@@ -20,8 +20,11 @@ const { perUserDaily } = require('../middleware/costGuard');
 const path = require('path');
 
 // 녹화 장면 목록 — dev 에만 있다(video-engine). 운영엔 없으니 null = «모름»(장면 검사 건너뜀, 렌더는 dev 작업자 몫)
+// 녹화 장면 id — dev 는 video-engine 목록, 운영(video-engine 없음)은 녹화 때 같이 쓰는 백엔드 사본.
+//   2026-12-09: 사본이 없을 때 운영이 «장면 없음» 을 못 가려 Q mail 2편을 넣고 실패로 떨궜다.
 function catalogIds() {
-  try { return JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'video-engine', 'capture', 'catalog.json'), 'utf8')).map((c) => c.id); } catch { return null; }
+  try { return JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'video-engine', 'capture', 'catalog.json'), 'utf8')).map((c) => c.id); } catch { /* 운영 */ }
+  try { return JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'services', 'video', 'recordedScenes.json'), 'utf8')); } catch { return null; }
 }
 
 const router = express.Router();

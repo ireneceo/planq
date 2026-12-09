@@ -653,6 +653,8 @@ async function main() {
   // 장면 목록(대본 AI 가 읽는다)
   const catalog = SHOTS.map((s) => ({ id: s.id, device: s.device, who: s.who, desc: s.desc, beats: s.beats }));
   fs.writeFileSync(path.join(__dirname, 'catalog.json'), JSON.stringify(catalog, null, 1));
+  // 운영 서버엔 video-engine 이 없다 — 계획 넣기(plan-features)가 «장면 없는 기능» 을 가를 수 있게 id 만 백엔드에 사본(2026-12-09)
+  fs.writeFileSync(path.join(__dirname, '..', '..', 'dev-backend', 'services', 'video', 'recordedScenes.json'), JSON.stringify(catalog.map((c) => c.id).sort()));
 }
 
 if (require.main === module) main().catch((e) => { console.error(e); process.exit(1); });

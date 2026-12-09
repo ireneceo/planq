@@ -1197,7 +1197,7 @@
     "empty": {
       "plan": {
         "title": "No videos planned",
-        "desc": "Start with [+ Request] or [Plan all feature videos]."
+        "desc": "Press [Add all feature videos] to add an explainer and a short for each feature, or [+ Request] for a single video."
       },
       "await": {
         "title": "No videos awaiting a link",
@@ -1218,12 +1218,13 @@
     "moveDown": "Move down",
     "new": "+ Request",
     "planFeatures": {
-      "button": "Plan all feature videos",
-      "title": "Plan all feature videos",
-      "msg": "Adds {{add}} new videos to the plan ({{existing}} existing stay as they are).",
-      "missing": "Skipped — no recorded scenes yet: {{list}}",
+      "button": "Add all feature videos",
+      "title": "Add feature videos to the plan?",
+      "msg": "Adds one explainer and one short for each PlanQ feature. {{add}} new videos will be added ({{existing}} already there are skipped).",
+      "next": "The worker then renders them in plan order. Finished videos move to «Awaiting link» — download the mp4 there, upload it to YouTube and paste the link.",
+      "missing": "Features skipped because their screen recording is missing: {{list}}",
       "confirm": "Add {{n}}",
-      "done": "Added {{n}} videos to the plan."
+      "done": "Added {{n}} videos. Finished ones will gather in «Awaiting link»."
     },
     "create": {
       "title": "Video request",
@@ -1345,6 +1346,24 @@
       "hint": "One per line: a title or #number and a YouTube link.",
       "noMatch": "No matching video",
       "noUrl": "No link"
+    },
+    "flow": {
+      "plan": {
+        "name": "Plan",
+        "desc": "Videos to make. The worker renders them automatically, top to bottom."
+      },
+      "await": {
+        "name": "Awaiting link",
+        "desc": "Finished videos land here. Download the mp4, upload it to YouTube, then paste the YouTube link."
+      },
+      "published": {
+        "name": "Published",
+        "desc": "Videos with a link. They appear in Help, Insights and feature pages, and SNS drafts are created."
+      },
+      "who": {
+        "me": "Your step",
+        "auto": "Automatic"
+      }
     }
   },
   "referrals": {

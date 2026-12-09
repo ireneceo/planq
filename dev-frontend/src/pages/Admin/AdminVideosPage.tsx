@@ -18,6 +18,7 @@ import VideoProjectDrawer from './videos/VideoProjectDrawer';
 import VideoBulkPublish from './videos/VideoBulkPublish';
 import VideoScheduleDrawer from './videos/VideoScheduleDrawer';
 import VideoPlanTools from './videos/VideoPlanTools';
+import VideoFlowGuide from './videos/VideoFlowGuide';
 
 type Tab = 'plan' | 'await' | 'review' | 'published';
 const TAB_STATUSES: Record<Tab, VideoStatus[]> = {
@@ -133,6 +134,9 @@ export default function AdminVideosPage() {
         <BarBtn type="button" onClick={() => setScheduleOpen(true)} data-testid="video-schedule-open">{t('video.schedule.edit')}</BarBtn>
       </StatusBar>
       {err && <ErrLine role="alert">{t(`video.err.${err}`, { defaultValue: t('video.err.generic', { code: err }) })}</ErrLine>}
+
+      <VideoFlowGuide tab={tab} onTab={(k) => setQuery({ tab: k === 'plan' ? null : k, video: null })}
+        counts={{ plan: byTab.plan.length, await: byTab.await.length, review: byTab.review.length, published: byTab.published.length }} />
 
       {tab === 'plan' && (
         <VideoPlanTools onNew={() => setCreating(true)} onChanged={() => { void load(); }} onError={setErr} />

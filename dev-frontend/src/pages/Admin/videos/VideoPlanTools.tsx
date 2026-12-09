@@ -39,6 +39,7 @@ export default function VideoPlanTools({ onNew, onChanged, onError }: Props) {
         message={preview ? [
           t('video.planFeatures.msg', { add: preview.to_add, existing: preview.existing }),
           preview.missing_scenes.length ? t('video.planFeatures.missing', { list: preview.missing_scenes.join(', ') }) : '',
+          preview.to_add > 0 ? t('video.planFeatures.next') : '',
         ].filter(Boolean).join('\n\n') : ''}
         confirmText={t('video.planFeatures.confirm', { n: preview?.to_add || 0 }) as string} variant="info" />
     </Bar>
