@@ -34,7 +34,7 @@ import SendProfileCardModal from './SendProfileCardModal';
 import ProfileCardBubble from './ProfileCardBubble';
 import InvoiceRefBubble from './InvoiceRefBubble';
 import { getProfileCardRoom, type ProfileCardRoom } from '../../services/profileCards';
-import ChatAddEntity, { type ChatAddKind } from './ChatAddEntity';
+import ChatAttachEntityModal, { type ChatAttachKind } from './ChatAttachEntityModal';
 import OverflowMenu, { type OverflowItem } from '../../components/Common/OverflowMenu';
 import UserInfoPopover from '../../components/Common/UserInfoPopover';
 import ChatPinnedBar, { AnnouncementHead } from './ChatPinnedBar';
@@ -773,7 +773,7 @@ const ChatPanel: React.FC<Props> = ({
   // 고객·멤버 정보 카드 — 팀 방에서만(서버 판정 한 곳). 방이 바뀌면 다시 묻는다.
   const [profileOpen, setProfileOpen] = useState(false);
   const [profileRoom, setProfileRoom] = useState<ProfileCardRoom | null>(null);
-  const [addKind, setAddKind] = useState<ChatAddKind | null>(null);   // «+» 업무·일정 추가
+  const [addKind, setAddKind] = useState<ChatAttachKind | null>(null);   // «+» 업무·일정 첨부(이미 있는 것을 골라 카드로)
   const [dragOver, setDragOver] = useState(false);
   // 드래그 enter/leave 깊이 카운터 — 자식 요소 경계마다 leave 가 fire 돼도 0 일 때만 해제.
   const dragDepthRef = useRef(0);
@@ -2710,7 +2710,7 @@ const ChatPanel: React.FC<Props> = ({
                 onClick: () => setProfileOpen(true),
               }, {
                 key: 'task',
-                label: t('chat.add.task', '업무 추가') as string,
+                label: t('chat.attach.task', '업무 첨부') as string,
                 testId: 'chat-plus-task',
                 icon: (
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
@@ -2720,7 +2720,7 @@ const ChatPanel: React.FC<Props> = ({
                 onClick: () => setAddKind('task'),
               }, {
                 key: 'event',
-                label: t('chat.add.event', '일정 추가') as string,
+                label: t('chat.attach.event', '일정 첨부') as string,
                 testId: 'chat-plus-event',
                 icon: (
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
@@ -2863,9 +2863,9 @@ const ChatPanel: React.FC<Props> = ({
           conversationId={Number(activeConversationId)} canSendClient={!!profileRoom?.can_send_client} />
       )}
       {businessId && activeConversationId && addKind && (
-        <ChatAddEntity kind={addKind} businessId={Number(businessId)} conversationId={Number(activeConversationId)}
+        <ChatAttachEntityModal kind={addKind} businessId={Number(businessId)} conversationId={Number(activeConversationId)}
           projectId={activeConv?.project_id ?? null} customerVisible={activeConv?.channel_type !== 'internal'}
-          onClose={() => setAddKind(null)} onNotice={showMuteNotice} />
+          onClose={() => setAddKind(null)} />
       )}
       {businessId && userPopover && (
         <UserInfoPopover

@@ -2986,13 +2986,18 @@ router.get('/by-business/:businessId/search', authenticateToken, checkBusinessAc
     const excludeIds = String(req.query.exclude_ids || '').split(',').map((s) => Number(s)).filter((n) => !isNaN(n));
     const limit = Math.min(50, Math.max(1, Number(req.query.limit) || 20));
 
-    if (!q || q.length < 1) return successResponse(res, []);
+    // recent=1 — 검색어 없이 «최근 업무» 를 고르는 곳(채팅 «업무 첨부», 2026-12-09). 없으면 종전대로 빈 목록.
+    const recent = req.query.recent === '1';
+    if (!q && !recent) return successResponse(res, []);
 
     const scope = await getUserScope(req.user.id, businessId, req.user.platform_role);
     const where = await taskListWhere(req.user.id, businessId, scope);
     // 볼 수 있는 업무가 없는 사람(멤버도 고객도 아님) — null 에 조건을 덧붙이면 500 이 났다
     if (!where) return successResponse(res, []);
-    where.title = { [Op.like]: `%${q}%` };
+    if (q) where.title = { [Op.like]: `%${q}%` };
+    // 같은 권한 범위 안에서 좁히기만 한다(넓히지 않는다)
+    //   (보안 규칙 «목록 범위 조건은 Op.and 안에» — 최상위 키로 덮어쓰지 않는다)
+    if (req.query.project_id) where[Op.and] = [...(where[Op.and] || []), { project_id: Number(req.query.project_id) }];
     const allExcluded = [...excludeIds];
     if (excludeId) allExcluded.push(excludeId);
     if (allExcluded.length > 0) where.id = { [Op.notIn]: allExcluded };
