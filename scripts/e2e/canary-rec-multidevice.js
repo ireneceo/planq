@@ -207,6 +207,37 @@ async function run() {
     await sleep(2000);
     const l4 = await lockOf(B, tok, sid);
     push('멈춘 뒤 잠금 풀림', !(l4 && l4.active), [JSON.stringify(l4)]);
+
+    // S1 — Irene 2026-12-09 «데스크탑앱에서 녹음을 시작했는데 마음대로 모바일에서 하면 어떻게 해?»
+    //   폰이 녹음하다 화면이 꺼져 끊김(다시 잇기 대기) → 그 사이 데스크탑이 녹음 시작 → 폰 화면이 다시 켜짐
+    //   = 폰은 묻지 않고 녹음을 가져가면 안 된다(보는 기기가 된다). 옛 운영 코드는 심박 «되찾기» 로 여기서 가져갔다.
+    const reStarted = await startRec(B, sid);
+    await B.evaluate(() => {
+      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
+      Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+      document.dispatchEvent(new Event('visibilitychange'));
+      window.__pqRecorder.simulateDrop();
+    });
+    await sleep(2000);
+    const bHid = await recState(B);
+    await waitUntil(async () => !(await ui(A)).barVisible, 10000);
+    const aStarted2 = await startRec(A, sid);
+    push('S1 준비: 폰 끊김 대기 중 데스크탑 녹음 시작', reStarted && bHid === 'reconnecting' && aStarted2, [`re=${reStarted} b=${bHid} a=${aStarted2}`]);
+    await B.evaluate(() => {
+      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' });
+      Object.defineProperty(document, 'hidden', { configurable: true, get: () => false });
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await sleep(12000);
+    const ls1 = await lockOf(A, tok, sid);
+    const ua3 = await ui(A);
+    push('S1 폰을 다시 켜도 폰은 녹음하지 않음', (await recState(B)) === null && !(await ui(B)).recording, [JSON.stringify(await ui(B))]);
+    push('S1 데스크탑은 12초 뒤에도 계속 녹음 · «이어받아» 안내 0', ua3.recording && (await recState(A)) === 'recording' && ua3.movedCount === 0, [JSON.stringify(ua3)]);
+    push('S1 잠금 = 데스크탑(브라우저)', !!ls1 && ls1.active && ls1.device_kind === 'browser', [JSON.stringify(ls1)]);
+    const tBbar = await waitUntil(async () => (await ui(B)).barVisible, 8000);
+    push('S1 폰에는 «…에서 녹음 중» 배너 + [이 기기로 옮겨 녹음](누를 때만 옮김)', tBbar >= 0 && (await ui(B)).takeoverVisible, [JSON.stringify(await ui(B))]);
+    await A.evaluate(() => { const b = [...document.querySelectorAll('button')].find((x) => /^(중지|Pause)$/.test((x.getAttribute('aria-label') || '').trim()) && x.getBoundingClientRect().width > 0); if (b) b.click(); });
+    await sleep(1500);
   } catch (e) {
     results.push({ name: 'recmulti:error', fail: 1, fatal: 1, details: [String(e && e.stack || e).slice(0, 400)] });
   } finally {
