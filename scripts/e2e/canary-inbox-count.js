@@ -157,7 +157,9 @@ async function run() {
       { key: 'sale', badge: base.saleCount || 0, listed: cnt((it) => it.type === 'sale') },
       { key: 'mail', badge: base.mailReplyCount || 0, listed: cnt((it) => it.type === 'email') },
       // 채팅 — 배지도 목록도 **방 단위**다. 메시지 수를 세면 여기서 갈라진다.
-      { key: 'talk', badge: base.talkCount || 0, listed: cnt((it) => it.type === 'chat') },
+      //   ★ 2026-12-09 — «내가 담당인 응대 중 문의»(chat_open_inquiry, 읽었어도 남음)는 확인필요 목록에만 있고 Q talk 배지에는 없다
+      //     (docs/QTALK_CARE_DESIGN.md «사이드바 Q talk 배지 그대로»). 섞이면 방을 다 읽어도 Q talk 옆에 1 이 남는다.
+      { key: 'talk', badge: base.talkCount || 0, listed: cnt((it) => it.type === 'chat' && it.verb === 'chat_unread') },
       // bill 은 4종이 각각 상한을 따로 먹는다 — 하나라도 닿으면 이 축은 판정 불가
       { key: 'bill', badge: base.billCount || 0, listed: cnt((it) => BILL_TYPES.includes(it.type)),
         capped: BILL_TYPES.some((t) => cnt((it) => it.type === t) >= DISPLAY_CAP) },

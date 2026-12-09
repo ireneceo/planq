@@ -1247,7 +1247,10 @@ async function computeTodo(user, oneBusinessId) {
   //     확인필요에 없는 것이라 좌측 합이 확인필요보다 커 보였다("12 인데 10").
   //     이제 채팅이 확인필요 안에 있으므로 배지도 **여기서** 온다 — 같은 공식, 부분집합 계약 유지.
   //   ★ 채팅 **리스트**의 방별 숫자는 여전히 안 읽은 메시지 수다(routes/conversations.js). 거기선 그게 맞다.
-  const talkCount = all.filter((it) => it.type === 'chat').length;
+  //   ★ «내가 담당인 응대 중 문의»(verb chat_open_inquiry — 읽었어도 남는 것)는 **확인필요에만** 센다(docs/QTALK_CARE_DESIGN.md
+  //     «배지: 사이드바 Q talk 배지 그대로»). 여기 섞이면 방을 다 읽어도 Q talk 옆에 1 이 남아 «읽음이 반영 안 된다» 로 보였다
+  //     (2026-12-09 Irene «채팅에서 확인해서 미확인 없어졌는데도 좌측에 … 1이 남아있어»). 메뉴 합 ≤ total 계약은 그대로 지켜진다.
+  const talkCount = all.filter((it) => it.type === 'chat' && it.verb === 'chat_unread').length;
 
   // 배지가 없던 메뉴 넷 (2026-10-15, Irene: "확인필요랑 좌측 메뉴들 알림 숫자가 안맞아서 보니까 받은 서명에 알림이 안나오는 것 같아")
   //   확인필요에는 들어가는데 어느 메뉴에도 숫자가 없어 «메뉴 합 ≠ 확인필요» 였다. 같은 공식(all.filter) — 다시 세지 않는다.
