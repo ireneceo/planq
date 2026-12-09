@@ -19,12 +19,17 @@ interface WidgetBridgePlugin {
 }
 
 // @capacitor/core 는 native.ts 밖에서 static import 하지 않는다(guard-native-release) — nativeShare 와 같은 지연 등록
-let plugin: WidgetBridgePlugin | null = null;
-const getPlugin = async (): Promise<WidgetBridgePlugin | null> => {
+// ★ 플러그인 객체를 async 함수에서 그대로 돌려주지 않는다(oauth.ts 와 같은 함정) — Capacitor 프록시는 아무 속성이나 함수로 답해
+//   `then` 까지 있는 것처럼 보여 await 가 그것을 부른다: 끝나지 않는 await + «plugin is not implemented» 처리 안 된 거부
+//   (2026-12-09 밤 순찰 phone-app 전 화면 pageerror). 그래서 상자({ p })에 담아 돌려준다.
+//   위젯 플러그인이 없는 옛 앱 빌드(1.0.1 까지)는 isPluginAvailable 로 걸러 아무것도 안 한다.
+let plugin: { p: WidgetBridgePlugin } | null = null;
+const getPlugin = async (): Promise<{ p: WidgetBridgePlugin } | null> => {
   if (nativePlatform() !== 'ios') return null;
   if (!plugin) {
-    const { registerPlugin } = await import('@capacitor/core');
-    plugin = registerPlugin<WidgetBridgePlugin>('WidgetBridge');
+    const { Capacitor, registerPlugin } = await import('@capacitor/core');
+    if (!Capacitor.isPluginAvailable('WidgetBridge')) return null;
+    plugin = { p: registerPlugin<WidgetBridgePlugin>('WidgetBridge') };
   }
   return plugin;
 };
@@ -86,7 +91,7 @@ export function syncWidgetCredential(user: WidgetUser | null, token: string | nu
   pending = { user, token, force: !!opts.force, gen };
   if (running) return running;
   running = (async () => {
-    const p = await getPlugin();
+    const p = (await getPlugin())?.p ?? null;
     while (pending) {
       const req = pending;
       pending = null;
@@ -102,7 +107,7 @@ export function syncWidgetCredential(user: WidgetUser | null, token: string | nu
  * 서버 호출이 실패해도 키체인은 비운다(열쇠는 30일 뒤 만료 · 비밀번호 재설정 때 회수).
  */
 export async function revokeWidgetOnServer(token: string | null): Promise<void> {
-  const p = await getPlugin();
+  const p = (await getPlugin())?.p;
   if (!p) return;
   gen += 1;          // 진행 중인 발급이 끝나도 키체인에 넣지 않게
   pending = null;

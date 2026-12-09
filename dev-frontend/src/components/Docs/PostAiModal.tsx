@@ -9,6 +9,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 // 연결 입력 문구는 한 곳에서 온다 (화면마다 적으면 갈라진다)
 import { CONNECT_PROMPT } from '../../components/Common/connectPrompts';
 import { useNavigate } from 'react-router-dom';
+import { mediaPhone } from '../../theme/breakpoints';
 import styled from 'styled-components';
 import { modalFooterRadius } from '../Common/modalShell';
 import { useTranslation } from 'react-i18next';
@@ -336,7 +337,7 @@ const PostAiModal: React.FC<Props> = ({ open, onClose, businessId, projectId: pa
         </Header>
 
         <Body>
-        <Tabs role="tablist" aria-label={t('ai.modeAria', '작성 방식 선택') as string} style={{ display: 'grid', gridTemplateColumns: `repeat(${visibleModes.length}, 1fr)` }}>
+        <Tabs role="tablist" aria-label={t('ai.modeAria', '작성 방식 선택') as string} $cols={visibleModes.length}>
           {visibleModes.includes('blank') && (
             <Tab type="button" role="tab" aria-selected={mode === 'blank'} $active={mode === 'blank'}
               onClick={() => { if (!busy) { setMode('blank'); setError(null); } }} disabled={busy}>
@@ -654,9 +655,9 @@ const CloseBtn = styled.button`
   &:hover:not(:disabled) { background: #F1F5F9; color: #0F172A; }
   &:disabled { opacity: 0.5; cursor: not-allowed; }
 `;
-const Tabs = styled.div`
-  display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
-  margin-bottom: 12px;
+const Tabs = styled.div<{ $cols: number }>` /* 폰은 2칸까지 — 3칸이면 99px·4줄(12-09 밤 순찰). 인라인 style 은 미디어쿼리가 못 덮는다 */
+  display: grid; gap: 8px; margin-bottom: 12px; grid-template-columns: repeat(${({ $cols }) => Math.max(1, $cols)}, minmax(0, 1fr));
+  ${mediaPhone} { grid-template-columns: repeat(${({ $cols }) => Math.min(2, Math.max(1, $cols))}, minmax(0, 1fr)); }
 `;
 const Tab = styled.button<{ $active: boolean }>`
   display: flex; flex-direction: column; align-items: flex-start; gap: 2px;
@@ -675,7 +676,7 @@ const TabTitle = styled.span`
   font-size: 0.8125rem; font-weight: 700; color: #0F172A;
 `;
 const TabHint = styled.span`
-  font-size: 0.6875rem; font-weight: 500; color: #64748B; line-height: 1.4;
+  font-size: 0.6875rem; font-weight: 500; color: #64748B; line-height: 1.4; word-break: keep-all;
 `;
 const BriefIntro = styled.p`
   font-size: 0.75rem; color: #334155; line-height: 1.6; margin: 0 0 12px;

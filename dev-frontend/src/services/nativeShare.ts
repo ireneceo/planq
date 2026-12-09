@@ -18,11 +18,13 @@ interface ShareReceivePlugin {
 }
 
 // @capacitor/core 는 native.ts 밖에서 static import 하지 않는다(guard-native-release) — oauth.ts 와 같은 지연 등록
-let plugin: ShareReceivePlugin | null = null;
-const getPlugin = async (): Promise<ShareReceivePlugin> => {
+// ★ 플러그인 객체를 async 함수에서 그대로 돌려주지 않는다(oauth.ts·nativeWidget.ts 와 같은 함정) — Capacitor 프록시의 `then` 을
+//   await 가 불러 영영 끝나지 않는다. 상자({ p })에 담아 돌려준다.
+let plugin: { p: ShareReceivePlugin } | null = null;
+const getPlugin = async (): Promise<{ p: ShareReceivePlugin }> => {
   if (!plugin) {
     const { registerPlugin } = await import('@capacitor/core');
-    plugin = registerPlugin<ShareReceivePlugin>('ShareReceive');
+    plugin = { p: registerPlugin<ShareReceivePlugin>('ShareReceive') };
   }
   return plugin;
 };
@@ -37,7 +39,7 @@ const b64ToBlob = (b64: string, type: string): Blob => {
 /** 받은 공유가 있으면 캐시에 옮기고 이동할 경로를 돌려준다. 없으면 null. */
 export async function consumeNativeShare(): Promise<string | null> {
   let p: NativeSharePayload;
-  try { p = await (await getPlugin()).takePending(); } catch { return null; }   // 플러그인이 없는 옛 앱 빌드
+  try { p = await (await getPlugin()).p.takePending(); } catch { return null; }   // 플러그인이 없는 옛 앱 빌드
   const list = Array.isArray(p?.files) ? p.files : [];
   if (!p || (!list.length && !p.text && !p.title)) return null;
 
@@ -76,7 +78,7 @@ export async function bindNativeShare(go: (path: string) => void): Promise<() =>
   if (platform !== 'android' && platform !== 'ios') return () => {};
   const run = async () => { const path = await consumeNativeShare(); if (path) go(path); };
   let handle: { remove: () => Promise<void> } | null = null;
-  try { handle = await (await getPlugin()).addListener('shareReceived', () => { run(); }); } catch { /* 옛 앱 빌드 */ }
+  try { handle = await (await getPlugin()).p.addListener('shareReceived', () => { run(); }); } catch { /* 옛 앱 빌드 */ }
   run();
   return () => { handle?.remove().catch(() => {}); };
 }
