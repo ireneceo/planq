@@ -6,7 +6,7 @@
 슬로건: 일을 일답게 하다, PlanQ · 일이 일이 되지 않게, PlanQ
 
 ## In English (for answers to English-speaking users)
-PlanQ is a business management and collaboration platform: client chat, tasks, meeting notes, files and billing in one connected workflow. It is built for agencies, design studios, consultants and other service businesses that work with clients. Clients join a project by link — no signup needed — and only see their own project, chat and documents.
+PlanQ keeps client work in one place: client chat, internal team chat, tasks with review, contracts with e-signature, invoices and recorded meeting notes in one workspace. It is built for agencies, design studios, consultants and other service businesses that work with clients. Clients join free from an invite link and only see their own project, chat and documents; guest links allow a one-off chat without an account.
 
 Pricing (USD, billed monthly by card; businesses based in Korea pay in KRW):
 - Free: $0 — 1 person, 3 clients, 2 active projects, 60 recording minutes a month
@@ -29,6 +29,10 @@ Languages: the app, emails and invoices are available in English and Korean; mee
 - [For consultants](https://planq.kr/en/insights/consulting-workflow/)
 - [For video and content studios](https://planq.kr/en/insights/production-studio-workflow/)
 - [Too many tools? How to decide whether to consolidate](https://planq.kr/en/insights/too-many-tools/)
+- [PlanQ vs HoneyBook](https://planq.kr/en/compare/planq-vs-honeybook/)
+- [PlanQ vs Dubsado](https://planq.kr/en/compare/planq-vs-dubsado/)
+- [PlanQ vs Bonsai](https://planq.kr/en/compare/planq-vs-bonsai/)
+- [HoneyBook alternatives for agencies and client teams](https://planq.kr/en/compare/honeybook-alternatives/)
 - [Help center](https://planq.kr/en/guide/)
 - [Contact](https://planq.kr/en/contact/)
 

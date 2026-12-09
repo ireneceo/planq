@@ -15,15 +15,15 @@
       "priority": "1.0",
       "title": {
         "ko": "PlanQ — 일을 일답게 하다 | 대화·업무·자료·청구를 한 곳에서",
-        "en": "PlanQ — Work that works | Chat, tasks, files and billing in one place"
+        "en": "PlanQ — Client work, in one place | Chat, tasks, contracts and invoices"
       },
       "description": {
         "ko": "PlanQ는 업무, 프로젝트, 일정 등 기업의 업무 운영을 하나의 공간에서 관리할 수 있는 비즈니스 업무관리 및 협업 플랫폼입니다. Google Calendar를 연결하면 PlanQ의 일정과 Google Calendar 일정을 연동하여 관리할 수 있습니다.",
-        "en": "PlanQ is a business management and collaboration platform that helps teams manage work, projects, schedules, and business operations in one place, with Google Calendar sync."
+        "en": "PlanQ keeps client work in one place for agencies, studios and consultants — client chat, tasks, contracts, invoices and meeting notes in one workspace. It also syncs schedules with Google Calendar."
       },
       "h1": {
         "ko": "PlanQ — 일이 일이 되지 않게",
-        "en": "PlanQ — Work that works"
+        "en": "PlanQ — Client work, in one place"
       },
       "intro": {
         "ko": [
@@ -126,6 +126,94 @@
       "sections": [
         "securityPage"
       ]
+    },
+    {
+      "path": "/compare/planq-vs-honeybook/",
+      "changefreq": "monthly",
+      "priority": "0.6",
+      "title": {
+        "ko": "PlanQ vs HoneyBook — 우리 고객 일에는 무엇이 맞을까 | PlanQ",
+        "en": "PlanQ vs HoneyBook: which fits your client work? | PlanQ"
+      },
+      "description": {
+        "ko": "PlanQ vs HoneyBook — 고객 대화·계약·청구에 팀 대화·업무 컨펌·회의 기록까지. 다섯 통화 청구와 무료 플랜.",
+        "en": "PlanQ vs HoneyBook: client chat, contracts and invoices plus team chat, task review and meeting notes. Five invoice currencies and a free plan."
+      },
+      "h1": {
+        "ko": "PlanQ vs HoneyBook — 우리 고객 일에는 무엇이 맞을까",
+        "en": "PlanQ vs HoneyBook: which fits your client work?"
+      },
+      "label": "PlanQ vs HoneyBook",
+      "sections": [
+        "comparePages.honeybook"
+      ],
+      "faq": "comparePages.honeybook.faq"
+    },
+    {
+      "path": "/compare/planq-vs-dubsado/",
+      "changefreq": "monthly",
+      "priority": "0.6",
+      "title": {
+        "ko": "PlanQ vs Dubsado — 고객 흐름과 팀 일을 한 곳에서 | PlanQ",
+        "en": "PlanQ vs Dubsado: client workflow and team work in one place | PlanQ"
+      },
+      "description": {
+        "ko": "PlanQ vs Dubsado — 월 결제와 무료 플랜, 고객 대화·팀 대화·업무·전자서명 계약·청구·회의 녹음을 한 워크스페이스에서.",
+        "en": "PlanQ vs Dubsado: monthly billing and a free plan, with client chat, team chat, tasks, e-signed contracts, invoices and recorded meetings in one workspace."
+      },
+      "h1": {
+        "ko": "PlanQ vs Dubsado — 고객 흐름과 팀 일을 한 곳에서",
+        "en": "PlanQ vs Dubsado: client workflow and team work in one place"
+      },
+      "label": "PlanQ vs Dubsado",
+      "sections": [
+        "comparePages.dubsado"
+      ],
+      "faq": "comparePages.dubsado.faq"
+    },
+    {
+      "path": "/compare/planq-vs-bonsai/",
+      "changefreq": "monthly",
+      "priority": "0.6",
+      "title": {
+        "ko": "PlanQ vs Bonsai — 워크스페이스 단위 요금과 팀 대화 | PlanQ",
+        "en": "PlanQ vs Bonsai: per-workspace pricing and team chat built in | PlanQ"
+      },
+      "description": {
+        "ko": "Bonsai 는 프리랜서·에이전시용 올인원 도구로 사람 수만큼 요금을 받고, 고객 포털과 청구는 Essentials 플랜부터입니다. PlanQ 는 워크스페이스 단위 요금이고 모든 플랜에 고객 쪽이 들어 있으며, 팀 내부 대화와 AI 요약 회의 녹음을 더했습니다.",
+        "en": "PlanQ vs Bonsai: per-workspace pricing instead of per user, client portal and invoices from the first paid plan, plus team chat and AI meeting notes."
+      },
+      "h1": {
+        "ko": "PlanQ vs Bonsai — 워크스페이스 단위 요금과 팀 대화",
+        "en": "PlanQ vs Bonsai: per-workspace pricing and team chat built in"
+      },
+      "label": "PlanQ vs Bonsai",
+      "sections": [
+        "comparePages.bonsai"
+      ],
+      "faq": "comparePages.bonsai.faq"
+    },
+    {
+      "path": "/compare/honeybook-alternatives/",
+      "changefreq": "monthly",
+      "priority": "0.6",
+      "title": {
+        "ko": "에이전시·고객 상대 팀을 위한 HoneyBook 대안 | PlanQ",
+        "en": "HoneyBook alternatives for agencies and client teams | PlanQ"
+      },
+      "description": {
+        "en": "HoneyBook alternatives compared: PlanQ, Dubsado and Bonsai on clients, chat, contracts, invoices, meeting notes and price.",
+        "ko": "HoneyBook 대안 비교 — PlanQ·Dubsado·Bonsai 를 고객·대화·계약·청구·회의 기록·가격으로 나란히 봅니다."
+      },
+      "h1": {
+        "ko": "에이전시·고객 상대 팀을 위한 HoneyBook 대안",
+        "en": "HoneyBook alternatives for agencies and client teams"
+      },
+      "label": "HoneyBook 대안",
+      "sections": [
+        "comparePages.alternatives"
+      ],
+      "faq": "comparePages.alternatives.faq"
     },
     {
       "path": "/start/",

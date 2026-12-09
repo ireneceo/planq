@@ -19,12 +19,12 @@
   "hero": {
     "watchVideo": "Watch in 1 minute",
     "slogan": "WORK, JUST WORK",
-    "preHeadline": "Tasks, projects, people, time, clients, billing —",
-    "headline1": "One connected flow that",
-    "headlineHighlight": "turns time into money",
-    "headline2": "— your profitability engine",
-    "sub1": "Conversations, tasks, files, meetings, billing —",
-    "sub2": "every workflow runs in one place.",
+    "preHeadline": "For agencies, studios and consultants",
+    "headline1": "Client work,",
+    "headlineHighlight": "in one place.",
+    "headline2": "",
+    "sub1": "Chat with clients, run tasks, send contracts and invoices, and record meetings — in one workspace.",
+    "sub2": "Invite clients with a link. Only clients who join count toward your plan.",
     "cta": "Start free",
     "purpose1": "PlanQ is a business management and collaboration platform that helps teams manage work, projects, schedules, and business operations in one place.",
     "purpose2": "Users can connect Google Calendar to synchronize their schedules between PlanQ and Google Calendar.",
@@ -149,10 +149,10 @@
   },
   "compare": {
     "tag": "Why PlanQ",
-    "title1": "Why PlanQ instead of Slack",
-    "title2": "or Notion?",
-    "desc": "All great tools. But used together, work scatters.",
-    "headOld": "Before",
+    "title1": "Replaces your client portal, chat,",
+    "title2": "docs and meeting notes.",
+    "desc": "HoneyBook or Dubsado for clients, Slack for the team, Notion for docs, a recorder for meetings — PlanQ connects them in one workspace.",
+    "headOld": "Separate tools",
     "headPlanq": "PlanQ",
     "rows": {
       "request": {
@@ -190,7 +190,8 @@
         "old": "Separate accounting work",
         "planq": "Auto-linked from work data"
       }
-    }
+    },
+    "more": "Detailed comparisons:"
   },
   "trust": {
     "tag": "Our Story",
@@ -202,14 +203,14 @@
   },
   "target": {
     "tag": "For Teams",
-    "title1": "Teams who need",
-    "title2": "PlanQ.",
-    "agency": "Ad agencies",
-    "dev": "Dev shops · IT outsourcing",
-    "studio": "Branding studios",
-    "construction": "Construction · Interior",
-    "consulting": "Consulting · Accounting",
-    "legal": "Legal · IP"
+    "title1": "Built for teams",
+    "title2": "that work with clients every day.",
+    "agency": "Creative & marketing agencies",
+    "dev": "Software studios & dev shops",
+    "studio": "Design & branding studios",
+    "construction": "Video & content studios",
+    "consulting": "Consultants & coaches",
+    "legal": "Accountants & lawyers"
   },
   "finalCta": {
     "head": "Keep work from becoming a chore — PlanQ",
@@ -756,7 +757,7 @@
       "text": "Need help setting it up? Experts can design and build your operating system with you (WOR-PRO Lab Studio)",
       "link": "See consulting →"
     },
-    "freeNote": "Free plan limits may be adjusted as the service evolves. Customers always join for free on every plan.",
+    "freeNote": "Free plan limits may be adjusted as the service evolves. Clients always join for free on every plan — only clients who accept your invite count toward your client limit.",
     "teamTrialCta": "Working as a team? Try it together for 30 days first"
   },
   "aboutPage": {
@@ -1829,6 +1830,298 @@
     "hosting": {
       "name": "Where your data lives",
       "lead": "Service data is stored on IONOS SE cloud servers in Germany, with a daily database backup copy on a separate server. This overseas transfer is listed in Section 3 of our Privacy Policy."
+    }
+  },
+  "comparePages": {
+    "checkedOn": "Competitor details were checked on their official pages on {{date}}:",
+    "faqTitle": "Frequently asked questions",
+    "othersTitle": "Other comparisons",
+    "cta": {
+      "title": "Try PlanQ with your next client",
+      "sub": "Free plan for one person. Team trial 30 days — no card needed.",
+      "btn": "Start free"
+    },
+    "honeybook": {
+      "short": "PlanQ vs HoneyBook",
+      "eyebrow": "PlanQ vs HoneyBook",
+      "title": "PlanQ vs HoneyBook: which fits your client work?",
+      "verdict": "HoneyBook is built for service businesses in the U.S., Canada, the UK and Australia that book, contract and bill clients. PlanQ covers the same client flow — contracts, invoices, client chat — and adds internal team chat, task review and meeting recording in one workspace, with invoices in USD, EUR, JPY, CNY or KRW and a free plan. If your business is based elsewhere, or your team needs more than a booking flow, PlanQ is the closer fit.",
+      "tableTitle": "Side by side",
+      "them": "HoneyBook",
+      "checkedOn": "December 9, 2026",
+      "sources": [
+        "https://www.honeybook.com/pricing",
+        "https://help.honeybook.com/en/articles/11095702-how-clients-access-the-honeybook-client-portal",
+        "https://help.honeybook.com/en/articles/2209074-accepted-credit-cards-and-banks-for-client-payments"
+      ],
+      "rows": {
+        "clients": {
+          "label": "Clients",
+          "planq": "Invite clients with a link — clients are free on every plan. Guest links for one-off chats.",
+          "them": "Client portal; clients sign in with an emailed link or code."
+        },
+        "chat": {
+          "label": "Chat",
+          "planq": "Client chat rooms and internal team chat in one place. Turn any message into a task.",
+          "them": "Client communication by email; email and SMS reminders for sessions. No internal team chat found on its site."
+        },
+        "tasks": {
+          "label": "Tasks",
+          "planq": "Tasks with assignees, due dates and client review, linked to projects and chats.",
+          "them": "Tasks with due-date reminders."
+        },
+        "docs": {
+          "label": "Contracts & e-signature",
+          "planq": "Documents, proposals and contracts with e-signature.",
+          "them": "Contracts with e-signature."
+        },
+        "invoice": {
+          "label": "Invoices & payments",
+          "planq": "Invoices in USD, EUR, JPY, CNY or KRW. Card payment through your own Stripe, or bank transfer.",
+          "them": "Invoices and online payments."
+        },
+        "meeting": {
+          "label": "Meeting notes",
+          "planq": "Record meetings with a live transcript and an AI summary.",
+          "them": "AI meeting notetaker."
+        },
+        "price": {
+          "label": "Price",
+          "planq": "Free plan for one person. Paid from $9/month; team plans $39 (5 members) and $79 (10 members) per workspace, not per user.",
+          "them": "No free plan. Starter about $30/month billed yearly ($36 monthly). 30-day free trial."
+        },
+        "region": {
+          "label": "Where it works",
+          "planq": "Available worldwide, in English and Korean.",
+          "them": "Professionals based in the U.S., Canada, the UK or Australia; plans priced in USD, CAD, GBP or AUD."
+        }
+      },
+      "whenThemTitle": "Choose HoneyBook if",
+      "whenThem": [
+        "Your business is in the U.S., Canada, the UK or Australia.",
+        "You mostly need booking, proposals and payments for one-person projects.",
+        "You want SMS reminders for client sessions."
+      ],
+      "whenPlanqTitle": "Choose PlanQ if",
+      "whenPlanq": [
+        "Your business is based outside those four countries, or you bill in EUR, JPY, CNY or KRW.",
+        "Your team needs its own chat and task review next to client chat.",
+        "You want meetings recorded and summarized in the same place as the project.",
+        "You want a free plan to start, and team pricing per workspace."
+      ],
+      "faq": {
+        "q1": "Is PlanQ a HoneyBook alternative?",
+        "a1": "Yes, for agencies, studios and consultants. PlanQ covers client chat, contracts with e-signature and invoices, and adds team chat, tasks and meeting notes in one workspace.",
+        "q2": "Does PlanQ work outside the U.S., Canada, the UK and Australia?",
+        "a2": "Yes. PlanQ is available worldwide in English and Korean, and invoices can be issued in USD, EUR, JPY, CNY or KRW.",
+        "q3": "Do my clients pay for PlanQ?",
+        "a3": "No. Clients join free on every plan. On the free plan, up to 3 clients who accept your invite count toward the limit.",
+        "q4": "Can I move from HoneyBook to PlanQ?",
+        "a4": "You can start on the free plan and add clients and projects as you go. Team trials include a free 30-minute kickoff call to set up your workflow."
+      }
+    },
+    "dubsado": {
+      "short": "PlanQ vs Dubsado",
+      "eyebrow": "PlanQ vs Dubsado",
+      "title": "PlanQ vs Dubsado: client workflow and team work in one place",
+      "verdict": "Dubsado is a client-workflow tool sold on yearly plans, strong at forms, contracts and automated workflows. PlanQ is a workspace for teams that serve clients every day: client chat, internal team chat, tasks with review, contracts, invoices and recorded meetings together, with monthly billing and a free plan. If your work happens in conversations and tasks rather than forms, PlanQ fits better.",
+      "tableTitle": "Side by side",
+      "them": "Dubsado",
+      "checkedOn": "December 9, 2026",
+      "sources": [
+        "https://www.dubsado.com/pricing",
+        "https://help.dubsado.com/en/articles/15920572-client-portal-login-errors",
+        "https://www.dubsado.com/accept-payments"
+      ],
+      "rows": {
+        "clients": {
+          "label": "Clients",
+          "planq": "Invite clients with a link — clients are free on every plan. Guest links for one-off chats.",
+          "them": "Client portal; clients sign in with their email through a unique link."
+        },
+        "tasks": {
+          "label": "Tasks",
+          "planq": "Tasks with assignees, due dates and client review, linked to projects and chats.",
+          "them": "Unlimited projects."
+        },
+        "docs": {
+          "label": "Contracts & e-signature",
+          "planq": "Documents, proposals and contracts with e-signature.",
+          "them": "Legally binding contracts."
+        },
+        "invoice": {
+          "label": "Invoices & payments",
+          "planq": "Invoices in USD, EUR, JPY, CNY or KRW. Card payment through your own Stripe, or bank transfer.",
+          "them": "Invoices; card payments in 135+ countries, ACH in the U.S. and Canada."
+        },
+        "meeting": {
+          "label": "Meeting notes",
+          "planq": "Record meetings with a live transcript and an AI summary.",
+          "them": "Not mentioned on its pricing page."
+        },
+        "price": {
+          "label": "Price",
+          "planq": "Free plan for one person. Paid from $9/month; team plans $39 (5 members) and $79 (10 members) per workspace, not per user.",
+          "them": "Billed yearly: Starter $335/year (about $28/month). 21-day free trial, no free plan. More than 3 extra users from $25/month."
+        }
+      },
+      "whenThemTitle": "Choose Dubsado if",
+      "whenThem": [
+        "Your process is built on forms, questionnaires and automated workflows.",
+        "You are happy to pay yearly.",
+        "You mostly work alone or with a small fixed team."
+      ],
+      "whenPlanqTitle": "Choose PlanQ if",
+      "whenPlanq": [
+        "Client work happens in chat, and requests should become tasks.",
+        "Your team needs internal chat and task review, not only client-facing steps.",
+        "You want meetings recorded and summarized next to the project.",
+        "You prefer monthly billing and a free plan to start."
+      ],
+      "faq": {
+        "q1": "Is PlanQ a Dubsado alternative?",
+        "a1": "Yes, for teams whose client work runs on conversations and tasks. PlanQ puts client chat, team chat, tasks, contracts, invoices and meeting notes in one workspace.",
+        "q2": "Can I pay for PlanQ monthly?",
+        "a2": "Yes. Paid plans start at $9/month, and yearly billing gives two months free. There is also a free plan for one person.",
+        "q3": "Does PlanQ have e-signatures?",
+        "a3": "Yes. You can send documents, proposals and contracts for e-signature from PlanQ.",
+        "q4": "Do clients need to pay?",
+        "a4": "No. Clients join free on every plan."
+      }
+    },
+    "bonsai": {
+      "short": "PlanQ vs Bonsai",
+      "eyebrow": "PlanQ vs Bonsai",
+      "title": "PlanQ vs Bonsai: per-workspace pricing and team chat built in",
+      "verdict": "Bonsai is an all-in-one tool for freelancers and agencies, priced per user, with the client portal and invoicing starting from its Essentials plan. PlanQ is priced per workspace, includes the client side on every plan, and adds internal team chat and meeting recording with an AI summary. For a growing team, PlanQ usually costs less and keeps more of the work in one place.",
+      "tableTitle": "Side by side",
+      "them": "Bonsai",
+      "checkedOn": "December 9, 2026",
+      "sources": [
+        "https://www.hellobonsai.com/pricing",
+        "https://www.hellobonsai.com/client-portal",
+        "https://www.hellobonsai.com/contracts"
+      ],
+      "rows": {
+        "clients": {
+          "label": "Clients",
+          "planq": "Invite clients with a link — clients are free on every plan. Guest links for one-off chats.",
+          "them": "Client portal by secure link, from the Essentials plan."
+        },
+        "chat": {
+          "label": "Chat",
+          "planq": "Client chat rooms and internal team chat in one place. Turn any message into a task.",
+          "them": "Direct messages between clients and your team in the portal; a Slack integration is listed on its pricing page."
+        },
+        "tasks": {
+          "label": "Tasks",
+          "planq": "Tasks with assignees, due dates and client review, linked to projects and chats.",
+          "them": "Tasks on all plans; Gantt and workload views on Premium."
+        },
+        "docs": {
+          "label": "Contracts & e-signature",
+          "planq": "Documents, proposals and contracts with e-signature.",
+          "them": "Contracts with legally binding e-signature."
+        },
+        "invoice": {
+          "label": "Invoices & payments",
+          "planq": "Invoices in USD, EUR, JPY, CNY or KRW. Card payment through your own Stripe, or bank transfer.",
+          "them": "Invoicing from the Essentials plan."
+        },
+        "meeting": {
+          "label": "Meeting notes",
+          "planq": "Record meetings with a live transcript and an AI summary.",
+          "them": "Not mentioned on its pricing or client portal pages."
+        },
+        "price": {
+          "label": "Price",
+          "planq": "Free plan for one person. Paid from $9/month; team plans $39 (5 members) and $79 (10 members) per workspace, not per user.",
+          "them": "Per user: Basic $15/user/month ($9 billed yearly). Client portal and invoicing start at Essentials, $25/user/month ($19 yearly). 7-day free trial."
+        }
+      },
+      "whenThemTitle": "Choose Bonsai if",
+      "whenThem": [
+        "You are a solo freelancer who mainly needs proposals, contracts and invoices.",
+        "You want Gantt charts and workload planning.",
+        "You already use Slack for your team."
+      ],
+      "whenPlanqTitle": "Choose PlanQ if",
+      "whenPlanq": [
+        "Your team is growing and per-user pricing adds up.",
+        "You want team chat and client chat in the same place as tasks.",
+        "You want meetings recorded and summarized.",
+        "You want the client portal and invoices from the first paid plan."
+      ],
+      "faq": {
+        "q1": "Is PlanQ a Bonsai alternative?",
+        "a1": "Yes. PlanQ covers client chat, contracts, invoices and tasks, and adds internal team chat and meeting notes. Pricing is per workspace, not per user.",
+        "q2": "How much does PlanQ cost for a team of 5?",
+        "a2": "The Basic plan is $39/month for the workspace and includes 5 members. Pro is $79/month with 10 members.",
+        "q3": "Is there a free plan?",
+        "a3": "Yes. The free plan is for one person with up to 3 clients who accept your invite. Team plans have a 30-day free trial."
+      }
+    },
+    "alternatives": {
+      "short": "HoneyBook alternatives",
+      "eyebrow": "HoneyBook alternatives",
+      "title": "HoneyBook alternatives for agencies and client teams",
+      "verdict": "People look for a HoneyBook alternative when their business is outside the four countries HoneyBook supports (U.S., Canada, UK, Australia), when they bill in other currencies, or when their team needs to work together, not just book clients. Dubsado and Bonsai cover contracts and invoices on yearly or per-user pricing. PlanQ adds team chat, task review and recorded meetings in one workspace, with five invoice currencies and a free plan.",
+      "tableTitle": "PlanQ and the usual alternatives",
+      "them": "Dubsado · Bonsai",
+      "checkedOn": "December 9, 2026",
+      "sources": [
+        "https://www.dubsado.com/pricing",
+        "https://www.hellobonsai.com/pricing",
+        "https://www.honeybook.com/pricing"
+      ],
+      "rows": {
+        "clients": {
+          "label": "Clients",
+          "planq": "Invite clients with a link — clients are free on every plan. Guest links for one-off chats.",
+          "them": "Both have a client portal by link (Bonsai from its Essentials plan)."
+        },
+        "docs": {
+          "label": "Contracts & e-signature",
+          "planq": "Documents, proposals and contracts with e-signature.",
+          "them": "Both have contracts with e-signature."
+        },
+        "invoice": {
+          "label": "Invoices & payments",
+          "planq": "Invoices in USD, EUR, JPY, CNY or KRW. Card payment through your own Stripe, or bank transfer.",
+          "them": "Both invoice clients (Bonsai from Essentials)."
+        },
+        "meeting": {
+          "label": "Meeting notes",
+          "planq": "Record meetings with a live transcript and an AI summary.",
+          "them": "Not mentioned on either pricing page."
+        },
+        "price": {
+          "label": "Price",
+          "planq": "Free plan for one person. Paid from $9/month; team plans $39 (5 members) and $79 (10 members) per workspace, not per user.",
+          "them": "Dubsado: billed yearly, from $335/year. Bonsai: per user; the client portal and invoicing start at Essentials, $25/user/month ($19 billed yearly)."
+        }
+      },
+      "whenThemTitle": "Look at Dubsado or Bonsai if",
+      "whenThem": [
+        "You rely on forms and automated email sequences (Dubsado).",
+        "You need Gantt and workload planning (Bonsai).",
+        "You work alone and do not need team chat."
+      ],
+      "whenPlanqTitle": "Look at PlanQ if",
+      "whenPlanq": [
+        "Your business is outside the U.S., Canada, the UK and Australia.",
+        "You bill in EUR, JPY, CNY or KRW as well as USD.",
+        "Your team needs chat, tasks and review next to client work.",
+        "You want meetings recorded and summarized."
+      ],
+      "faq": {
+        "q1": "What is the best HoneyBook alternative for a team?",
+        "a1": "If your team works with clients every day, PlanQ is built for it: client chat, team chat, tasks, contracts, invoices in five currencies and meeting notes in one workspace, available worldwide.",
+        "q2": "Is there a free HoneyBook alternative?",
+        "a2": "PlanQ has a free plan for one person with up to 3 clients who accept an invite. Paid plans start at $9/month.",
+        "q3": "Which HoneyBook alternative has team chat?",
+        "a3": "PlanQ includes internal team chat alongside client chat. Bonsai offers client messaging in its portal and lists a Slack integration."
+      }
     }
   }
 }

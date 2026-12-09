@@ -145,10 +145,11 @@ function renderPage(template, p) {
     set(/<meta name="twitter:image" content="[^"]*"\s*\/?>/, `<meta name="twitter:image" content="${esc(p.image)}" />`);
   }
   set(/<meta property="og:locale" content="[^"]*"\s*\/?>/, `<meta property="og:locale" content="${lang === 'en' ? 'en_US' : 'ko_KR'}" />`);
-  // 한국어 ↔ 영어 짝 페이지 (2026-10-04 GEO §7-⑤). x-default 는 한국어(대표 주소).
+  // 한국어 ↔ 영어 짝 페이지 (2026-10-04 GEO §7-⑤). x-default = 영어 짝(있으면) — 언어가 안 맞는 해외 검색 방문자를 영어로(2026-12-09 Irene «권고대로»).
+  //   한국어 검색은 hreflang ko 가 우선이라 그대로다. 영어 짝이 없는 페이지는 한국어.
   if (p.alternates) {
     h = h.replace(/\s*<link rel="alternate" hreflang="[^"]*" href="[^"]*"\s*\/?>/g, '');
-    const alt = [['ko', p.alternates.ko], ['en', p.alternates.en], ['x-default', p.alternates.ko]]
+    const alt = [['ko', p.alternates.ko], ['en', p.alternates.en], ['x-default', p.alternates.en || p.alternates.ko]]
       .filter(([, u]) => u).map(([l, u]) => `<link rel="alternate" hreflang="${l}" href="${esc(u)}" />`).join('\n    ');
     h = h.replace('</head>', `    ${alt}\n  </head>`);
   }
@@ -362,7 +363,7 @@ async function generateSeoArtifacts({ dir = frontendDir(), log = console } = {})
       html = html.replace(/<\/head>/, `    <script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@graph': graph }).replace(/</g, '\\u003c')}</script>\n  </head>`);
       if (hasEn(p)) {
         html = html.replace(/\s*<link rel="alternate" hreflang="[^"]*" href="[^"]*"\s*\/?>/g, '');
-        html = html.replace('</head>', `    <link rel="alternate" hreflang="ko" href="${esc(loc)}" />\n    <link rel="alternate" hreflang="en" href="${esc(origin + '/en/')}" />\n    <link rel="alternate" hreflang="x-default" href="${esc(loc)}" />\n  </head>`);
+        html = html.replace('</head>', `    <link rel="alternate" hreflang="ko" href="${esc(loc)}" />\n    <link rel="alternate" hreflang="en" href="${esc(origin + '/en/')}" />\n    <link rel="alternate" hreflang="x-default" href="${esc(origin + '/en/')}" />\n  </head>`);
       }
     }
     out.push({

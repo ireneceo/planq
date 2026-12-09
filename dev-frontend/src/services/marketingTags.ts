@@ -41,6 +41,7 @@ export function pageTypeOf(pathname: string): string | null {
   if (LANDING_PAGES[p]) return LANDING_PAGES[p];
   if (/^\/insights\/[a-z0-9][a-z0-9-]{0,120}$/.test(p)) return 'article';
   if (/^\/guide\/a\/[a-z0-9][a-z0-9-]{0,120}$/.test(p)) return 'wiki';
+  if (/^\/compare\/[a-z0-9][a-z0-9-]{0,80}$/.test(p)) return 'compare';
   return null;
 }
 

@@ -26,7 +26,8 @@ const EXACT = ['/', '/en', '/features', '/details', '/security', '/start', '/pri
 //     게스트가 옛 링크로 들어온 **그 순간** 워크스페이스 크롬이 번쩍인다.
 // '/en/' — 영어 공개 페이지(2026-10-04). 로그인 데스크탑에서도 워크스페이스 크롬 없이 랜딩으로.
 // '/r/' — 추천 링크 착지(2026-12-08). 로그인한 데스크탑이 열어도 워크스페이스 셸이 아니라 이 판(코드를 들고 /welcome 으로 넘긴다).
-const PREFIX = ['/insights/', '/blog/', '/guide/', '/wiki/', '/g/', '/en/', '/r/'];
+// '/compare/' — 비교 페이지(2026-12-09). 빠지면 로그인 데스크탑에서 탭 셸이 가로챈다.
+const PREFIX = ['/insights/', '/blog/', '/guide/', '/wiki/', '/g/', '/en/', '/r/', '/compare/'];
 
 export function isPublicSurfacePath(pathname: string): boolean {
   // ★ 끝 슬래시를 벗겨 비교한다(2026-10-02 Fable 실측). 공개 페이지는 SEO 생성 디렉터리라 nginx 가

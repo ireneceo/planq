@@ -167,6 +167,7 @@ const LandingFeatures = lazyRetry(() => import('./pages/Landing/FeaturesPage'));
 const LandingPricing = lazyRetry(() => import('./pages/Landing/PricingPage'));
 const LandingDetails = lazyRetry(() => import('./pages/Landing/DetailsPage'));
 const LandingSecurity = lazyRetry(() => import('./pages/Landing/SecurityPage'));
+const LandingCompare = lazyRetry(() => import('./pages/Landing/ComparePage'));
 const LandingStart = lazyRetry(() => import('./pages/Landing/StartPage'));
 const EnglishRoute = lazyRetry(() => import('./components/Landing/EnglishRoute'));
 const LandingService = lazyRetry(() => import('./pages/Landing/ServicePage'));
@@ -854,6 +855,8 @@ function ShellApp() {
         <Route path="/details" element={isNativeApp() ? <NativeMarketingRedirect /> : <LandingDetails />} />
         {/* 보안·데이터 정책 (2026-10-23, docs/TRUST_SERVICES_DESIGN.md D2) */}
         <Route path="/security" element={isNativeApp() ? <NativeMarketingRedirect /> : <LandingSecurity />} />
+        {/* 비교 페이지 (2026-12-09 · docs/EN_POSITIONING_DRAFT_2026-12-09.md §5 — 상대 제품 사실은 공식 페이지 확인 날짜와 함께) */}
+        <Route path="/compare/:slug" element={isNativeApp() ? <NativeMarketingRedirect /> : <LandingCompare />} />
         {/* 처음 시작하는 팀의 5단계 적응 안내 (2026-10-09, docs/TEAM_ADOPTION_STAGES_DESIGN.md) */}
         <Route path="/start" element={isNativeApp() ? <NativeMarketingRedirect /> : <LandingStart />} />
         {/* 영어 공개 페이지 /en/… — 같은 화면을 언어만 en 으로(검색·AI 용 영어 HTML 은 seoArtifacts 가 만든다) */}
@@ -861,6 +864,7 @@ function ShellApp() {
         <Route path="/en/features" element={isNativeApp() ? <NativeMarketingRedirect /> : <EnglishRoute><LandingFeatures /></EnglishRoute>} />
         <Route path="/en/details" element={isNativeApp() ? <NativeMarketingRedirect /> : <EnglishRoute><LandingDetails /></EnglishRoute>} />
         <Route path="/en/security" element={isNativeApp() ? <NativeMarketingRedirect /> : <EnglishRoute><LandingSecurity /></EnglishRoute>} />
+        <Route path="/en/compare/:slug" element={isNativeApp() ? <NativeMarketingRedirect /> : <EnglishRoute><LandingCompare /></EnglishRoute>} />
         <Route path="/en/start" element={isNativeApp() ? <NativeMarketingRedirect /> : <EnglishRoute><LandingStart /></EnglishRoute>} />
         <Route path="/en/pricing" element={isNativeApp() ? <NativeMarketingRedirect /> : <EnglishRoute><LandingPricing /></EnglishRoute>} />
         <Route path="/en/service" element={isNativeApp() ? <NativeMarketingRedirect /> : <EnglishRoute><LandingService /></EnglishRoute>} />

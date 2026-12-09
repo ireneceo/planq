@@ -190,7 +190,8 @@
         "old": "별도 회계 정리",
         "planq": "업무 데이터에서 자동 연결"
       }
-    }
+    },
+    "more": "자세한 비교:"
   },
   "trust": {
     "tag": "Our Story",
@@ -1829,6 +1830,298 @@
     "hosting": {
       "name": "서버 위치",
       "lead": "서비스 데이터는 IONOS SE(독일)의 클라우드 서버에 저장하고, 매일 데이터베이스 백업 사본을 별도 서버에 둡니다. 이 국외 이전은 개인정보처리방침 제3조에 적혀 있습니다."
+    }
+  },
+  "comparePages": {
+    "checkedOn": "상대 제품 정보는 {{date}} 공식 페이지에서 확인했습니다:",
+    "faqTitle": "자주 묻는 질문",
+    "othersTitle": "다른 비교",
+    "cta": {
+      "title": "다음 고객 일부터 PlanQ로",
+      "sub": "혼자 쓰는 무료 플랜 · 팀 체험 30일 — 카드 등록 없이.",
+      "btn": "무료로 시작하기"
+    },
+    "honeybook": {
+      "short": "PlanQ vs HoneyBook",
+      "eyebrow": "PlanQ vs HoneyBook",
+      "title": "PlanQ vs HoneyBook — 우리 고객 일에는 무엇이 맞을까",
+      "verdict": "HoneyBook 은 미국·캐나다·영국·호주 서비스 사업자가 예약·계약·청구를 하는 도구입니다. PlanQ 는 같은 고객 흐름(계약·청구·고객 대화)에 팀 내부 대화·업무 컨펌·회의 녹음을 한 워크스페이스에 더하고, USD·EUR·JPY·CNY·KRW 로 청구하며 무료 플랜이 있습니다. 사업자가 그 밖의 나라에 있거나 예약 흐름 이상이 필요하면 PlanQ 가 더 맞습니다.",
+      "tableTitle": "나란히 보기",
+      "them": "HoneyBook",
+      "checkedOn": "2026년 12월 9일",
+      "sources": [
+        "https://www.honeybook.com/pricing",
+        "https://help.honeybook.com/en/articles/11095702-how-clients-access-the-honeybook-client-portal",
+        "https://help.honeybook.com/en/articles/2209074-accepted-credit-cards-and-banks-for-client-payments"
+      ],
+      "rows": {
+        "clients": {
+          "label": "고객",
+          "planq": "링크로 고객 초대 — 모든 요금제에서 고객은 무료. 한 번만 이야기할 상대는 게스트 링크.",
+          "them": "고객 포털 — 메일로 받은 링크나 코드로 로그인."
+        },
+        "chat": {
+          "label": "대화",
+          "planq": "고객 대화방과 팀 내부 대화가 한 곳에. 메시지를 바로 업무로.",
+          "them": "고객과 메일로 소통, 일정 알림은 메일·문자. 팀 내부 대화는 사이트에서 찾지 못함."
+        },
+        "tasks": {
+          "label": "업무",
+          "planq": "담당자·마감·고객 컨펌이 있는 업무 — 프로젝트·대화와 연결.",
+          "them": "마감 알림이 있는 업무."
+        },
+        "docs": {
+          "label": "계약·전자서명",
+          "planq": "문서·제안서·계약서와 전자서명.",
+          "them": "전자서명 계약서."
+        },
+        "invoice": {
+          "label": "청구·결제",
+          "planq": "USD·EUR·JPY·CNY·KRW 청구서. 우리 Stripe 계정으로 카드 결제 또는 계좌이체.",
+          "them": "청구서·온라인 결제."
+        },
+        "meeting": {
+          "label": "회의 기록",
+          "planq": "회의 녹음 + 실시간 받아쓰기 + AI 요약.",
+          "them": "AI 회의 기록."
+        },
+        "price": {
+          "label": "가격",
+          "planq": "혼자 쓰는 무료 플랜. 유료 월 $9부터, 팀 $39(5명)·$79(10명) — 사람 수가 아니라 워크스페이스당.",
+          "them": "무료 플랜 없음. Starter 연간 결제 월 약 $30(월 결제 $36). 30일 무료 체험."
+        },
+        "region": {
+          "label": "쓸 수 있는 곳",
+          "planq": "전 세계 어디서나, 영어·한국어.",
+          "them": "미국·캐나다·영국·호주 사업자만. 요금은 USD·CAD·GBP·AUD."
+        }
+      },
+      "whenThemTitle": "HoneyBook 이 맞는 경우",
+      "whenThem": [
+        "사업자가 미국·캐나다·영국·호주에 있을 때",
+        "혼자 하는 프로젝트의 예약·제안·결제가 주 업무일 때",
+        "고객 일정 알림을 문자로 보내고 싶을 때"
+      ],
+      "whenPlanqTitle": "PlanQ 가 맞는 경우",
+      "whenPlanq": [
+        "사업자가 그 네 나라 밖에 있거나 EUR·JPY·CNY·KRW 로 청구할 때",
+        "고객 대화 옆에 팀 대화와 업무 컨펌이 필요할 때",
+        "회의를 프로젝트 안에서 녹음·요약하고 싶을 때",
+        "무료로 시작하고 팀 요금은 워크스페이스 단위로 내고 싶을 때"
+      ],
+      "faq": {
+        "q1": "PlanQ 는 HoneyBook 대안인가요?",
+        "a1": "네, 에이전시·스튜디오·컨설턴트에게 그렇습니다. 고객 대화·전자서명 계약·청구에 팀 대화·업무·회의 기록을 한 워크스페이스에 더했습니다.",
+        "q2": "미국·캐나다·영국·호주 밖에서도 쓸 수 있나요?",
+        "a2": "네. 전 세계 어디서나 영어·한국어로 쓸 수 있고 USD·EUR·JPY·CNY·KRW 로 청구할 수 있습니다.",
+        "q3": "고객도 요금을 내나요?",
+        "a3": "아니요. 모든 요금제에서 고객은 무료입니다. 무료 플랜에서는 초대를 수락한 고객 3명까지 셉니다.",
+        "q4": "HoneyBook 에서 옮겨 올 수 있나요?",
+        "a4": "무료 플랜으로 시작해 고객·프로젝트를 하나씩 더하면 됩니다. 팀 체험에는 업무 흐름을 같이 잡는 30분 무료 시작 안내가 있습니다."
+      }
+    },
+    "dubsado": {
+      "short": "PlanQ vs Dubsado",
+      "eyebrow": "PlanQ vs Dubsado",
+      "title": "PlanQ vs Dubsado — 고객 흐름과 팀 일을 한 곳에서",
+      "verdict": "Dubsado 는 연간 요금제로 파는 고객 흐름 도구로, 설문·계약·자동 메일 순서에 강합니다. PlanQ 는 매일 고객을 상대하는 팀의 워크스페이스입니다 — 고객 대화·팀 대화·컨펌 있는 업무·계약·청구·회의 녹음이 함께 있고, 월 결제와 무료 플랜이 있습니다. 일이 설문보다 대화와 업무로 돌아간다면 PlanQ 가 더 맞습니다.",
+      "tableTitle": "나란히 보기",
+      "them": "Dubsado",
+      "checkedOn": "2026년 12월 9일",
+      "sources": [
+        "https://www.dubsado.com/pricing",
+        "https://help.dubsado.com/en/articles/15920572-client-portal-login-errors",
+        "https://www.dubsado.com/accept-payments"
+      ],
+      "rows": {
+        "clients": {
+          "label": "고객",
+          "planq": "링크로 고객 초대 — 모든 요금제에서 고객은 무료. 한 번만 이야기할 상대는 게스트 링크.",
+          "them": "고객 포털 — 고유 링크에서 이메일로 로그인."
+        },
+        "tasks": {
+          "label": "업무",
+          "planq": "담당자·마감·고객 컨펌이 있는 업무 — 프로젝트·대화와 연결.",
+          "them": "프로젝트 무제한."
+        },
+        "docs": {
+          "label": "계약·전자서명",
+          "planq": "문서·제안서·계약서와 전자서명.",
+          "them": "법적 효력 있는 계약서."
+        },
+        "invoice": {
+          "label": "청구·결제",
+          "planq": "USD·EUR·JPY·CNY·KRW 청구서. 우리 Stripe 계정으로 카드 결제 또는 계좌이체.",
+          "them": "청구 — 카드 135개국 이상, ACH 는 미국·캐나다."
+        },
+        "meeting": {
+          "label": "회의 기록",
+          "planq": "회의 녹음 + 실시간 받아쓰기 + AI 요약.",
+          "them": "요금 페이지에 언급 없음."
+        },
+        "price": {
+          "label": "가격",
+          "planq": "혼자 쓰는 무료 플랜. 유료 월 $9부터, 팀 $39(5명)·$79(10명) — 사람 수가 아니라 워크스페이스당.",
+          "them": "연간 결제만: Starter 연 $335(월 약 $28). 21일 무료 체험, 무료 플랜 없음. 추가 사용자 3명 넘으면 월 $25부터."
+        }
+      },
+      "whenThemTitle": "Dubsado 가 맞는 경우",
+      "whenThem": [
+        "설문·질문지·자동화 흐름으로 일이 돌아갈 때",
+        "연간 결제가 괜찮을 때",
+        "주로 혼자이거나 작은 고정 팀일 때"
+      ],
+      "whenPlanqTitle": "PlanQ 가 맞는 경우",
+      "whenPlanq": [
+        "고객 일이 대화로 오고 요청이 업무가 되어야 할 때",
+        "고객용 단계만이 아니라 팀 대화·업무 컨펌이 필요할 때",
+        "회의를 프로젝트 옆에서 녹음·요약하고 싶을 때",
+        "월 결제와 무료 플랜으로 시작하고 싶을 때"
+      ],
+      "faq": {
+        "q1": "PlanQ 는 Dubsado 대안인가요?",
+        "a1": "네, 고객 일이 대화와 업무로 돌아가는 팀에게 그렇습니다. 고객 대화·팀 대화·업무·계약·청구·회의 기록이 한 워크스페이스에 있습니다.",
+        "q2": "PlanQ 는 월 결제가 되나요?",
+        "a2": "네. 유료는 월 $9부터이고 연간 결제는 두 달 무료입니다. 혼자 쓰는 무료 플랜도 있습니다.",
+        "q3": "전자서명이 되나요?",
+        "a3": "네. 문서·제안서·계약서를 PlanQ 에서 전자서명으로 보낼 수 있습니다.",
+        "q4": "고객도 요금을 내나요?",
+        "a4": "아니요. 모든 요금제에서 고객은 무료입니다."
+      }
+    },
+    "bonsai": {
+      "short": "PlanQ vs Bonsai",
+      "eyebrow": "PlanQ vs Bonsai",
+      "title": "PlanQ vs Bonsai — 워크스페이스 단위 요금과 팀 대화",
+      "verdict": "Bonsai 는 프리랜서·에이전시용 올인원 도구로 사람 수만큼 요금을 받고, 고객 포털과 청구는 Essentials 플랜부터입니다. PlanQ 는 워크스페이스 단위 요금이고 모든 플랜에 고객 쪽이 들어 있으며, 팀 내부 대화와 AI 요약 회의 녹음을 더했습니다. 커 가는 팀이라면 PlanQ 가 대개 더 싸고 더 많은 일을 한 곳에 둡니다.",
+      "tableTitle": "나란히 보기",
+      "them": "Bonsai",
+      "checkedOn": "2026년 12월 9일",
+      "sources": [
+        "https://www.hellobonsai.com/pricing",
+        "https://www.hellobonsai.com/client-portal",
+        "https://www.hellobonsai.com/contracts"
+      ],
+      "rows": {
+        "clients": {
+          "label": "고객",
+          "planq": "링크로 고객 초대 — 모든 요금제에서 고객은 무료. 한 번만 이야기할 상대는 게스트 링크.",
+          "them": "보안 링크로 여는 고객 포털 — Essentials 플랜부터."
+        },
+        "chat": {
+          "label": "대화",
+          "planq": "고객 대화방과 팀 내부 대화가 한 곳에. 메시지를 바로 업무로.",
+          "them": "포털에서 고객과 팀이 직접 메시지. 요금 페이지에 Slack 연동이 적혀 있음."
+        },
+        "tasks": {
+          "label": "업무",
+          "planq": "담당자·마감·고객 컨펌이 있는 업무 — 프로젝트·대화와 연결.",
+          "them": "모든 플랜에 업무, 간트·업무량 보기는 Premium."
+        },
+        "docs": {
+          "label": "계약·전자서명",
+          "planq": "문서·제안서·계약서와 전자서명.",
+          "them": "법적 효력 있는 전자서명 계약서."
+        },
+        "invoice": {
+          "label": "청구·결제",
+          "planq": "USD·EUR·JPY·CNY·KRW 청구서. 우리 Stripe 계정으로 카드 결제 또는 계좌이체.",
+          "them": "청구는 Essentials 플랜부터."
+        },
+        "meeting": {
+          "label": "회의 기록",
+          "planq": "회의 녹음 + 실시간 받아쓰기 + AI 요약.",
+          "them": "요금·고객 포털 페이지에 언급 없음."
+        },
+        "price": {
+          "label": "가격",
+          "planq": "혼자 쓰는 무료 플랜. 유료 월 $9부터, 팀 $39(5명)·$79(10명) — 사람 수가 아니라 워크스페이스당.",
+          "them": "사람당: Basic 월 $15(연간 $9). 고객 포털·청구는 Essentials 월 $25(연간 $19)부터. 7일 무료 체험."
+        }
+      },
+      "whenThemTitle": "Bonsai 가 맞는 경우",
+      "whenThem": [
+        "제안·계약·청구가 주 업무인 혼자 일하는 프리랜서일 때",
+        "간트 차트·업무량 계획이 필요할 때",
+        "팀이 이미 Slack 을 쓸 때"
+      ],
+      "whenPlanqTitle": "PlanQ 가 맞는 경우",
+      "whenPlanq": [
+        "팀이 커지며 사람당 요금이 부담될 때",
+        "업무 옆에 팀 대화와 고객 대화를 함께 두고 싶을 때",
+        "회의를 녹음·요약하고 싶을 때",
+        "첫 유료 플랜부터 고객 포털·청구가 필요할 때"
+      ],
+      "faq": {
+        "q1": "PlanQ 는 Bonsai 대안인가요?",
+        "a1": "네. 고객 대화·계약·청구·업무에 팀 대화와 회의 기록을 더했고, 요금은 사람 수가 아니라 워크스페이스 단위입니다.",
+        "q2": "5명 팀이면 얼마인가요?",
+        "a2": "Basic 이 워크스페이스당 월 $39 이고 멤버 5명이 들어갑니다. Pro 는 월 $79 에 10명입니다.",
+        "q3": "무료 플랜이 있나요?",
+        "a3": "네. 혼자 쓰는 무료 플랜이고 초대를 수락한 고객 3명까지입니다. 팀 플랜은 30일 무료 체험이 있습니다."
+      }
+    },
+    "alternatives": {
+      "short": "HoneyBook 대안",
+      "eyebrow": "HoneyBook 대안",
+      "title": "에이전시·고객 상대 팀을 위한 HoneyBook 대안",
+      "verdict": "HoneyBook 대안을 찾는 까닭은 대개 사업자가 HoneyBook 이 지원하는 네 나라(미국·캐나다·영국·호주) 밖에 있거나, 다른 통화로 청구하거나, 고객 예약만이 아니라 팀이 함께 일해야 하기 때문입니다. Dubsado·Bonsai 는 연간 또는 사람당 요금으로 계약·청구를 다룹니다. PlanQ 는 팀 대화·업무 컨펌·회의 녹음을 한 워크스페이스에 더하고, 다섯 통화 청구와 무료 플랜이 있습니다.",
+      "tableTitle": "PlanQ 와 흔한 대안들",
+      "them": "Dubsado · Bonsai",
+      "checkedOn": "2026년 12월 9일",
+      "sources": [
+        "https://www.dubsado.com/pricing",
+        "https://www.hellobonsai.com/pricing",
+        "https://www.honeybook.com/pricing"
+      ],
+      "rows": {
+        "clients": {
+          "label": "고객",
+          "planq": "링크로 고객 초대 — 모든 요금제에서 고객은 무료. 한 번만 이야기할 상대는 게스트 링크.",
+          "them": "둘 다 링크로 여는 고객 포털(Bonsai 는 Essentials 부터)."
+        },
+        "docs": {
+          "label": "계약·전자서명",
+          "planq": "문서·제안서·계약서와 전자서명.",
+          "them": "둘 다 전자서명 계약서."
+        },
+        "invoice": {
+          "label": "청구·결제",
+          "planq": "USD·EUR·JPY·CNY·KRW 청구서. 우리 Stripe 계정으로 카드 결제 또는 계좌이체.",
+          "them": "둘 다 고객 청구(Bonsai 는 Essentials 부터)."
+        },
+        "meeting": {
+          "label": "회의 기록",
+          "planq": "회의 녹음 + 실시간 받아쓰기 + AI 요약.",
+          "them": "두 요금 페이지 모두 언급 없음."
+        },
+        "price": {
+          "label": "가격",
+          "planq": "혼자 쓰는 무료 플랜. 유료 월 $9부터, 팀 $39(5명)·$79(10명) — 사람 수가 아니라 워크스페이스당.",
+          "them": "Dubsado: 연간 결제, 연 $335부터. Bonsai: 사람당, 고객 포털·청구는 Essentials 월 $25(연간 $19)부터."
+        }
+      },
+      "whenThemTitle": "Dubsado·Bonsai 를 볼 경우",
+      "whenThem": [
+        "설문·자동 메일 순서가 중요할 때(Dubsado)",
+        "간트·업무량 계획이 필요할 때(Bonsai)",
+        "혼자 일해서 팀 대화가 필요 없을 때"
+      ],
+      "whenPlanqTitle": "PlanQ 를 볼 경우",
+      "whenPlanq": [
+        "사업자가 미국·캐나다·영국·호주 밖에 있을 때",
+        "USD 외에 EUR·JPY·CNY·KRW 로도 청구할 때",
+        "고객 일 옆에 팀 대화·업무·컨펌이 필요할 때",
+        "회의를 녹음·요약하고 싶을 때"
+      ],
+      "faq": {
+        "q1": "팀에게 맞는 HoneyBook 대안은?",
+        "a1": "매일 고객을 상대하는 팀이라면 PlanQ 가 그 일을 위해 만들어졌습니다 — 고객 대화·팀 대화·업무·계약·다섯 통화 청구·회의 기록이 한 워크스페이스에 있고 전 세계에서 쓸 수 있습니다.",
+        "q2": "무료 HoneyBook 대안이 있나요?",
+        "a2": "PlanQ 는 초대를 수락한 고객 3명까지 쓰는 혼자용 무료 플랜이 있습니다. 유료는 월 $9부터입니다.",
+        "q3": "팀 대화가 있는 HoneyBook 대안은?",
+        "a3": "PlanQ 는 고객 대화 옆에 팀 내부 대화가 있습니다. Bonsai 는 포털 안 고객 메시지와 Slack 연동을 제공합니다."
+      }
     }
   }
 }

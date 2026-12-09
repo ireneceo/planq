@@ -25,8 +25,10 @@ const TARGET_ITEMS = ['agency', 'dev', 'studio', 'construction', 'consulting', '
 const ENGINE_LEFT = ['task', 'project', 'member', 'hours', 'client', 'invoice'] as const;
 const ENGINE_RIGHT = ['revenue', 'cost', 'overhead'] as const;
 
+const COMPARE_LINKS = [['planq-vs-honeybook', 'honeybook'], ['planq-vs-dubsado', 'dubsado'], ['planq-vs-bonsai', 'bonsai']] as const;
+
 const HomePage: React.FC = () => {
-  const { t } = useTranslation('landing');
+  const { t, i18n } = useTranslation('landing');
   // 홈 영상 두 자리(DEMO_VIDEO_DESIGN §10) — 없으면 아무것도 안 그린다.
   //   home_hero: CTA 아래 «1분 만에 보기» → 모달 재생(첫 화면 높이를 늘리지 않게 시작 가이드 줄과 한 줄) · home_flow: Solution 절 옆 세로 1편.
   const { videos: heroVideos } = useMarketingVideos({ placement: 'home_hero' });
@@ -214,6 +216,13 @@ const HomePage: React.FC = () => {
               ))}
             </CompareTable>
           </Reveal>
+          {/* 자세한 비교 페이지(/compare/…) — 검색·AI 가 따라갈 내부 링크 (2026-12-09) */}
+          <CompareMore data-testid="home-compare-more">
+            <span>{t('compare.more')}</span>
+            {COMPARE_LINKS.map(([slug, key]) => (
+              <CompareMoreLink key={slug} to={`${String(i18n.language || '').startsWith('ko') ? '' : '/en'}/compare/${slug}`}>{t(`comparePages.${key}.short`)} →</CompareMoreLink>
+            ))}
+          </CompareMore>
         </Container>
       </Section>
 
@@ -738,3 +747,8 @@ const CtaSecondary = styled(Link)`
   transition: all 0.3s;
   &:hover { border-color: rgba(255,255,255,0.3); color: #FFFFFF; }
 `;
+const CompareMore = styled.div`
+  margin-top: 20px; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 20px;
+  font-size: 0.875rem; color: #64748B;
+`;
+const CompareMoreLink = styled(Link)`color: #0D9488; font-weight: 600; text-decoration: none; &:hover { text-decoration: underline; }`;
