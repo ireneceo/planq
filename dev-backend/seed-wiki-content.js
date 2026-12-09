@@ -405,6 +405,12 @@ const ARTICLES = [
         'In the **All** chat, which every member is in, use **Post announcement** (or **Send announcement** in Settings › Members) to send a titled announcement. It is pinned at the top, notifies members even if they muted that chat, and shows how many have read it.'),
       s('사람 이름을 눌러 나오는 카드나 멤버 상세에서 **1:1 메시지** 를 누르면 그 멤버와 둘만의 대화방이 열립니다(이미 있으면 그 방으로).',
         'Tap **Direct message** on a person card (tap a name) or on a member’s details to open a private chat with that member — or the existing one.'),
+      // 2026-12-09 b5ac5c291 — «+» 업무·일정 첨부
+      s('입력칸 왼쪽 **+** 에서 **업무 첨부**·**일정 첨부** 를 누르면 이미 있는 업무·일정을 골라 이 대화방에 카드로 붙일 수 있습니다. 나만 보기·팀 비공개 일정과 보안 등급이 있는 업무는 붙일 수 없고, 이유가 함께 보입니다.',
+        'Tap **+** next to the input and choose **Attach task** or **Attach event** to pick an existing task or event and post it to this chat as a card. Private events and tasks with a security level can’t be attached — the reason is shown.'),
+      // 2026-12-09 7f003ff37 — 방마다 Cue 답변 방식
+      s('고객 대화방의 채팅 설정 › **Cue 답변** 에서 이 방에서 Cue 가 어떻게 답할지 고릅니다 — **워크스페이스 설정 따름** · **바로 답변** · **초안만(확인하고 보냄)** · **답하지 않음**. Cue 가 꺼져 있거나 이번 달 사용량을 다 쓰면 그 이유가 같이 보입니다.',
+        'In a customer chat, open chat settings › **Cue replies** to choose how Cue answers in this room — **Follow workspace setting** · **Answer right away** · **Draft only (I review and send)** · **Don’t answer**. If Cue is paused or this month’s usage is used up, the reason is shown.'),
       // 2026-11-19 744c4400 — 고객 링크 [보내기] = 메일
       s('고객 대화방의 **고객 링크** 에서 [보내기] → **메일로 보내기** 를 누르면 그 대화방 고객의 메일 주소가 적힌 확인 창이 뜨고, 확인하면 고객에게 링크가 메일로 갑니다. 고객 메일 주소가 없으면 버튼이 꺼져 있고 이유가 보입니다. [복사] 로 카톡 등에 직접 붙일 수도 있습니다.',
         'In a customer chat, open **Customer link**, tap [Send] → **Send by email**: a confirmation shows the customer’s email address, and once confirmed the link is emailed to them. If the customer has no email address, the button is off and the reason is shown. You can also [Copy] it to paste into a messenger.'),
