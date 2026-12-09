@@ -44,6 +44,8 @@ const closeMenu = (page) => page.keyboard.press('Escape').then(() => sleep(150))
 async function oneWidth(width) {
   const tag = `${width}`;
   const { browser, page } = await launch();
+  // 양성 대조군(EDCTX_CONTROL=nopd) — 우클릭의 preventDefault 를 무력화하면 ② 가 빨개져야 판정을 믿는다
+  if (process.env.EDCTX_CONTROL === 'nopd') await page.evaluateOnNewDocument(() => { const o = Event.prototype.preventDefault; Event.prototype.preventDefault = function () { if (this.type !== 'contextmenu') o.call(this); }; });
   try {
     await browser.defaultBrowserContext().overridePermissions(BASE, ['clipboard-read', 'clipboard-write', 'clipboard-sanitized-write']).catch(() => {});
     await page.setViewport({ width, height: width < 700 ? 844 : 900 });
@@ -108,13 +110,16 @@ async function oneWidth(width) {
 
     // ② 고른 글자 위 우클릭
     const pt = await selectWord(page, '링크걸기');
-    const prevP = page.evaluate(() => new Promise((res) => {
-      const h = (e) => { document.removeEventListener('contextmenu', h); setTimeout(() => res(e.defaultPrevented), 0); };
+    // ★ 듣개를 **먼저 건 뒤** 누른다 — evaluate 를 기다리지 않고 누르면 우클릭이 듣개보다 먼저 닿아 'no-event' 로 흔들렸다
+    //   (12-07 820 · 12-08·12-10 1440 — 메뉴는 매번 떴다). 판정은 기본 동작이 끝난 뒤(다음 틱) 값을 읽는다.
+    await page.evaluate(() => {
+      window.__edctxDP = 'no-event';
+      const h = (e) => { document.removeEventListener('contextmenu', h); setTimeout(() => { window.__edctxDP = e.defaultPrevented; }, 0); };
       document.addEventListener('contextmenu', h);
-      setTimeout(() => res('no-event'), 3000);
-    }));
+    });
     await page.mouse.click(pt.x, pt.y, { button: 'right' });
-    const dp = await prevP;
+    await page.waitForFunction(() => window.__edctxDP !== 'no-event', { timeout: 3000 }).catch(() => {});
+    const dp = await page.evaluate(() => window.__edctxDP);
     await sleep(200);
     const keys = await menuKeys(page);
     push(`[${tag}] ② 고른 글자 우클릭 → 우리 메뉴(링크 넣기) · 브라우저 메뉴 막힘`, keys.includes('ed-link') && keys.includes('ed-copy') && dp === true, `${keys.join(',')} · prevented=${dp}`);
