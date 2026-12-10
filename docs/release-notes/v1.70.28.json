@@ -1,0 +1,112 @@
+{
+  "version": "1.70.28",
+  "date": "2026-12-10",
+  "_auto": true,
+  "_range": "ffd83bea..0c819b82",
+  "summary": {
+    "ko": "Q talk·Cue·명함·영상 공방이 더 쓰기 편해졌어요",
+    "en": "Q talk, Cue, business cards, and Video Studio are now easier to use"
+  },
+  "items": [
+    {
+      "ko": {
+        "title": "Q talk 방에서 Cue 답변 방식을 직접 고를 수 있어요",
+        "body": "Q talk 대화방마다 Cue가 바로 답할지, 초안만 남길지, 아예 답하지 않을지 채팅 설정에서 정할 수 있어요. Cue 상태를 한눈에 보는 칩도 추가됐어요."
+      },
+      "en": {
+        "title": "Choose how Cue replies in each Q talk room",
+        "body": "In each Q talk room, you can now set whether Cue replies immediately, only leaves drafts, or doesn’t reply at all in the chat settings. A status chip also shows Cue’s current state at a glance."
+      }
+    },
+    {
+      "ko": {
+        "title": "AI 앱이 Q talk 대화방을 읽고 내부 방에 정리해 올려줘요",
+        "body": "AI 앱 채팅에서 Claude·ChatGPT가 Q talk 대화방 내용을 읽고, 확인 2단계를 거쳐 내부 대화방에 글을 올릴 수 있어요. 팀 안에서 대화 요약·정리가 더 쉬워집니다."
+      },
+      "en": {
+        "title": "AI apps can summarize Q talk rooms into internal chats",
+        "body": "In AI app chat, Claude and ChatGPT can read Q talk room messages and, after a two-step confirmation, post a summary into an internal chat room. This makes it easier to organize and share conversations within your team."
+      }
+    },
+    {
+      "ko": {
+        "title": "명함에 SNS 아이콘 줄과 간편 공유 버튼이 생겼어요",
+        "body": "명함에 SNS 주소가 아이콘 줄로 보이고, 공개 명함 오른쪽 위 [공유] 버튼에서 앱으로 보내기·링크 복사·메일·WhatsApp·Facebook·X·LinkedIn으로 바로 공유할 수 있어요."
+      },
+      "en": {
+        "title": "Business cards now show SNS icons and quick share options",
+        "body": "SNS addresses on your business card now appear as an icon row, and a [Share] button on the top-right of the public card lets you quickly share via apps, copy link, email, WhatsApp, Facebook, X, or LinkedIn."
+      }
+    },
+    {
+      "ko": {
+        "title": "영상 공방 일정 기본값과 안내가 더 분명해졌어요",
+        "body": "영상 공방 일정 기본값이 켜짐·하루 종일·하루 48편으로 맞춰졌고, 계획표에 영상이 있는데 작업자가 못 받는 경우 칸에 빨간 안내와 [일정 설정] 버튼이 보여 이유를 바로 확인·조정할 수 있어요."
+      },
+      "en": {
+        "title": "Clearer default schedule and alerts in Video Studio",
+        "body": "Video Studio schedules now default to enabled, all-day, with 48 videos per day. When a video is on the plan but can’t be assigned, the slot shows a red notice and a [Set schedule] button so you can see why and adjust it immediately."
+      }
+    },
+    {
+      "ko": {
+        "title": "Q talk 읽음 수가 실제 사람 기준으로 정확해졌어요",
+        "body": "Q talk에서 Cue(AI)는 읽음 인원에 포함되지 않아, 고객방에서 사람이 모두 읽으면 바로 ‘모두 읽음’으로 표시돼요. 목록과 새 메시지 응답에서도 같은 기준이 적용됩니다."
+      },
+      "en": {
+        "title": "Q talk read counts now reflect human readers only",
+        "body": "Cue (AI) is no longer counted in Q talk read numbers, so customer rooms show “all read” as soon as all people have read the messages. The same rule applies in the room list and new message updates."
+      }
+    },
+    {
+      "ko": {
+        "title": "Q talk에서 업무·일정을 더 정확히 ‘첨부’할 수 있어요",
+        "body": "채팅의 «+» 메뉴에서 업무·일정을 이 방에 새로 만드는 것이 아니라, 이미 있는 것을 골라 ‘첨부’하는 흐름으로 바뀌었어요. 비공개 일정은 첨부되지 않고, 막힌 이유를 함께 보여줘요."
+      },
+      "en": {
+        "title": "Attach existing tasks and events more clearly in Q talk",
+        "body": "From the “+” menu in Q talk, you now attach existing tasks and events to the room instead of creating new ones. Private events can’t be attached, and you’ll see why when an event is blocked."
+      }
+    },
+    {
+      "ko": {
+        "title": "여러 기기에서 Q note 녹음이 겹치지 않게 막아줘요",
+        "body": "다른 기기에서 Q note 녹음 중이면 머리줄의 마이크·이어하기·종료 버튼이 숨겨지고, «다른 기기에서 녹음 중» 칩이 보여요. 준비만 된 빈 녹음 글은 목록에 보이지 않아요."
+      },
+      "en": {
+        "title": "Q note recording is safer across multiple devices",
+        "body": "If another device is recording in Q note, the mic, resume, and stop controls are hidden and a “Recording on another device” chip appears. Empty draft recordings that were only prepared no longer show in your list."
+      }
+    },
+    {
+      "ko": {
+        "title": "로그인 후 AI 앱 연결 동의 화면으로 제대로 돌아가요",
+        "body": "로그인 시 항상 대시보드로 가던 문제가 해결되어, 특히 폰 화면에서 AI 앱 연결 동의 화면으로 자연스럽게 돌아갈 수 있어요."
+      },
+      "en": {
+        "title": "Login now returns correctly to AI app connection consent",
+        "body": "After logging in, you’re no longer forced back to the dashboard. On mobile screens, you now return properly to the AI app connection consent page."
+      }
+    },
+    {
+      "ko": {
+        "title": "그 밖의 개선: 랜딩 홈 모션·Q talk 배지·밤 순찰 화면",
+        "body": "랜딩 홈 첫 화면 스크롤 모션이 자연스럽게 다듬어졌고, Q talk 좌측 배지가 실제 읽음 상태와 더 잘 맞게 표시돼요. iPhone 앱 밤 순찰 화면 깨짐 문제도 함께 고쳤어요."
+      },
+      "en": {
+        "title": "Other improvements: landing motion, Q talk badges, night patrol",
+        "body": "Landing page scroll motion on the first screen is now smoother, and Q talk badges in the sidebar better match your actual read status. The iPhone night patrol screen display issue has also been fixed."
+      }
+    },
+    {
+      "ko": {
+        "title": "보안과 안정성 강화",
+        "body": "데이터를 더 안전하게 지키도록 보안과 안정성을 강화했습니다."
+      },
+      "en": {
+        "title": "Security and stability improvements",
+        "body": "We strengthened security and stability to keep your data safer."
+      }
+    }
+  ]
+}
