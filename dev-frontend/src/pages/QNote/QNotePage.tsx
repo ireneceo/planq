@@ -2588,7 +2588,7 @@ const QNotePage = ({ scope, onRecordingChange }: QNotePageProps = {}) => {
       };
 
       return (
-        <QuestionCard key={block.id} $heard={heardCard} $answered={hasAnswer || !!ad?.loading} data-testid="qnote-question-card" data-role-badge={roleBadgeKind} data-block-id={block.id}>
+        <QuestionCard key={block.id} $heard={heardCard} data-answered={hasAnswer ? '1' : '0'} data-testid="qnote-question-card" data-role-badge={roleBadgeKind} data-block-id={block.id}>
           <QuestionLeadCol>
             {liveLabel && <SpeakerInline $self={isSelfSpeaker}>{liveLabel}</SpeakerInline>}{autoMark}
             {renderAssignBtn()}
@@ -5166,12 +5166,14 @@ const SpeechTranslation = styled.div`
 `;
 
 // ─── 질문 카드 — 좌측 화자열 + 우측 본문열 (원문·번역·답변 동일 좌측정렬) ─
-const QuestionCard = styled.div<{ $heard?: boolean; $answered?: boolean }>`
+// 듣는 쪽 카드는 답을 찾아도 회색 그대로(빨강 = 내가 답할 것 · b4a79eb2f 약속) — 답 유무로 배경을 가르지 않는다.
+//   2026-12-10 고침: 옛 식 `$heard && !$answered` 는 답을 찾는 순간 흰색이 됐다. 카나리 qnotemyrole ⑥ 이 잰다.
+const QuestionCard = styled.div<{ $heard?: boolean }>`
   display: flex;
   flex-direction: row;
   align-items: flex-start;
   gap: 10px;
-  background: ${(p) => (p.$heard && !p.$answered ? '#f8fafc' : '#ffffff')};
+  background: ${(p) => (p.$heard ? '#f8fafc' : '#ffffff')};
   border: 1px solid ${(p) => (p.$heard ? '#e2e8f0' : '#fecdd3')};
   border-left: 4px solid ${(p) => (p.$heard ? '#94a3b8' : '#f43f5e')};
   border-radius: 10px;

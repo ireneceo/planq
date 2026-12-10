@@ -11,6 +11,7 @@
 //   ④ 토글로 «답하는 쪽» → 서버 값이 answer · 배지 «답할 질문» · 강조색(양성 대조군: ③ 과 다른 판정) · «다음 질문부터» 안내 줄 ·
 //      [내 질문이에요] → 확인창에 사라질 카드 수(취소)
 //   ⑤ 녹음이 끝난 노트 — 역할은 토글이 아니라 글씨(바꿔도 달라지는 동작이 없다)
+//   ⑥ 듣는 쪽 카드는 답을 찾는 중·찾은 뒤에도 회색(2026-12-10 — 답이 오면 흰색으로 바뀌던 것)
 //   (2026-12-08 Fable 완성 화면 점검 FAIL 지적 1~9 반영 — 시작 창 목소리 안내 겹침 0 도 잰다)
 //   폭: 폰 390 · 태블릿 820 · 데스크탑 1440. 노트는 dev q-note 에 실제 녹음(말소리 wav ≈ 4초 · STT 과금 1분 미만)으로 만들고 끝에 지운다.
 const fs = require('fs');
@@ -230,6 +231,45 @@ async function run() {
       push(`${vp.name}/실행`, false, String(e && e.stack || e));
     } finally {
       await browser.close();
+    }
+  }
+  // ⑥ 듣는 쪽 카드가 답을 찾은 뒤에도 회색(2026-12-10 — 옛 식 `$heard && !$answered` 가 답이 오면 흰색으로 바꿨다).
+  //    첫 폭에서 [답 찾기] 를 실제로 눌러 답을 받고(누르는 중·받은 뒤 둘 다 잰다), 다른 폭은 저장된 답으로 다시 연다.
+  //    양성 대조군: 옛 식 빌드(12-10 고치기 전 dev)에서 이 줄이 빨강이었다.
+  const cardState = () => {
+    const c = document.querySelector('[data-testid="qnote-question-card"]');
+    return { bg: c ? getComputedStyle(c).backgroundColor : '', answered: c?.dataset.answered || '', badge: c?.dataset.roleBadge || '',
+      loading: !!c && !!c.querySelector('[data-testid="qnote-question-find"]:disabled') };
+  };
+  if (note && tok) {
+    await api(tok, 'PUT', `/api/sessions/${note.sid}`, { my_role: 'listen' });
+    for (const vp of VPS) {
+      const { browser, page } = await launch({ mobile: !!vp.isMobile });
+      try {
+        await page.setViewport({ width: vp.width, height: vp.height, isMobile: !!vp.isMobile, hasTouch: !!vp.hasTouch, deviceScaleFactor: vp.deviceScaleFactor || 1 });
+        await login(page);
+        await goto(page, `/notes/${note.sid}`);
+        await sleep(3000);
+        let c = await page.evaluate(cardState);
+        const clicked = c.answered !== '1' && await page.evaluate(() => {
+          const b = document.querySelector('[data-testid="qnote-question-card"] [data-testid="qnote-question-find"]');
+          if (!b) return false;
+          b.scrollIntoView({ block: 'center' }); b.click(); return true;
+        });
+        if (clicked) {
+          await sleep(200);
+          const during = await page.evaluate(cardState);
+          push(`${vp.name}/⑥ [답 찾기] 누르는 중에도 듣는 쪽 카드 회색`, /248, 250, 252/.test(during.bg), `배경 ${during.bg} · 찾는 중 ${during.loading}`);
+          for (let i = 0; i < 90 && c.answered !== '1'; i++) { await sleep(500); c = await page.evaluate(cardState); }
+        }
+        push(`${vp.name}/⑥ 답 있는 듣는 쪽 카드 배경 = 회색(248,250,252)`, c.answered === '1' && c.badge === 'heard' && /248, 250, 252/.test(c.bg),
+          `답 ${c.answered} · 배지 ${c.badge} · 배경 ${c.bg}`);
+        await page.screenshot({ path: `/tmp/qnote-myrole-${vp.width}-heard-answered.png` }).catch(() => null);
+      } catch (e) {
+        push(`${vp.name}/⑥ 실행`, false, String(e && e.stack || e));
+      } finally {
+        await browser.close();
+      }
     }
   }
   if (note && tok) { await api(tok, 'DELETE', `/api/sessions/${note.sid}`); if (note.doneSid) await api(tok, 'DELETE', `/api/sessions/${note.doneSid}`); }
