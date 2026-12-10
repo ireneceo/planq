@@ -311,6 +311,34 @@ router.post('/:token/messages', guestLimiter('guest-send', { windowMs: 60 * 1000
   } catch (err) { next(err); }
 });
 
+// ── POST /api/guest/:token/read ───────────────────────────────────────────
+//   고객이 링크 화면에서 대화를 **보고 있다** = 읽음 (2026-12-10 Irene «링크로 고객이 외부 웹창에서 확인하면 채팅 읽음으로 안 되던데»).
+//   그림자 User 는 그 방의 참여자(role client)라 멤버 화면 «읽음 n» 의 분모에 들어가는데, 이 문이 없어
+//   커서(last_read_at)가 영영 NULL 이었다 — 고객이 다 읽어도 멤버 쪽 메시지는 «1» 로 남았다.
+//   ★ 읽음 커서·방송 모양은 멤버 문(routes/conversations.js PUT /:biz/:id/read)과 같다 — 받는 화면(QTalkPage
+//     conversation:read)이 그대로 숫자를 올린다. 보기 전용(project_view)은 attachGuest 가 POST 를 닫고, 방은 requireRoom.
+//   읽기 전용 링크도 읽음은 남긴다(쓰기가 아니라 «봤다» 다). 화면은 보이는 동안·새 글이 왔을 때만 부른다.
+router.post('/:token/read', guestLimiter('guest-read', { windowMs: 60 * 1000, max: 30 }), attachGuest, requireRoom, async (req, res, next) => { // audit-exempt: 읽음 커서(내 상태)만 — 멤버 읽음 문(PUT /conversations/:biz/:id/read)과 같다
+  try {
+    const { conversation, guestUser } = req.guest;
+    const { ownRows, touchOwnRow } = require('../services/convParticipants');
+    const [prevRow] = await ownRows(guestUser.id, [conversation.id], ['last_read_at']);
+    const prevLastReadAt = prevRow ? prevRow.last_read_at : null;
+    const part = await touchOwnRow(conversation.id, guestUser.id, { last_read_at: new Date(Math.ceil(Date.now() / 1000) * 1000) });
+    const io = req.app.get('io');
+    if (io && !part.is_viewer) {
+      io.to(`conv:${conversation.id}`).emit('conversation:read', {
+        conversation_id: conversation.id,
+        user_id: guestUser.id,
+        last_read_at: part.last_read_at,
+        prev_last_read_at: prevLastReadAt,
+      });
+    }
+    // 응답은 «됐다» 만 — 커서 시각·참여자 id 같은 내부 값은 무인증 표면에 싣지 않는다.
+    return successResponse(res, { ok: true });
+  } catch (err) { next(err); }
+});
+
 module.exports = router;
 // P3 로그인 고객 홈이 **같은 화이트리스트**를 쓴다(routes/client_home.js) — 베끼면 갈라진다.
 module.exports.entryOf = entryOf;

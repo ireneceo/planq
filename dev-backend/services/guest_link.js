@@ -750,7 +750,34 @@ async function revokeGuestLink(link, { userId, transaction } = {}) {
   return { ok: true, already: false, link };
 }
 
+/**
+ * 읽음 분모에서 뺄 «닫힌 링크의 그림자» — 이 방의 참여자 중 게스트(그림자) User 인데
+ * 그 방을 여는 **살아 있는 링크가 하나도 없는** 사람 (2026-12-10).
+ * ★ 링크를 회수·만료해도 그림자는 참여자 행으로 남는다(지난 글의 보낸 사람이라 지우지 않는다).
+ *   그 사람은 다시는 읽을 수 없으니, 분모에 두면 멤버 쪽 «읽음 n» 이 영영 다 차지 않는다.
+ * @returns {Promise<Set<number>>}
+ */
+async function closedGuestReaderIds(conversationId, userIds) {
+  const ids = [...new Set((userIds || []).map(Number).filter(Boolean))];
+  if (!conversationId || !ids.length) return new Set();
+  const guests = await User.findAll({ where: { id: ids, is_guest: true }, attributes: ['id'] });
+  if (!guests.length) return new Set();
+  const gIds = guests.map((u) => u.id);
+  const live = await GuestLink.findAll({
+    where: {
+      conversation_id: conversationId,
+      guest_user_id: gIds,
+      revoked_at: null,
+      expires_at: { [Op.gt]: new Date() },
+    },
+    attributes: ['guest_user_id'],
+  });
+  const liveSet = new Set(live.map((l) => l.guest_user_id));
+  return new Set(gIds.filter((id) => !liveSet.has(id)));
+}
+
 module.exports = {
+  closedGuestReaderIds,
   revokeGuestLink,
   serializeGuestContact,
   SLIDING_TTL_MS, hashToken, generateToken, visibleToGuest,

@@ -122,6 +122,22 @@ export default function GuestChatPanel({ token, canWrite, active = true, onGone,
   usePublicRevalidate(load, { enabled: active, intervalMs: 3000 });
   useEffect(() => { if (active) bottomRef.current?.scrollIntoView({ block: 'end' }); }, [msgs.length, pending.length, active]);
 
+  // 읽음 — 보이는 동안 **남이 보낸 새 글**이 있으면 서버에 «봤다» 를 남긴다(멤버 쪽 «1» 이 사라진다).
+  //   마지막으로 알린 글 id 를 기억해 같은 글로 다시 부르지 않는다(폴링 3초마다 부르면 토큰 한도를 먹는다).
+  //   숨은 탭·다른 탭(active=false)에서는 부르지 않는다 — 안 본 것을 읽음으로 만들지 않는다.
+  const readMarkedRef = useRef(0);
+  useEffect(() => {
+    if (!active || !token) return;
+    if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
+    let newest = 0;
+    for (const m of msgs) if (!m.is_mine && m.id > newest) newest = m.id;
+    if (!newest || newest <= readMarkedRef.current) return;
+    readMarkedRef.current = newest;
+    fetch(`/api/guest/${token}/read`, { method: 'POST' })
+      .then((r) => { if (!r.ok) readMarkedRef.current = 0; })   // 실패면 다음 주기에 다시
+      .catch(() => { readMarkedRef.current = 0; });
+  }, [msgs, active, token]);
+
   const cardKindLabel = (k: string | null) => {
     switch (k) {
       case 'invoice': return t('card.invoice', { defaultValue: '청구서' });

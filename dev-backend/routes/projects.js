@@ -2001,6 +2001,9 @@ router.get('/conversations/:id/messages', authenticateToken, async (req, res, ne
     ]);
     const hasMore = msgsDesc.length > limit;
     const msgs = msgsDesc.slice(0, limit).reverse(); // 화면 표시용 시간순(ASC) 복원
+    // 닫힌 고객 링크의 그림자는 다시 읽을 수 없다 — 분모에서 뺀다(services/guest_link closedGuestReaderIds).
+    const closedReaders = await require('../services/guest_link')
+      .closedGuestReaderIds(conv.id, parts.map((p) => p.user_id)).catch(() => new Set());
     //   (Client 필터는 위 msgWhere 로 이미 쿼리에서 적용됐다 — has_more 가 참말이 되도록)
     // 사이클 N+15-C — 메시지마다 read_by_count + other_count 부착.
     // read_by_count: sender 외 참여자 중 last_read_at >= m.created_at 인 수.
@@ -2013,6 +2016,7 @@ router.get('/conversations/:id/messages', authenticateToken, async (req, res, ne
       let others = 0;
       for (const p of parts) {
         if (p.user_id === m.sender_id) continue;
+        if (closedReaders.has(p.user_id)) continue;
         others += 1;
         if (p.last_read_at && new Date(p.last_read_at).getTime() >= createdMs) readBy += 1;
       }
