@@ -751,17 +751,24 @@ async function revokeGuestLink(link, { userId, transaction } = {}) {
 }
 
 /**
- * 읽음 분모에서 뺄 «닫힌 링크의 그림자» — 이 방의 참여자 중 게스트(그림자) User 인데
+ * 읽음 분모에서 뺄 «읽을 수 없는 참여자» — Cue(AI) + «닫힌 링크의 그림자»: 이 방의 참여자 중 게스트(그림자) User 인데
  * 그 방을 여는 **살아 있는 링크가 하나도 없는** 사람 (2026-12-10).
  * ★ 링크를 회수·만료해도 그림자는 참여자 행으로 남는다(지난 글의 보낸 사람이라 지우지 않는다).
  *   그 사람은 다시는 읽을 수 없으니, 분모에 두면 멤버 쪽 «읽음 n» 이 영영 다 차지 않는다.
  * @returns {Promise<Set<number>>}
  */
-async function closedGuestReaderIds(conversationId, userIds) {
+async function nonReaderIds(conversationId, userIds) {
   const ids = [...new Set((userIds || []).map(Number).filter(Boolean))];
   if (!conversationId || !ids.length) return new Set();
+  // Cue(워크스페이스 AI 계정)도 읽지 않는다 — 고객방에 참여자로 있으면 사람이 다 읽어도 «모두 읽음» 이 안 됐다.
+  const out = new Set();
+  const conv = await Conversation.findByPk(conversationId, { attributes: ['business_id'] });
+  if (conv) {
+    const biz = await Business.findByPk(conv.business_id, { attributes: ['cue_user_id'] });
+    if (biz && biz.cue_user_id && ids.includes(Number(biz.cue_user_id))) out.add(Number(biz.cue_user_id));
+  }
   const guests = await User.findAll({ where: { id: ids, is_guest: true }, attributes: ['id'] });
-  if (!guests.length) return new Set();
+  if (!guests.length) return out;
   const gIds = guests.map((u) => u.id);
   const live = await GuestLink.findAll({
     where: {
@@ -773,11 +780,12 @@ async function closedGuestReaderIds(conversationId, userIds) {
     attributes: ['guest_user_id'],
   });
   const liveSet = new Set(live.map((l) => l.guest_user_id));
-  return new Set(gIds.filter((id) => !liveSet.has(id)));
+  for (const id of gIds) if (!liveSet.has(id)) out.add(id);
+  return out;
 }
 
 module.exports = {
-  closedGuestReaderIds,
+  nonReaderIds,
   revokeGuestLink,
   serializeGuestContact,
   SLIDING_TTL_MS, hashToken, generateToken, visibleToGuest,

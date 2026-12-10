@@ -142,8 +142,8 @@ async function changeRole(userId, conversationIds, fromRole, toRole, opts = {}) 
 async function countOthers(conversationId, senderId) {
   const { Op } = require('sequelize');
   const rows = await model().findAll({ where: { conversation_id: conversationId, user_id: { [Op.ne]: senderId } }, attributes: ['user_id'], raw: true });
-  // 닫힌 고객 링크의 그림자는 새 글을 읽을 수 없다 — 목록 GET 과 같이 분모에서 뺀다(services/guest_link closedGuestReaderIds).
-  const closed = await require('./guest_link').closedGuestReaderIds(conversationId, rows.map((r) => r.user_id)).catch(() => new Set());
+  // 닫힌 고객 링크의 그림자는 새 글을 읽을 수 없다 — 목록 GET 과 같이 분모에서 뺀다(services/guest_link nonReaderIds).
+  const closed = await require('./guest_link').nonReaderIds(conversationId, rows.map((r) => r.user_id)).catch(() => new Set());
   return rows.filter((r) => !closed.has(r.user_id)).length;
 }
 
