@@ -575,13 +575,15 @@ const TOOLS = [
   //   문서는 services/actions/post_actions(화면과 같은 함수), 파일은 driveImport.ingestDownloadedFile.
   {
     name: 'create_document', risk: 'LOW', write: true, dedupe: 'args', scopes: ['docs:write'],
-    description: 'Create a document in PlanQ Q docs (title + content written in Markdown: headings, lists, bold, links, tables as GitHub pipe tables). Optionally put it in a project (find project_id with search_projects) and link related documents (two-way). Visible to the project members, or to the whole workspace when no project — same as creating it in the app.'
+    description: 'Create a document in PlanQ Q docs (title + content written in Markdown: headings, lists, bold, links, tables as GitHub pipe tables). Optionally put it in a project (find project_id with search_projects) and link related documents (two-way). Who can see it (visibility): "private" (only the user — «Only me» in the app), "project" (members of that project; needs project_id) or "workspace" (all workspace members). Default, same as the app: project members when a project is given, otherwise the whole workspace. Use "private" when the user asks for it or the content is personal (family, health, money, HR) and the user did not ask to share it.'
       + " Files: to attach files already in PlanQ (file_id from list_files or a mail attachment) pass file_ids — then confirmation is required (the first call returns a preview). A file the user attached in this ChatGPT conversation: create first, then upload_file with attach_to. If you cannot pass a file (Claude, or a file you generated), give the user upload_url from the result to add it in PlanQ — but only for adding that file: upload_url opens the editor. The link to show the user the result is always url (it opens in view mode). Never say a file is attached unless the result lists it in attached_files.",
     input: {
       title: z.string().trim().min(1).max(200),
       content: z.string().max(100000).describe('Document body in Markdown'),
       project_id: z.number().int().positive().optional(),
       category: z.string().trim().max(50).optional(),
+      visibility: z.enum(['private', 'project', 'workspace']).optional()
+        .describe('"private" = only the user (Only me) · "project" = project members (needs project_id) · "workspace" = all members. Default: project members with project_id, otherwise workspace.'),
       link_document_ids: z.array(z.number().int().positive()).max(20).optional().describe('Existing documents (post_id) to link, e.g. from search_documents'),
       file_ids: z.array(z.number().int().positive()).min(1).max(10).optional()
         .describe('Existing PlanQ files to attach (file_id from list_files or a mail attachment). All are checked before creating — if any cannot be attached, nothing is created. Requires confirmation.'),

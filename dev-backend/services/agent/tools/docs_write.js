@@ -41,6 +41,17 @@ function shape(post) {
 }
 
 // ── create_document ────────────────────────────────────────
+// 공개 범위(2026-12-10 Irene «클로드·챗지피티 다 나만보기로 만들 수 있게») — 화면 «공개 범위» 와 같은 세 단계만.
+//   L4(외부 공유)는 여기서 열지 않는다(공유 토큰·보안등급 판정은 화면 길). 안 주면 종전 기본(createPost 가 정함).
+const VIS_TO_VLEVEL = { private: 'L1', project: 'L2', workspace: 'L3' };
+function vlevelOf(a) {
+  if (!a.visibility) return undefined;
+  if (a.visibility === 'project' && !a.project_id) throw err('VALIDATION_ERROR', 'project_visibility_needs_project_id', { hint: 'Pass project_id, or use "private" / "workspace".' });
+  return VIS_TO_VLEVEL[a.visibility];
+}
+function visibleTo(vlevel) {
+  return vlevel === 'L1' ? 'only_you' : vlevel === 'L2' ? 'project_members' : 'workspace_members';
+}
 // file_ids 가 있으면 MEDIUM(2026-11-19 Fable) — 미리보기는 실행과 같은 사전 판정을 먼저 본다.
 async function previewCreateDocument(p, a) {
   if (!(a.file_ids || []).length) return null;
@@ -50,19 +61,20 @@ async function previewCreateDocument(p, a) {
   return {
     document: { title: a.title, project_id: a.project_id || null },
     attach_files: files.map(fa.fileRow),
-    document_visible_to: a.project_id ? 'project_members' : 'workspace_members',
+    document_visible_to: visibleTo(vlevelOf(a) || (a.project_id ? 'L2' : 'L3')),
     note: 'Everyone who can read the new document will see the attached files. Show the file names to the user before confirming.',
   };
 }
 
 async function createDocument(p, a, actor) {
   await assertMenu(p, 'qdocs', 'write');
+  const vlevel = vlevelOf(a);
   // 파일은 만들기 전에 전부 판정 — 하나라도 안 되면 문서를 만들지 않는다
   const fa = require('./files_attach');
   const files = await fa.precheckNewDocFiles(p, a);
   const r = await actions().createPost(actor, {
     businessId: p.businessId, projectId: a.project_id || null, title: a.title,
-    contentJson: markdownToDoc(a.content || ''), category: a.category || null, status: 'published',
+    contentJson: markdownToDoc(a.content || ''), category: a.category || null, status: 'published', vlevel,
   });
   if (!r.ok) throw failOf(r);
   let post = r.data.post;
@@ -73,7 +85,8 @@ async function createDocument(p, a, actor) {
   }
   const att = files.length ? await fa.attachAfterCreate('document', p, actor, post, files) : {};
   return { document: shape(post), created: true, ...att, upload_url: fa.uploadUrl('document', post.id), files_hint: fa.FILES_HINT,
-    note: 'Created in PlanQ Q docs. Visible to the project members (or the whole workspace when no project), same as creating it in the app.' };
+    visible_to: visibleTo(post.vlevel),
+    note: post.vlevel === 'L1' ? 'Created in PlanQ Q docs as «Only me» — nobody else in the workspace can see it.' : 'Created in PlanQ Q docs. Who can see it: visible_to (same levels as the app). The user can change it in the app.' };
 }
 
 // ── append_to_document ─────────────────────────────────────
