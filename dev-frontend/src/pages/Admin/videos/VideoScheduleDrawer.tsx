@@ -21,8 +21,8 @@ export default function VideoScheduleDrawer({ open, schedule, onClose, onSaved }
 
   useEffect(() => {
     if (!open) return;
-    setEnabled(!!schedule?.enabled); setPerDay(String(schedule?.per_day || 1));
-    setFrom(schedule?.window?.from || '01:00'); setTo(schedule?.window?.to || '06:00');
+    setEnabled(schedule ? !!schedule.enabled : true); setPerDay(String(schedule?.per_day || 48));
+    setFrom(schedule?.window?.from || '00:00'); setTo(schedule?.window?.to || '23:59');
     setWeekdays(schedule?.weekdays?.length ? schedule.weekdays : DAYS); setError(null);
   }, [open, schedule]);
 

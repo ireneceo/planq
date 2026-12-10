@@ -306,8 +306,8 @@ router.put('/settings', async (req, res) => {
     const hm = (x, d) => (/^([01]\d|2[0-3]):[0-5]\d$/.test(String(x || '')) ? String(x) : d);
     const schedule = {
       enabled: !!b.enabled,
-      per_day: Math.max(1, Math.min(48, Math.round(+b.per_day) || 1)),   // 전 기능 일괄(§21.1) 동안 크게 — 렌더는 편마다 메모리 자리표를 잡고 놓는다
-      window: { from: hm(b.window && b.window.from, '01:00'), to: hm(b.window && b.window.to, '06:00') },
+      per_day: Math.max(1, Math.min(48, Math.round(+b.per_day) || 48)),   // 전 기능 일괄(§21.1) 동안 크게 — 렌더는 편마다 메모리 자리표를 잡고 놓는다
+      window: { from: hm(b.window && b.window.from, '00:00'), to: hm(b.window && b.window.to, '23:59') },
       weekdays: (Array.isArray(b.weekdays) ? b.weekdays : [1, 2, 3, 4, 5, 6, 7]).map(Number).filter((d) => d >= 1 && d <= 7),
       publish_spread: b.publish_spread === 'daily' ? 'daily' : 'all',
     };

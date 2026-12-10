@@ -18,24 +18,26 @@ function kstParts(now = new Date()) {
   return { dow, hm, dayStartUtc };
 }
 
-// 창 안인가 — from > to 면 자정을 넘는 창(22:00~03:00)
+// 창 안인가 — from > to 면 자정을 넘는 창(22:00~03:00). 끝 분도 창 안(00:00~23:59 = 하루 종일 · 2026-12-10).
 function inWindow(hm, w) {
   if (!w || !w.from || !w.to) return true;
-  return w.from <= w.to ? hm >= w.from && hm < w.to : hm >= w.from || hm < w.to;
+  return w.from <= w.to ? hm >= w.from && hm <= w.to : hm >= w.from || hm <= w.to;
 }
 
-/** 일정이 지금 새 요청 하나를 시작하게 하는가 — 이유 코드를 같이 돌려준다(화면 «다음 실행» 설명에도 쓴다). */
-async function scheduleAllows(t, now = new Date()) {
+/** 일정이 지금 새 요청 하나를 시작하게 하는가 — 이유 코드를 같이 돌려준다(화면 «다음 실행» 설명에도 쓴다).
+ *  replayOnly = 렌더 없이 dev 완성본만 올리는 작업자(운영). 요일·시간·하루 몫은 «렌더 부담» 을 나누는 장치라 건너뛴다 —
+ *  2026-12-10 운영: 30편을 넣고 정기 제작을 켰는데 «만드는 시간 밖» 이라 옮기지 않았다(Irene «원래 되어야 하는 기준을 디폴트로»). 꺼짐 스위치는 지킨다. */
+async function scheduleAllows(t, now = new Date(), { replayOnly = false } = {}) {
   const s = await VideoSetting.findByPk(1, { transaction: t });
   const sc = (s && s.schedule) || {};
   if (!sc.enabled) return { ok: false, why: 'disabled' };
   const { dow, hm, dayStartUtc } = kstParts(now);
-  if (Array.isArray(sc.weekdays) && sc.weekdays.length && !sc.weekdays.includes(dow)) return { ok: false, why: 'weekday' };
-  if (!inWindow(hm, sc.window)) return { ok: false, why: 'window' };
+  if (!replayOnly && Array.isArray(sc.weekdays) && sc.weekdays.length && !sc.weekdays.includes(dow)) return { ok: false, why: 'weekday' };
+  if (!replayOnly && !inWindow(hm, sc.window)) return { ok: false, why: 'window' };
   const producing = await VideoProject.count({ where: { status: 'producing' }, transaction: t });
   if (producing > 0) return { ok: false, why: 'busy' };
   const today = await VideoProject.count({ where: { producing_started_at: { [Op.gte]: dayStartUtc } }, paranoid: false, transaction: t });
-  if (today >= Math.max(1, Number(sc.per_day) || 1)) return { ok: false, why: 'quota' };
+  if (!replayOnly && today >= Math.max(1, Number(sc.per_day) || 1)) return { ok: false, why: 'quota' };
   return { ok: true };
 }
 
@@ -55,7 +57,7 @@ async function recoverStale(t, now = new Date()) {
 }
 
 /** claim 한 번 — {job, project} 또는 {job:null, why}. who = 작업자 이름(pid@host). */
-async function claim(who, now = new Date()) {
+async function claim(who, now = new Date(), { replayOnly = false } = {}) {
   return sequelize.transaction(async (t) => {
     const [[row]] = await sequelize.query("SELECT GET_LOCK('video_claim', 5) AS got", { transaction: t });
     if (!row || Number(row.got) !== 1) return { job: null, why: 'locked' };
@@ -64,7 +66,7 @@ async function claim(who, now = new Date()) {
       await recoverStale(t, now);
       let job = await VideoJob.findOne({ where: { status: 'queued' }, order: [['priority', 'DESC'], ['id', 'ASC']], transaction: t, lock: t.LOCK.UPDATE });
       if (!job) {
-        const gate = await scheduleAllows(t, now);
+        const gate = await scheduleAllows(t, now, { replayOnly });
         if (!gate.ok) return { job: null, why: gate.why };
         const next = await VideoProject.findOne({ where: { status: 'planned' }, order: [['plan_order', 'ASC'], ['id', 'ASC']], transaction: t, lock: t.LOCK.UPDATE });
         if (!next) return { job: null, why: 'empty' };

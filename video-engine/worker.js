@@ -165,7 +165,7 @@ async function produce(claimed, { remote, stage, log }) {
 // ── 운영 작업자 API 대기열(--remote) ──
 async function runRemoteOne() {
   const remote = require('./lib/remote');
-  const claimed = await remote.call('POST', '/claim');
+  const claimed = await remote.call('POST', '/claim', process.env.VIDEO_REPLAY_ONLY === '1' ? { json: { replay_only: true } } : {});
   if (!claimed.job) return { did: false, why: claimed.why };
   const { job } = claimed;
   let cur = { stage: 'start', progress: 0 }; const logs = [];

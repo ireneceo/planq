@@ -39,7 +39,7 @@ router.post('/claim', async (req, res) => {
   try {
     const who = workerName(req);
     if (!who) return errorResponse(res, 'worker_name_required', 400);
-    const r = await claim(who);
+    const r = await claim(who, new Date(), { replayOnly: !!(req.body && req.body.replay_only === true) });
     if (!r.job) return successResponse(res, { job: null, why: r.why });
     const p = r.project;
     const version = r.job.payload && r.job.payload.approved_version_id ? await VideoVersion.findByPk(r.job.payload.approved_version_id) : null;

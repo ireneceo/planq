@@ -142,7 +142,7 @@ const TABLES = [
     await ensureIndex('video_projects', 'video_projects_feature', 'KEY video_projects_feature (feature_key, variant)');
     if (!DRY) {
       await sequelize.query(`INSERT IGNORE INTO video_settings (id, schedule, updated_at) VALUES (1, ?, NOW())`,
-        { replacements: [JSON.stringify({ enabled: false, per_day: 1, window: { from: '01:00', to: '06:00' }, weekdays: [1, 2, 3, 4, 5, 6, 7], publish_spread: 'all' })] });
+        { replacements: [JSON.stringify({ enabled: true, per_day: 48, window: { from: '00:00', to: '23:59' }, weekdays: [1, 2, 3, 4, 5, 6, 7], publish_spread: 'all' })] });
       console.log(`${TAG} video_settings 1행 확인`);
     }
     await sequelize.close();

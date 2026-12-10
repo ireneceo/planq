@@ -1129,7 +1129,7 @@
       "enabledHint": "The worker makes videos from the top of the plan, up to the daily amount.",
       "perDay": "Videos per day",
       "window": "Production hours",
-      "windowHint": "Korea time. Early morning avoids daytime builds.",
+      "windowHint": "Korea time. All day by default — videos are rendered one at a time in the server memory queue. Videos only being copied to production move right away, regardless of this window.",
       "from": "From",
       "to": "To",
       "weekdays": "Days",
