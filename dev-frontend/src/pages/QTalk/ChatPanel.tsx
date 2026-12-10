@@ -138,8 +138,16 @@ interface Props {
 //   자동 생성분과 사용자 입력분은 문자열로 구분할 수 없다(둘 다 "{프로젝트명} 고객" 형태).
 //   중복 표기보다 **이름이 틀리게 나오는 쪽이 훨씬 나쁘다** — 저장된 이름을 그대로 보여준다.
 //   (프로젝트는 아래 "소속: {프로젝트명}" 줄에서 따로 링크로 보여준다.)
-function channelLabel(name: string): string {
-  return name;
+// 같은 프로젝트의 다른 방 바로가기 — 바로 앞에 «소속: 프로젝트» 가 이미 있으니 방 이름 앞의 프로젝트 이름은 뺀다
+//   (2026-12-10 Irene «불필요하게 왜 프로젝트 이름을 다 넣어?» — «성주재단 홈페이지 리뉴얼 · 김은우» → «김은우»).
+//   방 이름(DB 제목)은 그대로 둔다 — 목록·알림·검색처럼 프로젝트가 안 보이는 곳에서는 전체 이름이 필요하다.
+//   남는 것이 없으면(사용자가 프로젝트 이름 그대로 지은 방) 원래 이름.
+function channelLabel(name: string, projectName?: string | null): string {
+  const p = (projectName || '').trim();
+  // 경계가 있어야 뺀다 — «리뉴얼2차» 처럼 이름이 이어 붙은 방은 그대로.
+  if (!p || !name.startsWith(p) || !/^[\s·\-–—/|:]/.test(name.slice(p.length))) return name;
+  const rest = name.slice(p.length).replace(/^[\s·\-–—/|:]+/, '').trim();
+  return rest || name;
 }
 
 
@@ -1719,7 +1727,7 @@ const ChatPanel: React.FC<Props> = ({
               <QuickHash $type={c.channel_type}>
                 {c.channel_type === 'customer' ? '#' : '·'}
               </QuickHash>
-              {channelLabel(c.name)}
+              {channelLabel(c.name, project?.name)}
               {c.unread_count > 0 && <QuickBadge>{c.unread_count}</QuickBadge>}
             </QuickSwitchBtn>
           ))}
