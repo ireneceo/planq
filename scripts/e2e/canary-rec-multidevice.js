@@ -53,6 +53,11 @@ async function ui(page) {
       movedCount: (text.match(/다른 기기에서 녹음을 이어받아|Recording moved to another device/g) || []).length,
       lockedMsg: (text.match(/다른 탭\/기기에서 이 회의를 녹음 중|already being recorded/g) || []).length,
       blocks: document.querySelectorAll('[data-utterance-id], [data-block-id]').length,
+      // 다른 기기 녹음 중일 때 머리줄 시작·이어하기·종료 단추 · 상태 칩 · 빈 화면 «준비 완료» 글 (2026-12-10 방 3bdbede9 발견)
+      micBtn: [...document.querySelectorAll('button')].some((b) => /^(녹음 시작|녹음 이어하기|Start Recording|Resume Recording)$/i.test((b.getAttribute('aria-label') || '').trim()) && vis(b)),
+      endBtn: vis(document.querySelector('[data-testid="qnote-end"]')),
+      chip: (() => { const c = document.querySelector('[data-testid="qnote-phase-chip"]'); return c ? (c.innerText || '').trim() : null; })(),
+      readyText: /준비가 완료되었습니다|Ready to (start|record)/i.test((document.querySelector('[data-testid="qnote-transcript"]') || {}).innerText || ''),
       words: (() => { const t = document.querySelector('[data-testid="qnote-transcript"]'); return t ? (t.innerText || '').replace(/\s+/g, '').length : -1; })(),
     };
   });
@@ -121,6 +126,8 @@ async function run() {
       await waitUntil(async () => (await ui(B)).barVisible && (await ui(B)).takeoverVisible, 15000);
       const u = await ui(B);
       push(`W1 배너·[옮겨 녹음] 보임 ${w}px`, u.barVisible && u.takeoverVisible, [JSON.stringify(u)]);
+      push(`W1 머리줄 마이크·종료 숨김 · 칩 «다른 기기에서 녹음 중» · 준비 글 없음 ${w}px`,
+        !u.micBtn && !u.endBtn && /다른 기기에서 녹음 중|Recording on another device/.test(u.chip || '') && !u.readyText, [JSON.stringify(u)]);
     }
     // W2 — A 의 받아쓰기가 B 화면에 늘어난다
     await waitUntil(async () => /실시간|live too/.test((await ui(B)).bar || ''), 8000);

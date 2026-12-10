@@ -62,7 +62,8 @@
       "prepared": "Ready",
       "recording": "Recording",
       "paused": "Paused",
-      "review": "Review"
+      "review": "Review",
+      "recordingElsewhere": "Recording on another device"
     },
     "controls": {
       "startRecording": "Start Recording",

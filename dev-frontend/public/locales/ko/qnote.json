@@ -62,7 +62,8 @@
       "prepared": "녹음 대기",
       "recording": "녹음 중",
       "paused": "일시 중지",
-      "review": "리뷰"
+      "review": "리뷰",
+      "recordingElsewhere": "다른 기기에서 녹음 중"
     },
     "controls": {
       "startRecording": "녹음 시작",

@@ -1346,10 +1346,23 @@ const QNotePage = ({ scope, onRecordingChange }: QNotePageProps = {}) => {
   }, [commitPendingAsBlock, liveErrorText, t, clearInterim, flushPending]);
 
   // 녹음 엔진·다른 기기 잠금·보는 연결(받아쓰기 실시간) — pages/QNote/useRecorderBinding
-  const { tabId, otherLock, setOtherLock, watching } = useRecorderBinding({
+  const { tabId, isMine, otherLock, setOtherLock, watching } = useRecorderBinding({
     activeSessionId: activeSession?.id ?? null, phase, setPhase, reallyVisible, onEvent: handleLiveEvent,
   });
   const lockedByOther = !!otherLock;
+  // 왼쪽 목록의 열린 노트 줄도 «녹음 중» 을 따라간다 — 목록은 다른 기기의 녹음 시작을 다시 읽지 않아 «준비됨» 에 머물렀다(2026-12-10).
+  //   다른 노트 줄은 범위 밖(다른 기기 녹음 시작 신호가 없음)
+  const activeId = activeSession?.id ?? null;
+  const liveNow = isMine || lockedByOther;
+  //   false 는 «이 화면이 true 를 봤다가 꺼진» 때만 쓴다 — 노트를 막 열어 잠금을 아직 모를 때 서버 값을 덮지 않게
+  const sawLive = useRef<number | null>(null);
+  useEffect(() => {
+    if (activeId == null) return;
+    if (!liveNow && sawLive.current !== activeId) return;
+    sawLive.current = liveNow ? activeId : null;
+    setSessions((prev) => prev.some((x) => x.id === activeId && x.recorder_live !== liveNow)
+      ? prev.map((x) => (x.id === activeId ? { ...x, recorder_live: liveNow } : x)) : prev);
+  }, [activeId, liveNow]);
 
   // ── 녹음 시작 ──────────────────────────────────────────
   const startRecording = async (opts?: { takeover?: boolean }) => {
@@ -3111,9 +3124,11 @@ const QNotePage = ({ scope, onRecordingChange }: QNotePageProps = {}) => {
                   )}
                   <SessionMeta>
                     {meetingLangLabels && <Badge>{meetingLangLabels}</Badge>}
-                    {phase === 'prepared' && <Badge>{t('page.phase.prepared')}</Badge>}
-                    {phase === 'recording' && <Badge>{t('page.phase.recording')}</Badge>}
-                    {phase === 'paused' && <Badge>{t('page.phase.paused')}</Badge>}
+                    {/* 다른 기기가 녹음 중이면 «녹음 대기·일시 중지» 대신 그 사실 하나 (2026-12-10 방 3bdbede9 발견) */}
+                    {lockedByOther && phase !== 'recording' && <Badge data-testid="qnote-phase-chip">{t('page.phase.recordingElsewhere')}</Badge>}
+                    {phase === 'prepared' && !lockedByOther && <Badge data-testid="qnote-phase-chip">{t('page.phase.prepared')}</Badge>}
+                    {phase === 'recording' && <Badge data-testid="qnote-phase-chip">{t('page.phase.recording')}</Badge>}
+                    {phase === 'paused' && !lockedByOther && <Badge data-testid="qnote-phase-chip">{t('page.phase.paused')}</Badge>}
                   </SessionMeta>
                 </HeaderLeft>
                 <HeaderRight>
@@ -3135,8 +3150,10 @@ const QNotePage = ({ scope, onRecordingChange }: QNotePageProps = {}) => {
                     {t('saveToSale.saveOnly', { defaultValue: '상담 저장' }) as string}
                   </SecondaryBtn>
                   )}
-                  {phase === 'prepared' && (
-                    <PrimaryBtn $compact onClick={() => startRecording()} disabled={lockedByOther} title={lockedByOther ? t('page.errors.recorderLockedBanner') : t('page.controls.startRecording')} aria-label={t('page.controls.startRecording')}>
+                  {/* 다른 기기가 녹음 중이면 시작·이어하기·종료를 숨긴다 — 입구는 RecorderLockBar [이 기기로 옮겨 녹음] 하나(확인창 뒤).
+                      옛날엔 disabled 만 걸어 켜진 색 그대로 보였고, 종료는 남의 녹음을 끝난 노트로 바꿔 버렸다 (2026-12-10) */}
+                  {phase === 'prepared' && !lockedByOther && (
+                    <PrimaryBtn $compact onClick={() => startRecording()} title={t('page.controls.startRecording')} aria-label={t('page.controls.startRecording')}>
                       <MicIcon size={14} />
                       <BtnLabel>{t('page.controls.startRecording')}</BtnLabel>
                     </PrimaryBtn>
@@ -3153,13 +3170,13 @@ const QNotePage = ({ scope, onRecordingChange }: QNotePageProps = {}) => {
                       </SecondaryBtn>
                     </>
                   )}
-                  {phase === 'paused' && (
-                    <PrimaryBtn $compact onClick={() => startRecording()} disabled={lockedByOther} title={lockedByOther ? t('page.errors.recorderLockedBanner') : t('page.controls.resume')} aria-label={t('page.controls.resume')}>
+                  {phase === 'paused' && !lockedByOther && (
+                    <PrimaryBtn $compact onClick={() => startRecording()} title={t('page.controls.resume')} aria-label={t('page.controls.resume')}>
                       <MicIcon size={14} />
                       <BtnLabel>{t('page.controls.resume')}</BtnLabel>
                     </PrimaryBtn>
                   )}
-                  {(phase === 'recording' || phase === 'paused') && (
+                  {(phase === 'recording' || (phase === 'paused' && !lockedByOther)) && (
                     <HeaderIconBtn type="button" $danger data-testid="qnote-end" onClick={() => { void endMeeting(); }} title={t('page.controls.endMeeting')} aria-label={t('page.controls.endMeeting')}>
                       <PowerIcon size={16} />
                     </HeaderIconBtn>
@@ -3245,7 +3262,7 @@ const QNotePage = ({ scope, onRecordingChange }: QNotePageProps = {}) => {
             })()}
 
             <Transcript ref={transcriptRef} onScroll={handleTranscriptScroll} data-testid="qnote-transcript">
-              {renderBlocks.length === 0 && !pending && phase === 'prepared' && (
+              {renderBlocks.length === 0 && !pending && phase === 'prepared' && !lockedByOther && (
                 <EmptyTranscript>
                   {t('page.prepared.ready')}
                   <br />
@@ -4600,7 +4617,8 @@ const PrimaryBtn = styled.button<{ $compact?: boolean }>`
   font-size: 0.8125rem;
   font-weight: 600;
   cursor: pointer;
-  &:hover { background: #0d9488; }
+  &:hover:not(:disabled) { background: #0d9488; }
+  &:disabled { opacity: .5; cursor: not-allowed; }
   ${(p) => p.$compact ? compactResponsive : ''}
 `;
 
