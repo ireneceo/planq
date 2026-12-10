@@ -16,8 +16,31 @@ const { errorResponse, successResponse } = require('../middleware/errorHandler')
 const { File } = require('../models');
 const { loadByToken, isExpiredNow, parseMaybeJson, loadEntity } = require('../services/signatureCore');
 const { createAuditLog } = require('../middleware/audit');
+const signViewKey = require('../services/signViewKey');
+const { optionalAuth } = require('../middleware/auth');
 
-router.get('/sign/:token', async (req, res, next) => {
+// 잠긴 응답 — 본문·서명본·별첨·연결 문서·청구 조건·서명 이미지·image_ctx·받는 사람 이메일 원문을 싣지 않는다.
+//   화면(SignViewGate)이 «누구에게 온 문서인가» 를 알아볼 만큼만: 제목 · 보낸 곳 · 가린 이메일 · 상태 · 만료.
+async function lockedView(sr) {
+  let senderName = '';
+  try {
+    const ws = await require('../services/workspaceSender').loadWorkspaceSender(sr.business_id);
+    senderName = ws?.workspaceName || ws?.fromName || '';
+  } catch { /* 보낸 곳 이름이 없어도 잠금 화면은 그린다 */ }
+  return {
+    view_locked: true,
+    token: sr.token,
+    kind: sr.kind || 'sign',
+    party: sr.party || 'them',   // 우리 쪽 서명자는 인증번호 대신 로그인(화면이 «로그인하고 보기»)
+    status: sr.status,
+    expires_at: sr.expires_at,
+    signer_email_masked: signViewKey.maskEmail(sr.signer_email),
+    sender_name: senderName,
+    // 문서 제목도 인증 뒤에(Fable F7) — 링크를 전달받은 사람에게 무엇에 관한 문서인지 알리지 않는다.
+  };
+}
+
+router.get('/sign/:token', optionalAuth, async (req, res, next) => {
   try {
     const sr = await loadByToken(req.params.token);
     if (!sr) return errorResponse(res, 'not_found', 404);
@@ -29,6 +52,11 @@ router.get('/sign/:token', async (req, res, next) => {
       if (sr.status !== 'expired') await sr.constructor.update({ status: 'expired' }, { where: { id: sr.id, status: sr.status } });
       return errorResponse(res, 'expired', 410);
     }
+    // 본문도 인증번호 뒤에(2026-12-10, docs/SIGN_VIEW_OTP_DESIGN.md) — 열쇠 없으면 제목·보낸 곳만. 판정은 signViewKey.allows 한 곳.
+    //   처음 연 시각(viewed)도 찍지 않는다 — 잠금 화면만 본 것은 열람이 아니다.
+    const entityPost = sr.entity_type === 'post' ? await require('../models').Post.findByPk(sr.entity_id, { attributes: ['id', 'security_level'] }) : null;
+    if (!(await signViewKey.gate(sr, req, { post: entityPost }))) return successResponse(res, await lockedView(sr));
+    const viewLockedRow = await signViewKey.requiresViewOtp(sr, entityPost);
     // viewed 마킹
     if (sr.status === 'sent') {
       const [hit] = await sr.constructor.update({ status: 'viewed', viewed_at: new Date() }, { where: { id: sr.id, status: 'sent' } });
@@ -59,7 +87,9 @@ router.get('/sign/:token', async (req, res, next) => {
       rejected_kind: sr.rejected_kind || null,   // 수정 요청(revise) vs 서명 안 함(decline) — 결과 카드 문구
       expires_at: sr.expires_at,
       // 이미지 문맥(2b 1단계) — 고정본 본문 이미지가 서명자(익명)에게 열리게 한다(services/imageCtx).
-      image_ctx: require('../services/imageCtx').issueImageCtx('sign', { token: sr.token }),
+      image_ctx: require('../services/imageCtx').issueImageCtx('sign', { token: sr.token, vk: viewLockedRow ? signViewKey.issue(sr).view_key : null }),
+      // 잠금 대상이면 화면이 본문 위에 받는 사람 이메일·열람 시각을 옅게 깐다(캡처 억제 — 막지는 못한다, Fable 권고)
+      view_protected: viewLockedRow,
       kind: sr.kind || 'sign',   // #239 — 공개 페이지가 확인 뷰/서명 뷰를 가르는 값
     confirmed_at: sr.confirmed_at,
     comment: sr.comment,
@@ -122,7 +152,7 @@ router.get('/sign/:token', async (req, res, next) => {
 //   그 별첨을 **볼 수 있어야** 서명이 의미를 갖는다. 여태 별첨은 응답에도 화면에도 없었다.
 //   범위는 이 서명 요청에 **동결된 목록**으로 못 박는다 — 문서에 나중에 붙은 파일은 열리지 않는다.
 //   (파일 id 를 클라이언트가 아무거나 넣어도 동결 목록에 없으면 404. 워크스페이스 전체가 뚫리지 않는다.)
-router.get('/sign/:token/attachments/:fileId', async (req, res, next) => {
+router.get('/sign/:token/attachments/:fileId', optionalAuth, async (req, res, next) => {
   try {
     const sr = await loadByToken(req.params.token);
     if (!sr) return errorResponse(res, 'not_found', 404);
@@ -130,6 +160,7 @@ router.get('/sign/:token/attachments/:fileId', async (req, res, next) => {
     if (sr.status === 'superseded') return errorResponse(res, 'superseded', 410);
     if (sr.status === 'canceled') return errorResponse(res, 'canceled', 410);
     if (isExpiredNow(sr)) return errorResponse(res, 'expired', 410);
+    if (!(await signViewKey.gate(sr, req, { dlWhat: `att:${Number(req.params.fileId)}` }))) return errorResponse(res, 'view_locked', 403);
     const list = Array.isArray(sr.attachments_snapshot) ? sr.attachments_snapshot : [];
     const want = Number(req.params.fileId);
     const entry = list.find((a) => a.kind !== 'post' && Number(a.file_id) === want);
@@ -164,7 +195,7 @@ router.get('/sign/:token/attachments/:fileId', async (req, res, next) => {
 //   본문이 "관련 문서 참조" 를 말하는데 서명자는 그 문서를 볼 길이 없었다. 범위는 별첨과 같은 원칙 —
 //   이 요청에 **동결된 목록**에 있는 문서만, **동결된 본문**만 준다. 원본(posts)은 읽지 않는다
 //   (요청 뒤에 원본이 바뀌거나 범위가 좁혀져도 서명자가 본 것은 요청 때의 것이다).
-router.get('/sign/:token/linked/:postId', async (req, res, next) => {
+router.get('/sign/:token/linked/:postId', optionalAuth, async (req, res, next) => {
   try {
     const sr = await loadByToken(req.params.token);
     if (!sr) return errorResponse(res, 'not_found', 404);
@@ -172,6 +203,7 @@ router.get('/sign/:token/linked/:postId', async (req, res, next) => {
     if (sr.status === 'superseded') return errorResponse(res, 'superseded', 410);
     if (sr.status === 'canceled') return errorResponse(res, 'canceled', 410);
     if (isExpiredNow(sr)) return errorResponse(res, 'expired', 410);
+    if (!(await signViewKey.gate(sr, req))) return errorResponse(res, 'view_locked', 403);
     const list = Array.isArray(sr.attachments_snapshot) ? sr.attachments_snapshot : [];
     const want = Number(req.params.postId);
     const entry = list.find((a) => a.kind === 'post' && Number(a.post_id) === want);
@@ -199,7 +231,7 @@ const pdfLimiter = require('express-rate-limit')({
   keyGenerator: (req) => `signpdf:${String(req.params.token || '').slice(0, 16)}:${require('express-rate-limit').ipKeyGenerator(req.ip)}`,
   message: { success: false, message: 'rate_limit_pdf' },
 });
-router.get('/sign/:token/pdf', pdfLimiter, async (req, res, next) => {
+router.get('/sign/:token/pdf', pdfLimiter, optionalAuth, async (req, res, next) => {
   try {
     const sr = await loadByToken(req.params.token);
     if (!sr) return errorResponse(res, 'not_found', 404);
@@ -207,6 +239,7 @@ router.get('/sign/:token/pdf', pdfLimiter, async (req, res, next) => {
     if (sr.status === 'superseded') return errorResponse(res, 'superseded', 410);
     if (sr.status === 'canceled') return errorResponse(res, 'canceled', 410);
     if (!['signed', 'confirmed', 'commented'].includes(sr.status)) return errorResponse(res, 'not_signed_yet', 409);
+    if (!(await signViewKey.gate(sr, req, { dlWhat: 'pdf' }))) return errorResponse(res, 'view_locked', 403);
     if (sr.entity_type !== 'post') return errorResponse(res, 'not_found', 404);
     const { Post, User } = require('../models');
     const post = await Post.findByPk(sr.entity_id, { include: [{ model: User, as: 'author', attributes: ['id', 'name', 'name_localized'] }] });

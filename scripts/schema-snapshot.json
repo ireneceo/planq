@@ -2993,7 +2993,9 @@
       "required_items",
       "item_images",
       "superseded_at",
-      "rejected_kind"
+      "rejected_kind",
+      "view_otp",
+      "view_unlocks"
     ],
     "social_accounts": [
       "id",

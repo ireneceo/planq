@@ -176,13 +176,18 @@ async function resolveSignShare(token, settings) {
     //   (guard-invariants schemacol 이 첫 실행에서 잡아낸 실결함)
     const sr = await SignatureRequest.findOne({
       where: { token },
-      attributes: ['entity_type', 'entity_id', 'expires_at', 'status'],
+      attributes: ['id', 'entity_type', 'entity_id', 'expires_at', 'status', 'view_otp'],
     });
     // 만료·취소된 서명 요청의 문서 제목이 크롤러에 계속 나가면 안 된다.
     //   (이 테이블은 만료 컬럼명이 expires_at 이고, cron 이 status='expired' 로도 마킹한다.)
     if (!sr) return null;
     if (isShareExpired(sr, 'expires_at') || sr.status === 'expired' || sr.status === 'canceled' || sr.status === 'superseded') return null;
     let entityTitle = '서명 요청';
+    // 잠금 대상(본문도 인증번호 뒤에)은 미리보기에 문서 제목을 싣지 않는다(2026-12-10 Fable F7) — 메신저에 붙여도 «보안 문서» 만
+    if (await require('../services/signViewKey').requiresViewOtp(sr)) {
+      const baseTitle0 = settings?.seo_title || settings?.brand || 'PlanQ';
+      return { title: `${baseTitle0} — 보안 문서`, description: '이메일 인증 뒤에 볼 수 있는 문서입니다.', image: settings?.og_image_url || `${appUrl()}/og-default.png`, siteName: settings?.brand || 'PlanQ' };
+    }
     if (sr.entity_type === 'post' && Post) {
       const p = await Post.findByPk(sr.entity_id, { attributes: ['title'] });
       if (p?.title) entityTitle = p.title;

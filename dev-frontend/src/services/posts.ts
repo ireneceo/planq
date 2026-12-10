@@ -585,6 +585,10 @@ export interface SignatureRequest {
   status: SignatureStatus;
   viewed_at: string | null;
   otp_verified: boolean;
+  /** 본문도 인증번호 뒤에(2026-12-10) — 보안 링크 여부 · 인증 열람 횟수 · 마지막 시각 */
+  view_otp?: boolean;
+  view_unlock_count?: number;
+  last_view_unlock_at?: string | null;
   signed_at: string | null;
   signed_ip: string | null;
   signature_image_b64: string | null;
@@ -621,6 +625,8 @@ export async function requestSignatures(postId: number, payload: {
   /** #239 — 'confirm' 이면 확인 요청(OTP 없음), 미지정/'sign' 이면 기존 서명 요청 */
   kind?: 'sign' | 'confirm';
   note?: string;
+  /** 본문도 인증번호 뒤에(2026-12-10) — 내부·기밀 문서는 서버가 강제로 켠다 */
+  view_otp?: boolean;
   expires_in_days?: number;
   send_chat?: boolean;
   conversation_id?: number;

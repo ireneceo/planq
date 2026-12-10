@@ -3,6 +3,7 @@
 //   본문은 GET /api/sign/:token/linked/:postId 가 **동결본**으로 준다(원본을 읽지 않는다).
 //   펼치면 그 자리에서 읽는다 — 새 창으로 보내면 무인증 서명 화면 밖의 앱 주소로 가게 된다.
 import React, { useState } from 'react';
+import { signFetch } from '../../utils/signView';
 import { useTranslation } from 'react-i18next';
 import styled from 'styled-components';
 import { sanitizeRichText } from '../../utils/sanitizeHtml';
@@ -28,7 +29,7 @@ const SignLinkedDocs: React.FC<Props> = ({ token, docs, imageCtx }) => {
     if (loaded[id]?.state === 'ok') return;
     setLoaded((m) => ({ ...m, [id]: { state: 'loading' } }));
     try {
-      const r = await fetch(`/api/sign/${token}/linked/${id}`);
+      const r = await signFetch(token, `/api/sign/${token}/linked/${id}`);   // 잠긴 문서는 열람 열쇠를 싣는다(utils/signView)
       const j = await r.json().catch(() => null);
       if (!r.ok || !j?.success) throw new Error('load_failed');
       setLoaded((m) => ({ ...m, [id]: { state: 'ok', html: String(j.data?.html || '') } }));

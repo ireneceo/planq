@@ -149,6 +149,12 @@ SignatureRequest.init({
   required_items: { type: DataTypes.JSON, allowNull: true },
   // 서명 칸 순서대로 채운 값 — [{ index, mode:'draw'|'image', b64, sha256 }]. 첫 칸은 signature_image_b64 에도(옛 화면 호환).
   item_images: { type: DataTypes.JSON, allowNull: true },
+  // 본문도 인증번호 뒤에(2026-12-10, docs/SIGN_VIEW_OTP_DESIGN.md) — 켜지면 링크만으로는 제목만 보이고,
+  //   받는 사람 메일로 온 인증번호를 넣어야 본문·별첨·연결 문서·PDF 가 열린다(services/signViewKey 한 판정).
+  //   내부·기밀 문서는 서버가 강제로 켠다. scripts/migrate-signature-view-otp.js · 선언을 되돌리지 마라(sync alter DROP).
+  view_otp: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
+  // 잠금 행의 열람(인증) 기록 — [{at, ip, how:'otp'|'login'}] 최근 50건. 보낸 쪽 진행표 «열람함» 이 읽는다.
+  view_unlocks: { type: DataTypes.JSON, allowNull: true },
 }, {
   sequelize, tableName: 'signature_requests', timestamps: true, underscored: true,
   indexes: [

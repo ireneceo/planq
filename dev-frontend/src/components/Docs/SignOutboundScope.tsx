@@ -29,7 +29,7 @@ const SignOutboundScope: React.FC<Props> = ({ postId, open, vlevel, projectId, s
 
   const levelNote = restricted ? (
     <FloorNote data-testid="sign-level-warning">
-      {t('sign.level.warn', { defaultValue: '{{level}} 문서입니다 — 서명자에게 본문이 보입니다.', level: secLabel(securityLevel || 'general') })}
+      {t('sign.level.warn', { defaultValue: '{{level}} 문서입니다 — 서명자에게는 이메일 인증번호를 넣은 뒤에만 본문이 보입니다.', level: secLabel(securityLevel || 'general') })}
     </FloorNote>
   ) : null;
   const floorNote0 = vlevel === 'L1' ? (

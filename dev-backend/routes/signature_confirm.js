@@ -37,6 +37,8 @@ router.post('/sign/:token/confirm', confirmLimiter, async (req, res, next) => {
     const sr = await loadByToken(req.params.token);
     if (!sr) { await t.rollback(); return errorResponse(res, 'not_found', 404); }
     if (!assertKind(sr, 'confirm', res)) { await t.rollback(); return; }
+    // «본문도 인증번호 뒤에»(view_otp) — 문서를 못 본 브라우저는 확인·의견을 못 남긴다(2026-12-10)
+    if (!(await require('../services/signViewKey').gate(sr, req))) { await t.rollback(); return errorResponse(res, 'view_locked', 403); }
     if (isExpiredNow(sr)) { await t.rollback(); return errorResponse(res, 'expired', 410); }
     if (sr.status === 'canceled') { await t.rollback(); return errorResponse(res, 'canceled', 400); }
     if (sr.confirmed_at) { await t.rollback(); return errorResponse(res, 'already_confirmed', 409); }
@@ -83,6 +85,8 @@ router.post('/sign/:token/comment', confirmLimiter, async (req, res, next) => {
     const sr = await loadByToken(req.params.token);
     if (!sr) { await t.rollback(); return errorResponse(res, 'not_found', 404); }
     if (!assertKind(sr, 'confirm', res)) { await t.rollback(); return; }
+    // «본문도 인증번호 뒤에»(view_otp) — 문서를 못 본 브라우저는 확인·의견을 못 남긴다(2026-12-10)
+    if (!(await require('../services/signViewKey').gate(sr, req))) { await t.rollback(); return errorResponse(res, 'view_locked', 403); }
     if (isExpiredNow(sr)) { await t.rollback(); return errorResponse(res, 'expired', 410); }
     if (sr.status === 'canceled') { await t.rollback(); return errorResponse(res, 'canceled', 400); }
 

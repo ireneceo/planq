@@ -29,11 +29,12 @@ const unb64u = (s) => Buffer.from(String(s).replace(/-/g, '+').replace(/_/g, '/'
 const fp = (v) => crypto.createHash('sha256').update(String(v || '')).digest('hex').slice(0, 12);
 
 /** 발급 — 1~2시간 유효. 정시 경계로 맞춰 같은 시간창 안에서는 같은 값이 나온다. */
-function issueImageCtx(kind, { token, postId = null, pwHash = null } = {}) {
+function issueImageCtx(kind, { token, postId = null, pwHash = null, vk = null } = {}) {
   try {
     if (!KIND[kind] || !token) return null;
     const exp = (Math.floor(Date.now() / 1000 / HOUR) + 2) * HOUR;
-    const payload = Buffer.from(JSON.stringify({ k: KIND[kind], t: token, i: postId, f: fp(pwHash), e: exp }));
+    // vk — 서명 링크 «본문도 인증번호 뒤에» 행의 열람 열쇠(2026-12-10 Fable F1). 열쇠가 끝나면 ctx 도 끝난다(resolveDoc 이 다시 본다).
+    const payload = Buffer.from(JSON.stringify({ k: KIND[kind], t: token, i: postId, f: fp(pwHash), e: exp, ...(vk ? { v: vk } : {}) }));
     const k = key('enc');
     const iv = crypto.createHmac('sha256', key('iv')).update(payload).digest().subarray(0, 12);
     const c = crypto.createCipheriv('aes-256-gcm', k, iv);
@@ -106,6 +107,9 @@ async function resolveDoc(p) {
     if (sr.entity_type !== 'post') return null;
     const entity = await loadEntity(sr.entity_type, sr.entity_id);
     if (!entity) return null;
+    // 잠금 행(본문도 인증번호 뒤에)은 ctx 안의 열람 열쇠를 같은 판정으로 다시 본다 — 토큰만으로는 이미지가 안 열린다(Fable F1)
+    const sv = require('./signViewKey');
+    if (await sv.requiresViewOtp(sr, entity) && !sv.validView(sr, p.v)) return null;
     // 연결 문서(동결본)도 이 서명 화면 안에서 연다 — 그 본문의 이미지도 문맥 안이다(2026-10-05).
     const linkedBodies = (Array.isArray(sr.attachments_snapshot) ? sr.attachments_snapshot : [])
       .filter((a) => a && a.kind === 'post').map((a) => a.content_snapshot);
@@ -130,7 +134,7 @@ async function imageCtxAllows(ctx, file) {
     if (!ctx || !file || !file.file_path) return false;
     const p = openCtx(ctx);
     if (!p) return false;
-    const ck = `${p.k}:${p.t}:${p.i || ''}:${p.f || ''}`;
+    const ck = `${p.k}:${p.t}:${p.i || ''}:${p.f || ''}:${p.v ? fp(p.v) : ''}`;
     let hit = docCache.get(ck);
     if (!hit || Date.now() - hit.at > DOC_TTL) {
       hit = { at: Date.now(), doc: await resolveDoc(p) };

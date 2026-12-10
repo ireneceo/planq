@@ -335,7 +335,8 @@
       "button": "Send again",
       "title": "Send the revised document again",
       "desc": "Opens the signature request with last time's recipients ({{names}}) already filled in. Change only what you need."
-    }
+    },
+    "secureOpened": "Secured link · opened {{n}}× with code"
   },
   "publicSign": {
     "loading": "Loading document...",
@@ -558,7 +559,12 @@
       "projectRestricted": "A document with a signature or confirmation request can't stay \"Only me\". Once sent, project members can see it. (Project clients can't, because of its security level.)"
     },
     "level": {
-      "warn": "This is a {{level}} document — signers will see its full text."
+      "warn": "This is a {{level}} document — signers see its text only after entering an email code."
+    },
+    "viewOtp": {
+      "label": "Recipients must enter an email code to view the document",
+      "forced": "Always on for internal and confidential documents. Even if the link is forwarded, the title and content stay hidden without the code.",
+      "hint": "Turn on for important documents. A forwarded link won't open without the code sent to the recipient's email, and the recipient's email is faintly stamped on the page."
     }
   },
   "ai": {
@@ -1595,5 +1601,26 @@
     "quota": "Not enough storage space to save",
     "noAccess": "Saved, but you can't open this file with your current access",
     "failed": "Couldn't save to files"
+  },
+  "signView": {
+    "title": "This is a secured document",
+    "desc": "Sent by {{sender}} to {{email}}. Enter the code sent to that email to view it.",
+    "descUs": "Sent by {{sender}}. Sign in with the signer's own PlanQ account to view it.",
+    "otherAccount": "The account you're signed in with is not the signer of this document.",
+    "login": "Sign in to view",
+    "send": "Get a code",
+    "sending": "Sending…",
+    "codeLabel": "6-digit code from the email",
+    "verify": "Verify",
+    "resend": "Send a new code",
+    "resendIn": "Resend in {{n}}s",
+    "back": "Start over",
+    "fine": "Forwarding this link won't open the document without the code. Verification lasts 2 hours in this browser tab.",
+    "errLocked": "Too many wrong codes — locked for 60 minutes. If urgent, contact the sender.",
+    "errInvalid": "That code doesn't match.",
+    "errExpired": "The code has expired. Please get a new one.",
+    "errRate": "Too many requests. Please try again shortly.",
+    "errSend": "Couldn't send the email. Please try again shortly.",
+    "errGeneric": "Something went wrong. Please try again shortly."
   }
 }

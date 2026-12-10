@@ -20,6 +20,7 @@ import { isEnterAction } from '../../utils/imeKey';
 import { readSignatureFields, readSignerItems, signersMissingCaptions, type DocSignatureField } from '../../utils/signatureFields';
 import SignatureSpotsStep from './SignatureSpotsStep';
 import { useSignDocSaver } from './useSignDocSaver';
+import SignViewOtpToggle from './SignViewOtpToggle';
 import SignOutboundScope from './SignOutboundScope';
 import BillingTermsSection from './BillingTermsSection';
 import SignSlotThemInput from './SignSlotThemInput';
@@ -55,6 +56,7 @@ const PostSignatureModal: React.FC<Props> = ({ open, onClose, post, onSent, onPo
   //   무거운 확인이 필요하면 서명 요청을 쓰면 된다 — 이 선택이 곧 인증 수위 선택이다.
   const [kind, setKind] = useState<'sign' | 'confirm'>('sign');
   const [note, setNote] = useState('');
+  const [viewOtp, setViewOtp] = useState(false);   // 본문도 인증번호 뒤에(2026-12-10) — 내부·기밀은 서버가 강제
   const [expiryPick, setExpiryPick] = useState<7 | 14 | 30 | 'custom'>(14);
   const [customExpiry, setCustomExpiry] = useState<string>('');
   const [sendChat, setSendChat] = useState(true);
@@ -283,7 +285,7 @@ const PostSignatureModal: React.FC<Props> = ({ open, onClose, post, onSent, onPo
             : { email: p.email, name: p.name, party: 'them' as const, slot: p.slot }))
           : validSigners.map(s => ({ email: s.email.trim().toLowerCase(), name: s.name.trim() || undefined })),
         kind,
-        note: note.trim() || undefined,
+        note: note.trim() || undefined, view_otp: viewOtp,
         expires_in_days: expiresInDays,
         send_chat: sendChat && !!convId,
         conversation_id: sendChat && convId ? convId : undefined,
@@ -490,6 +492,7 @@ const PostSignatureModal: React.FC<Props> = ({ open, onClose, post, onSent, onPo
                 : validSigners.map((v) => ({ key: String(v.id), label: null, party: 'them' as const, name: v.name, email: v.email }))} />
             )}
             <SignOutboundScope postId={post.id} open={open} vlevel={post.vlevel} projectId={post.project_id ?? null} securityLevel={post.security_level ?? null} />
+            <SignViewOtpToggle securityLevel={post.security_level ?? null} value={viewOtp} onChange={setViewOtp} disabled={busy} />
             {/* 청구 조건(선택, 2026-10-27) — 결제 받을 계약이면 보내기 전에 여기서 적는다. 보내면 본문과 함께 잠긴다.
                 문서 화면의 같은 칸(BillingTermsSection)을 그대로 얹는다 — Q bill 권한이 없거나 급여 계약서·표·설문이면 칸이 없다 */}
             {kind === 'sign' && post.kind !== 'table' && post.kind !== 'survey' && (

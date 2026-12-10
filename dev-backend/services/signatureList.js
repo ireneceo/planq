@@ -27,6 +27,10 @@ function serialize(sr, { withLink = false } = {}) {   // ★ token·sign_url 은
     ...(withLink ? { token: sr.token, sign_url: `${APP_URL}/sign/${sr.token}` } : {}),
     status: sr.status,
     viewed_at: sr.viewed_at,
+    // 본문도 인증번호 뒤에(2026-12-10) — 보낸 쪽이 «보안 링크» 표시와 마지막 열람(인증) 시각을 본다. IP 는 싣지 않는다(증명서 장만).
+    view_otp: !!sr.view_otp,
+    view_unlock_count: Array.isArray(sr.view_unlocks) ? sr.view_unlocks.length : 0,
+    last_view_unlock_at: Array.isArray(sr.view_unlocks) && sr.view_unlocks.length ? sr.view_unlocks[sr.view_unlocks.length - 1].at : null,
     confirmed_at: sr.confirmed_at,
     comment: sr.comment,
     comment_at: sr.comment_at,

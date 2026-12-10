@@ -34,6 +34,8 @@ import {
   NoticeBox, NoticeRow, NoticeText, NoticeSlot, NoticeActionBtn, NoticeMemo, NoticeMemoLabel,
 } from './PublicSignPage.styles';
 import SignLinkedDocs from './SignLinkedDocs';
+import SignViewGate, { SignWatermark, type LockedSignView } from './SignViewGate';   // «본문도 인증번호 뒤에»(2026-12-10)
+import { signFetch, setSignViewKey, openSignSub } from '../../utils/signView';
 import SignBillingTerms from './SignBillingTerms';
 import type { PublicBillingTerms } from '../../services/billingTerms';
 import SignRejectDialog from './SignRejectDialog';
@@ -56,6 +58,7 @@ interface PublicSignData {
   rejected_kind?: 'revise' | 'decline' | null;
   expires_at: string;
   otp_verified: boolean;
+  view_protected?: boolean;   // 잠금 대상(본문도 인증번호 뒤에) — 워터마크·별첨/PDF 는 5분 표로 연다
   signed_at: string | null;
   signature_image_b64: string | null;
   /** 채운 서명 칸 전부(사인 + 회사 스탬프) — 서명이 끝난 뒤에만 온다 */
@@ -97,6 +100,7 @@ const PublicSignPage: React.FC = () => {
   const { t } = useTranslation('qdocs');
   const { token } = useParams<{ token: string }>();
   const [doc, setDoc] = useState<PublicSignData | null>(null);
+  const [locked, setLocked] = useState<LockedSignView | null>(null);   // 잠긴 문서 — 본문 대신 SignViewGate
   const [loadErr, setLoadErr] = useState<{ code: string; message: string } | null>(null);
   const [loading, setLoading] = useState(true);
   const [phase, setPhase] = useState<Phase>('review');
@@ -187,13 +191,13 @@ const PublicSignPage: React.FC = () => {
     if (!token) return;
     if (!silent) setLoading(true);
     try {
-      const r = await fetch(`/api/sign/${token}`);
+      const r = await signFetch(token as string, `/api/sign/${token}`);
       const j = await r.json();
       if (!j.success) {
         if (silent) return;   // 보고 있던 문서를 조용한 재조회 실패로 덮지 않는다
         setLoadErr({ code: j.message || 'load_failed', message: j.message || '' });
-      } else {
-        setDoc(j.data);
+      } else if (j.data.view_locked) { setLocked(j.data); setSignViewKey(token, null); } else {
+        setLocked(null); setDoc(j.data);
         // 초기 phase 결정
         // #239 — 확인 요청이면 서명 경로(OTP/캔버스)로 절대 들어가지 않는다.
         if ((j.data.kind || 'sign') === 'confirm') {
@@ -229,7 +233,7 @@ const PublicSignPage: React.FC = () => {
     setOtpSending(true);
     setOtpError(null);
     try {
-      const r = await fetch(`/api/sign/${token}/otp`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+      const r = await signFetch(token as string, `/api/sign/${token}/otp`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
       const j = await r.json();
       if (!j.success) {
         if (j.message === 'locked') setOtpError(t('publicSign.otpLocked', '잠금 상태입니다. 60분 후 다시 시도해 주세요.') as string);
@@ -283,10 +287,10 @@ const PublicSignPage: React.FC = () => {
     lastAutoCodeRef.current = code;
     setOtpVerifying(true); setOtpError(null);
     try {
-      const r = await fetch(`/api/sign/${token}/verify`, {
+      const r = await signFetch(token as string, `/api/sign/${token}/verify`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code }),
       });
-      const j = await r.json();
+      const j = await r.json(); if (j?.data?.view_key) setSignViewKey(token as string, j.data.view_key);
       if (!j.success) {
         if (j.message === 'locked') setOtpError(t('publicSign.otpLocked', '잠금 상태입니다. 60분 후 다시 시도해 주세요.') as string);
         else if (j.message === 'invalid_code') setOtpError(t('publicSign.otpInvalid', '인증 코드가 일치하지 않습니다.') as string);
@@ -317,7 +321,7 @@ const PublicSignPage: React.FC = () => {
     if (confirmBusy) return;
     setConfirmBusy(true); setConfirmError(null);
     try {
-      const r = await fetch(`/api/sign/${token}/${path}`, {
+      const r = await signFetch(token as string, `/api/sign/${token}/${path}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ comment: confirmComment.trim() || undefined }),
@@ -355,7 +359,7 @@ const PublicSignPage: React.FC = () => {
       return;
     }
     try {
-      const r = await fetch(`/api/sign/${token}/sign`, {
+      const r = await signFetch(token as string, `/api/sign/${token}/sign`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ item_images: items, consent: true, signer_name: doc?.signer_name || null }),
       });
@@ -378,7 +382,7 @@ const PublicSignPage: React.FC = () => {
     if (signing) return;
     setSigning(true); setSignError(null);
     try {
-      const r = await fetch(`/api/sign/${token}/reject`, {
+      const r = await signFetch(token as string, `/api/sign/${token}/reject`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ kind: rejectKind, reason: rejectReason.trim() || null, consent: true }),
       });
@@ -392,6 +396,7 @@ const PublicSignPage: React.FC = () => {
   // ★ early return 위 — 훅 수가 로딩 전후로 같아야 한다.
   const bodyJson = useMemo(() => withImageCtxJson(doc?.entity.content_json ?? null, doc?.image_ctx), [doc?.entity.content_json, doc?.image_ctx]);
   const signedHtml = useMemo(() => withImageCtxHtml(doc?.entity.signed_html, doc?.image_ctx), [doc?.entity.signed_html, doc?.image_ctx]);
+  if (locked && token) return <SignViewGate token={token} data={locked} loggedIn={!!user} onUnlocked={() => { setLocked(null); void reload(); }} />;
   if (loading) {
     return <Page><LoadingCenter><Spinner /><span>{t('publicSign.loading', '문서 로드 중...')}</span></LoadingCenter></Page>;
   }
@@ -448,7 +453,7 @@ const PublicSignPage: React.FC = () => {
             «서명하기 페이지는 웹으로 보기 페이지처럼»). 묶음째 붙이므로 머리줄 자체는 sticky 를 끈다. */}
         <PublicToolbar sticky={false} headerMeta={doc.signer_email}
           actions={signedAlready ? (
-            <PublicBtn as="a" href={`/api/sign/${token}/pdf`} data-testid="sign-toolbar-pdf">
+            <PublicBtn as="a" href={`/api/sign/${token}/pdf`} onClick={(e: React.MouseEvent) => { if (doc.view_protected) { e.preventDefault(); void openSignSub(token as string, `/api/sign/${token}/pdf`, 'pdf', { newTab: false, locked: true }); } }} data-testid="sign-toolbar-pdf">
               {t('publicSign.downloadPdf', 'PDF 다운로드')}
             </PublicBtn>
           ) : undefined} />
@@ -516,7 +521,7 @@ const PublicSignPage: React.FC = () => {
                 </PrimaryBtn>
               )}
               {/* 서명한 문서를 바로 PDF 로 (2026-10-05 — 서명 직후에는 받을 문이 없었다). 서버가 서명·확인 끝난 요청만 준다. */}
-              <SecondaryBtn as="a" href={`/api/sign/${token}/pdf`} data-testid="sign-pdf">
+              <SecondaryBtn as="a" href={`/api/sign/${token}/pdf`} onClick={(e: React.MouseEvent) => { if (doc.view_protected) { e.preventDefault(); void openSignSub(token as string, `/api/sign/${token}/pdf`, 'pdf', { newTab: false, locked: true }); } }} data-testid="sign-pdf">
                 {t('publicSign.downloadPdf', 'PDF 다운로드')}
               </SecondaryBtn>
               <SecondaryBtn type="button" data-testid="sign-close" onClick={tryClose}>{t('publicSign.close', '닫기')}</SecondaryBtn>
@@ -598,6 +603,7 @@ const PublicSignPage: React.FC = () => {
                   const hit = (e.target as HTMLElement).closest(`.pq-sig[data-slot="${doc.slot}"]`);
                   if (hit) setSignOpen(true);
                 }}>
+                {doc.view_protected && <SignWatermark text={`${doc.signer_email} · ${formatPublicDateTime(new Date().toISOString())}`} />}
                 {doc.entity.signed_html ? (
                   <SignedHtml dangerouslySetInnerHTML={{ __html: sanitizeRichText(signedHtml) }} />
                 ) : (
@@ -614,7 +620,7 @@ const PublicSignPage: React.FC = () => {
                   </AttachTitle>
                   {doc.entity.attachments.map((a) => (
                     <AttachRow key={a.file_id}
-                      href={`/api/sign/${token}/attachments/${a.file_id}`}
+                      href={`/api/sign/${token}/attachments/${a.file_id}`} onClick={(e: React.MouseEvent) => { if (doc.view_protected) { e.preventDefault(); void openSignSub(token as string, `/api/sign/${token}/attachments/${a.file_id}`, `att:${a.file_id}`, { newTab: true, locked: true }); } }}
                       target="_blank" rel="noreferrer">
                       <AttachIcon viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                         <path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48" />

@@ -1,5 +1,9 @@
 # Fable 게이트 대기열 → **판정 기록 보관소** (2026-10-08 부터)
 
+## 2026-12-10 · 방 60abdb81 · 서명·확인 링크 «본문도 인증번호 뒤에» (docs/SIGN_VIEW_OTP_DESIGN.md) — 설계 DESIGN: FIX(F1~F9) → 반영 → 완료 검증 VERDICT: PASS
+- 근거(Fable 독립 실호출 53/53 · 실브라우저 10/10): 잠금 응답 키 전수(본문·제목·원 이메일·image_ctx 없음) · ?dl= 로 본문 GET·쓰레기 헤더/Authorization·보낸 멤버 로그인 → 잠금 · 열쇠 만료/서명부 변조 거부 · 용도 교차(att:1→att:2·att→linked·표↔열쇠) 403/400 · 번호 재사용 410·5회 423 · 재발급 시 옛 열쇠·옛 ctx 죽음 · canceled/superseded/expired 각각 otp·verify 400 get·dl-key 410 · internal 강제·재발송 OR · 거절 뒤 다시보기 열쇠만(상태 불변) · us 행 본인만 · OG 크롤러 «보안 문서» · imageCtxAllows 양성/음성 대조 · signature,sigfloor e2e 0 실패 · guard 93/94 · secrets 20/20 · 마이그레이션 멱등.
+- 비차단(남김): ① 받은 서명 목록 PDF 가 잠금 행이면 403(링크로 우회 가능) ② us 로그인 열람 미기록 ③ 진행표 «보안 링크» 가 칸만 봄 ④ optionalAuth decoded.kind 거절 없음 ⑤ 끝난 행 다시보기 인증 만료 없음 · 같은 초 재발급 ⑥ 설계 문서 윗부분 옛 내용(폐기 표시함).
+
 ## 2026-12-10 · 방 3b3be907 · AI 가 만든 파일 넣기(create_upload_link + POST /agent/upload) · 채팅 file_ids — 설계 DESIGN-READY(`docs/AGENT_FILE_HANDOFF_DESIGN.md`) · 완료 검증 VERDICT: PASS
 - 근거(Fable 독립 실호출): 같은 404 본문(헤더 없음·?token·없는 열쇠·JWT) · CORS 없음·no-store · 해시만 저장·899초 · 동시 5발 200 하나 · 잘못된 멀티파트 4종 422·content_mismatch · ws7 발급/허용 뺌 404 · 발급 뒤 files:write 빠짐·멤버 이탈·업무 L1·폴더 공개 링크 → 404/403 · Content-Length 413 열쇠 생존 · 청크 413 · 발급 한도 5 · IP 30/10분 429 · 로그·감사·ephemeral 원문 0 · 채팅 확인 토큰이 file_ids 에 묶임 · 휴지통·다른 ws 통째 거절 · 고객 방 internal/confidential 거절 · 화면 link-existing 회귀 동일 · guard 93/94 · health 106/106 · tenant 0.
 - 구현 정정(설계 밖 아님, 설계서 §1.3 기록): ephemeral_tokens.kind ENUM 에 agent_upload·agent_upload_rate(migrate-agent-oauth.js 배포 슬롯).

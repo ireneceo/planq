@@ -43,8 +43,6 @@ router.param('token', (req, res, next, token) => {
   return require('../services/shareOpenable').workspaceAliveParam([[M.SignatureRequest, 'token']])(req, res, next, token);
 });
 const crypto = require('crypto');
-const rateLimit = require('express-rate-limit');
-const { ipKeyGenerator } = require('express-rate-limit');
 const { Op } = require('sequelize');
 const {
   SignatureRequest, Post, Document, Business, BusinessMember, User, Conversation, Project,
@@ -55,7 +53,8 @@ const { parseMaybeJson, buildEntitySnapshot, loadEntity, maybeUpdateEntityStatus
 const { authenticateToken } = require('../middleware/auth');
 const { successResponse, errorResponse } = require('../middleware/errorHandler');
 const { createAuditLog } = require('../middleware/audit');
-const { sendSignatureRequestEmail, sendSignatureOtpEmail } = require('../services/emailService');
+const signViewKey = require('../services/signViewKey');   // «본문도 인증번호 뒤에» 열람 열쇠(2026-12-10)
+const { sendSignatureRequestEmail } = require('../services/emailService');
 const { serialize, docAccessMap } = require('../services/signatureList');   // 서명 목록 세 벌이 같이 쓰는 응답 모양·문서 문
 const { signProgressByEntities } = require('../services/signedDocument');   // 받은 서명 «N명 중 M명»
 // 서명·확인 공용 조각 (services/signatureCore.js). 판정을 두 벌로 두지 않기 위해 여기서만 가져온다.
@@ -67,19 +66,11 @@ const {
 
 const APP_URL = appUrl();
 const TOKEN_BYTES = 32;
-const OTP_TTL_MIN = 5;
-const OTP_LOCK_MIN = 60;
-const OTP_MAX_ATTEMPTS = 5;
 const DEFAULT_EXPIRY_DAYS = 14;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 // ─── Helpers ───
 function genToken() { return crypto.randomBytes(TOKEN_BYTES).toString('hex'); }
-// ★ Math.random() 금지 — V8 은 xorshift128+ 라 같은 프로세스에서 몇 개만 관측하면
-//   내부 상태가 복원되고 **이후 OTP 가 예측된다.** 이 OTP 는 "링크 소지자" 와 "메일 주소 소유자" 를
-//   묶는 유일한 결합자다(법적 효력 있는 서명·이메일 소유 증명). CSPRNG 로 뽑는다.
-function genOtp() { return String(crypto.randomInt(100000, 1000000)); }
-function sha256(text) { return crypto.createHash('sha256').update(String(text)).digest('hex'); }
 
 
 
@@ -102,24 +93,6 @@ async function getEntityTitle(entity) {
  *   본문은 전문을 남긴다 — 계약서는 재현이 곧 증거다. 첨부는 파일을 복제하지 않고
  *   files.content_hash 로 지문만 남긴다(파일은 스토리지에 그대로 있다).
  */
-// ─── Rate Limit ───
-const otpSendLimiter = rateLimit({
-  windowMs: 60_000,
-  max: 3,
-  standardHeaders: true,
-  legacyHeaders: false,
-  keyGenerator: (req) => `${req.params.token || ''}:${ipKeyGenerator(req.ip)}`,
-  message: { success: false, message: 'rate_limit_otp_send' },
-});
-const otpVerifyLimiter = rateLimit({
-  windowMs: 5 * 60_000,
-  max: 10,
-  standardHeaders: true,
-  legacyHeaders: false,
-  keyGenerator: (req) => `${req.params.token || ''}:${ipKeyGenerator(req.ip)}`,
-  message: { success: false, message: 'rate_limit_otp_verify' },
-});
-
 // ════════════════════════════════════════════════════════════
 // 멤버 라우트 (인증 필요)
 // ════════════════════════════════════════════════════════════
@@ -156,6 +129,10 @@ router.post('/posts/:id/signatures', authenticateToken, async (req, res, next) =
     if (kind === 'confirm' && String(process.env.FEATURE_DOC_CONFIRM || 'on').toLowerCase() === 'off') {
       await t.rollback(); return errorResponse(res, 'feature_disabled', 503);
     }
+
+    // 본문도 인증번호 뒤에(2026-12-10, docs/SIGN_VIEW_OTP_DESIGN.md) — 내부·기밀 문서는 서버가 강제로 켠다(요청 값 무시).
+    //   일반 문서는 보내는 사람이 고른다. 보내는 쪽(us) 행도 같이 잠근다 — 그쪽은 로그인한 본인이 열쇠다(signViewKey.gate ③).
+    const viewOtp = (post.security_level && post.security_level !== 'general') || req.body?.view_otp === true;
 
     // 서명 대상 동결 — 서명자별로 같은 값이므로 루프 밖에서 한 번만 계산한다.
     const snapshot = await buildEntitySnapshot('post', post, t, { user: req.user });
@@ -214,6 +191,8 @@ router.post('/posts/:id/signatures', authenticateToken, async (req, res, next) =
           party, signer_user_id: signerUserId,
           ...(kind === 'sign' ? { required_items: requiredFor(slot != null ? slot : existing.slot) } : {}),
           note, expires_at: expiresAt,
+          // 재발송으로 끄지 않는다(OR) — 한 번 잠근 링크를 다시 보내면서 풀리게 두지 않는다.
+          view_otp: !!existing.view_otp || viewOtp,
           reminder_count: existing.reminder_count + 1,
           last_reminder_at: new Date(),
           // 보내는 쪽은 메일이 나가지 않는다 — 'sent' 로 두면 «발송됨» 이 거짓말이 된다.
@@ -229,6 +208,7 @@ router.post('/posts/:id/signatures', authenticateToken, async (req, res, next) =
           token: genToken(),
           required_items: kind === 'sign' ? requiredFor(slot) : null,
           kind,
+          view_otp: viewOtp,
           note, expires_at: expiresAt, status: party === 'us' ? 'pending' : 'sent',
           // 서명 대상 동결 — 재발송(existing)에는 다시 찍지 않는다.
           //   이미 상대가 본 대상을 조용히 바꾸면 그게 더 큰 사고다.
@@ -530,73 +510,7 @@ router.get('/signatures/received', authenticateToken, async (req, res, next) => 
 // ════════════════════════════════════════════════════════════
 
 // GET /api/sign/:token — 토큰 페이지 진입 (문서 본문 + 진행 상태)
-// POST /api/sign/:token/otp — OTP 발송
-// audit-exempt: 무인증 서명 절차 — 증거는 signature_requests(otp_sent_at·otp_attempts·otp_locked_until)가 남긴다
-router.post('/sign/:token/otp', otpSendLimiter, async (req, res, next) => {
-  try {
-    const sr = await loadByToken(req.params.token);
-    if (!sr) return errorResponse(res, 'not_found', 404);
-    // #239 — 역방향 가드: 확인 요청(confirm)은 OTP 경로를 타지 않는다.
-    if (!assertKind(sr, 'sign', res)) return;
-    if (sr.status !== 'sent' && sr.status !== 'viewed') return errorResponse(res, 'invalid_state', 400);
-    if (sr.otp_locked_until && sr.otp_locked_until > new Date()) {
-      return errorResponse(res, 'locked', 423);
-    }
-    const code = genOtp();
-    const codeHash = sha256(code);
-    const ttl = new Date(Date.now() + OTP_TTL_MIN * 60_000);
-    // ★ 다시 보내기로 틀린 횟수를 지우지 않는다 — «재발송 → 4번 시도» 를 반복하면 잠금에 영영 닿지 않았다
-    //   (2026-10-09 보안점검). 틀린 횟수는 잠금이 **끝난 뒤** 처음 보낼 때만 0 으로 돌린다.
-    const lockOver = !!(sr.otp_locked_until && sr.otp_locked_until <= new Date());
-    await sr.update({
-      otp_code_hash: codeHash, otp_sent_at: new Date(), otp_expires_at: ttl,
-      otp_attempts: lockOver ? 0 : (sr.otp_attempts || 0),
-      ...(lockOver ? { otp_locked_until: null } : {}),
-    });
-    const post = await Post.findByPk(sr.entity_id);
-    // 발송 실패를 삼키고 sent:true 반환하면 사용자는 오지 않는 코드를 무한정 기다린다(거짓 전송).
-    //   운영(SMTP 有)에서 실패 시 502 로 알려 재시도/문의 유도. dev(SMTP 無)는 콘솔 코드로 대체.
-    const { fromName: otpFrom, replyTo: otpReply } = await require('../services/workspaceSender').loadWorkspaceSender(sr.business_id);
-    const otpSent = await sendSignatureOtpEmail({ to: sr.signer_email, docTitle: post?.title || '문서', code, fromName: otpFrom, replyTo: otpReply, businessId: sr.business_id })
-      .then(() => true).catch((e) => { console.error('[sig-otp] send failed:', e?.message); return false; });
-    if (!process.env.SMTP_HOST) console.log(`[DEV-OTP] token=${sr.token.slice(0,8)}.. code=${code} email=${sr.signer_email}`);
-    if (!otpSent && process.env.SMTP_HOST) return errorResponse(res, 'otp_send_failed', 502);
-    return successResponse(res, { sent: true, expires_at: ttl });
-  } catch (err) { next(err); }
-});
-
-// POST /api/sign/:token/verify — OTP 검증
-// body: { code: '123456' }
-// audit-exempt: 무인증 서명 절차 — 증거는 signature_requests(otp_verified_at·otp_attempts·otp_locked_until)가 남긴다
-router.post('/sign/:token/verify', otpVerifyLimiter, async (req, res, next) => {
-  try {
-    const code = String(req.body?.code || '').trim();
-    if (!/^\d{6}$/.test(code)) return errorResponse(res, 'invalid_code_format', 400);
-    const sr = await loadByToken(req.params.token);
-    if (!sr) return errorResponse(res, 'not_found', 404);
-    // #239 — 역방향 가드 (위 /otp 와 같은 이유)
-    if (!assertKind(sr, 'sign', res)) return;
-    // 열린 요청만(2026-10-22 R1) — 닫힌 회차·취소·만료 토큰이 인증을 통과해 거절·서명으로 되살아나지 않게
-    if (sr.status !== 'sent' && sr.status !== 'viewed') return errorResponse(res, 'invalid_state', 400);
-    if (sr.otp_locked_until && sr.otp_locked_until > new Date()) return errorResponse(res, 'locked', 423);
-    if (!sr.otp_code_hash || !sr.otp_expires_at || sr.otp_expires_at < new Date()) {
-      return errorResponse(res, 'otp_expired', 410);
-    }
-    const expectedHash = sha256(code);
-    if (expectedHash !== sr.otp_code_hash) {
-      const attempts = sr.otp_attempts + 1;
-      const update = { otp_attempts: attempts };
-      if (attempts >= OTP_MAX_ATTEMPTS) {
-        update.otp_locked_until = new Date(Date.now() + OTP_LOCK_MIN * 60_000);
-        update.otp_code_hash = null; update.otp_expires_at = null;
-      }
-      await sr.update(update);
-      return errorResponse(res, attempts >= OTP_MAX_ATTEMPTS ? 'locked' : 'invalid_code', attempts >= OTP_MAX_ATTEMPTS ? 423 : 400);
-    }
-    await sr.update({ otp_verified_at: new Date(), otp_attempts: 0 });
-    return successResponse(res, { verified: true });
-  } catch (err) { next(err); }
-});
+// POST /api/sign/:token/otp · /verify · /dl-key — routes/signature_otp.js 로 옮겼다(2026-12-10 «본문도 인증번호 뒤에» · god-file 래칫)
 
 // POST /api/sign/:token/sign — 서명 완료
 // body: { signature_image_b64, consent: true, signer_name? }
@@ -614,6 +528,8 @@ router.post('/sign/:token/sign', async (req, res, next) => {
       await t.rollback(); return errorResponse(res, 'invalid_state', 400);
     }
     if (!sr.otp_verified_at) { await t.rollback(); return errorResponse(res, 'otp_required', 400); }
+    // 본문을 못 본 브라우저는 서명하지 못한다 — 인증 뒤 링크를 전달받은 사람이 서명하는 길을 닫는다(view_otp 행만).
+    if (!(await signViewKey.gate(sr, req))) { await t.rollback(); return errorResponse(res, 'view_locked', 403); }
     const consent = !!req.body?.consent;
     if (!consent) { await t.rollback(); return errorResponse(res, 'consent_required', 400); }
     // 서명 칸 수만큼(사인·스탬프 — 그리기 또는 이미지). 규칙은 services/signatureItems 한 곳(앱 안 서명과 같다)

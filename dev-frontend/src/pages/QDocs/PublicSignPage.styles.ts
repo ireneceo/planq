@@ -71,6 +71,7 @@ export const ProjectChip = styled.div`
 //   여기서는 화면 톤과 «내 칸» 강조만 얹는다.
 export const DocBody = styled.div<{ $mySlot?: number | null; $mySlotHint?: string; $locate?: boolean }>`
   margin-top: 12px; padding-top: 16px;
+  position: relative;   /* 워터마크(SignWatermark) 기준 */
   border-top: 1px solid #E2E8F0;
 
   .pq-sig { border: 1px solid #CBD5E1; border-radius: 8px; padding: 10px 12px; margin: 12px 0; min-height: 64px; }

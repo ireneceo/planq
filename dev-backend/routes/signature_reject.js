@@ -35,6 +35,8 @@ router.post('/sign/:token/reject', confirmLimiter, async (req, res, next) => {
     }
     if (isExpiredNow(sr)) { await t.rollback(); return errorResponse(res, 'expired', 410); }
     if (!sr.otp_verified_at) { await t.rollback(); return errorResponse(res, 'otp_required', 400); }
+    // 본문을 못 본 브라우저는 거절도 못 한다(view_otp 행 — services/signViewKey 한 판정, 2026-12-10)
+    if (!(await require('../services/signViewKey').gate(sr, req))) { await t.rollback(); return errorResponse(res, 'view_locked', 403); }
     // 수정 요청(revise) vs 서명 안 함(decline) — 옛 화면은 kind 를 안 보낸다 → decline(종전 «거절» 과 같다)
     const rejectKind = req.body?.kind === 'revise' ? 'revise' : 'decline';
     const reason = req.body?.reason ? String(req.body.reason).trim().slice(0, 500) || null : null;

@@ -386,6 +386,9 @@ const SignatureProgressSection: React.FC<Props> = ({ postId, inferredKind, reloa
                 {sr.reminder_count > 0 && sr.status !== 'signed' && sr.status !== 'rejected' && (
                   <ReminderHint>{t('signProgress.reminderCount', '재발송 {{n}}회', { n: sr.reminder_count })}</ReminderHint>
                 )}
+                {sr.view_otp && (   /* 본문도 인증번호 뒤에(2026-12-10) — 보안 링크와 인증 열람 횟수·마지막 시각 */
+                  <ReminderHint data-testid="sign-row-secure" title={sr.last_view_unlock_at ? formatDateTime(sr.last_view_unlock_at) : undefined}>{t('signProgress.secureOpened', { defaultValue: '보안 링크 · 인증 열람 {{n}}회', n: sr.view_unlock_count || 0 })}</ReminderHint>
+                )}
               </Td>
               <Td>
                 {sr.signed_at ? (
