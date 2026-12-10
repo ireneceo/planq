@@ -725,7 +725,7 @@
     "modeDraft": "Draft only — I review and send",
     "modeDraftHint": "Cue's replies are visible to staff only and go out after approval.",
     "pauseTitle": "Global Pause",
-    "pauseHint": "When on, Cue won't reply in any conversation. You can change it per room in chat settings (⋯ › Chat settings).",
+    "pauseHint": "When on, Cue won't reply in any conversation. You can change it per room via the gear (⚙) at the top of the chat › Chat settings.",
     "paused": "Paused",
     "active": "Active",
     "usageTitle": "This Month's Usage",
