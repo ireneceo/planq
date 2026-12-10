@@ -1,5 +1,10 @@
 # Fable 게이트 대기열 → **판정 기록 보관소** (2026-10-08 부터)
 
+## 2026-12-10 · 방 696a30b7 · 고객 링크(무인증) 대화 읽음 — 새 공개 라우트 POST /api/guest/:token/read — 완료 검증 VERDICT: PASS (커밋 fb54b8f11)
+- 근거: 실 HTTP 0/3 → read 뒤 1/3 · body 위조 무시 · 없는/옛/창구/보기 전용 토큰 404 · 읽기 전용 링크 read 200 · 30회 뒤 429 · 소켓 conversation:read 모양 멤버 문과 같음 · 브라우저 1440/375 숨은 탭 POST 0 · health-check 106/106.
+- 비차단 1·2·3 반영(자체 검증, Fable 재검증 안 함): bf846a2fb 닫힌 그림자는 안 읽은 글 분모에서만 · 새 글 응답 countOthers 도 같게 / 49f2e5d9c Cue(AI)도 분모에서 뺌(nonReaderIds 한 곳) — 실측 보내기 0/2 → 링크 고객 1/2 → 로그인 고객 2/2.
+- 비차단(남김): 읽음 커서가 시각 기준이라 고객에게 안 보이는 내부 메모도 «읽음» 에 셈(로그인 고객과 같은 기존 성질).
+
 ## 2026-12-09 · 방 521fe545 · Cue 고객방 답변 방식(방별 4택 · smart KB 관문 제거 · 권한·실시간·상태 칩) — 설계 DESIGN: READY · 완료 검증 1차 FAIL → 반영 → 2차 VERDICT: PASS
 - 설계: `conversations.cue_reply_mode` NULL=따름 · «답하지 않음»=cue_enabled false · 판정 `services/cueReplyMode` 한 곳 · smart=auto(KB ≥0.5 관문 없앰) · 민감어 초안 · handoff/none 0건 · 새 문 GET/PUT `/api/conversations/:biz/:id/cue`(직원만, 옛 pause/resume 포함).
 - 1차 차단: 고객 `GET /api/projects/:id/conversations`(routes/projects.js:1451)가 `cue_reply_mode` 를 내보냄 → 고객이면 지움. 2차: 고객 경로 28개+전체 대화 객체 세 곳 누출 0 · owner 대조군에는 실림.
