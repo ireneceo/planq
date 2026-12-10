@@ -10,7 +10,9 @@ import styled, { css } from 'styled-components';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../contexts/AuthContext';
 
-interface Props { children: React.ReactNode; transparentTop?: boolean; }
+// pill — 홈 전용(2026-12-10 · Fable): 데스크탑(≥1024)에서 스크롤하면 머리줄이 가운데 떠 있는 알약으로 줄어든다.
+//   다른 랜딩 페이지는 PageShell 고정 머리줄이 바로 아래 붙어 투명 머리줄 뒤로 본문이 비치므로 켜지 않는다.
+interface Props { children: React.ReactNode; transparentTop?: boolean; pill?: boolean; }
 
 interface CompanyInfo {
   legal_entity: string | null;
@@ -108,7 +110,7 @@ const ResourceMenu: React.FC<{ light: boolean }> = ({ light }) => {
   );
 };
 
-const LandingLayout: React.FC<Props> = ({ children, transparentTop = true }) => {
+const LandingLayout: React.FC<Props> = ({ children, transparentTop = true, pill = false }) => {
   // ★ 2026-11-01 — 첫 방문자에게 번역 이름(«pricingPage.plans.basic.name»·«nav.signup»)이 그대로 보였다.
   //   i18n 은 네임스페이스 33개를 한꺼번에 받아서 landing.json 이 0.7~2.5초 늦게 온다(실측, 서버 옆에서도).
   //   그동안 그린 긴 이름이 줄을 밀어 요금제 화면이 옆으로 748px 넘쳤다(--suite landinggnb ⑤).
@@ -137,12 +139,19 @@ const LandingLayout: React.FC<Props> = ({ children, transparentTop = true }) => 
   }, []);
 
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 60);
+    // 알약 홈은 «글자 색(투명 바)» 과 «알약» 이 **같은 순간**에 바뀌어야 한다 — 경계가 둘이면 흰 알약 위 흰 글자(올릴 때 40~59),
+    //   투명 → 흰 바 → 알약 3단 깜빡임(내릴 때 61~80)이 났다(Fable 완성 점검 · 실측 16프레임). 그래서 경계 하나:
+    //   60 을 넘으면 켜고 40 아래에서 끈다(떨림 방지). 알약 없는 페이지는 종전대로 60 한 점.
+    const onScroll = () => {
+      const y = window.scrollY;
+      setScrolled((on) => (pill ? (on ? y >= 40 : y > 60) : y > 60));
+    };
     onScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
-  }, []);
+  }, [pill]);
 
+  const pillOn = pill && scrolled;
   // transparentTop=true 면 hero(다크) 위에서 transparent + 흰 텍스트, scroll 후 white background.
   // transparentTop=false 면 항상 white (서브 페이지 — 처음부터 라이트).
   const isTransparent = transparentTop && !scrolled && !mobileOpen;
@@ -166,8 +175,8 @@ const LandingLayout: React.FC<Props> = ({ children, transparentTop = true }) => 
 
   return (
     <Page>
-      <Gnb $transparent={isTransparent} $solid={!isTransparent}>
-        <GnbInner>
+      <Gnb $transparent={isTransparent} $solid={!isTransparent} $pill={pill && pillOn && !mobileOpen} data-testid="landing-gnb" data-pill={pill && pillOn && !mobileOpen ? '1' : '0'}>
+        <GnbInner data-testid="landing-gnb-inner">
           <Brand to="/" aria-label="PlanQ">
             <BrandLogo src={isTransparent ? '/planQ_white_new.svg' : '/planQ_color.svg'} alt="PlanQ" />
           </Brand>
@@ -363,9 +372,44 @@ const Page = styled.div`
   --pq-page-header-top: 64px;
   @media (max-width: 640px) { --pq-page-header-top: 56px; }
 `;
-const Gnb = styled.header<{ $transparent: boolean; $solid: boolean }>`
+const GnbInner = styled.div`
+  max-width: 1200px; margin: 0 auto;
+  box-sizing: border-box;
+  border: 1px solid transparent; border-radius: 0;
+  /* 폭·높이·자리는 한 번에 바꾼다 — 애니메이션하면 프레임마다 메뉴가 움직여 화면 밀림(CLS)이 쌓였다(실측 0.04). 색·그림자·모서리만 부드럽게 */
+  transition: background 0.24s ease-out, box-shadow 0.24s ease-out, border-radius 0.24s ease-out, border-color 0.24s ease-out;
+  @media (prefers-reduced-motion: reduce) { transition: none; }
+  /* ⚠️ 이 높이를 바꾸면 위 Page 의 --pq-page-header-top 도 같이 바꾼다 (한 쌍이다) */
+  height: 64px; padding: 0 24px;
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 24px;
+  /* 1024~1279 — «브랜드스토리» 라벨(«소개» 보다 길다)까지 한 줄에 들도록 간격만 줄인다. 항목은 숨기지 않는다 */
+  @media (max-width: 1279px) { gap: 8px; padding: 0 20px; }
+  @media (max-width: 640px) { padding: 0 16px; height: 56px; }
+`;
+const Gnb = styled.header<{ $transparent: boolean; $solid: boolean; $pill: boolean }>`
   position: sticky; top: 0; z-index: 100;
   transition: background 0.25s ease, border-color 0.25s ease, backdrop-filter 0.25s ease;
+  /* 알약(홈 · ≥1024) — 바깥 머리줄은 64px·투명 그대로(높이 계약 --pq-page-header-top 불변), 양옆 빈 곳 클릭은 아래로 통과 */
+  @media (min-width: 1024px) {
+    ${p => p.$pill && css`
+      && { background: transparent; border-bottom-color: transparent; backdrop-filter: none; }
+      /* 높이는 펼친 바와 같게(안쪽 44 + 위 10 + 아래 10 + 선 1) — 1px 이라도 달라지면 본문 전체가 밀린다(CLS 실측) */
+      padding-bottom: 10px; pointer-events: none;
+      & > ${GnbInner} {
+        pointer-events: auto;
+        /* 폭은 내용만큼 — 고정 1040 은 한국어 36px·영어 99px 넘쳤다(1280·1440 실측). 간격만 줄여 알약으로 모은다 */
+        width: fit-content; max-width: calc(100% - 16px); gap: 8px;
+        height: 44px; margin-top: 10px; /* 44 = 컨트롤 높이 토큰(Fable 48 → 규격 토큰으로) */
+        padding: 0 6px 0 18px;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.86);
+        backdrop-filter: saturate(180%) blur(12px);
+        border: 1px solid #E2E8F0;
+        box-shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
+      }
+    `}
+  }
   ${p => p.$transparent && css`
     background: transparent;
     border-bottom: 1px solid transparent;
@@ -376,16 +420,6 @@ const Gnb = styled.header<{ $transparent: boolean; $solid: boolean }>`
     backdrop-filter: saturate(180%) blur(10px);
     border-bottom: 1px solid #E2E8F0;
   `}
-`;
-const GnbInner = styled.div`
-  max-width: 1200px; margin: 0 auto;
-  /* ⚠️ 이 높이를 바꾸면 위 Page 의 --pq-page-header-top 도 같이 바꾼다 (한 쌍이다) */
-  height: 64px; padding: 0 24px;
-  display: flex; align-items: center; justify-content: space-between;
-  gap: 24px;
-  /* 1024~1279 — «브랜드스토리» 라벨(«소개» 보다 길다)까지 한 줄에 들도록 간격만 줄인다. 항목은 숨기지 않는다 */
-  @media (max-width: 1279px) { gap: 8px; padding: 0 20px; }
-  @media (max-width: 640px) { padding: 0 16px; height: 56px; }
 `;
 const Brand = styled(Link)`
   display: inline-flex; align-items: center;

@@ -12,6 +12,9 @@ import { HOME_DETAIL_IDS } from '../../components/Landing/details';
 import StandardModal from '../../components/Common/StandardModal';
 import YouTubeLite from '../../components/Common/YouTubeLite';
 import { useMarketingVideos } from '../../hooks/useMarketingVideos';
+import { useMediaQuery } from '../../hooks/useMediaQuery';
+import ScrollFillText from '../../components/Landing/ScrollFillText';
+import { HeroStage, QShowcase, SHOT_KEYS, InlineShot, inlineShotProps, darkRevealCss, useDarkReveal, type ShotKey } from '../../components/Landing/homeMotion';
 
 const Q_SERIES = ['talk', 'task', 'note', 'mail', 'sale', 'docs', 'calendar', 'file', 'project', 'bill'] as const;
 const PROBLEM_ITEMS = [
@@ -25,6 +28,9 @@ const TARGET_ITEMS = ['agency', 'dev', 'studio', 'construction', 'consulting', '
 const ENGINE_LEFT = ['task', 'project', 'member', 'hours', 'client', 'invoice'] as const;
 const ENGINE_RIGHT = ['revenue', 'cost', 'overhead'] as const;
 
+const isShotKey = (k: string): k is ShotKey => (SHOT_KEYS as readonly string[]).includes(k);
+const Q_REST = Q_SERIES.filter((k) => !isShotKey(k));
+
 const COMPARE_LINKS = [['planq-vs-honeybook', 'honeybook'], ['planq-vs-dubsado', 'dubsado'], ['planq-vs-bonsai', 'bonsai']] as const;
 
 const HomePage: React.FC = () => {
@@ -36,9 +42,14 @@ const HomePage: React.FC = () => {
   const heroVideo = heroVideos[0] || null;
   const flowVideo = flowVideos[0] || null;
   const [heroOpen, setHeroOpen] = useState(false);
+  // 스크롤 모션(2026-12-10 A 묶음) — Q 쇼케이스는 데스크탑만 · 어두운 구역 열림은 Q 시리즈·마지막 CTA 두 곳
+  const isDesk = useMediaQuery('(min-width: 1024px)');
+  const qRevealRef = useDarkReveal();
+  const ctaRevealRef = useDarkReveal(true);
+  const problemTitle = [t('problem.title1', '지금, 당신의 업무는'), t('problem.title2', '몇 개의 도구에 흩어져 있나요?')];
 
   return (
-    <LandingLayout>
+    <LandingLayout pill>
       <Hero>
         <HeroBlobA />
         <HeroBlobB />
@@ -65,6 +76,7 @@ const HomePage: React.FC = () => {
             )}
           </HeroSubRow>
         </HeroInner>
+        <HeroStage alt={t('featuresPage.q.talk.shotAlt')} />
       </Hero>
       {heroVideo && (
         <StandardModal open={heroOpen} onClose={() => setHeroOpen(false)} title={heroVideo.title} size="xl">
@@ -76,7 +88,8 @@ const HomePage: React.FC = () => {
       <Section $bg="white">
         <Container>
           <Reveal as="div"><SectionTag>{t('problem.tag', 'Problem')}</SectionTag></Reveal>
-          <Reveal as="h2"><SectionTitle>{t('problem.title1', '지금, 당신의 업무는')}<br />{t('problem.title2', '몇 개의 도구에 흩어져 있나요?')}</SectionTitle></Reveal>
+          {/* 낱말이 스크롤 따라 진해진다 — 등장 효과(Reveal)와 겹치지 않게 이 제목만 Reveal 없이 */}
+          <SectionTitle aria-label={problemTitle.join(' ')} data-testid="home-problem-title"><ScrollFillText lines={problemTitle} /></SectionTitle>
           <Reveal as="p"><SectionDesc>{t('problem.desc1', '도구가 많아질수록 정작 일은 느려집니다.')}<br />{t('problem.desc2', '어디서 뭘 확인해야 하는지 찾는 것 자체가 업무가 됩니다.')}</SectionDesc></Reveal>
           <Reveal>
             <ProblemGrid>
@@ -134,21 +147,41 @@ const HomePage: React.FC = () => {
       </Section>
 
       {/* Q Series */}
-      <Section $bg="dark">
+      <Section $bg="dark" $reveal ref={qRevealRef} data-testid="home-q-section">
         <Container>
           <Reveal as="div"><SectionTag $light>{t('features.tag', 'Features')}</SectionTag></Reveal>
           <Reveal as="h2"><SectionTitle $light>{t('features.title', '필요한 건 전부 여기 있습니다.')}</SectionTitle></Reveal>
           <Reveal as="p"><SectionDesc $light>{t('features.desc', '각각의 Q는 독립된 기능이면서, 하나의 흐름으로 연결됩니다.')}</SectionDesc></Reveal>
-          <Reveal>
-            <QList>
-              {Q_SERIES.map((k, i) => (
-                <QItem key={k} style={{ transitionDelay: `${i * 60}ms` }}>
-                  <QName>Q {k}</QName>
-                  <QDesc>{t(`features.q.${k}.desc`)}</QDesc>
-                </QItem>
-              ))}
-            </QList>
-          </Reveal>
+          {isDesk ? (
+            <>
+              <QShowcase
+                name={(k) => `Q ${k}`}
+                desc={(k) => t(`features.q.${k}.desc`)}
+                alt={(k) => t(`featuresPage.q.${k}.shotAlt`)}
+              />
+              <QMoreTitle>{t('features.moreTitle')}</QMoreTitle>
+              <QMoreGrid data-testid="home-q-more">
+                {Q_REST.map((k) => (
+                  <QItem key={k}>
+                    <QName>Q {k}</QName>
+                    <QDesc>{t(`features.q.${k}.desc`)}</QDesc>
+                  </QItem>
+                ))}
+              </QMoreGrid>
+            </>
+          ) : (
+            <Reveal>
+              <QList data-testid="home-q-list">
+                {Q_SERIES.map((k, i) => (
+                  <QItem key={k} style={{ transitionDelay: `${i * 60}ms` }}>
+                    <QName>Q {k}</QName>
+                    <QDesc>{t(`features.q.${k}.desc`)}</QDesc>
+                    {isShotKey(k) && <InlineShot {...inlineShotProps(k)} alt={t(`featuresPage.q.${k}.shotAlt`)} />}
+                  </QItem>
+                ))}
+              </QList>
+            </Reveal>
+          )}
         </Container>
       </Section>
 
@@ -277,7 +310,7 @@ const HomePage: React.FC = () => {
       </Section>
 
       {/* Final CTA */}
-      <CtaSection>
+      <CtaSection ref={ctaRevealRef} data-testid="home-final-cta">
         <CtaRing />
         <CtaInner>
           <CtaLogoImg src="/planQ_white_new.svg" alt="PlanQ" />
@@ -339,12 +372,15 @@ const revealBase = css`
 const Hero = styled.section`
   ${revealBase}
   min-height: 100vh;
-  display: flex; align-items: center; justify-content: center;
+  /* 2026-12-10 — 글 아래 제품 화면(HeroStage)이 붙어 위쪽 정렬로 바꿨다(Fable: 1440×900 에서 화면 140~200px 엿보임 · CTA 는 늘 접힘 위) */
+  display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
   background: linear-gradient(160deg, #134E4A 0%, #0F172A 50%, #1E293B 100%);
   position: relative; overflow: hidden;
-  text-align: center; padding: 120px 24px 80px;
+  text-align: center; padding: 0 24px 80px;
   margin-top: -64px; /* GNB 64px 위로 끌어올려 hero 가 GNB 영역까지 채움 */
-  padding-top: 184px; /* hero content 가 GNB 아래로 */
+  padding-top: calc(64px + 96px); /* GNB 아래 96px */
+  @media (max-height: 800px) { padding-top: calc(64px + 64px); }
+  @media (max-width: 768px) { padding: calc(56px + 56px) 20px 56px; }
 `;
 const HeroBlobA = styled.div`
   position: absolute; top: -200px; right: -200px;
@@ -362,9 +398,7 @@ const HeroBlobB = styled.div`
 `;
 const HeroInner = styled.div`
   position: relative; z-index: 1; max-width: 800px;
-  margin-top: -80px;
   animation: ${fadeInUp} 0.9s ease-out both;
-  @media (max-width: 768px) { margin-top: -40px; }
 `;
 const HeroLogoImg = styled.img`
   height: 72px; width: auto; display: block;
@@ -428,8 +462,9 @@ const PurposeStatement = styled.p`
 `;
 
 // ===== Sections common =====
-const Section = styled.section<{ $bg: 'white' | 'bg' | 'dark' | 'engine' }>`
+const Section = styled.section<{ $bg: 'white' | 'bg' | 'dark' | 'engine'; $reveal?: boolean }>`
   ${revealBase}
+  ${p => p.$reveal && darkRevealCss}
   padding: 120px 24px;
   position: relative;
   ${p => p.$bg === 'white' && css`background: #FFFFFF;`}
@@ -566,6 +601,15 @@ const QDesc = styled.div`
   display: flex; align-items: center; word-break: keep-all;
 `;
 
+// 데스크탑 — 화면 사진 없는 나머지 5개(Q 쇼케이스 아래) · 같은 카드 톤
+const QMoreTitle = styled.h3`
+  margin: 72px 0 20px; font-size: 1.125rem; font-weight: 500; color: #94A3B8; word-break: keep-all;
+`;
+const QMoreGrid = styled.div`
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px;
+  & > div, & > div:first-child, & > div:last-child { border-radius: 16px; }
+`;
+
 // ===== Engine =====
 const EngineRing = styled.div`
   position: absolute; top: 50%; left: 50%;
@@ -690,6 +734,7 @@ const DetailMore = styled(Link)`
   &:hover { text-decoration: underline; }
 `;
 const CtaSection = styled.section`
+  ${darkRevealCss}
   padding: 120px 24px;
   text-align: center;
   background: linear-gradient(160deg, #0F172A 0%, #134E4A 100%);

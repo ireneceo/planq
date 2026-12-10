@@ -121,7 +121,8 @@
         "name": "Q sales",
         "desc": "From first inquiry to signed deal. Collect consultations from mail, chat and meeting notes onto each client, and move them through inquiry → consultation → proposal → negotiation → won."
       }
-    }
+    },
+    "moreTitle": "Also in the same flow"
   },
   "engine": {
     "tag": "Profitability Engine",
