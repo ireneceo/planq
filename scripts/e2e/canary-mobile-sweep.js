@@ -275,10 +275,14 @@ async function run() {
 
       // ── 대조군 ①: 키보드 표식이 남은 상태를 심으면 ④가 실패해야 한다
       {
-        const ins = await inputsOf(page);
         let flipped = null;
-        if (!ins.length) { await b.goto(page, '/tasks'); await b.dismissBlockers(page); }
-        const ins2 = ins.length ? ins : await inputsOf(page);
+        // 폰 폭 대시보드·업무 목록에는 입력이 없을 수 있다(12-08~09 밤 «미측정») — 입력이 늘 있는 내 프로필까지 내려간다
+        let ins2 = await inputsOf(page);
+        for (const p of ['/tasks', '/profile']) {
+          if (ins2.length) break;
+          await b.goto(page, p); await b.dismissBlockers(page);
+          ins2 = await inputsOf(page);
+        }
         if (ins2.length) {
           await page.evaluate(() => {
             // 키보드 표식을 되돌리지 못하게 막는다 — «레이아웃이 안 돌아가는» 상태를 인위로 만든다

@@ -55,8 +55,19 @@ async function ensureFixtures() {
   return { postId: post.id, fileId };
 }
 
-const visible = (page, sel) => page.evaluate((s) => {
+// 2026-12-11 — 한 번만 재면 밤(부하) 흔들림: 목록이 늦게 차거나(데스크탑 0/0) 막 닫히는 덮개에 맞아(폰 ①) 빨강이 났다.
+// 화면 안으로 끌어온 뒤 최대 8초 다시 잰다 — 끝내 안 보이면 그대로 빨강(판정 자체는 elementFromPoint 그대로).
+const visible = async (page, sel) => {
+  for (let i = 0; i < 16; i += 1) {
+    if (await visibleOnce(page, sel)) return true;
+    await sleep(500);
+  }
+  return false;
+};
+const visibleOnce = (page, sel) => page.evaluate((s) => {
   const els = Array.from(document.querySelectorAll(s));
+  const first = els[0];
+  if (first && first.getBoundingClientRect().bottom > window.innerHeight) first.scrollIntoView({ block: 'center' });
   for (const el of els) {
     const r = el.getBoundingClientRect();
     if (r.width < 1 || r.height < 1) continue;
@@ -94,6 +105,7 @@ async function run() {
       await page.goto(`${b.BASE}/projects/p/${P2}?tab=docs`, { waitUntil: 'domcontentloaded' });
       await page.waitForSelector('[data-testid="docs-row-linked"]', { timeout: 20000 }).catch(() => null);
       await b.dismissBlockers(page).catch(() => {}); await sleep(1200);
+      await page.waitForFunction(() => document.querySelectorAll('[data-testid="docs-card"]').length > 1, { timeout: 20000 }).catch(() => null);
       push(`① ${label} 문서 탭 «연결됨» 표시 보임`, await visible(page, '[data-testid="docs-row-linked"]'));
       // 프로젝트 문서 탭은 좌측 분류 + 카드다 — «연결됨» 칸을 누르면 카드가 전부 연결 문서여야 한다(대조: «전체» 는 소속 카드도 섞임)
       const cardCount = () => page.evaluate(() => { const c = Array.from(document.querySelectorAll('[data-testid="docs-card"]')); return { n: c.length, linked: c.filter((r) => r.querySelector('[data-testid="docs-row-linked"]')).length }; });
