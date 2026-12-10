@@ -7,9 +7,10 @@
 - 원인: 본문 원본(content_json)은 longtext 라 **잘린 적 없음**(187번 문서도 저장은 끝까지 됐다). 잘린 것은 검색·미리보기 글자(content_text, 5,000자) — 옛 결과 content_chars·get_document·검색이 모두 그 칸을 봤다.
 - 고침: 검색 글자 상한 100,000(`routes/posts` CONTENT_TEXT_MAX) + 옛 행 다시 채우기 `backfill-post-content-text.js`(배포 슬롯 등록, dev 1건 5000→7903) · `storedBody` 한 함수 — create `stored_chars`·`sent_chars`·`complete`·`tail` / append `appended_chars`·`complete` / get_document 원본 끝까지(줄바꿈 유지) · 한도 초과 = 저장 안 함 + `CONTENT_TOO_LONG`·`limit` · 마크다운 줄바꿈 한 번 = 줄 나누기 · 브리프 재료는 5,000자 그대로(비용 불변).
 - 검증: 실호출 22/0(15,030자 stored=sent·끝 문장 tail·offset 으로 끝까지·끝 문장 검색 AI/화면 둘 다·member1 목록/검색/URL 403/AI NOT_FOUND·owner 200 대조·100,001자 거절 저장 0건·100,000자 경계 저장·append complete·덧붙인 끝 검색) · 화면 3폭 시 원고 3줄(br 2개) · 가드 93/94.
-- 안 한 것: ⑤ 파일→문서/노션 가져오기(아래 답 기다림) · set_document_visibility(이미 만든 문서는 화면 «공개 범위» 로 바꾼다).
+- 안 한 것: ⑤ 파일→문서/노션 가져오기(답 기다림 ↓) · set_document_visibility(이미 만든 문서는 화면 «공개 범위» 로 바꾼다).
 - 시험 데이터: ws6 [확인용] 긴 문서 14242·14243(owner, 나만 보기) · ws5 [확인용] 줄바꿈 시 원고 14244(health-check).
 - 운영 반영: 다음 배포 때(배포 슬롯이 검색 글자 다시 채우기를 돌린다).
+### 답 기다림: 노션 원고를 PlanQ 서버가 직접 가져오는 «노션 가져오기» 를 만들지 — 왜: 파일→문서 변환은 클로드가 파일을 못 넘겨 결국 같은 글을 다시 쳐야 해서 토큰이 안 줄고, 노션 직접 가져오기는 노션 연결(외부 계정)·새 공개 표면이 드는 큰 기능(Fable 설계 대상) · 답이 오면: 예 → /기능설계 + Fable 설계 1회 뒤 구현 / 아니오 → 이대로(긴 글은 create + append 로 나눠 넣기)
 
 
 ### ✅ 외부 AI(Claude·ChatGPT)가 문서를 «나만 보기»로 만들 수 있게 (방 dd0bcf02 · 2026-12-10 · [Opus] · Fable 안 씀 — 화면과 같은 세 단계를 같은 createPost 로 넘기는 칸 하나, 기본값 불변, 판정은 기존 canReadPost)
