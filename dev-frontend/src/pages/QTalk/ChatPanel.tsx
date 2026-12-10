@@ -1926,6 +1926,9 @@ const ChatPanel: React.FC<Props> = ({
                   })()}
                   <TimeStamp>{formatGroupTime(m.created_at)}</TimeStamp>
                   {m.is_edited && !m.is_deleted && <EditedMark>({t('chat.edited', '수정됨')})</EditedMark>}
+                  {m.via_agent && !m.is_deleted && (
+                    <EditedMark data-testid="chat-via-agent">{t('chat.viaAgent', { app: m.via_agent === 'openai' ? 'ChatGPT' : m.via_agent === 'anthropic' ? 'Claude' : t('chat.viaAgentGeneric', 'AI 앱'), defaultValue: '{{app}} 로 보냄' })}</EditedMark>
+                  )}
                   {m.sender_role === 'cue' && <CueBadge>Cue</CueBadge>}
                   {m.sender_role === 'guest' && (
                     <GuestBadge title={t('chat.guestBadgeHint', '로그인 없이 초대 링크로 들어온 상대입니다') as string}>

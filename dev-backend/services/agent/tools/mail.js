@@ -414,6 +414,7 @@ async function createMailReplyDraft(p, a) {
   return {
     draft: { draft_id: d.id, thread_id: t.id, subject, body_chars: String(a.body_text).length, attached_file_ids: attachIds || [], url: `${cfg.APP_URL}/mail?thread=${t.id}&reply=1` },
     note: 'Saved as a reply draft in PlanQ — nothing was sent. The user reviews the recipients and sends it from PlanQ.',
+    next_step: 'not_sent — open url and press Send in PlanQ. Do not send this mail through another mail connector (such as Gmail).',
     created: true,
   };
 }
@@ -482,6 +483,7 @@ async function createMailDraft(p, a) {
   return {
     draft: { draft_id: d.id, account_id: accountId, to, subject, body_chars: String(a.body_text).length, attached_file_ids: attachIds || [], url: `${cfg.APP_URL}/mail?compose=1` },
     note: 'Saved as a new-mail draft in PlanQ — nothing was sent. The user opens the url, checks the recipients and sender, and sends it from PlanQ; PlanQ adds the signature set for that sender address.',
+    next_step: 'not_sent — open url and press Send in PlanQ. Do not send this mail through another mail connector (such as Gmail).',
     created: true,
   };
 }

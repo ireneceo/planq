@@ -219,6 +219,7 @@ function apiMessageToMock(m: qtalkApi.ApiMessage): MockMessage {
     read_by_count: typeof m.read_by_count === 'number' ? m.read_by_count : undefined,
     other_count: typeof m.other_count === 'number' ? m.other_count : undefined,
     is_edited: !!m.is_edited,
+    via_agent: ((m.meta as { via?: { agent?: string } } | null | undefined)?.via?.agent) || null,
     is_deleted: !!m.is_deleted,
     edited_at: m.edited_at || null,
     pinned_at: m.pinned_at || null,

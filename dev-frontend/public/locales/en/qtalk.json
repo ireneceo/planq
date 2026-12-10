@@ -537,7 +537,9 @@
     "attachRemoved": "{{count}} deleted file(s)",
     "cueChipOff": "Cue off",
     "cueChipUsage": "Cue limit reached",
-    "cueChipTitle": "Cue isn't answering in this room — click to see settings"
+    "cueChipTitle": "Cue isn't answering in this room — click to see settings",
+    "viaAgent": "Sent via {{app}}",
+    "viaAgentGeneric": "an AI app"
   },
   "page": {
     "title": "Q talk",

@@ -28,7 +28,6 @@ const { authenticateToken } = require('../middleware/auth');
 const { createAuditLog } = require('../middleware/audit');
 const { logAudit, auditDiff } = require('../services/auditService');
 const taskExtractor = require('../services/task_extractor');
-const cueOrchestrator = require('../services/cue_orchestrator');
 // 업무 생성 술어 재사용 — 기본담당자 미리보기가 실제 배정과 같은 코드를 쓰게 한다
 const taskActions = require('../services/actions/task_actions');
 const { applyMemberDisplayName, applyMemberDisplayNameOne, getMemberNameMap, applyGuestDisplayName } = require('../services/displayName');
@@ -44,7 +43,6 @@ const { fetchProjectStats } = require('../services/weeklyReviewSnapshot');
 //   호출부 64곳은 그대로 이 이름을 쓴다.
 const { loadProjectOrForbidden, requireBusinessMember, visibleProjectWhere, projectForClient, loadStandaloneConvOrForbidden } = require('../services/projectAccess');
 const { serializeTasksForClient } = require('../utils/taskClientView');
-const { appUrl } = require('../utils/appUrl');
 // 고객용 업무 목록 — 내부 칸·공유 열쇠는 taskClientView 한 곳이 뺀다.
 const clientTasks = (rows) => serializeTasksForClient(rows);
 
@@ -1548,270 +1546,25 @@ router.patch('/conversations/:id', authenticateToken, async (req, res, next) => 
 // POST /api/projects/conversations/:id/messages — 메시지 전송
 // 바디: { content, reply_to_message_id?, kind? }
 // ============================================
-router.post('/conversations/:id/messages', authenticateToken, async (req, res, next) => {
+router.post('/conversations/:id/messages', authenticateToken, async (req, res, next) => { // audit-exempt: 화면 채팅 글은 옛날부터 감사 행을 남기지 않는다(동작 불변) — 보관 방 되살리기 감사만 행동 계층이 쓴다
   try {
-    const conv = await Conversation.findByPk(req.params.id);
-    if (!conv) return errorResponse(res, 'conversation_not_found', 404);
-    if (conv.project_id) {
-      const { role, error } = await loadProjectOrForbidden(conv.project_id, req.user.id);
-      if (error) return errorResponse(res, error.message, error.code);
-      if (role === 'client' && conv.channel_type !== 'customer') {
-        return errorResponse(res, 'forbidden_channel', 403);
-      }
-      // 고객 채널이어도 **자기 회사 채널**이어야 한다 — 목록과 같은 술어(canAccessConversation).
-      if (!(await require('../middleware/access_scope').canAccessConversation(req.user.id, conv))) {
-        return errorResponse(res, 'forbidden_channel', 403);
-      }
-    } else {
-      // ★ 프로젝트 없는 대화방 — 목록과 **같은 술어**(canAccessConversation: 멤버 이상 · 그 방 참여자·연결 고객).
-      //   여태 else 가 없어 로그인한 누구나 남의 워크스페이스 대화방에 메시지를 넣을 수 있었다(Fable 2026-09-24 실측, 운영에도 있었다).
-      const { canAccessConversation } = require('../middleware/access_scope');
-      if (!(await canAccessConversation(req.user.id, conv))) return errorResponse(res, 'forbidden', 403);
-      if (await require('../services/supportRoom').staffWriteBlocked(conv, req.user.id)) return errorResponse(res, 'use_admin_support', 403);   // 안내방에 PlanQ 팀은 /api/admin/support 로만
-    }
-    // 운영 #240 (Fable 판정) — 보관된 대화 쓰기. conversations.js 와 **같은 헬퍼**를 쓴다.
-    //   두 라우트에 술어를 인라인 복제하면 다음에 한쪽만 고쳐져 갈라진다.
-    const isClient = await require('../services/convCare').isCustomerSender(conv, req.user.id);   // 고객 쪽(고객·게스트) — 프로젝트 없는 고객 방도(2026-11-12)
-    {
-      const { decideArchivedWrite, unarchivePatch } = require('../services/conversationLifecycle');
-      const d = decideArchivedWrite(conv, { isClient });
-      if (d.action === 'block') return errorResponse(res, d.message, 409, d.code);
-      if (d.action === 'reactivate') {
-        await conv.update(unarchivePatch());
-        try {
-          const { logAudit } = require('../services/auditService');
-          logAudit(req, {
-            action: 'conversation.reactivate', targetType: 'conversation', targetId: conv.id,
-            businessId: conv.business_id, newValue: { reason: 'client_message', status: 'active' },
-          });
-        } catch (e) { console.warn('[conv reactivate audit]', e.message); }
-        try {
-          const io = req.app.get('io') || global.__planqIo;
-          if (io) io.to(`business:${conv.business_id}`).emit('conversation:updated', { id: conv.id, status: 'active' });
-        } catch (e) { console.warn('[conv reactivate emit]', e.message); }
-      }
-    }
-
+    // 판정·쓰기는 행동 계층 한 곳(services/actions/chat_actions — 2026-12-10, 외부 AI 채팅 보내기와 같은 함수).
+    //   여기는 입력 읽기와 HTTP 코드만. 보관 방 규칙·고객 채널 규칙·알림·번역·Cue 자동 응답은 그 함수에 있다.
+    const chat = require('../services/actions/chat_actions');
+    const prep = await chat.prepareChatPost({ userId: req.user.id }, { conversationId: req.params.id });
+    if (!prep.ok) return errorResponse(res, prep.message || prep.code, prep.http, prep.message ? prep.code : undefined);
     const { content, reply_to_message_id, kind } = req.body || {};
-    // content 빈 값 허용 — 이미지/파일만 첨부한 메시지 (post-link 형태) 가능.
-    // 단, content 와 첨부가 모두 비어 있으면 useless 이지만 그건 클라이언트 책임.
-    const cleaned = content ? String(content).trim() : '';
-    // 첨부만 보낼 때 화면이 싣는 힌트(알림 문구용, 저장하지 않는다) — 화이트리스트·범위는 outsidePreview.attachmentBody 가 정한다.
-    const attachKind = req.body?.attachment_kind === 'image' || req.body?.attachment_kind === 'file' ? req.body.attachment_kind : null;
-    const attachCount = Math.min(50, Math.max(1, Math.floor(Number(req.body?.attachment_count)) || 1));
-    const msg = await Message.create({
-      conversation_id: conv.id,
-      sender_id: req.user.id,
-      content: cleaned,
+    const { payload } = await chat.postChatMessage(prep, {
+      senderId: req.user.id,
+      content,   // 빈 값 허용 — 이미지/파일만 첨부한 메시지(첨부는 이후 link 단계에서)
       kind: kind || 'text',
-      is_ai: false,
-      is_internal: false,
-      reply_to_message_id: await require('../services/messageReply').resolveReplyTo(conv, req.user.id, reply_to_message_id),   // 같은 대화 메시지만
+      replyToMessageId: reply_to_message_id,
+      attachKind: req.body?.attachment_kind,   // 첨부만 보낼 때 알림 문구 힌트(저장하지 않는다)
+      attachCount: req.body?.attachment_count,
+      io: req.app.get('io'),
+      req,
     });
-    // last_message_at 업데이트
-    await conv.update({ last_message_at: new Date() });
-    // 열어 보기만 하던 사람이 말하면 참여자다(2026-10-15 Fable A · services/convParticipants).
-    await require('../services/convParticipants').promoteSpeaker(conv.id, req.user.id, { io: req.app.get('io') });
-    if (isClient) await require('../services/convCare').onCustomerMessage(conv, { io: req.app.get('io'), isClient });   // 응대 상태 — 고객 글이면 open(docs/QTALK_CARE_DESIGN.md)
-    else if (conv.channel_type === 'customer') await require('../services/cueDrafts').supersedePendingDrafts(conv, { beforeMessageId: msg.id, cause: 'staff_reply', io: req.app.get('io') });   // 직원이 답했으면 대기 Cue 초안은 닫는다
-
-    // 응답에 sender 포함
-    const full = await Message.findByPk(msg.id, {
-      include: [{ model: User, as: 'sender', attributes: ['id', 'name', 'name_localized', 'is_guest'] }],
-    });
-    const fullJson = full.toJSON();
-    serializeMessageAttachments(fullJson);
-    await applyMemberDisplayNameOne(fullJson, conv.business_id, ['sender']);
-    applyGuestDisplayName(fullJson);
-
-    // Socket.IO broadcast — 메시지 즉시 발송 (번역 기다리지 않음)
-    // N+71 fix — conv room + business room 둘 다 emit (Q Talk 리스트 실시간 갱신 회귀 fix)
-    // 토스터가 «(첨부파일)» 대신 «이미지가 첨부되었습니다» 를 말하도록 힌트만 싣는다(첨부는 이 뒤에 올라온다).
-    if (!cleaned && attachKind) fullJson.attachment_hint = { kind: attachKind, count: attachCount };
-    // 읽음 표시 분모 — 보내자마자 «0명 읽음» (목록 GET 과 같은 술어, 받는 사람과 무관한 값)
-    fullJson.other_count = await require('../services/convParticipants').countOthers(conv.id, req.user.id);
-    fullJson.read_by_count = 0;
-    const io = req.app.get('io');
-    if (io) {
-      io.to(`conv:${conv.id}`).emit('message:new', fullJson);
-      require('../services/convBroadcast').emitConvWide(io, conv, 'message:new', fullJson).catch(() => {});   // 사적 방은 참여자에게만(D3)
-    }
-
-    // ──────────────────────────────────────────────────────────────
-    // 알림 fan-out — 멘션(eventKind='mention') + 일반 새 메시지(eventKind='message')
-    // ──────────────────────────────────────────────────────────────
-    // CLAUDE.md §13 박제: 새 메시지/status 전이 라우트는 notify 호출 강제.
-    // 사이클 N+13 회귀 fix — qtalk.ts sendMessage 가 이 라우트로 발송하는데
-    // notify 누락 상태였음. 채팅 push 가 절대 안 가던 근본 원인.
-    //
-    // 보내는 사람(sender)은 제외, channel_type='customer' 가 아니면 client 도 제외.
-    // mention 된 user 는 'mention' 으로만 발송(중복 방지).
-    try {
-      const { resolveMentions } = require('../services/mention_parser');
-      const { notifyMany } = require('./notifications');
-      const biz = await Business.findByPk(conv.business_id, { attributes: ['name', 'brand_name'] });
-      const wsName = biz?.brand_name || biz?.name || null;
-      // 첨부만 보낸 메시지 — 첨부는 이 응답 뒤에 올라온다. 화면이 실어 보낸 종류·개수로 «이미지가 첨부되었습니다» (받는 사람 언어로).
-      const { attachmentBody } = require('../services/outsidePreview');
-      const attachHint = (!cleaned && attachmentBody(attachKind, attachCount, 'ko')) ? { kind: attachKind, count: attachCount } : null;
-      const previewBody = attachHint
-        ? (lang) => attachmentBody(attachHint.kind, attachHint.count, lang)
-        : (cleaned.length > 140 ? cleaned.slice(0, 140) + '…' : cleaned);
-      const link = `${appUrl()}/talk?conv=${conv.id}`;
-      // #132 — 알림 표시명은 워크스페이스 표시명 우선(계정명 노출 금지).
-      const senderUser = await User.findByPk(req.user.id, { attributes: ['name'] });
-      const { getMemberDisplayName } = require('../services/displayName');
-      const senderDisp = await getMemberDisplayName(conv.business_id, req.user.id, senderUser?.name);
-      const senderName = senderDisp.name || 'PlanQ';
-      const convTitle = conv.title || conv.display_name || '대화';
-
-      const mentionedRaw = cleaned ? await resolveMentions(cleaned, conv.business_id, req.user.id) : [];
-      // 멘션도 그 방을 볼 수 있는 사람에게만 — 사적 대화방에서 비참여자를 부르면 제목·발췌가 알림으로 나간다(2026-10-09 D3).
-      const { canAccessConversation: _canConv } = require('../middleware/access_scope');
-      const mentioned = [];
-      for (const uid of mentionedRaw) if (await _canConv(uid, conv)) mentioned.push(uid);
-
-      // 참여자: sender 제외. client 는 채널이 customer 일 때만 (internal 채널은 client 비참여)
-      const participants = await ConversationParticipant.findAll({
-        where: { conversation_id: conv.id, user_id: { [Op.ne]: req.user.id } },
-        attributes: ['user_id', 'role'],
-      });
-      let recipientIds = participants.map((p) => p.user_id);
-      if (conv.channel_type !== 'customer') {
-        const clientParts = participants.filter((p) => p.role === 'client').map((p) => p.user_id);
-        recipientIds = recipientIds.filter((id) => !clientParts.includes(id));
-      }
-      const mentionedSet = new Set(mentioned);
-      const plainRecipients = recipientIds.filter((id) => !mentionedSet.has(id));
-
-      if (mentioned.length > 0) {
-        notifyMany({
-          userIds: mentioned, businessId: conv.business_id, eventKind: 'mention',
-          titleSpec: { feature: 'chat', action: 'chat_mention', subject: convTitle },
-          body: previewBody, link, ctaLabel: '대화 보기', workspaceName: wsName,
-          // ★ #407 — 채팅 본문은 **우리 울타리 안에만** 남긴다. 메일·푸시로는
-          //   «PlanQ 에서 확인하세요» 만 나간다(제목·링크는 그대로라 도달성 무변화).
-          //   2026-09-20 — Irene 결정으로 **앞 40자만** 내보낸다(`excerpt`). 통째로 가리면
-          //   «새 메시지를 확인하세요» 만 떠서 알림이 쓸모를 잃는다(모바일 신고).
-          //   긴 내용·붙여넣은 값은 여전히 나가지 않는다.
-          previewPolicy: 'excerpt',
-          tag: `conv:${conv.id}`,
-          // N+93 — entity 전달: 토스터 활성방 스킵 (#8a)
-          entityType: 'conversation', entityId: conv.id,
-        }).catch((e) => console.warn('[notify mention]', e.message));
-      }
-      if (plainRecipients.length > 0) {
-        notifyMany({
-          userIds: plainRecipients, businessId: conv.business_id, eventKind: 'message',
-          titleSpec: { feature: 'chat', action: 'chat_message', subject: `${senderName} · ${convTitle}` },
-          body: previewBody, link, ctaLabel: '대화 보기', workspaceName: wsName,
-          // ★ #407 — 채팅 본문은 **우리 울타리 안에만** 남긴다. 메일·푸시로는
-          //   «PlanQ 에서 확인하세요» 만 나간다(제목·링크는 그대로라 도달성 무변화).
-          //   2026-09-20 — Irene 결정으로 **앞 40자만** 내보낸다(`excerpt`). 통째로 가리면
-          //   «새 메시지를 확인하세요» 만 떠서 알림이 쓸모를 잃는다(모바일 신고).
-          //   긴 내용·붙여넣은 값은 여전히 나가지 않는다.
-          previewPolicy: 'excerpt',
-          tag: `conv:${conv.id}`,
-          entityType: 'conversation', entityId: conv.id,
-          // ★ 2026-10-08 0-H (Irene ⑤) — 채팅 메시지는 **메일을 즉시 보내지 않는다.** 1건 = 1통이라
-          //   dev 30일 779통·읽음 0 이었다. 인앱 행은 그대로 쌓이고, 5분 안 읽으면 unreadEscalationCron 이
-          //   그 사이 것을 묶어 1통으로 보낸다(설정 «메일» 열 = 묶음 메일). @멘션은 즉시 그대로.
-          skipChannels: ['email'],
-        }).catch((e) => console.warn('[notify message]', e.message));
-      }
-    } catch (e) { console.warn('[notify message outer]', e.message); }
-
-    // 비동기 번역 — 메시지 발송 응답 후 백그라운드에서 LLM 호출 + DB 업데이트 + Socket.IO push
-    if (conv.translation_enabled && Array.isArray(conv.translation_languages) && (kind || 'text') === 'text') {
-      setImmediate(async () => {
-        try {
-          const { translateWithRetry } = require('../services/translation_service');
-          const tr = await translateWithRetry(cleaned, conv.translation_languages, conv.business_id);
-          console.log(`[translation] msg=${msg.id} fallback=${tr.fallback} reason=${tr.reason || '-'} hasTr=${!!tr.translations}`);
-          if (!tr.fallback && tr.translations) {
-            await msg.update({ translations: tr.translations, detected_language: tr.detected_language });
-            if (io) {
-              const payload = {
-                id: msg.id,
-                conversation_id: conv.id,
-                translations: tr.translations,
-                detected_language: tr.detected_language,
-              };
-              io.to(`conv:${conv.id}`).emit('message:translated', payload);
-              // fallback: 전체 메시지 객체로 message:updated 도 emit (기존 핸들러 활용)
-              const updated = await Message.findByPk(msg.id, {
-                include: [{ model: User, as: 'sender', attributes: ['id', 'name', 'name_localized', 'is_guest'] }],
-              });
-              if (updated) io.to(`conv:${conv.id}`).emit('message:updated', updated.toJSON());
-              console.log(`[translation] emitted message:translated + message:updated to conv:${conv.id}`);
-            }
-          }
-        } catch (e) { console.warn('[message translation]', e.message, e.stack); }
-      });
-    }
-
-    require('../services/supportRoom').afterMessageSoon(conv, fullJson, io);   // PlanQ 안내방이면 Cue 답 · 관리자 신호(아니면 아무 일 없음)
-    // Cue 자동 응답 트리거 — customer 채널 + 비 AI + **고객(외부) 발화일 때만**.
-    // Cue 는 고객 대응 팀원 → 내부 스태프(owner/admin/member) 발화엔 끼어들지 않는다.
-    // 내부 스태프는 business_members 에 있고(owner 포함), 고객(Client)은 없으므로 멤버 여부로 판별.
-    // (Client.user_id 링크 유무와 무관하게 견고. Cue 자신은 !is_ai 로 이미 제외.)
-    if (conv.channel_type === 'customer' && !fullJson.is_ai) {
-      setImmediate(async () => {
-        try {
-          const senderIsStaff = await BusinessMember.findOne({
-            // removed_at 미필터면 **해제된 옛 멤버**까지 스태프로 봐서 Cue 가 영영 응답하지 않는다.
-            where: { business_id: conv.business_id, user_id: fullJson.sender_id, removed_at: null },
-            attributes: ['id'],
-          });
-          if (senderIsStaff) return; // 내부 스태프 발화 → Cue 응답 안 함
-          const cueClient = conv.client_id
-            ? await Client.findByPk(conv.client_id, { attributes: ['id', 'user_id', 'business_id'] })
-            : null;
-          const business = await Business.findByPk(conv.business_id);
-          if (!business || !business.cue_user_id) return;
-          const cueResult = await cueOrchestrator.respondToMessage({
-            message: fullJson,
-            conversation: conv,
-            business,
-            client: cueClient,
-          });
-          if (!cueResult.skipped && cueResult.message) {
-            // Cue 응답 메시지에 sender 포함하여 브로드캐스트
-            const cueMsg = await Message.findByPk(cueResult.message.id, {
-              include: [{ model: User, as: 'sender', attributes: ['id', 'name', 'name_localized', 'is_guest'] }],
-            });
-            if (io && cueMsg) {
-              const payload = cueMsg.toJSON();
-              serializeMessageAttachments(payload);
-              await applyMemberDisplayNameOne(payload, conv.business_id, ['sender']);
-              applyGuestDisplayName(payload);
-              payload.ai_mode_used = cueResult.mode; // draft / auto
-              // 운영 #368 — 승인 전 초안은 **고객에게 가면 안 된다**.
-              //   `conv:<id>` 룸에는 고객이 같이 있어서, 여태 초안이 만들어지는 즉시 고객 화면에
-              //   떴다가 새로고침하면 사라졌다(목록 API 는 거른다 — 실시간 경로만 새고 있었다).
-              //   직원 전용 하위 룸으로 보낸다. 승인되면 승인 라우트가 conv 룸으로 다시 쏜다.
-              const room = cueResult.mode === 'draft'
-                ? `conv:${conv.id}:staff`
-                : `conv:${conv.id}`;
-              io.to(room).emit('message:new', payload);
-            }
-          }
-        } catch (err) {
-          console.warn('[cue trigger]', err.message);
-        }
-      });
-    }
-
-    // 사이클 N+27 — 자동 업무 추출 디바운스 트리거 (auto_extract_enabled 대화만)
-    // in-memory timer 가 60초 무활동 또는 5+ 메시지 누적 시 LLM 호출
-    if (conv.auto_extract_enabled && !fullJson.is_ai && (kind || 'text') === 'text') {
-      try {
-        const { scheduleExtract } = require('../services/taskExtractorScheduler');
-        scheduleExtract(conv.id);
-      } catch (e) { console.warn('[auto extract schedule]', e.message); }
-    }
-
-    return successResponse(res, fullJson);
+    return successResponse(res, payload);
   } catch (err) { next(err); }
 });
 
@@ -2034,6 +1787,8 @@ router.get('/conversations/:id/messages', authenticateToken, async (req, res, ne
     //     meta 를 먼저 지우면 그림자 User 이름(= 고객 표시명)으로 떨어져 제3자가
     //     고객 본인처럼 보인다 (#259 회귀). 상세 경로와 같은 함수·같은 순서.
     maskDeletedMessages(result);
+    // «AI 로 보냄» 표시(meta.via)는 직원 몫 — 고객 응답엔 싣지 않는다(docs/AGENT_CHAT_SEND_DESIGN.md §1.2)
+    if (viewer?.isClient) { const { withoutVia } = require('../services/actions/chat_actions'); for (let i = 0; i < result.length; i++) result[i] = withoutVia(result[i]); }
     // 원본 휴지통으로 숨긴 첨부 — **직원에게만** 이름 없는 개수(«삭제된 파일» 자리표시 · Fable 설계 qmxee0csz 1). 고객 응답엔 키 없음.
     if (!viewer?.isClient) await require('../services/chatAttachmentTrash').attachRemovedCounts(result);
     // data 는 기존과 동일하게 메시지 배열 (호출처 무변경). has_more 만 추가 (무한 스크롤 업 판별용).

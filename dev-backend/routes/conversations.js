@@ -10,15 +10,13 @@ const { serializeMessageAttachments } = require('../services/filePreview');
 const { maskDeletedMessages } = require('../utils/deletedMessage');
 const { CLIENT_VISIBLE_MESSAGE_WHERE, clientVisibleSql, isVisibleToClient, NOT_REJECTED_DRAFT_WHERE, staffVisibleSql } = require('../utils/messageVisibility');
 const { createAuditLog } = require('../middleware/audit');
-const { touchOwnRow, ownRows, mutedConversationIds, joinParticipant, promoteSpeaker, removeRows, countOthers } = require('../services/convParticipants');
-const cueOrchestrator = require('../services/cue_orchestrator');
+const { touchOwnRow, ownRows, mutedConversationIds, joinParticipant, removeRows } = require('../services/convParticipants');
 const kbService = require('../services/kb_service');
 const { applyMemberDisplayName, applyMemberDisplayNameOne, getMemberNameMap, applyGuestDisplayName } = require('../services/displayName');
 
 // 워크스페이스 관리 판정 — owner·admin·platform_admin 한 함수(0-E E-1, middleware/access_scope)
 const { isWorkspaceAdminReq, isPlatformConversation } = require('../middleware/access_scope');
 const { isTeamConversation } = require('../services/team_channel');
-const { appUrl } = require('../utils/appUrl');
 const isAdmin = isWorkspaceAdminReq;
 
 // ─────────────────────────────────────────────────────────
@@ -1061,6 +1059,8 @@ router.get('/:businessId/:id', authenticateToken, attachWorkspaceScope(), async 
     //   표시명을 다 적용한 뒤에 부른다: 게스트 이름이 meta 에서 오기 때문 (그 함수 주석 참조).
     maskDeletedMessages(result.messages);
     serializeMessageAttachments(result.messages);
+    // «AI 로 보냄» 표시(meta.via)는 직원 몫 — 고객 응답엔 싣지 않는다(docs/AGENT_CHAT_SEND_DESIGN.md §1.2)
+    if (req.scope?.isClient) result.messages = result.messages.map(require('../services/actions/chat_actions').withoutVia);
     // 원본 휴지통으로 숨긴 첨부 — 직원에게만 이름 없는 개수(Fable 설계 qmxee0csz 1). 고객 응답엔 키 없음.
     if (!req.scope?.isClient) await require('../services/chatAttachmentTrash').attachRemovedCounts(result.messages);
     if (Array.isArray(result.participants)) {
@@ -1080,196 +1080,24 @@ router.get('/:businessId/:id', authenticateToken, attachWorkspaceScope(), async 
 // ─────────────────────────────────────────────────────────
 // Send message (사람이 작성)
 // ─────────────────────────────────────────────────────────
-router.post('/:businessId/:id/messages', authenticateToken, attachWorkspaceScope(), async (req, res, next) => {
+router.post('/:businessId/:id/messages', authenticateToken, attachWorkspaceScope(), async (req, res, next) => { // audit-exempt: 감사(보관 방 되살리기·message.create)는 행동 계층 chat_actions.postChatMessage 가 쓴다
   try {
-    const { content, is_internal } = req.body;
-    // 첨부만 있는 메시지 허용 (빈 content OK — 첨부는 이후 link 단계에서 추가됨)
-    const cleanedContent = content ? String(content) : '';
-
-    const conversation = await Conversation.findOne({
-      where: { id: req.params.id, business_id: req.params.businessId }
+    // 판정·쓰기는 행동 계층 한 곳(services/actions/chat_actions — 2026-12-10). 이 문은 내부 메모(is_internal)를 받는 것만 다르다.
+    //   (화면은 routes/projects.js 문으로 보낸다 — 이 문은 시험·시드 스크립트가 쓴다. 같은 함수라 번역·Cue 자동 응답도 같이 돈다.)
+    const chat = require('../services/actions/chat_actions');
+    const prep = await chat.prepareChatPost({ userId: req.user.id }, {
+      conversationId: req.params.id, businessId: req.params.businessId, isInternal: !!req.body?.is_internal,
     });
-    if (!conversation) return errorResponse(res, 'Conversation not found', 404);
-
-    // Client: 자기 참여 대화방만 작성 가능 (PERMISSION_MATRIX §5.3)
-    if (!(await canAccessConversation(req.user.id, conversation, req.scope))) {
-      return errorResponse(res, 'forbidden', 403);
-    }
-    // PlanQ 안내방에 PlanQ 팀은 관리자 받은편지함(/api/admin/support)으로만 쓴다(routes/projects.js 메시지 라우트와 같은 줄).
-    if (await require('../services/supportRoom').staffWriteBlocked(conversation, req.user.id)) return errorResponse(res, 'use_admin_support', 403);
-    // Client 는 internal 메모 작성 금지
-    const internalFlag = req.scope?.isClient ? false : !!is_internal;
-
-    // 운영 #240 (Fable 판정) — 보관된 대화에 쓰기.
-    //   고객은 절대 막지 않는다 — 쓰는 순간 **자동 재개**되어 목록으로 돌아온다.
-    //   (막으면 그 글이 어느 목록에도 안 뜨는 조용한 유실이 되거나, 고객을 차단하게 된다.)
-    //   직원은 409 로 막는다 — '보관' 라벨이 붙은 방에 내부 잡담이 계속 쌓이면 아카이브가 무의미해진다.
-    {
-      const { decideArchivedWrite, unarchivePatch } = require('../services/conversationLifecycle');
-      const d = decideArchivedWrite(conversation, { isClient: !!req.scope?.isClient });
-      if (d.action === 'block') return errorResponse(res, d.message, 409, d.code);
-      if (d.action === 'reactivate') {
-        await conversation.update(unarchivePatch());
-        try {
-          const { logAudit } = require('../services/auditService');
-          logAudit(req, {
-            action: 'conversation.reactivate', targetType: 'conversation', targetId: conversation.id,
-            businessId: Number(req.params.businessId),
-            newValue: { reason: 'client_message', status: 'active' },
-          });
-        } catch (e) { console.warn('[conv reactivate audit]', e.message); }
-        // §16 실시간 — 목록으로 돌아온 사실을 열려 있는 화면들이 즉시 알아야 한다.
-        try {
-          const io = req.app.get('io') || global.__planqIo;
-          if (io) io.to(`business:${req.params.businessId}`).emit('conversation:updated', { id: conversation.id, status: 'active' });
-        } catch (e) { console.warn('[conv reactivate emit]', e.message); }
-      }
-    }
-
-    const msg = await Message.create({
-      conversation_id: conversation.id,
-      sender_id: req.user.id,
-      content: cleanedContent,
+    if (!prep.ok) return errorResponse(res, prep.message || (prep.http === 404 ? 'Conversation not found' : prep.code), prep.http, prep.message ? prep.code : undefined);
+    const { payload } = await chat.postChatMessage(prep, {
+      senderId: req.user.id,
+      content: req.body?.content,
       kind: 'text',
-      is_ai: false,
-      is_internal: internalFlag
+      io: req.app.get('io'),
+      req,
+      audit: true,
     });
-
-    await conversation.update({ last_message_at: new Date() });
-    // 열어 보기만 하던 사람이 말하면 참여자다(Fable A) — 알림 팬아웃(아래 참여자 조회)보다 먼저.
-    await promoteSpeaker(conversation.id, req.user.id, { io: req.app.get('io') });
-    // 응대 상태 — 고객 글이면 해결·보류 → open, 첫 글이면 행을 만든다(services/convCare · docs/QTALK_CARE_DESIGN.md). best-effort.
-    if (req.scope?.isClient) await require('../services/convCare').onCustomerMessage(conversation, { io: req.app.get('io'), isClient: true });
-    else if (!internalFlag && conversation.channel_type === 'customer') await require('../services/cueDrafts').supersedePendingDrafts(conversation, { beforeMessageId: msg.id, cause: 'staff_reply', io: req.app.get('io') });   // 직원 공개 답 → 대기 Cue 초안 닫기(내부 메모는 답이 아니다)
-
-    // Socket.IO broadcast — 채팅 페이지 실시간 반영 + 우측 상단 in-app 토스터 트리거.
-    // (projects.js 의 메시지 라우트와 동일 패턴. NotificationToaster 의 'message:new' 핸들러가 받음.)
-    const fullMsg = await Message.findByPk(msg.id, {
-      include: [{ model: User, as: 'sender', attributes: ['id', 'name', 'name_localized'] }],
-    });
-    let emitMsg = null;
-    if (fullMsg) {
-      emitMsg = fullMsg.toJSON();
-      serializeMessageAttachments(emitMsg);
-      await applyMemberDisplayNameOne(emitMsg, Number(req.params.businessId), ['sender']);
-      applyGuestDisplayName(emitMsg);
-      // 읽음 표시 분모 — 보내자마자 «0명 읽음» (projects.js 메시지 라우트와 같다)
-      emitMsg.other_count = await countOthers(conversation.id, req.user.id);
-      emitMsg.read_by_count = 0;
-    }
-    const io = req.app.get('io');
-    if (io && emitMsg) {
-      // N+71 fix — conv room (활성 대화방 본 사람) + business room (Q Talk 안 다른 conv 보고 있는 사람)
-      // 사용자 호소: "Q Talk 안에 있으면 리스트 unread 실시간 반영 안 됨"
-      //
-      // ★ `conv:<id>` 에는 **고객이 같이 있다**. 목록·안읽음·상세를 전부 막아 놓고도
-      //   여기로 쏘면 **가장 먼저 도착하는 문이 열려 있는 것**이다 — 내부 메모 본문이
-      //   고객 브라우저까지 갔다(Fable 실측 2026-09-02: 고객 소켓이 is_internal 메시지 수신).
-      //   화면에서 거르는 것은 방어가 아니다. 페이로드를 보내지 않는다.
-      //   `business:<id>` 는 BusinessMember 만 auto-join 하므로(server.js:129-135) 직원 전용이고,
-      //   `conv:<id>:staff` 도 멤버일 때만 들어간다(server.js:242) — Cue 초안이 이미 쓰는 패턴.
-      const visible = isVisibleToClient(emitMsg);
-      io.to(visible ? `conv:${conversation.id}` : `conv:${conversation.id}:staff`).emit('message:new', emitMsg);
-      // 워크스페이스 전체 알림 — 사적 대화방은 참여자에게만(services/convBroadcast, 2026-10-09 D3)
-      require('../services/convBroadcast').emitConvWide(io, conversation, 'message:new', emitMsg).catch(() => {});
-    }
-
-    await createAuditLog({
-      userId: req.user.id,
-      businessId: req.params.businessId,
-      action: 'message.create',
-      targetType: 'Message',
-      targetId: msg.id
-    });
-
-    // 멘션 + 새 메시지 알림 fan-out
-    // - 멘션된 사용자 → eventKind='mention' (강조 + 매트릭스 별도 토글)
-    // - 그 외 참여자 (sender 제외) → eventKind='message' (일반 새 메시지)
-    // - is_internal=true 메시지는 client 제외
-    try {
-      const { resolveMentions } = require('../services/mention_parser');
-      const { notifyMany } = require('./notifications');
-      const biz = await Business.findByPk(req.params.businessId, { attributes: ['name', 'brand_name'] });
-      const wsName = biz?.brand_name || biz?.name || null;
-      const previewBody = String(content).length > 140 ? String(content).slice(0, 140) + '…' : String(content);
-      const link = `${appUrl()}/talk?conv=${conversation.id}`;
-      // #132 — 알림 표시명은 워크스페이스 표시명(BusinessMember.name) 우선. 계정명(User.name) 노출 금지.
-      const sender = await User.findByPk(req.user.id, { attributes: ['name'] });
-      const { getMemberDisplayName } = require('../services/displayName');
-      const senderDisp = await getMemberDisplayName(Number(req.params.businessId), req.user.id, sender?.name);
-      const senderName = senderDisp.name || 'PlanQ';
-      const convTitle = conversation.title || '대화';
-
-      const mentionedRaw = await resolveMentions(content, req.params.businessId, req.user.id);
-      // 멘션도 그 방을 볼 수 있는 사람에게만 — 사적 대화방에서 비참여자를 부르면 제목·발췌가 알림으로 나간다(2026-10-09 D3).
-      const { canAccessConversation: _canConv } = require('../middleware/access_scope');
-      const mentioned = [];
-      for (const uid of mentionedRaw) if (await _canConv(uid, conversation)) mentioned.push(uid);
-
-      // 참여자 수집 — sender 제외, internal 이면 client 제외
-      const participants = await ConversationParticipant.findAll({
-        where: { conversation_id: conversation.id, user_id: { [Op.ne]: req.user.id } },
-        attributes: ['user_id', 'role'],
-      });
-      let plainRecipients = participants.map(p => p.user_id);
-      if (internalFlag) {
-        const clientParts = participants.filter(p => p.role === 'client').map(p => p.user_id);
-        plainRecipients = plainRecipients.filter(id => !clientParts.includes(id));
-      }
-      // 멘션된 사용자는 'mention' 으로 가니까 'message' 에서 빼서 중복 알림 방지
-      const mentionedSet = new Set(mentioned);
-      const messageRecipients = plainRecipients.filter(id => !mentionedSet.has(id));
-
-      if (mentioned.length > 0) {
-        notifyMany({
-          userIds: mentioned, businessId: Number(req.params.businessId), eventKind: 'mention',
-          // ★ #407 이후 울타리 밖으로 나가는 것은 **제목뿐**이다. 그래서 제목이 «누가» 를 담아야 한다
-          //   — 여태 방 이름만 있어 메일·푸시에서 «누가 멘션했는지» 를 알 수 없었다(Fable 12차 비차단).
-          //    와 같은 모양으로 맞춘다.
-          titleSpec: { feature: 'chat', action: 'chat_mention', subject: `${senderName} · ${convTitle}` },
-          body: previewBody, link, ctaLabel: '대화 보기', workspaceName: wsName,
-          // ★ #407 — 채팅 본문은 **우리 울타리 안에만** 남긴다. 메일·푸시로는
-          //   «PlanQ 에서 확인하세요» 만 나간다(제목·링크는 그대로라 도달성 무변화).
-          //   2026-09-20 — Irene 결정으로 **앞 40자만** 내보낸다(`excerpt`). 통째로 가리면
-          //   «새 메시지를 확인하세요» 만 떠서 알림이 쓸모를 잃는다(모바일 신고).
-          //   긴 내용·붙여넣은 값은 여전히 나가지 않는다.
-          previewPolicy: 'excerpt',
-          tag: `conv:${conversation.id}`,
-          // N+93 — entity 전달: 토스터가 contextKey 'conv:X' 로 활성방 스킵 (#8a). 옛 코드는 entity 누락 → 보고있는 방에도 토스터.
-          entityType: 'conversation', entityId: conversation.id,
-        }).catch((e) => console.warn('[notify mention msg]', e.message));
-      }
-      if (messageRecipients.length > 0) {
-        notifyMany({
-          userIds: messageRecipients, businessId: Number(req.params.businessId), eventKind: 'message',
-          titleSpec: { feature: 'chat', action: 'chat_message', subject: `${senderName} · ${convTitle}` },
-          body: previewBody, link, ctaLabel: '대화 보기', workspaceName: wsName,
-          // ★ #407 — 채팅 본문은 **우리 울타리 안에만** 남긴다. 메일·푸시로는
-          //   «PlanQ 에서 확인하세요» 만 나간다(제목·링크는 그대로라 도달성 무변화).
-          //   2026-09-20 — Irene 결정으로 **앞 40자만** 내보낸다(`excerpt`). 통째로 가리면
-          //   «새 메시지를 확인하세요» 만 떠서 알림이 쓸모를 잃는다(모바일 신고).
-          //   긴 내용·붙여넣은 값은 여전히 나가지 않는다.
-          previewPolicy: 'excerpt',
-          tag: `conv:${conversation.id}`,
-          entityType: 'conversation', entityId: conversation.id,
-          // ★ 2026-10-08 0-H (Irene ⑤) — 채팅 메시지는 메일을 즉시 보내지 않는다(routes/projects.js 메시지 문과 같은 계약).
-          //   5분 안 읽으면 unreadEscalationCron 이 묶어 1통. 이 문만 빠져 있어 1건 = 참여자 수만큼 메일이었다
-          //   (dev 30일 notify:message 111건 — 2026-11-12 20~30명 점검). @멘션은 즉시 그대로.
-          skipChannels: ['email'],
-        }).catch((e) => console.warn('[notify message msg]', e.message));
-      }
-    } catch (e) { console.warn('[notify msg outer]', e.message); }
-
-    // Cue 자동 응답 트리거 (비동기 백그라운드)
-    // 조건: 내부 메모가 아니고, 메시지를 보낸 사람이 관리자/멤버(사람)이면 Cue 는 스킵
-    //       (Cue 는 오직 고객 메시지에만 자동 응답)
-    // 단, 현재 테스트에서는 사람의 메시지도 Cue 에게 전달해볼 수 있도록 trigger 엔드포인트 분리.
-
-    // PlanQ 안내방 — Cue(Q helper 두뇌) 답 · 관리자 받은편지함 신호. 안내방이 아니면 바로 돌아온다(services/supportRoom).
-    if (emitMsg) require('../services/supportRoom').afterMessageSoon(conversation, emitMsg, io);
-
-    // 응답도 sender enriched payload 사용 — socket emit 과 동일 (워크스페이스 표시명 포함)
-    successResponse(res, emitMsg || msg, 'Message sent', 201);
+    successResponse(res, payload, 'Message sent', 201);
   } catch (error) { next(error); }
 });
 

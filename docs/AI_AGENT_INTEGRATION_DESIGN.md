@@ -307,9 +307,11 @@ adapter 는 **인증 모양과 메타만** 바꾼다. 툴 목록·스키마·정
 | Q info 항목 (2026-10-07) | `create_knowledge_item` | LOW | **신설 `kb_actions.createDocument`**(kb 생성 라우트 본문 이전 — 화면도 같은 함수) | scope `docs:write` · 메뉴 qinfo 쓰기 · 비밀 칸 거절 · 기본 private(L1) |
 | 업무 프로젝트 옮기기 (2026-10-08, #463) | `move_task_to_project` | **MEDIUM** | **신설 `task_actions.prepareMove`·`moveToProject`·`afterMove`** — 화면 PUT /tasks/:id 의 project_id 분기도 같은 판정·이력·회차 동반 | scope `tasks:write`(재사용, 재연결 불필요) · 같은 워크스페이스만(남의 id = 없는 id 404) · 닫힌 프로젝트로 넣기 거절·빼내기 허용 · 외부 파트너 담당자/컨펌자가 새 프로젝트 비참여면 거절(PUT 도) · 영역 비움 · 반복 원본이면 미완 회차 동반 · 대화 연결 유지 · 미리보기에 «새로 보는 고객/못 보게 되는 고객»(canAccessTask 와 같은 술어) · 담당자에게 앱 알림(메일 없음) · 떠난 프로젝트 방에도 신호. Fable 설계 2026-10-08 |
 | 업무 취소 (2026-10-29, #463 — 삭제 대신) | `cancel_task` | **MEDIUM** | `task_actions.cancel` (메일 «답변 불필요» 와 같은 함수) + 신설 `notifyCanceled` — 화면 PUT status=canceled 도 같은 알림 | scope `tasks:write`(재사용, 재연결 불필요) · 권한 = 화면 상태 변경과 같은 `canChangeStatus`(담당자·작성자·owner/admin, 관리자는 볼 수 있는 업무만) · 완료·이미 취소는 거절(task_closed + status) · 나머지 상태 모두 허용 · 알림 담당자+의뢰자+(컨펌 라운드 중이면) 컨펌자, 행위자 제외 · 사유 선택(이력 200자·감사·알림 본문) · 미리보기 will_notify·reviewers_pending·recurring(반복 원본은 이 회차만, 시리즈 계속) · 복구는 화면 «되돌리기» — 복구 도구는 아직 없음 · «삭제해줘» 는 도구 설명이 취소를 권하게 한다 · 앱 안 Cue 목록(CUE_WRITE)에는 넣지 않음. Fable 설계 2026-10-29 |
+| Q talk 대화방 읽기·내부 방 글 올리기 (2026-12-10) | `list_chat_rooms` · `get_chat_messages`(chat:read) · `post_chat_message`(chat:write) | 읽기 LOW · 올리기 **MEDIUM**(확인 2단계 항상) | **신설 `services/actions/chat_actions`**(`prepareChatPost`·`postChatMessage`·`agentPostTarget` — 화면 POST /api/projects/conversations/:id/messages 와 /api/conversations/:biz/:id/messages 도 같은 함수) · 도구 `tools/chat.js` | scope `chat:read`·`chat:write` 신설(묶음 · 재연결 필요) · 읽기 = 화면과 같은 술어 + 토큰 워크스페이스 묶음 · 안내방 없음 · 읽어도 읽음 안 됨 · 남길 칸만(meta·첨부 주소·번역 없음) · 삭제 글·미승인/거절 초안 없음 · **올리기는 고객·게스트가 없는 내부·그룹 방만**(`customer_room_not_enabled`) · 본인 이름 + `meta.via.agent`(직원 화면 «Claude 로 보냄», 고객 응답·고객이 듣는 방송에선 뺌) · 멘션 5명까지 · 사용자당 1시간 30건 · 스위치 `AGENT_CHAT_POST_ENABLED`(기본 켜짐) · 감사 args 에 본문 없음(길이만) · 앱 안 Cue·서버 열쇠엔 없음. Fable 설계 `docs/AGENT_CHAT_SEND_DESIGN.md` |
 | 다건 생성 | (없음) | MEDIUM | — | 모델이 `create_task` 를 N번 부른다. **한 대화에서 10분 내 5건 초과**면 6번째부터 CONFIRMATION_REQUIRED(정책 §7) — ★ 2026-10-07 확인: **아직 구현되지 않았다**(execute.js 에 창 없음) |
 
-제외(HIGH 또는 범위 밖): 삭제 전부 · 상태 임의 변경(`status` 직접) · 청구/계약/금액 · 메일·채팅 **발송** · 멤버/권한 변경 · 공유 링크 발급 · 파일 업로드.
+제외(HIGH 또는 범위 밖): 삭제 전부 · 상태 임의 변경(`status` 직접) · 청구/계약/금액 · 메일 **발송**·**고객 대화방** 채팅 · 멤버/권한 변경 · 공유 링크 발급 · 파일 업로드.
+(2026-12-10 — 채팅은 **내부 대화방만 MEDIUM 으로 열었다**(Irene «클로드랑 챗지피티가 채팅도 보내라고 하면 보내게 해» · `docs/AGENT_CHAT_SEND_DESIGN.md`). 고객 대화방·메일 실제 발송은 Irene 정책 결정 대기 — 열면 그 문서 §5-A·§5-B 대로.)
 
 ### 6.4 입력 스키마 예 (zod — 레지스트리 원본)
 ```js
@@ -333,8 +335,8 @@ MCP `inputSchema` 는 이 zod 에서 생성(SDK 가 한다). Cue 가 같은 레�
 | 등급 | 툴 | 서버 동작 | 클라이언트 쪽 |
 |---|---|---|---|
 | **LOW** | 검색·조회·메모 추가·단건 업무/일정 생성 | 즉시 실행 | ChatGPT 가 자체적으로 쓰기 확인을 띄울 수 있다(우리가 의존하지 않는다). `readOnlyHint:true` 는 읽기에만 |
-| **MEDIUM** | 담당자 변경·마감 변경·완료·(참석자 있는 일정)·10분 내 6건째 생성 | **2단계**: 1차 호출 → 실행하지 않고 `CONFIRMATION_REQUIRED{ preview:{before,after}, confirmation_token }`(EphemeralToken `agent_confirm`, 5분, 1회) → 모델이 사용자에게 보여주고 동의를 받으면 **같은 파라미터 + `confirmation_token`** 으로 재호출 → 실행. 토큰은 (grant, tool, 파라미터 지문)에 묶여 다른 대상에 못 쓴다 | `destructiveHint:false`(되돌릴 수 있다) · 설명에 «확인 후 실행» |
-| **HIGH** | 삭제·금액·계약·외부 발송·대량·권한 | **툴이 존재하지 않는다.** 정책 표에 적어 두고 레지스트리가 그 이름을 등록하지 못하게 한다 | — |
+| **MEDIUM** | 담당자 변경·마감 변경·완료·(참석자 있는 일정)·10분 내 6건째 생성·**내부 대화방 글 올리기**(2026-12-10) | **2단계**: 1차 호출 → 실행하지 않고 `CONFIRMATION_REQUIRED{ preview:{before,after}, confirmation_token }`(EphemeralToken `agent_confirm`, 5분, 1회) → 모델이 사용자에게 보여주고 동의를 받으면 **같은 파라미터 + `confirmation_token`** 으로 재호출 → 실행. 토큰은 (grant, tool, 파라미터 지문)에 묶여 다른 대상에 못 쓴다 | `destructiveHint:false`(되돌릴 수 있다) · 설명에 «확인 후 실행» |
+| **HIGH** | 삭제·금액·계약·외부 발송(메일·고객 대화방 글)·대량·권한 | **툴이 존재하지 않는다.** 정책 표에 적어 두고 레지스트리가 그 이름을 등록하지 못하게 한다 | — |
 
 - 정책 표는 코드 상수로 시작한다(과설계 금지). 워크스페이스별 조정(예: owner 가 «MEDIUM 도 즉시»)이 필요해지면 `businesses.permissions.agent` JSON 으로 올린다 — 읽는 곳이 `policy.js` 한 곳이라 그때 바꿔도 다른 파일이 안 바뀐다.
 - 킬스위치: `AGENT_ENABLED=0`(표면 전체 401) · `AGENT_WRITE_ENABLED=0`(쓰기 툴 목록에서 제거 + 호출 시 PERMISSION_DENIED) — Cue 의 `CUE_TOOLS_ENABLED` 와 같은 모양, 무재배포 롤백.

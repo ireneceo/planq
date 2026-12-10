@@ -338,6 +338,7 @@
     "dev-backend/routes/projects.js": 8,
     "dev-backend/services/actions/task_actions.js": 1,
     "dev-backend/services/chatPost.js": 1,
+    "dev-backend/services/actions/chat_actions.js": 2,
     "dev-backend/services/invoiceDelivery.js": 1
   },
   "adminpredicate": {

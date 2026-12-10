@@ -1,5 +1,11 @@
 # Fable 게이트 대기열 → **판정 기록 보관소** (2026-10-08 부터)
 
+## 2026-12-10 · 방 99efd163 · 외부 AI(Claude·ChatGPT) 채팅 읽기·내부 방 글 올리기 1단계 — 설계 DESIGN-READY(`docs/AGENT_CHAT_SEND_DESIGN.md`) · 완료 검증 1차 FAIL → 고침 → 2차 VERDICT: PASS
+- 1차 실측 85/86: scope·옛 연결·읽기만 연결 · 확인 2단계(1차 행 0·알림 0·방송 0) · 고객 방 다섯 모양(게스트 낀 내부 방 포함) 1차부터 거절 · ws7·남의 1:1·사적 그룹·안내방 NOT_FOUND · 읽기 누출 0 · 읽음 불변 · 알림 · 실시간 · 멱등 · 한도·스위치 · 보관 방 · 화면 두 문 회귀 · 고객 응답 via 0 · 감사 본문 0 · 가드 정규식 뒤집기.
+- 1차 차단: 번역 켠 내부 방에서 번역 뒤 `message:updated` 가 via 를 무조건 빼 «Claude 로 보냄» 이 사라짐 → 새 글 방송과 같은 `customerEars` 조건. 2차: 내부 방 updated.meta.via 남음 · 고객 채널 new/updated via 0.
+- 비차단 반영: ③ 한도 찼으면 미리보기에서 먼저 RATE_LIMITED(실행 때도) · ④ projects 문 audit-exempt 주석 사실대로 · ①② 설계서 문구(스위치 끔 = 목록에 남음 · 사용자당 한도) · ⑤ 5-A 에 게스트 GET withoutVia.
+- 못 잰 것: 멘션 6명 실호출(시험 계정 부족 — stub) · 메일 초안 next_step 실호출 · 화면 3폭은 작업자 측정.
+
 ## 2026-12-10 · 방 696a30b7 · 고객 링크(무인증) 대화 읽음 — 새 공개 라우트 POST /api/guest/:token/read — 완료 검증 VERDICT: PASS (커밋 fb54b8f11)
 - 근거: 실 HTTP 0/3 → read 뒤 1/3 · body 위조 무시 · 없는/옛/창구/보기 전용 토큰 404 · 읽기 전용 링크 read 200 · 30회 뒤 429 · 소켓 conversation:read 모양 멤버 문과 같음 · 브라우저 1440/375 숨은 탭 POST 0 · health-check 106/106.
 - 비차단 1·2·3 반영(자체 검증, Fable 재검증 안 함): bf846a2fb 닫힌 그림자는 안 읽은 글 분모에서만 · 새 글 응답 countOthers 도 같게 / 49f2e5d9c Cue(AI)도 분모에서 뺌(nonReaderIds 한 곳) — 실측 보내기 0/2 → 링크 고객 1/2 → 로그인 고객 2/2.

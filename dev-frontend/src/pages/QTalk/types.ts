@@ -185,6 +185,8 @@ export interface MockMessage {
   other_count?: number;
   // 사이클 N+16-E — 메시지 수정 / 삭제 / 핀.
   is_edited?: boolean;
+  /** 외부 AI 앱(Claude·ChatGPT)이 이 사람 이름으로 올린 글 — 서버 meta.via.agent(직원 응답에만 실린다 · docs/AGENT_CHAT_SEND_DESIGN.md) */
+  via_agent?: string | null;
   is_deleted?: boolean;
   edited_at?: string | null;
   pinned_at?: string | null;

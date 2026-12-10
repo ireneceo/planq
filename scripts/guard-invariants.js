@@ -1315,6 +1315,7 @@ function checkAgentSurface() {
     const DEDUPE_EXPLICIT = {
       add_task_reviewers: 'state', add_task_watchers: 'state', attach_files_to_task: 'state', attach_files_to_document: 'state',
       add_meeting_to_event: 'args', submit_review: 'state', remember_for_cue: 'args',   // 회의 추가는 부를 때마다 새 회의·새 링크(2026-11-24 감사) → args
+      post_chat_message: 'args',   // 내부 대화방 글 올리기(2026-12-10 docs/AGENT_CHAT_SEND_DESIGN.md) — 부를 때마다 새 글. send_* 규칙은 그대로 둔다
     };
     const dedupeByName = (n) => (DEDUPE_EXPLICIT[n]
       || (/^(create_|append_|upload_)|^add_[a-z_]*_note$|^add_client_interaction$/.test(n) ? 'args'
@@ -1472,6 +1473,23 @@ function checkAgentSurface() {
     const exs = fs.existsSync(path.join(dir, 'execute.js')) ? read(path.join(dir, 'execute.js')) : '';
     if (!/service && !svc\.SERVICE_TOOLS\.includes\(name\)/.test(exs)) bad.push('services/agent/execute.js: 서버 열쇠의 허용 도구 판정이 없음 — 열쇠로 모든 도구를 부른다');
     if (!/svc\.SERVICE_TOOL_ARGS\[name\]/.test(exs)) bad.push('services/agent/execute.js: 서버 열쇠의 칸 허용목록 판정이 없음');
+  }
+  // 채팅 글 올리기(2026-12-10, docs/AGENT_CHAT_SEND_DESIGN.md §1.3) — 연 것을 적어 둔다. 각 줄은 «빼면 무엇이 새는가».
+  {
+    const regSrc = fs.existsSync(reg) ? read(reg) : '';
+    const decl = regSrc.match(/name:\s*'post_chat_message',\s*risk:\s*'([A-Z]+)',\s*write:\s*true,\s*dedupe:\s*'args',\s*scopes:\s*\[([^\]]*)\]/);
+    if (/name:\s*'post_chat_message'/.test(regSrc) && (!decl || decl[1] !== 'MEDIUM' || !/'chat:write'/.test(decl[2]))) bad.push('registry.js: post_chat_message 는 MEDIUM(확인 2단계) + chat:write 여야 한다 — 확인 없이 여러 사람에게 내 이름으로 글이 나간다');
+    const chatTool = path.join(dir, 'tools/chat.js');
+    if (fs.existsSync(chatTool)) {
+      const cs = strip(chatTool);
+      if (/\bMessage\.(create|update|destroy)\(/.test(cs)) bad.push('services/agent/tools/chat.js: Message 직접 쓰기 — 행동 계층 chat_actions.postChatMessage 만');
+      if (!/agentPostTarget\(/.test(cs)) bad.push('services/agent/tools/chat.js: agentPostTarget 판정이 없음 — 고객·게스트가 있는 방에 AI 가 글을 올린다');
+      if (!/business_id:\s*p\.businessId/.test(cs)) bad.push('services/agent/tools/chat.js: 방 찾기에 토큰 워크스페이스 묶음(business_id: p.businessId) 없음 — 다른 워크스페이스 방에 쓴다');
+    }
+    const cueToolsF = path.join(ROOT, 'dev-backend/services/cue_tools.js');
+    if (fs.existsSync(cueToolsF) && /post_chat_message/.test(read(cueToolsF))) bad.push('services/cue_tools.js: post_chat_message — 외부 AI 앱 전용(앱 안 Cue 에 두지 않는다)');
+    const svcF = path.join(ROOT, 'dev-backend/services/agent_oauth/service.js');
+    if (fs.existsSync(svcF) && /post_chat_message/.test(read(svcF))) bad.push('services/agent_oauth/service.js: 서버 열쇠에 post_chat_message 가 있음');
   }
   report('agentsurface', `AI 에이전트 표면 불변식 (파일 ${files.length})`, bad.length === 0, bad);
 }

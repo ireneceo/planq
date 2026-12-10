@@ -26,6 +26,8 @@ function maskArgs(args) {
   for (const [k, v] of Object.entries(args || {})) {
     // 키·확인 토큰은 감사에 남기지 않는다 — 토큰 로깅 금지(CLAUDE.md 체크리스트, Fable M2-a 관찰)
     if (k === 'idempotency_key' || k === 'confirmation_token') continue;
+    // 채팅 글은 짧아도 본문 그대로 남기지 않는다 — 원문은 메시지가 정본(docs/AGENT_CHAT_SEND_DESIGN.md §1.2)
+    if (k === 'content' && typeof v === 'string') { out[k] = `<${v.length} chars>`; continue; }
     out[k] = typeof v === 'string' && v.length > 120 ? `<${v.length} chars>` : v;
   }
   return out;
@@ -216,7 +218,8 @@ async function runTool(p0, name, rawArgs, opts = {}) {
       channel: { kind: 'agent', provider: p.provider, grant_id: p.grantId, client_id: p.clientId } };
     // 업무 사건 기록(work_events)의 주체 — 이 도구 실행 안에서 생긴 기록은 «AI 앱·Cue·서버 열쇠» 로 남는다(services/workEvents)
     const data = await require('../workEvents').withActor(actor, () => tool.handler(p, args, actor));
-    const target = data?.draft ? { target_type: 'email_draft', target_id: data.draft.draft_id }
+    const target = data?.chat_message ? { target_type: 'message', target_id: data.chat_message.message_id }
+      : data?.draft ? { target_type: 'email_draft', target_id: data.draft.draft_id }
       : data?.task ? { target_type: 'task', target_id: data.task.task_id }
       // ★ note 는 메모 도구만 객체로 준다 — 문서 도구는 안내 **문자열** note 를 같이 돌려줘서, 이 줄이 문자열에
       //   걸리면 대상이 «task_comment / 워크스페이스 id» 로 남았다(Fable 행 5 D1, 2026-10-07 실측).

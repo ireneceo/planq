@@ -405,7 +405,9 @@
       "docs_write": "create and edit documents",
       "files_write": "save files and text to PlanQ, create folders and sort files into them",
       "projects_write": "create projects and workstreams",
-      "clients_write": "add clients and inquiries to Q sales"
+      "clients_write": "add clients and inquiries to Q sales",
+      "chat_read": "read Q talk chat rooms and messages",
+      "chat_write": "post messages to internal chat rooms after you confirm"
     }
   },
   "agentConsent": {
@@ -416,9 +418,9 @@
     "workspacePlaceholder": "Choose a workspace",
     "access": "What to allow",
     "readTitle": "Read only",
-    "readBody": "View tasks, notes, clients, projects, schedule, documents and files. Nothing is changed.",
+    "readBody": "View tasks, notes, clients, projects, schedule, documents, files and chat rooms. Nothing is changed.",
     "writeTitle": "Read + add and edit",
-    "writeBody": "Also create and edit tasks, projects, documents and calendar events, add notes, memos and Q info items, upload files, and add inquiry clients to Q sales. New projects can be linked to existing clients and members. No deleting, billing, sending email or inviting.",
+    "writeBody": "Also create and edit tasks, projects, documents and calendar events, add notes, memos and Q info items, upload files, and add inquiry clients to Q sales, and post to internal chat rooms (no clients in the room) after you confirm. New projects can be linked to existing clients and members. No deleting, billing, sending email, posting to client chat rooms or inviting.",
     "note": "It works only within your own permissions — anything you can't see in PlanQ, the AI can't see either. Actions are recorded as \"via AI\", and you can disconnect anytime in My integrations.",
     "connect": "Connect",
     "cancel": "Cancel",

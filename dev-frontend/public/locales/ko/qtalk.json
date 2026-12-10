@@ -466,7 +466,9 @@
     "attachRemoved": "삭제된 파일 {{count}}개",
     "cueChipOff": "Cue 꺼짐",
     "cueChipUsage": "Cue 한도 초과",
-    "cueChipTitle": "이 방에서 Cue가 답하지 않아요 — 눌러서 설정 보기"
+    "cueChipTitle": "이 방에서 Cue가 답하지 않아요 — 눌러서 설정 보기",
+    "viaAgent": "{{app}} 로 보냄",
+    "viaAgentGeneric": "AI 앱"
   },
   "page": {
     "title": "Q talk",

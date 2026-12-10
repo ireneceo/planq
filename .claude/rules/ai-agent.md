@@ -64,6 +64,13 @@ paths:
   카드 = 서명 토큰(jti 1회용·10분·사람·워크스페이스·고객·이름 해시) · 삭제는 이름 다시 입력(NFC·공백 정규화) · 시도 한도 1시간 10번 · 대표만(`assertClientOwner`) · 한 답에 한 고객·다른 카드와 같이 안 냄.
   Cue 삭제는 **계정 없는(user_id NULL) invited/managed/archived 고객 + 흔적 0** 만(`clientFootprint` — 표 분류 `CLIENT_REF_TABLES`, client_id 칸을 새로 만들면 거기 분류해야 가드가 통과). 화면 삭제도 같은 `eraseClient`(구독·외부 링크가 남으면 409). 감사 = 고객 행 스냅샷.
   가드 `--category=cuehigh`. 범위를 넓히는 것(돈·발송·권한·설정·대량)은 Irene 정책 결정 + Fable 설계 먼저.
+- **Q talk 채팅 읽기·내부 대화방 글 올리기(2026-12-10, Irene «클로드랑 챗지피티가 채팅도 보내라고 하면 보내게 해» · Fable 설계 `docs/AGENT_CHAT_SEND_DESIGN.md` 1단계)** — `list_chat_rooms`·`get_chat_messages`(LOW · `chat:read`) · `post_chat_message`(**MEDIUM 확인 2단계 항상** · `chat:write` · dedupe args). scope 둘 다 **묶음 신설 → 재연결 필요**.
+  쓰기는 **`services/actions/chat_actions` 한 곳**(`prepareChatPost` 판정 · `postChatMessage` 만들기~방송~알림~번역~Cue · 화면 두 라우트도 같은 함수). 올릴 수 있는 방 = **`agentPostTarget` 한 곳** — internal/group · client_id 없음 · 고객(role client)·게스트 참여자 0. 고객 방은 `customer_room_not_enabled` + 링크(글은 사람이 올린다).
+  읽기 = 화면 술어 + `business_id: p.businessId` · 안내방 없음 · 읽어도 읽음 안 됨 · 칸 화이트리스트(meta·첨부 주소·번역 없음). 보낸 사람 = 본인 + `meta.via.agent` → 직원 화면 «Claude 로 보냄»(고객 응답·고객 채널 conv 방송에선 `withoutVia`).
+  멘션 5명까지 · 사용자당 1시간 30건(`meta.via` 로 셈) · 스위치 `AGENT_CHAT_POST_ENABLED`(기본 켜짐 — 끄면 목록엔 남고 호출·can_post 가 거절) · 감사 args 의 `content` 는 길이만. 앱 안 Cue·서버 열쇠에 넣지 않는다.
+  가드 agentsurface: `post_chat_message` 는 MEDIUM+chat:write · `tools/chat.js` 에 Message 직접 쓰기 0 · `agentPostTarget` 호출 · 워크스페이스 묶음 · cue_tools/service 에 이름 0. **`send_*` 금지 규칙은 그대로**(이름으로 비켜 가지 않고 표에 적었다).
+  **고객 대화방 글·메일 실제 발송(B)은 Irene 정책 결정 대기**(2026-12-10 Fable — «메일은 잘 보내지?» 는 승인이 아니다). 열면 설계 §5-A(`chat_customer:write` 별도 동의·기본 꺼진 스위치) · §5-B(`send_mail_reply` 저장된 답장 초안만·`mail:send`·스레드 주소만·`sent_via`) 그대로.
+  메일은 지금 **초안만** — 서버 안내문·초안 도구 설명·결과 `next_step` 에 «PlanQ 에서 보내기 · 다른 메일 연결(Gmail)로 보내지 말 것 · 아직 안 보냈다고 말할 것». 부탁이지 강제가 아니다(AI 앱이 다른 연결을 쓰는 것은 PlanQ 가 못 막는다).
 - **HIGH(삭제·청구·발송·권한·대량)는 도구로 두지 않는다** — 가드 `--category=agentsurface` 가 막는다(도메인 모델 직접 쓰기 0 · 재무 참조 0 · 고위험 이름 0 · 쓰기 도구 scope·멱등 선언 · 워크스페이스 묶음).
 - **켜는 스위치**: `.env` `AGENT_ENABLED=1` + `AGENT_TOKEN_SECRET`(JWT_SECRET 과 **다른 값**, 32자 이상). 없으면 `/agent/*` 404. **쓰기 도구는 `AGENT_WRITE_ENABLED=1` 이 있어야 켜진다**(기본 꺼짐 — `config.writeEnabled`). 2026-10-04 운영에 셋 다 넣었다.
 - **nginx**: `location /agent/` · `location /.well-known/oauth-` → `127.0.0.1:3005`. 운영 스키마 `scripts/migrate-agent-oauth.js`(멱등, 배포 슬롯).
