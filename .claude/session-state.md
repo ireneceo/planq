@@ -3,10 +3,12 @@
 
 
 
-### ✅ 외부 AI 2단계 — 고객 대화방 글 · 메일 답장 PlanQ 로 보내기 (방 99efd163 · 2026-12-10 · [Opus] 구현 · Irene «권고대로» A · Fable 설계 §5 그대로 · 완료 검증 아래)
+### 🕓 외부 AI 2단계 — 고객 대화방 글 · 메일 답장 PlanQ 로 보내기 (방 99efd163 · 2026-12-10 · [Opus] 구현 · Irene «권고대로» A · Fable 완료 검증 1차 FAIL 2건 → 고침 → 2차 PASS · 커밋 83bbd9842)
 - 고객 대화방: 동의 화면 새 체크 «고객 대화방에 글 올리기»(읽기+쓰기일 때만) → `chat_customer:write`. 미리보기에 «고객에게 보임»+고객 이름 · 고객 방 1시간 10건 · 고객 화면엔 «Claude 로 보냄» 표시 없음.
 - 메일: 새 도구 `send_mail_reply` — **PlanQ 에 저장된 답장 초안만**, 그 메일 대화에 있던 주소에만(새 주소·숨은참조·no-reply 거절), 확인 2단계, 1시간 10통·하루 30통. 동의 체크 «메일 답장 보내기»(초안 허용일 때만) → `mail:send`. 새 메일·전달은 계속 초안만. 화면 답장 라우트 본문을 `services/actions/mail_actions.sendReply` 로 옮겨 AI 와 같은 함수(동작 불변). 보낸 메일에 «Claude 로 보냄» 표시 · `email_messages.sent_via` 새 칸.
-- 검증: 실호출 38/0(dev 는 실제 메일 발송 꺼짐 — 기록만) · check-error-locale 통과 · 가드·health·build 결과는 보고에.
+- 검증: 실호출 43/0 + MCP HTTP 왕복 6/6(dev 는 실제 메일 발송 꺼짐 — 기록만) · health 106/106 · 가드 93/94(문서 신선도 경고만) · build EXIT 0·error TS 0 · tenant 0 실패 · agentconsent 0 실패 · 메일 «Claude 로 보냄» 3폭 보임 · Fable 1차 차단(받는 사람 표류·2회 흐름 거절) 고침 → 2차 PASS.
+### Irene 할 일
+- 운영 배포 뒤 AI 앱 «고객 대화방 글·메일 답장 보내기» 스위치 켜기 — 상황판 카드 todomxhe4xm3(운영 .env 두 줄 + pm2 reload).
 - 시험 데이터: 대화 3165·3676 에 [확인용] AI 고객방 글 · 메일 스레드 12540 에 [확인용] AI 답장 1통·12539 에 화면 답장 1통.
 - **운영에서 켜는 법**: 배포(마이그레이션 `migrate-mail-sent-via.js` 는 배포 슬롯에 넣음) 뒤 운영 `.env` 에 `AGENT_CHAT_CUSTOMER_ENABLED=1`·`AGENT_MAIL_SEND_ENABLED=1` — 없으면 둘 다 꺼진 채. 쓰는 사람은 AI 앱을 다시 연결하며 체크박스를 켠다.
 - 운영 반영: 다음 배포 때.
