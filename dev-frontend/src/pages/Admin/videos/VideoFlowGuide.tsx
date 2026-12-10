@@ -3,6 +3,7 @@
 //   무엇을 어디서 하는지가 화면에 없었다. 각 칸 = 그 탭으로 가는 단추 · 지금 칸 강조 · 할 사람(자동/내가) 표시.
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
+import { isEnterAction } from '../../../utils/imeKey';
 
 type Tab = 'plan' | 'await' | 'review' | 'published';
 // stop = 계획표에 영상이 있는데 작업자가 지금 못 받는 이유(정기 제작 꺼짐 등). 있으면 1칸에 경고 + [일정 설정].
@@ -33,7 +34,7 @@ export default function VideoFlowGuide({ tab, counts, onTab, stop, onSchedule }:
               <span>{t('video.flow.stopped', { why: stop })}</span>
               {onSchedule && (
                 <StopBtn role="button" tabIndex={0} onClick={(e) => { e.stopPropagation(); onSchedule(); }}
-                  onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); onSchedule(); } }}>
+                  onKeyDown={(e) => { if (isEnterAction(e) || e.key === ' ') { e.preventDefault(); e.stopPropagation(); onSchedule(); } }}>
                   {t('video.schedule.edit')}
                 </StopBtn>
               )}
