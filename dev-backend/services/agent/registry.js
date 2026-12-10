@@ -75,7 +75,7 @@ const TOOLS = [
       + " Files: to attach files already in PlanQ (file_id from list_files or a mail attachment) pass file_ids — then confirmation is required (the first call returns a preview). A file the user attached in this ChatGPT conversation: create first, then upload_file with attach_to. If you cannot pass a file (Claude, or a file you generated), give the user upload_url from the result to add it in PlanQ — but only for adding that file: upload_url opens the editor. The link to show the user the result is always url (it opens in view mode). Never say a file is attached unless the result lists it in attached_files.",
     input: {
       title: z.string().trim().min(1).max(300),
-      description: z.string().max(5000).optional(),
+      description: z.string().max(20000).optional(),
       due_date: dateOnly.optional(), start_date: dateOnly.optional(),
       assignee_user_id: z.number().int().positive().optional(),
       project_id: z.number().int().positive().optional(),
@@ -123,7 +123,7 @@ const TOOLS = [
     description: 'Add a note (comment) to a task. Only adds — never edits or deletes. Visibility "internal" (team only, default) or "shared" (also visible to the client).',
     input: {
       task_id: z.number().int().positive(),
-      content: z.string().trim().min(1).max(5000),
+      content: z.string().trim().min(1).max(20000),
       visibility: z.enum(['internal', 'shared']).optional(),
       idempotency_key: idem,
     },
@@ -199,7 +199,7 @@ const TOOLS = [
     description: 'Add a note to a PlanQ project — e.g. decisions or a summary of a discussion. Find project_id with search_projects first. Only adds — never edits or deletes. Visibility "internal" (project team, default) or "personal" (only the user).',
     input: {
       project_id: z.number().int().positive(),
-      content: z.string().trim().min(1).max(5000),
+      content: z.string().trim().min(1).max(20000),
       visibility: z.enum(['internal', 'personal']).optional(),
       source: mailSource.optional().describe(SOURCE_DESC),
       idempotency_key: idem,
@@ -259,7 +259,7 @@ const TOOLS = [
       start_at: z.string().max(40).describe('ISO datetime; without an offset it is local time in the user\'s time zone. For all_day events pass the date YYYY-MM-DD (time and offset are ignored).'),
       end_at: z.string().max(40).describe('ISO datetime. For all_day events pass the LAST day YYYY-MM-DD (inclusive).'),
       all_day: z.boolean().optional(),
-      description: z.string().max(5000).optional(),
+      description: z.string().max(20000).optional(),
       location: z.string().max(300).optional(),
       project_id: z.number().int().positive().optional(),
       visibility: z.enum(['private', 'team']).optional().describe('Default private. "team" only when the user asked to share it with the team (or create_meeting is needed).'),
@@ -287,7 +287,7 @@ const TOOLS = [
     input: {
       event_id: z.number().int().positive(),
       title: z.string().trim().min(1).max(300).optional(),
-      description: z.string().max(5000).optional(),
+      description: z.string().max(20000).optional(),
       location: z.string().max(300).optional(),
       category: z.string().trim().min(1).max(50).optional().describe('Event category name (get_context.event_categories)'),
       reminder_minutes: z.number().int().min(0).max(10080).optional(),
@@ -532,7 +532,7 @@ const TOOLS = [
     description: 'Save a reply draft (plain text, optionally with PlanQ files attached) for a mail thread in PlanQ. Nothing is sent: the user opens the returned url, checks the recipients PlanQ fills in from the thread, and sends it themselves. You cannot set recipients, sender or subject. Tell the user plainly it is not sent yet, and never send or draft this mail through another mail connector (such as Gmail) instead. If a draft already exists for the thread it is never overwritten (CONFLICT draft_exists).',
     input: {
       thread_id: z.number().int().positive(),
-      body_text: z.string().trim().min(1).max(5000).describe('Reply body as plain text (no HTML), in the language of the thread. End with a closing phrase such as "Best regards," and write no name or signature after it — PlanQ adds the sender\'s name or signature for the address the reply goes out from.'),
+      body_text: z.string().trim().min(1).max(50000).describe('Reply body as plain text (no HTML), in the language of the thread. End with a closing phrase such as "Best regards," and write no name or signature after it — PlanQ adds the sender\'s name or signature for the address the reply goes out from.'),
       file_ids: z.array(z.number().int().positive()).max(10).optional().describe('PlanQ files (file_id from list_files or upload_file) to attach to the draft. Still not sent — the user sends it.'),
       idempotency_key: idem,
     },
@@ -564,7 +564,7 @@ const TOOLS = [
     input: {
       to: z.array(z.string().trim().min(3).max(254)).min(1).max(10).describe('Recipient email addresses (plain addresses like name@example.com). Only "To" — no Cc/Bcc.'),
       subject: z.string().trim().min(1).max(300),
-      body_text: z.string().trim().min(1).max(5000).describe('Mail body as plain text (no HTML). End with a closing phrase such as "Best regards," and write no name or signature after it — PlanQ adds the sender\'s name or signature for the address the mail goes out from.'),
+      body_text: z.string().trim().min(1).max(50000).describe('Mail body as plain text (no HTML). End with a closing phrase such as "Best regards," and write no name or signature after it — PlanQ adds the sender\'s name or signature for the address the mail goes out from.'),
       account_id: z.number().int().positive().optional().describe('Mail account to send from (account_id from list_mail_accounts). Default: the user\'s own account, else the first shared one. The user can still change it before sending.'),
       file_ids: z.array(z.number().int().positive()).max(10).optional().describe('PlanQ files (file_id from list_files or upload_file) to attach. Still not sent — the user sends it.'),
       idempotency_key: idem,
@@ -579,7 +579,7 @@ const TOOLS = [
       + " Files: to attach files already in PlanQ (file_id from list_files or a mail attachment) pass file_ids — then confirmation is required (the first call returns a preview). A file the user attached in this ChatGPT conversation: create first, then upload_file with attach_to. If you cannot pass a file (Claude, or a file you generated), give the user upload_url from the result to add it in PlanQ — but only for adding that file: upload_url opens the editor. The link to show the user the result is always url (it opens in view mode). Never say a file is attached unless the result lists it in attached_files.",
     input: {
       title: z.string().trim().min(1).max(200),
-      content: z.string().max(100000).describe('Document body in Markdown, up to 100,000 characters — longer text is rejected (never cut). For more, create with the first part and add the rest with append_to_document. A single line break is kept as a line break (poems, scripts); a blank line starts a new paragraph.'),
+      content: z.string().max(500000).describe('Document body in Markdown, up to 500,000 characters — longer text is rejected (never cut). For more, create with the first part and add the rest with append_to_document. A single line break is kept as a line break (poems, scripts); a blank line starts a new paragraph.'),
       project_id: z.number().int().positive().optional(),
       category: z.string().trim().max(50).optional(),
       visibility: z.enum(['private', 'project', 'workspace']).optional()
@@ -595,8 +595,8 @@ const TOOLS = [
   },
   {
     name: 'append_to_document', risk: 'LOW', write: true, dedupe: 'args', scopes: ['docs:write'],
-    description: 'Add content (Markdown, up to 50,000 characters per call — longer is rejected, never cut) to the end of an existing Q docs document. Never removes what is there. Fails if the document has a signature request (signed documents cannot change). The result has stored_chars (whole document, counted from what PlanQ saved), tail (its last characters) and complete (the end of what you sent is the end of the document).',
-    input: { document_id: z.number().int().positive().describe('The post_id from search_documents / get_document'), content: z.string().trim().min(1).max(50000), idempotency_key: idem },
+    description: 'Add content (Markdown, up to 500,000 characters per call — longer is rejected, never cut) to the end of an existing Q docs document. Never removes what is there. Fails if the document has a signature request (signed documents cannot change). The result has stored_chars (whole document, counted from what PlanQ saved), tail (its last characters) and complete (the end of what you sent is the end of the document).',
+    input: { document_id: z.number().int().positive().describe('The post_id from search_documents / get_document'), content: z.string().trim().min(1).max(500000), idempotency_key: idem },
     handler: (p, a, actor) => docsw.appendToDocument(p, a, actor),
   },
   {
@@ -605,7 +605,7 @@ const TOOLS = [
     input: {
       document_id: z.number().int().positive().describe('The post_id from search_documents / get_document'),
       title: z.string().trim().min(1).max(200).optional(),
-      content: z.string().max(100000).optional(),
+      content: z.string().max(500000).optional(),
       confirmation_token: confirm, idempotency_key: idem,
     },
     preview: (p, a) => docsw.previewUpdate(p, a),
@@ -733,7 +733,7 @@ const TOOLS = [
     description: 'Create a new project in PlanQ. You can add existing workspace members (member_user_ids from search_members) and link existing clients of this workspace (client_ids from search_clients). PlanQ does not create or invite new clients or members here and sends no email. Clients that have a PlanQ account will see the project (and the client chat, if one is created) right away. By default an internal chat is created, plus a client chat for client projects; pass chats to change this — chats:"none" when the user does not want any chat rooms. Requires confirmation: the first call only returns a preview with the names of the members and clients that will be connected. To organize the new project\'s tasks into groups (workstreams, 추진과제), use create_workstream after it is created.',
     input: {
       name: z.string().trim().min(1).max(200),
-      description: z.string().max(5000).optional(),
+      description: z.string().max(20000).optional(),
       kind: z.enum(['client', 'internal']).describe('"client" for work for a client, "internal" for internal work'),
       project_type: z.enum(['fixed', 'ongoing']).optional().describe('"fixed" (has an end, default) or "ongoing"'),
       start_date: dateOnly.optional(), end_date: dateOnly.optional(),

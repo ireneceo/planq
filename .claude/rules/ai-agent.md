@@ -38,8 +38,9 @@ paths:
   scope `docs:write`·`files:write` 는 **새로 생겼다 — 이미 연결된 앱은 다시 연결해야** 생긴다(옛 동의를 조용히 넓히지 않는다).
   ★ 2026-10-21 — 낡은 연결은 **AI 가 대화 안에서 한 번 먼저 말한다**(`get_context.connection` · 판정 `grants.missingBundleScopes`·안내 `reconnectAdvice` 한 벌). 묶음에 scope 를 더하면 `config.SCOPE_ABILITIES` + i18n `profile.aiApps.ability.*` 에 한 줄(설계서 부록).
 - **문서 본문은 정직하게 세고 끝까지 읽는다**(2026-12-10, 클로드 피드백 «1만 4천 자를 보냈는데 content_chars 5000») — 원본(content_json)은 longtext 라 잘린 적이 없고, 잘린 것은 **검색 글자 `posts.content_text`(5,000자 상한)** 였다.
-  상한을 `routes/posts.CONTENT_TEXT_MAX` 100,000 으로(옛 행은 `backfill-post-content-text.js`, 배포 슬롯) · 문서 글 셈은 **`tools/content.storedBody` 한 함수**(원본에서 블록별, 줄바꿈 유지) — create 결과 `stored_chars`·`sent_chars`·`complete`·`tail`, append 결과 `appended_chars`·`complete`, get_document 본문이 같이 쓴다(셈이 갈리면 «잘렸나» 를 또 못 가른다).
+  상한을 `routes/posts.CONTENT_TEXT_MAX` 500,000 으로(옛 행은 `backfill-post-content-text.js`, 배포 슬롯) · 문서 글 셈은 **`tools/content.storedBody` 한 함수**(원본에서 블록별, 줄바꿈 유지) — create 결과 `stored_chars`·`sent_chars`·`complete`·`tail`, append 결과 `appended_chars`·`complete`, get_document 본문이 같이 쓴다(셈이 갈리면 «잘렸나» 를 또 못 가른다).
   한도 넘는 글은 저장하지 않고 거절(`execute.inputError` → `reason:'CONTENT_TOO_LONG'`·`limit` · MCP 는 SDK 가 같은 max 로 먼저 거절). `markdownToDoc` 문단 안 줄바꿈 한 번 = hardBreak(빈 줄 = 문단) — 업무·노트 AI 글에도 같이 적용. 브리프 재료는 종전 5,000자 그대로(AI 비용 불변).
+  ★ 같은 날 Irene «그냥 긴게 문제야 … 클로드가 못 보내. 긴걸. 왜 막는데??» — **AI 입력 칸 한도를 저장 칸 크기까지 올렸다**: 문서 만들기·고치기·이어 붙이기 50만 자(MCP 본문 한도 2mb) · 업무 설명·업무/프로젝트 메모·일정·프로젝트 설명 2만 자(TEXT 칸 = 한글 약 2만 자) · 메일 본문 5만 자. 한도는 «저장 칸이 못 받는 크기» 에만 둔다 — 그보다 작게 막지 않는다.
 - **쓰기 보강(2026-10-07, Fable B 판정 2·3)** — `create_project`(MEDIUM · scope **`projects:write` 신설 → 재연결 필요** · 이미 있는 고객·멤버만,
   미리보기에 이름 · 초대 메일 없음 · 계정 고객은 그 고객 채널에 들인다(고객 채널을 만들 때만 — `chats` 인자 none|internal|client|both, 2026-10-29)) · `add_task_reviewers`(MEDIUM, 컨펌자에게 알림) · `create_memo`(Q note 텍스트 메모, L1 고정,
   q-note `internal/create-memo`) · `create_knowledge_item`(Q info, 비밀 칸 거절, 기본 나만 보기) · `create_task` 에 `tag_names`(**있는 태그만** — AI 가 태그를 만들지 않는다)·

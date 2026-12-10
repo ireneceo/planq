@@ -94,10 +94,10 @@ const chartSvg = require('../utils/chartSvg');
 const pqPageBlocks = require('../utils/pqPageBlocks');
 
 // Plain text 추출 — Tiptap JSON → 검색/프리뷰용 plain string
-// 검색 글자(content_text) 상한 — 2026-12-10 5,000 → 100,000 (클로드 피드백 ②: 끝부분 문장으로 찾으면 0건).
-//   본문을 쓰는 문(AI create/update_document 100,000자)과 같은 크기라 «저장은 됐는데 뒷부분은 검색 안 됨» 이 없다.
+// 검색 글자(content_text) 상한 — 2026-12-10 5,000 → 500,000 (클로드 피드백 ② · Irene «긴 게 문제야 … 왜 막는데»: 끝부분 문장으로 찾으면 0건).
+//   본문을 쓰는 문(AI create/update/append_document 500,000자)과 같은 크기라 «저장은 됐는데 뒷부분은 검색 안 됨» 이 없다.
 //   미리보기는 postSerialize 가 200자로 자르고, 본문을 AI 에 넘기는 곳(brief·청구 추출)은 각자 상한이 있다.
-const CONTENT_TEXT_MAX = 100000;
+const CONTENT_TEXT_MAX = 500000;
 function extractText(json) {
   if (!json) return '';
   try {

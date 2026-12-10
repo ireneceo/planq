@@ -65,7 +65,7 @@ function inputError(zerr) {
   const long = zerr.issues.find((i) => i.code === 'too_big' && i.type === 'string');
   if (!long) return err('VALIDATION_ERROR', 'invalid_input', { fields });
   return err('VALIDATION_ERROR', 'invalid_input', { fields, reason: 'CONTENT_TOO_LONG', field: long.path.join('.'), limit: Number(long.maximum),
-    hint: 'Nothing was saved. Split the text: create with the first part, then add the rest with append_to_document (up to 50,000 characters per call).' });
+    hint: 'Nothing was saved. Split the text: create with the first part, then add the rest with append_to_document (up to 500,000 characters per call).' });
 }
 
 /**
