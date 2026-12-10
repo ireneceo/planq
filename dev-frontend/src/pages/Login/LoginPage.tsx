@@ -518,8 +518,13 @@ const LoginPage: React.FC = () => {
         const body = await res.json().catch(() => ({}));
         throw new Error(body?.message || `HTTP ${res.status}`);
       }
-      // full page nav — SPA state 전부 리셋하고 dashboard 진입 (세션 쿠키는 그대로 유지)
-      window.location.href = '/dashboard';
+      // full page nav — SPA state 전부 리셋 (세션 쿠키는 그대로 유지)
+      //   돌아갈 곳(redirectParam)이 있으면 그리로 — 아래 착지 effect 와 같은 검증. 늘 /dashboard 로 가면
+      //   폰 폭(셸 모드)에서는 AI 앱 연결 동의(/connect/agent)로 돌아오지 못했다(탭 모드만 ModeGate 가 딥링크를 다시 열었다, 2026-12-10).
+      const quickTarget = redirectParam && redirectParam.startsWith('/') && !redirectParam.startsWith('//')
+        && !redirectParam.includes('javascript:') && !redirectParam.startsWith('/login') && !redirectParam.startsWith('/register')
+        ? redirectParam : '/dashboard';
+      window.location.href = quickTarget;
     } catch (err: unknown) {
       // eslint-disable-next-line no-console
       console.error('[DevQuickLogin] failed', { email: devEmail, err });
