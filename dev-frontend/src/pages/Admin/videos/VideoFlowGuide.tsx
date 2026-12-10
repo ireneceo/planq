@@ -5,7 +5,9 @@ import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
 
 type Tab = 'plan' | 'await' | 'review' | 'published';
-interface Props { tab: Tab; counts: Record<Tab, number>; onTab: (k: Tab) => void }
+// stop = 계획표에 영상이 있는데 작업자가 지금 못 받는 이유(정기 제작 꺼짐 등). 있으면 1칸에 경고 + [일정 설정].
+//   2026-12-10 운영: 30편을 넣었는데 정기 제작이 꺼져 있어 아무 일도 안 일어났다 — 화면엔 «자동» 이라고만 보였다.
+interface Props { tab: Tab; counts: Record<Tab, number>; onTab: (k: Tab) => void; stop?: string | null; onSchedule?: () => void }
 
 const STEPS: { key: Tab; who: 'me' | 'auto' }[] = [
   { key: 'plan', who: 'auto' },
@@ -13,7 +15,7 @@ const STEPS: { key: Tab; who: 'me' | 'auto' }[] = [
   { key: 'published', who: 'auto' },
 ];
 
-export default function VideoFlowGuide({ tab, counts, onTab }: Props) {
+export default function VideoFlowGuide({ tab, counts, onTab, stop, onSchedule }: Props) {
   const { t } = useTranslation('admin');
   return (
     <Wrap data-testid="video-flow">
@@ -26,6 +28,17 @@ export default function VideoFlowGuide({ tab, counts, onTab }: Props) {
             <Who $me={s.who === 'me'}>{t(`video.flow.who.${s.who}`)}</Who>
           </Head>
           <Desc>{t(`video.flow.${s.key}.desc`)}</Desc>
+          {s.key === 'plan' && stop && (
+            <Stop role="status" data-testid="video-flow-stop">
+              <span>{t('video.flow.stopped', { why: stop })}</span>
+              {onSchedule && (
+                <StopBtn role="button" tabIndex={0} onClick={(e) => { e.stopPropagation(); onSchedule(); }}
+                  onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); onSchedule(); } }}>
+                  {t('video.schedule.edit')}
+                </StopBtn>
+              )}
+            </Stop>
+          )}
         </Step>
       ))}
     </Wrap>
@@ -51,3 +64,11 @@ const Who = styled.span<{ $me: boolean }>`
   background: ${(p) => (p.$me ? '#FFF1F2' : '#F1F5F9')}; color: ${(p) => (p.$me ? '#BE123C' : '#475569')};
 `;
 const Desc = styled.span`font-size: 0.75rem; color: #64748B; line-height: 1.5;`;
+const Stop = styled.span`
+  display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; margin-top: 4px; padding: 6px 8px; border-radius: 8px;
+  background: #FFF1F2; color: #BE123C; font-size: 0.75rem; font-weight: 600; line-height: 1.5;
+`;
+const StopBtn = styled.span`
+  padding: 2px 10px; border-radius: 6px; border: 1px solid #FDA4AF; background: #fff; color: #BE123C; cursor: pointer;
+  &:hover { border-color: #BE123C; }
+`;

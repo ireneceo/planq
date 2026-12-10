@@ -1363,7 +1363,8 @@
       "who": {
         "me": "Your step",
         "auto": "Automatic"
-      }
+      },
+      "stopped": "Videos are planned but nothing is being made — {{why}}"
     }
   },
   "referrals": {

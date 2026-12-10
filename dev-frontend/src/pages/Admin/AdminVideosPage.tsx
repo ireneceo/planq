@@ -136,6 +136,8 @@ export default function AdminVideosPage() {
       {err && <ErrLine role="alert">{t(`video.err.${err}`, { defaultValue: t('video.err.generic', { code: err }) })}</ErrLine>}
 
       <VideoFlowGuide tab={tab} onTab={(k) => setQuery({ tab: k === 'plan' ? null : k, video: null })}
+        stop={nextPlanned && (!sc?.enabled || (why && why !== 'busy')) ? t(`video.schedule.why.${sc?.enabled ? why : 'disabled'}`, { defaultValue: why || '' }) : null}
+        onSchedule={() => setScheduleOpen(true)}
         counts={{ plan: byTab.plan.length, await: byTab.await.length, review: byTab.review.length, published: byTab.published.length }} />
 
       {tab === 'plan' && (
