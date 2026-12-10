@@ -44,6 +44,10 @@ const AgentConsentPage: React.FC = () => {
   const [extraIds, setExtraIds] = useState<number[]>([]);
   // 답장 초안(M3-c, 설계 §3.4) — 메일 읽기를 켜야 켤 수 있다(초안은 그 스레드를 읽어야 만든다). 기본 꺼짐.
   const [drafts, setDrafts] = useState(false);
+  // 고객에게 나가는 두 권한(설계 docs/AGENT_CHAT_SEND_DESIGN.md §5) — 둘 다 기본 꺼짐, 앞 단계를 켜야 켤 수 있다.
+  //   메일 답장 보내기 = 답장 초안을 허용해야 · 고객 대화방 글 = «읽기+쓰기» 여야.
+  const [mailSend, setMailSend] = useState(false);
+  const [chatCustomer, setChatCustomer] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
@@ -71,7 +75,7 @@ const AgentConsentPage: React.FC = () => {
     : !ws.mail?.enabled ? 'mailDisabledByWorkspace'
       : !(ws.mail?.accounts || []).length ? 'mailNoAccounts' : null;
   // 워크스페이스를 바꾸면 계정 목록이 달라진다 — 앞 워크스페이스에서 켠 체크를 그대로 들고 가지 않는다
-  useEffect(() => { setMail(false); setDrafts(false); }, [bizId]);
+  useEffect(() => { setMail(false); setDrafts(false); setMailSend(false); setChatCustomer(false); }, [bizId]);
   // 기본으로 고른 워크스페이스는 «함께 허용» 에서 뺀다(같은 곳이 두 번 들어가지 않게)
   useEffect(() => { setExtraIds((prev) => prev.filter((x) => x !== bizId)); }, [bizId]);
   const others = useMemo(() => (info?.workspaces || []).filter((w) => w.business_id !== bizId), [info, bizId]);
@@ -79,6 +83,11 @@ const AgentConsentPage: React.FC = () => {
   const mailOn = mail && !mailBlocked;
   // 메일 읽기를 끄면 초안도 같이 꺼진다 — 체크가 남아 있으면 «켠 줄 알고» 연결한다
   useEffect(() => { if (!mailOn) setDrafts(false); }, [mailOn]);
+  const draftsOn = mailOn && drafts;
+  // 보내기는 답장 초안 허용 + «읽기+쓰기» 일 때만(읽기만 = 아무것도 바꾸지 않는다)
+  const sendOk = draftsOn && access === 'write';
+  useEffect(() => { if (!sendOk) setMailSend(false); }, [sendOk]);
+  useEffect(() => { if (access !== 'write') setChatCustomer(false); }, [access]);
 
   const submit = async (approve: boolean) => {
     if (submitting || (approve && !bizId)) return;
@@ -86,7 +95,7 @@ const AgentConsentPage: React.FC = () => {
     try {
       const r = await apiFetch('/api/agent/oauth/consent', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ request_id: requestId, business_id: bizId, access, approve, mail: approve && mailOn, mail_drafts: approve && mailOn && drafts, extra_business_ids: approve ? extraIds.filter((x) => x !== bizId) : [] }),
+        body: JSON.stringify({ request_id: requestId, business_id: bizId, access, approve, mail: approve && mailOn, mail_drafts: approve && mailOn && drafts, mail_send: approve && sendOk && mailSend, chat_customer: approve && access === 'write' && chatCustomer, extra_business_ids: approve ? extraIds.filter((x) => x !== bizId) : [] }),
       });
       const j = await r.json();
       if (!j.success || !j.data?.redirect) { setError(j.message === 'request_expired' ? 'expired' : 'failed'); setSubmitting(false); return; }
@@ -150,6 +159,15 @@ const AgentConsentPage: React.FC = () => {
                 <input type="radio" name="access" checked={access === 'write'} onChange={() => setAccess('write')} />
                 <span><strong>{t('agentConsent.writeTitle')}</strong><small>{t('agentConsent.writeBody')}</small></span>
               </Choice>
+              <Choice $on={access === 'write' && chatCustomer} $disabled={access !== 'write'} data-testid="agent-consent-chat-customer">
+                <input type="checkbox" checked={access === 'write' && chatCustomer} disabled={access !== 'write'}
+                  onChange={(e) => setChatCustomer(e.target.checked)} data-testid="agent-consent-chat-customer-check" />
+                <span>
+                  <strong>{t('agentConsent.chatCustomerTitle')}</strong>
+                  <small>{t('agentConsent.chatCustomerBody')}</small>
+                  {access !== 'write' && <Reason>{t('agentConsent.chatCustomerNeedsWrite')}</Reason>}
+                </span>
+              </Choice>
             </Field>
             <Field data-testid="agent-consent-mail">
               <Choice $on={mail && !mailBlocked} $disabled={!!mailBlocked}>
@@ -180,6 +198,15 @@ const AgentConsentPage: React.FC = () => {
                   <strong>{t('agentConsent.draftTitle')}</strong>
                   <small>{t('agentConsent.draftBody')}</small>
                   {!mailOn && <Reason data-testid="agent-consent-drafts-reason">{t('agentConsent.draftNeedsMail')}</Reason>}
+                </span>
+              </Choice>
+              <Choice $on={sendOk && mailSend} $disabled={!sendOk} data-testid="agent-consent-mail-send">
+                <input type="checkbox" checked={sendOk && mailSend} disabled={!sendOk}
+                  onChange={(e) => setMailSend(e.target.checked)} data-testid="agent-consent-mail-send-check" />
+                <span>
+                  <strong>{t('agentConsent.mailSendTitle')}</strong>
+                  <small>{t('agentConsent.mailSendBody')}</small>
+                  {!sendOk && <Reason>{t(draftsOn ? 'agentConsent.chatCustomerNeedsWrite' : 'agentConsent.mailSendNeedsDrafts')}</Reason>}
                 </span>
               </Choice>
             </Field>

@@ -140,4 +140,10 @@ function knownContact(businessId, email) {
   return require('./emailImapCron').isKnownContact(businessId, email);
 }
 
-module.exports = { isPersonalSender, nameEvidence, knownContact, ROLE_WORD };
+/** 발송 전용 주소인가(no-reply·mailer-daemon·notifications…) — 위 SENDER_ONLY_SHAPE 한 벌. AI 답장 보내기가 이런 주소로 보내지 않게(설계 §5-B). */
+function isSendOnlyAddress(email) {
+  const local = String(email || '').split('@')[0].toLowerCase();
+  return !!local && SENDER_ONLY_SHAPE.test(local.replace(/[._-]+/g, ''));
+}
+
+module.exports = { isPersonalSender, nameEvidence, knownContact, ROLE_WORD, isSendOnlyAddress };

@@ -1926,7 +1926,8 @@ const ChatPanel: React.FC<Props> = ({
                   })()}
                   <TimeStamp>{formatGroupTime(m.created_at)}</TimeStamp>
                   {m.is_edited && !m.is_deleted && <EditedMark>({t('chat.edited', '수정됨')})</EditedMark>}
-                  {m.via_agent && !m.is_deleted && (
+                  {/* 고객 화면에는 안 그린다 — 서버가 고객 응답·고객 방송에서 빼지만, 직원이 고친 글 방송 등 다른 문으로 와도 고객에겐 보이지 않게 두 겹 */}
+                  {m.via_agent && !m.is_deleted && !isClient && (
                     <EditedMark data-testid="chat-via-agent">{t('chat.viaAgent', { app: m.via_agent === 'openai' ? 'ChatGPT' : m.via_agent === 'anthropic' ? 'Claude' : t('chat.viaAgentGeneric', 'AI 앱'), defaultValue: '{{app}} 로 보냄' })}</EditedMark>
                   )}
                   {m.sender_role === 'cue' && <CueBadge>Cue</CueBadge>}

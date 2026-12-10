@@ -1316,6 +1316,7 @@ function checkAgentSurface() {
       add_task_reviewers: 'state', add_task_watchers: 'state', attach_files_to_task: 'state', attach_files_to_document: 'state',
       add_meeting_to_event: 'args', submit_review: 'state', remember_for_cue: 'args',   // 회의 추가는 부를 때마다 새 회의·새 링크(2026-11-24 감사) → args
       post_chat_message: 'args',   // 내부 대화방 글 올리기(2026-12-10 docs/AGENT_CHAT_SEND_DESIGN.md) — 부를 때마다 새 글. send_* 규칙은 그대로 둔다
+      send_mail_reply: 'args',     // 저장된 답장 초안 보내기(§5-B) — 같은 스레드에 다시 쓰고 보내면 또 한 통
     };
     const dedupeByName = (n) => (DEDUPE_EXPLICIT[n]
       || (/^(create_|append_|upload_)|^add_[a-z_]*_note$|^add_client_interaction$/.test(n) ? 'args'
@@ -1323,7 +1324,10 @@ function checkAgentSurface() {
     if (!/tool\.write && !\['args', 'state'\]\.includes\(tool\.dedupe\)\) throw/.test(src)) bad.push('registry.js: 쓰기 도구 dedupe 선언 필수 throw 가 없음');
     for (const [, name, risk, write, dedupe, scopes] of tools) {
       if (risk === 'HIGH') bad.push(`registry.js: HIGH 도구 ${name}`);
-      if (/^(delete|remove|send|bulk)_|invoice|payment|contract|refund|permission|role/.test(name)) bad.push(`registry.js: 고위험 이름 ${name}`);
+      // send_mail_reply 하나만 예외(2026-12-10 Irene «권고대로» · 설계 §5-B) — MEDIUM(확인 2단계) + 별도 동의 mail:send 여야 한다. 다른 send_* 는 계속 금지.
+      const sendReplyOk = name === 'send_mail_reply' && risk === 'MEDIUM' && /'mail:send'/.test(scopes);
+      if (name === 'send_mail_reply' && !sendReplyOk) bad.push('registry.js: send_mail_reply 는 MEDIUM(확인 2단계) + mail:send 여야 한다 — 확인 없이 고객에게 메일이 나간다');
+      if (!sendReplyOk && /^(delete|remove|send|bulk)_|invoice|payment|contract|refund|permission|role/.test(name)) bad.push(`registry.js: 고위험 이름 ${name}`);
       if (write === 'true') {
         if (!/:write'/.test(scopes)) bad.push(`registry.js: 쓰기 도구 ${name} 에 쓰기 scope 없음`);
         const body = src.slice(src.indexOf(`name: '${name}'`), src.indexOf('handler:', src.indexOf(`name: '${name}'`)));
@@ -1447,7 +1451,7 @@ function checkAgentSurface() {
     const iRes = run.indexOf('grants.resolveWorkspace(');
     const iScope = run.indexOf('const missing = tool.scopes');
     if (iRes < 0 || iScope < 0 || iRes > iScope) bad.push('services/agent/execute.js: runTool 이 scope 판정 앞에서 grants.resolveWorkspace 를 거치지 않음 — workspace_id 가 검증 없이 쓰이거나 무시된다');
-    if (!/update\(`\$\{p\.grantId\}\|\$\{p\.businessId\}\|\$\{name\}\|\$\{stableStringify\(rest\)\}`\)/.test(es)) bad.push('services/agent/execute.js: 확인 토큰 지문(fp)에 해석된 워크스페이스가 없음 — A 의 확인 토큰으로 B 를 실행한다');
+    if (!/update\(`\$\{p\.grantId\}\|\$\{p\.businessId\}\|\$\{name\}\|\$\{stableStringify\(fpRest\)\}`\)/.test(es)) bad.push('services/agent/execute.js: 확인 토큰 지문(fp)에 해석된 워크스페이스가 없음 — A 의 확인 토큰으로 B 를 실행한다');
     if (!/update\(`\$\{p\.grantId\}\|\$\{p\.businessId\}\|\$\{name\}\|\$\{k \|\|/.test(es)) bad.push('services/agent/execute.js: 멱등 키에 해석된 워크스페이스가 없음 — B 요청이 A 의 결과를 replay 로 받는다');
   }
   if (/\bworkspace_id\s*:/.test(read(reg))) bad.push('registry.js: 도구 입력에 workspace_id 선언 — 칸은 외부 앱 표면(mcp/server.js buildAgentServer)만 붙인다(앱 안 Cue 는 거절돼야 한다)');
@@ -1490,6 +1494,20 @@ function checkAgentSurface() {
     if (fs.existsSync(cueToolsF) && /post_chat_message/.test(read(cueToolsF))) bad.push('services/cue_tools.js: post_chat_message — 외부 AI 앱 전용(앱 안 Cue 에 두지 않는다)');
     const svcF = path.join(ROOT, 'dev-backend/services/agent_oauth/service.js');
     if (fs.existsSync(svcF) && /post_chat_message/.test(read(svcF))) bad.push('services/agent_oauth/service.js: 서버 열쇠에 post_chat_message 가 있음');
+    // 고객 대화방(§5-A) — 별도 동의 scope 가 없으면 고객 방을 열지 않는다
+    if (fs.existsSync(chatTool) && !/allowCustomer:\s*customerAllowed\(p\)/.test(read(chatTool))) bad.push('services/agent/tools/chat.js: 고객 방 허용이 customerAllowed(p)(스위치 + chat_customer:write) 를 거치지 않음');
+    // 메일 답장 보내기(§5-B) — 모델 직접 쓰기 0 · 발송은 행동 계층 sendReply 하나 · 스레드 밖 주소 판정 · 앱 안 Cue·서버 열쇠에 이름 0
+    const msF = path.join(dir, 'tools/mail_send.js');
+    if (fs.existsSync(msF)) {
+      const ms = strip(msF);
+      if (/\b(EmailMessage|EmailThread|EmailDraft)\.(create|update|destroy)\(/.test(ms)) bad.push('services/agent/tools/mail_send.js: 메일 모델 직접 쓰기 — mail_actions.sendReply·mailDrafts 만');
+      if (/require\([^)]*emailSend/.test(ms)) bad.push('services/agent/tools/mail_send.js: emailSend 직접 호출 — mail_actions.sendReply 만(서명·스레딩·기록이 같다)');
+      if (!/new_recipient/.test(ms)) bad.push('services/agent/tools/mail_send.js: 스레드 밖 주소 거절(new_recipient)이 없음 — 받은 메일 글이 시키는 새 주소로 나간다');
+      if (!/AGENT_MAIL_SEND_ENABLED/.test(ms)) bad.push('services/agent/tools/mail_send.js: 스위치 AGENT_MAIL_SEND_ENABLED 판정이 없음');
+    }
+    if (fs.existsSync(cueToolsF) && /send_mail_reply/.test(read(cueToolsF))) bad.push('services/cue_tools.js: send_mail_reply — 외부 AI 앱 전용');
+    if (fs.existsSync(cueToolsF) && /\.\.\.cfg\.OPT_IN_SCOPES/.test(read(cueToolsF))) bad.push('services/cue_tools.js: Cue principal 에 OPT_IN_SCOPES 통째 — 외부 앱 전용 발송 권한(mail:send·chat_customer:write)이 Cue 에 붙는다');
+    if (fs.existsSync(svcF) && /send_mail_reply/.test(read(svcF))) bad.push('services/agent_oauth/service.js: 서버 열쇠에 send_mail_reply 가 있음');
   }
   report('agentsurface', `AI 에이전트 표면 불변식 (파일 ${files.length})`, bad.length === 0, bad);
 }

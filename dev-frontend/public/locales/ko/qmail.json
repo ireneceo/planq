@@ -1,4 +1,6 @@
 {
+  "sentViaAgent": "{{app}} 로 보냄",
+  "sentViaAgentGeneric": "AI 앱",
   "search": {
     "placeholder": "메일 검색 (제목·내용·보낸사람)",
     "clear": "검색 지우기",

@@ -22,6 +22,11 @@ const HOURLY_LIMIT = 30;
 const roomUrl = (id) => `${cfg.APP_URL}/talk?conv=${id}`;
 // 무재배포로 끄는 스위치(기본 켜짐) — AGENT_WRITE_ENABLED 아래에서 하나 더(설계 §1.2)
 const postEnabled = () => String(process.env.AGENT_CHAT_POST_ENABLED || '1') !== '0';
+// 고객 대화방(2단계 · 설계 §5-A, Irene 2026-12-10 «권고대로») — 별도 동의 scope + 따로 켜는 스위치(기본 꺼짐) 둘 다 있어야 연다.
+const CUSTOMER_SCOPE = 'chat_customer:write';
+const CUSTOMER_HOURLY_LIMIT = 10;
+const customerSwitchOn = () => String(process.env.AGENT_CHAT_CUSTOMER_ENABLED || '0') === '1';
+const customerAllowed = (p) => customerSwitchOn() && Array.isArray(p.scopes) && p.scopes.includes(CUSTOMER_SCOPE);
 
 /** 방 찾기 — 워크스페이스 묶음 + 안내방 제외 + 화면과 같은 접근 술어. 못 보면 «없는 방» 과 같은 답. */
 async function findRoom(p, conversationId) {
@@ -58,7 +63,7 @@ async function roomSummaries(p, convs) {
   for (const c of convs) {
     const n = counts.get(c.id) || 0;
     const archived = isArchived(c);
-    const target = await chat().agentPostTarget(c);
+    const target = await chat().agentPostTarget(c, { allowCustomer: customerAllowed(p) });
     const pr = prMap.get(c.project_id);
     const cl = clMap.get(c.client_id);
     out.push({
@@ -71,6 +76,7 @@ async function roomSummaries(p, convs) {
       last_message_at: c.last_message_at || null,
       archived,
       can_post: postEnabled() && target.ok && !archived,
+      ...(target.ok && target.customer ? { visible_to_customer: true } : {}),
       ...(target.ok ? {} : { cannot_post_reason: target.code }),
       url: roomUrl(c.id),
     });
@@ -189,12 +195,16 @@ async function planPost(p, a) {
   if (!content) throw err('VALIDATION_ERROR', 'empty_content');
   if (content.length > POST_MAX) throw err('VALIDATION_ERROR', 'too_long', { max: POST_MAX });
   const conv = await findRoom(p, a.conversation_id);
-  const target = await chat().agentPostTarget(conv);
+  const target = await chat().agentPostTarget(conv, { allowCustomer: customerAllowed(p) });
   if (!target.ok) {
     if (target.code === 'conversation_not_found') throw err('NOT_FOUND', 'conversation_not_found');
+    // 스위치는 켜졌는데 이 연결에 별도 동의가 없을 때만 «다시 연결하며 체크» 를 말한다(꺼져 있으면 다시 연결해도 안 된다 — 거짓 안내 금지).
+    const needsConsent = customerSwitchOn() && !(Array.isArray(p.scopes) && p.scopes.includes(CUSTOMER_SCOPE));
     throw err('PERMISSION_DENIED', target.code, {
       url: roomUrl(conv.id),
-      hint: 'AI apps cannot post to chat rooms that include clients or guests. Write the message for the user and give them this url to post it in PlanQ themselves.',
+      hint: needsConsent
+        ? 'This room includes clients or guests. Posting there needs the separate "post to client chat rooms" permission: the user can reconnect PlanQ and tick that box. Until then, write the message and give the user this url to post it themselves.'
+        : 'AI apps cannot post to chat rooms that include clients or guests. Write the message for the user and give them this url to post it in PlanQ themselves.',
     });
   }
   // 실행과 같은 판정(권한·안내방·보관 방) — 거절될 요청에 확인 토큰을 주지 않는다.
@@ -202,7 +212,7 @@ async function planPost(p, a) {
   if (!prep.ok) throw fromActionFailure(prep);
   const mentioned = await chat().resolveVisibleMentions(prep.conv, content, p.userId);
   if (mentioned.length > MAX_MENTIONS) throw err('VALIDATION_ERROR', 'too_many_mentions', { max: MAX_MENTIONS, hint: 'Mention at most 5 people in one message (each mention emails them right away).' });
-  return { conv: prep.conv, prep, content, mentioned };
+  return { conv: prep.conv, prep, content, mentioned, customer: !!target.customer };
 }
 
 async function names(p, ids) {
@@ -214,7 +224,7 @@ async function names(p, ids) {
   return users.map((u) => (map && map.get(u.id)?.name) || u.name);
 }
 
-async function recentAgentPosts(p) {
+async function recentAgentPosts(p, { customerOnly = false } = {}) {
   const { Message } = M();
   const { sequelize } = require('../../../config/database');
   const since = new Date(Date.now() - 3600 * 1000);
@@ -222,21 +232,43 @@ async function recentAgentPosts(p) {
     where: {
       sender_id: p.userId,
       created_at: { [Op.gte]: since },
-      [Op.and]: [sequelize.literal("JSON_EXTRACT(`meta`, '$.via.agent') IS NOT NULL")],
+      [Op.and]: [sequelize.literal(customerOnly
+        ? "JSON_EXTRACT(`meta`, '$.via.customer') = true"
+        : "JSON_EXTRACT(`meta`, '$.via.agent') IS NOT NULL")],
     },
   });
 }
 
 // 한도가 찼으면 미리보기에서 먼저 거절 — 사용자 확인을 받은 뒤에 거절되지 않게(Fable 비차단 3). 실행 때도 다시 본다(그 사이 다른 글).
-async function assertUnderHourlyLimit(p) {
+async function assertUnderHourlyLimit(p, customer = false) {
   if ((await recentAgentPosts(p)) >= HOURLY_LIMIT) {
     throw err('RATE_LIMITED', 'chat_post_hourly_limit', { limit: HOURLY_LIMIT, retry_after_sec: 600, hint: `AI apps can post at most ${HOURLY_LIMIT} chat messages per hour for this user.` });
   }
+  // 고객 방은 따로 더 좁게(설계 §5-A) — 고객에게 나가는 글이다.
+  if (customer && (await recentAgentPosts(p, { customerOnly: true })) >= CUSTOMER_HOURLY_LIMIT) {
+    throw err('RATE_LIMITED', 'chat_customer_hourly_limit', { limit: CUSTOMER_HOURLY_LIMIT, retry_after_sec: 600, hint: `AI apps can post at most ${CUSTOMER_HOURLY_LIMIT} messages per hour to client chat rooms for this user.` });
+  }
+}
+
+/** 고객 방 미리보기 — 이 글을 보게 될 고객 쪽(고객사·고객 참여자·게스트 이름). 이메일·id 는 싣지 않는다. */
+async function customerAudience(p, conv) {
+  const { Client, ConversationParticipant, User } = M();
+  const out = { client: null, client_people: [] };
+  if (conv.client_id) {
+    const cl = await Client.findOne({ where: { id: conv.client_id, business_id: p.businessId }, attributes: ['display_name', 'company_name'] });
+    if (cl) out.client = { name: cl.display_name || null, company: cl.company_name || null };
+  }
+  const parts = await ConversationParticipant.findAll({ where: { conversation_id: conv.id }, attributes: ['user_id', 'role'] });
+  const ids = parts.map((r) => r.user_id).filter(Boolean);
+  const users = ids.length ? await User.findAll({ where: { id: ids }, attributes: ['id', 'name', 'is_guest'] }) : [];
+  const clientIds = new Set(parts.filter((r) => r.role === 'client').map((r) => r.user_id));
+  for (const u of users) if (u.is_guest || clientIds.has(u.id)) out.client_people.push(u.is_guest ? 'guest' : u.name);
+  return out;
 }
 
 async function previewPostChatMessage(p, a) {
-  const { conv, content, mentioned } = await planPost(p, a);
-  await assertUnderHourlyLimit(p);
+  const { conv, content, mentioned, customer } = await planPost(p, a);
+  await assertUnderHourlyLimit(p, customer);
   const { ConversationParticipant, Project } = M();
   const parts = await ConversationParticipant.findAll({ where: { conversation_id: conv.id, user_id: { [Op.ne]: p.userId } }, attributes: ['user_id'] });
   const recipientIds = parts.map((r) => r.user_id);
@@ -251,19 +283,24 @@ async function previewPostChatMessage(p, a) {
     mentions: await names(p, mentioned),
     content,
     url: room.url,
+    ...(customer ? {
+      visible_to_customer: true,
+      customer: await customerAudience(p, conv),
+      warning: 'This room includes the client: the client will see this message and be notified. Make sure the user confirms the exact text.',
+    } : {}),
     note: 'Posted under the user\'s own name; the room\'s members are notified. Show the room name and the full message to the user before confirming.',
   };
 }
 
 async function postChatMessage(p, a) {
-  const { prep, content } = await planPost(p, a);
-  await assertUnderHourlyLimit(p);
+  const { prep, content, customer } = await planPost(p, a);
+  await assertUnderHourlyLimit(p, customer);
   const io = global.__planqIo || null;
   const { payload } = await chat().postChatMessage(prep, {
     senderId: p.userId,
     content,
     kind: 'text',
-    via: { agent: p.provider || 'unknown' },
+    via: customer ? { agent: p.provider || 'unknown', customer: true } : { agent: p.provider || 'unknown' },
     io,
     audit: true,
   });
@@ -273,9 +310,10 @@ async function postChatMessage(p, a) {
     message_id: payload.id,
     conversation_id: prep.conv.id,
     url: roomUrl(prep.conv.id),
+    ...(customer ? { visible_to_customer: true } : {}),
     mentioned: await names(p, mentioned),
     note: 'Posted to the PlanQ chat room under the user\'s name.',
   };
 }
 
-module.exports = { listChatRooms, getChatMessages, previewPostChatMessage, postChatMessage, POST_MAX };
+module.exports = { listChatRooms, getChatMessages, previewPostChatMessage, postChatMessage, POST_MAX, CUSTOMER_SCOPE };

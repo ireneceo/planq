@@ -1,5 +1,5 @@
 {
-  "_generated": "2026-12-08",
+  "_generated": "2026-12-10",
   "_db": "planq_dev_db",
   "_note": "스키마 변경 후 `node scripts/dump-schema.js` 로 갱신할 것. guard-invariants schemacol 이 읽는다.",
   "tables": {
@@ -368,6 +368,7 @@
       "email",
       "website",
       "timezone",
+      "billing_country",
       "work_hours",
       "plan_expires_at",
       "cue_mode",
@@ -453,7 +454,8 @@
       "public_published_at",
       "public_block_reason",
       "attendance_fix_approval",
-      "referral_discount_until"
+      "referral_discount_until",
+      "invoice_defaults_set_at"
     ],
     "calendar_categories": [
       "id",
@@ -763,6 +765,7 @@
       "created_at",
       "updated_at",
       "cue_enabled",
+      "cue_reply_mode",
       "cue_suppressed_until",
       "last_ai_summary_at",
       "project_id",
@@ -1132,6 +1135,7 @@
       "body_html",
       "body_text",
       "sent_by_user_id",
+      "sent_via",
       "is_read",
       "delivery_status",
       "delivery_error",
@@ -1788,6 +1792,7 @@
       "id",
       "visit_date",
       "visitor_hash",
+      "country",
       "created_at",
       "updated_at"
     ],
@@ -1797,6 +1802,7 @@
       "path",
       "source",
       "device",
+      "country",
       "views",
       "created_at",
       "updated_at"
@@ -1906,7 +1912,10 @@
       "storage_provider",
       "external_id",
       "external_url",
-      "file_id"
+      "file_id",
+      "deleted_at",
+      "deleted_by",
+      "deleted_via_file_id"
     ],
     "message_reactions": [
       "id",
@@ -2757,6 +2766,8 @@
       "user_id",
       "seconds",
       "is_stereo",
+      "stream_count",
+      "stt_seconds",
       "created_at"
     ],
     "quote_items": [
@@ -3529,6 +3540,7 @@
       "time_format",
       "week_start",
       "signup_source",
+      "signup_country",
       "attendance_prompt_on"
     ],
     "video_jobs": [
@@ -3639,6 +3651,19 @@
       "user_id",
       "slug",
       "read_at",
+      "created_at",
+      "updated_at"
+    ],
+    "widget_tokens": [
+      "id",
+      "user_id",
+      "business_id",
+      "device_id",
+      "token_hash",
+      "expires_at",
+      "last_used_at",
+      "revoked_at",
+      "revoked_reason",
       "created_at",
       "updated_at"
     ],

@@ -236,10 +236,11 @@ const AGENT_INSTRUCTIONS = [
   'Never say a file was attached unless the result lists it in attached_files.',
   // 2026-12-10 — 채팅(docs/AGENT_CHAT_SEND_DESIGN.md §3) · 메일은 PlanQ 로만(§4 — 부탁이지 강제가 아니다: 다른 연결을 쓰는 것은 AI 앱 쪽 일)
   'Chat: post to a PlanQ chat room only when the user clearly asked. Find the room with list_chat_rooms; if more than one could match, ask.',
-  'When confirming, show the room name and the full message. Rooms with clients or guests cannot be posted to by AI apps: write the text and give the room url.',
+  'When confirming, show the room name and the full message. Rooms with clients or guests need a separate permission; when the preview says visible_to_customer, tell the user the client will see it. If posting is refused, write the text and give the room url.',
   'Work mail goes through PlanQ only. PlanQ mail tools save a draft in PlanQ; the user presses Send in PlanQ (give the draft url).',
+  'Replies only: if the user clearly asked to send a reply and this connection has send_mail_reply permission, save the reply draft, then call send_mail_reply and show its preview (from, to, subject, full body) before confirming. New mail and forwards are never sent by AI apps.',
   'Never send or draft that mail through another mail connector (such as Gmail) — it would skip the PlanQ signature, thread and sent record.',
-  'If the user says "send", create the PlanQ draft, give the link, and say plainly that it is not sent yet.',
+  'Otherwise, if the user says "send", create the PlanQ draft, give the link, and say plainly that it is not sent yet.',
 ].join(' ');
 
 // 여러 워크스페이스(2026-10-15, docs/AI_AGENT_MULTI_WORKSPACE_DESIGN.md) — 이 칸은 **외부 앱 표면에서만** 붙인다(레지스트리에 두지 않는다 —

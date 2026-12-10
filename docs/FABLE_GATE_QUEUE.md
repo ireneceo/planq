@@ -1,5 +1,12 @@
 # Fable 게이트 대기열 → **판정 기록 보관소** (2026-10-08 부터)
 
+## 2026-12-10 · 방 99efd163 · 외부 AI 2단계 — 고객 대화방 글(§5-A) · 메일 답장 보내기 send_mail_reply(§5-B) — 완료 검증 1차 FAIL → 고침 → 2차 VERDICT: PASS
+- 1차 차단 ① 확인한 받는 사람 ≠ 실제: AI 초안은 to 가 비어 받는 사람을 매번 «마지막 받은 메일 보낸 사람» 으로 다시 계산 — 미리보기 뒤 제3자 메일이 오면 같은 draft_version(초안 updated_at)으로 그 사람에게 나감(실측 행 14483). → draft_version = 초안 시각 + 실제 To/Cc + 메일함 + 스레드 마지막 메시지 + 첨부의 지문(`v2.…`), 다르면 CONFLICT(새 받는 사람 실어 줌). 재현: 제3자 메일 삽입 → CONFLICT.
+- 1차 차단 ② 설명대로 2회 호출이 항상 confirmation_invalid: draft_version 이 확인 토큰 지문에 들어감 → 레지스트리 `confirmFpOmit: ['draft_version']`(execute 가 그 칸만 지문에서 뺌 · 핸들러가 비교). 실측 1차 토큰 + 버전 → 보냄 · 같은 토큰 재시도 replayed · MCP HTTP 왕복 6/6.
+- 비차단 반영: ① Cue principal 에 OPT_IN 통째 → 메일 두 scope 만(가드 한 줄) · ② mail:send 는 «읽기+쓰기» 연결만(동의 라우트 400 `mail_send_needs_write`·화면 체크 비활성). 남김: ③ 미리보기 본문은 태그 뗀 글 · ④ 한도는 동시 호출이면 약간 넘을 수 있음 · ⑤ 1단계 내부 방 글은 나중에 게스트가 들어오면 수정 방송에 via(화면 `!isClient` 가 둘째 겹).
+- 2차 PASS 근거: 표류 → CONFLICT(발송 0) · 초안 수정 뒤 같은 버전 → CONFLICT · 버전 없이 토큰 → draft_version_required · 토큰을 다른 스레드에 → confirmation_invalid · 2회 흐름 보냄 + 같은 토큰 replayed(한 통) · Cue scope 메일 둘뿐 · 읽기만 → mail:send 없음 · MCP HTTP 왕복 6/6 · health 106/106 · 가드 93/94(문서 신선도 경고) · 동의 화면 3폭 15/15.
+- 2차 확인 못 함(Fable): agentconsent 카나리(/agent/register IP 한도 429 — 작업자 실행은 25✅·실패 0, 첫 회 3 실패는 출력 못 남김) · «메일 보내기» 체크 켜진 화면 · tenant(작업자 실행 0 실패) · «Claude 로 보냄» 화면(작업자 메일 상세 3폭 측정 보임 12px). 운영에서 스위치 켜기 전 화면 표시·카나리 한 번.
+
 ## 2026-12-10 · 방 99efd163 · 외부 AI(Claude·ChatGPT) 채팅 읽기·내부 방 글 올리기 1단계 — 설계 DESIGN-READY(`docs/AGENT_CHAT_SEND_DESIGN.md`) · 완료 검증 1차 FAIL → 고침 → 2차 VERDICT: PASS
 - 1차 실측 85/86: scope·옛 연결·읽기만 연결 · 확인 2단계(1차 행 0·알림 0·방송 0) · 고객 방 다섯 모양(게스트 낀 내부 방 포함) 1차부터 거절 · ws7·남의 1:1·사적 그룹·안내방 NOT_FOUND · 읽기 누출 0 · 읽음 불변 · 알림 · 실시간 · 멱등 · 한도·스위치 · 보관 방 · 화면 두 문 회귀 · 고객 응답 via 0 · 감사 본문 0 · 가드 정규식 뒤집기.
 - 1차 차단: 번역 켠 내부 방에서 번역 뒤 `message:updated` 가 via 를 무조건 빼 «Claude 로 보냄» 이 사라짐 → 새 글 방송과 같은 `customerEars` 조건. 2차: 내부 방 updated.meta.via 남음 · 고객 채널 new/updated via 0.

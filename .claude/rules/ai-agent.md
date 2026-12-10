@@ -69,8 +69,10 @@ paths:
   읽기 = 화면 술어 + `business_id: p.businessId` · 안내방 없음 · 읽어도 읽음 안 됨 · 칸 화이트리스트(meta·첨부 주소·번역 없음). 보낸 사람 = 본인 + `meta.via.agent` → 직원 화면 «Claude 로 보냄»(고객 응답·고객 채널 conv 방송에선 `withoutVia`).
   멘션 5명까지 · 사용자당 1시간 30건(`meta.via` 로 셈) · 스위치 `AGENT_CHAT_POST_ENABLED`(기본 켜짐 — 끄면 목록엔 남고 호출·can_post 가 거절) · 감사 args 의 `content` 는 길이만. 앱 안 Cue·서버 열쇠에 넣지 않는다.
   가드 agentsurface: `post_chat_message` 는 MEDIUM+chat:write · `tools/chat.js` 에 Message 직접 쓰기 0 · `agentPostTarget` 호출 · 워크스페이스 묶음 · cue_tools/service 에 이름 0. **`send_*` 금지 규칙은 그대로**(이름으로 비켜 가지 않고 표에 적었다).
-  **고객 대화방 글·메일 실제 발송(B)은 Irene 정책 결정 대기**(2026-12-10 Fable — «메일은 잘 보내지?» 는 승인이 아니다). 열면 설계 §5-A(`chat_customer:write` 별도 동의·기본 꺼진 스위치) · §5-B(`send_mail_reply` 저장된 답장 초안만·`mail:send`·스레드 주소만·`sent_via`) 그대로.
-  메일은 지금 **초안만** — 서버 안내문·초안 도구 설명·결과 `next_step` 에 «PlanQ 에서 보내기 · 다른 메일 연결(Gmail)로 보내지 말 것 · 아직 안 보냈다고 말할 것». 부탁이지 강제가 아니다(AI 앱이 다른 연결을 쓰는 것은 PlanQ 가 못 막는다).
+  ★ **2단계(같은 날 Irene «권고대로» A) — 고객 대화방 글·메일 답장 보내기도 열었다**(설계 §5-A·§5-B·§5-C 구현 기록):
+  고객 방 = 별도 동의 `chat_customer:write`(읽기+쓰기일 때만 체크) + 스위치 `AGENT_CHAT_CUSTOMER_ENABLED`(기본 꺼짐) → `agentPostTarget(conv, {allowCustomer})` · 미리보기 `visible_to_customer`+고객 이름 · 고객 방 사용자당 1시간 10건 · `meta.via.customer` 면 `conv:<id>` 방송·수정 방송에서 via 를 뺀다(`viaForRoom`).
+  메일 = `send_mail_reply`(MEDIUM · `mail:send` 별도 동의, 답장 초안 허용일 때만) — **저장된 그 스레드의 내 답장 초안만** 보낸다(입력 thread_id·draft_version) · 스레드에 있던 주소만(`new_recipient`) · To+Cc ≤10 · Bcc·no-reply 거절 · 1시간 10통·하루 30통 · 스위치 `AGENT_MAIL_SEND_ENABLED`(기본 꺼짐). 발송은 **`services/actions/mail_actions.sendReply` 한 곳**(화면 답장 라우트도) · 기록 `email_messages.sent_via='agent:<provider>'`(운영 `migrate-mail-sent-via.js` 배포 슬롯) · 화면 «Claude 로 보냄».
+  `send_*` 금지는 **이 이름 하나만** 예외(레지스트리 throw·가드 둘 다 MEDIUM+mail:send 일 때만). 새 메일·전달은 여전히 초안만 — 서버 안내문·초안 도구에 «다른 메일 연결(Gmail)로 보내지 말 것 · 안 보냈으면 안 보냈다고 말할 것».
 - **HIGH(삭제·청구·발송·권한·대량)는 도구로 두지 않는다** — 가드 `--category=agentsurface` 가 막는다(도메인 모델 직접 쓰기 0 · 재무 참조 0 · 고위험 이름 0 · 쓰기 도구 scope·멱등 선언 · 워크스페이스 묶음).
 - **켜는 스위치**: `.env` `AGENT_ENABLED=1` + `AGENT_TOKEN_SECRET`(JWT_SECRET 과 **다른 값**, 32자 이상). 없으면 `/agent/*` 404. **쓰기 도구는 `AGENT_WRITE_ENABLED=1` 이 있어야 켜진다**(기본 꺼짐 — `config.writeEnabled`). 2026-10-04 운영에 셋 다 넣었다.
 - **nginx**: `location /agent/` · `location /.well-known/oauth-` → `127.0.0.1:3005`. 운영 스키마 `scripts/migrate-agent-oauth.js`(멱등, 배포 슬롯).

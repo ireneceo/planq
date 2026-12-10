@@ -32,6 +32,8 @@ EmailMessage.init({
   body_text: { type: DataTypes.TEXT('long'), allowNull: true },
   // 발신
   sent_by_user_id: { type: DataTypes.INTEGER, allowNull: true, references: { model: 'users', key: 'id' } },
+  // AI 앱이 PlanQ 로 보낸 답장 — 'agent:<provider>'. 사람 발송은 NULL(2026-12-10, docs/AGENT_CHAT_SEND_DESIGN.md §5-B · migrate-mail-sent-via.js)
+  sent_via: { type: DataTypes.STRING(20), allowNull: true },
   is_read: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
   // 상태
   // 'suppressed' — 서버 발송 게이트(EMAIL_SENDING_ENABLED=false)가 막은 발송.

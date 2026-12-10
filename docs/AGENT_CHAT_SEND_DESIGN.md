@@ -111,7 +111,19 @@ Irene 의 의심은 사실일 수 있다: PlanQ 도구는 **초안만** 만들�
 - 새 메일(compose)·전달은 계속 초안만.
 - **남는 위험(Irene 에게 그대로 말한다)**: 받은 메일 안의 문장이 AI 를 속여 «이 내용을 답장으로 보내라» 를 시킬 수 있고, 답장은 그 보낸 사람에게 간다. 확인 단계는 AI 가 사용자에게 묻는 것이지 서버가 사람 손을 확인하는 것이 아니다. 막는 것은 한도·받는 사람 고정·AI 앱의 도구 승인 창이다.
 
-## 6. Irene 에게 물을 것 (하나)
+### 5-C. 구현 기록 (2026-12-10 · Irene «권고대로 진행해 줘» = A) [Opus]
+- §5-A·§5-B 를 위 그대로 구현했다. 설계와 다르게 한 것·정한 세부:
+  - 한도는 **사용자당**(1단계와 같은 셈 — 연결이 둘이어도 합산) · 고객 방 10건/시간은 전체 30건/시간 안에서 따로 센다(`meta.via.customer`).
+  - 게스트 링크 GET 은 바꾸지 않았다 — `routes/guest.js serializeMessage` 가 화이트리스트라 `meta` 가 원래 안 나간다(실측). 직원 화면 표시도 `!isClient` 일 때만(두 번째 겹).
+  - 별도 동의 두 scope 는 메일과 같이 **기본 워크스페이스에서만** 붙는다(`resolveWorkspace` 가 OPT_IN 을 뗀다).
+  - 화면 답장 라우트 본문을 `services/actions/mail_actions.sendReply` 로 **옮겼다**(라우트는 입력·HTTP 코드만 · `resolveAttachments`·`parseFromAliasId` 정본도 여기). 동작 불변 — 실호출 200/400/404·`sent_via NULL`.
+  - 도구는 `send_mail_reply`(tools/mail_send.js) — `draft_version` = **확인한 것의 지문**(`v2.` + 초안 시각·실제 To/Cc·메일함·스레드 마지막 메시지·첨부). 초안 시각만 쓰면 미리보기 뒤 새 메일이 와서 기본 받는 사람이 바뀌어도 나갔다(Fable 1차 차단 ①). 이 칸은 확인 토큰 지문에서 뺀다(`confirmFpOmit` — 1차엔 없는 값이라 넣으면 2회 흐름이 영영 안 맞는다, 차단 ②). `mail:send` 는 «읽기+쓰기» 연결만. 보낸 뒤 초안을 지운다(`mailDrafts.deleteDraft`). dev 처럼 발송이 꺼진 서버면 결과 `suppressed:true` + «실제로 안 나갔다고 말하라».
+  - 화면 표시는 «Claude 로 보냄»·«ChatGPT 로 보냄»(채팅과 같은 말) — 메일 상세 보낸 사람 줄 끝.
+  - 레지스트리 HIGH 이름 throw 와 가드 agentsurface 둘 다 `send_mail_reply` 하나만 예외(MEDIUM + `mail:send` 일 때만).
+- 실호출(dev, `runTool` + 화면 HTTP) 38/0 — 동의 없음 거절 · 목록 can_post/visible_to_customer · 미리보기 경고 · 고객 응답에 via 없음(직원엔 있음) · 스위치 끔 · 고객 방 10건 한도 · 메일 mail:send 없음/초안 없음/draft_version 다름/새 주소/숨은참조/다른 워크스페이스/스위치 끔/1시간 10통 거절 · 보냄 → `sent_via=agent:anthropic`·초안 지움·상세 응답 · 화면 답장 동작 불변.
+- **운영에서 켜려면**: 배포(마이그레이션 `migrate-mail-sent-via.js` 는 배포 슬롯) 뒤 운영 `.env` 에 `AGENT_CHAT_CUSTOMER_ENABLED=1`·`AGENT_MAIL_SEND_ENABLED=1` — 없으면 둘 다 꺼진 채(체크박스를 켜도 거절 + PlanQ 링크).
+
+## 6. Irene 에게 물을 것 (하나) — 답: A(2026-12-10)
 
 **클로드·챗지피티가 ① 고객 대화방에도 글을 올리고 ② 메일 답장을 PlanQ 로 실제 발송하게(둘 다 보내기 전 확인 + 시간당 한도) 열까요?**
 

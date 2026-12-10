@@ -1138,7 +1138,7 @@ router.put('/:businessId/:id/messages/:msgId', authenticateToken, attachWorkspac
     // 편집도 같은 규칙 — 내부 메모를 고치면 그 본문이 다시 나간다.
     if (io) {
       const room = isVisibleToClient(payload) ? `conv:${conv.id}` : `conv:${conv.id}:staff`;
-      io.to(room).emit('message:updated', payload);
+      io.to(room).emit('message:updated', room === `conv:${conv.id}` ? require('../services/actions/chat_actions').viaForRoom(payload) : payload);
     }
     await createAuditLog({ userId: req.user.id, businessId, action: 'message.edit', targetType: 'Message', targetId: msg.id });
     return successResponse(res, payload);

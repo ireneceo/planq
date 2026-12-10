@@ -5,7 +5,7 @@
 //
 //   prepareChatPost  — 판정만(쓰기 0): 방 찾기 · 프로젝트 고객 채널 규칙 · canAccessConversation · 안내방 · 보관 방
 //   postChatMessage  — 만들기 → 참여자 승격 → 응대 상태/Cue 초안 닫기 → 방송 → (선택)감사 → 알림 → 번역 → 안내방 → Cue 자동 응답 → 자동 추출
-//   agentPostTarget  — 외부 AI 가 올릴 수 있는 방인가(1단계: 고객 쪽이 하나도 없는 내부·그룹 방만)
+//   agentPostTarget  — 외부 AI 가 올릴 수 있는 방인가(내부·그룹 방 · 고객 쪽이 있는 방은 allowCustomer 일 때만 — 설계 §5-A)
 //
 // 카드(services/chatPost)·게스트 글(services/guestMessage)·공지(team_channel)·안내방 관리자 문은 범위 밖 — 옮기지 않았다.
 const { Op } = require('sequelize');
@@ -54,21 +54,30 @@ async function prepareChatPost(actor, { conversationId, businessId = null, isInt
  *   channel_type ∈ {internal, group} · client_id 없음 · 참여자 중 고객(role client)·게스트(is_guest) 0명.
  * @returns {Promise<{ok:true}|{ok:false, code:string}>}
  */
-async function agentPostTarget(conv) {
+async function agentPostTarget(conv, { allowCustomer = false } = {}) {
   if (!conv) return { ok: false, code: 'conversation_not_found' };
   const { isPlatformConversation } = require('../../middleware/access_scope');
   if (isPlatformConversation(conv)) return { ok: false, code: 'conversation_not_found' };
-  if (!['internal', 'group'].includes(conv.channel_type) || conv.client_id) return { ok: false, code: 'customer_room_not_enabled' };
+  // 고객 쪽이 있는 방(고객 채널·고객 연결·고객/게스트 참여자)은 2단계(설계 §5-A) — 별도 동의 scope + 스위치가 있을 때만 연다.
+  const customerSide = () => (allowCustomer ? { ok: true, customer: true } : { ok: false, code: 'customer_room_not_enabled' });
+  if (!['internal', 'group', 'customer'].includes(conv.channel_type)) return { ok: false, code: 'customer_room_not_enabled' };
+  if (conv.channel_type === 'customer' || conv.client_id) return customerSide();
   const { ConversationParticipant, User } = M();
-  // 참여자(viewer 제외 기본 범위) — 고객 쪽이 한 명이라도 있는 방이면 닫는다. 고객은 열어 보기만으로 내부 방에 들 수 없다(canAccessConversation).
+  // 참여자(viewer 제외 기본 범위) — 고객 쪽이 한 명이라도 있는 방이면 고객 방이다. 고객은 열어 보기만으로 내부 방에 들 수 없다(canAccessConversation).
   const parts = await ConversationParticipant.findAll({ where: { conversation_id: conv.id }, attributes: ['user_id', 'role'] });
-  if (parts.some((p) => p.role === 'client')) return { ok: false, code: 'customer_room_not_enabled' };
+  if (parts.some((p) => p.role === 'client')) return customerSide();
   const ids = parts.map((p) => p.user_id).filter(Boolean);
   if (ids.length) {
     const guests = await User.count({ where: { id: { [Op.in]: ids }, is_guest: true } });
-    if (guests > 0) return { ok: false, code: 'customer_room_not_enabled' };
+    if (guests > 0) return customerSide();
   }
-  return { ok: true };
+  return { ok: true, customer: false };
+}
+
+/** 고객이 들을 수 있는 방으로 다시 보내는 글(편집 등) — AI 가 고객 방에 올린 글(meta.via.customer)이면 via 를 뺀다.
+ *  직원만 있는 방의 글은 그대로(빼면 고친 직후 «… 로 보냄» 이 사라진다). */
+function viaForRoom(payload) {
+  return payload && payload.meta && payload.meta.via && payload.meta.via.customer ? withoutVia(payload) : payload;
 }
 
 /** meta.via 를 뺀 사본 — 고객이 듣는 방(conv:<id>)·고객 응답에는 «AI 로 보냄» 표시를 싣지 않는다(설계 §1.2). */
@@ -152,7 +161,7 @@ async function postChatMessage(prep, o = {}) {
       const { isVisibleToClient } = require('../../utils/messageVisibility');
       const visible = isVisibleToClient(fullJson);
       // 고객이 들을 수 있는 방(고객 채널·고객 연결)일 때만 뺀다 — 직원만 있는 방에서 빼면 먼저 도착한 사본에 표시가 없어 화면에서 빠진다.
-      const customerEars = conv.channel_type === 'customer' || !!conv.client_id;
+      const customerEars = conv.channel_type === 'customer' || !!conv.client_id || !!(o.via && o.via.customer);
       io.to(visible ? `conv:${conv.id}` : `conv:${conv.id}:staff`).emit('message:new', visible && customerEars ? withoutVia(fullJson) : fullJson);
       // 워크스페이스 전체(직원만) — 사적 방은 참여자에게만(services/convBroadcast, D3)
       require('../convBroadcast').emitConvWide(io, conv, 'message:new', fullJson).catch(() => {});
@@ -242,7 +251,7 @@ async function postChatMessage(prep, o = {}) {
               include: [{ model: User, as: 'sender', attributes: ['id', 'name', 'name_localized', 'is_guest'] }],
             });
             // 새 글 방송과 같은 조건 — 고객이 들을 수 있는 방에서만 via 를 뺀다(직원만 있는 방에서 빼면 번역 직후 «… 로 보냄» 이 사라진다).
-            const customerEars = conv.channel_type === 'customer' || !!conv.client_id;
+            const customerEars = conv.channel_type === 'customer' || !!conv.client_id || !!(o.via && o.via.customer);
             if (updated) io.to(room).emit('message:updated', customerEars ? withoutVia(updated.toJSON()) : updated.toJSON());
           }
         }
@@ -303,4 +312,4 @@ async function resolveVisibleMentions(conv, content, senderId) {
   return out;
 }
 
-module.exports = { prepareChatPost, postChatMessage, agentPostTarget, resolveVisibleMentions, withoutVia, done };
+module.exports = { prepareChatPost, postChatMessage, agentPostTarget, resolveVisibleMentions, withoutVia, viaForRoom, done };

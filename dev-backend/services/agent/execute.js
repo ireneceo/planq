@@ -130,8 +130,12 @@ async function runTool(p0, name, rawArgs, opts = {}) {
       const optIn = missing.filter((x) => cfg.OPT_IN_SCOPES.includes(x));
       const extra = { missing_scopes: missing };
       const mailOnlyDefault = optIn.map((x) => grants.mailDeniedReason(p, x)).find(Boolean);
-      if (mailOnlyDefault) { extra.reason = mailOnlyDefault; extra.default_workspace_id = p.defaultBusinessId; extra.hint = 'Mail on this connection is allowed only in the default workspace. Pass that workspace_id (or omit workspace_id) to read mail.'; }
-      else if (optIn.length) extra.hint = 'Reconnect PlanQ and allow email access in the consent screen.';
+      if (mailOnlyDefault) { extra.reason = mailOnlyDefault; extra.default_workspace_id = p.defaultBusinessId; extra.hint = 'This permission (mail, client chat rooms) is allowed only in the default workspace of this connection. Pass that workspace_id (or omit workspace_id).'; }
+      else if (optIn.length) {
+        // 별도 동의마다 동의 화면의 어느 체크박스인지 말한다(재연결 + 그 체크)
+        const box = optIn.includes('mail:send') ? '"Send mail replies"' : optIn.includes('chat_customer:write') ? '"Post to client chat rooms"' : 'email access';
+        extra.hint = `This needs a separate permission. Nothing was done. The user can reconnect PlanQ and tick ${box} in the consent screen.`;
+      }
       else {
         // 나중에 생긴 기능 — 무엇이 생기는지·어떻게 다시 연결하는지를 같은 안내 한 벌로(grants.reconnectAdvice, get_context 와 같다)
         const adv = grants.reconnectAdvice(p);
@@ -166,7 +170,11 @@ async function runTool(p0, name, rawArgs, opts = {}) {
       }
 
       const { idempotency_key: k, confirmation_token: ct, ...rest } = args;
-      const fp = crypto.createHash('sha256').update(`${p.grantId}|${p.businessId}|${name}|${stableStringify(rest)}`).digest('hex');
+      // confirmFpOmit — 미리보기가 «돌려주는» 값을 2차에 싣는 칸(send_mail_reply 의 draft_version)은 지문에서 뺀다.
+      //   1차엔 그 값이 없으므로 넣으면 토큰이 영영 안 맞는다(2026-12-10 Fable 차단 2). 그 칸은 핸들러가 직접 비교해 지킨다.
+      const fpRest = Array.isArray(tool.confirmFpOmit) && tool.confirmFpOmit.length
+        ? Object.fromEntries(Object.entries(rest).filter(([key]) => !tool.confirmFpOmit.includes(key))) : rest;
+      const fp = crypto.createHash('sha256').update(`${p.grantId}|${p.businessId}|${name}|${stableStringify(fpRest)}`).digest('hex');
       execFp = fp;
 
       // MEDIUM — 확인 2단계(설계 §7, provider 와 무관). 토큰 없이 오면 **실행하지 않고** 미리보기 + 1회용 토큰을 준다.

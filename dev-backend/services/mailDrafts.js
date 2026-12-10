@@ -30,4 +30,9 @@ function isBlankHtml(html) {
   return !String(html).replace(/<[^>]*>/g, '').replace(/&nbsp;| /g, ' ').trim();
 }
 
-module.exports = { draftThreadKey, findDraft, upsertDraft, isBlankHtml };
+/** 본인 초안 지우기 — 발송한 초안 정리(AI 답장 보내기 뒤 · 화면은 DELETE /email-drafts 로 같은 일을 한다). @returns {Promise<number>} */
+async function deleteDraft({ businessId, userId, threadId }) {
+  return EmailDraft.destroy({ where: { business_id: businessId, user_id: userId, thread_id: draftThreadKey(threadId) } });
+}
+
+module.exports = { draftThreadKey, findDraft, upsertDraft, isBlankHtml, deleteDraft };

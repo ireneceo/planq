@@ -1,4 +1,6 @@
 {
+  "sentViaAgent": "Sent via {{app}}",
+  "sentViaAgentGeneric": "AI app",
   "search": {
     "placeholder": "Search mail (subject·content·sender)",
     "clear": "Clear search",

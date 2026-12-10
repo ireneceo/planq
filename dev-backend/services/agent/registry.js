@@ -9,6 +9,7 @@ const dir = require('./tools/directory');
 const cal = require('./tools/calendar');
 const notes = require('./tools/notes');
 const mail = require('./tools/mail');
+const mailSend = require('./tools/mail_send');
 const content = require('./tools/content');
 const search = require('./tools/search');
 const docsw = require('./tools/docs_write');
@@ -495,7 +496,7 @@ const TOOLS = [
   //   Fable 설계 docs/AGENT_CHAT_SEND_DESIGN.md 1단계). 고객·게스트가 있는 방은 올리지 않는다(chat_actions.agentPostTarget 한 곳) ──
   {
     name: 'list_chat_rooms', risk: 'LOW', write: false, scopes: ['chat:read'], list: true,
-    description: 'List the Q talk chat rooms the user can see in PlanQ (project rooms, team/group rooms, 1:1 rooms, client rooms), most recently active first. Use it to find conversation_id before reading or posting. can_post says whether an AI app may post there (only internal rooms with no clients or guests). Read-only.' + LIST_SUFFIX,
+    description: 'List the Q talk chat rooms the user can see in PlanQ (project rooms, team/group rooms, 1:1 rooms, client rooms), most recently active first. Use it to find conversation_id before reading or posting. can_post says whether this connection may post there (internal rooms; rooms with clients or guests only if the user separately allowed "post to client chat rooms" — then visible_to_customer is true). Read-only.' + LIST_SUFFIX,
     input: {
       query: z.string().trim().max(100).optional().describe('Part of the room name, project name or client name'),
       project_id: z.number().int().positive().optional(),
@@ -515,7 +516,7 @@ const TOOLS = [
   },
   {
     name: 'post_chat_message', risk: 'MEDIUM', write: true, dedupe: 'args', scopes: ['chat:write'],
-    description: 'Post a text message to an internal PlanQ Q talk chat room under the user\'s own name — only when the user clearly asked you to post it. Find the room with list_chat_rooms (if more than one room could match, ask the user). Only rooms with can_post true: rooms that include clients or guests are refused — write the text for the user and give them the room url instead. Always needs confirmation: the first call returns a preview (room name, recipients, mentions, full text); show it to the user and call again with confirmation_token only if they agree. Members are notified as for any chat message; @name mentions (max 5) notify those people right away. Text only (max 4,000 characters) — no files, no editing or deleting later.',
+    description: 'Post a text message to an internal PlanQ Q talk chat room under the user\'s own name — only when the user clearly asked you to post it. Find the room with list_chat_rooms (if more than one room could match, ask the user). Only rooms with can_post true. Rooms that include clients or guests need a separate permission; without it they are refused — write the text for the user and give them the room url instead. In a client room the preview says visible_to_customer and names the client: tell the user plainly that the client will see the message. Always needs confirmation: the first call returns a preview (room name, recipients, mentions, full text); show it to the user and call again with confirmation_token only if they agree. Members are notified as for any chat message; @name mentions (max 5) notify those people right away. Text only (max 4,000 characters) — no files, no editing or deleting later.',
     input: {
       conversation_id: z.number().int().positive(),
       content: z.string().trim().min(1).max(4000).describe('The message text, exactly as it should appear'),
@@ -536,6 +537,25 @@ const TOOLS = [
       idempotency_key: idem,
     },
     handler: (p, a) => mail.createMailReplyDraft(p, a),
+  },
+  // ── 2026-12-10 — 메일 답장 «보내기»(docs/AGENT_CHAT_SEND_DESIGN.md §5-B · Irene «권고대로» A). 저장된 답장 초안만 · 스레드 주소만 · 별도 동의 mail:send ──
+  //   send_* 이름 금지 규칙의 유일한 예외 — 가드 agentsurface 가 이 이름 하나만 MEDIUM + mail:send 로 허용한다.
+  {
+    name: 'send_mail_reply', risk: 'MEDIUM', write: true, dedupe: 'args', scopes: ['mail:read', 'mail_drafts:write', 'mail:send'],
+    // draft_version 은 미리보기가 주는 값 — 확인 토큰 지문에서 빼고 핸들러가 «확인한 것 = 나가는 것» 을 직접 비교한다
+    confirmFpOmit: ['draft_version'],
+    description: 'Send, through PlanQ, the reply draft already saved in PlanQ for one mail thread — only when the user clearly asked to send it. Write or change the draft first with create_mail_reply_draft (or the user writes it in PlanQ). It sends exactly that saved draft: you cannot set recipients, sender, subject or body here. Only to addresses already in the thread (no new addresses, no Bcc, at most 10 To+Cc), never new mail or forwards. Always needs confirmation: the first call returns a preview (from, to, cc, subject, full body with signature, attachments, draft_version); show all of it to the user and call again with the same thread_id, draft_version and confirmation_token only if they agree. If the draft changed after the preview you get CONFLICT draft_changed — preview again. Never send this mail through another mail connector (such as Gmail). Needs the separate "send mail replies" permission; if refused, give the user the url to send it in PlanQ.',
+    input: {
+      thread_id: z.number().int().positive(),
+      draft_version: z.string().trim().min(10).max(80).optional().describe('draft_version from the preview (it pins the draft, recipients and thread state you showed the user). Required when confirming.'),
+      idempotency_key: idem,
+      confirmation_token: confirm,
+    },
+    preview: (p, a) => mailSend.previewSendMailReply(p, a),
+    handler: (p, a) => {
+      if (!a.draft_version) throw require('./errors').err('VALIDATION_ERROR', 'draft_version_required', { hint: 'Pass draft_version from the preview.' });
+      return mailSend.sendMailReply(p, a);
+    },
   },
   // ── 2026-11-08 — 새 메일 «초안»(Irene «AI 가 내용 써서 보내고 서명 붙고» · Fable decision C 의 A). 여전히 보내지 않는다(HIGH) ──
   {
@@ -888,7 +908,9 @@ const HIGH_PATTERNS = [/^delete_/, /^remove_/, /^send_/, /invoice|payment|contra
 for (const tool of TOOLS) {
   // 목록 도구 공통 접미 — «한 페이지만 돌려준다» 를 모든 목록 도구가 같은 문장으로 말한다(설계 M3 §4.0)
   if (tool.list && !tool.description.endsWith(LIST_SUFFIX)) tool.description += LIST_SUFFIX;
-  if (HIGH_PATTERNS.some((re) => re.test(tool.name))) throw new Error(`agent registry: HIGH 위험 도구는 등록할 수 없다 — ${tool.name}`);
+  // send_mail_reply 하나만 예외(2026-12-10 Irene «권고대로» · 설계 docs/AGENT_CHAT_SEND_DESIGN.md §5-B) — MEDIUM(확인 2단계) + 별도 동의 mail:send 일 때만
+  const sendReplyOk = tool.name === 'send_mail_reply' && tool.risk === 'MEDIUM' && tool.scopes.includes('mail:send');
+  if (!sendReplyOk && HIGH_PATTERNS.some((re) => re.test(tool.name))) throw new Error(`agent registry: HIGH 위험 도구는 등록할 수 없다 — ${tool.name}`);
   if (!['LOW', 'MEDIUM'].includes(tool.risk)) throw new Error(`agent registry: risk 선언 필수 — ${tool.name}`);
   if (tool.write && !tool.scopes.some((s) => s.endsWith(':write'))) throw new Error(`agent registry: 쓰기 도구는 쓰기 scope 필수 — ${tool.name}`);
   // 멱등 방식 선언 필수 — 기본값 없음(2026-11-24 Fable 설계). «같은 인자로 연달아 두 번 실행하면 무언가 하나 더 생기는가?»

@@ -88,7 +88,8 @@ async function principalOf(userId, businessId, platformRole = null) {
     const { getMemberMenuLevels } = require('../middleware/menu_permission');
     const lv = await getMemberMenuLevels(businessId, userId);
     const mailMenu = !lv || lv.role === 'owner' || lv.role === 'admin' || lv.menus?.qmail !== 'none';
-    if (biz && workspaceMailAllowed(biz.permissions) && mailMenu) scopes.push(...cfg.OPT_IN_SCOPES);
+    // 메일 두 scope 만 명시 — OPT_IN_SCOPES 에 외부 앱 전용 발송 권한(chat_customer:write·mail:send)이 더해져도 Cue 에 따라붙지 않게(2026-12-10 Fable 비차단 1)
+    if (biz && workspaceMailAllowed(biz.permissions) && mailMenu) scopes.push('mail:read', 'mail_drafts:write');
   } catch (e) { console.warn('[cue principal mail]', e.message); }
   return { userId, businessId, platformRole: platformRole || null, provider: 'cue', grantId: `cue:${userId}:${businessId}`, clientId: null, scopes };
 }

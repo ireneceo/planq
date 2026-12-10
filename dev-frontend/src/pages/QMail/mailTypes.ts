@@ -105,6 +105,8 @@ export interface Message {
   sender_user_id?: number | null;
   sender_name?: string | null;
   sender_source?: 'planq' | 'address' | null;
+  // AI 앱이 PlanQ 로 보낸 답장 — 'agent:anthropic' 등(2026-12-10 docs/AGENT_CHAT_SEND_DESIGN.md §5-B). 사람 발송은 null
+  sent_via?: string | null;
   // 2026-10-30 — 저장된 본문 번역 { ko: '…' }. 있으면 버튼이 «번역 보기» 이고 누르면 AI 없이 바로 편다.
   translations?: Record<string, string>;
   delivery_error?: string | null;

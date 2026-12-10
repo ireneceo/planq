@@ -65,7 +65,7 @@ router.get('/oauth/request/:id', authenticateToken, async (req, res, next) => {
 router.post('/oauth/consent', authenticateToken, consentLimit, async (req, res, next) => { // audit-exempt: 감사는 grants.auditGrantPerWorkspace 가 쓴다(agent_grant.create — 연결이 닿는 워크스페이스마다 한 줄)
   try {
     if (!cfg.enabled() || !cfg.tokenSecret()) return errorResponse(res, 'agent_disabled', 404);
-    const { request_id, business_id, access, approve, mail, mail_drafts, extra_business_ids } = req.body || {};
+    const { request_id, business_id, access, approve, mail, mail_drafts, chat_customer, mail_send, extra_business_ids } = req.body || {};
     const row = await store.get('agent_authreq', String(request_id || ''));
     if (!row) return errorResponse(res, 'request_expired', 404);
     const p = row.payload || {};
@@ -105,7 +105,16 @@ router.post('/oauth/consent', authenticateToken, consentLimit, async (req, res, 
     }
     // 답장 초안(M3-c) — 메일 읽기를 허용했을 때만 붙는다(grantedScopes 도 mail 없이는 붙이지 않는다). 메일 없이 요청하면 거절해서 알린다.
     if (mail_drafts === true && !wantsMail) return errorResponse(res, 'drafts_need_mail', 400);
-    const scopes = grants.grantedScopes(p.scopes, access === 'write' ? 'write' : 'read', { mail: wantsMail, mail_drafts: wantsMail && mail_drafts === true });
+    // 답장 보내기(§5-B)는 답장 초안을 허용했을 때만 · 고객 대화방 글(§5-A)은 «읽기+쓰기» 일 때만 — 조용히 빼지 않고 거절해서 알린다.
+    if (mail_send === true && !(wantsMail && mail_drafts === true)) return errorResponse(res, 'send_needs_drafts', 400);
+    if (chat_customer === true && access !== 'write') return errorResponse(res, 'customer_chat_needs_write', 400);
+    // 보내기는 «읽기만 — 아무것도 바꾸지 않습니다» 와 맞지 않는다 → 읽기+쓰기일 때만(2026-12-10 Fable 비차단 2)
+    if (mail_send === true && access !== 'write') return errorResponse(res, 'mail_send_needs_write', 400);
+    const scopes = grants.grantedScopes(p.scopes, access === 'write' ? 'write' : 'read', {
+      mail: wantsMail, mail_drafts: wantsMail && mail_drafts === true,
+      mail_send: wantsMail && mail_drafts === true && mail_send === true,
+      chat_customer: access === 'write' && chat_customer === true,
+    });
     if (!scopes.length) return errorResponse(res, 'no_scopes', 400);
 
     const prov = cfg.providerForRedirect(p.redirect_uri);
@@ -145,6 +154,9 @@ router.get('/grants', authenticateToken, async (req, res, next) => {
       access: (g.scopes || []).some((s) => cfg.WRITE_SCOPES.includes(s)) ? 'write' : 'read',
       // 「메일 포함」 칩 — 어느 연결이 메일을 보는지 사람이 알아야 끊을 수 있다(설계 §3.1)
       mail: (g.scopes || []).includes('mail:read'),
+      // 고객에게 나가는 두 권한 — 어느 연결이 할 수 있는지 사람이 보고 끊을 수 있게(설계 §5)
+      mail_send: (g.scopes || []).includes('mail:send'),
+      chat_customer: (g.scopes || []).includes('chat_customer:write'),
       // ★ underscored 모델 — 속성 이름은 createdAt(g.created_at 은 undefined 라 «연결:» 날짜가 빈칸이었다)
       connected: !!g.activated_at, created_at: g.createdAt, last_used_at: g.last_used_at,
       // 이 연결이 닿는 워크스페이스 — 해제하면 전부가 끊긴다(화면이 확인창에 적는다)

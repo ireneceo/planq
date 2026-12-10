@@ -8,6 +8,7 @@
 //   "맨 위로" 가 항상 정답이라 스크롤 앵커 계산 자체가 없다 (Irene: "최신이 위여야 하는데").
 //   접기 상태는 부모가 쥔다 — 스레드 전환 초기화가 부모의 detail 로드와 같은 phase 여야 하므로.
 import React from 'react';
+import styled from 'styled-components';
 import type { TFunction } from 'i18next';
 // 타입 정본은 MailPage — type-only import 라 런타임 순환이 생기지 않는다
 import type { Message, toAddrList as ToAddrList } from './mailTypes';
@@ -100,6 +101,13 @@ export default function ThreadMessages(p: Props) {
       : (m.sender_name || m.sent_by_name || m.from_name || '');
     return name ? `${name} <${addr}>` : `<${addr}>`;
   };
+  // AI 앱이 보낸 답장이면 발신 줄 끝에 «Claude 로 보냄» — 채팅(chat.viaAgent)과 같은 말
+  const viaAgentLabel = (m: Props['messages'][number]): string => {
+    const v = m.direction === 'outbound' && m.sent_via && m.sent_via.startsWith('agent:') ? m.sent_via.slice(6) : '';
+    if (!v) return '';
+    const app = v === 'openai' ? 'ChatGPT' : v === 'anthropic' ? 'Claude' : (t('sentViaAgentGeneric', { defaultValue: 'AI 앱' }) as string);
+    return t('sentViaAgent', { app, defaultValue: '{{app}} 로 보냄' }) as string;
+  };
   // 받는 사람·참조·숨은참조 주소도 누르면 주소 메뉴(이 주소의 메일 보기·복사·새 메일·고객) — 2026-11-25 Irene
   //   «내가 보낸 메일에서 받은 사람 정보 … 아예 클릭이 안돼». 보낸 사람 주소만 메뉴였고 이 줄들은 글자를 이어 붙였다.
   //   스팸 분류는 뺀다 — 받는 쪽 주소(우리 주소·우리가 보낸 상대)를 스팸 규칙으로 만들면 안 된다.
@@ -122,7 +130,9 @@ export default function ThreadMessages(p: Props) {
   const renderOutboundSender = (m: Props['messages'][number]): React.ReactNode => {
     const label = outboundSenderLabel(m);
     const addr = m.from_email || accountEmail;
-    if (!addressActions || !addr) return label;
+    const via = viaAgentLabel(m);
+    const viaNode = via ? <ViaAgentMark data-testid="mail-sent-via-agent">{via}</ViaAgentMark> : null;
+    if (!addressActions || !addr) return <>{label}{viaNode}</>;
     const name = label.slice(0, Math.max(0, label.lastIndexOf('<'))).trim();
     return (
       <>
@@ -135,6 +145,7 @@ export default function ThreadMessages(p: Props) {
           onSaveClient={addressActions.onSaveClient}
         />
         {'>'}
+        {viaNode}
       </>
     );
   };
@@ -594,3 +605,12 @@ export default function ThreadMessages(p: Props) {
     </>
   );
 }
+
+// AI 앱이 보낸 답장 표시 — 채팅 «Claude 로 보냄»(ChatPanel EditedMark)과 같은 결(작은 회색 글자)
+const ViaAgentMark = styled.span`
+  margin-left: 6px;
+  font-size: 0.75rem;
+  color: #94A3B8;
+  font-style: italic;
+  white-space: nowrap;
+`;
