@@ -100,6 +100,19 @@ async function searchDocuments(p, a) {
   return { ...pageOf(items, count, pg), content_note: CONTENT_NOTE };
 }
 
+// 문서 본문 글 — 원본(content_json)에서 블록마다 줄을 나눠 끝까지. 문단 사이 빈 줄 · 문단 안 줄바꿈(hardBreak)은 줄바꿈.
+//   create/append 결과의 stored_chars·tail 과 get_document 가 이 한 함수를 쓴다(셈이 갈리면 «잘렸나» 를 또 못 가른다).
+//   원본이 없거나 깨진 옛 행만 검색 글자로 물러선다.
+const STORED_BODY_MAX = 5000000;
+function storedBody(post) {
+  const raw = post && post.content_json;
+  if (raw) {
+    const blocks = require('../../../routes/posts').extractBlockText(raw, { maxChars: STORED_BODY_MAX });
+    if (blocks.length) return { text: blocks.join('\n\n') };
+  }
+  return { text: String((post && post.content_text) || '') };
+}
+
 async function getDocument(p, a) {
   await assertMenu(p, 'qdocs', 'read');
   const { Post, PostAttachment, File, User } = require('../../../models');
@@ -133,7 +146,8 @@ async function getDocument(p, a) {
   } else {
     const offset = Math.max(0, a.offset || 0);
     const max = Math.min(20000, a.max_chars || 6000);
-    const full = String(post.content_text || '');
+    // 원본(content_json)을 끝까지 — 검색 글자(content_text)는 상한이 있고 줄바꿈이 없다(2026-12-10 클로드 피드백 ①)
+    const full = storedBody(post).text;
     const piece = full.slice(offset, offset + max);
     const next = offset + piece.length < full.length ? offset + piece.length : null;
     Object.assign(out.document, { content_text: piece, content_total_chars: full.length, offset, next_offset: next, truncated_fields: next != null ? ['content_text'] : [] });
@@ -401,5 +415,5 @@ async function getKnowledgeItem(p, a) {
 
 module.exports = {
   searchDocuments, getDocument, listFiles, searchMeetingNotes, getMeetingNote, searchKnowledge, getKnowledgeItem,
-  isRestricted, isFinancialDoc, CONTENT_NOTE,
+  isRestricted, isFinancialDoc, CONTENT_NOTE, storedBody,
 };

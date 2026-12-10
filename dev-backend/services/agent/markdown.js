@@ -2,7 +2,7 @@
 //
 // ChatGPT·Claude 는 문서를 마크다운으로 쓴다. Q docs 편집기는 TipTap JSON 을 저장한다.
 // 지원: 제목(# ~ ###) · 글머리(-, *) · 번호(1.) · 인용(>) · 구분선(---) · 코드 블록(```) · 굵게(**) · 기울임(*·_) ·
-//       링크([글](주소) — http(s)·mailto 만) · 표(GitHub 파이프 표 — 머리줄 + `|---|:---:|` 구분 줄, 2026-11-16) · 빈 줄 = 문단 구분. 그 밖의 문법은 **글자 그대로** 남긴다(지우지 않는다).
+//       링크([글](주소) — http(s)·mailto 만) · 문단 안 줄바꿈 한 번 = 줄 나누기(2026-12-10) · 표(GitHub 파이프 표 — 머리줄 + `|---|:---:|` 구분 줄, 2026-11-16) · 빈 줄 = 문단 구분. 그 밖의 문법은 **글자 그대로** 남긴다(지우지 않는다).
 // ★ HTML 은 해석하지 않는다 — `<script>` 같은 것은 글자 그대로 텍스트 노드가 된다(편집기·렌더러가 이스케이프한다).
 const SAFE_HREF = /^(https?:\/\/|mailto:)/i;
 
@@ -25,6 +25,14 @@ function inline(text) {
 }
 
 const para = (t) => ({ type: 'paragraph', content: inline(t) });
+// 문단 안 한 번 줄바꿈 = 줄 나누기(hardBreak) — 2026-12-10 Irene(클로드 피드백 ④) «시처럼 한 줄씩 끊어 쓴 원고가 한 줄로 합쳐진다».
+//   일반 마크다운은 줄바꿈 한 번을 공백으로 합치지만, AI 가 보내는 원고는 줄을 뜻으로 나눈다. 빈 줄은 여전히 문단 구분.
+//   줄마다 inline 을 따로 돌린다 — 굵게·링크가 줄을 넘어 이어지지 않는다(넘는 경우는 글자 그대로 남는다).
+const paraLines = (lines) => {
+  const out = [];
+  lines.forEach((l, i) => { if (i) out.push({ type: 'hardBreak' }); out.push(...inline(l)); });
+  return { type: 'paragraph', content: out };
+};
 
 // ── 표(GFM 파이프 표, 2026-11-16 — Irene «챗지피티랑 클로드가 문서 보내면 표가 제대로 안 들어가») ──
 //   머리줄 + 구분 줄(`|---|:---:|`) 이 있어야 표다. 구분 줄 없는 `a | b` 문장은 문단 그대로.
@@ -84,7 +92,7 @@ function markdownToDoc(md) {
   let buf = [];          // 문단 줄
   let list = null;       // { type, items }
   let code = null;       // 코드 블록 줄
-  const flushPara = () => { if (buf.length) { content.push(para(buf.join(' ').trim())); buf = []; } };
+  const flushPara = () => { if (buf.length) { content.push(paraLines(buf)); buf = []; } };
   const flushList = () => { if (list) { content.push({ type: list.type, content: list.items.map((t) => ({ type: 'listItem', content: [para(t)] })) }); list = null; } };
   for (let li = 0; li < lines.length; li += 1) {
     const raw = lines[li];
@@ -131,6 +139,7 @@ function markdownToDoc(md) {
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 function textToHtml(n) {
+  if (n.type === 'hardBreak') return '<br>';
   let out = esc(n.text || '');
   for (const m of n.marks || []) {
     if (m.type === 'bold') out = `<strong>${out}</strong>`;

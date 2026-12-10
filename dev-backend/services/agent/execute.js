@@ -58,11 +58,22 @@ function audit(p, tool, args, result) {
 /** 실제 위험도 — 인자에 따라 올라가는 도구(create_event: 참석자·Meet)는 riskOf 가 정한다. */
 const riskOf = (tool, args) => (tool.riskOf ? tool.riskOf(args || {}) : tool.risk);
 
+// 입력 거절 봉투 — 글이 길어 걸렸으면 그 사실과 한도를 따로 알린다(2026-12-10 클로드 피드백 ①:
+//   «잘린 문서가 성공으로 저장되는 게 제일 위험» — 저장하지 않고 reason·limit 으로 거절한다. MCP 는 SDK 가 같은 max 로 먼저 거절한다).
+function inputError(zerr) {
+  const fields = zerr.issues.map((i) => ({ path: i.path.join('.'), message: i.message }));
+  const long = zerr.issues.find((i) => i.code === 'too_big' && i.type === 'string');
+  if (!long) return err('VALIDATION_ERROR', 'invalid_input', { fields });
+  return err('VALIDATION_ERROR', 'invalid_input', { fields, reason: 'CONTENT_TOO_LONG', field: long.path.join('.'), limit: Number(long.maximum),
+    hint: 'Nothing was saved. Split the text: create with the first part, then add the rest with append_to_document (up to 50,000 characters per call).' });
+}
+
 /**
  * 앱 안 Cue 의 «제안» — 쓰기 도구를 **실행하지 않고** 검증·미리보기만 한다(docs/CUE_REGISTRY_FOLD_DESIGN.md A).
  *   /help 가 부르는 유일한 쓰기 쪽 함수다. 여기서 handler 를 부르면 안 된다(가드 cuetools).
  * @returns {{ ok:true, args, risk, preview } | { ok:false, error }}
  */
+
 async function proposeTool(p, name, rawArgs) {
   const tool = byName.get(name);
   if (!tool || !tool.write || (tool.appOnly && !(p && p.provider === 'cue'))) return envelope(err('NOT_FOUND', 'unknown_tool'));
@@ -71,7 +82,7 @@ async function proposeTool(p, name, rawArgs) {
     const missing = tool.scopes.filter((s) => !(p.scopes || []).includes(s));
     if (missing.length) throw err('PERMISSION_DENIED', 'scope', { missing_scopes: missing });
     const parsed = z.object(tool.input).strict().safeParse(rawArgs || {});
-    if (!parsed.success) throw err('VALIDATION_ERROR', 'invalid_input', { fields: parsed.error.issues.map((i) => ({ path: i.path.join('.'), message: i.message })) });
+    if (!parsed.success) throw inputError(parsed.error);
     const args = parsed.data;
     const preview = typeof tool.preview === 'function' ? await tool.preview(p, args) : null;
     return { ok: true, args, risk: riskOf(tool, args), preview };
@@ -149,7 +160,7 @@ async function runTool(p0, name, rawArgs, opts = {}) {
     // 입력 검증 — MCP SDK 가 이미 했지만 이 함수를 다른 입구(Cue 등)가 부를 때를 위해 한 번 더(.strict: 모르는 칸 거절)
     const parsed = z.object(tool.input).strict().safeParse(args);
     if (!parsed.success) {
-      throw err('VALIDATION_ERROR', 'invalid_input', { fields: parsed.error.issues.map((i) => ({ path: i.path.join('.'), message: i.message })) });
+      throw inputError(parsed.error);
     }
     args = parsed.data;
     // 서버 열쇠는 도구마다 받는 칸이 허용목록이다(FIX-3) — 모르는 칸을 조용히 버리지 않고 거절

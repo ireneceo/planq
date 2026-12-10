@@ -104,7 +104,8 @@ async function buildAndCreatePost(opts) {
     });
     for (const p of posts) {
       srcLevels.push(p.security_level || 'general');
-      let text = String(p.content_text || '').trim();
+      // 검색 글자 상한이 5,000 → 100,000 으로 늘었다(2026-12-10) — 브리프 재료는 종전 크기 그대로(AI 비용 불변)
+      let text = String(p.content_text || '').trim().slice(0, 5000);
       if (!text && p.content_json) {
         // content_json 이 TipTap 객체 — text 노드만 평면화
         try {

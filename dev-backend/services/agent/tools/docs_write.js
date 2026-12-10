@@ -33,11 +33,21 @@ async function loadReadable(p, postId) {
   return post;
 }
 
+// 저장된 본문 글자 — 원본(content_json)에서 다시 뽑는다(2026-12-10 클로드 피드백 ①).
+//   옛 content_chars 는 검색 글자(content_text, 그때 5,000자에서 잘림) 길이라 1만 4천 자를 보내도 5000 이 왔다 —
+//   AI 가 «저장이 잘렸나» 를 가를 수 없었다. get_document 와 같은 함수(storedBody)로 센다.
 function shape(post) {
+  const { text } = require('./content').storedBody(post);
   return {
     post_id: post.id, title: post.title, project_id: post.project_id || null,
-    visibility: post.vlevel || null, content_chars: String(post.content_text || '').length, url: docUrl(post.id),
+    visibility: post.vlevel || null, stored_chars: text.length,
+    tail: text.slice(-80),
+    url: docUrl(post.id),
   };
+}
+// 보낸 마크다운을 같은 규칙으로 센 글자 수 — stored_chars 와 같은 단위(마크다운 기호·빈 줄 제외)
+function bodyOf(md) {
+  return require('./content').storedBody({ content_json: markdownToDoc(md || '') }).text;
 }
 
 // ── create_document ────────────────────────────────────────
@@ -84,7 +94,8 @@ async function createDocument(p, a, actor) {
     if (lr.ok) post = lr.data.post;
   }
   const att = files.length ? await fa.attachAfterCreate('document', p, actor, post, files) : {};
-  return { document: shape(post), created: true, ...att, upload_url: fa.uploadUrl('document', post.id), files_hint: fa.FILES_HINT,
+  const doc = shape(post); const sent = bodyOf(a.content).length;
+  return { document: doc, created: true, sent_chars: sent, complete: doc.stored_chars === sent, ...att, upload_url: fa.uploadUrl('document', post.id), files_hint: fa.FILES_HINT,
     visible_to: visibleTo(post.vlevel),
     note: post.vlevel === 'L1' ? 'Created in PlanQ Q docs as «Only me» — nobody else in the workspace can see it.' : 'Created in PlanQ Q docs. Who can see it: visible_to (same levels as the app). The user can change it in the app.' };
 }
@@ -95,7 +106,11 @@ async function appendToDocument(p, a, actor) {
   await loadReadable(p, a.document_id);
   const r = await actions().updatePostContent(actor, { businessId: p.businessId, postId: a.document_id, contentJson: markdownToDoc(a.content), mode: 'append' });
   if (!r.ok) throw failOf(r);
-  return { document: shape(r.data.post), appended: true };
+  const doc = shape(r.data.post);
+  const added = bodyOf(a.content);
+  // 덧붙인 글이 본문 끝에 그대로 있는가 — 끝 문장으로 판정(보낸 것의 끝 = 저장된 끝)
+  const end = added.slice(-80);
+  return { document: doc, appended: true, appended_chars: added.length, complete: doc.tail.endsWith(end) || end.endsWith(doc.tail) };
 }
 
 // ── update_document (MEDIUM — 덮어쓰기) ─────────────────────
@@ -108,7 +123,7 @@ async function previewUpdate(p, a) {
   const post = chk.data.post;
   return {
     document: { post_id: post.id, title: post.title, url: docUrl(post.id) },
-    before: { title: post.title, content_chars: String(post.content_text || '').length },
+    before: { title: post.title, stored_chars: require('./content').storedBody(post).text.length },
     after: { title: a.title || post.title, content: a.content !== undefined ? 'replaced (previous version stays in the document history)' : 'unchanged' },
   };
 }
