@@ -197,52 +197,15 @@ router.post('/:conversationId/:messageId/link-existing',
         where: { id: req.params.messageId, conversation_id: req._conversation.id },
       });
       if (!msg) return errorResponse(res, 'message_not_found', 404);
-      if (msg.sender_id !== req.user.id) return errorResponse(res, 'forbidden', 403);
 
-      // ★ 휴지통 파일은 붙이지 않는다 — 원본이 휴지통이면 채팅에도 없다는 계약(services/chatAttachmentTrash)의 입구(Fable 게이트 C1)
-      const file = await FileModel.findOne({
-        where: { id: file_id, business_id: req._conversation.business_id, deleted_at: null }
-      });
-      if (!file) return errorResponse(res, 'file_not_found', 404);
-      // ★ 붙이는 사람이 **볼 수 있는 파일만** — 못 보는 파일(남의 개인 L1 등)을 붙이면 대화방 전원·사본 경로로 퍼진다.
-      if (!(await require('../middleware/imageViewer').canUserSeeFile(req.user.id, req.user.platform_role, file))) {
-        return errorResponse(res, 'file_not_found', 404);   // 존재 은닉 — 볼 수 없는 파일은 없는 것이다
-      }
-
-      // file_path 를 항상 backend 루트 기준 상대경로로 정규화.
-      // routes/files.js 는 절대경로(req.file.path)로 저장. /raw·/public 의 path.join(__dirname, '..', X)
-      // 이 절대경로면 잘못된 결과 → 이미지 깨짐. 여기서 한 번 정규화해서 일관성 유지.
-      const backendRoot = path.join(__dirname, '..');
-      const relPath = path.isAbsolute(file.file_path)
-        ? path.relative(backendRoot, file.file_path)
-        : file.file_path;
-
-      const created = await MessageAttachment.create({
-        message_id: msg.id,
-        file_name: file.file_name,
-        file_path: relPath,
-        file_size: file.file_size,
-        mime_type: file.mime_type,
-        storage_provider: file.storage_provider || 'planq',
-        external_id: file.external_id || null,
-        external_url: file.external_url || null,
-        file_id: file.id,
-      });
-
-      require('../services/auditService').logAudit(req, { action: 'message.attach_existing', targetType: 'message', targetId: msg.id, businessId: req._conversation.business_id, newValue: { file_id: file.id, conversation_id: req._conversation.id } }); // 감사 — 붙이는 순간 대화방 전원에게 열린다
-      // 산 첨부가 붙었으니 «본문 없이 첨부 전부 숨김» 깃발을 다시 맞춘다(Fable 게이트 B1 — 숨긴 첨부가 있던 메시지일 때만 일이 있다)
-      if (msg.meta && msg.meta.att_trashed) { await require('../services/chatAttachmentTrash').refreshMessageFlags([msg.id]); await msg.reload(); }
-      const io = req.app.get('io');
-      if (io) {
-        // ★ 2026-11-06 — 내부 메모·미승인 초안의 첨부는 직원 방으로만. `conv:<id>` 에는 고객이 있다 —
-        //   message:new 는 막아 놓고(conversations.js) 첨부 이벤트만 열려 있어 파일명·미리보기 주소가 고객 소켓에 갔다.
-        io.to(isVisibleToClient(msg) ? `conv:${req._conversation.id}` : `conv:${req._conversation.id}:staff`).emit('message:attachment', {
-          message_id: msg.id,
-          attachment: serializeMessageAttachment(created),
-        });
-      }
-
-      successResponse(res, serializeMessageAttachment(created), 'Existing file linked', 201);
+      // 몸통은 행동 계층 한 곳(외부 AI post_chat_message.file_ids 도 같은 함수 — 2026-12-10 docs/AGENT_FILE_HANDOFF_DESIGN.md §2.1):
+      //   보낸 사람 확인 · 휴지통 제외 · 볼 수 있는 파일만(존재 은닉 404) · 경로 정규화 · 감사 · att_trashed 깃발 · 방송(:staff 구분)
+      const r = await require('../services/actions/chat_actions').attachExistingFiles(
+        { userId: req.user.id, platformRole: req.user.platform_role },
+        { conv: req._conversation, msg, fileIds: [file_id], io: req.app.get('io'), req },
+      );
+      if (!r.ok) return errorResponse(res, r.code, r.http);
+      successResponse(res, r.data.attached[0], 'Existing file linked', 201);
     } catch (err) { next(err); }
   }
 );

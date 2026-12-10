@@ -68,6 +68,9 @@ app.use((req, res, next) => {
 
 app.get('/health', (req, res) => res.json({ status: 'ok', service: 'planq-mcp' }));
 
+// 한 번 쓰는 올리기 문 — AI 가 만든 파일(2026-12-10 · docs/AGENT_FILE_HANDOFF_DESIGN.md §1.4). 열쇠는 Authorization 헤더로만 · [agent-req] 기록 뒤 · /agent/mcp 앞.
+app.post('/agent/upload', (req, res, next) => (agentCfg.enabled() && agentCfg.tokenSecret() ? next() : res.status(404).json({ error: 'not_found' })), require('./upload_route'));
+
 // ── 인증 — Bearer api_token → principal(user_id·business_id·scope) ──
 async function authenticate(req) {
   const h = req.headers['authorization'] || '';
@@ -232,11 +235,13 @@ const AGENT_INSTRUCTIONS = [
   'and naturally, tell the user what they would gain and how to reconnect (connection.new_abilities, connection.how_to_reconnect) —',
   'a recommendation, never a reason to delay what they asked.',
   'Files with tasks or documents: files already in PlanQ go in with file_ids (create_task, create_document) or attach_files_to_task / attach_files_to_document;',
-  'a file the user attached in this ChatGPT conversation goes in with upload_file (attach_to). If you cannot pass a file, give the user the upload_url from the result — only for adding that file (it opens the editor); the link to the task or document itself is always url.',
+  'a file the user attached in this ChatGPT conversation goes in with upload_file (attach_to). A file you created yourself (pdf, docx, images): if you can run a shell command with network access, call create_upload_link and POST the file with the returned command;',
+  'say it is uploaded only when that HTTP response has ok:true and file.file_id. If the request cannot reach PlanQ, give manual_upload_url. If you cannot pass a file at all, give the user the upload_url from the result — only for adding that file (it opens the editor); the link to the task or document itself is always url.',
   'Never say a file was attached unless the result lists it in attached_files.',
   // 2026-12-10 — 채팅(docs/AGENT_CHAT_SEND_DESIGN.md §3) · 메일은 PlanQ 로만(§4 — 부탁이지 강제가 아니다: 다른 연결을 쓰는 것은 AI 앱 쪽 일)
   'Chat: post to a PlanQ chat room only when the user clearly asked. Find the room with list_chat_rooms; if more than one could match, ask.',
   'When confirming, show the room name and the full message. Rooms with clients or guests need a separate permission; when the preview says visible_to_customer, tell the user the client will see it. If posting is refused, write the text and give the room url.',
+  'To share PlanQ files in a chat room pass their file_ids to post_chat_message (a file you just uploaded included); the preview lists the files — show them to the user.',
   'Work mail goes through PlanQ only. PlanQ mail tools save a draft in PlanQ; the user presses Send in PlanQ (give the draft url).',
   'Replies only: if the user clearly asked to send a reply and this connection has send_mail_reply permission, save the reply draft, then call send_mail_reply and show its preview (from, to, subject, full body) before confirming. New mail and forwards are never sent by AI apps.',
   'Never send or draft that mail through another mail connector (such as Gmail) — it would skip the PlanQ signature, thread and sent record.',

@@ -33,7 +33,9 @@ EphemeralToken.init({
     type: DataTypes.ENUM('oauth_pair', 'oauth_used_code', 'oauth_confirm', 'oauth_state', 'apple_oauth_state',
       'agent_authreq', 'agent_code', 'agent_idem', 'agent_confirm',
       // social_* — SNS 발송 단계 2: 계정 연결 OAuth state(1회 소비) · 공개 미디어 주소 토큰(해시 키). 운영 migrate-social-stage2.js
-      'social_oauth_state', 'social_media'),
+      'social_oauth_state', 'social_media',
+      // agent_upload* — 한 번 쓰는 올리기 열쇠(해시)·연결당 시간 한도(2026-12-10). 운영 migrate-agent-oauth.js(배포 슬롯)
+      'agent_upload', 'agent_upload_rate'),
     allowNull: false,
   },
   // 조회 키. pairId · jti · confirm token 등. **비밀이 아닌 것만** 여기 온다.

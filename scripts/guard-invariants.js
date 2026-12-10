@@ -1317,7 +1317,10 @@ function checkAgentSurface() {
       add_meeting_to_event: 'args', submit_review: 'state', remember_for_cue: 'args',   // 회의 추가는 부를 때마다 새 회의·새 링크(2026-11-24 감사) → args
       post_chat_message: 'args',   // 내부 대화방 글 올리기(2026-12-10 docs/AGENT_CHAT_SEND_DESIGN.md) — 부를 때마다 새 글. send_* 규칙은 그대로 둔다
       send_mail_reply: 'args',     // 저장된 답장 초안 보내기(§5-B) — 같은 스레드에 다시 쓰고 보내면 또 한 통
+      create_upload_link: 'state', // 한 번 쓰는 올리기 열쇠(2026-12-10 docs/AGENT_FILE_HANDOFF_DESIGN.md §1.2) — 'args' 면 10분 replay 가 이미 태운 열쇠를 «성공» 으로 돌려준다. 입력에 idempotency_key 도 없다(아래 NO_IDEM)
     };
+    // 멱등 키를 «두지 않는» 쓰기 도구 — 부를 때마다 새 것이어야 하는 것만(결과 기억 = 거짓 성공)
+    const NO_IDEM = new Set(['create_upload_link']);
     const dedupeByName = (n) => (DEDUPE_EXPLICIT[n]
       || (/^(create_|append_|upload_)|^add_[a-z_]*_note$|^add_client_interaction$/.test(n) ? 'args'
         : /^(set_|update_|move_|reschedule|assign_|complete_|cancel_|link_)/.test(n) ? 'state' : null));
@@ -1331,7 +1334,8 @@ function checkAgentSurface() {
       if (write === 'true') {
         if (!/:write'/.test(scopes)) bad.push(`registry.js: 쓰기 도구 ${name} 에 쓰기 scope 없음`);
         const body = src.slice(src.indexOf(`name: '${name}'`), src.indexOf('handler:', src.indexOf(`name: '${name}'`)));
-        if (!/idempotency_key/.test(body)) bad.push(`registry.js: 쓰기 도구 ${name} 에 idempotency_key 없음`);
+        if (NO_IDEM.has(name)) { if (/idempotency_key/.test(body)) bad.push(`registry.js: ${name} 에 idempotency_key — 키 replay 가 이미 쓴 열쇠를 돌려준다(설계 §1.2)`); }
+        else if (!/idempotency_key/.test(body)) bad.push(`registry.js: 쓰기 도구 ${name} 에 idempotency_key 없음`);
         const want = dedupeByName(name);
         if (!dedupe) bad.push(`registry.js: 쓰기 도구 ${name} 에 dedupe 선언 없음('args'|'state')`);
         else if (!want) bad.push(`registry.js: 쓰기 도구 ${name} — 이름 규칙 밖, guard DEDUPE_EXPLICIT 표에 분류를 넣을 것`);
@@ -1486,7 +1490,7 @@ function checkAgentSurface() {
     const chatTool = path.join(dir, 'tools/chat.js');
     if (fs.existsSync(chatTool)) {
       const cs = strip(chatTool);
-      if (/\bMessage\.(create|update|destroy)\(/.test(cs)) bad.push('services/agent/tools/chat.js: Message 직접 쓰기 — 행동 계층 chat_actions.postChatMessage 만');
+      if (/\bMessage(Attachment)?\.(create|update|destroy)\(/.test(cs)) bad.push('services/agent/tools/chat.js: Message·MessageAttachment 직접 쓰기 — 행동 계층 chat_actions.postChatMessage·attachExistingFiles 만');
       if (!/agentPostTarget\(/.test(cs)) bad.push('services/agent/tools/chat.js: agentPostTarget 판정이 없음 — 고객·게스트가 있는 방에 AI 가 글을 올린다');
       if (!/business_id:\s*p\.businessId/.test(cs)) bad.push('services/agent/tools/chat.js: 방 찾기에 토큰 워크스페이스 묶음(business_id: p.businessId) 없음 — 다른 워크스페이스 방에 쓴다');
     }
@@ -1508,6 +1512,21 @@ function checkAgentSurface() {
     if (fs.existsSync(cueToolsF) && /send_mail_reply/.test(read(cueToolsF))) bad.push('services/cue_tools.js: send_mail_reply — 외부 AI 앱 전용');
     if (fs.existsSync(cueToolsF) && /\.\.\.cfg\.OPT_IN_SCOPES/.test(read(cueToolsF))) bad.push('services/cue_tools.js: Cue principal 에 OPT_IN_SCOPES 통째 — 외부 앱 전용 발송 권한(mail:send·chat_customer:write)이 Cue 에 붙는다');
     if (fs.existsSync(svcF) && /send_mail_reply/.test(read(svcF))) bad.push('services/agent_oauth/service.js: 서버 열쇠에 send_mail_reply 가 있음');
+    // 한 번 쓰는 올리기 주소(2026-12-10 · docs/AGENT_FILE_HANDOFF_DESIGN.md §5) — 새 무인증(열쇠) 표면. 각 줄은 «빼면 무엇이 새는가».
+    const upDecl = regSrc.match(/name:\s*'create_upload_link',\s*risk:\s*'([A-Z]+)',\s*write:\s*true,\s*dedupe:\s*'state',\s*scopes:\s*\[([^\]]*)\]/);
+    if (/name:\s*'create_upload_link'/.test(regSrc) && (!upDecl || upDecl[2].trim() !== "'files:write'")) bad.push("registry.js: create_upload_link 는 dedupe 'state' + scope files:write 하나여야 한다");
+    const upRoute = path.join(ROOT, 'dev-backend/mcp/upload_route.js');
+    if (fs.existsSync(upRoute)) {
+      const us = strip(upRoute);
+      if (!/principalFromGrantRow\(/.test(us)) bad.push('mcp/upload_route.js: 연결 재판정(principalFromGrantRow) 없음 — 연결을 끊어도 이미 나간 열쇠로 올린다');
+      if (!/resolveWorkspace\(/.test(us)) bad.push('mcp/upload_route.js: 워크스페이스 재판정(resolveWorkspace) 없음 — 떠난 워크스페이스에 올린다');
+      if (!/resolveTarget\(/.test(us)) bad.push('mcp/upload_route.js: 붙일 곳 재판정(resolveTarget) 없음 — 15분 사이 공개 링크가 걸린 폴더에 들어간다');
+      if (!/\.consume\(/.test(us)) bad.push('mcp/upload_route.js: 1회용 소비(consume) 없음 — 열쇠를 여러 번 쓴다');
+      if (/\b(File|MessageAttachment)\.(create|update|destroy)\(/.test(us)) bad.push('mcp/upload_route.js: 파일 모델 직접 쓰기 — 저장은 storeAndAttach 만(요금제·용량·Drive 사본)');
+      if (/req\.query/.test(us)) bad.push('mcp/upload_route.js: 쿼리에서 값을 읽음 — 열쇠는 Authorization 헤더로만(주소는 기록에 남는다)');
+    }
+    if (fs.existsSync(cueToolsF) && /create_upload_link/.test(read(cueToolsF))) bad.push('services/cue_tools.js: create_upload_link — 외부 AI 앱 전용');
+    if (fs.existsSync(svcF) && /create_upload_link/.test(read(svcF))) bad.push('services/agent_oauth/service.js: 서버 열쇠에 create_upload_link 가 있음');
   }
   report('agentsurface', `AI 에이전트 표면 불변식 (파일 ${files.length})`, bad.length === 0, bad);
 }

@@ -286,4 +286,4 @@ async function runTool(p0, name, rawArgs, opts = {}) {
   }
 }
 
-module.exports = { runTool, proposeTool, riskOf };
+module.exports = { runTool, proposeTool, riskOf, audit };

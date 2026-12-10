@@ -212,7 +212,19 @@ async function planPost(p, a) {
   if (!prep.ok) throw fromActionFailure(prep);
   const mentioned = await chat().resolveVisibleMentions(prep.conv, content, p.userId);
   if (mentioned.length > MAX_MENTIONS) throw err('VALIDATION_ERROR', 'too_many_mentions', { max: MAX_MENTIONS, hint: 'Mention at most 5 people in one message (each mention emails them right away).' });
-  return { conv: prep.conv, prep, content, mentioned, customer: !!target.customer };
+  // 붙일 파일 — 글을 만들기 **전에** 전부 판정(하나라도 안 되면 글도 0 · docs/AGENT_FILE_HANDOFF_DESIGN.md §2)
+  let files = [];
+  if (Array.isArray(a.file_ids) && a.file_ids.length) {
+    const fa = require('./files_attach');
+    fa.assertFilesReadScope(p);   // id 를 찍어 «쓰기로 읽기» 우회 금지(create_task.file_ids 와 같은 선)
+    files = await fa.loadFilesStrict(p, a.file_ids);
+    // 고객 방 — 보안등급 일반(general) 파일만(«기밀은 팀 밖 어디에도 안 나감» · 고객이 볼 업무에 붙이기와 같은 선)
+    if (target.customer) {
+      const bad = files.filter((f) => (f.security_level || 'general') !== 'general');
+      if (bad.length) throw err('PERMISSION_DENIED', 'file_security_level_blocks_client', { file_ids: bad.map((f) => Number(f.id)), url: roomUrl(conv.id), hint: 'This room includes the client, and these files are marked internal/confidential. Nothing was posted. Post without them, or the user changes the file\'s security level in PlanQ first.' });
+    }
+  }
+  return { conv: prep.conv, prep, content, mentioned, customer: !!target.customer, files };
 }
 
 async function names(p, ids) {
@@ -267,7 +279,7 @@ async function customerAudience(p, conv) {
 }
 
 async function previewPostChatMessage(p, a) {
-  const { conv, content, mentioned, customer } = await planPost(p, a);
+  const { conv, content, mentioned, customer, files } = await planPost(p, a);
   await assertUnderHourlyLimit(p, customer);
   const { ConversationParticipant, Project } = M();
   const parts = await ConversationParticipant.findAll({ where: { conversation_id: conv.id, user_id: { [Op.ne]: p.userId } }, attributes: ['user_id'] });
@@ -283,6 +295,10 @@ async function previewPostChatMessage(p, a) {
     mentions: await names(p, mentioned),
     content,
     url: room.url,
+    ...(files.length ? {
+      files: files.map((f) => require('./files_attach').fileRow(f)),
+      files_note: 'Everyone in this room will be able to download these files (including people who could not see them before). Show the file names to the user.',
+    } : {}),
     ...(customer ? {
       visible_to_customer: true,
       customer: await customerAudience(p, conv),
@@ -293,17 +309,31 @@ async function previewPostChatMessage(p, a) {
 }
 
 async function postChatMessage(p, a) {
-  const { prep, content, customer } = await planPost(p, a);
+  const { prep, content, customer, files } = await planPost(p, a);
   await assertUnderHourlyLimit(p, customer);
   const io = global.__planqIo || null;
-  const { payload } = await chat().postChatMessage(prep, {
+  const via = customer ? { agent: p.provider || 'unknown', customer: true } : { agent: p.provider || 'unknown' };
+  const { msg, payload } = await chat().postChatMessage(prep, {
     senderId: p.userId,
     content,
     kind: 'text',
-    via: customer ? { agent: p.provider || 'unknown', customer: true } : { agent: p.provider || 'unknown' },
+    via,
     io,
     audit: true,
   });
+  // 파일 — 화면 순서(글 만들고 → 파일 붙이기)와 같다. 경합으로 붙이기만 실패하면 글은 남기고 정직하게 말한다(다시 올리지 않게).
+  let fileOut = {};
+  if (files.length) {
+    let r;
+    try {
+      r = await chat().attachExistingFiles({ userId: p.userId, platformRole: p.platformRole },
+        { conv: prep.conv, msg, fileIds: files.map((f) => Number(f.id)), io, via, clientSafe: customer });
+    } catch (e) { r = { ok: false, code: e.message || 'attach_failed' }; }
+    fileOut = r.ok
+      ? { attached_files: files.map((f) => ({ file_id: Number(f.id), name: f.file_name })) }
+      : { attached_files: [], files_failed: files.map((f) => ({ file_id: Number(f.id), reason: r.code })),
+        files_hint: 'The message was posted but the files were not attached. Do not post the message again. Tell the user the files are missing and give the room url to add them in PlanQ.' };
+  }
   const mentioned = await chat().resolveVisibleMentions(prep.conv, content, p.userId);
   return {
     chat_message: { message_id: payload.id, conversation_id: prep.conv.id },
@@ -312,6 +342,7 @@ async function postChatMessage(p, a) {
     url: roomUrl(prep.conv.id),
     ...(customer ? { visible_to_customer: true } : {}),
     mentioned: await names(p, mentioned),
+    ...fileOut,
     note: 'Posted to the PlanQ chat room under the user\'s name.',
   };
 }

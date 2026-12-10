@@ -1,5 +1,5 @@
 // AI 에이전트 연동(#439) — 스키마. 멱등. 2026-10-02.
-//   ① ephemeral_tokens.kind ENUM 끝에 agent_authreq · agent_code · agent_idem · agent_confirm append (옛 값 순서 유지)
+//   ① ephemeral_tokens.kind ENUM 끝에 agent_authreq · agent_code · agent_idem · agent_confirm (+12-10 agent_upload · agent_upload_rate) append (옛 값 순서 유지)
 //   ② agent_clients · agent_grants 표 신설(CREATE TABLE IF NOT EXISTS 와 같은 효과 — Model.sync 기본값은 만들기만 한다)
 // **코드 배포 전에** 실행한다 — 새 코드가 ENUM 에 없는 kind 를 쓰면 인가 요청 저장이 실패한다.
 // 스키마를 재조회해 판정하고 미충족이면 exit 1.
@@ -7,7 +7,8 @@
 require('dotenv').config();
 const { sequelize } = require('../config/database');
 
-const KINDS = ['agent_authreq', 'agent_code', 'agent_idem', 'agent_confirm'];
+// agent_upload · agent_upload_rate — 한 번 쓰는 올리기 열쇠(해시)·연결당 시간 한도(2026-12-10 docs/AGENT_FILE_HANDOFF_DESIGN.md §1.3)
+const KINDS = ['agent_authreq', 'agent_code', 'agent_idem', 'agent_confirm', 'agent_upload', 'agent_upload_rate'];
 
 async function colType(table, col) {
   const [rows] = await sequelize.query(

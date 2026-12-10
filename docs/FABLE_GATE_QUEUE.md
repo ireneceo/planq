@@ -1,5 +1,11 @@
 # Fable 게이트 대기열 → **판정 기록 보관소** (2026-10-08 부터)
 
+## 2026-12-10 · 방 3b3be907 · AI 가 만든 파일 넣기(create_upload_link + POST /agent/upload) · 채팅 file_ids — 설계 DESIGN-READY(`docs/AGENT_FILE_HANDOFF_DESIGN.md`) · 완료 검증 VERDICT: PASS
+- 근거(Fable 독립 실호출): 같은 404 본문(헤더 없음·?token·없는 열쇠·JWT) · CORS 없음·no-store · 해시만 저장·899초 · 동시 5발 200 하나 · 잘못된 멀티파트 4종 422·content_mismatch · ws7 발급/허용 뺌 404 · 발급 뒤 files:write 빠짐·멤버 이탈·업무 L1·폴더 공개 링크 → 404/403 · Content-Length 413 열쇠 생존 · 청크 413 · 발급 한도 5 · IP 30/10분 429 · 로그·감사·ephemeral 원문 0 · 채팅 확인 토큰이 file_ids 에 묶임 · 휴지통·다른 ws 통째 거절 · 고객 방 internal/confidential 거절 · 화면 link-existing 회귀 동일 · guard 93/94 · health 106/106 · tenant 0.
+- 구현 정정(설계 밖 아님, 설계서 §1.3 기록): ephemeral_tokens.kind ENUM 에 agent_upload·agent_upload_rate(migrate-agent-oauth.js 배포 슬롯).
+- 비차단(남김): ① 발급 한도가 동시 호출에 샌다(세고 만들기 — 받을 때 전체 재판정이라 권한 구멍 아님) ② size_bytes > max_bytes(100MB 바닥)여도 발급 → 올리면 413, 발급 때 거절이 정직 ③ 표시 이름에 경로 조각(`../`) 그대로 — 저장 경로는 uuid, basename 권장 ④ IP 30/10분은 성공도 셈 — claude.ai 나가는 IP 공용이면 한 주 보고 재검토 ⑤ 시험 잔여(만료됨).
+- 확인 못 함: claude.ai 실행 공간 → planq.kr 접속 · nginx 새 블록 실동작(reload 전 — 운영 서버 단 client_max_body_size 모름, 배포 뒤 reload 성공 줄 확인) · 폰/태블릿 첨부 표시(화면 코드 무변경).
+
 ## 2026-12-10 · 방 99efd163 · 외부 AI 2단계 — 고객 대화방 글(§5-A) · 메일 답장 보내기 send_mail_reply(§5-B) — 완료 검증 1차 FAIL → 고침 → 2차 VERDICT: PASS
 - 1차 차단 ① 확인한 받는 사람 ≠ 실제: AI 초안은 to 가 비어 받는 사람을 매번 «마지막 받은 메일 보낸 사람» 으로 다시 계산 — 미리보기 뒤 제3자 메일이 오면 같은 draft_version(초안 updated_at)으로 그 사람에게 나감(실측 행 14483). → draft_version = 초안 시각 + 실제 To/Cc + 메일함 + 스레드 마지막 메시지 + 첨부의 지문(`v2.…`), 다르면 CONFLICT(새 받는 사람 실어 줌). 재현: 제3자 메일 삽입 → CONFLICT.
 - 1차 차단 ② 설명대로 2회 호출이 항상 confirmation_invalid: draft_version 이 확인 토큰 지문에 들어감 → 레지스트리 `confirmFpOmit: ['draft_version']`(execute 가 그 칸만 지문에서 뺌 · 핸들러가 비교). 실측 1차 토큰 + 버전 → 보냄 · 같은 토큰 재시도 replayed · MCP HTTP 왕복 6/6.

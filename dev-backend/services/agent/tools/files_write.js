@@ -238,7 +238,7 @@ async function uploadFile(p, a, actor) {
     auditValue: { source: 'agent', provider: p.provider, grant_id: p.grantId, file_id: f.file_id },
   });
 }
-const UPLOAD_HINT = 'Only files the user attached in this ChatGPT conversation can be uploaded. Files you made in the chat (docx/xlsx/pdf/images) cannot be passed through this connection: use create_document for formatted text, create_text_file for plain text, otherwise give the user the upload_url from create_task/create_document (or the task/document link) to add it in PlanQ. upload_url opens the editor — never give it as the link to view the task/document (that is url). Files already in PlanQ: attach_files_to_task / attach_files_to_document.';
+const UPLOAD_HINT = 'Only files the user attached in this ChatGPT conversation can be uploaded. Files you made yourself (pdf/docx/xlsx/images): if you can run a shell command with network access, call create_upload_link and POST the file with the returned command; otherwise use create_document for formatted text, create_text_file for plain text, or give the user the upload_url from create_task/create_document (or the task/document link) to add it in PlanQ. upload_url opens the editor — never give it as the link to view the task/document (that is url). Files already in PlanQ: attach_files_to_task / attach_files_to_document.';
 
 // ── create_text_file ───────────────────────────────────────
 async function createTextFile(p, a, actor) {
@@ -283,4 +283,90 @@ async function placeInProjectFolder(p, a, actor) {
   return placeView(r.data);
 }
 
-module.exports = { previewPlaceInProjectFolder, placeInProjectFolder, listFolders, createFolder, moveFilesToFolder, uploadFile, createTextFile, TEXT_MAX_CHARS, UPLOAD_HINT };
+// ── create_upload_link — 한 번 쓰는 올리기 주소 (2026-12-10, Irene «이건 다 왜 안되는 거야?» · Fable 설계 docs/AGENT_FILE_HANDOFF_DESIGN.md §1) ──
+//   Claude 연결(MCP)에는 파일 바이트를 넘길 길이 없다(base64 는 11-18 판정대로 두지 않는다). 그래서 AI 가 자기 작업 공간에서
+//   `curl` 로 파일을 직접 `POST /agent/upload`(mcp/upload_route.js) 에 올리게 1회용 열쇠를 준다.
+//   ★ 열쇠 원문은 이 응답에만 있다 — 저장은 sha256 해시만(ephemeralStore kind agent_upload) · 주소가 아니라 Authorization 헤더로 받는다.
+//   ★ 붙일 곳은 지금 판정하고(resolveTarget) 받는 순간 다시 판정한다 — 15분 사이에 바뀌면 그때 거절.
+const UPLOAD_KIND = 'agent_upload';
+const UPLOAD_TTL_MS = 15 * 60 * 1000;
+const UPLOAD_LIVE_MAX = 5;          // 연결당 살아 있는 열쇠
+const UPLOAD_HOURLY_MAX = 20;       // 연결당 1시간 발급
+const UPLOAD_PREFIX = 'pqu_';
+const uploadLinkEnabled = () => String(process.env.AGENT_UPLOAD_LINK_ENABLED || '1') !== '0';
+const hashUploadKey = (raw) => require('crypto').createHash('sha256').update(String(raw)).digest('hex');
+const uploadEndpoint = () => `${cfg.APP_URL}/agent/upload`;
+
+/** 사람이 직접 올리는 화면 — 도구가 막히거나 AI 가 바깥으로 못 나갈 때의 길 */
+function manualUploadUrl(a) {
+  const t = a.attach_to;
+  const fa = require('./files_attach');
+  if (t && (t.kind === 'task' || t.kind === 'document')) return fa.uploadUrl(t.kind, t.id);
+  if (t && t.kind === 'project') return `${cfg.APP_URL}/projects/p/${t.id}?tab=docs`;
+  return `${cfg.APP_URL}/files`;
+}
+
+/** 이 워크스페이스의 파일 하나 최대 크기 — 받는 중 바닥(100MB)과 요금제 파일당 한도 중 작은 것 */
+async function uploadMaxBytes(businessId) {
+  const dw = require('./docs_write');
+  let planMax = dw.HARD_MAX_BYTES;
+  try { const lim = await require('../../plan').getEffectiveLimits(businessId); if (lim && Number(lim.file_size_max_bytes) > 0) planMax = Number(lim.file_size_max_bytes); } catch { /* 요금제를 못 읽으면 바닥만 — 받을 때 plan.can 이 다시 본다 */ }
+  return Math.min(dw.HARD_MAX_BYTES, planMax);
+}
+
+async function createUploadLink(p, a, actor) {
+  if (!uploadLinkEnabled()) throw err('PERMISSION_DENIED', 'upload_link_disabled', { manual_upload_url: manualUploadUrl(a), hint: 'Uploading through a link is turned off. Give the user manual_upload_url to add the file in PlanQ.' });
+  await assertMenu(p, 'qfile', 'write');
+  const di = require('../../driveImport');
+  const name = String(a.file_name || '').trim().slice(0, 255);
+  if (!name || !di.ALLOWED_EXT.has(di.extOf(name))) throw err('VALIDATION_ERROR', 'extension_not_allowed', { allowed: [...di.ALLOWED_EXT], hint: 'file_name must end in one of the allowed extensions, e.g. "proposal.pdf".' });
+  const tgt = await resolveTarget(p, a, actor);
+  const maxBytes = await uploadMaxBytes(p.businessId);
+  if (a.size_bytes) {
+    const gate = await require('../../plan').can(p.businessId, 'upload_file', { size: a.size_bytes, external: false });
+    if (!gate.ok) throw err('QUOTA_EXCEEDED', gate.reason || 'upload_limit', { limit: gate.limit ?? null, size_bytes: a.size_bytes });
+  }
+  // 연결당 한도 — 살아 있는 열쇠 수(만료 안 된 것) · 1시간 발급 수
+  const { Op } = require('sequelize');
+  const M = require('../../../models').EphemeralToken;
+  const now = new Date();
+  const live = await M.count({ where: { kind: UPLOAD_KIND, expires_at: { [Op.gt]: now }, payload: { grant: p.grantId } } }).catch(() => null);
+  const store = require('../../ephemeralStore');
+  const hourKey = `grant:${p.grantId}`;
+  const hourRow = await store.get('agent_upload_rate', hourKey);
+  const issued = hourRow ? Number(hourRow.attempts || 0) : 0;
+  if ((live !== null && live >= UPLOAD_LIVE_MAX) || issued >= UPLOAD_HOURLY_MAX) {
+    throw err('RATE_LIMITED', 'upload_links_limit', { live_max: UPLOAD_LIVE_MAX, hourly_max: UPLOAD_HOURLY_MAX, hint: 'Too many upload links. Use the ones already issued, or wait. Give the user manual_upload_url if needed.', manual_upload_url: manualUploadUrl(a) });
+  }
+  if (!hourRow) await store.set('agent_upload_rate', hourKey, null, 60 * 60 * 1000);
+  await store.bumpAttempts('agent_upload_rate', hourKey);
+
+  const raw = UPLOAD_PREFIX + require('crypto').randomBytes(32).toString('base64url');
+  await store.set(UPLOAD_KIND, hashUploadKey(raw), {
+    grant: p.grantId, user: p.userId, business: p.businessId, default_business: p.defaultBusinessId || p.businessId,
+    provider: p.provider, client: p.clientId || null,
+    args: { file_name: name, folder_id: a.folder_id || null, attach_to: a.attach_to || null },
+    max_bytes: maxBytes,
+  }, UPLOAD_TTL_MS);
+
+  const url = uploadEndpoint();
+  return {
+    upload: {
+      method: 'POST', url, header: `Authorization: Bearer ${raw}`, field: 'file',
+      command: `curl -sS -X POST -H "Authorization: Bearer ${raw}" -F "file=@<LOCAL_FILE_PATH>" ${url}`,
+      expires_in_sec: UPLOAD_TTL_MS / 1000, single_use: true, max_bytes: maxBytes,
+    },
+    will_save_as: {
+      name,
+      folder: tgt.folder ? { folder_id: tgt.folder.id, path: await folderActions().folderPath(tgt.folder) } : null,
+      attached_to: a.attach_to || null,
+      project_id: tgt.projectId ? Number(tgt.projectId) : null,
+      visibility: tgt.visibility,
+    },
+    manual_upload_url: manualUploadUrl(a),
+    note: 'Nothing is uploaded yet. Run upload.command with the real local file path (one file, used once, valid 15 minutes). Say the file is in PlanQ ONLY if that HTTP response has ok:true and file.file_id. If the request fails with a network/proxy/host error, PlanQ was not reached: tell the user (1) to allow planq.kr in Claude settings for code execution network access, and (2) that they can add the file now at manual_upload_url. Do not retry with a new link more than once.',
+  };
+}
+
+module.exports = { previewPlaceInProjectFolder, placeInProjectFolder, listFolders, createFolder, moveFilesToFolder, uploadFile, createTextFile, TEXT_MAX_CHARS, UPLOAD_HINT,
+  createUploadLink, resolveTarget, storeAndAttach, hashUploadKey, manualUploadUrl, uploadLinkEnabled, UPLOAD_KIND, UPLOAD_PREFIX };

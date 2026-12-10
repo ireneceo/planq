@@ -516,10 +516,11 @@ const TOOLS = [
   },
   {
     name: 'post_chat_message', risk: 'MEDIUM', write: true, dedupe: 'args', scopes: ['chat:write'],
-    description: 'Post a text message to an internal PlanQ Q talk chat room under the user\'s own name — only when the user clearly asked you to post it. Find the room with list_chat_rooms (if more than one room could match, ask the user). Only rooms with can_post true. Rooms that include clients or guests need a separate permission; without it they are refused — write the text for the user and give them the room url instead. In a client room the preview says visible_to_customer and names the client: tell the user plainly that the client will see the message. Always needs confirmation: the first call returns a preview (room name, recipients, mentions, full text); show it to the user and call again with confirmation_token only if they agree. Members are notified as for any chat message; @name mentions (max 5) notify those people right away. Text only (max 4,000 characters) — no files, no editing or deleting later.',
+    description: 'Post a text message to an internal PlanQ Q talk chat room under the user\'s own name — only when the user clearly asked you to post it. Find the room with list_chat_rooms (if more than one room could match, ask the user). Only rooms with can_post true. Rooms that include clients or guests need a separate permission; without it they are refused — write the text for the user and give them the room url instead. In a client room the preview says visible_to_customer and names the client: tell the user plainly that the client will see the message. Always needs confirmation: the first call returns a preview (room name, recipients, mentions, full text); show it to the user and call again with confirmation_token only if they agree. Members are notified as for any chat message; @name mentions (max 5) notify those people right away. Text (max 4,000 characters), optionally with up to 10 files already in PlanQ (file_ids from list_files, upload_file or a create_upload_link upload) — everyone in the room can then download them; client rooms take only files of general security level. The preview lists the files: show them to the user. No editing or deleting later. Never say a file was shared unless the result lists it in attached_files.',
     input: {
       conversation_id: z.number().int().positive(),
       content: z.string().trim().min(1).max(4000).describe('The message text, exactly as it should appear'),
+      file_ids: z.array(z.number().int().positive()).max(10).optional().describe('PlanQ files to attach (file_id from list_files, upload_file or a create_upload_link upload). Needs read access to files.'),
       idempotency_key: idem,
       confirmation_token: confirm,
     },
@@ -631,7 +632,7 @@ const TOOLS = [
   },
   {
     name: 'upload_file', risk: 'LOW', write: true, dedupe: 'args', scopes: ['files:write'],
-    description: 'ChatGPT only: save a file the user attached in this ChatGPT conversation into PlanQ, optionally into a folder (folder_id from list_folders/create_folder) and/or attached to a document, a task or a project. Files you generated in the chat (docx/xlsx/pdf/images) cannot be passed through this connection — use create_document for formatted text, create_text_file for plain text, otherwise create the folder and ask the user to upload the file in PlanQ. Allowed types: jpg, jpeg, png, gif, pdf, doc, docx, xls, xlsx, ppt, pptx, hwp, hwpx, zip, txt. Plan size and storage limits apply. Nothing is sent to anyone.',
+    description: 'ChatGPT only: save a file the user attached in this ChatGPT conversation into PlanQ, optionally into a folder (folder_id from list_folders/create_folder) and/or attached to a document, a task or a project. For a file you generated yourself (docx/xlsx/pdf/images) use create_upload_link instead (needs a shell with network access); if you have none, use create_document for formatted text, create_text_file for plain text, otherwise give the user the manual upload link. Allowed types: jpg, jpeg, png, gif, pdf, doc, docx, xls, xlsx, ppt, pptx, hwp, hwpx, zip, txt. Plan size and storage limits apply. Nothing is sent to anyone.',
     input: {
       file: z.object({
         download_url: z.string().url(),
@@ -646,6 +647,19 @@ const TOOLS = [
     },
     _meta: { 'openai/fileParams': ['file'] },
     handler: (p, a, actor) => filesw.uploadFile(p, a, actor),
+  },
+  // ── 2026-12-10 한 번 쓰는 올리기 주소 (Fable 설계 docs/AGENT_FILE_HANDOFF_DESIGN.md §1) ──
+  //   dedupe 'state' + idempotency_key 없음 — 부를 때마다 새 열쇠여야 한다(10분 replay 가 이미 태운 열쇠를 «성공» 으로 돌려주면 거짓).
+  {
+    name: 'create_upload_link', risk: 'LOW', write: true, dedupe: 'state', scopes: ['files:write'],
+    description: 'Get a one-time upload link to put a file YOU created (pdf, docx, xlsx, pptx, images, zip …) into PlanQ — optionally into a folder (folder_id) and/or attached to a document, task or project (attach_to), exactly like upload_file. Only for AI apps that can run a shell command with network access (e.g. Claude code execution): run the returned upload.command with the real local file path. The link works once, for 15 minutes. Say the file is in PlanQ only if that HTTP response has ok:true and file.file_id. If the request cannot reach PlanQ (network/proxy/host error), tell the user to allow planq.kr for code execution network access in their AI app settings, and give manual_upload_url to add it now. If you cannot run shell commands at all, do not call this — ChatGPT uses upload_file for files the user attached. Nothing is sent to anyone.',
+    input: {
+      file_name: z.string().trim().min(1).max(255).describe('Name to save as, with extension, e.g. "proposal-v2.pdf"'),
+      size_bytes: z.number().int().positive().optional().describe('File size if known — plan limits are checked now'),
+      folder_id: z.number().int().positive().optional().describe('Q file folder to put it in (list_folders). A project folder makes it a file of that project.'),
+      attach_to: z.object({ kind: z.enum(['document', 'task', 'project']), id: z.number().int().positive() }).strict().optional(),
+    },
+    handler: (p, a, actor) => filesw.createUploadLink(p, a, actor),
   },
   // ── 2026-11-19 이미 있는 파일을 업무·문서에 붙이기 (Fable 설계 DESIGN-READY) — 고른 기존 파일의 청중을 넓히므로 MEDIUM ──
   //   scope 는 kind 별로 달라 도구를 둘로 나눴다(실행기 scope 는 정적). projects:read = list_files 와 같은 읽기(쓰기로 읽기 우회 방지).

@@ -397,10 +397,20 @@ async function principalFromAccess(token) {
     return { ok: false, code: e.name === 'TokenExpiredError' ? 'expired' : 'invalid' };
   }
   if (p.kind !== 'agent' || !p.gid) return { ok: false, code: 'invalid' };
+  return principalFromGrantRow(p.gid, { uid: p.uid, bid: p.bid, exp: p.exp });
+}
+
+/**
+ * grant 한 행 → 사람(또는 서버 열쇠) 신원. principalFromAccess(JWT 뒤)와 한 번 쓰는 올리기 문(mcp/upload_route — 열쇠 payload 의
+ *   grant·user·기본 워크스페이스)이 **같은 몸통**을 쓴다(사본 금지 · docs/AGENT_FILE_HANDOFF_DESIGN.md §1.4-6).
+ *   연결 해제·멤버 이탈·정지면 여기서 닫힌다 — 이미 나간 올리기 열쇠도 그 순간 죽는다.
+ */
+async function principalFromGrantRow(grantId, { uid, bid, exp = null }) {
   const { AgentGrant } = require('../../models');
-  const grant = await AgentGrant.findByPk(p.gid);
+  const grant = await AgentGrant.findByPk(grantId);
   if (!grant || grant.revoked_at || !grant.activated_at) return { ok: false, code: 'revoked' };
-  if (grant.user_id !== p.uid || grant.business_id !== p.bid) return { ok: false, code: 'invalid' };
+  if (grant.user_id !== uid || grant.business_id !== bid) return { ok: false, code: 'invalid' };
+  const p = { exp };
   // 서버 열쇠(services/agent_oauth/service) — 사람 연결 판정(canConnect, is_ai 거절)과 섞지 않는다. 모양이 어긋나면 닫는 쪽(FIX-11).
   const svc = require('./service');
   const shape = svc.serviceShape(grant);
@@ -442,7 +452,7 @@ async function principalFromAccess(token) {
 
 module.exports = {
   sha256, randomToken, canConnect, connectableWorkspaces, grantedScopes, workspaceMailAllowed, mailAccountsFor,
-  issueTokens, exchangeRefresh, nextRefreshFor, REFRESH_GRACE_MS, revokeGrant, supersedeSiblings, principalFromAccess, signAccess,
+  issueTokens, exchangeRefresh, nextRefreshFor, REFRESH_GRACE_MS, revokeGrant, supersedeSiblings, principalFromAccess, principalFromGrantRow, signAccess,
   extraIdsOf, workspaceIdsOf, grantsTouchingWorkspaceWhere, workspaceLabel, allowedWorkspaces, resolveWorkspace,
   mailDeniedReason, auditGrantPerWorkspace, missingBundleScopes, reconnectAdvice,
 };

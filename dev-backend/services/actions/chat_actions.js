@@ -312,4 +312,70 @@ async function resolveVisibleMentions(conv, content, senderId) {
   return out;
 }
 
-module.exports = { prepareChatPost, postChatMessage, agentPostTarget, resolveVisibleMentions, withoutVia, viaForRoom, done };
+/**
+ * 이미 있는 PlanQ 파일을 글에 붙인다 — 화면 «기존 파일 붙이기»(routes/message_attachments link-existing)와 외부 AI(post_chat_message.file_ids)가 같이 쓴다
+ *   (2026-12-10 · docs/AGENT_FILE_HANDOFF_DESIGN.md §2.1 — 라우트 몸통을 옮겼다, 화면 동작 불변).
+ *   ★ 휴지통 파일은 붙이지 않는다(services/chatAttachmentTrash 계약의 입구, Fable 게이트 C1)
+ *   ★ 붙이는 사람이 **볼 수 있는 파일만** — 못 보는 파일(남의 개인 L1 등)을 붙이면 대화방 전원·사본 경로로 퍼진다. 못 보면 «없는 파일»(존재 은닉).
+ *   ★ 전부 판정한 뒤에 붙인다(하나라도 안 되면 0건).
+ * @param {{ userId:number, platformRole?:string }} actor
+ * @param {{ conv, msg, fileIds:number[], io?, req?, via?:object|null, clientSafe?:boolean }} o
+ *   clientSafe — AI 가 고객 방에 붙일 때만: 보안등급 일반(general) 밖 파일 거절. 화면 길은 지금처럼 보지 않는다(별건 — 사람 동작 불변).
+ * @returns {{ok:true,data:{attached:object[]}}|{ok:false,code,http,detail?}}
+ */
+async function attachExistingFiles(actor, o) {
+  const { MessageAttachment, File: FileModel } = M();
+  const path = require('path');
+  const { conv, msg } = o;
+  if (msg.sender_id !== actor.userId) return fail('forbidden', 403);
+  const ids = [...new Set((o.fileIds || []).map(Number).filter(Boolean))];
+  if (!ids.length) return fail('file_id_required', 400);
+  const rows = await FileModel.findAll({ where: { id: ids, business_id: conv.business_id, deleted_at: null } });
+  const { canUserSeeFile } = require('../../middleware/imageViewer');
+  const files = [];
+  for (const id of ids) {
+    const f = rows.find((r) => Number(r.id) === id);
+    if (!f || !(await canUserSeeFile(actor.userId, actor.platformRole, f))) return { ...fail('file_not_found', 404), detail: { file_id: id } };
+    files.push(f);
+  }
+  if (o.clientSafe) {
+    const bad = files.filter((f) => (f.security_level || 'general') !== 'general');
+    if (bad.length) return { ...fail('file_security_level_blocks_client', 403), detail: { file_ids: bad.map((f) => Number(f.id)) } };
+  }
+  const { serializeMessageAttachment } = require('../filePreview');
+  const { isVisibleToClient } = require('../../utils/messageVisibility');
+  const { logAudit } = require('../auditService');
+  // file_path 를 항상 backend 루트 기준 상대경로로 정규화 — routes/files.js 는 절대경로로 저장한다(/raw·/public 의 path.join 이 깨진다).
+  const backendRoot = path.join(__dirname, '..', '..');
+  const attached = [];
+  for (const file of files) {
+    const relPath = path.isAbsolute(file.file_path) ? path.relative(backendRoot, file.file_path) : file.file_path;
+    const created = await MessageAttachment.create({
+      message_id: msg.id,
+      file_name: file.file_name,
+      file_path: relPath,
+      file_size: file.file_size,
+      mime_type: file.mime_type,
+      storage_provider: file.storage_provider || 'planq',
+      external_id: file.external_id || null,
+      external_url: file.external_url || null,
+      file_id: file.id,
+    });
+    // 감사 — 붙이는 순간 대화방 전원에게 열린다
+    logAudit(o.req || null, {
+      userId: actor.userId, action: 'message.attach_existing', targetType: 'message', targetId: msg.id, businessId: conv.business_id,
+      newValue: { file_id: file.id, conversation_id: conv.id, ...(o.via ? { via: `agent:${o.via.agent}` } : {}) },
+    });
+    attached.push(created);
+  }
+  // 산 첨부가 붙었으니 «본문 없이 첨부 전부 숨김» 깃발을 다시 맞춘다(Fable 게이트 B1 — 숨긴 첨부가 있던 메시지일 때만 일이 있다)
+  if (msg.meta && msg.meta.att_trashed) { await require('../chatAttachmentTrash').refreshMessageFlags([msg.id]); await msg.reload(); }
+  if (o.io) {
+    // ★ 2026-11-06 — 내부 메모·미승인 초안의 첨부는 직원 방으로만. `conv:<id>` 에는 고객이 있다.
+    const room = isVisibleToClient(msg) ? `conv:${conv.id}` : `conv:${conv.id}:staff`;
+    for (const created of attached) o.io.to(room).emit('message:attachment', { message_id: msg.id, attachment: serializeMessageAttachment(created) });
+  }
+  return done({ attached: attached.map((c) => serializeMessageAttachment(c)) });
+}
+
+module.exports = { prepareChatPost, postChatMessage, agentPostTarget, resolveVisibleMentions, withoutVia, viaForRoom, attachExistingFiles, done };
