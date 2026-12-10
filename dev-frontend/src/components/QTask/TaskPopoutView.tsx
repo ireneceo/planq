@@ -74,7 +74,7 @@ import { useTaskTagDict } from './useTaskTagDict';
 import TagManageModal from './TagManageModal';
 import PopoutViewChips, { type PopoutView } from './PopoutViewChips';
 import PopoutScopeTitle from './PopoutScopeTitle';
-import PopoutSectionsMenu, { usePopoutSections } from './PopoutSectionsMenu';
+import PopoutSectionsMenu, { usePopoutSections, EMBEDDED_SECTION_DEFAULTS } from './PopoutSectionsMenu';
 import PopoutQuickAdd from './PopoutQuickAdd';
 import CueTaskBar from './CueTaskBar';
 import { usePopoutQuickAdd } from './usePopoutQuickAdd';
@@ -189,7 +189,7 @@ const TaskPopoutView: React.FC<TaskPopoutViewProps> = ({ pinSlot, embedded }) =>
   // ★ 2026-08-24 (Irene) — 기본은 **완료도 보이되 아래로**(Q Task 리스트와 같은 방식).
   //   옛 기본(숨김)은 완료를 누르는 순간 행이 사라져 "없어져버린다" 로 읽혔다.
   const [hideDone, setHideDone] = useState(false);
-  const [sections, toggleSection] = usePopoutSections();   // 위쪽 세 칸 보이기/가리기 — 사람마다 기억
+  const [sections, toggleSection] = usePopoutSections(embedded ? EMBEDDED_SECTION_DEFAULTS : undefined);   // 위쪽 세 칸 — 사람마다 기억
   const desktopQuick = useDesktopQuickMode();   // 데스크탑 단축키 창 — 입력 칸은 가려 두었어도 보이고 뜰 때마다 포커스
   const showDone = !hideDone;
   // #237·#258 — 오늘/이번 주 2탭. 팝아웃은 "오늘 해야 할 일" 도구로 쓰이므로 기본은 오늘.

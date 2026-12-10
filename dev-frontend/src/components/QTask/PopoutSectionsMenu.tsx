@@ -18,12 +18,15 @@ export type PopoutSections = Record<PopoutSectionKey, boolean>;
 
 const KEY = 'planq:taskPopout:sections';
 const OLD_FOLD_KEY = 'planq:taskPopout:toolsOpen';
-// 기본: Cue·입력은 보이고, 보기 설정 줄은 가림(10-12 «보기 설정은 늘 쓰던 대로» 그대로).
-const DEFAULTS: PopoutSections = { cue: true, add: true, view: false };
+// 기본(저장값 없는 처음 여는 사람만): 팝아웃은 세 칸 다 보임 — Irene 2026-12-10 «필터는 다 열어줘서 뭐가 있는지 보게».
+//   폰 Q task «오늘·이번 주» 탭(얹힌 화면)은 좁아 위쪽 칸이 목록을 밀어내므로 옛 기본(보기 설정 가림) 그대로 — 인자로 넘긴다.
+//   같은 저장 키라 먼저 연 화면의 기본이 저장된다. 이후엔 사람이 바꾼 대로.
+const DEFAULTS: PopoutSections = { cue: true, add: true, view: true };
+export const EMBEDDED_SECTION_DEFAULTS: PopoutSections = { cue: true, add: true, view: false };
 const migrateOldFold = (): Partial<PopoutSections> | null => (scopedStorage.get(OLD_FOLD_KEY) === '1' ? { view: true } : null);
 
-export function usePopoutSections(): [PopoutSections, (k: PopoutSectionKey) => void] {
-  return useListSections<PopoutSectionKey>(KEY, DEFAULTS, migrateOldFold);
+export function usePopoutSections(defaults: PopoutSections = DEFAULTS): [PopoutSections, (k: PopoutSectionKey) => void] {
+  return useListSections<PopoutSectionKey>(KEY, defaults, migrateOldFold);
 }
 
 interface Props {
