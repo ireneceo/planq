@@ -68,7 +68,7 @@
     "linkUrl": "https://",
     "linkAdd": "링크 추가",
     "linkRemove": "링크 빼기",
-    "linksHint": "최대 6개 · SNS·포트폴리오 등",
+    "linksHint": "최대 6개 · 인스타그램·유튜브·링크드인 같은 SNS 주소는 명함에 아이콘으로 보여요",
     "accent": "강조색",
     "accentDefault": "기본",
     "photo": "사진",
@@ -257,5 +257,14 @@
     "hasHint": "동료가 내 이름을 누르면 워크스페이스 기본 명함이 보여요.",
     "create": "명함 만들기",
     "open": "내 명함 보기"
+  },
+  "share": {
+    "button": "공유",
+    "device": "앱으로 보내기 (카카오톡·문자 등)",
+    "copy": "링크 복사",
+    "mail": "메일로 보내기",
+    "cardText": "명함",
+    "copied": "링크를 복사했어요",
+    "copyFail": "복사하지 못했어요. 주소창의 링크를 길게 눌러 복사해 주세요."
   }
 }

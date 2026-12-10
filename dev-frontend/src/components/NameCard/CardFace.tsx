@@ -7,6 +7,7 @@ import React, { useState } from 'react';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
 import type { CardView, BrandView } from '../../services/nameCards';
+import { splitSocialLinks, SocialIcon, SOCIAL_NAME, SOCIAL_COLOR } from './socialLinks';
 
 export const ACCENT_COLORS = ['#0F766E', '#2563EB', '#7C3AED', '#E11D48', '#EA580C', '#334155'] as const;
 export const DEFAULT_ACCENT = ACCENT_COLORS[0];
@@ -31,15 +32,19 @@ interface Props {
   variant?: 'full' | 'compact';
   className?: string;
   testId?: string;
+  /** 머리 오른쪽 위 자리(공개 명함의 [공유]) — 이름 칸과 겹치지 않게 같은 줄 끝에 선다 */
+  headAction?: React.ReactNode;
 }
 
-const CardFace: React.FC<Props> = ({ view, photoSrc, variant = 'full', className, testId }) => {
+const CardFace: React.FC<Props> = ({ view, photoSrc, variant = 'full', className, testId, headAction }) => {
   const { t, i18n } = useTranslation('cards');
   // 브랜드(v2 결정 1) — 첫 브랜드가 회사 자리, 나머지는 이름 칩 · 회사명은 모든 브랜드 이름과 다를 때만 작게
   const isEn = (i18n.language || '').startsWith('en');
   const brands: BrandView[] = view.brands || [];
   // 옛 보관본·빠진 칸에도 앞면이 죽지 않게 — 링크 칸이 없으면 빈 목록
   const links = view.links || [];
+  // SNS 주소는 아이콘 줄로, 나머지는 종전 글자 칩으로(socialLinks.tsx)
+  const { social, rest: plainLinks } = splitSocialLinks(links);
   const bName = (b: BrandView) => (isEn && b.name_en) || b.name;
   const bTag = (b: BrandView) => (isEn && b.tagline_en) || b.tagline;
   const first = brands[0] || null;
@@ -96,6 +101,7 @@ const CardFace: React.FC<Props> = ({ view, photoSrc, variant = 'full', className
             view.company && <Company $accent={accent} $compact={compact} data-testid="card-company">{view.company}</Company>
           )}
         </Names>
+        {headAction && <HeadAction>{headAction}</HeadAction>}
       </Head>
 
       {compact ? (
@@ -125,6 +131,21 @@ const CardFace: React.FC<Props> = ({ view, photoSrc, variant = 'full', className
             </QuickRow>
           )}
 
+          {social.length > 0 && (
+            <SocialRow data-testid="card-social">
+              {social.map((l, i) => {
+                const name = l.label || SOCIAL_NAME[l.kind];
+                const c = SOCIAL_COLOR[l.kind];
+                return (
+                  <SocialBtn key={`${l.url}-${i}`} href={l.url} target="_blank" rel={EXT_REL}
+                    $fg={c.fg} $bg={c.bg} aria-label={name} title={name} data-testid={`card-social-${l.kind}`}>
+                    <SocialIcon kind={l.kind} />
+                  </SocialBtn>
+                );
+              })}
+            </SocialRow>
+          )}
+
           <Rows>
             {view.mobile && <Row><RowLabel>{t('public.mobile')}</RowLabel><RowLink href={telHref(view.mobile)}>{view.mobile}</RowLink></Row>}
             {view.phone && <Row><RowLabel>{t('public.phone')}</RowLabel><RowLink href={telHref(view.phone)}>{view.phone}</RowLink></Row>}
@@ -140,7 +161,7 @@ const CardFace: React.FC<Props> = ({ view, photoSrc, variant = 'full', className
             )}
           </Rows>
 
-          {(links.length > 0 || brands.some((b) => (b.links || []).length > 0)) && (
+          {(plainLinks.length > 0 || brands.some((b) => (b.links || []).length > 0)) && (
             <Links>
               {brands.flatMap((b, bi) => (b.links || []).map((l, i) => (
                 <LinkChip key={`b${bi}-${l.url}-${i}`} href={l.url} target="_blank" rel={EXT_REL} $accent={accent} data-testid="card-brand-link">
@@ -148,7 +169,7 @@ const CardFace: React.FC<Props> = ({ view, photoSrc, variant = 'full', className
                   <span>{hostOf(l.url)}</span>
                 </LinkChip>
               )))}
-              {links.map((l, i) => (
+              {plainLinks.map((l, i) => (
                 <LinkChip key={`${l.url}-${i}`} href={l.url} target="_blank" rel={EXT_REL} $accent={accent}>
                   <strong>{l.label || hostOf(l.url)}</strong>
                   {l.label && <span>{hostOf(l.url)}</span>}
@@ -193,7 +214,8 @@ const Photo = styled.img<{ $compact: boolean }>`
   width: ${(p) => (p.$compact ? '48px' : '88px')}; height: ${(p) => (p.$compact ? '48px' : '88px')};
   border-radius: 50%; object-fit: cover; flex-shrink: 0; background: #F1F5F9;
 `;
-const Names = styled.div`display: flex; flex-direction: column; gap: 2px; min-width: 0;`;
+const Names = styled.div`display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1;`;
+const HeadAction = styled.div`align-self: flex-start; flex-shrink: 0; margin: -4px -4px 0 0;`;
 const Name = styled.h1<{ $compact: boolean }>`
   margin: 0; font-size: ${(p) => (p.$compact ? '1rem' : '1.5rem')}; font-weight: 700; color: #0F172A;
   letter-spacing: -0.3px; line-height: 1.25; overflow-wrap: anywhere;
@@ -249,6 +271,16 @@ const Quick = styled.a<{ $accent: string }>`
   font-size: 0.75rem; font-weight: 600; text-decoration: none;
   &:hover { background: #F1F5F9; }
   &:focus-visible { outline: 2px solid ${(p) => p.$accent}; outline-offset: 2px; }
+`;
+// SNS 아이콘 줄 — 왼쪽부터 · 누르는 자리 44px(폰 터치 기준)
+const SocialRow = styled.div`display: flex; flex-wrap: wrap; gap: 8px;`;
+const SocialBtn = styled.a<{ $fg: string; $bg?: string }>`
+  width: 44px; height: 44px; border-radius: 50%; box-sizing: border-box;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: ${(p) => p.$bg || '#FFFFFF'}; border: 1px solid ${(p) => (p.$bg ? p.$bg : '#E2E8F0')}; color: ${(p) => p.$fg};
+  text-decoration: none; transition: border-color 120ms, background 120ms;
+  &:hover { border-color: ${(p) => p.$fg}; }
+  &:focus-visible { outline: 2px solid ${(p) => p.$fg}; outline-offset: 2px; }
 `;
 const Rows = styled.div`
   margin: 0; display: flex; flex-direction: column; gap: 10px;

@@ -1,6 +1,7 @@
 // 내 명함 공개 페이지 — /c/:token (로그인 불필요). 설계 docs/BUSINESS_CARD_DESIGN.md §4
 //
-// 받는 사람이 할 수 있는 것: 명함 보기 · [연락처에 저장](.vcf — 폰 주소록) · 로그인 상태면 [내 명함첩에 보관].
+// 받는 사람이 할 수 있는 것: 명함 보기 · [연락처에 저장](.vcf — 폰 주소록) · 로그인 상태면 [내 명함첩에 보관]
+//   · 오른쪽 위 [공유](앱으로 보내기·링크 복사·메일·SNS — CardShareMenu, 2026-12-10).
 // ★ PublicPageShell 의 «card» 틀을 쓰지 않는다 — 그 틀은 그 자체가 흰 카드라 명함(CardFace)이 카드 안의 카드가 된다.
 //   명함은 화면의 주인공이고 위 툴바(PlanQ 로고)도 받는 사람에게는 소음이다. 배경·폭은 PublicPageShell 과 같은 값(#F8FAFC · sm 420px).
 //   없음·오류 같은 상태 화면은 PublicPageShell 을 그대로 쓴다.
@@ -12,6 +13,7 @@ import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
 import PublicPageShell, { PublicCenter, PublicBtn } from '../../components/Layout/PublicPageShell';
 import CardFace from '../../components/NameCard/CardFace';
+import CardShareMenu from '../../components/NameCard/CardShareMenu';
 import { useAuth } from '../../contexts/AuthContext';
 import { usePublicRevalidate } from '../../hooks/usePublicRevalidate';
 import { publicCardUrl, publicPhotoUrl, publicVcfUrl, saveCardByToken, CardApiError, type CardView } from '../../services/nameCards';
@@ -105,6 +107,14 @@ const PublicCardPage = () => {
     } finally { setVcfBusy(false); }
   };
 
+  // 링크 복사 결과 — 토스트 대신 버튼 아래 한 줄(3초)
+  const [copied, setCopied] = useState<null | boolean>(null);
+  useEffect(() => {
+    if (copied === null) return;
+    const id = window.setTimeout(() => setCopied(null), 3000);
+    return () => window.clearTimeout(id);
+  }, [copied]);
+
   if (state === 'loading') {
     return <PublicPageShell layout="card" width="sm" center brand={false}><PublicCenter aria-busy="true" /></PublicPageShell>;
   }
@@ -125,7 +135,14 @@ const PublicCardPage = () => {
   return (
     <Page>
       <Column>
-        <CardFace view={view} photoSrc={publicPhotoUrl(token, view)} testId="public-card" />
+        <CardFace view={view} photoSrc={publicPhotoUrl(token, view)} testId="public-card"
+          headAction={(
+            <CardShareMenu url={`${window.location.origin}/c/${token}`}
+              title={[view.name, view.company].filter(Boolean).join(' · ') || 'PlanQ'} onCopied={setCopied} />
+          )} />
+        {copied !== null && (
+          <CopyNote role="status" $ok={copied} data-testid="card-share-copied">{copied ? t('share.copied') : t('share.copyFail')}</CopyNote>
+        )}
         <Actions>
           <ActionLink href={publicVcfUrl(token)} data-testid="card-save-contact" $primary onClick={(e) => void onContactClick(e)} aria-busy={vcfBusy}>
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><line x1="19" y1="8" x2="19" y2="14" /><line x1="22" y1="11" x2="16" y2="11" /></svg>
@@ -180,6 +197,7 @@ const ActionBtn = styled.button`
   &:hover:not(:disabled) { border-color: #14B8A6; color: #0F766E; }
   &:disabled { opacity: 0.6; cursor: default; }
 `;
+const CopyNote = styled.div<{ $ok: boolean }>`font-size: 0.8125rem; text-align: center; color: ${(p) => (p.$ok ? '#0F766E' : '#B91C1C')};`;
 const ErrorText = styled.div`font-size: 0.8125rem; color: #B91C1C; text-align: center;`;
 const MadeWith = styled.a`
   align-self: center; font-size: 0.75rem; color: #94A3B8; text-decoration: none; padding: 8px;

@@ -68,7 +68,7 @@
     "linkUrl": "https://",
     "linkAdd": "Add link",
     "linkRemove": "Remove link",
-    "linksHint": "Up to 6 · social, portfolio, etc.",
+    "linksHint": "Up to 6 · social links (Instagram, YouTube, LinkedIn…) show as icons on the card",
     "accent": "Accent color",
     "accentDefault": "Default",
     "photo": "Photo",
@@ -257,5 +257,14 @@
     "hasHint": "Teammates see your workspace default card when they click your name.",
     "create": "Create a card",
     "open": "View my cards"
+  },
+  "share": {
+    "button": "Share",
+    "device": "Send via app (Messages, KakaoTalk…)",
+    "copy": "Copy link",
+    "mail": "Send by email",
+    "cardText": "business card",
+    "copied": "Link copied",
+    "copyFail": "Couldn't copy. Please copy the link from the address bar."
   }
 }
