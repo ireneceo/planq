@@ -295,6 +295,7 @@ const SUITES = {
   chatattach: () => require('./canary-chat-attach-download'),
   chatpreview: () => require('./canary-chat-preview'),   // 채팅 첨부 미리보기 — 받는 쪽(소켓)까지 잰다
   salecriteria: () => require('./canary-sale-criteria'), // Q sale 상담 유입 기준 + 사람이 올리는 문
+  mailrowlayout: () => require('./canary-mail-row-layout'),   // 2026-12-10 메일 목록 행 «표시 + 버튼» 줄 배치 3폭(넘침·잘림·표시 위·버튼 오른쪽·한 줄) + nowrap 대조군
   maillabel: () => require('./canary-maillabel'),        // 메일 팔로우 폴더 범위 + 목록 문구 충돌(상태 vs 행위)
   mailread: () => require('./canary-mail-member-read'),   // 공용 메일 멤버별 읽음 · 답변 담당 → 업무(실HTTP · dev-login)
   mailpin: () => require('./canary-mail-popout-pin'),   // 메일 팝아웃 연 워크스페이스 고정 — 메인 전환 무시·창 안 전환·비소속 폴백 (workspace.md 3항 예외)

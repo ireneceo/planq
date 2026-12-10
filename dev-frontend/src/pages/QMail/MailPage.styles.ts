@@ -414,9 +414,7 @@ export const RowLabels = styled.div`
   display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px;
 `;
 // M5 — Uncertain(확인 권장) 사유 배지 (Warning amber)
-export const ReplyRow = styled.div`
-  display: flex; align-items: center; gap: 6px; margin-top: 6px; min-height: 24px;
-`;
+// (ReplyRow 는 2026-12-10 MailThreadRow.styles RowMeta·RowActions 로 바뀜)
 export const OverdueChip = styled.span`
   font-size: 0.625rem; font-weight: 700; color: #B91C1C; background: #FEF2F2;
   border: 1px solid #FECACA; border-radius: 999px; padding: 1px 7px;
