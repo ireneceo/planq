@@ -2016,9 +2016,11 @@ router.get('/conversations/:id/messages', authenticateToken, async (req, res, ne
       let others = 0;
       for (const p of parts) {
         if (p.user_id === m.sender_id) continue;
-        if (closedReaders.has(p.user_id)) continue;
+        const read = !!(p.last_read_at && new Date(p.last_read_at).getTime() >= createdMs);
+        // 닫힌 링크의 그림자는 **아직 안 읽은 글의 분모에서만** 뺀다 — 이미 읽은 글은 링크를 바꿔도 읽음으로 남는다.
+        if (!read && closedReaders.has(p.user_id)) continue;
         others += 1;
-        if (p.last_read_at && new Date(p.last_read_at).getTime() >= createdMs) readBy += 1;
+        if (read) readBy += 1;
       }
       json.read_by_count = readBy;
       json.other_count = others;
