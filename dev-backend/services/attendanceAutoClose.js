@@ -131,6 +131,8 @@ async function runAttendanceAutoClose() {
     const focusStopped = await closeStaleFocus(tzCache);
     // 90일 지난 «첫 진입·마지막 활동» 행 정리 — 본인 전용 흔적을 오래 두지 않는다(§6.2).
     await require('./attendancePrompt').purgeOldActivity().catch((e) => console.warn('[attendanceAutoClose] purge', e.message));
+    // 사무실 주소 바뀜 제안 재료(해시) 14일 · 지난 «아니에요» 정리(docs/ATTENDANCE_OFFICE_NETWORK_DESIGN.md §7 — 새 cron 없음)
+    await require('./attendanceOffice').purgeOld().catch((e) => console.warn('[attendanceAutoClose] office purge', e.message));
     if (closed || focusStopped || splitCount) console.log(`[attendanceAutoClose] closed=${closed} midnight_split=${splitCount} focus_day_end=${focusStopped}`);
     return { closed, split: splitCount, focusStopped };
   } catch (err) {

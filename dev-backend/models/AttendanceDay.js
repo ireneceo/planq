@@ -33,6 +33,10 @@ AttendanceDay.init({
   close_confirmed_at: { type: DataTypes.DATE, allowNull: true },
   admin_fixed: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
   note: { type: DataTypes.STRING(500), allowNull: true },
+  // 롤업 — place 가 NULL 이 아닌 살아 있는 첫 clock_in 의 값(recomputeDay 가 다시 만든다 · §2.5). 목록·필터·집계는 이 칸만 본다.
+  place: { type: DataTypes.ENUM('office', 'outside', 'unknown'), allowNull: true },
+  place_reason: { type: DataTypes.ENUM('remote', 'field', 'trip'), allowNull: true },
+  place_reason_due: { type: DataTypes.BOOLEAN, allowNull: true },
 }, {
   sequelize,
   modelName: 'AttendanceDay',

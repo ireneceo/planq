@@ -38,6 +38,13 @@ AttendanceEvent.init({
    *   이전 기록은 지우지 않은 채 무효로 표시한다 — 무엇이 원래였는지는 그대로 남는다.
    */
   superseded_at: { type: DataTypes.DATE, allowNull: true },
+  // 사무실 네트워크 확인 (docs/ATTENDANCE_OFFICE_NETWORK_DESIGN.md §2.4) — NULL = 판정 안 함(꺼짐·예외·휴게·자정 분할).
+  //   unknown = 판정해야 했는데 주소가 없음(AI 앱·자동 작업 경유). 원 IP 는 어디에도 저장하지 않는다.
+  place: { type: DataTypes.ENUM('office', 'outside', 'unknown'), allowNull: true },
+  office_network_id: { type: DataTypes.INTEGER, allowNull: true },
+  place_reason: { type: DataTypes.ENUM('remote', 'field', 'trip'), allowNull: true },
+  /** 기록 그 순간 모드가 reason 이었나 — 모드를 나중에 바꿔도 지난 날 «사유 없음» 이 뒤집히지 않게(Fable F4) */
+  place_reason_due: { type: DataTypes.BOOLEAN, allowNull: true },
 }, {
   sequelize,
   modelName: 'AttendanceEvent',

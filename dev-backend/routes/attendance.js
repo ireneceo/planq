@@ -60,7 +60,7 @@ router.get('/today', authenticateToken, async (req, res, next) => {
       .catch((e) => { console.warn('[attendance prompt]', e.message); return { prompt: null, close_check: null, prompt_status: { state: 'error' } }; });
     // 화면이 정정 창 안내 문구(«바로 반영» / «승인 뒤 반영»)를 고르는 값 — 설정 «본인 수정은 승인 후 반영».
     const fixApproval = await require('../services/attendanceFix').approvalOn(businessId);
-    const punctView = await PU.todayView(businessId, req.user.id);   // { schedule, punct } — 본인 응답에만
+    const punctView = { ...(await PU.todayView(businessId, req.user.id)), ...(await require('../services/attendanceOffice').todayView(businessId, req.user.id)) };   // 지각 { schedule, punct } + 사무실 확인 { office } — 본인 응답에만
     const tracked = true;   // «출퇴근 안 함» 은 위에서 이미 돌려보냈다
     if (!day) return successResponse(res, { work_date: workDate, state: null, day: null, tracked, fix_approval: fixApproval, ...punctView, ...asks });
     const live = await A.liveTotals(day);
@@ -254,11 +254,11 @@ router.patch('/days/:id', authenticateToken, async (req, res, next) => {
       dayId: day.id,
       events: req.body.events,
       fixReason: req.body.fix_reason,
-      actorUserId: req.user.id,
+      actorUserId: req.user.id, place: req.body.place,   // 장소 고르기(관리자만 · 없으면 원래 값 — services/attendanceOffice.adminPlace)
     });
     return successResponse(res, serializeDay(updated));
   } catch (err) {
-    if (err instanceof A.AttendanceError) return errorResponse(res, err.code, err.status || 400);
+    if (err && typeof err.code === 'string' && Number.isInteger(err.status)) return errorResponse(res, err.code, err.status || 400);
     next(err);
   }
 });
@@ -290,7 +290,7 @@ router.get('/days/:id/events', authenticateToken, async (req, res, next) => {
       // 스코프: 위에서 day 의 business_id 로 멤버십을 확인했다(canAccess 상위 검사).
       where: { attendance_day_id: day.id },
       order: [['at', 'ASC'], ['id', 'ASC']],
-      attributes: ['id', 'kind', 'at', 'source', 'actor_user_id', 'fix_reason', 'superseded_at'],
+      attributes: ['id', 'kind', 'at', 'source', 'actor_user_id', 'fix_reason', 'superseded_at', 'place', 'place_reason'],
     });
     return successResponse(res, events);
   } catch (err) { next(err); }
@@ -322,7 +322,7 @@ router.get('/stats', authenticateToken, async (req, res, next) => {
 
     const days = await AttendanceDay.findAll({
       where,
-      attributes: ['id', 'user_id', 'work_date', 'clock_in_at', 'clock_out_at', 'work_total_sec', 'break_total_sec', 'auto_closed', 'close_confirmed_at'],
+      attributes: ['id', 'user_id', 'work_date', 'clock_in_at', 'clock_out_at', 'work_total_sec', 'break_total_sec', 'auto_closed', 'close_confirmed_at', 'place', 'place_reason', 'place_reason_due'],
     });
 
     // 근무 기준시간·부서는 멤버 설정에서 온다 — 초과 판정의 분모다.
@@ -427,7 +427,7 @@ router.get('/stats', authenticateToken, async (req, res, next) => {
       auto_closed_count: r.auto_closed_count, tracked: byUser.get(r.user_id)?.attendance_tracked !== false,   // false = «출퇴근 안 함»(지각 칸 null 과 구별)
       leave_used_paid: round1(r.leave_used_paid),
       leave_used_unpaid: round1(r.leave_used_unpaid),
-      ...PU.statsOf(pj.results, r.user_id, from, to),   // 고정 근무 지각·조퇴·미출근(유연이면 null)
+      ...PU.statsOf(pj.results, r.user_id, from, to), ...require('../services/attendanceOffice').statsOf(days, r.user_id),   // 고정 근무 지각·조퇴·미출근(유연이면 null) · 사무실 밖 n일(판정 없으면 office_days null)
     })).sort((a, b) => b.work_hours - a.work_hours);
 
     // 부서 롤업 — 부서가 없는 멤버는 묶지 않는다(없는 소속을 만들어내지 않는다).

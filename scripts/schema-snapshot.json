@@ -123,7 +123,10 @@
       "note",
       "created_at",
       "updated_at",
-      "close_confirmed_at"
+      "close_confirmed_at",
+      "place",
+      "place_reason",
+      "place_reason_due"
     ],
     "attendance_events": [
       "id",
@@ -137,7 +140,11 @@
       "fix_reason",
       "created_at",
       "updated_at",
-      "superseded_at"
+      "superseded_at",
+      "place",
+      "office_network_id",
+      "place_reason",
+      "place_reason_due"
     ],
     "attendance_exceptions": [
       "id",
@@ -167,6 +174,34 @@
       "decided_by",
       "decided_at",
       "decide_note",
+      "created_at",
+      "updated_at"
+    ],
+    "attendance_office_dismissals": [
+      "id",
+      "business_id",
+      "cidr_hash",
+      "until",
+      "created_by",
+      "created_at",
+      "updated_at"
+    ],
+    "attendance_office_networks": [
+      "id",
+      "business_id",
+      "name",
+      "cidr",
+      "created_by",
+      "removed_at",
+      "created_at",
+      "updated_at"
+    ],
+    "attendance_office_sightings": [
+      "id",
+      "business_id",
+      "cidr_hash",
+      "user_id",
+      "work_date",
       "created_at",
       "updated_at"
     ],
@@ -302,7 +337,9 @@
       "default_card_id",
       "table_prefs",
       "attendance_tracked",
-      "attendance_tracked_since"
+      "attendance_tracked_since",
+      "attendance_office_exempt",
+      "attendance_office_notice_at"
     ],
     "business_plan_history": [
       "id",
@@ -455,7 +492,10 @@
       "public_block_reason",
       "attendance_fix_approval",
       "referral_discount_until",
-      "invoice_defaults_set_at"
+      "invoice_defaults_set_at",
+      "attendance_office_mode",
+      "attendance_office_scope",
+      "attendance_office_enabled_at"
     ],
     "calendar_categories": [
       "id",
@@ -3692,6 +3732,18 @@
       "revoked_reason",
       "created_at",
       "updated_at"
+    ],
+    "work_check_snapshots": [
+      "id",
+      "business_id",
+      "user_id",
+      "source",
+      "period_start",
+      "period_end",
+      "metrics",
+      "prescriptions",
+      "interests",
+      "created_at"
     ],
     "work_events": [
       "id",

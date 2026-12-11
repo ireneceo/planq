@@ -371,6 +371,11 @@ Business.init({
   public_block_reason: { type: DataTypes.STRING(255), allowNull: true },
   // 근태 — 본인 시각 수정을 관리자 승인 뒤에 반영할지(기본 끔 = 바로 반영 + «확인함» 체크만, #392). docs/ATTENDANCE_CHECKIN_PROMPT_DESIGN.md §6
   attendance_fix_approval: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
+  // 근태 — 사무실 네트워크 확인(off 기본 · mark 표시만 · reason 사무실 밖이면 사유 묻기). 출근은 막지 않는다.
+  //   읽기·쓰기는 services/attendanceOffice 한 곳. docs/ATTENDANCE_OFFICE_NETWORK_DESIGN.md §2.2
+  attendance_office_mode: { type: DataTypes.ENUM('off', 'mark', 'reason'), allowNull: false, defaultValue: 'off' },
+  attendance_office_scope: { type: DataTypes.ENUM('in', 'in_out'), allowNull: false, defaultValue: 'in' },
+  attendance_office_enabled_at: { type: DataTypes.DATE, allowNull: true },
 }, {
   sequelize,
   tableName: 'businesses',

@@ -2,7 +2,7 @@
 //
 // 라우트·cron·Focus 연동이 각자 attendance_days 를 고치면, 어느 경로가 롤업을 갱신하고
 //   어느 경로가 원장을 안 남겼는지 금방 갈라진다(taskTransition 을 만든 이유와 같다).
-//   그래서 상태를 바꾸는 길은 이 파일의 clockIn/breakStart/breakEnd/clockOut/applyAdminFix 다섯 뿐이다.
+//   그래서 상태를 바꾸는 길은 이 파일의 clockIn/breakStart/breakEnd/clockOut/applyAdminFix 다섯 + 사무실 밖 사유 setPlaceReason 이다.
 //
 // 규칙
 //   ① 모든 전이는 **원장(attendance_events) 추가 → 롤업 재계산 → AuditLog → broadcast** 를 한 함수 안에서 한다.
@@ -82,7 +82,12 @@ async function recomputeDay(dayId, t = null) {
   });
   const f = foldEvents(events);
   const state = f.break_open !== null ? 'on_break' : (f.work_open !== null ? 'working' : 'done');
+  // 장소 롤업 — place 가 NULL 이 아닌 살아 있는 첫 clock_in(자정 분할 NULL 뒤 아침 재출근이 판정되게 · Fable F2).
+  const placed = events.find((e) => e.kind === 'clock_in' && e.place);
   await day.update({
+    place: placed ? placed.place : null,
+    place_reason: placed ? placed.place_reason : null,
+    place_reason_due: placed ? !!placed.place_reason_due : null,
     state,
     clock_in_at: f.first_in || day.clock_in_at,
     clock_out_at: f.last_out,
@@ -113,8 +118,13 @@ async function liveTotals(day, now = Date.now()) {
 }
 
 // ─── 공통 전이 ──────────────────────────────────────────────────
-async function appendEvent({ day, kind, at, source, actorUserId, fixReason }, t) {
+async function appendEvent({ day, kind, at, source, actorUserId, fixReason, place }, t) {
   return AttendanceEvent.create({
+    // 장소(docs/ATTENDANCE_OFFICE_NETWORK_DESIGN.md §2.4) — place 가 없으면 전부 NULL(판정 안 함).
+    place: place ? place.place : null,
+    office_network_id: place ? (place.office_network_id || null) : null,
+    place_reason: place ? (place.place_reason || null) : null,
+    place_reason_due: place ? !!place.place_reason_due : null,
     business_id: day.business_id,
     user_id: day.user_id,
     attendance_day_id: day.id,
@@ -174,8 +184,13 @@ class AttendanceError extends Error {
  * 출근. 미출근이면 row 생성, 퇴근 상태면 재출근(유연근무 — 저녁에 다시 일하는 경우).
  * 이미 근무/휴게 중이면 400 already_working.
  */
-async function clockIn({ businessId, userId, actorUserId, source = 'user', at = new Date(), fixReason }) {
+async function clockIn({ businessId, userId, actorUserId, source = 'user', at = new Date(), fixReason, place }) {
   const workDate = await todayFor(businessId, at);
+  // 사무실 네트워크 판정 — 사람이 낸 출근(버튼·묻는 창·업무 시작)만. 주소는 요청 문맥에서 이 사람 것일 때만 얻는다.
+  //   판정이 실패해도 출근은 그대로(부가 기능이 본 기능을 죽이지 않는다).
+  if (place === undefined && (source === 'user' || source === 'auto_focus')) {
+    place = await OFFICE().judgeCurrent({ businessId, userId, kind: 'in' }).catch((e) => { console.warn('[attendance office judge]', e.message); return null; });
+  }
   const t = await sequelize.transaction();
   try {
     let day = await lockDay({ businessId, userId, workDate }, t);
@@ -188,11 +203,12 @@ async function clockIn({ businessId, userId, actorUserId, source = 'user', at = 
         state: 'working', clock_in_at: at,
       }, { transaction: t });
     }
-    await appendEvent({ day, kind: 'clock_in', at, source, actorUserId, fixReason }, t);
+    await appendEvent({ day, kind: 'clock_in', at, source, actorUserId, fixReason, place }, t);
     await recomputeDay(day.id, t);
     await t.commit();
     await day.reload();
-    await audit({ action: 'attendance.clock_in', day, actorUserId, newValue: { work_date: workDate, source } });
+    if (place && place.place === 'outside') await OFFICE().recordSighting({ businessId, userId, workDate, cidr: place._cidr });
+    await audit({ action: 'attendance.clock_in', day, actorUserId, newValue: { work_date: workDate, source, ...(place ? { place: place.place } : {}) } });
     broadcast(day);
     return day;
   } catch (err) { await t.rollback(); throw err; }
@@ -239,11 +255,15 @@ async function clockOut({ businessId, userId, actorUserId, source = 'user', at =
   const nextMidnight = source === 'auto_close'
     ? startOfDayInTz(addDaysStr(workDate, 1), await workspaceTz(businessId))
     : null;
+  // 퇴근 장소 — «퇴근도 확인» 을 켰을 때 사람이 누른 퇴근만(표시용 · 롤업에는 안 씀).
+  const place = source === 'user'
+    ? await OFFICE().judgeCurrent({ businessId, userId, kind: 'out' }).catch(() => null)
+    : null;
   const t = await sequelize.transaction();
   try {
     const day = await lockDay({ businessId, userId, workDate }, t);
     if (!day || day.state === 'done') throw new AttendanceError('not_working');
-    await appendEvent({ day, kind: 'clock_out', at, source, actorUserId }, t);
+    await appendEvent({ day, kind: 'clock_out', at, source, actorUserId, place }, t);
     if (source === 'auto_close') await day.update({ auto_closed: true }, { transaction: t });
     await recomputeDay(day.id, t);
     await t.commit();
@@ -288,7 +308,7 @@ async function closeOpenDayQuietly({ dayId, at, actorUserId, fixReason }) {
  * 관리자 정정 — 원장에 admin_fix event 들을 얹고 다시 접는다. 기존 row 는 고치지 않는다.
  * events: [{kind, at}] · fixReason 필수.
  */
-async function applyAdminFix({ dayId, events, fixReason, actorUserId }) {
+async function applyAdminFix({ dayId, events, fixReason, actorUserId, place: placeOverride }) {
   if (!fixReason) throw new AttendanceError('fix_reason_required');
   if (!Array.isArray(events) || !events.length) throw new AttendanceError('events_required');
   const t = await sequelize.transaction();
@@ -313,13 +333,26 @@ async function applyAdminFix({ dayId, events, fixReason, actorUserId }) {
     //   조용히 0 을 만들지 말고 거절해서, 관리자가 무엇이 빠졌는지 알게 한다.
     if (parsed[0].kind !== 'clock_in') throw new AttendanceError('timeline_must_start_with_clock_in');
 
+    // 장소는 시각 정정으로 바뀌지 않는다(Fable F6) — 무효로 만들기 전 «판정된 살아 있는 첫 출근» 의 장소를 새 첫 출근에 싣는다.
+    //   덮어쓰기는 남(관리자)이 고칠 때만 받는다 — 본인 수정·승인 반영(actor = 요청자)은 늘 복사.
+    const judged = await AttendanceEvent.findOne({
+      where: { attendance_day_id: day.id, superseded_at: null, kind: 'clock_in', place: { [Op.ne]: null } },
+      order: [['at', 'ASC'], ['id', 'ASC']], transaction: t,
+    });
+    let carry = judged ? {
+      place: judged.place, office_network_id: judged.office_network_id, place_reason: judged.place_reason, place_reason_due: judged.place_reason_due,
+    } : null;
+    if (placeOverride !== undefined && actorUserId !== day.user_id) carry = OFFICE().adminPlace(placeOverride, carry);
     // 기존 기록은 지우지 않고 무효로 표시한다(무엇이 원래였는지 남는다).
     await AttendanceEvent.update(
       { superseded_at: new Date() },
       { where: { attendance_day_id: day.id, superseded_at: null }, transaction: t },
     );
+    let firstIn = true;
     for (const e of parsed) {
-      await appendEvent({ day, kind: e.kind, at: e.at, source: 'admin_fix', actorUserId, fixReason }, t);
+      const pl = e.kind === 'clock_in' && firstIn ? carry : null;
+      if (e.kind === 'clock_in') firstIn = false;
+      await appendEvent({ day, kind: e.kind, at: e.at, source: 'admin_fix', actorUserId, fixReason, place: pl }, t);
     }
     // «관리자 정정» 표시는 남이 고쳤을 때만 — 본인 수정은 attendance_fix_requests 가 «본인 수정» 으로 보여 준다
     //   (docs/ATTENDANCE_CHECKIN_PROMPT_DESIGN.md §5). 승인으로 반영될 때도 actor 는 요청자다.
@@ -331,7 +364,8 @@ async function applyAdminFix({ dayId, events, fixReason, actorUserId }) {
     await audit({
       action: 'attendance.admin_fix', day, actorUserId,
       oldValue: before,
-      newValue: { work_total_sec: day.work_total_sec, break_total_sec: day.break_total_sec, state: day.state, fix_reason: fixReason },
+      newValue: { work_total_sec: day.work_total_sec, break_total_sec: day.break_total_sec, state: day.state, fix_reason: fixReason,
+        ...(judged || carry ? { place: day.place, place_reason: day.place_reason } : {}) },
     });
     broadcast(day);
     return day;
@@ -564,6 +598,7 @@ async function undoAutoClockIn({ businessId, userId }) {
   const snapshot = { work_date: ymd(day.work_date), clock_in_at: day.clock_in_at, source: 'auto_focus' };
   await AttendanceEvent.destroy({ where: { attendance_day_id: day.id } });
   await day.destroy();
+  await OFFICE().dropSightings({ businessId, userId, workDate: ymd(day.work_date) });
   // 같은 입구로 — 보관 스탬프가 붙는다(위 audit() 주석 참조).
   require('./auditService').createAuditLog({
     action: 'attendance.undo_auto_clock_in',
@@ -592,8 +627,45 @@ async function undoAutoClockIn({ businessId, userId }) {
   return day;
 }
 
+/**
+ * 여섯 번째 전이 — 사무실 밖 출근에 사유(재택·외근·출장)를 고른다 (docs/ATTENDANCE_OFFICE_NETWORK_DESIGN.md §3.2 · Fable F6).
+ *   하루 잠금 → 첫 판정 출근 무효 → 새 행은 kind·at·source·actor·place·network·due 를 **그대로**, reason 만 → recompute.
+ *   source 를 바꾸지 않아 자동 출근 알림·되돌리기 조건(source==='auto_focus')이 그대로 산다. admin_fixed 는 세우지 않는다.
+ *   본인만 · 오늘·어제만 · 사유가 아직 없을 때만(바꾸는 것은 관리자 정정).
+ */
+async function setPlaceReason({ dayId, userId, reason }) {
+  if (!OFFICE().REASONS.includes(reason)) throw new AttendanceError('invalid_reason');
+  const t = await sequelize.transaction();
+  let day;
+  try {
+    day = await AttendanceDay.findByPk(dayId, { transaction: t, lock: t.LOCK.UPDATE });
+    if (!day || Number(day.user_id) !== Number(userId)) throw new AttendanceError('not_found', 404);
+    if (!OFFICE().reasonWindowOk(ymd(day.work_date), await todayFor(day.business_id))) throw new AttendanceError('reason_window_closed', 409);
+    const ev = await AttendanceEvent.findOne({
+      where: { attendance_day_id: day.id, superseded_at: null, kind: 'clock_in', place: { [Op.ne]: null } },
+      order: [['at', 'ASC'], ['id', 'ASC']], transaction: t,
+    });
+    if (!ev || ev.place !== 'outside') throw new AttendanceError('not_outside', 409);
+    if (ev.place_reason) throw new AttendanceError('reason_already_set', 409);
+    await ev.update({ superseded_at: new Date() }, { transaction: t });
+    await AttendanceEvent.create({
+      business_id: ev.business_id, user_id: ev.user_id, attendance_day_id: ev.attendance_day_id,
+      kind: ev.kind, at: ev.at, source: ev.source, actor_user_id: ev.actor_user_id, fix_reason: ev.fix_reason,
+      place: ev.place, office_network_id: ev.office_network_id, place_reason: reason, place_reason_due: ev.place_reason_due,
+    }, { transaction: t });
+    await recomputeDay(day.id, t);
+    await t.commit();
+  } catch (err) { await t.rollback().catch(() => null); throw err; }
+  await day.reload();
+  await audit({ action: 'attendance.place_reason', day, actorUserId: userId, newValue: { place_reason: reason } });
+  broadcast(day);
+  return day;
+}
+
+function OFFICE() { return require('./attendanceOffice'); }
+
 module.exports = {
-  AttendanceError,
+  AttendanceError, setPlaceReason,
   clockIn, breakStart, breakEnd, clockOut, applyAdminFix, closeOpenDayQuietly,
   recomputeDay, foldEvents, liveTotals,
   autoClockInOnFocus, stopActiveFocus, pauseActiveFocus,

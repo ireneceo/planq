@@ -101,6 +101,9 @@ BusinessMember.init({
   attendance_tracked: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: true },
   // 다시 켠 날(워크스페이스 날짜) — 판정은 그 다음 날부터(꺼 둔 동안이 미출근으로 뜨지 않게 · Fable 설계 판정 2). NULL = 처음부터 켜짐.
   attendance_tracked_since: { type: DataTypes.DATEONLY, allowNull: true },
+  // 사무실 네트워크 확인 예외(상시 재택·외근직) · 직원 안내를 본 시각 — services/attendanceOffice 한 곳. docs/ATTENDANCE_OFFICE_NETWORK_DESIGN.md §2.3
+  attendance_office_exempt: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
+  attendance_office_notice_at: { type: DataTypes.DATE, allowNull: true },
   // ─── 가용시간 설정 ───
   daily_work_hours: {
     type: DataTypes.DECIMAL(4, 1),

@@ -34,6 +34,8 @@ function serializeDay(day, live) {
     close_confirmed: !!day.close_confirmed_at,
     admin_fixed: !!day.admin_fixed,
     note: day.note || null,
+    // 사무실 네트워크 확인 — 본인·관리자 전용(동료 presence 에는 없다 · §5)
+    ...require('./attendanceOffice').dayFields(day),
   };
 }
 
