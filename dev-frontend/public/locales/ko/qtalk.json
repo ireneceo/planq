@@ -749,7 +749,10 @@
     "joinHint": "PlanQ 사용법을 Cue 와 PlanQ 팀에게 물어보세요 — 눌러서 들어가기",
     "askHuman": "PlanQ 팀에게 묻기",
     "askedHuman": "PlanQ 팀에 알렸어요",
-    "band": "Cue · PlanQ 팀이 PlanQ 사용법을 안내해요"
+    "band": "Cue · PlanQ 팀이 PlanQ 사용법을 안내해요",
+    "tourOff": "기능 안내 끄기",
+    "tourOn": "기능 안내 다시 받기",
+    "tourHint": "Cue 가 새로 온 분께 하루 한 번까지 기능을 알려 드려요"
   },
   "reply": {
     "action": "답장",

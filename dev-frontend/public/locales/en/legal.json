@@ -13,7 +13,7 @@
       "items": [
         "Required: email address, password (hashed), name",
         "Optional: profile photo, phone number, organization name",
-        "Automatically collected: IP address, cookies, access logs, browser/device info, and the country you sign up from (estimated from the IP address; the IP address itself is not stored)",
+        "Automatically collected: IP address, cookies, access logs, browser/device info, and the country you sign up from (estimated from the IP address; the IP address itself is not stored), and which menus you open (used only to decide whether to send feature tips to people who recently joined; which menus you opened is not stored)",
         "Payment: card payments are handled directly by our payment processor (Stripe); the Company stores only the transaction ID and amount. For bank-transfer payments, the Company checks the depositor name and amount solely to confirm the deposit, and does not separately collect or store bank account details.",
         "Guest (non-member) reply notifications: name and email address — used to send reply alerts and to let the assigned staff check the consultation history. Collected only when the guest opts in, and shown to the staff on that conversation",
         "Sensitive data (biometric) — only with your separate consent: a numeric signature of your voice for Q Note (256 values). Purpose: showing your name next to your own speech in Q Note meetings of workspaces you belong to (for clients: meetings you are connected to). No raw audio is kept and it is not sent outside PlanQ. You can delete it or turn off recognition at any time in your profile (clients: Home)",

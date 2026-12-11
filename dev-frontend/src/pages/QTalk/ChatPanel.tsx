@@ -8,6 +8,7 @@ import { createPortal } from 'react-dom';
 import styled from 'styled-components';
 import { SharedCard, SharedCardIcon, DocCardBody, DocCardTitle, DocCardLabel, DocCardArrow } from './chatCardShell';
 import { renderTextWithLinks as linkify } from '../../utils/linkify';
+import SupportTourToggle from './SupportTourToggle';
 import { buildMentionMatcher, renderMentions } from './chatMention';
 import { useTranslation } from 'react-i18next';
 import { STATUS_COLOR, type StatusCode } from '../../utils/taskLabel';
@@ -1695,7 +1696,7 @@ const ChatPanel: React.FC<Props> = ({
       <ChatMetaBar data-testid="chat-header-band2">
         <DetailMetaLeft>
           {/* 고객에게는 자기 이름 링크(→ 직원용 Q sales, 고객은 403)를 보이지 않는다(2026-11-03 첫 길 점검) */}
-          {!isClient && isSupportRoom && <InternalTag>{t('supportRoom.band', 'Cue · PlanQ 팀이 PlanQ 사용법을 안내해요')}</InternalTag>}
+          {!isClient && isSupportRoom && <><InternalTag>{t('supportRoom.band', 'Cue · PlanQ 팀이 PlanQ 사용법을 안내해요')}</InternalTag>{businessId && <SupportTourToggle businessId={Number(businessId)} />}</>}
           {/* 응대 상태·담당(직원 · 고객 방만 — docs/QTALK_CARE_DESIGN.md). 칩·팝오버는 CareChips 한 곳 */}
           {!isClient && !isSupportRoom && activeConv.channel_type === 'customer' && businessId && (
             <><CareChips businessId={businessId} conversationId={activeConv.id} care={activeConv.care} myUserId={user?.id ? Number(user.id) : null} onCareChange={onCareChange} />
