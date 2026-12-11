@@ -110,7 +110,8 @@ function pureMatrix() {
     judge(`문 ${code}`, hit.code === code && off.code !== code, `걸림=${hit.code} · 문 뺌=${off.ok ? 'ok' : off.code}`);
   }
   // 상태 «확인 권장» 은 보낸다 · 스팸·보관은 안 보낸다
-  judge('uncertain 통과 / archived 막힘', AA.decide({ ...base, status: 'uncertain' }, { now }).ok === true && AA.decide({ ...base, status: 'archived' }, { now }).code === 'not_human', '');
+  // 보낼 상태는 «답변 필요»(open) 만 — 확인 권장(uncertain)은 서비스 공지가 대부분(2026-12-11 Fable 완료 검증)
+  judge('uncertain 막힘 / archived 막힘', AA.decide({ ...base, status: 'uncertain' }, { now }).code === 'not_human' && AA.decide({ ...base, status: 'archived' }, { now }).code === 'not_human', '');
   // 하위 도메인 Return-Path 는 통과(같은 회사 발송 서버)
   judge('Return-Path 하위 도메인 통과', AA.decide({ ...base, returnPath: `bounce@mail.${CUST}` }, { now }).ok === true, '');
   // 비상 정지
@@ -147,7 +148,8 @@ async function wireCheck(account) {
   const made = [A, B, C, D];
   try {
     await wireCheck(A);
-    const cust = (n) => `${n}-${TAG}@${CUST}`;
+    // 사람 주소 모양(이름 두 토막) + 우리에게 직접 + 물음 → «답변 필요»(open). 보낼 상태는 open 만이다(SEND_STATUSES).
+    const cust = (n) => `gildong.hong.${n}-${TAG}@${CUST}`;
     const auditN = async (action, since) => (await s.query('SELECT COUNT(*) n FROM audit_logs WHERE business_id=:b AND action=:a AND created_at >= :t', { replacements: { b: BIZ, a: action, t: since } }))[0][0].n;
     const t0 = new Date(Date.now() - 1000);
 
@@ -203,6 +205,16 @@ async function wireCheck(account) {
     await zero('N10 2시간 전 도착 0통', raw({ from: cust('n10'), to: A.email, subject: `[확인용] N10 ${TAG}`, date: new Date(Date.now() - 2 * 3600000) }), { internalDate: new Date(Date.now() - 2 * 3600000) });
     await zero('N11 보낸편지함 역할 0통', raw({ from: A.email, to: cust('n11a'), subject: `[확인용] N11a ${TAG}` }), { role: 'sent' });
     await zero('N11 스팸함 역할 0통', raw({ from: cust('n11b'), to: A.email, subject: `[확인용] N11b ${TAG}` }), { role: 'spam' });
+
+    // N22 확인 권장(uncertain) — 사람 모양이 아닌 회사 주소의 안내성 메일. 수신 경로에서 not_human 이 막는다
+    //   (--mutate=not_human 이면 이 대조군만 빨강 — 뒤쪽 문은 이 메일을 막지 않는다)
+    {
+      codes.length = 0;
+      const x = await ingest(A, raw({ from: `notice${TAG}@${CUST}`, fromName: '에이씨케이 고객센터', to: A.email, subject: `[확인용] N22 서비스 안내 ${TAG}`, body: '서비스 이용 안내드립니다. 자세한 내용은 홈페이지를 확인해 주세요.' }));
+      const [[st]] = await s.query('SELECT status, triage FROM email_threads WHERE id=:t', { replacements: { t: x.msg.thread_id } });
+      judge('N22 확인 권장(uncertain) 메일 0통', st.triage === 'human' && st.status !== 'open' && (await acksFor(x.msg.id)).length === 0,
+        `triage=${st.triage} status=${st.status} codes=${codes.join(',')}`);
+    }
 
     // N12 고리 — 우리 자동 회신(헤더 그대로)을 다른 켠 메일함(B)이 받음 → 0통
     const fakeAck = raw({ from: cust('loop'), to: B.email, subject: `Re: [확인용] N12 ${TAG}`, headers: { 'Auto-Submitted': 'auto-replied', Precedence: 'auto_reply', 'X-Auto-Response-Suppress': 'All', 'X-PlanQ-Auto-Ack': '1' } });

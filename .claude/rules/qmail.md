@@ -125,4 +125,5 @@ paths:
 >   - **분류 기준을 꺼도 안전장치는 안 꺼진다** — 자동 발송 헤더·대량 헤더·Return-Path·Reply-To 문은 triage 와 별개로 다시 본다.
 >   - 보내는 헤더는 `emailSend.sanitizeExtraHeaders` 허용 목록 4개뿐(Auto-Submitted·Precedence·X-Auto-Response-Suppress·X-PlanQ-Auto-Ack).
 >   - **판정 조건(§2.2 표·`LIMITS`·보낼 상태 `SEND_STATUSES`)을 바꾸는 것은 Fable `design`/`decision`** — 작업 모델이 바꾸지 않는다.
+>     보낼 상태는 **«답변 필요»(open) 만**이다(2026-12-11 Fable 완료 검증 — «확인 권장» 은 대부분 서비스 공지·홍보였다).
 >   - 회귀 `node dev-backend/scripts/checks/mail-auto-ack.js`(진짜 수신 함수에 원문 MIME · `--mutate=<코드>` 로 문 하나를 빼면 그 대조군이 빨강) · 마른 실행 `mail-auto-ack-dryrun.js --days=30`(읽기만).

@@ -36,9 +36,6 @@ export default function MailAutoAckSection({ businessId, accountId, accountEmail
   const [state, setState] = useState<MailAutoAckSettings>(initial || { enabled: false });
   const [ko, setKo] = useState(initial?.body_ko || initial?.default_body_ko || '');
   const [en, setEn] = useState(initial?.body_en || '');
-  // 서버에 저장된 한국어 글 — 확인창은 «저장된 글» 을 보여 준다(편집 중인 글이 아니라 실제로 나갈 글)
-  const [savedKo, setSavedKo] = useState(initial?.body_ko || '');
-  const [savedEn, setSavedEn] = useState(initial?.body_en || '');
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -56,14 +53,8 @@ export default function MailAutoAckSection({ businessId, accountId, accountEmail
     return next;
   }, [businessId, accountId, onChanged]);
 
-  const saveKo = useCallback(async () => {
-    const next = await put({ auto_ack_body_ko: koRef.current });
-    setSavedKo(next?.body_ko ?? koRef.current);
-  }, [put]);
-  const saveEn = useCallback(async () => {
-    const next = await put({ auto_ack_body_en: enRef.current });
-    setSavedEn(next?.body_en ?? enRef.current);
-  }, [put]);
+  const saveKo = useCallback(async () => { await put({ auto_ack_body_ko: koRef.current }); }, [put]);
+  const saveEn = useCallback(async () => { await put({ auto_ack_body_en: enRef.current }); }, [put]);
 
   const errText = (code: string) => t(`autoAck.err.${code}`, { defaultValue: t('autoAck.err.save_failed') as string }) as string;
 
@@ -73,7 +64,11 @@ export default function MailAutoAckSection({ businessId, accountId, accountEmail
   };
   const turnOn = async () => {
     setConfirmOpen(false); setBusy(true); setErr(null);
-    try { await put({ auto_ack_enabled: true }); } catch (e) { setErr(errText((e as Error).message)); } finally { setBusy(false); }
+    // ★ 칸의 글을 켜기와 **한 요청**으로 보낸다(Fable 완료 검증 B2) — 기본 문구로 미리 채운 칸은 고치지 않으면
+    //   저장되지 않아(자동저장은 입력 때만) 스위치가 영영 «먼저 저장» 이었다. 확인창이 보여 준 글이 그대로 저장·발송된다.
+    try {
+      await put({ auto_ack_body_ko: ko, auto_ack_body_en: en, auto_ack_enabled: true });
+    } catch (e) { setErr(errText((e as Error).message)); } finally { setBusy(false); }
   };
 
   if (!manage) {
@@ -87,13 +82,11 @@ export default function MailAutoAckSection({ businessId, accountId, accountEmail
     );
   }
 
-  const dirty = ko !== savedKo || en !== savedEn;
-  const emptyKo = !savedKo.trim();
+  const emptyKo = !ko.trim();
   const blockReason = !state.enabled
     ? (!accountActive ? t('autoAck.err.auto_ack_account_inactive') as string
       : needsReconnect ? t('autoAck.err.auto_ack_account_reconnect') as string
-        : emptyKo ? t('autoAck.needBody') as string
-          : dirty ? t('autoAck.needSave') as string : null)
+        : emptyKo ? t('autoAck.needBody') as string : null)
     : null;
   const max = state.body_max || 2000;
   const fmt = (v?: string | null) => (v ? formatDayTime(v) : '');
@@ -151,7 +144,7 @@ export default function MailAutoAckSection({ businessId, accountId, accountEmail
       <Details>
         <summary>{t('autoAck.excludeTitle') as string}</summary>
         <ul>
-          {['ads', 'thread', 'freq', 'direct', 'ours', 'backfill'].map((k) => <li key={k}>{t(`autoAck.exclude.${k}`) as string}</li>)}
+          {['notice', 'ads', 'thread', 'freq', 'direct', 'ours', 'backfill'].map((k) => <li key={k}>{t(`autoAck.exclude.${k}`) as string}</li>)}
         </ul>
       </Details>
       <Note>ⓘ {t('autoAck.notReply') as string}</Note>
@@ -170,7 +163,7 @@ export default function MailAutoAckSection({ businessId, accountId, accountEmail
         onConfirm={turnOn}
         variant="warning"
         title={t('autoAck.confirmTitle') as string}
-        message={t('autoAck.confirmBody', { email: accountEmail, body: savedKo, tail: state.tail_ko || '' }) as string}
+        message={t('autoAck.confirmBody', { email: accountEmail, body: ko.trim(), tail: state.tail_ko || '' }) as string}
         confirmText={t('autoAck.confirmOk') as string}
       />
     </Wrap>

@@ -40,6 +40,8 @@ const rtOf = (h) => {
      WHERE m.direction = 'inbound' AND (m.source_folder IS NULL OR m.source_folder = 'inbox')
        AND m.sent_at > DATE_SUB(NOW(), INTERVAL :d DAY)
        ${BIZ ? 'AND m.business_id = :b' : ''}
+       -- 검사 스크립트가 남긴 시험 행([확인용] · acktest 도메인)은 뺀다 — 실데이터만 센다(Fable 2026-12-11)
+       AND (m.subject IS NULL OR m.subject NOT LIKE '%[확인용]%') AND m.from_email NOT LIKE '%acktest%'
        AND m.id = (SELECT MIN(m2.id) FROM email_messages m2 WHERE m2.thread_id = m.thread_id)`,
   { replacements: { d: DAYS, b: BIZ } });
   const acctCache = new Map(); const ourCache = new Map(); const domCache = new Map();

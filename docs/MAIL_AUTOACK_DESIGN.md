@@ -100,7 +100,7 @@
 | 5 | `own_copy` / `spam` | `ownCopy` / `spammy`(업체 스팸·사칭 격리) | 1 |
 | 6 | `not_first` | `!isNew` — 새 스레드의 첫 메일만 | 7 |
 | 7 | `stale` | `arrivedAt` 없음 · `now - arrivedAt > 30분` · `arrivedAt > now + 5분` | 8 |
-| 8 | `not_human` | `triage !== 'human'` 또는 `status ∉ {open, uncertain}` | 1 |
+| 8 | `not_human` | `triage !== 'human'` 또는 `status ∉ {open}` (2026-12-11 완료 검증에서 `uncertain` 제외 — 아래) | 1 |
 | 9 | `impersonation` | 사칭 신호가 하나라도 있음(경고 단계 포함) | 1 |
 | 10 | `bounce` | `emailTriage.isBounce(fromEmail, subject)` | 1 |
 | 11 | `auto_headers` | `Auto-Submitted` 가 있고 `no` 가 아님 · `X-Autoreply` · `X-Autorespond` · `X-Auto-Response-Suppress` · `X-Loop` · **`X-PlanQ-Auto-Ack`** · `X-PlanQ-Notice` · ESP 헤더(`emailTriage.isAutomated(headers, fromEmail, ourAddresses)` 재사용 + 빠진 헤더는 직접) | 2 |
@@ -115,6 +115,7 @@
 | — | **통과** | `{ ok:true, to: fromEmail, lang }` — Return-Path 헤더가 **아예 없으면**(`absent`, 일부 업체) 17·18 은 건너뛴다(나머지 문은 그대로) | |
 
 - 8번 `uncertain` 을 통과시키는 이유: PlanQ 의 «확인 권장» 은 **답이 필요한지**가 불확실한 것이지 사람인지가 불확실한 것이 아니다. 접수 확인은 답 필요 여부와 무관하다. 검토서의 «불확실하면 안 보냄» 은 **판정 재료가 없을 때**(헤더 못 읽음·시각 없음·주소 불일치·술어 오류)로 지킨다. → **완료 검증 때 마른 실행 숫자(§10.3)로 다시 본다**: `uncertain` 으로 나갈 뻔한 것 중 자동·광고가 섞여 있으면 `open` 만으로 좁힌다(이 한 줄만 바꾸면 되게 상수로).
+  - **2026-12-11 완료 검증 결정: `open` 만.** 개발 30일 실데이터(시험 행 제외) 21통 중 `uncertain` 14통, 그중 12통이 서비스 공지·홍보(홈택스 세금계산서 3 · 인증번호/서비스 안내 2 · 항공 공지 2 · 박람회·보증상품 홍보 등). 대가 = 요청·물음 없는 사람 첫 메일(«자료 보냅니다» 류)은 접수 확인을 못 받는다.
 - 11~15 는 `tr`(분류 결과)을 믿지 않고 **원 헤더·주소로 다시** 본다 — 꺼진 분류 기준(`off`)·발신자 규칙(`applyRules`)이 «사람» 으로 올려도 여기서 걸린다(D4).
 - 같은 메일이 워크스페이스의 두 메일함에 왔을 때: `ingestMessage` :805 의 message_id 중복 검사가 워크스페이스 단위라 두 번째 메일함은 `'dup'` 으로 끝난다 → 자동 회신도 1통(이미 구조가 막는다 — 검증 항목에 넣는다).
 

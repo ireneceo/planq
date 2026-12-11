@@ -21,9 +21,11 @@ const LIMITS = Object.freeze({
   failStreak: 3,         // 연속 3번 발송 실패 — 자동 꺼짐
   bodyMax: 2000,         // 문구 글자 수 상한
 });
-// 8번 문 — 확인 권장(uncertain)도 보낸다(설계 §2.2: «답 필요 여부» 가 불확실한 것이지 사람 여부가 아니다).
-//   마른 실행 숫자로 자동·광고가 섞이면 이 한 줄을 ['open'] 으로 좁힌다.
-const SEND_STATUSES = Object.freeze(['open', 'uncertain']);
+// 8번 문 — «답변 필요»(open) 만 보낸다. 2026-12-11 Fable 완료 검증 결정: 개발 30일 마른 실행에서
+//   «확인 권장»(uncertain) 14통 중 12통이 서비스 공지·홍보(홈택스 세금계산서·인증번호·항공 공지 등)였다 —
+//   세금계산서 알림에 회사 이름으로 «잘 받았습니다» 가 나가는 쪽이 더 나쁘다. 대가: 요청·물음 없는 사람 첫 메일은 못 받는다.
+//   이 값을 넓히는 것은 판정 조건 변경 — Fable design/decision 으로(.claude/rules/qmail.md ⑫).
+const SEND_STATUSES = Object.freeze(['open']);
 // 빈도·상한에 세는 상태 — failed 는 상대가 못 받았으므로 세지 않는다.
 const COUNTED = Object.freeze(['claimed', 'sent', 'suppressed']);
 

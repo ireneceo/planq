@@ -1168,8 +1168,7 @@
     "badgeOn": "Auto-acknowledgement on",
     "badgeAutoOff": "Auto-acknowledgement off — needs review",
     "noPermission": "Only the owner or admins (or the mailbox owner for personal mailboxes) can change this.",
-    "needBody": "Save the message first.",
-    "needSave": "You can turn it on after your edits are saved.",
+    "needBody": "Write the Korean message first.",
     "offReason": {
       "cap_hour": "Turned off automatically — more than 20 in one hour",
       "cap_day": "Turned off automatically — more than 100 in one day",
@@ -1183,6 +1182,7 @@
     "nextMail": "Saved changes apply from the next email.",
     "excludeTitle": "Not sent to these emails",
     "exclude": {
+      "notice": "Notices and announcements that don't seem to need a reply (only mail classified as «Reply needed»)",
       "ads": "Ads, newsletters, automated mail, bounces, spam",
       "thread": "Follow-ups in an ongoing conversation (only the first email of a new conversation)",
       "freq": "Someone who already got one in the last 24 hours",
