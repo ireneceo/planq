@@ -15,7 +15,11 @@ export const DETAILS: Detail[] = [
   { id: 'realInquiry', area: 'client', help: 'sale-inbox-criteria', app: '/sale' },
   { id: 'oneClient', area: 'client', help: 'save-to-consult', app: '/sale' },
   { id: 'chatTranslate', area: 'client', help: 'translation', app: '/talk' },
+  { id: 'mailReplyNeeded', area: 'client', help: 'qmail-reply-needed', app: '/mail' },
   { id: 'popout', area: 'work', help: 'popout-pin', app: '/tasks' },
+  { id: 'urgent', area: 'work', help: 'urgent-request', app: '/tasks' },
+  { id: 'bulkSchedule', area: 'work', app: '/tasks' },
+  { id: 'projectHub', area: 'work', help: 'create-project', app: '/projects' },
   { id: 'approveDone', area: 'work', help: 'confirm-review', app: '/tasks' },
   { id: 'responsibility', area: 'work', app: '/tasks' },
   { id: 'autoHours', area: 'work', app: '/tasks' },
@@ -36,10 +40,15 @@ export const DETAILS: Detail[] = [
   { id: 'invoiceLink', area: 'bill', help: 'issue-invoice', app: '/bills' },
   { id: 'installments', area: 'bill', help: 'issue-invoice', app: '/bills' },
   { id: 'autoAttend', area: 'bill', help: 'clock-in-out', app: '/attendance' },
+  { id: 'leave', area: 'bill', help: 'request-leave', app: '/attendance' },
   { id: 'profitHour', area: 'bill', help: 'project-profitability', app: '/insights' },
   { id: 'badgeSum', area: 'bill', app: '/inbox' },
 ];
 
 
-/** 홈에 먼저 보일 6장 — 가장 강한 것부터(조사 «가장 강한 10개») */
-export const HOME_DETAIL_IDS = ['chatgpt', 'guestLink', 'noteAnswer', 'popout', 'signField', 'profitHour'];
+/** 홈 «PlanQ 가 자랑하는 것» 12장 — Irene 2026-12-11 목록 순서(docs/GUIDE_ROOM_FEATURE_TOUR_DESIGN.md).
+ *  안내방 Cue 의 자랑 목록(dev-backend/config/featureHighlights.js)과 같은 id 를 쓴다 — 검사 scripts/check-feature-tour.js. */
+export const HOME_DETAIL_IDS = [
+  'popout', 'urgent', 'badgeSum', 'mailReplyNeeded', 'chatgpt', 'noteAnswer',
+  'chatTranslate', 'bulkSchedule', 'signField', 'invoiceLink', 'projectHub', 'autoAttend',
+];

@@ -1645,7 +1645,33 @@
       "badgeSum": {
         "title": "The Needs-attention count matches the sum of the menu badges",
         "body": "Nothing is counted twice, so you can trust the numbers."
+      },
+      "urgent": {
+        "title": "Urgent requests stay on top until they are acknowledged",
+        "body": "The assignee gets a highlighted alert, and the request stays in the «Urgent requests» strip at the top of the task list and the pop-out until it is acknowledged — even outside working hours."
+      },
+      "mailReplyNeeded": {
+        "title": "Only mail that needs your reply lands in «Needs reply»",
+        "body": "Ads and automated mail are left out — only mail from real people. Reply or mark it handled and it leaves the list."
+      },
+      "bulkSchedule": {
+        "title": "Add tasks and schedules in one go",
+        "body": "Write your to-dos in plain text or pick a template, and tasks with owners and dates are created together. Change the start date and every date is recalculated."
+      },
+      "projectHub": {
+        "title": "Link to a project and every menu connects",
+        "body": "Tasks, schedules, chats, documents, files, notes and invoices come together on one project screen — wherever they were created."
+      },
+      "leave": {
+        "title": "Leave requests, approvals and balances in one place",
+        "body": "Request leave while seeing the balance for each type; once approved it comes off weekly capacity automatically."
       }
+    },
+    "brag": {
+      "tag": "Why teams stay",
+      "title1": "What PlanQ is proud of —",
+      "title2": "you will feel it on day one.",
+      "sub": "Tasks, mail, meetings, clients, invoices and attendance — this is how much of your day it takes off your plate."
     }
   },
   "coming": {
