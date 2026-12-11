@@ -8,7 +8,7 @@ import { splitWorkspaceParam, WS_PARAM } from './workspaceLink';
 import { isIPadOS } from './device';
 
 // scripts/native-link-paths.js prefixes 와 같아야 한다(guard-invariants desktophandoff)
-export const APP_LINK_PREFIXES = ['/inbox', '/notifications', '/dashboard', '/home', '/talk', '/task', '/projects', '/docs', '/notes', '/calendar', '/mail', '/files', '/info', '/bills', '/sale', '/signatures', '/attendance', '/stats', '/whats-new', '/personal-vault', '/business/', '/settings', '/profile', '/me/', '/admin'];
+export const APP_LINK_PREFIXES = ['/inbox', '/notifications', '/dashboard', '/home', '/talk', '/task', '/projects', '/docs', '/notes', '/calendar', '/mail', '/work-check', '/files', '/info', '/bills', '/sale', '/signatures', '/attendance', '/stats', '/whats-new', '/personal-vault', '/business/', '/settings', '/profile', '/me/', '/admin'];
 
 export type HandoffPref = 'app' | 'browser' | null;
 const PREF_KEY = 'pq_desktop_links';

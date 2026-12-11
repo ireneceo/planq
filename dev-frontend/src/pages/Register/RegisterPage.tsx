@@ -8,6 +8,7 @@ import { startAuthRedirect } from '../../services/oauth';
 import { finishSignup } from '../../services/marketingTags';
 import GoogleAuthButton from '../../components/Auth/GoogleAuthButton';
 import { parseTrialPlan } from '../../components/Auth/TrialPlanPicker';
+import { isSignupStartPath } from '../../utils/welcomeGate';
 import styled from 'styled-components';
 import { useAuth } from '../../contexts/AuthContext';
 import { mapApiError } from '../../utils/apiError';
@@ -317,9 +318,16 @@ const RegisterPage: React.FC = () => {
   const [password, setPassword] = useState('');
   // 가입 = 계정만(2026-11-06 · docs/SIGNUP_START_JOIN_DESIGN.md D1) — 워크스페이스 이름·체험 플랜은 «시작하기»(/welcome) 에서 고른다.
   //   요금제 화면에서 ?plan= 으로 왔으면 시작하기의 만들기 칸에 그대로 넘긴다.
+  //   시작 목적지(?redirect=/work-check)로 왔으면 만든 뒤 그리로 가게 next 로 싣는다(utils/welcomeGate SIGNUP_START_PATHS).
   const welcomePath = (() => {
-    const p = parseTrialPlan(new URLSearchParams(location.search).get('plan'));
-    return p ? `/welcome?plan=${p}` : '/welcome';
+    const qs = new URLSearchParams(location.search);
+    const q = new URLSearchParams();
+    const p = parseTrialPlan(qs.get('plan'));
+    if (p) q.set('plan', p);
+    const r = qs.get('redirect');
+    if (isSignupStartPath(r)) q.set('next', r as string);
+    const str = q.toString();
+    return str ? `/welcome?${str}` : '/welcome';
   })();
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
@@ -447,7 +455,8 @@ const RegisterPage: React.FC = () => {
       // 초대 가입·돌아갈 곳이 있는 가입(공유 링크 → 로그인 → 가입)은 전환으로 세지 않고 종전대로 돌아간다 —
       //   서버 oauth/finish 의 `!inviteResolved && !redirect` 와 같은 술어. 성공하면 위 effect 가 완료 처리를 한다.
       if (!(await addGate())) { setIsLoading(false); return; }
-      justRegisteredRef.current = !inviteToken && !redirectParam;
+      //   시작 목적지(무료 점검 입구)는 돌아갈 곳이 아니라 «가입 뒤 갈 곳» 이다 — 보통 가입으로 센다.
+      justRegisteredRef.current = !inviteToken && (!redirectParam || isSignupStartPath(redirectParam));
       const success = await register(name.trim(), email.trim(), password, '',
         { terms_accepted: termsAgreed, privacy_accepted: privacyAgreed, ...(inviteToken ? { invite_token: inviteToken } : {}) });
       if (!success) {

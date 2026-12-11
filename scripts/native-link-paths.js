@@ -11,7 +11,7 @@ module.exports = {
   exact: ['/oauth/native-return'],
   prefixes: [
     '/inbox', '/notifications', '/dashboard', '/home',
-    '/talk', '/task', '/projects', '/docs', '/notes', '/calendar', '/mail', '/files', '/info',
+    '/talk', '/task', '/projects', '/docs', '/notes', '/calendar', '/mail', '/work-check', '/files', '/info',
     '/bills', '/sale', '/signatures', '/attendance', '/stats', '/whats-new', '/personal-vault',
     '/business/', '/settings', '/profile', '/me/', '/admin',
   ],

@@ -1480,7 +1480,8 @@
         }
       }
     },
-    "eyebrow": "SELF-CHECK"
+    "eyebrow": "SELF-CHECK",
+    "ctaWorkCheck": "Check with real numbers"
   },
   "detailsPage": {
     "eyebrow": "PlanQ details",
@@ -2124,5 +2125,37 @@
         "a3": "PlanQ includes internal team chat alongside client chat. Bonsai offers client messaging in its portal and lists a Slack integration."
       }
     }
+  },
+  "workCheckPage": {
+    "eyebrow": "Free · Work check",
+    "title": "Connect your mail — see how many client requests are waiting on you.",
+    "sub": "Free · works with most work mail · no human reads your mail",
+    "cta": "Start free check",
+    "ctaApp": "Open my check",
+    "stepsTitle": "How it works",
+    "steps": [
+      "Sign up in a minute — Google and Apple work too",
+      "Connect the mail you use — address and app password",
+      "Results in minutes — we'll notify you even if you close the window"
+    ],
+    "showsTitle": "What you'll see",
+    "shows": [
+      "Share of client emails answered within a day (last 30 days)",
+      "Requests waiting on you now, and those over 3 days",
+      "Your typical time to reply",
+      "Weekly meeting hours (with calendar connected)"
+    ],
+    "mailTitle": "Mail you can connect",
+    "mailBody": "Naver, Daum, company mail (Hiworks, Gabia, Cafe24 and others) and Gmail (app password). Outlook can't be connected yet — you can ask to be notified. Google sign-in is just a way to sign up; any mail works.",
+    "trustTitle": "Your data is safe",
+    "trust": [
+      "Passwords are stored encrypted",
+      "Disconnect anytime",
+      "Numbers are counted by machine — no human reads your mail"
+    ],
+    "afterTitle": "After the check",
+    "afterBody": "The connected mailbox stays as your PlanQ mail. Gather «Needs reply» mail, assign owners and turn mail into tasks.",
+    "expertTitle": "Want an expert to read it with you? Remote diagnosis",
+    "expertBtn": "Request a diagnosis"
   }
 }

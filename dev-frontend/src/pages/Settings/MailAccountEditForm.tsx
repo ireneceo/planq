@@ -74,23 +74,26 @@ interface FormProps {
   scope: 'team' | 'personal';
   onSaved: () => void | Promise<void>;
   onClose: () => void;
+  /** 새로 추가할 때 처음 고를 메일 종류(MAIL_PRESETS key) — 무료 «내 업무 점검» 의 메일 타일이 넘긴다. 없으면 종전대로 gmail. */
+  initialPreset?: string;
 }
 
-const MailAccountEditForm: React.FC<FormProps> = ({ initial, businessId, scope, onSaved, onClose }) => {
+const MailAccountEditForm: React.FC<FormProps> = ({ initial, businessId, scope, onSaved, onClose, initialPreset }) => {
   const { t } = useTranslation('qmail');
   const isEdit = !!initial;
-  const [preset, setPreset] = useState<string>(isEdit ? 'custom' : 'gmail');
+  const startPreset = (!isEdit && initialPreset && MAIL_PRESETS.find(x => x.key === initialPreset)) || MAIL_PRESETS[0];
+  const [preset, setPreset] = useState<string>(isEdit ? 'custom' : startPreset.key);
   const initialForm = (): FormState => ({
     email: initial?.email || '',
     display_name: initial?.display_name || '',
-    imap_host: initial?.imap_host || MAIL_PRESETS[0].imap_host,
-    imap_port: initial?.imap_port || MAIL_PRESETS[0].imap_port,
+    imap_host: initial?.imap_host || startPreset.imap_host,
+    imap_port: initial?.imap_port || startPreset.imap_port,
     imap_username: initial?.imap_username || '',
     imap_password: '',
     imap_tls: initial?.imap_tls ?? true,
     imap_folder: initial?.imap_folder || 'INBOX',
-    smtp_host: initial?.smtp_host || MAIL_PRESETS[0].smtp_host,
-    smtp_port: initial?.smtp_port || MAIL_PRESETS[0].smtp_port,
+    smtp_host: initial?.smtp_host || startPreset.smtp_host,
+    smtp_port: initial?.smtp_port || startPreset.smtp_port,
     smtp_username: initial?.smtp_username || '',
     smtp_password: '',
     smtp_tls: initial?.smtp_tls ?? true,

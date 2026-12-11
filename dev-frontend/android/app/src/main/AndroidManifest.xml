@@ -55,6 +55,7 @@
                 <data android:pathPrefix="/notes" />
                 <data android:pathPrefix="/calendar" />
                 <data android:pathPrefix="/mail" />
+                <data android:pathPrefix="/work-check" />
                 <data android:pathPrefix="/files" />
                 <data android:pathPrefix="/info" />
                 <data android:pathPrefix="/bills" />

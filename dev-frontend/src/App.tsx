@@ -173,6 +173,8 @@ const LandingStart = lazyRetry(() => import('./pages/Landing/StartPage'));
 const EnglishRoute = lazyRetry(() => import('./components/Landing/EnglishRoute'));
 const LandingService = lazyRetry(() => import('./pages/Landing/ServicePage'));
 const LandingDiagnosis = lazyRetry(() => import('./pages/Landing/DiagnosisPage'));
+const LandingWorkCheck = lazyRetry(() => import('./pages/Landing/WorkCheckLandingPage'));
+const WorkCheckPage = lazyRetry(() => import('./pages/WorkCheck/WorkCheckPage'));
 const LandingAbout = lazyRetry(() => import('./pages/Landing/AboutPage'));
 const LandingContact = lazyRetry(() => import('./pages/Landing/ContactPage'));
 const LandingBlog = lazyRetry(() => import('./pages/Landing/BlogPage'));
@@ -662,6 +664,12 @@ function ShellApp() {
         {/* 기존 /billing URL 은 /bills 로 흡수 (북마크 호환) */}
         <Route path="/billing" element={<Navigate to="/bills" replace />} />
 
+        {/* 무료 «내 업무 점검» (2026-12-11, docs/diagnosis/WORK_CHECK_DESIGN.md) — 워크스페이스 멤버 본인 것만 */}
+        <Route path="/work-check" element={
+          <ProtectedRoute requiredRole={['business_owner', 'business_member']}>
+            <MainLayout><WorkCheckPage /></MainLayout>
+          </ProtectedRoute>
+        } />
         {/* Q mail M2 — 인박스 read-only UI (사이클 N+75-D) */}
         <Route path="/mail" element={
           <ProtectedRoute requiredRole={['business_owner', 'business_member']}>
@@ -876,12 +884,14 @@ function ShellApp() {
         <Route path="/en/pricing" element={isNativeApp() ? <NativeMarketingRedirect /> : <EnglishRoute><LandingPricing /></EnglishRoute>} />
         <Route path="/en/service" element={isNativeApp() ? <NativeMarketingRedirect /> : <EnglishRoute><LandingService /></EnglishRoute>} />
         <Route path="/en/service/diagnosis" element={isNativeApp() ? <NativeMarketingRedirect /> : <EnglishRoute><LandingDiagnosis /></EnglishRoute>} />
+        <Route path="/en/service/check" element={isNativeApp() ? <NativeMarketingRedirect /> : <EnglishRoute><LandingWorkCheck /></EnglishRoute>} />
         <Route path="/en/about" element={isNativeApp() ? <NativeMarketingRedirect /> : <EnglishRoute><LandingAbout /></EnglishRoute>} />
         <Route path="/en/contact" element={isNativeApp() ? <NativeMarketingRedirect /> : <EnglishRoute><LandingContact /></EnglishRoute>} />
         {/* 서비스 — 업무체계 설계·시스템 구축 (2026-08-24) */}
         <Route path="/service" element={isNativeApp() ? <NativeMarketingRedirect /> : <LandingService />} />
         {/* #426 무료 업무체계 자가진단 — 공개 */}
         <Route path="/service/diagnosis" element={isNativeApp() ? <NativeMarketingRedirect /> : <LandingDiagnosis />} />
+        <Route path="/service/check" element={isNativeApp() ? <NativeMarketingRedirect /> : <LandingWorkCheck />} />
         {/* 회사 찾기 — 랜딩(요금 CTA 가 있어 앱에서는 막는다) */}
         <Route path="/directory" element={isNativeApp() ? <NativeMarketingRedirect /> : <LandingDirectory />} />
         <Route path="/directory/:category" element={isNativeApp() ? <NativeMarketingRedirect /> : <LandingDirectory />} />

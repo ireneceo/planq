@@ -248,6 +248,8 @@ const SUITES = {
   booking: () => require('./canary-booking'),
   // 같은 기능의 **서버 판정** 실 HTTP 검사(화면 없음) — 슬롯 모양·한도·전이·한 건=한 버킷·메일 시도·수정/삭제 409.
   bookingapi: () => require('./canary-booking-api'),
+  // 무료 «내 업무 점검»(2026-12-11, docs/diagnosis/WORK_CHECK_DESIGN.md) — 결과·연결 전·소개 3폭 · «이미 답했어요» 수 -1 후 원복. 서버 판정은 dev-backend/scripts/check-work-check.js
+  workcheck: () => require('./canary-work-check'),
   // 문서 공동 편집자 (2026-10-23, docs/DOC_COEDITORS_DESIGN.md) — 작성자만 편집이 기본 · 지정·해제 · 같은 술어 전수 · 금지 행위 · 내보내기 정리(실 HTTP)
   coeditors: () => require('./canary-doc-coeditors'),
   // 서명 완료 계약서 → 청구서 초안 (2026-10-23, docs/CONTRACT_AUTO_INVOICE_DESIGN.md) — 문서 «청구 조건» 칸·창 · 서명 완료 [청구서 열기] ·

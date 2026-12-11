@@ -5,6 +5,7 @@
 //   들어가기·만들기 뒤에는 문서 이동 — 모드 판정(탭 셸 진입)이 워크스페이스 수를 다시 보게 한다.
 import React, { useCallback, useEffect, useState } from 'react';
 import styled from 'styled-components';
+import { startNextOf } from '../../utils/welcomeGate';
 import { useTranslation } from 'react-i18next';
 import { useLocation } from 'react-router-dom';
 import { useAuth, apiFetch } from '../../contexts/AuthContext';
@@ -50,6 +51,8 @@ const WelcomePage: React.FC = () => {
   const location = useLocation();
   const qs = new URLSearchParams(location.search);
   const fromSwitcher = qs.get('from') === 'switcher';
+  // 시작 목적지(무료 «내 업무 점검» 입구에서 가입) — 만든 뒤 그리로(목록 밖이면 null, utils/welcomeGate)
+  const startNext = startNextOf(location.search);
   const hasWorkspace = (user?.workspaces || []).length > 0;
   const verified = !!user?.email_verified_at;
 
@@ -215,7 +218,7 @@ const WelcomePage: React.FC = () => {
       if (r.status === 400 && j?.message === 'referral_code_not_found') { setCreateErr(t('create.referralNotFound', '없는 추천 코드예요. 코드를 확인하거나 칸을 비워 주세요.') as string); setCreating(false); return; }
       if (!r.ok || !j?.success) throw new Error(j?.message || 'create');
       clearReferralCode();
-      window.location.assign('/dashboard');
+      window.location.assign(startNext || '/dashboard');
     } catch {
       setCreateErr(t('create.failed') as string);
       setCreating(false);

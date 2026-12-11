@@ -2,7 +2,7 @@ import React from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../contexts/AuthContext';
-import { needsWelcome, isWelcomeAllowedPath } from '../utils/welcomeGate';
+import { needsWelcome, isWelcomeAllowedPath, isSignupStartPath } from '../utils/welcomeGate';
 import styled from 'styled-components';
 
 interface ProtectedRouteProps {
@@ -96,7 +96,9 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children, requiredRole 
 
   // 워크스페이스가 하나도 없으면 «시작하기» 로 — 초대 수락·참여·새로 만들기를 거기서 고른다(utils/welcomeGate 한 곳)
   if (needsWelcome(user) && !isWelcomeAllowedPath(location.pathname)) {
-    return <Navigate to="/welcome" replace />;
+    // 시작 목적지(무료 «내 업무 점검» 등)로 왔으면 만든 뒤 그리로 — 목록 밖 경로는 싣지 않는다
+    const next = isSignupStartPath(location.pathname) ? `?next=${encodeURIComponent(location.pathname)}` : '';
+    return <Navigate to={{ pathname: '/welcome', search: next }} replace />;
   }
 
   if (requiredRole && !hasRole(...requiredRole)) {

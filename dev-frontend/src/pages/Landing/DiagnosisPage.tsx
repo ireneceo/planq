@@ -177,7 +177,9 @@ const DiagnosisPage: React.FC = () => {
                   </Feedback>
                 ))}
                 <Actions>
-                  <PrimaryCta to="/register">{D('ctaStart')}</PrimaryCta>
+                  {/* 실제 숫자로 — 무료 «내 업무 점검» 소개(가입 → 메일 연결 → 결과, docs/diagnosis/WORK_CHECK_DESIGN.md §1) */}
+                  <PrimaryCta to="/service/check" data-testid="diagnosis-workcheck">{D('ctaWorkCheck')}</PrimaryCta>
+                  <SecondaryCta to="/register">{D('ctaStart')}</SecondaryCta>
                   <SecondaryCta to="/contact?type=quote&scope=audit">{D('ctaExpert')}</SecondaryCta>
                 </Actions>
                 {result.claim && (

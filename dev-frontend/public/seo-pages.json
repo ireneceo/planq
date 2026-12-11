@@ -322,6 +322,32 @@
       "label": "자가진단"
     },
     {
+      "path": "/service/check/",
+      "changefreq": "monthly",
+      "priority": "0.6",
+      "title": {
+        "ko": "내 업무 점검 — 메일 연결로 답이 늦은 고객 요청 찾기 | PlanQ",
+        "en": "Work check — find client requests waiting on you | PlanQ"
+      },
+      "description": {
+        "ko": "메일만 연결하면 최근 30일 고객 요청에 하루 안에 답한 비율, 답을 기다리는 요청 수, 답장까지 걸린 시간을 무료로 보여 드립니다. 네이버·다음·회사 메일·지메일.",
+        "en": "Connect your mail to see, for free, how many client requests were answered within a day over the last 30 days, how many are still waiting, and your typical reply time."
+      },
+      "h1": {
+        "ko": "메일만 연결하면, 답이 늦은 고객 요청이 몇 건인지 바로 보여 드립니다",
+        "en": "Connect your mail — see how many client requests are waiting on you."
+      },
+      "intro": {
+        "ko": [
+          "무료 · 네이버·다음·회사 메일·지메일 · 사람이 메일을 읽지 않습니다"
+        ],
+        "en": [
+          "Free · works with most work mail · no human reads your mail"
+        ]
+      },
+      "label": "내 업무 점검"
+    },
+    {
       "path": "/insights/",
       "changefreq": "weekly",
       "priority": "0.7",

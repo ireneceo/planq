@@ -183,7 +183,8 @@ export async function ensureLoaded(): Promise<boolean> {
 
 export type MarketingEvent =
   | 'pq_page_view' | 'pq_view_pricing' | 'pq_view_service' | 'pq_cta_click' | 'pq_signup_view' | 'pq_sign_up'
-  | 'pq_lead' | 'pq_diagnosis_start' | 'pq_diagnosis_complete' | 'pq_diagnosis_email' | 'pq_app_download';
+  | 'pq_lead' | 'pq_diagnosis_start' | 'pq_diagnosis_complete' | 'pq_diagnosis_email' | 'pq_app_download'
+  | 'pq_workcheck_start';   // 무료 «내 업무 점검» 소개 → 시작 버튼 (2026-12-11)
 
 /**
  * 이벤트 한 건. 실려 있지 않거나 지금 주소가 범위 밖이면 아무것도 안 한다.

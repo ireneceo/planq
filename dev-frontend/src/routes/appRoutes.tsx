@@ -44,6 +44,7 @@ const ProfilePage = lazyRetry(() => import('../pages/Profile/ProfilePage'));
 const ProfileIntegrationsPage = lazyRetry(() => import('../pages/Profile/ProfileIntegrationsPage'));
 const MyWorkSettingsPage = lazyRetry(() => import('../pages/Profile/MyWorkSettingsPage'));
 const MailPage = lazyRetry(() => import('../pages/QMail/MailPage'));
+const WorkCheckPage = lazyRetry(() => import('../pages/WorkCheck/WorkCheckPage'));
 const SalePage = lazyRetry(() => import('../pages/QSale/SalePage'));
 const SaleDetailPage = lazyRetry(() => import('../pages/QSale/SaleDetailPage'));
 const QBillPage = lazyRetry(() => import('../pages/QBill/QBillPage'));
@@ -132,6 +133,7 @@ export const APP_ROUTES: AppRouteDef[] = [
   { path: '/me/cards', element: <MyCardsPage /> },
   { path: '/settings', element: <WorkspaceSettingsPage /> },
   { path: '/settings/:tab', element: <WorkspaceSettingsPage /> },
+  { path: '/work-check', roles: BIZ, element: <WorkCheckPage /> },
   { path: '/mail', roles: BIZ, element: <MailPage /> },
   { path: '/sale', roles: BIZ, element: <SalePage /> },
   { path: '/sale/:clientId', roles: BIZ, element: <SaleDetailPage /> },
