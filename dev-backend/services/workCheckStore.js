@@ -4,12 +4,39 @@
 //   first / weekly / manual — 숫자 기록(주별 전·후) · interest — 관심 표시 · visit — 마지막으로 연 시각(사람당 1행) ·
 //   pending — 연결했지만 아직 읽는 중(첫 결과가 나오면 알림 1번)
 // 알림은 앱 안에서만(§13-4) — 메일·푸시 0 · 재알림 메일 없음.
-// cronalive-exempt: 지운 워크스페이스 행은 FK CASCADE 로 사라지고, notify() 가 지운 워크스페이스·나간 멤버에게 보내지 않는다
+// 정기 실행은 지운 워크스페이스 행을 workspaceAlive.filterAliveRows 로 거른다(워크스페이스 삭제는 soft 라 FK CASCADE 가 안 돈다 —
+//   기록은 workspacePurge·accountAnonymize·forgetMember 가 지운다).
 const { Op } = require('sequelize');
 const { WorkCheckSnapshot, User } = require('../models');
 const { computeWorkCheck, liveCounts, pickMetrics } = require('./workCheck');
 const { accessibleAccountIds } = require('./mailIdentity');
 const { pickPrescriptions } = require('../config/workCheckPrescriptions');
+const { filterAliveRows } = require('./workspaceAlive');
+
+// 사람별 잠금 — 같은 사람의 «찾고 없으면 만든다» 가 겹치면(30초 폴링·메일 신호·매시 실행이 같은 순간) 첫 결과·방문 행이 여러 개 생겼다(Fable 실측 4행).
+//   PM2 fork 1개(ecosystem.config.js instances:1)라 프로세스 안 잠금으로 충분하다. 여러 프로세스로 늘리면 DB 잠금으로 바꾼다.
+const locks = new Map();
+async function withPersonLock(businessId, userId, fn) {
+  const key = `${businessId}:${userId}`;
+  const prev = locks.get(key) || Promise.resolve();
+  let release;
+  const mine = new Promise((r) => { release = r; });
+  const chain = prev.then(() => mine);
+  locks.set(key, chain);
+  await prev;
+  try { return await fn(); } finally { release(); if (locks.get(key) === chain) locks.delete(key); }
+}
+
+// 첫 결과는 한 번만 — 잠금 안에서 다시 확인하고 만든다
+async function ensureFirstResult(businessId, userId, now = Date.now()) {
+  return withPersonLock(businessId, userId, async () => {
+    const have = await latestResult(businessId, userId);
+    if (have) return { row: have, created: false };
+    const row = await saveResult({ businessId, userId, source: 'first', now });
+    await WorkCheckSnapshot.destroy({ where: { business_id: businessId, user_id: userId, source: 'pending' } });
+    return { row, created: true };
+  });
+}
 
 const RESULT_SOURCES = ['first', 'weekly', 'manual'];
 const DAY = 24 * 3600 * 1000;
@@ -40,12 +67,18 @@ async function saveResult({ businessId, userId, source, now = Date.now() }) {
 }
 
 async function touchVisit(businessId, userId) {
+  return withPersonLock(businessId, userId, () => touchVisitRaw(businessId, userId));
+}
+async function touchVisitRaw(businessId, userId) {
   const row = await WorkCheckSnapshot.findOne({ where: { business_id: businessId, user_id: userId, source: 'visit' } });
   if (row) await row.update({ created_at: new Date() });
   else await WorkCheckSnapshot.create({ business_id: businessId, user_id: userId, source: 'visit', created_at: new Date() });
 }
 
 async function markPending(businessId, userId) {
+  return withPersonLock(businessId, userId, () => markPendingRaw(businessId, userId));
+}
+async function markPendingRaw(businessId, userId) {
   const row = await WorkCheckSnapshot.findOne({ where: { business_id: businessId, user_id: userId, source: 'pending' } });
   if (!row) await WorkCheckSnapshot.create({ business_id: businessId, user_id: userId, source: 'pending', created_at: new Date() });
 }
@@ -67,6 +100,9 @@ async function interestsOf(businessId, userId) {
 }
 
 async function addInterest(businessId, userId, key) {
+  return withPersonLock(businessId, userId, () => addInterestRaw(businessId, userId, key));
+}
+async function addInterestRaw(businessId, userId, key) {
   const have = await interestsOf(businessId, userId);
   if (have.includes(key)) return false;
   await WorkCheckSnapshot.create({ business_id: businessId, user_id: userId, source: 'interest', interests: [key], created_at: new Date() });
@@ -95,7 +131,7 @@ async function notifyInApp({ businessId, userId, kind, vars = {}, ioApp }) {
 // 매시간 — 읽는 중이던 사람의 첫 결과(pending → first + 알림)
 async function runPendingTick(app, now = Date.now()) {
   const { syncStateOf } = require('./workCheck');
-  const rows = await WorkCheckSnapshot.findAll({ where: { source: 'pending' }, raw: true, limit: 500 });
+  const rows = await filterAliveRows(await WorkCheckSnapshot.findAll({ where: { source: 'pending' }, raw: true, limit: 500 }));
   let done = 0;
   for (const p of rows) {
     try {
@@ -105,10 +141,8 @@ async function runPendingTick(app, now = Date.now()) {
         if (now - new Date(p.created_at).getTime() > 3 * DAY) await clearPending(p.business_id, p.user_id);   // 3일 지나도 안 끝나면 접는다
         continue;
       }
-      if (!(await latestResult(p.business_id, p.user_id))) {
-        await saveResult({ businessId: p.business_id, userId: p.user_id, source: 'first', now });
-        await notifyInApp({ businessId: p.business_id, userId: p.user_id, kind: 'first', ioApp: app });
-      }
+      const { created } = await ensureFirstResult(p.business_id, p.user_id, now);
+      if (created) await notifyInApp({ businessId: p.business_id, userId: p.user_id, kind: 'first', ioApp: app });
       await clearPending(p.business_id, p.user_id);
       done += 1;
     } catch (e) { console.warn('[workCheck pending]', p.business_id, p.user_id, e.message); }
@@ -118,9 +152,9 @@ async function runPendingTick(app, now = Date.now()) {
 
 // 월요일 1회(서버 시각) — 최근 14일 안에 점검 화면을 연 사람만 다시 계산 + 앱 안 알림
 async function runWeekly(app, now = Date.now()) {
-  const visits = await WorkCheckSnapshot.findAll({
+  const visits = await filterAliveRows(await WorkCheckSnapshot.findAll({
     where: { source: 'visit', created_at: { [Op.gte]: new Date(now - 14 * DAY) } }, raw: true, limit: 2000,
-  });
+  }));
   let n = 0;
   for (const v of visits) {
     try {
@@ -149,6 +183,7 @@ async function forgetMember(businessId, userId) {
 }
 
 module.exports = {
+  ensureFirstResult,
   RESULT_SOURCES, latestResult, saveResult, touchVisit, markPending, clearPending,
   interestsOf, addInterest, notifyInApp, runPendingTick, runWeekly, forgetMember,
 };

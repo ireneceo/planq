@@ -560,6 +560,9 @@ sync_database() {
   #     스크립트가 «이미 있음» 으로 흡수·시드를 건너뛰어 전 워크스페이스 역할 0개 + FK DDL 이 스크립트와 달라진다.
   #     (스크립트도 «표가 비어 있으면» 흡수·시드하도록 막아 두었다 — 이중 방어.) docs/MEMBER_ROLES_DESIGN.md
   prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-member-roles.js 2>&1 | tail -6"
+  # 무료 «내 업무 점검» 결과 표 work_check_snapshots(2026-12-11 · docs/diagnosis/WORK_CHECK_DESIGN.md) — ★ sync-database **앞**(Fable 완료 검증 FAIL 실측):
+  #   sync 가 models/WorkCheckSnapshot.js 로 먼저 만들면 FK CASCADE·인덱스 없는 표가 된다(member_roles 와 같은 계열). 스크립트는 빠진 FK·인덱스를 채우기도 한다(이중 방어).
+  prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-work-check.js 2>&1 | tail -4"
   prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node sync-database.js 2>&1 | tail -20"
   success "DB sync 완료"
 
@@ -848,8 +851,6 @@ sync_database() {
   prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-mail-responsible.js 2>&1 | tail -4"
   # 받은 메일 «접수 확인» 자동 회신 — email_accounts 칸 7개(기본 꺼짐) + mail_auto_acks 장부 (2026-12-11 · docs/MAIL_AUTOACK_DESIGN.md)
   prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-mail-auto-ack.js 2>&1 | tail -4"
-  # 무료 «내 업무 점검» 결과 표 work_check_snapshots(새 표 · FK CASCADE · 백필 없음, 2026-12-11 · docs/diagnosis/WORK_CHECK_DESIGN.md) — 모델·cron 이 읽으므로 코드보다 먼저.
-  prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-work-check.js 2>&1 | tail -3"
   # 2026-11-06 멤버 초대 권한(business_members.invited_role ENUM member/admin NULL · 백필 없음) — 모델이 SELECT 하므로 코드보다 먼저.
   prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-invited-role.js 2>&1 | tail -3"
   # 2026-11-06 워크스페이스 참여 신청 — workspace_join_requests 표 + businesses 참여 설정 4칸(UNIQUE join_code). additive · 멱등 · 코드보다 먼저.

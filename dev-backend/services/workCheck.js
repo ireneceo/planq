@@ -162,9 +162,9 @@ async function olderUnanswered({ businessId, accountIds, now = Date.now() }) {
       status: { [Op.ne]: 'spam' },
       [Op.or]: [{ reply_needed_reason: null }, { reply_needed_reason: { [Op.notIn]: CLEARED_REASONS } }],
     },
-    attributes: ['id'], raw: true,
+    attributes: ['id'], order: [['last_message_at', 'ASC'], ['id', 'ASC']], raw: true,
   });
-  return { threadIds: rows.map((r) => r.id) };
+  return { threadIds: rows.map((r) => r.id) };   // 오래된 순 — 목록은 앞에서 30건(= 가장 오래된 30건)
 }
 
 // 실제 기간 — 첫 가져오기 300통 상한에 걸린 폴더가 있으면 그 폴더의 가장 오래된 메일이 시작점이다(§13 비차단).

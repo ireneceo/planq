@@ -137,6 +137,8 @@ async function purgeRest(businessId) {
 
     // 업무 사건 기록(work_events) — 판단 재료일 뿐 증빙이 아니다. 워크스페이스와 같이 지운다(Phase 2 ① D2).
     if (M.WorkEvent) await M.WorkEvent.destroy({ where, transaction: t });
+    // 무료 «내 업무 점검» 기록 — 사람별 숫자·관심 표시(2026-12-11 · Fable 완료 검증: soft 삭제라 FK CASCADE 가 안 돈다)
+    if (M.WorkCheckSnapshot) await M.WorkCheckSnapshot.destroy({ where, transaction: t });
 
     await M.Business.update({ purged_at: new Date() }, { where: { id: businessId }, transaction: t });
     await t.commit();

@@ -11,7 +11,7 @@
 // owner/admin 은 getMemberMenuLevels 가 전권, 고객·멤버 아닌 사람은 null → 통과. 'read' 는 화면이 열리므로 통과.
 
 const PATH_MENUS = [
-  ['/talk', 'qtalk'], ['/mail', 'qmail'], ['/sale', 'qsale'], ['/tasks', 'qtask'],
+  ['/talk', 'qtalk'], ['/mail', 'qmail'], ['/work-check', 'qmail'], ['/sale', 'qsale'], ['/tasks', 'qtask'],
   ['/calendar', 'qcalendar'], ['/notes', 'qnote'], ['/docs', 'qdocs'], ['/info', 'qinfo'],
   ['/files', 'qfile'], ['/bills', 'qbill'], ['/stats', 'insights'],
 ];

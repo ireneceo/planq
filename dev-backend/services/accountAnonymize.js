@@ -89,6 +89,8 @@ async function anonymizeUser(user) {
     // 5) 토큰/연동 purge — ★ 각 모델의 실제 user FK 컬럼명(EmailAccount 만 owner_user_id).
     //   컬럼명이 맞으면 destroy 는 매칭 0건이어도 에러 없음. catch 없이 진짜 에러는 rollback.
     await RefreshToken.destroy({ where: { user_id: uid }, transaction: t });
+    // 무료 «내 업무 점검» 기록(모든 워크스페이스) — 그 사람의 숫자·관심 표시(2026-12-11)
+    await require('../models').WorkCheckSnapshot.destroy({ where: { user_id: uid }, transaction: t });
     await ApiToken.destroy({ where: { user_id: uid }, transaction: t });
     // 아이폰 위젯 열쇠(widgetTokens.revokeForUser 와 같은 몫 — 익명화는 행째 지운다)
     await require('../models').WidgetToken.destroy({ where: { user_id: uid }, transaction: t });

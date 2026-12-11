@@ -35,8 +35,7 @@ router.get('/:businessId', ...guard, async (req, res, next) => {
 
     let latest = await store.latestResult(businessId, userId);
     if (sync.accounts > 0 && sync.ready && !latest) {
-      latest = await store.saveResult({ businessId, userId, source: 'first' });
-      await store.clearPending(businessId, userId);
+      latest = (await store.ensureFirstResult(businessId, userId)).row;
     } else if (sync.accounts > 0 && !sync.ready && !latest) {
       await store.markPending(businessId, userId);
     }
@@ -97,7 +96,8 @@ router.post('/:businessId/run', ...guard, async (req, res, next) => {
 router.post('/:businessId/interest', ...guard, async (req, res, next) => {
   try {
     const businessId = Number(req.params.businessId);
-    const key = String((req.body && req.body.key) || '');
+    const raw = req.body && req.body.key;
+    const key = typeof raw === 'string' ? raw : '';   // 배열·숫자는 받지 않는다(String() 이 ['x'] 를 'x' 로 바꿔 통과시켰다)
     if (!INTEREST_KEYS.has(key)) return errorResponse(res, 'work_check_bad_interest', 400);
     const added = await store.addInterest(businessId, req.user.id, key);
     return successResponse(res, { key, added });

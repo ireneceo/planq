@@ -181,7 +181,7 @@ async function run() {
     results.push({ name: '실행', fail: 1, details: [String(e && e.stack || e).slice(0, 400)] });
   } finally {
     if (browser) await browser.close().catch(() => null);
-    await sequelize.close().catch(() => null);
+    // DB 풀은 닫지 않는다 — run.js 가 한 번만 닫는다(카나리가 닫으면 뒤 스위트·정리가 죽는다)
   }
   return results;
 }
@@ -192,6 +192,6 @@ if (require.main === module) {
   run().then((rs) => {
     let f = 0;
     for (const r of rs) { f += r.fail; console.log(`${r.fail ? 'FAIL' : 'PASS'} ${r.name}`); for (const d of r.details) console.log('   ' + d); }
-    process.exit(f ? 1 : 0);
+    sequelize.close().catch(() => null).then(() => process.exit(f ? 1 : 0));
   });
 }
