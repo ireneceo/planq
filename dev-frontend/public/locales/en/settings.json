@@ -290,6 +290,28 @@
         "invalid_delay": "That time value isn't valid."
       },
       "phonePlaceholder": "+1 415 555 0123"
+    },
+    "workHours": {
+      "title": "Notify me only during work hours",
+      "desc": "Outside your work hours, on holidays and on leave, we hold push, email and messenger alerts and keep them in your notification list. You get one summary when work starts.",
+      "nowOn": "Now: receiving notifications",
+      "nowOff": "Now: off ({{reason}})",
+      "reasonHours": "outside work hours",
+      "reasonHoliday": "holiday",
+      "reasonLeave": "on leave",
+      "timezone": "Time zone",
+      "dayOff": "Day off",
+      "nextDay": "next day",
+      "loadFromSchedule": "Load from work schedule",
+      "skipHolidays": "Don't notify on workspace holidays",
+      "skipLeave": "Don't notify on approved full-day leave",
+      "passNote": "Urgent task requests, reminders for your own events and billing notices still arrive right away.",
+      "messengerNote": "Messenger (KakaoTalk, WhatsApp) alerts follow these hours too. Ones that arrive off hours are not re-sent by messenger.",
+      "errNoWorkingDay": "Choose at least one day to receive notifications.",
+      "errInvalidSchedule": "Check the start and end times.",
+      "errInvalidTimezone": "Choose a time zone again.",
+      "loadFailed": "Couldn't load this setting.",
+      "retry": "Try again"
     }
   },
   "permissions": {

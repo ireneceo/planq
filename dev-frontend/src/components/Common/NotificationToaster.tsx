@@ -22,6 +22,7 @@ import NotificationTypeIcon from './NotificationTypeIcon';
 import { desktopBridge } from '../../services/native';
 import { ensureUnlock, playPing } from './notificationSound';
 import { ensureMutedLoaded, isConversationMuted } from '../../hooks/useMutedConversations';
+import { useQuietNow } from '../../hooks/useQuietNow';
 
 interface Toast {
   id: string;
@@ -36,6 +37,7 @@ interface Toast {
   contextKey?: string;      // 활성 페이지 매칭용 (예: conv:123, task:45)
   notificationId?: number;  // N+73 — DB Notification.id (있으면 닫기/클릭 시 mark-read 호출)
   urgent?: boolean;         // 긴급 업무요청(notification:new 의 urgent) — 빨간 띠로 강조
+  quiet?: boolean;          // 서버가 «근무 시간 밖» 으로 붙잡은 알림(notification:new 의 quiet) — 카드·소리·OS 알림 없음
   // 지금 보는 곳이 아닌 워크스페이스의 알림 — 제목 위 이름 줄, 누르면 그 워크스페이스로 전환해 연다(2026-10-23)
   foreignBusinessId?: number; workspaceName?: string;
   ts: number;
@@ -63,6 +65,9 @@ export default function NotificationToaster() {
   const prevTaskStatusRef = useRef<Map<number, string>>(new Map());
   const activeConvIdRef = useRef<number | null>(null);
   const activePathRef = useRef<string>(location.pathname);
+  // «근무 시간에만 알림» — 지금 쉬는 시간이면 원시 사건 카드·소리를 띄우지 않는다(docs/WORK_HOURS_NOTIFY_DESIGN.md §5-3).
+  //   종 숫자는 useNotifications 가 그대로 올린다(알림 행은 쌓인다). 긴급은 언제나 띄운다.
+  const quietNowRef = useQuietNow(user?.business_id ? Number(user.business_id) : null);
 
   // 사운드 unlock — 마운트 직후 첫 user gesture 리스너 등록.
   // socket 알림은 user gesture 가 아니라서 그 시점에 AudioContext 만들어도 Chrome 이 차단함.
@@ -172,6 +177,13 @@ export default function NotificationToaster() {
         const cutoff = Date.now() - 6 * 60 * 60 * 1000;
         for (const [k, ts] of seenNotifRef.current) if (ts < cutoff) seenNotifRef.current.delete(k);
       }
+    }
+    // 근무 시간 밖 — 서버가 붙잡은 알림(quiet) · 지금 쉬는 시간의 원시 사건(같은 워크스페이스)은 카드·소리·OS 알림 없이 끝.
+    //   긴급은 서버가 quiet 를 붙이지 않고, 여기서도 통과시킨다. 다른 워크스페이스 원시 사건은 위에서 이미 버린다.
+    if (!toast.urgent && (toast.quiet || (!toast.foreignBusinessId && quietNowRef.current))) {
+      // 사이드바 안읽음 숫자는 그대로 갱신한다(카드만 안 띄움)
+      if (toast.type === 'message') window.dispatchEvent(new Event('planq:unread-changed'));
+      return;
     }
     // ★ Irene 정책 (2026-05-08): 사운드는 항상 울려야 함 — 새 메시지 인지.
     //   토스트는 활성 conv / 같은 페이지면 skip (이미 보고 있어서 시각 노이즈).
@@ -333,6 +345,7 @@ export default function NotificationToaster() {
           contextKey,
           notificationId: row.id,
           urgent: !!row.urgent,
+          quiet: !!row.quiet,
           ...(foreign ? {
             foreignBusinessId: foreign,
             workspaceName: (user.workspaces || []).find((w) => Number(w.business_id) === foreign)?.brand_name || undefined,

@@ -290,6 +290,28 @@
         "invalid_delay": "시간 값이 맞지 않아요."
       },
       "phonePlaceholder": "010-1234-5678"
+    },
+    "workHours": {
+      "title": "근무 시간에만 알림 받기",
+      "desc": "근무 시간 밖·휴일·휴가에는 푸시·메일·메신저를 보내지 않고 알림 목록에만 쌓습니다. 근무가 시작되면 한 번에 모아 알려 드립니다.",
+      "nowOn": "지금: 알림 받는 시간",
+      "nowOff": "지금: 쉬는 시간 ({{reason}})",
+      "reasonHours": "근무 시간 밖",
+      "reasonHoliday": "휴일",
+      "reasonLeave": "휴가",
+      "timezone": "시간대",
+      "dayOff": "쉬는 날",
+      "nextDay": "다음 날",
+      "loadFromSchedule": "근무 일정에서 불러오기",
+      "skipHolidays": "워크스페이스 휴일에는 받지 않기",
+      "skipLeave": "승인된 휴가(종일)에는 받지 않기",
+      "passNote": "긴급 업무요청·내 일정 시작 알림·결제 안내는 근무 시간 밖에도 바로 옵니다. 급한 일은 긴급 업무요청으로 받게 됩니다.",
+      "messengerNote": "메신저(카카오톡·WhatsApp) 알림도 이 시간을 따릅니다. 근무 밖에 온 것은 메신저로는 다시 보내지 않습니다.",
+      "errNoWorkingDay": "알림 받는 요일을 하루 이상 골라 주세요.",
+      "errInvalidSchedule": "시작과 끝 시간을 확인해 주세요.",
+      "errInvalidTimezone": "시간대를 다시 골라 주세요.",
+      "loadFailed": "설정을 불러오지 못했습니다.",
+      "retry": "다시 시도"
     }
   },
   "permissions": {

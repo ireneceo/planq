@@ -33,9 +33,12 @@ interface Props {
   /** 꺼진 요일에 보일 말 — 예약 «받지 않음» · 근태 «쉬는 날» */
   closedLabel: string;
   testIdPrefix: string;
+  /** 끝 ≤ 시작 = 다음 날까지(밤 근무) 허용 — 근무 시간 맞춤 알림(WorkHoursNotifySection)만. 그때 끝 옆에 이 말을 붙인다 */
+  overnightLabel?: string;
 }
 
-const WeekHoursEditor: React.FC<Props> = ({ hours, onChange, disabled, closedLabel, testIdPrefix }) => {
+const WeekHoursEditor: React.FC<Props> = ({ hours, onChange, disabled, closedLabel, testIdPrefix, overnightLabel }) => {
+  const overnight = !!overnightLabel;
   const { t } = useTranslation('settings');
   return (
     <HoursList>
@@ -50,10 +53,11 @@ const WeekHoursEditor: React.FC<Props> = ({ hours, onChange, disabled, closedLab
             {v ? (
               <>
                 <Sel><PlanQSelect size="sm" isDisabled={disabled} options={HOUR_OPTS} value={HOUR_OPTS.find((o) => Number(o.value) === v[0]) || null}
-                  onChange={(o) => { const n = Number((o as { value: string }).value); if (n < v[1]) onChange((p) => ({ ...p, [d]: [n, v[1]] })); }} /></Sel>
+                  onChange={(o) => { const n = Number((o as { value: string }).value); if (overnight ? (n !== v[1] && n < 24) : n < v[1]) onChange((p) => ({ ...p, [d]: [n, v[1]] })); }} /></Sel>
                 <Dash>–</Dash>
                 <Sel><PlanQSelect size="sm" isDisabled={disabled} options={HOUR_OPTS} value={HOUR_OPTS.find((o) => Number(o.value) === v[1]) || null}
-                  onChange={(o) => { const n = Number((o as { value: string }).value); if (n > v[0]) onChange((p) => ({ ...p, [d]: [v[0], n] })); }} /></Sel>
+                  onChange={(o) => { const n = Number((o as { value: string }).value); if (overnight ? n !== v[0] : n > v[0]) onChange((p) => ({ ...p, [d]: [v[0], n] })); }} /></Sel>
+                {overnight && v[1] <= v[0] && <Closed data-testid={`${testIdPrefix}-${d}-nextday`}>{overnightLabel}</Closed>}
               </>
             ) : <Closed>{closedLabel}</Closed>}
           </HourRow>

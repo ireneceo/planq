@@ -109,6 +109,8 @@ export interface NotificationFullRow {
   business_id?: number | null;
   /** 긴급 업무요청 소켓 신호(행에는 없다 — routes/notifications.js notify urgent) */
   urgent?: boolean;
+  /** «근무 시간에만 알림» 으로 서버가 붙잡은 알림 — 카드·소리 없이 종에만(docs/WORK_HOURS_NOTIFY_DESIGN.md) */
+  quiet?: boolean;
 }
 
 /**

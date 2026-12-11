@@ -1847,5 +1847,9 @@
       "invalid_hours": "Enter hours between 0 and 999.99",
       "not_collaborator": "Only collaborators can log their own time"
     }
+  },
+  "offHours": {
+    "normal": "{{name}} is off work now. They'll be notified when their next work hours start.",
+    "urgent": "{{name}} is off work now, but urgent requests notify them right away."
   }
 }

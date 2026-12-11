@@ -27,6 +27,7 @@ import CreateDrawer from '../Common/CreateDrawer';
 import CalendarPicker from '../Common/CalendarPicker';
 import PlanQSelect from '../Common/PlanQSelect';
 import TaskImportanceField from './TaskImportanceField';
+import AssigneeOffHoursHint from './AssigneeOffHoursHint';
 import { asPriorityLevel, type TaskPriorityLevel } from '../../utils/taskPriority';
 import RichEditor from '../Common/RichEditor';
 import AttachmentField from '../Common/AttachmentField';
@@ -519,6 +520,9 @@ const TaskCreateForm: React.FC<TaskCreateFormProps> = ({
                 .map((m) => ({ value: String(m.user_id), label: m.name + (m.user_id === myId ? t('detail.meSuffix', ' (나)') : '') })),
               ...externals.map((e) => ({ value: String(e.user_id), label: e.name, icon: <PartnerKindBadge kind={e.kind} size="xs" /> })),
             ]} />
+          {/* 담당자가 «근무 시간에만 알림» 의 근무 밖이면 안내 한 줄(긴급이면 «바로 감») — docs/WORK_HOURS_NOTIFY_DESIGN.md §5-2 */}
+          <AssigneeOffHoursHint businessId={bizId ? Number(bizId) : null} assigneeId={assigneeId} myId={myId} urgent={urgent}
+            name={members.find((m) => m.user_id === assigneeId)?.name || externals.find((e) => e.user_id === assigneeId)?.name || ''} />
         </AddOptField>
         {/* 2026-12-06 Irene «함께 일하는 사람은 담당자 다음에 바로 … 모바일에서 추가 담당자랑 컨펌자 2열로» —
             순서 담당자 → 함께 → 컨펌자 → 참조(업무 상세와 같다). 폰에서는 두 칸을 한 줄 2열로 묶는다. */}

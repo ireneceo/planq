@@ -13,6 +13,7 @@ import PwaInstallSection from './PwaInstallSection';
 import DesktopLinkPrefSection from './DesktopLinkPrefSection';
 import MailPerAccountNotifySection from './MailPerAccountNotifySection';
 import MessengerNotifySection from './MessengerNotifySection';
+import WorkHoursNotifySection from './WorkHoursNotifySection';
 import WeeklyReviewAutoSection from '../../components/QTask/WeeklyReviewAutoSection';
 import { isIOSDevice } from '../../utils/device';
 
@@ -182,6 +183,7 @@ const NotificationSettings: React.FC<Props> = ({ businessId }) => {
       <PwaInstallSection />
       <DesktopLinkPrefSection />
       <PushSection businessId={businessId} />
+      <WorkHoursNotifySection businessId={businessId} />
       <WeeklyReviewAutoSection businessId={businessId} />
 
       <Section>

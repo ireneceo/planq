@@ -80,6 +80,7 @@ import { orderProjectsForMe } from '../../utils/projectOrder';
 import { StarGlyph } from '../../components/Common/StarToggle';
 import TaskWorkstreamSelect, { useProjectWorkstreams } from './TaskWorkstreamSelect';
 import TaskWatcherSelect from './TaskWatcherSelect';
+import AssigneeOffHoursHint from './AssigneeOffHoursHint';
 import TaskCollaboratorsField, { type CollaboratorRow } from './TaskCollaboratorsField';
 import { MetaLock } from './metaLock';
 import TaskOutputKindsField from './TaskOutputKindsField';
@@ -2033,6 +2034,10 @@ const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
                     if (ext) return <IdentityContext person={{ type: 'client', company_name: ext.company_name }} lang={i18n.language} />;
                     return null;
                   })()}
+                  {/* 담당자가 근무 시간 밖이면 안내 — 남이 담당일 때만(나면 안 그림) · docs/WORK_HOURS_NOTIFY_DESIGN.md §5-2 */}
+                  <AssigneeOffHoursHint businessId={bizId ? Number(bizId) : null} assigneeId={detailTask.assignee_id} myId={myId}
+                    urgent={detailTask.priority_level === 'urgent'}
+                    name={members.find(mm => mm.user_id === detailTask.assignee_id)?.name || externalById.get(detailTask.assignee_id ?? -1)?.name || ''} />
                 </MetaCell>
                 <MetaCell data-testid="task-detail-collaborators">
                   <MetaLabel>{t('collab.label', '함께 하는 사람')}{!canAddReviewer && <MetaLock title={t('detail.readOnly', '읽기 전용') as string} aria-label={t('detail.readOnly', '읽기 전용') as string} />}</MetaLabel>
