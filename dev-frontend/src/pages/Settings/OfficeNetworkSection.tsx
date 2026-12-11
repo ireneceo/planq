@@ -234,7 +234,8 @@ export default function OfficeNetworkSection({ businessId }: { businessId: numbe
       {error && <Err role="alert">{error}</Err>}
 
       <ConfirmDialog isOpen={confirmOn !== null} onClose={() => setConfirmOn(null)} variant="info"
-        title={t('office.enableTitle') as string} message={t('office.enableConfirm') as string} confirmText={t('office.enable') as string}
+        title={t('office.enableTitle') as string}
+        message={`${t('office.enableConfirm')}${data.networks.length === 0 ? `\n\n${t('office.enableNoNetworks')}` : ''}`} confirmText={t('office.enable') as string}
         onConfirm={() => {
           const m = confirmOn; setConfirmOn(null);
           if (!m) return;

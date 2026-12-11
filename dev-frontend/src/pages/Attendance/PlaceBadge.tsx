@@ -28,7 +28,7 @@ export const PlaceBadge: React.FC<{ day: PlaceDay }> = ({ day }) => {
 };
 
 /** 월 통계 한 칸 — «밖 3일(재택 1 · 외근 1 · 사유 없음 1)». 판정 기록이 없으면 '–' */
-export function placeStatText(r: Pick<StatRow, 'office_days' | 'outside_days' | 'outside_remote' | 'outside_field' | 'outside_trip' | 'outside_no_reason'>,
+export function placeStatText(r: Pick<StatRow, 'office_days' | 'outside_days' | 'unknown_days' | 'outside_remote' | 'outside_field' | 'outside_trip' | 'outside_no_reason'>,
   t: (k: string, o?: Record<string, unknown>) => string): string {
   if (r.office_days === null || r.office_days === undefined) return '–';
   const parts: string[] = [];
@@ -37,7 +37,9 @@ export function placeStatText(r: Pick<StatRow, 'office_days' | 'outside_days' | 
   if (r.outside_trip) parts.push(`${t('office.reason.trip')} ${r.outside_trip}`);
   if (r.outside_no_reason) parts.push(`${t('office.reason.missing')} ${r.outside_no_reason}`);
   const out = t('office.statOutside', { n: r.outside_days || 0 });
-  return parts.length ? `${out} (${parts.join(' · ')})` : out;
+  // «확인 안 됨» 은 밖에 섞지 않고 따로 붙인다
+  const unk = r.unknown_days ? ` · ${t('office.place.unknown')} ${r.unknown_days}` : '';
+  return (parts.length ? `${out} (${parts.join(' · ')})` : out) + unk;
 }
 
 const Pill = styled.span<{ $tone: 'office' | 'out' | 'missing' | 'muted' }>`

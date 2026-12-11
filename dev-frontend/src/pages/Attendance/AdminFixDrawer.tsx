@@ -13,6 +13,7 @@ import {
 import { formatDayTime } from '../../utils/dateFormat';
 import PlanQSelect from '../../components/Common/PlanQSelect';
 import { PlaceBadge } from './PlaceBadge';
+import { useAuth } from '../../contexts/AuthContext';
 
 // 사무실 네트워크 장소 고르기 — 'keep' 이면 보내지 않는다(서버가 원래 장소를 그대로 옮겨 싣는다)
 const PLACE_CHOICES = ['keep', 'office', 'outside', 'outside:remote', 'outside:field', 'outside:trip', 'unknown'] as const;
@@ -26,6 +27,7 @@ export const AdminFixDrawer: React.FC<{
   nameOf: (id: number) => string; onDone: () => Promise<void>;
 }> = ({ day, onClose, nameOf, onDone }) => {
   const { t } = useTranslation('attendance');
+  const { user } = useAuth();
   const [events, setEvents] = useState<AttendanceEventRow[]>([]);
   const [rows, setRows] = useState<{ kind: string; at: string }[]>([]);
   const [reason, setReason] = useState('');
@@ -120,7 +122,8 @@ export const AdminFixDrawer: React.FC<{
           </NewRow>
         ))}
 
-        {(day.place || place !== 'keep') && (
+        {/* 본인 하루의 장소는 서버가 받지 않는다(관리자 정정만) — 고를 칸을 보이지 않는다 */}
+        {Number(user?.id) !== day.user_id && (day.place || place !== 'keep') && (
           <Field style={{ marginTop: 14 }}>
             <FieldLabel>{t('office.placeField')}</FieldLabel>
             {/* autosave-exempt: 정정 제출 버튼과 함께 보내는 값 */}

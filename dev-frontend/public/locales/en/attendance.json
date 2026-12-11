@@ -509,6 +509,7 @@
       "reason_already_set": "A reason was already chosen. Ask an admin to change it.",
       "invalid_reason": "Please choose the reason again.",
       "invalid_place": "Invalid place value."
-    }
+    },
+    "enableNoNetworks": "No office network is registered yet. If you turn this on now, every clock-in will be marked \"Outside\" — register your office network first."
   }
 }
