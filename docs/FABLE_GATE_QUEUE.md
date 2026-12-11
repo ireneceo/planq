@@ -1,5 +1,9 @@
 # Fable 게이트 대기열 → **판정 기록 보관소** (2026-10-08 부터)
 
+### 2026-12-11 근무 시간 맞춤 알림 — 방 c23bd26e · 완료 검증 1차 FAIL(차단 1 푸는 크론 후보 «오래된 행 500개» 상한 — 쉬는 사람 행이 채우면 남의 요약 영영 멈춤, 설계 문구 결함) → 고침(묶음 먼저 뽑기 + 비차단 1·2·3) → 2차 PASS
+- 근거: 옛 구현 대조 재현(17 미해제) · 라이브 PM2 크론 5초 안에 근무 중 묶음 풀림 · 쉬는 600행 그대로 · 한 묶음 600행 500→100→0 · EXPLAIN idx_held_pending range · B6 긴급 전이·B11 메일 술어 4사례·B15 멀티 워크스페이스 휴일·휴가 술어 실측 · 회귀 check-work-hours-release 4/4 · check-work-hours-notify 32/0.
+- 비차단(남김): ① 안 읽은 행 500 넘는 묶음은 회차마다 요약이 한 번 더 ② 메신저 크론 사람마다 isOffNow(부하만) ③ B13 메신저 실발송 dev 키 없어 못 잼.
+
 ### 2026-12-11 외부 AI «확인 필요» 읽기 get_attention_items — 방 153c0bd5 · 완료 검증 1차 FAIL(차단 1 워크스페이스 AI 메일 스위치 우회 · 차단 2 메뉴 권한 미확인) → 고침(종류마다 scope→메일 스위치→assertMenu, search.js gateOf 와 같은 순서 · 가드 agentsurface 5줄) → 2차 PASS
 - 근거: total = 화면 /api/dashboard/todo (owner ws6 139·member1 57·member2 23·owner ws7 4) · 스위치 꺼짐 흉내 → 메일 내용 0·total 불변 · 메뉴별 none 흉내 → 그 종류만 빠짐 · 청구·초대·서명 의견 누출 0 · 허용 밖 워크스페이스 거절 · 가드 양성 대조 4줄 각각 뒤집힘.
 - 비차단(남김): ① 운영 AGENT_MAIL_SEND_ENABLED·AGENT_CHAT_CUSTOMER_ENABLED 값 미확인 — 예약 실행 금지선은 문구뿐(결정서 §3-5 «켜져 있으면 안내 전에 따로 판정») ② 초대는 이메일 기준이라 다른 워크스페이스 초대도 total 에(화면과 같은 숫자).
