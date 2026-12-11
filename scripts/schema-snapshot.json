@@ -2118,6 +2118,16 @@
       "created_at",
       "updated_at"
     ],
+    "notification_work_hours": [
+      "user_id",
+      "enabled",
+      "timezone",
+      "schedule",
+      "skip_holidays",
+      "skip_leave",
+      "created_at",
+      "updated_at"
+    ],
     "notifications": [
       "id",
       "user_id",
@@ -2135,7 +2145,11 @@
       "created_at",
       "updated_at",
       "preview_policy",
-      "messenger_escalated_at"
+      "messenger_escalated_at",
+      "held_at",
+      "released_at",
+      "held_mail",
+      "offhours_pass"
     ],
     "oauth_connections": [
       "id",

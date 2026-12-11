@@ -96,7 +96,7 @@ async function runOnce() {
         event_kind: { [Op.in]: prefs.MESSENGER_KINDS },
         created_at: { [Op.gte]: new Date(now - MAX_AGE_HOURS * 3600 * 1000), [Op.lte]: new Date(now - 60 * 1000) },
       },
-      attributes: ['id', 'user_id', 'business_id', 'event_kind', 'title', 'link', 'entity_type', 'entity_id', 'created_at'],
+      attributes: ['id', 'user_id', 'business_id', 'event_kind', 'title', 'link', 'entity_type', 'entity_id', 'created_at', 'offhours_pass'],
       order: [['created_at', 'ASC']], limit: PER_RUN_LIMIT,
     }));
     stats.candidates = rows.length;
@@ -154,6 +154,14 @@ async function runOnce() {
         const biz = bizCache.get(businessId);
         if (!biz.paid) { await skip(biz.reason); continue; }
         if (settings.get(userId)?.quiet_on && inQuiet(u.timezone)) { await skip('quiet_hours'); continue; }
+        // 근무 시간 맞춤 알림(services/notifyWorkHours) — 만들 땐 근무 중이었는데 기다리는 사이 근무 밖이 된 경우(잡힌 행은 애초에 후보가 아니다)
+        //   ★ 관문을 통과한 행(offhours_pass — 긴급·일정 시작·결제)은 근무 밖에도 간다. 나머지만 건너뛴다.
+        if ((await require('../notifyWorkHours').isOffNow(userId, businessId)).off) {
+          const passOnly = sendable.filter((r) => r.offhours_pass);
+          if (!passOnly.length) { await skip('work_hours'); continue; }
+          sendable.length = 0; sendable.push(...passOnly);
+          lb.notification_ids = sendable.map((r) => r.id);
+        }
         if (overBudget) { await skip('budget'); continue; }
         if (await sentCount({ user_id: userId }) >= USER_DAILY_MAX) { await skip('user_daily_cap'); continue; }
         if (await sentCount({ business_id: businessId }) >= BIZ_DAILY_MAX) { await skip('biz_daily_cap'); continue; }

@@ -51,6 +51,7 @@ paths:
 > **Phase E 메일 (2026-04-27 신규):** `businesses.mail_from_name VARCHAR(100)`, `mail_reply_to VARCHAR(200)` — `"표시이름" <noreply@planq.kr>` 형식 자동. GET/PUT `/api/businesses/:id/mail` (`/business/settings/email`).
 >
 > **Phase E 알림 매트릭스 (2026-04-27 신규):** `notification_prefs` 테이블 — user × business × event_kind × channel × enabled. event_kind 7종 × channel 3종 = 21 토글. row 없으면 기본 ON (열린 문화), 명시적 OFF row 만 차단. `routes/notifications.isAllowed()` helper 발송 시점 검사.
+> **근무 시간 맞춤 알림 (2026-12-11):** `notification_work_hours`(user_id PK · enabled · timezone · schedule JSON · skip_holidays · skip_leave) + `notifications.held_at·released_at·held_mail·offhours_pass`(idx_held_pending). 행 없음/꺼짐 = 지금 동작 그대로. 판정 `services/notifyWorkHours` · 푸는 크론 `services/notifyWorkHoursRelease` · 마이그레이션 `migrate-work-hours-notify.js`. 설계 `docs/WORK_HOURS_NOTIFY_DESIGN.md`.
 >
 > **Q-H 사이클 — 계정 vs 워크스페이스 프로필 분리 (2026-05-01):**
 > - `users` 7 컬럼 추가 — `email_verified_at`, `secondary_email`, `secondary_email_verified_at`, `pending_secondary_email`, `secondary_email_otp_hash`, `secondary_email_otp_expires_at`, `secondary_email_otp_attempts`, `secondary_email_locked_until` (보조 이메일 OTP 인증 흐름)

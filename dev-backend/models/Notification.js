@@ -64,6 +64,13 @@ Notification.init({
   email_escalated_at: { type: DataTypes.DATE, allowNull: true },
   // 메신저(카카오톡·WhatsApp) 알림을 이 행으로 처리한 시점 — 보냈든 건너뛰었든 **먼저 찍고 보낸다**(services/messenger/escalation, 설계 §11 B2).
   messenger_escalated_at: { type: DataTypes.DATE, allowNull: true },
+  // ★ 근무 시간 맞춤 알림(2026-12-11 · docs/WORK_HOURS_NOTIFY_DESIGN.md §2-2) — 판정은 services/notifyWorkHours 한 곳.
+  //   held_at = 근무 밖이라 푸시·메일을 잡아 둔 시각 · released_at = 근무 시작에 푼 시각(services/notifyWorkHoursRelease)
+  //   held_mail = 잡을 때 «원래 바로 나갔을 메일» 이 있었나 · offhours_pass = 근무 밖인데 통과한 사유(urgent·reminder·always)
+  held_at: { type: DataTypes.DATE, allowNull: true },
+  released_at: { type: DataTypes.DATE, allowNull: true },
+  held_mail: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
+  offhours_pass: { type: DataTypes.STRING(16), allowNull: true },
 }, {
   sequelize,
   tableName: 'notifications',
@@ -74,6 +81,8 @@ Notification.init({
     { fields: ['user_id', 'read_at', 'created_at'], name: 'idx_user_read' },
     // 워크스페이스 컨텍스트별 (사용자가 특정 ws 만 필터링 시)
     { fields: ['user_id', 'business_id', 'created_at'], name: 'idx_user_biz_created' },
+    // 근무 시작에 풀 행 찾기 (services/notifyWorkHoursRelease)
+    { fields: ['released_at', 'held_at'], name: 'idx_held_pending' },
   ],
 });
 

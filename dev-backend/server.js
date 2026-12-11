@@ -548,6 +548,7 @@ app.use('/api', require('./routes/oauth_popup'));            // OAuth 마지막 
 app.use('/api', require('./routes/external_connections'));
 app.use('/api', require('./routes/personal_calendar'));  // 개인 Google 캘린더 overlay·수정 (분리)
 app.use('/api/places', require('./routes/places'));   // 일정 «위치» 칸 장소 자동완성 프록시(카카오 로컬 · 2026-10-29 Fable 설계) — 고유 접두어
+app.use('/api/notifications/work-hours', require('./routes/notification_work_hours'));   // 근무 시간 맞춤 알림(2026-12-11) — /api/notifications 보다 앞
 app.use('/api/notifications', require('./routes/notifications'));
 app.use('/api/messenger', require('./routes/messenger'));   // 메신저 업무 알림 번호 연결(docs/messenger-integration/STEP1_OUTBOUND_NOTIFY_DESIGN.md)
 app.use('/api/feedback', require('./routes/feedback'));
@@ -997,6 +998,8 @@ setInterval(() => { invoiceDelivery.sweepStaleDeliveries().catch(e => console.wa
 // 미읽음 알림 이메일 에스컬레이션 — push silent-drop 안전망 (운영: 알림 미수신 미팅 누락 사고)
 const { initUnreadEscalationCron } = require('./services/unreadEscalationCron');
 initUnreadEscalationCron();
+// 근무 시간 맞춤 알림 — 근무가 시작되면 잡아 둔 알림을 묶어서 한 번(요약 푸시 1 + 메일 1) (docs/WORK_HOURS_NOTIFY_DESIGN.md §3-3)
+require('./services/notifyWorkHoursRelease').initWorkHoursReleaseCron();
 // 무료 «내 업무 점검» — 첫 결과(매시)·주간 갱신(월요일) · 앱 안 알림만
 require('./services/workCheckCron').initWorkCheckCron(app);
 // 메신저(카카오톡·WhatsApp) 업무 알림 — 안 읽은 알림 N분 뒤 한 통. 키 없으면 연결된 사람이 없어 아무것도 안 한다.

@@ -238,6 +238,8 @@ async function runCalendarReminderCron() {
           userIds: memberIds,
           businessId: ev.business_id,
           eventKind: 'event',
+          // 근무 시간 맞춤 알림(services/notifyWorkHours) — 일정 시작 알림은 그 시각에 와야 쓸모가 있어 근무 밖에도 보낸다
+          bypassQuiet: 'reminder',
           titleSpec: { feature: 'calendar', ...leadAction(ev.reminder_minutes, !!ev.all_day, occurrence, now, tz), subject: ev.title },
           // ★ 사람 말로, **수신자 언어로**. "1440분 전 알림" 이 나가던 자리다.
           //   함수로 주면 notify 가 수신자 언어를 넣어 부른다 — 제목만 현지화되어

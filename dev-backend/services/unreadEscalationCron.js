@@ -54,6 +54,17 @@ async function selectEscalatable(userId, businessId, rows) {
   return out;
 }
 
+/** 메일에 실을 항목 — 자유 텍스트는 제목·링크만(#407). 근무 시작 요약(services/notifyWorkHoursRelease)도 **이 함수**를 쓴다(두 벌 금지). */
+function toMailItems(rows) {
+  return rows.slice(0, 10).map((r) => ({
+    title: r.title,
+    //   ① 행이 «내보내지 말라» 고 적었으면 그대로 따른다(정본)
+    //   ② 컬럼 도입 전 옛 행은 종류로 보조 판정한다
+    body: (r.preview_policy === 'internal_only' || FREE_TEXT_KINDS.has(r.event_kind)) ? null : r.body,
+    link: r.link,
+  }));
+}
+
 async function runUnreadEscalation() {
   const { Notification, User, Business } = require('../models');
   const { isAllowed } = require('../routes/notifications');
@@ -68,6 +79,7 @@ async function runUnreadEscalation() {
     where: {
       read_at: null,
       email_escalated_at: null,
+      held_at: null,   // 근무 밖이라 잡아 둔 행은 근무 시작 요약이 맡는다(services/notifyWorkHoursRelease)
       event_kind: { [Op.in]: ESCALATE_KINDS },
       created_at: { [Op.lte]: cutoff, [Op.gte]: floor },
     },
@@ -100,7 +112,11 @@ async function runUnreadEscalation() {
     return u;
   };
 
-  let emails = 0, marked = 0;
+  // 근무 시간 맞춤 알림을 켠 사람 — 회차마다 한 번 읽고, 그 밖의 사람은 판정을 건너뛴다
+  const workHours = require('./notifyWorkHours');
+  const whUsers = await workHours.enabledUserIds().catch(() => new Set());
+
+  let emails = 0, marked = 0, held = 0;
   for (const g of groups.values()) {
     // race 재확인 — 그 사이 사용자가 읽었으면(read_at) 제외
     const fresh = [];
@@ -109,6 +125,25 @@ async function runUnreadEscalation() {
       if (!r.read_at && !r.email_escalated_at) fresh.push(r);
     }
     if (!fresh.length) continue;
+
+    // ★ 근무 시간 맞춤 알림 — 근무 중에 온 알림이 5분 사이 퇴근 시각을 넘겼으면(17:58 → 18:03) 메일로 보내지 않고
+    //   잡아 둔 행으로 넘긴다. 근무 시작 요약이 맡는다. email_escalated_at 은 찍지 않는다(요약이 찍는다).
+    //   ★ 관문을 통과한 행(offhours_pass — 긴급·일정 시작·결제)은 잡지 않는다 — 근무 밖에도 가야 하는 알림이라
+    //     재알림도 종전대로 간다(2026-12-11 실호출 B12 에서 긴급·일정 행이 잡히던 것을 고침).
+    if (whUsers.has(Number(g.userId)) && (await workHours.isOffNow(g.userId, g.businessId)).off) {
+      const holdRows = fresh.filter((r) => !r.offhours_pass);
+      if (holdRows.length) {
+        const ids = holdRows.map((r) => r.id);
+        const at = new Date();
+        await Notification.update({ held_at: at, held_mail: true }, { where: { id: ids, held_at: null } });
+        await Notification.update({ messenger_escalated_at: at }, { where: { id: ids, messenger_escalated_at: null } });
+        held += ids.length;
+      }
+      const passRows = fresh.filter((r) => r.offhours_pass);
+      if (!passRows.length) continue;
+      fresh.length = 0;
+      fresh.push(...passRows);
+    }
 
     // ★ 2026-09-14 — 여기는 원래 **일부러 email pref 를 무시**했다(push silent-drop 안전망이 목적).
     //   그래서 설정에서 메일을 전부 꺼도 이 메일만은 계속 왔다 — **설정이 거짓말을 했다.**
@@ -134,14 +169,7 @@ async function runUnreadEscalation() {
           lang: user.language,
           //   ★ 자유 텍스트 종류는 **제목·링크만** 보낸다(#407). 무엇이 왔는지는 제목이 말하고,
           //     내용은 로그인해서 본다. 나머지 종류(업무 상태·청구 등)는 시스템 문구라 그대로 싣는다.
-          items: allowed.slice(0, 10).map((r) => ({
-            title: r.title,
-            //   ① 행이 «내보내지 말라» 고 적었으면 그대로 따른다(정본)
-            //   ② 컬럼 도입 전 옛 행은 종류로 보조 판정한다
-            body: (r.preview_policy === 'internal_only' || FREE_TEXT_KINDS.has(r.event_kind))
-              ? null : r.body,
-            link: r.link,
-          })),
+          items: toMailItems(allowed),
           count: allowed.length,
           workspaceName: g.businessId ? (wsNameById.get(g.businessId) || null) : null,
           businessId: g.businessId || null,
@@ -156,7 +184,7 @@ async function runUnreadEscalation() {
     await Notification.update({ email_escalated_at: new Date() }, { where: { id: ids } });
     marked += ids.length;
   }
-  return { users: new Set(rows.map((r) => r.user_id)).size, emails, marked };
+  return { users: new Set(rows.map((r) => r.user_id)).size, emails, marked, held };
 }
 
 let timer = null;
@@ -168,4 +196,4 @@ function initUnreadEscalationCron() {
   console.log(`[unreadEscalation] cron started — every 1min, escalate unread after ${ESCALATE_AFTER_MIN}min`);
 }
 
-module.exports = { runUnreadEscalation, initUnreadEscalationCron, selectEscalatable };
+module.exports = { runUnreadEscalation, initUnreadEscalationCron, selectEscalatable, toMailItems, ESCALATE_KINDS };

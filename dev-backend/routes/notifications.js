@@ -115,7 +115,7 @@ router.isAllowed = isAllowed;
  *   메일·푸시에는 «무슨 일이 있었는지» 만 보낸다. 제목·링크는 그대로라 도달성은 안 떨어진다.
  *   ★ 이것은 «가리기» 가 아니라 **경로를 좁히는 것**이다 — 우리 DB 의 평문 저장은 별건이다.
  */
-async function notify({ userId, businessId, eventKind, title, titleSpec, body, link, ctaLabel, workspaceName, tag, actorUserId, entityType, entityId, ioApp, skipChannels, previewPolicy, suppressEscalation, urgent, ignoreMute }) {
+async function notify({ userId, businessId, eventKind, title, titleSpec, body, link, ctaLabel, workspaceName, tag, actorUserId, entityType, entityId, ioApp, skipChannels, previewPolicy, suppressEscalation, urgent, ignoreMute, bypassQuiet }) {
   if (!userId || !eventKind) return { inbox: false, email: false, push: false };
   // ★ 삭제된 워크스페이스로는 아무것도 발송하지 않는다 (Fable 중요 — 중앙 fan-out 무검사).
   //   여기 한 곳이 알림·메일·푸시의 공통 착지점이라, 여기서 막으면 발송 계열이 전부 닫힌다.
@@ -234,6 +234,11 @@ async function notify({ userId, businessId, eventKind, title, titleSpec, body, l
   if (businessId) { const hid = await require('../services/notifyMenuGate').menuSkip(userId, businessId, resolvedLink); if (hid) return hid; }   // ★ 그 화면 메뉴가 숨김인 멤버에겐 안 보냄(2026-10-23)
   // 앱 안 알림 행 번호 — 푸시에도 싣는다. 데스크탑에서 PlanQ 창을 보고 있으면 앱 안 카드가 이미 같은 알림을
   //   띄웠으므로 sw.js 가 이 번호로 창에 물어 OS 알림을 한 번 더 띄우지 않는다(2026-10-21 «긴급 알림이 두 번»).
+  // ★ 근무 시간 맞춤 알림 (2026-12-11 · docs/WORK_HOURS_NOTIFY_DESIGN.md §3-1) — 받는 사람이 «근무 시간에만» 을 켰고 지금 근무 밖이면
+  //   알림 행(종)은 만들되 푸시·메일은 잡아 둔다(held_at). 근무 시작에 services/notifyWorkHoursRelease 가 묶어서 한 번 알린다.
+  //   통과: 긴급(urgent) · 내 일정 시작(bypassQuiet 'reminder') · 결제·구독·체험 · 잠금 안내(bypassQuiet 'always'). 판정 오류는 보내는 쪽.
+  const wh = await require('../services/notifyWorkHours').gate({ userId, businessId, eventKind, urgent, bypassQuiet });
+  const heldMail = wh.held && !skip.has('email') && await isAllowed(userId, businessId, eventKind, 'email');
   let inboxRowId = null;
   if (await isAllowed(userId, businessId, eventKind, 'inbox')) {
     try {
@@ -261,7 +266,11 @@ async function notify({ userId, businessId, eventKind, title, titleSpec, body, l
         //   `skipChannels:['email']` 는 지금 보내는 메일만 끈다 — 5분 뒤 unreadEscalationCron 은 이 행을 보고
         //   메일을 **또** 보낸다(초대 메일이 따로 나가는 알림이면 두 통). 크론은 이 칸이 비어 있는 행만 집는다.
         //   skipChannels 의 뜻은 바꾸지 않는다 — 채팅 안전망이 «지금 메일 끄고 나중에 재알림» 에 기댄다.
-        email_escalated_at: suppressEscalation ? new Date() : null, messenger_escalated_at: suppressEscalation ? new Date() : null,
+        email_escalated_at: suppressEscalation ? new Date() : null,
+        // 잡힌 행은 메신저로 다시 보내지 않는다(근무 시작에 메신저가 쏟아지지 않게 만들 때 못 박는다 — 설계 §1-3)
+        messenger_escalated_at: (suppressEscalation || wh.held) ? new Date() : null,
+        ...(wh.held ? { held_at: new Date(), held_mail: heldMail } : {}),
+        ...(wh.pass ? { offhours_pass: wh.pass } : {}),
       });
       results.inbox = !!row.id;
       inboxRowId = row.id || null;
@@ -282,12 +291,17 @@ async function notify({ userId, businessId, eventKind, title, titleSpec, body, l
           created_at: row.createdAt || row.created_at,
           // 긴급 업무요청(services/urgentTaskNotify) — 앱 안 토스트가 빨간 띠로 강조한다. 행에는 칸이 없다(소켓 신호만).
           ...(urgent ? { urgent: true } : {}),
+          // 근무 밖이라 잡아 둔 알림 — 앱 안 카드·소리·데스크탑 OS 알림을 띄우지 않는다(종 숫자는 그대로 오른다)
+          ...(wh.held ? { quiet: true } : {}),
         });
       } catch { /* socket emit 실패해도 row 는 저장됨 */ }
     } catch (e) {
       console.error('[notify inbox]', e.message);
     }
   }
+
+  // 근무 밖 — 메일·푸시 건너뜀(푸시 켠 사람은 PushLog «건너뜀» 한 줄) · services/notifyWorkHours.finishHeld
+  if (wh.held) return require('../services/notifyWorkHours').finishHeld({ results, userId, businessId, eventKind, title, skip, isAllowed });
 
   // email 채널
   if (!skip.has('email') && await isAllowed(userId, businessId, eventKind, 'email')) {
@@ -381,10 +395,10 @@ async function notify({ userId, businessId, eventKind, title, titleSpec, body, l
 }
 
 // 멀티 수신자용 (워크스페이스 멤버 N 명에게 한 번에)
-async function notifyMany({ userIds, businessId, eventKind, title, titleSpec, body, link, ctaLabel, workspaceName, excludeUserId, tag, actorUserId, entityType, entityId, ioApp, skipChannels, previewPolicy, suppressEscalation, urgent, ignoreMute }) {
+async function notifyMany({ userIds, businessId, eventKind, title, titleSpec, body, link, ctaLabel, workspaceName, excludeUserId, tag, actorUserId, entityType, entityId, ioApp, skipChannels, previewPolicy, suppressEscalation, urgent, ignoreMute, bypassQuiet }) {
   const filtered = (userIds || []).filter((id) => id && id !== excludeUserId);
   const results = await Promise.all(
-    filtered.map((uid) => notify({ userId: uid, businessId, eventKind, title, titleSpec, body, link, ctaLabel, workspaceName, tag, actorUserId, entityType, entityId, ioApp, skipChannels, previewPolicy, suppressEscalation, urgent, ignoreMute }))
+    filtered.map((uid) => notify({ userId: uid, businessId, eventKind, title, titleSpec, body, link, ctaLabel, workspaceName, tag, actorUserId, entityType, entityId, ioApp, skipChannels, previewPolicy, suppressEscalation, urgent, ignoreMute, bypassQuiet }))
   );
   return results;
 }
@@ -393,29 +407,8 @@ async function notifyMany({ userIds, businessId, eventKind, title, titleSpec, bo
 // N+63 — 인앱 알림 feed 라우트 (Notification 테이블)
 // ─────────────────────────────────────────────
 
-// ★ Q7 (Irene 2026-09-11) — 알림(종) 목록·안읽음 수·모두 읽음 = **현재 워크스페이스 + 플랫폼 공지**(business_id NULL).
-//   옛 코드는 user_id 만 걸어 같은 사람의 **다른 워크스페이스 알림이 한 종에 섞였다**(한 창 한 워크스페이스 계약 위반).
-//   범위는 부르는 쪽이 `business_id` 로 넘긴다 — 서버는 추측하지 않는다(docs/WORKSPACE_SCOPE_DESIGN.md C5).
-//   넘기지 않으면 **플랫폼 공지만**: 가장 좁은 쪽으로 떨어진다. 옛 번들은 새로고침 전까지 덜 보일 뿐 섞이지 않고,
-//   워크스페이스가 없는 플랫폼 관리자도 이 모드다. 세 라우트가 이 함수 **하나**를 쓴다(수와 목록이 갈라지지 않게).
-//   단건 읽음(PATCH /:id/read)은 id+user_id 로 주소되는 요청이라 범위를 보지 않는다(설계 C3).
-async function notificationScope(req) {
-  const { Op } = require('sequelize');
-  const { assertWorkspaceAccess } = require('../middleware/access_scope');
-  const raw = req.query.business_id != null ? req.query.business_id : req.body?.business_id;
-  if (raw == null || raw === '') return { where: { user_id: req.user.id, business_id: null }, businessId: null };
-  const businessId = Number(raw);
-  if (!Number.isInteger(businessId) || businessId <= 0) return { status: 400 };
-  if (!(await assertWorkspaceAccess(req.user.id, businessId, req.user.platform_role))) return { status: 403 };
-  const where = { user_id: req.user.id, [Op.or]: [{ business_id: businessId }, { business_id: null }] };
-  // 꺼진 기능의 알림은 빼고 센다 — 켜면 돌아온다(지우지 않는다). docs/PAYROLL_DESIGN.md §2.2
-  const { moduleOnFor } = require('../services/modules');
-  const hidden = [];
-  if (!(await moduleOnFor(businessId, 'payroll'))) hidden.push('payroll');
-  if (!(await moduleOnFor(businessId, 'attendance'))) hidden.push('leave');
-  if (hidden.length) where.event_kind = { [Op.notIn]: hidden };
-  return { where, businessId };
-}
+// 범위 판정(현재 워크스페이스 + 플랫폼 공지) — services/notificationScope 한 함수(세 라우트 공용)
+const { notificationScope } = require('../services/notificationScope');
 const scopeError = (res, status) => errorResponse(res, status === 403 ? 'forbidden' : 'invalid business_id', status);
 
 // GET /api/notifications?business_id=X&unread_only=true&limit=20&before=ISO

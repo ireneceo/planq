@@ -134,6 +134,7 @@ const ReportShare = require('./ReportShare');
 const ContactInquiry = require('./ContactInquiry');
 const ContactInquiryReply = require('./ContactInquiryReply');
 const NotificationPref = require('./NotificationPref');
+const NotificationWorkHours = require('./NotificationWorkHours');
 const Notification = require('./Notification');
 const MessengerContact = require('./MessengerContact');
 const MessengerSetting = require('./MessengerSetting');
@@ -846,6 +847,7 @@ module.exports = {
   ContactInquiry,
   ContactInquiryReply,
   NotificationPref,
+  NotificationWorkHours,
   Notification,
   MessengerContact,
   MessengerSetting,
