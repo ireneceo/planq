@@ -1158,5 +1158,61 @@
     "done": "Added “{{title}}” as a task. Open it to set a due date or assignee.",
     "failed": "Couldn’t add the task. Please try again.",
     "open": "Open task"
+  },
+  "autoAck": {
+    "title": "Auto-acknowledgement",
+    "desc": "Automatically reply «We received your email» to people who email this address for the first time.",
+    "on": "On",
+    "off": "Off",
+    "mark": "Auto",
+    "badgeOn": "Auto-acknowledgement on",
+    "badgeAutoOff": "Auto-acknowledgement off — needs review",
+    "noPermission": "Only the owner or admins (or the mailbox owner for personal mailboxes) can change this.",
+    "needBody": "Save the message first.",
+    "needSave": "You can turn it on after your edits are saved.",
+    "offReason": {
+      "cap_hour": "Turned off automatically — more than 20 in one hour",
+      "cap_day": "Turned off automatically — more than 100 in one day",
+      "send_fail": "Turned off automatically — sending failed 3 times in a row",
+      "unknown": "Turned off automatically ({{reason}})"
+    },
+    "offAgain": "Review the received mail, then turn it back on.",
+    "bodyKo": "Message (Korean)",
+    "bodyEn": "Message (English · optional)",
+    "tailNote": "«{{tail}}» and this mailbox's signature are added at the end. If the English message is empty, the default English text is sent.",
+    "nextMail": "Saved changes apply from the next email.",
+    "excludeTitle": "Not sent to these emails",
+    "exclude": {
+      "ads": "Ads, newsletters, automated mail, bounces, spam",
+      "thread": "Follow-ups in an ongoing conversation (only the first email of a new conversation)",
+      "freq": "Someone who already got one in the last 24 hours",
+      "direct": "Mail where this mailbox is not in To/Cc (Bcc, mailing lists)",
+      "ours": "Mail between addresses in this workspace",
+      "backfill": "Older mail imported when the mailbox is first connected"
+    },
+    "notReply": "An auto-acknowledgement doesn't count as a reply — «Reply needed» and no-response reminders stay as they are.",
+    "gmailNote": "If you also have an auto-reply (vacation responder) on in Gmail, Naver, etc., people may get two emails. Use only one.",
+    "devServer": "This server doesn't actually send mail (record only).",
+    "meta": "{{n}} sent in the last 24 hours",
+    "metaBy": "turned on by {{who}} · {{at}}",
+    "confirmTitle": "Turn on auto-acknowledgement?",
+    "confirmBody": "People who email {{email}} for the first time will automatically receive the message below before anyone reviews it.\n─────\n{{body}}\n\n{{tail}}\n─────\nNot sent to ads or automated mail, or to a second email from the same person within 24 hours.",
+    "confirmOk": "Turn on",
+    "err": {
+      "save_failed": "Couldn't save. Please try again.",
+      "auto_ack_body_required": "Save the Korean message first.",
+      "auto_ack_body_too_long": "The message can be up to 2000 characters.",
+      "auto_ack_account_inactive": "Can't turn this on for a disabled mailbox.",
+      "auto_ack_account_reconnect": "Reconnect the mailbox first."
+    },
+    "line": {
+      "sent": "Auto-acknowledgement sent · {{to}} · {{at}}",
+      "suppressed": "Auto-acknowledgement (dev server — not actually sent) · {{to}} · {{at}}",
+      "failed": "Auto-acknowledgement could not be sent · {{to}} · {{at}}",
+      "claimed": "Auto-acknowledgement — delivery not confirmed · {{to}} · {{at}}",
+      "unknown": "Auto-acknowledgement ({{status}}) · {{to}} · {{at}}",
+      "show": "Show message",
+      "hide": "Hide"
+    }
   }
 }

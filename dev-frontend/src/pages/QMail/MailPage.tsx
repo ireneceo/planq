@@ -958,6 +958,8 @@ const MailPage: React.FC = () => {
   // 메일함 책임자 표시명 — 멤버 목록에 없으면(떠남) 그리지 않는다(설정한 경우에만 보인다)
   const respName = (uid?: number | null) => (uid ? members.find(m => m.user_id === uid)?.name : undefined);
   const respLabel = (uid?: number | null) => { const n = respName(uid); return n ? ` · ${t('responsible.chip', { name: n }) as string}` : ''; };
+  // 자동 접수 확인이 켜진 메일함 — 고르기 라벨 끝에 «· 자동»(새 줄·새 밴드를 만들지 않는다, 설계 §8.2)
+  const autoLabel = (a: { auto_ack?: boolean }) => (a.auto_ack ? ` · ${t('autoAck.mark') as string}` : '');
 
   // 스레드 부분 수정 (스타/라벨/보관) — 낙관적 갱신
   // #384 — 이 대화의 후속 알림 기간. 전용 라우트(POST .../follow-up)를 쓴다 —
@@ -1515,6 +1517,8 @@ const MailPage: React.FC = () => {
     joinRoom(`business:${businessId}`);
     const offNew = onSocket('mail:new', onSignal);
     const offUpdated = onSocket('mail:updated', onSignal);
+    // 자동 접수 확인이 나갔다 — 열린 스레드의 «자동 접수 확인» 줄·메일함 «자동» 표시를 다시 읽는다(신호만, 설계 §3)
+    const offAutoAck = onSocket('mail:auto_ack', onSignal);
     const onLocal = () => debounced();
     window.addEventListener('mail:refresh', onLocal);
     // 소켓이 끊겼다 다시 붙으면 그 사이 도착한 메일은 신호가 다시 오지 않는다 — 서버에서 다시 읽는다.
@@ -1524,7 +1528,7 @@ const MailPage: React.FC = () => {
       window.removeEventListener('mail:refresh', onLocal);
       window.removeEventListener('socket:reconnected', onLocal);
       leaveRoom(`business:${businessId}`);
-      offNew(); offUpdated();
+      offNew(); offUpdated(); offAutoAck();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.id, businessId]);
@@ -2717,7 +2721,7 @@ const MailPage: React.FC = () => {
                     ? (() => {
                         const a = accounts.find((x) => x.id === accountFilter);
                         return a
-                          ? { value: a.id, label: `${a.is_personal ? (t('accounts.personal', { defaultValue: '개인' }) as string) : (t('accounts.team', { defaultValue: '회사' }) as string)} · ${a.email}${respLabel(a.responsible_user_id)}` }
+                          ? { value: a.id, label: `${a.is_personal ? (t('accounts.personal', { defaultValue: '개인' }) as string) : (t('accounts.team', { defaultValue: '회사' }) as string)} · ${a.email}${respLabel(a.responsible_user_id)}${autoLabel(a)}` }
                           : null;
                       })()
                     : { value: 0, label: t('accounts.all', { defaultValue: '메일 전체' }) as string }
@@ -2730,7 +2734,7 @@ const MailPage: React.FC = () => {
                   { value: 0, label: t('accounts.all', { defaultValue: '메일 전체' }) as string },
                   ...accounts.map((a) => ({
                     value: a.id,
-                    label: `${a.is_personal ? (t('accounts.personal', { defaultValue: '개인' }) as string) : (t('accounts.team', { defaultValue: '회사' }) as string)} · ${a.email}${respLabel(a.responsible_user_id)}${a.unread > 0 ? ` (${a.unread})` : ''}`,
+                    label: `${a.is_personal ? (t('accounts.personal', { defaultValue: '개인' }) as string) : (t('accounts.team', { defaultValue: '회사' }) as string)} · ${a.email}${respLabel(a.responsible_user_id)}${autoLabel(a)}${a.unread > 0 ? ` (${a.unread})` : ''}`,
                   })),
                 ]}
               />
@@ -3312,6 +3316,7 @@ const MailPage: React.FC = () => {
                 )}
                 <ThreadMessages
                   messages={displayMessages}
+                  autoAcks={detail.auto_acks}
                   threadId={detail.id}
                   linksDisabled={detail.status === 'spam' && detail.spam_origin === 'impersonation'}
                   accountEmail={detail.account?.email || ''}

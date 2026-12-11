@@ -20,6 +20,8 @@ import MailBodyFullscreen from './MailBodyFullscreen';
 //   서버에도 킬스위치가 따로 있다(QMAIL_FORWARD_ENABLED) — 되돌릴 땐 서버 쪽이 정본이다.
 const FORWARD_ENABLED = true;
 import MessageAttachments from './MessageAttachments';
+import MailAutoAckLine from './MailAutoAckLine';
+import type { MailAutoAckRecord } from '../../services/mail';
 import MailBriefPanel, { type MailBrief } from './MailBriefPanel';
 import VisuallyHidden from '../../components/Common/VisuallyHidden';
 import { apiFetch } from '../../contexts/AuthContext';
@@ -41,6 +43,8 @@ interface MsgTransState { text?: string; lang?: string; showing: boolean; loadin
 
 interface Props {
   messages: Message[];
+  /** 자동 접수 확인 기록 — 그 받은 메일 카드 바로 아래 한 줄(설계 §8.2) */
+  autoAcks?: MailAutoAckRecord[];
   threadId: number;
   /** 사칭 격리본 — 평문 본문도 링크를 걸지 않는다(HTML 은 서버가 이미 href 를 뗐다). docs/MAIL_IMPERSONATION_DESIGN.md §3 */
   linksDisabled?: boolean;
@@ -83,7 +87,7 @@ interface Props {
 
 export default function ThreadMessages(p: Props) {
   const {
-    addressActions, linkedClientId,
+    addressActions, linkedClientId, autoAcks,
     messages, threadId, linksDisabled, accountEmail, subject, myUserId, businessId, expandedMsgIds, toggleMsg,
     frameH, msgCidData, msgTrans, setMsgTrans,
     translateMsg, cancelTranslate, startForward, foldLabels, toAddrList, formatTimeAgo, t,
@@ -246,9 +250,10 @@ export default function ThreadMessages(p: Props) {
         const toolsShown = !toolsClosedIds.has(m.id)
           || !!msgTrans[m.id]?.showing || !!msgTrans[m.id]?.loading || briefOpenFor === m.id;
         const collapsible = messages.length > 1;
+        const acks = (autoAcks || []).filter((a) => a.inbound_message_id === m.id);
         return (
+        <React.Fragment key={m.id}>
         <MessageCard
-          key={m.id}
           $outbound={m.direction === 'outbound'}
           /* 카드 안 순서(번역 줄 → 본문 → 첨부)를 카드 단위로 재는 손잡이 — canary-mail-attach-order */
           data-testid="mail-message-card"
@@ -586,6 +591,8 @@ export default function ThreadMessages(p: Props) {
           <MessageAttachments businessId={businessId} attachments={m.attachments} />
           </>}
         </MessageCard>
+        {acks.map((a) => <MailAutoAckLine key={`aa-${a.id}`} ack={a} />)}
+        </React.Fragment>
         );
       })}
       {/* 운영 #260 — 본문 srcDoc 을 그대로 재사용한다(본문을 두 벌 만들지 않는다). */}

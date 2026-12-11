@@ -1,5 +1,5 @@
 {
-  "_generated": "2026-12-10",
+  "_generated": "2026-12-11",
   "_db": "planq_dev_db",
   "_note": "스키마 변경 후 `node scripts/dump-schema.js` 로 갱신할 것. guard-invariants schemacol 이 읽는다.",
   "tables": {
@@ -1048,7 +1048,14 @@
       "notify_scope",
       "auto_extract_scope",
       "connect_route",
-      "connect_route_checked_at"
+      "connect_route_checked_at",
+      "auto_ack_enabled",
+      "auto_ack_body_ko",
+      "auto_ack_body_en",
+      "auto_ack_enabled_by",
+      "auto_ack_enabled_at",
+      "auto_ack_off_reason",
+      "auto_ack_off_at"
     ],
     "email_attachments": [
       "id",
@@ -1855,6 +1862,23 @@
       "created_by",
       "created_at",
       "updated_at"
+    ],
+    "mail_auto_acks": [
+      "id",
+      "business_id",
+      "account_id",
+      "thread_id",
+      "inbound_message_id",
+      "to_email",
+      "from_email",
+      "subject",
+      "body_text",
+      "lang",
+      "status",
+      "sent_message_id",
+      "error",
+      "created_at",
+      "sent_at"
     ],
     "mail_sender_rules": [
       "id",

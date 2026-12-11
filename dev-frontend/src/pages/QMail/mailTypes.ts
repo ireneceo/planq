@@ -12,6 +12,8 @@ export interface MailAccount {
   is_personal: boolean;
   responsible_user_id?: number | null;   // 회사 공용 메일함 책임자(지정 시)
   unread: number;
+  /** 자동 접수 확인 켜짐 — 고르기 라벨에 «자동» */
+  auto_ack?: boolean;
 }
 
 // 답변 대기 일수 — 3일 넘으면 목록에서 강조 (고객 문의를 묵히지 않게)
@@ -127,6 +129,8 @@ export interface ThreadDetail extends Thread {
   // 2026-10-22 — 누가 읽고 답했나(공용 메일함만) · 답변 업무(services/mailReplyTask)
   read_status?: ReadStatus | null;
   reply_task?: { id: number; status: string; assignee_id: number | null } | null;
+  /** 자동 접수 확인 기록(장부 · 메시지 아님) — 받은 메일 카드 아래 한 줄로 */
+  auto_acks?: import('../../services/mail').MailAutoAckRecord[];
 }
 
 export interface MailLabel { name: string; color: string }

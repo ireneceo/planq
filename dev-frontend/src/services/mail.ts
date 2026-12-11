@@ -48,6 +48,39 @@ export interface EmailAccountRow {
   updated_at: string;
   /** 업체 보낸편지함·스팸함 가져오기 상태 (docs/MAIL_SENT_SPAM_SYNC_DESIGN.md) — 목록·수정 응답에 실린다 */
   extra_folders?: MailExtraFolders;
+  /** 받은 메일 «접수 확인» 자동 회신 — 관리 권한이 없으면 { enabled } 만 온다(docs/MAIL_AUTOACK_DESIGN.md §7.1) */
+  auto_ack?: MailAutoAckSettings;
+}
+
+export interface MailAutoAckSettings {
+  enabled: boolean;
+  body_ko?: string;
+  body_en?: string;
+  default_body_ko?: string;
+  default_body_en?: string;
+  tail_ko?: string;
+  tail_en?: string;
+  body_max?: number;
+  enabled_by?: number | null;
+  enabled_at?: string | null;
+  /** cap_hour | cap_day | send_fail — 모르는 값은 그대로 보인다 */
+  off_reason?: string | null;
+  off_at?: string | null;
+  sent_24h?: number;
+  sending_disabled?: boolean;
+}
+
+/** 스레드 상세 — 이 스레드에서 나간 자동 접수 확인(장부 mail_auto_acks · 스레드 메시지가 아니다) */
+export interface MailAutoAckRecord {
+  id: number;
+  inbound_message_id: number;
+  to_email: string;
+  subject: string | null;
+  body_text: string | null;
+  /** sent | suppressed | failed | claimed — 모르는 값은 그대로 보인다 */
+  status: string;
+  created_at: string;
+  sent_at: string | null;
 }
 
 export interface EmailAccountInput {

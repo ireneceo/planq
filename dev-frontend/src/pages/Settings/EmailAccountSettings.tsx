@@ -15,6 +15,7 @@ import {
 } from '../../services/mail';
 import MailRulesSection from './MailRulesSection';
 import MailSignatureSection from './MailSignatureSection';
+import MailAutoAckSection from './MailAutoAckSection';
 import MailNotifyScopeSection from './MailNotifyScopeSection';
 import MailAliasSection from './MailAliasSection';
 import MailExtraFoldersSection from './MailExtraFoldersSection';
@@ -200,6 +201,9 @@ const EmailAccountSettings: React.FC = () => {
             {acc.is_default && <DefaultBadge>{t('settings.default', '기본') as string}</DefaultBadge>}
             {!acc.is_active && <InactiveBadge>{t('settings.inactive', '비활성') as string}</InactiveBadge>}
             {acc.needs_reconnect && <ErrorBadge>{t('settings.needsReconnect') as string}</ErrorBadge>}
+            {/* 자동 접수 확인 — 켜져 있는 동안 상시 표시(외부 발송 규칙) · 자동으로 꺼졌으면 경고 */}
+            {acc.auto_ack?.enabled && <DefaultBadge data-testid={`mail-autoack-badge-${acc.id}`}>{t('autoAck.badgeOn') as string}</DefaultBadge>}
+            {!acc.auto_ack?.enabled && acc.auto_ack?.off_reason && <ErrorBadge data-testid={`mail-autoack-badge-${acc.id}`}>{t('autoAck.badgeAutoOff') as string}</ErrorBadge>}
             {/* 해외 IP 를 막는 메일 서버 — 한국 중계로 붙는다(서버 services/mailRoute 가 정한 값) */}
             {acc.connect_route === 'relay' && (
               <ResponsibleBadge title={t('settings.relayTip') as string} data-testid="mail-account-relay-badge">{t('settings.relayBadge') as string}</ResponsibleBadge>
@@ -342,6 +346,19 @@ const EmailAccountSettings: React.FC = () => {
           businessId={businessId}
           accountId={acc.id}
           initial={acc.extra_folders}
+        />
+
+        {/* 받은 메일 «접수 확인» 자동 회신 — 서명 위(설계 §8.1). key 로 메일함마다 인스턴스를 가른다 */}
+        <MailAutoAckSection
+          key={`autoack-${acc.id}`}
+          businessId={businessId}
+          accountId={acc.id}
+          accountEmail={acc.email}
+          initial={acc.auto_ack}
+          nameOf={memberName}
+          accountActive={acc.is_active}
+          needsReconnect={acc.needs_reconnect}
+          onChanged={(next) => setAccounts(prev => prev.map(a => a.id === acc.id ? { ...a, auto_ack: next } : a))}
         />
 
         {/* 서명 — 계정마다 등록 (발송 시 백엔드가 본문 끝에 붙인다) */}
