@@ -756,6 +756,7 @@ app.use('/api', require('./routes/signature_round'));
 app.use('/api', require('./routes/signature_reject'));
 app.use('/api/inquiries', require('./routes/inquiries'));
 app.use('/api/diagnosis', require('./routes/diagnosis'));   // #426 무료 업무체계 자가진단 — 공개 제출 + 관리자 통계
+app.use('/api/work-check', require('./routes/work_check'));   // 무료 «내 업무 점검» (2026-12-11, docs/diagnosis/WORK_CHECK_DESIGN.md) — 로그인 멤버 본인 것만
 app.use('/api', require('./routes/kb'));
 app.use('/api/weekly-reviews', require('./routes/weekly_reviews'));
 // 통합 공유 — entity 무관 발송 (사이클 N+4 5차)
@@ -995,6 +996,8 @@ setInterval(() => { invoiceDelivery.sweepStaleDeliveries().catch(e => console.wa
 // 미읽음 알림 이메일 에스컬레이션 — push silent-drop 안전망 (운영: 알림 미수신 미팅 누락 사고)
 const { initUnreadEscalationCron } = require('./services/unreadEscalationCron');
 initUnreadEscalationCron();
+// 무료 «내 업무 점검» — 첫 결과(매시)·주간 갱신(월요일) · 앱 안 알림만
+require('./services/workCheckCron').initWorkCheckCron(app);
 // 메신저(카카오톡·WhatsApp) 업무 알림 — 안 읽은 알림 N분 뒤 한 통. 키 없으면 연결된 사람이 없어 아무것도 안 한다.
 require('./services/messenger/escalation').initMessengerEscalationCron();
 

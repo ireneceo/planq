@@ -52,6 +52,9 @@ function failLogin(req, res, reason, { native, provider = 'google' } = {}) {
   });
 }
 
+// 가입 뒤 갈 «시작 목적지» — 화면 dev-frontend/src/utils/welcomeGate.ts SIGNUP_START_PATHS 와 같은 목록
+const SIGNUP_START_PATHS = new Set(['/work-check']);
+
 /**
  * 프로필을 받은 뒤의 3분기 — ①연결된 subject 면 로그인 ②같은 이메일의 기존 계정이면 연결 확인
  * ③둘 다 없으면 신규 가입(사용자 + 워크스페이스 + Cue + OauthConnection).
@@ -211,8 +214,11 @@ async function finishOauthLogin(req, res, { provider, profile, native, pairId, l
   // 303 — 애플 콜백은 POST 라 302 면 일부 브라우저가 POST 를 다시 보낸다. GET 콜백에도 무해하다.
   // 새로 가입한 사람(초대 아님·돌아갈 곳 없음)은 «가입 완료» 착지를 한 번 지난다 — 이메일 가입과 같은 자리에서
   //   가입 전환(pq_sign_up)을 한 번 재고 앱으로 간다(docs/MARKETING_TRACKING_DESIGN.md §3-3, Fable D).
-  if (isNewUser && !inviteResolved && !redirect) {
-    return res.redirect(303, `/register?done=1&method=${encodeURIComponent(provider)}`);
+  //   시작 목적지(무료 «내 업무 점검» 입구 — 화면 utils/welcomeGate 와 같은 목록)는 돌아갈 곳이 아니라 «가입 뒤 갈 곳» 이다 —
+  //   보통 가입처럼 세고 «시작하기» 를 거쳐 그리로 간다(docs/diagnosis/WORK_CHECK_DESIGN.md §13).
+  if (isNewUser && !inviteResolved && (!redirect || SIGNUP_START_PATHS.has(redirect))) {
+    const startQ = redirect ? `&redirect=${encodeURIComponent(redirect)}` : '';
+    return res.redirect(303, `/register?done=1&method=${encodeURIComponent(provider)}${startQ}`);
   }
   return res.redirect(303, buildRedirectTarget({ ok: true, isNewUser, redirect }));
 }

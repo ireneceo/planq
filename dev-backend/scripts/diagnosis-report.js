@@ -37,21 +37,8 @@ function quantile(sorted, q) {
  * @param msgs 한 스레드의 메시지(sent_at 오름차순) [{direction, sent_at}]
  * @returns [{startedAt, hours|null}]  hours=null 이면 아직 답 없음
  */
-function waitsOf(msgs, fromMs) {
-  const out = [];
-  let start = null;
-  for (const m of msgs) {
-    const t = new Date(m.sent_at).getTime();
-    if (m.direction === 'inbound') {
-      if (start === null) start = t;
-    } else if (start !== null) {
-      if (start >= fromMs) out.push({ startedAt: start, hours: (t - start) / H });
-      start = null;
-    }
-  }
-  if (start !== null && start >= fromMs) out.push({ startedAt: start, hours: null });
-  return out;
-}
+// waitsOf 정본은 services/workCheck.js — 무료 «내 업무 점검» 과 같은 식을 쓴다(한 벌).
+const { waitsOf } = require('../services/workCheck');
 
 async function main() {
   if (!WS) { console.error('사용: node scripts/diagnosis-report.js --ws <워크스페이스 id> [--days 30] [--json]'); process.exit(2); }
