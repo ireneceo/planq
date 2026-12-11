@@ -11,6 +11,11 @@ import {
   Muted, Hint, Field, FieldLabel, TextInput, TextArea, ErrorBar,
 } from './shared';
 import { formatDayTime } from '../../utils/dateFormat';
+import PlanQSelect from '../../components/Common/PlanQSelect';
+import { PlaceBadge } from './PlaceBadge';
+
+// 사무실 네트워크 장소 고르기 — 'keep' 이면 보내지 않는다(서버가 원래 장소를 그대로 옮겨 싣는다)
+const PLACE_CHOICES = ['keep', 'office', 'outside', 'outside:remote', 'outside:field', 'outside:trip', 'unknown'] as const;
 
 // ─── 관리자 정정 드로어 ──────────────────────────────────────────
 // ★ 기존 기록을 고치는 화면이 아니다 — **바로잡는 시각을 새로 얹는** 화면이다.
@@ -24,12 +29,14 @@ export const AdminFixDrawer: React.FC<{
   const [events, setEvents] = useState<AttendanceEventRow[]>([]);
   const [rows, setRows] = useState<{ kind: string; at: string }[]>([]);
   const [reason, setReason] = useState('');
+  const [place, setPlace] = useState<string>('keep');
   const [saving, setSaving] = useState(false);
   const [err, setErr] = useState<string | null>(null);
 
   // 여는 순간 **지금 유효한 기록을 그대로 채운다.** 빈 칸에서 시작하면 관리자가 하루를 통째로
   //   다시 입력해야 하고, 그러다 출근을 빼먹으면 근무시간이 0 이 된다.
   useEffect(() => {
+    setPlace('keep');
     if (!day) { setEvents([]); setRows([]); setReason(''); setErr(null); return; }
     (async () => {
       const r = await apiFetch(`/api/attendance/days/${day.id}/events`);
@@ -54,6 +61,7 @@ export const AdminFixDrawer: React.FC<{
         body: JSON.stringify({
           fix_reason: reason,
           events: rows.map((x) => ({ kind: x.kind, at: new Date(x.at).toISOString() })),
+          ...(place === 'keep' ? {} : { place: { place: place.split(':')[0], place_reason: place.split(':')[1] || null } }),
         }),
       });
       const j = await r.json().catch(() => null);
@@ -64,6 +72,11 @@ export const AdminFixDrawer: React.FC<{
   };
 
   const KINDS = ['clock_in', 'break_start', 'break_end', 'clock_out'];
+  // 사유 고르기는 같은 시각에 사유만 바꾼 새 줄을 쓴다(원장 append-only) — 옛 줄을 «정정됨» 으로 그리지 않는다
+  const reasonOnly = (e: AttendanceEventRow) => !!e.superseded_at && events.some((x) => x.id !== e.id && x.kind === e.kind
+    && x.at === e.at && x.place === e.place && x.place_reason !== e.place_reason && !!x.place_reason);
+  const placeLabel = (v: string) => (v === 'keep' ? t('office.keep')
+    : v.includes(':') ? `${t('office.place.outside')} · ${t(`office.reason.${v.split(':')[1]}`)}` : t(`office.place.${v}`));
 
   return (
     <DetailDrawer open={!!day} onClose={onClose} ariaLabel={t('fix.title') as string}>
@@ -74,12 +87,15 @@ export const AdminFixDrawer: React.FC<{
         <FieldLabel>{t('fix.current')}</FieldLabel>
         <LedgerBox>
           {events.length === 0 ? <Muted>–</Muted> : events.map((e) => (
+            reasonOnly(e) ? null : (
             <LedgerRow key={e.id} $dead={!!e.superseded_at}>
               <b>{t(`fix.kind.${e.kind}`)}</b>
               <span>{formatDayTime(e.at, { year: 'always' })}</span>
+              {e.kind === 'clock_in' && !e.superseded_at && <PlaceBadge day={{ place: e.place, place_reason: e.place_reason, place_reason_due: day.place_reason_due }} />}
               {e.source !== 'user' && <SourceTag>{t(`fix.source.${e.source}`)}</SourceTag>}
               {e.superseded_at && <SourceTag>{t('fix.superseded')}</SourceTag>}
             </LedgerRow>
+            )
           ))}
         </LedgerBox>
         <Hint>{t('fix.appendOnlyHint')}</Hint>
@@ -104,6 +120,17 @@ export const AdminFixDrawer: React.FC<{
           </NewRow>
         ))}
 
+        {(day.place || place !== 'keep') && (
+          <Field style={{ marginTop: 14 }}>
+            <FieldLabel>{t('office.placeField')}</FieldLabel>
+            {/* autosave-exempt: 정정 제출 버튼과 함께 보내는 값 */}
+            <div data-testid="attn-fix-place"><PlanQSelect size="sm"
+              options={PLACE_CHOICES.map((v) => ({ value: v, label: placeLabel(v) }))}
+              value={{ value: place, label: placeLabel(place) }}
+              onChange={(opt) => setPlace(opt ? String((opt as { value: string }).value) : 'keep')} /></div>
+            <Hint>{t('office.estimate')}</Hint>
+          </Field>
+        )}
         <Field style={{ marginTop: 14 }}>
           <FieldLabel>{t('fix.reason')} *</FieldLabel>
           <TextArea rows={2} value={reason} onChange={(e) => setReason(e.target.value)}

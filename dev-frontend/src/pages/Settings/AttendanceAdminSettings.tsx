@@ -19,6 +19,7 @@ import HolidaySettingsSection from './HolidaySettingsSection';   // #424 휴일�
 import LeaveTypeSettingsSection from './LeaveTypeSettingsSection';   // 휴가 종류 — 맨 위(docs/LEAVE_TYPES_DESIGN.md §6.1)
 import { AdminFixDrawer } from '../Attendance/AdminFixDrawer';
 import AttendanceFixSection from './AttendanceFixSection';
+import OfficeNetworkSection from './OfficeNetworkSection';   // 사무실 네트워크 확인 — docs/ATTENDANCE_OFFICE_NETWORK_DESIGN.md §4
 import AttendanceScheduleSection from './AttendanceScheduleSection';   // 근무 일정(유연/고정) — docs/ATTENDANCE_FIXED_SCHEDULE_DESIGN.md §5.1
 import type { Punct } from '../../hooks/useAttendance';   // 확인할 정정 · 본인 수정 승인 설정 (docs/ATTENDANCE_CHECKIN_PROMPT_DESIGN.md §6.4)
 import type { LeaveRequestRow, PresenceRow, StatRow } from '../Attendance/shared';
@@ -133,6 +134,7 @@ export default function AttendanceAdminSettings({ businessId }: Props) {
       {moduleOn && (<>
       <Desc>{t('admin.desc') as string}</Desc>
       <AttendanceScheduleSection businessId={businessId} members={members} />
+      <OfficeNetworkSection businessId={businessId} />
       <AttendanceFixSection businessId={businessId} />
       <LeaveTypeSettingsSection businessId={businessId} />
       <HolidaySettingsSection businessId={businessId} />

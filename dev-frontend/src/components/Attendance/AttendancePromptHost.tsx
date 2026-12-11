@@ -16,6 +16,7 @@ import { isPopoutWindow } from '../../utils/popout';
 import { useAttendance } from '../../hooks/useAttendance';
 import StandardModal from '../Common/StandardModal';
 import ActionButton from '../Common/ActionButton';
+import OfficePlaceHost from './OfficePlaceHost';   // 사무실 네트워크 안내·사유 — 같은 훅 한 벌로(묻는 창이 떠 있으면 기다린다)
 
 function hhmm(iso: string | null | undefined): string {
   if (!iso) return '';
@@ -76,7 +77,8 @@ const AttendancePromptHost: React.FC = () => {
   const prompt = a.prompt;
   const close = a.closeCheck;
   const open = !!(prompt || close);
-  if (!open) return null;
+  const office = <OfficePlaceHost a={a} blocked={open} />;
+  if (!open) return office;
 
   const proposed = prompt?.proposed_at || null;
   // 처음 들어온 지 5분 안이면 «지금» 으로 묻는다
@@ -107,7 +109,8 @@ const AttendancePromptHost: React.FC = () => {
   const openSettings = () => { later(); navigate('/business/settings/attendance'); };
   const notToday = () => { void a.answerPrompt('not_today'); };
 
-  return (
+  return (<>
+    {office}
     <StandardModal
       open={open}
       onClose={later}
@@ -192,7 +195,7 @@ const AttendancePromptHost: React.FC = () => {
         message={t('prompt.selfOffMsg') as string} confirmText={t('tracking.offConfirm') as string}
         onConfirm={() => { setConfirmSelfOff(false); void turnOffMine(); }} />
     </StandardModal>
-  );
+  </>);
 };
 
 export default AttendancePromptHost;

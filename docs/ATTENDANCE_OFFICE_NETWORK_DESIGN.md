@@ -157,6 +157,9 @@ off → 켬 저장 시 ConfirmDialog:
   > 이 워크스페이스는 출근할 때 접속한 인터넷 주소로 «사무실 / 사무실 밖» 을 기록해요. 출근 기록에는 주소를 남기지 않아요. [알겠어요]
 - [알겠어요] → `business_members.attendance_office_notice_at`. 모드가 다시 off→켬 되면(enabled_at 이 더 늦으면) 다시 안내.
 - 개인정보 처리방침·처리위탁 문서에 «근태 장소 판정(접속 주소 기반, 판정 결과만 저장)» 항목 — 구현 커밋에 문구 초안, 게시는 Irene(법률 검토 권장).
+  - **문구 초안 (2026-12-11 · 게시 전 법률 검토)**
+    > [근태 장소 판정] 워크스페이스가 «사무실 네트워크 확인» 을 켠 경우, 회원이 출근(설정에 따라 퇴근)을 기록할 때 접속한 인터넷 주소(IP)가 워크스페이스가 등록한 사무실 네트워크에 속하는지를 판정합니다. 출퇴근 기록에는 판정 결과(사무실 / 사무실 밖 / 확인 안 됨)와 회원이 고른 사유(재택·외근·출장)만 저장하며 접속 주소 자체는 저장하지 않습니다. 사무실 주소 변경 안내를 위해 주소를 되돌릴 수 없게 변환한 값을 최대 14일 보관한 뒤 삭제합니다. 이 판정은 네트워크 기준 추정이며 출근을 막는 데 쓰이지 않습니다.
+    > [Attendance place] When a workspace turns on "Office network check", we check whether the internet address (IP) a member uses to clock in (and, if set, clock out) belongs to an office network registered by the workspace. Attendance records keep only the result (Office / Outside / Unverified) and any reason the member chooses (remote, field work, business trip), not the address itself. To suggest office address changes, we keep an irreversibly transformed value for up to 14 days and then delete it. This is an estimate based on the network and is never used to block clock-in.
 
 ## 9. API
 

@@ -29,7 +29,15 @@ export interface AttendanceDay {
   self_fix?: SelfFix | null;
   /** 고정 근무 지각·조퇴·미출근 판정 — 유연 근무면 null (docs/ATTENDANCE_FIXED_SCHEDULE_DESIGN.md §3.4) */
   punct?: Punct | null;
+  /** 사무실 네트워크 판정(docs/ATTENDANCE_OFFICE_NETWORK_DESIGN.md) — null = 판정 안 함. 모르는 값은 그대로 보인다 */
+  place?: 'office' | 'outside' | 'unknown' | string | null;
+  place_reason?: 'remote' | 'field' | 'trip' | string | null;
+  place_reason_due?: boolean;
+  /** 서버가 정한 «사유 고르기가 필요한가» — 화면은 다시 계산하지 않는다 */
+  place_reason_needed?: boolean;
 }
+/** /today 의 사무실 네트워크 상태 — notice = 직원 1회 안내를 띄울 때 */
+export interface OfficeToday { mode: 'off' | 'mark' | 'reason' | string; exempt?: boolean; notice: boolean }
 
 /** 서버 services/attendancePunctuality.judgeOne 모양. 값 이름은 화면이 모르면 그대로 보인다(status-values 규약). */
 export interface Punct {
@@ -82,6 +90,7 @@ export function useAttendance(businessId: number | null) {
   const [fixApproval, setFixApproval] = useState(false);
   const [schedule, setSchedule] = useState<TodaySchedule | null>(null);
   const [todayPunct, setTodayPunct] = useState<Punct | null>(null);
+  const [office, setOffice] = useState<OfficeToday | null>(null);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   // 초 카운터의 기준점 — 서버에서 받은 값과 그 시각. 매초 state 를 갱신하지 않고
@@ -108,6 +117,7 @@ export function useAttendance(businessId: number | null) {
       setFixApproval(!!j.data?.fix_approval);
       setSchedule(j.data?.schedule || null);
       setTodayPunct(j.data?.punct || null);
+      setOffice(j.data?.office || null);
       baseRef.current = j.data?.day
         ? { work: j.data.day.work_sec, brk: j.data.day.break_sec, at: Date.now() }
         : null;
@@ -134,7 +144,9 @@ export function useAttendance(businessId: number | null) {
     // 근무 일정 변경(워크스페이스 방)·사유/인정(개인 방) — 오늘 기준 시각·판정을 다시 읽는다
     const offSched = onSocket('attendance:schedule', () => { void load(); });
     const offExc = onSocket('attendance:exception', () => { void load(); });
-    return () => { off(); offFix(); offSched(); offExc(); leaveRoom(room); };
+    // 사무실 네트워크 설정이 바뀜(켜기·끄기·예외) — 안내·사유 고르기 여부를 다시 읽는다
+    const offOffice = onSocket('attendance:office', () => { void load(); });
+    return () => { off(); offFix(); offSched(); offExc(); offOffice(); leaveRoom(room); };
   }, [businessId, load]);
 
   // 같은 탭의 다른 표면(위젯 ↔ 카드 ↔ 페이지)
@@ -248,8 +260,30 @@ export function useAttendance(businessId: number | null) {
     return { ok: true, pending: !!j.data?.pending };
   }, []);
 
+  /** 사무실 밖 사유(재택·외근·출장) — 본인 · 한 번(바꾸기는 관리자) */
+  const setPlaceReason = useCallback(async (dayId: number, reason: 'remote' | 'field' | 'trip') => {
+    const r = await apiFetch(`/api/attendance/days/${dayId}/place-reason`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ reason }),
+    });
+    const j = await r.json().catch(() => null);
+    if (!r.ok || !j?.success) return { error: j?.message || 'error' };
+    setDay(j.data);
+    window.dispatchEvent(new CustomEvent(ATTENDANCE_REFRESH_EVENT));
+    return { ok: true };
+  }, []);
+  /** 직원 안내 «알겠어요» */
+  const ackOfficeNotice = useCallback(async () => {
+    if (!businessId) return;
+    setOffice((o) => (o ? { ...o, notice: false } : o));
+    await apiFetch('/api/attendance/office-notice/ack', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ business_id: businessId }),
+    }).catch(() => null);
+    window.dispatchEvent(new CustomEvent(ATTENDANCE_REFRESH_EVENT));
+  }, [businessId]);
+
   return {
-    day, state, loading, submitting, live, reload: load,
+    day, state, loading,
+    office, setPlaceReason, ackOfficeNotice, submitting, live, reload: load,
     prompt, closeCheck, promptStatus, fixApproval, answerPrompt, answerClose,
     /** 고정 근무 — 내 오늘 기준 시각·판정(유연이면 null) */
     schedule, todayPunct,

@@ -14,6 +14,7 @@ import { useRevealSelectedRow } from '../../hooks/useRevealSelectedRow';
 import SelfFixBadge from './SelfFixBadge';
 import { PunctBadges, PunctExceptionModal, punctExcusable } from './PunctBadge';   // 고정 근무 지각·미출근(유연이면 안 보임)
 import type { Punct } from '../../hooks/useAttendance';
+import { PlaceBadge, placeStatText } from './PlaceBadge';   // 사무실 네트워크 판정(판정 없으면 안 보임)
 import {
   type LeaveRequestRow, type PresenceRow, type StatRow, hhmm, unitKey, shiftMonth,
   Section, SectionTitle, Empty, TableWrap, Table, Th, Td, Muted, Badge,
@@ -58,6 +59,11 @@ export const TeamTab: React.FC<{
   useRevealSelectedRow(highlightLeaveId ?? null);
   // 인정/인정 취소 창 — 대상(사람·날짜·판정)
   const [excuseFor, setExcuseFor] = useState<{ user_id: number; work_date: string; punct: Punct } | null>(null);
+  // 사무실 네트워크 — 판정된 날이 있을 때만 필터·통계 칸을 보인다(꺼진 워크스페이스는 표가 그대로)
+  const [outsideOnly, setOutsideOnly] = useState(false);
+  const hasPlace = teamDays.some((d) => !!d.place);
+  const shownDays = outsideOnly ? teamDays.filter((d) => d.place === 'outside') : teamDays;
+  const showPlaceStats = stats.some((r) => r.office_days !== null && r.office_days !== undefined);
   const showPunctStats = stats.some((r) => r.late_count !== null && r.late_count !== undefined);
   const lateToday = presence.filter((p) => p.punct_today === 'late').length;
   const missingToday = presence.filter((p) => p.punct_today === 'missing').length;
@@ -195,6 +201,16 @@ export const TeamTab: React.FC<{
       <Section>
         <SectionTitle>{t('team.records')}</SectionTitle>
         <SingleDateField value={teamDate} onChange={setTeamDate} />
+        {hasPlace && (
+          <PlaceFilter>
+            <label>
+              {/* autosave-exempt: 화면 필터(저장 없음) */}
+              <input type="checkbox" checked={outsideOnly} onChange={(e) => setOutsideOnly(e.target.checked)} data-testid="attn-team-outside-only" />
+              {t('office.outsideOnly')}
+            </label>
+            <Muted>{t('office.estimate')}</Muted>
+          </PlaceFilter>
+        )}
         {teamDays.length === 0 && teamNoShows.length === 0 ? <Empty>{t('team.noRecords')}</Empty> : (
           <TableWrap>
             <Table>
@@ -205,7 +221,7 @@ export const TeamTab: React.FC<{
                 </tr>
               </thead>
               <tbody>
-                {teamDays.map((d) => (
+                {shownDays.map((d) => (
                   <tr key={d.id}>
                     <Td><PersonName userId={d.user_id} bizId={bizId} name={nameOf(d.user_id)} /></Td>
                     <Td>{hhmm(d.clock_in_at)}</Td>
@@ -213,6 +229,7 @@ export const TeamTab: React.FC<{
                     <Td>{formatHours(d.break_sec)}</Td>
                     <Td><strong>{formatHours(d.work_sec)}</strong></Td>
                     <Td>
+                      <PlaceBadge day={d} />
                       <PunctBadges punct={d.punct} />
                       {d.auto_closed && (d.close_confirmed
                         ? <Badge $tone="info">{t('my.autoClosedConfirmed')}</Badge>
@@ -226,7 +243,7 @@ export const TeamTab: React.FC<{
                     </Td>
                   </tr>
                 ))}
-                {teamNoShows.map((x) => (
+                {!outsideOnly && teamNoShows.map((x) => (
                   <tr key={`ns-${x.user_id}-${x.work_date}`} data-testid="attn-team-noshow-row">
                     <Td><PersonName userId={x.user_id} bizId={bizId} name={nameOf(x.user_id)} /></Td>
                     <Td>–</Td><Td>–</Td><Td>–</Td><Td>–</Td>
@@ -256,6 +273,7 @@ export const TeamTab: React.FC<{
                   <Th>{t('stats.breakHours')}</Th><Th>{t('stats.overtime')}</Th>
                   <Th>{t('stats.avgIn')}</Th><Th>{t('stats.avgOut')}</Th>
                   <Th>{t('stats.leaveUsed')}</Th><Th title={t('stats.autoClosedHint') as string}>{t('stats.autoClosed')}</Th>
+                  {showPlaceStats && <Th title={t('office.estimate') as string}>{t('office.statTitle')}</Th>}
                   {showPunctStats && (<>
                     <Th>{t('stats.lateCount')}</Th><Th>{t('stats.earlyCount')}</Th><Th>{t('stats.noShowCount')}</Th><Th>{t('stats.excusedCount')}</Th>
                   </>)}
@@ -273,6 +291,7 @@ export const TeamTab: React.FC<{
                     <Td>{r.avg_clock_out || '–'}</Td>
                     <Td>{r.leave_used_paid}{r.leave_used_unpaid ? ` (+${r.leave_used_unpaid})` : ''}</Td>
                     <Td>{r.auto_closed_count ? <Badge $tone="warn">{r.auto_closed_count}</Badge> : '–'}</Td>
+                    {showPlaceStats && <Td data-testid="stat-place">{placeStatText(r, t)}</Td>}
                     {showPunctStats && (r.late_count === null || r.late_count === undefined ? (
                       <><Td><Muted>{t('punct.flexShort')}</Muted></Td><Td>–</Td><Td>–</Td><Td>–</Td></>
                     ) : (<>
@@ -296,6 +315,10 @@ export const TeamTab: React.FC<{
   );
 };
 
+const PlaceFilter = styled.div`
+  display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 8px 0;
+  label { display: inline-flex; align-items: center; gap: 6px; font-size: 0.8125rem; color: #334155; cursor: pointer; min-height: 36px; }
+`;
 const PresenceWrap = styled.div` display: flex; flex-wrap: wrap; gap: 8px; `;
 
 const PresenceChip = styled.div<{ $state: string | null }>`

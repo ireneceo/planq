@@ -17,7 +17,8 @@ import PromptStatusLine from './PromptStatusLine';
 import { LeaveRequestDrawer } from './LeaveRequestDrawer';
 import CorrectDayModal from './CorrectDayModal';
 import SelfFixBadge from './SelfFixBadge';
-import { PunctBadges, PunctExceptionModal, punctExcusable } from './PunctBadge';   // 고정 근무 지각·미출근(유연이면 안 보임)
+import { PunctBadges, PunctExceptionModal, punctExcusable } from './PunctBadge';
+import { PlaceBadge } from './PlaceBadge';   // 사무실 네트워크 판정(판정 없으면 안 보임)   // 고정 근무 지각·미출근(유연이면 안 보임)
 import type { Punct } from '../../hooks/useAttendance';
 import {
   type LeaveRequestRow, type Balance,
@@ -305,6 +306,7 @@ const AttendancePage: React.FC = () => {
                       <Td>{formatHours(d.break_sec)}</Td>
                       <Td><strong>{formatHours(d.work_sec)}</strong></Td>
                       <Td>
+                        <PlaceBadge day={d} />
                         <PunctBadges punct={d.punct} />
                         {d.auto_closed && (d.close_confirmed
                           ? <Badge $tone="info">{t('my.autoClosedConfirmed')}</Badge>

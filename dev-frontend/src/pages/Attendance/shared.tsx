@@ -29,11 +29,16 @@ export interface StatRow {
   /** 고정 근무 — 유연이면 null (docs/ATTENDANCE_FIXED_SCHEDULE_DESIGN.md §4) */
   applicable_days?: number | null; late_count?: number | null; late_minutes?: number | null;
   early_count?: number | null; early_minutes?: number | null; no_show_count?: number | null; excused_count?: number | null;
+  /** 사무실 네트워크 — 판정 기록이 없으면 office_days null (docs/ATTENDANCE_OFFICE_NETWORK_DESIGN.md §6) */
+  office_days?: number | null; outside_days?: number; unknown_days?: number;
+  outside_remote?: number; outside_field?: number; outside_trip?: number; outside_no_reason?: number;
 }
 export interface AttendanceEventRow {
   id: number; kind: 'clock_in' | 'break_start' | 'break_end' | 'clock_out';
   at: string; source: string; actor_user_id: number; fix_reason: string | null;
   superseded_at: string | null;
+  /** 사무실 네트워크 판정(출근 줄) */
+  place?: string | null; place_reason?: string | null;
 }
 
 export function hhmm(iso: string | null): string {

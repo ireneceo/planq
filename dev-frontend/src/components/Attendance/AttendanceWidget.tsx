@@ -14,6 +14,7 @@ import ActionButton from '../Common/ActionButton';
 import CollapsedStatusIcon from '../Layout/CollapsedStatusIcon';
 import { IconWorkBag } from '../Layout/navIcons';
 import CorrectDayModal from '../../pages/Attendance/CorrectDayModal';
+import { OFFICE_ASK_EVENT } from './OfficePlaceHost';
 
 // 확인한 자동 기록의 시각을 박제 — 새로고침해도 같은 건으로 다시 뜨지 않게(다음 건은 at 이 달라 다시 뜬다)
 const AUTO_SEEN_KEY = 'planq.attn.autoSeen';
@@ -164,6 +165,23 @@ const AttendanceWidget: React.FC<Props> = ({ variant = 'sidebar', isCollapsed, e
           </SinceEdit>
         </Since>
       )}
+      {/* 사무실 네트워크 판정 한 줄(docs/ATTENDANCE_OFFICE_NETWORK_DESIGN.md §5) — 판정이 없으면(null) 안 그린다 */}
+      {a.day?.place && (
+        <Since $dark={dark} data-testid="attn-place-line">
+          <span>
+            {a.day.place === 'office' ? t('office.clockedOfficeShort')
+              : a.day.place === 'outside' ? t('office.clockedOutside')
+              : t(`office.place.${a.day.place}`, { defaultValue: a.day.place })}
+            {a.day.place_reason ? ` · ${t(`office.reason.${a.day.place_reason}`, { defaultValue: a.day.place_reason })}` : ''}
+          </span>
+          {a.day.place_reason_needed && (
+            <PlaceBtn type="button" $dark={dark} data-testid="attn-place-choose"
+              onClick={() => window.dispatchEvent(new CustomEvent(OFFICE_ASK_EVENT))}>
+              {t('office.chooseReason')}
+            </PlaceBtn>
+          )}
+        </Since>
+      )}
       {/* 고정 근무 — 오늘 기준 시각 + 늦었으면 몇 분(정상이면 덧붙이지 않는다 · docs/ATTENDANCE_FIXED_SCHEDULE_DESIGN.md §5.3) */}
       {a.schedule && !a.schedule.day_off && a.schedule.expected_in && (
         <Since $dark={dark} data-testid="attn-schedule-line">
@@ -275,6 +293,10 @@ const Since = styled.div<{ $dark: boolean }>`
 const SinceTag = styled.span<{ $dark: boolean }>`
   font-size: 0.6875rem; font-weight: 600; padding: 1px 6px; border-radius: 6px;
   ${p => p.$dark ? css`background: rgba(255,255,255,0.12); color: rgba(255,255,255,0.8);` : css`background: #F1F5F9; color: #475569;`}
+`;
+const PlaceBtn = styled.button<{ $dark: boolean }>`
+  font-size: 0.6875rem; font-weight: 600; padding: 2px 8px; border-radius: 6px; border: none; cursor: pointer; font-family: inherit;
+  ${p => p.$dark ? css`background: rgba(255,255,255,0.16); color: #FFFFFF;` : css`background: #FFF1F2; color: #9F1239;`}
 `;
 const SinceEdit = styled.button<{ $dark: boolean }>`
   display: inline-flex; align-items: center; justify-content: center;

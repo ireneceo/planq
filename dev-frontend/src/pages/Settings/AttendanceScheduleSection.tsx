@@ -14,6 +14,7 @@ import WeekHoursEditor, { DEFAULT_WEEK_HOURS, WEEK_DAYS, readWeekHours, type Wee
 import { onSocket } from '../../services/socket';
 import { useVisibilityRefresh } from '../../hooks/useVisibilityRefresh';
 import MemberTrackingSwitch from './MemberTrackingSwitch';
+import MemberOfficeExemptSwitch from './MemberOfficeExemptSwitch';   // 사무실 네트워크 확인이 켜졌을 때만
 
 interface SchedRow {
   id: number; user_id: number | null; effective_from: string; mode: 'flex' | 'fixed' | 'inherit' | string;
@@ -63,6 +64,7 @@ export default function AttendanceScheduleSection({ businessId, members }: Props
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState<{ tone: 'ok' | 'err'; text: string } | null>(null);
   const [editMember, setEditMember] = useState<number | null>(null);
+  const [office, setOffice] = useState<{ on: boolean; exempt: Set<number> }>({ on: false, exempt: new Set() });
 
   const describe = useCallback((r: SchedRow | null | undefined): string => {
     if (!r) return t('schedule.mode.flexShort');
@@ -94,6 +96,14 @@ export default function AttendanceScheduleSection({ businessId, members }: Props
   useEffect(() => { void load(); }, [load]);
   useVisibilityRefresh(load);
   useEffect(() => onSocket('attendance:schedule', () => { void load(); }), [load]);
+  const loadOffice = useCallback(async () => {
+    const r = await apiFetch(`/api/attendance/office-settings?business_id=${businessId}`);
+    const j = r.ok ? await r.json().catch(() => null) : null;
+    if (j?.success) setOffice({ on: j.data.mode !== 'off', exempt: new Set<number>(j.data.exempt_user_ids || []) });
+  }, [businessId]);
+  useEffect(() => { void loadOffice(); }, [loadOffice]);
+  useVisibilityRefresh(loadOffice);
+  useEffect(() => onSocket('attendance:office', () => { void loadOffice(); }), [loadOffice]);
 
   const copyFromBooking = async () => {
     const r = await apiFetch(`/api/businesses/${businessId}`);
@@ -208,6 +218,10 @@ export default function AttendanceScheduleSection({ businessId, members }: Props
                 </MemberDesc>
                 <MemberTrackingSwitch businessId={businessId} userId={m.user_id} name={nameOf(m.user_id)}
                   tracked={m.tracked !== false} onChanged={() => { if (editMember === m.user_id) setEditMember(null); void load(); }} />
+                {office.on && m.tracked !== false && (
+                  <MemberOfficeExemptSwitch businessId={businessId} userId={m.user_id} exempt={office.exempt.has(m.user_id)}
+                    onChanged={() => { void loadOffice(); }} />
+                )}
                 {m.tracked !== false && (
                   <ActionButton tone="secondary" size="sm" onClick={() => setEditMember(editMember === m.user_id ? null : m.user_id)}
                     data-testid="attn-schedule-member-edit">
