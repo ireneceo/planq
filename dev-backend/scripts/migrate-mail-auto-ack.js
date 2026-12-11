@@ -72,6 +72,13 @@ const COLS = [
     console.log('+ mail_auto_acks 표');
     changed += 1;
   }
+  // 2026-12-11 Fable DEFECT — 메일함을 꺼도 자동 회신 칸이 켜진 채 남던 행 정리(멱등). 메일함을 다시 켜도 저절로 켜지지 않게
+  //   사유 account_off 로 끈다(코드는 이제 메일함 끄는 문에서 같이 끈다 — services/mailAutoAck.offWithAccount).
+  const [fx] = await sequelize.query(
+    "UPDATE email_accounts SET auto_ack_enabled = 0, auto_ack_off_reason = 'account_off', auto_ack_off_at = NOW() WHERE is_active = 0 AND auto_ack_enabled = 1");
+  const fixed = Number((fx && fx.affectedRows) || 0);
+  console.log(`· 꺼진 메일함인데 자동 회신 켜짐 → 끔: ${fixed}건 (두 번째 실행부터 0)`);
+  changed += fixed;
   const [d] = await sequelize.query('SELECT COUNT(*) c FROM email_accounts WHERE auto_ack_enabled = 1');
   console.log(`· 검산: 자동 회신 켜진 메일함 ${d[0].c} (첫 실행 뒤 0 이어야 함 — 기본 꺼짐)`);
   console.log(`[migrate-mail-auto-ack] 완료 — 변경 ${changed}건 (멱등)`);

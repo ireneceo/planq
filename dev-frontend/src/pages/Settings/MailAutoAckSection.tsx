@@ -28,7 +28,7 @@ interface Props {
   onChanged?: (next: MailAutoAckSettings) => void;
 }
 
-const OFF_REASONS = ['cap_hour', 'cap_day', 'send_fail'];
+const OFF_REASONS = ['cap_hour', 'cap_day', 'send_fail', 'account_off'];
 
 export default function MailAutoAckSection({ businessId, accountId, accountEmail, initial, nameOf, onChanged, accountActive = true, needsReconnect = false }: Props) {
   const { t } = useTranslation('qmail');
@@ -117,7 +117,7 @@ export default function MailAutoAckSection({ businessId, accountId, accountEmail
         <Warn role="status" data-testid={`mail-autoack-offwarn-${accountId}`}>
           <strong>{t(`autoAck.offReason.${OFF_REASONS.includes(state.off_reason) ? state.off_reason : 'unknown'}`, { reason: state.off_reason }) as string}</strong>
           {state.off_at ? ` (${fmt(state.off_at)})` : ''}
-          <div>{t('autoAck.offAgain') as string}</div>
+          {state.off_reason !== 'account_off' && <div>{t('autoAck.offAgain') as string}</div>}
         </Warn>
       )}
 

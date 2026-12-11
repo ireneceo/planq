@@ -36,8 +36,10 @@
 | `auto_ack_body_en` | TEXT NULL | 영어 문구(글자만). 비면 서버 기본 영어 문구 |
 | `auto_ack_enabled_by` | INT NULL | 마지막으로 켠 사람(users.id) |
 | `auto_ack_enabled_at` | DATETIME NULL | 켠 시각 |
-| `auto_ack_off_reason` | VARCHAR(30) NULL | **자동으로 꺼진** 사유: `cap_hour` · `cap_day` · `send_fail`. 사람이 끄거나 다시 켜면 NULL |
+| `auto_ack_off_reason` | VARCHAR(30) NULL | **자동으로 꺼진** 사유: `cap_hour` · `cap_day` · `send_fail` · `account_off`(메일함을 끄면서 같이 꺼짐 — 2026-12-11). 사람이 끄거나 다시 켜면 NULL |
 | `auto_ack_off_at` | DATETIME NULL | 자동으로 꺼진 시각 |
+
+**메일함을 끄면 자동 접수 확인도 꺼진다(사유 `account_off`). 메일함을 다시 켜도 자동으로 다시 켜지지 않는다** — 다시 켤 때는 기존 확인창을 거친다(«켜는 순간이 확인»). 사람이 끄는 문(PUT `is_active=false` · DELETE)은 `services/mailAutoAck.offWithAccount` 한 함수를 부른다(워크스페이스 영구 정리 `workspacePurge` 는 자격까지 지워 수신이 없으므로 제외)(감사 `email_account.auto_ack_auto_off` · 사람 행위라 알림 없음). 옛 어긋난 행은 `migrate-mail-auto-ack.js` 가 한 번 끈다(멱등). (2026-12-11 Fable 판정 DEFECT · Irene «권고대로»)
 
 제목·서명 붙임 여부·상한·빈도 일수는 **칸을 두지 않는다**(D6·D7 고정값 — `services/mailAutoAck.js` 상수).
 

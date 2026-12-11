@@ -203,7 +203,7 @@ const EmailAccountSettings: React.FC = () => {
             {acc.needs_reconnect && <ErrorBadge>{t('settings.needsReconnect') as string}</ErrorBadge>}
             {/* 자동 접수 확인 — 켜져 있는 동안 상시 표시(외부 발송 규칙) · 자동으로 꺼졌으면 경고 */}
             {acc.auto_ack?.enabled && <DefaultBadge data-testid={`mail-autoack-badge-${acc.id}`}>{t('autoAck.badgeOn') as string}</DefaultBadge>}
-            {!acc.auto_ack?.enabled && acc.auto_ack?.off_reason && <ErrorBadge data-testid={`mail-autoack-badge-${acc.id}`}>{t('autoAck.badgeAutoOff') as string}</ErrorBadge>}
+            {!acc.auto_ack?.enabled && acc.auto_ack?.off_reason && !(acc.auto_ack.off_reason === 'account_off' && !acc.is_active) && <ErrorBadge data-testid={`mail-autoack-badge-${acc.id}`}>{t('autoAck.badgeAutoOff') as string}</ErrorBadge>}
             {/* 해외 IP 를 막는 메일 서버 — 한국 중계로 붙는다(서버 services/mailRoute 가 정한 값) */}
             {acc.connect_route === 'relay' && (
               <ResponsibleBadge title={t('settings.relayTip') as string} data-testid="mail-account-relay-badge">{t('settings.relayBadge') as string}</ResponsibleBadge>

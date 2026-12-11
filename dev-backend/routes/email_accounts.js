@@ -80,7 +80,7 @@ const { deriveSmtpHost } = require('../services/emailSend');
 // 메일함 응답 모양(비밀번호 없음 · 자동 회신 설정은 관리 권한자에게만 문구까지) — services/emailAccountView 한 곳
 const { serializeAccount } = require('../services/emailAccountView');
 // 받은 메일 «접수 확인» 자동 회신 — 최근 24시간 수·저장 검사는 services/mailAutoAck 한 곳(§7.1)
-const { sentCounts: autoAckSentCounts, patchFromBody: autoAckPatch } = require('../services/mailAutoAck');
+const { sentCounts: autoAckSentCounts, patchFromBody: autoAckPatch, offWithAccount: autoAckOffWithAccount } = require('../services/mailAutoAck');
 
 const { serializeExtraFolders, extraFoldersByAccount } = require('../services/mailExtraFolders');
 
@@ -300,9 +300,12 @@ router.put('/:businessId/email-accounts/:id', authenticateToken, checkBusinessAc
     const ackPrev = { enabled: !!acc.auto_ack_enabled, ko: acc.auto_ack_body_ko || '', en: acc.auto_ack_body_en || '' };
     const ackErr = autoAckPatch({ acc, body: b, patch, userId: req.user.id, needsReconnect: accountHealth(acc).needs_reconnect });
     if (ackErr) return errorResponse(res, ackErr, 400);
+    // 메일함을 끄면 자동 접수 확인도 끈다(사유 account_off) — 다시 켜도 저절로 켜지지 않는다
+    const ackOffAudit = autoAckOffWithAccount({ acc, patch, userId: req.user.id });
     const prevOwner = acc.owner_user_id;
     const prevResponsible = acc.responsible_user_id ?? null;
     await acc.update(patch);
+    if (ackOffAudit) await ackOffAudit();
     await createAuditLog({
       userId: req.user.id, businessId: req.params.businessId,
       // 관리자가 남의 개인 계정을 교정한 경우는 별도 action — 감사에서 구분되어야 한다
@@ -342,7 +345,10 @@ router.delete('/:businessId/email-accounts/:id', authenticateToken, checkBusines
     const { acc, remediation } = await findAccountForMutation(req);
     if (!acc) return errorResponse(res, 'not_found', 404);
     if (!remediation && !canManageAccount(req, acc)) return errorResponse(res, 'forbidden', 403);
-    await acc.update({ is_active: false });
+    const delPatch = { is_active: false };
+    const ackOffAuditDel = autoAckOffWithAccount({ acc, patch: delPatch, userId: req.user.id });
+    await acc.update(delPatch);
+    if (ackOffAuditDel) await ackOffAuditDel();
     await createAuditLog({
       userId: req.user.id, businessId: req.params.businessId,
       action: remediation ? 'email_account.admin_deactivate' : 'email_account.deactivate',

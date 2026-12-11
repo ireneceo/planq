@@ -297,6 +297,8 @@ async function wireCheck(account) {
         await s.query('DELETE FROM email_threads WHERE account_id=:a', { replacements: { a: a.id } });
         await s.query('DELETE FROM email_accounts WHERE id=:a', { replacements: { a: a.id } });
       }
+      // 남기는 A 도 계약대로 — 꺼진 메일함이면 자동 회신도 꺼짐(사유 account_off). 시험 틀은 수신을 직접 넣느라 꺼진 메일함에 켜 두었다
+      await s.query("UPDATE email_accounts SET auto_ack_enabled=0, auto_ack_off_reason='account_off', auto_ack_off_at=NOW() WHERE id=:a AND is_active=0 AND auto_ack_enabled=1", { replacements: { a: A.id } });
       lines.push(`ℹ 남김: 메일함 #${A.id} (${A.email})`);
     }
   }
@@ -340,6 +342,34 @@ async function httpChecks(C) {
     const [[au]] = await s.query("SELECT new_value FROM audit_logs WHERE business_id=:b AND action='email_account.update' AND target_id=:a ORDER BY id DESC LIMIT 1", { replacements: { b: BIZ, a: C.id } });
     const nv = typeof au.new_value === 'string' ? au.new_value : JSON.stringify(au.new_value);
     judge('감사에 문구 본문 없음(길이만)', !nv.includes('잘 받았습니다') && nv.includes('auto_ack_enabled'), nv.slice(0, 160));
+
+    // ── 메일함을 끄면 자동 접수 확인도 꺼진다(사유 account_off) · 다시 켜도 저절로 안 켜진다 (2026-12-11 Fable DEFECT)
+    const del = async (t, id) => { const r = await fetch(`http://localhost:3003/api/businesses/${BIZ}/email-accounts/${id}`, { method: 'DELETE', headers: { Authorization: 'Bearer ' + t, 'X-Workspace-Id': String(BIZ) } }); return { s: r.status }; };
+    const row = async () => (await s.query('SELECT is_active, auto_ack_enabled, auto_ack_off_reason FROM email_accounts WHERE id=:a', { replacements: { a: C.id }, type: s.QueryTypes.SELECT }))[0];
+    const offAudits = async () => Number((await s.query("SELECT COUNT(*) n FROM audit_logs WHERE business_id=:b AND action='email_account.auto_ack_auto_off' AND target_id=:a AND new_value LIKE '%account_off%'", { replacements: { b: BIZ, a: C.id }, type: s.QueryTypes.SELECT }))[0].n);
+    for (const via of ['PUT', 'DELETE']) {
+      const on = await put(owner, C.id, { auto_ack_enabled: true });
+      const a0 = await offAudits();
+      const off = via === 'PUT' ? await put(owner, C.id, { is_active: false }) : await del(owner, C.id);
+      const r1 = await row();
+      const aa = off.j && off.j.data && off.j.data.auto_ack;
+      judge(`${via} 메일함 끄기 → 자동 접수 확인도 꺼짐 · 사유 account_off`,
+        on.s === 200 && off.s === 200 && !Number(r1.is_active) && !Number(r1.auto_ack_enabled) && r1.auto_ack_off_reason === 'account_off'
+          && (via === 'DELETE' || (aa && aa.enabled === false && aa.off_reason === 'account_off')),
+        `켬 ${on.s} · 끔 ${off.s} · 행 ${JSON.stringify(r1)}`);
+      judge(`${via} 감사 1건(auto_ack_auto_off · account_off)`, (await offAudits()) === a0 + 1, `${a0} → ${await offAudits()}`);
+      const back = await put(owner, C.id, { is_active: true });
+      const r2 = await row();
+      judge(`${via} 뒤 메일함 다시 켬 → 자동 회신은 꺼진 채(사유 유지)`,
+        back.s === 200 && Number(r2.is_active) === 1 && !Number(r2.auto_ack_enabled) && r2.auto_ack_off_reason === 'account_off'
+          && back.j.data.auto_ack.enabled === false,
+        `${back.s} ${JSON.stringify(r2)}`);
+    }
+    // 이미 꺼진 자동 회신은 메일함을 꺼도 사유를 만들지 않는다(음성 대조)
+    await put(owner, C.id, { auto_ack_enabled: false });
+    await put(owner, C.id, { is_active: false });
+    const r3 = await row();
+    judge('자동 회신 꺼진 메일함 끄기 → 사유 없음(음성 대조)', !Number(r3.auto_ack_enabled) && r3.auto_ack_off_reason === null, JSON.stringify(r3));
   } finally {
     await s.query('UPDATE email_accounts SET is_active=0 WHERE id=:a', { replacements: { a: C.id } });
   }

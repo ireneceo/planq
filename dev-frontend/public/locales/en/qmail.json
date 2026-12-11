@@ -1173,6 +1173,7 @@
       "cap_hour": "Turned off automatically — more than 20 in one hour",
       "cap_day": "Turned off automatically — more than 100 in one day",
       "send_fail": "Turned off automatically — sending failed 3 times in a row",
+      "account_off": "Auto-acknowledgement was turned off because the mailbox was turned off. Turn the mailbox on, then turn this back on.",
       "unknown": "Turned off automatically ({{reason}})"
     },
     "offAgain": "Review the received mail, then turn it back on.",

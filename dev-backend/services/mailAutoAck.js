@@ -37,7 +37,8 @@ const TAIL = Object.freeze({
   ko: '※ 이 메일은 접수를 알리는 자동 회신입니다.',
   en: 'This is an automated acknowledgement of receipt.',
 });
-const OFF_REASONS = Object.freeze(['cap_hour', 'cap_day', 'send_fail']);
+// account_off = 메일함을 끄면서 같이 꺼짐(사람 행위 · 알림 없음). 메일함을 다시 켜도 저절로 켜지지 않는다 — 다시 켤 때 확인창.
+const OFF_REASONS = Object.freeze(['cap_hour', 'cap_day', 'send_fail', 'account_off']);
 
 // 판정에서 직접 보는 헤더(설계 §2.1 facts.headers)
 const HEADER_KEYS = [
@@ -339,10 +340,10 @@ async function notifyAutoOff({ businessId, accountId, reason }) {
   } catch (e) { console.warn('[mailAutoAck] notify', e.message); }
 }
 
-async function auditAutoOff({ businessId, accountId, reason }) {
+async function auditAutoOff({ businessId, accountId, reason, userId = null }) {
   try {
     await require('./auditService').writeAudit({
-      action: 'email_account.auto_ack_auto_off', targetType: 'email_account', targetId: accountId, businessId, userId: null,
+      action: 'email_account.auto_ack_auto_off', targetType: 'email_account', targetId: accountId, businessId, userId,
       oldValue: { enabled: true }, newValue: { enabled: false, reason },
     });
   } catch (e) { console.warn('[mailAutoAck] audit off', e.message); }
@@ -577,6 +578,19 @@ function patchFromBody({ acc, body, patch, userId, needsReconnect = false }) {
   return null;
 }
 
+/**
+ * 메일함을 끄면 자동 접수 확인도 끈다(사유 account_off) — 메일함을 끄는 모든 문(PUT is_active=false · DELETE)이 부른다.
+ *   patch 에 칸을 채우고, 실제로 끄게 되면 저장 뒤 부를 감사 함수를 돌려준다(없으면 null).
+ *   메일함을 다시 켜는 문은 이 칸을 건드리지 않는다 → 다시 켜려면 사람이 확인창을 거쳐 켠다(«켜는 순간이 확인»).
+ */
+function offWithAccount({ acc, patch, userId = null }) {
+  const willActive = patch.is_active !== undefined ? !!patch.is_active : !!acc.is_active;
+  if (willActive || !acc.auto_ack_enabled) return null;
+  Object.assign(patch, { auto_ack_enabled: false, auto_ack_off_reason: 'account_off', auto_ack_off_at: new Date() });
+  return () => auditAutoOff({ businessId: acc.business_id, accountId: acc.id, reason: 'account_off', userId });
+}
+
 module.exports.settingsView = settingsView;
+module.exports.offWithAccount = offWithAccount;
 module.exports.sentCounts = sentCounts;
 module.exports.patchFromBody = patchFromBody;
