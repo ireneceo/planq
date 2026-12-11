@@ -10,10 +10,10 @@ const { SYSTEM_PROMPT_QHELPER } = require('./cuePrompts');
 const cueQA = require('./cueQuestionAnalysis');
 
 /**
- * @param {{ question: string, history?: Array<{q:string,a:string}>, usageContext?: string }} p
+ * @param {{ question: string, history?: Array<{q:string,a:string}>, usageContext?: string, extraContext?: string }} p
  * @returns {Promise<{ ok: boolean, answer: string, cls: object, answered: boolean, topArticleId: number|null, usage: object }>}
  */
-async function answerQhelper({ question, history = [], usageContext = '' }) {
+async function answerQhelper({ question, history = [], usageContext = '', extraContext = '' }) {
   const q = String(question || '').trim().slice(0, 1000);
   if (!q || !isEnabled()) return { ok: false, answer: '', cls: {}, answered: false, topArticleId: null, usage: {} };
   const retrievalQuery = history.length ? `${history[history.length - 1].q}\n${q}` : q;
@@ -22,6 +22,8 @@ async function answerQhelper({ question, history = [], usageContext = '' }) {
   let ctxBlock = '';
   if (usageContext) ctxBlock += `# 이 워크스페이스의 사용 상태 (안내를 맞추는 데만 쓴다 — 사용자에게 숫자를 늘어놓지 않는다)\n${usageContext}`;
   if (docBlocks.length) ctxBlock += `\n\n# 도움말 문서 (이 내용만 근거로 답변)\n${docBlocks.join('\n\n')}`;
+  // 안내방 «기능 안내» 턴(services/supportTour.tourContext) — 확인된 자랑 목록 + 지시. 다른 호출은 비어 있다.
+  if (extraContext) ctxBlock += `\n\n${extraContext}`;
 
   const messages = [
     { role: 'system', content: SYSTEM_PROMPT_QHELPER + cueQA.CLASSIFY_INSTRUCTION },

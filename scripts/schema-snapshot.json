@@ -3162,7 +3162,10 @@
       "nudges_off_at",
       "admin_last_read_at",
       "created_at",
-      "updated_at"
+      "updated_at",
+      "tour_intro_at",
+      "last_tip_at",
+      "tour_tips_sent"
     ],
     "survey_issues": [
       "id",

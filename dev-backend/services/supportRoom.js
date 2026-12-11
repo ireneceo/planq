@@ -77,7 +77,10 @@ async function ensureRoom(businessId) {
   await joinManagers(conv.id, bizId);
   if (biz.cue_user_id) {
     const ownerRow = await M().Business.findByPk(bizId, { attributes: ['owner_id'] });
-    await postNotice(conv, biz.cue_user_id, 'welcome', null, await langOf(ownerRow && ownerRow.owner_id));
+    const lang = await langOf(ownerRow && ownerRow.owner_id);
+    await postNotice(conv, biz.cue_user_id, 'welcome', null, lang);
+    // «기능 안내» 첫 말 걸기 — 새 워크스페이스면 welcome 바로 뒤(services/supportTour · 그날의 1줄).
+    await require('./supportTour').tryIntro({ room, conv, io: null, lang }).catch((e) => console.warn('[supportRoom intro]', e.message));
   }
   return { room, conv, created: true };
 }
@@ -117,7 +120,7 @@ async function memberRole(bizId, userId) {
 }
 
 /** 워크스페이스 쪽 «내 안내방» — 화면이 Q talk 맨 위 칸을 그린다. 멤버가 아니면 null. */
-async function roomForMember(bizId, userId, io) {
+async function roomForMember(bizId, userId, io, opts = {}) {
   const role = await memberRole(bizId, userId);
   if (!role) return null;
   const r = await ensureRoom(bizId);
@@ -126,7 +129,16 @@ async function roomForMember(bizId, userId, io) {
   else if (r.created) signalJoined(io, r.conv.id, await joinManagers(r.conv.id, bizId));
   const { ConversationParticipant } = M();
   const joined = !!(await ConversationParticipant.findOne({ where: { conversation_id: r.conv.id, user_id: userId }, attributes: ['id'] }));
-  return { conversation_id: r.conv.id, joined, can_join: !joined, human_requested: !!r.room.human_requested_at };
+  // 옛 방(«기능 안내» 전에 만든 방) — 워크스페이스가 새것이면 참여자가 열 때 첫 말 걸기를 한 번(조건부 UPDATE 라 여러 탭이어도 1줄).
+  let introNow = false;
+  if (joined && !r.created && !r.room.tour_intro_at) {
+    introNow = await require('./supportTour').tryIntro({ room: r.room, conv: r.conv, io, lang: opts.lang || await langOf(userId) })
+      .catch((e) => { console.warn('[supportRoom intro]', e.message); return false; });
+  }
+  return {
+    conversation_id: r.conv.id, joined, can_join: !joined, human_requested: !!r.room.human_requested_at,
+    tour_off: !!r.room.nudges_off_at, intro_sent_now: introNow || (r.created && !!r.room.tour_intro_at),
+  };
 }
 
 async function join(bizId, userId, io) {
@@ -250,13 +262,39 @@ async function afterMessage({ conv, message, io }) {
   ]);
   if (perMin > CUE_PER_USER_PER_MIN || perDay >= CUE_PER_ROOM_PER_DAY) return { skipped: 'rate' };
 
-  const [history, usageContext] = await Promise.all([
+  const tour = require('./supportTour');
+  const [history, usageContext, tourTurn] = await Promise.all([
     recentHistory(conv.id, message.id),
     usageContextFor(conv.business_id, message.sender_id),
+    tour.tourTurnOf(conv.id, message.id, message.sender_id),
   ]);
   let r;
-  try { r = await require('./qhelperAnswer').answerQhelper({ question: message.content, history, usageContext }); }
-  catch (e) { console.warn('[supportRoom cue]', e.message); r = { ok: false }; }
+  const lang = await langOf(message.sender_id);
+  // «네» 는 목록에서 바로(LLM 없음) · 업종 답은 LLM 이 키만 고르고 문장은 목록 그대로 · 그 밖은 평소 Cue 답
+  let yesBatch = null;
+  if (tourTurn) {
+    if (tour.isYes(message.content)) yesBatch = await tour.nextBatch(conv.id, lang, room.tour_intro_at);
+    else yesBatch = await tour.pickForWork(message.content, lang).catch((e) => { console.warn('[supportTour pick]', e.message); return null; });
+  }
+  if (!yesBatch) try {
+    r = await require('./qhelperAnswer').answerQhelper({
+      question: message.content, history, usageContext,
+      extraContext: tourTurn ? tour.tourContext(tourTurn.prevText, lang) : '',
+    });
+  } catch (e) { console.warn('[supportRoom cue]', e.message); r = { ok: false }; }
+
+  // «기능 안내» 에 대한 답(«네»·«인테리어 회사예요»)은 질문이 아니다 — 목록 답을 쓰고 질문 기록·사람 연결로 보내지 않는다
+  //   (docs/GUIDE_ROOM_FEATURE_TOUR_DESIGN.md · Fable 차단 6). 투어 중에 온 진짜 질문은 아래 평소 길(기록·못 답하면 사람 연결).
+  if (yesBatch) {
+    const tm = await Message.create({
+      conversation_id: conv.id, sender_id: biz.cue_user_id, content: yesBatch.content, kind: 'text', is_ai: true, is_internal: false,
+      meta: { support_room: true, ai_mode_used: 'tour_list', reply_to_message_id: message.id, tour_reply: true, tour_keys: yesBatch.keys },
+    });
+    await conv.update({ last_message_at: new Date() });
+    await broadcast(io, conv, await loadForEmit(tm.id, conv.business_id));
+    await signalAdmins(io, conv);
+    return { replied: tm.id, tour: true };
+  }
 
   // 질문 기록 — 위키 보완 흐름(못 답한 질문 묶음)이 같이 본다(설계 §6 단계 6).
   HelpQuestionLog.create({
@@ -434,7 +472,11 @@ async function openForAdmin(businessId, adminUser) {
   };
 }
 
+/** services/supportTour 가 쓰는 안쪽 문(같은 방송·멤버 판정·언어를 한 벌로). */
+async function broadcastMessage(io, conv, msgId) { await broadcast(io, conv, await loadForEmit(msgId, conv.business_id)); }
+
 module.exports = {
   ensureRoom, roomForMember, join, requestHuman, afterMessage, afterMessageSoon, staffWriteBlocked,
   postStaffMessage, listRoomsForAdmin, openForAdmin, NOTICE_TEXT,
+  _memberRole: memberRole, _langOf: langOf, _broadcastMessage: broadcastMessage,
 };
