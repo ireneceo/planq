@@ -55,7 +55,8 @@ export default function RecorderLockBar({ lock, watching, onTakeover }: {
         </Sub>
       </Text>
       <TakeBtn type="button" onClick={() => setAsk(true)} data-testid="qnote-recorder-takeover">
-        {t('recorderBar.takeover', '이 기기로 옮겨 녹음')}
+        {/* 같은 기기(본 창 ↔ 노트 새 창)면 «이 창으로» — 2026-12-11 새 창 열기 */}
+        {lock.same_device ? t('recorderBar.takeoverHere', '이 창으로 옮겨 녹음') : t('recorderBar.takeover', '이 기기로 옮겨 녹음')}
       </TakeBtn>
       <ConfirmDialog
         isOpen={ask}

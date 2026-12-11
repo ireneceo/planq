@@ -133,8 +133,8 @@ export function popoutPosition(tool: PinTool, cascade = 0): { x: number; y: numb
 }
 
 /** window.open 용 features 문자열 — 크기·자리 모두 여기서 나온다(여러 곳이 따로 적으면 갈라진다). */
-export function popoutFeatures(tool: PinTool, cascade = 0): string {
-  const { width, height } = POPOUT_SIZE[tool];
+export function popoutFeatures(tool: PinTool, cascade = 0, size?: { width: number; height: number }): string {
+  const { width, height } = size ?? POPOUT_SIZE[tool];
   let pos = '';
   try {
     if (typeof window !== 'undefined') {
@@ -150,7 +150,7 @@ export function popoutFeatures(tool: PinTool, cascade = 0): string {
 //   여기 하나로 모아 **살아 있는 창 수**로 계단 번호를 정한다(닫힌 창은 자리를 비운다).
 const livePopouts = new Map<string, { win: Window; cascade: number }>();
 
-export function openPopout(tool: PinTool, opts?: { url?: string; name?: string }): Window | null {
+export function openPopout(tool: PinTool, opts?: { url?: string; name?: string; size?: { width: number; height: number } }): Window | null {
   for (const [k, v] of livePopouts) {
     try { if (!v.win || v.win.closed) livePopouts.delete(k); } catch { livePopouts.delete(k); }
   }
@@ -164,9 +164,25 @@ export function openPopout(tool: PinTool, opts?: { url?: string; name?: string }
   let free = 0;
   while (taken.has(free)) free += 1;
   const cascade = known ? known.cascade : free;
-  const win = window.open(opts?.url || POPOUT_PATH[tool], name, popoutFeatures(tool, cascade));
+  const win = window.open(opts?.url || POPOUT_PATH[tool], name, popoutFeatures(tool, cascade, opts?.size));
   if (win) livePopouts.set(name, { win, cascade });
   return win;
+}
+
+/** 이미 열린 팝아웃 창을 **다시 불러오지 않고** 앞으로 가져온다 — 녹음 중인 노트 새 창(2026-12-11).
+ *  ★ openPopout(url) 로 다시 열면 그 창이 그 주소로 **새로 불러와져 녹음이 끊긴다.** 빈 주소 + 같은 이름은 이동 없이 그 창을 준다. */
+/** 이 창이 연 팝아웃 중 이 이름의 창이 아직 살아 있는가 */
+export function isPopoutOpen(name: string): boolean {
+  try { const w = livePopouts.get(name)?.win; return !!w && !w.closed; } catch { return false; }
+}
+
+export function focusPopoutWindow(name: string): void {
+  if (!name) return;
+  try {
+    const known = livePopouts.get(name)?.win;
+    const w = known && !known.closed ? known : window.open('', name);
+    w?.focus();
+  } catch { /* 브라우저가 막으면 조용히 */ }
 }
 
 /** 새로 고정하려는 창 → 모두: 곧 고정창 자리를 가져간다. 붙잡은 창은 **놓지 않고** 축출 대비만 한다. */

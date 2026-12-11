@@ -9,7 +9,7 @@ import styled, { css } from 'styled-components';
 import ContentSkeleton from './ContentSkeleton';
 // ⑥ 멀티탭 chrome RR 탈피 — MainLayout 은 router-less zone 후보라 react-router 훅/Link 미사용.
 //   TabStore 소비로 전환(미러 모드에서 단일탭 동작 동일). Link → ChromeLink, useLocation/Navigate → chromeNav.
-import ChromeLink from '../Tab/ChromeLink'; import RecordingPill, { useMirrorRecording } from '../QNote/RecordingPill'; import { withNavDesc, NavHoverTip } from './SidebarNavDesc';
+import ChromeLink from '../Tab/ChromeLink'; import RecordingPill, { useMirrorRecording, NoteNavRecording } from '../QNote/RecordingPill'; import { withNavDesc, NavHoverTip } from './SidebarNavDesc';
 import { useChromeLocation, useChromeNav } from '../../hooks/useChromeNav';
 import { useTranslation } from 'react-i18next';
 import { displayName } from '../../utils/displayName';
@@ -1722,6 +1722,7 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children, tabMode: tabModeProp 
                         title={isCollapsed ? t('nav.note') : undefined}>
                         <NavIcon $isCollapsed={isCollapsed}><IconNote /></NavIcon>
                         <NavLabel $isCollapsed={isCollapsed}>{t('nav.note')}</NavLabel>
+                        <NoteNavRecording collapsed={isCollapsed} />
                       </NavItem>
                     ) },
                     { key: 'docs', label: t('nav.docs') as string, count: docsMenuCount, active: isActive('/docs'), node: show('/docs') && (

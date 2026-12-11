@@ -12,6 +12,7 @@ import { usePaneBack } from '../../hooks/usePaneBack';
 import { tabStore, type Tab } from '../../stores/tabStore';
 import { XIcon, PlusIcon } from '../Common/Icons';
 import { useAuth } from '../../contexts/AuthContext';
+import { TabStripRecordingPill } from '../QNote/RecordingPill';
 import GlobalSearchModal from '../Common/GlobalSearchModal';
 import { tabLabel } from './tabLabel';
 import { mediaTablet } from '../../theme/breakpoints';
@@ -158,6 +159,8 @@ export default function TabStrip({ leftOffset = 0, onMenu }: {
             좌측 라인에 딱 붙는 것이 원래 디자인이다 (Irene 2026-08-31).
           · 자리는 항상 차지한다. 나타났다 사라지면 그때마다 옆이 밀린다.
           · 아이콘은 화살표(←) — 사이드바·패널 접기가 이미 셰브론(<)을 쓰고 있어 구분이 필요하다. */}
+      {/* 녹음 중 알약 — 탭의 빨간 점만으로는 안 보였다(Irene 2026-12-11 «자꾸 까먹어»). 새 창 녹음도 여기 뜬다 */}
+      <TabStripRecordingPill />
       <BackBtn type="button" onClick={goBack} disabled={!canGoBack} data-testid="tabstrip-back"
           title={t('nav.back', { defaultValue: '뒤로' }) as string}
           aria-label={t('nav.back', { defaultValue: '뒤로' }) as string}>

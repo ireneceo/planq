@@ -73,3 +73,10 @@ q-note `POST /api/llm/custom`·`/custom/clear` 는 **생성자만**(LLM 실행 �
 - 기록 `note_asks`(q-note) 는 **생성자 본인만**(공개 범위 열람자도 403) · 세션 응답·/ws/watch·요약·내보내기·공개 페이지에 싣지 않는다. 세션을 지우는 새 길을 만들면 `note_asks` 도 지운다.
 - 녹취는 서버가 `utterances` 직독(미확정 글자 제외) · 화자 이름 `services/note_ask.speaker_label_for` = 화면 `speakerLabelFor`(바꾸면 둘 다) · 상한 80k 자.
 - 프롬프트 `NOTE_ASK_SYSTEM` 을 고치면 dev 4세션(213·240·275·100000770) 안 5 + 밖 3 질문을 다시 잰다(2026-12-08: 안 15~17/20 · 밖 found=false 12/12 · 지어낸 숫자 0).
+
+**«녹음 중» 상시 표시 + 노트 새 창 (2026-12-11 · Irene «위에 녹음중 표시가 명확히 … 자꾸 까먹어 · 우측 상단 아니면 좌측 메뉴 큐노트 옆» · «새창으로 열기 … 열어두고 다른 곳 가는 건 본체 앱»):**
+- 표시는 `components/QNote/RecordingPill.tsx` 한 곳 — 폰 머리줄 알약(종전) · 탭 모드 탭바 오른쪽 `TabStripRecordingPill`(누르면 녹음 탭/그 창) · 좌측 메뉴 Q note 옆 `NoteNavRecording`(접힌 메뉴는 점). 탭의 빨간 점은 그대로.
+- 창끼리 알림 `services/recordingPresence.ts`(BroadcastChannel `planq:recording` · 녹음 중 5초 심박 · 15초 소식 없으면 끝) — **표시용**이다. 잠금·녹음 판정은 여전히 서버 연결.
+- 노트 새 창 `/note-popout/:sessionId` = `NoteWindowPage` → `<QNotePage windowMode />`(베끼지 않음 · 노트 이동은 창 안 상태 + 주소만 replaceState · 문서 등 다른 화면은 `goMainOr` 로 본 창에). 여는 것은 `OpenNoteWindowButton`(녹음 머리줄·끝난 노트 머리줄, 폰·앱 안 없음) → `pinHost.openPopout(size)` · 이미 열린 창은 **다시 불러오지 않고** `focusPopoutWindow`(다시 불러오면 그 창 녹음이 끊긴다).
+- 녹음은 창 사이로 옮겨지지 않는다(«새 창에서 계속» 금지 그대로) — 새 창은 본 창 녹음을 «이 기기의 다른 탭·창에서 녹음 중» + [이 창으로 옮겨 녹음](기존 takeover)으로 받는다. 새 창의 잠금 토큰은 **sessionStorage**(`qnoteRecorder.lockStore`) — localStorage 를 같이 쓰면 새 창이 본 창 토큰을 «내 잠금» 으로 읽는다.
+- 회귀 `--suite recindicator`(1440 · `RECIND_W=1024` · 폰 390 · 실제 말소리) + `recmulti`·`recleave`.

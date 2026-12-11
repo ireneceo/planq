@@ -75,6 +75,7 @@ const QNotePage = lazyRetry(() => import('./pages/QNote/QNotePage'));
 // 사이클 N+17 hotfix — 메모 분리 창 전용 minimal page (MainLayout 우회)
 const MemoStandalonePage = lazyRetry(() => import('./pages/QNote/MemoStandalonePage'));
 const NoteCaptureStandalonePage = lazyRetry(() => import('./pages/QNote/NoteCaptureStandalonePage'));
+const NoteWindowPage = lazyRetry(() => import('./pages/QNote/NoteWindowPage'));
 const HelpStandalonePage = lazyRetry(() => import('./pages/Help/HelpStandalonePage'));
 // 위키를 감쌀 랜딩 GNB/푸터 (WikiShell). 라우트가 Suspense 안이라 lazy 안전.
 const LandingLayout = lazyRetry(() => import('./components/Landing/LandingLayout'));
@@ -549,6 +550,12 @@ function ShellApp() {
         <Route path="/note-popout" element={
           <ProtectedRoute>
             <NoteCaptureStandalonePage />
+          </ProtectedRoute>
+        } />
+        {/* 노트 하나를 새 창으로 — 열어 두고 다른 일은 본 창에서(2026-12-11 Irene). 녹음 노트 머리줄 [새 창으로 열기] */}
+        <Route path="/note-popout/:sessionId" element={
+          <ProtectedRoute>
+            <NoteWindowPage />
           </ProtectedRoute>
         } />
         {/* 문서 하나만 보는 분리 창 — 업무·채팅 첨부 문서(utils/docWindow) */}

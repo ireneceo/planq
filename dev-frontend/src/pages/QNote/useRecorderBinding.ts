@@ -120,7 +120,7 @@ export function useRecorderBinding({ activeSessionId, phase, setPhase, reallyVis
 
 /** 엔진이 녹음을 멈추고 보낸 사건의 안내 한 줄 — 서버 거절 코드는 그 문구, 옮겨짐·눌러야 함·그 밖 끊김 */
 export function recorderStopText(ev: LiveEvent, t: (k: string, o?: any) => unknown): string {
-  if (ev.type === 'recorder_moved') return t('page.errors.recorderMoved', '다른 기기에서 녹음을 이어받아 이 기기의 녹음을 멈췄어요.') as string;
+  if (ev.type === 'recorder_moved') return t('page.errors.recorderMoved', '다른 기기·창에서 녹음을 이어받아 여기 녹음을 멈췄어요.') as string;
   const codeKey: Record<number, string> = {
     4030: 'page.errors.quotaExceeded',
     4031: 'page.errors.notMember',

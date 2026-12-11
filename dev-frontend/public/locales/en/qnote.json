@@ -244,7 +244,7 @@
       "sttReconnecting": "Transcription connection dropped — reconnecting…",
       "sttDisconnected": "Transcription connection was lost. Press [Resume Recording].",
       "connectionClosed": "The connection dropped, so recording stopped. Press [Resume Recording] to continue.",
-      "recorderMoved": "Recording moved to another device, so it stopped here.",
+      "recorderMoved": "Recording moved to another device or window, so it stopped here.",
       "recorderReconnecting": "Connection dropped — reconnecting…",
       "recorderResumed": "Recording resumed — the last {{sec}} seconds were not recorded.",
       "recorderNeedsTapGap": "Recording stopped — nothing was recorded for {{min}} min. Press [Resume Recording].",
@@ -772,7 +772,7 @@
     "kindMemo": "Memo"
   },
   "recorderDevice": {
-    "sameDevice": "another tab on this device",
+    "sameDevice": "another tab or window on this device",
     "phone": "phone",
     "tablet": "tablet",
     "desktop_app": "desktop app",
@@ -794,6 +794,15 @@
     "takeoverMessage": "Recording on {{where}} will stop and continue on this device. About 1–2 seconds are not recorded while switching.",
     "takeoverConfirm": "Move and record",
     "pill": "Recording",
-    "pillReconnecting": "Reconnecting"
+    "pillReconnecting": "Reconnecting",
+    "takeoverHere": "Record in this window",
+    "pillWindow": "Recording in a window",
+    "pillGo": "Go to the note being recorded",
+    "navChip": "REC"
+  },
+  "window": {
+    "open": "Open in new window",
+    "recordingTitle": "Open in a new window?",
+    "recordingMessage": "Recording continues in this window. To record in the new window, press [Record in this window] there — recording here stops at that moment."
   }
 }

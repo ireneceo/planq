@@ -104,6 +104,8 @@ import { orderProjectsForMe } from '../../utils/projectOrder';
 import { useLiveReload } from '../../hooks/useLiveReload';
 import NoteAiRequest from '../../components/QNote/NoteAiRequest';
 import NoteExportMenu from '../../components/QNote/NoteExportMenu';
+import OpenNoteWindowButton from '../../components/QNote/OpenNoteWindowButton';
+import { goMainOr } from '../../components/Common/PopoutBridge';
 import { noteExportLabels, noteDate, type NoteExportInput } from '../../utils/qnoteExportDoc';
 import { lazyRetry } from '../../utils/lazyWithRetry';
 
@@ -275,9 +277,11 @@ export interface QNotePageProps {
   scope?: { type: 'project'; businessId: number; projectId: number };
   /** embedded 모드에서 녹음이 도는 동안 부모(프로젝트 상세)가 이 탭을 언마운트하지 않게 알린다. */
   onRecordingChange?: (recording: boolean) => void;
+  /** 노트 새 창(/note-popout/:id, NoteWindowPage) — 노트 이동은 창 안 상태로, 다른 화면은 본 창에 부탁한다 (2026-12-11) */
+  windowMode?: boolean;
 }
 
-const QNotePage = ({ scope, onRecordingChange }: QNotePageProps = {}) => {
+const QNotePage = ({ scope, onRecordingChange, windowMode = false }: QNotePageProps = {}) => {
   // 9b — 숨은 앱탭(멀티탭 비활성)·브라우저 백그라운드에선 준비상태/락 폴링을 멈춘다(불필요한 백엔드 부하 차단).
   //   녹음 heartbeat 는 별개로 항상 유지(백그라운드 녹음 지속). 단일탭에선 항상 true → 무회귀.
   const reallyVisible = useReallyVisible();
@@ -299,18 +303,20 @@ const QNotePage = ({ scope, onRecordingChange }: QNotePageProps = {}) => {
   const { sessionId: routeSessionId } = useParams<{ sessionId?: string }>();
   const navigate = useNavigate();
   // 프로젝트 탭에는 자기 주소가 없다 — 선택은 내부 state 로 간다.
-  const [embedSessionId, setEmbedSessionId] = useState<string | undefined>(undefined);
-  const urlSessionId = embedded ? embedSessionId : routeSessionId;
+  //   새 창(windowMode)도 같은 길 — 창 주소 /note-popout/:id 는 처음 고른 노트이고, 옮기면 주소만 조용히 맞춘다.
+  const [embedSessionId, setEmbedSessionId] = useState<string | undefined>(windowMode ? routeSessionId : undefined);
+  const urlSessionId = embedded || windowMode ? embedSessionId : routeSessionId;
   // Q Note 안에서의 이동 한 곳. embedded 면 주소를 바꾸지 않고 선택만 바꾼다.
   //   ★ `/notes` 밖으로 나가는 이동(`/docs` 등)은 그대로 navigate 를 쓴다 — 그건 진짜 이동이다.
   const goNote = useCallback((path: string, opts?: { replace?: boolean }) => {
-    if (embedded) {
+    if (embedded || windowMode) {
       const m = /^\/notes\/(\d+)/.exec(path);
       setEmbedSessionId(m ? m[1] : undefined);
+      if (windowMode && m) { try { window.history.replaceState(window.history.state, '', `/note-popout/${m[1]}`); } catch { /* noop */ } }
       return;
     }
     navigate(path, opts);
-  }, [embedded, navigate]);
+  }, [embedded, windowMode, navigate]);
 
   // ── Refresh 성능 계측기 (일회성 진단용) ──
   // 브라우저 DevTools Console 에 [QNOTE-TIMING] 로 찍어 어디가 느린지 사용자가 공유 가능하게.
@@ -412,6 +418,8 @@ const QNotePage = ({ scope, onRecordingChange }: QNotePageProps = {}) => {
   //     지운다(2026-08-28 PostsPage 임베드가 프로젝트명을 지웠던 것과 같은 사고).
   //     훅에 있는 `enabled` 로 **아예 끈다**.
   useTabTitle(activeSession?.title, !embedded);
+  // 새 창은 탭이 없다 — 창 제목에 노트 제목(작업 표시줄에서 어느 노트 창인지 보이게)
+  useEffect(() => { if (windowMode) document.title = activeSession?.title ? `${activeSession.title} · Q note` : 'Q note'; }, [windowMode, activeSession?.title]);
   // ★ 2·3단 레이아웃 단일 계약 (hooks/usePanelStack). 페이지마다 각자 만든 모바일 규칙을
   //   여기로 모은다 — 구현이 다르면 동작도 달라진다("어떤 화면은 뒤로가기가 안 된다").
   //   Q Note 는 목록 + 상세(세션) 2단이고 보조 패널은 없다.
@@ -3135,6 +3143,7 @@ const QNotePage = ({ scope, onRecordingChange }: QNotePageProps = {}) => {
                   {/* ★ 2026-10-04 (Irene: "상단 버튼이 너무 많은데 길어서 … 상세에서 제목이 제대로 안 보여")
                       설정·종료는 아이콘만(뜻은 title·aria-label), 상담 저장은 한 버튼 — 녹음 중이면 «종료하고 저장할까요?» 를 묻는다.
                       옛 [종료하고 상담 저장] 은 라벨만 있는 버튼이라 1100px 이하에서 라벨이 접히면 **빈 버튼**이 됐다. */}
+                  {!windowMode && <OpenNoteWindowButton sessionId={activeSession.id} as={HeaderIconBtn} />}
                   <HeaderIconBtn type="button" data-testid="qnote-settings" onClick={() => { setEditingSession(true); setShowStartModal(true); }} title={t('page.controls.settings')} aria-label={t('page.controls.settings')}>
                     <SettingsIcon size={16} />
                   </HeaderIconBtn>
@@ -3378,6 +3387,7 @@ const QNotePage = ({ scope, onRecordingChange }: QNotePageProps = {}) => {
                 </QuestionChip>
                 {/* PDF·워드·인쇄 — 문서 상세 ⋯ 와 같은 세 항목 (2026-12-08). 읽을 수 있는 사람이면 누구나(보는 화면을 파일로) */}
                 <NoteExportMenu getInput={buildExportInput} businessId={businessId} />
+                {!windowMode && <OpenNoteWindowButton sessionId={activeSession.id} as={IconBtn} />}
               </HeaderRight>
             </MainHeader>
             {/* ★ 밴드2 — 이 노트가 **무엇에 속하는가**(분류·태그·프로젝트·고객).
@@ -3451,7 +3461,7 @@ const QNotePage = ({ scope, onRecordingChange }: QNotePageProps = {}) => {
                     {docSaved ? (
                       <SummarySavedRow>
                         <SummarySavedText>{t('page.summary.savedDoc', '문서 저장됨')}</SummarySavedText>
-                        <SummaryLink type="button" onClick={() => navigate('/docs')}>{t('page.summary.viewDoc', '보기')}</SummaryLink>
+                        <SummaryLink type="button" onClick={() => goMainOr('/docs', navigate)}>{t('page.summary.viewDoc', '보기')}</SummaryLink>
                       </SummarySavedRow>
                     ) : (
                       <SummaryDocBtn type="button" data-testid="qnote-save-doc" onClick={() => { setSummaryError(null); setDocVisMode('summary'); setDocVisOpen(true); }}>
@@ -3519,7 +3529,7 @@ const QNotePage = ({ scope, onRecordingChange }: QNotePageProps = {}) => {
                   }}
                   onSaveDoc={businessId ? () => { setSummaryError(null); setDocVisMode('ai'); setDocVisOpen(true); } : undefined}
                   docSaved={aiDocSavedKey === `${activeSession.id}:${activeSession.ai_request_at || ''}`}
-                  onViewDoc={() => navigate('/docs')}
+                  onViewDoc={() => goMainOr('/docs', navigate)}
                 />
               )}
             </SummarySection>

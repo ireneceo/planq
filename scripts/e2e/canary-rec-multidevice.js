@@ -50,7 +50,7 @@ async function ui(page) {
       takeoverVisible: vis(document.querySelector('[data-testid="qnote-recorder-takeover"]')),
       recording: stopBtn,
       flag: document.body.dataset.recordingActive === '1',
-      movedCount: (text.match(/다른 기기에서 녹음을 이어받아|Recording moved to another device/g) || []).length,
+      movedCount: (text.match(/다른 기기·창에서 녹음을 이어받아|Recording moved to another device/g) || []).length,
       lockedMsg: (text.match(/다른 탭\/기기에서 이 회의를 녹음 중|already being recorded/g) || []).length,
       blocks: document.querySelectorAll('[data-utterance-id], [data-block-id]').length,
       // 다른 기기 녹음 중일 때 머리줄 시작·이어하기·종료 단추 · 상태 칩 · 빈 화면 «준비 완료» 글 (2026-12-10 방 3bdbede9 발견)

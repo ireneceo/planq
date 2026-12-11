@@ -55,14 +55,20 @@ const newToken = () => ((crypto as any).randomUUID ? (crypto as any).randomUUID(
 
 // 잠금 토큰을 앱 재시작 너머로 기억한다(운영 #388 — 다시 열었을 때 «내 잠금» 을 가려 받으려고). 키는 QNotePage 와 같다.
 const lockKeyOf = (sid: number) => `planq_qnote_lock_${sid}`;
+// ★ 노트 새 창(/note-popout/:id)은 자기 창 칸(sessionStorage)에 든다 (2026-12-11) — localStorage 는 본 창과 같이 쓰므로
+//   본 창이 녹음 중일 때 새 창이 그 토큰을 «내 잠금» 으로 읽어 [이 기기로 옮겨 녹음]·실시간 보기 대신 «이어하기» 를 그렸다.
+const lockStore = (): Storage => {
+  try { if (/^\/note-popout\/\d+/.test(window.location.pathname)) return sessionStorage; } catch { /* noop */ }
+  return localStorage;   // storage-ok: 녹음 잠금 토큰 — 이 기기·이 노트의 값(사람 뜻 아님)
+};
 export function rememberLockToken(sid: number, tok: string | null) {
   try {
-    if (tok) localStorage.setItem(lockKeyOf(sid), tok);   // storage-ok: 녹음 잠금 토큰 — 이 기기·이 노트의 값(사람 뜻 아님)
-    else localStorage.removeItem(lockKeyOf(sid));   // storage-ok: 녹음 잠금 토큰 — 이 기기·이 노트의 값(사람 뜻 아님)
+    if (tok) lockStore().setItem(lockKeyOf(sid), tok);
+    else lockStore().removeItem(lockKeyOf(sid));
   } catch { /* 저장 못 해도 12초 뒤 stale 로 회복 */ }
 }
 export function recallLockToken(sid: number): string | null {
-  try { return localStorage.getItem(lockKeyOf(sid)); } catch { return null; }   // storage-ok: 녹음 잠금 토큰 — 이 기기·이 노트의 값(사람 뜻 아님)
+  try { return lockStore().getItem(lockKeyOf(sid)); } catch { return null; }
 }
 
 function notify() { for (const w of watchers) { try { w(); } catch { /* noop */ } } }
