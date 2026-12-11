@@ -35,6 +35,7 @@ import QNoteShareModal from '../../components/QNote/QNoteShareModal';
 import { isEnterAction } from '../../utils/imeKey';
 import { useLeaveSave } from '../../hooks/useLeaveSave';
 import { lazyRetry } from '../../utils/lazyWithRetry';
+import { SummaryPoints, SummaryFull } from '../../components/QNote/summaryView';
 
 const PostEditor = lazyRetry(() => import('../../components/Docs/PostEditor'));
 
@@ -450,11 +451,11 @@ const MemoView: React.FC<Props> = ({ session, businessId, prefillProjectId, pref
               {session?.summary_full ? (
                 <>
                   {(session.summary_key_points || []).length > 0 && (
-                    <MemoSummaryPoints>
+                    <SummaryPoints $compact>
                       {(session.summary_key_points || []).map((p, i) => <li key={i}>{p}</li>)}
-                    </MemoSummaryPoints>
+                    </SummaryPoints>
                   )}
-                  <MemoSummaryFull>{session.summary_full}</MemoSummaryFull>
+                  <SummaryFull>{session.summary_full}</SummaryFull>
                 </>
               ) : (
                 !summaryError && (
@@ -680,14 +681,7 @@ const MemoSummaryLink = styled.button`
   border: none; background: transparent; color: #0D9488;
   font-size: 0.75rem; font-weight: 600; text-decoration: underline; cursor: pointer; padding: 0;
 `;
-const MemoSummaryPoints = styled.ul`
-  margin: 0 0 8px; padding-left: 18px; display: flex; flex-direction: column; gap: 4px;
-  li { font-size: 0.8125rem; line-height: 1.6; color: #0F172A; }
-`;
-const MemoSummaryFull = styled.div`
-  font-size: 0.8125rem; line-height: 1.7; color: #334155; white-space: pre-wrap;
-  /* 2026-11-16 — 절로 나뉜 긴 요약을 작은 상자에 가두지 않는다(음성 노트 SummaryFull 과 같게). */
-`;
+// 요약 목록·본문 모양은 components/QNote/summaryView 한 곳
 const MemoSummaryHint = styled.div`
   font-size: 0.8125rem; color: #64748B;
 `;

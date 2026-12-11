@@ -25,6 +25,7 @@ import { sanitizeRichText } from './sanitizeHtml';
 import { ChartBlock } from '../components/Docs/ChartBlock';
 import { pageBlockExtensions } from '../components/Docs/PageBlocks';
 import { repairPageDoc } from '../components/Docs/pageBlockApi';
+import { checklistExtensions } from '../components/Docs/editorChecklist';
 
 /** 편집기와 **같은 확장 목록**. 여기서만 늘린다. */
 //   ★ `link: false` — StarterKit v3 가 Link 를 자체 포함한다. 그대로 두고 우리 Link 를 또 넣으면
@@ -43,7 +44,10 @@ const EXTENSIONS = [StarterKit.configure({ link: false, document: false }), Link
   // 글자색·배경·크기(2026-10-11) — 빠지면 그 mark 에서 throw 해 문서 통째로 빈 문자열이 된다
   ...textStyleExtensions,
   // 차트 블록(2026-11-16) — 빠지면 보기·게스트에서 차트가 통째로 사라진다(서명란과 같은 계열)
-  ChartBlock];
+  ChartBlock,
+  // 할 일 목록(2026-12-11) — 편집기(PostEditor)엔 10-05 부터 있었는데 여기 빠져 **체크 목록이 든 문서·메모는 변환이 throw → 본문 전체가 빈 문자열**이었다
+  //   (노트 공유 링크 «메모가 안 나옴» 실측). 정화기는 체크 칸(input)을 지우고 표시값 data-type·data-checked 만 남긴다.
+  ...checklistExtensions];
 
 /**
  * 변환만 한다(정화 없음). 서버로 보낼 HTML 은 이 함수를 쓴다.

@@ -108,6 +108,7 @@ import OpenNoteWindowButton from '../../components/QNote/OpenNoteWindowButton';
 import { goMainOr } from '../../components/Common/PopoutBridge';
 import { noteExportLabels, noteDate, type NoteExportInput } from '../../utils/qnoteExportDoc';
 import { lazyRetry } from '../../utils/lazyWithRetry';
+import { SummaryPoints, SummaryFull } from '../../components/QNote/summaryView';
 
 const QNOTE_EVENTS = ['qnote:changed'] as const;
 
@@ -4984,21 +4985,7 @@ const ReSummarizeInput = styled.input`
   &:focus { outline: none; border-color: #14B8A6; box-shadow: 0 0 0 3px rgba(20,184,166,0.15); }
   &::placeholder { color: #94A3B8; }
 `;
-const SummaryPoints = styled.ul`
-  margin: 0 0 12px;
-  padding-left: 18px;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  li { font-size: 0.8125rem; line-height: 1.6; color: #0F172A; }
-`;
-const SummaryFull = styled.div`
-  font-size: 0.8125rem;
-  line-height: 1.7;
-  color: #334155;
-  white-space: pre-wrap;
-  /* 2026-11-16 — 요약이 결정·할 일·절차·수치 절로 길어졌다. 180px 작은 상자 안 스크롤 대신 패널 스크롤에 맡긴다. */
-`;
+// 요약 목록·본문 모양은 components/QNote/summaryView 한 곳(공유 링크와 같이 쓴다)
 const SummaryEmpty = styled.div`
   display: flex;
   align-items: center;

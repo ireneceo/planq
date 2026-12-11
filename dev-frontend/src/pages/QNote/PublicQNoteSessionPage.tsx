@@ -8,6 +8,10 @@ import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router-dom';
 // 링크를 열어 둔 채 원본이 바뀌면 보이는 것도 바뀐다(공개 페이지 공통 계약)
 import { usePublicRevalidate } from '../../hooks/usePublicRevalidate';
+// 요약 모양은 노트 화면과 같은 껍데기(2026-12-11 «공유하면 요약이 엉망» — 줄바꿈·요점 점 두 개)
+import { SummaryPoints, SummaryFull, toSummaryPoints } from '../../components/QNote/summaryView';
+import { postContentToSafeHtml } from '../../utils/postContentHtml';
+import { postContentTableCss } from '../../styles/postContentView';
 
 interface Speaker {
   id: number;
@@ -102,19 +106,14 @@ const PublicQNoteSessionPage: React.FC = () => {
     return `${t('public.speaker', '화자')} ${unnamedOrder.indexOf(s.id) + 1}`;
   };
 
-  // text 메모는 body 가 TipTap JSON. 단순 plain extract.
-  let textBody = '';
+  // 글 메모 본문은 문서 편집기(PostEditor)와 같은 TipTap JSON — 문서 보기·게스트 열람과 **같은 변환**(정화 포함)으로 그린다.
+  //   ★ 2026-12-11 — 글자만 뽑아 공백으로 잇던 것이 제목·목록·표를 한 덩어리로 뭉쳤다(«엉망»). 무인증 화면이라 정화된 HTML 만 넣는다.
+  let memoHtml = '';
   if (session.input_type === 'text' && session.body) {
-    try {
-      const doc = JSON.parse(session.body);
-      const walk = (n: { text?: string; content?: unknown[] }): string => {
-        if (typeof n.text === 'string') return n.text;
-        if (Array.isArray(n.content)) return (n.content as Array<{ text?: string; content?: unknown[] }>).map(walk).join(' ');
-        return '';
-      };
-      textBody = walk(doc).trim();
-    } catch { /* not JSON */ }
+    try { memoHtml = postContentToSafeHtml(JSON.parse(session.body)); } catch { /* not JSON */ }
   }
+
+  const keyPoints = summary ? toSummaryPoints(summary.key_points) : [];
 
   return (
     <PublicPageShell
@@ -143,28 +142,28 @@ const PublicQNoteSessionPage: React.FC = () => {
         {session.brief && (
           <Section>
             <SectionTitle>{t('public.brief', '회의 안내')}</SectionTitle>
-            <SectionBody>{session.brief}</SectionBody>
+            <SectionBody $pre>{session.brief}</SectionBody>
           </Section>
         )}
 
-        {summary && (summary.key_points || summary.full_summary) && (
+        {summary && (keyPoints.length > 0 || summary.full_summary) && (
           <Section>
             <SectionTitle>{t('public.summary', '요약')}</SectionTitle>
-            {summary.key_points && (
-              <SectionBody>
-                {summary.key_points.split('\n').filter(Boolean).map((line, i) => (
-                  <SummaryLine key={i}>{line}</SummaryLine>
-                ))}
-              </SectionBody>
-            )}
-            {summary.full_summary && <SectionBody>{summary.full_summary}</SectionBody>}
+            <SummaryBox>
+              {keyPoints.length > 0 && (
+                <SummaryPoints>
+                  {keyPoints.map((p, i) => <li key={i}>{p}</li>)}
+                </SummaryPoints>
+              )}
+              {summary.full_summary && <SummaryFull>{summary.full_summary.trim()}</SummaryFull>}
+            </SummaryBox>
           </Section>
         )}
 
-        {session.input_type === 'text' && textBody && (
+        {session.input_type === 'text' && memoHtml && (
           <Section>
             <SectionTitle>{t('public.memo', '메모')}</SectionTitle>
-            <SectionBody style={{ whiteSpace: 'pre-wrap' }}>{textBody}</SectionBody>
+            <MemoBody data-testid="public-qnote-memo" dangerouslySetInnerHTML={{ __html: memoHtml }} />
           </Section>
         )}
 
@@ -193,8 +192,40 @@ export default PublicQNoteSessionPage;
 const ParticipantRole = styled.span`margin-left: 6px; color: #64748B; font-weight: 400;`;
 const Section = styled.section`margin-top: 28px; padding-top: 16px; border-top: 1px solid #E2E8F0;`;
 const SectionTitle = styled.h2`font-size: 0.875rem; font-weight: 700; color: #0F172A; margin: 0 0 10px 0;`;
-const SectionBody = styled.div`font-size: 0.8125rem; color: #334155; line-height: 1.7;`;
-const SummaryLine = styled.div`margin-bottom: 4px; &::before { content: '· '; color: #94A3B8; }`;
+const SectionBody = styled.div<{ $pre?: boolean }>`
+  font-size: 0.8125rem; color: #334155; line-height: 1.7;
+  ${(p) => (p.$pre ? 'white-space: pre-wrap; overflow-wrap: anywhere;' : '')}
+`;
+// 글 메모 본문 — 게스트 문서 열람(GuestDocsTab DocBody)과 같은 글 규격 · 표는 공용 조각
+const MemoBody = styled.div`
+  font-size: 0.875rem; line-height: 1.7; color: #0F172A; overflow-wrap: anywhere;
+  img { max-width: 100%; height: auto; }
+  ${postContentTableCss}
+  h1, h2, h3 { margin: 14px 0 6px; color: #0F172A; }
+  h1 { font-size: 1.125rem; } h2 { font-size: 1rem; } h3 { font-size: 0.9375rem; }
+  h1:first-child, h2:first-child, h3:first-child, p:first-child { margin-top: 0; }
+  p { margin: 0 0 8px; }
+  ul, ol { padding-left: 20px; margin: 0 0 8px; }
+  blockquote { margin: 8px 0; padding-left: 12px; border-left: 3px solid #E2E8F0; color: #475569; }
+  /* 할 일 목록 — 편집기(editorChecklist)의 동그라미 모양을 체크 칸 없이 그린다(정화기가 input 을 지운다) */
+  ul[data-type="taskList"] { list-style: none; padding-left: 2px; }
+  ul[data-type="taskList"] li { display: flex; align-items: flex-start; gap: 8px; margin: 2px 0; }
+  ul[data-type="taskList"] li::before {
+    content: ''; flex-shrink: 0; width: 16px; aspect-ratio: 1 / 1; margin-top: 4px; box-sizing: border-box;
+    border-radius: 50%; border: 1.5px solid #94A3B8; background: #fff;
+  }
+  ul[data-type="taskList"] li[data-checked="true"]::before { background: #14B8A6; border-color: #14B8A6; }
+  ul[data-type="taskList"] li > label { display: none; }
+  ul[data-type="taskList"] li > div { flex: 1; min-width: 0; }
+  ul[data-type="taskList"] li > div > p { margin: 0; }
+  ul[data-type="taskList"] li[data-checked="true"] > div { color: #94A3B8; text-decoration: line-through; }
+`;
+// 노트 화면 요약 칸(QNotePage SummarySection)과 같은 연회색 바탕
+const SummaryBox = styled.div`
+  padding: 16px 20px; background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 10px;
+  @media (max-width: 640px) { padding: 14px 16px; }
+  @media print { padding: 0; background: none; border: none; }
+`;
 const Utt = styled.div`padding: 10px 0; border-bottom: 1px solid #F1F5F9; &:last-child { border-bottom: none; }`;
 const UttSpeaker = styled.div`font-size: 0.75rem; font-weight: 600; color: #0F766E; margin-bottom: 4px;`;
 const UttText = styled.div`font-size: 0.8125rem; color: #0F172A; line-height: 1.6;`;

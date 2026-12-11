@@ -24,7 +24,9 @@ const ALLOWED_ATTR = ['href', 'target', 'rel', 'src', 'alt', 'title', 'class', '
   'style', 'data-fill',
   // 페이지 블록(2026-11-30, docs/DOC_PAGE_BLOCKS_DESIGN.md) — 모양을 정하는 표시값뿐(실행되지 않는다). style 허용 목록은 그대로
   'data-pq-section', 'data-pq-columns', 'data-pq-column', 'data-pq-card', 'data-pq-button', 'data-pq-spacer',
-  'data-tone', 'data-pad', 'data-ratio', 'data-size', 'data-variant', 'data-align'];
+  'data-tone', 'data-pad', 'data-ratio', 'data-size', 'data-variant', 'data-align',
+  // 할 일 목록(2026-12-11) — 어느 목록이 체크 목록인지·체크됐는지 표시값뿐(input 체크 칸은 FORBID 그대로라 보기 화면은 CSS 로 동그라미를 그린다)
+  'data-type', 'data-checked'];
 
 // ★ style 은 통째로 허용하지 않는다 — 편집기가 만드는 서식만(색·배경·크기·정렬) 그 모양 그대로 남긴다.
 //   url()·expression·position 같은 것은 어떤 속성에도 실릴 수 없다(값 모양이 #hex · rgb() · em/px · 정렬 낱말뿐).
