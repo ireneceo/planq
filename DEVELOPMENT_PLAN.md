@@ -1,5 +1,7 @@
 # PlanQ - 개발 진행 현황
 
+> **최종 업데이트:** 2026-12-12 ([Opus] Opus 5.5, 방 c5857331 · 정기 점검 12/12 00:15 개발완료) — 12/10 밤~12/11 작업 기록(서명 링크 인증 뒤 본문 · 단체 서명 · 자동 접수 확인 · 사무실 네트워크 · 근무 시간 알림 · 내 업무 점검 · 외부 AI 확인 필요 — 모두 Fable PASS · Q위키 4편 보강)
+> ── 이전 ──
 > **최종 업데이트:** 2026-12-11 ([Opus] Opus 5.5, 방 8239efd1 · 정기 점검 12/11 00:15 개발완료) — 12/10 작업 기록(외부 AI 채팅 1단계 0c819b828 Fable 2차 PASS · 외부 AI 2단계 고객 대화방·메일 답장 보내기 83bbd9842 Fable 2차 PASS · 고객 링크 읽음 fb54b8f11 Fable PASS · 외부 AI 문서 «나만 보기»·긴 문서 정직한 글자 수 · 랜딩 스크롤 모션 A · 명함 SNS·공유 · 영상 공방 일정 기본값 · Q mail 목록 한 줄 · Q task 팝아웃 처음 기본 · 채팅 바로가기 이름 · Q note 작은 고침 3) · 운영 v1.70.28 배포됨(0c819b828) · 운영 반영: 그 뒤 커밋은 다음 배포 때
 > ── 이전 ──
 > **최종 업데이트:** 2026-12-10 ([Opus] Opus 5.5, 방 10352ad8 · 정기 점검 12/10 00:15 개발완료) — 12/08 저녁~12/09 작업 기록(해외 청구서 기본값 2dfd3e5c8 Fable PASS · 약관 제14조 달러 특칙 2fd54055c Fable 판정 반영 · 영어 첫 화면·비교 페이지 1cc97c4b0 Fable 2차 PASS · Q note 다국어 회의 1b d6ca35622 · 메일 학습 묻고 적용 081cfdeb3 · Q talk Cue 답변 복구 7f003ff37 Fable PASS · Q talk 배지·멘션·«+» 첨부 · 고객 프로젝트 링크 일정 순) · 밤 순찰 고침 2건(아이폰 앱 위젯·공유 플러그인 끝나지 않는 await · 문서 AI 창 폰 칸 짓눌림) · Q위키 1곳 · 운영 반영: 다음 배포 때
@@ -146,6 +148,31 @@
 > 오전([Opus] Opus 5.5, 1M): **운영 배포 6회(v1.61.0 ~ v1.63.5).**
 > 게스트 진입(P0·A·B) · 이미지 보안 2a·2b(0~2단계) · 감사 1~3순위(328→98) · PDF 이미지 · **남의 워크스페이스에 쓰던 권한 결함 3건**.
 > ★ v1.63.3 의 PDF 수정이 이미지 많은 문서를 500 으로 만든 회귀를 **배포 후 운영 실측**으로 잡아 v1.63.4 로 되돌렸다.
+
+---
+
+## ✅ 완료: 2026-12-10 밤~12-11 [Opus](+[Fable]) — 서명 링크 인증 뒤 본문·단체 서명 · 자동 접수 확인 · 사무실 네트워크 · 근무 시간 알림 · 내 업무 점검 · 외부 AI «확인 필요» · Q note 녹음 표시·공유 링크 (기록 c5857331 · 정기 점검 12/12)
+
+### 완료된 작업
+
+| 작업 | 설명 | 상태 |
+|------|------|:----:|
+| 외부 AI 긴 글·파일 (513fd073c·8a35b9911) | 문서 50만 자·업무/메모/일정 설명 한도 풀기 · Claude 가 만든 파일 PlanQ 에 넣기(한 번 쓰는 올리기 주소) · 채팅 file_ids · Fable 설계+완료 PASS | ✅ 완료 |
+| 서명·확인 링크 인증 뒤 본문 (7e6d57783) | 링크를 열면 «보안 문서» 카드 → 메일 인증번호 → 본문+워터마크 · services/signViewKey · routes/signature_otp.js · migrate-signature-view-otp · Fable PASS | ✅ 완료 |
+| 단체 서명 1차 (e9238c63a) | «서명자 명단» 칸 하나로 최대 30명 · 붙여넣기·멤버 전원 · 진행표 필터·다시 알리기 · 메일 하루 한도 · Fable 2차 PASS | ✅ 완료 |
+| 자동 접수 확인 (bbb0a83ad·2b4b0047d·264e67316·ebbe8144f) | 답변 필요 새 대화 첫 메일에 고정 글 자동 회신 · 켤 때 확인창 · 켜짐 배지 · 한도·메일함 끄면 자동 꺼짐 · Fable 설계+완료 2차 PASS | ✅ 완료 |
+| 출퇴근 사무실 네트워크 확인 (56244f1ee·8abc766a9·1f90955b6) | 표시만/사유 받기 · 지금 접속한 곳 등록 · 장소 배지·필터·통계·정정 · migrate-attendance-office · Fable PASS | ✅ 완료 |
+| 근무 시간 맞춤 알림 (e2613c7cb·9486b7c40·a2fdf2e7d) | 근무 밖·휴일·휴가는 목록에만 쌓고 근무 시작에 묶음 1번 · 긴급·일정·결제 통과 · migrate-work-hours-notify · Fable 2차 PASS | ✅ 완료 |
+| 무료 «내 업무 점검» (308829b5e·ae297db12·12a3875c6) | /work-check · /service/check · 주간 갱신 · 가입 «시작 목적지» · work_check_snapshots · Fable 2차 PASS | ✅ 완료 |
+| 외부 AI «확인 필요» 읽기 (5e759a610) | get_attention_items(computeTodo 그대로) · 매일 알림 따라 하기 안내 · Fable decision B + 완료 2차 PASS | ✅ 완료 |
+| 원격 진단·전략 문서 (d3e39e365 외 docs) | 반수동 진단 도구(읽기 전용) · 누수 측정 SQL · 동의서 초안 · 전략·결정 기록 | ✅ 완료(운영 측정 Irene) |
+| Q note (f8d0c29d7·3af49813e) | 녹음 중 상시 표시(탭바·좌측 메뉴) · 노트 새 창 · 공유 링크 요약·메모 정돈(체크 목록 문서 빈칸 결함 같이 고침) | ✅ 완료 |
+| Q위키 (이번 점검) | 출퇴근(사무실 네트워크) · 서명 받기(서명자 명단) · 알림 메일 끄기(근무 시간에만) · 답변 필요(자동 접수 확인) 4편 보강 | ✅ 완료 |
+
+### 수정된 파일
+- `dev-backend/services/{mailAutoAck,signViewKey,workCheck*,attendance*,notify*}` · `routes/{signature_otp,signatures,work_check,attendance,email_accounts}.js` · `services/agent/tools/*` · `mcp/*`
+- `dev-backend/scripts/migrate-{mail-auto-ack,signature-view-otp,attendance-office,work-hours-notify,work-check}.js` · `seed-wiki-content.js`
+- `dev-frontend/src/{pages/Settings,pages/Attendance,pages/WorkCheck,pages/QNote,components/Docs,components/QNote}/*` · locales ko/en
 
 ---
 

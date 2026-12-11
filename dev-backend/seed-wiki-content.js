@@ -208,6 +208,11 @@ const ARTICLES = [
       // 2026-12-07 4cbdb85a5 — 출근 묻기 창의 «나만 끄기»·«출퇴근 설정» · 플랫폼 관리 화면에서는 묻지 않음
       note('출근 묻기 창 맨 위에는 어느 워크스페이스의 출근인지 이름이 나옵니다. 대표는 그 창에서 «이 워크스페이스에서 나는 출퇴근 안 함» 으로 자기 출퇴근만 끌 수 있고, 대표·관리자는 «출퇴근 설정» 으로 바로 근태 관리(워크스페이스 전체 끄기·멤버별 끄기)로 갈 수 있습니다. 관리자·멤버 자신의 출퇴근 기록은 대표가 정합니다.',
         'The check-in prompt shows which workspace it is for at the top. The owner can turn off only their own clock in/out from the prompt with «I don\'t clock in/out in this workspace», and owners and admins can jump to Attendance settings (turn it off for the whole workspace or per member) with «Attendance settings». The owner decides clock in/out for admins and members.'),
+      // 2026-12-11 56244f1ee·8abc766a9 — 사무실 네트워크 확인
+      s('사무실에서 출근했는지 보고 싶으면 대표·관리자가 설정 > 근태 관리 «사무실 네트워크 확인» 을 «표시만» 또는 «사무실 밖이면 사유 받기» 로 켭니다. 사무실에 있을 때 [지금 접속한 곳 등록] 을 눌러 사무실 인터넷을 등록해 두세요.',
+        'To see whether people clock in from the office, an owner or admin sets «Office network check» in Settings > Attendance to «Mark only» or «Ask for a reason when outside». While at the office, press [Register this network] to register the office internet.'),
+      note('출근이 막히지는 않습니다. 기록에 «사무실 / 사무실 밖» 이 붙고, 사유 받기를 켜면 사무실 밖 출근에 재택·외근·출장 중에서 고르게 합니다. 접속한 인터넷 주소로 추정한 결과이고 출근 기록에는 주소를 남기지 않습니다. 켜면 직원에게 다음 접속 때 한 번 안내가 나갑니다.',
+        'Clock-in is never blocked. Records get «Office / Outside», and with reasons turned on, an outside clock-in asks for Remote, Field work or Business trip. It is an estimate from the internet address you connect from, and the address itself is not stored on the record. Staff see a one-time notice the next time they sign in.'),
     ] },
   { cat: 'attendance', slug: 'request-leave', visibility: 'public', linked_route: '/attendance', est: 2,
     title: t('휴가 신청하고 승인받기', 'Request and approve leave'),
@@ -806,6 +811,11 @@ const ARTICLES = [
         'The signed content is frozen when the request is sent. Editing the original afterwards never changes the signed copy.'),
       note('상대가 거절하면 그 칸에 «서명 거절» 이 표시됩니다. 거절 사유는 서명 진행 표에서만 보이고 문서에는 적히지 않습니다.',
         'If someone declines, the slot reads “Declined”. The stated reason appears only in the progress table, never in the document.'),
+      // 2026-12-11 e9238c63a — 단체 서명 «서명자 명단»
+      s('여러 사람(최대 30명)에게 같은 문서 서명을 받으려면 툴바 서명란 메뉴의 [+ 서명자 명단 추가 (여러 명)] 로 명단 칸 하나를 놓습니다. [서명 받기] 2단계에서 멤버 검색·이메일 붙여넣기(엑셀 두 열)·«멤버 전원» 으로 사람을 넣습니다. 멤버는 앱에서, 나머지는 메일 링크로 서명합니다.',
+        'To collect the same signature from many people (up to 30), insert one signer list with [+ Add a signer list (many people)] in the signature menu of the toolbar. In step 2 of [Request signature], add people by searching members, pasting emails (two Excel columns) or «All members». Members sign in the app; everyone else signs from an email link.'),
+      note('서명 링크로 들어온 사람에게는 자기 줄과 «외 N명 중 M명 서명» 만 보이고 다른 사람의 이름·주소는 보이지 않습니다. 6명이 넘으면 진행 표에 필터와 «안 한 사람에게 다시 알리기» 가 생기고, 보낼 주소를 확인한 뒤 24시간 안에 알린 사람은 빼고 보냅니다.',
+        'Someone opening a signing link sees only their own row and «M of N others signed» — never other people\'s names or addresses. With more than six signers, the progress table gets filters and «Remind those who haven\'t signed», which shows the addresses first and skips anyone reminded in the last 24 hours.'),
     ] },
 
   { cat: 'qdocs', slug: 'signed-copy-pdf', visibility: 'public', linked_route: '/docs', est: 2,
@@ -1062,6 +1072,11 @@ const ARTICLES = [
         '"Email when push fails" re-sends unread notifications by email when a device notification never arrived. It **follows each row\'s Email setting** — a type with email off gets no re-notification either.'),
       note('결제 · 체험 종료 안내는 끌 수 없습니다 — 놓치면 결제일이나 무료 플랜으로 바뀌는 날을 모르고 지나가기 때문입니다.',
         'Billing and trial-end notices cannot be turned off — missing them means missing a due date or the day you move to the Free plan.'),
+      // 2026-12-11 e2613c7cb·9486b7c40 — 근무 시간 맞춤 알림
+      s('퇴근 뒤·휴일·휴가에 알림을 받고 싶지 않으면 설정 > 알림의 «근무 시간에만 알림 받기» 를 켭니다(기본 꺼짐). 근무 밖에 온 알림은 푸시·메일·메신저로 보내지 않고 알림 목록에만 쌓았다가, 근무가 시작되면 한 번에 모아 알려 드립니다.',
+        'If you don\'t want notifications after hours, on holidays or on leave, turn on «Notify me only during work hours» in Settings > Notifications (off by default). Anything that arrives outside work hours is kept in your notification list instead of push, email or messenger, and you get one roundup when your work day starts.'),
+      note('긴급 업무요청·내 일정 시작 알림·결제 안내는 근무 시간 밖에도 바로 옵니다. 업무를 맡기는 사람에게는 «지금 근무 시간이 아닙니다 — 다음 근무 시작 때 전달» 안내가 보입니다.',
+        'Urgent task requests, your own event-start reminders and billing notices still arrive right away. Whoever assigns you work sees a note that you are outside work hours and will be notified when your day starts.'),
     ] },
   { cat: 'settings', slug: 'member-permissions', visibility: 'public', linked_route: '/business/members', est: 3,
     title: t('멤버 메뉴 권한', 'Member menu permissions'),
@@ -1324,6 +1339,11 @@ const ARTICLES = [
       s('공용 메일 주소에 답변 담당이나 책임자를 정해 두면, 그 주소의 "답변 필요" 메일은 담당(없으면 책임자)에게만 모입니다. 전체 메일·검색에서는 모두가 그대로 볼 수 있습니다.', 'If a shared mailbox has a reply owner or a responsible person, its "Needs reply" mail gathers only for the owner (or, failing that, the responsible person). Everyone can still see it under All mail and search.'),
       note('메일에 답장하면 답변 필요는 자동으로 해제됩니다. 답변 필요 메일은 "확인 필요" 화면의 메일 탭에도 함께 보입니다.',
         'Replying from Q Mail clears the needs-reply flag automatically. Needs-reply mail also appears under the Mail tab of the "Needs attention" screen.'),
+      // 2026-12-11 bbb0a83ad·2b4b0047d — 자동 접수 확인
+      s('처음 메일을 보낸 분에게 «잘 받았습니다» 를 자동으로 답하려면 메일함 설정의 «자동 접수 확인» 에서 보낼 글을 적고 켭니다. 켤 때 어느 주소로 온 메일에 어떤 글이 나가는지 확인창으로 한 번 묻습니다. 켜진 메일함에는 «자동 접수 확인 켜짐» 이 늘 보이고 바로 끌 수 있습니다.',
+        'To automatically answer «We\'ve received your message» to first-time senders, write the text under «Auto-acknowledgement» in the mailbox settings and turn it on. A confirmation shows which address it applies to and exactly what will be sent. A mailbox with it on always shows «Auto-acknowledgement on», and you can switch it off at once.'),
+      note('«답변 필요» 로 분류된 새 대화의 첫 메일에만 보냅니다 — 광고·자동 발송·반송·스팸, 이미 주고받는 대화, 같은 분에게 24시간 안 두 번째 메일에는 보내지 않습니다. 자동 회신은 답변으로 치지 않아 답변 필요 표시는 그대로이고, 한도를 넘거나 메일함을 끄면 자동으로 꺼집니다.',
+        'It only goes to the first mail of a new conversation classified as «Needs reply» — never to ads, automated mail, bounces, spam, ongoing threads, or a second mail from the same person within 24 hours. The auto reply does not count as a reply, so Needs reply stays, and it switches itself off if limits are exceeded or the mailbox is turned off.'),
     ] },
 
   { cat: 'qmail', slug: 'qmail-follow-up', visibility: 'public', linked_route: '/mail', est: 2,
