@@ -1,0 +1,112 @@
+{
+  "version": "1.70.29",
+  "date": "2026-12-11",
+  "_auto": true,
+  "_range": "0c819b82..57da4161",
+  "summary": {
+    "ko": "근무·메일·AI 연동이 더 똑똑해지고, 무료 업무 진단과 단체 서명이 편해졌어요.",
+    "en": "Smarter work hours, mail auto‑reply and AI links, plus easier free work checkups and group signing."
+  },
+  "items": [
+    {
+      "ko": {
+        "title": "근무 시간에만 알림이 오도록 설정할 수 있어요",
+        "body": "알림 설정에서 담당자 근무 시간을 정해, 근무 시간 밖에는 카드·소리 알림을 숨길 수 있어요. 근무 시간 시작에 맞춰 알림을 모아 보내도록 조정했습니다."
+      },
+      "en": {
+        "title": "Get notifications only during your working hours",
+        "body": "In notification settings, you can set working hours for each assignee so card and sound alerts are hidden outside those times. Notifications are grouped and sent when working hours start."
+      }
+    },
+    {
+      "ko": {
+        "title": "사무실 네트워크로 출근 체크를 더 정확하게",
+        "body": "근태 설정에서 사무실 네트워크를 등록해, 직원이 어디에서 찍었는지 안내하고 사유를 고를 수 있어요. 근무 장소 배지·필터·통계·정정 화면에서도 이 정보를 함께 볼 수 있습니다."
+      },
+      "en": {
+        "title": "More accurate attendance with office network checks",
+        "body": "In attendance settings, register your office network so staff see where they checked in and can choose a reason. Work location badges, filters, stats, and correction screens now show this info together."
+      }
+    },
+    {
+      "ko": {
+        "title": "무료 «내 업무 점검»으로 우리 팀 일하는 방식 진단",
+        "body": "새로 추가된 «내 업무 점검» 화면에서 간단한 설문으로 우리 팀의 업무 방식과 도입 서비스 상태를 확인할 수 있어요. 결과는 주간 단위로 갱신되며, 앱 안에서 바로 다시 볼 수 있습니다."
+      },
+      "en": {
+        "title": "Free “Work Checkup” to review how your team works",
+        "body": "Use the new “Work Checkup” screen to run a short survey and see how your team works and which services are in use. Results update weekly and can be revisited directly in the app."
+      }
+    },
+    {
+      "ko": {
+        "title": "Q mail 받은 메일에 자동 «접수 확인» 회신",
+        "body": "Q mail 메일함 설정에서 자동 접수 확인을 켜면, 받은 메일에 접수 안내를 자동으로 회신할 수 있어요. 메일 목록과 스레드에서 자동 회신 여부를 한 줄 표시와 «자동» 배지로 바로 확인할 수 있습니다."
+      },
+      "en": {
+        "title": "Automatic “receipt confirmation” replies in Q mail",
+        "body": "In Q mail mailbox settings, turn on automatic receipt confirmation to auto‑reply when emails arrive. Mail lists and threads now show a one‑line indicator and an “Auto” badge so you can see this at a glance."
+      }
+    },
+    {
+      "ko": {
+        "title": "Q note 녹음 상태를 항상 보고, 노트를 새 창으로 열기",
+        "body": "Q note에서 녹음 중일 때 탭바 오른쪽과 좌측 메뉴에 상태가 계속 표시돼 녹음 중인지 놓치지 않게 했어요. 노트를 새 창으로 열어 다른 화면과 나란히 두고 볼 수도 있습니다."
+      },
+      "en": {
+        "title": "Always see Q note recording status and open notes in a new window",
+        "body": "When recording in Q note, the status now stays visible on the right of the tab bar and in the left menu so you don’t miss active recordings. You can also open a note in a new window to view it alongside other screens."
+      }
+    },
+    {
+      "ko": {
+        "title": "단체 서명에서 한 칸에 여러 서명자를 한 번에 입력",
+        "body": "단체 서명 설정의 «서명자 명단» 칸에 여러 명을 한 번에 붙여넣어 최대 30명까지 추가할 수 있어요. 멤버 전원 추가, 진행표 필터, 아직 안 한 사람 다시 알리기도 함께 쓸 수 있습니다."
+      },
+      "en": {
+        "title": "Add multiple signers at once in group signing",
+        "body": "In group signing, you can now paste multiple people into the “Signer list” field and add up to 30 at once. You can also add all members, filter by progress, and remind only those who haven’t signed yet."
+      }
+    },
+    {
+      "ko": {
+        "title": "기밀 문서 서명·확인 링크에 이메일 인증 뒤 본문 표시",
+        "body": "기밀로 지정한 문서의 서명·확인 링크를 열면, 이메일로 받은 인증번호를 입력한 뒤에만 문서 본문이 보이도록 바뀌었어요. 지정한 사람만 내용을 확인할 수 있습니다."
+      },
+      "en": {
+        "title": "Show confidential document content only after email code on links",
+        "body": "For documents marked as confidential, signing and confirmation links now show the content only after entering the email verification code. Only the specified recipients can view the document body."
+      }
+    },
+    {
+      "ko": {
+        "title": "외부 AI가 만든 파일·문서를 PlanQ에 바로 남길 수 있어요",
+        "body": "외부 AI에서 만든 파일을 한 번 쓰는 올리기 주소로 PlanQ에 저장하고, 채팅에 바로 첨부할 수 있게 했어요. 생성한 문서는 «나만 보기»·프로젝트·워크스페이스 공개 범위를 선택해 만들 수 있습니다."
+      },
+      "en": {
+        "title": "Save files and documents from external AI directly into PlanQ",
+        "body": "Files created in external AI tools can now be saved to PlanQ via a one‑time upload link and attached directly in chats. New documents created this way can be set to private, project‑only, or workspace‑wide visibility."
+      }
+    },
+    {
+      "ko": {
+        "title": "AI가 고객 대화방에 글을 올리고, 메일 답장을 PlanQ로 보내기",
+        "body": "외부 AI가 고객 대화방에 메시지를 남기거나, 받은 메일 답장을 PlanQ로 보내는 기능이 추가됐어요. 모두 별도 동의와 2단계 확인을 거친 뒤, 기본은 꺼진 상태에서만 사용할 수 있습니다."
+      },
+      "en": {
+        "title": "Let AI post in customer rooms and send mail replies into PlanQ",
+        "body": "External AI can now post messages in customer rooms and send replies to incoming emails back into PlanQ. All actions require separate consent and a two‑step confirmation, and the switches are off by default."
+      }
+    },
+    {
+      "ko": {
+        "title": "그 밖의 개선: Q task·Q mail·Q talk·AI 글자 수",
+        "body": "Q task 팝아웃 첫 사용 시 보기 옵션이 더 촘촘하게 보이고, 이후에는 바꾼 설정을 기억합니다. Q mail 목록 줄 배치를 다듬고, Q talk의 «같은 프로젝트 다른 방»에서 프로젝트 이름을 빼 더 단순하게 했어요. 외부 AI가 다룰 수 있는 문서·메일·메모 글자 수 한도도 크게 늘렸습니다."
+      },
+      "en": {
+        "title": "Other improvements: Q task, Q mail, Q talk, and AI text limits",
+        "body": "The first time you open the Q task pop‑out, you’ll see a denser default view and your display settings are remembered afterwards. Q mail list rows have cleaner layout, and Q talk’s “other rooms in this project” link is simpler without repeating the project name. Text limits for documents, mails, and notes handled by external AI have also been significantly increased."
+      }
+    }
+  ]
+}
