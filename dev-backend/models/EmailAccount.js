@@ -74,6 +74,15 @@ EmailAccount.init({
   //   해외 IP 를 막는 한국 메일 서버만 relay. 설계 docs/MAIL_KR_RELAY_DESIGN.md
   connect_route: { type: DataTypes.ENUM('direct', 'relay'), allowNull: true },
   connect_route_checked_at: { type: DataTypes.DATE, allowNull: true },
+  // 받은 메일 «접수 확인» 자동 회신 (2026-12-11 · docs/MAIL_AUTOACK_DESIGN.md §1.1). 판정·발송은 services/mailAutoAck 한 곳.
+  //   기본 꺼짐. off_reason/off_at 은 «자동으로» 꺼졌을 때만(cap_hour|cap_day|send_fail) — 사람이 켜고 끄면 NULL.
+  auto_ack_enabled: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
+  auto_ack_body_ko: { type: DataTypes.TEXT, allowNull: true },
+  auto_ack_body_en: { type: DataTypes.TEXT, allowNull: true },
+  auto_ack_enabled_by: { type: DataTypes.INTEGER, allowNull: true },
+  auto_ack_enabled_at: { type: DataTypes.DATE, allowNull: true },
+  auto_ack_off_reason: { type: DataTypes.STRING(30), allowNull: true },
+  auto_ack_off_at: { type: DataTypes.DATE, allowNull: true },
   last_sync_at: { type: DataTypes.DATE, allowNull: true },
   last_sync_error: { type: DataTypes.TEXT, allowNull: true },
   fail_count: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 },

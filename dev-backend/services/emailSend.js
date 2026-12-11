@@ -261,7 +261,24 @@ async function resolveOutgoingIdentity(account, { fromAliasId = null, replyToAdd
   };
 }
 
-async function sendMail(account, { to, cc, bcc, subject, html, text, inReplyTo, references, attachments, fromAliasId = null, replyToAddresses = null, signature = true, quote = null, senderUserId = null, langHtml = undefined, langSubject = undefined }) {
+// 나가는 편지에 붙일 수 있는 추가 헤더 — **허용 목록만** (2026-12-11 · 접수 확인 자동 회신 docs/MAIL_AUTOACK_DESIGN.md §5.1).
+//   지금 주는 곳은 services/mailAutoAck 하나. 그 밖의 키·줄바꿈이 든 값은 버린다 —
+//   사용자 입력이 헤더로 새는 길(헤더 주입)을 만들지 않는다. 다른 호출부는 headers 를 주지 않아 동작 불변.
+const AUTO_HEADER_ALLOW = ['Auto-Submitted', 'Precedence', 'X-Auto-Response-Suppress', 'X-PlanQ-Auto-Ack'];
+function sanitizeExtraHeaders(headers) {
+  if (!headers || typeof headers !== 'object') return null;
+  const out = {};
+  for (const [k, v] of Object.entries(headers)) {
+    const key = AUTO_HEADER_ALLOW.find((a) => a.toLowerCase() === String(k).toLowerCase());
+    if (!key) continue;
+    const val = String(v == null ? '' : v);
+    if (!val || /[\r\n\0]/.test(val) || val.length > 200) continue;
+    out[key] = val;
+  }
+  return Object.keys(out).length ? out : null;
+}
+
+async function sendMail(account, { to, cc, bcc, subject, html, text, inReplyTo, references, attachments, fromAliasId = null, replyToAddresses = null, signature = true, quote = null, senderUserId = null, langHtml = undefined, langSubject = undefined, headers = null }) {
   // 수신자 검증 — 가짜/예약TLD/형식불량 주소 차단 (바운스·평판 보호). emailService 게이트 재사용.
   const { emailBlockReason, MAIL_FONT_STACK } = require('./emailService');
   const blocked = emailBlockReason([].concat(to || [], cc || [], bcc || []));
@@ -364,6 +381,7 @@ async function sendMail(account, { to, cc, bcc, subject, html, text, inReplyTo, 
   const embedded = await embedOwnImages(wireHtmlFont, { businessId: account.business_id, userId: senderUserId });
   const wireHtmlOut = normalizeDataUris(embedded.html);
   const allAttachments = [...(attachments || []), ...embedded.attachments];
+  const safeHeaders = sanitizeExtraHeaders(headers);
   const info = await transport.sendMail({
     attachDataUrls: true,
     from,
@@ -376,6 +394,7 @@ async function sendMail(account, { to, cc, bcc, subject, html, text, inReplyTo, 
     ...(inReplyTo ? { inReplyTo } : {}),
     ...(references && references.length ? { references } : {}),
     ...(allAttachments.length ? { attachments: allAttachments } : {}),
+    ...(safeHeaders ? { headers: safeHeaders } : {}),
   });
 
   return {
@@ -415,4 +434,5 @@ function deliveryFromSendResult(sendResult) {
 
 module.exports = {
   appendSignature, htmlToTextForWire,
-  resolveSender, resolveOutgoingIdentity, sendMail, buildTransport, deriveSmtpHost, deliveryFromSendResult };
+  resolveSender, resolveOutgoingIdentity, sendMail, buildTransport, deriveSmtpHost, deliveryFromSendResult,
+  sanitizeExtraHeaders, AUTO_HEADER_ALLOW };

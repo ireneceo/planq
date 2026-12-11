@@ -199,6 +199,7 @@ const EmailThreadParticipant = require('./EmailThreadParticipant');
 const EmailDraft = require('./EmailDraft');
 const EmailFaqSuggestion = require('./EmailFaqSuggestion'); // Q Mail M4
 const EmailAccountFolder = require('./EmailAccountFolder'); // 업체 보낸편지함·스팸함 커서 (2026-10-07)
+const MailAutoAck = require('./MailAutoAck'); // 받은 메일 «접수 확인» 자동 회신 장부 (2026-12-11)
 // ─── Q조직 D1 — 부서/팀 ───
 const Department = require('./Department');
 const Team = require('./Team');
@@ -871,6 +872,7 @@ module.exports = {
   EmailDraft,
   EmailFaqSuggestion,
   EmailAccountFolder,
+  MailAutoAck,
   // Q docs
   DocumentTemplate,
   Document,

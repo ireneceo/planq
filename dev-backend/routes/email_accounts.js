@@ -77,52 +77,10 @@ async function findAccountForMutation(req, { allowRemediation = true } = {}) {
 const { normalizeImapPassword, verifyImapCredentials, verifySmtpCredentials, verifyImapAllowingPop3, findImapHost } = require('../services/email_credentials');
 const { deriveSmtpHost } = require('../services/emailSend');
 
-// 응답 시 비밀번호 hash 제외 (frontend 노출 X)
-function serializeAccount(acc) {
-  const j = acc.toJSON ? acc.toJSON() : acc;
-  return {
-    id: j.id,
-    business_id: j.business_id,
-    email: j.email,
-    display_name: j.display_name,
-    signature_html: j.signature_html || null,
-    signature_html_en: j.signature_html_en || null,
-    signature_enabled: j.signature_enabled !== false,
-    imap_host: j.imap_host,
-    imap_port: j.imap_port,
-    imap_username: j.imap_username,
-    imap_tls: j.imap_tls,
-    imap_folder: j.imap_folder,
-    imap_last_uid: j.imap_last_uid,
-    smtp_host: j.smtp_host,
-    smtp_port: j.smtp_port,
-    smtp_username: j.smtp_username,
-    smtp_tls: j.smtp_tls,
-    is_active: j.is_active,
-    is_default: j.is_default,
-    notify_scope: j.notify_scope || 'recommended',   // #207 알림 범위
-    // #235 — 업무 자동추출 범위. 화면이 현재 설정을 그리려면 여기 실려야 한다
-    //   (명시 나열이라 안 적으면 목록엔 없고 화면은 매번 기본값으로 보인다).
-    auto_extract_scope: j.auto_extract_scope || 'off',
-    connect_route: j.connect_route || null,   // relay = 한국 중계로 연결(해외 IP 를 막는 메일 서버) — 화면 «한국 경유» 표시
-    owner_user_id: j.owner_user_id ?? null,
-    // 회사 공용 메일함 책임자 — 이름은 화면이 멤버 목록으로 매핑한다(원천을 둘로 만들지 않는다)
-    responsible_user_id: j.responsible_user_id ?? null,
-    is_personal: j.owner_user_id != null,
-    scope: j.owner_user_id != null ? 'personal' : 'team',
-    last_sync_at: j.last_sync_at,
-    last_sync_error: j.last_sync_error,
-    fail_count: j.fail_count,
-    auth_type: j.auth_type,
-    ...accountHealth(j),   // 재인증 필요 판정 = 서버 단일 원천 (services/emailAccountHealth.js)
-    // 비밀번호는 응답 X — 보유 여부만 boolean
-    // 암호화 칸은 전역 toJSON 이 내린다 — 보유 여부는 원본 행에서 읽는다(models/index.js).
-    has_imap_password: !!(acc.imap_password_encrypted ?? j.imap_password_encrypted),
-    has_smtp_password: !!(acc.smtp_password_encrypted ?? j.smtp_password_encrypted),
-    created_at: j.created_at,
-    updated_at: j.updated_at,
-  };
-}
+// 메일함 응답 모양(비밀번호 없음 · 자동 회신 설정은 관리 권한자에게만 문구까지) — services/emailAccountView 한 곳
+const { serializeAccount } = require('../services/emailAccountView');
+// 받은 메일 «접수 확인» 자동 회신 — 최근 24시간 수·저장 검사는 services/mailAutoAck 한 곳(§7.1)
+const { sentCounts: autoAckSentCounts, patchFromBody: autoAckPatch } = require('../services/mailAutoAck');
 
 const { serializeExtraFolders, extraFoldersByAccount } = require('../services/mailExtraFolders');
 
@@ -135,7 +93,8 @@ router.get('/:businessId/email-accounts', authenticateToken, checkBusinessAccess
     });
     // 업체 보낸편지함·스팸함 — 찾은 폴더 이름과 켜짐 상태를 화면이 그린다(docs/MAIL_SENT_SPAM_SYNC_DESIGN.md)
     const folderMap = await extraFoldersByAccount(req.params.businessId, rows.map((r) => r.id));
-    successResponse(res, rows.map((r) => ({ ...serializeAccount(r), extra_folders: folderMap.get(r.id) || serializeExtraFolders([]) })));
+    const ackCounts = await autoAckSentCounts(Number(req.params.businessId), rows.filter((r) => canManageAccount(req, r)).map((r) => r.id));
+    successResponse(res, rows.map((r) => ({ ...serializeAccount(r, { manage: canManageAccount(req, r), sent24h: ackCounts.get(r.id) || 0 }), extra_folders: folderMap.get(r.id) || serializeExtraFolders([]) })));
   } catch (err) { next(err); }
 });
 
@@ -218,7 +177,7 @@ router.post('/:businessId/email-accounts', authenticateToken, checkBusinessAcces
       newValue: { email, imap_host: acc.imap_host, imap_port: acc.imap_port },
     });
     require('../services/emailImapCron').startIdleForAccount(acc).catch((e) => console.error('[idle-start]', e.message)); // 신규 계정 즉시 IMAP IDLE(실시간)
-    successResponse(res, serializeAccount(acc), 'EmailAccount created', 201);
+    successResponse(res, serializeAccount(acc, { manage: true }), 'EmailAccount created', 201);
   } catch (err) { next(err); }
 });
 
@@ -336,6 +295,11 @@ router.put('/:businessId/email-accounts/:id', authenticateToken, checkBusinessAc
       if (!sv.ok) return res.status(400).json({ success: false, message: sv.code });
       if (sv.port) patch.smtp_port = sv.port;   // 587 무응답 → 465 로 된 경우
     }
+    // 받은 메일 «접수 확인» 자동 회신 — 권한은 위 canManageAccount 그대로(공용 = 대표·관리자 · 개인 = 주인).
+    //   ★ «외부 발송은 확인» = 켤 때 화면의 확인창 1회(CLAUDE.md). 검사·켠 사람 기록은 services/mailAutoAck.patchFromBody.
+    const ackPrev = { enabled: !!acc.auto_ack_enabled, ko: acc.auto_ack_body_ko || '', en: acc.auto_ack_body_en || '' };
+    const ackErr = autoAckPatch({ acc, body: b, patch, userId: req.user.id, needsReconnect: accountHealth(acc).needs_reconnect });
+    if (ackErr) return errorResponse(res, ackErr, 400);
     const prevOwner = acc.owner_user_id;
     const prevResponsible = acc.responsible_user_id ?? null;
     await acc.update(patch);
@@ -344,9 +308,18 @@ router.put('/:businessId/email-accounts/:id', authenticateToken, checkBusinessAc
       // 관리자가 남의 개인 계정을 교정한 경우는 별도 action — 감사에서 구분되어야 한다
       action: remediation ? 'email_account.admin_remediate' : 'email_account.update',
       targetType: 'EmailAccount', targetId: acc.id,
-      oldValue: remediation ? { owner_user_id: prevOwner } : ('responsible_user_id' in patch ? { responsible_user_id: prevResponsible } : undefined),
+      oldValue: remediation ? { owner_user_id: prevOwner } : {
+        ...('responsible_user_id' in patch ? { responsible_user_id: prevResponsible } : {}),
+        // 자동 회신 — 켜짐과 문구는 «바뀌었는지·길이» 만(본문을 감사에 싣지 않는다)
+        ...(('auto_ack_enabled' in patch || 'auto_ack_body_ko' in patch || 'auto_ack_body_en' in patch)
+          ? { auto_ack_enabled: ackPrev.enabled, auto_ack_body_ko_len: ackPrev.ko.length, auto_ack_body_en_len: ackPrev.en.length } : {}),
+      },
       newValue: { fields: Object.keys(patch), ...(remediation ? { owner_user_id: acc.owner_user_id } : {}),
-        ...('responsible_user_id' in patch ? { responsible_user_id: acc.responsible_user_id ?? null } : {}) },
+        ...('responsible_user_id' in patch ? { responsible_user_id: acc.responsible_user_id ?? null } : {}),
+        ...(('auto_ack_enabled' in patch || 'auto_ack_body_ko' in patch || 'auto_ack_body_en' in patch)
+          ? { auto_ack_enabled: !!acc.auto_ack_enabled,
+            auto_ack_body_ko_changed: (acc.auto_ack_body_ko || '') !== ackPrev.ko, auto_ack_body_ko_len: (acc.auto_ack_body_ko || '').length,
+            auto_ack_body_en_changed: (acc.auto_ack_body_en || '') !== ackPrev.en, auto_ack_body_en_len: (acc.auto_ack_body_en || '').length } : {}) },
     });
     // 책임자·개인↔공용이 실제로 바뀌면 «답변 필요» 귀속이 바뀐다 — 열린 Q mail·확인필요가 F5 없이 다시 읽게 신호만(2026-11-10 Fable).
     if (('responsible_user_id' in patch && prevResponsible !== (acc.responsible_user_id ?? null))
@@ -355,7 +328,9 @@ router.put('/:businessId/email-accounts/:id', authenticateToken, checkBusinessAc
     }
     // 목록(GET)과 같은 모양으로 돌려준다 — 화면이 응답을 통째로 대입해도 폴더 상태가 사라지지 않게(가드 savemerge 계열)
     const fm = await extraFoldersByAccount(req.params.businessId, [acc.id]);
-    successResponse(res, { ...serializeAccount(acc), extra_folders: fm.get(acc.id) || serializeExtraFolders([]) });
+    const manageNow = !remediation && canManageAccount(req, acc);
+    const ackN = manageNow ? (await autoAckSentCounts(acc.business_id, [acc.id])).get(acc.id) || 0 : 0;
+    successResponse(res, { ...serializeAccount(acc, { manage: manageNow, sent24h: ackN }), extra_folders: fm.get(acc.id) || serializeExtraFolders([]) });
   } catch (err) { next(err); }
 });
 
@@ -446,7 +421,7 @@ router.post('/:businessId/email-accounts/:id/set-default', authenticateToken, ch
       require('../services/auditService').logAudit(req, { action: 'email_account.set_default', targetType: 'email_account', targetId: acc.id, businessId,
         oldValue: { default_account_id: prevDefault ? prevDefault.id : null, email: prevDefault ? prevDefault.email : null }, newValue: { default_account_id: acc.id, email: acc.email } });
     }
-    successResponse(res, serializeAccount(acc));
+    successResponse(res, serializeAccount(acc, { manage: canManageAccount(req, acc) }));
   } catch (err) { next(err); }
 });
 

@@ -820,6 +820,9 @@ async function ingestMessage(ctx, { r, uid, box, role = 'inbox', isBackfill }) {
   //   «같은 계정 · PlanQ 발송분 · 같은 제목 · 같은 첫 받는 사람 · ±2분» 이면 같은 메일로 본다.
   //   PlanQ 발송분(sent_by_user_id 있음)만 비교한다 — 업체에서 보낸 메일끼리는 Message-ID 가 늘 다르다.
   if (role === 'sent' && await isPlanqSentTwin({ account, parsed, toEmails })) return 'dup';
+  // 우리 «접수 확인» 자동 회신의 업체 보낸편지함 사본 — 수집하면 ownCopy 가 스레드를 «답함» 으로 만든다(설계 §6).
+  //   받은편지함 밖에서만 본다(받은편지함의 같은 헤더는 남의 자동 회신 — services/mailAutoAck.decide 가 다룬다).
+  if (role !== 'inbox' && await require('./mailAutoAck').isOwnAckCopy({ account, parsed, messageId, toEmails })) return 'dup';
 
   // ── #371 자기발신 알림메일 수집 차단 ──
   //   PlanQ 가 보낸 알림메일(SMTP_FROM)이 그대로 Q Mail 로 다시 수집되고 있었다.
@@ -1153,6 +1156,19 @@ async function ingestMessage(ctx, { r, uid, box, role = 'inbox', isBackfill }) {
         ioApp: io || global.__planqIo,
       });
     } catch (e) { console.error('[mailNotify] inbound', e.message); }
+  }
+  // 받은 메일 «접수 확인» 자동 회신 — 판정·기록·발송 전부 services/mailAutoAck(docs/MAIL_AUTOACK_DESIGN.md §3).
+  //   바깥 if 는 지름길일 뿐이다(같은 조건을 decide 가 다시 본다). 기다리지 않고 던지지 않는다 — 수신을 막지 않는다.
+  //   triage/status 는 스레드에 실제로 저장된 값(triageFields). 스레드·메시지 칸은 그 서비스가 건드리지 않는다.
+  if (role === 'inbox' && !isBackfill && !ownCopy && !spammy && isNew && account.auto_ack_enabled) {
+    try {
+      const AA = require('./mailAutoAck');
+      const facts = AA.factsFromIngest({
+        account, ctx, role, isBackfill, ownCopy, spammy, isNew, message, thread, triageFields, impersonation,
+        parsed, fromEmail, toEmails, ccEmails, internalDate: r && r.attributes && r.attributes.date,
+      });
+      setImmediate(() => { AA.onInbound(facts).catch((e) => console.warn('[mailAutoAck]', e.message)); });
+    } catch (e) { console.warn('[mailAutoAck] facts', e.message); }
   }
   return 'new';
 }

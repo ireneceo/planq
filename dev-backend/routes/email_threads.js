@@ -348,7 +348,7 @@ router.get('/:businessId/mail-accounts',
           business_id: businessId, is_active: true,
           [Op.or]: [{ owner_user_id: null }, { owner_user_id: req.user.id }],
         },
-        attributes: ['id', 'email', 'display_name', 'owner_user_id', 'responsible_user_id'],
+        attributes: ['id', 'email', 'display_name', 'owner_user_id', 'responsible_user_id', 'auto_ack_enabled'],
         order: [['owner_user_id', 'ASC'], ['created_at', 'ASC']],
       });
       const ids = accts.map(a => a.id);
@@ -370,6 +370,8 @@ router.get('/:businessId/mail-accounts',
         // 회사 공용 메일함 책임자(지정 시) — 계정 고르기 라벨에 «책임 이름» 을 붙인다
         responsible_user_id: a.owner_user_id == null ? (a.responsible_user_id ?? null) : null,
         unread: unreadMap[a.id] || 0,
+        // 자동 접수 확인 켜짐 — 메일함 고르기 라벨에 «자동» 표시(설계 §8.2 · 켜짐 여부만, 문구 없음)
+        auto_ack: !!a.auto_ack_enabled,
       }));
       return successResponse(res, data);
     } catch (err) { next(err); }
@@ -476,10 +478,13 @@ router.get('/:businessId/email-threads/:id',
         if (tk) replyTask = { id: tk.id, status: tk.status, assignee_id: tk.assignee_id, due_date: tk.due_date };
       }
 
+      // 받은 메일 «접수 확인» 자동 회신 기록 — 스레드 메시지가 아니라 장부(mail_auto_acks)에서 읽는다(docs/MAIL_AUTOACK_DESIGN.md §7.2)
+      const autoAcks = await require('../services/mailAutoAck').listForThread(businessId, thread.id).catch(() => []);
       const tj = thread.toJSON();
       return successResponse(res, {
         id: tj.id,
         ...(redirectedFrom ? { redirected_from: redirectedFrom } : {}),
+        auto_acks: autoAcks,
         subject: tj.subject,
         status: tj.status,
         reply_needed: tj.reply_needed,
