@@ -126,7 +126,7 @@ gate({ userId, businessId, eventKind, urgent, bypassQuiet }) → { held:boolean,
 - `messenger/escalation.js`: `quiet_hours` 판정 바로 옆에 `isOffNow(userId, businessId)` 가 근무 밖이면 `skip('work_hours')`. (잡힌 행은 만들 때 이미 `messenger_escalated_at` 이 찍혀 후보가 아니다 — 이 줄은 «만들 땐 근무 중, 지연 중에 퇴근» 용.)
 
 ### 3-3. 푸는 크론 `services/notifyWorkHoursRelease.js` (1분, `server.js` 에서 init)
-1. 후보: `held_at IS NOT NULL AND released_at IS NULL` (오래된 순, 500행) → (사람 × 워크스페이스) 묶음.
+1. 후보: `held_at IS NOT NULL AND released_at IS NULL` 인 (사람 × 워크스페이스) 묶음을 먼저 뽑고, 근무 중인 묶음의 행만 읽는다. ★ 2026-12-11 Fable 완료 검증 FAIL(차단 1)로 고침 — 처음 문구 «오래된 행 500개» 는 쉬는 사람들의 행이 상한을 채우면 다른 사람 요약을 영영 막았다(회귀 `scripts/check-work-hours-release.js`).
 2. 묶음마다 `isOffNow` — 아직 근무 밖이면 다음 회차. (설정을 끄면 다음 회차에 바로 풀린다.)
 3. 풀 때 **먼저 잡는다**: 행마다 `UPDATE … SET released_at=now WHERE id=? AND released_at IS NULL`, 바뀐 행만 내 것(이중 발송 방지 — 메신저 크론 B2 와 같은 방식).
 4. 보내지 않고 닫는 경우: 지운 워크스페이스(`workspaceAlive.filterAliveRows`) · 더는 그 워크스페이스 사람이 아님(`notifyRecipient.isWorkspaceRecipient`) · 게스트/AI/비활성 계정 → `email_escalated_at` 만 찍고 끝.

@@ -8,7 +8,8 @@
 const { Op } = require('sequelize');
 
 const INTERVAL_MS = 60 * 1000;
-const PER_RUN_LIMIT = 500;
+const GROUP_LIMIT = 2000;      // 한 회차에 보는 묶음(사람×워크스페이스) 수
+const PER_GROUP_LIMIT = 500;   // 한 묶음에서 읽는 행 수(남으면 다음 회차가 이어 푼다)
 let running = false;
 
 async function runOnce() {
@@ -21,26 +22,26 @@ async function runOnce() {
     const { isAllowed } = require('../routes/notifications');
     const { toMailItems, ESCALATE_KINDS } = require('./unreadEscalationCron');
 
-    const all = await Notification.findAll({
-      where: { held_at: { [Op.ne]: null }, released_at: null },
-      order: [['held_at', 'ASC']],
-      limit: PER_RUN_LIMIT,
-    });
-    if (!all.length) return { groups: 0, pushes: 0, emails: 0, released: 0 };
-
-    const groups = new Map();
-    for (const r of all) {
-      const key = `${r.user_id}|${r.business_id ?? 'null'}`;
-      if (!groups.has(key)) groups.set(key, { userId: r.user_id, businessId: r.business_id ?? null, list: [] });
-      groups.get(key).list.push(r);
-    }
-    // 지운 워크스페이스의 묶음은 보내지 않고 닫는다(cronalive)
-    const aliveRows = await require('./workspaceAlive').filterAliveRows(all);
-    const aliveIds = new Set(aliveRows.map((r) => r.id));
-
+    // ★ 후보는 행이 아니라 **묶음(사람×워크스페이스)** 으로 먼저 뽑는다 (2026-12-11 Fable 완료 검증 FAIL 차단 1).
+    //   옛 «오래된 행 500개» 는 아직 쉬는 사람들의 행이 500개를 채우면 매 회차 같은 행만 읽어 다른 사람 요약이 영영 멈췄다
+    //   (잡힌 행은 재알림 크론도 안 집는다 — 알림이 조용히 사라진다). 묶음마다 근무 중인지 본 뒤 풀 묶음의 행만 읽는다.
+    const groupRows = await sequelize.query(
+      `SELECT user_id, business_id, MIN(held_at) AS first_held FROM notifications
+        WHERE held_at IS NOT NULL AND released_at IS NULL
+        GROUP BY user_id, business_id ORDER BY first_held ASC LIMIT ${GROUP_LIMIT}`,
+      { type: sequelize.QueryTypes.SELECT },
+    );
+    if (!groupRows.length) return { groups: 0, pushes: 0, emails: 0, released: 0 };
+    const groups = groupRows.map((g) => ({ userId: Number(g.user_id), businessId: g.business_id == null ? null : Number(g.business_id) }));
     let pushes = 0; let emails = 0; let released = 0; let groupsDone = 0;
-    for (const g of groups.values()) {
+    for (const g of groups) {
       if ((await workHours.isOffNow(g.userId, g.businessId)).off) continue;   // 아직 근무 밖
+      g.list = await Notification.findAll({
+        where: { user_id: g.userId, business_id: g.businessId, held_at: { [Op.ne]: null }, released_at: null },
+        order: [['held_at', 'ASC']], limit: PER_GROUP_LIMIT,
+      });
+      // 지운 워크스페이스의 묶음은 보내지 않고 닫는다(cronalive)
+      const aliveIds = new Set((await require('./workspaceAlive').filterAliveRows(g.list)).map((r) => r.id));
 
       // 먼저 잡는다 — 바뀐 행만 내 것
       const mine = [];
@@ -81,7 +82,7 @@ async function runOnce() {
             if (pushRows) {
               const { withWorkspace } = require('./notification_link');
               const { sendPushToUser } = require('./push_service');
-              const title = lang === 'en' ? `${fresh.length} notification${fresh.length > 1 ? 's' : ''} while you were away` : `쉬는 동안 온 알림 ${fresh.length}건`;
+              const title = lang === 'en' ? `${pushRows} notification${pushRows > 1 ? 's' : ''} while you were away` : `쉬는 동안 온 알림 ${pushRows}건`;   // 푸시를 켠 종류만 센다
               await sendPushToUser(g.userId, {
                 title,
                 body: wsName || 'PlanQ',

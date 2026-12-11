@@ -79,7 +79,10 @@ async function runUnreadEscalation() {
     where: {
       read_at: null,
       email_escalated_at: null,
-      held_at: null,   // 근무 밖이라 잡아 둔 행은 근무 시작 요약이 맡는다(services/notifyWorkHoursRelease)
+      // 근무 밖이라 잡아 둔 행은 근무 시작 요약이 맡는다(services/notifyWorkHoursRelease).
+      //   단 풀렸는데(released_at) 2분이 지나도 email_escalated_at 이 없으면 푸는 도중 멈춘 것이다(재시작 등) — 그 행은 다시 집는다
+      //   (Fable 완료 검증 비차단 2 · 정상 풀기는 끝에 email_escalated_at 을 찍으므로 두 번 나가지 않는다).
+      [Op.or]: [{ held_at: null }, { released_at: { [Op.lte]: new Date(now - 2 * 60 * 1000) } }],
       event_kind: { [Op.in]: ESCALATE_KINDS },
       created_at: { [Op.lte]: cutoff, [Op.gte]: floor },
     },

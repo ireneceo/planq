@@ -180,7 +180,10 @@ export default function NotificationToaster() {
     }
     // 근무 시간 밖 — 서버가 붙잡은 알림(quiet) · 지금 쉬는 시간의 원시 사건(같은 워크스페이스)은 카드·소리·OS 알림 없이 끝.
     //   긴급은 서버가 quiet 를 붙이지 않고, 여기서도 통과시킨다. 다른 워크스페이스 원시 사건은 위에서 이미 버린다.
-    if (!toast.urgent && (toast.quiet || (!toast.foreignBusinessId && quietNowRef.current))) {
+    //   ★ 알림 행에서 온 카드(notificationId)는 서버 판정(quiet)만 본다 — 근무 밖에도 통과한 일정 시작·결제 알림은 카드가 떠야 한다
+    //     (Fable 완료 검증 비차단 1). «지금 쉬는 시간» 으로 가리는 것은 원시 사건(message:new·task:*) 카드뿐이다.
+    const quietNow = toast.notificationId == null && !toast.foreignBusinessId && quietNowRef.current;
+    if (!toast.urgent && (toast.quiet || quietNow)) {
       // 사이드바 안읽음 숫자는 그대로 갱신한다(카드만 안 띄움)
       if (toast.type === 'message') window.dispatchEvent(new Event('planq:unread-changed'));
       return;
