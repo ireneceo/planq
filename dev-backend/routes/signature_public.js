@@ -75,7 +75,8 @@ router.get('/sign/:token', optionalAuth, async (req, res, next) => {
         // 화면으로 나가는 조립 — PDF 용 서버 자기 주소를 걷어낸다(안 걷으면 이미지가 전부 깨진다).
         const body = tpl.browserAssetHtml(tpl.richBodyToHtml(
           parseMaybeJson(sr.content_snapshot) ?? parseMaybeJson(entity.content_json), null, null));
-        signedHtml = sd.injectSignatures(body, view.requests, sd.labelsFor(req));
+        // 서명자 명단은 내 줄만(다른 서명자는 서로 모르는 사람일 수 있다 — docs/SIGN_GROUP_DESIGN.md §2-4)
+        signedHtml = sd.injectSignatures(body, view.requests, sd.labelsFor(req), { rosterViewer: sr.id });
       }
     } catch (e) { console.warn('[sign] 서명본 조립 실패', e.message); }
 
@@ -244,7 +245,7 @@ router.get('/sign/:token/pdf', pdfLimiter, optionalAuth, async (req, res, next) 
     const { Post, User } = require('../models');
     const post = await Post.findByPk(sr.entity_id, { include: [{ model: User, as: 'author', attributes: ['id', 'name', 'name_localized'] }] });
     if (!post || Number(post.business_id) !== Number(sr.business_id)) return errorResponse(res, 'entity_missing', 404);
-    const pdf = await require('./posts').buildPostPdf(post, req, false);
+    const pdf = await require('./posts').buildPostPdf(post, req, false, { rosterViewer: sr.id });
     const title = sr.title_snapshot || post.title || 'document';
     const asciiName = String(title).replace(/[^\w-]/g, '_').slice(0, 80) || 'document';
     res.setHeader('Content-Type', 'application/pdf');

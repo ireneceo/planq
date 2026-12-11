@@ -16,9 +16,11 @@ interface Args {
   setNote: (fn: (cur: string) => string) => void;
   setSlotMap: (fn: (prev: Record<number, SlotValue>) => Record<number, SlotValue>) => void;
   setSigners: (rows: { email: string; name: string }[]) => void;
+  /** 서명자 명단 칸(2026-12-11) — 칸 번호별 지난 회차 사람 전부. 창이 명단 칸에만 쓴다 */
+  setRosterMap?: (m: Record<number, Array<{ key: string; email: string; name: string; userId: number | null }>>) => void;
 }
 
-export function useResendPrefill({ open, postId, defaultNote, setKind, setNote, setSlotMap, setSigners }: Args) {
+export function useResendPrefill({ open, postId, defaultNote, setKind, setNote, setSlotMap, setSigners, setRosterMap }: Args) {
   const [rows, setRows] = useState<SignatureRequest[] | null>(null);
   useEffect(() => {
     if (!open) { setRows(null); return; }
@@ -42,6 +44,17 @@ export function useResendPrefill({ open, postId, defaultNote, setKind, setNote, 
         });
         return next;
       });
+      if (setRosterMap) {
+        const m: Record<number, Array<{ key: string; email: string; name: string; userId: number | null }>> = {};
+        src.forEach((r) => {
+          if (r.slot == null) return;
+          const us = (r.party || 'them') === 'us';
+          (m[r.slot] = m[r.slot] || []).push(us && r.signer_user_id
+            ? { key: `u:${r.signer_user_id}`, email: '', name: r.signer_name || '', userId: r.signer_user_id }
+            : { key: `e:${(r.signer_email || '').toLowerCase()}`, email: r.signer_email || '', name: r.signer_name || '', userId: null });
+        });
+        setRosterMap(m);
+      }
       // 서명란 없이 받은 요청(확인 요청·옛 요청) — 받는 분 행으로
       const them = src.filter((r) => (r.party || 'them') === 'them' && r.signer_email);
       if (them.length > 0) setSigners(them.map((r) => ({ email: r.signer_email, name: r.signer_name || '' })));

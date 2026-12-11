@@ -10,10 +10,10 @@ import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
 import {
   readSignerItems, findManualSignatureSpots, replaceManualSpots, applySignerSettings, removeSignatureFields,
-  applySignCaption, captionOf, CAPTION_MAX,
+  applySignCaption, captionOf, CAPTION_MAX, appendRosterField, removeRosterField,
 } from '../../utils/signatureFields';
+import { circledNo } from './SignatureField';
 
-const CIRCLED = ['①', '②', '③', '④', '⑤', '⑥', '⑦', '⑧', '⑨', '⑩'];
 
 interface Props {
   contentJson: unknown;
@@ -78,13 +78,30 @@ const SignatureSpotsStep: React.FC<Props> = ({ contentJson, busy: busyIn, locked
 
       {signers.length > 0 && (
         <List>
-          {signers.map((s) => (
+          {signers.map((s) => (s.group ? (
+            // 서명자 명단 칸(2026-12-11 docs/SIGN_GROUP_DESIGN.md §2-1) — 쪽·칸 이름은 묻지 않는다(사람마다 다르고, 표 안에 이름·서명일이 있다)
+            <Row key={s.slot} data-testid={`sign-spot-${s.slot}`} data-roster="1">
+              <Top>
+                <No $flat>{circledNo(s.slot)}</No>
+                <RosterBody>
+                  <RosterTitle>{t('sign.spots.rosterName', { defaultValue: '서명자 명단' })}</RosterTitle>
+                  <NameHint>{t('sign.spots.rosterHint', { defaultValue: '여러 명이 이 칸에 서명해요. 사람은 다음 단계에서 넣어요.' })}</NameHint>
+                </RosterBody>
+                {!locked && (
+                  <RemoveBtn type="button" data-testid="sign-spot-roster-remove" disabled={busy}
+                    onClick={() => void onSaveDoc((doc) => removeRosterField(doc))}>
+                    {t('sign.spots.rosterRemove', { defaultValue: '빼기' })}
+                  </RemoveBtn>
+                )}
+              </Top>
+            </Row>
+          ) : (
             <Row key={s.slot} data-testid={`sign-spot-${s.slot}`}>
               {/* 2026-10-21 Irene «보내는 쪽 받는 쪽 이게 뭐야? 뭘 쓰라는지 모르겠다. 회사명? 이메일?» —
                   입력칸에 라벨이 없고 placeholder 가 «보내는 쪽» 이라 값이 든 것처럼 보였고, 옆 토글도 같은 글자였다.
                   칸마다 무엇을 정하는지 라벨을 붙이고, 토글은 서명 방식까지 말한다. 저장 값(party·label)은 그대로. */}
               <Top>
-                <No>{CIRCLED[s.slot - 1] || `(${s.slot})`}</No>
+                <No>{circledNo(s.slot)}</No>
                 <Fields>
                   <Field>
                     <FieldLabel>{t('sign.spots.partyLabel', { defaultValue: '누가 서명하나요' })}</FieldLabel>
@@ -164,8 +181,16 @@ const SignatureSpotsStep: React.FC<Props> = ({ contentJson, busy: busyIn, locked
                 </Caps>
               )}
             </Row>
-          ))}
+          )))}
         </List>
+      )}
+
+      {/* 명단 칸이 아직 없으면 글자 버튼 하나 — 1:1 칸(대표 서명)과 섞어 쓸 수 있다 */}
+      {signers.length > 0 && !locked && !signers.some((s) => s.group) && (
+        <AddRosterLink type="button" data-testid="sign-spots-add-roster-more" disabled={busy}
+          onClick={() => void onSaveDoc((doc) => appendRosterField(doc))}>
+          {t('sign.spots.addRosterMore', { defaultValue: '+ 서명자 명단 추가 (여러 명)' })}
+        </AddRosterLink>
       )}
 
       {/* 확인은 이 자리에서 한 줄로 묻는다 — 서명 창 위에 확인창을 또 띄우지 않는다(팝업 위 팝업 금지) */}
@@ -203,7 +228,7 @@ const SignatureSpotsStep: React.FC<Props> = ({ contentJson, busy: busyIn, locked
             })}
           </FoundBody>
           <SpotList>
-            {spots.filter((s) => s.label).map((s) => <li key={s.index}>{CIRCLED[s.slot - 1]} {s.label}</li>)}
+            {spots.filter((s) => s.label).map((s) => <li key={s.index}>{circledNo(s.slot)} {s.label}</li>)}
           </SpotList>
           <Primary type="button" data-testid="sign-spots-convert" disabled={busy} onClick={() => void convertSpots()}>
             {t('sign.spots.convert', { defaultValue: '이 자리들을 서명 항목으로 바꾸기' })}
@@ -218,6 +243,9 @@ const SignatureSpotsStep: React.FC<Props> = ({ contentJson, busy: busyIn, locked
           <Btns>
             <Primary type="button" data-testid="sign-spots-add-end" disabled={busy} onClick={() => void addAtEnd()}>
               {t('sign.spots.addEnd', { defaultValue: '+ 문서 끝에 서명 자리 추가' })}
+            </Primary>
+            <Primary type="button" data-testid="sign-spots-add-roster" disabled={busy} onClick={() => void onSaveDoc((doc) => appendRosterField(doc))}>
+              {t('sign.spots.addRoster', { defaultValue: '+ 여러 명 서명자 명단 넣기' })}
             </Primary>
             {onOpenEditor && (
               <Secondary type="button" disabled={busy} onClick={onOpenEditor}>
@@ -239,7 +267,15 @@ const Hint = styled.div`font-size: 0.8125rem; color: #475569; line-height: 1.5;`
 const List = styled.div`display: flex; flex-direction: column; gap: 8px;`;
 const Row = styled.div`border: 1px solid #E2E8F0; border-radius: 10px; padding: 10px 12px; background: #fff;`;
 const Top = styled.div`display: flex; align-items: flex-start; gap: 8px;`;
-const No = styled.span`font-size: 0.9375rem; font-weight: 700; color: #0F766E; flex-shrink: 0; line-height: 1; padding-top: 24px;`;
+const No = styled.span<{ $flat?: boolean }>`font-size: 0.9375rem; font-weight: 700; color: #0F766E; flex-shrink: 0; line-height: 1; padding-top: ${(p) => (p.$flat ? '2px' : '24px')};`;
+const RosterBody = styled.div`flex: 1; min-width: 0;`;
+const RosterTitle = styled.div`font-size: 0.875rem; font-weight: 700; color: #0F172A;`;
+const AddRosterLink = styled.button`
+  align-self: flex-start; height: 32px; padding: 0 4px; border: none; background: none; color: #0F766E;
+  font-size: 0.8125rem; font-weight: 600; cursor: pointer;
+  &:hover:not(:disabled) { text-decoration: underline; }
+  &:disabled { opacity: 0.5; cursor: not-allowed; }
+`;
 const Fields = styled.div`flex: 1; min-width: 0; display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: flex-end;`;
 const Field = styled.div<{ $grow?: boolean }>`
   display: flex; flex-direction: column; gap: 4px; min-width: 0;

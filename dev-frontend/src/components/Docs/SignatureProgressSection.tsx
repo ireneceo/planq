@@ -14,6 +14,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { listSignatures, cancelSignature, remindSignature, closeSignatureRound, type SignatureRequest, type SignatureStatus } from '../../services/posts';
 import { useTimeFormat } from '../../hooks/useTimeFormat';
 import ConfirmDialog from '../Common/ConfirmDialog';
+import { useSignProgressBulk } from './SignProgressBulk';
 import ImageLightbox from '../Common/ImageLightbox';
 import { apiFetch, useAuth } from '../../contexts/AuthContext';
 import InternalSignModal from './InternalSignModal';
@@ -141,6 +142,7 @@ const SignatureProgressSection: React.FC<Props> = ({ postId, inferredKind, reloa
 
   // 지금 회차만 — 취소·닫힌 회차(superseded)는 표에서 뺀다(닫힌 회차는 아래 «이전 회차» 에 묶어 보인다)
   const visible = useMemo(() => currentSignatureRows(list), [list]);
+  const bulk = useSignProgressBulk(postId, visible, () => { void reload(); });   // 여러 명(6+)일 때 필터·다시 알리기(2026-12-11)
   // 이전 회차 — 같은 superseded_at = 같은 회차(utils/signatureRounds 한 벌 — 다시 보내기 프리필도 같은 묶음). 최근 회차가 위
   const pastRounds = useMemo(() => pastSignatureRounds(list), [list]);
   // 닫을 수 있는가 — 서버 canCloseRows 와 같은 판정(서명 요청 행 ≥1 ∧ 받는 쪽 서명 0). 확인 요청은 회차 밖
@@ -343,6 +345,7 @@ const SignatureProgressSection: React.FC<Props> = ({ postId, inferredKind, reloa
       )}
 
       {/* 진행 표 */}
+      {visible.length > 0 && bulk.bar}
       {visible.length > 0 && <Table>
         <THead>
           <Th style={{ width: '36%' }}>{t('signProgress.col.signer', '서명자')}</Th>
@@ -352,7 +355,7 @@ const SignatureProgressSection: React.FC<Props> = ({ postId, inferredKind, reloa
           <Th style={{ width: '8%' }}></Th>
         </THead>
         <TBody>
-          {visible.map(sr => (
+          {bulk.rows.map(sr => (
             <Tr
               key={sr.id}
               data-testid="sign-row"
@@ -451,6 +454,7 @@ const SignatureProgressSection: React.FC<Props> = ({ postId, inferredKind, reloa
           ))}
         </TBody>
       </Table>}
+      {bulk.more}
 
       {/* 이전 회차 (D7) — 닫힌 회차는 기록으로만. 누가·언제·무엇(서명/수정 요청/거절)·사유 */}
       {pastRounds.length > 0 && (

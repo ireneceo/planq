@@ -114,7 +114,9 @@ router.post('/posts/:id/signatures', authenticateToken, async (req, res, next) =
     //   보내는 쪽은 **이메일 링크를 보내지 않는다.** 멤버가 앱 안에서(로그인 상태) 서명한다 — POST /signatures/:id/sign-internal
     const signers = Array.isArray(req.body?.signers) ? req.body.signers : [];
     if (signers.length === 0) { await t.rollback(); return errorResponse(res, 'signers_required', 400); }
-    if (signers.length > 10) { await t.rollback(); return errorResponse(res, 'too_many_signers', 400); }
+    // 단체 서명(2026-12-11 docs/SIGN_GROUP_DESIGN.md §3-2 ④⑤) — 회차 누계 30 · 서명 메일 하루 한도(트랜잭션 전에 판정)
+    const cap = await require('../services/signatureRound').checkSignerCap({ post, signers, kind: req.body?.kind === 'confirm' ? 'confirm' : 'sign', userId: req.user.id });
+    if (!cap.ok) { await t.rollback(); return res.status(cap.status).json({ success: false, message: cap.code, ...(cap.extra || {}) }); }
     const note = req.body?.note ? String(req.body.note).slice(0, 1000) : null;
     const expiresInDays = Math.min(Math.max(Number(req.body?.expires_in_days || DEFAULT_EXPIRY_DAYS), 1), 90);
     const expiresAt = new Date(Date.now() + expiresInDays * 86400 * 1000);
@@ -143,6 +145,7 @@ router.post('/posts/:id/signatures', authenticateToken, async (req, res, next) =
       kind, contentSnapshot: snapshot.content_snapshot, signers, userId: req.user.id, businessId: post.business_id, transaction: t,
     });
     if (!items.ok) { await t.rollback(); return errorResponse(res, items.code, 400); }
+    if (kind === 'sign' && !(await require('../services/signatureRound').rosterFilled({ post, signers, bySlot: items.bySlot }))) { await t.rollback(); return errorResponse(res, 'roster_empty', 400); }
     const requiredFor = items.requiredFor;
 
     // D5(2026-10-22) — 회차에 거절·만료만 남아 있으면(열린·서명 행 0) 그 회차를 닫고 새로 시작한다.
@@ -269,7 +272,7 @@ router.post('/posts/:id/signatures', authenticateToken, async (req, res, next) =
             card_type: 'signature_request',
             entity_type: 'post', entity_id: post.id,
             title: docTitle,
-            signers: created.filter(c => c.party !== 'us').map(c => ({ email: c.signer_email, status: c.status })),
+            signers: created.filter(c => c.party !== 'us').map(c => ({ status: c.status })),   // 이메일 안 실음 — 명단 서명자끼리 서로 모른다(2026-12-11 §2-4)
             note: created[0]?.note || null,
           },
         });
@@ -336,6 +339,7 @@ router.get('/posts/:id/signature-scope', authenticateToken, async (req, res, nex
     return successResponse(res, {
       files: scope.files.map((f) => ({ file_id: f.file_id, name: f.name, security_level: f.security_level, included: f.included })),
       docs: scope.docs.map((d) => ({ post_id: d.post_id, title: d.title, security_level: d.security_level, included: d.included })),
+      mail_quota: await require('../services/signatureMailQuota').check(post.business_id, req.user.id, 0).then((q) => ({ max: q.max, used: q.used, remaining: q.remaining })),
     });
   } catch (err) { next(err); }
 });
@@ -376,6 +380,8 @@ router.post('/signatures/:id/reminder', authenticateToken, async (req, res, next
     if (sr.status !== 'sent' && sr.status !== 'viewed') {
       return errorResponse(res, 'cannot_remind', 400);
     }
+    const quota = await require('../services/signatureMailQuota').check(sr.business_id, req.user.id, 1);   // 일괄 재알림과 같은 한도
+    if (!quota.ok) return res.status(429).json({ success: false, message: 'signature_mail_daily_limit', remaining: quota.remaining, max: quota.max });
     const post = await Post.findByPk(sr.entity_id);
     const sender = await require('../services/displayName').getMemberDisplayNameByUser(sr.business_id, req.user.id);   // 워크스페이스 표시명
     const wsSender = await require('../services/workspaceSender').loadWorkspaceSender(sr.business_id);
@@ -596,3 +602,4 @@ router.post('/sign/:token/sign', async (req, res, next) => {
 
 // POST /api/sign/:token/reject — routes/signature_reject.js 로 옮겼다(2026-10-22 «수정 요청» 추가 · god-file 래칫)
 module.exports = router;
+module.exports.signatureMailFailureAudit = signatureMailFailureAudit;

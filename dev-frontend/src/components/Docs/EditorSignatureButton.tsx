@@ -13,7 +13,7 @@ import styled from 'styled-components';
 import type { Editor } from '@tiptap/react';
 import { useTranslation } from 'react-i18next';
 import { nextSlot, type DocSignatureField } from '../../utils/signatureFields';
-import type { SignatureItem } from './SignatureField';
+import { circledNo, type SignatureItem } from './SignatureField';
 
 interface Props {
   editor: Editor;
@@ -21,7 +21,6 @@ interface Props {
   as: React.ElementType;
 }
 
-const CIRCLED = ['①', '②', '③', '④', '⑤', '⑥', '⑦', '⑧', '⑨', '⑩'];
 
 const EditorSignatureButton: React.FC<Props> = ({ editor, as: ToolBtn }) => {
   const { t } = useTranslation('qdocs');
@@ -64,12 +63,12 @@ const EditorSignatureButton: React.FC<Props> = ({ editor, as: ToolBtn }) => {
   }, [open, pos]);   // eslint-disable-line react-hooks/exhaustive-deps
 
   // 문서에 이미 있는 서명자(서명 칸 기준) — 번호·쪽·이름표
-  const signers = (): DocSignatureField[] => {
-    const found = new Map<number, DocSignatureField>();
+  const signers = (): Array<DocSignatureField & { group?: boolean }> => {
+    const found = new Map<number, DocSignatureField & { group?: boolean }>();
     editor.state.doc.descendants((n) => {
       if (n.type.name === 'signatureField' && (n.attrs.item || 'sign') === 'sign') {
         const slot = Number(n.attrs.slot) || 1;
-        if (!found.has(slot)) found.set(slot, { slot, party: n.attrs.party === 'us' ? 'us' : 'them', label: n.attrs.label || null });
+        if (!found.has(slot)) found.set(slot, { slot, party: n.attrs.party === 'us' ? 'us' : 'them', label: n.attrs.label || null, group: !!n.attrs.group });
       }
     });
     return [...found.values()].sort((a, b) => a.slot - b.slot);
@@ -102,6 +101,8 @@ const EditorSignatureButton: React.FC<Props> = ({ editor, as: ToolBtn }) => {
   };
 
   const list = open ? signers() : [];
+  let hasRoster = false;
+  if (open) editor.state.doc.descendants((n) => { if (n.type.name === 'signatureField' && n.attrs.group) hasRoster = true; });
   const newSlot = nextSlot(list);
   const partyLabel = (p: 'us' | 'them') => (p === 'us'
     ? t('editor.sigFieldUs', { defaultValue: '보내는 쪽' })
@@ -111,8 +112,9 @@ const EditorSignatureButton: React.FC<Props> = ({ editor, as: ToolBtn }) => {
     { item: 'date', label: t('editor.sigItemDate', { defaultValue: '서명일' }) as string },
     { item: 'name', label: t('editor.sigItemName', { defaultValue: '이름' }) as string },
   ];
+  // 명단 칸에는 서명일·이름을 따로 넣지 않는다(표 안에 있다) — 메뉴 줄에서 뺀다. 번호는 명단 칸도 차지한다
   const rows: Array<DocSignatureField & { isNew?: boolean }> = [
-    ...list,
+    ...list.filter((s) => !s.group),
     { slot: newSlot, party: newSlot === 1 ? 'us' : 'them', label: null, isNew: true },
   ];
 
@@ -136,10 +138,22 @@ const EditorSignatureButton: React.FC<Props> = ({ editor, as: ToolBtn }) => {
       {open && pos && createPortal(
         <Menu ref={menuRef} role="menu" data-testid="editor-signature-menu" style={{ top: pos.top, left: pos.left, maxHeight: pos.maxHeight }}>
           <MenuHint>{t('editor.sigMenuHint', { defaultValue: '누구의 칸인지 고르고, 넣을 것을 누르세요. 커서 자리에 들어갑니다.' })}</MenuHint>
+          {/* 서명자 명단(2026-12-11) — 여러 명이 한 칸에 서명. 문서당 1개 */}
+          {!hasRoster && (
+            <SignerRow>
+              <SignerName>{t('sign.spots.rosterName', { defaultValue: '서명자 명단' })}</SignerName>
+              <ItemBtns>
+                <ItemBtn type="button" role="menuitem" data-testid="editor-sig-insert-roster"
+                  onClick={() => { editor.chain().focus().insertSignatureField({ slot: newSlot, party: 'them', label: null, item: 'sign', group: true }).run(); setOpen(false); }}>
+                  {t('sign.spots.addRoster', { defaultValue: '+ 여러 명 서명자 명단 넣기' })}
+                </ItemBtn>
+              </ItemBtns>
+            </SignerRow>
+          )}
           {rows.map((s) => (
             <SignerRow key={`${s.slot}${s.isNew ? '-new' : ''}`}>
               <SignerName>
-                {CIRCLED[s.slot - 1] || `(${s.slot})`}{' '}
+                {circledNo(s.slot)}{' '}
                 {s.isNew ? t('editor.sigNewSigner', { defaultValue: '새 서명자' }) : (s.label || partyLabel(s.party))}
                 <SignerParty>{partyLabel(s.party)}</SignerParty>
               </SignerName>

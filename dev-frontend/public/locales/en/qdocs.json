@@ -336,7 +336,18 @@
       "title": "Send the revised document again",
       "desc": "Opens the signature request with last time's recipients ({{names}}) already filled in. Change only what you need."
     },
-    "secureOpened": "Secured link · opened {{n}}× with code"
+    "secureOpened": "Secured link · opened {{n}}× with code",
+    "filterPending": "Not signed {{n}}",
+    "filterSigned": "Signed {{n}}",
+    "filterRejected": "Declined {{n}}",
+    "remindAll": "Remind everyone who hasn't signed",
+    "remindAllBody": "Resend to {{mail}} of the {{n}} people who haven't signed: {{list}}",
+    "remindAllApp": "{{n}} members who sign in the app get an app notification.",
+    "remindSkipped": "{{n}} people reminded in the last 24 hours are skipped.",
+    "remindAllOk": "Remind",
+    "remindAllCancel": "Cancel",
+    "remindAllDone": "Reminded {{n}} people.",
+    "remindAllFail": "Couldn't send reminders. Please try again shortly."
   },
   "publicSign": {
     "loading": "Loading document...",
@@ -447,7 +458,8 @@
     "billing": {
       "title": "Billing terms — you'll be invoiced these amounts once everyone signs",
       "split": "Billed in parts"
-    }
+    },
+    "rosterDrawOnly": "Please draw your signature for this list."
   },
   "sign": {
     "button": "Get signatures",
@@ -526,7 +538,12 @@
       "captionPh1": "e.g. Representative's signature",
       "captionPh2": "e.g. Company stamp",
       "captionAria": "Name of signature box {{n}}",
-      "sealCaption": "Seal"
+      "sealCaption": "Seal",
+      "addRoster": "+ Add a signer list (many people)",
+      "addRosterMore": "+ Add a signer list (many people)",
+      "rosterName": "Signer list",
+      "rosterHint": "Many people sign in this block. Add them in the next step.",
+      "rosterRemove": "Remove"
     },
     "steps": {
       "aria": "Signature request steps",
@@ -565,6 +582,36 @@
       "label": "Recipients must enter an email code to view the document",
       "forced": "Always on for internal and confidential documents. Even if the link is forwarded, the title and content stay hidden without the code.",
       "hint": "Turn on for important documents. A forwarded link won't open without the code sent to the recipient's email, and the recipient's email is faintly stamped on the page."
+    },
+    "roster": {
+      "count": "{{n}} of {{max}}",
+      "pick": "Search members and clients to add",
+      "allMembers": "Add all members",
+      "pastePh": "Paste emails — commas, new lines, or \"Name <email>\"",
+      "add": "Add",
+      "inApp": "Signs in the app (no email)",
+      "byMail": "Signing link by email",
+      "noName": "(no name)",
+      "invalid": "{{n}} not added — invalid address: {{list}}",
+      "dupes": "{{n}} duplicate addresses were added only once.",
+      "clear": "Clear all",
+      "more": "Show {{n}} more",
+      "needOne": "Add at least one person to the signer list.",
+      "tooMany": "You can collect up to {{max}} signatures per round.",
+      "elsewhere": "{{n}} people already in another signature block were not added — each person signs in one block."
+    },
+    "recipientsRoster": "{{n}} people · {{mail}} by email · {{app}} in the app",
+    "recipientsMailTo": "Emails go to",
+    "recipientsAll": "… show all {{n}}",
+    "mailQuota": "Uses {{n}} of today's {{max}} signing emails.",
+    "mailQuotaOver": "This exceeds today's signing email limit ({{max}}). Send tomorrow or remove some people.",
+    "errCode": {
+      "too_many_signers": "You can collect up to 30 signatures per round.",
+      "signature_mail_daily_limit": "This exceeds today's signing email limit. Send tomorrow or remove some people.",
+      "signature_slot_taken": "Only one person can sign in each signature block. For many people, use a signer list.",
+      "signature_fields_required": "Someone has no signature block. Check the signature spots in step 1.",
+      "signer_duplicate": "The same person is in two signature blocks. Each person can sign in only one block.",
+      "roster_empty": "Add at least one person to the signer list."
     }
   },
   "ai": {
@@ -1019,7 +1066,8 @@
         "variant_outline": "Outline",
         "align": "Alignment"
       }
-    }
+    },
+    "sigRosterEmpty": "Signer list — one row per signer is added when you send"
   },
   "tab": {
     "title": "Docs",

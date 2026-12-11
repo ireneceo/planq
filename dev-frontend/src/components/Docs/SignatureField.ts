@@ -37,6 +37,8 @@ export interface SignatureFieldAttrs {
   item: SignatureItem;
   /** 2026-10-16 서명 칸 이름(«사인»·«회사 스탬프») — 한 사람에게 서명 칸이 둘 이상이면 이것으로 구별한다. sign 칸만 */
   caption?: string | null;
+  /** 2026-12-11 서명자 명단 칸 — 칸 1개가 보낼 때 정한 사람 수만큼 줄로 자란다(docs/SIGN_GROUP_DESIGN.md). sign 칸만 */
+  group?: boolean;
 }
 
 declare module '@tiptap/core' {
@@ -49,9 +51,13 @@ declare module '@tiptap/core' {
 
 export const SIGNATURE_FIELD_TAG = 'div[data-signature-field]';
 
+/** 칸 번호 글자 — ①~⑳, 넘으면 (21). 편집기·요청 창·메뉴가 같이 쓴다 */
+const CIRCLED = ['①', '②', '③', '④', '⑤', '⑥', '⑦', '⑧', '⑨', '⑩', '⑪', '⑫', '⑬', '⑭', '⑮', '⑯', '⑰', '⑱', '⑲', '⑳'];
+export function circledNo(n: number): string { return CIRCLED[n - 1] || `(${n})`; }
+
 export interface SignatureFieldOptions {
   /** 화면 문구는 밖에서 준다 — 확장 안에 글자를 박으면 i18n 을 벗어난다(PostEditor 가 t() 로 넘긴다) */
-  labels: { us: string; them: string; empty: string; sign?: string; date?: string; name?: string };
+  labels: { us: string; them: string; empty: string; sign?: string; date?: string; name?: string; roster?: string; rosterEmpty?: string };
 }
 
 export const SignatureField = Node.create<SignatureFieldOptions>({
@@ -94,6 +100,12 @@ export const SignatureField = Node.create<SignatureFieldOptions>({
         parseHTML: (el: HTMLElement) => el.getAttribute('data-caption'),
         renderHTML: (attrs: { caption?: string | null }) => (attrs.caption ? { 'data-caption': attrs.caption } : {}),
       },
+      // 서명자 명단 — 없으면 쓰지 않는다(옛 문서와 바이트가 같아야 한다)
+      group: {
+        default: false,
+        parseHTML: (el: HTMLElement) => el.getAttribute('data-group') === '1',
+        renderHTML: (attrs: { group?: boolean }) => (attrs.group ? { 'data-group': '1' } : {}),
+      },
     };
   },
 
@@ -109,7 +121,7 @@ export const SignatureField = Node.create<SignatureFieldOptions>({
     return {
       insertSignatureField: (attrs = {}) => ({ commands }) => commands.insertContent({
         type: this.name,
-        attrs: { slot: attrs.slot ?? 1, label: attrs.label ?? null, party: attrs.party ?? 'them', item: attrs.item ?? 'sign', ...(attrs.caption ? { caption: attrs.caption } : {}) },
+        attrs: { slot: attrs.slot ?? 1, label: attrs.label ?? null, party: attrs.party ?? 'them', item: attrs.item ?? 'sign', ...(attrs.caption ? { caption: attrs.caption } : {}), ...(attrs.group ? { group: true } : {}) },
       }),
     };
   },
@@ -131,13 +143,17 @@ export const SignatureField = Node.create<SignatureFieldOptions>({
       // «① 서명 · 가맹본부» — 번호로 누구의 칸인지, 종류로 무엇이 들어가는지 바로 보인다
       const kind = item === 'date' ? (L.date || 'Date') : item === 'name' ? (L.name || 'Name') : (L.sign || L.empty);
       const who = node.attrs.label || (node.attrs.party === 'us' ? L.us : L.them);
-      const circled = ['①', '②', '③', '④', '⑤', '⑥', '⑦', '⑧', '⑨', '⑩'][(Number(node.attrs.slot) || 1) - 1] || `(${node.attrs.slot})`;
+      const circled = circledNo(Number(node.attrs.slot) || 1);
       // 칸 이름이 있으면 «① 회사 스탬프 · 가맹본부» — 종류 대신 무엇을 넣을지 말한다
       const caption = item === 'sign' && node.attrs.caption ? String(node.attrs.caption) : null;
-      cap.textContent = item === 'sign' ? `${circled} ${caption || kind} · ${who}` : `${circled} ${kind}`;
+      const roster = item === 'sign' && !!node.attrs.group;
+      cap.textContent = roster
+        ? `${circled} ${node.attrs.label || L.roster || 'Signer list'}`
+        : item === 'sign' ? `${circled} ${caption || kind} · ${who}` : `${circled} ${kind}`;
       const line = document.createElement('div');
       line.className = 'pq-sig-field-line';
-      line.textContent = item === 'sign' ? this.options.labels.empty : '';
+      line.textContent = roster ? (L.rosterEmpty || '') : item === 'sign' ? this.options.labels.empty : '';
+      if (roster) dom.setAttribute('data-group', '1');
       dom.appendChild(cap);
       dom.appendChild(line);
       return { dom };
@@ -158,6 +174,8 @@ export function signatureFieldExtension(t: (k: string, o?: Record<string, unknow
       sign: t('editor.sigItemSign', { defaultValue: '서명' }) as string,
       date: t('editor.sigItemDate', { defaultValue: '서명일' }) as string,
       name: t('editor.sigItemName', { defaultValue: '이름' }) as string,
+      roster: t('sign.spots.rosterName', { defaultValue: '서명자 명단' }) as string,
+      rosterEmpty: t('editor.sigRosterEmpty', { defaultValue: '서명자 명단 — 보낼 때 정한 사람 수만큼 줄이 생겨요' }) as string,
     },
   });
 }

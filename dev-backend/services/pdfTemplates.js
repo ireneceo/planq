@@ -357,7 +357,9 @@ function nodeToHtml(n) {
         + `${a.label ? ` data-label="${escapeHtml(a.label)}"` : ''}`
         + `${a.item === 'date' || a.item === 'name' ? ` data-item="${a.item}"` : ''}`
         // 2026-10-16 서명 칸 이름(«사인»·«회사 스탬프») — 없으면 쓰지 않는다(옛 고정본과 같은 HTML)
-        + `${a.caption && !(a.item === 'date' || a.item === 'name') ? ` data-caption="${escapeHtml(String(a.caption).slice(0, 40))}"` : ''}></div>`;
+        + `${a.caption && !(a.item === 'date' || a.item === 'name') ? ` data-caption="${escapeHtml(String(a.caption).slice(0, 40))}"` : ''}`
+        // 2026-12-11 서명자 명단 칸 — signedDocument 가 표로 그린다. 없으면 쓰지 않는다(옛 고정본과 같은 HTML)
+        + `${(a.group === true || a.group === 1 || a.group === '1') && !(a.item === 'date' || a.item === 'name') ? ' data-group="1"' : ''}></div>`;
     case 'paragraph': return `<p>${inner}</p>`;
     case 'heading': return `<h${a.level || 2}>${inner}</h${a.level || 2}>`;
     case 'bulletList': return `<ul>${inner}</ul>`;
@@ -404,7 +406,7 @@ function postPdfHtml(post, author, business, sig) {
   let sigCss = '';
   if (sig && Array.isArray(sig.requests) && sig.requests.length) {
     const sd = require('./signedDocument');
-    bodyHtml = sd.injectSignatures(bodyHtml, sig.requests, sig.labels);
+    bodyHtml = sd.injectSignatures(bodyHtml, sig.requests, sig.labels, { rosterViewer: sig.rosterViewer });
     certHtml = sig.cert ? sd.certificateHtml(post, sig.requests, sig.labels) : '';
     sigCss = sd.SIGNED_CSS + (sig.cert ? sd.CERT_CSS : '');
   }

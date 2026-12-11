@@ -23,6 +23,8 @@ interface Props {
   /** 있으면 «PlanQ 파일에서 고르기» 를 보인다(2026-10-23 Irene «우리 플랜큐 파일에서는 왜 검색 못해?»).
    *  로그인한 멤버의 앱 안 서명만 넘긴다 — 공개 서명 페이지(무인증 외부 서명자)는 워크스페이스 파일을 볼 수 없다. */
   businessId?: number | null;
+  /** 서명자 명단 서명(2026-12-11) — 그리기만(이미지 올리기 탭 없음. 서버도 roster_draw_only 로 막는다) */
+  drawOnly?: boolean;
 }
 
 // 2026-10-21 Irene «서명 이미지 넣는게 너무 느려 … 큰 이미지를 누가 넣어도 제대로 줄여줘»
@@ -87,7 +89,7 @@ async function readImage(file: File): Promise<string> {
 
 interface ItemState { mode: 'draw' | 'image'; drawn: boolean; image: string | null; error: string | null; reading?: boolean }
 
-const SignatureItemsInput = React.forwardRef<SignatureItemsHandle, Props>(({ count, captions, disabled, onReadyChange, businessId }, ref) => {
+const SignatureItemsInput = React.forwardRef<SignatureItemsHandle, Props>(({ count, captions, disabled, onReadyChange, businessId, drawOnly }, ref) => {
   const { t } = useTranslation('qdocs');
   const n = Math.max(1, count || 1);
   const [items, setItems] = useState<ItemState[]>(() => Array.from({ length: n }, () => ({ mode: 'draw', drawn: false, image: null, error: null })));
@@ -204,6 +206,7 @@ const SignatureItemsInput = React.forwardRef<SignatureItemsHandle, Props>(({ cou
                   : t('signItems.one', { defaultValue: '서명' })}
               {captions?.[i] && n > 1 && <ItemNo>{t('signItems.nthShort', { n: i + 1, total: n, defaultValue: '{{n}} / {{total}}' })}</ItemNo>}
             </ItemName>
+            {drawOnly ? <ItemNo>{t('publicSign.rosterDrawOnly', { defaultValue: '명단 서명은 직접 그려 주세요.' })}</ItemNo> : (
             <Tabs role="radiogroup" aria-label={t('signItems.modeAria', { defaultValue: '서명 방법' }) as string}>
               {(['draw', 'image'] as const).map((m) => (
                 <Tab key={m} type="button" role="radio" aria-checked={it.mode === m} $on={it.mode === m} disabled={disabled}
@@ -212,6 +215,7 @@ const SignatureItemsInput = React.forwardRef<SignatureItemsHandle, Props>(({ cou
                 </Tab>
               ))}
             </Tabs>
+            )}
           </ItemHead>
           {/* 그리기 판은 감추기만 한다 — 이미지로 바꿨다 돌아와도 그린 것이 남는다 */}
           <PadBox $hidden={it.mode !== 'draw'}>

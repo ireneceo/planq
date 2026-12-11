@@ -17,7 +17,8 @@ async function postSignedView(post, req) {
 }
 
 // @param {boolean} withCert  증명서 장(이메일·IP 포함) — 멤버 PDF 만 true. 공개 링크 PDF 는 false.
-async function buildPostPdf(post, req, withCert) {
+// @param {object} [opts]  rosterViewer — 토큰으로 여는 PDF 는 서명자 명단에서 그 사람 줄만(docs/SIGN_GROUP_DESIGN.md §3-5)
+async function buildPostPdf(post, req, withCert, opts = {}) {
   let author = post.author ? { id: post.author.id, name: post.author.name } : null;
   // 워크스페이스 표시명 우선 (PDF 작성자도 닉네임)
   if (author?.id) {
@@ -32,7 +33,7 @@ async function buildPostPdf(post, req, withCert) {
   const { renderPdfFromHtml } = require('../services/pdfService');
   const { view, doc, labels } = await postSignedView(post, req);
   const html = postPdfHtml(doc, author, business?.toJSON() || {},
-    view ? { requests: view.requests, labels, cert: !!withCert } : null);
+    view ? { requests: view.requests, labels, cert: !!withCert, rosterViewer: opts.rosterViewer || null } : null);
   return renderPdfFromHtml(html);
 }
 

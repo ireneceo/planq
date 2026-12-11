@@ -30,6 +30,8 @@ function readItemImages(body, sr) {
   for (let i = 0; i < list.length; i += 1) {
     const it = list[i] || {};
     const mode = it.mode === 'image' ? 'image' : 'draw';
+    // 명단 서명은 그리기만 — 30명 × 7MB 이미지가 서명본 PDF 에 들어가지 않게(docs/SIGN_GROUP_DESIGN.md §3-3)
+    if (mode === 'image' && sr && sr.required_items && sr.required_items.roster) return { ok: false, code: 'roster_draw_only' };
     const b64 = String(it.b64 || '');
     if (!DATA_URL.test(b64)) return { ok: false, code: 'invalid_signature_image' };
     if (b64.length > (mode === 'image' ? MAX_IMAGE : MAX_DRAW)) return { ok: false, code: 'signature_image_too_large' };
@@ -55,7 +57,9 @@ function signatureItemsBySlot(contentSnapshot) {
     if (n.type === 'signatureField') {
       const slot = Number(n.attrs && n.attrs.slot) || 1;
       const item = n.attrs && (n.attrs.item === 'date' || n.attrs.item === 'name') ? n.attrs.item : 'sign';
-      const cur = out.get(slot) || { sign: 0, date: false, name: false, captions: [] };
+      const cur = out.get(slot) || { sign: 0, date: false, name: false, captions: [], group: false };
+      // 서명자 명단 칸(2026-12-11 docs/SIGN_GROUP_DESIGN.md) — 칸 1개가 여러 명으로 자란다. 명단은 서명 칸 1개 · 이름·서명일은 표 안에 있다
+      if (item === 'sign' && n.attrs && (n.attrs.group === true || n.attrs.group === 1 || n.attrs.group === '1')) cur.group = true;
       if (item === 'sign') { cur.sign += 1; cur.captions.push(captionOf(n.attrs && n.attrs.caption)); } else cur[item] = true;
       out.set(slot, cur);
     }
@@ -77,6 +81,10 @@ async function planRequiredItems({ kind, contentSnapshot, signers, userId, busin
   const bySlot = signatureItemsBySlot(contentSnapshot);
   const missing = (signers || []).filter((s) => !bySlot.get(Number(s.slot))?.sign);
   if (!bySlot.size || missing.length) return { ok: false, code: 'signature_fields_required' };
+  // 명단이 아닌 칸은 한 사람만 — 둘째 사람은 예전엔 조용히 문서 끝 영역으로 갔다(옛 번들이 group 을 떨어뜨린 문서도 여기 걸린다)
+  const perSlot = new Map();
+  for (const s of signers || []) perSlot.set(Number(s.slot), (perSlot.get(Number(s.slot)) || 0) + 1);
+  for (const [slot, n] of perSlot) if (n > 1 && !bySlot.get(slot)?.group) return { ok: false, code: 'signature_slot_taken' };
   const { User, Business } = require('../models');
   const u = await User.findByPk(userId, { attributes: ['date_format', 'language'], transaction });
   const b = await Business.findByPk(businessId, { attributes: ['timezone'], transaction });
@@ -87,8 +95,11 @@ async function planRequiredItems({ kind, contentSnapshot, signers, userId, busin
   };
   return {
     ok: true,
+    bySlot,
     requiredFor: (slot) => {
       const it = bySlot.get(Number(slot));
+      // 명단 칸 — 그리기 한 칸만(readItemImages 가 이미지 올리기를 막는다). 이름·서명일은 명단 표가 그린다
+      if (it && it.group) return { sign: 1, date: false, name: false, roster: true, ...meta };
       // captions — 칸마다 무엇을 넣을지(«사인»·«회사 스탬프»). 하나도 없으면 싣지 않는다(옛 요청과 같은 모양)
       return it ? { sign: it.sign, date: it.date, name: it.name, ...(it.captions.some(Boolean) ? { captions: it.captions } : {}), ...meta } : null;
     },
@@ -99,7 +110,7 @@ async function planRequiredItems({ kind, contentSnapshot, signers, userId, busin
 function publicRequiredItems(ri) {
   if (!ri) return null;
   const captions = Array.isArray(ri.captions) ? ri.captions.map(captionOf) : null;
-  return { sign: ri.sign, date: !!ri.date, name: !!ri.name, ...(captions && captions.some(Boolean) ? { captions } : {}) };
+  return { sign: ri.sign, date: !!ri.date, name: !!ri.name, ...(ri.roster ? { roster: true } : {}), ...(captions && captions.some(Boolean) ? { captions } : {}) };
 }
 
 /** 서명자가 채운 서명 칸 이미지 전부(칸 순서) — 사인 + 회사 스탬프처럼 여럿이면 여러 장(2026-10-16).

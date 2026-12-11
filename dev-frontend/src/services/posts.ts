@@ -334,6 +334,8 @@ export async function updatePost(id: number, patch: Partial<{
 export interface SignatureScope {
   files: { file_id: number; name: string | null; security_level: string; included: boolean }[];
   docs: { post_id: number; title: string; security_level: string; included: boolean }[];
+  /** 서명 메일 하루 한도(2026-12-11) — 보내는 사람 기준 */
+  mail_quota?: { max: number; used: number; remaining: number };
 }
 export async function fetchSignatureScope(postId: number): Promise<SignatureScope | null> {
   const r = await apiFetch(`/api/posts/${postId}/signature-scope`);
@@ -577,7 +579,7 @@ export interface SignatureRequest {
   party?: 'us' | 'them';
   signer_user_id?: number | null;
   // 서명 항목 (2026-10-05) — 이 서명자가 채울 서명 칸 수 · 서명일/이름 자리 유무. null = 옛 요청(서명 칸 1)
-  required_items?: { sign: number; date: boolean; name: boolean; captions?: (string | null)[] } | null;
+  required_items?: { sign: number; date: boolean; name: boolean; roster?: boolean; captions?: (string | null)[] } | null;
   kind?: 'sign' | 'confirm';
   // 서명 링크 — **받는 사람 본인**(GET /signatures/received)에게만 온다. 진행표·생성 응답에는 없다(0-C C-1).
   token?: string;

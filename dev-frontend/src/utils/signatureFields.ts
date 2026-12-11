@@ -7,6 +7,8 @@ export interface DocSignatureField {
   slot: number;
   party: 'us' | 'them';
   label: string | null;
+  /** 서명자 명단 칸(2026-12-11) — 이 칸 하나에 여러 명 */
+  group?: boolean;
 }
 
 type Node = { type?: string; attrs?: Record<string, unknown>; content?: Node[] };
@@ -32,6 +34,7 @@ export function readSignatureFields(contentJson: unknown): DocSignatureField[] {
           slot,
           party: n.attrs?.party === 'us' ? 'us' : 'them',
           label: (n.attrs?.label as string) || null,
+          ...(n.attrs?.group === true ? { group: true } : {}),
         });
       }
     }
@@ -48,7 +51,7 @@ export function nextSlot(fields: DocSignatureField[]): number {
 
 // ─── 서명자별 항목 수 (2026-10-05) — 요청 창 1단계 목록 · 서버 signatureItemsBySlot 과 같은 공식 ───
 // captions[i] = i번째 서명 칸에 들어갈 것(«사인»·«회사 스탬프») — 칸이 둘 이상이면 서명하는 사람이 칸을 구별할 유일한 단서다(2026-10-16)
-export interface SignerItems { slot: number; party: 'us' | 'them'; label: string | null; sign: number; date: boolean; name: boolean; captions: (string | null)[] }
+export interface SignerItems { slot: number; party: 'us' | 'them'; label: string | null; sign: number; date: boolean; name: boolean; captions: (string | null)[]; group?: boolean }
 /** 칸 이름 정리 — 서버 services/signatureItems.js captionOf 와 같은 규칙(앞뒤 공백·40자) */
 export const CAPTION_MAX = 40;
 export function captionOf(v: unknown): string | null {
@@ -92,6 +95,8 @@ export function readSignerItems(contentJson: unknown): SignerItems[] {
       const cur = map.get(slot) || { slot, party: 'them' as const, label: null, sign: 0, date: false, name: false, captions: [] };
       if (item === 'sign') {
         if (cur.sign === 0) { cur.party = n.attrs?.party === 'us' ? 'us' : 'them'; cur.label = (n.attrs?.label as string) || null; }
+        // 서명자 명단 칸(2026-12-11) — 서버 signatureItemsBySlot 과 같은 판정
+        if (n.attrs?.group === true) cur.group = true;
         cur.sign += 1;
         cur.captions.push(captionOf(n.attrs?.caption));
       } else cur[item] = true;
@@ -211,6 +216,27 @@ export function removeSignatureFields(contentJson: unknown): Node {
     : n);
   const next = walk(doc);
   // 빈 문서는 문단 하나를 남긴다 — content 가 빈 doc 은 편집기가 거절한다.
+  if (!Array.isArray(next.content) || next.content.length === 0) next.content = [{ type: 'paragraph' }];
+  return { ...next, type: 'doc' };
+}
+
+// ─── 서명자 명단 칸 (2026-12-11, docs/SIGN_GROUP_DESIGN.md §2-1) ──────────────
+/** 문서 끝에 명단 칸 하나를 더한 새 문서 — 번호는 다음 번호. 이미 명단 칸이 있으면 그대로(문서당 1개) */
+export function appendRosterField(contentJson: unknown): Node {
+  const doc = parseDoc(contentJson) || { type: 'doc', content: [] };
+  const signers = readSignerItems(doc);
+  if (signers.some((s) => s.group)) return doc;
+  const slot = signers.reduce((m, s) => Math.max(m, s.slot), 0) + 1;
+  const content = Array.isArray(doc.content) ? doc.content : [];
+  return { ...doc, type: 'doc', content: [...content, { type: 'signatureField', attrs: { slot, party: 'them', label: null, item: 'sign', group: true } }] };
+}
+/** 명단 칸만 걷어 낸 새 문서 */
+export function removeRosterField(contentJson: unknown): Node {
+  const doc = parseDoc(contentJson) || { type: 'doc', content: [] };
+  const walk = (n: Node): Node => (Array.isArray(n.content)
+    ? { ...n, content: n.content.filter((c) => !(c?.type === 'signatureField' && c.attrs?.group === true)).map(walk) }
+    : n);
+  const next = walk(doc);
   if (!Array.isArray(next.content) || next.content.length === 0) next.content = [{ type: 'paragraph' }];
   return { ...next, type: 'doc' };
 }

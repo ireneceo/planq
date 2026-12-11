@@ -106,6 +106,14 @@ const SIGNED_CSS = `
 .pq-sig-no { color: #B91C1C; font-size: 12px; font-weight: 700; padding: 6px 0; }
 .pq-sig-item { display: inline-block; min-width: 120px; padding: 2px 6px; border-bottom: 1px dashed #CBD5E1; color: #94A3B8; font-size: 13px; }
 .pq-sig-item.pq-sig-filled { color: #0F172A; border-bottom-color: #14B8A6; }
+.pq-sig-roster-table { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 4px; }
+.pq-sig-roster-table th, .pq-sig-roster-table td { border-bottom: 1px solid #E2E8F0; padding: 6px 8px; text-align: left; vertical-align: middle; }
+.pq-sig-roster-table th { color: #64748B; font-weight: 600; font-size: 11px; }
+.pq-sig-roster-table tr { break-inside: avoid; }
+.pq-sig-roster-table td:first-child, .pq-sig-roster-table th:first-child { width: 40px; color: #64748B; }
+.pq-sig-roster-img { display: block; max-height: 40px; max-width: 160px; }
+.pq-sig-roster-empty { color: #94A3B8; }
+.pq-sig-roster-foot { font-size: 12px; color: #64748B; margin-top: 6px; }
 `;
 
 /**
@@ -114,15 +122,28 @@ const SIGNED_CSS = `
  * @param {Array}  reqs    SignatureRequest 들 (같은 문서의 sign 요청)
  * @param {object} labels  화면 문구 (서버 문자열이라 i18n 가드 밖 — 호출부가 언어를 고른다)
  */
-function injectSignatures(html, reqs, labels) {
-  const L = { us: '보내는 쪽', them: '받는 쪽', empty: '서명 전', verified: '전자서명 확인됨', dateEmpty: '서명일', nameEmpty: '이름', ...(labels || {}) };
+function injectSignatures(html, reqs, labels, opts = {}) {
+  const L = { us: '보내는 쪽', them: '받는 쪽', empty: '서명 전', verified: '전자서명 확인됨', dateEmpty: '서명일', nameEmpty: '이름',
+    rosterTitle: '서명자 명단', rosterNo: '번호', rosterName: '이름', rosterSign: '서명', rosterDate: '서명일', rosterOthers: '외 {{total}}명 중 {{signed}}명 서명', ...(labels || {}) };
   const signs = (reqs || []).filter((r) => r.kind !== 'confirm');
   const bySlot = new Map();
-  for (const r of signs) if (r.slot != null) bySlot.set(Number(r.slot), r);
+  const allBySlot = new Map();   // 명단 칸 — 한 칸에 여러 행(id 순)
+  for (const r of signs) {
+    if (r.slot == null) continue;
+    bySlot.set(Number(r.slot), r);
+    if (!allBySlot.has(Number(r.slot))) allBySlot.set(Number(r.slot), []);
+    allBySlot.get(Number(r.slot)).push(r);
+  }
   const used = new Set();
   const signIndex = new Map();   // 서명자별 «몇 번째 서명 칸» — 사인·스탬프 칸이 여럿일 때 item_images 순서
   let out = String(html || '').replace(FIELD_RE, (tag) => {
     const slot = Number(attrOf(tag, 'slot') || 1);
+    // 서명자 명단 칸(2026-12-11, docs/SIGN_GROUP_DESIGN.md §3-5) — 그 칸의 행 전부를 표로. 명단 아닌 칸은 아래 그대로(바이트 단위 같음)
+    if (attrOf(tag, 'group') === '1' && !attrOf(tag, 'item')) {
+      const rows = (allBySlot.get(slot) || []).slice().sort((a, b) => a.id - b.id);
+      rows.forEach((r) => used.add(r.id));
+      return rosterHtml(rows, L, slot, attrOf(tag, 'label'), opts.rosterViewer || null);
+    }
     const party = attrOf(tag, 'party') === 'us' ? 'us' : 'them';
     const item = attrOf(tag, 'item');
     const sr = bySlot.get(slot) || null;
@@ -139,6 +160,48 @@ function injectSignatures(html, reqs, labels) {
     out += `<div class="pq-sig-zone">${rest.map((r) => fieldHtml(null, r.party === 'us' ? 'us' : 'them', r, L, r.slot)).join('')}</div>`;
   }
   return out;
+}
+
+// 명단 표의 이름 — 이름이 없으면 이메일 앞부분을 가린 것(ab***@site.com). 이메일 원문은 표에 싣지 않는다
+function rosterName(r) {
+  if (r.signer_name) return r.signer_name;
+  const m = /^([^@]*)@(.*)$/.exec(String(r.signer_email || ''));
+  return m ? `${m[1].slice(0, 2)}***@${m[2]}` : '';
+}
+function rosterCell(r, L) {
+  if (r.status === 'signed') {
+    const items = Array.isArray(r.item_images) ? r.item_images : [];
+    const src = (items[0] && items[0].b64) || r.signature_image_b64;
+    return src && /^data:image\/(png|jpe?g|webp);base64,/i.test(src) ? `<img class="pq-sig-roster-img" src="${escapeHtml(src)}" alt="" />` : escapeHtml(L.verified);
+  }
+  if (r.status === 'rejected') return `<span class="pq-sig-no">${escapeHtml(r.rejected_kind === 'revise' ? (L.revised || L.rejected) : L.rejected)}</span>`;
+  return `<span class="pq-sig-roster-empty">${escapeHtml(L.empty)}</span>`;
+}
+/**
+ * 서명자 명단 표. viewerId 가 있으면(토큰으로 여는 화면·PDF) 그 사람 줄만 + «외 N명 중 M명 서명».
+ *   그 줄에만 data-slot 을 단다 — 서명 화면의 «내 칸 강조» 가 그대로 잡는다.
+ */
+function rosterHtml(rows, L, slot, label, viewerId) {
+  const cap = `<div class="pq-sig-cap">${escapeHtml(label || L.rosterTitle)}</div>`;
+  const head = `<thead><tr><th>${escapeHtml(L.rosterNo)}</th><th>${escapeHtml(L.rosterName)}</th><th>${escapeHtml(L.rosterSign)}</th><th>${escapeHtml(L.rosterDate)}</th></tr></thead>`;
+  if (!rows.length) return `<div class="pq-sig pq-sig-roster" data-slot="${escapeHtml(String(slot))}">${cap}<div class="pq-sig-empty">${escapeHtml(L.empty)}</div></div>`;
+  const line = (r, i, mine) => `<tr${mine ? ` data-slot="${escapeHtml(String(slot))}" data-party="${r.party === 'us' ? 'us' : 'them'}" class="pq-sig-roster-me"` : ''}>`
+    + `<td>${i + 1}</td><td>${escapeHtml(rosterName(r))}</td><td>${rosterCell(r, L)}</td>`
+    + `<td>${r.status === 'signed' ? escapeHtml(signDate(r.signed_at, r.required_items)) : ''}</td></tr>`;
+  let body;
+  let foot = '';
+  if (viewerId) {
+    const idx = rows.findIndex((r) => r.id === viewerId);
+    body = idx >= 0 ? line(rows[idx], idx, true) : '';
+    const others = rows.filter((r) => r.id !== viewerId);
+    const signedN = others.filter((r) => r.status === 'signed').length;
+    if (others.length) foot = `<div class="pq-sig-roster-foot">${escapeHtml(String(L.rosterOthers).replace('{{total}}', String(others.length)).replace('{{signed}}', String(signedN)))}</div>`;
+  } else {
+    body = rows.map((r, i) => line(r, i, false)).join('');
+  }
+  return `<div class="pq-sig pq-sig-roster">${cap}`
+    + (body ? `<table class="pq-sig-roster-table">${head}<tbody>${body}</tbody></table>` : '')
+    + foot + `</div>`;
 }
 
 /** 증명서 — 서명본 마지막 장. «무엇에 누가 언제 서명했는가» 를 한 장으로. */
@@ -183,11 +246,13 @@ const CERT_CSS = `
 const LABELS = {
   ko: {
     us: '보내는 쪽', them: '받는 쪽', empty: '서명 전', verified: '전자서명 확인됨', rejected: '서명 거절', revised: '수정 요청', dateEmpty: '서명일', nameEmpty: '이름',
+    rosterTitle: '서명자 명단', rosterNo: '번호', rosterName: '이름', rosterSign: '서명', rosterDate: '서명일', rosterOthers: '외 {{total}}명 중 {{signed}}명 서명',
     title: '전자서명 증명서', docTitle: '문서', hash: '문서 지문(SHA-256)', signer: '서명자',
     email: '이메일', verifiedAt: '본인 확인', signedAt: '서명 시각', ip: 'IP', side: '구분', none: '—',
   },
   en: {
     us: 'Sender', them: 'Recipient', empty: 'Not signed', verified: 'e-signature verified', rejected: 'Declined', revised: 'Changes requested', dateEmpty: 'Date', nameEmpty: 'Name',
+    rosterTitle: 'Signer list', rosterNo: 'No.', rosterName: 'Name', rosterSign: 'Signature', rosterDate: 'Date', rosterOthers: '{{signed}} of {{total}} others have signed',
     title: 'E-signature certificate', docTitle: 'Document', hash: 'Document fingerprint (SHA-256)',
     signer: 'Signer', email: 'Email', verifiedAt: 'Identity verified', signedAt: 'Signed at',
     ip: 'IP', side: 'Party', none: '—',

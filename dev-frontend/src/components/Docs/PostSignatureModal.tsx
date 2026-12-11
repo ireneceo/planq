@@ -1,9 +1,4 @@
-// 서명 받기 모달 — 30년차 디자이너 수준
-// - 서명자 입력 N행 (이메일+이름) · 키보드 친화 (Enter 새 행, ↑↓ 이동, Backspace 빈 행 삭제)
-// - 만료일 quick chip (7/14/30일) + 직접 선택
-// - 메모 (선택)
-// - 채팅 발송 토글 (post.conversation_id 또는 project_id 의 첫 customer 채널 자동)
-// - 발송 → 결과 화면 (✓ + 진행 상태 확인 / 닫기)
+// 서명 받기 모달 — 서명자(칸마다 · 명단 칸은 SignRosterInput) · 만료일 · 메모 · 채팅 카드 토글 · 발송 → 결과 화면
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
@@ -24,6 +19,8 @@ import SignViewOtpToggle from './SignViewOtpToggle';
 import SignOutboundScope from './SignOutboundScope';
 import BillingTermsSection from './BillingTermsSection';
 import SignSlotThemInput from './SignSlotThemInput';
+import SignRosterInput, { rosterSignerPayload, ROSTER_MAX, type RosterEntry } from './SignRosterInput';
+import { circledNo } from './SignatureField';
 import { SignerFields, SignerEmailInput, SignerNameInput } from './signerInputs';
 import { SignStepsBar, SignRecipients, useSignatureLock } from './SignRequestSteps';
 import { useAuth } from '../../contexts/AuthContext';
@@ -97,6 +94,7 @@ const PostSignatureModal: React.FC<Props> = ({ open, onClose, post, onSent, onPo
   };
   // 칸 → 서명자. 받는 쪽은 email/name, 보내는 쪽은 멤버 user_id.
   const [slotMap, setSlotMap] = useState<Record<number, { email: string; name: string; userId: number | null }>>({});
+  const [rosterMap, setRosterMap] = useState<Record<number, RosterEntry[]>>({});   // 서명자 명단 칸 — 칸 번호별 여러 명(2026-12-11)
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<{ count: number; inApp: number; viaChat: boolean; convId: number | null } | null>(null);
@@ -105,7 +103,7 @@ const PostSignatureModal: React.FC<Props> = ({ open, onClose, post, onSent, onPo
   const [resendRows, setResendRows] = useResendPrefill({
     open, postId: post.id,
     defaultNote: t('sign.resendNoteDefault', { defaultValue: '요청하신 수정 사항을 반영했습니다.' }) as string,
-    setKind, setNote, setSlotMap,
+    setKind, setNote, setSlotMap, setRosterMap,
     setSigners: (rows) => setSigners(rows.map((r) => ({ id: nextRowId++, ...r }))),
   });
 
@@ -263,13 +261,16 @@ const PostSignatureModal: React.FC<Props> = ({ open, onClose, post, onSent, onPo
 
   const validSigners = signers.filter(s => EMAIL_RE.test(s.email.trim()));
   // 칸 배정 모드 — 칸 하나라도 비면 보내지 않는다. 빈 칸으로 보내면 그 칸은 영영 서명되지 않는다.
-  const slotPayload = useMemo(() => fields.map(f => {
+  const rosterMax = ROSTER_MAX - fields.filter(f => !f.group).length;
+  const slotPayload = useMemo(() => fields.flatMap(f => {
+    if (f.group) return rosterSignerPayload(f.slot, rosterMap[f.slot] || []);
     const v = slotMap[f.slot] || { email: '', name: '', userId: null };
-    return f.party === 'us'
+    return [f.party === 'us'
       ? { slot: f.slot, party: 'us' as const, user_id: v.userId ?? undefined, email: '', name: v.name.trim() || undefined }
-      : { slot: f.slot, party: 'them' as const, email: v.email.trim().toLowerCase(), name: v.name.trim() || undefined };
-  }), [fields, slotMap]);
-  const slotsFilled = slotPayload.every(p => (p.party === 'us' ? !!p.user_id : EMAIL_RE.test(p.email)));
+      : { slot: f.slot, party: 'them' as const, email: v.email.trim().toLowerCase(), name: v.name.trim() || undefined }];
+  }), [fields, slotMap, rosterMap]);
+  const slotsFilled = slotPayload.every(p => (p.party === 'us' ? !!p.user_id : EMAIL_RE.test(p.email)))
+    && fields.every(f => !f.group || ((rosterMap[f.slot]?.length || 0) > 0 && (rosterMap[f.slot]?.length || 0) <= rosterMax));
   const canSubmit = !needsFields && (useSlots ? slotsFilled : validSigners.length > 0) && !busy;
 
   const submit = async () => {
@@ -295,7 +296,8 @@ const PostSignatureModal: React.FC<Props> = ({ open, onClose, post, onSent, onPo
       setDone({ count: r.signatures.length - inApp, inApp, viaChat: !!r.chat_message_id, convId: sendChat && convId ? convId : null });
       onSent(r.signatures, r.visibility_raised);
     } catch (e) {
-      setError(((e as Error).message) || (t('sign.failed', '서명 요청 실패') as string));
+      const code = (e as Error).message;   // 서버 코드 → 문구(단체 서명 상한·메일 한도·칸 중복 — 2026-12-11). 모르는 코드는 그대로
+      setError((code && t(`sign.errCode.${code}`, { defaultValue: code })) || (t('sign.failed', '서명 요청 실패') as string));
     } finally {
       setBusy(false);
     }
@@ -386,6 +388,8 @@ const PostSignatureModal: React.FC<Props> = ({ open, onClose, post, onSent, onPo
               {useSlots ? (
                 <SlotList data-testid="sign-slot-list">
                   {fields.map(f => {
+                    if (f.group) return <SignRosterInput key={f.slot} slot={f.slot} label={f.label} entries={rosterMap[f.slot] || []} max={rosterMax} circled={circledNo(f.slot)}
+                      contacts={contactOptions} members={memberOptions} taken={fields.filter(o => !o.group).map(o => slotMap[o.slot]).filter(Boolean)} onChange={(next) => setRosterMap(prev => ({ ...prev, [f.slot]: next }))} />;
                     const v = slotMap[f.slot] || { email: '', name: '', userId: null };
                     const invalid = f.party === 'them' && !!v.email && !EMAIL_RE.test(v.email.trim());
                     return (
@@ -484,11 +488,9 @@ const PostSignatureModal: React.FC<Props> = ({ open, onClose, post, onSent, onPo
 
             {(!stepped || step === 3) && <>
             {stepped && (
-              <SignRecipients rows={useSlots
-                ? fields.map((f) => {
-                  const v = slotMap[f.slot] || { email: '', name: '', userId: null };
-                  return { key: String(f.slot), label: f.label, party: f.party, name: v.name, email: f.party === 'us' ? '' : v.email };
-                })
+              <SignRecipients postId={post.id} rows={useSlots
+                ? fields.flatMap((f) => (f.group ? (rosterMap[f.slot] || []).map((e) => ({ key: `${f.slot}-${e.key}`, label: f.label, party: (e.userId ? 'us' : 'them') as 'us' | 'them', name: e.name, email: e.email, roster: true }))
+                  : [{ key: String(f.slot), label: f.label, party: f.party, name: (slotMap[f.slot] || { name: '' }).name, email: f.party === 'us' ? '' : (slotMap[f.slot] || { email: '' }).email }]))
                 : validSigners.map((v) => ({ key: String(v.id), label: null, party: 'them' as const, name: v.name, email: v.email }))} />
             )}
             <SignOutboundScope postId={post.id} open={open} vlevel={post.vlevel} projectId={post.project_id ?? null} securityLevel={post.security_level ?? null} />
