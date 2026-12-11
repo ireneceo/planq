@@ -60,6 +60,11 @@ async function run() {
     const editor = await page.waitForSelector('[data-testid="mail-reply-composer"] [contenteditable="true"]', { timeout: 20000 });
     await editor.click();
     await page.keyboard.type('[확인용] 검색 후 답장 카나리');
+    // 검색 첫 결과가 우리 주소에서 온 메일이면 답장 받는 사람이 비어 «받는 사람을 넣어 주세요» 로 멈춘다(제품 동작이 맞다).
+    //   이 카나리는 받는 사람이 아니라 «보낸 뒤 목록» 을 재므로, 비었으면 가짜 주소를 넣는다 — 요청은 위에서 가로챈다(발송 0).
+    //   (2026-12-12: 12-10 밤 검사부터 첫 결과가 그런 메일이라 POST 0 → 실패)
+    const toEmpty = await page.$eval('[data-testid="reply-to"]', (el) => !/@/.test(el.textContent || '') && !Array.from(el.querySelectorAll('input')).some((i) => /@/.test(i.value)));
+    if (toEmpty) { await page.click('[data-testid="reply-to"] input'); await page.keyboard.type('canary@example.invalid,'); }
     const sendBtn = await page.evaluateHandle(() => Array.from(document.querySelectorAll('[data-testid="mail-reply-composer"] button'))
       .find((x) => x.textContent && x.textContent.trim() === '보내기'));
     if (!sendBtn || !(await sendBtn.asElement())) { P('보내기 버튼을 찾았다', false, '없음'); return results; }

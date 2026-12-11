@@ -39,14 +39,21 @@ async function run() {
       await page.evaluate(() => { for (const el of document.querySelectorAll('button')) {
         const t = (el.getAttribute('aria-label') || '').trim(); if (/열기|expand/i.test(t)) { el.click(); return; } } });
       await b.sleep(1200);
-      const opened = await page.evaluate(() => { const r = document.querySelector('[data-testid="docs-row"]'); if (!r) return false; r.click(); return true; });
-      await b.sleep(2500);
-      const edited = await page.evaluate(() => {
-        const btn = [...document.querySelectorAll('button')].find((e) => /^편집$/.test((e.textContent || '').trim()) && e.offsetParent !== null);
-        if (!btn) return false; btn.click(); return true;
-      });
-      await b.sleep(2000);
-      const before = await page.evaluate(measure);
+      // 맨 위 행이 글 편집기가 없는 자료(표·설문·서명 잠금)일 수 있다 — 편집기가 뜨는 행을 앞 5개 중에서 찾는다.
+      //   (2026-12-12: 남은 health-check 표 «[health] survey secret» 이 맨 위라 12-10·12-11 밤 «판정 불가»)
+      let opened = false; let edited = false; let before = { editorW: -1, grid: null };
+      for (let i = 0; i < 5 && before.editorW <= 0; i++) {
+        if (i > 0) { await b.goto(page, '/docs'); await b.sleep(2500); }
+        opened = await page.evaluate((idx) => { const r = document.querySelectorAll('[data-testid="docs-row"]')[idx]; if (!r) return false; r.click(); return true; }, i);
+        if (!opened) break;
+        await b.sleep(2500);
+        edited = await page.evaluate(() => {
+          const btn = [...document.querySelectorAll('button')].find((e) => /^편집$/.test((e.textContent || '').trim()) && e.offsetParent !== null);
+          if (!btn) return false; btn.click(); return true;
+        });
+        await b.sleep(2000);
+        before = await page.evaluate(measure);
+      }
       // 검사 대상이 성립했는지부터 — 문서를 못 열었거나 편집에 못 들어갔으면 **판정 불가(실패)**
       if (!opened || !edited || before.editorW <= 0) {
         results.push({ name: `${vw}px`, ok: false,
