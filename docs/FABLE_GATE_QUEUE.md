@@ -1,5 +1,9 @@
 # Fable 게이트 대기열 → **판정 기록 보관소** (2026-10-08 부터)
 
+### 2026-12-11 외부 AI «확인 필요» 읽기 get_attention_items — 방 153c0bd5 · 완료 검증 1차 FAIL(차단 1 워크스페이스 AI 메일 스위치 우회 · 차단 2 메뉴 권한 미확인) → 고침(종류마다 scope→메일 스위치→assertMenu, search.js gateOf 와 같은 순서 · 가드 agentsurface 5줄) → 2차 PASS
+- 근거: total = 화면 /api/dashboard/todo (owner ws6 139·member1 57·member2 23·owner ws7 4) · 스위치 꺼짐 흉내 → 메일 내용 0·total 불변 · 메뉴별 none 흉내 → 그 종류만 빠짐 · 청구·초대·서명 의견 누출 0 · 허용 밖 워크스페이스 거절 · 가드 양성 대조 4줄 각각 뒤집힘.
+- 비차단(남김): ① 운영 AGENT_MAIL_SEND_ENABLED·AGENT_CHAT_CUSTOMER_ENABLED 값 미확인 — 예약 실행 금지선은 문구뿐(결정서 §3-5 «켜져 있으면 안내 전에 따로 판정») ② 초대는 이메일 기준이라 다른 워크스페이스 초대도 total 에(화면과 같은 숫자).
+
 ### 2026-12-11 근태 «사무실 네트워크(와이파이) 확인» — 방 7a563462 · 설계 `docs/ATTENDANCE_OFFICE_NETWORK_DESIGN.md`(decision·design DESIGN-FIX 반영) · 커밋 56244f1ee·8abc766a9 · 완료 검증 VERDICT: PASS (차단 0)
 - 비차단 8: ① 대표 본인 하루 장소 칸이 조용히 무시 → 고침(칸 숨김) ② req.ip 직접 읽기 금지 가드 없음 ③ 네트워크 0개로 켜면 전원 «밖» → 고침(켤 때 경고) ④ 통계에 «확인 안 됨» 일수 없음 → 고침 ⑤ 위젯 문구에 사무실 이름 없음·켠 대표에게도 안내 ⑥ place-reason 404/403 존재 노출(작음) ⑦ 상시 e2e 카나리 없음 ⑧ 임의 /32 등록의 의미를 위키·개인정보 문구에
 - 배포 조건: 운영 nginx 겹 수 실측 못 함 — 배포 직후 «지금 접속한 곳» 이 87.106.*.*·사설이면 그날은 켜지 않게 안내 · 개인정보 문구 게시는 Irene(법률 검토)

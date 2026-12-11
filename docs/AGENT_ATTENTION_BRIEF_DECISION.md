@@ -1,7 +1,7 @@
 # 외부 AI(Claude·ChatGPT)가 «확인 필요» 를 매일·정기적으로 알려 주기 — 판단 (2026-12-11 · [Fable] decision · 방 153c0bd5)
 
 > Irene 원문: «클로드나 챗지피티에서 확인필요 미리 알리기 설정을 매일이나 정기일정 하면 자동으로 알려주게 못해? 그리고 일도 진행하게 도와주고. 아니면 우리가 일하는 걸 보고 따라하게 안내할 방법 있나? Fable 판단»
-> 상태: **판단만 · 구현 전 Irene 승인 기다림** (규모 중)
+> 상태: Irene «권고대로» (2026-12-11) → **구현됨** — `services/agent/tools/attention.js` · registry `get_attention_items` · MCP 안내문 2줄 · 프로필 «연결된 AI 앱» [문구 복사] · 도움말 connect-chatgpt-claude 절. 운영 메일발송·고객방 스위치 값은 확인 못 함(운영 접속 거부 — Irene 확인 필요).
 
 ## 0. 결론
 **된다.** Claude(claude.ai «예약된 작업»)·ChatGPT(예약 작업)는 이제 정해진 시각에 연결된 앱(= PlanQ 연결)을 불러 쓸 수 있다.

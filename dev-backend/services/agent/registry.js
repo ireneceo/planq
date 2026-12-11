@@ -12,6 +12,7 @@ const mail = require('./tools/mail');
 const mailSend = require('./tools/mail_send');
 const content = require('./tools/content');
 const search = require('./tools/search');
+const attention = require('./tools/attention');
 const docsw = require('./tools/docs_write');
 const filesw = require('./tools/files_write');
 const filesa = require('./tools/files_attach');
@@ -475,6 +476,13 @@ const TOOLS = [
       max_chars: z.number().int().min(100).max(20000).optional().describe('Default 6,000'),
     },
     handler: (p, a) => content.getKnowledgeItem(p, a),
+  },
+  // ── 2026-12-11 — «확인 필요» 그대로(Fable decision B · docs/AGENT_ATTENTION_BRIEF_DECISION.md). 숫자는 화면·위젯과 같은 computeTodo 한 벌 ──
+  {
+    name: 'get_attention_items', risk: 'LOW', write: false, scopes: [],
+    description: 'What needs my attention in PlanQ right now — the same «needs attention» list and number the user sees in PlanQ (tasks requested of me, mail needing a reply, unread chats, schedule responses, consultation requests, client follow-ups, signatures, approvals). Use this first when the user asks what to check or do today, for a daily or morning briefing, or when running a scheduled check. total is the exact badge number — say that number; do not recount. Items this connection may not read are given as counts with a PlanQ link (not_shown_here). Read-only. If you run without the user present (a scheduled task), only read, summarize, suggest and save drafts — do not change or send anything.',
+    input: {},
+    handler: (p) => attention.getAttentionItems(p),
   },
   {
     name: 'search_all', risk: 'LOW', write: false, scopes: [],

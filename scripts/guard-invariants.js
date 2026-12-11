@@ -1527,6 +1527,16 @@ function checkAgentSurface() {
     }
     if (fs.existsSync(cueToolsF) && /create_upload_link/.test(read(cueToolsF))) bad.push('services/cue_tools.js: create_upload_link — 외부 AI 앱 전용');
     if (fs.existsSync(svcF) && /create_upload_link/.test(read(svcF))) bad.push('services/agent_oauth/service.js: 서버 열쇠에 create_upload_link 가 있음');
+    // «확인 필요» 읽기(2026-12-11 · docs/AGENT_ATTENTION_BRIEF_DECISION.md) — 숫자는 computeTodo 한 벌 · 내용 문은 그 종류 읽기 도구와 같은 문
+    const attF = path.join(dir, 'tools/attention.js');
+    if (fs.existsSync(attF)) {
+      const at = strip(attF);
+      if (!/computeTodo\(/.test(at)) bad.push('services/agent/tools/attention.js: computeTodo 를 부르지 않음 — 확인 필요 숫자의 두 번째 공식이 된다');
+      if (/computeTodo\([^)]*,\s*null\s*\)/.test(at) || !/computeTodo\([^)]*p\.businessId\s*\)/.test(at)) bad.push('services/agent/tools/attention.js: computeTodo 에 토큰 워크스페이스(p.businessId)를 넘기지 않음 — 전 워크스페이스 합산');
+      if (!/assertMenu\(/.test(at)) bad.push('services/agent/tools/attention.js: 메뉴 권한(assertMenu) 문 없음 — 화면에서 닫힌 메뉴 내용이 AI 로 나간다');
+      if (!/workspaceMailAllowed\(/.test(at)) bad.push('services/agent/tools/attention.js: 워크스페이스 AI 메일 스위치(workspaceMailAllowed) 문 없음 — 스위치를 꺼도 메일 제목이 나간다');
+      if (/billing:\s*\[/.test(at)) bad.push('services/agent/tools/attention.js: 청구 종류에 읽기 문을 열었다 — 제목에 거래처·금액(재무 봉쇄)');
+    }
   }
   report('agentsurface', `AI 에이전트 표면 불변식 (파일 ${files.length})`, bad.length === 0, bad);
 }

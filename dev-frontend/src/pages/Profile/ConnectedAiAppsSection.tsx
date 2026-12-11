@@ -86,6 +86,11 @@ const ConnectedAiAppsSection: React.FC<{ businessId: number }> = ({ businessId }
   const copy = async () => {
     try { await navigator.clipboard.writeText(connectorUrl); setCopied(true); setTimeout(() => setCopied(false), 2000); } catch { /* 복사 불가 환경 — 주소는 화면에 보인다 */ }
   };
+  // 매일 «확인 필요» 문구(2026-12-11 · Fable decision B) — AI 앱 예약 기능에 붙여 넣을 글. 서버 도구 get_attention_items 와 짝.
+  const [briefCopied, setBriefCopied] = useState(false);
+  const copyBrief = async () => {
+    try { await navigator.clipboard.writeText(t('aiApps.briefPrompt')); setBriefCopied(true); setTimeout(() => setBriefCopied(false), 2000); } catch { /* 문구는 화면에 보인다 */ }
+  };
 
   return (
     <Section data-testid="connected-ai-apps" id="ai" ref={rootRef as React.RefObject<HTMLDivElement>}>
@@ -115,6 +120,17 @@ const ConnectedAiAppsSection: React.FC<{ businessId: number }> = ({ businessId }
         <StepHint data-testid="ai-apps-update-hint">{t('aiApps.updateHint')}</StepHint>
         <HelpLink href="/guide/a/connect-chatgpt-claude" target="_blank" rel="noopener noreferrer">{t('aiApps.helpLink')} ↗</HelpLink>
       </HowTo>
+      <BriefBox data-testid="ai-apps-brief">
+        <BriefTitle>{t('aiApps.briefTitle')}</BriefTitle>
+        <StepHint>{t('aiApps.briefSub')}</StepHint>
+        <UrlRow>
+          <BriefText data-testid="ai-apps-brief-text">{t('aiApps.briefPrompt')}</BriefText>
+        </UrlRow>
+        <UrlRow>
+          <CopyBtn type="button" data-testid="ai-apps-brief-copy" onClick={copyBrief}>{briefCopied ? t('aiApps.copied') : t('aiApps.briefCopy')}</CopyBtn>
+        </UrlRow>
+        <StepHint>{t('aiApps.briefHint')}</StepHint>
+      </BriefBox>
       {items === null ? null : items.length === 0 ? (
         <Empty><span>{failed ? t('aiApps.loadFailed') : t('aiApps.empty')}</span></Empty>
       ) : (
@@ -203,6 +219,16 @@ const Url = styled.code`
   flex: 1 1 220px; min-width: 0; overflow-wrap: anywhere;
   padding: 6px 10px; background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 6px;
   font-size: 0.75rem; color: #0F172A;
+`;
+const BriefBox = styled.div`
+  display: flex; flex-direction: column; gap: 6px; margin-top: 12px; padding: 12px 14px;
+  background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 8px;
+`;
+const BriefTitle = styled.div`font-size: 0.8125rem; font-weight: 600; color: #0F172A;`;
+const BriefText = styled.p`
+  flex: 1 1 220px; min-width: 0; margin: 0; overflow-wrap: anywhere; white-space: pre-wrap;
+  padding: 8px 10px; background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 6px;
+  font-size: 0.75rem; line-height: 1.6; color: #334155;
 `;
 const CopyBtn = styled.button`
   height: 32px; padding: 0 12px; border-radius: 6px; cursor: pointer;

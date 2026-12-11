@@ -408,7 +408,12 @@
       "clients_write": "Q sales 에 고객·문의 추가하기",
       "chat_read": "Q talk 대화방·메시지 읽기",
       "chat_write": "확인 후 내부 대화방에 글 올리기"
-    }
+    },
+    "briefTitle": "매일 확인 필요 알림 받기",
+    "briefSub": "ChatGPT·Claude 의 예약 기능에 아래 문구를 넣고 매일 아침 시각을 고르면, 정한 시각마다 PlanQ «확인 필요» 를 요약해 알려 줍니다.",
+    "briefPrompt": "PlanQ 의 get_attention_items 로 내 «확인 필요» 목록을 가져와 줘. 전체 건수는 받은 숫자 그대로 말하고, 급함·오늘·기다림·이번 주로 나눠 짧게 요약해 줘. 항목마다 PlanQ 링크를 붙이고, 무엇부터 하면 좋을지 3가지 제안해 줘. 답장이 필요한 메일은 PlanQ 에 답장 초안만 저장해도 돼. 완료·담당 변경·마감 변경·채팅 글 올리기·메일 보내기는 하지 말고 제안으로만 남겨 줘.",
+    "briefCopy": "문구 복사",
+    "briefHint": "하루 1~2번이면 충분해요 — AI 가 PlanQ 를 부를 때마다 Cue 사용량이 1회 듭니다. PlanQ 가 AI 를 먼저 깨울 수는 없어서, 급한 일은 지금처럼 PlanQ 알림으로 옵니다."
   },
   "agentConsent": {
     "title": "{{app}} 이(가) PlanQ 연결을 요청합니다",

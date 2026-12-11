@@ -408,7 +408,12 @@
       "clients_write": "add clients and inquiries to Q sales",
       "chat_read": "read Q talk chat rooms and messages",
       "chat_write": "post messages to internal chat rooms after you confirm"
-    }
+    },
+    "briefTitle": "Get your «Needs attention» list every day",
+    "briefSub": "Put the text below into a scheduled task in ChatGPT or Claude and pick a morning time. At that time it will summarize your PlanQ «Needs attention» list.",
+    "briefPrompt": "Use PlanQ get_attention_items to get my «Needs attention» list. Say the total exactly as returned, then give a short summary grouped by urgent, today, waiting and this week. Add the PlanQ link to each item and suggest the 3 things to do first. For mail that needs a reply you may save a reply draft in PlanQ. Do not complete, reassign, reschedule, post chat messages or send mail — leave those as suggestions.",
+    "briefCopy": "Copy text",
+    "briefHint": "Once or twice a day is enough — each time the AI calls PlanQ it uses 1 Cue action. PlanQ cannot wake the AI up first, so urgent things still come as PlanQ notifications."
   },
   "agentConsent": {
     "title": "{{app}} wants to connect to PlanQ",

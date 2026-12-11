@@ -82,6 +82,10 @@ paths:
   받는 문 = 새 무인증(열쇠) 표면: 열쇠는 **헤더로만**(주소·쿼리 금지 — 접근 기록) · 해시만 저장 · 15분·1회 · 크기는 태우기 전 · 연결 재판정 `grants.principalFromGrantRow`(매 MCP 호출과 같은 몸통 — 사본 금지) + `resolveWorkspace` · 붙일 곳 `resolveTarget` 재판정 · 저장 `storeAndAttach` 만(파일 행 직접 쓰기 0) · 이름·형식은 발급 때 값 · 실패는 전부 같은 404 본문. 스위치 `AGENT_UPLOAD_LINK_ENABLED`.
   ephemeral_tokens.kind 는 ENUM 이다 — 새 kind 는 모델 + `migrate-agent-oauth.js` KINDS 에 같이(설계서는 «DB 변경 없음» 이라 적었지만 실측 `Data truncated`).
   채팅 첨부 = `post_chat_message.file_ids`(projects:read 확인 · 글 만들기 전에 전부 판정 · 고객 방은 general 만) → **`chat_actions.attachExistingFiles` 한 곳**(화면 link-existing 도 같은 함수 · 화면 길은 등급을 안 본다 — 별건). 가드 agentsurface 6줄(양성 대조군 확인). claude.ai 작업 공간 바깥 접속은 미실측 — 막히면 `manual_upload_url`.
+- **«확인 필요» 읽기 `get_attention_items`(2026-12-11, Irene «클로드나 챗지피티에서 확인필요 … 매일이나 정기일정 하면 자동으로 알려주게» · Fable decision B `docs/AGENT_ATTENTION_BRIEF_DECISION.md`)** — LOW · scope 없음(재연결 없음).
+  숫자는 **`routes/dashboard.computeTodo` 한 벌**(화면·위젯과 같은 것) + 토큰 워크스페이스 하나(null 금지 — 전 워크스페이스 합산이 된다, 대조군 실측 152≠139) · platform_role 은 넘기지 않는다.
+  내용은 이 연결이 이미 받은 읽기 허락 종류만(`tools/attention.SCOPE_OF_KIND`), 나머지는 `not_shown_here` 건수+링크 · **청구·휴가 승인·초대는 허락과 무관하게 건수만**(제목에 거래처·금액). 결과·MCP 안내문에 «예약 실행은 읽기·요약·제안·초안까지» 고정.
+  ★ 확인 2단계는 자물쇠가 아니다(열쇠를 AI 에게 돌려준다) — 예약 실행 금지선은 지금 문구로만 지켜진다. 예약 실행이 실제로 바꾸게 하려면 별도 Fable design. 따라 하기 안내 = 프로필 «연결된 AI 앱» [문구 복사] + 도움말 connect-chatgpt-claude.
 - **HIGH(삭제·청구·발송·권한·대량)는 도구로 두지 않는다** — 가드 `--category=agentsurface` 가 막는다(도메인 모델 직접 쓰기 0 · 재무 참조 0 · 고위험 이름 0 · 쓰기 도구 scope·멱등 선언 · 워크스페이스 묶음).
 - **켜는 스위치**: `.env` `AGENT_ENABLED=1` + `AGENT_TOKEN_SECRET`(JWT_SECRET 과 **다른 값**, 32자 이상). 없으면 `/agent/*` 404. **쓰기 도구는 `AGENT_WRITE_ENABLED=1` 이 있어야 켜진다**(기본 꺼짐 — `config.writeEnabled`). 2026-10-04 운영에 셋 다 넣었다.
 - **nginx**: `location /agent/` · `location /.well-known/oauth-` → `127.0.0.1:3005`. 운영 스키마 `scripts/migrate-agent-oauth.js`(멱등, 배포 슬롯).
