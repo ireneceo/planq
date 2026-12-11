@@ -38,3 +38,5 @@ paths:
 
 15. **web-push 발송 옵션 — urgency 'high' + TTL 1일 (사이클 N+13 박제)** — `webpush.sendNotification(sub, json, { TTL: 86400, urgency: 'high' })`. urgency 'high' 는 push service 가 즉시 전달 시도 (default 'normal' 보다 빠름, 모바일 도착률 ↑). TTL 86400 = 1일 (default 28일은 너무 길어 stale 알림 도착). topic 옵션은 의도적으로 비활성 — 짧은 시간 다건 메시지가 collapse 되지 않게.
 
+16. **자동 접수 확인 회신(메일) 상한·자동 꺼짐·비상 정지 (2026-12-11)** — 메일함마다 1시간 20통·하루 100통을 넘으면 그 메일함을 **자동으로 끄고**(`auto_ack_off_reason` cap_hour/cap_day) 관리자에게 종·푸시(메일 제외) + 감사. 발송 3회 연속 실패도 끈다(send_fail). 서버 전체 비상 정지는 env `MAIL_AUTO_ACK_DISABLED=1`(재시작). 원장 = `mail_auto_acks`(외부 발송 로그 테이블 규칙 6). 설계 `docs/MAIL_AUTOACK_DESIGN.md`.
+

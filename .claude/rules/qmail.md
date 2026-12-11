@@ -114,3 +114,15 @@ paths:
 >   `matchClientByAddresses` 가 **주인이 하나일 때만** 고른다(여럿이면 안 붙임 · 다음 주소로 넘어가지 않음). 중복 판정(`findExistingByContact`)만 `{ambiguous:'first'}`(가장 오래된 고객).
 >   **우리 메일함 주소·별칭은 매칭에서 뺀다**(`ownAddressSet`, 60초 캐시) — 고객 주소가 우리 주소와 같으면 그 메일함 메일이 전부 붙었다.
 >   판정과 쓰기는 갈렸다 — `resolveLink`(쓰기 없음) / `linkThread`(인스턴스에만 쓴다). 미리보기·시험 판정은 `resolveLink`.
+
+> ⑫ **자동 접수 확인 계약 (2026-12-11, Irene «메일 잘 왔다고 답 하겠다 … 보통» → «권고대로» · Fable 설계 `docs/MAIL_AUTOACK_DESIGN.md`)** —
+>   메일함마다 켜는 고정 글 «잘 받았습니다» 자동 회신. AI 가 쓴 답·부재중 회신은 범위 밖이다.
+>   - **판정은 `services/mailAutoAck.js` 한 곳** — 순수 `decide(facts)`(이유 코드 순서 표 §2.2) → `claim`(메일함 행 잠금 · 같은 상대 24시간 1통 · 상한 1시간 20/하루 100 → 자동 꺼짐) → 잠금 밖에서 한 번 발송.
+>     수신 경로(`emailImapCron.ingestMessage`)는 «받은편지함·백필 아님·사본 아님·스팸 아님·새 스레드 첫 메일·켜짐» 일 때만 부른다.
+>   - **기록은 `mail_auto_acks` 한 표다 — `email_messages` outbound 행을 만들지 않는다.** 스레드·메시지를 쓰지 않으므로 답변 필요·응답 없음·배지·건수가 그대로다.
+>     스레드 상세는 `auto_acks`(장부에서 읽음)로 받은 메일 아래 한 줄을 그린다(`MailAutoAckLine`, 상태값 모르는 값은 그대로).
+>   - **보낸편지함 사본은 `isOwnAckCopy` 가 건너뛴다**(헤더 id → Message-ID → 받는 곳·제목·±2분·**고정 꼬리 줄** — 꼬리 없는 사람 답장은 삼키지 않는다).
+>   - **분류 기준을 꺼도 안전장치는 안 꺼진다** — 자동 발송 헤더·대량 헤더·Return-Path·Reply-To 문은 triage 와 별개로 다시 본다.
+>   - 보내는 헤더는 `emailSend.sanitizeExtraHeaders` 허용 목록 4개뿐(Auto-Submitted·Precedence·X-Auto-Response-Suppress·X-PlanQ-Auto-Ack).
+>   - **판정 조건(§2.2 표·`LIMITS`·보낼 상태 `SEND_STATUSES`)을 바꾸는 것은 Fable `design`/`decision`** — 작업 모델이 바꾸지 않는다.
+>   - 회귀 `node dev-backend/scripts/checks/mail-auto-ack.js`(진짜 수신 함수에 원문 MIME · `--mutate=<코드>` 로 문 하나를 빼면 그 대조군이 빨강) · 마른 실행 `mail-auto-ack-dryrun.js --days=30`(읽기만).
