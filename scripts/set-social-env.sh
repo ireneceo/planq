@@ -41,10 +41,15 @@ const fs=require("fs");
 const [id,sec,en]=fs.readFileSync(0,"utf8").split("\n");
 const f=process.argv[1], P=process.argv[2];
 const st=fs.statSync(f);
-fs.copyFileSync(f, f+".bak."+new Date().toISOString().replace(/[-:T]/g,"").slice(0,14));
+fs.copyFileSync(f, f+".bak."+new Date().toISOString().replace(/[-:T.Z]/g,""));
 let lines=fs.readFileSync(f,"utf8").split("\n");
+const SQ=String.fromCharCode(39), DQ=String.fromCharCode(34), BQ=String.fromCharCode(96);
+const q=(v)=>(/[#\s]/.test(v)||v.includes(SQ)||v.includes(DQ)||v.includes(BQ))?(v.includes(SQ)?(v.includes(DQ)?null:DQ+v+DQ):SQ+v+SQ):v;
+for(const v of [id,sec]) if(q(v)===null){console.error("  ✗ 값에 작은따옴표와 큰따옴표가 둘 다 있어 .env 에 안전하게 못 씁니다");process.exit(1);}
 const set=(k,v)=>{const i=lines.findIndex(l=>l.startsWith(k+"="));const row=k+"="+v;if(i>=0)lines[i]=row;else{if(lines[lines.length-1]==="")lines.pop();lines.push(row,"");}};
-set("SOCIAL_"+P+"_CLIENT_ID",id); set("SOCIAL_"+P+"_CLIENT_SECRET",sec);
+set("SOCIAL_"+P+"_CLIENT_ID",q(id)); set("SOCIAL_"+P+"_CLIENT_SECRET",q(sec));
+const chk=require("dotenv").parse(lines.join("\n"));
+if(chk["SOCIAL_"+P+"_CLIENT_ID"]!==id||chk["SOCIAL_"+P+"_CLIENT_SECRET"]!==sec){console.error("  ✗ .env 로 읽었을 때 값이 달라집니다 — 고치지 않았습니다");process.exit(1);}
 if(en==="1") set("SOCIAL_PUBLISH_ENABLED","1");
 fs.writeFileSync(f,lines.join("\n")); fs.chmodSync(f, st.mode & 0o777);
 console.log("  .env 고침 (사본 남김)");
