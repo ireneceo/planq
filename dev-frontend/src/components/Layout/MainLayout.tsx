@@ -9,7 +9,7 @@ import styled, { css } from 'styled-components';
 import ContentSkeleton from './ContentSkeleton';
 // ⑥ 멀티탭 chrome RR 탈피 — MainLayout 은 router-less zone 후보라 react-router 훅/Link 미사용.
 //   TabStore 소비로 전환(미러 모드에서 단일탭 동작 동일). Link → ChromeLink, useLocation/Navigate → chromeNav.
-import ChromeLink from '../Tab/ChromeLink'; import RecordingPill, { useMirrorRecording, NoteNavRecording } from '../QNote/RecordingPill'; import { withNavDesc, NavHoverTip } from './SidebarNavDesc';
+import ChromeLink from '../Tab/ChromeLink'; import MobileTopBar from './MobileTopBar'; import { useMirrorRecording, NoteNavRecording } from '../QNote/RecordingPill'; import { withNavDesc, NavHoverTip } from './SidebarNavDesc';
 import { useChromeLocation, useChromeNav } from '../../hooks/useChromeNav';
 import { useTranslation } from 'react-i18next';
 import { displayName } from '../../utils/displayName';
@@ -53,14 +53,14 @@ import PushPromptBanner from '../Common/PushPromptBanner';
 import { isNativeApp, isDesktopApp } from '../../services/native';
 import i18n from '../../i18n';
 import {
-  IconDashboard, IconTodo, IconTalk, TALK_BUBBLE_PATH, IconTalkRound, IconTask,
+  IconDashboard, IconTodo, IconTalk, TALK_BUBBLE_PATH, IconTask,
   IconProject, IconCalendar, IconNote, IconFile, IconDownload, IconDocs,
   IconBill, IconMail, IconSale, IconInsights, IconGear, IconShield,
   IconBell, IconBuilding, IconReceipt, IconCreditCard, IconMembers, IconUsers,
   IconPlug, IconIdCard, IconSliders, IconInbox, IconBusinesses, IconStatsTime,
   IconInfo, IconVault, IconSignature, IconAttendance, IconPayroll, IconFeedback,
   IconStatsProfit, IconStatsTeam, IconStatsFinance, IconStatsReports, IconStatsOverview, IconChevronLeft,
-  IconChevronRight, IconLogout, IconHamburger, IconClose,
+  IconChevronRight, IconLogout, IconClose,
 } from './navIcons';
 
 // ─────────────────────────────────────────────────────────────
@@ -743,47 +743,7 @@ const PageScroll = styled.div`
   overflow-x: hidden;
 `;
 
-const MobileHeader = styled.div<{ $tabMode?: boolean }>`
-  display: none; position: fixed; top: 0; left: 0; right: 0;
-  /* 상태바(노치) 영역만큼 안쪽으로 밀고, 그만큼 총 높이를 키운다. 웹·PWA 는 safe-area=0 이라 무변경. */
-  height: var(--pq-mobile-chrome, 56px);
-  padding-top: var(--pq-safe-top, 0px);
-  background: #115E59; border-bottom: 1px solid rgba(255, 255, 255, 0.1);
-  z-index: 99; padding-left: 16px; padding-right: 16px; align-items: center; justify-content: space-between;
-  /* ★ 탭이 켜지면 **탭바가 상단 크롬**이다 — 둘 다 띄우면 56+40=96px 이 된다
-     (2026-09-06 실측: 탭 A8 가로 960px 에서 모바일 헤더와 탭바가 동시에 떴다).
-     햄버거는 탭바로 옮겼다(TabStrip onMenu). 로고·대화 바로가기는 사이드바에 그대로 있다. */
-  ${mediaTablet} { display: ${p => (p.$tabMode ? 'none' : 'flex')}; }
-`;
-
-const HamburgerButton = styled.button`
-  background: none; border: none; padding: 8px; cursor: pointer;
-  display: flex; align-items: center; justify-content: center;
-  color: #CCFBF1; border-radius: 6px;
-  min-width: 44px; min-height: 44px;
-  &:hover { background: rgba(255, 255, 255, 0.08); }
-`;
-
-const MobileHeaderAction = styled(ChromeLink)`
-  position: relative;
-  background: none; border: none; padding: 8px;
-  display: flex; align-items: center; justify-content: center;
-  color: #CCFBF1; border-radius: 6px; text-decoration: none;
-  min-width: 44px; min-height: 44px;
-  &:hover { background: rgba(255, 255, 255, 0.08); color: #FFFFFF; }
-`;
-
-/* 권한이 없어 아이콘을 못 그릴 때 — 햄버거와 같은 폭을 차지해 로고가 치우치지 않게 한다 */
-const MobileHeaderSpacer = styled.div`
-  min-width: 44px; min-height: 44px;
-`;
-
-const MobileHeaderBadge = styled.span`
-  position: absolute; top: 4px; right: 2px;
-  min-width: 16px; height: 16px; padding: 0 4px;
-  border-radius: 8px; background: #F43F5E; color: #fff;
-  font-size: 0.625rem; font-weight: 700; line-height: 16px; text-align: center;
-`;
+/* 폰·태블릿 상단 머리줄 — MobileTopBar.tsx 로 옮김(2026-12-12 · 메일 바로가기 추가) */
 
 const Overlay = styled.div<{ $show?: boolean }>`
   display: ${props => props.$show ? 'block' : 'none'};
@@ -1246,40 +1206,9 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children, tabMode: tabModeProp 
       <WhatsNewDropdown open={whatsNewOpen} onClose={() => setWhatsNewOpen(false)} anchorRef={megaphoneRef}
         items={whatsNewItems} loading={whatsNewLoading}
         onMarkAllRead={markWhatsNewSeen} onItemRead={markWhatsNewRead} />
-      <MobileHeader $tabMode={tabMode} data-pq-mobile-header="">
-        <HamburgerButton onClick={() => setSidebarOpen(true)} aria-label={t('nav.expandSidebar')}>
-          <IconHamburger />
-        </HamburgerButton>
-        {/* ★ 뒤로 가기 버튼은 뺐다 (Irene 2026-09-02: "모바일에서는 헤더에 뒤로가기 화살표
-            없어도 돼. 어차피 뒤로가게 다 헤더에 나와." / "화살표 때문에 로고도 위치 바뀌고
-            가운데 정렬 안되잖아.").
-            실측: 좌측이 햄버거 44 + 화살표 44 = 88, 우측이 44 라 `space-between` 에서
-            로고가 22px 오른쪽으로 밀려 있었다. 빼면 좌우가 44:44 로 맞아 정확히 가운데다.
-            (2026-08-31 에 "갇힌다" 는 호소로 넣었던 것을 되돌린 것 — 그 사이 패널 헤더의
-            돌아가기가 자리를 잡았다는 Irene 판단.) */}
-        {/* 녹음 중(폰)이면 로고 자리에 «● 녹음 중 12:34» — 누르면 그 노트로(2026-12-08 Fable U4) */}
-        {mirrorRecording ? <RecordingPill /> : <Logo src="/planQ_white_new.svg" alt="PlanQ" />}
-        {/* 우측 — Q talk 바로가기. 모바일은 메뉴를 열어야 대화로 갈 수 있어서 왕복이 길었다(Irene).
-            사이드바 Q talk 항목과 **같은 가시성 규칙·같은 내비게이션 계약**(ChromeLink, 주 내비라 새 탭 X)
-            을 쓴다. 권한이 없으면 자리만 남겨 로고 가운데 정렬을 유지한다. */}
-        {show('/talk') ? (
-          <MobileHeaderAction
-            to="/talk"
-            data-testid="mobile-header-talk"
-            aria-label={talkUnreadCount > 0
-              ? `${t('nav.talk')} ${talkUnreadCount}`
-              : (t('nav.talk') as string)}
-            title={t('nav.talk') as string}
-          >
-            <IconTalkRound />
-            {talkUnreadCount > 0 && (
-              <MobileHeaderBadge>{talkUnreadCount > 99 ? '99+' : talkUnreadCount}</MobileHeaderBadge>
-            )}
-          </MobileHeaderAction>
-        ) : (
-          <MobileHeaderSpacer />
-        )}
-      </MobileHeader>
+      {/* 폰·태블릿 머리줄 — [메뉴] 로고 [메일][Q talk]. 배지·보이는가는 사이드바와 같은 값(MobileTopBar 머리말) */}
+      <MobileTopBar tabMode={tabMode} onMenu={() => setSidebarOpen(true)} recording={!!mirrorRecording}
+        showTalk={show('/talk')} showMail={show('/mail')} talkCount={talkUnreadCount} mailCount={mailMenuCount} />
 
       <Overlay $show={sidebarOpen} onClick={() => setSidebarOpen(false)} /><NavHoverTip />
 
