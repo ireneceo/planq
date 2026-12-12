@@ -66,8 +66,11 @@ const SignRosterInput: React.FC<Props> = ({ slot, label, entries, onChange, cont
   const { t } = useTranslation('qdocs');
   const [paste, setPaste] = useState('');
   const [invalid, setInvalid] = useState<string[]>([]);
-  const [dupes, setDupes] = useState(0);
-  const [elsewhere, setElsewhere] = useState(0);
+  // 알림은 «어느 동작의 결과인지» 따로 든다 — 붙여넣기 결과를 뒤이은 검색·«멤버 전원» 이 0 으로 덮어 중복 알림이 사라졌다(2026-12-12)
+  type Note = { inList: number; inBatch: number; elsewhere: number };
+  const NONE: Note = { inList: 0, inBatch: 0, elsewhere: 0 };
+  const [pasteNote, setPasteNote] = useState<Note>(NONE);
+  const [pickNote, setPickNote] = useState<Note>(NONE);
   const [showAll, setShowAll] = useState(false);
 
   // 같은 사람을 두 키로 — 멤버(u:id)와 그 멤버의 이메일(e:mail)은 한 사람이다(서버는 이메일 하나로 한 행)
@@ -76,36 +79,40 @@ const SignRosterInput: React.FC<Props> = ({ slot, label, entries, onChange, cont
     const mail = (e.userId ? memberEmail.get(e.userId) : e.email.trim().toLowerCase()) || '';
     return [e.userId ? `u:${e.userId}` : '', mail ? `e:${mail}` : ''].filter(Boolean);
   };
-  const add = (items: RosterEntry[]) => {
+  // 중복은 둘로 센다 — 이미 명단에 있던 사람(inList) / 이번에 넣은 것 안에서 두 번 나온 사람(inBatch)
+  const add = (items: RosterEntry[]): Note => {
     const seen = new Set(entries.flatMap(keysOf));
+    const batch = new Set<string>();
     const other = new Set(taken.flatMap(keysOf));
-    let d = 0;
-    let o = 0;
+    const n: Note = { inList: 0, inBatch: 0, elsewhere: 0 };
     const next = [...entries];
     for (const it of items) {
       const ks = keysOf(it);
-      if (ks.some((k) => other.has(k))) { o += 1; continue; }
-      if (ks.some((k) => seen.has(k))) { d += 1; continue; }
-      ks.forEach((k) => seen.add(k));
+      if (ks.some((k) => other.has(k))) { n.elsewhere += 1; continue; }
+      if (ks.some((k) => seen.has(k))) { n.inList += 1; continue; }
+      if (ks.some((k) => batch.has(k))) { n.inBatch += 1; continue; }
+      ks.forEach((k) => batch.add(k));
       next.push({ ...it, key: keyOf(it) });
     }
-    setDupes(d);
-    setElsewhere(o);
     onChange(next);
+    return n;
   };
   const addPaste = () => {
     const r = parseRosterPaste(paste);
     setInvalid(r.invalid);
-    add(r.valid.map((v) => ({ key: '', email: v.email, name: v.name, userId: null })));
+    setPasteNote(add(r.valid.map((v) => ({ key: '', email: v.email, name: v.name, userId: null }))));
     setPaste('');
   };
   const pickContact = (opt: unknown) => {
     const o = opt as (Props['contacts'][number]) | null;
     if (!o) return;
     const mid = String(o.value).startsWith('m-') ? Number(String(o.value).slice(2)) : null;
-    add([{ key: '', email: o.email, name: o.name, userId: mid && Number.isFinite(mid) ? mid : null }]);
+    setPickNote(add([{ key: '', email: o.email, name: o.name, userId: mid && Number.isFinite(mid) ? mid : null }]));
   };
-  const addAllMembers = () => add(members.map((m) => ({ key: '', email: '', name: m.name, userId: m.userId })));
+  const addAllMembers = () => setPickNote(add(members.map((m) => ({ key: '', email: '', name: m.name, userId: m.userId }))));
+  const inList = pasteNote.inList + pickNote.inList;
+  const inBatch = pasteNote.inBatch + pickNote.inBatch;
+  const elsewhere = pasteNote.elsewhere + pickNote.elsewhere;
 
   const over = entries.length > max;
   const visible = showAll ? entries : entries.slice(0, SHOW);
@@ -141,7 +148,8 @@ const SignRosterInput: React.FC<Props> = ({ slot, label, entries, onChange, cont
           {t('sign.roster.invalid', { n: invalid.length, list: invalid.slice(0, 10).join(' · '), defaultValue: '주소 형식이 틀려 넣지 못한 {{n}}개: {{list}}' })}
         </Warn>
       )}
-      {dupes > 0 && <Info>{t('sign.roster.dupes', { n: dupes, defaultValue: '이미 명단에 있는 주소 {{n}}개는 한 번만 넣었어요.' })}</Info>}
+      {inBatch > 0 && <Info data-testid="sign-roster-dupes-batch">{t('sign.roster.dupesBatch', { n: inBatch, defaultValue: '두 번 적힌 주소 {{n}}개는 한 번만 넣었어요.' })}</Info>}
+      {inList > 0 && <Info data-testid="sign-roster-dupes">{t('sign.roster.dupes', { n: inList, defaultValue: '이미 명단에 있는 주소 {{n}}개는 한 번만 넣었어요.' })}</Info>}
       {elsewhere > 0 && <Info data-testid="sign-roster-elsewhere">{t('sign.roster.elsewhere', { n: elsewhere, defaultValue: '다른 서명 칸에 이미 있는 {{n}}명은 넣지 않았어요 — 한 사람은 한 칸에만 서명해요.' })}</Info>}
       {over && <Warn>{t('sign.roster.tooMany', { max, defaultValue: '한 번에 서명 받을 수 있는 사람은 {{max}}명까지예요.' })}</Warn>}
 
@@ -171,7 +179,7 @@ const SignRosterInput: React.FC<Props> = ({ slot, label, entries, onChange, cont
           </Link>
         )}
         {entries.length > 0 && (
-          <Link type="button" data-testid="sign-roster-clear" onClick={() => { onChange([]); setInvalid([]); setDupes(0); }}>
+          <Link type="button" data-testid="sign-roster-clear" onClick={() => { onChange([]); setInvalid([]); setPasteNote(NONE); setPickNote(NONE); }}>
             {t('sign.roster.clear', { defaultValue: '모두 지우기' })}
           </Link>
         )}

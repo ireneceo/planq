@@ -594,6 +594,7 @@
       "noName": "(no name)",
       "invalid": "{{n}} not added — invalid address: {{list}}",
       "dupes": "{{n}} duplicate addresses were added only once.",
+      "dupesBatch": "{{n}} address(es) entered twice were added only once.",
       "clear": "Clear all",
       "more": "Show {{n}} more",
       "needOne": "Add at least one person to the signer list.",
