@@ -20,7 +20,8 @@ const { appUrl } = require('../utils/appUrl');
 const router = express.Router();
 const KIND = 'social_oauth_state';
 const TTL = 10 * 60 * 1000;
-const PROVIDER_RE = /^(threads|instagram|facebook|linkedin)$/;
+// 공급자 목록은 socialProviders.AUTO_PROVIDERS 한 벌에서 만든다(두 벌 금지 · SNS_AUTOPILOT §2.1)
+const PROVIDER_RE = new RegExp(`^(${providers.AUTO_PROVIDERS.join('|')})$`);
 
 const startLimit = rateLimit({ windowMs: 10 * 60_000, max: 20, standardHeaders: true, legacyHeaders: false, keyGenerator: (req) => `social-oauth-${req.user.id}` }); // 인증 뒤에만 붙는다 — req.user 가 늘 있다
 const callbackLimit = rateLimit({ windowMs: 10 * 60_000, max: 30, standardHeaders: true, legacyHeaders: false });
@@ -61,6 +62,8 @@ router.get('/:provider/callback', callbackLimit, async (req, res) => {
   } catch { return back(res, { provider, connect_error: 'server_error' }); }
   if (payload.provider !== provider) return back(res, { provider, connect_error: 'invalid_state' });
   // 동의 거절 — 공급자가 error 를 붙여 돌려보낸다
+  //   LinkedIn 제품 승인 전이면 unauthorized_scope_error — 이유를 따로 돌려준다(화면: 앱의 제품 승인부터)
+  if (req.query.error === 'unauthorized_scope_error') return back(res, { provider, connect_error: 'scope_not_approved' });
   if (req.query.error || !req.query.code) return back(res, { provider, connect_error: req.query.error ? 'denied' : 'missing_code' });
   try {
     // 시작한 사람이 지금도 플랫폼 관리자인가(10분 사이 권한 회수)
@@ -76,7 +79,8 @@ router.get('/:provider/callback', callbackLimit, async (req, res) => {
     return back(res, { provider, connected: rows.length });
   } catch (e) {
     console.warn('[social-oauth]', provider, scrub(e.message), e.step || '');
-    return back(res, { provider, connect_error: e.code === 'encryption_key_required' ? 'encryption_key_required' : 'exchange_failed' });
+    // no_refresh_token(유튜브) — 화면: 구글 계정 권한에서 PlanQ 를 지우고 다시 연결
+    return back(res, { provider, connect_error: ['encryption_key_required', 'no_refresh_token'].includes(e.code) ? e.code : 'exchange_failed' });
   }
 });
 

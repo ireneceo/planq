@@ -3,6 +3,8 @@
 //   상태 전이는 services/social/socialTransition 한 문 · 채널 목록은 services/social/channels 한 벌.
 //   단계 2(2026-12-06): 계정 연결은 routes/social_oauth.js(/api/social-oauth) · 자동 발송 cron 은 services/social/socialSender ·
 //   여기는 채널별 «자동 발송 준비됨» 스위치(PUT /ready) · 시험 1건 보내기 · 연결 해제.
+//   통합 자동 운영(2026-12-12, docs/SNS_AUTOPILOT_DESIGN.md §3.4·§5): 실패 게시물 [다시 보내기](retry) · [올라가 있음](resolve-sent) ·
+//   나중에 연결된 채널 [순서대로 내보내기](backfill) · overview 채널별 backlog. 게시물 모양은 services/social/postView 한 벌.
 const express = require('express');
 const fs = require('fs');
 const path = require('path');
@@ -21,6 +23,8 @@ const socialSettings = require('../services/social/socialSettings');
 const socialProviders = require('../services/social/socialProviders');
 const socialTokens = require('../services/social/socialTokens');
 const socialSender = require('../services/social/socialSender');
+const { serializePost } = require('../services/social/postView');
+const socialBackfill = require('../services/social/socialBackfill');
 
 const router = express.Router();
 router.use(authenticateToken, requireRole('platform_admin'));
@@ -46,19 +50,6 @@ const ogUrl = (a) => {
   const at = a.updatedAt ? Math.floor(new Date(a.updatedAt).getTime() / 1000) : 0;
   return `/api/insights/${encodeURIComponent(a.slug)}/og.jpg?v=${at}`;
 };
-
-function serializePost(p) {
-  const ch = channelOf(p.provider);
-  return {
-    id: p.id, article_id: p.article_id, marketing_video_id: p.marketing_video_id || null, provider: p.provider, mode: ch ? ch.mode : null, angle: p.angle, kind: p.kind,
-    // 영상 게시물 — 완성본 받기는 영상 공방 문(관리자 전용)을 그대로 쓴다
-    video_file_url: p.kind === 'video' && p.media && !Array.isArray(p.media) && p.media.version_id ? `/api/admin/videos/outputs/${Number(p.media.version_id)}/${p.media.aspect === 'portrait' ? 'portrait' : 'landscape'}` : null,
-    body: p.body, first_comment: p.first_comment, link_url: p.link_url,
-    media: (Array.isArray(p.media) ? p.media : []).map((m, i) => ({ index: i, w: m.w, h: m.h, template: m.template, has_jpg: !!m.jpg })),
-    status: p.status, approved_at: p.approved_at, sent_at: p.sent_at, sending_at: p.sending_at || null, account_id: p.account_id || null, external_url: p.external_url,
-    error_message: p.error_message, created_at: p.createdAt, updated_at: p.updatedAt,
-  };
-}
 
 /** 계정 — 토큰은 응답에 싣지 않는다. 보유 여부는 인스턴스(원본 행)에서 읽어 서버가 만든다(Fable 지적 15). */
 function serializeAccount(a) {
@@ -93,8 +84,10 @@ router.get('/overview', async (req, res, next) => {
   try {
     const accounts = await SocialAccount.findAll({ order: [['provider', 'ASC'], ['id', 'ASC']] });
     const sv = await settingsView();
+    // 아직 안 나간 발행 영상 게시물 수(채널 카드 «[순서대로 내보내기]») — 영상 전용 채널(유튜브)은 0
+    const backlog = await socialBackfill.backlogCounts(CHANNELS.filter((c) => c.mode === 'auto' && !c.videoOnly).map((c) => c.provider));
     return successResponse(res, {
-      channels: CHANNELS.map((c) => ({ provider: c.provider, mode: c.mode, max_chars: c.maxChars })),
+      channels: CHANNELS.map((c) => ({ provider: c.provider, mode: c.mode, max_chars: c.maxChars, video_only: !!c.videoOnly, daily_quota: c.dailyQuota || null, backlog: backlog[c.provider] || 0 })),
       accounts: accounts.map(serializeAccount),
       publish_enabled: sv.publish_enabled,
       auto: sv,
@@ -286,6 +279,40 @@ router.post('/posts/:id/:action(approve|mark-posted|cancel|restore)', async (req
     await signal(req, { article_id: post.article_id });
     return successResponse(res, serializePost(post));
   } catch (e) { return sendTransitionError(res, e, next); }
+});
+
+// 실패 게시물을 사람이 푼다(SNS_AUTOPILOT §3.4) — retry: failed → approved(다시 줄 세움) · resolve-sent: failed → sent(«올라가 있었다», external_url 필수)
+//   «결과 확인 안 됨»(error_message 가 result_unknown 으로 시작)의 [다시 보내기]는 화면이 «두 번 게시» 경고 확인 창을 먼저 띄운다.
+// audit-exempt: socialTransition.requeueFailed / resolveSent 가 같은 트랜잭션에서 social.requeue / social.resolve_sent 감사를 남긴다
+router.post('/posts/:id/retry', async (req, res, next) => {
+  try {
+    const post = await transition.requeueFailed(Number(req.params.id), req.user.id);
+    await signal(req, { post_id: post.id, article_id: post.article_id, video_project_id: post.video_project_id || null });
+    return successResponse(res, serializePost(post));
+  } catch (e) { return sendTransitionError(res, e, next); }
+});
+// audit-exempt: socialTransition.resolveSent 가 같은 트랜잭션에서 social.resolve_sent 감사를 남긴다
+router.post('/posts/:id/resolve-sent', async (req, res, next) => {
+  try {
+    const post = await transition.resolveSent(Number(req.params.id), req.user.id, req.body && req.body.external_url);
+    await signal(req, { post_id: post.id, article_id: post.article_id, video_project_id: post.video_project_id || null });
+    return successResponse(res, serializePost(post));
+  } catch (e) { return sendTransitionError(res, e, next); }
+});
+
+// 나중에 연결된 채널 — 쌓인 발행 영상 게시물을 순서대로 승인(SNS_AUTOPILOT §5). ?dry=1 = 세기만(확인 창 문구).
+//   active 계정이 정확히 1개여야(409 not_connected / many_accounts). 본문 검사에 걸린 것은 draft 로 남기고 사유를 돌려준다.
+// audit-exempt: socialBackfill.backfill 이 social.backfill 감사 + 게시물마다 approve_by_link 전이 감사
+router.post('/backfill', async (req, res, next) => {
+  try {
+    const provider = String((req.body && req.body.provider) || '');
+    const r = await socialBackfill.backfill(provider, req.user.id, { dry: req.query.dry === '1' });
+    if (req.query.dry !== '1') await signal(req, { backfill: provider });
+    return successResponse(res, r);
+  } catch (e) {
+    if (e instanceof socialBackfill.BackfillError) return errorResponse(res, e.code, e.status);
+    return next(e);
+  }
 });
 
 // 카드 이미지 — 관리자 화면 미리보기·내려받기(반자동 채널). 공개 주소가 아니다(단계 2 의 공개 미디어 주소와 별개).

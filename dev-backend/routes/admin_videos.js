@@ -16,6 +16,8 @@ const { videoSignal } = require('../services/video/videoSignal');
 const FC = require('../services/video/featureCatalog');
 const MV = require('../services/video/marketingVideo');
 const { generateYoutubeMeta } = require('../services/video/youtubeMeta');
+const YU = require('../services/video/youtubeUpload');
+const { channelsForProject, snsCounts } = require('../services/video/videoChannels');
 const { perUserDaily } = require('../middleware/costGuard');
 const path = require('path');
 
@@ -69,7 +71,9 @@ router.get('/projects', async (req, res) => {
     const where = {};
     if (req.query.status) where.status = String(req.query.status).split(',').filter(Boolean);
     const rows = await VideoProject.findAll({ where, order: [['plan_order', 'ASC'], ['id', 'ASC']], limit: 500 });
-    return successResponse(res, rows.map((p) => view(p)));
+    // 채널 결과 칩(게시 3/4) — 쿼리 2번으로 묶어 센다(SNS_AUTOPILOT §6)
+    const sns = await snsCounts(rows.map((p) => p.id));
+    return successResponse(res, rows.map((p) => ({ ...view(p), sns: sns[p.id] || { sent: 0, total: 0, failed: 0 } })));
   } catch (e) { return fail(res, e); }
 });
 
@@ -80,7 +84,7 @@ router.get('/projects/:id', async (req, res) => {
     const versions = await VideoVersion.findAll({ where: { project_id: p.id }, order: [['version_no', 'DESC']] });
     const jobs = await VideoJob.findAll({ where: { project_id: p.id }, order: [['id', 'DESC']], limit: 20, attributes: ['id', 'kind', 'status', 'attempts', 'stage', 'progress', 'error_code', 'error_message', 'claimed_at', 'heartbeat_at', 'finished_at'] });
     const mv = await MarketingVideo.findOne({ where: { video_project_id: p.id }, attributes: ['id', 'placement', 'published', 'youtube_video_id'] });
-    return successResponse(res, { ...view(p, versions), jobs, marketing: mv ? mv.toJSON() : null });
+    return successResponse(res, { ...view(p, versions), jobs, marketing: mv ? mv.toJSON() : null, channels: await channelsForProject(p.id) });
   } catch (e) { return fail(res, e); }
 });
 
@@ -213,6 +217,17 @@ router.post('/publish', async (req, res) => {
     }
     if (results.some((x) => x.ok)) setImmediate(() => { require('../services/seoArtifacts').generateSeoArtifacts({ log: console }).catch((e) => console.error('[video] seo', e.message)); });
     return successResponse(res, { results });
+  } catch (e) { return fail(res, e); }
+});
+
+// 유튜브에 올리기 = 발행 의사(SNS_AUTOPILOT §2.3) — 확인 창에서 누른 관리자가 발행자. ?dry=1 = 세기만(채널 이름·편수·마지막 날·줄별 사유).
+//   project_ids 최대 40 · privacy 'public'(기본)|'unlisted'. 한 편씩 트랜잭션(한 줄 실패가 나머지를 막지 않는다).
+//   실제로 올리는 것은 SNS 발송 큐(하루 6편 · «자동 발송 준비됨» 이 켜진 뒤) — 올라가서 처리가 끝나면 자동 발행.
+// audit-exempt: socialTransition.createYoutubeUpload 가 같은 트랜잭션에서 social.create + social.approve_upload 감사를 남긴다
+router.post('/youtube-upload', async (req, res) => {
+  try {
+    const b = req.body || {};
+    return successResponse(res, await YU.uploadProjects({ project_ids: b.project_ids, privacy: b.privacy }, req.user.id, { dry: req.query.dry === '1' }));
   } catch (e) { return fail(res, e); }
 });
 
