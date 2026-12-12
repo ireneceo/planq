@@ -58,7 +58,10 @@ async function request(method, url, { query, form, json, raw, headers = {}, time
     throw new SocialApiError(c.message, {
       status: res.status, code: c.code, tokenInvalid: c.tokenInvalid, step,
       retryAfter: res.status === 429 && Number.isFinite(ra) && ra > 0 ? ra : null,
-      providerError: parsed && typeof parsed.error === 'string' ? parsed.error.slice(0, 80) : null,
+      // OAuth 오류 문자열(구글 invalid_grant 등) · 없으면 구글 API 오류 이유(errors[0].reason — quotaExceeded·uploadLimitExceeded 등)
+      providerError: parsed && typeof parsed.error === 'string' ? parsed.error.slice(0, 80)
+        : (parsed && parsed.error && Array.isArray(parsed.error.errors) && parsed.error.errors[0] && typeof parsed.error.errors[0].reason === 'string'
+          ? parsed.error.errors[0].reason.slice(0, 80) : null),
     });
   }
   return { status: res.status, body: parsed, headers: res.headers };
