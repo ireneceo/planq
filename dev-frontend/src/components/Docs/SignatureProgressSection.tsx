@@ -9,6 +9,7 @@ import { PartyChip, SlotChip, SignNowBtn } from './signatureProgressChips';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import EmailLink from '../People/EmailLink';
 import styled from 'styled-components';
+import { Table, THead, Th, TBody, Tr, Td } from './signProgressTable.styles';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { listSignatures, cancelSignature, remindSignature, closeSignatureRound, type SignatureRequest, type SignatureStatus } from '../../services/posts';
@@ -674,29 +675,6 @@ const FollowupTitle = styled.span`font-size:0.8125rem;font-weight:700;color:#0F1
 const FollowupDesc = styled.span`font-size:0.6875rem;color:#64748B;line-height:1.5;`;
 const FollowupArrow = styled.span`color:#14B8A6;flex-shrink:0;`;
 
-// 표
-const Table = styled.div`
-  display: flex; flex-direction: column;
-  border: 1px solid #E2E8F0; border-radius: 10px; overflow: hidden;
-  background: #fff;
-`;
-const THead = styled.div`
-  display: flex; padding: 8px 12px;
-  background: #F8FAFC; border-bottom: 1px solid #E2E8F0;
-  font-size: 0.6875rem; font-weight: 700; color: #64748B;
-  text-transform: uppercase; letter-spacing: 0.4px;
-`;
-const Th = styled.div``;
-const TBody = styled.div`display:flex;flex-direction:column;`;
-const Tr = styled.div<{ $rejected?: boolean; $signed?: boolean }>`
-  display: flex; align-items: flex-start; padding: 12px;
-  font-size: 0.8125rem; color: #0F172A;
-  background: ${p => p.$rejected ? '#FEF2F2' : p.$signed ? '#F0FDFA' : '#fff'};
-  & + & { border-top: 1px solid #E2E8F0; }
-  transition: background 0.15s;
-  &:hover { background: ${p => p.$rejected ? '#FEE2E2' : p.$signed ? '#CCFBF1' : '#F8FAFC'}; }
-`;
-const Td = styled.div`min-width: 0;`;
 
 // 서명자
 const SignerCell = styled.div`display:flex;align-items:center;gap:10px;min-width:0;`;
@@ -727,7 +705,7 @@ const SignerNote = styled.span`
 const StatusBadge = styled.span<{ $status: SignatureStatus }>`
   display: inline-flex; align-items: center;
   height: 22px; padding: 0 8px;
-  font-size: 0.6875rem; font-weight: 700;
+  font-size: 0.6875rem; font-weight: 700; white-space: nowrap;
   border-radius: 999px;
   ${p => {
     switch (p.$status) {
