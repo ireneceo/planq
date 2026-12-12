@@ -2542,6 +2542,8 @@ const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
               * ★ 조건에 hold/external 을 반드시 포함한다. 빼면 워크플로 버튼이 없는 뷰어
               *   (owner·작성자)에게 보류 진입이 통째로 사라진다. */}
             <Section ref={actionSectionRef} data-testid="task-action-section" data-pq-writing-hide="" style={{ display: (assigneeHasAction || reviewerCanAct || holdAvailable || externalAvailable || externalLocked) ? 'block' : 'none' }}>
+              {/* 확인요청·승인·수정요청·보류 칸은 남은 초안만으로도 다시 펼쳐진다 — 그때는 포커스를 뺏지 않는다(autoFocus = 사람이 연 때만).
+                * 2026-12-11 밤 drafts ⑩2: 업무를 다시 열자 펼쳐진 보류 칸이 포커스를 가져가 댓글로 치던 글이 그 칸에 들어갔다. */}
               {assigneeHasAction && <ActionCard>
                 <ActionCardTitle>{t('detail.actions.assigneeTitle', 'As assignee')}</ActionCardTitle>
                 {ackAvailable && <ActionPrimary onClick={actAck} disabled={actionBusy}>{t('detail.actions.ack', 'Acknowledge request')}</ActionPrimary>}
@@ -2553,7 +2555,7 @@ const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
                       placeholder={t('detail.actions.submitNotePlaceholder', '컨펌자에게 남길 말이 있나요? (선택 — 댓글로도 남습니다)') as string}
                       {...submitDraft.bind}
                       maxLength={2000}
-                      autoFocus
+                      autoFocus={submitOpen}
                     />
                     <DraftRestoredNote draft={submitDraft} />
                     <RevisionRow>
@@ -2585,7 +2587,7 @@ const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
                         data-testid="task-approve-note"
                         placeholder={t('detail.actions.approvePlaceholder', 'Any comment for the assignee? (optional)') as string}
                         {...approveDraft.bind}
-                        autoFocus
+                        autoFocus={approveOpen}
                       />
                       <DraftRestoredNote draft={approveDraft} />
                       <RevisionRow>
@@ -2601,7 +2603,7 @@ const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
                       <RevisionInput data-testid="task-revision-note" placeholder={detailTask.my_revision_ref_comment_id
                         ? t('detail.actions.revisionPlaceholderOptional', '어떤 부분을 수정해야 하는지 적어주세요 (비워 두면 위 댓글 참고로 보냅니다)')
                         : t('detail.actions.revisionPlaceholder', 'What needs to change? (required)')}
-                        {...revisionDraft.bind} autoFocus />
+                        {...revisionDraft.bind} autoFocus={revisionOpen} />
                       <DraftRestoredNote draft={revisionDraft} />
                       {/* #112 — 참고 파일 첨부 (수정 방향을 파일로 전달). 인라인 picker, popup-on-popup 금지. */}
                       {revisionPickerOpen && (
@@ -2663,7 +2665,7 @@ const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
                       placeholder={t('hold.reasonPlaceholder', 'Reason (optional)') as string}
                       {...holdDraft.bind}
                       maxLength={500}
-                      autoFocus
+                      autoFocus={holdFormOpen}
                     />
                     <DraftRestoredNote draft={holdDraft} />
                     <RevisionRow>
