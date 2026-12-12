@@ -927,6 +927,9 @@ sync_database() {
   # 2026-12-06 SNS 발송 단계 2 — social_posts.sending_at·heartbeat_at · platform_settings.social_ready·social_daily_quota ·
   #   ephemeral_tokens.kind ENUM + social_oauth_state·social_media(ENUM 확장은 sync 가 못 한다). 모델이 SELECT 하므로 reload 전.
   prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-social-stage2.js 2>&1 | tail -8"
+  # 2026-12-12 SNS 통합 자동 운영(docs/SNS_AUTOPILOT_DESIGN.md §7) — social_posts.attempt_count·next_attempt_at·video_project_id + UNIQUE(video_project_id, provider, angle).
+  #   모델이 새 칸을 SELECT 하므로 reload 전(없으면 SNS 발송·영상 공방 화면이 500). 멱등.
+  prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-social-autopilot.js 2>&1 | tail -6"
   # 2026-10-12 내 순서(사람별 업무 순서) — task_user_orders 표(CREATE IF NOT EXISTS · 재조회 검증).
   #   ★ 순서: PM2 reload 전 — 신 코드의 /my-week 가 이 표를 SELECT 한다(없으면 팝아웃·주간 목록 500).
   prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-task-user-order.js 2>&1 | tail -3"

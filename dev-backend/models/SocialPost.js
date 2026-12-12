@@ -37,6 +37,11 @@ SocialPost.init({
   // 단계 2 자동 발송 — sending 점유 시각 · 진행 신호(어댑터 onProgress). 시한 판정은 둘 중 늦은 것(socialSender.sweepStale)
   sending_at: { type: DataTypes.DATE, allowNull: true },
   heartbeat_at: { type: DataTypes.DATE, allowNull: true },
+  // 통합 자동 운영(docs/SNS_AUTOPILOT_DESIGN.md §3.3·§2.3 · migrate-social-autopilot) — 자동 재시도 횟수 · 다음 시도 시각 ·
+  //   유튜브 올리기 게시물의 대상 요청(다른 게시물은 NULL)
+  attempt_count: { type: DataTypes.TINYINT, allowNull: false, defaultValue: 0 },
+  next_attempt_at: { type: DataTypes.DATE, allowNull: true },
+  video_project_id: { type: DataTypes.INTEGER, allowNull: true },
   metrics: { type: DataTypes.JSON, allowNull: true },
   metrics_at: { type: DataTypes.DATE, allowNull: true },
   created_by: { type: DataTypes.INTEGER, allowNull: true },
@@ -49,6 +54,7 @@ SocialPost.init({
     { fields: ['article_id', 'provider'], name: 'social_posts_article' },
     { fields: ['status', 'scheduled_at'], name: 'social_posts_status' },
     { unique: true, fields: ['marketing_video_id', 'provider', 'angle'], name: 'social_posts_video_unique' },
+    { unique: true, fields: ['video_project_id', 'provider', 'angle'], name: 'social_posts_upload_unique' },
   ],
 });
 
