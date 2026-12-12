@@ -40,7 +40,7 @@ export default function VideoChannelResults({ channels, testAccount, onChanged }
       {err && <Err role="alert">{t(`social.err.${err}`, { defaultValue: t('social.err.generic', { code: err }) })}</Err>}
       {channels.length === 0 ? <Dim>{t('video.results.empty')}</Dim> : channels.map((p) => {
         const yt = p.provider === 'youtube';
-        const hint = yt && p.publish_state ? t(`video.results.publishHint.${p.publish_state}`, { defaultValue: '' }) : '';
+        const hint = yt && p.status === 'sent' && p.publish_state ? t(`video.results.publishHint.${p.publish_state}`, { defaultValue: '' }) : '';
         return (
           <Item key={p.id} data-testid={`video-result-${p.provider}`}>
             <Head>

@@ -55,7 +55,8 @@ export function PostExtraChips({ post }: { post: SocialPost }) {
   }
   if (isResultUnknown(post)) out.push(<Chip key="unknown" $c={['#FEF3C7', '#92400E']} data-testid="social-chip-unknown">{t('social.state.unknown')}</Chip>);
   if (isRetryExhausted(post)) out.push(<Chip key="exhausted" $c={['#FFE4E6', '#BE123C']} data-testid="social-chip-exhausted">{t('social.state.exhausted')}</Chip>);
-  if (post.provider === 'youtube' && post.publish_state) {
+  // 발행 단계는 유튜브에 올라간 뒤(sent)에만 뜻이 있다 — 올리기 전(approved·draft·sending)에 «공개 확인 기다림» 을 보이지 않는다
+  if (post.provider === 'youtube' && post.status === 'sent' && post.publish_state) {
     out.push(<Chip key="pub" $c={PUBLISH_COLOR[post.publish_state] || UNKNOWN} data-testid="social-chip-publish">
       {t(`social.publishState.${post.publish_state}`, { defaultValue: post.publish_state })}
     </Chip>);
