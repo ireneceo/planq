@@ -12,7 +12,7 @@ import PlanQSelect, { type PlanQSelectOption } from '../../../components/Common/
 import { Switch, SwitchKnob } from '../../../components/Common/switchShell';
 import { formatDay } from '../../../utils/dateFormat';
 import { apiFetch } from '../../../contexts/AuthContext';
-import { SOCIAL_API, socialCall, jsonInit, type SocialAccount, type SocialChannel, type SocialReady } from './socialApi';
+import { SOCIAL_API, socialCall, jsonInit, type BackfillPreview, type SocialAccount, type SocialChannel, type SocialReady } from './socialApi';
 
 interface Props {
   channels: SocialChannel[];
@@ -31,6 +31,8 @@ export default function SocialChannelsPanel({ channels, accounts, ready, onChang
   const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
   const readyRef = useRef<Record<string, boolean>>({});
   const quotaRef = useRef<number>(1);
+  // 나중에 연결된 채널 — 쌓인 발행 영상 게시물 [순서대로 내보내기] (SNS_AUTOPILOT §5): dry 로 센 뒤 확인 창 → 실제 승인
+  const [backfill, setBackfill] = useState<BackfillPreview | null>(null);
 
   // OAuth 콜백에서 돌아왔다 — 한 번 알리고 주소에서 뗀다
   useEffect(() => {
@@ -72,6 +74,24 @@ export default function SocialChannelsPanel({ channels, accounts, ready, onChang
     onChanged();
   };
 
+  const askBackfill = async (provider: string) => {
+    setBusy(`backfill-${provider}`);
+    try {
+      const r = await socialCall<BackfillPreview>(`${SOCIAL_API}/backfill?dry=1`, jsonInit('POST', { provider }));
+      if (r.count > 0) setBackfill(r); else onChanged();
+    } catch (e) { onError((e as Error).message); } finally { setBusy(null); }
+  };
+  const runBackfill = async (provider: string) => {
+    setBusy(`backfill-${provider}`);
+    try {
+      const r = await socialCall<BackfillPreview>(`${SOCIAL_API}/backfill`, jsonInit('POST', { provider }));
+      const held = (r.results || []).filter((x) => !x.ok).length;
+      setNotice({ ok: held === 0, text: `${t('social.channels.backfillDone', { channel: t(`social.provider.${provider}`), n: r.approved || 0 })}${held ? ` ${t('social.channels.backfillHeld', { held })}` : ''}` });
+      onChanged();
+    } catch (e) { onError((e as Error).message); } finally { setBusy(null); }
+  };
+  const dayLabel = (d: string) => formatDay(d, { weekday: true });
+
   const quotaOptions: PlanQSelectOption[] = [1, 2, 3, 4, 5].map((n) => ({ value: n, label: t('social.channels.quotaN', { n }) as string }));
 
   return (
@@ -112,7 +132,16 @@ export default function SocialChannelsPanel({ channels, accounts, ready, onChang
                   <Desc>
                     {acc ? acc.display_name : stale ? t('social.channels.reconnectNeeded') : pv && !pv.app_configured ? t('social.channels.noApp') : t('social.channels.connectHint')}
                     {acc?.token_expires_at && <Sub>{t('social.channels.expires', { date: formatDay(acc.token_expires_at) })}</Sub>}
+                    {ch.video_only && <Sub data-testid={`social-videoonly-${ch.provider}`}>{t('social.channels.videoOnly', { n: ch.daily_quota || 6 })}</Sub>}
                   </Desc>
+                  {acc && (ch.backlog || 0) > 0 && (
+                    <Backlog data-testid={`social-backlog-${ch.provider}`}>
+                      <span>{t('social.channels.backlog', { n: ch.backlog })}</span>
+                      <ActionButton tone="primary" size="sm" data-testid={`social-backfill-${ch.provider}`}
+                        loading={busy === `backfill-${ch.provider}`} disabled={!!busy}
+                        onClick={() => { void askBackfill(ch.provider); }}>{t('social.channels.backfill')}</ActionButton>
+                    </Backlog>
+                  )}
                   <Actions>
                     <ActionButton tone={acc ? 'secondary' : 'primary'} size="sm" data-testid={`social-connect-${ch.provider}`}
                       loading={busy === `connect-${ch.provider}`} disabled={!!busy || !pv?.app_configured}
@@ -153,6 +182,13 @@ export default function SocialChannelsPanel({ channels, accounts, ready, onChang
         title={t('social.channels.disconnectTitle')}
         message={t('social.channels.disconnectMsg', { channel: askOff ? t(`social.provider.${askOff.provider}`) : '', name: askOff?.display_name || '' })}
         confirmText={t('social.channels.disconnect') as string} variant="danger" />
+      <ConfirmDialog isOpen={!!backfill} onClose={() => setBackfill(null)}
+        onConfirm={() => { const b = backfill; setBackfill(null); if (b) void runBackfill(b.provider); }}
+        title={t('social.channels.backfillTitle', { channel: backfill ? t(`social.provider.${backfill.provider}`) : '' })}
+        message={backfill ? `${t('social.channels.backfillMsg', {
+          name: backfill.account.display_name || '', n: backfill.count, quota: backfill.daily_quota, last: dayLabel(backfill.last_date),
+        })}${backfill.ready ? '' : `\n\n${t('social.channels.backfillNotReady')}`}` : ''}
+        confirmText={t('social.channels.backfillOk', { n: backfill?.count || 0 }) as string} variant="warning" />
     </Wrap>
   );
 }
@@ -180,5 +216,9 @@ const Sub = styled.span`font-size: 0.75rem; color: #64748B; overflow-wrap: anywh
 const Actions = styled.div`display: flex; gap: 8px; flex-wrap: wrap;`;
 const ReadyRow = styled.div`display: flex; align-items: flex-start; gap: 10px; padding-top: 4px;`;
 const ReadyText = styled.div`display: flex; flex-direction: column; gap: 2px; font-size: 0.8125rem; color: #334155; span { font-size: 0.75rem; color: #64748B; }`;
+const Backlog = styled.div`
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+  padding: 8px 10px; border-radius: 8px; background: #FFFBEB; color: #92400E; font-size: 0.8125rem;
+`;
 const GuideToggle = styled.button`align-self: flex-start; border: 0; background: none; padding: 0; color: #0D9488; font-size: 0.8125rem; cursor: pointer;`;
 const Guide = styled.p`margin: 0; font-size: 0.8125rem; color: #475569; line-height: 1.6;`;

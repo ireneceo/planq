@@ -898,7 +898,11 @@
       "empty_body": "The copy is empty, so it can't be approved.",
       "bad_url": "The posted URL isn't a valid web address.",
       "rate": "Please wait a moment (too many in a row).",
-      "generic": "Couldn't complete it ({{code}})"
+      "generic": "Couldn't complete it ({{code}})",
+      "bad_link": "That isn't a YouTube video link.",
+      "not_connected": "No account is connected for that channel.",
+      "many_accounts": "Several accounts are connected for that channel — keep only one.",
+      "unknown_provider": "Unknown channel."
     },
     "channels": {
       "title": "Channels",
@@ -912,7 +916,8 @@
         "instagram": "Switch the Instagram account to Business or Creator (no Facebook page link needed). Add “Instagram API with Instagram Login” to your Meta app and get instagram_business_basic and instagram_business_content_publish approved. Photos go as JPEG, videos as Reels.",
         "threads": "Add the Threads use case to the same Meta app and get threads_basic and threads_content_publish approved. Posts are up to 500 characters.",
         "naver": "Naver Blog has no posting API, so it can't be automated. Use [Copy text] and [Download] to paste into the blog editor, then press [Mark as posted].",
-        "kakao": "Kakao Channel messages are sent from the Kakao admin center. Build the message with [Copy text] and [Download], then press [Mark as posted]."
+        "kakao": "Kakao Channel messages are sent from the Kakao admin center. Build the message with [Copy text] and [Download], then press [Mark as posted].",
+        "youtube": "You need the Google account that owns the PlanQ channel. In a Google Cloud project separate from sign-in, enable YouTube Data API v3, publish the OAuth consent screen to “Production” (in Testing the connection drops after 7 days), and add the redirect URL below to a web client. Only upload and read scopes are requested — videos can't be deleted or edited. Videos go up 6 per day via [Upload to YouTube] in the video workshop's “Awaiting link”, and are published automatically once processed."
       },
       "connect": "Connect account",
       "reconnect": "Reconnect",
@@ -941,14 +946,47 @@
         "no_accounts": "No pages or accounts you can post to were found on {{channel}} (check admin rights).",
         "exchange_failed": "Couldn’t get a token from {{channel}} — try connecting again shortly.",
         "encryption_key_required": "The connection wasn’t saved because the server encryption key is missing.",
-        "missing_code": "{{channel}} didn’t return an authorization code."
+        "missing_code": "{{channel}} didn’t return an authorization code.",
+        "scope_not_approved": "The {{channel}} app's required permissions (products) aren't approved yet — check the approval status in the developer console.",
+        "no_refresh_token": "{{channel}} didn't return a refresh token — remove PlanQ under Google Account > Security > Third-party access, then connect again."
       },
       "disconnectTitle": "Disconnect this account?",
-      "disconnectMsg": "Disconnect {{channel}} “{{name}}”. Approved posts won’t go out until you reconnect."
+      "disconnectMsg": "Disconnect {{channel}} “{{name}}”. Approved posts won’t go out until you reconnect.",
+      "videoOnly": "Video only — uploaded only via [Upload to YouTube] in the video workshop. {{n}} per day.",
+      "backlog": "{{n}} published videos not posted yet",
+      "backfill": "Post in order",
+      "backfillTitle": "Post in order to {{channel}}",
+      "backfillMsg": "{{n}} posts will go out as “{{name}}”. {{quota}} per day, last post on {{last}}.",
+      "backfillNotReady": "Nothing goes out until ‘Ready to auto-post’ is on — send one test post first.",
+      "backfillOk": "Post {{n}}",
+      "backfillDone": "Approved and queued {{n}} {{channel}} posts.",
+      "backfillHeld": "{{held}} stayed as drafts (body check)."
     },
     "testSend": "Send now as a test",
     "testSendTitle": "Post this for real now?",
-    "testSendMsg": "This post will be published now to the {{channel}} account “{{name}}”. This can’t be undone — once it’s up you can turn on “Ready for auto-posting” for this channel."
+    "testSendMsg": "This post will be published now to the {{channel}} account “{{name}}”. This can’t be undone — once it’s up you can turn on “Ready for auto-posting” for this channel.",
+    "state": {
+      "retryAt": "Retrying at {{time}} ({{n}}/3)",
+      "unknown": "Result unknown",
+      "exhausted": "Retries used up",
+      "reason": "Reason: {{code}}",
+      "retry": "Send again",
+      "resolveOpen": "It was posted — add link",
+      "resolveUrl": "Link to the post on the channel",
+      "resolveOk": "Mark as posted",
+      "resolveHint": "Open the post on the channel and paste its https link. It becomes “Posted” without sending again.",
+      "resolveHintYoutube": "With the YouTube video link it becomes “Posted”, and publishing continues automatically once the video is public.",
+      "unknownTitle": "Send again?",
+      "unknownMsg": "Have you confirmed it is NOT on {{channel}}? If it is, it will be posted twice.\n\nIf it is there, use [It was posted — add link] instead."
+    },
+    "publishState": {
+      "pending": "Waiting for public check",
+      "done": "Published",
+      "locked_private": "Locked private by YouTube",
+      "rejected": "Rejected by YouTube",
+      "gave_up": "Processing over 24h",
+      "publish_failed": "Auto-publish failed"
+    }
   },
   "journey": {
     "title": "Journey",
@@ -1365,6 +1403,64 @@
         "auto": "Automatic"
       },
       "stopped": "Videos are planned but nothing is being made — {{why}}"
+    },
+    "yt": {
+      "one": "Upload to YouTube",
+      "all": "Upload all {{n}} to YouTube",
+      "hint": "The server uploads to YouTube and publishes automatically once processed (you'll confirm first).",
+      "inResults": "This video's YouTube upload is queued or done — see “Channel results” below.",
+      "orLink": "Or publish with a YouTube link you uploaded yourself",
+      "privacy": {
+        "public": "Public",
+        "unlisted": "Unlisted"
+      },
+      "blocked": {
+        "youtube_not_connected": "No YouTube channel is connected — connect YouTube in SNS posting > Channels.",
+        "youtube_many_accounts": "Several YouTube accounts are connected, so the channel is ambiguous — keep only one in SNS posting > Channels."
+      },
+      "err": {
+        "youtube_not_connected": "No YouTube channel is connected.",
+        "youtube_many_accounts": "Several YouTube accounts are connected.",
+        "no_items": "No videos to upload.",
+        "bad_privacy": "Invalid privacy setting."
+      },
+      "rowErr": {
+        "not_found": "Not found",
+        "status": "Can't upload while “{{status}}”",
+        "file_missing": "No approved video file",
+        "meta_missing": "No YouTube title/description — run [Write YouTube text] in the detail first",
+        "already_queued": "Already in the upload queue",
+        "already_uploaded": "Already uploaded — publish with that link",
+        "use_retry": "Upload failed — use [Send again] in “Channel results”"
+      },
+      "openUploaded": "Open uploaded video",
+      "done": "Queued {{n}} for “{{name}}”. They appear in “Channel results” as they upload.",
+      "confirmTitle": "Upload {{n}} to YouTube",
+      "confirmMsg": "{{n}} videos will be uploaded to the YouTube channel “{{name}}” as {{privacy}}. {{quota}} per day, the last on {{last}}.\nOnce processed they are published automatically — the videos appear on the landing page, help and blog, and posts go out in order to connected channels.",
+      "confirmChannels": "Connected channels now: {{channels}}",
+      "confirmNoChannels": "No SNS channel is connected yet, so channel posts stay as drafts (use [Post in order] after connecting).",
+      "confirmNotReady": "YouTube ‘Ready to auto-post’ is off, so nothing uploads yet — first upload one with [Send now as a test] in the detail's “Channel results”.",
+      "confirmSkipped": "Not uploading {{n}}:",
+      "confirmOk": "Upload {{n}} as {{privacy}}",
+      "switchUnlisted": "Switch to unlisted",
+      "switchPublic": "Switch to public"
+    },
+    "results": {
+      "title": "Channel results",
+      "empty": "No channel posts yet.",
+      "hint": "Fix YouTube upload failures here and other channels' failures in SNS posting “Videos”. Unpublishing leaves an uploaded YouTube video on YouTube.",
+      "openSocial": "Open in SNS posting",
+      "publishHint": {
+        "pending": "Waiting for YouTube processing and public check — it will publish automatically.",
+        "locked_private": "YouTube locked the video as private — make it public in Studio, then publish with this link above.",
+        "rejected": "YouTube rejected the video — check the reason in Studio. It was not published.",
+        "gave_up": "YouTube processing didn't finish in 24 hours — check Studio, then publish with the link above.",
+        "publish_failed": "Uploaded, but auto-publish was blocked — publish with this link above."
+      }
+    },
+    "sns": {
+      "chip": "Posted {{sent}}/{{total}}",
+      "failed": "{{n}} failed"
     }
   },
   "referrals": {

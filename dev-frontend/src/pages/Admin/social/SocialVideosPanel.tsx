@@ -54,7 +54,8 @@ export default function SocialVideosPanel({ channels, accounts, testAccountFor, 
   return (
     <List>
       {rows.map((v) => {
-        const posts = [...v.posts].sort((a, b) => order.indexOf(a.provider) - order.indexOf(b.provider));
+        // 유튜브 올리기 게시물은 여기서 뺀다 — 그 결과는 영상 공방 상세 «채널 결과» 에서 본다(SNS_AUTOPILOT §6)
+        const posts = v.posts.filter((p) => p.provider !== 'youtube').sort((a, b) => order.indexOf(a.provider) - order.indexOf(b.provider));
         return (
           <VideoBlock key={v.id} data-testid={`social-video-${v.id}`}>
             <VideoHead>

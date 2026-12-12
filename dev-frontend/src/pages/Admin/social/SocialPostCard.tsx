@@ -10,6 +10,7 @@ import ActionButton from '../../../components/Common/ActionButton';
 import ConfirmDialog from '../../../components/Common/ConfirmDialog';
 import { formatDayTime } from '../../../utils/dateFormat';
 import { SOCIAL_API, socialCall, jsonInit, downloadMedia, type SocialPost } from './socialApi';
+import { PostStatusChip, PostExtraChips, PostErrorLine, PostFailActions } from './SocialPostState';
 import { downloadVideo } from '../videos/videoApi';
 
 interface Props {
@@ -98,8 +99,8 @@ export default function SocialPostCard({ post, maxChars, slug, onChanged, onErro
       <Head>
         <Name>{channel}</Name>
         <ModeTag $semi={semi}>{t(`social.mode.${semi ? 'semi' : 'auto'}`)}</ModeTag>
-        {/* 상태 칩은 서버 상태값 그대로 — 모르는 값이면 키가 아니라 값이 보이게(status-values 규약) */}
-        <StatusChip $s={post.status}>{t(`social.status.${post.status}`, { defaultValue: post.status })}</StatusChip>
+        {/* 상태 칩은 서버 상태값 그대로 — 모르는 값이면 키가 아니라 값이 보이게(status-values 규약) · 재시도 예정·결과 확인 안 됨·소진(§3) */}
+        <StatusSlot><PostExtraChips post={post} /><PostStatusChip post={post} /></StatusSlot>
       </Head>
 
       <Label htmlFor={`sp-body-${post.id}`}>{t('social.body')}</Label>
@@ -143,6 +144,10 @@ export default function SocialPostCard({ post, maxChars, slug, onChanged, onErro
           {post.external_url && (<> · <a href={post.external_url} target="_blank" rel="noopener noreferrer">{t('social.openPosted')}</a></>)}
         </Hint>
       )}
+
+      <PostErrorLine post={post} />
+      {/* 실패 — [다시 보내기](결과 확인 안 됨이면 «두 번 게시» 경고 확인 창) · [올라가 있었음 — 주소 넣기] (SNS_AUTOPILOT §3.4) */}
+      {post.status === 'failed' && <PostFailActions post={post} onChanged={onChanged} onError={onError} />}
 
       {semi && post.status === 'approved' && (
         <Input aria-label={t('social.postedUrl')} placeholder={t('social.postedUrl')} value={postedUrl}
@@ -214,16 +219,6 @@ export default function SocialPostCard({ post, maxChars, slug, onChanged, onErro
   );
 }
 
-const STATUS_COLOR: Record<string, [string, string]> = {
-  draft: ['#F1F5F9', '#475569'],
-  approved: ['#CCFBF1', '#0F766E'],
-  scheduled: ['#E0F2FE', '#0369A1'],
-  sending: ['#E0F2FE', '#0369A1'],
-  sent: ['#DCFCE7', '#15803D'],
-  failed: ['#FFE4E6', '#BE123C'],
-  canceled: ['#F1F5F9', '#94A3B8'],
-};
-
 const Card = styled.section`
   border: 1px solid #E2E8F0; border-radius: 12px; padding: 14px; background: #fff;
   display: flex; flex-direction: column; gap: 8px;
@@ -234,10 +229,7 @@ const ModeTag = styled.span<{ $semi: boolean }>`
   font-size: 0.75rem; padding: 2px 8px; border-radius: 999px;
   background: ${(p) => (p.$semi ? '#FEF3C7' : '#F1F5F9')}; color: ${(p) => (p.$semi ? '#92400E' : '#64748B')};
 `;
-const StatusChip = styled.span<{ $s: string }>`
-  margin-left: auto; font-size: 0.75rem; font-weight: 600; padding: 2px 10px; border-radius: 999px;
-  background: ${(p) => (STATUS_COLOR[p.$s] || STATUS_COLOR.draft)[0]}; color: ${(p) => (STATUS_COLOR[p.$s] || STATUS_COLOR.draft)[1]};
-`;
+const StatusSlot = styled.div`margin-left: auto; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end;`;
 const Label = styled.label`font-size: 0.75rem; font-weight: 600; color: #64748B;`;
 const Area = styled.textarea`
   width: 100%; box-sizing: border-box; border: 1px solid #CBD5E1; border-radius: 8px; padding: 10px 12px;

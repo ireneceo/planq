@@ -5,7 +5,11 @@ import { apiFetch } from '../../../contexts/AuthContext';
 export type SocialProvider = 'linkedin' | 'facebook' | 'instagram' | 'threads' | 'naver' | 'kakao' | 'youtube';
 export type SocialStatus = 'draft' | 'approved' | 'scheduled' | 'sending' | 'sent' | 'failed' | 'canceled';
 
-export interface SocialChannel { provider: SocialProvider; mode: 'auto' | 'semi'; max_chars: number }
+export interface SocialChannel {
+  provider: SocialProvider; mode: 'auto' | 'semi'; max_chars: number;
+  /** 영상 전용 채널(유튜브) · 그 채널 하루 몫(없으면 계정당 설정값) · 아직 안 나간 발행 영상 게시물 수(§5 순서대로 내보내기) */
+  video_only?: boolean; daily_quota?: number | null; backlog?: number;
+}
 export interface SocialAccount {
   id: number; provider: SocialProvider; display_name: string | null; status: string;
   token_expires_at: string | null; token_set: boolean;
@@ -25,6 +29,24 @@ export interface SocialPost {
   status: SocialStatus; approved_at: string | null; sent_at: string | null; external_url: string | null;
   /** 영상 게시물(kind=video) — 공개 영상 id · 관리자 인증이 필요한 mp4 주소(blob 으로 받는다) */
   marketing_video_id?: number | null; video_file_url?: string | null;
+  /** 단계 3(SNS_AUTOPILOT §3·§6) — 실패 사유·자동 재시도·유튜브 올리기 대상 요청·올린 뒤 발행 단계 */
+  error_message?: string | null; attempt_count?: number; next_attempt_at?: string | null; account_id?: number | null;
+  video_project_id?: number | null; publish_state?: PublishState | null; yt_title?: string | null; yt_privacy?: 'public' | 'unlisted' | null;
+}
+/** 유튜브 올린 뒤 발행 단계(서버 youtubeUpload.followUp) — 모르는 값은 원문 그대로 보인다(status-values 규약) */
+export type PublishState = 'pending' | 'done' | 'locked_private' | 'rejected' | 'gave_up' | 'publish_failed';
+
+/** 확정 단계 무응답 — 채널에 실제로 올라갔는지 모른다(서버 error_message 가 'result_unknown' 으로 시작) */
+export const isResultUnknown = (p: Pick<SocialPost, 'status' | 'error_message'>) => p.status === 'failed' && /^result_unknown/.test(p.error_message || '');
+/** 자동 재시도 예약(approved + 'retry: …' + next_attempt_at) */
+export const isRetryScheduled = (p: Pick<SocialPost, 'status' | 'error_message' | 'next_attempt_at'>) => p.status === 'approved' && !!p.next_attempt_at && /^retry:/.test(p.error_message || '');
+/** 자동 재시도 3번을 다 쓴 실패 */
+export const isRetryExhausted = (p: Pick<SocialPost, 'status' | 'error_message'>) => p.status === 'failed' && /^retry_exhausted/.test(p.error_message || '');
+/** 나중 연결 채널 내보내기 — POST /backfill?dry=1 */
+export interface BackfillPreview {
+  provider: SocialProvider; account: { id: number; display_name: string | null }; count: number;
+  daily_quota: number; last_date: string; ready: boolean; post_ids?: number[];
+  approved?: number; results?: { post_id: number; ok: boolean; reason: string | null }[];
 }
 /** «영상» 칸 — 공개 영상과 그 채널별 게시물 (GET /api/admin/social/videos) */
 export interface SocialVideoRow {

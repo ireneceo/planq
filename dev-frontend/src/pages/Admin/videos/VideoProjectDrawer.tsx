@@ -7,14 +7,15 @@ import DetailDrawer from '../../../components/Common/DetailDrawer';
 import ConfirmDialog from '../../../components/Common/ConfirmDialog';
 import { formatDay } from '../../../utils/dateFormat';
 import { onSocket } from '../../../services/socket';
-import { VIDEO_API, videoCall, jsonInit, latestOutputs, type VideoProjectDetail } from './videoApi';
+import { VIDEO_API, videoCall, jsonInit, latestOutputs, type VideoProjectDetail, type YoutubeLinkState } from './videoApi';
 import VideoPlayerBox from './VideoPlayerBox';
 import VideoPublishBox from './VideoPublishBox';
+import VideoChannelResults from './VideoChannelResults';
 import { DangerBtn, PrimaryBtn, Hint, Err } from './videoForm';
 
-interface Props { projectId: number | null; onClose: () => void; onChanged: () => void }
+interface Props { projectId: number | null; youtube: YoutubeLinkState; onClose: () => void; onChanged: () => void }
 
-export default function VideoProjectDrawer({ projectId, onClose, onChanged }: Props) {
+export default function VideoProjectDrawer({ projectId, youtube, onClose, onChanged }: Props) {
   const { t } = useTranslation('admin');
   const [d, setD] = useState<VideoProjectDetail | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -30,9 +31,16 @@ export default function VideoProjectDrawer({ projectId, onClose, onChanged }: Pr
   useEffect(() => {
     if (!projectId) return undefined;
     const off = onSocket('video:changed', (p: { id?: number }) => { if (!p?.id || p.id === projectId) void load(); });
+    // 채널 게시물이 바뀌면 «채널 결과» 를 다시 읽는다(250ms 묶기) — 채널 게시물 신호는 marketing_video_id 만 싣기도 해서 요청 id 로 거르지 않는다
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const offSocial = onSocket('social:changed', (p: { video_project_id?: number | null }) => {
+      if (p?.video_project_id && p.video_project_id !== projectId) return;
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => { void load(); }, 250);
+    });
     // 제작 중이면 단계·진행률을 30초마다(작업자 heartbeat 는 소켓 신호가 없다)
     const id = setInterval(() => { if (document.visibilityState === 'visible' && d?.status === 'producing') void load(); }, 30_000);
-    return () => { off(); clearInterval(id); };
+    return () => { off(); offSocial(); if (timer) clearTimeout(timer); clearInterval(id); };
   }, [projectId, load, d?.status]);
 
   const act = async (path: string, body?: unknown) => {
@@ -93,7 +101,11 @@ export default function VideoProjectDrawer({ projectId, onClose, onChanged }: Pr
               </Box>
             )}
 
-            {(d.status === 'awaiting_link' || d.status === 'published') && <VideoPublishBox project={d} onChanged={() => { void load(); onChanged(); }} />}
+            {(d.status === 'awaiting_link' || d.status === 'published') && <VideoPublishBox project={d} youtube={youtube} onChanged={() => { void load(); onChanged(); }} />}
+
+            {(d.status === 'awaiting_link' || d.status === 'published' || (d.channels || []).length > 0) && (
+              <VideoChannelResults channels={d.channels || []} testAccount={youtube.test_account} onChanged={() => { void load(); onChanged(); }} />
+            )}
 
             {meta && (meta.title || meta.description) && (
               <Box>

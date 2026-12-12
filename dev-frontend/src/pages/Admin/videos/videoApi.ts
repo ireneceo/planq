@@ -1,6 +1,7 @@
 // 플랫폼 관리자 > 영상 공방 — 서버 dev-backend/routes/admin_videos.js 와 주고받는 모양 한 벌.
 //   설계 docs/DEMO_VIDEO_DESIGN.md §20.9(D′2 화면) · §21(전 기능 일괄).
 import { apiFetch } from '../../../contexts/AuthContext';
+import type { SocialPost } from '../social/socialApi';
 
 export type VideoStatus = 'planned' | 'producing' | 'needs_review' | 'awaiting_link' | 'published' | 'failed' | 'archived';
 export type VideoMode = 'recording' | 'instruction' | 'brand';
@@ -14,6 +15,8 @@ export interface VideoProject {
   youtube_url: string | null; youtube_video_id: string | null;
   youtube_meta: { title?: string; description?: string; tags?: string[]; title_en?: string | null; summary_ko?: string | null; sns?: Record<string, string>; generated_at?: string } | null;
   feature_key?: string | null; variant?: 'explainer' | 'short' | null; published_at: string | null; created_at: string; updated_at: string;
+  /** 목록 — 채널 게시물 수(유튜브 포함 · 취소 제외 · SNS_AUTOPILOT §6) */
+  sns?: { sent: number; total: number; failed: number };
 }
 export interface VideoOutput { aspect: VideoAspect; bytes: number; seconds: number; url: string; in_drive: boolean }
 export interface VideoVersionRow {
@@ -24,9 +27,12 @@ export interface VideoJobRow {
   id: number; kind: string; status: string; attempts: number; stage: string | null; progress: number | null;
   error_code: string | null; error_message: string | null; claimed_at: string | null; heartbeat_at: string | null; finished_at: string | null;
 }
-export interface VideoProjectDetail extends VideoProject {
+/** 상세 — 서버가 요청 칸 channels(string[]) 자리에 «채널 결과»(게시물 배열)를 싣는다(routes/admin_videos.js GET /projects/:id) */
+export interface VideoProjectDetail extends Omit<VideoProject, 'channels'> {
   versions: VideoVersionRow[]; jobs: VideoJobRow[];
   marketing: { id: number; placement: 'home_hero' | 'home_flow' | 'about_brand' | null; published: boolean; youtube_video_id: string } | null;
+  /** «채널 결과» — 유튜브 올리기 게시물 최신 1줄(먼저) + 발행 뒤 채널별 최신 게시물(서버 postView 한 벌 모양) */
+  channels?: SocialPost[];
 }
 export interface VideoSchedule {
   enabled: boolean; per_day: number; window: { from: string; to: string }; weekdays: number[]; publish_spread: 'all' | 'daily';
@@ -83,3 +89,24 @@ export interface PublishPreviewRow {
 }
 export interface PublishPreview { rows: PublishPreviewRow[]; connected: string[] }
 export interface PublishResult { project_id: number | null; ok: boolean; error?: string; youtube_video_id?: string; blog_slug?: string | null; sns?: { provider: string; status: string; reason: string | null }[] }
+
+// 유튜브에 올리기 = 발행 의사 — 서버 POST /api/admin/videos/youtube-upload[?dry=1] (docs/SNS_AUTOPILOT_DESIGN.md §2.3)
+export type YoutubePrivacy = 'public' | 'unlisted';
+export interface YoutubeUploadRow {
+  project_id: number; title?: string; variant?: string | null; feature_key?: string | null;
+  ok: boolean; error?: string; post_id?: number; external_url?: string | null;
+}
+export interface YoutubeUploadResult {
+  channel: { account_id: number; display_name: string | null }; privacy: YoutubePrivacy; count: number;
+  daily_quota: number; last_date: string; ready: boolean; rows: YoutubeUploadRow[];
+}
+/** 영상 공방이 SNS 발송 overview·ready 에서 읽은 유튜브 연결 상태(버튼 비활성 이유·확인 창 문구·시험 1건) */
+export interface YoutubeLinkState {
+  loaded: boolean;
+  /** 올릴 수 없는 이유 — 서버 409 와 같은 코드 */
+  reason: 'youtube_not_connected' | 'youtube_many_accounts' | null;
+  /** 연결된 SNS 채널(유튜브 제외) — 발행 뒤 게시물이 나갈 곳 */
+  connected_channels: string[];
+  /** 유튜브가 아직 «준비됨» 전이고 자동 발송이 켜져 있으면 — 첫 1편을 지금 보낼 계정 */
+  test_account: { id: number; name: string } | null;
+}

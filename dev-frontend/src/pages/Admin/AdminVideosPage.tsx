@@ -12,7 +12,9 @@ import { useVisibilityRefresh } from '../../hooks/useVisibilityRefresh';
 import { listRowTitleCss } from '../../theme/tokens';
 import { formatDay } from '../../utils/dateFormat';
 import { onSocket } from '../../services/socket';
-import { VIDEO_API, videoCall, jsonInit, type VideoProject, type VideoSettings, type VideoStatus } from './videos/videoApi';
+import { VIDEO_API, videoCall, jsonInit, type VideoProject, type VideoSettings, type VideoStatus, type YoutubeLinkState } from './videos/videoApi';
+import { SOCIAL_API, socialCall, type SocialAccount, type SocialChannel, type SocialReady } from './social/socialApi';
+import VideoYoutubeUpload from './videos/VideoYoutubeUpload';
 import VideoRequestDrawer from './videos/VideoRequestDrawer';
 import VideoProjectDrawer from './videos/VideoProjectDrawer';
 import VideoBulkPublish from './videos/VideoBulkPublish';
@@ -29,6 +31,22 @@ const TAB_STATUSES: Record<Tab, VideoStatus[]> = {
 };
 const TABS: Tab[] = ['plan', 'await', 'review', 'published'];
 const WORKER_FRESH_MS = 3 * 60_000;
+const YT_MAX = 40;   // 서버 youtube-upload 한 번에 최대 40편
+
+/** SNS 발송 overview·ready → 영상 공방이 쓰는 유튜브 연결 상태(버튼 비활성 이유 · 확인 창 채널 목록 · 첫 1편 시험) */
+function youtubeState(ov: { channels: SocialChannel[]; accounts: SocialAccount[] } | null, rd: SocialReady | null): YoutubeLinkState {
+  if (!ov) return { loaded: false, reason: null, connected_channels: [], test_account: null };
+  const yt = ov.accounts.filter((a) => a.provider === 'youtube' && a.status === 'active');
+  const auto = new Set(ov.channels.filter((c) => c.mode === 'auto' && !c.video_only).map((c) => c.provider));
+  const connected = [...new Set(ov.accounts.filter((a) => a.status === 'active' && auto.has(a.provider)).map((a) => a.provider))];
+  const ytReady = !!rd?.providers.find((x) => x.provider === 'youtube')?.ready;
+  return {
+    loaded: true,
+    reason: yt.length === 0 ? 'youtube_not_connected' : yt.length > 1 ? 'youtube_many_accounts' : null,
+    connected_channels: connected,
+    test_account: yt.length === 1 && rd?.publish_enabled && !ytReady ? { id: yt[0].id, name: yt[0].display_name || '' } : null,
+  };
+}
 
 export default function AdminVideosPage() {
   const { t } = useTranslation('admin');
@@ -41,6 +59,7 @@ export default function AdminVideosPage() {
   const [creating, setCreating] = useState(false);
   const [scheduleOpen, setScheduleOpen] = useState(false);
   const [moving, setMoving] = useState(false);
+  const [social, setSocial] = useState<{ ov: { channels: SocialChannel[]; accounts: SocialAccount[] }; rd: SocialReady } | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -50,18 +69,29 @@ export default function AdminVideosPage() {
       ]);
       setRows(list); setSettings(st); setErr(null);
     } catch (e) { setErr((e as Error).message); }
+    // 유튜브 연결 상태는 따로 — 실패해도 목록은 보인다(단추만 «확인 중» 으로 남고 서버 409 가 최종 판정)
+    try {
+      const [ov, rd] = await Promise.all([
+        socialCall<{ channels: SocialChannel[]; accounts: SocialAccount[] }>(`${SOCIAL_API}/overview`),
+        socialCall<SocialReady>(`${SOCIAL_API}/ready`),
+      ]);
+      setSocial({ ov, rd });
+    } catch { /* 버튼은 loaded:false 로 비활성 — 위 err 줄이 아니라 서버 409 가 이유를 준다 */ }
   }, []);
   useEffect(() => { void load(); }, [load]);
   useVisibilityRefresh(() => { void load(); });
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | null = null;
-    const off = onSocket('video:changed', () => {
+    const reload = () => {
       if (timer) clearTimeout(timer);
       timer = setTimeout(() => { void load(); }, 250);
-    });
+    };
+    const off = onSocket('video:changed', reload);
+    // 채널 게시물·유튜브 올리기가 바뀌면 목록 «게시 n/m» 칩·연결 상태가 바뀐다(SNS_AUTOPILOT §6) — 같은 250ms 묶기
+    const offSocial = onSocket('social:changed', reload);
     const onRe = () => { void load(); };
     window.addEventListener('socket:reconnected', onRe);
-    return () => { off(); window.removeEventListener('socket:reconnected', onRe); if (timer) clearTimeout(timer); };
+    return () => { off(); offSocial(); window.removeEventListener('socket:reconnected', onRe); if (timer) clearTimeout(timer); };
   }, [load]);
   // 작업자 신호·진행률은 상태 전이가 아니라 소켓이 없다 — 제작 중인 것이 있고 화면이 보일 때만 30초마다
   const producing = (rows || []).some((r) => r.status === 'producing');
@@ -86,6 +116,7 @@ export default function AdminVideosPage() {
     return out;
   }, [rows]);
   const list = byTab[tab];
+  const youtube = useMemo(() => youtubeState(social?.ov || null, social?.rd || null), [social]);
 
   // 계획표 순서 — 위/아래 한 칸(planned 끼리만)
   const move = async (id: number, dir: -1 | 1) => {
@@ -144,6 +175,12 @@ export default function AdminVideosPage() {
         <VideoPlanTools onNew={() => setCreating(true)} onChanged={() => { void load(); }} onError={setErr} />
       )}
       {tab === 'await' && <Note>{t('video.awaitNote')}</Note>}
+      {tab === 'await' && byTab.await.length > 0 && (
+        <UploadBox>
+          <VideoYoutubeUpload projectIds={byTab.await.slice(0, YT_MAX).map((r) => r.id)} youtube={youtube} testId="video-yt-upload-all"
+            label={t('video.yt.all', { n: Math.min(byTab.await.length, YT_MAX) }) as string} onDone={() => { void load(); }} />
+        </UploadBox>
+      )}
       {tab === 'await' && byTab.await.length > 0 && <VideoBulkPublish rows={byTab.await} onPublished={() => { void load(); }} />}
 
       {!rows ? <Dim>{t('video.loading')}</Dim> : list.length === 0 ? (
@@ -165,6 +202,12 @@ export default function AdminVideosPage() {
                       <span>{t('video.seconds', { n: r.target_seconds })}</span>
                       <span>{(r.aspects || ['landscape', 'portrait']).map((a) => t(`video.aspect.${a}`)).join(' · ')}</span>
                       {r.status === 'published' && r.published_at && <span>{formatDay(r.published_at)}</span>}
+                      {r.sns && r.sns.total > 0 && (
+                        <SnsChip $bad={r.sns.failed > 0} data-testid={`video-sns-${r.id}`}
+                          title={r.sns.failed > 0 ? t('video.sns.failed', { n: r.sns.failed }) as string : undefined}>
+                          {t('video.sns.chip', { sent: r.sns.sent, total: r.sns.total })}
+                        </SnsChip>
+                      )}
                     </RowMeta>
                     {(r.status === 'needs_review' || r.status === 'failed') && r.review_reason && (
                       <Reason>{t(`video.reason.${r.review_reason}`, { defaultValue: t('video.reason.other', { code: r.review_reason }) })}</Reason>
@@ -184,7 +227,7 @@ export default function AdminVideosPage() {
       )}
 
       <VideoRequestDrawer open={creating} onClose={() => setCreating(false)} onSaved={() => { setCreating(false); void load(); }} />
-      <VideoProjectDrawer projectId={openId} onClose={() => setQuery({ video: null })} onChanged={() => { void load(); }} />
+      <VideoProjectDrawer projectId={openId} youtube={youtube} onClose={() => setQuery({ video: null })} onChanged={() => { void load(); }} />
       <VideoScheduleDrawer open={scheduleOpen} schedule={sc || null} onClose={() => setScheduleOpen(false)} onSaved={() => { setScheduleOpen(false); void load(); }} />
     </PageShell>
   );
@@ -199,6 +242,11 @@ const Sep = styled.span`color: #CBD5E1;`;
 const BarBtn = styled.button`
   margin-left: auto; height: 32px; padding: 0 12px; border-radius: 6px; border: 1px solid #E2E8F0; background: #fff;
   font-size: 0.8125rem; color: #0F172A; cursor: pointer; &:hover { border-color: #14B8A6; }
+`;
+const UploadBox = styled.section`margin-bottom: 12px; padding: 12px; border-radius: 10px; background: #fff; border: 1px solid #E2E8F0;`;
+const SnsChip = styled.span<{ $bad: boolean }>`
+  padding: 1px 8px; border-radius: 999px; font-size: 0.75rem; font-weight: 600;
+  background: ${(p) => (p.$bad ? '#FFE4E6' : '#F0FDFA')}; color: ${(p) => (p.$bad ? '#BE123C' : '#0F766E')};
 `;
 const Note = styled.p`margin: 0 0 12px; padding: 12px 14px; border-radius: 10px; background: #F0FDFA; color: #134E4A; font-size: 0.8125rem; line-height: 1.6;`;
 const ErrLine = styled.div`margin-bottom: 12px; padding: 10px 12px; border-radius: 8px; background: #FFF1F2; color: #BE123C; font-size: 0.8125rem;`;

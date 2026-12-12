@@ -3,22 +3,26 @@ import { useState } from 'react';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
 import ConfirmDialog from '../../../components/Common/ConfirmDialog';
-import { VIDEO_API, videoCall, jsonInit, type VideoProjectDetail } from './videoApi';
+import { VIDEO_API, videoCall, jsonInit, type VideoProjectDetail, type YoutubeLinkState } from './videoApi';
 import VideoPublishFlow from './VideoPublishFlow';
+import VideoYoutubeUpload from './VideoYoutubeUpload';
 import PlanQSelect, { type PlanQSelectOption } from '../../../components/Common/PlanQSelect';
 import { Field, Label, Input, SecondaryBtn, DangerBtn, Hint, Err } from './videoForm';
 
 const PLACEMENTS = ['', 'home_hero', 'home_flow', 'about_brand'];
 
-interface Props { project: VideoProjectDetail; onChanged: () => void }
+interface Props { project: VideoProjectDetail; youtube: YoutubeLinkState; onChanged: () => void }
 
-export default function VideoPublishBox({ project: d, onChanged }: Props) {
+export default function VideoPublishBox({ project: d, youtube, onChanged }: Props) {
   const { t } = useTranslation('admin');
   // autosave-exempt: 링크 칸은 저장하지 않는다 — [링크 확인]→[발행] 두 단계로만 서버에 간다(외부 공개 트리거)
   const [url, setUrl] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [confirmUnpub, setConfirmUnpub] = useState(false);
+
+  // 이 요청의 유튜브 올리기 게시물이 살아 있으면(취소 아님) 다시 올리기 단추를 숨긴다 — 서버도 already_queued·use_retry 로 막는다
+  const ytLive = (d.channels || []).some((c) => c.provider === 'youtube' && c.status !== 'canceled');
 
   const call = async (path: string) => {
     if (busy) return;
@@ -57,6 +61,12 @@ export default function VideoPublishBox({ project: d, onChanged }: Props) {
         </>
       ) : (
         <>
+          {/* 서버가 직접 올리고 처리가 끝나면 자동 발행(SNS_AUTOPILOT §2.3) — 이미 줄 섰거나 올라간 게시물이 있으면 «채널 결과» 에서 본다 */}
+          {!ytLive && (
+            <VideoYoutubeUpload projectIds={[d.id]} youtube={youtube} label={t('video.yt.one') as string} testId="video-yt-upload" onDone={onChanged} />
+          )}
+          {ytLive && <Hint>{t('video.yt.inResults')}</Hint>}
+          <Or>{t('video.yt.orLink')}</Or>
           <Field>
             <Label htmlFor={`video-link-${d.id}`}>{t('video.publish.link')}</Label>
             <Input id={`video-link-${d.id}`} value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://youtu.be/…" inputMode="url" autoComplete="off" />
@@ -81,4 +91,5 @@ export default function VideoPublishBox({ project: d, onChanged }: Props) {
 const Box = styled.section`display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 10px; border: 1px solid #99F6E4; background: #fff;`;
 const BoxTitle = styled.h3`margin: 0; font-size: 0.8125rem; font-weight: 700; color: #0F172A;`;
 const Row = styled.div`display: flex; gap: 8px; align-items: center; flex-wrap: wrap;`;
+const Or = styled.div`font-size: 0.75rem; color: #94A3B8; padding-top: 4px; border-top: 1px dashed #E2E8F0;`;
 const LinkA = styled.a`font-size: 0.8125rem; color: #0D9488; overflow-wrap: anywhere;`;
