@@ -138,7 +138,11 @@ async function run() {
         if (page.url().includes('/login')) { rec.details.push('로그인 리다이렉트 — 접근 불가'); results.push(rec); continue; }
         // 흰 화면(blank) 가드 — opener(모달) 열기 전 base 페이지가 실제로 그려졌는지. painted<2면 통째로 안 그려진 것.
         await b.sleep(300);
-        const rendered = await b.assertRendered(page);
+        // 진짜 흰 화면은 계속 희다 — 한 번 재고 끝내면 무거운 화면(/tasks)의 내용이 늦게 붙는 밤(다른 검사와 겹침)에
+        // 머리줄만 뜬 순간을 흰 화면으로 판정했다(2026-12-11 밤 tasks-create · 12-13 다시 돌림 tasks-week, 둘 다 다시 돌리면 통과).
+        // 최대 6초 동안 다시 재서 그래도 안 그려졌을 때만 흰 화면이다.
+        let rendered = await b.assertRendered(page);
+        for (let i = 0; i < 12 && rendered.painted < 2; i++) { await b.sleep(500); rendered = await b.assertRendered(page); }
         if (rendered.painted < 2) { rec.blank = true; rec.details.push(`🔴 흰 화면(blank) — painted ${rendered.painted}/${rendered.samples}`); }
         // 시나리오 고유 판정 (opener 실행 전 — 진입 직후 상태를 본다)
         if (sc.assert) {

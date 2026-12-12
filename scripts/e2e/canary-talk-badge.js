@@ -67,10 +67,12 @@ async function run() {
     await send(B.id, '[확인용] Q talk 배지 시험 — 다른 방');
     const up = await waitBadge(1, 4000);
     push('다른 방 메시지 → 배지 1 (4초 안)', up.v === 1, `배지 ${up.v} · ${up.at ?? '-'}ms`);
-    const clicked = await page.evaluate((title) => {
-      const el = [...document.querySelectorAll('div,span,button,a')].find((e) => e.offsetParent && e.children.length === 0 && e.textContent.trim() === title);
+    // 좌측 목록의 그 방 줄(data-qtalk-chat)을 누른다 — 2026-12-11 밤: 제목 글자로 찾으니 같은 글자의 다른 요소(알림 등)를 눌러
+    // «클릭 true · 서버 1» 로 거짓 빨강이 났다(다시 돌리면 통과).
+    const clicked = await page.evaluate((id) => {
+      const el = [...document.querySelectorAll(`[data-qtalk-chat="${id}"]`)].find((e) => e.offsetParent);
       if (!el) return false; el.click(); return true;
-    }, B.title);
+    }, B.id);
     const down = await waitBadge(0, 3000);
     push('그 방을 열면 배지가 3초 안에 사라진다', clicked && down.v === 0, `클릭 ${clicked} · 배지 ${down.v} · ${down.at ?? '-'}ms · 서버 ${(await todo()).talkCount}`);
 

@@ -30,7 +30,10 @@ async function run() {
         await page.setViewport({ width: W.w, height: W.h, isMobile: W.mobile, hasTouch: W.mobile });
         // ① 가입 → «로그인» 링크가 redirect 를 이어 간다
         await page.goto(`${b.BASE}/register?redirect=${enc}`, { waitUntil: 'domcontentloaded' });
-        await b.sleep(1800);
+        // 고정 1.8초만 기다리면 밤 검사 첫 폭(1440 · 캐시 없는 첫 적재)에서 화면이 아직 안 떠 href=null·구글 버튼 없음으로 거짓 빨강(2026-12-11 밤).
+        // 화면이 뜰 때까지(최대 15초) 기다린 뒤 잰다 — 정말 안 뜨면 그대로 null 로 실패한다.
+        await page.waitForSelector('[data-testid="register-login-link"]', { timeout: 15000 }).catch(() => {});
+        await b.sleep(300);
         const href1 = await page.evaluate(() => document.querySelector('[data-testid="register-login-link"]')?.getAttribute('href') || null);
         P(`${tag} ① 가입 화면 «로그인» 링크에 같은 redirect`, !!href1 && href1.includes(enc), `href=${href1}`);
         // ② 구글 버튼 → 시작 URL 에 redirect (요청을 가로채 외부로 나가지 않는다)

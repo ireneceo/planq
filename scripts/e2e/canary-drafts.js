@@ -291,11 +291,16 @@ async function run() {
         }, titles);
         return !!(await probe(main, NOTE));
       }, 15000);
-      if (!opened) {
-        push('②-메모 저장 실패 — 입력칸·초안 그대로', false, `메모 입력칸을 못 찾음(대화=${convRow?.id}) — 계측 불가`);
+      // 메모 칸은 처음 1초쯤 «메모»(대화 범위 · 초안 키 c<대화>)로 뜨고, 프로젝트를 알아낸 뒤 «프로젝트 메모»(키 p<프로젝트>)로 바뀐다.
+      // 그 사이에 치면 글이 대화 키로 가고 칸이 바뀌며 비어 보인다(2026-12-13 실측 0s «메모» → 1s «프로젝트 메모»). 프로젝트 메모가 된 뒤에 잰다.
+      const projectScoped = opened && await waitFor(() => main.evaluate((ts) =>
+        [...document.querySelectorAll('[role="button"][aria-expanded]')].some((el) => ts.some((x) => (el.textContent || '').trim().startsWith(x))), titles), 10000);
+      if (!opened || !projectScoped) {
+        push('②-메모 저장 실패 — 입력칸·초안 그대로', false, `메모 입력칸을 못 찾음(대화=${convRow?.id} · 프로젝트 메모로 바뀜=${projectScoped}) — 계측 불가`);
       } else {
         await typeInto(main, NOTE, noteText);
         await b.sleep(DEBOUNCE);
+        const nBefore = `전=${(await probe(main, NOTE))?.value} 전저장본=${(await rec(main, noteKey))?.value}`;
         await main.setRequestInterception(true);
         const blockNote = (r) => {
           if (r.isInterceptResolutionHandled()) return;
@@ -309,7 +314,9 @@ async function run() {
         const nFailKey = (await rec(main, noteKey))?.value;
         main.off('request', blockNote);
         await main.setRequestInterception(false);
-        push('②-메모 저장 실패(400) — 입력칸·초안 그대로', nFailVal === noteText && nFailKey === noteText, `뒤=${nFailVal} 저장본=${nFailKey}`);
+        // 실패하면 그 순간 화면을 남긴다 — 입력칸 인스턴스 전부·주소·초안 키 목록(2026-12-13 두 번 연속 «뒤=undefined»)
+        const diagNote = (nFailVal === noteText && nFailKey === noteText) ? '' : ` · 진단 인스턴스=${JSON.stringify(await allValues(main, NOTE))} 주소=${main.url().replace(/^https?:\/\/[^/]+/, '')} 초안키=${JSON.stringify(await main.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('planq:draft:') && k.includes('note'))).catch(() => []))}`;
+        push('②-메모 저장 실패(400) — 입력칸·초안 그대로', nFailVal === noteText && nFailKey === noteText, `${nBefore} · 뒤=${nFailVal} 저장본=${nFailKey}${diagNote}`);
         await click(main, SEL('note-send'));
         const nEmptied = await waitFor(async () => (await probe(main, NOTE))?.value === '', 6000);
         const nOkKey = await rawOf(main, noteKey);
