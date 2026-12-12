@@ -4,7 +4,11 @@
 //                   draft/approved/scheduled →(취소) canceled · canceled →(다시 살리기) draft
 //   sending·sent·canceled 수정은 409.
 //   단계 2(자동 발송, DEMO_VIDEO_DESIGN §21.8 차단 3): approved →(claimForSend · 조건부 UPDATE 1행) sending → markSent | markFailed
-//                   sending →(releaseClaim · 파일만 없음) approved · sending 시한 넘김 →(failStale) failed «결과 확인 안 됨». 자동 재시도 없음.
+//                   sending →(releaseClaim · 파일만 없음) approved · sending 시한 넘김 →(failStale) failed «결과 확인 안 됨».
+//   통합 자동 운영(docs/SNS_AUTOPILOT_DESIGN.md §2.3·§3.3·§3.4, 2026-12-12):
+//                   sending →(releaseForRetry · 밖에 아무것도 안 생긴 일시 실패) approved + next_attempt_at · failed →(requeueFailed 사람) approved ·
+//                   failed →(resolveSent 사람 «올라가 있었다») sent · (유튜브 올리기) 생성 즉시 approved(createYoutubeUpload) · 손 링크 발행 → 취소(cancelYoutubeUpload) ·
+//                   올린 뒤 발행 단계(media.yt.publish_state)는 noteFollowUp 한 문(status 불변).
 //   매 전이: social_post_logs(게시물 일대기) + writeAudit(관리자 행위, Fable 지적 9) — 같은 트랜잭션.
 const { Op } = require('sequelize');
 const { sequelize } = require('../../config/database');
@@ -46,6 +50,7 @@ async function editContent(id, patch, userId) {
     if (!changed) return post;
     const from = post.status;
     if (from !== 'draft') Object.assign(next, { status: 'draft', approved_by: null, approved_at: null, scheduled_at: null });
+    Object.assign(next, { attempt_count: 0, next_attempt_at: null });
     await post.update(next, { transaction: t });
     await record(post, { from, to: post.status, action: from === 'draft' ? 'edit' : 'edit_unapprove', userId }, t);
     return post;
@@ -206,7 +211,7 @@ async function claimForSend(id, accountId, who, t) {
   const run = async (tx) => {
     const now = new Date();
     const [n] = await SocialPost.update(
-      { status: 'sending', account_id: accountId, sending_at: now, heartbeat_at: now, error_message: null },
+      { status: 'sending', account_id: accountId, sending_at: now, heartbeat_at: now, error_message: null, next_attempt_at: null },
       { where: { id, status: 'approved', [Op.or]: [{ account_id: null }, { account_id: accountId }] }, transaction: tx },
     );
     if (n !== 1) return null;
@@ -240,7 +245,7 @@ async function finishSending(id, next, { action, message, statusCode }) {
 function markSent(id, { external_post_id, external_url }) {
   let url = null;
   try { if (external_url) { const u = new URL(String(external_url)); if (u.protocol === 'https:') url = u.toString().slice(0, 500); } } catch { url = null; }
-  return finishSending(id, { status: 'sent', sent_at: new Date(), external_post_id: String(external_post_id).slice(0, 200), external_url: url, error_message: null }, { action: 'sent', message: url });
+  return finishSending(id, { status: 'sent', sent_at: new Date(), external_post_id: String(external_post_id).slice(0, 200), external_url: url, error_message: null, next_attempt_at: null }, { action: 'sent', message: url });
 }
 
 function markFailed(id, message, statusCode) {
@@ -258,4 +263,114 @@ async function failStale(id) {
   try { return await markFailed(id, 'result_unknown'); } catch (e) { if (e instanceof TransitionError) return null; throw e; }
 }
 
-module.exports = { claimForSend, heartbeat, markSent, markFailed, releaseClaim, failStale, editContent, approve, markPosted, cancel, restore, createDrafts, createDraftsIn, approveByPublishIntent, cancelForVideo, videoBodyProblem, TransitionError };
+// ── 통합 자동 운영 (docs/SNS_AUTOPILOT_DESIGN.md) ──────────────────────────────
+
+/**
+ * §3.3 — 밖에 아무것도 안 생긴 일시 실패: sending → approved · 하루 몫에 안 센다(sending_at·heartbeat_at NULL) · 횟수 +1 · 다음 시각.
+ *   알림 없음(원장 retry_scheduled 에만).
+ */
+function releaseForRetry(id, reason, nextAt, statusCode) {
+  return sequelize.transaction(async (t) => {
+    const post = await lockPost(id, t);
+    if (post.status !== 'sending') throw new TransitionError(`not_sending_${post.status}`);
+    const msg = `retry: ${String(reason || '').slice(0, 480)}`;
+    await post.update({ status: 'approved', sending_at: null, heartbeat_at: null, attempt_count: (post.attempt_count || 0) + 1, next_attempt_at: nextAt, error_message: msg }, { transaction: t });
+    await SocialPostLog.create({ post_id: post.id, from_status: 'sending', to_status: 'approved', action: 'retry_scheduled', status_code: statusCode || null, message: msg, user_id: null }, { transaction: t });
+    await writeAudit({
+      userId: null, businessId: null, action: 'social.retry_scheduled', targetType: 'social_post', targetId: post.id,
+      oldValue: { status: 'sending' }, newValue: { status: 'approved', provider: post.provider, attempt_count: post.attempt_count, next_attempt_at: nextAt, error: msg },
+    }, { transaction: t });
+    return post;
+  });
+}
+
+/** §3.4 — 사람이 [다시 보내기]: failed → approved. 영상 게시물은 본문 검사를, 유튜브 올리기는 올리기 검사를 다시 본다. */
+async function requeueFailed(id, userId) {
+  return sequelize.transaction(async (t) => {
+    const post = await lockPost(id, t);
+    if (post.status !== 'failed') throw new TransitionError(`not_failed_${post.status}`);
+    if (post.provider === 'youtube' && post.video_project_id) {
+      const why = await require('../video/youtubeUpload').uploadProblemFor(post.video_project_id, t);
+      if (why) throw new TransitionError(why);
+    } else if (post.kind === 'video' && post.marketing_video_id) {
+      const m = post.media && !Array.isArray(post.media) ? post.media : {};
+      const why = videoBodyProblem(post, m.approved_youtube_id || null);
+      if (why) throw new TransitionError(why);
+    }
+    const prev = post.error_message;
+    await post.update({ status: 'approved', approved_by: userId, approved_at: new Date(), attempt_count: 0, next_attempt_at: null, error_message: null, sending_at: null, heartbeat_at: null }, { transaction: t });
+    await record(post, { from: 'failed', to: 'approved', action: 'requeue', userId, message: prev }, t);
+    return post;
+  });
+}
+
+/**
+ * §3.4 — 사람이 «올라가 있었다» 표시: failed → sent. external_url(https) 필수.
+ *   external_post_id 는 채우지 않는다(준비됨 스위치 증명에 세지 않는다) — 단 유튜브는 주소에서 영상 id 를 뽑아 넣는다(올린 뒤 발행이 이어간다).
+ */
+async function resolveSent(id, userId, externalUrl) {
+  let u;
+  try { u = new URL(String(externalUrl || '')); } catch { throw new TransitionError('bad_url', 400); }
+  if (u.protocol !== 'https:') throw new TransitionError('bad_url', 400);
+  const url = u.toString().slice(0, 500);
+  return sequelize.transaction(async (t) => {
+    const post = await lockPost(id, t);
+    if (post.status !== 'failed') throw new TransitionError(`not_failed_${post.status}`);
+    const next = { status: 'sent', sent_at: new Date(), external_url: url, error_message: null, next_attempt_at: null };
+    if (post.provider === 'youtube') {
+      const yid = require('../video/marketingVideo').parseYoutubeId(url);
+      if (!yid) throw new TransitionError('bad_link', 400);
+      next.external_post_id = yid;
+    }
+    await post.update(next, { transaction: t });
+    await record(post, { from: 'failed', to: 'sent', action: 'resolve_sent', userId, message: url }, t);
+    return post;
+  });
+}
+
+/** §2.3 — 유튜브 올리기 = 발행 의사. 바깥 트랜잭션(요청 잠금) 안에서 1행을 만들고 바로 승인(원장 create + approve_upload). */
+async function createYoutubeUpload(row, userId, t) {
+  const post = await SocialPost.create({ ...row, provider: 'youtube', kind: 'video', status: 'draft', created_by: userId }, { transaction: t });
+  await record(post, { from: null, to: 'draft', action: 'create', userId }, t);
+  await post.update({ status: 'approved', approved_by: userId, approved_at: row.approved_at || new Date() }, { transaction: t });
+  await record(post, { from: 'draft', to: 'approved', action: 'approve_upload', userId }, t);
+  return post;
+}
+
+/** §2.6 — 손으로 링크를 넣어 발행: 아직 안 올린 유튜브 게시물(draft·approved)을 취소 */
+async function cancelYoutubeUpload(post, userId, t) {
+  if (!['draft', 'approved', 'scheduled'].includes(post.status)) throw new TransitionError(`not_cancelable_${post.status}`);
+  const from = post.status;
+  await post.update({ status: 'canceled', scheduled_at: null, next_attempt_at: null }, { transaction: t });
+  await record(post, { from, to: 'canceled', action: 'cancel_by_link', userId }, t);
+  return post;
+}
+
+const PUBLISH_STATES = ['pending', 'done', 'locked_private', 'rejected', 'gave_up', 'publish_failed'];
+/**
+ * §2.5 — 올린 뒤 발행 단계 바꾸기(status 불변). pending 인 줄만 바뀐다(아니면 false — 두 번 불려도 한 번).
+ *   patch: 같이 채울 칸(marketing_video_id). t 를 주면 그 트랜잭션 안에서.
+ */
+async function noteFollowUp(id, state, message, { patch = {}, t } = {}) {
+  if (!PUBLISH_STATES.includes(state)) throw new TransitionError('bad_publish_state', 400);
+  const run = async (tx) => {
+    const post = await lockPost(id, tx);
+    const m = post.media && !Array.isArray(post.media) ? post.media : {};
+    if (!m.yt || m.yt.publish_state !== 'pending') return false;
+    await post.update({ ...patch, media: { ...m, yt: { ...m.yt, publish_state: state } } }, { transaction: tx });
+    const msg = message ? String(message).slice(0, 500) : null;
+    await SocialPostLog.create({ post_id: post.id, from_status: post.status, to_status: post.status, action: `follow_${state}`, message: msg, user_id: null }, { transaction: tx });
+    await writeAudit({
+      userId: null, businessId: null, action: 'social.follow_up', targetType: 'social_post', targetId: post.id,
+      oldValue: { publish_state: 'pending' }, newValue: { publish_state: state, provider: post.provider, video_project_id: post.video_project_id, marketing_video_id: post.marketing_video_id || null, message: msg },
+    }, { transaction: tx });
+    return true;
+  };
+  return t ? run(t) : sequelize.transaction(run);
+}
+
+module.exports = {
+  claimForSend, heartbeat, markSent, markFailed, releaseClaim, failStale, editContent, approve, markPosted, cancel, restore, createDrafts, createDraftsIn,
+  approveByPublishIntent, cancelForVideo, videoBodyProblem, TransitionError,
+  releaseForRetry, requeueFailed, resolveSent, createYoutubeUpload, cancelYoutubeUpload, noteFollowUp, PUBLISH_STATES,
+};

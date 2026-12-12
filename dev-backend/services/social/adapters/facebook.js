@@ -25,4 +25,5 @@ async function publish({ account, post, media, accessToken, onProgress }) {
   return { external_post_id: String(r.id), external_url: `https://www.facebook.com/${r.id}` };
 }
 
-module.exports = { publish, provider: 'facebook', supports: ['text', 'image', 'video'] };
+// commitSteps — 호출 하나가 곧 게시(재시도 분류 socialRetry · SNS_AUTOPILOT §3.2)
+module.exports = { publish, provider: 'facebook', supports: ['text', 'image', 'video'], commitSteps: ['video', 'photo', 'feed'] };

@@ -13,6 +13,11 @@
 //   LinkedIn  인가·교환  https://learn.microsoft.com/en-us/linkedin/shared/authentication/authorization-code-flow
 //             갱신(승인된 파트너만)  https://learn.microsoft.com/en-us/linkedin/shared/authentication/programmatic-refresh-tokens
 //             회사 페이지 관리자 찾기  https://learn.microsoft.com/en-us/linkedin/marketing/community-management/organizations/organization-access-control-by-role
+//   YouTube   (2026-12-12 확인 · docs/SNS_AUTOPILOT_DESIGN.md §0·§2.1)
+//             서버 웹 흐름(인가·교환·갱신·access_type=offline·prompt=consent)  https://developers.google.com/youtube/v3/guides/auth/server-side-web-apps
+//             채널 찾기  https://developers.google.com/youtube/v3/docs/channels/list  (part=snippet&mine=true)
+//             스코프  youtube.upload(올리기) + youtube.readonly(올린 뒤 상태·채널) — 지우기·고치기 권한(youtube·youtube.force-ssl)은 받지 않는다
+//             앱 자격은 로그인용 GOOGLE_CLIENT_ID 와 따로(SOCIAL_YOUTUBE_CLIENT_ID/SECRET — 민감 스코프가 로그인·메일 앱 인증에 번지지 않게)
 const { request } = require('./socialHttp');
 const { appUrl } = require('../../utils/appUrl');
 
@@ -28,6 +33,9 @@ const HOSTS = {
   fbVideo: 'https://graph-video.facebook.com',
   liWww: 'https://www.linkedin.com',
   liApi: 'https://api.linkedin.com',
+  gAuth: 'https://accounts.google.com',
+  gToken: 'https://oauth2.googleapis.com',
+  gApi: 'https://www.googleapis.com',
 };
 const DEFAULT_HOSTS = { ...HOSTS };
 // 문서 예시 버전(2026-12 기준) — Meta Graph v27.0 · Threads v1.0 · LinkedIn 월 버전 YYYYMM(202601 은 2027-01-15 종료 예고)
@@ -40,7 +48,7 @@ function setHostsForTest(over) {
   Object.assign(HOSTS, over || DEFAULT_HOSTS);
 }
 
-const AUTO_PROVIDERS = ['threads', 'instagram', 'facebook', 'linkedin'];
+const AUTO_PROVIDERS = ['threads', 'instagram', 'facebook', 'linkedin', 'youtube'];
 
 const SCOPES = {
   threads: ['threads_basic', 'threads_content_publish'],
@@ -49,6 +57,7 @@ const SCOPES = {
   facebook: ['pages_show_list', 'pages_read_engagement', 'pages_manage_posts', 'publish_video'],
   // 회사 페이지 게시 + 관리자인 회사 찾기(organizationAcls) + 회사 이름
   linkedin: ['w_organization_social', 'r_organization_social', 'rw_organization_admin'],
+  youtube: ['https://www.googleapis.com/auth/youtube.upload', 'https://www.googleapis.com/auth/youtube.readonly'],
 };
 
 function creds(provider) {
@@ -67,13 +76,16 @@ function authorizeUrl(provider, state) {
   else if (provider === 'instagram') u = new URL(`${HOSTS.igAuth}/oauth/authorize`);
   else if (provider === 'facebook') u = new URL(`${HOSTS.fbWww}/${META_VER}/dialog/oauth`);
   else if (provider === 'linkedin') u = new URL(`${HOSTS.liWww}/oauth/v2/authorization`);
+  else if (provider === 'youtube') u = new URL(`${HOSTS.gAuth}/o/oauth2/v2/auth`);
   else throw new Error('unknown_provider');
   u.searchParams.set('client_id', c.id);
   u.searchParams.set('redirect_uri', ru);
   u.searchParams.set('response_type', 'code');
-  // Meta 는 쉼표, LinkedIn 은 공백 구분(문서대로)
-  u.searchParams.set('scope', provider === 'linkedin' ? SCOPES[provider].join(' ') : SCOPES[provider].join(','));
+  // Meta 는 쉼표, LinkedIn·구글은 공백 구분(문서대로)
+  u.searchParams.set('scope', ['linkedin', 'youtube'].includes(provider) ? SCOPES[provider].join(' ') : SCOPES[provider].join(','));
   u.searchParams.set('state', state);
+  // 구글: 갱신 토큰을 받으려면 offline + 매번 동의(이미 동의한 계정도 갱신 토큰을 다시 준다) · include_granted_scopes 는 쓰지 않는다
+  if (provider === 'youtube') { u.searchParams.set('access_type', 'offline'); u.searchParams.set('prompt', 'consent'); }
   return u.toString();
 }
 
@@ -126,6 +138,20 @@ async function exchangeAndList(provider, code) {
     }
     return out;
   }
+  if (provider === 'youtube') {
+    const tok = (await request('POST', `${HOSTS.gToken}/token`, { form: { code, client_id: c.id, client_secret: c.secret, redirect_uri: ru, grant_type: 'authorization_code' }, step: 'token' })).body;
+    // 갱신 토큰이 없으면 1시간 뒤 죽는 연결이다 — 연결하지 않는다(화면: 구글 계정 권한에서 PlanQ 를 지우고 다시 연결)
+    if (!tok || !tok.refresh_token) throw Object.assign(new Error('no_refresh_token'), { code: 'no_refresh_token', step: 'token' });
+    const ch = (await request('GET', `${HOSTS.gApi}/youtube/v3/channels`, { query: { part: 'snippet', mine: 'true' }, headers: { Authorization: `Bearer ${tok.access_token}` }, step: 'channels' })).body;
+    return (ch && Array.isArray(ch.items) ? ch.items : []).map((it) => {
+      const th = it.snippet && it.snippet.thumbnails;
+      return {
+        external_id: String(it.id), display_name: (it.snippet && it.snippet.title) || null,
+        avatar_url: (th && ((th.default && th.default.url) || (th.medium && th.medium.url))) || null,
+        access_token: tok.access_token, refresh_token: tok.refresh_token, token_expires_at: secToDate(tok.expires_in),
+      };
+    });
+  }
   throw new Error('unknown_provider');
 }
 
@@ -142,6 +168,17 @@ async function refresh(provider, { accessToken, refreshToken }) {
   if (provider === 'instagram') {
     const r = (await request('GET', `${HOSTS.igGraph}/refresh_access_token`, { query: { grant_type: 'ig_refresh_token', access_token: accessToken }, step: 'refresh' })).body;
     return { access_token: r.access_token, token_expires_at: secToDate(r.expires_in) };
+  }
+  if (provider === 'youtube' && refreshToken) {
+    try {
+      const r = (await request('POST', `${HOSTS.gToken}/token`, { form: { grant_type: 'refresh_token', refresh_token: refreshToken, client_id: c.id, client_secret: c.secret }, step: 'refresh' })).body;
+      // 구글은 갱신 때 새 갱신 토큰을 주지 않는다(문서) — 옛 것을 그대로 둔다
+      return { access_token: r.access_token, refresh_token: r.refresh_token || refreshToken, token_expires_at: secToDate(r.expires_in) };
+    } catch (e) {
+      // invalid_grant = 갱신 토큰 철회·만료(동의 화면 «테스트» 상태면 7일) → 계정 expired + 알림(기존 길)
+      if (e.providerError === 'invalid_grant') e.tokenInvalid = true;
+      throw e;
+    }
   }
   if (provider === 'linkedin' && refreshToken) {
     const r = (await request('POST', `${HOSTS.liWww}/oauth/v2/accessToken`, { form: { grant_type: 'refresh_token', refresh_token: refreshToken, client_id: c.id, client_secret: c.secret }, step: 'refresh' })).body;

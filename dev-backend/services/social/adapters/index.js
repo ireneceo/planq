@@ -4,4 +4,5 @@ module.exports = {
   instagram: require('./instagram'),
   facebook: require('./facebook'),
   linkedin: require('./linkedin'),
+  youtube: require('./youtube'),
 };

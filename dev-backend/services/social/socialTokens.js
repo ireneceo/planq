@@ -41,6 +41,25 @@ async function upsertAccounts(provider, list, userId) {
   return out;
 }
 
+/**
+ * 보내기 직전의 접근 토큰 — 갱신 토큰이 있고 만료가 5분 안(또는 만료 시각 없음)이면 갱신해 저장하고 그 값을 준다(SNS_AUTOPILOT §2.2).
+ *   구글 접근 토큰은 1시간짜리라 보낼 때마다 여기서 새로 받는다. 갱신 토큰이 없는 공급자는 지금 값 그대로.
+ *   갱신 실패는 던진다(step 'refresh' — 재시도 분류가 본다 · invalid_grant 는 tokenInvalid).
+ */
+async function freshAccessToken(account, now = new Date()) {
+  const rt = refreshTokenOf(account);
+  const exp = account.token_expires_at ? new Date(account.token_expires_at).getTime() : null;
+  if (!rt || (exp && exp - now.getTime() > 5 * 60_000)) return accessTokenOf(account);
+  const r = await providers.refresh(account.provider, { accessToken: accessTokenOf(account), refreshToken: rt });
+  if (!r || !r.access_token) return accessTokenOf(account);
+  await account.update({
+    access_token_enc: encrypt(r.access_token),
+    ...(r.refresh_token && r.refresh_token !== rt ? { refresh_token_enc: encrypt(r.refresh_token) } : {}),
+    token_expires_at: r.token_expires_at || null, last_error: null,
+  });
+  return r.access_token;
+}
+
 /** 토큰 오류(Meta 190·LinkedIn 401) — 계정을 expired 로. 관리자 알림은 호출부(socialSender)가 1번. */
 async function markTokenInvalid(account, message) {
   await account.update({ status: 'expired', last_error: scrub(message || 'token_invalid').slice(0, 500) });
@@ -56,8 +75,10 @@ const DAY = 86_400_000;
  * 만료 7일 안쪽 토큰 갱신 — 갱신 길이 없거나 실패하면 그대로 두고 결과만 돌려준다(알림은 호출부).
  * @returns {Promise<{refreshed:number, failed:Array, expiring:Array}>}
  */
+// 유튜브는 건너뛴다 — 접근 토큰이 1시간짜리라 늘 «곧 만료» 로 잡히고, 보내기 직전에 freshAccessToken 이 갱신한다(SNS_AUTOPILOT §2.2)
+const SWEEP_SKIP = ['youtube'];
 async function refreshExpiring(now = new Date()) {
-  const rows = await SocialAccount.findAll({ where: { status: 'active', token_expires_at: { [Op.ne]: null, [Op.lt]: new Date(now.getTime() + 7 * DAY) } } });
+  const rows = await SocialAccount.findAll({ where: { status: 'active', provider: { [Op.notIn]: SWEEP_SKIP }, token_expires_at: { [Op.ne]: null, [Op.lt]: new Date(now.getTime() + 7 * DAY) } } });
   const res = { refreshed: 0, failed: [], expiring: [] };
   for (const a of rows) {
     // Threads·Instagram 은 발급 24시간 뒤부터 갱신 가능(문서) — connected_at 기준
@@ -79,8 +100,8 @@ async function refreshExpiring(now = new Date()) {
     }
   }
   // 이미 지난 토큰은 expired 로
-  await SocialAccount.update({ status: 'expired', last_error: 'token_expired' }, { where: { status: 'active', token_expires_at: { [Op.lt]: now } } });
+  await SocialAccount.update({ status: 'expired', last_error: 'token_expired' }, { where: { status: 'active', provider: { [Op.notIn]: SWEEP_SKIP }, token_expires_at: { [Op.lt]: now } } });
   return res;
 }
 
-module.exports = { accessTokenOf, refreshTokenOf, upsertAccounts, markTokenInvalid, disconnect, refreshExpiring, keyRefused };
+module.exports = { accessTokenOf, refreshTokenOf, freshAccessToken, upsertAccounts, markTokenInvalid, disconnect, refreshExpiring, keyRefused };

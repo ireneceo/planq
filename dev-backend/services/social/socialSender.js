@@ -5,7 +5,10 @@
 //     → 가장 오래 승인된 approved 1건을 socialTransition.claimForSend(조건부 UPDATE 1행)로 점유.
 //   점유는 GET_LOCK('social_send') 안에서 직렬(겹친 tick·시험 보내기가 같은 계정을 두 번 집지 않게), 보내기는 잠금 밖(영상은 몇 분 걸린다).
 //   보내기 직전 재검사 — 아니면 failed+사유 · 파일만 없으면 approved 로 되돌림(releaseClaim).
-//   sending 시한: 영상 30분 · 그 밖 10분(마지막 진행 신호 기준) → failed «result_unknown». 자동 재시도 없음.
+//   sending 시한: 영상 30분 · 그 밖 10분(마지막 진행 신호 기준) → failed «result_unknown».
+//   실패 분류(docs/SNS_AUTOPILOT_DESIGN.md §3 · socialRetry.classify): retry(밖에 아무것도 안 생김 · 3번까지 approved 로 되돌려 next_attempt_at 뒤 다시) ·
+//     final(failed + 알림) · unknown(failed «result_unknown: …» + 알림 — 사람이 채널에서 확인). 실패 뒤 연속 3건이면 채널 자동 꺼짐(socialAutoOff).
+//   하루 몫: 채널에 dailyQuota 가 있으면 그것(유튜브 6) · 아니면 설정값. 유튜브 올린 뒤 공개 확인 → 자동 발행은 tick 끝에서 youtubeUpload.followUp.
 //   cronalive-exempt: 플랫폼 마케팅 도구 — business_id 없는 표(social_*)만 고른다. 워크스페이스 행을 다루지 않는다.
 const { Op } = require('sequelize');
 const { sequelize } = require('../../config/database');
@@ -17,6 +20,10 @@ const tokens = require('./socialTokens');
 const media = require('./socialMedia');
 const adapters = require('./adapters');
 const { scrub } = require('./socialHttp');
+const retry = require('./socialRetry');
+const { channelOf } = require('./channels');
+const { signal, notifyAdmins } = require('./socialNotify');
+const { checkAutoOff } = require('./socialAutoOff');
 
 const LOCK = 'social_send';
 const STALE_VIDEO_MS = 30 * 60_000;
@@ -26,22 +33,6 @@ const FILE_MISSING = 'file_missing';
 function kstMidnight(now = new Date()) {
   const k = new Date(now.getTime() + 9 * 3600_000);
   return new Date(Date.UTC(k.getUTCFullYear(), k.getUTCMonth(), k.getUTCDate()) - 9 * 3600_000);
-}
-
-function signal(payload) {
-  try {
-    const io = global.__planqIo;
-    if (!io) return;
-    require('../../models').User.findAll({ where: { platform_role: 'platform_admin', status: 'active' }, attributes: ['id'] })
-      .then((admins) => { for (const a of admins) io.to(`user:${a.id}`).emit('social:changed', payload); }).catch(() => {});
-  } catch { /* 신호 실패는 무시 */ }
-}
-
-async function notifyAdmins(title, body) {
-  try {
-    const { notifyPlatformAdmins } = require('../platformNotify');
-    await notifyPlatformAdmins({ eventKind: 'system', title, body, link: '/admin/social', ctaLabel: 'SNS 발송 열기' });
-  } catch { /* 알림 실패가 발송 판정을 바꾸지 않는다 */ }
 }
 
 /** 시한 넘긴 sending → failed result_unknown */
@@ -72,6 +63,8 @@ async function nextCandidate(account, quota, singleOfProvider, t, now = new Date
         ownership,
         // 파일이 없어 되돌린 것은 1시간 쉰다(매 바퀴 같은 것만 붙잡지 않게) — NULL 안전하게 OR 로
         { [Op.or]: [{ error_message: null }, { error_message: { [Op.ne]: FILE_MISSING } }, { updated_at: { [Op.lte]: new Date(now.getTime() - 3600_000) } }] },
+        // 자동 재시도 예약 — 그 시각 전에는 집지 않는다(SNS_AUTOPILOT §3.3)
+        { [Op.or]: [{ next_attempt_at: null }, { next_attempt_at: { [Op.lte]: now } }] },
       ],
     },
     order: [['approved_at', 'ASC'], ['id', 'ASC']], transaction: t,
@@ -101,7 +94,8 @@ async function claimRound({ onlyAccountId = null, postId = null, userId = null }
       for (const a of accounts) {
         if (!s.ready[a.provider] || !a.getDataValue('access_token_enc')) continue;
         const nActive = await SocialAccount.count({ where: { status: 'active', provider: a.provider }, transaction: t });
-        const c = await nextCandidate(a, s.daily_quota, nActive === 1, t);
+        const ch = channelOf(a.provider);
+        const c = await nextCandidate(a, (ch && ch.dailyQuota) || s.daily_quota, nActive === 1, t);
         if (!c.post) continue;
         const p = await T.claimForSend(c.post.id, a.id, { by: 'cron', userId: null }, t);
         if (p) claimed.push({ post: p, account: a });
@@ -118,6 +112,16 @@ async function recheck(post, account) {
   await account.reload();
   if (account.status !== 'active' || !account.getDataValue('access_token_enc')) return { fail: 'account_inactive' };
   if (account.provider !== post.provider) return { fail: 'account_mismatch' };
+  // 유튜브 올리기 — 요청이 아직 링크 대기 ∧ 승인한 판 그대로 ∧ 그 요청에 공개 영상 없음(SNS_AUTOPILOT §2.4)
+  if (post.provider === 'youtube') {
+    const m = post.media && !Array.isArray(post.media) ? post.media : {};
+    const proj = post.video_project_id ? await VideoProject.findByPk(post.video_project_id, { attributes: ['id', 'status', 'approved_version_id'] }) : null;
+    if (!proj || proj.status !== 'awaiting_link' || Number(proj.approved_version_id) !== Number(m.version_id)) return { fail: 'video_state_changed' };
+    const { publishedWhere } = require('../video/marketingVideo');
+    if (await MarketingVideo.findOne({ where: publishedWhere({ video_project_id: proj.id }), attributes: ['id'] })) return { fail: 'video_state_changed' };
+    if (!(await media.fileFor(post, { type: 'video' }))) return { release: FILE_MISSING };
+    return { ok: true, title: (m.yt && m.yt.title) || null };
+  }
   if (post.kind === 'video') {
     const m = post.media && !Array.isArray(post.media) ? post.media : {};
     const proj = m.video_project_id ? await VideoProject.findByPk(Number(m.video_project_id), { attributes: ['id', 'status'] }) : null;
@@ -154,31 +158,58 @@ async function buildMedia(post, adapter) {
   return { type: 'text' };
 }
 
+/** 실패 한 건 뒤처리 — 분류(socialRetry)대로 재시도 예약 · failed + 알림 · 연속 실패 자동 꺼짐 */
+async function onSendError(e, post, account, adapter, title) {
+  if (e && e.tokenInvalid) {
+    await tokens.markTokenInvalid(account, e.message);
+    await notifyAdmins(`[SNS] ${account.provider} 연결이 끊겼습니다`, `${account.display_name || account.external_id} 계정의 토큰이 만료·철회됐습니다. SNS 발송 화면에서 다시 연결해 주세요.`);
+  }
+  const why = scrub(`${e && e.step ? `${e.step}: ` : ''}${(e && e.message) || 'error'}`);
+  const kind = retry.classify(e, adapter);
+  const cur = await SocialPost.findByPk(post.id, { attributes: ['id', 'attempt_count'] });
+  const attempts = (cur && cur.attempt_count) || 0;
+  if (kind === 'retry' && attempts < retry.MAX_ATTEMPTS) {
+    return T.releaseForRetry(post.id, why, retry.nextAttemptAt(attempts, e), (e && e.status) || null);
+  }
+  const msg = kind === 'retry' ? `retry_exhausted: ${why}` : (kind === 'unknown' ? `result_unknown: ${why}` : why);
+  const done = await T.markFailed(post.id, msg, e && e.status ? e.status : null);
+  const name = `${post.provider}${title ? ` «${String(title).slice(0, 80)}»` : ''}`;
+  if (kind === 'unknown') await notifyAdmins('[SNS] 결과 확인 안 된 게시물 1건', `${name} — 보내는 중에 응답을 확인하지 못했습니다(${why.slice(0, 160)}). 채널에서 실제로 올라갔는지 확인한 뒤 [올라가 있음] 또는 [다시 보내기]를 눌러 주세요.`);
+  else if (!(e && e.tokenInvalid)) await notifyAdmins(`[SNS] 게시 실패 — ${post.provider}`, `${name} — ${msg.slice(0, 200)}`);
+  await checkAutoOff(account).catch(() => false);
+  return done;
+}
+
+/** 재검사·준비 단계 실패 — 밖에 아무것도 안 나갔다(사람 몫 · 재시도 안 함) */
+async function failNow(post, account, reason) {
+  const done = await T.markFailed(post.id, reason);
+  await notifyAdmins(`[SNS] 게시 실패 — ${post.provider}`, `${post.provider} 게시물 #${post.id} — ${reason}`);
+  await checkAutoOff(account).catch(() => false);
+  return done;
+}
+
 /** 점유된 게시물 1건 보내기 — 끝 상태의 게시물을 돌려준다 */
 async function sendClaimed(post, account, opts = {}) {
   const adapter = adapters[post.provider];
+  let title = null;
   try {
-    if (!adapter) return await T.markFailed(post.id, 'no_adapter');
+    if (!adapter) return await failNow(post, account, 'no_adapter');
     const rc = await recheck(post, account);
     if (rc.release) return await T.releaseClaim(post.id, rc.release);
-    if (rc.fail) return await T.markFailed(post.id, rc.fail);
+    if (rc.fail) return await failNow(post, account, rc.fail);
+    title = rc.title;
     const m = await buildMedia(post, adapter);
     if (m.release) return await T.releaseClaim(post.id, m.release);
-    if (m.fail) return await T.markFailed(post.id, m.fail);
-    const accessToken = tokens.accessTokenOf(account);
+    if (m.fail) return await failNow(post, account, m.fail);
+    const accessToken = await tokens.freshAccessToken(account);
     const r = await adapter.publish({
       account, post, media: m, accessToken, title: rc.title, opts: opts.adapter || {},
       onProgress: async (p) => { await T.heartbeat(post.id, { containerId: p && p.container_id, step: p && p.step }); },
     });
     return await T.markSent(post.id, r);
   } catch (e) {
-    if (e.tokenInvalid) {
-      await tokens.markTokenInvalid(account, e.message);
-      await notifyAdmins(`[SNS] ${account.provider} 연결이 끊겼습니다`, `${account.display_name || account.external_id} 계정의 토큰이 만료·철회됐습니다. SNS 발송 화면에서 다시 연결해 주세요.`);
-    }
-    const msg = scrub(`${e.step ? `${e.step}: ` : ''}${e.message || 'error'}`);
-    try { return await T.markFailed(post.id, msg, e.status || null); } catch { return null; }
-  } finally { signal({ post_id: post.id, article_id: post.article_id, marketing_video_id: post.marketing_video_id }); }
+    try { return await onSendError(e, post, account, adapter, title); } catch { return null; }
+  } finally { signal({ post_id: post.id, article_id: post.article_id, marketing_video_id: post.marketing_video_id, video_project_id: post.video_project_id || null }); }
 }
 
 let running = false;
@@ -202,7 +233,9 @@ async function tick(opts = {}) {
       const done = await sendClaimed(post, account, opts);
       results.push({ id: post.id, provider: post.provider, status: done ? done.status : 'unknown' });
     }
-    return { stale, claimed: claimed.length, why: why || null, results };
+    // 유튜브 올린 뒤 — 공개 확인 → 자동 발행(SNS_AUTOPILOT §2.5). running 가드 안에서 한 번.
+    const follow = await require('../video/youtubeUpload').followUp(opts.followUp || {}).catch((e) => ({ error: scrub(e.message) }));
+    return { stale, claimed: claimed.length, why: why || null, results, follow };
   } finally { running = false; }
 }
 
@@ -230,9 +263,9 @@ async function testSend(accountId, postId, userId, opts = {}) {
 let timer = null;
 function initSocialSendCron(intervalMs = 2 * 60_000) {
   if (!settings.publishEnabled() || timer) return false;
-  timer = setInterval(() => { tick().then((r) => { if (r && (r.claimed || r.stale)) console.log('[social-send]', JSON.stringify(r)); }).catch((e) => console.warn('[social-send]', scrub(e.message))); }, intervalMs);
+  timer = setInterval(() => { tick().then((r) => { if (r && (r.claimed || r.stale || (r.follow && r.follow.seen))) console.log('[social-send]', JSON.stringify(r)); }).catch((e) => console.warn('[social-send]', scrub(e.message))); }, intervalMs);
   if (timer.unref) timer.unref();
   return true;
 }
 
-module.exports = { tick, testSend, sendClaimed, claimRound, recheck, sweepStale, kstMidnight, initSocialSendCron };
+module.exports = { tick, testSend, sendClaimed, claimRound, recheck, sweepStale, kstMidnight, initSocialSendCron, nextCandidate };

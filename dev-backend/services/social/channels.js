@@ -10,6 +10,8 @@ const CHANNELS = [
   { provider: 'instagram', mode: 'auto', maxChars: 2200, kind: 'carousel', linkInBody: false },
   // Threads — Irene 10-21 «스레드 꼭 넣어줘»
   { provider: 'threads', mode: 'auto', maxChars: 500, kind: 'carousel', linkInBody: true },
+  // YouTube — 영상 공방의 완성본을 올리는 채널(SNS_AUTOPILOT §2.4). videoOnly = 인사이트 글 소재 만들기에 끼지 않는다 · dailyQuota = 계정당 하루 올리는 수
+  { provider: 'youtube', mode: 'auto', maxChars: 5000, kind: 'video', linkInBody: false, videoOnly: true, dailyQuota: 6 },
   { provider: 'naver', mode: 'semi', maxChars: 20000, kind: 'carousel', linkInBody: true },
   { provider: 'kakao', mode: 'semi', maxChars: 1000, kind: 'image', linkInBody: true },
 ];

@@ -31,4 +31,5 @@ async function publish({ account, post, media, accessToken, onProgress, opts = {
   return { external_post_id: id, external_url: url };
 }
 
-module.exports = { publish, provider: 'instagram', supports: ['image', 'video'], imageFormat: 'jpg' };
+// commitSteps — 이 호출이 성공하면 게시물이 밖에 보인다(재시도 분류 socialRetry · SNS_AUTOPILOT §3.2)
+module.exports = { publish, provider: 'instagram', supports: ['image', 'video'], imageFormat: 'jpg', commitSteps: ['publish'] };

@@ -11,6 +11,7 @@ const T = require('./videoTransition');
 const FC = require('./featureCatalog');
 const ST = require('../social/socialTransition');
 const { channelOf } = require('../social/channels');
+const { toHashtags, stripTrailingHashtags, fitWithTags } = require('../social/hashtags');
 
 const ID_RE = /^[A-Za-z0-9_-]{11}$/;
 const BLOG_CATEGORY = 'guide-video';
@@ -122,14 +123,19 @@ async function previewPublish(items) {
   return { rows, connected: [...connected] };
 }
 
+// 채널별 해시태그 수(SNS_AUTOPILOT §4) — 인스타그램은 링크를 누를 수 없어 링크 없이
+const HASHTAG_COUNT = { linkedin: 3, facebook: 2, threads: 1, instagram: 5 };
+/** 채널 본문 — 메타 SNS 글(끝 해시태그 걷어냄) + 유튜브 링크 + 서버 해시태그. 넘치면 해시태그 → 본문 끝 순으로 버린다(링크는 남긴다). */
 function snsBody(provider, meta, youtubeId, variant) {
   const raw = meta && meta.sns && meta.sns[provider];
   if (!raw) return null;
   const ch = channelOf(provider);
   const link = variant === 'short' ? `https://youtube.com/shorts/${youtubeId}` : watchUrl(youtubeId);
-  if (provider === 'instagram' || !ch) return { body: raw.slice(0, (ch && ch.maxChars) || 2200), link_url: null };   // 인스타그램은 링크를 누를 수 없다
-  const room = (ch.maxChars || 500) - link.length - 2;
-  return { body: `${raw.slice(0, Math.max(0, room))}\n\n${link}`, link_url: link };
+  const tags = toHashtags(meta.tags).slice(0, HASHTAG_COUNT[provider] || 0);
+  const body = stripTrailingHashtags(raw);
+  const max = (ch && ch.maxChars) || 500;
+  if (provider === 'instagram' || !ch) return { body: fitWithTags({ body, tags, max }), link_url: null };   // 인스타그램은 링크를 누를 수 없다
+  return { body: fitWithTags({ body, link, tags, max }), link_url: link };
 }
 
 async function ensureVideoCategory(t) {
@@ -167,6 +173,10 @@ async function publishOne({ project_id, youtube_video_id }, userId) {
     const p = await T.lockProject(project_id, t);
     if (p.status !== 'awaiting_link') throw Object.assign(new Error('x'), { code: `status_${p.status}`, status: 409 });
     if (await MarketingVideo.findOne({ where: { youtube_video_id }, transaction: t, lock: t.LOCK.UPDATE })) throw Object.assign(new Error('x'), { code: 'duplicate_link', status: 409 });
+    // 유튜브 자동 올리기와의 충돌(SNS_AUTOPILOT §2.6) — 올리는 중이면 409 · 아직 안 올렸으면 취소 · 올렸고 같은 id 면 «발행됨» 으로
+    const ytPost = await SocialPost.findOne({ where: { video_project_id: p.id, provider: 'youtube' }, order: [['angle', 'DESC']], transaction: t, lock: t.LOCK.UPDATE });
+    if (ytPost && ytPost.status === 'sending') throw Object.assign(new Error('x'), { code: 'youtube_uploading', status: 409 });
+    if (ytPost && ['draft', 'approved', 'scheduled'].includes(ytPost.status)) await ST.cancelYoutubeUpload(ytPost, userId, t);
     const v = p.approved_version_id ? await VideoVersion.findByPk(p.approved_version_id, { transaction: t }) : null;
     const meta = p.youtube_meta || {};
     const f = p.feature_key ? FC.byKey[p.feature_key] : null;
@@ -201,6 +211,9 @@ async function publishOne({ project_id, youtube_video_id }, userId) {
       const r = await ST.approveByPublishIntent(post.id, userId, youtube_video_id, t);
       sns.push({ provider: post.provider, status: r.ok ? 'approved' : 'draft', reason: r.ok ? null : r.reason });
     }
+    if (ytPost && ytPost.status === 'sent' && ytPost.external_post_id === youtube_video_id) {
+      await ST.noteFollowUp(ytPost.id, 'done', `published:${mv.id}`, { patch: { marketing_video_id: mv.id }, t });
+    }
     await writeAudit({ userId, businessId: null, action: 'video.publish', targetType: 'video_project', targetId: p.id, newValue: { youtube_video_id, marketing_video_id: mv.id, blog_article_id: blog ? blog.id : null, sns } }, { transaction: t });
     return { project_id: p.id, marketing_video_id: mv.id, youtube_video_id, blog_slug: blog ? blog.slug : null, sns };
   });
@@ -218,4 +231,4 @@ async function unpublishInTx(projectId, userId, t) {
   return { marketing_video_id: mv.id, youtube_video_id: youtubeId, canceled };
 }
 
-module.exports = { parseYoutubeId, oembedCheck, publishedWhere, publicView, videoJsonLd, previewPublish, publishOne, unpublishInTx, CHANNELS_BY_VARIANT, thumbUrl, embedUrl, watchUrl };
+module.exports = { parseYoutubeId, oembedCheck, publishedWhere, publicView, videoJsonLd, previewPublish, publishOne, unpublishInTx, snsBody, CHANNELS_BY_VARIANT, thumbUrl, embedUrl, watchUrl };

@@ -79,4 +79,5 @@ async function publish({ account, post, media, accessToken, onProgress, title, o
   return createPost(accessToken, base);
 }
 
-module.exports = { publish, provider: 'linkedin', supports: ['text', 'image', 'video'], needsFile: true, littleEscape };
+// commitSteps — 이 호출이 성공하면 게시물이 밖에 보인다(재시도 분류 socialRetry · SNS_AUTOPILOT §3.2)
+module.exports = { publish, provider: 'linkedin', supports: ['text', 'image', 'video'], needsFile: true, littleEscape, commitSteps: ['post'] };

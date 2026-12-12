@@ -55,6 +55,21 @@ async function update({ provider, ready, daily_quota }) {
   return { before, after: { ready: normalizeReady(r.social_ready), daily_quota: r.social_daily_quota } };
 }
 
+/**
+ * 자동으로 끄기 — 연속 실패(SNS_AUTOPILOT §3.5). 켜져 있을 때만 끄고 감사 social.ready_auto_off 를 남긴다.
+ * @returns {Promise<boolean>} 실제로 껐는가(이미 꺼져 있었으면 false — 알림도 호출부가 이걸 보고 한 번만)
+ */
+async function forceOff(provider, reason) {
+  if (!AUTO_PROVIDERS.includes(provider)) return false;
+  const r = await row();
+  const before = normalizeReady(r.social_ready);
+  if (!before[provider]) return false;
+  await r.update({ social_ready: { ...before, [provider]: false } });
+  const { writeAudit } = require('../auditService');
+  await writeAudit({ userId: null, businessId: null, action: 'social.ready_auto_off', targetType: 'platform_settings', targetId: null, oldValue: { provider, ready: true }, newValue: { provider, ready: false, reason: String(reason || '').slice(0, 300) } });
+  return true;
+}
+
 function publishEnabled() { return process.env.SOCIAL_PUBLISH_ENABLED === '1'; }
 
-module.exports = { getSettings, update, provenProviders, publishEnabled, SettingsError };
+module.exports = { getSettings, update, forceOff, provenProviders, publishEnabled, SettingsError };

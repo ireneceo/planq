@@ -91,6 +91,7 @@ async function draftForArticle(article) {
   if (!cards.length) return { ok: false, reason: 'llm_no_cards' };
   const channels = {};
   for (const ch of CHANNELS) {
+    if (ch.videoOnly) continue;   // 유튜브는 영상 전용 — 글 게시물에 유튜브 줄이 생기면 안 된다(SNS_AUTOPILOT §2.4)
     const body = j.channels && j.channels[ch.provider];
     if (typeof body === 'string' && body.trim()) channels[ch.provider] = composeChannel(ch.provider, body, article.slug);
   }

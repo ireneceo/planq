@@ -31,8 +31,9 @@ const SYSTEM = [
   'Only state facts present in the input. No prices, no promises, no competitor names, no emojis overload (max 2 per text).',
   'Return JSON: {"title": Korean YouTube title ≤ 70 chars (shorts end with " #Shorts"), "description": Korean description 3-6 short lines, last line exactly "' + SITE + '",',
   ' "tags": 5-10 Korean/English keywords, "title_en": English title ≤ 70 chars, "summary_ko": Korean 1-2 sentences ≤ 180 chars, "summary_en": English 1-2 sentences ≤ 180 chars,',
-  ' "sns": {"threads": Korean ≤ 400 chars, "instagram": Korean ≤ 600 chars + 3-6 hashtags, "facebook": Korean ≤ 600 chars, "linkedin": Korean professional tone ≤ 900 chars}}.',
-  'SNS texts must NOT contain any URL — the server appends links.',
+  ' "sns": {"threads": Korean ≤ 400 chars, "instagram": Korean ≤ 600 chars, "facebook": Korean ≤ 600 chars, "linkedin": Korean professional tone ≤ 900 chars}}.',
+  // 해시태그·링크는 서버가 채널 규칙으로 붙인다(docs/SNS_AUTOPILOT_DESIGN.md §4 · services/social/hashtags)
+  'SNS texts must NOT contain hashtags or URLs — the server appends them.',
 ].join('\n');
 
 function clip(s, n) { return String(s || '').replace(/\u0000/g, '').trim().slice(0, n); }

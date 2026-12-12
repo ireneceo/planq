@@ -3,13 +3,16 @@
 //   tokenInvalid = 계정을 expired 로 돌릴 오류(Meta code 190 · LinkedIn 401). 그 밖은 게시물만 failed.
 
 class SocialApiError extends Error {
-  constructor(message, { status = 0, code = null, tokenInvalid = false, step = null } = {}) {
+  constructor(message, { status = 0, code = null, tokenInvalid = false, step = null, retryAfter = null, providerError = null } = {}) {
     super(message);
     this.status = status; this.code = code; this.tokenInvalid = tokenInvalid; this.step = step;
+    // retryAfter = 429 응답의 Retry-After(초) · providerError = OAuth 오류 문자열(구글 invalid_grant 등) — 자동 재시도·토큰 무효 판정용(SNS_AUTOPILOT §3.3·§2.1)
+    this.retryAfter = retryAfter; this.providerError = providerError;
   }
 }
 
-const SECRET_KEYS = /(access_token|client_secret|fb_exchange_token|refresh_token|code)=([^&\s"]+)/gi;
+// upload_id = 유튜브 올리기 세션 주소의 열쇠(그 자체가 올리기 권한 — SNS_AUTOPILOT §2.4)
+const SECRET_KEYS = /(access_token|client_secret|fb_exchange_token|refresh_token|code|upload_id)=([^&\s"]+)/gi;
 /** 문구에서 비밀값을 지운다 — 주소·오류 본문 모두 이 함수를 거쳐 기록한다. */
 function scrub(s) { return String(s || '').replace(SECRET_KEYS, '$1=***').replace(/Bearer\s+[A-Za-z0-9._\-~+/=]+/g, 'Bearer ***').slice(0, 400); }
 
@@ -27,9 +30,10 @@ function classify(status, body) {
 
 /**
  * 요청 한 번. form(객체)이면 x-www-form-urlencoded, json 이면 JSON, raw(Buffer)면 그대로.
- * @returns {{status, body, headers}} — 2xx 아니면 SocialApiError 를 던진다.
+ * @returns {{status, body, headers}} — 2xx(+ accept 에 적은 상태) 아니면 SocialApiError 를 던진다.
+ *   accept: 2xx 밖이어도 받아들일 상태(유튜브 조각 올리기의 308) — 안 주면 지금과 같다.
  */
-async function request(method, url, { query, form, json, raw, headers = {}, timeoutMs = 30_000, step = null } = {}) {
+async function request(method, url, { query, form, json, raw, headers = {}, timeoutMs = 30_000, step = null, accept = null } = {}) {
   const u = new URL(url);
   if (query) for (const [k, v] of Object.entries(query)) if (v !== undefined && v !== null) u.searchParams.set(k, String(v));
   const h = { ...headers };
@@ -48,9 +52,14 @@ async function request(method, url, { query, form, json, raw, headers = {}, time
   const text = await res.text().catch(() => '');
   let parsed = null;
   try { parsed = text ? JSON.parse(text) : null; } catch { parsed = null; }
-  if (res.status < 200 || res.status >= 300) {
+  if ((res.status < 200 || res.status >= 300) && !(Array.isArray(accept) && accept.includes(res.status))) {
     const c = classify(res.status, parsed || { message: text.slice(0, 200) });
-    throw new SocialApiError(c.message, { status: res.status, code: c.code, tokenInvalid: c.tokenInvalid, step });
+    const ra = Number(res.headers.get('retry-after'));
+    throw new SocialApiError(c.message, {
+      status: res.status, code: c.code, tokenInvalid: c.tokenInvalid, step,
+      retryAfter: res.status === 429 && Number.isFinite(ra) && ra > 0 ? ra : null,
+      providerError: parsed && typeof parsed.error === 'string' ? parsed.error.slice(0, 80) : null,
+    });
   }
   return { status: res.status, body: parsed, headers: res.headers };
 }
