@@ -1,5 +1,9 @@
 # Fable 게이트 대기열 → **판정 기록 보관소** (2026-10-08 부터)
 
+### 2026-12-12 SNS 통합 자동 운영(유튜브 자동 올리기·안전한 재시도·나중 연결 채널 내보내기) — 방 881df350 구현 · 설계 `docs/SNS_AUTOPILOT_DESIGN.md` DESIGN-READY · 완료 검증 1차 FAIL(socialadmin 6채널 · 새 화면 e2e 없음) → 고침 eb213188b·078e88eb5·f789c3a3d·0b49d8aa2 → **2차 VERDICT: PASS (차단 0)** (방 7e1c29d1 정기 점검에서 받음)
+- 근거(Fable 실측): socialadmin 7채널 3폭 · socialautopilot ⓐ~ⓔ×3폭 15건 + 양성 대조 ⓐ 3폭 FAIL · 하니스 34/34 + --control item 3 FAIL · health 106/106 · guard 93/94 · 마이그 재실행 skip · 새 라우트 401×8/403×8 · 오류 경로(youtube_not_connected·bad_privacy·not_proven·invalid_state 등) · 할당량 403 → +6h 재시도(확정 호출 0) · 확정 단계 503 → result_unknown(확정 1 그대로) · set-social-env 특수문자 9종 왕복·따옴표 둘 다 거절·640 유지.
+- 비차단: ① 카나리 socialautopilot 이 죽은 실행 잔여에 영구 오염(고정 youtube_video_id) → 고침(아래 커밋) ② **같은 요청 영상이 유튜브에 두 편 올라가는 API 길 재현**(cancel → 다시 올리기 → 옛 것 restore → approve) — 화면 길은 없음 · **유튜브 연결 전에 고칠 것**(recheck 유튜브 가지에 «다른 유튜브 게시물 sending·sent면 video_state_changed» 또는 restore·approve 거절) ③ 할당량 403 은 꺼짐을 18시간쯤 미룰 뿐(줄 선 편마다 시도 횟수 소모) — 계정 단위 쉼 또는 retry_exhausted 를 자동 꺼짐 집계에서 빼기 ④ 1차 ③ expired 계정이면 조용히 기다림 — 24시간 넘은 waiting 알림 1번 권장 ⑤ `posts/abc/retry` 500 SQL 문구 노출 → 고침(아래 커밋) ⑥ youtube 조각 루프 Range 없는 308 무한 반복 상한.
+
 ### 2026-12-11 안내방 «기능 안내»(새 가입자에게 Cue 가 먼저 말 걸기·메뉴 팁) + 랜딩·위키 자랑 기능 — 방 0bfb37fd · 설계 판정 VERDICT: DESIGN-FIX (차단 6) → 반영 후 구현 · 완료 검증은 자체 검증
 - 차단 6: ①팁은 방 단위(방×메뉴 1회 · 방당 하루 1줄) ②문구 이름 없음·user_id 저장 안 함·처리방침 한 줄(«변경 불필요» 삭제 · 2인 ws 추정 잔여 문서화) ③화면 저장은 서버 답(sent|later|never)대로·키에 사용자·ws·메뉴 ④조건부 UPDATE 로 동시 요청 1줄·실패 시 되돌림 ⑤Q talk 안 연 대표·관리자도 seen 시 방 생성(그날 intro만) · 미참여 멤버 0줄·참여자 행 안 생김 ⑥«네»/업종 답 = 투어 턴(질문 기록·cue_failed 안 넘김·실패 시 고정 목록).
 - 비차단 7~14 반영: 사람 답 대기 중 조용 · nudges_off_at 뜻·감사 · joined_at 없으면 행 생성일 · 조건 있는 기능 문구 · 403/never 통일 · 조용시간 불필요 · 검사기 양성 대조·3폭 · 수 표(설계 «Fable 반영» 8).

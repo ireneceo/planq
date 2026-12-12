@@ -1,5 +1,7 @@
 # PlanQ - 개발 진행 현황
 
+> **최종 업데이트:** 2026-12-13 ([Opus] Opus 5.5, 방 7e1c29d1 · 정기 점검 12/13 00:15 개발완료) — 12/11 밤~12/12 작업 기록(SNS 자동 운영 — 유튜브 자동 올리기·안전한 재시도·나중 연결 채널 내보내기 · Fable 설계 DESIGN-READY + 완료 검증 1차 FAIL → 고침 → 자체 검증(한 사안 2회 상한) · 새 가입자 «기능 안내» 안내방 · 랜딩 자랑 12장 · SNS 공유 미리보기 영어 · 모바일 머리줄 메일 바로가기 · 서명 진행표 폰·데스크탑 · 서명자 명단 중복 알림 · 프로젝트 파일 탭 누락 · 방글라데시 접속 조사)
+> ── 이전 ──
 > **최종 업데이트:** 2026-12-12 ([Opus] Opus 5.5, 방 c5857331 · 정기 점검 12/12 00:15 개발완료) — 12/10 밤~12/11 작업 기록(서명 링크 인증 뒤 본문 · 단체 서명 · 자동 접수 확인 · 사무실 네트워크 · 근무 시간 알림 · 내 업무 점검 · 외부 AI 확인 필요 — 모두 Fable PASS · Q위키 4편 보강)
 > ── 이전 ──
 > **최종 업데이트:** 2026-12-11 ([Opus] Opus 5.5, 방 8239efd1 · 정기 점검 12/11 00:15 개발완료) — 12/10 작업 기록(외부 AI 채팅 1단계 0c819b828 Fable 2차 PASS · 외부 AI 2단계 고객 대화방·메일 답장 보내기 83bbd9842 Fable 2차 PASS · 고객 링크 읽음 fb54b8f11 Fable PASS · 외부 AI 문서 «나만 보기»·긴 문서 정직한 글자 수 · 랜딩 스크롤 모션 A · 명함 SNS·공유 · 영상 공방 일정 기본값 · Q mail 목록 한 줄 · Q task 팝아웃 처음 기본 · 채팅 바로가기 이름 · Q note 작은 고침 3) · 운영 v1.70.28 배포됨(0c819b828) · 운영 반영: 그 뒤 커밋은 다음 배포 때
@@ -148,6 +150,28 @@
 > 오전([Opus] Opus 5.5, 1M): **운영 배포 6회(v1.61.0 ~ v1.63.5).**
 > 게스트 진입(P0·A·B) · 이미지 보안 2a·2b(0~2단계) · 감사 1~3순위(328→98) · PDF 이미지 · **남의 워크스페이스에 쓰던 권한 결함 3건**.
 > ★ v1.63.3 의 PDF 수정이 이미지 많은 문서를 500 으로 만든 회귀를 **배포 후 운영 실측**으로 잡아 v1.63.4 로 되돌렸다.
+
+---
+
+## ✅ 완료: 2026-12-11 밤~12-12 [Opus](+[Fable]) — SNS 자동 운영(유튜브 포함) · 새 가입자 기능 안내 · 공유 미리보기 영어 · 모바일 메일 바로가기 · 서명 진행표·명단 · 파일 탭 누락 (기록 7e1c29d1 · 정기 점검 12/13)
+
+### 완료된 작업
+
+| 작업 | 설명 | 상태 |
+|------|------|:----:|
+| SNS 자동 운영 — 서버 (354a11d7d·741cfbdc1·3b30e3e7b·3f730428a·0b49d8aa2) | 유튜브 자동 올리기(조각 업로드 → 처리·공개 확인 뒤 자동 발행) · 확정 앞 단계 일시 오류만 3번 재시도 · 유튜브 한도 403 은 6시간 뒤 재시도 · 채널별 해시태그 · 나중 연결 채널 [순서대로 내보내기] · 자격 넣기 스크립트 · migrate-social-autopilot(배포 슬롯) · 설계 `docs/SNS_AUTOPILOT_DESIGN.md` Fable DESIGN-READY | ✅ 완료(자체 검증) |
+| SNS 자동 운영 — 화면·검사 (264b4e4c6·078e88eb5·eb213188b·c45518112·f789c3a3d) | 유튜브 카드·[유튜브에 올리기] 확인 창·채널 결과·실패 [다시 보내기]/[올라가 있음] · 하니스 check-social-autopilot 34/34(+양성 대조) · 새 스위트 socialautopilot · Fable 완료 검증 1차 FAIL(검사 빠짐) → 고침, 재판정은 2회 상한으로 자체 검증 | ✅ 완료(자체 검증) |
+| 새 가입자 «기능 안내» (0cf70139e·f18e8d4c6·c0579bec0·56165b095) | 안내방 Cue 가 먼저 말 걸기 · 연 메뉴 하루 1줄 팁 · «네»/업종 답 · 끄기/다시 받기 · 랜딩 자랑 12장·/details 5장 · Q위키 2편 · Fable 설계 DESIGN-FIX 반영 + 완료 FAIL → 고침(48/48) | ✅ 완료 |
+| SNS 공유 미리보기 영어 (00419de7d) | 공유한 워크스페이스 언어로 꼬리표·썸네일 · 수집기에게도 랜딩 페이지별 미리 만든 HTML | ✅ 완료 |
+| 모바일 머리줄 메일 바로가기 (4160a1d15) | 채팅 아이콘 옆 메일 · 답변 필요 배지(사이드바와 같은 값) · MobileTopBar 분리 | ✅ 완료 |
+| 서명 진행표·명단 (8b0c58fcf·331122d7e·d0182100e) | 폰 두 줄 격자 · 데스크탑 칸 정렬 · 붙여넣기 안 중복 알림 | ✅ 완료 |
+| 파일 탭 누락 (9aab753fe) | 같은 내용의 서로 다른 파일 행을 하나로 접지 않음 | ✅ 완료 |
+| 작은 팝업 폰 모서리 (e8df532ae) · 밤 검사기 2개 (57da4161e) | sm 카드 버튼 줄 라운드 · mailsearchreply·docscollapse 판정 불가 고침 | ✅ 완료 |
+| 방글라데시 접속 조사 (31cbb1944) | IONOS 베를린망↔방글라데시 끊김 · 문의 글 — Irene 직접 할 일 | ✅ 조사 완료 |
+
+### 수정된 파일
+- `dev-backend/services/social/*`(adapters/youtube.js·socialRetry·hashtags·socialBackfill 외) · `routes/{admin_social,social_oauth}.js` · `models/SocialPost.js` · `scripts/{migrate-social-autopilot,check-social-autopilot,migrate-support-room-tour,check-feature-tour}.js` · `services/supportTour.js` · `middleware/ogMeta.js` · `utils/dedupeFileRows.js` · `scripts/set-social-env.sh`
+- `dev-frontend/src/{pages/Admin/social/*,pages/QTalk/SupportTourToggle.tsx,components/Common/FeatureTourReporter.tsx,components/Layout/MobileTopBar.tsx,components/Docs/*}` · locales ko/en · `scripts/e2e/canary-social-{admin,autopilot}.js`
 
 ---
 
