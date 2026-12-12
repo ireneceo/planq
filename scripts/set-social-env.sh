@@ -1,0 +1,70 @@
+#!/usr/bin/env bash
+# SNS 채널 앱 자격(Client ID·Secret) 넣기 — 값이 채팅·명령 기록·ps 를 지나지 않게 (docs/SNS_AUTOPILOT_DESIGN.md §9)
+#
+# 사용: bash /opt/planq/scripts/set-social-env.sh <linkedin|youtube|threads|instagram|facebook> [--dev]
+#   - 서버 창(개발서버 터미널)에서 직접 실행한다. 대화형이라 방 안 «!» 로는 안 된다.
+#   - Client ID 는 보이게, Secret 은 안 보이게 묻는다. 인자·환경변수로 받지 않는다.
+#   - 값은 표준입력으로만 운영에 보낸다(ssh 명령줄에 싣지 않는다). node 가 .env 를 고친다(sed 치환 금지 — 값에 $·따옴표가 있어도 안전).
+#   - 먼저 .env.bak.<시각> 사본 · 권한 유지 · 멱등.
+#   - 끝에 값 없이 세 줄만 확인: configured · 암호 키 · 리디렉션 주소.
+set -euo pipefail
+
+P="${1:-}"
+case "$P" in linkedin|youtube|threads|instagram|facebook) ;; *)
+  echo "사용: bash $0 <linkedin|youtube|threads|instagram|facebook> [--dev]"; exit 2 ;; esac
+UP=$(echo "$P" | tr '[:lower:]' '[:upper:]')
+
+if [ "${2:-}" = "--dev" ]; then
+  TARGET=dev; DIR=/opt/planq/dev-backend; PM2=planq-dev-backend
+  RUN() { bash -c "$1"; }
+else
+  TARGET=prod; DIR=/opt/planq/backend; PM2=planq-prod-backend
+  PROD=irene@87.106.78.146
+  RUN() { ssh "$PROD" "$1"; }
+fi
+
+echo "▶ $P 앱 자격을 ${TARGET} 서버(.env)에 넣습니다."
+read -r -p "  Client ID: " CID
+read -r -s -p "  Client Secret (입력해도 화면에 안 보입니다): " CSEC; echo
+[ -n "$CID" ] && [ -n "$CSEC" ] || { echo "✗ 빈 값입니다. 다시 실행해 주세요."; exit 1; }
+case "$CID$CSEC" in *$'\n'*|*$'\r'*) echo "✗ 값에 줄바꿈이 있습니다."; exit 1 ;; esac
+
+ENABLE=0
+if ! RUN "grep -q '^SOCIAL_PUBLISH_ENABLED=1' $DIR/.env"; then
+  read -r -p "  자동 발송 기능을 켤까요? (채널별 «준비됨» 스위치가 꺼져 있는 동안은 아무것도 안 나갑니다) [Y/n] " YN
+  case "${YN:-Y}" in [Nn]*) ENABLE=0 ;; *) ENABLE=1 ;; esac
+fi
+
+# .env 고치기 — 표준입력 3줄(ID · Secret · 켜기 여부)
+EDIT_JS='
+const fs=require("fs");
+const [id,sec,en]=fs.readFileSync(0,"utf8").split("\n");
+const f=process.argv[1], P=process.argv[2];
+const st=fs.statSync(f);
+fs.copyFileSync(f, f+".bak."+new Date().toISOString().replace(/[-:T]/g,"").slice(0,14));
+let lines=fs.readFileSync(f,"utf8").split("\n");
+const set=(k,v)=>{const i=lines.findIndex(l=>l.startsWith(k+"="));const row=k+"="+v;if(i>=0)lines[i]=row;else{if(lines[lines.length-1]==="")lines.pop();lines.push(row,"");}};
+set("SOCIAL_"+P+"_CLIENT_ID",id); set("SOCIAL_"+P+"_CLIENT_SECRET",sec);
+if(en==="1") set("SOCIAL_PUBLISH_ENABLED","1");
+fs.writeFileSync(f,lines.join("\n")); fs.chmodSync(f, st.mode & 0o777);
+console.log("  .env 고침 (사본 남김)");
+'
+printf '%s\n%s\n%s\n' "$CID" "$CSEC" "$ENABLE" | RUN "cd $DIR && node -e '$EDIT_JS' $DIR/.env $UP"
+unset CID CSEC
+
+echo "▶ 백엔드 재시작 ($PM2)"
+RUN "pm2 restart $PM2 --update-env >/dev/null 2>&1; sleep 5"
+
+echo "▶ 확인 (값은 보이지 않습니다)"
+CHECK_JS='
+require("dotenv").config();
+const p=require("./services/social/socialProviders"), t=require("./services/social/socialTokens");
+const P=process.argv[1];
+console.log("  configured:", p.configured(P), p.AUTO_PROVIDERS && !p.AUTO_PROVIDERS.includes(P) ? "(이 서버 코드에 아직 "+P+" 연결이 없음 — 다음 배포 뒤 true)" : "");
+console.log("  encryption key:", t.keyRefused() ? "fallback (연결이 거절됩니다 — EMAIL_ENCRYPTION_KEY 확인 필요)" : "ok");
+console.log("  redirect_uri:", p.redirectUri ? p.redirectUri(P) : "(알 수 없음)");
+process.exit(0);
+'
+RUN "cd $DIR && timeout 60 node -e '$CHECK_JS' $P 2>&1 | grep -v 'injected env'"
+echo
+echo "✅ 끝. 위 redirect_uri 가 $P 앱 설정에 등록된 주소와 같아야 합니다."
