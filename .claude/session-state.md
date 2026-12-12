@@ -3,6 +3,12 @@
 
 
 
+### 🕓 나중에 — 직접 할 일 «IONOS 고객센터에 방글라데시 접속 끊김 문의» 기다림 (방 73697d75 · 2026-12-12 · [Opus] · Fable 안 씀 — 읽기 조사, 고친 것 없음)
+- Irene «방글라데시에서 우리 사이트 접속이 안된대. 왜???» → 재현됨: 방글라데시 5개 통신사 → planq.kr·dev.planq.kr 모두 TCP 시간 초과. DNS·인증서 정상. 인도·일본·미국·독일 등은 정상. 베트남·인도네시아도 막힘.
+- 원인: IONOS 베를린망(de-ber-ionos-cloud-txl) ↔ 방글라데시가 양쪽 다 끊김 — 우리 서버에서 방글라데시 DNS 서버 6곳도 응답 없음(Hetzner·미국·인도에선 정상). 경로 추적은 IONOS 베를린 라우터까지 가고 마지막 칸에서 사라짐. 코드에 나라 차단 없음.
+- 기록·문의 글 docs/ops/BANGLADESH_REACHABILITY_2026-12-12.md (31cbb1944) · 카드 todomxka2nh9.
+- 그때 할 일: IONOS 가 고쳤다 하면 Globalping 방글라데시 측정소로 다시 재기 · 못 고치면 앞단 중계(Cloudflare) 안을 Fable 권고 받아 묻기.
+
 ### ✅ SNS 공유 미리보기 영어 (방 93ee33f7 · 2026-12-12 · [Opus] · Fable 안 씀 — 미리보기 꼬리표 문구·언어 선택, 공개 범위·판정 술어 불변)
 - Irene «SNS 에 보낼 때 썸네일·설명이 한글 … 글로벌이면 영어로도? 그냥 영어로 바꿔야 해?» → 한 언어로 바꾸지 않고 **공유한 워크스페이스 언어**(default_language)를 따름 · 명함 = 주인 계정 언어 · 랜딩 = 주소(/en/).
 - 00419de7d `middleware/ogMeta.js`: OG_TEXT ko/en · workspaceLang(5분 캐시) · 영어면 og-default-en.png · html lang·og:locale. 공유 종류 전부(업무·문서·파일·폴더·설문·지식·지식 모음·일정·청구서·보고서·Q note·서명·게시글·명함).
