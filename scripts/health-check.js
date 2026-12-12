@@ -1623,7 +1623,9 @@ function defineSecretTests() {
     const made = run(`require('dotenv').config();const M=require('./models');const enc=require('./services/encryption');const jwt=require('jsonwebtoken');(async()=>{`
       + `const u=await M.User.findOne({where:{platform_role:'platform_admin',status:'active'},order:[['id','ASC']]});`
       + `const a=await M.SocialAccount.create({provider:'threads',external_id:'${name}',display_name:'${name}',access_token_enc:enc.encrypt('${plain}'),refresh_token_enc:enc.encrypt('${plain}-r'),status:'active'});`
-      + `process.stdout.write('<<'+JSON.stringify({id:a.id,t:jwt.sign({userId:u.id,id:u.id},process.env.JWT_SECRET,{expiresIn:'10m'})}));process.exit(0);})().catch(e=>{process.stdout.write('<<'+JSON.stringify({err:e.message}));process.exit(0);});`);
+      // 2026-12-12 유튜브(SNS_AUTOPILOT §8-11) — 갱신 토큰(오래 사는 올리기 권한)을 가진 계정도 같은 원문 검사
+      + `const y=await M.SocialAccount.create({provider:'youtube',external_id:'${name}-yt',display_name:'${name}-yt',access_token_enc:enc.encrypt('${plain}-ya'),refresh_token_enc:enc.encrypt('${plain}-yr'),token_expires_at:new Date(Date.now()+3600000),status:'active'});`
+      + `process.stdout.write('<<'+JSON.stringify({id:a.id,yid:y.id,t:jwt.sign({userId:u.id,id:u.id},process.env.JWT_SECRET,{expiresIn:'10m'})}));process.exit(0);})().catch(e=>{process.stdout.write('<<'+JSON.stringify({err:e.message}));process.exit(0);});`);
     const fx = JSON.parse(made.slice(made.indexOf('<<') + 2));
     if (fx.err) throw new Error(`계정 픽스처 실패: ${fx.err}`);
     try {
@@ -1636,10 +1638,11 @@ function defineSecretTests() {
       if (/client_secret|CLIENT_SECRET/.test(raw)) throw new Error('응답에 앱 비밀값 칸이 있다');
       if (/_token_enc|access_token|refresh_token/.test(raw)) throw new Error('계정 응답에 토큰 칸이 실려 있다');
       if (!raw.includes(name)) throw new Error('넣은 계정 이름이 응답에 없다 — 빈 응답으로 거짓 통과');
+      if (!raw.includes(`${name}-yt`)) throw new Error('유튜브 계정 이름이 응답에 없다 — 빈 응답으로 거짓 통과');
       if (!raw.includes('"token_set":true')) throw new Error('token_set 이 true 가 아니다 — 보유 표시가 죽었다');
-      return '계정·개요·자동 발송 설정 원문 — 토큰·앱 비밀 0 · 이름·token_set 유지';
+      return '계정·개요·자동 발송 설정 원문(유튜브 갱신 토큰 계정 포함) — 토큰·앱 비밀 0 · 이름·token_set 유지';
     } finally {
-      run(`require('dotenv').config();const M=require('./models');M.SocialAccount.destroy({where:{id:${Number(fx.id)},external_id:'${name}'}}).then(()=>process.exit(0));`);
+      run(`require('dotenv').config();const M=require('./models');M.SocialAccount.destroy({where:{id:[${Number(fx.id)},${Number(fx.yid)}],external_id:['${name}','${name}-yt']}}).then(()=>process.exit(0));`);
     }
   });
 

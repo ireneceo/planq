@@ -23,4 +23,9 @@ paths:
   채널별 «자동 발송 준비됨» `socialSettings`(platform_settings.social_ready — 켜기는 그 provider 에 외부 id 있는 sent ≥1, 아니면 409 not_proven) ·
   공개 미디어 `routes/social_media.js`(/api/social-media/:token — 판정은 `socialMedia.resolve` 한 함수, 모든 실패 = 같은 404) · 어댑터 `services/social/adapters/*`(같은 모양 publish).
   **status 를 바꾸는 문은 여전히 socialTransition 하나**(claimForSend·markSent·markFailed·releaseClaim·failStale 포함). 운영 `migrate-social-stage2.js`(배포 슬롯, 코드보다 먼저).
-
+- **단계 3 (2026-12-12 · 통합 자동 운영 · docs/SNS_AUTOPILOT_DESIGN.md)** — 새 큐·새 상태 없음, status 를 바꾸는 문은 여전히 socialTransition 하나(releaseForRetry·requeueFailed·resolveSent·createYoutubeUpload·cancelYoutubeUpload·noteFollowUp 추가).
+  **유튜브** = 공급자(`socialProviders` youtube · 스코프 올리기+읽기만 · 앱 자격 `SOCIAL_YOUTUBE_CLIENT_*` 로그인용과 따로) · 보내기 직전 토큰 갱신 `socialTokens.freshAccessToken`(6시간 sweep 은 유튜브 제외) · 어댑터 `adapters/youtube`(재개형 조각 올리기 · 세션 주소는 원장·로그에 안 적음) ·
+  [유튜브에 올리기] = 발행 의사 `services/video/youtubeUpload`(`POST /api/admin/videos/youtube-upload` · 승인 순간 제목·설명·태그를 media.yt 에 찍음 · 하루 6편 = channels youtube dailyQuota) · 올린 뒤 `followUp`(tick 끝 · 유튜브 API 로 공개 상태를 읽어 요청값과 같을 때만 `publishOne` · pending 한 번만 · 발행 취소 뒤 자동 재발행 없음) · 손 링크 발행과의 충돌은 `publishOne` 안(sending 409 youtube_uploading · 안 올린 것은 취소).
+  **자동 재시도** = 분류 한 함수 `socialRetry.classify`(어댑터 `commitSteps` — 확정 앞 단계의 일시 실패만 retry · 확정 단계 무응답 = unknown → failed `result_unknown: …`) · 3번(10분·1시간·6시간) · 사람 문 `POST /api/admin/social/posts/:id/(retry|resolve-sent)` · 연속 3건 final 실패면 채널 자동 꺼짐 `socialAutoOff`(감사 social.ready_auto_off).
+  **해시태그** = 서버 규칙 `social/hashtags`(LLM 지시문에서 해시태그 뺌 · 옛 메타는 끝 해시태그를 걷어내고 다시 붙임). **나중 연결 채널** = `socialBackfill`(overview `backlog` · `POST /api/admin/social/backfill` 확인 창 뒤 승인). **결과 기록** = `services/social/postView` 한 벌 모양 · 영상 공방 상세 `channels` · 목록 `sns`(`services/video/videoChannels`).
+  준비됨 스위치(첫 발송 증명)는 유튜브에도 그대로 — 재시도·백필·자동 발행 어느 것도 우회하지 않는다. 운영 `migrate-social-autopilot.js`(배포 슬롯). 회귀 `node dev-backend/scripts/check-social-autopilot.js`(가짜 공급자 · `--control` 양성 대조) · health-check secrets «SNS 연결 계정»(유튜브 갱신 토큰 포함).
