@@ -28,6 +28,8 @@ const socialBackfill = require('../services/social/socialBackfill');
 
 const router = express.Router();
 router.use(authenticateToken, requireRole('platform_admin'));
+// :id 가 양의 정수가 아니면 400 — Number('abc') = NaN 이 그대로 쿼리로 가 500 과 SQL 오류 문구가 응답에 나갔다(Fable 2026-12-12 비차단 ⑤).
+router.param('id', (req, res, next, id) => (/^[1-9]\d{0,15}$/.test(String(id)) ? next() : errorResponse(res, 'bad_id', 400)));
 
 // 카드 렌더는 브라우저를, 소재 만들기는 LLM 을 쓴다 — 관리자라도 연타를 막는다(costGuard)
 const draftLimit = perUserDaily('social-draft', { perMin: 3, perDay: 40 });

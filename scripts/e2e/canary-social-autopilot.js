@@ -78,11 +78,53 @@ async function clickSel(page, sel) {
   return page.evaluate((s) => { const el = document.querySelector(s); if (el) { el.scrollIntoView({ block: 'center' }); el.click(); } return !!el; }, sel);
 }
 
+// 카나리 행 지우기(게시물 → 발행 영상 → 판 → 요청 → 계정 → 사용자) — finally 와 시작 때(죽은 실행 잔여) 같이 쓴다.
+async function purge(made, push) {
+    const q = (s, r) => sequelize.query(s, { replacements: r }).catch((e) => push('정리', false, `${s.slice(0, 40)}: ${e.message}`));
+    const byProject = made.projects.length ? (await sequelize.query('SELECT id FROM social_posts WHERE video_project_id IN (?)', { replacements: [made.projects] }))[0].map((x) => x.id) : [];
+    const byMv = made.mvs.length ? (await sequelize.query('SELECT id FROM social_posts WHERE marketing_video_id IN (?)', { replacements: [made.mvs] }))[0].map((x) => x.id) : [];
+    const byAcc = made.accounts.length ? (await sequelize.query('SELECT id FROM social_posts WHERE account_id IN (?)', { replacements: [made.accounts] }))[0].map((x) => x.id) : [];
+    const posts = [...new Set([...made.posts, ...byProject, ...byMv, ...byAcc])];
+    if (posts.length) {
+      await q('DELETE FROM social_post_logs WHERE post_id IN (?)', [posts]);
+      await q('DELETE FROM social_posts WHERE id IN (?)', [posts]);
+    }
+    if (made.mvs.length) await q('DELETE FROM marketing_videos WHERE id IN (?)', [made.mvs]);
+    if (made.projects.length) await q('UPDATE video_projects SET approved_version_id = NULL, current_version_id = NULL WHERE id IN (?)', [made.projects]);
+    if (made.versions.length) await q('DELETE FROM video_versions WHERE id IN (?)', [made.versions]);
+    if (made.projects.length) await q('DELETE FROM video_projects WHERE id IN (?)', [made.projects]);
+    if (made.accounts.length) await q('DELETE FROM social_accounts WHERE id IN (?)', [made.accounts]);
+    if (made.user) {
+      await q('DELETE FROM refresh_tokens WHERE user_id = ?', [made.user]);
+      await q('DELETE FROM users WHERE id = ?', [made.user]);
+    }
+}
+
+// 앞선 실행이 강제 종료(시한·메모리 상자)로 finally 를 못 돌면 [확인용] 행이 남아 다음 실행이 전부 빨개졌다(Fable 2026-12-12 비차단 ①).
+// 시작할 때 같은 무늬의 잔여를 먼저 쓴다 — 무늬는 아래 «남은 행» 검사와 같다.
+async function sweepStale(push) {
+  const ids = async (sql) => (await sequelize.query(sql))[0].map((x) => x.id);
+  const stale = {
+    projects: await ids("SELECT id FROM video_projects WHERE title LIKE '[확인용] 카나리%'"),
+    mvs: await ids("SELECT id FROM marketing_videos WHERE title_ko LIKE '[확인용] 카나리%'"),
+    accounts: await ids("SELECT id FROM social_accounts WHERE display_name LIKE '[확인용] 카나리%'"),
+    posts: await ids("SELECT id FROM social_posts WHERE body LIKE '[확인용] 카나리%'"),
+    versions: [], user: null,
+  };
+  if (stale.projects.length) stale.versions = (await sequelize.query('SELECT id FROM video_versions WHERE project_id IN (?)', { replacements: [stale.projects] }))[0].map((x) => x.id);
+  const users = await ids("SELECT id FROM users WHERE email LIKE 'adminsap-%@test.planq.kr' AND name LIKE '[확인용]%'");
+  await purge(stale, push);
+  for (const u of users) await purge({ projects: [], mvs: [], accounts: [], posts: [], versions: [], user: u }, push);
+  return stale.projects.length + stale.mvs.length + stale.accounts.length + stale.posts.length + users.length;
+}
+
 async function run() {
   const results = [];
   const push = (n, ok, m) => results.push({ name: n, fail: ok ? 0 : 1, details: [m] });
   const made = { user: null, accounts: [], projects: [], versions: [], posts: [], mvs: [], dir: null };
   try {
+    const staleN = await sweepStale(push);
+    if (staleN) console.log(`[socialautopilot] 앞선 실행 잔여 ${staleN}행을 먼저 지웠다`);
     // ── 픽스처 ──
     const cred = { email: `adminsap-${Date.now()}@test.planq.kr`, password: 'AdminSocialAp2026!' };
     const [[ps]] = await sequelize.query('SELECT terms_version, privacy_version FROM platform_settings LIMIT 1');
@@ -127,7 +169,7 @@ async function run() {
     const failPost = await ytPost(pFail, 'failed', { error_message: 'result_unknown: timeout', attempt_count: 1 });
     await ytPost(pWait, 'approved', { approved_by: uid, approved_at: new Date() });
     // 나중 연결 채널 쌓임(백필) — 발행 영상 1 + 페이스북 초안 1
-    const mv = await M.MarketingVideo.create({ title_ko: `${TAG} 카나리 백필 영상`, youtube_video_id: 'chkE2Eap01', aspect: 'portrait', variant: 'short', published: true, published_at: new Date(), created_by: uid });
+    const mv = await M.MarketingVideo.create({ title_ko: `${TAG} 카나리 백필 영상`, youtube_video_id: `chk${crypto.randomBytes(4).toString('hex')}`, aspect: 'portrait', variant: 'short', published: true, published_at: new Date(), created_by: uid });
     made.mvs.push(mv.id);
     const fbPost = await M.SocialPost.create({ provider: 'facebook', kind: 'video', angle: 1, marketing_video_id: mv.id, body: `${TAG} 카나리 페이스북`, status: 'draft', media: {}, created_by: uid });
     made.posts.push(fbPost.id);
@@ -256,24 +298,7 @@ async function run() {
     push('카나리 실행', false, String((e && e.stack) || e).slice(0, 600));
   } finally {
     // 정리 — 실패해도 [확인용] 행을 남기지 않는다(게시물 → 발행 영상 → 판 → 요청 → 계정 → 사용자)
-    const q = (s, r) => sequelize.query(s, { replacements: r }).catch((e) => push('정리', false, `${s.slice(0, 40)}: ${e.message}`));
-    const byProject = made.projects.length ? (await sequelize.query('SELECT id FROM social_posts WHERE video_project_id IN (?)', { replacements: [made.projects] }))[0].map((x) => x.id) : [];
-    const byMv = made.mvs.length ? (await sequelize.query('SELECT id FROM social_posts WHERE marketing_video_id IN (?)', { replacements: [made.mvs] }))[0].map((x) => x.id) : [];
-    const byAcc = made.accounts.length ? (await sequelize.query('SELECT id FROM social_posts WHERE account_id IN (?)', { replacements: [made.accounts] }))[0].map((x) => x.id) : [];
-    const posts = [...new Set([...made.posts, ...byProject, ...byMv, ...byAcc])];
-    if (posts.length) {
-      await q('DELETE FROM social_post_logs WHERE post_id IN (?)', [posts]);
-      await q('DELETE FROM social_posts WHERE id IN (?)', [posts]);
-    }
-    if (made.mvs.length) await q('DELETE FROM marketing_videos WHERE id IN (?)', [made.mvs]);
-    if (made.projects.length) await q('UPDATE video_projects SET approved_version_id = NULL, current_version_id = NULL WHERE id IN (?)', [made.projects]);
-    if (made.versions.length) await q('DELETE FROM video_versions WHERE id IN (?)', [made.versions]);
-    if (made.projects.length) await q('DELETE FROM video_projects WHERE id IN (?)', [made.projects]);
-    if (made.accounts.length) await q('DELETE FROM social_accounts WHERE id IN (?)', [made.accounts]);
-    if (made.user) {
-      await q('DELETE FROM refresh_tokens WHERE user_id = ?', [made.user]);
-      await q('DELETE FROM users WHERE id = ?', [made.user]);
-    }
+    await purge(made, push);
     if (made.dir) fs.rmSync(path.join(UPLOADS, made.dir), { recursive: true, force: true });
     const [[left]] = await sequelize.query(
       `SELECT (SELECT COUNT(*) FROM social_accounts WHERE display_name LIKE '[확인용] 카나리%')
