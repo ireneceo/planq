@@ -42,3 +42,9 @@ dev 에만 있는 글이 운영에 샌다(그래서 배포 rsync 가 생성물�
 나라는 서버가 `services/geoCountry.countryOf(req.ip)` 로만 정한다(DB-IP Country Lite mmdb · 패키지 버전 고정 · 요청 본문에서 받지 않음) — **IP 는 저장하지 않는다**, 모르면 'ZZ'(절대 throw 안 함).
 가입 나라는 계정을 만드는 그 요청에서(`routes/auth.js` 이메일 · `routes/oauth/finish.js` 구글·애플). `signup_country`·`signup_source` 는 전역 toJSON 이 응답에서 내린다(관리자 집계 SQL 만 읽음).
 나라별 표 정의(유료 = 가입 코호트 · owner · plan paid is_revenue)는 `services/landingCountryStats.js` 머리말 — 바꾸려면 Fable calc. 출처 표기 «IP Geolocation by DB-IP» 는 관리자 카드 아래.
+
+### SNS 공유 미리보기 언어 (2026-12-12, Irene «글로벌 서비스하려면 영어로도 표시되어야 하지 않아?»)
+- 정본 `dev-backend/middleware/ogMeta.js` 하나. **공유 링크 = 공유한 워크스페이스의 `default_language`** · 명함 = 주인 `users.language` · 랜딩·그 외 = 주소(`/en/…`).
+  크롤러의 Accept-Language 는 받는 사람의 언어가 아니다 — 쓰지 않는다. 사용자가 쓴 제목은 그대로, 우리가 붙이는 꼬리표·설명·썸네일(`og-default-en.png`)만 바꾼다.
+  문구는 그 파일 `OG_TEXT` ko/en 한 벌 — 새 공유 종류를 더하면 두 언어를 같이 쓴다. `platform_settings.seo_*`·`og_image_url` 은 한국어 기본용이라 영어에 쓰지 않는다.
+- **랜딩·공개 페이지는 미리 만든 HTML 을 수집기에게도 그대로 준다**(`prerenderedFile`) — 전에는 수집기(페이스북·카카오 등)에게 `/en/`·`/features/` 까지 한국어 기본 카드가 나갔다(사람·구글만 페이지별 OG 를 받았다).
