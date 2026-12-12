@@ -18,7 +18,7 @@
 import React from 'react';
 import { createPortal } from 'react-dom';
 import styled from 'styled-components';
-import { modalFooterRadius } from './modalShell';
+import { modalFooterRadius, MODAL_RADIUS } from './modalShell';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
 import { useEscapeStack } from '../../hooks/useEscapeStack';
 import { useTabActive } from '../../contexts/TabActiveContext';
@@ -159,7 +159,10 @@ const Dialog = styled.div<{ $maxWidth: string; $compact?: boolean; $full?: boole
   box-shadow: 0 24px 48px rgba(15,23,42,0.18);
   @media (max-width: 640px) {
     ${p => p.$compact
-      ? 'max-height: 100%;'
+      /* ★ 2026-12-12 — sm 은 폰에서도 가운데 둥근 카드다. 버튼 줄의 modalFooterRadius 는 «폰 = 전면» 이라
+         아래 모서리를 0 으로 깎아 카드 아랫부분만 각졌다(Irene: «출퇴근 팝업이 모바일에서 아래부분이 라운드가 아니야»). */
+      ? `max-height: 100%;
+         & > ${Footer} { border-radius: 0 0 ${MODAL_RADIUS} ${MODAL_RADIUS}; }`
       /* ★ 2026-10-22 — 전면이면 버튼 줄을 화면에 고정하지 않는다(DetailDrawer Panel 머리말과 같은 규칙).
          Dialog 가 스크롤 상자 · 머리만 위에 붙고 · 버튼 줄은 내용 끝(짧으면 바닥). 아래 틈은 흰색으로 잇는다
          (Backdrop 이 보이는 높이(--vvh)까지라 그 아래가 비면 뒤 화면이 그대로 보였다). */
