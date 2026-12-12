@@ -3,7 +3,7 @@
 //   재는 것 — 폰 390 · 태블릿 820 · 데스크탑 1440:
 //     ① 글 목록 행 수 = 인사이트 공개 글 수(BLOG_WHERE, how-to 제외) · 첫 행이 가려지지 않고 보인다 · 가로 넘침 0
 //     ② 글을 누르면 우측 패널: 링크 미리보기 이미지와 카드 4장이 실제로 그려진다(naturalWidth) · 채널 소재에 Threads 가 있다
-//     ③ 채널 탭: 6채널 카드(Threads 포함) · «연결하려면» 을 누르면 안내 글이 보인다
+//     ③ 채널 탭: 7채널 카드(Threads·YouTube 포함 — 2026-12-12 유튜브 카드) · «연결하려면» 을 누르면 안내 글이 보인다
 //   폰 390 에서 한 번 — 상태 전이를 화면으로:
 //     ④ Threads 본문을 고치면 자동저장 PATCH 가 DB 에 닿는다 → [승인] → DB approved → 다시 고치면 DB draft(승인 풀림)
 //     ⑤ 카카오(반자동) [승인] → [게시함 표시] → 확인창 → DB sent · 본문은 읽기 전용이 된다
@@ -116,8 +116,8 @@ async function run() {
           const r = last && last.getBoundingClientRect();
           return { text: last ? last.textContent.slice(0, 30) : '', h: r ? r.height : 0 };
         });
-        push(`③ ${vp.name} 채널 탭 — 6채널(Threads 포함) · 안내 펼침`,
-          chBefore.length === 6 && chBefore.includes('threads') && guide.h > 0 && /threads/i.test(guide.text), JSON.stringify({ chBefore, guide }));
+        push(`③ ${vp.name} 채널 탭 — 7채널(Threads·YouTube 포함) · 안내 펼침`,
+          chBefore.length === 7 && chBefore.includes('threads') && chBefore.includes('youtube') && guide.h > 0 && /threads/i.test(guide.text), JSON.stringify({ chBefore, guide }));
       }
 
       // ④⑤ 폰 390 — 상태 전이를 화면으로
