@@ -36,6 +36,11 @@ function dedupeFileRows(rows) {
     if (!key) { addSource(r, r && r.source); out.push(r); continue; }   // 경로를 모르면 접지 않는다(잘못 접는 것보다 두 줄이 낫다)
     const kept = byPath.get(key);
     if (!kept) { addSource(r, r.source); byPath.set(key, r); out.push(r); continue; }
+    // ★ 2026-12-12 — 서로 다른 File 행 둘은 접지 않는다. 저장소가 같은 내용을 한 실제 파일로 나눠 쓰므로
+    //   (같은 PDF 를 다른 이름·다른 폴더로 두 번 올리면 file_path 가 같다) 경로만 보고 접으면
+    //   한쪽 이름·폴더가 목록에서 사라진다 — 프로젝트 파일 탭에서 «AI 올리기 폴더» 의 PDF 가 안 보였다.
+    //   접기는 «같은 파일이 여러 출처로 보이는 것»(채팅 첨부·업무 첨부 ↔ File)만이다.
+    if (r.source === 'direct' && kept.source === 'direct' && r.id !== kept.id) { addSource(r, r.source); out.push(r); continue; }
     const keptRank = SOURCE_RANK[kept.source] ?? 9;
     const curRank = SOURCE_RANK[r.source] ?? 9;
     // 맥락은 잃지 않는다 — 남는 행에 없고 버리는 행에 있으면 옮긴다
