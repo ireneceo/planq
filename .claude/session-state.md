@@ -1395,6 +1395,11 @@
 - 12-01 19:24 빌드 #2(6b0e9b65…) 같은 오류 — 그런데 커밋이 #1 과 같은 3898595(16:25 KST) = 옛 커밋 다시 돌림(Rebuild). p12 검사(28450e419, 19:09 KST)는 그 커밋에 없음 → 검사가 돈 적 없음. 로그 -P 해시가 #1 과 같아 암호 값은 두 번 다 같음.
 - 카드 todomx4jbyeg 고쳐 올림: «Start new build»(최신 main) · [mac-p12] 줄 메모 · 예비 = 맥에서 옛 방식(3DES·SHA1) Certificates-legacy.p12 만드는 명령(서버에서 같은 명령 흐름 시험 → MAC sha1·3DES · mac-p12-check PASS).
 - 12-02 빌드 #3(6b0ef5d5…, main 937c73f): 검사 단계가 원인 확정 — «[mac-p12] CSC_LINK 풀기 OK — p12 3247바이트 / ✗ 원인=암호 다름 (base64 는 정상)». 검사가 의도대로 갈랐다(형식 문제 아님). 카드 todomx4jbyeg 를 «키체인에서 새 암호로 다시 내보내기 → CSC_LINK·CSC_KEY_PASSWORD 둘 다 바꾸기 → 새 빌드» 로 고쳐 올림. 다음 #4 결과는 then 으로 이 방에.
+- 12-13 19:40 Irene: 키체인에서 새 암호로 다시 내보내 CSC_LINK·CSC_KEY_PASSWORD 교체 → 빌드 #4 시작(https://codemagic.io/app/6a8d2d4fe83271b3e0e7cec9/build/6b1e76badbc5e1154479a442). 이 방은 결과를 못 읽음(Codemagic 토큰 없음 · 알림 메일 irene@irenewp.com 은 PlanQ 연결 메일함(지메이트)에 없음).
+
+### 답 기다림: 맥 빌드 #4 결과 줄 (방 98bd063b · 2026-12-13)
+- 무엇: [mac-p12] 줄 · «notarization successful» 유무 · [desktop-mac-verify]·[desktop-check] 줄 — 상황판 act 질문으로 올림.
+- 답이 오면: 모두 PASS → 서명·공증·시험 표면 0 완료 기록 → 다음 맥 실기기 스파이크 B(docs/DESKTOP_APP_PHASE2.md §4). [mac-p12] ✗ → 그 원인 값만 다시 안내. 공증 실패 → APPLE_ID·앱 암호·팀 H2HW8BHXNW. verify 실패 → desktop/scripts/build.js 5단계 로그로 고침.
 
 ### ✅ 상황판 → PlanQ 서버 연결 열쇠 (방 53eac775 · 2026-12-01 · [Opus] 구현 · Fable 설계 FIX 13 반영 + 완료 PASS)
 - 서버 방 12dd88f4 · Irene «권고대로» — 상위 설계 ~/dev-server/PLANQ_LINK_PLAN.md · 이 일 설계 docs/BOARD_SERVICE_KEY_DESIGN.md · 커밋 99d50e302
