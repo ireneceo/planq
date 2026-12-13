@@ -842,7 +842,22 @@
       "cards": "Card images",
       "cardAlt": "Card {{n}}",
       "download": "Download",
-      "downloadAll": "Download all images"
+      "downloadAll": "Download all images",
+      "langAxis": "Draft language",
+      "lang": {
+        "ko": "한국어",
+        "en": "English"
+      },
+      "noEnPage": "This article has no English page, so English drafts carry no link.",
+      "hookType": {
+        "scene": "Scene",
+        "myth": "Myth",
+        "loss": "Loss",
+        "number": "Number",
+        "question": "Question"
+      },
+      "checkOk": "Self-review passed ({{n}} rounds)",
+      "checkLeft": "{{n}} writing-rule warnings left after self-review — check the channel cards"
     },
     "status": {
       "draft": "Draft",
@@ -902,7 +917,16 @@
       "bad_link": "That isn't a YouTube video link.",
       "not_connected": "No account is connected for that channel.",
       "many_accounts": "Several accounts are connected for that channel — keep only one.",
-      "unknown_provider": "Unknown channel."
+      "unknown_provider": "Unknown channel.",
+      "bad_lang": "Invalid language.",
+      "bad_link_mode": "This channel cannot use that link placement.",
+      "legacy_link_mode": "Older drafts cannot change link placement — edit the body directly.",
+      "no_link_target": "No link to attach (no English page).",
+      "bad_reply_state": "This reply cannot be retried.",
+      "no_reply": "This post has no first reply.",
+      "card_rerender_card_missing": "Card source missing, cannot redraw — make the draft again.",
+      "card_rerender_text_overflow": "Card text overflows on redraw — make the draft again.",
+      "card_rerender_needed": "Older card without an unnumbered version — approve again."
     },
     "channels": {
       "title": "Channels",
@@ -960,7 +984,10 @@
       "backfillNotReady": "Nothing goes out until ‘Ready to auto-post’ is on — send one test post first.",
       "backfillOk": "Post {{n}}",
       "backfillDone": "Approved and queued {{n}} {{channel}} posts.",
-      "backfillHeld": "{{held}} stayed as drafts (body check)."
+      "backfillHeld": "{{held}} stayed as drafts (body check).",
+      "newMode": "New account mode",
+      "newModeOn": "On — informational posts with no link talk or sales lines; the link goes in the first reply (every third post has none).",
+      "newModeOff": "Off — the link goes in the body (Threads) or the first comment (LinkedIn)."
     },
     "testSend": "Send now as a test",
     "testSendTitle": "Post this for real now?",
@@ -986,6 +1013,56 @@
       "rejected": "Rejected by YouTube",
       "gave_up": "Processing over 24h",
       "publish_failed": "Auto-publish failed"
+    },
+    "post": {
+      "lint": {
+        "title": "Writing-rule warnings",
+        "hooks_count": "Not 5 hooks",
+        "hooks_types": "Hook types repeat",
+        "hook_long": "Hook too long",
+        "hook_product": "Product name in hook",
+        "first_line_product": "Product name in first line",
+        "first_line_mismatch": "First line differs from hooks",
+        "product_count": "Product named too often",
+        "product_early": "Product named too early",
+        "feature_list": "Feature list",
+        "threads_no_question": "No closing question",
+        "too_long": "Over channel length",
+        "card_page_mark": "Page mark text on card",
+        "card_repeats_first_line": "Card repeats first line",
+        "invented_number": "Number not in article",
+        "url": "URL in body",
+        "hashtag": "Hashtag mid-body",
+        "new_account_link_talk": "Link talk on a new account",
+        "new_account_sales": "Sales line on a new account",
+        "emoji_many": "Too many emoji"
+      },
+      "linkMode": {
+        "label": "Link placement",
+        "body": "In body",
+        "reply": "In first reply",
+        "none": "No link",
+        "noReply": "this channel cannot auto-reply",
+        "noBodyInstagram": "Instagram body links are not clickable"
+      },
+      "preview": "Show what will be posted",
+      "previewBad": "Preview unavailable (check the body).",
+      "reply": {
+        "label": "First reply",
+        "preview": "First reply text",
+        "pending": "First reply pending",
+        "done": "First reply posted",
+        "failed": "First reply failed",
+        "retry": "Reply again",
+        "copy": "Copy link",
+        "retryTitle": "Post the first reply again?",
+        "retryUnknownMsg": "The last reply result could not be confirmed. It may already be there — check the channel first and only reply again if it is missing.",
+        "testNote": "The first reply (link) is posted right after, from the same account."
+      },
+      "media": {
+        "count": "{{n}} cards posted",
+        "fallback": "Multi-card post failed; posted 1 card instead"
+      }
     }
   },
   "journey": {

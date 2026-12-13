@@ -74,6 +74,13 @@ export default function SocialChannelsPanel({ channels, accounts, ready, onChang
     onChanged();
   };
 
+  // 새 계정 모드(링크 안내·판매 문구 없는 정보형 글) — 계정마다. 최신값은 ref 로(ui-forms 규칙)
+  const modeRef = useRef<Record<number, boolean>>({});
+  const putMode = async (acc: SocialAccount) => {
+    await socialCall(`${SOCIAL_API}/accounts/${acc.id}`, jsonInit('PUT', { new_account_mode: modeRef.current[acc.id] }));
+    onChanged();
+  };
+
   const askBackfill = async (provider: string) => {
     setBusy(`backfill-${provider}`);
     try {
@@ -165,6 +172,21 @@ export default function SocialChannelsPanel({ channels, accounts, ready, onChang
                       <span>{on ? t('social.channels.readyOn') : canToggle ? t('social.channels.readyCan') : t('social.channels.readyNotProven')}</span>
                     </ReadyText>
                   </ReadyRow>
+                  {acc && (
+                    <ReadyRow>
+                      <AutoSaveField type="toggle" onSave={() => putMode(acc)}>
+                        <Switch type="button" role="switch" aria-checked={acc.new_account_mode !== false} $on={acc.new_account_mode !== false}
+                          aria-label={t('social.channels.newMode') as string} data-testid={`social-newmode-${ch.provider}`}
+                          onClick={() => { modeRef.current[acc.id] = acc.new_account_mode === false; }}>
+                          <SwitchKnob $on={acc.new_account_mode !== false} />
+                        </Switch>
+                      </AutoSaveField>
+                      <ReadyText>
+                        <b>{t('social.channels.newMode')}</b>
+                        <span>{acc.new_account_mode !== false ? t('social.channels.newModeOn') : t('social.channels.newModeOff')}</span>
+                      </ReadyText>
+                    </ReadyRow>
+                  )}
                   {pv?.redirect_uri && <Sub>{t('social.channels.redirect')} <code>{pv.redirect_uri}</code></Sub>}
                 </>
               )}

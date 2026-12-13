@@ -6,14 +6,16 @@ import { useTranslation } from 'react-i18next';
 import DetailDrawer from '../../../components/Common/DetailDrawer';
 import ActionButton from '../../../components/Common/ActionButton';
 import PlanQSelect, { type PlanQSelectOption } from '../../../components/Common/PlanQSelect';
+import { SegmentedToggle, SegmentedBtn } from '../../../components/Common/segmentedToggle';
 import { onSocket } from '../../../services/socket';
 import SocialPostCard from './SocialPostCard';
 import {
   SOCIAL_API, socialCall, jsonInit, fetchBlobUrl, mediaPath, downloadMedia,
-  type TestAccountFor, type SocialChannel, type SocialPost, type SocialArticleRow,
+  type TestAccountFor, type SocialChannel, type SocialPost, type SocialArticleRow, type SocialDraftSet,
 } from './socialApi';
 
-interface Detail { article: SocialArticleRow; posts: SocialPost[] }
+interface Detail { article: SocialArticleRow & { has_en_page?: boolean }; posts: SocialPost[]; sets?: SocialDraftSet[] }
+type Lang = 'ko' | 'en';
 
 interface Props {
   articleId: number | null;
@@ -27,7 +29,7 @@ export default function SocialArticleDrawer({ articleId, channels, testAccountFo
   const { t } = useTranslation('admin');
   const [detail, setDetail] = useState<Detail | null>(null);
   const [angle, setAngle] = useState<number | null>(null);
-  const [hooks, setHooks] = useState<string[]>([]);
+  const [lang, setLang] = useState<Lang>('ko');
   const [busy, setBusy] = useState<'og' | 'draft' | null>(null);
   const [err, setErr] = useState<string | null>(null);
 
@@ -36,19 +38,22 @@ export default function SocialArticleDrawer({ articleId, channels, testAccountFo
     try { setDetail(await socialCall<Detail>(`${SOCIAL_API}/articles/${articleId}`)); } catch (e) { setErr((e as Error).message); }
   }, [articleId]);
 
-  useEffect(() => { setDetail(null); setAngle(null); setHooks([]); setErr(null); void load(); }, [load]);
+  useEffect(() => { setDetail(null); setAngle(null); setLang('ko'); setErr(null); void load(); }, [load]);
   // 다른 관리자·다른 탭의 변경 — 신호(article_id)만 받고 다시 읽는다
   useEffect(() => onSocket<{ article_id?: number }>('social:changed', (d) => {
     if (d && d.article_id === articleId) void load();
   }), [articleId, load]);
 
-  const angles = useMemo(() => Array.from(new Set((detail?.posts || []).map((p) => p.angle))).sort((a, b) => b - a), [detail]);
+  // 언어(한국어 / 영어 소재)별로 버전을 따로 센다 — 같은 글의 ko·en 소재는 서로 다른 세트(SNS_LANG_CAROUSEL §3)
+  const langPosts = useMemo(() => (detail?.posts || []).filter((p) => (p.lang || 'ko') === lang), [detail, lang]);
+  const angles = useMemo(() => Array.from(new Set(langPosts.map((p) => p.angle))).sort((a, b) => b - a), [langPosts]);
   const current = angle ?? angles[0] ?? null;
+  const set = useMemo(() => (detail?.sets || []).find((x) => x.lang === lang && x.angle === current) || null, [detail, lang, current]);
   const posts = useMemo(() => {
     const order = channels.map((c) => c.provider);
-    return (detail?.posts || []).filter((p) => p.angle === current)
+    return langPosts.filter((p) => p.angle === current)
       .sort((a, b) => order.indexOf(a.provider) - order.indexOf(b.provider));
-  }, [detail, current, channels]);
+  }, [langPosts, current, channels]);
   const cardSource = posts.find((p) => p.media.length > 1) || posts[0];
 
   const errText = (code: string) => (t(`social.err.${code}`, { defaultValue: '' }) as string) || (t('social.err.generic', { code }) as string);
@@ -62,8 +67,8 @@ export default function SocialArticleDrawer({ articleId, channels, testAccountFo
     if (!articleId) return;
     setBusy('draft'); setErr(null);
     try {
-      const r = await socialCall<{ hooks: string[]; angle: number }>(`${SOCIAL_API}/articles/${articleId}/drafts`, jsonInit('POST'));
-      setHooks(r.hooks || []); setAngle(r.angle);
+      const r = await socialCall<{ angle: number }>(`${SOCIAL_API}/articles/${articleId}/drafts`, jsonInit('POST', { lang }));
+      setAngle(r.angle);
       await load(); onListChanged();
     } catch (e) { setErr((e as Error).message); } finally { setBusy(null); }
   };
@@ -101,16 +106,30 @@ export default function SocialArticleDrawer({ articleId, channels, testAccountFo
             <Section>
               <SecHead>
                 <SecTitle>{t('social.draft.title')}</SecTitle>
+                <SegmentedToggle role="tablist" aria-label={t('social.draft.langAxis') as string}>
+                  {(['ko', 'en'] as Lang[]).map((l) => (
+                    <SegmentedBtn key={l} type="button" role="tab" aria-selected={lang === l} $active={lang === l}
+                      data-testid={`social-lang-${l}`} onClick={() => { setLang(l); setAngle(null); }}>{t(`social.draft.lang.${l}`)}</SegmentedBtn>
+                  ))}
+                </SegmentedToggle>
                 <ActionButton tone="primary" size="sm" loading={busy === 'draft'} disabled={!!busy} onClick={makeDraft} data-testid="social-draft-make">
                   {angles.length ? t('social.draft.makeMore') : t('social.draft.make')}
                 </ActionButton>
               </SecHead>
               <SecDesc>{busy === 'draft' ? t('social.draft.making') : t('social.draft.desc')}</SecDesc>
+              {lang === 'en' && detail && !detail.article.has_en_page && <SecDesc>{t('social.draft.noEnPage')}</SecDesc>}
 
-              {hooks.length > 0 && (
-                <Hooks>
+              {set && set.hooks.length > 0 && (
+                <Hooks data-testid="social-hooks">
                   <SubTitle>{t('social.draft.hooks')}</SubTitle>
-                  <ol>{hooks.map((h) => <li key={h}>{h}</li>)}</ol>
+                  <ol>{set.hooks.map((h, i) => (
+                    <li key={`${i}-${h.text}`}>{h.type && <HookType>{t(`social.draft.hookType.${h.type}`, { defaultValue: h.type })}</HookType>}{h.text}</li>
+                  ))}</ol>
+                  {set.self_check && (
+                    <CheckLine $ok={set.self_check.passed}>
+                      {set.self_check.passed ? t('social.draft.checkOk', { n: set.self_check.rounds }) : t('social.draft.checkLeft', { n: set.self_check.lint_after.length })}
+                    </CheckLine>
+                  )}
                 </Hooks>
               )}
 
@@ -192,6 +211,10 @@ const Hooks = styled.div`
   background: #F0FDFA; border-radius: 8px; padding: 10px 12px;
   ol { margin: 6px 0 0; padding-left: 18px; font-size: 0.8125rem; color: #0F172A; line-height: 1.6; }
 `;
+const HookType = styled.span`
+  display: inline-block; margin-right: 6px; padding: 0 6px; border-radius: 4px; background: #CCFBF1; color: #0F766E; font-size: 0.6875rem; font-weight: 600;
+`;
+const CheckLine = styled.div<{ $ok: boolean }>`margin-top: 6px; font-size: 0.75rem; color: ${(p) => (p.$ok ? '#0F766E' : '#92400E')};`;
 const VersionRow = styled.div`display: flex; align-items: center; gap: 8px;`;
 const AxisLabel = styled.span`font-size: 0.75rem; color: #64748B;`;
 const SelWrap = styled.div`width: 140px;`;

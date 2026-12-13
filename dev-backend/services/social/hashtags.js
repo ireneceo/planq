@@ -5,10 +5,10 @@
 
 const MAX_TAG = 30;
 
-/** 태그 목록 → ['#PlanQ', '#Qtask', …] */
-function toHashtags(tags) {
-  const out = ['#PlanQ'];
-  const seen = new Set(['planq']);
+/** 태그 목록 → ['#PlanQ', '#Qtask', …] · brand:false 면 #PlanQ 를 넣지 않는다(SNS_LANG_CAROUSEL §4.6 — 제품명 1회 규칙) */
+function toHashtags(tags, { brand = true } = {}) {
+  const out = brand ? ['#PlanQ'] : [];
+  const seen = new Set(brand ? ['planq'] : []);
   for (const t of Array.isArray(tags) ? tags : []) {
     const w = String(t || '').normalize('NFC').replace(/[^\p{L}\p{N}_]/gu, '');
     if (!w || w.length > MAX_TAG) continue;
@@ -56,4 +56,16 @@ function fitWithTags({ body, link = null, tags = [], max, bytes = false }) {
   return join(b, tg);
 }
 
-module.exports = { toHashtags, stripTrailingHashtags, fitWithTags };
+// 인사이트 글 소재의 채널별 해시태그 수(docs/SNS_LANG_CAROUSEL_DESIGN.md §4.6) — 주제어만 · #PlanQ 강제 없음 · 표에 없는 채널 0
+const ARTICLE_TAG_COUNT = {
+  ko: { threads: 1, instagram: 4, linkedin: 3, facebook: 2 },
+  en: { threads: 1, instagram: 2, linkedin: 2 },
+};
+/** LLM 이 준 주제어(tags) → 그 채널·언어 몫만큼의 해시태그 */
+function articleTags(tags, provider, lang = 'ko') {
+  const n = (ARTICLE_TAG_COUNT[lang] || ARTICLE_TAG_COUNT.ko)[provider] || 0;
+  if (!n) return [];
+  return toHashtags(tags, { brand: false }).filter((h) => !/^#(planq|플랜큐)$/i.test(h)).slice(0, n);
+}
+
+module.exports = { toHashtags, stripTrailingHashtags, fitWithTags, articleTags, ARTICLE_TAG_COUNT };

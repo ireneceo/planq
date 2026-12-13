@@ -4,16 +4,19 @@ const { appUrl } = require('../../utils/appUrl');
 //   mode 'auto' = 계정 연결 후 예약 자동 발송(단계 2) · 'semi' = 사람이 원고를 복사해 직접 올린다(반자동).
 //   maxChars 는 각 채널 본문 상한(공식 한도보다 약간 보수적으로) — 넘으면 저장은 되지만 화면이 경고한다.
 
+//   langs(2026-12-13 · docs/SNS_LANG_CAROUSEL_DESIGN.md §2.1) = 이 채널이 받는 언어. 유튜브 ['ko'] = Irene 결정 1 의 A(영어 영상 없음 — C 가 되면 이 줄만 풂).
+//   carousel = 카드 여러 장을 한 게시물로(§3.3 — threads·instagram·linkedin · 반자동 naver 는 «전체 내려받기» 가 여러 장).
+//   replyLink = 본문 게시 뒤 첫 답글로 링크를 달 수 있는 채널(§3.5 — threads·linkedin).
 const CHANNELS = [
-  { provider: 'linkedin', mode: 'auto', maxChars: 3000, kind: 'carousel', linkInBody: false },
-  { provider: 'facebook', mode: 'auto', maxChars: 5000, kind: 'carousel', linkInBody: true },
-  { provider: 'instagram', mode: 'auto', maxChars: 2200, kind: 'carousel', linkInBody: false },
+  { provider: 'linkedin', mode: 'auto', maxChars: 3000, kind: 'carousel', linkInBody: false, langs: ['ko', 'en'], carousel: true, replyLink: true },
+  { provider: 'facebook', mode: 'auto', maxChars: 5000, kind: 'carousel', linkInBody: true, langs: ['ko'] },
+  { provider: 'instagram', mode: 'auto', maxChars: 2200, kind: 'carousel', linkInBody: false, langs: ['ko', 'en'], carousel: true },
   // Threads — Irene 10-21 «스레드 꼭 넣어줘»
-  { provider: 'threads', mode: 'auto', maxChars: 500, kind: 'carousel', linkInBody: true },
+  { provider: 'threads', mode: 'auto', maxChars: 500, kind: 'carousel', linkInBody: true, langs: ['ko', 'en'], carousel: true, replyLink: true },
   // YouTube — 영상 공방의 완성본을 올리는 채널(SNS_AUTOPILOT §2.4). videoOnly = 인사이트 글 소재 만들기에 끼지 않는다 · dailyQuota = 계정당 하루 올리는 수
-  { provider: 'youtube', mode: 'auto', maxChars: 5000, kind: 'video', linkInBody: false, videoOnly: true, dailyQuota: 6 },
-  { provider: 'naver', mode: 'semi', maxChars: 20000, kind: 'carousel', linkInBody: true },
-  { provider: 'kakao', mode: 'semi', maxChars: 1000, kind: 'image', linkInBody: true },
+  { provider: 'youtube', mode: 'auto', maxChars: 5000, kind: 'video', linkInBody: false, videoOnly: true, dailyQuota: 6, langs: ['ko'] },
+  { provider: 'naver', mode: 'semi', maxChars: 20000, kind: 'carousel', linkInBody: true, langs: ['ko'], carousel: true },
+  { provider: 'kakao', mode: 'semi', maxChars: 1000, kind: 'image', linkInBody: true, langs: ['ko'] },
 ];
 
 const BY_PROVIDER = Object.fromEntries(CHANNELS.map((c) => [c.provider, c]));
@@ -21,14 +24,16 @@ const BY_PROVIDER = Object.fromEntries(CHANNELS.map((c) => [c.provider, c]));
 function channelOf(provider) { return BY_PROVIDER[provider] || null; }
 function isSemi(provider) { return channelOf(provider)?.mode === 'semi'; }
 
-/** 글 주소 + utm — **서버가 만든다**(화면이 보낸 링크를 그대로 쓰지 않는다, 우리 도메인만). */
-function linkUrlFor(slug, provider) {
+function acceptsLang(provider, lang) { return !!(channelOf(provider) && (channelOf(provider).langs || ['ko']).includes(lang)); }
+
+/** 글 주소 + utm — **서버가 만든다**(화면이 보낸 링크를 그대로 쓰지 않는다, 우리 도메인만). lang='en' 은 /en/insights/<slug>/ (영어 페이지가 있을 때만 부른다) */
+function linkUrlFor(slug, provider, lang = 'ko') {
   const origin = appUrl().replace(/\/+$/, '');
-  const u = new URL(`${origin}/insights/${encodeURIComponent(slug)}/`);
+  const u = new URL(`${origin}${lang === 'en' ? '/en' : ''}/insights/${encodeURIComponent(slug)}/`);
   u.searchParams.set('utm_source', provider);
   u.searchParams.set('utm_medium', 'social');
   u.searchParams.set('utm_campaign', `insight_${slug}`.slice(0, 120));
   return u.toString();
 }
 
-module.exports = { CHANNELS, channelOf, isSemi, linkUrlFor };
+module.exports = { CHANNELS, channelOf, isSemi, linkUrlFor, acceptsLang };

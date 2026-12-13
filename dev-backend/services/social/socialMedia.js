@@ -20,7 +20,21 @@ const MIME = { '.mp4': 'video/mp4', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg',
 
 const keyOf = (token) => ephemeral.hashSecret(KIND, token);
 
-/** 게시물의 미디어 1개 → 파일 절대 경로(없으면 null). ref = {type:'video'} | {type:'image', index, fmt:'jpg'|'png'} */
+/**
+ * 카드 한 장의 어느 본을 쓰나 — 한 함수(docs/SNS_LANG_CAROUSEL_DESIGN.md §3.1). uploads 아래 상대 경로 또는 null.
+ *   v2: numbered ? 순번 본(nfile·njpg — 한 장짜리면 순번 본이 없어 기본 본) : 순번 없는 본(file·jpg).
+ *   v1(옛 행 — file 에 순번이 구워져 있다): numbered 일 때만 그것 · 한 장으로 나가야 하면 null(보내지 않는다 → card_rerender_needed).
+ */
+function cardPath(m, { fmt = 'png', numbered = false } = {}) {
+  if (!m) return null;
+  const jpg = fmt === 'jpg';
+  if (m.v === 2) return numbered ? ((jpg ? m.njpg : m.nfile) || (jpg ? m.jpg : m.file) || null) : ((jpg ? m.jpg : m.file) || null);
+  return numbered ? ((jpg ? m.jpg : m.file) || null) : null;
+}
+/** 옛 카드(v1)가 섞여 있는가 */
+const hasLegacyCards = (post) => Array.isArray(post.media) && post.media.some((m) => m && m.v !== 2);
+
+/** 게시물의 미디어 1개 → 파일 절대 경로(없으면 null). ref = {type:'video'} | {type:'image', index, fmt:'jpg'|'png', numbered?:boolean} */
 async function fileFor(post, ref) {
   if (ref.type === 'video') {
     const m = post.media && !Array.isArray(post.media) ? post.media : null;
@@ -33,7 +47,7 @@ async function fileFor(post, ref) {
   if (ref.type === 'image') {
     const m = Array.isArray(post.media) ? post.media[Number(ref.index) || 0] : null;
     if (!m) return null;
-    const abs = resolveSocialFile(ref.fmt === 'jpg' ? m.jpg : m.file);
+    const abs = resolveSocialFile(cardPath(m, { fmt: ref.fmt, numbered: !!ref.numbered }));
     return abs && fs.existsSync(abs) ? abs : null;
   }
   return null;
@@ -43,7 +57,7 @@ async function fileFor(post, ref) {
 async function issue(post, ref) {
   if (!(await fileFor(post, ref))) return null;
   const token = crypto.randomBytes(32).toString('hex');
-  await ephemeral.set(KIND, keyOf(token), { post_id: post.id, type: ref.type, index: ref.index || 0, fmt: ref.fmt || null }, TTL);
+  await ephemeral.set(KIND, keyOf(token), { post_id: post.id, type: ref.type, index: ref.index || 0, fmt: ref.fmt || null, numbered: !!ref.numbered }, TTL);
   const base = (process.env.SOCIAL_MEDIA_BASE_URL || appUrl()).replace(/\/+$/, '');
   return { token, url: `${base}/api/social-media/${token}` };
 }
@@ -72,4 +86,4 @@ async function resolve(token) {
   return { abs, mime };
 }
 
-module.exports = { issue, resolve, fileFor, inWindow };
+module.exports = { issue, resolve, fileFor, inWindow, cardPath, hasLegacyCards };

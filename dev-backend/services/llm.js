@@ -86,6 +86,8 @@ const PURPOSES = {
   // 기능 영상 유튜브 제목·설명·태그 + 영문 제목·요약 + SNS 채널 본문 — 한 번에(§21.8 비차단 4·11). 영상 1편당 1회.
   video_youtube_meta: { model: 'gpt-5.1', temperature: 0.5, maxTokens: 5000, timeoutMs: 120_000, maxInputChars: 16_000, tier: 'background' },
   social_draft:   { model: 'gpt-5.1', temperature: 0.6, maxTokens: 6000, timeoutMs: 120_000, maxInputChars: 20_000, tier: 'background' },
+  // SNS 소재 자기검토(2026-12-13, docs/SNS_LANG_CAROUSEL_DESIGN.md §4.4) — 원문 + 초안 + 기계 위반 → 다섯 물음 판정 + 고친 전체 초안. 낮은 온도.
+  social_draft_check: { model: 'gpt-5.1', temperature: 0.2, maxTokens: 7000, timeoutMs: 150_000, maxInputChars: 40_000, tier: 'background' },
   translation:    { model: 'gpt-4o-mini', temperature: 0.1, maxTokens: 2000, timeoutMs: 20_000, maxInputChars: 16_000 },
   // 메일 본문 번역 — 채팅 한 줄과 달리 수천 자다. 20초/2000토큰이면 JSON 이 중간에서 잘려
   // 재시도까지 겹쳐 2분 대기 후 실패했다(#197). 다른 mail_* 와 같은 45초로 정렬.

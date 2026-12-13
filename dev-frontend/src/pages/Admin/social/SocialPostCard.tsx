@@ -12,6 +12,7 @@ import { formatDayTime } from '../../../utils/dateFormat';
 import { SOCIAL_API, socialCall, jsonInit, downloadMedia, type SocialPost } from './socialApi';
 import { PostStatusChip, PostExtraChips, PostErrorLine, PostFailActions } from './SocialPostState';
 import { downloadVideo } from '../videos/videoApi';
+import { LintChips, LinkModeRow, PreviewBlock, ResultLine } from './SocialPostExtras';
 
 interface Props {
   post: SocialPost;
@@ -84,7 +85,8 @@ export default function SocialPostCard({ post, maxChars, slug, onChanged, onErro
   const downloadAll = async () => {
     setBusy('download');
     try {
-      for (const m of post.media) await downloadMedia(post.id, m.index, `${slug}-${post.provider}-${m.index + 1}.jpg`);
+      const many = post.media.length > 1;
+      for (const m of post.media) await downloadMedia(post.id, m.index, `${slug}-${post.provider}-${m.index + 1}.jpg`, many);
     } catch (e) { onError((e as Error).message); } finally { setBusy(null); }
   };
 
@@ -102,6 +104,8 @@ export default function SocialPostCard({ post, maxChars, slug, onChanged, onErro
         {/* 상태 칩은 서버 상태값 그대로 — 모르는 값이면 키가 아니라 값이 보이게(status-values 규약) · 재시도 예정·결과 확인 안 됨·소진(§3) */}
         <StatusSlot><PostExtraChips post={post} /><PostStatusChip post={post} /></StatusSlot>
       </Head>
+      {/* 판 2 — 글 규칙 경고(서버 lint, 지금 본문 기준) */}
+      <LintChips post={post} />
 
       <Label htmlFor={`sp-body-${post.id}`}>{t('social.body')}</Label>
       {locked ? (
@@ -121,9 +125,11 @@ export default function SocialPostCard({ post, maxChars, slug, onChanged, onErro
       )}
       <Meta $warn={over}>{over ? t('social.overLimit') : ''} {t('social.chars', { n: body.length.toLocaleString(), max: maxChars.toLocaleString() })}</Meta>
 
-      {post.provider === 'linkedin' && (
+      <LinkModeRow key={`lm${post.id}-${post.link_mode || ''}`} post={post} onChanged={onChanged} onError={onError} />
+
+      {(post.provider === 'linkedin' || post.link_mode === 'reply') && (
         <>
-          <Label htmlFor={`sp-fc-${post.id}`}>{t('social.firstComment')}</Label>
+          <Label htmlFor={`sp-fc-${post.id}`}>{post.link_mode === 'reply' ? t('social.post.reply.label') : t('social.firstComment')}</Label>
           {locked ? <ReadBody>{post.first_comment}</ReadBody> : (
             <AutoSaveField key={`sp${post.id}-fc`} type="input" onSave={async () => {
               if (commentRef.current !== (post.first_comment || '')) await save({ first_comment: commentRef.current });
@@ -135,6 +141,8 @@ export default function SocialPostCard({ post, maxChars, slug, onChanged, onErro
         </>
       )}
 
+      <PreviewBlock post={post} />
+
       {post.status === 'approved' && !semi && <Hint>{t('social.autoWaiting')}</Hint>}
       {post.status === 'approved' && <Hint>{t('social.editUnapproves')}</Hint>}
       {locked && post.status !== 'sending' && <Hint>{t('social.readOnly')}</Hint>}
@@ -145,6 +153,7 @@ export default function SocialPostCard({ post, maxChars, slug, onChanged, onErro
         </Hint>
       )}
 
+      <ResultLine post={post} onChanged={onChanged} onError={onError} />
       <PostErrorLine post={post} />
       {/* 실패 — [다시 보내기](결과 확인 안 됨이면 «두 번 게시» 경고 확인 창) · [올라가 있었음 — 주소 넣기] (SNS_AUTOPILOT §3.4) */}
       {post.status === 'failed' && <PostFailActions post={post} onChanged={onChanged} onError={onError} />}
@@ -191,7 +200,7 @@ export default function SocialPostCard({ post, maxChars, slug, onChanged, onErro
         onClose={() => setAsk(null)}
         onConfirm={() => { setAsk(null); void testSend(); }}
         title={t('social.testSendTitle')}
-        message={t('social.testSendMsg', { channel, name: testAccount?.name || '' })}
+        message={`${t('social.testSendMsg', { channel, name: testAccount?.name || '' })}${post.link_mode === 'reply' && post.first_comment ? `\n\n${t('social.post.reply.testNote')}` : ''}`}
         confirmText={t('social.testSend')}
         cancelText={t('social.close')}
         variant="warning"

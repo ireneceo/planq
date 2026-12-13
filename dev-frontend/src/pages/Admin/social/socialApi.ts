@@ -13,6 +13,8 @@ export interface SocialChannel {
 export interface SocialAccount {
   id: number; provider: SocialProvider; display_name: string | null; status: string;
   token_expires_at: string | null; token_set: boolean;
+  /** 2026-12-13 자리 언어 · 새 계정 모드(링크 안내·판매 문구 없는 정보형 글) · 첫 답글 권한(null 모름) — SNS_LANG_CAROUSEL §2.5 */
+  lang?: 'ko' | 'en'; new_account_mode?: boolean; reply_ok?: boolean | null;
 }
 export interface SocialReadyProvider { provider: SocialProvider; ready: boolean; can_enable: boolean; app_configured: boolean; redirect_uri: string | null }
 export interface SocialReady { publish_enabled: boolean; daily_quota: number; providers: SocialReadyProvider[] }
@@ -22,7 +24,17 @@ export interface SocialArticleRow {
   id: number; slug: string; title_ko: string; summary_ko: string | null; blog_category: string | null;
   published_at: string | null; og_image_url: string | null; post_counts: Partial<Record<SocialStatus, number>>;
 }
-export interface SocialMedia { index: number; w: number; h: number; template: string; has_jpg: boolean }
+export interface SocialMedia { index: number; w: number; h: number; template: string; has_jpg: boolean; v?: 1 | 2; has_numbered?: boolean }
+export type LinkMode = 'body' | 'reply' | 'none';
+export type ReplyState = 'pending' | 'done' | 'failed';
+export type HookType = 'scene' | 'myth' | 'loss' | 'number' | 'question';
+/** 소재 세트(판 2) — 훅 5개 · 채널별 hook_index·link_mode · 자기검토 결과 */
+export interface SocialDraftSet {
+  id: number; lang: 'ko' | 'en'; angle: number; hooks: { type: HookType | string | null; text: string }[];
+  channels: Record<string, { hook_index: number | null; link_mode: LinkMode; new_account: boolean }>;
+  tags: string[]; prompt_version: string | null;
+  self_check: { passed: boolean; rounds: number; checks: Record<string, { ok: boolean; note?: string }> | null; lint_before: string[]; lint_after: string[] } | null;
+}
 export interface SocialPost {
   id: number; article_id: number; provider: SocialProvider; mode: 'auto' | 'semi' | null; angle: number; kind: string;
   body: string | null; first_comment: string | null; link_url: string | null; media: SocialMedia[];
@@ -32,6 +44,9 @@ export interface SocialPost {
   /** 단계 3(SNS_AUTOPILOT §3·§6) — 실패 사유·자동 재시도·유튜브 올리기 대상 요청·올린 뒤 발행 단계 */
   error_message?: string | null; attempt_count?: number; next_attempt_at?: string | null; account_id?: number | null;
   video_project_id?: number | null; publish_state?: PublishState | null; yt_title?: string | null; yt_privacy?: 'public' | 'unlisted' | null;
+  /** 2026-12-13 (SNS_LANG_CAROUSEL §3·§4) — 언어 · 링크 위치(null = 옛 소재) · 첫 답글 상태 · 실제로 나간 카드 장수 · 실제로 나갈 글 · 글 규칙 경고 코드 */
+  lang?: 'ko' | 'en'; link_mode?: LinkMode | null; reply_state?: ReplyState | null; reply_error?: string | null;
+  sent_media_count?: number | null; preview_text?: string | null; lint?: string[] | null;
 }
 /** 유튜브 올린 뒤 발행 단계(서버 youtubeUpload.followUp) — 모르는 값은 원문 그대로 보인다(status-values 규약) */
 export type PublishState = 'pending' | 'done' | 'locked_private' | 'rejected' | 'gave_up' | 'publish_failed';
@@ -72,9 +87,10 @@ export const jsonInit = (method: string, body?: unknown): RequestInit => ({
   body: body === undefined ? undefined : JSON.stringify(body),
 });
 
-export const mediaPath = (postId: number, idx: number, opts: { jpg?: boolean; download?: boolean } = {}) => {
+export const mediaPath = (postId: number, idx: number, opts: { jpg?: boolean; download?: boolean; numbered?: boolean } = {}) => {
   const q = new URLSearchParams();
   if (opts.jpg) q.set('format', 'jpg');
+  if (opts.numbered) q.set('numbered', '1');
   if (opts.download) q.set('download', '1');
   const s = q.toString();
   return `/api/admin/social/posts/${postId}/media/${idx}${s ? `?${s}` : ''}`;
@@ -87,8 +103,9 @@ export async function fetchBlobUrl(path: string): Promise<string> {
   return URL.createObjectURL(await r.blob());
 }
 
-export async function downloadMedia(postId: number, idx: number, fileName: string) {
-  const url = await fetchBlobUrl(mediaPath(postId, idx, { jpg: true, download: true }));
+/** numbered = 여러 장을 한꺼번에 내려받을 때(순번 본) · 한 장이면 순번 없는 본 */
+export async function downloadMedia(postId: number, idx: number, fileName: string, numbered = false) {
+  const url = await fetchBlobUrl(mediaPath(postId, idx, { jpg: true, download: true, numbered }));
   const a = document.createElement('a');
   a.href = url; a.download = fileName;
   document.body.appendChild(a); a.click(); a.remove();

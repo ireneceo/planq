@@ -33,18 +33,37 @@ async function record(post, { from, to, action, userId, message }, t) {
   await SocialPostLog.create({ post_id: post.id, from_status: from, to_status: to, action, user_id: userId || null, message: message || null }, { transaction: t });
   await writeAudit({
     userId, businessId: null, action: `social.${action}`, targetType: 'social_post', targetId: post.id,
-    oldValue: from ? { status: from } : null, newValue: { status: to, provider: post.provider, article_id: post.article_id, marketing_video_id: post.marketing_video_id || null },
+    oldValue: from ? { status: from } : null, newValue: { status: to, provider: post.provider, lang: post.lang || 'ko', article_id: post.article_id, marketing_video_id: post.marketing_video_id || null },
   }, { transaction: t });
 }
 
-/** 본문·첫 댓글 수정. 승인·예약된 것을 고치면 draft 로 돌아간다. */
-async function editContent(id, patch, userId) {
+const LINK_MODES = ['body', 'reply', 'none'];
+/** 이 채널이 이 링크 위치를 받는가(SNS_LANG_CAROUSEL §4.6) — reply 는 첫 답글을 달 수 있는 채널만 · instagram 은 본문 링크가 안 눌려 body 불가 */
+function linkModeAllowed(provider, mode) {
+  if (mode === 'none') return true;
+  const ch = channelOf(provider) || {};
+  if (mode === 'reply') return !!ch.replyLink;
+  if (mode === 'body') return provider !== 'instagram';
+  return false;
+}
+
+/**
+ * 본문·첫 댓글·링크 위치 수정. 승인·예약된 것을 고치면 draft 로 돌아간다.
+ *   link: 라우트가 지은 링크 칸 {link_mode, link_url, first_comment}(화면이 보낸 링크를 그대로 쓰지 않는다 — 서버가 짓는다).
+ */
+async function editContent(id, patch, userId, { link = null } = {}) {
   return sequelize.transaction(async (t) => {
     const post = await lockPost(id, t);
     if (!EDITABLE.has(post.status)) throw new TransitionError(`not_editable_${post.status}`);
     const next = {};
     if (typeof patch.body === 'string') next.body = patch.body.slice(0, Math.max(channelOf(post.provider)?.maxChars || 5000, 1) * 2);
     if (patch.first_comment !== undefined) next.first_comment = patch.first_comment == null ? null : String(patch.first_comment).slice(0, 2000);
+    if (link) {
+      if (!post.link_mode) throw new TransitionError('legacy_link_mode');   // 옛 행은 본문에 링크가 구워져 있다 — 바꾸면 두 번 붙는다
+      if (!LINK_MODES.includes(link.link_mode) || !linkModeAllowed(post.provider, link.link_mode)) throw new TransitionError('bad_link_mode', 400);
+      if (link.link_mode !== 'none' && !link.link_url) throw new TransitionError('no_link_target', 409);
+      Object.assign(next, { link_mode: link.link_mode, link_url: link.link_mode === 'none' ? null : link.link_url, first_comment: link.link_mode === 'reply' ? link.first_comment : null });
+    }
     if (!Object.keys(next).length) return post;
     const changed = Object.keys(next).some((k) => (post[k] ?? null) !== (next[k] ?? null));
     if (!changed) return post;
@@ -53,6 +72,19 @@ async function editContent(id, patch, userId) {
     Object.assign(next, { attempt_count: 0, next_attempt_at: null });
     await post.update(next, { transaction: t });
     await record(post, { from, to: post.status, action: from === 'draft' ? 'edit' : 'edit_unapprove', userId }, t);
+    return post;
+  });
+}
+
+/**
+ * 카드 다시 찍기(옛 v1 → v2, SNS_LANG_CAROUSEL §3.1) — draft 에서만. 상태는 그대로 · 원장 card_rerender.
+ */
+async function replaceMedia(id, media, userId) {
+  return sequelize.transaction(async (t) => {
+    const post = await lockPost(id, t);
+    if (post.status !== 'draft') throw new TransitionError(`not_draft_${post.status}`);
+    await post.update({ media }, { transaction: t });
+    await record(post, { from: 'draft', to: 'draft', action: 'card_rerender', userId }, t);
     return post;
   });
 }
@@ -137,12 +169,16 @@ async function createDrafts(rows, userId) {
 
 // ── 공개 영상(kind=video) — 링크=발행에서 태어난 게시물 (docs/DEMO_VIDEO_DESIGN.md §20.5 · §21.8 차단 3) ──
 const YT_HOSTS = new Set(['www.youtube.com', 'youtube.com', 'youtu.be', 'm.youtube.com']);
-/** 자동 승인 전 본문 검사 — 비어 있지 않음 · 채널 상한 · URL 은 그 영상 유튜브 주소와 planq.kr 만 */
+/** 자동 승인 전 본문 검사 — 비어 있지 않음 · 채널 상한 · URL 은 그 영상 유튜브 주소와 planq.kr 만 (첫 답글 글도 같은 주소 규칙 — SNS_LANG_CAROUSEL §3.5) */
 function videoBodyProblem(post, youtubeId) {
   const body = String(post.body || '').trim();
   if (!body) return 'empty_body';
   const max = channelOf(post.provider)?.maxChars || 500;
   if (body.length > max) return 'too_long';
+  return urlProblem(body, youtubeId) || (post.first_comment ? urlProblem(String(post.first_comment), youtubeId) : null);
+}
+
+function urlProblem(body, youtubeId) {
   for (const m of body.match(/https?:\/\/[^\s)]+/gi) || []) {
     let u; try { u = new URL(m); } catch { return 'bad_url'; }
     if (u.protocol !== 'https:') return 'foreign_url';
@@ -228,10 +264,11 @@ async function heartbeat(id, { containerId, step } = {}) {
   if (containerId) await SocialPostLog.create({ post_id: id, from_status: 'sending', to_status: 'sending', action: 'container', message: `${step || 'container'}:${String(containerId).slice(0, 300)}` });
 }
 
-async function finishSending(id, next, { action, message, statusCode }) {
+async function finishSending(id, nextIn, { action, message, statusCode }) {
   return sequelize.transaction(async (t) => {
     const post = await lockPost(id, t);
     if (post.status !== 'sending') throw new TransitionError(`not_sending_${post.status}`);
+    const next = typeof nextIn === 'function' ? nextIn(post) : nextIn;
     await post.update(next, { transaction: t });
     await SocialPostLog.create({ post_id: post.id, from_status: 'sending', to_status: post.status, action, status_code: statusCode || null, message: message ? String(message).slice(0, 500) : null, user_id: null }, { transaction: t });
     await writeAudit({
@@ -242,10 +279,59 @@ async function finishSending(id, next, { action, message, statusCode }) {
   });
 }
 
-function markSent(id, { external_post_id, external_url }) {
+/**
+ * sending → sent. mediaCount = 실제로 나간 카드 장수(캐러셀 N · 단독 대체 1 — §3.4).
+ *   link_mode='reply' ∧ 첫 답글 글이 있으면 같은 트랜잭션에서 reply_state='pending'(§3.5 — 답글은 따로 나가는 외부 발송).
+ */
+function markSent(id, { external_post_id, external_url }, { mediaCount = null } = {}) {
   let url = null;
   try { if (external_url) { const u = new URL(String(external_url)); if (u.protocol === 'https:') url = u.toString().slice(0, 500); } } catch { url = null; }
-  return finishSending(id, { status: 'sent', sent_at: new Date(), external_post_id: String(external_post_id).slice(0, 200), external_url: url, error_message: null, next_attempt_at: null }, { action: 'sent', message: url });
+  return finishSending(id, (post) => ({
+    status: 'sent', sent_at: new Date(), external_post_id: String(external_post_id).slice(0, 200), external_url: url, error_message: null, next_attempt_at: null,
+    sent_media_count: mediaCount,
+    ...(post.link_mode === 'reply' && String(post.first_comment || '').trim() ? { reply_state: 'pending', reply_attempts: 0, reply_error: null, reply_external_id: null } : {}),
+  }), { action: 'sent', message: url });
+}
+
+/** 원장에 한 줄(상태 불변) — 캐러셀 대체(carousel_fallback) 같은 발송 중 사건 */
+async function noteEvent(id, action, message) {
+  const post = await SocialPost.findByPk(id, { attributes: ['id', 'status'] });
+  if (!post) return;
+  await SocialPostLog.create({ post_id: id, from_status: post.status, to_status: post.status, action, message: message ? String(message).slice(0, 500) : null, user_id: null });
+}
+
+// ── 첫 답글(링크) — status 는 sent 그대로, reply_state 만 (SNS_LANG_CAROUSEL §3.5) ──
+const REPLY_STATES = ['pending', 'done', 'failed'];
+/**
+ * reply_state 를 바꾸는 문 하나. sent 게시물만. 원장 reply_<state> + 감사 social.reply.
+ *   {external_id} = 답글 외부 id(done) · {error} = 실패 사유(failed). userId 가 있으면 사람 행위(다시 달기).
+ */
+async function noteReply(id, state, { external_id = null, error = null, userId = null, resetAttempts = false } = {}) {
+  if (!REPLY_STATES.includes(state)) throw new TransitionError('bad_reply_state', 400);
+  return sequelize.transaction(async (t) => {
+    const post = await lockPost(id, t);
+    if (post.status !== 'sent') throw new TransitionError(`not_sent_${post.status}`);
+    if (!post.reply_state) throw new TransitionError('no_reply');
+    const from = post.reply_state;
+    const next = { reply_state: state, reply_error: error ? String(error).slice(0, 300) : null };
+    if (state === 'done') next.reply_external_id = String(external_id || '').slice(0, 200) || null;
+    if (resetAttempts) next.reply_attempts = 0;
+    await post.update(next, { transaction: t });
+    await SocialPostLog.create({ post_id: post.id, from_status: 'sent', to_status: 'sent', action: `reply_${state}`, message: (error || external_id) ? String(error || external_id).slice(0, 500) : null, user_id: userId }, { transaction: t });
+    await writeAudit({
+      userId, businessId: null, action: userId ? 'social.reply_requeue' : 'social.reply', targetType: 'social_post', targetId: post.id,
+      oldValue: { reply_state: from }, newValue: { reply_state: state, provider: post.provider, lang: post.lang || 'ko', reply_external_id: next.reply_external_id || null, error: next.reply_error },
+    }, { transaction: t });
+    return post;
+  });
+}
+
+/** 사람이 [다시 달기] — failed → pending · 횟수 0 */
+async function requeueReply(id, userId) {
+  const post = await SocialPost.findByPk(id, { attributes: ['id', 'reply_state'] });
+  if (!post) throw new TransitionError('not_found', 404);
+  if (post.reply_state !== 'failed') throw new TransitionError(`reply_not_failed_${post.reply_state || 'none'}`);
+  return noteReply(id, 'pending', { userId, resetAttempts: true });
 }
 
 function markFailed(id, message, statusCode) {
@@ -370,7 +456,7 @@ async function noteFollowUp(id, state, message, { patch = {}, t } = {}) {
 }
 
 module.exports = {
-  claimForSend, heartbeat, markSent, markFailed, releaseClaim, failStale, editContent, approve, markPosted, cancel, restore, createDrafts, createDraftsIn,
+  claimForSend, heartbeat, markSent, markFailed, noteEvent, noteReply, requeueReply, replaceMedia, linkModeAllowed, LINK_MODES, releaseClaim, failStale, editContent, approve, markPosted, cancel, restore, createDrafts, createDraftsIn,
   approveByPublishIntent, cancelForVideo, videoBodyProblem, TransitionError,
   releaseForRetry, requeueFailed, resolveSent, createYoutubeUpload, cancelYoutubeUpload, noteFollowUp, PUBLISH_STATES,
 };

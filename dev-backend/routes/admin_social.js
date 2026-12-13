@@ -12,11 +12,13 @@ const { Op } = require('sequelize');
 const { authenticateToken, requireRole } = require('../middleware/auth');
 const { successResponse, errorResponse } = require('../middleware/errorHandler');
 const { perUserDaily, perUserLimiter } = require('../middleware/costGuard');
-const { HelpArticle, SocialAccount, SocialPost, User, MarketingVideo } = require('../models');
+const { HelpArticle, SocialAccount, SocialPost, SocialDraftSet, User, MarketingVideo } = require('../models');
 const { BLOG_WHERE } = require('../services/publicContent');
 const { CHANNELS, channelOf } = require('../services/social/channels');
-const { renderCards, renderOgImage, resolveSocialFile, removeFile } = require('../services/social/cardRender');
-const { draftForArticle } = require('../services/social/socialDraft');
+const { renderOgImage, resolveSocialFile, removeFile } = require('../services/social/cardRender');
+const socialDraftSave = require('../services/social/socialDraftSave');
+const cardVariants = require('../services/social/cardVariants');
+const { cardPath } = require('../services/social/socialMedia');
 const transition = require('../services/social/socialTransition');
 const { writeAudit } = require('../services/auditService');
 const socialSettings = require('../services/social/socialSettings');
@@ -59,6 +61,8 @@ function serializeAccount(a) {
     id: a.id, provider: a.provider, external_id: a.external_id, display_name: a.display_name, avatar_url: a.avatar_url,
     status: a.status, token_expires_at: a.token_expires_at, connected_at: a.connected_at, last_error: a.last_error,
     token_set: !!a.getDataValue('access_token_enc'),
+    // 2026-12-13 자리·새 계정 모드·첫 답글 권한 (SNS_LANG_CAROUSEL §2.5)
+    lang: a.lang || 'ko', new_account_mode: a.new_account_mode !== false, reply_ok: a.reply_ok == null ? null : !!a.reply_ok,
   };
 }
 
@@ -143,6 +147,21 @@ router.post('/accounts/:id/test-post', ...testSendLimit, async (req, res, next) 
   } catch (e) { next(e); }
 });
 
+// 새 계정 모드 켜기·끄기(SNS_LANG_CAROUSEL §4.6 — 팔로워 수를 API 로 안 읽고 사람이 정한다). 다음 소재부터 적용.
+router.put('/accounts/:id', async (req, res, next) => {
+  try {
+    const b = req.body || {};
+    if (typeof b.new_account_mode !== 'boolean') return errorResponse(res, 'new_account_mode_required', 400);
+    const a = await SocialAccount.findByPk(Number(req.params.id));
+    if (!a) return errorResponse(res, 'not_found', 404);
+    const before = a.new_account_mode !== false;
+    await a.update({ new_account_mode: b.new_account_mode });
+    await writeAudit({ userId: req.user.id, businessId: null, action: 'social.account_mode', targetType: 'social_account', targetId: a.id, oldValue: { new_account_mode: before }, newValue: { new_account_mode: b.new_account_mode, provider: a.provider, lang: a.lang || 'ko' } });
+    await signal(req, { account_id: a.id });
+    return successResponse(res, serializeAccount(a));
+  } catch (e) { next(e); }
+});
+
 router.get('/accounts', async (req, res, next) => {
   try {
     const accounts = await SocialAccount.findAll({ order: [['provider', 'ASC'], ['id', 'ASC']] });
@@ -181,6 +200,11 @@ router.get('/articles', async (req, res, next) => {
   } catch (e) { next(e); }
 });
 
+/** 소재 세트(판 2) — 훅 5개·채널별 선택·자기검토 결과 */
+function serializeSet(x) {
+  return { id: x.id, lang: x.lang, angle: x.angle, hooks: x.hooks || [], channels: x.channels || {}, tags: x.tags || [], self_check: x.self_check || null, prompt_version: x.prompt_version, created_at: x.createdAt };
+}
+
 async function loadTarget(id) {
   return HelpArticle.findOne({ where: { ...BLOG_WHERE, id: Number(id) || 0 } });
 }
@@ -190,12 +214,15 @@ router.get('/articles/:id', async (req, res, next) => {
     const a = await loadTarget(req.params.id);
     if (!a) return errorResponse(res, 'not_found', 404);
     const posts = await SocialPost.findAll({ where: { article_id: a.id }, order: [['angle', 'DESC'], ['id', 'ASC']] });
+    const sets = await SocialDraftSet.findAll({ where: { article_id: a.id }, order: [['angle', 'DESC']] });
+    const setOf = (p) => sets.find((x) => x.lang === (p.lang || 'ko') && x.angle === p.angle) || null;
     return successResponse(res, {
       article: {
         id: a.id, slug: a.slug, title_ko: a.title_ko, summary_ko: a.summary_ko, blog_category: a.blog_category,
-        published_at: a.blog_published_at, og_image_url: ogUrl(a),
+        published_at: a.blog_published_at, og_image_url: ogUrl(a), has_en_page: socialDraftSave.hasEnPageOf(a),
       },
-      posts: posts.map(serializePost),
+      sets: sets.map(serializeSet),
+      posts: posts.map((p) => serializePost(p, { set: setOf(p) })),
     });
   } catch (e) { next(e); }
 });
@@ -216,30 +243,22 @@ router.post('/articles/:id/og-image', renderLimit, async (req, res, next) => {
   } catch (e) { next(e); }
 });
 
-// 소재 만들기 — AI 초안(채널 6곳 본문) + 카드 4장. 같은 글을 다시 만들면 angle 이 하나 늘어난다(옛 것은 그대로).
-// audit-exempt: 만든 게시물마다 socialTransition.createDrafts 가 같은 트랜잭션에서 social.create 감사를 남긴다
+// 소재 만들기 — 판 2(SNS_LANG_CAROUSEL §4): 훅 5개 + 채널 본문 + 카드 4장(두 벌) + 자기검토 → 세트 1행 + 채널별 draft. 언어 하나씩(body.lang · 없으면 ko).
+//   같은 글·같은 언어를 다시 만들면 angle 이 하나 늘어난다(옛 것은 그대로).
+// audit-exempt: 만든 게시물마다 socialTransition.createDraftsIn 이 같은 트랜잭션에서 social.create 감사를 남긴다
 router.post('/articles/:id/drafts', ...draftLimit, async (req, res, next) => {
   try {
+    const lang = (req.body && req.body.lang) || 'ko';
+    if (!['ko', 'en'].includes(lang)) return errorResponse(res, 'bad_lang', 400);
     const a = await loadTarget(req.params.id);
     if (!a) return errorResponse(res, 'not_found', 404);
-    const d = await draftForArticle(a);
-    if (!d.ok) return errorResponse(res, d.reason, 502);
-    const r = await renderCards(d.cards, 'feed');
-    if (r.overflow) return res.status(422).json({ success: false, message: 'text_overflow', data: { overflow: r.overflow } });
-    const media = r.media.map((m, i) => ({ ...m, card: d.cards[i] }));
-    const maxAngle = (await SocialPost.max('angle', { where: { article_id: a.id } })) || 0;
-    const rows = Object.entries(d.channels).map(([provider, c]) => {
-      const ch = channelOf(provider);
-      return {
-        article_id: a.id, account_id: null, provider, angle: maxAngle + 1,
-        kind: ch.kind === 'image' ? 'image' : (media.length > 1 ? 'carousel' : 'image'),
-        body: c.body, first_comment: c.first_comment, link_url: c.link_url,
-        media: ch.kind === 'image' ? media.slice(0, 1) : media,
-      };
-    });
-    const posts = await transition.createDrafts(rows, req.user.id);
+    const r = await socialDraftSave.createFromArticle(a, { lang, userId: req.user.id });
+    if (!r.ok) {
+      if (r.overflow) return res.status(422).json({ success: false, message: 'text_overflow', data: { overflow: r.overflow } });
+      return errorResponse(res, r.reason, r.status || 502);
+    }
     await signal(req, { article_id: a.id });
-    return successResponse(res, { hooks: d.hooks, angle: maxAngle + 1, posts: posts.map(serializePost) });
+    return successResponse(res, { set: serializeSet(r.set), hooks: r.set.hooks, angle: r.set.angle, lang, posts: r.posts.map((p) => serializePost(p, { set: r.set })) });
   } catch (e) { next(e); }
 });
 
@@ -260,16 +279,43 @@ router.get('/videos', async (req, res, next) => {
 
 // 본문·첫 댓글 수정(자동저장) — 승인된 것을 고치면 초안으로 돌아간다
 // audit-exempt: socialTransition.editContent 가 같은 트랜잭션에서 social.edit 감사를 남긴다
+//   link_mode(body·reply·none) 를 바꾸면 링크·첫 답글 글은 서버가 다시 짓는다(SNS_LANG_CAROUSEL §4.6 — 화면이 보낸 링크를 쓰지 않는다)
 router.patch('/posts/:id', async (req, res, next) => {
   try {
-    const post = await transition.editContent(Number(req.params.id), req.body || {}, req.user.id);
+    const b = { ...(req.body || {}) };
+    delete b.link_url;
+    let link = null;
+    if (b.link_mode !== undefined) {
+      const cur = await SocialPost.findByPk(Number(req.params.id), { attributes: ['id', 'article_id', 'provider', 'lang'] });
+      if (!cur) return errorResponse(res, 'not_found', 404);
+      const art = cur.article_id ? await HelpArticle.findByPk(cur.article_id) : null;
+      if (!art) return errorResponse(res, 'not_article_post', 400);
+      const lang = cur.lang || 'ko';
+      const target = lang === 'en' && !socialDraftSave.hasEnPageOf(art) ? null : 'ok';
+      const c = target && b.link_mode !== 'none' ? socialDraftSave.composePost(cur.provider, '', { slug: art.slug, lang, linkMode: b.link_mode, tags: [] }) : { link_url: null, first_comment: null };
+      link = { link_mode: b.link_mode, link_url: c.link_url, first_comment: c.first_comment };
+      delete b.link_mode;
+      delete b.first_comment;
+    }
+    const post = await transition.editContent(Number(req.params.id), b, req.user.id, { link });
     await signal(req, { article_id: post.article_id });
-    return successResponse(res, serializePost(post));
+    const set = post.article_id ? await SocialDraftSet.findOne({ where: { article_id: post.article_id, lang: post.lang || 'ko', angle: post.angle } }) : null;
+    return successResponse(res, serializePost(post, { set }));
   } catch (e) { return sendTransitionError(res, e, next); }
 });
 
+/** 승인 — 한 장으로 나가는 옛 카드(순번이 구워진 v1)면 승인 전에 두 벌로 다시 찍는다(SNS_LANG_CAROUSEL §3.1) */
+async function approveWithCards(id, userId) {
+  const post = await SocialPost.findByPk(id);
+  if (post && post.status === 'draft' && cardVariants.needsRerender(post)) {
+    const r = await cardVariants.ensureVariants(post, userId);
+    if (r.error) throw new transition.TransitionError(`card_rerender_${r.error}`, 422);
+  }
+  return transition.approve(id, userId);
+}
+
 const ACTIONS = {
-  approve: (id, req) => transition.approve(id, req.user.id),
+  approve: (id, req) => approveWithCards(id, req.user.id),
   'mark-posted': (id, req) => transition.markPosted(id, req.user.id, req.body && req.body.external_url),
   cancel: (id, req) => transition.cancel(id, req.user.id),
   restore: (id, req) => transition.restore(id, req.user.id),
@@ -323,8 +369,10 @@ router.get('/posts/:id/media/:idx', async (req, res, next) => {
     const post = await SocialPost.findByPk(Number(req.params.id));
     const m = post && Array.isArray(post.media) ? post.media[Number(req.params.idx)] : null;
     if (!m) return errorResponse(res, 'not_found', 404);
-    const jpg = req.query.format === 'jpg' && m.jpg;
-    const abs = resolveSocialFile(jpg ? m.jpg : m.file);
+    // 기본 = 순번 없는 본 · ?numbered=1 = 순번 본(SNS_LANG_CAROUSEL §3.1). 옛 카드(v1)는 한 벌뿐이라 그것.
+    const fmt = req.query.format === 'jpg' && m.jpg ? 'jpg' : 'png';
+    const rel = cardPath(m, { fmt, numbered: req.query.numbered === '1' }) || (fmt === 'jpg' ? m.jpg : m.file);
+    const abs = resolveSocialFile(rel);
     if (!abs || !fs.existsSync(abs)) return errorResponse(res, 'not_found', 404);
     res.set('Cache-Control', 'private, max-age=300');
     if (req.query.download) {

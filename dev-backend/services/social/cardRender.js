@@ -81,28 +81,38 @@ async function writeFile(rel, buf) {
 }
 
 /**
- * 카드 여러 장 → 파일. 한 장이라도 넘치면 아무것도 저장하지 않고 { overflow:[{card, boxes}] } 를 돌려준다.
- * 성공: { media: [{ file, jpg, w, h, mime, template }] }
+ * 카드 여러 장 → 파일 두 벌(docs/SNS_LANG_CAROUSEL_DESIGN.md §3.1) — 순번 없는 본(file·jpg — 기본) + 순번 본(nfile·njpg — «n / total», 카드 2장 이상일 때만).
+ *   한 장이라도 넘치면(어느 본이든) 아무것도 저장하지 않고 { overflow:[{card, boxes}] } 를 돌려준다.
+ * 성공: { media: [{ v:2, file, jpg, nfile?, njpg?, w, h, mime, template, card }] }
  */
-async function renderCards(cards, sizeKey = 'feed') {
+async function renderCards(cards, sizeKey = 'feed', { lang = 'ko' } = {}) {
   const size = SIZES[sizeKey] || SIZES.feed;
+  const total = cards.length;
   const shots = [];
   const overflow = [];
-  for (let i = 0; i < cards.length; i += 1) {
-    const r = await renderHtml(buildCardHtml(cards[i], sizeKey, i + 1, cards.length), size);
-    if (r.overflow) overflow.push({ card: i, template: cards[i].template, boxes: r.overflow });
-    else shots.push(r.png);
+  for (let i = 0; i < total; i += 1) {
+    const plain = await renderHtml(buildCardHtml(cards[i], sizeKey, null, null, lang), size);
+    const numbered = total > 1 ? await renderHtml(buildCardHtml(cards[i], sizeKey, i + 1, total, lang), size) : null;
+    const boxes = [...(plain.overflow || []), ...((numbered && numbered.overflow) || [])];
+    if (boxes.length) overflow.push({ card: i, template: cards[i].template, boxes });
+    else shots.push({ plain: plain.png, numbered: numbered ? numbered.png : null });
   }
   if (overflow.length) return { overflow };
   const dir = monthDir();
   const media = [];
+  const jpegOf = (png) => sharp(png).flatten({ background: '#ffffff' }).jpeg({ quality: 90 }).toBuffer();
   for (let i = 0; i < shots.length; i += 1) {
     const id = crypto.randomUUID();
-    const file = path.join(dir, `${id}.png`);
-    const jpg = path.join(dir, `${id}.jpg`);
-    await writeFile(file, shots[i]);
-    await writeFile(jpg, await sharp(shots[i]).flatten({ background: '#ffffff' }).jpeg({ quality: 90 }).toBuffer());
-    media.push({ file, jpg, w: size.w, h: size.h, mime: 'image/png', template: cards[i].template });
+    const m = { v: 2, file: path.join(dir, `${id}.png`), jpg: path.join(dir, `${id}.jpg`) };
+    await writeFile(m.file, shots[i].plain);
+    await writeFile(m.jpg, await jpegOf(shots[i].plain));
+    if (shots[i].numbered) {
+      m.nfile = path.join(dir, `${id}-n.png`);
+      m.njpg = path.join(dir, `${id}-n.jpg`);
+      await writeFile(m.nfile, shots[i].numbered);
+      await writeFile(m.njpg, await jpegOf(shots[i].numbered));
+    }
+    media.push({ ...m, w: size.w, h: size.h, mime: 'image/png', template: cards[i].template, card: cards[i] });
   }
   return { media };
 }
