@@ -1,0 +1,112 @@
+{
+  "version": "1.70.30",
+  "date": "2026-12-13",
+  "_auto": true,
+  "_range": "57da4161..1f2a6a26",
+  "summary": {
+    "ko": "SNS 자동 운영·언어별 미리보기 강화, 서명·파일·모바일 사용성 개선",
+    "en": "Smarter SNS automation & localized previews, with smoother signing, files, and mobile use"
+  },
+  "items": [
+    {
+      "ko": {
+        "title": "SNS 자동 운영으로 유튜브 올리기가 더 똑똑해졌어요",
+        "body": "SNS 자동 운영에서 유튜브 올리기 시 공개 여부 확인 뒤 자동 발행·안전한 자동 재시도·채널별 해시태그를 지원합니다. 실패한 게시물은 순서대로 다시 보내고, 이미 올라간 건은 상태로 구분해 볼 수 있어요."
+      },
+      "en": {
+        "title": "Smarter SNS auto-run for YouTube uploads",
+        "body": "In SNS auto-run, YouTube uploads now support auto-publish after a visibility check, safe automatic retries, and per-channel hashtags. Failed posts are resent in order, and items already uploaded are clearly shown by status."
+      }
+    },
+    {
+      "ko": {
+        "title": "SNS 공유 미리보기가 워크스페이스 언어에 맞춰 보여요",
+        "body": "SNS로 공유할 때 썸네일과 설명이 워크스페이스 언어에 맞게 노출됩니다. 영어 워크스페이스는 영어 꼬리표·영어 썸네일이 적용되고, 주요 랜딩 페이지는 SNS 수집기용 HTML 미리보기도 준비해 둡니다."
+      },
+      "en": {
+        "title": "SNS share previews now follow your workspace language",
+        "body": "When sharing to SNS, thumbnails and descriptions now follow your workspace language. English workspaces get English tags and thumbnails, and key landing pages provide ready-made HTML previews for SNS crawlers."
+      }
+    },
+    {
+      "ko": {
+        "title": "SNS 한/영·캐러셀 초안이 더 안정적으로 저장돼요",
+        "body": "SNS 작성 화면에서 언어, 새 계정 모드, 답글 권한, 링크 위치, 첫 답글 등 설정이 새 초안 구조로 저장됩니다. 캐러셀 단계 0부터 나간 장수 정보까지 함께 관리되어 여러 장 게시도 더 안정적으로 다룰 수 있어요."
+      },
+      "en": {
+        "title": "More reliable drafts for SNS Korean/English and carousel posts",
+        "body": "On the SNS composer, settings like language, new-account mode, reply permissions, link position, and first reply are stored in a new draft structure. From carousel step 0 to page counts, multi-image posts are handled more reliably."
+      }
+    },
+    {
+      "ko": {
+        "title": "모바일 상단에서 Q mail 답변 필요 메일을 바로 확인",
+        "body": "모바일 화면 상단 머리줄에 Q mail 바로가기 아이콘이 생기고, 답변이 필요한 메일 개수가 배지로 함께 보입니다. 사이드바의 Q mail과 같은 기준으로 표시되어 급한 메일을 더 빨리 확인할 수 있어요."
+      },
+      "en": {
+        "title": "Quick access to Q mail ‘reply needed’ on mobile header",
+        "body": "On mobile, a Q mail shortcut icon now appears in the top header with a badge showing how many emails need a reply. The count matches the Q mail sidebar, helping you spot urgent messages faster."
+      }
+    },
+    {
+      "ko": {
+        "title": "안내방에서 기능 안내를 켜고 끌 수 있어요",
+        "body": "안내방에 [기능 안내 끄기]/[다시 받기] 버튼이 생겨, 연 메뉴별 기능 안내를 원하는 때에만 볼 수 있습니다. 처리방침에는 최근에 열어 본 메뉴가 한 줄로 정리되어, 어떤 안내를 받았는지 쉽게 확인할 수 있어요."
+      },
+      "en": {
+        "title": "Control feature tips in the guide room",
+        "body": "In the guide room, you can now turn feature tips off or receive them again with new buttons. The policy line shows which menu you recently opened, so you can easily see which tips you’ve been shown."
+      }
+    },
+    {
+      "ko": {
+        "title": "새로 온 분께 Cue가 먼저 기능을 소개해줘요",
+        "body": "새로 들어온 사용자는 안내방에서 Cue가 먼저 말을 걸어 기본 기능과 연 메뉴 팁을 알려줍니다. 간단한 ‘네’ 응답과 업종 답변만으로 필요한 안내를 빠르게 받을 수 있어요."
+      },
+      "en": {
+        "title": "Cue now proactively introduces features to new users",
+        "body": "New users in the guide room are now greeted by Cue, which introduces core features and menu tips. With a simple “Yes” and your business type, you get tailored guidance right away."
+      }
+    },
+    {
+      "ko": {
+        "title": "업무 상세에서 댓글 쓰다 포커스가 갑자기 옮겨지지 않아요",
+        "body": "업무 상세 화면에서 보류·확인요청·승인·수정요청 칸이 남은 초안으로 다시 펼쳐져도, 댓글 입력 중인 칸의 포커스를 빼앗지 않습니다. 댓글로 쓰던 내용이 보류 사유 칸으로 잘못 들어가던 문제가 사라졌어요."
+      },
+      "en": {
+        "title": "Stable focus while commenting in task details",
+        "body": "In task details, when pending/confirmation/approval/change-request sections reopen from drafts, they no longer steal focus from the comment box. Text you’re typing in comments will no longer jump into the reason fields."
+      }
+    },
+    {
+      "ko": {
+        "title": "전자 서명 진행표가 데스크탑·모바일에서 더 잘 보여요",
+        "body": "서명 진행표에서 데스크탑은 상태·시간이 머리줄 아래 정렬되고 긴 주소는 말줄임 처리되어 칸이 깔끔하게 정리됩니다. 휴대폰 폭에서는 서명자와 메뉴, 상태·재발송·시간이 두 줄로 나뉘어 겹치지 않고 보여요."
+      },
+      "en": {
+        "title": "Clearer signing progress table on desktop and mobile",
+        "body": "In the signing progress table, desktop view now keeps status and time neatly aligned under the header, with long addresses truncated. On phones, signer/menu and status/resend/time are split into two lines so columns no longer overlap."
+      }
+    },
+    {
+      "ko": {
+        "title": "파일 목록에서 다른 사본이 한 줄로 합쳐지지 않아요",
+        "body": "파일 목록, 특히 프로젝트 파일 탭에서 내용은 같지만 폴더나 이름이 다른 파일은 이제 각각 별도 행으로 보입니다. 예전처럼 서로 다른 사본이 한 줄로 접혀 사라지지 않고, 사본별로 구분해 관리할 수 있어요."
+      },
+      "en": {
+        "title": "Distinct file copies stay separate in file lists",
+        "body": "In file lists, especially the project files tab, files with the same content but different folders or names now appear as separate rows. Different copies are no longer collapsed into one line, so you can manage each version clearly."
+      }
+    },
+    {
+      "ko": {
+        "title": "그 밖의 개선",
+        "body": "유튜브 업로드 한도(403) 상황에서도 채널이 바로 꺼지지 않도록 재시도 간격을 조정했고, 서명자 명단에서 붙여 넣은 글 안의 중복 주소도 정확히 알려줍니다. 모바일 작은 팝업의 모서리도 통일된 둥근 모양으로 정리했어요."
+      },
+      "en": {
+        "title": "Other improvements",
+        "body": "We adjusted retry intervals so YouTube quota (403) issues don’t immediately disable a channel, and signer lists now detect duplicate addresses even inside pasted text. Small mobile popups also now have consistent rounded corners."
+      }
+    }
+  ]
+}
