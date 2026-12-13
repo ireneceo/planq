@@ -35,3 +35,6 @@ paths:
   **캐러셀**(threads·instagram·linkedin) = `socialCarousel.buildCardMedia`·`publishWithFallback` — 1장 대체는 분류 `final` 에서만(unknown·retry 금지 — 두 번 게시) · facebook 은 1장.
   **첫 답글 링크** = 본문과 다른 외부 발송 `socialReply`(점유 UPDATE · reply_unknown 자동 재시도 없음 · 본문 재발송 없음 · 자동 꺼짐·하루 몫에 안 셈) · 사람 문 `POST /posts/:id/reply-retry`. reply_state 를 바꾸는 문은 `socialTransition.noteReply` 하나.
   발송은 계정 언어 = 게시물 언어만(nextCandidate·recheck·testSend). 회귀 `node dev-backend/scripts/check-social-lang.js`(`--control` 양성 대조) + 기존 check-social-autopilot.
+- **단계 3 (2026-12-13 · 인스타그램 통합 로그인)** — 인스타그램은 비즈니스용 Facebook 로그인 + 구성(`config_id` · scope 안 보냄) · 자격 `.env` `SOCIAL_META_APP_ID`·`SOCIAL_META_APP_SECRET`·`SOCIAL_INSTAGRAM_CONFIG_ID`(셋 다 있어야 configured · 넣기 `scripts/set-social-env.sh instagram`) ·
+  교환 = 사용자 토큰 → 장기 → `/me/accounts` → 페이지의 `instagram_business_account` → **페이지 토큰만 저장**(만료 없음) · IG 없는 페이지만이면 `no_instagram_account` · 어댑터 호스트 `graph.facebook.com`.
+  연결은 `socialTokens.connectToSlot` 한 문(자리 = provider × lang · `lang_conflict` · `slot_taken` · 다시 연결하면 `reply_ok` NULL) · 후보 2개 이상이면 고르기 `socialPick`(암호문 10분 · 본인만 · 1회 소비) → 관리자 라우트 `GET/POST /api/admin/social/connect-pick/:token`.

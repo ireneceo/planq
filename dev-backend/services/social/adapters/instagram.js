@@ -1,4 +1,4 @@
-// Instagram 어댑터 (Instagram 로그인 · graph.instagram.com) — 컨테이너 → status_code FINISHED 폴링 → media_publish → permalink.
+// Instagram 어댑터 (비즈니스용 Facebook 로그인 · graph.facebook.com — 페이지 토큰 · SNS_LANG_CAROUSEL §1.1) — 컨테이너 → status_code FINISHED 폴링 → media_publish → permalink.
 //   출처(2026-12-06 확인): https://developers.facebook.com/docs/instagram-platform/instagram-api-with-facebook-login/content-publishing
 //     POST /{ig}/media image_url(JPEG 만)·caption | media_type=REELS·video_url · GET /{container}?fields=status_code · POST /{ig}/media_publish creation_id
 //     계정당 24시간 100건(API 게시) 한도 — 우리 하루 몫(1~5)이 훨씬 낮다.
@@ -24,7 +24,7 @@ async function container(ctx, form, { step, statusStep, video = false }) {
 
 async function publish({ account, post, media, accessToken, onProgress, opts = {} }) {
   if (media.type === 'text') throw new SocialApiError('text_not_supported', { step: 'compose' });
-  const ctx = { base: `${HOSTS.igGraph}/${META_VER}`, ig: encodeURIComponent(account.external_id), accessToken, onProgress, opts };
+  const ctx = { base: `${HOSTS.fbGraph}/${META_VER}`, ig: encodeURIComponent(account.external_id), accessToken, onProgress, opts };
   const caption = composeText(post);
   let containerId;
   if (media.type === 'carousel') {

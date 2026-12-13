@@ -1,4 +1,4 @@
-// SNS 한/영·캐러셀 회귀 하니스 (docs/SNS_LANG_CAROUSEL_DESIGN.md §5.1 — 단계 0~2 몫: 5~12·14·15·16 + 언어 자리 가드).
+// SNS 한/영·캐러셀 회귀 하니스 (docs/SNS_LANG_CAROUSEL_DESIGN.md §5.1 — 단계 0~2 몫: 5~12·14·15·16 + 언어 자리 가드 · 단계 3: 3(고르기·자리)·4(인스타그램 통합 로그인)).
 //   로컬 가짜 공급자(127.0.0.1 임의 포트) + setHostsForTest · socialSender.testSend(wait)·socialReply 를 직접 부른다.
 //   ★ 진짜 Meta·LinkedIn 은 부르지 않는다. 관리자 알림은 이 프로세스 안에서 가로채 센다(메일·푸시 안 나감).
 //   카드는 시험 파일(무작위 바이트 — 순번 없는 본/순번 본이 서로 다른 내용)로 만들어 «어느 본이 나갔나» 를 해시로 가른다.
@@ -7,6 +7,7 @@
 //
 //   사용: cd dev-backend && node scripts/check-social-lang.js [--control]
 //     --control = 양성 대조(item 8): 분류를 일부러 'final' 로 바꿔 «무응답이면 1장 대체 금지» 검사가 FAIL 하는지 본다(FAIL 이면 대조 성공 = exit 0).
+//   단계 3: OAuth 라우트(social_oauth · admin_social connect-pick)를 이 프로세스 안 express 에 얹어 부른다(서버 3003 은 진짜 공급자 주소라 못 쓴다).
 require('dotenv').config({ path: require('path').join(__dirname, '..', '.env') });
 process.env.SOCIAL_PUBLISH_ENABLED = '1';
 const http = require('http');
@@ -37,6 +38,8 @@ require('../services/platformNotify').notifyPlatformAdmins = async (o) => { note
 
 // ── 가짜 공급자 ─────────────────────────────────────────────
 let hits = {};
+let oauthCalls = [];      // 인스타그램 교환 단계 순서
+let fbPages = [];         // {id:'pgN', name, token, ig?:'iguN'}
 let plan = {};
 let seen = [];            // {key, form|json, image_abs?, sha?}
 const kindOf = {};        // 컨테이너 id → 'item'|'carousel'|'single'|'reply'
@@ -65,8 +68,19 @@ const server = http.createServer((req, res) => {
     const m = req.method;
     const form = Object.fromEntries(new URLSearchParams((req.headers['content-type'] || '').includes('urlencoded') ? raw.toString() : ''));
     let json = null; try { if ((req.headers['content-type'] || '').includes('json')) json = JSON.parse(raw.toString()); } catch { json = null; }
-    // Threads · Instagram — 같은 모양(컨테이너 → 상태 → 게시)
-    const meta = /^\/(th\/v1\.0|ig\/v27\.0)\/([^/]+)\/(threads|media)$/.exec(p);
+    // Facebook 로그인(인스타그램 통합 로그인 · §1.1) — 교환·장기·페이지·페이지의 IG·IG 이름
+    if (m === 'GET' && p === '/fb/v27.0/oauth/access_token') {
+      const long = u.searchParams.get('grant_type') === 'fb_exchange_token';
+      oauthCalls.push(long ? 'long_token' : 'token');
+      return send(res, 200, { access_token: long ? 'fb-user-long' : 'fb-user-short', token_type: 'bearer', expires_in: 5_184_000 });
+    }
+    if (m === 'GET' && p === '/fb/v27.0/me/accounts') { oauthCalls.push('pages'); return send(res, 200, { data: fbPages.map((x) => ({ id: x.id, name: x.name, access_token: x.token })) }); }
+    const pg = /^\/fb\/v27\.0\/(pg\d+)$/.exec(p);
+    if (m === 'GET' && pg) { oauthCalls.push('page_ig'); const x = fbPages.find((y) => y.id === pg[1]); return send(res, 200, x && x.ig ? { id: x.id, instagram_business_account: { id: x.ig } } : { id: pg[1] }); }
+    const igu = /^\/fb\/v27\.0\/(igu\d+)$/.exec(p);
+    if (m === 'GET' && igu) { oauthCalls.push('ig_me'); return send(res, 200, { id: igu[1], username: `chk_${igu[1]}`, profile_picture_url: `https://cdn.example/${igu[1]}.jpg` }); }
+    // Threads · Instagram(graph.facebook.com — §1.1) — 같은 모양(컨테이너 → 상태 → 게시)
+    const meta = /^\/(th\/v1\.0|fb\/v27\.0)\/([^/]+)\/(threads|media)$/.exec(p);
     if (m === 'POST' && meta) {
       const ch = meta[1].startsWith('th') ? 'threads' : 'instagram';
       const k = form.reply_to_id ? 'reply' : form.is_carousel_item ? 'item' : form.media_type === 'CAROUSEL' ? 'carousel' : 'single';
@@ -78,16 +92,16 @@ const server = http.createServer((req, res) => {
       kindOf[id] = k;
       return send(res, 200, { id });
     }
-    const pub = /^\/(th\/v1\.0|ig\/v27\.0)\/[^/]+\/(threads_publish|media_publish)$/.exec(p);
+    const pub = /^\/(th\/v1\.0|fb\/v27\.0)\/[^/]+\/(threads_publish|media_publish)$/.exec(p);
     if (m === 'POST' && pub) {
       const ch = pub[1].startsWith('th') ? 'threads' : 'instagram';
       const k = kindOf[form.creation_id] === 'reply' ? `${ch}:reply_publish` : `${ch}:publish`;
       if (fail(res, take(k))) return;
-      seen.push({ key: k, form });
+      seen.push({ key: k, form, token: form.access_token });
       return send(res, 200, { id: `${ch === 'threads' ? 'thp' : 'igp'}${++seq}` });
     }
-    if (m === 'GET' && /^\/(th\/v1\.0|ig\/v27\.0)\/(thc|igc)/.test(p)) { if (fail(res, take('status'))) return; return send(res, 200, { status: 'FINISHED', status_code: 'FINISHED' }); }
-    if (m === 'GET' && /^\/(th\/v1\.0|ig\/v27\.0)\/(thp|igp)/.test(p)) return send(res, 200, { permalink: `https://www.threads.net/@planq/post/${p.split('/').pop()}` });
+    if (m === 'GET' && /^\/(th\/v1\.0|fb\/v27\.0)\/(thc|igc)/.test(p)) { if (fail(res, take('status'))) return; return send(res, 200, { status: 'FINISHED', status_code: 'FINISHED' }); }
+    if (m === 'GET' && /^\/(th\/v1\.0|fb\/v27\.0)\/(thp|igp)/.test(p)) return send(res, 200, { permalink: `https://www.threads.net/@planq/post/${p.split('/').pop()}` });
     // Facebook 사진
     if (m === 'POST' && /^\/fb\/v27\.0\/[^/]+\/photos$/.test(p)) {
       if (fail(res, take('facebook:photo'))) return;
@@ -341,6 +355,120 @@ async function itemLang() {
   ok('L', 'ko 계정의 다음 후보에 en 게시물이 안 집힘', !(c.post && c.post.id === p.id), c.post ? c.post.id : c.why);
 }
 
+// ── 단계 3 — 인스타그램 통합 로그인(4) · 고르기·자리 규칙(3) ─────────────────────────
+let APP = null;
+let ADMIN_TOK = null;
+let appServer = null;
+async function startApp() {
+  const express = require('express');
+  const jwt = require('jsonwebtoken');
+  const app = express();
+  app.use(express.json());
+  app.use('/api/social-oauth', require('../routes/social_oauth'));
+  app.use('/api/admin/social', require('../routes/admin_social'));
+  app.use((err, req, res, _next) => res.status(500).json({ success: false, message: String(err && err.message) }));
+  appServer = await new Promise((r) => { const sv = app.listen(0, '127.0.0.1', () => r(sv)); });
+  APP = `http://127.0.0.1:${appServer.address().port}`;
+  ADMIN_TOK = jwt.sign({ userId: ADMIN_ID, id: ADMIN_ID }, process.env.JWT_SECRET, { expiresIn: '20m' });
+}
+const adminFetch = (url, init = {}) => fetch(`${APP}${url}`, { ...init, headers: { Authorization: `Bearer ${ADMIN_TOK}`, 'Content-Type': 'application/json', ...(init.headers || {}) } });
+/** 연결 한 바퀴 — start → (가짜 동의) → callback. 돌아간 주소의 쿼리를 준다 */
+async function oauthFlow(provider, lang, pages) {
+  fbPages = pages; oauthCalls = [];
+  const r = await adminFetch(`/api/social-oauth/${provider}/start${lang ? `?lang=${lang}` : ''}`);
+  const j = await r.json().catch(() => ({}));
+  if (!j.success) return { startStatus: r.status, startCode: j.message };
+  const au = new URL(j.data.auth_url);
+  const cb = await fetch(`${APP}/api/social-oauth/${provider}/callback?state=${au.searchParams.get('state')}&code=fake-code`, { redirect: 'manual' });
+  const loc = new URL(cb.headers.get('location'));
+  return { au, q: Object.fromEntries(loc.searchParams) };
+}
+async function trackConnected() {
+  const rows = await M.SocialAccount.findAll({ where: { external_id: { [require('sequelize').Op.like]: 'igu%' } }, attributes: ['id'] });
+  for (const x of rows) if (!made.accounts.includes(x.id)) made.accounts.push(x.id);
+  const li = await M.SocialAccount.findAll({ where: { external_id: { [require('sequelize').Op.like]: `${TAG}%` } }, attributes: ['id'] });
+  for (const x of li) if (!made.accounts.includes(x.id)) made.accounts.push(x.id);
+}
+async function clearIg() {
+  await trackConnected();
+  await M.SocialAccount.update({ status: 'revoked' }, { where: { id: made.accounts, provider: 'instagram' } });
+}
+
+async function item4() {
+  const keep = { id: process.env.SOCIAL_META_APP_ID, sec: process.env.SOCIAL_META_APP_SECRET, cfg: process.env.SOCIAL_INSTAGRAM_CONFIG_ID };
+  process.env.SOCIAL_META_APP_ID = '1183655357966054';
+  process.env.SOCIAL_META_APP_SECRET = 'chk-meta-secret-zz9';
+  process.env.SOCIAL_INSTAGRAM_CONFIG_ID = '77001234';
+  try {
+    await clearIg();
+    const u = new URL(providers.authorizeUrl('instagram', 'st'));
+    ok(4, '인가 주소 = www.facebook.com/v27.0/dialog/oauth · config_id 있음 · scope 없음 · client_id = Meta 앱 ID',
+      u.pathname === '/v27.0/dialog/oauth' && u.searchParams.get('config_id') === '77001234' && !u.searchParams.has('scope') && u.searchParams.get('client_id') === '1183655357966054' && u.searchParams.get('response_type') === 'code',
+      u.pathname + u.search.replace(/state=[^&]+/, 'state=…'));
+    const f = await oauthFlow('instagram', 'ko', [{ id: 'pg1', name: 'PlanQ 페이지', token: 'page-tok-1', ig: 'igu11' }, { id: 'pg2', name: '빈 페이지', token: 'page-tok-2' }]);
+    await trackConnected();
+    const acc = await M.SocialAccount.findOne({ where: { provider: 'instagram', external_id: 'igu11' } });
+    const tok = acc ? require('../services/social/socialTokens').accessTokenOf(acc) : null;
+    ok(4, '교환 5단계 순서 token → long_token → pages → (페이지마다 page_ig → IG 있으면 ig_me)', oauthCalls.join(',') === 'token,long_token,pages,page_ig,ig_me,page_ig', oauthCalls.join(','));
+    ok(4, '저장 = IG 비즈니스 id · @이름 · 페이지 토큰(사용자 토큰 아님) · 만료 없음 · ko 자리', f.q && f.q.connected === '1' && acc && acc.display_name === '@chk_igu11' && tok === 'page-tok-1' && acc.token_expires_at === null && acc.lang === 'ko' && acc.status === 'active',
+      { q: f.q, name: acc && acc.display_name, tokIsPage: tok === 'page-tok-1', exp: acc && acc.token_expires_at, lang: acc && acc.lang });
+    const g = await oauthFlow('instagram', 'en', [{ id: 'pg3', name: 'IG 없는 페이지', token: 'page-tok-3' }]);
+    ok(4, 'IG 계정이 달린 페이지 0 → connect_error=no_instagram_account', g.q && g.q.connect_error === 'no_instagram_account', g.q);
+    // 인스타그램 게시가 graph.facebook.com 으로 간다(페이지 토큰)
+    reset();
+    const p = await post('instagram', acc, { kind: 'image', media: CARDS.slice(0, 1) });
+    const done = await send1(acc, p);
+    const pubTok = (seen.find((x) => x.key === 'instagram:publish') || {}).token;
+    ok(4, '게시 = graph.facebook.com/{ig}/media → media_publish · 페이지 토큰으로', done && done.status === 'sent' && H('instagram:single') === 1 && H('instagram:publish') === 1 && pubTok === 'page-tok-1', { status: done && done.status, err: done && done.error_message, pubTok });
+    delete process.env.SOCIAL_INSTAGRAM_CONFIG_ID;
+    const n = await oauthFlow('instagram', 'ko', []);
+    ok(4, '구성 ID 없으면 configured=false · 시작 400 not_configured', !providers.configured('instagram') && n.startStatus === 400 && n.startCode === 'not_configured', n);
+  } finally {
+    for (const [k, v] of [['SOCIAL_META_APP_ID', keep.id], ['SOCIAL_META_APP_SECRET', keep.sec], ['SOCIAL_INSTAGRAM_CONFIG_ID', keep.cfg]]) { if (v === undefined) delete process.env[k]; else process.env[k] = v; }
+  }
+}
+
+async function item3() {
+  process.env.SOCIAL_META_APP_ID = '1183655357966054';
+  process.env.SOCIAL_META_APP_SECRET = 'chk-meta-secret-zz9';
+  process.env.SOCIAL_INSTAGRAM_CONFIG_ID = '77001234';
+  await clearIg();
+  // 후보 2개 → 고르기
+  const f = await oauthFlow('instagram', 'ko', [{ id: 'pg4', name: '한국어 페이지', token: 'page-tok-4-secret', ig: 'igu21' }, { id: 'pg5', name: '영어 페이지', token: 'page-tok-5-secret', ig: 'igu22' }]);
+  const pick = f.q && f.q.pick;
+  const nNow = await M.SocialAccount.count({ where: { provider: 'instagram', external_id: ['igu21', 'igu22'] } });
+  ok(3, '후보 2개 → /admin/social?pick=<64 hex>&provider&lang · 아직 연결 0', /^[0-9a-f]{64}$/.test(pick || '') && f.q.provider === 'instagram' && f.q.lang === 'ko' && nNow === 0, { q: f.q, connected: nNow });
+  const rows = await M.EphemeralToken.findAll({ where: { kind: 'social_oauth_pick' } });
+  const rawEph = JSON.stringify(rows.map((x) => x.payload));
+  const peek = await adminFetch(`/api/admin/social/connect-pick/${pick}`);
+  const peekRaw = await peek.text();
+  ok(3, '고르기 임시 저장·응답에 토큰 평문 없음 · 응답에 이름 2개', rows.length >= 1 && !rawEph.includes('page-tok-4-secret') && !rawEph.includes(pick) && peek.status === 200 && !/page-tok|access_token/.test(peekRaw) && peekRaw.includes('@chk_igu21') && peekRaw.includes('@chk_igu22'), { eph: rows.length, peek: peek.status });
+  const other = await adminFetch(`/api/admin/social/connect-pick/${'0'.repeat(64)}`);
+  const p1 = await adminFetch(`/api/admin/social/connect-pick/${pick}`, { method: 'POST', body: JSON.stringify({ external_id: 'igu21' }) });
+  const p2 = await adminFetch(`/api/admin/social/connect-pick/${pick}`, { method: 'POST', body: JSON.stringify({ external_id: 'igu22' }) });
+  await trackConnected();
+  const a21 = await M.SocialAccount.findOne({ where: { provider: 'instagram', external_id: 'igu21' } });
+  ok(3, '하나 고르기 → 그 계정만 ko 자리에 · 같은 토큰 두 번째 = 404 · 없는 토큰 404', p1.status === 200 && p2.status === 404 && other.status === 404 && a21 && a21.lang === 'ko' && a21.status === 'active'
+    && (await M.SocialAccount.count({ where: { provider: 'instagram', external_id: 'igu22' } })) === 0, { p1: p1.status, p2: p2.status, other: other.status });
+  // 같은 외부 계정을 다른 언어 자리에 → lang_conflict
+  const c = await oauthFlow('instagram', 'en', [{ id: 'pg4', name: '한국어 페이지', token: 'page-tok-4b', ig: 'igu21' }]);
+  const still = await M.SocialAccount.findOne({ where: { provider: 'instagram', external_id: 'igu21' } });
+  ok(3, '한국어 자리 계정을 영어 자리로 → lang_conflict · 그대로 ko', c.q && c.q.connect_error === 'lang_conflict' && still.lang === 'ko' && still.status === 'active', c.q);
+  // 찬 자리에 다른 계정 → slot_taken
+  const d = await oauthFlow('instagram', 'ko', [{ id: 'pg6', name: '다른 페이지', token: 'page-tok-6', ig: 'igu23' }]);
+  ok(3, '찬 ko 자리에 다른 계정 → slot_taken · 연결 0', d.q && d.q.connect_error === 'slot_taken' && (await M.SocialAccount.count({ where: { external_id: 'igu23' } })) === 0, d.q);
+  // 영어 자리는 비어 있으니 다른 계정은 된다 · 다시 연결하면 reply_ok NULL
+  const e = await oauthFlow('instagram', 'en', [{ id: 'pg6', name: '다른 페이지', token: 'page-tok-6', ig: 'igu23' }]);
+  await trackConnected();
+  const en = await M.SocialAccount.findOne({ where: { provider: 'instagram', external_id: 'igu23' } });
+  await still.update({ reply_ok: false });
+  await M.SocialAccount.update({ status: 'revoked' }, { where: { id: en.id } });
+  const back = await oauthFlow('instagram', 'ko', [{ id: 'pg4', name: '한국어 페이지', token: 'page-tok-4c', ig: 'igu21' }]);
+  await still.reload();
+  ok(3, '빈 en 자리엔 다른 계정 연결됨 · 같은 계정 다시 연결 → reply_ok NULL(권한 다시 모름)', e.q && e.q.connected === '1' && en && en.lang === 'en' && back.q && back.q.connected === '1' && still.reply_ok === null, { e: e.q, back: back.q, reply_ok: still.reply_ok });
+  await clearIg();
+}
+
 // ── 실행 ─────────────────────────────────────────────
 (async () => {
   let code = 1;
@@ -348,7 +476,7 @@ async function itemLang() {
     await new Promise((r) => server.listen(0, '127.0.0.1', r));
     PORT = server.address().port;
     const base = `http://127.0.0.1:${PORT}`;
-    providers.setHostsForTest({ threadsGraph: `${base}/th`, fbGraph: `${base}/fb`, fbVideo: `${base}/fb`, liApi: `${base}/la`, liWww: `${base}/lw`, igGraph: `${base}/ig` });
+    providers.setHostsForTest({ threadsGraph: `${base}/th`, fbGraph: `${base}/fb`, fbVideo: `${base}/fb`, liApi: `${base}/la`, liWww: `${base}/lw` });
     process.env.SOCIAL_MEDIA_BASE_URL = base;
     const { BLOG_WHERE } = require('../services/publicContent');
     ART = (await M.HelpArticle.findOne({ where: BLOG_WHERE, attributes: ['id'] })).id;
@@ -361,6 +489,7 @@ async function itemLang() {
     } else {
       await item5(); await item6(); await item7(); await item8(); await item9(); await item10();
       await item11(); await item12(); await item14(); await item15(); await item16(); await itemLang();
+      await startApp(); await item4(); await item3();
     }
     const failed = results.filter((r) => !r.pass);
     if (CONTROL) {
@@ -380,13 +509,16 @@ async function itemLang() {
         await M.SocialPostLog.destroy({ where: { post_id: made.posts } });
         await M.SocialPost.destroy({ where: { id: made.posts } });
       }
+      await trackConnected().catch(() => {});
       if (made.accounts.length) await M.SocialAccount.destroy({ where: { id: made.accounts } });
+      await M.EphemeralToken.destroy({ where: { kind: 'social_oauth_pick' } }).catch(() => {});
       if (origSettings) await (await M.PlatformSetting.findOne({ order: [['id', 'ASC']] })).update(origSettings);
       if (DIR_REL) fs.rmSync(path.join(__dirname, '..', 'uploads', DIR_REL), { recursive: true, force: true });
       const left = (made.accounts.length ? await M.SocialAccount.count({ where: { id: made.accounts } }) : 0) + (made.posts.length ? await M.SocialPost.count({ where: { id: made.posts } }) : 0);
       console.log(`정리: 게시물 ${made.posts.length} · 계정 ${made.accounts.length} · 남은 [확인용] ${left}`);
     } catch (e) { console.error('정리 실패:', e.message); code = 1; }
     server.close();
+    if (appServer) appServer.close();
     process.exit(code);
   }
 })();

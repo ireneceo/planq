@@ -496,7 +496,7 @@ async function item11() {
     await new Promise((r) => server.listen(0, '127.0.0.1', r));
     PORT = server.address().port;
     const base = `http://127.0.0.1:${PORT}`;
-    providers.setHostsForTest({ threadsGraph: `${base}/th`, fbGraph: `${base}/fb`, fbVideo: `${base}/fb`, liApi: `${base}/la`, liWww: `${base}/lw`, igGraph: `${base}/ig`, gAuth: `${base}/gauth`, gToken: `${base}/gt`, gApi: `${base}/ga` });
+    providers.setHostsForTest({ threadsGraph: `${base}/th`, fbGraph: `${base}/fb`, fbVideo: `${base}/fb`, liApi: `${base}/la`, liWww: `${base}/lw`, gAuth: `${base}/gauth`, gToken: `${base}/gt`, gApi: `${base}/ga` });
     process.env.SOCIAL_MEDIA_BASE_URL = base;
     const { BLOG_WHERE } = require('../services/publicContent');
     ART = (await M.HelpArticle.findOne({ where: BLOG_WHERE, attributes: ['id'] })).id;

@@ -1636,6 +1636,10 @@ function defineSecretTests() {
         + JSON.stringify(await http('GET', `${BACKEND}/api/admin/social/ready`, { headers: H }));
       if (raw.includes(plain)) throw new Error('계정 응답에 토큰 원문이 있다');
       if (/client_secret|CLIENT_SECRET/.test(raw)) throw new Error('응답에 앱 비밀값 칸이 있다');
+      // 2026-12-13 인스타그램 통합 로그인(SNS_LANG_CAROUSEL §1.1) — Meta 앱 시크릿·구성 ID 원문도 응답에 없다(app_configured 불리언만)
+      const envVals = (() => { try { return require('/opt/planq/dev-backend/node_modules/dotenv').parse(fs.readFileSync('/opt/planq/dev-backend/.env')); } catch { return {}; } })();
+      for (const k of ['SOCIAL_META_APP_SECRET', 'SOCIAL_INSTAGRAM_CONFIG_ID']) if (envVals[k] && envVals[k].length >= 4 && raw.includes(envVals[k])) throw new Error(`응답에 ${k} 원문이 있다`);
+      if (/config_id|CONFIG_ID|META_APP_SECRET/.test(raw)) throw new Error('응답에 구성 ID·Meta 앱 시크릿 칸이 있다');
       if (/_token_enc|access_token|refresh_token/.test(raw)) throw new Error('계정 응답에 토큰 칸이 실려 있다');
       if (!raw.includes(name)) throw new Error('넣은 계정 이름이 응답에 없다 — 빈 응답으로 거짓 통과');
       if (!raw.includes(`${name}-yt`)) throw new Error('유튜브 계정 이름이 응답에 없다 — 빈 응답으로 거짓 통과');

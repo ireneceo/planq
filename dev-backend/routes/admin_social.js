@@ -162,6 +162,35 @@ router.put('/accounts/:id', async (req, res, next) => {
   } catch (e) { next(e); }
 });
 
+// 계정 고르기(SNS_LANG_CAROUSEL §2.3) — OAuth 콜백에서 후보가 2개 이상이면 /admin/social?pick=<토큰> 으로 돌아온다.
+//   GET = 이름·사진·외부 id 만(토큰 없음) · POST {external_id} = 1회 소비 → connectToSlot(자리 규칙 lang_conflict·slot_taken).
+//   시작한 관리자 본인만(남의 토큰·만료·이미 쓴 토큰 = 같은 404).
+router.get('/connect-pick/:token', async (req, res, next) => {
+  try {
+    const r = await require('../services/social/socialPick').peek(String(req.params.token), req.user.id);
+    if (!r) return errorResponse(res, 'not_found', 404);
+    return successResponse(res, r);
+  } catch (e) { next(e); }
+});
+// audit-exempt: 아래에서 writeAudit(social.connect)
+router.post('/connect-pick/:token', async (req, res, next) => {
+  try {
+    const externalId = String((req.body && req.body.external_id) || '').slice(0, 120);
+    if (!externalId) return errorResponse(res, 'external_id_required', 400);
+    const r = await require('../services/social/socialPick').take(String(req.params.token), req.user.id, externalId);
+    if (!r) return errorResponse(res, 'not_found', 404);
+    if (r.error) return errorResponse(res, r.error, 400);
+    const a = await socialTokens.connectToSlot(r.provider, r.lang, r.account, req.user.id);
+    await writeAudit({ userId: req.user.id, businessId: null, action: 'social.connect', targetType: 'social_account', targetId: a.id, newValue: { provider: r.provider, lang: r.lang, external_id: a.external_id, display_name: a.display_name, picked: true } });
+    await signal(req, { account_id: a.id });
+    return successResponse(res, serializeAccount(a));
+  } catch (e) {
+    if (e instanceof socialTokens.SlotError) return errorResponse(res, e.code, e.status);
+    if (e && e.code === 'encryption_key_required') return errorResponse(res, e.code, 400);
+    return next(e);
+  }
+});
+
 router.get('/accounts', async (req, res, next) => {
   try {
     const accounts = await SocialAccount.findAll({ order: [['provider', 'ASC'], ['id', 'ASC']] });

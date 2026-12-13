@@ -6,8 +6,11 @@
 // 출처
 //   Threads   인가·교환  https://developers.facebook.com/docs/threads/get-started/get-access-tokens-and-permissions
 //             장기·갱신  https://developers.facebook.com/docs/threads/get-started/long-lived-tokens
-//   Instagram (Instagram 로그인 — 페이스북 페이지 연결 불필요)
-//             https://developers.facebook.com/docs/instagram-platform/instagram-api-with-instagram-login/business-login
+//   Instagram (2026-12-13 · docs/SNS_LANG_CAROUSEL_DESIGN.md §1 — 비즈니스용 Facebook 로그인 + 구성 config_id · IG 프로페셔널 계정이 Facebook 페이지에 연결돼 있어야 함)
+//             구성(config_id · scope 안 보냄)  https://developers.facebook.com/docs/facebook-login/facebook-login-for-business
+//             대화창·교환  https://developers.facebook.com/docs/facebook-login/guides/advanced/manual-flow
+//             IG 계정 찾기(/me/accounts → /{page}?fields=instagram_business_account)  https://developers.facebook.com/docs/instagram-platform/instagram-api-with-facebook-login/get-started
+//             앱 자격 = Meta 앱 PlanQ 의 앱 ID·시크릿(SOCIAL_META_APP_ID/SECRET) + 구성 ID(SOCIAL_INSTAGRAM_CONFIG_ID) — 셋 다 있어야 configured
 //   Facebook  로그인 대화창·교환  https://developers.facebook.com/docs/facebook-login/guides/advanced/manual-flow
 //             장기 사용자 토큰 → 페이지 토큰(만료 없음)  https://developers.facebook.com/docs/facebook-login/guides/access-tokens/get-long-lived
 //   LinkedIn  인가·교환  https://learn.microsoft.com/en-us/linkedin/shared/authentication/authorization-code-flow
@@ -25,9 +28,6 @@ const { appUrl } = require('../../utils/appUrl');
 const HOSTS = {
   threadsAuth: 'https://threads.com',
   threadsGraph: 'https://graph.threads.com',
-  igAuth: 'https://www.instagram.com',
-  igApi: 'https://api.instagram.com',
-  igGraph: 'https://graph.instagram.com',
   fbWww: 'https://www.facebook.com',
   fbGraph: 'https://graph.facebook.com',
   fbVideo: 'https://graph-video.facebook.com',
@@ -52,7 +52,8 @@ const AUTO_PROVIDERS = ['threads', 'instagram', 'facebook', 'linkedin', 'youtube
 
 const SCOPES = {
   threads: ['threads_basic', 'threads_content_publish'],
-  instagram: ['instagram_business_basic', 'instagram_business_content_publish'],
+  // 기록용 — 인가 주소에 싣지 않는다(권한은 Meta «구성» 이 정한다 · §1.1). 화면 안내·주석이 읽는다.
+  instagram: ['instagram_basic', 'instagram_content_publish', 'pages_show_list', 'pages_read_engagement', 'business_management'],
   // publish_video 는 Pages API 문서가 영상 게시에 요구 · pages_show_list 는 /me/accounts(페이지 목록)
   facebook: ['pages_show_list', 'pages_read_engagement', 'pages_manage_posts', 'publish_video'],
   // 회사 페이지 게시 + 관리자인 회사 찾기(organizationAcls) + 회사 이름
@@ -61,10 +62,17 @@ const SCOPES = {
 };
 
 function creds(provider) {
+  if (provider === 'instagram') {
+    return { id: process.env.SOCIAL_META_APP_ID || '', secret: process.env.SOCIAL_META_APP_SECRET || '', configId: process.env.SOCIAL_INSTAGRAM_CONFIG_ID || '' };
+  }
   const P = String(provider).toUpperCase();
   return { id: process.env[`SOCIAL_${P}_CLIENT_ID`] || '', secret: process.env[`SOCIAL_${P}_CLIENT_SECRET`] || '' };
 }
-function configured(provider) { const c = creds(provider); return AUTO_PROVIDERS.includes(provider) && !!(c.id && c.secret); }
+// 인스타그램은 앱 ID ∧ 시크릿 ∧ 구성 ID 셋 다(§1.1 — 하나라도 없으면 연결 시작 400 not_configured)
+function configured(provider) {
+  const c = creds(provider);
+  return AUTO_PROVIDERS.includes(provider) && !!(c.id && c.secret) && (provider !== 'instagram' || !!c.configId);
+}
 function redirectUri(provider) { return `${appUrl().replace(/\/+$/, '')}/api/social-oauth/${provider}/callback`; }
 
 /** 공급자 동의 화면 주소 */
@@ -73,16 +81,16 @@ function authorizeUrl(provider, state) {
   const ru = redirectUri(provider);
   let u;
   if (provider === 'threads') u = new URL(`${HOSTS.threadsAuth}/oauth/authorize`);
-  else if (provider === 'instagram') u = new URL(`${HOSTS.igAuth}/oauth/authorize`);
-  else if (provider === 'facebook') u = new URL(`${HOSTS.fbWww}/${META_VER}/dialog/oauth`);
+  else if (provider === 'facebook' || provider === 'instagram') u = new URL(`${HOSTS.fbWww}/${META_VER}/dialog/oauth`);
   else if (provider === 'linkedin') u = new URL(`${HOSTS.liWww}/oauth/v2/authorization`);
   else if (provider === 'youtube') u = new URL(`${HOSTS.gAuth}/o/oauth2/v2/auth`);
   else throw new Error('unknown_provider');
   u.searchParams.set('client_id', c.id);
   u.searchParams.set('redirect_uri', ru);
   u.searchParams.set('response_type', 'code');
-  // Meta 는 쉼표, LinkedIn·구글은 공백 구분(문서대로)
-  u.searchParams.set('scope', ['linkedin', 'youtube'].includes(provider) ? SCOPES[provider].join(' ') : SCOPES[provider].join(','));
+  // Meta 는 쉼표, LinkedIn·구글은 공백 구분(문서대로) · 인스타그램은 scope 대신 config_id(구성이 권한을 정한다 — 문서: scope 는 권하지 않음)
+  if (provider === 'instagram') u.searchParams.set('config_id', c.configId);
+  else u.searchParams.set('scope', ['linkedin', 'youtube'].includes(provider) ? SCOPES[provider].join(' ') : SCOPES[provider].join(','));
   u.searchParams.set('state', state);
   // 구글: 갱신 토큰을 받으려면 offline + 매번 동의(이미 동의한 계정도 갱신 토큰을 다시 준다) · include_granted_scopes 는 쓰지 않는다
   if (provider === 'youtube') { u.searchParams.set('access_type', 'offline'); u.searchParams.set('prompt', 'consent'); }
@@ -106,11 +114,26 @@ async function exchangeAndList(provider, code) {
     return [{ external_id: String(me.id), display_name: me.username ? `@${me.username}` : null, avatar_url: me.threads_profile_picture_url || null, access_token: long.access_token, refresh_token: null, token_expires_at: secToDate(long.expires_in) }];
   }
   if (provider === 'instagram') {
-    let short = (await request('POST', `${HOSTS.igApi}/oauth/access_token`, { form: { client_id: c.id, client_secret: c.secret, grant_type: 'authorization_code', redirect_uri: ru, code }, step: 'token' })).body;
-    if (short && Array.isArray(short.data)) short = short.data[0]; // 문서 예시 일부는 data[] 로 감싼다
-    const long = (await request('GET', `${HOSTS.igGraph}/access_token`, { query: { grant_type: 'ig_exchange_token', client_secret: c.secret, access_token: short.access_token }, step: 'long_token' })).body;
-    const me = (await request('GET', `${HOSTS.igGraph}/${META_VER}/me`, { query: { fields: 'user_id,username,profile_picture_url', access_token: long.access_token }, step: 'me' })).body;
-    return [{ external_id: String(me.user_id || short.user_id), display_name: me.username ? `@${me.username}` : null, avatar_url: me.profile_picture_url || null, access_token: long.access_token, refresh_token: null, token_expires_at: secToDate(long.expires_in) }];
+    // ① code → 짧은 사용자 토큰 ② 장기 사용자 토큰 ③ 페이지 목록(페이지 토큰) ④ 페이지마다 연결된 IG 비즈니스 계정 ⑤ IG 이름·사진
+    //   저장하는 것은 그 페이지의 페이지 토큰뿐(장기 사용자 토큰에서 나온 페이지 토큰은 만료 없음 → token_expires_at NULL · 사용자 토큰은 버린다)
+    const short = (await request('GET', `${HOSTS.fbGraph}/${META_VER}/oauth/access_token`, { query: { client_id: c.id, redirect_uri: ru, client_secret: c.secret, code }, step: 'token' })).body;
+    const long = (await request('GET', `${HOSTS.fbGraph}/${META_VER}/oauth/access_token`, { query: { grant_type: 'fb_exchange_token', client_id: c.id, client_secret: c.secret, fb_exchange_token: short.access_token }, step: 'long_token' })).body;
+    const pages = (await request('GET', `${HOSTS.fbGraph}/${META_VER}/me/accounts`, { query: { fields: 'id,name,access_token', limit: '100', access_token: long.access_token }, step: 'pages' })).body;
+    const out = [];
+    const seen = new Set();
+    for (const pg of (pages && Array.isArray(pages.data) ? pages.data : [])) {
+      if (!pg || !pg.access_token) continue;
+      const linked = (await request('GET', `${HOSTS.fbGraph}/${META_VER}/${encodeURIComponent(pg.id)}`, { query: { fields: 'instagram_business_account', access_token: pg.access_token }, step: 'page_ig' })).body;
+      const ig = linked && linked.instagram_business_account && linked.instagram_business_account.id;
+      if (!ig || seen.has(String(ig))) continue;
+      seen.add(String(ig));
+      let me = {};
+      try { me = (await request('GET', `${HOSTS.fbGraph}/${META_VER}/${encodeURIComponent(ig)}`, { query: { fields: 'username,profile_picture_url', access_token: pg.access_token }, step: 'ig_me' })).body || {}; } catch { /* 이름은 표시용 */ }
+      out.push({ external_id: String(ig), display_name: me.username ? `@${me.username}` : (pg.name || null), avatar_url: me.profile_picture_url || null, access_token: pg.access_token, refresh_token: null, token_expires_at: null });
+    }
+    // IG 계정이 달린 페이지가 0 — 콜백이 no_instagram_account 로 돌려보낸다(프로페셔널 전환·페이지 연결 안내)
+    if (!out.length) throw Object.assign(new Error('no_instagram_account'), { code: 'no_instagram_account', step: 'page_ig' });
+    return out;
   }
   if (provider === 'facebook') {
     const short = (await request('GET', `${HOSTS.fbGraph}/${META_VER}/oauth/access_token`, { query: { client_id: c.id, redirect_uri: ru, client_secret: c.secret, code }, step: 'token' })).body;
@@ -157,16 +180,12 @@ async function exchangeAndList(provider, code) {
 
 /**
  * 토큰 갱신 — {access_token, refresh_token?, token_expires_at} 또는 null(이 공급자는 갱신 길 없음).
- *   Threads·Instagram: 24시간 지난 장기 토큰을 60일로 다시 · LinkedIn: 갱신 토큰이 있을 때만(승인 파트너) · Facebook 페이지 토큰: 만료 없음.
+ *   Threads: 24시간 지난 장기 토큰을 60일로 다시 · Instagram(페이지 토큰): 만료 없음 → null · LinkedIn: 갱신 토큰이 있을 때만(승인 파트너) · Facebook 페이지 토큰: 만료 없음.
  */
 async function refresh(provider, { accessToken, refreshToken }) {
   const c = creds(provider);
   if (provider === 'threads') {
     const r = (await request('GET', `${HOSTS.threadsGraph}/refresh_access_token`, { query: { grant_type: 'th_refresh_token', access_token: accessToken }, step: 'refresh' })).body;
-    return { access_token: r.access_token, token_expires_at: secToDate(r.expires_in) };
-  }
-  if (provider === 'instagram') {
-    const r = (await request('GET', `${HOSTS.igGraph}/refresh_access_token`, { query: { grant_type: 'ig_refresh_token', access_token: accessToken }, step: 'refresh' })).body;
     return { access_token: r.access_token, token_expires_at: secToDate(r.expires_in) };
   }
   if (provider === 'youtube' && refreshToken) {

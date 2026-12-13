@@ -18,27 +18,39 @@ function refreshTokenOf(account) {
   return enc ? decrypt(enc) : null;
 }
 
+class SlotError extends Error { constructor(code, status = 409) { super(code); this.code = code; this.status = status; } }
+
 /**
- * 콜백에서 받은 계정들을 저장 — (provider, external_id) 1행. 다시 연결하면 같은 행의 토큰을 바꾼다.
- * @returns {Promise<SocialAccount[]>}
+ * 계정 한 개를 «자리»(provider × lang)에 연결 — 연결은 이 한 문(docs/SNS_LANG_CAROUSEL_DESIGN.md §2.3). 옛 upsertAccounts(여러 개 한꺼번에)는 지웠다.
+ *   트랜잭션 · 그 provider 행 FOR UPDATE.
+ *   1. 같은 (provider, external_id) 가 다른 언어 자리에 active → 409 lang_conflict(한국어 계정이 조용히 영어 자리로 옮겨 가지 않게)
+ *   2. 그 자리에 다른 external_id 의 active 계정 → 409 slot_taken(먼저 연결 해제)
+ *   3. 통과 → upsert(lang 저장 · reply_ok NULL(다시 연결하면 첫 답글 권한을 다시 모름으로) · revoked/expired 였던 같은 계정은 새 자리로 되살림)
+ * @param {{external_id, display_name, avatar_url, access_token, refresh_token, token_expires_at}} a
+ * @returns {Promise<SocialAccount>}
  */
-async function upsertAccounts(provider, list, userId) {
+async function connectToSlot(provider, lang, a, userId) {
   if (keyRefused()) throw Object.assign(new Error('encryption_key_required'), { code: 'encryption_key_required' });
-  const out = [];
-  for (const a of list) {
+  if (!['ko', 'en'].includes(lang)) throw new SlotError('bad_lang', 400);
+  const { sequelize } = require('../../config/database');
+  const externalId = String(a.external_id).slice(0, 120);
+  return sequelize.transaction(async (t) => {
+    const rows = await SocialAccount.findAll({ where: { provider }, transaction: t, lock: t.LOCK.UPDATE });
+    const same = rows.find((r) => r.external_id === externalId) || null;
+    if (same && same.status === 'active' && (same.lang || 'ko') !== lang) throw new SlotError('lang_conflict');
+    if (rows.some((r) => r.status === 'active' && (r.lang || 'ko') === lang && r.external_id !== externalId)) throw new SlotError('slot_taken');
     const values = {
+      lang,
       display_name: a.display_name ? String(a.display_name).slice(0, 200) : null,
       avatar_url: a.avatar_url && /^https:\/\//.test(a.avatar_url) ? String(a.avatar_url).slice(0, 500) : null,
       access_token_enc: encrypt(a.access_token),
       refresh_token_enc: a.refresh_token ? encrypt(a.refresh_token) : null,
       token_expires_at: a.token_expires_at || null,
-      status: 'active', last_error: null, connected_by: userId, connected_at: new Date(),
+      status: 'active', last_error: null, connected_by: userId, connected_at: new Date(), reply_ok: null,
     };
-    const [row, created] = await SocialAccount.findOrCreate({ where: { provider, external_id: String(a.external_id).slice(0, 120) }, defaults: values });
-    if (!created) await row.update(values);
-    out.push(row);
-  }
-  return out;
+    if (same) { await same.update(values, { transaction: t }); return same; }
+    return SocialAccount.create({ provider, external_id: externalId, ...values }, { transaction: t });
+  });
 }
 
 /**
@@ -81,8 +93,8 @@ async function refreshExpiring(now = new Date()) {
   const rows = await SocialAccount.findAll({ where: { status: 'active', provider: { [Op.notIn]: SWEEP_SKIP }, token_expires_at: { [Op.ne]: null, [Op.lt]: new Date(now.getTime() + 7 * DAY) } } });
   const res = { refreshed: 0, failed: [], expiring: [] };
   for (const a of rows) {
-    // Threads·Instagram 은 발급 24시간 뒤부터 갱신 가능(문서) — connected_at 기준
-    if (['threads', 'instagram'].includes(a.provider) && a.connected_at && now - new Date(a.connected_at) < DAY) continue;
+    // Threads 는 발급 24시간 뒤부터 갱신 가능(문서) — connected_at 기준 · 인스타그램은 페이지 토큰(만료 없음 — 여기 안 걸린다)
+    if (a.provider === 'threads' && a.connected_at && now - new Date(a.connected_at) < DAY) continue;
     try {
       const r = await providers.refresh(a.provider, { accessToken: accessTokenOf(a), refreshToken: refreshTokenOf(a) });
       if (!r) { res.expiring.push(a); continue; }
@@ -104,4 +116,4 @@ async function refreshExpiring(now = new Date()) {
   return res;
 }
 
-module.exports = { accessTokenOf, refreshTokenOf, freshAccessToken, upsertAccounts, markTokenInvalid, disconnect, refreshExpiring, keyRefused };
+module.exports = { accessTokenOf, refreshTokenOf, freshAccessToken, connectToSlot, SlotError, markTokenInvalid, disconnect, refreshExpiring, keyRefused };
