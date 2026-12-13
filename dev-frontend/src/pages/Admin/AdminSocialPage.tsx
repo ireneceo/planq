@@ -16,7 +16,7 @@ import { formatDay } from '../../utils/dateFormat';
 import { onSocket } from '../../services/socket';
 import SocialArticleDrawer from './social/SocialArticleDrawer';
 import SocialVideosPanel from './social/SocialVideosPanel';
-import { SOCIAL_API, socialCall, type SocialAccount, type SocialArticleRow, type SocialChannel, type SocialReady, type TestAccountFor } from './social/socialApi';
+import { SOCIAL_API, socialCall, type SocialAccount, type SocialArticleRow, type SocialChannel, type SocialReady, type TestAccountFor, readySlot } from './social/socialApi';
 import SocialChannelsPanel from './social/SocialChannelsPanel';
 
 interface Overview { channels: SocialChannel[]; accounts: SocialAccount[]; publish_enabled: boolean }
@@ -25,7 +25,7 @@ export default function AdminSocialPage() {
   const { t } = useTranslation('admin');
   const [params, setParams] = useSearchParams();
   const tabParam = params.get('tab');
-  const tab = tabParam === 'channels' || params.get('connected') || params.get('connect_error') ? 'channels' : tabParam === 'videos' ? 'videos' : 'articles';
+  const tab = tabParam === 'channels' || params.get('connected') || params.get('connect_error') || params.get('pick') ? 'channels' : tabParam === 'videos' ? 'videos' : 'articles';
   const [videoCount, setVideoCount] = useState<number | null>(null);
   const articleId = Number(params.get('article')) || null;
   const [category, setCategory] = useState('');
@@ -70,11 +70,12 @@ export default function AdminSocialPage() {
   const catLabel = (c: string | null) => (c && ['insights', 'updates'].includes(c) ? t(`social.cat.${c}`) : c || t('social.cat.none'));
   const channels = overview?.channels || [];
   // 자동 발송이 켜져 있고(서버) 계정이 연결됐는데 그 채널이 아직 «준비됨» 이 아니면 — 승인된 게시물 카드에 [시험으로 지금 보내기]
-  const testAccountFor: TestAccountFor = (provider) => {
+  //   자리 = 채널 × 언어 — 게시물 언어와 같은 자리의 계정만(SNS_LANG_CAROUSEL §2.4)
+  const testAccountFor: TestAccountFor = (provider, lang = 'ko') => {
     if (!ready?.publish_enabled) return null;
-    if (ready.providers.find((x) => x.provider === provider)?.ready) return null;
-    const acc = overview?.accounts.find((a) => a.provider === provider && a.status === 'active');
-    return acc ? { id: acc.id, name: acc.display_name || '' } : null;
+    if (readySlot(ready, provider, lang)?.ready) return null;
+    const acc = overview?.accounts.find((a) => a.provider === provider && (a.lang || 'ko') === lang && a.status === 'active');
+    return acc ? { id: acc.id, name: acc.display_name || '', lang } : null;
   };
 
   return (

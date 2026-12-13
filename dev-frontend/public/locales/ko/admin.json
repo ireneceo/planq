@@ -937,7 +937,7 @@
       "guide": {
         "linkedin": "LinkedIn 회사 페이지의 관리자(ADMINISTRATOR) 계정이 필요합니다. LinkedIn 개발자 센터에서 앱을 만들어 회사 페이지와 연결하고 «Community Management API» 사용 신청(w_organization_social·r_organization_social·rw_organization_admin)을 승인받아야 합니다. 자동 갱신이 안 되면 60일마다 다시 연결합니다.",
         "facebook": "Facebook 페이지 관리자 권한과 Meta 비즈니스 인증이 필요합니다. Meta 개발자 센터 앱에서 pages_show_list·pages_read_engagement·pages_manage_posts·publish_video 권한 심사를 받습니다.",
-        "instagram": "Instagram 계정을 «비즈니스» 또는 «크리에이터» 로 바꿉니다(Facebook 페이지 연결은 필요 없음). Meta 개발자 센터 앱에 «Instagram API(Instagram 로그인)» 를 더하고 instagram_business_basic·instagram_business_content_publish 권한 심사를 받습니다. 사진은 JPEG, 영상은 릴스로 올라갑니다.",
+        "instagram": "인스타그램 앱 > 설정 > 계정 유형을 프로페셔널(비즈니스)로 바꾸고, Facebook 페이지 설정 > 연결된 계정에서 그 인스타그램을 연결합니다. Meta 개발자 센터 > 앱 PlanQ > 비즈니스용 Facebook 로그인 > 구성에서 «PlanQ Instagram 게시» 구성(사용자 액세스 토큰 · 자산: 페이지·Instagram 계정 · 권한 instagram_basic·instagram_content_publish·pages_show_list·pages_read_engagement·business_management)을 만들고 구성 ID 를 서버에 넣습니다. 연결할 때 동의 화면에서 그 페이지와 그 인스타그램 계정 하나만 고르세요. 사진은 JPEG 여러 장(캐러셀), 영상은 릴스로 올라갑니다.",
         "threads": "같은 Meta 앱에 Threads 사용 사례를 더하고 threads_basic·threads_content_publish 권한 심사를 받습니다. 본문은 500자까지예요.",
         "naver": "네이버 블로그는 글쓰기 API 가 없어 자동으로 보낼 수 없어요. 소재의 [원고 복사]·[이미지 내려받기] 로 블로그 글쓰기 화면에 붙여 넣고, 올린 뒤 [게시함 표시] 를 누릅니다.",
         "kakao": "카카오 채널 메시지는 관리자센터에서 직접 보냅니다. [원고 복사]·[이미지 내려받기] 로 메시지를 만들고, 보낸 뒤 [게시함 표시] 를 누릅니다.",
@@ -972,7 +972,11 @@
         "encryption_key_required": "서버 암호화 키가 없어 연결을 저장하지 않았어요.",
         "missing_code": "{{channel}} 에서 승인 코드가 오지 않았어요.",
         "scope_not_approved": "{{channel}} 앱에 필요한 권한(제품)이 아직 승인되지 않았어요 — 개발자 센터에서 승인 상태를 확인해 주세요.",
-        "no_refresh_token": "{{channel}} 에서 갱신 토큰이 오지 않았어요 — 구글 계정 > 보안 > 서드파티 액세스에서 PlanQ 를 지운 뒤 다시 연결해 주세요."
+        "no_refresh_token": "{{channel}} 에서 갱신 토큰이 오지 않았어요 — 구글 계정 > 보안 > 서드파티 액세스에서 PlanQ 를 지운 뒤 다시 연결해 주세요.",
+        "no_instagram_account": "{{channel}} 계정이 달린 Facebook 페이지를 찾지 못했어요 — 인스타그램을 프로페셔널(비즈니스) 계정으로 바꾸고 Facebook 페이지에 연결한 뒤 다시 연결해 주세요.",
+        "lang_conflict": "이 계정은 다른 언어 자리에 연결돼 있어요. 먼저 그 자리에서 연결을 해제하세요.",
+        "slot_taken": "이 언어 자리에는 이미 다른 계정이 연결돼 있어요. 먼저 연결을 해제하세요.",
+        "bad_lang": "{{channel}} 는 이 언어 계정을 받지 않아요."
       },
       "disconnectTitle": "계정 연결을 해제할까요?",
       "disconnectMsg": "{{channel}} «{{name}}» 연결을 해제합니다. 승인된 게시물은 다시 연결할 때까지 나가지 않아요.",
@@ -987,7 +991,18 @@
       "backfillHeld": "{{held}}건은 본문 검사에 걸려 초안으로 남았어요.",
       "newMode": "새 계정 모드",
       "newModeOn": "켜짐 — 링크 안내·판매 문구 없이 정보형 글로 만들고, 링크는 첫 답글에 답니다(세 번에 한 번은 링크 없이).",
-      "newModeOff": "꺼짐 — 링크를 본문(스레드) 또는 첫 댓글(링크드인)에 둡니다."
+      "newModeOff": "꺼짐 — 링크를 본문(스레드) 또는 첫 댓글(링크드인)에 둡니다.",
+      "slotKo": "한국어",
+      "slotEn": "English",
+      "slotNotConnected": "연결 안 됨",
+      "slotYoutubeEnLocked": "영어 영상 준비 중 — 영어 계정에는 당분간 글 채널만 나갑니다.",
+      "slotBacklogKoOnly": "영상은 한국어 계정으로만 나갑니다.",
+      "connectedNoticeLang": "{{channel}} {{lang}} 자리에 연결했어요.",
+      "pickTitle": "{{channel}} {{lang}} 자리에 연결할 계정 고르기",
+      "pickHint": "한 자리에는 계정 하나만 연결됩니다. 다른 계정은 다른 언어 자리에서 따로 연결하세요.",
+      "pickConnect": "이 계정 연결",
+      "pickExpired": "고르기 시간이 지났어요(10분) — 다시 연결을 눌러 주세요.",
+      "pickEmpty": "고를 계정이 없어요."
     },
     "testSend": "시험으로 지금 보내기",
     "testSendTitle": "지금 실제로 게시할까요?",
@@ -1063,7 +1078,12 @@
         "count": "카드 {{n}}장 게시",
         "fallback": "여러 장 게시가 실패해 1장으로 대신 게시됨"
       }
-    }
+    },
+    "lang": {
+      "ko": "한국어",
+      "en": "English"
+    },
+    "testSendMsgLang": "{{channel}} {{lang}} «{{name}}» 계정에 이 게시물이 지금 실제로 올라갑니다. 되돌릴 수 없어요 — 올라가면 이 자리의 «자동 발송 준비됨» 을 켤 수 있습니다."
   },
   "journey": {
     "title": "여정",

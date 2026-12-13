@@ -162,7 +162,7 @@ export default function SocialArticleDrawer({ articleId, channels, testAccountFo
             {posts.map((p) => (
               <SocialPostCard key={p.id} post={p} slug={a.slug}
                 maxChars={channels.find((c) => c.provider === p.provider)?.max_chars || 5000}
-                testAccount={testAccountFor(p.provider)} onChanged={onPostChanged} onError={setErr} />
+                testAccount={testAccountFor(p.provider, p.lang || 'ko')} onChanged={onPostChanged} onError={setErr} />
             ))}
           </>
         )}

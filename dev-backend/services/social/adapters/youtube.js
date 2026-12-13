@@ -40,7 +40,7 @@ async function publish({ post, media, accessToken, onProgress, opts = {} }) {
   const init = await request('POST', `${HOSTS.gApi}/upload/youtube/v3/videos`, {
     query: { uploadType: 'resumable', part: 'snippet,status', notifySubscribers: 'true' },
     json: {
-      snippet: { title: c.title, description: c.description, tags: c.tags, categoryId: '28', defaultLanguage: 'ko' },
+      snippet: { title: c.title, description: c.description, tags: c.tags, categoryId: '28', defaultLanguage: post.lang === 'en' ? 'en' : 'ko' },
       status: { privacyStatus: c.privacy, selfDeclaredMadeForKids: false, embeddable: true },
     },
     headers: { ...auth, 'X-Upload-Content-Type': 'video/mp4', 'X-Upload-Content-Length': String(size) },

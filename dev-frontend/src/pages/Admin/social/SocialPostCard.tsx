@@ -23,7 +23,7 @@ interface Props {
   /** 자동 채널이지만 계정 연결 전이라 사람이 직접 올리는 게시물(영상) — [원고 복사]·[게시함 표시]를 반자동처럼 보인다 */
   manual?: boolean;
   /** 승인된 자동 채널 게시물을 지금 한 건 실제로 보낼 계정(그 채널이 아직 «준비됨» 전일 때만 부모가 준다) */
-  testAccount?: { id: number; name: string } | null;
+  testAccount?: { id: number; name: string; lang?: 'ko' | 'en' } | null;
 }
 
 const LOCKED = new Set(['sent', 'canceled', 'sending']);
@@ -200,7 +200,7 @@ export default function SocialPostCard({ post, maxChars, slug, onChanged, onErro
         onClose={() => setAsk(null)}
         onConfirm={() => { setAsk(null); void testSend(); }}
         title={t('social.testSendTitle')}
-        message={`${t('social.testSendMsg', { channel, name: testAccount?.name || '' })}${post.link_mode === 'reply' && post.first_comment ? `\n\n${t('social.post.reply.testNote')}` : ''}`}
+        message={`${t('social.testSendMsgLang', { channel, lang: t(`social.lang.${testAccount?.lang || post.lang || 'ko'}`), name: testAccount?.name || '' })}${post.link_mode === 'reply' && post.first_comment ? `\n\n${t('social.post.reply.testNote')}` : ''}`}
         confirmText={t('social.testSend')}
         cancelText={t('social.close')}
         variant="warning"

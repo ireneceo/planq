@@ -43,8 +43,8 @@ router.get('/:provider/start', authenticateToken, requireRole('platform_admin'),
   try {
     const provider = String(req.params.provider);
     if (!PROVIDER_RE.test(provider)) return errorResponse(res, 'unknown_provider', 404);
-    // 연결할 자리의 언어 — 단계 3 까지는 생략 = ko (단계 4 에서 필수)
-    const lang = req.query.lang === undefined ? 'ko' : String(req.query.lang);
+    // 연결할 자리의 언어 — 필수(SNS_LANG_CAROUSEL §2.3). 없거나 그 채널 langs 에 없으면(유튜브 en — Irene 결정 1 = A) 400 bad_lang
+    const lang = String(req.query.lang || '');
     if (!acceptsLang(provider, lang)) return errorResponse(res, 'bad_lang', 400);
     if (!providers.configured(provider)) return errorResponse(res, 'not_configured', 400);
     if (tokens.keyRefused()) return errorResponse(res, 'encryption_key_required', 400);

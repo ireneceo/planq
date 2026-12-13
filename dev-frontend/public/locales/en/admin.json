@@ -937,7 +937,7 @@
       "guide": {
         "linkedin": "You need an ADMINISTRATOR account on the LinkedIn company page. Create an app in the LinkedIn Developer Portal, link it to the page and get “Community Management API” access (w_organization_social, r_organization_social, rw_organization_admin). Without automatic refresh, reconnect every 60 days.",
         "facebook": "You need admin rights on the Facebook page and Meta business verification. Get pages_show_list, pages_read_engagement, pages_manage_posts and publish_video approved for your Meta app.",
-        "instagram": "Switch the Instagram account to Business or Creator (no Facebook page link needed). Add “Instagram API with Instagram Login” to your Meta app and get instagram_business_basic and instagram_business_content_publish approved. Photos go as JPEG, videos as Reels.",
+        "instagram": "In the Instagram app, set Settings > Account type to Professional (Business), then link that Instagram account in your Facebook Page settings > Linked accounts. In Meta for Developers > app PlanQ > Facebook Login for Business > Configurations, create «PlanQ Instagram 게시» (User access token · assets: Pages and Instagram accounts · permissions instagram_basic, instagram_content_publish, pages_show_list, pages_read_engagement, business_management) and put its configuration ID on the server. When connecting, pick only that Page and that Instagram account. Photos go as JPEG carousels, videos as Reels.",
         "threads": "Add the Threads use case to the same Meta app and get threads_basic and threads_content_publish approved. Posts are up to 500 characters.",
         "naver": "Naver Blog has no posting API, so it can't be automated. Use [Copy text] and [Download] to paste into the blog editor, then press [Mark as posted].",
         "kakao": "Kakao Channel messages are sent from the Kakao admin center. Build the message with [Copy text] and [Download], then press [Mark as posted].",
@@ -972,7 +972,11 @@
         "encryption_key_required": "The connection wasn’t saved because the server encryption key is missing.",
         "missing_code": "{{channel}} didn’t return an authorization code.",
         "scope_not_approved": "The {{channel}} app's required permissions (products) aren't approved yet — check the approval status in the developer console.",
-        "no_refresh_token": "{{channel}} didn't return a refresh token — remove PlanQ under Google Account > Security > Third-party access, then connect again."
+        "no_refresh_token": "{{channel}} didn't return a refresh token — remove PlanQ under Google Account > Security > Third-party access, then connect again.",
+        "no_instagram_account": "No Facebook Page with a linked {{channel}} account was found — switch Instagram to a professional (business) account, link it to a Facebook Page, then connect again.",
+        "lang_conflict": "This account is connected in the other language slot. Disconnect it there first.",
+        "slot_taken": "Another account is already connected in this language slot. Disconnect it first.",
+        "bad_lang": "{{channel}} does not take accounts in this language."
       },
       "disconnectTitle": "Disconnect this account?",
       "disconnectMsg": "Disconnect {{channel}} “{{name}}”. Approved posts won’t go out until you reconnect.",
@@ -987,7 +991,18 @@
       "backfillHeld": "{{held}} stayed as drafts (body check).",
       "newMode": "New account mode",
       "newModeOn": "On — informational posts with no link talk or sales lines; the link goes in the first reply (every third post has none).",
-      "newModeOff": "Off — the link goes in the body (Threads) or the first comment (LinkedIn)."
+      "newModeOff": "Off — the link goes in the body (Threads) or the first comment (LinkedIn).",
+      "slotKo": "Korean",
+      "slotEn": "English",
+      "slotNotConnected": "Not connected",
+      "slotYoutubeEnLocked": "English videos coming later — English accounts get text channels only for now.",
+      "slotBacklogKoOnly": "Videos go out from the Korean account only.",
+      "connectedNoticeLang": "Connected {{channel}} ({{lang}}).",
+      "pickTitle": "Choose the {{channel}} account for {{lang}}",
+      "pickHint": "Each language slot holds one account. Connect other accounts in the other language slot.",
+      "pickConnect": "Connect this account",
+      "pickExpired": "This choice expired (10 minutes) — press Connect again.",
+      "pickEmpty": "No accounts to choose from."
     },
     "testSend": "Send now as a test",
     "testSendTitle": "Post this for real now?",
@@ -1063,7 +1078,12 @@
         "count": "{{n}} cards posted",
         "fallback": "Multi-card post failed; posted 1 card instead"
       }
-    }
+    },
+    "lang": {
+      "ko": "Korean",
+      "en": "English"
+    },
+    "testSendMsgLang": "This post goes live on {{channel}} ({{lang}}) «{{name}}» right now. It cannot be undone — once it is up you can turn on «Ready for auto-posting» for this slot."
   },
   "journey": {
     "title": "Journey",

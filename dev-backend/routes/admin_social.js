@@ -14,7 +14,7 @@ const { successResponse, errorResponse } = require('../middleware/errorHandler')
 const { perUserDaily, perUserLimiter } = require('../middleware/costGuard');
 const { HelpArticle, SocialAccount, SocialPost, SocialDraftSet, User, MarketingVideo } = require('../models');
 const { BLOG_WHERE } = require('../services/publicContent');
-const { CHANNELS, channelOf } = require('../services/social/channels');
+const { CHANNELS, channelOf, acceptsLang } = require('../services/social/channels');
 const { renderOgImage, resolveSocialFile, removeFile } = require('../services/social/cardRender');
 const socialDraftSave = require('../services/social/socialDraftSave');
 const cardVariants = require('../services/social/cardVariants');
@@ -71,18 +71,24 @@ function sendTransitionError(res, e, next) {
   return next(e);
 }
 
-/** 자동 발송 설정 — 채널별 준비됨 · 켤 수 있는가(실제 1건 성공 기록) · 앱 자격 있는가 */
+/**
+ * 자동 발송 설정 — 자리(provider × lang)마다 준비됨 · 켤 수 있는가(그 자리에 실제 1건 성공 기록) · 앱 자격 있는가 (SNS_LANG_CAROUSEL §2.5)
+ *   그 채널이 받지 않는 언어(channels.langs — 유튜브 en 등)의 자리는 싣지 않는다.
+ */
 async function settingsView() {
   const s = await socialSettings.getSettings();
-  const proven = await socialSettings.provenProviders();
-  return {
-    publish_enabled: socialSettings.publishEnabled(),
-    daily_quota: s.daily_quota,
-    providers: socialProviders.AUTO_PROVIDERS.map((p) => ({
-      provider: p, ready: s.ready[p], can_enable: proven.has(p), app_configured: socialProviders.configured(p),
-      redirect_uri: socialProviders.redirectUri(p),
-    })),
-  };
+  const proven = await socialSettings.provenSlots();
+  const providers = [];
+  for (const p of socialProviders.AUTO_PROVIDERS) {
+    for (const lang of socialSettings.LANGS) {
+      if (!acceptsLang(p, lang)) continue;
+      providers.push({
+        provider: p, lang, ready: socialSettings.readyOf(s.ready, p, lang), can_enable: proven.has(`${p}:${lang}`),
+        app_configured: socialProviders.configured(p), redirect_uri: socialProviders.redirectUri(p),
+      });
+    }
+  }
+  return { publish_enabled: socialSettings.publishEnabled(), daily_quota: s.daily_quota, providers };
 }
 
 // 채널 목록 + 연결된 계정 + 자동 발송 설정
@@ -93,7 +99,8 @@ router.get('/overview', async (req, res, next) => {
     // 아직 안 나간 발행 영상 게시물 수(채널 카드 «[순서대로 내보내기]») — 영상 전용 채널(유튜브)은 0
     const backlog = await socialBackfill.backlogCounts(CHANNELS.filter((c) => c.mode === 'auto' && !c.videoOnly).map((c) => c.provider));
     return successResponse(res, {
-      channels: CHANNELS.map((c) => ({ provider: c.provider, mode: c.mode, max_chars: c.maxChars, video_only: !!c.videoOnly, daily_quota: c.dailyQuota || null, backlog: backlog[c.provider] || 0 })),
+      // langs = 이 채널이 받는 언어(자리 줄) · backlog 는 ko 자리 몫(영상 계열은 ko 전용 — Irene 결정 1 = A)
+      channels: CHANNELS.map((c) => ({ provider: c.provider, mode: c.mode, max_chars: c.maxChars, video_only: !!c.videoOnly, daily_quota: c.dailyQuota || null, backlog: backlog[c.provider] || 0, langs: c.langs || ['ko'] })),
       accounts: accounts.map(serializeAccount),
       publish_enabled: sv.publish_enabled,
       auto: sv,
@@ -105,11 +112,12 @@ router.get('/ready', async (req, res, next) => {
   try { return successResponse(res, await settingsView()); } catch (e) { next(e); }
 });
 
-// 채널별 «자동 발송 준비됨» 켜기·끄기 · 계정당 하루 몫(1~5). 켜기는 그 채널에 실제 1건 성공 기록이 있어야(409 not_proven).
+// 자리별 «자동 발송 준비됨» 켜기·끄기 {provider, lang, ready} · 계정당 하루 몫(1~5). 켜기는 그 자리에 실제 1건 성공 기록이 있어야(409 not_proven).
+//   lang 생략 = ko(옛 화면 호환) · 그 채널이 받지 않는 언어 = 400 bad_lang.
 router.put('/ready', async (req, res, next) => {
   try {
     const b = req.body || {};
-    const r = await socialSettings.update({ provider: b.provider, ready: b.ready, daily_quota: b.daily_quota });
+    const r = await socialSettings.update({ provider: b.provider, lang: b.lang, ready: b.ready, daily_quota: b.daily_quota });
     await writeAudit({ userId: req.user.id, businessId: null, action: 'social.ready', targetType: 'platform_settings', targetId: null, oldValue: r.before, newValue: r.after });
     await signal(req, { settings: true });
     return successResponse(res, await settingsView());

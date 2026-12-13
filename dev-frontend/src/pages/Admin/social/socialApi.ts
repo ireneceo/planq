@@ -3,12 +3,15 @@
 import { apiFetch } from '../../../contexts/AuthContext';
 
 export type SocialProvider = 'linkedin' | 'facebook' | 'instagram' | 'threads' | 'naver' | 'kakao' | 'youtube';
+export type SocialLang = 'ko' | 'en';
 export type SocialStatus = 'draft' | 'approved' | 'scheduled' | 'sending' | 'sent' | 'failed' | 'canceled';
 
 export interface SocialChannel {
   provider: SocialProvider; mode: 'auto' | 'semi'; max_chars: number;
   /** 영상 전용 채널(유튜브) · 그 채널 하루 몫(없으면 계정당 설정값) · 아직 안 나간 발행 영상 게시물 수(§5 순서대로 내보내기) */
   video_only?: boolean; daily_quota?: number | null; backlog?: number;
+  /** 이 채널이 받는 언어 자리(SNS_LANG_CAROUSEL §2.1 — 유튜브는 ['ko']) */
+  langs?: SocialLang[];
 }
 export interface SocialAccount {
   id: number; provider: SocialProvider; display_name: string | null; status: string;
@@ -16,10 +19,16 @@ export interface SocialAccount {
   /** 2026-12-13 자리 언어 · 새 계정 모드(링크 안내·판매 문구 없는 정보형 글) · 첫 답글 권한(null 모름) — SNS_LANG_CAROUSEL §2.5 */
   lang?: 'ko' | 'en'; new_account_mode?: boolean; reply_ok?: boolean | null;
 }
-export interface SocialReadyProvider { provider: SocialProvider; ready: boolean; can_enable: boolean; app_configured: boolean; redirect_uri: string | null }
+/** 자리(provider × lang)마다 하나 — 준비됨·켤 수 있음은 자리 단위(영어 계정은 영어로 시험 1건을 따로 증명) */
+export interface SocialReadyProvider { provider: SocialProvider; lang: SocialLang; ready: boolean; can_enable: boolean; app_configured: boolean; redirect_uri: string | null }
 export interface SocialReady { publish_enabled: boolean; daily_quota: number; providers: SocialReadyProvider[] }
 /** 승인된 자동 채널 게시물을 «시험으로 지금 보내기» 할 계정 — 그 채널이 아직 «준비됨» 이 아닐 때만 */
-export type TestAccountFor = (provider: SocialProvider) => { id: number; name: string } | null;
+export type TestAccountFor = (provider: SocialProvider, lang?: SocialLang) => { id: number; name: string; lang: SocialLang } | null;
+/** 그 자리의 준비됨 줄 */
+export const readySlot = (ready: SocialReady | null | undefined, provider: SocialProvider | string, lang: SocialLang = 'ko') =>
+  ready?.providers.find((x) => x.provider === provider && (x.lang || 'ko') === lang);
+/** 계정 고르기(OAuth 후보 2개 이상) — GET /connect-pick/:token */
+export interface ConnectPick { provider: SocialProvider; lang: SocialLang; candidates: { external_id: string; display_name: string | null; avatar_url: string | null }[] }
 export interface SocialArticleRow {
   id: number; slug: string; title_ko: string; summary_ko: string | null; blog_category: string | null;
   published_at: string | null; og_image_url: string | null; post_counts: Partial<Record<SocialStatus, number>>;

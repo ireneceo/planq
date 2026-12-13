@@ -118,7 +118,8 @@ async function setReady(over, quota) {
   const cur = ps.social_ready && typeof ps.social_ready === 'object' ? ps.social_ready : {};
   await ps.update({ social_ready: { ...cur, ...over }, ...(quota ? { social_daily_quota: quota } : {}) });
 }
-async function readyOf(provider) { const ps = await M.PlatformSetting.findOne({ order: [['id', 'ASC']] }); return !!(ps.social_ready && ps.social_ready[provider]); }
+// 2026-12-13 준비됨 = 자리(provider × lang) 모양 {threads:{ko,en}} — 옛 불리언도 ko 로 읽는다(socialSettings.normalizeReady 와 같은 규칙)
+async function readyOf(provider) { const ps = await M.PlatformSetting.findOne({ order: [['id', 'ASC']] }); const v = ps.social_ready && ps.social_ready[provider]; return v === true || !!(v && v.ko === true); }
 
 /** 그 provider 의 시험 계정을 모두 끄고 새 계정 하나 */
 async function freshAccount(provider, { refresh = null, expiresAt = null } = {}) {

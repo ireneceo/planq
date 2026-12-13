@@ -42,7 +42,7 @@ export default function SocialVideosPanel({ channels, accounts, testAccountFor, 
 
   const order = channels.map((c) => c.provider);
   const maxOf = (p: SocialPost) => channels.find((c) => c.provider === p.provider)?.max_chars || 3000;
-  const connected = (p: SocialPost) => accounts.some((a) => a.provider === p.provider && a.status === 'active');
+  const connected = (p: SocialPost) => accounts.some((a) => a.provider === p.provider && (a.lang || 'ko') === (p.lang || 'ko') && a.status === 'active');
   const onPostChanged = (p: SocialPost) => {
     setRows((rs) => (rs ? rs.map((v) => (v.id === p.marketing_video_id
       ? { ...v, posts: v.posts.map((x) => (x.id === p.id ? { ...x, ...p } : x)) } : v)) : rs));
@@ -79,7 +79,7 @@ export default function SocialVideosPanel({ channels, accounts, testAccountFor, 
               <Posts>
                 {posts.map((p) => (
                   <SocialPostCard key={p.id} post={p} maxChars={maxOf(p)} slug={`video-${v.id}`}
-                    manual={p.mode !== 'semi' && !connected(p)} testAccount={testAccountFor(p.provider)}
+                    manual={p.mode !== 'semi' && !connected(p)} testAccount={testAccountFor(p.provider, p.lang || 'ko')}
                     onChanged={onPostChanged} onError={onError} />
                 ))}
               </Posts>

@@ -243,12 +243,14 @@ async function createDraftsIn(rows, userId, t) {
  *   account_id 가 비어 있던 게시물은 이때 그 계정으로 묶는다. t 를 주면 그 트랜잭션(GET_LOCK 잡은) 안에서.
  * @param {{userId?:number|null, by:'cron'|'test'}} who
  */
-async function claimForSend(id, accountId, who, t) {
+async function claimForSend(id, accountId, who, t, lang) {
+  // 언어 자리(SNS_LANG_CAROUSEL §2.4) — 다른 언어 계정이 집으면 0행. lang 을 안 주면 ko(옛 호출부)
+  const L = lang === 'en' ? 'en' : 'ko';
   const run = async (tx) => {
     const now = new Date();
     const [n] = await SocialPost.update(
       { status: 'sending', account_id: accountId, sending_at: now, heartbeat_at: now, error_message: null, next_attempt_at: null },
-      { where: { id, status: 'approved', [Op.or]: [{ account_id: null }, { account_id: accountId }] }, transaction: tx },
+      { where: { id, status: 'approved', lang: L, [Op.or]: [{ account_id: null }, { account_id: accountId }] }, transaction: tx },
     );
     if (n !== 1) return null;
     const post = await SocialPost.findByPk(id, { transaction: tx });
@@ -416,7 +418,7 @@ async function resolveSent(id, userId, externalUrl) {
 
 /** §2.3 — 유튜브 올리기 = 발행 의사. 바깥 트랜잭션(요청 잠금) 안에서 1행을 만들고 바로 승인(원장 create + approve_upload). */
 async function createYoutubeUpload(row, userId, t) {
-  const post = await SocialPost.create({ ...row, provider: 'youtube', kind: 'video', status: 'draft', created_by: userId }, { transaction: t });
+  const post = await SocialPost.create({ ...row, provider: 'youtube', lang: 'ko', kind: 'video', status: 'draft', created_by: userId }, { transaction: t });
   await record(post, { from: null, to: 'draft', action: 'create', userId }, t);
   await post.update({ status: 'approved', approved_by: userId, approved_at: row.approved_at || new Date() }, { transaction: t });
   await record(post, { from: 'draft', to: 'approved', action: 'approve_upload', userId }, t);

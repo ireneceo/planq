@@ -38,3 +38,8 @@ paths:
 - **단계 3 (2026-12-13 · 인스타그램 통합 로그인)** — 인스타그램은 비즈니스용 Facebook 로그인 + 구성(`config_id` · scope 안 보냄) · 자격 `.env` `SOCIAL_META_APP_ID`·`SOCIAL_META_APP_SECRET`·`SOCIAL_INSTAGRAM_CONFIG_ID`(셋 다 있어야 configured · 넣기 `scripts/set-social-env.sh instagram`) ·
   교환 = 사용자 토큰 → 장기 → `/me/accounts` → 페이지의 `instagram_business_account` → **페이지 토큰만 저장**(만료 없음) · IG 없는 페이지만이면 `no_instagram_account` · 어댑터 호스트 `graph.facebook.com`.
   연결은 `socialTokens.connectToSlot` 한 문(자리 = provider × lang · `lang_conflict` · `slot_taken` · 다시 연결하면 `reply_ok` NULL) · 후보 2개 이상이면 고르기 `socialPick`(암호문 10분 · 본인만 · 1회 소비) → 관리자 라우트 `GET/POST /api/admin/social/connect-pick/:token`.
+- **단계 4 (2026-12-13 · 한/영 계정 분리)** — 자리 = provider × lang. 준비됨 `platform_settings.social_ready` = `{provider:{ko,en}}`(옛 불리언 = ko · 읽기 `socialSettings.readyOf` 한 함수) · 켜기 증명·자동 꺼짐도 자리 단위(`provenSlots`·`forceOff(provider, lang)`) ·
+  점유 `claimForSend(…, lang)` 이 lang 조건(다른 언어 계정이 집으면 0행) · 주인 없는 게시물은 그 자리 active 1개일 때만 · 연결 시작 `?lang=` 필수(채널 `langs` 에 없으면 400 bad_lang).
+  **영상 계열은 ko 자리만**(Irene 결정 1 = A — 유튜브 langs ['ko'] · 백필·유튜브 올리기·발행 `publishOne` 이 lang ko 계정만 본다). 화면: 채널 카드 안 «한국어 / English» 줄(연결·준비됨·새 계정 모드 줄마다 · 백필은 한국어 줄) · 고르기 창 `?pick=`.
+- **영상 게시물 글 판 2 (§4.7)** — `youtubeMeta` 가 SNS 글에 규칙 1·2·3·4·7 + 자기검토 1번 + `socialLint.videoTextIssues` · `copy_v: 2`. **copy_v 2 메타만** 발행 때 링크 위치(`link_mode`·`first_comment` — 링크 = 그 영상 유튜브 주소, threads 해시태그 #PlanQ 빼고 1개) · 옛 메타는 [메타 다시 만들기] 전까지 종전대로. 유튜브 제목·설명·태그는 «설명 첫 줄 = 시청자의 문제» 만.
+  소재·영상 글 모두 마크다운(`**`·`__`·`#` 제목)은 정리가 걷고 남으면 `markdown` 위반 · 길이만 넘는 채널은 문장째 줄이기 LLM 1번(첫 줄·threads 끝 질문 유지 · 더 짧을 때만 받음 · 기계로 자르지 않는다).

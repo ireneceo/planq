@@ -18,8 +18,10 @@ async function checkAutoOff(account) {
   });
   if (last.length < RUN || !last.every((p) => p.status === 'failed' && !isUnknown(p.error_message))) return false;
   const reason = `consecutive_failures: ${last.map((p) => `#${p.id} ${String(p.error_message || '').slice(0, 60)}`).join(' | ')}`;
-  const off = await settings.forceOff(account.provider, reason);
-  if (off) await notifyAdmins(`[SNS] ${account.provider} 자동 발송을 껐습니다`, `${account.display_name || account.external_id} 계정에서 연속 ${RUN}건이 실패했습니다(${String(last[0].error_message || '').slice(0, 120)}). 원인을 고친 뒤 SNS 발송 화면에서 «자동 발송 준비됨» 을 다시 켜 주세요.`);
+  // 그 계정의 자리(provider, lang)만 끈다(SNS_LANG_CAROUSEL §2.4 — 영어 계정 실패가 한국어 자리를 끄지 않게)
+  const lang = account.lang || 'ko';
+  const off = await settings.forceOff(account.provider, lang, reason);
+  if (off) await notifyAdmins(`[SNS] ${account.provider}(${lang === 'en' ? 'English' : '한국어'}) 자동 발송을 껐습니다`, `${account.display_name || account.external_id} 계정에서 연속 ${RUN}건이 실패했습니다(${String(last[0].error_message || '').slice(0, 120)}). 원인을 고친 뒤 SNS 발송 화면에서 «자동 발송 준비됨» 을 다시 켜 주세요.`);
   return off;
 }
 

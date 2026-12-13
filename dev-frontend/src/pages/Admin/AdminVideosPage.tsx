@@ -36,10 +36,11 @@ const YT_MAX = 40;   // 서버 youtube-upload 한 번에 최대 40편
 /** SNS 발송 overview·ready → 영상 공방이 쓰는 유튜브 연결 상태(버튼 비활성 이유 · 확인 창 채널 목록 · 첫 1편 시험) */
 function youtubeState(ov: { channels: SocialChannel[]; accounts: SocialAccount[] } | null, rd: SocialReady | null): YoutubeLinkState {
   if (!ov) return { loaded: false, reason: null, connected_channels: [], test_account: null };
-  const yt = ov.accounts.filter((a) => a.provider === 'youtube' && a.status === 'active');
+  // 영상 계열은 ko 자리만(SNS_LANG_CAROUSEL §2.1 — Irene 결정 1 = A)
+  const yt = ov.accounts.filter((a) => a.provider === 'youtube' && (a.lang || 'ko') === 'ko' && a.status === 'active');
   const auto = new Set(ov.channels.filter((c) => c.mode === 'auto' && !c.video_only).map((c) => c.provider));
-  const connected = [...new Set(ov.accounts.filter((a) => a.status === 'active' && auto.has(a.provider)).map((a) => a.provider))];
-  const ytReady = !!rd?.providers.find((x) => x.provider === 'youtube')?.ready;
+  const connected = [...new Set(ov.accounts.filter((a) => a.status === 'active' && (a.lang || 'ko') === 'ko' && auto.has(a.provider)).map((a) => a.provider))];
+  const ytReady = !!rd?.providers.find((x) => x.provider === 'youtube' && (x.lang || 'ko') === 'ko')?.ready;
   return {
     loaded: true,
     reason: yt.length === 0 ? 'youtube_not_connected' : yt.length > 1 ? 'youtube_many_accounts' : null,

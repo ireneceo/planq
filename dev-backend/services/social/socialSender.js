@@ -1,7 +1,7 @@
 // SNS 자동 발송 — cron 한 바퀴 · 시험 1건 보내기 (docs/SNS_PUBLISH_DESIGN.md §2~4 · DEMO_VIDEO_DESIGN §21.4 · §21.8 차단 3·4).
 //   켜짐: .env SOCIAL_PUBLISH_ENABLED=1 일 때만(server.js 가 그때만 타이머를 건다 · tick 도 다시 본다).
 //   대기열 술어(차단 3) — 예약 시각 없음. 계정마다:
-//     그 provider 가 «자동 발송 준비됨»(socialSettings.ready) ∧ 계정 active ∧ 그 계정 sending 0 ∧ 오늘(KST) 시도 수 < 하루 몫
+//     그 자리(provider × 계정 lang)가 «자동 발송 준비됨»(socialSettings.ready[provider][lang]) ∧ 계정 active ∧ 그 계정 sending 0 ∧ 오늘(KST) 시도 수 < 하루 몫
 //     → 가장 오래 승인된 approved 1건을 socialTransition.claimForSend(조건부 UPDATE 1행)로 점유.
 //   점유는 GET_LOCK('social_send') 안에서 직렬(겹친 tick·시험 보내기가 같은 계정을 두 번 집지 않게), 보내기는 잠금 밖(영상은 몇 분 걸린다).
 //   보내기 직전 재검사 — 아니면 failed+사유 · 파일만 없으면 approved 로 되돌림(releaseClaim).
@@ -60,7 +60,7 @@ async function nextCandidate(account, quota, singleOfProvider, t, now = new Date
   const ownership = singleOfProvider ? { [Op.or]: [{ account_id: account.id }, { account_id: null }] } : { account_id: account.id };
   const post = await SocialPost.findOne({
     where: {
-      // 언어 자리 — 계정의 언어와 같은 게시물만(SNS_LANG_CAROUSEL §2 · 자리 고르기·준비됨의 언어 축은 단계 4)
+      // 언어 자리 — 계정의 언어와 같은 게시물만(SNS_LANG_CAROUSEL §2.4 · 점유 claimForSend 도 lang 조건)
       status: 'approved', provider: account.provider, lang: account.lang || 'ko',
       [Op.and]: [
         ownership,
@@ -88,19 +88,21 @@ async function claimRound({ onlyAccountId = null, postId = null, userId = null }
         if (!a || !a.getDataValue('access_token_enc')) return { claimed, why: 'account_inactive' };
         const busy = await SocialPost.count({ where: { account_id: a.id, status: 'sending' }, transaction: t });
         if (busy) return { claimed, why: 'sending' };
-        const p = await T.claimForSend(postId, a.id, { by: 'test', userId }, t);
+        const p = await T.claimForSend(postId, a.id, { by: 'test', userId }, t, a.lang || 'ko');
         if (!p) return { claimed, why: 'not_claimable' };
         claimed.push({ post: p, account: a });
         return { claimed };
       }
       const s = await settings.getSettings();
       for (const a of accounts) {
-        if (!s.ready[a.provider] || !a.getDataValue('access_token_enc')) continue;
-        const nActive = await SocialAccount.count({ where: { status: 'active', provider: a.provider }, transaction: t });
+        const lang = a.lang || 'ko';
+        if (!settings.readyOf(s.ready, a.provider, lang) || !a.getDataValue('access_token_enc')) continue;
+        // «주인 없는 게시물도 집는다» = 그 자리(provider, lang)의 active 계정이 정확히 1개일 때
+        const nActive = await SocialAccount.count({ where: { status: 'active', provider: a.provider, lang }, transaction: t });
         const ch = channelOf(a.provider);
         const c = await nextCandidate(a, (ch && ch.dailyQuota) || s.daily_quota, nActive === 1, t);
         if (!c.post) continue;
-        const p = await T.claimForSend(c.post.id, a.id, { by: 'cron', userId: null }, t);
+        const p = await T.claimForSend(c.post.id, a.id, { by: 'cron', userId: null }, t, lang);
         if (p) claimed.push({ post: p, account: a });
       }
       return { claimed };

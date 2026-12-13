@@ -58,8 +58,9 @@ async function uploadProblemFor(projectId, t) {
   return p ? uploadProblem(p) : 'not_found';
 }
 
-async function youtubeAccount() {
-  const accs = await SocialAccount.findAll({ where: { provider: 'youtube', status: 'active' }, attributes: ['id', 'display_name', 'external_id'] });
+// 유튜브는 ko 자리만(SNS_LANG_CAROUSEL §2.1 — Irene 결정 1 의 A · channels.js youtube langs ['ko'])
+async function youtubeAccount(lang = 'ko') {
+  const accs = await SocialAccount.findAll({ where: { provider: 'youtube', lang, status: 'active' }, attributes: ['id', 'display_name', 'external_id'] });
   if (!accs.length) throw new UploadError('youtube_not_connected');
   if (accs.length > 1) throw new UploadError('youtube_many_accounts');
   return accs[0];
@@ -91,7 +92,7 @@ async function uploadProjects({ project_ids, privacy }, userId, { dry = false } 
   if (!ids.length) throw new UploadError('no_items', 400);
   const priv = privacy === 'unlisted' ? 'unlisted' : (privacy === undefined || privacy === null || privacy === 'public' ? 'public' : null);
   if (!priv) throw new UploadError('bad_privacy', 400);
-  const acc = await youtubeAccount();
+  const acc = await youtubeAccount('ko');
   const found = await VideoProject.findAll({ where: { id: ids } });
   const rows = [];
   for (const id of ids) if (!found.some((p) => p.id === id)) rows.push({ project_id: id, ok: false, error: 'not_found' });
@@ -108,8 +109,8 @@ async function uploadProjects({ project_ids, privacy }, userId, { dry = false } 
   }
   const { lastDateFor } = require('../social/socialBackfill');
   const { getSettings } = require('../social/socialSettings');
-  const eta = await lastDateFor('youtube', okIds.length);
-  const head = { channel: { account_id: acc.id, display_name: acc.display_name || acc.external_id }, privacy: priv, daily_quota: eta.daily_quota, last_date: eta.last_date, ready: !!(await getSettings()).ready.youtube };
+  const eta = await lastDateFor('youtube', okIds.length, new Date(), 'ko');
+  const head = { channel: { account_id: acc.id, display_name: acc.display_name || acc.external_id }, privacy: priv, daily_quota: eta.daily_quota, last_date: eta.last_date, ready: require('../social/socialSettings').readyOf((await getSettings()).ready, 'youtube', 'ko') };
   if (dry) return { ...head, count: okIds.length, rows };
 
   // 실제 줄 세우기 — 한 편씩 트랜잭션(한 줄 실패가 나머지를 막지 않는다) · 요청 잠금 안에서 같은 검사를 다시
