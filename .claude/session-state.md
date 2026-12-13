@@ -970,6 +970,8 @@
 - **12-13 한/영·캐러셀·인스타·글 품질 판 2 끝(dev)**: 설계 ce4fd7937 · 단계 0~4 1f2a6a26f·885881a17·67476f271·c46e12c5c·d5e5a842e·1d24ed71e · Fable 완료 검증 1차 FAIL(첫 답글 두 번 · Threads 답글 scope 없음) → 고침 07ccae770·c942689cb·5e5fdc1d1 → **2차 PASS** · 2차 비차단 1·2 고침 b1ab76ad5(자체 검증). 판정 docs/FABLE_GATE_QUEUE.md 맨 위. 하니스 check-social-lang 90/90 · autopilot 34/34 · e2e sociallang·socialadmin·socialautopilot 0 · 전/후 비교 `$CLAUDE_JOB_DIR/tmp/compare/after.md`.
   - 운영 반영(다음 배포): migrate-social-lang.js 먼저(배포 슬롯 등록) · 그 뒤 Threads [다시 연결](답글 권한) · 유튜브 [연결] → 첫 올리기.
   - ### Irene 할 일(따로 카드): Meta 인스타 구성 만들기·스레드 답글 권한(todomxlitndo) · 영어 SNS 계정 만들기(todomxlitni3) · LinkedIn 앱(todomxbjchdi). 옛 Meta 카드 todomxkjw0pd 는 뺌.
+  - 12-13 19:20 Irene 운영 .env 에 인스타 열쇠 넣음(configured false = 운영에 새 코드 없음 · 확인: planq.kr locales admin.json 에 lang_conflict 등 새 키 0건). Meta 구성 2103192480366793·리디렉션·Threads threads_manage_replies 완료.
+  - ### 나중에 — 다음 운영 배포 뒤: Threads 한국어 [다시 연결] · Instagram 한국어 [연결] → 시험 1건 → 준비됨 (카드 올림)
   - ### 답 기다림: 영어 계정 영상 — «당분간 글 채널만(A)» 으로 할까요? (askmxlg4i73 · 그동안 A 로 만들어 둠 · B/C 답이 오면 영어 유튜브 자리 잠금 풀기 설계)
 
 ### ✅ (이전) 나중에 — 일시정지로 멈춤 (12-12 · 방 881df350) → 12-13 정기 점검(방 7e1c29d1)이 Fable 재검증 받음: PASS(차단 0) · 판정 docs/FABLE_GATE_QUEUE.md 맨 위
