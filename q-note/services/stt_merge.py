@@ -29,6 +29,8 @@ from typing import Dict, List, Optional
 WATERMARK_SLACK = 0.2   # 초
 HOLD_SEC = 1.2          # 초 — 번역이 늦어지는 상한
 OVERLAP_MIN = 0.3       # 초
+RECENT_SEC = 15.0        # 초 — 늦은 조각과 견줄 이미 내보낸 조각의 범위
+SHORT_OVERLAP_SHARE = 0.5   # 짧은 조각은 자기 길이의 이 비율 이상 겹치면 충돌 (2026-12-13 실측으로 정함)
 TIE_EPS = 0.05
 
 _HANGUL = re.compile(r'[가-힣ㄱ-ㅎㅏ-ㅣ]')
@@ -94,6 +96,9 @@ class Merger:
     self.pending: List[Fragment] = []
     self.last_lang: Optional[str] = None
     self.dropped: List[dict] = []   # 진 단어 기록(본문 없이 언어·길이·신뢰도 — 보정 재료)
+    # 이미 내보낸 조각(최근 RECENT_SEC) — 한 스트림이 HOLD_SEC 넘게 늦으면 먼저 온 쪽이 혼자 판정돼 나간다.
+    #   늦게 온 다른 언어 조각이 같은 소리면 여기와 견준다(2026-12-13 합성 회의 동시 2건 실측 «Sounds good.»+«좋네요.» 이중 기록).
+    self.recent: List[Fragment] = []
 
   def set_alive(self, lang: str, alive: bool):
     """재연결 중인 스트림은 기다리지 않는다."""
@@ -129,9 +134,50 @@ class Merger:
       return []
     # 판정 대상과 겹치는 아직 보류 중인 조각도 비교 상대로 쓴다(같은 소리를 받은 다른 스트림).
     rest = [f for f in self.pending if f not in decide]
-    out = self._resolve(decide, rest)
+    out = self._resolve(self._drop_late_losers(decide), rest)
     self.pending = [f for f in rest if f.words]
+    self._remember(out)
     return out
+
+  def _remember(self, out: List[Fragment]):
+    if not out:
+      return
+    self.recent.extend(out)
+    edge = max(f.end for f in self.recent) - RECENT_SEC
+    self.recent = [f for f in self.recent if f.end >= edge]
+
+  def _drop_late_losers(self, decide: List[Fragment]) -> List[Fragment]:
+    """이미 내보낸 다른 언어 조각과 같은 소리인 늦은 조각 — 지면 겹친 단어를 버린다.
+    이기면 그대로 둔다(내보낸 것은 되돌릴 수 없고, 진짜 말을 잃는 것보다 이중 기록이 낫다)."""
+    if not self.recent:
+      return decide
+    kept = []
+    for f in decide:
+      gone = set()
+      for e in self.recent:
+        if e.lang == f.lang or _overlap(e.start, e.end, f.start, f.end) <= 0:
+          continue
+        fw = [(k, w) for k, w in enumerate(f.words) if any(_overlap(w.start, w.end, x.start, x.end) > 0 for x in e.words)]
+        ew = [w for w in e.words if any(_overlap(w.start, w.end, x.start, x.end) > 0 for _, x in fw)]
+        if not fw or not ew or not self._conflicts([w for _, w in fw], ew):
+          continue
+        if self._pick(e, ew, f, [w for _, w in fw]) is e:
+          gone.update(k for k, _ in fw)
+      if gone:
+        self.dropped.append({'lang': f.lang, 'words': len(gone), 'conf': round(_avg_conf([f.words[k] for k in gone]), 3), 'late': True})
+        f.words = [w for k, w in enumerate(f.words) if k not in gone]
+        f.orig_text = None
+        if not f.words:
+          continue
+        f.start, f.end = f.words[0].start, f.words[-1].end
+      kept.append(f)
+    return kept
+
+  @staticmethod
+  def _conflicts(aw: List[Word], bw: List[Word]) -> bool:
+    span = _overlap(min(w.start for w in aw), max(w.end for w in aw), min(w.start for w in bw), max(w.end for w in bw))
+    short = min(max(w.end for w in aw) - min(w.start for w in aw), max(w.end for w in bw) - min(w.start for w in bw))
+    return span >= min(OVERLAP_MIN, SHORT_OVERLAP_SHARE * short)
 
   def flush(self) -> List[Fragment]:
     """끝(녹음 멈춤·강제 commit): 남은 것 전부 판정."""
@@ -150,9 +196,9 @@ class Merger:
         bw = [(k, w) for k, w in enumerate(b.words) if any(_overlap(w.start, w.end, x.start, x.end) > 0 for x in a.words)]
         if not aw or not bw:
           continue   # 한쪽만 단어가 있음 = 충돌 아님
-        span = _overlap(min(w.start for _, w in aw), max(w.end for _, w in aw),
-                        min(w.start for _, w in bw), max(w.end for _, w in bw))
-        if span < OVERLAP_MIN:
+        # 짧은 맞장구(«네»≈0.3초)는 0.3초를 못 넘겨 두 언어로 다 남았다(2026-12-13 합성 회의 실측 «Ne.»+«네.»).
+        #   짧은 쪽 길이의 절반 이상 겹치면 같은 소리로 본다 — 긴 조각끼리는 종전 0.3초 그대로(_conflicts).
+        if not self._conflicts([w for _, w in aw], [w for _, w in bw]):
           continue
         winner = self._pick(a, [w for _, w in aw], b, [w for _, w in bw])
         loser, lw = (b, bw) if winner is a else (a, aw)

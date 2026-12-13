@@ -67,6 +67,46 @@ check('flush', texts(m.flush()) == [('ko', '끝')])
 check('script ko', script_matches('ko', '안녕') is True and script_matches('ko', 'Thanks') is False)
 check('script en', script_matches('en', 'Thanks') is True and script_matches('en', '안녕') is False and script_matches('en', '15') is None)
 
+# 10) 짧은 맞장구 — 0.3초 못 넘게 겹쳐도 짧은 쪽 절반 이상 겹치면 한 언어만 (2026-12-13 «Ne.»+«네.» 실측)
+m = Merger(['ko', 'en'])
+m.feed('en', 11.5, 12.5, [W('Ne.', 11.93, 12.33, 0.55)], now=12.5)
+m.feed('ko', 11.5, 12.5, [W('네.', 12.09, 12.41, 0.93)], now=12.5)
+check('짧은 맞장구 겹침 = 한 언어만', texts(m.ready(12.6)) == [('ko', '네.')], texts(m.ready(12.6)))
+# 10-b) 대조: 살짝 닿기만 한 짧은 두 말(겹침 < 짧은 쪽 절반)은 둘 다 산다
+m = Merger(['ko', 'en'])
+m.feed('en', 0, 2, [W('Okay.', 0.5, 0.9, 0.95)], now=2)
+m.feed('ko', 0, 2, [W('네.', 0.8, 1.2, 0.93)], now=2)
+check('살짝 닿은 짧은 두 말 = 둘 다', sorted(texts(m.ready(2.1))) == sorted([('en', 'Okay.'), ('ko', '네.')]))
+# 10-c) 대조: 긴 조각끼리 0.2초 겹침은 종전대로 충돌 아님
+m = Merger(['ko', 'en'])
+m.feed('en', 0, 4, [W('Sounds', 0.5, 1.0, 0.95), W('good.', 1.0, 1.6, 0.95)], now=4)
+m.feed('ko', 0, 4, [W('네', 1.4, 2.2, 0.9), W('좋아요', 2.2, 3.0, 0.9)], now=4)
+check('긴 조각 0.2초 겹침 = 둘 다', len(m.ready(4.1)) == 2)
+
+# 11) 한 스트림이 HOLD 넘게 늦음 — 먼저 나간 조각과 같은 소리인 늦은 조각 (2026-12-13 동시 2건 실측 «Sounds good.»+«좋네요.»)
+m = Merger(['ko', 'en'])
+m.feed('en', 178, 180, [W('Sounds', 178.85, 179.2, 0.97), W('good.', 179.2, 179.73, 0.97)], now=180)
+first = m.ready(181.3)                                # ko 가 1.2초 넘게 안 옴 → en 혼자 나감
+m.feed('ko', 178, 180, [W('좋네요.', 178.85, 179.81, 0.62)], now=182)
+late = m.ready(182.1)
+check('늦은 조각이 지면 버림(이중 기록 없음)', texts(first) == [('en', 'Sounds good.')] and late == [], (texts(first), texts(late)))
+check('늦게 진 것도 기록', any(d.get('late') for d in m.dropped), m.dropped)
+# 11-b) 늦은 조각이 이기면 둘 다 남김(진짜 말을 잃지 않음)
+m = Merger(['ko', 'en'])
+m.feed('en', 0, 2, [W('Ne.', 0.5, 1.2, 0.40)], now=2); m.ready(3.3)
+m.feed('ko', 0, 2, [W('네', 0.5, 1.2, 0.95)], now=4)
+check('늦은 조각이 이기면 남김', texts(m.ready(4.1)) == [('ko', '네')])
+# 11-c) 늦었지만 겹치지 않는 조각은 그대로
+m = Merger(['ko', 'en'])
+m.feed('en', 0, 2, [W('Thanks.', 0.5, 1.0, 0.97)], now=2); m.ready(3.3)
+m.feed('ko', 0, 3, [W('네', 2.0, 2.4, 0.6)], now=4)
+check('늦었어도 안 겹치면 남김', texts(m.ready(5.3)) == [('ko', '네')])
+# 11-d) 오래된 기억은 버린다(15초)
+m = Merger(['ko', 'en'])
+for t in range(0, 40, 2):
+  m.feed('en', t, t + 2, [W('a', t + 0.5, t + 1.0, 0.9)], now=t + 2); m.ready(t + 3.3)
+check('최근 15초만 기억', min(f.end for f in m.recent) >= 39.0 - 15 - 2, [f.end for f in m.recent][:3])
+
 # 양성 대조군: 신뢰도 비교를 뒤집으면 3) 이 실패해야 한다
 import services.stt_merge as sm
 orig = sm._avg_conf
