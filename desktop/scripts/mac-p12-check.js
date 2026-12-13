@@ -91,7 +91,7 @@ function main() {
   run('security', ['create-keychain', '-p', 'planq-check', kc]);
   const imp = (file) => run('security', ['import', file, '-k', kc, '-P', pass, '-T', '/usr/bin/codesign'], {});
   let im = imp(p12);
-  if (im.ok) { say('맥 키체인 가져오기 OK'); return finish(tmp, null, kc); }
+  if (im.ok) { say('맥 키체인 가져오기 OK'); checkTrust(kc); return finish(tmp, null, kc); }
   if (!/MAC verification failed|wrong password/i.test(im.err)) fail(`맥 키체인 가져오기 실패: ${im.err.trim().split('\n')[0]}`);
 
   // 암호는 openssl 로 맞았는데 security 만 «wrong password» — 요즘 방식 묶음. 같은 암호로 옛 방식으로 다시 묶는다
@@ -100,7 +100,50 @@ function main() {
   im = imp(legacy);
   if (!im.ok) fail(`다시 묶은 p12 도 맥 키체인 가져오기 실패: ${im.err.trim().split('\n')[0]}`);
   say('다시 묶은 p12 맥 키체인 가져오기 OK');
+  checkTrust(kc);
   return finish(tmp, legacy, kc);
+}
+
+// ⑤ 신뢰 사슬 — 빌드 #4(12-13)가 «1 identities found · 0 valid (CSSMERR_TP_NOT_TRUSTED)» 로 멈춤:
+//   빌드 맥에 Apple «Developer ID Certification Authority» 중간 인증서가 없어 사슬이 끊김.
+//   electron-builder 는 임시 키체인을 사용자 검색 목록에 넣고 find-identity -v 로 고른다 → 사슬은 검색 목록(로그인 키체인)에서 찾는다.
+//   그래서 Apple 공개 중간 인증서(G2·옛 G1)를 받아 지문을 맞춰 본 뒤 로그인 키체인(+ 되면 System)에 넣고, 같은 방식으로 «valid» 를 잰다.
+const APPLE_INTERMEDIATES = [
+  { name: 'Developer ID CA G2', url: 'https://www.apple.com/certificateauthority/DeveloperIDG2CA.cer',
+    sha256: 'F16CD3C54C7F83CEA4BF1A3E6A0819C8AAA8E4A1528FD144715F350643D2DF3A' },
+  { name: 'Developer ID CA (G1)', url: 'https://www.apple.com/certificateauthority/DeveloperIDCA.cer',
+    sha256: '7AFC9D01A62F03A2DE9637936D4AFE68090D2DE18D03F29C88CFB0B1BA63587F' },
+];
+function installIntermediates(dir) {
+  const login = path.join(os.homedir(), 'Library', 'Keychains', 'login.keychain-db');
+  for (const c of APPLE_INTERMEDIATES) {
+    const f = path.join(dir, c.sha256.slice(0, 8) + '.cer');
+    const dl = run('curl', ['-fsSL', '--retry', '3', '-o', f, c.url], {});
+    if (!dl.ok) fail(`Apple 중간 인증서(${c.name}) 내려받기 실패: ${dl.err.trim().split('\n')[0]}`);
+    const got = require('crypto').createHash('sha256').update(fs.readFileSync(f)).digest('hex').toUpperCase();
+    if (got !== c.sha256) fail(`Apple 중간 인증서(${c.name}) 지문이 다르다 — 받지 않음 (${got.slice(0, 16)}…)`);
+    const a = run('security', ['import', f, '-k', login], {});
+    const already = /already exists/i.test(a.err);
+    if (!a.ok && !already) say(`주의: ${c.name} 로그인 키체인에 못 넣음 — ${a.err.trim().split('\n')[0]}`);
+    const sys = run('sudo', ['-n', 'security', 'add-certificates', '-k', '/Library/Keychains/System.keychain', f], {});
+    say(`${c.name}: 로그인 키체인 ${a.ok ? '넣음' : already ? '이미 있음' : '실패'} · System ${sys.ok || /already/i.test(sys.err) ? '있음' : '못 넣음(괜찮음)'}`);
+  }
+}
+function checkTrust(kc) {
+  const before = run('security', ['find-identity', '-v', '-p', 'codesigning', kc], {});
+  const list = run('security', ['list-keychains', '-d', 'user'], {});
+  const cur = list.out.split('\n').map((l) => l.trim().replace(/^"|"$/g, '')).filter(Boolean);
+  run('security', ['list-keychains', '-d', 'user', '-s', kc, ...cur], {});   // electron-builder 와 같은 자리에서 잰다
+  installIntermediates(path.dirname(kc));
+  const after = run('security', ['find-identity', '-v', '-p', 'codesigning', kc], {});
+  run('security', ['list-keychains', '-d', 'user', '-s', ...cur], {});
+  const valid = /Developer ID Application/.test(after.out) && !/0 valid identities found/.test(after.out);
+  say(`서명 신원(중간 인증서 넣기 전): ${(before.out.match(/\d+ valid identities found/) || ['?'])[0]} → 넣은 뒤: ${(after.out.match(/\d+ valid identities found/) || ['?'])[0]}`);
+  if (!valid) {
+    const why = run('security', ['find-identity', '-p', 'codesigning', kc], {}).out.match(/CSSMERR_\w+/);
+    fail(`원인=신뢰 사슬: Developer ID Application 인증서가 «유효» 로 안 잡힘${why ? ` (${why[0]})` : ''} — 키체인에서 인증서가 «이 인증서는 유효합니다» 인지 확인`);
+  }
+  say('서명 신원 유효 — Developer ID Application');
 }
 
 function repack(ossl, p12, tmp, env, legacyFlag) {
