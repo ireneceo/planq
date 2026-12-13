@@ -29,3 +29,9 @@ paths:
   **자동 재시도** = 분류 한 함수 `socialRetry.classify`(어댑터 `commitSteps` — 확정 앞 단계의 일시 실패만 retry · 확정 단계 무응답 = unknown → failed `result_unknown: …`) · 3번(10분·1시간·6시간) · 사람 문 `POST /api/admin/social/posts/:id/(retry|resolve-sent)` · 연속 3건 final 실패면 채널 자동 꺼짐 `socialAutoOff`(감사 social.ready_auto_off).
   **해시태그** = 서버 규칙 `social/hashtags`(LLM 지시문에서 해시태그 뺌 · 옛 메타는 끝 해시태그를 걷어내고 다시 붙임). **나중 연결 채널** = `socialBackfill`(overview `backlog` · `POST /api/admin/social/backfill` 확인 창 뒤 승인). **결과 기록** = `services/social/postView` 한 벌 모양 · 영상 공방 상세 `channels` · 목록 `sns`(`services/video/videoChannels`).
   준비됨 스위치(첫 발송 증명)는 유튜브에도 그대로 — 재시도·백필·자동 발행 어느 것도 우회하지 않는다. 운영 `migrate-social-autopilot.js`(배포 슬롯). 회귀 `node dev-backend/scripts/check-social-autopilot.js`(가짜 공급자 · `--control` 양성 대조) · health-check secrets «SNS 연결 계정»(유튜브 갱신 토큰 포함).
+- **한/영·캐러셀 단계 0~2 (2026-12-13 · docs/SNS_LANG_CAROUSEL_DESIGN.md)** — 칸 `social_accounts.lang·new_account_mode·reply_ok` · `social_posts.lang·link_mode·reply_*·sent_media_count` · 표 `social_draft_sets`(운영 `migrate-social-lang.js` 배포 슬롯 · 유일키 `…, lang, angle`).
+  **글 품질 판 2** = `socialDraft`(ko/en 지시문 — 번역 아님 · 훅 5종 · 자기검토 `social_draft_check`) + 기계 검사 `socialLint` 한 벌(초안·카드 경고 칩 같이) + 저장 `socialDraftSave`(링크 위치 표 §4.6 — 새 계정 모드는 답글·답글·없음).
+  **카드 두 벌** — 순번 없는 본(file·jpg) 기본 · 여러 장일 때만 순번 본(nfile·njpg). 고르는 함수 `socialMedia.cardPath` 하나 · 옛 v1 카드는 승인 때 `cardVariants` 가 다시 그린다(1장으로 나갈 옛 카드는 `card_rerender_needed`).
+  **캐러셀**(threads·instagram·linkedin) = `socialCarousel.buildCardMedia`·`publishWithFallback` — 1장 대체는 분류 `final` 에서만(unknown·retry 금지 — 두 번 게시) · facebook 은 1장.
+  **첫 답글 링크** = 본문과 다른 외부 발송 `socialReply`(점유 UPDATE · reply_unknown 자동 재시도 없음 · 본문 재발송 없음 · 자동 꺼짐·하루 몫에 안 셈) · 사람 문 `POST /posts/:id/reply-retry`. reply_state 를 바꾸는 문은 `socialTransition.noteReply` 하나.
+  발송은 계정 언어 = 게시물 언어만(nextCandidate·recheck·testSend). 회귀 `node dev-backend/scripts/check-social-lang.js`(`--control` 양성 대조) + 기존 check-social-autopilot.

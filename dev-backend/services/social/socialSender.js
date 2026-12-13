@@ -24,6 +24,8 @@ const retry = require('./socialRetry');
 const { channelOf } = require('./channels');
 const { signal, notifyAdmins } = require('./socialNotify');
 const { checkAutoOff } = require('./socialAutoOff');
+const { buildCardMedia, publishWithFallback } = require('./socialCarousel');
+const socialReply = require('./socialReply');
 
 const LOCK = 'social_send';
 const STALE_VIDEO_MS = 30 * 60_000;
@@ -58,7 +60,8 @@ async function nextCandidate(account, quota, singleOfProvider, t, now = new Date
   const ownership = singleOfProvider ? { [Op.or]: [{ account_id: account.id }, { account_id: null }] } : { account_id: account.id };
   const post = await SocialPost.findOne({
     where: {
-      status: 'approved', provider: account.provider,
+      // 언어 자리 — 계정의 언어와 같은 게시물만(SNS_LANG_CAROUSEL §2 · 자리 고르기·준비됨의 언어 축은 단계 4)
+      status: 'approved', provider: account.provider, lang: account.lang || 'ko',
       [Op.and]: [
         ownership,
         // 파일이 없어 되돌린 것은 1시간 쉰다(매 바퀴 같은 것만 붙잡지 않게) — NULL 안전하게 OR 로
@@ -111,7 +114,7 @@ async function claimRound({ onlyAccountId = null, postId = null, userId = null }
 async function recheck(post, account) {
   await account.reload();
   if (account.status !== 'active' || !account.getDataValue('access_token_enc')) return { fail: 'account_inactive' };
-  if (account.provider !== post.provider) return { fail: 'account_mismatch' };
+  if (account.provider !== post.provider || (account.lang || 'ko') !== (post.lang || 'ko')) return { fail: 'account_mismatch' };
   // 유튜브 올리기 — 요청이 아직 링크 대기 ∧ 승인한 판 그대로 ∧ 그 요청에 공개 영상 없음(SNS_AUTOPILOT §2.4)
   if (post.provider === 'youtube') {
     const m = post.media && !Array.isArray(post.media) ? post.media : {};
@@ -146,15 +149,8 @@ async function buildMedia(post, adapter) {
     const issued = await media.issue(post, { type: 'video' });
     return issued ? { type: 'video', url: issued.url, file } : { release: FILE_MISSING };
   }
-  if (post.kind === 'image' || post.kind === 'carousel') {
-    // 카드 여러 장(carousel)이어도 지금은 첫 장 1장 — 캐러셀 게시는 아직 어댑터에 없다
-    const fmt = adapter.imageFormat === 'jpg' ? 'jpg' : 'png';
-    const file = await media.fileFor(post, { type: 'image', index: 0, fmt });
-    if (!file) return { fail: fmt === 'jpg' ? 'jpg_missing' : 'media_missing' };
-    if (adapter.needsFile) return { type: 'image', file };
-    const issued = await media.issue(post, { type: 'image', index: 0, fmt });
-    return issued ? { type: 'image', url: issued.url, file } : { fail: 'media_missing' };
-  }
+  // 카드 — 여러 장(순번 본) + 대체용 1장(순번 없는 본) 또는 1장(순번 없는 본) · socialCarousel (SNS_LANG_CAROUSEL §3.2)
+  if (post.kind === 'image' || post.kind === 'carousel') return buildCardMedia(post, adapter);
   return { type: 'text' };
 }
 
@@ -192,6 +188,7 @@ async function failNow(post, account, reason) {
 async function sendClaimed(post, account, opts = {}) {
   const adapter = adapters[post.provider];
   let title = null;
+  let sent = null;
   try {
     if (!adapter) return await failNow(post, account, 'no_adapter');
     const rc = await recheck(post, account);
@@ -202,14 +199,20 @@ async function sendClaimed(post, account, opts = {}) {
     if (m.release) return await T.releaseClaim(post.id, m.release);
     if (m.fail) return await failNow(post, account, m.fail);
     const accessToken = await tokens.freshAccessToken(account);
-    const r = await adapter.publish({
+    const { r, mediaCount } = await publishWithFallback(adapter, {
       account, post, media: m, accessToken, title: rc.title, opts: opts.adapter || {},
       onProgress: async (p) => { await T.heartbeat(post.id, { containerId: p && p.container_id, step: p && p.step }); },
     });
-    return await T.markSent(post.id, r);
+    sent = await T.markSent(post.id, r, { mediaCount: m.type === 'text' ? null : mediaCount });
   } catch (e) {
     try { return await onSendError(e, post, account, adapter, title); } catch { return null; }
   } finally { signal({ post_id: post.id, article_id: post.article_id, marketing_video_id: post.marketing_video_id, video_project_id: post.video_project_id || null }); }
+  // 첫 답글(링크) — 본문과 다른 외부 발송. 실패해도 본문은 sent 그대로(§3.5)
+  if (sent && sent.reply_state === 'pending') {
+    try { await socialReply.run(sent, account, opts); } catch { /* followUp 이 다시 본다 */ }
+    return SocialPost.findByPk(post.id);
+  }
+  return sent;
 }
 
 let running = false;
@@ -235,7 +238,9 @@ async function tick(opts = {}) {
     }
     // 유튜브 올린 뒤 — 공개 확인 → 자동 발행(SNS_AUTOPILOT §2.5). running 가드 안에서 한 번.
     const follow = await require('../video/youtubeUpload').followUp(opts.followUp || {}).catch((e) => ({ error: scrub(e.message) }));
-    return { stale, claimed: claimed.length, why: why || null, results, follow };
+    // 남은 첫 답글(SNS_LANG_CAROUSEL §3.5) — 본문과 따로, 실패해도 자동 꺼짐·하루 몫에 안 센다
+    const replies = await socialReply.followUp(new Date(), opts).catch((e) => ({ error: scrub(e.message) }));
+    return { stale, claimed: claimed.length, why: why || null, results, follow, replies };
   } finally { running = false; }
 }
 
@@ -250,6 +255,7 @@ async function testSend(accountId, postId, userId, opts = {}) {
   const post = await SocialPost.findByPk(postId);
   if (!post) return { ok: false, reason: 'post_not_found' };
   if (post.provider !== account.provider) return { ok: false, reason: 'provider_mismatch' };
+  if ((post.lang || 'ko') !== (account.lang || 'ko')) return { ok: false, reason: 'lang_mismatch' };
   if (post.status !== 'approved') return { ok: false, reason: `not_approved_${post.status}` };
   if (post.account_id && post.account_id !== account.id) return { ok: false, reason: 'other_account' };
   const { claimed, why } = await claimRound({ onlyAccountId: account.id, postId: post.id, userId });

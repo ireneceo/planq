@@ -278,8 +278,8 @@ router.get('/videos', async (req, res, next) => {
 });
 
 // 본문·첫 댓글 수정(자동저장) — 승인된 것을 고치면 초안으로 돌아간다
-// audit-exempt: socialTransition.editContent 가 같은 트랜잭션에서 social.edit 감사를 남긴다
 //   link_mode(body·reply·none) 를 바꾸면 링크·첫 답글 글은 서버가 다시 짓는다(SNS_LANG_CAROUSEL §4.6 — 화면이 보낸 링크를 쓰지 않는다)
+// audit-exempt: socialTransition.editContent 가 같은 트랜잭션에서 social.edit 감사를 남긴다
 router.patch('/posts/:id', async (req, res, next) => {
   try {
     const b = { ...(req.body || {}) };
@@ -335,6 +335,18 @@ router.post('/posts/:id/:action(approve|mark-posted|cancel|restore)', async (req
 router.post('/posts/:id/retry', async (req, res, next) => {
   try {
     const post = await transition.requeueFailed(Number(req.params.id), req.user.id);
+    await signal(req, { post_id: post.id, article_id: post.article_id, video_project_id: post.video_project_id || null });
+    return successResponse(res, serializePost(post));
+  } catch (e) { return sendTransitionError(res, e, next); }
+});
+// 첫 답글 다시 달기(SNS_LANG_CAROUSEL §3.5) — failed → pending(시도 0) 뒤 곧바로 한 번. 본문은 다시 안 나간다.
+//   «결과 확인 안 됨»(reply_unknown)이면 화면이 «두 번 달릴 수 있음» 확인 창을 먼저 띄운다. 외부 발송이라 발송 켜짐일 때만.
+// audit-exempt: socialTransition.requeueReply(noteReply) 가 같은 트랜잭션에서 social.reply_requeue 감사를 남긴다
+router.post('/posts/:id/reply-retry', async (req, res, next) => {
+  try {
+    if (!require('../services/social/socialSettings').publishEnabled()) return errorResponse(res, 'publish_disabled', 409);
+    const post = await transition.requeueReply(Number(req.params.id), req.user.id);
+    setImmediate(() => { require('../services/social/socialReply').run(post).catch(() => {}); });
     await signal(req, { post_id: post.id, article_id: post.article_id, video_project_id: post.video_project_id || null });
     return successResponse(res, serializePost(post));
   } catch (e) { return sendTransitionError(res, e, next); }

@@ -1,0 +1,392 @@
+// SNS 한/영·캐러셀 회귀 하니스 (docs/SNS_LANG_CAROUSEL_DESIGN.md §5.1 — 단계 0~2 몫: 5~12·14·15·16 + 언어 자리 가드).
+//   로컬 가짜 공급자(127.0.0.1 임의 포트) + setHostsForTest · socialSender.testSend(wait)·socialReply 를 직접 부른다.
+//   ★ 진짜 Meta·LinkedIn 은 부르지 않는다. 관리자 알림은 이 프로세스 안에서 가로채 센다(메일·푸시 안 나감).
+//   카드는 시험 파일(무작위 바이트 — 순번 없는 본/순번 본이 서로 다른 내용)로 만들어 «어느 본이 나갔나» 를 해시로 가른다.
+//   시험 행은 «[확인용]» 계정·게시물 — 끝나면 지운다.
+//   (설계는 check-social-autopilot 의 가짜 공급자를 scripts/lib 로 빼서 같이 쓰라고 했지만, 초록인 그 하니스를 건드리지 않으려고 이 파일에 따로 둔다.)
+//
+//   사용: cd dev-backend && node scripts/check-social-lang.js [--control]
+//     --control = 양성 대조(item 8): 분류를 일부러 'final' 로 바꿔 «무응답이면 1장 대체 금지» 검사가 FAIL 하는지 본다(FAIL 이면 대조 성공 = exit 0).
+require('dotenv').config({ path: require('path').join(__dirname, '..', '.env') });
+process.env.SOCIAL_PUBLISH_ENABLED = '1';
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+
+const CONTROL = process.argv.includes('--control');
+const M = require('../models');
+const { sequelize } = require('../config/database');
+const { encrypt } = require('../services/encryption');
+const providers = require('../services/social/socialProviders');
+const retry = require('../services/social/socialRetry');
+const sender = require('../services/social/socialSender');
+const socialReply = require('../services/social/socialReply');
+const socialMedia = require('../services/social/socialMedia');
+const lint = require('../services/social/socialLint');
+const { linkModeFor } = require('../services/social/socialDraftSave');
+const { composeText } = require('../services/social/adapters/common');
+
+const TAG = '[확인용]';
+const ADMIN_ID = 14;
+const ADAPTER = { pollMs: 0, pollMax: 3 };
+const results = [];
+const notes = [];
+function ok(item, name, cond, detail) { results.push({ item, name, pass: !!cond, detail }); console.log(`${cond ? 'PASS' : 'FAIL'} [${item}] ${name}${detail !== undefined ? ` — ${typeof detail === 'string' ? detail : JSON.stringify(detail)}` : ''}`); }
+require('../services/platformNotify').notifyPlatformAdmins = async (o) => { notes.push(o); return { sent: 0 }; };
+
+// ── 가짜 공급자 ─────────────────────────────────────────────
+let hits = {};
+let plan = {};
+let seen = [];            // {key, form|json, image_abs?, sha?}
+const kindOf = {};        // 컨테이너 id → 'item'|'carousel'|'single'|'reply'
+let seq = 0;
+let PORT = 0;
+const take = (key) => { hits[key] = (hits[key] || 0) + 1; const q = plan[key]; return q && q.length ? q.shift() : 'ok'; };
+function send(res, status, json, headers = {}) { res.writeHead(status, { 'Content-Type': 'application/json', ...headers }); res.end(json === undefined ? '' : JSON.stringify(json)); }
+function fail(res, act) {
+  if (act === 'destroy') { res.socket.destroy(); return true; }
+  if (typeof act === 'number') { send(res, act, { error: { message: `fake_${act}` } }); return true; }
+  return false;
+}
+const sha = (buf) => crypto.createHash('sha256').update(buf).digest('hex');
+async function absOfUrl(u) {
+  const tok = String(u || '').split('/').pop();
+  const r = await socialMedia.resolve(tok);
+  return r ? r.abs : null;
+}
+const server = http.createServer((req, res) => {
+  const chunks = [];
+  req.on('data', (c) => chunks.push(c));
+  req.on('end', async () => {
+    const raw = Buffer.concat(chunks);
+    const u = new URL(req.url, 'http://x');
+    const p = u.pathname;
+    const m = req.method;
+    const form = Object.fromEntries(new URLSearchParams((req.headers['content-type'] || '').includes('urlencoded') ? raw.toString() : ''));
+    let json = null; try { if ((req.headers['content-type'] || '').includes('json')) json = JSON.parse(raw.toString()); } catch { json = null; }
+    // Threads · Instagram — 같은 모양(컨테이너 → 상태 → 게시)
+    const meta = /^\/(th\/v1\.0|ig\/v27\.0)\/([^/]+)\/(threads|media)$/.exec(p);
+    if (m === 'POST' && meta) {
+      const ch = meta[1].startsWith('th') ? 'threads' : 'instagram';
+      const k = form.reply_to_id ? 'reply' : form.is_carousel_item ? 'item' : form.media_type === 'CAROUSEL' ? 'carousel' : 'single';
+      if (fail(res, take(`${ch}:${k}`))) return;
+      const rec = { key: `${ch}:${k}`, form };
+      if (form.image_url) rec.image_abs = await absOfUrl(form.image_url);
+      seen.push(rec);
+      const id = `${ch === 'threads' ? 'thc' : 'igc'}${++seq}`;
+      kindOf[id] = k;
+      return send(res, 200, { id });
+    }
+    const pub = /^\/(th\/v1\.0|ig\/v27\.0)\/[^/]+\/(threads_publish|media_publish)$/.exec(p);
+    if (m === 'POST' && pub) {
+      const ch = pub[1].startsWith('th') ? 'threads' : 'instagram';
+      const k = kindOf[form.creation_id] === 'reply' ? `${ch}:reply_publish` : `${ch}:publish`;
+      if (fail(res, take(k))) return;
+      seen.push({ key: k, form });
+      return send(res, 200, { id: `${ch === 'threads' ? 'thp' : 'igp'}${++seq}` });
+    }
+    if (m === 'GET' && /^\/(th\/v1\.0|ig\/v27\.0)\/(thc|igc)/.test(p)) { if (fail(res, take('status'))) return; return send(res, 200, { status: 'FINISHED', status_code: 'FINISHED' }); }
+    if (m === 'GET' && /^\/(th\/v1\.0|ig\/v27\.0)\/(thp|igp)/.test(p)) return send(res, 200, { permalink: `https://www.threads.net/@planq/post/${p.split('/').pop()}` });
+    // Facebook 사진
+    if (m === 'POST' && /^\/fb\/v27\.0\/[^/]+\/photos$/.test(p)) {
+      if (fail(res, take('facebook:photo'))) return;
+      seen.push({ key: 'facebook:photo', form, image_abs: await absOfUrl(form.url) });
+      return send(res, 200, { id: `fbph${++seq}`, post_id: `fbp_${seq}` });
+    }
+    // LinkedIn
+    if (m === 'POST' && p === '/la/rest/images') { if (fail(res, take('linkedin:image_init'))) return; const n = ++seq; return send(res, 200, { value: { uploadUrl: `http://127.0.0.1:${PORT}/la/up/${n}`, image: `urn:li:image:${n}` } }); }
+    if (m === 'PUT' && p.startsWith('/la/up/')) { if (fail(res, take('linkedin:image_put'))) return; seen.push({ key: 'linkedin:image_put', sha: sha(raw) }); return send(res, 201, undefined, { etag: `"e${++seq}"` }); }
+    if (m === 'POST' && p === '/la/rest/posts') { if (fail(res, take('linkedin:post'))) return; seen.push({ key: 'linkedin:post', json }); return send(res, 201, {}, { 'x-restli-id': `urn:li:share:${++seq}` }); }
+    if (m === 'POST' && /^\/la\/rest\/socialActions\/.+\/comments$/.test(p)) { if (fail(res, take('linkedin:comment'))) return; seen.push({ key: 'linkedin:comment', json, parent: decodeURIComponent(p.split('/')[4]) }); return send(res, 201, {}, { 'x-restli-id': `urn:li:comment:${++seq}` }); }
+    return send(res, 404, { error: { message: 'no_route' } });
+  });
+});
+const reset = (p = {}) => { hits = {}; plan = p; seen = []; notes.length = 0; };
+const H = (k) => hits[k] || 0;
+
+// ── 픽스처 ─────────────────────────────────────────────
+const made = { accounts: [], posts: [] };
+let ART = null;
+let DIR_REL = null;
+let origSettings = null;
+let CARDS = null;          // v2 media 4장
+let FILES = null;          // {plain:[sha png], num:[sha png], plainJpg:[abs], numJpg:[abs], plainAbs, numAbs}
+let LEGACY = null;         // v1 media 4장(file = 순번이 구워진 본)
+
+function writeCards() {
+  DIR_REL = path.join('social', `chk-lang-${crypto.randomBytes(6).toString('hex')}`);
+  const abs = path.join(__dirname, '..', 'uploads', DIR_REL);
+  fs.mkdirSync(abs, { recursive: true });
+  const w = (name) => { fs.writeFileSync(path.join(abs, name), crypto.randomBytes(2048)); return path.join(abs, name); };
+  CARDS = []; LEGACY = [];
+  FILES = { plainAbs: [], numAbs: [], plainJpg: [], numJpg: [] };
+  for (let i = 0; i < 4; i += 1) {
+    FILES.plainAbs.push(w(`c${i}.png`)); FILES.numAbs.push(w(`c${i}-n.png`)); FILES.plainJpg.push(w(`c${i}.jpg`)); FILES.numJpg.push(w(`c${i}-n.jpg`));
+    const card = { template: 'problem', headline: `${TAG} 카드 ${i + 1} 제목`, sub: '부제' };
+    CARDS.push({ v: 2, file: path.join(DIR_REL, `c${i}.png`), jpg: path.join(DIR_REL, `c${i}.jpg`), nfile: path.join(DIR_REL, `c${i}-n.png`), njpg: path.join(DIR_REL, `c${i}-n.jpg`), w: 1080, h: 1350, mime: 'image/png', template: 'problem', card });
+    LEGACY.push({ file: path.join(DIR_REL, `c${i}-n.png`), jpg: path.join(DIR_REL, `c${i}-n.jpg`), w: 1080, h: 1350, mime: 'image/png', template: 'problem', card });
+  }
+}
+
+async function account(provider, extra = {}) {
+  await M.SocialAccount.update({ status: 'revoked' }, { where: { id: made.accounts, provider } });
+  const a = await M.SocialAccount.create({
+    provider, external_id: `${TAG}${provider}-${crypto.randomBytes(4).toString('hex')}`, display_name: `${TAG} ${provider}`,
+    access_token_enc: encrypt(`tok-${provider}`), status: 'active', connected_by: ADMIN_ID, connected_at: new Date(), ...extra,
+  });
+  made.accounts.push(a.id);
+  return a;
+}
+async function post(provider, acc, { kind = 'carousel', media = CARDS, linkMode = null, firstComment = null, lang = 'ko', body = null } = {}) {
+  const p = await M.SocialPost.create({
+    article_id: ART, provider, account_id: acc ? acc.id : null, kind, lang, angle: 2000 + made.posts.length,
+    body: body || `${TAG} 시험 본문 ${made.posts.length}`, media: kind === 'text' ? null : media, link_mode: linkMode,
+    link_url: linkMode ? 'https://planq.kr/insights/x/' : null, first_comment: firstComment,
+    status: 'approved', approved_by: ADMIN_ID, approved_at: new Date(), created_by: ADMIN_ID,
+  });
+  made.posts.push(p.id);
+  return p;
+}
+const send1 = async (acc, p) => (await sender.testSend(acc.id, p.id, ADMIN_ID, { wait: true, adapter: ADAPTER })).post;
+const reload = (id) => M.SocialPost.findByPk(id);
+const logs = async (id, action) => M.SocialPostLog.count({ where: { post_id: id, action } });
+
+// ── 항목 ─────────────────────────────────────────────
+async function item5() {
+  for (const ch of ['threads', 'instagram']) {
+    reset();
+    const a = await account(ch);
+    const p = await post(ch, a);
+    const done = await send1(a, p);
+    const items = seen.filter((x) => x.key === `${ch}:item`);
+    const car = seen.find((x) => x.key === `${ch}:carousel`);
+    const want = ch === 'instagram' ? FILES.numJpg : FILES.numAbs;
+    ok(5, `${ch} 캐러셀 — 낱장 4 + 캐러셀 1 + 게시 1 · children 4 · sent_media_count 4`, done && done.status === 'sent' && items.length === 4 && H(`${ch}:carousel`) === 1 && H(`${ch}:publish`) === 1 && car && car.form.children.split(',').length === 4 && done.sent_media_count === 4, { status: done && done.status, items: items.length, publish: H(`${ch}:publish`), n: done && done.sent_media_count, err: done && done.error_message });
+    ok(5, `${ch} 낱장 공개 주소 = 순번 본`, items.length === 4 && items.every((x, i) => x.image_abs === want[i]), items.map((x) => x.image_abs && path.basename(x.image_abs)));
+  }
+  reset();
+  const a = await account('linkedin');
+  const p = await post('linkedin', a);
+  const done = await send1(a, p);
+  const puts = seen.filter((x) => x.key === 'linkedin:image_put').map((x) => x.sha);
+  const body = (seen.find((x) => x.key === 'linkedin:post') || {}).json;
+  const imgs = body && body.content && body.content.multiImage && body.content.multiImage.images;
+  ok(5, 'linkedin multiImage 4장 · altText = 카드 제목 · sent_media_count 4', done && done.status === 'sent' && imgs && imgs.length === 4 && imgs[0].altText.includes('카드 1') && done.sent_media_count === 4, { status: done && done.status, imgs: imgs && imgs.length, err: done && done.error_message });
+  ok(5, 'linkedin 올린 바이트 = 순번 본(해시)', puts.length === 4 && puts.every((h, i) => h === sha(fs.readFileSync(FILES.numAbs[i]))), puts.length);
+}
+
+async function item6() {
+  reset();
+  const a = await account('facebook');
+  const p = await post('facebook', a);   // kind carousel 이어도 facebook 은 1장
+  const done = await send1(a, p);
+  const ph = seen.find((x) => x.key === 'facebook:photo');
+  ok(6, 'facebook — 순번 없는 0번 1장 · sent_media_count 1', done && done.status === 'sent' && H('facebook:photo') === 1 && ph && ph.image_abs === FILES.plainAbs[0] && done.sent_media_count === 1, { status: done && done.status, file: ph && ph.image_abs && path.basename(ph.image_abs), err: done && done.error_message });
+  reset();
+  const t = await account('threads');
+  const q = await post('threads', t, { kind: 'image', media: CARDS.slice(0, 1) });
+  const d2 = await send1(t, q);
+  const s = seen.find((x) => x.key === 'threads:single');
+  ok(6, 'threads 이미지 1장 — 순번 없는 본', d2 && d2.status === 'sent' && s && s.image_abs === FILES.plainAbs[0] && H('threads:item') === 0, { file: s && s.image_abs && path.basename(s.image_abs) });
+}
+
+async function item7() {
+  reset({ 'threads:carousel': [400] });
+  const a = await account('threads');
+  const p = await post('threads', a);
+  const done = await send1(a, p);
+  const single = seen.find((x) => x.key === 'threads:single');
+  ok(7, '캐러셀 400 → 같은 시도에서 1장 대체 · sent · sent_media_count 1 · 게시 1번', done && done.status === 'sent' && done.sent_media_count === 1 && H('threads:publish') === 1 && single && single.image_abs === FILES.plainAbs[0], { status: done && done.status, publish: H('threads:publish'), n: done && done.sent_media_count, err: done && done.error_message });
+  ok(7, '원장 carousel_fallback 1줄', (await logs(p.id, 'carousel_fallback')) === 1);
+}
+
+async function item8() {
+  reset({ 'threads:publish': ['destroy'] });
+  const a = await account('threads');
+  const p = await post('threads', a);
+  const done = await send1(a, p);
+  ok(8, '캐러셀 게시 무응답 → failed result_unknown · 1장 대체 0번 · 게시 호출 1번', done && done.status === 'failed' && /^result_unknown/.test(done.error_message || '') && H('threads:single') === 0 && H('threads:publish') === 1, { status: done && done.status, err: done && done.error_message, single: H('threads:single'), publish: H('threads:publish') });
+}
+
+async function item9() {
+  reset({ 'threads:item': [500] });
+  const a = await account('threads');
+  const p = await post('threads', a);
+  const done = await send1(a, p);
+  ok(9, '낱장 500 → 재시도 예약(approved + next_attempt_at) · 1장 대체 0', done && done.status === 'approved' && done.next_attempt_at && H('threads:single') === 0 && H('threads:publish') === 0, { status: done && done.status, single: H('threads:single') });
+}
+
+async function item10() {
+  reset();
+  const a = await account('facebook');
+  const p = await post('facebook', a, { media: LEGACY });
+  const done = await send1(a, p);
+  ok(10, '옛 카드 1장 대상 → failed card_rerender_needed · 외부 호출 0', done && done.status === 'failed' && done.error_message === 'card_rerender_needed' && H('facebook:photo') === 0, { status: done && done.status, err: done && done.error_message });
+  reset();
+  const t = await account('threads');
+  const q = await post('threads', t, { media: LEGACY });
+  const d2 = await send1(t, q);
+  const items = seen.filter((x) => x.key === 'threads:item');
+  ok(10, '옛 카드 캐러셀 대상 → 그대로 나감(구워진 순번 본) · 대체본 없음', d2 && d2.status === 'sent' && items.length === 4 && items.every((x, i) => x.image_abs === FILES.numAbs[i]) && d2.sent_media_count === 4, { status: d2 && d2.status, err: d2 && d2.error_message });
+}
+
+const RC = 'Full write-up here:\nhttps://planq.kr/insights/x/';
+async function item11() {
+  reset();
+  let a = await account('threads');
+  let p = await post('threads', a, { kind: 'text', linkMode: 'reply', firstComment: RC });
+  let done = await send1(a, p);
+  const rp = seen.find((x) => x.key === 'threads:reply');
+  ok(11, 'threads 본문 sent 뒤 답글 1번 · done · reply_to_id = 게시물 id · 본문에 링크 없음', done && done.status === 'sent' && done.reply_state === 'done' && H('threads:reply_publish') === 1 && rp && rp.form.reply_to_id === done.external_post_id && !/planq\.kr/.test((seen.find((x) => x.key === 'threads:single') || { form: {} }).form.text || ''), { status: done && done.status, reply: done && done.reply_state, err: done && done.reply_error });
+  ok(11, '답글 성공 → 계정 reply_ok = 1', (await M.SocialAccount.findByPk(a.id)).reply_ok === true);
+
+  reset({ 'threads:reply': [500] });
+  a = await account('threads');
+  p = await post('threads', a, { kind: 'text', linkMode: 'reply', firstComment: RC });
+  done = await send1(a, p);
+  const mid = done && done.reply_state;
+  await socialReply.followUp(new Date(Date.now() + 11 * 60_000), { adapter: ADAPTER });
+  done = await reload(p.id);
+  ok(11, '답글 500 → pending → followUp 에서 done · 답글 게시 1번', mid === 'pending' && done.reply_state === 'done' && H('threads:reply_publish') === 1, { mid, end: done.reply_state, pubs: H('threads:reply_publish') });
+
+  reset({ 'threads:reply': [403] });
+  a = await account('threads');
+  p = await post('threads', a, { kind: 'text', linkMode: 'reply', firstComment: RC });
+  done = await send1(a, p);
+  ok(11, '답글 403 → failed · reply_ok 0 · 알림 1 · 본문 재발송 0', done.status === 'sent' && done.reply_state === 'failed' && (await M.SocialAccount.findByPk(a.id)).reply_ok === false && notes.filter((n) => /링크 답글/.test(n.title || '')).length === 1 && H('threads:publish') === 1, { reply: done.reply_state, err: done.reply_error, pubs: H('threads:publish') });
+
+  reset({ 'threads:reply_publish': ['destroy'] });
+  a = await account('threads');
+  p = await post('threads', a, { kind: 'text', linkMode: 'reply', firstComment: RC });
+  done = await send1(a, p);
+  await socialReply.followUp(new Date(Date.now() + 11 * 60_000), { adapter: ADAPTER });
+  const end = await reload(p.id);
+  ok(11, '답글 게시 무응답 → failed reply_unknown · 자동 재시도 0', end.reply_state === 'failed' && /^reply_unknown/.test(end.reply_error || '') && H('threads:reply_publish') === 1 && H('threads:reply') === 1, { err: end.reply_error, pubs: H('threads:reply_publish') });
+
+  // 동시에 두 번 — 점유 UPDATE 로 한 번만
+  reset();
+  a = await account('threads');
+  p = await post('threads', a, { kind: 'text', linkMode: 'reply', firstComment: RC });
+  await p.update({ status: 'sent', sent_at: new Date(), external_post_id: 'thp-pre', reply_state: 'pending', reply_attempts: 0 });
+  await Promise.all([socialReply.run(p, a, { adapter: ADAPTER }), socialReply.run(p, a, { adapter: ADAPTER })]);
+  ok(11, '동시에 두 번 불러도 답글 1개', H('threads:reply_publish') === 1 && (await reload(p.id)).reply_state === 'done', { pubs: H('threads:reply_publish') });
+
+  reset();
+  const l = await account('linkedin');
+  const lp = await post('linkedin', l, { kind: 'text', linkMode: 'reply', firstComment: RC });
+  const ld = await send1(l, lp);
+  const c = seen.find((x) => x.key === 'linkedin:comment');
+  ok(11, 'linkedin 회사 이름 댓글 1번 · done', ld.reply_state === 'done' && H('linkedin:comment') === 1 && c && c.parent === ld.external_post_id && /organization/.test(c.json.actor), { reply: ld.reply_state, err: ld.reply_error });
+}
+
+async function item12() {
+  const seq3 = [0, 1, 2].map((nth) => linkModeFor({ provider: 'threads', lang: 'ko', account: { new_account_mode: true, reply_ok: null }, hasEnPage: true, nth }));
+  ok(12, '새 계정 모드 3건 → reply·reply·none', seq3.join(',') === 'reply,reply,none', seq3);
+  const off = ['threads', 'linkedin', 'instagram', 'facebook'].map((pr) => linkModeFor({ provider: pr, lang: 'ko', account: { new_account_mode: false, reply_ok: null }, hasEnPage: true, nth: 0 }));
+  ok(12, '모드 끔 → threads body · linkedin reply · instagram none · facebook body', off.join(',') === 'body,reply,none,body', off);
+  ok(12, '답글 못 다는 자리(reply_ok 0) → none', linkModeFor({ provider: 'threads', lang: 'ko', account: { new_account_mode: true, reply_ok: false }, hasEnPage: true, nth: 0 }) === 'none');
+  ok(12, '영어 페이지 없는 en → none', linkModeFor({ provider: 'linkedin', lang: 'en', account: null, hasEnPage: false, nth: 0 }) === 'none');
+  const L = 'https://planq.kr/insights/x/';
+  const t = (mode, body = '본문 끝\n\n#회의록') => composeText({ provider: 'threads', body, link_mode: mode, link_url: L });
+  const cnt = (s) => s.split(L).length - 1;
+  ok(12, 'none·reply 본문에 주소 0 · body 는 해시태그 앞 1번 · 이미 있으면 안 붙임', cnt(t('none')) === 0 && cnt(t('reply')) === 0 && cnt(t('body')) === 1 && t('body').endsWith('#회의록') && cnt(t('body', `본문 ${L}`)) === 1, t('body'));
+  ok(12, '옛 행(link_mode NULL) = 종전 그대로(끝에 덧붙임)', t(null) === `본문 끝\n\n#회의록\n\n${L}`, t(null));
+}
+
+async function item14() {
+  const [[mv]] = await sequelize.query('SELECT id FROM marketing_videos ORDER BY id LIMIT 1');
+  if (!mv) { ok(14, '유일키 — 영상 없음(미측정)', false, 'no marketing_videos'); return; }
+  const ins = (lang) => sequelize.query(`INSERT INTO social_posts (marketing_video_id, provider, lang, angle, kind, body, status, created_by, created_at, updated_at) VALUES (?, 'threads', ?, 31999, 'text', '${TAG} 유일키', 'canceled', ?, NOW(), NOW())`, { replacements: [mv.id, lang, ADMIN_ID] });
+  let ko = false; let en = false; let dup = false;
+  try { await ins('ko'); ko = true; await ins('en'); en = true; await ins('ko'); } catch (e) { dup = e.name === 'SequelizeUniqueConstraintError' || /Duplicate/.test(String((e.original && e.original.message) || e.message)); }
+  await sequelize.query('DELETE FROM social_posts WHERE marketing_video_id = ? AND angle = 31999', { replacements: [mv.id] });
+  ok(14, '같은 영상·채널·angle — ko·en 한 행씩 됨 · 같은 언어 둘은 거절', ko && en && dup, { ko, en, dup });
+}
+
+async function item15() {
+  const hooks = [['scene', '회의 끝나고 정리만 한 시간'], ['myth', '회의록이 있으면 된다는 착각'], ['loss', '놓친 질문 하나가 계약을 막는다'], ['number', '결정 셋 중 둘은 업무가 안 된다'], ['question', '팀 회의록은 업무가 되고 있나요']].map(([type, text]) => ({ type, text }));
+  const good = { hooks, cards: [], channels: { threads: { hook_index: 4, body: '팀 회의록은 업무가 되고 있나요\n\n결정을 그 자리에서 담당과 마감으로 바꿔 보세요.\n\n다음 회의에서 하나만 바꾼다면 무엇인가요?' } } };
+  const codes = (d) => lint.codes(lint.check(d, { body: '' }, { lang: 'ko', newAccount: { threads: true } }));
+  ok(15, '좋은 초안 위반 0', codes(good).length === 0, codes(good));
+  const bad = (body) => codes({ ...good, channels: { threads: { hook_index: 4, body } } });
+  const cases = [
+    ['threads_no_question', '팀 회의록은 업무가 되고 있나요\n\n결정을 바꿔 보세요.'],
+    ['url', '팀 회의록은 업무가 되고 있나요\n\nhttps://planq.kr 에서 보세요\n\n어떤가요?'],
+    ['first_line_mismatch', '전혀 다른 첫 줄\n\n어떤가요?'],
+    ['first_line_product', 'PlanQ 로 회의록을 바꾸세요\n\n어떤가요?'],
+  ];
+  for (const [code, body] of cases) ok(15, `${code} 잡힘`, bad(body).includes(code), bad(body));
+  const hk = codes({ ...good, hooks: hooks.slice(0, 4) });
+  ok(15, 'hooks_count 잡힘', hk.includes('hooks_count'), hk);
+}
+
+async function item16() {
+  const jwt = require('jsonwebtoken');
+  const member = await M.User.findOne({ where: { email: 'member1@test.planq.kr' }, attributes: ['id'] });
+  const tok = jwt.sign({ userId: member.id, id: member.id }, process.env.JWT_SECRET, { expiresIn: '10m' });
+  const call = async (method, url, body) => (await fetch(`http://localhost:3003${url}`, { method, headers: { Authorization: `Bearer ${tok}`, 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined })).status;
+  const codes = [await call('POST', '/api/admin/social/posts/1/reply-retry'), await call('PUT', '/api/admin/social/accounts/1', { new_account_mode: false }), await call('POST', '/api/admin/social/articles/1/drafts', { lang: 'en' }), await call('PATCH', '/api/admin/social/posts/1', { link_mode: 'none' })];
+  ok(16, '새·바뀐 라우트 비관리자 403', codes.every((c) => c === 403), codes);
+}
+
+async function itemLang() {
+  reset();
+  const a = await account('threads', { lang: 'ko' });
+  const p = await post('threads', a, { kind: 'text', lang: 'en' });
+  const r = await sender.testSend(a.id, p.id, ADMIN_ID, { wait: true, adapter: ADAPTER });
+  ok('L', 'en 게시물을 ko 계정으로 시험 보내기 → lang_mismatch · 외부 호출 0', !r.ok && r.reason === 'lang_mismatch' && Object.keys(hits).length === 0, r);
+  const { nextCandidate } = sender;
+  const c = await nextCandidate(a, 5, true, null);
+  ok('L', 'ko 계정의 다음 후보에 en 게시물이 안 집힘', !(c.post && c.post.id === p.id), c.post ? c.post.id : c.why);
+}
+
+// ── 실행 ─────────────────────────────────────────────
+(async () => {
+  let code = 1;
+  try {
+    await new Promise((r) => server.listen(0, '127.0.0.1', r));
+    PORT = server.address().port;
+    const base = `http://127.0.0.1:${PORT}`;
+    providers.setHostsForTest({ threadsGraph: `${base}/th`, fbGraph: `${base}/fb`, fbVideo: `${base}/fb`, liApi: `${base}/la`, liWww: `${base}/lw`, igGraph: `${base}/ig` });
+    process.env.SOCIAL_MEDIA_BASE_URL = base;
+    const { BLOG_WHERE } = require('../services/publicContent');
+    ART = (await M.HelpArticle.findOne({ where: BLOG_WHERE, attributes: ['id'] })).id;
+    const ps = await M.PlatformSetting.findOne({ order: [['id', 'ASC']] });
+    origSettings = { social_ready: ps.social_ready, social_daily_quota: ps.social_daily_quota };
+    writeCards();
+    if (CONTROL) {
+      retry.classify = () => 'final';   // 무응답도 «확실히 거절» 로 보게 — item 8 이 FAIL 해야 검사가 진짜다
+      await item8();
+    } else {
+      await item5(); await item6(); await item7(); await item8(); await item9(); await item10();
+      await item11(); await item12(); await item14(); await item15(); await item16(); await itemLang();
+    }
+    const failed = results.filter((r) => !r.pass);
+    if (CONTROL) {
+      const c8 = results.filter((r) => r.item === 8);
+      const caught = c8.length && c8.every((r) => !r.pass);
+      console.log(`\n양성 대조: 분류=final 일 때 item 8 ${caught ? 'FAIL — 검사가 «무응답 뒤 1장 대체(두 번 게시)» 를 잡는다(대조 성공)' : 'PASS — 검사가 못 잡는다(대조 실패)'}`);
+      code = caught ? 0 : 1;
+    } else {
+      console.log(`\n${results.length - failed.length}/${results.length} 통과`);
+      code = failed.length ? 1 : 0;
+    }
+  } catch (e) {
+    console.error('하니스 오류:', e.stack || e.message);
+  } finally {
+    try {
+      if (made.posts.length) {
+        await M.SocialPostLog.destroy({ where: { post_id: made.posts } });
+        await M.SocialPost.destroy({ where: { id: made.posts } });
+      }
+      if (made.accounts.length) await M.SocialAccount.destroy({ where: { id: made.accounts } });
+      if (origSettings) await (await M.PlatformSetting.findOne({ order: [['id', 'ASC']] })).update(origSettings);
+      if (DIR_REL) fs.rmSync(path.join(__dirname, '..', 'uploads', DIR_REL), { recursive: true, force: true });
+      const left = (made.accounts.length ? await M.SocialAccount.count({ where: { id: made.accounts } }) : 0) + (made.posts.length ? await M.SocialPost.count({ where: { id: made.posts } }) : 0);
+      console.log(`정리: 게시물 ${made.posts.length} · 계정 ${made.accounts.length} · 남은 [확인용] ${left}`);
+    } catch (e) { console.error('정리 실패:', e.message); code = 1; }
+    server.close();
+    process.exit(code);
+  }
+})();

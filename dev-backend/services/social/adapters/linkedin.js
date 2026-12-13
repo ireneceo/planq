@@ -4,6 +4,8 @@
 //     이미지 https://learn.microsoft.com/en-us/linkedin/marketing/community-management/shares/images-api  (initializeUpload → uploadUrl 로 PUT)
 //     영상  https://learn.microsoft.com/en-us/linkedin/marketing/community-management/shares/videos-api  (initializeUpload → 조각 PUT·ETag → finalizeUpload → GET 상태 AVAILABLE)
 //     본문  https://learn.microsoft.com/en-us/linkedin/marketing/community-management/shares/little-text-format  (예약 문자 \ 로 escape — #단어 해시태그는 살림)
+//     여러 장 https://learn.microsoft.com/en-us/linkedin/marketing/community-management/shares/multiimage-post-api  (content.multiImage.images[{id, altText}] · 2~20장)
+//     댓글  https://learn.microsoft.com/en-us/linkedin/marketing/community-management/shares/comments-api  (POST /rest/socialActions/{urn}/comments · actor = 회사)
 //   공개 주소가 필요 없다(바이트를 우리가 올린다). 헤더 LinkedIn-Version(YYYYMM) · X-Restli-Protocol-Version 2.0.0.
 const fs = require('fs');
 const { request, SocialApiError } = require('../socialHttp');
@@ -37,6 +39,23 @@ async function createPost(accessToken, payload) {
   return { external_post_id: urn, external_url: `https://www.linkedin.com/feed/update/${urn}/` };
 }
 
+async function uploadImage(owner, file, accessToken) {
+  const init = (await request('POST', `${HOSTS.liApi}/rest/images`, { query: { action: 'initializeUpload' }, json: { initializeUploadRequest: { owner } }, headers: liHeaders(accessToken), step: 'image_init' })).body.value;
+  await putBytes(init.uploadUrl, fs.readFileSync(file), accessToken, 'image_put');
+  return init.image;
+}
+
+/** 첫 댓글(링크) — 회사 이름으로 내 글에. 확정 단계 comment (SNS_LANG_CAROUSEL §3.5) */
+async function reply({ account, accessToken, parentId, text }) {
+  const owner = `urn:li:organization:${account.external_id}`;
+  const r = await request('POST', `${HOSTS.liApi}/rest/socialActions/${encodeURIComponent(parentId)}/comments`, {
+    json: { actor: owner, object: parentId, message: { text: littleEscape(text) } }, headers: liHeaders(accessToken), step: 'comment',
+  });
+  const id = r.headers.get('x-restli-id') || (r.body && (r.body.commentUrn || r.body.id)) || null;
+  if (!id) throw new SocialApiError('no_comment_id', { status: r.status, step: 'comment' });
+  return { external_id: String(id) };
+}
+
 async function publish({ account, post, media, accessToken, onProgress, title, opts = {} }) {
   const owner = `urn:li:organization:${account.external_id}`;
   const base = {
@@ -44,6 +63,16 @@ async function publish({ account, post, media, accessToken, onProgress, title, o
     distribution: { feedDistribution: 'MAIN_FEED', targetEntities: [], thirdPartyDistributionChannels: [] },
     lifecycleState: 'PUBLISHED', isReshareDisabledByAuthor: false,
   };
+  if (media.type === 'carousel') {
+    // 낱장마다 Images API 로 올리고(순번 본) 한 게시물로 — altText = 카드 제목(120자)
+    const images = [];
+    for (const it of media.items) {
+      const id = await uploadImage(owner, it.file, accessToken);
+      images.push({ id, altText: String(it.alt || '').slice(0, 120) });
+      if (onProgress) await onProgress({ step: 'item', container_id: id });
+    }
+    return createPost(accessToken, { ...base, content: { multiImage: { images } } });
+  }
   if (media.type === 'image') {
     const init = (await request('POST', `${HOSTS.liApi}/rest/images`, { query: { action: 'initializeUpload' }, json: { initializeUploadRequest: { owner } }, headers: liHeaders(accessToken), step: 'image_init' })).body.value;
     await putBytes(init.uploadUrl, fs.readFileSync(media.file), accessToken, 'image_put');
@@ -80,4 +109,4 @@ async function publish({ account, post, media, accessToken, onProgress, title, o
 }
 
 // commitSteps — 이 호출이 성공하면 게시물이 밖에 보인다(재시도 분류 socialRetry · SNS_AUTOPILOT §3.2)
-module.exports = { publish, provider: 'linkedin', supports: ['text', 'image', 'video'], needsFile: true, littleEscape, commitSteps: ['post'] };
+module.exports = { publish, reply, provider: 'linkedin', supports: ['text', 'image', 'video', 'carousel'], needsFile: true, littleEscape, commitSteps: ['post'], replyCommitSteps: ['comment'] };
