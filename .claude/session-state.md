@@ -56,7 +56,13 @@
 - Q talk 메모 칸: 프로젝트를 알아내기 전 1초 동안은 «메모»(대화 범위)로 떠서 그때 친 글이 프로젝트 메모 칸에 안 보임 — 프로젝트를 아는 동안 입력칸을 기다리게 하거나 초안을 옮기기(화면 작은 고침).
 - 오늘 밤 전체 검사에서 drafts·mobile·talkbadge·invite 결과 확인.
 
-### 🕓 나중에 — 직접 할 일 «IONOS 고객센터에 방글라데시 접속 끊김 문의» 기다림 (방 73697d75 · 2026-12-12 · [Opus] · Fable 안 씀 — 읽기 조사, 고친 것 없음)
+### ✅ 앞단 중계(Cloudflare) 안 한 장 정리 (방 73697d75 · 2026-12-13 · [Opus] 정리 · Fable 권고 반영 · 실행 안 함)
+- Irene 12-13: IONOS 전화 문의 안 함(카드 todomxka2nh9 뺌) · 급하지 않게 중계 안만 정리 · 운영 변경 금지.
+- docs/ops/CDN_RELAY_PLAN.md — 효과 측정법·바꿀 것(이름 서버·실제 IP·인증서·실시간·100초·업로드 100MB)·비용(Free 권고)·되돌리기.
+- 새 측정 도구 scripts/reachability-check.js(34개 나라 · 읽기 전용) · 12-13 결과 docs/ops/reachability-2026-12-13.txt: 완전 막힘 BD·VN·ID·MM·CN·TW · 일부 11개 나라(특정 망).
+- 다음 할 일(Irene 가 하자고 하면): Cloudflare 무료 계정 → 사전 시험 Worker 로 /ping·/o 측정 → 통과면 이름 서버 이전(전부 중계 끔)부터.
+
+### (이전) 🕓 나중에 — 직접 할 일 «IONOS 고객센터에 방글라데시 접속 끊김 문의» 기다림 (방 73697d75 · 2026-12-12 · [Opus] · Fable 안 씀 — 읽기 조사, 고친 것 없음)
 - Irene «방글라데시에서 우리 사이트 접속이 안된대. 왜???» → 재현됨: 방글라데시 5개 통신사 → planq.kr·dev.planq.kr 모두 TCP 시간 초과. DNS·인증서 정상. 인도·일본·미국·독일 등은 정상. 베트남·인도네시아도 막힘.
 - 원인: IONOS 베를린망(de-ber-ionos-cloud-txl) ↔ 방글라데시가 양쪽 다 끊김 — 우리 서버에서 방글라데시 DNS 서버 6곳도 응답 없음(Hetzner·미국·인도에선 정상). 경로 추적은 IONOS 베를린 라우터까지 가고 마지막 칸에서 사라짐. 코드에 나라 차단 없음.
 - 기록·문의 글 docs/ops/BANGLADESH_REACHABILITY_2026-12-12.md (31cbb1944) · 카드 todomxka2nh9.

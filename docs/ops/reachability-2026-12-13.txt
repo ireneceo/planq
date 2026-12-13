@@ -1,0 +1,37 @@
+대상 https://planq.kr/ · 2026-12-13T14:44:33.878Z · 측정 2Z6kwBoLuqpjo7mq100021g72,2sTUbOET3khsbwH9p00021g72,2BXyQt1FIdgOvgV1G00021g72
+BD  막힘     0/3  · Flarezen AS147181: Request timed out while establishing the TCP connection. | Zorn Technologies AS17644: Request timed out while establishing the TCP connection. | Optimus Technologies AS141988: Request timed out while establishing the TCP connection.
+VN  막힘     0/3  · 365 Online technology AS63734: Request timed out while establishing the TCP connection. | FPT Telecom AS18403: Request timed out while establishing the TCP connection. | VERICHAINS AS151911: Request timed out while establishing the TCP connection.
+ID  막힘     0/3  · JARINGANKU SARANA NUSANTARA AS64300: Request timed out while establishing the TCP connection. | HUAWEI CLOUDS AS136907: Request timed out while establishing the TCP connection. | Media Sarana Data AS55666: Request timed out while establishing the TCP connection.
+MY  일부     2/3  · BRANDON MAXWELL LOOI AS219206: Request timed out while establishing the TCP connection.
+PH  일부     2/3  · HUAWEI CLOUDS AS136907: Request timed out while establishing the TCP connection.
+TH  열림     3/3
+KH  일부     2/3  · LIGHT NODE AS154177: Request timed out while establishing the TCP connection.
+MM  막힘     0/1  · LIGHT NODE AS154177: Request timed out while establishing the TCP connection.
+LK  열림     1/1
+NP  열림     1/1
+PK  일부     2/3  · SHARP TELECOM AS9387: Request timed out during the TLS handshake.
+IN  열림     3/3
+CN  막힘     0/3  · CHINA UNICOM China169 Backbone AS4837: Request timed out while establishing the TCP connection. | Beijing Volcano Engine Technology AS137718: Request timed out while establishing the TCP connection. | Hurricane Electric AS6939: Request timed out while establishing the TCP connection.
+HK  일부     2/3  · LeaseWeb AS133752: Request timed out while establishing the TCP connection.
+TW  막힘     0/3  · Data Communication Business Group AS3462: Request timed out while establishing the TCP connection. | Data Communication Business Group AS3462: Request timed out while establishing the TCP connection. | Data Communication Business Group AS3462: Request timed out while establishing the TCP connection.
+KR  열림     3/3
+JP  열림     3/3
+SG  일부     2/3  · LeaseWeb AS59253: Request timed out while establishing the TCP connection.
+AU  열림     3/3
+AE  열림     3/3
+SA  일부     2/3  · HUAWEI CLOUDS AS136907: Request timed out while establishing the TCP connection.
+TR  열림     3/3
+NG  열림     3/3
+KE  열림     3/3
+EG  일부     1/3  · HUAWEI CLOUDS AS136907: Request timed out while establishing the TCP connection. | LIGHT NODE AS154177: Request timed out while establishing the TCP connection.
+ZA  일부     2/3  · Zappie Host AS61138: Request timed out while establishing the TCP connection.
+BR  열림     3/3
+MX  일부     2/3  · HUAWEI CLOUDS AS136907: Request timed out while establishing the TCP connection.
+US  열림     3/3
+CA  열림     3/3
+GB  열림     3/3
+DE  열림     3/3
+FR  열림     3/3
+PL  일부     2/3  · South Park Networks AS214379: Request timed out while establishing the TCP connection.
+
+막힘: BD, VN, ID, MM, CN, TW  ·  일부: MY, PH, KH, PK, HK, SG, SA, EG, ZA, MX, PL
