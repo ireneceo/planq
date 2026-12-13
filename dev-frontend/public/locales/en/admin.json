@@ -1072,7 +1072,7 @@
         "copy": "Copy link",
         "retryTitle": "Post the first reply again?",
         "retryUnknownMsg": "The last reply result could not be confirmed. It may already be there — check the channel first and only reply again if it is missing.",
-        "testNote": "The first reply (link) is posted right after, from the same account."
+        "testNote": "The first reply (link) is posted right after, from the same account. Full reply text:"
       },
       "media": {
         "count": "{{n}} cards posted",

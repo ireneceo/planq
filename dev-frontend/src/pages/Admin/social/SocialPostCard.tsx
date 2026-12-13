@@ -200,7 +200,7 @@ export default function SocialPostCard({ post, maxChars, slug, onChanged, onErro
         onClose={() => setAsk(null)}
         onConfirm={() => { setAsk(null); void testSend(); }}
         title={t('social.testSendTitle')}
-        message={`${t('social.testSendMsgLang', { channel, lang: t(`social.lang.${testAccount?.lang || post.lang || 'ko'}`), name: testAccount?.name || '' })}${post.link_mode === 'reply' && post.first_comment ? `\n\n${t('social.post.reply.testNote')}` : ''}`}
+        message={`${t('social.testSendMsgLang', { channel, lang: t(`social.lang.${testAccount?.lang || post.lang || 'ko'}`), name: testAccount?.name || '' })}${post.link_mode === 'reply' && post.first_comment ? `\n\n${t('social.post.reply.testNote')}\n${post.first_comment}` : ''}`}
         confirmText={t('social.testSend')}
         cancelText={t('social.close')}
         variant="warning"
