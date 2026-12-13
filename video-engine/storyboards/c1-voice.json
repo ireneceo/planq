@@ -1,0 +1,140 @@
+{
+  "id": "c1-voice",
+  "mode": "recording",
+  "voice": {
+    "id": "bench-voice",
+    "face": false,
+    "fixes": {
+      "총부와": "청구와",
+      "보이구요": "보이고요"
+    }
+  },
+  "template": "ref-mix-notion-slack",
+  "music": "MinimalTech",
+  "instruction": "녹음 목소리에 맞는 제품 화면을 골라 기능 소개 영상을 만들어라. 말하는 기능이 화면에 보이게.",
+  "title": "PlanQ 기능 소개 쇼츠_v1",
+  "concept": "카톡·툴 곳곳에 흩어진 고객 업무를 하나 흐름으로 잇는 PlanQ의 핵심 기능을, 실제 화면으로 30–40초 안에 빠르게 보여준다.",
+  "hook": "고객 요청, 카톡에 묻혀서 놓친 적 있으시죠?",
+  "scenes": [
+    {
+      "kind": "screen",
+      "shot": "talk-d",
+      "fromBeat": "request",
+      "maxSec": 6.5,
+      "side": {
+        "kicker": "Q talk",
+        "title": "대화 속 요청을\n바로 *업무*로"
+      },
+      "say": [
+        0,
+        3
+      ]
+    },
+    {
+      "kind": "screen",
+      "shot": "task-d",
+      "fromBeat": "list",
+      "maxSec": 6,
+      "side": {
+        "kicker": "Q task",
+        "title": "누가, 언제까지,\n어디까지 했는지 한눈에"
+      },
+      "say": [
+        4,
+        5
+      ]
+    },
+    {
+      "kind": "screen",
+      "shot": "note-d",
+      "fromBeat": "summary",
+      "maxSec": 6,
+      "side": {
+        "kicker": "Q note",
+        "title": "회의는 Q 노트가\n*기록*하고 정리"
+      },
+      "say": [
+        6,
+        7
+      ]
+    },
+    {
+      "kind": "screen",
+      "shot": "project-d",
+      "fromBeat": "open",
+      "maxSec": 7,
+      "side": {
+        "kicker": "Q project · Q file · Q bill",
+        "title": "대화·업무·자료·청구까지\n*한 프로젝트* 흐름"
+      },
+      "say": [
+        8,
+        8
+      ]
+    },
+    {
+      "kind": "screen",
+      "shot": "client-d",
+      "fromBeat": "client",
+      "maxSec": 4,
+      "side": {
+        "kicker": "고객 뷰",
+        "title": "고객은 링크 하나로\n자기 *프로젝트만* 확인"
+      },
+      "say": [
+        9,
+        9
+      ]
+    },
+    {
+      "kind": "converge",
+      "at": 3,
+      "chips": [
+        {
+          "label": "채팅",
+          "icon": "chat"
+        },
+        {
+          "label": "메일",
+          "icon": "mail"
+        },
+        {
+          "label": "파일",
+          "icon": "file"
+        },
+        {
+          "label": "회의록",
+          "icon": "sheet"
+        },
+        {
+          "label": "캘린더",
+          "icon": "calendar"
+        }
+      ],
+      "line": "흩어진 도구,\n이제 *한 흐름* 안에서",
+      "say": [
+        10,
+        10
+      ]
+    },
+    {
+      "kind": "logo",
+      "slogan": "일을 *일답게* 하다",
+      "cta": "planq.kr 에서 시작하기",
+      "say": [
+        11,
+        12
+      ]
+    }
+  ],
+  "_ai": {
+    "model": "gpt-5.1",
+    "input_tokens": 3696,
+    "output_tokens": 950,
+    "dropped": []
+  },
+  "_review": [
+    "검토: 음성 인식이 잘못 들은 자막 낱말 2개 고침(«총부와»→«청구와» · «보이구요»→«보이고요») — 소리·시각은 그대로",
+    "합성 음성(OpenAI TTS nova) 시험 녹음 — 사람 목소리 아님"
+  ]
+}

@@ -272,7 +272,11 @@ function build(script, aspect = 'landscape') {
   if (script.voice) {
     const vdir = path.join(ROOT, 'data', 'voice', script.voice.id);
     const vj = loadJSON(path.join(vdir, 'voice.json'));
-    const S = vj.sentences;
+    // 자막 단어 고치기(대본 확인 단계) — 음성 인식이 잘못 들은 낱말만 바꾼다(«총부와» → «청구와»). 시각은 그대로.
+    //   script.voice.fixes = { "잘못 들은 낱말": "맞는 낱말" } · 낱말 단위로만(문장 안 일부 글자를 바꾸지 않는다)
+    const fixes = script.voice.fixes || {};
+    const fixW = (w) => { const m = /^(.*?)([.,!?…]*)$/.exec(w); return fixes[m[1]] != null ? fixes[m[1]] + m[2] : w; };
+    const S = vj.sentences.map((x) => ({ ...x, words: x.words.map((w) => ({ ...w, w: fixW(w.w) })) }));
     const total = vj.report.edited;
     // say 없는 장면(끝 로고)은 말이 끝난 뒤에 붙는다
     const starts = list.map((sp, k) => (k === 0 ? 0 : sp.say ? S[sp.say[0]].t0 - 0.12 : null));

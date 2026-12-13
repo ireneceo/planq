@@ -3,14 +3,49 @@
 //   원본은 그대로 두고 처리본을 만든다. 출력 시각 축 = 자르고 난 뒤(«편집 축»).
 const fs = require('fs');
 const path = require('path');
-const { ff, probe } = require('./ffmpeg');
+const { ff, ffLog, probe } = require('./ffmpeg');
 
 const FILLERS = new Set(['음', '어', '으', '엄', '음.', '어.', '그', '저', '저기', '뭐', '아', 'um', 'uh', 'mm', 'hmm']);
 const GAP = 0.6;    // 이보다 긴 침묵은 줄인다
 const KEEP_GAP = 0.18; // 줄인 침묵 자리에 남길 숨(말이 붙어 들리지 않게)
-const PAD = 0.06;   // 단어 앞뒤 여유(자음이 잘리지 않게)
+const PAD = 0.06;   // 단어 뒤 여유
+const PAD_IN = 0.15; // 단어 앞 여유 — «흩» 의 ㅎ 처럼 숨소리로 시작하는 말은 무음 기준(-35dB) 아래라 0.06 이면 잘렸다(합성 음성 시험 12-13)
 
 const norm = (s) => String(s || '').replace(/[.,!?…~"'”“]/g, '').trim().toLowerCase();
+
+// 실제 소리로 단어 시각을 고친다 (2026-12-13 합성 음성 시험 — Irene «AI 가 먼저 시험»).
+//   Deepgram 단어 시각은 소리 없는 곳까지 늘어난다: 문장 끝 단어가 0.6~0.95초 늦게 끝나 자른 뒤에도 침묵이 0.7~1.25초 남았고,
+//   «음…고객은» 처럼 채움말이 붙어 한 단어(«고객은»)로 잡혀 자막이 1.1초 일찍 뜨고 «음» 이 안 잘렸다.
+//   → 소리 파형에서 0.25초 넘는 진짜 무음 구간을 찾아 ① 단어 앞뒤가 무음에 걸치면 소리 쪽으로 당기고
+//     ② 단어 안에 무음이 끼어 있으면(소리 덩어리 두 개) 구 첫 단어는 뒤 덩어리, 구 끝 단어는 앞 덩어리만 남긴다(떨어진 쪽 = 채움말·잡음).
+//   잡음이 큰 녹음이라 무음을 못 찾으면 Deepgram 시각 그대로(고치지 않음).
+//   ③ 단어 시각이 뒤 단어와 겹치면(Deepgram 이 «누가,» 를 26.96~29.28 로 뒤 단어들 위까지 늘린 실측) 먼저 뒤 단어 시작에서 끊는다.
+//   ④ 버리는 덩어리는 채움말 길이(0.9초 이하)일 때만 — 긴 덩어리는 진짜 말이다(위 실측에서 그 문장 27% 를 잘랐다).
+const SIL_DB = -35, SIL_MIN = 0.25, PHRASE_GAP = 0.3, FILLER_MAX = 0.9;
+function silencesOf(src) {
+  const log = ffLog(['-i', src, '-vn', '-af', `silencedetect=noise=${SIL_DB}dB:d=${SIL_MIN}`, '-f', 'null', '-']);
+  const st = [...log.matchAll(/silence_start: ([\d.]+)/g)].map((m) => +m[1]);
+  const en = [...log.matchAll(/silence_end: ([\d.]+)/g)].map((m) => +m[1]);
+  return st.map((a, i) => ({ a, b: en[i] != null ? en[i] : Infinity }));
+}
+function refineWords(words, sil) {
+  if (!sil.length) return words;
+  const out = words.map((w) => ({ ...w }));
+  out.forEach((w, i) => { const n = out[i + 1]; if (n && w.end > n.start && n.start > w.start) w.end = n.start; });
+  out.forEach((w, i) => {
+    for (const s of sil) {
+      if (s.a <= w.start && w.start < s.b && s.b < w.end) w.start = s.b;          // 앞이 무음에 걸침
+      if (s.a > w.start && w.end <= s.b && s.a < w.end) w.end = s.a;              // 뒤가 무음에 걸침
+    }
+    const inner = sil.filter((s) => s.a > w.start + 0.02 && s.b < w.end - 0.02);
+    if (!inner.length) return;
+    const prevGap = i > 0 ? w.start - out[i - 1].end : Infinity;
+    const nextGap = i + 1 < out.length ? out[i + 1].start - w.end : Infinity;
+    if (prevGap > PHRASE_GAP && inner[inner.length - 1].a - w.start <= FILLER_MAX) w.start = inner[inner.length - 1].b; // 구 첫 단어 — 앞 덩어리(채움말) 버림
+    else if (nextGap > PHRASE_GAP && w.end - inner[0].b <= FILLER_MAX) w.end = inner[0].a;                                // 구 끝 단어 — 뒤 덩어리 버림
+  });
+  return out.filter((w) => w.end - w.start > 0.04);
+}
 
 // 남길 구간 목록(원본 축) — [{a, b}]
 function keepSpans(words, total) {
@@ -28,7 +63,7 @@ function keepSpans(words, total) {
   // 2) 단어를 이어 구간으로 — 틈이 GAP 보다 길면 끊는다
   const spans = [];
   for (const w of kept2) {
-    const a = Math.max(0, w.start - PAD), b = Math.min(total, w.end + PAD);
+    const a = Math.max(0, w.start - PAD_IN), b = Math.min(total, w.end + PAD);
     const last = spans[spans.length - 1];
     if (last && a - last.b <= GAP) last.b = Math.max(last.b, b);
     else spans.push({ a, b });
@@ -148,14 +183,16 @@ function applyCuts({ src, spans, outDir, face = false }) {
 // 한 번에: 인식 결과 → 남길 구간 → 처리본 → 편집 축 문장
 function prepare({ src, stt, outDir, face }) {
   const total = probe(src).duration;
-  const { spans, kept, retakes } = keepSpans(stt.words, total);
+  const sil = silencesOf(src);
+  const words = refineWords(stt.words, sil);
+  const { spans, kept, retakes } = keepSpans(words, total);
   const { map, total: editTotal } = mapper(spans);
   const sents = sentences(kept, map);
   const files = applyCuts({ src, spans, outDir, face });
   const removed = total - editTotal;
-  const report = { original: +total.toFixed(2), edited: +editTotal.toFixed(2), removed: +removed.toFixed(2), fillers: stt.words.length - kept.length - retakes, retakes, spans: spans.length, processed: +files.seconds.toFixed(2) };
+  const report = { original: +total.toFixed(2), edited: +editTotal.toFixed(2), removed: +removed.toFixed(2), fillers: stt.words.length - kept.length - retakes, retakes, spans: spans.length, processed: +files.seconds.toFixed(2), silences_found: sil.length };
   fs.writeFileSync(path.join(outDir, 'voice.json'), JSON.stringify({ report, spans, sentences: sents }, null, 1));
   return { ...files, spans, sentences: sents, report };
 }
 
-module.exports = { prepare, keepSpans, dropRetakes, captionChunks, mapper, sentences, FILLERS };
+module.exports = { prepare, refineWords, silencesOf, keepSpans, dropRetakes, captionChunks, mapper, sentences, FILLERS };

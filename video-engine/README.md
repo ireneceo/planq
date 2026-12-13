@@ -17,6 +17,7 @@ AI 대본(ai/script.js) ───┘     (관리자가 확인·수정)        (�
 | `build/storyboard.js` | 대본 → 장면 목록(원본 시각→출력 시각, 기다림 빨리 감기, 카메라 키 가로/세로, 장면 경계를 음악 박자에, 효과음) |
 | `src/` | Remotion — 같은 장면 목록을 가로 1920×1080 · 세로 1080×1920 으로 그림 |
 | `analyze/template-from-video.js` | 참고 영상 → 템플릿(컷 길이·박자 일치·색감 실측 + AI 이미지 인식으로 자막·카메라·전환 스타일) |
+| `bench/voice-bench.js` | 녹음 기반 시험 — 합성 음성(정답 시각을 아는 대본)으로 자르기·자막 시각·얼굴 동기를 숫자로 채점 (`data/bench/report.json`) |
 | `templates/` | 편집 규칙. 집 기본형 3종(calm-lecture · fast-shorts · emotional-brand) + 참고 영상에서 만든 것 |
 | `lib/` | ffmpeg 도우미 · 박자 분석 · 효과음 합성 |
 
