@@ -589,9 +589,9 @@
 
 ### Irene 할 일
 - ✔ 애플 개발자 사이트 위젯 앱 ID 등록 (todomxee6mm4) — 2026-12-13 Irene «이미 다 돼 있었음»: App ID app.planq.Widget·App Group·프로필 planq_widget_appstore(~2027-08-25)·Codemagic 프로필 들어옴
-- Codemagic «PlanQ iOS — TestFlight» 빌드 한 번 돌리기 (상황판 카드 todomxlfkpjn · 2026-12-13) — then: 실패면 로그 보고 Swift 고침, 성공이면 폰 확인 안내
+- ✔ Codemagic «PlanQ iOS — TestFlight» 빌드 시작함 (카드 todomxlfkpjn · 2026-12-13 17:1x) — then: 실패면 로그 보고 Swift 고침, 성공이면 폰 확인 안내
 
-### 나중에 — 직접 할 일 «Codemagic TestFlight 빌드» 기다림 · Irene «했어요» 오면 · 빌드 결과(Swift 컴파일·서명) 보고 고치거나 끝냄
+### 답 기다림: Codemagic 아이폰 빌드(6b1e52afdbc5e1154479976f · 12-13 17:1x 시작) 결과 — 성공/실패·빨간 단계·마지막 error 줄 (상황판 askmxlla0yd) · 이 서버엔 Codemagic 열쇠 없어 못 읽음(401) · 답이 오면: 실패면 Swift/서명 고쳐 main 에 올리고 다시 빌드 부탁 · 성공이면 폰 확인 안내 후 끝
 - Irene 답 «권고대로 — A: 보기 위젯 + 새 업무 바로가기, 완료 체크는 2차». 설계·구현 표 `docs/IOS_WIDGET_DESIGN.md`(«판정»·«구현»).
 - 서버: `widget_tokens`(dev 마이그레이션 함 · 배포 슬롯 등록) · `services/widgetTokens.js` · `/api/widget/{token,summary}` · 회수 4곳 + 가드 widgetrevoke · 공유 조각 `services/todayBrief.js` · 회귀 `node dev-backend/scripts/check-widget.js` 53/53.
 - 앱: `src/services/nativeWidget.ts`(아이폰 앱만) · iOS `App/WidgetBridgePlugin.swift` + 새 타깃 `PlanQWidget`(app.planq.Widget, iOS 16+).
