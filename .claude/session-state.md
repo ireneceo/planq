@@ -905,7 +905,7 @@
 - 검증: 빌드 EXIT 0·error TS 0 · guard 전체 통과 · 카나리 `--suite personcard` 3폭 25/25 ×3회(①b 대조군 = 제목 누르면 상세 열림 · ⑥ 대조군 = owner 같은 화면 이름 > 0). 확인용 업무 12943 «[확인용] 사람 카드 — 박개발이 보낸 요청».
 - 남은 것(2차): 서버가 이름만 주는 곳(HistoryNote edited_by_name·상태 이력·청구서·근태 decided_by_name) · 고객 계정 화면(카드 API 직원 전용 — 넓히려면 Fable 설계) · 폰 업무 목록은 사람 이름을 안 그린다(설계).
 
-### 🔄 영상 공방 화면 + 전 기능 영상 일괄 + 링크=발행 + SNS 단계 2 (방 881df350 · 2026-12-06 · [Opus] · Fable 설계 §21.8 · 완료 2차 PASS)
+### 🔄 영상 공방 화면 + 전 기능 영상 일괄 + 링크=발행 + SNS 단계 2·자동 운영·한/영 (방 881df350 · 2026-12-06 · [Opus] · Fable 설계 §21.8 · 완료 2차 PASS)
 - 원인(«메뉴 어디서든 볼 수 없어»): 영상 공방 화면(D′2)은 만든 적이 없었다 — 백엔드·작업자 API·엔진만 있었다. → 관리자 메뉴 «영상 공방» `/admin/videos`(계획표·링크 대기·확인 필요·발행됨 · 일정 · 상세 · 재생·mp4 받기 · 유튜브 글 · 링크 붙여 넣기 발행 · 랜딩 자리).
 - 서버: `services/video/featureCatalog`(15 기능 × 설명·쇼츠 = 30편 · Q mail 은 장면 없음) · plan-features · 작업자 replay(out/features) · 유튜브 메타·SNS 본문 LLM · 링크=발행(미리보기→발행) · 발행 취소 = «링크 대기» 로 + 링크·자리 풀기(Fable 1차 차단 2) · 랜딩 자리 PUT /placement · `marketing_videos` · 공개 API `/api/public/marketing-videos` · 블로그 자동 글(videos·guide-video) · VideoObject · CSP youtube-nocookie(두 벌).
 - 화면: 공개 YouTubeLite(누르기 전 유튜브 요청 0) — 블로그·인사이트 글 끝·도움말 카테고리·기능 페이지 쇼츠·홈(첫 화면 «1분 만에 보기»·흐름 옆)·회사 소개.
@@ -927,7 +927,14 @@
 - 다음 할 일: ① 렌더 끝나면(«링크 대기» 30) 영상 공방에서 mp4·유튜브 글 확인 ② 운영 배포 뒤 운영 [전 기능 영상 계획 넣기] → 작업자 VIDEO_API_BASE 를 운영으로(운영 작업자 토큰) → replay 로 운영 «링크 대기» ③ Irene 유튜브 업로드 → 운영 [링크 여러 개 붙여 넣기] = 발행 ④ SNS 앱 심사 끝나면 연결 → 시험 1건 → 준비됨.
 - **12-12 Irene 지시: 스레드·링크드인·유튜브·인스타 통합 자동 운영** — Fable 설계 DESIGN-READY `docs/SNS_AUTOPILOT_DESIGN.md`(유튜브 = 기존 social_posts 큐 · Data API 조각 업로드 → 처리 끝+공개 확인 뒤 publishOne 자동 · 재시도는 «확정 앞 단계 일시 오류»만 3번 · 해시태그 서버 규칙 · 나중 연결 채널 [순서대로 내보내기] · 영상 공방 «채널 결과»). 자격 넣기 `scripts/set-social-env.sh`(354a11d7d). 백엔드 구현 진행 중 → 화면 → Fable 완료 검증 1회.
   - Irene 직접 할 일 카드 3: LinkedIn 앱 마무리(todomxbjchdi) · 구글 클라우드 유튜브 앱(todomxkjw0l5) · Meta 앱(todomxkjw0pd). 옛 «유튜브 손 업로드» 카드 todomxh5de6p 는 뺌(서버 자동 올리기로 바뀜).
+- **12-13 Irene 답(재개)**: Meta 앱 PlanQ(1183655357966054) · Threads 키 운영 .env(configured true) · 운영 @planq.kr 스레드 시험 게시 성공 · 유튜브 키 운영 .env(구글 프로젝트 planq-48cf7, 동의화면 프로덕션, configured false = 배포 뒤 true) · 새 지시 4건: ① 인스타 = 비즈니스용 Facebook 로그인+config_id 로 바꾸기 ② 한/영 계정 분리(전 채널) ③ 캐러셀(«1/4» 한 장 문제) ④ 글 품질 — Fable 마케팅 규칙 8개 socialDraft 반영 + 같은 칼럼 전/후 비교. 운영 배포 금지.
+  - Fable 설계 의뢰 중 → `docs/SNS_LANG_CAROUSEL_DESIGN.md`. 전 비교본(현 프롬프트, dev meeting-notes-to-tasks) = `$CLAUDE_JOB_DIR/tmp/compare/before.json`.
 - **12-12 진행**: 백엔드 741cfbdc1·3b30e3e7b·3f730428a·c45518112 · 화면 264b4e4c6 · Fable 완료 검증 1차 FAIL(차단 1 = socialadmin ③ 6→7채널 + 새 화면 e2e 없음) → 고침 eb213188b(socialautopilot 스위트, 실패 0·양성 대조 3 실패)·078e88eb5(올리기 전 칩 숨김)·f789c3a3d(`#` 값 잘림)·0b49d8aa2(유튜브 한도 403 → 재시도 6시간) · 하니스 34/34 · health 106/106 · guard 93/94. 내가 PASS 마커를 쓰려던 것은 거절됨(FAIL 뒤라 정당) → Fable 재검증 띄움, 일시정지 때 판정 못 받음.
+
+- **12-13 한/영·캐러셀·인스타·글 품질 판 2 끝(dev)**: 설계 ce4fd7937 · 단계 0~4 1f2a6a26f·885881a17·67476f271·c46e12c5c·d5e5a842e·1d24ed71e · Fable 완료 검증 1차 FAIL(첫 답글 두 번 · Threads 답글 scope 없음) → 고침 07ccae770·c942689cb·5e5fdc1d1 → **2차 PASS** · 2차 비차단 1·2 고침 b1ab76ad5(자체 검증). 판정 docs/FABLE_GATE_QUEUE.md 맨 위. 하니스 check-social-lang 90/90 · autopilot 34/34 · e2e sociallang·socialadmin·socialautopilot 0 · 전/후 비교 `$CLAUDE_JOB_DIR/tmp/compare/after.md`.
+  - 운영 반영(다음 배포): migrate-social-lang.js 먼저(배포 슬롯 등록) · 그 뒤 Threads [다시 연결](답글 권한) · 유튜브 [연결] → 첫 올리기.
+  - ### Irene 할 일(따로 카드): Meta 인스타 구성 만들기·스레드 답글 권한(todomxlitndo) · 영어 SNS 계정 만들기(todomxlitni3) · LinkedIn 앱(todomxbjchdi). 옛 Meta 카드 todomxkjw0pd 는 뺌.
+  - ### 답 기다림: 영어 계정 영상 — «당분간 글 채널만(A)» 으로 할까요? (askmxlg4i73 · 그동안 A 로 만들어 둠 · B/C 답이 오면 영어 유튜브 자리 잠금 풀기 설계)
 
 ### ✅ (이전) 나중에 — 일시정지로 멈춤 (12-12 · 방 881df350) → 12-13 정기 점검(방 7e1c29d1)이 Fable 재검증 받음: PASS(차단 0) · 판정 docs/FABLE_GATE_QUEUE.md 맨 위
 - 멈춘 상태: 코드는 다 커밋됨(미커밋 소스 0). 반쯤 고친 파일 없음.
