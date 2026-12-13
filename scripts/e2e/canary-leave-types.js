@@ -70,7 +70,7 @@ async function run() {
     // ① 3폭 — 맨 위 · 그려짐 / ⑤ 폰 가로 넘침
     for (const [w, h] of [[1440, 900], [900, 1000], [390, 844]]) {
       await page.setViewport({ width: w, height: h });
-      await page.goto(`${BASE}/business/settings/attendance`, { waitUntil: 'networkidle2' }).catch(() => {});
+      await page.goto(`${BASE}/business/settings/attendance?tab=settings`, { waitUntil: 'networkidle2' }).catch(() => {});
       const got = await waitFor(page, '[data-testid="leave-types-section"]');
       const o = got ? await page.evaluate(ORDER_JUDGE) : { ok: false, why: '섹션이 안 그려짐' };
       add(`leavetypes:맨위@${w}`, !o.ok, `${o.ok ? '✅' : '🔴'} ${o.why}`);
@@ -99,7 +99,7 @@ async function run() {
 
     // ② 이름 입력 → PATCH 정확히 1건, 비우면 기본 이름
     await page.setViewport({ width: 1440, height: 900 });
-    await page.goto(`${BASE}/business/settings/attendance`, { waitUntil: 'networkidle2' }).catch(() => {});
+    await page.goto(`${BASE}/business/settings/attendance?tab=settings`, { waitUntil: 'networkidle2' }).catch(() => {});
     await waitFor(page, `[data-testid="leave-type-name-${annual.id}"]`);
     const patches = [];
     const onReq = (r) => { if (r.method() === 'PATCH' && r.url().includes(`/leave-types/${annual.id}`)) patches.push(r.postData()); };
@@ -122,7 +122,9 @@ async function run() {
     add('leavetypes:이름비우기', nm2 !== null || !ph, `${nm2 === null && ph ? '✅' : '🔴'} PATCH ${patches.length}건 · 저장값 ${nm2} · 자리글자 «${ph}»`);
     page.off('request', onReq);
 
-    // ④ 부여 폼 — 기본 일수가 채워지는가 (첫 유급 종류 = 연차)
+    // ④ 부여 폼 — 기본 일수가 채워지는가 (첫 유급 종류 = 연차) · 부여는 «관리» 탭(2026-12-13 탭 나눔)
+    await page.goto(`${BASE}/business/settings/attendance?tab=manage`, { waitUntil: 'networkidle2' }).catch(() => {});
+    await waitFor(page, '[data-testid="leave-grant-days"]');
     const days = await page.evaluate(() => [...document.querySelectorAll('[data-testid="leave-grant-days"]')].find((x) => x.getBoundingClientRect().height > 1)?.value);
     add('leavetypes:부여기본일수', days !== '15', `${days === '15' ? '✅' : '🔴'} 일수 칸 «${days}» (기대 15)`);
 

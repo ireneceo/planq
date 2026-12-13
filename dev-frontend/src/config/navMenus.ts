@@ -90,6 +90,9 @@ export const WORKSPACE_MENUS: NavMenuEntry[] = [
   { key: 'stats-weekly', to: '/stats/weekly', labelKey: 'nav.statsWeekly', section: 'manage', roles: ['owner', 'member'], permKey: 'insights' },
   { key: 'stats-profit', to: '/stats/profit', labelKey: 'nav.statsProfit', section: 'manage', roles: ['owner', 'member'], permKey: 'insights' },
   { key: 'stats-team', to: '/stats/team', labelKey: 'nav.statsTeam', section: 'manage', roles: ['owner', 'member'], permKey: 'insights' },
+  // 근태·휴가 통계(2026-12-13 · 설정 › 근태 관리의 «월 통계» 를 옮김, Fable 설계 판정) — 남의 근무시간이라 관리자(owner·admin)만.
+  //   permKey 를 두지 않는다: 통계 읽기 권한(insights)을 받은 멤버에게 열면 권한 표면 확장이다. 서버도 isManager 로 막는다.
+  { key: 'stats-attendance', to: '/stats/attendance', labelKey: 'nav.statsAttendance', section: 'manage', roles: ['owner', 'admin'], module: 'attendance' },
   { key: 'stats-finance', to: '/stats/finance', labelKey: 'nav.statsFinance', section: 'manage', roles: ['owner', 'member'], permKey: 'insights' },
   { key: 'stats-entry', to: '/stats/entry', labelKey: 'nav.statsEntry', section: 'manage', roles: ['owner', 'member'], permKey: 'insights' },
   { key: 'stats-reports', to: '/stats/reports', labelKey: 'nav.statsReports', section: 'manage', roles: ['owner', 'member'], permKey: 'insights' },

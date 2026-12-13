@@ -1825,6 +1825,11 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children, tabMode: tabModeProp 
                           <IconStatsTeam /> {t('nav.statsTeam', '팀 생산성')}
                         </AccordionItem>
                       )}
+                      {show('/stats/attendance') && (
+                        <AccordionItem to="/stats/attendance" data-testid="nav-stats-attendance" $active={isActive('/stats/attendance')}>
+                          <IconAttendance /> {t('nav.statsAttendance', '근태·휴가')}
+                        </AccordionItem>
+                      )}
                       {show('/stats/finance') && (
                         <AccordionItem to="/stats/finance" $active={isActive('/stats/finance')}>
                           <IconStatsFinance /> {t('nav.statsFinance', '비용·재무')}
@@ -2240,6 +2245,11 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children, tabMode: tabModeProp 
             {show('/stats/team') && (
               <SecondaryNavItem $collapsed={secondaryCollapsed} to="/stats/team" $active={isActive('/stats/team')}>
                 <IconStatsTeam /> {t('nav.statsTeam', '팀 생산성')}
+              </SecondaryNavItem>
+            )}
+            {show('/stats/attendance') && (
+              <SecondaryNavItem $collapsed={secondaryCollapsed} to="/stats/attendance" data-testid="nav-stats-attendance" $active={isActive('/stats/attendance')}>
+                <IconAttendance /> {t('nav.statsAttendance', '근태·휴가')}
               </SecondaryNavItem>
             )}
             {show('/stats/finance') && (

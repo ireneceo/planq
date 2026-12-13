@@ -242,7 +242,8 @@
       "bill": "청구·입금"
     },
     "aiUsage": "AI 사용량",
-    "referrals": "추천 관리"
+    "referrals": "추천 관리",
+    "statsAttendance": "근태·휴가"
   },
   "user": {
     "profile": "내 프로필",

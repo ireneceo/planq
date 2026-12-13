@@ -204,7 +204,9 @@
     "lateCount": "지각",
     "earlyCount": "조퇴",
     "noShowCount": "미출근",
-    "excusedCount": "인정"
+    "excusedCount": "인정",
+    "prevMonth": "지난달",
+    "nextMonth": "다음 달"
   },
   "fix": {
     "open": "정정",
@@ -249,7 +251,13 @@
   },
   "noWorkspace": "워크스페이스를 먼저 선택해 주세요.",
   "admin": {
-    "desc": "휴가 승인, 팀 근무 현황, 월별 통계를 관리합니다. 본인 출퇴근과 휴가 신청은 좌측 “근태” 에서 합니다."
+    "desc": "휴가 승인, 팀 근무 현황, 월별 통계를 관리합니다. 본인 출퇴근과 휴가 신청은 좌측 “근태” 에서 합니다.",
+    "tabsLabel": "근태 관리 화면 나누기",
+    "tabs": {
+      "manage": "관리",
+      "settings": "설정"
+    },
+    "statsLink": "근태 통계 보기 →"
   },
   "correct": {
     "open": "정정",

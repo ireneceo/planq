@@ -106,7 +106,7 @@ const AttendancePromptHost: React.FC = () => {
     await refreshUser();   // attendance_tracked=false → 이 창·위젯이 바로 사라진다
     return { ok: true };
   });
-  const openSettings = () => { later(); navigate('/business/settings/attendance'); };
+  const openSettings = () => { later(); navigate('/business/settings/attendance?tab=settings'); };
   const notToday = () => { void a.answerPrompt('not_today'); };
 
   return (<>

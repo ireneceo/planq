@@ -31,7 +31,11 @@ interface FixRow extends Omit<SelfFix, 'request_id'> {
   punct_after?: Punct | null;
 }
 
-export default function AttendanceFixSection({ businessId }: { businessId: number }) {
+// 2026-12-13 (Fable 설계 판정) — 한 카드를 둘로 쓴다: 설정 탭엔 토글만(`part="settings"`), 관리 탭엔 목록만(`part="queue"`).
+//   API·실시간은 그대로. 관리 탭 숫자는 `onCount`(대기 + 확인 안 한 건 = 받은 목록 길이)로 올린다.
+export default function AttendanceFixSection({ businessId, part = 'all', onCount }: {
+  businessId: number; part?: 'all' | 'settings' | 'queue'; onCount?: (n: number) => void;
+}) {
   const { t } = useTranslation('attendance');
   const [approval, setApproval] = useState<boolean | null>(null);
   const wantRef = useRef<boolean | null>(null);
@@ -58,6 +62,7 @@ export default function AttendanceFixSection({ businessId }: { businessId: numbe
 
   useEffect(() => { void load(); }, [load]);
   useVisibilityRefresh(load);
+  useEffect(() => { onCount?.(rows.filter((r) => r.status === 'pending' || r.status === 'applied').length); }, [rows, onCount]);
   useEffect(() => {
     let timer: number | null = null;
     const debounced = () => {
@@ -164,8 +169,8 @@ export default function AttendanceFixSection({ businessId }: { businessId: numbe
   };
 
   return (
-    <Card data-testid="attn-fix-section">
-      <Row>
+    <Card data-testid={part === 'queue' ? 'attn-fix-queue' : 'attn-fix-section'}>
+      {part !== 'queue' && (<Row>
         <RowText>
           <RowLabel id="attn-fix-approval-label">{t('fixAdmin.approvalTitle')}</RowLabel>
           <RowDesc>{approval ? t('fixAdmin.approvalOnDesc') : t('fixAdmin.approvalOffDesc')}</RowDesc>
@@ -179,9 +184,10 @@ export default function AttendanceFixSection({ businessId }: { businessId: numbe
             </Switch>
           </AutoSaveField>
         )}
-      </Row>
+      </Row>)}
 
-      <ListHead>
+      {part !== 'settings' && (<>
+      <ListHead $first={part === 'queue'}>
         <span>{t('fixAdmin.listTitle')}</span>
         {confirmable.length > 1 && (
           <ActionButton tone="secondary" size="sm" loading={busy === 'all'} disabled={busy !== null && busy !== 'all'}
@@ -201,6 +207,7 @@ export default function AttendanceFixSection({ businessId }: { businessId: numbe
           {unconfirmed.map(renderRow)}
         </>
       )}
+      </>)}
     </Card>
   );
 }
@@ -210,10 +217,11 @@ const Row = styled.div`display: flex; align-items: center; gap: 16px; justify-co
 const RowText = styled.div`min-width: 0; display: flex; flex-direction: column; gap: 4px;`;
 const RowLabel = styled.div`font-size: 0.9375rem; font-weight: 700; color: #0F172A;`;
 const RowDesc = styled.div`font-size: 0.75rem; color: #64748B; line-height: 1.5;`;
-const ListHead = styled.div`
+const ListHead = styled.div<{ $first?: boolean }>`
   display: flex; align-items: center; justify-content: space-between; gap: 8px;
-  margin: 16px 0 8px; padding-top: 14px; border-top: 1px solid #F1F5F9;
-  font-size: 0.8125rem; font-weight: 700; color: #334155;
+  margin: ${(p) => (p.$first ? '0 0 8px' : '16px 0 8px')}; padding-top: ${(p) => (p.$first ? '0' : '14px')};
+  border-top: ${(p) => (p.$first ? 'none' : '1px solid #F1F5F9')};
+  font-size: ${(p) => (p.$first ? '0.9375rem' : '0.8125rem')}; font-weight: 700; color: ${(p) => (p.$first ? '#0F172A' : '#334155')};
 `;
 const Group = styled.div`margin: 10px 0 6px; font-size: 0.75rem; font-weight: 600; color: #64748B;`;
 const Item = styled.div`

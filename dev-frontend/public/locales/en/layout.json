@@ -242,7 +242,8 @@
       "bill": "Billing"
     },
     "aiUsage": "AI usage",
-    "referrals": "Referrals"
+    "referrals": "Referrals",
+    "statsAttendance": "Attendance & Leave"
   },
   "user": {
     "profile": "My Profile",

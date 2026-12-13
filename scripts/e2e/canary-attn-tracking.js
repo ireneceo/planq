@@ -50,7 +50,7 @@ async function run() {
         await page.setViewport(v.vp);
         if (v.touch) await page.setUserAgent(UA);
         await b.login(page, OWNER);
-        await b.goto(page, '/business/settings/attendance');
+        await b.goto(page, '/business/settings/attendance?tab=settings');
         await b.dismissBlockers(page);
         const sel = `[data-testid="attn-tracking-toggle-${mate.id}"]`;
         await page.waitForSelector(sel, { timeout: 15000 }).catch(() => null);

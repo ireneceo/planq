@@ -16,7 +16,8 @@
     "finance": "비용·재무",
     "reports": "보고서",
     "comingSoon": "준비 중",
-    "entry": "고객 유입"
+    "entry": "고객 유입",
+    "attendance": "근태·휴가"
   },
   "comingSoon": {
     "hint": "준비 중인 영역입니다. 곧 업데이트됩니다."

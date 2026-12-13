@@ -71,7 +71,7 @@ export default function CapacityWorkdays({ capacity, canManageHolidays, onClearM
       <Links>
         <ChromeLink to="/attendance" newTab>{t('capacity.requestLeave', '휴가 신청') as string}</ChromeLink>
         {canManageHolidays && (
-          <ChromeLink to="/business/settings/attendance" newTab>{t('capacity.manageHolidays', '휴일 관리') as string}</ChromeLink>
+          <ChromeLink to="/business/settings/attendance?tab=settings" newTab>{t('capacity.manageHolidays', '휴일 관리') as string}</ChromeLink>
         )}
       </Links>
     </Box>

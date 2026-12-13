@@ -201,7 +201,7 @@ async function run() {
           await page.setViewport(v.vp);
           if (v.touch) await page.setUserAgent(UA);
           await b.login(page, cred);
-          await b.goto(page, '/business/settings/attendance');
+          await b.goto(page, '/business/settings/attendance?tab=settings');
           await b.dismissBlockers(page);
           await sleep(1200);
           // 폰은 사이드바를 한 번 연다(토글이라 반복해 누르면 다시 닫힌다)

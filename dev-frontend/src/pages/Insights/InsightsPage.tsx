@@ -19,9 +19,11 @@ import FinanceTab from './tabs/FinanceTab';
 import ReportsTab from './tabs/ReportsTab';
 import WeeklyTrendTab from './tabs/WeeklyTrendTab';
 import EntryTab from './tabs/EntryTab';
+import { AttendanceStatsSection } from '../Attendance/AttendanceStatsSection';   // 근태·휴가 — 설정에서 옮겨 옴(2026-12-13)
+import { attendanceOn } from '../../utils/workspaceModules';
 
-type TabKey = 'overview' | 'tasks' | 'weekly' | 'profit' | 'team' | 'finance' | 'entry' | 'reports';
-const ALL_TABS: TabKey[] = ['overview', 'tasks', 'weekly', 'profit', 'team', 'finance', 'entry', 'reports'];
+type TabKey = 'overview' | 'tasks' | 'weekly' | 'profit' | 'team' | 'attendance' | 'finance' | 'entry' | 'reports';
+const ALL_TABS: TabKey[] = ['overview', 'tasks', 'weekly', 'profit', 'team', 'attendance', 'finance', 'entry', 'reports'];
 
 
 const InsightsPage: React.FC = () => {
@@ -43,12 +45,19 @@ const InsightsPage: React.FC = () => {
   const segmentTabs: TabKey[] = ['profit'];
   const showSegment = segmentTabs.includes(tab);
 
+  // 근태·휴가 통계 — 남의 근무시간이라 **관리자(owner·admin)만**, 근태 기능이 켜졌을 때만(2026-12-13 Fable 설계 판정).
+  //   통계 읽기 권한(insights)을 받은 멤버에게 열리지 않는다 — 서버 /api/attendance/stats 의 isManager 와 같은 선.
+  //   (user 를 아직 모르면 판정을 미룬다 — 부팅 중에 개요로 튕기지 않게)
+  const attendanceAllowed = !!user && (user.business_role === 'owner' || user.business_role === 'admin') && attendanceOn(user.modules);
+
   // 잘못된 path → /stats/overview 로 정정
   useEffect(() => {
     if (tabParam && !ALL_TABS.includes(tabParam as TabKey)) {
       navigate('/stats/overview', { replace: true });
+    } else if (tab === 'attendance' && user && !attendanceAllowed) {
+      navigate('/stats/overview', { replace: true });
     }
-  }, [tabParam, navigate]);
+  }, [tabParam, tab, user, attendanceAllowed, navigate]);
 
   // 기간 라벨 — 하드코딩 영어('Last 30 days') 제거, ko/en locale(range.*) 정합. t() 폴백 인라인.
   const RANGE_OPTIONS: PlanQSelectOption[] = [
@@ -82,14 +91,14 @@ const InsightsPage: React.FC = () => {
           ))}
         </SegGroup>
       )}
-      <PlanQSelect
+      {tab !== 'attendance' && <PlanQSelect
         size="sm"
         isClearable={false}
         isSearchable={false}
         value={RANGE_OPTIONS.find((o) => o.value === range) || RANGE_OPTIONS[1]}
         options={RANGE_OPTIONS}
         onChange={(opt) => opt && setRange((opt as PlanQSelectOption).value as string)}
-      />
+      />}
     </div>
   );
 
@@ -124,6 +133,7 @@ const InsightsPage: React.FC = () => {
       {tab === 'weekly' && <WeeklyTrendTab businessId={bizId} />}
       {tab === 'profit' && <ProfitTab businessId={bizId} range={range} segment={segment} />}
       {tab === 'team' && <TeamTab businessId={bizId} range={range} />}
+      {tab === 'attendance' && attendanceAllowed && <AttendanceStatsSection bizId={bizId} />}
       {tab === 'finance' && <FinanceTab businessId={bizId} range={range} />}
       {tab === 'entry' && <EntryTab businessId={bizId} range={range} />}
       {tab === 'reports' && <ReportsTab businessId={bizId} range={range} />}

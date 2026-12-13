@@ -16,7 +16,8 @@
     "finance": "Cost & finance",
     "reports": "Reports",
     "comingSoon": "Coming soon",
-    "entry": "Client entry"
+    "entry": "Client entry",
+    "attendance": "Attendance & leave"
   },
   "comingSoon": {
     "hint": "Coming soon. We'll update this section soon."

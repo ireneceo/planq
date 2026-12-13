@@ -1,4 +1,5 @@
 // 근태 — 팀 관리 탭 (#208). AttendancePage 에서 분리(컴포넌트 800줄 가드).
+// 2026-12-13 — «월 통계» 는 통계 › 근태·휴가(AttendanceStatsSection)로 옮겼다(Fable 설계 판정).
 import PersonName from '../../components/Common/PersonName';
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -14,9 +15,9 @@ import { useRevealSelectedRow } from '../../hooks/useRevealSelectedRow';
 import SelfFixBadge from './SelfFixBadge';
 import { PunctBadges, PunctExceptionModal, punctExcusable } from './PunctBadge';   // 고정 근무 지각·미출근(유연이면 안 보임)
 import type { Punct } from '../../hooks/useAttendance';
-import { PlaceBadge, placeStatText } from './PlaceBadge';   // 사무실 네트워크 판정(판정 없으면 안 보임)
+import { PlaceBadge } from './PlaceBadge';   // 사무실 네트워크 판정(판정 없으면 안 보임)
 import {
-  type LeaveRequestRow, type PresenceRow, type StatRow, hhmm, unitKey, shiftMonth,
+  type LeaveRequestRow, type PresenceRow, hhmm, unitKey,
   Section, SectionTitle, Empty, TableWrap, Table, Th, Td, Muted, Badge,
   List, HighlightRow, RowMain, RowTitle, RowMeta, Hint, NumInput, TextInput,
 } from './shared';
@@ -39,15 +40,16 @@ export const TeamTab: React.FC<{
   teamNoShows?: { user_id: number; work_date: string; punct: Punct }[];
   nameOf: (id: number) => string; members: { user_id: number; name: string }[];
   bizId: number; year: number; teamDate: string; setTeamDate: (v: string) => void;
-  stats: StatRow[]; statMonth: string; setStatMonth: (v: string) => void;
   onFix: (d: AttendanceDay) => void;
   onDecide: (id: number, a: 'approve' | 'reject' | 'cancel') => void;
   // 알림 링크(`?leave=<id>`)로 들어왔을 때 가리킬 신청. 화면이 URL 을 직접 읽지 않는다 —
   //   부모가 파라미터를 쥐고 내려 준다(같은 파라미터를 두 곳에서 읽으면 갈라진다).
   highlightLeaveId?: number | null;
   onReload: () => Promise<void>;
+  /** 확인할 정정 목록 — 설정 › 근태 관리 «관리» 탭이 현황 바로 아래 끼운다(설정 토글과 떼어 냄) */
+  fixQueue?: React.ReactNode;
 }> = ({ presence, teamDays, teamNoShows = [], allRequests, nameOf, members, bizId, year, teamDate, setTeamDate,
-        stats, statMonth, setStatMonth, onFix, onDecide, onReload, highlightLeaveId }) => {
+        onFix, onDecide, onReload, highlightLeaveId, fixQueue }) => {
   const { t } = useTranslation('attendance');
   const pending = allRequests.filter((r) => r.status === 'pending');
   // 알림에서 들어온 신청이 **이미 처리됐으면** 대기 목록에 없다 → 링크가 막다른 길이 된다
@@ -63,8 +65,6 @@ export const TeamTab: React.FC<{
   const [outsideOnly, setOutsideOnly] = useState(false);
   const hasPlace = teamDays.some((d) => !!d.place);
   const shownDays = outsideOnly ? teamDays.filter((d) => d.place === 'outside') : teamDays;
-  const showPlaceStats = stats.some((r) => r.office_days !== null && r.office_days !== undefined);
-  const showPunctStats = stats.some((r) => r.late_count !== null && r.late_count !== undefined);
   const lateToday = presence.filter((p) => p.punct_today === 'late').length;
   const missingToday = presence.filter((p) => p.punct_today === 'missing').length;
   const excuseBtn = (uid: number, date: string, p?: Punct | null) => (p && punctExcusable(p) ? (
@@ -134,6 +134,8 @@ export const TeamTab: React.FC<{
         </PresenceWrap>
       </Section>
 
+      {fixQueue}
+
       <Section>
         <SectionTitle>{t('leave.new')} — {t('leave.status.pending')}</SectionTitle>
         {linkedDecided && (
@@ -167,36 +169,6 @@ export const TeamTab: React.FC<{
           </List>
         )}
       </Section>
-
-      <Section>
-        <SectionTitle>{t('leave.grantTitle')}</SectionTitle>
-        <GrantForm>
-          <PlanQSelect
-            size="sm"
-            options={members.map((m) => ({ value: m.user_id, label: m.name }))}
-            value={grantUser ? { value: grantUser, label: nameOf(grantUser) } : null}
-            onChange={(opt) => setGrantUser(opt ? Number((opt as { value: number }).value) : null)}
-            placeholder={t('team.member') as string}
-          />
-          <PlanQSelect
-            size="sm"
-            options={paidTypes.map((x) => ({ value: x.id, label: labelOf(x, t) }))}
-            value={paidTypes.filter((x) => x.id === grantTypeId).map((x) => ({ value: x.id, label: labelOf(x, t) }))[0] || null}
-            onChange={(opt) => pickGrantType(Number((opt as { value: number } | null)?.value) || null)}
-            aria-label={t('leave.categoryLabel', { defaultValue: '휴가 종류' }) as string}
-          />
-          <NumInput type="number" step="0.5" value={grantDays} data-testid="leave-grant-days"
-            onChange={(e) => { setGrantDays(e.target.value); setDaysTouched(true); }}
-            placeholder={t('leave.grantDays') as string}
-            aria-label={t('leave.grantDays') as string} />
-          <TextInput value={grantNote} onChange={(e) => setGrantNote(e.target.value)}
-            placeholder={t('leave.grantNote') as string} />
-          <ActionButton tone="primary" size="sm" loading={saving} onClick={submitGrant}>{t('leave.grantSubmit')}</ActionButton>
-        </GrantForm>
-        <Hint>{t('leave.grantHint')}</Hint>
-      </Section>
-
-      <LeaveBalancesSection bizId={bizId} year={year} nameOf={nameOf} refreshKey={balanceKey} />
 
       <Section>
         <SectionTitle>{t('team.records')}</SectionTitle>
@@ -257,56 +229,35 @@ export const TeamTab: React.FC<{
       </Section>
 
       <Section>
-        <SectionTitle>{t('stats.title')}</SectionTitle>
-        <MonthNav>
-          <ActionButton tone="secondary" size="sm" onClick={() => setStatMonth(shiftMonth(statMonth, -1))}>‹</ActionButton>
-          <MonthLabel>{statMonth}</MonthLabel>
-          <ActionButton tone="secondary" size="sm" onClick={() => setStatMonth(shiftMonth(statMonth, 1))}>›</ActionButton>
-        </MonthNav>
-        <Hint>{t('stats.overtimeHint')}</Hint>
-        {stats.length === 0 ? <Empty>{t('stats.empty')}</Empty> : (
-          <TableWrap>
-            <Table>
-              <thead>
-                <tr>
-                  <Th>{t('team.member')}</Th><Th>{t('stats.workDays')}</Th><Th>{t('stats.workHours')}</Th>
-                  <Th>{t('stats.breakHours')}</Th><Th>{t('stats.overtime')}</Th>
-                  <Th>{t('stats.avgIn')}</Th><Th>{t('stats.avgOut')}</Th>
-                  <Th>{t('stats.leaveUsed')}</Th><Th title={t('stats.autoClosedHint') as string}>{t('stats.autoClosed')}</Th>
-                  {showPlaceStats && <Th title={t('office.estimate') as string}>{t('office.statTitle')}</Th>}
-                  {showPunctStats && (<>
-                    <Th>{t('stats.lateCount')}</Th><Th>{t('stats.earlyCount')}</Th><Th>{t('stats.noShowCount')}</Th><Th>{t('stats.excusedCount')}</Th>
-                  </>)}
-                </tr>
-              </thead>
-              <tbody>
-                {stats.map((r) => (
-                  <tr key={r.user_id}>
-                    <Td><PersonName userId={r.user_id} bizId={bizId} name={nameOf(r.user_id)} /></Td>
-                    <Td>{r.work_days}</Td>
-                    <Td><strong>{r.work_hours}h</strong></Td>
-                    <Td>{r.break_hours}h</Td>
-                    <Td>{r.overtime_hours ? `+${r.overtime_hours}h` : '–'}</Td>
-                    <Td>{r.avg_clock_in || '–'}</Td>
-                    <Td>{r.avg_clock_out || '–'}</Td>
-                    <Td>{r.leave_used_paid}{r.leave_used_unpaid ? ` (+${r.leave_used_unpaid})` : ''}</Td>
-                    <Td>{r.auto_closed_count ? <Badge $tone="warn">{r.auto_closed_count}</Badge> : '–'}</Td>
-                    {showPlaceStats && <Td data-testid="stat-place">{placeStatText(r, t)}</Td>}
-                    {showPunctStats && (r.late_count === null || r.late_count === undefined ? (
-                      <><Td><Muted>{t('punct.flexShort')}</Muted></Td><Td>–</Td><Td>–</Td><Td>–</Td></>
-                    ) : (<>
-                      <Td data-testid="stat-late">{r.late_count ? t('punct.countMin', { count: r.late_count, min: r.late_minutes }) : '–'}</Td>
-                      <Td>{r.early_count ? t('punct.countMin', { count: r.early_count, min: r.early_minutes }) : '–'}</Td>
-                      <Td>{r.no_show_count || '–'}</Td>
-                      <Td>{r.excused_count || '–'}</Td>
-                    </>))}
-                  </tr>
-                ))}
-              </tbody>
-            </Table>
-          </TableWrap>
-        )}
+        <SectionTitle>{t('leave.grantTitle')}</SectionTitle>
+        <GrantForm>
+          <PlanQSelect
+            size="sm"
+            options={members.map((m) => ({ value: m.user_id, label: m.name }))}
+            value={grantUser ? { value: grantUser, label: nameOf(grantUser) } : null}
+            onChange={(opt) => setGrantUser(opt ? Number((opt as { value: number }).value) : null)}
+            placeholder={t('team.member') as string}
+          />
+          <PlanQSelect
+            size="sm"
+            options={paidTypes.map((x) => ({ value: x.id, label: labelOf(x, t) }))}
+            value={paidTypes.filter((x) => x.id === grantTypeId).map((x) => ({ value: x.id, label: labelOf(x, t) }))[0] || null}
+            onChange={(opt) => pickGrantType(Number((opt as { value: number } | null)?.value) || null)}
+            aria-label={t('leave.categoryLabel', { defaultValue: '휴가 종류' }) as string}
+          />
+          <NumInput type="number" step="0.5" value={grantDays} data-testid="leave-grant-days"
+            onChange={(e) => { setGrantDays(e.target.value); setDaysTouched(true); }}
+            placeholder={t('leave.grantDays') as string}
+            aria-label={t('leave.grantDays') as string} />
+          <TextInput value={grantNote} onChange={(e) => setGrantNote(e.target.value)}
+            placeholder={t('leave.grantNote') as string} />
+          <ActionButton tone="primary" size="sm" loading={saving} onClick={submitGrant}>{t('leave.grantSubmit')}</ActionButton>
+        </GrantForm>
+        <Hint>{t('leave.grantHint')}</Hint>
       </Section>
+
+      <LeaveBalancesSection bizId={bizId} year={year} nameOf={nameOf} refreshKey={balanceKey} />
+
       <PunctExceptionModal open={!!excuseFor} onClose={() => setExcuseFor(null)} onDone={() => { void onReload(); }}
         mode="excuse" businessId={bizId} workDate={excuseFor?.work_date || ''} userId={excuseFor?.user_id}
         currentExcused={!!excuseFor?.punct.excused} who={excuseFor ? nameOf(excuseFor.user_id) : ''}
@@ -344,7 +295,3 @@ const GrantForm = styled.div`
   gap: 8px; align-items: center;
   @media (max-width: 640px) { grid-template-columns: 1fr; }
 `;
-
-const MonthNav = styled.div` display: flex; align-items: center; gap: 8px; margin-bottom: 8px; `;
-
-const MonthLabel = styled.span` font-size: 0.875rem; font-weight: 700; color: #0F172A; font-variant-numeric: tabular-nums; `;
