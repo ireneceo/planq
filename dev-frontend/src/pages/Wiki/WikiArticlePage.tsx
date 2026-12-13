@@ -8,6 +8,7 @@ import { useImageLightbox } from '../../components/Common/ImageLightbox';
 import { fetchWikiArticle, wikiLang, type WikiArticleDetail, type WikiBlock } from '../../services/wiki';
 import { mediaPhone } from '../../theme/breakpoints';
 import { useAuth } from '../../contexts/AuthContext';
+import { useHelpReturn } from './useHelpReturn';
 
 export default function WikiArticlePage() {
   const { slug = '' } = useParams();
@@ -17,6 +18,8 @@ export default function WikiArticlePage() {
   const pre = enPath === '/en' || enPath.startsWith('/en/') ? '/en' : '';
   const { t, i18n } = useTranslation('wiki');
   const { open: openLightbox, lightbox } = useImageLightbox();
+  // 워크스페이스(Q helper·우측 하단)에서 연 탭이면 «뒤로» 는 있던 곳으로 — 공개 목록으로 튕기지 않는다
+  const helpReturn = useHelpReturn();
   // 위키 본문은 비회원에게 완전 공개다. 다만 '화면 열기'는 로그인해야 닿는 앱 화면으로 점프하므로
   // 비회원에겐 아예 숨긴다 (로그인 벽 문구를 띄우지 않는다 — Irene 결정).
   const { user, isLoading: authLoading } = useAuth();
@@ -49,7 +52,9 @@ export default function WikiArticlePage() {
 
   return (
     <WikiFrame title={t('page.title')} narrow>
-      <Back onClick={() => navigate(`${pre}/guide`)}>← {t('article.back')}</Back>
+      <Back data-testid="wiki-article-back" onClick={() => { if (!helpReturn.back()) navigate(`${pre}/guide`); }}>
+        ← {helpReturn.backLeavesHelp ? t('article.backToWork') : t('article.back')}
+      </Back>
 
       {loading ? (
         <Muted>{t('page.loading')}</Muted>

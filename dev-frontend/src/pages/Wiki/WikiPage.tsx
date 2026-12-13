@@ -8,6 +8,7 @@ import YouTubeLite from '../../components/Common/YouTubeLite';
 import { useMarketingVideos } from '../../hooks/useMarketingVideos';
 import { fetchWikiCategories, fetchWikiArticles, wikiLang, type WikiCategory, type WikiArticleSummary } from '../../services/wiki';
 import { mediaPhone } from '../../theme/breakpoints';
+import { useHelpReturn } from './useHelpReturn';
 
 const OVERVIEW_SEEN_KEY = 'planq_wiki_overview_seen';
 
@@ -20,6 +21,8 @@ export default function WikiPage() {
   const { pathname: enPath } = useLocation();
   const pre = enPath === '/en' || enPath.startsWith('/en/') ? '/en' : '';
   const [sp, setSp] = useSearchParams();
+  // 워크스페이스에서 «전체 도움말»·분류로 연 탭이면 첫 화면에 «작업하던 화면으로» 를 둔다(글 화면과 같은 규칙)
+  const helpReturn = useHelpReturn();
 
   const [categories, setCategories] = useState<WikiCategory[]>([]);
   const [articles, setArticles] = useState<WikiArticleSummary[]>([]);
@@ -105,6 +108,11 @@ export default function WikiPage() {
 
   return (
     <WikiFrame title={t('page.title')} eyebrow={t('page.eyebrow')} subtitle={t('page.subtitle')} actions={SearchBox}>
+      {helpReturn.backLeavesHelp && (
+        <BackToWork type="button" data-testid="wiki-list-back" onClick={() => { helpReturn.back(); }}>
+          ← {t('article.backToWork')}
+        </BackToWork>
+      )}
       {showOverview ? (
         <Overview>
           <OverviewHead>
@@ -215,3 +223,8 @@ const Search = styled.div`
   ${mediaPhone} { width: 100%; }
 `;
 const SearchIcon = styled.svg` width: 17px; height: 17px; color: #94a3b8; flex-shrink: 0; `;
+
+const BackToWork = styled.button`
+  border: 0; background: none; color: #64748b; font-size: 0.8125rem; font-weight: 600; cursor: pointer; padding: 0 0 16px;
+  &:hover { color: #F43F5E; }
+`;

@@ -28,6 +28,7 @@ import { startQhelperHeartbeat, CUE_ASK_EVENT, type CueAskMsg } from '../../util
 import { POPOUT_CHANNEL, requestMainNavigate } from './PopoutBridge';
 import { isAdminContext } from '../../stores/tabStore';
 import { canPurchaseInApp } from '../../utils/purchase';
+import { withHelpReturn } from '../../utils/helpReturn';
 
 // 사이클 P7d — 채팅 모드 분리: qhelper(PlanQ 매뉴얼) / workspace(Cue, 워크스페이스 데이터)
 // 'feedback' / 'inquiry' 는 별도 view (채팅 아닌 폼)
@@ -173,7 +174,16 @@ const CueHelpDrawer: React.FC<{
   const openWikiPath = useCallback((path: string) => {
     const inWorkspaceCtx = !publicSurface && !isGuest;
     if (standalone || inWorkspaceCtx) {
-      window.open(path, '_blank', 'noopener');
+      // 새 탭의 «뒤로» 가 공개 목록(사이트)이 아니라 있던 곳으로 가게 — 출발 화면을 싣는다(utils/helpReturn).
+      //   분리 창은 자기 주소(/help-popout)가 아니라 열어 준 메인 창 화면을 싣는다(#162 피드백 page_url 과 같은 보정).
+      let from = `${location.pathname}${location.search || ''}`;
+      if (standalone) {
+        from = '/inbox';
+        try {
+          if (window.opener && !window.opener.closed) from = `${window.opener.location.pathname}${window.opener.location.search || ''}`;
+        } catch { /* 다른 출처 — 받은함으로 */ }
+      }
+      window.open(withHelpReturn(path, from), '_blank', 'noopener');
       return; // 원래 보던 화면 유지 — 드로어도 닫지 않는다
     }
     if (publicSurface) {
@@ -183,7 +193,7 @@ const CueHelpDrawer: React.FC<{
       navigate(path);
     }
     setOpen(false);
-  }, [navigate, routerNavigate, standalone, publicSurface, isGuest]);
+  }, [navigate, routerNavigate, standalone, publicSurface, isGuest, location.pathname, location.search]);
 
   // 게스트(또는 공개 표면)가 워크스페이스 전용 모드로 떨어지지 않게 보정
   useEffect(() => {
