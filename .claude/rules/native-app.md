@@ -59,3 +59,4 @@ Capacitor 가 `errorPath`(번들 안 로컬 파일)로 갈아끼우기 때문이
 - **로그인을 사람 단위로 끊는 곳은 위젯 열쇠도 끊는다** — `widgetTokens.revokeForUser`(비밀번호 재설정·정지·계정 삭제 · 익명화는 행 삭제). 가드 `--category=widgetrevoke`(HARD). 로그아웃·계정 전환은 화면이 옛 JWT 로 DELETE 후 키체인 비움, refresh 401 강제 로그아웃은 user=null 이 키체인을 비운다.
 - 새 확장 타깃은 `scripts/ios-beta-check.js` 의 `EXTS` 에 한 줄(버전·App Group 짝 · 위젯 문구 ko/en 키 짝).
 - 앱 번들 안의 것(위젯·플러그인)은 **새 TestFlight 빌드**로만 간다. 서버·화면 코드는 웹 배포로. Apple 에 App ID `app.planq.Widget`(App Group) 이 없으면 Codemagic 서명 단계에서 iOS 빌드 전체가 깨진다.
+- **앱 최소 iOS 는 15.0** (2026-12-13) — Codemagic 의 Xcode 27.x 가 15.0 미만 타깃을 거절해 첫 위젯 빌드가 «아카이브 (IPA)» 에서 실패(65)했다. 앱·공유 확장 15.0 · 위젯 16.0 · Podfile `platform :ios, '15.0'` + post_install 이 Pods 타깃(Capacitor 플러그인 podspec 은 14.0)을 15.0 으로 올린다. `ios-beta-check.js` 가 셋을 같이 본다.

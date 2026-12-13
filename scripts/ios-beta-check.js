@@ -78,6 +78,24 @@ if (fs.existsSync(ICON) && fs.statSync(ICON).size === 110522) {
 //   App Group 이 빠지거나 다르면 확장이 넘긴 파일을 본 앱이 못 읽는다 — 공유가 조용히 사라진다.
 //   cap-link-domains.js 가 App.entitlements 를 다시 쓰므로 그 회귀를 여기서 잡는다.
 for (const f of checkShareExtension()) fail.push(f);
+for (const f of checkMinIos()) fail.push(f);
+
+// 최소 iOS — Codemagic 의 Xcode(27.x)는 15.0 미만 타깃을 거절한다(2026-12-13 아카이브 실패 65).
+//   우리 타깃(App·공유 확장·위젯)과 Podfile(platform + Pods 강제 올림) 셋을 같이 본다.
+function checkMinIos() {
+  const MIN = 15.0;
+  const out = [];
+  const IOS = path.join(ROOT, 'dev-frontend/ios/App');
+  const pbx = fs.readFileSync(path.join(IOS, 'App.xcodeproj/project.pbxproj'), 'utf8');
+  const low = [...pbx.matchAll(/IPHONEOS_DEPLOYMENT_TARGET = ([\d.]+);/g)].map((m) => m[1]).filter((v) => parseFloat(v) < MIN);
+  if (low.length) out.push(`project.pbxproj 최소 iOS 가 ${MIN} 미만인 설정 ${low.length}개 (${[...new Set(low)].join(', ')}) — 새 Xcode 가 아카이브를 거절한다`);
+  const pod = fs.readFileSync(path.join(IOS, 'Podfile'), 'utf8');
+  const plat = /platform :ios, '([\d.]+)'/.exec(pod);
+  if (!plat || parseFloat(plat[1]) < MIN) out.push(`Podfile platform :ios 가 ${MIN} 미만이거나 없음 (${plat ? plat[1] : '없음'})`);
+  if (!new RegExp(`IPHONEOS_DEPLOYMENT_TARGET'\\] = '${MIN.toFixed(1)}'`).test(pod)) out.push(`Podfile post_install 이 Pods 타깃을 ${MIN.toFixed(1)} 로 올리지 않음 — Capacitor 플러그인 podspec 은 14.0 이다`);
+  if (!out.length) console.log(`  최소 iOS: ${MIN.toFixed(1)} 이상 (앱 타깃 · Podfile · Pods 강제)`);
+  return out;
+}
 
 function checkShareExtension() {
   const out = [];
