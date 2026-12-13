@@ -6,6 +6,7 @@
 //   (설계는 check-social-autopilot 의 가짜 공급자를 scripts/lib 로 빼서 같이 쓰라고 했지만, 초록인 그 하니스를 건드리지 않으려고 이 파일에 따로 둔다.)
 //
 //   사용: cd dev-backend && node scripts/check-social-lang.js [--control]
+//     --control=lang = 양성 대조(item 1): ko·en 계정 토큰을 바꿔 «틀린 언어 계정이 보냄» 과 같은 흔적 → item 1 이 FAIL 하면 대조 성공
 //     --control = 양성 대조(item 8): 분류를 일부러 'final' 로 바꿔 «무응답이면 1장 대체 금지» 검사가 FAIL 하는지 본다(FAIL 이면 대조 성공 = exit 0).
 //   단계 3: OAuth 라우트(social_oauth · admin_social connect-pick)를 이 프로세스 안 express 에 얹어 부른다(서버 3003 은 진짜 공급자 주소라 못 쓴다).
 require('dotenv').config({ path: require('path').join(__dirname, '..', '.env') });
@@ -16,6 +17,7 @@ const path = require('path');
 const crypto = require('crypto');
 
 const CONTROL = process.argv.includes('--control');
+const CONTROL_LANG = process.argv.includes('--control=lang');   // 양성 대조(item 1): 두 계정 토큰을 바꿔 «틀린 언어 계정이 보냄» 흔적 → item 1 이 FAIL 해야 한다
 const M = require('../models');
 const { sequelize } = require('../config/database');
 const { encrypt } = require('../services/encryption');
@@ -329,8 +331,22 @@ async function item15() {
     ['url', '팀 회의록은 업무가 되고 있나요\n\nhttps://planq.kr 에서 보세요\n\n어떤가요?'],
     ['first_line_mismatch', '전혀 다른 첫 줄\n\n어떤가요?'],
     ['first_line_product', 'PlanQ 로 회의록을 바꾸세요\n\n어떤가요?'],
+    ['markdown', '팀 회의록은 업무가 되고 있나요\n\n**결정**을 담당으로 바꾸세요.\n\n어떤가요?'],
+    ['markdown', '팀 회의록은 업무가 되고 있나요\n\n## 세 줄 정리\n\n어떤가요?'],
+    ['markdown', '팀 회의록은 업무가 되고 있나요\n\n__지금__ 바꾸세요.\n\n어떤가요?'],
   ];
   for (const [code, body] of cases) ok(15, `${code} 잡힘`, bad(body).includes(code), bad(body));
+  // 숫자 대조 — 줄 끝 목록 번호(«1.» 다음 줄)·원문 «한 시간» 을 옮긴 «1시간» 은 지어낸 숫자가 아니다 · 원문에 없으면 «1시간» 은 잡는다(대조)
+  const numIssues = (body, src) => lint.check({ ...good, channels: { threads: { hook_index: 4, body } } }, { body: src }, { lang: 'ko' }).filter((x) => x.code === 'invented_number').map((x) => x.detail);
+  const listBody = '팀 회의록은 업무가 되고 있나요\n\n1.\n회의 전\n2.\n회의 중 정리에 1시간 대신\n\n어떤가요?';
+  ok(15, '숫자 — 줄 끝 목록 번호 안 잡힘 · 원문 «한 시간» = 1시간 통과 · 원문에 없으면 1시간 잡힘', numIssues(listBody, '정리에 또 한 시간을 씁니다').length === 0 && numIssues(listBody, '').join() === '1시간', [numIssues(listBody, '정리에 또 한 시간을 씁니다'), numIssues(listBody, '')]);
+  // 대조 — 마크다운 아닌 별표·밑줄(곱셈·snake_case)은 안 잡는다
+  const plain = bad('팀 회의록은 업무가 되고 있나요\n\n2*3 이나 snake_case__x 는 괜찮다.\n\n어떤가요?');
+  ok(15, '마크다운 아닌 * · _ 는 안 잡힘(대조)', !plain.includes('markdown'), plain);
+  // 정리가 마크다운을 걷는다 — 글자는 남기고 기호만
+  const { normalizeCard } = require('../services/social/socialDraft');
+  const nc = normalizeCard({ tag: '**팁**', headline: '## 회의 끝나고?', sub: '__결정__ 셋' }, 'problem', 'ko');
+  ok(15, '정리 — 카드 칸의 **·__·# 를 걷고 글자는 남김', nc.tag === '팁' && nc.headline === '회의 끝나고?' && nc.sub === '결정 셋', nc);
   const hk = codes({ ...good, hooks: hooks.slice(0, 4) });
   ok(15, 'hooks_count 잡힘', hk.includes('hooks_count'), hk);
 }
@@ -469,6 +485,175 @@ async function item3() {
   await clearIg();
 }
 
+// ── 단계 4 — 한/영 자리(1·2·13) ─────────────────────────────────────────
+async function setReadyRaw(ready, quota = 5) {
+  await (await M.PlatformSetting.findOne({ order: [['id', 'ASC']] })).update({ social_ready: ready, social_daily_quota: quota });
+}
+/** 자리 계정 — 다른 언어 자리를 건드리지 않는다(같은 provider·lang 의 앞 [확인용] 계정만 revoked) */
+async function slotAccount(provider, lang, tok) {
+  await M.SocialAccount.update({ status: 'revoked' }, { where: { id: made.accounts, provider, lang } });
+  const a = await M.SocialAccount.create({
+    provider, lang, external_id: `${TAG}${provider}-${lang}-${crypto.randomBytes(4).toString('hex')}`, display_name: `${TAG} ${provider} ${lang}`,
+    access_token_enc: encrypt(tok), status: 'active', connected_by: ADMIN_ID, connected_at: new Date(),
+  });
+  made.accounts.push(a.id);
+  return a;
+}
+const containerTokenFor = (body) => { const c = seen.find((x) => x.key === 'threads:single' && String(x.form.text || '').startsWith(body)); return c ? c.form.access_token : null; };
+
+async function item1() {
+  reset();
+  await M.SocialAccount.update({ status: 'revoked' }, { where: { id: made.accounts } });
+  await setReadyRaw({ threads: { ko: true, en: true } });
+  const ko = await slotAccount('threads', 'ko', 'tok-ko');
+  const en = await slotAccount('threads', 'en', 'tok-en');
+  if (CONTROL_LANG) {   // 양성 대조 — 두 계정의 토큰을 바꿔 «틀린 언어 계정이 보냈다» 와 같은 흔적을 만든다. 아래 검사가 FAIL 해야 검사가 진짜다
+    await ko.update({ access_token_enc: encrypt('tok-en') }); await en.update({ access_token_enc: encrypt('tok-ko') });
+  }
+  const pKo = await post('threads', null, { kind: 'text', lang: 'ko', body: `${TAG} 한국어 글 ${crypto.randomBytes(3).toString('hex')}` });
+  const pEn = await post('threads', null, { kind: 'text', lang: 'en', body: `${TAG} English post ${crypto.randomBytes(3).toString('hex')}` });
+  const r = await sender.tick({ adapter: ADAPTER });
+  const [a, b] = [await reload(pKo.id), await reload(pEn.id)];
+  ok(1, 'ko·en 계정 둘 + 주인 없는 ko·en 게시물 → tick → 각자 자기 언어 계정으로만(가짜 공급자가 받은 토큰)',
+    a.status === 'sent' && b.status === 'sent' && a.account_id === ko.id && b.account_id === en.id && containerTokenFor(pKo.body) === 'tok-ko' && containerTokenFor(pEn.body) === 'tok-en',
+    { ko: [a.status, a.account_id === ko.id, containerTokenFor(pKo.body)], en: [b.status, b.account_id === en.id, containerTokenFor(pEn.body)], claimed: r.claimed });
+  if (CONTROL_LANG) return;
+  // en 계정만 있을 때 ko 게시물은 approved 그대로
+  reset();
+  await M.SocialAccount.update({ status: 'revoked' }, { where: { id: ko.id } });
+  const pKo2 = await post('threads', null, { kind: 'text', lang: 'ko', body: `${TAG} 한국어 대기 ${crypto.randomBytes(3).toString('hex')}` });
+  await sender.tick({ adapter: ADAPTER });
+  const c = await reload(pKo2.id);
+  ok(1, 'en 계정만 있을 때 ko 게시물 → approved 그대로 · 외부 호출 0', c.status === 'approved' && !c.account_id && H('threads:single') === 0, { status: c.status, calls: hits });
+  // 점유 문 자체도 언어를 본다 — ko 계정으로 en 게시물을 집으면 0행
+  const pEn2 = await post('threads', null, { kind: 'text', lang: 'en' });
+  const claimed = await require('../services/social/socialTransition').claimForSend(pEn2.id, ko.id, { by: 'test', userId: ADMIN_ID }, null, 'ko');
+  ok(1, 'claimForSend(en 게시물, ko 계정, lang ko) → 0행 · approved 그대로', claimed === null && (await reload(pEn2.id)).status === 'approved');
+  await M.SocialPost.update({ status: 'canceled' }, { where: { id: [pKo2.id, pEn2.id] } });
+}
+
+async function item2() {
+  const settings = require('../services/social/socialSettings');
+  // 옛 모양 → ko 로 읽힘
+  await setReadyRaw({ threads: true, linkedin: false });
+  const s0 = await settings.getSettings();
+  ok(2, '옛 모양 {threads:true} 을 읽으면 ko true · en false', s0.ready.threads.ko === true && s0.ready.threads.en === false && s0.ready.linkedin.ko === false, s0.ready.threads);
+  // ko 만 켬 → en 은 안 집힘
+  reset();
+  await setReadyRaw({ threads: { ko: true, en: false } });
+  await M.SocialAccount.update({ status: 'revoked' }, { where: { id: made.accounts } });
+  await slotAccount('threads', 'en', 'tok-en2');
+  const pEn = await post('threads', null, { kind: 'text', lang: 'en' });
+  await sender.tick({ adapter: ADAPTER });
+  ok(2, 'ko 만 준비됨 → en 게시물 안 집힘(approved · 외부 호출 0)', (await reload(pEn.id)).status === 'approved' && H('threads:single') === 0, hits);
+  await M.SocialPost.update({ status: 'canceled' }, { where: { id: pEn.id } });
+  // 켜기 = 그 자리에 sent 증명이 있어야
+  const proven = await settings.provenSlots();
+  let notProven = null; try { await settings.update({ provider: 'linkedin', lang: 'en', ready: true }); } catch (e) { notProven = e.code; }
+  let badLang = null; try { await settings.update({ provider: 'youtube', lang: 'en', ready: true }); } catch (e) { badLang = e.code; }
+  const okKo = await settings.update({ provider: 'instagram', lang: 'ko', ready: true }).then(() => true).catch((e) => e.code);
+  let igEn = null; try { await settings.update({ provider: 'instagram', lang: 'en', ready: true }); } catch (e) { igEn = e.code; }
+  ok(2, '켜기 — 증명 없는 자리 409 not_proven(instagram en · linkedin en) · 증명된 instagram ko 는 켜짐 · youtube en = bad_lang',
+    !proven.has('linkedin:en') && notProven === 'not_proven' && !proven.has('instagram:en') && igEn === 'not_proven' && proven.has('instagram:ko') && okKo === true && badLang === 'bad_lang',
+    { notProven, igEn, okKo, badLang, proven: [...proven].filter((x) => /threads|instagram|linkedin/.test(x)) });
+  // 자동 꺼짐은 그 자리만
+  await setReadyRaw({ threads: { ko: true, en: true } });
+  const off = await settings.forceOff('threads', 'en', 'chk');
+  const s1 = await settings.getSettings();
+  ok(2, 'forceOff(threads, en) → en 만 꺼짐 · ko 그대로', off === true && s1.ready.threads.en === false && s1.ready.threads.ko === true, s1.ready.threads);
+}
+
+async function item13() {
+  const s1 = await adminFetch('/api/social-oauth/youtube/start?lang=en');
+  const s2 = await adminFetch('/api/social-oauth/threads/start');
+  const j1 = await s1.json(); const j2 = await s2.json();
+  ok(13, 'start?lang=en (youtube) = 400 bad_lang · lang 없음 = 400 bad_lang', s1.status === 400 && j1.message === 'bad_lang' && s2.status === 400 && j2.message === 'bad_lang', [s1.status, j1.message, s2.status, j2.message]);
+  await M.SocialAccount.update({ status: 'revoked' }, { where: { id: made.accounts } });
+  await slotAccount('threads', 'en', 'tok-en3');
+  await slotAccount('youtube', 'en', 'tok-yt-en');
+  const pv = await require('../services/video/marketingVideo').previewPublish([]);
+  let yt = null; try { await require('../services/video/youtubeUpload').uploadProjects({ project_ids: [1] }, ADMIN_ID, { dry: true }); } catch (e) { yt = e.code; }
+  let bf = null; try { await require('../services/social/socialBackfill').backfill('threads', ADMIN_ID, { dry: true, onlyMarketingVideoIds: [] }); } catch (e) { bf = e.code; }
+  ok(13, 'en 계정만 있으면 영상 길은 «연결 안 됨» — 발행 미리보기 connected 에 없음 · 유튜브 올리기 youtube_not_connected · 백필 not_connected',
+    !pv.connected.includes('threads') && !pv.connected.includes('youtube') && yt === 'youtube_not_connected' && bf === 'not_connected', { connected: pv.connected, yt, bf });
+  await M.SocialAccount.update({ status: 'revoked' }, { where: { id: made.accounts } });
+}
+
+// ── §4.7 영상 게시물 글 — 링크 위치·threads 해시태그·검사(copy_v 2 만) ──────────
+async function item17() {
+  const MV = require('../services/video/marketingVideo');
+  const { composeText } = require('../services/social/adapters/common');
+  const yid = 'chkV' + crypto.randomBytes(4).toString('hex').slice(0, 7);
+  const baseMeta = { title: `${TAG} 영상 #Shorts`, description: `회의 뒤 할 일이 사라진다면\nhttps://planq.kr`, tags: ['회의록', '업무관리', 'PlanQ'],
+    sns: { threads: '회의 끝나면 할 일이 흩어진다\n결정을 바로 담당과 마감으로.\n여러분 팀은 회의록을 누가 쓰나요?', instagram: '회의 끝나면 할 일이 흩어진다\n저장해 두고 다음 회의에 써 보세요.', facebook: '회의 끝나면 할 일이 흩어진다\n결정을 바로 담당과 마감으로 바꾸는 방법입니다.', linkedin: '회의 끝나면 할 일이 흩어진다\n결정을 바로 담당과 마감으로.\n여러분 팀은 어떻게 하시나요?' } };
+  // 옛 호출(linkMode 없음) = 종전 그대로(대조)
+  const old = MV.snsBody('threads', baseMeta, yid, 'short');
+  ok(17, '옛 메타(linkMode 없음) — 본문에 유튜브 링크·#PlanQ 그대로(종전)', old.body.includes(`shorts/${yid}`) && /#PlanQ/.test(old.body) && old.link_mode === undefined, old.body.slice(-80));
+  const r = MV.snsBody('threads', baseMeta, yid, 'short', { linkMode: 'reply' });
+  ok(17, 'reply — 본문에 링크 없음 · link_url = 유튜브 · 첫 답글에 그 주소 · threads 해시태그에 #PlanQ 없음',
+    !r.body.includes('youtube') && r.link_url.includes(yid) && r.first_comment.includes(yid) && !/#PlanQ/.test(r.body) && /#\S+$/.test(r.body), r);
+  const b = MV.snsBody('facebook', baseMeta, yid, 'short', { linkMode: 'body' });
+  const sent = composeText({ provider: 'facebook', body: b.body, link_url: b.link_url, link_mode: 'body' });
+  ok(17, 'body — 저장 본문엔 링크 없음 · 보낼 글(composeText)엔 본문과 해시태그 사이에 링크', !b.body.includes(yid) && sent.includes(yid) && sent.indexOf(yid) < sent.lastIndexOf('#'), sent.slice(-120));
+  const n = MV.snsBody('instagram', baseMeta, yid, 'short', { linkMode: 'none' });
+  ok(17, 'none — 링크·첫 답글 없음', !n.link_url && !n.first_comment && !n.body.includes(yid), n);
+  // 검사 — 영상 글에 해당하는 것만
+  const vi = (body, na = false) => lint.codes(lint.videoTextIssues('linkedin', body, { lang: 'ko', newAccount: na }));
+  const cases = [
+    ['hook_long', '회의가 끝나고 나면 아무도 무엇을 해야 하는지 모르는 상태로 각자 자리로 돌아간다\n방법.'],
+    ['first_line_product', 'PlanQ 로 회의를 바꾸세요\n방법.'],
+    ['markdown', '회의 끝나면 할 일이 흩어진다\n**결정**을 담당으로.'],
+    ['new_account_sales', '회의 끝나면 할 일이 흩어진다\n지금 무료 체험으로 시작하세요.', true],
+  ];
+  for (const [code, body, na] of cases) ok(17, `영상 글 검사 — ${code} 잡힘`, vi(body, na).includes(code), vi(body, na));
+  ok(17, '영상 글 검사 — 좋은 글 0 · 훅 5개·카드·숫자 대조 같은 소재 검사는 안 함', vi(baseMeta.sns.linkedin).length === 0, vi(baseMeta.sns.linkedin));
+
+  // publishOne — copy_v 2 메타면 행에 link_mode·first_comment, 옛 메타면 NULL(대조)
+  await M.SocialAccount.update({ status: 'revoked' }, { where: { id: made.accounts } });
+  const thr = await slotAccount('threads', 'ko', 'tok-v');
+  await thr.update({ new_account_mode: true, reply_ok: null });
+  const mk = async (meta, label) => {
+    const p = await M.VideoProject.create({ title: `${TAG} ${label}`, mode: 'instruction', brief: `${TAG} 시험`, status: 'awaiting_link', variant: 'short', aspects: ['portrait'], youtube_meta: meta, created_by: ADMIN_ID });
+    const v = await M.VideoVersion.create({ project_id: p.id, version_no: 1, script: { title: TAG }, source: 'human', status: 'rendered', approved_by: ADMIN_ID, approved_at: new Date(), outputs: [{ aspect: 'portrait', file: 'videos/none.mp4', bytes: 1, seconds: 20 }] });
+    await p.update({ approved_version_id: v.id, current_version_id: v.id });
+    videoMade.projects.push(p.id); videoMade.versions.push(v.id);
+    return p;
+  };
+  const p2 = await mk({ ...baseMeta, copy_v: 2 }, '영상 글 판 2');
+  const yid2 = 'chkW' + crypto.randomBytes(4).toString('hex').slice(0, 7);
+  await MV.publishOne({ project_id: p2.id, youtube_video_id: yid2 }, ADMIN_ID);
+  const mv2 = await M.MarketingVideo.findOne({ where: { video_project_id: p2.id } });
+  const rows = await M.SocialPost.findAll({ where: { marketing_video_id: mv2.id } });
+  const by = Object.fromEntries(rows.map((x) => [x.provider, x]));
+  ok(17, 'publishOne(copy_v 2) — threads reply(첫 답글 = 유튜브) · instagram none · facebook body · 본문엔 링크 없음 · lang ko',
+    by.threads && by.threads.link_mode === 'reply' && String(by.threads.first_comment).includes(yid2) && by.instagram.link_mode === 'none' && !by.instagram.link_url
+    && by.facebook.link_mode === 'body' && rows.every((x) => !String(x.body).includes(yid2) && x.lang === 'ko') && by.threads.status === 'approved',
+    rows.map((x) => [x.provider, x.link_mode, x.status, !!x.first_comment]));
+  const p1 = await mk({ ...baseMeta }, '영상 옛 메타');
+  const yid1 = 'chkX' + crypto.randomBytes(4).toString('hex').slice(0, 7);
+  await MV.publishOne({ project_id: p1.id, youtube_video_id: yid1 }, ADMIN_ID);
+  const mv1 = await M.MarketingVideo.findOne({ where: { video_project_id: p1.id } });
+  const rows1 = await M.SocialPost.findAll({ where: { marketing_video_id: mv1.id } });
+  ok(17, 'publishOne(옛 메타 — 대조) — link_mode NULL · threads 본문에 유튜브 링크(종전)',
+    rows1.every((x) => x.link_mode == null) && String(rows1.find((x) => x.provider === 'threads').body).includes(yid1), rows1.map((x) => [x.provider, x.link_mode]));
+  await M.SocialAccount.update({ status: 'revoked' }, { where: { id: made.accounts } });
+}
+const videoMade = { projects: [], versions: [] };
+async function cleanupVideo() {
+  if (!videoMade.projects.length) return 0;
+  const mvs = await M.MarketingVideo.findAll({ where: { video_project_id: videoMade.projects }, attributes: ['id'] });
+  const ids = mvs.map((x) => x.id);
+  if (ids.length) {
+    const ps = await M.SocialPost.findAll({ where: { marketing_video_id: ids }, attributes: ['id'] });
+    await M.SocialPostLog.destroy({ where: { post_id: ps.map((x) => x.id) } });
+    await M.SocialPost.destroy({ where: { marketing_video_id: ids } });
+    await M.MarketingVideo.destroy({ where: { id: ids } });
+  }
+  await M.VideoVersion.destroy({ where: { id: videoMade.versions } });
+  await M.VideoProject.destroy({ where: { id: videoMade.projects }, force: true });
+  return M.VideoProject.count({ where: { id: videoMade.projects }, paranoid: false });
+}
+
 // ── 실행 ─────────────────────────────────────────────
 (async () => {
   let code = 1;
@@ -483,16 +668,25 @@ async function item3() {
     const ps = await M.PlatformSetting.findOne({ order: [['id', 'ASC']] });
     origSettings = { social_ready: ps.social_ready, social_daily_quota: ps.social_daily_quota };
     writeCards();
-    if (CONTROL) {
+    if (CONTROL_LANG) {
+      await item1();
+    } else if (CONTROL) {
       retry.classify = () => 'final';   // 무응답도 «확실히 거절» 로 보게 — item 8 이 FAIL 해야 검사가 진짜다
       await item8();
     } else {
       await item5(); await item6(); await item7(); await item8(); await item9(); await item10();
       await item11(); await item12(); await item14(); await item15(); await item16(); await itemLang();
       await startApp(); await item4(); await item3();
+      await item1(); await item2(); await item13();
+      await item17();
     }
     const failed = results.filter((r) => !r.pass);
-    if (CONTROL) {
+    if (CONTROL_LANG) {
+      const c1 = results.filter((r) => r.item === 1);
+      const caught = c1.length && c1.every((r) => !r.pass);
+      console.log(`\n양성 대조(lang): 토큰을 바꾸면 item 1 ${caught ? 'FAIL — 검사가 «다른 언어 계정이 보냄» 을 잡는다(대조 성공)' : 'PASS — 검사가 못 잡는다(대조 실패)'}`);
+      code = caught ? 0 : 1;
+    } else if (CONTROL) {
       const c8 = results.filter((r) => r.item === 8);
       const caught = c8.length && c8.every((r) => !r.pass);
       console.log(`\n양성 대조: 분류=final 일 때 item 8 ${caught ? 'FAIL — 검사가 «무응답 뒤 1장 대체(두 번 게시)» 를 잡는다(대조 성공)' : 'PASS — 검사가 못 잡는다(대조 실패)'}`);
@@ -505,6 +699,7 @@ async function item3() {
     console.error('하니스 오류:', e.stack || e.message);
   } finally {
     try {
+      const leftVideo = await cleanupVideo();
       if (made.posts.length) {
         await M.SocialPostLog.destroy({ where: { post_id: made.posts } });
         await M.SocialPost.destroy({ where: { id: made.posts } });
@@ -514,8 +709,8 @@ async function item3() {
       await M.EphemeralToken.destroy({ where: { kind: 'social_oauth_pick' } }).catch(() => {});
       if (origSettings) await (await M.PlatformSetting.findOne({ order: [['id', 'ASC']] })).update(origSettings);
       if (DIR_REL) fs.rmSync(path.join(__dirname, '..', 'uploads', DIR_REL), { recursive: true, force: true });
-      const left = (made.accounts.length ? await M.SocialAccount.count({ where: { id: made.accounts } }) : 0) + (made.posts.length ? await M.SocialPost.count({ where: { id: made.posts } }) : 0);
-      console.log(`정리: 게시물 ${made.posts.length} · 계정 ${made.accounts.length} · 남은 [확인용] ${left}`);
+      const left = leftVideo + (made.accounts.length ? await M.SocialAccount.count({ where: { id: made.accounts } }) : 0) + (made.posts.length ? await M.SocialPost.count({ where: { id: made.posts } }) : 0);
+      console.log(`정리: 게시물 ${made.posts.length} · 계정 ${made.accounts.length} · 영상 요청 ${videoMade.projects.length} · 남은 [확인용] ${left}`);
     } catch (e) { console.error('정리 실패:', e.message); code = 1; }
     server.close();
     if (appServer) appServer.close();

@@ -15,13 +15,15 @@ const FEATURE_RE = /\bQ ?(note|talk|task|file|bill|docs|mail|sale|wiki)\b/gi;
 const URL_RE = /https?:\/\/|\bwww\.[a-z0-9]/i;
 const HASHTAG_RE = /(^|[\s(])#[\p{L}\p{N}_]+/u;
 const PAGE_MARK_RE = /\d+\s*\/\s*\d+/;
+// 마크다운 강조·제목 — SNS 는 그대로 «**…**» 글자로 보인다(2026-12-13 링크드인 실측). 정리(socialDraft.stripMarkdown)가 걷어내고 이 검사가 남은 것을 잡는다
+const MARKDOWN_RE = /\*\*[^*\n]+\*\*|(^|[^\w])__[^_\n]+__(?!\w)|^[ \t]*#{1,6}[ \t]+\S/m;
 const EMOJI_RE = /\p{Extended_Pictographic}/gu;
 const NEW_ACCOUNT = {
   ko: { link: /링크|첫\s*댓글|프로필|바이오/, sales: /무료\s*체험|지금\s*시작|도입\s*문의|무료로\s*시작|가입하|데모\s*신청|체험해\s*보/ },
   en: { link: /\blinks?\b|first comment|\bin (?:the )?bio\b|\bbio\b/i, sales: /free trial|start (?:now|today)|sign up|get started|book a demo|request a demo|try (?:it|planq) (?:for )?free|\bdemo\b/i },
 };
 // 숫자 토큰 — 두 자리 이상이거나 단위가 붙은 수(목록 번호 «1.»·«2)» 같은 한 자리 맨숫자는 안 센다)
-const NUM_RE = /(\d[\d,]*(?:\.\d+)?)\s*(%|퍼센트|배|명|시간|분|초|일|주|개월|달|년|원|만|억|천|건|개|회|가지|단계|times|hours?|hrs?|minutes?|mins?|days?|weeks?|months?|years?|people|percent|x(?![a-z]))?/giu;
+const NUM_RE = /(\d[\d,]*(?:\.\d+)?)[ \t]*(%|퍼센트|배|명|시간|분|초|일|주|개월|달|년|원|만|억|천|건|개|회|가지|단계|times|hours?|hrs?|minutes?|mins?|days?|weeks?|months?|years?|people|percent|x(?![a-z]))?/giu;
 const CARD_COUNT_RE = /^\s*\d+\s*(?:가지|단계|ways?|steps?|things?|tips?)\s*$/i;
 
 const norm = (s) => String(s == null ? '' : s).replace(/\s+/g, ' ').trim();
@@ -43,6 +45,9 @@ function sourceNumbers(source) {
   const set = new Set();
   const all = [source && source.title, source && source.summary, source && source.body].join('\n');
   for (const m of all.matchAll(/\d[\d,]*(?:\.\d+)?/g)) set.add(m[0].replace(/,/g, '').replace(/\.$/, ''));
+  // 원문의 한글 수(«한 시간»·«세 가지»)를 숫자로 옮겨 쓴 것(«1시간»)은 지어낸 숫자가 아니다(2026-12-13 실측)
+  const KO_NUM = { 한: 1, 두: 2, 세: 3, 네: 4, 다섯: 5, 여섯: 6, 일곱: 7, 여덟: 8, 아홉: 9, 열: 10 };
+  for (const m of all.matchAll(/(^|[^가-힣])(한|두|세|네|다섯|여섯|일곱|여덟|아홉|열)[ \t]*(시간|명|번|가지|개|달|주|분|단계|회|배)/g)) set.add(String(KO_NUM[m[2]]));
   return set;
 }
 
@@ -73,6 +78,7 @@ function bodyIssues(provider, body, lang, { newAccount = false } = {}) {
   if (lim[provider] && String(body).length > lim[provider]) out.push({ code: 'too_long', provider, detail: `${String(body).length}/${lim[provider]}` });
   if (URL_RE.test(body)) out.push({ code: 'url', provider });
   if (HASHTAG_RE.test(body)) out.push({ code: 'hashtag', provider });
+  if (MARKDOWN_RE.test(body)) out.push({ code: 'markdown', provider });
   if (newAccount) {
     const w = NEW_ACCOUNT[lang] || NEW_ACCOUNT.ko;
     if (w.link.test(body)) out.push({ code: 'new_account_link_talk', provider });
@@ -103,6 +109,7 @@ function check(draft, source = {}, ctx = {}) {
     if (count(PRODUCT_RE, t)) out.push({ code: 'hook_product', detail: i });
     if (URL_RE.test(t)) out.push({ code: 'url', detail: `hook ${i}` });
     if (HASHTAG_RE.test(t)) out.push({ code: 'hashtag', detail: `hook ${i}` });
+    if (MARKDOWN_RE.test(t)) out.push({ code: 'markdown', detail: `hook ${i}` });
   });
 
   const srcNums = sourceNumbers(source);
@@ -123,6 +130,7 @@ function check(draft, source = {}, ctx = {}) {
       if (PAGE_MARK_RE.test(text)) out.push({ code: 'card_page_mark', card: i, detail: key });
       if (URL_RE.test(text)) out.push({ code: 'url', card: i });
       if (HASHTAG_RE.test(text)) out.push({ code: 'hashtag', card: i });
+      if (MARKDOWN_RE.test(text)) out.push({ code: 'markdown', card: i });
       if (c.template === 'number' && key === 'number' && CARD_COUNT_RE.test(text)) continue;
       for (const x of numbersIn(text)) if (!srcNums.has(x.n)) out.push({ code: 'invented_number', card: i, detail: x.raw });
     }
@@ -149,6 +157,18 @@ function checkPost(post, set) {
   return out.filter((x) => (seen.has(x.code) ? false : seen.add(x.code)));
 }
 
+/**
+ * 영상 게시물 글(youtubeMeta.sns.*) 검사 — §4.7 규칙 1·2·3·4·7 에 해당하는 것만(훅 5개·hook_index·카드·숫자 대조·글자 상한 없음 — 상한은 snsBody·videoBodyProblem 이 본다).
+ *   첫 줄 40자(en 60) · 첫 줄 제품명 · 제품명 2회↑·앞쪽 · 기능 3개↑ · URL · 해시태그 · 마크다운 · 이모지 · 새 계정 모드 문구.
+ */
+const VIDEO_CODES = new Set(['first_line_product', 'product_count', 'product_early', 'feature_list', 'url', 'hashtag', 'markdown', 'emoji_many', 'new_account_link_talk', 'new_account_sales', 'threads_no_question']);
+function videoTextIssues(provider, body, { lang = 'ko', newAccount = false } = {}) {
+  const lim = limitsOf(lang);
+  const out = bodyIssues(provider, String(body || ''), lang, { newAccount }).filter((x) => VIDEO_CODES.has(x.code));
+  if (firstLine(body).length > lim.hook) out.unshift({ code: 'hook_long', provider, detail: `${firstLine(body).length}/${lim.hook}` });
+  return out;
+}
+
 const codes = (issues) => [...new Set((issues || []).map((x) => x.code))];
 
-module.exports = { check, checkPost, codes, LIMITS, HOOK_TYPES, PRODUCT_RE, numbersIn };
+module.exports = { check, checkPost, videoTextIssues, codes, LIMITS, HOOK_TYPES, PRODUCT_RE, MARKDOWN_RE, numbersIn };

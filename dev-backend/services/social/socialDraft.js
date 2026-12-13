@@ -12,7 +12,8 @@ const { stripTrailingHashtags } = require('./hashtags');
 const lint = require('./socialLint');
 
 const PROMPT_VERSION = 'v2';
-const MAX_LLM_CALLS = 3;
+const MAX_LLM_CALLS = 3;   // ①~⑤ 상한. ⑦ 길이 줄이기(넘친 채널이 있을 때만 · 최대 SHORTEN_ROUNDS 번)는 따로 센다 — self_check.rounds 에 포함
+const SHORTEN_ROUNDS = 2;
 
 const OUTPUT_SHAPE = `{"hooks":[{"type":"scene|myth|loss|number|question","text":""} ×5],"cards":[{"template":"problem",...},{"template":"checklist",...},{"template":"beforeafter",...},{"template":"number",...}],"channels":{"<채널>":{"hook_index":0,"body":""}},"tags":[]}`;
 
@@ -27,7 +28,7 @@ const SYSTEM_KO = `너는 B2B SaaS «PlanQ»(업무관리·고객 소통 통합 
 5. threads: 한 줄로 답할 수 있는 질문으로 끝낸다(«써 보세요»·«확인해 보세요» 같은 권유 금지). 공백 포함 280자 이내.
 6. 카드: «1/4» 같은 순번 문구 금지(순번은 시스템이 붙인다). 1번 카드는 그 한 장만 봐도 뜻이 통한다. 카드 헤드라인은 어느 채널의 본문 첫 줄도 반복하지 않는다.
 7. 새 계정 모드인 채널(입력으로 알려 준다): 링크 안내(«링크»·«프로필 링크»·«첫 댓글»)와 판매 문구(«무료 체험»·«지금 시작»·«도입 문의») 없이, 그 글만 읽어도 끝나는 정보형 완결 글.
-8. 원문에 없는 사실·통계·사례·숫자를 쓰지 않는다. URL·해시태그를 쓰지 않는다(시스템이 붙인다). 이모지 채널당 0~2.
+8. 원문에 없는 사실·통계·사례·숫자를 쓰지 않는다. URL·해시태그를 쓰지 않는다(시스템이 붙인다). 이모지 채널당 0~2. 마크다운(**굵게**·__밑줄__·# 제목)을 쓰지 않는다 — SNS 는 기호가 그대로 보인다.
 9. 길이: linkedin 1,200자 · instagram 800자 · facebook 600자 · kakao 300자 · naver 1,500~2,500자(제목 줄 + 소제목 2~4).
 10. tags: 글의 주제어 3~5개(제품명 제외 · 띄어쓰기 없이) — 해시태그 재료.
 
@@ -61,7 +62,7 @@ Rules (follow all):
 5. threads: end with a question that can be answered in one line (no "try it", "check it out"). At most 300 characters including spaces.
 6. Cards: no page numbers like "1/4" (the system adds them). Card 1 must make sense on its own. No card headline repeats any channel's first line.
 7. Channels in new-account mode (given in the input): no link talk ("link", "link in bio", "first comment") and no sales phrases ("free trial", "start now", "book a demo") — an informative post that is complete on its own.
-8. No facts, statistics, cases or numbers that are not in the source. No URLs, no hashtags (the system adds them). 0–1 emoji per channel.
+8. No facts, statistics, cases or numbers that are not in the source. No URLs, no hashtags (the system adds them). 0–1 emoji per channel. No Markdown (**bold**, __underline__, # headings) — social networks show the symbols literally.
 9. Length: linkedin 1,200 characters · instagram 800 characters.
 10. tags: 3–5 topic words from the article (no product names, no spaces) — raw material for hashtags.
 
@@ -90,6 +91,16 @@ const SYSTEM_CHECK = `너는 SNS 게시물 편집장이다. 원문 글과 그 �
 JSON 만 출력: {"checks":{"first_line":{"ok":true,"note":""},"facts":{"ok":true,"note":""},"length":{"ok":true,"note":""},"reaction":{"ok":true,"note":""},"not_ad":{"ok":true,"note":""}},"revised":null}`;
 
 // 기계 위반 → 고쳐 쓰기 지시(⑤ 3번째 호출에 위반 목록만 준다)
+// ⑦ 길이 줄이기 — 너무 긴 채널만. 문장 단위로 빼고, 새로 쓰지 않는다.
+const SYSTEM_SHORTEN = `너는 SNS 게시물 편집자다. 채널별 본문(body)·지금 글자 수(length)·상한(limit)·목표(target)를 JSON 으로 받는다.
+각 본문을 target 글자(공백 포함) 이하로 줄인다. 규칙:
+- 첫 줄은 글자 그대로 둔다(훅).
+- threads 는 마지막 줄의 질문(? 로 끝)을 그대로 둔다.
+- 덜 중요한 문장·예시·반복을 «문장째» 뺀다. 문장 중간에서 끊지 않는다. 새 사실·숫자·URL·해시태그·마크다운을 넣지 않는다.
+- 언어·어조·줄바꿈 방식은 원래 글 그대로.
+JSON 만 출력: {"channels": {"<채널>": {"body": "줄인 본문"}}}
+(English input: same rules — shorten by removing whole sentences, keep the first line and the final question verbatim.)`;
+
 const LINT_HELP = {
   hooks_count: 'hooks 는 정확히 5개', hooks_types: '훅 유형 5가지(scene·myth·loss·number·question)를 하나씩', hook_long: '훅 글자 수 상한 초과',
   hook_product: '훅에 제품명 금지', first_line_product: '본문 첫 줄에 제품명 금지', first_line_mismatch: '본문 첫 줄 = hooks[hook_index] 글자 그대로',
@@ -97,6 +108,7 @@ const LINT_HELP = {
   threads_no_question: 'threads 마지막 줄은 한 줄로 답할 수 있는 질문(? 로 끝)', too_long: '채널 글자 수 상한 초과', card_page_mark: '카드에 «1/4» 같은 순번 금지',
   card_repeats_first_line: '카드 헤드라인이 채널 첫 줄을 반복함', invented_number: '원문에 없는 숫자', url: 'URL 금지', hashtag: '해시태그 금지',
   new_account_link_talk: '새 계정 모드 채널에 링크 안내 금지', new_account_sales: '새 계정 모드 채널에 판매 문구 금지', emoji_many: '이모지 과다',
+  markdown: '마크다운 금지(**굵게**·__밑줄__·# 제목) — SNS 는 기호가 그대로 보인다. 평문으로',
 };
 
 /** 이 언어로 소재를 만들 채널 — 인사이트 글(영상 전용 제외) ∧ 그 언어를 받는 채널 */
@@ -155,7 +167,17 @@ async function callJson(purpose, system, user) {
 // ── 정리(⑥) — 카드 칸 자르기·URL 걷어내기. 판 1 과 같은 상한(영어는 넉넉히) ──
 const URL_RE = /\bhttps?:\/\/\S+/gi;
 const CARD_LABEL_RE = /^[ \t]*\[(?:카드|card)\s*\d+\][ \t]*$/gim;
-const clean = (s, max) => str(s).replace(URL_RE, '').replace(/[ \t]+\n/g, '\n').trim().slice(0, max);
+/** 마크다운 강조·제목 걷기 — 글자는 남기고 기호만(링크드인이 «**…**» 를 그대로 보여 준다 · 2026-12-13 실측) */
+const stripMarkdown = (s) => str(s)
+  .replace(/\*\*([^*\n]+)\*\*/g, '$1')
+  .replace(/(^|[^\w])__([^_\n]+)__(?!\w)/g, '$1$2')
+  .replace(/^([ \t]*)#{1,6}[ \t]+/gm, '$1');
+const clean = (s, max) => stripMarkdown(s).replace(URL_RE, '').replace(/[ \t]+\n/g, '\n').trim().slice(0, max);
+// 채널 본문 정리 — URL·«[카드 1]» 장 표시 줄(2026-12-13 실측 — 인스타 캡션에 4번 들어왔다. 장 구분은 이미지가 한다)·마크다운·끝 해시태그
+const cleanBody = (s) => stripTrailingHashtags(stripMarkdown(s).replace(URL_RE, '').replace(CARD_LABEL_RE, '').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim());
+const linesOf = (s) => str(s).split('\n').map((x) => x.trim()).filter(Boolean);
+const firstLineOf = (s) => linesOf(s)[0] || '';
+const lastLineOf = (s) => { const l = linesOf(s); return l[l.length - 1] || ''; };
 const cleanList = (arr, n, max) => (Array.isArray(arr) ? arr : []).map((x) => clean(x, max)).filter(Boolean).slice(0, n);
 
 function normalizeCard(c, template, lang = 'ko') {
@@ -251,18 +273,43 @@ async function draftForArticle(article, { lang = 'ko', newAccount = null } = {})
   // ⑥ 정리
   const cards = draft.cards.map((c) => normalizeCard(c, c.template, L)).filter(cardComplete);
   if (!cards.length) return { ok: false, reason: 'llm_no_cards' };
-  const channels = {};
+  let channels = {};
   for (const [p, c] of Object.entries(draft.channels)) {
-    // 본문 안 «[카드 1]» 같은 장 표시 줄은 걷는다(2026-12-13 실측 — 인스타 캡션에 4번 들어왔다. 장 구분은 이미지가 한다)
-    const body = stripTrailingHashtags(str(c.body).replace(URL_RE, '').replace(CARD_LABEL_RE, '').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim());
+    const body = cleanBody(c.body);
     if (body) channels[p] = { hook_index: c.hook_index, body };
   }
   if (!Object.keys(channels).length) return { ok: false, reason: 'llm_no_channels' };
+  const hooksOut = draft.hooks.map((h) => ({ type: h.type, text: clean(h.text, 120) }));
+  // 마지막 검사는 정리한 글로(정리가 걷은 마크다운·장 표시는 위반이 아니다)
+  issues = lint.check({ hooks: hooksOut, cards, channels, tags: draft.tags }, source, ctx);
+
+  // ⑦ 길이만 넘는 채널 — 그 채널만 «문장 단위로 줄이기»(2026-12-13 실측: 세 번 고쳐도 ko threads 372/280 · facebook 696/600 · kakao 327/300).
+  //   기계로 자르지 않는다(문장 중간에서 끊긴 글이 나가는 것보다 경고가 남는 편이 낫다). 줄인 글은 첫 줄(훅)·threads 끝 질문을 지키고 더 짧을 때만 받는다.
+  //   실측(2026-12-13): 한 번에 목표까지 못 줄이는 일이 있다(kakao 429→340/300) — 아직 넘친 채널만 한 번 더(최대 2번).
+  for (let round = 0; round < SHORTEN_ROUNDS; round += 1) {
+    const tooLong = issues.filter((x) => x.code === 'too_long' && x.provider && channels[x.provider]).map((x) => x.provider);
+    if (!tooLong.length) break;
+    calls += 1;
+    const lim = lint.LIMITS[L];
+    const short = await callJson('social_draft', SYSTEM_SHORTEN, JSON.stringify({
+      lang: L,
+      channels: Object.fromEntries(tooLong.map((p) => [p, { body: channels[p].body, length: channels[p].body.length, limit: lim[p], target: Math.floor(lim[p] * (round ? 0.75 : 0.85)) }])),
+    }));
+    if (short.error || !short.json || !short.json.channels || typeof short.json.channels !== 'object') break;
+    for (const p of tooLong) {
+      const nb = cleanBody(short.json.channels[p] && (short.json.channels[p].body ?? short.json.channels[p]));
+      const old = channels[p].body;
+      const keepsHook = firstLineOf(nb) === firstLineOf(old);
+      const keepsQ = p !== 'threads' || /[?？]$/.test(lastLineOf(nb));
+      if (nb && nb.length < old.length && keepsHook && keepsQ) channels[p] = { ...channels[p], body: nb };
+    }
+    issues = lint.check({ hooks: hooksOut, cards, channels, tags: draft.tags }, source, ctx);
+  }
   const lintAfter = lint.codes(issues);
   const passed = !issues.length && !!checks && Object.values(checks).every((v) => v && v.ok !== false);
   return {
     ok: true, lang: L, source_lang: source.lang,
-    hooks: draft.hooks.map((h) => ({ type: h.type, text: clean(h.text, 120) })),
+    hooks: hooksOut,
     cards, channels, tags: draft.tags,
     self_check: { passed, rounds: calls, checks, lint_before: lintBefore, lint_after: lintAfter },
     issues, new_account: na, prompt_version: PROMPT_VERSION,

@@ -95,7 +95,8 @@ function outputsSeconds(v, aspect) {
 /** 발행 확인 창 미리보기 — 줄마다 id·제목 경고·중복·채널 */
 async function previewPublish(items) {
   const rows = [];
-  const accounts = await SocialAccount.findAll({ where: { status: 'active' }, attributes: ['provider', 'display_name'] });
+  // 영상 계열은 ko 자리만(SNS_LANG_CAROUSEL §2.1 — 영어 계정은 글 채널만)
+  const accounts = await SocialAccount.findAll({ where: { status: 'active', lang: 'ko' }, attributes: ['provider', 'display_name'] });
   const connected = new Set(accounts.map((a) => a.provider));
   for (const it of items) {
     const row = { project_id: Number(it.project_id) || null, youtube_url: String(it.youtube_url || '').slice(0, 300) };
@@ -125,17 +126,42 @@ async function previewPublish(items) {
 
 // 채널별 해시태그 수(SNS_AUTOPILOT §4) — 인스타그램은 링크를 누를 수 없어 링크 없이
 const HASHTAG_COUNT = { linkedin: 3, facebook: 2, threads: 1, instagram: 5 };
-/** 채널 본문 — 메타 SNS 글(끝 해시태그 걷어냄) + 유튜브 링크 + 서버 해시태그. 넘치면 해시태그 → 본문 끝 순으로 버린다(링크는 남긴다). */
-function snsBody(provider, meta, youtubeId, variant) {
+// 영상 게시물 첫 답글(link_mode reply) — 링크 = 그 영상 유튜브 주소(SNS_LANG_CAROUSEL §4.7)
+const VIDEO_REPLY_TEXT = '영상은 여기에서도 볼 수 있어요.';
+/**
+ * 채널 본문 — 메타 SNS 글(끝 해시태그 걷어냄) + 서버 해시태그 (+ 링크). 넘치면 해시태그 → 본문 끝 순으로 버린다(링크 자리는 남긴다).
+ *   linkMode 없음(옛 메타 copy_v≠2 · 옛 호출) = 종전 그대로 — 본문에 유튜브 링크 · link_mode NULL.
+ *   linkMode 있음(copy_v 2 메타 — §4.6·§4.7) = 본문에 링크를 저장하지 않는다:
+ *     body  → link_url 만(보낼 때 composeText 가 본문과 해시태그 사이에 붙인다 — 자리는 여기서 남겨 둔다)
+ *     reply → link_url + first_comment(«영상은 여기에서도 볼 수 있어요.\n<유튜브>») · none → 링크 없음
+ *     threads 해시태그는 #PlanQ 고정을 빼고 주제 태그 1개(지시 4-4).
+ */
+function snsBody(provider, meta, youtubeId, variant, { linkMode } = {}) {
   const raw = meta && meta.sns && meta.sns[provider];
   if (!raw) return null;
   const ch = channelOf(provider);
   const link = variant === 'short' ? `https://youtube.com/shorts/${youtubeId}` : watchUrl(youtubeId);
-  const tags = toHashtags(meta.tags).slice(0, HASHTAG_COUNT[provider] || 0);
   const body = stripTrailingHashtags(raw);
   const max = (ch && ch.maxChars) || 500;
-  if (provider === 'instagram' || !ch) return { body: fitWithTags({ body, tags, max }), link_url: null };   // 인스타그램은 링크를 누를 수 없다
-  return { body: fitWithTags({ body, link, tags, max }), link_url: link };
+  if (linkMode === undefined) {
+    const tags = toHashtags(meta.tags).slice(0, HASHTAG_COUNT[provider] || 0);
+    if (provider === 'instagram' || !ch) return { body: fitWithTags({ body, tags, max }), link_url: null };   // 인스타그램은 링크를 누를 수 없다
+    return { body: fitWithTags({ body, link, tags, max }), link_url: link };
+  }
+  const tags = toHashtags(meta.tags, { brand: provider !== 'threads' }).slice(0, HASHTAG_COUNT[provider] || 0);
+  if (linkMode === 'body' && ch) {
+    // 링크 자리까지 재서 맞춘 뒤 링크 줄만 뺀다(보낼 때 같은 자리에 다시 들어간다 — 상한을 넘지 않게)
+    const fitted = fitWithTags({ body, link, tags, max });
+    return { body: fitted.replace(`\n\n${link}`, '').replace(link, '').trim(), link_url: link, link_mode: 'body', first_comment: null };
+  }
+  if (linkMode === 'reply') return { body: fitWithTags({ body, tags, max }), link_url: link, link_mode: 'reply', first_comment: `${VIDEO_REPLY_TEXT}\n${link}` };
+  return { body: fitWithTags({ body, tags, max }), link_url: null, link_mode: 'none', first_comment: null };
+}
+
+/** 영상 게시물 링크 위치 — §4.6 표 한 함수(linkModeFor)에 «그 자리의 영상 게시물 중 reply·none 수» 를 넣는다 */
+async function videoLinkMode(provider, account, t) {
+  const nth = await SocialPost.count({ where: { provider, lang: 'ko', marketing_video_id: { [Op.ne]: null }, link_mode: { [Op.in]: ['reply', 'none'] }, status: { [Op.ne]: 'canceled' } }, transaction: t });
+  return require('../social/socialDraftSave').linkModeFor({ provider, lang: 'ko', account: account || null, hasEnPage: true, nth });
 }
 
 async function ensureVideoCategory(t) {
@@ -197,12 +223,20 @@ async function publishOne({ project_id, youtube_video_id }, userId) {
     await T.move(p, 'published', { reason: 'link', userId, patch: { youtube_url: watchUrl(youtube_video_id), youtube_video_id } }, t);
     const blog = p.variant === 'explainer' && f ? await upsertBlogPost(p, mv, meta, t) : null;
     // SNS — 채널마다 draft · 계정이 연결된 채널만 발행 의사로 승인(본문 검사 통과 시)
-    const accounts = await SocialAccount.findAll({ where: { status: 'active' }, transaction: t });
+    const accounts = await SocialAccount.findAll({ where: { status: 'active', lang: 'ko' }, transaction: t });
     const accOf = Object.fromEntries(accounts.map((a) => [a.provider, a]));
     const rows = [];
+    // 글 판 2 메타(copy_v 2)만 링크 위치를 적는다(§4.7) — 옛 메타는 종전대로(본문 링크 · link_mode NULL)
+    const v2 = meta.copy_v === 2;
     for (const prov of (CHANNELS_BY_VARIANT[p.variant] || CHANNELS_BY_VARIANT.explainer)) {
-      const b = snsBody(prov, meta, youtube_video_id, p.variant);
-      rows.push({ article_id: null, marketing_video_id: mv.id, account_id: accOf[prov] ? accOf[prov].id : null, provider: prov, angle: lastAngle + 1, kind: 'video', body: b ? b.body : '', link_url: b ? b.link_url : null, media: { aspect: p.variant === 'short' ? 'portrait' : 'landscape', video_project_id: p.id, version_id: p.approved_version_id } });
+      const linkMode = v2 ? await videoLinkMode(prov, accOf[prov], t) : undefined;
+      const b = snsBody(prov, meta, youtube_video_id, p.variant, { linkMode });
+      rows.push({
+        article_id: null, marketing_video_id: mv.id, account_id: accOf[prov] ? accOf[prov].id : null, provider: prov, lang: 'ko', angle: lastAngle + 1, kind: 'video',
+        body: b ? b.body : '', link_url: b ? b.link_url : null,
+        ...(v2 && b ? { link_mode: b.link_mode, first_comment: b.first_comment } : {}),
+        media: { aspect: p.variant === 'short' ? 'portrait' : 'landscape', video_project_id: p.id, version_id: p.approved_version_id },
+      });
     }
     const posts = await ST.createDraftsIn(rows, userId, t);
     const sns = [];
@@ -231,4 +265,4 @@ async function unpublishInTx(projectId, userId, t) {
   return { marketing_video_id: mv.id, youtube_video_id: youtubeId, canceled };
 }
 
-module.exports = { parseYoutubeId, oembedCheck, publishedWhere, publicView, videoJsonLd, previewPublish, publishOne, unpublishInTx, snsBody, CHANNELS_BY_VARIANT, thumbUrl, embedUrl, watchUrl };
+module.exports = { parseYoutubeId, oembedCheck, publishedWhere, publicView, videoJsonLd, previewPublish, publishOne, unpublishInTx, snsBody, videoLinkMode, VIDEO_REPLY_TEXT, CHANNELS_BY_VARIANT, thumbUrl, embedUrl, watchUrl };

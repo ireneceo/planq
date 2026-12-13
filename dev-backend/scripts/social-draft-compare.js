@@ -1,5 +1,5 @@
 // SNS 소재 글 품질 전/후 비교 (docs/SNS_LANG_CAROUSEL_DESIGN.md §5.2) — dev 에서 실제 LLM. DB 에 쓰지 않는다(게시물·세트 안 만듦).
-//   «후» = 판 2 draftForArticle(article, {lang:'ko'}) · {lang:'en'} 각 1번(자기검토 포함 — 언어당 LLM 최대 3번).
+//   «후» = 판 2 draftForArticle(article, {lang:'ko'}) · {lang:'en'} 각 1번(자기검토 포함 — 언어당 LLM 최대 3번 + 길이 넘친 채널이 있으면 줄이기 최대 2번).
 //   «전» = 판 1 결과 JSON 을 --before <파일> 로 받는다(판 1 지시문은 소스에 남기지 않는다 — 그 커밋에서 뽑아 둔 결과를 쓴다).
 //   산출: --out <json>(기본 logs/sns-draft-compare-<날짜>.json) + 같은 이름 .md(채널별 전/후 · socialLint 위반 수 · 자기검토 · 기준 예시).
 //   합격선(기계): 후 ko·en 의 socialLint 위반 0 · threads 가 ? 로 끝남 · 훅 유형 5가지 · 첫 줄 = 훅. 글이 좋아졌는가는 Irene 이 읽고 판단.
