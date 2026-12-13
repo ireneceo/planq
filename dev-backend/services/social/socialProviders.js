@@ -51,13 +51,15 @@ function setHostsForTest(over) {
 const AUTO_PROVIDERS = ['threads', 'instagram', 'facebook', 'linkedin', 'youtube'];
 
 const SCOPES = {
-  threads: ['threads_basic', 'threads_content_publish'],
+  // threads_manage_replies = 첫 답글 링크(reply_to_id · …/threads/retrieve-and-manage-replies/create-replies). 없으면 답글이 늘 403 → reply_ok 0
+  threads: ['threads_basic', 'threads_content_publish', 'threads_manage_replies'],
   // 기록용 — 인가 주소에 싣지 않는다(권한은 Meta «구성» 이 정한다 · §1.1). 화면 안내·주석이 읽는다.
   instagram: ['instagram_basic', 'instagram_content_publish', 'pages_show_list', 'pages_read_engagement', 'business_management'],
   // publish_video 는 Pages API 문서가 영상 게시에 요구 · pages_show_list 는 /me/accounts(페이지 목록)
   facebook: ['pages_show_list', 'pages_read_engagement', 'pages_manage_posts', 'publish_video'],
   // 회사 페이지 게시 + 관리자인 회사 찾기(organizationAcls) + 회사 이름
-  linkedin: ['w_organization_social', 'r_organization_social', 'rw_organization_admin'],
+  //   + w_organization_social_feed = 회사 이름 댓글(첫 답글 링크 — Comments API 문서 …/community-management/shares/comments-api · Community Management API 승인 뒤 다시 연결)
+  linkedin: ['w_organization_social', 'r_organization_social', 'rw_organization_admin', 'w_organization_social_feed'],
   youtube: ['https://www.googleapis.com/auth/youtube.upload', 'https://www.googleapis.com/auth/youtube.readonly'],
 };
 

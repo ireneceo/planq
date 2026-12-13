@@ -6,6 +6,7 @@
 //   social_posts.lang ENUM('ko','en') NOT NULL DEFAULT 'ko'
 //   social_posts.link_mode ENUM('body','reply','none') NULL          링크 위치(NULL = 옛 방식)
 //   social_posts.reply_state ENUM('pending','done','failed') NULL · reply_external_id · reply_attempts · reply_error  (§3.5 첫 답글)
+//   social_posts.reply_claimed_at DATETIME NULL                      첫 답글 «보내는 중» 점유(두 실행이 같은 답글을 보내지 않게 — Fable 완료 검증 1)
 //   social_posts.sent_media_count TINYINT NULL                        실제로 나간 카드 장수(§3.4)
 //   UNIQUE 교체: social_posts_video_lang_unique (marketing_video_id, provider, lang, angle) ·
 //                social_posts_upload_lang_unique (video_project_id, provider, lang, angle) 먼저 만들고 → 옛 social_posts_video_unique · social_posts_upload_unique DROP
@@ -95,6 +96,7 @@ async function createDraftSets() {
     await addColumn('social_posts', 'reply_external_id', 'VARCHAR(200) NULL');
     await addColumn('social_posts', 'reply_attempts', 'TINYINT NOT NULL DEFAULT 0');
     await addColumn('social_posts', 'reply_error', 'VARCHAR(300) NULL');
+    await addColumn('social_posts', 'reply_claimed_at', 'DATETIME NULL');
     await addColumn('social_posts', 'sent_media_count', 'TINYINT NULL');
     // ② 새 유일키 → ③ 옛 유일키 DROP
     await addIndex('social_posts', 'social_posts_video_lang_unique', ['marketing_video_id', 'provider', 'lang', 'angle'], true);

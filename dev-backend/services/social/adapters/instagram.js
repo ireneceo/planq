@@ -8,6 +8,8 @@ const { request, SocialApiError } = require('../socialHttp');
 const { HOSTS, META_VER } = require('../socialProviders');
 const { composeText, pollUntil } = require('./common');
 
+const MAX_CAROUSEL = 10;   // 문서: 캐러셀 최대 10장
+
 async function container(ctx, form, { step, statusStep, video = false }) {
   const { base, ig, accessToken, onProgress, opts } = ctx;
   const c = (await request('POST', `${base}/${ig}/media`, { form: { access_token: accessToken, ...form }, step })).body;
@@ -27,9 +29,12 @@ async function publish({ account, post, media, accessToken, onProgress, opts = {
   const ctx = { base: `${HOSTS.fbGraph}/${META_VER}`, ig: encodeURIComponent(account.external_id), accessToken, onProgress, opts };
   const caption = composeText(post);
   let containerId;
+  let mediaCount = null;
   if (media.type === 'carousel') {
     const children = [];
-    for (const it of media.items.slice(0, 10)) children.push(await container(ctx, { image_url: it.url, is_carousel_item: 'true' }, { step: 'item', statusStep: 'item_status' }));
+    const items = media.items.slice(0, MAX_CAROUSEL);
+    mediaCount = items.length;
+    for (const it of items) children.push(await container(ctx, { image_url: it.url, is_carousel_item: 'true' }, { step: 'item', statusStep: 'item_status' }));
     containerId = await container(ctx, { media_type: 'CAROUSEL', children: children.join(','), caption }, { step: 'container', statusStep: 'status' });
   } else if (media.type === 'video') {
     containerId = await container(ctx, { caption, media_type: 'REELS', video_url: media.url }, { step: 'container', statusStep: 'status', video: true });
@@ -40,7 +45,8 @@ async function publish({ account, post, media, accessToken, onProgress, opts = {
   const id = String(p.id);
   let url = null;
   try { url = (await request('GET', `${ctx.base}/${encodeURIComponent(id)}`, { query: { fields: 'permalink', access_token: accessToken }, step: 'permalink' })).body.permalink || null; } catch { /* 게시는 됐다 */ }
-  return { external_post_id: id, external_url: url };
+  // media_count = 실제로 나간 장수(캐러셀은 최대 10장 — 원장 sent_media_count 가 이 값을 적는다)
+  return { external_post_id: id, external_url: url, ...(mediaCount != null ? { media_count: mediaCount } : {}) };
 }
 
 // commitSteps — 이 호출이 성공하면 게시물이 밖에 보인다(재시도 분류 socialRetry · SNS_AUTOPILOT §3.2) · 첫 댓글 링크는 달지 않는다(눌리지 않음 — §4.6)

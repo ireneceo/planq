@@ -16,8 +16,9 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 
-const CONTROL = process.argv.includes('--control');
-const CONTROL_LANG = process.argv.includes('--control=lang');   // 양성 대조(item 1): 두 계정 토큰을 바꿔 «틀린 언어 계정이 보냄» 흔적 → item 1 이 FAIL 해야 한다
+const CONTROL = process.argv.includes('--control') && !process.argv.some((a) => a.startsWith('--control='));
+const CONTROL_LANG = process.argv.includes('--control=lang');
+const CONTROL_CLAIM = process.argv.includes('--control=claim');   // 양성 대조(item 18): 답글 «보내는 중» 점유를 빼면(옛 시도 횟수 점유만) item 18 A·B 가 FAIL 해야 한다   // 양성 대조(item 1): 두 계정 토큰을 바꿔 «틀린 언어 계정이 보냄» 흔적 → item 1 이 FAIL 해야 한다
 const M = require('../models');
 const { sequelize } = require('../config/database');
 const { encrypt } = require('../services/encryption');
@@ -37,6 +38,9 @@ const results = [];
 const notes = [];
 function ok(item, name, cond, detail) { results.push({ item, name, pass: !!cond, detail }); console.log(`${cond ? 'PASS' : 'FAIL'} [${item}] ${name}${detail !== undefined ? ` — ${typeof detail === 'string' ? detail : JSON.stringify(detail)}` : ''}`); }
 require('../services/platformNotify').notifyPlatformAdmins = async (o) => { notes.push(o); return { sent: 0 }; };
+// 카드 다시 찍기(cardVariants → renderCards)는 브라우저를 띄우지 않고 시험 v2 카드로 — 길(라우트 → ensureVariants → replaceMedia)만 본다(item 19)
+let rerenderCalls = 0;
+require('../services/social/cardRender').renderCards = async (cards) => { rerenderCalls += 1; return { media: cards.map((c, i) => ({ ...CARDS[i % CARDS.length], card: c })) }; };
 
 // ── 가짜 공급자 ─────────────────────────────────────────────
 let hits = {};
@@ -86,7 +90,9 @@ const server = http.createServer((req, res) => {
     if (m === 'POST' && meta) {
       const ch = meta[1].startsWith('th') ? 'threads' : 'instagram';
       const k = form.reply_to_id ? 'reply' : form.is_carousel_item ? 'item' : form.media_type === 'CAROUSEL' ? 'carousel' : 'single';
-      if (fail(res, take(`${ch}:${k}`))) return;
+      const act = take(`${ch}:${k}`);
+      if (act && act.delay) await new Promise((r) => setTimeout(r, act.delay));   // «보내는 중» 을 길게 — 그 사이 다른 실행을 끼운다(item 18)
+      if (fail(res, act)) return;
       const rec = { key: `${ch}:${k}`, form };
       if (form.image_url) rec.image_abs = await absOfUrl(form.image_url);
       seen.push(rec);
@@ -114,7 +120,7 @@ const server = http.createServer((req, res) => {
     if (m === 'POST' && p === '/la/rest/images') { if (fail(res, take('linkedin:image_init'))) return; const n = ++seq; return send(res, 200, { value: { uploadUrl: `http://127.0.0.1:${PORT}/la/up/${n}`, image: `urn:li:image:${n}` } }); }
     if (m === 'PUT' && p.startsWith('/la/up/')) { if (fail(res, take('linkedin:image_put'))) return; seen.push({ key: 'linkedin:image_put', sha: sha(raw) }); return send(res, 201, undefined, { etag: `"e${++seq}"` }); }
     if (m === 'POST' && p === '/la/rest/posts') { if (fail(res, take('linkedin:post'))) return; seen.push({ key: 'linkedin:post', json }); return send(res, 201, {}, { 'x-restli-id': `urn:li:share:${++seq}` }); }
-    if (m === 'POST' && /^\/la\/rest\/socialActions\/.+\/comments$/.test(p)) { if (fail(res, take('linkedin:comment'))) return; seen.push({ key: 'linkedin:comment', json, parent: decodeURIComponent(p.split('/')[4]) }); return send(res, 201, {}, { 'x-restli-id': `urn:li:comment:${++seq}` }); }
+    if (m === 'POST' && /^\/la\/rest\/socialActions\/.+\/comments$/.test(p)) { const act = take('linkedin:comment'); if (act && act.delay) await new Promise((r) => setTimeout(r, act.delay)); if (fail(res, act)) return; seen.push({ key: 'linkedin:comment', json, parent: decodeURIComponent(p.split('/')[4]) }); return send(res, 201, {}, { 'x-restli-id': `urn:li:comment:${++seq}` }); }
     return send(res, 404, { error: { message: 'no_route' } });
   });
 });
@@ -638,6 +644,128 @@ async function item17() {
     rows1.every((x) => x.link_mode == null) && String(rows1.find((x) => x.provider === 'threads').body).includes(yid1), rows1.map((x) => [x.provider, x.link_mode]));
   await M.SocialAccount.update({ status: 'revoked' }, { where: { id: made.accounts } });
 }
+
+// ── Fable 완료 검증 FAIL 고침 (2026-12-13) ─────────────────────────────
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+async function until(fn, ms = 5000) { const end = Date.now() + ms; while (Date.now() < end) { if (await fn()) return true; await sleep(20); } return false; }
+async function sentReplyPost(state, extra = {}) {
+  const a = await account('threads');
+  const p = await post('threads', a, { kind: 'text', linkMode: 'reply', firstComment: RC });
+  await p.update({ status: 'sent', sent_at: new Date(Date.now() - 30 * 60_000), external_post_id: `thp-pre-${p.id}`, reply_state: state, reply_attempts: state === 'failed' ? 3 : 0, reply_error: state === 'failed' ? 'fake_500' : null, ...extra });
+  return { a, p };
+}
+/** 양성 대조 — 점유 칸(reply_claimed_at)을 UPDATE 에서 빼 옛 «시도 횟수만 비교» 점유로 되돌린다 */
+function stripClaimForControl() {
+  const orig = M.SocialPost.update.bind(M.SocialPost);
+  M.SocialPost.update = (values, options) => {
+    if (values && 'reply_claimed_at' in values && options && options.where && 'reply_claimed_at' in options.where) {
+      const v = { ...values }; delete v.reply_claimed_at;
+      const w = { ...options.where }; delete w.reply_claimed_at;
+      return orig(v, { ...options, where: w });
+    }
+    return orig(values, options);
+  };
+}
+async function item18() {
+  // A — [다시 달기] 즉시 실행이 공급자에 닿아 있는 동안 2분 followUp 이 같은 행을 본다 → 답글 1개
+  reset({ 'threads:reply': [{ delay: 800 }] });
+  let { p } = await sentReplyPost('failed');
+  const r = await adminFetch(`/api/admin/social/posts/${p.id}/reply-retry`, { method: 'POST' });
+  const inFlight = await until(() => H('threads:reply') >= 1, 3000);
+  const fu = await socialReply.followUp(new Date(), { adapter: ADAPTER });
+  await until(async () => (await reload(p.id)).reply_state !== 'pending', 6000);
+  let end = await reload(p.id);
+  ok(18, 'A: 다시 달기 실행 중 + followUp → 공급자 답글 정확히 1번 · done', r.status === 200 && inFlight && H('threads:reply') === 1 && H('threads:reply_publish') === 1 && end.reply_state === 'done' && !end.reply_claimed_at, { http: r.status, inFlight, reply: H('threads:reply'), pubs: H('threads:reply_publish'), state: end.reply_state, fu: fu.results });
+
+  // B — followUp 두 번이 겹침(첫 실행이 공급자에 닿은 뒤 두 번째가 같은 행을 읽음) → 1번
+  reset({ 'threads:reply': [{ delay: 800 }] });
+  ({ p } = await sentReplyPost('pending'));
+  const f1 = socialReply.followUp(new Date(), { adapter: ADAPTER });
+  const inFlight2 = await until(() => H('threads:reply') >= 1, 3000);
+  const f2 = await socialReply.followUp(new Date(), { adapter: ADAPTER });
+  await f1;
+  end = await reload(p.id);
+  ok(18, 'B: followUp 두 번 겹침 → 공급자 답글 1번 · 두 번째는 건너뜀', inFlight2 && H('threads:reply') === 1 && H('threads:reply_publish') === 1 && end.reply_state === 'done', { reply: H('threads:reply'), pubs: H('threads:reply_publish'), f2: f2.results.filter((x) => x.id === p.id) });
+  if (CONTROL_CLAIM) return;
+
+  // C — 오래 남은 점유(프로세스가 죽음) → failed reply_unknown · 공급자 0 · 알림 1 · 막 잡은 점유는 그대로
+  reset();
+  ({ p } = await sentReplyPost('pending', { reply_claimed_at: new Date(Date.now() - (socialReply.STALE_MS + 60_000)), reply_attempts: 1 }));
+  const { p: fresh } = await sentReplyPost('pending', { reply_claimed_at: new Date(Date.now() - 60_000), reply_attempts: 1 });
+  await socialReply.followUp(new Date(), { adapter: ADAPTER });
+  end = await reload(p.id);
+  const fr = await reload(fresh.id);
+  ok(18, 'C: 오래된 점유 → failed reply_unknown(자동 재발송 0) · 알림 1 · 막 잡은 점유는 pending 그대로', end.reply_state === 'failed' && /^reply_unknown/.test(end.reply_error || '') && !end.reply_claimed_at && H('threads:reply') === 0 && notes.filter((n) => /결과 확인 안 됨/.test(n.title || '')).length === 1 && fr.reply_state === 'pending' && !!fr.reply_claimed_at, { err: end.reply_error, reply: H('threads:reply'), fresh: fr.reply_state });
+
+  // D — 점유를 잃은 실행의 결과는 적지 않는다(사이에 다시 달기로 바뀐 행을 덮지 않음)
+  const T = require('../services/social/socialTransition');
+  const x = await T.noteReply(fresh.id, 'done', { external_id: 'late', claim: new Date(Date.now() - 999_000) });
+  ok(18, 'D: 다른 점유 시각으로 온 결과 → 아무것도 안 바꿈', x.claimLost === true && (await reload(fresh.id)).reply_state === 'pending');
+}
+
+async function item19() {
+  // 2 — Threads 답글 권한
+  const tu = new URL(providers.authorizeUrl('threads', 'st'));
+  ok(19, 'Threads 인가 주소 scope 에 threads_manage_replies', (tu.searchParams.get('scope') || '').split(',').includes('threads_manage_replies'), tu.searchParams.get('scope'));
+  const lu = new URL(providers.authorizeUrl('linkedin', 'st'));
+  ok(19, 'LinkedIn 인가 주소 scope 에 w_organization_social_feed(회사 댓글)', (lu.searchParams.get('scope') || '').split(' ').includes('w_organization_social_feed'), lu.searchParams.get('scope'));
+
+  // 3 — LinkedIn 댓글은 평문(이스케이프 없음) · 게시물 commentary 는 그대로 이스케이프
+  reset();
+  const l = await account('linkedin');
+  const RCU = '전체 글은 여기에서:\nhttps://planq.kr/insights/x/?utm_source=linkedin&utm_medium=social';
+  const lp = await post('linkedin', l, { kind: 'text', linkMode: 'reply', firstComment: RCU, body: `${TAG} 본문 (괄호) *별* _밑줄_` });
+  const ld = await send1(l, lp);
+  const c = seen.find((x) => x.key === 'linkedin:comment');
+  const body = (seen.find((x) => x.key === 'linkedin:post') || { json: {} }).json.commentary || '';
+  ok(19, 'LinkedIn 댓글 text = 첫 답글 그대로(utm_source 에 \\ 없음) · 본문 commentary 는 이스케이프', ld.reply_state === 'done' && c && c.json.message.text === RCU && /\\\(/.test(body), { text: c && c.json.message.text, body });
+
+  // 4 — self_check.passed = 마지막 상태
+  const { passedOf } = require('../services/social/socialDraft');
+  const stale = { first_line: { ok: false }, numbers: { ok: true } };
+  ok(19, 'passed: lint_after=[] · 고친 글을 받음 → true · 검토가 문제를 찾았는데 고친 글을 안 받음 → false · 위반 남음 → false', passedOf([], stale, true) === true && passedOf([], stale, false) === false && passedOf([{ code: 'url' }], { a: { ok: true } }, true) === false && passedOf([], null, true) === false);
+
+  // 5 — 지어낸 숫자: 수+단위 · 쓰이지 않은 훅도 · checkPost 첫 줄
+  const hooks = [['scene', '회의 끝나고 정리만 60시간'], ['myth', '회의록이 있으면 된다는 착각'], ['loss', '놓친 질문 하나가 계약을 막는다'], ['number', '결정 셋 중 둘은 업무가 안 된다'], ['question', '팀 회의록은 업무가 되고 있나요']].map(([type, text]) => ({ type, text }));
+  const ch = { threads: { hook_index: 4, body: '팀 회의록은 업무가 되고 있나요\n\n정리에 60분을 씁니다.\n\n어떤가요?' } };
+  const inv = (src, h = hooks, c = ch) => lint.check({ hooks: h, cards: [], channels: c }, { body: src }, { lang: 'ko' }).filter((x) => x.code === 'invented_number');
+  const en = (body, src) => lint.check({ hooks: [{ type: 'question', text: 'Is it?' }], cards: [], channels: { threads: { hook_index: 0, body } } }, { body: src }, { lang: 'en' }).filter((x) => x.code === 'invented_number').map((x) => x.detail);
+  ok(19, '수+단위: «60 hours» vs 원문 «60 minutes» 잡힘 · «60 minutes» 는 통과(대조) · 원문 «60분» 이면 «60 minutes» 통과', en('Is it?\n\nIt takes 60 hours.\n\nWhy?', 'Meetings take 60 minutes.').join() === '60 hours' && en('Is it?\n\nIt takes 60 minutes.\n\nWhy?', 'Meetings take 60 minutes.').length === 0 && en('Is it?\n\nIt takes 60 minutes.\n\nWhy?', '회의는 60분 걸린다').length === 0, [en('Is it?\n\nIt takes 60 hours.\n\nWhy?', 'Meetings take 60 minutes.'), en('Is it?\n\nIt takes 60 minutes.\n\nWhy?', 'Meetings take 60 minutes.')]);
+  const hookInv = inv('회의는 60분 걸린다');
+  ok(19, '쓰이지 않은 훅(0번 «60시간» — 원문 60분)도 invented_number · 본문 60분은 통과(대조)', hookInv.length === 1 && hookInv[0].hook === 0 && hookInv[0].detail === '60시간', hookInv);
+  const annotated = lint.annotateHooks(hooks, hookInv);
+  const setRow = { hooks: annotated, channels: { threads: { hook_index: 4 } } };
+  const cp = (b) => lint.codes(lint.checkPost({ provider: 'threads', lang: 'ko', kind: 'text', body: b }, setRow));
+  ok(19, 'checkPost: 사람이 «60시간» 훅을 첫 줄로 → invented_number 경고 · 원래 훅이면 없음(대조)', cp('회의 끝나고 정리만 60시간\n\n정리하세요.\n\n어떤가요?').includes('invented_number') && !cp('팀 회의록은 업무가 되고 있나요\n\n정리하세요.\n\n어떤가요?').includes('invented_number'), [cp('회의 끝나고 정리만 60시간\n\n정리하세요.\n\n어떤가요?'), cp('팀 회의록은 업무가 되고 있나요\n\n정리하세요.\n\n어떤가요?')]);
+
+  // 6 — 옛 카드 card_rerender_needed → [다시 보내기] 가 v2 로 다시 찍고 줄 세움 · 자동 꺼짐에 안 셈
+  reset();
+  const fb = await account('facebook');
+  const fails = [];
+  for (let i = 0; i < 3; i += 1) { const q = await post('facebook', fb, { media: LEGACY.slice(0, 1), kind: 'image' }); fails.push(await send1(fb, q)); }
+  const { readyOf } = require('../services/social/socialSettings');
+  await setReadyRaw({ facebook: { ko: true } });
+  const autoOff = require('../services/social/socialAutoOff');
+  const off = await autoOff.checkAutoOff(fb);
+  ok(19, 'card_rerender_needed 3건 연속 → 자동 꺼짐 안 함', fails.every((d) => d && d.error_message === 'card_rerender_needed') && off === false, { errs: fails.map((d) => d && d.error_message), off });
+  const rr = await adminFetch(`/api/admin/social/posts/${fails[0].id}/retry`, { method: 'POST' });
+  const rj = await rr.json().catch(() => ({}));
+  const after = await reload(fails[0].id);
+  const v2 = Array.isArray(after.media) && after.media.length === 1 && after.media[0].v === 2 && !!socialMedia.cardPath(after.media[0], { fmt: 'png', numbered: false });
+  const r0 = rerenderCalls;
+  ok(19, '[다시 보내기] → v2 로 다시 찍고(렌더 1번) approved(같은 이유 재실패 고리 없음)', rr.status === 200 && after.status === 'approved' && v2 && r0 === 1, { http: rr.status, msg: rj.message, status: after.status, v: after.media && after.media[0] && after.media[0].v, rerender: r0 });
+  const again = await send1(fb, after);
+  ok(19, '다시 찍은 행 발송 → sent(순번 없는 본 1장)', again && again.status === 'sent' && H('facebook:photo') === 1, { status: again && again.status, err: again && again.error_message });
+  void readyOf;
+
+  // 7 — 인스타그램 캐러셀 12장 → 실제 10장 · sent_media_count 10
+  reset();
+  const ig = await account('instagram');
+  const twelve = Array.from({ length: 12 }, (_, i) => CARDS[i % 4]);
+  const q = await post('instagram', ig, { media: twelve });
+  const d = await send1(ig, q);
+  ok(19, '인스타그램 12장 → 낱장 10 · sent_media_count 10', d && d.status === 'sent' && H('instagram:item') === 10 && d.sent_media_count === 10, { status: d && d.status, items: H('instagram:item'), count: d && d.sent_media_count, err: d && d.error_message });
+}
 const videoMade = { projects: [], versions: [] };
 async function cleanupVideo() {
   if (!videoMade.projects.length) return 0;
@@ -670,6 +798,9 @@ async function cleanupVideo() {
     writeCards();
     if (CONTROL_LANG) {
       await item1();
+    } else if (CONTROL_CLAIM) {
+      stripClaimForControl();
+      await startApp(); await item18();
     } else if (CONTROL) {
       retry.classify = () => 'final';   // 무응답도 «확실히 거절» 로 보게 — item 8 이 FAIL 해야 검사가 진짜다
       await item8();
@@ -679,9 +810,15 @@ async function cleanupVideo() {
       await startApp(); await item4(); await item3();
       await item1(); await item2(); await item13();
       await item17();
+      await item18(); await item19();
     }
     const failed = results.filter((r) => !r.pass);
-    if (CONTROL_LANG) {
+    if (CONTROL_CLAIM) {
+      const c18 = results.filter((r) => r.item === 18);
+      const caught = c18.length === 2 && c18.every((r) => !r.pass);
+      console.log(`\n양성 대조(claim): 점유를 빼면 item 18 A·B ${caught ? 'FAIL — 검사가 «답글 두 번» 을 잡는다(대조 성공)' : 'PASS — 검사가 못 잡는다(대조 실패)'}`);
+      code = caught ? 0 : 1;
+    } else if (CONTROL_LANG) {
       const c1 = results.filter((r) => r.item === 1);
       const caught = c1.length && c1.every((r) => !r.pass);
       console.log(`\n양성 대조(lang): 토큰을 바꾸면 item 1 ${caught ? 'FAIL — 검사가 «다른 언어 계정이 보냄» 을 잡는다(대조 성공)' : 'PASS — 검사가 못 잡는다(대조 실패)'}`);

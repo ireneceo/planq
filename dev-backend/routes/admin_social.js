@@ -351,6 +351,16 @@ async function approveWithCards(id, userId) {
   return transition.approve(id, userId);
 }
 
+/** [다시 보내기] — 옛 카드라 한 장으로 못 나간(card_rerender_needed) 행은 승인과 같은 길로 다시 찍은 뒤 줄 세운다(안 그러면 같은 이유로 또 실패하는 고리) */
+async function requeueWithCards(id, userId) {
+  const post = await SocialPost.findByPk(id);
+  if (post && post.status === 'failed' && cardVariants.needsRerender(post)) {
+    const r = await cardVariants.ensureVariants(post, userId);
+    if (r.error) throw new transition.TransitionError(`card_rerender_${r.error}`, 422);
+  }
+  return transition.requeueFailed(id, userId);
+}
+
 const ACTIONS = {
   approve: (id, req) => approveWithCards(id, req.user.id),
   'mark-posted': (id, req) => transition.markPosted(id, req.user.id, req.body && req.body.external_url),
@@ -371,7 +381,7 @@ router.post('/posts/:id/:action(approve|mark-posted|cancel|restore)', async (req
 // audit-exempt: socialTransition.requeueFailed / resolveSent 가 같은 트랜잭션에서 social.requeue / social.resolve_sent 감사를 남긴다
 router.post('/posts/:id/retry', async (req, res, next) => {
   try {
-    const post = await transition.requeueFailed(Number(req.params.id), req.user.id);
+    const post = await requeueWithCards(Number(req.params.id), req.user.id);
     await signal(req, { post_id: post.id, article_id: post.article_id, video_project_id: post.video_project_id || null });
     return successResponse(res, serializePost(post));
   } catch (e) { return sendTransitionError(res, e, next); }

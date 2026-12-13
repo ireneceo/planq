@@ -49,7 +49,8 @@ async function uploadImage(owner, file, accessToken) {
 async function reply({ account, accessToken, parentId, text }) {
   const owner = `urn:li:organization:${account.external_id}`;
   const r = await request('POST', `${HOSTS.liApi}/rest/socialActions/${encodeURIComponent(parentId)}/comments`, {
-    json: { actor: owner, object: parentId, message: { text: littleEscape(text) } }, headers: liHeaders(accessToken), step: 'comment',
+    // 댓글 message.text 는 평문(Text) — 게시물 commentary(little 문법)와 달리 이스케이프하지 않는다(했더니 주소가 utm\_source… 로 나갔다)
+    json: { actor: owner, object: parentId, message: { text } }, headers: liHeaders(accessToken), step: 'comment',
   });
   const id = r.headers.get('x-restli-id') || (r.body && (r.body.commentUrn || r.body.id)) || null;
   if (!id) throw new SocialApiError('no_comment_id', { status: r.status, step: 'comment' });

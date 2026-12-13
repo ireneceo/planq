@@ -77,14 +77,15 @@ async function editContent(id, patch, userId, { link = null } = {}) {
 }
 
 /**
- * 카드 다시 찍기(옛 v1 → v2, SNS_LANG_CAROUSEL §3.1) — draft 에서만. 상태는 그대로 · 원장 card_rerender.
+ * 카드 다시 찍기(옛 v1 → v2, SNS_LANG_CAROUSEL §3.1) — draft(승인 전)·failed([다시 보내기] 전)에서만. 상태는 그대로 · 원장 card_rerender.
  */
 async function replaceMedia(id, media, userId) {
   return sequelize.transaction(async (t) => {
     const post = await lockPost(id, t);
-    if (post.status !== 'draft') throw new TransitionError(`not_draft_${post.status}`);
+    // draft(승인 전) · failed([다시 보내기] 전 — card_rerender_needed 로 멈춘 옛 카드 행). 상태는 그대로
+    if (post.status !== 'draft' && post.status !== 'failed') throw new TransitionError(`not_draft_${post.status}`);
     await post.update({ media }, { transaction: t });
-    await record(post, { from: 'draft', to: 'draft', action: 'card_rerender', userId }, t);
+    await record(post, { from: post.status, to: post.status, action: 'card_rerender', userId }, t);
     return post;
   });
 }
@@ -308,14 +309,20 @@ const REPLY_STATES = ['pending', 'done', 'failed'];
  * reply_state 를 바꾸는 문 하나. sent 게시물만. 원장 reply_<state> + 감사 social.reply.
  *   {external_id} = 답글 외부 id(done) · {error} = 실패 사유(failed). userId 가 있으면 사람 행위(다시 달기).
  */
-async function noteReply(id, state, { external_id = null, error = null, userId = null, resetAttempts = false } = {}) {
+async function noteReply(id, state, { external_id = null, error = null, userId = null, resetAttempts = false, claim = undefined } = {}) {
   if (!REPLY_STATES.includes(state)) throw new TransitionError('bad_reply_state', 400);
   return sequelize.transaction(async (t) => {
     const post = await lockPost(id, t);
     if (post.status !== 'sent') throw new TransitionError(`not_sent_${post.status}`);
     if (!post.reply_state) throw new TransitionError('no_reply');
+    // claim(Date) = «이 점유를 가진 실행의 결과» — 그 사이 점유가 바뀌었으면(오래된 점유로 정리됨·다시 달기) 아무것도 안 바꾼다
+    if (claim !== undefined) {
+      const cur = post.reply_claimed_at ? new Date(post.reply_claimed_at).getTime() : null;
+      if (post.reply_state !== 'pending' || cur !== (claim ? new Date(claim).getTime() : null)) { post.claimLost = true; return post; }
+    }
     const from = post.reply_state;
-    const next = { reply_state: state, reply_error: error ? String(error).slice(0, 300) : null };
+    // 어느 상태로 가든 «보내는 중» 점유는 풀린다(done·failed = 끝 · pending = 다음 실행이 다시 점유)
+    const next = { reply_state: state, reply_error: error ? String(error).slice(0, 300) : null, reply_claimed_at: null };
     if (state === 'done') next.reply_external_id = String(external_id || '').slice(0, 200) || null;
     if (resetAttempts) next.reply_attempts = 0;
     await post.update(next, { transaction: t });

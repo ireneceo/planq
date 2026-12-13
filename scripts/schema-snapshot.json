@@ -3155,7 +3155,8 @@
       "reply_external_id",
       "reply_attempts",
       "reply_error",
-      "sent_media_count"
+      "sent_media_count",
+      "reply_claimed_at"
     ],
     "subscriptions": [
       "id",

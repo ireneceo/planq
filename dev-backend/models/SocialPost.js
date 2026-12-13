@@ -52,6 +52,9 @@ SocialPost.init({
   reply_external_id: { type: DataTypes.STRING(200), allowNull: true },
   reply_attempts: { type: DataTypes.TINYINT, allowNull: false, defaultValue: 0 },
   reply_error: { type: DataTypes.STRING(300), allowNull: true },
+  // 답글을 «지금 보내는 중» 인 실행의 점유 시각(pending 안의 in-flight) — 점유한 실행만 공급자를 부른다 · 끝나면 noteReply 가 비운다
+  //   오래 남은 점유(프로세스가 죽음) = 결과 모름 → failed reply_unknown(자동 재발송 없음) · socialReply.followUp
+  reply_claimed_at: { type: DataTypes.DATE, allowNull: true },
   // 실제로 나간 카드 장수(캐러셀 N · 단독 대체 1) — markSent 가 적는다
   sent_media_count: { type: DataTypes.TINYINT, allowNull: true },
   metrics: { type: DataTypes.JSON, allowNull: true },

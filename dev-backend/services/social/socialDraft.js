@@ -206,6 +206,12 @@ function cardComplete(c) {
   return false;
 }
 
+/** 자기검토 통과 판정(마지막 상태) — 하니스가 같이 부른다 */
+function passedOf(issues, checks, reviewApplied) {
+  if ((issues && issues.length) || !checks) return false;
+  return reviewApplied || Object.values(checks).every((v) => v && v.ok !== false);
+}
+
 /**
  * 판 2 소재 초안 — DB 에 쓰지 않는다(저장은 socialDraftSave).
  * @param {object} article — HelpArticle(title_ko·summary_ko·body_ko·title_en·summary_en·body_en·slug·blog_category)
@@ -234,6 +240,7 @@ async function draftForArticle(article, { lang = 'ko', newAccount = null } = {})
 
   // ③ 자기검토
   let checks = null;
+  let reviewApplied = false;   // 자기검토가 고친 초안을 받았나 — 받았으면 그 검토의 ok:false 는 «고치기 전» 판정이다
   calls += 1;
   const rv = await callJson('social_draft_check', SYSTEM_CHECK, JSON.stringify({
     lang: L, source: { title: source.title, summary: source.summary, body: source.body.slice(0, 12_000) },
@@ -248,6 +255,7 @@ async function draftForArticle(article, { lang = 'ko', newAccount = null } = {})
       if (Object.keys(revised.channels).length >= Object.keys(draft.channels).length && revised.cards.length >= draft.cards.length) {
         draft = revised;
         issues = lint.check(draft, source, ctx);
+        reviewApplied = true;
       }
     }
   }
@@ -306,14 +314,17 @@ async function draftForArticle(article, { lang = 'ko', newAccount = null } = {})
     issues = lint.check({ hooks: hooksOut, cards, channels, tags: draft.tags }, source, ctx);
   }
   const lintAfter = lint.codes(issues);
-  const passed = !issues.length && !!checks && Object.values(checks).every((v) => v && v.ok !== false);
+  const hooksSaved = lint.annotateHooks(hooksOut, issues);   // 지어낸 수가 있는 훅 표시(쓰이지 않은 훅도 — 사람이 바꿔 끼우면 화면 경고)
+  // 통과 = 마지막 글 기준 — 기계 위반 0 ∧ 자기검토가 돌았고 ∧ (검토가 고친 글을 받았거나 검토가 문제를 안 찾음).
+  //   옛 식은 «고치기 전» 검토의 ok:false 를 그대로 봐서 lint_after=[] · 고친 글을 받았는데도 false 였다(Fable 완료 검증 4).
+  const passed = passedOf(issues, checks, reviewApplied);
   return {
     ok: true, lang: L, source_lang: source.lang,
-    hooks: hooksOut,
+    hooks: hooksSaved,
     cards, channels, tags: draft.tags,
-    self_check: { passed, rounds: calls, checks, lint_before: lintBefore, lint_after: lintAfter },
+    self_check: { passed, rounds: calls, checks, review_applied: reviewApplied, lint_before: lintBefore, lint_after: lintAfter },
     issues, new_account: na, prompt_version: PROMPT_VERSION,
   };
 }
 
-module.exports = { draftForArticle, normalizeCard, cardComplete, channelsFor, sourceOf, SYSTEM_KO, SYSTEM_EN, PROMPT_VERSION };
+module.exports = { draftForArticle, passedOf, normalizeCard, cardComplete, channelsFor, sourceOf, SYSTEM_KO, SYSTEM_EN, PROMPT_VERSION };

@@ -57,7 +57,8 @@ async function publishWithFallback(adapter, args) {
   }
   try {
     const r = await adapter.publish(args);
-    return { r, mediaCount: m.items.length };
+    // 어댑터가 장수를 잘랐으면(인스타그램 10장) 그 수 — 원장엔 실제로 나간 장수
+    return { r, mediaCount: r && Number.isInteger(r.media_count) ? r.media_count : m.items.length };
   } catch (e) {
     const kind = retry.classify(e, adapter);
     if (kind !== 'final' || (e && e.tokenInvalid) || (e && e.step === 'compose') || !m.single) throw e;

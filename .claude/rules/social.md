@@ -31,10 +31,14 @@ paths:
   준비됨 스위치(첫 발송 증명)는 유튜브에도 그대로 — 재시도·백필·자동 발행 어느 것도 우회하지 않는다. 운영 `migrate-social-autopilot.js`(배포 슬롯). 회귀 `node dev-backend/scripts/check-social-autopilot.js`(가짜 공급자 · `--control` 양성 대조) · health-check secrets «SNS 연결 계정»(유튜브 갱신 토큰 포함).
 - **한/영·캐러셀 단계 0~2 (2026-12-13 · docs/SNS_LANG_CAROUSEL_DESIGN.md)** — 칸 `social_accounts.lang·new_account_mode·reply_ok` · `social_posts.lang·link_mode·reply_*·sent_media_count` · 표 `social_draft_sets`(운영 `migrate-social-lang.js` 배포 슬롯 · 유일키 `…, lang, angle`).
   **글 품질 판 2** = `socialDraft`(ko/en 지시문 — 번역 아님 · 훅 5종 · 자기검토 `social_draft_check`) + 기계 검사 `socialLint` 한 벌(초안·카드 경고 칩 같이) + 저장 `socialDraftSave`(링크 위치 표 §4.6 — 새 계정 모드는 답글·답글·없음).
-  **카드 두 벌** — 순번 없는 본(file·jpg) 기본 · 여러 장일 때만 순번 본(nfile·njpg). 고르는 함수 `socialMedia.cardPath` 하나 · 옛 v1 카드는 승인 때 `cardVariants` 가 다시 그린다(1장으로 나갈 옛 카드는 `card_rerender_needed`).
+  **카드 두 벌** — 순번 없는 본(file·jpg) 기본 · 여러 장일 때만 순번 본(nfile·njpg). 고르는 함수 `socialMedia.cardPath` 하나 · 옛 v1 카드는 승인 때 `cardVariants` 가 다시 그린다(1장으로 나갈 옛 카드는 `card_rerender_needed` — [다시 보내기]도 같은 길로 다시 그린 뒤 줄 세운다 · 이 실패는 연속 실패 자동 꺼짐에 안 센다).
   **캐러셀**(threads·instagram·linkedin) = `socialCarousel.buildCardMedia`·`publishWithFallback` — 1장 대체는 분류 `final` 에서만(unknown·retry 금지 — 두 번 게시) · facebook 은 1장.
   **첫 답글 링크** = 본문과 다른 외부 발송 `socialReply`(점유 UPDATE · reply_unknown 자동 재시도 없음 · 본문 재발송 없음 · 자동 꺼짐·하루 몫에 안 셈) · 사람 문 `POST /posts/:id/reply-retry`. reply_state 를 바꾸는 문은 `socialTransition.noteReply` 하나.
-  발송은 계정 언어 = 게시물 언어만(nextCandidate·recheck·testSend). 회귀 `node dev-backend/scripts/check-social-lang.js`(`--control` 양성 대조) + 기존 check-social-autopilot.
+  ★ **답글 «보내는 중» 점유** (2026-12-13 Fable 완료 검증 1 — 옛 «시도 횟수 비교» 점유는 [다시 달기] 즉시 실행 + 2분 followUp 이 겹치면 두 번 달았다) — `social_posts.reply_claimed_at`(NULL→지금 조건부 UPDATE)을 잡은 실행만 공급자를 부르고, 다른 실행(발송 직후·다시 달기·followUp)은 건너뛴다.
+  결과는 `noteReply(…, {claim})` — 점유가 바뀌었으면 안 적는다 · noteReply 는 어느 상태로 가든 점유를 비운다 · 15분 넘은 점유 = `reply_unknown: stale_claim`(자동 재발송 없음 · 알림). 답글을 보내는 새 길을 만들면 `socialReply.run` 을 부른다(점유를 건너뛰는 직접 호출 금지).
+  **답글 권한 스코프** — Threads `threads_manage_replies`(없으면 늘 403 → reply_ok 0) · LinkedIn 회사 댓글 `w_organization_social_feed`(Comments API 문서 · Community Management API 승인 뒤 다시 연결). 스코프를 바꾸면 이미 연결된 계정은 [다시 연결]해야 새 권한이 붙는다.
+  LinkedIn 댓글 `message.text` 는 평문 — little 이스케이프는 게시물 commentary 에만(댓글에 하면 주소가 `utm\_source` 로 나간다).
+  발송은 계정 언어 = 게시물 언어만(nextCandidate·recheck·testSend). 회귀 `node dev-backend/scripts/check-social-lang.js`(`--control` · `--control=lang` · `--control=claim` 양성 대조) + 기존 check-social-autopilot.
 - **단계 3 (2026-12-13 · 인스타그램 통합 로그인)** — 인스타그램은 비즈니스용 Facebook 로그인 + 구성(`config_id` · scope 안 보냄) · 자격 `.env` `SOCIAL_META_APP_ID`·`SOCIAL_META_APP_SECRET`·`SOCIAL_INSTAGRAM_CONFIG_ID`(셋 다 있어야 configured · 넣기 `scripts/set-social-env.sh instagram`) ·
   교환 = 사용자 토큰 → 장기 → `/me/accounts` → 페이지의 `instagram_business_account` → **페이지 토큰만 저장**(만료 없음) · IG 없는 페이지만이면 `no_instagram_account` · 어댑터 호스트 `graph.facebook.com`.
   연결은 `socialTokens.connectToSlot` 한 문(자리 = provider × lang · `lang_conflict` · `slot_taken` · 다시 연결하면 `reply_ok` NULL) · 후보 2개 이상이면 고르기 `socialPick`(암호문 10분 · 본인만 · 1회 소비) → 관리자 라우트 `GET/POST /api/admin/social/connect-pick/:token`.
