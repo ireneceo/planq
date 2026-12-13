@@ -61,7 +61,8 @@ async function run(postLike, accountIn = null, opts = {}) {
   try {
     const accessToken = await tokens.freshAccessToken(account);
     const r = await adapter.reply({ account, post, accessToken, parentId: post.external_post_id, text: String(post.first_comment).trim(), opts: opts.adapter || {} });
-    await note('done', { external_id: r && r.external_id });
+    const w = await note('done', { external_id: r && r.external_id });
+    if (w && w.claimLost) return { state: 'skipped', why: 'claim_changed' };   // 그 사이 오래된 점유로 정리됨 — 기록은 그쪽 그대로
     if (account.reply_ok !== true) await SocialAccount.update({ reply_ok: true }, { where: { id: account.id } });
     return { state: 'done' };
   } catch (e) {

@@ -309,12 +309,14 @@ const REPLY_STATES = ['pending', 'done', 'failed'];
  * reply_state 를 바꾸는 문 하나. sent 게시물만. 원장 reply_<state> + 감사 social.reply.
  *   {external_id} = 답글 외부 id(done) · {error} = 실패 사유(failed). userId 가 있으면 사람 행위(다시 달기).
  */
-async function noteReply(id, state, { external_id = null, error = null, userId = null, resetAttempts = false, claim = undefined } = {}) {
+async function noteReply(id, state, { external_id = null, error = null, userId = null, resetAttempts = false, claim = undefined, expectFrom = null } = {}) {
   if (!REPLY_STATES.includes(state)) throw new TransitionError('bad_reply_state', 400);
   return sequelize.transaction(async (t) => {
     const post = await lockPost(id, t);
     if (post.status !== 'sent') throw new TransitionError(`not_sent_${post.status}`);
     if (!post.reply_state) throw new TransitionError('no_reply');
+    // expectFrom — 잠근 뒤 다시 본다(락 밖에서 읽은 낡은 값으로 진행 중인 점유를 풀지 않게 · Fable 재검증 비차단 1)
+    if (expectFrom && post.reply_state !== expectFrom) throw new TransitionError(`reply_not_${expectFrom}_${post.reply_state}`);
     // claim(Date) = «이 점유를 가진 실행의 결과» — 그 사이 점유가 바뀌었으면(오래된 점유로 정리됨·다시 달기) 아무것도 안 바꾼다
     if (claim !== undefined) {
       const cur = post.reply_claimed_at ? new Date(post.reply_claimed_at).getTime() : null;
@@ -340,7 +342,7 @@ async function requeueReply(id, userId) {
   const post = await SocialPost.findByPk(id, { attributes: ['id', 'reply_state'] });
   if (!post) throw new TransitionError('not_found', 404);
   if (post.reply_state !== 'failed') throw new TransitionError(`reply_not_failed_${post.reply_state || 'none'}`);
-  return noteReply(id, 'pending', { userId, resetAttempts: true });
+  return noteReply(id, 'pending', { userId, resetAttempts: true, expectFrom: 'failed' });
 }
 
 function markFailed(id, message, statusCode) {
