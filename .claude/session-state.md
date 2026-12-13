@@ -140,7 +140,7 @@
 - 다음 할 일: 새 창에서도 핀(항상 위) — 써 보고 원하면.
 
 ### 답 기다림 (이전): 외부 AI(Claude·ChatGPT)가 «확인 필요» 매일 알려 주기 — B안으로 구현할지 (방 153c0bd5, 2026-12-11) → Irene «권고대로» → 구현·Fable 2차 PASS
-- 운영 .env 에 AGENT_MAIL_SEND_ENABLED·AGENT_CHAT_CUSTOMER_ENABLED 줄 없음(Irene 확인 12-11) = 둘 다 꺼짐 → 끝. 나중에 둘 중 하나를 켜면 예약 실행 위험부터 판정(결정서 §3-5)
+- 운영 .env 에 AGENT_MAIL_SEND_ENABLED·AGENT_CHAT_CUSTOMER_ENABLED 줄 없음(Irene 확인 12-11) = 둘 다 꺼짐 → 끝. **(12-13 바뀜: Irene 이 둘 다 켬 — 운영 .env `=1` 두 줄 · backend·mcp 다시 시작 14:56Z/14:57Z(.env 수정 14:49Z 뒤) · online — 방 c41951e5 가 ssh 로 읽어 확인)** → 다음 할 일: 결정서 §3-5 예약 실행 위험 판정(Fable decision 1회 후보) 나중에 둘 중 하나를 켜면 예약 실행 위험부터 판정(결정서 §3-5)
 - 무엇: Fable decision B `docs/AGENT_ATTENTION_BRIEF_DECISION.md` — 읽기 도구 `get_attention_items`(computeTodo 그대로 · 재연결 없음 · 청구는 건수만) + 따라 하기 안내(Q위키 1편 · AI 앱 화면 «아침 브리핑 문구 복사») · 예약 실행은 읽기·제안·초안까지
 - 왜: AI 표면 추가(중 규모) — 구현 전 Irene 승인
 - 답이 오면: 예 → 운영 메일발송·고객방 스위치 값 확인 → 도구·안내 구현 → 자체 검증(합계=배지 · 노출 0 · agentsurface·inboxcount) → /fable-검증 1회

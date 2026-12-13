@@ -1,7 +1,7 @@
 # 외부 AI(Claude·ChatGPT)가 «확인 필요» 를 매일·정기적으로 알려 주기 — 판단 (2026-12-11 · [Fable] decision · 방 153c0bd5)
 
 > Irene 원문: «클로드나 챗지피티에서 확인필요 미리 알리기 설정을 매일이나 정기일정 하면 자동으로 알려주게 못해? 그리고 일도 진행하게 도와주고. 아니면 우리가 일하는 걸 보고 따라하게 안내할 방법 있나? Fable 판단»
-> 상태: Irene «권고대로» (2026-12-11) → **구현됨** — `services/agent/tools/attention.js` · registry `get_attention_items` · MCP 안내문 2줄 · 프로필 «연결된 AI 앱» [문구 복사] · 도움말 connect-chatgpt-claude 절. 운영 메일발송·고객방 스위치: 2026-12-11 Irene 이 운영 `.env` 를 읽음 — 두 줄 모두 없음 = 코드 기본값 꺼짐(`|| '0'`). §3-5 조건 충족, 따로 판정 필요 없음.
+> 상태: Irene «권고대로» (2026-12-11) → **구현됨** — `services/agent/tools/attention.js` · registry `get_attention_items` · MCP 안내문 2줄 · 프로필 «연결된 AI 앱» [문구 복사] · 도움말 connect-chatgpt-claude 절. 운영 메일발송·고객방 스위치: 2026-12-11 Irene 이 운영 `.env` 를 읽음 — 두 줄 모두 없음 = 코드 기본값 꺼짐(`|| '0'`). §3-5 조건 충족, 따로 판정 필요 없음. **→ 2026-12-13 23:49(KST) Irene 이 두 스위치를 켬**(운영 `.env` 157·158줄 `=1` · planq-prod-backend·mcp 다시 시작 확인) — §3-5 «켜져 있으면 예약 실행 위험 따로 판정» 이 다시 열림. 지금 막는 것: 연결마다 사용자 체크박스(기본 꺼짐) + MCP 안내문 «예약 실행에선 보내지 않음» 문구.
 
 ## 0. 결론
 **된다.** Claude(claude.ai «예약된 작업»)·ChatGPT(예약 작업)는 이제 정해진 시각에 연결된 앱(= PlanQ 연결)을 불러 쓸 수 있다.
