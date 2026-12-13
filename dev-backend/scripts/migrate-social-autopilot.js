@@ -40,7 +40,11 @@ async function addUnique(table, name, cols) {
     await addColumn('social_posts', 'attempt_count', 'TINYINT NOT NULL DEFAULT 0');
     await addColumn('social_posts', 'next_attempt_at', 'DATETIME NULL');
     await addColumn('social_posts', 'video_project_id', 'INT NULL');
-    await addUnique('social_posts', 'social_posts_upload_unique', ['video_project_id', 'provider', 'angle']);
+    // 2026-12-13 migrate-social-lang.js 가 이 키를 (video_project_id, provider, lang, angle) 로 바꿨으면 옛 키를 되살리지 않는다
+    //   (배포마다 이 스크립트가 다시 돌아 옛 키를 다시 만들면 같은 영상의 ko·en 두 행이 막힌다).
+    const [langKey] = await sequelize.query("SHOW INDEX FROM `social_posts` WHERE Key_name = 'social_posts_upload_lang_unique'");
+    if (langKey.length) console.log(`${TAG} social_posts_upload_lang_unique 있음(migrate-social-lang) — 옛 키 skip`);
+    else await addUnique('social_posts', 'social_posts_upload_unique', ['video_project_id', 'provider', 'angle']);
     console.log(`${TAG} 끝${DRY ? ' (dry)' : ''}`);
     process.exit(0);
   } catch (e) {

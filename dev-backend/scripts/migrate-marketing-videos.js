@@ -73,7 +73,10 @@ async function addIndex(table, name, ddl) {
       if (DRY) console.log(`${TAG} (dry) social_posts.article_id NULL 허용`);
       else { await q('ALTER TABLE social_posts MODIFY article_id INT NULL'); console.log(`${TAG} social_posts.article_id NULL 허용`); }
     } else console.log(`${TAG} social_posts.article_id 이미 NULL 허용 — skip`);
-    await addIndex('social_posts', 'social_posts_video_unique', 'UNIQUE KEY social_posts_video_unique (marketing_video_id, provider, angle)');
+    // 2026-12-13 migrate-social-lang.js 가 (marketing_video_id, provider, lang, angle) 로 바꿨으면 옛 키를 되살리지 않는다(배포마다 다시 돈다)
+    const langKey = await q("SHOW INDEX FROM social_posts WHERE Key_name = 'social_posts_video_lang_unique'");
+    if (langKey.length) console.log(`${TAG} social_posts_video_lang_unique 있음(migrate-social-lang) — 옛 키 skip`);
+    else await addIndex('social_posts', 'social_posts_video_unique', 'UNIQUE KEY social_posts_video_unique (marketing_video_id, provider, angle)');
 
     await addColumn('help_articles', 'marketing_video_id', 'INT NULL');
     await addColumn('help_articles', 'feature_keys', 'JSON NULL');

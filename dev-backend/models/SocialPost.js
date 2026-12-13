@@ -21,7 +21,8 @@ SocialPost.init({
   first_comment: { type: DataTypes.TEXT, allowNull: true },
   // 서버가 만든다(우리 도메인 + utm) — 화면이 보낸 링크를 그대로 쓰지 않는다
   link_url: { type: DataTypes.STRING(500), allowNull: true },
-  // [{ file, jpg, w, h, mime, template }] — file·jpg 는 uploads 아래 상대 경로
+  // [{ v:2, file, jpg, nfile, njpg, w, h, mime, template, card }] — file·jpg = 순번 없는 본(기본) · nfile·njpg = «n / total» 본(여러 장일 때만)
+  //   v 없음 = 옛 행(file 에 순번이 구워져 있다 — SNS_LANG_CAROUSEL §3.1). 경로는 uploads 아래 상대 경로
   media: { type: DataTypes.JSON, allowNull: true },
   status: {
     type: DataTypes.ENUM('draft', 'approved', 'scheduled', 'sending', 'sent', 'failed', 'canceled'),
@@ -42,6 +43,17 @@ SocialPost.init({
   attempt_count: { type: DataTypes.TINYINT, allowNull: false, defaultValue: 0 },
   next_attempt_at: { type: DataTypes.DATE, allowNull: true },
   video_project_id: { type: DataTypes.INTEGER, allowNull: true },
+  // 2026-12-13 한/영 · 링크 위치 · 첫 답글 · 실제 나간 장수 (docs/SNS_LANG_CAROUSEL_DESIGN.md §2.2·§3.4·§3.5·§4.6 · migrate-social-lang)
+  lang: { type: DataTypes.ENUM('ko', 'en'), allowNull: false, defaultValue: 'ko' },
+  // body = 보낼 때 본문 끝에 링크 · reply = 본문 게시 뒤 첫 답글로 · none = 링크 없음 · NULL = 옛 행(채널 linkInBody 그대로)
+  link_mode: { type: DataTypes.ENUM('body', 'reply', 'none'), allowNull: true },
+  // 첫 답글 — 바꾸는 문은 socialTransition.noteReply 하나(status 는 sent 그대로)
+  reply_state: { type: DataTypes.ENUM('pending', 'done', 'failed'), allowNull: true },
+  reply_external_id: { type: DataTypes.STRING(200), allowNull: true },
+  reply_attempts: { type: DataTypes.TINYINT, allowNull: false, defaultValue: 0 },
+  reply_error: { type: DataTypes.STRING(300), allowNull: true },
+  // 실제로 나간 카드 장수(캐러셀 N · 단독 대체 1) — markSent 가 적는다
+  sent_media_count: { type: DataTypes.TINYINT, allowNull: true },
   metrics: { type: DataTypes.JSON, allowNull: true },
   metrics_at: { type: DataTypes.DATE, allowNull: true },
   created_by: { type: DataTypes.INTEGER, allowNull: true },
@@ -51,10 +63,10 @@ SocialPost.init({
   timestamps: true,
   underscored: true,
   indexes: [
-    { fields: ['article_id', 'provider'], name: 'social_posts_article' },
+    { fields: ['article_id', 'lang', 'provider'], name: 'social_posts_article_lang' },
     { fields: ['status', 'scheduled_at'], name: 'social_posts_status' },
-    { unique: true, fields: ['marketing_video_id', 'provider', 'angle'], name: 'social_posts_video_unique' },
-    { unique: true, fields: ['video_project_id', 'provider', 'angle'], name: 'social_posts_upload_unique' },
+    { unique: true, fields: ['marketing_video_id', 'provider', 'lang', 'angle'], name: 'social_posts_video_lang_unique' },
+    { unique: true, fields: ['video_project_id', 'provider', 'lang', 'angle'], name: 'social_posts_upload_lang_unique' },
   ],
 });
 

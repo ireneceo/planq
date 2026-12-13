@@ -1164,3 +1164,4 @@ ALTER TABLE invoices
 - 모델 총 108개 = §2·§6 기존 문서화 23개 + §7.2 신규 85개. 카테고리 합계: 조직 2 + 인증 2 + Q Task 11 + 프로젝트 8 + 캘린더 2 + 파일/스토리지 6 + Q docs 8 + Q record 3 + Q Bill 9 + SaaS 3 + Q Mail 8 + 알림/푸시 4 + 보고서 6 + KB/Cue 3 + Q Note 과금 2 + 위키 3 + 플랫폼 운영 4 + 권한 1 = 85.
 - Q Note 자체 세션 데이터(sessions·transcripts 등)는 이 DB 가 아닌 `q-note/` FastAPI 의 SQLite 소재 — 여기 카탈로그 대상 아님 (`qnote_usage*` 만 MySQL).
 - ENUM 정확 값·인덱스·association 이 필요하면: 각 모델 파일 → `models/index.js` (association 집중) 순서로 확인.
+- SNS 발송(플랫폼 마케팅 도구 · business_id 없음): `social_accounts`(자리 = provider × `lang` · `new_account_mode` · `reply_ok`) · `social_posts`(`lang` · `link_mode` · `reply_*` · `sent_media_count` · UNIQUE (marketing_video_id|video_project_id, provider, lang, angle)) · `social_post_logs` · `social_draft_sets`(2026-12-13 — 소재 세트 UNIQUE (article_id, lang, angle)). 정본 `.claude/rules/db-schema.md` · 설계 `docs/SNS_LANG_CAROUSEL_DESIGN.md`.

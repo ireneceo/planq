@@ -21,6 +21,12 @@ SocialAccount.init({
   last_error: { type: DataTypes.STRING(500), allowNull: true },
   connected_by: { type: DataTypes.INTEGER, allowNull: true },
   connected_at: { type: DataTypes.DATE, allowNull: true },
+  // 2026-12-13 한/영 자리(docs/SNS_LANG_CAROUSEL_DESIGN.md §2.2 · migrate-social-lang) — 자리 = 채널 × 언어 · 옛 행 전부 ko
+  lang: { type: DataTypes.ENUM('ko', 'en'), allowNull: false, defaultValue: 'ko' },
+  // 새 계정 모드(§4.6) — 켜져 있으면 링크 안내·판매 문구 없는 정보형 글 · 링크는 첫 답글(3건 중 1건 없음)
+  new_account_mode: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: true },
+  // 첫 답글 권한(§3.5) — NULL 모름 · 1 됨 · 0 거절됨(다시 연결하면 NULL)
+  reply_ok: { type: DataTypes.BOOLEAN, allowNull: true },
 }, {
   sequelize,
   tableName: 'social_accounts',
