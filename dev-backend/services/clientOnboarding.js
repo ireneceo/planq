@@ -70,7 +70,6 @@ async function ensureWelcomeConversation(client, { io, transaction } = {}) {
     business_id: businessId,
     sender_id: senderId,
     content,
-    message_type: senderId ? 'text' : 'system',
     is_read: false,
   }, { transaction });
 
@@ -88,7 +87,6 @@ async function ensureWelcomeConversation(client, { io, transaction } = {}) {
         conversation_id: conversation.id,
         sender_id: senderId,
         content,
-        message_type: welcome.message_type,
         created_at: welcome.created_at,
       }).catch(() => {});
     } catch { /* ignore */ }

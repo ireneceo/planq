@@ -602,7 +602,6 @@ async function ensureVisitorConversation(link) {
       business_id: link.business_id,
       sender_id: senderId,
       content,
-      message_type: senderId ? 'text' : 'system',
       is_read: false,
     });
     await conversation.update({ last_message_at: welcome.created_at || new Date() });
