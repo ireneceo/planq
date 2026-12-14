@@ -179,6 +179,13 @@ const HelpCategory = require('./HelpCategory');
 const HelpArticle = require('./HelpArticle');
 const LandingVisit = require('./LandingVisit');
 const LandingVisitor = require('./LandingVisitor');
+// 광고 성과측정 (2026-12-14 · docs/marketing/AD_MEASUREMENT_DESIGN.md)
+const SignupAttribution = require('./SignupAttribution');
+const LeadAttribution = require('./LeadAttribution');
+const LandingAdVisit = require('./LandingAdVisit');
+const LandingAdVisitor = require('./LandingAdVisitor');
+const AdCampaign = require('./AdCampaign');
+const AdSpend = require('./AdSpend');
 const SocialAccount = require('./SocialAccount');
 const SocialPost = require('./SocialPost');
 const SocialPostLog = require('./SocialPostLog');
@@ -744,6 +751,7 @@ module.exports = {
   PayrollPerson, EmploymentContract, PayItem, ContractPayLine,
   PayrollRun, PayrollEntry, PayrollEntryLine, PayrollStatusHistory,
   LandingVisit, LandingVisitor,
+  SignupAttribution, LeadAttribution, LandingAdVisit, LandingAdVisitor, AdCampaign, AdSpend,
   SocialAccount, SocialPost, SocialPostLog, SocialDraftSet,
   VideoProject, VideoVersion, VideoJob, VideoSetting, MarketingVideo,
   ProjectHistoryEntry,

@@ -301,9 +301,9 @@ async function generateSeoArtifacts({ dir = frontendDir(), log = console } = {})
   // 영어 페이지의 SNS 미리보기 기본 이미지 — 기본(og-default.png)은 한국어 슬로건이 박혀 있다.
   //   만들기: node dev-backend/scripts/generate-og-default.js --en (2026-12-08)
   const enOgImage = `${origin}/og-default-en.png`;
-  const hasEn = (p) => !p.noPrerender && !EN_SKIP.has(p.path) && p.title && p.title.en && p.description && p.description.en;
+  const hasEn = (p) => !p.noPrerender && !p.noindex && !EN_SKIP.has(p.path) && p.title && p.title.en && p.description && p.description.en;
 
-  const nav = cfg.pages.filter((p) => !p.noPrerender).map((p) => ({ href: p.path, label: p.label || (p.h1 && p.h1.ko) || p.title.ko }));
+  const nav = cfg.pages.filter((p) => !p.noPrerender && !p.noindex).map((p) => ({ href: p.path, label: p.label || (p.h1 && p.h1.ko) || p.title.ko }));
   const org = { '@id': `${origin}/#org` };
 
   const out = [];      // { rel: 'features/index.html', html }
@@ -334,6 +334,9 @@ async function generateSeoArtifacts({ dir = frontendDir(), log = console } = {})
 
   // ① 공개 정적 페이지 (홈 포함)
   for (const p of cfg.pages) {
+    // noindex(광고 전용 랜딩 등 — 2026-12-14 AD_MEASUREMENT_DESIGN Q2): 사이트맵·검색용 HTML·내비에 넣지 않는다.
+    //   주소는 SPA 로 열리고, 화면 머리(useSeoHead)가 robots noindex 를 단다. 방문 집계 허용 목록(landing_visits)에는 그대로 들어간다.
+    if (p.noindex) continue;
     const loc = origin + p.path;
     urls.push({ loc, changefreq: p.changefreq, priority: p.priority });
     if (p.noPrerender) continue;

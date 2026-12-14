@@ -6,7 +6,7 @@
 //   목록에 없는 주소(인사이트 글 등)는 손대지 않는다 — 그 화면이 스스로 정한다(BlogPostPage).
 import { useEffect } from 'react';
 
-interface SeoPage { path: string; title: { ko: string; en: string }; description: { ko: string; en: string } }
+interface SeoPage { path: string; title: { ko: string; en: string }; description: { ko: string; en: string }; noindex?: boolean }
 interface SeoConfig { origin: string; pages: SeoPage[] }
 
 let cache: Promise<SeoConfig | null> | null = null;
@@ -45,6 +45,16 @@ export function useSeoHead(pathname: string, lang: string) {
       let link = document.head.querySelector('link[rel="canonical"]') as HTMLLinkElement | null;
       if (!link) { link = document.createElement('link'); link.rel = 'canonical'; document.head.appendChild(link); }
       link.href = url;
+      // 검색 노출을 끈 페이지(광고 전용 랜딩) — robots noindex. 다른 페이지로 옮기면 걷는다(이 훅이 단 것만).
+      const robots = document.head.querySelector('meta[name="robots"][data-pq-seo]') as HTMLMetaElement | null;
+      if (page.noindex) {
+        if (robots) robots.content = 'noindex, follow';
+        else {
+          const m = document.createElement('meta');
+          m.name = 'robots'; m.content = 'noindex, follow'; m.setAttribute('data-pq-seo', '1');
+          document.head.appendChild(m);
+        }
+      } else if (robots) robots.remove();
     });
     return () => { alive = false; };
   }, [pathname, lang]);

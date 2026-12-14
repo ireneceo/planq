@@ -25,6 +25,8 @@ const LANDING_PAGES: Record<string, string> = {
   '/service': 'service', '/service/diagnosis': 'diagnosis', '/insights': 'insights_list', '/guide': 'wiki',
   '/about': 'about', '/contact': 'contact', '/app': 'app', '/privacy': 'legal', '/terms': 'legal',
   '/register': 'register',
+  // 광고 그룹 전용 랜딩(2026-12-14 · noindex — docs/marketing/AD_MEASUREMENT_DESIGN.md Q2)
+  '/for/client-requests': 'ad_landing', '/for/project-management': 'ad_landing', '/for/quotes-invoices': 'ad_landing',
 };
 
 function stripPath(pathname: string): string {

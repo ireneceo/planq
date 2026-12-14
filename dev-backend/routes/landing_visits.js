@@ -22,6 +22,8 @@ const { perUserLimiter } = require('../middleware/costGuard');
 const { frontendDir } = require('../services/seoArtifacts');
 const { countryOf } = require('../services/geoCountry');
 const { countryStats } = require('../services/landingCountryStats');
+const adChannel = require('../services/adChannel');
+const adTouch = require('../services/adTouch');
 
 const BOT_RE = /bot|crawl|spider|slurp|yeti|daum(oa)?|bingpreview|facebookexternalhit|embedly|headless|lighthouse|pagespeed|curl|wget|python|axios|node-fetch|go-http|java\//i;
 const MOBILE_RE = /mobi|android|iphone|ipad|ipod/i;
@@ -55,20 +57,8 @@ function allowedPath(p) {
   if (ARTICLE_RE.test(n)) return n;
   return null;
 }
-function sourceOf(ref) {
-  const r = String(ref || '').trim();
-  if (!r) return 'direct';
-  if (r === 'internal') return 'internal';
-  let host = '';
-  try { host = new URL(r).hostname.toLowerCase().replace(/^www\./, ''); } catch { return 'other'; }
-  if (!host) return 'direct';
-  if (host === 'planq.kr' || host.endsWith('.planq.kr')) return 'internal';
-  if (host.includes('naver')) return 'naver';
-  if (host.includes('google')) return 'google';
-  if (host.includes('daum') || host.includes('kakao')) return 'daum/kakao';
-  if (host.includes('bing')) return 'bing';
-  return host.slice(0, 80);
-}
+// 리퍼러 → 유입 종류 — services/adChannel.sourceOf 한 곳(가입·문의 귀속도 같은 함수)
+const { sourceOf } = adChannel;
 // 가입 출처 — 랜딩 방문과 **같은 판정**(sourceOf)을 쓴다. 두 표가 다른 말을 하면 «Threads 방문 65 · 가입 0» 같은
 //   비교가 거짓이 된다. utm_source 가 있으면 그것이 우선(링크에 직접 붙인 표식이 referrer 보다 정확하다).
 const UTM_RE = /^[a-z0-9._-]{1,40}$/i;
@@ -93,7 +83,10 @@ router.post('/', visitLimiter, async (req, res) => {
     const p = allowedPath(b.p);
     if (!p) return res.status(204).end();
     const date = kstDate();
-    const source = sourceOf(b.r);
+    // 광고/자연 판정 — services/adChannel 한 곳(가입 귀속과 같은 함수). 진입 방문만 utm·클릭 종류를 싣는다(사이트 안 이동은 'internal').
+    const utm = adChannel.cleanUtm(b.u);
+    const cls = b.r === 'internal' ? { channel: null, paid: false } : adChannel.classify({ utm, referrer: b.r, clickKind: b.c });
+    const source = cls.channel || sourceOf(b.r);
     const device = MOBILE_RE.test(ua) ? 'mobile' : 'desktop';
     // 나라 — IP 로 추정한 두 글자만 남긴다(IP 는 저장하지 않음). 모르면 'ZZ'. countryOf 는 throw 하지 않는다.
     const country = countryOf(req.ip);
@@ -110,6 +103,8 @@ router.post('/', visitLimiter, async (req, res) => {
       'INSERT IGNORE INTO landing_visitors (visit_date, visitor_hash, country, created_at, updated_at) VALUES (?, ?, ?, NOW(), NOW())',
       { replacements: [date, hash, country] },
     );
+    // 광고 진입 방문 세부(캠페인·광고그룹·소재) — 대장에 없는 값은 '(unregistered)' 한 양동이(Fable 차단 4)
+    if (cls.paid) { try { await adTouch.recordAdVisit({ date, path: p, utm, hash }); } catch (e) { console.warn('[landing-ad-visit]', e.message); } }
   } catch (e) { console.warn('[landing-visit]', e.message); }
   return res.status(204).end();
 });
@@ -122,12 +117,15 @@ router.post('/signup-source', authenticateToken, perUserLimiter('signup-source',
   try {
     const { User } = require('../models');
     const u = await User.findByPk(req.user.id, { attributes: ['id', 'created_at', 'signup_source'] });
-    if (!u || u.signup_source) return res.status(204).end();
+    if (!u) return res.status(204).end();
     // ★ 속성 접근(u.created_at)은 undefined 다 — 이 모델은 값을 dataValues 에만 싣는다. 그대로 쓰면 모든 가입이
     //   «시각 없음 → 무시» 로 빠져 조용히 0건이 된다(2026-10-01 실측). 값을 직접 읽는다.
     const created = new Date(u.getDataValue('created_at') || u.getDataValue('createdAt') || 0).getTime();
     if (!created || Date.now() - created > SIGNUP_SOURCE_WINDOW_MS) return res.status(204).end();
     const b = req.body || {};
+    // 광고 귀속 두 벌 — signup_source 가 이미 차 있어도 쓴다((user_id,touch) 한 번만 · 옛 번들 {r,utm} 은 b.touches 없음 → 종전 동작)
+    try { await adTouch.recordSignupTouches(u.id, created, b); } catch (e) { console.warn('[signup-attr]', e.message); }
+    if (u.signup_source) return res.status(204).end();
     const src = signupSourceOf({ r: b.r, utm: b.utm });
     // 비어 있을 때만 — 동시에 두 번 와도 먼저 쓴 값이 남는다
     await User.update({ signup_source: src }, { where: { id: u.id, signup_source: null } });
@@ -184,7 +182,10 @@ async function pruneLandingVisits() {
   const cut = kstDate(new Date(Date.now() - 400 * 86400000));
   const a = await LandingVisit.destroy({ where: { visit_date: { [Op.lt]: cut } } });
   const b = await LandingVisitor.destroy({ where: { visit_date: { [Op.lt]: cut } } });
-  return { visits: a, visitors: b };
+  const { LandingAdVisit, LandingAdVisitor } = require('../models');
+  const c = await LandingAdVisit.destroy({ where: { visit_date: { [Op.lt]: cut } } });
+  const d = await LandingAdVisitor.destroy({ where: { visit_date: { [Op.lt]: cut } } });
+  return { visits: a, visitors: b, ad_visits: c, ad_visitors: d };
 }
 
 module.exports = router;

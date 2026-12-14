@@ -1,0 +1,103 @@
+// 광고/자연 유입 판정 — 한 곳 (2026-12-14 · docs/marketing/AD_MEASUREMENT_DESIGN.md §3 · Fable 설계 차단 7).
+//   방문 집계(routes/landing_visits.js POST /)와 가입·문의 귀속(signup_attributions·lead_attributions)이 **같은 함수**를 쓴다.
+//   두 표가 다른 말을 하면 «광고 방문 n · 가입 0» 같은 비교가 거짓이 된다.
+//
+// ★ 받는 값은 전부 브라우저가 보낸 것이다 — 모양 검사로 자르고, 안 맞는 칸은 접점을 버리지 않고 그 칸만 '(invalid)'.
+// ★ 클릭 id 는 **값을 받지 않는다** — 종류(oppref·fbclid·gclid…)만. 값이 필요한 서버 전송은 D 단계 결정 뒤.
+
+const INVALID = '(invalid)';
+const UNREGISTERED = '(unregistered)';
+const SOURCE_RE = /^[a-z0-9._-]{1,60}$/;      // utm_source 만 점 허용 — ChatGPT 가 인용 링크에 utm_source=chatgpt.com 을 붙인다
+const FIELD_RE = /^[a-z0-9_-]{1,60}$/;
+const CLICK_KINDS = ['oppref', 'gclid', 'gbraid', 'wbraid', 'fbclid'];
+const PAID_CLICK = new Set(['gclid', 'gbraid', 'wbraid']);   // Google 은 유료 클릭에만 붙인다. fbclid 는 자연 공유에도 붙는다 → 판정에 안 씀
+
+function cleanField(v, re = FIELD_RE) {
+  if (v === undefined || v === null) return null;
+  const s = String(v).trim().toLowerCase();
+  if (!s) return null;
+  return re.test(s) ? s : INVALID;
+}
+
+/** 브라우저가 보낸 utm 묶음 → 정리된 다섯 칸(없으면 null). */
+function cleanUtm(u) {
+  const o = (u && typeof u === 'object') ? u : {};
+  return {
+    source: cleanField(o.source, SOURCE_RE),
+    medium: cleanField(o.medium),
+    campaign: cleanField(o.campaign),
+    content: cleanField(o.content),
+    term: cleanField(o.term),
+  };
+}
+
+function cleanClickKind(k) {
+  const s = String(k || '').trim().toLowerCase();
+  return CLICK_KINDS.includes(s) ? s : null;
+}
+
+/** utm_content = `<광고그룹>__<소재id>` — 쓰는 순간 나눈다. 모양이 아니면 광고그룹만(content 전체), 소재 null. */
+function splitContent(content) {
+  if (!content || content === INVALID) return { adgroup: content || null, creative: null };
+  const i = content.indexOf('__');
+  if (i <= 0) return { adgroup: content, creative: null };
+  return { adgroup: content.slice(0, i) || null, creative: content.slice(i + 2) || null };
+}
+
+function refHost(ref) {
+  const r = String(ref || '').trim();
+  if (!r || r === 'internal') return '';
+  try { return new URL(r).hostname.toLowerCase().replace(/^www\./, ''); } catch { return ''; }
+}
+
+/** 리퍼러 → 유입 종류(옛 routes/landing_visits.js 에서 옮김 — 방문 집계·가입 출처·광고 귀속이 같은 판정). */
+function sourceOf(ref) {
+  const r = String(ref || '').trim();
+  if (!r) return 'direct';
+  if (r === 'internal') return 'internal';
+  let host = '';
+  try { host = new URL(r).hostname.toLowerCase().replace(/^www\./, ''); } catch { return 'other'; }
+  if (!host) return 'direct';
+  if (host === 'planq.kr' || host.endsWith('.planq.kr')) return 'internal';
+  if (host.includes('naver')) return 'naver';
+  if (host.includes('google')) return 'google';
+  if (host.includes('daum') || host.includes('kakao')) return 'daum/kakao';
+  if (host.includes('bing')) return 'bing';
+  return host.slice(0, 80);
+}
+
+const isPaidMedium = (m) => !!m && m !== INVALID && m.startsWith('paid_');
+
+/**
+ * 유입 판정.
+ * @returns {{ channel: string, paid: boolean, suspect: boolean }}
+ *   channel: 'paid:<source>' | 'chatgpt.com'(자연 AI 인용) | null(→ 호출부의 기존 리퍼러 판정을 쓴다)
+ *   suspect: OpenAI 클릭 id 만 있고 UTM 이 없는 경우(광고 링크에 UTM 을 빠뜨린 것으로 의심 — 표에 경고)
+ */
+function classify({ utm, referrer, clickKind } = {}) {
+  const u = utm || {};
+  if (isPaidMedium(u.medium) && u.source && u.source !== INVALID) {
+    return { channel: `paid:${u.source}`.slice(0, 80), paid: true, suspect: false };
+  }
+  const ck = cleanClickKind(clickKind);
+  if (ck && PAID_CLICK.has(ck)) return { channel: 'paid:google', paid: true, suspect: false };
+  const host = refHost(referrer);
+  if (u.source === 'chatgpt.com' || host === 'chatgpt.com' || host.endsWith('.chatgpt.com')) {
+    return { channel: 'chatgpt.com', paid: false, suspect: ck === 'oppref' && !u.medium };
+  }
+  return { channel: null, paid: false, suspect: ck === 'oppref' };
+}
+
+/** 접점 한 줄의 유입 이름 — 광고·ChatGPT 자연이면 classify, 아니면 utm:<source> 또는 리퍼러 종류(사이트 안은 direct). */
+function channelOf({ utm, referrer, clickKind } = {}) {
+  const c = classify({ utm, referrer, clickKind });
+  if (c.channel) return c.channel;
+  if (utm && utm.source && utm.source !== INVALID) return `utm:${utm.source}`.slice(0, 80);
+  const s = sourceOf(referrer);
+  return s === 'internal' ? 'direct' : s;
+}
+
+module.exports = {
+  INVALID, UNREGISTERED, CLICK_KINDS,
+  sourceOf, cleanField, cleanUtm, cleanClickKind, splitContent, classify, channelOf, isPaidMedium,
+};

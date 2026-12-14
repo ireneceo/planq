@@ -13,6 +13,7 @@ import { i18nArray } from '../../utils/i18nArray';
 import LandingLayout from '../../components/Landing/LandingLayout';
 import { track } from '../../services/marketingTags';
 import { Container, Eyebrow, PrimaryCta, SecondaryCta } from '../../components/Landing/landingShell';
+import { touchesPayload } from '../../services/firstTouch';
 
 const LAYERS = ['structure', 'workflow', 'information', 'decision', 'automation', 'platform'] as const;
 const QIDS = ['S1', 'S2', 'W1', 'W2', 'I1', 'I2', 'D1', 'D2', 'A1', 'A2', 'P1', 'P2'] as const;
@@ -64,7 +65,7 @@ const DiagnosisPage: React.FC = () => {
     try {
       const r = await fetch('/api/diagnosis', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ answers, industry, team_size: teamSize, lang: i18n.language, source: new URLSearchParams(window.location.search).get('utm_source') || null }),
+        body: JSON.stringify({ answers, industry, team_size: teamSize, lang: i18n.language, source: new URLSearchParams(window.location.search).get('utm_source') || null, touches: touchesPayload() }),
       });
       const j = await r.json();
       if (!j.success) throw new Error(j.message);

@@ -18,6 +18,7 @@ import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
 import LandingLayout from '../../components/Landing/LandingLayout';
 import { track } from '../../services/marketingTags';
+import { touchesPayload } from '../../services/firstTouch';
 import { useReveal } from '../../hooks/useReveal';
 import { mapApiError } from '../../utils/apiError';
 import OnboardingCallFields, {
@@ -103,7 +104,8 @@ const ContactPage: React.FC = () => {
       const r = await fetch('/api/inquiries', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(isVisit ? {
+        // touches = 이 브라우저의 첫 접점·마지막 광고 접점(광고 문의 귀속 — 서버가 모양을 다시 본다)
+        body: JSON.stringify({ touches: touchesPayload(), ...(isVisit ? {
           locale: i18n.language,
           // 견적·서비스 문의 종류 그대로 — 경로(source)로 «첫 방문 컨설팅» 을 가른다(관리자 목록에 경로가 보인다).
           kind: 'enterprise',
@@ -133,7 +135,7 @@ const ContactPage: React.FC = () => {
           from_company: company || undefined,
           from_phone: phone || undefined,
           message: message + scopeLine,
-        }),
+        }) }),
       });
       const j = await r.json();
       if (!r.ok || !j.success) throw new Error(j.message || 'submit_failed');

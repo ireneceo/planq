@@ -2183,5 +2183,147 @@
     "afterBody": "The connected mailbox stays as your PlanQ mail. Gather «Needs reply» mail, assign owners and turn mail into tasks.",
     "expertTitle": "Want an expert to read it with you? Remote diagnosis",
     "expertBtn": "Request a diagnosis"
+  },
+  "adLanding": {
+    "start": "Start free",
+    "startMid": "Start free →",
+    "pricing": "See pricing →",
+    "smallPrint": "No credit card · Free for 3 clients solo · 30-day team trial",
+    "problemsTitle": "Sound familiar?",
+    "flowTitle": "With PlanQ",
+    "faqTitle": "FAQ",
+    "ctaTitle": "Start with today's requests",
+    "ctaSub": "Start free without a credit card — teams get a 30-day trial.",
+    "pages": {
+      "clientRequests": {
+        "eyebrow": "Client requests",
+        "title": "Collect scattered client requests in one place — as tasks",
+        "sub": "Clients join with one link, no sign-up. One click turns a request message into a task with an owner and due date.",
+        "problems": [
+          "Requests scatter across chat apps, email and calls — and get missed",
+          "Nobody knows who owns it or when it's due",
+          "You answer «How's that going?» several times a day"
+        ],
+        "flow": [
+          {
+            "name": "Invite clients",
+            "body": "Clients join through a link — no sign-up or login."
+          },
+          {
+            "name": "Chat to task",
+            "body": "One click turns a message into a task with an owner and due date."
+          },
+          {
+            "name": "Share progress",
+            "body": "Clients see progress and files directly from their link."
+          }
+        ],
+        "chips": [
+          "Link access, no login",
+          "Access scope per link",
+          "Expiry date · revoke anytime"
+        ],
+        "faq": [
+          {
+            "q": "Do clients need to sign up?",
+            "a": "No. Clients join through one link without signing up or logging in."
+          },
+          {
+            "q": "Can clients see each other?",
+            "a": "No. Conversations are 1:1 channels per client, and each link has its own access scope (conversation / project)."
+          },
+          {
+            "q": "What about our current chat groups and email?",
+            "a": "Start taking new requests in PlanQ. Existing files can be uploaded to Q file or imported from Google Drive."
+          }
+        ]
+      },
+      "projectManagement": {
+        "eyebrow": "Project management",
+        "title": "Each project's chat, tasks and files on one workbench",
+        "sub": "Every project gathers its conversations, tasks, documents and files in one place, and progress is calculated automatically.",
+        "problems": [
+          "Project files scatter across messengers, drives and email",
+          "You compile status reports by hand every time",
+          "You find out about overdue work too late"
+        ],
+        "flow": [
+          {
+            "name": "Create a project",
+            "body": "Connect clients and members to the project."
+          },
+          {
+            "name": "Split the work",
+            "body": "Set owner, due date and status — requests land in the recipient's «Needs attention»."
+          },
+          {
+            "name": "Track progress",
+            "body": "Progress is automatic and overdue work is visible at a glance."
+          }
+        ],
+        "chips": [
+          "Link access, no login",
+          "Access scope per link",
+          "Expiry date · revoke anytime"
+        ],
+        "faq": [
+          {
+            "q": "Can I use it without a team?",
+            "a": "Yes. Solo use is free for up to 3 clients and 2 active projects."
+          },
+          {
+            "q": "Can clients see progress too?",
+            "a": "Yes. Share the project by link and clients see progress and files without signing up. You set the access scope per link."
+          },
+          {
+            "q": "How many people can use it?",
+            "a": "Free and Starter: 1, Basic: 5, Pro: 10. Basic and Pro can add members, and teams can try it free for 30 days."
+          }
+        ]
+      },
+      "quotesInvoices": {
+        "eyebrow": "Quotes · contracts · invoices",
+        "title": "Quotes, e-signatures and invoices in one flow",
+        "sub": "Send quotes and contracts by link for signing without login, then email invoices and track payments and overdue bills in one place.",
+        "problems": [
+          "Quote and contract files go back and forth until versions get mixed up",
+          "You print and scan just to get a signature",
+          "You track who has paid in a separate spreadsheet"
+        ],
+        "flow": [
+          {
+            "name": "Draft quotes and contracts",
+            "body": "Create quotes, contracts and proposals in PlanQ."
+          },
+          {
+            "name": "Sign by link",
+            "body": "Clients sign without logging in; verification codes and signing history are kept."
+          },
+          {
+            "name": "Invoice and confirm payment",
+            "body": "Email the invoice; clients report a transfer or pay by card from the link. Payment confirmation and overdue tracking in one place."
+          }
+        ],
+        "chips": [
+          "Sign without login",
+          "Signing history kept",
+          "Transfer notice · card payment from the invoice link"
+        ],
+        "faq": [
+          {
+            "q": "Do clients need an account to sign?",
+            "a": "No. Clients open the link and sign without logging in."
+          },
+          {
+            "q": "Does PlanQ issue tax invoices?",
+            "a": "Not directly. Issue them elsewhere and record them in PlanQ."
+          },
+          {
+            "q": "Can I bill overseas clients?",
+            "a": "Yes. Invoice in USD, EUR, JPY, CNY or KRW with your bank details, and accept card payments by connecting your Stripe account."
+          }
+        ]
+      }
+    }
   }
 }

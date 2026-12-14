@@ -120,6 +120,10 @@ router.post('/', inquiryHourLimiter, inquiryDayLimiter, async (req, res, next) =
       locale: (String(req.body?.locale || '').toLowerCase().startsWith('en') ? 'en' : 'ko'),
       status: 'new',
     });
+    // 광고 귀속(첫 접점·마지막 광고 접점) — 로그인 안 한 랜딩 문의만. 실패해도 접수와 무관(docs/marketing/AD_MEASUREMENT_DESIGN.md §5-1)
+    if (!fromUserId) {
+      try { await require('../services/adTouch').recordLeadTouches('inquiry', inquiry.id, req.body); } catch (e) { console.warn('[lead-attr]', e.message); }
+    }
 
     // 자동 발송 — fan-out 비동기 (응답 지연 X). best-effort.
     setImmediate(() => sendInquiryNotifications(inquiry).catch(e => {

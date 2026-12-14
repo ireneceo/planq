@@ -30,7 +30,12 @@
 - 결정: ① 메뉴 열기 저장 — 권고 처리방침 개정 + 7일 공지 뒤 시행일부터 ② 워크스페이스 주인에게 팀 사용 현황 — 권고 이번엔 안 보임.
 - 답이 오면: 1단계(usage_daily+핑+관리자 워크스페이스 표) → 2단계(표지+흐름 탭) → 3단계(AI 탭) → 완료 검증 Fable 1회 → 4단계(공지 시행일 뒤 메뉴 격자).
 
-### ⏸ 답 기다림: 광고 성과측정 — 권고대로 A 단계(바탕) 구현을 시작할지 (방 d805b9d6 · 2026-12-14 · [Opus] 정찰·초안 · [Fable] 설계 DESIGN-FIX → 차단 9 반영)
+### ✅ 광고 성과측정 A 단계 + 광고 랜딩 3개 (방 d805b9d6 · 2026-12-14 · [Opus] 구현 · [Fable] 랜딩 UX DESIGN-FIX → 완료 검증 FAIL → PASS)
+- 표 6개 + 설정 칸(migrate-ad-measurement.js · 배포 슬롯) · 접점 기록(가입 첫/마지막 광고 · 문의·진단 · 광고 방문) · 계산 adPerformanceStats·activationStats · 관리자 API·화면(랜딩 방문 화면 아래 «광고 성과»·«광고 측정 관리») · 랜딩 /for/client-requests·project-management·quotes-invoices (noindex).
+- 남은 일(나중): B1 OpenAI 픽셀 = Pixel ID 받고 + 처리방침 공지 7일 뒤 · nginx X-Robots-Tag(/for/) 서버 설정 · 비차단 ⑥~⑩(FABLE_GATE_QUEUE).
+- Irene 할 일(카드 todomxmyc6dk): ChatGPT Ads Manager 계정 + Pixel ID.
+
+### ⏸ 답 기다림 (이전): 광고 성과측정 — 권고대로 A 단계(바탕) 구현을 시작할지 (방 d805b9d6 · 2026-12-14 · [Opus] 정찰·초안 · [Fable] 설계 DESIGN-FIX → 차단 9 반영)
 - Irene «광고 트라이 — ChatGPT·Meta 먼저, Google 마지막 · 성과측정 분리 · 최고 대행사 기준». OpenAI 문혜림 메일(계정·랜딩/소재·픽셀).
 - 설계 `docs/marketing/AD_MEASUREMENT_DESIGN.md` — 측정 4층(플랫폼/GA4/PlanQ DB 정본/증분) · UTM 규칙 + 캠페인 대장 · 첫/마지막 광고 접점 · 활성 정의(7일 안 업무 3·사람 합류·고객 대화·문서 발행 중 하나) · 광고 성과 표(단가·CAC·귀속 커버리지) · OpenAI 픽셀 공식 사양 확인(CSP script-src bzrcdn.openai.com 한 개).
 - 결정: Q1 처리방침 OpenAI 추가 + 7일 공지·전 회원 메일(권고 예 — 캠페인 «클릭» 은 픽셀 없이 먼저 시작) · Q2 광고그룹 랜딩 3개 새로(권고, noindex) · Q3·Q4 해시 이메일·클릭 id 값 = 서버 전송 때 다시 · Q5 시험 예산·공헌이익률은 구현 뒤 관리자 화면.

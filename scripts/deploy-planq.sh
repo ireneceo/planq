@@ -568,6 +568,10 @@ sync_database() {
   #   ★ sync-database **앞**(Fable 완료 검증 FAIL 실측 — sync 가 모델로 먼저 만들면 UNIQUE 가 빠져 «하루 한 번» 이 무너진다; 스크립트도 빠진 인덱스를 채운다).
   #   ★ 코드보다 먼저 — 요약 크론이 이 값·표를 쓴다. 배포 보고에 «옮겨 심기 n행 · 첫 배포 표시 n행» (docs/DAILY_BRIEF_DESIGN.md).
   prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-daily-brief.js 2>&1 | tail -7"
+  # 2026-12-14 광고 성과측정 — 표 6개(signup_attributions·lead_attributions·landing_ad_visits·landing_ad_visitors·ad_campaigns·ad_spend)
+  #   + platform_settings.ad_measurement_settings JSON. ★ sync-database 앞(고유키를 스크립트가 만들고 재조회로 판정 · 빠지면 채움).
+  #   모델이 설정 칸을 선언하므로 PM2 reload 전. 실패 = exit 1 → 배포 멈춤. 백필 없음(docs/marketing/AD_MEASUREMENT_DESIGN.md §5-1).
+  prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-ad-measurement.js 2>&1 | tail -3"
   prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node sync-database.js 2>&1 | tail -20"
   success "DB sync 완료"
 

@@ -91,6 +91,8 @@ async function anonymizeUser(user) {
     await RefreshToken.destroy({ where: { user_id: uid }, transaction: t });
     // 무료 «내 업무 점검» 기록(모든 워크스페이스) — 그 사람의 숫자·관심 표시(2026-12-11)
     await require('../models').WorkCheckSnapshot.destroy({ where: { user_id: uid }, transaction: t });
+    // 광고 귀속(캠페인 이름·경로만 — 개인정보는 없지만 탈퇴하면 사람과 묶인 줄을 남기지 않는다 · 광고 측정 §5-1)
+    await require('../models').SignupAttribution.destroy({ where: { user_id: uid }, transaction: t });
     // Cue·도움말 대화 기록 — 본인만 보는 사적 기록(docs/CUE_HISTORY_SYNC_DESIGN.md §1-6). 턴 먼저(FK CASCADE 는 안전망).
     await require('../models').CueTurn.destroy({ where: { user_id: uid }, transaction: t });
     await require('../models').CueThread.destroy({ where: { user_id: uid }, transaction: t });

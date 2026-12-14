@@ -18,6 +18,34 @@
       "created_at",
       "updated_at"
     ],
+    "ad_campaigns": [
+      "id",
+      "source",
+      "campaign",
+      "adgroup",
+      "creative",
+      "copy_summary",
+      "landing_path",
+      "starts_on",
+      "ends_on",
+      "created_by",
+      "created_at",
+      "updated_at"
+    ],
+    "ad_spend": [
+      "id",
+      "spend_date",
+      "source",
+      "campaign",
+      "adgroup",
+      "amount_krw",
+      "clicks",
+      "platform_conversions",
+      "note",
+      "updated_by",
+      "created_at",
+      "updated_at"
+    ],
     "agent_clients": [
       "id",
       "client_id",
@@ -1877,6 +1905,28 @@
       "created_at",
       "updated_at"
     ],
+    "landing_ad_visitors": [
+      "id",
+      "visit_date",
+      "visitor_hash",
+      "source",
+      "campaign",
+      "adgroup",
+      "created_at",
+      "updated_at"
+    ],
+    "landing_ad_visits": [
+      "id",
+      "visit_date",
+      "source",
+      "campaign",
+      "adgroup",
+      "creative",
+      "path",
+      "views",
+      "created_at",
+      "updated_at"
+    ],
     "landing_visitors": [
       "id",
       "visit_date",
@@ -1895,6 +1945,23 @@
       "views",
       "created_at",
       "updated_at"
+    ],
+    "lead_attributions": [
+      "id",
+      "lead_kind",
+      "lead_id",
+      "touch",
+      "channel",
+      "source",
+      "medium",
+      "campaign",
+      "adgroup",
+      "creative",
+      "term",
+      "landing_path",
+      "click_id_kind",
+      "touched_at",
+      "created_at"
     ],
     "leave_grants": [
       "id",
@@ -2472,7 +2539,8 @@
       "feedback_approval_since",
       "public_pages_enabled",
       "social_ready",
-      "social_daily_quota"
+      "social_daily_quota",
+      "ad_measurement_settings"
     ],
     "post_attachments": [
       "id",
@@ -3124,6 +3192,22 @@
       "rejected_kind",
       "view_otp",
       "view_unlocks"
+    ],
+    "signup_attributions": [
+      "user_id",
+      "touch",
+      "channel",
+      "source",
+      "medium",
+      "campaign",
+      "adgroup",
+      "creative",
+      "term",
+      "landing_path",
+      "click_id_kind",
+      "touched_at",
+      "created_at",
+      "event_id"
     ],
     "social_accounts": [
       "id",

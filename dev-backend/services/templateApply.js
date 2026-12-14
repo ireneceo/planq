@@ -167,6 +167,8 @@ async function applyTemplate({ templateId, businessId, projectId = null, startDa
     const task = await Task.create({
       business_id: businessId,
       project_id: projectId,
+      // 출처 표식 — 템플릿이 만든 업무(광고 측정의 «사람이 만든 업무» 에서 빠진다 · services/activationStats.js)
+      created_via: 'template',
       workstream_id: item.workstream_title ? (wsIdByKey.get(normalizeWorkstreamTitle(item.workstream_title)) || null) : null,
       // #353 ⑤ — 템플릿 항목의 중요도(task_template_items.priority ENUM). 같은 4값이라 그대로 옮긴다.
       priority_level: ['low', 'normal', 'high', 'urgent'].includes(item.priority) ? item.priority : null,

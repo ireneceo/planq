@@ -89,6 +89,8 @@ router.post('/', hourLimiter, dayLimiter, async (req, res, next) => { // audit-e
       source: shortStr(b.source, 100),
       claim_hash: claim ? sha256(claim) : null,
     });
+    // 광고 귀속 — 진단은 «결과 메일 받기» 를 한 행만 리드로 센다(집계 쪽 술어). 실패해도 제출과 무관.
+    try { await require('../services/adTouch').recordLeadTouches('diagnosis', row.id, b); } catch (e) { console.warn('[lead-attr]', e.message); }
     if (contact.email) await attachContact(row, contact);
     // 응답 최소화 — 점수·밴드·가장 약한 층 + claim(메일 받기용). 내부 id·이메일 없음.
     return successResponse(res, { scores: r.scores, total: r.total, weakest: r.weakest, bands: r.bands, claim }, 'submitted', 201);

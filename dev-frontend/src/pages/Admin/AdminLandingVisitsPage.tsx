@@ -9,6 +9,8 @@ import EmptyState from '../../components/Common/EmptyState';
 import PlanQSelect, { type PlanQSelectOption } from '../../components/Common/PlanQSelect';
 import { apiFetch } from '../../contexts/AuthContext';
 import { useVisibilityRefresh } from '../../hooks/useVisibilityRefresh';
+import AdPerformanceCard from './AdPerformanceCard';
+import AdManageCard from './AdManageCard';
 
 interface Row { key: string; views: number }
 interface Data {
@@ -166,6 +168,9 @@ export default function AdminLandingVisitsPage() {
           )}
         </>
       )}
+      {/* 2026-12-14 광고 성과측정 — 방문 표와 따로 서버 한 곳(services/adPerformanceStats)이 숫자를 만든다. 같은 기간 선택을 따른다. */}
+      <AdPerformanceCard days={days} />
+      <AdManageCard />
     </PageShell>
   );
 }
