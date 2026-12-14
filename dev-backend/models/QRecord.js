@@ -67,13 +67,21 @@ QRecord.addHook('beforeSave', (r) => {
 });
 
 // ★ 칸 종류가 바뀌면(보통 ↔ 비밀) 그 표의 행 값을 다시 정규화한다 — 비밀이 된 칸은 잠그고, 비밀이 풀린 칸은 푼다(services/secretCells).
+//   직전 칸 정의는 저장 전에 DB 에서 읽어 둔다 — 푸는 것은 «직전에 비밀 칸이었던» 값뿐(Fable 12-14 재검증 FAIL).
+QRecord.addHook('beforeSave', async (rec, options) => {
+  if (rec.isNewRecord || !rec.id || !rec.changed('columns')) return;
+  const db = await QRecord.findByPk(rec.id, { attributes: ['columns'], transaction: options && options.transaction, hooks: false });
+  rec._prevColumnsForSecret = db ? db.columns : [];
+});
 QRecord.addHook('afterSave', async (rec, options) => {
   if (!rec.changed('columns')) return;
+  const prevCols = rec._prevColumnsForSecret || [];
+  delete rec._prevColumnsForSecret;
   const QRecordRow = require('./QRecordRow');
   const secretCells = require('../services/secretCells');
   const rows = await QRecordRow.findAll({ where: { q_record_id: rec.id }, attributes: ['id', 'q_record_id', 'values'], transaction: options && options.transaction });
   for (const row of rows) {
-    const r = secretCells.normalizeForStore(rec.columns, row.values, secretCells.AAD.record, row.values);   // 직전 = 지금 DB 값(칸 정의만 바뀜)
+    const r = secretCells.normalizeForStore(rec.columns, row.values, secretCells.aadRecord(rec.business_id, rec.id), row.values, prevCols);   // 값은 그대로 · 칸 정의만 바뀜
     if (r.changed) await row.update({ values: r.values }, { transaction: options && options.transaction, hooks: false });
   }
 });

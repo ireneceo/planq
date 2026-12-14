@@ -12,10 +12,15 @@
 
 const keyring = require('./keyring');
 
-const AAD = Object.freeze({
+// ★ 암호문은 «어느 워크스페이스·어느 표» 의 것인지에 묶인다(AAD) — 다른 곳의 암호문을 옮겨 와도 풀리지 않는다.
+//   2026-12-14 Fable 재검증 FAIL: 표 이름만 묶었더니 남의 워크스페이스 암호문이 우회 경로로 풀렸다.
+//   Q info 문서는 만들 때 id 가 없어 워크스페이스까지만 묶는다(같은 워크스페이스 안 옮기기는 아래 «직전 종류» 규칙이 막는다).
+const LEGACY_AAD = Object.freeze({   // 묶기 전(12-14 1단계 첫 구현) 값 — scripts/seal-secrets 가 옮길 때만 읽는다. 요청 경로에서는 쓰지 않는다.
   kb: 'kb_documents.custom_values',
   record: 'q_record_rows.values',
 });
+function aadKb(businessId) { return `kb_documents.custom_values|b${Number(businessId) || 0}`; }
+function aadRecord(businessId, recordId) { return `q_record_rows.values|b${Number(businessId) || 0}|q${Number(recordId) || 0}`; }
 
 function asObj(v) {
   if (!v) return null;
@@ -44,7 +49,7 @@ function secretIdSet(columns, values) {
 
 function isEmpty(v) { return v == null || v === ''; }
 
-/** 이 값이 우리가 이 자리에 잠가 둔 암호문인가 — 실제로 풀려야 참. */
+/** 이 값이 이 자리의 열쇠로 실제로 풀리는가. */
 function opensHere(v, aad) {
   if (!keyring.isSealed(v)) return false;
   try { keyring.open(v, 'vault', aad); return true; } catch { return false; }
@@ -52,30 +57,31 @@ function opensHere(v, aad) {
 
 /**
  * 저장 직전 정규화.
- *   prevValues = **같은 행의 직전 DB 값**(새 행이면 null). 사람이 보낸 값은 절대 «이미 잠긴 값» 으로 믿지 않는다.
- *   · 비밀 칸: 직전 DB 값과 글자까지 같고 실제로 풀리는 암호문만 그대로 둔다. 그 밖(평문·사람이 보낸 'pq1:…')은 새로 잠근다.
- *     ★ 2026-12-14 Fable FAIL — 남의 워크스페이스 암호문을 내 비밀 칸에 넣고 «보기» 를 누르면 풀렸다(복호화 창구).
- *   · 보통 칸: 직전 DB 값과 같은 암호문(= 사람이 칸 종류를 비밀 → 다른 것으로 바꿨다)만 푼다. 사람이 친 'pq1:…' 글자는 글자 그대로.
- *   · 정의 없는 키(지운 보통 칸 등): 손대지 않는다. 단 직전과 다른 암호문 모양 값은 새로 잠가 «보기» 로 못 풀게 한다.
+ *   prevValues · prevColumns = **같은 행의 직전 DB 값과 그때의 칸 정의**(새 행이면 null). 사람이 보낸 값은 «이미 잠긴 값» 으로 믿지 않는다.
+ *   «우리가 잠근 값» 의 증거 = 직전 DB 에서 **그 칸이 비밀 칸이었고** 값이 글자까지 같으며 이 자리 열쇠로 풀린다.
+ *   (값 모양·직전 값 일치만으로는 증거가 아니다 — 사람이 보통 칸에 'pq1:…' 를 심어 두면 다음 저장의 «직전 값» 이 된다.
+ *    2026-12-14 Fable 재검증 FAIL 6경로: 보통 칸→비밀 칸→보기 · 다른 칸만 수정 · 칸 이름 변경 등.)
+ *   · 비밀 칸: 위 증거가 있으면 그대로, 없으면(평문·사람이 보낸 'pq1:…'·보통 칸에서 비밀로 바뀐 값) 새로 잠근다.
+ *   · 보통 칸: 직전에 비밀 칸이었고(정의가 있는 칸으로 종류가 바뀜) 증거가 있을 때만 푼다. 그 밖의 'pq1:…' 은 글자 그대로.
  */
-function normalizeForStore(columns, values, aad, prevValues) {
+function normalizeForStore(columns, values, aad, prevValues, prevColumns) {
   const vals = asObj(values);
   if (!vals || Array.isArray(vals)) return { values, changed: false };
   const prev = asObj(prevValues) || {};
+  const prevSecret = prevValues ? secretIdSet(prevColumns, prev) : new Set();
   const cols = colsOf(columns);
   const secret = secretIdSet(cols, vals);
-  const typed = new Set(cols.map((c) => String(c.id)));
+  const live = new Set(cols.map((c) => String(c.id)));
   let out = null;
   const put = (k, v) => { out = out || { ...vals }; out[k] = v; };
   for (const [k, v] of Object.entries(vals)) {
     if (k.startsWith('__') || isEmpty(v)) continue;   // __removed_cols 같은 메타
-    const same = prev[k] === v;
+    const ours = prevSecret.has(k) && prev[k] === v && opensHere(v, aad);
     if (secret.has(k)) {
-      if (same && opensHere(v, aad)) continue;
+      if (ours) continue;
       put(k, keyring.seal(typeof v === 'string' ? v : JSON.stringify(v), 'vault', aad));
-    } else if (keyring.isSealed(v)) {
-      if (same && typed.has(k) && opensHere(v, aad)) put(k, keyring.open(v, 'vault', aad));
-      else if (!same && !typed.has(k)) put(k, keyring.seal(String(v), 'vault', aad));
+    } else if (ours && live.has(k)) {
+      put(k, keyring.open(v, 'vault', aad));   // 사람이 칸 종류를 비밀 → 다른 것으로 바꿨다
     }
   }
   return out ? { values: out, changed: true } : { values, changed: false };
@@ -131,4 +137,4 @@ function unsealedByColumnChange(prevColumns, nextColumns, values) {
     .map((c) => String(c.id));
 }
 
-module.exports = { AAD, normalizeForStore, maskForResponse, openCell, secretIdSet, maskRows, unsealedByColumnChange };
+module.exports = { LEGACY_AAD, aadKb, aadRecord, normalizeForStore, maskForResponse, openCell, secretIdSet, maskRows, unsealedByColumnChange };

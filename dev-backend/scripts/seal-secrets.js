@@ -74,30 +74,28 @@ function affected(meta) {
   return Number(meta.affectedRows != null ? meta.affectedRows : meta.changedRows) || 0;
 }
 
-/** JSON 칸(비밀 칸) 한 행. */
-function judgeCells(values, columns, kind) {
-  const aad = secretCells.AAD[kind];
+/** JSON 칸(비밀 칸) 한 행. aad = 이 행 자리(워크스페이스·표)에 묶인 값 — services/secretCells.aadKb/aadRecord. */
+function judgeCells(values, columns, kind, aad) {
+  const legacyAad = secretCells.LEGACY_AAD[kind];   // 묶기 전 값 — 옮기기(--apply·--rotate) 대상
   const vals = asObj(values);
   const cols = asObj(columns) || [];
   const counts = { sealed: 0, sealedOld: 0, plain: 0, fail: 0 };
   if (!vals || typeof vals !== 'object' || Array.isArray(vals)) return { counts };
   const secret = secretCells.secretIdSet(cols, vals);   // 지운 비밀 칸(__removed_cols)도 포함
-  const typed = new Set((Array.isArray(cols) ? cols : []).filter((c) => c && c.id).map((c) => String(c.id)));
   let next = null;
   for (const [k, v] of Object.entries(vals)) {
     if (k.startsWith('__') || v == null || v === '') continue;
+    if (!secret.has(k)) continue;   // 비밀 칸이 아닌 자리의 값은 글자다('pq1:…' 모양이어도) — 세지도 풀지도 않는다
     if (keyring.isSealed(v)) {
-      let plain;
+      let plain; let unbound = false;
       try { plain = keyring.open(v, 'vault', aad); } catch {
-        // 보통 칸에 사람이 친 'pq1:…' 글자는 암호문이 아니다 — 세지 않는다
-        if (!secret.has(k) && typed.has(k)) continue;
-        counts.fail += 1; continue;
+        try { plain = keyring.open(v, 'vault', legacyAad); unbound = true; } catch { counts.fail += 1; continue; }
       }
-      const old = keyring.keyIdOf(v) !== keyring.currentKeyId();
+      const old = unbound || keyring.keyIdOf(v) !== keyring.currentKeyId();
       counts[old ? 'sealedOld' : 'sealed'] += 1;
-      if (MODE === 'rotate' && old) { next = next || { ...vals }; next[k] = keyring.seal(plain, 'vault', aad); }
+      if ((MODE === 'rotate' || MODE === 'apply') && old) { next = next || { ...vals }; next[k] = keyring.seal(plain, 'vault', aad); }
       if (MODE === 'revert') { next = next || { ...vals }; next[k] = plain; }
-    } else if (secret.has(k)) {
+    } else {
       counts.plain += 1;
       if (MODE === 'apply') { next = next || { ...vals }; next[k] = keyring.seal(typeof v === 'string' ? v : JSON.stringify(v), 'vault', aad); }
     }
@@ -121,11 +119,12 @@ function judgeCells(values, columns, kind) {
 
     if (e.how === 'cells') {
       const sql = e.cells === 'kb'
-        ? `SELECT id, \`${col}\` v, custom_columns cols FROM \`${table}\` WHERE \`${col}\` IS NOT NULL`
-        : `SELECT r.id, r.\`${col}\` v, q.columns cols FROM q_record_rows r JOIN q_records q ON q.id = r.q_record_id`;
+        ? `SELECT id, \`${col}\` v, custom_columns cols, business_id biz FROM \`${table}\` WHERE \`${col}\` IS NOT NULL`
+        : `SELECT r.id, r.\`${col}\` v, q.columns cols, q.business_id biz, q.id qid FROM q_record_rows r JOIN q_records q ON q.id = r.q_record_id`;
       const [rows] = await sequelize.query(sql);
       for (const row of rows) {
-        const j = judgeCells(row.v, row.cols, e.cells);
+        const aad = e.cells === 'kb' ? secretCells.aadKb(row.biz) : secretCells.aadRecord(row.biz, row.qid);
+        const j = judgeCells(row.v, row.cols, e.cells, aad);
         for (const k of Object.keys(j.counts)) c[k] += j.counts[k];
         if (j.counts.fail) fails.push(`${key}#${row.id}`);
         if (WRITE && j.next) {

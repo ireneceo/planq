@@ -401,7 +401,7 @@ router.get('/:id/rows/:rowId/secret/:colId', authenticateToken, async (req, res,
     const col = (r.columns || []).find(c => c.id === req.params.colId);
     if (!col || col.type !== 'secret') return errorResponse(res, 'not a secret column', 400);
     let value;
-    try { value = secretCells.openCell(r.columns, row.values, col.id, secretCells.AAD.record); } catch (e) {
+    try { value = secretCells.openCell(r.columns, row.values, col.id, secretCells.aadRecord(r.business_id, r.id)); } catch (e) {
       console.error('[records.secret_reveal] 못 풂', row.id, col.id, e.message);
       return errorResponse(res, 'secret_unreadable', 500);
     }

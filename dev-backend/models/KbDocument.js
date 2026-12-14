@@ -275,7 +275,12 @@ async function sealKbSecretCells(doc, options) {
   if (cols === undefined) cols = dbRow ? dbRow.custom_columns : null;
   let vals = doc.get('custom_values');
   if (vals === undefined) vals = dbRow ? dbRow.custom_values : null;
-  const r = secretCells.normalizeForStore(cols, vals, secretCells.AAD.kb, dbRow ? dbRow.custom_values : null);
+  let biz = doc.get('business_id');
+  if (biz === undefined && !doc.isNewRecord && doc.id) {
+    const b = await KbDocument.findByPk(doc.id, { attributes: ['business_id'], transaction: t, hooks: false });
+    biz = b ? b.business_id : null;
+  }
+  const r = secretCells.normalizeForStore(cols, vals, secretCells.aadKb(biz), dbRow ? dbRow.custom_values : null, dbRow ? dbRow.custom_columns : null);
   if (r.changed) doc.set('custom_values', r.values);
 }
 KbDocument.addHook('beforeSave', sealKbSecretCells);

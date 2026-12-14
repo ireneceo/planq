@@ -32,12 +32,14 @@ async function sealRowSecretCells(row, options) {
   const QRecord = require('./QRecord');
   const secretCells = require('../services/secretCells');
   const t = options && options.transaction;
-  const rec = await QRecord.findByPk(row.q_record_id, { attributes: ['id', 'columns'], transaction: t });
+  const rec = await QRecord.findByPk(row.q_record_id, { attributes: ['id', 'business_id', 'columns'], transaction: t, hooks: false });
   // ★ 직전 값은 DB 에서 — 사람이 보낸 'pq1:…' 를 «이미 잠긴 값» 으로 믿지 않는다(Fable 12-14 FAIL)
   const dbRow = (!row.isNewRecord && row.id)
     ? await QRecordRow.findByPk(row.id, { attributes: ['id', 'values'], transaction: t, hooks: false })
     : null;
-  const r = secretCells.normalizeForStore(rec ? rec.columns : [], row.values, secretCells.AAD.record, dbRow ? dbRow.values : null);
+  // 행 저장은 칸 정의를 바꾸지 않는다 — 직전 칸 정의 = 지금 표 정의
+  const r = secretCells.normalizeForStore(rec ? rec.columns : [], row.values, secretCells.aadRecord(rec && rec.business_id, row.q_record_id),
+    dbRow ? dbRow.values : null, rec ? rec.columns : []);
   if (r.changed) row.set('values', r.values);
 }
 QRecordRow.addHook('beforeSave', sealRowSecretCells);
