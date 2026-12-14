@@ -83,3 +83,9 @@ paths:
 
 ---
 
+
+## 시스템 안내줄(kind='system') — 보이지만 세지 않는다 (2026-12-14 · Irene «채팅방에 초대되면 … 안내멘트» · Fable 설계 `docs/CHAT_JOIN_NOTICE_DESIGN.md`)
+- 만드는 문은 **`services/convSystemMessage.postJoinNotice` 하나**(가드 `--category=systemmsg`). 넣는 곳: 수동 초대 · `project_channel.joinUsersToConversations({notice:true})`(자동 참여 켜기·프로젝트 멤버 추가·인수인계 — 방마다 한 줄로 묶음) · 응대 담당 지정. 방 만들며 넣기·«전체» 방·안내방·AI·게스트·말해서 참여자는 넣지 않는다.
+- 직원 전용(`is_internal=1` — 고객·게스트 술어가 닫는다) · 방송은 **`message:system` 을 `conv:<id>:staff` 에만**(message:new 아님 → 토스트·안읽음·목록 미리보기·소리 0) · `last_message_at`·notify 안 건드림.
+- **안읽음·미리보기 SQL 은 `utils/messageVisibility.countedSql`** 한 벌(staff/clientVisibleSql 직접 호출은 가드가 막는다). 직원 쪽 읽기(업무 추출·AI 도구·검색·응답 통계·상담 «답할 차례»·Cue 문맥)는 `kind <> 'system'`. 편집·삭제·고정·반응·첨부·답장 대상은 409/없음.
+- 화면 `pages/QTalk/chatLines.tsx` `SystemLineRow`(meta.system → i18n `qtalk:system.*`, 모르는 type 은 body).

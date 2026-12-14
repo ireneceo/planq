@@ -402,6 +402,7 @@ async function computeFirstResponse(businessId, period) {
     where: {
       conversation_id: convs.map((c) => c.id),
       created_at: { [Op.between]: [fromDt, toDt] },
+      kind: { [Op.ne]: 'system' },   // 초대 안내줄의 sender(초대한 사람)를 «답한 직원» 으로 세지 않는다
     },
     attributes: ['conversation_id', 'sender_id', 'created_at'],
     order: [['conversation_id', 'ASC'], ['created_at', 'ASC']],

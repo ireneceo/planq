@@ -229,6 +229,9 @@ function apiMessageToMock(m: qtalkApi.ApiMessage): MockMessage {
     })(),
     forwarded: m.kind === 'text' && !!(m.meta as { forwarded?: boolean } | null | undefined)?.forwarded,
     forwardable: m.kind === 'text' && !m.is_deleted && !m.is_internal && !(m.is_ai && m.ai_mode_used === 'draft' && !m.ai_draft_approved),
+    system: m.kind === 'system'
+      ? (((m.meta as { system?: import('./types').SystemLineMeta } | null | undefined)?.system) || { type: 'unknown' })
+      : null,
   };
 }
 
@@ -674,6 +677,17 @@ const QTalkPage: React.FC<QTalkPageProps> = ({ embedded = false, initialConvId =
       if (!isMine && viewing && businessId) {
         qtalkApi.markConversationRead(businessId, mapped.conversation_id).catch(() => null);
       }
+    });
+
+    // 시스템 안내줄(초대 등) — 서버 services/convSystemMessage 가 `conv:<id>:staff` 에만 보낸다(docs/CHAT_JOIN_NOTICE_DESIGN.md).
+    //   메시지가 아니다: 목록 미리보기·안읽음·토스트·읽음 처리를 건드리지 않고, 그 대화 본문이 열려 있으면 붙이기만 한다.
+    on('message:system', (msg: qtalkApi.ApiMessage) => {
+      const mapped = apiMessageToMock(msg);
+      setMessages((prev) => {
+        const arr = prev[mapped.conversation_id];
+        if (!arr || arr.some((m) => m.id === mapped.id)) return prev;
+        return { ...prev, [mapped.conversation_id]: [...arr, mapped] };
+      });
     });
 
     // 후보 신호 — 본문 없이 신호만 온다(services/candidateSignal · 2-C R7). 보고 있는 범위의 후보만 다시 읽는다.

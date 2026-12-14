@@ -867,5 +867,11 @@
     "two": "{{a}}, {{b}}님이 입력 중…",
     "many": "여러 명이 입력 중…",
     "someone": "누군가"
+  },
+  "system": {
+    "name": "{{name}}님",
+    "namesMore": "{{names}} 외 {{count}}명",
+    "joinBy": "{{actor}}님이 {{names}}을 초대했어요",
+    "joinSelf": "{{names}}이 들어왔어요"
   }
 }

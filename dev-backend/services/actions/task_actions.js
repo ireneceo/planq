@@ -873,8 +873,9 @@ async function createTask(actor, params = {}, opts = {}) {
       if (!ok || !(await require('../../middleware/access_scope').canAccessConversation(subjectId, ok))) { params = { ...params, conversationId: null, sourceMessageId: null }; }
     }
     if (params.sourceMessageId) {
-      const msg = await M.Message.findByPk(params.sourceMessageId, { attributes: ['id', 'conversation_id'] });
-      const conv = msg ? await M.Conversation.findOne({ where: { id: msg.conversation_id, business_id: businessId }, attributes: ['id', 'business_id', 'project_id', 'client_id', 'channel_type'] }) : null;
+      const msg = await M.Message.findByPk(params.sourceMessageId, { attributes: ['id', 'conversation_id', 'kind'] });
+      if (msg && msg.kind === 'system') params = { ...params, sourceMessageId: null };   // 초대 안내줄은 업무 원본이 아니다
+      const conv = msg && msg.kind !== 'system' ? await M.Conversation.findOne({ where: { id: msg.conversation_id, business_id: businessId }, attributes: ['id', 'business_id', 'project_id', 'client_id', 'channel_type'] }) : null;
       if (!conv || !(await require('../../middleware/access_scope').canAccessConversation(subjectId, conv))) params = { ...params, sourceMessageId: null };
     }
     if (params.emailThreadId && M.EmailThread) {

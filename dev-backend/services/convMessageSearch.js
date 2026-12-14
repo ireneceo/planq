@@ -38,6 +38,7 @@ async function searchConversationMessages(req, res, next) {
     const and = [
       { conversation_id: conv.id },
       { is_deleted: { [Op.not]: true } },
+      { kind: { [Op.ne]: 'system' } },   // 시스템 안내줄은 검색 대상 아님(utils/messageVisibility NOT_SYSTEM_WHERE)
       // 거절된 Cue 초안 제외 — 긍정형(NULL 이 행을 죽이지 않게, messageVisibility 머리말)
       { [Op.or]: [{ is_ai: { [Op.not]: true } }, { ai_draft_approved: null }, { ai_draft_approved: true }] },
       match,

@@ -82,7 +82,7 @@ async function runExtract(conversationId) {
     conversation_id: conv.id,
     is_deleted: false,
     is_ai: false,
-    [Op.or]: [{ kind: null }, { kind: { [Op.ne]: 'card' } }],
+    [Op.or]: [{ kind: null }, { kind: { [Op.notIn]: ['card', 'system'] } }],   // 시스템 안내줄 제외
   };
   if (conv.last_extracted_message_id) {
     where.id = { [Op.gt]: conv.last_extracted_message_id };

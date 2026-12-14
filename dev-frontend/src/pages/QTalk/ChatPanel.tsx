@@ -68,6 +68,7 @@ import { formatDayTime } from '../../utils/dateFormat';
 import { useTeamPresence, PRESENCE_DOT } from '../../hooks/useTeamPresence';
 import { registerViewing } from '../../services/socket';
 import { useTypingSender, useConversationTyping, TypingIndicator } from './ChatTyping';
+import { SystemLineRow, UnreadDivider } from './chatLines';   // 가운데 한 줄들 — 시스템 안내줄·«여기까지 읽음»
 
 // 운영 #367 — 작성 중 메시지 초안의 저장 키. **사용자별로 갈라야 한다** — 한 브라우저를 둘이
 //   나눠 쓰면(공용 PC·로그아웃 후 재로그인) 앞사람이 쓰다 만 글이 뒷사람 입력칸에 그대로 떴다.
@@ -212,8 +213,9 @@ const ChatPanel: React.FC<Props> = ({
 
   // 두 메시지를 한 그룹으로 묶을지 — 같은 발신자 + 5분 이내
   const GROUP_GAP_MS = 5 * 60 * 1000;
-  const isContinuation = (cur: { sender_id: number; created_at: string }, prev: { sender_id: number; created_at: string } | undefined) => {
+  const isContinuation = (cur: { sender_id: number; created_at: string; system?: unknown }, prev: { sender_id: number; created_at: string; system?: unknown } | undefined) => {
     if (!prev) return false;
+    if (cur.system || prev.system) return false;   // 시스템 안내줄 앞뒤는 묶지 않는다(docs/CHAT_JOIN_NOTICE_DESIGN.md §3)
     if (prev.sender_id !== cur.sender_id) return false;
     const cur_t = new Date(cur.created_at).getTime();
     const prev_t = new Date(prev.created_at).getTime();
@@ -279,7 +281,7 @@ const ChatPanel: React.FC<Props> = ({
     if (Number.isNaN(lr)) return null;
     const myId = user?.id;
     const first = convMessages.find((msg) =>
-      Number(msg.sender_id) !== Number(myId) && new Date(msg.created_at).getTime() > lr);
+      !msg.system && Number(msg.sender_id) !== Number(myId) && new Date(msg.created_at).getTime() > lr);   // 안내줄은 «안 읽은 글» 이 아니다
     return first ? first.id : null;
   }, [convMessages, frozenLastRead, user?.id]);
   const [input, setInput] = useState('');
@@ -1841,6 +1843,8 @@ const ChatPanel: React.FC<Props> = ({
           <NoMsgBox>{t('chat.noMessages', '첫 메시지를 보내세요')}</NoMsgBox>
         )}
         {convMessages.map((m, idx) => {
+          // 시스템 안내줄(«A님이 B님을 초대했어요») — 가운데 회색 한 줄만. 아바타·이름·시간·툴바·반응·선택·읽음 없음.
+          if (m.system) return <SystemLineRow key={m.id} id={m.id} system={m.system} body={m.body} />;
           const prev = idx > 0 ? convMessages[idx - 1] : undefined;
           // #209 — 안읽음 구분선 바로 아래 메시지는 그룹을 끊는다 (구분선 뒤에 이름·시간 없는 행이 오면 발신자 불명)
           const continuation = m.id === unreadDividerBeforeId ? false : isContinuation(m, prev);
@@ -3308,13 +3312,6 @@ const OlderSpinner = styled.span`
   border: 2px solid #E2E8F0; border-top-color: #14B8A6;
   display: inline-block; animation: olderSpin 0.7s linear infinite;
   @keyframes olderSpin { to { transform: rotate(360deg); } }
-`;
-// '여기까지 읽음' 구분선 — 진입 시점 기준 첫 안 읽은 메시지 앞. 가운데 라벨 + 양옆 라인(Coral).
-const UnreadDivider = styled.div`
-  display: flex; align-items: center; gap: 10px;
-  margin: 24px 4px 8px; color: #F43F5E; font-size: 0.6875rem; font-weight: 700;  /* #209 — 옛 flex gap 대체 */
-  &::before, &::after { content: ''; flex: 1; height: 1px; background: rgba(244, 63, 94, 0.25); }
-  span { flex-shrink: 0; letter-spacing: 0.2px; }
 `;
 
 // 사이클 N+15-C — 읽음 표시 라벨.

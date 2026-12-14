@@ -143,7 +143,7 @@ async function getWorkspaceStream(businessId, opts = {}) {
   // ── messages (Conversation.business_id join, actor=sender_id, 본문 제외·메타데이터만) ──
   if (want('message')) jobs.push(
     Message.findAll({
-      where: { is_deleted: false, ...(actor ? { sender_id: actor } : {}), ...timeWhere },
+      where: { is_deleted: false, kind: { [Op.ne]: 'system' }, ...(actor ? { sender_id: actor } : {}), ...timeWhere },
       attributes: ['id', 'conversation_id', 'sender_id', 'created_at'],
       include: [{ model: Conversation, attributes: ['id'], where: { business_id: bizId }, required: true }],
       order: [['created_at', 'DESC']], limit: perSource,

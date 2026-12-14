@@ -8,7 +8,7 @@ const { attachWorkspaceScope, conversationListWhere, canAccessConversation, isMe
 const { successResponse, errorResponse, parsePagination, paginatedResponse } = require('../middleware/errorHandler');
 const { serializeMessageAttachments } = require('../services/filePreview');
 const { maskDeletedMessages } = require('../utils/deletedMessage');
-const { CLIENT_VISIBLE_MESSAGE_WHERE, clientVisibleSql, isVisibleToClient, NOT_REJECTED_DRAFT_WHERE, staffVisibleSql } = require('../utils/messageVisibility');
+const { CLIENT_VISIBLE_MESSAGE_WHERE, isVisibleToClient, NOT_REJECTED_DRAFT_WHERE, countedSql, isSystemMessage } = require('../utils/messageVisibility');
 const { createAuditLog } = require('../middleware/audit');
 const { touchOwnRow, ownRows, mutedConversationIds, joinParticipant, removeRows } = require('../services/convParticipants');
 const kbService = require('../services/kb_service');
@@ -59,8 +59,8 @@ router.get('/me/unread-total-all', authenticateToken, async (req, res, next) => 
       //   안 그러면 뱃지에 2가 뜨는데 열면 1건이라 "어디 있는지 모를 안읽음" 이 된다.
       const viewerScope = await getUserScope(uid, bizId).catch(() => null);
       const visSql = viewerScope?.isClient
-        ? `AND ${clientVisibleSql('m')}`
-        : `AND ${staffVisibleSql('m')}`;
+        ? `AND ${countedSql('m', { client: true })}`
+        : `AND ${countedSql('m')}`;
       const convs = await Conversation.findAll({
         where: { ...baseWhere, status: 'active', archived_at: null },
         attributes: ['id'],
@@ -139,8 +139,8 @@ router.get('/:businessId', authenticateToken, attachWorkspaceScope(), async (req
     // 고객에게 안 보이는 글은 세지도, 미리 보여주지도 않는다 (utils/messageVisibility 한 술어).
     //   실측 회귀: 고객 목록 미리보기에 **내부 메모 본문**이 그대로 나갔다.
     const listVisSql = req.scope?.isClient
-      ? `AND ${clientVisibleSql('m')}`
-      : `AND ${staffVisibleSql('m')}`;
+      ? `AND ${countedSql('m', { client: true })}`
+      : `AND ${countedSql('m')}`;
     const convIds = conversations.map(c => c.id);
     if (convIds.length > 0) {
       const [rows] = await sequelize.query(
@@ -163,8 +163,8 @@ router.get('/:businessId', authenticateToken, attachWorkspaceScope(), async (req
     let lastMsgMap = new Map();
     // 미리보기도 같은 술어 — 고객에게 '마지막 메시지' 는 **고객이 볼 수 있는 마지막 메시지**다.
     const previewVisSql = req.scope?.isClient
-      ? `AND ${clientVisibleSql('msg')}`
-      : `AND ${staffVisibleSql('msg')}`;
+      ? `AND ${countedSql('msg', { client: true })}`
+      : `AND ${countedSql('msg')}`;
     if (convIds.length > 0) {
       // 워크스페이스 표시명 우선 — BusinessMember.name → users.name fallback.
       // 같은 conv 리스트는 단일 business_id 안이라 bm JOIN 1회로 충분.
@@ -436,8 +436,8 @@ router.get('/:businessId/unread-total', authenticateToken, attachWorkspaceScope(
     // 고객에게 안 보이는 글(내부 메모·미승인 초안·삭제)은 **세지 않는다** — 목록·상세와 한 술어.
     //   안 그러면 뱃지 2인데 열면 1건이라 "찾을 수 없는 안읽음" 이 남는다 (실측 회귀).
     const totVisSql = req.scope?.isClient
-      ? `AND ${clientVisibleSql('m')}`
-      : `AND ${staffVisibleSql('m')}`;
+      ? `AND ${countedSql('m', { client: true })}`
+      : `AND ${countedSql('m')}`;
     const [rows] = await sequelize.query(
       `SELECT m.conversation_id AS cid, COUNT(m.id) AS cnt, MAX(cp.muted_at IS NOT NULL) AS muted
          FROM messages m
@@ -796,7 +796,7 @@ router.put('/:businessId/:id/auto-join', authenticateToken, checkBusinessAccess,
     const before = !!conv.project_auto_join;
     if (before !== on) await conv.update({ project_auto_join: on });
     const joined = on ? await pc.joinUsersToConversations({
-      convIds: [conv.id], businessId, userIds: toJoin, actorUserId: req.user.id, via: 'auto_join_on', io: req.app.get('io'),
+      convIds: [conv.id], businessId, userIds: toJoin, actorUserId: req.user.id, via: 'auto_join_on', io: req.app.get('io'), notice: true,
     }) : [];
     if (before !== on || toJoin.length) {
       require('../services/auditService').logAudit(req, {
@@ -853,6 +853,10 @@ router.post('/:businessId/:id/participants', authenticateToken, checkBusinessAcc
     });
     emitParticipantsChanged(req, conv.id, Number(user_id));
     const sync = await syncProjectMember(req, conv, isWorkspaceMember);
+    // 초대 안내줄 «A님이 B님을 초대했어요» — 직원 전용·세지 않음(docs/CHAT_JOIN_NOTICE_DESIGN.md). 실패해도 초대는 그대로.
+    await require('../services/convSystemMessage').postJoinNotice({
+      conv, actorUserId: req.user.id, joinedUserIds: [Number(user_id)], via: 'invite', io: req.app.get('io'),
+    });
     successResponse(res, { ...created.toJSON(), ...sync }, 'Participant added', 201);
   } catch (error) { next(error); }
 });
@@ -1155,6 +1159,7 @@ router.delete('/:businessId/:id/messages/:msgId', authenticateToken, attachWorks
     const msg = await Message.findOne({ where: { id: msgId, conversation_id: conv.id } });
     if (!msg) return errorResponse(res, 'message_not_found', 404);
     if (msg.is_deleted) return successResponse(res, { id: msg.id, is_deleted: true });
+    if (isSystemMessage(msg)) return errorResponse(res, 'system_message', 409);   // 초대 안내줄은 기록 — sender 가 초대한 사람이라 «내 글» 판정을 통과한다
 
     // 권한: 본인 OR workspace owner OR platform admin
     const isSender = Number(msg.sender_id) === Number(req.user.id);
@@ -1191,6 +1196,7 @@ router.post('/:businessId/:id/messages/:msgId/pin', authenticateToken, attachWor
     const msg = await Message.findOne({ where: { id: msgId, conversation_id: conv.id } });
     if (!msg) return errorResponse(res, 'message_not_found', 404);
     if (msg.is_deleted) return errorResponse(res, 'message_deleted', 400);
+    if (isSystemMessage(msg)) return errorResponse(res, 'system_message', 409);   // 초대 안내줄은 고정하지 않는다
     if (msg.pinned_at) return successResponse(res, { id: msg.id, pinned_at: msg.pinned_at });
 
     await msg.update({ pinned_at: new Date(), pinned_by_user_id: req.user.id });

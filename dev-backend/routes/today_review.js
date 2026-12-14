@@ -33,6 +33,7 @@ const {
 
 // 'YYYY-MM-DD' (서버 로컬 기준). 리뷰는 "오늘" 이 축이라 tz 를 워크스페이스에서 읽는다.
 const { dateStrInTz, ymd } = require('../utils/datetime');
+const { NOT_SYSTEM_WHERE } = require('../utils/messageVisibility');
 
 // 경계·일정 가시성·기한 임박·오늘 일정 — 아이폰 위젯(routes/widget.js)과 같이 쓰는 조각은 services/todayBrief.js 한 곳
 const { visibleCalendarWhere, startOfDayUtc, dueSoonWhere, todayEventsOf, todayTaskCount } = require('../services/todayBrief');
@@ -201,7 +202,7 @@ router.get('/today-review', authenticateToken, async (req, res, next) => {
         : [];
       if (convIds.length) {
         const rows = await Message.findAll({
-          where: { conversation_id: { [Op.in]: convIds }, created_at: { [Op.gte]: since }, sender_id: { [Op.ne]: userId } },
+          where: { conversation_id: { [Op.in]: convIds }, created_at: { [Op.gte]: since }, sender_id: { [Op.ne]: userId }, ...NOT_SYSTEM_WHERE },
           attributes: ['conversation_id', [fn('COUNT', col('id')), 'n'], [fn('MAX', col('created_at')), 'last_at']],
           group: ['conversation_id'], order: [[literal('last_at'), 'DESC']], limit: 6, raw: true,
         });
@@ -215,7 +216,7 @@ router.get('/today-review', authenticateToken, async (req, res, next) => {
           // 마지막 발언 한 줄 — "새 메시지 3건" 보다 **무슨 말이 오갔는지**가 리뷰다.
           // convIds = 내가 참여자인 대화만(위 ConversationParticipant 조회) — scope 근거는 그것이다.
           const lasts = await Message.findAll({
-            where: { conversation_id: { [Op.in]: cids }, created_at: { [Op.gte]: since }, sender_id: { [Op.ne]: userId } },
+            where: { conversation_id: { [Op.in]: cids }, created_at: { [Op.gte]: since }, sender_id: { [Op.ne]: userId }, ...NOT_SYSTEM_WHERE },
             order: [['created_at', 'DESC']], limit: 60,
             attributes: ['conversation_id', 'content', 'created_at', 'sender_id'],
           });

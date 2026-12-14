@@ -128,7 +128,7 @@ async function execDraftReply(task, ctx, opts = {}) {
   if (!allowed) return { ok: false, reason: 'principal_cannot_access_conversation' };
 
   const messages = await Message.findAll({
-    where: { conversation_id: conv.id },
+    where: { conversation_id: conv.id, kind: { [require('sequelize').Op.ne]: 'system' } },   // 초대 안내줄은 대화 문맥이 아니다
     order: [['created_at', 'DESC']],
     limit: 5,
     attributes: ['content', 'is_ai', 'created_at'],

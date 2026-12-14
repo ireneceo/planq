@@ -274,6 +274,8 @@ async function setCare(conv, actor, patch) {
         newValue: { user_id: assignee, role: 'member', via: 'care_assign' },
       });
       emitParticipants(io, conv.id, assignee);
+      // 안내줄 «B님이 들어왔어요»(by 없음 — 설계 1-a ③). 실패해도 담당 지정은 그대로.
+      await require('./convSystemMessage').postJoinNotice({ conv, actorUserId: null, joinedUserIds: [assignee], via: 'care_assign', io });
     }
   }
 
@@ -333,7 +335,10 @@ async function clearAssignee(businessId, userId, { to = null, io = null, convers
       });
       if (toId) {
         const r = await require('./convParticipants').joinParticipant(conv.id, toId, 'member');
-        if (r.created || r.promoted) emitParticipants(io, conv.id, toId);
+        if (r.created || r.promoted) {
+          emitParticipants(io, conv.id, toId);
+          await require('./convSystemMessage').postJoinNotice({ conv, actorUserId: null, joinedUserIds: [toId], via: 'care_handover', io });
+        }
       }
       if (io) await emitCare(io, conv).catch(() => {});
     }

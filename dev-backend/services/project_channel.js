@@ -233,21 +233,26 @@ async function joinProjectMemberToChannels({ projectId, businessId, userIds, act
   });
   return joinUsersToConversations({
     convIds: convs.map((c) => c.id).filter((id) => !(exceptConversationId && Number(id) === Number(exceptConversationId))),
-    businessId, userIds, actorUserId, via, io,
+    businessId, userIds, actorUserId, via, io, notice: true,   // 이미 있는 방에 나중에 든 사람 — 초대 안내줄(docs/CHAT_JOIN_NOTICE_DESIGN.md)
   });
 }
 
 /** 사람 멤버를 정해진 방들에 참여자로 — 멱등(이미 참여자면 그대로, «보는 중» 이면 올림). 감사·신호 같이. @returns 새로 들어간 방 id */
-async function joinUsersToConversations({ convIds, businessId, userIds, actorUserId, via, io } = {}) {
+//   notice:true 면 방마다 들어온 사람을 **한 줄로 묶어** 초대 안내줄을 남긴다(services/convSystemMessage) —
+//   방을 만드는 중에 부르는 곳(routes/conversations.js POST /)은 끈 채로 둔다(방 생성이 맥락, 설계 1-a).
+async function joinUsersToConversations({ convIds, businessId, userIds, actorUserId, via, io, notice = false } = {}) {
   const ids = await humanMemberIds(businessId, userIds);
   if (!businessId || !ids.length || !convIds?.length) return [];
   const joined = [];
+  const joinedByConv = new Map();
   for (const cvId of convIds) {
     const cv = { id: cvId };
     for (const uid of ids) {
       const r = await require('./convParticipants').joinParticipant(cv.id, uid, 'member');
       if (!r.created && !r.promoted) continue;
       joined.push(cv.id);
+      if (!joinedByConv.has(cv.id)) joinedByConv.set(cv.id, []);
+      joinedByConv.get(cv.id).push(uid);
       try {
         createAuditLog({
           user_id: actorUserId || null, business_id: businessId,
@@ -257,6 +262,12 @@ async function joinUsersToConversations({ convIds, businessId, userIds, actorUse
       } catch { /* 감사 실패가 참여를 막지 않는다 */ }
       // routes/conversations.js emitParticipantsChanged 와 같은 신호
       if (io) io.to(`conv:${cv.id}`).to(`conv:${cv.id}:staff`).to(`user:${uid}`).emit('conversation:participants', { conversation_id: cv.id });
+    }
+  }
+  if (notice && joinedByConv.size) {
+    const rooms = await Conversation.findAll({ where: { id: [...joinedByConv.keys()], business_id: businessId } });
+    for (const room of rooms) {
+      await require('./convSystemMessage').postJoinNotice({ conv: room, actorUserId, joinedUserIds: joinedByConv.get(room.id), via, io });
     }
   }
   return [...new Set(joined)];

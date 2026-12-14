@@ -384,7 +384,7 @@ async function extractTaskCandidates({ conversationId, userId, businessId }) {
       // 카드 메시지 제외 (kind IS NULL OR kind != 'card')
       [Op.or]: [
         { kind: null },
-        { kind: { [Op.ne]: 'card' } },
+        { kind: { [Op.notIn]: ['card', 'system'] } },   // 시스템 안내줄(초대 등)도 대화가 아니다 — utils/messageVisibility NOT_SYSTEM_WHERE
       ],
     };
     if (conversation.last_extracted_message_id) {

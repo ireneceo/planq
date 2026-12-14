@@ -3140,6 +3140,37 @@ function checkConvParticipants() {
   report('convparticipants', `대화 참여자 쓰기 한 문 · raw SQL viewer 판정 (${bad.length}건)`, bad.length === 0, bad);
 }
 
+// systemmsg — 대화방 시스템 안내줄(kind='system') 한 문 · 세는 술어 한 벌 (2026-12-14 docs/CHAT_JOIN_NOTICE_DESIGN.md · Fable 설계 · 하드)
+//   ① kind 'system' 으로 메시지를 만드는 곳은 services/convSystemMessage.js 하나
+//   ② 안읽음·미리보기 raw SQL 은 countedSql(안내줄 제외)을 쓴다 — staffVisibleSql(·clientVisibleSql( 를 utils/messageVisibility 밖에서 직접 부르면
+//      안내줄이 안읽음 +1·미리보기로 샌다(마이그레이션 스크립트는 예외).
+// ═══════════════════════════════════════════════
+function checkSystemMsg() {
+  const files = [
+    ...walk(`${ROOT}/dev-backend/routes`, ['.js']),
+    ...walk(`${ROOT}/dev-backend/services`, ['.js']),
+    ...walk(`${ROOT}/dev-backend/middleware`, ['.js']),
+    ...walk(`${ROOT}/dev-backend/utils`, ['.js']),
+    `${ROOT}/dev-backend/server.js`,
+  ];
+  const bad = [];
+  for (const f of files) {
+    const r = rel(f);
+    const isMaker = r.endsWith('services/convSystemMessage.js');
+    const isPred = r.endsWith('utils/messageVisibility.js');
+    const src = read(f);
+    const makesMessages = /Message\s*\.\s*(create|bulkCreate|upsert)\s*\(|INSERT\s+INTO\s+messages\b/i.test(src);   // 메시지를 만드는 파일만(actor kind 'system' 같은 다른 뜻 제외)
+    src.split('\n').forEach((l, i) => {
+      const t = l.trim();
+      if (t.startsWith('//') || t.startsWith('*') || t.startsWith('/*')) return;
+      const code = l.replace(/\/\/.*$/, '');
+      if (!isMaker && makesMessages && /(^|[^\w])kind\s*:\s*['"]system['"]/.test(code)) bad.push(`${r}:${i + 1}: kind 'system' 메시지는 services/convSystemMessage 한 문 — ${t.slice(0, 90)}`);
+      if (!isPred && /\b(staffVisibleSql|clientVisibleSql)\s*\(/.test(code)) bad.push(`${r}:${i + 1}: 세는·미리보기 SQL 은 countedSql — ${t.slice(0, 90)}`);
+    });
+  }
+  report('systemmsg', `시스템 안내줄 한 문 · 세는 술어 countedSql (${bad.length}건)`, bad.length === 0, bad);
+}
+
 function checkDupRoute() {
   const dir = `${ROOT}/dev-backend/routes`;
   const bad = [];
@@ -4499,6 +4530,7 @@ const CATEGORIES = {
   candidatelist: checkCandidateList,
   modulegate: checkModuleGate,
   convparticipants: checkConvParticipants,
+  systemmsg: checkSystemMsg,
   trialplan: checkTrialPlan,
   csv: checkCsv,
   menudefault: checkMenuDefault,

@@ -195,6 +195,15 @@ export interface MockMessage {
   // 전달 — forwarded = 전달로 생긴 글(«전달된 메시지» 한 줄) · forwardable = 서버 isForwardableMessage 와 같은 판정
   forwarded?: boolean;
   forwardable?: boolean;
+  // 시스템 안내줄(kind='system' — «A님이 B님을 초대했어요») — 서버 meta.system. 있으면 가운데 회색 한 줄로만 그린다(docs/CHAT_JOIN_NOTICE_DESIGN.md).
+  system?: SystemLineMeta | null;
+}
+
+export interface SystemLineMeta {
+  type: string;   // 'join' — 모르는 값이면 body(서버가 쓴 완성 문장)를 그대로 보인다
+  via?: string;
+  by?: { id: number; name: string } | null;
+  users?: { id: number; name: string }[];
 }
 
 export interface MockConversation {

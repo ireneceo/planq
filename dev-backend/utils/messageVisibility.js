@@ -123,7 +123,24 @@ function isRejectedDraft(m) {
   return m.ai_draft_approved === false || m.ai_draft_approved === 0 || m.ai_draft_approved === '0';
 }
 
+// ─────────────────────────────────────────────────────────
+// 시스템 안내줄(kind='system' — «A님이 B님을 초대했어요») — **보이지만 세지 않는다** (2026-12-14, docs/CHAT_JOIN_NOTICE_DESIGN.md · Fable 설계).
+//   «보이는가»(위 세 판)와 «세는가»(안읽음·목록 미리보기·응답 판정·AI 문맥)는 다른 질문이다 — 위 판은 그대로 두고 여기서 더한다.
+//   만드는 문은 services/convSystemMessage.js 하나(가드 --category=systemmsg). 고객·게스트에겐 is_internal=1 로 이미 닫힌다.
+function isSystemMessage(m) { return !!m && m.kind === 'system'; }
+const NOT_SYSTEM_WHERE = { kind: { [Op.ne]: 'system' } };   // kind 는 NOT NULL
+function notSystemSql(alias = 'm') {
+  if (!/^[A-Za-z][A-Za-z0-9_]*$/.test(alias)) throw new Error('bad alias');
+  return `${alias}.kind <> 'system'`;
+}
+// 세는·미리 보여 주는 술어 — 안읽음 합계·방별 안읽음·목록 미리보기·앱 아이콘·확인 필요가 이것 하나를 쓴다.
+function countedSql(alias = 'm', { client = false } = {}) {
+  return `${client ? clientVisibleSql(alias) : staffVisibleSql(alias)}
+            AND ${notSystemSql(alias)}`;
+}
+
 module.exports = {
   CLIENT_VISIBLE_MESSAGE_WHERE, isVisibleToClient, clientVisibleSql, STAFF_ONLY_CARD_TYPES, isStaffOnlyCard,
   NOT_REJECTED_DRAFT_WHERE, staffVisibleSql, isRejectedDraft,
+  isSystemMessage, NOT_SYSTEM_WHERE, notSystemSql, countedSql,
 };

@@ -473,7 +473,7 @@ async function listUnlinkedTouchpoints(businessId, opts = {}) {
       //   우리 워크스페이스 멤버가 아닌 사람(게스트·고객)이 마지막이면 우리가 답할 차례다.
       const convIds = convs.map((c) => c.id);
       const rows = await Message.findAll({
-        where: { conversation_id: { [Op.in]: convIds }, is_deleted: false },
+        where: { conversation_id: { [Op.in]: convIds }, is_deleted: false, kind: { [Op.ne]: 'system' } },   // 초대 안내줄은 «마지막 말» 이 아니다
         order: [['id', 'DESC']], limit: convs.length * 3,
         attributes: ['id', 'conversation_id', 'content', 'sender_id', 'is_ai', 'created_at'],
       });
@@ -485,7 +485,7 @@ async function listUnlinkedTouchpoints(businessId, opts = {}) {
       //   방마다 발화자를 모아, 우리 멤버가 아닌 사람이 한 번이라도 말했는지로 가른다.
       //   (Cue 자동응답은 우리 쪽이므로 is_ai 는 제외한다 — 그것은 고객의 말이 아니다.)
       const speakers = await Message.findAll({
-        where: { conversation_id: { [Op.in]: convIds }, is_deleted: false, is_ai: false },
+        where: { conversation_id: { [Op.in]: convIds }, is_deleted: false, is_ai: false, kind: { [Op.ne]: 'system' } },
         attributes: ['conversation_id', 'sender_id'],
         group: ['conversation_id', 'sender_id'], raw: true,
       });

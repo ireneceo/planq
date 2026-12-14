@@ -123,6 +123,7 @@ async function listChatRooms(p, a) {
 //   직원에게 보이는 글 — 삭제 글·미승인/거절 Cue 초안은 자리도 없다(설계 §1.1). 내부 메모는 internal_note:true.
 const STAFF_READABLE_WHERE = {
   is_deleted: { [Op.not]: true },
+  kind: { [Op.ne]: 'system' },   // 시스템 안내줄(초대 등)은 대화가 아니다 — utils/messageVisibility NOT_SYSTEM_WHERE
   [Op.or]: [
     { is_ai: false }, { is_ai: null },
     { ai_mode_used: null }, { ai_mode_used: { [Op.ne]: 'draft' } },

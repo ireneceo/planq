@@ -867,5 +867,11 @@
     "two": "{{a}} and {{b}} are typing…",
     "many": "Several people are typing…",
     "someone": "Someone"
+  },
+  "system": {
+    "name": "{{name}}",
+    "namesMore": "{{names}} and {{count}} more",
+    "joinBy": "{{actor}} invited {{names}}",
+    "joinSelf": "{{names}} joined"
   }
 }

@@ -106,6 +106,7 @@ router.post('/:conversationId/:messageId',
         where: { id: req.params.messageId, conversation_id: req._conversation.id },
       });
       if (!msg) return errorResponse(res, 'message_not_found', 404);
+      if (msg.kind === 'system') return errorResponse(res, 'system_message', 409);   // 초대 안내줄엔 첨부 없음
       if (msg.sender_id !== req.user.id) return errorResponse(res, 'forbidden', 403);
 
       // 비용폭탄 재게이트(2026-07-03) — 메시지 첨부는 항상 자체(planq) 로컬 저장(이 라우트엔 Drive
@@ -197,6 +198,7 @@ router.post('/:conversationId/:messageId/link-existing',
         where: { id: req.params.messageId, conversation_id: req._conversation.id },
       });
       if (!msg) return errorResponse(res, 'message_not_found', 404);
+      if (msg.kind === 'system') return errorResponse(res, 'system_message', 409);   // 초대 안내줄엔 첨부 없음
 
       // 몸통은 행동 계층 한 곳(외부 AI post_chat_message.file_ids 도 같은 함수 — 2026-12-10 docs/AGENT_FILE_HANDOFF_DESIGN.md §2.1):
       //   보낸 사람 확인 · 휴지통 제외 · 볼 수 있는 파일만(존재 은닉 404) · 경로 정규화 · 감사 · att_trashed 깃발 · 방송(:staff 구분)

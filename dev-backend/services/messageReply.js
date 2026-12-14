@@ -13,7 +13,7 @@ async function resolveReplyTo(conv, userId, raw) {
   const { getUserScope } = require('../middleware/access_scope');
   const viewer = await getUserScope(userId, conv.business_id).catch(() => null);
   // 판정을 못 하면 좁은 쪽(고객 기준)으로 떨어진다
-  const where = { [Op.and]: [{ id, conversation_id: conv.id, is_deleted: { [Op.not]: true } }] };
+  const where = { [Op.and]: [{ id, conversation_id: conv.id, is_deleted: { [Op.not]: true }, kind: { [Op.ne]: 'system' } }] };   // 초대 안내줄은 답장 대상 아님
   if (!viewer || viewer.isClient) where[Op.and].push(CLIENT_VISIBLE_MESSAGE_WHERE);
   const target = await Message.findOne({ where, attributes: ['id'] });
   return target ? target.id : null;
