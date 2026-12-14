@@ -433,7 +433,7 @@
       "customers": "고객: {{names}}",
       "pendingName": "{{name}}(수락 대기)",
       "noCustomers": "고객 없음",
-      "sharedHint": "이 방의 고객끼리 서로의 대화·파일을 보게 됩니다.",
+      "sharedHint": "이 방의 고객끼리 서로의 대화·파일·청구서 카드를 보게 됩니다.",
       "alreadyMember": "이 사람은 워크스페이스 멤버라 고객으로 넣을 수 없습니다.",
       "saveFailed": "정하지 못했습니다. 다시 시도해 주세요.",
       "skip": "건너뛰기",

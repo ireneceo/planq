@@ -10,7 +10,7 @@
 | A | `PUT /api/projects/:id/members` 든 멤버 (`syncProjectMemberChannels` → `joinProjectMemberToChannels`) | 그 프로젝트 **모든** 방(내부·고객·따로 만든 방·보관 포함) |
 | B | 대표·관리자가 프로젝트 방 하나에 멤버 추가 (`POST /conversations/:biz/:id/participants` → `syncProjectMember`) | 그 방 + 프로젝트 멤버가 되며 **다른 모든 방** |
 | C | 대표·관리자가 프로젝트 방을 만들며 사람을 넣음 (`POST /conversations/:biz` → `syncProjectMember`) | 그 방 + **다른 모든 방** |
-| D | 고객 채널 새로 생김 (`ensureClientChannel` · `ensureProjectCustomerChannel` — 고객 추가·초대 수락·고객 링크) | 새 고객방에 **프로젝트 멤버 전원** |
+| D | 고객 채널 새로 생김 (`ensureClientChannel` · `ensureProjectCustomerChannel` — ~~고객 추가·초대 수락~~ 고객 링크·사람이 만들 때만 · 2026-12-14 `docs/CUSTOMER_ROOM_CREATION_DESIGN.md`) | 새 고객방에 **프로젝트 멤버 전원** |
 | E | 프로젝트 만들 때 채널(`project_actions` channels) | 넘긴 참여자, 없으면 프로젝트 멤버 전원 (만드는 사람이 화면에서 보고 고름 — 놀람 아님) |
 | F | 고객 초대 수락 → 자기 고객방 (`clientOnboarding`) | 자기 회사 방만 (문제 없음) |
 

@@ -89,6 +89,12 @@ paths:
   `conversations.project_auto_join`. 프로젝트 멤버가 되는 문(멤버 저장·방 초대·방 만들며 넣기·인수인계)은 **켜진 방에만** 넣는다(`project_channel.joinProjectMemberToChannels` 한 곳). 고객방은 어느 문이든 끔 ·
   새 고객방 처음 직원 = 만든 사람(없으면 고객을 붙인 사람) + PM (+ 0명이면 대표) — `initialCustomerRoomStaff` 한 함수. 빼기는 계속 모든 프로젝트 방에서. 고객→멤버 전환은 자동 참여 안 함.
   켜기·끄기 `PUT /api/conversations/:biz/:id/auto-join`(대표·관리자 · 켤 때 명단 확인 409) · 고객 응답엔 칸 없음. 회귀 `--suite qtalkautojoin`. 설계 `docs/PROJECT_ROOM_MEMBERSHIP_DESIGN.md`.
+- **고객방은 사람이 만든다 — 고객을 붙이는 문은 방을 만들지 않는다** (2026-12-14, Irene *"고객을 추가한다고 채팅방이 각각 생기면 어떻게 해? 고객은 그냥 통합해서 관리하는 경우가 많고, 1:1 필요하면 따로 만들면되는데"* · Fable 설계 `docs/CUSTOMER_ROOM_CREATION_DESIGN.md` — 10-07 «프로젝트 × 고객마다 방» 을 고침) —
+  고객이 붙을 때 들어갈 방 = ① 이름표 방(`client_id`) ∪ ② 사람이 골라 둔 방 `project_clients.join_conversation_id` → 둘 다 없으면 ③ 다른 고객 없고 남이 안 고른 빈 방(`findAdoptableRoom`) → 그래도 없으면 안 들어감(`createIfMissing:false`, `clientOnboarding.joinProjectCustomerChannels` 한 곳).
+  **기계는 다른 고객이 있는 방에 고객을 넣지 않는다** — 공용 방은 사람이 고객 이름을 보고 고를 때만(`PUT /api/projects/:id/clients/:pcId/chat-room` · 고르기 상자 기본 꺼짐).
+  환영 1:1 방은 연결 프로젝트 0 ∧ 들어간 방 0 일 때만. 예외: 고객 링크 발급은 방을 만들고 `room_created` 로 알린다.
+  청구서 카드는 «그 고객만 있는 방» 에만 저절로(`invoiceDelivery.chatTargetWithReason`, 아니면 `room_shared`) — 공용 방은 다시 올리기에서 이름 확인 `shared_confirmed`(틀리면 409). 고객 역할 응답엔 방 칸 없음(`projectAccess.projectForClient`).
+  `migrate-customer-channel-per-client.js`(공용 방 쪼개기)는 폐기 — 배포 슬롯에 다시 넣지 않는다. 회귀 health-check `--category=clientlink`(danglingJoinRoom).
 - **멤버는 참여한 프로젝트 ∪ «전체 공개» 프로젝트만 본다** (2026-10-16, Irene *"관리자 아닌데 모든 프로젝트가 나오고 있어 … 자기가 들어가 있는 프로젝트와 그와 연결된 업무들과 일정들만 … 아니면 전체공개분만"* · Fable 설계) —
   `projects.visibility`(members 기본·기존 행도 / workspace). owner·admin·platform_admin 은 전부. 판정은 `access_scope` **한 곳**:
   `scope.visibleProjectIds`(null=제한 없음) · `canSeeProject` · `projectScopeWhere` · 쓰기 문 `userCanSeeProject` — `visibility` 칸을 다른 곳에서 직접 읽지 않는다.

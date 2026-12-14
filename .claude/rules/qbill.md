@@ -59,3 +59,7 @@ paths:
 - 쓰는 곳: 청구서 PDF(`invoicePdf` → `invoicePdfHtml(..., { lang })`) · 청구서 메일(발송·재발송·미리보기·정기청구·구독청구) · 결제 안내(독촉) · 증빙 발행·정정 메일 · 고객 대화방 청구서 카드 대체 글 · 정기청구 제목/항목/메모(저장되는 글이라 만들 때 정한다).
 - 미리보기(나에게)도 **고객이 받을 언어**로 — 받는 주소가 아니라 청구서로 판정한다.
 - 한국어 메일은 종전과 바이트 단위로 같다(2026-12-08 실측 8/8). 영어판 문구 표 `emailService INVOICE_MAIL_TEXT` · 회귀 `node dev-backend/scripts/check-mail-lang.js`(청구 8종 포함 18종 × 2언어).
+
+## 고객 채팅방 청구서 카드는 «그 고객만 있는 방» 에만 저절로 (2026-12-14)
+- 판정 `services/invoiceDelivery.chatTargetWithReason` 한 곳 — 프로젝트 이름표 방 → 고객 단독 방, 그 방에 청구 고객 계정 외 고객이 있으면 `reason:'room_shared'`(메일은 나감). 발행 창·상세·find-conversation 이 같은 이유를 그린다.
+- 공용 방에 올리기는 «다시 올리기» 에서 사람이 고르고 그 방 다른 고객 이름을 확인(`shared_confirmed` = 정렬된 client id) — 서버 값과 다르면 409 `room_shared`(이름 동봉). `routes/invoice_chat.js pickedRoomOf`. 자동 발행·정기청구는 고른 방을 넘기지 않는다.

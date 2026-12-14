@@ -433,7 +433,7 @@
       "customers": "Customers: {{names}}",
       "pendingName": "{{name}} (pending)",
       "noCustomers": "No customers",
-      "sharedHint": "Customers in this room will see each other's messages and files.",
+      "sharedHint": "Customers in this room will see each other's messages, files and invoice cards.",
       "alreadyMember": "This person is a workspace member and can’t be added as a customer.",
       "saveFailed": "Couldn't set it. Please try again.",
       "skip": "Skip",
