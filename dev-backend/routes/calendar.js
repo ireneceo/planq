@@ -248,6 +248,7 @@ router.post('/by-business/:businessId', authenticateToken, checkBusinessAccess, 
         category: b.category, categoryId: b.category_id, color: b.color, rrule: b.rrule,
         meetingUrl: b.meeting_url, meetingProvider: b.meeting_provider,
         autoCreateMeeting: b.auto_create_meeting,
+        meetingDraftId: b.meeting_draft_id || null,   // 저장 전 만든 Meet 링크 초안(services/meetDraft)
         visibility: b.visibility, projectId: b.project_id, taskId: b.task_id,
         attendees: b.attendees || [],
         attachments: b.attachments || [],   // #411 미팅자료(file_id | post_id)
@@ -263,6 +264,15 @@ router.post('/by-business/:businessId', authenticateToken, checkBusinessAccess, 
     const created = await withTask(r.data.full.toJSON(), req);
     if (r.data.meetWarning) created.meet_warning = r.data.meetWarning;
     if (r.data.warnings?.length) created.warnings = r.data.warnings;
+    // 고객 초대 메일·대화방 — 화면(사람) 길에서만. 확인창에 보인 주소와 같은 주소에만 간다(services/eventClientInvite).
+    try {
+      const clientChoice = require('../services/eventClientInvite').readClientChoice(b.notify);
+      if (clientChoice) {
+        created.client_invite = await require('../services/eventClientInvite').sendClientInvites({
+          event: r.data.full, kind: 'invite', choice: clientChoice, businessId, userId: req.user.id, req,
+        });
+      }
+    } catch (e) { console.warn('[client invite create]', e.message); }
     return successResponse(res, created, 'created', 201);
   } catch (err) { next(err); }
 });
@@ -603,8 +613,11 @@ router.put('/by-business/:businessId/:id', authenticateToken, checkBusinessAcces
     // #462 — 알림 선택: 바뀌기 전 시간·장소와 «알림 받을 사람» 을 먼저 기억한다(서버가 실제 변경을 판정한다).
     const eventNotify = require('../services/eventNotify');
     const notifyChoice = eventNotify.readNotifyChoice(req.body?.notify);
-    const beforeSnap = { start_at: event.start_at, end_at: event.end_at, all_day: event.all_day, location: event.location };
+    const beforeSnap = { start_at: event.start_at, end_at: event.end_at, all_day: event.all_day, location: event.location, meeting_url: event.meeting_url };
     const priorRecipientIds = await eventNotify.recipientIdSet(event, req.user.id);
+    // 고객 초대 메일·대화방(services/eventClientInvite) — 새로 들어온 고객만 초대, 실제 변경이면 받았던 고객에게 변경 안내.
+    const clientChoice = require('../services/eventClientInvite').readClientChoice(req.body?.notify);
+    const priorClientIds = new Set((await CalendarEventAttendee.findAll({ where: { event_id: event.id, client_id: { [Op.ne]: null } }, attributes: ['client_id'] })).map((a) => Number(a.client_id)));
 
     const updates = {};
     if (title !== undefined) {
@@ -728,6 +741,13 @@ router.put('/by-business/:businessId/:id', authenticateToken, checkBusinessAcces
         (await CalendarEventAttendee.findAll({ where: { event_id: event.id }, attributes: ['user_id'], transaction: t }))
           .map((x) => x.user_id).filter(Boolean)
       );
+      // 고객 초대 메일 원장은 남는 고객 행으로 옮긴다(2026-12-14 Fable 검증 FAIL 1) — 지우고 새로 만들면 이미 .ics 를 받은 고객이
+      //   «받은 적 없음» 이 되어 변경·취소 메일이 안 간다. 기본 범위는 원장 칸을 빼므로 unscoped 로 읽는다.
+      const priorLedger = new Map(
+        (await CalendarEventAttendee.unscoped().findAll({ where: { event_id: event.id, client_id: { [Op.ne]: null } },
+          attributes: ['client_id', 'response', 'invite_mail_to', 'invite_mail_at', 'invite_mail_fp', 'invite_mail_seq'], transaction: t }))
+          .map((x) => [Number(x.client_id), x])
+      );
       await CalendarEventAttendee.destroy({ where: { event_id: event.id }, transaction: t });
 
       const validUserIds = new Set(
@@ -755,7 +775,9 @@ router.put('/by-business/:businessId/:id', authenticateToken, checkBusinessAcces
           const resp = a.response && RESPONSE_SET.has(a.response) ? a.response : (isSelf ? 'accepted' : 'pending');
           rows.push({ event_id: event.id, user_id: a.user_id, response: resp });
         } else if (a.client_id && validClientIds.has(a.client_id)) {
-          rows.push({ event_id: event.id, client_id: a.client_id, response: 'pending' });
+          const led = priorLedger.get(Number(a.client_id));
+          rows.push({ event_id: event.id, client_id: a.client_id, response: 'pending',
+            ...(led && led.invite_mail_to ? { invite_mail_to: led.invite_mail_to, invite_mail_at: led.invite_mail_at, invite_mail_fp: led.invite_mail_fp, invite_mail_seq: led.invite_mail_seq } : {}) });
         }
       }
       if (rows.length) await CalendarEventAttendee.bulkCreate(rows, { transaction: t });
@@ -805,9 +827,28 @@ router.put('/by-business/:businessId/:id', authenticateToken, checkBusinessAcces
         if (n) createAuditLog({ user_id: req.user.id, business_id: businessId, action: 'event.change_notified', target_type: 'calendar_event', target_id: event.id, new_value: { recipients: n }, ip_address: req.ip });
       }
     } catch (e) { console.warn('[notify event edit]', e.message); }
+    let clientInvite = null;
+    try {
+      if (clientChoice) {
+        const inv = require('../services/eventClientInvite');
+        const base = { event: full, choice: clientChoice, businessId, userId: req.user.id, req };
+        const nowClientIds = new Set((full.attendees || []).filter((a) => a.client_id).map((a) => Number(a.client_id)));
+        const addedClients = new Set([...nowClientIds].filter((id) => !priorClientIds.has(id)));
+        if (addedClients.size) clientInvite = await inv.sendClientInvites({ ...base, kind: 'invite', onlyClientIds: addedClients });
+        if (notifyChoice?.send && eventNotify.scheduleChanged(beforeSnap, full)) {
+          const keptClients = new Set([...nowClientIds].filter((id) => priorClientIds.has(id)));
+          const ch = await inv.sendClientInvites({ ...base, kind: 'change', onlyClientIds: keptClients });
+          clientInvite = clientInvite
+            ? { mail: { sent: clientInvite.mail.sent + ch.mail.sent, skipped: [...clientInvite.mail.skipped, ...ch.mail.skipped] }, chat: ch.chat || clientInvite.chat }
+            : ch;
+        }
+      }
+    } catch (e) { console.warn('[client invite edit]', e.message); }
 
     broadcastEvent(req, full, 'event:updated');
-    return successResponse(res, await withTask(full.toJSON(), req));
+    const outEv = await withTask(full.toJSON(), req);
+    if (clientInvite) outEv.client_invite = clientInvite;
+    return successResponse(res, outEv);
   } catch (err) {
     if (!t.finished) await t.rollback();
     next(err);
@@ -903,6 +944,12 @@ router.delete('/by-business/:businessId/:id', authenticateToken, checkBusinessAc
 
     const snapshot = { title: event.title, start_at: event.start_at, end_at: event.end_at };
     const savedGcalEventId = event.gcal_event_id;  // N+63 — destroy 전 snapshot
+    // 초대 메일을 받았던 고객에게 취소 안내 — 행이 지워지기 **전에**(받은 주소 원장이 참석자 행에 있다). 사람이 확인창에서 고른 때만.
+    let clientCancel = null;
+    try {
+      const cancelChoice = require('../services/eventClientInvite').readClientChoice(req.body?.notify);
+      if (cancelChoice) clientCancel = await require('../services/eventClientInvite').sendClientInvites({ event, kind: 'cancel', choice: cancelChoice, businessId, userId: req.user.id, req });
+    } catch (e) { console.warn('[client invite cancel]', e.message); }
 
     // ★ 구글 정리를 destroy 보다 **먼저** 한다.
     //   calendar_event_gcal_links 는 FK ON DELETE CASCADE 라 destroy 후엔 어느 이벤트를 지울지
@@ -947,7 +994,7 @@ router.delete('/by-business/:businessId/:id', authenticateToken, checkBusinessAc
     });
 
     broadcastEvent(req, { id: event.id, business_id: event.business_id }, 'event:deleted');
-    return successResponse(res, { id: event.id });
+    return successResponse(res, { id: event.id, ...(clientCancel ? { client_invite: clientCancel } : {}) });
   } catch (err) { next(err); }
 });
 

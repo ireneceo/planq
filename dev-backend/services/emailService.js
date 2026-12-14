@@ -1073,6 +1073,65 @@ async function sendGuestBookingEmail(p) {
 }
 
 // ═══════════════════════════════════════════════════════════════
+// 일정 초대·변경·취소 — 고객 참석자에게 (2026-12-14 Irene «초대자에게 바로 내용이랑 화상링크 가야» · docs/CALENDAR_INVITE_DESIGN.md)
+//   부르는 곳은 services/eventClientInvite 하나다(받는 주소 = 확인창에 보인 주소). 일정 설명·다른 참석자 명단은 싣지 않는다
+//   (내부 메모일 수 있다). 화상 주소는 https 만.
+// ═══════════════════════════════════════════════════════════════
+const EVENT_INVITE_TEXT = {
+  ko: {
+    subject: { invite: (ws, t) => `[${ws}] 일정 초대: ${t}`, change: (ws, t) => `[${ws}] 일정 변경: ${t}`, cancel: (ws, t) => `[${ws}] 일정 취소: ${t}` },
+    lead: { invite: (ws) => `${ws}에서 일정에 초대했습니다.`, change: (ws) => `${ws}에서 일정이 바뀌었습니다.`, cancel: (ws) => `${ws}에서 아래 일정을 취소했습니다.` },
+    when: '일시', place: '장소', meeting: '화상 회의', message: '메시지', join: '화상 회의 참여',
+    ics: '첨부된 일정 파일(.ics)을 열면 내 캘린더에 넣을 수 있습니다.',
+    pre: '일정 안내',
+  },
+  en: {
+    subject: { invite: (ws, t) => `[${ws}] Invitation: ${t}`, change: (ws, t) => `[${ws}] Updated: ${t}`, cancel: (ws, t) => `[${ws}] Canceled: ${t}` },
+    lead: { invite: (ws) => `${ws} invited you to an event.`, change: (ws) => `${ws} updated an event.`, cancel: (ws) => `${ws} canceled the event below.` },
+    when: 'When', place: 'Where', meeting: 'Video call', message: 'Message', join: 'Join video call',
+    ics: 'Open the attached calendar file (.ics) to add it to your calendar.',
+    pre: 'Event details',
+  },
+};
+/**
+ * @param {{ to, kind:'invite'|'change'|'cancel', title, whenText, placeText?, meetingUrl?, message?, ics?, workspaceName,
+ *           fromName?, replyTo?, businessId, eventId, locale }} p
+ * @returns {Promise<{status:string, error?:string}>}
+ */
+async function sendEventInviteEmail(p) {
+  if (!p || !p.to || !p.title || !EVENT_INVITE_TEXT.ko.lead[p.kind]) return { status: 'skipped', error: 'missing' };
+  const T = EVENT_INVITE_TEXT[p.locale === 'en' ? 'en' : 'ko'];
+  const ws = String(p.workspaceName || 'PlanQ').slice(0, 100);
+  const title = String(p.title).slice(0, 200);
+  let meet = null;
+  try { if (p.meetingUrl && new URL(p.meetingUrl).protocol === 'https:') meet = p.meetingUrl; } catch { meet = null; }
+  const row = (k, v) => (v ? `<b>${escapeHtml(k)}</b> · ${v}<br>` : '');
+  const body = `
+    <div style="font-size:15px;color:#0F172A;line-height:1.6;font-weight:600;">${escapeHtml(T.lead[p.kind](ws))}</div>
+    <div style="margin-top:14px;background:#F8FAFC;border:1px solid #E2E8F0;border-radius:10px;padding:12px 14px;font-size:13px;color:#334155;line-height:1.7;">
+      <div style="font-size:15px;font-weight:700;color:#0F172A;margin-bottom:6px;${p.kind === 'cancel' ? 'text-decoration:line-through;' : ''}">${escapeHtml(title)}</div>
+      ${row(T.when, p.whenText ? escapeHtml(p.whenText) : '')}
+      ${row(T.place, p.placeText ? escapeHtml(String(p.placeText).slice(0, 200)) : '')}
+      ${p.kind !== 'cancel' && meet ? row(T.meeting, `<a href="${escapeHtml(meet)}" target="_blank" style="color:#0F766E;">${escapeHtml(meet)}</a>`) : ''}
+    </div>
+    ${p.message ? `<div style="margin-top:12px;font-size:13px;color:#334155;line-height:1.6;white-space:pre-wrap;"><b>${escapeHtml(T.message)}</b><br>${escapeHtml(String(p.message).slice(0, 300))}</div>` : ''}
+    ${p.kind !== 'cancel' && meet ? `<div style="margin-top:20px;text-align:center;">${ctaButton(meet, T.join)}</div>` : ''}
+    ${p.ics ? `<div style="margin-top:14px;font-size:12px;color:#64748B;line-height:1.6;">${escapeHtml(T.ics)}</div>` : ''}`;
+  const subject = T.subject[p.kind](ws, title);
+  const method = p.kind === 'cancel' ? 'CANCEL' : 'PUBLISH';
+  const attachments = p.ics ? [{ filename: 'invite.ics', content: p.ics, contentType: `text/calendar; charset=utf-8; method=${method}` }] : undefined;
+  return deliverEmail({
+    to: p.to, subject,
+    html: emailWrap({ title: subject, body, preheader: T.pre, footerOptions: { workspaceName: p.workspaceName, workspaceContact: contactOf(p.replyTo) }, lang: p.locale }),
+    fromName: p.fromName, replyTo: p.replyTo, attachments,
+    template: `event_${p.kind}`,
+    businessId: p.businessId || null,
+    relatedEntityType: 'calendar_event',
+    relatedEntityId: p.eventId || null,
+  });
+}
+
+// ═══════════════════════════════════════════════════════════════
 // 공개 페이지·창구 문의 접수 확인 (2026-11-20 · docs/WORKSPACE_PUBLIC_PAGE_DESIGN.md §5.5 · Irene 결정 ② 가)
 //   ★ **고정 문구뿐이다** — 문의자가 쓴 이름·글은 한 글자도 싣지 않는다(남의 주소를 넣어 우리 서버로 임의 글을
 //     보내는 통로가 되지 않게). 워크스페이스 이름은 우리가 가진 값이다. 같은 주소 하루 1통은 부르는 쪽
@@ -2140,6 +2199,7 @@ module.exports = {
   sendTrialRefundDoneEmail,
   MAIL_FONT_STACK,
   sendEmail, emailSendingDisabled, isSingleAddress,
+  sendEventInviteEmail,
   sendInviteEmail, normalizeInviteMessage, sendPostShareEmail, sendEntityShareEmail, sendSignatureRequestEmail, sendSignatureOtpEmail,
   sendSurveyInviteEmail,
   sendInvoiceEmail, sendPaymentReminderEmail, sendReceiptIssuedEmail, sendReceiptCorrectionEmail, sendVerificationCodeEmail,

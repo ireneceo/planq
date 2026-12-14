@@ -659,6 +659,8 @@ app.use('/api/calendar', require('./routes/calendar_sync'));
 app.use('/api/calendar', require('./routes/booking_admin'));
 // 미팅자료(#411) — `/by-business/:biz/:id/attachments`·`/notify-materials` 꼬리만. calendar.js 와 겹치는 경로 없음.
 app.use('/api/calendar', require('./routes/calendar_materials'));
+// 일정 Meet 링크 초안·고객 초대 미리보기 — `/invite/:biz/*` 만(calendar.js 와 겹치는 경로 없음 · 2026-12-14)
+app.use('/api/calendar', require('./routes/calendar_invite'));
 app.use('/api/calendar', require('./routes/calendar'));
 // 통합 공유 시스템 alias — ShareModal 의 /api/calendar-events/:id/share 매칭
 app.use('/api/calendar-events', require('./routes/calendar'));
@@ -948,6 +950,8 @@ const { initCalendarReminderCron } = require('./services/calendarReminderCron');
 initCalendarReminderCron();
 // 창구 P2 — 끝난 상담 예약을 상담 원장(client_interactions)에 1행씩(멱등, 15분 단위)
 require('./services/booking').initBookingCron();
+// 2026-12-14 — 저장 전 만든 Meet 링크 초안 중 버려진 것의 구글 일정 지우기(30분 · services/meetDraft)
+require('./services/meetDraft').initMeetDraftCron();
 
 // #208 — 퇴근 안 누른 어제 기록 자동 마감
 const { initAttendanceAutoClose } = require('./services/attendanceAutoClose');

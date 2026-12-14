@@ -115,7 +115,7 @@ router.isAllowed = isAllowed;
  *   메일·푸시에는 «무슨 일이 있었는지» 만 보낸다. 제목·링크는 그대로라 도달성은 안 떨어진다.
  *   ★ 이것은 «가리기» 가 아니라 **경로를 좁히는 것**이다 — 우리 DB 의 평문 저장은 별건이다.
  */
-async function notify({ userId, businessId, eventKind, title, titleSpec, body, link, ctaLabel, workspaceName, tag, actorUserId, entityType, entityId, ioApp, skipChannels, previewPolicy, suppressEscalation, urgent, ignoreMute, bypassQuiet }) {
+async function notify({ userId, businessId, eventKind, title, titleSpec, body, link, ctaLabel, workspaceName, tag, actorUserId, entityType, entityId, ioApp, skipChannels, previewPolicy, suppressEscalation, urgent, ignoreMute, bypassQuiet, emailExtra }) {
   if (!userId || !eventKind) return { inbox: false, email: false, push: false };
   // ★ 삭제된 워크스페이스로는 아무것도 발송하지 않는다 (Fable 중요 — 중앙 fan-out 무검사).
   //   여기 한 곳이 알림·메일·푸시의 공통 착지점이라, 여기서 막으면 발송 계열이 전부 닫힌다.
@@ -320,7 +320,9 @@ async function notify({ userId, businessId, eventKind, title, titleSpec, body, l
         results.email = await sendNotificationEmail({
           to: user.email,
           // 메일함에는 모든 워크스페이스 알림이 온다 — 링크에 워크스페이스를 싣는다(notification_link.withWorkspace)
-          title, body: outsideBody, link: require('../services/notification_link').withWorkspace(link, businessId), ctaLabel, workspaceName,
+          // emailExtra(lang) — 메일에만 붙는 줄(예: 일정 초대의 화상 회의 주소 · 잠금화면·푸시에는 싣지 않는다).
+          title, body: (typeof emailExtra === 'function' && emailExtra(user.language)) ? `${outsideBody || ''}\n${emailExtra(user.language)}` : outsideBody,
+          link: require('../services/notification_link').withWorkspace(link, businessId), ctaLabel, workspaceName,
           businessId, eventKind, recipientUserId: userId, lang: user.language,
         });
       }
@@ -395,10 +397,10 @@ async function notify({ userId, businessId, eventKind, title, titleSpec, body, l
 }
 
 // 멀티 수신자용 (워크스페이스 멤버 N 명에게 한 번에)
-async function notifyMany({ userIds, businessId, eventKind, title, titleSpec, body, link, ctaLabel, workspaceName, excludeUserId, tag, actorUserId, entityType, entityId, ioApp, skipChannels, previewPolicy, suppressEscalation, urgent, ignoreMute, bypassQuiet }) {
+async function notifyMany({ userIds, businessId, eventKind, title, titleSpec, body, link, ctaLabel, workspaceName, excludeUserId, tag, actorUserId, entityType, entityId, ioApp, skipChannels, previewPolicy, suppressEscalation, urgent, ignoreMute, bypassQuiet, emailExtra }) {
   const filtered = (userIds || []).filter((id) => id && id !== excludeUserId);
   const results = await Promise.all(
-    filtered.map((uid) => notify({ userId: uid, businessId, eventKind, title, titleSpec, body, link, ctaLabel, workspaceName, tag, actorUserId, entityType, entityId, ioApp, skipChannels, previewPolicy, suppressEscalation, urgent, ignoreMute, bypassQuiet }))
+    filtered.map((uid) => notify({ userId: uid, businessId, eventKind, title, titleSpec, body, link, ctaLabel, workspaceName, tag, actorUserId, entityType, entityId, ioApp, skipChannels, previewPolicy, suppressEscalation, urgent, ignoreMute, bypassQuiet, emailExtra }))
   );
   return results;
 }

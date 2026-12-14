@@ -37,7 +37,9 @@ EphemeralToken.init({
       // agent_upload* — 한 번 쓰는 올리기 열쇠(해시)·연결당 시간 한도(2026-12-10). 운영 migrate-agent-oauth.js(배포 슬롯)
       'agent_upload', 'agent_upload_rate',
       // social_oauth_pick — SNS 계정 후보 고르기(암호문 · 10분 · 1회 소비, docs/SNS_LANG_CAROUSEL_DESIGN.md §2.3). 운영 migrate-social-lang.js
-      'social_oauth_pick'),
+      'social_oauth_pick',
+      // meet_draft — 일정 저장 전 만든 Meet 링크 초안(2시간 · 청소 cron 이 구글 일정 삭제). 운영 migrate-event-invite.js
+      'meet_draft'),
     allowNull: false,
   },
   // 조회 키. pairId · jti · confirm token 등. **비밀이 아닌 것만** 여기 온다.

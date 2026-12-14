@@ -126,7 +126,25 @@ async function createEvent(actor, params = {}) {
   //     만들어진 회의의 호스트는 항상 owner 였다.
   let meetSource = null;
   let meetGcalEventId = null;
-  if (params.autoCreateMeeting) {
+  // ★ 새 일정 창에서 «Meet 링크 만들기» 로 미리 만든 초안(services/meetDraft) — 서버가 기억한 구글 일정만 붙인다.
+  //   화면은 초안 번호만 보낸다. 나만 보기면 거절하고 초안을 지운다. 붙인 뒤 아래 reconcile 이 제목·시간을 최종값으로 고친다.
+  if (params.meetingDraftId) {
+    const meetDraft = require('../meetDraft');
+    if (isPrivateEvt) {
+      await meetDraft.discardQuietly(businessId, subjectId, params.meetingDraftId);
+      return fail('cannot_create_meeting_for_private_event', 400);
+    }
+    const d = await meetDraft.consume({ businessId, userId: subjectId, draftId: params.meetingDraftId });
+    if (d.ok) {
+      meetSource = d.source;
+      meetGcalEventId = d.gcalEventId;
+      finalMeetingUrl = d.meetUrl;
+      finalMeetingProvider = 'google_meet';
+      if (d.source.kind === 'workspace') finalGcalEventId = d.gcalEventId;
+    } else {
+      meetWarning = d.code;
+    }
+  } else if (params.autoCreateMeeting) {
     meetSource = await calendarSync.resolveMeetSource({ businessId, userId: subjectId });
     if (!meetSource.kind) {
       // 권한이 없는 게 이미 확인되면 구글을 부르지 않는다 — 어차피 403 이고, 헛 왕복만 남는다.

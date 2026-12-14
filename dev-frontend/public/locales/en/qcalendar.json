@@ -451,5 +451,39 @@
   },
   "newEvent": {
     "endBeforeStart": "The end is before the start. Please fix the end date or time."
+  },
+  "meetDraft": {
+    "create": "Create Google Meet link",
+    "creating": "Creating link…",
+    "copy": "Copy",
+    "copied": "Copied",
+    "remove": "Remove link",
+    "help": "The link is created right away. If you close without saving, the link is removed.",
+    "helpPersonal": "Created in your Google account — you will be the meeting host. Removed if you close without saving.",
+    "failed": "Could not create the link. Please try again in a moment.",
+    "privateRemoved": "Private events cannot have a Meet link, so the link was removed."
+  },
+  "invite": {
+    "members": "Send app notification to {{count}} members",
+    "clientMail": "Email the invitation to clients",
+    "clientMailHelp": "Sends the event details, video link and a calendar file (.ics). The event description is not sent.",
+    "noEmail": "No email address — add one to the client profile",
+    "loading": "Checking addresses…",
+    "chat": "Also post to the “{{room}}” chat",
+    "chatNoName": "Also post to the project client chat",
+    "confirmTitle": "Send the invitation to clients?",
+    "confirmLead": "It is sent as soon as you save.",
+    "confirmMail": "Email: {{list}}",
+    "confirmChat": "Chat: {{room}}",
+    "confirmOk": "Save and send",
+    "resultSent": "Sent the event email to {{count}} client(s)",
+    "resultChat": "Event posted to the chat",
+    "resultSkipped": "Could not send to {{count}} (no address or delivery failed)",
+    "cancelMail": "Send a cancellation notice to clients who got the invitation",
+    "changeMail": "Also email the change to clients who got the invitation",
+    "addTitle": "Send an invitation email to the client?",
+    "addLead": "Adds them as an attendee and sends an invitation email (event details, video link, calendar file).\nTo: {{target}}",
+    "addSend": "Add and send email",
+    "addOnly": "Add without email"
   }
 }

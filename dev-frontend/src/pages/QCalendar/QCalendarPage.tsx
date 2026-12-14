@@ -25,6 +25,7 @@ import {
   listEvents, createEvent, updateEvent, deleteEvent,
   createMeetingRoom, listTasksForCalendar,
 } from '../../services/calendar';
+import { inviteResultText } from './EventInviteField';
 import { listProjects } from '../../services/qtalk';
 import { taskToEvent, isTaskEvent, personalToEvent, TASK_EVENT_ID_OFFSET } from './taskToEvent';
 import TaskDetailDrawer from '../../components/QTask/TaskDetailDrawer';
@@ -442,8 +443,8 @@ const QCalendarPage: React.FC<{ scope?: { type: 'project'; businessId: number; p
       setFromAction(null);
       setShowNewModal(false);
       // #242 — 일정 저장은 성공(모달 닫힘)이지만 Meet 링크만 실패한 경우. 조용히 넘기면
-      //   사용자는 링크 없는 일정을 성공으로 오해한다 → 명시적으로 알린다.
-      if (created?.meet_warning) setMeetWarnMsg(t('meetLinkFailed') as string);
+      //   사용자는 링크 없는 일정을 성공으로 오해한다 → 명시적으로 알린다. 아니면 고객 초대 메일·대화방 결과 한 줄(2026-12-14).
+      setMeetWarnMsg(created?.meet_warning ? t('meetLinkFailed') as string : inviteResultText(t as never, created));
       // 화상미팅을 건 등록만 상세를 열어 링크를 바로 복사하게(2026-10-12). 실패면 상세의 [재발급]으로. 체크 순간 생성은 안 함(외부 일정이 남는다).
       //   보통 일정은 #124(자동 오픈 안 함, 사용자 요청) 그대로.
       if (created?.id && (created.meeting_url || created.meet_warning)) setSelectedEventId(created.id);
@@ -464,8 +465,7 @@ const QCalendarPage: React.FC<{ scope?: { type: 'project'; businessId: number; p
     // 낙관적 업데이트 — scope=all 만 (single/future 는 서버가 새 event 생성하므로 재조회)
     if (scope === 'all') {
       // 알림 선택(#462 notify)은 일정의 값이 아니라 이번 저장의 지시다 — 화면 상태에 섞지 않는다.
-      const { notify: _n, ...shown } = patch as Partial<CalendarEvent> & { notify?: unknown };
-      void _n;
+      const { notify: _n, ...shown } = patch as Partial<CalendarEvent> & { notify?: unknown }; void _n;
       setEvents((prev) => prev.map((e) => (e.id === selectedEventId ? { ...e, ...shown } as CalendarEvent : e)));
     }
     try {
@@ -473,6 +473,7 @@ const QCalendarPage: React.FC<{ scope?: { type: 'project'; businessId: number; p
         ? { ...patch, recurrence_id: options.recurrence_id, from_date: options.recurrence_id }
         : patch;
       const updated = await updateEvent(bizId, selectedEventId, fullPatch, scope);
+      setMeetWarnMsg(inviteResultText(t as never, updated));   // 상세에서 넣은 고객·변경 메일 결과 한 줄(2026-12-14)
       if (scope === 'all') {
         setEvents((prev) => prev.map((e) => (e.id === selectedEventId ? updated : e)));
       } else {
@@ -485,7 +486,7 @@ const QCalendarPage: React.FC<{ scope?: { type: 'project'; businessId: number; p
       // 실패 시 재조회로 복구
       fetchRange();
     }
-  }, [selectedEventId, bizId, fetchRange, tErr]);
+  }, [selectedEventId, bizId, fetchRange, tErr, t]);
 
   const handleCreateMeetingRoom = useCallback(async () => {
     if (selectedEventId == null || !bizId) return;
@@ -498,11 +499,11 @@ const QCalendarPage: React.FC<{ scope?: { type: 'project'; businessId: number; p
   }, [selectedEventId, bizId]);
 
   // #122 — 정기일정 삭제 scope(single/future/all). 백엔드·서비스는 이미 지원, UI 배선.
-  const handleDelete = useCallback(async (options?: { scope?: 'single' | 'future' | 'all'; recurrence_id?: string }) => {
+  const handleDelete = useCallback(async (options?: { scope?: 'single' | 'future' | 'all'; recurrence_id?: string; notify?: { client_mail: true; confirmed: Array<{ client_id: number; email: string }> } }) => {
     if (selectedEventId == null || !bizId) return;
     const delScope = options?.scope || 'all';
     try {
-      await deleteEvent(bizId, selectedEventId, delScope, options?.recurrence_id);
+      setMeetWarnMsg(inviteResultText(t as never, await deleteEvent(bizId, selectedEventId, delScope, options?.recurrence_id, options?.notify)));
       if (delScope === 'all') {
         // 시리즈 전체 삭제 — 낙관적 제거
         setEvents((prev) => prev.filter((e) => e.id !== selectedEventId));
@@ -514,7 +515,7 @@ const QCalendarPage: React.FC<{ scope?: { type: 'project'; businessId: number; p
     } catch (e) {
       setErrorMsg(mapApiError(e, tErr));
     }
-  }, [selectedEventId, bizId, fetchRange]);
+  }, [selectedEventId, bizId, fetchRange, t]);
 
   const days = view === 'week' ? getWeekDays(anchor, weekStart) : view === 'day' ? [anchor] : [];
 

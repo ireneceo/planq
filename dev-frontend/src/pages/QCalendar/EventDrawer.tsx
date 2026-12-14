@@ -2,7 +2,9 @@ import React, { useEffect, useRef, useState } from 'react';
 import PersonName from '../../components/Common/PersonName';
 import { toWall, wallStringsToIso, tzFriendlyName, formatRangeIn } from './calTz';
 import { allDayDates, allDayIsoRange, localDateOf } from '../../utils/allDayDate';
-import ChangeNotifyDialog, { type NotifyChoice } from './ChangeNotifyDialog';
+import ChangeNotifyDialog, { type NotifyChoice, type MailedClient } from './ChangeNotifyDialog';
+import CancelMailNote, { type CancelMailChoice } from './CancelMailNote';
+import { useClientInviteAsk } from './ClientInviteAsk';
 import TzLines from './TzLines';
 import TaskLinkPicker from '../../components/Common/TaskLinkPicker';
 // 연결 입력 문구는 한 곳에서 온다 (화면마다 적으면 갈라진다)
@@ -70,7 +72,7 @@ interface Props {
   onClose: () => void;
   // N+63 P2a — options 로 scope/recurrence_id 전달. 정기 master 시 modal 거치고 parent 가 services 호출
   onUpdate: (patch: Partial<CalendarEvent>, options?: { scope?: 'single' | 'future' | 'all'; recurrence_id?: string }) => Promise<void> | void;
-  onDelete: (options?: { scope?: 'single' | 'future' | 'all'; recurrence_id?: string }) => void;
+  onDelete: (options?: { scope?: 'single' | 'future' | 'all'; recurrence_id?: string; notify?: CancelMailChoice }) => void;
   onCreateMeetingRoom?: () => Promise<void>;
   // 사이클 N+13: Daily.co → Google Meet 교체. 워크스페이스 Google Calendar 의 **쓰기 권한** 여부.
   //   #242 — 옛 이름 `gcalConnected` 는 "토큰 존재" 로도 읽혀 권한 없는 연결에서 Meet UI 가 노출됐다.
@@ -300,14 +302,16 @@ const EventDrawer: React.FC<Props> = ({
 
   // #462 — 시간·종일·장소가 바뀌면 «변경 알림을 보낼까요?» 를 묻는다. 받을 사람이 없으면 묻지 않는다.
   //   이름은 서버(notify-recipients)가 준다 — 실제로 보내는 PUT 과 같은 함수다. 실제 변경 여부도 서버가 다시 판정한다.
-  const [notifyAsk, setNotifyAsk] = useState<{ names: string[]; count: number; resolve: (v: NotifyChoice | 'cancel') => void } | null>(null);
+  const clientAsk = useClientInviteAsk(event);   // 상세에서 고객을 넣을 때 초대 메일 확인(ClientInviteAsk)
+  const [cancelMail, setCancelMail] = useState<CancelMailChoice | undefined>(undefined);   // 삭제 때 고객 취소 메일(CancelMailNote)
+  const [notifyAsk, setNotifyAsk] = useState<{ names: string[]; count: number; clientMails: MailedClient[]; resolve: (v: NotifyChoice | 'cancel') => void } | null>(null);
   const askChangeNotify = async (): Promise<NotifyChoice | 'cancel' | null> => {
     if (!event) return null;
     try {
       const r = await apiFetch(`/api/calendar/by-business/${event.business_id}/${event.id}/notify-recipients`, { method: 'POST' });
       const j = await r.json().catch(() => null);
-      if (!r.ok || !j?.success || !j.data?.count) return null;
-      return await new Promise((resolve) => setNotifyAsk({ names: j.data.names || [], count: j.data.count, resolve }));
+      if (!r.ok || !j?.success || !(j.data?.count || j.data?.client_mails?.length)) return null;
+      return await new Promise((resolve) => setNotifyAsk({ names: j.data.names || [], count: j.data.count || 0, clientMails: j.data.client_mails || [], resolve }));
     } catch { return null; }
   };
   const resetFromEvent = () => {
@@ -880,7 +884,7 @@ const EventDrawer: React.FC<Props> = ({
                     placeholder={t('drawer.addAttendee', '+ 참석자 추가') as string}
                     options={groupedOptions}
                     value={null}
-                    onChange={(opt) => {
+                    onChange={async (opt) => {
                       const v = opt ? String((opt as { value: string }).value) : '';
                       if (!v) return;
                       const [kind, idStr] = v.split('-');
@@ -897,7 +901,9 @@ const EventDrawer: React.FC<Props> = ({
                         })),
                         newRow,
                       ];
-                      onUpdate({ attendees: next as unknown as CalendarEvent['attendees'] });
+                      const inv = kind === 'c' ? await clientAsk.askFor(id) : undefined;
+                      if (inv === 'cancel') return;
+                      onUpdate({ attendees: next as unknown as CalendarEvent['attendees'], ...(inv ? { notify: inv } : {}) } as Partial<CalendarEvent>);
                     }}
                   />
                 </AddAttendeeRow>
@@ -1136,7 +1142,8 @@ const EventDrawer: React.FC<Props> = ({
               <ScopeDeleteBtn type="button" onClick={() => { onDelete({ scope: 'future', recurrence_id: instanceDate || occurrenceKeyOf(event.start_at) }); setConfirmDelete(false); }}>
                 {t('drawer.scopeFuture', '이 일정 이후 모두')}
               </ScopeDeleteBtn>
-              <ScopeDeleteBtn type="button" $danger onClick={() => { onDelete({ scope: 'all' }); setConfirmDelete(false); }}>
+              <CancelMailNote event={event} onChange={setCancelMail} />
+              <ScopeDeleteBtn type="button" $danger onClick={() => { onDelete({ scope: 'all', notify: cancelMail }); setConfirmDelete(false); }}>
                 {t('drawer.scopeAll', '모든 일정')}
               </ScopeDeleteBtn>
               <SecondaryBtn type="button" onClick={() => setConfirmDelete(false)}>{t('button.cancel')}</SecondaryBtn>
@@ -1144,8 +1151,9 @@ const EventDrawer: React.FC<Props> = ({
           ) : (
           <ConfirmGroup>
             <ConfirmText>{t('button.deleteConfirm')}</ConfirmText>
+            <CancelMailNote event={event} onChange={setCancelMail} />
             <SecondaryBtn type="button" onClick={() => setConfirmDelete(false)}>{t('button.cancel')}</SecondaryBtn>
-            <DangerBtn type="button" onClick={() => { onDelete(); setConfirmDelete(false); }}>
+            <DangerBtn type="button" onClick={() => { onDelete(cancelMail ? { notify: cancelMail } : undefined); setConfirmDelete(false); }}>
               {t('button.delete')}
             </DangerBtn>
           </ConfirmGroup>
@@ -1173,8 +1181,9 @@ const EventDrawer: React.FC<Props> = ({
           onClose={() => setShareOpen(false)}
         />
       )}
+      {clientAsk.dialog}
       {notifyAsk && (
-        <ChangeNotifyDialog names={notifyAsk.names} count={notifyAsk.count}
+        <ChangeNotifyDialog names={notifyAsk.names} count={notifyAsk.count} clientMails={notifyAsk.clientMails}
           onDecide={(c) => { const r = notifyAsk.resolve; setNotifyAsk(null); r(c); }} />
       )}
       {/* N+63 P2a — 정기일정 scope modal. master 시간 변경 시 띄움. zIndex 2100 (drawer 위) */}

@@ -316,10 +316,11 @@ const TodoPage: React.FC = () => {
     setSelectedEvent((prev) => (prev ? { ...prev, ...next } : next));
     silentLoad();
   };
-  const handleEventDelete = async () => {
+  // 삭제 확인 줄에서 고른 범위·고객 취소 안내(CancelMailNote)를 그대로 넘긴다 — 버리면 «보낸다» 고 적고 0통이 된다(2026-12-14 Fable 검증).
+  const handleEventDelete = async (options?: { scope?: 'single' | 'future' | 'all'; recurrence_id?: string; notify?: { client_mail: true; confirmed: Array<{ client_id: number; email: string }> } }) => {
     if (!bizId || !selectedEvent) return;
     const eventId = selectedEvent.id;
-    await deleteEvent(selectedEvent.business_id || bizId, eventId);
+    await deleteEvent(selectedEvent.business_id || bizId, eventId, options?.scope || 'all', options?.recurrence_id, options?.notify);
     setSelectedEvent(null);
     setData(prev => {
       if (!prev) return prev;

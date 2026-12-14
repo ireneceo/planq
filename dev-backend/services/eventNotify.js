@@ -55,13 +55,15 @@ function readNotifyChoice(raw) {
   return { send: raw.send !== false, message };
 }
 
-/** 시간·종일·장소가 실제로 바뀌었는가 — 옛 값(스냅샷)과 새 행을 비교한다. */
+/** 시간·종일·장소(·화상 주소)가 실제로 바뀌었는가 — 옛 값(스냅샷)과 새 행을 비교한다. */
 function scheduleChanged(before, after) {
   const t = (v) => (v ? new Date(v).getTime() : null);
   return t(before.start_at) !== t(after.start_at)
     || t(before.end_at) !== t(after.end_at)
     || !!before.all_day !== !!after.all_day
-    || String(before.location || '') !== String(after.location || '');
+    || String(before.location || '') !== String(after.location || '')
+    // 화상 주소 — 옛 스냅샷(meeting_url 칸 없음)은 비교하지 않는다(없는 값을 «바뀜» 으로 읽지 않게).
+    || (Object.prototype.hasOwnProperty.call(before, 'meeting_url') && String(before.meeting_url || '') !== String(after.meeting_url || ''));
 }
 
 function whenText(ev, lang, tz) {
@@ -112,7 +114,10 @@ async function send({ kind, event, before, businessId, actorUserId, members, cli
     workspaceName: biz?.brand_name || biz?.name || null,
     actorUserId, entityType: 'calendar_event', entityId: event.id, ioApp,
   };
-  if (members.length) await notifyMany({ ...base, userIds: members.map((m) => m.user_id) });
+  // 멤버 메일에만 화상 회의 주소 한 줄(잠금화면·푸시 본문은 «화상 미팅» 표시 그대로 — 2026-12-14 Fable 판정 B).
+  const meet = /^https:\/\//i.test(String(event.meeting_url || '')) ? event.meeting_url : null;
+  const emailExtra = meet && kind !== 'cancel' ? (lang) => `${lang === 'en' ? 'Video call' : '화상 회의'}: ${meet}` : null;
+  if (members.length) await notifyMany({ ...base, userIds: members.map((m) => m.user_id), emailExtra });
   if (clients.length) await notifyMany({ ...base, userIds: clients.map((c) => c.user_id), skipChannels: ['email'] });
   return members.length + clients.length;
 }
@@ -129,4 +134,4 @@ async function sendChange({ event, before, businessId, actorUserId, message, pri
   return send({ kind: 'change', event, before, businessId, actorUserId, members, clients, message, ioApp });
 }
 
-module.exports = { recipientsOf, recipientIdSet, readNotifyChoice, scheduleChanged, sendInvite, sendChange, placeHint, MESSAGE_MAX };
+module.exports = { whenTextOf: whenText, recipientsOf, recipientIdSet, readNotifyChoice, scheduleChanged, sendInvite, sendChange, placeHint, MESSAGE_MAX };

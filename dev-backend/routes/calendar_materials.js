@@ -151,7 +151,9 @@ router.post('/by-business/:businessId/:id/notify-recipients', authenticateToken,
     const ctx = await loadEditable(req, res);
     if (!ctx) return;
     const { members, clients } = await recipientsOf(ctx.event, req.user.id);
-    return successResponse(res, { count: members.length + clients.length, names: [...members, ...clients].map((r) => r.name).filter(Boolean) });
+    // 초대 메일을 받았던 고객(2026-12-14) — 변경·취소 메일을 같이 보낼지 묻는 창에 주소를 적는다(받는 주소 = 실제 발송 주소).
+    const clientMails = await require('../services/eventClientInvite').mailedClientsOf(ctx.event);
+    return successResponse(res, { count: members.length + clients.length, names: [...members, ...clients].map((r) => r.name).filter(Boolean), client_mails: clientMails });
   } catch (err) { next(err); }
 });
 

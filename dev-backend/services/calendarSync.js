@@ -447,4 +447,6 @@ module.exports = {
   // 역방향 동기화(calendarReverseSync)가 사본 전파에 쓴다 — push 규칙을 두 벌로 만들지 않기 위해
   // 기존 함수를 그대로 노출한다.
   updateAtLink, recordTargetError, clearTargetError,
+  // Meet 링크 초안(services/meetDraft)이 버린 초안의 구글 일정을 지울 때 같은 삭제 규칙을 쓴다.
+  removeAt,
 };

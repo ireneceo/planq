@@ -73,12 +73,16 @@ export async function deleteEvent(
   id: number,
   scope: 'single' | 'future' | 'all' = 'all',
   recurrenceId?: string,
-): Promise<void> {
+  notify?: { client_mail: true; confirmed: Array<{ client_id: number; email: string }> },
+): Promise<{ client_invite?: ClientInviteResult } | null> {
   const qs = scope !== 'all'
     ? `?scope=${scope}&recurrence_id=${encodeURIComponent(recurrenceId || '')}`
     : '';
-  const res = await apiFetch(`/api/calendar/by-business/${bizId}/${id}${qs}`, { method: 'DELETE' });
-  await handle<unknown>(res);
+  // notify — 초대 메일을 받았던 고객에게 취소 안내(삭제 확인 줄에서 고른 때만 · 서버가 같은 주소인지 다시 본다)
+  const res = await apiFetch(`/api/calendar/by-business/${bizId}/${id}${qs}`, {
+    method: 'DELETE', ...(notify ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ notify }) } : {}),
+  });
+  return handle<{ client_invite?: ClientInviteResult } | null>(res);
 }
 
 // 사이클 N+13 — Daily.co 완전 교체, Google Meet (Google Calendar API) 채택.
@@ -218,3 +222,26 @@ export async function searchPlaces(q: string, signal?: AbortSignal, opts: { sess
   if (!res.ok || !json?.success) return { data: [], degraded: true };
   return { data: Array.isArray(json.data) ? json.data : [], disabled: json.disabled, degraded: json.degraded };
 }
+
+// 일정 Meet 링크 초안·고객 초대 미리보기 (2026-12-14 · docs/CALENDAR_INVITE_DESIGN.md)
+//   초안 = 저장 전에 만든 Meet 링크. 서버가 구글 일정 id 를 기억하고 화면은 draft_id 만 들고 있다가 저장 때 넘긴다.
+export async function createMeetDraft(bizId: number, body: { draft_key: string; title?: string; start_at?: string; end_at?: string }): Promise<{ draft_id: string; meet_url: string }> {
+  const res = await apiFetch(`/api/calendar/invite/${bizId}/meeting-draft`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+  });
+  return handle<{ draft_id: string; meet_url: string }>(res);
+}
+export async function discardMeetDraft(bizId: number, draftId: string): Promise<void> {
+  const res = await apiFetch(`/api/calendar/invite/${bizId}/meeting-draft/${encodeURIComponent(draftId)}`, { method: 'DELETE', keepalive: true });
+  await handle<unknown>(res);
+}
+export interface InvitePreviewClient { client_id: number; name: string; email: string | null; via: string | null; reason: string | null }
+export interface InvitePreview { clients: InvitePreviewClient[]; room: { id: number; name: string | null } | null }
+export async function previewEventInvite(bizId: number, body: { client_ids: number[]; project_id: number | null }): Promise<InvitePreview> {
+  const res = await apiFetch(`/api/calendar/invite/${bizId}/preview`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+  });
+  return handle<InvitePreview>(res);
+}
+/** 저장·삭제 응답의 고객 발송 결과(services/eventClientInvite). */
+export interface ClientInviteResult { mail: { sent: number; skipped: Array<{ client_id: number; reason: string }> }; chat: { posted: boolean; reason?: string } | null }

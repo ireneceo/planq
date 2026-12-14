@@ -22,7 +22,10 @@ import CalendarPicker from '../../components/Common/CalendarPicker';
 import RecurrencePicker from '../../components/Common/RecurrencePicker';
 import { getVideoStatus, notifyEventMaterials } from '../../services/calendar';
 import GcalSyncRows, { type GcalTarget } from './GcalSyncRows';
-import AttendeeNotifyField, { notifyCountOf } from './AttendeeNotifyField';
+import EventInviteField, { inviteNotifyPayload, inviteNeedsConfirm, type InviteValue } from './EventInviteField';
+import { useMeetDraft } from './useMeetDraft';
+import ConfirmDialog from '../../components/Common/ConfirmDialog';
+import type { InvitePreview } from '../../services/calendar';
 import AttachmentField from '../../components/Common/AttachmentField';
 import { uploadMaterialFiles } from './EventMaterials';
 import VisibilityField, { serializeVisibility, type VisibilityValue } from '../../components/Common/VisibilityField';
@@ -162,7 +165,10 @@ const NewEventModal: React.FC<Props> = ({ initialStart, initialTitle, initialDes
   const [matPostIds, setMatPostIds] = useState<number[]>([]);
   const [matUploads, setMatUploads] = useState<File[]>([]);
   const [notifyMaterials, setNotifyMaterials] = useState(false);
-  const [notify, setNotify] = useState({ send: true, message: '' });   // #462 — 기본 보냄(AttendeeNotifyField)
+  // #462 앱 알림 기본 보냄 + 2026-12-14 고객 메일 기본 켬·대화방은 주소 없는 고객이 있을 때 켬(EventInviteField)
+  const [notify, setNotify] = useState<InviteValue>({ send: true, message: '', clientMail: true, clientChat: false });
+  const [invitePreview, setInvitePreview] = useState<InvitePreview | null>(null);
+  const [inviteConfirm, setInviteConfirm] = useState(false);
   const hasMaterials = matFileIds.length + matPostIds.length + matUploads.length > 0;
   const [linkedTask, setLinkedTask] = useState<{ id: number; title: string } | null>(fromTask?.linkedTask || seed?.linkedTask || null);   // 업무 연결
   const [matOpen, setMatOpen] = useState(false);
@@ -253,9 +259,7 @@ const NewEventModal: React.FC<Props> = ({ initialStart, initialTitle, initialDes
       }));
     return [...mem, ...cli];
   }, [members, clientsList, projScope, t, user?.id]);
-  const notifyCount = useMemo(() => notifyCountOf(attendeeKeys, clientsList, Number(user?.id)), [attendeeKeys, clientsList, user?.id]);
   const [meetingUrl, setMeetingUrl] = useState(seed?.meetingUrl || '');
-  const [autoCreateMeeting, setAutoCreateMeeting] = useState(seed?.createMeeting === true);
   // 만나는 곳 — [오프라인 | 온라인] 중 고른 쪽 칸만 보인다(2026-10-21 Irene «권고대로»: 장소·링크·Meet 줄이 늘 같이 떠 폼이 길었다).
   //   둘 다 쓰는 회의는 «+ … 도» 로 나머지 칸을 연다. 토글을 바꿔도 적은 값은 state 에 남고, 저장은 **보이는 칸만** 보낸다.
   const [placeMode, setPlaceMode] = useState<'offline' | 'online'>(
@@ -269,6 +273,14 @@ const NewEventModal: React.FC<Props> = ({ initialStart, initialTitle, initialDes
   // 비공개(L1)·팀비공개(L2)·personal 일정은 팀 캘린더로 나갈 수 없다(#126 유출 차단).
   //   서버가 어차피 막지만, 화면에서 미리 비활성 + 이유를 보여야 사용자가 규칙을 안다.
   const isPrivateVis = vis.vlevel === 'L1' || vis.vlevel === 'L2';
+  // Meet 링크 — 누르면 바로 만든다(저장 전 초안 · useMeetDraft). 지금 입력한 제목·시간으로 구글에 임시 일정을 만들고 저장 때 최종값으로 고친다.
+  const meetInput = useCallback(() => {
+    const ok = !allDay && startDate && endDate;
+    return { title: title.trim(), ...(ok ? { start_at: wallStringsToIso(startDate, startTime, wsTz), end_at: wallStringsToIso(endDate, endTime, wsTz) } : {}) };
+  }, [allDay, startDate, endDate, startTime, endTime, wsTz, title]);
+  const meet = useMeetDraft(businessId, meetInput);
+  // 나만 보기로 바꾸면 Meet 을 걸 수 없다(서버 400) — 만든 링크를 버린다.
+  useEffect(() => { if (isPrivateVis && meet.url) meet.discard(); }, [isPrivateVis, meet]);
   // 개인 캘린더는 쓰기 동의(calendar.events)까지 된 연결이 있을 때만 의미가 있다.
   const [personalCalWritable, setPersonalCalWritable] = useState(false);
   useEffect(() => {
@@ -327,6 +339,11 @@ const NewEventModal: React.FC<Props> = ({ initialStart, initialTitle, initialDes
         setPersonalConnected(false); setMeetSource(null); setGcalTarget(null);
       });
   }, [businessId]);
+  // Cue·음성이 «화상 회의로» 를 넘기면(seed.createMeeting) 연동이 확인되는 대로 링크를 바로 만든다.
+  const seedMeetRef = useRef(seed?.createMeeting === true);
+  useEffect(() => {
+    if (seedMeetRef.current && gcalCanWrite && !isPrivateVis && !meet.url && !meet.busy) { seedMeetRef.current = false; meet.create(); }
+  }, [gcalCanWrite, isPrivateVis, meet]);
 
   // 오너 판정은 **이 모달이 다루는 워크스페이스** 기준이어야 한다. user.business_role 은 active
   //   워크스페이스의 역할이라 멀티 워크스페이스에서 businessId 와 어긋날 수 있다.
@@ -356,7 +373,7 @@ const NewEventModal: React.FC<Props> = ({ initialStart, initialTitle, initialDes
 
   const canSubmit = title.trim().length > 0 && !submitting;
 
-  const handleSubmit = async () => {
+  const handleSubmit = async (confirmedSend = false) => {
     if (!canSubmit) return;
     // ISO 변환 — 로컬 타임존 기준
     const mkISO = (dateStr: string, timeStr: string, endOfDay = false): string => {
@@ -369,6 +386,10 @@ const NewEventModal: React.FC<Props> = ({ initialStart, initialTitle, initialDes
     const eISO = mkISO(endDate, endTime, true);
     if (new Date(eISO) < new Date(sISO)) { setRangeError(true); return; }   // 말없이 멈추지 않는다 — 이유를 보인다
 
+    // 고객에게 메일·대화방으로 나갈 것이 있으면 먼저 묻는다(받을 주소를 적어서 — CLAUDE.md «외부 발송은 확인을 받는다»).
+    if (!confirmedSend && inviteNeedsConfirm(notify, invitePreview)) { setInviteConfirm(true); return; }
+    const useDraft = showOnline && !!meet.draftId && !isPrivateVis;
+    if (useDraft) meet.consumed();   // 저장이 초안을 가져간다 — 창이 닫혀도 지우지 않게
     setSubmitting(true);
     // N+66 — vlevel 우선. hook 가 visibility 자동 동기.
     const ser = serializeVisibility(vis);
@@ -399,13 +420,10 @@ const NewEventModal: React.FC<Props> = ({ initialStart, initialTitle, initialDes
       visibility,  // backend hook 가 vlevel 우선 처리하므로 backward-compat
       project_id: finalProjectId,
       task_id: linkedTask ? linkedTask.id : null, ...(fromTask?.actionId ? { from_action_id: fromTask.actionId } as Partial<CalendarEvent> : {}),
-      meeting_url: (showOnline && meetingUrl.trim()) || null,
-      // 비공개 전환은 체크 후에도 일어날 수 있다 — 체크박스를 숨기는 것만으로는 부족하고,
-      // 전송 시점에도 걸러야 백엔드 400(일정 생성 전체 실패)을 막는다.
-      meeting_provider: showOnline && autoCreateMeeting && gcalCanWrite && !isPrivateVis
-        ? 'google_meet'
-        : (showOnline && meetingUrl.trim() ? 'manual' : null),
-      auto_create_meeting: showOnline && autoCreateMeeting && gcalCanWrite && !isPrivateVis,
+      // 미리 만든 Meet 링크(초안)는 서버가 기억한 것을 붙인다 — 화면은 초안 번호만 보낸다(services/meetDraft).
+      meeting_url: useDraft ? null : ((showOnline && meetingUrl.trim()) || null),
+      meeting_provider: useDraft ? null : (showOnline && meetingUrl.trim() ? 'manual' : null),
+      ...(useDraft ? { meeting_draft_id: meet.draftId } : {}),
       rrule,
       gcal_sync_workspace: gcalSyncWorkspace,
       gcal_sync_personal: gcalSyncPersonal,
@@ -417,7 +435,7 @@ const NewEventModal: React.FC<Props> = ({ initialStart, initialTitle, initialDes
         : { user_id: Number(k.slice(2)) })),
       target_client_ids: vis.variant === 'L4' ? ser.client_ids : [],
       attachments: materials,
-      notify: { send: notify.send, message: notify.send ? (notify.message.trim() || null) : null },
+      notify: inviteNotifyPayload(notify, invitePreview),
     } as unknown as Partial<CalendarEvent>);
     // 고른 경우에만 알린다. 실제로 붙은 자료가 없으면(볼 수 없는 자료는 서버가 거른다) 서버가 no_materials 로 보내지 않는다.
     //   ★ 생성 응답에는 첨부 목록이 실리지 않는다 — 그 길이로 판정하면 영영 안 보낸다(실측).
@@ -439,7 +457,7 @@ const NewEventModal: React.FC<Props> = ({ initialStart, initialTitle, initialDes
       onClose={onClose}
       title={t('new')}
       wide
-      onSubmit={handleSubmit}
+      onSubmit={() => handleSubmit()}
       submitting={submitting}
       submitLabel={t('button.create')}
       submitDisabled={!title.trim()} submitTestId="calendar-new-submit"
@@ -601,7 +619,7 @@ const NewEventModal: React.FC<Props> = ({ initialStart, initialTitle, initialDes
           <EventPlaceField
             placeMode={placeMode} setPlaceMode={setPlaceMode} placeBoth={placeBoth} setPlaceBoth={setPlaceBoth}
             location={location} setLocation={setLocation} meetingUrl={meetingUrl} setMeetingUrl={setMeetingUrl}
-            autoCreateMeeting={autoCreateMeeting} setAutoCreateMeeting={setAutoCreateMeeting}
+            meet={meet}
             gcalConfigured={gcalConfigured} gcalCanWrite={gcalCanWrite} isPrivateVis={isPrivateVis}
             meetSource={meetSource} personalConnected={personalConnected}
             showWorkspaceReconnect={isOwnerHere && workspaceConnected && !workspaceCanWrite}
@@ -635,8 +653,8 @@ const NewEventModal: React.FC<Props> = ({ initialStart, initialTitle, initialDes
                 setAttendeeKeys(keys);
               }}
             />
-            {notifyCount > 0 ? <AttendeeNotifyField count={notifyCount} value={notify} onChange={setNotify} />
-              : <TzHint>{t('form.attendeesHint', { defaultValue: '고른 사람에게 알림이 갑니다. 만든 사람은 항상 받습니다.' }) as string}</TzHint>}
+            <EventInviteField bizId={businessId} attendeeKeys={attendeeKeys} clients={clientsList} myId={Number(user?.id)}
+              projectId={projectId === '' ? null : Number(projectId)} value={notify} onChange={setNotify} onPreview={setInvitePreview} />
           </Field>
 
           <Field>
@@ -694,6 +712,15 @@ const NewEventModal: React.FC<Props> = ({ initialStart, initialTitle, initialDes
               />
             </Field>
           )}
+      <ConfirmDialog isOpen={inviteConfirm} onClose={() => setInviteConfirm(false)} variant="info"
+        onConfirm={() => { setInviteConfirm(false); handleSubmit(true); }}
+        title={t('invite.confirmTitle')} confirmText={t('invite.confirmOk') as string}
+        message={[
+          t('invite.confirmLead'),
+          ...(notify.clientMail && invitePreview?.clients.some((c) => c.email)
+            ? [t('invite.confirmMail', { list: invitePreview.clients.filter((c) => c.email).map((c) => `${c.name} <${c.email}>`).join(', ') })] : []),
+          ...(notify.clientChat && invitePreview?.room ? [t('invite.confirmChat', { room: invitePreview.room.name || '' })] : []),
+        ].join('\n')} />
     </CreateDrawer>
   );
 };

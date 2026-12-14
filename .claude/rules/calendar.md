@@ -46,3 +46,7 @@ paths:
 - 권한: 추가 = 멤버 누구나 · 이름·색·켜고 끄기·순서·삭제 = 대표/관리자(`canManage`) · 고객 403. 기본 5개는 삭제 불가(끄기만) · «기타» 는 끌 수도 없다. 커스텀 삭제 = 그 일정들을 «기타» 로 옮기고 지운다(한 트랜잭션).
 - 꺼진 분류는 새로 고를 수 없다(400 `category_inactive`) — 지금 값 유지는 통과. AI 도구 `category` = 이름 또는 code(모르는 이름·꺼진 분류는 거절 + `available_categories`), 분류를 만들거나 지우는 도구는 없다.
 - 화면: `QCalendar/CategoryPicker`(새 일정 창·상세 같이 · «＋ 분류» · 대표에게 «관리») + `CategoryManager`(공용 `DictManageModal`). 실시간 `calendar_category:updated`(신호만).
+
+**Meet 링크는 저장 전에 만든다 · 고객 초대는 메일(.ics)·대화방으로 (2026-12-14, Irene «구글링크 … 바로 안만들어져서 헷갈려 … 초대자에게 바로 내용이랑 화상링크 가야» · Fable 설계 `docs/CALENDAR_INVITE_DESIGN.md`)** —
+- Meet 초안 `services/meetDraft`(ephemeral `meet_draft` · 서버가 구글 일정 id 를 기억 · 저장 때 `meetingDraftId` 1회 소비 · 버림 = DELETE/30분 청소). 화면이 보낸 구글 id 를 믿지 않는다.
+- 고객 받는 주소·대화방은 `services/eventClientInvite` 한 곳(미리보기 = 확인창 = 발송). 발송은 **라우트(사람 화면)만** 부른다 — 행동 계층·AI 도구에 넣지 않는다. 원장 `calendar_event_attendees.invite_mail_*`(응답에서 주소·지문은 뺀다).

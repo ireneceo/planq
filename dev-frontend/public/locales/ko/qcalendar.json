@@ -451,5 +451,39 @@
   },
   "newEvent": {
     "endBeforeStart": "끝나는 시각이 시작보다 앞이에요. 끝 날짜나 시각을 고쳐 주세요."
+  },
+  "meetDraft": {
+    "create": "Google Meet 링크 만들기",
+    "creating": "링크 만드는 중…",
+    "copy": "복사",
+    "copied": "복사됨",
+    "remove": "링크 지우기",
+    "help": "지금 바로 링크가 만들어집니다. 저장하지 않고 닫으면 링크도 지워집니다.",
+    "helpPersonal": "내 Google 계정으로 만들어지고, 내가 회의 호스트가 됩니다. 저장하지 않고 닫으면 지워집니다.",
+    "failed": "링크를 만들지 못했습니다. 잠시 뒤 다시 눌러 주세요.",
+    "privateRemoved": "나만 보기 일정에는 Meet 링크를 걸 수 없어 만든 링크를 지웠습니다."
+  },
+  "invite": {
+    "members": "멤버 {{count}}명에게 앱 알림 보내기",
+    "clientMail": "고객에게 메일로 초대 보내기",
+    "clientMailHelp": "일정 내용·화상 링크·캘린더 파일(.ics)이 갑니다. 일정 설명은 가지 않습니다.",
+    "noEmail": "보낼 주소 없음 — 고객 정보에 이메일을 넣어 주세요",
+    "loading": "받을 주소 확인 중…",
+    "chat": "«{{room}}» 대화방에도 올리기",
+    "chatNoName": "프로젝트 고객 대화방에도 올리기",
+    "confirmTitle": "고객에게 초대를 보낼까요?",
+    "confirmLead": "저장하면 바로 보냅니다.",
+    "confirmMail": "메일: {{list}}",
+    "confirmChat": "대화방: {{room}}",
+    "confirmOk": "저장하고 보내기",
+    "resultSent": "고객 {{count}}명에게 일정 메일을 보냈습니다",
+    "resultChat": "대화방에 일정을 올렸습니다",
+    "resultSkipped": "{{count}}명에게는 보내지 못했습니다(주소 없음·발송 실패)",
+    "cancelMail": "초대 메일을 받은 고객에게 취소 안내 보내기",
+    "changeMail": "초대 메일을 받은 고객에게도 변경 메일 보내기",
+    "addTitle": "고객에게 초대 메일을 보낼까요?",
+    "addLead": "참석자로 넣고 초대 메일(일정 내용·화상 링크·캘린더 파일)을 보냅니다.\n받는 사람: {{target}}",
+    "addSend": "추가하고 메일 보내기",
+    "addOnly": "메일 없이 추가"
   }
 }

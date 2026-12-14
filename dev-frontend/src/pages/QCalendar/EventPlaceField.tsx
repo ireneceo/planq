@@ -3,8 +3,10 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { SegmentedBtn } from '../../components/Common/segmentedToggle';
-import { Field, Label, AttachToggle, CheckboxLabel, Input, AutoMeetingRow, AutoMeetingText, PlaceToggle } from './eventFormStyles';
+import { Field, Label, AttachToggle, Input, AutoMeetingRow, AutoMeetingText, PlaceToggle } from './eventFormStyles';
 import LocationAutocomplete from './LocationAutocomplete';
+import MeetDraftRow from './MeetDraftRow';
+import type { MeetDraftState } from './useMeetDraft';
 
 export type PlaceMode = 'offline' | 'online';
 
@@ -13,7 +15,8 @@ interface Props {
   placeBoth: boolean; setPlaceBoth: (v: boolean) => void;
   location: string; setLocation: (v: string) => void;
   meetingUrl: string; setMeetingUrl: (v: string) => void;
-  autoCreateMeeting: boolean; setAutoCreateMeeting: (v: boolean) => void;
+  /** 저장 전 Meet 링크(2026-12-14 — 체크 후 저장 때 생성하던 것을 «누르면 바로 생성» 으로) */
+  meet: MeetDraftState;
   gcalConfigured: boolean; gcalCanWrite: boolean; isPrivateVis: boolean;
   meetSource: 'personal' | 'workspace' | null; personalConnected: boolean;
   /** 오너이고 워크스페이스 연동에 쓰기 권한이 없을 때만 — 누를 수 없는 경로는 보여주지 않는다 */
@@ -22,7 +25,7 @@ interface Props {
 
 const EventPlaceField: React.FC<Props> = ({
   placeMode, setPlaceMode, placeBoth, setPlaceBoth, location, setLocation, meetingUrl, setMeetingUrl,
-  autoCreateMeeting, setAutoCreateMeeting, gcalConfigured, gcalCanWrite, isPrivateVis,
+  meet, gcalConfigured, gcalCanWrite, isPrivateVis,
   meetSource, personalConnected, showWorkspaceReconnect,
 }) => {
   const { t } = useTranslation('qcalendar');
@@ -55,23 +58,7 @@ const EventPlaceField: React.FC<Props> = ({
       {/* 비공개(L1/L2) 일정에는 Meet 을 걸 수 없다 — 백엔드가 400 으로 **일정 생성 자체를
           거부**하므로(유출 차단), 체크할 수 있게 두면 저장이 통째로 실패한다. */}
       {gcalCanWrite && !isPrivateVis && (
-        <AutoMeetingRow>
-          <CheckboxLabel>
-            <input
-              type="checkbox"
-              checked={autoCreateMeeting}
-              onChange={(e) => setAutoCreateMeeting(e.target.checked)}
-            />
-            <AutoMeetingText>
-              <strong>{t('form.autoCreateMeeting')}</strong>
-              <small>
-                {meetSource === 'personal'
-                  ? t('form.autoCreateMeetingPersonal')
-                  : t('form.autoCreateMeetingHelp')}
-              </small>
-            </AutoMeetingText>
-          </CheckboxLabel>
-        </AutoMeetingRow>
+        <MeetDraftRow meet={meet} help={meetSource === 'personal' ? t('meetDraft.helpPersonal') : t('meetDraft.help')} />
       )}
       {/* Meet 을 못 만드는 상태의 안내 — **그 사용자가 스스로 할 수 있는 행동**만 가리킨다.
           개인 연동(/profile/integrations)은 누구나 할 수 있고, 워크스페이스 연동
@@ -106,13 +93,14 @@ const EventPlaceField: React.FC<Props> = ({
           )}
         </>
       )}
-      <Input
-        data-testid="new-event-meeting-url"
-        aria-label={t('form.meetingUrl') as string}
-        value={meetingUrl} onChange={(e) => setMeetingUrl(e.target.value)}
-        placeholder={t('form.meetingUrlPlaceholder')}
-        disabled={autoCreateMeeting}
-      />
+      {!meet.url && (
+        <Input
+          data-testid="new-event-meeting-url"
+          aria-label={t('form.meetingUrl') as string}
+          value={meetingUrl} onChange={(e) => setMeetingUrl(e.target.value)}
+          placeholder={t('form.meetingUrlPlaceholder')}
+        />
+      )}
       </>)}
       {!placeBoth && (
         <AttachToggle type="button" data-testid="new-event-place-both" onClick={() => setPlaceBoth(true)}>
