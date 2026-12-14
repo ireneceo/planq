@@ -11,8 +11,9 @@
 //     (memory: 같은 값의 공식이 여러 벌이면 이미 갈라져 있다).
 //   · **문턱을 넘는 날 한 번만** 알린다(days === 문턱). 매일 반복하면 알림 피로가 되고,
 //     "이미 알렸는지" 를 기록할 컬럼도 필요 없어진다(자정 cron 이라 각 스레드가 정확히 한 번 걸린다).
-//   · 받는 사람은 **그 메일을 보낸 사람**(email_messages.sent_by_user_id). 없으면 계정 소유자.
-//   · **메일마다 한 통**(누르면 그 메일이 열린다) — 한 사람에게 PER_USER_MAX 를 넘으면 나머지만 한 통으로.
+//   · 받는 사람은 **그 대화를 팔로우한 사람**(email_thread_participants.is_following) — 팔로우 안 한 메일은 알리지 않는다.
+//     (옛: 보낸 사람·계정 주인에게 모든 보낸 메일 — 아래 2026-12-14 ② 참고)
+//   · **메일마다 한 통**(누르면 그 메일이 열린다) — 한 사람에게 PER_USER_MAX 를 넘으면 나머지만 한 통(팔로우 탭)으로.
 //
 // ★ 2026-12-14 (Irene «답장없음 메일알림이 아침마다 오는데 어느 메일인지도 모르겠고 누르면 제대로 연결 안돼 …
 //   팔로우 한건지 누구에게 보낸 이메일인지 … 이거 왜 오는지도 모르고 매일 받잖아»)
@@ -21,7 +22,10 @@
 //   → 제목 «메일 제목 → 받는 사람» · 본문 «언제 누구에게(어느 주소에서) 보낸 메일에 N일째 답장 없음 · 팔로우 여부 ·
 //     왜 오는지와 끄는 곳» · 링크 `/mail?thread=<id>`(푸시·메일 링크엔 notify 가 ?ws= 를 실어 다른 워크스페이스를
 //     보고 있어도 그 워크스페이스로 바꿔 연다 — notification_link.withWorkspace · utils/workspaceLink).
-//   ※ «무엇을 알릴지»(판정 조건)는 바꾸지 않았다 — 판정은 services/mailFollowUp 한 곳 그대로.
+// ★ 2026-12-14 ② (Irene «팔로우하고 있다고 하면서 알리려면 당연히 팔로우에 있는 것에 대한 알림을 해줘야지»)
+//   옛 대상은 «내가 보낸 모든 메일»(Gmail 에서 보낸 것·공지까지)이라 팔로우와 무관하게 매일 왔다(dev 60일 24통 중 팔로우 0).
+//   → **팔로우한 메일만 · 팔로우한 사람에게만.** 팔로우를 풀면 더 오지 않는다.
+//   ※ «답이 없다» 판정 자체는 그대로 services/mailFollowUp 한 곳 — 목록의 «응답 없음 N일» 표시도 그대로다(알림 대상만 좁힘).
 const { Op } = require('sequelize');
 const { EmailThread, EmailMessage, EmailAccount, EmailThreadParticipant } = require('../models');
 const { followUpState, thresholdFor, INACTIVE_STATUS } = require('./mailFollowUp');
@@ -53,8 +57,8 @@ function titleSubject(to, subject, lang) {
 
 function whyLine(lang) {
   return lang === 'en'
-    ? 'PlanQ tells you once when a mail you sent gets no reply. Turn it off for one mail in its ⋯ menu, or for all in Settings › Notifications.'
-    : '내가 보낸 메일에 답이 없으면 한 번 알려 드립니다. 이 메일만 끄기: 메일 ⋯ 메뉴 · 모두 끄기: 설정 › 알림 «Q mail 답장 없음».';
+    ? 'You get this because you follow this mail — PlanQ tells you once when it gets no reply. Unfollow it to stop, or turn off "No reply" in Settings › Notifications.'
+    : '팔로우한 메일이라 알려 드립니다(답이 없으면 한 번). 그만 받으려면 팔로우 해제 · 모두 끄기: 설정 › 알림 «Q mail 답장 없음».';
 }
 
 function fmtDate(d, lang) {
@@ -67,19 +71,19 @@ function fmtDate(d, lang) {
   } catch { return ''; }
 }
 
-/** 본문 — 언제·누구에게·어느 주소에서·며칠째 + 팔로우 여부 + 왜 오는지·끄는 곳 */
-function followUpBody({ lang, to, sentAt, days, fromAddr, isFollowing }) {
+/** 본문 — 언제·누구에게·어느 주소에서·며칠째 + 왜 오는지(팔로우)·끄는 곳 */
+function followUpBody({ lang, to, sentAt, days, fromAddr }) {
   const date = fmtDate(sentAt, lang);
   if (lang === 'en') {
     const who = to ? ` to ${to}` : '';
     const when = date ? ` on ${date}` : '';
     const from = fromAddr ? ` from ${fromAddr}` : '';
-    return `No reply for ${days} days to the mail you sent${who}${when}${from}.${isFollowing ? ' (You follow this mail.)' : ''} ${whyLine('en')}`;
+    return `No reply for ${days} days to the mail sent${who}${when}${from}. ${whyLine('en')}`;
   }
   const when = date ? `${date} ` : '';
   const who = to ? `${to} 에게 ` : '';
   const from = fromAddr ? `(${fromAddr} 에서)` : '';
-  return `${when}${who}보낸 메일${from}에 ${days}일째 답장이 없습니다.${isFollowing ? ' (팔로우 중인 메일)' : ''} ${whyLine('ko')}`;
+  return `${when}${who}보낸 메일${from}에 ${days}일째 답장이 없습니다. ${whyLine('ko')}`;
 }
 
 /**
@@ -119,17 +123,15 @@ async function runMailFollowUpCron(now = new Date(), ioApp = null) {
     if (m) lastOut.set(t.id, m);
   }
 
-  // 계정 소유자 (sent_by_user_id 가 없을 때의 대체 수신자) + 보낸 메일함 주소(알림에 적는다)
+  // 보낸 메일함 주소 — 알림에 «어느 주소에서 보냈는지» 를 적는다
   const accountIds = [...new Set(threads.map((t) => t.account_id).filter(Boolean))];
   const accounts = accountIds.length
-    ? await EmailAccount.findAll({ where: { id: accountIds }, attributes: ['id', 'owner_user_id', 'email'] })
+    ? await EmailAccount.findAll({ where: { id: accountIds }, attributes: ['id', 'email'] })
     : [];
-  // ★ 컬럼명은 owner_user_id 다(user_id 아님). 없는 컬럼을 참조하면 쿼리가 던지고 cron 이 통째로 죽는다.
-  const ownerByAccount = new Map(accounts.map((a) => [a.id, a.owner_user_id]));
   const addrByAccount = new Map(accounts.map((a) => [a.id, a.email]));
 
-  // 사용자별로 모은다
-  const byUser = new Map();   // key: `${userId}:${businessId}` → { userId, businessId, items: [] }
+  // 오늘 문턱을 넘긴 대화
+  const dueItems = [];
   for (const t of threads) {
     const out = lastOut.get(t.id) || null;
     const state = followUpState(t, out, now);
@@ -138,22 +140,33 @@ async function runMailFollowUpCron(now = new Date(), ioApp = null) {
     // 문턱을 **넘는 날 한 번만**. 기간이 대화마다 다르므로 고정값이 아니라 그 대화의 문턱과 비교한다.
     const threshold = thresholdFor(t);
     if (threshold === null || state.days !== threshold) continue;
-    const userId = (out && out.sent_by_user_id) || ownerByAccount.get(t.account_id) || null;
-    if (!userId) continue;                      // 받을 사람을 모르면 보내지 않는다
     summary.due += 1;
-    const key = `${userId}:${t.business_id}`;
-    if (!byUser.has(key)) byUser.set(key, { userId, businessId: t.business_id, items: [] });
-    byUser.get(key).items.push({ thread: t, out, days: state.days });
+    dueItems.push({ thread: t, out, days: state.days });
   }
-  if (byUser.size === 0) return summary;
+  if (dueItems.length === 0) return summary;
 
-  // 내가 팔로우 중인 대화 — 알림에 «팔로우 중» 을 적는다(왜 왔는지 읽히게).
-  const allThreadIds = [...byUser.values()].flatMap((g) => g.items.map((it) => it.thread.id));
+  // 받는 사람 = 그 대화를 **팔로우한 사람**(2026-12-14 ② Irene). 팔로우한 사람이 없으면 보내지 않는다.
+  //   지금 그 워크스페이스 사람인지는 notify 가 다시 본다(notifyRecipient — 나간 멤버에게 안 감).
   const followRows = await EmailThreadParticipant.findAll({
-    where: { thread_id: allThreadIds, is_following: true },
+    where: { thread_id: dueItems.map((it) => it.thread.id), is_following: true },
     attributes: ['thread_id', 'user_id'],
   });
-  const following = new Set(followRows.map((r) => `${r.user_id}:${r.thread_id}`));
+  const followersOf = new Map();
+  for (const r of followRows) {
+    if (!r.user_id) continue;
+    if (!followersOf.has(r.thread_id)) followersOf.set(r.thread_id, []);
+    followersOf.get(r.thread_id).push(r.user_id);
+  }
+  const byUser = new Map();   // key: `${userId}:${businessId}` → { userId, businessId, items: [] }
+  for (const it of dueItems) {
+    for (const userId of followersOf.get(it.thread.id) || []) {
+      const key = `${userId}:${it.thread.business_id}`;
+      if (!byUser.has(key)) byUser.set(key, { userId, businessId: it.thread.business_id, items: [] });
+      byUser.get(key).items.push(it);
+    }
+  }
+  summary.followed = [...followersOf.keys()].length;
+  if (byUser.size === 0) return summary;
 
   const { notify } = require('../routes/notifications');
   for (const { userId, businessId, items } of byUser.values()) {
@@ -162,7 +175,6 @@ async function runMailFollowUpCron(now = new Date(), ioApp = null) {
     for (const it of head) {
       const t = it.thread;
       const toLabel = recipientLabel(it.out);
-      const isFollowing = following.has(`${userId}:${t.id}`);
       const sentAt = (it.out && it.out.sent_at) || t.last_message_at;
       const fromAddr = addrByAccount.get(t.account_id) || null;
       try {
@@ -175,7 +187,7 @@ async function runMailFollowUpCron(now = new Date(), ioApp = null) {
           // 제목은 **수신자 언어**로 만들어진다(titleSpec 규약 — 운영 #281). 받는 사람·메일 제목을 싣는다.
           titleSpec: { feature: 'mail', action: 'mail_awaiting_reply', subject: titleSubject(toLabel, t.subject, null) },
           title: `답장 없음 — ${titleSubject(toLabel, t.subject, 'ko')}`,   // titleSpec 이 해석되지 않을 때의 대비
-          body: (lang) => followUpBody({ lang, to: toLabel, sentAt, days: it.days, fromAddr, isFollowing }),
+          body: (lang) => followUpBody({ lang, to: toLabel, sentAt, days: it.days, fromAddr }),
           // 그 메일로 바로 — 메일 화면이 ?thread= 를 열고, 다른 워크스페이스 것이면 전환 안내(findOtherWorkspaceOf)
           link: `/mail?thread=${t.id}`,
           ctaLabel: (lang) => (lang === 'en' ? 'Open mail' : '메일 열기'),
@@ -196,13 +208,13 @@ async function runMailFollowUpCron(now = new Date(), ioApp = null) {
           businessId,
           eventKind: 'mail_followup',
           title: (lang) => (lang === 'en'
-            ? `Q Mail · No reply yet · ${rest.length} more sent mails`
-            : `Q Mail · 답장 없음 · 보낸 메일 ${rest.length}건 더`),
+            ? `Q Mail · No reply yet · ${rest.length} more followed mails`
+            : `Q Mail · 답장 없음 · 팔로우한 메일 ${rest.length}건 더`),
           body: (lang) => (lang === 'en'
-            ? `${rest.length} more mails you sent have had no reply. Look for the "No reply" badge in Sent. ${whyLine('en')}`
-            : `보낸 메일 ${rest.length}건에 더 답장이 없습니다. 보낸메일함에서 «응답 없음» 표시를 보세요. ${whyLine('ko')}`),
-          link: '/mail?folder=sent',
-          ctaLabel: (lang) => (lang === 'en' ? 'Open Sent' : '보낸메일함 열기'),
+            ? `${rest.length} more mails you follow have had no reply. Look for the "No reply" badge in Following. ${whyLine('en')}`
+            : `팔로우한 메일 ${rest.length}건에 더 답장이 없습니다. 팔로우 탭에서 «응답 없음» 표시를 보세요. ${whyLine('ko')}`),
+          link: '/mail?folder=following',
+          ctaLabel: (lang) => (lang === 'en' ? 'Open Following' : '팔로우 탭 열기'),
           tag: 'mail-followup-more',
           ioApp,
         });

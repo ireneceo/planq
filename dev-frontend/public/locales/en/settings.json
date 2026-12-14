@@ -191,7 +191,7 @@
       "event": "Added / changed / upcoming",
       "invite": "Workspace and project invites",
       "mail": "Follows each mail account’s notification scope (default: reply needed + review recommended)",
-      "mail_followup": "When someone hasn’t replied to mail you sent (default 3 days · change or turn off per thread from the ⋯ menu)",
+      "mail_followup": "When a mail you follow gets no reply (default 3 days · change or turn off per thread from the ⋯ menu · unfollow to stop)",
       "sale": "Account requests · unanswered inquiries (later: call transcribed · automatic stage changes)",
       "share_expiry": "When an external share link expires in 3 days",
       "push_fallback": "Re-sends unread notifications by email when a device push was not delivered",
