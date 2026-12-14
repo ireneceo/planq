@@ -22,6 +22,7 @@ import { splitWorkspaceParam, foreignWorkspaceOf, stripWorkspaceParamFromLocatio
 import PairCodePrompt from './components/Auth/PairCodePrompt';
 import { installRoutePrefetch } from './lib/routePrefetch';
 import MainLayout from './components/Layout/MainLayout';
+import { APP_REDIRECTS } from './routes/appRedirects';
 
 // 사이클 N+17 — 조건부 표시 / idle 시점 mount 컴포넌트는 모두 lazy.
 // 첫 paint 에 안 보이는 (조건 X) 또는 비활성 (toast/alert/PWA banner) 컴포넌트가 main bundle 부담.
@@ -366,7 +367,6 @@ function ShellApp() {
           </ProtectedRoute>
         } />
         {/* 하위 호환 redirect: 이전 북마크 */}
-        <Route path="/todo" element={<Navigate to="/inbox" replace />} />
         {/* N+63 — 알림 feed (Activity Feed). 확인 필요 (/inbox = Action Queue) 와 별도. */}
         <Route path="/notifications" element={
           <ProtectedRoute>
@@ -390,7 +390,6 @@ function ShellApp() {
 
         {/* 통계·분석 redirect 만 (실제 라우트는 아래 /stats/:tab 단일 정의) */}
         {/* NOTE: 공개 마케팅 /insights 는 아래 Landing 블록에서 렌더. 인앱 통계는 /stats/* 로만 진입. */}
-        <Route path="/stats" element={<Navigate to="/stats/overview" replace />} />
 
         {/* 알림 설정은 client 도 접근 가능 — :tab 보다 먼저 매칭 */}
         <Route path="/business/settings/notifications" element={
@@ -497,7 +496,6 @@ function ShellApp() {
         <Route path="/knowledge" element={<Navigate to={{ pathname: '/info', search: window.location.search }} replace />} />
 
         {/* 폐지된 옛 경로 — 위 '이름 대응' 주석 참조 */}
-        <Route path="/records" element={<Navigate to="/docs" replace />} />
         <Route path="/records/:id" element={<RecordToDocRedirect />} />
 
         <Route path="/projects" element={
@@ -662,7 +660,6 @@ function ShellApp() {
         } />
 
         {/* 기존 /billing URL 은 /bills 로 흡수 (북마크 호환) */}
-        <Route path="/billing" element={<Navigate to="/bills" replace />} />
 
         {/* 무료 «내 업무 점검» (2026-12-11, docs/diagnosis/WORK_CHECK_DESIGN.md) — 워크스페이스 멤버 본인 것만 */}
         <Route path="/work-check" element={
@@ -696,7 +693,8 @@ function ShellApp() {
         {/* 📊 통계·분석 — Q-G 사이클 InsightsPage. useParams<{tab}> 가 동작하려면 path 에 :tab 필요 */}
         <Route path="/stats/:tab" element={<ProtectedRoute><MainLayout><InsightsPage /></MainLayout></ProtectedRoute>} />
 
-        <Route path="/admin" element={<Navigate to="/admin/dashboard" replace />} />
+        {/* 옛 주소 → 새 주소 (/todo·/stats·/records·/billing·/admin) — 탭 pane 과 같은 표 한 벌(routes/appRedirects.ts) */}
+        {APP_REDIRECTS.map((r) => <Route key={r.from} path={r.from} element={<Navigate to={r.to} replace />} />)}
         <Route path="/admin/dashboard" element={
           <ProtectedRoute requiredRole={['platform_admin']}>
             <MainLayout><AdminDashboardPage /></MainLayout>

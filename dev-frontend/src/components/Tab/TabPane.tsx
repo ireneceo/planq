@@ -7,6 +7,7 @@ import { MemoryRouter, Routes, Route, Navigate, useLocation } from 'react-router
 import styled from 'styled-components';
 import { TabActiveProvider, TabIdProvider } from '../../contexts/TabActiveContext';
 import { APP_ROUTES } from '../../routes/appRoutes';
+import { APP_REDIRECTS } from '../../routes/appRedirects';
 // ★ 라우트 표의 `roles` 선언을 집행한다 — 여태 이 pane 은 역할을 **읽지 않았다**(2026-09-13 실측).
 import RouteRoleGate from '../Common/RouteRoleGate';
 import UrlMirror from './UrlMirror';
@@ -63,6 +64,8 @@ export default function TabPane({ tab, active }: { tab: Tab; active: boolean }) 
                 ))}
                 <Route path="/sign/:token" element={<PublicSignPage />} />
                 <Route path="/knowledge" element={<KnowledgeRedirect />} />
+                {/* 옛 주소 넘기기 — App.tsx 와 같은 표. 없으면 데스크탑에서 /admin 이 빈 탭이었다(2026-12-14) */}
+                {APP_REDIRECTS.map((r) => <Route key={r.from} path={r.from} element={<Navigate to={r.to} replace />} />)}
                 <Route path="*" element={<Fallback />} />
               </Routes>
             </Suspense>

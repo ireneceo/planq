@@ -5,6 +5,11 @@
 
 
 
+### ✅ 데스크탑에서 /admin 이 빈 탭 — 옛 주소 넘기기를 한 표로 (방 6584fc42 · 2026-12-14 · Irene «AI 테스트: 데스크탑 /admin 본문 비어 있음» · [Opus] · Fable 안 씀 — 화면 이동 버그)
+- 원인: `/admin`→`/admin/dashboard` 넘기기가 App.tsx(폰 라우터)에만 있고 탭 pane(데스크탑·아이패드)에 없었다. `/todo`·`/stats`·`/records`·`/billing` 도 같은 빈 탭.
+- 고침: `routes/appRedirects.ts` 한 표를 App.tsx·TabPane 이 같이 읽음 · `scripts/guard-app-routes.js` 가 App.tsx 에 표 밖 넘기기를 쓰면 실패(양성 대조 /zzz 심어 FAIL 확인).
+- 화면 실측(크롬 1440 탭 모드·390 폰): 두 폭 모두 /admin → /admin/dashboard · [확인용] 26004 를 잠시 파트너 면제로 → «활성 구독 43 · 전체 249 · 무료(내부·테스터·파트너) 1 제외» · 플랜 분포 STARTER 5 + «1 제외» → 원복.
+
 ### ✅ 일정 기본 등록처 설정 · 구글 캘린더 반영 보고 (방 10b5d050 · 2026-12-14 · [Fable] 설계 DESIGN-FIX → 완료 검증 1차 FAIL → 2차 PASS · [Opus] 구현)
 - Irene «일정을 큐에게 묻거나 직접 등록할 때 기본적으로 어디에 등록할지 선택·설정 · 넣은 일정이 구글캘린더에 제대로 가는지 확인».
 - 한 것: 내 업무 환경 «새 일정 기본»(사람×워크스페이스 `business_members.calendar_prefs`) · 직접/Cue/AI 앱 새 일정이 같은 판정(`services/calendarPrefs`) · 구글 반영 결과(화면 저장 뒤 한 줄 · Cue 결과 줄 · AI 앱 결과) · 운영 읽기 점검 SQL.
