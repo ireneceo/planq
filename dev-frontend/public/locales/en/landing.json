@@ -1813,7 +1813,7 @@
       },
       "encryption": {
         "name": "Sensitive data encrypted at rest",
-        "lead": "Mail app passwords, connection tokens, payment integration secrets and refund accounts are encrypted with AES-256 and never sent back to the screen or in responses."
+        "lead": "Mail app passwords, connection tokens, Stripe integration secrets, payroll accounts and refund accounts are encrypted with AES-256 and never sent back to the screen or in responses."
       },
       "visibility": {
         "name": "Visibility and security level per item",
