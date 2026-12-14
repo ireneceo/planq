@@ -14,7 +14,7 @@
 - Irene «일정을 큐에게 묻거나 직접 등록할 때 기본적으로 어디에 등록할지 선택·설정 · 넣은 일정이 구글캘린더에 제대로 가는지 확인».
 - 한 것: 내 업무 환경 «새 일정 기본»(사람×워크스페이스 `business_members.calendar_prefs`) · 직접/Cue/AI 앱 새 일정이 같은 판정(`services/calendarPrefs`) · 구글 반영 결과(화면 저장 뒤 한 줄 · Cue 결과 줄 · AI 앱 결과) · 운영 읽기 점검 SQL.
 - 원인 판정: AI·Cue 일정 기본 «나만» 은 내 구글로만 가서 개인 연결이 없으면 구글 어디에도 없었고, 그걸 알려 주는 곳이 없었다.
-### 답 기다림: 운영 구글 동기화 실제 상태 읽기(이 방에서 «!» 명령) · 이 방 ssh 운영 읽기는 권한 거절(우회 안 함) · 결과가 오면 워크스페이스별 누락 원인(토큰 끊김·권한·개인 연결 없음)을 정리해 고칠 일 판단
+### 답 기다림: 운영 구글 동기화 2차 읽기(gcal-sync-audit-nowhere.sql · 이 방 «!») — 1차 결과(12-14): 팀 구글 연결 0곳 · 개인 연결 6명(오류 0) · 최근 30일 구글 어디에도 없는 일정 5건(ws1 AI 나만 3 · ws1 화면 팀 1 · ws17 화면 팀 1) · 2차로 만든 사람의 개인 연결 유무를 가른다 → 연결 있는데 없음이면 push 실패(고칠 일), 없으면 연결 안내 문제
 - 운영 반영: 다음 배포 때(배포 슬롯 migrate-calendar-prefs.js 가 코드보다 먼저).
 
 ### ✅ Cue 대화 기록·기기 동기화 · 모바일 머리줄 Cue · 검색창/메뉴 층 (방 1360b301 · 2026-12-14 · [Fable] 설계 DESIGN-READY · [Opus] 구현·자체 검증)
@@ -38,11 +38,11 @@
 - Irene 외부 일(따로 카드): ChatGPT Ads Manager 광고 계정 + Pixel ID.
 
 
-### ⏸ 답 기다림: Q note 미팅 준비(사전 메모·자료 보며 미팅) 1단계 구현 시작 여부 (방 d71f140a · 2026-12-14 · [Fable] 기획 DESIGN-READY)
-- Irene «미리 녹음 준비하면서 내용 입력·문서 연결 → 미팅하면서 보게 · 사전 메모를 채팅처럼 · fable이 기획».
-- 기획 `docs/QNOTE_MEETING_PREP_DESIGN.md` — 기존 «준비됨(prepared)» 노트 빈 화면을 준비 공간으로 · 사전 메모(메모/물어볼 것 체크) · 자료 보기 문 · 미팅 중 옆 패널(폰은 «다음 물어볼 것» 한 줄) · 끝난 뒤 «준비한 것 점검» · 일정 상세 «미팅 준비» 진입. 새 표 prep_notes 1개 + 칸 2개(q-note SQLite만).
-- 결정: ① 미팅 중 AI 자동 체크 — 권고 A(직접 체크 + 끝난 뒤 AI 점검) ② 준비 메모 — 권고 A(나만 보기).
-- 답이 오면: 1단계 구현 → 3폭 카나리 qnoteprep → Fable 게이트(생성자 전용·새지 않음·원본 파일 라우트·event_id 격리).
+### 🔄 Q note 미팅 준비 1단계 구현 (방 d71f140a · 2026-12-14 · [Opus] 구현 · [Fable] 기획 DESIGN-READY · Irene «권고대로 ①A ②A»)
+- 기획 `docs/QNOTE_MEETING_PREP_DESIGN.md`. 서버: q-note `prep_notes` 표 + `routers/prep_notes.py`(생성자만) · `llm_service.prep_check` · `sessions.event_id`(같은 일정 = 같은 노트) · 녹음 방식 잠금 · Node `/api/internal/event-access`.
+- 화면: `PrepPanel`·`PrepLiveLayout`(데스크탑 옆 360 / 태블릿·폰 드로어 + `PrepNextStrip`)·`PrepReview`·`usePrepNotes` · 일정 «미팅 정리» → 그 일정 노트. 규칙 `.claude/rules/qnote.md` «미팅 준비».
+- 자체 검증: 서버 실HTTP 31/31 + 10/10 · 점검 품질(dev 4세션) 밖 질문 오판 0/12 · 안 4/4 · 가드(i18n·parity·godfile·rawstorage·draft·uispec) 통과 · 카나리 `--suite qnoteprep` 3폭.
+- 남은 것: Fable 게이트(생성자 전용·새지 않음·원본 파일 라우트·event_id 격리) · 목록 줄 «메모 n» 배지 · Q sale/프로젝트 진입 미리 채우기(2단계로).
 
 ### ⏸ 답 기다림: 롤백 안내에 «되돌리기 전 seal-secrets --revert» 줄 넣기 허락 (방 0d56efdb · 2026-12-14)
 - 무엇: `scripts/deploy-planq.sh` 끝 «Rollback» 안내 + `.claude/commands/배포.md` 롤백 절에 «pq1 이전 코드로 되돌릴 땐 먼저 `node scripts/seal-secrets.js --revert`» 한 줄씩.
