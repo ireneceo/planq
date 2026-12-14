@@ -19,7 +19,11 @@ const LEGACY_AAD = Object.freeze({   // 묶기 전(12-14 1단계 첫 구현) 값
   kb: 'kb_documents.custom_values',
   record: 'q_record_rows.values',
 });
-function aadKb(businessId) { return `kb_documents.custom_values|b${Number(businessId) || 0}`; }
+// Q info 는 문서 id 까지 묶는다(Fable 12-14 3차 — 워크스페이스까지만 묶었더니 동시 저장 두 개로 같은 워크스페이스 남의 비밀 문서 값이 풀렸다).
+//   새 문서는 id 가 없을 때 잠그지 않고 값을 빼 두었다가 만든 직후 id 로 잠근다(models/KbDocument afterCreate).
+function aadKb(businessId, docId) { return `kb_documents.custom_values|b${Number(businessId) || 0}|d${Number(docId) || 0}`; }
+// 옮기기 전용(seal-secrets) — 표 이름만 / 워크스페이스까지만 묶은 옛 값
+function legacyAadsKb(businessId) { return [LEGACY_AAD.kb, `kb_documents.custom_values|b${Number(businessId) || 0}`]; }
 function aadRecord(businessId, recordId) { return `q_record_rows.values|b${Number(businessId) || 0}|q${Number(recordId) || 0}`; }
 
 function asObj(v) {
@@ -137,4 +141,4 @@ function unsealedByColumnChange(prevColumns, nextColumns, values) {
     .map((c) => String(c.id));
 }
 
-module.exports = { LEGACY_AAD, aadKb, aadRecord, normalizeForStore, maskForResponse, openCell, secretIdSet, maskRows, unsealedByColumnChange };
+module.exports = { LEGACY_AAD, legacyAadsKb, aadKb, aadRecord, normalizeForStore, maskForResponse, openCell, secretIdSet, maskRows, unsealedByColumnChange };

@@ -74,9 +74,8 @@ function affected(meta) {
   return Number(meta.affectedRows != null ? meta.affectedRows : meta.changedRows) || 0;
 }
 
-/** JSON 칸(비밀 칸) 한 행. aad = 이 행 자리(워크스페이스·표)에 묶인 값 — services/secretCells.aadKb/aadRecord. */
-function judgeCells(values, columns, kind, aad) {
-  const legacyAad = secretCells.LEGACY_AAD[kind];   // 묶기 전 값 — 옮기기(--apply·--rotate) 대상
+/** JSON 칸(비밀 칸) 한 행. aad = 이 행 자리(Q info 문서 · 표)에 묶인 값 — services/secretCells.aadKb/aadRecord. */
+function judgeCells(values, columns, kind, aad, legacyAads) {   // legacyAads = 묶기 전 값들 — 옮기기(--apply·--rotate) 대상
   const vals = asObj(values);
   const cols = asObj(columns) || [];
   const counts = { sealed: 0, sealedOld: 0, plain: 0, fail: 0 };
@@ -89,7 +88,8 @@ function judgeCells(values, columns, kind, aad) {
     if (keyring.isSealed(v)) {
       let plain; let unbound = false;
       try { plain = keyring.open(v, 'vault', aad); } catch {
-        try { plain = keyring.open(v, 'vault', legacyAad); unbound = true; } catch { counts.fail += 1; continue; }
+        for (const la of legacyAads) { try { plain = keyring.open(v, 'vault', la); unbound = true; break; } catch { /* 다음 */ } }
+        if (!unbound) { counts.fail += 1; continue; }
       }
       const old = unbound || keyring.keyIdOf(v) !== keyring.currentKeyId();
       counts[old ? 'sealedOld' : 'sealed'] += 1;
@@ -123,8 +123,9 @@ function judgeCells(values, columns, kind, aad) {
         : `SELECT r.id, r.\`${col}\` v, q.columns cols, q.business_id biz, q.id qid FROM q_record_rows r JOIN q_records q ON q.id = r.q_record_id`;
       const [rows] = await sequelize.query(sql);
       for (const row of rows) {
-        const aad = e.cells === 'kb' ? secretCells.aadKb(row.biz) : secretCells.aadRecord(row.biz, row.qid);
-        const j = judgeCells(row.v, row.cols, e.cells, aad);
+        const aad = e.cells === 'kb' ? secretCells.aadKb(row.biz, row.id) : secretCells.aadRecord(row.biz, row.qid);
+        const legacy = e.cells === 'kb' ? secretCells.legacyAadsKb(row.biz) : [secretCells.LEGACY_AAD.record];
+        const j = judgeCells(row.v, row.cols, e.cells, aad, legacy);
         for (const k of Object.keys(j.counts)) c[k] += j.counts[k];
         if (j.counts.fail) fails.push(`${key}#${row.id}`);
         if (WRITE && j.next) {

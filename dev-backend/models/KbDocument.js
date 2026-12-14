@@ -265,26 +265,54 @@ KbDocument.addHook('beforeSave', (doc) => {
 async function sealKbSecretCells(doc, options) {
   if (!doc.changed('custom_values') && !doc.changed('custom_columns')) return;
   const secretCells = require('../services/secretCells');
-  // ★ 직전 값은 **DB 에서** 읽는다 — 사람이 보낸 'pq1:…' 를 «이미 잠긴 값» 으로 믿지 않기 위한 기준(Fable 12-14 FAIL).
-  //   인스턴스의 previous() 는 같은 객체를 고쳐 쓴 경우 이미 바뀌어 있을 수 있다.
   const t = options && options.transaction;
-  const dbRow = (!doc.isNewRecord && doc.id)
-    ? await KbDocument.findByPk(doc.id, { attributes: ['custom_columns', 'custom_values'], transaction: t, hooks: false })
-    : null;
-  let cols = doc.get('custom_columns');
-  if (cols === undefined) cols = dbRow ? dbRow.custom_columns : null;
-  let vals = doc.get('custom_values');
-  if (vals === undefined) vals = dbRow ? dbRow.custom_values : null;
-  let biz = doc.get('business_id');
-  if (biz === undefined && !doc.isNewRecord && doc.id) {
-    const b = await KbDocument.findByPk(doc.id, { attributes: ['business_id'], transaction: t, hooks: false });
-    biz = b ? b.business_id : null;
+  // ── 새 문서: id 가 없어 자리(문서)에 묶을 수 없다 → 비밀 칸 값은 빼 두고(평문을 DB 에 쓰지 않음) 만든 직후 잠근다
+  if (doc.isNewRecord || !doc.id) {
+    const vals = doc.get('custom_values');
+    const obj = (vals && typeof vals === 'object' && !Array.isArray(vals)) ? vals : null;
+    if (!obj) return;
+    const secret = secretCells.secretIdSet(doc.get('custom_columns'), obj);
+    const pending = {};
+    const rest = { ...obj };
+    for (const id of secret) {
+      if (rest[id] != null && rest[id] !== '') { pending[id] = rest[id]; delete rest[id]; }
+    }
+    if (Object.keys(pending).length) { doc._pendingSecretCells = pending; doc.set('custom_values', rest); }
+    return;
   }
-  const r = secretCells.normalizeForStore(cols, vals, secretCells.aadKb(biz), dbRow ? dbRow.custom_values : null, dbRow ? dbRow.custom_columns : null);
-  if (r.changed) doc.set('custom_values', r.values);
+  // ── 고치기: 판정 기준은 **DB** — 이번 저장이 바꾸지 않는 쪽(칸 정의 또는 값)은 요청이 읽어 둔 사본이 아니라 DB 의 것을 쓴다.
+  //   (동시 저장 두 개가 서로 옛 사본으로 판정해 «비밀 칸 + 안 잠긴 값» 을 남겼다 — Fable 12-14 3차.
+  //    그래도 남는 경합은 이 문서 안의 값뿐이고, AAD 가 문서에 묶여 옮겨 온 암호문은 «보기» 에서 풀리지 않는다.)
+  const dbRow = await KbDocument.findByPk(doc.id, { attributes: ['business_id', 'custom_columns', 'custom_values'], transaction: t, hooks: false });
+  if (!dbRow) return;
+  const cols = doc.changed('custom_columns') ? doc.get('custom_columns') : dbRow.custom_columns;
+  const vals = doc.changed('custom_values') ? doc.get('custom_values') : dbRow.custom_values;
+  const r = secretCells.normalizeForStore(cols, vals, secretCells.aadKb(dbRow.business_id, doc.id), dbRow.custom_values, dbRow.custom_columns);
+  if (r.changed || !doc.changed('custom_values')) doc.set('custom_values', r.values);
+}
+async function sealKbPendingAfterCreate(doc, options) {
+  const pending = doc._pendingSecretCells;
+  if (!pending) return;
+  delete doc._pendingSecretCells;
+  const keyring = require('../services/keyring');
+  const secretCells = require('../services/secretCells');
+  const aad = secretCells.aadKb(doc.business_id, doc.id);
+  const next = { ...(doc.get('custom_values') || {}) };
+  for (const [k, v] of Object.entries(pending)) next[k] = keyring.seal(typeof v === 'string' ? v : JSON.stringify(v), 'vault', aad);
+  await KbDocument.update({ custom_values: next }, { where: { id: doc.id }, transaction: options && options.transaction, hooks: false });
+  doc.setDataValue('custom_values', next);
+  if (doc._previousDataValues) doc._previousDataValues.custom_values = next;
 }
 KbDocument.addHook('beforeSave', sealKbSecretCells);
+KbDocument.addHook('afterCreate', sealKbPendingAfterCreate);
 KbDocument.addHook('beforeBulkCreate', async (docs, options) => { for (const d of docs) await sealKbSecretCells(d, options); });
+KbDocument.addHook('afterBulkCreate', async (docs, options) => {
+  for (const d of docs) {
+    if (!d._pendingSecretCells) continue;
+    if (!d.id) throw new Error('kb bulkCreate: 비밀 칸 값을 잠글 문서 id 가 없다');   // 값을 잃느니 실패
+    await sealKbPendingAfterCreate(d, options);
+  }
+});
 KbDocument.prototype.toJSON = function toJSONMaskSecrets() {
   const o = Model.prototype.toJSON.call(this);
   if (o && Object.prototype.hasOwnProperty.call(o, 'custom_values') && o.custom_values) {
