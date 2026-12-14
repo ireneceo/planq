@@ -9,42 +9,50 @@ const COST_KRW = { kakao: 13, whatsapp: 16 };   // 추정 — 알림톡 13원(1�
 
 function env(k) { return (process.env[k] || '').trim(); }
 
+const { templateId } = require('./templates');
+
+// 발신 채널(카카오 발신프로필) — 용도마다 고른다. 지금은 PlanQ 채널 하나(A-1·A-2). 고객 알림(B)은 따로 둔다(v3 §2 — 한 업체의 신고가 직원 알림까지 끊지 않게).
+//   KAKAO_PFID_BIZ 는 아직 만들지 않는다(솔라피 답 뒤) — 없으면 biz 용도는 «준비 안 됨».
+function senderProfile(purpose) {
+  if (purpose === 'biz') return env('KAKAO_PFID_BIZ') ? { name: 'planq_biz', pfId: env('KAKAO_PFID_BIZ') } : null;
+  return env('KAKAO_PFID') ? { name: 'planq', pfId: env('KAKAO_PFID') } : null;
+}
+
 const kakao = {
-  configured() { return !!(env('SOLAPI_API_KEY') && env('SOLAPI_API_SECRET') && env('KAKAO_PFID') && env('KAKAO_TPL_ALERT')); },
-  template(kind) {
-    return { alert: env('KAKAO_TPL_ALERT'), bundle: env('KAKAO_TPL_BUNDLE') || env('KAKAO_TPL_ALERT'), verify: env('KAKAO_TPL_VERIFY') }[kind] || '';
-  },
+  // generic 양식(제목 없음)이 있어야 보낼 수 있다 — 다른 양식이 없으면 generic 으로 떨어진다
+  configured() { return !!(env('SOLAPI_API_KEY') && env('SOLAPI_API_SECRET') && senderProfile('alert') && templateId('kakao', 'generic')); },
   authHeader() {
     const date = new Date().toISOString();
     const salt = crypto.randomBytes(16).toString('hex');
     const sig = crypto.createHmac('sha256', env('SOLAPI_API_SECRET')).update(date + salt).digest('hex');
     return `HMAC-SHA256 apiKey=${env('SOLAPI_API_KEY')}, date=${date}, salt=${salt}, signature=${sig}`;
   },
-  // vars: { '#{워크스페이스}': '…', … } — 템플릿 변수 이름 그대로
-  async send({ to, kind, vars }) {
-    const templateId = this.template(kind);
-    if (!templateId) return { ok: false, ours: true, status: 0, error: `template_missing:${kind}` };
+  // code: templates.CODES 의 양식 이름 · vars: { '#{워크스페이스}': '…', … } — 템플릿 빈칸 이름 그대로 · purpose: 발신 채널 고르기
+  async send({ to, code, vars, purpose = 'alert' }) {
+    const tpl = templateId('kakao', code);
+    if (!tpl) return { ok: false, ours: true, status: 0, error: `template_missing:${code}` };
+    const sender = senderProfile(purpose);
+    if (!sender) return { ok: false, ours: true, status: 0, error: `sender_missing:${purpose}` };
     const body = {
       message: {
         to: to.replace(/^\+82/, '0').replace(/^\+/, ''),
         ...(env('SOLAPI_FROM') ? { from: env('SOLAPI_FROM') } : {}),
         type: 'ATA',
-        kakaoOptions: { pfId: env('KAKAO_PFID'), templateId, variables: vars, disableSms: true },   // ★ 문자 대체 끄기 — 요청마다(§11 비차단 8)
+        kakaoOptions: { pfId: sender.pfId, templateId: tpl, variables: vars, disableSms: true },   // ★ 문자 대체 끄기 — 요청마다(§11 비차단 8)
       },
     };
-    return postJson('https://api.solapi.com/messages/v4/send', body, { Authorization: this.authHeader() }, (j) => j && (j.messageId || j.groupId));
+    const r = await postJson('https://api.solapi.com/messages/v4/send', body, { Authorization: this.authHeader() }, (j) => j && (j.messageId || j.groupId));
+    return { ...r, sender: sender.name };
   },
 };
 
 const whatsapp = {
-  configured() { return !!(env('WA_PHONE_NUMBER_ID') && env('WA_ACCESS_TOKEN') && env('WA_TPL_ALERT')); },
-  template(kind) {
-    return { alert: env('WA_TPL_ALERT'), bundle: env('WA_TPL_BUNDLE') || env('WA_TPL_ALERT'), verify: env('WA_TPL_VERIFY') }[kind] || '';
-  },
-  // params: 본문 변수 배열(순서대로) · buttonParam: URL 버튼 꼬리(경로) 또는 인증 코드
-  async send({ to, kind, params, buttonParam, lang }) {
-    const name = this.template(kind);
-    if (!name) return { ok: false, ours: true, status: 0, error: `template_missing:${kind}` };
+  configured() { return !!(env('WA_PHONE_NUMBER_ID') && env('WA_ACCESS_TOKEN') && templateId('whatsapp', 'generic')); },
+  // params: 본문 빈칸 배열(순서대로) · buttonParam: URL 버튼 꼬리(경로) 또는 인증 코드
+  async send({ to, code, params, buttonParam, lang, purpose = 'alert' }) {
+    if (purpose === 'biz') return { ok: false, ours: true, status: 0, error: 'sender_missing:biz' };   // 고객 알림 WhatsApp 은 보류(v3 §1)
+    const name = templateId('whatsapp', code);
+    if (!name) return { ok: false, ours: true, status: 0, error: `template_missing:${code}` };
     const components = [{ type: 'body', parameters: params.map((text) => ({ type: 'text', text: String(text) })) }];
     if (buttonParam) components.push({ type: 'button', sub_type: 'url', index: '0', parameters: [{ type: 'text', text: String(buttonParam) }] });
     const body = {
@@ -52,8 +60,9 @@ const whatsapp = {
       template: { name, language: { code: lang === 'en' ? 'en' : 'ko' }, components },
     };
     const ver = env('WA_GRAPH_VERSION') || 'v21.0';
-    return postJson(`https://graph.facebook.com/${ver}/${env('WA_PHONE_NUMBER_ID')}/messages`, body,
+    const r = await postJson(`https://graph.facebook.com/${ver}/${env('WA_PHONE_NUMBER_ID')}/messages`, body,
       { Authorization: `Bearer ${env('WA_ACCESS_TOKEN')}` }, (j) => j && j.messages && j.messages[0] && j.messages[0].id);
+    return { ...r, sender: 'planq_wa' };
   },
 };
 
@@ -74,4 +83,4 @@ async function postJson(url, body, headers, pickId) {
 }
 
 const PROVIDERS = { kakao, whatsapp };
-module.exports = { PROVIDERS, COST_KRW, configured: (ch) => !!PROVIDERS[ch] && PROVIDERS[ch].configured() };
+module.exports = { PROVIDERS, COST_KRW, senderProfile, configured: (ch) => !!PROVIDERS[ch] && PROVIDERS[ch].configured() };

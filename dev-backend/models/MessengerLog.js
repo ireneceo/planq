@@ -10,10 +10,16 @@ MessengerLog.init({
   user_id: { type: DataTypes.INTEGER, allowNull: true },
   business_id: { type: DataTypes.INTEGER, allowNull: true },
   channel: { type: DataTypes.ENUM('kakao', 'whatsapp'), allowNull: false },
-  kind: { type: DataTypes.ENUM('alert', 'verify'), allowNull: false, defaultValue: 'alert' },
+  // 용도: alert = 안 읽은 업무 알림(A-1) · verify = 번호 확인 코드 · account = 결제·체험 안내(A-2) · biz = 워크스페이스가 고객에게(B — 아직 없음)
+  kind: { type: DataTypes.ENUM('alert', 'verify', 'account', 'biz'), allowNull: false, defaultValue: 'alert' },
+  recipient_type: { type: DataTypes.ENUM('user', 'client_contact', 'booker'), allowNull: false, defaultValue: 'user' },
+  sender_profile: { type: DataTypes.STRING(40), allowNull: true },   // 보낸 발신 채널 이름(카카오 pfId 묶음 — 'planq' 등) · 번호·키 아님
+  event_key: { type: DataTypes.STRING(160), allowNull: true },       // 사건당 한 번(UNIQUE event_key+channel) — 결제·체험 안내
+  send_after: { type: DataTypes.DATE, allowNull: true },             // status=queued 일 때 이 시각 뒤에 보낸다(밤에 생긴 안내 → 아침 9시)
+  payload: { type: DataTypes.JSON, allowNull: true },                // queued 일 때 문구 변수(워크스페이스 이름·날짜 — 번호 없음)
   notification_ids: { type: DataTypes.JSON, allowNull: true },
   template: { type: DataTypes.STRING(60), allowNull: true },
-  status: { type: DataTypes.ENUM('sent', 'failed', 'skipped'), allowNull: false },
+  status: { type: DataTypes.ENUM('sent', 'failed', 'skipped', 'queued'), allowNull: false },
   skip_reason: { type: DataTypes.STRING(40), allowNull: true },
   provider_message_id: { type: DataTypes.STRING(120), allowNull: true },
   status_code: { type: DataTypes.INTEGER, allowNull: true },
@@ -25,6 +31,8 @@ MessengerLog.init({
     { fields: ['user_id', 'created_at'] },
     { fields: ['business_id', 'created_at'] },
     { fields: ['status', 'created_at'] },
+    { unique: true, fields: ['event_key', 'channel'], name: 'messenger_logs_event_key_channel' },
+    { fields: ['status', 'send_after'], name: 'messenger_logs_status_send_after' },
   ],
 });
 

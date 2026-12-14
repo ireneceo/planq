@@ -162,6 +162,10 @@ async function runDailyTrialCron() {
     }
   }
 
+  // 체험 종료 7일 전·1일 전 카카오톡·WhatsApp 안내(대표가 번호를 연결했을 때만 · 메일은 위에서 그대로) — v3 A-2a
+  try { stats.messenger_trial_end_queued = await require('./messenger/account').queueTrialEndAlerts(now); }
+  catch (e) { console.warn('[trial] messenger queue', e.message); }
+
   return stats;
 }
 

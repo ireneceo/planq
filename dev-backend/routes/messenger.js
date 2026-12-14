@@ -4,7 +4,7 @@
 //   POST   /api/messenger/:channel/start   — { phone, consent } 그 메신저로 6자리 코드 발송 (외부 발송 — 화면이 번호를 적어 확인받는다)
 //   POST   /api/messenger/:channel/confirm — { code } 연결
 //   DELETE /api/messenger/:channel         — 끊기(즉시 발송 0)
-//   PUT    /api/messenger/settings         — { delay_min: 1|5|30, quiet_on }
+//   PUT    /api/messenger/settings         — { delay_min: 1|5|30, quiet_on, account_on(결제·체험 안내 — 대표, 기본 켬) }
 const express = require('express');
 const router = express.Router();
 const { authenticateToken } = require('../middleware/auth');
@@ -22,7 +22,7 @@ const confirmLimiter = perUserLimiter('messenger-confirm', { windowMs: 60 * 1000
 async function settingsOf(userId) {
   const { MessengerSetting } = require('../models');
   const s = await MessengerSetting.findByPk(userId);
-  return { delay_min: s ? s.delay_min : 5, quiet_on: s ? !!s.quiet_on : false };
+  return { delay_min: s ? s.delay_min : 5, quiet_on: s ? !!s.quiet_on : false, account_on: s ? s.account_on !== false : true };
 }
 
 router.get('/', authenticateToken, async (req, res, next) => {
@@ -37,6 +37,7 @@ router.get('/', authenticateToken, async (req, res, next) => {
       settings: await settingsOf(req.user.id),
       kinds: MESSENGER_KINDS,
       eligible: await contacts.isEligibleAccount(req.user.id),
+      is_owner: await contacts.isOwnerSomewhere(req.user.id),
     });
   } catch (err) { next(err); }
 });
@@ -87,6 +88,7 @@ router.put('/settings', authenticateToken, async (req, res, next) => {
     const next_ = {
       delay_min: req.body?.delay_min != null ? delay : cur.delay_min,
       quiet_on: req.body?.quiet_on != null ? !!req.body.quiet_on : cur.quiet_on,
+      account_on: req.body?.account_on != null ? !!req.body.account_on : cur.account_on,
     };
     await MessengerSetting.upsert({ user_id: req.user.id, ...next_ });
     return successResponse(res, next_);

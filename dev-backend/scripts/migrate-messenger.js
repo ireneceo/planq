@@ -78,6 +78,32 @@ async function tableExists(t) { return (await q('SHOW TABLES LIKE ?', [t])).leng
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`);
     else console.log(`${TAG} messenger_verify_logs 이미 있음 — skip`);
 
+    // ── v3(2026-12-14) 결제·체험 안내(A-2a) · 발신 채널·받는 사람 종류(고객 알림 B 대비) · 예약 발송 줄 ──
+    const kindCol = (await q("SHOW COLUMNS FROM `messenger_logs` LIKE 'kind'"))[0];
+    if (kindCol && !/'account'/.test(kindCol.Type)) {
+      await run('messenger_logs.kind ENUM + account,biz', "ALTER TABLE `messenger_logs` MODIFY `kind` ENUM('alert','verify','account','biz') NOT NULL DEFAULT 'alert'");
+    } else console.log(`${TAG} messenger_logs.kind 이미 확장됨 — skip`);
+    const stCol = (await q("SHOW COLUMNS FROM `messenger_logs` LIKE 'status'"))[0];
+    if (stCol && !/'queued'/.test(stCol.Type)) {
+      await run('messenger_logs.status ENUM + queued', "ALTER TABLE `messenger_logs` MODIFY `status` ENUM('sent','failed','skipped','queued') NOT NULL");
+    } else console.log(`${TAG} messenger_logs.status 이미 확장됨 — skip`);
+    const addCol = async (table, name, ddl) => {
+      if (!(await q(`SHOW COLUMNS FROM \`${table}\` LIKE '${name}'`)).length) await run(`${table}.${name} 추가`, `ALTER TABLE \`${table}\` ADD COLUMN ${ddl}`);
+      else console.log(`${TAG} ${table}.${name} 이미 있음 — skip`);
+    };
+    await addCol('messenger_logs', 'recipient_type', "`recipient_type` ENUM('user','client_contact','booker') NOT NULL DEFAULT 'user'");
+    await addCol('messenger_logs', 'sender_profile', '`sender_profile` VARCHAR(40) NULL');
+    await addCol('messenger_logs', 'event_key', '`event_key` VARCHAR(160) NULL');
+    await addCol('messenger_logs', 'send_after', '`send_after` DATETIME NULL');
+    await addCol('messenger_logs', 'payload', '`payload` JSON NULL');
+    if (!(await q("SHOW INDEX FROM `messenger_logs` WHERE Key_name = 'messenger_logs_event_key_channel'")).length) {
+      await run('messenger_logs UNIQUE(event_key, channel)', 'ALTER TABLE `messenger_logs` ADD UNIQUE KEY `messenger_logs_event_key_channel` (`event_key`,`channel`)');
+    } else console.log(`${TAG} messenger_logs_event_key_channel 이미 있음 — skip`);
+    if (!(await q("SHOW INDEX FROM `messenger_logs` WHERE Key_name = 'messenger_logs_status_send_after'")).length) {
+      await run('messenger_logs INDEX(status, send_after)', 'ALTER TABLE `messenger_logs` ADD KEY `messenger_logs_status_send_after` (`status`,`send_after`)');
+    } else console.log(`${TAG} messenger_logs_status_send_after 이미 있음 — skip`);
+    await addCol('messenger_settings', 'account_on', '`account_on` TINYINT(1) NOT NULL DEFAULT 1');
+
     console.log(`${TAG} 끝`);
     process.exit(0);
   } catch (e) {

@@ -2072,14 +2072,20 @@
       "error_message",
       "cost_krw",
       "created_at",
-      "updated_at"
+      "updated_at",
+      "recipient_type",
+      "sender_profile",
+      "event_key",
+      "send_after",
+      "payload"
     ],
     "messenger_settings": [
       "user_id",
       "delay_min",
       "quiet_on",
       "created_at",
-      "updated_at"
+      "updated_at",
+      "account_on"
     ],
     "messenger_verify_logs": [
       "id",

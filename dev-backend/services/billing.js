@@ -1017,6 +1017,8 @@ async function runDailyBillingCron() {
     );
     try { require('./plan').invalidateBusinessCache(s.business_id); } catch { /* noop */ }
     stats.past_due_to_grace += 1;
+    // 결제 기한 지남 카카오톡·WhatsApp 안내(대표가 번호를 연결했을 때만 · 밤이면 아침 9시) — v3 A-2a. 실패해도 청구 흐름은 그대로
+    try { await require('./messenger/account').queuePayOverdue(s, endsAt, now); } catch (e) { console.warn('[billing cron messenger]', e.message); }
   }
 
   // 3) grace 만료 → demoted (Free 강등)

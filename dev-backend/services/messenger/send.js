@@ -16,8 +16,14 @@ function devAllowed(e164) {
   return list.includes(e164);
 }
 
+// fields._row_id 가 있으면 그 줄(결제·체험 안내 예약 줄)을 결과로 덮는다 — 사건 하나 = 채널마다 한 줄
 async function log(fields) {
-  try { await require('../../models').MessengerLog.create(fields); } catch (e) { console.warn('[messenger log]', e.message); }
+  try {
+    const { MessengerLog } = require('../../models');
+    const { _row_id: rowId, ...rest } = fields;
+    if (rowId) await MessengerLog.update(rest, { where: { id: rowId } });
+    else await MessengerLog.create(rest);
+  } catch (e) { console.warn('[messenger log]', e.message); }
 }
 
 async function pauseChannel(ch, why) {
@@ -40,41 +46,50 @@ function fmtTime(date, lang, tz) {
   } catch { return ''; }
 }
 
-/** 알림 한 통(alert) 또는 묶음(bundle). content = { workspace, title, count, path, time } */
-async function sendAlert({ userId, businessId, channel, to, kind, content, lang, notificationIds }) {
-  const base = { user_id: userId, business_id: businessId, channel, kind: 'alert', notification_ids: notificationIds, template: kind };
+const T = require('./templates');
+
+// 공통 — 양식 하나를 한 번호로. 기록(base)은 호출부가 정한다(kind·template·event_key 등).
+async function deliver({ channel, to, code, values, path, lang, purpose, base }) {
   if (!configured(channel)) { await log({ ...base, status: 'skipped', skip_reason: 'no_key' }); return { skipped: 'no_key' }; }
   if (!channelReady(channel)) { await log({ ...base, status: 'skipped', skip_reason: 'paused' }); return { skipped: 'paused' }; }
   if (!devAllowed(to)) { await log({ ...base, status: 'skipped', skip_reason: 'dev_not_allowed' }); return { skipped: 'dev_not_allowed' }; }
   const p = PROVIDERS[channel];
-  const ws = String(content.workspace || 'PlanQ').slice(0, 30);
+  const built = T.buildVars(channel, code, values, path);
   const r = channel === 'kakao'
-    ? await p.send({ to, kind, vars: kind === 'bundle'
-      ? { '#{워크스페이스}': ws, '#{건수}': String(content.count), '#{제목}': content.title, '#{경로}': content.path }
-      : { '#{워크스페이스}': ws, '#{제목}': content.title, '#{시각}': content.time, '#{경로}': content.path } })
-    : await p.send({ to, kind, lang, buttonParam: content.path,
-      params: kind === 'bundle' ? [ws, String(content.count), content.title] : [ws, content.title, content.time] });
+    ? await p.send({ to, code, vars: built.vars, purpose })
+    : await p.send({ to, code, lang, purpose, params: built.params, buttonParam: built.buttonParam });
+  const sender = r.sender || null;
   if (r.ok) {
-    await log({ ...base, status: 'sent', provider_message_id: r.id, status_code: r.status, cost_krw: COST_KRW[channel] });
+    await log({ ...base, template: code, sender_profile: sender, status: 'sent', provider_message_id: r.id, status_code: r.status, cost_krw: COST_KRW[channel] });
     return { ok: true };
   }
-  await log({ ...base, status: 'failed', status_code: r.status || null, error_message: r.error });
+  await log({ ...base, template: code, sender_profile: sender, status: 'failed', status_code: r.status || null, error_message: r.error });
   if (r.ours) await pauseChannel(channel, r.error);
   return { failed: true, ours: !!r.ours };
 }
 
-async function sendVerifyCode({ userId, channel, to, code, lang }) {
-  const base = { user_id: userId, business_id: null, channel, kind: 'verify', template: 'verify' };
-  if (!channelReady(channel)) { await log({ ...base, status: 'skipped', skip_reason: 'paused' }); return { skipped: 'channel_not_ready' }; }
-  if (!devAllowed(to)) { await log({ ...base, status: 'skipped', skip_reason: 'dev_not_allowed' }); return { skipped: 'dev_not_allowed' }; }
-  const p = PROVIDERS[channel];
-  const r = channel === 'kakao'
-    ? await p.send({ to, kind: 'verify', vars: { '#{인증번호}': code } })
-    : await p.send({ to, kind: 'verify', lang, params: [code], buttonParam: code });
-  if (r.ok) { await log({ ...base, status: 'sent', provider_message_id: r.id, status_code: r.status, cost_krw: COST_KRW[channel] }); return { ok: true }; }
-  await log({ ...base, status: 'failed', status_code: r.status || null, error_message: r.error });
-  if (r.ours) await pauseChannel(channel, r.error);
-  return { ok: false };
+/** 안 읽은 업무 알림 한 통 또는 묶음. content = { workspace, title, titleMasked, eventKind, count, path, time } */
+async function sendAlert({ userId, businessId, channel, to, bundle, content, lang, notificationIds }) {
+  const code = T.pickAlertTemplate(channel, { eventKind: content.eventKind, titleMasked: content.titleMasked, bundle });
+  const base = { user_id: userId, business_id: businessId, channel, kind: 'alert', recipient_type: 'user', notification_ids: notificationIds, template: code };
+  return deliver({
+    channel, to, code, lang, purpose: 'alert', base, path: content.path,
+    values: { 워크스페이스: String(content.workspace || 'PlanQ').slice(0, 30), 제목: content.title, 시각: content.time, 건수: content.count },
+  });
 }
 
-module.exports = { sendAlert, sendVerifyCode, channelReady, devAllowed, fmtTime, _pausedUntil: pausedUntil };
+/** 결제·체험 안내(A-2) — 예약 줄(queued, rowId)을 결과(sent/failed/skipped)로 덮는다. */
+async function sendAccount({ userId, businessId, channel, to, code, values, path, lang, rowId }) {
+  const base = { _row_id: rowId, user_id: userId, business_id: businessId, channel, kind: 'account', recipient_type: 'user', template: code, skip_reason: null };
+  return deliver({ channel, to, code, values, path, lang, purpose: 'account', base });
+}
+
+async function sendVerifyCode({ userId, channel, to, code, lang }) {
+  const base = { user_id: userId, business_id: null, channel, kind: 'verify', recipient_type: 'user', template: 'verify' };
+  if (!channelReady(channel)) { await log({ ...base, status: 'skipped', skip_reason: 'paused' }); return { skipped: 'channel_not_ready' }; }
+  if (!devAllowed(to)) { await log({ ...base, status: 'skipped', skip_reason: 'dev_not_allowed' }); return { skipped: 'dev_not_allowed' }; }
+  const r = await deliver({ channel, to, code: 'verify', values: { 인증번호: code }, lang, purpose: 'verify', base });
+  return r.ok ? { ok: true } : { ok: false };
+}
+
+module.exports = { sendAlert, sendAccount, sendVerifyCode, channelReady, devAllowed, fmtTime, _pausedUntil: pausedUntil };

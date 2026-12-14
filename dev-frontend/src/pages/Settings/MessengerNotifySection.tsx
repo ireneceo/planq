@@ -22,9 +22,10 @@ const DELAYS = [1, 5, 30];
 interface Contact { channel: Ch; phone_masked: string; verified: boolean; needs_check: boolean }
 interface Status {
   channels: Record<Ch, { ready: boolean; contact: Contact | null }>;
-  settings: { delay_min: number; quiet_on: boolean };
+  settings: { delay_min: number; quiet_on: boolean; account_on: boolean };
   kinds: string[];
   eligible: boolean;
+  is_owner?: boolean;
 }
 
 const MessengerNotifySection: React.FC<{ businessId: number }> = ({ businessId }) => {
@@ -177,6 +178,22 @@ const MessengerNotifySection: React.FC<{ businessId: number }> = ({ businessId }
               </Switch>
             </AutoSaveField>
           </OptRow>
+          {st.is_owner && (
+            <OptRow>
+              <OptLabel>
+                {t('notifications.messenger.accountLabel')}
+                <OptHint>{t('notifications.messenger.accountHint')}</OptHint>
+              </OptLabel>
+              <AutoSaveField type="toggle" onSave={persistSettings}>
+                <Switch type="button" role="switch" aria-checked={st.settings.account_on} $on={st.settings.account_on}
+                  aria-label={t('notifications.messenger.accountLabel') as string}
+                  onClick={() => stageSettings({ account_on: !st.settings.account_on })}
+                  data-testid="messenger-account">
+                  <SwitchKnob $on={st.settings.account_on} />
+                </Switch>
+              </AutoSaveField>
+            </OptRow>
+          )}
         </>
       )}
       <Note>{t('notifications.messenger.footNote')}</Note>
@@ -311,7 +328,8 @@ const KindRow = styled.div<{ $n: number }>`
 const KindLabel = styled.div`font-size: 0.8125rem; color: #0F172A; min-width: 0;`;
 const Cell = styled.div`display: flex; justify-content: center;`;
 const OptRow = styled.div`display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;`;
-const OptLabel = styled.div`font-size: 0.8125rem; color: #334155;`;
+const OptLabel = styled.div`font-size: 0.8125rem; color: #334155; flex: 1 1 220px; min-width: 0;`;
+const OptHint = styled.div`margin-top: 2px; font-size: 0.75rem; color: #64748b; line-height: 1.45;`;
 const Note = styled.div`font-size: 0.75rem; color: #64748B; line-height: 1.5;`;
 const Hint = styled.div`font-size: 0.75rem; color: #64748B; margin-top: 4px; line-height: 1.45;`;
 const ErrorLine = styled.div`padding: 8px 12px; background: #FEF2F2; border: 1px solid #FECACA; color: #991B1B; border-radius: 8px; font-size: 0.75rem;`;

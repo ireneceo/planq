@@ -254,14 +254,14 @@
       "delayLabel": "Send if still unread after",
       "delayMin": "{{n}} min",
       "quietLabel": "Don't send between 10 PM and 8 AM",
-      "footNote": "Only the alert title and workspace name are sent (details stay in PlanQ). Titles of confidential or only-me items are hidden too. Alerts you've already read in the app or on another device aren't sent. Up to 20 a day per person · not sent on trial or free plans.",
-      "notEligible": "Messenger alerts are for member accounts of a paid-plan workspace (not trial or free plans).",
+      "footNote": "Only the alert title and workspace name are sent (details stay in PlanQ). Titles of confidential or only-me items are hidden too. Alerts you've already read in the app or on another device aren't sent. Up to 20 a day per person · work alerts aren't sent on trial or free plans (owners' billing and trial notices are).",
+      "notEligible": "Messenger alerts are for member accounts of a paid-plan workspace and owners of a workspace on trial.",
       "connectTitle": "Connect {{ch}}",
       "phoneLabel": "Mobile number",
       "phoneHint": "We'll send a 6-digit code to {{ch}} on this number. For numbers outside Korea, start with + and the country code.",
       "consent": {
-        "kakao": "I want PlanQ alerts on KakaoTalk at this number. The alert title and workspace name pass through Kakao (sent via Solapi). You can turn this off anytime.",
-        "whatsapp": "I want PlanQ alerts on WhatsApp at this number. The alert title and workspace name pass through Meta (WhatsApp). You can turn this off anytime."
+        "kakao": "I want PlanQ alerts and billing/account notices on KakaoTalk at this number. The alert title and workspace name pass through Kakao (sent via Solapi). You can turn this off anytime.",
+        "whatsapp": "I want PlanQ alerts and billing/account notices on WhatsApp at this number. The alert title and workspace name pass through Meta (WhatsApp). You can turn this off anytime."
       },
       "sendCode": "Send code",
       "sendConfirmTitle": "Send verification code",
@@ -291,7 +291,9 @@
         "kind_not_supported": "This alert can't be sent to messengers.",
         "invalid_delay": "That time value isn't valid."
       },
-      "phonePlaceholder": "+1 415 555 0123"
+      "phonePlaceholder": "+1 415 555 0123",
+      "accountLabel": "Also send billing and trial notices",
+      "accountHint": "Owners only — once when a payment is overdue, and 7 days and 1 day before a trial ends (alongside the email). Notices created at night are sent at 9 AM."
     },
     "workHours": {
       "title": "Notify me only during work hours",

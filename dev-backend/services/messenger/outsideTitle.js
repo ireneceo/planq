@@ -1,7 +1,7 @@
 // 메신저(카카오·Meta 서버를 거치는 울타리 밖)로 실을 제목 — **허용 목록에 있는 경우만 원래 제목**, 나머지는 중립 문구.
 //   설계 docs/messenger-integration/STEP1_OUTBOUND_NOTIFY_DESIGN.md §11 B4 · Irene 12-01 «기밀은 팀 밖 어디에도 안 나감».
 //   decideTitle(row, entity) 는 순수 판정(검사로 돌린다) · outsideTitleFor(row) 는 entity 를 읽어 판정한다(오류 = 가림).
-const NEUTRAL = {
+const NEUTRAL = {  // ★ 이 문구와 같으면 «가림» — templates.pickAlertTemplate 이 제목 없는 양식으로 보낸다
   ko: 'PlanQ 에서 확인할 알림이 도착했어요',
   en: 'You have a new notification in PlanQ',
 };
@@ -19,6 +19,8 @@ function decideTitle(row, entity, { lang = 'ko', privateConv = true } = {}) {
   const t = typeOf(row);
   const title = clean(row?.title);
   if (!title || !entity) return neutral(lang);
+  // 다른 워크스페이스의 자원이면 가림(알림 행과 자원의 워크스페이스가 같아야 — 남은 지적 정리)
+  if (row?.business_id && entity.business_id && Number(entity.business_id) !== Number(row.business_id)) return neutral(lang);
   if (t === 'task' || t === 'post') {
     return entity.security_level === 'general' && entity.vlevel && entity.vlevel !== 'L1' ? title : neutral(lang);
   }

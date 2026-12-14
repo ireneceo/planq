@@ -2,7 +2,7 @@
 
 > 2026-12-14 · Irene 요청(솔라피 가입 전 전략 판단) · **Fable 설계(design) 판정 — 내용은 Fable 결과 그대로 옮김** · [Opus] 정리만
 > 판정: **DESIGN-FIX** — v2(`STEP1_OUTBOUND_NOTIFY_DESIGN.md`) 구조는 유지, §7 의 3건만 v2 에 반영. 솔라피 가입·채널 개설은 §4 대로 지금 해도 된다.
-> 상태: **초안 — §5 Irene 결정 4개를 받기 전에는 구현하지 않는다.**
+> 상태: **Irene 2026-12-14 «권고대로 진행해 줘»** — §5 결정 4개 모두 Fable 권고대로(숫자 — 고객 알림 월 포함량·선불 묶음 가격 — 는 B 를 만들 때 Irene 이 정함). §7 고칠 것 3건 + A-2a(결제·체험 안내) 구현됨(§8). B 는 솔라피 문의 ① 답 뒤 별도 설계.
 > Fable 은 웹 확인을 하지 않았다 — 카카오·솔라피·Meta 정책은 일반 지식이고, 확신 없는 것은 §6 에 «가정» 으로 표시했다.
 
 ## 1. 세 갈래 — 할지·언제·순서
@@ -154,3 +154,25 @@
 ① PlanQ(SaaS) 채널 하나로 우리 고객 사업자들의 고객에게 «[사업자명] 견적서·예약 안내» 를 대신 보내는 알림톡이 허용되나요? 조건(문구에 실제 발송 주체 표기 등)은?
 ② 같은 사업자가 인증 채널 2개(서비스 알림용·고객사 대행용)를 한 솔라피 계정에 연결할 수 있나요?
 ③ 수신자 신고·차단이 쌓이면 발신프로필이 정지되는 기준이 있나요? 차단·수신거부를 API 로 받을 수 있나요?
+
+## 8. 구현 기록 (2026-12-14 · [Opus] · Irene «권고대로»)
+
+**§7 고칠 것 3건**
+1. 양식 한 곳 `services/messenger/templates.js` — 종류 → 양식(task·mention·event·sign·generic·bundle·verify·pay_overdue·trial_end), 환경값 `KAKAO_TPL_<양식>`·`WA_TPL_<양식>`.
+   **generic 이 있어야 채널이 켜진다** · 그 종류 양식이 없거나(심사 반려 포함) 제목이 가려지면 generic(제목 없음)으로 떨어진다.
+   - **어긋난 점 1**: `planq_review_v1` 은 두지 않았다 — 알림 행에 «컨펌 요청» 같은 세부 종류 칸이 없어 가를 수 없다. 업무는 task 양식 하나(문구 «업무 알림» 이 컨펌도 덮는다). 심사 묶음 1 = **9종**.
+2. 발신 채널·받는 사람: `providers.senderProfile(purpose)`(alert·account·verify = `KAKAO_PFID` · biz = `KAKAO_PFID_BIZ` — 없으면 준비 안 됨) ·
+   `messenger_logs` 칸 `kind` ENUM + account·biz · `recipient_type`(user/client_contact/booker) · `sender_profile` · `event_key`(UNIQUE event_key+channel) · `send_after` · `payload` · `status` + queued.
+3. 동의 문구(ko/en)에 «결제·계정 안내» 더함. A-2 는 미읽음 크론과 다른 길(`services/messenger/account.js`).
+
+**A-2a 결제·체험 안내**
+- 받는 사람 = 그 워크스페이스 대표(owner) 중 번호를 확인해 연결한 사람 · `messenger_settings.account_on`(기본 켬, 설정 › 알림 «결제·체험 안내도 받기» — 대표에게만 보임).
+- 사건 둘: **체험 종료 7일 전·1일 전**(trial 하루 크론 끝 `queueTrialEndAlerts` — 면제·무료 제외) · **갱신 결제 기한 지남**(billing 하루 크론 past_due→grace 순간 `queuePayOverdue`).
+- 흐름: 하루 크론이 예약 줄(status=queued, 받는 사람 시간대 21~09시면 다음 09:00) → 매분 크론 `flushQueued` 가 먼저 잡고(원자 UPDATE) 보낸 뒤 그 줄을 결과로 덮는다(사건 × 채널 = 한 줄).
+  보내기 직전 다시 본다: 사람 활성·켬·아직 대표·연결 살아 있음·**사건이 아직 유효**(체험 종료일 같고 아직 체험 중 / 구독이 아직 past_due·grace 이고 유예 종료일 같고 면제 아님)·플랫폼 하루 예산·사람당 하루 3통·48시간 지난 줄은 버림.
+- **어긋난 점 2**: Fable 초안의 `pay_failed`(«결제가 실패했습니다 · 다음 결제 시도») 는 PlanQ 에 자동 결제·재시도가 없어(선불 입금·카드 1회 결제) 사실과 다르다 → `pay_overdue` 로 바꿈. 문구:
+  «[PlanQ] #{워크스페이스} 워크스페이스의 #{플랜} 이용 기간이 끝났고 결제가 아직 확인되지 않았습니다.\n\n■ 무료 플랜 전환 예정일: #{종료일}\n\n그 전에 결제하시면 지금처럼 이어서 쓰실 수 있습니다. 결제 화면에서 확인해 주세요.»
+- **어긋난 점 3(판정 필요 — Fable 완료 검증에 올림)**: 번호 연결 문(코드 발송)을 **체험 중 워크스페이스의 대표**에게도 열었다 — 안 열면 체험 종료 안내를 받을 번호가 없다.
+  코드 발송 한도(계정 분 1·하루 5 · 번호 하루 3 · 플랫폼 하루 200)는 그대로 · 미읽음 업무 알림은 체험 중 0통 그대로.
+- 남은 지적 정리: 메신저 제목 판정이 자원의 워크스페이스도 본다(다른 워크스페이스 자원이면 가림).
+- 운영: `scripts/migrate-messenger.js`(이미 배포 슬롯 · v3 칸 멱등 추가) · health-check external 실패율이 결제·체험 안내도 센다.

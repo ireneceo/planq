@@ -1,5 +1,5 @@
 // 메신저 번호 연결 — 누가 연결할 수 있나 · 연결된 번호 · 코드 발송·확인 · 끊기 (설계 §3 · §11 B5).
-//   ★ 연결할 수 있는 사람 = 활성 계정 + 유료(면제 포함) 워크스페이스의 직원 멤버십(대표·관리자·멤버)이 하나라도. 고객·게스트·Cue·체험/무료만인 계정은 아니다.
+//   ★ 연결할 수 있는 사람 = 활성 계정 + 유료(면제 포함) 워크스페이스의 직원 멤버십(대표·관리자·멤버)이 하나라도, 또는 체험 중 워크스페이스의 대표(v3 A-2a). 고객·게스트·Cue·무료만인 계정은 아니다.
 const { Op } = require('sequelize');
 const crypto = require('crypto');
 const { normalizePhone, maskPhone, phoneHash, codeHash } = require('./phone');
@@ -16,7 +16,18 @@ async function isEligibleAccount(userId) {
   // 유료(면제 포함) 워크스페이스의 직원이어야 — 코드 발송이 남의 번호로 가는 유일한 길이라 체험·무료 계정에 열지 않는다(B-2)
   const { paidStatus } = require('./paid');
   for (const m of ms) { if ((await paidStatus(m.business_id)).paid) return true; }
+  // 체험 중 워크스페이스의 **대표**는 연결할 수 있다 — 체험 종료 안내(v3 A-2a)를 받으려면 번호가 있어야 한다.
+  //   안 읽은 알림(돈 드는 반복 발송)은 체험 중 0통 그대로(escalation paidStatus) · 코드 발송 한도(분 1·하루 5·번호 3·플랫폼 200)도 그대로.
+  const { Business } = require('../../models');
+  const owned = await BusinessMember.findAll({ where: { user_id: userId, removed_at: null, role: 'owner' }, attributes: ['business_id'] });
+  if (owned.length && await Business.count({ where: { id: owned.map((m) => m.business_id), deleted_at: null, subscription_status: 'trialing' } })) return true;
   return false;
+}
+
+// 어느 워크스페이스든 대표인가 — 화면이 «결제·체험 안내 받기» 칸을 보일지
+async function isOwnerSomewhere(userId) {
+  const { BusinessMember } = require('../../models');
+  return !!(await BusinessMember.findOne({ where: { user_id: userId, removed_at: null, role: 'owner' }, attributes: ['id'] }));
 }
 
 // 그 워크스페이스의 직원(대표·관리자·멤버)인가 — 알림 발송 때 워크스페이스마다 다시 본다
@@ -145,4 +156,4 @@ async function tellTakenOver(userId, channel, ioApp) {
   } catch (e) { console.warn('[messenger taken_over notify]', e.message); }
 }
 
-module.exports = { isEligibleAccount, isStaffOf, activeContact, publicView, startConnect, confirmConnect, revoke, verifyQuota, STAFF_ROLES };
+module.exports = { isEligibleAccount, isOwnerSomewhere, isStaffOf, activeContact, publicView, startConnect, confirmConnect, revoke, verifyQuota, STAFF_ROLES };

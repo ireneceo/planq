@@ -706,13 +706,13 @@ function defineExternalTests() {
 
   // 메신저(카카오톡·WhatsApp) 알림 24h 실패율 — 템플릿 반려·키 만료는 «보낸 줄 알았는데 0통» 으로 조용히 죽는다
   //   (설계 docs/messenger-integration/STEP1_OUTBOUND_NOTIFY_DESIGN.md §11 비차단 10). 발송 10건 미만은 판정 안 함.
-  test('external', 'messenger_logs 24h 실패율 < 30%', async () => {
+  test('external', 'messenger_logs 24h 실패율 < 30% (업무 알림·결제·체험 안내)', async () => {
     const { spawnSync } = require('child_process');
     const r = spawnSync('node', ['-e', `
       const { MessengerLog } = require('./models');
       const { Op } = require('sequelize');
       (async () => {
-        const w = { created_at: { [Op.gte]: new Date(Date.now() - 86400000) }, kind: 'alert' };
+        const w = { created_at: { [Op.gte]: new Date(Date.now() - 86400000) }, kind: { [Op.in]: ['alert', 'account'] } };
         const total = await MessengerLog.count({ where: { ...w, status: { [Op.in]: ['sent', 'failed'] } } });
         const failed = await MessengerLog.count({ where: { ...w, status: 'failed' } });
         process.stdout.write(JSON.stringify({ total, failed }));

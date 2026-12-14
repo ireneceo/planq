@@ -4,7 +4,7 @@
 //   B6 사람 20 / 워크스페이스 300 / 플랫폼 하루 예산 · D1 체험 중 0통 · 연결된 번호가 있는 사람에서 출발.
 const { Op } = require('sequelize');
 const prefs = require('../notificationPrefs');
-const { outsideTitleFor } = require('./outsideTitle');
+const { outsideTitleFor, neutral } = require('./outsideTitle');
 const send = require('./send');
 const { isStaffOf } = require('./contacts');
 const { paidStatus } = require('./paid');
@@ -73,6 +73,8 @@ async function runOnce() {
   const stats = { candidates: 0, claimed: 0, sent: 0, skipped: 0, failed: 0 };
   try {
     const M = require('../../models');
+    // 결제·체험 안내 예약 줄(A-2) — 알림 행과 따로 센다(실패해도 알림 크론은 계속)
+    try { stats.account = await require('./account').flushQueued(); } catch (e) { console.warn('[messenger account flush]', e.message); }
     // 0) 키가 하나도 없으면 아무것도 안 잡는다(키 없는 서버에서 행을 찍어 두면 키를 넣은 뒤 잘 보낼 것이 이미 «처리됨» 이 된다)
     if (!['kakao', 'whatsapp'].some((ch) => require('./send').channelReady(ch))) return stats;
     // 1) 연결된 번호가 있는 사람에서 출발 — 전 사용자 행을 매분 찍지 않는다(§11 B3)
@@ -172,9 +174,12 @@ async function runOnce() {
         const { withWorkspace } = require('../notification_link');
         const path = String(withWorkspace(safeLink(bundle ? null : first.link), businessId) || '/notifications').replace(/^https?:\/\/[^/]+/, '').replace(/^\//, '');
         const r = await send.sendAlert({
-          userId, businessId, channel: ch, to: contact.phone_e164, kind: bundle ? 'bundle' : 'alert', lang,
+          userId, businessId, channel: ch, to: contact.phone_e164, bundle, lang,
           notificationIds: lb.notification_ids,
-          content: { workspace: biz.name, title, count: sendable.length, path, time: send.fmtTime(new Date(first.get('created_at')), lang, u.timezone) },
+          content: {
+            workspace: biz.name, title, titleMasked: title === neutral(lang), eventKind: first.event_kind,
+            count: sendable.length, path, time: send.fmtTime(new Date(first.get('created_at')), lang, u.timezone),
+          },
         });
         if (r.ok) { stats.sent += 1; if (contact.fail_streak) await M.MessengerContact.update({ fail_streak: 0 }, { where: { id: contact.id } }); }
         else if (r.failed) {
