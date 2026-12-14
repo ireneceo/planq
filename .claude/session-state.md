@@ -38,11 +38,10 @@
 - Irene 외부 일(따로 카드): ChatGPT Ads Manager 광고 계정 + Pixel ID.
 
 
-### 🔄 Q note 미팅 준비 1단계 구현 (방 d71f140a · 2026-12-14 · [Opus] 구현 · [Fable] 기획 DESIGN-READY · Irene «권고대로 ①A ②A»)
-- 기획 `docs/QNOTE_MEETING_PREP_DESIGN.md`. 서버: q-note `prep_notes` 표 + `routers/prep_notes.py`(생성자만) · `llm_service.prep_check` · `sessions.event_id`(같은 일정 = 같은 노트) · 녹음 방식 잠금 · Node `/api/internal/event-access`.
-- 화면: `PrepPanel`·`PrepLiveLayout`(데스크탑 옆 360 / 태블릿·폰 드로어 + `PrepNextStrip`)·`PrepReview`·`usePrepNotes` · 일정 «미팅 정리» → 그 일정 노트. 규칙 `.claude/rules/qnote.md` «미팅 준비».
-- 자체 검증: 서버 실HTTP 31/31 + 10/10 · 점검 품질(dev 4세션) 밖 질문 오판 0/12 · 안 4/4 · 가드(i18n·parity·godfile·rawstorage·draft·uispec) 통과 · 카나리 `--suite qnoteprep` 3폭.
-- 남은 것: Fable 게이트(생성자 전용·새지 않음·원본 파일 라우트·event_id 격리) · 목록 줄 «메모 n» 배지 · Q sale/프로젝트 진입 미리 채우기(2단계로).
+### ✅ Q note 미팅 준비 1단계 (방 d71f140a · 2026-12-14 · 커밋 0e219f98d · [Opus] 구현 · [Fable] 설계 DESIGN-READY → 완료 검증 1차 FAIL → 2차 PASS)
+- 기획 `docs/QNOTE_MEETING_PREP_DESIGN.md` · 규칙 `.claude/rules/qnote.md` «미팅 준비» · 판정 기록 `docs/FABLE_GATE_QUEUE.md` 맨 위.
+- 운영 반영: 다음 배포 때(q-note SQLite 새 표·칸은 시작 때 저절로 · 마이그레이션 없음).
+- 다음 할 일(2단계): 목록 줄 «메모 n» 배지 · Q sale·프로젝트 진입 미리 채우기 · Fable 비차단(세션 삭제 시 업로드 파일 디스크 잔존 · 권한 회수 뒤 색인 청크).
 
 ### ⏸ 답 기다림: 롤백 안내에 «되돌리기 전 seal-secrets --revert» 줄 넣기 허락 (방 0d56efdb · 2026-12-14)
 - 무엇: `scripts/deploy-planq.sh` 끝 «Rollback» 안내 + `.claude/commands/배포.md` 롤백 절에 «pq1 이전 코드로 되돌릴 땐 먼저 `node scripts/seal-secrets.js --revert`» 한 줄씩.
