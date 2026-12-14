@@ -59,7 +59,8 @@ router.get('/', authenticateToken, async (req, res, next) => {
     const nm = await require('../services/displayName').getMemberNameMap(businessId, [...ids]);
     const nameMap = new Map([...nm.entries()].map(([k, v]) => [Number(k), v.name || null]));
     const items = [];
-    for (const c of pick) items.push(ca.serialize(c, nameMap, await similarOf(req.user, businessId, c)));
+    const adminLike = !!(scope.isOwner || scope.isAdmin || scope.isPlatformAdmin);
+    for (const c of pick) items.push({ ...ca.serialize(c, nameMap, await similarOf(req.user, businessId, c)), auto_source: ca.autoSourceOf(c, req.user, { isAdmin: adminLike }) });
     return successResponse(res, { items, mine_count: mineRows.length, all_count: rows.length });
   } catch (err) { next(err); }
 });

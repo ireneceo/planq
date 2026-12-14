@@ -52,6 +52,8 @@ interface Props {
   onRejectReason?: (id: number, reason: RejectReason) => void;
   /** 비슷한 업무 제목 — 주면 [기존 업무에 합치기] 와 그 제목 줄을 보인다 */
   similarTitle?: string | null;
+  /** 주면 제목 줄 오른쪽에 휴지통 아이콘 — 누르면 사유 묻지 않고 바로 버린다(2026-12-14 Irene «바로 누르면 삭제되는 아이콘») */
+  onQuickDelete?: (id: number) => void;
 }
 
 const NO_ASSIGNEE = 0;
@@ -60,7 +62,7 @@ const NO_ASSIGNEE = 0;
 //   (2026-12-14 Irene «[   ] 작성 이런 이름이 있어» — 빈칸이 그대로 업무 이름이 되던 것)
 export const hasTitleBlank = (title: string | null | undefined) => /\[\s*\]/.test(String(title || ''));
 
-const TaskCandidateCard: React.FC<Props> = ({ candidate, members, myUserId, onRegister, onMerge, onReject, busy, selected, onToggleSelect, header, canAct = true, onRejectReason, similarTitle }) => {
+const TaskCandidateCard: React.FC<Props> = ({ candidate, members, myUserId, onRegister, onMerge, onReject, busy, selected, onToggleSelect, header, canAct = true, onRejectReason, similarTitle, onQuickDelete }) => {
   const { t } = useTranslation('common');
   const [title, setTitle] = useState<string>(candidate.title || '');
   const [assigneeId, setAssigneeId] = useState<number | null>(candidate.guessed_assignee?.user_id ?? null);
@@ -132,6 +134,16 @@ const TaskCandidateCard: React.FC<Props> = ({ candidate, members, myUserId, onRe
         <TitleInput value={title} onChange={(e) => setTitle(e.target.value)} readOnly={!canAct} $blank={titleBlank}
           data-testid="candidate-title" aria-invalid={titleBlank || undefined}
           placeholder={t('candidate.titlePlaceholder', { defaultValue: '업무 제목' }) as string} spellCheck={false} />
+        {canAct && onQuickDelete && (
+          <TrashBtn type="button" data-testid="candidate-quick-delete" disabled={!!busy}
+            aria-label={t('candidate.quickDelete', { defaultValue: '이 후보 바로 삭제' }) as string}
+            title={t('candidate.quickDelete', { defaultValue: '이 후보 바로 삭제' }) as string}
+            onClick={() => onQuickDelete(candidate.id)}>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <polyline points="3 6 5 6 21 6" /><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" /><path d="M10 11v6M14 11v6" /><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" />
+            </svg>
+          </TrashBtn>
+        )}
       </TitleRow>
       {titleBlank && canAct && (
         <BlankHint data-testid="candidate-title-blank">
@@ -246,6 +258,13 @@ const TitleInput = styled.input<{ $blank?: boolean }>`
   background: ${(p) => (p.$blank ? '#FFF7ED' : 'transparent')}; width: 100%; min-width: 0;
   &:hover { background: ${(p) => (p.$blank ? '#FFF7ED' : '#F8FAFC')}; padding: 6px 8px; margin: ${(p) => (p.$blank ? '0' : '0 -8px')}; }
   &:focus { outline: none; border-color: #14B8A6; background: #FFF; padding: 6px 8px; margin: ${(p) => (p.$blank ? '0' : '0 -8px')}; }
+`;
+const TrashBtn = styled.button`
+  flex-shrink: 0; width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center;
+  background: transparent; border: none; border-radius: 6px; color: #94A3B8; cursor: pointer;
+  &:hover:not(:disabled) { color: #EF4444; background: #FEF2F2; }
+  &:disabled { opacity: 0.4; cursor: not-allowed; }
+  @media (max-width: 640px) { width: 44px; height: 44px; }  /* 폰 터치 44 */
 `;
 const BlankHint = styled.div`font-size: 0.6875rem; font-weight: 600; color: #C2410C; margin: -4px 0 0; line-height: 1.4;`;
 const Desc = styled.div`font-size: 0.75rem; color: #64748B; line-height: 1.5; white-space: pre-wrap; word-break: break-word; padding: 0; margin: -4px 0 0;`;

@@ -89,7 +89,7 @@ async function loadPending(businessId, { includeHidden = false, filter = {}, sta
   const convs = await Conversation.findAll({
     where: { [Op.and]: [{ business_id: bid, archived_at: null }, notPlatformConversation(),
       ...(filter.conversation_id ? [{ id: Number(filter.conversation_id) }] : [])] },
-    attributes: ['id', 'business_id', 'project_id', 'client_id', 'channel_type', 'title', 'display_name'], raw: true,
+    attributes: ['id', 'business_id', 'project_id', 'client_id', 'channel_type', 'title', 'display_name', 'auto_extract_enabled'], raw: true,
   });
   const threads = await EmailThread.findAll({
     where: { business_id: bid, status: { [Op.notIn]: ['archived', 'spam'] },
@@ -126,7 +126,7 @@ async function loadPending(businessId, { includeHidden = false, filter = {}, sta
     alive = new Set((await Message.findAll({ where: { id: { [Op.in]: msgIds }, is_deleted: false }, attributes: ['id'], raw: true })).map((m) => m.id));
   }
   const acctIds = [...new Set(threads.map((t) => t.account_id))];
-  const accts = acctIds.length ? await EmailAccount.findAll({ where: { id: { [Op.in]: acctIds } }, attributes: ['id', 'owner_user_id', 'responsible_user_id', 'email'], raw: true }) : [];
+  const accts = acctIds.length ? await EmailAccount.findAll({ where: { id: { [Op.in]: acctIds } }, attributes: ['id', 'owner_user_id', 'responsible_user_id', 'email', 'display_name', 'auto_extract_scope'], raw: true }) : [];
   const acctMap = new Map(accts.map((a) => [a.id, a]));
 
   const out = [];
@@ -317,4 +317,24 @@ function serialize(c, nameMap = new Map(), similar = null) {
   };
 }
 
-module.exports = { sourceOf, newMemo, loadPending, listFor, mineFor, filterVisible, actError, businessOf, triageOwnersOf, serialize, SAFE_CAP };
+// 자동으로 뽑힌 후보의 «그 자동 설정» (2026-12-14 Irene «어디서 자동으로 가져온 건지 · 설정은 어디서 자동인지 · 자동→수동»)
+//   자동 = extracted_by_user_id 가 비어 있음(대화 스케줄러·메일 자동 추출이 userId null 로 뽑는다). 노트·프로젝트는 사람이 뽑는다 → null.
+//   설정을 바꾸는 문은 원래 화면의 문 그대로(대화 PATCH /api/projects/conversations/:id · 메일 PUT …/email-accounts/:id) — 여기는 읽기만.
+//   can_change 는 화면 단추를 보일지 고르는 힌트일 뿐, 판정은 그 문이 다시 한다.
+function autoSourceOf(c, user, { isAdmin = false } = {}) {
+  if (c.extracted_by_user_id != null) return null;
+  const src = c._source || sourceOf(c);
+  if (src === 'chat' && c._conv) {
+    return { kind: 'chat', id: c._conv.id, name: c._conv.display_name || c._conv.title || null,
+      auto_on: !!c._conv.auto_extract_enabled, scope: null, can_change: true };
+  }
+  if (src === 'mail' && c._acct) {
+    const personal = c._acct.owner_user_id != null;
+    return { kind: 'mail', id: c._acct.id, name: c._acct.display_name || c._acct.email || null,
+      auto_on: (c._acct.auto_extract_scope || 'off') !== 'off', scope: c._acct.auto_extract_scope || 'off', personal,
+      can_change: personal ? Number(c._acct.owner_user_id) === Number(user.id) : !!isAdmin };
+  }
+  return null;
+}
+
+module.exports = { autoSourceOf, sourceOf, newMemo, loadPending, listFor, mineFor, filterVisible, actError, businessOf, triageOwnersOf, serialize, SAFE_CAP };

@@ -43,6 +43,24 @@ export interface InboxCandidate {
   mine: boolean;
   triage_owner_names: string[];
   status: 'pending';
+  /** 자동으로 뽑혔으면 그 자동 설정(대화방·메일함) — 사람이 뽑았으면 null (서버 candidateAccess.autoSourceOf) */
+  auto_source?: AutoSource | null;
+}
+
+export interface AutoSource {
+  kind: 'chat' | 'mail';
+  id: number;
+  name: string | null;
+  auto_on: boolean;
+  scope: 'off' | 'reply_needed' | 'recommended' | null;
+  personal?: boolean;
+  can_change: boolean;
+}
+
+// 자동 설정이 사는 화면 — 여기서 바꾼 값과 같은 칸이다(대화방 오른쪽 패널 «업무 자동 추출» · 메일 계정 설정 «업무 자동 추출»)
+function settingLink(a: AutoSource): string {
+  if (a.kind === 'chat') return `/talk?conv=${a.id}`;
+  return a.personal ? '/business/settings/mail-accounts?scope=personal' : '/business/settings/mail-accounts';
 }
 
 interface Props {
@@ -51,6 +69,8 @@ interface Props {
   canSeeAll: boolean;          // 대표·관리자
   members: CandidateMember[];
   onRegistered?: (taskId: number) => void;
+  /** [상세보기] — 등록한 업무를 오른쪽 패널로 연다(등록만으로는 열지 않는다 · 2026-12-14 Irene) */
+  onOpenTask?: (taskId: number) => void;
   /** 확인 필요 갈래 토글 — 범위 토글과 같은 줄 왼쪽에 둔다(2026-12-08 Irene «필터처럼 한 줄») */
   leading?: React.ReactNode;
 }
@@ -72,7 +92,7 @@ function sourceLink(c: InboxCandidate): string | null {
   return null;
 }
 
-const CandidateInbox: React.FC<Props> = ({ businessId, myUserId, canSeeAll, members, onRegistered, leading }) => {
+const CandidateInbox: React.FC<Props> = ({ businessId, myUserId, canSeeAll, members, onRegistered, onOpenTask, leading }) => {
   const { t } = useTranslation('common');
   const navigate = useNavigate();
   const [scope, setScope] = useState<'mine' | 'all'>('mine');
@@ -80,17 +100,22 @@ const CandidateInbox: React.FC<Props> = ({ businessId, myUserId, canSeeAll, memb
   const [counts, setCounts] = useState<{ mine: number; all: number }>({ mine: 0, all: 0 });
   const [loading, setLoading] = useState(true);
   const [loadErr, setLoadErr] = useState(false);
-  const [notice, setNotice] = useState<{ tone: 'ok' | 'err'; text: string } | null>(null);
+  const [notice, setNotice] = useState<{ tone: 'ok' | 'err'; text: string; action?: { label: string; run: () => void; testId: string } } | null>(null);
   const [busyId, setBusyId] = useState<number | null>(null);
   // 체크해서 한꺼번에 정리(2026-12-14) — 처리할 수 있는 후보(can_act)만 고른다
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
   const noticeTimer = useRef<number | undefined>(undefined);
 
-  const say = useCallback((tone: 'ok' | 'err', text: string) => {
-    setNotice({ tone, text });
+  const say = useCallback((tone: 'ok' | 'err', text: string, action?: { label: string; run: () => void; testId: string }) => {
+    setNotice({ tone, text, action });
     if (noticeTimer.current) window.clearTimeout(noticeTimer.current);
-    noticeTimer.current = window.setTimeout(() => setNotice(null), 6000);
+    noticeTimer.current = window.setTimeout(() => setNotice(null), action ? 12000 : 6000);
   }, []);
+  const openTaskAction = (taskId: number) => (onOpenTask ? {
+    label: t('candidate.openDetail', { defaultValue: '상세보기' }) as string,
+    run: () => { setNotice(null); onOpenTask(taskId); },
+    testId: 'candidate-open-detail',
+  } : undefined);
 
   const load = useCallback(async (silent = false) => {
     if (!silent) setLoading(true);
@@ -200,10 +225,54 @@ const CandidateInbox: React.FC<Props> = ({ businessId, myUserId, canSeeAll, memb
     }
   };
 
+  // 등록 = 바로 끝(카드가 빠지고 «등록했어요 [상세보기]») — 패널은 [상세보기] 를 눌렀을 때만 연다(2026-12-14 Irene)
   const onRegister = (id: number, o: RegisterOverrides) => act(id, 'register', o, null, (j) => {
-    if (j.data?.task?.id) onRegistered?.(j.data.task.id);
+    const taskId = j.data?.task?.id;
+    say('ok', t('candidate.registeredOne', { defaultValue: '업무로 등록했어요' }) as string, taskId ? openTaskAction(taskId) : undefined);
+    if (taskId) onRegistered?.(taskId);
   });
   const onReject = (id: number, reason: RejectReason) => act(id, 'reject', { reason }, null);
+  // 휴지통 아이콘 — 사유 묻지 않고 바로 버린다(사유 «기타»). 버린 후보는 «이전 후보 보기» 에 기록으로 남는다.
+  const onQuickDelete = (id: number) => act(id, 'reject', { reason: 'other' },
+    t('candidate.quickDeleted', { defaultValue: '후보를 삭제했어요' }) as string);
+
+  // 자동 → 수동 — 원래 설정 화면과 같은 문으로 그 설정 자체를 바꾼다(여기만의 사본을 두지 않는다 = 동기화)
+  // autosave-exempt: 액션 버튼(누른 한 번이 곧 결과 — 같은 줄에 «되돌리기»)
+  const [switching, setSwitching] = useState<string | null>(null);
+  const setAuto = async (a: AutoSource, on: boolean, prevScope?: AutoSource['scope']) => {
+    const key = `${a.kind}:${a.id}`;
+    if (switching) return;
+    setSwitching(key);
+    try {
+      const nextScope = on ? (prevScope && prevScope !== 'off' ? prevScope : 'reply_needed') : 'off';
+      const r = a.kind === 'chat'
+        ? await apiFetch(`/api/projects/conversations/${a.id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ auto_extract_enabled: on }) })
+        : await apiFetch(`/api/businesses/${businessId}/email-accounts/${a.id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ auto_extract_scope: nextScope }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok || j?.success === false) {
+        say('err', r.status === 403
+          ? t('candidate.auto.forbidden', { defaultValue: '이 설정을 바꿀 권한이 없어요.' }) as string
+          : t('candidate.failSave', { defaultValue: '처리하지 못했어요. 잠시 뒤 다시 시도해 주세요.' }) as string);
+        return;
+      }
+      // 같은 설정에서 나온 후보 줄을 한꺼번에 고친다
+      setItems((prev) => (prev ? prev.map((c) => (c.auto_source && c.auto_source.kind === a.kind && c.auto_source.id === a.id
+        ? { ...c, auto_source: { ...c.auto_source, auto_on: on, scope: a.kind === 'mail' ? nextScope : null } } : c)) : prev));
+      const where = a.name || '';
+      say('ok', on
+        ? t('candidate.auto.turnedOn', { defaultValue: '«{{where}}» 업무 자동 추출을 다시 켰어요', where }) as string
+        : t(a.kind === 'chat' ? 'candidate.auto.turnedOffChat' : 'candidate.auto.turnedOffMail', { where }) as string,
+      on ? undefined : {
+        label: t('candidate.auto.undo', { defaultValue: '되돌리기' }) as string,
+        run: () => { setNotice(null); setAuto({ ...a, auto_on: false }, true, a.scope); },
+        testId: 'candidate-auto-undo',
+      });
+    } catch {
+      say('err', t('candidate.failSave', { defaultValue: '처리하지 못했어요. 잠시 뒤 다시 시도해 주세요.' }) as string);
+    } finally {
+      setSwitching(null);
+    }
+  };
   const onMerge = (id: number) => {
     const c = items?.find((x) => x.id === id);
     if (!c?.similar_task) return;
@@ -239,7 +308,14 @@ const CandidateInbox: React.FC<Props> = ({ businessId, myUserId, canSeeAll, memb
           )}
         </ScopeRow>
       )}
-      {notice && <Notice $tone={notice.tone} role="status">{notice.text}</Notice>}
+      {notice && (
+        <Notice $tone={notice.tone} role="status" data-testid="candidate-notice">
+          <NoticeText>{notice.text}</NoticeText>
+          {notice.action && (
+            <RetryBtn type="button" data-testid={notice.action.testId} onClick={notice.action.run}>{notice.action.label}</RetryBtn>
+          )}
+        </Notice>
+      )}
       {loadErr && (
         <Notice $tone="err" role="alert">
           {t('candidate.loadFail', { defaultValue: '업무 후보를 불러오지 못했어요.' }) as string}
@@ -276,7 +352,8 @@ const CandidateInbox: React.FC<Props> = ({ businessId, myUserId, canSeeAll, memb
             onMerged={(ids, r) => {
               setItems((prev) => (prev ? prev.filter((c) => !ids.includes(c.id)) : prev));
               window.dispatchEvent(new CustomEvent('inbox:refresh'));
-              say('ok', t('candidate.bulk.merged', { count: ids.length, defaultValue: '후보 {{count}}개를 업무 하나로 만들었어요' }) as string);
+              say('ok', t('candidate.bulk.merged', { count: ids.length, defaultValue: '후보 {{count}}개를 업무 하나로 만들었어요' }) as string,
+                r?.task?.id ? openTaskAction(r.task.id) : undefined);
               if (r?.task?.id) onRegistered?.(r.task.id);
             }}
           />
@@ -303,7 +380,8 @@ const CandidateInbox: React.FC<Props> = ({ businessId, myUserId, canSeeAll, memb
                 onMerge={c.similar_task ? onMerge : undefined}
                 onReject={() => undefined}
                 onRejectReason={onReject}
-                header={(
+                onQuickDelete={onQuickDelete}
+                header={(<>
                   <SourceLine>
                     <SourceChip>{srcName}</SourceChip>
                     {where && <SourceWhere title={where}>{where}</SourceWhere>}
@@ -317,7 +395,43 @@ const CandidateInbox: React.FC<Props> = ({ businessId, myUserId, canSeeAll, memb
                       </ViewSource>
                     )}
                   </SourceLine>
-                )}
+                  {c.auto_source && (() => {
+                    const a = c.auto_source;
+                    const mode = a.kind === 'mail' && a.scope && a.scope !== 'off'
+                      ? t(`candidate.auto.scope.${a.scope}`) as string
+                      : '';
+                    return (
+                      <AutoLine data-testid="candidate-auto-line">
+                        <AutoChip $on={a.auto_on}>
+                          {a.auto_on
+                            ? t('candidate.auto.chipOn', { defaultValue: '자동' }) as string
+                            : t('candidate.auto.chipOff', { defaultValue: '지금은 수동' }) as string}
+                        </AutoChip>
+                        <AutoText title={a.name || ''}>
+                          {t(a.kind === 'chat' ? 'candidate.auto.fromChat' : 'candidate.auto.fromMail', { where: a.name || '' }) as string}
+                          {mode && ` · ${mode}`}
+                        </AutoText>
+                        <AutoActions>
+                          {a.auto_on && a.can_change && (
+                            <AutoBtn type="button" data-testid="candidate-auto-off" disabled={switching === `${a.kind}:${a.id}`}
+                              onClick={() => setAuto(a, false)}>
+                              {t('candidate.auto.toManual', { defaultValue: '수동으로 바꾸기' }) as string}
+                            </AutoBtn>
+                          )}
+                          {!a.auto_on && a.can_change && (
+                            <AutoBtn type="button" data-testid="candidate-auto-on" disabled={switching === `${a.kind}:${a.id}`}
+                              onClick={() => setAuto(a, true, a.scope)}>
+                              {t('candidate.auto.toAuto', { defaultValue: '자동으로 다시 켜기' }) as string}
+                            </AutoBtn>
+                          )}
+                          <ViewSource type="button" data-testid="candidate-auto-setting" style={{ marginLeft: 0 }} onClick={() => navigate(settingLink(a))}>
+                            {t('candidate.auto.openSetting', { defaultValue: '설정 보기' }) as string}
+                          </ViewSource>
+                        </AutoActions>
+                      </AutoLine>
+                    );
+                  })()}
+                </>)}
               />
             );
           })}
@@ -376,6 +490,23 @@ const ViewSource = styled.button`
   &:hover { text-decoration: underline; }
   @media (max-width: 640px) { min-height: 44px; }
 `;
+const AutoLine = styled.div`
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0;
+  font-size: 0.75rem; color: #64748B; margin-top: -4px;
+`;
+const AutoChip = styled.span<{ $on: boolean }>`
+  flex-shrink: 0; font-size: 0.6875rem; font-weight: 700; border-radius: 999px; padding: 2px 8px;
+  color: ${(p) => (p.$on ? '#7C3AED' : '#64748B')}; background: ${(p) => (p.$on ? '#F5F3FF' : '#F1F5F9')};
+`;
+const AutoText = styled.span`min-width: 0; flex: 1 1 200px; overflow-wrap: anywhere; line-height: 1.4;`;
+const AutoActions = styled.span`display: inline-flex; align-items: center; gap: 12px; flex-shrink: 0; margin-left: auto;`;
+const AutoBtn = styled.button`
+  flex-shrink: 0; background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 6px; padding: 4px 10px;
+  font-size: 0.75rem; font-weight: 600; color: #334155; cursor: pointer;
+  &:hover:not(:disabled) { background: #F8FAFC; } &:disabled { opacity: 0.5; cursor: not-allowed; }
+  @media (max-width: 640px) { min-height: 44px; }
+`;
+const NoticeText = styled.span`flex: 1 1 200px; min-width: 0;`;
 const Notice = styled.div<{ $tone: 'ok' | 'err' }>`
   display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
   padding: 10px 14px; border-radius: 8px; font-size: 0.8125rem;

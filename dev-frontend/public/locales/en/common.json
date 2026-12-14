@@ -1515,6 +1515,28 @@
       "registered": "Registered {{count}} as tasks",
       "merged": "Merged {{count}} candidates into one task",
       "selectAll": "Select all ({{count}})"
+    },
+    "quickDelete": "Delete this candidate now",
+    "quickDeleted": "Candidate deleted",
+    "registeredOne": "Added as a task",
+    "openDetail": "View details",
+    "auto": {
+      "chipOn": "Auto",
+      "chipOff": "Manual now",
+      "fromChat": "Picked up by auto-extraction in the “{{where}}” chat",
+      "fromMail": "Picked up by auto-extraction in the “{{where}}” mailbox",
+      "scope": {
+        "reply_needed": "reply-needed mail only",
+        "recommended": "including recommended mail"
+      },
+      "toManual": "Switch to manual",
+      "toAuto": "Turn auto back on",
+      "openSetting": "View setting",
+      "turnedOn": "Auto-extraction turned back on for “{{where}}”",
+      "turnedOffChat": "“{{where}}” chat switched to manual — candidates now appear only when you extract tasks yourself",
+      "turnedOffMail": "“{{where}}” mailbox switched to manual — candidates now appear only when you extract tasks yourself",
+      "undo": "Undo",
+      "forbidden": "You don't have permission to change this setting."
     }
   },
   "public": {

@@ -1515,6 +1515,28 @@
       "registered": "{{count}}개를 업무로 등록했어요",
       "merged": "후보 {{count}}개를 업무 하나로 만들었어요",
       "selectAll": "전체 선택 ({{count}})"
+    },
+    "quickDelete": "이 후보 바로 삭제",
+    "quickDeleted": "후보를 삭제했어요",
+    "registeredOne": "업무로 등록했어요",
+    "openDetail": "상세보기",
+    "auto": {
+      "chipOn": "자동",
+      "chipOff": "지금은 수동",
+      "fromChat": "«{{where}}» 대화방 업무 자동 추출로 뽑혔어요",
+      "fromMail": "«{{where}}» 메일함 업무 자동 추출로 뽑혔어요",
+      "scope": {
+        "reply_needed": "답변 필요 메일만",
+        "recommended": "확인 권장 메일까지"
+      },
+      "toManual": "수동으로 바꾸기",
+      "toAuto": "자동으로 다시 켜기",
+      "openSetting": "설정 보기",
+      "turnedOn": "«{{where}}» 업무 자동 추출을 다시 켰어요",
+      "turnedOffChat": "«{{where}}» 대화방을 수동으로 바꿨어요 — 이제 이 방에서는 업무를 직접 뽑을 때만 후보가 생겨요",
+      "turnedOffMail": "«{{where}}» 메일함을 수동으로 바꿨어요 — 이제 이 메일함에서는 업무를 직접 뽑을 때만 후보가 생겨요",
+      "undo": "되돌리기",
+      "forbidden": "이 설정을 바꿀 권한이 없어요."
     }
   },
   "public": {

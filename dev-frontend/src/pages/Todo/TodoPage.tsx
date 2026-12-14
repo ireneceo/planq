@@ -382,7 +382,8 @@ const TodoPage: React.FC = () => {
           canSeeAll={user?.business_role === 'owner' || user?.business_role === 'admin'}
           members={members}
           leading={isClientRole ? undefined : segToggle}
-          onRegistered={(taskId) => { silentLoad(); setSelectedTaskId(taskId); setSelectedTaskBizId(bizId); }}
+          onRegistered={() => { silentLoad(); }}
+          onOpenTask={(taskId) => { setSelectedTaskId(taskId); setSelectedTaskBizId(bizId); }}
         />
       ) : (() => {
         const items = data?.items || [];
