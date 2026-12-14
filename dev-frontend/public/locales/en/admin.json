@@ -15,7 +15,8 @@
       "pending": "{{n}} awaiting payment",
       "paidOnly": "Paid only",
       "pendingHint": "Awaiting deposit",
-      "nonRevenue": "Non-revenue (internal/tester) {{amount}}"
+      "nonRevenue": "Non-revenue (internal/tester) {{amount}}",
+      "exemptExcluded": "{{n}} free (internal·tester·partner) excluded"
     },
     "signups": {
       "title": "Workspace signups",

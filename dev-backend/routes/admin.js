@@ -78,9 +78,14 @@ router.get('/overview', async (req, res, next) => {
     ]);
 
     // 구독 — 상태별 카운트 + 활성 구독의 플랜 분포
+    // ★ 결제 면제(내부·테스터·파트너) 워크스페이스의 구독은 뺀다 — 무료라서 «플랜별 활성 구독» 이 유료처럼 부풀었다
+    //   (Irene 2026-12-14 «테스터랑 파트너라서 무료는 빼야지»). 뺀 활성 구독 수는 exempt_active 로 따로 내려 화면에 적는다.
+    //   술어는 아래 수익 집계와 같은 exemptBusinessIds() 한 벌 — 종료일이 지난 면제는 다시 센다.
+    const exemptBizIds = await exemptBusinessIds();
+    const notExempt = exemptBizIds.length ? { business_id: { [Op.notIn]: exemptBizIds } } : {};
     const subCounts = await Subscription.findAll({
       attributes: ['status', [Subscription.sequelize.fn('COUNT', Subscription.sequelize.col('id')), 'count']],
-      group: ['status'], raw: true,
+      where: notExempt, group: ['status'], raw: true,
     });
     const subscriptions = { active: 0, grace: 0, pending: 0, past_due: 0, demoted: 0, canceled: 0, total: 0 };
     for (const c of subCounts) {
@@ -90,7 +95,7 @@ router.get('/overview', async (req, res, next) => {
     }
     const planRows = await Subscription.findAll({
       attributes: ['plan_code', [Subscription.sequelize.fn('COUNT', Subscription.sequelize.col('id')), 'count']],
-      where: { status: 'active' }, group: ['plan_code'], raw: true,
+      where: { status: 'active', ...notExempt }, group: ['plan_code'], raw: true,
     });
     const by_plan = {};
     for (const r of planRows) by_plan[r.plan_code || 'unknown'] = Number(r.count);
@@ -102,7 +107,6 @@ router.get('/overview', async (req, res, next) => {
     //   자체를 제외한다 (Fable 재심 M4 — is_revenue 필터는 pending 에서 아무것도 거르지 못한다).
     //   ★ raw 플래그가 아니라 exemptBusinessIds() 를 쓴다 — 종료일이 지난 면제까지 세면
     //     정상 과금 재개된 워크스페이스의 미수금이 계속 빠진다 (Fable M1).
-    const exemptBizIds = await exemptBusinessIds();
     const [monthRev, monthNonRev, pendingAmt] = await Promise.all([
       Payment.sum('amount', { where: { status: 'paid', is_revenue: true, paid_at: { [Op.gte]: monthStart } } }),
       Payment.sum('amount', { where: { status: 'paid', is_revenue: false, paid_at: { [Op.gte]: monthStart } } }),
@@ -114,8 +118,10 @@ router.get('/overview', async (req, res, next) => {
       }),
     ]);
 
-    // 면제 워크스페이스 수 — 활성 구독 KPI 가 유료처럼 보이지 않게 분리 노출
-    const exemptActive = exemptBizIds.length;
+    // 위 구독 집계에서 뺀 면제분 — 활성 구독 수(화면 «무료 N건 제외»)
+    const exemptActive = exemptBizIds.length
+      ? await Subscription.count({ where: { status: 'active', business_id: { [Op.in]: exemptBizIds } } })
+      : 0;
 
     // 가입 추이 — 최근 6개월 워크스페이스 생성 수
     const signups = [];

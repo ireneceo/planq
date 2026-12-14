@@ -15,7 +15,8 @@
       "pending": "결제 대기 {{n}}",
       "paidOnly": "결제 완료 기준",
       "pendingHint": "입금 대기 중",
-      "nonRevenue": "비매출(내부·테스터) {{amount}}"
+      "nonRevenue": "비매출(내부·테스터) {{amount}}",
+      "exemptExcluded": "무료(내부·테스터·파트너) {{n}} 제외"
     },
     "signups": {
       "title": "워크스페이스 가입 추이",

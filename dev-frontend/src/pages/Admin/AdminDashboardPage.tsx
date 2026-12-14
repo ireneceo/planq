@@ -12,7 +12,7 @@ import { CONTROL } from '../../theme/tokens';
 interface Overview {
   businesses: { total: number; new_30d: number };
   users: { total: number; new_30d: number };
-  subscriptions: { active: number; grace: number; pending: number; total: number; by_plan: Record<string, number> };
+  subscriptions: { active: number; grace: number; pending: number; total: number; by_plan: Record<string, number>; exempt_active?: number };
   // month_nonrevenue = 내부·테스터 워크스페이스 결제 (운영 #275). 숨기지 않고 분리 표시한다.
   revenue: { month_paid: number; month_nonrevenue?: number; pending_amount: number };
   signups: { month: string; count: number }[];
@@ -77,7 +77,12 @@ const AdminDashboardPage: React.FC = () => {
             <Kpi>
               <KpiLabel>{t('dashboard.kpi.activeSubs', '활성 구독')}</KpiLabel>
               <KpiValue>{fmtNum(data.subscriptions.active)}</KpiValue>
-              <KpiSub>{t('dashboard.kpi.ofTotal', '전체 {{n}}', { n: fmtNum(data.subscriptions.total) })}</KpiSub>
+              <KpiSub>
+                {t('dashboard.kpi.ofTotal', '전체 {{n}}', { n: fmtNum(data.subscriptions.total) })}
+                {!!data.subscriptions.exempt_active && (
+                  <> · {t('dashboard.kpi.exemptExcluded', '무료(내부·테스터·파트너) {{n}} 제외', { n: fmtNum(data.subscriptions.exempt_active) })}</>
+                )}
+              </KpiSub>
             </Kpi>
             <Kpi>
               <KpiLabel>{t('dashboard.kpi.grace', '유예 중')}</KpiLabel>
@@ -122,7 +127,12 @@ const AdminDashboardPage: React.FC = () => {
 
             <Panel>
               <PanelTitle>{t('dashboard.plans.title', '활성 구독 플랜 분포')}</PanelTitle>
-              <PanelHint>{t('dashboard.plans.hint', '플랜별 활성 구독 수')}</PanelHint>
+              <PanelHint>
+                {t('dashboard.plans.hint', '플랜별 활성 구독 수')}
+                {!!data.subscriptions.exempt_active && (
+                  <> · {t('dashboard.kpi.exemptExcluded', '무료(내부·테스터·파트너) {{n}} 제외', { n: fmtNum(data.subscriptions.exempt_active) })}</>
+                )}
+              </PanelHint>
               {planEntries.length === 0 ? (
                 <EmptyHint>{t('dashboard.empty', '데이터가 아직 없습니다')}</EmptyHint>
               ) : (
