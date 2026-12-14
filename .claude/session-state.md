@@ -39,7 +39,22 @@
 - 결정: ① 미팅 중 AI 자동 체크 — 권고 A(직접 체크 + 끝난 뒤 AI 점검) ② 준비 메모 — 권고 A(나만 보기).
 - 답이 오면: 1단계 구현 → 3폭 카나리 qnoteprep → Fable 게이트(생성자 전용·새지 않음·원본 파일 라우트·event_id 격리).
 
-### ⏸ 답 기다림: 자체 보안 기준·암호화 — 설계 결정 3가지 (방 0d56efdb · 2026-12-14 · [Opus] 조사 · [Fable] 설계 DESIGN-READY)
+### ⏸ 답 기다림: 롤백 안내에 «되돌리기 전 seal-secrets --revert» 줄 넣기 허락 (방 0d56efdb · 2026-12-14)
+- 무엇: `scripts/deploy-planq.sh` 끝 «Rollback» 안내 + `.claude/commands/배포.md` 롤백 절에 «pq1 이전 코드로 되돌릴 땐 먼저 `node scripts/seal-secrets.js --revert`» 한 줄씩.
+- 왜: Fable 1단계 검증 비차단 지적 — 옛 코드는 pq1 을 못 읽어 «코드만 롤백» 하면 메일 비밀번호·구글/SNS 토큰·Stripe·급여/환불 계좌가 끊긴다. 배포 스크립트 수정 허락 창이 3분 넘게 열려 닫혔다(실행 안 함 · 반쯤 쓴 줄은 되돌림).
+- 답이 오면: 두 줄 넣기(운영 경로 $PROD_BE) → 남은 비비차단(화면 «삭제된 항목» 에 지운 비밀 칸 보이기 · dev planq-dev-mcp 재시작 · dev email_accounts#14 깨진 값 정리) → Fable 재검증(/fable-검증) → PASS 면 ✅ 보고.
+- Fable 1차 판정 FAIL(차단 3: 남의 워크스페이스 암호문을 «보기» 로 푸는 창구 · 'pq1:' 글자 충돌 · 칸 종류 바꿀 때 본문에 암호문) → 커밋 db61075c0 로 고침 · 자체 검증 창구 시험 5/5 · 실HTTP 29/29 · 점검 pq1 33/평문 0. **Fable 재검증 전 — 운영 배포 보류.**
+
+### 🔄 자체 보안 기준 0·1단계 구현 (방 0d56efdb · 2026-12-14 · [Opus] 구현 · [Fable] 설계 DESIGN-READY → 완료 검증 1차 FAIL → 고침)
+- Irene 답(12-14): «권고대로» — 결정 1=B(금고 영지식은 요청 있을 때 선택 기능) · 2=A(백업 열쇠는 서버 밖: Irene 비밀번호 관리자 + lua 사본) · 3=B(대화 속 비밀번호는 안내 + 나중에 «비밀 칸에 넣고 보내기»).
+- 0단계(커밋 99122911f): /security 암호화 문구를 사실대로(«결제 연동 비밀값» → Stripe 연동 비밀값·급여/환불 계좌) · dev-backend/.env 옛 사본 4개 삭제(키 전부 지금 .env 에 있음 확인). legal.json 의 같은 표현은 1단계 운영 잠금 뒤 사실이 된다.
+- 1단계(커밋 99de7a8e6): 열쇠 번호 붙은 암호화 pq1(services/keyring · 열쇠 파일 /opt/planq/secrets/keyring.json, 없으면 0번=옛 열쇠) · Q info/표 비밀 칸 저장 암호화 + 응답에서 값 뺌(«보기» 문에서만 + 감사 기록 — 전엔 목록 응답에 원문이 실려 있었다) · 포트원·팝빌 비밀값 쓰는 순간 잠금 · 기준표 config/dataClassification.js + 가드 dataclass · scripts/seal-secrets.js(검사/--apply/--rotate/--revert) · reencrypt-secrets.js 폐기.
+- dev 잠금 실행: 백업 /opt/planq/backups/seal-20261214/before.sql → --apply 26건 → 회전 훈련(열쇠 2) 30건. 못 푼 1건 = email_accounts#14(꺼진 계정 · 이전부터 깨진 값).
+- 자체 검증: 실HTTP 29/29 · DB 전체 덤프 시험 값 0 · 실제 복호화 imap/smtp/구글/Stripe/급여/환불 전부 · 실브라우저 3폭 18/18 + 편집 6/6 · guard 95/96 · health-check 107/107 · e2e tenant 0 · build EXIT 0.
+- 시험 데이터: ws6 Q info «[확인용] 비밀 칸 암호화 시험»(10019) · 표 «[확인용] 비밀 칸 표»(2154).
+- 남은 운영 단계(Irene 행동): 운영 열쇠 파일 만들기 + 서버 밖 사본 → 배포 → seal-secrets --apply → 검사 0. 백업 폴더 권한(664)은 서버 방 일.
+
+### (이전) ⏸ 답 기다림: 자체 보안 기준·암호화 — 설계 결정 3가지 (방 0d56efdb · 2026-12-14 · [Opus] 조사 · [Fable] 설계 DESIGN-READY) — 답 받음(권고대로)
 - Irene «자체 솔루션 보안 기준 설계 … 개인정보·서버접속 계정 저장 시 암호화 가능? … 리스트업 → 가능 여부 → 설계 → 보완. fable이 해».
 - 조사 `docs/SECURITY_DATA_INVENTORY_2026-12-14.md` · 설계 `docs/PLATFORM_SECURITY_DESIGN.md`(Fable · 0~6단계 · 고객 표시 18곳 · /security 새 문구).
 - 실측 확인: 운영 DB 백업 15개가 dev 서버에 평문·권한 664 · dev .env 에 EMAIL_ENCRYPTION_KEY 없음 · .env.bak 4개 · 포트원·팝빌 비밀 평문인데 /security 는 «결제 비밀값 암호화» 라고 씀.
