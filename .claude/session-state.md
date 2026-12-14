@@ -1040,7 +1040,8 @@
 - 검증: 29/29 · 5/5 · HTTP 6/6 · 차단 고침 17/17(대조군) · 화면 3폭 · guard 94/95 · health secrets 20/20 · external 7/7 · build EXIT 0.
 - 운영 반영: 다음 배포 때(migrate-messenger.js 배포 슬롯) — **배포 전 운영 messenger_contacts 0건 확인**(Fable 비차단 3).
 - 다음: B(고객에게 알림)는 솔라피 문의 ①②③ 답 뒤 별도 설계 · 숫자(월 포함량·묶음 가격) Irene · pay_overdue 반려 대비 변형 문구.
-### 나중에 — 카톡·WhatsApp 실발송 확인: 솔라피·Meta 키(카드 todomxd2q41c·todomxd2q465)가 오면 · dev .env 에 넣고 허용 번호로 1통씩 → 템플릿 심사(v3 §8 묶음 1 9종 — env KAKAO_TPL_<양식>·WA_TPL_<양식>) · 개인정보처리방침 위탁 목록
+### 나중에 — 카톡 실발송: 카카오 @planq 비즈니스 심사 승인 뒤 · Irene 카드 todomxd2q41c(솔라피 연동→키→`scripts/set-solapi-env.sh keys --dev`→양식 9종 심사→`templates --dev`) · 그다음 개발 허용 번호로 1통씩 · WhatsApp 은 카드 todomxd2q465 · 개인정보처리방침 위탁 목록
+- 12-14 진행: 카카오 심사 접수·채널 공개·고객센터 번호 등록 / 솔라피 가입 완료, 연동은 «비즈니스 채널 전환 필요» 로 대기.
 ### ✅ 카톡·WhatsApp 업무 알림 보내기 ① — 코드 끝, 실발송은 키 받은 뒤 (방 fa3a9891 · 2026-12-07 · [Opus] 구현 · Fable 설계 DESIGN-FIX → v2 · Fable 완료 1차 FAIL → 2차 PASS)
 - Irene 답(12-07): «권고대로 진행해 줘. (권고: A — 공식 길. 개인 대화 자동 수집은 법률 검토 결과를 보고 다시 정하기)»
 - 설계 `docs/messenger-integration/STEP1_OUTBOUND_NOTIFY_DESIGN.md` v2 §11. 구현: 표 4개(messenger_contacts·settings·logs·verify_logs) + notifications.messenger_escalated_at(`migrate-messenger.js` 배포 슬롯 등록) ·
