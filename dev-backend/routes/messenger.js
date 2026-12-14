@@ -12,6 +12,7 @@ const { successResponse, errorResponse } = require('../middleware/errorHandler')
 const { perUserLimiter } = require('../middleware/costGuard');
 const contacts = require('../services/messenger/contacts');
 const { configured } = require('../services/messenger/providers');
+const { templateId } = require('../services/messenger/templates');
 const { MESSENGER_KINDS, OPT_IN_CHANNELS } = require('../services/notificationPrefs');
 const { writeAudit } = require('../services/auditService');
 
@@ -30,7 +31,8 @@ router.get('/', authenticateToken, async (req, res, next) => {
     const out = {};
     for (const ch of OPT_IN_CHANNELS) {
       const c = await contacts.activeContact(req.user.id, ch);
-      out[ch] = { ready: configured(ch), contact: contacts.publicView(c) };
+      // 연결(인증 코드)까지 되는가 — 인증 양식이 있어야 «연결하기» 가 열린다(Fable 차단 1)
+      out[ch] = { ready: configured(ch) && !!templateId(ch, 'verify'), contact: contacts.publicView(c) };
     }
     return successResponse(res, {
       channels: out,

@@ -102,6 +102,7 @@ async function tableExists(t) { return (await q('SHOW TABLES LIKE ?', [t])).leng
     if (!(await q("SHOW INDEX FROM `messenger_logs` WHERE Key_name = 'messenger_logs_status_send_after'")).length) {
       await run('messenger_logs INDEX(status, send_after)', 'ALTER TABLE `messenger_logs` ADD KEY `messenger_logs_status_send_after` (`status`,`send_after`)');
     } else console.log(`${TAG} messenger_logs_status_send_after 이미 있음 — skip`);
+    await addCol('messenger_verify_logs', 'branch', '`branch` VARCHAR(10) NULL');
     await addCol('messenger_settings', 'account_on', '`account_on` TINYINT(1) NOT NULL DEFAULT 1');
 
     console.log(`${TAG} 끝`);

@@ -729,6 +729,25 @@ function defineExternalTests() {
     return true;
   });
 
+  // 결제·체험 안내 — 잡은 뒤 프로세스가 죽으면 줄이 skipped/in_flight 로 남는다(이중 발송은 없고 1건 미발송). 10분 넘은 것이 0 인가(Fable v3 비차단 3)
+  test('external', 'messenger_logs 잡은 채 멈춘 결제·체험 안내 0건 (in_flight 10분 초과)', async () => {
+    const { spawnSync } = require('child_process');
+    const r = spawnSync('node', ['-e', `
+      const { MessengerLog } = require('./models');
+      const { Op } = require('sequelize');
+      (async () => {
+        const n = await MessengerLog.count({ where: { kind: 'account', status: 'skipped', skip_reason: 'in_flight', updated_at: { [Op.lt]: new Date(Date.now() - 600000) } } });
+        process.stdout.write(JSON.stringify({ stuck: n }));
+        process.exit(0);
+      })().catch(e => { process.stderr.write(e.message); process.exit(1); });
+    `], { cwd: '/opt/planq/dev-backend', encoding: 'utf-8', timeout: 10000 });
+    if (r.status !== 0) throw new Error('child process failed: ' + (r.stderr || 'unknown'));
+    const m = String(r.stdout || '').match(/\{"stuck":(\d+)\}/);
+    if (!m) throw new Error('parse failed: ' + (r.stdout || '').slice(0, 100));
+    if (Number(m[1]) > 0) throw new Error(`잡은 채 멈춘 안내 ${m[1]}건 — 그 사이 백엔드가 죽었는지 확인`);
+    return true;
+  });
+
   // 메일 "우리 주소" 커버리지 — buildOwnEmailSet 이 현실의 도착 주소를 덮고 있는가.
   //   집합이 현실보다 작으면 isAddressedToUs 가 거짓이 되어 **명백한 요청이 확인 권장으로 강등된다**
   //   (#221 → 재발). 그때 유출된 이유는 "ownEmails ⊇ 실제 도착 주소" 불변식이 검증 항목에

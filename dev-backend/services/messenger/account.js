@@ -9,6 +9,8 @@ const { Op } = require('sequelize');
 const send = require('./send');
 
 const USER_DAILY_MAX = 3;
+// 일시 사유 — 줄을 끝내지 않고 다시 줄 세운다(48시간 안에서). 나머지 사유는 끝(비차단 1)
+const RETRY_LATER = { paused: 30, no_key: 60, budget: 60, user_daily_cap: 180 };
 const STALE_HOURS = 48;
 const DAY_FROM = 9;    // 이 시각부터
 const DAY_TO = 21;     // 이 시각 전까지 바로 보낸다
@@ -72,10 +74,15 @@ async function queueAccountAlert({ businessId, type, eventKey, build, meta = {},
     if (!accountOn(await M.MessengerSetting.findByPk(u.id))) continue;
     const contacts = await M.MessengerContact.findAll({ where: { user_id: u.id, revoked_at: null, verified_at: { [Op.ne]: null }, needs_check: false }, attributes: ['id', 'channel'] });
     if (!contacts.length) continue;
-    const lang = u.language === 'en' ? 'en' : 'ko';
-    const { values, path } = build(lang, u.timezone);
+    const userLang = u.language === 'en' ? 'en' : 'ko';
     const ws = String(biz.brand_name || biz.name || 'PlanQ').slice(0, 30);
+    const { templateId } = require('./templates');
     for (const c of contacts) {
+      // 그 양식이 없으면(심사 전·반려) 줄을 만들지 않는다 — 메일만 나간다(Fable 차단 1)
+      if (!templateId(c.channel, type)) continue;
+      // 카카오 양식은 한국어 — 날짜·플랜 이름도 한국어로(비차단 5). WhatsApp 은 받는 사람 언어.
+      const lang = c.channel === 'kakao' ? 'ko' : userLang;
+      const { values, path } = build(lang, u.timezone);
       try {
         await M.MessengerLog.create({
           user_id: u.id, business_id: businessId, channel: c.channel, kind: 'account', recipient_type: 'user',
@@ -100,7 +107,8 @@ async function stillValid(row) {
   const p = row.payload || {};
   if (p.type === 'trial_end') {
     const b = await M.Business.findOne({ where: { id: row.business_id, deleted_at: null }, attributes: ['subscription_status', 'trial_ends_at'] });
-    return !!(b && b.subscription_status === 'trialing' && b.trial_ends_at && sameSecond(b.trial_ends_at, p.trial_ends_at));
+    return !!(b && b.subscription_status === 'trialing' && b.trial_ends_at && new Date(b.trial_ends_at) > new Date()
+      && sameSecond(b.trial_ends_at, p.trial_ends_at));   // 이미 끝났으면 «종료됩니다» 를 보내지 않는다(비차단 2)
   }
   if (p.type === 'pay_overdue') {
     const s = await M.Subscription.findByPk(p.subscription_id, { attributes: ['id', 'status', 'grace_ends_at', 'business_id'] });
@@ -130,7 +138,11 @@ async function flushQueued({ now = new Date() } = {}) {
   for (const row of rows) {
     const [n] = await M.MessengerLog.update({ status: 'skipped', skip_reason: 'in_flight' }, { where: { id: row.id, status: 'queued' } });
     if (n !== 1) continue;
-    const done = async (why) => { stats.skipped += 1; await M.MessengerLog.update({ status: 'skipped', skip_reason: why }, { where: { id: row.id } }); };
+    const done = async (why) => {
+      stats.skipped += 1;
+      if (RETRY_LATER[why]) { await M.MessengerLog.update({ status: 'queued', skip_reason: why, send_after: new Date(now.getTime() + RETRY_LATER[why] * 60000) }, { where: { id: row.id } }); return; }
+      await M.MessengerLog.update({ status: 'skipped', skip_reason: why }, { where: { id: row.id } });
+    };
     try {
       const p = row.payload || {};
       if (now.getTime() - new Date(row.get('created_at')).getTime() > STALE_HOURS * 3600000) { await done('stale'); continue; }
@@ -151,7 +163,10 @@ async function flushQueued({ now = new Date() } = {}) {
         userId: row.user_id, businessId: row.business_id, channel: row.channel, to: contact.phone_e164,
         code: row.template, values: p.values || {}, path, lang: p.lang, rowId: row.id,
       });
-      if (r.ok) stats.sent += 1; else if (r.failed) stats.failed += 1; else stats.skipped += 1;
+      if (r.ok) stats.sent += 1;
+      else if (r.failed) stats.failed += 1;
+      else if (RETRY_LATER[r.skipped]) await done(r.skipped);   // 채널 멈춤·키 없음 → 다시 줄 세움
+      else stats.skipped += 1;
     } catch (e) {
       console.warn('[messenger account flush row]', row.id, e.message);
       await M.MessengerLog.update({ status: 'failed', error_message: String(e.message).slice(0, 400) }, { where: { id: row.id } }).catch(() => {});

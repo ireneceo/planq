@@ -2093,7 +2093,8 @@
       "channel",
       "phone_hash",
       "status",
-      "created_at"
+      "created_at",
+      "branch"
     ],
     "name_card_brands": [
       "card_id",

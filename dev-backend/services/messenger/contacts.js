@@ -8,21 +8,33 @@ const CODE_TTL_MIN = 10;
 const CODE_MAX_ATTEMPTS = 5;
 const STAFF_ROLES = ['owner', 'admin', 'member'];
 
-async function isEligibleAccount(userId) {
-  const { User, BusinessMember } = require('../../models');
-  const u = await User.findByPk(userId, { attributes: ['id', 'status', 'is_guest', 'is_ai'] });
-  if (!u || u.status !== 'active' || u.is_guest || u.is_ai) return false;
+const TRIAL_USER_DAILY = 3;
+const TRIAL_PLATFORM_DAILY_DEFAULT = 50;
+
+/** 연결 자격과 갈래 — 'paid'(유료·면제 워크스페이스 직원) / 'trial'(체험 중 대표 — 좁힘) / null */
+async function eligibility(userId) {
+  const { User, BusinessMember, Business } = require('../../models');
+  const u = await User.findByPk(userId, { attributes: ['id', 'status', 'is_guest', 'is_ai', 'email_verified_at'] });
+  if (!u || u.status !== 'active' || u.is_guest || u.is_ai) return null;
   const ms = await BusinessMember.findAll({ where: { user_id: userId, removed_at: null, role: { [Op.in]: STAFF_ROLES } }, attributes: ['business_id'] });
-  // 유료(면제 포함) 워크스페이스의 직원이어야 — 코드 발송이 남의 번호로 가는 유일한 길이라 체험·무료 계정에 열지 않는다(B-2)
+  // 유료(면제 포함) 워크스페이스의 직원 — 코드 발송이 남의 번호로 가는 유일한 길이라 결제가 문을 지킨다(B-2)
   const { paidStatus } = require('./paid');
-  for (const m of ms) { if ((await paidStatus(m.business_id)).paid) return true; }
-  // 체험 중 워크스페이스의 **대표**는 연결할 수 있다 — 체험 종료 안내(v3 A-2a)를 받으려면 번호가 있어야 한다.
-  //   안 읽은 알림(돈 드는 반복 발송)은 체험 중 0통 그대로(escalation paidStatus) · 코드 발송 한도(분 1·하루 5·번호 3·플랫폼 200)도 그대로.
-  const { Business } = require('../../models');
+  for (const m of ms) { if ((await paidStatus(m.business_id)).paid) return 'paid'; }
+  // 체험 중 워크스페이스의 **대표** — 체험 종료 안내(v3 A-2a)를 받을 번호가 있어야 한다. 가입하면 바로 체험이라 좁힌다(Fable 완료 검증 차단 2):
+  //   이메일 확인한 계정만 · 예약 술어와 같게(체험 중 ∧ 종료 전 ∧ 무료 아님 ∧ 면제 아님) · 체험 갈래 전용 하루 몫(verifyQuota).
+  //   안 읽은 업무 알림은 체험 중 0통 그대로(escalation paidStatus).
+  if (!u.email_verified_at) return null;
   const owned = await BusinessMember.findAll({ where: { user_id: userId, removed_at: null, role: 'owner' }, attributes: ['business_id'] });
-  if (owned.length && await Business.count({ where: { id: owned.map((m) => m.business_id), deleted_at: null, subscription_status: 'trialing' } })) return true;
-  return false;
+  if (!owned.length) return null;
+  const trials = await Business.findAll({
+    where: { id: owned.map((m) => m.business_id), deleted_at: null, subscription_status: 'trialing', plan: { [Op.ne]: 'free' }, trial_ends_at: { [Op.gt]: new Date() } },
+    attributes: ['id'],
+  });
+  const { isBillingExempt } = require('../billing');
+  for (const b of trials) { if (!(await isBillingExempt(b.id))) return 'trial'; }
+  return null;
 }
+const isEligibleAccount = async (userId) => !!(await eligibility(userId));
 
 // 어느 워크스페이스든 대표인가 — 화면이 «결제·체험 안내 받기» 칸을 보일지
 async function isOwnerSomewhere(userId) {
@@ -58,7 +70,7 @@ function publicView(row) {
 }
 
 // 코드 발송 한도 — DB 로 센다(재시작 무관). 남의 번호로 코드를 계속 보내는 문을 막는다.
-async function verifyQuota(userId, hash) {
+async function verifyQuota(userId, hash, branch = 'paid') {
   const { MessengerVerifyLog } = require('../../models');
   const now = Date.now();
   const day = new Date(now - 24 * 3600 * 1000);
@@ -69,6 +81,12 @@ async function verifyQuota(userId, hash) {
   if (await MessengerVerifyLog.count({ where: { ...sent, phone_hash: hash, created_at: { [Op.gte]: day } } }) >= 3) return 'rate_phone_day';
   const platformMax = Number(process.env.MESSENGER_VERIFY_DAILY_MAX || 200);
   if (await MessengerVerifyLog.count({ where: { ...sent, created_at: { [Op.gte]: day } } }) >= platformMax) return 'rate_platform_day';
+  // 체험 갈래는 따로 센다 — 가계정이 플랫폼 몫을 다 써서 유료 고객의 연결을 막지 못하게(Fable 차단 2-c)
+  if (branch === 'trial') {
+    if (await MessengerVerifyLog.count({ where: { ...sent, branch: 'trial', user_id: userId, created_at: { [Op.gte]: day } } }) >= TRIAL_USER_DAILY) return 'rate_user_day';
+    const trialMax = Number(process.env.MESSENGER_VERIFY_TRIAL_DAILY_MAX || TRIAL_PLATFORM_DAILY_DEFAULT);
+    if (await MessengerVerifyLog.count({ where: { ...sent, branch: 'trial', created_at: { [Op.gte]: day } } }) >= trialMax) return 'rate_platform_day';
+  }
   return null;
 }
 
@@ -77,12 +95,14 @@ async function startConnect({ userId, channel, phoneInput, consent, lang }) {
   const { MessengerContact, MessengerVerifyLog } = require('../../models');
   const send = require('./send');
   if (!consent) return { error: 'consent_required', status: 400 };
-  if (!(await isEligibleAccount(userId))) return { error: 'not_eligible', status: 403 };
-  if (!send.channelReady(channel)) return { error: 'channel_not_ready', status: 409 };
+  const branch = await eligibility(userId);
+  if (!branch) return { error: 'not_eligible', status: 403 };
+  // 인증 양식이 없으면 연결을 열지 않는다 — 보내 보고 실패해 채널 전체가 멈추지 않게(Fable 차단 1)
+  if (!send.channelReady(channel) || !require('./templates').templateId(channel, 'verify')) return { error: 'channel_not_ready', status: 409 };
   const e164 = normalizePhone(phoneInput);
   if (!e164) return { error: 'invalid_phone', status: 400 };
   const hash = phoneHash(e164);
-  const quota = await verifyQuota(userId, hash);
+  const quota = await verifyQuota(userId, hash, branch);
   if (quota) return { error: quota, status: 429 };
 
   const code = String(crypto.randomInt(0, 1000000)).padStart(6, '0');
@@ -95,7 +115,7 @@ async function startConnect({ userId, channel, phoneInput, consent, lang }) {
   if (row) await row.update(fields); else row = await MessengerContact.create({ user_id: userId, channel, ...fields });
 
   const r = await send.sendVerifyCode({ userId, channel, to: e164, code, lang });
-  await MessengerVerifyLog.create({ user_id: userId, channel, phone_hash: hash, status: r.ok ? 'sent' : (r.skipped ? 'skipped' : 'failed') });
+  await MessengerVerifyLog.create({ user_id: userId, channel, phone_hash: hash, branch, status: r.ok ? 'sent' : (r.skipped ? 'skipped' : 'failed') });
   if (!r.ok) return { error: r.skipped || 'send_failed', status: r.skipped === 'dev_not_allowed' ? 403 : 502 };
   return { ok: true, phone_masked: maskPhone(e164), expires_in_sec: CODE_TTL_MIN * 60 };
 }
@@ -156,4 +176,4 @@ async function tellTakenOver(userId, channel, ioApp) {
   } catch (e) { console.warn('[messenger taken_over notify]', e.message); }
 }
 
-module.exports = { isEligibleAccount, isOwnerSomewhere, isStaffOf, activeContact, publicView, startConnect, confirmConnect, revoke, verifyQuota, STAFF_ROLES };
+module.exports = { eligibility, isEligibleAccount, isOwnerSomewhere, isStaffOf, activeContact, publicView, startConnect, confirmConnect, revoke, verifyQuota, STAFF_ROLES };

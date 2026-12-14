@@ -176,3 +176,9 @@
   코드 발송 한도(계정 분 1·하루 5 · 번호 하루 3 · 플랫폼 하루 200)는 그대로 · 미읽음 업무 알림은 체험 중 0통 그대로.
 - 남은 지적 정리: 메신저 제목 판정이 자원의 워크스페이스도 본다(다른 워크스페이스 자원이면 가림).
 - 운영: `scripts/migrate-messenger.js`(이미 배포 슬롯 · v3 칸 멱등 추가) · health-check external 실패율이 결제·체험 안내도 센다.
+
+### 8-1. Fable 완료 검증 1차 FAIL → 고침 (2026-12-14)
+- **차단 1** 양식 환경값 없음 = «그 양식 꺼짐»: 예약(`queueAccountAlert`)은 그 채널 양식이 없으면 줄을 안 만든다 · 보내기(`send.deliver`)는 `skipped/no_template`(채널 멈춤·관리자 메일 없음) · 연결(`startConnect`)·설정 화면 `ready` 는 verify 양식이 없으면 닫힘(409 `channel_not_ready`).
+- **차단 2** 체험 대표 연결 좁힘(`contacts.eligibility` → 'paid'|'trial'|null): 이메일 확인 계정만 · 예약과 같은 술어(체험 중 ∧ 종료 전 ∧ 무료 아님 ∧ 면제 아님) · 체험 갈래 전용 하루 몫(사람 3 · 플랫폼 `MESSENGER_VERIFY_TRIAL_DAILY_MAX` 기본 50 — 플랫폼 200 안에서) · `messenger_verify_logs.branch` 칸(migrate-messenger 멱등).
+- 비차단 반영: 일시 사유(paused 30분·no_key/budget 60분·user_daily_cap 180분)는 queued 로 다시(48시간 안) · 이미 끝난 체험은 no_longer_valid · health-check external «in_flight 10분 초과 0건»(양성 대조 확인) · 카카오 양식 값은 늘 한국어.
+- 남은 비차단(이번에 안 함): 하루 3통·예산 «세고 → 보냄» 겹침 1~2통(금액 미미) · pay_overdue 반려 시 «그 전에 결제하시면…» 뺀 변형 준비 · **배포 전 운영 `messenger_contacts` 0건 확인**(동의 범위).

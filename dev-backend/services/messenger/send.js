@@ -53,6 +53,8 @@ async function deliver({ channel, to, code, values, path, lang, purpose, base })
   if (!configured(channel)) { await log({ ...base, status: 'skipped', skip_reason: 'no_key' }); return { skipped: 'no_key' }; }
   if (!channelReady(channel)) { await log({ ...base, status: 'skipped', skip_reason: 'paused' }); return { skipped: 'paused' }; }
   if (!devAllowed(to)) { await log({ ...base, status: 'skipped', skip_reason: 'dev_not_allowed' }); return { skipped: 'dev_not_allowed' }; }
+  // 양식이 서버에 없음 = «그 양식 꺼짐»(심사 전·반려) — 우리 설정 장애가 아니므로 채널을 멈추지 않는다(Fable 차단 1)
+  if (!T.templateId(channel, code)) { await log({ ...base, template: code, status: 'skipped', skip_reason: 'no_template' }); return { skipped: 'no_template' }; }
   const p = PROVIDERS[channel];
   const built = T.buildVars(channel, code, values, path);
   const r = channel === 'kakao'

@@ -11,6 +11,7 @@ MessengerVerifyLog.init({
   channel: { type: DataTypes.ENUM('kakao', 'whatsapp'), allowNull: false },
   phone_hash: { type: DataTypes.STRING(64), allowNull: false },
   status: { type: DataTypes.ENUM('sent', 'failed', 'skipped'), allowNull: false },
+  branch: { type: DataTypes.STRING(10), allowNull: true },   // 'paid' | 'trial' — 체험 갈래 하루 몫을 따로 센다(v3 · Fable 차단 2)
 }, {
   sequelize, tableName: 'messenger_verify_logs', timestamps: true, underscored: true, updatedAt: false,
   indexes: [{ fields: ['phone_hash', 'created_at'] }, { fields: ['user_id', 'created_at'] }, { fields: ['created_at'] }],
