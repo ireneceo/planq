@@ -5,6 +5,12 @@
 
 
 
+
+### ✅ 묶음: 채팅 이모지 여러 개 · 프로젝트 설정 탭 폰 잘림 (방 462b9b4a · 2026-12-14 · [Opus] · Fable 안 씀 — 화면 버그 2건)
+- 이모지 판: 고른 뒤에도 열림(닫기 = 버튼 다시·바깥·Esc) · 터치 기기는 고를 때 자판 안 올림. 실측 1440·390 👍🎉🔥 연속 OK. 커밋 2b978db32.
+- 설정 탭: ≤900 틀 `1fr`→`minmax(0,1fr)` + Card min-width 0. 실측 390(3293·1873·3303·2218) 카드 14~376 · 768 · 1440 넘침 0. 커밋 08e45d6b3.
+- 운영 반영: 다음 배포 때.
+
 ### ✅ 데스크탑에서 /admin 이 빈 탭 — 옛 주소 넘기기를 한 표로 (방 6584fc42 · 2026-12-14 · Irene «AI 테스트: 데스크탑 /admin 본문 비어 있음» · [Opus] · Fable 안 씀 — 화면 이동 버그)
 - 원인: `/admin`→`/admin/dashboard` 넘기기가 App.tsx(폰 라우터)에만 있고 탭 pane(데스크탑·아이패드)에 없었다. `/todo`·`/stats`·`/records`·`/billing` 도 같은 빈 탭.
 - 고침: `routes/appRedirects.ts` 한 표를 App.tsx·TabPane 이 같이 읽음 · `scripts/guard-app-routes.js` 가 App.tsx 에 표 밖 넘기기를 쓰면 실패(양성 대조 /zzz 심어 FAIL 확인).
