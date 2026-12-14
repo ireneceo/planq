@@ -91,6 +91,9 @@ paths:
   한 곳 `services/agent_oauth/permissions.js`: 검증기 `validateOptIns`(동의 화면 POST consent 도 같은 함수) · 묶음 그대로 opt-in 만 재계산 `withOptIns` · 본문 scope 목록 안 받음 · 본인·살아 있음·provider≠service·멤버(아니면 404/403) · 행 잠금 트랜잭션 · 감사 `agent_grant.update`(old/new) · 끄는 요청만 따라 끈다(메일 끔→초안·보내기 / 켜 달라는 잘못된 조합은 거절).
   답장 보내기 «켜기» 는 확인창(계정 주소). 거절 안내는 `permissions.optInAdvice`(enable_page · «WITHOUT reconnecting» · 새 대화에서 다시) · `reconnectAdvice.how_to_reconnect` 값도 «새 기능 켜기» (필드 이름 그대로).
   재연결 동의 화면은 같은 사람 × 같은 앱(provider) × 그 워크스페이스의 직전 연결 선택을 미리 채운다(`previousOptIns`) — 기본값 OFF(D1)는 그대로.
+- **Claude 디렉터리(마켓플레이스) 심사 기준을 지킨다**(2026-12-14, Irene «마켓플레이스에 플랜큐 올릴 수 있는지 검토하고 진행» · `docs/CLAUDE_DIRECTORY_SUBMISSION.md`) —
+  도구 제목·힌트는 `mcp/server.js toolAnnotations` 한 곳(제목 = 이름에서 · 읽기 readOnly · 더하기 꼴 이름 + LOW 만 non-destructive · 나머지 쓰기 destructive · 밖으로 나가는 것 openWorldHint). 새 도구는 이름만 맞게 지으면 된다.
+  **도구 설명·안내문에 다른 도구·연결을 «쓰지 말라/먼저 써라» 는 명령을 넣지 않는다**(심사 반려 사유 «interfere with other tools») — 필요하면 사실로 쓴다(«Gmail 로 보낸 메일은 PlanQ 서명·스레드·기록이 없다»). 읽기·쓰기 섞은 만능 도구 금지.
 - **HIGH(삭제·청구·발송·권한·대량)는 도구로 두지 않는다** — 가드 `--category=agentsurface` 가 막는다(도메인 모델 직접 쓰기 0 · 재무 참조 0 · 고위험 이름 0 · 쓰기 도구 scope·멱등 선언 · 워크스페이스 묶음).
 - **켜는 스위치**: `.env` `AGENT_ENABLED=1` + `AGENT_TOKEN_SECRET`(JWT_SECRET 과 **다른 값**, 32자 이상). 없으면 `/agent/*` 404. **쓰기 도구는 `AGENT_WRITE_ENABLED=1` 이 있어야 켜진다**(기본 꺼짐 — `config.writeEnabled`). 2026-10-04 운영에 셋 다 넣었다.
 - **nginx**: `location /agent/` · `location /.well-known/oauth-` → `127.0.0.1:3005`. 운영 스키마 `scripts/migrate-agent-oauth.js`(멱등, 배포 슬롯).
