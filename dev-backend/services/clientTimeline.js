@@ -62,6 +62,8 @@ async function getClientTimeline(businessId, clientId, { userId, limit = 40, bef
         // 술어는 정본 한 곳(utils/messageVisibility 의 «미승인 Cue 초안 아님» 조각)을 쓴다 — 베끼면 갈라진다(Fable 비차단 지적).
         //   내부 메모(is_internal)는 직원 타임라인이라 거르지 않는다 — 그 조각만 가져온다.
         [Op.or]: require('../utils/messageVisibility').CLIENT_VISIBLE_MESSAGE_WHERE[Op.or],
+        // 시스템 안내줄(«A님이 B님을 초대했어요»)은 고객과의 이력이 아니다(docs/CHAT_JOIN_NOTICE_DESIGN.md · Fable 완료 검증 FAIL 1)
+        ...require('../utils/messageVisibility').NOT_SYSTEM_WHERE,
       };
       if (beforeDate) where.createdAt = { [Op.lt]: beforeDate };
       const msgs = await Message.findAll({

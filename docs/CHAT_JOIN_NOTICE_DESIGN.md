@@ -91,7 +91,8 @@ countedSql(alias, { client })       // (client ? clientVisibleSql : staffVisible
 `services/saleInbox.js:475·487`(«우리가 답할 차례» 판정이 뒤집힌다) · `services/event_stream.js:145` · `services/cue_task_executor.js:130`.
 
 **손대지 않아도 닫히는 곳**(`is_internal=false`·고객 술어·`kind='text'`·`kind='card'` 를 이미 봄 — 검증에서 확인만):
-`cue_context` · `cue_orchestrator`(195·246·437) · `followupSummary` · `supportRoom` · `adoptionStages` · `clientTimeline` · `guest.js` · `guest_notify` · `invoicePayments` · 파일 목록들.
+`cue_context` · `cue_orchestrator`(195·246·437) · `followupSummary` · `supportRoom` · `adoptionStages` · `guest.js` · `guest_notify` · `invoicePayments` · 파일 목록들.
+> 2026-12-14 Fable 완료 검증 FAIL 1 정정: `clientTimeline`(고객 타임라인 — `routes/clients.js`·`routes/sale.js`)은 내부 메모를 일부러 보여 주는 직원 읽기라 **닫히지 않는다** → `NOT_SYSTEM_WHERE` 를 걸었다(직원 쪽 읽기 목록으로 옮김).
 
 **쓰기 API 거절 — `isSystemMessage(msg)` 면 409 `system_message`**:
 편집 `PUT …/messages/:msgId` · 삭제 `DELETE` · 고정 `POST …/pin` (`routes/conversations.js`) · 반응(`routes/message_reactions.js`) ·

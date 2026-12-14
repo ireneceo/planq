@@ -1374,7 +1374,9 @@ const ChatPanel: React.FC<Props> = ({
       } else {
         // 사이클 N+15-E — 사용자가 위로 스크롤 중일 때 새 타인 메시지 도착: pending count +1.
         // floating ↓ 버튼에 뱃지로 노출됨. 바닥 도달 시 자동 리셋.
-        setPendingNewCount((c) => c + (next - prev));
+        // 시스템 안내줄(«초대했어요»)은 세지 않는다 — 안읽음과 같은 규칙(docs/CHAT_JOIN_NOTICE_DESIGN.md · Fable 비차단 1)
+        const added = convMessages.slice(prev).filter((mm) => !mm.system).length;
+        if (added) setPendingNewCount((c) => c + added);
       }
     }
   }, [convMessages, scrollToBottom, activeConv?.id, user]);
