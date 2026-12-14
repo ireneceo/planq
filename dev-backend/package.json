@@ -1,6 +1,6 @@
 {
   "name": "planq-backend",
-  "version": "1.70.30",
+  "version": "1.70.31",
   "description": "PlanQ - B2B Business Communication & Task OS",
   "main": "server.js",
   "scripts": {
