@@ -15,15 +15,7 @@ const keyring = require('./keyring');
 // ★ 암호문은 «어느 워크스페이스·어느 표» 의 것인지에 묶인다(AAD) — 다른 곳의 암호문을 옮겨 와도 풀리지 않는다.
 //   2026-12-14 Fable 재검증 FAIL: 표 이름만 묶었더니 남의 워크스페이스 암호문이 우회 경로로 풀렸다.
 //   Q info 문서는 만들 때 id 가 없어 워크스페이스까지만 묶는다(같은 워크스페이스 안 옮기기는 아래 «직전 종류» 규칙이 막는다).
-const LEGACY_AAD = Object.freeze({   // 묶기 전(12-14 1단계 첫 구현) 값 — scripts/seal-secrets 가 옮길 때만 읽는다. 요청 경로에서는 쓰지 않는다.
-  kb: 'kb_documents.custom_values',
-  record: 'q_record_rows.values',
-});
-// Q info 는 문서 id 까지 묶는다(Fable 12-14 3차 — 워크스페이스까지만 묶었더니 동시 저장 두 개로 같은 워크스페이스 남의 비밀 문서 값이 풀렸다).
-//   새 문서는 id 가 없을 때 잠그지 않고 값을 빼 두었다가 만든 직후 id 로 잠근다(models/KbDocument afterCreate).
 function aadKb(businessId, docId) { return `kb_documents.custom_values|b${Number(businessId) || 0}|d${Number(docId) || 0}`; }
-// 옮기기 전용(seal-secrets) — 표 이름만 / 워크스페이스까지만 묶은 옛 값
-function legacyAadsKb(businessId) { return [LEGACY_AAD.kb, `kb_documents.custom_values|b${Number(businessId) || 0}`]; }
 function aadRecord(businessId, recordId) { return `q_record_rows.values|b${Number(businessId) || 0}|q${Number(recordId) || 0}`; }
 
 function asObj(v) {
@@ -50,6 +42,9 @@ function secretIdSet(columns, values) {
   }
   return ids;
 }
+
+// 값 객체 안의 메타 키는 이것 하나 — 그 밖의 '__…' 칸 id 는 보통 칸 id 와 똑같이 다룬다(Fable 12-14: '__p' 비밀 칸이 안 잠겼다)
+const META_KEY = '__removed_cols';
 
 function isEmpty(v) { return v == null || v === ''; }
 
@@ -79,7 +74,7 @@ function normalizeForStore(columns, values, aad, prevValues, prevColumns) {
   let out = null;
   const put = (k, v) => { out = out || { ...vals }; out[k] = v; };
   for (const [k, v] of Object.entries(vals)) {
-    if (k.startsWith('__') || isEmpty(v)) continue;   // __removed_cols 같은 메타
+    if (k === META_KEY || isEmpty(v)) continue;
     const ours = prevSecret.has(k) && prev[k] === v && opensHere(v, aad);
     if (secret.has(k)) {
       if (ours) continue;
@@ -141,4 +136,4 @@ function unsealedByColumnChange(prevColumns, nextColumns, values) {
     .map((c) => String(c.id));
 }
 
-module.exports = { LEGACY_AAD, legacyAadsKb, aadKb, aadRecord, normalizeForStore, maskForResponse, openCell, secretIdSet, maskRows, unsealedByColumnChange };
+module.exports = { META_KEY, aadKb, aadRecord, normalizeForStore, maskForResponse, openCell, secretIdSet, maskRows, unsealedByColumnChange };

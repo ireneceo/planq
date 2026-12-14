@@ -75,7 +75,7 @@ function affected(meta) {
 }
 
 /** JSON 칸(비밀 칸) 한 행. aad = 이 행 자리(Q info 문서 · 표)에 묶인 값 — services/secretCells.aadKb/aadRecord. */
-function judgeCells(values, columns, kind, aad, legacyAads) {   // legacyAads = 묶기 전 값들 — 옮기기(--apply·--rotate) 대상
+function judgeCells(values, columns, kind, aad) {   // 자리에 안 묶인 옛 값은 되읽지 않는다 — 옮기기가 복호화 창구가 된다(Fable 12-14)
   const vals = asObj(values);
   const cols = asObj(columns) || [];
   const counts = { sealed: 0, sealedOld: 0, plain: 0, fail: 0 };
@@ -83,15 +83,12 @@ function judgeCells(values, columns, kind, aad, legacyAads) {   // legacyAads = 
   const secret = secretCells.secretIdSet(cols, vals);   // 지운 비밀 칸(__removed_cols)도 포함
   let next = null;
   for (const [k, v] of Object.entries(vals)) {
-    if (k.startsWith('__') || v == null || v === '') continue;
+    if (k === secretCells.META_KEY || v == null || v === '') continue;
     if (!secret.has(k)) continue;   // 비밀 칸이 아닌 자리의 값은 글자다('pq1:…' 모양이어도) — 세지도 풀지도 않는다
     if (keyring.isSealed(v)) {
-      let plain; let unbound = false;
-      try { plain = keyring.open(v, 'vault', aad); } catch {
-        for (const la of legacyAads) { try { plain = keyring.open(v, 'vault', la); unbound = true; break; } catch { /* 다음 */ } }
-        if (!unbound) { counts.fail += 1; continue; }
-      }
-      const old = unbound || keyring.keyIdOf(v) !== keyring.currentKeyId();
+      let plain;
+      try { plain = keyring.open(v, 'vault', aad); } catch { counts.fail += 1; continue; }
+      const old = keyring.keyIdOf(v) !== keyring.currentKeyId();
       counts[old ? 'sealedOld' : 'sealed'] += 1;
       if ((MODE === 'rotate' || MODE === 'apply') && old) { next = next || { ...vals }; next[k] = keyring.seal(plain, 'vault', aad); }
       if (MODE === 'revert') { next = next || { ...vals }; next[k] = plain; }
@@ -124,8 +121,7 @@ function judgeCells(values, columns, kind, aad, legacyAads) {   // legacyAads = 
       const [rows] = await sequelize.query(sql);
       for (const row of rows) {
         const aad = e.cells === 'kb' ? secretCells.aadKb(row.biz, row.id) : secretCells.aadRecord(row.biz, row.qid);
-        const legacy = e.cells === 'kb' ? secretCells.legacyAadsKb(row.biz) : [secretCells.LEGACY_AAD.record];
-        const j = judgeCells(row.v, row.cols, e.cells, aad, legacy);
+        const j = judgeCells(row.v, row.cols, e.cells, aad);
         for (const k of Object.keys(j.counts)) c[k] += j.counts[k];
         if (j.counts.fail) fails.push(`${key}#${row.id}`);
         if (WRITE && j.next) {
