@@ -339,7 +339,8 @@
       "attendance_tracked",
       "attendance_tracked_since",
       "attendance_office_exempt",
-      "attendance_office_notice_at"
+      "attendance_office_notice_at",
+      "calendar_prefs"
     ],
     "business_plan_history": [
       "id",
@@ -877,6 +878,34 @@
       "ws_day_hash",
       "created_at",
       "updated_at"
+    ],
+    "cue_threads": [
+      "id",
+      "user_id",
+      "kind",
+      "business_id",
+      "surface",
+      "subject_id",
+      "title",
+      "turn_count",
+      "last_turn_at",
+      "created_at",
+      "updated_at"
+    ],
+    "cue_turns": [
+      "id",
+      "thread_id",
+      "user_id",
+      "business_id",
+      "q",
+      "a",
+      "sources",
+      "actions",
+      "files",
+      "log_id",
+      "feedback",
+      "correction",
+      "created_at"
     ],
     "cue_usage": [
       "id",

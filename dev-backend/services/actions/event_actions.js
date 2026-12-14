@@ -315,8 +315,10 @@ async function createEvent(actor, params = {}) {
       console.warn('[linkMeeting create]', e.message);
     }
   }
+  let syncOut = null;   // «구글에 올라갔나» 보고용(services/calendarPrefs.gcalReport) — null = reconcile 자체 실패
   try {
     const r = await calendarSync.reconcile(event, { businessId, userId: actor.userId || event.created_by });
+    syncOut = r;
     if (r.errors.length) console.warn('[calendarSync create]', JSON.stringify(r.errors).slice(0, 300));
   } catch (e) {
     // best-effort: Google 실패해도 PlanQ 일정은 유지(이미 커밋). 조용히 넘기지는 않는다.
@@ -354,7 +356,9 @@ async function createEvent(actor, params = {}) {
     if (!r.ok) warnings.push('action_link_failed');
   }
   // meetWarning — Meet 링크만 실패한 경우. 일정 생성은 성공(201)이고, 프론트가 이 코드로 경고를 띄운다.
-  return done({ event, full, meetWarning, warnings });
+  // 구글 반영 결과 — 고정 코드만(오류 원문·이메일 없음). 화면·AI 가 «구글엔 안 올라감 — 이유» 를 말한다(docs/CALENDAR_DEFAULT_DEST_DESIGN.md §3).
+  const gcalSync = await require('../calendarPrefs').gcalReport(event, businessId, syncOut).catch(() => null);
+  return done({ event, full, meetWarning, warnings, gcalSync });
 }
 
 /** 이미 있는 일정을 고친다 — Cue·외부 AI 의 «일정 수정» (2026-10-12, docs/CUE_REGISTRY_FOLD_DESIGN.md C).
@@ -458,8 +462,10 @@ async function updateEvent(actor, params = {}) {
     new_value: { ...updates, via: params.via || (actor.kind === 'cue' ? 'cue' : actor?.channel?.kind || 'user') },
     ip_address: actor.req?.ip || null,
   });
+  let syncOut = null;
   try {
     const r = await calendarSync.reconcile(event, { businessId, userId: subjectId });
+    syncOut = r;
     if (r.errors.length) console.warn('[calendarSync updateEvent]', JSON.stringify(r.errors).slice(0, 300));
   } catch (e) { console.warn('[calendarSync updateEvent] reconcile 실패:', e.message); }
 
@@ -474,7 +480,8 @@ async function updateEvent(actor, params = {}) {
 
   const io = getIO();
   if (io) io.to(`business:${businessId}`).emit('event:updated', { id: event.id, business_id: event.business_id, project_id: event.project_id || null });
-  return done({ event, full, old: oldValue, notified });
+  const gcalSync = await require('../calendarPrefs').gcalReport(event, businessId, syncOut).catch(() => null);
+  return done({ event, full, old: oldValue, notified, gcalSync });
 }
 
 /** 시간만 옮긴다 — updateEvent 의 시간 부분(Cue «일정 옮기기» 여러 건). 판정·알림·감사는 updateEvent 와 같다. */

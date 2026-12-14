@@ -265,3 +265,30 @@ export async function previewEventInvite(bizId: number, body: { client_ids: numb
 }
 /** 저장·삭제 응답의 고객 발송 결과(services/eventClientInvite). */
 export interface ClientInviteResult { mail: { sent: number; skipped: Array<{ client_id: number; reason: string }> }; chat: { posted: boolean; reason?: string } | null }
+
+/** 새 일정 기본 등록처 — 이 워크스페이스에서 내 것(docs/CALENDAR_DEFAULT_DEST_DESIGN.md). is_default = 아직 안 정함(화면 기본 = 팀·둘 다). */
+export interface CalendarPrefs {
+  visibility: 'team' | 'private';
+  gcal_workspace: boolean;
+  gcal_personal: boolean;
+  is_default: boolean;
+}
+export async function getCalendarPrefs(bizId: number): Promise<CalendarPrefs> {
+  const res = await apiFetch(`/api/calendar/by-business/${bizId}/prefs`);
+  return handle<CalendarPrefs>(res);
+}
+export async function putCalendarPrefs(bizId: number, body: Omit<CalendarPrefs, 'is_default'>): Promise<CalendarPrefs> {
+  const res = await apiFetch(`/api/calendar/by-business/${bizId}/prefs`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  return handle<CalendarPrefs>(res);
+}
+
+/** 일정 저장 응답의 구글 반영 결과(서버 services/calendarPrefs.gcalReport — 고정 코드만). */
+export interface GcalSyncResult {
+  synced_to: Array<'workspace' | 'personal'>;
+  failed_targets: string[];
+  not_synced_reason: null | 'push_failed' | 'sync_off' | 'private_no_personal_connection' | 'no_connection' | 'scope_missing' | 'sync_disabled';
+}

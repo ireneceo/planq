@@ -20,7 +20,8 @@ import PlanQSelect from '../../components/Common/PlanQSelect';
 import CreateDrawer from '../../components/Common/CreateDrawer';
 import CalendarPicker from '../../components/Common/CalendarPicker';
 import RecurrencePicker from '../../components/Common/RecurrencePicker';
-import { getVideoStatus, notifyEventMaterials } from '../../services/calendar';
+import { getVideoStatus, notifyEventMaterials, getCalendarPrefs } from '../../services/calendar';
+import CalendarDefaultHint from './CalendarDefaultHint';
 import GcalSyncRows, { type GcalTarget } from './GcalSyncRows';
 import EventInviteField, { inviteNotifyPayload, inviteNeedsConfirm, type InviteValue } from './EventInviteField';
 import { useMeetDraft } from './useMeetDraft';
@@ -195,8 +196,9 @@ const NewEventModal: React.FC<Props> = ({ initialStart, initialTitle, initialDes
       return base.getTime() - reminderMinutes * 60000 < Date.now();
     } catch { return false; }
   }, [reminderMinutes, startDate, startTime, allDay, wsTz]);
-  // 카드에서 넘어왔으면 카드의 공개 범위 그대로 — Cue 는 기본이 «나만»(L1)이다(services/agent/tools/calendar.js)
-  const seedPrivate = !!seed && !seed.team;
+  // 카드에서 넘어왔고 범위를 줬으면(boolean) 그 값 — 안 줬으면(undefined) 내 «새 일정 기본»(아래 prefs) · Fable 7
+  const seedTeam = typeof seed?.team === 'boolean' ? seed.team : undefined;
+  const seedPrivate = seedTeam === false;
   const [visibility, setVisibility] = useState<EventVisibility>(seedPrivate ? 'personal' : 'business');
   // N+66 — 통합 visibility 5단계
   const [vis, setVis] = useState<VisibilityValue>({
@@ -270,6 +272,23 @@ const NewEventModal: React.FC<Props> = ({ initialStart, initialTitle, initialDes
   // 구글 캘린더에 올릴지 — **팀/개인 각각** (계정이 다르므로 하나로 합치면 안 된다). 기본 둘 다 ON.
   const [gcalSyncWorkspace, setGcalSyncWorkspace] = useState(true);
   const [gcalSyncPersonal, setGcalSyncPersonal] = useState(true);
+  // 내 «새 일정 기본»(내 업무 환경) — 도착 전에 사람이 만진 칸은 덮지 않는다 · 못 읽으면 지금 기본(팀·둘 다) 그대로(Fable 8)
+  const visTouchedRef = useRef(seedTeam !== undefined);
+  const gcalTouchedRef = useRef(false);
+  useEffect(() => {
+    if (!businessId) return;
+    let dead = false;
+    getCalendarPrefs(businessId).then((p) => {
+      if (dead || !p) return;
+      if (!visTouchedRef.current) {
+        const priv = p.visibility === 'private';
+        setVis((v) => ({ ...v, vlevel: priv ? 'L1' : 'L3', variant: priv ? 'L1' : 'L3' }));
+        setVisibility(priv ? 'personal' : 'business');
+      }
+      if (!gcalTouchedRef.current) { setGcalSyncWorkspace(p.visibility === 'private' ? true : p.gcal_workspace); setGcalSyncPersonal(p.gcal_personal); }  // 나만의 팀 false 는 정규화 값 — 팀으로 바꾸면 켜진 채로(Fable 완료 검증 2)
+    }).catch(() => {});
+    return () => { dead = true; };
+  }, [businessId]);
   // 비공개(L1)·팀비공개(L2)·personal 일정은 팀 캘린더로 나갈 수 없다(#126 유출 차단).
   //   서버가 어차피 막지만, 화면에서 미리 비활성 + 이유를 보여야 사용자가 규칙을 안다.
   const isPrivateVis = vis.vlevel === 'L1' || vis.vlevel === 'L2';
@@ -672,6 +691,7 @@ const NewEventModal: React.FC<Props> = ({ initialStart, initialTitle, initialDes
             <VisibilityField
               value={vis}
               onChange={(v) => {
+                visTouchedRef.current = true;
                 setVis(v);
                 // legacy visibility state 도 동기 (backward compat)
                 setVisibility(v.vlevel === 'L1' ? 'personal' : 'business');
@@ -682,6 +702,8 @@ const NewEventModal: React.FC<Props> = ({ initialStart, initialTitle, initialDes
               clients={clientsList.map(c => ({ id: c.id, display_name: c.display_name, biz_name: c.biz_name, company_name: c.company_name }))}
               members={members}
             />
+            <CalendarDefaultHint isPrivateVis={isPrivateVis} workspaceCanWrite={workspaceCanWrite}
+              personalCalWritable={personalCalWritable} gcalSyncPersonal={gcalSyncPersonal} />
           </Field>
 
           <Field>
@@ -705,8 +727,8 @@ const NewEventModal: React.FC<Props> = ({ initialStart, initialTitle, initialDes
             <Field>
               <Label>{t('form.gcalSection')}</Label>
               <GcalSyncRows
-                team={workspaceCanWrite ? { checked: gcalSyncWorkspace, onChange: setGcalSyncWorkspace } : null}
-                personal={personalCalWritable ? { checked: gcalSyncPersonal, onChange: setGcalSyncPersonal } : null}
+                team={workspaceCanWrite ? { checked: gcalSyncWorkspace, onChange: (v) => { gcalTouchedRef.current = true; setGcalSyncWorkspace(v); } } : null}
+                personal={personalCalWritable ? { checked: gcalSyncPersonal, onChange: (v) => { gcalTouchedRef.current = true; setGcalSyncPersonal(v); } } : null}
                 isPrivateVis={isPrivateVis}
                 target={gcalTarget}
               />

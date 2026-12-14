@@ -67,6 +67,10 @@ export interface CueActionResult {
   failed?: { event_id: number; code: string }[];
   /** 업무 묶음(task_batch) — 추가한 업무 수 */
   count?: number;
+  /** 새 일정·수정 — 누가 보나 · 구글 캘린더에 올라갔나(고정 코드, docs/CALENDAR_DEFAULT_DEST_DESIGN.md) */
+  visibility?: 'team' | 'private';
+  visibility_source?: 'user_request' | 'user_default' | 'builtin';
+  google_calendar?: { synced_to: string[]; failed_targets: string[]; not_synced_reason: string | null };
 }
 
 interface Props {

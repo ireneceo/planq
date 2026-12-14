@@ -153,6 +153,9 @@ async function createEvent(p, a, actor) {
     if (!projectId) projectId = (src.kind === 'mail' ? src.thread.project_id : src.task.project_id) || null;
   }
   const eventActions = require('../../actions/event_actions');
+  // 공개 범위·구글 체크 — services/calendarPrefs.resolveCreateVisibility 한 곳(미리보기와 같은 값 · docs/CALENDAR_DEFAULT_DEST_DESIGN.md Fable 1·2)
+  const vis = await require('../../calendarPrefs').resolveCreateVisibility(p.userId, p.businessId, a.visibility);
+  const team = vis.visibility === 'team';
   const r = await eventActions.createEvent(actor, {
     businessId: p.businessId,
     title: a.title,
@@ -162,9 +165,11 @@ async function createEvent(p, a, actor) {
     endAt: end.toISOString(),
     allDay: !!a.all_day,
     projectId,
-    // 기본은 나만 보기 — AI 가 만든 일정을 팀 전체에 바로 뿌리지 않는다. 팀 공개는 사용자가 말했을 때만.
-    visibility: a.visibility === 'team' ? 'business' : 'personal',
-    vlevel: a.visibility === 'team' ? 'L3' : 'L1',
+    // 사용자가 말한 값 → 그 사람이 정한 «새 일정 기본» → 안 정했으면 나만 보기(AI 가 만든 일정을 팀 전체에 바로 뿌리지 않는다).
+    visibility: team ? 'business' : 'personal',
+    vlevel: team ? 'L3' : 'L1',
+    gcalSyncWorkspace: vis.gcal_workspace,
+    gcalSyncPersonal: vis.gcal_personal,
     ...(a.category ? { categoryId: (await agentCategory(p, a.category)).id } : {}),   // 없으면 행동 계층이 워크스페이스 기본
     // 0 = 알림 없음(null), 생략 = 화면과 같은 기본(하루 전) — event_actions 가 undefined/null 을 구분한다
     ...(a.reminder_minutes !== undefined ? { reminderMinutes: a.reminder_minutes > 0 ? a.reminder_minutes : null } : {}),
@@ -185,7 +190,12 @@ async function createEvent(p, a, actor) {
   // Meet 이 실패해도 일정은 만들어졌다 — 이유를 돌려준다(카드·모델이 «링크는 못 만들었다» 를 말한다)
   // 사용자 시간대 벽시계도 같이(Fable 2026-11-05 — 로컬로 만들고 UTC 만 받으면 모델이 «06:00 으로 만들어졌다» 고 말한다)
   const fullJson = (await categoryNames(p, [full.toJSON()]))[0];
-  return { event: eventItem(fullJson, false, await userTz(p)), created: true, ...(r.data?.meetWarning ? { meet_warning: r.data.meetWarning } : {}) };
+  return {
+    event: eventItem(fullJson, false, await userTz(p)), created: true,
+    visibility: vis.visibility, visibility_source: vis.source,
+    google_calendar: r.data?.gcalSync || null,
+    ...(r.data?.meetWarning ? { meet_warning: r.data.meetWarning } : {}),
+  };
 }
 
 // ─────────────────────────────────────────────
@@ -252,7 +262,8 @@ async function meetSourceOf(p, userId) {
 async function previewCreateEvent(p, a) {
   await assertMenu(p, 'qcalendar', 'write');
   const who = await attendeeNames(p, a.attendee_user_ids || [], a.attendee_client_ids || []);
-  const team = a.visibility === 'team';
+  const vis = await require('../../calendarPrefs').resolveCreateVisibility(p.userId, p.businessId, a.visibility);
+  const team = vis.visibility === 'team';
   const warnings = [];
   let meet = null;
   if (a.create_meeting) {
@@ -263,7 +274,7 @@ async function previewCreateEvent(p, a) {
   }
   const notifyMembers = who.members.filter((m) => m.user_id !== p.userId);
   return {
-    event: { title: a.title, start_at: a.start_at, end_at: a.end_at, all_day: !!a.all_day, visibility: team ? 'team' : 'private', location: a.location || null,
+    event: { title: a.title, start_at: a.start_at, end_at: a.end_at, all_day: !!a.all_day, visibility: team ? 'team' : 'private', visibility_source: vis.source, location: a.location || null,
       ...(a.category ? { category: require('../../calendarCategories').displayName(await agentCategory(p, a.category)) } : {}) },
     attendees: [...who.members.map((m) => m.name), ...who.clients.map((c) => c.name)],
     notified_count: notifyMembers.length + who.clients.filter((c) => c.has_account).length,
@@ -345,7 +356,7 @@ async function updateEventTool(p, a0, actor) {
   const r = await eventActions.updateEvent(actor, { businessId: p.businessId, eventId: e.id, ...eventPatch(a), via: p.provider === 'cue' ? 'cue' : 'agent' });
   if (!r.ok) throw fromActionFailure(r);
   const upd = r.data.full || r.data.event;
-  return { event: eventItem((await categoryNames(p, [upd.toJSON ? upd.toJSON() : upd]))[0], false, await userTz(p)), updated: true, attendees_notified: r.data.notified || 0 };
+  return { event: eventItem((await categoryNames(p, [upd.toJSON ? upd.toJSON() : upd]))[0], false, await userTz(p)), updated: true, attendees_notified: r.data.notified || 0, google_calendar: r.data.gcalSync || null };
 }
 
 // ── add_meeting_to_event (MEDIUM) ──────────────────────────

@@ -158,7 +158,11 @@
     "placeOffline": "In person",
     "placeOnline": "Online",
     "addOnlineToo": "Add an online link too",
-    "addPlaceToo": "Add a place too"
+    "addPlaceToo": "Add a place too",
+    "privateNoPersonalGcal": "Only-me events go to your own Google Calendar only. Your Google Calendar is not connected, so this event will not be added to Google.",
+    "privateGcalOff": "Only-me events go to your own Google Calendar only. “Add to my Google Calendar” is off, so this event will not be added to Google.",
+    "defaultChange": "Change what is pre-selected",
+    "defaultWhere": "Change what is pre-selected in My work settings › New event defaults."
   },
   "button": {
     "create": "Create event",
@@ -485,5 +489,30 @@
     "addLead": "Adds them as an attendee and sends an invitation email (event details, video link, calendar file).\nTo: {{target}}",
     "addSend": "Add and send email",
     "addOnly": "Add without email"
+  },
+  "gcalResult": {
+    "partial": "The event was saved, but it could not be added to one of your Google Calendars. Check the connection in the sync notice above the calendar.",
+    "pushFailed": "The event was saved, but it could not be added to Google Calendar. Check the connection in the sync notice above the calendar.",
+    "scopeMissing": "The event was saved, but it was not added to Google Calendar because calendar permission is missing. Please reconnect Google Calendar.",
+    "syncDisabled": "The event was saved, but it was not added to Google Calendar because sync is turned off."
+  },
+  "defaults": {
+    "title": "New event defaults",
+    "desc": "What is pre-selected when you create an event in “{{workspace}}” (yourself, Cue or a connected AI app): who can see it and which Google Calendars it goes to. You can change it per event.",
+    "loading": "Loading…",
+    "visibility": "Visibility",
+    "team": "Whole team",
+    "private": "Only me",
+    "visibilityTeamHint": "Visible to all workspace members.",
+    "visibilityPrivateHint": "Only you can see it. It goes to your own Google Calendar only.",
+    "gcalTeam": "Add to team Google Calendar",
+    "gcalTeamHint": "Goes to the Google Calendar connected to this workspace.",
+    "gcalTeamBlocked": "Only-me events are never added to the team Google Calendar.",
+    "notConnectedTeam": "This workspace has no team Google Calendar connected (the owner connects it in Settings › Files & Integrations).",
+    "gcalMine": "Add to my Google Calendar",
+    "gcalMineHint": "Goes to the Google Calendar you connected.",
+    "notConnectedMine": "Your Google Calendar is not connected (connect it in My profile › Integrations).",
+    "nowhere": "With these settings, new events will not be added to any Google Calendar.",
+    "aiNote": "If you tell Cue or an AI app “only for me” or “share with the team”, that comes before this setting."
   }
 }

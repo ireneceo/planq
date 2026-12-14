@@ -254,7 +254,7 @@ const TOOLS = [
   },
   {
     name: 'create_event', risk: 'LOW', write: true, dedupe: 'args', scopes: ['schedule:write'],
-    description: 'Create one calendar event. Only adds — never edits or deletes. Private to the user unless visibility is "team". You can set its type, reminder, a linked task, an existing meeting link, attendees (workspace members / clients — they are notified) and create_meeting (PlanQ creates a Google Meet link, like the app\'s Meet button; only for team-visible events). With attendees or create_meeting it requires confirmation: the first call only returns a preview naming who is notified and where the meeting is created.',
+    description: 'Create one calendar event. Only adds — never edits or deletes. Who sees it follows the user\'s own "new event default" setting unless the user said otherwise this time; the result says which (visibility, visibility_source) and whether it reached Google Calendar (google_calendar.synced_to / not_synced_reason — tell the user when it did not). You can set its type, reminder, a linked task, an existing meeting link, attendees (workspace members / clients — they are notified) and create_meeting (PlanQ creates a Google Meet link, like the app\'s Meet button; only for team-visible events). With attendees or create_meeting it requires confirmation: the first call only returns a preview naming who is notified and where the meeting is created.',
     input: {
       title: z.string().trim().min(1).max(300),
       start_at: z.string().max(40).describe('ISO datetime; without an offset it is local time in the user\'s time zone. For all_day events pass the date YYYY-MM-DD (time and offset are ignored).'),
@@ -263,7 +263,7 @@ const TOOLS = [
       description: z.string().max(20000).optional(),
       location: z.string().max(300).optional(),
       project_id: z.number().int().positive().optional(),
-      visibility: z.enum(['private', 'team']).optional().describe('Default private. "team" only when the user asked to share it with the team (or create_meeting is needed).'),
+      visibility: z.enum(['private', 'team']).optional().describe('Omit to use the user\'s default setting. Pass "team" or "private" only when the user said so this time (or "team" when create_meeting is needed).'),
       // 2026-10-07 (Fable B 판정 3 — LOW, 알림 없는 칸만): 화면 «새 일정» 과 같은 칸을 연다
       // 2026-11-27 — 분류는 워크스페이스가 직접 만든다(docs/CALENDAR_CATEGORIES_DESIGN.md §7): 이름 또는 시스템 code, 모르는 이름은 거절 + available_categories
       category: z.string().trim().min(1).max(50).optional().describe('Event category name as shown in PlanQ (get_context.event_categories), or meeting/work/deadline/personal/other. Default: the workspace default (Work).'),

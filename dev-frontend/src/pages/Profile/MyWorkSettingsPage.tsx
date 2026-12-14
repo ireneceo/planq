@@ -1,5 +1,5 @@
 // N+32 — 내 업무 설정 페이지. ProfilePage 에서 분리.
-// 포함: 타임존 (UserTimezoneSection) + 날짜·시간 형식 (DateFormatSection) + 업무 흐름 (FocusSettingsCard)
+// 포함: 타임존 (UserTimezoneSection) + 날짜·시간 형식 (DateFormatSection) + 업무 흐름 (FocusSettingsCard) + 새 일정 기본 (CalendarDefaultSection · 2026-12-14)
 // 사이드바 secondary nav 의 "개인" 그룹에 추가.
 
 import React from 'react';
@@ -8,6 +8,7 @@ import { useTranslation } from 'react-i18next';
 import PageShell from '../../components/Layout/PageShell';
 import FocusSettingsCard from '../../components/Focus/FocusSettingsCard';
 import { UserTimezoneSection, DateFormatSection } from './ProfilePage';
+import CalendarDefaultSection from '../../components/Calendar/CalendarDefaultSection';
 
 const MyWorkSettingsPage: React.FC = () => {
   const { t } = useTranslation(['common', 'focus', 'layout']);
@@ -17,6 +18,7 @@ const MyWorkSettingsPage: React.FC = () => {
         <UserTimezoneSection />
         <DateFormatSection />
         <FocusSettingsCard />
+        <CalendarDefaultSection />
       </Body>
     </PageShell>
   );

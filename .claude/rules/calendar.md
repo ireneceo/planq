@@ -53,3 +53,12 @@ paths:
 
 **채팅 «+ → 화상 미팅» = `services/chatMeeting` 한 곳 (2026-12-14, Irene «채팅에서 +버튼에 화상미팅 … 공용/개인 … 둘다면 묻기» · Fable 설계 `docs/CHAT_MEETING_DESIGN.md`)** —
 Meet 계정은 하나면 그것 · 둘 다면 사람이 고른다(서버 `meet_source_required`) — `resolveMeetSource({prefer})` 는 prefer 를 주면 그 소스만, 안 주면 종전(개인 우선). 일정 L3 · 참석자 0 · 방에 카드 1건(`meta.meeting_url`) · 고객 방은 `customer_ack` · 원장 ephemeral `chat_meeting`(중복 클릭). 행동 계층·AI 도구에 넣지 않는다.
+
+**새 일정 기본 등록처 = 사람 × 워크스페이스 설정 한 곳 (2026-12-14, Irene «큐에게 묻거나 직접 등록할 때 기본적으로 어디에 등록할지 내가 선택 … 구글캘린더에 역으로 넣는게 제대로 되는지» · Fable 설계 `docs/CALENDAR_DEFAULT_DEST_DESIGN.md` 끝 «Fable 판정» 14건)** —
+- 저장 `business_members.calendar_prefs` JSON `{v,visibility:team|private,gcal_workspace,gcal_personal}` · NULL = 안 정함(화면 = 팀·둘 다 켬 / AI = 나만 — 종전 그대로). 해석·검사는 `services/calendarPrefs` 하나(`normalize`·`effective`·`resolveCreateVisibility`·`gcalReport`).
+- **AI 새 일정의 공개 범위는 `resolveCreateVisibility` 한 곳** — 미리보기·실행·Cue 카드(`cue_tools.proposeOne`)가 같은 함수. 이번에 사용자가 말한 값(team/private)이 설정보다 먼저(`visibility_source` user_request/user_default/builtin). 화상회의 승격(normalizeCall)은 그 앞.
+- 나만 보기는 팀 구글로 안 간다(#126) — 설정에서 private 이면 `gcal_workspace` 를 false 로 정규화, 화면은 스위치 잠금.
+- 바꾸는 문은 화면 `PUT /api/calendar/by-business/:biz/prefs` 하나(자기 행만 · 고객·AI 403 · 감사 `calendar.prefs_update`). AI 도구로 설정을 바꾸는 길은 만들지 않는다. 라우트는 `/:id` 보다 앞.
+- **구글에 올라갔는지는 결과가 말한다** — `event_actions` create/update 가 `gcalReport`(링크 행 기준 `synced_to` · 고정 이유 코드 `not_synced_reason`) → 화면 POST `gcal_sync` · AI 도구 `google_calendar`. 이메일·토큰·오류 원문은 싣지 않는다. 화면은 연결 고장(push_failed·scope_missing·sync_disabled·partial)만 한 줄로(`QCalendar/gcalSyncText`).
+- 새 일정 창은 설정을 시작값으로(사람이 먼저 만진 칸은 덮지 않음) · «나만 + 내 구글 없음» 은 저장 전에 경고(`CalendarDefaultHint`). 설정 카드 `components/Calendar/CalendarDefaultSection`(내 업무 환경 `#calendar-default`).
+- 운영 점검(읽기 전용) `dev-backend/scripts/gcal-sync-audit.sql`. 운영 `migrate-calendar-prefs.js`(배포 슬롯 · 코드보다 먼저).

@@ -6,6 +6,7 @@
 // 동작(상태·API)은 hooks/useCueChat.ts 가 갖는다. 여기는 그리기만 한다.
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { cueGcalText } from './cueGcalText';
 import { isEnterAction } from '../../utils/imeKey';
 import CueActionCard from './CueActionCard';
 import CueTaskBatch, { isTaskBatch } from '../QTask/CueTaskBatch';
@@ -88,6 +89,8 @@ export default function CueTurnList({
                   {act.result.meet_warning && (
                     <ActionNote>{t('qhelper.action.meetWarn', '일정은 저장했지만 화상회의 링크는 만들지 못했어요 — 구글 캘린더 연결을 확인해 주세요.')}</ActionNote>
                   )}
+                  {/* 구글 캘린더 — 어디에 올라갔는지/왜 안 올라갔는지. 글 답은 실행 전에 쓰여 말할 수 없다 */}
+                  {act.result.google_calendar && <ActionNote data-testid="cue-result-gcal">{cueGcalText(t as never, act.result.google_calendar)}</ActionNote>}
                   {!!act.result.notified && (
                     <ActionNote>{t('qhelper.action.notifiedN', { count: act.result.notified, defaultValue: `참석자 ${act.result.notified}명에게 알렸어요` })}</ActionNote>
                   )}

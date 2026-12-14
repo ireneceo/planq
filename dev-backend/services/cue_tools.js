@@ -496,6 +496,11 @@ async function buildCard(p, tool, args, preview) {
 async function proposeOne(p, name, rawArgs, ctx = null) {
   const { tool, args, notes, assigneeSaid } = await normalizeCall(p.businessId, name, rawArgs, ctx ? { askerId: p.userId, ...ctx } : null);
   if (!WRITE_TOOLS.has(tool)) return { error: { code: 'NOT_FOUND', message: 'unknown_tool' } };
+  // 새 일정의 공개 범위를 카드에 미리 박는다 — 사람이 카드에서 보고 바꾼 뒤 실행한다(docs/CALENDAR_DEFAULT_DEST_DESIGN.md Fable 1·6).
+  //   값은 services/calendarPrefs.resolveCreateVisibility 한 곳(실행·미리보기와 같은 판정). 화상회의 승격(normalizeCall)이 먼저다.
+  if (tool === 'create_event' && !args.visibility) {
+    args.visibility = (await require('./calendarPrefs').resolveCreateVisibility(p.userId, p.businessId, undefined)).visibility;
+  }
   const r = await proposeTool(p, tool, args);
   if (!r.ok) return { error: r.error };
   const card = await buildCard(p, tool, r.args, r.preview);
@@ -780,6 +785,9 @@ async function executeTool(actor, businessId, name, rawParams, opts = {}) {
       replayed: !!r.replayed,
       ...(r.completed_skipped ? { completed_skipped: r.completed_skipped } : {}),
       ...(r.meet_warning ? { meet_warning: r.meet_warning } : {}),
+      // 새 일정·수정 — 누가 보나·구글에 올라갔나(고정 코드만). 카드를 누르기 전에 쓰인 글 답은 이걸 말할 수 없다 → 결과 줄이 말한다(docs/CALENDAR_DEFAULT_DEST_DESIGN.md Fable 완료 검증 1).
+      ...(r.visibility ? { visibility: r.visibility, visibility_source: r.visibility_source } : {}),
+      ...(r.google_calendar ? { google_calendar: r.google_calendar } : {}),
       // 만든·붙인 화상회의 링크 — Cue 의 글 답은 카드를 누르기 전에 쓰여 링크를 말할 수 없다. 실행 결과 줄이 보여 준다.
       ...((r.meeting_url || r.event?.meeting_url) ? { meeting_url: r.meeting_url || r.event.meeting_url } : {}),
       ...(r.moved_event_ids ? { moved_ids: r.moved_event_ids, failed: r.failed || [] } : {}),

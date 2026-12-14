@@ -95,7 +95,8 @@ export function eventParamsToSeed(params: P, tz: string, linkedTaskTitle?: strin
       // Cue 는 칸을 비우면 «업무»(work)로 만든다 — 폼 기본(meeting)으로 바뀌면 카드와 다른 일정이 된다
       category: cat && CATEGORIES.includes(cat) ? cat : 'work',
       ...(catRaw && !CATEGORIES.includes(cat as EventCategory) ? { categoryName: catRaw } : {}),
-      team: params.visibility === 'team',
+      // 범위를 안 줬으면 undefined — 새 일정 창이 내 «새 일정 기본» 을 쓴다(docs/CALENDAR_DEFAULT_DEST_DESIGN.md Fable 7)
+      team: params.visibility === 'team' ? true : params.visibility === 'private' ? false : undefined,
       reminderMinutes: rem == null ? undefined : rem,
       createMeeting: params.create_meeting === true,
       meetingUrl: str(params.meeting_url) || '',

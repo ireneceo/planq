@@ -87,6 +87,14 @@ BusinessMember.init({
     allowNull: true,
     defaultValue: null,
   },
+  // 새 일정 기본 등록처 — 이 워크스페이스에서 이 사람이 새 일정을 만들 때(화면·Cue·외부 AI) 기본 공개 범위·구글 체크(2026-12-14).
+  //   { v:1, visibility:'team'|'private', gcal_workspace:bool, gcal_personal:bool } · NULL = 지금 동작(화면 팀 · AI 나만).
+  //   검증·정규화·판정은 services/calendarPrefs 한 곳. 운영: scripts/migrate-calendar-prefs.js(배포 슬롯). docs/CALENDAR_DEFAULT_DEST_DESIGN.md
+  calendar_prefs: {
+    type: DataTypes.JSON,
+    allowNull: true,
+    defaultValue: null,
+  },
   // 이 워크스페이스 기본 명함(내 명함 중 하나) — 동료가 사람 팝오버·멤버 상세·조직도에서 본다(docs/NAME_CARD_V2_DESIGN.md 결정 3).
   //   운영 칸은 scripts/migrate-name-card-default.js(FK name_cards ON DELETE SET NULL). 모델이 SELECT 하므로 배포 슬롯이 먼저 돈다.
   default_card_id: { type: DataTypes.INTEGER, allowNull: true },

@@ -711,6 +711,19 @@
       "archived": "Archived",
       "managed": "Added client",
       "prospect": "Inquiry"
+    },
+    "gcal": {
+      "team": "the team Google Calendar",
+      "mine": "your Google Calendar",
+      "unknown": "Google Calendar",
+      "synced": "Added to {{where}}.",
+      "partial": "Added to {{ok}}, but not to {{failed}} — check the connection.",
+      "pushFailed": "Couldn't add it to Google Calendar — check the connection.",
+      "syncOff": "This event isn't set to go to Google Calendar.",
+      "privateNoMine": "Only-me events go to your own Google Calendar only, and yours isn't connected, so it's not in Google.",
+      "scopeMissing": "No permission to write to Google Calendar — please reconnect.",
+      "syncDisabled": "Google Calendar sync is off, so it wasn't added.",
+      "noConnection": "Google Calendar isn't connected, so it's saved in PlanQ only."
     }
   },
   "cue": {

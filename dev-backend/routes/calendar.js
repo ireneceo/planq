@@ -264,6 +264,8 @@ router.post('/by-business/:businessId', authenticateToken, checkBusinessAccess, 
     const created = await withTask(r.data.full.toJSON(), req);
     if (r.data.meetWarning) created.meet_warning = r.data.meetWarning;
     if (r.data.warnings?.length) created.warnings = r.data.warnings;
+    // 구글 반영 결과(고정 코드만 — services/calendarPrefs.gcalReport). 새 일정 창이 «구글엔 안 올라감» 을 알린다.
+    if (r.data.gcalSync) created.gcal_sync = r.data.gcalSync;
     // 고객 초대 메일·대화방 — 화면(사람) 길에서만. 확인창에 보인 주소와 같은 주소에만 간다(services/eventClientInvite).
     try {
       const clientChoice = require('../services/eventClientInvite').readClientChoice(b.notify);
@@ -274,6 +276,50 @@ router.post('/by-business/:businessId', authenticateToken, checkBusinessAccess, 
       }
     } catch (e) { console.warn('[client invite create]', e.message); }
     return successResponse(res, created, 'created', 201);
+  } catch (err) { next(err); }
+});
+
+// ============================================
+// 새 일정 기본 등록처 — 내 것만 (docs/CALENDAR_DEFAULT_DEST_DESIGN.md · Fable 10)
+//   ★ «/:id» 상세·수정보다 **앞에** 둔다(아니면 'prefs' 가 일정 id 로 잡힌다).
+//   바꾸는 문은 이 PUT 하나 — AI 도구·Cue 허용목록에 넣지 않는다. 본인 행만 · 고객·AI 멤버 403.
+// ============================================
+function calendarPrefsDenied(req) {
+  return req.businessRole === 'client' || req.businessRole === 'ai' || req.user?.is_ai;
+}
+router.get('/by-business/:businessId/prefs', authenticateToken, checkBusinessAccess, async (req, res, next) => {
+  try {
+    if (calendarPrefsDenied(req)) return errorResponse(res, 'forbidden', 403);
+    const eff = await require('../services/calendarPrefs').effective(req.user.id, Number(req.params.businessId), 'screen');
+    return successResponse(res, eff);
+  } catch (err) { next(err); }
+});
+router.put('/by-business/:businessId/prefs', authenticateToken, checkBusinessAccess, async (req, res, next) => {
+  try {
+    if (calendarPrefsDenied(req)) return errorResponse(res, 'forbidden', 403);
+    const businessId = Number(req.params.businessId);
+    const prefsSvc = require('../services/calendarPrefs');
+    const b = req.body || {};
+    let next_;
+    try { next_ = prefsSvc.normalize({ visibility: b.visibility, gcal_workspace: b.gcal_workspace, gcal_personal: b.gcal_personal }); }
+    catch { return errorResponse(res, 'invalid_calendar_prefs', 400); }
+    let old = null;
+    await sequelize.transaction(async (transaction) => {
+      const bm = await BusinessMember.findOne({
+        where: { user_id: req.user.id, business_id: businessId, removed_at: null },
+        transaction, lock: transaction.LOCK.UPDATE,
+      });
+      if (!bm) { old = undefined; return; }
+      old = prefsSvc.parseStored(bm.calendar_prefs);
+      await bm.update({ calendar_prefs: next_ }, { transaction });
+    });
+    if (old === undefined) return errorResponse(res, 'forbidden', 403);
+    await createAuditLog({
+      user_id: req.user.id, business_id: businessId, action: 'calendar.prefs_update',
+      target_type: 'business_member', target_id: req.user.id,
+      old_value: old, new_value: next_, ip_address: req.ip || null,
+    });
+    return successResponse(res, { visibility: next_.visibility, gcal_workspace: next_.gcal_workspace, gcal_personal: next_.gcal_personal, is_default: false });
   } catch (err) { next(err); }
 });
 

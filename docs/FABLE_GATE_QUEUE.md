@@ -1,5 +1,11 @@
 # Fable 게이트 대기열 → **판정 기록 보관소** (2026-10-08 부터)
 
+
+### 2026-12-14 새 일정 기본 등록처 설정 · 구글 캘린더 반영 보고 — 방 10b5d050 · 설계 DESIGN-FIX(14건 반영) → 완료 검증 1차 FAIL → 2차 **PASS**
+- 설계 `docs/CALENDAR_DEFAULT_DEST_DESIGN.md` 끝 «Fable 판정». 1차 차단: ① 앱 안 Cue 카드 실행 결과(`cue_tools.executeTool`)에 visibility·google_calendar 가 안 실림(외부 AI 길만 실림) → 결과·화면 Cue 결과 줄(`cueGcalText`) ② 기본 «나만» 의 정규화 값 gcal_workspace=false 가 «팀» 요청·화면 팀 전환에 그대로 남아 팀 구글 꺼진 채 생성 → 나만 기본일 땐 팀으로 풀리면 켬 ③ `gcalReport` 가 링크 있는 목적지의 수정 실패를 «올라감» 으로 보고 → 이번 실패 목적지는 synced_to 에서 뺌.
+- 2차: 표 9경우 · gcalReport 6경우(원문·이메일 안 실림) · 화면 POST 201 gcal_sync. 자체: 실HTTP 24/24 + 수정 재측정 10/10 · 브라우저 3폭 21/21(✓ 배지 겹침 양성 대조 FAIL→PASS) + 나만→팀 전환 6/6 · guard 94/95 · health 107/107 · build EXIT 0.
+- 비차단: ① 실제 구글 push 성공 경로 미측정(dev 연결 0 — 운영 읽기 SQL `dev-backend/scripts/gcal-sync-audit.sql` 로) ② Cue 결과 줄은 브라우저로 안 잼(빌드·코드·i18n 확인) ③ update_event 결과엔 visibility 없음(수정은 범위 안 바꿈).
+
 ### 2026-12-14 Cue 대화 기록·기기 동기화 · 모바일 머리줄 Cue · 검색/메뉴 층 — 방 1360b301 · 설계 DESIGN-READY → 완료 검증 1차 FAIL → 2차 **PASS**
 - 설계 `docs/CUE_HISTORY_SYNC_DESIGN.md`. 1차 차단: `useCueChat.submit` 지역 변수 `history` 가 훅 옵션을 가려 «기록 켬» 이 늘 실림(대상 없는 패널·공개 화면 회원·관리자 검색도 저장) → `prior`/`histOn` 으로. 같이: 대리 로그인 execute-action turn_id 경로가 기록을 읽고 씀 → 종전 경로로.
 - 2차: 빌드본 조건이 옵션 kind · 대리 로그인 400 종전 경로 / 본인 200 replayed 대조. 자체: 실HTTP 36/36 · cuehistory 25/25(④ 양성 대조 고치기 전 ❌ → 후 ✅) · guard 94/95 · health 107/107.

@@ -25,7 +25,7 @@ import {
   listEvents, createEvent, updateEvent, deleteEvent,
   createMeetingRoom, listTasksForCalendar,
 } from '../../services/calendar';
-import { inviteResultText } from './EventInviteField';
+import { inviteResultText, createdResultText } from './gcalSyncText';
 import { listProjects } from '../../services/qtalk';
 import { taskToEvent, isTaskEvent, personalToEvent, TASK_EVENT_ID_OFFSET } from './taskToEvent';
 import TaskDetailDrawer from '../../components/QTask/TaskDetailDrawer';
@@ -444,7 +444,7 @@ const QCalendarPage: React.FC<{ scope?: { type: 'project'; businessId: number; p
       setShowNewModal(false);
       // #242 — 일정 저장은 성공(모달 닫힘)이지만 Meet 링크만 실패한 경우. 조용히 넘기면
       //   사용자는 링크 없는 일정을 성공으로 오해한다 → 명시적으로 알린다. 아니면 고객 초대 메일·대화방 결과 한 줄(2026-12-14).
-      setMeetWarnMsg(created?.meet_warning ? t('meetLinkFailed') as string : inviteResultText(t as never, created));
+      setMeetWarnMsg(created?.meet_warning ? t('meetLinkFailed') as string : createdResultText(t as never, created));
       // 화상미팅을 건 등록만 상세를 열어 링크를 바로 복사하게(2026-10-12). 실패면 상세의 [재발급]으로. 체크 순간 생성은 안 함(외부 일정이 남는다).
       //   보통 일정은 #124(자동 오픈 안 함, 사용자 요청) 그대로.
       if (created?.id && (created.meeting_url || created.meet_warning)) setSelectedEventId(created.id);
