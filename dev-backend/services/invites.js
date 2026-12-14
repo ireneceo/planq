@@ -346,7 +346,7 @@ async function acceptInviteInner(user, resolved, opts = {}) {
       try { require('./plan').invalidateBusinessCache(cl.business_id); } catch { /* 캐시일 뿐이다 */ }
       await landOn(user, cl.business_id);
       broadcast(io, cl.business_id, 'client:updated', { id: cl.id, business_id: cl.business_id });
-      notifyInviterOnAccept(cl.invited_by, null, 'workspace_client', user.id, cl.business_id).catch((e) => console.warn('[notify invite workspace_client]', e.message));
+      notifyInviterOnAccept(cl.invited_by, null, 'workspace_client', user.id, cl.business_id, cl.id).catch((e) => console.warn('[notify invite workspace_client]', e.message));
       try { await require('./clientOnboarding').ensureWelcomeConversation(cl, { io }); }
       catch (e) { console.warn('[onboarding welcome]', e.message); }
       audit(opts, user, { action: 'invite.accept', targetType: 'workspace_client', targetId: cl.id, businessId: cl.business_id, newValue: { type: 'workspace_client' } });
@@ -434,7 +434,7 @@ async function acceptInviteInner(user, resolved, opts = {}) {
 }
 
 // 초대한 사람에게 알림 (routes/invites.js 에서 옮겼다 — 동작 무변경)
-async function notifyInviterOnAccept(inviterUserId, projectId, kind, accepterUserId, businessIdHint) {
+async function notifyInviterOnAccept(inviterUserId, projectId, kind, accepterUserId, businessIdHint, clientId = null) {
   if (!inviterUserId) return;
   if (inviterUserId === accepterUserId) return;
   const { notify } = require('../routes/notifications');
@@ -459,7 +459,8 @@ async function notifyInviterOnAccept(inviterUserId, projectId, kind, accepterUse
   };
   // 고객 관리는 Q sale 하나다(2026-10-16 — 설정 > 고객 화면을 합쳤다). 멤버 초대 수락은 멤버 화면으로.
   const link = projectId ? `/projects/p/${projectId}`
-    : (kind === 'workspace_member' ? '/business/members' : '/sale?tab=clients');
+    // 그 사람이 바로 열리게(2026-12-14 알림 링크 점검) — 멤버 화면 ?member=<user_id> · 고객은 Q sale 고객 상세
+    : (kind === 'workspace_member' ? `/business/members?member=${accepterUserId}` : (clientId ? `/sale/${clientId}` : '/sale?tab=clients'));
   await notify({
     userId: inviterUserId, businessId, eventKind: 'invite',
     title: titleMap[kind] || '초대 수락',

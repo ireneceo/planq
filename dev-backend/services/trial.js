@@ -151,7 +151,7 @@ async function runDailyTrialCron() {
           eventKind: 'trial',
           title: `체험 만료 → 무료 — ${biz.brand_name || biz.name}`,
           body: `워크스페이스 ID ${biz.id} 의 체험(${r.fromPlan})이 끝나 무료 플랜으로 내려갔습니다.`,
-          link: `${APP_URL}/admin/businesses?id=${biz.id}`,
+          link: `${APP_URL}/admin/businesses?workspace=${biz.id}`,
           ctaLabel: '워크스페이스 보기',
           relatedEntityId: biz.id,
         }).catch(() => null);

@@ -55,7 +55,7 @@ async function respondToFeedback(item, { status, admin_response, actorUserId, io
         : `${item.kind === 'inquiry' ? '문의' : '피드백'} ${LABEL.ko[item.status] || LABEL.ko.pending} — ${item.title}`),
       body: (lang) => (item.admin_response ? String(item.admin_response).slice(0, 300)
         : (L(lang) === 'en' ? 'The PlanQ team has replied.' : '운영팀이 회신했습니다.')),
-      link: '/me/feedback',
+      link: `/me/feedback?item=${item.id}`,   // 그 피드백이 바로 열리게(MyFeedbackPage ?item=) — 2026-12-14 알림 링크 점검
       ctaLabel: (lang) => (L(lang) === 'en' ? 'View my feedback' : '내역 보기'),
       actorUserId: actorUserId || null,
       ioApp,

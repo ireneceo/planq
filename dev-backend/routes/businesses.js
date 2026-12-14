@@ -118,7 +118,7 @@ router.post('/', authenticateToken, async (req, res, next) => {
           eventKind: 'signup',
           title: `신규 워크스페이스 — ${business.brand_name || business.name}`,
           body: `${req.user.name || ''} (${req.user.email || ''}) 가 워크스페이스 "${business.brand_name || business.name}" 을 만들었습니다. (업종 ${business.industry || '-'})`,
-          link: `${APP_URL}/admin/businesses?id=${business.id}`,
+          link: `${APP_URL}/admin/businesses?workspace=${business.id}`,
           ctaLabel: '워크스페이스 보기',
           relatedEntityId: business.id,
         }).catch(() => null);

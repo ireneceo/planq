@@ -116,13 +116,14 @@ async function managerIds(businessId) {
   return rows.map((r) => r.user_id).filter(Boolean);
 }
 
-async function notifyOne({ userId, businessId, title, body, actorUserId, requestId, workDate, ioApp }) {
+async function notifyOne({ userId, businessId, title, body, actorUserId, requestId, workDate, ioApp, link }) {
   const { notify } = require('../routes/notifications');
   await notify({
     userId, businessId, eventKind: 'system', title, body,
     // 사유는 사람이 쓴 글 — 메일·푸시로 내보내지 않고 인앱에만(#407 선례).
     previewPolicy: 'internal_only', skipChannels: ['email', 'push'], suppressEscalation: true,
-    link: `/business/settings/attendance?date=${workDate}`,
+    // 관리자에게는 근태 관리, 신청한 멤버에게는 «내 근태»(link 로 넘김) — 멤버가 설정 화면에 떨어지면 «관리자만» 이었다(2026-12-14 알림 링크 점검)
+    link: link || `/business/settings/attendance?date=${workDate}`,
     actorUserId, entityType: 'attendance_fix_request', entityId: requestId, ioApp,
   }).catch(() => null);
 }
@@ -274,7 +275,7 @@ async function approve({ businessId, id, actorUserId, decideNote, ioApp, isPlatf
   if (r.user_id !== actorUserId) {
     await notifyOne({
       userId: r.user_id, businessId, actorUserId, requestId: r.id, workDate: ymd(r.work_date), ioApp,
-      title: '근태 수정이 승인됐어요', body: `${ymd(r.work_date)}`,
+      title: '근태 수정이 승인됐어요', body: `${ymd(r.work_date)}`, link: '/attendance',
     });
   }
   return { request: r, day: updated };
@@ -293,7 +294,7 @@ async function reject({ businessId, id, actorUserId, decideNote, ioApp, isPlatfo
   emitFix(r.id, [r.user_id, ...(await managerIds(businessId))]);
   await notifyOne({
     userId: r.user_id, businessId, actorUserId, requestId: r.id, workDate: ymd(r.work_date), ioApp,
-    title: '근태 수정이 반려됐어요', body: `${ymd(r.work_date)} — ${r.decide_note}`,
+    title: '근태 수정이 반려됐어요', body: `${ymd(r.work_date)} — ${r.decide_note}`, link: '/attendance',
   });
   return { request: r };
 }

@@ -691,7 +691,7 @@ async function markPaymentPaid({ paymentId, markedByUserId, payerName, payerMemo
         // 비매출(내부·테스터)이면 제목에 표기 — admin 이 입금 확인 시점에 바로 인지하게.
         title: `결제 입금 확인 — ${planLabel} ${cycleLabel} (${amountStr})${isRevenue ? '' : ' · 비매출(내부/테스터)'}`,
         body: `결제 #${pay.id} mark-paid. 워크스페이스 ID ${sub.business_id}, ${pay.payer_name ? `입금자명 ${pay.payer_name}, ` : ''}${pay.payer_memo ? `메모: ${pay.payer_memo}` : ''}`,
-        link: `${APP_URL}/admin/payments?id=${pay.id}`,
+        link: `${APP_URL}/admin/payments?payment=${pay.id}`,
         ctaLabel: '결제 보기',
         relatedEntityId: pay.id,
       }).catch(() => null);
@@ -700,7 +700,7 @@ async function markPaymentPaid({ paymentId, markedByUserId, payerName, payerMemo
           eventKind: 'subscription',
           title: `구독 변경 — ${fromPlan} → ${sub.plan_code}`,
           body: `워크스페이스 ID ${sub.business_id} 가 ${planLabel} ${cycleLabel} 으로 ${wasFirst ? '신규 활성화' : '변경'} 됐습니다.`,
-          link: `${APP_URL}/admin/subscriptions`,
+          link: `${APP_URL}/admin/subscriptions?sub=${sub.id}`,
           ctaLabel: '구독 보기',
           relatedEntityId: sub.id,
         }).catch(() => null);

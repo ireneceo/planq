@@ -20,7 +20,7 @@ function alertAdmins(pay, what) {
         eventKind: 'payment',
         title: `카드 결제 확인 필요 — 결제 #${pay.id} (${amountStr})`,
         body: `워크스페이스 ID ${pay.business_id}. ${what}.`,
-        link: `${APP_URL}/admin/payments?id=${pay.id}`,
+        link: `${APP_URL}/admin/payments?payment=${pay.id}`,
         ctaLabel: '결제 보기',
         relatedEntityId: pay.id,
       }).catch(() => null);

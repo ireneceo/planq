@@ -1392,7 +1392,8 @@ async function tick() {
                 eventKind: 'system',
                 title: `메일 계정 재연결이 필요합니다 — ${acc.email}`,
                 body: '인증이 만료되어 메일 수신·발송이 중단됐습니다. 설정에서 다시 연결해 주세요.',
-                link: '/business/settings/mail-accounts',
+                // 개인 메일은 «내 메일 계정» 화면으로(멤버가 회사 메일 화면에 떨어졌다 — 2026-12-14 알림 링크 점검, mailAutoAck 와 같은 규칙)
+                link: acc.owner_user_id ? '/business/settings/mail-accounts?scope=personal' : '/business/settings/mail-accounts',
                 skipChannels: ['email'],
                 ioApp: global.__planqIo,
               }).catch(() => {});

@@ -70,7 +70,7 @@ async function sendFeedbackAck(item, { ioApp, notifyFn } = {}) {
         eventKind: 'feedback',
         title: (lang) => TEXT[L(lang)].title(item),
         body: (lang) => TEXT[L(lang)].body,
-        link: '/me/feedback',
+        link: `/me/feedback?item=${item.id}`,   // 그 피드백이 바로 열리게(MyFeedbackPage ?item=) — 2026-12-14 알림 링크 점검
         ctaLabel: (lang) => TEXT[L(lang)].cta,
         actorUserId: null,
         entityType: 'feedback_item',

@@ -458,7 +458,8 @@ async function notifyDone(job, ok) {
   try {
     const confSkipped = ok ? Number(job.result?.confidential_skipped || 0) : 0;
     const confTail = confSkipped > 0 ? ` 기밀 자료 ${confSkipped}건은 대표·관리자만 내보낼 수 있어 빠졌습니다.` : '';
-    const link = '/settings/data-export';
+    // 개인 내보내기·자료 이동은 «내 데이터» 화면으로 — 범위 없이 열면 워크스페이스 백업 화면(관리자 전용)이었다(2026-12-14 알림 링크 점검)
+    const link = job.scope === 'workspace' ? '/settings/data-export' : '/settings/data-export?scope=personal';
     if (job.kind === 'transfer') {
       await notifications.notify({
         userId: job.user_id, businessId: job.business_id, eventKind: 'feedback',

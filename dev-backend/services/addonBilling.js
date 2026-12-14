@@ -288,7 +288,7 @@ async function markAddonPaid({ paymentId, markedByUserId, payerName, payerMemo, 
         eventKind: 'payment',
         title: `Add-on 결제 입금 확인 — ${addonName}${pay.addon_quantity > 1 ? ` × ${pay.addon_quantity}` : ''} (${require('./money').formatMoney(pay.amount, pay.currency, 'ko')})`,
         body: `결제 #${pay.id} (Add-on) mark-paid. 워크스페이스 ID ${pay.business_id}.`,
-        link: `${APP_URL}/admin/payments?id=${pay.id}`,
+        link: `${APP_URL}/admin/payments?payment=${pay.id}`,
         ctaLabel: '결제 보기',
         relatedEntityId: pay.id,
       }).catch(() => null);
