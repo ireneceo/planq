@@ -147,8 +147,11 @@ function inferNameFromColId(id: string): string {
 function collectRemovedCols(
   cols: Array<{ id: string }>,
   values: Record<string, unknown> | null | undefined,
+  secretSet: string[] = [],
 ): Array<{ id: string; name: string; type: string; value: string; inferred: boolean }> {
-  const vals = (values && typeof values === 'object') ? (values as Record<string, unknown>) : {};
+  // 지운 비밀 칸은 값이 응답에 없다(서버가 암호화 — 2026-12-14) — «값 있음» 만 secret_set 으로 와서 가린 채 보인다
+  const vals: Record<string, unknown> = { ...((values && typeof values === 'object') ? (values as Record<string, unknown>) : {}) };
+  for (const id of secretSet) if (!(id in vals)) vals[id] = '••••••';
   const meta = Array.isArray(vals.__removed_cols) ? (vals.__removed_cols as RemovedColMeta[]) : [];
   const live = new Set(cols.map(c => c.id));
   return Object.keys(vals)
@@ -1211,7 +1214,7 @@ const KnowledgePage: React.FC<KnowledgePageProps> = ({ embedded = false, mode = 
                         값은 custom_values 에 남아 있다(서버가 머지 저장). 여기서만 보이고,
                         되돌리면 항목이 그대로 살아난다. 완전 삭제는 한 번 더 묻는다. */}
                     {(() => {
-                      const removed = collectRemovedCols(cols, detail.custom_values as Record<string, unknown>);
+                      const removed = collectRemovedCols(cols, detail.custom_values as Record<string, unknown>, detail.secret_set || []);
                       if (removed.length === 0) return null;
                       return (
                         <RemovedColsBox data-testid="qinfo-removed-cols">

@@ -1944,6 +1944,8 @@ show_summary() {
   echo "    pm2 logs $PM2_BACKEND --lines 30  (on prod)"
   echo ""
   echo "  Rollback:"
+  echo "    ★ pq1 암호화(2026-12-14) 이전 코드로 되돌릴 때는 먼저 — 옛 코드는 pq1 을 못 읽는다(메일·토큰·계좌 끊김):"
+  echo "      ssh $PROD_HOST 'cd $PROD_BE && NODE_ENV=production node scripts/seal-secrets.js --revert'"
   echo "    ssh $PROD_HOST 'tar -xzf $BACKUP_DIR/backend.tar.gz -C /opt/planq && pm2 reload $PM2_BACKEND'"
   echo ""
 }
