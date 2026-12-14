@@ -1,0 +1,49 @@
+// 관리자 > 사용 통계 — 세 탭이 같이 쓰는 모양·숫자 표기(AdminAiUsagePage 와 같은 결).
+import styled, { css } from 'styled-components';
+
+export const NARROW = '@media (max-width: 640px)';
+export const n = (v: number | null | undefined) => (v === null || v === undefined ? '—' : v.toLocaleString());
+export const pct = (v: number | null | undefined) => (v === null || v === undefined ? '—' : `${v}%`);
+export const ymd = (s: string | null | undefined) => (s ? String(s).slice(0, 10) : '—');
+
+export const SelWrap = styled.div`min-width: 130px;`;
+export const Note = styled.p`margin: 0 0 14px; font-size: 0.75rem; color: #64748b; line-height: 1.5;`;
+export const ErrLine = styled.div`margin-bottom: 12px; font-size: 0.8125rem; color: #b91c1c;`;
+export const Dim = styled.div`padding: 20px 0; text-align: center; color: #94a3b8; font-size: 0.8125rem;`;
+export const Stats = styled.div`display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; margin-bottom: 14px;`;
+export const Stat = styled.div`background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 14px 16px; min-width: 0;`;
+export const StatNum = styled.div`font-size: 1.5rem; font-weight: 700; color: #0f172a; font-variant-numeric: tabular-nums;`;
+export const StatLabel = styled.div`font-size: 0.75rem; color: #64748b; margin-top: 2px; overflow-wrap: anywhere;`;
+export const Card = styled.div`background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 14px 16px; margin-bottom: 14px; min-width: 0;`;
+export const TitleRow = styled.div`display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; flex-wrap: wrap;`;
+export const CardTitle = styled.div`font-size: 0.8125rem; font-weight: 700; color: #0f172a;`;
+export const LinkBtn = styled.button`flex-shrink: 0; background: none; border: none; padding: 4px 0; color: #0d9488; font-size: 0.75rem; font-weight: 600; cursor: pointer;
+  &:hover { text-decoration: underline; }`;
+export const Hint = styled.p`margin: 0 0 8px; font-size: 0.6875rem; color: #94a3b8; line-height: 1.5;`;
+
+const gridRow = (cols: string) => css`display: grid; grid-template-columns: ${cols}; align-items: center; gap: 10px;`;
+export const Head = styled.div<{ $cols: string; $narrow?: string }>`${(p) => gridRow(p.$cols)} padding: 0 0 6px; font-size: 0.6875rem; color: #94a3b8;
+  border-bottom: 1px solid #e2e8f0; ${(p) => p.$narrow && css`${NARROW} { grid-template-columns: ${p.$narrow}; }`}`;
+export const Row = styled.div<{ $cols: string; $narrow?: string }>`${(p) => gridRow(p.$cols)} padding: 8px 0; border-bottom: 1px solid #f1f5f9; font-size: 0.8125rem;
+  &:last-child { border-bottom: none; } ${(p) => p.$narrow && css`${NARROW} { grid-template-columns: ${p.$narrow}; }`}`;
+export const RowBtn = styled.button<{ $cols: string; $narrow?: string; $on: boolean }>`${(p) => gridRow(p.$cols)} width: 100%; text-align: left; font: inherit;
+  font-size: 0.8125rem; padding: 8px 6px; margin: 0 -6px; width: calc(100% + 12px); border: none; border-bottom: 1px solid #f1f5f9; border-radius: 6px; cursor: pointer;
+  background: ${(p) => (p.$on ? '#f0fdfa' : 'transparent')}; &:hover { background: #f8fafc; }
+  ${(p) => p.$narrow && css`${NARROW} { grid-template-columns: ${p.$narrow}; }`}`;
+export const HideNarrow = styled.span`min-width: 0; ${NARROW} { display: none; }`;
+export const Who = styled.div`display: flex; flex-direction: column; min-width: 0;`;
+export const Key = styled.span<{ $muted?: boolean }>`color: ${(p) => (p.$muted ? '#94a3b8' : '#334155')}; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;`;
+export const Sub = styled.span`font-size: 0.6875rem; color: #94a3b8; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;`;
+export const Num = styled.span<{ $strong?: boolean }>`color: #0f172a; font-weight: ${(p) => (p.$strong ? 700 : 500)}; font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap;`;
+export const Tag = styled.span<{ $tone?: 'gray' | 'red' | 'amber' }>`display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 8px; font-size: 0.625rem; font-weight: 600; vertical-align: middle;
+  background: ${(p) => (p.$tone === 'red' ? '#fee2e2' : p.$tone === 'amber' ? '#fef3c7' : '#f1f5f9')};
+  color: ${(p) => (p.$tone === 'red' ? '#b91c1c' : p.$tone === 'amber' ? '#b45309' : '#64748b')};`;
+export const BarTrack = styled.div`height: 8px; background: #f1f5f9; border-radius: 4px; overflow: hidden; display: flex;`;
+export const BarSeg = styled.div<{ $c: string; $w: number }>`height: 100%; width: ${(p) => p.$w}%; background: ${(p) => p.$c};`;
+
+// AI 다섯 통 색(사람 = 회색 · 자동 처리 = 연회색 · AI 셋 = 청록 계열)
+export const KIND_COLOR: Record<string, string> = {
+  external_ai: '#0f766e', ai_auto: '#14b8a6', ai_assisted: '#5eead4', system: '#e2e8f0', human: '#94a3b8',
+};
+export const KINDS = ['external_ai', 'ai_auto', 'ai_assisted', 'system', 'human'] as const;
+export const SmallNum = styled.small`display: block; font-size: 0.625rem; color: #94a3b8; font-weight: 400;`;

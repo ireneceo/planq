@@ -137,6 +137,8 @@ export const ADMIN_MENUS: NavMenuEntry[] = [
   { key: 'admin-dashboard', to: '/admin/dashboard', labelKey: 'nav.dashboard', section: 'admin', roles: 'any' },
   { key: 'admin-inbox', to: '/admin/inbox', labelKey: 'nav.inbox', section: 'admin', roles: 'any' },
   // AI 사용량(2026-12-05) — 워크스페이스·사용자별 실비. Irene «좌측 메뉴 상단 즈음»
+  // 사용 통계(2026-12-14) — 워크스페이스·멤버 접속·메뉴·흐름·AI 몫. docs/ADMIN_USAGE_ANALYTICS_DESIGN.md
+  { key: 'admin-usage-stats', to: '/admin/usage-stats', labelKey: 'nav.usageStats', section: 'admin', roles: 'any' },
   { key: 'admin-ai-usage', to: '/admin/ai-usage', labelKey: 'nav.aiUsage', section: 'admin', roles: 'any' },
   { key: 'admin-inquiries', to: '/admin/inquiries', labelKey: 'nav.inquiries', section: 'admin', roles: 'any' },
   { key: 'admin-feedback', to: '/admin/feedback', labelKey: 'nav.feedback', section: 'admin', roles: 'any' },

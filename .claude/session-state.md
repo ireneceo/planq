@@ -24,7 +24,14 @@
 - 검사: 실HTTP 36/36 (test 스크립트는 지움) · `--suite cuehistory` 25/25 · health-check 107/107 · 가드 94/95 · 빌드 0 · **Fable 완료 검증 1차 FAIL(지역 변수가 «기록 켬» 옵션을 가림 · 대리 로그인 카드 경로) → 고침 → 2차 PASS**. 커밋 b589c67a6.
 - 다음 할 일: mobilepanels «① 픽스처» 가 폭마다 번갈아 미측정(확인필요 카드 데이터) — 따로 고칠 일 · 워크스페이스 purge/계정 삭제로 기록이 지워지는 것 끝까지 한 번 실행해 숫자 남기기.
 
-### ⏸ 답 기다림: 플랫폼 관리자 사용자 흐름·사용 통계 DB화 — 권고대로 구현을 시작할지 (방 10dd9761 · 2026-12-14 · [Opus] 조사·초안 · [Fable] 설계 DESIGN-FIX 차단 9 → 판정 절이 정본)
+### ✅ 플랫폼 관리자 사용 통계 1~3단계 (방 10dd9761 · 2026-12-15 · [Opus] 구현·자체 검증 · [Fable] 설계 DESIGN-FIX → 완료 검증 1차 FAIL(차단 4) → 재확인 FAIL(차단 1: 배포 사본 git 조회) → 고침)
+- 화면 /admin/usage-stats (워크스페이스·흐름·AI 탭 · 줄 눌러 멤버별·메뉴 표) · 핑 POST /api/usage/ping · 자정 크론 [usage-stats](표지·AI 업무 닫기·13개월 정리) · 표 5개(migrate-usage-analytics.js, 배포 슬롯 등록).
+- 처리방침 1.6 시행 **2026-12-29**(메뉴 기록 시작 = MENU_TRACKING_FROM). 공지 띠 privacy_1_6. 배포 사전 점검 scripts/check-policy-notice-lead.js 가 «새 공지 첫 배포 ≥ 시행 7일 전» 을 막는다 — 12-22 까지 배포 안 되면 시행일을 미뤄야 함(고칠 곳은 그 스크립트 머리말).
+- 운영 첫 밤 크론이 AI 업무를 2026-10-09 부터 저절로 되메움(ai_work_init 표시). 단계 끝 줄 7·14·30일 비율은 처음 채운 날 뒤 만든 곳만.
+- 검증: check-usage-stats --control 39 PASS · 브라우저 3폭 39 PASS · guard 95/96 · health 107/107 · build EXIT 0 · Fable 재확인에서 AI 되메움(266일·58줄)·탈퇴/정리 접기·흐름 분모 손계산 일치.
+- 다음 할 일: 4단계(시행일 뒤 메뉴 격자 «기록된 날 수» 기준) · 운영 반영: 다음 배포 때.
+
+### (이전) 답 기다림: 플랫폼 관리자 사용자 흐름·사용 통계 DB화 — 권고대로 구현을 시작할지 — 답 받음(권고대로) (방 10dd9761 · 2026-12-14 · [Opus] 조사·초안 · [Fable] 설계 DESIGN-FIX 차단 9 → 판정 절이 정본)
 - Irene «신규고객 흐름 수치화 · 몇 번 들어왔는지 · 멤버 초대 중인지 · 멤버별 메뉴 사용/미사용 · AI 사용 비율을 업무에 연결 · DB화».
 - 설계 `docs/ADMIN_USAGE_ANALYTICS_DESIGN.md`(끝 «Fable 판정» 절 = 최종 정의). 새 표 4개: usage_daily(접속일·방문) · adoption_milestones(처음 한 시각) · ai_work_daily(영역별 사람/AI 도움/AI 자동/외부 AI/system) · usage_menu_daily(메뉴, 시행일부터).
 - 결정: ① 메뉴 열기 저장 — 권고 처리방침 개정 + 7일 공지 뒤 시행일부터 ② 워크스페이스 주인에게 팀 사용 현황 — 권고 이번엔 안 보임.

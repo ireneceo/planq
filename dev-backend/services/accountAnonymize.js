@@ -89,6 +89,8 @@ async function anonymizeUser(user) {
     // 5) 토큰/연동 purge — ★ 각 모델의 실제 user FK 컬럼명(EmailAccount 만 owner_user_id).
     //   컬럼명이 맞으면 destroy 는 매칭 0건이어도 에러 없음. catch 없이 진짜 에러는 rollback.
     await RefreshToken.destroy({ where: { user_id: uid }, transaction: t });
+    // 사용 통계(접속일·방문·메뉴·AI 업무 건수) — 처리방침 «탈퇴 시 즉시 삭제» (docs/ADMIN_USAGE_ANALYTICS_DESIGN.md 차단 7)
+    await require('./usageAnalytics/retention').deleteUserUsage(uid, t);
     // 무료 «내 업무 점검» 기록(모든 워크스페이스) — 그 사람의 숫자·관심 표시(2026-12-11)
     await require('../models').WorkCheckSnapshot.destroy({ where: { user_id: uid }, transaction: t });
     // 광고 귀속(캠페인 이름·경로만 — 개인정보는 없지만 탈퇴하면 사람과 묶인 줄을 남기지 않는다 · 광고 측정 §5-1)

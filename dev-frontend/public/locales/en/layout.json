@@ -241,6 +241,7 @@
       "files": "Files",
       "bill": "Billing"
     },
+    "usageStats": "Usage stats",
     "aiUsage": "AI usage",
     "referrals": "Referrals",
     "statsAttendance": "Attendance & Leave"

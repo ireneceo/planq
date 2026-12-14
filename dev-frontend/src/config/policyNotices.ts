@@ -15,6 +15,8 @@ export interface PolicyNotice {
 
 export const POLICY_NOTICES: PolicyNotice[] = [
   { id: 'privacy_1_5', path: '/privacy', effective: '2026-11-03' },
+  // 1.6 — 메뉴 이용 횟수 저장(사용 통계 · docs/ADMIN_USAGE_ANALYTICS_DESIGN.md). 시행일을 미루면 dev-backend/config/usageMenus.js MENU_TRACKING_FROM 도 같이.
+  { id: 'privacy_1_6', path: '/privacy', effective: '2026-12-29' },
 ];
 
 /** 지금 띄울 개정 공지(가장 가까운 시행일 하나) — 없으면 null */

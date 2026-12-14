@@ -140,6 +140,8 @@ async function purgeRest(businessId) {
 
     // 업무 사건 기록(work_events) — 판단 재료일 뿐 증빙이 아니다. 워크스페이스와 같이 지운다(Phase 2 ① D2).
     if (M.WorkEvent) await M.WorkEvent.destroy({ where, transaction: t });
+    // 사용 통계 — 워크스페이스 단위 표지(user_id 0)는 남긴다(흐름 통계 분모 · docs/ADMIN_USAGE_ANALYTICS_DESIGN.md 차단 7)
+    await require('./usageAnalytics/retention').deleteWorkspaceUsage(businessId, t);
     // 무료 «내 업무 점검» 기록 — 사람별 숫자·관심 표시(2026-12-11 · Fable 완료 검증: soft 삭제라 FK CASCADE 가 안 돈다)
     if (M.WorkCheckSnapshot) await M.WorkCheckSnapshot.destroy({ where, transaction: t });
 

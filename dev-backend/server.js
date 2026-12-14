@@ -707,6 +707,10 @@ app.use('/api/admin', require('./routes/admin_public_pages'));
 // PlanQ 안내방 — 관리자 받은편지함(/api/admin/support/*, platform_admin 전용) · 워크스페이스 쪽(/api/support-room, 사람 멤버만).
 app.use('/api/admin', require('./routes/admin_support'));
 app.use('/api/support-room', require('./routes/support_room'));
+// 사용 통계 접속 신호(docs/ADMIN_USAGE_ANALYTICS_DESIGN.md) — 로그인한 사람 멤버만 기록 · 언제나 204
+app.use('/api/usage', require('./routes/usage_ping'));
+// 플랫폼 관리자 > 사용 통계(접속·흐름·AI 비율) — platform_admin 전용 · 읽기만
+app.use('/api/admin/usage-stats', require('./routes/admin_usage_stats'));
 // 배포별 개발 현황 — platform_admin 전용. 라우터 자체가 authenticateToken+requireRole 로 닫혀 있다.
 app.use('/api/admin', require('./routes/admin_dev_status'));
 // 광고 성과측정 — 캠페인 대장·광고비·판정 결정값·«광고 성과» 표 (2026-12-14 · docs/marketing/AD_MEASUREMENT_DESIGN.md · 플랫폼 관리자만, /ad-measurement 접두어 안에서만 인증)
@@ -825,6 +829,13 @@ function scheduleNextMidnight() {
     catch (e) { console.warn('[seo-artifacts] failed', e.message); }
     try { const r = await require('./routes/landing_visits').pruneLandingVisits(); if (r.visits || r.visitors) console.log('[landing-visits prune]', r); }
     catch (e) { console.warn('[landing-visits prune] failed', e.message); }
+    // 사용 통계(docs/ADMIN_USAGE_ANALYTICS_DESIGN.md) — 표지 채우기 · AI 업무 비율 닫기(각 시간대 어제까지, 닫힌 날 불변) · 13개월 정리. 멱등.
+    try {
+      const ua = require('./services/usageAnalytics/milestones');
+      const aw = require('./services/usageAnalytics/aiWork');
+      const rt = require('./services/usageAnalytics/retention');
+      console.log('[usage-stats]', JSON.stringify({ milestones: await ua.fillMilestones(), ai_work: await aw.runAiWorkRollup(), prune: await rt.pruneUsage() }));
+    } catch (e) { console.warn('[usage-stats] failed', e.message); }
     // Cue 질문 보존 — 질문 로그 90일(소급) · 가명 원문 30일 · 주제 통계 400일. 멱등(날짜 기준 삭제).
     try { console.log('[cue-question prune]', JSON.stringify(await require('./services/cueQuestionAnalysis').pruneCueQuestionData())); }
     catch (e) { console.warn('[cue-question prune] failed', e.message); }

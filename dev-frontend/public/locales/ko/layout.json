@@ -241,6 +241,7 @@
       "files": "파일",
       "bill": "청구·입금"
     },
+    "usageStats": "사용 통계",
     "aiUsage": "AI 사용량",
     "referrals": "추천 관리",
     "statsAttendance": "근태·휴가"

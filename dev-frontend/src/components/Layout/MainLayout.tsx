@@ -30,6 +30,7 @@ import FocusWidget from '../Focus/FocusWidget';
 import AttendanceWidget from '../Attendance/AttendanceWidget';   // #208 출퇴근
 import AttendancePromptHost from '../Attendance/AttendancePromptHost';   // «출근하셨어요?» 묻는 창 — 위젯은 여러 벌이라 메인 창 한 곳(AnnouncementBanner 아래)
 import FeatureTourReporter from '../Common/FeatureTourReporter';   // 안내방 «기능 안내» — 연 메뉴 신호만(그리는 것 없음)
+import UsageReporter from '../Common/UsageReporter';   // 사용 통계 신호(접속·메뉴) — 그리는 것 없음
 import PanelHeader, { PanelTitle } from './PanelHeader';
 import TabStrip from '../Tab/TabStrip';
 import { TABSTRIP_H } from '../../theme/layout';
@@ -1354,6 +1355,12 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children, tabMode: tabModeProp 
                   <NavIcon $isCollapsed={isCollapsed}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg></NavIcon>
                   <NavLabel $isCollapsed={isCollapsed}>{t('nav.aiUsage', 'AI 사용량')}</NavLabel>
                 </NavItem>
+                {/* 사용 통계(2026-12-14) — 워크스페이스·멤버 접속·메뉴·흐름·AI 몫 (docs/ADMIN_USAGE_ANALYTICS_DESIGN.md) */}
+                <NavItem to="/admin/usage-stats" $isCollapsed={isCollapsed} $active={isActive('/admin/usage-stats')} data-testid="nav-admin-usage-stats"
+                  title={isCollapsed ? t('nav.usageStats', '사용 통계') : undefined}>
+                  <NavIcon $isCollapsed={isCollapsed}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></NavIcon>
+                  <NavLabel $isCollapsed={isCollapsed}>{t('nav.usageStats', '사용 통계')}</NavLabel>
+                </NavItem>
               </NavSection>
               <NavSection>
                 <NavTitle $isCollapsed={isCollapsed}>{t('nav.adminSecSupport','고객 응대')}</NavTitle>
@@ -2512,7 +2519,7 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children, tabMode: tabModeProp 
         {/* 운영 공지 — 본문 **위**(2026-10-22). 여태 화면 맨 아래 줄이라 닫기(×)가 우하단 도크 버튼 밑에 깔렸다
             (Irene: "공지배너가 사용자가 직접 닫을 수 있는 기능을 넣어두고는 우측 하단 채팅아이콘으로 가려버리는데").
             ChromeOverlays·App.tsx 에서는 뺐다 — 두 곳에 두면 두 번 뜬다. */}
-        <AnnouncementBanner /><AttendancePromptHost /><FeatureTourReporter />
+        <AnnouncementBanner /><AttendancePromptHost /><FeatureTourReporter /><UsageReporter />
         {/* N+72-6 — 알림 안내 모든 페이지 mount (옛: TodoPage 만). granted-off 자동 silent re-subscribe + iOS 비-PWA 안내 */}
         {/* ★ 안내 배너는 콘텐츠 흐름 안에 둔다 — 화면에 떠 있으면 목록의 마지막 항목을 덮는다
             (2026-08-25: "말풍선 옆이 하얗게 가려진다" 의 정체가 하단 플로팅 설치 배너였다).

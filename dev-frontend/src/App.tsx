@@ -139,6 +139,7 @@ const AdminSocialPage = lazyRetry(() => import('./pages/Admin/AdminSocialPage'))
 const AdminVideosPage = lazyRetry(() => import('./pages/Admin/AdminVideosPage'));
 const AdminCueQuestionsPage = lazyRetry(() => import('./pages/Admin/AdminCueQuestionsPage'));
 const AdminAiUsagePage = lazyRetry(() => import('./pages/Admin/AdminAiUsagePage'));
+const AdminUsageStatsPage = lazyRetry(() => import('./pages/Admin/AdminUsageStatsPage'));
 const AdminWikiPage = lazyRetry(() => import('./pages/Admin/AdminWikiPage'));
 const AdminEmailLogsPage = lazyRetry(() => import('./pages/Admin/AdminEmailLogsPage'));
 const AdminPushLogsPage = lazyRetry(() => import('./pages/Admin/AdminPushLogsPage'));
@@ -724,6 +725,11 @@ function ShellApp() {
         <Route path="/admin/ai-usage" element={
           <ProtectedRoute requiredRole={['platform_admin']}>
             <MainLayout><AdminAiUsagePage /></MainLayout>
+          </ProtectedRoute>
+        } />
+        <Route path="/admin/usage-stats" element={
+          <ProtectedRoute requiredRole={['platform_admin']}>
+            <MainLayout><AdminUsageStatsPage /></MainLayout>
           </ProtectedRoute>
         } />
         <Route path="/admin/cue-questions" element={

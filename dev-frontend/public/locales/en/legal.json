@@ -13,7 +13,7 @@
       "items": [
         "Required: email address, password (hashed), name",
         "Optional: profile photo, phone number, organization name",
-        "Automatically collected: IP address, cookies, access logs, browser/device info, and the country you sign up from (estimated from the IP address; the IP address itself is not stored), and which menus you open (used only to decide whether to send feature tips to people who recently joined; which menus you opened is not stored)",
+        "Automatically collected: IP address, cookies, access logs, browser/device info, and the country you sign up from (estimated from the IP address; the IP address itself is not stored), and which menus you open and how many times per day (never the titles or contents of tasks, chats or documents) — used for feature tips, service improvement and usage statistics",
         "Payment: card payments are handled directly by our payment processor (Stripe); the Company stores only the transaction ID and amount. For bank-transfer payments, the Company checks the depositor name and amount solely to confirm the deposit, and does not separately collect or store bank account details.",
         "Guest (non-member) reply notifications: name and email address — used to send reply alerts and to let the assigned staff check the consultation history. Collected only when the guest opts in, and shown to the staff on that conversation",
         "Sensitive data (biometric) — only with your separate consent: a numeric signature of your voice for Q Note (256 values). Purpose: showing your name next to your own speech in Q Note meetings of workspaces you belong to (for clients: meetings you are connected to). No raw audio is kept and it is not sent outside PlanQ. You can delete it or turn off recognition at any time in your profile (clients: Home)",
@@ -66,7 +66,8 @@
         "Q Note voice signature: deleted automatically after 24 months without use (with notice 30 days before), or immediately when you delete it · per-speaker signatures created to tell speakers apart in a meeting are deleted once the meeting has had no activity for 7 days (ended or paused)",
         "Cue and Q helper question logs: deleted automatically after 90 days. Pseudonymized question text: deleted automatically after 30 days (immediately once an administrator classifies its topic). Question topic statistics are kept for 400 days in a form that cannot identify any individual",
         "Cue and Q helper chat history: kept until you delete it (one chat or all at once). If you leave a workspace, your Cue chats in that workspace become unavailable immediately and are deleted after 30 days; they are also deleted when the workspace is permanently deleted or you close your account",
-        "Public-page inquiries: deleted 1 year after receipt if not added as a client, and 30 days after being marked spam or held. If added as a client, kept as that workspace's client data"
+        "Public-page inquiries: deleted 1 year after receipt if not added as a client, and 30 days after being marked spam or held. If added as a client, kept as that workspace's client data",
+        "Usage statistics (days visited, number of visits, menu use counts): deleted automatically after 13 months. Deleted together with the account on account deletion, and with the workspace when it is permanently deleted"
       ]
     },
     "s5": {
@@ -112,7 +113,7 @@
     },
     "s10": {
       "title": "10. Changes to This Policy",
-      "content": "Changes to this policy will be announced via a service notice (a banner in the app and this page) at least 7 days before taking effect. Significant changes may require re-consent. Change history: 2026-10-28 — added visit statistics and ad measurement tools on our public pages (Sections 8 and 3). · 2026-11-03 — listed the overseas transfer to our service hosting provider (IONOS SE, Germany) in Section 3, and updated the security measures in Section 7 to the measures actually in operation."
+      "content": "Changes to this policy will be announced via a service notice (a banner in the app and this page) at least 7 days before taking effect. Significant changes may require re-consent. Change history: 2026-10-28 — added visit statistics and ad measurement tools on our public pages (Sections 8 and 3). · 2026-11-03 — listed the overseas transfer to our service hosting provider (IONOS SE, Germany) in Section 3, and updated the security measures in Section 7 to the measures actually in operation. · 2026-12-29 — Section 1 now records which menus you open as daily counts for feature tips, service improvement and usage statistics, and Section 4 lists the retention period for usage statistics (13 months)."
     },
     "s11": {
       "title": "11. Contact",

@@ -435,6 +435,18 @@ preflight_check() {
     tail -20 /tmp/deploy-gate-snapshot.log
     exit 1
   fi
+
+  # 약관·처리방침 개정 공지는 시행 7일 전에 나가야 한다(처리방침 제10조) — 새 공지가 처음 나가는 배포만 본다(2026-12-14 Fable 차단 4).
+  #   막히면 시행일을 미룬다(scripts/check-policy-notice-lead.js 머리말의 고칠 곳 목록).
+  local PREV_DEPLOYED
+  PREV_DEPLOYED=$(ssh $SSH_OPTS "$PROD_HOST" "cat $PROD_BE/.last-deployed-commit 2>/dev/null" || echo "")
+  if node "$SNAP/scripts/check-policy-notice-lead.js" "$SNAP" "$PREV_DEPLOYED" "$REPO" > /tmp/deploy-gate-policy.log 2>&1; then
+    success "개정 공지 7일 전 — $(grep -c 'OK\|건너뜀' /tmp/deploy-gate-policy.log)건 확인"
+  else
+    error "개정 공지가 시행 7일 전보다 늦게 나간다 — 배포 중단(시행일을 미뤄라)"
+    cat /tmp/deploy-gate-policy.log
+    exit 1
+  fi
 }
 
 # ──────────────────────────────────────────
@@ -639,6 +651,8 @@ sync_database() {
   prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-widget-tokens.js 2>&1 | tail -5"
   # 2026-12-05 AI 실비 장부·일일 브레이크 — ai_usage_daily · ai_budget_alerts(멱등). ★ PM2 reload 앞 — 없으면 장부가 비고 브레이크는 열어 둔 채 돈다.
   prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-ai-usage-daily.js 2>&1 | tail -5"
+  # 사용 통계 5표(2026-12-14 · docs/ADMIN_USAGE_ANALYTICS_DESIGN.md) — 멱등. 라우트·밤 크론이 이 표를 쓰므로 reload 전.
+  prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-usage-analytics.js 2>&1 | tail -5"
   # 2026-12-08 Q note 다국어 회의 — qnote_usage_events.stream_count·stt_seconds(멱등). ★ PM2 reload 앞 — 없으면 모든 녹음의 사용량 기록(INSERT)이 실패한다.
   prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-qnote-usage-stream-count.js 2>&1 | tail -5"
   # 2026-10-27 프로젝트 연결(문서·파일을 다른 프로젝트에도) — project_refs 테이블(멱등). ★ PM2 reload 앞 — 없으면 프로젝트 파일 탭·연결 칩이 500.

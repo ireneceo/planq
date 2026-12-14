@@ -1,0 +1,286 @@
+#!/usr/bin/env node
+// 사용 통계 회귀 검사 — 실제 HTTP(3003) + dev DB (docs/ADMIN_USAGE_ANALYTICS_DESIGN.md «검증 사례» 1~12)
+//
+// 시험 계정(ws 6 owner·member1·member2·client / admin) — dev-login 서명 코드.
+// 만드는 것은 전부 2030년 날짜(현재 숫자와 섞이지 않게) — 끝에 지운다. 시각을 넣어야 하는 사례는 서비스 함수를 직접 부른다(같은 함수를 라우트가 부른다).
+// 사용: node scripts/check-usage-stats.js [--control]   (--control = 양성 대조: 안내방·면제 제외를 뺀 계산이 숫자를 뒤집는지)
+require('dotenv').config({ quiet: true });
+const crypto = require('crypto');
+const { QueryTypes } = require('sequelize');
+const { sequelize } = require('../config/database');
+const { recordPing, _clearCache } = require('../services/usageAnalytics/ping');
+const { closeDay, DOMAIN_SQL, tzGroups, runAiWorkRollup } = require('../services/usageAnalytics/aiWork');
+const { deleteUserUsage, deleteWorkspaceUsage, pruneUsage } = require('../services/usageAnalytics/retention');
+const { localDate, dayRangeUtc } = require('../services/usageAnalytics/tz');
+const report = require('../services/usageAnalytics/report');
+
+const BASE = process.env.API_BASE || 'http://127.0.0.1:3003';
+const WS = 6; const OWNER = 15; const M1 = 16; const M2 = 17; const CLIENT = 18;
+const TZ = 'Asia/Seoul';
+let fail = 0; let pass = 0;
+function check(name, ok, detail) {
+  console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${detail !== undefined ? ' — ' + detail : ''}`);
+  if (ok) pass += 1; else fail += 1;
+}
+const q = (sql, replacements = {}) => sequelize.query(sql, { replacements, type: QueryTypes.SELECT });
+const kst = (s) => new Date(`${s}+09:00`);
+function devCode(as, ws) {
+  const S = process.env.DEV_LOGIN_SECRET;
+  const b64u = (b) => Buffer.from(b).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const payload = b64u(JSON.stringify({ as, scope: ws ? { ws } : {}, exp: Date.now() + 60000, n: crypto.randomBytes(8).toString('hex'), next: '/' }));
+  return `v1.${payload}.${b64u(crypto.createHmac('sha256', S).update(payload).digest())}`;
+}
+async function api(tok, m, p, b) {
+  const r = await fetch(BASE + p, { method: m, headers: { 'Content-Type': 'application/json', ...(tok ? { Authorization: `Bearer ${tok}` } : {}) }, body: b ? JSON.stringify(b) : undefined });
+  const text = await r.text(); let j = null; try { j = JSON.parse(text); } catch { /* */ }
+  return [r.status, j, text];
+}
+async function login(as, ws) {
+  const [s, j] = await api(null, 'POST', '/api/auth/dev-login', { code: devCode(as, ws) });
+  if (s !== 200) throw new Error(`dev-login ${as} ${s}`);
+  return j.data.access_token || j.data.accessToken || j.data.token;
+}
+async function usageRows(uid, from = '2030-01-01') {
+  return q('SELECT DATE_FORMAT(usage_date, "%Y-%m-%d") d, platform, visits FROM usage_daily WHERE user_id = :uid AND business_id = :biz AND usage_date >= :from ORDER BY usage_date, platform', { uid, biz: WS, from });
+}
+async function cleanup() {
+  await sequelize.query("DELETE FROM usage_daily WHERE usage_date >= '2030-01-01' OR usage_date < '2010-01-01'");
+  await sequelize.query("DELETE FROM usage_menu_daily WHERE usage_date >= '2030-01-01' OR usage_date < '2010-01-01'");
+  await sequelize.query("DELETE FROM ai_work_daily WHERE usage_date >= '2030-01-01' OR usage_date < '2010-01-01'");
+  await sequelize.query("DELETE FROM usage_rollup_days WHERE usage_date >= '2030-01-01' AND rollup = 'ai_work'");
+  await sequelize.query("DELETE FROM tasks WHERE business_id = :biz AND created_at >= '2030-01-01'", { replacements: { biz: WS } });
+  await sequelize.query("DELETE FROM messages WHERE created_at >= '2030-01-01' AND content LIKE '[확인용 usage]%'");
+  await sequelize.query('DELETE FROM adoption_milestones WHERE business_id = 999999999 OR user_id = 999999998');
+}
+
+async function main() {
+  await cleanup();
+  _clearCache();
+
+  // ── 1. 방문 30분 규칙 · 자정 넘김
+  for (const t of ['2030-01-02T09:00:00', '2030-01-02T09:20:00', '2030-01-02T09:55:00', '2030-01-02T23:50:00', '2030-01-03T00:10:00']) {
+    await recordPing({ userId: M1, businessId: WS, clientKind: 'web', now: kst(t) });
+  }
+  let r = await usageRows(M1);
+  check('1 첫날 방문 3', r[0] && r[0].d === '2030-01-02' && Number(r[0].visits) === 3, JSON.stringify(r));
+  check('1 다음 날 줄 visits 0 · 접속일 2', r.length === 2 && r[1].d === '2030-01-03' && Number(r[1].visits) === 0);
+  await recordPing({ userId: M2, businessId: WS, clientKind: 'web', now: kst('2030-01-05T09:00:00') });
+  await recordPing({ userId: M2, businessId: WS, clientKind: 'web', now: kst('2030-01-05T09:30:00') });
+  r = await usageRows(M2);
+  check('1 정확히 30분 = 같은 방문(1)', r.length === 1 && Number(r[0].visits) === 1, JSON.stringify(r));
+  await recordPing({ userId: M2, businessId: WS, clientKind: 'web', now: kst('2030-01-06T09:00:00') });
+  await recordPing({ userId: M2, businessId: WS, clientKind: 'web', now: new Date(kst('2030-01-06T09:30:00').getTime() + 1000) });
+  r = await usageRows(M2, '2030-01-06');
+  check('1 30분 1초 = 새 방문(2)', r.length === 1 && Number(r[0].visits) === 2, JSON.stringify(r));
+
+  // ── 2. 날짜 경계: UTC 2030-01-10 23:30 → KST 2030-01-11
+  await recordPing({ userId: OWNER, businessId: WS, clientKind: 'web', now: new Date('2030-01-10T23:30:00Z') });
+  r = await usageRows(OWNER);
+  check('2 UTC 23:30 → 워크스페이스 날짜 다음 날', r.length === 1 && r[0].d === '2030-01-11', JSON.stringify(r));
+
+  // ── 3. 버리는 신호
+  const before = (await q("SELECT COUNT(*) n FROM usage_daily WHERE usage_date >= '2030-01-20'"))[0].n;
+  await recordPing({ userId: M1, businessId: WS, now: kst('2030-01-20T10:00:00'), impersonator: 14 });
+  await recordPing({ userId: CLIENT, businessId: WS, now: kst('2030-01-20T10:00:00') });
+  await recordPing({ userId: 19, businessId: WS, now: kst('2030-01-20T10:00:00') }); // AI 계정(role ai)
+  await recordPing({ userId: M1, businessId: 7, now: kst('2030-01-20T10:00:00') });   // 속하지 않은 워크스페이스
+  const after = (await q("SELECT COUNT(*) n FROM usage_daily WHERE usage_date >= '2030-01-20'"))[0].n;
+  check('3 대리 로그인·고객·AI·남의 워크스페이스 → 줄 0', Number(after) === Number(before), `${before}→${after}`);
+  await recordPing({ userId: M1, businessId: WS, now: kst('2030-01-21T10:00:00'), menu: '/tasks/123' });
+  const menuBad = await q("SELECT COUNT(*) n FROM usage_menu_daily WHERE user_id = :u AND usage_date = '2030-01-21'", { u: M1 });
+  const dayRow = await q("SELECT COUNT(*) n FROM usage_daily WHERE user_id = :u AND usage_date = '2030-01-21'", { u: M1 });
+  check('3 사전 밖 메뉴 키 → 메뉴 0 · 접속 줄 1', Number(menuBad[0].n) === 0 && Number(dayRow[0].n) === 1);
+  await recordPing({ userId: M1, businessId: WS, now: kst('2026-12-20T10:00:00'), menu: 'task' });
+  const early = await q("SELECT COUNT(*) n FROM usage_menu_daily WHERE user_id = :u AND usage_date = '2026-12-20'", { u: M1 });
+  check('3 시행일 전 메뉴 키 → 버림', Number(early[0].n) === 0);
+  await sequelize.query("DELETE FROM usage_daily WHERE user_id = :u AND usage_date = '2026-12-20'", { replacements: { u: M1 } });
+  await recordPing({ userId: M1, businessId: WS, now: kst('2030-01-21T10:05:00'), menu: 'task' });
+  await recordPing({ userId: M1, businessId: WS, now: kst('2030-01-21T10:06:00'), menu: 'task' });
+  const ok = await q("SELECT opens FROM usage_menu_daily WHERE user_id = :u AND usage_date = '2030-01-21' AND menu_key = 'task'", { u: M1 });
+  check('3 시행일 뒤 사전 안 메뉴 → 열기 2', ok[0] && Number(ok[0].opens) === 2, JSON.stringify(ok));
+
+  // ── 4. 같은 날 웹 + 앱
+  await recordPing({ userId: OWNER, businessId: WS, clientKind: 'web', now: kst('2030-01-25T09:00:00') });
+  await recordPing({ userId: OWNER, businessId: WS, clientKind: 'ios', now: kst('2030-01-25T09:05:00') });
+  r = await usageRows(OWNER, '2030-01-25');
+  check('4 웹+앱 = 줄 2(기기별 방문 1씩)', r.length === 2 && r.every((x) => Number(x.visits) === 1), JSON.stringify(r));
+
+  // HTTP — 핑은 언제나 204
+  const tokM1 = await login('member', WS);
+  const tokOwner = await login('owner', WS);
+  const tokAdmin = await login('admin', null);
+  const tokClient = await login('client', WS);
+  const [s1] = await api(tokM1, 'POST', '/api/usage/ping', { business_id: WS, client_kind: 'web', menu: 'task' });
+  const [s2] = await api(tokM1, 'POST', '/api/usage/ping', { business_id: 'x', menu: '<script>' });
+  const [s3] = await api(tokClient, 'POST', '/api/usage/ping', { business_id: WS });
+  const [s4] = await api(null, 'POST', '/api/usage/ping', { business_id: WS });
+  check('HTTP 핑 204 · 엉터리 204 · 고객 204 · 로그인 없음 401', s1 === 204 && s2 === 204 && s3 === 204 && s4 === 401, `${s1} ${s2} ${s3} ${s4}`);
+  const today = localDate(new Date(), TZ);
+  const todayRow = await q('SELECT visits FROM usage_daily WHERE user_id = :u AND business_id = :b AND usage_date = :d', { u: M1, b: WS, d: today });
+  check('HTTP 핑 → 오늘 줄 생김(member1 ws6)', todayRow.length >= 1);
+  const clientRow = await q('SELECT COUNT(*) n FROM usage_daily WHERE user_id = :u', { u: CLIENT });
+  check('HTTP 고객 핑 → 줄 0', Number(clientRow[0].n) === 0);
+
+  // ── 5. 업무 AI 비율 — 2030-02-01 KST 에 10건
+  const { from } = dayRangeUtc('2030-02-01', TZ);
+  const at = new Date(from.getTime() + 3600 * 1000);
+  const mk = async (via, extra = {}) => {
+    const [id] = await sequelize.query(
+      `INSERT INTO tasks (business_id, title, created_by, status, created_via, from_candidate_id, recurrence_parent_id, created_at, updated_at)
+       VALUES (:biz, '[확인용 usage] 비율', :me, 'not_started', :via, :cand, :rec, :at, :at)`,
+      { replacements: { biz: WS, me: M1, via, cand: extra.cand || null, rec: extra.rec || null, at } });
+    return id;
+  };
+  const anyTask = (await q('SELECT id FROM tasks WHERE business_id = :b ORDER BY id LIMIT 1', { b: WS }))[0].id;
+  const anyCand = (await q('SELECT id FROM task_candidates ORDER BY id LIMIT 1'))[0];
+  const ids = [];
+  for (let i = 0; i < 5; i += 1) ids.push(await mk(null));
+  ids.push(await mk('ai_draft')); ids.push(await mk('ai_draft'));
+  ids.push(await mk(null, { cand: anyCand ? anyCand.id : 1 }));
+  ids.push(await mk('agent'));
+  ids.push(await mk(null, { rec: anyTask }));
+  await closeDay('2030-02-01', TZ, [WS]);
+  const t5 = await q("SELECT by_kind k, SUM(n) n FROM ai_work_daily WHERE usage_date = '2030-02-01' AND business_id = :b AND domain = 'task' GROUP BY by_kind", { b: WS });
+  const c5 = Object.fromEntries(t5.map((x) => [x.k, Number(x.n)]));
+  check('5 업무 통 human5 · assisted3 · external1 · system1 · auto0', c5.human === 5 && c5.ai_assisted === 3 && c5.external_ai === 1 && c5.system === 1 && !c5.ai_auto, JSON.stringify(c5));
+  const sum5 = report.aiSummary(t5.map((x) => ({ domain: 'task', kind: x.k, n: x.n })));
+  check('5 AI 비율 4÷9 = 44.4%', sum5.total.ratio === 44.4, String(sum5.total.ratio));
+  const src5 = (await q('SELECT COUNT(*) n FROM tasks WHERE business_id = :b AND created_at >= :f AND created_at < :t', { b: WS, ...dayRangeUtc('2030-02-01', TZ), f: from, t: dayRangeUtc('2030-02-01', TZ).to }))[0].n;
+  check('5 다섯 통 합 = 원천 건수', Object.values(c5).reduce((a, b) => a + b, 0) === Number(src5), `${Object.values(c5).reduce((a, b) => a + b, 0)} vs ${src5}`);
+
+  // ── 9. 닫힌 날 불변 — 그 날 업무 1건 지우고 다시 닫아도 숫자 그대로 · 같은 날 재실행 멱등
+  await sequelize.query('DELETE FROM tasks WHERE id = :id', { replacements: { id: ids[0] } });
+  const again = await closeDay('2030-02-01', TZ, [WS]);
+  const t9 = await q("SELECT SUM(n) n FROM ai_work_daily WHERE usage_date = '2030-02-01' AND business_id = :b AND domain = 'task'", { b: WS });
+  check('9 닫힌 날 다시 닫기 = 0줄 · 합 10 그대로', again.rows === 0 && Number(t9[0].n) === 10, `${again.rows} ${t9[0].n}`);
+
+  // ── 6. 채팅 AI 비율 — 팀방 + 안내방 2030-02-02
+  const team = (await q("SELECT id FROM conversations WHERE business_id = :b AND channel_type = 'internal' ORDER BY id LIMIT 1", { b: WS }))[0];
+  const plat = (await q("SELECT id FROM conversations WHERE business_id = :b AND channel_type = 'platform' ORDER BY id LIMIT 1", { b: WS }))[0];
+  const aiUser = (await q('SELECT id FROM users WHERE is_ai = 1 ORDER BY id LIMIT 1'))[0];
+  const d6 = dayRangeUtc('2030-02-02', TZ); const at6 = new Date(d6.from.getTime() + 3600 * 1000);
+  const msg = async (conv, sender, o = {}) => sequelize.query(
+    `INSERT INTO messages (conversation_id, sender_id, content, kind, is_ai, ai_mode_used, ai_draft_approved, meta, created_at, updated_at)
+     VALUES (:conv, :sender, '[확인용 usage] 글', 'text', :ai, :mode, :appr, :meta, :at, :at)`,
+    { replacements: { conv, sender, ai: o.ai ? 1 : 0, mode: o.mode || null, appr: o.appr === undefined ? null : o.appr, meta: o.meta ? JSON.stringify(o.meta) : null, at: at6 } });
+  if (team && plat && aiUser) {
+    for (let i = 0; i < 12; i += 1) await msg(team.id, M1);
+    await msg(team.id, M1, { meta: { via: { agent: 'anthropic' } } });
+    for (let i = 0; i < 3; i += 1) await msg(team.id, aiUser.id, { ai: true, mode: 'draft', appr: 1 });
+    for (let i = 0; i < 2; i += 1) await msg(team.id, aiUser.id, { ai: true, mode: 'auto' });
+    for (let i = 0; i < 2; i += 1) await msg(team.id, aiUser.id, { ai: true, mode: 'draft', appr: 0 });
+    for (let i = 0; i < 5; i += 1) await msg(plat.id, aiUser.id, { ai: true, mode: 'auto' });
+    await closeDay('2030-02-02', TZ, [WS]);
+    const t6 = await q("SELECT by_kind k, SUM(n) n FROM ai_work_daily WHERE usage_date = '2030-02-02' AND business_id = :b AND domain = 'chat' GROUP BY by_kind", { b: WS });
+    const c6 = Object.fromEntries(t6.map((x) => [x.k, Number(x.n)]));
+    check('6 채팅 human12 · external1 · assisted3 · auto2 (안내방·미승인 제외)', c6.human === 12 && c6.external_ai === 1 && c6.ai_assisted === 3 && c6.ai_auto === 2, JSON.stringify(c6));
+    const s6 = report.aiSummary(t6.map((x) => ({ domain: 'chat', kind: x.k, n: x.n })));
+    check('6 AI 비율 6÷18 = 33.3%', s6.total.ratio === 33.3, String(s6.total.ratio));
+    if (process.argv.includes('--control')) {
+      const noPlat = DOMAIN_SQL.chat.replace("AND c.channel_type <> 'platform'", '');
+      const ctl = await q(noPlat, { ids: [WS], from: d6.from, to: d6.to });
+      const auto = ctl.filter((x) => x.kind === 'ai_auto').reduce((a, x) => a + Number(x.n), 0);
+      check('11 대조: 안내방 제외를 빼면 ai_auto 2 → 7', auto === 7, String(auto));
+    }
+  } else check('6 채팅 사례 준비(팀방·안내방·AI 계정)', false, JSON.stringify({ team, plat, aiUser }));
+
+  // ── 8. 흐름 — dev 실데이터 손 SQL 대조(14일 안 첫 업무)
+  const now = new Date();
+  const f = await report.funnel({ from: '2026-09-01', to: localDate(now, 'UTC'), now });
+  const ex = await (async () => { const m = new Set((await require('../services/billingExemptView').exemptBusinessIds()).map(Number));
+    for (const x of await q("SELECT b.id FROM businesses b JOIN users u ON u.id = b.owner_id WHERE u.platform_role = 'platform_admin'")) m.add(Number(x.id)); return m; })();
+  const coh = (await q("SELECT id, created_at FROM businesses WHERE created_at >= '2026-09-01'")).filter((b) => !ex.has(Number(b.id)));
+  const mature = coh.filter((b) => now - new Date(b.created_at) >= 14 * 86400000);
+  const ft = new Map((await q("SELECT business_id b, reached_at at FROM adoption_milestones WHERE user_id = 0 AND milestone_key = 'first_task'")).map((x) => [Number(x.b), new Date(x.at)]));
+  const reached = mature.filter((b) => ft.has(Number(b.id)) && ft.get(Number(b.id)) - new Date(b.created_at) <= 14 * 86400000).length;
+  const step = f.steps.find((s) => s.key === 'first_task');
+  check('8 코호트 = 면제·관리자 소유 뺀 수', f.cohort === coh.length, `${f.cohort} vs ${coh.length} (제외 ${f.excluded})`);
+  check('8 첫 업무 14일 분모·도달 = 손 SQL', step.d14.denom === mature.length && step.d14.reached === reached, `${step.d14.denom}/${step.d14.reached} vs ${mature.length}/${reached}`);
+  check('8 분모 10 미만이면 비율 null', f.steps.every((s) => ['d7', 'd14', 'd30'].every((w) => s[w].denom >= 10 || s[w].rate === null)));
+
+  // ── 10. 삭제·보관
+  await sequelize.query("INSERT INTO usage_daily (usage_date, business_id, user_id, platform, visits, first_at, last_at) VALUES ('2030-03-01', 999999999, 999999998, 'web', 1, NOW(), NOW())");
+  await sequelize.query("INSERT INTO usage_menu_daily (usage_date, business_id, user_id, menu_key, opens) VALUES ('2030-03-01', 999999999, 999999998, 'task', 1)");
+  await sequelize.query("INSERT INTO adoption_milestones (business_id, user_id, milestone_key, reached_at) VALUES (999999999, 0, 'first_task', NOW()), (999999999, 999999998, 'first_task', NOW())");
+  await deleteUserUsage(999999998);
+  const left = await q("SELECT (SELECT COUNT(*) FROM usage_daily WHERE user_id = 999999998) a, (SELECT COUNT(*) FROM usage_menu_daily WHERE user_id = 999999998) b, (SELECT COUNT(*) FROM adoption_milestones WHERE user_id = 999999998) c, (SELECT COUNT(*) FROM adoption_milestones WHERE business_id = 999999999 AND user_id = 0) d");
+  check('10 계정 삭제 → 그 사람 줄 0 · 워크스페이스 표지 남음', Number(left[0].a) + Number(left[0].b) + Number(left[0].c) === 0 && Number(left[0].d) === 1, JSON.stringify(left[0]));
+  await sequelize.query("INSERT INTO usage_daily (usage_date, business_id, user_id, platform, visits, first_at, last_at) VALUES ('2030-03-02', 999999999, 999999997, 'web', 1, NOW(), NOW())");
+  await deleteWorkspaceUsage(999999999);
+  const left2 = await q('SELECT (SELECT COUNT(*) FROM usage_daily WHERE business_id = 999999999) a, (SELECT COUNT(*) FROM adoption_milestones WHERE business_id = 999999999 AND user_id = 0) d');
+  check('10 워크스페이스 정리 → 줄 0 · user 0 표지는 남김', Number(left2[0].a) === 0 && Number(left2[0].d) === 1, JSON.stringify(left2[0]));
+  await sequelize.query("INSERT INTO usage_daily (usage_date, business_id, user_id, platform, visits, first_at, last_at) VALUES ('2009-01-01', 999999999, 999999996, 'web', 1, NOW(), NOW())");
+  await pruneUsage();
+  const old = await q("SELECT COUNT(*) n FROM usage_daily WHERE usage_date = '2009-01-01'");
+  check('10 13개월 넘은 줄 정리 → 0', Number(old[0].n) === 0);
+
+  // ── 13. (Fable 완료 검증 차단 2) 탈퇴한 사람 몫은 사람 칸 0 으로 · 영구 정리된 워크스페이스는 집계 대상 밖
+  const anon = (await q('SELECT id FROM users WHERE anonymized_at IS NOT NULL ORDER BY id LIMIT 1'))[0];
+  if (anon) {
+    const d13 = dayRangeUtc('2030-02-03', TZ);
+    await sequelize.query(`INSERT INTO tasks (business_id, title, created_by, status, created_at, updated_at)
+       VALUES (:biz, '[확인용 usage] 탈퇴자', :u, 'not_started', :at, :at)`, { replacements: { biz: WS, u: anon.id, at: new Date(d13.from.getTime() + 3600000) } });
+    await closeDay('2030-02-03', TZ, [WS]);
+    const r13 = await q("SELECT user_id u, n FROM ai_work_daily WHERE usage_date = '2030-02-03' AND business_id = :b AND domain = 'task'", { b: WS });
+    check('13 탈퇴한 사람의 업무 → 사람 칸 0 · 그 사람 줄 0', r13.length === 1 && Number(r13[0].u) === 0 && Number(r13[0].n) === 1, JSON.stringify(r13));
+  } else check('13 탈퇴 사용자 준비', false, '익명화된 사용자가 dev 에 없음');
+  const purged = (await q('SELECT id FROM businesses WHERE purged_at IS NOT NULL ORDER BY id LIMIT 1'))[0];
+  const groups = await tzGroups(null);
+  const allIds = new Set([...groups.values()].flat());
+  check('13 영구 정리된 워크스페이스는 집계 대상 밖 · 살아 있는 ws6 은 안', (!purged || !allIds.has(Number(purged.id))) && allIds.has(WS), purged ? String(purged.id) : 'none');
+
+  // ── 14. (차단 1) 첫 실행 표시가 없으면 AI_WORK_FROM 부터 저절로 되메우고 표시를 남긴다 · 표시가 있으면 최근 3일만
+  const hadInit = (await q("SELECT done_at FROM usage_rollup_days WHERE rollup = 'ai_work_init' AND business_id = 0"))[0];
+  await sequelize.query("DELETE FROM usage_rollup_days WHERE rollup = 'ai_work_init' AND business_id = 0");
+  const r14a = await runAiWorkRollup();
+  const init14 = (await q("SELECT COUNT(*) n FROM usage_rollup_days WHERE rollup = 'ai_work_init' AND business_id = 0"))[0].n;
+  const r14b = await runAiWorkRollup();
+  check('14 표시 없음 → 되메움(첫날부터) · 표시 생김 · 다음 실행은 3일만', r14a.backfill === true && Number(init14) === 1 && r14b.backfill === false && r14b.days < r14a.days,
+    `${r14a.days}일 → ${r14b.days}일`);
+  if (hadInit) await sequelize.query("UPDATE usage_rollup_days SET done_at = :t WHERE rollup = 'ai_work_init' AND business_id = 0", { replacements: { t: hadInit.done_at } });
+
+  // ── 15. (차단 3) 단계 끝 줄의 7·14·30일 분모 = init 뒤에 만든 곳만(그 전 곳은 «처음 본 날» 이라 시각을 모른다)
+  const initRow = (await q("SELECT done_at FROM usage_rollup_days WHERE rollup = 'milestones_init' AND business_id = 0"))[0];
+  const st1 = f.steps.find((x) => x.key === 'stage_1_done');
+  const timedMature = initRow ? coh.filter((b) => new Date(b.created_at) >= new Date(initRow.done_at) && now - new Date(b.created_at) >= 14 * 86400000).length : -1;
+  check('15 단계 끝 14일 분모 = init 뒤 만든 곳(성숙)', st1 && st1.d14.denom === timedMature, `${st1 && st1.d14.denom} vs ${timedMature}`);
+  const st1Set = new Set((await q("SELECT business_id b FROM adoption_milestones WHERE user_id = 0 AND milestone_key = 'stage_1_done'")).map((x) => Number(x.b)));
+  const s1Hand = coh.filter((b) => st1Set.has(Number(b.id))).length;
+  check('15 단계 끝 지금까지 도달 = 손 SQL(옛 곳 포함)', st1 && st1.reached_total === s1Hand, `${st1 && st1.reached_total} vs ${s1Hand}`);
+
+  // 15 대조: 처음 채운 날을 2026-09-01 로 옮기면 분모가 그 뒤 만든 성숙 코호트로 늘어난다(판정이 init 을 실제로 본다)
+  if (initRow) {
+    await sequelize.query("UPDATE usage_rollup_days SET done_at = '2026-09-01 00:00:00' WHERE rollup = 'milestones_init' AND business_id = 0");
+    const f2 = await report.funnel({ from: '2026-09-01', to: localDate(now, 'UTC'), now });
+    await sequelize.query("UPDATE usage_rollup_days SET done_at = :t WHERE rollup = 'milestones_init' AND business_id = 0", { replacements: { t: initRow.done_at } });
+    const want = coh.filter((b) => new Date(b.created_at) >= new Date('2026-09-01T00:00:00Z') && now - new Date(b.created_at) >= 14 * 86400000).length;
+    const got = f2.steps.find((x) => x.key === 'stage_1_done').d14.denom;
+    check('15 대조: init 을 앞당기면 단계 분모가 따라 늘어남', want > 0 && got === want, `${got} vs ${want}`);
+  }
+
+  // ── 12. 관리자 문 · 응답에 본문 없음
+  const [so] = await api(tokOwner, 'GET', '/api/admin/usage-stats/workspaces');
+  const [sa, ja] = await api(tokAdmin, 'GET', '/api/admin/usage-stats/workspaces?days=30&include_excluded=1');
+  check('12 대표 403 · 관리자 200', so === 403 && sa === 200, `${so} ${sa}`);
+  const [sw, , tw] = await api(tokAdmin, 'GET', `/api/admin/usage-stats/workspaces/${WS}?days=400`);
+  const title = (await q("SELECT title FROM tasks WHERE business_id = :b AND title NOT LIKE '[확인용 usage]%' ORDER BY id DESC LIMIT 1", { b: WS }))[0];
+  const room = (await q("SELECT title name FROM conversations WHERE business_id = :b AND title IS NOT NULL AND title <> '' ORDER BY id DESC LIMIT 1", { b: WS }))[0];
+  check('12 멤버 화면 200 · 업무 제목·방 이름 없음', sw === 200 && !(title && tw.includes(title.title)) && !(room && tw.includes(room.name)), `${sw}`);
+  const ws6 = ja && ja.data && ja.data.rows.find((x) => x.business_id === WS);
+  check('12 워크스페이스 표에 ws6 접속일 ≥ 1', ws6 && ws6.active_days >= 1, ws6 ? JSON.stringify({ d: ws6.active_days, v: ws6.visits, j: ws6.members_joined }) : 'none');
+  const [sf, jf] = await api(tokAdmin, 'GET', '/api/admin/usage-stats/funnel?from=2026-09-01');
+  const [sai, jai] = await api(tokAdmin, 'GET', '/api/admin/usage-stats/ai?days=90');
+  check('12 흐름·AI 200', sf === 200 && sai === 200 && jf.data.steps.length === 12 && jai.data.domains.length === 4, `${sf} ${sai}`);
+  const [sbad] = await api(tokAdmin, 'GET', '/api/admin/usage-stats/funnel?from=2026-12-10&to=2026-12-01');
+  check('12 거꾸로 기간 400', sbad === 400, String(sbad));
+  const [sbad2] = await api(tokAdmin, 'GET', '/api/admin/usage-stats/funnel?from=2026-02-30');
+  check('12 없는 날짜 400', sbad2 === 400, String(sbad2));
+  const [, jt] = await api(tokAdmin, 'GET', '/api/admin/usage-stats/workspaces');
+  check('12 기록 시작일 YYYY-MM-DD', /^\d{4}-\d{2}-\d{2}$/.test(String(jt.data.tracking_started)), String(jt.data.tracking_started));
+
+  await cleanup();
+  console.log(`\n${pass} PASS · ${fail} FAIL`);
+}
+
+main().then(() => sequelize.close().then(() => process.exit(fail ? 1 : 0)))
+  .catch(async (e) => { console.error(e); await cleanup().catch(() => {}); process.exit(1); });

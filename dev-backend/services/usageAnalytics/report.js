@@ -1,0 +1,251 @@
+// 사용 통계 — 플랫폼 관리자 화면이 읽는 숫자 (docs/ADMIN_USAGE_ANALYTICS_DESIGN.md «최종 지표 정의»).
+// ★ 관리자에게는 «사용 모양» 까지 — 시각·개수·키만. 업무 제목·대화 본문·문서 제목·방 이름을 싣지 않는다.
+// ★ 면제 중(billingExemptView.exemptBusinessIds)·주인이 플랫폼 관리자인 워크스페이스는 «제외» 로 표시하고 흐름 분모에서 뺀다(기록은 한다).
+// ★ 비율 분모 10 미만 → null(«—», 나라별 통계와 같은 규칙).
+const { QueryTypes } = require('sequelize');
+const { sequelize } = require('../../config/database');
+const { exemptBusinessIds } = require('../billingExemptView');
+const { getMemberNameMap } = require('../displayName');
+const { getMemberMenuLevels } = require('../../middleware/menu_permission');
+const { getAdoptionStages } = require('../adoptionStages');
+const { MILESTONE_KEYS, STAGE_KEYS } = require('./milestones');
+const { AI_WORK_FROM, DOMAINS, KINDS, AI_KINDS } = require('./aiWork');
+const { MENU_KEYS, USAGE_MENUS, MENU_TRACKING_FROM } = require('../../config/usageMenus');
+
+const q = (sql, replacements = {}) => sequelize.query(sql, { replacements, type: QueryTypes.SELECT });
+const DAY = 86400000;
+const MIN_DENOM = 10;
+const { INVITE_EXPIRY_DAYS } = require('../inviteExpiry');
+const num = (v) => Number(v) || 0;
+const rate = (n, d) => (d >= MIN_DENOM ? Math.round((n / d) * 1000) / 10 : null);
+const ymd = (d) => d.toISOString().slice(0, 10);
+// 창의 끝 — 워크스페이스 시간대 날짜는 UTC 보다 최대 하루 앞선다(Asia/Seoul +9h). 미래 날짜 줄(시험 데이터)이 섞이지 않게 막는다.
+const untilOf = (now) => ymd(new Date(now.getTime() + DAY));
+
+async function excludedMap() {
+  const exempt = new Set((await exemptBusinessIds()).map(Number));
+  const admins = await q(`SELECT b.id FROM businesses b JOIN users u ON u.id = b.owner_id WHERE u.platform_role = 'platform_admin'`);
+  const m = new Map();
+  for (const id of exempt) m.set(id, 'exempt');
+  for (const r of admins) m.set(Number(r.id), m.get(Number(r.id)) || 'platform_admin');
+  return m;
+}
+
+/** AI 비율 묶음 — rows: {domain, kind, n} */
+function aiSummary(rows) {
+  const byDomain = {};
+  for (const d of DOMAINS) byDomain[d] = Object.fromEntries(KINDS.map((k) => [k, 0]));
+  for (const r of rows) if (byDomain[r.domain] && r.kind in byDomain[r.domain]) byDomain[r.domain][r.kind] += num(r.n);
+  const total = Object.fromEntries(KINDS.map((k) => [k, DOMAINS.reduce((a, d) => a + byDomain[d][k], 0)]));
+  const ratioOf = (o) => {
+    const ai = AI_KINDS.reduce((a, k) => a + o[k], 0);
+    const denom = KINDS.reduce((a, k) => a + o[k], 0) - o.system;
+    return { ai, denom, ratio: denom > 0 ? Math.round((ai / denom) * 1000) / 10 : null };
+  };
+  return {
+    domains: DOMAINS.map((d) => ({ domain: d, counts: byDomain[d], ...ratioOf(byDomain[d]) })),
+    total: { counts: total, ...ratioOf(total) },
+  };
+}
+
+/** 워크스페이스 표 — 접속·멤버·단계·AI 비율 (days 창) */
+async function workspaceTable({ days = 30, includeExcluded = false, now = new Date() } = {}) {
+  const since = ymd(new Date(now.getTime() - (days - 1) * DAY));
+  const since7 = ymd(new Date(now.getTime() - 6 * DAY));
+  const inviteCut = new Date(now.getTime() - INVITE_EXPIRY_DAYS * DAY);
+  const excluded = await excludedMap();
+  const bizRows = await q(`SELECT id, brand_name, name, created_at, deleted_at, plan, subscription_status, owner_id FROM businesses ORDER BY created_at DESC`);
+  const usage = await q(`SELECT business_id biz, COUNT(DISTINCT usage_date) active_days, SUM(visits) visits, COUNT(DISTINCT user_id) users, MAX(last_at) last_at
+      FROM usage_daily WHERE usage_date >= :since AND usage_date <= :until GROUP BY business_id`, { since, until: untilOf(now) });
+  const members = await q(`SELECT bm.business_id biz,
+        SUM(CASE WHEN bm.user_id IS NOT NULL AND bm.user_id <> b.owner_id AND bm.role IN ('admin','member') AND (bm.joined_at IS NOT NULL OR bm.invited_at IS NULL) THEN 1 ELSE 0 END) joined,
+        SUM(CASE WHEN bm.joined_at IS NULL AND bm.invite_token IS NOT NULL AND bm.invited_at > :cut THEN 1 ELSE 0 END) invites_pending
+      FROM business_members bm JOIN businesses b ON b.id = bm.business_id
+      LEFT JOIN users u ON u.id = bm.user_id
+     WHERE bm.removed_at IS NULL AND (u.id IS NULL OR u.is_ai = 0) GROUP BY bm.business_id`, { cut: inviteCut });
+  const active7 = await q(`SELECT ud.business_id biz, COUNT(DISTINCT ud.user_id) n FROM usage_daily ud
+      JOIN business_members bm ON bm.business_id = ud.business_id AND bm.user_id = ud.user_id AND bm.removed_at IS NULL AND bm.role IN ('admin','member')
+      JOIN businesses b ON b.id = ud.business_id AND bm.user_id <> b.owner_id
+     WHERE ud.usage_date >= :since7 AND ud.usage_date <= :until GROUP BY ud.business_id`, { since7, until: untilOf(now) });
+  const stages = await q(`SELECT business_id biz, MAX(CAST(SUBSTRING(milestone_key, 7, 1) AS UNSIGNED)) stage FROM adoption_milestones
+      WHERE user_id = 0 AND milestone_key LIKE 'stage\\_%\\_done' GROUP BY business_id`);
+  const ai = await q(`SELECT business_id biz, by_kind kind, SUM(n) n FROM ai_work_daily WHERE usage_date >= :since AND usage_date <= :until GROUP BY business_id, by_kind`, { since, until: untilOf(now) });
+
+  const idx = (rows) => new Map(rows.map((r) => [Number(r.biz), r]));
+  const U = idx(usage); const M = idx(members); const A7 = idx(active7); const S = idx(stages);
+  const AI = new Map();
+  for (const r of ai) {
+    const b = Number(r.biz);
+    if (!AI.has(b)) AI.set(b, Object.fromEntries(KINDS.map((k) => [k, 0])));
+    AI.get(b)[r.kind] = num(r.n);
+  }
+  const rows = [];
+  for (const b of bizRows) {
+    const id = Number(b.id);
+    const ex = excluded.get(id) || null;
+    if (ex && !includeExcluded) continue;
+    const u = U.get(id) || {}; const m = M.get(id) || {}; const k = AI.get(id);
+    if (b.deleted_at && !u.last_at) continue; // 지운 곳은 창 안 접속이 있을 때만
+    let aiRatio = null; let aiDenom = 0;
+    if (k) {
+      aiDenom = KINDS.reduce((a, x) => a + k[x], 0) - k.system;
+      aiRatio = aiDenom > 0 ? Math.round((AI_KINDS.reduce((a, x) => a + k[x], 0) / aiDenom) * 1000) / 10 : null;
+    }
+    rows.push({
+      business_id: id, name: b.brand_name || b.name || null, created_at: b.created_at, deleted: !!b.deleted_at,
+      plan: b.plan, subscription_status: b.subscription_status, excluded: ex,
+      active_days: num(u.active_days), visits: num(u.visits), active_people: num(u.users), last_seen_at: u.last_at || null,
+      members_joined: num(m.joined), invites_pending: num(m.invites_pending), members_active_7d: num((A7.get(id) || {}).n),
+      stage_done: S.get(id) ? num(S.get(id).stage) : 0,
+      ai_ratio: aiRatio, ai_work_total: aiDenom,
+    });
+  }
+  rows.sort((a, b) => (new Date(b.last_seen_at || 0) - new Date(a.last_seen_at || 0)) || (new Date(b.created_at) - new Date(a.created_at)));
+  const [first] = await q("SELECT DATE_FORMAT(MIN(usage_date), '%Y-%m-%d') d FROM usage_daily WHERE usage_date >= '2020-01-01'");
+  return { days, since, tracking_started: first && first.d ? first.d : null, rows: rows.slice(0, 500), total: rows.length };
+}
+
+/** 워크스페이스 한 곳의 멤버별 접속·메뉴·단계·AI */
+async function workspaceMembers(businessId, { days = 30, now = new Date() } = {}) {
+  const biz = Number(businessId);
+  const [b] = await q('SELECT id, brand_name, name, owner_id, created_at, deleted_at FROM businesses WHERE id = :biz', { biz });
+  if (!b) return null;
+  const since = ymd(new Date(now.getTime() - (days - 1) * DAY));
+  const people = await q(`SELECT bm.user_id uid, bm.role, COALESCE(bm.joined_at, bm.created_at) joined_at, u.name account_name
+      FROM business_members bm JOIN users u ON u.id = bm.user_id AND u.is_ai = 0
+     WHERE bm.business_id = :biz AND bm.removed_at IS NULL AND bm.role IN ('owner','admin','member')
+     ORDER BY bm.created_at ASC LIMIT 100`, { biz });
+  const ids = people.map((p) => Number(p.uid));
+  const pending = await q(`SELECT COUNT(*) n FROM business_members WHERE business_id = :biz AND removed_at IS NULL AND joined_at IS NULL
+      AND invite_token IS NOT NULL AND invited_at > :cut`, { biz, cut: new Date(now.getTime() - INVITE_EXPIRY_DAYS * DAY) });
+  const [nameMap, usage, platforms, menus, ai] = await Promise.all([
+    getMemberNameMap(biz, ids),
+    ids.length ? q(`SELECT user_id uid, COUNT(DISTINCT usage_date) active_days, SUM(visits) visits, MAX(last_at) last_at
+        FROM usage_daily WHERE business_id = :biz AND usage_date >= :since AND usage_date <= :until GROUP BY user_id`, { biz, since, until: untilOf(now) }) : [],
+    ids.length ? q(`SELECT user_id uid, platform, COUNT(DISTINCT usage_date) d FROM usage_daily
+        WHERE business_id = :biz AND usage_date >= :since AND usage_date <= :until GROUP BY user_id, platform`, { biz, since, until: untilOf(now) }) : [],
+    ids.length ? q(`SELECT user_id uid, menu_key, COUNT(DISTINCT usage_date) d, SUM(opens) opens FROM usage_menu_daily
+        WHERE business_id = :biz AND usage_date >= :since AND usage_date <= :until GROUP BY user_id, menu_key`, { biz, since, until: untilOf(now) }) : [],
+    q(`SELECT user_id uid, domain, by_kind kind, SUM(n) n FROM ai_work_daily WHERE business_id = :biz AND usage_date >= :since AND usage_date <= :until
+        GROUP BY user_id, domain, by_kind`, { biz, since, until: untilOf(now) }),
+  ]);
+  const U = new Map(usage.map((r) => [Number(r.uid), r]));
+  const members = [];
+  for (let i = 0; i < people.length; i += 5) {
+    members.push(...await Promise.all(people.slice(i, i + 5).map(async (p) => {
+      const uid = Number(p.uid);
+      const [levels, stages] = await Promise.all([
+        getMemberMenuLevels(biz, uid).catch(() => null),
+        getAdoptionStages({ businessId: biz, userId: uid, role: p.role }).catch(() => null),
+      ]);
+      const menuRow = {};
+      for (const key of MENU_KEYS) {
+        const perm = USAGE_MENUS[key];
+        const lv = perm && levels ? levels.menus[perm] : null;
+        const m = menus.find((r) => Number(r.uid) === uid && r.menu_key === key);
+        menuRow[key] = { allowed: !(perm && lv === 'none'), days: m ? num(m.d) : 0, opens: m ? num(m.opens) : 0 };
+      }
+      const named = nameMap.get(uid);
+      const u = U.get(uid) || {};
+      return {
+        // 이름 = 워크스페이스 표시명, 없으면 계정 이름(applyMemberDisplayName 과 같은 규칙 — 표시명이 있으면 계정 이름은 안 나간다)
+        user_id: uid, name: (named && named.name) || p.account_name || null, role: p.role, joined_at: p.joined_at,
+        active_days: num(u.active_days), visits: num(u.visits), last_seen_at: u.last_at || null,
+        platforms: platforms.filter((r) => Number(r.uid) === uid).map((r) => ({ platform: r.platform, days: num(r.d) })),
+        menus: menuRow,
+        did: stages ? stages.steps.map((s) => ({ key: s.key, stage: s.stage, done: s.done })) : [],
+        stage_current: stages ? stages.current : null,
+        ai: aiSummary(ai.filter((r) => Number(r.uid) === uid)).total,
+      };
+    })));
+  }
+  return {
+    business_id: biz, name: b.brand_name || b.name || null, created_at: b.created_at, deleted: !!b.deleted_at, days, since,
+    invites_pending: num(pending[0] && pending[0].n),
+    menu_keys: MENU_KEYS, menu_tracking_from: MENU_TRACKING_FROM, menu_tracking_on: ymd(now) >= MENU_TRACKING_FROM,
+    members, ai: aiSummary(ai), ai_work_from: AI_WORK_FROM,
+  };
+}
+
+/** 흐름(코호트) — 기간 안에 만들어진 워크스페이스 · N일 안 도달률 · 걸린 날 중앙값 */
+async function funnel({ from, to, now = new Date() }) {
+  const excluded = await excludedMap();
+  const cohort = (await q(`SELECT id, created_at, deleted_at FROM businesses WHERE created_at >= :from AND created_at < :to`,
+    { from: new Date(`${from}T00:00:00Z`), to: new Date(new Date(`${to}T00:00:00Z`).getTime() + DAY) }))
+    .filter((b) => !excluded.has(Number(b.id)));
+  const excludedCount = (await q('SELECT id FROM businesses WHERE created_at >= :from AND created_at < :to',
+    { from: new Date(`${from}T00:00:00Z`), to: new Date(new Date(`${to}T00:00:00Z`).getTime() + DAY) }))
+    .filter((b) => excluded.has(Number(b.id))).length;
+  const ids = cohort.map((b) => Number(b.id));
+  const ms = ids.length ? await q(`SELECT business_id biz, milestone_key k, reached_at at, source FROM adoption_milestones
+      WHERE user_id = 0 AND business_id IN (:ids)`, { ids }) : [];
+  const paid = ids.length ? await q(`SELECT business_id biz, MIN(COALESCE(paid_at, created_at)) at FROM payments
+      WHERE status = 'paid' AND kind = 'plan' AND is_revenue = 1 AND business_id IN (:ids) GROUP BY business_id`, { ids }) : [];
+  const byKey = new Map();
+  for (const r of ms) {
+    if (!byKey.has(r.k)) byKey.set(r.k, new Map());
+    byKey.get(r.k).set(Number(r.biz), { at: new Date(r.at), source: r.source });
+  }
+  byKey.set('paid', new Map(paid.map((r) => [Number(r.biz), { at: new Date(r.at), source: 'observed' }])));
+  const created = new Map(cohort.map((b) => [Number(b.id), new Date(b.created_at)]));
+  // 단계 완료(stage_*)는 처음 채운 날(milestones_init) 전에 만든 곳의 도달 시각을 모른다(backfill = «처음 본 날»).
+  //   그런 곳을 N일 창에 넣으면 이미 한 곳도 «N일 안 못 함» 으로 잡혀 거짓 0% 가 된다(Fable 완료 검증 차단 3).
+  //   → 단계 줄의 창 분모·분자는 init 이후 만든 곳만. 지금까지 도달(reached_total)에는 전부 넣는다.
+  const [initRow] = await q("SELECT done_at FROM usage_rollup_days WHERE rollup = 'milestones_init' AND business_id = 0 LIMIT 1");
+  const initAt = initRow ? new Date(initRow.done_at) : now;
+  const timed = new Set(STAGE_KEYS);
+  const windows = [7, 14, 30];
+  const steps = [...MILESTONE_KEYS, 'paid'].map((key) => {
+    const hit = byKey.get(key) || new Map();
+    const pool = timed.has(key) ? ids.filter((id) => created.get(id) >= initAt) : ids;
+    const w = {};
+    for (const N of windows) {
+      const mature = pool.filter((id) => now.getTime() - created.get(id).getTime() >= N * DAY);
+      const reached = mature.filter((id) => {
+        const h = hit.get(id);
+        return h && h.at.getTime() - created.get(id).getTime() <= N * DAY;
+      }).length;
+      w[`d${N}`] = { denom: mature.length, reached, rate: rate(reached, mature.length) };
+    }
+    // 걸린 날 — 도달한 곳 중 시각을 관측한(observed) 줄만. 되메운(backfill) 시각은 도달 수에만 넣는다(Fable 차단 9).
+    const lags = ids.filter((id) => hit.get(id) && hit.get(id).source === 'observed')
+      .map((id) => Math.max(0, (hit.get(id).at.getTime() - created.get(id).getTime()) / DAY)).sort((a, b) => a - b);
+    const median = lags.length ? (lags.length % 2 ? lags[(lags.length - 1) / 2] : (lags[lags.length / 2 - 1] + lags[lags.length / 2]) / 2) : null;
+    return { key, timed_from: timed.has(key) ? ymd(initAt) : null, reached_total: ids.filter((id) => hit.has(id)).length, ...w,
+      median_days: median === null ? null : Math.round(median * 10) / 10, median_n: lags.length };
+  });
+  return { from, to, cohort: ids.length, deleted: cohort.filter((b) => b.deleted_at).length, excluded: excludedCount, windows, steps };
+}
+
+/** AI 탭 — 영역별 건수 비율 ‖ 비용(장부, UTC) */
+async function aiOverview({ days = 30, now = new Date() } = {}) {
+  const since = ymd(new Date(now.getTime() - (days - 1) * DAY));
+  const excluded = await excludedMap();
+  const ex = [...excluded.keys()];
+  const rows = await q(`SELECT domain, by_kind kind, SUM(n) n FROM ai_work_daily WHERE usage_date >= :since AND usage_date <= :until
+      ${ex.length ? 'AND business_id NOT IN (:ex)' : ''} GROUP BY domain, by_kind`, { since, ex, until: untilOf(now) });
+  const daily = await q(`SELECT DATE_FORMAT(usage_date, '%Y-%m-%d') d, by_kind kind, SUM(n) n FROM ai_work_daily WHERE usage_date >= :since AND usage_date <= :until
+      ${ex.length ? 'AND business_id NOT IN (:ex)' : ''} GROUP BY usage_date, by_kind ORDER BY usage_date`, { since, ex, until: untilOf(now) });
+  const cost = await q(`SELECT purpose, ROUND(SUM(cost_usd), 4) cost_usd, SUM(calls) calls FROM ai_usage_daily WHERE usage_date >= :since AND usage_date <= :until
+      ${ex.length ? 'AND business_id NOT IN (:ex)' : ''} GROUP BY purpose`, { since, ex, until: untilOf(now) });
+  const { domainOfPurpose } = require('./usageDomains');
+  const costByDomain = {};
+  for (const r of cost) {
+    const d = domainOfPurpose(r.purpose);
+    if (!costByDomain[d]) costByDomain[d] = { domain: d, cost_usd: 0, calls: 0 };
+    costByDomain[d].cost_usd = Math.round((costByDomain[d].cost_usd + Number(r.cost_usd || 0)) * 10000) / 10000;
+    costByDomain[d].calls += num(r.calls);
+  }
+  const days_ = {};
+  for (const r of daily) {
+    if (!days_[r.d]) days_[r.d] = Object.fromEntries(KINDS.map((k) => [k, 0]));
+    days_[r.d][r.kind] = num(r.n);
+  }
+  return {
+    days, since, ai_work_from: AI_WORK_FROM, ...aiSummary(rows),
+    daily: Object.entries(days_).map(([date, counts]) => ({ date, counts })),
+    cost: Object.values(costByDomain).sort((a, b) => b.cost_usd - a.cost_usd),
+  };
+}
+
+module.exports = { workspaceTable, workspaceMembers, funnel, aiOverview, aiSummary, rate };
