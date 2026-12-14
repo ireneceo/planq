@@ -21,6 +21,8 @@ interface MailAccount { account_id: number; email: string; is_personal: boolean;
 interface Workspace {
   business_id: number; name: string; role: string;
   mail?: { enabled: boolean; accounts: MailAccount[] };
+  // 같은 앱의 직전 연결에서 고른 별도 동의(2026-12-14 Fable FIX ⑥) — 재연결 한 번에 메일이 조용히 꺼지지 않게 미리 채운다. 없으면 null(기본 꺼짐).
+  previous?: { mail: boolean; mail_drafts: boolean; mail_send: boolean; chat_customer: boolean } | null;
 }
 interface RequestInfo {
   client_name: string | null;
@@ -75,7 +77,12 @@ const AgentConsentPage: React.FC = () => {
     : !ws.mail?.enabled ? 'mailDisabledByWorkspace'
       : !(ws.mail?.accounts || []).length ? 'mailNoAccounts' : null;
   // 워크스페이스를 바꾸면 계정 목록이 달라진다 — 앞 워크스페이스에서 켠 체크를 그대로 들고 가지 않는다
-  useEffect(() => { setMail(false); setDrafts(false); setMailSend(false); setChatCustomer(false); }, [bizId]);
+  //   단 그 워크스페이스에 같은 앱의 직전 연결이 있으면 그때 고른 값으로 채운다(재연결 때 메일이 조용히 꺼지던 것 — 12-14 신고)
+  useEffect(() => {
+    const prev = (info?.workspaces || []).find((w) => w.business_id === bizId)?.previous || null;
+    setMail(!!prev?.mail); setDrafts(!!prev?.mail_drafts); setMailSend(!!prev?.mail_send); setChatCustomer(!!prev?.chat_customer);
+  }, [bizId, info]);
+  const prefilled = !!ws?.previous && Object.values(ws.previous).some(Boolean);
   // 기본으로 고른 워크스페이스는 «함께 허용» 에서 뺀다(같은 곳이 두 번 들어가지 않게)
   useEffect(() => { setExtraIds((prev) => prev.filter((x) => x !== bizId)); }, [bizId]);
   const others = useMemo(() => (info?.workspaces || []).filter((w) => w.business_id !== bizId), [info, bizId]);
@@ -169,6 +176,7 @@ const AgentConsentPage: React.FC = () => {
                 </span>
               </Choice>
             </Field>
+            {prefilled && <Small data-testid="agent-consent-prefilled">{t('agentConsent.prefilledFromPrevious')}</Small>}
             <Field data-testid="agent-consent-mail">
               <Choice $on={mail && !mailBlocked} $disabled={!!mailBlocked}>
                 <input type="checkbox" checked={mail && !mailBlocked} disabled={!!mailBlocked}

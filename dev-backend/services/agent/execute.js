@@ -143,16 +143,15 @@ async function runTool(p0, name, rawArgs, opts = {}) {
       const mailOnlyDefault = optIn.map((x) => grants.mailDeniedReason(p, x)).find(Boolean);
       if (mailOnlyDefault) { extra.reason = mailOnlyDefault; extra.default_workspace_id = p.defaultBusinessId; extra.hint = 'This permission (mail, client chat rooms) is allowed only in the default workspace of this connection. Pass that workspace_id (or omit workspace_id).'; }
       else if (optIn.length) {
-        // 별도 동의마다 동의 화면의 어느 체크박스인지 말한다(재연결 + 그 체크)
-        const box = optIn.includes('mail:send') ? '"Send mail replies"' : optIn.includes('chat_customer:write') ? '"Post to client chat rooms"' : 'email access';
-        extra.hint = `This needs a separate permission. Nothing was done. The user can reconnect PlanQ and tick ${box} in the consent screen.`;
+        // 별도 동의 — 다시 연결하지 않고 PlanQ 프로필 «연결된 AI 앱» 에서 켠다(2026-12-14 · Fable FIX ⑤ · 안내 한 벌 permissions.optInAdvice)
+        Object.assign(extra, require('../agent_oauth/permissions').optInAdvice(p, optIn));
       }
       else {
         // 나중에 생긴 기능 — 무엇이 생기는지·어떻게 다시 연결하는지를 같은 안내 한 벌로(grants.reconnectAdvice, get_context 와 같다)
         const adv = grants.reconnectAdvice(p);
         if (adv) Object.assign(extra, { new_abilities: adv.new_abilities, how_to_reconnect: adv.how_to_reconnect, reconnect_page: adv.reconnect_page });
         extra.hint = adv
-          ? 'This PlanQ connection was approved before this ability existed. Nothing was done. Tell the user, in their language, that reconnecting PlanQ adds it (new_abilities) and how (how_to_reconnect).'
+          ? 'This PlanQ connection was approved before this ability existed. Nothing was done. Tell the user, in their language, that PlanQ can add it (new_abilities) and how (how_to_reconnect — no reconnect needed, one button in PlanQ).'
           : 'This PlanQ connection was approved with read-only access. Nothing was done. To allow changes, the user reconnects PlanQ and chooses "read + add and edit".';
       }
       throw err('PERMISSION_DENIED', 'scope', extra);

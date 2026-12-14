@@ -204,7 +204,7 @@ async function planPost(p, a) {
     throw err('PERMISSION_DENIED', target.code, {
       url: roomUrl(conv.id),
       hint: needsConsent
-        ? 'This room includes clients or guests. Posting there needs the separate "post to client chat rooms" permission: the user can reconnect PlanQ and tick that box. Until then, write the message and give the user this url to post it themselves.'
+        ? 'This room includes clients or guests. Posting there needs the separate "post to client chat rooms" permission: the user can turn it on without reconnecting — in PlanQ, Profile → Connected AI apps → this connection → "Change permissions" (' + require('../../agent_oauth/permissions').ENABLE_PAGE() + '). Until then, write the message and give the user this url to post it themselves.'
         : 'AI apps cannot post to chat rooms that include clients or guests. Write the message for the user and give them this url to post it in PlanQ themselves.',
     });
   }

@@ -43,7 +43,7 @@ async function resolveSource(p, source, allowed) {
       if (mailDeniedReason(p, 'mail:read')) {
         throw err('PERMISSION_DENIED', 'scope', { missing_scopes: ['mail:read'], reason: 'mail_default_workspace_only', default_workspace_id: p.defaultBusinessId, hint: 'Mail on this connection is allowed only in the default workspace.' });
       }
-      throw err('PERMISSION_DENIED', 'scope', { missing_scopes: ['mail:read'], hint: 'Reconnect PlanQ and allow email access in the consent screen.' });
+      throw err('PERMISSION_DENIED', 'scope', { missing_scopes: ['mail:read'], ...require('../../agent_oauth/permissions').optInAdvice(p, ['mail:read']) });
     }
     const mail = require('./mail');
     const acctIds = await mail.mailGate(p);

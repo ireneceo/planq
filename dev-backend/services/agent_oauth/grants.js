@@ -202,7 +202,8 @@ function reconnectAdvice(p) {
   return {
     new_abilities: missing.map((s) => (cfg.SCOPE_ABILITIES[s] && cfg.SCOPE_ABILITIES[s].en) || s),
     missing_scopes: missing,
-    how_to_reconnect: RECONNECT_STEPS[p && p.provider] || RECONNECT_GENERIC,
+    // 2026-12-14 — 다시 연결하지 않아도 PlanQ 프로필에서 «새 기능 켜기» 로 붙는다(Fable FIX ①⑤). 필드 이름은 그대로(MCP 안내문이 참조).
+    how_to_reconnect: `No reconnect needed: in PlanQ open ${cfg.APP_URL}/profile/integrations?focus=ai (Profile → Connected AI apps), find this connection and press "Turn on new abilities". It works from the next request. (Reconnecting also works: ${RECONNECT_STEPS[p && p.provider] || RECONNECT_GENERIC})`,
     // PlanQ 쪽에서 연결을 보고 끊는 곳(프로필 > 연결된 AI 앱)
     reconnect_page: `${cfg.APP_URL}/profile/integrations?focus=ai`,
   };

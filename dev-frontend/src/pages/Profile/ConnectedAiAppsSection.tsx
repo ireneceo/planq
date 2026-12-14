@@ -11,19 +11,18 @@ import ConfirmDialog from '../../components/Common/ConfirmDialog';
 import { useTimeFormat } from '../../hooks/useTimeFormat';
 import { Section, SectionTitle, SectionSub, Empty, ConnList, ConnRow, ConnInfo, ConnTitle, ConnSub, ConnMeta, ConnActions, DangerBtn } from './integrationStyles';
 import { HowTo, Steps, OpenRow, OpenLink, StepHint } from '../../components/Common/setupSteps';
+import AiAppPermissionsPanel, { type PermGrant } from './AiAppPermissionsPanel';
 
-interface Grant {
+interface Grant extends PermGrant {
   id: number;
   provider: string | null;
   client_name: string | null;
-  access: 'read' | 'write';
-  mail?: boolean;          // 메일 읽기(mail:read)를 받은 연결 — 「메일 포함」 칩(설계 M3 §3.1: 어느 연결이 메일을 보는지 알아야 끊는다)
+  // access·mail·mail_drafts·mail_send·chat_customer·default_mail 은 PermGrant(권한 바꾸기 칸)와 같은 모양
   connected: boolean;
   created_at: string;
   last_used_at: string | null;
   outdated?: boolean;
   new_scopes?: string[];   // 다시 연결하면 생기는 것 — 서버 grants.missingBundleScopes 한 곳(이름은 aiApps.ability.<scope 의 : → _>)
-  workspaces?: { business_id: number; name: string | null; is_default: boolean }[];
   is_default_here?: boolean;
 }
 
@@ -48,6 +47,24 @@ const ConnectedAiAppsSection: React.FC<{ businessId: number }> = ({ businessId }
   const [target, setTarget] = useState<Grant | null>(null);
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
+  // 권한 바꾸기 칸(연결 하나만 연다) · 저장 직후 «새 대화에서 다시 요청» 안내를 띄울 연결 (2026-12-14 · Fable FIX)
+  const [permOpen, setPermOpen] = useState<number | null>(null);
+  const [savedId, setSavedId] = useState<number | null>(null);
+  const [addingId, setAddingId] = useState<number | null>(null);
+  // 나중에 생긴 기능 켜기 — 다시 연결하지 않고 PlanQ 에서 한 번(서버가 자기 묶음 안에서 빠진 것만 더한다)
+  const addNewAbilities = async (id: number) => {
+    setAddingId(id);
+    try {
+      const r = await apiFetch(`/api/agent/grants/${id}/permissions`, {
+        method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ add_new_abilities: true }),
+      });
+      const j = await r.json();
+      if (!j.success) throw new Error(j.message);
+      setSavedId(id);
+      await load();
+    } catch { setFailed(true); }
+    finally { setAddingId(null); }
+  };
   const connectorUrl = `${window.location.origin}/agent/mcp`;
   // 시작 안내의 «AI 앱 연결» 에서 오면(?focus=ai) 이 칸으로 내려 준다
   const rootRef = useRef<HTMLElement | null>(null);
@@ -172,11 +189,27 @@ const ConnectedAiAppsSection: React.FC<{ businessId: number }> = ({ businessId }
                         list: (g.new_scopes || []).map((s) => t(`aiApps.ability.${s.replace(':', '_')}`, { defaultValue: s })).join(', '),
                       })}</span>
                     )}
-                    <span>{g.provider === 'openai' ? t('aiApps.reconnectChatgpt') : g.provider === 'anthropic' ? t('aiApps.reconnectClaude') : t('aiApps.reconnectGeneric')}</span>
+                    <span>{t('aiApps.perm.newAbilitiesHint')}</span>
+                    <InlineBtn type="button" disabled={addingId === g.id} onClick={() => addNewAbilities(g.id)} data-testid={`ai-app-new-abilities-${g.id}`}>
+                      {addingId === g.id ? t('aiApps.perm.saving') : t('aiApps.perm.newAbilities')}
+                    </InlineBtn>
                   </OutdatedBox>
+                )}
+                {savedId === g.id && <SavedNote data-testid={`ai-app-perm-saved-${g.id}`}>{t('aiApps.perm.savedHint')}</SavedNote>}
+                {permOpen === g.id && (
+                  <AiAppPermissionsPanel
+                    key={g.id}
+                    grant={g}
+                    onClose={() => setPermOpen(null)}
+                    onSaved={async () => { setPermOpen(null); setSavedId(g.id); await load(); }}
+                  />
                 )}
               </ConnInfo>
               <ConnActions>
+                <InlineBtn type="button" data-testid={`ai-app-perm-open-${g.id}`}
+                  onClick={() => { setSavedId(null); setPermOpen(permOpen === g.id ? null : g.id); }}>
+                  {t('aiApps.perm.open')}
+                </InlineBtn>
                 <DangerBtn type="button" onClick={() => setTarget(g)}>{t('aiApps.disconnect')}</DangerBtn>
               </ConnActions>
             </ConnRow>
@@ -209,6 +242,17 @@ const OutdatedBox = styled.div`
   background: #F0FDFA; border: 1px solid #99F6E4; border-radius: 8px;
   font-size: 0.75rem; line-height: 1.5; color: #0F172A;
   strong { font-weight: 600; color: #0F766E; }
+`;
+const InlineBtn = styled.button`
+  align-self: flex-start; height: 32px; padding: 0 12px; border-radius: 6px; cursor: pointer; white-space: nowrap;
+  background: #FFFFFF; border: 1px solid #CBD5E1; color: #334155; font-size: 0.75rem; font-weight: 600;
+  &:hover:not(:disabled) { background: #F8FAFC; }
+  &:disabled { opacity: 0.6; cursor: not-allowed; }
+  &:focus-visible { outline: 2px solid #5EEAD4; outline-offset: 2px; }
+`;
+const SavedNote = styled.div`
+  margin-top: 6px; padding: 8px 10px; border-radius: 8px; background: #F0FDFA; border: 1px solid #99F6E4;
+  font-size: 0.75rem; line-height: 1.5; color: #0F766E;
 `;
 const UrlRow = styled.div`display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 6px;`;
 const HelpLink = styled.a`

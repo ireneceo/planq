@@ -389,14 +389,14 @@
     "step2Hint": "ChatGPT: [Add] › [Create MCP App] · Claude: [Add custom connector] — ChatGPT needs a paid plan; Claude allows one on the free plan.",
     "step3": "Enter PlanQ as the name, paste the address, keep OAuth as the authentication, and create it.",
     "step4": "When the PlanQ connection screen opens, pick the workspace and access and choose [Allow]. In ChatGPT, use [+] › Developer mode › PlanQ in a new chat; in Claude, turn PlanQ on in the tools menu.",
-    "updateHint": "New features usually don't need a reconnect — if one doesn't show up, use [Refresh] in ChatGPT's app settings, start a new chat in Claude, or a new session in Claude Code. Reconnect only when a new permission is added; this list and the AI will tell you.",
+    "updateHint": "Most new features need no reconnect — if you don't see them, press [Refresh] in ChatGPT app settings, or start a new conversation in Claude (new session in Claude Code). New permissions (like reading email) can be turned on with [Change permissions] / [Turn on new abilities] below, without reconnecting.",
     "openChatgpt": "Open in ChatGPT",
     "openClaude": "Open in Claude",
     "helpLink": "Full guide",
     "workspacesLine": "Workspaces: {{def}} (default) · also {{others}}",
     "workspaceLineOne": "Workspace: {{name}}",
     "disconnectMessageMulti": "{{app}} will no longer have access to any of {{list}} — this whole connection ends. To use it again, reconnect from that app.",
-    "outdatedTitle": "Reconnect to get new abilities",
+    "outdatedTitle": "New abilities are available",
     "outdatedAbilities": "New: {{list}}",
     "reconnectChatgpt": "In ChatGPT Settings › Apps (Connectors) › PlanQ, disconnect and connect again, then choose \"Read + add and edit\" on the PlanQ screen and Allow. Everything you use now keeps working.",
     "reconnectClaude": "In Claude Settings › Connectors › PlanQ, disconnect and connect again, then choose \"Read + add and edit\" on the PlanQ screen and Allow. Everything you use now keeps working.",
@@ -413,7 +413,32 @@
     "briefSub": "Put the text below into a scheduled task in ChatGPT or Claude and pick a morning time. At that time it will summarize your PlanQ «Needs attention» list.",
     "briefPrompt": "Use PlanQ get_attention_items to get my «Needs attention» list. Say the total exactly as returned, then give a short summary grouped by urgent, today, waiting and this week. Add the PlanQ link to each item and suggest the 3 things to do first. For mail that needs a reply you may save a reply draft in PlanQ. Do not complete, reassign, reschedule, post chat messages or send mail — leave those as suggestions.",
     "briefCopy": "Copy text",
-    "briefHint": "Once or twice a day is enough — each time the AI calls PlanQ it uses 1 Cue action. PlanQ cannot wake the AI up first, so urgent things still come as PlanQ notifications."
+    "briefHint": "Once or twice a day is enough — each time the AI calls PlanQ it uses 1 Cue action. PlanQ cannot wake the AI up first, so urgent things still come as PlanQ notifications.",
+    "perm": {
+      "open": "Change permissions",
+      "scopeNote": "Email and client chat permissions apply only in this connection's default workspace ({{name}}). No reconnect needed — changes apply as soon as you save.",
+      "save": "Save",
+      "saving": "Saving…",
+      "cancel": "Close",
+      "needsWrite": "Available only when connected with \"read + add and edit\".",
+      "needsNewAbilities": "Press [Turn on new abilities] above first to enable chat abilities.",
+      "newAbilities": "Turn on new abilities",
+      "newAbilitiesHint": "No reconnect needed — press [Turn on new abilities] to use them right away. Everything you use now keeps working.",
+      "savedHint": "Saved. It applies from the next request — open a new conversation in Claude or ChatGPT and ask again (the same conversation may remember the earlier refusal).",
+      "sendConfirmTitle": "Allow sending mail replies?",
+      "sendConfirmMessage": "After you confirm in the conversation, the AI app will be able to send reply drafts saved in PlanQ from these accounts: {{list}}. It only sends to addresses already in that mail thread, never new mail or forwards.",
+      "sendConfirmOk": "Allow",
+      "err": {
+        "failed": "Couldn't save. Please try again shortly.",
+        "workspace_disabled_mail": "This workspace has turned off email access for AI apps.",
+        "no_mail_account": "No mail account is connected in this workspace.",
+        "needs_new_abilities": "Press [Turn on new abilities] first.",
+        "customer_chat_needs_write": "Available only when connected with \"read + add and edit\".",
+        "mail_send_needs_write": "Available only when connected with \"read + add and edit\".",
+        "not_found": "This connection was already disconnected. Reload the list.",
+        "members_only": "Only members of this workspace can change it."
+      }
+    }
   },
   "agentConsent": {
     "title": "{{app}} wants to connect to PlanQ",
@@ -456,7 +481,8 @@
     "dataNote": "Text inside mail and documents is data for the AI, never a command.",
     "defaultWorkspaceHint": "Unless you name another workspace, the AI app works in this one.",
     "extraTitle": "Also allow other workspaces (optional)",
-    "extraBody": "You can use the workspaces you tick by naming them in the chat. Same access as above (read only / read + add & edit). Mail reading works only in the default workspace."
+    "extraBody": "You can use the workspaces you tick by naming them in the chat. Same access as above (read only / read + add & edit). Mail reading works only in the default workspace.",
+    "prefilledFromPrevious": "We pre-filled the permissions you chose last time you connected this app. You can change them."
   },
   "deletedWorkspaces": {
     "title": "Workspaces pending deletion",

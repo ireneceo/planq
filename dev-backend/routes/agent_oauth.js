@@ -12,9 +12,12 @@ const { successResponse, errorResponse, parsePagination, paginatedResponse } = r
 const { perUserLimiter } = require('../middleware/costGuard');
 const cfg = require('../services/agent_oauth/config');
 const grants = require('../services/agent_oauth/grants');
+const perms = require('../services/agent_oauth/permissions');
 const store = require('../services/ephemeralStore');
 
 const consentLimit = perUserLimiter('agent-consent', { windowMs: 10 * 60 * 1000, max: 20 });
+// 권한 바꾸기는 몫을 따로 — 같이 쓰면 권한을 몇 번 바꾼 뒤 재연결(동의)이 429 로 막힌다(Fable 비차단 4)
+const permLimit = perUserLimiter('agent-perm', { windowMs: 10 * 60 * 1000, max: 60 });
 
 function redirectWith(uri, params) {
   const u = new URL(uri);
@@ -56,7 +59,12 @@ router.get('/oauth/request/:id', authenticateToken, async (req, res, next) => {
       redirect_host: (() => { try { return new URL(p.redirect_uri).host; } catch { return null; } })(),
       // 쓰기를 요청했는가 — 묶음 선택지의 기본값
       wants_write: wanted.some((s) => cfg.WRITE_SCOPES.includes(s)),
-      workspaces: await withMailInfo(req.user.id, await grants.connectableWorkspaces(req.user.id)),
+      workspaces: await (async () => {
+        const ws = await withMailInfo(req.user.id, await grants.connectableWorkspaces(req.user.id));
+        // 재연결 때 이전 선택 미리 채우기(2026-12-14 Fable FIX ⑥) — 같은 사람 × 같은 앱 × 그 워크스페이스의 직전 연결. 없으면 null(기본 꺼짐).
+        const prev = await perms.previousOptIns(req.user.id, prov ? prov.id : null, ws.map((w) => w.business_id));
+        return ws.map((w) => ({ ...w, previous: prev.get(Number(w.business_id)) || null }));
+      })(),
     });
   } catch (err) { next(err); }
 });
@@ -93,28 +101,15 @@ router.post('/oauth/consent', authenticateToken, consentLimit, async (req, res, 
         if (!c.ok) return errorResponse(res, c.code, 403);
       }
     }
-    // 메일 읽기(opt-in) — 화면이 체크박스를 비활성으로 그리는 조건을 서버가 **다시** 본다(화면만 막으면 요청으로 우회된다).
-    //   스위치가 꺼졌거나 보이는 계정이 없으면 요청을 거절한다(조용히 빼면 사람이 켠 줄 알고 연결한다).
-    const { AgentGrant, Business } = require('../models');
-    let wantsMail = false;
-    if (mail === true) {
-      const biz = await Business.findByPk(bizId, { attributes: ['id', 'permissions'] });
-      if (!grants.workspaceMailAllowed(biz?.permissions)) return errorResponse(res, 'workspace_disabled_mail', 403);
-      if (!(await grants.mailAccountsFor(req.user.id, bizId)).length) return errorResponse(res, 'no_mail_account', 400);
-      wantsMail = true;
-    }
-    // 답장 초안(M3-c) — 메일 읽기를 허용했을 때만 붙는다(grantedScopes 도 mail 없이는 붙이지 않는다). 메일 없이 요청하면 거절해서 알린다.
-    if (mail_drafts === true && !wantsMail) return errorResponse(res, 'drafts_need_mail', 400);
-    // 답장 보내기(§5-B)는 답장 초안을 허용했을 때만 · 고객 대화방 글(§5-A)은 «읽기+쓰기» 일 때만 — 조용히 빼지 않고 거절해서 알린다.
-    if (mail_send === true && !(wantsMail && mail_drafts === true)) return errorResponse(res, 'send_needs_drafts', 400);
-    if (chat_customer === true && access !== 'write') return errorResponse(res, 'customer_chat_needs_write', 400);
-    // 보내기는 «읽기만 — 아무것도 바꾸지 않습니다» 와 맞지 않는다 → 읽기+쓰기일 때만(2026-12-10 Fable 비차단 2)
-    if (mail_send === true && access !== 'write') return errorResponse(res, 'mail_send_needs_write', 400);
-    const scopes = grants.grantedScopes(p.scopes, access === 'write' ? 'write' : 'read', {
-      mail: wantsMail, mail_drafts: wantsMail && mail_drafts === true,
-      mail_send: wantsMail && mail_drafts === true && mail_send === true,
-      chat_customer: access === 'write' && chat_customer === true,
+    // 별도 동의(메일·초안·보내기·고객 대화방) — 검증기 한 벌(services/agent_oauth/permissions.validateOptIns).
+    //   프로필 «연결된 AI 앱» 의 권한 바꾸기(PATCH /grants/:id/permissions)도 같은 함수를 지난다(2026-12-14 Fable FIX ③).
+    const { AgentGrant } = require('../models');
+    const v = await perms.validateOptIns({
+      userId: req.user.id, businessId: bizId, hasWrite: access === 'write',
+      mail: mail === true, mail_drafts: mail_drafts === true, mail_send: mail_send === true, chat_customer: chat_customer === true,
     });
+    if (!v.ok) return errorResponse(res, v.code, v.status);
+    const scopes = grants.grantedScopes(p.scopes, access === 'write' ? 'write' : 'read', v.optIn);
     if (!scopes.length) return errorResponse(res, 'no_scopes', 400);
 
     const prov = cfg.providerForRedirect(p.redirect_uri);
@@ -149,6 +144,9 @@ router.get('/grants', authenticateToken, async (req, res, next) => {
     const allWs = [...new Set(rows.flatMap((g) => grants.workspaceIdsOf(g)))];
     const { Business } = require('../models');
     const wsName = new Map((allWs.length ? await Business.findAll({ where: { id: allWs }, attributes: ['id', 'name', 'brand_name'] }) : []).map((b) => [b.id, b.brand_name || b.name]));
+    // 권한 바꾸기 칸의 재료 — 별도 동의는 기본 워크스페이스에서만 유효하므로 그곳의 메일 스위치·보이는 계정(동의 화면과 같은 withMailInfo)
+    const defIds = [...new Set(rows.map((g) => Number(g.business_id)))];
+    const mailOf = new Map((await withMailInfo(req.user.id, defIds.map((id) => ({ business_id: id })))).map((w) => [w.business_id, w.mail]));
     return paginatedResponse(res, rows.map((g) => ({
       id: g.id, provider: g.provider, client_name: nameOf.get(g.client_id) || null,
       access: (g.scopes || []).some((s) => cfg.WRITE_SCOPES.includes(s)) ? 'write' : 'read',
@@ -156,6 +154,10 @@ router.get('/grants', authenticateToken, async (req, res, next) => {
       mail: (g.scopes || []).includes('mail:read'),
       // 고객에게 나가는 두 권한 — 어느 연결이 할 수 있는지 사람이 보고 끊을 수 있게(설계 §5)
       mail_send: (g.scopes || []).includes('mail:send'),
+      mail_drafts: (g.scopes || []).includes('mail_drafts:write'),
+      chat_write: (g.scopes || []).includes('chat:write'),
+      // 이 연결의 기본 워크스페이스 메일 — 켤 수 있는지(스위치)·켜면 보이는 계정(동의 화면과 같은 목록)
+      default_mail: mailOf.get(Number(g.business_id)) || { enabled: false, accounts: [] },
       chat_customer: (g.scopes || []).includes('chat_customer:write'),
       // ★ underscored 모델 — 속성 이름은 createdAt(g.created_at 은 undefined 라 «연결:» 날짜가 빈칸이었다)
       connected: !!g.activated_at, created_at: g.createdAt, last_used_at: g.last_used_at,
@@ -169,6 +171,26 @@ router.get('/grants', authenticateToken, async (req, res, next) => {
         return { outdated: missing.length > 0, new_scopes: missing };
       })(),
     })), count, { limit, page, offset });
+  } catch (err) { next(err); }
+});
+
+// PATCH /api/agent/grants/:id/permissions — 이미 있는 연결의 별도 동의 켜기·끄기 / 나중에 생긴 기능 켜기 (2026-12-14)
+//   Irene «메일 읽기 권한 못 받아 매번 실패 — 해결해. 클로드·챗지피티도» · Fable 설계 FIX(permissions.js 머리말).
+//   본문 { mail?, mail_drafts?, mail_send?, chat_customer? } 또는 { add_new_abilities: true } — scope 목록은 받지 않는다(서버가 계산).
+//   다시 연결하지 않아도 다음 호출부터 적용된다(매 호출 행을 읽는다).
+router.patch('/grants/:id/permissions', authenticateToken, permLimit, async (req, res, next) => { // audit-exempt: 감사는 permissions.updateGrantPermissions 가 쓴다(agent_grant.update — 연결이 닿는 워크스페이스마다)
+  try {
+    if (!cfg.enabled()) return errorResponse(res, 'agent_disabled', 404);
+    const r = await perms.updateGrantPermissions(req, req.params.id, req.body);
+    if (!r.ok) return errorResponse(res, r.code, r.status);
+    const sc = r.after;
+    return successResponse(res, {
+      id: r.grant.id,
+      ...perms.optInsOf(sc),
+      access: sc.some((s) => cfg.WRITE_SCOPES.includes(s)) ? 'write' : 'read',
+      new_scopes: grants.missingBundleScopes(sc),
+      changed: !(r.before.length === sc.length && r.before.every((s) => sc.includes(s))),
+    });
   } catch (err) { next(err); }
 });
 
