@@ -418,7 +418,7 @@ const EventDrawer: React.FC<Props> = ({
                     pos={noteAnchor.pos}
                     panelRef={noteAnchor.panelRef}
                     onMouseLeave={noteAnchor.close}
-                    onPick={(kind) => { noteAnchor.close(); openQNoteWithKind(kind); }}
+                    onPick={(kind) => { noteAnchor.close(); openQNoteWithKind(kind, { eventId: event.id, title: event.title }); }}
                   />
                 )}
               </NewSessionWrap>

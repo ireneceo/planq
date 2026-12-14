@@ -63,6 +63,8 @@ async def _run_migrations(db):
     #   영속이라 워커 재기동·재시도에도 같은 키가 나와 멱등이 유지된다.
     ('upload_job_id', 'TEXT'),
     ('upload_source_name', 'TEXT'),             # 사용자가 올린 원본 파일명 (표시용)
+    # 2026-12-14 미팅 준비 — 일정(MySQL calendar_events) soft ref. 일정 → 내 준비 노트 찾기용(docs/QNOTE_MEETING_PREP_DESIGN.md)
+    ('event_id', 'INTEGER'),
   ]
   for col, typ in session_cols:
     if not await _column_exists(db, 'sessions', col):
@@ -88,6 +90,7 @@ async def _run_migrations(db):
     ('title', 'TEXT'),                                # 추출된 문서 제목 (없으면 original_filename)
     ('error_message', 'TEXT'),                        # status='failed' 일 때 사유
     ('indexed_at', 'TEXT'),                           # 인덱싱 완료 시각
+    ('workspace_file_id', 'INTEGER'),                 # 2026-12-14 Q file 에서 붙인 자료의 원본 id — [원본 열기] 가 Q file 로
   ]
   for col, typ in doc_cols:
     if not await _column_exists(db, 'documents', col):
@@ -192,6 +195,13 @@ async def _run_migrations(db):
   # 프로젝트·고객 히스토리 조회 — 인덱스가 없으면 세션이 쌓일수록 그 화면만 느려진다
   await db.execute("CREATE INDEX IF NOT EXISTS idx_sessions_project ON sessions(business_id, project_id)")
   await db.execute("CREATE INDEX IF NOT EXISTS idx_sessions_client ON sessions(business_id, client_id)")
+  await db.execute("CREATE INDEX IF NOT EXISTS idx_sessions_event ON sessions(business_id, user_id, event_id)")
+  # 같은 사람·같은 일정 = 노트 하나 — 동시에 두 번 눌러도(2026-12-14 Fable 비차단 1) DB 가 막는다.
+  #   옛 중복이 있으면 만들지 못하므로 남겨 두고 로그만(서버 조회 묶음은 그대로 동작한다).
+  try:
+    await db.execute("CREATE UNIQUE INDEX IF NOT EXISTS uq_sessions_event ON sessions(business_id, user_id, event_id) WHERE event_id IS NOT NULL")
+  except Exception as e:  # noqa: BLE001
+    print(f'[db] uq_sessions_event not created (duplicate rows?): {e}')
   await db.execute("CREATE INDEX IF NOT EXISTS idx_sessions_share_token ON sessions(share_token) WHERE share_token IS NOT NULL")
 
   # qa_pairs: 임베딩 + priority 플래그 + 1문장 답변 + 키워드
@@ -477,6 +487,28 @@ CREATE TABLE IF NOT EXISTS note_asks (
 );
 
 CREATE INDEX IF NOT EXISTS idx_note_asks_session ON note_asks(session_id, id);
+
+-- ─── 미팅 준비 메모 (2026-12-14 · Irene «녹음 시작 전 사전 메모·문서 연결 → 미팅하면서 보게» · Fable DESIGN-READY) ───
+-- 생성자 본인만. 세션 응답·watch·요약·문서 저장·내보내기·공개 링크·상담 저장·MCP 어디에도 싣지 않는다(routers/prep_notes.py 만).
+CREATE TABLE IF NOT EXISTS prep_notes (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  session_id INTEGER NOT NULL,
+  user_id INTEGER NOT NULL,
+  kind TEXT NOT NULL DEFAULT 'note',   -- 'note' | 'ask'
+  text TEXT NOT NULL,
+  sort REAL NOT NULL,
+  at_seconds INTEGER,                  -- 녹음 중 적은 것만: 그때의 녹음 경과 초
+  checked_at TEXT,                     -- 사람이 체크한 시각(ask)
+  ai_status TEXT,                      -- NULL | covered | partial | missed
+  ai_citations TEXT,                   -- JSON [{utterance_id, quote}] 최대 2
+  ai_checked_at TEXT,
+  ai_edited INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+  FOREIGN KEY (session_id) REFERENCES sessions(id) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_prep_notes_session ON prep_notes(session_id, sort);
 
 -- ─── Q&A 지식 베이스 ───
 -- 고객 직접 등록(custom) + AI 사전 생성(generated) Q&A 쌍.

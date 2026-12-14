@@ -95,6 +95,28 @@ router.get('/project-in-business/:projectId/:businessId', async (req, res, next)
   } catch (err) { next(err); }
 });
 
+// ─── 이 사람이 이 워크스페이스 일정을 볼 수 있는가 (2026-12-14 Q note 미팅 준비 · event_id 격리) ───
+// GET /api/internal/event-access/:eventId/:userId/:businessId → { ok }
+//   일정 목록·상세와 **같은 술어**(access_scope.calendarListWhere) — 베끼지 않는다.
+//   불리언만 돌려준다(제목·시각은 화면이 일정 API 로 보는 사람 기준으로 읽는다).
+router.get('/event-access/:eventId/:userId/:businessId', async (req, res, next) => {
+  try {
+    const eventId = Number(req.params.eventId);
+    const userId = Number(req.params.userId);
+    const businessId = Number(req.params.businessId);
+    if (!eventId || !userId || !businessId) return errorResponse(res, 'invalid_ids', 400);
+    const { getUserScope, calendarListWhere, isMemberOrAbove } = require('../middleware/access_scope');
+    const { CalendarEvent } = require('../models');
+    const scope = await getUserScope(userId, businessId);
+    // Q note 는 멤버 도구 — 비소속자·고객은 여기서 끝(calendarListWhere 의 «모르면 L3·L4» 갈래에 떨어지지 않게).
+    if (!scope || !isMemberOrAbove(scope)) return successResponse(res, { ok: false });
+    const where = await calendarListWhere(userId, businessId, scope);
+    if (!where) return successResponse(res, { ok: false });
+    const ev = await CalendarEvent.findOne({ where: { [Op.and]: [where, { id: eventId }] }, attributes: ['id'] });
+    return successResponse(res, { ok: !!ev });
+  } catch (err) { next(err); }
+});
+
 // ─── 사용자의 project IDs ───
 // GET /api/internal/user-project-ids/:userId?business_id=N
 router.get('/user-project-ids/:userId', async (req, res, next) => {

@@ -66,8 +66,14 @@ function KindIcon({ kind }: { kind: MenuKind }) {
 
 /** Q note 밖에서 부르는 기본 동작 — 그 종류로 Q note 를 새 탭에 연다.
  *  (하던 일 위에 얹히는 진입점은 새 탭 — 보던 화면을 덮지 않는다.) */
-export function openQNoteWithKind(kind: NewNoteKind) {
-  tabStore.openInNewTab(`/notes?new=${kind}`);
+export function openQNoteWithKind(kind: NewNoteKind, ctx?: { eventId?: number; title?: string }) {
+  // 2026-12-14 미팅 준비 — 일정에서 열면 그 일정의 내 노트로(있으면 그 노트, 없으면 일정 제목을 채운 설정 창).
+  //   음성 노트 종류만 일정에 묶는다(메모·업로드는 종전대로).
+  const voice = kind === 'voice' || kind === 'voice_online' || kind === 'voice_offline';
+  const qs = new URLSearchParams({ new: kind });
+  if (voice && ctx?.eventId) qs.set('event', String(ctx.eventId));
+  if (voice && ctx?.title) qs.set('title', ctx.title.slice(0, 200));
+  tabStore.openInNewTab(`/notes?${qs.toString()}`);
 }
 
 /**

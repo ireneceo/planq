@@ -103,6 +103,11 @@ import { formatDayTime } from '../../utils/dateFormat';
 import { orderProjectsForMe } from '../../utils/projectOrder';
 import { useLiveReload } from '../../hooks/useLiveReload';
 import NoteAiRequest from '../../components/QNote/NoteAiRequest';
+import PrepPanel from './PrepPanel';
+import PrepReview from './PrepReview';
+import PrepLiveLayout, { usePrepOpen, PrepModeNotice } from './PrepLiveLayout';
+import { usePrepNotes } from './usePrepNotes';
+import { findMyEventNote } from '../../services/qnotePrep';
 import NoteExportMenu from '../../components/QNote/NoteExportMenu';
 import OpenNoteWindowButton from '../../components/QNote/OpenNoteWindowButton';
 import { goMainOr } from '../../components/Common/PopoutBridge';
@@ -1686,10 +1691,24 @@ const QNotePage = ({ scope, onRecordingChange, windowMode = false }: QNotePagePr
   //     값이 들어올 때마다 소비하고 URL 에서 걷는다(새로고침·뒤로가기로 또 열리지 않게).
   //   ★ businessId 가 오기 전에는 소비하지 않는다 — 녹음 시작이 noBusiness 오류로 조용히 끝난다.
   const newKindParam = searchParams.get('new');
+  // 2026-12-14 미팅 준비 — 일정에서 연 음성 노트(?event=&title=). 그 일정의 내 노트가 있으면 그것을 열고, 없으면 제목을 채운 설정 창.
+  //   만들 때 event_id 를 실어 보내면 서버가 같은 일정의 내 노트를 하나로 묶는다(두 번 눌러도 둘이 안 생긴다).
+  const [pendingEvent, setPendingEvent] = useState<{ id: number; title: string } | null>(null);
   useEffect(() => {
     if (!newKindParam || !businessId) return;
-    const next = new URLSearchParams(searchParams); next.delete('new');
+    const evId = Number(searchParams.get('event') || 0) || null;
+    const evTitle = (searchParams.get('title') || '').trim();
+    const next = new URLSearchParams(searchParams); next.delete('new'); next.delete('event'); next.delete('title');
     setSearchParams(next, { replace: true });
+    if (evId && (newKindParam === 'voice' || newKindParam === 'voice_online' || newKindParam === 'voice_offline')) {
+      const k = newKindParam as NewNoteKind;
+      void findMyEventNote(businessId, evId).then((found) => {
+        if (found) { guardRecording(() => openReview(found.id)); return; }
+        setPendingEvent({ id: evId, title: evTitle });
+        guardRecording(() => openNewMeeting(k));
+      });
+      return;
+    }
     if (newKindParam === 'memo') guardRecording(() => { void createMemoSession(); });
     // ★ 음성메모는 **자동으로 시작하지 않는다** — 다른 창에서 온 링크에는 이 창의 사용자 제스처가 없어
     //   브라우저가 AudioContext 를 잠근 채 두고, 마이크는 켜졌는데 오디오 0 인 세션이 된다
@@ -1751,7 +1770,9 @@ const QNotePage = ({ scope, onRecordingChange, windowMode = false }: QNotePagePr
         //   `project_id=NULL` 로 생겼다 — 목록이 `?project_id=` 로 거르므로 탭을 나갔다 오면
         //   **방금 만든 노트가 사라졌다**(Fable 2026-09-18 실측: 세션 99992846). embedded 계약 ③.
         ...(embedProjectId ? { project_id: embedProjectId } : {}),
+        ...(pendingEvent ? { event_id: pendingEvent.id } : {}),
       });
+      setPendingEvent(null);
 
       // Priority Q&A — 다른 자료보다 먼저 업로드해 prefetch 에 즉시 반영
       for (const pq of cfg.priorityQAs) {
@@ -1868,6 +1889,18 @@ const QNotePage = ({ scope, onRecordingChange, windowMode = false }: QNotePagePr
   //   중복이 아니었다 → 녹음 중에 «내 발화» 설정이 사라졌다(2026-11-11 Irene 신고). 한 곳에서 그린다.
   const myRole = myRoleOf(activeSession);
   const isNoteOwner = !!activeSession && String(activeSession.user_id) === String(user?.id);
+  // 2026-12-14 미팅 준비 — 사전 메모·자료(나만 보기). 상태·호출은 usePrepNotes, 자리는 PrepPanel/PrepLiveLayout/PrepReview.
+  const prepOn = isNoteOwner && activeSession?.input_type !== 'text';
+  const prep = usePrepNotes(prepOn ? (activeSession?.id ?? null) : null, prepOn);
+  const prepMaterials = (activeSession?.documents?.length || 0) + ((activeSession?.pasted_context || '').trim() ? 1 : 0) + ((activeSession?.brief || '').trim() ? 1 : 0);
+  const [prepOpen, setPrepOpen] = usePrepOpen(prepOn ? (activeSession?.id ?? null) : null, prep.list.items.length + prepMaterials > 0, prep.loaded);
+  const prepNowSeconds = () => { const last = [...blocks].reverse().find((b) => b.lastEnd != null); return last?.lastEnd != null ? Math.floor(last.lastEnd) : null; };
+  const prepJumpToSeconds = (sec: number) => {
+    const b = renderBlocks.filter((x) => x.firstStart != null && (x.firstStart as number) <= sec + 1).pop() || renderBlocks[0];
+    const el = b ? document.querySelector(`[data-block-id="${b.id}"]`) as HTMLElement | null : null;
+    el?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  };
+  const openPrepMaterials = () => { setEditingSession(true); setShowStartModal(true); };
   const [myRoleSaving, setMyRoleSaving] = useState(false);
   // 녹음 중 역할을 바꾸면 «다음 질문부터» 라는 사실을 한 줄로 4초(2026-12-08 Fable 완성 점검 6) — 지난 카드는 그대로다
   const [myRoleNotice, setMyRoleNotice] = useState<QNoteMyRole | null>(null);
@@ -3145,6 +3178,12 @@ const QNotePage = ({ scope, onRecordingChange, windowMode = false }: QNotePagePr
                       설정·종료는 아이콘만(뜻은 title·aria-label), 상담 저장은 한 버튼 — 녹음 중이면 «종료하고 저장할까요?» 를 묻는다.
                       옛 [종료하고 상담 저장] 은 라벨만 있는 버튼이라 1100px 이하에서 라벨이 접히면 **빈 버튼**이 됐다. */}
                   {!windowMode && <OpenNoteWindowButton sessionId={activeSession.id} as={HeaderIconBtn} />}
+                  {prepOn && (phase === 'recording' || phase === 'paused') && (
+                    <PrepToggleBtn type="button" $on={prepOpen} data-testid="qnote-prep-toggle" aria-pressed={prepOpen}
+                      onClick={() => setPrepOpen(!prepOpen)} title={t('prep.toggleHint') as string}>
+                      {prep.list.asks_total > 0 ? t('prep.toggleProgress', { done: prep.list.asks_checked, total: prep.list.asks_total }) : t('prep.toggle')}
+                    </PrepToggleBtn>
+                  )}
                   <HeaderIconBtn type="button" data-testid="qnote-settings" onClick={() => { setEditingSession(true); setShowStartModal(true); }} title={t('page.controls.settings')} aria-label={t('page.controls.settings')}>
                     <SettingsIcon size={16} />
                   </HeaderIconBtn>
@@ -3271,6 +3310,21 @@ const QNotePage = ({ scope, onRecordingChange, windowMode = false }: QNotePagePr
               );
             })()}
 
+            {prepOn && phase === 'prepared' && !lockedByOther && renderBlocks.length === 0 && (
+              <PrepModeNotice captureMode={activeSession.capture_mode} onSwitch={async () => {
+                const sid = activeSession.id;
+                try {
+                  const upd = await updateSession(sid, { capture_mode: 'microphone' });
+                  setActiveSession((prev) => applySessionPatch(prev, upd));
+                  setPendingConfig((prev) => (prev ? { ...prev, captureMode: 'microphone' } : prev));
+                } catch (e) { setLiveError(mapApiError(e, tErr)); }
+              }} />
+            )}
+            {prepOn && phase === 'prepared' && !lockedByOther && renderBlocks.length === 0 && !pending ? (
+              <PrepPanel api={prep} session={activeSession} variant="prepare" onAddMaterial={openPrepMaterials} />
+            ) : (
+            <PrepLiveLayout api={prep} session={activeSession} enabled={prepOn && (phase === 'recording' || phase === 'paused')}
+              open={prepOpen} setOpen={setPrepOpen} nowSeconds={prepNowSeconds} onJumpToSeconds={prepJumpToSeconds} onAddMaterial={openPrepMaterials}>
             <Transcript ref={transcriptRef} onScroll={handleTranscriptScroll} data-testid="qnote-transcript">
               {renderBlocks.length === 0 && !pending && phase === 'prepared' && !lockedByOther && (
                 <EmptyTranscript>
@@ -3322,6 +3376,8 @@ const QNotePage = ({ scope, onRecordingChange, windowMode = false }: QNotePagePr
               <NoteAskDock key={activeSession.id} sessionId={activeSession.id} isOwner={String(activeSession.user_id) === String(user?.id)}
                 inProgress={phase === 'recording' || phase === 'paused'} listenRole={myRole === 'listen'}
                 onSaySubmit={submitManualQuestion} sayBusy={manualSubmitting} resolveJump={resolveAskJump} />
+            )}
+            </PrepLiveLayout>
             )}
           </>
         )}
@@ -3535,6 +3591,12 @@ const QNotePage = ({ scope, onRecordingChange, windowMode = false }: QNotePagePr
               )}
             </SummarySection>
 
+            {/* 2026-12-14 미팅 준비 — «준비한 것 점검»(나만 보기). 요약과 따로 돈다 — 내 메모는 요약에 섞이지 않는다 */}
+            {prepOn && (
+              <PrepReview api={prep} resolveJump={resolveAskJump} hasSummary={!!activeSession.summary_full}
+                renderPanel={() => <PrepPanel api={prep} session={activeSession} variant="live" />} />
+            )}
+
             {/* N+88 — 업무 추출 (transcript → 후보 → 등록). TaskCandidateCard 통일 재사용.
                 ★ 2026-10-15 (Irene: *"업무추출버튼이 두번 나오고 없을 경우 따로 입력하는 Cue에게 말해서 업무 추가하는 입력란이 없어.
                   이메일 우측패널을 참고해서"*) — 2026-09-19 에 따로 얹은 NoteTaskExtract 와 이 칸이 같은 일을 두 번 했다.
@@ -3689,8 +3751,9 @@ const QNotePage = ({ scope, onRecordingChange, windowMode = false }: QNotePagePr
       <StartMeetingModal
         open={showStartModal && !editingSession}
         presetCaptureMode={startCaptureMode}
+        presetTitle={pendingEvent?.title || undefined}
         userLanguage={user?.language ?? undefined}
-        onClose={() => setShowStartModal(false)}
+        onClose={() => { setShowStartModal(false); setPendingEvent(null); }}
         onStart={handleStartMeeting}
       />
 
@@ -4463,6 +4526,20 @@ const IconBtn = styled.button<{ $primary?: boolean; $danger?: boolean }>`
 `;
 
 // 녹음 화면 머리줄의 아이콘 버튼 — 같은 줄의 글자 버튼(36px)과 높이를 맞춘다(한 줄 안 컨트롤은 같은 높이)
+// 녹음 중 «준비 n/m» — 옆 패널 여닫기(데스크탑). 태블릿·폰은 «다음 물어볼 것» 줄이 문이라 숨긴다(밴드 버튼을 늘리지 않는다 · 11-27)
+const PrepToggleBtn = styled.button<{ $on: boolean }>`
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 8px;
+  border: 1px solid ${(p) => (p.$on ? '#fecdd3' : '#e2e8f0')};
+  background: ${(p) => (p.$on ? '#fff1f2' : '#ffffff')};
+  color: ${(p) => (p.$on ? '#be123c' : '#334155')};
+  font-size: 0.8125rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  @media (max-width: 1024px) { display: none; }
+`;
 const HeaderIconBtn = styled(IconBtn)`
   width: 36px;
   height: 36px;

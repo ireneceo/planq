@@ -804,5 +804,83 @@
     "open": "새 창으로 열기",
     "recordingTitle": "새 창으로 열까요?",
     "recordingMessage": "녹음은 지금 이 창에서 계속돼요. 새 창에서 녹음하려면 새 창의 [이 창으로 옮겨 녹음] 을 누르세요 — 이 창 녹음은 그때 멈춰요."
+  },
+  "prep": {
+    "tab": {
+      "notes": "메모 {{count}}",
+      "materials": "자료 {{count}}"
+    },
+    "private": "나만 보여요",
+    "privateHint": "사전 메모는 만든 사람만 봐요. 노트를 공유해도 같이 나가지 않아요.",
+    "kind": {
+      "note": "메모",
+      "ask": "물어볼 것"
+    },
+    "input": {
+      "placeholderBefore": "미리 적어 둘 것…",
+      "placeholderLive": "적어 둘 것…"
+    },
+    "send": "넣기",
+    "close": "닫기",
+    "open": "준비 열기",
+    "empty": {
+      "title": "미팅 전에 생각나는 것을 적어 두세요",
+      "body": "물어볼 것은 미팅 중에 체크하고, 끝나면 다룬 것과 안 다룬 것을 알려 드려요."
+    },
+    "toggle": "준비",
+    "toggleProgress": "준비 {{done}}/{{total}}",
+    "toggleHint": "사전 메모·자료 (⌘/ · Ctrl+\\)",
+    "next": {
+      "label": "다음 물어볼 것",
+      "allDone": "준비한 것 {{count}}개를 모두 다뤘어요",
+      "summary": "준비 메모 {{notes}} · 자료 {{materials}}"
+    },
+    "addedAt": "{{time}} 에 적음",
+    "item": {
+      "toAsk": "물어볼 것으로",
+      "toNote": "메모로",
+      "edit": "고치기",
+      "moveUp": "위로",
+      "moveDown": "아래로",
+      "delete": "지우기",
+      "more": "메모 메뉴",
+      "checkAria": "다룸 표시: {{text}}"
+    },
+    "materials": {
+      "add": "자료 추가",
+      "viewText": "글로 보기",
+      "openOriginal": "원본 열기",
+      "pasted": "붙여 둔 글",
+      "brief": "회의 안내",
+      "indexing": "글 뽑는 중…",
+      "noText": "이 자료는 글로 볼 수 없어요. 원본을 열어 주세요.",
+      "empty": "붙인 자료가 없어요. [자료 추가] 로 파일·링크·글을 붙이세요."
+    },
+    "mode": {
+      "cannotOnline": "이 기기에서는 온라인 회의를 녹음할 수 없어요.",
+      "startOffline": "대면 회의로 바꾸기"
+    },
+    "review": {
+      "title": "준비한 것 점검",
+      "counts": "{{total}}개 중 다룬 것 {{covered}} · 일부 {{partial}} · 안 다룬 것 {{missed}}",
+      "covered": "다룸",
+      "partial": "일부",
+      "missed": "안 다룸",
+      "run": "점검하기",
+      "running": "녹취와 맞춰 보는 중…",
+      "failed": "점검하지 못했어요. 다시 시도해 주세요.",
+      "copyMissed": "안 다룬 것 복사",
+      "copied": "복사했어요",
+      "fix": "판정 고치기",
+      "clear": "판정 지우기",
+      "edited": "직접 고침",
+      "notesMaterials": "메모 {{notes}} · 자료 보기",
+      "errEmpty": "녹취가 아직 없어요.",
+      "errBudget": "오늘 AI 사용 한도에 닿았어요.",
+      "errRate": "잠시 뒤에 다시 시도해 주세요."
+    },
+    "limit": "항목은 100개까지 넣을 수 있어요.",
+    "tooLong": "한 항목은 2,000자까지예요.",
+    "failed": "저장하지 못했어요. 다시 시도해 주세요."
   }
 }

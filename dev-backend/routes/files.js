@@ -2037,10 +2037,18 @@ router.get('/internal/:fileId', requireInternalKey, async (req, res, next) => {
   try {
     const fileId = parseInt(req.params.fileId, 10);
     const businessId = req.query.business_id ? parseInt(req.query.business_id, 10) : null;
-    if (!fileId || !businessId) return errorResponse(res, 'invalid_params', 400);
+    // ★ 2026-12-14 (Fable 미팅 준비 검증 FAIL 차단 1) — **누가** 붙이는지(읽는지) 꼭 받는다.
+    //   여태 워크스페이스 일치만 봐서 같은 워크스페이스 멤버가 남의 «나만 보기» 파일을 노트에 붙여
+    //   원본을 받을 수 있었다. 참조는 «붙일 때 원본 읽기 권한» (공유·참조 규칙 5) — Q file 내려받기와 같은 술어.
+    const userId = req.query.user_id ? parseInt(req.query.user_id, 10) : null;
+    if (!fileId || !businessId || !userId) return errorResponse(res, 'invalid_params', 400);
 
-    const file = await File.findOne({ where: { id: fileId, business_id: businessId } });
+    const file = await File.findOne({ where: { id: fileId, business_id: businessId, deleted_at: null } });
     if (!file) return errorResponse(res, 'file_not_found', 404);
+    const user = await User.findByPk(userId);
+    if (!user || user.status !== 'active') return errorResponse(res, 'forbidden', 403);
+    const scope = await getUserScope(userId, businessId, user.platform_role);
+    if (!(await canDownloadFile(scope, userId, file))) return errorResponse(res, 'forbidden', 403);
 
     // file_path 가 상대 경로면 uploadDir 기준 절대 경로로 정규화
     let absPath = file.file_path;

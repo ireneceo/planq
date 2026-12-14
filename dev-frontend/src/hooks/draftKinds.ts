@@ -33,6 +33,8 @@ export const DRAFT_KINDS = {
   'admin-video-brief': { ttlMs: 7 * DAY, mode: 'append', owners: ['pages/Admin/videos/VideoRequestDrawer.tsx'] },
   // PlanQ 안내방 — PlanQ 팀이 워크스페이스에 쓰는 답(2026-11-04). 방(워크스페이스)마다 따로. 안내방·신규 고객 팔로업이 같은 부품.
   'admin-support-reply': { ttlMs: 7 * DAY, mode: 'append', owners: ['pages/Admin/AdminSupportThread.tsx'] },
+  // Q note 미팅 준비 — 사전 메모 입력칸(넣기 전 글). 노트마다 따로(2026-12-14).
+  'qnote-prep-input': { ttlMs: 7 * DAY, mode: 'append', owners: ['pages/QNote/PrepPanel.tsx'] },
   'sale-lost-note': { ttlMs: 7 * DAY, mode: 'append', owners: ['components/QSale/LostReasonModal.tsx'] },
   // 워크스페이스 «전체» 방 공지 본문 — 공지 쓰기 창을 닫거나 새로고침해도 남는다(2026-11-16). 새 공지 하나만(고치기는 원문이 있어 남기지 않는다).
   'team-announcement': { ttlMs: 7 * DAY, mode: 'append', owners: ['components/TeamChannel/AnnounceModal.tsx'] },

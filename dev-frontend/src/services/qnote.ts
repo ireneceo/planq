@@ -35,6 +35,8 @@ export interface QNoteDocument {
   chunk_count: number;
   indexed_at: string | null;
   created_at: string;
+  /** Q file 에서 붙인 자료의 원본 id — [원본 열기] 가 Q file 로(2026-12-14) */
+  workspace_file_id?: number | null;
 }
 
 export interface QNoteSpeaker {
@@ -146,6 +148,9 @@ export interface QNoteSession {
   project_id?: number | null;
   /** 운영 신고 2026-09-03 — 고객 연결. 히스토리가 고객 축으로도 쌓이게. */
   client_id?: number | null;
+  /** 미팅 준비 — 일정 연결(생성자에게만) · 사전 메모 수(목록·생성자에게만) */
+  event_id?: number | null;
+  prep_count?: number;
   share_token?: string | null;
   shared_at?: string | null;
   shared_consent?: number | null;
@@ -477,6 +482,10 @@ export interface CreateSessionPayload {
   purpose?: string;
   // «내 역할» answer|listen
   my_role?: 'answer' | 'listen';
+  // 미팅 준비 — 일정·고객·프로젝트에서 들어온 노트(서버가 소속·열람을 확인한다)
+  event_id?: number | null;
+  project_id?: number | null;
+  client_id?: number | null;
 }
 
 // opts.projectId — 프로젝트 탭(embedded Q Note)이 그 프로젝트 회의록만 본다.

@@ -804,5 +804,83 @@
     "open": "Open in new window",
     "recordingTitle": "Open in a new window?",
     "recordingMessage": "Recording continues in this window. To record in the new window, press [Record in this window] there — recording here stops at that moment."
+  },
+  "prep": {
+    "tab": {
+      "notes": "Notes {{count}}",
+      "materials": "Materials {{count}}"
+    },
+    "private": "Only you can see this",
+    "privateHint": "Prep notes are visible only to you. They are not shared with the note.",
+    "kind": {
+      "note": "Note",
+      "ask": "To ask"
+    },
+    "input": {
+      "placeholderBefore": "Jot something down for the meeting…",
+      "placeholderLive": "Add a note…"
+    },
+    "send": "Add",
+    "close": "Close",
+    "open": "Open prep",
+    "empty": {
+      "title": "Jot down what's on your mind before the meeting",
+      "body": "Check off things to ask during the meeting. Afterwards we'll show what was covered and what wasn't."
+    },
+    "toggle": "Prep",
+    "toggleProgress": "Prep {{done}}/{{total}}",
+    "toggleHint": "Prep notes & materials (⌘/ · Ctrl+\\)",
+    "next": {
+      "label": "Next to ask",
+      "allDone": "All {{count}} items covered",
+      "summary": "{{notes}} notes · {{materials}} materials"
+    },
+    "addedAt": "Added at {{time}}",
+    "item": {
+      "toAsk": "Make it a to-ask",
+      "toNote": "Make it a note",
+      "edit": "Edit",
+      "moveUp": "Move up",
+      "moveDown": "Move down",
+      "delete": "Delete",
+      "more": "Note menu",
+      "checkAria": "Mark as covered: {{text}}"
+    },
+    "materials": {
+      "add": "Add material",
+      "viewText": "View as text",
+      "openOriginal": "Open original",
+      "pasted": "Pasted text",
+      "brief": "Meeting brief",
+      "indexing": "Extracting text…",
+      "noText": "This material can't be shown as text. Open the original.",
+      "empty": "No materials yet. Use [Add material] to attach files, links or text."
+    },
+    "mode": {
+      "cannotOnline": "This device can't record an online meeting.",
+      "startOffline": "Switch to in-person"
+    },
+    "review": {
+      "title": "Prep check",
+      "counts": "{{covered}} covered · {{partial}} partly · {{missed}} missed of {{total}}",
+      "covered": "Covered",
+      "partial": "Partly",
+      "missed": "Missed",
+      "run": "Check now",
+      "running": "Checking against the transcript…",
+      "failed": "Couldn't run the check. Try again.",
+      "copyMissed": "Copy missed items",
+      "copied": "Copied",
+      "fix": "Change result",
+      "clear": "Clear result",
+      "edited": "Edited",
+      "notesMaterials": "{{notes}} notes · view materials",
+      "errEmpty": "There's no transcript yet.",
+      "errBudget": "Today's AI usage limit has been reached.",
+      "errRate": "Please try again in a moment."
+    },
+    "limit": "You can add up to 100 items.",
+    "tooLong": "Each item can be up to 2,000 characters.",
+    "failed": "Couldn't save. Please try again."
   }
 }

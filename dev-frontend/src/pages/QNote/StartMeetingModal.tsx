@@ -49,6 +49,8 @@ interface Props {
   editingSessionId?: number;
   // 새 노트 — + 메뉴(온라인 회의 / 대면 회의)에서 정한 녹음 방식. 초안의 값보다 우선한다(Fable 판정 1).
   presetCaptureMode?: CaptureMode;
+  // 일정에서 연 새 노트 — 제목 칸 시작값(초안보다 앞선다 · 2026-12-14 미팅 준비)
+  presetTitle?: string;
   // 업로드 노트처럼 녹음 방식이 없는 노트는 녹음 방식 줄을 그리지 않는다.
   captureHidden?: boolean;
   // 편집을 녹음 중(또는 멈춤)에 열었다 — 언어·어휘는 다시 시작해야 먹는다는 것을 미리 알린다(2026-12-08)
@@ -128,7 +130,7 @@ function getLanguageLabel(code: string): string {
   return LANGUAGES.find((l) => l.code === code)?.label || code;
 }
 
-const StartMeetingModal = ({ open, userLanguage, editMode, initialConfig, editingSessionId, presetCaptureMode, captureHidden, recordingActive, onClose, onStart }: Props) => {
+const StartMeetingModal = ({ open, userLanguage, editMode, initialConfig, editingSessionId, presetCaptureMode, presetTitle, captureHidden, recordingActive, onClose, onStart }: Props) => {
   const { t } = useTranslation('qnote');
   const { t: tErr } = useTranslation('errors');
   const effectiveUserLanguage = userLanguage || getDefaultLanguageFromBrowser();
@@ -367,6 +369,11 @@ const StartMeetingModal = ({ open, userLanguage, editMode, initialConfig, editin
     setMyRole('answer');
     myRoleTouchedRef.current = false;
   }, [open, effectiveUserLanguage]);
+  // 일정에서 연 새 노트 — 제목은 일정 제목(초안 복원 뒤에 덮는다 — 위 효과보다 뒤에 둔다)
+  useEffect(() => {
+    if (open && !editMode && presetTitle) setTitle(presetTitle);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, presetTitle]);
 
   // 대면 + 목소리 미등록이면 «내 질문 구분» 안내 한 줄 — 등록 여부만 본다(실패면 안내 안 함)
   useEffect(() => {

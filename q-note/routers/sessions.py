@@ -1,4 +1,5 @@
 import asyncio
+import sqlite3
 import hmac as _hmac
 import csv
 import io
@@ -475,6 +476,7 @@ async def internal_purge_user(
       await db.execute("DELETE FROM qa_pairs WHERE session_id = ?", (sid,))
       await db.execute("DELETE FROM detected_questions WHERE session_id = ?", (sid,))
       await db.execute("DELETE FROM note_asks WHERE session_id = ?", (sid,))
+      await db.execute("DELETE FROM prep_notes WHERE session_id = ?", (sid,))
     # 문서(user_id 기반) → document_chunks
     dcur = await db.execute("SELECT id FROM documents WHERE user_id = ?", (int(user_id),))
     docids = [r[0] for r in await dcur.fetchall()]
@@ -532,6 +534,7 @@ async def internal_purge_business(
       await db.execute("DELETE FROM qa_pairs WHERE session_id = ?", (sid,))
       await db.execute("DELETE FROM detected_questions WHERE session_id = ?", (sid,))
       await db.execute("DELETE FROM note_asks WHERE session_id = ?", (sid,))
+      await db.execute("DELETE FROM prep_notes WHERE session_id = ?", (sid,))
     dcur = await db.execute("SELECT id FROM documents WHERE business_id = ?", (business_id,))
     docids = [r[0] for r in await dcur.fetchall()]
     for did in docids:
@@ -621,6 +624,8 @@ class CreateSessionRequest(BaseModel):
   #   소속 검증은 PUT 과 **같은 술어**(_belongs_to_business)를 쓴다 — 화면이 보낸 번호를 믿지 않는다.
   project_id: Optional[int] = None
   client_id: Optional[int] = None
+  # 2026-12-14 미팅 준비 — 일정에서 들어온 준비 노트. 같은 일정·같은 사람이면 새로 만들지 않고 있는 노트를 돌려준다.
+  event_id: Optional[int] = Field(None, gt=0)
 
 
 class UpdateSessionRequest(BaseModel):
@@ -1003,6 +1008,26 @@ async def _belongs_to_business(kind: str, entity_id: int, business_id: int) -> b
     return False
 
 
+async def _event_accessible(event_id: int, user_id: int, business_id: int) -> bool:
+  """이 사람이 이 워크스페이스 일정을 지금 볼 수 있는가 — Node internal(일정 목록과 같은 술어). 실패 = False."""
+  import httpx
+  internal_key = os.environ.get('INTERNAL_API_KEY')
+  if not internal_key or not event_id or not user_id or not business_id:
+    return False
+  try:
+    async with httpx.AsyncClient(timeout=3.0) as client:
+      r = await client.get(
+        f'{_node_base()}/api/internal/event-access/{int(event_id)}/{int(user_id)}/{int(business_id)}',
+        headers={'x-internal-api-key': internal_key},
+      )
+      if r.status_code != 200:
+        return False
+      d = (r.json() or {}).get('data') or {}
+      return bool(d.get('ok'))
+  except Exception:
+    return False
+
+
 async def _is_user_in_project(user_id: int, project_id: int) -> bool:
   """Node 백엔드의 internal API 호출하여 project membership 확인.
 
@@ -1359,6 +1384,23 @@ async def create_session(body: CreateSessionRequest, user: dict = Depends(get_cu
     raise HTTPException(status_code=403, detail='project_not_in_workspace')
   if body.client_id is not None and not await _belongs_to_business('client', body.client_id, body.business_id):
     raise HTTPException(status_code=403, detail='client_not_in_workspace')
+  # 미팅 준비 — 일정은 «지금 내가 볼 수 있는 이 워크스페이스 일정» 만(docs/QNOTE_MEETING_PREP_DESIGN.md §6)
+  if body.event_id is not None:
+    if is_text:
+      raise HTTPException(status_code=400, detail='event_id only allowed for voice notes')
+    if not await _event_accessible(body.event_id, user['user_id'], body.business_id):
+      raise HTTPException(status_code=403, detail='event_not_accessible')
+    async with db_connect() as db:
+      db.row_factory = aiosqlite.Row
+      cur = await db.execute(
+        "SELECT * FROM sessions WHERE business_id = ? AND user_id = ? AND event_id = ? "
+        "AND COALESCE(input_type, 'voice') <> 'text' ORDER BY id DESC LIMIT 1",
+        (body.business_id, user['user_id'], body.event_id))
+      existing = await cur.fetchone()
+      if existing:
+        d = _deserialize_session(existing)
+        d['existing'] = True
+        return success(d)
 
   async with db_connect() as db:
     db.row_factory = aiosqlite.Row
@@ -1367,15 +1409,16 @@ async def create_session(body: CreateSessionRequest, user: dict = Depends(get_cu
       raise HTTPException(status_code=400, detail='linked_voice_session_id only allowed for text input')
     await _validate_linked_voice_session(db, body.linked_voice_session_id, body.business_id, user['user_id'])
 
-    cursor = await db.execute(
+    try:
+     cursor = await db.execute(
       '''INSERT INTO sessions
            (business_id, user_id, title, language, status, brief, participants,
             meeting_languages, translation_language, answer_language, pasted_context, capture_mode,
             user_name, user_bio, user_expertise, user_organization, user_job_title,
             user_language_levels, user_expertise_level, meeting_answer_style, meeting_answer_length,
             keywords, input_type, translate_enabled, linked_voice_session_id, body, category, tags,
-            project_id, client_id, purpose, my_role)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)''',
+            project_id, client_id, purpose, my_role, event_id)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)''',
       (
         body.business_id, user['user_id'], body.title, language, initial_status,
         body.brief, participants_json, languages_json,
@@ -1386,9 +1429,19 @@ async def create_session(body: CreateSessionRequest, user: dict = Depends(get_cu
         keywords_json,
         input_type, translate_enabled_int, body.linked_voice_session_id, body.body,
         category_val, tags_json,
-        body.project_id, body.client_id, purpose_val, my_role_val,
+        body.project_id, body.client_id, purpose_val, my_role_val, body.event_id,
       )
-    )
+     )
+    except sqlite3.IntegrityError:
+      # 같은 일정 노트를 동시에 만든 다른 요청이 먼저 넣었다 — 그 노트를 돌려준다(uq_sessions_event)
+      if body.event_id is None:
+        raise
+      cur = await db.execute(
+        "SELECT * FROM sessions WHERE business_id = ? AND user_id = ? AND event_id = ? ORDER BY id DESC LIMIT 1",
+        (body.business_id, user['user_id'], body.event_id))
+      d = _deserialize_session(await cur.fetchone())
+      d['existing'] = True
+      return success(d)
     await db.commit()
     session_id = cursor.lastrowid
     cursor = await db.execute('SELECT * FROM sessions WHERE id = ?', (session_id,))
@@ -1444,6 +1497,8 @@ async def list_sessions(
   project_id: Optional[int] = Query(None),
   client_id: Optional[int] = Query(None),
   q: Optional[str] = Query(None, max_length=100),
+  # 2026-12-14 미팅 준비 — 일정의 «내» 준비 노트 찾기. 남의 노트 존재 여부도 알리지 않게 scope 를 mine 으로 고정한다.
+  event_id: Optional[int] = Query(None, gt=0),
   user: dict = Depends(get_current_user)
 ):
   """세션 목록 (사이클 N+14 visibility 통합).
@@ -1456,6 +1511,8 @@ async def list_sessions(
   """
   offset = (page - 1) * limit
   uid = user['user_id']
+  if event_id:
+    scope = 'mine'
 
   # ★ 2026-09-11 (Fable FAIL-1) — 남의 세션이 섞이는 범위(shared·all)는 **그 워크스페이스의 현재 멤버**만.
   #   여태 business_id 에 대한 소속을 보지 않아 비소속자·해제된 멤버·고객에게도 그 워크스페이스의 L3 세션이
@@ -1502,6 +1559,9 @@ async def list_sessions(
   if client_id:
     conds.append('client_id = ?')
     params.append(client_id)
+  if event_id:
+    conds.append('event_id = ?')
+    params.append(event_id)
   if q and q.strip():
     # LIKE 와일드카드 이스케이프 — 사용자가 %  를 치면 전부 매치되면 안 된다
     needle = q.strip().replace('\\', '\\\\').replace('%', '\\%').replace('_', '\\_')
@@ -1525,6 +1585,16 @@ async def list_sessions(
     )
     total = (await cursor.fetchone())['cnt']
 
+    # 미팅 준비 메모 수 — 내 노트일 때만(본문은 싣지 않는다 · 수만)
+    my_ids = [r['id'] for r in rows if r['user_id'] == uid]
+    prep_counts: dict = {}
+    if my_ids:
+      ph = ','.join(['?'] * len(my_ids))
+      cur2 = await db.execute(
+        f'SELECT session_id, COUNT(*) AS n FROM prep_notes WHERE user_id = ? AND session_id IN ({ph}) GROUP BY session_id',
+        tuple([uid] + my_ids))
+      prep_counts = {x['session_id']: x['n'] for x in await cur2.fetchall()}
+
     def _for_viewer(r):
       d = _deserialize_session(r)
       # 녹음 락 토큰은 누구에게도 내보내지 않는다(상세 GET 과 같은 규칙) · 외부 공유 링크는 생성자에게만
@@ -1538,6 +1608,9 @@ async def list_sessions(
         d['recorder_platform'] = _ls['platform']
       if d.get('user_id') != uid:
         d.pop('share_token', None)
+        d.pop('event_id', None)
+      else:
+        d['prep_count'] = prep_counts.get(r['id'], 0)
       return d
 
     return success(
@@ -1602,7 +1675,7 @@ async def get_session(
 
     cursor = await db.execute(
       '''SELECT id, filename, original_filename, file_size, mime_type, status,
-                source_type, source_url, title, error_message, chunk_count, indexed_at, created_at
+                source_type, source_url, title, error_message, chunk_count, indexed_at, created_at, workspace_file_id
          FROM documents WHERE session_id = ? ORDER BY id ASC''',
       (session_id,)
     )
@@ -1661,6 +1734,7 @@ async def get_session(
     # 외부 공유 링크(L4 share_token)는 생성자만 — 그 토큰을 알면 무인증으로 여는 링크 그 자체다.
     if row['user_id'] != user['user_id']:
       data.pop('share_token', None)
+      data.pop('event_id', None)   # 미팅 준비 일정 연결은 생성자 것
     return success(data)
 
 
@@ -1685,6 +1759,15 @@ async def update_session(
     if body.client_id is not None and not body.unlink_client:
       if not await _belongs_to_business('client', body.client_id, biz_id):
         raise HTTPException(status_code=403, detail='client_not_in_workspace')
+
+    # 녹음 방식은 «준비 상태 + 발화 0» 일 때만 바꾼다(2026-12-14 미팅 준비 — 데스크탑에서 준비, 폰으로 녹음).
+    #   녹음 뒤 바꾸면 화자 구분이 섞인다(2026-11-08 편집 잠금의 이유) — 같은 값은 그대로 통과.
+    if body.capture_mode is not None and body.capture_mode != row['capture_mode']:
+      cur_u = await db.execute('SELECT COUNT(*) AS n FROM utterances WHERE session_id = ?', (session_id,))
+      n_utt = (await cur_u.fetchone())['n']
+      if row['status'] != 'prepared' or n_utt > 0 or (row['input_type'] or 'voice') == 'text' \
+          or body.capture_mode not in ('microphone', 'web_conference'):
+        raise HTTPException(status_code=400, detail='capture_mode_locked')
 
     fields, values = _build_field_updates(body)
     if fields:
@@ -1732,6 +1815,7 @@ async def delete_session(session_id: int, user: dict = Depends(get_current_user)
       (session_id,),
     )
     await db.execute('DELETE FROM note_asks WHERE session_id = ?', (session_id,))
+    await db.execute('DELETE FROM prep_notes WHERE session_id = ?', (session_id,))
     await db.execute('DELETE FROM sessions WHERE id = ?', (session_id,))
     await db.commit()
     return success({'id': session_id})
@@ -2042,10 +2126,13 @@ async def link_workspace_file_to_session(
       r = await client.get(
         f'{node_url}/api/files/internal/{body.workspace_file_id}',
         headers={'x-internal-api-key': api_key},
-        params={'business_id': business_id},
+        params={'business_id': business_id, 'user_id': user['user_id']},
       )
       if r.status_code == 404:
         raise HTTPException(status_code=404, detail='workspace_file_not_found')
+      if r.status_code == 403:
+        # 붙이는 사람이 그 파일을 Q file 에서 내려받을 수 없으면 붙이지 못한다(참조 = 붙일 때 원본 읽기 권한)
+        raise HTTPException(status_code=403, detail='workspace_file_forbidden')
       if r.status_code >= 400:
         raise HTTPException(status_code=502, detail=f'node_api_error_{r.status_code}')
       file_meta = r.json().get('data') or {}
@@ -2077,16 +2164,17 @@ async def link_workspace_file_to_session(
   file_size = os.path.getsize(stored_path)
 
   async with db_connect() as db:
+    db.row_factory = aiosqlite.Row   # 아래 dict(fetchone()) — 없으면 500 이었다(옛 결함, 2026-12-14 Fable 검증이 찾음)
     cursor = await db.execute(
       '''INSERT INTO documents
            (business_id, user_id, session_id, filename, original_filename,
-            file_size, mime_type, status, source_type, title)
-         VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', 'workspace_file', ?)''',
+            file_size, mime_type, status, source_type, title, workspace_file_id)
+         VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', 'workspace_file', ?, ?)''',
       (
         business_id, user['user_id'], session_id,
         stored_filename, original_name,
         file_size, mime_type,
-        original_name,
+        original_name, body.workspace_file_id,
       )
     )
     await db.commit()

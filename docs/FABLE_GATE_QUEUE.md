@@ -1,6 +1,11 @@
 # Fable 게이트 대기열 → **판정 기록 보관소** (2026-10-08 부터)
 
 
+### 2026-12-14 Q note 미팅 준비(사전 메모·자료·점검) 1단계 — 방 d71f140a · 설계 DESIGN-READY → 완료 검증 1차 FAIL → 2차 **PASS**
+- 설계 `docs/QNOTE_MEETING_PREP_DESIGN.md`. 1차 차단: 같은 워크스페이스 멤버가 남의 «나만 보기» Q file 을 자기 노트에 붙여 새 `/documents/:id/file` 로 원본을 받음(Node `/api/files/internal` 이 워크스페이스만 봄) → `user_id` 필수 + `canDownloadFile` · `/file` 은 Q file 자료면 400 `use_qfile` · `/text` 는 지금 시점 재판정. 같이: Q file 붙이기 500(row_factory 없음, 옛 결함) · 같은 일정 동시 생성 중복 → `uq_sessions_event`.
+- 2차: 실HTTP 28/28(내부 문 사용자별 400/403/200/404 · 붙인 뒤 권한 회수 /text 403 · 동시 5건 id 1개). 자체: 실HTTP 31/31 + 10/10 + 6/6 · 점검 품질 밖 질문 오판 0/12 · 안 4/4 · qnoteprep 3폭 2회 연속 0 실패 · qnotenewnote·qnotemyrole·recindicator 0 실패 · build EXIT 0.
+- 비차단: ① 세션 삭제 때 업로드 파일 디스크 잔존(옛 동작) ② 탈퇴한 생성자가 자기 세션 자료를 계속 읽음(세션 상세와 같은 선) ③ 문서 목록 `workspace_file_id` 가 L3 열람자에게 보임(번호뿐) ④ `/file` inline ⑤ 권한 회수 뒤에도 이미 색인된 청크는 그 노트 AI 답 근거로 쓰임 ⑥ uq 인덱스 생성 실패는 로그만.
+
 ### 2026-12-14 새 일정 기본 등록처 설정 · 구글 캘린더 반영 보고 — 방 10b5d050 · 설계 DESIGN-FIX(14건 반영) → 완료 검증 1차 FAIL → 2차 **PASS**
 - 설계 `docs/CALENDAR_DEFAULT_DEST_DESIGN.md` 끝 «Fable 판정». 1차 차단: ① 앱 안 Cue 카드 실행 결과(`cue_tools.executeTool`)에 visibility·google_calendar 가 안 실림(외부 AI 길만 실림) → 결과·화면 Cue 결과 줄(`cueGcalText`) ② 기본 «나만» 의 정규화 값 gcal_workspace=false 가 «팀» 요청·화면 팀 전환에 그대로 남아 팀 구글 꺼진 채 생성 → 나만 기본일 땐 팀으로 풀리면 켬 ③ `gcalReport` 가 링크 있는 목적지의 수정 실패를 «올라감» 으로 보고 → 이번 실패 목적지는 synced_to 에서 뺌.
 - 2차: 표 9경우 · gcalReport 6경우(원문·이메일 안 실림) · 화면 POST 201 gcal_sync. 자체: 실HTTP 24/24 + 수정 재측정 10/10 · 브라우저 3폭 21/21(✓ 배지 겹침 양성 대조 FAIL→PASS) + 나만→팀 전환 6/6 · guard 94/95 · health 107/107 · build EXIT 0.
