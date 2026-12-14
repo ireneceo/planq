@@ -3,6 +3,12 @@
 
 
 
+### ⏸ 답 기다림: Q note 미팅 준비(사전 메모·자료 보며 미팅) 1단계 구현 시작 여부 (방 d71f140a · 2026-12-14 · [Fable] 기획 DESIGN-READY)
+- Irene «미리 녹음 준비하면서 내용 입력·문서 연결 → 미팅하면서 보게 · 사전 메모를 채팅처럼 · fable이 기획».
+- 기획 `docs/QNOTE_MEETING_PREP_DESIGN.md` — 기존 «준비됨(prepared)» 노트 빈 화면을 준비 공간으로 · 사전 메모(메모/물어볼 것 체크) · 자료 보기 문 · 미팅 중 옆 패널(폰은 «다음 물어볼 것» 한 줄) · 끝난 뒤 «준비한 것 점검» · 일정 상세 «미팅 준비» 진입. 새 표 prep_notes 1개 + 칸 2개(q-note SQLite만).
+- 결정: ① 미팅 중 AI 자동 체크 — 권고 A(직접 체크 + 끝난 뒤 AI 점검) ② 준비 메모 — 권고 A(나만 보기).
+- 답이 오면: 1단계 구현 → 3폭 카나리 qnoteprep → Fable 게이트(생성자 전용·새지 않음·원본 파일 라우트·event_id 격리).
+
 ### ⏸ 답 기다림: 자체 보안 기준·암호화 — 설계 결정 3가지 (방 0d56efdb · 2026-12-14 · [Opus] 조사 · [Fable] 설계 DESIGN-READY)
 - Irene «자체 솔루션 보안 기준 설계 … 개인정보·서버접속 계정 저장 시 암호화 가능? … 리스트업 → 가능 여부 → 설계 → 보완. fable이 해».
 - 조사 `docs/SECURITY_DATA_INVENTORY_2026-12-14.md` · 설계 `docs/PLATFORM_SECURITY_DESIGN.md`(Fable · 0~6단계 · 고객 표시 18곳 · /security 새 문구).
