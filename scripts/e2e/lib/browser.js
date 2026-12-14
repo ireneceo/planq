@@ -236,6 +236,15 @@ async function dismissBlockers(page) {
     cleared.push('데스크탑 앱 띠');
     await sleep(400);
   }
+  // ★ 처리방침 개정 공지 띠(2026-12-14 privacy_1_6 · AnnouncementBanner) — 폰 375 에서 99px 를 먹어
+  //   phonebands «본문 시작 ≤ 30%» 가 266/200 으로 빨개졌다. 한 번 닫으면 안 뜨는 공지라 사용자처럼 [닫기] 를 누른다.
+  //   (약관 재동의 모달과 같은 이유 — 개정마다 계정별로 맞추는 것은 답이 아니다)
+  const pol = await page.$('[data-testid="policy-notice-banner"] button[type="button"]').catch(() => null);
+  if (pol) {
+    await pol.click().catch(() => null);
+    cleared.push('처리방침 공지 띠');
+    await page.waitForFunction(() => !document.querySelector('[data-testid="policy-notice-banner"]'), { timeout: 4000 }).catch(() => null);
+  }
   return cleared;
 }
 

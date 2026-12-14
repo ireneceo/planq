@@ -266,7 +266,8 @@ async function run() {
         if (!['PUT', 'PATCH', 'POST', 'DELETE'].includes(m)) return;
         const u = r.url();
         // 읽기 성격의 POST·로그 수집은 뺀다(검색·집계·크래시·방문·토큰 갱신)
-        if (!/\/api\//.test(u) || /\/(auth|crash|client-errors|landing-visits|search|presence|typing|read|seen|heartbeat|focus|events\/track)/.test(u)) return;
+        if (!/\/api\//.test(u) || /\/(auth|crash|client-errors|landing-visits|search|presence|typing|read|seen|heartbeat|focus|events\/track|usage\/ping)/.test(u)) return;
+        // ↑ usage/ping(2026-12-14 사용 통계 신호 — 메뉴에 4초 머물면 나감, 저장 아님 · UsageReporter)
         page.__writes.push(`${m} ${u.replace(/.*\/api/, '')}`);
       });
       await b.login(page);

@@ -163,6 +163,8 @@ async function run() {
         await b.sleep(1200);
       }
 
+      // 양성 대조군(E2E_MODALTOP_CONTROL=1): 옛 결함(버튼 줄이 사각 배경으로 창 아래 모서리를 덮음)을 되살린다 — «하단 라운드» 가 빨개져야 한다
+      if (process.env.E2E_MODALTOP_CONTROL === '1') await page.addStyleTag({ content: '[role="dialog"][aria-modal="true"] > :last-child{border-radius:0!important}' });
       const pOpen = await page.evaluate(probe);
       // ★ 2026-10-19 — 10-18 계약(«열린 햄버거 메뉴는 창들 위로(10060), 바깥을 누르면 메뉴가 닫힌다»)으로
       //   메뉴가 열린 동안은 메뉴가 맨 위인 것이 정답이다. 09-07 결함(창이 메뉴 층 **안에** 갇힘)은 메뉴를 연 채
@@ -188,7 +190,9 @@ async function run() {
         msg: p.parentIsBody ? '백드롭이 body 직속 (포털)' : `백드롭이 body 밖 — 층 조상 [${p.stackingAncestors.join(' < ')}]`,
       });
       raw.push({
-        name: `${vp.name}/하단 라운드`, ok: p.footerRadius === (vp.w <= 640 ? '0px / 0px' : '14px / 14px'),
+        // ★ 2026-12-15 — 폭별 고정값(폰 0px)은 e8df532ae(12-12 «작은 팝업 폰 아래 모서리 14px», 의도)로 낡았다.
+        //   계약은 «버튼 줄이 창의 아래 모서리를 사각으로 덮지 않는다» = footer 반경 == dialog 반경.
+        name: `${vp.name}/하단 라운드`, ok: !!p.dialogRadius && p.footerRadius === `${p.dialogRadius} / ${p.dialogRadius}`,
         msg: `footer ${p.footerRadius} (dialog ${p.dialogRadius})`,
       });
 
