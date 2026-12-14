@@ -735,6 +735,7 @@
 
 ### Irene 할 일
 - ✔ 애플 개발자 사이트 위젯 앱 ID 등록 (todomxee6mm4) — 2026-12-13 Irene «이미 다 돼 있었음»: App ID app.planq.Widget·App Group·프로필 planq_widget_appstore(~2027-08-25)·Codemagic 프로필 들어옴
+  - 정정(12-14): 실제로는 맥 크롬이 12-12 12:45~12:48 에 처음 만들었다(«처음엔 목록에 없었음») — App ID 새로 · App Group 연결 · 프로필 생성 · Codemagic 추가(참조 이름 planq_widget_appstore). codemagic.yaml 은 bundle_identifier app.planq 로 app.planq.* 를 같이 가져오므로 고칠 것 없음. 확인 카드 todomxmquj82(옛 tid 는 상황판에 없어 새 번호로 올라감).
 - ✔ Codemagic «PlanQ iOS — TestFlight» 빌드 시작함 (카드 todomxlfkpjn · 2026-12-13 17:1x) — then: 실패면 로그 보고 Swift 고침, 성공이면 폰 확인 안내
 
 ### 답 기다림: Codemagic 아이폰 빌드 다시 돌린 결과 — 1차(6b1e52af…)는 «아카이브 (IPA)» 실패 65: Xcode 27.2 가 최소 iOS 14.0 거절 → 6ff3dce6f 로 15.0(앱·공유 확장·Podfile·Pods 강제 · beta-check 검사 추가) · main 푸시함 · 재빌드는 Irene(Codemagic) · 답이 오면: 실패면 로그 보고 고침, 성공이면 폰 확인 안내 후 끝
