@@ -120,7 +120,7 @@ import {
   LinkClientBar,
   LinkClientLabel,
   AddClientRow,
-  ClientMain,
+  ClientMain, ClientSide,
   ClientNameBtn,
   AddClientBtn,
   Dim,
@@ -1239,6 +1239,7 @@ const QProjectDetailPage: React.FC = () => {
                             onClose={(changed) => { setClientRoomPickFor(null); if (changed) void load({ silent: true }); }} />
                         )}
                       </ClientMain>
+                      <ClientSide>
                       {!joined && !managedOnly && c.invited_at && (
                         <InviteSentAt title={t('clients.invitedAtTitle', '초대 발송 시각') as string}>
                           {t('clients.invitedAt', { defaultValue: '{{date}} 발송', date: formatDateTime(c.invited_at) })}
@@ -1266,6 +1267,7 @@ const QProjectDetailPage: React.FC = () => {
                           setProject(prev => prev ? { ...prev, projectClients: (prev.projectClients || []).filter(x => x.id !== c.id) } : prev);
                         }
                       }}>×</ClientDelBtn>
+                      </ClientSide>
                     </ClientRow>
                   );
                 })}

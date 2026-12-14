@@ -285,7 +285,10 @@ export const LinkClientBar = styled.div`display:flex;gap:10px;align-items:center
 export const LinkClientLabel = styled.span`font-size:0.75rem;font-weight:600;color:#0F766E;flex-shrink:0;`;
 export const AddClientRow = styled.div`display:flex;justify-content:flex-end;margin-top:4px;`;
 // 이름 + 사람 카드(회사·직책·이메일) — 이름을 누르면 고객 패널(Q sale 과 같은 것)
-export const ClientMain = styled.div`flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;`;
+// ★ 2026-12-14 — flex:1(기준 0)이면 오른쪽(발송 시각·초대 중·재발송)이 자리를 다 먹어 폰에서 이름·메일이 한 글자씩 세로로 깨졌다.
+//   기준 폭 220px 을 주어 모자라면 오른쪽 묶음(ClientSide)이 다음 줄로 내려가게 한다.
+export const ClientMain = styled.div`flex:1 1 220px;min-width:0;display:flex;flex-direction:column;gap:2px;`;
+export const ClientSide = styled.div`display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:10px;margin-left:auto;`;
 export const ClientNameBtn = styled.button`align-self:flex-start;padding:0;border:none;background:none;font-size:0.8125rem;font-weight:700;color:#0F172A;cursor:pointer;text-align:left;font-family:inherit;&:hover{color:#0F766E;text-decoration:underline;}&:focus-visible{outline:2px solid #14B8A6;outline-offset:2px;border-radius:4px;}`;
 export const AddClientBtn = styled.button`min-height:36px;padding:6px 12px;background:#14B8A6;color:#FFF;border:none;border-radius:6px;font-size:0.75rem;font-weight:600;cursor:pointer;&:hover:not(:disabled){background:#0D9488;}&:disabled{background:#CBD5E1;cursor:not-allowed;}`;
 
