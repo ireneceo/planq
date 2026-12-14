@@ -900,11 +900,13 @@
 - 운영 반영: 다음 배포 때(migrate-approval-approvers.js 배포 슬롯 등록됨).
 - 다음 할 일(후보): 팀장 1차 → 최종 두 단계 결재(휴가 상태 전이 새 상태 — 별도 설계) · tenant 스위트에 /businesses/:id/approvers 한 줄 · 참여 승인 때 관리자가 관리자 권한으로 들이는 것(종전 동작) 막을지.
 
-### 답 기다림 — 메신저 알림 전략 결정 4개 (방 fa3a9891 · 2026-12-14 · [Fable] 설계 DESIGN-FIX · [Opus] 정리 · 구현 안 함)
-- 무엇: `docs/messenger-integration/STEP1_OUTBOUND_NOTIFY_DESIGN_v3_DRAFT.md` §5 — ① B(고객에게) 발신 이름(권고 PlanQ 채널이 사업자명 적어 대신) ② B 요금(권고 월 포함량+선불 묶음, 숫자는 Irene) ③ A-2 결제·체험 알림 기본값(권고 확인 번호 대표에게 기본 켜짐) ④ B 첫 출시(권고 예약 먼저).
-- 왜: B·A-2 구조가 갈린다. 솔라피 가입은 §4 대로 지금 해도 됨(가입하며 §끝 문의 ①②③ 보내기).
-- 답이 오면: v2 §7 고칠 것 3건(템플릿 종류별·발신프로필/수신자 추상화·동의 문구+A-2 분리) 구현 → 결정대로 A-2a 설계 반영. B 는 솔라피 답(문의 ①) 뒤 별도 설계.
-### 나중에 — 카톡·WhatsApp 실발송 확인: 솔라피·Meta 키(카드 todomxd2q41c·todomxd2q465)가 오면 · dev .env 에 넣고 허용 번호로 1통씩 → 템플릿 심사(v3 초안 §3 묶음 1 10종) · 개인정보처리방침 위탁 목록
+### ✅ 메신저 알림 v3 — 결제·체험 안내(A-2a) + v2 고칠 것 3건 (방 fa3a9891 · 2026-12-14 · [Opus] 구현 · Fable 완료 1차 FAIL → 재검증 PASS)
+- Irene 답(12-14): «권고대로 진행해 줘. (①대신 보냄 ②월 포함량+선불 묶음 ③기본 켜짐 ④예약 먼저 — 숫자는 Irene)»
+- 커밋 0a581036f · 5f7c18f48. 설계 v3 §8·§8-1. 양식 종류별(templates.js) · 발신 채널·받는 사람 칸 · 체험 종료 7·1일 전/결제 기한 지남 → 대표 카톡·WhatsApp(예약 줄·밤엔 9시·보내기 전 다시 판정) · 체험 대표 번호 연결은 좁혀서(이메일 확인·체험 전용 하루 몫 50).
+- 검증: 29/29 · 5/5 · HTTP 6/6 · 차단 고침 17/17(대조군) · 화면 3폭 · guard 94/95 · health secrets 20/20 · external 7/7 · build EXIT 0.
+- 운영 반영: 다음 배포 때(migrate-messenger.js 배포 슬롯) — **배포 전 운영 messenger_contacts 0건 확인**(Fable 비차단 3).
+- 다음: B(고객에게 알림)는 솔라피 문의 ①②③ 답 뒤 별도 설계 · 숫자(월 포함량·묶음 가격) Irene · pay_overdue 반려 대비 변형 문구.
+### 나중에 — 카톡·WhatsApp 실발송 확인: 솔라피·Meta 키(카드 todomxd2q41c·todomxd2q465)가 오면 · dev .env 에 넣고 허용 번호로 1통씩 → 템플릿 심사(v3 §8 묶음 1 9종 — env KAKAO_TPL_<양식>·WA_TPL_<양식>) · 개인정보처리방침 위탁 목록
 ### ✅ 카톡·WhatsApp 업무 알림 보내기 ① — 코드 끝, 실발송은 키 받은 뒤 (방 fa3a9891 · 2026-12-07 · [Opus] 구현 · Fable 설계 DESIGN-FIX → v2 · Fable 완료 1차 FAIL → 2차 PASS)
 - Irene 답(12-07): «권고대로 진행해 줘. (권고: A — 공식 길. 개인 대화 자동 수집은 법률 검토 결과를 보고 다시 정하기)»
 - 설계 `docs/messenger-integration/STEP1_OUTBOUND_NOTIFY_DESIGN.md` v2 §11. 구현: 표 4개(messenger_contacts·settings·logs·verify_logs) + notifications.messenger_escalated_at(`migrate-messenger.js` 배포 슬롯 등록) ·
