@@ -1,5 +1,9 @@
 # Fable 게이트 대기열 → **판정 기록 보관소** (2026-10-08 부터)
 
+### 2026-12-14 광고 성과측정(ChatGPT → Meta → Google) — 방 d805b9d6 · 설계 판정 **VERDICT: DESIGN-FIX → 차단 9 반영(재판정 없이 구현 가능)**
+- 설계 `docs/marketing/AD_MEASUREMENT_DESIGN.md` §11. 차단: 성숙 코호트(가장 긴 체험+7일) · 활성 정의 최종 문장 · L3 가입·내부 술어 · 광고 방문 세부 집계표 + `(unregistered)` · ad_spend 일·광고그룹·VAT 제외 + 단가 식 + 캠페인 대장 · 허용 CAC 식 · `utm_source=chatgpt.com` 자연 구멍 · 귀속 커버리지 · OpenAI 직접 싣기 조건 6.
+- 남은 Fable: 술어 SQL(초대·내부·자동 생성)은 A 완료 검증 · 공개 비콘·제3자 스크립트·D 는 완료 검증 게이트. 코드 0.
+
 ### 2026-12-14 채팅 «+ → 화상 미팅 만들기» — 방 71ca5955 · 설계 DESIGN-READY → 완료 검증 PASS
 - 설계 `docs/CHAT_MEETING_DESIGN.md`(공용/개인 = Meet 만드는 구글 계정 · 둘 다면 묻기 서버가 지킴 · L3 · 참석자 0 · 카드 1건 · 고객 방 ack · 원장 chat_meeting).
 - 완료 검증: 실HTTP·같은 프로세스 33건 독립 + 작성자 35/35 · health 107/107 · guard 94/95 · chatmeeting 3폭 0 실패. 차단 0.

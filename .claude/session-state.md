@@ -3,6 +3,14 @@
 
 
 
+### ⏸ 답 기다림: 광고 성과측정 — 권고대로 A 단계(바탕) 구현을 시작할지 (방 d805b9d6 · 2026-12-14 · [Opus] 정찰·초안 · [Fable] 설계 DESIGN-FIX → 차단 9 반영)
+- Irene «광고 트라이 — ChatGPT·Meta 먼저, Google 마지막 · 성과측정 분리 · 최고 대행사 기준». OpenAI 문혜림 메일(계정·랜딩/소재·픽셀).
+- 설계 `docs/marketing/AD_MEASUREMENT_DESIGN.md` — 측정 4층(플랫폼/GA4/PlanQ DB 정본/증분) · UTM 규칙 + 캠페인 대장 · 첫/마지막 광고 접점 · 활성 정의(7일 안 업무 3·사람 합류·고객 대화·문서 발행 중 하나) · 광고 성과 표(단가·CAC·귀속 커버리지) · OpenAI 픽셀 공식 사양 확인(CSP script-src bzrcdn.openai.com 한 개).
+- 결정: Q1 처리방침 OpenAI 추가 + 7일 공지·전 회원 메일(권고 예 — 캠페인 «클릭» 은 픽셀 없이 먼저 시작) · Q2 광고그룹 랜딩 3개 새로(권고, noindex) · Q3·Q4 해시 이메일·클릭 id 값 = 서버 전송 때 다시 · Q5 시험 예산·공헌이익률은 구현 뒤 관리자 화면.
+- 답이 오면: A 단계 구현(§5-1·§5-2·랜딩 3개) → 완료 검증 Fable 게이트(공개 비콘·술어 SQL) → B1 픽셀.
+- Irene 외부 일(따로 카드): ChatGPT Ads Manager 광고 계정 + Pixel ID.
+
+
 ### ⏸ 답 기다림: Q note 미팅 준비(사전 메모·자료 보며 미팅) 1단계 구현 시작 여부 (방 d71f140a · 2026-12-14 · [Fable] 기획 DESIGN-READY)
 - Irene «미리 녹음 준비하면서 내용 입력·문서 연결 → 미팅하면서 보게 · 사전 메모를 채팅처럼 · fable이 기획».
 - 기획 `docs/QNOTE_MEETING_PREP_DESIGN.md` — 기존 «준비됨(prepared)» 노트 빈 화면을 준비 공간으로 · 사전 메모(메모/물어볼 것 체크) · 자료 보기 문 · 미팅 중 옆 패널(폰은 «다음 물어볼 것» 한 줄) · 끝난 뒤 «준비한 것 점검» · 일정 상세 «미팅 준비» 진입. 새 표 prep_notes 1개 + 칸 2개(q-note SQLite만).
