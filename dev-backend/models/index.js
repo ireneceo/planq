@@ -20,6 +20,8 @@ const KbChunk = require('./KbChunk');
 const KbPinnedFaq = require('./KbPinnedFaq');
 const KbCategory = require('./KbCategory');
 const CueUsage = require('./CueUsage');
+const CueThread = require('./CueThread');
+const CueTurn = require('./CueTurn');
 const Project = require('./Project');
 const ProjectMember = require('./ProjectMember');
 const ProjectClient = require('./ProjectClient');
@@ -511,6 +513,10 @@ KbPinnedFaq.belongsTo(Business, { foreignKey: 'business_id' });
 KbPinnedFaq.belongsTo(User, { as: 'creator', foreignKey: 'created_by' });
 Business.hasMany(KbPinnedFaq, { as: 'kbPinnedFaqs', foreignKey: 'business_id' });
 
+// CueThread / CueTurn — 본인만 보는 Cue·도움말 대화 기록(docs/CUE_HISTORY_SYNC_DESIGN.md)
+CueThread.hasMany(CueTurn, { as: 'turns', foreignKey: 'thread_id', onDelete: 'CASCADE' });
+CueTurn.belongsTo(CueThread, { foreignKey: 'thread_id' });
+
 // CueUsage
 CueUsage.belongsTo(Business, { foreignKey: 'business_id' });
 Business.hasMany(CueUsage, { as: 'cueUsage', foreignKey: 'business_id' });
@@ -775,6 +781,8 @@ module.exports = {
   KbPinnedFaq,
   KbCategory,
   CueUsage,
+  CueThread,
+  CueTurn,
   Project,
   ProjectMember,
   ProjectClient,

@@ -134,6 +134,9 @@ async function purgeRest(businessId) {
     // Cue 학습 재료 — 초안 고침 원문 · 개인 «내 Cue 기억»(2026-12-05 · Fable 차단 6). 팀 지식 카드는 업무 기록처럼 남긴다.
     if (M.CueCorrection) await M.CueCorrection.destroy({ where, transaction: t });
     if (M.CueKnowledge) await M.CueKnowledge.destroy({ where: { ...where, scope: 'personal' }, transaction: t });
+    // Cue 대화 기록(본인만 보는 사적 기록 · docs/CUE_HISTORY_SYNC_DESIGN.md §1-6) — 턴 먼저(FK CASCADE 는 안전망, soft 삭제라 안 돈다)
+    if (M.CueTurn) await M.CueTurn.destroy({ where, transaction: t });
+    if (M.CueThread) await M.CueThread.destroy({ where, transaction: t });
 
     // 업무 사건 기록(work_events) — 판단 재료일 뿐 증빙이 아니다. 워크스페이스와 같이 지운다(Phase 2 ① D2).
     if (M.WorkEvent) await M.WorkEvent.destroy({ where, transaction: t });

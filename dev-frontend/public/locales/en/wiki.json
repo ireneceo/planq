@@ -47,5 +47,29 @@
       "pricing": "Pricing",
       "settings": "Settings & roles"
     }
+  },
+  "history": {
+    "new": "New chat",
+    "list": "Past chats",
+    "recent": "Recent chats",
+    "back": "Back to chat",
+    "empty": "No past chats yet",
+    "more": "Show more",
+    "older": "Show earlier messages",
+    "delete": "Delete",
+    "deleteTitle": "Delete this chat?",
+    "deleteBody": "\"{{title}}\" will be removed from all your devices. This can't be undone.",
+    "clearAll": "Delete all",
+    "clearTitleCue": "Delete all Cue chats in this workspace?",
+    "clearTitleHelp": "Delete all help chats?",
+    "clearBody_one": "{{count}} chat will be removed from all your devices. This can't be undone.",
+    "clearBody_other": "{{count}} chats will be removed from all your devices. This can't be undone.",
+    "notSaved": "This answer couldn't be saved",
+    "cardExpired": "This suggestion is too old to run. Please ask again.",
+    "cardDismissed": "This suggestion was already dismissed.",
+    "loadFailed": "Couldn't load past chats",
+    "retry": "Try again",
+    "onlyYou": "Only you can see these chats",
+    "clearBodyCue": "All Cue chats in this workspace, including the ones beside chats and emails, will be removed from all your devices. This can't be undone."
   }
 }

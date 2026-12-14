@@ -63,7 +63,10 @@ export default function CueTurnList({
             {/* 한 답에 카드 여러 장(최대 3, 서로 독립) — 카드마다 따로 실행·취소한다(Fable 2026-10-12 D2). 업무 2개 이상은 목록 한 덩이 */}
             {mode === 'workspace' && !tn.loading && !tn.error && (tn.actions || []).map((act, k) => act.status === 'dismissed' ? null : (
               <ActionSlot key={k} data-testid="cue-action-slot">
-              {act.status === 'done' && act.result ? (
+              {act.status === 'pending' && act.expired ? (
+                /* 저장된 오래된 제안 — 실행 대신 한 줄(서버 판정 · docs/CUE_HISTORY_SYNC_DESIGN.md §1-4) */
+                <ActionNote data-testid="cue-card-expired">{tw('history.cardExpired', '오래된 제안이라 실행할 수 없어요. 다시 물어봐 주세요.')}</ActionNote>
+              ) : act.status === 'done' && act.result ? (
                 <>
                   <ActionDone>
                     <span>✓ {act.result.tool === 'task_batch'
@@ -128,6 +131,7 @@ export default function CueTurnList({
                 <CueActionCard
                   proposal={act.proposal}
                   businessId={businessId}
+                  cardRef={tn.id ? { turnId: tn.id, cardIdx: k } : undefined}
                   onExecuted={(r) => {
                     onActionExecuted(i, k, r);
                     // ★ 메일 답장 초안은 만든 곳으로 바로 데려간다 (2026-10-12, Irene: *"쓴 후에 보이는 곳이 자동으로
@@ -166,6 +170,9 @@ export default function CueTurnList({
                   </>
                 )}
               </FeedbackRow>
+            )}
+            {tn.saved === false && !tn.loading && (
+              <ActionNote data-testid="cue-turn-not-saved">{tw('history.notSaved', '이 답은 저장되지 못했어요')}</ActionNote>
             )}
             {mode === 'workspace' && onCorrect && businessId != null && !tn.loading && !tn.error && tn.a && (
               <CorrectionRow turnIdx={i} done={tn.correction} onCorrect={(ti, c) => onCorrect(ti, c, businessId)} />

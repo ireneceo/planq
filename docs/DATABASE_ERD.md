@@ -1127,6 +1127,8 @@ ALTER TABLE invoices
 | `kb_categories` (KbCategory) | Q info 카테고리 마스터 (문서의 category 문자열과 별개) | business_id, name, sort_order |
 | `kb_share_bundles` (KbShareBundle) | KB 다건/카테고리 공유 번들 (단건은 KbDocument.share_token) | business_id, token, kind('selection'/'category'), doc_ids(JSON), category, title, viewed_count, expires_at |
 | `cue_knowledge` (CueKnowledge) | Cue 워크스페이스 지식 카드 (자동 채굴 pending → 승인 후 active 만 컨텍스트 주입) | business_id, kind, title, body, source, status, meta, decided_by/at |
+| `cue_threads` (CueThread) | Cue·도움말 대화 묶음 — 본인만(2026-12-14) | user_id, kind(workspace/help), business_id(help=NULL), surface(drawer/talk/mail), subject_id, title, turn_count, last_turn_at |
+| `cue_turns` (CueTurn) | 대화 한 턴 — 질문·답·카드 상태 | thread_id(CASCADE), user_id, business_id, q, a, sources, actions(JSON ≤3), files(id·이름), log_id, feedback, correction, created_at(카드 만료 기준) |
 
 #### Q Note STT 과금 (2)
 

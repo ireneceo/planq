@@ -85,24 +85,14 @@ function guestQuestionHash(q) {
 //   이 창의 Cue 가 새 워크스페이스에 업무를 만들고 과금하던 구멍). 클라 business_id 는 여전히 받지 않는다.
 // @returns {Promise<{ businessId: number|null, stale?: object }>}
 async function resolveBusinessId(req) {
-  const { BusinessMember, Business, Client } = require('../models');
+  const { BusinessMember, Business } = require('../models');
   const alive = async (bizId) => {
     if (!bizId) return false;
     const biz = await Business.findByPk(bizId, { attributes: ['id', 'deleted_at'] });
     return !!biz && !biz.deleted_at;
   };
-  const usable = async (bizId) => {
-    if (!(await alive(bizId))) return false;
-    const isMember = await BusinessMember.findOne({
-      where: { user_id: req.user.id, business_id: bizId, removed_at: null },
-      attributes: ['id'],
-    });
-    const isClient = isMember ? null : await Client.findOne({
-      where: { user_id: req.user.id, business_id: bizId, status: 'active' },
-      attributes: ['id'],
-    });
-    return !!(isMember || isClient);
-  };
+  // ② 은 대화 기록 저장·읽기와 같은 술어 한 벌(services/cueWorkspaceAccess — 2026-12-14)
+  const usable = (bizId) => require('../services/cueWorkspaceAccess').workspaceUsable(req.user.id, bizId);
 
   const wsScope = requestScope(req, undefined);
   if (wsScope.stale) return { businessId: null, stale: wsScope };
@@ -200,6 +190,7 @@ router.post('/help', authenticateToken, ...helpLimiter, async (req, res, next) =
     const history = normalizeHistory(req.body?.history); const fileIds = cueFiles.parseTurnFileIds(req.body, history); let fileCtx = null;   // 2026-12-07 붙인 파일 — 숫자만, 판정·본문은 cueFiles 가 매 턴(docs/CUE_FILE_ATTACH_DESIGN.md)
     const retrievalQuery = history.length ? `${history[history.length - 1].q}\n${q}` : q;
     let workspaceBizId = null;   // #81 — 툴 제안(로스터 주입·proposed_action)에 재사용
+    const panelAllowed = { talk: null, mail: null };   // 대화 기록(우측 패널) 저장은 여기서 권한 확인을 끝낸 대상만 — services/cueHistory.saveTurn
 
     if (!isEnabled()) {
       return successResponse(res, {
@@ -333,6 +324,7 @@ router.post('/help', authenticateToken, ...helpLimiter, async (req, res, next) =
           fileCtx = await cueFiles.loadTurnFiles(req, { businessId, scope, ids: fileIds });   // 질문자 scope · 고객이면 0(Fable B2)
           if (ctx.markdown) ctxBlock += `\n\n# 워크스페이스 현황\n${ctx.markdown}`;
           workspaceBizId = businessId;
+          panelAllowed.talk = allowedConvId; panelAllowed.mail = allowedThreadId;
           // #81 — 툴 활성 시 오늘/시간대/멤버 로스터 주입 (담당자 이름 정확 해석의 핵심)
           if (CUE_TOOLS_ENABLED) {
             toolRulesInPrefix = true;   // 고정 규칙은 첫 system 으로 — 여기는 날짜·명단만(Fable ② (a), docs/AI_COST_AUDIT_2026-12-05.md §9)
@@ -435,8 +427,10 @@ router.post('/help', authenticateToken, ...helpLimiter, async (req, res, next) =
     cueQA.recordQuestion({ mode: finalMode, businessId: finalMode === 'workspace' ? workspaceBizId : (requestScope(req, undefined).businessId || null),
       question: q, cls, lang: String(req.body.lang || 'ko').slice(0, 5), answered: !!answer || !!proposedAction });
     // 응답 칸은 한 벌 — JSON 이면 그대로, 흘려 보내는 중이면 done 이벤트로(화면은 흘린 글을 이 answer 로 덮는다).
+    // 대화 기록(본인만 · CUE_HISTORY_SYNC_DESIGN §1-3) — history_on 일 때만 · 떠나 취소된 답은 저장 안 함 · 실패해도 답은 간다(saved:false)
+    const hist = (sse && sse.gone()) ? null : await require('../services/cueHistory').saveTurn(req, { mode: finalMode, businessId: workspaceBizId, panelAllowed, q, answer, sources: wikiSources, proposals: proposedActions, fileIds: fileIds.cur, logId });
     const payload = {
-      answer, mode: finalMode, sources: wikiSources, log_id: logId,
+      answer, mode: finalMode, sources: wikiSources, log_id: logId, ...(hist || {}),
       // proposed_action = 첫 카드(옛 번들 호환) · proposed_actions = 한 답의 카드 전부(최대 3, 서로 독립 — Fable D2)
       ...(proposedAction ? { proposed_action: proposedAction, proposed_actions: proposedActions } : {}),
     };
@@ -469,6 +463,9 @@ router.post('/execute-action', authenticateToken, ...helpLimiter, async (req, re
     // 한도는 이 카드를 낸 /help 턴이 이미 1회 셌다(2026-10-12 턴 과금) — 실행은 계량·한도 게이트 없음(executeTool 이 meter:false).
 
     const actor = { kind: 'user', userId: req.user.id, platformRole: req.user.platform_role, req };
+    // 저장된 카드(turn_id·card_idx)면 턴을 잠가 한 번만 · 만료·넘김·두 번 누름을 서버가 판정(CUE_HISTORY_SYNC_DESIGN §1-4). 없으면 null → 종전 그대로.
+    const histOut = await require('../services/cueHistory').executeCardFromBody(req, { tool, businessId, run: () => cueTools.executeTool(actor, businessId, tool, params || {}) });
+    if (histOut) return res.status(histOut.http).json(histOut.body);
     const r = await cueTools.executeTool(actor, businessId, tool, params || {});
     if (!r.ok) return r.footprint ? res.status(r.http || 409).json({ success: false, message: r.code, footprint: r.footprint }) : errorResponse(res, r.code, r.http || 400);
 

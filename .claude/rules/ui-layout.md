@@ -201,6 +201,11 @@ import { mediaPhone, mediaTablet, BP } from 'theme/breakpoints';
 - 저장은 사람 × 워크스페이스 `business_members.nav_prefs`(검증 `services/navPrefs.js`, 계산 `config/navPrefs.ts`). 새 메뉴는 «보이는 끝» 에 붙는다.
 - **숨김은 권한이 아니다** — `visibleNavMenus`(검색·탭 +)는 이 값을 모른다. 대시보드·확인 필요·관리·설정 칸은 편집하지 않는다.
 
+## 모바일 머리줄 «Cue» — 햄버거 옆 한 곳 (2026-12-14)
+> Irene: *"모바일에 이메일 아이콘 앞에 Cue 빨간 아이콘 넣기 좀 그렇지? 그냥 좌측 메뉴 옆에 아이콘 Cue 라고 나오게 하면 어때?"*
+- 머리줄이 보이는 술어 = ≤1024 ∧ `html:not(.pq-tabmode)`(미러 모드). 그때 햄버거 옆 [Cue](햄버거 색 · 339px 이하는 아이콘만) 하나 — 누르면 Q helper Cue 탭, 다시 누르면 닫힘(`launchDockTool('qhelper',{toggle:true})`).
+- 같은 문이 두 곳에 서지 않는다 — 메뉴 안 Cue·우하단 dock Q helper 는 그때 `data-pq-topbar-dup` 로 숨긴다(index.css 한 줄). 탭 모드·데스크탑은 종전대로 메뉴 안 Cue. 회귀 `--suite cuehistory` ①(360·320·820·1440).
+
 ## UI 규칙 — 리스트 재클릭 토글
 
 **"선택된 항목을 다시 클릭하면 선택 해제"** — 리스트/드로어/탭 모두 공통.

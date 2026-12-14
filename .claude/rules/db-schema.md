@@ -77,6 +77,13 @@ paths:
 
 **기타 (2):** kb_chunks, kb_documents, kb_pinned_faqs, cue_usage
 
+**Cue 대화 기록 (2):** **cue_threads** · **cue_turns** (2026-12-14 — Irene «cue는 왜 이전 내용 다 날리는 거야? … 동기화도 안되고» · Fable 설계 `docs/CUE_HISTORY_SYNC_DESIGN.md`).
+본인만 보는 사적 기록 — 읽기·지우기 모두 `user_id = 나`(대표·관리자·대리 로그인도 못 본다 · 대리 로그인은 403 `history_private`·저장 안 함).
+kind `workspace`(사용자 × 워크스페이스 — 멤버에서 빠지면 바로 404, 30일 뒤 `purgeRemovedMembers` 가 지움) / `help`(business_id NULL — 모든 워크스페이스에서 같은 것).
+surface `drawer`(Q helper) / `talk`·`mail`(우측 패널 — 대상마다 1개, UNIQUE(user,business,surface,subject)).
+쓰는 문은 `/api/cue/help` 끝 한 곳(`services/cueHistory.saveTurn` · `history_on:1` 일 때만) · 읽기 `routes/cue_history.js` · 카드 실행은 턴 행 FOR UPDATE(24시간 · 위험 카드 10분 뒤 410).
+워크스페이스 삭제 정리(`workspacePurge`)·계정 익명화(`accountAnonymize`)가 같이 지운다. 운영 `migrate-cue-history.js`(배포 슬롯).
+
 **AI 실비 장부 (2):** **ai_usage_daily** · **ai_budget_alerts** (2026-12-05 — 게이트웨이 `services/llm.js` 와 Q note(`/api/internal/ai-usage`)가 쓰는 하루 단위 실비. UNIQUE(usage_date UTC, source, provider, business_id, user_id, purpose, model) · business_id·user_id NOT NULL DEFAULT 0(0 = 플랫폼 몫/모름 — NULL 이면 UNIQUE 가 안 걸린다) · 쓰는 문 `services/aiBudget.record` 한 곳(upsert) · 일일 브레이크도 같은 파일. cue_usage 는 Cue 한도용으로 그대로. 운영 `migrate-ai-usage-daily.js`(배포 슬롯). 설계 docs/AI_COST_AUDIT_2026-12-05.md §8)
 
 > **2026-12-05 — `guest_links.scope` ENUM 끝에 'project_view'** — 프로젝트 «보기 전용» 외부 링크(고객 지정 없음 · 방·고객 NULL · 쓰기 0). 운영 `migrate-guest-link-scope-project-view.js`(배포 슬롯 · PM2 reload 전). 규칙 `.claude/rules/guest-links.md`.

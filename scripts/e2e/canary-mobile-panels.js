@@ -264,7 +264,9 @@ async function run() {
         }
       }
 
-      // ── ② 메뉴는 맨 위 · Cue 누르면 메뉴 닫힘 (좁은 폭만 — 데스크탑은 메뉴가 늘 떠 있다) ──
+      // ── ② 메뉴는 맨 위 · 검색 누르면 메뉴 닫힘 (좁은 폭만 — 데스크탑은 메뉴가 늘 떠 있다) ──
+      //   2026-12-14: 머리줄이 보이는 폭에서는 메뉴 안 Cue 가 숨는다(머리줄 «Cue» 로 옮김) — 늘 보이는 검색칸(nav-search)으로 잰다.
+      //   검색도 메뉴를 닫고 연다(MainLayout openSearch · CUE_HISTORY_SYNC_DESIGN §5).
       if (v.mobile && v.vp.width <= 1024) {
         await openInboxTask(page);
         const probe = async () => page.evaluate(() => {
@@ -275,8 +277,8 @@ async function run() {
         });
         const p1 = await probe(); await sleep(600);
         const onTop = async () => page.evaluate(() => {
-          const cue = document.querySelector('[data-testid="nav-cue"]');
-          if (!cue) return { err: 'no_nav_cue' };
+          const cue = document.querySelector('[data-testid="nav-search"]');
+          if (!cue) return { err: 'no_nav_search' };
           const r = cue.getBoundingClientRect();
           const h = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
           return { top: !!h && (h === cue || cue.contains(h)), hit: h ? h.tagName + '.' + String(h.className).split(' ')[0] : null };
@@ -286,7 +288,7 @@ async function run() {
         // 양성 대조군 — 옛 층(100)으로 되돌리면 뒤집혀야 한다
         if (!t1.err) {
           const bad = await page.evaluate(() => {
-            const cue = document.querySelector('[data-testid="nav-cue"]');
+            const cue = document.querySelector('[data-testid="nav-search"]');
             let sb = cue; while (sb && getComputedStyle(sb).position !== 'fixed') sb = sb.parentElement;
             if (!sb) return { err: 'no_sidebar' };
             const prev = sb.style.zIndex; sb.style.zIndex = '100';
@@ -298,15 +300,15 @@ async function run() {
           });
           push(`${v.key} · ② 대조군: 옛 층(100)이면 패널 뒤로 깔린다`, !bad.err && bad.top === false, JSON.stringify(bad));
           // Cue 누르면 메뉴 닫힘
-          await page.evaluate(() => document.querySelector('[data-testid="nav-cue"]').click());
+          await page.evaluate(() => document.querySelector('[data-testid="nav-search"]').click());
           await sleep(900);
           const st = await page.evaluate(() => {
-            const cue = document.querySelector('[data-testid="nav-cue"]');
+            const cue = document.querySelector('[data-testid="nav-search"]');
             let sb = cue; while (sb && getComputedStyle(sb).position !== 'fixed') sb = sb.parentElement;
             const r = sb ? sb.getBoundingClientRect() : null;
             return { sidebarVisible: !!r && r.right > 10, closeBtn: !!Array.from(document.querySelectorAll('button')).find((x) => /메뉴 닫기/.test(x.getAttribute('aria-label') || '') && x.getBoundingClientRect().right > 10) };
           });
-          push(`${v.key} · ② 메뉴에서 Cue 를 열면 메뉴는 닫힌다`, !st.sidebarVisible, JSON.stringify(st));
+          push(`${v.key} · ② 메뉴에서 검색을 열면 메뉴는 닫힌다`, !st.sidebarVisible, JSON.stringify(st));
         }
         await page.keyboard.press('Escape').catch(() => null);
       }

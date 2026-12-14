@@ -46,6 +46,11 @@ async function anyOverlay(page) {
   return page.evaluate(() => Array.from(document.querySelectorAll('[data-pq-drawer-panel], [role="dialog"][aria-modal="true"], [data-testid="mail-compose-panel"]')).some((e) => { const r = e.getBoundingClientRect(); return r.width > 4 && r.height > 4 && !e.closest('[hidden]') && getComputedStyle(e).visibility !== 'hidden'; }));
 }
 async function openItem(page, item) {
+  // 머리줄이 보이는 폰·태블릿(탭 모드 아님)에서 Q helper 의 문은 머리줄 «Cue»(우하단 목록에선 숨김 — CUE_HISTORY_SYNC_DESIGN D16)
+  if (item === 'qhelper') {
+    const viaTop = await page.evaluate(() => { const e = document.querySelector('[data-testid="topbar-cue"]'); if (!e) return false; const r = e.getBoundingClientRect(); if (r.width < 4) return false; e.click(); return true; });
+    if (viaTop) { await sleep(2200); return true; }
+  }
   await page.evaluate(() => document.querySelector('[data-testid="right-dock-fab"]')?.click()); await sleep(500);
   const clicked = await page.evaluate((id) => { const e = document.querySelector(`[data-testid="${id}"]`); if (!e) return false; e.click(); return true; }, TESTID[item]);
   await sleep(2200);

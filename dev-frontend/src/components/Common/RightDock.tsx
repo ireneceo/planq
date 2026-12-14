@@ -22,21 +22,22 @@ import VoiceCaptureSheet from './VoiceCaptureSheet';
 export type DockTool = PinTool;
 
 /** 모바일 in-app 폴백 — MemoFab / CueHelpDrawer 가 듣는 전역 오픈 이벤트 */
-export const openDockTool = (tool: DockTool) => {
-  window.dispatchEvent(new CustomEvent('planq:open-tool', { detail: { tool } }));
+export const openDockTool = (tool: DockTool, opts?: { toggle?: boolean }) => {
+  // toggle — 이미 열려 있으면 닫는다(머리줄 «Cue» 버튼: 다시 누르면 닫힘 · CUE_HISTORY_SYNC_DESIGN §4)
+  window.dispatchEvent(new CustomEvent('planq:open-tool', { detail: { tool, toggle: !!opts?.toggle } }));
 };
 
 /** 도구 열기 **단일 진입점** — 데스크탑은 별도 창(팝아웃), 모바일은 in-app.
  *  FAB 밖(사이드바 Cue 버튼 등)에서도 같은 함수를 부른다. 각자 분기를 복사하면
  *  한쪽만 고쳐진 채 갈라진다 — openDockTool 은 **모바일 폴백 전용**이라 그것만
  *  부르면 데스크탑에서 아무 일도 안 일어난다(실측). */
-export const launchDockTool = (tool: DockTool, opts?: { url?: string; name?: string }) => {
+export const launchDockTool = (tool: DockTool, opts?: { url?: string; name?: string; toggle?: boolean }) => {
   // 창을 못 여는 곳(폰 폭·앱 안 — 아이패드 앱 포함)은 앱 안에서 연다. 판정은 utils/popout 한 곳.
   if (!canOpenSeparateWindow()) {
     if (tool === 'qtalk') { tabStore.navigateActive('/talk'); return; }
     if (tool === 'qtask') { tabStore.navigateActive('/tasks'); return; }
     if (tool === 'qmail') { tabStore.navigateActive('/mail'); return; }
-    openDockTool(tool); return;
+    openDockTool(tool, { toggle: opts?.toggle }); return;
   }
   openPopout(tool, opts);
 };
@@ -262,6 +263,9 @@ const RightDock: React.FC = () => {
             <MenuItem
               key={tool}
               data-testid={testid}
+              /* 폰·태블릿 머리줄이 보이는 화면(≤1024 · 탭 모드 아님)에서는 Q helper 를 머리줄 «Cue» 버튼이 연다 — 여기서 뺀다
+                 (docs/CUE_HISTORY_SYNC_DESIGN.md D16). 탭 모드(머리줄 없음)·데스크탑은 그대로 둔다(진입 0 인 화면을 만들지 않는다). */
+              data-pq-topbar-dup={tool === 'qhelper' ? '' : undefined}
               role="menuitem"
               type="button"
               // 창을 못 여는 곳(앱·폰)에서는 «새 창» 이라고 말하지 않는다 — 앱 안에서 열린다

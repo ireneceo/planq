@@ -1,5 +1,10 @@
 # Fable 게이트 대기열 → **판정 기록 보관소** (2026-10-08 부터)
 
+### 2026-12-14 Cue 대화 기록·기기 동기화 · 모바일 머리줄 Cue · 검색/메뉴 층 — 방 1360b301 · 설계 DESIGN-READY → 완료 검증 1차 FAIL → 2차 **PASS**
+- 설계 `docs/CUE_HISTORY_SYNC_DESIGN.md`. 1차 차단: `useCueChat.submit` 지역 변수 `history` 가 훅 옵션을 가려 «기록 켬» 이 늘 실림(대상 없는 패널·공개 화면 회원·관리자 검색도 저장) → `prior`/`histOn` 으로. 같이: 대리 로그인 execute-action turn_id 경로가 기록을 읽고 씀 → 종전 경로로.
+- 2차: 빌드본 조건이 옵션 kind · 대리 로그인 400 종전 경로 / 본인 200 replayed 대조. 자체: 실HTTP 36/36 · cuehistory 25/25(④ 양성 대조 고치기 전 ❌ → 후 ✅) · guard 94/95 · health 107/107.
+- 비차단: ① 워크스페이스 purge·계정 삭제 끝까지 실행 숫자 없음(롤백 실측 38·4→0 · CASCADE) ② mobilepanels «① 픽스처» 불안정(폭마다 다름 — 따로 고칠 일) ③ 대리 로그인 카드 실행은 잠금 없는 종전 경로(이전과 같음) ④ 운영 표는 마이그레이션 스크립트로 처음 생성(컬럼 일치 확인).
+
 ### 2026-12-14 광고 성과측정(ChatGPT → Meta → Google) — 방 d805b9d6 · 설계 판정 **VERDICT: DESIGN-FIX → 차단 9 반영(재판정 없이 구현 가능)**
 - 설계 `docs/marketing/AD_MEASUREMENT_DESIGN.md` §11. 차단: 성숙 코호트(가장 긴 체험+7일) · 활성 정의 최종 문장 · L3 가입·내부 술어 · 광고 방문 세부 집계표 + `(unregistered)` · ad_spend 일·광고그룹·VAT 제외 + 단가 식 + 캠페인 대장 · 허용 CAC 식 · `utm_source=chatgpt.com` 자연 구멍 · 귀속 커버리지 · OpenAI 직접 싣기 조건 6.
 - 남은 Fable: 술어 SQL(초대·내부·자동 생성)은 A 완료 검증 · 공개 비콘·제3자 스크립트·D 는 완료 검증 게이트. 코드 0.

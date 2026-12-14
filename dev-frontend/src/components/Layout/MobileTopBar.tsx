@@ -7,16 +7,22 @@
 //   ★ 배지 숫자는 사이드바 메뉴와 **같은 값**(useInboxCount 의 talk·mail — 배지 계약 «확인 필요 = 메뉴 배지 합»).
 //     메일 = «답변 필요» 메일 수. 새로 세지 않는다.
 //   ★ 보이는가 = 사이드바와 같은 `show(경로)`. 둘 다 없으면 자리만 남겨 햄버거와 폭을 맞춘다.
+//   ★ 2026-12-14 햄버거 옆 «Cue» (Irene «이메일 아이콘 앞에 Cue 빨간 아이콘 넣기 좀 그렇지? 그냥 좌측 메뉴 옆에 아이콘 Cue 라고»
+//     · Fable 설계 docs/CUE_HISTORY_SYNC_DESIGN.md §4) — 햄버거와 같은 색(빨강·별표·배지 없음), 누르면 Q helper 드로어(Cue 탭 · 도움말·문의 같이),
+//     다시 누르면 닫힘. 360px: 16+44+4+64=128 < 로고 왼쪽 140 · 339px 이하는 글자 숨김(아이콘 44).
+//     메뉴 안 Cue · 우하단 버튼 Q helper 는 머리줄이 보이는 동안 숨는다(index.css data-pq-topbar-dup).
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
 import ChromeLink from '../Tab/ChromeLink';
 import RecordingPill from '../QNote/RecordingPill';
 import { mediaTablet } from '../../theme/breakpoints';
-import { IconHamburger, IconTalkRound, IconMailRound } from './navIcons';
+import { IconHamburger, IconTalkRound, IconMailRound, TALK_BUBBLE_PATH } from './navIcons';
 
 interface Props {
   tabMode: boolean;
   onMenu: () => void;
+  showCue: boolean;
+  onCue: () => void;
   recording: boolean;
   showTalk: boolean;
   showMail: boolean;
@@ -26,15 +32,27 @@ interface Props {
 
 const fmt = (n: number) => (n > 99 ? '99+' : String(n));
 
-export default function MobileTopBar({ tabMode, onMenu, recording, showTalk, showMail, talkCount, mailCount }: Props) {
+export default function MobileTopBar({ tabMode, onMenu, showCue, onCue, recording, showTalk, showMail, talkCount, mailCount }: Props) {
   const { t } = useTranslation('layout');
   const mailLabel = t('nav.qmail', 'Q mail') as string;
   const talkLabel = t('nav.talk') as string;
   return (
     <Bar $tabMode={tabMode} data-pq-mobile-header="">
-      <HamburgerButton onClick={onMenu} aria-label={t('nav.expandSidebar')}>
-        <IconHamburger />
-      </HamburgerButton>
+      <Left>
+        <HamburgerButton onClick={onMenu} aria-label={t('nav.expandSidebar')}>
+          <IconHamburger />
+        </HamburgerButton>
+        {showCue && (
+          <CueButton type="button" onClick={onCue} data-testid="topbar-cue"
+            title={t('nav.askCue', 'Cue 에게 묻기') as string} aria-label={t('nav.askCue', 'Cue 에게 묻기') as string}>
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2"
+              strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d={TALK_BUBBLE_PATH} />
+            </svg>
+            <CueText>{t('nav.cue', 'Cue')}</CueText>
+          </CueButton>
+        )}
+      </Left>
       {/* 녹음 중(폰)이면 로고 자리에 «● 녹음 중 12:34» — 누르면 그 노트로(2026-12-08 Fable U4) */}
       <Center>{recording ? <RecordingPill /> : <Logo src="/planQ_white_new.svg" alt="PlanQ" />}</Center>
       <Actions>
@@ -85,6 +103,24 @@ const Center = styled.div`
 const Logo = styled.img`
   width: 80px; height: auto; max-height: 32px; object-fit: contain;
   display: block; user-select: none; flex-shrink: 0;
+`;
+
+const Left = styled.div`
+  display: flex; align-items: center; gap: 4px;
+`;
+
+/* 햄버거와 같은 색·같은 높이 — 글자가 붙어 «무엇인지» 읽힌다(아이콘만 늘리지 않는다) */
+const CueButton = styled.button`
+  background: none; border: none; padding: 0 8px; cursor: pointer;
+  display: flex; align-items: center; justify-content: center; gap: 4px;
+  color: #CCFBF1; border-radius: 6px;
+  min-width: 44px; min-height: 44px;
+  &:hover { background: rgba(255, 255, 255, 0.08); color: #FFFFFF; }
+  &:focus-visible { outline: 2px solid rgba(94, 234, 212, 0.5); outline-offset: -2px; }
+`;
+const CueText = styled.span`
+  font-size: 0.8125rem; font-weight: 600; line-height: 1;
+  @media (max-width: 339px) { display: none; }
 `;
 
 const HamburgerButton = styled.button`

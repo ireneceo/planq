@@ -76,6 +76,8 @@ interface Props {
   onDismiss: () => void;                       // 취소 → 카드 제거(요약 없음)
   /** [자세히 편집] 으로 표준 폼에 넘긴 뒤(음성 시트는 닫는다). 없으면 카드는 «폼에서 이어서 작성 중» 으로 남는다. */
   onHandedOff?: () => void;
+  /** 저장된 카드(대화 기록)면 그 턴·카드 번호 — 서버가 한 번만 실행·만료·두 번 누름을 판정한다(CUE_HISTORY_SYNC_DESIGN §1-4) */
+  cardRef?: { turnId: number; cardIdx: number };
 }
 
 // [자세히 편집] — 카드 값을 그대로 실어 표준 폼(업무 추가 · 새 일정)을 연다 (2026-11-18 Fable 설계 ②).
@@ -85,7 +87,7 @@ const FORM_OF: Record<string, { kind: 'task' | 'event'; path: string }> = {
   create_event: { kind: 'event', path: '/calendar?create=1' },
 };
 
-const CueActionCard: React.FC<Props> = ({ proposal, onExecuted, onDismiss, onHandedOff }) => {
+const CueActionCard: React.FC<Props> = ({ proposal, onExecuted, onDismiss, onHandedOff, cardRef }) => {
   const { t } = useTranslation('common');
   const { t: tErr } = useTranslation('errors');
   const { workspaceTz } = useTimezones();
@@ -110,6 +112,8 @@ const CueActionCard: React.FC<Props> = ({ proposal, onExecuted, onDismiss, onHan
   const mapError = (code?: string): string => {
     const c = String(code || '');
     const known: Record<string, string> = {
+      card_expired: t('wiki:history.cardExpired', '오래된 제안이라 실행할 수 없어요. 다시 물어봐 주세요.'),
+      card_dismissed: t('wiki:history.cardDismissed', '이미 넘긴 제안이에요.'),
       only_creator_or_owner: t('qhelper.action.errEventOwner', '만든 사람(또는 관리자)만 바꿀 수 있는 일정이에요.'),
       recurring_use_calendar: t('qhelper.action.errRecurring', '반복 일정은 캘린더에서 직접 옮겨 주세요.'),
       booking_use_actions: t('qhelper.action.errBooking', '상담 예약은 «다른 시간 제안» 으로 바꿔 주세요.'),
@@ -124,7 +128,6 @@ const CueActionCard: React.FC<Props> = ({ proposal, onExecuted, onDismiss, onHan
       cannot_create_meeting_for_private_event: t('qhelper.action.errMeetPrivate', '나만 보기 일정에는 화상회의를 만들 수 없어요. 팀 공개로 바꿔 주세요.'),
       invalid_input: t('qhelper.action.errInput', '입력값을 확인해 주세요.'),
       name_mismatch: t('qhelper.action.errNameMismatch', '입력한 이름이 고객 이름과 달라요.'),
-      card_expired: t('qhelper.action.errCardExpired', '카드가 만료됐어요(10분). Cue 에게 다시 요청해 주세요.'),
       card_used: t('qhelper.action.errCardUsed', '이미 실행한 카드예요.'),
       card_invalid: t('qhelper.action.errCardExpired', '카드가 만료됐어요(10분). Cue 에게 다시 요청해 주세요.'),
       card_mismatch: t('qhelper.action.errCardExpired', '카드가 만료됐어요(10분). Cue 에게 다시 요청해 주세요.'),
@@ -165,7 +168,8 @@ const CueActionCard: React.FC<Props> = ({ proposal, onExecuted, onDismiss, onHan
       const body = isMove
         ? { tool: proposal.tool, params: { moves: movable.map((x) => ({ event_id: x.event_id, date: x.date, ...(x.start_time ? { start_time: x.start_time } : {}) })) } }
         : { tool: proposal.tool, params: card.confirm_name !== undefined ? { ...params, confirm_name: typedName } : params };
-      const res = await apiFetch('/api/cue/execute-action', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      const res = await apiFetch('/api/cue/execute-action', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(cardRef ? { ...body, turn_id: cardRef.turnId, card_idx: cardRef.cardIdx } : body) });
       const j = await res.json();
       if (!res.ok || !j.success) {
         if (res.status === 422 && !card.danger) { setError(t('qhelper.action.errQuota', 'Cue 사용 한도를 초과했어요.')); return; }

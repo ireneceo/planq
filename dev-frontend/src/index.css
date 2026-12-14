@@ -512,3 +512,9 @@ code {
     font-size: max(1rem, 1em);
   }
 }
+
+/* 머리줄 «Cue» 버튼(MobileTopBar)과 같은 문 — 머리줄이 보이는 폭·모드에서는 메뉴 안 Cue · 우하단 버튼의 Q helper 를 숨긴다
+   (docs/CUE_HISTORY_SYNC_DESIGN.md D16 · 2026-12-14). 머리줄이 보이는 술어 = MobileTopBar Bar 와 같다(≤1024 ∧ 탭 모드 아님). */
+@media (max-width: 1024px) {
+  html:not(.pq-tabmode) [data-pq-topbar-dup] { display: none !important; }
+}

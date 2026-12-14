@@ -554,6 +554,8 @@ app.use('/api/notifications', require('./routes/notifications'));
 app.use('/api/messenger', require('./routes/messenger'));   // 메신저 업무 알림 번호 연결(docs/messenger-integration/STEP1_OUTBOUND_NOTIFY_DESIGN.md)
 app.use('/api/feedback', require('./routes/feedback'));
 app.use('/api/cue', require('./routes/cue'));
+// Cue·도움말 대화 기록(본인만 · GET/DELETE threads · PATCH turns · 카드 넘김) — /api/cue 의 기존 경로와 겹치지 않는 고유 꼬리(docs/CUE_HISTORY_SYNC_DESIGN.md)
+app.use('/api/cue', require('./routes/cue_history'));
 app.use('/api/wiki', require('./routes/wiki'));
 app.use('/api/admin/wiki', require('./routes/admin_wiki'));
 // Cue 질문 분석(Fable 판정 B5) — 플랫폼 관리자 전용 · user/business id 없는 원장
@@ -824,6 +826,9 @@ function scheduleNextMidnight() {
     // Cue 질문 보존 — 질문 로그 90일(소급) · 가명 원문 30일 · 주제 통계 400일. 멱등(날짜 기준 삭제).
     try { console.log('[cue-question prune]', JSON.stringify(await require('./services/cueQuestionAnalysis').pruneCueQuestionData())); }
     catch (e) { console.warn('[cue-question prune] failed', e.message); }
+    // Cue 대화 기록 — 멤버에서 빠진 지 30일 지난 워크스페이스 대화 정리(docs/CUE_HISTORY_SYNC_DESIGN.md §1-6). 멱등.
+    try { const r = await require('./services/cueHistory').purgeRemovedMembers(); if (r.threads) console.log('[cue-history purge]', r); }
+    catch (e) { console.warn('[cue-history purge] failed', e.message); }
     // 리퍼럴 — 조건 채운 추천은 추천한 곳에 20% 를 연다(갱신 청구 만들기 전에 — 그 청구에 할인이 실리게) · 오래된 신규 혜택 무효
     try { const r = await require('./services/referral').processDue(); if (r.rewarded || r.held || r.reverted || r.voided || r.errors) console.log('[referral-cron]', r); }
     catch (e) { console.warn('[referral-cron] failed', e.message); }

@@ -92,9 +92,13 @@ export default function CuePanelSection({ surface, subjectId, location, contextP
     return { pathname: location.pathname, search: `?${sp.toString()}` };
   }, [location.pathname, location.search, contextParam?.key, contextParam?.id]);
 
+  // 대화 기록 — 그 대화방/메일 스레드마다 이어지는 대화 1개(서버 정본 · 캐시는 빨리 그리기용 · CUE_HISTORY_SYNC_DESIGN D2·§2-3)
+  const histSurface = surface === 'qtalk' ? 'talk' : surface === 'qmail' ? 'mail' : null;
   const chat = useCueChat({
     isGuest: !user,
     mode: 'workspace',
+    history: user && histSurface && subjectId ? { kind: 'workspace', surface: histSurface, subjectId } : undefined,
+    businessId: user?.business_id ? Number(user.business_id) : null,
     location: effLocation,
     tErr: tErr as unknown as (k: string, d?: string) => string,
     translateError: (code: string) => (

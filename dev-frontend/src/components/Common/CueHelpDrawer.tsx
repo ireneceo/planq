@@ -23,6 +23,7 @@ import { useBackToClose } from '../../hooks/useBackToClose';
 import { mapApiError } from '../../utils/apiError';
 import { fetchWikiContext, fetchWikiCategories, fetchWikiArticles, wikiLang, type WikiArticleSummary, type WikiCategory } from '../../services/wiki';
 import CueTurnList from './CueTurnList';
+import { CueHistoryBar, CueRecentList, CuePastList, OlderBtn, useDrawerHistoryStart } from './CueHistoryList';
 import { useCueChat, cueActionDeepLink } from '../../hooks/useCueChat';
 import { startQhelperHeartbeat, CUE_ASK_EVENT, type CueAskMsg } from '../../utils/cueAsk';
 import { POPOUT_CHANNEL, requestMainNavigate } from './PopoutBridge';
@@ -97,18 +98,19 @@ const CueHelpDrawer: React.FC<{
   const dockManaged = !!user?.business_id && ['owner', 'admin', 'member'].includes(user.business_role || '');
   const [open, setOpen] = useState(standalone); // standalone(/help-popout)은 항상 열림으로 시작
   useEscapeStack(open, () => setOpen(false));
+  const openRef = useRef(open);
+  openRef.current = open;
   const [mode, setMode] = useState<Mode>('workspace'); // N+93 — 첫 탭(워크스페이스 안내)이 디폴트 (Irene)
   // #293 — 피드백에서 "안내로 돌아가기" 는 **왔던 탭**으로 돌아가야 한다.
   //   여태 무조건 qhelper(Q위키) 로 보내서, Cue 에서 들어간 사용자는 "Q위키로 갔는데
   //   화면엔 아까 Cue 에게 물어본 대화가 남아있는" 상태를 봤다(대화는 정상, 탭이 틀렸던 것).
   const [preFeedbackMode, setPreFeedbackMode] = useState<Mode>('workspace');
   // #227 — 대화 동작은 훅(단일 원천)으로. 채팅·메일 우측 패널이 같은 것을 쓴다.
-  const {
-    input, setInput, turns, setTurns, submitting, setSubmitting,
-    submit, sendAnswerFeedback, sendCorrection, onActionExecuted, onActionDismiss,
-  } = useCueChat({
+  // ★ 2026-12-14 대화 기록(docs/CUE_HISTORY_SYNC_DESIGN.md §2-2) — 훅을 **두 벌**: Cue 탭(사용자 × 워크스페이스) · 도움말 탭(사용자 전체).
+  //   탭을 오가도 각자 자기 대화를 든다(옛 setTurns([]) 3곳 삭제 — 탭만 바꿔도 대화가 사라졌다). 문의·피드백 탭은 도움말 쪽 훅의 submitting 을 쓴다.
+  const curBizId = user?.business_id ? Number(user.business_id) : null;
+  const chatOpts = {
     isGuest,
-    mode,
     location,
     tErr: tErr as unknown as (k: string, d?: string) => string,
     translateError: (code: string) => (
@@ -118,7 +120,21 @@ const CueHelpDrawer: React.FC<{
     ),
     // #296 — 전송 후 auto-grow 로 늘어난 높이를 1줄로 되돌린다(안 하면 빈 입력창이 두껍게 남는다).
     onAfterSend: () => { if (inputRef.current) inputRef.current.style.height = ''; },
-  });
+    businessId: curBizId,
+  };
+  const cueChat = useCueChat({ ...chatOpts, mode: 'workspace', history: guestView ? undefined : { kind: 'workspace' } });
+  const helpChat = useCueChat({ ...chatOpts, mode: 'qhelper', history: guestView ? undefined : { kind: 'help' } });
+  const chat = mode === 'workspace' ? cueChat : helpChat;
+  const {
+    input, setInput, turns, submitting, setSubmitting,
+    submit, sendAnswerFeedback, sendCorrection, onActionExecuted, onActionDismiss,
+  } = chat;
+  const histKind: 'workspace' | 'help' | null = guestView ? null : mode === 'workspace' ? 'workspace' : mode === 'qhelper' ? 'help' : null;
+  // 지난 대화 목록 보기(대화 영역을 목록으로 바꾼다 — 새 창 X)
+  const [pastOpen, setPastOpen] = useState(false);
+  useEffect(() => { setPastOpen(false); }, [mode]);
+  // 위로 «이전 대화 더 보기» 로 붙일 때 스크롤 자리 유지(아래 자동 스크롤과 갈린다)
+  const keepScrollRef = useRef<number | null>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const drawerRef = useRef<HTMLDivElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
@@ -205,7 +221,10 @@ const CueHelpDrawer: React.FC<{
   // N+93 — 통합 런처(RightDock)에서 Q helper 선택 시 오픈 (qhelper 모드로 진입)
   useEffect(() => {
     const onOpen = (e: Event) => {
-      if ((e as CustomEvent).detail?.tool === 'qhelper') {
+      const d = (e as CustomEvent).detail;
+      if (d?.tool === 'qhelper') {
+        // 머리줄 «Cue» 버튼은 다시 누르면 닫는다(toggle) — 열려 있을 때 탭을 Cue 로 되돌리지 않는다
+        if (d.toggle && openRef.current) { setOpen(false); return; }
         setMode(guestView ? 'qhelper' : 'workspace');
         setOpen(true);
       }
@@ -335,10 +354,11 @@ const CueHelpDrawer: React.FC<{
     if (tab === 'wiki') setMode('qhelper');
     else if (tab === 'cue' && !guestView) setMode('workspace');
     setOpen(true);
-    if (prefill) setInput(prefill);
+    // 질문은 그 탭의 대화(훅)에 넣는다 — 탭이 둘로 갈렸다(대화 기록)
+    if (prefill) (tab === 'wiki' ? helpChat : tab === 'cue' && !guestView ? cueChat : chat).setInput(prefill);
     // 팝아웃 창이면 사용자가 그 창을 보고 있어야 질문이 전달된 것이다.
     if (standalone) { try { window.focus(); } catch { /* 제스처 밖이면 브라우저가 무시 */ } }
-  }, [guestView, standalone]);
+  }, [guestView, standalone, cueChat, helpChat, chat]);
 
   useEffect(() => {
     const onAsk = (e: Event) => {
@@ -380,8 +400,18 @@ const CueHelpDrawer: React.FC<{
 
   // 답변 도착 시 자동 스크롤
   useEffect(() => {
-    if (bodyRef.current) bodyRef.current.scrollTop = bodyRef.current.scrollHeight;
+    const el = bodyRef.current;
+    if (!el) return;
+    if (keepScrollRef.current != null) { el.scrollTop = el.scrollHeight - keepScrollRef.current; keepScrollRef.current = null; return; }
+    el.scrollTop = el.scrollHeight;
   }, [turns]);
+
+  // 열 때(탭마다 처음 한 번) 12시간 안 대화 잇기 · 다시 열면 다른 기기 것 · 워크스페이스가 바뀌면 Cue 탭 다시(D13)
+  useDrawerHistoryStart({ open, mode, active: !!user && !isGuest, bizId: curBizId, userId: user?.id, cueChat, helpChat, chat, histKind });
+  const loadOlderKeep = () => {
+    if (bodyRef.current) keepScrollRef.current = bodyRef.current.scrollHeight - bodyRef.current.scrollTop;
+    chat.loadOlder();
+  };
 
   // submit · 답변 피드백 · 확인 카드 핸들러 · 딥링크는 모두 useCueChat 로 옮겼다(#227).
 
@@ -574,7 +604,7 @@ const CueHelpDrawer: React.FC<{
           배경 딤은 두지 않는다 — 랜딩을 가리지 않고 옆에 뜨는 느낌(#188). 바깥 클릭은 닫기. */}
       {!standalone && !publicSurface && <Backdrop onClick={() => setOpen(false)} />}
       {!standalone && publicSurface && <PopoverBackdrop onClick={() => setOpen(false)} />}
-      <Drawer ref={drawerRef} $standalone={standalone} $popover={!standalone && publicSurface} role="dialog" aria-label={t('qhelper.title', 'Q helper') as string}>
+      <Drawer ref={drawerRef} data-testid="qhelper-drawer" $standalone={standalone} $popover={!standalone && publicSurface} role="dialog" aria-label={t('qhelper.title', 'Q helper') as string}>
         <Header $safeTop={standalone}>
           <HeaderTitle>
             {/* N+93 — 타이틀은 탭과 무관하게 항상 'Q helper' 고정 (Irene). Sparkle 도 항상 민트. */}
@@ -609,12 +639,12 @@ const CueHelpDrawer: React.FC<{
           // N+93 — 3탭: {워크스페이스명} 안내 → PlanQ 안내 → 문의 남기기 (피드백은 상단 빨간 버튼)
           <ModeSwitch role="tablist">
             <ModeBtn type="button" $active={mode === 'workspace'} $variant="workspace"
-              onClick={() => { setMode('workspace'); setTurns([]); }} role="tab" aria-selected={mode === 'workspace'}>
+              onClick={() => setMode('workspace')} role="tab" aria-selected={mode === 'workspace'} data-testid="qhelper-tab-cue">
               <ModeDot $variant="cue" />
               {tw('drawer.tabCue')}
             </ModeBtn>
             <ModeBtn type="button" $active={mode === 'qhelper'} $variant="qhelper"
-              onClick={() => { setMode('qhelper'); setTurns([]); }} role="tab" aria-selected={mode === 'qhelper'}>
+              onClick={() => setMode('qhelper')} role="tab" aria-selected={mode === 'qhelper'} data-testid="qhelper-tab-wiki">
               <ModeDot $variant="wiki" />
               {tw('drawer.tabWiki')}
             </ModeBtn>
@@ -628,7 +658,7 @@ const CueHelpDrawer: React.FC<{
         {guestView && (
           <ModeSwitch role="tablist">
             <ModeBtn type="button" $active={mode === 'qhelper'} $variant="qhelper"
-              onClick={() => { setMode('qhelper'); setTurns([]); }} role="tab" aria-selected={mode === 'qhelper'}>
+              onClick={() => setMode('qhelper')} role="tab" aria-selected={mode === 'qhelper'} data-testid="qhelper-tab-wiki">
               <ModeDot $variant="wiki" />
               {tw('drawer.tabWiki')}
             </ModeBtn>
@@ -652,9 +682,14 @@ const CueHelpDrawer: React.FC<{
                   ? tw('drawer.tabInquirySub')
                   : tw('drawer.tabWikiSub')}
             </span>
+            {histKind && (
+              <CueHistoryBar listOpen={pastOpen} disabled={submitting}
+                onNew={() => { setPastOpen(false); chat.newThread(); chat.loadRecent(3); window.setTimeout(() => inputRef.current?.focus(), 50); }}
+                onList={() => setPastOpen((v) => !v)} />
+            )}
           </ModeHint>
         )}
-        {mode === 'qhelper' && turns.length === 0 && (
+        {mode === 'qhelper' && turns.length === 0 && !pastOpen && (
           <WikiPanel>
             {/* #146 — 도움말 검색. 검색어가 있으면 결과를, 없으면 이 화면 맥락·카테고리를 보여준다. */}
             <WikiSearchInput
@@ -735,7 +770,7 @@ const CueHelpDrawer: React.FC<{
             </WikiFullLink>
           </WikiPanel>
         )}
-        {mode === 'workspace' && turns.length === 0 && (
+        {mode === 'workspace' && turns.length === 0 && !pastOpen && (
           <QuickChips>
             {[
               { v: 'tasks', label: t('qhelper.cueQuickTasks', '내 업무') },
@@ -755,7 +790,13 @@ const CueHelpDrawer: React.FC<{
           </FeedbackPitch>
         )}
         <Body ref={bodyRef}>
-          {(mode === 'qhelper' || mode === 'workspace') && (
+          {histKind && pastOpen && (
+            <CuePastList kind={histKind} businessId={curBizId} tz={tz} currentId={chat.threadId}
+              onOpen={(id) => { setPastOpen(false); if (id !== chat.threadId) chat.openThread(id); }}
+              onBack={() => setPastOpen(false)}
+              onRemoved={(id) => { if (id === 'all' || id === chat.threadId) chat.newThread(); chat.loadRecent(3); }} />
+          )}
+          {(mode === 'qhelper' || mode === 'workspace') && !pastOpen && (
             turns.length === 0 ? (
               <Empty>
                 <EmptyTitle>
@@ -775,8 +816,15 @@ const CueHelpDrawer: React.FC<{
                     <kbd>⌘</kbd> <kbd>?</kbd> {t('qhelper.toggleHint', '로 언제든 열고 닫기')}
                   </EmptyShortcut>
                 )}
+                {histKind && <CueRecentList rows={chat.recent} tz={tz} onOpen={(id) => chat.openThread(id)} />}
               </Empty>
             ) : (
+              <>
+              {chat.hasMore && (
+                <OlderBtn type="button" onClick={loadOlderKeep} disabled={chat.loadingHistory} data-testid="cue-history-older">
+                  {tw('history.older', '이전 대화 더 보기')}
+                </OlderBtn>
+              )}
               <CueTurnList
                 turns={turns}
                 mode={mode}
@@ -788,6 +836,7 @@ const CueHelpDrawer: React.FC<{
                 onOpenResult={openActionResult}
                 onOpenSource={(slug) => openWikiPath(`/guide/a/${slug}`)}
               />
+              </>
             )
           )}
           {mode === 'feedback' && (
@@ -951,7 +1000,7 @@ const CueHelpDrawer: React.FC<{
           )}
         </Body>
         <Footer>
-          {(mode === 'qhelper' || mode === 'workspace') && (
+          {(mode === 'qhelper' || mode === 'workspace') && !pastOpen && (
             // N+93 — Q Talk 컴포저와 동일: 전송 아이콘이 입력란 안. 2026-12-07 파일 붙이기와 함께 CueComposer 로 뺐다(god-file 래칫).
             <CueComposer input={input} setInput={setInput} submit={submit} submitting={submitting} inputRef={inputRef}
               attachBusinessId={canAttach && mode === 'workspace' ? businessId : null} />

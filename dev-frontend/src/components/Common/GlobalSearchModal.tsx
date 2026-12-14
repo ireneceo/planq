@@ -138,13 +138,17 @@ const GlobalSearchModal: React.FC<Props> = ({ open, onClose, businessId, onNavig
         : code === 'rate_limit_day' ? (t('qhelper.rateLimitDay', '오늘 안내 횟수를 초과했습니다. 자세한 내용은 문의 남기기 탭으로 알려주세요.') as string)
           : null
     ),
+    // 대화 기록 — 물을 때마다 드로어 «지난 대화» 에 새 대화로 남는다(검색창 화면 자체는 그대로 · CUE_HISTORY_SYNC_DESIGN §2-3)
+    history: user && scope !== 'admin' ? { kind: 'workspace' } : undefined,
+    businessId: user?.business_id ? Number(user.business_id) : null,
   });
-  const { setInput: setCueInput, submit: cueSubmit, setTurns: setCueTurns } = cue;
+  const { setInput: setCueInput, submit: cueSubmit, newThread: cueNewThread } = cue;
   // 검색어를 바꾸면 Cue 입력도 따라간다 — 사용자가 친 문장이 곧 질문이다.
   useEffect(() => { setCueInput(query); }, [query, setCueInput]);
   // 모달을 닫으면 대화를 비운다. 다음에 열었을 때 옛 답이 남아 있으면
   //   "왜 내가 안 물은 답이 있지" 가 된다 — 검색창은 매번 새로 시작하는 자리다.
-  useEffect(() => { if (!open) setCueTurns([]); }, [open, setCueTurns]);
+  //   (대화 기록: 닫으면 새 대화로 — 다음 질문이 지난 검색의 대화에 이어 붙지 않게. 지난 것은 드로어 «지난 대화» 에)
+  useEffect(() => { if (!open) cueNewThread(); }, [open, cueNewThread]);
 
   useBodyScrollLock(open);
   useEscapeStack(open, onClose);
@@ -426,8 +430,10 @@ const Backdrop = styled.div`
   position: fixed; inset: var(--pq-popup-top, 0px) 0 0; background: rgba(15,23,42,0.5);
   display: flex; align-items: flex-start; justify-content: center;
   padding-top: 80px; z-index: 1100;
-  /* 폰·태블릿은 좌측 메뉴(10060)에서 열린다 — 메뉴를 닫지 않고 그 위에 (2026-10-19) */
-  @media (max-width: 1024px) { z-index: 10070; }
+  /* 폰·태블릿: 열린 메뉴(10060)·메뉴 막(10055) **아래**, 다른 위로 뜨는 창(≤10000) 위 (2026-12-14 · CUE_HISTORY_SYNC_DESIGN §5).
+     옛 10070(2026-10-19 «메뉴를 닫지 않고 그 위에»)은 폐기 — 검색창은 머리줄 아래부터라 햄버거가 눌리는데, 누르면 메뉴가
+     검색창 뒤로 열려 아무 일 없어 보였다(Irene «팝업 위치 잘못된 거지?»). 검색을 열 때는 MainLayout openSearch 가 메뉴를 닫는다. */
+  @media (max-width: 1024px) { z-index: 10050; }
   @media (max-width: 640px) { padding-top: 0; align-items: stretch; }
 `;
 const Dialog = styled.div`

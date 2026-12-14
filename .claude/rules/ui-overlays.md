@@ -111,6 +111,9 @@ useBodyScrollLock(open);                 // ★ **가운데 모달에만.** 우�
   `inset:0`/`top:0` 대신 `inset: var(--pq-popup-top, 0px) 0 0`(조각 `theme/layout.popupTop`). 값은 index.css 한 곳: 미러 모드(앱 머리줄이 있는 화면, `html.pq-main-shell`) = `--pq-chrome-bottom`, 탭 모드·팝아웃·공개 화면 = 0(탭 모드 데스크탑은 종전처럼 전면).
   창 머리의 상태바 여백은 `--pq-popup-safe-pad`(머리줄 아래면 0). 열린 햄버거 메뉴는 창들보다 위(10060). `belowTabs` 도 같은 날 `--pq-panel-top` 으로 맞췄다(폰에서 Q task 우측 패널이 머리줄 뒤로 깔렸다).
   가드 `--category=popuptop`(z>99 + 화면 맨 위 고정 = 실패, 이유 붙은 허용 목록만 예외 — 투명 바깥클릭 막·이미지 보기·공개 화면·약관 재동의). 팝오버/드롭다운은 앵커가 다르다.
+- **검색창(⌘K·메뉴 «검색»)은 열린 햄버거 메뉴보다 아래다** (2026-12-14, Irene «모바일에서 검색팝업 열면 좌측 메뉴가 팝업 뒤로 열리는데 … 팝업 위치 잘못된 거지?») —
+  ≤1024 검색 막 z **10050** < 메뉴 막 10055 < 열린 메뉴 10060 < 알림 드롭다운 10070. 검색창은 머리줄 아래라 햄버거가 눌리므로 메뉴가 **위로** 와야 한다.
+  메뉴에서 검색을 열면 메뉴를 닫는다(`MainLayout.openSearch` 한 함수 — ⌘K·메뉴 둘 다). 회귀 `--suite cuehistory` ②(옛 10070 양성 대조군).
 - 재발은 가드가 막는다: `node scripts/guard-invariants.js --category=overlaytop`
   (`position:fixed` + `right:0` 인 styled 의 `top` 이 토큰이 아니면 실패).
 - 실브라우저 회귀: `node scripts/e2e/run.js --suite tabletchrome` (9 뷰포트 + **네이티브 상태바 모사**).

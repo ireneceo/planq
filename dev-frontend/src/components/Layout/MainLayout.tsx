@@ -846,6 +846,9 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children, tabMode: tabModeProp 
   const isMobileNav = useMediaQuery('(max-width: 1024px)');
   const [isCollapsed, setIsCollapsed] = useState(() => readLS(LS_COLLAPSED, false));
   const [searchOpen, setSearchOpen] = useState(false);
+  // 검색을 여는 길은 이 함수 하나 — 폰·태블릿에서 열린 메뉴를 닫고 연다(docs/CUE_HISTORY_SYNC_DESIGN.md §5 · Irene 2026-12-14
+  //   «검색팝업 열면 좌측 메뉴가 팝업 뒤로 열리는데»). 검색 막은 ≤1024 에서 메뉴(10060) 아래(10050)라 검색 중 햄버거를 누르면 메뉴가 위로 온다.
+  const openSearch = useCallback(() => { setSidebarOpen(false); setSearchOpen(true); }, []);
   // N+63 — 사이드바 user 메뉴 (avatar 클릭 popover). LanguageSelector + 프로필 link + 로그아웃 통합.
   // 옛 SidebarFooter 가 3블록 (Language + UserInfo + Logout) 으로 공간 차지 → avatar 1줄로 압축.
   const [userMenuOpen, setUserMenuOpen] = useState(false);
@@ -998,12 +1001,12 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children, tabMode: tabModeProp 
     const onKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && (e.key === 'k' || e.key === 'K')) {
         e.preventDefault();
-        setSearchOpen(true);
+        openSearch();
       }
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
-  }, []);
+  }, [openSearch]);
 
   // 모바일 사이드바 열림 시 배경 스크롤 잠금
   useBodyScrollLock(sidebarOpen);
@@ -1208,6 +1211,8 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children, tabMode: tabModeProp 
         onMarkAllRead={markWhatsNewSeen} onItemRead={markWhatsNewRead} />
       {/* 폰·태블릿 머리줄 — [메뉴] 로고 [메일][Q talk]. 배지·보이는가는 사이드바와 같은 값(MobileTopBar 머리말) */}
       <MobileTopBar tabMode={tabMode} onMenu={() => setSidebarOpen(true)} recording={!!mirrorRecording}
+        showCue={hasBiz('owner', 'member', 'client')}
+        onCue={() => { setSidebarOpen(false); launchDockTool('qhelper', { toggle: true }); }}
         showTalk={show('/talk')} showMail={show('/mail')} talkCount={talkUnreadCount} mailCount={mailMenuCount} />
 
       <Overlay $show={sidebarOpen} onClick={() => setSidebarOpen(false)} /><NavHoverTip />
@@ -1286,7 +1291,7 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children, tabMode: tabModeProp 
             <GlobalSearchTrigger
               type="button"
               data-testid="nav-search"
-              onClick={() => setSearchOpen(true)}
+              onClick={openSearch}
               title={t('nav.globalSearch', '통합 검색') as string}
             >
               <SearchIconSvg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -1296,9 +1301,11 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children, tabMode: tabModeProp 
               <SearchPlaceholder>{t('nav.globalSearch', '검색')}</SearchPlaceholder>
               <SearchKbd>⌘K</SearchKbd>
             </GlobalSearchTrigger>
-            <QuickDivider aria-hidden="true" />
+            {/* 폰·태블릿(머리줄이 보일 때)은 머리줄 «Cue» 버튼이 같은 문 — 여기서는 숨긴다(index.css data-pq-topbar-dup · D16) */}
+            <QuickDivider aria-hidden="true" data-pq-topbar-dup="" />
             <CueTrigger
               type="button"
+              data-pq-topbar-dup=""
               data-testid="nav-cue"
               /* 메뉴에서 Cue 를 열면 메뉴는 닫는다 — 열린 채로 두면 헤더에 X(메뉴 닫기)가 남은 채
                  Cue 창이 떠서 무엇을 닫는 버튼인지 알 수 없었다 (#441). */

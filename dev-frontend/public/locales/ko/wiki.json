@@ -47,5 +47,29 @@
       "pricing": "요금",
       "settings": "설정·권한"
     }
+  },
+  "history": {
+    "new": "새 대화",
+    "list": "지난 대화",
+    "recent": "최근 대화",
+    "back": "대화로 돌아가기",
+    "empty": "아직 지난 대화가 없어요",
+    "more": "더 보기",
+    "older": "이전 대화 더 보기",
+    "delete": "지우기",
+    "deleteTitle": "이 대화를 지울까요?",
+    "deleteBody": "«{{title}}» 대화가 모든 기기에서 지워지고 되돌릴 수 없어요.",
+    "clearAll": "전체 지우기",
+    "clearTitleCue": "이 워크스페이스의 Cue 대화를 모두 지울까요?",
+    "clearTitleHelp": "도움말 대화를 모두 지울까요?",
+    "clearBody_one": "대화 {{count}}개가 모든 기기에서 지워지고 되돌릴 수 없어요.",
+    "clearBody_other": "대화 {{count}}개가 모든 기기에서 지워지고 되돌릴 수 없어요.",
+    "notSaved": "이 답은 저장되지 못했어요",
+    "cardExpired": "오래된 제안이라 실행할 수 없어요. 다시 물어봐 주세요.",
+    "cardDismissed": "이미 넘긴 제안이에요.",
+    "loadFailed": "지난 대화를 불러오지 못했어요",
+    "retry": "다시 시도",
+    "onlyYou": "이 대화는 나만 볼 수 있어요",
+    "clearBodyCue": "이 워크스페이스의 Cue 대화가 채팅·메일 옆 Cue 대화까지 모든 기기에서 지워지고 되돌릴 수 없어요."
   }
 }

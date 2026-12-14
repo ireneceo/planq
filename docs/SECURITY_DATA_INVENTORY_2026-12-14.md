@@ -54,6 +54,7 @@ users.email·phone·secondary_email · clients.phone·invite_email·billing_cont
 - 업무·채팅(messages 1,587)·문서·메모·메일 본문(email_messages 12,487)·업무 노트 — 사용자가 «서버 비번: …» 을 적으면 **평문 저장, 워크스페이스 멤버가 읽음**.
 - 현재 장치: `services/secretMask.js` — **외부 AI 프롬프트로 나갈 때만** 가림(저장은 평문, 스스로 «보관소가 아니다» 라고 적어 둠). 서술형·이미지·첨부는 못 잡음.
 - 번역 캐시(`messages.translations`·`email_messages.translations`)·임베딩(`kb_chunks.embedding`·`email_messages.faq_embedding`)은 원문 사본이다.
+- **Cue 대화 기록(`cue_turns.q`·`a` — 2026-12-14 추가)** — S4. 질문과 답(답에는 업무·메일·채팅 내용이 요약돼 들어간다)을 평문으로 둔다. 읽는 사람은 **본인뿐**(대표·관리자·대리 로그인 못 봄), 멤버에서 빠지면 바로 닫히고 30일 뒤 지움 · 본인이 한 대화/전체 지우기. 붙인 파일은 번호·이름만(본문 없음). 개인정보 처리방침에 «AI 대화 보관» 문구가 필요한지 운영 반영 전 확인(설계 §6 끝).
 
 ## 5. 저장소 단위
 | 저장소 | 상태 |

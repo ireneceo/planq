@@ -89,3 +89,9 @@ paths:
 - 직원 전용(`is_internal=1` — 고객·게스트 술어가 닫는다) · 방송은 **`message:system` 을 `conv:<id>:staff` 에만**(message:new 아님 → 토스트·안읽음·목록 미리보기·소리 0) · `last_message_at`·notify 안 건드림.
 - **안읽음·미리보기 SQL 은 `utils/messageVisibility.countedSql`** 한 벌(staff/clientVisibleSql 직접 호출은 가드가 막는다). 직원 쪽 읽기(업무 추출·AI 도구·검색·응답 통계·상담 «답할 차례»·Cue 문맥·고객 타임라인)는 `kind <> 'system'`. 편집·삭제·고정·반응·첨부·답장 대상은 409/없음.
 - 화면 `pages/QTalk/chatLines.tsx` `SystemLineRow`(meta.system → i18n `qtalk:system.*`, 모르는 type 은 body).
+
+## Cue 대화 기록 동기화 (2026-12-14 · `docs/CUE_HISTORY_SYNC_DESIGN.md`)
+- 저장은 `/api/cue/help` 끝 한 곳 → `user:N` 방에 `cue:history_changed`(번호만 — 본문은 싣지 않는다) → 받은 기기가 HTTP 로 다시 읽는다. 창 복귀(visibilitychange)·`socket:reconnected` 도 다시 읽기.
+- 흘려 받는 중 온 신호는 끝난 뒤 처리(`pendingSignalRef`) — 받는 중 덮으면 쓰던 답이 사라진다. 보낸 기기 자신은 turn_id 로 건너뛴다.
+- 회귀 `--suite cuehistory` ③(폰 두 대 · 새로고침 없이 ≤10초).
+
