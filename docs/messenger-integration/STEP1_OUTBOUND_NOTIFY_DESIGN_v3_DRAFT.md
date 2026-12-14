@@ -182,3 +182,8 @@
 - **차단 2** 체험 대표 연결 좁힘(`contacts.eligibility` → 'paid'|'trial'|null): 이메일 확인 계정만 · 예약과 같은 술어(체험 중 ∧ 종료 전 ∧ 무료 아님 ∧ 면제 아님) · 체험 갈래 전용 하루 몫(사람 3 · 플랫폼 `MESSENGER_VERIFY_TRIAL_DAILY_MAX` 기본 50 — 플랫폼 200 안에서) · `messenger_verify_logs.branch` 칸(migrate-messenger 멱등).
 - 비차단 반영: 일시 사유(paused 30분·no_key/budget 60분·user_daily_cap 180분)는 queued 로 다시(48시간 안) · 이미 끝난 체험은 no_longer_valid · health-check external «in_flight 10분 초과 0건»(양성 대조 확인) · 카카오 양식 값은 늘 한국어.
 - 남은 비차단(이번에 안 함): 하루 3통·예산 «세고 → 보냄» 겹침 1~2통(금액 미미) · pay_overdue 반려 시 «그 전에 결제하시면…» 뺀 변형 준비 · **배포 전 운영 `messenger_contacts` 0건 확인**(동의 범위).
+
+### 8-2. 키·양식 넣는 길 (2026-12-14 · Irene 요청)
+- `scripts/set-solapi-env.sh <keys|templates|check> [--dev]` — 서버 창에서 직접(대화형). keys = API Key·Secret(안 보이게)·PFID(+ 개발서버면 허용 번호) · templates = 심사 통과 양식 ID 9종(Enter 건너뜀) · check = 값 없이 상태.
+  운영은 ssh 표준입력으로만 · .env 사본 · 권한 유지 · 아무것도 보내지 않음. 시험(임시 .env): 빈 상태 → 키 → 양식 3종 → «켜짐 예·연결 열림 예» · 따옴표·$ 든 값 그대로 · 다시 넣으면 덮어씀 · 빈 값 거절.
+- 순서(카카오 비즈니스 채널 심사 승인 뒤): ① 솔라피 채널 연동 다시 → ② API Key 발급 → ③ `keys --dev` (개발) → ④ 양식 9종 심사 신청(§8 문구·버튼 경로 `#{경로}`) → ⑤ 통과한 것부터 `templates --dev` → 개발 허용 번호로 1통씩 확인 → ⑥ 운영은 v3 배포 뒤 `keys`·`templates`(배포 전 운영 messenger_contacts 0건 확인).
