@@ -881,7 +881,7 @@
 
 ### Irene 할 일
 - ✔ 애플 개발자 사이트 위젯 앱 ID 등록 (todomxee6mm4) — 2026-12-13 Irene «이미 다 돼 있었음»: App ID app.planq.Widget·App Group·프로필 planq_widget_appstore(~2027-08-25)·Codemagic 프로필 들어옴
-  - 정정(12-14): 실제로는 맥 크롬이 12-12 12:45~12:48 에 처음 만들었다(«처음엔 목록에 없었음») — App ID 새로 · App Group 연결 · 프로필 생성 · Codemagic 추가(참조 이름 planq_widget_appstore). codemagic.yaml 은 bundle_identifier app.planq 로 app.planq.* 를 같이 가져오므로 고칠 것 없음. 확인 카드 todomxmquj82(옛 tid 는 상황판에 없어 새 번호로 올라감).
+  - 정정(12-14): 실제로는 맥 크롬이 12-12 12:45~12:48 에 처음 만들었다(«처음엔 목록에 없었음») — App ID 새로 · App Group 연결 · 프로필 생성 · Codemagic 추가(참조 이름 planq_widget_appstore). codemagic.yaml 은 bundle_identifier app.planq 로 app.planq.* 를 같이 가져오므로 고칠 것 없음. 확인 카드 todomxmquj82(옛 tid 는 상황판에 없어 새 번호로 올라감). → Irene 12-14 «했어요»: 위젯 든 빌드 #25 성공으로 App ID·프로필 정상 확인 — 끝.
 - ✔ Codemagic «PlanQ iOS — TestFlight» 빌드 시작함 (카드 todomxlfkpjn · 2026-12-13 17:1x) — then: 실패면 로그 보고 Swift 고침, 성공이면 폰 확인 안내
 
 ### ✅ Codemagic 아이폰 빌드 #25 성공 (2026-12-14 · main 9662bf1 ⊇ 6ff3dce6f · 4분 8초) — 위젯 타깃은 App 의 Embed Foundation Extensions 에 들어 있어 성공 빌드 = 위젯 든 IPA · publishing app_store_connect(submit_to_testflight false = 내부 테스터용 업로드, 실패면 빌드가 빨강) · 로그 원문은 이 서버에서 못 읽음(Codemagic 열쇠 없음) · 남은 것: 폰에서 위젯 확인(확인할 곳) · 2차 «완료 체크»(Fable 설계부터)
