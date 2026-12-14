@@ -229,4 +229,5 @@ module.exports = {
   DAY_KEYS, DEFAULT_SCHEDULE, WorkHoursError,
   isValidTimezone, normalize, normalizeSchedule, wallClock, hoursState, offState,
   loadSetting, plain, isOffNow, passReason, gate, enabledUserIds, suggest,
+  isHoliday, isOnLeave,   // 매일 아침 요약(services/dailyBriefCron)이 같은 판정을 쓴다
 };

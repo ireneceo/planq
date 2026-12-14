@@ -1,5 +1,12 @@
 # Fable 게이트 대기열 → **판정 기록 보관소** (2026-10-08 부터)
 
+### 2026-12-14 매일 아침 요약 알림(daily_brief) — 정기업무 아침 알림 합치기·워크스페이스마다 켜고 끄기 — 방 48c335ef · 설계 DESIGN-READY · 완료 검증 1차 FAIL → 2차 VERDICT: PASS
+- 설계 `docs/DAILY_BRIEF_DESIGN.md`(결정 8개 Fable 권고대로 — 기본 켜짐·합침·종+푸시만·09시/근무 시작·숫자만·notification_prefs·장부 UNIQUE).
+- 1차 차단: ① 운영 배포 순서상 sync-database 가 모델로 표를 먼저 만들어 UNIQUE 없음(임시 표 재현: 같은 키 2행) ② rollout 행 created_at 이 20시간 가드에 걸려 저녁 배포 다음 날 요약+정기업무 알림 0(재현).
+- 고침: 모델 indexes · 마이그레이션이 빠진 인덱스 채움(중복은 이른 것만) · 슬롯 sync 앞 · rolloutDate(가장 최근 UTC 00:00 기준) · 가드에서 rollout 제외 + 12시간.
+- 2차 근거(Fable 실측): sync 먼저/마이그 먼저/인덱스 없는 표 세 경로 모두 UNIQUE · 중복 INSERT 1062 · 저녁 배포 다음 날 sent 1(동시 2회 1) · 대조 3개 · rolloutDate 14 시간대×72시간 15분 간격 4032 조합 상실 0·중복 0.
+- 배포 주의(비차단): 운영 서버 시계 UTC 확인(`date`) · KST 08:50~09:10 배포 피하기(그날 1회 중복 가능) · 마이그레이션과 reload 가 날을 넘기지 않게.
+
 ### 2026-12-13 SNS 한/영 계정 분리·캐러셀·인스타 통합 로그인·글 품질 판 2 — 방 881df350 · 설계 `docs/SNS_LANG_CAROUSEL_DESIGN.md`(NEEDS-DECISION 1 — 영어 영상, 기본값 A) · 완료 검증 1차 FAIL → 고침 07ccae770·c942689cb·5e5fdc1d1 → **2차 VERDICT: PASS**
 - 1차 차단: ① [다시 달기] 즉시 실행 + 2분 followUp 겹침 → 첫 답글 2번(재현) ② Threads scope 에 threads_manage_replies 없음 → 답글이 실제로 성공할 길 없음. 비차단: LinkedIn 댓글 escape(`utm\_`)·w_organization_social_feed · 숫자 단위 무시·안 쓴 훅 미검사 · self_check.passed 늘 false · v1 카드 다시 보내기 고리 · IG sent_media_count · 확인 창 답글 전문 · 화면 카나리 없음 · 롤백 문서 한 줄.
 - 고침: reply_claimed_at 점유(조건부 UPDATE · 15분 넘으면 failed reply_unknown stale_claim + 알림, 자동 재발송 없음) · scope 추가 · 나머지 비차단 전부.

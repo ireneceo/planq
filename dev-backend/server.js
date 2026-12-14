@@ -942,6 +942,9 @@ initRetentionCron();
 // 주간 보고 자동 박제 cron (매시간 0분)
 const { initWeeklyReviewCron } = require('./services/weeklyReviewCron');
 initWeeklyReviewCron();
+// 2026-12-14 매일 아침 요약 알림 (매시 5·35분 · 워크스페이스 시간대 09시 / 근무시간 시작 · docs/DAILY_BRIEF_DESIGN.md)
+const { initDailyBriefCron } = require('./services/dailyBriefCron');
+initDailyBriefCron(io);
 // R3 — 단위 보고서 주/월 경계 자동확정 (직전 기간, 멱등)
 const { initReportUnitCron } = require('./services/reportUnitCron');
 initReportUnitCron();

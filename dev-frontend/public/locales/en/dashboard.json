@@ -201,7 +201,12 @@
     "dueTodayShort": "due today",
     "blockingWhy": "Blocked until you approve",
     "nothing": "No new context since yesterday",
-    "allDay": "All day"
+    "allDay": "All day",
+    "morning": {
+      "label": "Morning alert",
+      "hint": "On workday mornings we tell you how many tasks and items to check you have today. Nothing is sent when all are zero.",
+      "saveFailed": "Could not save. Please try again."
+    }
   },
   "onboarding": {
     "title": "Get more out of PlanQ",

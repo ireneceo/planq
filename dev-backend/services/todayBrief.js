@@ -97,4 +97,67 @@ async function todayEventsOf(calListWhere, today, todayStart, tomorrowStart) {
   return todayEvents;
 }
 
-module.exports = { visibleCalendarWhere, startOfDayUtc, dueSoonWhere, todayEventsOf };
+/** 월요일 시작 주 범위 ('YYYY-MM-DD' → {monday, sunday}) */
+function weekRange(todayStr) {
+  const d = new Date(`${todayStr}T00:00:00Z`);
+  const dow = (d.getUTCDay() + 6) % 7;               // 월=0
+  const mon = new Date(d.getTime() - dow * 86400000);
+  const sun = new Date(mon.getTime() + 6 * 86400000);
+  return { monday: mon.toISOString().slice(0, 10), sunday: sun.toISOString().slice(0, 10) };
+}
+
+/**
+ * 오늘 처리 필요 = 이번 주 내 담당 집합 중 **마감이 오늘 이하**(지연 포함) 인 활성 업무 수.
+ * 오늘의 업무 리뷰(today_tasks)와 매일 아침 요약 알림(services/dailyBriefCron)이 **같이 쓴다**(공식 한 벌).
+ */
+function todayTaskCount(userId, bizIds, today) {
+  const { Task } = require('../models');
+  const { myAssignedWeekWhere } = require('./weekTaskSet');
+  const { monday, sunday } = weekRange(today);
+  return Task.count({
+    where: {
+      business_id: { [Op.in]: bizIds },
+      status: { [Op.notIn]: ['completed', 'canceled', 'on_hold'] },
+      [Op.and]: [myAssignedWeekWhere(userId, monday, sunday)],
+      due_date: { [Op.lte]: today },
+    },
+  });
+}
+
+/**
+ * 매일 아침 요약 숫자 (docs/DAILY_BRIEF_DESIGN.md §5) — 화면과 같은 함수만 부른다.
+ *   today_tasks = todayTaskCount(오늘 리뷰와 같은 식) · todo_total = computeTodo().total(확인 필요 배지와 같은 수)
+ *   today_events = todayEventsOf 길이 · recurring_new = 지난 24시간 매일 생성이 만든 내 담당 정기업무 회차
+ * @param user  { id, language, platform_role } — 요청 값이 아니라 DB 에서 읽은 사람
+ */
+async function briefCounts(user, businessId, tz, now = new Date()) {
+  const { Task } = require('../models');
+  const { dateStrInTz } = require('../utils/datetime');
+  const { computeTodo } = require('../routes/dashboard');
+  const today = dateStrInTz(now, tz);
+  const todayStart = startOfDayUtc(today, tz);
+  const tomorrowStart = new Date(todayStart.getTime() + 86400000);
+  const [todayTasks, todo, calWhere, recurringNew] = await Promise.all([
+    todayTaskCount(user.id, [businessId], today),
+    computeTodo(user, businessId),
+    visibleCalendarWhere(user.id, [businessId]),
+    Task.count({
+      where: {
+        business_id: businessId, assignee_id: user.id,
+        recurrence_parent_id: { [Op.ne]: null },
+        status: { [Op.notIn]: ['completed', 'canceled'] },
+        created_at: { [Op.gte]: new Date(now.getTime() - 86400000), [Op.lte]: now },
+      },
+    }),
+  ]);
+  const events = await todayEventsOf(calWhere, today, todayStart, tomorrowStart);
+  return {
+    today: today,
+    today_tasks: todayTasks,
+    todo_total: Number(todo && todo.total) || 0,
+    today_events: events.length,
+    recurring_new: recurringNew,
+  };
+}
+
+module.exports = { visibleCalendarWhere, startOfDayUtc, dueSoonWhere, todayEventsOf, weekRange, todayTaskCount, briefCounts };

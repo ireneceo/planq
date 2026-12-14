@@ -8,12 +8,14 @@
 //   펼치지 않아도 "오늘 뭐가 있나" 는 알 수 있어야 열어볼 마음이 생긴다.
 // ★ 탭으로 나누지 않는다(Irene). 한 흐름으로 읽는 브리핑이다.
 // ★ 저장하지 않는다. 날짜별 이력도 없다 — 열 때마다 지금 상태로 계산한다.
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
 import { apiFetch } from '../../contexts/AuthContext';
 import { formatClock } from '../../utils/dateFormat';
+import AutoSaveField from '../Common/AutoSaveField';
+import { Switch, SwitchKnob } from '../Common/switchShell';
 
 const OPEN_KEY = 'planq.todayReview.open';
 
@@ -34,9 +36,10 @@ interface ReviewEvent { id: number; title: string; start_at: string; all_day: bo
 interface ReviewBlocks { inbound: ReviewChange[]; urgent: ReviewFocus[]; blocking: ReviewFocus[]; moved: ReviewChange[]; today_events?: ReviewEvent[]; }
 interface ReviewData { counts: ReviewCounts; blocks: ReviewBlocks; today?: string; }
 
-interface Props { businessId: number | null; refreshKey?: number; }
+// hideMorning — 고객(Client)은 매일 아침 요약 대상이 아니다(서버 크론이 활성 멤버만 본다) → 스위치를 그리지 않는다
+interface Props { businessId: number | null; refreshKey?: number; hideMorning?: boolean; }
 
-const TodayReview: React.FC<Props> = ({ businessId, refreshKey }) => {
+const TodayReview: React.FC<Props> = ({ businessId, refreshKey, hideMorning }) => {
   const { t } = useTranslation('dashboard');
   const [open, setOpen] = useState<boolean>(() => {
     try { return localStorage.getItem(OPEN_KEY) === '1'; } catch { return false; }
@@ -57,6 +60,50 @@ const TodayReview: React.FC<Props> = ({ businessId, refreshKey }) => {
   }, [businessId]);
 
   useEffect(() => { void load(); }, [load, refreshKey]);
+
+  // ── 매일 아침 알림 받기 (2026-12-14 · docs/DAILY_BRIEF_DESIGN.md §6) ──
+  //   값은 알림 설정 매트릭스의 «매일 아침 요약» 줄(notification_prefs daily_brief × 종·푸시)과 같은 것이다 — 따로 저장하지 않는다.
+  //   켜짐 = 종 또는 푸시가 켜짐. 누르면 두 칸을 같은 값으로(PUT 2회). 이 워크스페이스에만.
+  const [morning, setMorning] = useState<boolean | null>(null);
+  const [morningErr, setMorningErr] = useState(false);
+  const morningRef = useRef<boolean | null>(null);
+  morningRef.current = morning;
+  const loadMorning = useCallback(async () => {
+    if (!businessId || hideMorning) return;
+    const r = await apiFetch(`/api/notifications/prefs?business_id=${businessId}`);
+    if (!r.ok) return;
+    const j = await r.json().catch(() => null);
+    const row = j?.data?.matrix?.daily_brief;
+    if (row) setMorning(!!(row.inbox || row.push));
+  }, [businessId, hideMorning]);
+  useEffect(() => { void loadMorning(); }, [loadMorning]);
+  useEffect(() => {
+    const onChanged = (e: Event) => {
+      if ((e as CustomEvent<{ source?: string }>).detail?.source !== 'today-review') void loadMorning();
+    };
+    window.addEventListener('planq:notif-prefs-changed', onChanged);
+    return () => window.removeEventListener('planq:notif-prefs-changed', onChanged);
+  }, [loadMorning]);
+  const persistMorning = async () => {
+    const next = morningRef.current;
+    if (next === null || !businessId) return;
+    setMorningErr(false);
+    try {
+      for (const channel of ['inbox', 'push']) {
+        const r = await apiFetch('/api/notifications/prefs', {
+          method: 'PUT', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ business_id: businessId, event_kind: 'daily_brief', channel, enabled: next }),
+        });
+        const j = await r.json().catch(() => null);
+        if (!r.ok || !j?.success) throw new Error(j?.message || 'save_failed');
+      }
+      window.dispatchEvent(new CustomEvent('planq:notif-prefs-changed', { detail: { source: 'today-review' } }));
+    } catch (e) {
+      setMorning(!next);            // 원복 — 화면이 서버와 다른 값을 보이면 안 된다
+      setMorningErr(true);
+      throw e;                      // 래퍼가 ! 뱃지를 띄우려면 던져야 한다
+    }
+  };
 
   const toggle = () => {
     setOpen((v) => {
@@ -94,6 +141,7 @@ const TodayReview: React.FC<Props> = ({ businessId, refreshKey }) => {
 
   return (
     <Wrap>
+      <HeadRow>
       <Head type="button" onClick={toggle} aria-expanded={open} data-testid="today-review-toggle">
         <Chevron $open={open} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
           <polyline points="9 18 15 12 9 6" />
@@ -109,6 +157,21 @@ const TodayReview: React.FC<Props> = ({ businessId, refreshKey }) => {
           )}
         </SummaryRow>
       </Head>
+      {/* 머리줄 버튼(접기) 밖에 둔다 — 버튼 안 버튼은 안 되고, 누를 때 접기를 건드리지 않게 */}
+      {!hideMorning && morning !== null && (
+        <Morning title={t('review.morning.hint', '근무일 아침에 오늘 업무·확인 필요 수를 알려 드려요. 0건이면 보내지 않아요.') as string}>
+          <MorningLabel id="today-review-morning-label">{t('review.morning.label', '매일 아침 알림 받기')}</MorningLabel>
+          <AutoSaveField type="toggle" onSave={persistMorning}>
+            <Switch type="button" role="switch" aria-checked={morning} $on={morning}
+              aria-labelledby="today-review-morning-label" data-testid="today-review-morning"
+              onClick={() => setMorning((v) => !v)}>
+              <SwitchKnob $on={morning} />
+            </Switch>
+          </AutoSaveField>
+        </Morning>
+      )}
+      </HeadRow>
+      {morningErr && <MorningErr role="alert">{t('review.morning.saveFailed', '저장하지 못했어요. 다시 눌러 주세요.')}</MorningErr>}
 
       {open && (
         <Body>
@@ -193,6 +256,9 @@ const TodayReview: React.FC<Props> = ({ businessId, refreshKey }) => {
           {b && !b.inbound.length && !b.urgent.length && !b.blocking.length && !b.moved.length && !(b.today_events?.length) && (
             <Section><Quiet>{t('review.nothing', '어제 이후 새로 볼 맥락이 없어요')}</Quiet></Section>
           )}
+          {!hideMorning && morning !== null && (
+            <MorningHint>{t('review.morning.hint', '근무일 아침에 오늘 업무·확인 필요 수를 알려 드려요. 0건이면 보내지 않아요.')}</MorningHint>
+          )}
         </Body>
       )}
     </Wrap>
@@ -224,8 +290,20 @@ const Wrap = styled.section`
   background:#FFFFFF; border:1px solid #E2E8F0; border-radius:12px;
   margin-bottom:14px; overflow:hidden;
 `;
+const HeadRow = styled.div`
+  display:flex; align-items:center; &:hover { background:#F8FAFC; }
+  @media (max-width: 640px) { flex-wrap:wrap; }
+`;
+// 폰: 요약 알약이 한 줄 폭을 다 쓰게 스위치는 머리줄 아래 오른쪽 한 줄로 내린다(옆에 두면 알약이 세로로 쌓였다)
+const Morning = styled.div`
+  display:flex; align-items:center; gap:6px; flex-shrink:0; padding:0 14px 0 4px;
+  @media (max-width: 640px) { flex-basis:100%; justify-content:flex-end; padding:0 14px 10px; margin-top:-4px; }
+`;
+const MorningLabel = styled.span`font-size:0.75rem; color:#64748B; white-space:nowrap;`;
+const MorningHint = styled.div`margin-top:12px; font-size:0.6875rem; color:#94A3B8;`;
+const MorningErr = styled.div`padding:0 14px 10px; font-size:0.75rem; color:#DC2626;`;
 const Head = styled.button`
-  display:flex; align-items:center; gap:8px; width:100%;
+  display:flex; align-items:center; gap:8px; flex:1; min-width:0;
   padding:12px 14px; background:transparent; border:none; cursor:pointer;
   font-family:inherit; text-align:left;
   &:hover { background:#F8FAFC; }

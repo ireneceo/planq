@@ -24,10 +24,12 @@ interface Props {
 
 // 사이클 N+16-C — 'message' (채팅 일반) + 'comment_mention' (업무 댓글 멘션) 신규 토글.
 // 옛 'mention' 은 채팅 @멘션 전용으로 의미 정정. 댓글 멘션은 별도 row.
-type EventKind = 'message' | 'mention' | 'comment_mention' | 'signature' | 'invoice' | 'tax_invoice' | 'task' | 'event' | 'invite' | 'mail' | 'sale' | 'share_expiry' | 'push_fallback' | 'leave' | 'survey' | 'doc_comment' | 'payroll' | 'doc_editor' | 'mail_followup';
+type EventKind = 'message' | 'mention' | 'comment_mention' | 'signature' | 'invoice' | 'tax_invoice' | 'task' | 'event' | 'invite' | 'mail' | 'sale' | 'share_expiry' | 'push_fallback' | 'leave' | 'survey' | 'doc_comment' | 'payroll' | 'doc_editor' | 'mail_followup' | 'daily_brief';
 // 4 채널 — 인박스(영구) / 인앱(우측 상단 토스트) / 디바이스(OS push) / 이메일
 type Channel = 'inbox' | 'chat' | 'push' | 'email';
 type Matrix = Record<EventKind, Record<Channel, boolean>>;
+// 종류마다 «없는 칸» — 서버 services/notificationPrefs KIND_CHANNELS 가 정본(매일 아침 요약 = 종·푸시만). 그 칸은 스위치 대신 «—».
+type Unsupported = Partial<Record<string, string[]>>;
 
 const EVENTS: EventKind[] = [
   'mail',                        // #203 — Q Mail 새 메일 (무엇을 받을지는 메일 계정별 알림 범위 설정)
@@ -36,7 +38,9 @@ const EVENTS: EventKind[] = [
   'comment_mention',              // 업무·문서 댓글 @멘션
   'doc_comment',                 // 문서 새 댓글 (2026-10-15 — «업무» 와 따로 끈다)
   'doc_editor',                  // 문서 공동 편집자로 지정됨 (2026-10-23 — 앱 알림만, 메일 없음)
-  'task', 'event', 'invite',     // 업무·일정·초대
+  'task',
+  'daily_brief',                 // 2026-12-14 매일 아침 요약(오늘 업무·확인 필요·새 정기업무) — 종·푸시만 · 오늘 리뷰 머리 체크와 같은 값
+  'event', 'invite',             // 일정·초대
   'signature', 'invoice', 'tax_invoice', // 청구·서명
   'sale',                        // Q sale — 계정 요청·답 안 한 문의(이후 통화 전사·자동 단계 변경)
   // ★ 2026-10-08 0-H — 서버는 보내는데 끌 수 없던 두 종류(서버 목록이 모델 ENUM 과 갈라져 PUT 이 거절했다).
@@ -70,6 +74,8 @@ const NotificationSettings: React.FC<Props> = ({ businessId }) => {
   const [matrix, setMatrix] = useState<Matrix | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [unsupported, setUnsupported] = useState<Unsupported>({});
+  const [reloadTick, setReloadTick] = useState(0);
 
   useEffect(() => {
     if (!businessId) return;
@@ -81,12 +87,24 @@ const NotificationSettings: React.FC<Props> = ({ businessId }) => {
         if (cancelled) return;
         if (!j.success) throw new Error(j.message || 'load_failed');
         setMatrix(j.data.matrix as Matrix);
+        setUnsupported((j.data.unsupported || {}) as Unsupported);
         setError(null);
       })
       .catch(e => { if (!cancelled) setError((e as Error).message); })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
-  }, [businessId]);
+  }, [businessId, reloadTick]);
+
+  // 다른 화면(확인 필요 «오늘 리뷰» 의 «매일 아침 알림 받기»)이 같은 값을 바꾸면 다시 읽는다 — 이 화면이 쏜 신호는 무시
+  useEffect(() => {
+    const onChanged = (e: Event) => {
+      const src = (e as CustomEvent<{ source?: string }>).detail?.source;
+      if (src && src !== 'settings') setReloadTick((n) => n + 1);
+    };
+    window.addEventListener('planq:notif-prefs-changed', onChanged);
+    return () => window.removeEventListener('planq:notif-prefs-changed', onChanged);
+  }, []);
+  const hasCell = (ev: EventKind, ch: Channel) => !(unsupported[ev] || []).includes(ch);
 
   // ★ 2026-09-09 — 토글은 즉시 저장되는데 **저장됐다는 표시가 없었다**
   //   (Irene: "자동저장되는 체크아이콘 표시 없는 곳이 너무 많아. 특히 설정들. 중요한데").
@@ -120,7 +138,7 @@ const NotificationSettings: React.FC<Props> = ({ businessId }) => {
       throw new Error(j.message || 'save_failed');   // 래퍼가 ! 뱃지를 띄우려면 던져야 한다
     }
     // 사이클 N+16-C — Toaster 캐시 무효화 (chat channel 검사 즉시 반영).
-    window.dispatchEvent(new Event('planq:notif-prefs-changed'));
+    window.dispatchEvent(new CustomEvent('planq:notif-prefs-changed', { detail: { source: 'settings' } }));
   };
 
   // ★ 2026-10-22 — 채널(열)별 한 번에 켜기/끄기 (Irene: «이메일 다 꺼버리거나»).
@@ -129,7 +147,7 @@ const NotificationSettings: React.FC<Props> = ({ businessId }) => {
   //   서버가 저장 뒤 매트릭스를 통째로 돌려주므로 그것으로 갈아끼운다.
   const shownEvents = (m: Matrix) => EVENTS.filter(ev => !!m[ev]);
   const columnState = (m: Matrix, ch: Channel): 'on' | 'off' | 'mixed' => {
-    const vals = shownEvents(m).map(ev => m[ev][ch] ?? true);
+    const vals = shownEvents(m).filter(ev => hasCell(ev, ch)).map(ev => m[ev][ch] ?? true);   // 없는 칸(«—»)은 세지 않는다
     if (vals.every(Boolean)) return 'on';
     return vals.some(Boolean) ? 'mixed' : 'off';
   };
@@ -143,7 +161,7 @@ const NotificationSettings: React.FC<Props> = ({ businessId }) => {
       const next = columnState(m, ch) !== 'on';
       columnTargetRef.current[ch] = next;
       const out = { ...m } as Matrix;
-      for (const ev of shownEvents(m)) out[ev] = { ...m[ev], [ch]: next };
+      for (const ev of shownEvents(m)) if (hasCell(ev, ch)) out[ev] = { ...m[ev], [ch]: next };
       return out;
     });
   };
@@ -162,7 +180,7 @@ const NotificationSettings: React.FC<Props> = ({ businessId }) => {
       const j = await r.json();
       if (!j.success) throw new Error(j.message || 'save_failed');
       setMatrix(j.data.matrix as Matrix);
-      window.dispatchEvent(new Event('planq:notif-prefs-changed'));
+      window.dispatchEvent(new CustomEvent('planq:notif-prefs-changed', { detail: { source: 'settings' } }));
     } catch (e) {
       // 실패 시 원복 — 화면이 서버와 다른 값을 보여주면 안 된다
       if (before) setMatrix(before);
@@ -255,6 +273,14 @@ const NotificationSettings: React.FC<Props> = ({ businessId }) => {
               </EventCell>
               {CHANNELS.map(ch => {
                 const enabled = matrix[ev]?.[ch] ?? true;   // 기본 ON (열린 문화) — 없는 칸에 죽지 않는다
+                if (!hasCell(ev, ch)) {
+                  return (
+                    <ToggleCell key={ch}>
+                      <NoCell title={t('notifications.noChannel', '이 알림은 이 경로로 보내지 않습니다') as string}
+                        aria-label={t('notifications.noChannel', '이 알림은 이 경로로 보내지 않습니다') as string}>—</NoCell>
+                    </ToggleCell>
+                  );
+                }
                 return (
                   <ToggleCell key={ch}>
                     {/* 래퍼가 click 을 받아 300ms 뒤 persist 를 부르고 ✓/스피너/! 를 그린다.
@@ -592,6 +618,8 @@ const DiagShortcut = styled.a`display: inline-flex; align-items: center; gap: 6p
 const DiagFooter = styled.div`display: flex; gap: 8px; justify-content: flex-end; padding: 12px 20px 16px; border-top: 1px solid #E2E8F0;`;
 const DiagPrimary = styled.button`height: 36px; padding: 0 16px; background: #14B8A6; color: #FFFFFF; border: none; border-radius: 8px; font-size: 0.8125rem; font-weight: 700; cursor: pointer; &:hover { background: #0D9488; }`;
 const DiagSecondary = styled.button`height: 36px; padding: 0 16px; background: #FFFFFF; color: #334155; border: 1px solid #CBD5E1; border-radius: 8px; font-size: 0.8125rem; font-weight: 500; cursor: pointer; &:hover { background: #F8FAFC; }`;
+
+const NoCell = styled.span`display:inline-flex; align-items:center; justify-content:center; min-width:36px; color:#CBD5E1; font-size:0.875rem;`;
 
 export default NotificationSettings;
 

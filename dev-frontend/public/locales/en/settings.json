@@ -178,7 +178,8 @@
       "survey": "Survey responses",
       "doc_comment": "Document comments",
       "payroll": "Payroll",
-      "doc_editor": "Document co-editor"
+      "doc_editor": "Document co-editor",
+      "daily_brief": "Morning summary"
     },
     "eventDesc": {
       "message": "New message arrives in a chat room · email is sent as one digest if unread for 5 minutes",
@@ -199,7 +200,8 @@
       "survey": "A new response arrives on a survey you opened",
       "doc_comment": "A new comment on a document you wrote or commented on",
       "payroll": "When a payslip is ready or payroll is confirmed (never by email)",
-      "doc_editor": "Someone adds you as a co-editor of a document"
+      "doc_editor": "Someone adds you as a co-editor of a document",
+      "daily_brief": "Once on workday mornings (9 AM, or your work start if work-hours notifications are on): today's tasks, items to check and new recurring tasks. Not sent when all are zero · recurring-task morning alerts are merged here · bell and device only"
     },
     "footerNote": "Inbox is the in-app notification area. Chat / Email go to external channels.",
     "policy": {
@@ -312,7 +314,8 @@
       "errInvalidTimezone": "Choose a time zone again.",
       "loadFailed": "Couldn't load this setting.",
       "retry": "Try again"
-    }
+    },
+    "noChannel": "This notification is not sent this way"
   },
   "permissions": {
     "title": "Permission Policy",

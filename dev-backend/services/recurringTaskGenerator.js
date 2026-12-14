@@ -275,12 +275,16 @@ async function flushRecurringNotifications(notifyBucket, io = null) {
       const bizR = await Business.findByPk(entry.businessId, { attributes: ['name', 'brand_name'] });
       const workspaceName = bizR?.brand_name || bizR?.name || null;
 
+      // 받는 사람 언어로 (2026-12-14 — 남은 경로: 시리즈 만들 때 즉시 회차 · 멤버 아닌 담당자)
+      const User = require('../models/User');
+      const u = await User.findByPk(entry.userId, { attributes: ['language'] });
+      const en = (u && u.language) === 'en';
       let payload;
       if (entry.items.length === 1) {
         const it = entry.items[0];
         payload = {
-          title: '정기 업무가 생성되었습니다',
-          body: `"${it.title}" · 마감 ${it.dueDate}`,
+          title: en ? 'A recurring task was created' : '정기 업무가 생성되었습니다',
+          body: en ? `"${it.title}" · due ${it.dueDate}` : `"${it.title}" · 마감 ${it.dueDate}`,
           link: `${appUrl}/tasks?task=${it.taskId}`,
           entityType: 'task', entityId: it.taskId,
         };
@@ -290,8 +294,8 @@ async function flushRecurringNotifications(notifyBucket, io = null) {
         const preview = titles.slice(0, 3).join(', ');
         const rest = Math.max(0, titles.length - 3);
         payload = {
-          title: `오늘의 정기 업무 ${entry.items.length}건이 준비됐어요`,
-          body: rest > 0 ? `${preview} 외 ${rest}건` : preview,
+          title: en ? `${entry.items.length} recurring tasks are ready` : `오늘의 정기 업무 ${entry.items.length}건이 준비됐어요`,
+          body: rest > 0 ? (en ? `${preview} and ${rest} more` : `${preview} 외 ${rest}건`) : preview,
           link: `${appUrl}/tasks`,
           entityType: 'task', entityId: entry.items[0].taskId,
         };
@@ -300,7 +304,7 @@ async function flushRecurringNotifications(notifyBucket, io = null) {
       await notify({
         userId: entry.userId, businessId: entry.businessId, eventKind: 'task',
         ...payload,
-        ctaLabel: '업무 보기', workspaceName, ioApp: io || null,
+        ctaLabel: en ? 'View tasks' : '업무 보기', workspaceName, ioApp: io || null,
       }).catch((e) => console.warn('[notify recurring]', e.message));
       sent += 1;
     } catch (e) {
@@ -580,8 +584,31 @@ async function runDailyRecurringTaskGenInner(today = new Date(), io = null) {
     }
   }
 
+  // ★ 2026-12-14 매일 아침 요약으로 합침 (docs/DAILY_BRIEF_DESIGN.md §2) — 담당자가 그 워크스페이스 활성 멤버면
+  //   여기서 알림을 보내지 않는다. 그 사람의 아침 요약(services/dailyBriefCron)이 «새 정기업무 N건» 으로 싣는다.
+  //   요약을 끈 사람에게 'task' 로 되살리지 않는다(그것이 «정기업무 아침 알림 끄기» 스위치다).
+  //   멤버가 아닌 담당자(고객 등 — 요약 대상 밖)만 옛 알림을 그대로 받는다(조용한 상실 0).
+  out.merged_into_brief = await dropBriefRecipients(notifyBucket);
   out.notified = await flushRecurringNotifications(notifyBucket, io);
+  lastDailyRunDate = toDateOnlyStr(new Date());
   return out;
+}
+
+// 매일 생성이 마지막으로 끝난 서버 날짜 — 요약 크론이 «자정 직후 생성이 아직이면 쉰다» 에 쓴다(§2 순서).
+let lastDailyRunDate = null;
+function getLastDailyRunDate() { return lastDailyRunDate; }
+
+async function dropBriefRecipients(notifyBucket) {
+  if (!notifyBucket || !notifyBucket.size) return 0;
+  const { BusinessMember } = require('../models');
+  let merged = 0;
+  for (const [key, entry] of notifyBucket.entries()) {
+    try {
+      const bm = await BusinessMember.findOne({ where: { user_id: entry.userId, business_id: entry.businessId, removed_at: null }, attributes: ['id'] });
+      if (bm) { notifyBucket.delete(key); merged += 1; }
+    } catch (e) { console.warn('[recurringTask] brief merge check', e.message); }
+  }
+  return merged;
 }
 
 // 지난 미수행 회차 정리만 — 매시 실행(server.js). 워크스페이스마다 자정이 다르므로
@@ -611,6 +638,8 @@ async function runMissedOccurrenceCleanup(now = new Date(), io = null) {
 
 module.exports = {
   runDailyRecurringTaskGen,
+  getLastDailyRunDate,
+  dropBriefRecipients,   // 검사용(매일 생성 알림 → 아침 요약으로 합치기)
   runMissedOccurrenceCleanup,
   SKIPPABLE_STATUSES,
   generateOneSeries,

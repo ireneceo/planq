@@ -30,13 +30,12 @@ const {
   EmailThread, EmailAccount, Conversation, ConversationParticipant, Message,
   CalendarEvent, BusinessMember, Business, Client,
 } = require('../models');
-const { myAssignedWeekWhere } = require('../services/weekTaskSet');
 
 // 'YYYY-MM-DD' (서버 로컬 기준). 리뷰는 "오늘" 이 축이라 tz 를 워크스페이스에서 읽는다.
 const { dateStrInTz, ymd } = require('../utils/datetime');
 
 // 경계·일정 가시성·기한 임박·오늘 일정 — 아이폰 위젯(routes/widget.js)과 같이 쓰는 조각은 services/todayBrief.js 한 곳
-const { visibleCalendarWhere, startOfDayUtc, dueSoonWhere, todayEventsOf } = require('../services/todayBrief');
+const { visibleCalendarWhere, startOfDayUtc, dueSoonWhere, todayEventsOf, todayTaskCount } = require('../services/todayBrief');
 
 const MAX_CHANGES = 12;   // 브리핑이라 길면 안 읽는다 — 상위만
 const MAX_FOCUS = 5;
@@ -61,15 +60,6 @@ async function myWorkspaces(userId, oneBusinessId, isPlatformAdmin) {
   return bizs.map((b) => ({ id: b.id, name: b.brand_name || b.name, tz: b.timezone || 'Asia/Seoul' }));
 }
 
-/** 월요일 시작 주 범위 */
-function weekRange(todayStr) {
-  const d = new Date(`${todayStr}T00:00:00Z`);
-  const dow = (d.getUTCDay() + 6) % 7;               // 월=0
-  const mon = new Date(d.getTime() - dow * 86400000);
-  const sun = new Date(mon.getTime() + 6 * 86400000);
-  return { monday: mon.toISOString().slice(0, 10), sunday: sun.toISOString().slice(0, 10) };
-}
-
 // GET /api/dashboard/today-review?business_id=
 router.get('/today-review', authenticateToken, async (req, res, next) => {
   try {
@@ -90,7 +80,6 @@ router.get('/today-review', authenticateToken, async (req, res, next) => {
     const bizIds = workspaces.map((w) => w.id);
     const tz = workspaces[0].tz;
     const today = dateStrInTz(new Date(), tz);
-    const { monday, sunday } = weekRange(today);
     const tomorrow = new Date(new Date(`${today}T00:00:00Z`).getTime() + 86400000).toISOString().slice(0, 10);
     // 오늘/내일 0시 — **워크스페이스 시간대 기준**. 서버 UTC 0시로 자르면 새벽 일정이 어제로 밀린다.
     const todayStart = startOfDayUtc(today, tz);
@@ -101,15 +90,8 @@ router.get('/today-review', authenticateToken, async (req, res, next) => {
     // ── 숫자 ────────────────────────────────────────────────
     const [projectsActive, todayTasks, approvals, dueSoon] = await Promise.all([
       Project.count({ where: { business_id: { [Op.in]: bizIds }, status: { [Op.notIn]: ['completed', 'canceled', 'archived'] } } }),
-      // 오늘 처리 필요 = 이번 주 내 담당 집합 중 **마감이 오늘 이하**(지연 포함) 인 활성 업무
-      Task.count({
-        where: {
-          business_id: { [Op.in]: bizIds },
-          status: { [Op.notIn]: ['completed', 'canceled', 'on_hold'] },
-          [Op.and]: [myAssignedWeekWhere(userId, monday, sunday)],
-          due_date: { [Op.lte]: today },
-        },
-      }),
+      // 오늘 처리 필요 = 이번 주 내 담당 집합 중 마감이 오늘 이하(지연 포함) — 매일 아침 요약과 같은 함수(services/todayBrief)
+      todayTaskCount(userId, bizIds, today),
       // 승인 필요 = 내가 pending 컨펌자인 확인요청 업무 (외부컨펌으로 넘어간 것 포함 — services/reviewStage)
       Task.count({
         where: {

@@ -372,7 +372,7 @@ const TodoPage: React.FC = () => {
       <OnboardingChecklist businessId={bizId} variant="inbox" />
       {/* 오늘의 업무 리뷰 (Context Center) — Irene 2026-08-24.
           아래 목록이 "행동" 이라면 이건 "맥락" 이다. 접힌 채로 시작하고, 접혀 있어도 요약 숫자는 보인다. */}
-      <TodayReview businessId={bizId} refreshKey={reviewTick} />
+      <TodayReview businessId={bizId} refreshKey={reviewTick} hideMorning={isClientRole} />
       {/* 업무 후보 갈래(+ 범위 토글)는 CandidateInbox 가 같은 줄에 함께 그린다 — Irene 2026-12-08 «필터처럼 한 줄» */}
       {!isClientRole && !(seg === 'candidates' && bizId) && <SegRow>{segToggle}</SegRow>}
       {seg === 'candidates' && bizId ? (

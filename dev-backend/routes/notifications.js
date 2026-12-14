@@ -22,7 +22,7 @@ router.get('/prefs', authenticateToken, async (req, res, next) => {
     const businessId = req.query.business_id ? Number(req.query.business_id) : null;
     // business_id 미지정 = 전역(platform-wide, NULL row 만) — 사용자 cross-workspace 매트릭스 mix 방지
     const matrix = await prefsSvc.buildMatrix(req.user.id, businessId);
-    return successResponse(res, { matrix, business_id: businessId });
+    return successResponse(res, { matrix, unsupported: prefsSvc.unsupportedMap(), business_id: businessId });
   } catch (err) { next(err); }
 });
 
@@ -35,6 +35,7 @@ router.put('/prefs', authenticateToken, async (req, res, next) => {
     const enabled = !!req.body?.enabled;
     if (!EVENT_KINDS.includes(eventKind)) return errorResponse(res, 'invalid_event_kind', 400);
     if (!CHANNELS.includes(channel)) return errorResponse(res, 'invalid_channel', 400);
+    if (!prefsSvc.kindSupportsChannel(eventKind, channel)) return errorResponse(res, 'channel_not_supported', 400);   // 매일 아침 요약 = 종·푸시만
     const optErr = await prefsSvc.optInWriteError(req.user.id, eventKind, channel, enabled); if (optErr) return errorResponse(res, optErr.code, optErr.status); // 메신저(§11 B1)
 
     const [row] = await NotificationPref.findOrCreate({
@@ -60,11 +61,12 @@ router.put('/prefs/bulk', authenticateToken, async (req, res, next) => {
     if (!CHANNELS.includes(channel)) return errorResponse(res, 'invalid_channel', 400);
     const optErr = await prefsSvc.optInWriteError(req.user.id, null, channel, enabled); if (optErr) return errorResponse(res, optErr.code, optErr.status);
     const matrix = await prefsSvc.setChannelForAll(req.user.id, businessId, channel, enabled);
-    return successResponse(res, { channel, enabled, matrix, business_id: businessId });
+    return successResponse(res, { channel, enabled, matrix, unsupported: prefsSvc.unsupportedMap(), business_id: businessId });
   } catch (err) { next(err); }
 });
 // 알림 발송 시점 helper — false 면 차단 · 메신저 채널은 «행 없으면 켜짐» 이 아님(isOptedIn)
 async function isAllowed(userId, businessId, eventKind, channel) {
+  if (!prefsSvc.kindSupportsChannel(eventKind, channel)) return false;   // 그 종류에 없는 칸(매일 아침 요약 메일 등) — 이중 잠금
   if (prefsSvc.isOptInChannel(channel)) return !!(await prefsSvc.isOptedIn(userId, businessId, eventKind, channel));
   try {
     const row = await NotificationPref.findOne({

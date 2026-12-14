@@ -11,6 +11,16 @@ const CHANNELS = ['inbox', 'chat', 'email', 'push', 'kakao', 'whatsapp'];
 const OPT_IN_CHANNELS = ['kakao', 'whatsapp'];
 const MESSENGER_KINDS = ['task', 'mention', 'comment_mention', 'event', 'signature', 'leave'];
 const isOptInChannel = (ch) => OPT_IN_CHANNELS.includes(ch);
+// ★ 종류별로 «있는 칸» 을 좁힌다 (2026-12-14 · docs/DAILY_BRIEF_DESIGN.md §3) — 여기 없는 종류는 모든 칸.
+//   매일 아침 요약은 종·푸시만: 메일은 «행 없음 = 켜짐» 이라 칸을 두면 기본 꺼짐을 지킬 수 없다(시드 행이 샌다).
+//   매트릭스(false + unsupported) · PUT 거절 · 모두 켜기 건너뜀 · isAllowed 거짓 — 네 곳이 이 표 하나를 본다.
+const KIND_CHANNELS = { daily_brief: ['inbox', 'push'] };
+const kindSupportsChannel = (kind, ch) => !KIND_CHANNELS[kind] || KIND_CHANNELS[kind].includes(ch);
+function unsupportedMap() {
+  const out = {};
+  for (const [kind, chs] of Object.entries(KIND_CHANNELS)) out[kind] = CHANNELS.filter((c) => !chs.includes(c));
+  return out;
+}
 
 // 기본 ON — 명시적 row 만 반영
 async function buildMatrix(userId, businessId, transaction) {
@@ -18,10 +28,10 @@ async function buildMatrix(userId, businessId, transaction) {
   const matrix = {};
   for (const ev of EVENT_KINDS) {
     matrix[ev] = {};
-    for (const ch of CHANNELS) matrix[ev][ch] = !isOptInChannel(ch);
+    for (const ch of CHANNELS) matrix[ev][ch] = !isOptInChannel(ch) && kindSupportsChannel(ev, ch);
   }
   for (const r of rows) {
-    if (matrix[r.event_kind]) matrix[r.event_kind][r.channel] = r.enabled;
+    if (matrix[r.event_kind] && kindSupportsChannel(r.event_kind, r.channel)) matrix[r.event_kind][r.channel] = r.enabled;
   }
   return matrix;
 }
@@ -32,6 +42,7 @@ async function setChannelForAll(userId, businessId, channel, enabled) {
   const kinds = isOptInChannel(channel) ? MESSENGER_KINDS : EVENT_KINDS;   // 메신저는 6종에만(플랫폼 종류에 행을 만들지 않는다)
   return sequelize.transaction(async (transaction) => {
     for (const eventKind of kinds) {
+      if (!kindSupportsChannel(eventKind, channel)) continue;   // 매일 아침 요약 메일 행을 만들지 않는다
       const [row] = await NotificationPref.findOrCreate({
         where: { user_id: userId, business_id: businessId, event_kind: eventKind, channel },
         defaults: { enabled },
@@ -61,4 +72,4 @@ async function isOptedIn(userId, businessId, eventKind, channel) {
   } catch { return null; }
 }
 
-module.exports = { EVENT_KINDS, CHANNELS, OPT_IN_CHANNELS, MESSENGER_KINDS, isOptInChannel, buildMatrix, setChannelForAll, isOptedIn, optInWriteError };
+module.exports = { EVENT_KINDS, CHANNELS, OPT_IN_CHANNELS, MESSENGER_KINDS, KIND_CHANNELS, kindSupportsChannel, unsupportedMap, isOptInChannel, buildMatrix, setChannelForAll, isOptedIn, optInWriteError };
