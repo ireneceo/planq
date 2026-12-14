@@ -3,6 +3,12 @@
 
 
 
+### ⏸ 답 기다림: 플랫폼 관리자 사용자 흐름·사용 통계 DB화 — 권고대로 구현을 시작할지 (방 10dd9761 · 2026-12-14 · [Opus] 조사·초안 · [Fable] 설계 DESIGN-FIX 차단 9 → 판정 절이 정본)
+- Irene «신규고객 흐름 수치화 · 몇 번 들어왔는지 · 멤버 초대 중인지 · 멤버별 메뉴 사용/미사용 · AI 사용 비율을 업무에 연결 · DB화».
+- 설계 `docs/ADMIN_USAGE_ANALYTICS_DESIGN.md`(끝 «Fable 판정» 절 = 최종 정의). 새 표 4개: usage_daily(접속일·방문) · adoption_milestones(처음 한 시각) · ai_work_daily(영역별 사람/AI 도움/AI 자동/외부 AI/system) · usage_menu_daily(메뉴, 시행일부터).
+- 결정: ① 메뉴 열기 저장 — 권고 처리방침 개정 + 7일 공지 뒤 시행일부터 ② 워크스페이스 주인에게 팀 사용 현황 — 권고 이번엔 안 보임.
+- 답이 오면: 1단계(usage_daily+핑+관리자 워크스페이스 표) → 2단계(표지+흐름 탭) → 3단계(AI 탭) → 완료 검증 Fable 1회 → 4단계(공지 시행일 뒤 메뉴 격자).
+
 ### ⏸ 답 기다림: 광고 성과측정 — 권고대로 A 단계(바탕) 구현을 시작할지 (방 d805b9d6 · 2026-12-14 · [Opus] 정찰·초안 · [Fable] 설계 DESIGN-FIX → 차단 9 반영)
 - Irene «광고 트라이 — ChatGPT·Meta 먼저, Google 마지막 · 성과측정 분리 · 최고 대행사 기준». OpenAI 문혜림 메일(계정·랜딩/소재·픽셀).
 - 설계 `docs/marketing/AD_MEASUREMENT_DESIGN.md` — 측정 4층(플랫폼/GA4/PlanQ DB 정본/증분) · UTM 규칙 + 캠페인 대장 · 첫/마지막 광고 접점 · 활성 정의(7일 안 업무 3·사람 합류·고객 대화·문서 발행 중 하나) · 광고 성과 표(단가·CAC·귀속 커버리지) · OpenAI 픽셀 공식 사양 확인(CSP script-src bzrcdn.openai.com 한 개).
