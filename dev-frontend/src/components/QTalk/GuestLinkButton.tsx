@@ -61,6 +61,8 @@ export default function GuestLinkButton({ businessId, conversationId, clientName
   // 서버가 거절한 이유를 화면이 말해야 한다. 여태 `if (!r.ok) return;` 이라 **눌러도 아무 일이
   //   안 일어났다** — 사용자에게는 "고장" 과 구별되지 않는다 (memory feedback_apifetch_no_throw_silent_save).
   const [err, setErr] = useState<string | null>(null);
+  // 링크를 걸 고객 채팅방을 서버가 새로 만들었으면 한 줄 알린다(docs/CUSTOMER_ROOM_CREATION_DESIGN.md §2 D — 고객 추가는 방을 안 만든다)
+  const [roomCreated, setRoomCreated] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     const r = await apiFetch(api.list);
@@ -71,7 +73,7 @@ export default function GuestLinkButton({ businessId, conversationId, clientName
     //   프로젝트 모달이 대화방 목록을 들고 있게 된다(memory feedback_guard_variable_needs_deps).
   }, [api.list]);
 
-  useEffect(() => { if (open) { setJustIssued(false); setCopied(false); setErr(null); setMailedTo(null); load(); } }, [open, load]);
+  useEffect(() => { if (open) { setJustIssued(false); setCopied(false); setErr(null); setMailedTo(null); setRoomCreated(null); load(); } }, [open, load]);
 
   // 이 모달이 책임지는 링크 — 같은 종류로 **하나**다(서버 발급이 멱등). 없으면 만드는 문, 있으면 교체하는 문.
   const own = links.find((l) => (l.scope || 'conversation') === scope) || null;
@@ -109,7 +111,11 @@ export default function GuestLinkButton({ businessId, conversationId, clientName
         return;
       }
       // 200 reused(다른 멤버가 방금 만든 것) · 201 issued 둘 다 목록을 다시 읽으면 주소가 보인다.
-      if (j.success) { setJustIssued(r.status === 201); setConfirmReplace(false); setMailedTo(null); await load(); }
+      if (j.success) {
+        const d = (j as { data?: { room_created?: boolean; room_title?: string | null } }).data;
+        setRoomCreated(d?.room_created ? (d.room_title || '') : null);
+        setJustIssued(r.status === 201); setConfirmReplace(false); setMailedTo(null); await load();
+      }
     } finally { setBusy(false); }
   };
   // 교체는 **밖으로 영향이 가는** 행동이다 — 옛 주소로 들어오던 사람과 알림 신청자가 끊긴다. 확인을 받는다.
@@ -254,6 +260,9 @@ export default function GuestLinkButton({ businessId, conversationId, clientName
             defaultValue: '{{name}} 님이 로그인 없이 이 대화를 보고 답할 수 있는 링크입니다. 카톡·메일로 보내세요.',
             name: clientName,
           }) as string)}</Lead>
+          {roomCreated !== null && (
+            <NoteList data-testid="guest-link-room-created"><li>{t('guestLink.roomCreated', { defaultValue: '링크용 채팅방 «{{name}}» 을 만들었습니다.', name: roomCreated })}</li></NoteList>
+          )}
           {!!notes?.length && (
             <NoteList data-testid="guest-link-notes">{notes.map((n) => <li key={n}>{n}</li>)}</NoteList>
           )}

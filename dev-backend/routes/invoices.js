@@ -1092,10 +1092,11 @@ router.get('/:businessId/find-conversation', authenticateToken, checkBusinessAcc
     const projectId = req.query.project_id ? Number(req.query.project_id) : null;
     if (!clientId) return errorResponse(res, 'client_id required', 400);
     // ★ 실제 배달(services/invoiceDelivery.deliverChat)과 **같은 함수** — 표시와 발송이 갈리면 확인이 거짓이 된다.
-    const { chatTargetFor } = require('../services/invoiceDelivery');
-    const found = await chatTargetFor({ business_id: Number(req.params.businessId), project_id: projectId, client_id: clientId });
+    const { chatTargetWithReason } = require('../services/invoiceDelivery');
+    const { conversation: found, reason } = await chatTargetWithReason({ business_id: Number(req.params.businessId), project_id: projectId, client_id: clientId });
     const conv = found ? { id: found.id, title: found.title, project_id: found.project_id, last_message_at: found.last_message_at } : null;
-    successResponse(res, { conversation: conv, suggest_create: !conv });
+    // reason 'room_shared' = 이 고객의 방에 다른 고객이 있어 카드는 안 보낸다(메일은 나감 · docs/CUSTOMER_ROOM_CREATION_DESIGN.md §3)
+    successResponse(res, { conversation: conv, suggest_create: !conv && reason !== 'room_shared', reason: conv ? null : reason });
   } catch (error) { next(error); }
 });
 

@@ -14,6 +14,8 @@
 // ★ 상태값을 늘리면 읽는 곳을 전수로 고친다(CLAUDE.md 상태값 규약).
 //   여기 status 는 queued | sending | sent | failed | skipped 다섯이다.
 //   프론트는 utils/invoiceDelivery.ts 의 같은 목록을 쓴다 — 값이 갈라지면 화면이 조용히 빈다.
+// platformroom-exempt: 청구 고객의 고객방(channel_type 'customer')만 찾는다 — PlanQ 안내방은 고객방이 아니다
+const { Op } = require('sequelize');
 const { Invoice, InvoiceInstallment, Post, Client, Business, User, Conversation, Message } = require('../models');
 
 const DELIVERY_STATUSES = ['queued', 'sending', 'sent', 'failed', 'skipped'];
@@ -56,22 +58,57 @@ async function resolveRecipient(invoice) {
  *   ★ 다른 고객의 방으로 «대신» 보내지 않는다 — 전에는 프로젝트의 첫 고객 채널로 보내서 고객사가 둘인 프로젝트
  *   (운영 K-DINE)에서 Kate 의 청구서가 Aidan 에게도 보였다. 없으면 그 고객의 단독 방, 그래도 없으면 null.
  */
-async function chatTargetFor({ business_id: businessId, project_id: projectId, client_id: clientId }) {
-  let conv = null;
-  if (projectId) {
-    const { customerChannelForClient } = require('./project_channel');
-    conv = await customerChannelForClient({ businessId, projectId, clientId });
-  }
-  if (!conv && clientId) {
-    conv = await Conversation.findOne({ where: { business_id: businessId, client_id: clientId, channel_type: 'customer', project_id: null }, order: [['last_message_at', 'DESC']] });
-  }
-  return conv;
+async function chatTargetFor(invoice) {
+  return (await chatTargetWithReason(invoice)).conversation;
 }
 
-async function deliverChat({ invoice, actorUserId, message, shareUrl, io }) {
+/**
+ * 같은 판정 + 이유. ★ 2026-12-14 (docs/CUSTOMER_ROOM_CREATION_DESIGN.md §3) — 고객방을 사람이 골라 합칠 수 있게 되면서
+ *   **«그 고객만 있는 방»** 에만 저절로 간다(다른 고객이 참여한 방이면 후보에서 뺀다 · 게스트 링크 방문자는 세지 않는다).
+ *   다 빠지면 null + reason 'room_shared'(메일은 그대로 나간다). 공용 방에 올리는 것은 «다시 올리기» 에서 사람이 고를 때만.
+ * @returns {Promise<{ conversation: object|null, reason: null|'no_conversation'|'room_shared' }>}
+ */
+async function chatTargetWithReason({ business_id: businessId, project_id: projectId, client_id: clientId }) {
+  const pch = require('./project_channel');
+  const { ProjectClient, Client } = require('../models');
+  let cid = clientId || null;
+  if (!cid && projectId) {
+    const rows = await ProjectClient.findAll({ where: { project_id: projectId, client_id: { [Op.ne]: null } }, attributes: ['client_id'] });
+    const set = [...new Set(rows.map((r) => r.client_id))];
+    if (set.length === 1) cid = set[0];
+  }
+  const candidates = [];
+  if (projectId) {
+    const cv = await pch.customerChannelForClient({ businessId, projectId, clientId });
+    if (cv) candidates.push(cv);
+  }
+  if (cid) {
+    const cv = await Conversation.findOne({ where: { business_id: businessId, client_id: cid, channel_type: 'customer', project_id: null }, order: [['last_message_at', 'DESC']] });
+    if (cv) candidates.push(cv);
+  }
+  if (!candidates.length) return { conversation: null, reason: 'no_conversation' };
+  // 이 고객의 계정들 — 고객 행의 계정 + 프로젝트 고객 행의 연락 계정
+  const own = new Set();
+  if (cid) {
+    const cl = await Client.findOne({ where: { id: cid, business_id: businessId }, attributes: ['user_id'] });
+    if (cl?.user_id) own.add(Number(cl.user_id));
+    const pcs = await ProjectClient.findAll({ where: { client_id: cid, contact_user_id: { [Op.ne]: null } }, attributes: ['contact_user_id'] });
+    for (const r of pcs) own.add(Number(r.contact_user_id));
+  }
+  for (const cv of candidates) {
+    if (!(await pch.hasClientParticipant(cv.id, { exceptUserIds: [...own] }))) return { conversation: cv, reason: null };
+  }
+  return { conversation: null, reason: 'room_shared' };
+}
+
+async function deliverChat({ invoice, actorUserId, message, shareUrl, io, conversationId = null }) {
   if (!(invoice.project_id || invoice.client_id)) return { status: 'skipped', reason: 'no_target' };
-  const conv = await chatTargetFor(invoice);
-  if (!conv) return { status: 'failed', reason: 'no_conversation' };
+  // conversationId — 사람이 «다시 올리기» 에서 고른 방(routes/invoice_chat.js 가 이미 검사·확인함). 자동 발송·cron 은 넘기지 않는다.
+  const picked = conversationId
+    ? await Conversation.findOne({ where: { id: conversationId, business_id: invoice.business_id, channel_type: 'customer', archived_at: null } })
+    : null;
+  const { conversation: conv, reason: why } = picked ? { conversation: picked, reason: null } : await chatTargetWithReason(invoice);
+  if (!conv) return { status: 'failed', reason: why || 'no_conversation' };
 
   const userMessage = String(message || '').slice(0, 1000);
   // 카드 대체 글(목록 미리보기·푸시) — 고객이 받을 언어(메일·PDF 와 같은 판정 services/invoiceLang)
@@ -245,7 +282,7 @@ async function deliverEmail({ invoice, actorUserId, message, shareUrl, to: force
  * 진행 상태는 invoice.meta 에 남고 매 전이마다 broadcast 된다.
  */
 // notifyPayer:false — 고객 방에 카드를 **다시** 올릴 때(이미 채팅 카드가 나간 청구서). 고객 본인 알림은 첫 채팅 발송 때만(2026-12-01 Fable 권고).
-function queueDelivery({ invoiceId, actorUserId, sendChat, sendEmail, message, shareUrl, io, emailTo = null, audience, notifyPayer: shouldNotifyPayer = true }) {
+function queueDelivery({ invoiceId, actorUserId, sendChat, sendEmail, message, shareUrl, io, emailTo = null, audience, notifyPayer: shouldNotifyPayer = true, chatConversationId = null }) {
   // 누구에게 가는 발송인가 — 라우트가 정한다. 'self'(미리보기)면 고객에게 알리지 않는다.
   //   기본값을 두지 않는다: 새 호출부가 빠뜨리면 조용히 고객에게 알림이 가는 대신 여기서 멈춘다.
   if (audience !== 'customer' && audience !== 'self') throw new Error('queueDelivery: audience must be customer|self');
@@ -276,7 +313,7 @@ function queueDelivery({ invoiceId, actorUserId, sendChat, sendEmail, message, s
       await patchMeta(invoiceId, { chat_delivery: { status: 'sending', queued_at: now } });
       await broadcast(io, invoiceId);
       try {
-        patch.chat_delivery = { ...(await deliverChat({ invoice, actorUserId, message, shareUrl, io })), finished_at: new Date().toISOString() };
+        patch.chat_delivery = { ...(await deliverChat({ invoice, actorUserId, message, shareUrl, io, conversationId: chatConversationId })), finished_at: new Date().toISOString() };
       } catch (e) {
         patch.chat_delivery = { status: 'failed', reason: e.message, finished_at: new Date().toISOString() };
       }
@@ -349,4 +386,4 @@ async function sweepStaleDeliveries() {
   return fixed;
 }
 
-module.exports = { queueDelivery, notifyPayer, sweepStaleDeliveries, DELIVERY_STATUSES, STALE_MS, resolveRecipient, deliverEmail, deliverChat, chatTargetFor };
+module.exports = { queueDelivery, notifyPayer, sweepStaleDeliveries, DELIVERY_STATUSES, STALE_MS, resolveRecipient, deliverEmail, deliverChat, chatTargetFor, chatTargetWithReason };

@@ -72,14 +72,16 @@ async function ensureProjectCustomerChannel(project, userId, { createIfMissing =
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// 고객 채널의 축은 **프로젝트 × 고객(client)** 이다 (2026-10-07 Fable B 판정 7 — Irene "fable 판정대로 해").
+// 고객 채널 — **방은 사람이 만든다** (2026-12-14 Irene «고객을 추가한다고 채팅방이 각각 생기면 어떻게 해? 고객은 그냥
+//   통합해서 관리하는 경우가 많고, 1:1 필요하면 따로 만들면 되는데» · Fable 설계 docs/CUSTOMER_ROOM_CREATION_DESIGN.md).
+//   2026-10-07 B 판정 7(«프로젝트 × 고객» 마다 방)을 고친다 — 지키던 것(고객사끼리 모르게 섞이지 않음 · 남의 청구서 안 보임)은
+//   그대로, 수단을 «기계는 섞지 않고, 섞는 것은 사람이 그 방의 고객 이름을 보고 고른다» 로.
 //
-//   한 프로젝트에 고객사가 둘이면 방도 둘이다. 한 방을 같이 쓰면 상대 회사의 요청·청구서·첨부가 보인다
-//   (운영 K-DINE: Kate 의 방에 Aidan 이 들어가 있어 청구서 카드가 Aidan 에게도 보였다).
-//   같은 회사의 담당자 둘은 **한 client 행에 연락처 둘**이 맞는 구조다 — client 행 둘이 아니다.
-//
-//   그래서 고객을 방에 들이는 문(초대 수락 · 워크스페이스 초대 수락 · 프로젝트에 고객 추가)과
-//   청구서 카드 배달은 전부 아래 두 함수를 쓴다. 다른 고객의 방으로 «대신» 떨어뜨리지 않는다.
+//   고객이 프로젝트에 붙을 때 들어갈 방(clientOnboarding.joinProjectCustomerChannels — 새로 만들지 않는다):
+//     ① 이름표 방(client_id = 그 고객) ② 사람이 골라 둔 방(project_clients.join_conversation_id)
+//     ③ ①② 가 없으면 다른 고객이 없고 남이 골라 두지도 않은 주인 없는 방 넘겨받기 ④ 그래도 없으면 아무 방에도 안 든다.
+//   새로 만드는 곳은 고객 링크 발급(사람이 고객을 골라 누름)뿐 — ensureClientChannel 기본값 createIfMissing:true 는 그 문 몫.
+//   청구서 카드는 «그 고객만 있는 방» 에만 저절로 간다(invoiceDelivery.chatTargetFor).
 // ─────────────────────────────────────────────────────────────────────────────
 
 /**
@@ -155,15 +157,10 @@ async function ensureClientChannel(project, clientId, actorUserId, { transaction
   const found = await findClientChannel(project.id, client.id, { transaction });
   if (found) return { conversation: found, created: false, adopted: false };
 
-  const orphans = await Conversation.findAll({
-    where: { project_id: project.id, channel_type: 'customer', client_id: null, archived_at: null },
-    order: [['id', 'ASC']], transaction,
-  });
-  for (const cv of orphans) {
-    const others = await hasClientParticipant(cv.id, { exceptUserIds: client.user_id ? [client.user_id] : [], transaction });
-    if (others) continue;   // 이미 다른 고객이 있는 방은 가져오지 않는다
-    await cv.update({ client_id: client.id }, { transaction });
-    return { conversation: cv, created: false, adopted: true };
+  const orphan = await findAdoptableRoom(project.id, client, { transaction });
+  if (orphan) {
+    await orphan.update({ client_id: client.id }, { transaction });
+    return { conversation: orphan, created: false, adopted: true };
   }
   if (!createIfMissing) return { conversation: null, created: false, adopted: false };
 
@@ -195,6 +192,94 @@ async function ensureClientChannel(project, clientId, actorUserId, { transaction
     });
   } catch { /* 감사 실패가 채널 생성을 막지 않는다 */ }
   return { conversation: conv, created: true, adopted: false };
+}
+
+/**
+ * 넘겨받을 수 있는 주인 없는 고객방 — 읽기만(바꾸지 않는다). 다른 고객(게스트 제외)이 없고 다른 고객이 골라 두지도 않은 첫 방.
+ *   ensureClientChannel(넘겨받기)과 프로젝트 상세 «수락하면 들어갈 방» 미리보기가 같이 쓴다.
+ */
+async function findAdoptableRoom(projectId, client, { transaction } = {}) {
+  const orphans = await Conversation.findAll({
+    where: { project_id: projectId, channel_type: 'customer', client_id: null, archived_at: null },
+    order: [['id', 'ASC']], transaction,
+  });
+  for (const cv of orphans) {
+    if (await hasClientParticipant(cv.id, { exceptUserIds: client.user_id ? [client.user_id] : [], transaction })) continue;   // 다른 고객이 있는 방
+    if (await takenByOtherClient(projectId, cv.id, client.id, { transaction })) continue;   // 다른 고객이 골라 둔 방(수락 대기)
+    return cv;
+  }
+  return null;
+}
+
+/** 이 방을 **다른 고객**이 «수락하면 들어갈 방» 으로 골라 두었나(같은 프로젝트). */
+async function takenByOtherClient(projectId, convId, clientId, { transaction } = {}) {
+  return !!(await ProjectClient.findOne({
+    where: { project_id: projectId, join_conversation_id: convId, [Op.or]: [{ client_id: { [Op.ne]: clientId } }, { client_id: null }] },
+    attributes: ['id'], transaction,
+  }));
+}
+
+/** 살아 있는 같은 프로젝트 고객방이면 그 방, 아니면 null — 골라 둔 방(join_conversation_id) 읽기 검사. */
+async function liveProjectCustomerRoom(projectId, convId, { transaction } = {}) {
+  if (!projectId || !convId) return null;
+  return Conversation.findOne({
+    where: { id: convId, project_id: projectId, channel_type: 'customer', archived_at: null }, transaction,
+  });
+}
+
+/** 이 프로젝트에서 이 고객(또는 그 계정)에게 사람이 골라 둔 방 — 없거나 쓸 수 없으면 null. */
+async function chosenRoomFor(projectId, { clientId, userId, transaction } = {}) {
+  const or = [];
+  if (clientId) or.push({ client_id: clientId });
+  if (userId) or.push({ contact_user_id: userId });
+  if (!projectId || !or.length) return null;
+  const pc = await ProjectClient.findOne({
+    where: { project_id: projectId, join_conversation_id: { [Op.ne]: null }, [Op.or]: or },
+    attributes: ['join_conversation_id'], order: [['id', 'ASC']], transaction,
+  });
+  return pc ? liveProjectCustomerRoom(projectId, pc.join_conversation_id, { transaction }) : null;
+}
+
+/**
+ * 이 방의 고객 — 참여 중인 고객 계정(게스트 제외, 워크스페이스 멤버 제외) + 이 방을 골라 둔 수락 대기 고객.
+ *   고르기 상자 «고객: Kate, Aidan(수락 대기)» 와 409 확인이 같이 쓴다. 직원에게만 보낸다.
+ * @returns {Promise<Array<{ client_id: number|null, user_id: number|null, name: string, pending: boolean }>>}
+ */
+async function roomCustomers(conv, { transaction } = {}) {
+  if (!conv) return [];
+  const parts = await ConversationParticipant.findAll({
+    where: { conversation_id: conv.id, role: 'client' }, attributes: ['user_id'], transaction,
+    include: [{ model: User, attributes: ['id', 'name'], required: true, where: { is_guest: { [Op.not]: true } } }],
+  });
+  const uids = parts.map((p) => Number(p.user_id));
+  const out = [];
+  const seen = new Set();
+  if (uids.length) {
+    const staff = new Set(await humanMemberIds(conv.business_id, uids, { transaction }));
+    const clients = await Client.findAll({
+      where: { business_id: conv.business_id, user_id: uids }, attributes: ['id', 'user_id', 'display_name', 'company_name'], transaction,
+    });
+    const byUser = new Map(clients.map((c) => [Number(c.user_id), c]));
+    for (const p of parts) {
+      const uid = Number(p.user_id);
+      if (staff.has(uid) || seen.has(uid)) continue;
+      seen.add(uid);
+      const c = byUser.get(uid);
+      out.push({ client_id: c ? c.id : null, user_id: uid, name: (c && (c.display_name || c.company_name)) || p.User?.name || '', pending: false });
+    }
+  }
+  if (conv.project_id) {
+    const pend = await ProjectClient.findAll({
+      where: { project_id: conv.project_id, join_conversation_id: conv.id },
+      attributes: ['client_id', 'contact_user_id', 'contact_name', 'contact_email'], transaction,
+    });
+    for (const pc of pend) {
+      if (pc.contact_user_id && seen.has(Number(pc.contact_user_id))) continue;
+      if (pc.client_id && out.some((o) => Number(o.client_id) === Number(pc.client_id))) continue;
+      out.push({ client_id: pc.client_id || null, user_id: pc.contact_user_id || null, name: pc.contact_name || pc.contact_email || '', pending: true });
+    }
+  }
+  return out;
 }
 
 /**
@@ -326,4 +411,4 @@ async function syncProjectMemberChannels({ project, added = [], removed = [], ac
   try { if (out.length) await leaveProjectMemberFromChannels({ ...base, userIds: out, req }); } catch (e) { console.warn('[project_channel] leave', e.message); }
 }
 
-module.exports = { ensureProjectCustomerChannel, findClientChannel, ensureClientChannel, customerChannelForClient, joinProjectMemberToChannels, joinUsersToConversations, leaveProjectMemberFromChannels, syncProjectMemberChannels, initialCustomerRoomStaff, humanMemberIds };
+module.exports = { ensureProjectCustomerChannel, findClientChannel, ensureClientChannel, chosenRoomFor, roomCustomers, findAdoptableRoom, liveProjectCustomerRoom, hasClientParticipant, customerChannelForClient, joinProjectMemberToChannels, joinUsersToConversations, leaveProjectMemberFromChannels, syncProjectMemberChannels, initialCustomerRoomStaff, humanMemberIds };

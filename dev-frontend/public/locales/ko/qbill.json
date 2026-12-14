@@ -492,7 +492,10 @@
       "reasonNoRoom": "연결된 대화방 없음",
       "busy": "올리는 중…",
       "menu": "고객 채팅방에 올리기",
-      "menuAgain": "이미 있음"
+      "menuAgain": "이미 있음",
+      "reasonShared": "다른 고객과 같은 방",
+      "askShared": "«{{room}}» 방에는 다른 고객({{names}})도 있어요. 이 청구서(금액 포함)를 그 고객도 보게 됩니다. 올릴까요?",
+      "sharedChanged": "그 사이 방의 고객이 바뀌었어요. 다시 확인해 주세요"
     },
     "teamShare": {
       "menu": "팀 채팅방에 공유",
@@ -724,7 +727,8 @@
       "attachPdf": "PDF 첨부",
       "publicLink": "공개 링크 자동 발급",
       "publicLinkTarget": "공개 결제 페이지 (발행 즉시 생성)",
-      "after": "발행 후: {{list}}"
+      "after": "발행 후: {{list}}",
+      "roomShared": "이 고객의 채팅방에 다른 고객이 있어 채팅 카드는 보내지 않습니다"
     },
     "project": {
       "label": "프로젝트",
@@ -1444,6 +1448,11 @@
       "forbidden": "참조를 바꿀 권한이 없어요(청구서·고객 쓰기 권한 필요)",
       "failed": "저장하지 못했어요. 다시 시도해 주세요",
       "format": "주소 형식이 아니에요: {{addr}}"
+    }
+  },
+  "delivery": {
+    "reason": {
+      "roomShared": "이 고객의 채팅방에 다른 고객이 있어 채팅 카드는 보내지 않았습니다"
     }
   }
 }

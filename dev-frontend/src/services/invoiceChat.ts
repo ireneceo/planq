@@ -6,9 +6,13 @@ export interface InvoiceChatTarget {
   conversation: { id: number; title: string | null } | null;
   already_posted: boolean;
   can_post: boolean;
-  /** no_client · no_conversation · status_draft · status_canceled · null */
+  /** no_client · no_conversation · room_shared · status_draft · status_canceled · null */
   reason: string | null;
+  /** room_shared 일 때 — 청구 고객이 들어가 있는 이 프로젝트 고객방(다른 고객과 같이 쓰는 방). 사람이 이름을 보고 고를 때만 올린다 */
+  shared_rooms?: SharedRoom[];
+  can_post_shared?: boolean;
 }
+export interface SharedRoom { id: number; title: string | null; customers: { client_id: number | null; name: string }[] }
 export interface TeamRoom { id: number; title: string; channel_type: string; last_message_at: string | null }
 export type InvoiceRefState = 'ok' | 'no_permission' | 'not_available';
 export interface InvoiceRefView {
@@ -31,9 +35,12 @@ export async function getInvoiceChatTarget(biz: number, invoiceId: number): Prom
   return unwrap(await apiFetch(`${base(biz)}/invoices/${invoiceId}/chat-target`));
 }
 
-export async function postInvoiceToCustomerChat(biz: number, invoiceId: number, force = false): Promise<{ queued: boolean; conversation: { id: number; title: string | null }; payer_notified: boolean }> {
+export async function postInvoiceToCustomerChat(
+  biz: number, invoiceId: number, force = false,
+  shared?: { conversation_id: number; shared_confirmed: number[] },
+): Promise<{ queued: boolean; conversation: { id: number; title: string | null }; payer_notified: boolean }> {
   return unwrap(await apiFetch(`${base(biz)}/invoices/${invoiceId}/chat-post`, {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ force }),
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ force, ...(shared || {}) }),
   }));
 }
 

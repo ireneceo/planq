@@ -923,10 +923,9 @@ function defineClientLinkTests() {
     const problems = [];
     if (r.unlinked.length) problems.push(`계정 고객인데 contact_user_id 빈 project_clients: ${r.unlinked.join(',')} (scripts/migrate-project-client-user.js)`);
     if (r.clientAsMember.length) problems.push(`고객이 member 로 들어간 참여자: ${r.clientAsMember.join(',')}`);
-    // 연결은 됐는데 그 고객사의 고객 채널에 참여자가 아님 → 프로젝트 탭으론 보이는데 Q talk 목록엔 없다(2026-10-07)
-    if (r.notJoined.length) problems.push(`프로젝트 연결 고객이 자기 고객 채널 미참여 project_clients: ${r.notJoined.join(',')} (scripts/migrate-project-client-user.js)`);
-    // 다른 고객사의 방에 들어가 있음 → 서로의 청구서·첨부를 본다(2026-10-07 Fable B 판정 7)
-    if (r.crossClient.length) problems.push(`다른 고객사 고객 채널에 들어간 참여자: ${r.crossClient.join(',')} (scripts/migrate-customer-channel-per-client.js)`);
+    // 골라 둔 방이 같은 프로젝트의 고객방이 아님 → 수락하면 엉뚱한 방에 들어간다(2026-12-14 docs/CUSTOMER_ROOM_CREATION_DESIGN.md)
+    //   옛 notJoined·crossClient 는 지웠다 — 방은 사람이 고르므로 «자기 방에 없음»·«다른 고객과 같은 방» 은 정상이다.
+    if (r.danglingJoinRoom.length) problems.push(`골라 둔 채팅방이 그 프로젝트 고객방이 아닌 project_clients: ${r.danglingJoinRoom.join(',')}`);
     if (problems.length) throw new Error(problems.join(' / '));
     return true;
   });

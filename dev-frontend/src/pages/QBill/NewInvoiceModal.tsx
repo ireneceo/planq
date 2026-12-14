@@ -1236,6 +1236,8 @@ export default function NewInvoiceModal({ open, onClose, prefillSplit, prefillPo
                     <DeliverTarget>
                       {conversation ? (
                         <>→ <strong>{conversation.title || (t('newInvoice.misc.chatRoom', { defaultValue: '채팅방' }) as string)}</strong></>
+                      ) : convFound?.reason === 'room_shared' ? (
+                        <NoChannelHint data-testid="invoice-chat-room-shared">{t('newInvoice.deliverOpts.roomShared', '이 고객의 채팅방에 다른 고객이 있어 채팅 카드는 보내지 않습니다')}</NoChannelHint>
                       ) : (
                         <NoChannelHint>{t('newInvoice.deliverOpts.noChat')} · <NoChannelLink>{t('newInvoice.deliverOpts.createChat')}</NoChannelLink></NoChannelHint>
                       )}

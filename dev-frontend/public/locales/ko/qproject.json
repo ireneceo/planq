@@ -415,11 +415,29 @@
     "addClient": "+ 고객 추가",
     "openProfile": "고객 프로필 열기",
     "chat": {
-      "room": "채팅방: {{name}}",
       "inRoomTitle": "고객이 이 채팅방에 들어가 있습니다",
       "onAcceptTitle": "초대를 수락하면 이 채팅방에 들어갑니다",
       "onAccept": "수락하면 들어갑니다",
-      "none": "고객 채팅방 없음 — 고객 링크를 보내거나 Q talk 에서 고객 채팅을 만들면 이 고객이 들어갑니다"
+      "label": "채팅방:",
+      "noRoom": "채팅방 없음",
+      "choose": "채팅방 정하기"
+    },
+    "chatPick": {
+      "title": "{{name}}님이 들어갈 채팅방",
+      "loading": "불러오는 중…",
+      "loadFailed": "채팅방 목록을 불러오지 못했습니다.",
+      "noRooms": "이 프로젝트에 고객 채팅방이 없습니다.",
+      "create": "고객 채팅방 만들기",
+      "createFailed": "채팅방을 만들지 못했습니다.",
+      "newRoomTitle": "{{project}} 고객",
+      "customers": "고객: {{names}}",
+      "pendingName": "{{name}}(수락 대기)",
+      "noCustomers": "고객 없음",
+      "sharedHint": "이 방의 고객끼리 서로의 대화·파일을 보게 됩니다.",
+      "alreadyMember": "이 사람은 워크스페이스 멤버라 고객으로 넣을 수 없습니다.",
+      "saveFailed": "정하지 못했습니다. 다시 시도해 주세요.",
+      "skip": "건너뛰기",
+      "set": "정하기"
     }
   },
   "edit": {

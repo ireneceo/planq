@@ -1337,7 +1337,9 @@ router.post('/:id/guest-links', authenticateToken, async (req, res, next) => {
     const pick = await guestLinkClientOf(project, req.body?.client_id ?? req.query.client_id);
     if (pick.error) return errorResponse(res, pick.error.code, pick.error.status);
     const { ensureProjectCustomerChannel, ensureClientChannel } = require('../services/project_channel');
-    const { conversation: conv } = pick.clientId
+    // 링크용 방은 지금도 만든다(사람이 고객을 골라 누르는 행위 · 공용 방에 걸면 노출이 커진다) — 만들었으면 room_created 로 알린다
+    //   (docs/CUSTOMER_ROOM_CREATION_DESIGN.md §2 D).
+    const { conversation: conv, created: roomCreated } = pick.clientId
       ? await ensureClientChannel(project, pick.clientId, req.user.id)
       : await ensureProjectCustomerChannel(project, req.user.id);
     if (!conv) return errorResponse(res, 'client_not_found', 404);
@@ -1388,7 +1390,7 @@ router.post('/:id/guest-links', authenticateToken, async (req, res, next) => {
       });
     }
 
-    return successResponse(res, { ...serializeGuestLink(link), url: r.url },
+    return successResponse(res, { ...serializeGuestLink(link), url: r.url, room_created: !!roomCreated, room_title: roomCreated ? conv.title : null },
       r.reused ? 'reused' : 'issued', r.reused ? 200 : 201);
   } catch (err) { next(err); }
 });
@@ -3710,6 +3712,8 @@ async function loadProjectDetail(projectId) {
         return pc;
       });
     }
+    // 고객 줄 «채팅방: …» — 서버가 판정한다(services/projectClientChat · docs/CUSTOMER_ROOM_CREATION_DESIGN.md §5)
+    await require('../services/projectClientChat').enrichClientChatRooms(json);
   }
   return json;
 }

@@ -709,7 +709,8 @@
     "mailSuppressed": "This is a development server, so no email actually went out ({{email}}). On the live service it is sent right away.",
     "mailRecipientChanged": "The client’s email changed in the meantime. Check the address and send again.",
     "mailLinkDead": "This link can’t be sent (closed or an older-style link). Replace it with a new link first.",
-    "mailBounced": "The mail server couldn’t deliver to this address. Please check the client’s email."
+    "mailBounced": "The mail server couldn’t deliver to this address. Please check the client’s email.",
+    "roomCreated": "Created the chat room \"{{name}}\" for this link."
   },
   "workbench": {
     "loadFailed": "Could not load the workbench",

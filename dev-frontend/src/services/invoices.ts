@@ -194,6 +194,8 @@ export interface ApiInvoice {
 export interface ApiConvFound {
   conversation: { id: number; title: string | null; project_id: number | null; last_message_at: string | null } | null;
   suggest_create: boolean;
+  /** 'room_shared' = 이 고객의 방에 다른 고객이 있어 카드는 안 보낸다(메일은 나감) */
+  reason?: string | null;
 }
 
 export interface CreateInvoicePayload {

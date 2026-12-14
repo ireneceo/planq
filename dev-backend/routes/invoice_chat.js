@@ -1,7 +1,7 @@
 // routes/invoice_chat.js — 청구서를 채팅방에 올리기 (2026-12-01 Irene «채팅방에 넣을 수가 없네» · Fable 설계 권고 · Irene «권고대로»)
 //
 //   GET  /api/businesses/:businessId/invoices/:id/chat-target      — 고객 방이 어디인가 · 이미 카드가 있나(«보내기» 메뉴 비활성 + 이유)
-//   POST /api/businesses/:businessId/invoices/:id/chat-post         — 고객 방에 청구서 카드를 (다시) 올린다 {force?}
+//   POST /api/businesses/:businessId/invoices/:id/chat-post         — 고객 방에 청구서 카드를 (다시) 올린다 {force?, conversation_id?, shared_confirmed?}
 //   GET  /api/businesses/:businessId/invoice-team-rooms             — 팀 방(고객·게스트 없는 방) 고르기 목록
 //   POST /api/businesses/:businessId/invoices/:id/team-share        — 팀 방에 참고 카드 {conversation_id}
 //   GET  /api/businesses/:businessId/invoice-ref-cards/:id          — 팀 방 카드 본문(보는 사람 권한으로)
@@ -60,8 +60,72 @@ async function cardInRoom(invoiceId, convId) {
 
 async function targetOf(invoice) {
   if (!(invoice.project_id || invoice.client_id)) return { conv: null, reason: 'no_client' };
-  const conv = await require('../services/invoiceDelivery').chatTargetFor(invoice);
-  return conv ? { conv, reason: null } : { conv: null, reason: 'no_conversation' };
+  const { conversation: conv, reason } = await require('../services/invoiceDelivery').chatTargetWithReason(invoice);
+  return conv ? { conv, reason: null } : { conv: null, reason: reason || 'no_conversation' };   // room_shared = 그 고객 방에 다른 고객이 있음
+}
+
+/** 청구 고객의 계정들(고객 행 계정 + 프로젝트 고객 연락 계정). */
+async function invoiceClientUserIds(invoice) {
+  const { Client, ProjectClient } = require('../models');
+  const out = new Set();
+  if (!invoice.client_id) return out;
+  const cl = await Client.findOne({ where: { id: invoice.client_id, business_id: invoice.business_id }, attributes: ['user_id'] });
+  if (cl?.user_id) out.add(Number(cl.user_id));
+  const pcs = await ProjectClient.findAll({ where: { client_id: invoice.client_id, contact_user_id: { [Op.ne]: null } }, attributes: ['contact_user_id'] });
+  for (const r of pcs) out.add(Number(r.contact_user_id));
+  return out;
+}
+
+/**
+ * 사람이 고른 방(공용 고객방 포함) — docs/CUSTOMER_ROOM_CREATION_DESIGN.md §3.
+ *   청구 프로젝트의 살아 있는 고객방 ∧ 청구 고객 계정이 참여자. 다른 고객이 있으면 shared_confirmed(그 방 고객 client_id 목록)가
+ *   서버 값과 같아야 한다 — 다르면 409 room_shared + 이름(cc_confirmed 와 같은 모양). 자동 발행·cron 은 이 길을 못 쓴다.
+ * @returns {{ conv } | { error: { status, message, data? } }}
+ */
+async function pickedRoomOf(req, invoice, convId) {
+  const { Conversation, ConversationParticipant } = require('../models');
+  const conv = await Conversation.findOne({ where: { id: convId, business_id: invoice.business_id } });
+  if (!conv || !invoice.project_id || Number(conv.project_id) !== Number(invoice.project_id) || conv.channel_type !== 'customer' || conv.archived_at) {
+    return { error: { status: 400, message: 'invalid_conversation_id' } };
+  }
+  if (!(await require('../middleware/access_scope').canAccessConversation(req.user.id, conv, await scopeOf(req)))) return { error: { status: 403, message: 'forbidden' } };
+  const own = await invoiceClientUserIds(invoice);
+  const inRoom = own.size ? await ConversationParticipant.count({ where: { conversation_id: conv.id, user_id: [...own] } }) : 0;
+  if (!inRoom) return { error: { status: 400, message: 'client_not_in_room' } };
+  const others = (await require('../services/project_channel').roomCustomers(conv))
+    .filter((c) => !c.pending && !(c.user_id && own.has(Number(c.user_id))) && Number(c.client_id) !== Number(invoice.client_id));
+  if (others.length) {
+    const want = [...new Set(others.map((c) => Number(c.client_id) || 0))].sort((a, b) => a - b).join(',');
+    const raw = Array.isArray(req.body?.shared_confirmed) ? req.body.shared_confirmed : null;
+    const got = raw ? [...new Set(raw.map((v) => Number(v) || 0))].sort((a, b) => a - b).join(',') : null;
+    if (got !== want) {
+      return { error: { status: 409, message: 'room_shared', data: { conversation: { id: conv.id, title: conv.title || null }, customers: others.map((c) => ({ client_id: c.client_id, name: c.name })) } } };
+    }
+  }
+  return { conv };
+}
+
+/** 청구 고객이 참여한 이 청구 프로젝트의 살아 있는 고객방 + 그 방의 다른 고객 이름(직원 전용 · 보는 사람이 볼 수 있는 방만). */
+async function sharedRoomsOf(req, invoice) {
+  if (!invoice.project_id) return [];
+  const { Conversation, ConversationParticipant } = require('../models');
+  const own = await invoiceClientUserIds(invoice);
+  if (!own.size) return [];
+  const parts = await ConversationParticipant.findAll({ where: { user_id: [...own] }, attributes: ['conversation_id'] });
+  if (!parts.length) return [];
+  const convs = await Conversation.findAll({
+    where: { id: [...new Set(parts.map((x) => x.conversation_id))], business_id: invoice.business_id, project_id: invoice.project_id, channel_type: 'customer', archived_at: null },
+    order: [['id', 'ASC']],
+  });
+  const scope = await scopeOf(req);
+  const out = [];
+  for (const cv of convs) {
+    if (!(await require('../middleware/access_scope').canAccessConversation(req.user.id, cv, scope))) continue;
+    const others = (await require('../services/project_channel').roomCustomers(cv))
+      .filter((c) => !c.pending && !(c.user_id && own.has(Number(c.user_id))) && Number(c.client_id) !== Number(invoice.client_id));
+    out.push({ id: cv.id, title: cv.title || null, customers: others.map((c) => ({ client_id: c.client_id, name: c.name })) });
+  }
+  return out;
 }
 
 router.get('/:businessId/invoices/:id/chat-target', authenticateToken, checkBusinessAccess, async (req, res, next) => {
@@ -72,11 +136,16 @@ router.get('/:businessId/invoices/:id/chat-target', authenticateToken, checkBusi
     if (!invoice) return errorResponse(res, 'not_found', 404);
     const { conv, reason } = await targetOf(invoice);
     const statusReason = NOT_POSTABLE.includes(invoice.status) ? `status_${invoice.status}` : null;
+    // room_shared — 청구 고객이 들어가 있는 이 프로젝트 고객방(다른 고객과 같이 쓰는 방) 후보. 사람이 이름을 보고 고를 때만 올린다.
+    const sharedRooms = reason === 'room_shared' ? await sharedRoomsOf(req, invoice) : [];
+    const canWrite = await canQbill(req, 'write');
     return successResponse(res, {
       conversation: conv ? { id: conv.id, title: conv.title || null } : null,
       already_posted: conv ? (await cardInRoom(invoice.id, conv.id)) > 0 : false,
-      can_post: !reason && !statusReason && (await canQbill(req, 'write')),
+      can_post: !reason && !statusReason && canWrite,
       reason: statusReason || reason,
+      shared_rooms: sharedRooms,
+      can_post_shared: !statusReason && canWrite && sharedRooms.length > 0,
     });
   } catch (e) { return next(e); }
 });
@@ -88,8 +157,17 @@ router.post('/:businessId/invoices/:id/chat-post', authenticateToken, ...chatPos
     const invoice = await loadInvoice(req);
     if (!invoice) return errorResponse(res, 'not_found', 404);
     if (NOT_POSTABLE.includes(invoice.status)) return errorResponse(res, 'not_postable', 400);
-    const { conv, reason } = await targetOf(invoice);
-    if (!conv) return errorResponse(res, reason, 400);
+    const pickedId = intId(req.body?.conversation_id);
+    let conv;
+    if (pickedId) {
+      const p = await pickedRoomOf(req, invoice, pickedId);
+      if (p.error) return res.status(p.error.status).json({ success: false, message: p.error.message, ...(p.error.data ? { data: p.error.data } : {}) });
+      conv = p.conv;
+    } else {
+      const t0 = await targetOf(invoice);
+      if (!t0.conv) return errorResponse(res, t0.reason, 400);
+      conv = t0.conv;
+    }
     const force = req.body && req.body.force === true;
     // ★ 판정과 «보내는 중» 표시를 **한 잠금 안에서** 한다 — 카드는 발송이 백그라운드로 만들므로, 잠금 없이 «카드가 있나» 만 보면
     //   동시에 두 번 누를 때(두 탭·두 사람·재시도) 둘 다 «처음» 으로 보여 카드 두 장·결제자 알림 두 건이 됐다(Fable 완료 검증 2026-12-01 실측).
@@ -127,10 +205,11 @@ router.post('/:businessId/invoices/:id/chat-post', authenticateToken, ...chatPos
       io: req.app.get('io'),
       audience: 'customer',
       notifyPayer: firstChat,
+      chatConversationId: pickedId ? conv.id : null,
     });
     require('../services/auditService').logAudit(req, {
       action: 'invoice.chat_post', targetType: 'invoice', targetId: invoice.id, businessId: invoice.business_id,
-      newValue: { invoice_number: invoice.invoice_number, conversation_id: conv.id, repost: !firstChat, force },
+      newValue: { invoice_number: invoice.invoice_number, conversation_id: conv.id, repost: !firstChat, force, picked: !!pickedId },
     });
     return successResponse(res, { queued: true, conversation: { id: conv.id, title: conv.title || null }, payer_notified: firstChat }, 'chat_post_queued');
   } catch (e) { return next(e); }

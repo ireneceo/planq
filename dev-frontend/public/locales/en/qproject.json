@@ -415,11 +415,29 @@
     "addClient": "+ Add client",
     "openProfile": "Open client profile",
     "chat": {
-      "room": "Chat: {{name}}",
       "inRoomTitle": "The client is in this chat",
       "onAcceptTitle": "They join this chat when they accept the invite",
       "onAccept": "Joins on accept",
-      "none": "No client chat yet — send a client link or create a client chat in Q talk and this client will join it"
+      "label": "Chat:",
+      "noRoom": "No chat room",
+      "choose": "Choose a chat room"
+    },
+    "chatPick": {
+      "title": "Chat room for {{name}}",
+      "loading": "Loading…",
+      "loadFailed": "Couldn't load chat rooms.",
+      "noRooms": "This project has no customer chat room.",
+      "create": "Create a customer chat room",
+      "createFailed": "Couldn't create the chat room.",
+      "newRoomTitle": "{{project}} customers",
+      "customers": "Customers: {{names}}",
+      "pendingName": "{{name}} (pending)",
+      "noCustomers": "No customers",
+      "sharedHint": "Customers in this room will see each other's messages and files.",
+      "alreadyMember": "This person is a workspace member and can’t be added as a customer.",
+      "saveFailed": "Couldn't set it. Please try again.",
+      "skip": "Skip",
+      "set": "Set"
     }
   },
   "edit": {

@@ -5,6 +5,7 @@
 //   이제 수락의 정본은 acceptInvite 하나다. 라우트(POST /api/invites/:token/accept)·회원가입·OAuth 가입이 같은 함수를 부른다.
 //   (회원가입·OAuth 는 커밋 뒤 best-effort 로 부르고 어쨌든 /invite/:token 으로 보낸다 — 쿼터 422 같은 실패가
 //    InvitePage 의 문장으로 보이게. 가입 트랜잭션 안에 넣으면 쿼터 때문에 **가입 자체가** 실패한다.)
+// platformroom-exempt: 초대 수락은 프로젝트(project_id) 고객방만 찾는다 — PlanQ 안내방은 프로젝트에 달리지 않는다
 const { Op } = require('sequelize');
 const { sequelize } = require('../config/database');
 const { ProjectClient, Project, Business, Client, User, BusinessMember, Conversation } = require('../models');
@@ -263,7 +264,6 @@ async function acceptInviteInner(user, resolved, opts = {}) {
       const pc = resolved.record;
       await pc.update({ contact_user_id: user.id, accepted_at: new Date() }, { transaction: t });
       // 프로젝트 고객은 그 프로젝트의 고객 채널에 참여 — Client 활성화(user_id 연결). 참여할 방이 없으면 환영 대화방(커밋 후).
-      let needWelcomeClientId = null;
       let bizId = resolved.business_id;
       try {
         const prj = await Project.findByPk(pc.project_id, { attributes: ['id', 'business_id'], transaction: t });
@@ -296,22 +296,16 @@ async function acceptInviteInner(user, resolved, opts = {}) {
             where: { project_id: pc.project_id, business_id: prj.business_id, channel_type: 'customer' },
             attributes: ['id'], transaction: t,
           });
+          // 고객방이 없는 프로젝트면 아무 방도 만들지 않는다 — 옛 «환영 1:1 방» 폴백은 지웠다(2026-12-14 Irene «고객을 추가한다고
+          //   채팅방이 각각 생기면 어떻게 해?» · docs/CUSTOMER_ROOM_CREATION_DESIGN.md §2 B). 고객은 프로젝트·업무·문서를 본다.
           if (custConvs.length) {
             await require('./clientOnboarding').joinProjectCustomerChannels({
               businessId: prj.business_id, projectIds: [pc.project_id], userId: user.id, clientId, transaction: t,
             });
-          } else {
-            needWelcomeClientId = clientId;
           }
         }
       } catch (e) { console.warn('[invite accept auto-join]', e.message); }
       await t.commit();
-      if (needWelcomeClientId) {
-        try {
-          const cl = await Client.findByPk(needWelcomeClientId);
-          if (cl && cl.user_id) await require('./clientOnboarding').ensureWelcomeConversation(cl, { io });
-        } catch (e) { console.warn('[invite project welcome]', e.message); }
-      }
       try { require('./plan').invalidateBusinessCache(bizId); } catch { /* 캐시일 뿐이다 */ }
       await landOn(user, bizId);
       broadcast(io, bizId, 'project_client:updated', { project_id: pc.project_id, id: pc.id });
@@ -341,14 +335,18 @@ async function acceptInviteInner(user, resolved, opts = {}) {
       }
       await cl.update({ user_id: user.id, accepted_at: new Date(), status: 'active' }, { transaction: t });
       // 이미 연결돼 있던 프로젝트에 이 계정을 들인다(안 하면 고객 화면에서 프로젝트·채팅방이 통째로 안 보인다)
-      await require('./clientOnboarding').linkClientToProjects(cl, { transaction: t });
+      const linkRes = await require('./clientOnboarding').linkClientToProjects(cl, { transaction: t });
       await t.commit();
       try { require('./plan').invalidateBusinessCache(cl.business_id); } catch { /* 캐시일 뿐이다 */ }
       await landOn(user, cl.business_id);
       broadcast(io, cl.business_id, 'client:updated', { id: cl.id, business_id: cl.business_id });
       notifyInviterOnAccept(cl.invited_by, null, 'workspace_client', user.id, cl.business_id, cl.id).catch((e) => console.warn('[notify invite workspace_client]', e.message));
-      try { await require('./clientOnboarding').ensureWelcomeConversation(cl, { io }); }
-      catch (e) { console.warn('[onboarding welcome]', e.message); }
+      // 환영 1:1 방은 연결 프로젝트가 없는 고객에게만 — 그 방이 유일한 창구다(고객은 스스로 방을 못 만든다).
+      //   연결 프로젝트가 있으면 만들지 않는다(docs/CUSTOMER_ROOM_CREATION_DESIGN.md §2 A).
+      if (!linkRes.projects && !linkRes.joined) {
+        try { await require('./clientOnboarding').ensureWelcomeConversation(cl, { io }); }
+        catch (e) { console.warn('[onboarding welcome]', e.message); }
+      }
       audit(opts, user, { action: 'invite.accept', targetType: 'workspace_client', targetId: cl.id, businessId: cl.business_id, newValue: { type: 'workspace_client' } });
       return { type: 'workspace_client', business_id: cl.business_id, redirect: REDIRECT.workspace_client, already: false };
     }
@@ -461,10 +459,23 @@ async function notifyInviterOnAccept(inviterUserId, projectId, kind, accepterUse
   const link = projectId ? `/projects/p/${projectId}`
     // 그 사람이 바로 열리게(2026-12-14 알림 링크 점검) — 멤버 화면 ?member=<user_id> · 고객은 Q sale 고객 상세
     : (kind === 'workspace_member' ? `/business/members?member=${accepterUserId}` : (clientId ? `/sale/${clientId}` : '/sale?tab=clients'));
+  // 프로젝트 고객이 아무 고객 채팅방에도 안 들어갔으면 «채팅방 미정» — 고객 추가·수락은 방을 만들지 않는다
+  //   (docs/CUSTOMER_ROOM_CREATION_DESIGN.md §7). 프로젝트 상세 고객 줄 [채팅방 정하기] 로 정한다.
+  let roomNote = '';
+  if (kind === 'project_client' && projectId) {
+    try {
+      const { Conversation, ConversationParticipant } = require('../models');
+      const rooms = await Conversation.findAll({ where: { project_id: projectId, channel_type: 'customer', archived_at: null }, attributes: ['id'] });
+      const inAny = rooms.length
+        ? await ConversationParticipant.count({ where: { conversation_id: rooms.map((r) => r.id), user_id: accepterUserId } })
+        : 0;
+      if (!inAny) roomNote = ' · 채팅방 미정';
+    } catch { /* 표시 한 줄일 뿐 — 알림은 그대로 */ }
+  }
   await notify({
     userId: inviterUserId, businessId, eventKind: 'invite',
     title: titleMap[kind] || '초대 수락',
-    body: `${accepterLabel}${projectName ? ` · ${projectName}` : ''}`,
+    body: `${accepterLabel}${projectName ? ` · ${projectName}` : ''}${roomNote}`,
     link, ctaLabel: '확인하기', workspaceName: wsName,
   });
 }

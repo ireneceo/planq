@@ -89,8 +89,10 @@ function projectForClient(json, viewerUserId) {
   }
   if (Array.isArray(out.projectClients)) {
     out.projectClients = out.projectClients.map((pc) => {
-      if (Number(pc.contact_user_id) === Number(viewerUserId)) return pc;
+      // 방 정보(골라 둔 방·참여 방·다른 고객 이름)는 직원 몫 — 고객 본인 행에서도 지운다(docs/CUSTOMER_ROOM_CREATION_DESIGN.md §9-13)
       const c = { ...pc };
+      delete c.join_conversation_id; delete c.chat_rooms; delete c.chat_room_on_accept;
+      if (Number(pc.contact_user_id) === Number(viewerUserId)) return c;
       delete c.contact_email; delete c.contact_phone;
       return c;
     });

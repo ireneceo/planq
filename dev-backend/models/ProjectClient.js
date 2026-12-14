@@ -14,6 +14,9 @@ ProjectClient.init({
   invite_token_used_at: { type: DataTypes.DATE, allowNull: true },
   invited_at: { type: DataTypes.DATE, defaultValue: DataTypes.NOW },
   invited_by: { type: DataTypes.INTEGER, allowNull: true },
+  // 수락하면(또는 계정이 있으면 바로) 들어갈 고객 채팅방 — 사람이 고른 값. 지워지거나 보관된 방이면 읽을 때 무시한다.
+  //   docs/CUSTOMER_ROOM_CREATION_DESIGN.md §6 (2026-12-14)
+  join_conversation_id: { type: DataTypes.BIGINT, allowNull: true },
 }, {
   sequelize,
   tableName: 'project_clients',

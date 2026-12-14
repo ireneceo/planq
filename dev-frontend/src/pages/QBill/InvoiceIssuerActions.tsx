@@ -136,6 +136,33 @@ export default function InvoiceIssuerActions(p: Props) {
             : t('detail.chatPost.failed', '올리지 못했어요. 잠시 후 다시 시도해 주세요')) as string });
     } finally { setChatBusy(false); }
   };
+  // ── 다른 고객과 같이 쓰는 방 — 사람이 그 방 고객 이름을 보고 고를 때만(docs/CUSTOMER_ROOM_CREATION_DESIGN.md §3) ──
+  const sharedRoom = target?.reason === 'room_shared' ? (target.shared_rooms || [])[0] || null : null;
+  const postShared = async (sr: NonNullable<typeof sharedRoom>) => {
+    if (chatBusy) return;
+    setChatBusy(true); setNote(null);
+    try {
+      const ids = sr.customers.map((c) => Number(c.client_id) || 0);
+      const r = await postInvoiceToCustomerChat(inv.business_id, inv.id, true, { conversation_id: sr.id, shared_confirmed: ids });
+      setNote({ tone: 'ok', text: t('detail.chatPost.queued', { room: r.conversation.title || sr.title || '', defaultValue: '«{{room}}» 방에 올리는 중입니다' }) as string });
+    } catch (e) {
+      const code = e instanceof InvoiceChatError ? e.code : '';
+      setNote({ tone: 'warn', text: (code === 'room_shared'
+        ? t('detail.chatPost.sharedChanged', '그 사이 방의 고객이 바뀌었어요. 다시 확인해 주세요')
+        : code === 'forbidden'
+          ? t('detail.chatPost.forbidden', '청구서 쓰기 권한이 없어요')
+          : t('detail.chatPost.failed', '올리지 못했어요. 잠시 후 다시 시도해 주세요')) as string });
+    } finally { setChatBusy(false); }
+  };
+  const askShared = () => {
+    if (!sharedRoom) return;
+    const names = sharedRoom.customers.map((c) => c.name).filter(Boolean).join(', ');
+    setAsk({
+      title: t('detail.chatPost.title', '고객 채팅방에 올리기') as string,
+      message: t('detail.chatPost.askShared', { room: sharedRoom.title || '', names, defaultValue: '«{{room}}» 방에는 다른 고객({{names}})도 있어요. 이 청구서(금액 포함)를 그 고객도 보게 됩니다. 올릴까요?' }) as string,
+      onConfirm: () => { setAsk(null); void postShared(sharedRoom); },
+    });
+  };
   const askChat = (already: boolean) => {
     if (!room) return;
     setAsk({
@@ -173,15 +200,16 @@ export default function InvoiceIssuerActions(p: Props) {
   // ── 보내기 ▾ ─────────────────────────────────────────────────
   const chatReason = !target ? null
     : target.reason === 'no_conversation' || target.reason === 'no_client' ? t('detail.chatPost.reasonNoRoom', '연결된 대화방 없음')
-      : null;
+      : target.reason === 'room_shared' ? t('detail.chatPost.reasonShared', '다른 고객과 같은 방')
+        : null;
   const sendItems: OverflowItem[] = [];
   if (!isDraft && !isCanceled) {
     sendItems.push({
       key: 'chat', testId: 'invoice-send-menu-chat',
       label: chatBusy ? t('detail.chatPost.busy', '올리는 중…') as string
         : `${t('detail.chatPost.menu', '고객 채팅방에 올리기')}${chatReason ? ` (${chatReason})` : target?.already_posted ? ` (${t('detail.chatPost.menuAgain', '이미 있음')})` : ''}`,
-      disabled: chatBusy || !target?.can_post,
-      onClick: () => askChat(!!target?.already_posted),
+      disabled: chatBusy || !(target?.can_post || target?.can_post_shared),
+      onClick: () => (target?.can_post ? askChat(!!target?.already_posted) : askShared()),
     });
   }
   if (!isDraft && !isCanceled && canSendTo) {

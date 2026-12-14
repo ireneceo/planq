@@ -29,7 +29,7 @@ import { useTimeFormat } from '../../hooks/useTimeFormat';
 import { useVisibilityRefresh } from '../../hooks/useVisibilityRefresh';
 import ProjectCanvas from './canvas/ProjectCanvas'; // 기본 탭 — 즉시 로드(로딩 플래시 없음)
 import ProjectShareLinkButton from './ProjectShareLinkButton';
-import ProjectChatInvitePicker, { ClientChatState, hasPickableRooms } from './ProjectChatInvitePicker';
+import ProjectChatInvitePicker, { ClientChatState, ClientRoomPicker, hasPickableRooms } from './ProjectChatInvitePicker';
 // 노트 탭 = **Q Note 본체**(문서 탭이 PostsPage 를 그대로 쓰는 것과 같은 방식, 2026-09-13).
 //   목록만 베껴 그리면 프로젝트 안에서 회의록을 만들지도 고치지도 못한다.
 const QNotePage = lazyRetry(() => import('../QNote/QNotePage'));
@@ -198,7 +198,7 @@ interface ProjectDetail {
   my_pinned_at?: string | null;
   Business?: { id: number; name: string; brand_name?: string };
   projectMembers?: { user_id: number; role: string | null; is_pm?: boolean; User?: { id: number; name: string; display_name?: string | null }}[];
-  projectClients?: { id: number; client_id?: number | null; contact_name: string; contact_email: string | null; contact_user_id?: number | null; invite_token?: string | null; invited_at?: string | null; client_status?: string | null; company_name?: string | null; job_title?: string | null; department?: string | null }[];
+  projectClients?: { id: number; client_id?: number | null; contact_name: string; contact_email: string | null; contact_user_id?: number | null; invite_token?: string | null; invited_at?: string | null; client_status?: string | null; company_name?: string | null; job_title?: string | null; department?: string | null; chat_rooms?: { id: number; title: string | null }[]; chat_room_on_accept?: { id: number; title: string | null } | null }[];
 }
 interface Conv {
   id: number;
@@ -366,6 +366,9 @@ const QProjectDetailPage: React.FC = () => {
   const [addMemberQuery, setAddMemberQuery] = useState('');
   // 방금 추가한 멤버 — 저장이 성공한 뒤에만 «채팅방에도 초대할까요?» 상자를 띄운다(2026-12-14)
   const [chatPickFor, setChatPickFor] = useState<{ userId: number; name: string } | null>(null);
+  // 고객 추가 뒤·[채팅방 정하기] — 이 고객이 들어갈 고객 채팅방 고르기(docs/CUSTOMER_ROOM_CREATION_DESIGN.md §5)
+  const [clientRoomPickFor, setClientRoomPickFor] = useState<{ pcId: number; clientId: number | null; name: string } | null>(null);
+  const clientIdsBeforeAddRef = useRef<Set<number> | null>(null);
   const [closeModalOpen, setCloseModalOpen] = useState(false);
   // 상태 변경 사유 — 히스토리에서 가장 읽고 싶은 것이 "왜 바꿨나" 다.
   //   업무의 수정요청 사유와 같은 성격: 별도 "이력 추가" 기능이 아니라, 그 동작을 하는 순간 같이 받는 한 줄.
@@ -543,6 +546,20 @@ const QProjectDetailPage: React.FC = () => {
       if (nr.success) setNotes(nr.data || []);
     } finally { if (!silent) setLoading(false); }
   }, [projectId]);
+
+  // 고객을 막 추가했으면 — 새 고객 줄이 아무 방에도 안 들어갔고(수락하면 들어갈 방도 없고) 고객방이 있으면 고르기 상자를 연다.
+  //   추가는 방을 새로 만들지 않는다(docs/CUSTOMER_ROOM_CREATION_DESIGN.md §2). 판정은 서버가 준 chat_rooms·chat_room_on_accept.
+  useEffect(() => {
+    const before = clientIdsBeforeAddRef.current;
+    if (!before || !project?.projectClients) return;
+    const added = project.projectClients.find((x) => !before.has(x.id));
+    if (!added) return;
+    clientIdsBeforeAddRef.current = null;
+    const managedOnly = !added.contact_user_id && (added.client_status === 'managed' || added.client_status === 'prospect');
+    if (managedOnly || (added.chat_rooms || []).length > 0 || added.chat_room_on_accept) return;
+    if (!convs.some((cv) => cv.channel_type === 'customer')) return;
+    setClientRoomPickFor({ pcId: added.id, clientId: added.client_id ?? null, name: added.contact_name });
+  }, [project?.projectClients, convs]);
 
   useEffect(() => { load(); }, [load]);
 
@@ -1213,8 +1230,14 @@ const QProjectDetailPage: React.FC = () => {
                           </ClientNameBtn>
                         ) : <strong><PersonName userId={c.contact_user_id} bizId={project?.business_id} name={c.contact_name} /></strong>}
                         <PersonBasics person={person} inline />
-                        <ClientChatState clientId={c.client_id} joined={joined} managedOnly={managedOnly} convs={convs}
-                          onOpen={(id) => navigate(`/talk?conv=${id}`)} />
+                        <ClientChatState joined={joined} managedOnly={managedOnly} rooms={c.chat_rooms} onAccept={c.chat_room_on_accept}
+                          canChoose={!isClient} onOpen={(id) => navigate(`/talk?conv=${id}`)}
+                          onChoose={() => setClientRoomPickFor({ pcId: c.id, clientId: c.client_id ?? null, name: c.contact_name })} />
+                        {clientRoomPickFor?.pcId === c.id && (
+                          <ClientRoomPicker key={c.id} businessId={Number(project.business_id)} projectId={projectId}
+                            projectName={project.name} pcId={c.id} clientId={c.client_id} clientName={c.contact_name}
+                            onClose={(changed) => { setClientRoomPickFor(null); if (changed) void load({ silent: true }); }} />
+                        )}
                       </ClientMain>
                       {!joined && !managedOnly && c.invited_at && (
                         <InviteSentAt title={t('clients.invitedAtTitle', '초대 발송 시각') as string}>
@@ -1265,6 +1288,7 @@ const QProjectDetailPage: React.FC = () => {
                     onChange={async (opt) => {
                       const v = (opt as { value?: string } | null)?.value;
                       if (!v) return;
+                      clientIdsBeforeAddRef.current = new Set((project.projectClients || []).map((x) => x.id));
                       const r = await apiFetch(`/api/projects/${projectId}/clients`, {
                         method: 'POST', headers: { 'Content-Type': 'application/json' },
                         body: JSON.stringify({ client_id: Number(v) }),
@@ -1327,7 +1351,7 @@ const QProjectDetailPage: React.FC = () => {
             onClose={() => setClientAddOpen(false)}
             businessId={project.business_id}
             projectId={projectId}
-            onDone={() => { void load({ silent: true }); }}
+            onDone={() => { clientIdsBeforeAddRef.current = new Set((project.projectClients || []).map((x) => x.id)); void load({ silent: true }); }}
             onOpenExisting={(id) => setPanelClientId(id)}
           />
           <ClientPanel

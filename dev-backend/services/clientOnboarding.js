@@ -108,7 +108,7 @@ async function ensureWelcomeConversation(client, { io, transaction } = {}) {
  *   프로젝트 상세는 표시용으로만 contact_user_id 를 메워 «참여 중» 으로 보여 줘서(routes/projects.js) 우리 쪽에선 안 보였다.
  */
 async function linkClientToProjects(client, { transaction } = {}) {
-  if (!client || !client.id || !client.user_id) return { linked: 0, joined: 0, fixedRole: 0 };
+  if (!client || !client.id || !client.user_id) return { linked: 0, projects: 0, joined: 0, fixedRole: 0 };
   const { ProjectClient } = require('../models');
   const userId = client.user_id;
   const [linked] = await ProjectClient.update(
@@ -120,7 +120,7 @@ async function linkClientToProjects(client, { transaction } = {}) {
   });
   const projectIds = [...new Set(rows.map((r) => r.project_id))];
   const r = await joinProjectCustomerChannels({ businessId: client.business_id, projectIds, userId, clientId: client.id, transaction });
-  return { linked, ...r };
+  return { linked, projects: projectIds.length, ...r };
 }
 
 /**
@@ -129,9 +129,9 @@ async function linkClientToProjects(client, { transaction } = {}) {
  *
  * ★ 2026-10-07 — 고객을 프로젝트에 붙이는 문이 셋인데(초대 수락 · 워크스페이스 초대 수락 · **이미 계정 있는 고객을
  *   프로젝트에 추가**) 마지막 문만 참여를 빠뜨렸다. 들이는 일은 이 함수 하나로 한다.
- * ★ 2026-10-07 (Fable B 판정 7) — 채널의 축은 **프로젝트 × 고객**이다. 프로젝트의 고객 채널 «전부» 에 들이면
- *   고객사가 둘인 프로젝트에서 서로의 방(청구서·첨부)을 본다. `services/project_channel.ensureClientChannel` 이
- *   그 고객의 방을 찾거나(주인 없는 방은 가져오고) 만든다.
+ * ★ 2026-10-07 (Fable B 판정 7) — 프로젝트의 고객 채널 «전부» 에 들이면 고객사가 둘인 프로젝트에서 서로의 방(청구서·첨부)을 본다.
+ * ★ 2026-12-14 (docs/CUSTOMER_ROOM_CREATION_DESIGN.md) — **방을 새로 만들지 않는다.** 이름표 방 ∪ 골라 둔 방, 없으면 빈 방 넘겨받기.
+ * @returns {{ joined: number, fixedRole: number }}
  */
 async function joinProjectCustomerChannels({ businessId, projectIds, userId, clientId, actorUserId, transaction } = {}) {
   if (!businessId || !userId || !projectIds || !projectIds.length) return { joined: 0, fixedRole: 0 };
@@ -148,24 +148,31 @@ async function joinProjectCustomerChannels({ businessId, projectIds, userId, cli
     cid = cl ? cl.id : null;
   }
   if (!cid) return { joined: 0, fixedRole: 0 };
+  const pc = require('./project_channel');
   for (const pid of projectIds) {
     const project = await Project.findOne({ where: { id: pid, business_id: businessId }, transaction });
     if (!project) continue;
-    // 고객 채팅을 쓰지 않는 프로젝트(고객 채널이 하나도 없다)에는 방을 새로 만들지 않는다 — 대화방은 사람이 연다.
-    //   이미 쓰는 프로젝트면 이 고객의 방이 없을 때 새로 만든다(다른 고객의 방에 섞지 않는다).
-    const usesCustomerChat = !!(await Conversation.findOne({
-      where: { project_id: project.id, channel_type: 'customer' }, attributes: ['id'], transaction,
-    }));
-    if (!usesCustomerChat) continue;
-    const { conversation: cv } = await ensureClientChannel(project, cid, actorUserId || null, { transaction });
-    if (!cv) continue;
-    const ex = await ConversationParticipant.findOne({ where: { conversation_id: cv.id, user_id: userId }, transaction });
-    if (!ex) {
-      await require('./convParticipants').joinParticipant(cv.id, userId, isMember ? 'member' : 'client', { transaction });   // «보는 중» 행이면 올린다
-      joined += 1;
-    } else if (!isMember && ex.role !== 'client') {
-      await ex.update({ role: 'client' }, { transaction });
-      fixedRole += 1;
+    // 들어갈 방 = ① 이름표 방 ∪ ② 사람이 골라 둔 방 — 둘 다 없으면 ③ 빈 방 넘겨받기 — 그래도 없으면 ④ 아무 방에도 안 든다.
+    //   **새 방을 만들지 않는다**(2026-12-14 Irene «고객을 추가한다고 채팅방이 각각 생기면 어떻게 해?» ·
+    //   docs/CUSTOMER_ROOM_CREATION_DESIGN.md §2). 1:1 은 사람이 Q talk «새 대화방» 으로 만든다.
+    const targets = [];
+    const named = await pc.findClientChannel(project.id, cid, { transaction });
+    if (named) targets.push(named);
+    const chosen = await pc.chosenRoomFor(project.id, { clientId: cid, userId, transaction });
+    if (chosen && !targets.some((t) => Number(t.id) === Number(chosen.id))) targets.push(chosen);
+    if (!targets.length) {
+      const { conversation: cv } = await pc.ensureClientChannel(project, cid, actorUserId || null, { transaction, createIfMissing: false });
+      if (cv) targets.push(cv);
+    }
+    for (const cv of targets) {
+      const ex = await ConversationParticipant.findOne({ where: { conversation_id: cv.id, user_id: userId }, transaction });
+      if (!ex) {
+        await require('./convParticipants').joinParticipant(cv.id, userId, isMember ? 'member' : 'client', { transaction });   // «보는 중» 행이면 올린다
+        joined += 1;
+      } else if (!isMember && ex.role !== 'client') {
+        await ex.update({ role: 'client' }, { transaction });
+        fixedRole += 1;
+      }
     }
   }
   return { joined, fixedRole };

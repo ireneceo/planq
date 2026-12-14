@@ -1,3 +1,7 @@
+// ⛔ 폐기 · 실행 금지 (2026-12-14 — docs/CUSTOMER_ROOM_CREATION_DESIGN.md §4).
+//   이 스크립트는 공용 고객방의 고객을 고객별 방으로 **쪼갠다**. 이제 고객방은 사람이 골라 합칠 수 있으므로(«통합 관리»)
+//   다시 돌리면 사람이 합친 방이 깨진다. 배포 슬롯에서도 뺐다. 아래 본문은 기록으로만 남긴다.
+if (require.main === module) { console.error('[migrate-customer-channel-per-client] 폐기됨 — 실행하지 않는다 (docs/CUSTOMER_ROOM_CREATION_DESIGN.md §4)'); process.exit(0); }
 // 프로젝트 고객 채널을 «프로젝트 × 고객» 으로 정리 — 멱등. 2026-10-07 (Fable B 판정 7, Irene "fable 판정대로 해").
 //
 //   왜: 한 프로젝트에 고객사가 둘이면 한 고객 채널에 둘이 같이 들어가 있었다(운영 K-DINE — 프로젝트 6 · 방 18:

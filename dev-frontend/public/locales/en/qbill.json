@@ -492,7 +492,10 @@
       "reasonNoRoom": "no linked chat",
       "busy": "Posting…",
       "menu": "Post to client chat",
-      "menuAgain": "already there"
+      "menuAgain": "already there",
+      "reasonShared": "shared with other customers",
+      "askShared": "The room \"{{room}}\" also has other customers ({{names}}). They will see this invoice, including the amount. Post it?",
+      "sharedChanged": "The customers in that room changed. Please check again"
     },
     "teamShare": {
       "menu": "Share to team chat",
@@ -724,7 +727,8 @@
       "attachPdf": "Attach PDF",
       "publicLink": "Issue a public link automatically",
       "publicLinkTarget": "Public payment page (created on issue)",
-      "after": "After issuing: {{list}}"
+      "after": "After issuing: {{list}}",
+      "roomShared": "This customer's chat room has other customers, so no chat card will be sent"
     },
     "project": {
       "label": "Project",
@@ -1444,6 +1448,11 @@
       "forbidden": "You don't have permission to change CC (needs invoice and client write access)",
       "failed": "Couldn't save. Please try again",
       "format": "Not an email address: {{addr}}"
+    }
+  },
+  "delivery": {
+    "reason": {
+      "roomShared": "Not posted to chat — this customer's room has other customers"
     }
   }
 }

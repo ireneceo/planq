@@ -1,5 +1,5 @@
 {
-  "_generated": "2026-12-13",
+  "_generated": "2026-12-14",
   "_db": "planq_dev_db",
   "_note": "스키마 변경 후 `node scripts/dump-schema.js` 로 갱신할 것. guard-invariants schemacol 이 읽는다.",
   "tables": {
@@ -528,7 +528,11 @@
       "response",
       "responded_at",
       "created_at",
-      "updated_at"
+      "updated_at",
+      "invite_mail_to",
+      "invite_mail_at",
+      "invite_mail_fp",
+      "invite_mail_seq"
     ],
     "calendar_event_gcal_links": [
       "id",
@@ -885,6 +889,15 @@
       "cost_usd",
       "created_at",
       "updated_at"
+    ],
+    "daily_brief_sends": [
+      "id",
+      "user_id",
+      "business_id",
+      "brief_date",
+      "status",
+      "counts",
+      "created_at"
     ],
     "departments": [
       "id",
@@ -2539,7 +2552,8 @@
       "invite_token",
       "invite_token_used_at",
       "invited_at",
-      "invited_by"
+      "invited_by",
+      "join_conversation_id"
     ],
     "project_expenses": [
       "id",

@@ -986,6 +986,9 @@ sync_database() {
   # 2026-12-11 근무 시간 맞춤 알림 — notification_work_hours 표 + notifications.held_at·released_at·held_mail·offhours_pass + idx_held_pending. 멱등.
   #   ★ PM2 reload **앞** — Notification 모델이 새 칸을 SELECT 한다. 롤백은 코드만(모델 선언 유지). docs/WORK_HOURS_NOTIFY_DESIGN.md
   prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-work-hours-notify.js 2>&1 | tail -8"
+  # 2026-12-14 고객 채팅방 저절로 안 만들기 — project_clients.join_conversation_id(사람이 골라 둔 방). 멱등 · 백필 없음.
+  #   ★ PM2 reload **앞** — ProjectClient 모델이 새 칸을 SELECT 한다. 롤백은 코드만(모델 선언 유지). docs/CUSTOMER_ROOM_CREATION_DESIGN.md
+  prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-project-client-join-room.js 2>&1 | tail -4"
 
   # #379 — Drive 역방향 동기화 스키마 (gdrive_sync_logs · file_folders.gdrive_folder_id).
   #   ★ 2026-08-28 실측: sync-database 가 모델 정의를 보고 **우연히** 만들어 줬다. 그래도 명시한다 —
@@ -1182,10 +1185,8 @@ sync_database() {
   log "Syncing pending plan payments with add-ons..."
   prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/backfill-pending-addon-sync.js --apply 2>&1 | tail -60"
 
-  # 2026-10-07 — 프로젝트 고객 채널을 «프로젝트 × 고객» 으로(Fable B 판정 7). 다른 고객사의 방에 들어간 고객을 자기 방으로
-  #   옮기고 주인 없는 방에 주인을 정한다. 멱등. 아래 contact_user_id 백필보다 **먼저**(그쪽이 고객의 방을 찾는다).
-  log "Splitting project customer channels per client..."
-  prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-customer-channel-per-client.js --apply 2>&1 | tail -12"
+  # (폐기 2026-12-14) migrate-customer-channel-per-client.js — 공용 고객방을 고객별 방으로 **쪼개던** 일회용. 이제 사람이 고객방을
+  #   골라 합칠 수 있으므로(docs/CUSTOMER_ROOM_CREATION_DESIGN.md §4) 배포마다 돌면 사람이 합친 방을 다시 쪼갠다 — 슬롯에서 뺐다.
 
   # 2026-10-06 — 계정이 붙은 고객의 project_clients.contact_user_id 백필 + 고객 채널 참여(role client). 멱등.
   #   워크스페이스 고객 초대 수락이 이 값을 안 채워 고객 화면에서 프로젝트·채팅방이 사라졌다(최정우 신고).

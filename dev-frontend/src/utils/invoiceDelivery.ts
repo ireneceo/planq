@@ -48,6 +48,7 @@ export function deliveryReason(reason: string, t: (key: string, def: string) => 
   switch (reason) {
     case 'no_recipient_email': return t('delivery.reason.noEmail', '받는 사람 이메일이 없습니다');
     case 'no_conversation': return t('delivery.reason.noConv', '연결된 대화방이 없습니다');
+    case 'room_shared': return t('delivery.reason.roomShared', '이 고객의 채팅방에 다른 고객이 있어 채팅 카드는 보내지 않았습니다');
     case 'no_target': return t('delivery.reason.noTarget', '고객·프로젝트가 지정되지 않았습니다');
     case 'smtp_rejected': return t('delivery.reason.smtp', '메일 서버가 거부했습니다');
     case 'timeout_no_result': return t('delivery.reason.timeout', '시간 안에 끝나지 않았습니다');
