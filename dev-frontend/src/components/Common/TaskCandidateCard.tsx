@@ -56,6 +56,10 @@ interface Props {
 
 const NO_ASSIGNEE = 0;
 
+// 추출기가 «무엇을» 모를 때 제목에 남기는 빈칸 «[   ]» (task_extractor 규칙 5) — 채우기 전에는 등록하지 않는다.
+//   (2026-12-14 Irene «[   ] 작성 이런 이름이 있어» — 빈칸이 그대로 업무 이름이 되던 것)
+export const hasTitleBlank = (title: string | null | undefined) => /\[\s*\]/.test(String(title || ''));
+
 const TaskCandidateCard: React.FC<Props> = ({ candidate, members, myUserId, onRegister, onMerge, onReject, busy, selected, onToggleSelect, header, canAct = true, onRejectReason, similarTitle }) => {
   const { t } = useTranslation('common');
   const [title, setTitle] = useState<string>(candidate.title || '');
@@ -85,7 +89,8 @@ const TaskCandidateCard: React.FC<Props> = ({ candidate, members, myUserId, onRe
   );
 
   const buttonMode: 'register' | 'request' = (assigneeId !== null && myUserId != null && assigneeId !== myUserId) ? 'request' : 'register';
-  const disabled = submitting || !!busy || !title.trim();
+  const titleBlank = hasTitleBlank(title);
+  const disabled = submitting || !!busy || !title.trim() || titleBlank;
 
   const handleSubmit = () => {
     if (disabled) return;
@@ -124,9 +129,15 @@ const TaskCandidateCard: React.FC<Props> = ({ candidate, members, myUserId, onRe
           <SelectBox type="checkbox" checked={!!selected} onChange={() => onToggleSelect(candidate.id)}
             data-testid="candidate-select" aria-label={t('candidate.mergeBox.selectOne', { defaultValue: '합칠 후보로 고르기' }) as string} />
         )}
-        <TitleInput value={title} onChange={(e) => setTitle(e.target.value)} readOnly={!canAct}
+        <TitleInput value={title} onChange={(e) => setTitle(e.target.value)} readOnly={!canAct} $blank={titleBlank}
+          data-testid="candidate-title" aria-invalid={titleBlank || undefined}
           placeholder={t('candidate.titlePlaceholder', { defaultValue: '업무 제목' }) as string} spellCheck={false} />
       </TitleRow>
+      {titleBlank && canAct && (
+        <BlankHint data-testid="candidate-title-blank">
+          {t('candidate.titleBlank', { defaultValue: '제목의 [   ] 에 무엇을 할지 채워야 등록할 수 있어요' }) as string}
+        </BlankHint>
+      )}
       {candidate.description && <Desc>{candidate.description}</Desc>}
 
       <MetaRow>
@@ -228,13 +239,15 @@ const TitleRow = styled.div`display: flex; align-items: center; gap: 8px; min-wi
 const SelectBox = styled.input`
   flex-shrink: 0; margin: 0; accent-color: #14B8A6; cursor: pointer; transform: scale(1.15);
 `;
-const TitleInput = styled.input`
+const TitleInput = styled.input<{ $blank?: boolean }>`
   font-size: 0.875rem; font-weight: 600; color: #0F172A;
-  border: 1px solid transparent; border-radius: 6px; padding: 6px 0; margin: 0;
-  background: transparent; width: 100%;
-  &:hover { background: #F8FAFC; padding: 6px 8px; margin: 0 -8px; }
-  &:focus { outline: none; border-color: #14B8A6; background: #FFF; padding: 6px 8px; margin: 0 -8px; }
+  border: 1px solid ${(p) => (p.$blank ? '#FDBA74' : 'transparent')}; border-radius: 6px;
+  padding: ${(p) => (p.$blank ? '6px 8px' : '6px 0')}; margin: 0;
+  background: ${(p) => (p.$blank ? '#FFF7ED' : 'transparent')}; width: 100%; min-width: 0;
+  &:hover { background: ${(p) => (p.$blank ? '#FFF7ED' : '#F8FAFC')}; padding: 6px 8px; margin: ${(p) => (p.$blank ? '0' : '0 -8px')}; }
+  &:focus { outline: none; border-color: #14B8A6; background: #FFF; padding: 6px 8px; margin: ${(p) => (p.$blank ? '0' : '0 -8px')}; }
 `;
+const BlankHint = styled.div`font-size: 0.6875rem; font-weight: 600; color: #C2410C; margin: -4px 0 0; line-height: 1.4;`;
 const Desc = styled.div`font-size: 0.75rem; color: #64748B; line-height: 1.5; white-space: pre-wrap; word-break: break-word; padding: 0; margin: -4px 0 0;`;
 const MetaRow = styled.div`display: grid; grid-template-columns: 1fr 1fr; gap: 8px;`;
 const MetaCol = styled.div`display: flex; flex-direction: column; gap: 4px;`;

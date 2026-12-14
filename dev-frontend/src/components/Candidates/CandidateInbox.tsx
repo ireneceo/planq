@@ -5,12 +5,15 @@
 //   ★ 카드는 공용 TaskCandidateCard(Q talk·Q mail·Q note 와 같은 것) — 출처 줄·사유 메뉴만 얹는다.
 //   ★ 대표·관리자만 [전체 보기](남이 정리할 후보까지 — 단 대표도 볼 수 없는 출처의 후보는 서버가 뺀다).
 //   ★ 실시간: candidate:new / candidate:updated / inbox:refresh 소켓 + 같은 탭 inbox:refresh + 화면 복귀(§16).
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
 import { apiFetch } from '../../contexts/AuthContext';
 import TaskCandidateCard from '../Common/TaskCandidateCard';
+import CandidateMergeBar from '../Common/CandidateMergeBar';
+import CandidateBulkActions from './CandidateBulkActions';
+import type { BulkOutcome } from './CandidateBulkActions';
 import type { CandidateMember, RegisterOverrides, RejectReason } from '../Common/TaskCandidateCard';
 import EmptyState from '../Common/EmptyState';
 import { SegmentedToggle, SegmentedBtn } from '../Common/segmentedToggle';
@@ -28,6 +31,9 @@ export interface InboxCandidate {
   email_thread_id: number | null;
   qnote_session_id: number | null;
   project_id: number | null;
+  business_id?: number | null;
+  bundle_key?: string | null;
+  bundle_title?: string | null;
   extracted_at: string;
   guessed_due_date: string | null;
   guessed_assignee: { id: number; name: string | null } | null;
@@ -49,6 +55,15 @@ interface Props {
   leading?: React.ReactNode;
 }
 
+// 합치기는 같은 출처끼리만(서버 task_extractor.candidateSourceKey 와 같은 규칙 — 다르면 서버가 mixed_sources 400)
+function sourceKey(c: InboxCandidate): string | null {
+  if (c.email_thread_id) return `mail:${c.email_thread_id}`;
+  if (c.qnote_session_id) return c.business_id ? `note:${c.business_id}:${c.qnote_session_id}` : null;
+  if (c.conversation_id) return `conv:${c.conversation_id}:${c.project_id || 0}`;
+  if (c.project_id) return `proj:${c.project_id}`;
+  return null;
+}
+
 function sourceLink(c: InboxCandidate): string | null {
   if (c.source === 'chat' && c.conversation_id) return `/talk?conv=${c.conversation_id}`;
   if (c.source === 'mail' && c.email_thread_id) return `/mail?thread=${c.email_thread_id}`;
@@ -67,6 +82,8 @@ const CandidateInbox: React.FC<Props> = ({ businessId, myUserId, canSeeAll, memb
   const [loadErr, setLoadErr] = useState(false);
   const [notice, setNotice] = useState<{ tone: 'ok' | 'err'; text: string } | null>(null);
   const [busyId, setBusyId] = useState<number | null>(null);
+  // 체크해서 한꺼번에 정리(2026-12-14) — 처리할 수 있는 후보(can_act)만 고른다
+  const [selectedIds, setSelectedIds] = useState<number[]>([]);
   const noticeTimer = useRef<number | undefined>(undefined);
 
   const say = useCallback((tone: 'ok' | 'err', text: string) => {
@@ -117,11 +134,43 @@ const CandidateInbox: React.FC<Props> = ({ businessId, myUserId, canSeeAll, memb
     window.dispatchEvent(new CustomEvent('inbox:refresh'));
   };
 
+  const actionable = useMemo(() => (items || []).filter((c) => c.can_act), [items]);
+  // 목록에서 빠진 후보는 선택에서도 뺀다(남이 처리·실시간 갱신)
+  useEffect(() => {
+    setSelectedIds((prev) => {
+      const next = prev.filter((id) => actionable.some((c) => c.id === id));
+      return next.length === prev.length ? prev : next;
+    });
+  }, [actionable]);
+  useEffect(() => { setSelectedIds([]); }, [scope]);
+  const selectedRows = actionable.filter((c) => selectedIds.includes(c.id));
+  const allSelected = actionable.length > 0 && selectedRows.length === actionable.length;
+  const toggleSelect = (id: number) => setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+  const mergeBlocked = selectedRows.length >= 2 && new Set(selectedRows.map(sourceKey)).size !== 1
+    ? t('candidate.bulk.mixedSources', { defaultValue: '같은 대화·메일·회의에서 나온 후보끼리만 합칠 수 있어요' }) as string
+    : null;
+
+  const onBulkFinished = (kind: 'reject' | 'register', out: BulkOutcome) => {
+    const gone = [...out.done, ...out.gone];
+    setItems((prev) => (prev ? prev.filter((c) => !gone.includes(c.id)) : prev));
+    setSelectedIds((prev) => prev.filter((id) => !gone.includes(id)));
+    window.dispatchEvent(new CustomEvent('inbox:refresh'));
+    if (out.failed.length) {
+      say('err', t('candidate.bulk.partialFail', { done: out.done.length, failed: out.failed.length, defaultValue: '{{done}}개 처리 · {{failed}}개는 처리하지 못했어요(선택에 남겨 뒀어요)' }) as string);
+    } else {
+      say('ok', kind === 'reject'
+        ? t('candidate.bulk.rejected', { count: out.done.length, defaultValue: '{{count}}개를 버렸어요' }) as string
+        : t('candidate.bulk.registered', { count: out.done.length, defaultValue: '{{count}}개를 업무로 등록했어요' }) as string);
+    }
+  };
+
   const act = async (id: number, path: string, body: unknown, okText: string | null, after?: (j: { data?: { task?: { id: number } } }) => void) => {
     if (busyId) return;
     setBusyId(id);
     try {
-      const r = await apiFetch(`/api/task-candidates/${id}/${path}`, { method: 'POST', body: JSON.stringify(body) });
+      // ★ Content-Type 을 꼭 싣는다 — apiFetch 는 붙이지 않아 text/plain 으로 가면 서버가 몸통을 못 읽는다
+      //   (2026-12-14 실측: 이 갈래의 [버리기] 가 늘 invalid_reason 400 · [등록] 은 고친 제목·담당·기간을 버리고 추정값으로 등록됐다)
+      const r = await apiFetch(`/api/task-candidates/${id}/${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
       const j = await r.json().catch(() => ({}));
       // 합칠 업무가 사라진 404 는 후보가 아직 남아 있다 — 카드를 빼지 않고 목록을 다시 읽어 «비슷한 업무» 줄만 걷는다(Fable 비차단 3)
       if (r.status === 404 && j?.message === 'target_task_not_found') {
@@ -204,6 +253,33 @@ const CandidateInbox: React.FC<Props> = ({ businessId, myUserId, canSeeAll, memb
           description={t('candidate.emptyInboxDesc', { defaultValue: '대화·메일·회의에서 업무로 보이는 말이 나오면 여기에 모여요.' }) as string} />
       ) : (
         <List>
+          {actionable.length > 0 && (
+            <SelectAllRow>
+              <SelectAllLabel>
+                <input type="checkbox" data-testid="candidate-select-all" checked={allSelected}
+                  onChange={() => setSelectedIds(allSelected ? [] : actionable.map((c) => c.id))} />
+                {t('candidate.bulk.selectAll', { count: actionable.length, defaultValue: '전체 선택 ({{count}})' }) as string}
+              </SelectAllLabel>
+            </SelectAllRow>
+          )}
+          <CandidateMergeBar
+            candidates={actionable.map((c) => ({
+              id: c.id, title: c.title, description: c.description, status: 'pending' as const,
+              guessed_assignee: c.guessed_assignee ? { user_id: c.guessed_assignee.id, name: c.guessed_assignee.name || '' } : null,
+              guessed_due_date: c.guessed_due_date, bundle_key: c.bundle_key ?? null, bundle_title: c.bundle_title ?? null,
+            }))}
+            selectedIds={selectedIds}
+            onChangeSelected={setSelectedIds}
+            members={members}
+            mergeBlockedReason={mergeBlocked}
+            extraActions={<CandidateBulkActions selected={selectedRows} members={members} onFinished={onBulkFinished} />}
+            onMerged={(ids, r) => {
+              setItems((prev) => (prev ? prev.filter((c) => !ids.includes(c.id)) : prev));
+              window.dispatchEvent(new CustomEvent('inbox:refresh'));
+              say('ok', t('candidate.bulk.merged', { count: ids.length, defaultValue: '후보 {{count}}개를 업무 하나로 만들었어요' }) as string);
+              if (r?.task?.id) onRegistered?.(r.task.id);
+            }}
+          />
           {(items || []).map((c) => {
             const link = sourceLink(c);
             const srcName = t(`candidate.source.${c.source}`, { defaultValue: { chat: '대화', mail: '메일', note: '회의', project: '프로젝트' }[c.source] }) as string;
@@ -220,6 +296,8 @@ const CandidateInbox: React.FC<Props> = ({ businessId, myUserId, canSeeAll, memb
                 myUserId={myUserId}
                 busy={busyId === c.id}
                 canAct={c.can_act}
+                selected={selectedIds.includes(c.id)}
+                onToggleSelect={c.can_act ? toggleSelect : undefined}
                 similarTitle={c.similar_task ? c.similar_task.title : (c.similar_task_id ? null : undefined)}
                 onRegister={onRegister}
                 onMerge={c.similar_task ? onMerge : undefined}
@@ -273,6 +351,12 @@ const ScopeCount = styled.span`
   font-variant-numeric: tabular-nums; font-weight: 700; color: inherit; opacity: 0.85;
 `;
 const List = styled.div`display: flex; flex-direction: column; max-width: 760px;`;
+const SelectAllRow = styled.div`display: flex; align-items: center; margin-bottom: 8px;`;
+const SelectAllLabel = styled.label`
+  display: inline-flex; align-items: center; gap: 8px; font-size: 0.75rem; font-weight: 600; color: #475569; cursor: pointer;
+  & > input { margin: 0; accent-color: #14B8A6; transform: scale(1.15); cursor: pointer; }
+  @media (max-width: 640px) { min-height: 44px; }
+`;
 const SourceLine = styled.div`
   display: flex; align-items: center; gap: 8px; min-width: 0; flex-wrap: wrap;
   font-size: 0.75rem; color: #64748B;

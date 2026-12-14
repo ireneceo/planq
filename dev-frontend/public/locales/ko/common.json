@@ -1479,7 +1479,30 @@
       "other": "기타"
     },
     "similarTo": "비슷한 업무: {{title}}",
-    "mergeInto": "기존 업무에 합치기"
+    "mergeInto": "기존 업무에 합치기",
+    "titleBlank": "제목의 [   ] 에 무엇을 할지 채워야 등록할 수 있어요",
+    "bulk": {
+      "keepAssignee": "후보에 적힌 대로",
+      "keepDate": "후보에 적힌 대로",
+      "noDate": "날짜 없음",
+      "backToKeep": "후보에 적힌 대로 두기",
+      "registerOpen": "한꺼번에 등록",
+      "registerTitle": "후보 {{count}}개를 각각 업무로 등록",
+      "registerSubmit": "{{count}}개 등록",
+      "registering": "등록하는 중…",
+      "registerHint": "후보마다 업무가 하나씩 생깁니다. 하나로 묶으려면 [합쳐서 업무 만들기] 를 쓰세요.",
+      "skipBlank": "빈칸 — 카드에서 채워서 등록",
+      "skipCount": "제목에 빈칸 [   ] 이 있는 {{count}}개는 빼고 등록해요",
+      "rejectTitle": "후보 {{count}}개를 버릴까요?",
+      "rejectMessage": "사유 «{{reason}}» 로 버립니다. 버린 후보는 목록에서 빠지고 되돌릴 수 없어요.",
+      "rejectConfirm": "{{count}}개 버리기",
+      "mixedSources": "같은 대화·메일·회의에서 나온 후보끼리만 합칠 수 있어요",
+      "partialFail": "{{done}}개 처리 · {{failed}}개는 처리하지 못했어요(선택에 남겨 뒀어요)",
+      "rejected": "{{count}}개를 버렸어요",
+      "registered": "{{count}}개를 업무로 등록했어요",
+      "merged": "후보 {{count}}개를 업무 하나로 만들었어요",
+      "selectAll": "전체 선택 ({{count}})"
+    }
   },
   "public": {
     "kb": {

@@ -15,6 +15,7 @@ import CalendarPicker from './CalendarPicker';
 import { mapApiError } from '../../utils/apiError';
 import { mergeRegisterCandidates, type MergeRegisterResult } from '../../services/qtalk';
 import type { CandidateData, CandidateMember } from './TaskCandidateCard';
+import { hasTitleBlank } from './TaskCandidateCard';
 
 interface Props {
   candidates: CandidateData[];            // 이 패널의 후보(처리 끝난 것 섞여도 됨 — pending 만 씀)
@@ -22,6 +23,10 @@ interface Props {
   onChangeSelected: (ids: number[]) => void;
   members: CandidateMember[];
   onMerged: (candidateIds: number[], result: MergeRegisterResult) => void;
+  /** 선택 바에 더 얹을 단추(확인 필요 › 업무 후보의 일괄 버리기·일괄 등록) — 합치기 단추 앞에 선다 */
+  extraActions?: React.ReactNode;
+  /** 합칠 수 없는 선택이면 그 까닭(예: 출처가 섞임) — 합치기 단추를 끄고 안내 줄에 적는다 */
+  mergeBlockedReason?: string | null;
 }
 
 const NO_ASSIGNEE = 0;
@@ -41,7 +46,7 @@ function defaultsOf(list: CandidateData[]) {
   };
 }
 
-const CandidateMergeBar: React.FC<Props> = ({ candidates, selectedIds, onChangeSelected, members, onMerged }) => {
+const CandidateMergeBar: React.FC<Props> = ({ candidates, selectedIds, onChangeSelected, members, onMerged, extraActions, mergeBlockedReason }) => {
   const { t } = useTranslation('common');
   const { t: tErr } = useTranslation('errors');
   const pending = useMemo(() => candidates.filter((c) => !c.status || c.status === 'pending'), [candidates]);
@@ -104,7 +109,7 @@ const CandidateMergeBar: React.FC<Props> = ({ candidates, selectedIds, onChangeS
   })();
 
   const submit = async () => {
-    if (submitting || !title.trim() || mergeIds.length < 2) return;
+    if (submitting || !title.trim() || hasTitleBlank(title) || mergeIds.length < 2) return;
     setSubmitting(true); setError(null);
     try {
       const out = await mergeRegisterCandidates({
@@ -137,13 +142,15 @@ const CandidateMergeBar: React.FC<Props> = ({ candidates, selectedIds, onChangeS
         <Bar data-testid="candidate-merge-bar">
           {/* 글줄(개수·안내)과 단추 줄을 나눈다 — 자리가 모자라면 단추가 아래 줄로 내려가고 글은 패널 폭을 다 쓴다.
               (2026-12-08 Irene «한줄로 긴 문장이 개판»: 안내가 flex:1·min-width:0 이라 단추에 밀려 14px 로 눌려 글자가 19줄로 세로로 쌓였다) */}
-          <BarText $hint={selected.length < 2}>
+          <BarText $hint={selected.length < 2 || !!mergeBlockedReason}>
             <BarCount>{t('candidate.mergeBox.selected', { count: selected.length, defaultValue: '{{count}}개 선택' }) as string}</BarCount>
             {selected.length < 2 && <BarHint>{t('candidate.mergeBox.needTwo', { defaultValue: '2개 이상 고르면 하나로 합칠 수 있어요' }) as string}</BarHint>}
+            {selected.length >= 2 && mergeBlockedReason && <BarHint data-testid="candidate-merge-blocked">{mergeBlockedReason}</BarHint>}
           </BarText>
           <BarActions>
             <BarClear type="button" onClick={() => onChangeSelected([])}>{t('candidate.mergeBox.clear', { defaultValue: '선택 해제' }) as string}</BarClear>
-            <BarPrimary type="button" data-testid="candidate-merge-open" disabled={selected.length < 2} onClick={() => openDialog(selected)}>
+            {extraActions}
+            <BarPrimary type="button" data-testid="candidate-merge-open" disabled={selected.length < 2 || !!mergeBlockedReason} onClick={() => openDialog(selected)}>
               {t('candidate.mergeBox.open', { defaultValue: '합쳐서 업무 만들기' }) as string}
             </BarPrimary>
           </BarActions>
@@ -155,7 +162,7 @@ const CandidateMergeBar: React.FC<Props> = ({ candidates, selectedIds, onChangeS
         footer={(
           <>
             <ModalActionButton onClick={() => setOpen(false)} disabled={submitting}>{t('candidate.mergeBox.cancel', { defaultValue: '취소' }) as string}</ModalActionButton>
-            <ModalActionButton variant="primary" data-testid="candidate-merge-submit" onClick={submit} disabled={submitting || !title.trim()}>
+            <ModalActionButton variant="primary" data-testid="candidate-merge-submit" onClick={submit} disabled={submitting || !title.trim() || hasTitleBlank(title)}>
               {submitting ? (t('candidate.mergeBox.submitting', { defaultValue: '만드는 중…' }) as string) : (t('candidate.mergeBox.submit', { defaultValue: '업무 만들기' }) as string)}
             </ModalActionButton>
           </>
@@ -164,6 +171,7 @@ const CandidateMergeBar: React.FC<Props> = ({ candidates, selectedIds, onChangeS
           <Label htmlFor="cand-merge-title">{t('candidate.mergeBox.titleLabel', { defaultValue: '업무 제목' }) as string}</Label>
           {/* draft-exempt: 열 때마다 후보에서 다시 채우는 확정 창 — 닫아도 후보는 그대로 남아 다시 열면 같은 값 */}
           <Input id="cand-merge-title" value={title} maxLength={300} onChange={(e) => setTitle(e.target.value)} />
+          {hasTitleBlank(title) && <BlankLine>{t('candidate.titleBlank', { defaultValue: '제목의 [   ] 에 무엇을 할지 채워야 등록할 수 있어요' }) as string}</BlankLine>}
         </Field>
         <Row>
           <Field>
@@ -215,7 +223,7 @@ const BarText = styled.div<{ $hint: boolean }>`
   flex: ${(p) => (p.$hint ? '1 1 200px' : '1 1 auto')}; min-width: 0;
   display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px;
 `;
-const BarActions = styled.div`display: flex; align-items: center; gap: 4px; margin-left: auto; flex-shrink: 0;`;
+const BarActions = styled.div`display: flex; align-items: center; gap: 4px; margin-left: auto; min-width: 0; flex-wrap: wrap; justify-content: flex-end;`;
 const BarCount = styled.span`font-size: 0.75rem; font-weight: 700; color: #0F766E; white-space: nowrap;`;
 const BarHint = styled.span`font-size: 0.6875rem; color: #64748B; line-height: 1.4; word-break: keep-all; overflow-wrap: anywhere;`;
 const BarClear = styled.button`
@@ -245,4 +253,5 @@ const DateTrigger = styled.button<{ $empty?: boolean }>`
   color: ${(p) => (p.$empty ? '#94A3B8' : '#0F172A')}; background: #FFF; cursor: pointer; text-align: left;
   &:hover { border-color: #CBD5E1; } &:focus { outline: none; border-color: #14B8A6; }
 `;
+const BlankLine = styled.div`font-size: 0.6875rem; font-weight: 600; color: #C2410C;`;
 const ErrorLine = styled.div`font-size: 0.75rem; color: #DC2626;`;

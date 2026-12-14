@@ -1479,7 +1479,30 @@
       "other": "Other"
     },
     "similarTo": "Similar task: {{title}}",
-    "mergeInto": "Add to existing task"
+    "mergeInto": "Add to existing task",
+    "titleBlank": "Fill in the [   ] in the title before registering",
+    "bulk": {
+      "keepAssignee": "As suggested",
+      "keepDate": "As suggested",
+      "noDate": "No date",
+      "backToKeep": "Keep as suggested",
+      "registerOpen": "Register all",
+      "registerTitle": "Register {{count}} candidates as separate tasks",
+      "registerSubmit": "Register {{count}}",
+      "registering": "Registering…",
+      "registerHint": "Each candidate becomes its own task. To combine them into one, use [Merge into one task].",
+      "skipBlank": "Blank — fill it in on the card",
+      "skipCount": "{{count}} with a blank [   ] in the title will be skipped",
+      "rejectTitle": "Discard {{count}} candidates?",
+      "rejectMessage": "They will be discarded as “{{reason}}”. Discarded candidates leave the list and can’t be restored.",
+      "rejectConfirm": "Discard {{count}}",
+      "mixedSources": "Only candidates from the same chat, mail or meeting can be merged",
+      "partialFail": "{{done}} done · {{failed}} could not be processed (kept selected)",
+      "rejected": "Discarded {{count}}",
+      "registered": "Registered {{count}} as tasks",
+      "merged": "Merged {{count}} candidates into one task",
+      "selectAll": "Select all ({{count}})"
+    }
   },
   "public": {
     "kb": {
