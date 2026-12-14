@@ -55,6 +55,8 @@ import { useVisibilityRefresh } from '../../hooks/useVisibilityRefresh';
 import ReactionPickerPopover from './ReactionPickerPopover';   // 반응 고르기 — 도구줄에서 떠 있는 팝오버
 import EmojiPickerButton from './EmojiPickerButton';
 import { ReplyQuote, ReplyComposerBand, ReplyIcon } from './ReplyQuote';   // 답장(인용)
+import { AttachRow, AttachImageBtn, AttachImage, AttachFileLink, AttachIcon, AttachName, AttachSize, AttachDl, AttachAllWrap } from './chatAttachStyles';
+import { useAttachRemove, AttachItemWrap, AttachRemoveX, RemoveAllButton } from './ChatAttachRemove';   // 첨부 하나씩·한꺼번에 빼기(2026-12-14)
 import { ForwardFlow, ForwardedLabel, ForwardIcon } from './ForwardFlow';   // 다른 방으로 전달(docs/QTALK_FORWARD_DESIGN.md)
 import ChatSearchPanel from './ChatSearchPanel';   // 대화 안 찾기   // #380 입력창 이모지 (보내는 것)
 import { PanelBackButton, PanelHeaderBar, DetailMetaBar, DetailMetaLeft } from '../../components/Layout/PanelHeader';
@@ -811,6 +813,8 @@ const ChatPanel: React.FC<Props> = ({
   }, []);
   // FilePicker 의 businessId — useAuth() 의 user.business_id 사용 (MockProject 에는 business_id 없음)
   const businessId = user?.business_id ? Number(user.business_id) : null;
+  // 첨부 하나씩·한꺼번에 빼기(2026-12-14) — 확인창·호출은 ChatAttachRemove 한 곳
+  const attachRemove = useAttachRemove(businessId ? Number(businessId) : null, activeConv?.id ?? null);
   // 고객·멤버 정보 카드 «+» 항목 — 이 방에 보낼 수 있나(서버 판정 한 곳). 방이 바뀌면 다시 묻는다.
   useEffect(() => {
     setProfileRoom(null);
@@ -2217,6 +2221,9 @@ const ChatPanel: React.FC<Props> = ({
                   .filter(a => !!a.preview_url)
                   // 확대 보기 첫 화면은 리사이즈본(1600), 원본은 «원본 보기» 때만(Irene 2026-10-23 — 옛 «라이트박스는 원본» 을 뒤집음)
                   .map(a => ({ src: withW(a.preview_url, 1600) as string, fullSrc: a.preview_url as string, alt: a.file_name }));
+                // 보낸 사람·관리자만(메시지 삭제와 같은 선 — 서버가 다시 본다). Cue 글·초안은 뺄 수 없다.
+                const canRemoveAtt = (!!isSender || isOwnerOrAdmin) && m.sender_role !== 'cue' && !m.cue_draft;
+                const hasText = !!(m.body && m.body.trim());
                 return (
                 <AttachRow>
                   {m.attachments.map((a) => {
@@ -2225,9 +2232,10 @@ const ChatPanel: React.FC<Props> = ({
                     // preview_url 이 없으면(비이미지·서빙 불가) 파일 카드로 떨어진다.
                     const isImg = isRenderableImage(a.mime_type || '', a.file_name) && !!a.preview_url;
                     const imgSrc = `${a.preview_url}?w=800`; // #97 — 채팅 표시는 리사이즈본(라이트박스는 1600 + 원본 보기)
+                    const removeX = canRemoveAtt ? <AttachRemoveX name={a.file_name} onClick={() => attachRemove.ask(m.id, [a], (m.attachments || []).length === 1, hasText)} /> : null;
                     return isImg ? (
+                      <AttachItemWrap key={a.id}>
                       <AttachImageBtn
-                        key={a.id}
                         type="button"
                         onClick={() => {
                           // ★ 목록(lightboxItems)과 같은 기준으로 찾는다 — preview_url 없는 그림이 섞이면 한 칸씩 밀려 옆 그림이 열렸다
@@ -2265,12 +2273,15 @@ const ChatPanel: React.FC<Props> = ({
                           }}
                         />
                       </AttachImageBtn>
+                      {removeX}
+                      </AttachItemWrap>
                     ) : (
                       // ★ 2026-09-07 — 여태 비이미지는 **누르면 곧바로 내려받았다.**
                       //   Q File·Q Mail 엔 PDF·텍스트 미리보기가 있는데 채팅만 없어서
                       //   같은 파일이 화면마다 다르게 열렸다(Irene: "솔루션 전체에 미리보는게 불편해").
                       //   → 공용 미리보기(AttachmentPreviewDrawer)를 그대로 쓴다. 내려받기는 그 안에 있다.
-                      <AttachFileLink key={a.id} as="button" type="button" title={a.file_name}
+                      <AttachItemWrap key={a.id}>
+                      <AttachFileLink as="button" type="button" title={a.file_name}
                         onClick={() => setPreviewAttach({
                           id: a.id,
                           original_name: a.file_name,
@@ -2294,11 +2305,14 @@ const ChatPanel: React.FC<Props> = ({
                           </svg>
                         </AttachDl>
                       </AttachFileLink>
+                      {removeX}
+                      </AttachItemWrap>
                     );
                   })}
                   {m.attachments.length > 1 && businessId && (
                     <AttachAllWrap>
                       <DownloadAllButton businessId={Number(businessId)} zipIds={m.attachments.map((a) => `chat-${a.id}`)} />
+                      {canRemoveAtt && <RemoveAllButton count={m.attachments.length} onClick={() => attachRemove.ask(m.id, m.attachments || [], true, hasText)} />}
                     </AttachAllWrap>
                   )}
                 </AttachRow>
@@ -2937,6 +2951,7 @@ const ChatPanel: React.FC<Props> = ({
         );
       })()}
 
+      {attachRemove.dialog}
       <ForwardFlow businessId={businessId ? Number(businessId) : null} sourceConversationId={activeConv?.id ?? null}
         messages={forwardIds ? convMessages.filter((m) => forwardIds.includes(m.id)) : null}
         onClose={() => setForwardIds(null)} onSent={exitSelection} />
@@ -4390,40 +4405,7 @@ const StagedX = styled.button`
   &:hover { color: #DC2626; }
 `;
 
-const AttachRow = styled.div`
-  display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px;
-`;
-const AttachImageBtn = styled.button`
-  display: block; max-width: 220px; border-radius: 8px; overflow: hidden;
-  padding: 0; background: transparent; border: none; cursor: zoom-in; font-family: inherit;
-  &:focus-visible { outline: 2px solid #14B8A6; outline-offset: 2px; }
-`;
-const AttachImage = styled.img`
-  display: block; max-width: 220px; max-height: 200px; border-radius: 8px;
-  border: 1px solid #E2E8F0; background: #F8FAFC;
-`;
-const AttachFileLink = styled.a`
-  display: inline-flex; align-items: center; gap: 8px; padding: 6px 10px;
-  background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 8px;
-  text-decoration: none; color: #0F172A; font-size: 0.75rem; max-width: 260px;
-  &:hover { background: #F0FDFA; border-color: #14B8A6; }
-`;
-// ★ 2026-12-05 — 칩 안에서 눌리지 않게(flex-shrink 0) + 좌우 여백. 이름이 긴 파일이면 이 칸이 19px 로 눌려
-//   «PDF» 글자가 테두리에 붙었다(Irene «pdf 글자 주위에 좌우여백이 없이 바로 붙어있어»). 4글자(DOCX·HWPX)도 같은 여백.
-const AttachIcon = styled.span`
-  display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; box-sizing: border-box;
-  min-width: 28px; height: 28px; padding: 0 4px; background: #14B8A6; color: #FFFFFF;
-  border-radius: 6px; font-size: 0.5625rem; font-weight: 800; letter-spacing: 0.3px;
-`;
-const AttachName = styled.span`font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 160px;`;
-const AttachSize = styled.span`color: #94A3B8; font-size: 0.625rem;`;
-const AttachDl = styled.span`
-  display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
-  width: 28px; aspect-ratio: 1; margin-left: 2px; border-radius: 6px; color: #64748B; cursor: pointer;
-  &:hover { background: #E2E8F0; color: #0F766E; }
-  svg { width: 14px; }
-`;
-const AttachAllWrap = styled.div`flex-basis: 100%;`;
+// 첨부 줄 모양(AttachRow·AttachImageBtn·AttachFileLink …)은 ./chatAttachStyles 로 옮겼다(2026-12-14 god-file 래칫)
 
 // #449 D1 — [상담으로 보내기] 실패 사유 한 줄(메시지 아래)
 const PromoteErrLine = styled.div`

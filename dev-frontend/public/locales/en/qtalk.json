@@ -200,7 +200,8 @@
     "addClient": "+ Add client",
     "autoJoin": "Auto-join project members",
     "autoJoinHint": "When on, all current project members — and members added later — join this chat. When off, only the people you pick below join.",
-    "autoJoinEnable": "All project members join"
+    "autoJoinEnable": "All project members join",
+    "needMember": "Add at least one teammate. With no one else, only you can see this chat."
   },
   "common": {
     "cancel": "Cancel",
@@ -596,6 +597,16 @@
       "close": "Close AI writing",
       "filled": "Added to the message box — check it and press Send.",
       "undo": "Undo"
+    },
+    "attachRemove": {
+      "oneTitle": "Delete this file?",
+      "allTitle": "Delete all files?",
+      "oneBody": "Delete “{{name}}” from this message? It disappears from the chat for everyone. The other files and the original in Q file stay.",
+      "allBody": "Delete all {{count}} files from this message? They disappear from the chat for everyone. The originals in Q file stay.",
+      "confirm": "Delete",
+      "all": "Delete all {{count}} files",
+      "oneAria": "Delete file: {{name}}",
+      "failed": "Couldn’t delete. Please try again shortly."
     }
   },
   "page": {

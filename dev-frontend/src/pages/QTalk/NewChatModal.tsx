@@ -166,7 +166,9 @@ const NewChatModal: React.FC<Props> = ({ businessId, open, preselectedProjectId,
   const sameLang = langA === langB;
   // 새 프로젝트 모드는 이름 필수
   const newProjectValid = projectId !== -1 || newProjectName.trim().length > 0;
-  const canSubmit = title.trim().length > 0 && !submitting && (!translationOn || !sameLang) && newProjectValid;
+  // 프로젝트·고객·링크 없는 방은 참여자만 본다 — 아무도 안 고르면 «나만 보는 방» 이 된다. 1명 이상 골라야 만든다(2026-12-14).
+  const needMember = projectId === null && clientId === null && !guestLinkRoom && participantIds.length === 0;
+  const canSubmit = title.trim().length > 0 && !submitting && (!translationOn || !sameLang) && newProjectValid && !needMember;
   const handleSubmit = async () => {
     if (!canSubmit) return;
     setSubmitting(true);
@@ -198,12 +200,52 @@ const NewChatModal: React.FC<Props> = ({ businessId, open, preselectedProjectId,
       submitting={submitting}
       submitLabel={t('newChat.create', '대화 만들기')}
       submitDisabled={!canSubmit}
+      submitTestId="newchat-submit"
     >
           <Field>
             <Label>{t('newChat.name', '대화창 이름')} <Req>*</Req></Label>
             <Input autoFocus value={title} placeholder={t('newChat.namePh', '예: 4월 정기 미팅 / Acme 온보딩')}
               onChange={(e) => setTitle(e.target.value)}
               onKeyDown={(e) => { if (isEnterAction(e) && (e.ctrlKey || e.metaKey)) handleSubmit(); }} />
+          </Field>
+
+          {/* 참여자는 이름 바로 아래 — 맨 아래(설정 6줄 밑)에 있어 고르지 않고 만들기 쉬웠다(2026-12-14 운영 «탁부장님 1:1» 이 혼자 방이 됐다) */}
+          <Field data-testid="newchat-members">
+            <Label>{t('newChat.members', '참여자')}</Label>
+            <Hint>{t('newChat.membersHint', '워크스페이스 팀원 중 이 대화에 참여할 사람을 추가하세요.')}</Hint>
+            {/* 프로젝트·고객 없는 팀 대화는 참여자만 본다(2026-10-09 보안 점검 2차 D3) — 동작이 바뀌었으니 화면이 말한다 */}
+            {projectId === null && clientId === null && (
+              <Hint>{t('newChat.privateNote', '프로젝트·고객과 연결하지 않은 대화는 참여자만 볼 수 있습니다. 대표·관리자도 참여자가 아니면 보지 못합니다.')}</Hint>
+            )}
+            <Chips>
+              <MeChip>
+                <LetterAvatar name={displayName(user, i18n.language) || t('newChat.me', '나')} size={20} />
+                <span>{displayName(user, i18n.language) || t('newChat.me', '나')} ({t('newChat.me', '나')})</span>
+              </MeChip>
+              {participantIds.map((uid) => {
+                const m = members.find((x) => x.user_id === uid);
+                return (
+                  <Chip key={uid}>
+                    <LetterAvatar name={m?.name || m?.user?.name || String(uid)} size={20} />
+                    <span>{m?.name || m?.user?.name || `#${uid}`}</span>
+                    <ChipX type="button" onClick={() => removeParticipant(uid)} aria-label="remove">×</ChipX>
+                  </Chip>
+                );
+              })}
+            </Chips>
+            {memberOptions.length > 0 && (
+              <PlanQSelect
+                size="sm" isClearable
+                placeholder={t('newChat.addMemberPh', '+ 팀원 추가')}
+                value={null}
+                onChange={(opt) => {
+                  const v = (opt as { value?: string } | null)?.value;
+                  if (v) addParticipant(Number(v));
+                }}
+                options={memberOptions}
+              />
+            )}
+            {needMember && <SmallError data-testid="newchat-need-member">{t('newChat.needMember')}</SmallError>}
           </Field>
 
           <Field>
@@ -335,42 +377,6 @@ const NewChatModal: React.FC<Props> = ({ businessId, open, preselectedProjectId,
             </Field>
           )}
 
-          <Field>
-            <Label>{t('newChat.members', '참여자')}</Label>
-            <Hint>{t('newChat.membersHint', '워크스페이스 팀원 중 이 대화에 참여할 사람을 추가하세요.')}</Hint>
-            {/* 프로젝트·고객 없는 팀 대화는 참여자만 본다(2026-10-09 보안 점검 2차 D3) — 동작이 바뀌었으니 화면이 말한다 */}
-            {projectId === null && clientId === null && (
-              <Hint>{t('newChat.privateNote', '프로젝트·고객과 연결하지 않은 대화는 참여자만 볼 수 있습니다. 대표·관리자도 참여자가 아니면 보지 못합니다.')}</Hint>
-            )}
-            <Chips>
-              <MeChip>
-                <LetterAvatar name={displayName(user, i18n.language) || t('newChat.me', '나')} size={20} />
-                <span>{displayName(user, i18n.language) || t('newChat.me', '나')} ({t('newChat.me', '나')})</span>
-              </MeChip>
-              {participantIds.map((uid) => {
-                const m = members.find((x) => x.user_id === uid);
-                return (
-                  <Chip key={uid}>
-                    <LetterAvatar name={m?.name || m?.user?.name || String(uid)} size={20} />
-                    <span>{m?.name || m?.user?.name || `#${uid}`}</span>
-                    <ChipX type="button" onClick={() => removeParticipant(uid)} aria-label="remove">×</ChipX>
-                  </Chip>
-                );
-              })}
-            </Chips>
-            {memberOptions.length > 0 && (
-              <PlanQSelect
-                size="sm" isClearable
-                placeholder={t('newChat.addMemberPh', '+ 팀원 추가')}
-                value={null}
-                onChange={(opt) => {
-                  const v = (opt as { value?: string } | null)?.value;
-                  if (v) addParticipant(Number(v));
-                }}
-                options={memberOptions}
-              />
-            )}
-          </Field>
     </CreateDrawer>
   );
 };

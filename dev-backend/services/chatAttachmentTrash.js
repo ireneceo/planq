@@ -170,4 +170,30 @@ async function emitRestored(byMsg) {
   }
 }
 
-module.exports = { hideForTrashedFile, restoreForFile, removedCounts, attachRemovedCounts, refreshMessageFlags };
+/**
+ * 채팅에서 첨부를 하나씩(또는 몇 개) 빼기 (2026-12-14, Irene «파일을 한번에 올려도 하나씩 삭제되어야 하고 한번에 삭제도 되어야»).
+ *   같은 숨김 칸을 쓰되 deleted_via_file_id 는 비운다 — 원본 파일 복구(restoreForFile)가 사람이 뺀 첨부를 되살리지 않게.
+ *   Q file 원본은 건드리지 않는다(메시지 삭제와 같은 선 — 채팅 자리에서만 빠진다).
+ *   ids 중 이 메시지의 산 첨부만 뺀다. 뺀 id 배열을 돌려준다.
+ */
+async function removeFromMessage(messageId, attachmentIds, deletedBy) {
+  const { MessageAttachment } = require('../models');
+  const { sequelize } = require('../config/database');
+  const want = [...new Set((attachmentIds || []).map(Number).filter(Boolean))];
+  if (!messageId || !want.length) return [];
+  return sequelize.transaction(async (t) => {
+    const rows = await MessageAttachment.findAll({
+      where: { message_id: messageId, id: { [Op.in]: want } }, attributes: ['id'], transaction: t,
+    });
+    const ids = rows.map((r) => r.id);
+    if (!ids.length) return [];
+    await MessageAttachment.unscoped().update(
+      { deleted_at: new Date(), deleted_by: deletedBy ?? null, deleted_via_file_id: null },
+      { where: { id: { [Op.in]: ids } }, transaction: t });
+    await refreshMessageFlags([messageId], t);
+    afterCommit(t, () => emitRemoved(new Map([[messageId, ids]])));
+    return ids;
+  });
+}
+
+module.exports = { hideForTrashedFile, restoreForFile, removedCounts, attachRemovedCounts, refreshMessageFlags, removeFromMessage };

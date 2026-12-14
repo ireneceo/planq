@@ -651,6 +651,8 @@ app.use('/api/conversations', require('./routes/conversation_care'));
 app.use('/api/conversations', require('./routes/conversation_cue'));
 // Q talk 메시지 전달(POST …/:businessId/:id/forward, 멤버 이상) — 고유 꼬리 경로라 순서 영향 없음. docs/QTALK_FORWARD_DESIGN.md
 app.use('/api/conversations', require('./routes/conversation_forward'));
+// 채팅 메시지 첨부 하나씩·한꺼번에 빼기(DELETE …/:businessId/:id/messages/:msgId/attachments) — 고유 꼬리 경로라 순서 영향 없음(2026-12-14)
+app.use('/api/conversations', require('./routes/conversation_attachments'));
 // 워크스페이스 «전체» 대화방·공지(멤버 전용, 2026-11-16 Fable 설계 B) — 고유 접두어라 순서 영향 없음. services/team_channel.js
 app.use('/api/team-channel', require('./routes/team_channel'));
 // ★ 동기화 조치 라우트를 **먼저** 마운트한다 — calendar.js 에 `/:id/share` 같은 와일드카드 형태가

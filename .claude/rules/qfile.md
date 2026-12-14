@@ -183,6 +183,10 @@ Q file(`ProjectGroups`)과 프로젝트>파일(`FolderTree`)은 **같은 행**�
   순서 계약: 휴지통 = 숨김 → 쿼터 판정 / 복구 = 쿼터 판정 → 되살림. 직원 말풍선 = «삭제된 파일 N개»(이름 없음 · `removed_attachment_count`) · 고객·게스트 = 흔적 없음(본문 없던 메시지는 메시지째).
   내려받기·미리보기·전달·목록·Cue 는 모델 defaultScope 로 따라간다. 신호 `message:attachment_removed`/`_restored`(커밋 뒤 · conv / :staff). 확인창 «채팅 N곳에서도 사라집니다 · 업무 사본 M곳은 그대로»(`chat_places`·`task_places`).
   첫 출시에서 뺀 것: 업무 첨부 연동 · 고객이 올린 채팅 전용 첨부를 Q file 에서 지우기 · 대화 목록 안 읽음 수 재계산 · 백필된 영구삭제분 바이트 회수.
+- ★ **채팅 첨부는 하나씩·한꺼번에 뺄 수 있다** (2026-12-14, Irene «파일을 한번에 올려도 하나씩 삭제되어야 하고 한번에 삭제도 되어야») —
+  `DELETE /api/conversations/:biz/:id/messages/:msgId/attachments {attachment_ids}`(`routes/conversation_attachments.js`) → `chatAttachmentTrash.removeFromMessage` 한 곳.
+  같은 숨김 칸을 쓰되 **`deleted_via_file_id` 는 비운다** — 원본 복구가 사람이 뺀 첨부를 되살리지 않는다. 권한 = 메시지 삭제와 같은 선(보낸 사람·관리자). Q file 원본은 그대로.
+  화면 `pages/QTalk/ChatAttachRemove`(파일마다 × · 2개 이상이면 [파일 N개 모두 삭제] · 본문 없는 메시지의 «모두» 는 메시지째 삭제). 회귀 `--suite chatattachremove`.
 
 ## 파일 공개 범위 ≠ 프로젝트 소속 — 범위를 바꿔도 소속은 남는다 (2026-11-27 박제)
 

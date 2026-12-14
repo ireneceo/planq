@@ -569,10 +569,18 @@ router.post('/:businessId', authenticateToken, checkBusinessAccess, async (req, 
     const rawParticipants = Array.isArray(participant_user_ids)
       ? participant_user_ids
       : (Array.isArray(participant_ids) ? participant_ids : []);
-    const uniq = [...new Set(rawParticipants.filter(Boolean))];
+    // ★ 이 워크스페이스의 활성 사람 멤버만 넣는다(2026-12-14) — 여태 받은 id 를 그대로 넣어 남의 워크스페이스 사용자도 행이 생겼다.
+    //   (/participants 추가 문은 멤버십을 보는데 만들기 문만 안 봤다.) 고객은 client_id 로 위에서 들어간다.
+    const requested = [...new Set(rawParticipants.map(Number).filter(Boolean))];
+    const memberRows = requested.length ? await BusinessMember.findAll({
+      where: { business_id: Number(req.params.businessId), user_id: requested, removed_at: null, role: ['owner', 'admin', 'member'] },
+      attributes: ['user_id'],
+    }) : [];
+    const okIds = new Set(memberRows.map((r) => Number(r.user_id)));
+    const uniq = requested.filter((pid) => okIds.has(pid));
     for (const pid of uniq) {
-      if (pid === req.user.id) continue;
-      if (pid === business.cue_user_id) continue;
+      if (pid === Number(req.user.id)) continue;
+      if (pid === Number(business.cue_user_id)) continue;
       await joinParticipant(conversation.id, pid, 'member');
     }
     // ★ 프로젝트 방을 만들며 넣은 멤버도 «참여자 추가» 와 같은 규칙으로 프로젝트 멤버가 된다(2026-11-16 운영 #473).
@@ -600,8 +608,15 @@ router.post('/:businessId', authenticateToken, checkBusinessAccess, async (req, 
     await createAuditLog({
       user_id: req.user.id, business_id: req.params.businessId,
       action: 'create', entity_type: 'conversation', entity_id: conversation.id,
-      new_value: { title: conversation.title, project_id: conversation.project_id, channel_type: finalChannel, project_auto_join: finalAutoJoin },
+      new_value: { title: conversation.title, project_id: conversation.project_id, channel_type: finalChannel, project_auto_join: finalAutoJoin, participant_user_ids: uniq.filter((u) => u !== Number(req.user.id)) },
     });
+
+    // 함께 넣은 사람의 대화 목록이 새로고침 없이 따라오게 — 1:1(/direct)·참여자 추가와 같은 신호(2026-12-14 운영 «탁부장님 1:1»).
+    //   여태 이 문만 신호가 없어, 상대는 새로고침 전까지 방이 없었다.
+    const joined = await ConversationParticipant.findAll({ where: { conversation_id: conversation.id }, attributes: ['user_id'] });
+    for (const p of joined) {
+      if (Number(p.user_id) !== Number(req.user.id)) emitParticipantsChanged(req, conversation.id, Number(p.user_id));
+    }
 
     successResponse(res, conversation, 'Conversation created', 201);
   } catch (error) { next(error); }

@@ -568,6 +568,14 @@ export async function deleteMessage(businessId: number, conversationId: number, 
   const j = await res.json().catch(() => null);
   return !!j?.success;
 }
+// 메시지 첨부 하나씩·한꺼번에 빼기 — 서버 routes/conversation_attachments.js (2026-12-14). 실패하면 던진다.
+export async function removeMessageAttachments(businessId: number, conversationId: number, messageId: number, attachmentIds: number[]): Promise<{ removed_ids: number[]; remaining: number }> {
+  const res = await apiFetch(`/api/conversations/${businessId}/${conversationId}/messages/${messageId}/attachments`, {
+    method: 'DELETE', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ attachment_ids: attachmentIds }),
+  });
+  return handle<{ removed_ids: number[]; remaining: number }>(res);
+}
 // 다른 대화방으로 전달 — 서버 routes/conversation_forward.js (docs/QTALK_FORWARD_DESIGN.md). 실패하면 서버 code 를 던진다.
 export async function forwardMessages(businessId: number, sourceConversationId: number, messageIds: number[], targetConversationId: number): Promise<{ target_conversation_id: number; messages: ApiMessage[] }> {
   const res = await apiFetch(`/api/conversations/${businessId}/${sourceConversationId}/forward`, {

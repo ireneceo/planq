@@ -651,7 +651,11 @@ const QTalkPage: React.FC<QTalkPageProps> = ({ embedded = false, initialConvId =
       const viewing = isActive && reallyVisibleRef.current;
       const readAt = selfReadAt.get(mapped.conversation_id);
       const alreadyRead = readAt !== undefined && new Date(mapped.created_at).getTime() <= readAt;
-      setConversations((prev) => prev.map((c) => {
+      setConversations((prev) => {
+        // 목록에 없는 방의 메시지 — 방금 나를 넣어 만든 방이다. 목록을 서버에서 다시 읽는다(2026-12-14 운영 «탁부장님 1:1»).
+        //   (참여자 신호를 놓친 창·옛 서버의 안전망. reloadSoon 은 250ms 로 합쳐진다.)
+        if (!prev.some((c) => c.id === mapped.conversation_id)) { window.setTimeout(reloadSoon, 0); return prev; }
+        return prev.map((c) => {
         if (c.id !== mapped.conversation_id) return c;
         const incrementUnread = !isMine && !viewing && !alreadyRead;
         // 사이클 N+15-D — 실시간 last_message_preview 갱신. 채팅 리스트의 한 줄도 즉시 따라옴.
@@ -668,7 +672,8 @@ const QTalkPage: React.FC<QTalkPageProps> = ({ embedded = false, initialConvId =
             is_ai: mapped.sender_role === 'cue',
           } : c.last_message_preview,
         };
-      }));
+        });
+      });
       // 사이드바 토탈 unread 갱신 트리거 — 보고 있지 않으면(비활성 or 백그라운드) 미읽음 반영
       if (!isMine && !viewing && !alreadyRead) {
         window.dispatchEvent(new Event('planq:unread-changed'));

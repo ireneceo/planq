@@ -79,6 +79,9 @@ paths:
   업무 제목을 내보내는 새 화면·보고서·AI 문맥은 `taskListWhere` 를 건다(보는 사람을 모르면 L3·L4 만). 설계 `docs/TASK_SECURITY_LEVEL_DESIGN.md`.
   예외: 개인 주간회고는 **대표가 본다**(보고 내용 — Irene).
 - **프로젝트·고객 없는 팀 대화는 참여자만** (2026-10-09 D3) — 정의 `access_scope.isPrivateConversation` 하나, 판정 `canAccessConversation`/`conversationListWhere`.
+  ★ 그래서 **새 대화(사적 방)는 참여자 1명 이상을 골라야 만든다**(2026-12-14 운영 지메이트 «탁부장님 1:1» — 참여자 칸이 설정 6줄 밑이라 안 고르고 만들어 대표 혼자 방이 됐고, 상대 목록엔 끝내 안 떴다).
+  참여자 칸은 이름 바로 아래(`NewChatModal`). 만들기 문(`POST /api/conversations/:biz`)은 **이 워크스페이스 활성 사람 멤버만** 넣고(남의 id 는 버림), 넣은 사람마다 `conversation:participants` 신호를 보낸다(/direct·참여자 추가와 같은 신호).
+  화면은 목록에 없는 방의 `message:new` 를 받으면 목록을 다시 읽는다(신호를 놓친 창의 안전망).
   워크스페이스 전체로 알리는 대화 사건(새 메시지·반응·업무 후보)은 **`services/convBroadcast.emitConvWide` 한 문**(사적 방은 참여자 `user:` 방) — 가드 checkConvBroadcast.
   참여자 행을 **만드는** 문(핀·읽음·참여자 추가)은 반드시 술어를 먼저 본다(findOrCreate 가 곧 끼어들기다). 설계 `docs/PRIVATE_CHAT_DESIGN.md`.
 - **Q talk «열어 봄» ≠ «참여»** (2026-10-15 Fable A) — 읽음·핀이 만드는 행은 `conversation_participants.is_viewer=1`(내 읽음 커서·핀만).
