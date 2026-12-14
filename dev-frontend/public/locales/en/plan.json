@@ -69,6 +69,7 @@
       "tool_call": "Action approval",
       "email_reply": "Email reply draft",
       "email_compose": "Email compose",
+      "chat_compose": "Chat compose",
       "thread_summary": "Email thread summary",
       "summary": "Client summary",
       "translation": "Translation",

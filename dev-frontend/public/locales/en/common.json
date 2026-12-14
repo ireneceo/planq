@@ -2383,6 +2383,10 @@
       "ai_empty": "The AI returned an empty reply. Please try again.",
       "ai_echoed_inbound": "The AI just copied the message. Add a note for the AI and try again.",
       "limit": "You've used today's AI drafts. Please try again later."
+    },
+    "outreach": {
+      "make": "Write message with AI",
+      "instrPh": "Anything to tell the AI (optional) — e.g. explain calendar sync, keep it short"
     }
   },
   "keyboard": {

@@ -5,6 +5,9 @@
 //   GET  /api/conversations/:businessId/:id/cue   → { room_mode, workspace_mode, effective, blocked, usage }
 //   PUT  /api/conversations/:businessId/:id/cue   { mode: 'inherit'|'auto'|'draft'|'off' }
 //   POST /api/conversations/:businessId/:id/cue/pause|resume — 옛 문(routes/conversations.js 에서 옮김 · 이제 직원만)
+//   POST /api/conversations/:businessId/:id/ai-compose { instruction?, current_draft? } → { suggestion, usage }
+//        (2026-12-14 Irene «채팅할 때도 AI로 보내기 … 말 대충해도 제대로 보내지게») — 초안만 돌려준다. 저장·발송 없음.
+//        직원이면 모든 방(고객·팀·안내방). 문맥 = 그 방 최근 8개 중 **고객에게도 보이는 것만**(내부 메모·미승인 Cue 초안·시스템줄·삭제 제외).
 //
 // 판정 순서: 방 없음·워크스페이스 다름 404 → 고객이거나 멤버 이상 아님 403 → 그 방을 못 봄 404
 //   → «전체» 방 409 team_channel_locked → (GET/PUT) 고객 방 아님 409 not_customer_channel → 값 틀림 400.
@@ -15,10 +18,12 @@ const { authenticateToken } = require('../middleware/auth');
 const { attachWorkspaceScope, canAccessConversation, isMemberOrAbove } = require('../middleware/access_scope');
 const { successResponse, errorResponse } = require('../middleware/errorHandler');
 const { createAuditLog } = require('../middleware/audit');
+const { perUserDaily } = require('../middleware/costGuard');
+const { Op } = require('sequelize');
 const { joinParticipant } = require('../services/convParticipants');
 const { isTeamConversation } = require('../services/team_channel');
 const cueReplyMode = require('../services/cueReplyMode');
-// platformroom-exempt: GET/PUT 은 고객 방(channel_type 'customer')만 — 안내방(platform)·내부방은 409 not_customer_channel
+// platformroom-exempt: GET/PUT 은 고객 방(channel_type 'customer')만 — 안내방(platform)·내부방은 409 not_customer_channel · ai-compose 는 직원이 쓰는 글이라 안내방도 연다
 
 // 공통 문지기 — 통과하면 { conv } , 아니면 응답을 보내고 null
 async function loadStaffConversation(req, res) {
@@ -120,5 +125,62 @@ router.post('/:businessId/:id/cue/resume', authenticateToken, attachWorkspaceSco
     successResponse(res, { cue_enabled: true });
   } catch (err) { next(err); }
 });
+
+// ── 채팅 AI 작성·다듬기 ──────────────────────────────────
+// 한도 = 메일 AI 와 같은 값, 다른 이름(서로의 몫을 먹지 않게). 사용량은 워크스페이스 Cue(cue_usage 'chat_compose').
+const chatAiLimiter = perUserDaily('chat-ai-draft', { perMin: 10, perDay: 200 });
+
+async function recentContextLines(conv, me) {
+  const { Message, BusinessMember, Business: Biz } = require('../models');
+  const { CLIENT_VISIBLE_MESSAGE_WHERE } = require('../utils/messageVisibility');
+  const rows = await Message.findAll({
+    where: { conversation_id: conv.id, kind: 'text', ...CLIENT_VISIBLE_MESSAGE_WHERE },
+    attributes: ['id', 'sender_id', 'content', 'is_ai'],
+    order: [['id', 'DESC']], limit: 8,
+  });
+  if (!rows.length) return [];
+  const staffIds = new Set((await BusinessMember.findAll({
+    where: { business_id: conv.business_id, user_id: { [Op.ne]: null } }, attributes: ['user_id', 'role'],
+  })).map((m) => Number(m.user_id)));
+  const biz = await Biz.findByPk(conv.business_id, { attributes: ['cue_user_id'] });
+  // 이름은 싣지 않는다(계정 이름 노출·표시명 규칙을 피함) — 역할만: 나 / 우리 팀 / 상대 / Cue
+  const label = (m) => {
+    const sid = Number(m.sender_id);
+    if (m.is_ai || (biz?.cue_user_id && sid === Number(biz.cue_user_id))) return 'Cue (AI)';
+    if (sid === Number(me)) return 'Me';
+    if (conv.channel_type === 'platform') return staffIds.has(sid) ? 'My team' : 'PlanQ support';
+    if (conv.channel_type === 'customer') return staffIds.has(sid) ? 'My team' : 'Customer';
+    return 'Teammate';
+  };
+  return rows.reverse()
+    .map((m) => ({ who: label(m), text: String(m.content || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 200) }))
+    .filter((x) => x.text)
+    .map((x) => `${x.who}: ${x.text}`);
+}
+
+router.post('/:businessId/:id/ai-compose', // audit-exempt: 초안만 돌려준다(저장·발송 없음 · 사용량은 cue_usage)
+  authenticateToken, attachWorkspaceScope(), ...chatAiLimiter, async (req, res, next) => {
+    try {
+      const conv = await loadStaffConversation(req, res);
+      if (!conv) return;
+      const instruction = String((req.body || {}).instruction || '').trim().slice(0, 1000);
+      const currentDraft = String((req.body || {}).current_draft || '').trim().slice(0, 2000) || null;
+      // 지시 없이 초안만 있으면 «다듬기» — 채팅은 대충 쓴 걸 고치는 게 주 용도. 둘 다 없으면 쓸 근거가 없다.
+      if (!instruction && !currentDraft) return errorResponse(res, 'instruction_required', 400, 'instruction_required');
+      const biz = await Business.findByPk(conv.business_id, { attributes: ['id', 'name', 'brand_name', 'default_language'] });
+      const { detectLang } = require('../services/emailBodyClean');
+      const recentLines = await recentContextLines(conv, req.user.id);
+      const language = detectLang(currentDraft || instruction, biz?.default_language || 'ko');
+      const audience = conv.channel_type === 'customer' ? 'customer' : (conv.channel_type === 'platform' ? 'platform' : 'team');
+      const out = await require('../services/cue_orchestrator').generateChatComposeDraft(conv.business_id, {
+        businessName: (biz && (biz.brand_name || biz.name)) || null,
+        instruction, currentDraft, recentLines, audience, language,
+      });
+      if (out.error === 'usage_limit_exceeded') return errorResponse(res, 'cue_usage_limit_exceeded', 429, 'cue_usage_limit_exceeded');
+      if (out.error === 'llm_unavailable') return errorResponse(res, 'ai_unavailable', 503, 'ai_unavailable');
+      if (out.error) return errorResponse(res, 'ai_empty', 502, 'ai_empty');
+      return successResponse(res, { suggestion: out.content, usage: out.usage ? { total: out.usage.total, limit: out.usage.limit >= Number.MAX_SAFE_INTEGER ? null : out.usage.limit } : null });
+    } catch (err) { next(err); }
+  });
 
 module.exports = router;

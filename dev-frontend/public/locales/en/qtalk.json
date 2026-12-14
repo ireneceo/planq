@@ -580,6 +580,22 @@
       "errPastTime": "You can't pick a time in the past.",
       "noPermission": "You don't have permission to create events, so you can't start a meeting here.",
       "errRate": "Too many meetings created. Try again in a minute."
+    },
+    "ai": {
+      "menu": "Write with AI",
+      "limit": "You've used all of this month's Cue usage.",
+      "unavailable": "AI is unavailable right now. Please try again shortly.",
+      "needInstruction": "Tell AI in one line what to write.",
+      "tooMany": "Too many requests. Please try again in a moment.",
+      "failed": "Couldn't write with AI. Please try again.",
+      "refinePlaceholder": "AI polishes what you typed · add a note or just press Enter",
+      "writePlaceholder": "Say it roughly (e.g. ask if 3pm tomorrow works) · Enter",
+      "label": "Ask AI",
+      "refine": "Polish with AI",
+      "write": "Write with AI",
+      "close": "Close AI writing",
+      "filled": "Added to the message box — check it and press Send.",
+      "undo": "Undo"
     }
   },
   "page": {

@@ -8,9 +8,11 @@ import { useTranslation } from 'react-i18next';
 import styled from 'styled-components';
 import { apiFetch } from '../../contexts/AuthContext';
 
-export default function AdminReplyDraftButton({ endpoint, value, onDraft }: {
-  /** POST 주소 — /api/feedback/:id/ai-draft · /api/inquiries/admin/:id/ai-draft */
+export default function AdminReplyDraftButton({ endpoint, value, onDraft, variant = 'reply' }: {
+  /** POST 주소 — /api/feedback/:id/ai-draft · /api/inquiries/admin/:id/ai-draft · /api/admin/support/rooms/:biz/ai-draft */
   endpoint: string;
+  /** 'outreach' = 먼저 건네는 안내 글(신규 고객·안내방) — 버튼·안내 문구만 다르다(«답변» 이 아니므로) */
+  variant?: 'reply' | 'outreach';
   value: string;
   onDraft: (text: string) => void;
 }) {
@@ -51,12 +53,12 @@ export default function AdminReplyDraftButton({ endpoint, value, onDraft }: {
         <Instr
           value={instruction}
           onChange={(e) => setInstruction(e.target.value)}
-          placeholder={t(hasText ? 'adminReplyDraft.refinePh' : 'adminReplyDraft.instrPh') as string}
+          placeholder={t(hasText ? 'adminReplyDraft.refinePh' : (variant === 'outreach' ? 'adminReplyDraft.outreach.instrPh' : 'adminReplyDraft.instrPh')) as string}
           maxLength={1000}
           disabled={busy}
         />
         <AiBtn type="button" onClick={() => void run()} disabled={busy} data-testid="admin-reply-draft-btn">
-          {busy ? t('adminReplyDraft.busy') : t(hasText ? 'adminReplyDraft.refine' : 'adminReplyDraft.make')}
+          {busy ? t('adminReplyDraft.busy') : t(hasText ? 'adminReplyDraft.refine' : (variant === 'outreach' ? 'adminReplyDraft.outreach.make' : 'adminReplyDraft.make'))}
         </AiBtn>
       </Row>
       <Hint>

@@ -9,6 +9,7 @@ import { useDraftKey, useDraftText } from '../../hooks/useDraftText';
 import { PrimaryBtn, SecondaryBtn } from './adminModalKit';
 import { openSupportRoom, sendSupportMessage, type SupportRoomDetail, type SupportMessage } from '../../services/admin';
 import { isEnterAction } from '../../utils/imeKey';
+import AdminReplyDraftButton from './AdminReplyDraftButton';   // AI 로 메시지 쓰기(칸 채우기만)
 
 /** 방 하나 읽기 — businessId 가 바뀌면 다시 읽는다. reload 는 소켓·탭 복귀에서 부른다. */
 export function useSupportRoom(businessId: number | null) {
@@ -122,6 +123,11 @@ export function SupportComposer({ businessId, room, insert, onSent, onClose }: {
             defaultValue: '{{name}} 안내방 · {{count}}명에게 앱 알림이 갑니다',
           })}
         </Recipients>
+      )}
+      {/* AI 로 메시지 쓰기 — 칸을 채우기만(보내기는 아래 버튼). «도울 일» 초안을 다듬어도 그 표시(ruleKey)는 둔다 — 같은 도울 일을 보낸 것이다. */}
+      {businessId && (
+        <AdminReplyDraftButton variant="outreach" endpoint={`/api/admin/support/rooms/${businessId}/ai-draft`} value={text}
+          onDraft={(v) => { if (!text.trim()) setRuleKey(null); setText(v); }} />
       )}
       <ReplyBox
         ref={boxRef}

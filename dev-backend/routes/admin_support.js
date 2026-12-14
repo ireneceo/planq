@@ -45,4 +45,51 @@ router.post('/support/rooms/:businessId/messages', perUserLimiter('admin-support
   } catch (err) { next(err); }
 });
 
+// POST /api/admin/support/rooms/:businessId/ai-draft { instruction?, current_draft? } → { draft, language }
+//   (2026-12-14 Irene «신규고객에서 메시지 보낼 때도 AI 버전») — 초안만 돌려준다. 저장·발송·읽음 처리·감사 없음(보내기는 위 /messages).
+//   신규 고객 드로어와 안내방 화면이 같은 입력칸(SupportComposer)이라 둘 다 이 문을 쓴다. 한도·비용 = 관리자 답변 초안과 같은 한 벌.
+const adminDraft = require('../services/adminReplyDraft');
+// audit-exempt: 초안만 돌려준다(저장·발송 없음)
+router.post('/support/rooms/:businessId/ai-draft', ...adminDraft.adminReplyLimit, async (req, res, next) => {
+  try {
+    const biz = Number(req.params.businessId);
+    if (!biz) return errorResponse(res, 'invalid_id', 400);
+    const { Business, Message, SupportRoom } = require('../models');
+    const { summarize, FOLLOWUP_BIZ_ATTRS } = require('../services/followupSummary');
+    const b = await Business.findOne({ where: { id: biz, deleted_at: null }, attributes: FOLLOWUP_BIZ_ATTRS });
+    if (!b) return errorResponse(res, 'business_not_found', 404);
+    const s = (await summarize([b])).get(b.id);
+    // 사용 모양만 — 제목·본문·파일명 0 (admin_followup.js 원칙)
+    const off = Object.entries(s.setup || {}).filter(([k, v]) => k !== 'mail_errors' && !v).map(([k]) => k);
+    const usage = [
+      s.stage && s.stage.current ? `onboarding step ${s.stage.current} of 5` : null,
+      `members: ${s.members}`,
+      s.trial_days_left != null ? `trial days left: ${s.trial_days_left}` : null,
+      off.length ? `not set up yet: ${off.join(', ')}` : null,
+      (s.signals || []).length ? `signals: ${s.signals.map((x) => x.key).join(', ')}` : null,
+      (s.help || []).length ? `suggested help: ${s.help.map((x) => x.key).join(', ')}` : null,
+    ].filter(Boolean).join('\n');
+    // 안내방 최근 대화 — 읽기만(openForAdmin 은 읽음·감사를 남기므로 쓰지 않는다). 내부 메모·삭제·시스템줄 제외.
+    let history = '';
+    const room = await SupportRoom.findOne({ where: { business_id: biz }, attributes: ['conversation_id'] });
+    if (room) {
+      const rows = await Message.findAll({
+        where: { conversation_id: room.conversation_id, is_internal: false, is_deleted: false, kind: 'text' },
+        attributes: ['content', 'is_ai', 'meta'], order: [['id', 'DESC']], limit: 8,
+      });
+      history = rows.reverse().map((m) => {
+        const who = (m.meta && m.meta.platform_staff) ? 'PlanQ team' : (m.is_ai ? 'PlanQ assistant' : 'Workspace');
+        return `${who}: ${String(m.content || '').replace(/\s+/g, ' ').trim().slice(0, 300)}`;
+      }).join('\n');
+    }
+    const o = adminDraft.draftOpts(req.body || {});
+    const r = await adminDraft.draftAdminOutreach({
+      language: s.owner_lang, workspaceName: b.brand_name || b.name, usage, history,
+      instruction: o.instruction, currentDraft: o.currentDraft,
+    });
+    if (!r.ok) return errorResponse(res, r.reason, adminDraft.REASON_STATUS[r.reason] || 503, r.reason);
+    return successResponse(res, { draft: r.text, language: r.language });
+  } catch (err) { next(err); }
+});
+
 module.exports = router;

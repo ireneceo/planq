@@ -69,6 +69,7 @@
       "tool_call": "실행 승인",
       "email_reply": "메일 답장 초안",
       "email_compose": "메일 작성",
+      "chat_compose": "채팅 작성",
       "thread_summary": "메일 스레드 요약",
       "summary": "고객 요약",
       "translation": "번역",

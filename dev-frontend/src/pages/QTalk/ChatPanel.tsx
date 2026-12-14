@@ -37,6 +37,7 @@ import InvoiceRefBubble from './InvoiceRefBubble';
 import { getProfileCardRoom, type ProfileCardRoom } from '../../services/profileCards';
 import ChatAttachEntityModal, { type ChatAttachKind } from './ChatAttachEntityModal';
 import ChatMeetingModal from './ChatMeetingModal';
+import ChatAiBar from './ChatAiBar';   // «+» AI 로 쓰기(입력칸 채우기만)
 import OverflowMenu, { type OverflowItem } from '../../components/Common/OverflowMenu';
 import UserInfoPopover from '../../components/Common/UserInfoPopover';
 import ChatPinnedBar, { AnnouncementHead } from './ChatPinnedBar';
@@ -787,6 +788,14 @@ const ChatPanel: React.FC<Props> = ({
   const [profileRoom, setProfileRoom] = useState<ProfileCardRoom | null>(null);
   const [addKind, setAddKind] = useState<ChatAttachKind | null>(null);   // «+» 업무·일정 첨부(이미 있는 것을 골라 카드로)
   const [meetingOpen, setMeetingOpen] = useState(false);   // «+» 화상 미팅 만들기(ChatMeetingModal)
+  const [aiConvId, setAiConvId] = useState<number | null>(null);   // «+» AI 로 쓰기 — 연 방에서만 보인다(방을 바꾸면 닫힌 셈)
+  // 입력칸 + 그 방 임시저장(비면 삭제)을 한 번에 — 타이핑·이모지·AI 채우기가 같은 draft 계약을 쓴다.
+  const putInput = (v: string) => {
+    setInput(v);
+    if (activeConversationId) {
+      try { if (v) localStorage.setItem(draftKey(user?.id, activeConversationId), v); else localStorage.removeItem(draftKey(user?.id, activeConversationId)); } catch { /* quota */ }
+    }
+  };
   const [dragOver, setDragOver] = useState(false);
   // 드래그 enter/leave 깊이 카운터 — 자식 요소 경계마다 leave 가 fire 돼도 0 일 때만 해제.
   const dragDepthRef = useRef(0);
@@ -2558,6 +2567,10 @@ const ChatPanel: React.FC<Props> = ({
       <InputBar>
         <TypingIndicator names={typingNames} />
         {replyTarget && <ReplyComposerBand target={replyTarget} onCancel={() => setReplyTarget(null)} />}
+        {!isClient && businessId && activeConversationId && aiConvId === activeConversationId && (
+          <ChatAiBar businessId={Number(businessId)} conversationId={activeConversationId} draft={input} onClose={() => { setAiConvId(null); textInputRef.current?.focus(); }}
+            onFill={putInput} />
+        )}
         {sharedStaged && (
           <SharedBand role="status" data-testid="chat-shared-band">
             {t('chat.sharedBand', { defaultValue: '공유한 내용이 담겨 있어요 — 확인하고 보내기를 누르세요' })}
@@ -2723,6 +2736,10 @@ const ChatPanel: React.FC<Props> = ({
                   </svg>
                 ),
                 onClick: () => setAddKind('event'),
+              }, {
+                key: 'ai', label: t('chat.ai.menu', 'AI 로 쓰기') as string, testId: 'chat-plus-ai',
+                icon: (<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden><path d="M12 2l2.4 7.4H22l-6.2 4.5 2.4 7.4L12 16.8 5.8 21.3l2.4-7.4L2 9.4h7.6L12 2z" /></svg>),
+                onClick: () => setAiConvId(activeConversationId),
               }, ...(isSupportRoom ? [] : [{
                 key: 'meeting',
                 label: t('chat.meeting.menu', '화상 미팅 만들기') as string,
@@ -2739,11 +2756,7 @@ const ChatPanel: React.FC<Props> = ({
               const start = ta?.selectionStart ?? input.length;
               const end = ta?.selectionEnd ?? input.length;
               const next = input.slice(0, start) + emoji + input.slice(end);
-              setInput(next);
-              // 입력과 같은 draft 계약을 지킨다 — 여기서 빠지면 새로고침 때 이모지만 사라진다.
-              if (activeConversationId) {
-                try { next ? localStorage.setItem(draftKey(user?.id, activeConversationId), next) : localStorage.removeItem(draftKey(user?.id, activeConversationId)); } catch { /* quota */ }
-              }
+              putInput(next);   // 입력과 같은 draft 계약 — 빠지면 새로고침 때 이모지만 사라진다.
               // 커서를 삽입된 이모지 뒤로 — 안 하면 매번 맨 끝으로 튀어 연속 입력이 어긋난다.
               requestAnimationFrame(() => {
                 if (!ta) return;
@@ -2760,13 +2773,9 @@ const ChatPanel: React.FC<Props> = ({
             value={input}
             onChange={(e) => {
               const v = e.target.value;
-              setInput(v);
+              putInput(v);   // 임시저장까지 — 입력하는 즉시 현재 대화 draft 갱신 (비면 삭제)
               // #68 — @멘션 컨텍스트 감지 (커서 기준)
               refreshMention(v, e.target.selectionStart ?? v.length);
-              // 임시저장 — 입력하는 즉시 현재 대화 draft 갱신 (비면 삭제)
-              if (activeConversationId) {
-                try { v ? localStorage.setItem(draftKey(user?.id, activeConversationId), v) : localStorage.removeItem(draftKey(user?.id, activeConversationId)); } catch { /* quota */ }
-              }
             }}
             onKeyDown={handleKeyDown}
             onFocus={handleInputFocus}
