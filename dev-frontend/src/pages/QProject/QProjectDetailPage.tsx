@@ -29,6 +29,7 @@ import { useTimeFormat } from '../../hooks/useTimeFormat';
 import { useVisibilityRefresh } from '../../hooks/useVisibilityRefresh';
 import ProjectCanvas from './canvas/ProjectCanvas'; // 기본 탭 — 즉시 로드(로딩 플래시 없음)
 import ProjectShareLinkButton from './ProjectShareLinkButton';
+import ProjectChatInvitePicker, { ClientChatState, hasPickableRooms } from './ProjectChatInvitePicker';
 // 노트 탭 = **Q Note 본체**(문서 탭이 PostsPage 를 그대로 쓰는 것과 같은 방식, 2026-09-13).
 //   목록만 베껴 그리면 프로젝트 안에서 회의록을 만들지도 고치지도 못한다.
 const QNotePage = lazyRetry(() => import('../QNote/QNotePage'));
@@ -205,6 +206,9 @@ interface Conv {
   channel_type: string;
   unread_count?: number;
   last_message_at?: string | null;
+  // 직원 응답에만 실린다(고객 응답에선 서버가 뺀다) — 멤버 추가 뒤 «채팅방에도 초대» 고르기·고객 채팅방 상태 한 줄
+  project_auto_join?: boolean | number | null;
+  client_id?: number | null;
 }
 interface TaskRow {
   id: number; title: string; status: string; due_date: string | null; start_date: string | null;
@@ -360,6 +364,8 @@ const QProjectDetailPage: React.FC = () => {
   const [bizClients, setBizClients] = useState<{ id: number; display_name: string | null; company_name: string | null; invite_email?: string | null; status?: string | null; user?: { id: number; name: string; email: string } }[]>([]);
   const [addMemberOpen, setAddMemberOpen] = useState(false);
   const [addMemberQuery, setAddMemberQuery] = useState('');
+  // 방금 추가한 멤버 — 저장이 성공한 뒤에만 «채팅방에도 초대할까요?» 상자를 띄운다(2026-12-14)
+  const [chatPickFor, setChatPickFor] = useState<{ userId: number; name: string } | null>(null);
   const [closeModalOpen, setCloseModalOpen] = useState(false);
   // 상태 변경 사유 — 히스토리에서 가장 읽고 싶은 것이 "왜 바꿨나" 다.
   //   업무의 수정요청 사유와 같은 성격: 별도 "이력 추가" 기능이 아니라, 그 동작을 하는 순간 같이 받는 한 줄.
@@ -680,7 +686,13 @@ const QProjectDetailPage: React.FC = () => {
     const bm = bizMembers.find(b => b.user_id === userId);
     if (!bm?.user) return;
     // 역할 = 그 사람의 «기본 역할»(설정 > 멤버). 없으면 비움(옛 '팀원' 고정 폐기 — docs/MEMBER_ROLES_DESIGN.md)
-    saveMembersOptimistic([...existing, { user_id: userId, role: bm.default_role || null, is_pm: false, User: { id: bm.user.id, name: bm.user.name, display_name: bm.user.display_name ?? null } }]);
+    // 저장이 끝난 뒤에 묻는다 — 서버가 «자동 참여» 방에 넣은 뒤라야 그 방을 «이미 들어감» 으로 보여 줄 수 있다
+    setMemberSaveErr(false);
+    setChatPickFor(null);
+    const name = bm.user.display_name || bm.user.name;
+    void saveMembers([...existing, { user_id: userId, role: bm.default_role || null, is_pm: false, User: { id: bm.user.id, name: bm.user.name, display_name: bm.user.display_name ?? null } }])
+      .then(() => { if (hasPickableRooms(convs)) setChatPickFor({ userId, name }); })
+      .catch(() => { setMemberSaveErr(true); void load({ silent: true }); });
     setAddMemberOpen(false);
   };
   const removeMember = (userId: number) => {
@@ -1145,6 +1157,11 @@ const QProjectDetailPage: React.FC = () => {
             )}
             {memberSaveErr && <Dim role="alert" data-testid="project-member-save-error">{t('members.saveFailed', '멤버 변경을 저장하지 못했습니다. 서버 값으로 되돌렸습니다.')}</Dim>}
             {!canManageMembers && !isClient && <Dim data-testid="project-member-owner-only">{t('members.ownerOnly', '프로젝트 멤버 추가·빼기는 워크스페이스 대표·관리자만 할 수 있습니다.')}</Dim>}
+            {canManageMembers && chatPickFor && (project.projectMembers || []).some(m => m.user_id === chatPickFor.userId) && (
+              <ProjectChatInvitePicker key={chatPickFor.userId} businessId={Number(project.business_id)}
+                userId={chatPickFor.userId} userName={chatPickFor.name} convs={convs}
+                onClose={() => setChatPickFor(null)} />
+            )}
             {canManageMembers && (() => {
               const joined = new Set((project.projectMembers || []).map(m => m.user_id));
               const candidates = bizMembers.filter(b => !joined.has(b.user_id));
@@ -1152,7 +1169,7 @@ const QProjectDetailPage: React.FC = () => {
               return addMemberOpen ? (
                 <AddMemberBox>
                   {/* 프로젝트 멤버 = 프로젝트 채팅 참여자(2026-11-16 서버가 같이 넣는다) — 따로 초대할 필요 없다고 알린다 */}
-                  <Dim>{t('members.chatLinkHint', '추가한 멤버는 «자동 참여» 가 켜진 채팅(보통 프로젝트 내부 채팅)에만 들어갑니다. 고객 채팅·따로 만든 채팅은 그 채팅에서 직접 초대하세요.')}</Dim>
+                  <Dim>{t('members.chatLinkHint', '추가하면 이 프로젝트의 채팅방 중 어디에 초대할지 고를 수 있습니다. «자동 참여» 가 켜진 채팅에는 바로 들어갑니다.')}</Dim>
                   {/* 20~30명이면 목록만으로는 못 찾는다 — 8명 넘으면 찾기 칸(문서 공동 편집자·메일 담당과 같은 규칙) */}
                   {candidates.length > 8 && (
                     <PickerFilter value={addMemberQuery} onChange={(e) => setAddMemberQuery(e.target.value)} autoFocus
@@ -1196,6 +1213,8 @@ const QProjectDetailPage: React.FC = () => {
                           </ClientNameBtn>
                         ) : <strong><PersonName userId={c.contact_user_id} bizId={project?.business_id} name={c.contact_name} /></strong>}
                         <PersonBasics person={person} inline />
+                        <ClientChatState clientId={c.client_id} joined={joined} managedOnly={managedOnly} convs={convs}
+                          onOpen={(id) => navigate(`/talk?conv=${id}`)} />
                       </ClientMain>
                       {!joined && !managedOnly && c.invited_at && (
                         <InviteSentAt title={t('clients.invitedAtTitle', '초대 발송 시각') as string}>

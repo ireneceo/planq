@@ -413,7 +413,14 @@
     "managed": "Added",
     "managedTitle": "A client you keep and manage yourselves, without an invitation",
     "addClient": "+ Add client",
-    "openProfile": "Open client profile"
+    "openProfile": "Open client profile",
+    "chat": {
+      "room": "Chat: {{name}}",
+      "inRoomTitle": "The client is in this chat",
+      "onAcceptTitle": "They join this chat when they accept the invite",
+      "onAccept": "Joins on accept",
+      "none": "No client chat yet — send a client link or create a client chat in Q talk and this client will join it"
+    }
   },
   "edit": {
     "projectName": "Project name",
@@ -466,9 +473,19 @@
     "pmOn": "Remove PM",
     "pmOwner": "The project creator is PM automatically",
     "search": "Search by name or email",
-    "chatLinkHint": "Added members join only chats with auto-join on (usually the project's internal chat). Invite people to client chats and other chats from that chat.",
+    "chatLinkHint": "After adding, you can choose which of this project's chats to invite them to. Chats with auto-join on add them right away.",
     "saveFailed": "Couldn't save the member change. Reverted to the saved list.",
-    "ownerOnly": "Only workspace owners and admins can add or remove project members."
+    "ownerOnly": "Only workspace owners and admins can add or remove project members.",
+    "chatPick": {
+      "title": "Also invite {{name}} to chats?",
+      "auto": "Auto-join",
+      "autoTitle": "Auto-join is on for this chat, so they are already in",
+      "failed": "Could not invite",
+      "customerHint": "Adding them to a client chat lets the client see this member.",
+      "skip": "Skip",
+      "inviting": "Inviting…",
+      "invite": "Invite to {{count}}"
+    }
   },
   "docs": {
     "drop": {
