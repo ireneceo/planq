@@ -134,13 +134,13 @@ const ChatMeetingModal: React.FC<Props> = ({ businessId, conversationId, onClose
 
   const footer = (
     <>
-      <Button variant="secondary" onClick={onClose} data-testid="chat-meeting-cancel">{t('chat.meeting.cancel', '취소')}</Button>
-      <Button onClick={() => void submit()} loading={busy} disabled={!opts || none || !title.trim() || (both && !source)}
+      <CancelBtn variant="secondary" onClick={onClose} data-testid="chat-meeting-cancel">{t('chat.meeting.cancel', '취소')}</CancelBtn>
+      <SubmitBtn onClick={() => void submit()} loading={busy} disabled={!opts || none || !title.trim() || (both && !source)}
         data-testid="chat-meeting-submit">
-        {postFailed ? t('chat.meeting.retryPost', '다시 올리기')
+        <SubmitLabel>{postFailed ? t('chat.meeting.retryPost', '다시 올리기')
           : busy ? t('chat.meeting.creating', '만드는 중…')
-          : t('chat.meeting.submit', { room: roomName, defaultValue: '{{room}}에 올리기' })}
-      </Button>
+          : t('chat.meeting.submit', { room: roomName, defaultValue: '{{room}}에 올리기' })}</SubmitLabel>
+      </SubmitBtn>
     </>
   );
 
@@ -238,4 +238,12 @@ const Notice = styled.div<{ $warn?: boolean }>`
   border:1px solid ${(p) => (p.$warn ? '#FED7AA' : '#CCFBF1')};
   a{ color:inherit; font-weight:600; }
 `;
+// ★ 2026-12-14 — 긴 방 이름이 «…에 올리기» 단추를 키워 폰(390)에서 [취소] 가 창 왼쪽 밖으로 밀렸다.
+//   Button 은 white-space:nowrap 이라 줄지 않는다 → 올리기 단추만 줄어들며 말줄임, 취소는 줄지 않음.
+const CancelBtn = styled(Button)`flex-shrink:0;`;
+const SubmitBtn = styled(Button)`
+  min-width:0; flex:0 1 auto; max-width:100%;
+  & > span{ min-width:0; max-width:100%; }
+`;
+const SubmitLabel = styled.span`display:block; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;`;
 const Err = styled.div`font-size:0.8125rem; color:#B91C1C;`;

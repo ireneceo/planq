@@ -66,6 +66,8 @@ async function openMeeting(page) {
   return true;
 }
 async function modalState(page) {
+  // 양성 대조군(E2E_MEETING_CONTROL=1): 고치기 전 모양(올리기 단추가 줄지 않음)을 되살린다 — ⑥ 이 실패로 뒤집혀야 판정을 믿는다
+  if (process.env.E2E_MEETING_CONTROL === '1') await page.addStyleTag({ content: '[data-testid=chat-meeting-submit]{flex:0 0 auto!important;min-width:max-content!important;max-width:none!important}[data-testid=chat-meeting-cancel]{flex-shrink:1!important}' });
   return page.evaluate(() => {
     const vis = (el) => {
       if (!el) return false;
@@ -87,6 +89,19 @@ async function modalState(page) {
       wsChecked: ws ? ws.checked : null,
       title: title ? title.value : null,
       customerNote: vis(document.querySelector('[data-testid=chat-meeting-customer-note]')),
+      // ★ 2026-12-14 — 긴 방 이름의 [«방»에 올리기] 가 폰에서 [취소] 를 창 왼쪽 밖으로 밀었다. 두 단추가 창·화면 안에 다 있는가.
+      footerOut: (() => {
+        const dlg = (submit && submit.closest('[aria-modal="true"]')) || null;
+        const cancel = document.querySelector('[data-testid=chat-meeting-cancel]');
+        if (!dlg || !cancel || !submit) return 'no-dialog';
+        const d = dlg.getBoundingClientRect(); const out = [];
+        for (const [n, el] of [['취소', cancel], ['올리기', submit]]) {
+          const q = el.getBoundingClientRect();
+          if (q.left < Math.max(0, d.left) - 0.5 || q.right > Math.min(window.innerWidth, d.right) + 0.5) out.push(`${n} ${Math.round(q.left)}~${Math.round(q.right)} / 창 ${Math.round(d.left)}~${Math.round(d.right)}`);
+          if (!vis(el)) out.push(`${n} 안 보임`);
+        }
+        return out.join(', ');
+      })(),
     };
   });
 }
@@ -112,6 +127,7 @@ async function run() {
         notes.push(`없음: 이유 ${s.noSource} · 막힘 ${s.submitDisabled}`);
         if (!s.noSource || !s.connect) fails.push('② 연결 없음 안내·연결 링크 안 보임');
         if (s.submitDisabled !== true) fails.push('② 연결 없는데 [올리기] 눌림');
+        if (s.footerOut) fails.push(`⑥ 단추가 창 밖: ${s.footerOut}`);
         await closeModal(page);
       }
       // ③ 둘 다
@@ -126,6 +142,7 @@ async function run() {
         if (s.submitDisabled !== false || !s.submitVisible) fails.push('③ [올리기] 안 눌림/안 보임');
         if (!s.title || !s.title.includes('[확인용] 화상 미팅 팀방')) fails.push(`③ 제목 기본값에 방 이름 없음 «${s.title}»`);
         if (s.customerNote) fails.push('④ 내부 방인데 고객 안내가 보임');
+        if (s.footerOut) fails.push(`⑥ 단추가 창 밖: ${s.footerOut}`);
         await closeModal(page);
         // ④ 고객 방
         await openRoom(page, cust.id);
@@ -133,6 +150,7 @@ async function run() {
         const c = await modalState(page);
         notes.push(`고객방 안내 ${c.customerNote}`);
         if (!c.customerNote) fails.push('④ 고객 방 안내 안 보임');
+        if (c.footerOut) fails.push(`⑥ 고객방 단추가 창 밖: ${c.footerOut}`);
         await closeModal(page);
       } finally { await fakeConnections(false); }
       // ⑤ 카드 «참여하기»
