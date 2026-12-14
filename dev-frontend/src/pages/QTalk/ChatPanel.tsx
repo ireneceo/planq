@@ -2772,9 +2772,11 @@ const ChatPanel: React.FC<Props> = ({
               const next = input.slice(0, start) + emoji + input.slice(end);
               putInput(next);   // 입력과 같은 draft 계약 — 빠지면 새로고침 때 이모지만 사라진다.
               // 커서를 삽입된 이모지 뒤로 — 안 하면 매번 맨 끝으로 튀어 연속 입력이 어긋난다.
+              //   이모지 판은 고른 뒤에도 열려 있다(여러 개 연속). 터치 기기에서 매번 focus 하면
+              //   자판이 올라와 판을 가리므로 마우스 기기에서만 focus — 커서 위치는 둘 다 옮긴다.
               requestAnimationFrame(() => {
                 if (!ta) return;
-                ta.focus();
+                if (window.matchMedia?.('(pointer: fine)').matches) ta.focus({ preventScroll: true });
                 const pos = start + emoji.length;
                 try { ta.setSelectionRange(pos, pos); } catch { /* 일부 IME */ }
               });

@@ -94,7 +94,9 @@ export default function EmojiPickerButton({ onPick, disabled }: Props) {
                     key={e}
                     type="button"
                     role="menuitem"
-                    onClick={() => { onPick(e); setOpen(false); }}
+                    // 2026-12-14 Irene «이모티콘 여러 개 넣을 수 있어야 하는데 하나 누르면 바로 닫혀» —
+                    //   고른 뒤에도 판을 열어 둔다. 닫기는 버튼 다시 누르기 · 바깥 누르기 · Esc.
+                    onClick={() => onPick(e)}
                     title={e}
                   >
                     {e}
