@@ -1,5 +1,9 @@
 # Fable 게이트 대기열 → **판정 기록 보관소** (2026-10-08 부터)
 
+### 2026-12-14 메신저 알림 전략(알림톡 무엇으로·누구에게 — A-1·A-2·B) — 방 fa3a9891 · 설계 판정 **VERDICT: DESIGN-FIX**
+- 결과 전문 `docs/messenger-integration/STEP1_OUTBOUND_NOTIFY_DESIGN_v3_DRAFT.md`. 순서 A-1 → A-2a(결제 실패·체험 종료) → B-1 예약 → B-2 견적·청구·서명 · B 는 PlanQ 채널이 사업자명 적어 대신(B 용 발신프로필 분리) + 월 포함량·선불 묶음.
+- v2 고칠 것 3: 템플릿 종류별 고정 문장 · 발신프로필/수신자 추상화 · 동의 문구에 결제·계정 안내 + A-2 별도 길. Irene 결정 4개 대기 — 구현 안 함.
+
 ### 2026-12-14 고객 채팅방 저절로 안 만들기(고객 추가·수락은 방을 안 만든다 · 사람이 고름) — 방 c5becc22 · 설계 `docs/CUSTOMER_ROOM_CREATION_DESIGN.md` DESIGN-READY · 완료 검증 **VERDICT: PASS (차단 0)**
 - 범위 cfc9cee2f. Fable 이 dev 백엔드 재시작 뒤 독립 실호출 64건(1건은 시험 기대값 오류 — 규칙 3 대로 빈 방 넘겨받음): 들어갈 방 규칙 4줄 · PUT chat-room 400×5/404/401/403/not_project_member · 감사 1행 · 고객 응답에 방 칸 없음 · 청구서 room_shared(find-conversation·deliverChat·chat-target·chat-post 400/409×3/400) · 거절 뒤 메시지 수 불변 · 배포 슬롯 bash -n · 새 칸 마이그 restart 앞 · 폐기 스크립트 --apply 도 exit 0 · migrate-project-client-user 0행 · guard 94/95 · clientlink·tenant 0 실패.
 - 설계 오류 정정: 설계 §4 «쪼개기 스크립트 배포 슬롯에 없음» 은 틀렸다(매 배포 `--apply`) — 슬롯에서 빼고 스크립트 첫 줄 종료.
