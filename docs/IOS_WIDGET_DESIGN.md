@@ -131,3 +131,8 @@
 - 비차단 반영: 감사 `expires_at` 문자열(check-widget) · 전역 응답 비밀칸에 `token_hash`(models/index.js — 같은 이름 칸 쓰는 refresh·API·게스트 링크 코드는 모두 행 인스턴스에서 읽어 영향 없음 확인).
 - 키체인 접근 그룹은 설계 초안의 `$(AppIdentifierPrefix)app.planq.widget` 대신 **App Group `group.app.planq`**(iOS 가 App Group 을 키체인 접근 그룹으로 받는다 — 새 entitlement·포털 설정이 필요 없음). 대가: 같은 그룹의 공유 확장도 읽을 수 있다(우리 코드뿐 · 읽지 않음).
 - 남긴 비차단(다음 일): 내보낸 멤버를 다시 넣거나 지운 워크스페이스를 복구하면 30일 안 옛 열쇠가 되살아남 · 회수·만료 행 정리 없음 · 계정 전환 실패 시 위젯은 다음 복귀 때 재발급 · 메뉴 권한 꺼진 멤버·구독 잠금 워크스페이스 동작 미측정.
+
+## 첫 TestFlight 빌드 (2026-12-13~14)
+- 1차(빌드 6b1e52af…): 서명까지 통과, «아카이브 (IPA)» 실패 65 — Codemagic Xcode 27.2 가 최소 iOS 14.0 을 거절. → 6ff3dce6f: 앱·공유 확장 15.0 · Podfile 15.0 + Pods 강제 · `ios-beta-check.js` 최소 iOS 검사(양성 대조 3줄 빨강 확인).
+- 2차(빌드 #25, main 9662bf1): 성공(4분 8초). 위젯 appex 는 App 타깃의 Embed Foundation Extensions 에 들어 있다. publishing 은 App Store Connect 업로드(submit_to_testflight false — 내부 테스터용, 외부 베타 심사 제출 안 함).
+- 실기기 확인은 TestFlight 설치 뒤 폰에서.
