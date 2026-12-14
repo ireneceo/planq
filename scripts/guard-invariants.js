@@ -1802,6 +1802,8 @@ function collectRoutePatterns() {
   const routeFiles = [
     `${ROOT}/dev-frontend/src/App.tsx`,
     `${ROOT}/dev-frontend/src/routes/appRoutes.tsx`,
+    // 옛 주소 넘기기 표(2026-12-14 · 87566a964) — 두 라우터가 이 표로 `from` 경로를 받는다. 안 읽으면 `/todo`·`/billing` 링크가 죽은 링크로 잡힌다.
+    `${ROOT}/dev-frontend/src/routes/appRedirects.ts`,
   ].filter((f) => fs.existsSync(f));
   const pats = [];
   for (const f of routeFiles) {
@@ -1810,6 +1812,7 @@ function collectRoutePatterns() {
     const src = read(f);
     for (const m of src.matchAll(/path="([^"]*)"/g)) pats.push(m[1]);
     for (const m of src.matchAll(/path:\s*['"`]([^'"`]*)['"`]/g)) pats.push(m[1]);
+    for (const m of src.matchAll(/from:\s*['"`](\/[^'"`]*)['"`]/g)) pats.push(m[1]);
   }
   return pats.filter((p) => p.startsWith('/') || p === '*');
 }
