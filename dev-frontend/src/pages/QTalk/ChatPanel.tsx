@@ -3901,7 +3901,10 @@ const MessageText = styled.div<{ $question: boolean; $mine?: boolean }>`
   border-radius: 12px;
   background: ${(p) => (p.$mine ? '#E0F7F4' : '#F1F5F9')};
   @media (max-width: 640px) { max-width: 85%; }
+  /* 질문(빨간 박스)은 앞뒤 말풍선과 위아래로 조금 띄운다 — 연속 글은 줄 간격이 1px 라
+     박스가 위·아래 말풍선에 붙어 보였다(2026-12-14 Irene «위아래 조금여백 … 붙어버려»). */
   ${(p) => p.$question && `
+    margin: 6px 0;
     padding: 10px 12px;
     background: #FFF1F2;
     ${p.$mine ? 'border-right' : 'border-left'}: 3px solid #F43F5E;
