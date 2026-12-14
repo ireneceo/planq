@@ -15,6 +15,14 @@
 //
 // 옛 키 결정: 인자로 --old-key 를 주면 그것, 없으면 **현재 프로세스 규칙 그대로**
 //   (EMAIL_ENCRYPTION_KEY 있으면 그것, 없으면 JWT_SECRET 의 sha256) — 즉 지금 서버가 쓰던 키.
+// ★ 2026-12-14 폐기 — 저장 형식이 pq1(열쇠 번호가 붙은 형식, services/keyring.js)로 바뀌었다.
+//   이 스크립트는 옛 형식·3개 테이블만 알아서 지금 돌리면 pq1 값을 못 읽고 Stripe·급여·환불 계좌·비밀 칸을 빠뜨린다.
+//   열쇠 바꾸기는 기준표(config/dataClassification.js)를 읽는 `node scripts/seal-secrets.js --rotate` 로 한다
+//   (열쇠 파일에 새 번호 추가·current 올림 → --rotate → 검사 «옛 열쇠 pq1 0» → 옛 번호를 파일에서 뺌). 설계 docs/PLATFORM_SECURITY_DESIGN.md §3-2.
+if (!process.argv.includes('--legacy-i-know')) {
+  console.error('[reencrypt-secrets] 폐기됨 — node scripts/seal-secrets.js --rotate 를 쓴다 (설계 §3-2).');
+  process.exit(1);
+}
 require('dotenv').config();
 const crypto = require('crypto');
 const { sequelize } = require('../config/database');

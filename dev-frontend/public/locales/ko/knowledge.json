@@ -319,5 +319,12 @@
   "securityLevel": {
     "kbClientHidden": "내부·기밀 등급은 고객 화면에 보이지 않아요. 고객이 봐야 하면 «일반» 으로 두세요.",
     "kbClientBlocked": "고객 범위는 «일반» 등급만 고를 수 있어요. 고객이 봐야 하면 «일반» 으로, 아니면 공개 범위를 바꾸세요."
+  },
+  "secret": {
+    "encryptedHint": "암호화해 저장된 값 — 볼 때마다 기록이 남습니다",
+    "revealFailed": "불러오지 못함",
+    "newValueKeep": "새 값 입력 — 비워 두면 그대로",
+    "newValue": "값 입력 — 암호화해 저장",
+    "clear": "지우기"
   }
 }

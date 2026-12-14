@@ -536,6 +536,26 @@ router.get('/businesses/:businessId/kb/documents/:docId', authenticateToken, che
   } catch (err) { next(err); }
 });
 
+// ★ 비밀(secret) 칸 «보기» — 값은 목록·상세 응답에 실리지 않는다(services/secretCells). 여기 한 곳에서만 풀고, 볼 때마다 기록한다.
+//   볼 수 있는 사람 = 상세와 같은 술어(canAccessKbDocumentByLevel) · 고객 403 · 없는 칸 404. (플랫폼 보안 기준 S1-a · 2026-12-14)
+router.post('/businesses/:businessId/kb/documents/:docId/secrets/:colId/reveal', authenticateToken, checkBusinessAccess, async (req, res, next) => {
+  if (req.businessRole === 'client') return errorResponse(res, 'forbidden', 403);
+  try {
+    const doc = await KbDocument.findOne({ where: { id: req.params.docId, business_id: req.params.businessId } });
+    if (!doc) return errorResponse(res, 'Document not found', 404);
+    const kbScope = await getUserScope(req.user.id, doc.business_id, req.user.platform_role);
+    if (!(await canAccessKbDocumentByLevel(req.user.id, doc, kbScope))) return errorResponse(res, 'Document not found', 404);
+    const colId = String(req.params.colId || '').slice(0, 64);
+    const secretCells = require('../services/secretCells');
+    const raw = doc.get('custom_values') || {};
+    const isSecretCol = secretCells.secretIdSet(doc.custom_columns).has(colId);
+    if (!isSecretCol && !require('../services/keyring').isSealed(raw[colId])) return errorResponse(res, 'not_found', 404);
+    const value = secretCells.openCell(raw, colId, secretCells.AAD.kb);
+    logAudit(req, { businessId: doc.business_id, action: 'kb.secret_reveal', targetType: 'KbDocument', targetId: doc.id, newValue: { field: colId } });
+    successResponse(res, { value });
+  } catch (err) { next(err); }
+});
+
 // Delete document
 // 인라인 편집 — 부분 수정 (제목·본문·custom_values·custom_columns·read_policy·client_ids·category·scope)
 router.put('/businesses/:businessId/kb/documents/:docId', authenticateToken, checkBusinessAccess, async (req, res, next) => {

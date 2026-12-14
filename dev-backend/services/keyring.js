@@ -1,0 +1,126 @@
+// services/keyring.js — 열쇠 묶음 + 꼬리표 붙은 암호문(pq1) (docs/PLATFORM_SECURITY_DESIGN.md 3-2 · 2026-12-14)
+//
+// 왜
+//   옛 `services/encryption.js` 는 열쇠 하나(EMAIL_ENCRYPTION_KEY, 없으면 JWT_SECRET 파생)로 모든 비밀을 잠갔고,
+//   암호문에 «어느 열쇠로 잠갔는지» 표시가 없었다. 그래서 «풀어 보고 안 되면 평문» 이라는 추측이 생겼고,
+//   열쇠를 바꾸는 일은 순서 하나 틀리면 전부 못 푸는 작업이었다.
+//
+// 형식  pq1:<열쇠 번호>:<용도>:<base64(iv12 ‖ 암호문 ‖ 태그16)>
+//   · 머리말이 있으면 **반드시** 암호문이다 — 풀기 실패는 오류로 올린다(조용히 평문으로 보지 않는다).
+//   · 용도별 열쇠 = HKDF(으뜸 열쇠, 용도). 용도와 칸 이름(aad)을 GCM 추가 인증 값으로 묶는다 —
+//     다른 칸의 암호문을 복사해 붙이면 풀리지 않는다.
+//
+// 열쇠가 있는 곳
+//   · 0번 = 옛 열쇠(encryption.js 의 getKey 그대로). 열쇠 파일이 없으면 0번으로 잠근다 —
+//     운영에 열쇠 파일이 생기기 전에도 배포가 멈추지 않게(그 뒤 회전으로 옮긴다).
+//   · 1번~ = 열쇠 파일 `PLANQ_KEYRING_PATH`(기본 /opt/planq/secrets/keyring.json · 600 · 저장소 밖 .gitignore)
+//       { "current": 1, "keys": { "1": "<64 hex>" } }
+//   · PLANQ_KEYRING_REQUIRED=1 이면 열쇠 파일 없이는 켜지지 않는다(운영 열쇠 파일 + 오프라인 사본이 생긴 뒤 켠다).
+'use strict';
+
+const crypto = require('crypto');
+const fs = require('fs');
+
+const PREFIX = 'pq1:';
+const PURPOSES = new Set(['cred', 'vault', 'pii', 'index', 'bio']);
+const IV_LEN = 12;
+const TAG_LEN = 16;
+const DEFAULT_PATH = '/opt/planq/secrets/keyring.json';
+
+let _ring = null;   // { current: number, keys: Map<number, Buffer> }
+
+function legacyKey() {
+  // encryption.js 와 같은 규칙 — 순환 require 를 피하려고 여기서 직접 계산한다.
+  const hex = process.env.EMAIL_ENCRYPTION_KEY;
+  if (hex && hex.length >= 64) return Buffer.from(hex.slice(0, 64), 'hex');
+  return crypto.createHash('sha256').update(process.env.JWT_SECRET || 'planq-dev-fallback').digest();
+}
+
+function loadRing() {
+  if (_ring) return _ring;
+  const keys = new Map([[0, legacyKey()]]);
+  let current = 0;
+  const path = process.env.PLANQ_KEYRING_PATH || DEFAULT_PATH;
+  let raw = null;
+  try { raw = fs.readFileSync(path, 'utf8'); } catch (e) {
+    if (e.code !== 'ENOENT') throw new Error(`[keyring] 열쇠 파일을 읽지 못함: ${e.code}`);
+  }
+  if (raw) {
+    const j = JSON.parse(raw);
+    for (const [k, v] of Object.entries(j.keys || {})) {
+      const id = Number(k);
+      if (!Number.isInteger(id) || id < 1) throw new Error(`[keyring] 열쇠 번호가 이상함: ${k}`);
+      if (!/^[0-9a-f]{64}$/i.test(String(v))) throw new Error(`[keyring] 열쇠 ${k} 형식이 64 hex 가 아님`);
+      keys.set(id, Buffer.from(v, 'hex'));
+    }
+    current = Number(j.current);
+    if (!keys.has(current) || current < 1) throw new Error('[keyring] current 열쇠가 묶음에 없음');
+  } else if (process.env.PLANQ_KEYRING_REQUIRED === '1') {
+    throw new Error('[keyring] PLANQ_KEYRING_REQUIRED=1 인데 열쇠 파일이 없음 — 켜지지 않는다');
+  }
+  _ring = { current, keys };
+  return _ring;
+}
+
+/** 시험·회전 스크립트용 — 열쇠 묶음을 다시 읽게 한다. */
+function _reset() { _ring = null; }
+
+function purposeKey(master, purpose) {
+  return Buffer.from(crypto.hkdfSync('sha256', master, Buffer.from('planq-keyring-v1'), Buffer.from(purpose), 32));
+}
+
+function aadOf(purpose, aad) { return Buffer.from(`${purpose}|${aad || ''}`, 'utf8'); }
+
+function isSealed(v) { return typeof v === 'string' && v.startsWith(PREFIX); }
+
+/** 평문 → pq1 암호문. 빈 값은 null. 이미 pq1 이면 그대로(두 번 잠그지 않는다). */
+function seal(plain, purpose, aad, opts = {}) {
+  if (plain == null || plain === '') return null;
+  if (isSealed(plain)) return plain;
+  if (!PURPOSES.has(purpose)) throw new Error(`[keyring] 모르는 용도: ${purpose}`);
+  const ring = loadRing();
+  const kid = opts.kid != null ? Number(opts.kid) : ring.current;
+  const master = ring.keys.get(kid);
+  if (!master) throw new Error(`[keyring] 열쇠 ${kid} 없음`);
+  const iv = crypto.randomBytes(IV_LEN);
+  const cipher = crypto.createCipheriv('aes-256-gcm', purposeKey(master, purpose), iv);
+  cipher.setAAD(aadOf(purpose, aad));
+  const ct = Buffer.concat([cipher.update(String(plain), 'utf8'), cipher.final()]);
+  return `${PREFIX}${kid}:${purpose}:${Buffer.concat([iv, ct, cipher.getAuthTag()]).toString('base64')}`;
+}
+
+function parse(blob) {
+  if (!isSealed(blob)) return null;
+  const rest = blob.slice(PREFIX.length);
+  const a = rest.indexOf(':');
+  const b = rest.indexOf(':', a + 1);
+  if (a < 0 || b < 0) return null;
+  return { kid: Number(rest.slice(0, a)), purpose: rest.slice(a + 1, b), body: rest.slice(b + 1) };
+}
+
+/** pq1 암호문 → 평문. 머리말이 없거나 풀리지 않으면 **던진다**(조용한 null 금지). */
+function open(blob, purpose, aad) {
+  const p = parse(blob);
+  if (!p) throw new Error('[keyring] pq1 암호문이 아님');
+  if (p.purpose !== purpose) throw new Error(`[keyring] 용도가 다름(${p.purpose} ≠ ${purpose})`);
+  const master = loadRing().keys.get(p.kid);
+  if (!master) throw new Error(`[keyring] 열쇠 ${p.kid} 없음`);
+  const buf = Buffer.from(p.body, 'base64');
+  if (buf.length < IV_LEN + TAG_LEN) throw new Error('[keyring] 암호문이 짧음');
+  const decipher = crypto.createDecipheriv('aes-256-gcm', purposeKey(master, purpose), buf.subarray(0, IV_LEN));
+  decipher.setAAD(aadOf(purpose, aad));
+  decipher.setAuthTag(buf.subarray(buf.length - TAG_LEN));
+  return Buffer.concat([decipher.update(buf.subarray(IV_LEN, buf.length - TAG_LEN)), decipher.final()]).toString('utf8');
+}
+
+/** 옛 평문이 남아 있을 수 있는 칸 — pq1 이면 풀고, 아니면 평문 그대로(legacy=true). 판정은 머리말 하나. */
+function openOrLegacy(v, purpose, aad) {
+  if (v == null || v === '') return { value: null, legacy: false };
+  if (isSealed(v)) return { value: open(v, purpose, aad), legacy: false };
+  return { value: String(v), legacy: true };
+}
+
+function keyIdOf(blob) { const p = parse(blob); return p ? p.kid : null; }
+function currentKeyId() { return loadRing().current; }
+
+module.exports = { seal, open, openOrLegacy, isSealed, keyIdOf, currentKeyId, PREFIX, _reset };

@@ -4,6 +4,7 @@
 
 const { DataTypes, Model } = require('sequelize');
 const { sequelize } = require('../config/database');
+const { sealedSetter } = require('../services/credentialFields');
 
 class PlatformSetting extends Model {}
 
@@ -77,7 +78,7 @@ PlatformSetting.init({
   portone_store_id: { type: DataTypes.STRING(100), allowNull: true },
   portone_channel_key: { type: DataTypes.STRING(200), allowNull: true },
   portone_channel_key_billing: { type: DataTypes.STRING(200), allowNull: true },
-  portone_webhook_secret: { type: DataTypes.STRING(200), allowNull: true },
+  portone_webhook_secret: { type: DataTypes.STRING(200), allowNull: true, set: sealedSetter('platform_settings', 'portone_webhook_secret') },   // 저장 시 암호화
   // 결제 정책
   default_vat_rate: { type: DataTypes.DECIMAL(4, 3), allowNull: false, defaultValue: 0.100 }, // 10%
   default_due_days: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 7 },

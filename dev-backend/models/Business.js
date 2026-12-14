@@ -1,5 +1,6 @@
 const { DataTypes, Model } = require('sequelize');
 const { sequelize } = require('../config/database');
+const { sealedSetter } = require('../services/credentialFields');
 
 class Business extends Model {}
 
@@ -275,15 +276,15 @@ Business.init({
   mail_signature_html_en: { type: DataTypes.TEXT, allowNull: true, comment: '워크스페이스 공통 메일 서명 — 영문 (비우면 기본 서명)' },
   mail_reply_to: { type: DataTypes.STRING(200), allowNull: true, comment: '회신 주소 (Reply-To 헤더, 비우면 발신 주소 사용)' },
   tax_invoice_email: { type: DataTypes.STRING(200), allowNull: true },
-  // 포트원 V2 — 암호화는 Phase 6 에서
+  // 포트원 V2 — 비밀값은 저장 때 pq1 암호문으로(플랫폼 보안 기준 S1-a · 2026-12-14)
   portone_store_id: { type: DataTypes.STRING(100), allowNull: true },
-  portone_api_secret: { type: DataTypes.STRING(500), allowNull: true },
+  portone_api_secret: { type: DataTypes.STRING(500), allowNull: true, set: sealedSetter('businesses', 'portone_api_secret') },   // 저장 시 암호화(services/credentialFields)
   portone_channel_domestic: { type: DataTypes.STRING(100), allowNull: true },
   portone_channel_overseas: { type: DataTypes.STRING(100), allowNull: true },
-  portone_webhook_secret: { type: DataTypes.STRING(500), allowNull: true },
+  portone_webhook_secret: { type: DataTypes.STRING(500), allowNull: true, set: sealedSetter('businesses', 'portone_webhook_secret') },   // 저장 시 암호화(services/credentialFields)
   // 팝빌 (세금계산서)
   popbill_link_id: { type: DataTypes.STRING(100), allowNull: true },
-  popbill_secret_key: { type: DataTypes.STRING(500), allowNull: true },
+  popbill_secret_key: { type: DataTypes.STRING(500), allowNull: true, set: sealedSetter('businesses', 'popbill_secret_key') },   // 저장 시 암호화(services/credentialFields)
   // 기본 부가세율 (국내 10%)
   default_vat_rate: { type: DataTypes.DECIMAL(5, 4), defaultValue: 0.100 },   // 분수(0.0825 = 8.25%). 2026-10-24 4,3→5,4 (scripts/migrate-tax-mode.js)
   // 세금 설정 (2026-10-24, docs/TAX_SETTINGS_DESIGN.md) — 끄면 새로 만드는 것의 기본 세율 0. 이미 있는 구독·청구서·월정액 세율은 안 바뀐다(스냅샷)

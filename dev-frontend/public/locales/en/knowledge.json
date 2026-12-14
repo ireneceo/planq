@@ -319,5 +319,12 @@
   "securityLevel": {
     "kbClientHidden": "Internal and confidential items are hidden from clients. Keep it “General” if the client needs to see it.",
     "kbClientBlocked": "Client-visible items can only be “General”. Choose “General” if the client should see it, or change who can see it."
+  },
+  "secret": {
+    "encryptedHint": "Stored encrypted — every view is logged",
+    "revealFailed": "Couldn't load",
+    "newValueKeep": "Enter a new value — leave blank to keep",
+    "newValue": "Enter a value — stored encrypted",
+    "clear": "Clear"
   }
 }

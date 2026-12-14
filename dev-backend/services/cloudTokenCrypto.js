@@ -13,15 +13,27 @@
 //     base64 디코딩 후 GCM 인증 태그 검증을 통과할 수 없다. 통과하면 그건 실제 암호문이다.
 'use strict';
 
-const { encrypt, decrypt } = require('./encryption');
+const { encrypt, decrypt, isSealed } = require('./encryption');
 
-/** 저장값 → 평문. 옛 평문 행은 그대로 돌려준다. 두 번째 값은 "다시 저장이 필요한가". */
+/** 저장값 → 평문. 옛 평문 행은 그대로 돌려준다. 두 번째 값은 "다시 저장이 필요한가".
+ *  ★ 2026-12-14 — «풀어 보고 안 되면 평문» 추측을 좁혔다(docs/PLATFORM_SECURITY_DESIGN.md 3-1).
+ *    · pq1 머리말 = 반드시 암호문. 못 풀면 오류(값 없음) — 평문으로 보지 않고 다시 잠그지도 않는다.
+ *    · 머리말 없음 = 옛 형식 암호문 또는 옛 평문. 옛 형식으로 풀리면 새 형식으로 옮긴다.
+ *      안 풀리면 **Google 토큰 모양(ya29. · 1//)일 때만** 평문으로 본다. 그 밖은 열쇠가 어긋난 암호문일 수 있어
+ *      다시 잠그면 암호문을 겹쳐 잠가 영영 망가진다 — 값 없음으로 두고 로그를 남긴다(연결 다시 하기로 복구). */
 function readSecret(stored) {
   if (!stored) return { value: null, needsRewrite: false };
+  if (isSealed(stored)) {
+    const plain = decrypt(stored);
+    if (plain) return { value: plain, needsRewrite: false };
+    console.error('[cloudTokenCrypto] pq1 토큰을 풀지 못함 — 열쇠 확인 필요(다시 잠그지 않음)');
+    return { value: null, needsRewrite: false };
+  }
   const plain = decrypt(stored);
-  if (plain) return { value: plain, needsRewrite: false };
-  // 복호화 실패 = 옛 평문 행 (또는 키 불일치). 값은 살리고 재저장 대상으로 표시한다.
-  return { value: stored, needsRewrite: true };
+  if (plain) return { value: plain, needsRewrite: true };   // 옛 형식 → pq1 로 옮긴다
+  if (/^(ya29\.|1\/\/)/.test(String(stored))) return { value: stored, needsRewrite: true };   // 옛 평문 행
+  console.error('[cloudTokenCrypto] 옛 형식 토큰을 풀지 못함 — 열쇠 확인 필요(다시 잠그지 않음)');
+  return { value: null, needsRewrite: false };
 }
 
 /** 평문 → 저장값. */

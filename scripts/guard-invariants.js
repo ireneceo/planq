@@ -1632,6 +1632,73 @@ function checkGodfile() {
   report('godfile', `god-file 래칫 (동결 ${Object.keys(base).length}개 / 현재 ${Object.keys(current).length}개)`, fails.length === 0, fails);
 }
 
+
+// ═══════════════════════════════════════════════
+// dataclass — PlanQ 자체 보안 기준표(dev-backend/config/dataClassification.js)가 정본 (2026-12-14 · docs/PLATFORM_SECURITY_DESIGN.md 2-4)
+//   ① 모델 칸 이름이 예민 낱말(비밀번호·토큰·계좌·급여·서명…)에 걸리면 기준표에 있어야 한다 — 새 칸이 몰래 평문이 되지 못하게.
+//   ② 받지 않는 정보(주민번호·카드 번호…) 칸 금지. ③ 기준표에 있는데 모델에 없는 칸 = 낡은 표.
+//   ④ credField 칸은 모델에 sealedSetter 가 붙어 있어야 한다(표만 enc 이고 실제 평문인 거짓말 방지).
+//   ⑤ S1a·S2 인데 평문으로 남은 칸 수는 래칫 — 늘면 실패, 단계가 끝날 때마다 조인다.
+//   ⑥ /security 페이지 «암호화 저장» 문구가 말하는 칸은 기준표에서 enc 여야 한다(랜딩이 실제보다 앞서 나가지 못하게).
+// ═══════════════════════════════════════════════
+function checkDataClass() {
+  const regPath = `${ROOT}/dev-backend/config/dataClassification.js`;
+  if (!fs.existsSync(regPath)) { report('dataclass', '보안 기준표', false, ['config/dataClassification.js 없음']); return; }
+  delete require.cache[require.resolve(regPath)];
+  const { COLUMNS, SENSITIVE_NAME, NAME_EXEMPT_SUFFIX, FORBIDDEN_NAME } = require(regPath);
+  const bad = [];
+  const seen = new Set();
+  for (const f of walk(`${ROOT}/dev-backend/models`, ['.js'])) {
+    const src = read(f);
+    const t = (src.match(/tableName:\s*['"]([^'"]+)/) || [])[1];
+    if (!t) continue;
+    for (const m of src.matchAll(/^\s{2,6}([a-z_0-9]+):\s*\{([^\n]*)/gm)) {
+      const col = m[1];
+      const key = `${t}.${col}`;
+      seen.add(key);
+      if (FORBIDDEN_NAME.test(col)) bad.push(`${key}: 받지 않는 정보 칸 — 만들지 않는다(필요하면 Fable 설계부터)`);
+      if (SENSITIVE_NAME.test(col) && !NAME_EXEMPT_SUFFIX.test(col) && !COLUMNS[key]) {
+        bad.push(`${key}: 예민한 칸인데 보안 기준표에 없음 — config/dataClassification.js 에 등급·저장 방식을 적는다`);
+      }
+      const ent = COLUMNS[key];
+      if (ent && ent.how === 'credField' && !new RegExp(`sealedSetter\\('${t}',\\s*'${col}'\\)`).test(m[2])) {
+        bad.push(`${key}: 기준표는 암호화(credField)인데 모델 칸에 sealedSetter 가 없음`);
+      }
+    }
+  }
+  for (const key of Object.keys(COLUMNS)) if (!seen.has(key)) bad.push(`${key}: 기준표에 있는데 모델에 없는 칸(낡은 표)`);
+  for (const [key, e] of Object.entries(COLUMNS)) {
+    if (e.store === 'plain' && !e.why) bad.push(`${key}: 평문인데 이유(why) 없음`);
+    if (e.store === 'plain' && (e.grade === 'S1a' || e.grade === 'S2') && e.phase == null) bad.push(`${key}: S1a/S2 평문인데 바꿀 단계(phase) 없음`);
+  }
+  const pending = Object.entries(COLUMNS).filter(([, e]) => e.store === 'plain' && e.phase != null).map(([k]) => k).sort();
+  newBaseline.dataclass = { pending: pending.length };
+  const base = (baseline.dataclass && baseline.dataclass.pending);
+  if (base != null && pending.length > base) bad.push(`평문으로 남은 예민 칸이 늘었다(${base} → ${pending.length}) — 새 칸은 처음부터 암호화·해시로`);
+  // ⑥ 랜딩 «암호화 저장» 문구 ↔ 기준표
+  const CLAIMS = [
+    { key: 'measures.encryption.lead', needs: ['email_accounts.imap_password_encrypted', 'external_connections.access_token_encrypted',
+      'businesses.stripe_secret_enc', 'payroll_people.bank_account_enc', 'payments.refund_account_enc'],
+      // 문구에 아래 낱말이 있으면 해당 칸도 enc 여야 한다
+      words: [[/결제 연동 비밀값|payment integration secrets/i, ['businesses.portone_api_secret', 'businesses.popbill_secret_key', 'platform_settings.portone_webhook_secret']],
+              [/비밀 칸|«비밀»|Secret field/i, ['kb_documents.custom_values', 'q_record_rows.values']],
+              [/급여액|서명|목소리|signature|voice|pay,/i, ['business_members.monthly_salary', 'signature_requests.signature_image_b64']]] },
+  ];
+  for (const lang of ['ko', 'en']) {
+    const lp = `${ROOT}/dev-frontend/public/locales/${lang}/landing.json`;
+    if (!fs.existsSync(lp)) continue;
+    const sp = (JSON.parse(read(lp)).securityPage) || {};
+    for (const c of CLAIMS) {
+      const text = c.key.split('.').reduce((o, k) => (o ? o[k] : undefined), sp);
+      if (typeof text !== 'string') { bad.push(`landing(${lang}) securityPage.${c.key} 없음`); continue; }
+      const need = [...c.needs];
+      for (const [re, cols] of c.words) if (re.test(text)) need.push(...cols);
+      for (const k of need) if (!COLUMNS[k] || COLUMNS[k].store !== 'enc') bad.push(`landing(${lang}) securityPage.${c.key} 가 암호화한다고 말하는데 기준표의 ${k} 는 ${COLUMNS[k] ? COLUMNS[k].store : '없음'}`);
+    }
+  }
+  report('dataclass', `자체 보안 기준표 (등록 ${Object.keys(COLUMNS).length} · 평문 대기 ${pending.length})`, bad.length === 0, bad);
+}
+
 // ═══════════════════════════════════════════════
 // 10. panelhandle — 패널 핸들 시각 단일 정의 + 숨김 경계 봉합
 //   패널 접기 핸들이 두 컴포넌트로 갈라져 시각이 따로 놀았다(하나는 그라데이션+그림자 2겹,
@@ -4564,6 +4631,7 @@ const CATEGORIES = {
   agentsurface: checkAgentSurface,
   cuehigh: checkCueHigh,
   godfile: checkGodfile,
+  dataclass: checkDataClass,
   spalink: checkSpaLink,
   applinks: checkAppLinks,
   panelhandle: checkPanelHandle,

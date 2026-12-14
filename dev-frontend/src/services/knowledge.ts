@@ -26,6 +26,8 @@ export interface KbDocumentRow {
   // Q info — 사용자 정의 항목 + 권한
   custom_columns?: Array<{ id: string; name: string; type: string; show_in_list?: boolean; options?: string[] }> | null;
   custom_values?: Record<string, unknown> | null;
+  // 비밀(secret) 칸은 값이 응답에 없다 — 값이 있는 칸 id 만. 값은 revealKnowledgeSecret 로(볼 때마다 기록, 2026-12-14)
+  secret_set?: string[];
   read_policy?: 'all' | 'owner';
   client_ids?: number[] | null;
   // N+64 — 통합 visibility
@@ -113,6 +115,14 @@ export async function createKnowledge(businessId: number, input: KbCreateInput):
     body: JSON.stringify(input),
   });
   return handle<KbDocumentRow>(res);
+}
+
+// 비밀(secret) 칸 «보기» — 서버가 볼 수 있는지 다시 판정하고 기록을 남긴다.
+export async function revealKnowledgeSecret(businessId: number, docId: number, colId: string): Promise<string> {
+  const r = await apiFetch(`/api/businesses/${businessId}/kb/documents/${docId}/secrets/${encodeURIComponent(colId)}/reveal`, { method: 'POST' });
+  const j = await r.json();
+  if (!r.ok || !j.success) throw new Error(j.message || 'reveal_failed');
+  return String(j.data?.value ?? '');
 }
 
 // 인라인 편집 — 부분 수정 (custom_values 등)

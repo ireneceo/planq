@@ -66,4 +66,16 @@ QRecord.addHook('beforeSave', (r) => {
   }
 });
 
+// ★ 칸 종류가 바뀌면(보통 ↔ 비밀) 그 표의 행 값을 다시 정규화한다 — 비밀이 된 칸은 잠그고, 비밀이 풀린 칸은 푼다(services/secretCells).
+QRecord.addHook('afterSave', async (rec, options) => {
+  if (!rec.changed('columns')) return;
+  const QRecordRow = require('./QRecordRow');
+  const secretCells = require('../services/secretCells');
+  const rows = await QRecordRow.findAll({ where: { q_record_id: rec.id }, attributes: ['id', 'q_record_id', 'values'], transaction: options && options.transaction });
+  for (const row of rows) {
+    const r = secretCells.normalizeForStore(rec.columns, row.values, secretCells.AAD.record);
+    if (r.changed) await row.update({ values: r.values }, { transaction: options && options.transaction, hooks: false });
+  }
+});
+
 module.exports = QRecord;

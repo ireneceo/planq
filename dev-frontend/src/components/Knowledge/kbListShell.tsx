@@ -17,7 +17,7 @@ import MatchReason from '../Common/MatchReason';
 import SecurityLevelBadge from '../Common/SecurityLevelBadge';
 import { pickMatch } from '../../utils/searchMatch';
 import { LinkedMini } from '../Docs/linkedDocs';
-import { LEGACY_KB_CATEGORIES, type KbDocumentRow } from '../../services/knowledge';
+import { LEGACY_KB_CATEGORIES, revealKnowledgeSecret, type KbDocumentRow } from '../../services/knowledge';
 
 
 // #326 — 카테고리 라벨. **자유 카테고리는 번역키가 없다.**
@@ -125,36 +125,57 @@ export const CustomValue = styled.span`color: #334155; font-weight: 500;
   min-width: 0; overflow: hidden; text-overflow: ellipsis;
 `;
 
-export const CopyCell: React.FC<{ value: string | undefined; colType: string }> = ({ value, colType }) => {
+/**
+ * 비밀(secret) 칸 — 값은 목록·상세 응답에 오지 않는다(서버가 암호화해 두고 «보기» 문에서만 푼다, 2026-12-14).
+ *   «보기»·«복사» 를 누를 때마다 서버에 묻는다(볼 권한 재판정 + 열람 기록). 받은 값은 이 칸 안에서만 들고 있다.
+ */
+export const SecretCell: React.FC<{ isSet: boolean; businessId?: number; docId?: number; colId: string; onClickValue?: () => void }> = ({ isSet, businessId, docId, colId, onClickValue }) => {
   const { t } = useTranslation('knowledge');
   const { copied, copy: doCopy } = useCopy();
-  // #330 — secret 은 기본은 가리되 **본인이 눌러서 볼 수 있어야** 한다.
-  //   여태 ●●●●●● 로만 보이고 꺼낼 방법이 없어, 넣는 사람이 "리스트에서 항목을 빼는" 식으로 우회했다.
-  const [revealed, setRevealed] = React.useState(false);
-
-  const text = value == null || value === '' ? '' : String(value);
-  const isSecret = colType === 'secret';
-  if (!text) return <CustomValue>{isSecret ? '' : '—'}</CustomValue>;
-
-  const copy = (e: React.MouseEvent) => doCopy(text, e);   // 행 클릭(드로어 열기)과 겹치지 않게
-
-  if (isSecret) {
-    return (
-      <SecretRow onClick={(e) => e.stopPropagation()}>
-        <SecretText $masked={!revealed}>{revealed ? text : '••••••'}</SecretText>
-        <SecretBtn
-          type="button"
-          onClick={(e) => { e.stopPropagation(); setRevealed(v => !v); }}
-          title={(revealed ? t('inline.hide', '가리기') : t('inline.reveal', '보기')) as string}
-        >
-          {revealed ? t('inline.hide', '가리기') : t('inline.reveal', '보기')}
+  const [plain, setPlain] = React.useState<string | null>(null);
+  const [failed, setFailed] = React.useState(false);
+  const canReveal = isSet && !!businessId && !!docId;
+  const fetchValue = async (): Promise<string | null> => {
+    if (!canReveal) return null;
+    try { const v = await revealKnowledgeSecret(businessId as number, docId as number, colId); setFailed(false); return v; }
+    catch { setFailed(true); return null; }
+  };
+  if (!isSet) {
+    return onClickValue
+      ? <SecretRow onClick={(e) => e.stopPropagation()}><SecretText $masked={false} onClick={onClickValue} style={{ cursor: 'pointer' }}>—</SecretText></SecretRow>
+      : <CustomValue />;
+  }
+  return (
+    <SecretRow onClick={(e) => e.stopPropagation()}>
+      <SecretText $masked={plain == null} onClick={onClickValue} style={onClickValue ? { cursor: 'pointer' } : undefined}
+        title={(onClickValue ? t('inline.editHint', '클릭해서 편집') : t('secret.encryptedHint', '암호화해 저장된 값 — 볼 때마다 기록이 남습니다')) as string}>
+        {plain != null ? plain : (failed ? t('secret.revealFailed', '불러오지 못함') : '••••••')}
+      </SecretText>
+      {canReveal && (
+        <SecretBtn type="button" onClick={async (e) => { e.stopPropagation(); if (plain != null) { setPlain(null); return; } const v = await fetchValue(); if (v != null) setPlain(v); }}>
+          {plain != null ? t('inline.hide', '가리기') : t('inline.reveal', '보기')}
         </SecretBtn>
-        <SecretBtn type="button" onClick={copy} title={t('inline.copy', '복사') as string}>
+      )}
+      {canReveal && (
+        <SecretBtn type="button" onClick={async (e) => { e.stopPropagation(); const v = plain != null ? plain : await fetchValue(); if (v != null) doCopy(v); }} title={t('inline.copy', '복사') as string}>
           {copied ? t('inline.copied', '복사됨') : t('inline.copy', '복사')}
         </SecretBtn>
-      </SecretRow>
-    );
+      )}
+    </SecretRow>
+  );
+};
+
+export const CopyCell: React.FC<{ value: string | undefined; colType: string; secretSet?: boolean; businessId?: number; docId?: number; colId?: string }> = ({ value, colType, secretSet, businessId, docId, colId }) => {
+  const { t } = useTranslation('knowledge');
+  const { copied, copy: doCopy } = useCopy();
+
+  if (colType === 'secret') {
+    return <SecretCell isSet={!!secretSet} businessId={businessId} docId={docId} colId={colId || ''} />;
   }
+  const text = value == null || value === '' ? '' : String(value);
+  if (!text) return <CustomValue>—</CustomValue>;
+
+  const copy = (e: React.MouseEvent) => doCopy(text, e);   // 행 클릭(드로어 열기)과 겹치지 않게
 
   // #331 — URL 이면 링크로. 여태 클릭하면 복사만 돼서, 사이트로 가려면 주소창에 붙여야 했다.
   //   타입이 url 이 아니어도 값 자체가 http(s) 로 시작하면 링크로 본다(사용자가 타입을 안 고른 경우가 많다).
@@ -329,11 +350,13 @@ export interface KbDocRowProps {
   onToggleSelect?: () => void;
   /** 없으면 휴지통 칸을 비워 둔다(그리드 열은 유지 — 행끼리 세로줄이 어긋나지 않게). */
   onDelete?: () => void;
+  /** 비밀 칸 «보기» 를 부를 워크스페이스. 없으면 비밀 칸은 ●●● 만. */
+  businessId?: number;
 }
 
 export function KbDocRow({
   doc: d, search = '', active = false, meta, selectMode = false, selected = false,
-  onOpen, onToggleSelect, onDelete,
+  onOpen, onToggleSelect, onDelete, businessId,
 }: KbDocRowProps) {
   const { t } = useTranslation('knowledge');
   const cats: string[] = (Array.isArray(d.categories) && d.categories.length)
@@ -378,7 +401,8 @@ export function KbDocRow({
         {Array.isArray(d.custom_columns) && d.custom_columns.filter(c => c.show_in_list).map(col => (
           <CustomItem key={col.id}>
             <CustomLabel>{col.name}</CustomLabel>
-            <CopyCell colType={col.type} value={(d.custom_values || {})[col.id] as string | undefined} />
+            <CopyCell colType={col.type} value={(d.custom_values || {})[col.id] as string | undefined}
+              secretSet={(d.secret_set || []).includes(col.id)} businessId={businessId} docId={d.id} colId={col.id} />
           </CustomItem>
         ))}
       </ColCustomArea>

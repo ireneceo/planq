@@ -31,7 +31,7 @@ import SearchBox from '../../components/Common/SearchBox';
 //   여기서 다시 선언하면 두 화면이 갈라진다 — 2026-09-13 에 실제로 갈라져 있었다.
 import {
   catLabel, useCopy, KbDocRow, List,
-  SecretBtn, LinkRow, ValueLink,
+  SecretBtn, SecretCell, LinkRow, ValueLink,
 } from '../../components/Knowledge/kbListShell';
 import DetailDrawer from '../../components/Common/DetailDrawer';
 import ShareModal from '../../components/Common/ShareModal';
@@ -728,7 +728,7 @@ const KnowledgePage: React.FC<KnowledgePageProps> = ({ embedded = false, mode = 
     const rows = filtered.map(d => {
       const byName = new Map<string, unknown>();
       for (const c of (d.custom_columns || [])) {
-        if (c?.name) byName.set(c.name, (d.custom_values || {})[c.id]);
+        if (c?.name) byName.set(c.name, c.type === 'secret' ? ((d.secret_set || []).includes(c.id) || undefined) : (d.custom_values || {})[c.id]);
       }
       return [
         d.id, d.title, d.category, d.scope, d.project_id ?? '', d.client_id ?? '',
@@ -1014,6 +1014,7 @@ const KnowledgePage: React.FC<KnowledgePageProps> = ({ embedded = false, mode = 
                    search={search}
                    active={detailId === d.id}
                    meta={renderRowMeta(d)}
+                   businessId={businessId ?? undefined}
                    selectMode={selectMode}
                    selected={selectedIds.has(d.id)}
                    onOpen={() => setDetailId(prev => prev === d.id ? null : d.id)}
@@ -1166,7 +1167,10 @@ const KnowledgePage: React.FC<KnowledgePageProps> = ({ embedded = false, mode = 
                                   ].slice(-30);
                                   saveCols(next, vals);
                                 };
-                                const cur = String((detail.custom_values || {})[col.id] ?? '').trim();
+                                // 비밀 칸은 값이 응답에 없다 — 값이 있으면 가린 채로 묻는다
+                                const cur = col.type === 'secret'
+                                  ? ((detail.secret_set || []).includes(col.id) ? '••••••' : '')
+                                  : String((detail.custom_values || {})[col.id] ?? '').trim();
                                 // 지우면 되돌릴 수 없다 — 값이 있으면 무엇을 잃는지 보여주고 묻는다.
                                 if (cur) { setConfirmRemoveCol({ name: col.name || '', value: cur, run: remove }); return; }
                                 remove();
@@ -1179,15 +1183,19 @@ const KnowledgePage: React.FC<KnowledgePageProps> = ({ embedded = false, mode = 
                               colId={col.id}
                               colType={col.type}
                               initialValue={(detail.custom_values || {})[col.id] as string | undefined}
+                              secretSet={(detail.secret_set || []).includes(col.id)}
                               businessId={businessId}
                               onSaved={(newVal) => {
-                                setDocs(prev => prev.map(x => x.id === detail.id
-                                  ? { ...x, custom_values: { ...(x.custom_values || {}), [col.id]: newVal } } : x));
-                                setDetail(prev => prev ? { ...prev, custom_values: { ...(prev.custom_values || {}), [col.id]: newVal } } : prev);
+                                // 비밀 칸은 값을 화면 상태에 남기지 않는다 — «값 있음» 표시만(응답과 같은 모양)
+                                const patchDoc = <T extends { custom_values?: Record<string, unknown> | null; secret_set?: string[] }>(x: T): T => (col.type === 'secret'
+                                  ? { ...x, secret_set: newVal ? Array.from(new Set([...(x.secret_set || []), col.id])) : (x.secret_set || []).filter(id => id !== col.id) }
+                                  : { ...x, custom_values: { ...(x.custom_values || {}), [col.id]: newVal } });
+                                setDocs(prev => prev.map(x => x.id === detail.id ? patchDoc(x) : x));
+                                setDetail(prev => prev ? patchDoc(prev) : prev);
                               }}
                             />
-                            {/* #284 — 상세에서도 값을 복사할 수 있게. 리스트와 같은 동작(useCopy 단일 원천). */}
-                            <DrawerCopyBtn value={(detail.custom_values || {})[col.id]} />
+                            {/* #284 — 상세에서도 값을 복사할 수 있게. 리스트와 같은 동작(useCopy 단일 원천). 비밀 칸은 칸 안의 «복사»(서버에서 받아 옴) */}
+                            {col.type !== 'secret' && <DrawerCopyBtn value={(detail.custom_values || {})[col.id]} />}
                           </DrawerColValueRow>
                         </DrawerCustomRow>
                       ))}
@@ -2300,16 +2308,16 @@ const InlineCellEdit: React.FC<{
   colId: string;
   colType: string;
   initialValue: string | undefined;
+  /** 비밀 칸: 값이 응답에 없다 — 값이 있는지만 */
+  secretSet?: boolean;
   businessId: number;
   onSaved: (newVal: string) => void;
-}> = ({ docId, colId, colType, initialValue, businessId, onSaved }) => {
+}> = ({ docId, colId, colType, initialValue, secretSet, businessId, onSaved }) => {
   const { t } = useTranslation('knowledge');
   const [editing, setEditing] = React.useState(false);
   const [draft, setDraft] = React.useState(initialValue == null ? '' : String(initialValue));
   const [saving, setSaving] = React.useState(false);
   const [saveErr, setSaveErr] = React.useState(false);
-  const [secretShown, setSecretShown] = React.useState(false);   // #330
-  const [secretCopied, setSecretCopied] = React.useState(false);
 
   React.useEffect(() => { if (!editing) setDraft(initialValue == null ? '' : String(initialValue)); }, [initialValue, editing]);
 
@@ -2336,32 +2344,44 @@ const InlineCellEdit: React.FC<{
   };
 
   // #330 — secret 도 본인이 눌러서 보고 복사할 수 있어야 한다. 편집은 클릭하면 그대로.
+  //   2026-12-14 — 값은 응답에 없다(서버가 암호화). «보기»·«복사» 는 서버에 묻는다(SecretCell · 볼 때마다 기록).
+  //   편집은 새 값을 쓰는 것 — 빈 칸으로 두고 나가면 그대로, «지우기» 로만 지운다.
   if (colType === 'secret' && !editing) {
     return (
+      <SecretCell isSet={!!secretSet} businessId={businessId} docId={docId} colId={colId}
+        onClickValue={() => { setDraft(''); setEditing(true); }} />
+    );
+  }
+
+  if (colType === 'secret') {
+    return (
       <SecretEditRow>
-        <SecretValueBtn
-          type="button"
-          onClick={(e) => { e.stopPropagation(); setEditing(true); }}
-          title={t('inline.editHint', '클릭해서 편집') as string}
-        >
-          {initialValue ? (secretShown ? String(initialValue) : '••••••') : '—'}
-        </SecretValueBtn>
-        {initialValue ? (
-          <>
-            <SecretBtn type="button" onClick={(e) => { e.stopPropagation(); setSecretShown(v => !v); }}>
-              {secretShown ? t('inline.hide', '가리기') : t('inline.reveal', '보기')}
-            </SecretBtn>
-            <SecretBtn
-              type="button"
-              onClick={async (e) => {
-                e.stopPropagation();
-                try { await navigator.clipboard.writeText(String(initialValue)); setSecretCopied(true); window.setTimeout(() => setSecretCopied(false), 1200); } catch { /* 권한 없음 */ }
-              }}
-            >
-              {secretCopied ? t('inline.copied', '복사됨') : t('inline.copy', '복사')}
-            </SecretBtn>
-          </>
-        ) : null}
+        <InlineInput
+          autoFocus
+          $err={saveErr}
+          type="text"
+          autoComplete="off"
+          placeholder={(secretSet ? t('secret.newValueKeep', '새 값 입력 — 비워 두면 그대로') : t('secret.newValue', '값 입력 — 암호화해 저장')) as string}
+          value={draft}
+          onChange={(e) => { setDraft(e.target.value); if (saveErr) setSaveErr(false); }}
+          onBlur={commit}
+          onKeyDown={(e) => {
+            if (isEnterAction(e)) (e.target as HTMLInputElement).blur();
+            if (e.key === 'Escape') { setDraft(''); setEditing(false); }
+          }}
+          onClick={(e) => e.stopPropagation()}
+        />
+        {secretSet && (
+          <SecretBtn type="button" onMouseDown={(e) => e.preventDefault()} onClick={async (e) => {
+            e.stopPropagation();
+            setSaving(true);
+            try {
+              await updateKnowledge(businessId, docId, { custom_values_unset: [colId] });
+              onSaved('');
+              setEditing(false);
+            } catch { setSaveErr(true); } finally { setSaving(false); }
+          }}>{t('secret.clear', '지우기')}</SecretBtn>
+        )}
       </SecretEditRow>
     );
   }
@@ -2454,13 +2474,6 @@ const InlineTextarea = styled.textarea<{ $err?: boolean }>`
 `;
 
 const SecretEditRow = styled.div`display: flex; align-items: center; gap: 6px; max-width: 100%;`;
-const SecretValueBtn = styled.button`
-  flex: 1; min-width: 0; text-align: left;
-  background: none; border: 1px dashed transparent; border-radius: 4px;
-  padding: 2px 8px; font-family: inherit; font-size: 0.8125rem; font-weight: 500; color: #334155;
-  cursor: text; overflow-wrap: anywhere;
-  &:hover { background: #F0FDFA; color: #0F766E; border-color: #CCFBF1; }
-`;
 const InlineInput = styled.input<{ $err?: boolean }>`
   height: 22px; padding: 0 6px;
   border: 1px solid ${p => (p.$err ? '#EF4444' : '#14B8A6')}; border-radius: 4px;

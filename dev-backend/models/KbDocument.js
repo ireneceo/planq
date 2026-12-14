@@ -259,4 +259,37 @@ KbDocument.addHook('beforeSave', (doc) => {
   else doc.vlevel = 'L3';
 });
 
+// ★ 비밀(secret) 칸 — 저장 전 암호화, 응답에서는 값 대신 secret_set (services/secretCells · 플랫폼 보안 기준 S1-a, 2026-12-14).
+//   쓰는 문이 몇 개든(만들기·수정·가져오기·AI) 이 훅 하나를 지난다. 칸 정의를 안 읽은 인스턴스면 DB 에서 읽어 판정한다
+//   (정의 없이 판정하면 비밀 값이 평문으로 저장된다).
+async function sealKbSecretCells(doc, options) {
+  if (!doc.changed('custom_values') && !doc.changed('custom_columns')) return;
+  const secretCells = require('../services/secretCells');
+  let cols = doc.get('custom_columns');
+  if (cols === undefined && doc.id) {
+    const row = await KbDocument.findByPk(doc.id, { attributes: ['custom_columns'], transaction: options && options.transaction });
+    cols = row ? row.custom_columns : null;
+  }
+  let vals = doc.get('custom_values');
+  if (vals === undefined && doc.id) {
+    const row = await KbDocument.findByPk(doc.id, { attributes: ['custom_values'], transaction: options && options.transaction });
+    vals = row ? row.custom_values : null;
+  }
+  const r = secretCells.normalizeForStore(cols, vals, secretCells.AAD.kb);
+  if (r.changed) doc.set('custom_values', r.values);
+}
+KbDocument.addHook('beforeSave', sealKbSecretCells);
+KbDocument.addHook('beforeBulkCreate', async (docs, options) => { for (const d of docs) await sealKbSecretCells(d, options); });
+KbDocument.prototype.toJSON = function toJSONMaskSecrets() {
+  const o = Model.prototype.toJSON.call(this);
+  if (o && Object.prototype.hasOwnProperty.call(o, 'custom_values') && o.custom_values) {
+    const secretCells = require('../services/secretCells');
+    const cols = Object.prototype.hasOwnProperty.call(o, 'custom_columns') ? o.custom_columns : this.get('custom_columns');
+    const m = secretCells.maskForResponse(cols, o.custom_values);
+    o.custom_values = m.values;
+    o.secret_set = m.secret_set;
+  }
+  return o;
+};
+
 module.exports = KbDocument;

@@ -1,7 +1,7 @@
 // 표(Q docs 문서 kind='table')의 행 — values JSON 으로 모든 셀 데이터 저장.
 //   ⚠️ 이름 주의: Q info(kb_documents)와 다른 물건이다. models/QRecord.js 주석 참조.
 // values: { col_id: value }. col_id 는 q_records.columns[].id 와 매핑.
-// secret 타입 컬럼 값은 평문 저장 후 라우터에서 권한별 마스킹 처리 (1차 — 향후 KMS).
+// secret 타입 컬럼 값은 저장 전 암호화(services/secretCells · 2026-12-14) — 응답은 라우터가 가리고 «보기» 문만 푼다.
 const { DataTypes, Model } = require('sequelize');
 const { sequelize } = require('../config/database');
 
@@ -25,5 +25,17 @@ QRecordRow.init({
     { fields: ['survey_issue_id'] },
   ],
 });
+
+// ★ 비밀 칸 암호화 — 칸 정의는 부모 표(q_records.columns)에 있다. 쓰는 문이 몇 개든 이 훅을 지난다.
+async function sealRowSecretCells(row, options) {
+  if (!row.changed('values')) return;
+  const QRecord = require('./QRecord');
+  const secretCells = require('../services/secretCells');
+  const rec = await QRecord.findByPk(row.q_record_id, { attributes: ['id', 'columns'], transaction: options && options.transaction });
+  const r = secretCells.normalizeForStore(rec ? rec.columns : [], row.values, secretCells.AAD.record);
+  if (r.changed) row.set('values', r.values);
+}
+QRecordRow.addHook('beforeSave', sealRowSecretCells);
+QRecordRow.addHook('beforeBulkCreate', async (rows, options) => { for (const x of rows) await sealRowSecretCells(x, options); });
 
 module.exports = QRecordRow;

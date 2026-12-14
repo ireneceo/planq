@@ -4,6 +4,7 @@
 //     (businesses→워크스페이스 와 같은 정책). 프론트 App.tsx 상단 '이름 대응' 주석 참조.
 // project_id NULL = 워크스페이스 전역, NOT NULL = 프로젝트 소속.
 const express = require('express');
+const secretCells = require('../services/secretCells');
 const router = express.Router();
 const crypto = require('crypto');
 const { Op } = require('sequelize');
@@ -52,28 +53,10 @@ async function getRole(userId, businessId, isPlatformAdmin) {
 }
 function newColId() { return 'c' + crypto.randomBytes(4).toString('hex'); }
 
-function maskSecret(value) {
-  if (value == null || value === '') return '';
-  return '••••••';
-}
-
-// 응답에서 secret 컬럼 마스킹 — 모든 행 처리.
-// reveal 별도 endpoint 로만 평문 반환 (감사 로그 기록).
+// 응답의 비밀 칸 가리기는 services/secretCells.maskRows 한 곳(값은 «보기» 문에서만 — 감사 기록).
 // 열 색 = 화면 팔레트(CELL_FILLS)의 key. 색 값을 그대로 받지 않는다 — 모양만 보고 그 외는 버린다
 function colBgOf(v) {
   return typeof v === 'string' && /^[a-z]{2,12}$/.test(v) && v !== 'none' ? v : undefined;
-}
-
-function maskRowsForSecrets(rows, columns) {
-  const secretIds = (columns || []).filter(c => c.type === 'secret').map(c => c.id);
-  if (secretIds.length === 0) return rows;
-  return rows.map(r => {
-    const v = { ...(r.values || {}) };
-    for (const id of secretIds) {
-      if (v[id] != null && v[id] !== '') v[id] = maskSecret(v[id]);
-    }
-    return { ...r.toJSON ? r.toJSON() : r, values: v };
-  });
 }
 
 // ─── 목록 (워크스페이스 전체) ───
@@ -240,7 +223,7 @@ router.get('/:id', authenticateToken, async (req, res, next) => {
       where: { q_record_id: r.id },
       order: [['position', 'ASC'], ['id', 'ASC']],
     }) : [];
-    const masked = maskRowsForSecrets(rows, r.columns).map((x) => (x && typeof x.toJSON === 'function' ? x.toJSON() : x));
+    const masked = secretCells.maskRows(rows, r.columns).map((x) => (x && typeof x.toJSON === 'function' ? x.toJSON() : x));
     const json = { ...stripRecordSecrets(r.toJSON()), rows: masked, ...(resp.ok ? {} : { responses_hidden: true }) };
     if (resp.ok && resp.post && resp.post.kind === 'survey') await attachRespondents(json.rows, rBusinessId);
     await applyMemberDisplayNameOne(json, rBusinessId, ['creator']);
@@ -334,7 +317,7 @@ router.post('/:id/rows', authenticateToken, async (req, res, next) => { // audit
     if (!row) return errorResponse(res, 'row not_found', 404);
     await QRecordAudit.create({ q_record_id: r.id, q_record_row_id: row.id, user_id: req.user.id, action: 'row.create' });
     // 응답에서 secret 마스킹
-    const masked = maskRowsForSecrets([row], r.columns)[0];
+    const masked = secretCells.maskRows([row], r.columns)[0];
     successResponse(res, masked, 'row created', 201);
   } catch (err) { next(err); }
 });
@@ -367,7 +350,7 @@ router.put('/:id/rows/:rowId', authenticateToken, async (req, res, next) => { //
     patch.updated_by = req.user.id;
     await row.update(patch);
     await QRecordAudit.create({ q_record_id: r.id, q_record_row_id: row.id, user_id: req.user.id, action: 'row.update' });
-    const masked = maskRowsForSecrets([row], r.columns)[0];
+    const masked = secretCells.maskRows([row], r.columns)[0];
     successResponse(res, masked);
   } catch (err) { next(err); }
 });
@@ -408,7 +391,7 @@ router.get('/:id/rows/:rowId/secret/:colId', authenticateToken, async (req, res,
     if (!row) return errorResponse(res, 'row not_found', 404);
     const col = (r.columns || []).find(c => c.id === req.params.colId);
     if (!col || col.type !== 'secret') return errorResponse(res, 'not a secret column', 400);
-    const value = (row.values || {})[col.id] || '';
+    const value = secretCells.openCell(row.values, col.id, secretCells.AAD.record);
     await QRecordAudit.create({
       q_record_id: r.id, q_record_row_id: row.id,
       user_id: req.user.id, action: 'secret.reveal', field: col.id,
