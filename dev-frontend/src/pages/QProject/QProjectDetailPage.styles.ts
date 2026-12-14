@@ -201,9 +201,9 @@ export const HexInput = styled.input`
 `;
 /* 상세정보·설정 탭의 2열 그리드. ★ 2026-09-15 — 여기도 껍데기를 안 쓰고 있어 좌우 여백이
    다른 탭과 갈라졌다. 그리드 규격은 그대로 두고 **여백 계약만** 일반탭에서 상속한다. */
-export const InfoBody = styled(ProjectTabPane)`display:grid;grid-template-columns:repeat(2, minmax(0, 1fr));gap:16px;@media (max-width:900px){grid-template-columns:1fr;}`;
+export const InfoBody = styled(ProjectTabPane)`display:grid;grid-template-columns:repeat(2, minmax(0, 1fr));gap:16px;@media (max-width:900px){grid-template-columns:minmax(0, 1fr);}`; /* 2026-12-14 폰 390 에서 카드가 14px 넘쳤다 — 맨 1fr 은 내용 최소폭까지 늘어난다 */
 
-export const Card = styled.div`background:#FFF;border:1px solid #E2E8F0;border-radius:10px;padding:16px;`;
+export const Card = styled.div`background:#FFF;border:1px solid #E2E8F0;border-radius:10px;padding:16px;min-width:0;`;
 export const CardTitle = styled.h3`margin:0 0 12px;font-size:0.875rem;font-weight:700;color:#0F172A;display:flex;align-items:center;gap:8px;small{font-size:0.6875rem;font-weight:600;color:#64748B;}`;
 
 // 상태 변경 이력 타임라인 (기본 히스토리)
