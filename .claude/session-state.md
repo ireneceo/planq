@@ -1560,6 +1560,8 @@
 - 12-13 #4 결과(Irene): p12 검사 통과(암호 해결) → «맥 앱 만들기» 에서 «1 identities found · 0 valid (CSSMERR_TP_NOT_TRUSTED)» = 빌드 맥에 Apple Developer ID 중간 인증서 없음.
 - e74e56c61: mac-p12-check checkTrust — Apple 공개 중간 인증서 G2(F16CD3C5…)·G1(7AFC9D01…) 받아 SHA-256 지문 확인 → 로그인 키체인(+sudo -n System) · electron-builder 와 같은 검색 목록 자리에서 find-identity -v 넣기 전/뒤 valid 수 · 0 이면 «원인=신뢰 사슬». 리눅스 시험 11/11 그대로(맥 단계는 Codemagic 이 첫 실행).
 - 카드 todomx4jbyeg «새 빌드 한 번 더» 로 고쳐 올림.
+- ✅ 12-14 Codemagic desktop-mac #5(main 9662bf1 — e74e56c·630aaa8·28450e4 포함) 성공 5분 56초, 산출물 dmg·zip. 성공 = 기계 판정: p12 검사·신뢰 사슬(mac-p12-check exit 1 없음) → PLANQ_MAC_SIGN 게이트 + forceCodeSigning(무서명이면 실패) → electron-builder 공증(실패 시 throw) → build.js 5단계 codesign --verify --deep --strict · stapler validate · spctl assess(하나라도 실패면 exit 1) → check.js mac 시험 표면 0. 로그 줄 자체는 이 방이 못 읽음(Codemagic 토큰 없음).
+- 남은 것(다음 할 일): ① 맥 실기기 — dmg 받아 설치·Gatekeeper 경고 없이 열림·마이크 권한 창 · ② 회의 소리(B)는 §4 결론대로 맥 systemAudio:false 유지, 맥 15 useSystemPicker 실기기 스파이크는 따로 · ③ 게시(publish.sh → 운영 /desktop/ · app_mac_url)는 Irene 지시 때.
 
 
 ### ✅ 상황판 → PlanQ 서버 연결 열쇠 (방 53eac775 · 2026-12-01 · [Opus] 구현 · Fable 설계 FIX 13 반영 + 완료 PASS)
