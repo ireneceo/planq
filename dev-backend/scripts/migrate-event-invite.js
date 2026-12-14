@@ -1,6 +1,6 @@
 // 2026-12-14 일정 Meet 링크 미리 만들기 · 고객 초대 메일/대화방 (docs/CALENDAR_INVITE_DESIGN.md · Fable 설계 판정) — 멱등.
 //
-//   ephemeral_tokens.kind ENUM 끝에 meet_draft append — 저장 전 만든 Meet 링크 초안(서버가 기억 · 2시간 뒤 청소).
+//   ephemeral_tokens.kind ENUM 끝에 meet_draft · chat_meeting append — 저장 전 만든 Meet 링크 초안(서버가 기억 · 2시간 뒤 청소).
 //   calendar_event_attendees.invite_mail_to VARCHAR(200) NULL   — 초대 메일을 받은 주소(변경·취소 메일은 이 주소로만)
 //   calendar_event_attendees.invite_mail_at DATETIME NULL        — 마지막으로 보낸 때
 //   calendar_event_attendees.invite_mail_fp VARCHAR(64) NULL     — 그때 일정 지문(시간·종일·장소·화상 주소) — 같은 지문은 다시 안 보냄
@@ -29,6 +29,8 @@ async function addColumn(table, column, ddl) {
 (async () => {
   try {
     await appendEnum(sequelize, { table: 'ephemeral_tokens', column: 'kind', value: 'meet_draft' }, { dry: DRY, tag: TAG });
+    // 2026-12-14 채팅 «+ 화상 미팅»(docs/CHAT_MEETING_DESIGN.md) — 요청 원장
+    await appendEnum(sequelize, { table: 'ephemeral_tokens', column: 'kind', value: 'chat_meeting' }, { dry: DRY, tag: TAG });
     await addColumn('calendar_event_attendees', 'invite_mail_to', 'VARCHAR(200) NULL');
     await addColumn('calendar_event_attendees', 'invite_mail_at', 'DATETIME NULL');
     await addColumn('calendar_event_attendees', 'invite_mail_fp', 'VARCHAR(64) NULL');

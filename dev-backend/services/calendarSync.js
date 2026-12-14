@@ -350,14 +350,39 @@ async function reconcile(event, { businessId, userId }) {
  *
  * @returns {{kind:'personal', conn:object}|{kind:'workspace', token:object}|{kind:null, reason:string}}
  */
-async function resolveMeetSource({ businessId, userId }) {
+async function resolveMeetSource({ businessId, userId, prefer = null }) {
   const conn = await pickPersonalConn(userId, businessId);
-  if (conn && personalCalendar.hasCalendarWrite(conn)) return { kind: 'personal', conn };
   const token = await BusinessCloudToken.findOne({ where: { business_id: businessId, provider: 'gcal' } });
+  // prefer — 부른 쪽이 고른 소스만(조용한 폴백 없음). 채팅 «+ 화상 미팅» 이 «둘 다면 묻기» 로 쓴다(docs/CHAT_MEETING_DESIGN.md).
+  //   없으면 종전 그대로(개인 우선 → 팀 폴백) — 새 일정 창·AI 도구·예약은 바뀌지 않는다.
+  if (prefer === 'personal' || prefer === 'workspace') {
+    if (prefer === 'personal' && conn && personalCalendar.hasCalendarWrite(conn)) return { kind: 'personal', conn };
+    if (prefer === 'workspace' && token && gcal.hasWriteScope(token.scope)) return { kind: 'workspace', token };
+    return { kind: null, reason: 'meet_source_unavailable' };
+  }
+  if (conn && personalCalendar.hasCalendarWrite(conn)) return { kind: 'personal', conn };
   if (token && gcal.hasWriteScope(token.scope)) return { kind: 'workspace', token };
   // 왜 못 하는지를 구분해서 돌려준다 — 프론트가 "연결하기" 와 "다시 연결하기" 로 분기한다.
   if (conn || token) return { kind: null, reason: 'gcal_scope_missing' };
   return { kind: null, reason: 'gcal_not_connected' };
+}
+
+/**
+ * Meet 을 만들 수 있는 구글 계정 두 갈래 — 화면이 «하나면 그것 · 둘 다면 묻기» 를 그린다(채팅 «+ 화상 미팅»).
+ *   판정은 resolveMeetSource 와 같은 술어(pickPersonalConn·hasCalendarWrite / hasWriteScope).
+ */
+async function meetSourceOptions({ businessId, userId }) {
+  const conn = await pickPersonalConn(userId, businessId);
+  const token = await BusinessCloudToken.findOne({ where: { business_id: businessId, provider: 'gcal' } });
+  const personalOk = !!(conn && personalCalendar.hasCalendarWrite(conn));
+  const workspaceOk = !!(token && gcal.hasWriteScope(token.scope));
+  return {
+    workspace: { available: workspaceOk, account_email: workspaceOk ? (token.account_email || null) : null,
+      calendar_summary: workspaceOk ? (token.gcal_calendar_summary || null) : null },
+    personal: { available: personalOk, account_email: personalOk ? (conn.account_email || null) : null },
+    // 연결은 있는데 쓰기 권한이 없다 — 화면이 «다시 연결» 로 안내
+    scope_missing: !personalOk && !workspaceOk && !!(conn || token),
+  };
 }
 
 /** 소스 종류와 무관하게 같은 shape 을 돌려준다 — 호출측이 분기하지 않게. */
@@ -443,7 +468,7 @@ async function removeEverywhere(eventId, businessId) {
 
 module.exports = {
   reconcile, removeEverywhere, resolveTargets, toInput, wantsWorkspace, wantsPersonal,
-  pickPersonalConn, resolveMeetSource, createMeeting, recordMeetError, linkMeeting, clearMeetings,
+  pickPersonalConn, resolveMeetSource, meetSourceOptions, createMeeting, recordMeetError, linkMeeting, clearMeetings,
   // 역방향 동기화(calendarReverseSync)가 사본 전파에 쓴다 — push 규칙을 두 벌로 만들지 않기 위해
   // 기존 함수를 그대로 노출한다.
   updateAtLink, recordTargetError, clearTargetError,

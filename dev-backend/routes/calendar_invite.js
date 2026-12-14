@@ -2,6 +2,8 @@
 //   POST   /api/calendar/invite/:businessId/meeting-draft        — 저장 전 Meet 링크 초안(services/meetDraft)
 //   DELETE /api/calendar/invite/:businessId/meeting-draft/:id    — 초안 버리기(구글 임시 일정도 삭제)
 //   POST   /api/calendar/invite/:businessId/preview              — 고객별 받을 주소·대화방(확인창 = 실제 발송, services/eventClientInvite)
+//   GET    /api/calendar/invite/:businessId/chat-meeting/options — 채팅 «+ 화상 미팅» 창: 쓸 수 있는 구글 계정·고객 방 여부
+//   POST   /api/calendar/invite/:businessId/chat-meeting         — Meet + 일정 + 방에 카드 한 번에(services/chatMeeting · docs/CHAT_MEETING_DESIGN.md)
 //   전부 워크스페이스 멤버(고객·AI 멤버 아님) + 일정 쓰기 메뉴 권한. 일정 행은 만들지 않는다.
 const express = require('express');
 const router = express.Router();
@@ -63,6 +65,32 @@ router.post('/invite/:businessId/preview', authenticateToken, checkBusinessAcces
     }
     const data = await require('../services/eventClientInvite').preview({ businessId: g.businessId, userId: req.user.id, clientIds: ids, projectId });
     return successResponse(res, data);
+  } catch (err) { next(err); }
+});
+
+// ── 채팅 «+ 화상 미팅» (2026-12-14 · Fable 설계 DESIGN-READY · docs/CHAT_MEETING_DESIGN.md) ──
+router.get('/invite/:businessId/chat-meeting/options', authenticateToken, checkBusinessAccess, async (req, res, next) => {
+  // audit-exempt: 읽기 전용(연결 여부·방 이름만)
+  try {
+    const g = await memberGate(req);
+    if (g.http) return errorResponse(res, g.code, g.http);
+    const r = await require('../services/chatMeeting').options({ businessId: g.businessId, userId: req.user.id, conversationId: req.query.conversation_id });
+    if (!r.ok) return errorResponse(res, r.code, r.http || 400, r.code);
+    return successResponse(res, r.data);
+  } catch (err) { next(err); }
+});
+
+// 구글 호출 예산은 초안과 같은 몫(사람당 분 5·하루 50).
+router.post('/invite/:businessId/chat-meeting', authenticateToken, checkBusinessAccess, ...draftLimit, async (req, res, next) => {
+  // audit-exempt: 감사는 행동 계층 createEvent(event.created)와 services/chatMeeting.finishPost(event.chat_meeting_posted)가 쓴다
+  try {
+    const g = await memberGate(req);
+    if (g.http) return errorResponse(res, g.code, g.http);
+    const r = await require('../services/chatMeeting').create({
+      businessId: g.businessId, userId: req.user.id, platformRole: req.user.platform_role, req, body: req.body,
+    });
+    if (!r.ok) return errorResponse(res, r.code, r.http || 400, r.code);
+    return successResponse(res, r.data, null, r.data.replayed ? 200 : 201);
   } catch (err) { next(err); }
 });
 

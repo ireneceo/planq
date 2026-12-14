@@ -36,6 +36,7 @@ import ProfileCardBubble from './ProfileCardBubble';
 import InvoiceRefBubble from './InvoiceRefBubble';
 import { getProfileCardRoom, type ProfileCardRoom } from '../../services/profileCards';
 import ChatAttachEntityModal, { type ChatAttachKind } from './ChatAttachEntityModal';
+import ChatMeetingModal from './ChatMeetingModal';
 import OverflowMenu, { type OverflowItem } from '../../components/Common/OverflowMenu';
 import UserInfoPopover from '../../components/Common/UserInfoPopover';
 import ChatPinnedBar, { AnnouncementHead } from './ChatPinnedBar';
@@ -64,7 +65,7 @@ import { isEnterAction, enterSends, isComposingEvent } from '../../utils/imeKey'
 import GuestLinkButton from '../../components/QTalk/GuestLinkButton';
 import GuestLinkPrompt from '../../components/QTalk/GuestLinkPrompt';
 import { isNativeApp } from '../../services/native';
-import { formatDayTime } from '../../utils/dateFormat';
+import CalendarEventBubble from './CalendarEventBubble';
 import { useTeamPresence, PRESENCE_DOT } from '../../hooks/useTeamPresence';
 import { registerViewing } from '../../services/socket';
 import { useTypingSender, useConversationTyping, TypingIndicator } from './ChatTyping';
@@ -785,6 +786,7 @@ const ChatPanel: React.FC<Props> = ({
   const [profileOpen, setProfileOpen] = useState(false);
   const [profileRoom, setProfileRoom] = useState<ProfileCardRoom | null>(null);
   const [addKind, setAddKind] = useState<ChatAttachKind | null>(null);   // «+» 업무·일정 첨부(이미 있는 것을 골라 카드로)
+  const [meetingOpen, setMeetingOpen] = useState(false);   // «+» 화상 미팅 만들기(ChatMeetingModal)
   const [dragOver, setDragOver] = useState(false);
   // 드래그 enter/leave 깊이 카운터 — 자식 요소 경계마다 leave 가 fire 돼도 0 일 때만 해제.
   const dragDepthRef = useRef(0);
@@ -2126,33 +2128,7 @@ const ChatPanel: React.FC<Props> = ({
                   );
                 })()
               ) : m.card?.card_type === 'calendar_event' ? (
-                (() => {
-                  const ec = m.card as import('./types').CalendarEventCardMeta;
-                  const fmt = (iso?: string) => {
-                    if (!iso) return '';
-                    try {
-                      return formatDayTime(iso, { tz: 'Asia/Seoul' });
-                    } catch { return ''; }
-                  };
-                  return (
-                    <SharedCard type="button" onClick={() => openPreviewWindow(ec.share_url, ec.title)}>
-                      <SharedCardIcon $tone="calendar">
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
-                      </SharedCardIcon>
-                      <DocCardBody>
-                        <DocCardTitle>{ec.title}</DocCardTitle>
-                        <DocCardLabel>
-                          {t('chat.card.calendarLabel', { defaultValue: '일정' }) as string}
-                          {ec.start_at && <> · {fmt(ec.start_at)}</>}
-                          {ec.has_password && <> · {t('chat.card.locked', { defaultValue: '🔒 비번 보호' }) as string}</>}
-                        </DocCardLabel>
-                      </DocCardBody>
-                      <DocCardArrow>
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
-                      </DocCardArrow>
-                    </SharedCard>
-                  );
-                })()
+                <CalendarEventBubble card={m.card as import('./types').CalendarEventCardMeta} />
               ) : (m.card?.card_type === 'client_profile' || m.card?.card_type === 'member_profile') && businessId ? (
                 <ProfileCardBubble businessId={Number(businessId)} kind={m.card.card_type === 'client_profile' ? 'client' : 'member'}
                   targetId={Number(m.card.card_type === 'client_profile' ? (m.card as import('./types').ProfileCardMeta).client_id : (m.card as import('./types').ProfileCardMeta).user_id)} />
@@ -2747,7 +2723,13 @@ const ChatPanel: React.FC<Props> = ({
                   </svg>
                 ),
                 onClick: () => setAddKind('event'),
-              }] : []),
+              }, ...(isSupportRoom ? [] : [{
+                key: 'meeting',
+                label: t('chat.meeting.menu', '화상 미팅 만들기') as string,
+                testId: 'chat-plus-meeting',
+                icon: (<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><rect x="2" y="6" width="14" height="12" rx="2" /><path d="M16 10l6-3v10l-6-3" /></svg>),
+                onClick: () => setMeetingOpen(true),
+              }])] : []),
             ] as OverflowItem[])}
           />
           {/* #380 — 입력창 이모지. 커서 위치에 삽입하고 draft·포커스를 그대로 유지한다. */}
@@ -2880,6 +2862,9 @@ const ChatPanel: React.FC<Props> = ({
       {businessId && activeConversationId && profileOpen && (
         <SendProfileCardModal open onClose={() => setProfileOpen(false)} businessId={Number(businessId)}
           conversationId={Number(activeConversationId)} canSendClient={!!profileRoom?.can_send_client} />
+      )}
+      {businessId && activeConversationId && meetingOpen && (
+        <ChatMeetingModal businessId={Number(businessId)} conversationId={Number(activeConversationId)} onClose={() => setMeetingOpen(false)} />
       )}
       {businessId && activeConversationId && addKind && (
         <ChatAttachEntityModal kind={addKind} businessId={Number(businessId)} conversationId={Number(activeConversationId)}

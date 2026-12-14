@@ -95,6 +95,9 @@ export interface CalendarEventCardMeta {
   start_at?: string;
   end_at?: string;
   has_password?: boolean;
+  /** 채팅 «+ 화상 미팅» 으로 만든 카드 — https 화상 주소(docs/CHAT_MEETING_DESIGN.md) */
+  meeting_url?: string | null;
+  meeting_provider?: string | null;
 }
 
 /** 명함 카드(v3 결정 4) — 공개 명함 주소와 요약만. 주인이 링크를 끄면 주소가 닫힌다 */

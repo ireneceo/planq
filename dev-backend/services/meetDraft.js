@@ -41,7 +41,7 @@ async function sourceOf(p, businessId) {
  * 초안 만들기. 같은 draftKey 로 다시 부르면 같은 초안을 돌려준다(두 번 눌러도 구글 일정 1개).
  * @returns {{ok:true, data:{draft_id, meet_url}} | {ok:false, code, http}}
  */
-async function create({ businessId, userId, draftKey, title, startAt, endAt }) {
+async function create({ businessId, userId, draftKey, title, startAt, endAt, prefer = null }) {
   const dk = String(draftKey || '').trim();
   if (!/^[A-Za-z0-9_-]{8,64}$/.test(dk)) return { ok: false, code: 'invalid_draft_key', http: 400 };
   const key = keyOf(businessId, userId, dk);
@@ -49,7 +49,7 @@ async function create({ businessId, userId, draftKey, title, startAt, endAt }) {
   if (prev && prev.payload && !prev.payload.consumed && Date.now() < Number(prev.payload.stale_at || 0)) {
     return { ok: true, data: { draft_id: prev.payload.draft_id, meet_url: prev.payload.meet_url } };
   }
-  const source = await calendarSync.resolveMeetSource({ businessId, userId });
+  const source = await calendarSync.resolveMeetSource({ businessId, userId, prefer });
   if (!source.kind) return { ok: false, code: source.reason, http: 400 };
   let sd = startAt ? new Date(startAt) : null;
   let ed = endAt ? new Date(endAt) : null;

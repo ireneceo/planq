@@ -235,6 +235,26 @@ export async function discardMeetDraft(bizId: number, draftId: string): Promise<
   const res = await apiFetch(`/api/calendar/invite/${bizId}/meeting-draft/${encodeURIComponent(draftId)}`, { method: 'DELETE', keepalive: true });
   await handle<unknown>(res);
 }
+// 채팅 «+ 화상 미팅» (2026-12-14 · docs/CHAT_MEETING_DESIGN.md) — Meet + 일정 + 방에 카드 한 번에.
+export interface ChatMeetingSource { available: boolean; account_email: string | null; calendar_summary?: string | null }
+export interface ChatMeetingOptions {
+  sources: { workspace: ChatMeetingSource; personal: ChatMeetingSource; scope_missing: boolean };
+  customer_room: boolean; room_title: string; project: { id: number; name: string } | null;
+}
+export async function getChatMeetingOptions(bizId: number, conversationId: number): Promise<ChatMeetingOptions> {
+  const res = await apiFetch(`/api/calendar/invite/${bizId}/chat-meeting/options?conversation_id=${conversationId}`);
+  return handle<ChatMeetingOptions>(res);
+}
+export interface ChatMeetingResult { event_id: number; message: { id: number; conversation_id: number } | null; meet_url: string | null; meet_source: 'workspace' | 'personal'; chat_posted: boolean }
+export async function createChatMeeting(bizId: number, body: {
+  conversation_id: number; request_key: string; title: string; start_at: string | null; duration_min: number;
+  meet_source?: 'workspace' | 'personal'; customer_ack?: boolean;
+}): Promise<ChatMeetingResult> {
+  const res = await apiFetch(`/api/calendar/invite/${bizId}/chat-meeting`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+  });
+  return handle<ChatMeetingResult>(res);
+}
 export interface InvitePreviewClient { client_id: number; name: string; email: string | null; via: string | null; reason: string | null }
 export interface InvitePreview { clients: InvitePreviewClient[]; room: { id: number; name: string | null } | null }
 export async function previewEventInvite(bizId: number, body: { client_ids: number[]; project_id: number | null }): Promise<InvitePreview> {

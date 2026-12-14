@@ -290,4 +290,4 @@ async function mailedClientsOf(event) {
   return targets.filter((t) => t.email && sentTo.get(t.client_id) === t.email).map((t) => ({ client_id: t.client_id, name: t.name, email: t.email }));
 }
 
-module.exports = { mailedClientsOf, clientInviteTargets, inviteRoomOf, preview, readClientChoice, sendClientInvites, fingerprintOf, buildIcs, MAX_CLIENTS };
+module.exports = { mailedClientsOf, clientInviteTargets, inviteRoomOf, preview, readClientChoice, sendClientInvites, fingerprintOf, buildIcs, httpsOnly, MAX_CLIENTS };

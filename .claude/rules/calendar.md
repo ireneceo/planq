@@ -50,3 +50,6 @@ paths:
 **Meet 링크는 저장 전에 만든다 · 고객 초대는 메일(.ics)·대화방으로 (2026-12-14, Irene «구글링크 … 바로 안만들어져서 헷갈려 … 초대자에게 바로 내용이랑 화상링크 가야» · Fable 설계 `docs/CALENDAR_INVITE_DESIGN.md`)** —
 - Meet 초안 `services/meetDraft`(ephemeral `meet_draft` · 서버가 구글 일정 id 를 기억 · 저장 때 `meetingDraftId` 1회 소비 · 버림 = DELETE/30분 청소). 화면이 보낸 구글 id 를 믿지 않는다.
 - 고객 받는 주소·대화방은 `services/eventClientInvite` 한 곳(미리보기 = 확인창 = 발송). 발송은 **라우트(사람 화면)만** 부른다 — 행동 계층·AI 도구에 넣지 않는다. 원장 `calendar_event_attendees.invite_mail_*`(응답에서 주소·지문은 뺀다).
+
+**채팅 «+ → 화상 미팅» = `services/chatMeeting` 한 곳 (2026-12-14, Irene «채팅에서 +버튼에 화상미팅 … 공용/개인 … 둘다면 묻기» · Fable 설계 `docs/CHAT_MEETING_DESIGN.md`)** —
+Meet 계정은 하나면 그것 · 둘 다면 사람이 고른다(서버 `meet_source_required`) — `resolveMeetSource({prefer})` 는 prefer 를 주면 그 소스만, 안 주면 종전(개인 우선). 일정 L3 · 참석자 0 · 방에 카드 1건(`meta.meeting_url`) · 고객 방은 `customer_ack` · 원장 ephemeral `chat_meeting`(중복 클릭). 행동 계층·AI 도구에 넣지 않는다.
