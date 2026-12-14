@@ -76,7 +76,8 @@ function isSealed(v) { return typeof v === 'string' && v.startsWith(PREFIX); }
 /** 평문 → pq1 암호문. 빈 값은 null. 이미 pq1 이면 그대로(두 번 잠그지 않는다). */
 function seal(plain, purpose, aad, opts = {}) {
   if (plain == null || plain === '') return null;
-  if (isSealed(plain)) return plain;
+  // ★ 'pq1:' 로 시작해도 그대로 돌려주지 않는다 — 사람이 보낸 값은 언제나 평문이다(Fable 12-14: 남의 암호문을 그대로
+  //   저장시켜 «보기»·메일 연결로 풀게 하는 복호화 창구). «이미 잠겼으면 건너뛰기» 는 부르는 쪽이 직전 DB 값과 비교해 정한다.
   if (!PURPOSES.has(purpose)) throw new Error(`[keyring] 모르는 용도: ${purpose}`);
   const ring = loadRing();
   const kid = opts.kid != null ? Number(opts.kid) : ring.current;
@@ -122,5 +123,8 @@ function openOrLegacy(v, purpose, aad) {
 
 function keyIdOf(blob) { const p = parse(blob); return p ? p.kid : null; }
 function currentKeyId() { return loadRing().current; }
+
+// PLANQ_KEYRING_REQUIRED=1 이면 **부팅 때** 읽는다 — 첫 사용 때가 아니라 켜지는 순간 멈춰야 «켜지지 않는다» 가 사실이다(Fable 12-14).
+if (process.env.PLANQ_KEYRING_REQUIRED === '1') loadRing();
 
 module.exports = { seal, open, openOrLegacy, isSealed, keyIdOf, currentKeyId, PREFIX, _reset };

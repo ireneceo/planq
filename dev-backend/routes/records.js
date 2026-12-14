@@ -53,6 +53,12 @@ async function getRole(userId, businessId, isPlatformAdmin) {
 }
 function newColId() { return 'c' + crypto.randomBytes(4).toString('hex'); }
 
+async function secretColsUnsealed(rec, nextCols) {
+  const rows = await QRecordRow.findAll({ where: { q_record_id: rec.id }, attributes: ['values'] });
+  const ids = new Set();
+  for (const row of rows) for (const id of secretCells.unsealedByColumnChange(rec.columns, nextCols, row.values)) ids.add(id);
+  return [...ids];
+}
 // 응답의 비밀 칸 가리기는 services/secretCells.maskRows 한 곳(값은 «보기» 문에서만 — 감사 기록).
 // 열 색 = 화면 팔레트(CELL_FILLS)의 key. 색 값을 그대로 받지 않는다 — 모양만 보고 그 외는 버린다
 function colBgOf(v) {
@@ -259,7 +265,10 @@ router.put('/:id', authenticateToken, async (req, res, next) => {
       }));
     }
     const recBefore = r.get({ plain: true, clone: true });
+    const unsealedCols = patch.columns ? await secretColsUnsealed(r, patch.columns) : [];
     await r.update(patch);
+    // 비밀 칸을 보통 칸으로 바꾸면 값이 표에 그대로 나온다 = 열람 → 같은 기록(Fable 12-14)
+    for (const field of unsealedCols) await QRecordAudit.create({ q_record_id: r.id, user_id: req.user.id, action: 'secret.reveal', field, meta: { via: 'type_change' } });
     await QRecordAudit.create({ q_record_id: r.id, user_id: req.user.id, action: 'record.update', meta: { fields: Object.keys(patch) } });
     const recDiff = auditDiff(recBefore, r.get({ plain: true }), Object.keys(patch), { nameOnly: ['description', 'columns'] });
     if (recDiff) logAudit(req, { action: 'record.update', targetType: 'q_record', targetId: r.id, businessId: r.business_id, ...recDiff });
@@ -391,7 +400,11 @@ router.get('/:id/rows/:rowId/secret/:colId', authenticateToken, async (req, res,
     if (!row) return errorResponse(res, 'row not_found', 404);
     const col = (r.columns || []).find(c => c.id === req.params.colId);
     if (!col || col.type !== 'secret') return errorResponse(res, 'not a secret column', 400);
-    const value = secretCells.openCell(row.values, col.id, secretCells.AAD.record);
+    let value;
+    try { value = secretCells.openCell(r.columns, row.values, col.id, secretCells.AAD.record); } catch (e) {
+      console.error('[records.secret_reveal] 못 풂', row.id, col.id, e.message);
+      return errorResponse(res, 'secret_unreadable', 500);
+    }
     await QRecordAudit.create({
       q_record_id: r.id, q_record_row_id: row.id,
       user_id: req.user.id, action: 'secret.reveal', field: col.id,

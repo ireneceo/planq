@@ -83,7 +83,8 @@ function synthesizeBodyFromColumns(title, customColumns, customValues) {
     const raw = vals[c.id];
     if (raw == null || String(raw).trim() === '') continue;
     const label = String(c.name || c.id).trim();
-    if (c.type === 'secret') lines.push(label);            // 라벨만 — 값 제외
+    // 라벨만 — 값 제외. 암호문 모양 값도 본문에 적지 않는다(본문은 공개 링크·색인·Cue 로 나간다 — Fable 12-14)
+    if (c.type === 'secret' || require('./keyring').isSealed(raw)) lines.push(label);
     else lines.push(`${label}: ${String(raw).trim()}`);
   }
   if (lines.length === 0) return '';

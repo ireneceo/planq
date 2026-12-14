@@ -265,17 +265,17 @@ KbDocument.addHook('beforeSave', (doc) => {
 async function sealKbSecretCells(doc, options) {
   if (!doc.changed('custom_values') && !doc.changed('custom_columns')) return;
   const secretCells = require('../services/secretCells');
+  // ★ 직전 값은 **DB 에서** 읽는다 — 사람이 보낸 'pq1:…' 를 «이미 잠긴 값» 으로 믿지 않기 위한 기준(Fable 12-14 FAIL).
+  //   인스턴스의 previous() 는 같은 객체를 고쳐 쓴 경우 이미 바뀌어 있을 수 있다.
+  const t = options && options.transaction;
+  const dbRow = (!doc.isNewRecord && doc.id)
+    ? await KbDocument.findByPk(doc.id, { attributes: ['custom_columns', 'custom_values'], transaction: t, hooks: false })
+    : null;
   let cols = doc.get('custom_columns');
-  if (cols === undefined && doc.id) {
-    const row = await KbDocument.findByPk(doc.id, { attributes: ['custom_columns'], transaction: options && options.transaction });
-    cols = row ? row.custom_columns : null;
-  }
+  if (cols === undefined) cols = dbRow ? dbRow.custom_columns : null;
   let vals = doc.get('custom_values');
-  if (vals === undefined && doc.id) {
-    const row = await KbDocument.findByPk(doc.id, { attributes: ['custom_values'], transaction: options && options.transaction });
-    vals = row ? row.custom_values : null;
-  }
-  const r = secretCells.normalizeForStore(cols, vals, secretCells.AAD.kb);
+  if (vals === undefined) vals = dbRow ? dbRow.custom_values : null;
+  const r = secretCells.normalizeForStore(cols, vals, secretCells.AAD.kb, dbRow ? dbRow.custom_values : null);
   if (r.changed) doc.set('custom_values', r.values);
 }
 KbDocument.addHook('beforeSave', sealKbSecretCells);

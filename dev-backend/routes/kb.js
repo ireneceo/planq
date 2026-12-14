@@ -548,9 +548,13 @@ router.post('/businesses/:businessId/kb/documents/:docId/secrets/:colId/reveal',
     const colId = String(req.params.colId || '').slice(0, 64);
     const secretCells = require('../services/secretCells');
     const raw = doc.get('custom_values') || {};
-    const isSecretCol = secretCells.secretIdSet(doc.custom_columns).has(colId);
-    if (!isSecretCol && !require('../services/keyring').isSealed(raw[colId])) return errorResponse(res, 'not_found', 404);
-    const value = secretCells.openCell(raw, colId, secretCells.AAD.kb);
+    // 비밀 칸(지운 비밀 칸 포함)만 연다 — 보통 칸에 놓인 암호문 모양 값은 열지 않는다(복호화 창구 차단, Fable 12-14)
+    let value;
+    try { value = secretCells.openCell(doc.custom_columns, raw, colId, secretCells.AAD.kb); } catch (e) {
+      console.error('[kb.secret_reveal] 못 풂', doc.id, colId, e.message);
+      return errorResponse(res, 'secret_unreadable', 500);
+    }
+    if (value == null) return errorResponse(res, 'not_found', 404);
     logAudit(req, { businessId: doc.business_id, action: 'kb.secret_reveal', targetType: 'KbDocument', targetId: doc.id, newValue: { field: colId } });
     successResponse(res, { value });
   } catch (err) { next(err); }
@@ -686,13 +690,22 @@ router.put('/businesses/:businessId/kb/documents/:docId', authenticateToken, che
       if (prevSynth && String(doc.body || '') === prevSynth) {
         const nextTitle = (patch.title !== undefined) ? patch.title : doc.title;
         const nextCols = (patch.custom_columns !== undefined) ? patch.custom_columns : doc.custom_columns;
-        const nextVals = (patch.custom_values !== undefined) ? patch.custom_values : doc.custom_values;
+        // ★ 저장 때 모델 훅이 할 정규화(비밀→보통 칸이면 풀기·비밀 칸 잠그기)를 **먼저** 적용한 값으로 합성한다.
+        //   안 그러면 칸 종류를 바꾼 순간 본문에 암호문이 적혀 공개 링크·색인·Cue 로 나갔다(Fable 12-14).
+        const rawNext = (patch.custom_values !== undefined) ? patch.custom_values : doc.custom_values;
+        const nextVals = require('../services/secretCells').normalizeForStore(nextCols, rawNext, require('../services/secretCells').AAD.kb, doc.custom_values).values;
         // 항목이 다 지워졌으면 제목만 남긴다 — 본문을 빈 값으로 만들면 색인할 것이 사라진다.
         const nextBody = synthesizeBodyFromColumns(nextTitle, nextCols, nextVals) || String(nextTitle || '').trim();
         if (nextBody && nextBody !== String(doc.body || '')) { patch.body = nextBody; bodyResynced = true; }
       }
     }
+    // 비밀 칸을 보통 칸으로 바꾸면 값이 화면에 그대로 나온다 = 열람과 같다 → 같은 기록을 남긴다(Fable 12-14)
+    const unsealedCols = (patch.custom_columns !== undefined)
+      ? require('../services/secretCells').unsealedByColumnChange(doc.custom_columns, patch.custom_columns, doc.custom_values) : [];
     await doc.update(patch);
+    for (const field of unsealedCols) {
+      logAudit(req, { businessId: doc.business_id, action: 'kb.secret_reveal', targetType: 'KbDocument', targetId: doc.id, newValue: { field, via: 'type_change' } });
+    }
     if (bodyResynced) {
       kbService.indexDocument(doc.id).catch(err => {
         console.error('[kb] resync reindex failed', doc.id, err.message);

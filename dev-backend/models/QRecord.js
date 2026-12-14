@@ -73,7 +73,7 @@ QRecord.addHook('afterSave', async (rec, options) => {
   const secretCells = require('../services/secretCells');
   const rows = await QRecordRow.findAll({ where: { q_record_id: rec.id }, attributes: ['id', 'q_record_id', 'values'], transaction: options && options.transaction });
   for (const row of rows) {
-    const r = secretCells.normalizeForStore(rec.columns, row.values, secretCells.AAD.record);
+    const r = secretCells.normalizeForStore(rec.columns, row.values, secretCells.AAD.record, row.values);   // 직전 = 지금 DB 값(칸 정의만 바뀜)
     if (r.changed) await row.update({ values: r.values }, { transaction: options && options.transaction, hooks: false });
   }
 });

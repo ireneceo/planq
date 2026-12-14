@@ -8,6 +8,10 @@
 //   --table <이름>                               # 한 표만
 //
 // ★ 운영: 점검은 언제든. --apply·--rotate·--revert 는 쓰기다 — 먼저 백업, 배포 슬롯/Irene 지시로만.
+// ★ 열쇠 바꾸기 순서(열쇠 묶음은 프로세스마다 기억된다 — 순서를 어기면 도는 서버가 새 번호를 못 푼다):
+//     1) 열쇠 파일에 새 번호 추가 + current 올림  2) planq-backend·mcp 등 **모든 PlanQ 프로세스 재시작**
+//     3) --rotate  4) 점검 «옛 열쇠 pq1 0»  5) 그 뒤에만 옛 번호를 파일에서 빼고 다시 재시작
+// ★ 코드 롤백(이 변경 이전 코드로 tar 복원) 전에는 반드시 --revert 를 먼저 — 옛 코드는 pq1 을 못 읽는다(메일 비밀번호·토큰이 끊긴다).
 'use strict';
 
 require('dotenv').config({ path: require('path').join(__dirname, '..', '.env') });
@@ -64,6 +68,12 @@ function judgeScalar(v, table, col, e) {
 
 function asObj(v) { if (!v) return null; if (typeof v === 'string') { try { return JSON.parse(v); } catch { return null; } } return v; }
 
+function affected(meta) {
+  if (meta == null) return 0;
+  if (typeof meta === 'number') return meta;
+  return Number(meta.affectedRows != null ? meta.affectedRows : meta.changedRows) || 0;
+}
+
 /** JSON 칸(비밀 칸) 한 행. */
 function judgeCells(values, columns, kind) {
   const aad = secretCells.AAD[kind];
@@ -71,13 +81,18 @@ function judgeCells(values, columns, kind) {
   const cols = asObj(columns) || [];
   const counts = { sealed: 0, sealedOld: 0, plain: 0, fail: 0 };
   if (!vals || typeof vals !== 'object' || Array.isArray(vals)) return { counts };
-  const secret = secretCells.secretIdSet(cols);
+  const secret = secretCells.secretIdSet(cols, vals);   // 지운 비밀 칸(__removed_cols)도 포함
+  const typed = new Set((Array.isArray(cols) ? cols : []).filter((c) => c && c.id).map((c) => String(c.id)));
   let next = null;
   for (const [k, v] of Object.entries(vals)) {
     if (k.startsWith('__') || v == null || v === '') continue;
     if (keyring.isSealed(v)) {
       let plain;
-      try { plain = keyring.open(v, 'vault', aad); } catch { counts.fail += 1; continue; }
+      try { plain = keyring.open(v, 'vault', aad); } catch {
+        // 보통 칸에 사람이 친 'pq1:…' 글자는 암호문이 아니다 — 세지 않는다
+        if (!secret.has(k) && typed.has(k)) continue;
+        counts.fail += 1; continue;
+      }
       const old = keyring.keyIdOf(v) !== keyring.currentKeyId();
       counts[old ? 'sealedOld' : 'sealed'] += 1;
       if (MODE === 'rotate' && old) { next = next || { ...vals }; next[k] = keyring.seal(plain, 'vault', aad); }
@@ -114,8 +129,10 @@ function judgeCells(values, columns, kind) {
         for (const k of Object.keys(j.counts)) c[k] += j.counts[k];
         if (j.counts.fail) fails.push(`${key}#${row.id}`);
         if (WRITE && j.next) {
-          await sequelize.query(`UPDATE \`${table}\` SET \`${col}\` = :v WHERE id = :id`, { replacements: { v: JSON.stringify(j.next), id: row.id } });
-          c.written += 1;
+          // 읽은 뒤 사람이 고쳤으면 덮지 않는다(그 행은 다음 실행에서 다시) — Fable 12-14 지적
+          const [, meta] = await sequelize.query(`UPDATE \`${table}\` SET \`${col}\` = :v WHERE id = :id AND \`${col}\` = CAST(:old AS JSON)`,
+            { replacements: { v: JSON.stringify(j.next), id: row.id, old: typeof row.v === 'string' ? row.v : JSON.stringify(row.v) } });
+          if (affected(meta)) c.written += 1; else c.skipped = (c.skipped || 0) + 1;
         }
       }
     } else {
@@ -126,14 +143,15 @@ function judgeCells(values, columns, kind) {
         c[j.state] += 1;
         if (j.state === 'fail') fails.push(`${key}#${row.id}(${j.why})`);
         if (WRITE && j.next !== undefined && j.next !== row.v) {
-          await sequelize.query(`UPDATE \`${table}\` SET \`${col}\` = :v WHERE id = :id`, { replacements: { v: j.next, id: row.id } });
-          c.written += 1;
+          const [, meta] = await sequelize.query(`UPDATE \`${table}\` SET \`${col}\` = :v WHERE id = :id AND \`${col}\` = :old`,
+            { replacements: { v: j.next, id: row.id, old: row.v } });
+          if (affected(meta)) c.written += 1; else c.skipped = (c.skipped || 0) + 1;
         }
       }
     }
     for (const k of Object.keys(total)) total[k] += c[k];
     const n = c.sealed + c.sealedOld + c.legacy + c.plain + c.fail;
-    if (n || c.written) console.log(`- ${key}: pq1 ${c.sealed} · 옛 열쇠 pq1 ${c.sealedOld} · 옛 형식 ${c.legacy} · 평문 ${c.plain} · 못 풂 ${c.fail}${WRITE ? ` · 고침 ${c.written}` : ''}`);
+    if (n || c.written) console.log(`- ${key}: pq1 ${c.sealed} · 옛 열쇠 pq1 ${c.sealedOld} · 옛 형식 ${c.legacy} · 평문 ${c.plain} · 못 풂 ${c.fail}${WRITE ? ` · 고침 ${c.written}` : ''}${c.skipped ? ` · 그사이 바뀌어 건너뜀 ${c.skipped}(다시 돌릴 것)` : ''}`);
   }
 
   console.log(`\n합계 pq1 ${total.sealed} · 옛 열쇠 pq1 ${total.sealedOld} · 옛 형식 ${total.legacy} · 평문 ${total.plain} · 못 풂 ${total.fail}${WRITE ? ` · 고침 ${total.written}` : ''}`);

@@ -31,8 +31,13 @@ async function sealRowSecretCells(row, options) {
   if (!row.changed('values')) return;
   const QRecord = require('./QRecord');
   const secretCells = require('../services/secretCells');
-  const rec = await QRecord.findByPk(row.q_record_id, { attributes: ['id', 'columns'], transaction: options && options.transaction });
-  const r = secretCells.normalizeForStore(rec ? rec.columns : [], row.values, secretCells.AAD.record);
+  const t = options && options.transaction;
+  const rec = await QRecord.findByPk(row.q_record_id, { attributes: ['id', 'columns'], transaction: t });
+  // ★ 직전 값은 DB 에서 — 사람이 보낸 'pq1:…' 를 «이미 잠긴 값» 으로 믿지 않는다(Fable 12-14 FAIL)
+  const dbRow = (!row.isNewRecord && row.id)
+    ? await QRecordRow.findByPk(row.id, { attributes: ['id', 'values'], transaction: t, hooks: false })
+    : null;
+  const r = secretCells.normalizeForStore(rec ? rec.columns : [], row.values, secretCells.AAD.record, dbRow ? dbRow.values : null);
   if (r.changed) row.set('values', r.values);
 }
 QRecordRow.addHook('beforeSave', sealRowSecretCells);
