@@ -8,6 +8,14 @@
 
 
 
+### ✅ 묶음: 업무요청 제목에 이름 임의 삽입 · 업무요청 컨펌자에 나 (방 8820462f · 2026-12-15 · [Opus] · Fable 미검증(자체 검증 — 문구 정리·화면 칩, Fable 대상 아님))
+- ① Irene «안혜숙에게 업무요청하자 → 제목 «안혜숙에게 오픈AI API를 요청합니다» … 이름을 함부로 붙이지 말고». 커밋 8231392f0.
+  `memberMention.cleanRequestTitle(title, names)` — 앞 «OO에게/께/한테» 는 지목한 이름일 때만 떼고(«고객에게 보낼 견적서» 그대로) 끝 «요청합니다/부탁드립니다/해 주세요» 까지 뗌. Cue 는 이름을 못 찾아도 정리(설명 «요청 대상: OO» 유지). Cue·말로 추가 지시문 보강.
+  검증: check-member-mention 34/34 (새 5 · 옛 코드로 새 3건 FAIL 양성 대조) · 실 Cue 호출 카드 제목 «오픈AI API 관련 업무»(이름·요청 없음).
+- ② Irene «업무요청할 때 내가 컨펌자에 들어가 있는게 덜 헷갈릴 것 같아». 커밋 bcfc089f1. 서버는 이미 요청자를 컨펌자로 넣음 → 폼 «요청하기» 모드에서 컨펌자 칸에 «나 (나 · 요청자)» 고정 칩(× 없음·백스페이스로 안 지워짐) · 옵션에서 나 뺌 · 저장 뒤 나를 다시 붙이지 않음(옛 409 부분 실패). PlanQSelect `isFixed` 옵션.
+  검증: build EXIT 0 · error TS 0 · i18n·parity 통과 · 실 HTTP 요청 생성 → 컨펌자 [owner] 1행, 다시 붙이면 409 · 브라우저 390/820/1440 칩·× 0 · 다른 컨펌자 × 1(양성 대조, 820·1440) · 가로 넘침 0. 확인 못 함: 폰 폭에서 다른 컨펌자 추가(하니스 입력이 안 먹음 — 같은 컴포넌트).
+- 운영 반영: 다음 배포 때.
+
 ### ✅ 앱 설치 권유 — 웹 → 데스크탑 앱 · 데스크탑 → 폰 앱 (방 a882ed7a · 2026-12-15 · [Fable] UX 설계 DESIGN-READY + 완료 검증 1차 FAIL(온보딩 import 누락) → 고친 뒤 PASS · [Opus] 구현·자체 검증)
 - Irene 원문: «웹에 접속한 고객 데스크탑 다운 유도. 데스크탑은 모바일도 쓰라고 유도. 둘다 체크해 멘트랑 전략적으로 접근하는지. 이 두개 다운되어야 우리에게 좋아.» (방 4e326a7c 묶음 2번 되돌림 · 정찰 qmxnz6nwb). 커밋 8e07d41c4. 설계 `docs/APP_INSTALL_NUDGE_DESIGN.md`.
 - 결정 ②③ 은 Fable 권고대로: 데스크탑 앱은 그 OS 주소가 있을 때만(없으면 직원에게 PWA · 컴퓨터 문구) · 고객은 폰 앱만, 방문 3일째부터. ① 운영 주소는 사실 확인 — iOS App Store·Play 있음, Windows·Mac 없음 → 운영 데스크탑 카드는 지금 PWA 로 대신(Irene 할 일 todomx4lehno 와 연결 · 그대로 둠).
@@ -68,13 +76,15 @@
 - 카나리 `--suite qnoteprep` 가 Enter 대신 [넣기] 를 눌러 가림을 잰다(① 준비 · ② 데스크탑 옆 패널). 3폭 [넣기] 가림 0 · 1280 양성 대조(여백 제거) → 빨강. ②·①메모 항목은 sleep 타이밍으로 가끔 빨강(재실행 통과) — 기존 흔들림.
 - 운영 반영: 다음 배포 때.
 
-### ⏸ 답 기다림 — Cue 에이전트 1단계: 스테이징 DB 만들기(sudo 한 줄) (방 8fbcf779 · 2026-12-15 · [Opus])
-- 설계서 v2 는 Irene «권고대로» 승인(12-15). 1단계 코드는 브랜치 `feature/cue-agent`(작업 폴더 `.claude/worktrees/cue-agent`, 푸시 안 함)에 커밋 3개:
-  8e5031b95 스테이징 안전장치(env PLANQ_CRON_DISABLED·PLANQ_OUTBOUND_DISABLED) · 37476b9aa 플래그·새 표 8개·마이그레이션/롤백·상태 전이·사람 API·훅 4곳·배포 점검/슬롯 · 2595229c4 스테이징 도구·골든·켠 상태 시험.
-- 가드 95/96 통과(경고 1 = 문서 신선도). 개발 DB 덤프 완료(`.claude/worktrees/cue-staging-data/dev-snapshot.sql.gz`, 읽기만). 비교 기준 작업 폴더 `.claude/worktrees/cue-base`(= 8e5031b95).
-- 막힌 것: `planq_admin` 은 새 DB 를 못 만든다 → Irene 가 서버 창에서
-  `sudo mysql -e "CREATE DATABASE IF NOT EXISTS planq_cue_staging_db CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci; GRANT ALL PRIVILEGES ON planq_cue_staging_db.* TO 'planq_admin'@'localhost'; FLUSH PRIVILEGES;"`
-- 답이 오면: `scripts/cue-staging.sh restore` → 마이그레이션 2번(멱등)·sync 2번 뒤 CHECK 남는지(T35) → base/branch 띄워 `golden.js read` diff 0 (OFF-A·OFF-B) → 쓰기 재생(restore 사이) diff 0 → 양성 대조(ON) → `check-on.js` → 롤백 시험 → 서버 끄기 → 보고(main 병합 승인 질문).
+### ✅ Cue 에이전트 1단계 main 합침 — Irene «권고대로» 12-15 (방 8fbcf779 · 2026-12-15 · [Opus] 구현·스테이징 실측 + [Fable] 완료 검증 PASS)
+- 합침: main 위로 rebase → fast-forward(7463b8034, 푸시 안 함). 개발 DB 에 빈 표 8개 생성 · dev 백엔드 재시작 · dev 읽기 105건 상태 분포 스테이징과 같음 · 개발 .env 에 켜는 값 없음(꺼진 채). 운영 반영: 다음 배포 때(배포 슬롯이 표를 만들고, 운영 .env 에 CUE_AGENT_* 있으면 배포 멈춤).
+- 다음: 2단계(PC MCP 도구·화면)는 다시 `feature/cue-agent` 작업 폴더에서. 아래 «남은 것» 을 2단계 첫 일로.
+- 브랜치 `feature/cue-agent`(작업 폴더 `.claude/worktrees/cue-agent`, 푸시 안 함) 커밋 6개(8e5031b95 → a26fdf236). main 과 충돌 없음(분기점 a45742e05, main 이 18커밋 앞섬). 화면·MCP·AI 연결 코드는 안 바뀜.
+- 스테이징(개발 DB 자격 비운 사본 `planq_cue_staging_db` · 기준 서버 :3023 = main+스위치 / 브랜치 :3013, PM2 이름 planq-cue-stg-*, 시험 뒤 내림):
+  끈 상태 읽기 105건 diff 0(env 없음·켜는 값 있는데 목록 밖 둘 다) · 쓰기 재생 15건(응답+행 수) diff 0 · 양성 대조(ws 6 켬) 차이 8건 전부 /api/cue-agent/6/* ·
+  켠 상태 시험 44/44 · 마이그레이션 재실행 변화 없음 · sync 2번 뒤 CHECK 2·FK 24(중복 0) 유지 · 롤백 → 재생성 · 가드(브랜치 기준) 96/96.
+- 시험 중 고친 것: 목록 밖 404 본문을 «없는 주소» 와 같게 · 오류 code 칸 · 잡기 열쇠 해시 저장 · Fable 비차단 지적(반복 회차 삭제 훅·멈춤 경합·서버 Cue 조회 범위·다시 하기 판정·스테이징 SEO 산출물·배포 점검 접두사).
+- 남은 것(2단계·운영 켜기 전): 멤버 내보내기·워크스페이스 삭제/purge·탈퇴 훅 · 맡기기 생성+이벤트 한 트랜잭션 · 훅 멈춤 감사 · 대리 로그인 맡기기 막기 · cue.dev 공개 전 JWT 비밀 분리 · 첫 배포 전 운영 MySQL 버전(≥8.0.16) 읽기 확인.
 
 ### ✅ (이전) Cue 에이전트 0단계 설계서 v2 승인 — Irene «권고대로» 12-15 (방 8fbcf779 · 2026-12-15 · [Opus] 실측 + [Fable] 설계 검토 2회(2회째 Irene 지시) — 두 번 다 DESIGN-FIX, 전부 반영 · v2 는 Fable 재검토 안 함(한 사안 2회 한도))
 - v2 에서 바뀐 큰 것: Cue 연결은 평소 AI 연결과 따로(별도 동의 권한·loopback/연결 프로그램만·워크스페이스 1곳) · Cue 연결 쓰기는 기본 거부(초안·내부 메모만 자유, 나머지 승인 1회 소비·실시간 전문 카드) · 모든 쓰기는 기기가 잡은 일감 1건에 묶임 · 상태 전이 표 · 실제 삭제 길(워크스페이스 purged·탈퇴 익명화·업무 실삭제·인수인계) · 스테이징은 크론·발송 끄기 env + 자격 비운 사본 조건 · 새 질문 Q-17(전용 연결)·Q-18((a) 는 내부 시험만, 고객 공개는 (b))·Q-19.
