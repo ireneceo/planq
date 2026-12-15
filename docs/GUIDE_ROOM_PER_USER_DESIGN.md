@@ -41,3 +41,14 @@
 ## Irene 결정 (구현 전)
 1. 대표가 멤버의 안내방을 볼 수 있게 할까 — 권고 «아니오».
 2. 여러 명이 같이 쓴 옛 방은 대표 방으로 남기고 다른 사람은 새 빈 방으로 시작 — 권고 «예».
+
+## 구현 (2026-12-15 · [Opus] · Fable 완료 검증 1차 FAIL → 재검증 PASS)
+- 열쇠: `support_rooms.user_id` + UNIQUE(business_id, user_id). 방을 찾는 곳은 전부 (business_id, user_id) 또는 conversation_id.
+- **읽기·목록·방송·알림은 `support_rooms.user_id` 한 사람**이다 — 참여자 행을 믿지 않는다(`middleware/access_scope` `isSupportRoomOwner`/`foreignSupportRoomIds` · `services/convBroadcast.supportRoomOwner`). 주인 없는 방(user_id NULL)은 아무에게도 안 열린다. 플랫폼 관리자는 `/api/admin/support/*` 로만(`?user_id=` 없으면 대표 방).
+- 남은 참여자 행은 스스로 치운다 — `supportRoom.pruneStrangers`(방을 열 때·글이 올 때 · 감사 `support.room_prune`).
+- 안내방 참여자 추가·빼기 409 `platform_room`. 기능 안내(팁)·한도·끄기는 사람별(한도: 사람 분 10 · 방 하루 60 · 워크스페이스 하루 300).
+- 관리자 화면: 줄 = 워크스페이스 · 사람, 주소 `?business=&user=`. 후속 요약은 워크스페이스 단위로 합친다.
+- 이관 `dev-backend/scripts/migrate-support-room-per-user.js`(멱등 · `--dry`) — 배포 슬롯 conv-viewer 뒤(reload 전) + **reload 뒤 한 번 더**(그 사이 옛 코드가 넣은 행 정리). 그 사람에게 이미 방이 있으면 옛 방은 NULL 로 두고 참여자만 비운다.
+- 롤백: 코드만 되돌리면 옛 코드가 대표를 멤버 방에 넣는다 — 스크립트 머리말 절차대로.
+- 회귀: `node dev-backend/scripts/check-feature-tour.js`(73개 · `--no-llm` 67개).
+
