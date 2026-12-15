@@ -961,6 +961,8 @@
       "due": "마감 {{date}}"
     },
     "includeMailFiles": "메일 첨부도 검색",
+    "hideScreenshots": "스크린샷 가리기 ({{count}})",
+    "hideScreenshotsHint": "붙여 넣은 그림·화면 캡처를 목록에서 가립니다. 검색하면 같이 나옵니다.",
     "fromMail": "메일에서 온 첨부"
   },
   "attach": {

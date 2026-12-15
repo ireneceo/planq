@@ -14,8 +14,9 @@ import FolderTree from './docs/FolderTree';
 import SubfolderStrip, { childFoldersOf } from './docs/SubfolderStrip';
 import type { FolderSel } from './docs/folderSel';
 import { useFileOpen } from './docs/useFileOpen';
-import { srcsOf, homeSrcOf, sourceShortLabel, srcStyle, passesMailSearch } from './docs/fileSource';
+import { srcsOf, homeSrcOf, sourceShortLabel, srcStyle, passesMailSearch, isScreenshotLike } from './docs/fileSource';
 import IncludeMailToggle from '../../components/Common/IncludeMailToggle';
+import HideScreenshotsToggle, { useHideScreenshots } from '../../components/Common/HideScreenshotsToggle';
 import LockedFilesSection from '../../components/AccessRequest/LockedFilesSection';
 import HideExistenceToggle from '../../components/AccessRequest/HideExistenceToggle';
 import { useFolderDrop, isExternalFileDrag } from './docs/folderDrop';
@@ -467,8 +468,8 @@ const DocsTab: React.FC<Props> = (props) => {
   }, [files, isWorkspace]);
   const { openDriveImport, driveImportModal } = useDriveImport({ enabled: cacheUser?.business_role !== 'client', businessId, mode: scope.type, projectId, projectName: props.projectName, folderSel, folders, projectGroups, onImported: reload });
 
-  const [includeMail, setIncludeMail] = useState(false);
-  const hasMailFiles = useMemo(() => files.some(f => srcsOf(f).includes('mail')), [files]);
+  const [includeMail, setIncludeMail] = useState(false); const [hideShots, setHideShots] = useHideScreenshots();  // 스크린샷은 그냥 볼 때만 가린다(검색하면 나옴)
+  const hasMailFiles = useMemo(() => files.some(f => srcsOf(f).includes('mail')), [files]); const shotCount = useMemo(() => filteredByFolder.filter(isScreenshotLike).length, [filteredByFolder]);
   const visible = useMemo(() => {
     let r = filteredByFolder.slice();
     if (query.trim()) {
@@ -480,12 +481,12 @@ const DocsTab: React.FC<Props> = (props) => {
         f.file_name.toLowerCase().includes(q)
         || (f.description || '').toLowerCase().includes(q)
         || (f.tags || []).some(tg => tg.toLowerCase().includes(q))));
-    }
+    } else if (hideShots) r = r.filter(f => !isScreenshotLike(f));
     if (sort === 'name') r.sort((a, b) => (a.file_name || '').localeCompare(b.file_name || ''));
     else if (sort === 'size') r.sort((a, b) => (b.file_size || 0) - (a.file_size || 0));
     else r.sort((a, b) => (b.uploaded_at || '').localeCompare(a.uploaded_at || ''));
     return r;
-  }, [filteredByFolder, query, sort, includeMail, folderSel]);
+  }, [filteredByFolder, query, sort, includeMail, folderSel, hideShots]);
   // 그리는 것만 나눈다(검색·전체 선택·건수는 visible 그대로) — 1천 개를 한 번에 그리면 폰이 2초 멈췄다
   const { items: shownFiles, more: moreFiles, sentinelRef: fileSentinelRef } = useIncrementalList(visible, `${JSON.stringify(folderSel)}|${query}|${sort}|${view}`);
 
@@ -1254,7 +1255,7 @@ const DocsTab: React.FC<Props> = (props) => {
         />
         {query.trim() && hasMailFiles && folderSel !== 'src:mail' && (
           <IncludeMailToggle checked={includeMail} onChange={setIncludeMail} testId="docs-include-mail" />
-        )}
+        )}{!query.trim() && shotCount > 0 && <HideScreenshotsToggle checked={hideShots} onChange={setHideShots} count={shotCount} testId="docs-hide-shots" />}
         <SortWrap>
           <PlanQSelect
             size="sm"

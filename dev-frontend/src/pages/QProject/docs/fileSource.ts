@@ -69,3 +69,13 @@ export function passesMailSearch(f: ProjectFile, includeMail: boolean): boolean 
   const noise = String(f.mime_type || '').startsWith('image/') && Number(f.file_size || 0) < MAIL_NOISE_MAX_BYTES;
   return !noise;
 }
+
+/**
+ * 스크린샷처럼 보이는 그림인가 — «스크린샷 가리기»(2026-12-15 Irene) 의 판정. 세는 곳(체크칸 숫자)과 거르는 곳(목록)이 같이 쓴다.
+ *   붙여넣기 업로드 이름 `pasted-<시각>` (채팅·업무 댓글) · 그 전 브라우저 기본 이름 `image.png`/`image-1.png` · OS 캡처 이름.
+ *   이미지 한정. 보기만 가리고 지우거나 막지 않는다 — 검색하면 나오고, 체크를 끄면 보인다.
+ */
+const SHOT_NAME = /^pasted-\d|^image(-\d+)?\.(png|jpe?g|gif|webp|heic)$|screen ?shot|스크린샷|화면 ?캡처|^캡처|^capture/i;
+export function isScreenshotLike(f: ProjectFile): boolean {
+  return String(f.mime_type || '').startsWith('image/') && SHOT_NAME.test(f.file_name || '');
+}

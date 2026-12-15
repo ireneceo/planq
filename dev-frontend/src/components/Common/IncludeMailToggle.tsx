@@ -24,12 +24,13 @@ const IncludeMailToggle: React.FC<Props> = ({ checked, onChange, testId }) => {
 
 export default IncludeMailToggle;
 
-const Label = styled.label`
+// 체크칸 모양은 «스크린샷 가리기»(HideScreenshotsToggle)도 같이 쓴다.
+export const Label = styled.label`
   display: inline-flex; align-items: center; gap: 6px;
   min-height: 32px; padding: 0 4px;
   font-size: 0.75rem; color: #475569; cursor: pointer; user-select: none; white-space: nowrap;
   @media (max-width: 640px) { min-height: 40px; }
 `;
-const Box = styled.input`
+export const Box = styled.input`
   width: 16px; height: 16px; margin: 0; accent-color: #14B8A6; cursor: pointer; flex-shrink: 0;
 `;

@@ -961,6 +961,8 @@
       "due": "Due {{date}}"
     },
     "includeMailFiles": "Include mail attachments",
+    "hideScreenshots": "Hide screenshots ({{count}})",
+    "hideScreenshotsHint": "Hides pasted images and screen captures from the list. They still show up when you search.",
     "fromMail": "Mail attachment"
   },
   "attach": {
