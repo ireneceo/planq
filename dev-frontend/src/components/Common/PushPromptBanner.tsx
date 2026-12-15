@@ -11,6 +11,7 @@ import { usePushStatus } from '../../hooks/usePushStatus';
 import { isNativeApp, nativePlatform, openAppNotificationSettings } from '../../services/native';
 import { nativePushStatus } from '../../services/nativePush';
 import { isIOSDevice } from '../../utils/device';
+import { emitPushEnabledByUser } from '../../utils/pushEnabledEvent';
 
 const SESSION_DISMISS_KEY = 'pq_push_prompt_dismiss_session';
 // 이 브라우저의 첫 세션에는 띄우지 않는다(웹) — 막 가입·초대 수락한 사람의 첫 화면에 주황 «알림이 꺼져/차단되어 있어요» 가
@@ -67,7 +68,7 @@ export default function PushPromptBanner() {
     const { subscribe } = await import('../../services/push'); // 네이티브면 registerNative(APNs/FCM)
     const r = await subscribe();
     setBusy(false);
-    if (r.ok) { setNativeStatus('granted'); await refresh(); }
+    if (r.ok) { setNativeStatus('granted'); await refresh(); emitPushEnabledByUser(); } // 사람이 직접 켰다 → 근무 시간 권유(한 번)
     else setErr(t('pushPrompt.errMsg', '알림 켜기 실패: {{r}}', { r: r.reason || '' }) as string);
   };
   const nativeDismiss = () => { try { sessionStorage.setItem(SESSION_DISMISS_KEY, '1'); } catch { /* */ } setDismissed(true); };
@@ -181,6 +182,7 @@ export default function PushPromptBanner() {
     setBusy(false);
     if (r.ok) {
       await refresh();
+      emitPushEnabledByUser(); // 사람이 직접 켰다 → 근무 시간 권유(한 번) — 위 자동 복구 두 곳은 쏘지 않는다
     } else {
       setErr(t('pushPrompt.errMsg', '알림 켜기 실패: {{r}}', { r: r.reason || '' }) as string);
     }

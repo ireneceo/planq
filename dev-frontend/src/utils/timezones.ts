@@ -187,3 +187,12 @@ export function wallToUtcMs(ymd: string, hour: number, tz: string): number {
   }
   return guess;
 }
+
+/** 시간대 이름을 화면 언어로 — «한국 표준시» / «Korean Standard Time». 못 구하면 빈 문자열(부르는 쪽이 도시 이름으로 떨어진다).
+ *  근무 시간 권유 창(WorkHoursNudgeHost)이 쓴다(2026-12-15). */
+export function tzLongName(tz: string, lang: string): string {
+  try {
+    const parts = new Intl.DateTimeFormat(lang && lang.startsWith('en') ? 'en' : 'ko', { timeZone: tz, timeZoneName: 'long' }).formatToParts(new Date());
+    return parts.find((x) => x.type === 'timeZoneName')?.value || '';
+  } catch { return ''; }
+}

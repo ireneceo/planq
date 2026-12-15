@@ -30,6 +30,7 @@ import { askCue } from '../../utils/cueAsk';
 import { CONTROL } from '../../theme/tokens';
 import { mediaPhone } from '../../theme/breakpoints';
 import ActionButton from '../Common/ActionButton';
+import { emitPushEnabledByUser } from '../../utils/pushEnabledEvent';
 
 interface Step { key: string; done: boolean }
 interface Group { scope: 'workspace' | 'me'; dismissed: boolean; done_count: number; total: number; steps: Step[] }
@@ -154,7 +155,8 @@ const OnboardingChecklist: React.FC<Props> = ({ businessId, variant = 'dashboard
     if (!meta) return;
     if (meta.act === 'push') {
       const { subscribe } = await import('../../services/push');
-      await subscribe().catch(() => null);
+      const r = await subscribe().catch(() => null);
+      if (r && r.ok) emitPushEnabledByUser(); // 사람이 직접 켰다 → 근무 시간 권유(한 번)
       void load();                 // 켜졌으면 이 줄이 바로 체크된다
       return;
     }

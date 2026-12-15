@@ -69,7 +69,9 @@ const WeekHoursEditor: React.FC<Props> = ({ hours, onChange, disabled, closedLab
 export default WeekHoursEditor;
 
 const HoursList = styled.div`display:flex;flex-direction:column;gap:6px;`;
-const HourRow = styled.div`display:flex;align-items:center;gap:8px;flex-wrap:wrap;`;
+const HourRow = styled.div`display:flex;align-items:center;gap:8px;flex-wrap:wrap;
+  /* 폰: 한 줄로 두고 시간 칸이 줄어든다 — wrap 이 먼저 일어나 끝 시간이 다음 줄로 떨어졌다(2026-12-15 근무 시간 권유 창 실측 · 390px). */
+  @media (max-width:640px){ flex-wrap:nowrap; gap:6px; }`;
 const DayToggle = styled.button<{ $on: boolean }>`
   flex:0 0 56px;height:36px;border-radius:8px;cursor:pointer;font-size:0.8125rem;font-weight:600;
   background:${p => (p.$on ? '#F0FDFA' : '#fff')};color:${p => (p.$on ? '#0F766E' : '#94A3B8')};
@@ -78,6 +80,7 @@ const DayToggle = styled.button<{ $on: boolean }>`
   &:focus-visible{outline:2px solid #14B8A6;outline-offset:2px;}
   @media (max-width:640px){ height:40px; }
 `;
-const Sel = styled.div`flex:0 1 120px;min-width:96px;`;
+const Sel = styled.div`flex:0 1 120px;min-width:96px;
+  @media (max-width:640px){ flex:1 1 0; min-width:80px; max-width:120px; }`;
 const Dash = styled.span`color:#94A3B8;font-size:0.8125rem;`;
-const Closed = styled.span`font-size:0.75rem;color:#94A3B8;`;
+const Closed = styled.span`font-size:0.75rem;color:#94A3B8;white-space:nowrap;flex-shrink:0;`;

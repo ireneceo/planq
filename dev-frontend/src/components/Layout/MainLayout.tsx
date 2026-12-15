@@ -29,6 +29,7 @@ import { useAuthedImageSrc } from '../../hooks/useAuthedImageSrc';
 import FocusWidget from '../Focus/FocusWidget';
 import AttendanceWidget from '../Attendance/AttendanceWidget';   // #208 출퇴근
 import AttendancePromptHost from '../Attendance/AttendancePromptHost';   // «출근하셨어요?» 묻는 창 — 위젯은 여러 벌이라 메인 창 한 곳(AnnouncementBanner 아래)
+import WorkHoursNudgeHost from '../Common/WorkHoursNudgeHost';   // 알림 켠 직후 «근무 시간에만 받을까요?» 한 번(앱·폰 폭 · 직원만)
 import FeatureTourReporter from '../Common/FeatureTourReporter';   // 안내방 «기능 안내» — 연 메뉴 신호만(그리는 것 없음)
 import UsageReporter from '../Common/UsageReporter';   // 사용 통계 신호(접속·메뉴) — 그리는 것 없음
 import PanelHeader, { PanelTitle } from './PanelHeader';
@@ -1089,9 +1090,26 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children, tabMode: tabModeProp 
   // 로그인 직후 자동 push 구독 시도 (Slack 패턴 — granted 면 조용히, default 면 7일 1회 prompt)
   useEffect(() => {
     if (!user?.id) return;
-    import('../../services/push').then(m => {
-      m.autoSubscribeIfPossible().catch(() => null);
-    }).catch(() => null);
+    (async () => {
+      // ★ 2026-12-15 — 권한이 «아직 안 물음» 이었다가 이 호출에서 허락 창이 떠 사람이 «허용» 을 누른 때만
+      //   «사람이 켰다» 신호를 쏜다(근무 시간 권유 — WorkHoursNudgeHost). 앱은 첫 실행 허락 창이 곧 알림 켜기다.
+      //   이미 허용된 기기의 조용한 재구독은 쏘지 않는다.
+      let askedBefore = false;
+      try {
+        if (isNativeApp()) {
+          const { nativePushStatus } = await import('../../services/nativePush');
+          askedBefore = (await nativePushStatus()) === 'prompt';
+        } else if (typeof Notification !== 'undefined') {
+          askedBefore = Notification.permission === 'default';
+        }
+      } catch { askedBefore = false; }
+      const m = await import('../../services/push');
+      const r = await m.autoSubscribeIfPossible().catch(() => null);
+      if (askedBefore && r && r.ok) {
+        const { emitPushEnabledByUser } = await import('../../utils/pushEnabledEvent');
+        emitPushEnabledByUser();
+      }
+    })().catch(() => null);
   }, [user?.id]);
 
   // ★ #424 — 워크스페이스 `admin` 역할(서버 BusinessMember.role)은 **멤버이면서 관리 권한이 있다**.
@@ -2519,7 +2537,7 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children, tabMode: tabModeProp 
         {/* 운영 공지 — 본문 **위**(2026-10-22). 여태 화면 맨 아래 줄이라 닫기(×)가 우하단 도크 버튼 밑에 깔렸다
             (Irene: "공지배너가 사용자가 직접 닫을 수 있는 기능을 넣어두고는 우측 하단 채팅아이콘으로 가려버리는데").
             ChromeOverlays·App.tsx 에서는 뺐다 — 두 곳에 두면 두 번 뜬다. */}
-        <AnnouncementBanner /><AttendancePromptHost /><FeatureTourReporter /><UsageReporter />
+        <AnnouncementBanner /><AttendancePromptHost /><WorkHoursNudgeHost /><FeatureTourReporter /><UsageReporter />
         {/* N+72-6 — 알림 안내 모든 페이지 mount (옛: TodoPage 만). granted-off 자동 silent re-subscribe + iOS 비-PWA 안내 */}
         {/* ★ 안내 배너는 콘텐츠 흐름 안에 둔다 — 화면에 떠 있으면 목록의 마지막 항목을 덮는다
             (2026-08-25: "말풍선 옆이 하얗게 가려진다" 의 정체가 하단 플로팅 설치 배너였다).

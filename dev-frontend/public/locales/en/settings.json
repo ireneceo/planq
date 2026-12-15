@@ -1538,5 +1538,22 @@
     "errOauthOnly": "Accounts that sign in only with Google or Apple have no password, so a key cannot be issued yet.",
     "errTooMany": "Too many attempts. Please try again later.",
     "errGeneric": "Could not issue the key. Please try again later."
+  },
+  "workHoursNudge": {
+    "done": "Notifications are on",
+    "title": "Only during your work hours?",
+    "desc": "Outside work hours, on holidays and on leave, we hold notifications and send one summary when your workday starts. Urgent task requests always come through.",
+    "edit": "Change",
+    "srcAttendance": "From your work schedule",
+    "srcWorkspace": "From workspace hours",
+    "srcDefault": "Default",
+    "brief": "Get a summary of today's work every morning",
+    "on": "Only during work hours",
+    "off": "Any time",
+    "saved": "Saved",
+    "hint": "You can change this anytime in Settings > Notifications",
+    "noDay": "Pick at least one working day",
+    "err": "Couldn't save. Please try again",
+    "noDaySummary": "No working days"
   }
 }
