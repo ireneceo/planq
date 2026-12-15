@@ -70,28 +70,10 @@ async function liveMirrorRows(businessId, driveId, t) {
  *   청구서·회차 세금계산서/현금영수증 · 급여 명세서 · 서명 요청 첨부 스냅샷 · 메일 첨부(주고받은 기록) · 서명 완료 사본.
  *   새 증빙 표가 files.id 를 참조하면 여기에 한 줄 더한다.
  */
+// 증빙 목록은 services/evidenceFiles 한 벌(오래된 파일 정리와 같이 쓴다 — 2026-12-15 Fable §5-2).
+//   표·칸이 없으면(옛 DB) «묶였다» 로 본다 — 틀려도 «반영 안 함» 쪽이 안전하다.
 async function isEvidenceBound(fileId) {
-  const q = async (sql) => {
-    try {
-      const [rows] = await sequelize.query(sql, { replacements: { id: fileId } });
-      return rows.length > 0;
-    } catch (e) {
-      // 표가 없거나 칸이 없으면(옛 DB) «묶였다» 로 본다 — 틀려도 «반영 안 함» 쪽이 안전하다.
-      console.warn('[gdriveMirrorSync] 증빙 확인 실패 — 반영하지 않는다', e.message);
-      return true;
-    }
-  };
-  const checks = [
-    'SELECT 1 FROM invoices WHERE tax_invoice_file_id = :id OR cash_receipt_file_id = :id LIMIT 1',
-    'SELECT 1 FROM invoice_installments WHERE tax_invoice_file_id = :id OR cash_receipt_file_id = :id LIMIT 1',
-    'SELECT 1 FROM payroll_runs WHERE statement_file_id = :id LIMIT 1',
-    'SELECT 1 FROM email_attachments WHERE file_id = :id LIMIT 1',
-    "SELECT 1 FROM signature_requests WHERE JSON_CONTAINS(attachments_snapshot, JSON_OBJECT('file_id', :id)) LIMIT 1",
-    // 서명 완료 문서 «파일로 저장» 사본(2026-11-27, services/signedPdfSave) — 서명본 증빙이라 Drive 고침을 덮어쓰지 않는다.
-    "SELECT 1 FROM files WHERE id = :id AND source_key LIKE 'signed-post:%' LIMIT 1",
-  ];
-  for (const sql of checks) { if (await q(sql)) return true; }
-  return false;
+  return require('./evidenceFiles').isEvidenceBound(fileId);
 }
 
 function md5OfFile(p) {

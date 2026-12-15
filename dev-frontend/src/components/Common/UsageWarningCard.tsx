@@ -9,6 +9,7 @@ import { useTranslation } from 'react-i18next';
 import { purchaseCopyKeys } from '../../utils/purchase';
 import { fetchStatus } from '../../services/plan';
 import { canPurchaseInApp } from '../../utils/purchase';
+import { useAuth } from '../../contexts/AuthContext';
 
 interface UsageBlock {
   members: number;
@@ -38,6 +39,8 @@ interface Props {
 
 const UsageWarningCard: React.FC<Props> = ({ businessId }) => {
   const { t } = useTranslation('common');
+  const { user } = useAuth();
+  const role = user?.business_role;
   const [usage, setUsage] = useState<UsageBlock | null>(null);
   const [limits, setLimits] = useState<PlanLimits | null>(null);
   // 결제 면제 (운영 #275) — 면제 워크스페이스는 체크아웃이 400 이라 업그레이드 CTA 가 막다른 길.
@@ -146,6 +149,18 @@ const UsageWarningCard: React.FC<Props> = ({ businessId }) => {
               <Bar>
                 <BarFill style={{ width: `${Math.min(100, it.pct * 100)}%` }} $danger={over} />
               </Bar>
+              {/* 저장 공간은 막히기 전에 돈 안 드는 길 두 개를 같이 보인다(2026-12-15 · Fable §5-22 — AI 안내는 막혔을 때만) */}
+              {it.key === 'storage' && (role === 'owner' || role === 'admin') && (
+                <StorageHelp data-testid="usagewarn-storage-help">
+                  {role === 'owner' && (
+                    <HelpLinkBtn type="button" data-testid="usagewarn-cleanup"
+                      onClick={() => window.dispatchEvent(new CustomEvent('planq:file-cleanup-open'))}>
+                      {t('usageWarn.cleanup')}
+                    </HelpLinkBtn>
+                  )}
+                  <HelpLink to="/business/settings/storage">{t('usageWarn.drive')}</HelpLink>
+                </StorageHelp>
+              )}
             </Row>
           );
         })}
@@ -243,4 +258,16 @@ const BarFill = styled.div<{ $danger: boolean }>`
   height: 100%;
   background: ${p => p.$danger ? '#DC2626' : '#D97706'};
   transition: width 0.4s ease-out;
+`;
+
+const StorageHelp = styled.div`
+  grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 2px;
+`;
+const HelpLinkBtn = styled.button`
+  background: none; border: 0; padding: 4px 0; min-height: 32px; cursor: pointer;
+  color: #0F766E; font-size: 0.8125rem; font-weight: 600; text-decoration: underline;
+`;
+const HelpLink = styled(Link)`
+  padding: 4px 0; min-height: 32px; display: inline-flex; align-items: center;
+  color: #0F766E; font-size: 0.8125rem; font-weight: 600; text-decoration: underline;
 `;

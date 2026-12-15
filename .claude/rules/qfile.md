@@ -200,3 +200,12 @@ Q file(`ProjectGroups`)과 프로젝트>파일(`FolderTree`)은 **같은 행**�
 - 화면(`DocsTab` 파일 상세): 라디오를 누르는 것만으로는 저장하지 않는다 — «특정 멤버» 는 1명 이상, «특정 프로젝트» 는 프로젝트가 정해졌을 때(소속이 있으면 바로 그 프로젝트). 저장 뒤 값은 서버 응답으로. 공용 `VisibilityField.applyVariant` 는 바꾸지 않았다(문서·업무가 같이 쓴다).
 - 옛 버그로 빠진 소속: `node dev-backend/scripts/restore-file-project-from-audit.js`(읽기만 기본 · `--apply` 는 L1 만, 나머지는 목록 — 소속을 되돌리면 그 프로젝트 고객에게 열린다). 운영 `--apply` 는 Irene 지시 뒤.
 - 회귀 = dev 왕복 스크립트(34항목, 커밋 안 함) + 양성 대조군(옛 access_scope 로 바꾸면 명단 밖 프로젝트 멤버가 보임으로 뒤집힘).
+
+## 오래된 파일 한 번에 정리 — 기간으로 휴지통 (2026-12-15 · Irene «오래된 파일 한번에 지워드려요. 기간 선택해 주시면» · Fable 설계 `docs/LIMIT_HELP_DESIGN.md` §5)
+- 문 `GET /api/files/:biz/cleanup-preview` · `POST /api/files/:biz/cleanup`(`routes/file_cleanup.js`, files.js 앞에 마운트) — **대표만**(플랫폼 관리자 아님) · 판정·실행 `services/fileCleanup.js` 한 곳.
+- 후보 = SQL 술어 하나(fileUsage.summarize 아님 — 200건 상한) · 대표가 읽을 수 있는 것만(`fileListWhereByLevel`, 남의 «나만 보기» 는 수만 센다) · `storage_provider='planq'`.
+- **증빙은 늘 빠진다** — `services/evidenceFiles` 한 벌(Drive 고치기 판정 `gdriveMirrorSync.isEvidenceBound` 도 같이 씀). 증빙 칸이 늘면 여기 한 곳에 더한다.
+- 살아 있는 연결(글 첨부·본문 그림·일정 첨부·project_refs·연락처 사진)도 빠진다. 채팅 첨부는 포함하되 숫자로 경고(«채팅 파일은 남기기» 체크).
+- NULL 칸에 `LIKE` 를 그대로 쓰지 않는다 — `NOT (… LIKE …)` 가 NULL 이 되어 **모든 파일이 빠졌다**(실측). COALESCE 로 감싼다.
+- 30일 하한(워크스페이스 시간대) · 한 번에 500개 한 트랜잭션 · `expected_count` 다르면 409 · 실제 돌려받은 양 = bytes_used 차이 · 감사 `file.cleanup_by_age` 묶음마다 · Drive 회수는 응답 뒤.
+- 화면 `components/Common/FileCleanupModal` — 한도 창(`LimitReachedDialog`)·사용량 경고 카드가 `planq:file-cleanup-open` 신호로 연다.

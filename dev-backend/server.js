@@ -684,6 +684,8 @@ app.use('/api/files', require('./routes/file_trash'));
 app.use('/api/content-trash', require('./routes/content_trash'));
 // 파일 «연결된 곳» 읽기(2026-11-25) — files.js 가 2천 줄이라 따로 둔다(god-file 래칫)
 app.use('/api/files', require('./routes/file_usage'));
+// 오래된 파일 한 번에 정리(2026-12-15) — cleanup-preview·cleanup 이 files.js 의 /:businessId/:id 에 먹히지 않게 앞에 둔다
+app.use('/api/files', require('./routes/file_cleanup'));
 // 열람 요청 · 잠금 줄 · «검색에서 숨김» (2026-11-25 · docs/FILE_SEARCH_DISCOVERY_DESIGN.md)
 app.use('/api/access-requests', require('./routes/access_requests'));
 app.use('/api/files', require('./routes/files'));

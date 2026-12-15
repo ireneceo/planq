@@ -89,7 +89,7 @@ export default function SalePage({ embedded = false }: { embedded?: boolean } = 
   //   관리 행위라 대표·플랫폼 관리자에게만(옛 설정 화면과 같은 선). 멤버는 고객 탭에서도 [응대 추가] 를 본다.
   const canManage = canManageClients(user);   // 프로젝트 > 고객 · 설정 > 구성원·고객 과 같은 술어
   const [clientAddOpen, setClientAddOpen] = useState(false);
-  const [clientAddPrefill, setClientAddPrefill] = useState<{ name?: string; email?: string; company?: string; phone?: string; job_title?: string; department?: string } | null>(null);
+  const [clientAddPrefill, setClientAddPrefill] = useState<{ name?: string; email?: string; company?: string; phone?: string; job_title?: string; department?: string; kind?: 'freelancer' | 'vendor' } | null>(null);
   // 받은 명함에서 왔을 때(내 명함 > 받은 명함 [고객으로 추가] → ?new=1&card=<보관본 id>) — 서버 판정을 드로어에 넘긴다
   const [clientAddFromCard, setClientAddFromCard] = useState<{ savedCardId: number; colleague: boolean; match: CardIntake['match'] } | null>(null);
   // 메일 «고객으로 저장»(?thread=) — 드로어가 그 메일 서명으로 빈 칸을 채운다
@@ -150,7 +150,7 @@ export default function SalePage({ embedded = false }: { embedded?: boolean } = 
     const cardId = Number(searchParams.get('card')) || null;
     setSearchParams((sp) => {
       const out = new URLSearchParams(sp);
-      out.delete('new'); out.delete('email'); out.delete('name'); out.delete('card'); out.delete('thread');
+      out.delete('new'); out.delete('email'); out.delete('name'); out.delete('card'); out.delete('thread'); out.delete('kind');
       return out;
     }, { replace: true });
     if (cardId && businessId) {
@@ -171,7 +171,10 @@ export default function SalePage({ embedded = false }: { embedded?: boolean } = 
     // 메일에서 왔으면(`thread`) 드로어가 그 메일 서명으로 빈 칸을 채운다 — 이메일·이름으로 먼저 연다
     const threadId = Number(searchParams.get('thread')) || null;
     setClientAddFromMail(threadId ? { threadId } : null);
-    setClientAddPrefill({ email: searchParams.get('email') || '', name: searchParams.get('name') || '' });
+    // `kind=freelancer|vendor` — 한도 창 «프리랜서·외부 인력으로 등록» 이 보낸다(2026-12-15). 모르는 값은 버린다.
+    const urlKind = searchParams.get('kind');
+    const kind = urlKind === 'freelancer' || urlKind === 'vendor' ? urlKind : undefined;
+    setClientAddPrefill({ email: searchParams.get('email') || '', name: searchParams.get('name') || '', kind });
     setClientAddOpen(true);
   }, [urlNew, searchParams, setSearchParams, businessId]);
 

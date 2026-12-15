@@ -1230,7 +1230,9 @@
     "storage": "Storage",
     "cue": "Cue monthly actions",
     "qnote": "Q Note monthly minutes",
-    "subtitleOverExempt": "New items are blocked while over the limit. Contact the platform admin to adjust limits."
+    "subtitleOverExempt": "New items are blocked while over the limit. Contact the platform admin to adjust limits.",
+    "cleanup": "Clean up old files at once",
+    "drive": "Connect Google Drive to save space"
   },
   "limit": {
     "current": "Current",
@@ -1262,8 +1264,8 @@
     },
     "storage": {
       "title": "Storage quota exceeded",
-      "desc": "Storage is full. Upgrade your plan or add storage. If you connect Google Drive, files kept in Drive do not use PlanQ storage.",
-      "desc_native": "Storage is full. Remove files you no longer need or contact your workspace admin.",
+      "desc": "You have reached your storage limit.",
+      "desc_native": "You have reached your storage limit.",
       "addon": "Storage add-on: $5/mo for 5GB (₩4,900 in Korea) · or connect Google Drive"
     },
     "fileSize": {
@@ -1273,15 +1275,15 @@
     },
     "cue": {
       "title": "Cue AI monthly limit reached",
-      "desc": "You've used all Cue actions this month. Add capacity or it resets on the 1st.",
-      "desc_native": "You've used all Cue actions this month. They reset on the 1st.",
-      "addon": "Cue add-on: $25/mo for 1,000 actions (₩25,000 in Korea)"
+      "desc": "You've used this month's Cue allowance.",
+      "desc_native": "You've used this month's Cue allowance.",
+      "addon": "Add a pack — 1,000 Cue actions $25/month (billed monthly, cancel anytime)"
     },
     "qnote": {
       "title": "Q Note monthly hours reached",
-      "desc": "You've used all Q Note minutes this month.",
-      "desc_native": "You've used all Q Note minutes this month. They reset on the 1st.",
-      "addon": "Q Note add-on: $10/mo for 10 hours (₩9,900 in Korea)"
+      "desc": "You've used this month's Q Note recording time.",
+      "desc_native": "You've used this month's Q Note recording time.",
+      "addon": "Add a pack — 10 Q Note hours $10/month (billed monthly, cancel anytime)"
     },
     "feature": {
       "title": "Not in your plan",
@@ -1318,6 +1320,35 @@
       "memberHint": "This workspace is on the Free plan. The owner can start a 30-day team trial to invite more people.",
       "cta": "Start 30-day team trial (5 members)",
       "error": "Couldn't start it. Try again shortly or start it from the plan page."
+    },
+    "help": {
+      "storageHead": "Save money — try these before paying",
+      "storageHead_native": "Try these",
+      "cleanupTitle": "Clean up old files at once",
+      "cleanupDesc": "Pick a date and we move every file uploaded before it to the trash in one go. The space comes back right away, and you can restore files during the retention period.",
+      "cleanupMember": "The workspace owner can pick a date and clean up old files at once. Ask your owner to do it.",
+      "cleanupCta": "Pick a date and clean up",
+      "driveTitle": "Connect your company Google Drive",
+      "driveDesc": "Once connected, new files uploaded to projects and chats are stored in Drive and do not use PlanQ storage.",
+      "driveMember": "If an owner or admin connects your company Google Drive, new files uploaded to projects and chats will not use PlanQ storage.",
+      "driveOn": "Drive is already connected. New files in projects and chats go to Drive. The used space is from files uploaded before connecting or outside projects.",
+      "driveCta": "Go to connect Drive",
+      "aiHead": "We can't give you more AI, but you can keep working without it",
+      "noAiTitle": "Work without AI like this",
+      "noAiCue": "Add tasks, events and documents yourself with [+], and save frequent tasks as templates. Write mail replies yourself and use the search bar (⌘K) to find things — none of these use AI.",
+      "noAiCuePhone": "Add tasks, events and documents yourself with [+], and save frequent tasks as templates. Write mail replies yourself and use Search in the menu — none of these use AI.",
+      "noAiQnote": "Write meeting notes in a Q Note memo. You can upload recordings next month to get transcripts.",
+      "resetTitle": "When it refills",
+      "resetDesc": "This month's allowance refills on {{date}}.",
+      "membersHead": "People who don't work with you every day don't need to be members",
+      "externalTitle": "Add freelancers and outside help as clients",
+      "externalDesc": "Add freelancers, contractors and partners as clients (type: Freelancer) — they don't use member seats. You can work together through project chats, assigned tasks and shared documents and files. They don't see internal team chats, internal or confidential material, or settings, and can't create documents. Add them to chat rooms yourself.",
+      "externalLeft": "({{count}} client seats left)",
+      "externalCta": "Add as freelancer",
+      "payHead": "Still not enough? You can pay for more",
+      "payHead_native": "",
+      "freeCueUpgrade": "The Free plan has no add-ons. The cheapest option is Starter ($9/month · 150 Cue actions).",
+      "freeQnoteUpgrade": "The Free plan has no add-ons. The cheapest option is Starter ($9/month · 180 recording minutes)."
     }
   },
   "trialBanner": {
@@ -2673,5 +2704,42 @@
       },
       "qrAlt": "QR code that opens the PlanQ app download page on your phone"
     }
+  },
+  "cleanup": {
+    "title": "Clean up old files",
+    "lead": "Move every file uploaded before the date you pick to the trash at once. The space comes back right away, and you can restore files from the trash.",
+    "periodLabel": "Clean up files older than",
+    "preset": {
+      "6m": "6 months ago",
+      "1y": "1 year ago",
+      "2y": "2 years ago",
+      "custom": "Pick a date"
+    },
+    "beforeHint": "Files uploaded before {{date}}",
+    "keepChat": "Keep files posted in chats",
+    "loading": "Counting files…",
+    "loadError": "Couldn't count files. Please try again shortly.",
+    "tooRecent": "Files from the last month can't be cleaned up. Pick a date on or before {{date}}.",
+    "none": "There are no files to clean up.",
+    "summary": "{{count}} files · {{size}}",
+    "freed": "About {{size}} will come back.",
+    "freedWhy": "If the same file is also used elsewhere, such as in a task, that space doesn't come back.",
+    "chatWarn": "{{count}} of these were posted in chats and will also disappear from {{rooms}} chat rooms.",
+    "chatWarnCustomer": "{{count}} of these were posted in chats and will also disappear from {{rooms}} chat rooms (including {{customer}} client rooms).",
+    "more": "{{count}} more",
+    "kept": "{{count}} files linked to documents, events or billing records will be kept.",
+    "private": "{{count}} files set to someone else's \"Only me\" can't be cleaned up and were left out.",
+    "restoreHint": "You can restore moved files from the trash until {{date}}.",
+    "run": "Move to trash",
+    "runCount": "Move {{count}} files to trash",
+    "close": "Close",
+    "confirmTitle": "Move old files to the trash?",
+    "confirmMsg": "{{count}} files will move to the trash and about {{size}} will come back. {{chat}}You can restore them from the trash until {{date}}.",
+    "confirmChat": "They will also disappear from {{rooms}} chat rooms. ",
+    "confirmOk": "Move",
+    "progress": "Moving {{moved}} of {{total}}…",
+    "done": "Moved {{count}} files to the trash. {{size}} came back.",
+    "changed": "Files changed in the meantime, so we stopped. Check the numbers and try again.",
+    "runError": "Couldn't move the files. Please try again shortly."
   }
 }

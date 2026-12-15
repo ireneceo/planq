@@ -37,7 +37,7 @@ interface Props {
   onClose: () => void;
   businessId: number;
   /** 메일 «고객으로 저장» 등 바깥에서 채워 여는 값 */
-  prefill?: { name?: string; email?: string; company?: string; phone?: string; job_title?: string; department?: string } | null;
+  prefill?: { name?: string; email?: string; company?: string; phone?: string; job_title?: string; department?: string; kind?: Kind } | null;
   /** 받은 명함에서 왔을 때 — 보관본 id 와 서버 판정(동료 명함·이미 있는 고객) */
   fromCard?: { savedCardId: number; colleague: boolean; match: CardIntake['match'] } | null;
   /** 명함 사진에서 왔을 때 — 원본 파일(저장 뒤 그 고객의 파일로 남긴다) · 이미 있는 고객 · 못 읽었을 때 안내 */
@@ -98,11 +98,11 @@ export default function ClientAddDrawer({ open, onClose, businessId, prefill, fr
       setCompany(inviteFor.company_name || '');
       setKind(((inviteFor.kind as Kind) || 'customer'));
     } else {
-      setName(prefill?.name || ''); setEmail(prefill?.email || ''); setCompany(prefill?.company || ''); setKind('customer');
+      setName(prefill?.name || ''); setEmail(prefill?.email || ''); setCompany(prefill?.company || ''); setKind(prefill?.kind || 'customer');
     }
     // ★ 값으로 비교한다 — 부르는 쪽이 객체를 새로 만들어 넘기면 입력 중에 폼이 비워진다
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, inviteFor?.id, prefill?.name, prefill?.email, fromCard?.savedCardId, fromPhoto?.file, fromMail?.threadId]);
+  }, [open, inviteFor?.id, prefill?.name, prefill?.email, prefill?.kind, fromCard?.savedCardId, fromPhoto?.file, fromMail?.threadId]);
 
   // 메일 서명 → 빈 칸 채우기. ★ 사람이 이미 친 칸은 덮지 않는다(읽는 사이 입력을 시작할 수 있다).
   //   위 «처음부터» 효과 뒤에 돈다(같은 렌더의 효과는 적은 순서대로).

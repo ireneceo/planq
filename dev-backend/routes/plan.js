@@ -160,6 +160,9 @@ router.get('/:businessId/status', authenticateToken, checkBusinessAccess, async 
         refund_requested_at: p.refund_requested_at || null,   // 환불 요청 중 — 행에 «요청됨 · 요청 취소» (routes/plan_refund)
       })),
       usage,
+      // 월 몫(Cue·Q note)이 다시 채워지는 시각 — 집계 열쇠가 서버 달력 월(services/plan getCueActionsThisMonth 의 year_month)이라 같은 달력으로 낸다.
+      //   한도 창의 «다음 달 1일에 다시 채워져요» 는 이 값만 읽는다(Fable 2026-12-15 §5-18).
+      usage_resets_at: (() => { const n = new Date(); return new Date(n.getFullYear(), n.getMonth() + 1, 1).toISOString(); })(),
       // 실제로 적용되는 한도(add-on 합산 + 체험 중 비용 캡) — 사용량 막대·경고는 이것을 읽는다.
       //   plan.limits 는 «그 플랜의 정가 한도» 라 체험 중 Cue·녹음 캡(TRIAL_COST_CAPS)을 모른다.
       effective_limits: Object.fromEntries(Object.entries(await planEngine.getEffectiveLimits(businessId))
