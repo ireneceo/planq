@@ -186,6 +186,8 @@ router.delete('/me/external-connections/:id', authenticateToken, async (req, res
     // 사라진 연결을 헛 조회한다. 연결이 없으면 그 목적지도 없다.
     try {
       const { CalendarEventGcalLink } = require('../models');
+      // ★ 링크를 걷기 전에 묘비 — 구글 사본은 남으므로, 다시 연결했을 때 백필이 같은 일정을 한 번 더 올리지 않게(사람이 저장하면 다시 올라간다).
+      if (conn.provider === 'google_calendar') await require('../services/calendarSync').tombstoneConnectionLinks(conn.id);
       await CalendarEventGcalLink.destroy({ where: { connection_id: conn.id, target: 'personal' } });
     } catch (e) { console.warn('[ext-conn delete] 캘린더 링크 정리 실패:', e.message); }
     await conn.destroy();

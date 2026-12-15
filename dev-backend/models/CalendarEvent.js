@@ -48,7 +48,7 @@ CalendarEvent.init({
   //   ★ DB 컬럼만 추가하고 이 필드를 빠뜨리면 값이 undefined 라 토글이 조용히 무시된다.
   gcal_sync_workspace: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: true },
   gcal_sync_personal: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: true },
-  // 묘비 — 개인 구글에서 그 일정이 지워졌다(역동기화 cancelled · update 404/410)는 표시. 2026-12-15 · docs/CALENDAR_DEFAULT_DEST_DESIGN.md 2단계.
+  // 묘비 — 개인 구글 사본이 회수됐다는 표시: 구글에서 지워짐(역동기화 cancelled · update 404/410) · 연결 해제(revoke 뒤라 구글 사본은 남는다) · 권한이 없어 못 지운 채 링크만 걷힘. 2026-12-15 · docs/CALENDAR_DEFAULT_DEST_DESIGN.md 2단계.
   //   이 값이 있으면 개인 캘린더로 다시 올리지 않는다(백필·재시도·팀 백필·예약 전이 모두 — resolveTargets 가 본다).
   //   지우는 곳은 사람이 그 일정을 저장하는 길(화면 PUT·행동 계층 update)뿐 — «다음 저장 때 다시 만들어진다» 는 종전 계약.
   gcal_personal_removed_at: { type: DataTypes.DATE, allowNull: true },

@@ -65,8 +65,8 @@ Meet 계정은 하나면 그것 · 둘 다면 사람이 고른다(서버 `meet_s
 
 **개인 구글 백필·실패 재시도 = `services/calendarPersonalBackfill` 한 곳 (2026-12-15 · 운영 «구글 어디에도 없는» 5건 · Fable 원인·설계 DESIGN-READY · `docs/CALENDAR_DEFAULT_DEST_DESIGN.md` 2단계)** —
 옛 «개인은 백필 안 함 · 비대칭은 의도» 를 뒤집었다(본인이 만든 · 본인이 켠 체크 · 본인이 연결한 캘린더 = 연동 계약 이행).
-- **묘비 `calendar_events.gcal_personal_removed_at`** — 개인 구글에서 지워짐(역동기화 cancelled · update 404/410)을 적는다. 있으면 `resolveTargets` 가 개인 목적지를 빼므로 백필·청소·팀 백필·예약 전이 어느 길도 되살리지 않는다. 지우는 곳은 **사람이 저장하는 길(화면 PUT · `event_actions` update)의 `clearPersonalTombstone` 뿐**. 새 «저장» 길을 만들면 reconcile 앞에 같은 한 줄.
+- **묘비 `calendar_events.gcal_personal_removed_at`** = «개인 사본이 회수됐다 — 자동으로는 다시 올리지 않는다». 적는 곳: 구글에서 지워짐(역동기화 cancelled · update 404/410) · **개인 연결 해제**(`tombstoneConnectionLinks` — revoke 뒤라 구글 사본이 남아, 안 찍으면 재연결 백필이 통째로 중복) · 권한이 없어 못 지운 채 링크만 걷힘(`removeAt` false). 개인 링크를 걷는 새 길을 만들면 묘비를 같이. 있으면 `resolveTargets` 가 개인 목적지를 빼므로 백필·청소·팀 백필·예약 전이 어느 길도 되살리지 않는다. 지우는 곳은 **사람이 저장하는 길(화면 PUT · `event_actions` update)의 `clearPersonalTombstone` 뿐**. 새 «저장» 길을 만들면 reconcile 앞에 같은 한 줄.
 - 방아쇠 ① 개인 google_calendar 연결 콜백 · 동기화 끔→켬(`triggerAfterConnect`, 응답 안 막음, 100건) ② 역동기화 크론 15분 `sweep`(전체 20 · 사람당 10 · 같은 일정 프로세스당 3회 · 실패 뒤 6시간 쉼). 청소는 권한·토큰 오류 연결만 건너뛰고(일시 오류 표시는 재시도 대상), 청소 중 실패는 권한·토큰 계열만 연결에 적는다(`reconcile({authOnlyErrors})`).
-- push 규칙은 `reconcile` 한 벌(actor 안 넘김 — created_by 본인 연결만). 링크 unique 충돌(동시 저장)이면 진 쪽이 방금 넣은 구글 사본을 지운다.
+- push 규칙은 `reconcile` 한 벌(actor 안 넘김 — created_by 본인 연결만). 올리기 직전 행을 다시 읽어 체크 끔·묘비·삭제·이미 링크면 건너뛴다 · 청소에서 목적지 없는 일정은 쉼만 적는다(차례를 막지 않게). 배포 전 운영 후보 수 `scripts/gcal-personal-backfill-preview.sql`. 링크 unique 충돌(동시 저장)이면 진 쪽이 방금 넣은 구글 사본을 지운다.
 - 증거 감사: `calendar.gcal_personal_backfill` · `calendar.gcal_push_failed` · `calendar.gcal_link_dropped`(코드·목적지만 — 제목·원문·이메일 없음). 운영 점검 `gcal-sync-audit.sql` ⑤⑥. 신호 `calendar:sync-changed` 는 `user:<id>` 에만(건수만).
 - 운영 `migrate-calendar-personal-tombstone.js`(배포 슬롯 · 코드보다 먼저). PM2 1개 전제(inFlight·재시도 기록이 메모리).

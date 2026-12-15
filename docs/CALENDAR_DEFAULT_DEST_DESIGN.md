@@ -110,3 +110,9 @@ google_calendar: { synced_to: ['workspace'|'personal'], not_synced_reason: null 
 
 검증 사례: 연결 전 3건(L1 1·L3 2)→콜백 개인 링크 3·L1 팀 0·감사 1 / 두 번·동시 멱등 / 남의 것·sp=0·31일 전·떠난 ws 미대상 / **묘비 양성 대조**(cancelled→재등록 0, NULL 로 되돌리면 1, 사람 저장하면 다시) / insert 1회 실패→청소로 생김 · 영구 400 3회 멈춤·연결 오류 NULL / 백필+PUT 동시 링크 1·구글 1 / #126 L3→L1 팀 0 / 가드.
 운영 영향(보고에 적을 것): 배포 뒤 첫 청소가 알려진 누락 5건을 각자 개인 구글에 올린다 · 85 가 B 였다면 한 번 되살아난다(과거분은 묘비가 없어 못 가름).
+
+### 2단계 Fable 완료 검증 1차 FAIL → 고침 (2026-12-15)
+- **차단:** 연결 해제(DELETE)가 링크만 걷어 재연결 때 백필이 같은 일정을 통째로 다시 올렸다 → 해제 직전 그 연결의 개인 링크 일정에 묘비(`calendarSync.tombstoneConnectionLinks`). 묘비 뜻 = «개인 사본이 회수됐다 — 자동으로는 다시 올리지 않는다».
+- 같은 계열: reconcile 회수에서 쓰기 권한이 없어 구글 사본을 못 지우고 링크만 걷으면(`removeAt` → false) 개인이면 묘비.
+- 비차단 반영: 올리기 직전 `reload`(체크 끔·묘비·삭제·이미 링크면 건너뜀) · 청소의 목적지 없음은 쉼만 적고 차례에서 뺌 · AUTH 정규식에 «Invalid Credentials»(공백) · 후보 서브쿼리 상관 NOT EXISTS · 배포 전 운영 미리보기 `scripts/gcal-personal-backfill-preview.sql`.
+- 시험 2차 14/14(해제→재연결 insert 0 + 대조 3 · 못 지움 → 묘비 + 대조 · 다시 읽기 2 · 목적지 없음 쉼 · 역동기화 cancelled → 묘비·감사 + 청소 안 되살림).

@@ -116,7 +116,8 @@ const keyOf = (t) => `${t.target}:${t.connection_id ?? ''}`;
  */
 // 연결 전체의 «오류» 로 올릴 만한 실패 — 권한·토큰 계열. 주기 청소는 이것만 연결에 기록한다
 //   (일정 하나의 400 이 연결 전체를 «연결 오류» 로 만들면 안 된다 — calendarReverseSync runAll 과 같은 규칙).
-const AUTH_ERR_RE = /invalid_grant|unauthorized|insufficient|invalid_credentials/i;
+// 구글 401 원문은 «Invalid Credentials»(공백) — 밑줄·공백 둘 다 잡는다.
+const AUTH_ERR_RE = /invalid_grant|unauthorized|insufficient|invalid[_ ]credentials/i;
 
 async function recordTargetError(t, err, { authOnly = false } = {}) {
   if (!t) return;
@@ -217,14 +218,15 @@ async function removeAt(link, businessId) {
     const token = businessId
       ? await BusinessCloudToken.findOne({ where: { business_id: businessId, provider: 'gcal' } })
       : null;
-    if (!token || !gcal.hasWriteScope(token.scope)) return;
+    if (!token || !gcal.hasWriteScope(token.scope)) return false;
     const cal = await gcal.getCalendarClient(token);
     await gcal.deleteEvent(cal, link.gcal_event_id, { calendarId: link.gcal_calendar_id || 'primary' });
-    return;
+    return true;
   }
   const conn = await ExternalConnection.findByPk(link.connection_id);
-  if (!conn || !personalCalendar.hasCalendarWrite(conn)) return;
+  if (!conn || !personalCalendar.hasCalendarWrite(conn)) return false;
   await personalCalendar.deleteEvent(conn, link.gcal_event_id, { calendarId: link.gcal_calendar_id || 'primary' });
+  return true;
 }
 
 // ── 증거 남기기 (2026-12-15 · 설계 2단계 7번) ──
@@ -249,6 +251,24 @@ async function markPersonalRemoved(event) {
   if (event.gcal_personal_removed_at) return;
   try { await event.update({ gcal_personal_removed_at: new Date() }, { hooks: false }); }
   catch (e) { console.warn('[calendarSync] 묘비 기록 실패:', e.message); }
+}
+
+/**
+ * 개인 연결을 끊기 직전 — 그 연결로 올라간 일정 전부에 묘비를 찍는다(NULL 인 것만).
+ * 토큰을 revoke 하면 구글 사본은 지울 수 없어 남는다. 링크만 걷고 묘비를 안 찍으면 다시 연결했을 때
+ * 백필이 그 일정을 통째로 한 번 더 올린다(Fable 완료 검증 1차 차단 2026-12-15).
+ * 묘비의 뜻 = «개인 사본이 회수됐다 — 자동으로는 다시 올리지 않는다». 사람이 저장하면 다시 올라간다.
+ */
+async function tombstoneConnectionLinks(connectionId) {
+  if (!connectionId) return 0;
+  const { sequelize } = require('../config/database');
+  const [r] = await sequelize.query(
+    `UPDATE calendar_events e JOIN calendar_event_gcal_links l ON l.event_id = e.id
+        SET e.gcal_personal_removed_at = NOW()
+      WHERE l.connection_id = ? AND l.target = 'personal' AND e.gcal_personal_removed_at IS NULL`,
+    { replacements: [connectionId] },
+  );
+  return (r && r.affectedRows) || 0;
 }
 
 /**
@@ -302,8 +322,10 @@ async function reconcile(event, { businessId, userId, authOnlyErrors = false }) 
       continue;
     }
     try {
-      await removeAt(link, businessId);
+      const gone = await removeAt(link, businessId);
       await link.destroy();
+      // 권한이 없어 구글 사본을 못 지우고 링크만 걷었다 — 개인이면 묘비. 안 찍으면 다음 백필이 «한 번도 안 올라감» 으로 보고 사본을 하나 더 만든다.
+      if (!gone && link.target === 'personal') await markPersonalRemoved(event);
       out.removed++;
     } catch (e) {
       out.errors.push({ stage: 'remove', target: link.target, message: e.message });
@@ -535,5 +557,6 @@ module.exports = {
   removeAt,
   markPersonalRemoved,
   clearPersonalTombstone,
+  tombstoneConnectionLinks,
   AUTH_ERR_RE,
 };

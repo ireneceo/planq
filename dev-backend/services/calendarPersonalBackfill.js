@@ -54,7 +54,7 @@ async function eligibleEvents(userId, limit) {
     booking_status: null,
     start_at: { [Op.gte]: new Date(now - LOOKBACK_DAYS * 86400000) },
     created_at: { [Op.lt]: new Date(now - SETTLE_MS) },
-    id: { [Op.notIn]: sequelize.literal("(SELECT l.event_id FROM calendar_event_gcal_links l WHERE l.target = 'personal')") },
+    [Op.and]: [sequelize.literal("NOT EXISTS (SELECT 1 FROM calendar_event_gcal_links l WHERE l.event_id = `CalendarEvent`.`id` AND l.target = 'personal')")],
   };
   const total = await CalendarEvent.count({ where });
   const rows = total ? await CalendarEvent.findAll({ where, order: [['start_at', 'ASC'], ['id', 'ASC']], limit }) : [];
@@ -84,6 +84,11 @@ async function backfillPersonal(userId, { limit = CONNECT_LIMIT, trigger = 'conn
         const st = retryState.get(ev.id);
         if (st && (st.tries >= RETRY_MAX || st.nextAt > now)) continue;
       }
+      // ★ 막 올리기 직전에 다시 읽는다 — 연결 때 100건이면 수십 초가 걸리고, 그 사이 사람이 고쳤으면 낡은 내용으로 구글을 덮고,
+      //   지웠으면 insert 뒤 링크 FK 가 실패해 구글에 고아가 남는다. 후보 조건을 벗어났으면 건너뛴다.
+      try { await ev.reload(); } catch (_) { continue; }
+      if (!ev.gcal_sync_personal || ev.gcal_personal_removed_at) continue;
+      if (await CalendarEventGcalLink.count({ where: { event_id: ev.id, target: 'personal' } })) continue;
       tried += 1;
       const b = perBiz.get(ev.business_id) || { pushed: 0, failed: 0 };
       try {
@@ -93,7 +98,9 @@ async function backfillPersonal(userId, { limit = CONNECT_LIMIT, trigger = 'conn
         const linked = await CalendarEventGcalLink.count({ where: { event_id: ev.id, target: 'personal' } });
         if (linked > 0) { b.pushed += 1; retryState.delete(ev.id); }
         else if ((r.errors || []).some((e) => e.target === 'personal')) { b.failed += 1; noteFailure(ev.id, now); }
-        // 둘 다 아니면 목적지가 없다(연결 없음·쓰기 권한 없음·동기화 끔) — 실패가 아니다.
+        // 둘 다 아니면 목적지가 없다(연결 없음·쓰기 권한 없음·동기화 끔) — 실패가 아니다. 청소에서는 쉼만 적는다
+        //   (안 적으면 그런 일정이 앞자리를 차지해 진짜 실패 건이 영영 차례를 못 받는다 · 팀 링크 헛 갱신도 15분마다 나간다).
+        else if (useRetryState) { tried -= 1; noteRest(ev.id, now); }
       } catch (e) {
         b.failed += 1; noteFailure(ev.id, now);
         console.warn('[personalBackfill] 일정', ev.id, '실패:', e.message);
@@ -117,6 +124,12 @@ async function backfillPersonal(userId, { limit = CONNECT_LIMIT, trigger = 'conn
   } finally {
     inFlight.delete(userId);
   }
+}
+
+function noteRest(eventId, now) {
+  const st = retryState.get(eventId) || { tries: 0, nextAt: 0 };
+  st.nextAt = now + RETRY_REST_MS;
+  retryState.set(eventId, st);
 }
 
 function noteFailure(eventId, now) {
