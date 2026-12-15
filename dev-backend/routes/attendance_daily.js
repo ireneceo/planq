@@ -27,12 +27,19 @@ router.get('/stats/daily', authenticateToken, async (req, res, next) => {
         || await AttendanceDay.findOne({ where: { business_id: businessId, user_id: userId }, attributes: ['id'] });
       if (!m) return errorResponse(res, 'not_found', 404);
     }
-    const month = /^\d{4}-\d{2}$/.test(String(req.query.month || ''))
-      ? String(req.query.month)
-      : (await A.todayFor(businessId)).slice(0, 7);
-    const from = `${month}-01`;
-    const [y, mo] = month.split('-').map(Number);
-    const to = new Date(Date.UTC(y, mo, 0)).toISOString().slice(0, 10);
+    // 기간 — from&to(통계 › 기간 선택, 최대 366일) 또는 month(옛 호출 그대로)
+    let from; let to; let month = null;
+    if (req.query.from || req.query.to) {
+      from = String(req.query.from || ''); to = String(req.query.to || '');
+      const R = require('../services/attendanceReport');
+      if (!R.isRealDate(from) || !R.isRealDate(to) || from > to) return errorResponse(res, 'invalid_range', 400);
+      if (R.daysBetween(from, to) > R.MAX_REPORT_DAYS) return errorResponse(res, 'range_too_long', 400);
+    } else {
+      month = /^\d{4}-\d{2}$/.test(String(req.query.month || '')) ? String(req.query.month) : (await A.todayFor(businessId)).slice(0, 7);
+      from = `${month}-01`;
+      const [y, mo] = month.split('-').map(Number);
+      to = new Date(Date.UTC(y, mo, 0)).toISOString().slice(0, 10);
+    }
     const tz = await A.workspaceTz(businessId);
     const data = await dailyRows({ businessId, userId, from, to, tz });
     return successResponse(res, { month, from, to, user_id: userId, ...data });

@@ -18,7 +18,6 @@ const A = require('../services/attendanceTransition');
 const F = require('../services/attendanceFix');
 const PU = require('../services/attendancePunctuality');   // 고정 근무 지각·미출근 판정(유연이면 null) — docs/ATTENDANCE_FIXED_SCHEDULE_DESIGN.md
 const TR = require('../services/attendanceTracking');   // 멤버별 «출퇴근 안 함» — docs/ATTENDANCE_MEMBER_TRACKING_DESIGN.md
-const { ymd } = require('../utils/datetime');
 
 const clockLimiter = rateLimit({
   windowMs: 60 * 1000, max: 10,
@@ -297,158 +296,45 @@ router.get('/days/:id/events', authenticateToken, async (req, res, next) => {
 });
 
 router.use(require('./attendance_daily'));   // GET /stats/daily — 한 사람 한 달 날짜별(#477)
+router.use(require('./attendance_report'));   // GET /report · /report/records — 기간·묶기·기록부(통계 › 근태·휴가)
 // ─── GET /stats — 월별 통계 (§8.1) ──────────────────────────────
 // owner/admin 은 전원, member 는 본인만. member 가 남의 수치를 보는 길은 여기에도 없다.
-//
-// ★ overtime 은 **참고치**다. 법정 연장근로가 아니라 "그날 기준시간을 얼마나 넘겼나" 일 뿐이고,
-//   유연근무라 어떤 날은 넘고 어떤 날은 모자란 것이 정상이다. 화면 라벨에도 그렇게 적는다.
+// ★ 숫자는 services/attendanceReport(dayFacts → aggregate 'user') 한 벌 — /report·/stats/daily 와 같은 식(2026-12-15 Fable 설계).
+//   응답 모양은 그대로(members·departments·month·from·to·scope) — 휴가 사용만 «날짜별 배분» 으로 고쳤다(월 경계 휴가가 양쪽 달에 통째로 들어가던 결함).
+// ★ overtime 은 **참고치**다 — 법정 연장근로가 아니라 "그날 기준시간을 얼마나 넘겼나" 일 뿐이다.
 router.get('/stats', authenticateToken, async (req, res, next) => {
   try {
     const businessId = Number(req.query.business_id);
     const scope = await requireMember(req, res, businessId);
     if (!scope) return;
-    const month = /^\d{4}-\d{2}$/.test(String(req.query.month || ''))
-      ? String(req.query.month)
-      : (await A.todayFor(businessId)).slice(0, 7);
+    const month = /^\d{4}-\d{2}$/.test(String(req.query.month || '')) ? String(req.query.month) : (await A.todayFor(businessId)).slice(0, 7);
     const from = `${month}-01`;
-    const to = (() => {
-      const [y, m] = month.split('-').map(Number);
-      const d = new Date(Date.UTC(y, m, 0));     // 그 달의 마지막 날
-      return d.toISOString().slice(0, 10);
-    })();
-
+    const [y, m] = month.split('-').map(Number);
+    const to = new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10);
     const manager = isManager(scope);
-    const where = { business_id: businessId, work_date: { [Op.between]: [from, to] } };
-    if (!manager) where.user_id = req.user.id;
-
-    const days = await AttendanceDay.findAll({
-      where,
-      attributes: ['id', 'user_id', 'work_date', 'clock_in_at', 'clock_out_at', 'work_total_sec', 'break_total_sec', 'auto_closed', 'close_confirmed_at', 'place', 'place_reason', 'place_reason_due'],
-    });
-
-    const memberWhere = { business_id: businessId, removed_at: null };
-    if (!manager) memberWhere.user_id = req.user.id;
-    const members = await BusinessMember.findAll({
-      where: memberWhere,
-      attributes: ['user_id', 'department_id', 'attendance_tracked'],   // 기준 근무시간은 services/attendanceDaily 가 읽는다
-    });
-    const byUser = new Map(members.map((m) => [m.user_id, m]));
-
-    // 승인된 휴가 — 유급·무급을 나눠 센다(무급은 잔여를 깎지 않는다).
-    const leaveWhere = {
-      business_id: businessId, status: 'approved',
-      start_date: { [Op.lte]: to }, end_date: { [Op.gte]: from },
-    };
-    if (!manager) leaveWhere.user_id = req.user.id;
-    const leaves = await LeaveRequest.findAll({
-      where: leaveWhere,
-      attributes: ['user_id', 'leave_type', 'days_charged'],
-    });
-
-    // 자정 분할(auto_midnight) 이벤트 — 00:00 출근·24:00 퇴근은 사람이 찍은 시각이 아니라 날짜 경계다.
-    //   그 날의 출근이 전부 자정 이어받기면 근무일로 세지 않고(전날의 꼬리), 평균 출근·퇴근 표본에서도 뺀다.
-    //   근무·휴게 초 합은 그대로(분할은 합을 보존한다). docs/ATTENDANCE_MIDNIGHT_SPLIT_DESIGN.md §2-5
-    const dayIds = days.map((d) => d.id);
-    const midEvents = dayIds.length ? await AttendanceEvent.findAll({
-      // 스코프: attendance_day_id 는 위에서 business_id 로 고른 하루들이다.
-      where: { attendance_day_id: { [Op.in]: dayIds }, superseded_at: null, kind: { [Op.in]: ['clock_in', 'clock_out'] } },
-      attributes: ['attendance_day_id', 'kind', 'at', 'source'],
-      order: [['at', 'ASC'], ['id', 'ASC']],
-    }) : [];
-    const evByDay = new Map();
-    for (const e of midEvents) {
-      if (!evByDay.has(e.attendance_day_id)) evByDay.set(e.attendance_day_id, []);
-      evByDay.get(e.attendance_day_id).push(e);
-    }
-    const isMid = (e) => e.source === 'auto_midnight';
-
-    const acc = new Map();
-    const row = (uid) => {
-      if (!acc.has(uid)) {
-        acc.set(uid, {
-          user_id: uid, work_days: 0, work_sec: 0, break_sec: 0,
-          overtime_sec: 0, auto_closed_count: 0,
-          in_minutes: [], out_minutes: [],
-          leave_used_paid: 0, leave_used_unpaid: 0,
-          department_id: byUser.get(uid)?.department_id || null,
-        });
-      }
-      return acc.get(uid);
-    };
-    // 워크스페이스 tz 벽시계 분 — 서버 로컬 시각이 아니다(지각 판정과 같은 기준, 설계 §3).
-    const tz = await A.workspaceTz(businessId);
-    const minutesOf = (dt) => (dt ? PU.wallOf(dt, tz).min : null);
-    const pj = await PU.judgeDays({ businessId, userIds: manager ? null : [req.user.id], from, to });
-    const otOf = await require('../services/attendanceDaily').loadOvertime({ businessId, userIds: [...new Set(days.map((d) => d.user_id))], from, to });   // «기준 초과» 한 곳 — 날짜별(/stats/daily)과 같은 함수(#477·#479: 기준 = 근무 일정 or 멤버 «하루 근무시간»)
-    for (const d of days) {
-      const r = row(d.user_id);
-      const evs = evByDay.get(d.id) || [];
-      const ins = evs.filter((e) => e.kind === 'clock_in');
-      const hasMidIn = ins.some(isMid);
-      const onlyMidIn = ins.length > 0 && ins.every(isMid);
-      if (!onlyMidIn) r.work_days += 1;
-      r.work_sec += Number(d.work_total_sec || 0);
-      r.break_sec += Number(d.break_total_sec || 0);
-      // «확인 안 된 자동 마감» 만 품질 신호로 센다 — 본인이 «맞아요» 했거나 고친 날은 문제가 아니다(설계 §4.3).
-      if (d.auto_closed && !d.close_confirmed_at) r.auto_closed_count += 1;
-      r.overtime_sec += otOf(d.user_id, ymd(d.work_date), d.work_total_sec, d.break_total_sec);
-      // 평균 출근 — 자정 이어받기가 있는 날은 첫 «사람의» 출근, 없으면 표본에서 뺀다.
-      const firstRealIn = hasMidIn ? (ins.find((e) => !isMid(e))?.at || null) : d.clock_in_at;
-      const mi = minutesOf(firstRealIn);
-      if (mi !== null) r.in_minutes.push(mi);
-      // 평균 퇴근 — 퇴근 시각이 자정 마감 그 자체면 뺀다(그 뒤 진짜 퇴근을 찍었으면 그 값은 쓴다).
-      const midOutAt = evs.filter((e) => e.kind === 'clock_out' && isMid(e)).map((e) => new Date(e.at).getTime());
-      const outIsMid = d.clock_out_at && midOutAt.includes(new Date(d.clock_out_at).getTime());
-      const mo = outIsMid ? null : minutesOf(d.clock_out_at);
-      if (mo !== null) r.out_minutes.push(mo);
-    }
-    for (const l of leaves) {
-      const r = row(l.user_id);
-      if (l.leave_type === 'paid') r.leave_used_paid += Number(l.days_charged || 0);
-      else r.leave_used_unpaid += Number(l.days_charged || 0);
-    }
-
-    for (const [key, p] of pj.results) if (p) row(Number(key.split('|')[0]));   // 고정 근무인데 기록이 하나도 없는 사람(미출근만)도 표에 나오게
-    const avg = (arr) => {
-      if (!arr.length) return null;
-      const m = Math.round(arr.reduce((s, v) => s + v, 0) / arr.length);
-      return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
-    };
+    const R = require('../services/attendanceReport');
+    const { facts, people, judge } = await R.dayFacts({ businessId, userIds: manager ? null : [req.user.id], from, to, tz: await A.workspaceTz(businessId) });
+    const { rows } = R.aggregate(facts, 'user', { people, judge, from, to, weeks: new Map() });
     const round1 = (n) => Math.round(n * 10) / 10;
-    const out = [...acc.values()].map((r) => ({
-      user_id: r.user_id,
-      department_id: r.department_id,
-      work_days: r.work_days,
-      work_hours: round1(r.work_sec / 3600),
-      break_hours: round1(r.break_sec / 3600),
-      overtime_hours: round1(r.overtime_sec / 3600),
-      avg_clock_in: avg(r.in_minutes),
-      avg_clock_out: avg(r.out_minutes),
-      auto_closed_count: r.auto_closed_count, tracked: byUser.get(r.user_id)?.attendance_tracked !== false,   // false = «출퇴근 안 함»(지각 칸 null 과 구별)
-      leave_used_paid: round1(r.leave_used_paid),
-      leave_used_unpaid: round1(r.leave_used_unpaid),
-      ...PU.statsOf(pj.results, r.user_id, from, to), ...require('../services/attendanceOffice').statsOf(days, r.user_id),   // 고정 근무 지각·조퇴·미출근(유연이면 null) · 사무실 밖 n일(판정 없으면 office_days null)
+    const out = rows.map((r) => ({
+      user_id: r.user_id, department_id: r.department_id, work_days: r.work_days,
+      work_hours: round1(r.work_sec / 3600), break_hours: round1(r.break_sec / 3600), overtime_hours: round1(r.overtime_sec / 3600),
+      avg_clock_in: r.avg_clock_in, avg_clock_out: r.avg_clock_out, auto_closed_count: r.auto_closed_count, tracked: r.tracked,
+      leave_used_paid: round1(r.leave_used_paid), leave_used_unpaid: round1(r.leave_used_unpaid),
+      applicable_days: r.applicable_days, late_count: r.late_count, late_minutes: r.late_minutes, early_count: r.early_count,
+      early_minutes: r.early_minutes, no_show_count: r.no_show_count, excused_count: r.excused_count,
+      ...Object.fromEntries(Object.entries(r).filter(([k]) => k.startsWith('office_') || k.startsWith('outside_') || k === 'unknown_days')),
     })).sort((a, b) => b.work_hours - a.work_hours);
-
     // 부서 롤업 — 부서가 없는 멤버는 묶지 않는다(없는 소속을 만들어내지 않는다).
     const deptAcc = new Map();
     for (const r of out) {
       if (!r.department_id) continue;
       const d = deptAcc.get(r.department_id) || { department_id: r.department_id, members: 0, work_hours: 0, overtime_hours: 0, leave_used_paid: 0 };
-      d.members += 1;
-      d.work_hours += r.work_hours;
-      d.overtime_hours += r.overtime_hours;
-      d.leave_used_paid += r.leave_used_paid;
+      d.members += 1; d.work_hours += r.work_hours; d.overtime_hours += r.overtime_hours; d.leave_used_paid += r.leave_used_paid;
       if (r.late_count !== null) { d.late_count = (d.late_count || 0) + r.late_count; d.no_show_count = (d.no_show_count || 0) + r.no_show_count; }
       deptAcc.set(r.department_id, d);
     }
-    const departments = [...deptAcc.values()].map((d) => ({
-      ...d,
-      work_hours: round1(d.work_hours),
-      overtime_hours: round1(d.overtime_hours),
-      leave_used_paid: round1(d.leave_used_paid),
-    }));
-
+    const departments = [...deptAcc.values()].map((d) => ({ ...d, work_hours: round1(d.work_hours), overtime_hours: round1(d.overtime_hours), leave_used_paid: round1(d.leave_used_paid) }));
     return successResponse(res, { month, from, to, scope: manager ? 'team' : 'me', members: out, departments });
   } catch (err) { next(err); }
 });

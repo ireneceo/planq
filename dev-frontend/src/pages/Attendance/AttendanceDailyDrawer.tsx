@@ -1,4 +1,4 @@
-// 한 사람 × 한 달 날짜별 근태 — 통계 › 근태·휴가 «날짜별» (2026-12-15 운영 피드백 #477 · 기준은 근무 일정을 따른다 #479)
+// 한 사람 × 한 달(또는 통계 화면의 기간) 날짜별 근태 — 통계 › 근태·휴가 «날짜별» (2026-12-15 운영 피드백 #477 · 기준은 근무 일정을 따른다 #479)
 //
 // 고객 요청: 직원 한 명의 한 달을 날짜별로 — 퇴근 시각 · 그날 기준 초과(연장) 시간 · 월 합계.
 //   API GET /api/attendance/stats/daily (수식은 월 표와 한 함수 — 합계 = 월 표 «기준 초과»).
@@ -38,23 +38,30 @@ interface Props {
   userId: number | null;
   name: string;
   month: string;
+  /** 통계 화면의 기간(일·주·기간) — 주면 그 기간을 보여 주고, 한 달 전체면 종전처럼 달 넘기기(2026-12-15 §12) */
+  range?: { from: string; to: string };
   onClose: () => void;
 }
 
-export const AttendanceDailyDrawer: React.FC<Props> = ({ bizId, userId, name, month: initialMonth, onClose }) => {
+export const AttendanceDailyDrawer: React.FC<Props> = ({ bizId, userId, name, month: initialMonth, range, onClose }) => {
   const { t, i18n } = useTranslation('attendance');
   const [month, setMonth] = useState(initialMonth);
   const [data, setData] = useState<DailyData | null>(null);
   const [failed, setFailed] = useState(false);
 
+  // 기간이 꼭 한 달(1일~말일)이면 달 넘기기, 아니면 그 기간 고정
+  const wholeMonth = !range || (range.from.endsWith('-01') && range.from.slice(0, 7) === range.to.slice(0, 7)
+    && range.to === new Date(Date.UTC(Number(range.to.slice(0, 4)), Number(range.to.slice(5, 7)), 0)).toISOString().slice(0, 10));
+  const rangeFrom = range?.from; const rangeTo = range?.to;
   useEffect(() => { setMonth(initialMonth); }, [initialMonth, userId]);
 
   const load = useCallback(async () => {
     if (!userId) return;
-    const r = await apiFetch(`/api/attendance/stats/daily?business_id=${bizId}&user_id=${userId}&month=${month}`);
+    const q = wholeMonth ? `month=${month}` : `from=${rangeFrom}&to=${rangeTo}`;
+    const r = await apiFetch(`/api/attendance/stats/daily?business_id=${bizId}&user_id=${userId}&${q}`);
     const j = await r.json().catch(() => null);
     if (r.ok && j?.success) { setData(j.data); setFailed(false); } else { setFailed(true); }
-  }, [bizId, userId, month]);
+  }, [bizId, userId, month, wholeMonth, rangeFrom, rangeTo]);
 
   useEffect(() => { setData(null); void load(); }, [load]);
   useVisibilityRefresh(load);
@@ -113,11 +120,15 @@ export const AttendanceDailyDrawer: React.FC<Props> = ({ bizId, userId, name, mo
         <Title data-testid="attn-daily-title">{t('daily.title', { name })}</Title>
       </DetailDrawer.Header>
       <DetailDrawer.Body>
-        <MonthNav>
-          <ActionButton tone="secondary" size="sm" aria-label={t('stats.prevMonth') as string} onClick={() => setMonth(shiftMonth(month, -1))}>‹</ActionButton>
-          <MonthLabel data-testid="attn-daily-month">{month}</MonthLabel>
-          <ActionButton tone="secondary" size="sm" aria-label={t('stats.nextMonth') as string} onClick={() => setMonth(shiftMonth(month, 1))}>›</ActionButton>
-        </MonthNav>
+        {wholeMonth ? (
+          <MonthNav>
+            <ActionButton tone="secondary" size="sm" aria-label={t('stats.prevMonth') as string} onClick={() => setMonth(shiftMonth(month, -1))}>‹</ActionButton>
+            <MonthLabel data-testid="attn-daily-month">{month}</MonthLabel>
+            <ActionButton tone="secondary" size="sm" aria-label={t('stats.nextMonth') as string} onClick={() => setMonth(shiftMonth(month, 1))}>›</ActionButton>
+          </MonthNav>
+        ) : (
+          <MonthNav><MonthLabel data-testid="attn-daily-month">{t('report.weekOf', { from: (rangeFrom || '').replace(/-/g, '.'), to: (rangeTo || '').replace(/-/g, '.') })}</MonthLabel></MonthNav>
+        )}
         {failed ? <Empty>{t('daily.loadFailed')}</Empty> : data === null ? null : (
           <>
             <Summary data-testid="attn-daily-summary">

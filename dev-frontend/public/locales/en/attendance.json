@@ -558,5 +558,137 @@
     "dayOff": "Day off",
     "hoursShort": "{{h}}h",
     "unpunched": "(excl. {{len}} unrecorded break)"
+  },
+  "report": {
+    "view": {
+      "label": "View",
+      "summary": "Summary",
+      "ledger": "Records"
+    },
+    "unit": {
+      "label": "Period unit",
+      "day": "Day",
+      "week": "Week",
+      "month": "Month",
+      "range": "Range"
+    },
+    "prev": "Previous",
+    "next": "Next",
+    "today": "Today",
+    "thisPeriod": "Current",
+    "from": "Start date",
+    "to": "End date",
+    "weekOf": "{{from}} – {{to}}",
+    "group": {
+      "label": "Group by",
+      "user": "By person",
+      "day": "By day",
+      "week": "By week",
+      "month": "By month"
+    },
+    "filter": {
+      "search": "Search name",
+      "dept": "Department · team",
+      "person": "People",
+      "status": "Status",
+      "more": "Filters",
+      "allTeams": "All of {{dept}}",
+      "clear": "Clear filters"
+    },
+    "status": {
+      "late": "Late",
+      "early": "Left early",
+      "no_show": "No-show",
+      "leave": "Leave",
+      "overtime": "Over basis",
+      "off_work": "Work on days off",
+      "auto_closed": "Unconfirmed auto clock-out",
+      "outside": "Outside office",
+      "working": "Working now"
+    },
+    "sort": {
+      "label": "Sort",
+      "work_desc": "Most hours",
+      "name": "Name",
+      "overtime_desc": "Most over basis",
+      "late_desc": "Most late",
+      "days_desc": "Most days",
+      "date_desc": "Newest date",
+      "date_asc": "Oldest date"
+    },
+    "card": {
+      "work": "Total hours worked",
+      "attend": "People · days worked",
+      "attendValue": "{{people}} people · {{days}} days",
+      "avg": "Avg hours per person-day",
+      "overtime": "Over basis",
+      "overtimePeople": "{{count}} people",
+      "punct": "Late · early · no-show",
+      "leave": "Leave used",
+      "leaveValue": "{{days}} days",
+      "leaveUnpaid": "incl. {{days}} unpaid"
+    },
+    "col": {
+      "avgWork": "Daily avg",
+      "offWork": "Work on days off",
+      "weeksOver": "Weeks 52h+",
+      "period": "Period",
+      "people": "People",
+      "workSum": "Total hours",
+      "avgPerson": "Avg per person",
+      "leaveDays": "Leave (days)",
+      "date": "Date",
+      "name": "Name",
+      "dept": "Department",
+      "basis": "Basis",
+      "status": "Status",
+      "weekDays": "{{count}} d · {{len}}",
+      "weekCount": "{{count}} wk"
+    },
+    "total": "Total",
+    "removed": "(former member)",
+    "noDept": "No department",
+    "weekRefHint": "“Weeks 52h+” is a reference number based on recorded hours (Mon–Sun, breaks excluded). It is not a legal overtime determination.",
+    "weekBadge": "52h+",
+    "empty": "No records in this period.",
+    "noMatch": "No one matches these filters.",
+    "loadFailed": "Couldn't load. Please try again in a moment.",
+    "rangeTooLong": "You can view up to 366 days at a time.",
+    "csv": "CSV (Excel)",
+    "csvBusy": "Exporting…",
+    "csvFailed": "Could not create the CSV. Please try again in a moment.",
+    "pageOf": "{{page}} / {{pages}}",
+    "records": "{{count}} records",
+    "ledgerHint": "To fix records or approve leave and corrections, use Attendance management.",
+    "goManage": "Open attendance management",
+    "openRow": "View records for this period",
+    "leaveUnit": {
+      "full_day": "Full-day leave",
+      "half_am": "Morning half-day",
+      "half_pm": "Afternoon half-day",
+      "half": "Half-day",
+      "hours": "Hourly leave {{h}}h"
+    },
+    "kind": {
+      "schedule": "Work schedule",
+      "member": "Daily hours",
+      "off": "Day off"
+    },
+    "csvCol": {
+      "minutes": "{{label}} (min)",
+      "hours": "{{label}} (h)",
+      "days": "{{label}} (days)",
+      "count": "{{label}} (count)",
+      "weekday": "Weekday",
+      "nextDay": "Clock-out next day",
+      "basisKind": "Basis type",
+      "leaveKind": "Leave",
+      "place": "Place",
+      "autoClosed": "Auto clock-out",
+      "paidLeave": "Paid leave (days)",
+      "unpaidLeave": "Unpaid leave (days)",
+      "excused": "Excused",
+      "yes": "Yes"
+    }
   }
 }

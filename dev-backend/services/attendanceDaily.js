@@ -16,10 +16,9 @@
 // 자정 분할(auto_midnight): 00:00 출근·24:00 퇴근은 사람이 찍은 시각이 아니라 날짜 경계 — 그 칸은 «이어짐» 으로 표시한다
 //   (월 통계 평균 출퇴근 표본에서 빼는 것과 같은 판정). 근무·휴게 초는 그대로(분할은 합을 보존한다).
 const { Op } = require('sequelize');
-const { AttendanceDay, AttendanceEvent, BusinessMember } = require('../models');
+const { BusinessMember } = require('../models');
 const PU = require('./attendancePunctuality');
 const S = require('./attendanceSchedule');
-const { ymd } = require('../utils/datetime');
 
 /**
  * 그날 기준 — 순수 함수(검산 사례를 DB 없이 돌릴 수 있게).
@@ -88,11 +87,10 @@ async function loadBasis({ businessId, userIds, from, to }) {
   });
 }
 
-const hhmm = (min) => `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
-
 /**
- * 한 사람 × 한 달 날짜별 행. 호출부가 권한(관리자 or 본인)과 business_id 를 확인한 뒤 부른다.
- * @returns {{ daily_work_hours:number, days:object[], totals:object }}
+ * 한 사람 × 기간 날짜별 행 — services/attendanceReport.dayFacts 의 한 사람 래퍼(2026-12-15 Fable 설계: 수식 한 벌).
+ *   기록이 있는 날만(드로어 표). 호출부가 권한(관리자 or 본인)과 business_id 를 확인한 뒤 부른다.
+ * @returns {{ daily_work_hours:number, basis_uniform:object|null, days:object[], totals:object }}
  */
 async function dailyRows({ businessId, userId, from, to, tz }) {
   const member = await BusinessMember.unscoped().findOne({
@@ -100,58 +98,20 @@ async function dailyRows({ businessId, userId, from, to, tz }) {
     attributes: ['daily_work_hours'],
   });
   const dailyHours = Number(member?.daily_work_hours) || 8;
-  const basisOf = await loadBasis({ businessId, userIds: [userId], from, to });
-  const days = await AttendanceDay.findAll({
-    where: { business_id: businessId, user_id: userId, work_date: { [Op.between]: [from, to] } },
-    attributes: ['id', 'work_date', 'clock_in_at', 'clock_out_at', 'work_total_sec', 'break_total_sec', 'auto_closed', 'close_confirmed_at'],
-    order: [['work_date', 'ASC'], ['id', 'ASC']],
-  });
-  const ids = days.map((d) => d.id);
-  const evs = ids.length ? await AttendanceEvent.findAll({
-    // 스코프: attendance_day_id 는 위에서 business_id·user_id 로 고른 하루들이다.
-    where: { attendance_day_id: { [Op.in]: ids }, superseded_at: null, kind: { [Op.in]: ['clock_in', 'clock_out'] }, source: 'auto_midnight' },
-    attributes: ['attendance_day_id', 'kind', 'at'],
-  }) : [];
-  const midAt = { clock_in: new Map(), clock_out: new Map() };
-  for (const e of evs) {
-    const m = midAt[e.kind];
-    if (!m.has(e.attendance_day_id)) m.set(e.attendance_day_id, []);
-    m.get(e.attendance_day_id).push(new Date(e.at).getTime());
-  }
-  const isMidAt = (kind, dayId, at) => !!at && (midAt[kind].get(dayId) || []).includes(new Date(at).getTime());
-
-  const rows = days.map((d) => {
-    const workDate = ymd(d.work_date);
-    const inIsMid = isMidAt('clock_in', d.id, d.clock_in_at);
-    const outIsMid = isMidAt('clock_out', d.id, d.clock_out_at);
-    const wIn = d.clock_in_at ? PU.wallOf(d.clock_in_at, tz) : null;
-    const wOut = d.clock_out_at ? PU.wallOf(d.clock_out_at, tz) : null;
-    const work = Number(d.work_total_sec || 0);
-    const brk = Number(d.break_total_sec || 0);
-    const basis = basisOf(userId, workDate);
-    const ot = overtimeOf(work, brk, basis);
-    return {
-      work_date: workDate,
-      clock_in: wIn ? hhmm(wIn.min) : null,
-      clock_in_continued: !!inIsMid,             // 전날에서 자정을 넘어 이어진 근무
-      clock_out: wOut ? hhmm(wOut.min) : null,
-      clock_out_next_day: !!(wOut && wOut.date > workDate),
-      clock_out_continued: !!outIsMid,           // 자정에서 끊어 다음 날로 이어짐
-      open: !d.clock_out_at,                     // 아직 퇴근 안 함(오늘 근무 중)
-      break_sec: brk,
-      work_sec: work,
-      basis_kind: basis.kind,
-      basis_sec: basis.basis_sec,
-      deemed_break_sec: basis.deemed_break_sec,
-      unpunched_break_sec: ot.unpunched_break_sec,
-      sched_start: basis.sched_start,
-      sched_end: basis.sched_end,
-      overtime_sec: ot.overtime_sec,
-      auto_closed: !!(d.auto_closed && !d.close_confirmed_at),
-    };
-  });
+  const { facts } = await require('./attendanceReport').dayFacts({ businessId, userIds: [userId], from, to, tz });
+  const rows = facts.filter((f) => f.has_record && f.user_id === userId).map((f) => ({
+    work_date: f.work_date,
+    clock_in: f.clock_in, clock_in_continued: f.clock_in_continued,   // 전날에서 자정을 넘어 이어진 근무
+    clock_out: f.clock_out, clock_out_next_day: f.clock_out_next_day,
+    clock_out_continued: f.clock_out_continued,                       // 자정에서 끊어 다음 날로 이어짐
+    open: f.open,                                                     // 아직 퇴근 안 함(오늘 근무 중)
+    break_sec: f.break_sec, work_sec: f.work_sec,
+    basis_kind: f.basis_kind, basis_sec: f.basis_sec, deemed_break_sec: f.deemed_break_sec,
+    unpunched_break_sec: f.unpunched_break_sec, sched_start: f.sched_start, sched_end: f.sched_end,
+    overtime_sec: f.overtime_sec, auto_closed: f.auto_closed,
+  }));
   const sum = (k) => rows.reduce((s, r) => s + r[k], 0);
-  // 그 달 근무 기록이 있는 날의 기준이 모두 같으면 그 값(드로어 머리 한 줄) · 아니면 null(행마다 «기준» 칸)
+  // 기간 안 근무 기록이 있는 날의 기준이 모두 같으면 그 값(드로어 머리 한 줄) · 아니면 null(행마다 «기준» 칸)
   const sig = (r) => `${r.basis_kind}|${r.basis_sec}|${r.deemed_break_sec}|${r.sched_start}|${r.sched_end}`;
   const uniform = rows.length && rows.every((r) => sig(r) === sig(rows[0])) ? {
     kind: rows[0].basis_kind, basis_sec: rows[0].basis_sec, deemed_break_sec: rows[0].deemed_break_sec,
