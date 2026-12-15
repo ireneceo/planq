@@ -574,6 +574,8 @@ const ARTICLES = [
         'Leave the owner empty to follow the project settings: the project default owner, then the PM, then the creator. The owner field previews who will actually be assigned.'),
       p('프로젝트 업무 추가에서는 업무 그룹(추진과제)·반복(정기 업무)·설명을 함께 지정할 수 있습니다. 반복은 마감일이 있어야 켜집니다.',
         'When adding a task inside a project you can also set the work group (workstream), recurrence, and a description. Recurrence requires a due date.'),
+      p('중요한 업무는 **마감 알림**을 켤 수 있습니다 — 업무 추가 창이나 업무 상세의 «마감 알림» 칸에서 당일 아침·1일 전·2일 전·7일 전(모두 오전 9시, 워크스페이스 시간대)을 고릅니다. 기본은 꺼져 있고, 마감일이 있어야 고를 수 있습니다. 알림은 담당자와 알림을 켠 사람에게 가고, 완료된 업무에는 가지 않습니다.',
+        'For important tasks you can turn on a **due reminder** — in the add-task form or the task detail «Due reminder» field, pick the morning of the due date, 1, 2, or 7 days before (all at 9 AM, workspace time zone). It is off by default and needs a due date. The reminder goes to the owner and the person who turned it on, and not to finished tasks.'),
       note('마감이 지나면 빨간 뱃지로 표시되고, 마감 연장은 담당자 이상만 가능합니다.',
         'Overdue tasks show a red badge; only the owner or above can extend a due date.'),
       note('다른 사람을 담당자로 직접 지정하면 예상 시간은 그 사람이 정하도록 비워집니다 — 요청받은 사람이 자기 일정에 맞춰 채웁니다. 반복 주기는 요청하는 사람이 정할 수 있습니다.',
