@@ -559,7 +559,7 @@ const cases = {
     const tok = `ha${crypto.randomBytes(16).toString('hex')}`;
     await M.BusinessMember.create({ business_id: Y.biz.id, user_id: null, role: 'member', invite_token: tok, invite_email: `x-${stamp}@hm.invalid`, invited_at: new Date() });
     const { finishOauthLogin } = require(`${BE}/routes/oauth/finish`);
-    const run = async (tag, redirect) => {
+    const run = async (tag, redirect, intent = null) => {
       const email = `ha-${stamp}-${tag}@hm.invalid`;
       const req = {
         headers: { 'accept-language': 'ko-KR', 'user-agent': 'health-access' }, body: {}, query: {}, cookies: {},
@@ -570,7 +570,7 @@ const cases = {
       let target = null;
       const res = { req, cookie() {}, clearCookie() {}, redirect(a, b) { target = b === undefined ? a : b; return this; }, status() { return this; }, json() { return this; }, send() { return this; }, set() { return this; } };
       const before = (await sequelize.query('SELECT COUNT(*) n FROM businesses'))[0][0].n;
-      await finishOauthLogin(req, res, { provider: 'google', profile: { subject: `ha-${stamp}-${tag}`, email, name: `ha ${tag}` }, native: false, pairId: null, logTag: 'health-access', redirect });
+      await finishOauthLogin(req, res, { provider: 'google', profile: { subject: `ha-${stamp}-${tag}`, email, name: `ha ${tag}` }, native: false, pairId: null, logTag: 'health-access', redirect, intent });
       const after = (await sequelize.query('SELECT COUNT(*) n FROM businesses'))[0][0].n;
       const user = await M.User.findOne({ where: { email } });
       if (user) {
@@ -588,7 +588,12 @@ const cases = {
     assert(bm && bm.user_id === inv.user.id, '초대 멤버십에 새 사용자가 안 붙었다');
     const u = await M.User.findByPk(inv.user.id);
     assert(u.active_business_id === Y.biz.id, `active ${u.active_business_id} (기대 ${Y.biz.id})`);
-    const ctl = await run('ctl', null);
+    // 2026-12-15 (운영 — 초대받은 회사 메일 계정을 두고 개인 gmail 로 빈 계정이 생겼다 · Fable 설계 D1):
+    //   로그인 화면에서 시작한(intent 없음·redirect 없음) 미가입 외부 로그인은 만들지 않고 «새 계정 만들기 전 확인» 으로 간다.
+    //   가입 화면(intent=signup)만 바로 만든다 — 그래서 대조군은 intent=signup 으로 잰다.
+    const login = await run('login', null);
+    assert(!login.user && login.delta === 0 && /^\/oauth\/new-account\?token=/.test(login.target || ''), `로그인 화면 미가입 — 계정을 만들지 않고 확인 화면이어야: user=${!!login.user} ${login.target}`);
+    const ctl = await run('ctl', null, 'signup');
     // 일반 신규 가입은 «가입 완료» 착지(/register?done=1)를 지나 앱으로 간다 — 가입 전환 측정(2026-10-17, docs/MARKETING_TRACKING_DESIGN.md §3-3).
     //   초대 가입은 위처럼 /invite/… 그대로(전환으로 세지 않는다).
     // 2026-11-06 설계 D1(docs/SIGNUP_START_JOIN_DESIGN.md): 가입은 계정만 — 일반 가입도 워크스페이스 +0, 만들기는 /welcome 에서.
@@ -596,7 +601,7 @@ const cases = {
     assert(ctl.user && ctl.delta === 0 && ctl.target === '/register?done=1&method=google', `대조군 — redirect 없으면 계정만(워크스페이스 +0)·가입 완료 착지 여야: +${ctl.delta} ${ctl.target}`);
     const ctlBm = await M.BusinessMember.count({ where: { user_id: ctl.user.id } });
     assert(ctlBm === 0, `대조군 — 일반 가입이 어떤 워크스페이스 멤버십 ${ctlBm}개를 얻었다`);
-    return `초대 모드: 워크스페이스 +0 · 멤버십 연결 · active=초대 워크스페이스 · 착지 /invite/… | 대조군: +0 · 멤버십 0 · /register?done=1`;
+    return `초대 모드: 워크스페이스 +0 · 멤버십 연결 · active=초대 워크스페이스 · 착지 /invite/… | 로그인 화면 미가입: 계정 0 · /oauth/new-account | 대조군(가입 화면): +0 · 멤버십 0 · /register?done=1`;
   },
 
   // ─── 0-F invite 3: state 가 redirect 를 나른다 · 열린 리다이렉트 차단 ───

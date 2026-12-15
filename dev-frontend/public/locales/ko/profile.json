@@ -322,7 +322,12 @@
     "disconnectConfirmLogin": "«{{label}}» 로 더 이상 로그인할 수 없습니다.",
     "disconnectConfirmPersonal": "«{{label}}» 연결이 끊깁니다. 다시 쓰려면 새로 연결해야 합니다.",
     "cancel": "취소",
-    "calendarListLoad": "구글 캘린더 목록 불러오기"
+    "calendarListLoad": "구글 캘린더 목록 불러오기",
+    "linkDone": "Google 계정을 연결했어요. 다음부터 «Google로 계속» 으로 바로 로그인할 수 있어요.",
+    "linkTakenOther": "이 Google 계정은 이미 다른 PlanQ 계정에 연결돼 있어 연결하지 않았어요.",
+    "linkFailed": "Google 계정을 연결하지 못했어요. 다시 해 주세요.",
+    "linkSuggest": "다음부터 Google 로 바로 들어오려면 아래 [Google 계정 연결] 을 눌러 이 계정에 붙여 두세요.",
+    "linkHasOther": "이 계정에는 이미 다른 Google 계정이 연결돼 있어요. 바꾸려면 먼저 아래에서 연결을 해제해 주세요."
   },
   "accountDeletion": {
     "title": "계정 삭제",

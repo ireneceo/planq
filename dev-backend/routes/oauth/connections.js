@@ -5,7 +5,7 @@ const { authenticateToken } = require('../../middleware/auth');
 // CLAUDE.md — 모든 GET list 는 parsePagination + paginatedResponse (unbounded 응답 차단).
 //   `data` 는 여전히 배열이라 기존 화면(ProfileIntegrationsPage 가 r2.data 를 그대로 쓴다)은 무변경.
 const { parsePagination, paginatedResponse } = require('../../middleware/errorHandler');
-const { peekConfirm, consumeConfirm, issueSessionCookie } = require('./core');
+const { peekConfirm, consumeConfirm, issueSessionCookie, LINK_COOKIE } = require('./core');
 
 module.exports = function registerConnectionRoutes(router) {
 // ─── N+70 Task 62 — Connect Confirm 흐름 + Settings API ─────────
@@ -120,11 +120,20 @@ router.get('/oauth-connections', authenticateToken, async (req, res) => {
 // POST /api/auth/oauth-connections/google/initiate — 로그인된 사용자가 Settings 에서 Google 연결 시작
 // audit-exempt: 동의 화면 주소만 만든다 — 연결은 connect-confirm 이 남긴다
 router.post('/oauth-connections/google/initiate', authenticateToken, async (req, res) => {
-  // state 에 user_id 추가 — callback 에서 분기 2 거치지 않고 직접 연결
-  // 단순화 — 기존 initiate 그대로 사용. callback 시 email 매칭으로 attach.
-  // 향후: state encode user_id 로 명시 attach
+  // state 에 user_id 를 싣는다 — callback 이 분기 2(이메일 매칭)를 거치지 않고 이 사람에게 직접 붙인다(2026-12-15).
   try {
-    const { url } = await googleOauthLogin.buildAuthUrl();
+    // 2026-12-15 — 로그인한 이 사람에게 붙인다(이메일이 달라도). 이 브라우저에 묶음 쿠키를 심고 state 엔 해시만.
+    //   콜백(routes/oauth/login.js linkGoogleToSignedInUser)이 쿠키가 맞을 때만 붙인다.
+    const crypto = require('crypto');
+    const ephemeral = require('../../services/ephemeralStore');
+    const secret = crypto.randomBytes(24).toString('base64url');
+    res.cookie(LINK_COOKIE, secret, {
+      httpOnly: true, secure: process.env.NODE_ENV === 'production',
+      sameSite: 'lax', path: '/api/auth', maxAge: 10 * 60 * 1000,
+    });
+    const { url } = await googleOauthLogin.buildAuthUrl(null, {
+      link: { user_id: req.user.id, bind_hash: ephemeral.hashSecret(`link:${req.user.id}`, secret) },
+    });
     res.json({ success: true, data: { auth_url: url } });
   } catch (e) {
     res.status(500).json({ success: false, message: 'initiate_failed' });

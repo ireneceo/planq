@@ -26,5 +26,6 @@ require('./oauth/login')(router);        // /google/initiate · /google/callback
 require('./oauth/pairing')(router);      // /google/pair/start · /google/pair/status · /google/claim · /google/native-exchange
 require('./oauth/connections')(router);  // /google/connect-confirm{,/info} · /oauth-connections ×3
 require('./oauth/apple')(router);        // /oauth-providers · /apple/initiate · /apple/callback (2026-09-21)
+require('./oauth/pending')(router);      // /oauth/pending-signup{,/info} — 새 계정 만들기 전 확인 (2026-12-15)
 
 module.exports = router;

@@ -258,6 +258,16 @@ const WelcomePage: React.FC = () => {
             <CardTitle>{t('invites.title')}</CardTitle>
             {loadErr && <ErrText>{t('invites.loadFailed')}</ErrText>}
             {!loadErr && invites && invites.length === 0 && <Empty>{t('invites.empty')}</Empty>}
+            {/* 초대받은 메일이 따로 있는데 다른 메일(개인 gmail 등)로 들어온 경우 — 2026-12-15 운영 사고. 지금 어느 메일로
+                로그인했는지 보여 주고 바꿔 들어갈 문을 둔다(다른 계정의 존재는 알리지 않는다 — 자기 이메일만). */}
+            {!loadErr && invites && !invites.some((r) => !r.expired) && (
+              <OtherEmailLine data-testid="welcome-other-email">
+                <span>{t('invites.otherEmail', { email: user?.email || '' })}</span>
+                <SecondaryBtn type="button" onClick={() => { void logout(); }} data-testid="welcome-other-email-login">
+                  {t('invites.otherEmailBtn')}
+                </SecondaryBtn>
+              </OtherEmailLine>
+            )}
             {(invites || []).map((r) => {
               const k = `${r.type}:${r.id}`;
               const st = rowState[k] || {};
@@ -485,4 +495,10 @@ const SecondaryBtn = styled.button`
   padding: 0 14px; min-height: 36px; font-size: 0.8125rem; font-weight: 600; color: #334155;
   background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 8px; cursor: pointer;
   &:hover:not(:disabled) { background: #F8FAFC; } &:disabled { opacity: 0.5; cursor: not-allowed; }
+`;
+const OtherEmailLine = styled.div`
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  margin-top: 4px; padding: 10px 12px; border-radius: 8px; background: #F8FAFC;
+  font-size: 0.8125rem; line-height: 1.6; color: #475569;
+  span { flex: 1 1 240px; min-width: 0; overflow-wrap: anywhere; }
 `;

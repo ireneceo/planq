@@ -41,7 +41,9 @@ EphemeralToken.init({
       // meet_draft — 일정 저장 전 만든 Meet 링크 초안(2시간 · 청소 cron 이 구글 일정 삭제). 운영 migrate-event-invite.js
       'meet_draft',
       // chat_meeting — 채팅 «+ 화상 미팅» 한 번 요청 원장(중복 클릭 멱등 · 30분). 운영 migrate-event-invite.js
-      'chat_meeting'),
+      'chat_meeting',
+      // oauth_pending_signup — 아무 계정과도 안 맞는 외부 로그인을 새로 만들기 전에 묻는 1회용 토큰(15분 · routes/oauth/pending.js). 운영 migrate-oauth-pending.js
+      'oauth_pending_signup'),
     allowNull: false,
   },
   // 조회 키. pairId · jti · confirm token 등. **비밀이 아닌 것만** 여기 온다.

@@ -18,6 +18,7 @@ import PageShell from '../../components/Layout/PageShell';
 import TrustNote from '../../components/Common/TrustNote';
 import { Section, SectionTitle, SectionSub, Empty, ConnList, ConnRow, ConnIcon, ConnInfo, ConnTitle, ConnSub, ConnMeta, ConnActions, DangerBtn } from './integrationStyles';
 import ConnectedAiAppsSection from './ConnectedAiAppsSection';
+import GoogleLinkNotice from './GoogleLinkNotice';
 import { useAuth, apiFetch } from '../../contexts/AuthContext';
 import { useTimeFormat } from '../../hooks/useTimeFormat';
 import { useOauthPopupDone } from '../../hooks/useOauthPopupDone';
@@ -315,6 +316,7 @@ const ProfileIntegrationsPage: React.FC = () => {
         <TrustNote spot="integrations" />
       </IntroCard>
       {errorMsg && <ErrorBanner>{errorMsg}</ErrorBanner>}
+      {!loading && <GoogleLinkNotice hasGoogle={oauthConns.some(c => c.provider === 'google')} />}
 
       {/* ─── 로그인 (OauthConnection) ─── */}
       <Section>

@@ -43,8 +43,69 @@ async function consumeConfirm(token) {
   return removed === 1 ? payload : null;
 }
 
+// ── 새 계정 만들기 전 확인(끼움 화면) — 2026-12-15 운영 사고(초대받은 회사 메일 계정이 있는데 개인 gmail 로
+//   구글 로그인 → 빈 새 계정) 뒤 Fable 설계 판정(D1·D5). 로그인 화면에서 시작한 구글·애플 로그인이
+//   **아무 계정과도 안 맞으면 바로 만들지 않고** 묻는다. 15분 · 1회 소비(POST) · info 는 peek.
+//   ★ payload 에 user_id 는 없다 — 이 토큰으로는 어떤 기존 계정에도 붙일 수 없다(계정 탈취 길을 만들지 않는다).
+//   ★ 웹은 이 브라우저에 묶는다 — 콜백 응답이 HttpOnly 쿠키 `oauth_pend`(비밀) 를 심고 payload 에는 해시만.
+//     네이티브는 쿠키가 시스템 브라우저 → 앱 WebView 로 넘어오지 않아 면제(connect-confirm 토큰과 같은 수준).
+const PENDING_KIND = 'oauth_pending_signup';
+const PENDING_TTL_MS = 15 * 60 * 1000;
+const PENDING_COOKIE = 'oauth_pend';
+const PENDING_MAX_ATTEMPTS = 10;
+
+/** 끼움 토큰을 만든다. 웹이면 묶음 쿠키를 심는다. 토큰 문자열을 돌려준다. */
+async function stashPending(res, data) {
+  const crypto = require('crypto');
+  const token = crypto.randomBytes(24).toString('base64url');
+  const payload = { ...(data || {}) };
+  delete payload.bind_hash;
+  if (!payload.native) {
+    const secret = crypto.randomBytes(24).toString('base64url');
+    payload.bind_hash = ephemeral.hashSecret(token, secret);
+    res.cookie(PENDING_COOKIE, secret, {
+      httpOnly: true, secure: process.env.NODE_ENV === 'production',
+      sameSite: 'lax', path: '/api/auth', maxAge: PENDING_TTL_MS,
+    });
+  }
+  await ephemeral.set(PENDING_KIND, token, payload, PENDING_TTL_MS);
+  return token;
+}
 /**
- * **"이 code 를 지금 처음 쓴다" 를 원자적으로 주장한다.** 처음이면 true, 이미 쓰였으면 false.
+ * 끼움 토큰을 읽는다(소비하지 않음). 없음·만료·묶음 불일치·시도 초과면 null.
+ *   시도는 매번 센다(info·create 둘 다) — 토큰당 10회.
+ */
+async function peekPending(req, token) {
+  if (!token || typeof token !== 'string' || token.length > 191) return null;
+  const row = await ephemeral.get(PENDING_KIND, token);
+  if (!row || !row.payload) return null;
+  const n = await ephemeral.bumpAttempts(PENDING_KIND, token);
+  if (n !== null && n > PENDING_MAX_ATTEMPTS) return null;
+  const p = row.payload;
+  if (!p.native) {
+    const secret = req.cookies && req.cookies[PENDING_COOKIE];
+    if (!secret || !p.bind_hash || !ephemeral.safeEqual(ephemeral.hashSecret(token, secret), p.bind_hash)) return null;
+  }
+  return p;
+}
+/** 만들기·취소가 눌리면 한 번만 소비한다(동시 둘이면 한쪽만 payload). */
+async function consumePending(req, token) {
+  const p = await peekPending(req, token);
+  if (!p) return null;
+  const removed = await ephemeral.consume(PENDING_KIND, token);
+  return removed === 1 ? p : null;
+}
+function clearPendingCookie(res) {
+  res.clearCookie(PENDING_COOKIE, { path: '/api/auth' });
+}
+
+// ── 로그인한 사람이 구글을 «자기 계정에» 연결하기(설정 › 연결 · 끼움 화면 «다른 메일로 로그인» 뒤 안내) ──
+//   Fable D2: 무인증 토큰으로 OauthConnection 을 만드는 길은 두지 않는다. 연결은 **로그인된 세션이 시작한
+//   흐름**뿐 — initiate(인증)가 state 에 user_id 를 싣고 이 브라우저에 `oauth_link` 쿠키를 심는다.
+//   콜백은 쿠키 해시가 맞을 때만 그 사용자에 붙인다(남이 만든 연결 링크를 눌러도 붙지 않는다).
+const LINK_COOKIE = 'oauth_link';
+
+/** **"이 code 를 지금 처음 쓴다" 를 원자적으로 주장한다.** 처음이면 true, 이미 쓰였으면 false.
  *
  * ★ 2026-09-10 Fable FAIL — 예전엔 `has()` 로 검사하고 `set()` 으로 표시하는 **두 문장**이었다.
  *   그 사이에 창이 있어 **같은 jti 로 동시에 두 번 교환하면 둘 다 통과했다**(실측: issued 2회)
@@ -126,6 +187,7 @@ async function issueSessionCookie(req, res, user, { method = 'oauth' } = {}) {
 
 module.exports = {
   stashConfirm, peekConfirm, consumeConfirm, claimNativeCodeOnce,
+  stashPending, peekPending, consumePending, clearPendingCookie, PENDING_COOKIE, LINK_COOKIE,
   isNativeOAuth, issueNativeOAuthCode,
   buildRedirectTarget, issueSessionCookie, safeRedirectPath, inviteTokenOf,
 };

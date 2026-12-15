@@ -600,6 +600,7 @@ const RegisterPage: React.FC = () => {
             dividerLabel={t('register.or', { defaultValue: '또는' }) as string}
             redirect={redirectParam}
             plan={null}
+            intent="signup"
           />
 
           {/* 안심 한 줄 — 문구 원천 common.trust 한 벌(docs/TRUST_SERVICES_DESIGN.md D2) */}

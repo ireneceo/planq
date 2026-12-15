@@ -5,8 +5,8 @@
 //
 // ★ 로그인과 회원가입은 **같은 엔드포인트**를 쓴다. 백엔드 `/api/auth/google/callback` 이
 //   3분기로 갈린다 — ①이미 연결된 구글 계정이면 로그인 ②같은 이메일의 기존 계정이 있으면
-//   연결 확인 페이지 ③둘 다 없으면 **신규 가입**(사용자 + 워크스페이스 + Cue + 14일 trial).
-//   그래서 회원가입 화면에서도 같은 버튼이면 충분하다 — 별도 가입 경로를 만들 필요가 없다.
+//   연결 확인 페이지 ③둘 다 없으면 — 가입 화면(intent=signup)이면 **신규 가입**, 로그인 화면이면 먼저 묻는다
+//   (/oauth/new-account · 2026-12-15). 그래서 회원가입 화면은 intent="signup" 을 넘긴다.
 //
 // ★ 노출 스위치는 `GOOGLE_AUTH_ENABLED` 하나다. Google OAuth 검증 승인(2026-08-24) 으로 켜져 있다.
 //   다시 꺼야 할 일이 생기면 여기 한 줄만 false 로 되돌린다.
@@ -47,9 +47,12 @@ interface Props {
   /** 가입 화면에서 고른 체험 플랜(starter|basic|pro) — 새로 가입하는 경우에만 서버가 쓴다(2026-10-09).
    *  서버가 체험 대상 코드만 받고, 없으면 starter. 로그인 화면은 넘기지 않는다. */
   plan?: string | null;
+  /** 'signup' = 가입 화면에서 시작(안 맞는 계정이면 바로 만든다). 없으면 로그인 — 안 맞으면 서버가 먼저 묻는다
+   *  (/oauth/new-account, 2026-12-15 — 초대받은 계정을 두고 다른 메일로 빈 계정이 생기던 것). */
+  intent?: 'signup' | null;
 }
 
-const GoogleAuthButton: React.FC<Props> = ({ onStart, disabled, withDivider = true, dividerLabel, redirect, plan }) => {
+const GoogleAuthButton: React.FC<Props> = ({ onStart, disabled, withDivider = true, dividerLabel, redirect, plan, intent }) => {
   // 시작 URL — 네이티브는 client=native 만, 웹은 redirect 가 있으면 붙인다
   const startUrl = (provider: 'google' | 'apple') => {
     const base = `/api/auth/${provider}/initiate`;
@@ -57,6 +60,7 @@ const GoogleAuthButton: React.FC<Props> = ({ onStart, disabled, withDivider = tr
     if (usesSystemBrowserAuth()) q.set('client', 'native');   // 폰 앱·데스크탑 앱 — 시스템 브라우저 + 앱 복귀
     else if (redirect) q.set('redirect', redirect);
     if (plan) q.set('plan', plan);
+    if (intent === 'signup') q.set('intent', 'signup');
     const qs = q.toString();
     return qs ? `${base}?${qs}` : base;
   };

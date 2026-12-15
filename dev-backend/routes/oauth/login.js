@@ -2,13 +2,46 @@
 // 라우터를 **새로 만들지 않는다** — auth_oauth.js 가 준 하나에 그대로 등록해
 // 등록 순서와 마운트 지점(server.js `/api/auth`)을 분리 전과 동일하게 유지한다.
 const jwt = require('jsonwebtoken');
-const { User } = require('../../models');
+const { User, OauthConnection } = require('../../models');
 const googleOauthLogin = require('../../services/google_oauth_login');
 const { logOauthFailure } = require('../../utils/oauthLog');
 const {
-  claimNativeCodeOnce, isNativeOAuth, buildRedirectTarget, issueSessionCookie, safeRedirectPath,
+  claimNativeCodeOnce, isNativeOAuth, buildRedirectTarget, issueSessionCookie, safeRedirectPath, LINK_COOKIE,
 } = require('./core');
 const { finishOauthLogin, failLogin } = require('./finish');
+
+/**
+ * 로그인한 사람(initiate 를 부른 세션)의 계정에 이 구글 계정을 붙인다 — Fable D2(2026-12-15).
+ *   묶음 쿠키(oauth_link)가 state 의 해시와 맞을 때만. 안 맞으면 null(호출부가 보통 로그인으로 넘어간다).
+ *   이미 다른 사람에게 붙은 구글이면 붙이지 않는다(옮기지 않는다 — 그 사람의 로그인 수단을 빼앗는다).
+ */
+async function linkGoogleToSignedInUser(req, res, link, profile) {
+  const ephemeral = require('../../services/ephemeralStore');
+  const secret = req.cookies && req.cookies[LINK_COOKIE];
+  if (!secret || !ephemeral.safeEqual(ephemeral.hashSecret(`link:${link.user_id}`, secret), link.bind_hash)) return null;
+  res.clearCookie(LINK_COOKIE, { path: '/api/auth' });
+  // ★ true 를 돌려준다 — res.redirect 는 undefined 를 돌려주므로 그 값을 그대로 돌려주면 호출부가 «안 보냄» 으로 읽고
+  //   로그인 3분기로 계속 흘러가 이미 보낸 응답에 쿠키를 또 쓴다(ERR_HTTP_HEADERS_SENT · 남는 세션 행 · 거절된 시도가 남의 계정 갱신
+  //   — Fable 완료 검증 1차 FAIL 2026-12-15). 호출부도 res.headersSent 로 한 번 더 끊는다.
+  const back = (q) => { res.redirect(303, `/profile/integrations?${q}`); return true; };
+  const user = await User.findByPk(link.user_id);
+  if (!user || user.status !== 'active' || user.is_ai || user.is_guest) return back('oauth_link_error=account_unavailable');
+  const taken = await OauthConnection.findOne({ where: { provider: 'google', subject: profile.google_sub } });
+  if (taken && taken.user_id !== user.id) return back('oauth_link_error=already_linked_other');
+  const existing = await OauthConnection.findOne({ where: { user_id: user.id, provider: 'google' } });
+  // 이미 다른 구글이 붙어 있으면 말없이 바꾸지 않는다 — 해제는 설정 화면에서 사람이 한다(Fable 완료 검증 비차단 1).
+  if (existing && existing.subject !== profile.google_sub) return back('oauth_link_error=already_has_google');
+  const prevEmail = existing ? existing.email : null;
+  const fields = { subject: profile.google_sub, email: profile.email, display_name: profile.name || null, picture: profile.picture || null, last_used_at: new Date() };
+  if (existing) await existing.update(fields);
+  else await OauthConnection.create({ user_id: user.id, provider: 'google', connected_at: new Date(), ...fields });
+  require('../../services/auditService').logAudit(req, {
+    action: 'oauth_connection.connect', targetType: 'User', targetId: user.id, userId: user.id, businessId: null,
+    oldValue: existing ? { provider: 'google', email: prevEmail } : null,
+    newValue: { provider: 'google', email: profile.email, updated_existing: !!existing, via: 'signed_in_link' },
+  });
+  return back('linked=google');
+}
 
 module.exports = function registerLoginRoutes(router) {
 // 1. Google OAuth 시작
@@ -33,7 +66,9 @@ router.get('/google/initiate', async (req, res) => {
     const redirect = req.query.client === 'native' ? null : safeRedirectPath(req.query.redirect);
     // 가입 화면에서 고른 체험 플랜 — 체험 대상 코드만 싣는다(그 밖은 버리고 기본 starter, 2026-10-09)
     // 체험 플랜은 가입이 아니라 «시작하기»(/welcome) 의 만들기에서 고른다(docs/SIGNUP_START_JOIN_DESIGN.md D1)
-    const { url } = await googleOauthLogin.buildAuthUrl(pair, { redirect });
+    // 가입 화면에서 시작했는가 — 안 맞는 계정이면 가입 화면은 바로 만들고, 로그인 화면은 먼저 묻는다(finish.js, 2026-12-15).
+    const intent = req.query.intent === 'signup' ? 'signup' : null;
+    const { url } = await googleOauthLogin.buildAuthUrl(pair, { redirect, intent });
     return res.redirect(302, url);
   } catch (e) {
     return res.redirect(302, buildRedirectTarget({ ok: false, error: e.message }));
@@ -67,8 +102,15 @@ router.get('/google/callback', async (req, res) => {
       logOauthFailure('auth/google callback', 'email_not_verified', logCtx);
       return failGoogle(req, res, 'email_not_verified');
     }
+    // 로그인한 사람이 자기 계정에 구글을 붙이는 흐름(설정 › 연결) — 이 브라우저의 묶음 쿠키가 맞을 때만.
+    //   쿠키가 없으면(앱: 시스템 브라우저로 나갔다 옴) 종전대로 보통 로그인 3분기로 간다 — 아무것도 붙이지 않는다.
+    if (stateEntry.link) {
+      const linked = await linkGoogleToSignedInUser(req, res, stateEntry.link, profile);
+      if (linked || res.headersSent) return;
+    }
     return await finishOauthLogin(req, res, {
       provider: 'google',
+      intent: stateEntry.intent,
       profile: {
         subject: profile.google_sub, email: profile.email, name: profile.name,
         picture: profile.picture, locale: profile.locale,

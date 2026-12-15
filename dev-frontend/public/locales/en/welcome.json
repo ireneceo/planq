@@ -23,7 +23,9 @@
     "quota": "No seats left right now. Let the owner of {{workspace}} know.",
     "failed": "Couldn't join. Please try again shortly.",
     "project": "Project “{{name}}”",
-    "loadFailed": "Couldn't load your invitations."
+    "loadFailed": "Couldn't load your invitations.",
+    "otherEmail": "You're signed in as {{email}}. If you were invited but don't see it here, sign in again with the email address the invitation was sent to.",
+    "otherEmailBtn": "Sign in with another email"
   },
   "create": {
     "title": "Create a new workspace",

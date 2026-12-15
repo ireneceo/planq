@@ -72,6 +72,7 @@ const NativeReturnPage = lazyRetry(() => import('./pages/Login/NativeReturnPage'
 const DevLoginPage = lazyRetry(() => import('./pages/Login/DevLoginPage'));
 const DownloadAppPage = lazyRetry(() => import('./pages/DownloadApp/DownloadAppPage'));
 const OauthConnectConfirmPage = lazyRetry(() => import('./pages/Login/OauthConnectConfirmPage'));
+const OauthNewAccountPage = lazyRetry(() => import('./pages/Login/OauthNewAccountPage'));
 const QNotePage = lazyRetry(() => import('./pages/QNote/QNotePage'));
 // 사이클 N+17 hotfix — 메모 분리 창 전용 minimal page (MainLayout 우회)
 const MemoStandalonePage = lazyRetry(() => import('./pages/QNote/MemoStandalonePage'));
@@ -325,6 +326,7 @@ function ShellApp() {
         <Route path="/oauth/callback" element={<OAuthCallbackPage />} />
         <Route path="/dev-login" element={<DevLoginPage />} />
         <Route path="/oauth/connect-confirm" element={<OauthConnectConfirmPage />} />
+        <Route path="/oauth/new-account" element={<OauthNewAccountPage />} />
         <Route path="/register" element={<I18nReady ns={['auth', 'errors', 'common', 'landing']}><RegisterPage /></I18nReady>} />
         {/* 추천 링크 — 코드를 브라우저에 들고 가입/시작하기로(2026-12-08 리퍼럴) */}
         <Route path="/r/:code" element={<ReferralLanding />} />

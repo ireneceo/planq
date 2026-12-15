@@ -18,7 +18,7 @@ const { sendNativeReturn } = require('../../utils/nativeReturn');
 const { logOauthFailure } = require('../../utils/oauthLog');
 const oauthPairing = require('../../services/oauthPairing');
 const {
-  stashConfirm, issueNativeOAuthCode, buildRedirectTarget, issueSessionCookie, inviteTokenOf, safeRedirectPath,
+  stashConfirm, stashPending, issueNativeOAuthCode, buildRedirectTarget, issueSessionCookie, inviteTokenOf, safeRedirectPath,
 } = require('./core');
 
 const PROVIDER_LABEL = { google: 'Google', apple: 'Apple' };
@@ -56,6 +56,56 @@ function failLogin(req, res, reason, { native, provider = 'google' } = {}) {
 const SIGNUP_START_PATHS = new Set(['/work-check']);
 
 /**
+ * 외부 로그인(구글·애플)으로 **새 계정**을 만든다 — 세 길(가입 화면 · 초대 링크 · 끼움 화면 «새 계정 만들기»)이 같이 쓴다.
+ *   계정만 만든다(워크스페이스는 «시작하기» 에서 — docs/SIGNUP_START_JOIN_DESIGN.md D1). 돌려주는 것은 User.
+ */
+async function createOauthUser(req, { provider, profile, via }) {
+  let user;
+  const browserLang = String(req.headers['accept-language'] || '').toLowerCase();
+  const wantsKo = browserLang.startsWith('ko') || (profile.locale && profile.locale.startsWith('ko'));
+  const t = await sequelize.transaction();
+  try {
+    user = await User.create({
+      email: profile.email,
+      password_hash: '$2a$12$oauth_no_password_set',
+      name: profile.name || profile.email.split('@')[0],
+      avatar_url: profile.picture || null,
+      language: wantsKo ? 'ko' : 'en',
+      email_verified_at: new Date(),
+      platform_role: 'user',
+      status: 'active',
+      terms_accepted_at: new Date(),
+      terms_version: '1.0',
+      privacy_accepted_at: new Date(),
+      privacy_version: '1.0',
+      // 콜백 요청(구글 GET · 애플 form_post)도 손님 브라우저가 보낸다 → req.ip = 손님. IP 미보관(2026-12-08)
+      signup_country: require('../../services/geoCountry').countryOf(req.ip),
+    }, { transaction: t });
+    // 워크스페이스는 만들지 않는다 — 가입 = 계정만, 만들기는 «시작하기»(/welcome) 에서(docs/SIGNUP_START_JOIN_DESIGN.md D1)
+    await OauthConnection.create({
+      user_id: user.id,
+      provider,
+      subject: profile.subject,
+      email: profile.email,
+      display_name: profile.name || null,
+      picture: profile.picture || null,
+      connected_at: new Date(),
+      last_used_at: new Date(),
+    }, { transaction: t });
+    await t.commit();
+  } catch (e) {
+    await t.rollback();
+    throw e;
+  }
+  // 감사 — 새 계정이 어느 길로 생겼는가(가입 화면 · 초대 · 끼움 화면에서 «새 계정 만들기»). 이메일은 싣지 않는다.
+  require('../../services/auditService').logAudit(req, {
+    action: 'oauth_signup.create', targetType: 'User', targetId: user.id, userId: user.id, businessId: null,
+    newValue: { provider, via: via || null },
+  });
+  return user;
+}
+
+/**
  * 프로필을 받은 뒤의 3분기 — ①연결된 subject 면 로그인 ②같은 이메일의 기존 계정이면 연결 확인
  * ③둘 다 없으면 신규 가입(사용자 + 워크스페이스 + Cue + OauthConnection).
  *
@@ -68,7 +118,7 @@ const SIGNUP_START_PATHS = new Set(['/work-check']);
  * @param {string} p.logTag
  * @param {string|null} [p.redirect] 시작할 때 state 에 실어 온 돌아갈 앱 경로(0-F F-2). 초대 링크면 초대 모드 가입.
  */
-async function finishOauthLogin(req, res, { provider, profile, native, pairId, logTag, redirect = null }) {
+async function finishOauthLogin(req, res, { provider, profile, native, pairId, logTag, redirect = null, intent = null }) {
   redirect = safeRedirectPath(redirect);
   const logCtx = { ua: String(req.get('user-agent') || '').slice(0, 120), native: native || undefined };
   const fail = (reason) => {
@@ -139,43 +189,40 @@ async function finishOauthLogin(req, res, { provider, profile, native, pairId, l
     } catch (e) { console.warn('[oauth invite resolve]', e.message); }
   }
 
-  if (!user) {
-    const browserLang = String(req.headers['accept-language'] || '').toLowerCase();
-    const wantsKo = browserLang.startsWith('ko') || (profile.locale && profile.locale.startsWith('ko'));
-    const t = await sequelize.transaction();
-    try {
-      user = await User.create({
-        email: profile.email,
-        password_hash: '$2a$12$oauth_no_password_set',
-        name: profile.name || profile.email.split('@')[0],
-        avatar_url: profile.picture || null,
-        language: wantsKo ? 'ko' : 'en',
-        email_verified_at: new Date(),
-        platform_role: 'user',
-        status: 'active',
-        terms_accepted_at: new Date(),
-        terms_version: '1.0',
-        privacy_accepted_at: new Date(),
-        privacy_version: '1.0',
-        // 콜백 요청(구글 GET · 애플 form_post)도 손님 브라우저가 보낸다 → req.ip = 손님. IP 미보관(2026-12-08)
-        signup_country: require('../../services/geoCountry').countryOf(req.ip),
-      }, { transaction: t });
-      // 워크스페이스는 만들지 않는다 — 가입 = 계정만, 만들기는 «시작하기»(/welcome) 에서(docs/SIGNUP_START_JOIN_DESIGN.md D1)
-      await OauthConnection.create({
-        user_id: user.id,
-        provider,
-        subject: profile.subject,
-        email: profile.email,
-        display_name: profile.name || null,
-        picture: profile.picture || null,
-        connected_at: new Date(),
-        last_used_at: new Date(),
-      }, { transaction: t });
-      await t.commit();
-    } catch (e) {
-      await t.rollback();
-      throw e;
+  // ★ 새 계정은 «가입하려고 온» 흐름에서만 바로 만든다 (2026-12-15 운영 사고 · Fable 설계 D1).
+  //   로그인 화면에서 누른 구글·애플이 아무 계정과도 안 맞으면 — 초대받은 회사 메일 계정이 따로 있는데 개인 gmail 로
+  //   들어와 빈 계정이 생겼다 — 먼저 묻는다(/oauth/new-account). 다른 계정의 존재·이메일·이름은 그 화면에 없다.
+  //   바로 만드는 셋: 가입 화면에서 시작(intent=signup) · 가입 뒤 갈 시작 목적지(/work-check) · 살아 있는 초대 링크.
+  //   만료·이미 연결된 초대는 묻는다 — 이번 사고와 같은 모양이다.
+  const signupIntent = intent === 'signup' || (!!redirect && SIGNUP_START_PATHS.has(redirect));
+  if (!user && !inviteResolved && !signupIntent) {
+    const pendingToken = await stashPending(res, {
+      provider,
+      subject: profile.subject,
+      email: profile.email,
+      name: profile.name || null,
+      picture: profile.picture || null,
+      locale: profile.locale || null,
+      redirect,
+      native: !!native,
+    });
+    logOauthFailure(logTag, 'pending_signup(정상)', { ...logCtx, note: '새 계정 만들기 전 확인 화면' });
+    const page = `/oauth/new-account?token=${encodeURIComponent(pendingToken)}`;
+    if (native) {
+      res.clearCookie('oauth_native', { path: '/api/auth' });
+      // 확인 화면은 앱 WebView 안에서 연다 — 만들기 뒤 세션 쿠키가 앱에 심겨야 하므로(connect-confirm 과 같은 이유).
+      return sendNativeReturn(res, { pending: pendingToken }, {
+        title: { ko: '새 계정을 만들기 전에 확인해 주세요', en: 'Please confirm before we create a new account' },
+        altUrl: page,
+        altLabel: { ko: '확인하기', en: 'Continue' },
+        userAgent: req.get('user-agent'),
+      });
     }
+    return res.redirect(303, page);
+  }
+
+  if (!user) {
+    user = await createOauthUser(req, { provider, profile, via: inviteResolved ? 'invite' : 'signup_intent' });
     isNewUser = true;
     if (inviteResolved) {
       try {
@@ -223,4 +270,4 @@ async function finishOauthLogin(req, res, { provider, profile, native, pairId, l
   return res.redirect(303, buildRedirectTarget({ ok: true, isNewUser, redirect }));
 }
 
-module.exports = { finishOauthLogin, failLogin, PROVIDER_LABEL };
+module.exports = { finishOauthLogin, failLogin, createOauthUser, PROVIDER_LABEL, SIGNUP_START_PATHS };

@@ -47,6 +47,13 @@ export async function handleNativeReturnUrl(u: URL): Promise<boolean> {
     window.location.href = `/oauth/connect-confirm?token=${encodeURIComponent(confirmToken)}`;
     return true;
   }
+  // 아무 계정과도 안 맞는 외부 로그인 — 새 계정을 만들기 전에 묻는 화면도 앱 WebView 안에서 연다(2026-12-15).
+  const pendingToken = u.searchParams.get('pending');
+  if (pendingToken) {
+    clearPair();
+    window.location.href = `/oauth/new-account?token=${encodeURIComponent(pendingToken)}`;
+    return true;
+  }
   const code = u.searchParams.get('code');
   if (code) {
     // 코드로 돌아왔으면 6자리 페어링은 쓸 일이 없다 — 교환 **전에** 지운다. 창이 닫히는 순간

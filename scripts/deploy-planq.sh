@@ -976,6 +976,9 @@ sync_database() {
   # 2026-12-14 일정 Meet 링크 미리 만들기 · 고객 초대 메일(docs/CALENDAR_INVITE_DESIGN.md) — ephemeral kind meet_draft ·
   #   calendar_event_attendees.invite_mail_to·_at·_fp·_seq. 모델이 새 칸을 SELECT 하므로 reload 전(없으면 일정 화면 500). 멱등.
   prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-event-invite.js 2>&1 | tail -6"
+  # 2026-12-15 외부 로그인 «새 계정 만들기 전 확인»(routes/oauth/pending.js) — ephemeral kind oauth_pending_signup.
+  #   reload 전(없으면 로그인 화면의 미가입 구글·애플 로그인이 500). 멱등. 롤백 = 코드만.
+  prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-oauth-pending.js 2>&1 | tail -3"
   # 2026-10-12 내 순서(사람별 업무 순서) — task_user_orders 표(CREATE IF NOT EXISTS · 재조회 검증).
   #   ★ 순서: PM2 reload 전 — 신 코드의 /my-week 가 이 표를 SELECT 한다(없으면 팝아웃·주간 목록 500).
   prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-task-user-order.js 2>&1 | tail -3"

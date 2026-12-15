@@ -25,7 +25,8 @@ router.get('/apple/initiate', async (req, res) => {
     // 돌아갈 곳(초대 링크 등) — 같은 출처 상대경로만(0-F F-2). 네이티브는 딥링크라 싣지 않는다.
     const redirect = native ? null : safeRedirectPath(req.query.redirect);
     // 체험 플랜은 «시작하기»(/welcome) 의 만들기에서 고른다(docs/SIGNUP_START_JOIN_DESIGN.md D1)
-    const url = await appleOauthLogin.buildAuthUrl({ pair, native, redirect });
+    const intent = req.query.intent === 'signup' ? 'signup' : null;   // 가입 화면에서 시작 — finish.js 끼움 화면 판정
+    const url = await appleOauthLogin.buildAuthUrl({ pair, native, redirect, intent });
     return res.redirect(302, url);
   } catch (e) {
     logOauthFailure('auth/apple initiate', e.message, { ua: String(req.get('user-agent') || '').slice(0, 120) });
@@ -55,6 +56,7 @@ router.post('/apple/callback', async (req, res) => {
     if (profile.email && !profile.email_verified) return fail('email_not_verified');
     return await finishOauthLogin(req, res, {
       provider: 'apple',
+      intent: st.intent,
       profile: {
         subject: profile.sub,
         email: profile.email,

@@ -322,7 +322,12 @@
     "disconnectConfirmLogin": "You'll no longer be able to sign in with \"{{label}}\".",
     "disconnectConfirmPersonal": "\"{{label}}\" will be disconnected. Connect it again to use it.",
     "cancel": "Cancel",
-    "calendarListLoad": "Load my Google calendars"
+    "calendarListLoad": "Load my Google calendars",
+    "linkDone": "Your Google account is connected. Next time you can sign in right away with \"Continue with Google\".",
+    "linkTakenOther": "This Google account is already connected to another PlanQ account, so it wasn't connected.",
+    "linkFailed": "Couldn't connect your Google account. Please try again.",
+    "linkSuggest": "To sign in with Google next time, press [Connect Google account] below to attach it to this account.",
+    "linkHasOther": "This account is already connected to a different Google account. To change it, disconnect it below first."
   },
   "accountDeletion": {
     "title": "Delete account",
