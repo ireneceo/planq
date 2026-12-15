@@ -268,7 +268,7 @@ async function buildToolSystemContext(businessId, todayIso, askerId = null, { wi
   const askerDn = askerId ? nameMap.get(askerId) : null;
   const askerBm = askerId ? bms.find((m) => m.user_id === askerId) : null;   // 로스터와 같은 이름 해석(표시명 → 계정명)
   const askerLine = askerId && ids.includes(askerId)
-    ? `[질문자] ${askerDn?.name || askerDn?.name_localized || askerBm?.user?.name || `#${askerId}`} (user_id ${askerId}) — «나·내·저» 는 이 사람이다.\n` : '';
+    ? `[질문자] ${askerDn?.name || askerDn?.name_localized || askerBm?.user?.name || `#${askerId}`} (user_id ${askerId}${askerBm?.role ? `, ${askerBm.role}` : ''}${[askerBm?.job_title, askerBm?.expertise].filter(Boolean).length ? `, ${[askerBm.job_title, askerBm.expertise].filter(Boolean).join(' · ')}` : ''}) — «나·내·저» 는 이 사람이다. 이 워크스페이스의 구성원으로서 묻고 있다(PlanQ 를 만드는 사람이 아니다).\n` : '';
   return `[오늘] ${dateStr} · [시간대] ${tz}\n${askerLine}[멤버] 담당자·참석자로 지정 가능한 워크스페이스 멤버:\n${roster || '- (없음)'}\n`
     + (withRules ? toolRulesText() : '');
 }

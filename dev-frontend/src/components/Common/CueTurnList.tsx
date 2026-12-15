@@ -11,6 +11,7 @@ import { isEnterAction } from '../../utils/imeKey';
 import CueActionCard from './CueActionCard';
 import CueTaskBatch, { isTaskBatch } from '../QTask/CueTaskBatch';
 import CueMeetingLink from './CueMeetingLink';
+import CueAnswerText from './CueAnswerText';
 import { CueTurnFiles } from './CueAttach';
 import type { CueTurn } from '../../hooks/useCueChat';
 import type { CueActionResult } from './CueActionCard';
@@ -52,14 +53,14 @@ export default function CueTurnList({
             </ALabel>
             {/* 답이 흘러오는 중이면 글을 바로 그린다(docs/CUE_STREAMING_DESIGN.md) — 카드·출처·피드백은 끝난 뒤에만.
                 오류가 글 뒤에 오면 흘린 글은 남기고 오류 한 줄을 붙인다. */}
-            {tn.a && (tn.loading || tn.error) && <Answer data-testid="cue-answer-streaming">{tn.a}</Answer>}
+            {tn.a && (tn.loading || tn.error) && <CueAnswerText testId="cue-answer-streaming" text={tn.a} />}
             {tn.loading
               ? (!tn.a && <Loading>{tn.phase === 'searching'
                   ? t('qhelper.searching', '워크스페이스에서 찾는 중…')
                   : t('qhelper.thinking', '생각 중…')}</Loading>)
               : tn.error
                 ? <ErrorText>{tn.error}</ErrorText>
-                : <Answer>{tn.a}</Answer>}
+                : <CueAnswerText testId="cue-answer" text={tn.a} />}
             {/* #81 — Cue 실행 제안 확인 카드 (workspace 모드) */}
             {/* 한 답에 카드 여러 장(최대 3, 서로 독립) — 카드마다 따로 실행·취소한다(Fable 2026-10-12 D2). 업무 2개 이상은 목록 한 덩이 */}
             {mode === 'workspace' && !tn.loading && !tn.error && (tn.actions || []).map((act, k) => act.status === 'dismissed' ? null : (
@@ -272,11 +273,6 @@ const ALabel = styled.span<{ $variant?: 'qhelper' | 'workspace' }>`
   font-size: 0.625rem; font-weight: 700;
   color: ${p => p.$variant === 'workspace' ? '#9F1239' : '#0D9488'};
   text-transform: uppercase; letter-spacing: 0.4px;
-`;
-const Answer = styled.div`
-  font-size: 0.8125rem; color: #0F172A; line-height: 1.55;
-  white-space: pre-wrap;
-  flex: 1;
 `;
 const Loading = styled.span`
   font-size: 0.8125rem; color: #64748B; font-style: italic;

@@ -724,7 +724,9 @@
       "scopeMissing": "No permission to write to Google Calendar — please reconnect.",
       "syncDisabled": "Google Calendar sync is off, so it wasn't added.",
       "noConnection": "Google Calendar isn't connected, so it's saved in PlanQ only."
-    }
+    },
+    "codeCopy": "Copy",
+    "codeCopied": "Copied"
   },
   "cue": {
     "title": "Cue Help",
