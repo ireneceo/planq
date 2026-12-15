@@ -166,6 +166,7 @@
 - 2단계(12-15 · [Fable] 원인·설계 DESIGN-READY · 커밋 b04e0adb1): `services/calendarPersonalBackfill` — 개인 구글 연결·동기화 켬 때 밀린 내 일정 올림 + 15분 청소 재시도 · 묘비 `gcal_personal_removed_at`(구글에서 지운 일정 안 되살림, 사람이 저장하면 다시) · 동시 저장 고아 보상 · 감사 3종 · 자체 시험 23/23 → [Fable] 완료 검증 1차 FAIL(연결 해제 뒤 재연결 중복) → 고침 9237195d6(해제 때 묘비 · 못 지운 링크 묘비 · 다시 읽기 · 목적지 없음 쉼) 시험 14/14 → **2차 PASS**.
 - 다음 할 일(Fable 비차단): ① 회수 루프 묘비를 «wanted 에 personal 이 없을 때만» 찍기(연결 둘·옛 쪽만 권한 없음 드문 조합) ② 연결 해제 때 묘비 UPDATE 가 실패하면 해제를 멈추기 ③ 예약 전이에서 묘비를 풀지(결정 사항).
 - 배포 전 운영 읽기: `dev-backend/scripts/gcal-personal-backfill-preview.sql`(사람별 후보 수 · 근사) — «알려진 5건» 보다 많을 수 있다.
+### 답 기다림: 운영 읽기(개인 구글 백필 미리보기) — 무엇: Irene 가 이 방(10b5d050)에 `! … < dev-backend/scripts/gcal-personal-backfill-preview.sql` 실행 · 왜: 배포 뒤 첫 연결·청소가 사람별로 몇 건을 각자 구글에 올리는지 숫자 확인(이 방은 운영 접속 막힘) · 답이 오면: 숫자를 «알려진 5건» 과 대조해 보고(많으면 사람별로 무엇인지 설명) — 코드 변경 없음.
 - 운영 반영: 다음 배포 때(배포 슬롯 migrate-calendar-prefs.js · migrate-calendar-personal-tombstone.js 가 코드보다 먼저). 배포 뒤 첫 청소가 알려진 누락 5건을 각자 개인 구글에 올린다(85 가 «본인이 구글에서 지움» 이었다면 한 번 되살아남 — 옛 것은 묘비가 없어 못 가름).
 
 ### ✅ Cue 대화 기록·기기 동기화 · 모바일 머리줄 Cue · 검색창/메뉴 층 (방 1360b301 · 2026-12-14 · [Fable] 설계 DESIGN-READY · [Opus] 구현·자체 검증)
