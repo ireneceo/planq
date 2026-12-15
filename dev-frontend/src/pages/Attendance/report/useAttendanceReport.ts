@@ -7,7 +7,7 @@ import { joinRoom, leaveRoom, onSocket } from '../../../services/socket';
 import { useVisibilityRefresh } from '../../../hooks/useVisibilityRefresh';
 import type { Punct } from '../../../hooks/useAttendance';
 
-export type ReportView = 'summary' | 'ledger';
+export type ReportView = 'summary' | 'ledger' | 'calendar';
 export type ReportUnit = 'day' | 'week' | 'month' | 'range';
 export type ReportGroup = 'user' | 'day' | 'week' | 'month';
 export const STATUS_KEYS = ['late', 'early', 'no_show', 'leave', 'overtime', 'off_work', 'auto_closed', 'outside', 'working'] as const;
@@ -87,7 +87,7 @@ export function useReportState(): [ReportState, (patch: Partial<ReportState>) =>
     }
     const st = params.get('status') || '';
     return {
-      view: params.get('view') === 'ledger' ? 'ledger' : 'summary',
+      view: (['ledger', 'calendar'].includes(params.get('view') || '') ? params.get('view') : 'summary') as ReportView,
       unit, from, to,
       group: (['user', 'day', 'week', 'month'].includes(params.get('group') || '') ? params.get('group') : 'user') as ReportGroup,
       dept: Number(params.get('dept')) || null,

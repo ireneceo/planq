@@ -563,7 +563,8 @@
     "view": {
       "label": "보기",
       "summary": "요약",
-      "ledger": "기록부"
+      "ledger": "기록부",
+      "calendar": "달력"
     },
     "unit": {
       "label": "기간 단위",
@@ -689,6 +690,14 @@
       "unpaidLeave": "무급 휴가(일)",
       "excused": "인정",
       "yes": "예"
+    },
+    "cal": {
+      "people": "{{n}}명 출근",
+      "late": "지각 {{n}}",
+      "noShow": "미출근 {{n}}",
+      "leave": "휴가 {{n}}일",
+      "auto": "자동마감",
+      "autoN": "자동마감 {{n}}"
     }
   }
 }

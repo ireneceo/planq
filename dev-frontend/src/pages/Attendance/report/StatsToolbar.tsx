@@ -47,6 +47,15 @@ export const StatsToolbar: React.FC<Props> = ({ state, update, meta, onCsv, csvB
     const [from, to] = periodOf(unit, anchor);
     update({ unit, from, to });
   };
+  // 달력은 한 달 판 — 들어갈 때 보던 기간이 걸친 달로 맞춘다
+  const setView = (view: ReportState['view']) => {
+    if (view === 'calendar' && state.unit !== 'month') {
+      const anchor = state.from <= todayYmd() && state.to >= todayYmd() ? todayYmd() : state.from;
+      const [from, to] = periodOf('month', anchor);
+      update({ view, unit: 'month', from, to }); return;
+    }
+    update({ view });
+  };
   const go = (dir: -1 | 1) => { const [from, to] = shiftPeriod(state.unit, state.from, state.to, dir); update({ from, to }); };
   const goToday = () => { const [from, to] = periodOf(state.unit === 'range' ? 'month' : state.unit, todayYmd()); update({ unit: state.unit === 'range' ? 'month' : state.unit, from, to }); };
   const setRange = (from: string, to: string) => {
@@ -80,7 +89,7 @@ export const StatsToolbar: React.FC<Props> = ({ state, update, meta, onCsv, csvB
     .filter((k) => (['late', 'early', 'no_show'].includes(k) ? !!meta?.flags.fixed : k === 'outside' ? !!meta?.flags.office : true))
     .map((k) => ({ value: k, label: t(`report.status.${k}`) as string }))];
 
-  const sortKeys = state.view === 'ledger' ? ['date_desc', 'date_asc', 'name', 'work_desc']
+  const sortKeys = state.view === 'calendar' ? ['date_asc'] : state.view === 'ledger' ? ['date_desc', 'date_asc', 'name', 'work_desc']
     : state.group === 'user' ? ['work_desc', 'name', 'overtime_desc', 'late_desc', 'days_desc'] : ['date_desc', 'date_asc'];
   const sortValue = sortKeys.includes(state.sort) ? state.sort : sortKeys[0];
   const sortOptions: PlanQSelectOption[] = sortKeys.map((k) => ({ value: k, label: t(`report.sort.${k}`) as string }));
@@ -91,17 +100,17 @@ export const StatsToolbar: React.FC<Props> = ({ state, update, meta, onCsv, csvB
     <Wrap data-testid="attn-report-toolbar">
       <Row>
         <SegmentedToggle role="group" aria-label={t('report.view.label') as string}>
-          {(['summary', 'ledger'] as const).map((v) => (
+          {(['summary', 'ledger', 'calendar'] as const).map((v) => (
             <SegmentedBtn key={v} type="button" $active={state.view === v} aria-pressed={state.view === v}
-              data-testid={`attn-report-view-${v}`} onClick={() => update({ view: v })}>{t(`report.view.${v}`)}</SegmentedBtn>
+              data-testid={`attn-report-view-${v}`} onClick={() => setView(v)}>{t(`report.view.${v}`)}</SegmentedBtn>
           ))}
         </SegmentedToggle>
-        <SegmentedToggle role="group" aria-label={t('report.unit.label') as string}>
+        {state.view !== 'calendar' && <SegmentedToggle role="group" aria-label={t('report.unit.label') as string}>
           {UNITS.map((u) => (
             <SegmentedBtn key={u} type="button" $active={state.unit === u} aria-pressed={state.unit === u}
               data-testid={`attn-report-unit-${u}`} onClick={() => setUnit(u)}>{t(`report.unit.${u}`)}</SegmentedBtn>
           ))}
-        </SegmentedToggle>
+        </SegmentedToggle>}
         <RightGroup>
           <ActionButton tone="secondary" size="sm" data-testid="attn-report-csv" onClick={onCsv} disabled={csvBusy || csvDisabled}>
             {csvBusy ? t('report.csvBusy') : t('report.csv')}
@@ -151,11 +160,11 @@ export const StatsToolbar: React.FC<Props> = ({ state, update, meta, onCsv, csvB
                 value={statusOptions.find((o) => o.value === state.status) || statusOptions[0]}
                 onChange={(o) => update({ status: (String((o as PlanQSelectOption | null)?.value || '') as ReportStatus | '') })} />
             </FilterSlot>
-            <FilterSlot width={170} testId="attn-report-sort">
+            {state.view !== 'calendar' && <FilterSlot width={170} testId="attn-report-sort">
               <PlanQSelect size="sm" isClearable={false} isSearchable={false} options={sortOptions} aria-label={t('report.sort.label') as string}
                 value={sortOptions.find((o) => o.value === sortValue)}
                 onChange={(o) => update({ sort: String((o as PlanQSelectOption | null)?.value || '') })} />
-            </FilterSlot>
+            </FilterSlot>}
             {activeFilters > 0 && (
               <FilterRight>
                 <ActionButton tone="secondary" size="sm" data-testid="attn-report-clear" onClick={() => update({ dept: null, team: null, users: [], status: '', q: '' })}>{t('report.filter.clear')}</ActionButton>

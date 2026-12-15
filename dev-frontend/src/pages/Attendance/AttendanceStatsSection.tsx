@@ -17,10 +17,11 @@ import { StatsToolbar } from './report/StatsToolbar';
 import { StatsSummaryCards } from './report/StatsSummaryCards';
 import { StatsSummaryTable } from './report/StatsSummaryTable';
 import { StatsLedgerTable } from './report/StatsLedgerTable';
+import { StatsCalendar } from './report/StatsCalendar';
 import { csvUsers, csvPeriods, csvRecords, fetchAllRecords } from './report/reportCsv';
 import {
   useReportState, useReport, useLiveReload, effectiveUsers, reportQuery, daysBetween, MAX_DAYS,
-  type SummaryData, type LedgerData, type Meta, type UserRow, type PeriodRow,
+  type SummaryData, type LedgerData, type Meta, type UserRow, type PeriodRow, type Fact,
 } from './report/useAttendanceReport';
 
 const LIMIT = 50;
@@ -56,17 +57,30 @@ export const AttendanceStatsSection: React.FC<{ bizId: number }> = ({ bizId }) =
       return { rows: j.data, totals: j.totals, total: j.pagination.total, page: j.pagination.page, limit: j.pagination.limit, people: j.people, departments: j.departments, flags: j.flags, scope: j.scope };
     },
   );
-  const active = state.view === 'summary' ? summary : ledger;
+  // 달력 — 날짜 행(여럿) + 한 사람이면 그날 기록. 숫자는 같은 서버 응답(새 식 없음)
+  const singleUser = meta?.scope === 'me' || (users !== 'none' && users.length === 1);
+  const calDays = useReport<SummaryData>(
+    state.view === 'calendar' && baseQuery ? `/api/attendance/report?${baseQuery}&group=day` : null,
+    (j) => { setMeta({ people: j.data.people, departments: j.data.departments, flags: j.data.flags, scope: j.data.scope }); return j.data; },
+  );
+  const calFacts = useReport<Map<string, Fact>>(
+    state.view === 'calendar' && singleUser && baseQuery ? `/api/attendance/report/records?${baseQuery}&sort=date_asc&limit=200` : null,
+    (j) => new Map((j.data as Fact[]).map((f) => [f.work_date, f])),
+  );
+  const active = state.view === 'summary' ? summary : state.view === 'calendar' ? calDays : ledger;
   useLiveReload(bizId, active.reload);
+  useLiveReload(bizId, calFacts.reload);
 
   const onCsv = async () => {
     if (!baseQuery) return;
-    const name = `attendance_${state.view === 'ledger' ? 'records' : state.group}_${state.from}_${state.to}.csv`;
+    const name = `attendance_${state.view === 'ledger' ? 'records' : state.view === 'calendar' ? 'day' : state.group}_${state.from}_${state.to}.csv`;
     setCsvBusy(true); setCsvFailed(false);
     try {
       if (state.view === 'ledger') {
         const rows = await fetchAllRecords(baseQuery, ledgerSort);
         csvRecords(name, rows, meta?.departments || [], t, i18n.language);
+      } else if (state.view === 'calendar' && calDays.data) {
+        csvPeriods(name, 'day', calDays.data.rows as PeriodRow[], t, !!meta?.flags.fixed);
       } else if (summary.data) {
         if (state.group === 'user') csvUsers(name, summary.data.rows as UserRow[], meta?.departments || [], t, i18n.language === 'en');
         else csvPeriods(name, state.group, summary.data.rows as PeriodRow[], t, !!meta?.flags.fixed);
@@ -99,6 +113,16 @@ export const AttendanceStatsSection: React.FC<{ bizId: number }> = ({ bizId }) =
         </>
       );
     }
+    if (state.view === 'calendar' && calDays.data) {
+      if (calDays.data.group !== 'day' || (singleUser && calFacts.data === null && !calFacts.error)) return <Loading aria-busy="true" />;
+      return (
+        <>
+          <StatsSummaryCards totals={calDays.data.totals} fixed={fixed} />
+          <StatsCalendar from={state.from} to={state.to} days={calDays.data.rows as PeriodRow[]}
+            facts={singleUser ? calFacts.data : null} fixed={fixed} onOpenDay={(d) => openPeriod(d, d)} />
+        </>
+      );
+    }
     if (state.view === 'ledger' && ledger.data) {
       const d = ledger.data;
       return (
@@ -118,7 +142,7 @@ export const AttendanceStatsSection: React.FC<{ bizId: number }> = ({ bizId }) =
   return (
     <Section data-testid="attn-stats-section">
       <StatsToolbar state={state} update={update} meta={meta} onCsv={() => { void onCsv(); }} csvBusy={csvBusy} csvFailed={csvFailed}
-        csvDisabled={!active.data || (state.view === 'summary' ? !summary.data?.rows.length : !ledger.data?.total)} />
+        csvDisabled={!active.data || (state.view === 'summary' ? !summary.data?.rows.length : state.view === 'calendar' ? !calDays.data?.rows.length : !ledger.data?.total)} />
       <Hint>{t('stats.overtimeHint')}</Hint>
       <Hint>{t('report.weekRefHint')}</Hint>
       <Body>{body}</Body>

@@ -563,7 +563,8 @@
     "view": {
       "label": "View",
       "summary": "Summary",
-      "ledger": "Records"
+      "ledger": "Records",
+      "calendar": "Calendar"
     },
     "unit": {
       "label": "Period unit",
@@ -689,6 +690,14 @@
       "unpaidLeave": "Unpaid leave (days)",
       "excused": "Excused",
       "yes": "Yes"
+    },
+    "cal": {
+      "people": "{{n}} in",
+      "late": "Late {{n}}",
+      "noShow": "No-show {{n}}",
+      "leave": "Leave {{n}}d",
+      "auto": "Auto-closed",
+      "autoN": "Auto-closed {{n}}"
     }
   }
 }
