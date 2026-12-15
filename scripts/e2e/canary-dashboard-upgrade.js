@@ -51,8 +51,8 @@ async function measure(page) {
 }
 
 async function run() {
-  let fail = 0;
-  const ok = (name, cond, msg) => { if (!cond) fail++; console.log(`${cond ? '✓' : '✗'} ${name} — ${msg}`); };
+  const rows = [];
+  const ok = (name, cond, msg) => { rows.push({ name, hasCanary: true, ok: !!cond, fail: cond ? 0 : 1, detail: String(msg) }); console.log(`${cond ? '✓' : '✗'} ${name} — ${msg}`); };
   for (const role of ROLES) {
     for (const [w, h] of WIDTHS) {
       const { browser, page } = await launch();
@@ -120,13 +120,21 @@ async function run() {
         await sleep(1200);
         await page.screenshot({ path: `/home/irene/.claude/jobs/1b743170/tmp/dash-${role.key}-${w}.png`, fullPage: false });
       } catch (e) {
-        fail++; console.log(`✗ ${role.key} ${w} 실행 오류 — ${e.message}`);
+        ok(`${role.key} ${w} 실행`, false, `오류 — ${e.message}`);
       } finally {
         await browser.close();
       }
     }
   }
-  console.log(fail ? `\n✗ ${fail}건 실패` : '\n✓ 전부 통과');
-  process.exit(fail ? 1 : 0);
+  return rows;
 }
-run();
+
+module.exports = { name: '대시보드 업그레이드 · 통계 PDF 버튼 (3폭 × owner/member)', run };
+
+if (require.main === module) {
+  run().then((rows) => {
+    const fails = rows.filter((r) => !r.ok).length;
+    console.log(fails ? `\n✗ ${fails}건 실패` : '\n✓ 전부 통과');
+    process.exit(fails ? 1 : 0);
+  }).catch((e) => { console.error(e); process.exit(2); });
+}

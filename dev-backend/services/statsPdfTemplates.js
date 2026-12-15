@@ -39,7 +39,7 @@ const T = {
     },
     chart: { trend12: '최근 12개월 매출·이익', costTrend: '최근 12개월 매출·비용·이익', funnel: '상태별 업무 수', utilDist: '가동률 분포', expenses: '카테고리별 지출', entryFunnel: '창구 단계', categories: '카테고리 상위' },
     series: { revenue: '매출', profit: '이익', cost: '비용' },
-    status: { not_started: '미진행', in_progress: '진행중', reviewing: '확인중', completed: '완료', canceled: '취소' },
+    status: { not_started: '미진행', in_progress: '진행중', reviewing: '확인중', on_hold: '보류', completed: '완료', canceled: '취소' },
     util: { under60: '60% 미만', normal: '60~90%', over90: '90~100%', over100: '100% 초과' },
     entry: { pending: '대기', declined: '거절', canceled: '취소' },
     sections: { table: '업무 상세(완료)', byClient: '고객사별', projects: '프로젝트 손익', internal: '내부 프로젝트 투자', members: '멤버별', categories: '카테고리 상위', expenses: '지출 내역', watch: '진행 중 예산 초과', breakdown: '그 밖의 신청' },
@@ -77,7 +77,7 @@ const T = {
     },
     chart: { trend12: 'Revenue & profit, last 12 months', costTrend: 'Revenue, cost & profit, last 12 months', funnel: 'Tasks by status', utilDist: 'Utilization distribution', expenses: 'Spending by category', entryFunnel: 'Entry funnel', categories: 'Top categories' },
     series: { revenue: 'Revenue', profit: 'Profit', cost: 'Cost' },
-    status: { not_started: 'Not started', in_progress: 'In progress', reviewing: 'In review', completed: 'Completed', canceled: 'Canceled' },
+    status: { not_started: 'Not started', in_progress: 'In progress', reviewing: 'In review', on_hold: 'On hold', completed: 'Completed', canceled: 'Canceled' },
     util: { under60: 'Under 60%', normal: '60–90%', over90: '90–100%', over100: 'Over 100%' },
     entry: { pending: 'Pending', declined: 'Declined', canceled: 'Canceled' },
     sections: { table: 'Task detail (completed)', byClient: 'By client', projects: 'Project P&L', internal: 'Internal project investment', members: 'By member', categories: 'Top categories', expenses: 'Spending detail', watch: 'In progress over budget', breakdown: 'Other requests' },
@@ -223,7 +223,7 @@ function tasksBody(d, L, lang, meta) {
     { label: L.k.bias_pct, value: fmtPct(kv(k.bias_pct), lang) },
     { label: L.k.ai_accuracy_pct, value: fmtPct(kv(k.ai_accuracy_pct), lang) },
   ], L)
-    + `<h2>${esc(L.chart.funnel)}</h2>${barChart(['not_started', 'in_progress', 'reviewing', 'completed', 'canceled'].map((s) => ({ label: L.status[s], value: f[s] || 0 })), (v) => fmtNum(v, lang))}`
+    + `<h2>${esc(L.chart.funnel)}</h2>${barChart(['not_started', 'in_progress', 'reviewing', 'on_hold', 'completed', 'canceled'].filter((s) => s !== 'on_hold' || f.on_hold != null).map((s) => ({ label: L.status[s], value: f[s] || 0 })), (v) => fmtNum(v, lang))}`
     + ((d.categories_pareto || []).length ? `<h2>${esc(L.sections.categories)}</h2>${table([
       { label: L.col.category, get: (r) => r.category },
       { label: L.col.count, num: true, get: (r) => fmtNum(r.count, lang) },

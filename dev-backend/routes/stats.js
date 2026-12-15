@@ -320,6 +320,8 @@ function pdfPeriod(q) {
     if (!YMD_RE.test(String(q.from || '')) || !YMD_RE.test(String(q.to || ''))) return null;
     const a = new Date(q.from + 'T00:00:00Z'); const b = new Date(q.to + 'T00:00:00Z');
     if (Number.isNaN(a.getTime()) || Number.isNaN(b.getTime()) || a > b) return null;
+    // 없는 날짜(2026-02-31)는 Date 가 다음 달로 넘겨 버린다 — 되돌려 같은지로 거른다(Fable 비차단 1)
+    if (a.toISOString().slice(0, 10) !== q.from || b.toISOString().slice(0, 10) !== q.to) return null;
     if ((b - a) / 86400000 > 400) return null;
     return parsePeriod({ from: q.from, to: q.to });
   }

@@ -21,6 +21,8 @@ const SUITES = {
   caret: () => require('./canary-caret-visible'),
   // Q bill 분할 결제 마킹·결제 추적 같은 상세·회차/목록 빠른 버튼·발행번호 창(고객 알림 끔) — 2026-12-15
   qbillquick: () => require('./canary-qbill-quick'),
+  // 대시보드 업그레이드(띠·2칸·회사 현황 역할) · 통계 «PDF 보고서» 버튼 — 2026-12-15
+  dashupgrade: () => require('./canary-dashboard-upgrade'),
   // 에디터 업로드 주소 — 프론트 문자열과 백엔드 라우트를 컴파일러가 안 이어준다(#378 실측 404)
   editorupload: () => require('./canary-editor-upload'),
   // RichEditor(Q info·Q Task) 이미지 크기 조절 — Q docs 는 imgresize 가 따로 본다(#378 통일)
