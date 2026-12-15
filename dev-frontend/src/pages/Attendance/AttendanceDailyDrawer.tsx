@@ -77,7 +77,7 @@ export const AttendanceDailyDrawer: React.FC<Props> = ({ bizId, userId, name, mo
   const sumShown = (k: 'work_sec' | 'break_sec' | 'overtime_sec') => (data ? data.days.reduce((s, d) => s + Math.round(d[k] / 60), 0) * 60 : 0);
   const dayLabel = (ymd: string) => {
     const d = new Date(`${ymd}T12:00:00Z`);
-    const wd = new Intl.DateTimeFormat(i18n.language === 'en' ? 'en-US' : 'ko-KR', { weekday: 'short', timeZone: 'UTC' }).format(d);
+    const wd = new Intl.DateTimeFormat(i18n.language === 'en' ? 'en-US' : 'ko-KR', { weekday: 'short', timeZone: 'UTC' }).format(d); // datefmt-exempt: 요일 이름만 — 날짜 형식 설정(ymd/mdy)과 무관
     return `${ymd.slice(5).replace('-', '/')} (${wd})`;
   };
 
