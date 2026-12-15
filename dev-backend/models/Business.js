@@ -377,6 +377,10 @@ Business.init({
   attendance_office_mode: { type: DataTypes.ENUM('off', 'mark', 'reason'), allowNull: false, defaultValue: 'off' },
   attendance_office_scope: { type: DataTypes.ENUM('in', 'in_out'), allowNull: false, defaultValue: 'in' },
   attendance_office_enabled_at: { type: DataTypes.DATE, allowNull: true },
+  // «기준 초과» 계산 설정 (2026-12-15 §13 · 읽기·저장 services/attendanceOtSettings 한 곳 · 운영 migrate-attendance-ot-settings.js)
+  attendance_ot_hours: { type: DataTypes.DECIMAL(3, 1), allowNull: true },          // NULL = 근무 일정에 맞춤 · 값 = 모두 하루 N시간
+  attendance_ot_break_min: { type: DataTypes.SMALLINT, allowNull: true },           // 고정 일정 없는 날 간주 휴게 · NULL = 자동
+  attendance_ot_early: { type: DataTypes.STRING(10), allowNull: false, defaultValue: 'count' }, // count|skip — 일정 시작 전 근무
 }, {
   sequelize,
   tableName: 'businesses',

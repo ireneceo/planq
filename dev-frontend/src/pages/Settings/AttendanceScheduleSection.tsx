@@ -9,6 +9,7 @@ import { useTranslation } from 'react-i18next';
 import { apiFetch } from '../../contexts/AuthContext';
 import ActionButton from '../../components/Common/ActionButton';
 import PlanQSelect from '../../components/Common/PlanQSelect';
+import { OT_SETTINGS_EVENT, type OtSettings } from './AttendanceOvertimeSection';
 import SingleDateField from '../../components/Common/SingleDateField';
 import WeekHoursEditor, { DEFAULT_WEEK_HOURS, WEEK_DAYS, readWeekHours, type WeekHours } from '../../components/Common/WeekHoursEditor';
 import { onSocket } from '../../services/socket';
@@ -105,6 +106,8 @@ export default function AttendanceScheduleSection({ businessId, members }: Props
   const [msg, setMsg] = useState<{ tone: 'ok' | 'err'; text: string } | null>(null);
   const [editMember, setEditMember] = useState<number | null>(null);
   const [office, setOffice] = useState<{ on: boolean; exempt: Set<number> }>({ on: false, exempt: new Set() });
+  // «기준 초과 계산» 의 «모두 하루 N시간» — 정해져 있으면 기준 줄 대신 그 안내(§13). 설정 칸이 저장하면 이벤트로 바로 받는다.
+  const [otHours, setOtHours] = useState<number | null>(null);
 
   const describe = useCallback((r: SchedRow | null | undefined): string => {
     if (!r) return t('schedule.mode.flexShort');
@@ -145,6 +148,20 @@ export default function AttendanceScheduleSection({ businessId, members }: Props
   useEffect(() => { void loadOffice(); }, [loadOffice]);
   useVisibilityRefresh(loadOffice);
   useEffect(() => onSocket('attendance:office', () => { void loadOffice(); }), [loadOffice]);
+
+  const loadOt = useCallback(async () => {
+    const r = await apiFetch(`/api/attendance/overtime-settings?business_id=${businessId}`);
+    const j = r.ok ? await r.json().catch(() => null) : null;
+    if (j?.success) setOtHours(j.data.ot_hours ?? null);
+  }, [businessId]);
+  useEffect(() => { void loadOt(); }, [loadOt]);
+  useVisibilityRefresh(loadOt);
+  useEffect(() => {
+    const on = (e: Event) => setOtHours((e as CustomEvent<OtSettings>).detail?.ot_hours ?? null);
+    window.addEventListener(OT_SETTINGS_EVENT, on);
+    return () => window.removeEventListener(OT_SETTINGS_EVENT, on);
+  }, []);
+  const fmtH = (h: number) => (Number.isInteger(h) ? String(h) : h.toFixed(1));
 
   const copyFromBooking = async () => {
     const r = await apiFetch(`/api/businesses/${businessId}`);
@@ -228,10 +245,14 @@ export default function AttendanceScheduleSection({ businessId, members }: Props
           </Grid>
           <Hint>{t('schedule.halfHint')}</Hint>
           <Hint>{t('schedule.breakHint')}</Hint>
-          <Basis data-testid="attn-schedule-basis">{basisLine(hours, breakMin)}</Basis>
+          <Basis data-testid="attn-schedule-basis">{otHours !== null ? t('schedule.basisOverridden', { h: fmtH(otHours) }) : basisLine(hours, breakMin)}</Basis>
         </Fixed>
       )}
-      {mode === 'flex' && <Hint data-testid="attn-schedule-basis-flex">{t('schedule.basisFlex')}</Hint>}
+      {mode === 'flex' && <Hint data-testid="attn-schedule-basis-flex">{otHours !== null ? t('schedule.basisOverridden', { h: fmtH(otHours) }) : t('schedule.basisFlex')}</Hint>}
+      {/* 처음 정하는 일정 — 지각은 적용일부터, «기준 초과» 는 그 전 기록에도 이 일정으로(§13 소급) */}
+      {mode === 'fixed' && !data.workspace.current && (
+        <Hint data-testid="attn-schedule-backcast">{t('schedule.backcastNote', { from: data.workspace.upcoming?.effective_from || from || tomorrow })}</Hint>
+      )}
 
       <Line>
         <Field>

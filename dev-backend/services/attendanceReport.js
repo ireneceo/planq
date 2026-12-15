@@ -15,7 +15,7 @@ const { AttendanceDay, AttendanceEvent, BusinessMember, LeaveRequest, User, Depa
 const PU = require('./attendancePunctuality');
 const AD = require('./attendanceDaily');
 const OFFICE = require('./attendanceOffice');
-const { ymd, addDaysStr } = require('../utils/datetime');
+const { ymd, addDaysStr, startOfDayInTz } = require('../utils/datetime');
 
 const WEEK_REF_HOURS = 52;
 const MAX_REPORT_DAYS = 366;
@@ -144,10 +144,12 @@ async function dayFacts({ businessId, userIds = null, from, to, tz }) {
     leaveShares({ businessId, uids, from, to }),
   ]);
   const basisOf = await AD.loadBasis({ businessId, userIds: uids, from, to });
+  const skipEarly = basisOf.settings.early === 'skip';
   const ids = days.map((d) => d.id);
   const evs = ids.length ? await AttendanceEvent.findAll({
     // 스코프: attendance_day_id 는 위에서 business_id 로 고른 하루들이다.
-    where: { attendance_day_id: { [Op.in]: ids }, superseded_at: null, kind: { [Op.in]: ['clock_in', 'clock_out'] } },
+    //   시작 전 근무 제외(§13)를 쓸 때만 휴게 이벤트도 읽는다 — 아래 필터는 kind 로 걸러 쓰므로 영향 없음.
+    where: { attendance_day_id: { [Op.in]: ids }, superseded_at: null, kind: { [Op.in]: skipEarly ? ['clock_in', 'clock_out', 'break_start', 'break_end'] : ['clock_in', 'clock_out'] } },
     attributes: ['attendance_day_id', 'kind', 'at', 'source'],
     order: [['at', 'ASC'], ['id', 'ASC']],
   }) : [];
@@ -166,6 +168,7 @@ async function dayFacts({ businessId, userIds = null, from, to, tz }) {
       in_min: null, out_min: null, work_sec: 0, break_sec: 0,
       basis_kind: basis.kind, basis_sec: basis.basis_sec, deemed_break_sec: basis.deemed_break_sec, unpunched_break_sec: 0,
       sched_start: basis.sched_start, sched_end: basis.sched_end, overtime_sec: 0, auto_closed: false,
+      basis_backcast: !!basis.backcast, early_skipped_sec: 0,
       place: null, place_reason: null, place_reason_due: false,
       punct: pj.results.get(`${uid}|${date}`) || null,
       leave_paid: lv.paid, leave_unpaid: lv.unpaid, leave_units: lv.units,
@@ -187,7 +190,12 @@ async function dayFacts({ businessId, userIds = null, from, to, tz }) {
     // 평균 출근 표본 — 자정 이어받기가 있는 날은 첫 «사람의» 출근, 없으면 출근 시각(옛 /stats 그대로)
     const firstRealIn = hasMidIn ? (ins.find((e) => !isMid(e))?.at || null) : d.clock_in_at;
     const work = Number(d.work_total_sec || 0); const brk = Number(d.break_total_sec || 0);
-    const ot = AD.overtimeOf(work, brk, f._basis);
+    let earlySec = 0;
+    if (skipEarly && f._basis.sched_start && f._basis.kind !== 'off') {
+      const [hh, mm] = f._basis.sched_start.split(':').map(Number);
+      earlySec = AD.earlyWorkSec(dayEvs, startOfDayInTz(date, tz).getTime() + (hh * 60 + mm) * 60000);
+    }
+    const ot = AD.overtimeOf(work, brk, f._basis, { earlySec, skipEarly });
     Object.assign(f, {
       day_id: d.id, has_record: true, counts_as_workday: !onlyMidIn,
       clock_in: wIn ? hhmm(wIn.min) : null,
@@ -199,7 +207,7 @@ async function dayFacts({ businessId, userIds = null, from, to, tz }) {
       in_min: firstRealIn ? PU.wallOf(firstRealIn, tz).min : null,
       out_min: d.clock_out_at && !outIsMid ? wOut.min : null,
       work_sec: work, break_sec: brk,
-      unpunched_break_sec: ot.unpunched_break_sec, overtime_sec: ot.overtime_sec,
+      unpunched_break_sec: ot.unpunched_break_sec, overtime_sec: ot.overtime_sec, early_skipped_sec: ot.early_skipped_sec,
       auto_closed: !!(d.auto_closed && !d.close_confirmed_at),
       place: d.place || null, place_reason: d.place_reason || null, place_reason_due: !!d.place_reason_due,
     });
@@ -216,7 +224,7 @@ async function dayFacts({ businessId, userIds = null, from, to, tz }) {
   }
   for (const f of facts) delete f._basis;
   facts.sort((a, b) => (a.work_date === b.work_date ? a.user_id - b.user_id : a.work_date < b.work_date ? -1 : 1));
-  return { facts, people, judge: pj, uids };
+  return { facts, people, judge: pj, uids, settings: basisOf.settings };
 }
 
 /** 사람별 주 근무 합(온전한 주) — Map<uid, Map<monday, sec>>. 기간 밖 날짜도 읽지만 다른 숫자에는 넣지 않는다. */

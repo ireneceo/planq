@@ -199,7 +199,7 @@
     "leaveUsed": "Leave used",
     "autoClosed": "Unchecked auto-close",
     "empty": "No records this month.",
-    "overtimeHint": "‘Over baseline’ totals time beyond each day's baseline. On days with a work schedule the baseline is the scheduled time (break excluded); otherwise it is the member's ‘Daily work hours’. All time worked on scheduled days off is included. On days with no break recorded, the scheduled break is treated as taken. This is not a legal overtime figure.",
+    "overtimeHint": "‘Over baseline’ totals time beyond each day's baseline. On days with a work schedule the baseline is the scheduled time (break excluded); otherwise it is the member's ‘Daily work hours’ (change this in Settings › Attendance ‘Over-basis calculation’). All time worked on scheduled days off is included. On days with no break recorded, the break is treated as taken. This is not a legal overtime figure.",
     "autoClosedHint": "Days auto-closed for a missed clock-out that the person hasn't confirmed or corrected yet",
     "lateCount": "Late",
     "earlyCount": "Early",
@@ -403,7 +403,9 @@
     "breakHint": "Auto: 1 hour if the schedule is 9 hours or longer, 30 minutes if 4.5 hours or longer. On days with no break recorded, this much is treated as break.",
     "basisOne": "{{hours}}h ({{range}}, {{brk}})",
     "basisLine": "Daily baseline {{detail}} — time beyond this counts as ‘Over baseline’.",
-    "basisFlex": "With flexible hours, each member's ‘Daily work hours’ setting (Settings › Members) is the baseline for ‘Over baseline’."
+    "basisFlex": "With flexible hours, each member's ‘Daily work hours’ setting (Settings › Members) is the baseline for ‘Over baseline’. Days with no recorded break count the flexible-day break from Over-basis calculation as taken.",
+    "backcastNote": "Late checks apply from {{from}}. \"Over basis\" statistics also use this schedule for earlier records.",
+    "basisOverridden": "The \"Over basis\" basis is {{h}} hours a day, set in Over-basis calculation."
   },
   "punct": {
     "late": "{{min}} min late",
@@ -543,7 +545,7 @@
     "hm": "{{h}}h {{m}}m",
     "overtimeDays": "Days over standard",
     "days": "{{count}} days",
-    "basis": "Standard day: {{hours}}h (member setting «Daily work hours»). Work beyond this on a day counts as over standard.",
+    "basis": "Standard day: {{hours}}h (member setting «Daily work hours»), {{brk}} break assumed. Days with no recorded break count that break as taken; work beyond this counts as over standard.",
     "continued": "Across midnight",
     "nextDay": "(next day)",
     "working": "Working",
@@ -551,13 +553,16 @@
     "loadFailed": "Couldn't load. Please reopen in a moment.",
     "autoLong": "Auto-closed",
     "basisSchedule": "Baseline {{hours}}h a day — work schedule {{start}}–{{end}}, excluding {{brk}} break. On days with no break recorded, that much is treated as break.",
-    "basisMixed": "The baseline varies by day — scheduled days use the schedule (break excluded), other days use the member's ‘Daily work hours’, and all work on days off counts as over baseline.",
+    "basisMixed": "The baseline varies by day — scheduled days use the schedule (break excluded), other days use the member's ‘Daily work hours’ (unrecorded break assumed), and all work on days off counts as over baseline.",
     "basisOff": "All work this month was on days off (scheduled day off, holiday or leave), so it all counts as over baseline.",
     "breakNone": "no",
     "basisCol": "Baseline",
     "dayOff": "Day off",
     "hoursShort": "{{h}}h",
-    "unpunched": "(excl. {{len}} unrecorded break)"
+    "unpunched": "(excl. {{len}} unrecorded break)",
+    "basisWorkspace": "Basis {{hours}} h a day — workspace setting, {{brk}} break assumed. Days with no recorded break are counted as if the break was taken.",
+    "backcastNote": "Days before the first work schedule use that first schedule as the basis.",
+    "earlySkipped": "({{len}} before start left out)"
   },
   "report": {
     "view": {
@@ -673,7 +678,8 @@
     "kind": {
       "schedule": "Work schedule",
       "member": "Daily hours",
-      "off": "Day off"
+      "off": "Day off",
+      "workspace": "Workspace setting"
     },
     "csvCol": {
       "minutes": "{{label}} (min)",
@@ -699,5 +705,19 @@
       "auto": "Auto-closed",
       "autoN": "Auto-closed {{n}}"
     }
+  },
+  "overtimeSet": {
+    "title": "Over-basis calculation",
+    "desc": "Choose what the \"Over basis\" statistics are measured against.",
+    "basis": "Basis hours",
+    "basisSchedule": "Follow the work schedule (flexible: each member's daily hours)",
+    "basisHours": "{{h}} hours a day for everyone",
+    "hoursOpt": "{{h}} hours a day",
+    "flexBreak": "Break on flexible days",
+    "flexBreakHint": "Days with no recorded break are counted as if this break was taken. Auto: 1 hour for a basis of 8+ hours, 30 minutes for 4+. Fixed-schedule days use the schedule's break.",
+    "early": "Work before the scheduled start",
+    "earlyCount": "Count it",
+    "earlySkip": "Leave it out (work carried over midnight still counts)",
+    "note": "Used only for the \"Over basis\" numbers. Changing it recalculates past periods too. Late/early checks do not change."
   }
 }

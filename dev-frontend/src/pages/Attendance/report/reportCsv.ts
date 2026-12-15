@@ -105,7 +105,7 @@ export function csvRecords(name: string, rows: Fact[], depts: Dept[], t: T, lang
     { key: 'wm', header: m(t('stats.workHours')), format: (f) => minutes(f.work_sec) },
     { key: 'bm', header: m(t('stats.breakHours')), format: (f) => minutes(f.break_sec) },
     { key: 'basm', header: m(t('report.col.basis')), format: (f) => minutes(f.basis_sec) },
-    { key: 'bk', header: t('report.csvCol.basisKind'), format: (f) => (['schedule', 'member', 'off'].includes(f.basis_kind) ? t(`report.kind.${f.basis_kind}`) : f.basis_kind) },
+    { key: 'bk', header: t('report.csvCol.basisKind'), format: (f) => (['schedule', 'member', 'workspace', 'off'].includes(f.basis_kind) ? t(`report.kind.${f.basis_kind}`) : f.basis_kind) },
     { key: 'om', header: m(t('stats.overtime')), format: (f) => minutes(f.overtime_sec) },
     { key: 'st', header: t('report.col.status'), format: status },
     { key: 'lm', header: m(t('stats.lateCount')), format: (f) => (f.punct?.applicable && !f.punct.excused ? f.punct.late_min || 0 : '') },

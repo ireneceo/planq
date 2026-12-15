@@ -21,13 +21,17 @@ interface DailyRow {
   break_sec: number; work_sec: number; overtime_sec: number;
   auto_closed: boolean;
   // 그날 기준(#479) — schedule = 근무 일정(휴게 제외) · member = 멤버 «하루 근무시간» · off = 쉬는 날(근무 전부가 기준 초과)
-  basis_kind: 'schedule' | 'member' | 'off' | string;
+  //   workspace = 설정 «기준 초과 계산» 의 «모두 하루 N시간» (§13)
+  basis_kind: 'schedule' | 'member' | 'workspace' | 'off' | string;
   basis_sec: number; deemed_break_sec: number; unpunched_break_sec: number;
   sched_start: string | null; sched_end: string | null;
+  basis_backcast?: boolean;      // 근무 일정을 정하기 전 날짜 — 처음 정한 일정을 기준으로(§13 소급)
+  early_skipped_sec?: number;    // 일정 시작 전 근무 중 뺀 몫(설정 «제외» 일 때)
 }
-interface Basis { kind: string; basis_sec: number; deemed_break_sec: number; sched_start: string | null; sched_end: string | null }
+interface Basis { kind: string; basis_sec: number; deemed_break_sec: number; sched_start: string | null; sched_end: string | null; backcast?: boolean }
 interface DailyData {
   daily_work_hours: number;
+  settings?: { ot_hours: number | null; flex_break_min: number | null; early: 'count' | 'skip' };
   basis_uniform: Basis | null;
   days: DailyRow[];
   totals: { work_sec: number; break_sec: number; overtime_sec: number; overtime_days: number };
@@ -106,11 +110,12 @@ export const AttendanceDailyDrawer: React.FC<Props> = ({ bizId, userId, name, mo
       });
     }
     if (u && u.kind === 'off') return t('daily.basisOff');
-    return t('daily.basis', { hours: dd.daily_work_hours });
+    if (u && u.kind === 'workspace') return t('daily.basisWorkspace', { hours: hoursOf(u.basis_sec), brk: u.deemed_break_sec ? hm(u.deemed_break_sec) : t('daily.breakNone') });
+    return t('daily.basis', { hours: dd.daily_work_hours, brk: u && u.deemed_break_sec ? hm(u.deemed_break_sec) : t('daily.breakNone') });
   };
   const basisCell = (d: DailyRow) => {
     if (d.basis_kind === 'off') return <Muted>{t('daily.dayOff')}</Muted>;
-    if (d.basis_kind === 'schedule' || d.basis_kind === 'member') return t('daily.hoursShort', { h: hoursOf(d.basis_sec) });
+    if (d.basis_kind === 'schedule' || d.basis_kind === 'member' || d.basis_kind === 'workspace') return t('daily.hoursShort', { h: hoursOf(d.basis_sec) });
     return d.basis_kind;   // 모르는 값은 그대로(status-values 규약)
   };
 
@@ -137,6 +142,7 @@ export const AttendanceDailyDrawer: React.FC<Props> = ({ bizId, userId, name, mo
               <SumItem><SumLabel>{t('daily.overtimeDays')}</SumLabel><SumValue>{t('daily.days', { count: data.totals.overtime_days })}</SumValue></SumItem>
             </Summary>
             <Hint data-testid="attn-daily-basis">{basisHint(data)}</Hint>
+            {data.days.some((d) => d.basis_backcast) && <Hint data-testid="attn-daily-backcast">{t('daily.backcastNote')}</Hint>}
             {data.days.length === 0 ? <Empty>{t('stats.empty')}</Empty> : (
               <TableWrapTop>
                 <Table>
@@ -150,7 +156,7 @@ export const AttendanceDailyDrawer: React.FC<Props> = ({ bizId, userId, name, mo
                   <tbody>
                     {data.days.map((d, i) => (
                       <tr key={`${d.work_date}-${i}`} data-testid="attn-daily-row">
-                        <Td>{dayLabel(d.work_date)}</Td>
+                        <Td>{dayLabel(d.work_date)}{!mixed && d.basis_kind === 'off' && <Muted data-testid="attn-daily-offtag"> {t('daily.dayOff')}</Muted>}</Td>
                         <Td>{d.clock_in_continued ? <Muted>{t('daily.continued')}</Muted> : (d.clock_in || '–')}</Td>
                         <Td>
                           {d.open ? <Muted>{t('daily.working')}</Muted>
@@ -160,10 +166,13 @@ export const AttendanceDailyDrawer: React.FC<Props> = ({ bizId, userId, name, mo
                         </Td>
                         {mixed && <Td data-testid="attn-daily-basis-cell">{basisCell(d)}</Td>}
                         <Td data-testid="attn-daily-ot">{Math.round(d.overtime_sec / 60) ? <strong>+{hm(d.overtime_sec)}</strong> : '–'}</Td>
-                        <Td>{hm(d.work_sec)}</Td>
+                        <Td>
+                          {hm(d.work_sec)}
+                          {(d.early_skipped_sec || 0) > 0 && <Muted data-testid="attn-daily-early"> {t('daily.earlySkipped', { len: hm(d.early_skipped_sec || 0) })}</Muted>}
+                        </Td>
                         <Td>
                           {d.break_sec ? hm(d.break_sec) : '–'}
-                          {d.unpunched_break_sec > 0 && <Muted data-testid="attn-daily-unpunched"> {t('daily.unpunched', { len: hm(d.unpunched_break_sec) })}</Muted>}
+                          {d.unpunched_break_sec > 0 && ((!d.open && d.overtime_sec > 0) || d.break_sec > 0) && <Muted data-testid="attn-daily-unpunched"> {t('daily.unpunched', { len: hm(d.unpunched_break_sec) })}</Muted>}
                         </Td>
                       </tr>
                     ))}

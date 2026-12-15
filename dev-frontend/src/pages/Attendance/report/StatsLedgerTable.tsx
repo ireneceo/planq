@@ -40,7 +40,7 @@ export const StatsLedgerTable: React.FC<Props> = ({ rows, totals, total, page, l
     : f.clock_out_continued ? <Muted>{t('daily.continued')}</Muted>
       : <>{f.clock_out}{f.clock_out_next_day ? <Muted> {t('daily.nextDay')}</Muted> : null}</>);
   const basisCell = (f: Fact) => (f.basis_kind === 'off' ? <Muted>{t('daily.dayOff')}</Muted>
-    : f.basis_kind === 'schedule' || f.basis_kind === 'member' ? t('daily.hoursShort', { h: Math.round((f.basis_sec / 3600) * 10) / 10 }) : f.basis_kind);
+    : f.basis_kind === 'schedule' || f.basis_kind === 'member' || f.basis_kind === 'workspace' ? t('daily.hoursShort', { h: Math.round((f.basis_sec / 3600) * 10) / 10 }) : f.basis_kind);
   const badges = (f: Fact) => (
     <Badges>
       <PunctBadges punct={f.punct} />

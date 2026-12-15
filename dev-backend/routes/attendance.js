@@ -297,6 +297,7 @@ router.get('/days/:id/events', authenticateToken, async (req, res, next) => {
 
 router.use(require('./attendance_daily'));   // GET /stats/daily — 한 사람 한 달 날짜별(#477)
 router.use(require('./attendance_report'));   // GET /report · /report/records — 기간·묶기·기록부(통계 › 근태·휴가)
+router.use(require('./attendance_overtime'));   // GET/PUT /overtime-settings — «기준 초과 계산» 설정(§13)
 // ─── GET /stats — 월별 통계 (§8.1) ──────────────────────────────
 // owner/admin 은 전원, member 는 본인만. member 가 남의 수치를 보는 길은 여기에도 없다.
 // ★ 숫자는 services/attendanceReport(dayFacts → aggregate 'user') 한 벌 — /report·/stats/daily 와 같은 식(2026-12-15 Fable 설계).

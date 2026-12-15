@@ -247,3 +247,16 @@ punct = { applicable, expected_in, expected_out, grace_min,
 - 옛 `/stats` 와 새 `/stats` 사람 행 전 칸 비교 86/86 일치(ws 6·7 × 4달 · 멤버 시점 포함) · 옛 dailyRows 와 새 래퍼 195/195 일치(ws 6·7·3 × 3달).
 - 사람별 합 = 날짜별 = 주별 = 월별 = 사람별 totals = 기록부 totals(근무·휴게·기준 초과·출근일·쉬는 날·자동마감·지각류·휴가) · 드로어 합 = 사람 행: 4기간 88/88.
 - 월 경계 휴가 3일 → 11월 2 + 12월 1 · `/stats` 11월도 2 · 수~화 범위에서 52h 주 = 온전한 주 기준 · 권한(멤버 강제·고객 403·367일 400·남의 부서 빈 결과) 17/17.
+
+## §13 기준 초과 — 첫 일정 소급 · 유연 근무일 휴게 간주 · 워크스페이스 설정 3칸 (2026-12-15 · Irene «기존 데이터도 제대로 … 유연한 설정 … Fable이 전체 기능 다» · [Fable] calc 설계 DESIGN-READY · [Opus] 구현)
+
+지적(실측): B1 첫 일정 앞 날짜가 멤버 8시간으로 떨어짐(운영 26 의 12-14 #95 2:03·#106 4:19·#108 5:13) · B2 유연 근무에 휴게 간주가 없어 점심이 매일 초과(ws 1 126.0h→약 107.6h) · B3 기준을 직접 정할 길 없음. 비차단 N1 이른 출근 · N2 화면 간 합 1~몇 분 어긋남 · N3 열린 날 꼬리표 · N4 소급 표시 · N6 #479 답장 «12/11~14 는 8시간» 정정 필요(외부 발송 — Irene).
+
+1. **소급** `attendanceSchedule.resolveForBasis(rows,uid,date)` — 그날 행이 없으면(default) 그 뒤 첫 행(워크스페이스·본인)을 쓰고 `backcast:true`. 기준 초과만 · 지각·조퇴·미출근(`resolveFrom`)은 소급하지 않는다. 항상 켜짐(설정 아님). `autoBreakForBasis(분)`: 480↑ 60 · 240↑ 30 · 그 밖 0.
+2. **설정** `businesses.attendance_ot_hours` DECIMAL(3,1) NULL(NULL=일정에 맞춤/유연이면 멤버 하루 근무시간 · 값 1~16, 0.5 단위 = 모두 하루 N시간) · `attendance_ot_break_min` SMALLINT NULL(고정 일정 없는 날의 간주 휴게 · NULL=자동 · 0/30/60/90/120) · `attendance_ot_early` VARCHAR(10) NOT NULL DEFAULT 'count'(count|skip — 일정 시작 전 근무). 이력 없음(참고 통계라 전 기간 즉시) · 감사 `attendance.overtime_settings` · 대표·관리자. 읽기·저장 `services/attendanceOtSettings` 한 곳 · API `GET/PUT /api/attendance/overtime-settings`(routes/attendance_overtime.js).
+3. **basisFor** — 고정 날: 기준분 = otHours ? round(h×60×(반차?0.5:1)) : S−D (kind workspace|schedule) · 유연 날: hours = otHours ?? dailyHours ?? 8, D = flexBreak==null ? autoBreakForBasis(기준분) : (반차 ? min(flexBreak, auto) : flexBreak) (kind workspace|member) · 반환 backcast.
+4. **overtimeOf(work, brk, basis, {earlySec, skipEarly})** — skipped = skipEarly ∧ sched_start ∧ kind≠off ? min(earlySec, work) : 0 · OT = floor(max(0, work − skipped − unpunched − basis)/60)×60(분 내림 — 모든 화면 합이 정확히 같다). `earlyWorkSec(events, cutoffMs)` — 닫힌 근무 구간마다 min(끝,cut)−min(시작,cut), auto_midnight 로 연 구간은 0.
+5. 화면 — 설정 › 근태 «기준 초과 계산» 칸(즉시 저장) · 근무 일정 칸 소급/덮어씀 안내 · 날짜별 드로어 workspace 문구·소급 안내·시작 전 제외·쉬는 날 꼬리표·미기록 꼬리표 조건 · 기록부/CSV basisKind workspace.
+6. 운영 `migrate-attendance-ot-settings.js`(배포 슬롯 break-min 뒤 · reload 전 · 백필 없음). 롤백 코드만(칸 남김).
+7. 검산 34 + 소급 6(Fable 표 — `scripts/check-attendance-ot.js`) · 양성 대조 셋(소급 끔 #1=2:03 · 유연 D 0 #19=2:00 · 분 내림 뺌 #31=59초).
+배포 때 숫자가 바뀌는 곳: 26 의 12-14 → 0:00/1:19/2:13 · 유연 워크스페이스 초과 감소 · 하루 최대 59초 내림.

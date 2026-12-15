@@ -75,6 +75,28 @@ function resolveFrom(rows, userId, date) {
   return { mode: 'flex', source: 'default', row: null };
 }
 
+/**
+ * «기준 초과» 전용 — 그날 행이 없으면(default) 그 뒤 처음 정한 일정을 앞 날짜에도 쓴다(backcast:true).
+ *   지각·조퇴·미출근은 resolveFrom 그대로(소급하지 않는다 · §3.5). 2026-12-15 §13 · Fable calc 설계.
+ */
+function resolveForBasis(rows, userId, date) {
+  const r = resolveFrom(rows, userId, date);
+  if (r.source !== 'default') return { ...r, backcast: false };
+  const dates = [...new Set(rows.filter((x) => x.user_id === null || x.user_id === userId).map((x) => x.effective_from))].sort();
+  for (const d of dates) {
+    if (d <= date) continue;
+    const f = resolveFrom(rows, userId, d);
+    if (f.source !== 'default') return { ...f, backcast: true };
+  }
+  return { ...r, backcast: false };
+}
+/** 기준 분으로 정하는 자동 휴게 — 480↑ 60 · 240↑ 30 · 그 밖 0 (autoBreakMin(일정 길이)과 같은 법칙: 길이 540 → 순 480). */
+function autoBreakForBasis(basisMin) {
+  if (basisMin >= 480) return 60;
+  if (basisMin >= 240) return 30;
+  return 0;
+}
+
 async function resolveSchedule(businessId, userId, date) {
   return resolveFrom(await loadAll(businessId), userId, date);
 }
@@ -159,5 +181,5 @@ async function cancel({ businessId, id }) {
 }
 
 module.exports = {
-  ScheduleError, GRACE_CHOICES, BREAK_CHOICES, autoBreakMin, loadAll, resolveFrom, resolveSchedule, upcomingOf, currentOf, save, cancel, view, tzOf,
+  ScheduleError, GRACE_CHOICES, BREAK_CHOICES, autoBreakMin, autoBreakForBasis, loadAll, resolveFrom, resolveForBasis, resolveSchedule, upcomingOf, currentOf, save, cancel, view, tzOf,
 };
