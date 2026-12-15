@@ -19,6 +19,7 @@ const { isExemptNow, exemptBusinessIds } = require('../services/billingExemptVie
 router.use('/', require('./admin_billing'));
 router.use('/', require('./admin_refund'));   // 환불 요청 반려 — admin_billing god-file 상한으로 분리
 router.use('/', require('./admin_referral'));   // 리퍼럴 목록·보류 승인·무효·지급 취소(2026-12-08)
+router.use('/', require('./admin_signup_survey'));   // 가입 설문 분석(2026-12-15)
 
 // 확인 필요 — 관리자가 처리할 일(입금 통보·세금계산서·문의·피드백). 사이드바 배지의 유일한 원천.
 router.get('/todo', async (req, res, next) => {

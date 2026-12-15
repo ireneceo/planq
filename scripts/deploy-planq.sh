@@ -769,6 +769,9 @@ sync_database() {
   # 2026-12-08 리퍼럴(추천 — docs/REFERRAL_PROPOSAL_2026-12-08.md §6) — referral_codes·referrals 표 + businesses.referral_discount_until. 멱등.
   #   ★ 순서: PM2 reload 보다 먼저 — Business 모델이 이 칸을 SELECT 하므로 없으면 워크스페이스 조회 전부 500.
   prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-referral.js 2>&1 | tail -6"
+  # 2026-12-15 가입 설문 + 첫 결제 20%(docs/marketing/SIGNUP_SURVEY_OFFER_DESIGN.md §9) — signup_surveys 표. 멱등.
+  #   ★ 순서: PM2 reload 보다 먼저 — 첫 체크아웃 청구 내역이 이 표를 읽으므로 없으면 체크아웃 500.
+  prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-signup-survey.js 2>&1 | tail -4"
   # 2026-12-09 해외 워크스페이스 청구서 기본값(services/invoiceDefaults · Fable 설계) — businesses.invoice_defaults_set_at + 이미 손댄 곳 표시. 멱등.
   #   ★ 순서: PM2 reload 보다 먼저 — Business 모델이 이 칸을 SELECT 하므로 없으면 워크스페이스 조회 전부 500.
   prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-invoice-defaults-set-at.js 2>&1 | tail -4"

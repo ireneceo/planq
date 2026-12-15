@@ -150,6 +150,7 @@ const AdminPlatformSettingsPage = lazyRetry(() => import('./pages/Admin/AdminPla
 const AdminSubscriptionsPage = lazyRetry(() => import('./pages/Admin/AdminSubscriptionsPage'));
 const AdminPaymentsPage = lazyRetry(() => import('./pages/Admin/AdminPaymentsPage'));
 const AdminReferralsPage = lazyRetry(() => import('./pages/Admin/AdminReferralsPage'));
+const AdminSignupSurveysPage = lazyRetry(() => import('./pages/Admin/AdminSignupSurveysPage'));
 const AdminInboxPage = lazyRetry(() => import('./pages/Admin/AdminInboxPage'));
 const AdminSupportPage = lazyRetry(() => import('./pages/Admin/AdminSupportPage'));
 const AdminFollowupPage = lazyRetry(() => import('./pages/Admin/AdminFollowupPage'));
@@ -811,6 +812,11 @@ function ShellApp() {
         <Route path="/admin/referrals" element={
           <ProtectedRoute requiredRole={['platform_admin']}>
             <MainLayout><AdminReferralsPage /></MainLayout>
+          </ProtectedRoute>
+        } />
+        <Route path="/admin/signup-surveys" element={
+          <ProtectedRoute requiredRole={['platform_admin']}>
+            <MainLayout><AdminSignupSurveysPage /></MainLayout>
           </ProtectedRoute>
         } />
         <Route path="/admin/billing-settings" element={

@@ -133,3 +133,12 @@ paths:
 - `config/plans.ADDONS` 를 도는 곳(갱신 청구 `renewalAddonLines`·살 수 없는 칸·카탈로그·프롬프트)은 **Business 칸 하나에 추가 구매 하나**를 전제한다 — 같은 칸에 둘을 두면 갱신 때 같은 몫이 두 번 청구된다.
 - 단위를 바꿀 때는 새 칸을 만들지 말고 다시 센다(Cue 1,000회 → 200회×5). 옛 코드는 `LEGACY_ADDONS` — `getAddon` 은 둘 다(옛 결제·환불·해지·영수증), 신청·미리보기는 `getSellableAddon`(옛 코드 400).
 - 검사 `health-check --category=money` money-5(칸 중복 · Cue 줄 = cue_200×5 · 옛 코드 읽기만).
+
+## 가입 설문 — 답하면 첫 결제 1개월분 20% (2026-12-15 · Irene «답하면 첫달 20% 할인» → «권고대로» · Fable 설계 DESIGN-FIX 반영 `docs/marketing/SIGNUP_SURVEY_OFFER_DESIGN.md` §9)
+- **숫자는 `config/plans.js SIGNUP_SURVEY_POLICY` 한 곳**(20% · 90일 · 7일 전 알림). 판정·금액은 `services/signupSurvey` 한 곳 — 화면은 `GET /api/plan/:biz/signup-survey` 만 본다.
+- **할인은 청구 줄이다** — `kind:'survey_discount'`(음수) = 첫 플랜 결제의 **1개월 정가** × 20%(연간이어도 1개월치). `buildRenewalLines(…, { surveyOffer })` 가 넣고, 자격 `offerForInvoice` = 기한 안 ∧ `isFirstPlanPayment`.
+  기한은 **청구서를 만든 시각** 기준 — `pendingPlanSync` 는 그 결제의 `created_at` 으로 다시 판정한다(기한이 지나도 이미 만든 청구의 할인은 유지).
+- **겹침** — 보너스 달(선결제·추천 중 하나, 최대 1)과는 겹친다 · % 할인끼리는 겹치지 않는다(추천한 곳 20% 줄이 있으면 설문 줄은 안 넣는다).
+- **자격** — 대표만 · 워크스페이스당 1번 · 면제·이미 결제·새 고객 아님(다른 워크스페이스를 가졌던 사람, 지운 것 포함)이면 답은 받고 할인은 없다(`offer_skip_reason`).
+- 줄 종류를 읽는 세 곳(요금제 `renderChargeLines` · `PaymentHistory` · 영수증 PDF lineRows)에 `survey_discount` 가 들어가 있다. 앱(네이티브) 안에서는 할인 문구를 싣지 않는다.
+- 효과 판정(8주 응답률 ≥60% · 모호한 답 ≤20% · 6개월 첫 결제 수 전후 비교)이 나쁘면 할인만 걷고 설문은 남긴다 — 관리자 > 가입 설문(`/admin/signup-surveys`).

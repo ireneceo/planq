@@ -150,6 +150,8 @@ export const ADMIN_MENUS: NavMenuEntry[] = [
   { key: 'admin-payments', to: '/admin/payments', labelKey: 'nav.payments', section: 'admin', roles: 'any' },
   // 추천(리퍼럴) 관리(2026-12-08) — 보류 건 승인·무효
   { key: 'admin-referrals', to: '/admin/referrals', labelKey: 'nav.referrals', section: 'admin', roles: 'any' },
+  // 가입 설문 결과(2026-12-15) — 어떻게 알고 왔나·가장 불편한 것·첫 결제 할인 사용
+  { key: 'admin-signup-surveys', to: '/admin/signup-surveys', labelKey: 'nav.signupSurveys', section: 'admin', roles: 'any' },
   { key: 'admin-users', to: '/admin/users', labelKey: 'nav.users', section: 'admin', roles: 'any' },
   { key: 'admin-businesses', to: '/admin/businesses', labelKey: 'nav.businesses', section: 'admin', roles: 'any' },
   { key: 'admin-wiki', to: '/admin/guide', labelKey: 'nav.wiki', section: 'admin', roles: 'any' },

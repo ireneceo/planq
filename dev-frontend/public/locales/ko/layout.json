@@ -244,7 +244,8 @@
     "usageStats": "사용 통계",
     "aiUsage": "AI 사용량",
     "referrals": "추천 관리",
-    "statsAttendance": "근태·휴가"
+    "statsAttendance": "근태·휴가",
+    "signupSurveys": "가입 설문"
   },
   "user": {
     "profile": "내 프로필",

@@ -697,6 +697,7 @@ app.use('/api/cloud', require('./routes/cloud'));
 app.use('/api/plan', require('./routes/plan'));
 app.use('/api/plan', require('./routes/plan_refund'));   // 체험 중 결제 환불 요청 — 꼬리 경로가 plan.js 와 겹치지 않는다
 app.use('/api/plan', require('./routes/plan_referral'));   // 리퍼럴 — 내 추천 링크·현황(꼬리 경로 /referral)
+app.use('/api/plan', require('./routes/plan_survey'));   // 가입 설문 + 첫 결제 할인(꼬리 경로 /signup-survey)
 app.use('/api/admin', require('./routes/admin'));
 // 외부 API 선불 크레딧 — 같은 /api/admin 아래. admin.js god-file 분리본.
 app.use('/api/admin', require('./routes/admin_credits'));
@@ -856,6 +857,9 @@ function scheduleNextMidnight() {
     try { const r = await require('./services/cueHistory').purgeRemovedMembers(); if (r.threads) console.log('[cue-history purge]', r); }
     catch (e) { console.warn('[cue-history purge] failed', e.message); }
     // 리퍼럴 — 조건 채운 추천은 추천한 곳에 20% 를 연다(갱신 청구 만들기 전에 — 그 청구에 할인이 실리게) · 오래된 신규 혜택 무효
+    // 가입 설문 — 첫 결제 할인 끝나기 7일 전 앱 안 알림 1회(메일 없음 · docs/marketing/SIGNUP_SURVEY_OFFER_DESIGN.md §9). 멱등(offer_reminded_at).
+    try { const r = await require('./services/signupSurvey').remindDue(); if (r.sent) console.log('[signup-survey remind]', r); }
+    catch (e) { console.warn('[signup-survey remind] failed', e.message); }
     try { const r = await require('./services/referral').processDue(); if (r.rewarded || r.held || r.reverted || r.voided || r.errors) console.log('[referral-cron]', r); }
     catch (e) { console.warn('[referral-cron] failed', e.message); }
     try {

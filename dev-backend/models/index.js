@@ -127,6 +127,7 @@ const Subscription = require('./Subscription');
 const Payment = require('./Payment');
 const ReferralCode = require('./ReferralCode');
 const Referral = require('./Referral');
+const SignupSurvey = require('./SignupSurvey');
 const BillEvent = require('./BillEvent');
 const OverheadItem = require('./OverheadItem');
 const ProjectExpense = require('./ProjectExpense');
@@ -746,7 +747,7 @@ EmailAccountFolder.belongsTo(EmailAccount, { foreignKey: 'account_id', as: 'acco
 require('../services/workEvents').registerHooks({ Task, TaskStatusHistory, TaskCandidate });
 
 module.exports = {
-  ReferralCode, Referral,
+  ReferralCode, Referral, SignupSurvey,
   WorkEvent,
   PayrollPerson, EmploymentContract, PayItem, ContractPayLine,
   PayrollRun, PayrollEntry, PayrollEntryLine, PayrollStatusHistory,

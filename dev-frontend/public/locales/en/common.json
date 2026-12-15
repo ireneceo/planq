@@ -165,7 +165,7 @@
     "createdAt": "Submitted",
     "body": "Content",
     "response": "Admin response",
-    "responsePh": "Write a reply to the user",
+    "responsePh": "New reply to the user — sent replies stay in the conversation above",
     "statusLabel": "Status",
     "submit": "Save",
     "status": {
@@ -188,7 +188,7 @@
     "approvedAt": "Approved",
     "aiApproved": "AI-approved",
     "flowHint": "New → Reviewing → Approved → In progress → Done. Only approved items go to development. For questions, write a reply and press [Send reply & close] — the user gets the reply and the item closes.",
-    "flowHintDone": "This item is done. Edit the reply and press [Send reply only] to notify the user again. Press [Reopen] only if it needs more work.",
+    "flowHintDone": "This item is done. Write a new reply and press [Send reply only] — it is added to the conversation above and the user is notified. Press [Reopen] only if it needs more work.",
     "flowHintWontfix": "This item is on hold. Edit the reply and press [Send reply only] to notify the user again. Press [Reopen] only if it needs more work.",
     "flowHintFollowup": "Follow-ups follow their original post — to start work, reopen and approve the original.",
     "transitionError": {
@@ -252,6 +252,17 @@
         "repro": "Repro / check",
         "files": "Related files"
       }
+    },
+    "newReply": "Send a new reply",
+    "thread": {
+      "title": "Conversation",
+      "customer": "Customer",
+      "followup": "Follow-up",
+      "thisItem": "This post",
+      "sent": "Reply sent",
+      "seen": "Read by the user · {{at}}",
+      "unseen": "Not read by the user yet",
+      "noReply": "No reply sent yet"
     }
   },
   "qhelper": {
@@ -2742,5 +2753,67 @@
     "done": "Moved {{count}} files to the trash. {{size}} came back.",
     "changed": "Files changed in the meantime, so we stopped. Check the numbers and try again.",
     "runError": "Couldn't move the files. Please try again shortly."
+  },
+  "signupSurvey": {
+    "cardTitle": "How did you hear about PlanQ?",
+    "cardDescOffer": "Four quick questions, about a minute. Answer them and get {{pct}}% off your first payment.",
+    "cardDesc": "Four quick questions, about a minute. Tell us what slows your work down the most.",
+    "cta": "Answer",
+    "dismiss": "Close",
+    "drawerTitle": "Getting started survey",
+    "submit": "Send",
+    "leadOffer": "Answer and we'll take {{pct}}% off your first payment (one month's worth). It applies automatically if you pay within {{days}} days. You can skip this.",
+    "lead": "Tell us how you work today and we'll point you to what fits. You can skip this.",
+    "q": {
+      "source": "1. How did you hear about PlanQ?",
+      "pains": "2. What slows your work down the most? (up to 2)",
+      "tools": "3. What do you use to split up work today? (optional · any)",
+      "help": "4. How would you like help setting it up for your team? (optional)"
+    },
+    "source": {
+      "naver": "Naver search",
+      "google": "Google search",
+      "ai": "Asked an AI (ChatGPT etc.)",
+      "referral_person": "Someone recommended it",
+      "client_invite": "A client invited me",
+      "social": "Social media / YouTube",
+      "community": "Community / blog",
+      "app_store": "App store",
+      "dont_remember": "Don't remember",
+      "other": "Other"
+    },
+    "searchText": "What did you search for? (optional)",
+    "otherText": "Tell us (optional)",
+    "pain": {
+      "requests_scattered": "Requests scattered across chat and email",
+      "who_does_what": "Can't see who is doing what",
+      "missed_deadlines": "Missed deadlines",
+      "quote_contract_billing": "Quotes, contracts and billing take effort",
+      "meeting_notes": "Meeting notes get lost",
+      "finding_files": "Hard to find files",
+      "team_allocation": "Hard to split work across the team",
+      "other": "Other"
+    },
+    "tool": {
+      "kakao": "KakaoTalk",
+      "spreadsheet": "Excel / Google Sheets",
+      "notion": "Notion",
+      "slack_jandi": "Slack / Jandi",
+      "trello_asana": "Trello / Asana",
+      "email_only": "Email only",
+      "nothing": "Nothing in particular",
+      "other": "Other"
+    },
+    "help": {
+      "self": "I'll try it myself",
+      "later": "I'll read the guides later",
+      "call": "I'd like a video walkthrough"
+    },
+    "needed": "Pick answers for 1 and 2 to send.",
+    "thanksTitle": "Thanks for answering",
+    "thanksOffer": "{{pct}}% off will apply to your first payment (if you pay within {{days}} days). You can see it on the plan page.",
+    "thanksPlain": "We'll use what you told us to make PlanQ more useful.",
+    "offerTitle": "You can get {{pct}}% off your first payment",
+    "offerDesc": "Thanks for the survey — one month's worth of your first plan payment is {{pct}}% off. It applies automatically to a payment invoice created by {{date}} ({{days}} days left). Yearly plans also get one month's worth off, and if you already have a referral discount, only the referral discount applies."
   }
 }

@@ -49,6 +49,12 @@ const OnboardingCallCard: React.FC<{ businessId: number | null | undefined }> = 
   }, [businessId]);
 
   useEffect(() => { load(); }, [load]);
+  // 시작 설문에서 «화상 안내 원해요» 를 고르면 이 신청 창을 연다(SignupSurveyCard OPEN_ONBOARDING_CALL_EVENT)
+  useEffect(() => {
+    const onOpen = () => { setErr(null); setDismissed(false); setOpen(true); };
+    window.addEventListener('planq:open-onboarding-call', onOpen);
+    return () => window.removeEventListener('planq:open-onboarding-call', onOpen);
+  }, []);
   useEffect(() => { if (businessId) setDismissed(readDismissed(businessId)); }, [businessId]);
   useEffect(() => {
     const onVis = () => { if (document.visibilityState === 'visible') load(); };

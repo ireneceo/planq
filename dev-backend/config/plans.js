@@ -474,9 +474,21 @@ const REFERRAL_POLICY = {
   qualify_hold_days: 14,
 };
 
+// ─── 가입 설문 혜택 — 단일 원천 (2026-12-15 Irene «답하면 첫달 20% 할인» → «권고대로» ·
+//     설계 docs/marketing/SIGNUP_SURVEY_OFFER_DESIGN.md §9 · Fable 설계 검토) ───
+//   ★ 첫 플랜 결제의 «1개월 정가» × pct (연간이어도 1개월치) — 판정·금액은 services/signupSurvey.js 한 곳.
+//   ★ 보너스 달(선결제·추천 중 하나, 최대 1개월)과는 겹친다 · % 할인끼리(추천한 곳 20%)는 겹치지 않는다.
+//   ★ 기한은 «청구서를 만든 시각» 기준 — 만든 뒤 입금이 늦어도 그 청구의 할인은 유지.
+const SIGNUP_SURVEY_POLICY = {
+  offer_pct: 20,
+  offer_valid_days: 90,
+  remind_days_before: 7,
+};
+
 module.exports = {
   PLANS,
   REFERRAL_POLICY,
+  SIGNUP_SURVEY_POLICY,
   CUE_ACTION_WEIGHTS,
   cueWeight,
   unavailableAddonFields,

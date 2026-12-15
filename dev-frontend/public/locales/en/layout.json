@@ -244,7 +244,8 @@
     "usageStats": "Usage stats",
     "aiUsage": "AI usage",
     "referrals": "Referrals",
-    "statsAttendance": "Attendance & Leave"
+    "statsAttendance": "Attendance & Leave",
+    "signupSurveys": "Signup survey"
   },
   "user": {
     "profile": "My Profile",

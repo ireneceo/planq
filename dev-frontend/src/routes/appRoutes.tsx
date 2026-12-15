@@ -66,6 +66,7 @@ const AdminPlatformSettingsPage = lazyRetry(() => import('../pages/Admin/AdminPl
 const AdminSubscriptionsPage = lazyRetry(() => import('../pages/Admin/AdminSubscriptionsPage'));
 const AdminPaymentsPage = lazyRetry(() => import('../pages/Admin/AdminPaymentsPage'));
 const AdminReferralsPage = lazyRetry(() => import('../pages/Admin/AdminReferralsPage'));
+const AdminSignupSurveysPage = lazyRetry(() => import('../pages/Admin/AdminSignupSurveysPage'));
 const AdminInboxPage = lazyRetry(() => import('../pages/Admin/AdminInboxPage'));
 const AdminSupportPage = lazyRetry(() => import('../pages/Admin/AdminSupportPage'));
 const AdminFollowupPage = lazyRetry(() => import('../pages/Admin/AdminFollowupPage'));
@@ -164,6 +165,7 @@ export const APP_ROUTES: AppRouteDef[] = [
   { path: '/admin/public-pages', roles: ['platform_admin'], element: <AdminPublicPagesPage /> },
   { path: '/admin/payments', roles: ['platform_admin'], element: <AdminPaymentsPage /> },
   { path: '/admin/referrals', roles: ['platform_admin'], element: <AdminReferralsPage /> },
+  { path: '/admin/signup-surveys', roles: ['platform_admin'], element: <AdminSignupSurveysPage /> },
   { path: '/admin/billing-settings', roles: ['platform_admin'], element: <AdminBillingSettingsPage /> },
   { path: '/admin/inquiries', roles: ['platform_admin'], element: <AdminInquiriesPage /> },
   { path: '/admin/notifications', roles: ['platform_admin'], element: <AdminNotificationsPage /> },

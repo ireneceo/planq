@@ -1882,5 +1882,46 @@
       "platform": "Platform ops",
       "other": "Other"
     }
+  },
+  "signupSurveys": {
+    "title": "Signup survey",
+    "loadFailed": "Couldn't load.",
+    "from": "From",
+    "to": "To",
+    "hint": "Range = the day the workspace was created (KST). Test and billing-exempt workspaces are excluded.",
+    "v": {
+      "response": "Response rate (goal 60%+)",
+      "responseSub": "{{answered}} / {{created}} new workspaces",
+      "filled": "Filled sources the machine didn't know",
+      "filledSub": "of {{n}} with unknown machine source",
+      "vague": "Vague answers (goal 20% or less)",
+      "vagueSub": "{{n}} don't remember / other",
+      "discount": "Discount used",
+      "discountSub": "{{offered}} eligible · {{amount}} discounted"
+    },
+    "empty": "No answers in this range.",
+    "bySource": "How they heard",
+    "byPain": "Biggest pain",
+    "col": {
+      "source": "Source",
+      "pain": "Pain",
+      "answered": "Answers",
+      "active": "Active",
+      "firstPaid": "First paid",
+      "discountUsed": "Discount used",
+      "discountAmount": "Discount amount",
+      "total": "Total",
+      "machine": "Machine source",
+      "answers": "Survey answers"
+    },
+    "painNote": "Up to 2 pains per answer, so rows can add up to more than the answer count.",
+    "toolsHelp": "Tools in use · preferred help",
+    "cross": "Machine source × survey answer",
+    "unknown": "(unknown)",
+    "texts": "Written in",
+    "noTexts": "Nothing written in.",
+    "searched": "Searched: {{text}}",
+    "sourceOther": "Source: {{text}}",
+    "painOther": "Pain: {{text}}"
   }
 }

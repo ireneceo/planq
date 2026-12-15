@@ -2,6 +2,7 @@
 import TrialRefundRequest from '../../components/Settings/TrialRefundRequest';
 import PaymentHistory from '../../components/Settings/PaymentHistory';
 import ReferralCard from '../../components/Settings/ReferralCard';
+import SignupSurveyCard from '../../components/Common/SignupSurveyCard';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
@@ -148,6 +149,8 @@ const PlanSettings: React.FC<Props> = ({ businessId }) => {
               ? t('payDue.linePlan', { name: planDisplayName(catalog.find(p => p.code === l.code)) || l.label, defaultValue: '{{name}} 플랜' })
               : l.kind === 'referral_discount'
               ? t('payDue.lineReferral', { pct: l.pct || 20, defaultValue: '추천 할인 {{pct}}%' })
+              : l.kind === 'survey_discount'
+              ? t('payDue.lineSurvey', { pct: l.pct || 20, defaultValue: '가입 설문 할인 {{pct}}%' })
               : t('payDue.lineAddon', {
                 name: t(`payDue.addonName.${l.code}`, { defaultValue: l.label }),
                 qty: l.quantity || 1,
@@ -682,6 +685,8 @@ const PlanSettings: React.FC<Props> = ({ businessId }) => {
 
       {/* 리퍼럴 — 내 추천 링크·현황·할인 기간(대표·관리자만 — 서버 403 이면 카드가 안 그려진다). 앱 안에서는 요금 표면이라 숨긴다(3.1.1) */}
       {canPurchaseInApp() && businessId && <ReferralCard businessId={businessId} />}
+      {/* 가입 설문 — 안 답했으면 답하기 · 답했으면 첫 결제 할인(남은 날·조건). 서버 판정만 본다 */}
+      {businessId && <SignupSurveyCard businessId={businessId} variant="plan" />}
 
       {/* P-2 결제 이력 — 영수증 PDF */}
       <Section>

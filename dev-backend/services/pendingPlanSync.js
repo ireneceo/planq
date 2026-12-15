@@ -99,7 +99,9 @@ async function syncPendingPlanAmount(businessId, { transaction: t, payment = und
   const billing = require('./billing');
   // 이미 추천 할인이 실린 청구는 그 할인을 유지한다(기간이 끝난 뒤 애드온을 바꿔도 금액이 오르지 않게) — 지급 취소로 칸이 비면 빠진다
   const keepReferralDiscount = Array.isArray(pay.line_items) && pay.line_items.some((l) => l && l.kind === 'referral_discount');
-  const lines = billing.buildRenewalLines(sub, biz, { keepReferralDiscount });
+  // 가입 설문 할인 — 기한은 «이 청구서를 만든 시각» 기준(만든 뒤 입금이 늦어도 유지 · signupSurvey.offerForInvoice)
+  const surveyOffer = await require('./signupSurvey').offerForInvoice(businessId, { transaction: t, at: pay.created_at || pay.createdAt || new Date() });
+  const lines = billing.buildRenewalLines(sub, biz, { keepReferralDiscount, surveyOffer });
   const currency = sub.currency || pay.currency || 'KRW';
   const amount = roundMoney(lines.reduce((a, l) => a + Number(l.amount || 0), 0), currency);
   if (!(amount > 0)) return { payment: pay, changed: false, frozen: false, old_amount: old, new_amount: old };

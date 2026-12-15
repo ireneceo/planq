@@ -189,13 +189,16 @@ function planLine(sub) {
     : Number(getPlanPrice(sub.plan_code, sub.cycle, sub.currency || 'KRW') || 0);
   return { kind: 'plan', code: sub.plan_code, label: (plan && (plan.name_ko || plan.name)) || sub.plan_code, cycle: sub.cycle, amount };
 }
-function buildRenewalLines(sub, biz, { keepReferralDiscount = false } = {}) {
+function buildRenewalLines(sub, biz, { keepReferralDiscount = false, surveyOffer = null } = {}) {
   const { renewalAddonLines } = require('./addonBilling');   // lazy — addonBilling 이 plan 엔진을 끌어온다
   const plan = planLine(sub);
   // 리퍼럴 — 추천한 곳이면 청구를 만드는 지금 할인 기간 안일 때 플랜 줄의 % 를 뺀 줄(services/referral.discountLine 한 곳).
   //   ★ biz 에 referral_discount_until 이 실려야 한다 — 이 함수를 부르는 곳(체크아웃·갱신·금액 맞추기·/status)이 그 칸을 읽는다.
   const disc = require('./referral').discountLine(plan, biz, sub.currency || 'KRW', { keep: keepReferralDiscount });
-  return [plan, ...(disc ? [disc] : []), ...renewalAddonLines(biz || {}, sub.cycle, sub.currency || 'KRW')];
+  // 가입 설문 — 첫 플랜 결제의 1개월 정가 × 20%(services/signupSurvey). 판정(첫 결제·기한)은 부르는 쪽이 signupSurvey.offerForInvoice 로
+  //   미리 해서 surveyOffer 로 넘긴다(이 함수는 동기). ★ % 할인끼리는 겹치지 않는다 — 추천 할인 줄이 있으면 설문 할인은 빠진다.
+  const sdisc = !disc && surveyOffer ? require('./signupSurvey').discountLine(plan, sub, surveyOffer) : null;
+  return [plan, ...(disc ? [disc] : []), ...(sdisc ? [sdisc] : []), ...renewalAddonLines(biz || {}, sub.cycle, sub.currency || 'KRW')];
 }
 
 // ─── 결제 면제 (운영 #275) ───
@@ -463,7 +466,8 @@ async function createPendingSubscription({ businessId, planCode, cycle, userId, 
     //   옛: 플랜 줄 하나 → 애드온이 있는 채 업그레이드·재결제하면 새 기간 애드온이 통째로 빠졌다.
     const addonFields = Object.values(PLANS.ADDONS || {}).map((a) => a.field);
     const lineBiz = await Business.findByPk(businessId, { attributes: ['id', 'referral_discount_until', ...addonFields], transaction: t });
-    const lines = buildRenewalLines(sub, lineBiz);
+    const surveyOffer = await require('./signupSurvey').offerForInvoice(businessId, { transaction: t });
+    const lines = buildRenewalLines(sub, lineBiz, { surveyOffer });
     const { roundMoney } = require('./money');
     const amount = roundMoney(lines.reduce((acc, l) => acc + Number(l.amount || 0), 0), currency);
 
@@ -832,7 +836,9 @@ async function ensureRenewalPayment(sub) {
   if (existing) return { payment: existing, created: false };
 
   // 금액 = 플랜(구독에 박제된 price 우선, 없으면 플랜표) + Σ애드온(연간 ×12) — 내역은 line_items 에 박제(A-④)
-  const lines = buildRenewalLines(targetSub, biz);
+  //   가입 설문 할인도 같이 판정한다(만들 때 = 동기화 때 — 첫 결제가 환불돼 다시 첫 결제가 되는 드문 경우, Fable 완료 검증 메모)
+  const surveyOffer = await require('./signupSurvey').offerForInvoice(sub.business_id);
+  const lines = buildRenewalLines(targetSub, biz, { surveyOffer });
   const { roundMoney } = require('./money');
   const amount = roundMoney(lines.reduce((acc, l) => acc + Number(l.amount || 0), 0), targetSub.currency || 'KRW');
   if (!(lines[0] && lines[0].amount > 0) || amount <= 0) return { payment: null, created: false };
@@ -1065,11 +1071,11 @@ async function runDailyBillingCron() {
 // 영수증 문구 ko/en — 언어 = 내려받는 사람(users.language). 2026-12-08 해외 USD 결제(§3).
 const RECEIPT_TEXT = {
   ko: { title: '영수증 / Receipt', no: '영수번호', paidAt: '결제일', plan: '플랜', addon: '애드온', discount: '할인', other: '기타',
-    referral: '추천 할인', period: '이용 기간', amount: '결제 금액', method: '결제 방식', payer: '입금자명', months: (m) => ` × ${m}개월`,
+    referral: '추천 할인', survey: '가입 설문 할인', period: '이용 기간', amount: '결제 금액', method: '결제 방식', payer: '입금자명', months: (m) => ` × ${m}개월`,
     cycle: { monthly: '월간', yearly: '연간' }, methods: { bank_transfer: '계좌이체', stripe: '카드', card: '카드' },
     issuer: '발행자 정보', legal: '상호', taxId: '사업자등록번호', rep: '대표자', addr: '주소' },
   en: { title: 'Receipt', no: 'Receipt no.', paidAt: 'Paid on', plan: 'Plan', addon: 'Add-on', discount: 'Discount', other: 'Other',
-    referral: 'Referral discount', period: 'Service period', amount: 'Amount paid', method: 'Payment method', payer: 'Payer', months: (m) => ` × ${m} months`,
+    referral: 'Referral discount', survey: 'Signup survey discount', period: 'Service period', amount: 'Amount paid', method: 'Payment method', payer: 'Payer', months: (m) => ` × ${m} months`,
     cycle: { monthly: 'monthly', yearly: 'yearly' }, methods: { bank_transfer: 'Bank transfer', stripe: 'Card', card: 'Card' },
     issuer: 'Issuer', legal: 'Company', taxId: 'Business registration no.', rep: 'Representative', addr: 'Address' },
 };
@@ -1100,6 +1106,7 @@ async function buildReceiptPdf(paymentId, { lang } = {}) {
     if (l.kind === 'plan') return planNameFor(PLANS.PLANS?.[l.code] || PLANS[l.code], 'en') || l.label;
     if (l.kind === 'addon') { const a = PLANS.getAddon(l.code); return (a && a.name_en) || l.label; }   // 옛 묶음(cue_1000) 줄도 이름을 찾는다
     if (l.kind === 'referral_discount') return `${T.referral}${l.pct ? ` ${l.pct}%` : ''}`;
+    if (l.kind === 'survey_discount') return `${T.survey}${l.pct ? ` ${l.pct}%` : ''}`;
     return l.label;
   };
   const lineItems = Array.isArray(pay.line_items) ? pay.line_items : null;
@@ -1107,6 +1114,7 @@ async function buildReceiptPdf(paymentId, { lang } = {}) {
   const lineRows = lineItems && lineItems.length ? lineItems.map((l) => {
     if (l.kind === 'addon') return `<tr><th>${T.addon}</th><td>${esc(lineLabel(l))} × ${Number(l.quantity || 1)}${Number(l.months) > 1 ? T.months(Number(l.months)) : ''} — ${money(l.amount)}</td></tr>`;
     if (l.kind === 'referral_discount') return `<tr><th>${T.discount}</th><td>${esc(lineLabel(l) || T.referral)} — ${money(l.amount)}</td></tr>`;
+    if (l.kind === 'survey_discount') return `<tr><th>${T.discount}</th><td>${esc(lineLabel(l) || T.survey)} — ${money(l.amount)}</td></tr>`;
     if (l.kind === 'plan') return `<tr><th>${T.plan}</th><td>${esc(lineLabel(l) || planLabel)} (${cycleLabel}) — ${money(l.amount)}</td></tr>`;
     return `<tr><th>${T.other}</th><td>${esc(lineLabel(l) || l.kind)} — ${money(l.amount)}</td></tr>`;
   }).join('') : '';

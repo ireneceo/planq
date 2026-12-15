@@ -23,7 +23,8 @@
       "cue_200": "Cue AI 액션 추가(200회)",
       "storage_5gb": "스토리지 추가(5GB)"
     },
-    "lineReferral": "추천 할인 {{pct}}%"
+    "lineReferral": "추천 할인 {{pct}}%",
+    "lineSurvey": "가입 설문 할인 {{pct}}%"
   },
   "current": {
     "title": "현재 플랜",
@@ -265,7 +266,8 @@
       "lines": "플랜 {{plan}} + 애드온 {{count}}건",
       "receiptFailed": "영수증을 받지 못했습니다. 다시 시도해 주세요.",
       "linesPlanOnly": "플랜 {{plan}}",
-      "referral": " · 추천 할인 −{{amount}}"
+      "referral": " · 추천 할인 −{{amount}}",
+      "survey": " · 가입 설문 할인 −{{amount}}"
     },
     "cycle": {
       "monthly": "월간",

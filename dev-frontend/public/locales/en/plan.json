@@ -23,7 +23,8 @@
       "cue_200": "Extra Cue actions (200)",
       "storage_5gb": "Extra storage (5GB)"
     },
-    "lineReferral": "Referral discount {{pct}}%"
+    "lineReferral": "Referral discount {{pct}}%",
+    "lineSurvey": "Signup survey discount {{pct}}%"
   },
   "current": {
     "title": "Current Plan",
@@ -265,7 +266,8 @@
       "lines": "Plan {{plan}} + {{count}} {{count, plural(one: add-on; other: add-ons)}}",
       "receiptFailed": "Couldn't get the receipt. Please try again.",
       "linesPlanOnly": "Plan {{plan}}",
-      "referral": " · referral discount −{{amount}}"
+      "referral": " · referral discount −{{amount}}",
+      "survey": " · signup survey discount −{{amount}}"
     },
     "cycle": {
       "monthly": "Monthly",

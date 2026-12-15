@@ -1429,6 +1429,11 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children, tabMode: tabModeProp 
                   </NavIcon>
                   <NavLabel $isCollapsed={isCollapsed}>{t('nav.referrals', '추천 관리')}</NavLabel>
                 </NavItem>
+                <NavItem to="/admin/signup-surveys" $isCollapsed={isCollapsed} $active={isActive('/admin/signup-surveys')}
+                  title={isCollapsed ? t('nav.signupSurveys', '가입 설문') : undefined}>
+                  <NavIcon $isCollapsed={isCollapsed}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9"/></svg></NavIcon>
+                  <NavLabel $isCollapsed={isCollapsed}>{t('nav.signupSurveys', '가입 설문')}</NavLabel>
+                </NavItem>
               </NavSection>
               <NavSection>
                 <NavTitle $isCollapsed={isCollapsed}>{t('nav.adminSecPeople','사용자·워크스페이스')}</NavTitle>

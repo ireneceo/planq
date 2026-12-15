@@ -13,6 +13,7 @@ import OrgScopeOverview from '../../components/Dashboard/OrgScopeOverview';
 import { fetchOrgOverview } from '../../services/org';
 import TrialStatusBanner from '../../components/Common/TrialStatusBanner';
 import OnboardingCallCard from '../../components/Common/OnboardingCallCard';
+import SignupSurveyCard from '../../components/Common/SignupSurveyCard';
 import UsageWarningCard from '../../components/Common/UsageWarningCard';
 import OnboardingChecklist from '../../components/Onboarding/OnboardingChecklist';
 import { useAuth, apiFetch } from '../../contexts/AuthContext';
@@ -135,6 +136,7 @@ const DashboardPage: React.FC = () => {
     >
       <OnboardingChecklist businessId={bizId} variant="dashboard" />
       <TrialStatusBanner businessId={bizId} />
+      <SignupSurveyCard businessId={bizId} />
       <OnboardingCallCard businessId={bizId} />
       {/* 한도·업그레이드는 오너가 정한다 — 팀원은 막히는 순간 한도 창이 알린다(2026-10-09 새 팀 첫 길 점검). */}
       {(user?.business_role === 'owner' || user?.platform_role === 'platform_admin') && <UsageWarningCard businessId={bizId} />}

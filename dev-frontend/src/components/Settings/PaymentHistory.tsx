@@ -87,6 +87,11 @@ const PaymentHistory: React.FC<Props> = ({ businessId, payments, isOwner, trialR
                         amount: Math.abs(p.line_items.filter(l => l.kind === 'referral_discount').reduce((a, l) => a + Number(l.amount), 0)).toLocaleString(),
                         defaultValue: ' · 추천 할인 −{{amount}}',
                       })}
+                      {/* 가입 설문 첫 결제 할인 줄(음수, 2026-12-15) */}
+                      {p.line_items.some(l => l.kind === 'survey_discount') && t('billing.history.survey', {
+                        amount: Math.abs(p.line_items.filter(l => l.kind === 'survey_discount').reduce((a, l) => a + Number(l.amount), 0)).toLocaleString(),
+                        defaultValue: ' · 가입 설문 할인 −{{amount}}',
+                      })}
                     </PaymentLines>
                   );
                 })()}
