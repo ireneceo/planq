@@ -1,0 +1,76 @@
+#!/usr/bin/env bash
+# Cue 에이전트 스테이징 — 개발서버 안 별도 슬롯(설계 §5-2 선택지 A, Irene 승인 2026-12-15)
+#
+#   DB    planq_cue_staging_db (개발 DB 사본 · 자격 비움 · 고정 스냅숏)
+#   서버  branch = feature/cue-agent 작업 폴더 → :3013   /   base = 비교 기준(main + 스테이징 스위치) → :3023
+#   ★ 두 서버 모두 PLANQ_CRON_DISABLED=1 · PLANQ_OUTBOUND_DISABLED=1 · 외부 발송·AI 키를 뺀 env 로만 뜬다.
+#   ★ 운영 DB 는 쓰지 않는다. 개발 DB(planq_dev_db)는 읽기(덤프)만 한다.
+#
+#   사용: scripts/cue-staging.sh snapshot | restore | start <branch|base> [env…] | stop <branch|base|all> | status
+#   (DB 를 처음 만드는 일은 DB 관리자 권한 — `sudo mysql` 한 줄, 작업기록 참고)
+set -euo pipefail
+ROOT=/opt/planq
+BR=$ROOT/.claude/worktrees/cue-agent
+BASE=$ROOT/.claude/worktrees/cue-base
+DATA=$ROOT/.claude/worktrees/cue-staging-data
+DEVENV=$ROOT/dev-backend/.env
+SDB=planq_cue_staging_db
+mkdir -p "$DATA"; chmod 700 "$DATA"
+
+val() { grep -E "^$1=" "$DEVENV" | head -1 | cut -d= -f2- | sed -e 's/^"//' -e 's/"$//'; }
+mycnf() {
+  local f="$DATA/my.cnf"
+  printf '[client]\nuser=%s\npassword=%s\nhost=%s\nport=%s\n' "$(val DB_USER)" "$(val DB_PASSWORD)" "$(val DB_HOST)" "$(val DB_PORT || echo 3306)" > "$f"
+  chmod 600 "$f"; echo "$f"
+}
+
+# 서버용 env — 개발 .env 에서 발송·AI·외부 자격을 빼고 스테이징 값으로 덮는다
+make_env() { # $1 port  $2 out
+  grep -vE '^(PORT|DB_NAME|NODE_ENV|SMTP_[A-Z_]*|OPENAI_API_KEY|GOOGLE_CLIENT_SECRET|VAPID_PRIVATE_KEY|APNS_[A-Z0-9_]*|FCM_[A-Z_]*|DEEPGRAM_API_KEY|DEV_LOGIN_SECRET|KAKAO_REST_API_KEY|GOOGLE_PLACES_API_KEY|MAIL_RELAY_URL|QMAIL_FORWARD_ENABLED|EMAIL_SENDING_ENABLED|DEMO_CAPTURE_PASSWORD|CUE_AGENT_[A-Z_]*|PLANQ_[A-Z_]*_DISABLED)=' "$DEVENV" > "$2"
+  cat >> "$2" <<EOV
+NODE_ENV=development
+PORT=$1
+DB_NAME=$SDB
+EMAIL_SENDING_ENABLED=0
+PLANQ_CRON_DISABLED=1
+PLANQ_OUTBOUND_DISABLED=1
+EOV
+  chmod 600 "$2"
+}
+
+case "${1:-}" in
+  snapshot)   # 개발 DB → 덤프 파일(읽기만)
+    C=$(mycnf)
+    mysqldump --defaults-extra-file="$C" --single-transaction --no-tablespaces --routines=false --set-gtid-purged=OFF "$(val DB_NAME)" | gzip > "$DATA/dev-snapshot.sql.gz"
+    ls -la "$DATA/dev-snapshot.sql.gz" ;;
+  restore)    # 덤프 → 스테이징 DB(통째로 갈아엎음) → 자격 비우기 → Cue 표 마이그레이션
+    C=$(mycnf)
+    [ -f "$DATA/dev-snapshot.sql.gz" ] || { echo "snapshot 먼저"; exit 1; }
+    mysql --defaults-extra-file="$C" -e "SELECT 1" "$SDB" >/dev/null || { echo "$SDB 접근 불가 — DB 관리자 권한으로 먼저 만들어야 한다"; exit 1; }
+    tables=$(mysql --defaults-extra-file="$C" -N -e "SELECT GROUP_CONCAT(CONCAT('\`',TABLE_NAME,'\`')) FROM information_schema.TABLES WHERE TABLE_SCHEMA='$SDB'")
+    if [ "$tables" != "NULL" ] && [ -n "$tables" ]; then mysql --defaults-extra-file="$C" "$SDB" -e "SET FOREIGN_KEY_CHECKS=0; DROP TABLE $tables; SET FOREIGN_KEY_CHECKS=1;"; fi
+    gunzip -c "$DATA/dev-snapshot.sql.gz" | mysql --defaults-extra-file="$C" "$SDB"
+    make_env 3013 "$DATA/env.scrub"
+    (cd "$BR/dev-backend" && DOTENV_CONFIG_PATH="$DATA/env.scrub" node -r dotenv/config scripts/cue-staging/scrub.js)
+    (cd "$BR/dev-backend" && DOTENV_CONFIG_PATH="$DATA/env.scrub" node -r dotenv/config scripts/migrate-cue-agent.js) ;;
+  start)      # start branch|base [KEY=VAL …]  (Cue 켜기: CUE_AGENT_ENABLED=1 CUE_AGENT_WORKSPACE_IDS=6)
+    who=${2:?branch|base}; shift 2
+    if [ "$who" = branch ]; then dir=$BR/dev-backend; port=3013; else dir=$BASE/dev-backend; port=3023; fi
+    [ -d "$dir" ] || { echo "$dir 없음"; exit 1; }
+    [ -e "$dir/node_modules" ] || ln -s $ROOT/dev-backend/node_modules "$dir/node_modules"
+    make_env $port "$DATA/env.$who"
+    for kv in "$@"; do echo "$kv" >> "$DATA/env.$who"; done
+    if [ -f "$DATA/$who.pid" ] && kill -0 "$(cat "$DATA/$who.pid")" 2>/dev/null; then echo "$who 이미 떠 있음"; exit 1; fi
+    (cd "$dir" && nohup env -i PATH="$PATH" HOME="$HOME" DOTENV_CONFIG_PATH="$DATA/env.$who" node -r dotenv/config server.js > "$DATA/$who.log" 2>&1 & echo $! > "$DATA/$who.pid")
+    for i in $(seq 1 60); do curl -s -o /dev/null "http://127.0.0.1:$port/api/health" && { echo "$who :$port 뜸 (pid $(cat "$DATA/$who.pid"))"; exit 0; }; sleep 1; done
+    echo "$who 안 뜸 — $DATA/$who.log"; tail -20 "$DATA/$who.log"; exit 1 ;;
+  stop)
+    for who in $( [ "${2:-all}" = all ] && echo "branch base" || echo "$2" ); do
+      if [ -f "$DATA/$who.pid" ]; then kill "$(cat "$DATA/$who.pid")" 2>/dev/null || true; rm -f "$DATA/$who.pid"; echo "$who 멈춤"; fi
+    done ;;
+  status)
+    for who in branch base; do
+      if [ -f "$DATA/$who.pid" ] && kill -0 "$(cat "$DATA/$who.pid")" 2>/dev/null; then echo "$who 떠 있음 pid $(cat "$DATA/$who.pid")"; else echo "$who 꺼짐"; fi
+    done ;;
+  *) sed -n 2,12p "$0"; exit 1 ;;
+esac
