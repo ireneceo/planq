@@ -9,6 +9,16 @@
 
 
 
+### 답 기다림: Cue 고객방 자동답변 멈춤·설정 안 보임 — 운영 읽기 쿼리 실행 (방 cc3282b4 · 2026-12-15 · [Opus] 조사만 · 재발 3번째 → 원인판정 스킬)
+- 무엇: Irene «큐가 채팅에서 고객에게 자동답변 하는게 설정도 안보이고 이제 안해. 잘 했었는데.» (정찰 .claude/plans/qmxojp1w6.md)
+- 왜 멈춤: 원인을 가르려면 운영 DB 읽기가 필요한데 이 방의 ssh 운영 읽기가 자동 권한에서 거부됨 → Irene 가 이 방에서 «!» 명령 1줄 실행.
+  명령: `! ssh irene@87.106.78.146 "PW=\$(grep '^DB_PASSWORD=' /opt/planq/backend/.env | cut -d= -f2-); mysql -h localhost -u planq_admin -p\"\$PW\" planq_prod_db --table; cat /opt/planq/backend/.last-deployed-commit" < /home/irene/.claude/jobs/cc3282b4/tmp/q.sql`
+- dev 실측(지금 코드): 로그인 고객(client@test)이 ws6 고객방 4885 에 쓰면 Cue 가 실제로 불림 — 두 번 모두 audit cue.no_reply decision=handoff
+  (reason needs_schedule_or_commitment · needs_human_schedule_and_ui — 두 번째는 «파일은 어디서 올리나요?» 같은 쉬운 질문인데 넘김). 트리거·설정 조건은 channel_type='customer' 그대로(chat_actions.js:264 · ChatSettingsModal.tsx:76).
+  12-15 Cue 에이전트 커밋(e83745315·7463b8034)은 채팅 Cue 를 안 건드림 + 운영 미배포(운영 e932bdcff).
+- 후보: A 고객이 들어간 internal 방(설정·답 둘 다 없음 — «설정도 안 보임» 과 맞는 유일한 후보) · B 게스트 링크 글은 원래 Cue 미연결 · C 워크스페이스/방 스위치 꺼짐 · D 판정이 거의 다 handoff(dev 에서 쉬운 질문도 handoff).
+- 답이 오면: 출력으로 A~D 가름 → Fable cause 1회(사실만) → 판정대로 고침(A·B 는 Fable 설계 필요 표면).
+
 ### ✅ 문의 fb#434 안내로 닫음 — 폰 «공유 → PlanQ» 경로 고르기·새 폴더 (방 1207725a · 2026-12-15 · [Opus] · Fable 안 씀 — 코드 변경 0, 안내 답장만)
 - 가른 결과: 이미 해결. 공유 받기 화면(2a09b144 — 대화방·업무·메모·문서·파일 폴더·새 폴더) · 안드로이드 공유(76da612a) 운영 반영 + Play 공개 1.70.14(11-17 게시, 스토어 공개 페이지로 확인) · 아이폰 공유 확장(d1c6b0ec·e610a59a)은 App Store 1.0.1 심사 중(공개 조회 kr = 1.0 그대로).
 - 운영 답장: feedback-reply.js 시험 실행 → 적용 2단계(진행대기→반영중→완료, 같은 답글 · 신고자 = 플랫폼 관리자 계정이라 종 알림 2통). 12-15 12:16 UTC done 확인.
@@ -19,13 +29,16 @@
 - 운영 답장: feedback-reply.js 시험 실행 → 적용(진행대기→반영중→완료, 전이 규칙상 두 단계 · 신고자 = 플랫폼 관리자 계정이라 종 알림 2통). 옛 답(«App Group 먼저 만들어야») 은 낡은 내용이라 새 답으로 바뀜.
 - 상황판 단계: approved → guided-closed.
 
-### 답 기다림: 다른 워크스페이스 링크를 열면 데스크탑 앱까지 그 워크스페이스로 바뀜 (방 ed719ab0 · 2026-12-15 · [Opus] 조사만, 소스 변경 0)
+### 진행 중: 다른 워크스페이스 링크를 열면 데스크탑 앱까지 그 워크스페이스로 바뀜 (방 ed719ab0 · 2026-12-15 · [Opus] 조사만, 소스 변경 0)
 - 무엇: Irene «다른 워크스페이스 고객이 링크 받으면 웹으로 열리지? 같은 워크스페이스 아니면 데스크탑에선 이동 안 하는 게 맞지?»
 - 실측(코드): ① 공개 링크(/public·/sign·/g·/survey·게스트)는 앱 경로가 아니라 늘 웹 — 데스크탑 무관 ✅
   ② 로그인 화면 링크(알림 메일 등 ?ws=) — 브라우저 ModeGate 가 그 워크스페이스(고객으로 속한 곳 포함 — user.workspaces 에 client 도 들어감)로 `/api/auth/switch-workspace` → 정본 active_business_id 가 바뀌고
   소켓 workspace:switched(user 방) → 데스크탑 앱 WorkspaceSyncGuard 가 입력 중 아니면 바로 그 워크스페이스로 재부팅. 게다가 DesktopHandoffBand 가 «앱에서 열기» 도 권함(ws 비교 없음).
 - 선택지: A(권고) 링크의 ws 가 지금 정본과 다르면 그 브라우저 탭만 그 워크스페이스로 보기(메일 팝아웃 view_ws 고정과 같은 길 · 정본·데스크탑 그대로) + 띠 안 띄움 — 워크스페이스 계약 3번 변경이라 Fable 설계 먼저 / B 띠만 막기(작음 · 데스크탑 끌려가는 것은 남음) / C 그대로.
-- 답이 오면: A → Fable design(대상 utils/workspaceLink·App ModeGate·utils/popout.getPinnedWorkspace·routes/auth view_ws 고객 허용·desktopHandoff) → 구현·검증.
+- Irene 답 2026-12-15 «권고대로» = A. Fable design 요청함(진행 중).
+- Fable 설계 DESIGN-READY → 구현 중(서버 workspaceMembership·adoptPinned·/me view_scope=tab · 화면 popout 탭 고정·AuthContext 헤더·ModeGate/LoginPage·OtherWorkspaceNotice·스위처·handoff·PinnedTabBand · 규칙 workspace.md 예외 ②) · API 시험 16/16 · 카나리 --suite wstab 작성
+- 다음: 빌드 → wstab · wssync · detailopen · tenant → /fable-검증 완료 게이트
+- (옛) A → Fable design(대상 utils/workspaceLink·App ModeGate·utils/popout.getPinnedWorkspace·routes/auth view_ws 고객 허용·desktopHandoff) → 구현·검증.
 
 ### ✅ 운영 고객 «로그인 안 됨» 실측 · 빈 계정 삭제 · 외부 로그인 «새 계정 만들기 전 확인» (방 46aa7b16 · 2026-12-15 · [Fable] 설계 판정 + 완료 검증 1차 FAIL → 고친 뒤 PASS · [Opus] 실측·구현·자체 검증)
 - 원인(운영 DB 읽기 실측): 회사 메일 계정 user 97(초대 가입·비밀번호 · 고객 48·프로젝트 48·대화 64·89)은 멀쩡. 12-14 02:27 UTC 사무실 IP 에서 개인 gmail 로 «Google로 계속» → 빈 계정 user 109 생성(워크스페이스 0) → 메일 링크마다 빈 «시작하기».
