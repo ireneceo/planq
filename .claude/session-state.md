@@ -339,6 +339,7 @@
 - 실측: 실HTTP+MCP 같은 토큰 32/32(켠 직후 search_mail 성공·끈 직후 거절·남의/끊긴/service 404·스위치 꺼짐 403·읽기만 쓰기 0·동의 회귀) · 실브라우저 폰/태블릿/데스크탑 켜기(확인창 주소)·끄기(확인창 없음) DB 감사 8건 · build EXIT 0 · guard 94/95. Fable 비차단 1~4 반영(숫자 아닌 id 404 · 끄는 요청은 스위치 안 봄 · 한도 분리 · 막힌 메일 칸은 안 건드림). 비차단 5(미리 채우기가 활성 안 된 연결도 봄)는 그대로.
 - 운영 확인 못 함: 운영 DB 읽기 권한 거부 — 어느 연결이 mail:read 가 없는지 운영에서 못 봄(이 방 Claude 연결 = 지메이트 ws21 은 메일 됨).
 - 확인용: dev owner ws6 연결 2620 «[확인용] 메일 권한 켜기»(메일·채팅 없음).
+- 마무리(방 c68cdcf9 · 2026-12-15 · 앞 방 대화 길이 초과로 이어받음): 운영 반영 뒤 Irene 연결 Claude(grant 32·37)·ChatGPT(36) 에 mail:read 있음(정기 점검 방이 운영 읽기로 확인·카드 todomxmszq8u 뺌). 이 방 Claude 커넥터 실호출 — get_context granted.mail·mail_drafts true · list_mail_accounts 2개(help@·개인) 3분 안 동기화 · search_mail 5411건 중 최신 3건 읽힘. 끝.
 
 ### ✅ 채팅방 초대 안내줄 + 고객 채팅방 저절로 안 만들기 (방 c5becc22 · 2026-12-14 · [Opus] 구현 · [Fable] 설계 2건 DESIGN-READY · 완료 검증 안내줄 1차 FAIL→고침(자체 재검증) · 고객방 PASS)
 - ① Irene «채팅방에 초대되면 초대되었다고 안내멘트» — 4550e6aa3·f95146c4f: «A님이 B님을 초대했어요» 줄(kind system · 직원 전용 · 안읽음/미리보기/알림/고객 타임라인에 안 셈). 규칙 `.claude/rules/realtime.md` 끝 절.
