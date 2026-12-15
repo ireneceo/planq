@@ -42,7 +42,7 @@ function buildNote(row, max) {
 }
 
 /** 지금 상태에서 할 단계 — 멱등 표(설계 §12). { steps } 또는 { skip } 또는 { error } */
-function planSteps(item, thread) {
+function planSteps(item, thread, doneAt = null) {
   if (item.parent_id) return { error: 'followup_not_approvable' };            // 부모 스레드를 승인한다
   if (item.status === 'wontfix') return { error: 'human_rejected' };          // 사람의 거절은 AI 가 다시 열지 않는다
   if (['queued', 'in_progress'].includes(item.status)) {
@@ -54,7 +54,8 @@ function planSteps(item, thread) {
   if (item.status === 'pending') return { steps: ['reviewing', 'queued'] };
   if (item.status === 'reviewing') return { steps: ['queued'] };
   if (item.status === 'done') {
-    const closedAt = new Date(item.responded_at || createdOf(item));
+    // 닫힌 시각 = 감사 기록의 마지막 «완료» 전이(답 없이 [완료]만 눌러도 남는다) · 없으면(옛 행) 마지막 답 시각 (2026-12-15 Fable 비차단 4)
+    const closedAt = new Date(doneAt || item.responded_at || createdOf(item));
     const hasNew = !Number.isNaN(closedAt.getTime()) && thread.some((c) => new Date(c.created_at) > closedAt);
     return hasNew ? { steps: ['reviewing', 'queued'] } : { error: 'no_followup' };
   }
@@ -67,6 +68,13 @@ async function loadThread(sequelize, id) {
     'SELECT id, created_at, admin_response, responded_at FROM feedback_items WHERE parent_id = ? ORDER BY created_at ASC, id ASC',
     { replacements: [id] });
   return rows;
+}
+async function lastDoneAt(sequelize, id) {
+  const [[r]] = await sequelize.query(
+    `SELECT MAX(created_at) t FROM audit_logs WHERE target_type = 'feedback_item' AND target_id = ?
+       AND action = 'feedback.status' AND JSON_UNQUOTE(JSON_EXTRACT(new_value, '$.status')) = 'done'`,
+    { replacements: [id] });
+  return r && r.t ? r.t : null;
 }
 const createdOf = (item) => (item.get ? item.get('createdAt') : null) || item.created_at;
 
@@ -95,7 +103,7 @@ async function main() {
     seen.add(b.id);
     let item = await FeedbackItem.findByPk(b.id);
     if (!item) { results.push({ id: b.id, result: 'refused', code: 'not_found' }); continue; }
-    const plan = planSteps(item, await loadThread(sequelize, item.id));
+    const plan = planSteps(item, await loadThread(sequelize, item.id), await lastDoneAt(sequelize, item.id));
     if (plan.error) { results.push({ id: b.id, result: 'refused', code: plan.error, status: item.status }); continue; }
     if (plan.skip) { results.push({ id: b.id, result: 'skipped', code: plan.skip, status: item.status }); continue; }
 

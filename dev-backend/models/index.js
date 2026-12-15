@@ -43,6 +43,7 @@ const TaskTemplateItem = require('./TaskTemplateItem');
 const PushSubscription = require('./PushSubscription');
 const PushLog = require('./PushLog');
 const FeedbackItem = require('./FeedbackItem');
+const FeedbackReply = require('./FeedbackReply');
 const DevStatusReport = require('./DevStatusReport');
 const ExportJob = require('./ExportJob');
 const TaskStatusHistory = require('./TaskStatusHistory');
@@ -730,6 +731,10 @@ DevStatusReport.belongsTo(User, { as: 'author', foreignKey: 'author_id', onDelet
 
 FeedbackItem.belongsTo(FeedbackItem, { as: 'parent', foreignKey: 'parent_id' });
 FeedbackItem.hasMany(FeedbackItem, { as: 'replies', foreignKey: 'parent_id' });
+// 보낸 답 기록(2026-12-15) — 답을 덮어쓰지 않는다. 쓰는 문 services/feedbackRespond 하나.
+FeedbackItem.hasMany(FeedbackReply, { as: 'responses', foreignKey: 'feedback_item_id' });
+FeedbackReply.belongsTo(FeedbackItem, { as: 'item', foreignKey: 'feedback_item_id' });
+FeedbackReply.belongsTo(User, { as: 'sender', foreignKey: 'sent_by' });
 
 // #63 Phase 3 — 자료 이동/내보내기 비동기 작업
 ExportJob.belongsTo(User, { as: 'user', foreignKey: 'user_id' });
@@ -918,6 +923,7 @@ module.exports = {
   QRecordAudit,
   // P6 — 사용자 피드백
   FeedbackItem,
+  FeedbackReply,
   DevStatusReport,
   ExportJob,
   // 주간 보고

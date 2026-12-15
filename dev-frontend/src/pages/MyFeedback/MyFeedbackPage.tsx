@@ -36,6 +36,8 @@ interface FeedbackItem {
   admin_response: string | null;
   responded_at: string | null;
   created_at: string;
+  /** 보낸 답 전부(시간순) — 두 번째 답이 첫 답을 덮지 않는다(2026-12-15). 옛 서버면 없을 수 있다 → admin_response 한 줄 */
+  responses?: { id: number | null; body: string; created_at: string | null }[];
 }
 interface FeedbackThread extends FeedbackItem {
   replies: FeedbackItem[];
@@ -117,8 +119,9 @@ const MyFeedbackPage = () => {
 
   // 스레드 텍스트(부모+자식 본문/답변) 통합 검색
   const threadText = (th: FeedbackThread) => {
-    const parts = [th.title, th.body, th.admin_response || ''];
-    th.replies.forEach(r => { parts.push(r.body, r.admin_response || ''); });
+    const answers = (o: FeedbackItem) => (o.responses ? o.responses.map(r => r.body) : [o.admin_response || '']);
+    const parts = [th.title, th.body, ...answers(th)];
+    th.replies.forEach(r => { parts.push(r.body, ...answers(r)); });
     return parts.join(' ').toLowerCase();
   };
   const filtered = useMemo(() => {
@@ -296,7 +299,7 @@ const MyFeedbackPage = () => {
               const hit = search.trim() ? pickMatch([
                 { field: 'title', text: th.title, shown: true },
                 { field: 'body', text: th.body },
-                { field: 'message', text: [th.admin_response, ...th.replies.flatMap(r => [r.body, r.admin_response])] },
+                { field: 'message', text: [...(th.responses ? th.responses.map(r => r.body) : [th.admin_response]), ...th.replies.flatMap(r => [r.body, ...(r.responses ? r.responses.map(x => x.body) : [r.admin_response])])] },
               ], search) : null;
               return (
                 <ListRow key={th.id} $active={selectedId === th.id} type="button" onClick={() => select(th.id)}>
@@ -344,15 +347,15 @@ const MyFeedbackPage = () => {
                       </MsgWho>
                       <MsgBody>{it.body}</MsgBody>
                     </MsgBlock>
-                    {it.admin_response && (
-                      <ReplyBlock>
+                    {(it.responses ?? (it.admin_response ? [{ id: null, body: it.admin_response, created_at: it.responded_at }] : [])).map((r, ri) => (
+                      <ReplyBlock key={r.id ?? `r${ri}`} data-testid="myfeedback-reply">
                         <MsgWho $reply>
                           {t('myFeedback.reply') as string}
-                          {it.responded_at && <MsgDate>{formatDate(it.responded_at, tz)}</MsgDate>}
+                          {r.created_at && <MsgDate>{formatDate(r.created_at, tz)}</MsgDate>}
                         </MsgWho>
-                        <MsgBody>{it.admin_response}</MsgBody>
+                        <MsgBody>{r.body}</MsgBody>
                       </ReplyBlock>
-                    )}
+                    ))}
                   </div>
                 ))}
               </Thread>

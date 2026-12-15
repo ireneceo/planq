@@ -31,7 +31,7 @@ const LIST_ATTRS = { exclude: ['attachments', 'ai_triage'] }; // 조사 본문�
 // 사용자 본인 목록(/mine)에는 승인자·승인 시각을 싣지 않는다 — 운영 쪽 기록이다(Fable 판정 검증 12).
 // 보고자에게 내보낼 칸 — **남길 것만 적는다**(화이트리스트, 2026-10-29). 열거식(exclude)은 새 칸(ai_triage* 같은 관리자 전용)을 그대로 흘린다.
 //   첨부·승인(approved_*)·AI 조사(ai_triage*)는 빠진다. 새 칸을 보고자에게 보이려면 여기에 더한다.
-const { MINE_FIELDS, pickMine } = require('../services/feedbackFields');
+const { MINE_FIELDS, pickMine, attachResponses } = require('../services/feedbackFields');
 const MINE_ATTRS = MINE_FIELDS;
 // 관리자 화면이 상태 셀렉트·버튼을 그릴 때 — 갈 수 있는 상태는 서버가 정한다(전이 표를 화면에 베끼지 않는다).
 const withNextStatuses = (o) => ({ ...o, next_statuses: nextStatusesOf(o) });
@@ -189,7 +189,10 @@ router.get('/mine', authenticateToken, async (req, res, next) => {
 
     const byId = {};
     const parents = [];
-    rows.forEach((r) => { const o = r.toJSON(); o.replies = []; byId[o.id] = o; });
+    const objs = rows.map((r) => r.toJSON());
+    // 보낸 답 기록 — 두 번째 답이 첫 답을 덮지 않게 전부 싣는다(2026-12-15). 글과 시각만.
+    await attachResponses(objs);
+    objs.forEach((o) => { o.replies = []; byId[o.id] = o; });
     rows.forEach((r) => {
       const o = byId[r.id];
       if (r.parent_id && byId[r.parent_id]) byId[r.parent_id].replies.push(o);
@@ -275,6 +278,27 @@ router.get('/admin', authenticateToken, requireRole('platform_admin'), async (re
       limit: 200,
     });
     return successResponse(res, (await withAttachmentCounts(items)).map(withNextStatuses));
+  } catch (err) { next(err); }
+});
+
+// GET /admin/:id/thread — 관리자 상세의 대화 (2026-12-15, Irene «답변한게 … 입력란에만 남아»)
+//   그 건이 속한 스레드(최상위 + 추가 문의) 전부를 시간순으로 — 고객 글마다 보낸 답 기록(보낸 사람·시각·함께 바뀐 단계) +
+//   고객이 읽었는지(reply_seen_at). 화면은 보낸 답을 이것으로 그리고, 입력칸은 늘 «새 답» 칸이다.
+router.get('/admin/:id/thread', authenticateToken, requireRole('platform_admin'), async (req, res, next) => {
+  try {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) return errorResponse(res, 'not_found', 404);
+    const item = await FeedbackItem.findByPk(id, { attributes: ['id', 'parent_id'] });
+    if (!item) return errorResponse(res, 'not_found', 404);
+    const rootId = item.parent_id || item.id;
+    const rows = await FeedbackItem.findAll({
+      where: { [Op.or]: [{ id: rootId }, { parent_id: rootId }] },
+      attributes: ['id', 'parent_id', 'title', 'body', 'status', 'admin_response', 'responded_at', 'reply_seen_at', 'created_at'],
+      order: [['created_at', 'ASC'], ['id', 'ASC']],
+    });
+    const objs = rows.map((r) => r.toJSON());
+    await attachResponses(objs, { full: true });
+    return successResponse(res, { root_id: rootId, items: objs });
   } catch (err) { next(err); }
 });
 

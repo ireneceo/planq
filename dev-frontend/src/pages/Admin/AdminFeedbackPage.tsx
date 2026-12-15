@@ -83,7 +83,9 @@ const AdminFeedbackPage = () => {
   const [search, setSearch] = useState('');
   const [detailId, setDetailId] = useState<number | null>(null);
   const [detail, setDetail] = useState<FeedbackItem | null>(null);
+  // 입력칸은 늘 «새 답» 칸이다 — 보낸 답은 아래 thread(대화)로 그린다(2026-12-15, Irene «답변한게 … 입력란에만 남아»).
   const [response, setResponse] = useState('');
+  const [thread, setThread] = useState<ThreadItem[] | null>(null);
   const [submitting, setSubmitting] = useState(false);
   // 서버가 전이를 거절한 이유(접수 → 진행대기 바로 등) — 저장이 안 됐는데 창이 닫히면 «아무 일도 없음» 으로 보인다
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -175,9 +177,24 @@ const AdminFeedbackPage = () => {
   useEffect(() => {
     const it = items.find(x => x.id === detailId);
     setDetail(it || null);
-    setResponse(it?.admin_response || '');
     setSubmitError(null);
   }, [detailId, items]);
+  // 다른 건을 열면 새 답 칸을 비운다(보낸 답을 칸에 다시 채우지 않는다 — 채우면 «보낸 것» 과 «쓰는 중» 이 같은 모양이었다)
+  useEffect(() => { setResponse(''); }, [detailId]);
+  // 그 건이 속한 대화(최상위 + 추가 문의)와 보낸 답 기록
+  const detailIdRef = useRef<number | null>(null);
+  const loadThread = useCallback(async (id: number) => {
+    try {
+      const r = await apiFetch(`/api/feedback/admin/${id}/thread`);
+      const j = await r.json();
+      if (j?.success) setThread(prev => (detailIdRef.current === id ? (j.data.items as ThreadItem[]) : prev));
+    } catch { /* 못 읽으면 대화 칸이 비어 있다 — 아래 «불러오지 못함» */ }
+  }, []);
+  useEffect(() => {
+    detailIdRef.current = detailId;
+    setThread(null);
+    if (detailId != null) void loadThread(detailId);
+  }, [detailId, loadThread]);
   // 목록 행에 없는 것(첨부 원본·AI 조사 본문)은 그 한 건을 따로 읽어 채운다
   const needFull = !!detail && (((detail.attachment_count || 0) > 0 && !detail.attachments) || (!!detail.ai_triage_at && detail.ai_triage === undefined));
   useEffect(() => {
@@ -216,8 +233,10 @@ const AdminFeedbackPage = () => {
         setSubmitError(t(`adminFeedback.transitionError.${code}`, { defaultValue: t('adminFeedback.transitionError.unknown') as string }) as string);
         return;
       }
-      setDetailId(null);
-      setMoved(nextStatus && nextStatus !== detail.status ? { id: detail.id, status: nextStatus } : null);
+      const movedTo = nextStatus && nextStatus !== detail.status ? nextStatus : null;
+      setResponse('');
+      if (movedTo) { setDetailId(null); setMoved({ id: detail.id, status: movedTo }); }
+      else { setMoved(null); void loadThread(detail.id); }   // 답만 보냈으면 창을 두고 대화에 붙은 것을 보여 준다
       await Promise.all([load(), loadCounts()]);
       refreshAdminTodo();
     } finally { setSubmitting(false); }
@@ -226,7 +245,7 @@ const AdminFeedbackPage = () => {
   const nextChoices: Status[] = detail?.next_statuses || [];
   // 답 칸 — 새로 쓴(또는 고친) 답이 있나 / 답이 하나라도 있나. 저장 = 사용자에게 알림이 가는 «보내기» 다(respondToFeedback).
   const replyText = response.trim();
-  const replyChanged = !!detail && replyText !== (detail.admin_response || '').trim();
+  const replyChanged = !!detail && !!replyText && replyText !== (detail.admin_response || '').trim();
   const moveLabel = (from: Status, to: Status) => {
     // 거꾸로 가는 전이(승인 취소·다시 열기)는 이름이 다르다
     const back = (to === 'reviewing' && from !== 'pending') || (to === 'queued' && from === 'in_progress');
@@ -388,9 +407,53 @@ const AdminFeedbackPage = () => {
                   )}
                 </Meta>
               </Section>
-              <Section>
-                <SectionLabel>{t('adminFeedback.body', '내용')}</SectionLabel>
-                <BodyBox>{detail.body}</BodyBox>
+              <Section data-testid="admin-feedback-thread">
+                <SectionLabel>{t('adminFeedback.thread.title')}</SectionLabel>
+                {/* 대화를 못 읽었을 때도 보낸 답(마지막 사본)은 보인다 — Fable 완료 검증 비차단 5 */}
+                {thread === null ? (
+                  <>
+                    <BodyBox>{detail.body}</BodyBox>
+                    {detail.admin_response && String(detail.admin_response).trim() && (
+                      <Bubble $us data-testid="admin-feedback-sent-reply">
+                        <BubbleWho>{t('adminFeedback.thread.sent')}</BubbleWho>
+                        <BubbleBody>{detail.admin_response}</BubbleBody>
+                      </Bubble>
+                    )}
+                  </>
+                ) : thread.map((it) => {
+                  const last = it.responses.length - 1;
+                  return (
+                    <ThreadBlock key={it.id} $current={it.id === detail.id}>
+                      <Bubble>
+                        <BubbleWho>
+                          {detail.user?.name || t('adminFeedback.thread.customer')}
+                          {it.parent_id && <ThreadTag>{t('adminFeedback.thread.followup')}</ThreadTag>}
+                          {it.id === detail.id && thread.length > 1 && <ThreadTag>{t('adminFeedback.thread.thisItem')}</ThreadTag>}
+                          <BubbleTime>{formatDayTime(it.created_at, { year: 'always' })}</BubbleTime>
+                        </BubbleWho>
+                        <BubbleBody>{it.body}</BubbleBody>
+                      </Bubble>
+                      {it.responses.map((r, ri) => (
+                        <Bubble key={r.id ?? `r${ri}`} $us data-testid="admin-feedback-sent-reply">
+                          <BubbleWho>
+                            {t('adminFeedback.thread.sent')}{r.sender?.name ? ` · ${r.sender.name}` : ''}
+                            {r.status_after && <ThreadTag>{t(`adminFeedback.status.${r.status_after}`)}</ThreadTag>}
+                            {r.created_at && <BubbleTime>{formatDayTime(r.created_at, { year: 'always' })}</BubbleTime>}
+                          </BubbleWho>
+                          <BubbleBody>{r.body}</BubbleBody>
+                          {ri === last && (
+                            <SeenLine $seen={!!it.reply_seen_at} data-testid="admin-feedback-reply-seen">
+                              {it.reply_seen_at
+                                ? t('adminFeedback.thread.seen', { at: formatDayTime(it.reply_seen_at, { year: 'always' }) })
+                                : t('adminFeedback.thread.unseen')}
+                            </SeenLine>
+                          )}
+                        </Bubble>
+                      ))}
+                      {it.responses.length === 0 && <NoReply>{t('adminFeedback.thread.noReply')}</NoReply>}
+                    </ThreadBlock>
+                  );
+                })}
               </Section>
               {detail.kind !== 'inquiry' && !detail.parent_id && (
                 <Section data-testid="admin-feedback-triage">
@@ -415,11 +478,12 @@ const AdminFeedbackPage = () => {
                 </Section>
               )}
               <Section>
-                <SectionLabel>{t('adminFeedback.response', '운영팀 답변')}</SectionLabel>
+                <SectionLabel>{t('adminFeedback.newReply')}</SectionLabel>
                 <FlowHint>{t(detail.status === 'done' ? 'adminFeedback.flowHintDone'
                   : detail.status === 'wontfix' ? 'adminFeedback.flowHintWontfix'
                   : detail.parent_id ? 'adminFeedback.flowHintFollowup' : 'adminFeedback.flowHint')}</FlowHint>
                 <ResponseArea
+                  data-testid="admin-feedback-reply-input"
                   value={response}
                   onChange={e => setResponse(e.target.value)}
                   placeholder={t('adminFeedback.responsePh', '사용자에게 보낼 답변을 작성하세요') as string}
@@ -457,6 +521,12 @@ const AdminFeedbackPage = () => {
 };
 
 export default AdminFeedbackPage;
+
+type ThreadItem = {
+  id: number; parent_id: number | null; body: string; status: string; created_at: string;
+  reply_seen_at: string | null;
+  responses: { id: number | null; body: string; created_at: string | null; status_after?: string | null; sender?: { id: number; name: string } | null }[];
+};
 
 // ─── styled ───
 const SearchInput = styled.input`
@@ -566,6 +636,23 @@ const BodyBox = styled.pre`
   white-space: pre-wrap; word-break: break-word;
   max-height: 240px; overflow-y: auto;
 `;
+// 대화 — 고객 글(회색)·보낸 답(민트). 이 건은 왼쪽 선으로 표시.
+const ThreadBlock = styled.div<{ $current?: boolean }>`
+  display: flex; flex-direction: column; gap: 6px;
+  padding-left: 8px; border-left: 3px solid ${p => (p.$current ? '#14B8A6' : 'transparent')};
+`;
+const Bubble = styled.div<{ $us?: boolean }>`
+  padding: 10px 12px; border-radius: 8px;
+  background: ${p => (p.$us ? '#F0FDFA' : '#F8FAFC')};
+  border: 1px solid ${p => (p.$us ? '#99F6E4' : '#E2E8F0')};
+  ${p => (p.$us ? 'margin-left: 16px;' : '')}
+`;
+const BubbleWho = styled.div`display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 0.75rem; font-weight: 600; color: #334155; margin-bottom: 4px;`;
+const BubbleTime = styled.span`font-weight: 400; color: #94A3B8;`;
+const BubbleBody = styled.div`font-size: 0.8125rem; color: #0F172A; white-space: pre-wrap; word-break: break-word;`;
+const ThreadTag = styled.span`font-size: 0.6875rem; font-weight: 600; color: #475569; background: #E2E8F0; border-radius: 4px; padding: 1px 6px;`;
+const SeenLine = styled.div<{ $seen: boolean }>`margin-top: 6px; font-size: 0.6875rem; color: ${p => (p.$seen ? '#0F766E' : '#B45309')};`;
+const NoReply = styled.div`margin-left: 16px; font-size: 0.75rem; color: #B45309;`;
 // N+63 — 피드백 첨부 이미지 grid
 const AttachGrid = styled.div`
   display: grid;

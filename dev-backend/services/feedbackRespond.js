@@ -16,17 +16,37 @@ async function respondToFeedback(item, { status, admin_response, actorUserId, io
   }
   const updates = status ? planTransition(item, status, { id: actorUserId, isPlatformAdmin }) : {};
   const prevStatus = item.status;
-  if (typeof admin_response === 'string') updates.admin_response = admin_response.slice(0, 5000);
+  // ★ 답은 «새로 보내는 글» 이다 (2026-12-15, Irene «답변한게 제대로 안들어가고 입력란에만 남아 … 답 안했는데 했다고 표시»).
+  //   - 빈 글 = 새 답 없음(지우기가 아니다). 옛 화면은 보낸 답을 입력칸에 다시 채워 보냈기 때문에 빈 값이 «지우기» 였다 —
+  //     이제 입력칸은 늘 새 답 쓰는 칸이라 빈 값으로 보낸 답을 지우면 고객이 받은 답이 사라진다.
+  //   - 지금 마지막 답과 같은 글 = 새 답 없음(단계 버튼만 다시 누른 것).
+  //   - 새 답은 feedback_replies 에 한 줄 더 — 앞 답을 덮어쓰지 않는다. admin_response 는 «마지막 답» 사본.
+  //   - responded_at·responded_by·reply_seen_at 은 **새 답이 있을 때만** 바뀐다. 단계만 바꾼 것을 «답함» 으로 세지 않는다
+  //     (상황판 «답함»·추가 문의 판정·inquiry-probe 가 responded_at 을 «마지막으로 답한 시각» 으로 읽는다).
+  const text = typeof admin_response === 'string' ? admin_response.trim().slice(0, 5000) : '';
+  const newReply = !!text && text !== String(item.admin_response || '').trim();
+  if (newReply) updates.admin_response = text;
   if (Object.keys(updates).length === 0) return item;
   const statusChanged = updates.status !== undefined && updates.status !== prevStatus;
-  updates.responded_by = actorUserId || null;
-  updates.responded_at = new Date();
-  // 답이 있으면 «아직 안 읽음» 으로 되돌린다 — /me/feedback 목록의 «새 답변» 칩이 이것을 본다.
-  //   (확인필요·메뉴 배지에는 넣지 않는다 — 2026-10-16 Irene «알림으로만». 알려 주는 것은 아래 종 알림이다.)
-  //   상태만 바꾸고 답 글이 없는 회신(«검토 중» 등)은 읽을 답이 없으므로 건드리지 않는다.
-  const nextResponse = updates.admin_response !== undefined ? updates.admin_response : item.admin_response;
-  if (nextResponse && String(nextResponse).trim()) updates.reply_seen_at = null;
-  await item.update(updates);
+  if (!statusChanged && !newReply) return item;
+  if (newReply) {
+    updates.responded_by = actorUserId || null;
+    updates.responded_at = new Date();
+    // 새 답 → «아직 안 읽음» — /me/feedback 목록의 «새 답변» 칩이 이것을 본다.
+    //   (확인필요·메뉴 배지에는 넣지 않는다 — 2026-10-16 Irene «알림으로만». 알려 주는 것은 아래 종 알림이다.)
+    updates.reply_seen_at = null;
+  }
+  const { FeedbackReply } = require('../models');
+  const { sequelize } = require('../config/database');
+  await sequelize.transaction(async (transaction) => {
+    await item.update(updates, { transaction });
+    if (newReply) {
+      await FeedbackReply.create({
+        feedback_item_id: item.id, body: text, sent_by: actorUserId || null,
+        status_after: statusChanged ? updates.status : null,
+      }, { transaction });
+    }
+  });
   if (statusChanged) {
     try {
       const { writeAudit } = require('./auditService');
@@ -56,7 +76,8 @@ async function respondToFeedback(item, { status, admin_response, actorUserId, io
         ? `${item.kind === 'inquiry' ? 'Inquiry' : 'Feedback'} ${LABEL.en[item.status] || LABEL.en.pending} — ${item.title}`
         : `${item.kind === 'inquiry' ? '문의' : '피드백'} ${LABEL.ko[item.status] || LABEL.ko.pending} — ${item.title}`),
       // 답 글 없이 단계만 바뀌면 «회신했습니다» 가 거짓이다(2026-12-15 — 답 없이 완료해도 그렇게 갔다). 바뀐 단계를 말한다.
-      body: (lang) => (item.admin_response ? String(item.admin_response).slice(0, 300)
+      //   단계만 바뀌었으면 옛 답을 다시 싣지 않는다 — 실었더니 승인·반영 중으로 넘길 때마다 같은 답이 고객에게 또 갔다(#479 17:01 답이 세 번).
+      body: (lang) => (newReply ? text.slice(0, 300)
         : (L(lang) === 'en' ? `Status changed to “${LABEL.en[item.status] || LABEL.en.pending}”.`
           : `«${LABEL.ko[item.status] || LABEL.ko.pending}» 단계로 바뀌었습니다.`)),
       link: `/me/feedback?item=${item.id}`,   // 그 피드백이 바로 열리게(MyFeedbackPage ?item=) — 2026-12-14 알림 링크 점검

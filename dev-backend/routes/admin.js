@@ -963,7 +963,7 @@ router.get('/users/:id/data-export', async (req, res, next) => {
       audit_logs: audits.map(a => a.toJSON()),
       contact_inquiries: inquiries.map(i => i.toJSON()),
       // 운영팀 내부 칸(승인·AI 조사)은 내보내지 않는다 — 본인 데이터가 아니라 우리 쪽 판단이다(2026-10-29)
-      feedback_items: feedbacks.map(require('../services/feedbackFields').pickExport), // 남길 칸만(화이트리스트 — 2026-12-15 승인 칸이 열거식으로 샐 뻔)
+      feedback_items: await require('../services/feedbackFields').attachResponses(feedbacks.map(require('../services/feedbackFields').pickExport)), // 보낸 답 기록도(글·시각만) // 남길 칸만(화이트리스트 — 2026-12-15 승인 칸이 열거식으로 샐 뻔)
       name_cards: nameCards.map(c => c.toJSON()),
       saved_name_cards: savedNameCards.map(c => c.toJSON()),
     });

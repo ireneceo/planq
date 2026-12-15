@@ -47,6 +47,7 @@ interface MyFeedbackItem {
   body: string;
   status: string;
   admin_response: string | null;
+  responses?: { id: number | null; body: string; created_at: string | null }[]; // 보낸 답 전부(옛 서버면 없음)
   responded_at: string | null;
   created_at: string;
 }
@@ -987,12 +988,14 @@ const CueHelpDrawer: React.FC<{
                       <MyHistDate>{formatDate(it.created_at, tz)}</MyHistDate>
                     </MyHistoryTop>
                     <MyHistBody>{it.body}</MyHistBody>
-                    {it.admin_response && (
-                      <MyHistReply>
+                    {(it.responses && it.responses.length
+                      ? it.responses.map((r) => r.body)
+                      : (it.admin_response ? [it.admin_response] : [])).map((body, ri) => (
+                      <MyHistReply key={ri}>
                         <MyHistReplyLabel>{t('qhelper.myHistoryReply', { defaultValue: '운영팀 답변' }) as string}</MyHistReplyLabel>
-                        <MyHistReplyText>{it.admin_response}</MyHistReplyText>
+                        <MyHistReplyText>{body}</MyHistReplyText>
                       </MyHistReply>
-                    )}
+                    ))}
                   </MyHistoryCard>
                 ))
               )}

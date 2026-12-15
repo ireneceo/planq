@@ -48,3 +48,8 @@ paths:
   ★ **[보내고 완료로 닫기]**(2026-11-15, Irene «완료처리 되게 조치가 되어야» · Fable 설계) — `close:true` + sent 일 때만 new·in_progress→resolved(조건부). 자동 닫기는 없다(중간 회신까지 닫힌다).
   메일은 `emailService.sendInquiryReplyEmail` — 사람이 쓴 답이라 자동발송 헤더 셋을 빼는 길(`deliverEmail` 내부 인자)은 **이 함수만** 쓴다(공용 `sendEmail` 은 bool·헤더 그대로) · Reply-To = 플랫폼 문의 주소 · 본문·인용 escape.
   화면은 보내기 전 ConfirmDialog(이름·주소) · 보낸 뒤 상세 유지·초안 비움 · 실패면 이유와 글 유지. 운영 `migrate-inquiry-replies.js`(배포 슬롯).
+- **보낸 답은 덮어쓰지 않는다 — 답 기록 `feedback_replies`** (2026-12-15, Irene *"고객에게 피드백 답변한게 제대로 안들어가고 입력란에만 남아 … 답 안했는데 너가 했다고 표시하잖아"*) —
+  운영 실측: #479 에 Irene 이 17:01 보낸 답을 19:52 완료 답이 지웠고, 단계만 바꿀 때마다 옛 답이 알림 본문으로 또 갔으며(같은 글 세 번), 단계만 누른 것도 `responded_at` 을 찍어 «답함» 으로 셌다(#471 고객에게 «운영팀이 회신했습니다»).
+  쓰는 문은 `services/feedbackRespond` 하나 — **새 답(빈 칸 아님 ∧ 마지막 답과 다름)일 때만** 기록 한 줄 + `admin_response`(마지막 답 사본) + `responded_at`·`responded_by`·`reply_seen_at=NULL`. 빈 칸 = 새 답 없음(지우기 아님) · 단계만 바뀌면 알림 본문은 «단계로 바뀌었습니다» 만.
+  읽기는 `feedbackFields.attachResponses` 한 벌 — 보고자 `/mine`·계정 내보내기는 글·시각만, 관리자 `GET /api/feedback/admin/:id/thread`(스레드 전부 + 보낸 사람·함께 바뀐 단계·고객 읽음). 관리자 상세는 보낸 답을 «대화» 로 그리고 입력칸은 늘 새 답 칸(보낸 답을 칸에 다시 채우지 않는다).
+  운영 `migrate-feedback-replies.js`(배포 슬롯 · 멱등 · 옛 admin_response 를 1줄씩 옮김 · 알림 없음).
