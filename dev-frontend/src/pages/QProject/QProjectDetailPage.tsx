@@ -56,7 +56,7 @@ import {
   TabBar,
   TabFallback,
   Tab,
-  InfoBody,
+  InfoBody, SettingsSideCol,
   OverviewDesc,
   ProjectTabPane,
   ProjectTabFull,
@@ -1117,7 +1117,7 @@ const QProjectDetailPage: React.FC = () => {
               </EditField>
             </EditGrid>
           </Card>
-
+          <SettingsSideCol>{/* 2026-12-15 멤버·고객·채팅방을 오른쪽 한 칸에 붙인다 — 그리드 칸에 따로 넣으면 기본 정보 높이로 늘어 빈칸 */}
           <Card>
             <CardTitle>{t('section.members', '프로젝트 멤버')} <small>{(project.projectMembers || []).length}</small></CardTitle>
             {(project.projectMembers || []).length === 0 ? <Dim>{t('members.empty', '멤버가 없습니다')}</Dim> : (
@@ -1346,7 +1346,7 @@ const QProjectDetailPage: React.FC = () => {
                 ))}
               </ConvList>
             )}
-          </Card>
+          </Card></SettingsSideCol>
         </InfoBody>
           <ClientAddDrawer
             open={clientAddOpen}
