@@ -9,6 +9,7 @@ import styled from 'styled-components';
 import { SharedCard, SharedCardIcon, DocCardBody, DocCardTitle, DocCardLabel, DocCardArrow } from './chatCardShell';
 import { renderTextWithLinks as linkify } from '../../utils/linkify';
 import SupportTourToggle from './SupportTourToggle';
+import SupportAppCard from './SupportAppCard';
 import { buildMentionMatcher, renderMentions } from './chatMention';
 import { useTranslation } from 'react-i18next';
 import { STATUS_COLOR, type StatusCode } from '../../utils/taskLabel';
@@ -1755,6 +1756,7 @@ const ChatPanel: React.FC<Props> = ({
       </ChatMetaBar>
         );
       })()}
+      {!isClient && isSupportRoom && <SupportAppCard />}
       {muteNotice && (
         <MuteNoticeLine role="status" data-testid="chat-mute-notice" $error={muteNotice.kind === 'error'}>{muteNotice.text}</MuteNoticeLine>
       )}

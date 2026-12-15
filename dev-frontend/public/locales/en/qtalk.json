@@ -828,7 +828,42 @@
     "band": "Cue and the PlanQ team help you use PlanQ",
     "tourOff": "Turn off feature tips",
     "tourOn": "Turn feature tips back on",
-    "tourHint": "Cue shares at most one feature tip a day with new members"
+    "tourHint": "Cue shares at most one feature tip a day with new members",
+    "app": {
+      "title": "PlanQ on your phone",
+      "chip": "Get the phone app",
+      "fold": "Hide",
+      "lead": {
+        "manager": "You're not using the phone app yet. Approvals and customer updates reach you even when you're away from your desk.",
+        "member": "You're not using the phone app yet. Get your task and chat alerts right away, wherever you are."
+      },
+      "benefit": {
+        "manager": {
+          "approve": "Handle approval and review requests on the go",
+          "customer": "Reply to customer messages away from your desk",
+          "billing": "Get invoice payment updates instantly"
+        },
+        "member": {
+          "tasks": "Get alerts for tasks assigned to you and due dates",
+          "chat": "Reply to @mentions and chats right away",
+          "billing": "Get invoice payment updates instantly"
+        },
+        "any": {
+          "attendance": "Clock in and out from your phone",
+          "calendar": "Get reminders before events start",
+          "note": "Record meetings and get transcripts on your phone",
+          "mail": "Read and reply to work mail on your phone"
+        }
+      },
+      "qrHint": "Scan the QR code with your phone camera to open the right store for your phone.",
+      "qrAlt": "QR code that opens the PlanQ app download page on your phone",
+      "cta": {
+        "ios": "Get it on the App Store",
+        "android": "Get it on Google Play",
+        "testflight": "Get it on TestFlight (beta)",
+        "page": "Open the download page"
+      }
+    }
   },
   "reply": {
     "action": "Reply",
