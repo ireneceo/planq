@@ -176,12 +176,24 @@ function isMentioned(text, member) {
   return member.names.map(norm).some((n) => (n.length >= 2 && t.includes(n)) || givenNames(n).some((g) => g.length >= 2 && t.includes(g)) || (hangulHead(n).length >= 2 && t.includes(hangulHead(n))));
 }
 
-// 요청 업무의 제목 끝 «요청/부탁(하기)» — 받는 사람에게는 할 일이 제목이다(voice 와 같은 규칙, 2026-11-18)
-const TITLE_REQ_TAIL_RE = /\s*(?:(?:을|를)\s*)?(?:요청|부탁)\s*(?:하기|드리기|넣기)?\s*$/;
-function cleanRequestTitle(title) {
+// 요청 업무의 제목 — 받는 사람에게는 할 일이 제목이다(voice 와 같은 규칙, 2026-11-18)
+//   ① 끝 «(을|를) 요청/부탁(하기·합니다·드립니다·해 주세요 …)» 를 뗀다
+//   ② 앞 «안혜숙에게 · 지은님께 · 박개발한테» 를 뗀다 — 지목한 이름(names)일 때만(«고객에게 보낼 견적서» 는 그대로)
+//   (2026-12-15 Irene «안혜숙에게 오픈AI API를 요청합니다 … 이름을 함부로 갖다 붙이지 말고»)
+const TITLE_REQ_TAIL_RE = /\s*(?:(?:을|를)\s*)?(?:요청\s*)?(?:요청|부탁)\s*(?:하기|드리기|넣기|합니다|드립니다|드려요|드림|해요|하자|해\s*주세요|해\s*줘|해\s*주십시오)?\s*[.!~]*\s*$/;
+const TITLE_HEAD_RE = new RegExp(`^\\s*((?:${TOKEN}\\s)?${TOKEN})\\s*(?:님|씨)?\\s*(?:께서|께|에게|한테|더러)[\\s,]+`);
+function cleanRequestTitle(title, names = []) {
   const t = String(title || '');
-  const stripped = t.replace(TITLE_REQ_TAIL_RE, '').trim();
-  return stripped.length >= 2 ? stripped : t;
+  let s = t.replace(TITLE_REQ_TAIL_RE, '').trim();
+  const head = s.match(TITLE_HEAD_RE);
+  if (head) {
+    const said = norm(head[1].replace(/(?:님|씨)$/, ''));
+    const ns = (names || []).map((n) => norm(String(n || '').replace(/(?:님|씨)$/, ''))).filter((n) => n.length >= 2);
+    const hit = said.length >= 2 && ns.some((n) => n === said || n.includes(said) || said.includes(n)
+      || givenNames(n).includes(said) || hangulHead(n) === said);
+    if (hit) s = s.slice(head[0].length).replace(TITLE_REQ_TAIL_RE, '').trim();
+  }
+  return s.length >= 2 ? s : t;
 }
 
 module.exports = { memberPool, resolveMention, resolveSaid, findTargets, resolveTargetsInText, isMentioned, cleanRequestTitle, formsOf, ASSIGN_VERB, _norm: norm };

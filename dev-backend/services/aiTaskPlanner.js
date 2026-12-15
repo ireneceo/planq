@@ -290,7 +290,7 @@ Rules:
   A completed task is recorded on today's date. Never combine completed:true with a recurrence.
 ${listedBlock ? '- depends_on_index: null for listed items — they are independent unless the user wrote an order between them.' : '- depends_on_index: 0-based index of another task in the SAME response that must complete first. Use this aggressively — most tasks have at least one upstream.'}
 - assignee_hint: short role keyword (예: "디자이너" / "백엔드 개발자" / "마케터" / "기획자"). Match domain expertise.
-- assignee_name: if the user EXPLICITLY named a specific person to handle this task (예: "루아에게 요청", "민수가 맡아"), set the EXACT member name copied from the Workspace members list below. Otherwise null. Names take priority over assignee_hint.
+- assignee_name: if the user EXPLICITLY named a specific person to handle this task (예: "루아에게 요청", "민수가 맡아"), set the EXACT member name copied from the Workspace members list below. Otherwise null. Names take priority over assignee_hint. Never put that person's name, "~에게/께" or "요청합니다/부탁드립니다" in title — title is the work itself as a short noun phrase (예: "오픈AI API 키 발급").
 - description: 1-2 sentences explaining what the deliverable contains. CRITICAL — if the user's input contains any URL/link or specific reference, PRESERVE it verbatim inside the description (never drop the link). Capture the user's actual request faithfully; do NOT replace it with a generic restatement.
 - instruction: OPTIONAL long-form execution guide for the assignee — steps, checklist, standards, references.
   Write it ONLY when the user asked for a routine/guideline or the task genuinely needs multi-step guidance
@@ -682,7 +682,7 @@ async function planTasksFromPrompt({ prompt, businessId, projectContext, members
     .map((t, idx, arr) => {
     // 사람을 지목한 업무(assignee_name)는 받는 사람이 할 일이 제목이다 — 끝 «요청/부탁» 을 뗀다(Cue 대화창·말로 추가와 같은 규칙, memberMention)
     const titleRaw = String(t.title || '').trim().slice(0, 200);
-    const title = t.assignee_name ? require('./memberMention').cleanRequestTitle(titleRaw) : titleRaw;
+    const title = t.assignee_name ? require('./memberMention').cleanRequestTitle(titleRaw, [t.assignee_name]) : titleRaw;
     const description = String(t.description || '').trim().slice(0, 1000);
     const estimated_hours = clampInt(t.estimated_hours, 1, 80, 4);
     const duration_days = clampInt(t.duration_days, 1, 90, 1);

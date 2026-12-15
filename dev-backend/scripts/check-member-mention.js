@@ -92,6 +92,17 @@ function check(name, ok, detail) {
   x = await S({}, null, `1. ${m2Head}한테 API 문서 정리 요청\n2. ${m1Head}한테 아이콘 수정 요청`, 2);
   check('여러 건 — 모델이 비운 항목을 아무에게나 채우지 않음', !x.a.assignee_user_id, JSON.stringify(x.a));
 
+  // ④-2 요청 업무 제목에 받는 사람 이름·«요청합니다» 를 넣지 않는다(2026-12-15 Irene «안혜숙에게 오픈AI API를 요청합니다»)
+  x = await S({ title: `${m1Head}에게 오픈AI API를 요청합니다`, as_request: true }, null, `${m1Head}에게 오픈AI API 업무요청하자`);
+  check('지목 풀림 — 제목 앞 이름·끝 «요청합니다» 뗌', x.a.title === '오픈AI API' && x.a.assignee_user_id === m1, JSON.stringify(x.a));
+  x = await S({ title: '안혜숙에게 오픈AI API를 요청합니다', as_request: true }, null, '안혜숙에게 오픈AI API 업무요청하자');
+  check('지목 못 찾음 — 이름 떼고 «요청 대상: 안혜숙» 유지', x.a.title === '오픈AI API' && !x.a.assignee_user_id && /요청 대상: 안혜숙/.test(x.a.description || ''), JSON.stringify(x.a));
+  x = await S({ title: `${m1Head.slice(1)}님께 시안 검토 부탁드립니다`, as_request: true }, null, `${m1Head.slice(1)}님께 시안 검토 부탁해줘`);
+  check('«OO님께 … 부탁드립니다» → 할 일만', x.a.title === '시안 검토', JSON.stringify(x.a));
+  x = await S({ title: '고객에게 보낼 견적서 작성' }, null, '고객에게 보낼 견적서 작성 업무 추가해줘');
+  check('음성 대조: 지목 없는 «고객에게 …» 제목은 그대로', x.a.title === '고객에게 보낼 견적서 작성', JSON.stringify(x.a));
+  check('음성 대조: 이름이 아닌 앞말은 안 뗌', mm.cleanRequestTitle('고객에게 보낼 견적서 작성 요청', ['안혜숙']) === '고객에게 보낼 견적서 작성');
+
   // ⑤ 양성 대조군 — 옛 정확 일치는 같은 이름을 못 찾는다(이 검사가 «원래 되던 것» 만 재고 있지 않다는 증거)
   //   (옛 cue_tools·task_extractor 1차 = 표시명/계정명과 글자 그대로 같은지만 봤다 — 그 술어를 여기 그대로 둔다)
   const oldExact = (said) => pool.find((m) => m.names.some((n) => String(n).trim() === String(said).trim()))?.user_id || null;

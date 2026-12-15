@@ -165,8 +165,12 @@ async function settleTaskAssignee(businessId, args, saidName, ctx = {}) {
       const lead = `요청 대상: ${unresolved}`;
       if (!String(args.description || '').includes(lead)) args.description = args.description ? `${lead}\n${args.description}` : lead;
     }
-  } else if (args.title) {
-    args.title = mm.cleanRequestTitle(args.title);
+  }
+  // 사람을 지목한 업무는 그 사람이 할 일이 제목 — 앞 «OO에게» 와 끝 «요청합니다» 를 뗀다(못 찾은 이름이어도. 2026-12-15)
+  if (args.title && (args.assignee_user_id || unresolved || targets.length)) {
+    const who = args.assignee_user_id ? pool.find((m) => m.user_id === args.assignee_user_id) : null;
+    const names = [...targets.map((t) => t.said), ...(who ? who.names : []), unresolved, saidName].filter(Boolean);
+    args.title = mm.cleanRequestTitle(args.title, names);
   }
   return { notes, unresolved };
 }
@@ -221,7 +225,7 @@ function toolRulesText() {
     + `[업무 담당자] 사람을 지목하지 않은 업무는 assignee 를 비운다(= 질문자 본인 업무). 다른 사람 이름이 **언급만** 된 것(«OO가 보내준 자료 정리», «OO에게 받은 파일»)은 지목이 아니다. `
     + `«OO에게/한테/께 ~ 요청·부탁해줘 / 시켜줘 / 맡겨줘», «담당은 OO» 는 그 사람을 담당자로 한 create_task 다 — 메시지·메일을 보내 달라는 뜻이 아니다(«메신저는 못 보낸다» 고 답하지 않는다). `
     + `호칭·직함·성 뺀 이름(«디자님», «박 개발자», «대표님», «팀장님»)도 [멤버] 의 이름·직함으로 맞춰 assignee_user_id 를 넣는다. 확실히 못 맞추면 assignee_name 에 **말한 그대로**(«대표님», «루아») 넣고 create_task 를 부른다 — 서버가 이름·직함으로 다시 맞춘다. 누구인지·요청 방식(담당/컨펌자)을 **되묻지 않는다**. 목록에 없다고 카드를 안 내거나 멤버 목록을 읊지 않는다(사람이 카드에서 고른다). `
-    + `«요청·부탁» 을 직접 말했으면 as_request:true. 요청 업무의 제목은 받는 사람이 할 일이다 — 끝에 «요청» 을 붙이지 않는다.\n`
+    + `«요청·부탁» 을 직접 말했으면 as_request:true. 요청 업무의 제목은 받는 사람이 할 일을 짧은 명사구로 쓴다(예: «오픈AI API 키 발급») — 받는 사람 이름·«~에게»·«요청합니다/부탁드립니다» 같은 문장 끝을 넣지 않는다.\n`
     + `[쓰기 원칙] 사용자가 말한 것만 넣는다 —말하지 않은 고객·담당자·참석자·태그를 붙이지 말고, 본문·메모에 조언·후속 조치·추측을 덧붙이지 않는다. `
     + `꼭 골라야 하는 값은 가장 중립적인 쪽으로(프로젝트 종류는 고객을 말했을 때만 client, 아니면 internal) — 사람이 카드에서 고친다. `
     + `화상회의·구글 미팅 링크를 원하면 create_event 에 create_meeting:true + visibility:'team'(Meet 은 팀 공개 일정만 — 카드에 보인다) 또는 기존 일정이면 add_meeting_to_event. `
