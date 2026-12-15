@@ -45,6 +45,10 @@ interface FeedbackItem {
   responded_by: number | null;
   responded_at: string | null;
   approved_at?: string | null;
+  /** 누가 승인했나 — 'ai' = 상황판 «끝까지 자동» 처리 방(2026-12-15). NULL·'admin' = 사람 */
+  approved_via?: 'admin' | 'ai' | null;
+  /** AI 승인 메모 «AI 승인 — 근거: … · 방 … · Irene 2026-12-15 지시» — 텍스트로만 그린다 */
+  approval_note?: string | null;
   /** 지금 상태에서 갈 수 있는 상태 — 서버가 정한다(전이 표를 화면에 베끼지 않는다) */
   next_statuses?: Status[];
   parent_id?: number | null;
@@ -320,6 +324,7 @@ const AdminFeedbackPage = () => {
               {(it.admin_response || '').trim()
                 ? <ReplyChip $has data-testid="admin-feedback-replied">{t('adminFeedback.replied')}</ReplyChip>
                 : (it.status === 'done' || it.status === 'wontfix') && <ReplyChip $has={false} data-testid="admin-feedback-noreply">{t('adminFeedback.noReply')}</ReplyChip>}
+              {it.approved_via === 'ai' && it.approved_at && <AiApprovedChip data-testid="admin-feedback-ai-approved-row">{t('adminFeedback.aiApproved')}</AiApprovedChip>}
               {it.ai_triage_verdict && <TriageChip $v={it.ai_triage_verdict} data-testid="admin-feedback-triage-chip">{triageLabel(it.ai_triage_verdict)}</TriageChip>}
               <RowTitle>
                 {shownBody ? <HighlightText text={shownBody} query={search} /> : `#${it.id}`}
@@ -370,7 +375,16 @@ const AdminFeedbackPage = () => {
                   <MetaRow><MetaLabel>{t('adminFeedback.ua', '브라우저')}</MetaLabel><MetaValue>{(detail.user_agent || '—').slice(0, 80)}</MetaValue></MetaRow>
                   <MetaRow><MetaLabel>{t('adminFeedback.createdAt', '제출')}</MetaLabel><MetaValue>{formatDayTime(detail.created_at, { year: 'always' })}</MetaValue></MetaRow>
                   {detail.approved_at && (
-                    <MetaRow><MetaLabel>{t('adminFeedback.approvedAt', '승인')}</MetaLabel><MetaValue>{formatDayTime(detail.approved_at, { year: 'always' })}</MetaValue></MetaRow>
+                    <MetaRow>
+                      <MetaLabel>{t('adminFeedback.approvedAt', '승인')}</MetaLabel>
+                      <MetaValue>
+                        {formatDayTime(detail.approved_at, { year: 'always' })}
+                        {detail.approved_via === 'ai' && <> <AiApprovedChip data-testid="admin-feedback-ai-approved">{t('adminFeedback.aiApproved')}</AiApprovedChip></>}
+                        {detail.approved_via === 'ai' && detail.approval_note && (
+                          <ApprovalNote data-testid="admin-feedback-approval-note">{detail.approval_note}</ApprovalNote>
+                        )}
+                      </MetaValue>
+                    </MetaRow>
                   )}
                 </Meta>
               </Section>
@@ -498,6 +512,14 @@ const ReplyChip = styled.span<{ $has: boolean }>`
   color: ${p => (p.$has ? '#0F766E' : '#92400E')};
   background: ${p => (p.$has ? '#F0FDFA' : '#FFFBEB')};
   border: 1px solid ${p => (p.$has ? '#99F6E4' : '#FDE68A')};
+`;
+// AI 승인 표시(2026-12-15) — 사람 승인과 구별되게. 보라 테두리(AI 조사 칩과 다른 축)
+const AiApprovedChip = styled.span`
+  flex-shrink: 0; white-space: nowrap; font-size: 0.6875rem; font-weight: 700; border-radius: 6px; padding: 2px 7px;
+  color: #6D28D9; background: #F5F3FF; border: 1px solid #DDD6FE;
+`;
+const ApprovalNote = styled.div`
+  margin-top: 4px; font-size: 0.75rem; color: #64748B; line-height: 1.5; word-break: break-word;
 `;
 const CatChip = styled.span<{ $cat: Category }>`
   flex-shrink: 0; white-space: nowrap;

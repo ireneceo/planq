@@ -322,7 +322,7 @@ pm2 restart planq-dev-backend
 
 ## 개발 명령 설정 (상황판 «들어온 문의» 계약 — `~/dev-server/public/docs/SERVER-GUIDE.ko.md` 3절)
 - 운영 문의 읽기(읽기 전용): `.claude/commands/개발시작.md` 1-B ② — `ssh … mysql … < dev-backend/scripts/feedback-board.sql | node scripts/feedback-board.js --build --deployed <운영 .last-deployed-commit>` → 채우기 → `--post`
-- 답글 길: 피드백(`fb#`) = 운영에서 `node scripts/feedback-reply.js <replies.json>`(시험 실행 · `status` 는 지금 상태 그대로 = 상태 안 바꿈) → 같은 명령 `--apply` · 손님 문의(`landing#`) = 없음 — 관리자 > 문의 화면에서 주인이 직접(«메일로 회신»). 상황판 «방에 답장 맡기기» 일은 이 길만 쓴다
+- 답글 길: 피드백(`fb#`) = 운영에서 `node scripts/feedback-reply.js <replies.json>`(시험 실행 · `status` 는 `"keep"` = 지금 상태 그대로, 상태 안 바꿈) → 같은 명령 `--apply` · **AI 승인**(끝까지 자동, 2026-12-15) = `node scripts/feedback-ai-approve.js <approvals.json>` → `--apply`(운영 배포 뒤부터 · 그 전엔 exit 2) · 손님 문의(`landing#`) = 없음 — 관리자 > 문의 화면에서 주인이 직접(«메일로 회신»). 상황판 «방에 답장 맡기기» 일은 이 길만 쓴다
 
 ## 배포 규칙
 

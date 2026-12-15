@@ -5,7 +5,9 @@ const { FEEDBACK_STATUSES: ALLOWED_STATUS, planTransition } = require('./feedbac
 
 // waitNotify — 스크립트는 알림까지 기다린다(프로세스가 먼저 끝나면 알림이 안 나간다). 라우트는 기다리지 않는다.
 //   상태 전이는 services/feedbackStatus.planTransition 이 판정한다 — 거절이면 던진다(err.code·err.status, 아무것도 안 바뀜).
-async function respondToFeedback(item, { status, admin_response, actorUserId, ioApp, waitNotify = false } = {}) {
+async function respondToFeedback(item, { status, admin_response, actorUserId, ioApp, waitNotify = false, aiApproval } = {}) {
+  // ★ aiApproval 은 스크립트(scripts/feedback-ai-approve.js)만 넘긴다 — 라우트(PATCH /:id/respond)는 본문에서 status·admin_response 만 꺼낸다.
+  if (aiApproval) return aiApprovalStep(item, { status, admin_response, actorUserId, aiApproval });
   let isPlatformAdmin = false;
   if (actorUserId) {
     const { User } = require('../models');
@@ -64,6 +66,38 @@ async function respondToFeedback(item, { status, admin_response, actorUserId, io
     }).catch(() => null);
     if (waitNotify) await sending;
   }
+  return item;
+}
+
+// AI 승인 한 단계 (2026-12-15 · 설계 docs/FEEDBACK_APPROVAL_DESIGN.md §12 · Fable FIX C·D·E·F·G).
+//   - 답글을 못 쓴다 · 사람 행위자와 같이 못 쓴다(사람으로 꾸미지 않는다).
+//   - responded_by·responded_at·reply_seen_at 을 건드리지 않는다 — 내부 단계가 «새 답변» 으로 보이면 안 된다.
+//   - 보고자 알림 없음 — 고객은 처리 방의 첫 답장으로 이미 답을 받았다(스크립트가 전제조건으로 확인).
+//   - 쓰기는 «판정 때 상태 그대로일 때만»(조건부 UPDATE) — 그새 사람이 보류·되돌렸으면 0행 → stale_status 로 아무것도 안 바뀜.
+//   - 상태 변경과 감사 행을 한 트랜잭션에 — 사람이 없으니 감사가 책임 기록이다(감사 실패 = 전이도 없음).
+async function aiApprovalStep(item, { status, admin_response, actorUserId, aiApproval }) {
+  const fail = (code, st = 400) => { const e = new Error(code); e.code = code; e.status = st; return e; };
+  if (actorUserId) throw fail('ai_with_human_actor');
+  if (admin_response !== undefined) throw fail('ai_cannot_reply');
+  if (!status || status === item.status) throw fail('ai_no_transition');
+  const note = String(aiApproval.note || '');
+  const updates = planTransition(item, status, { ai: true, note });
+  const prevStatus = item.status;
+  const { FeedbackItem } = require('../models');
+  const { sequelize } = require('../config/database');
+  const { writeAudit } = require('./auditService');
+  await sequelize.transaction(async (transaction) => {
+    const [n] = await FeedbackItem.update(updates, { where: { id: item.id, status: prevStatus }, transaction });
+    if (n !== 1) throw fail('stale_status', 409);
+    await writeAudit({
+      user_id: null, business_id: item.business_id || null,
+      action: updates.status === 'queued' && updates.approved_at ? 'feedback.approve' : 'feedback.status',
+      target_type: 'feedback_item', target_id: item.id,
+      old_value: { status: prevStatus },
+      new_value: { status: updates.status, via: 'ai', room: String(aiApproval.room || '') },
+    }, { transaction });
+  });
+  await item.reload();
   return item;
 }
 

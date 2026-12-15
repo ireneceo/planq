@@ -23,6 +23,13 @@ const TRANSITIONS = {
   wontfix: ['reviewing'],
 };
 const WORK_STATES = ['queued', 'in_progress'];
+
+// ── AI 승인 (2026-12-15, Irene «알아서 승인하고 위 요청대로 해줘» · 설계 docs/FEEDBACK_APPROVAL_DESIGN.md §12 · Fable FIX 반영) ──
+//   이 서비스가 AI 승인을 안다는 표시 — scripts/feedback-ai-approve.js 가 시작할 때 확인한다(배포 전 운영에서 반쯤 돌지 않게).
+const AI_APPROVAL = 1;
+//   AI 행위자가 갈 수 있는 전이는 이 셋뿐(화이트리스트). 거절(wontfix)·개발 단계·완료는 AI 문이 아니다.
+const AI_TRANSITIONS = { pending: ['reviewing'], reviewing: ['queued'], done: ['reviewing'] };
+const AI_NOTE_MAX = 500;
 const isApproved = (item) => !!(item && item.approved_at);
 
 function fail(code, status = 409) {
@@ -42,6 +49,13 @@ function nextStatusesOf(item) {
  */
 function planTransition(item, next, actor = {}) {
   if (!next || next === item.status) return {};
+  if (actor.ai) {
+    // AI 는 화이트리스트 밖으로 못 간다 — 사람이 거절한 건(wontfix)을 다시 열지도 못한다
+    if (item.status === 'wontfix') throw fail('human_rejected', 403);
+    if (!(AI_TRANSITIONS[item.status] || []).includes(next)) throw fail('ai_not_allowed', 403);
+    const note = String(actor.note || '').trim();
+    if (!note || note.length > AI_NOTE_MAX) throw fail('ai_note_required', 400);
+  }
   if (!FEEDBACK_STATUSES.includes(next)) throw fail('invalid_status', 400);
   if (item.parent_id && WORK_STATES.includes(next)) throw fail('followup_follows_parent');
   if (item.status === 'pending' && next === 'queued') throw fail('review_required');
@@ -50,20 +64,32 @@ function planTransition(item, next, actor = {}) {
 
   const updates = { status: next };
   if (next === 'queued' && item.status === 'reviewing') {
-    if (!actor.isPlatformAdmin) throw fail('approver_required', 403);
-    updates.approved_by = actor.id || null;
-    updates.approved_at = new Date();
+    if (actor.ai) {
+      // 사람으로 꾸미지 않는다 — approved_by 는 비우고 via·메모로 남긴다
+      updates.approved_by = null;
+      updates.approved_at = new Date();
+      updates.approved_via = 'ai';
+      updates.approval_note = String(actor.note).trim();
+    } else {
+      if (!actor.isPlatformAdmin) throw fail('approver_required', 403);
+      updates.approved_by = actor.id || null;
+      updates.approved_at = new Date();
+      updates.approved_via = 'admin';
+      updates.approval_note = null;
+    }
   }
   if (next === 'reviewing' && ['queued', 'done', 'wontfix'].includes(item.status)) {
     updates.approved_by = null;
     updates.approved_at = null;
+    updates.approved_via = null;
+    updates.approval_note = null;
   }
   return updates;
 }
 
 /** 새 피드백의 처음 상태 — 플랫폼관리자가 쓴 최상위 건은 바로 진행대기(본인 승인). 추가 문의는 언제나 접수. */
 function initialFields({ isPlatformAdmin, userId, isFollowup }) {
-  if (isPlatformAdmin && !isFollowup) return { status: 'queued', approved_by: userId, approved_at: new Date() };
+  if (isPlatformAdmin && !isFollowup) return { status: 'queued', approved_by: userId, approved_at: new Date(), approved_via: 'admin' };
   return { status: 'pending' };
 }
 
@@ -90,6 +116,6 @@ function deployCloseDecision(item, since) {
 }
 
 module.exports = {
-  FEEDBACK_STATUSES, FLOW, TRANSITIONS, WORK_STATES,
+  FEEDBACK_STATUSES, FLOW, TRANSITIONS, WORK_STATES, AI_APPROVAL, AI_TRANSITIONS, AI_NOTE_MAX,
   isApproved, nextStatusesOf, planTransition, initialFields, approvalSince, deployCloseDecision,
 };

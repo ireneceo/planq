@@ -22,6 +22,10 @@ paths:
   접수(pending) → 검토중(reviewing) → **진행대기(queued, 승인)** → 반영중(in_progress) → 완료/보류. 승인 정본 = `approved_at IS NOT NULL`.
   전이는 `services/feedbackStatus` 한 곳(관리자 화면·`feedback-reply.js`·배포 닫기 `close-deployed-feedback.js`). 플랫폼관리자 최상위 제출만 즉시 진행대기.
   상황판 «문의 가져오기» 는 개발시작.md 1-B 조회(대기열은 진행대기만 · 칸에는 열린 건 전부)를 읽는다. 운영 `migrate-feedback-approval.js`(배포 슬롯). 설계 `docs/FEEDBACK_APPROVAL_DESIGN.md`.
+- **AI 승인 — 상황판 «끝까지 자동» 처리 방이 승인한다** (2026-12-15, Irene *"알아서 승인하고 위 요청대로 해줘"* — 10-22 «플랫폼관리자 승인 뒤에만» 을 바꿈 · Fable 설계 FIX 반영 · `docs/FEEDBACK_APPROVAL_DESIGN.md` §12) —
+  칸 `approved_via` ENUM('admin','ai')·`approval_note`(AI 는 approved_by NULL — 사람으로 꾸미지 않는다 · 승인을 거두면 네 칸 다 비움). 쓰는 문은 `scripts/feedback-ai-approve.js` 하나(→ `respondToFeedback` aiApproval 경로 — 라우트는 이 인자를 받지 않는다).
+  AI 전이 화이트리스트 `pending→reviewing`·`reviewing→queued`·`done→reviewing`(닫힌 뒤 추가 문의 있을 때) · wontfix·거절 불가 · 첫 답장이 먼저(스레드 마지막 글에 답글) · 고객 알림·responded_*·reply_seen_at 안 건드림 · 조건부 쓰기(stale_status) · 감사 같은 트랜잭션.
+  `feedback-reply.js` 는 승인(→queued) 거절 · wontfix 는 `--allow-wontfix` · `"status":"keep"` = 답만. 예민 목록은 개발시작.md 1-B ★★. 보고자 응답·내보내기는 `services/feedbackFields` 화이트리스트. 운영 `migrate-feedback-ai-approval.js`(배포 슬롯).
 - **접수되면 AI 가 원인·고칠 방법만 조사해 관리자 상세에 붙인다** (2026-10-29, Irene «권고대로» · Fable 설계 `docs/FEEDBACK_AI_TRIAGE_DESIGN.md`) —
   `feedback_items.ai_triage`(JSON)·`ai_triage_verdict`·`ai_triage_at`(«조사됨» 정본). 조사는 개발 착수가 아니다 — 승인 규칙(진행대기만 개발) 그대로.
   쓰는 문은 `scripts/feedback-triage.js` 하나(검증 정본 `services/feedbackTriage`, 조사 칸만 · 알림 0 · 감사 `feedback.triage`) — Irene 10-29 지시 = **이 칸에 한한 운영 쓰기 상시 승인**.

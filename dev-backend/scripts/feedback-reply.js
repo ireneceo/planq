@@ -4,7 +4,8 @@
 //
 // 관리자 화면의 [답변] 과 **같은 함수**(services/feedbackRespond)를 쓴다 — 상태·답글·보고자 알림이 같이 간다.
 //
-// 입력 JSON: [{ "id": 457, "status": "in_progress"|"done"|"wontfix"|…, "response": "안내 문구" }, …]
+// 입력 JSON: [{ "id": 457, "status": "in_progress"|"done"|"wontfix"|"keep"|…, "response": "안내 문구" }, …]
+//   - status "keep"(또는 생략) = 지금 상태 그대로 답글만(첫 답장 — 상태 전이·감사 없음, 보고자 알림은 간다). 2026-12-15 끝까지 자동.
 //   - status 는 사실대로: 운영에 **배포까지 끝난 것만 done**. 고쳤지만 배포 전이면 in_progress(반영중) + "다음 배포에 반영".
 //   - 전이는 services/feedbackStatus 가 판정한다(2026-10-22 승인 체계) — 승인 안 된 건(접수·검토중)을 반영중으로 올리면
 //     거절하고 건너뛴다(«승인 전»). 문의 답변(접수·검토중 → done/wontfix)은 그대로 된다.
@@ -20,6 +21,7 @@ const fs = require('fs');
 const args = process.argv.slice(2);
 const file = args.find((a) => !a.startsWith('--'));
 const APPLY = args.includes('--apply');
+const ALLOW_WONTFIX = args.includes('--allow-wontfix');
 const actorIdx = args.indexOf('--actor');
 if (!file) { console.error('사용: node scripts/feedback-reply.js <replies.json> [--apply] [--actor <user_id>]'); process.exit(1); }
 
@@ -38,12 +40,19 @@ if (!file) { console.error('사용: node scripts/feedback-reply.js <replies.json
   // dry-run 판정도 실제 적용과 같은 역할로 본다(관리자 아닌 actor 면 승인 전이가 적용 때 거절된다)
   const actorRow = actorUserId ? await User.findByPk(actorUserId, { attributes: ['platform_role'] }) : null;
   const actorIsAdmin = !!actorRow && actorRow.platform_role === 'platform_admin';
-  for (const r of list) {
-    const id = Number(r.id);
+  for (const r0 of list) {
+    const id = Number(r0.id);
+    const keep = r0.status === undefined || r0.status === null || r0.status === '' || r0.status === 'keep';
+    const cur = keep && id ? await FeedbackItem.findByPk(id, { attributes: ['status'] }) : null;
+    const r = keep ? { ...r0, status: cur ? cur.status : 'keep' } : r0;
     const response = String(r.response || '').trim();
     if (!id || !response || !ALLOWED_STATUS.includes(r.status)) { console.log(`#${r.id} 건너뜀 — id·status·response 확인`); continue; }
     const item = await FeedbackItem.findByPk(id);
     if (!item) { console.log(`#${id} 없음`); continue; }
+    // 옆문 막기(2026-12-15 Fable K) — 이 스크립트의 행위자는 «첫 플랫폼관리자» 라 승인하면 사람으로 꾸며진다.
+    //   승인은 관리자 화면 또는 scripts/feedback-ai-approve.js · 거절(wontfix)은 Irene 이 정한 것만(--allow-wontfix).
+    if (r.status === 'queued' && item.status !== 'queued' && !item.approved_at) { console.log(`#${id} 거절 — 승인은 이 스크립트로 하지 않는다(관리자 화면 또는 feedback-ai-approve.js)`); continue; }
+    if (r.status === 'wontfix' && item.status !== 'wontfix' && !ALLOW_WONTFIX) { console.log(`#${id} 거절 — 보류(거절)는 Irene 이 정한 것만: --allow-wontfix`); continue; }
     if (item.status === r.status && String(item.admin_response || '').trim() === response) { console.log(`#${id} 이미 같은 답글 — 건너뜀`); continue; }
     console.log(`#${id} [${item.status} → ${r.status}] ${item.title}\n    ↳ ${response.replace(/\n/g, ' ')}`);
     if (!APPLY) {

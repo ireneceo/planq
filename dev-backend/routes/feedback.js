@@ -31,11 +31,8 @@ const LIST_ATTRS = { exclude: ['attachments', 'ai_triage'] }; // 조사 본문�
 // 사용자 본인 목록(/mine)에는 승인자·승인 시각을 싣지 않는다 — 운영 쪽 기록이다(Fable 판정 검증 12).
 // 보고자에게 내보낼 칸 — **남길 것만 적는다**(화이트리스트, 2026-10-29). 열거식(exclude)은 새 칸(ai_triage* 같은 관리자 전용)을 그대로 흘린다.
 //   첨부·승인(approved_*)·AI 조사(ai_triage*)는 빠진다. 새 칸을 보고자에게 보이려면 여기에 더한다.
-const MINE_FIELDS = ['id', 'user_id', 'business_id', 'parent_id', 'kind', 'category', 'priority', 'title', 'body',
-  'page_url', 'error_context', 'user_agent', 'client_env', 'is_popout', 'status', 'admin_response',
-  'responded_by', 'responded_at', 'reply_seen_at', 'created_at', 'updated_at'];
+const { MINE_FIELDS, pickMine } = require('../services/feedbackFields');
 const MINE_ATTRS = MINE_FIELDS;
-const pickMine = (row) => { const o = typeof row.toJSON === 'function' ? row.toJSON() : row; const out = {}; for (const k of MINE_FIELDS) if (k in o) out[k] = o[k]; return out; };
 // 관리자 화면이 상태 셀렉트·버튼을 그릴 때 — 갈 수 있는 상태는 서버가 정한다(전이 표를 화면에 베끼지 않는다).
 const withNextStatuses = (o) => ({ ...o, next_statuses: nextStatusesOf(o) });
 async function withAttachmentCounts(rows) {

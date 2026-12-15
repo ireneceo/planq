@@ -81,6 +81,12 @@ FeedbackItem.init({
     references: { model: 'users', key: 'id' },
   },
   approved_at: { type: DataTypes.DATE, allowNull: true },
+  // 누가 승인했나 — 'admin'(플랫폼관리자) · 'ai'(상황판 «끝까지 자동» 처리 방, 2026-12-15 Irene «알아서 승인»). NULL = 옛 행(사람).
+  //   AI 승인은 approved_by 가 NULL 이다 — 사람으로 꾸미지 않는다. 승인을 거두면 approved_* 와 함께 비운다(services/feedbackStatus).
+  //   운영: scripts/migrate-feedback-ai-approval.js(멱등 · 백필 없음) — 코드보다 먼저. 보고자 응답·내보내기에 싣지 않는다.
+  approved_via: { type: DataTypes.ENUM('admin', 'ai'), allowNull: true, defaultValue: null },
+  // AI 승인 메모 «AI 승인 — 근거: … · 방 <번호> · Irene 2026-12-15 지시» — scripts/feedback-ai-approve.js 가 조립한다.
+  approval_note: { type: DataTypes.STRING(500), allowNull: true, defaultValue: null },
   // 보고자가 답을 읽은 시각 (2026-10-15). 답(admin_response)이 있는데 NULL 이면 «확인필요» 에 뜬다
   //   (routes/dashboard.collectFeedbackReplies). 답할 때 NULL 로 되돌리고(services/feedbackRespond),
   //   보고자가 /me/feedback 에서 그 스레드를 열면 찍는다(POST /api/feedback/:id/seen).

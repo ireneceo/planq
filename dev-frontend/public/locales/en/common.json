@@ -186,6 +186,7 @@
     "retry": "Try again",
     "approve": "Approve — queue for work",
     "approvedAt": "Approved",
+    "aiApproved": "AI-approved",
     "flowHint": "New → Reviewing → Approved → In progress → Done. Only approved items go to development. For questions, write a reply and press [Send reply & close] — the user gets the reply and the item closes.",
     "flowHintDone": "This item is done. Edit the reply and press [Send reply only] to notify the user again. Press [Reopen] only if it needs more work.",
     "flowHintWontfix": "This item is on hold. Edit the reply and press [Send reply only] to notify the user again. Press [Reopen] only if it needs more work.",
