@@ -37,7 +37,7 @@
 - 운영 답장: feedback-reply.js 시험 실행 → 적용(진행대기→반영중→완료, 전이 규칙상 두 단계 · 신고자 = 플랫폼 관리자 계정이라 종 알림 2통). 옛 답(«App Group 먼저 만들어야») 은 낡은 내용이라 새 답으로 바뀜.
 - 상황판 단계: approved → guided-closed.
 
-### 진행 중: 다른 워크스페이스 링크를 열면 데스크탑 앱까지 그 워크스페이스로 바뀜 (방 ed719ab0 · 2026-12-15 · [Opus] 조사만, 소스 변경 0)
+### ✅ 다른 워크스페이스 링크는 그 브라우저 탭만 고정 — 데스크탑 앱·다른 창 그대로 (방 ed719ab0 · 2026-12-15 · 커밋 508fe535f · Fable PASS)
 - 무엇: Irene «다른 워크스페이스 고객이 링크 받으면 웹으로 열리지? 같은 워크스페이스 아니면 데스크탑에선 이동 안 하는 게 맞지?»
 - 실측(코드): ① 공개 링크(/public·/sign·/g·/survey·게스트)는 앱 경로가 아니라 늘 웹 — 데스크탑 무관 ✅
   ② 로그인 화면 링크(알림 메일 등 ?ws=) — 브라우저 ModeGate 가 그 워크스페이스(고객으로 속한 곳 포함 — user.workspaces 에 client 도 들어감)로 `/api/auth/switch-workspace` → 정본 active_business_id 가 바뀌고
@@ -45,7 +45,8 @@
 - 선택지: A(권고) 링크의 ws 가 지금 정본과 다르면 그 브라우저 탭만 그 워크스페이스로 보기(메일 팝아웃 view_ws 고정과 같은 길 · 정본·데스크탑 그대로) + 띠 안 띄움 — 워크스페이스 계약 3번 변경이라 Fable 설계 먼저 / B 띠만 막기(작음 · 데스크탑 끌려가는 것은 남음) / C 그대로.
 - Irene 답 2026-12-15 «권고대로» = A. Fable design 요청함(진행 중).
 - Fable 설계 DESIGN-READY → 구현 중(서버 workspaceMembership·adoptPinned·/me view_scope=tab · 화면 popout 탭 고정·AuthContext 헤더·ModeGate/LoginPage·OtherWorkspaceNotice·스위처·handoff·PinnedTabBand · 규칙 workspace.md 예외 ②) · API 시험 16/16 · 카나리 --suite wstab 작성
-- 다음: 빌드 → wstab · wssync · detailopen · tenant → /fable-검증 완료 게이트
+- 검증: API 16/16 · --suite wstab 17/17 · 앱 표면 양성 대조 · wssync·detailopen·tenant 0 실패 · build EXIT 0 · Fable 완료 게이트 PASS(고정 헤더 범위 = 명시 business_id 와 바이트 동일 20건 · 거절 5종 409/403)
+- 다음 할 일(Fable 비차단): ① middleware/auth.js optionalAuth 의 req.user 에 `impersonator: decoded.impersonator || null` 한 줄(지금 영향 0) ② WorkspaceSyncGuard ④·aiUsageContext.js:26 낡은 주석 ③ «한 곳 멤버+다른 곳 고객» [확인용] 계정으로 wstab 에 «고객 고정 → 직원 라우트 403» 추가
 - (옛) A → Fable design(대상 utils/workspaceLink·App ModeGate·utils/popout.getPinnedWorkspace·routes/auth view_ws 고객 허용·desktopHandoff) → 구현·검증.
 
 ### ✅ 운영 고객 «로그인 안 됨» 실측 · 빈 계정 삭제 · 외부 로그인 «새 계정 만들기 전 확인» (방 46aa7b16 · 2026-12-15 · [Fable] 설계 판정 + 완료 검증 1차 FAIL → 고친 뒤 PASS · [Opus] 실측·구현·자체 검증)
