@@ -140,13 +140,14 @@ FK 는 **실제 삭제 길에 맞춘다**(아래 «삭제 길» 표).
 | 계정 탈퇴 | 30일 뒤 익명화(`accountAnonymize`, server.js:912) | 탈퇴 요청 시점에 활성 일감 stopped·기기 회수 · 익명화 때 그 사람 이벤트·규칙 행 삭제 |
 | 멤버 내보내기 | 멤버 행 `removed_at` | 그 워크스페이스의 그 사람 일감 stopped·기기 회수(행동 계층 멤버 제거 문에 훅) |
 | 업무 삭제 | 실삭제(`routes/tasks.js:1883`) | **삭제 문 안에서 먼저** 활성 일감을 stopped(이유 «업무 삭제»)로 바꾸고, FK 는 SET NULL(기록 유지) |
+| 반복 회차 삭제 | 반복 규칙을 바꾸면 이후 미착수 회차 실삭제(`services/taskSeriesRecurrence.js`) | 지우기 직전 `onTasksDeleting` 로 같은 처리(1단계 Fable 완료 검증에서 찾음) |
 
 ### 2-2. `cue_agent_jobs`
 ```
 id BIGINT PK
 business_id INT NOT NULL
 task_id INT NULL
-candidate_id INT NULL
+candidate_id BIGINT NULL   -- task_candidates.id 가 BIGINT(1단계 실측)
 requested_by_user_id INT NOT NULL   -- 내부 직원만(서버 검사)
 run_as_user_id INT NOT NULL         -- 1차: = 맡긴 사람 본인(Q-4)
 status ENUM('queued','waiting_device','claimed','running','waiting_user',

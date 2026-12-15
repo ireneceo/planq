@@ -369,7 +369,7 @@ preflight_check() {
 
     # Cue 에이전트(docs/cue-agent/CUE_AGENT_DESIGN.md §4-0·§5-3) — 공개 결정(Irene) 전에는 운영 .env 에 켜는 값·스테이징 스위치가 없어야 한다.
     #   공개 때는 이 점검을 고치는 커밋이 같이 나간다(조용히 켜지는 길을 두지 않는다).
-    if ssh $SSH_OPTS "$PROD_HOST" "[ -f $PROD_BE/.env ] && grep -Eq '^[[:space:]]*(export[[:space:]]+)?(CUE_AGENT_ENABLED|CUE_AGENT_WORKSPACE_IDS|PLANQ_CRON_DISABLED|PLANQ_OUTBOUND_DISABLED)[[:space:]]*=' $PROD_BE/.env"; then
+    if ssh $SSH_OPTS "$PROD_HOST" "[ -f $PROD_BE/.env ] && grep -Eq '^[[:space:]]*(export[[:space:]]+)?(CUE_AGENT_[A-Z0-9_]*|PLANQ_CRON_DISABLED|PLANQ_OUTBOUND_DISABLED)[[:space:]]*=' $PROD_BE/.env"; then
       error "운영 .env 에 Cue 에이전트·스테이징 값 있음 — 공개 결정 전이다. 운영 $PROD_BE/.env 에서 그 줄을 지우고 다시 배포"
       exit 1
     fi

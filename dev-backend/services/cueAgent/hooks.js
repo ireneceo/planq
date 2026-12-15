@@ -44,8 +44,9 @@ async function onTaskDeleting(taskId, byUserId) {
 }
 
 // 서버 Cue(OpenAI) 실행기 첫머리 — 이 업무에 활성 일감이 있으면 건너뛴다
-async function shouldSkipServerCue(taskId) {
+async function shouldSkipServerCue(taskId, businessId) {
   if (!flag.envOn()) return false;
+  if (!flag.isOn(businessId)) return false;   // 허용 목록 밖 워크스페이스는 조회도 하지 않는다(Fable 1단계 검증 ③)
   try {
     const job = await require('./jobState').activeForTask(taskId);
     return !!(job && flag.isOn(job.business_id));
@@ -55,4 +56,11 @@ async function shouldSkipServerCue(taskId) {
   }
 }
 
-module.exports = { onAssigneeChanged, onTaskDeleting, shouldSkipServerCue };
+// 여러 업무를 한꺼번에 지우기 직전 — taskSeriesRecurrence(반복 규칙 변경으로 이후 회차 삭제)
+async function onTasksDeleting(taskIds, byUserId) {
+  if (!flag.envOn()) return 0;
+  try { return await stopActiveForTasks(taskIds, 'task_deleted', byUserId); }
+  catch (e) { console.warn('[cueAgent hook tasks delete]', e.message); return 0; }
+}
+
+module.exports = { onAssigneeChanged, onTaskDeleting, onTasksDeleting, shouldSkipServerCue };

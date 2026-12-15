@@ -108,17 +108,36 @@ const newTask = async (u, title, assignee) => (await call(u.tok, 'POST', '/api/t
   await call(o.tok, 'POST', J, { task_id: t5, instruction_template: 'do_task' });
   process.env.CUE_AGENT_ENABLED = '1'; process.env.CUE_AGENT_WORKSPACE_IDS = '6';
   const hooks = require('../../services/cueAgent/hooks');
-  ok('서버 Cue 실행기 → 활성 일감 있으면 건너뜀', (await hooks.shouldSkipServerCue(t5)) === true);
-  ok('일감 없는 업무 → 안 건너뜀', (await hooks.shouldSkipServerCue(t1)) === false);
+  ok('서버 Cue 실행기 → 활성 일감 있으면 건너뜀', (await hooks.shouldSkipServerCue(t5, 6)) === true);
+  ok('일감 없는 업무 → 안 건너뜀', (await hooks.shouldSkipServerCue(t1, 6)) === false);
+  ok('허용 목록 밖 워크스페이스 → 조회 없이 안 건너뜀', (await hooks.shouldSkipServerCue(t5, 7)) === false);
+
+  // ── 멈춤 경합: 읽은 뒤 PC 가 queued→claimed 로 바꿔도 멈춤이 진다(Fable 검증 ②) ──
+  const CueAgentJob = require('../../models/CueAgentJob');
+  const jobState = require('../../services/cueAgent/jobState');
+  const stale = await CueAgentJob.findOne({ where: { active_task_id: t5 } });
+  await sequelize.query("UPDATE cue_agent_jobs SET status='claimed' WHERE id=?", { replacements: [stale.id] });
+  const st = await jobState.transition(stale, 'stopped', { reason: 'assignee_changed' }).catch((e) => e);
+  ok('낡은 행으로 멈춤 → 지금 상태(claimed)에서도 stopped', st && st.status === 'stopped' && st.active_task_id === null);
+  ok('낡은 행으로 다른 전이 → 409', (await jobState.transition(stale, 'claimed', { deviceId: null }).catch((e) => e)).code === 'job_state_conflict');
+
+  // ── 여러 업무 지우기 훅(반복 규칙 변경) ──
+  const t6 = await newTask(o, 'Cue 반복 회차', o.id);
+  await call(o.tok, 'POST', J, { task_id: t6, instruction_template: 'do_task' });
+  ok('onTasksDeleting → stopped(task_deleted)', (await hooks.onTasksDeleting([t6], null)) === 1
+    && (await q1('SELECT stop_reason s FROM cue_agent_jobs WHERE task_id=? ORDER BY id DESC LIMIT 1', [t6])).s === 'task_deleted');
   process.env.CUE_AGENT_ENABLED = '';
-  ok('env 없으면 조회 없이 false', (await hooks.shouldSkipServerCue(t5)) === false);
+  ok('env 없으면 조회 없이 false', (await hooks.shouldSkipServerCue(t5, 6)) === false);
 
   // ── DB 제약 ──
   const bad = async (sql) => { try { await sequelize.query(sql); return false; } catch (e) { return true; } };
   ok('T17 CHECK: 대안 없는 반려 거절', await bad(`UPDATE cue_agent_jobs SET status='declined', decline_alternatives=NULL WHERE id=${job1}`));
   ok('T17 CHECK: 빈 배열 대안 거절', await bad(`UPDATE cue_agent_jobs SET status='declined', decline_alternatives=JSON_ARRAY() WHERE id=${job1}`));
   ok('CHECK: 지시·틀 둘 다 없음 거절', await bad(`UPDATE cue_agent_jobs SET instruction=NULL, instruction_template=NULL WHERE id=${job1}`));
-  ok('UNIQUE: 같은 업무 활성 2건 거절', await bad(`INSERT INTO cue_agent_jobs (business_id,task_id,active_task_id,requested_by_user_id,run_as_user_id,status,trigger_type,instruction_template,created_at,updated_at) SELECT business_id,task_id,active_task_id,requested_by_user_id,run_as_user_id,'queued','chat','do_task',NOW(),NOW() FROM cue_agent_jobs WHERE active_task_id IS NOT NULL LIMIT 1`));
+  const t7 = await newTask(o, 'Cue UNIQUE', o.id);
+  await call(o.tok, 'POST', J, { task_id: t7, instruction_template: 'do_task' });
+  ok('UNIQUE 시험용 활성 1건 있음', (await q1('SELECT COUNT(*) n FROM cue_agent_jobs WHERE active_task_id=?', [t7])).n === 1);
+  ok('UNIQUE: 같은 업무 활성 2건 거절', await bad(`INSERT INTO cue_agent_jobs (business_id,task_id,active_task_id,requested_by_user_id,run_as_user_id,status,trigger_type,instruction_template,created_at,updated_at) SELECT business_id,task_id,active_task_id,requested_by_user_id,run_as_user_id,'queued','chat','do_task',NOW(),NOW() FROM cue_agent_jobs WHERE active_task_id=${t7}`));
   const ev = await q1('SELECT COUNT(*) n, COUNT(DISTINCT seq) d FROM cue_agent_job_events WHERE business_id=6 AND user_id=?', [o.id]);
   ok('이벤트 seq 방별 중복 없음', Number(ev.n) > 0 && Number(ev.n) === Number(ev.d));
   const audit = await q1("SELECT COUNT(*) n FROM audit_logs WHERE action LIKE 'agent.cue_job_%'");

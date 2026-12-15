@@ -209,7 +209,7 @@ async function executeForTaskInner(taskId, opts = {}) {
     return { ok: false, reason: 'assignee_not_cue' };
   }
   // Cue 에이전트(내 PC) 일감이 이 업무에 살아 있으면 서버 Cue 는 돌지 않는다(docs/cue-agent §2-3 · env 없으면 조회 0)
-  if (await require('./cueAgent/hooks').shouldSkipServerCue(task.id)) return { ok: false, reason: 'agent_job_active' };
+  if (await require('./cueAgent/hooks').shouldSkipServerCue(task.id, task.business_id)) return { ok: false, reason: 'agent_job_active' };
   const cueUserId = biz.cue_user_id;
 
   // ★ 권한 주체 확보 — 실패 시 실행 자체를 거부 (fail-closed)

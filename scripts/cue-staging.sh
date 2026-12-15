@@ -61,6 +61,7 @@ case "${1:-}" in
     make_env $port "$DATA/env.$who"
     for kv in "$@"; do echo "$kv" >> "$DATA/env.$who"; done
     # PM2 로 띄운다(server.js 가 PM2 밖 실행을 거절한다) — 이름 planq-cue-stg-<who>. pm2 save 는 하지 않는다(재부팅 뒤 안 살아남).
+    [ -e "$dir/.env" ] && { echo "$dir/.env 있음 — 자격 제외 목록이 무력화된다. 지우고 다시"; exit 1; }
     name=planq-cue-stg-$who
     if pm2 describe "$name" >/dev/null 2>&1; then echo "$name 이미 있음 — stop 먼저"; exit 1; fi
     (cd "$dir" && DOTENV_CONFIG_PATH="$DATA/env.$who" pm2 start server.js --name "$name" --cwd "$dir" --node-args="-r dotenv/config" --no-autorestart --output "$DATA/$who.log" --error "$DATA/$who.log" >/dev/null)

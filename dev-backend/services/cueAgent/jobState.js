@@ -70,8 +70,11 @@ async function transition(job, to, opts = {}) {
   const patch = sideEffects(job, to, opts);
   let n;
   try {
+    // 멈춤은 «지금 활성이면 무엇이든» — PC 가 claimed→running 같은 정상 전이를 사이에 넣어도 멈춤이 지지 않는다(Fable 1단계 검증 ②).
+    //   멈춤의 같이 하는 일(sideEffects)은 어느 활성 상태에서 오든 같다.
+    const statusWhere = to === 'stopped' ? { [Op.in]: from } : job.status;
     [n] = await CueAgentJob.update(patch, {
-      where: { id: job.id, business_id: job.business_id, status: job.status },
+      where: { id: job.id, business_id: job.business_id, status: statusWhere },
       transaction: opts.transaction,
     });
   } catch (e) {

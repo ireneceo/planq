@@ -136,14 +136,20 @@ async function applySeriesRuleChange({
 
   //   오늘 회차는 남긴다 — 오늘 할 일로 이미 잡혀 있던 것이 눈앞에서 사라지면 같은 신고가 된다.
   //   (오늘 회차가 새 규칙 날짜와 겹쳐도 생성기는 같은 날짜를 다시 만들지 않는다 — createOccurrence 멱등)
+  const resetWhere = {
+    business_id: businessId,
+    recurrence_parent_id: parent.id,
+    id: { [Op.ne]: task.id },
+    status: 'not_started',
+    due_date: fromToday ? { [Op.gt]: today } : { [Op.gte]: fromDate },
+  };
+  // Cue 에이전트 — 지울 회차에 활성 일감이 있으면 먼저 멈춘다(FK 는 SET NULL 이라 지운 뒤엔 못 찾는다). env 없으면 조회 없음.
+  if (require('./cueAgentFlag').envOn()) {
+    const ids = (await Task.findAll({ where: resetWhere, attributes: ['id'] })).map((t) => t.id);
+    await require('./cueAgent/hooks').onTasksDeleting(ids, null);
+  }
   const reset = await Task.destroy({
-    where: {
-      business_id: businessId,
-      recurrence_parent_id: parent.id,
-      id: { [Op.ne]: task.id },
-      status: 'not_started',
-      due_date: fromToday ? { [Op.gt]: today } : { [Op.gte]: fromDate },
-    },
+    where: resetWhere,
     individualHooks: true,   // 업무 사건 task.deleted(services/workEvents 모델 훅) — 지운 회차도 기록에 남게
   });
 

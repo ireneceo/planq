@@ -801,7 +801,8 @@ const PORT = process.env.PORT || 3003;
 const BIND_HOST = process.env.BIND_HOST || '127.0.0.1';
 server.listen(PORT, BIND_HOST, () => {
   // 검색용 공개 페이지·사이트맵 — 시작할 때 한 번(배포 직후 = 새 빌드 기준). 실패해도 서버는 뜬다.
-  setTimeout(() => {
+  // 스테이징(PLANQ_CRON_DISABLED=1)은 건너뛴다 — 사본 DB 로 dev 서빙 폴더(절대 경로)를 덮어쓰지 않게. env 없으면 그대로.
+  if (!require('./utils/stagingSwitches').cronDisabled()) setTimeout(() => {
     require('./services/seoArtifacts').generateSeoArtifacts()
       .catch((e) => console.warn('[seo-artifacts] startup failed', e.message));
   }, 15000);

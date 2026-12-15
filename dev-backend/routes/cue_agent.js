@@ -171,7 +171,10 @@ router.post('/:businessId/jobs/:jobId/retry', ...gate, async (req, res, next) =>
       // 그사이 권한·담당이 바뀌었을 수 있다 — 맡길 때와 같은 판정
       const task = await Task.findOne({ where: { id: job.task_id, business_id: job.business_id } });
       if (!task || !(await canAccessTask(req.user.id, task, req.scope))) return errorResponse(res, 'not_found', 404);
+      const biz = await Business.findByPk(job.business_id, { attributes: ['id', 'cue_user_id'] });
+      if (biz?.cue_user_id && task.assignee_id === biz.cue_user_id) return errorResponse(res, 'assignee_is_server_cue', 409);
       if (task.assignee_id !== req.user.id) return errorResponse(res, 'not_assignee', 403);
+      if (['completed', 'canceled'].includes(task.status)) return errorResponse(res, 'task_closed', 409);
     } else {
       return errorResponse(res, 'task_gone', 409);
     }
