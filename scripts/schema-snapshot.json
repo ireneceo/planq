@@ -281,7 +281,8 @@
       "half_day_at",
       "created_by",
       "created_at",
-      "updated_at"
+      "updated_at",
+      "break_min"
     ],
     "audit_logs": [
       "id",
@@ -561,7 +562,10 @@
       "invoice_defaults_set_at",
       "attendance_office_mode",
       "attendance_office_scope",
-      "attendance_office_enabled_at"
+      "attendance_office_enabled_at",
+      "attendance_ot_hours",
+      "attendance_ot_break_min",
+      "attendance_ot_early"
     ],
     "calendar_categories": [
       "id",
@@ -1603,7 +1607,18 @@
       "ai_triage",
       "ai_triage_verdict",
       "ai_triage_at",
-      "ack_sent_at"
+      "ack_sent_at",
+      "approved_via",
+      "approval_note"
+    ],
+    "feedback_replies": [
+      "id",
+      "feedback_item_id",
+      "body",
+      "sent_by",
+      "status_after",
+      "created_at",
+      "updated_at"
     ],
     "file_folders": [
       "id",
@@ -3365,6 +3380,23 @@
       "created_at",
       "event_id"
     ],
+    "signup_surveys": [
+      "business_id",
+      "user_id",
+      "source",
+      "source_other",
+      "search_text",
+      "pains",
+      "pain_other",
+      "tools",
+      "help",
+      "answered_via",
+      "offer_expires_at",
+      "offer_skip_reason",
+      "offer_reminded_at",
+      "created_at",
+      "updated_at"
+    ],
     "social_accounts": [
       "id",
       "provider",
@@ -3474,6 +3506,7 @@
     "support_rooms": [
       "id",
       "business_id",
+      "user_id",
       "conversation_id",
       "human_requested_at",
       "cue_muted_until",

@@ -1,6 +1,6 @@
 // /admin/support — PlanQ 안내방 받은편지함 (2026-11-04, docs/PLANQ_GUIDE_ROOM_DESIGN.md §2)
-// 워크스페이스마다 하나인 «PlanQ 안내» 방 목록 → 방을 열면 우측 패널에 대화 + PlanQ 팀 답 쓰기.
-// ★ 이 화면은 /api/admin/support/* 만 부른다(워크스페이스 대화 라우트 금지 — 설계 §2). URL 싱크 ?business=:id.
+// 사람마다 하나인 «PlanQ 안내» 방 목록(2026-12-15 — 줄 = 워크스페이스 · 사람) → 방을 열면 우측 패널에 대화 + PlanQ 팀 답 쓰기.
+// ★ 이 화면은 /api/admin/support/* 만 부른다(워크스페이스 대화 라우트 금지 — 설계 §2). URL 싱크 ?business=:id&user=:id.
 // 실시간: 서버가 안내방에 글이 오갈 때 관리자 user 방으로 'support:updated'(번호만) → 목록·열린 방을 서버 값으로 다시 읽는다.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import styled from 'styled-components';
@@ -22,11 +22,12 @@ export default function AdminSupportPage() {
   const { formatDateTime } = useTimeFormat();
   const [params, setParams] = useSearchParams();
   const activeId = params.get('business') ? Number(params.get('business')) : null;
+  const activeUser = params.get('user') ? Number(params.get('user')) : null;
 
   const [rows, setRows] = useState<SupportRoomRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
-  const { room, roomError, reload: loadRoom } = useSupportRoom(activeId);
+  const { room, roomError, reload: loadRoom } = useSupportRoom(activeId, activeUser);
 
   const loadList = useCallback(async () => {
     try { setRows((await fetchSupportRooms()).rows); setError(false); }
@@ -38,30 +39,36 @@ export default function AdminSupportPage() {
   // 실시간 — 번호 신호만 오므로 서버 값으로 덮는다(250ms 묶기). 열린 방이면 그 방도.
   const activeRef = useRef(activeId);
   activeRef.current = activeId;
+  const activeUserRef = useRef(activeUser);
+  activeUserRef.current = activeUser;
   useEffect(() => {
     let timer: number | null = null;
-    const off = onSocket<{ business_id: number }>('support:updated', (p) => {
+    const off = onSocket<{ business_id: number; user_id?: number | null }>('support:updated', (p) => {
       if (timer) window.clearTimeout(timer);
       timer = window.setTimeout(() => {
         void loadList();
-        if (activeRef.current && p && p.business_id === activeRef.current) void loadRoom();
+        if (activeRef.current && p && p.business_id === activeRef.current
+          && (!activeUserRef.current || !p.user_id || p.user_id === activeUserRef.current)) void loadRoom();
       }, 250);
     });
     return () => { off(); if (timer) window.clearTimeout(timer); };
   }, [loadList, loadRoom]);
   useVisibilityRefresh(useCallback(() => { void loadList(); if (activeRef.current) void loadRoom(); }, [loadList, loadRoom]));
 
-  const select = (id: number) => {
-    if (activeId === id) params.delete('business'); else params.set('business', String(id));
+  const select = (bizId: number, userId: number) => {
+    if (activeId === bizId && activeUser === userId) { params.delete('business'); params.delete('user'); }
+    else { params.set('business', String(bizId)); params.set('user', String(userId)); }
     setParams(params, { replace: true });
   };
-  const close = () => { params.delete('business'); setParams(params, { replace: true }); };
+  const close = () => { params.delete('business'); params.delete('user'); setParams(params, { replace: true }); };
 
-  const activeRow = useMemo(() => rows.find((r) => r.business_id === activeId) || null, [rows, activeId]);
+  const activeRow = useMemo(() => rows.find((r) => r.business_id === activeId && (!activeUser || r.user_id === activeUser)) || null, [rows, activeId, activeUser]);
+  const personLabel = (name: string | null | undefined, role: string | null | undefined) =>
+    [name, role ? t(`support.role.${role}`, role) : null].filter(Boolean).join(' · ');
 
   return (
     <PageShell title={t('support.title', '안내방')} count={rows.length}>
-      <Desc>{t('support.desc', '워크스페이스마다 하나인 «PlanQ 안내» 방입니다. Cue 가 먼저 답하고, PlanQ 팀이 이어서 답할 수 있습니다.')}</Desc>
+      <Desc>{t('support.desc', '사람마다 하나인 «PlanQ 안내» 방입니다(그 사람과 PlanQ 팀만 봄). Cue 가 먼저 답하고, PlanQ 팀이 이어서 답할 수 있습니다.')}</Desc>
       {loading && <Dim>{t('support.loading', '불러오는 중…')}</Dim>}
       {error && <ErrorText>{t('support.loadFailed', '목록을 불러오지 못했어요')}</ErrorText>}
       {!loading && !error && rows.length === 0 && (
@@ -69,9 +76,10 @@ export default function AdminSupportPage() {
       )}
       <List data-testid="admin-support-list">
         {rows.map((r) => (
-          <Row key={r.business_id} type="button" $active={r.business_id === activeId} onClick={() => select(r.business_id)} data-testid={`admin-support-row-${r.business_id}`}>
+          <Row key={r.conversation_id} type="button" $active={r.business_id === activeId && r.user_id === activeUser} onClick={() => select(r.business_id, r.user_id)} data-testid={`admin-support-row-${r.business_id}-${r.user_id}`}>
             <RowMain>
               <RowTitle>{r.business_name || `#${r.business_id}`}</RowTitle>
+              {(r.user_name || r.user_role) && <RowPerson>{personLabel(r.user_name, r.user_role)}</RowPerson>}
               <RowPreview>{r.last_preview || t('support.noMessages', '아직 대화가 없어요')}</RowPreview>
             </RowMain>
             <RowSide>
@@ -85,7 +93,10 @@ export default function AdminSupportPage() {
 
       <DetailDrawer open={activeId != null} onClose={close} ariaLabel={t('support.title', '안내방') as string}>
         <DetailDrawer.Header onClose={close}>
-          <DrawerTitle>{room?.business_name || activeRow?.business_name || (activeId ? `#${activeId}` : '')}</DrawerTitle>
+          <DrawerTitle>
+            {room?.business_name || activeRow?.business_name || (activeId ? `#${activeId}` : '')}
+            {(room?.user_name || activeRow?.user_name) && <DrawerPerson>{personLabel(room?.user_name || activeRow?.user_name, activeRow?.user_role)}</DrawerPerson>}
+          </DrawerTitle>
           {room?.human_requested && <HumanBadge>{t('support.humanRequested', 'PlanQ 팀 답 필요')}</HumanBadge>}
         </DetailDrawer.Header>
         <DetailDrawer.Body>
@@ -97,7 +108,7 @@ export default function AdminSupportPage() {
           <SupportThread room={room} roomError={roomError} />
         </DetailDrawer.Body>
         <DetailDrawer.Footer>
-          <SupportComposer businessId={activeId} room={room} onClose={close}
+          <SupportComposer businessId={activeId} userId={activeUser} room={room} onClose={close}
             onSent={async () => { await Promise.all([loadRoom(), loadList()]); }} />
         </DetailDrawer.Footer>
       </DetailDrawer>
@@ -117,6 +128,8 @@ const Row = styled.button<{ $active: boolean }>`
 `;
 const RowMain = styled.div`flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px;`;
 const RowTitle = styled.div`${listRowTitleCss}`;
+const RowPerson = styled.div`font-size: 0.75rem; color: #0F766E; font-weight: 600;`;
+const DrawerPerson = styled.div`font-size: 0.75rem; font-weight: 600; color: #0F766E; margin-top: 2px;`;
 const RowPreview = styled.div`font-size: 0.75rem; color: #64748B; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;`;
 const RowSide = styled.div`display: flex; flex-direction: column; align-items: flex-end; gap: 4px; flex-shrink: 0;`;
 const HumanBadge = styled.span`font-size: 0.6875rem; font-weight: 700; padding: 2px 8px; border-radius: 6px; background: #FEF3C7; color: #92400E;`;

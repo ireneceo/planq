@@ -863,6 +863,10 @@ sync_database() {
   # 2026-10-15 Q talk «열어 봄 ≠ 참여» — conversation_participants.is_viewer TINYINT NOT NULL DEFAULT 0.
   #   모델 defaultScope 가 이 칸을 SELECT 하므로 PM2 reload 전(없으면 채팅 전부 500). 옛 행 정리는 backfill-conv-viewer.js(수동, dry-run 기본).
   prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-conv-viewer.js 2>&1 | tail -5"
+  # 2026-12-15 안내방 사람마다 하나 — support_rooms.user_id + 옛 방 주인 정하기(한 사람만 쓴 방 → 그 사람 · 나머지 → 대표 ·
+  #   주인 아닌 참여자 행은 빼고 감사 support.room_split 에 남김) + UNIQUE (business_id,user_id). conv-viewer 뒤(is_viewer 를 쓴다) · reload 전.
+  #   설계 docs/GUIDE_ROOM_PER_USER_DESIGN.md. 끝에 «주인 아닌 참여자 0» 을 재조회로 판정(아니면 exit 1).
+  prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-support-room-per-user.js 2>&1 | grep -v '주인 못 정함' | tail -6"
   # 2026-10-15 문서 댓글 — post_comments 표 + 두 알림 표 event_kind 끝 'doc_comment'(멱등). 문서 상세가 이 표를 세므로 PM2 reload 전.
   prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-post-comments.js 2>&1 | tail -5"
   # 2026-10-23 문서 공동 편집자 — post_editors 표 + 두 알림 표 event_kind 끝 'doc_editor'(멱등) + 백필(--apply, INSERT IGNORE — 두 번 돌려도 같다).

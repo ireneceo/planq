@@ -86,16 +86,36 @@ async function summarize(businesses) {
     q(`SELECT business_id, COUNT(*) n, SUM(last_sync_error IS NOT NULL) err FROM email_accounts
         WHERE business_id IN (:ids) AND is_active = 1 GROUP BY business_id`, { ids }),
     // 8) 안내방 — 마지막 글·관리자 안 읽음(listRoomsForAdmin 과 같은 술어)·PlanQ 팀 마지막 발언·규칙별 마지막 보낸 시각
-    q(`SELECT sr.business_id, sr.conversation_id, sr.human_requested_at, c.last_message_at,
+    //   ★ 2026-12-15 안내방이 사람마다 하나 — 워크스페이스 줄은 그 워크스페이스 방 전부를 합친다(아래 roomByBiz).
+    q(`SELECT sr.business_id, sr.user_id, sr.conversation_id, sr.human_requested_at, c.last_message_at,
           (SELECT COUNT(*) FROM messages m WHERE m.conversation_id = sr.conversation_id AND m.is_ai = 0 AND m.is_deleted = 0 AND m.is_internal = 0
               AND (m.meta IS NULL OR JSON_EXTRACT(m.meta, '$.platform_staff') IS NULL)
               AND (sr.admin_last_read_at IS NULL OR m.created_at > sr.admin_last_read_at)) AS unread,
           (SELECT MAX(m.created_at) FROM messages m WHERE m.conversation_id = sr.conversation_id
               AND JSON_EXTRACT(m.meta, '$.platform_staff') = true) AS last_staff_at
         FROM support_rooms sr JOIN conversations c ON c.id = sr.conversation_id
-       WHERE sr.business_id IN (:ids)`, { ids }),
+       WHERE sr.business_id IN (:ids) AND sr.user_id IS NOT NULL`, { ids }),
   ]);
-  const roomByBiz = new Map(roomRows.map((r) => [Number(r.business_id), r]));
+  // 워크스페이스마다 방 여러 개(사람마다) → 한 줄로: 안 읽음 합 · 사람 답 요청 하나라도 · 마지막 글/PlanQ 팀 발언은 가장 늦은 것 ·
+  //   conversation_id = 대표 방(팔로업 «도울 일» 은 대표 방으로 보낸다 — routes/admin_support 의 user_id 없음 = 대표 방).
+  const ownerOfBiz = new Map(businesses.map((b) => [Number(b.id), Number(b.owner_id) || null]));
+  const later = (a, b) => (!a ? b : !b ? a : (new Date(a) > new Date(b) ? a : b));
+  const roomByBiz = new Map();
+  for (const r of roomRows) {
+    const bid = Number(r.business_id);
+    const cur = roomByBiz.get(bid);
+    const isOwnerRoom = Number(r.user_id) === ownerOfBiz.get(bid);
+    if (!cur) {
+      roomByBiz.set(bid, { ...r, unread: Number(r.unread) || 0, conv_ids: [Number(r.conversation_id)], owner_room: isOwnerRoom });
+      continue;
+    }
+    cur.unread += Number(r.unread) || 0;
+    cur.human_requested_at = cur.human_requested_at || r.human_requested_at;
+    cur.last_message_at = later(cur.last_message_at, r.last_message_at);
+    cur.last_staff_at = later(cur.last_staff_at, r.last_staff_at);
+    cur.conv_ids.push(Number(r.conversation_id));
+    if (isOwnerRoom && !cur.owner_room) { cur.conversation_id = r.conversation_id; cur.owner_room = true; }
+  }
   const convIds = roomRows.map((r) => r.conversation_id);
   // 9) 규칙 초안으로 보낸 기록 — meta.followup_rule (postStaffMessage 가 서버에서 찍는다)
   const sentRows = convIds.length ? await q(`
@@ -155,7 +175,10 @@ async function summarize(businesses) {
       conversation_id: r.conversation_id, last_message_at: r.last_message_at, unread: Number(r.unread) || 0,
       last_staff_at: r.last_staff_at || null, human_requested: !!r.human_requested_at,
     } : null;
-    const sentAt = new Map(((r && sentByConv.get(Number(r.conversation_id))) || []).map((x) => [x.rule_key, x.at]));
+    const sentAt = new Map();
+    for (const cid of (r ? r.conv_ids : [])) {
+      for (const x of (sentByConv.get(cid) || [])) sentAt.set(x.rule_key, later(sentAt.get(x.rule_key), x.at));
+    }
     out.set(b.id, {
       stage, last_seen_at: lastSeenAt, members: ms.length, trial_days_left: trialDaysLeft,
       setup, signals, room,

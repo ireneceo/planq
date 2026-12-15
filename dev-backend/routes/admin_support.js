@@ -1,6 +1,7 @@
 // PlanQ 안내방 — 플랫폼 관리자 받은편지함(2026-11-04, docs/PLANQ_GUIDE_ROOM_DESIGN.md §2).
 // ★ 관리자 화면은 이 라우터만 쓴다 — 워크스페이스 대화 라우트(/api/projects/conversations…)를 부르지 않는다.
-//   주소는 워크스페이스 번호로 받는다: 그 워크스페이스의 안내방 하나만 열린다(다른 대화방 번호를 넣을 길이 없다).
+//   주소는 워크스페이스 번호로 받는다 + ?user_id=(그 사람의 안내방 — 2026-12-15 사람마다 1:1). user_id 가 없으면 대표 방
+//   (신규 고객 팔로업처럼 워크스페이스 전체에 거는 말). 안내방만 열린다(다른 대화방 번호를 넣을 길이 없다).
 const express = require('express');
 const router = express.Router();
 const { authenticateToken, requireRole } = require('../middleware/auth');
@@ -9,6 +10,14 @@ const { perUserLimiter } = require('../middleware/costGuard');
 const supportRoom = require('../services/supportRoom');
 
 router.use(authenticateToken, requireRole('platform_admin'));
+
+/** ?user_id= (또는 본문 user_id) — 없으면 null(대표 방), 이상한 값은 400. */
+function userIdOf(req) {
+  const raw = req.query.user_id != null ? req.query.user_id : (req.body && req.body.user_id);
+  if (raw == null || raw === '') return null;
+  const n = Number(raw);
+  return Number.isInteger(n) && n > 0 ? n : NaN;
+}
 
 // GET /api/admin/support/rooms?limit&offset
 router.get('/support/rooms', async (req, res, next) => {
@@ -23,7 +32,9 @@ router.get('/support/rooms/:businessId', async (req, res, next) => {
   try {
     const biz = Number(req.params.businessId);
     if (!biz) return errorResponse(res, 'invalid_id', 400);
-    const r = await supportRoom.openForAdmin(biz, req.user);
+    const uid = userIdOf(req);
+    if (Number.isNaN(uid)) return errorResponse(res, 'invalid_id', 400);
+    const r = await supportRoom.openForAdmin(biz, req.user, uid);
     if (!r) return errorResponse(res, 'business_not_found', 404);
     return successResponse(res, r);
   } catch (err) { next(err); }
@@ -38,7 +49,9 @@ router.post('/support/rooms/:businessId/messages', perUserLimiter('admin-support
     // rule_key(선택) — 신규 고객 팔로업 «도울 일» 초안으로 쓴 글. 규칙표에 있는 키만(아니면 400). 막지 않고 «보냄» 표시용.
     const ruleKey = req.body && req.body.rule_key != null && req.body.rule_key !== '' ? String(req.body.rule_key) : null;
     if (ruleKey && !require('../services/followupRules').RULE_KEYS.includes(ruleKey)) return errorResponse(res, 'invalid_rule', 400);
-    const r = await supportRoom.postStaffMessage({ businessId: biz, adminUser: req.user, content: req.body && req.body.content, io: req.app.get('io'), ruleKey });
+    const uid = userIdOf(req);
+    if (Number.isNaN(uid)) return errorResponse(res, 'invalid_id', 400);
+    const r = await supportRoom.postStaffMessage({ businessId: biz, userId: uid, adminUser: req.user, content: req.body && req.body.content, io: req.app.get('io'), ruleKey });
     if (r.error === 'content_required') return errorResponse(res, 'content_required', 400);
     if (r.error) return errorResponse(res, r.error, 404);
     return successResponse(res, r, undefined, 201);
@@ -71,7 +84,11 @@ router.post('/support/rooms/:businessId/ai-draft', ...adminDraft.adminReplyLimit
     ].filter(Boolean).join('\n');
     // 안내방 최근 대화 — 읽기만(openForAdmin 은 읽음·감사를 남기므로 쓰지 않는다). 내부 메모·삭제·시스템줄 제외.
     let history = '';
-    const room = await SupportRoom.findOne({ where: { business_id: biz }, attributes: ['conversation_id'] });
+    const uid = userIdOf(req);
+    if (Number.isNaN(uid)) return errorResponse(res, 'invalid_id', 400);
+    // 그 사람의 방(없으면 대표 방) — 읽기만, 없으면 만들지 않는다
+    const ownerUid = uid || (b.owner_id ? Number(b.owner_id) : null);
+    const room = ownerUid ? await SupportRoom.findOne({ where: { business_id: biz, user_id: ownerUid }, attributes: ['conversation_id'] }) : null;
     if (room) {
       const rows = await Message.findAll({
         where: { conversation_id: room.conversation_id, is_internal: false, is_deleted: false, kind: 'text' },

@@ -4,10 +4,11 @@
 // Irene: «무슨 사업인지 말하면 어떤 기능이 탁월한지 알려줄게 · 자랑하는 기능 알려줄까? … 귀찮지 않은 정도만 … 살펴본 메뉴가 있으면
 //         이거 봤지, 거기에서 이렇게까지 돼 … 적극적으로»
 //
-// ★ 방 단위다(Fable 차단 1) — 안내방은 워크스페이스 사람들이 같이 보는 방이라, 같은 팁이 멤버마다 반복되면 모두의 배지가 오른다.
-//   메뉴 팁은 «방마다 메뉴당 한 번» · Cue 가 먼저 거는 말은 **방당 하루 1줄**(첫 말 걸기도 그날의 1줄).
-// ★ 누가 열었는지 남기지 않는다(Fable 차단 2) — 문구에 이름 없음 · 기록은 방이 받은 팁 키 목록뿐(support_rooms.tour_tips_sent).
-//   2인 워크스페이스에서는 «누가 열었는지» 추정될 수 있다 — 받아들인 잔여(설계 §3).
+// ★ 사람 단위다(2026-12-15 안내방을 사람마다 1:1 로 — docs/GUIDE_ROOM_PER_USER_DESIGN.md · Fable PER-USER) — 방 = 그 사람과 PlanQ 팀만 보는 방.
+//   메뉴 팁은 «사람마다 메뉴당 한 번» · Cue 가 먼저 거는 말은 **사람당 하루 1줄**(첫 말 걸기도 그날의 1줄).
+//   «새로 온 사람» = 그 사람이 이 워크스페이스에 들어온 날부터 30일(워크스페이스 생성일이 아니다).
+//   팁에 그 사람 이름을 붙인다(본인만 보는 방). 메뉴 열람 자체는 저장하지 않는다 — 기록은 받은 팁 키 목록뿐(support_rooms.tour_tips_sent).
+//   (옛 «방 단위·이름 없음»(Fable 차단 1·2)은 팀이 같이 보는 방이라서였다 — 1:1 이 되며 사라졌다.)
 // ★ 판정은 전부 조건부 UPDATE 한 문(Fable 차단 4) — 여러 탭이 동시에 불러도 한 줄만 나간다. 메시지 쓰기가 실패하면 되돌린다.
 // ★ 조용시간은 따로 두지 않는다 — 팁은 본인이 그 메뉴를 연 순간에만 나가고, 첫 말 걸기는 본인이 PlanQ 를 쓰는 중에만 나간다.
 const { Op } = require('sequelize');
@@ -15,7 +16,7 @@ const { sequelize } = require('../config/database');
 const { HIGHLIGHTS, MENU_TIPS, BY_KEY, catalogText } = require('../config/featureHighlights');
 
 const FRESH_DAYS = 30;                       // 워크스페이스·사람이 새로 온 지 30일 안에만 먼저 말을 건다
-const DAY_GATE_MS = 20 * 60 * 60 * 1000;     // 방당 하루 1줄(20시간 — 매일 같은 시각 근처에 써도 다음 날 나가게)
+const DAY_GATE_MS = 20 * 60 * 60 * 1000;     // 사람(방)당 하루 1줄(20시간 — 매일 같은 시각 근처에 써도 다음 날 나가게)
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 function M() { return require('../models'); }
@@ -26,8 +27,8 @@ const INTRO_TEXT = {
   en: "Tell me in one line what kind of work you do, and I'll pick the PlanQ features that fit it best.\n\nOr shall I show you the features PlanQ is proudest of? Just reply «yes».",
 };
 const TIP_HEAD = {
-  ko: (label) => `«${label}» 메뉴를 살펴보셨네요. 거기선 이렇게까지 돼요.`,
-  en: (label) => `You've been looking at ${label}. Here's how far it goes:`,
+  ko: (label, name) => `${name ? `${name} 님, ` : ''}방금 «${label}» 메뉴를 살펴보셨죠? 거기선 이렇게까지 돼요.`,
+  en: (label, name) => `${name ? `${name}, you've` : "You've"} just been looking at ${label}. Here's how far it goes:`,
 };
 const TIP_MORE = { ko: '자세한 사용법', en: 'How-to' };
 const TIP_TAIL_FIRST = {
@@ -46,12 +47,12 @@ function guideUrl(slug, lang) {
   return `${appUrl()}${lang === 'en' ? '/en' : ''}/guide/a/${slug}`;
 }
 
-/** 메뉴 팁 본문 — 이름 없음(차단 2). */
-function tipText(menu, lang, first) {
+/** 메뉴 팁 본문 — 본인만 보는 방이라 이름을 붙인다(name 없으면 이름 없이). */
+function tipText(menu, lang, first, name = null) {
   const L = lang2(lang);
   const def = MENU_TIPS[menu];
   const lines = def.keys.map((k) => BY_KEY.get(k)).filter(Boolean);
-  const parts = [TIP_HEAD[L](def.label[L]), lines.map((h) => `• ${h[L]}`).join('\n'), `${TIP_MORE[L]}: ${guideUrl(lines[0].wiki, L)}`];
+  const parts = [TIP_HEAD[L](def.label[L], name), lines.map((h) => `• ${h[L]}`).join('\n'), `${TIP_MORE[L]}: ${guideUrl(lines[0].wiki, L)}`];
   if (first) parts.push(TIP_TAIL_FIRST[L]);
   return parts.join('\n\n');
 }
@@ -135,6 +136,11 @@ function roomQuiet(room) {
 async function cueUserOf(bizId) {
   return M().Business.findOne({ where: { id: bizId, deleted_at: null }, attributes: ['id', 'cue_user_id', 'created_at'], raw: true });
 }
+/** 이 사람이 이 워크스페이스에 들어온 날(합류일 · 없으면 멤버 행 생성일 — 비차단 9). raw 로 읽는다(위 ★). */
+async function joinedAtOf(bizId, userId) {
+  const bm = await M().BusinessMember.findOne({ where: { business_id: bizId, user_id: userId, removed_at: null }, attributes: ['joined_at', 'created_at'], raw: true });
+  return bm ? (bm.joined_at || bm.created_at) : null;
+}
 
 async function postCue(conv, cueUserId, content, meta, io) {
   const { Message } = M();
@@ -152,7 +158,7 @@ async function postCue(conv, cueUserId, content, meta, io) {
 }
 
 /**
- * 첫 말 걸기 — 방마다 한 번(조건부 UPDATE). 새 방이면 welcome 바로 뒤, 옛 방이면 워크스페이스가 만들어진 지 30일 안일 때 다음 열 때.
+ * 첫 말 걸기 — 사람(방)마다 한 번(조건부 UPDATE). 새 방이면 welcome 바로 뒤, 옛 방이면 그 사람이 들어온 지 30일 안일 때 다음 열 때.
  * @returns {Promise<boolean>} 이번에 썼는가
  */
 async function tryIntro({ room, conv, io, lang }) {
@@ -160,7 +166,8 @@ async function tryIntro({ room, conv, io, lang }) {
   if (!room || !conv || room.tour_intro_at) return false;
   if (roomQuiet(room)) return false;
   const biz = await cueUserOf(room.business_id);
-  if (!biz || !biz.cue_user_id || !isFresh(biz.created_at)) return false;
+  if (!biz || !biz.cue_user_id || !room.user_id) return false;
+  if (!isFresh(await joinedAtOf(room.business_id, room.user_id))) return false;
   const now = new Date();
   const prevTip = room.last_tip_at || null;
   const [affected] = await SupportRoom.update(
@@ -191,18 +198,17 @@ async function onSeen({ businessId, userId, menu, io }) {
   if (!isMenu(menu)) return { status: 'never', reason: 'unknown_menu' };
 
   // 새로 온 사람만(차단 5 · 비차단 9: joined_at 이 비면 행 생성일)
-  const bm = await M().BusinessMember.findOne({ where: { business_id: bizId, user_id: userId, removed_at: null }, attributes: ['joined_at', 'created_at'], raw: true });
-  if (!bm || !isFresh(bm.joined_at || bm.created_at)) return { status: 'never', reason: 'not_fresh' };
+  if (!isFresh(await joinedAtOf(bizId, userId))) return { status: 'never', reason: 'not_fresh' };
 
-  // 대표·관리자는 방이 없으면 만든다(Q talk 를 안 연 가입자에게도 닿게 — 차단 5). 멤버는 들어온 방에만.
+  // 방이 없으면 만든다(Q talk 를 안 연 사람에게도 닿게 — 차단 5 · 이제 멤버도 자기 방이 있다).
   const lang = await sr._langOf(userId);
   const st = await sr.roomForMember(bizId, userId, io, { lang });
   if (!st) return { status: 'never', reason: 'no_room' };
-  if (!st.joined) return { status: 'later', reason: 'not_joined' };
   if (st.intro_sent_now) return { status: 'later', reason: 'intro_today' };
 
   const { SupportRoom, Conversation } = M();
-  const room = await SupportRoom.findOne({ where: { business_id: bizId } });
+  const room = await SupportRoom.findOne({ where: { business_id: bizId, user_id: userId } });
+  if (!room) return { status: 'never', reason: 'no_room' };
   const quiet = roomQuiet(room);
   // 끈 상태도 later — never 로 주면 화면이 그 기기에 영구히 적어 둬서 [다시 받기] 뒤에도 그 메뉴 신호가 안 온다(Fable 2회차).
   if (quiet) return { status: 'later', reason: quiet };
@@ -229,7 +235,8 @@ async function onSeen({ businessId, userId, menu, io }) {
 
   const conv = await Conversation.findByPk(room.conversation_id);
   try {
-    const msg = await postCue(conv, biz.cue_user_id, tipText(menu, lang, sent.length === 0), { tour_tip: menu }, io);
+    const who = await require('./displayName').getMemberDisplayNameByUser(bizId, userId).catch(() => ({ name: null }));
+    const msg = await postCue(conv, biz.cue_user_id, tipText(menu, lang, sent.length === 0, who.name), { tour_tip: menu }, io);
     return { status: 'sent', message_id: msg.id };
   } catch (e) {
     // 되돌림 — 하루 문을 지난 것은 이 요청뿐이라 앞 값으로 덮어도 남의 쓰기를 지우지 않는다.
@@ -238,17 +245,14 @@ async function onSeen({ businessId, userId, menu, io }) {
   }
 }
 
-/** [기능 안내 끄기]/[다시 받기] — 참여자 누구나, 방 단위. PlanQ 가 먼저 거는 말 전부(기능 안내 + 앞으로의 제안 메시지)를 멈춘다. */
+/** [기능 안내 끄기]/[다시 받기] — 내 방만(다른 사람에게는 영향 없음). PlanQ 가 먼저 거는 말 전부(기능 안내 + 앞으로의 제안 메시지)를 멈춘다. */
 async function setOff({ businessId, userId, off }) {
   const sr = require('./supportRoom');
   const bizId = Number(businessId);
   const role = await sr._memberRole(bizId, userId);
   if (!role) return null;
-  const { SupportRoom, ConversationParticipant } = M();
-  const room = await SupportRoom.findOne({ where: { business_id: bizId } });
+  const room = await M().SupportRoom.findOne({ where: { business_id: bizId, user_id: userId } });
   if (!room) return null;
-  const joined = await ConversationParticipant.findOne({ where: { conversation_id: room.conversation_id, user_id: userId }, attributes: ['id'] });
-  if (!joined) return null;
   const was = !!room.nudges_off_at;
   if (was !== !!off) {
     await room.update({ nudges_off_at: off ? new Date() : null });

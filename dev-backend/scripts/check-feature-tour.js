@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 안내방 «기능 안내» 회귀 — 실제 HTTP(3003) + dev DB (docs/GUIDE_ROOM_FEATURE_TOUR_DESIGN.md §6 · Fable DESIGN-FIX 검증 항목)
-// 시험 계정(owner·member1·client, ws 6) — dev-login 서명 코드. ws 6 은 오래된 워크스페이스라 «새로 온» 조건을 시험 동안만
-//   만든다(워크스페이스 생성일·대표/멤버 합류일을 오늘로) — 끝에 원래 값으로 되돌린다. 안내방에 쓴 Cue 글은 남긴다(확인할 곳에서 보인다).
+// 시험 계정(owner·member1·client·admin, ws 6) — dev-login 서명 코드. ws 6 은 오래된 워크스페이스라 «새로 온» 조건을 시험 동안만
+//   만든다(대표/멤버 합류일을 오늘로 · 2026-12-15 사람마다 안내방 — docs/GUIDE_ROOM_PER_USER_DESIGN.md) — 끝에 원래 값으로 되돌린다. 안내방에 쓴 Cue 글은 남긴다(확인할 곳에서 보인다).
 // 사용: node scripts/check-feature-tour.js [--no-llm]   (--no-llm: «네» 답 시험을 건너뛴다 — LLM 비용 0)
 require('dotenv').config({ quiet: true });
 const fs = require('fs');
@@ -69,35 +69,79 @@ const HOURS = (h) => new Date(Date.now() - h * 3600 * 1000);
   const client = await login('client', WS);
 
   // ── 시험 준비 — «새로 온» 상태를 잠시 만든다(끝에 되돌림)
+  //   ★ 2026-12-15 안내방은 사람마다 하나(docs/GUIDE_ROOM_PER_USER_DESIGN.md) — «새로 온» = 그 사람 합류일 30일.
   const biz = await M.Business.findByPk(WS, { attributes: ['id', 'created_at', 'cue_user_id'], raw: true });
   const bms = await M.BusinessMember.findAll({ where: { business_id: WS, user_id: [owner.id, member.id, member2.id], removed_at: null }, attributes: ['id', 'user_id', 'joined_at'], raw: true });
-  if (!biz.created_at) throw new Error('원래 생성일을 못 읽음 — 시험 중단(되돌릴 값 없음)');
-  const orig = { bizCreated: biz.created_at, joined: new Map(bms.map((b) => [b.id, b.joined_at])) };
-  let room = await M.SupportRoom.findOne({ where: { business_id: WS } });
-  const origRoom = room ? { human: room.human_requested_at, muted: room.cue_muted_until, off: room.nudges_off_at } : null;
-  console.log(`(되돌릴 값) ws 생성일 ${biz.created_at} · 합류일 ${bms.map((b) => `${b.id}:${b.joined_at}`).join(' ')}`);
+  const orig = { joined: new Map(bms.map((b) => [b.id, b.joined_at])) };
+  const roomOf = (u) => M.SupportRoom.findOne({ where: { business_id: WS, user_id: u.id } });
+  const origRooms = new Map();
+  for (const u of [owner, member]) {
+    const r = await roomOf(u);
+    if (r) origRooms.set(u.id, { human: r.human_requested_at, muted: r.cue_muted_until, off: r.nudges_off_at });
+  }
+  console.log(`(되돌릴 값) 합류일 ${bms.map((b) => `${b.id}:${b.joined_at}`).join(' ')}`);
   const startedAt = new Date(Date.now() - 1000);
+  const reset = { tour_intro_at: null, last_tip_at: null, tour_tips_sent: null, nudges_off_at: null, cue_muted_until: null, human_requested_at: null };
   try {
-    await sequelize.query('UPDATE businesses SET created_at = NOW() WHERE id = ?', { replacements: [WS] });
     await sequelize.query('UPDATE business_members SET joined_at = NOW() WHERE id IN (?)', { replacements: [bms.map((b) => b.id)] });
-    if (room) await room.update({ tour_intro_at: null, last_tip_at: null, tour_tips_sent: null, nudges_off_at: null, cue_muted_until: null, human_requested_at: null });
+    for (const u of [owner, member]) { const r = await roomOf(u); if (r) await r.update(reset); }
 
     // ① 첫 말 걸기 — 대표가 네 창에서 동시에 열어도 1줄(차단 4)
     const g = await Promise.all([1, 2, 3, 4].map(() => api(owner.tok, 'GET', `/api/support-room?business_id=${WS}`)));
     check('대표 GET 200 ×4', g.every(([s]) => s === 200));
-    room = await M.SupportRoom.findOne({ where: { business_id: WS } });
+    let room = await roomOf(owner);
     const convId = room.conversation_id;
-    const tourMsgs = async (since) => M.Message.findAll({ where: { conversation_id: convId, created_at: { [Op.gte]: since }, is_ai: true }, attributes: ['id', 'content', 'meta'], order: [['id', 'ASC']] });
+    const tourMsgs = async (since, cid = convId) => M.Message.findAll({ where: { conversation_id: cid, created_at: { [Op.gte]: since }, is_ai: true }, attributes: ['id', 'content', 'meta'], order: [['id', 'ASC']] });
     const intros = (await tourMsgs(startedAt)).filter((m) => (m.meta || {}).support_notice === 'tour_intro');
     check('동시 4회 열기 → 첫 말 걸기 정확히 1줄', intros.length === 1, `${intros.length}줄`);
     check('첫 말 걸기에 두 질문(하는 일 · 자랑 기능)', intros[0] && /어떤 일을/.test(intros[0].content) && /«네»/.test(intros[0].content));
-    check('응답에 tour_off=false', g[0][1].data.tour_off === false);
+    check('응답에 tour_off=false · joined=true', g[0][1].data.tour_off === false && g[0][1].data.joined === true);
+
+    // ①-b 사람마다 방 — 멤버는 자기 방(대표 방과 다른 대화방) · 참여자 = 자기 한 명
+    const [sm, gm] = await api(member.tok, 'GET', `/api/support-room?business_id=${WS}`);
+    const mRoom = await roomOf(member);
+    const mConv = mRoom && mRoom.conversation_id;
+    check('멤버 GET 200 · 자기 방(대표 방과 다름)', sm === 200 && gm.data.conversation_id === mConv && mConv !== convId, `${sm} 멤버 ${mConv} · 대표 ${convId}`);
+    const partsOf = async (cid) => (await M.ConversationParticipant.findAll({ where: { conversation_id: cid }, attributes: ['user_id'], raw: true })).map((p) => Number(p.user_id));
+    const pOwner = await partsOf(convId); const pMember = await partsOf(mConv);
+    check('대표 방 참여자 = 대표 한 명', pOwner.length === 1 && pOwner[0] === owner.id, JSON.stringify(pOwner));
+    check('멤버 방 참여자 = 멤버 한 명', pMember.length === 1 && pMember[0] === member.id, JSON.stringify(pMember));
+    const mIntros = (await tourMsgs(startedAt, mConv)).filter((m) => (m.meta || {}).support_notice === 'tour_intro');
+    check('멤버도 자기 방에 첫 말 걸기 1줄(나중에 온 사람도 받는다)', mIntros.length === 1, `${mIntros.length}줄`);
+
+    // ①-c 대표는 멤버 안내방을 어느 길로도 못 연다(본인 + PlanQ 팀만) · 음성 대조: 멤버 자신은 연다
+    const [sr1] = await api(owner.tok, 'GET', `/api/projects/conversations/${mConv}/messages`);
+    check('대표 → 멤버 안내방 메시지 읽기 막힘', sr1 === 403 || sr1 === 404, `status ${sr1}`);
+    const [sr1b] = await api(member.tok, 'GET', `/api/projects/conversations/${mConv}/messages`);
+    check('양성 대조: 멤버 본인은 자기 방 읽기 200', sr1b === 200, `status ${sr1b}`);
+    const [sr2] = await api(owner.tok, 'POST', `/api/projects/conversations/${mConv}/messages`, { content: '[확인용] 남의 안내방에 쓰기' });
+    check('대표 → 멤버 안내방 쓰기 막힘', sr2 === 403 || sr2 === 404, `status ${sr2}`);
+    const [sr3] = await api(owner.tok, 'POST', `/api/conversations/${WS}/${mConv}/participants`, { user_id: owner.id });
+    check('대표가 자기를 멤버 안내방 참여자로 넣기 막힘', sr3 === 404 || sr3 === 409, `status ${sr3}`);
+    const [sr3b] = await api(member.tok, 'POST', `/api/conversations/${WS}/${mConv}/participants`, { user_id: owner.id });
+    check('멤버가 자기 안내방에 대표를 넣기도 막힘(409)', sr3b === 409, `status ${sr3b}`);
+    const [sr4] = await api(owner.tok, 'DELETE', `/api/conversations/${WS}/${mConv}`);
+    check('대표 → 멤버 안내방 삭제 막힘', sr4 === 403 || sr4 === 404 || sr4 === 409, `status ${sr4}`);
+    const [sr4b] = await api(owner.tok, 'DELETE', `/api/conversations/${WS}/${mConv}/participants/${member.id}`);
+    check('대표 → 멤버를 그 안내방에서 내보내기 막힘', sr4b === 403 || sr4b === 404 || sr4b === 409, `status ${sr4b}`);
+    const [, lst] = await api(owner.tok, 'GET', `/api/conversations/${WS}`);
+    const ownerSees = ((lst && lst.data) || []).map((c) => Number(c.id));
+    check('대표 대화 목록에 멤버 안내방 없음 · 자기 방은 있음', !ownerSees.includes(mConv) && ownerSees.includes(convId), `목록 ${ownerSees.length}개`);
+    // 검색 — 멤버 방에만 있는 낱말
+    const secret = `확인용멤버비밀${Date.now() % 100000}`;
+    const [sw] = await api(member.tok, 'POST', `/api/projects/conversations/${mConv}/messages`, { content: `[확인용] ${secret}` });
+    check('멤버가 자기 안내방에 쓰기 200', sw === 200 || sw === 201, `status ${sw}`);
+    await sleep(1500);
+    const [, so] = await api(owner.tok, 'GET', `/api/search?business_id=${WS}&q=${encodeURIComponent(secret)}`);
+    check('대표 검색에 멤버 안내방 글 0', !JSON.stringify(so || {}).includes(secret), JSON.stringify(so || {}).slice(0, 80));
+    const ownerMsgsInMember = await M.Message.count({ where: { conversation_id: mConv, sender_id: owner.id } });
+    check('멤버 방에 대표 글 0(Cue 문맥 섞임 없음)', ownerMsgsInMember === 0, `${ownerMsgsInMember}`);
 
     // ② 같은 날 — 메뉴 팁 0(첫 말 걸기가 그날의 1줄)
     const [s2, j2] = await seen(owner, 'task');
     check('같은 날 seen → later, 팁 0', s2 === 200 && j2.data.status === 'later', `${s2} ${JSON.stringify(j2)}`);
 
-    // ③ 다음 날 — 두 탭(대표·다른 메뉴)이 동시에 → 1줄만(차단 1·4)
+    // ③ 다음 날 — 세 메뉴가 동시에 → 1줄만(차단 4)
     await room.update({ last_tip_at: HOURS(21) });
     const before3 = new Date();
     const r3 = await Promise.all([seen(owner, 'task'), seen(owner, 'mail'), seen(owner, 'note')]);
@@ -105,23 +149,29 @@ const HOURS = (h) => new Date(Date.now() - h * 3600 * 1000);
     const tips3 = (await tourMsgs(before3)).filter((m) => (m.meta || {}).tour_tip);
     check('동시 3메뉴 → sent 1 · 팁 메시지 1줄', sent3 === 1 && tips3.length === 1, `sent ${sent3} · 메시지 ${tips3.length}`);
     const tip = tips3[0];
-    check('팁 문구에 이름 없음(차단 2)', tip && !/김오너|이디자|owner@/.test(tip.content), tip && tip.content.split('\n')[0]);
+    const ownerName = (await require('../services/displayName').getMemberDisplayNameByUser(WS, owner.id)).name;
+    check('팁 문구에 그 사람 이름(본인만 보는 방)', tip && !!ownerName && tip.content.startsWith(`${ownerName} 님,`), tip && tip.content.split('\n')[0]);
     check('첫 팁에 «하루 한 번 · 끄기» 꼬리', tip && /하루 한 번/.test(tip.content) && /기능 안내 끄기/.test(tip.content));
     check('팁에 도움말 주소', tip && /\/guide\/a\//.test(tip.content));
-    room = await M.SupportRoom.findOne({ where: { business_id: WS } });
-    check('방 기록엔 팁 키만(사람 없음)', Array.isArray(room.tour_tips_sent) && room.tour_tips_sent.length === 1 && typeof room.tour_tips_sent[0] === 'string', JSON.stringify(room.tour_tips_sent));
+    room = await roomOf(owner);
+    check('방 기록엔 팁 키만', Array.isArray(room.tour_tips_sent) && room.tour_tips_sent.length === 1 && typeof room.tour_tips_sent[0] === 'string', JSON.stringify(room.tour_tips_sent));
     const sentMenu = room.tour_tips_sent[0];
 
-    // ④ 같은 메뉴는 방에 다시 안 감 — 다른 사람(멤버)이 열어도(차단 1)
+    // ④ 같은 메뉴는 그 사람에게 다시 안 감 · 다른 사람에겐 따로(사람 단위)
     await room.update({ last_tip_at: HOURS(21) });
     const [, j4] = await seen(owner, sentMenu);
     check('보낸 메뉴 다시 → never', j4.data.status === 'never', j4.data.status);
-    // 양성 대조 — 하루 문이 열린 채 새 메뉴면 나간다
     const other = ['task', 'mail', 'note'].find((k) => k !== sentMenu);
     const [, j4b] = await seen(owner, other);
     check('양성 대조: 다음 날 새 메뉴 → sent', j4b.data.status === 'sent', j4b.data.status);
     const [, j4c] = await seen(owner, 'docs');
     check('같은 날 둘째 메뉴 → later', j4c.data.status === 'later', j4c.data.status);
+    const mr = await roomOf(member);
+    await mr.update({ last_tip_at: HOURS(21) });
+    const [, j4d] = await seen(member, sentMenu);
+    check('대표가 받은 메뉴도 멤버에겐 따로 → sent(멤버 방에)', j4d.data.status === 'sent', j4d.data.status);
+    const mTip = (await tourMsgs(before3, mConv)).filter((m) => (m.meta || {}).tour_tip === sentMenu);
+    check('멤버 팁은 멤버 방에만 1줄', mTip.length === 1 && (await tourMsgs(before3)).filter((m) => (m.meta || {}).tour_tip === sentMenu).length === 1, `${mTip.length}`);
 
     // ⑤ 모르는 메뉴 200 never · 고객 403
     const [s5, j5] = await seen(owner, 'nope');
@@ -134,29 +184,23 @@ const HOURS = (h) => new Date(Date.now() - h * 3600 * 1000);
     check('고객 seen 403', s5b === 403, `status ${s5b}`);
     const [s5c] = await api(client.tok, 'POST', '/api/support-room/tour', { business_id: WS, off: true });
     check('고객 끄기 403', s5c === 403, `status ${s5c}`);
+    const [s5d] = await api(client.tok, 'GET', `/api/support-room?business_id=${WS}`);
+    check('고객 안내방 GET 403', s5d === 403, `status ${s5d}`);
 
-    // ⑥ 미참여 멤버 — 0줄 · 참여자 행 안 생김
-    const isPart = async (uid) => !!(await M.ConversationParticipant.findOne({ where: { conversation_id: convId, user_id: uid } }));
-    const outsider = [member, member2].find((u) => true) && (await isPart(member.id) ? (await isPart(member2.id) ? null : member2) : member);
-    if (outsider) {
-      await room.update({ last_tip_at: HOURS(21) });
-      const [, j6] = await seen(outsider, 'bill');
-      check('미참여 멤버 seen → later · 참여자 행 0', j6.data.status === 'later' && !(await isPart(outsider.id)), j6.data.status);
-      const [s6] = await api(outsider.tok, 'POST', '/api/support-room/tour', { business_id: WS, off: true });
-      check('미참여 멤버 끄기 403', s6 === 403, `status ${s6}`);
-    } else {
-      check('미참여 멤버 시험 — 시험 멤버 둘 다 참여자라 건너뜀', true);
-    }
-
-    // ⑦ 끄기 → 다음 날이어도 0 · 다시 켜기 → 나감 · 감사 2행
+    // ⑦ 끄기는 내 방만 — 대표가 꺼도 멤버는 받는다(양성/음성 쌍) · 다시 켜기 → 나감 · 감사 2행
     const auditBefore = await M.AuditLog.count({ where: { business_id: WS, action: ['support.tour_off', 'support.tour_on'] } });
     const [s7, j7] = await api(owner.tok, 'POST', '/api/support-room/tour', { business_id: WS, off: true });
     check('끄기 200', s7 === 200 && j7.data.tour_off === true);
     await room.update({ last_tip_at: HOURS(21) });
     const [, j7b] = await seen(owner, 'bill');
-    check('끈 뒤 seen → later(기기에 영구 기록 안 함)', j7b.data.status === 'later', j7b.data.status);
+    check('끈 사람(대표) seen → later', j7b.data.status === 'later', j7b.data.status);
+    await mr.update({ last_tip_at: HOURS(21) });
+    const [, j7m] = await seen(member, 'bill');
+    check('대표가 꺼도 멤버는 받는다 → sent', j7m.data.status === 'sent', j7m.data.status);
+    const [, gm7] = await api(member.tok, 'GET', `/api/support-room?business_id=${WS}`);
+    check('멤버 GET tour_off=false(대표 끄기와 무관)', gm7.data.tour_off === false);
     const [, g7] = await api(owner.tok, 'GET', `/api/support-room?business_id=${WS}`);
-    check('GET tour_off=true', g7.data.tour_off === true);
+    check('대표 GET tour_off=true', g7.data.tour_off === true);
     await api(owner.tok, 'POST', '/api/support-room/tour', { business_id: WS, off: false });
     const [, j7c] = await seen(owner, 'bill');
     check('다시 켠 뒤 → sent', j7c.data.status === 'sent', j7c.data.status);
@@ -175,8 +219,24 @@ const HOURS = (h) => new Date(Date.now() - h * 3600 * 1000);
     check('합류 40일 → never', j9.data.status === 'never', j9.data.status);
     await sequelize.query('UPDATE business_members SET joined_at = NOW() WHERE id IN (?)', { replacements: [bms.map((b) => b.id)] });
 
+    // ⑪ 관리자 받은편지함 — 줄 = 워크스페이스 · 사람 · user_id 로 그 사람 방 · 없으면 대표 방 · 멤버 아닌 사람 404
+    const admin = await login('admin', null);
+    const [sa, ja] = await api(admin.tok, 'GET', '/api/admin/support/rooms?limit=200');
+    const wsRows = ((ja && ja.data) || []).filter((r) => r.business_id === WS);
+    check('관리자 목록 200 · ws 6 줄에 대표·멤버 따로', sa === 200 && wsRows.some((r) => r.user_id === owner.id) && wsRows.some((r) => r.user_id === member.id), wsRows.map((r) => `${r.user_id}:${r.user_name}`).join(','));
+    const [, ao] = await api(admin.tok, 'GET', `/api/admin/support/rooms/${WS}?user_id=${member.id}`);
+    check('관리자 user_id=멤버 → 멤버 방', ao && ao.data && ao.data.conversation_id === mConv && ao.data.user_id === member.id, ao && ao.data && `${ao.data.conversation_id}`);
+    const [, ad] = await api(admin.tok, 'GET', `/api/admin/support/rooms/${WS}`);
+    check('관리자 user_id 없음 → 대표 방', ad && ad.data && ad.data.conversation_id === convId, ad && ad.data && `${ad.data.conversation_id}`);
+    const [sx] = await api(admin.tok, 'GET', `/api/admin/support/rooms/${WS}?user_id=${client.id}`);
+    check('관리자 user_id=고객 → 404', sx === 404, `status ${sx}`);
+    const [sbad] = await api(admin.tok, 'GET', `/api/admin/support/rooms/${WS}?user_id=abc`);
+    check('관리자 user_id=abc → 400', sbad === 400, `status ${sbad}`);
+    const [sowner] = await api(owner.tok, 'GET', `/api/admin/support/rooms/${WS}?user_id=${member.id}`);
+    check('대표가 관리자 길로 멤버 방 → 403', sowner === 403, `status ${sowner}`);
+
     // ⑩ «네» → 확인된 목록에서 다음 묶음(LLM 없음) · 이미 소개한 것 빼기 · 질문 기록 0 · 사람 연결 불변(차단 6)
-    const logBefore = await M.HelpQuestionLog.count({ where: { business_id: WS, mode: 'support_room' } });
+    const logBefore = await M.HelpQuestionLog.count({ where: { business_id: WS, user_id: owner.id, mode: 'support_room' } });
     const say = async (text) => {
       const [st, jj] = await api(owner.tok, 'POST', `/api/projects/conversations/${convId}/messages`, { content: text });
       const myId = jj && jj.data && jj.data.id;
@@ -199,9 +259,9 @@ const HOURS = (h) => new Date(Date.now() - h * 3600 * 1000);
     const [, y2] = await say('네 알려주세요');
     const k2 = (y2 && (y2.meta || {}).tour_keys) || [];
     check('두 번째 «네 알려주세요» → 겹치지 않는 다음 묶음', k2.length > 0 && k2.every((k) => !k1.includes(k) && !tipped.has(k)), `${k2}`);
-    // 사람(PlanQ 팀·다른 멤버) 글 뒤의 «네» 는 투어 턴이 아니다 — 목록 답 0
-    const humanU = await M.User.findOne({ where: { email: 'member2@test.planq.kr' }, attributes: ['id'] });
-    await M.Message.create({ conversation_id: convId, sender_id: humanU.id, content: '[확인용] 사람 글', kind: 'text', is_ai: false, is_internal: false, meta: {} });
+    // PlanQ 팀(사람) 글 뒤의 «네» 는 투어 턴이 아니다 — 목록 답 0 (사람 글은 시험용으로 직접 넣고 지운다)
+    const humanU = await M.User.findOne({ where: { email: 'admin@test.planq.kr' }, attributes: ['id'] });
+    await M.Message.create({ conversation_id: convId, sender_id: humanU.id, content: '[확인용] 사람 글', kind: 'text', is_ai: false, is_internal: false, meta: { support_room: true, platform_staff: true } });
     const sr = require('../services/supportTour');
     const lastMsg = await M.Message.findOne({ where: { conversation_id: convId }, order: [['id', 'DESC']] });
     const tt = await sr.tourTurnOf(convId, lastMsg.id + 1, owner.id);
@@ -227,17 +287,17 @@ const HOURS = (h) => new Date(Date.now() - h * 3600 * 1000);
       console.log('    (업종 답 전문)\n' + (b1 ? b1.content.split('\n').map((l) => '      ' + l).join('\n') : ''));
       const [, q1] = await say('메일은 어떻게 연결해요?');
       check('투어 중 사용법 질문 → 평소 Cue 답(qhelper)', q1 && q1.meta.ai_mode_used === 'qhelper' && !q1.meta.tour_keys, q1 ? q1.content.slice(0, 60).replace(/\n/g, ' ') : '답 없음');
-      const logQ = await M.HelpQuestionLog.count({ where: { business_id: WS, mode: 'support_room' } });
+      const logQ = await M.HelpQuestionLog.count({ where: { business_id: WS, user_id: owner.id, mode: 'support_room' } });
       check('사용법 질문은 질문 기록 +1', logQ === logBefore + 1, `${logQ - logBefore}`);
     } else console.log('SKIP 업종 답(LLM) 시험(--no-llm)');
-    const logAfter = await M.HelpQuestionLog.count({ where: { business_id: WS, mode: 'support_room' } });
+    const logAfter = await M.HelpQuestionLog.count({ where: { business_id: WS, user_id: owner.id, mode: 'support_room' } });
     check('목록 답(«네»·업종)은 질문 기록 0', logAfter - logBefore === (NO_LLM ? 0 : 1), `${logAfter - logBefore}`);
-    const r10 = await M.SupportRoom.findOne({ where: { business_id: WS } });
+    const r10 = await roomOf(owner);
     check('사람 연결 요청 그대로(null)', !r10.human_requested_at);
   } finally {
-    await sequelize.query('UPDATE businesses SET created_at = ? WHERE id = ?', { replacements: [orig.bizCreated, WS] });
     for (const [id, j] of orig.joined) await sequelize.query('UPDATE business_members SET joined_at = ? WHERE id = ?', { replacements: [j, id] });
-    if (origRoom) await M.SupportRoom.update({ human_requested_at: origRoom.human, cue_muted_until: origRoom.muted, nudges_off_at: origRoom.off }, { where: { business_id: WS } });
+    for (const [uid, o] of origRooms) await M.SupportRoom.update({ human_requested_at: o.human, cue_muted_until: o.muted, nudges_off_at: o.off }, { where: { business_id: WS, user_id: uid } });
+    void biz;
   }
 
   console.log(`\n결과: PASS ${pass} · FAIL ${fail}`);

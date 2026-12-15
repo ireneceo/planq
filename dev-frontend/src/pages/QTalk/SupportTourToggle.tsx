@@ -32,7 +32,7 @@ export default function SupportTourToggle({ businessId }: { businessId: number }
   };
   return (
     <Btn type="button" data-testid="chat-support-tour-toggle" aria-pressed={off} disabled={busy} onClick={() => void flip()}
-      title={t('supportRoom.tourHint', 'Cue 가 새로 온 분께 하루 한 번까지 기능을 알려 드려요') as string}>
+      title={t('supportRoom.tourHint', 'Cue 가 새로 온 분께 하루 한 번까지 기능을 알려 드려요 — 끄면 나에게만 적용돼요') as string}>
       {off ? t('supportRoom.tourOn', '기능 안내 다시 받기') : t('supportRoom.tourOff', '기능 안내 끄기')}
     </Btn>
   );

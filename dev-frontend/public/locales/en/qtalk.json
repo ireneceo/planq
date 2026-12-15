@@ -825,10 +825,10 @@
     "joinHint": "Ask Cue and the PlanQ team how to use PlanQ — tap to join",
     "askHuman": "Ask the PlanQ team",
     "askedHuman": "PlanQ team notified",
-    "band": "Cue and the PlanQ team help you use PlanQ",
+    "band": "PlanQ help — only you and the PlanQ team see this",
     "tourOff": "Turn off feature tips",
     "tourOn": "Turn feature tips back on",
-    "tourHint": "Cue shares at most one feature tip a day with new members",
+    "tourHint": "Cue shares at most one feature tip a day with newcomers — turning it off only affects you",
     "app": {
       "title": "PlanQ on your phone",
       "chip": "Get the phone app",

@@ -849,10 +849,8 @@ router.post('/:businessId/:id/participants', authenticateToken, checkBusinessAcc
       allowed = !!pc;
     }
     if (!allowed) return errorResponse(res, 'user_not_in_workspace', 403);
-    // PlanQ 안내방엔 워크스페이스 사람 멤버만(고객·게스트 0 — 설계 §1). 위 판정은 멤버십 행만 봐서 removed_at·role 을 모른다.
-    if (isPlatformConversation(conv) && (isWorkspaceMember.removed_at || !['owner', 'admin', 'member'].includes(isWorkspaceMember.role))) {
-      return errorResponse(res, 'platform_room', 409);
-    }
+    // PlanQ 안내방은 사람마다 하나 — 주인 말고는 아무도 넣지 않는다(2026-12-15 docs/GUIDE_ROOM_PER_USER_DESIGN.md · 본인 + PlanQ 팀만).
+    if (isPlatformConversation(conv)) return errorResponse(res, 'platform_room', 409);
     // 참여자면 그대로. «보는 중»(열어 보기만 한) 행이면 아래 joinParticipant 가 참여자로 **올린다** —
     //   예전엔 행이 있으면 그대로 돌려줘서 viewer 를 초대할 길이 없었다(Fable 판정 3).
     const exists = await ConversationParticipant.findOne({ where: { conversation_id: conv.id, user_id } });
@@ -883,6 +881,7 @@ router.delete('/:businessId/:id/participants/:userId', authenticateToken, checkB
     if (!conv) return errorResponse(res, 'Conversation not found', 404);
     const targetUserId = Number(req.params.userId);
     if (await isTeamConversation(conv)) return errorResponse(res, 'team_channel_locked', 409);   // «전체» 방 참여자 = 활성 멤버(services/team_channel)
+    if (isPlatformConversation(conv)) return errorResponse(res, 'platform_room', 409);   // 안내방 = 주인 한 명의 방(나가기·내보내기 없음)
     const isSelfLeave = targetUserId === req.user.id;
     const isOwner = isWorkspaceAdminReq(req);   // owner·admin·platform_admin (0-E)
     if (!isSelfLeave && !isOwner) {

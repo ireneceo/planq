@@ -116,8 +116,10 @@ export async function fetchAdminBusinessJourney(id: number): Promise<AdminJourne
 }
 
 // PlanQ 안내방 받은편지함 (2026-11-04, docs/PLANQ_GUIDE_ROOM_DESIGN.md §2)
+// ★ 2026-12-15 안내방은 사람마다 하나(docs/GUIDE_ROOM_PER_USER_DESIGN.md) — 줄 = 워크스페이스 · 사람. userId 없으면 대표 방.
 export interface SupportRoomRow {
-  business_id: number; conversation_id: number; business_name: string | null;
+  business_id: number; user_id: number; user_name: string | null; user_role: string | null;
+  conversation_id: number; business_name: string | null;
   human_requested: boolean; unread: number; last_message_at: string | null; last_preview: string;
 }
 export interface SupportMessage {
@@ -127,6 +129,7 @@ export interface SupportMessage {
 }
 export interface SupportRoomDetail {
   business_id: number; business_name: string | null; conversation_id: number;
+  user_id?: number; user_name?: string | null;
   human_requested: boolean; cue_muted_until: string | null; messages: SupportMessage[];
   /** 보내면 알림이 가는 사람 수(안내방 참여자) */
   participants?: number;
@@ -137,14 +140,18 @@ export async function fetchSupportRooms(): Promise<{ rows: SupportRoomRow[]; tot
   if (!j.success) throw new Error(j.message || 'support rooms failed');
   return { rows: j.data, total: j.pagination?.total ?? j.data.length };
 }
-export async function openSupportRoom(businessId: number): Promise<SupportRoomDetail> {
-  const r = await apiFetch(`/api/admin/support/rooms/${businessId}`);
+/** 안내방 주소 — userId 가 있으면 그 사람 방, 없으면 대표 방. */
+export function supportRoomPath(businessId: number, userId?: number | null, tail = ''): string {
+  return `/api/admin/support/rooms/${businessId}${tail ? `/${tail}` : ''}${userId ? `?user_id=${userId}` : ''}`;
+}
+export async function openSupportRoom(businessId: number, userId?: number | null): Promise<SupportRoomDetail> {
+  const r = await apiFetch(supportRoomPath(businessId, userId));
   const j = await r.json();
   if (!j.success) throw new Error(j.message || 'support room failed');
   return j.data;
 }
-export async function sendSupportMessage(businessId: number, content: string, ruleKey?: string | null): Promise<SupportMessage> {
-  const r = await apiFetch(`/api/admin/support/rooms/${businessId}/messages`, {
+export async function sendSupportMessage(businessId: number, content: string, ruleKey?: string | null, userId?: number | null): Promise<SupportMessage> {
+  const r = await apiFetch(supportRoomPath(businessId, userId, 'messages'), {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(ruleKey ? { content, rule_key: ruleKey } : { content }),
   });

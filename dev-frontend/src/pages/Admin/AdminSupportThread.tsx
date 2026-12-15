@@ -1,4 +1,4 @@
-// PlanQ 안내방 — 한 워크스페이스 방의 대화 + PlanQ 팀 답 쓰기 (2026-11-06 떼어 냄)
+// PlanQ 안내방 — 한 사람의 안내방 대화 + PlanQ 팀 답 쓰기 (2026-11-06 떼어 냄 · 2026-12-15 사람마다 방 — userId 없으면 대표 방)
 // 안내방 받은편지함(/admin/support)과 신규 고객 팔로업(/admin/followup)이 **같은 이 부품**을 쓴다 — 베끼면 갈라진다.
 // ★ /api/admin/support/* 만 부른다(워크스페이스 대화 라우트 금지 — docs/PLANQ_GUIDE_ROOM_DESIGN.md §2).
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -7,25 +7,29 @@ import { useTranslation } from 'react-i18next';
 import { useTimeFormat } from '../../hooks/useTimeFormat';
 import { useDraftKey, useDraftText } from '../../hooks/useDraftText';
 import { PrimaryBtn, SecondaryBtn } from './adminModalKit';
-import { openSupportRoom, sendSupportMessage, type SupportRoomDetail, type SupportMessage } from '../../services/admin';
+import { openSupportRoom, sendSupportMessage, supportRoomPath, type SupportRoomDetail, type SupportMessage } from '../../services/admin';
 import { isEnterAction } from '../../utils/imeKey';
 import AdminReplyDraftButton from './AdminReplyDraftButton';   // AI 로 메시지 쓰기(칸 채우기만)
 
-/** 방 하나 읽기 — businessId 가 바뀌면 다시 읽는다. reload 는 소켓·탭 복귀에서 부른다. */
-export function useSupportRoom(businessId: number | null) {
+/** 방 하나 읽기 — businessId·userId 가 바뀌면 다시 읽는다. reload 는 소켓·탭 복귀에서 부른다. userId 없으면 대표 방. */
+export function useSupportRoom(businessId: number | null, userId: number | null = null) {
   const [room, setRoom] = useState<SupportRoomDetail | null>(null);
   const [roomError, setRoomError] = useState(false);
-  const idRef = useRef(businessId);
-  idRef.current = businessId;
+  const key = businessId ? `${businessId}:${userId || ''}` : '';
+  const keyRef = useRef(key);
+  keyRef.current = key;
+  const argsRef = useRef({ businessId, userId });
+  argsRef.current = { businessId, userId };
   const reload = useCallback(async () => {
-    const id = idRef.current;
-    if (!id) return;
+    const k = keyRef.current;
+    const { businessId: b, userId: u } = argsRef.current;
+    if (!b) return;
     try {
-      const r = await openSupportRoom(id);
-      if (idRef.current === id) { setRoom(r); setRoomError(false); }
-    } catch { if (idRef.current === id) setRoomError(true); }
+      const r = await openSupportRoom(b, u);
+      if (keyRef.current === k) { setRoom(r); setRoomError(false); }
+    } catch { if (keyRef.current === k) setRoomError(true); }
   }, []);
-  useEffect(() => { setRoom(null); setRoomError(false); if (businessId) void reload(); }, [businessId, reload]);
+  useEffect(() => { setRoom(null); setRoomError(false); if (key) void reload(); }, [key, reload]);
   return { room, roomError, reload };
 }
 
@@ -75,15 +79,17 @@ export interface ComposerInsert { text: string; ruleKey: string | null; nonce: n
  * 답 쓰기 — 초안은 방마다 남는다(admin-support-reply). insert 가 바뀌면 입력칸을 그 글로 채운다(팔로업 «도울 일» 초안).
  * 못 채운 {{…}} 가 남아 있으면 보내지 않는다.
  */
-export function SupportComposer({ businessId, room, insert, onSent, onClose }: {
+export function SupportComposer({ businessId, userId = null, room, insert, onSent, onClose }: {
   businessId: number | null;
+  /** 그 사람의 안내방 — 없으면 대표 방 */
+  userId?: number | null;
   room: SupportRoomDetail | null;
   insert?: ComposerInsert | null;
   onSent?: () => void | Promise<void>;
   onClose: () => void;
 }) {
   const { t } = useTranslation('admin');
-  const draft = useDraftText(useDraftKey('admin-support-reply', businessId, 'platform'));
+  const draft = useDraftText(useDraftKey('admin-support-reply', businessId && userId ? `${businessId}-${userId}` : businessId, 'platform'));
   const [ruleKey, setRuleKey] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState(false);
@@ -91,7 +97,7 @@ export function SupportComposer({ businessId, room, insert, onSent, onClose }: {
   const setText = draft.setText;
 
   // 방이 바뀌면 규칙 표시는 버린다(글 자체는 방마다 따로 남는다)
-  useEffect(() => { setRuleKey(null); setSendError(false); }, [businessId]);
+  useEffect(() => { setRuleKey(null); setSendError(false); }, [businessId, userId]);
   useEffect(() => {
     if (!insert) return;
     setText(insert.text);
@@ -106,7 +112,7 @@ export function SupportComposer({ businessId, room, insert, onSent, onClose }: {
     if (!canSend || !businessId) return;
     setSending(true); setSendError(false);
     try {
-      await sendSupportMessage(businessId, text.trim(), ruleKey);
+      await sendSupportMessage(businessId, text.trim(), ruleKey, userId);
       draft.clear();
       setRuleKey(null);
       await onSent?.();
@@ -119,14 +125,14 @@ export function SupportComposer({ businessId, room, insert, onSent, onClose }: {
       {room && typeof room.participants === 'number' && (
         <Recipients data-testid="admin-support-recipients">
           {t('support.recipients', {
-            name: room.business_name || `#${room.business_id}`, count: room.participants,
+            name: [room.business_name || `#${room.business_id}`, room.user_name].filter(Boolean).join(' · '), count: room.participants,
             defaultValue: '{{name}} 안내방 · {{count}}명에게 앱 알림이 갑니다',
           })}
         </Recipients>
       )}
       {/* AI 로 메시지 쓰기 — 칸을 채우기만(보내기는 아래 버튼). «도울 일» 초안을 다듬어도 그 표시(ruleKey)는 둔다 — 같은 도울 일을 보낸 것이다. */}
       {businessId && (
-        <AdminReplyDraftButton variant="outreach" endpoint={`/api/admin/support/rooms/${businessId}/ai-draft`} value={text}
+        <AdminReplyDraftButton variant="outreach" endpoint={supportRoomPath(businessId, userId, 'ai-draft')} value={text}
           onDraft={(v) => { if (!text.trim()) setRuleKey(null); setText(v); }} />
       )}
       <ReplyBox
