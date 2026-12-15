@@ -87,7 +87,8 @@ router.post('/support/rooms/:businessId/ai-draft', ...adminDraft.adminReplyLimit
     const uid = userIdOf(req);
     if (Number.isNaN(uid)) return errorResponse(res, 'invalid_id', 400);
     // 그 사람의 방(없으면 대표 방) — 읽기만, 없으면 만들지 않는다
-    const ownerUid = uid || (b.owner_id ? Number(b.owner_id) : null);
+    // 대표 방 판정은 roomForAdmin 과 한 함수(대표가 사람 멤버가 아니면 첫 대표/관리자 — Fable 비차단 2)
+    const ownerUid = uid || await require('../services/supportRoom').ownerUserId(biz);
     const room = ownerUid ? await SupportRoom.findOne({ where: { business_id: biz, user_id: ownerUid }, attributes: ['conversation_id'] }) : null;
     if (room) {
       const rows = await Message.findAll({

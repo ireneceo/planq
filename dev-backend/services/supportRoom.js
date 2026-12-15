@@ -45,6 +45,24 @@ async function langOf(userId) {
 
 // ─── 방 ─────────────────────────────────────────────
 
+/** 주인 아닌 참여자 행(열어 봄 포함)을 치운다 — 옛 코드(배포 reload 전 창의 joinManagers)·실수로 들어온 행의 자가 치유.
+ *  읽기·목록은 access_scope 가 이미 주인만 보지만, 방송(emitConvWide)·알림은 참여자 행을 따라가므로 행 자체를 지운다.
+ *  지웠으면 감사 support.room_prune. (2026-12-15 Fable 완료 검증 차단 1) */
+async function pruneStrangers(room) {
+  if (!room || !room.user_id || !room.conversation_id) return 0;
+  const cp = require('./convParticipants');
+  const strangers = (await cp.participantRows(room.conversation_id, ['id', 'user_id', 'role', 'is_viewer'], { includeViewers: true }))
+    .filter((x) => Number(x.user_id) !== Number(room.user_id));
+  if (!strangers.length) return 0;
+  const n = await cp.removeRows({ id: { [Op.in]: strangers.map((x) => x.id) } });
+  await require('./auditService').writeAudit({
+    businessId: room.business_id, action: 'support.room_prune', targetType: 'support_room', targetId: room.id,
+    oldValue: { conversation_id: room.conversation_id, removed_participants: strangers }, newValue: { user_id: room.user_id },
+  }).catch((e) => console.warn('[supportRoom prune audit]', e.message));
+  console.warn(`[supportRoom] 안내방 ${room.id} 주인 아닌 참여자 ${n}행 치움`);
+  return n;
+}
+
 /** 이 사람의 안내방을 돌려준다(없으면 만든다). 지운 워크스페이스·사람 멤버가 아니면 null.
  *  만들 때 그 사람만 참여자로 넣고 환영 글 + «기능 안내» 첫 말 걸기(그 사람이 새로 왔으면). */
 async function ensureRoom(businessId, userId) {
@@ -55,7 +73,7 @@ async function ensureRoom(businessId, userId) {
   const found = await SupportRoom.findOne({ where: { business_id: bizId, user_id: uid } });
   if (found) {
     const conv = await Conversation.findByPk(found.conversation_id);
-    if (conv) return { room: found, conv, created: false };
+    if (conv) { await pruneStrangers(found); return { room: found, conv, created: false }; }
   }
   const biz = await Business.findOne({ where: { id: bizId, deleted_at: null }, attributes: ['id', 'cue_user_id'] });
   if (!biz) return null;
@@ -268,6 +286,7 @@ async function afterMessage({ conv, message, io }) {
   const { SupportRoom, Business, Message, HelpQuestionLog } = M();
   const room = await roomOfConversation(conv.id);
   if (!room) return { skipped: 'no_room' };
+  await pruneStrangers(room);
   if (Number(room.user_id) !== Number(message.sender_id)) return { skipped: 'not_owner' };   // 참여자 = 주인 한 명 — 안전망
   if (room.cue_muted_until && new Date(room.cue_muted_until) > new Date()) return { skipped: 'muted' };
   const biz = await Business.findByPk(conv.business_id, { attributes: ['id', 'cue_user_id'] });
@@ -391,7 +410,7 @@ async function postStaffMessage({ businessId, userId = null, adminUser, content,
   if (!text) return { error: 'content_required' };
   const r = await roomForAdmin(businessId, userId);
   if (!r) return { error: 'business_not_found' };
-  const { Message, ConversationParticipant } = M();
+  const { Message } = M();
   const msg = await Message.create({
     conversation_id: r.conv.id, sender_id: adminUser.id, content: text,
     kind: 'text', is_ai: false, is_internal: false,
@@ -411,8 +430,8 @@ async function postStaffMessage({ businessId, userId = null, adminUser, content,
   }).catch((e) => console.warn('[supportRoom audit]', e.message));
 
   try {
-    const parts = await ConversationParticipant.findAll({ where: { conversation_id: r.conv.id }, attributes: ['user_id'], raw: true });
-    const userIds = parts.map((p) => p.user_id).filter((id) => id && id !== adminUser.id);
+    // 알림은 방 주인 한 사람에게만(참여자 행을 따라가지 않는다 — 남은 행이 있어도 새지 않게)
+    const userIds = [Number(r.room.user_id)].filter((id) => id && id !== adminUser.id);
     if (userIds.length) {
       const { notifyMany } = require('../routes/notifications');
       await notifyMany({
@@ -500,6 +519,6 @@ async function broadcastMessage(io, conv, msgId) { await broadcast(io, conv, awa
 
 module.exports = {
   ensureRoom, roomForMember, join, requestHuman, afterMessage, afterMessageSoon, staffWriteBlocked,
-  postStaffMessage, listRoomsForAdmin, openForAdmin, roomForAdmin, roomOfConversation, NOTICE_TEXT,
+  postStaffMessage, listRoomsForAdmin, openForAdmin, roomForAdmin, roomOfConversation, ownerUserId, NOTICE_TEXT,
   _memberRole: memberRole, _langOf: langOf, _broadcastMessage: broadcastMessage,
 };

@@ -7,9 +7,13 @@
 //        (그 사람들은 다음에 Q talk 을 열 때 자기 빈 방을 새로 받는다)
 //      · 주인을 못 정한 방(사람 멤버 0)은 NULL 로 둔다 — 화면·관리자 목록이 찾지 않는다. 개수만 출력.
 //   3) UNIQUE (business_id) → (business_id, user_id). 모델이 user_id 를 SELECT 하므로 PM2 reload 전.
+//   2-b) 매번: 주인이 정해진 방의 주인 아닌 참여자 행을 치운다(감사 support.room_prune) — 배포 중 reload 전 창에서 옛 코드
+//        (joinManagers)가 대표·관리자를 다시 넣은 것을 지운다. 그래서 배포 스크립트가 reload **뒤에 한 번 더** 돌린다(Fable 완료 검증 차단 1).
+//   ★ 그 사람에게 이미 방이 있으면(옛 코드가 reload 전 만든 NULL 방 · 주인 없던 방에 사람이 돌아옴) 그 방은 NULL 로 두고
+//     참여자만 비운다 — 예외로 죽어 배포를 세우지 않는다(차단 2). 주인 없는 방은 access_scope 가 아무에게도 열지 않는다.
 //   --dry 면 무엇을 할지만 출력한다. 재조회로 판정, 미충족이면 exit 1.
-//   롤백: 코드를 되돌리기 전에 «한 워크스페이스에 방 2개 이상» 이면 옛 UNIQUE 를 다시 걸 수 없다 — 옛 코드는 business_id 로 하나만 읽으므로
-//         되돌린다면 대표 방만 남기고 user_id 를 NULL 로(코드 되돌림만으로도 동작은 한다: findOne 이 하나를 고른다).
+//   롤백: 코드만 되돌리면 안 된다 — 옛 코드는 business_id 로 방 하나를 아무거나 잡아 joinManagers 로 대표·관리자를 **멤버 방에** 넣는다.
+//         되돌리려면 먼저 멤버 방(대표 방이 아닌 것)을 user_id NULL 로 두고 참여자를 비운 뒤(멤버 글은 남는다), 대표 방만 user_id 를 NULL 로 → 옛 UNIQUE → 코드.
 require('dotenv').config();
 const { sequelize } = require('../config/database');
 const { writeAudit } = require('../services/auditService');
@@ -59,7 +63,7 @@ async function ownerOf(bizId) {
     const rooms = (await hasCol('user_id'))
       ? await q('SELECT id, business_id, conversation_id FROM support_rooms WHERE user_id IS NULL ORDER BY id')
       : await q('SELECT id, business_id, conversation_id FROM support_rooms ORDER BY id');
-    const stat = { single: 0, owner_empty: 0, owner_shared: 0, unowned: 0, removed_rows: 0 };
+    const stat = { single: 0, owner_empty: 0, owner_shared: 0, unowned: 0, skipped_has_room: 0, removed_rows: 0, pruned_rows: 0 };
     for (const room of rooms) {
       const senders = (await q(`SELECT DISTINCT m.sender_id FROM messages m JOIN users u ON u.id = m.sender_id AND u.is_ai = 0
           WHERE m.conversation_id = :c AND m.is_ai = 0 AND m.kind = 'text'
@@ -69,6 +73,24 @@ async function ownerOf(bizId) {
       if (senders.length === 1 && await activeHuman(room.business_id, senders[0])) { userId = senders[0]; why = 'single'; }
       else { userId = await ownerOf(room.business_id); why = senders.length >= 2 ? 'owner_shared' : 'owner_empty'; }
       if (!userId) { stat.unowned += 1; console.log(`${TAG} 방 ${room.id}(ws ${room.business_id}) 주인 못 정함 — NULL 유지`); continue; }
+      // 그 사람에게 이미 방이 있다 → 이 방은 주인 없이 두고 참여자만 비운다(예외 금지 — 차단 2)
+      if (await hasCol('user_id')) {
+        const taken = (await q('SELECT id FROM support_rooms WHERE business_id = :b AND user_id = :u', { b: room.business_id, u: userId }))[0];
+        if (taken) {
+          stat.skipped_has_room += 1;
+          const parts = await q('SELECT id, user_id, role, is_viewer FROM conversation_participants WHERE conversation_id = :c', { c: room.conversation_id });
+          console.log(`${TAG} 방 ${room.id}(ws ${room.business_id}) → 사람 ${userId} 는 이미 방 ${taken.id} 가 있음 — NULL 유지 · 참여자 ${parts.length}행 비움`);
+          if (!DRY && parts.length) {
+            await sequelize.transaction(async (transaction) => {
+              await sequelize.query('DELETE FROM conversation_participants WHERE conversation_id = :c', { replacements: { c: room.conversation_id }, transaction });
+              await writeAudit({ businessId: room.business_id, action: 'support.room_split', targetType: 'support_room', targetId: room.id,
+                oldValue: { conversation_id: room.conversation_id, removed_participants: parts }, newValue: { user_id: null, why: 'has_room', existing_room_id: taken.id } }, { transaction });
+            });
+            stat.removed_rows += parts.length;
+          }
+          continue;
+        }
+      }
       stat[why] += 1;
       const others = await q(`SELECT id, user_id, role, is_viewer FROM conversation_participants
         WHERE conversation_id = :c AND user_id <> :u`, { c: room.conversation_id, u: userId });
@@ -95,7 +117,29 @@ async function ownerOf(bizId) {
         await sequelize.query('UPDATE support_rooms SET user_id = :u WHERE id = :id AND user_id IS NULL', { replacements: { u: userId, id: room.id }, transaction });
       });
     }
-    console.log(`${TAG} 방 ${rooms.length}개 — 한 사람 ${stat.single} · 빈 방→대표 ${stat.owner_empty} · 여럿이 쓴 방→대표 ${stat.owner_shared} · 주인 없음 ${stat.unowned} · 뺀 참여자 행 ${stat.removed_rows}`);
+    console.log(`${TAG} 방 ${rooms.length}개 — 한 사람 ${stat.single} · 빈 방→대표 ${stat.owner_empty} · 여럿이 쓴 방→대표 ${stat.owner_shared} · 주인 없음 ${stat.unowned} · 이미 방 있어 건너뜀 ${stat.skipped_has_room} · 뺀 참여자 행 ${stat.removed_rows}`);
+
+    // 2-b) 주인 정해진 방의 주인 아닌 참여자 — 매번 치운다(reload 전 옛 코드가 넣은 행)
+    if (await hasCol('user_id')) {
+      const strays = await q(`SELECT sr.id room_id, sr.business_id, sr.conversation_id, sr.user_id owner_id, p.id, p.user_id, p.role, p.is_viewer
+          FROM support_rooms sr JOIN conversation_participants p ON p.conversation_id = sr.conversation_id
+         WHERE sr.user_id IS NOT NULL AND p.user_id <> sr.user_id ORDER BY sr.id`);
+      const byRoom = new Map();
+      for (const r of strays) { if (!byRoom.has(r.room_id)) byRoom.set(r.room_id, []); byRoom.get(r.room_id).push(r); }
+      for (const [roomId, rows] of byRoom) {
+        const r0 = rows[0];
+        console.log(`${TAG} 방 ${roomId}(ws ${r0.business_id}) 주인 ${r0.owner_id} 아닌 참여자 ${rows.length}행 치움`);
+        if (DRY) continue;
+        await sequelize.transaction(async (transaction) => {
+          await sequelize.query('DELETE FROM conversation_participants WHERE id IN (:ids)', { replacements: { ids: rows.map((x) => x.id) }, transaction });
+          await writeAudit({ businessId: r0.business_id, action: 'support.room_prune', targetType: 'support_room', targetId: roomId,
+            oldValue: { conversation_id: r0.conversation_id, removed_participants: rows.map(({ id, user_id, role, is_viewer }) => ({ id, user_id, role, is_viewer })) },
+            newValue: { user_id: r0.owner_id } }, { transaction });
+        });
+        stat.pruned_rows += rows.length;
+      }
+    }
+    console.log(`${TAG} 주인 아닌 참여자 치움 ${stat.pruned_rows}행`);
     if (DRY) { await sequelize.close(); process.exit(0); }
 
     // 3) UNIQUE 바꾸기 — 새것 먼저(그 사이에도 한 사람 한 방), 옛것 제거
@@ -113,7 +157,7 @@ async function ownerOf(bizId) {
     const extra = await q(`SELECT COUNT(*) n FROM support_rooms sr JOIN conversation_participants p ON p.conversation_id = sr.conversation_id
       WHERE sr.user_id IS NOT NULL AND p.user_id <> sr.user_id`);
     const ok = (await hasCol('user_id')) && (await hasIndex('uq_support_rooms_business_user')) && !(await hasIndex('uq_support_rooms_business'))
-      && Number(extra[0].n) === 0 && Number(nulls[0].n) === stat.unowned;
+      && Number(extra[0].n) === 0 && Number(nulls[0].n) === stat.unowned + stat.skipped_has_room;
     console.log(`${TAG} 주인 없는 방 ${nulls[0].n} · 주인 아닌 참여자 ${extra[0].n}`);
     if (!ok) { console.error(`${TAG} 검증 실패`); process.exit(1); }
     console.log(`${TAG} OK`);

@@ -264,6 +264,22 @@ async function isPrivateConversation(conv) {
   }
   return !c.project_id && !c.client_id && PRIVATE_CHANNELS.includes(c.channel_type || 'internal');
 }
+// ★ 안내방은 사람마다 하나(2026-12-15 docs/GUIDE_ROOM_PER_USER_DESIGN.md · Fable 완료 검증 차단 1) — 읽고 목록에 보이는 사람은
+//   **support_rooms.user_id 한 사람**이다. 참여자 행은 보지 않는다: 옛 코드(배포 중 reload 전 창)·실수로 남은 행 하나에
+//   «대표·동료에게는 보이지 않아요» 약속이 걸리지 않게. 주인 없는 방(user_id NULL)은 아무에게도 안 열린다(fail-closed).
+async function foreignSupportRoomIds(userId, convIds) {
+  const ids = (convIds || []).map(Number).filter(Boolean);
+  if (!ids.length) return new Set();
+  const [rows] = await sequelize.query(
+    `SELECT c.id FROM conversations c LEFT JOIN support_rooms sr ON sr.conversation_id = c.id
+      WHERE c.id IN (:ids) AND c.channel_type = :ch AND (sr.user_id IS NULL OR sr.user_id <> :u)`,
+    { replacements: { ids, ch: PLATFORM_CHANNEL, u: Number(userId) || 0 } });
+  return new Set(rows.map((r) => Number(r.id)));
+}
+async function isSupportRoomOwner(userId, convId) {
+  return !(await foreignSupportRoomIds(userId, [convId])).has(Number(convId));
+}
+
 async function isConversationParticipant(userId, convId) {
   const p = await ConversationParticipant.findOne({
     where: { conversation_id: convId, user_id: userId }, attributes: ['id'],
@@ -282,6 +298,11 @@ function participantOnlyScope(scope) {
 async function canAccessConversation(userId, conversation, scope) {
   if (!conversation) return false;
   if (!scope) scope = await getUserScope(userId, conversation.business_id);
+  if (scope?.isPlatformAdmin && isMemberOrAbove(scope)) return true;
+  // 안내방 — 주인 한 사람만(참여자 행과 무관 · 위 foreignSupportRoomIds)
+  let ch = conversation.channel_type;
+  if (ch === undefined) ch = (await Conversation.findByPk(conversation.id, { attributes: ['channel_type'] }))?.channel_type;
+  if (ch === PLATFORM_CHANNEL) return isSupportRoomOwner(userId, conversation.id);
   if (isMemberOrAbove(scope)) {
     if (scope.isPlatformAdmin) return true;
     if (participantOnlyScope(scope)) return isConversationParticipant(userId, conversation.id);
@@ -310,9 +331,11 @@ async function conversationListWhere(userId, businessId, scope) {
   if (isMemberOrAbove(scope)) {
     if (scope.isPlatformAdmin) return { business_id: businessId };
     // 사적 대화방(isPrivateConversation 의 SQL 판)은 내가 참여한 것만 — 그 밖은 종전대로 전부.
-    const mine = (await ConversationParticipant.findAll({
+    let mine = (await ConversationParticipant.findAll({
       where: { user_id: userId }, attributes: ['conversation_id'],
     })).map((r) => r.conversation_id);
+    const foreign = await foreignSupportRoomIds(userId, mine);
+    if (foreign.size) mine = mine.filter((id) => !foreign.has(Number(id)));
     if (participantOnlyScope(scope)) {
       return { business_id: businessId, id: { [Op.in]: mine.length ? mine : [-1] } };
     }
@@ -337,7 +360,9 @@ async function conversationListWhere(userId, businessId, scope) {
     where: { user_id: userId },
     attributes: ['conversation_id'],
   });
-  const partConvIds = partRows.map((r) => r.conversation_id);
+  let partConvIds = partRows.map((r) => r.conversation_id);
+  const foreignP = await foreignSupportRoomIds(userId, partConvIds);
+  if (foreignP.size) partConvIds = partConvIds.filter((id) => !foreignP.has(Number(id)));
 
   let clientConvIds = [];
   if (scope.clientIds.length > 0) {
@@ -1286,6 +1311,8 @@ module.exports = {
   attachWorkspaceScope,
   canAccessConversation,
   isPrivateConversation,
+  isSupportRoomOwner,
+  foreignSupportRoomIds,
   participantOnlyScope,
   PLATFORM_CHANNEL,
   PRIVATE_CHANNELS,

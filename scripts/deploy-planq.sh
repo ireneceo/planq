@@ -1506,6 +1506,12 @@ post_restart_backfills() {
   # 2026-10-07 — 종일 일정 재부호화(기기 자정 → UTC 자정 날짜, docs/ALLDAY_EVENT_DATE_DESIGN.md · Fable 판정 U).
   #   ★ **재시작 뒤에** — 새 코드는 옛 행을 반올림으로 바로 맞게 읽는다. 먼저 돌리면 옛 코드가 새 행을
   #     «구글 end D+2 · 서쪽 기기 전날» 로 읽는다. updated_at 보존 · 회차 키 이동 · 롤백 --revert.
+  # 2026-12-15 안내방 사람마다 — reload **뒤에 한 번 더**(Fable 완료 검증 차단 1). 이관(위 reload 전)과 reload 사이 창에서
+  #   옛 코드가 대표·관리자를 멤버 방에 다시 넣었으면(joinManagers) 여기서 치운다(감사 support.room_prune). 멱등.
+  #   새 코드도 접근·목록은 support_rooms.user_id 로만 판정하고 방을 열 때 남은 행을 치우므로 실패해도 노출은 없다 — 경고만.
+  log "Support rooms — prune non-owner participants after reload..."
+  prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-support-room-per-user.js 2>&1 | grep -v '주인 못 정함' | tail -6" \
+    || warn "안내방 2차 정리 실패 — node scripts/migrate-support-room-per-user.js 수동 재실행"
   log "Re-encoding all-day events as UTC dates..."
   prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-allday-utc-date.js 2>&1 | tail -8" \
     || warn "종일 재부호화 실패 — 새 코드는 옛 행도 맞게 읽는다. 원인 확인 후 수동 재실행"
