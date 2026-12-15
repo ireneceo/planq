@@ -78,6 +78,9 @@ async function notifyNewMessage({ conv, senderId, body }) {
       attributes: ['user_id', 'role'],
     });
     let recipientIds = participants.map((p) => p.user_id).filter(Boolean);
+    // 안내방 — 주인 한 사람만(참여자 행 무관 · convBroadcast 와 같은 판정)
+    const supportOwner = await require('./convBroadcast').supportRoomOwner(conv);
+    if (supportOwner !== undefined) recipientIds = recipientIds.filter((id) => Number(id) === supportOwner);
     if (conv.channel_type !== 'customer') {
       const clientIds = new Set(participants.filter((p) => p.role === 'client').map((p) => p.user_id));
       recipientIds = recipientIds.filter((id) => !clientIds.has(id));

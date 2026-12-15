@@ -7,6 +7,16 @@
 //   `business:` 방으로 이 사건들을 직접 보내지 않는다 — 가드 `--category=broadcast`(checkConvBroadcast)가 막는다.
 'use strict';
 
+/** 안내방이면 주인 user_id(없으면 null), 안내방이 아니면 undefined. 채널을 모르면 다시 읽는다. */
+async function supportRoomOwner(conv) {
+  const { PLATFORM_CHANNEL } = require('../middleware/access_scope');
+  let ch = conv && conv.channel_type;
+  if (conv && ch === undefined) ch = (await require('../models').Conversation.findByPk(conv.id, { attributes: ['channel_type'], raw: true }))?.channel_type;
+  if (ch !== PLATFORM_CHANNEL) return undefined;
+  const r = await require('../models').SupportRoom.findOne({ where: { conversation_id: conv.id }, attributes: ['user_id'], raw: true });
+  return r && r.user_id ? Number(r.user_id) : null;
+}
+
 async function emitConvWide(io, conv, event, payload) {
   if (!io || !conv) return;
   // `user:` 방은 워크스페이스와 무관하게 모든 소켓이 든다 → 받는 창이 «다른 워크스페이스 사건» 인지 알 수 있게
@@ -14,6 +24,9 @@ async function emitConvWide(io, conv, event, payload) {
   if (conv.business_id && payload && typeof payload === 'object' && !Array.isArray(payload) && payload.business_id == null) {
     payload = { ...payload, business_id: conv.business_id };
   }
+  // PlanQ 안내방 — 방 주인 한 사람에게만(참여자 행을 따라가지 않는다 · 2026-12-15 Fable 완료 검증 비차단 1).
+  const owner = await supportRoomOwner(conv);
+  if (owner !== undefined) { if (owner) io.to(`user:${owner}`).emit(event, payload); return; }
   const { isPrivateConversation } = require('../middleware/access_scope');
   if (await isPrivateConversation(conv)) {
     const { ConversationParticipant } = require('../models');
@@ -42,4 +55,4 @@ async function emitConvWide(io, conv, event, payload) {
   for (const id of aud) io.to(`user:${id}`).emit(event, payload);
 }
 
-module.exports = { emitConvWide };
+module.exports = { emitConvWide, supportRoomOwner };
