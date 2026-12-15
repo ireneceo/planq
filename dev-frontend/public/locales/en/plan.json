@@ -20,6 +20,7 @@
       "clients_10": "Extra client slots (10)",
       "qnote_10h": "Extra Q Note hours (10h)",
       "cue_1000": "Extra Cue actions (1,000)",
+      "cue_200": "Extra Cue actions (200)",
       "storage_5gb": "Extra storage (5GB)"
     },
     "lineReferral": "Referral discount {{pct}}%"

@@ -247,14 +247,15 @@ const ADDONS = {
     field: 'addon_qnote_minutes',
     available_in: ['starter', 'basic', 'pro'],
   },
-  cue_1000: {
-    code: 'cue_1000',
-    name_ko: 'Cue AI 액션 추가 (1,000회)',
-    name_en: 'Extra Cue actions (1,000)',
-    // 2026-12-06 ₩4,900→₩25,000 (Irene «권고대로» · Fable §10) — 1,000회 최악 원가 약 $7(≈₩9,800)라 옛 값은 원가의 2배 손해였다.
-    //   옛 조건 소진 코드는 없다 — 배포 시점 운영 보유 0(2026-12-06 실측)이라 적용 대상이 없다. 배포 직전 보유 0 을 한 번 더 조회할 것.
-    price_monthly: { KRW: 25_000, USD: 25 },
-    unit: 1000,
+  cue_200: {
+    code: 'cue_200',
+    name_ko: 'Cue AI 액션 추가 (200회)',
+    name_en: 'Extra Cue actions (200)',
+    // 2026-12-15 Irene «권고대로» · Fable 설계 DESIGN-READY(옵션 B) — 한도에 걸린 분이 «최소한만» 결제할 수 있게 200회 단위로 판다.
+    //   200회 최악 원가 $1.40 → ₩5,000 의 39.2%·$5 의 28%(40% 규칙 통과). ₩4,900 은 40.0% 여유 0 + 5묶음이 ₩24,500 으로 옛 ₩25,000 보다 싸져 기각.
+    //   옛 1,000회 묶음 = 이 묶음 5개(₩25,000 그대로). 옛 코드 cue_1000 은 LEGACY_ADDONS(아래) — 팔지 않고 옛 결제·환불만 읽는다.
+    price_monthly: { KRW: 5_000, USD: 5 },
+    unit: 200,
     field: 'addon_cue_actions',
     available_in: ['starter', 'basic', 'pro'],
   },
@@ -269,6 +270,22 @@ const ADDONS = {
   },
 };
 
+// 팔지 않는 옛 추가 구매 — 옛 결제(payments.addon_code)·환불·해지·입금 확인·영수증 이름만 읽는다(getAddon 이 둘 다 찾는다).
+//   ★ ADDONS 를 도는 곳(갱신 청구·살 수 없는 칸·카탈로그·프롬프트)은 «칸 하나에 추가 구매 하나» 여야 한다 — 같은 칸이 둘이면 갱신 때 두 번 청구된다.
+//     그래서 옛 정의를 ADDONS 에 두지 않는다(검사 scripts/health-money.js «칸 하나에 하나»).
+const LEGACY_ADDONS = {
+  cue_1000: {
+    code: 'cue_1000',
+    name_ko: 'Cue AI 액션 추가 (1,000회)',
+    name_en: 'Extra Cue actions (1,000)',
+    price_monthly: { KRW: 25_000, USD: 25 },
+    unit: 1000,
+    field: 'addon_cue_actions',
+    available_in: ['starter', 'basic', 'pro'],
+    legacy: true,
+  },
+};
+
 // 그 플랜에서 살 수 없는 추가 구매를 가지고 있나 — 플랜을 내릴 때(체험 플랜 바꾸기·내리기 예약) 본다.
 //   예: Basic 에서 산 멤버 추가를 들고 Starter(혼자)로 내려가면 «살 수 없는 좌석» 이 한도·갱신 청구에 남는다(2026-11-29).
 function unavailableAddonFields(biz, planCode) {
@@ -277,6 +294,10 @@ function unavailableAddonFields(biz, planCode) {
 }
 
 function getAddon(code) {
+  return ADDONS[code] || LEGACY_ADDONS[code] || null;
+}
+// 지금 파는 추가 구매만 — 신청·미리보기는 이것으로 고른다(옛 묶음 신청은 invalid_addon_code)
+function getSellableAddon(code) {
   return ADDONS[code] || null;
 }
 function listAddonsForPlan(planCode) {
@@ -462,6 +483,8 @@ module.exports = {
   trialSummaryForPrompt,
   PLAN_ORDER,
   ADDONS,
+  LEGACY_ADDONS,
+  getSellableAddon,
   TRIAL_OPTIONS,
   DEFAULT_TRIAL_OPTION,
   getTrialOption,

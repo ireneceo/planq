@@ -17,7 +17,7 @@ const { Op } = require('sequelize');
 const { writeAudit } = require('./auditService');
 const { sequelize } = require('../config/database');
 const { Business, Payment, Subscription, BusinessMember, User, AuditLog } = require('../models');
-const { ADDONS, getAddon } = require('../config/plans');
+const { ADDONS, getAddon, getSellableAddon } = require('../config/plans');
 const planEngine = require('./plan');
 const emailService = require('./emailService');
 
@@ -84,7 +84,7 @@ async function addonCurrencyContext(businessId) {
 //   ★ 신청 직전에 열린 카드 결제창을 닫으므로(releaseStripeSession) 카드 결제창만 열린 청구는 «얼음» 이 풀려 folded 가 될 수 있다 —
 //     그래서 frozen 은 입금 통보(notify_paid_at)만 본다(신청 때 확실히 남는 얼음).
 async function quoteAddon({ businessId, addonCode, quantity = 1, biz = null }) {
-  const addon = getAddon(addonCode);
+  const addon = getSellableAddon(addonCode);   // 옛 묶음(cue_1000)은 팔지 않는다
   if (!addon) return null;
   const qty = Math.max(1, Math.min(100, Number(quantity) || 1));
   const b = biz || await Business.findByPk(businessId);
@@ -115,7 +115,7 @@ async function requestAddon({ businessId, addonCode, quantity = 1, userId, taxIn
     const e = new Error('billing_exempt'); e.code = 'billing_exempt'; throw e;
   }
 
-  const addon = getAddon(addonCode);
+  const addon = getSellableAddon(addonCode);   // 옛 묶음(cue_1000) 신청은 거절 — 해지·환불·입금 확인은 getAddon 으로 옛 것도 읽는다
   if (!addon) throw new Error('invalid_addon_code');
   const qty = Math.max(1, Math.min(100, Number(quantity) || 1));
   const sync = require('./pendingPlanSync');

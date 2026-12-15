@@ -1098,7 +1098,7 @@ async function buildReceiptPdf(paymentId, { lang } = {}) {
   const lineLabel = (l) => {
     if (L !== 'en') return l.label;
     if (l.kind === 'plan') return planNameFor(PLANS.PLANS?.[l.code] || PLANS[l.code], 'en') || l.label;
-    if (l.kind === 'addon') { const a = Object.values(PLANS.ADDONS || {}).find((x) => x.code === l.code); return (a && a.name_en) || l.label; }
+    if (l.kind === 'addon') { const a = PLANS.getAddon(l.code); return (a && a.name_en) || l.label; }   // 옛 묶음(cue_1000) 줄도 이름을 찾는다
     if (l.kind === 'referral_discount') return `${T.referral}${l.pct ? ` ${l.pct}%` : ''}`;
     return l.label;
   };

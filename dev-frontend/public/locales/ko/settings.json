@@ -1211,6 +1211,7 @@
       "clients_10": "고객 슬롯 추가 (10명)",
       "qnote_10h": "Q Note 시간 추가 (10시간)",
       "cue_1000": "Cue AI 액션 추가 (1,000회)",
+      "cue_200": "Cue AI 액션 추가 (200회)",
       "storage_5gb": "스토리지 추가 (5GB)"
     },
     "ownedPeople": "+{{n}}명",

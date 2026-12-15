@@ -1278,7 +1278,7 @@
       "title": "Cue AI monthly limit reached",
       "desc": "You've used this month's Cue allowance.",
       "desc_native": "You've used this month's Cue allowance.",
-      "addon": "Add a pack — 1,000 Cue actions $25/month (billed monthly, cancel anytime)"
+      "addon": "Add 200 at a time — 200 Cue actions $5/month (billed monthly, cancel anytime)"
     },
     "qnote": {
       "title": "Q Note monthly hours reached",

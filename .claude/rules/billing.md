@@ -128,3 +128,8 @@ paths:
 - 줄 종류(`kind`)를 늘리면 **세 곳**(요금제 `renderChargeLines` · `PaymentHistory` · 영수증 PDF `billing.js` lineRows)을 같이 고친다 — 모르는 kind 가 «애드온»·«플랜» 으로 떨어진다(영수증이 할인 줄을 «플랜» 으로 찍었다 — Fable 완료 검증 B2).
 - **조건은 «서로 다른 유료 기간»** — 첫 유료 기간 시작 + 27일 뒤에 시작하는 기간의 결제(건수로 세면 같은 날 두 번 결제로 채워진다 · B1). 지급 시각 = 그 결제 + 14일과 그 기간 시작 중 늦은 쪽.
 - **되돌리는 문은 `referral.revokeReward` 하나**(관리자 [지급 취소] — 같은 잠금·동기화·감사 `referral.revoked`). 이미 할인이 실린 미결제 청구는 기간이 끝나도 할인을 유지한다(`keepReferralDiscount`) — 지급 취소로 칸이 비면 빠진다.
+
+## 추가 구매는 칸 하나에 파는 것 하나 (2026-12-15 · Cue 200회 묶음 · Fable 설계 B)
+- `config/plans.ADDONS` 를 도는 곳(갱신 청구 `renewalAddonLines`·살 수 없는 칸·카탈로그·프롬프트)은 **Business 칸 하나에 추가 구매 하나**를 전제한다 — 같은 칸에 둘을 두면 갱신 때 같은 몫이 두 번 청구된다.
+- 단위를 바꿀 때는 새 칸을 만들지 말고 다시 센다(Cue 1,000회 → 200회×5). 옛 코드는 `LEGACY_ADDONS` — `getAddon` 은 둘 다(옛 결제·환불·해지·영수증), 신청·미리보기는 `getSellableAddon`(옛 코드 400).
+- 검사 `health-check --category=money` money-5(칸 중복 · Cue 줄 = cue_200×5 · 옛 코드 읽기만).

@@ -329,14 +329,26 @@ const cases = {
       return billing.ensureRenewalPayment(sub);
     };
     const { ADDONS } = require(`${BE}/config/plans`);   // 가격은 설정에서 읽는다(2026-12-06 cue_1000 ₩4,900→₩25,000 때 옛 리터럴이 빨갛게 됐다)
-    const addonMonthly = 2 * ADDONS.member.price_monthly.KRW + ADDONS.cue_1000.price_monthly.KRW;
+    // 칸 하나에 파는 추가 구매 하나 — 같은 칸이 둘이면 갱신 때 같은 몫이 두 번 청구된다(2026-12-15 · 옛 cue_1000 은 LEGACY_ADDONS)
+    {
+      const fields = Object.values(ADDONS).map((a) => a.field);
+      assert(new Set(fields).size === fields.length, `ADDONS 칸 중복 ${fields.join(',')}`);
+      const P = require(`${BE}/config/plans`);
+      assert(P.getAddon('cue_1000') && P.getAddon('cue_1000').unit === 1000 && !P.getSellableAddon('cue_1000'), '옛 cue_1000 은 읽기만');
+      out.push('칸 하나에 추가 구매 하나 · 옛 cue_1000 읽기만');
+    }
+    const addonMonthly = 2 * ADDONS.member.price_monthly.KRW + 5 * ADDONS.cue_200.price_monthly.KRW;
     {
       const r = await mk('monthly', { addon_members: 2, addon_cue_actions: 1000 });
       const want = planPrice('basic') + addonMonthly;
       assert(r.payment && Number(r.payment.amount) === want, `월간 금액 ${r.payment && r.payment.amount} ≠ ${want}`);
       const li = r.payment.line_items;
       assert(Array.isArray(li) && li.length === 3, `line_items ${JSON.stringify(li)}`);
-      out.push(`월간 ${want} (플랜 + 2×4,900 + 4,900) · 3줄`);
+      // 2026-12-15 Cue 200회 묶음(Fable 옵션 B) — 옛 1,000회 보유는 200회 묶음 5개 한 줄 = ₩25,000 그대로
+      const cueLines = li.filter((l) => l.kind === 'addon' && String(l.code).startsWith('cue_'));
+      assert(cueLines.length === 1 && cueLines[0].code === 'cue_200' && cueLines[0].quantity === 5 && Number(cueLines[0].amount) === 25000,
+        `Cue 갱신 줄 ${JSON.stringify(cueLines)}`);
+      out.push(`월간 ${want} (플랜 + 멤버 2 + Cue 200×5=25,000) · 3줄`);
     }
     {
       const r = await mk('yearly', { addon_members: 2, addon_cue_actions: 1000 });
