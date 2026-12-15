@@ -84,6 +84,10 @@ async function run() {
     if (!h) { push('픽스처', false, 'MCP 프로세스(127.0.0.1:3005) 없음', { unmeasured: true }); return results; }
     browser = (await b.launch()).browser;
     for (const v of VPS) {
+      // ★ 앞 폭이 남긴 이 카나리의 연결을 먼저 걷는다 — 동의 화면은 «같은 사람·같은 앱(ChatGPT)·같은 워크스페이스의 직전 연결» 에서
+      //   메일 체크를 채운다(12-14 8783e4c81 · 재연결 때 메일이 조용히 꺼지던 신고). 폰 ④ 가 메일을 켜고 연결하면 태블릿 ④ 가
+      //   «기본 꺼짐» 이 아니라 켜진 채 열려 빨개졌다. 이 카나리가 만든 client 의 연결만 지운다(사람이 만든 연결은 안 건드림).
+      if (clients.length) await sql('DELETE FROM agent_grants WHERE client_id IN (?)', [clients]).catch(() => {});
       const redirect = `https://chatgpt.com/connector/oauth/canary-${Date.now()}`;
       const { clientId, requestId } = await newRequest(redirect);
       clients.push(clientId);

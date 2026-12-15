@@ -82,6 +82,8 @@ async function run() {
           localStorage.setItem(`planq.appnudge.days.${uid}`, v);
           localStorage.setItem(`u${uid}::planq.appnudge.days.${uid}`, v);
         } catch { /* */ }
+        // 이 카나리는 폰 설치 카드 자체를 잰다 — 하니스 공용 «닫아 둠»(lib/quiet-banners.js)을 이 페이지에서 되돌린다(그 심기보다 뒤에 돈다)
+        try { localStorage.removeItem('planq.install.dismissed_at'); } catch { /* */ }
         // 알림 켜기 띠가 떠 있으면 설치 카드가 양보한다(⑦에서 따로 잰다) — 사람이 이번 탭에서 띠를 닫은 상태로 연다
         if (!noPushDismiss) { try { sessionStorage.setItem('pq_push_prompt_dismiss_session', '1'); } catch { /* */ } }
         else { try { localStorage.setItem('pq_push_prompt_first_seen', String(Date.now() - 3 * 86400000)); } catch { /* */ } }

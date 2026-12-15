@@ -12,6 +12,8 @@ require('./lib/mem-slot'); // 메모리 자리표(planq-chrome) 안에서 돈다
 require('/opt/planq/dev-backend/node_modules/dotenv').config({ path: '/opt/planq/dev-backend/.env' });
 // 상황판 «개발 사이트 로그인 관문» 통과 표식(X-Board-Gate-Test) — 모든 스위트의 브라우저·fetch 에 건다. lib/gate-header.js
 require('./lib/gate-header');
+// 약관·처리방침 개정 공지 띠를 «닫은 상태» 로 — 시행 전 며칠 동안 모든 화면 맨 위를 밀어 위치 검사를 거짓으로 만든다. lib/quiet-banners.js
+require('./lib/quiet-banners');
 
 const SUITES = {
   mobile: () => require('./mobile-keyboard'),
