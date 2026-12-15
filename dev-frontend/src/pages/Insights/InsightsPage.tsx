@@ -2,14 +2,15 @@
 // 좌측 nav 의 2뎁스 메뉴 → /stats/{tab} 으로 진입하면 각 TabComponent 가 마운트됨.
 // 페이지는 PageShell + 기간 셀렉터 + 탭별 컴포넌트.
 
-import React, { useEffect } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import PageShell from '../../components/Layout/PageShell';
 import PlanQSelect, { type PlanQSelectOption } from '../../components/Common/PlanQSelect';
 import { useAuth } from '../../contexts/AuthContext';
 import { useIsNarrow } from '../../hooks/useMediaQuery';
-import type { RangePreset, StatsSegment } from '../../services/insights';
+import type { PdfTab, RangePreset, StatsSegment, TasksFilter } from '../../services/insights';
+import PdfReportButton from './PdfReportButton';
 import styled from 'styled-components';
 import TasksTab from './tabs/TasksTab';
 import OverviewTab from './tabs/OverviewTab';
@@ -43,6 +44,10 @@ const InsightsPage: React.FC = () => {
   // 세그먼트 토글은 수익성(profit) 탭에만 — 전용 '내부 투자' 뷰가 있는 유일한 탭.
   //   overview/team/finance 는 매출/가동률이 본질적으로 고객 기반이라 항상 고객(internal 제외) 집계.
   const segmentTabs: TabKey[] = ['profit'];
+  // «PDF 보고서» — 1단계 6개 탭(근태·주간 추이는 2단계, 보고서 탭은 이미 PDF). Fable 설계 2026-12-15.
+  const PDF_TABS: TabKey[] = ['overview', 'tasks', 'profit', 'team', 'finance', 'entry'];
+  const [tasksFilter, setTasksFilter] = useState<TasksFilter | null>(null);
+  const onTasksFilter = useCallback((f: TasksFilter) => setTasksFilter(f), []);
   const showSegment = segmentTabs.includes(tab);
 
   // 근태·휴가 통계 — 남의 근무시간이라 **관리자(owner·admin)만**, 근태 기능이 켜졌을 때만(2026-12-13 Fable 설계 판정).
@@ -91,6 +96,9 @@ const InsightsPage: React.FC = () => {
           ))}
         </SegGroup>
       )}
+      {bizId && PDF_TABS.includes(tab) && (
+        <PdfReportButton businessId={bizId} tab={tab as PdfTab} range={range} segment={segment} tasksFilter={tab === 'tasks' ? tasksFilter : null} />
+      )}
       {tab !== 'attendance' && <PlanQSelect
         size="sm"
         isClearable={false}
@@ -129,7 +137,7 @@ const InsightsPage: React.FC = () => {
   return (
     <PageShell title={pageTitle} actions={headerActions}>
       {tab === 'overview' && <OverviewTab businessId={bizId} range={range} />}
-      {tab === 'tasks' && <TasksTab businessId={bizId} range={range} />}
+      {tab === 'tasks' && <TasksTab businessId={bizId} range={range} onFilterChange={onTasksFilter} />}
       {tab === 'weekly' && <WeeklyTrendTab businessId={bizId} />}
       {tab === 'profit' && <ProfitTab businessId={bizId} range={range} segment={segment} />}
       {tab === 'team' && <TeamTab businessId={bizId} range={range} />}

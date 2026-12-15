@@ -463,6 +463,59 @@ async function ledgerRevenueEvents(businessId, opts = {}) {
   return { home_currency: home, events, foreign: foreignBreakdown(byCur, home) };
 }
 
+// ── 머리 숫자 — 개요 탭과 대시보드가 같이 쓰는 한 벌 ──
+//   매출(수금, 원장 단일 원천 ledgerPayments · 홈 통화만, 외화 분리) · 활성 프로젝트(내부/고객 구분 없이) ·
+//   신규 고객(기간 내 created, kind='customer'). 공식을 두 곳에 두지 않는다(2026-12-15 대시보드 업그레이드).
+async function computeHeadline(businessId, period, home) {
+  const { Project, Client } = require('../models');
+  const fromDt = new Date(period.from + ' 00:00:00');
+  const toDt = new Date(period.to + ' 23:59:59');
+  const payments = await ledgerPayments(businessId, { from: fromDt, to: toDt });
+  const revByCur = groupByCurrency(payments, (p) => p.Invoice?.currency, netPay);
+  const [activeProjects, newClients] = await Promise.all([
+    Project.count({ where: { business_id: businessId, status: 'active' } }),
+    Client.count({ where: { business_id: businessId, kind: 'customer', created_at: { [Op.between]: [fromDt, toDt] } } }),
+  ]);
+  return { revenue: revByCur[home] || 0, revenueForeign: foreignBreakdown(revByCur, home), activeProjects, newClients };
+}
+
+// ── 미수금 — 재무 탭과 대시보드가 같이 쓰는 한 벌 ──
+//   기간 무관 · status sent/partially_paid/overdue 의 잔액 · 홈 통화만(외화 분리). overdueCount = 그중 연체(overdue) 건수.
+async function computeReceivable(businessId, home) {
+  const { Invoice } = require('../models');
+  const rows = await Invoice.findAll({
+    where: { business_id: businessId, status: { [Op.in]: ['sent', 'partially_paid', 'overdue'] } },
+    attributes: ['grand_total', 'paid_amount', 'status', 'due_date', 'currency'],
+  });
+  const recByCur = groupByCurrency(rows, (i) => i.currency, (i) => Number(i.grand_total || 0) - Number(i.paid_amount || 0));
+  return {
+    rows,
+    receivable: recByCur[home] || 0,
+    receivableForeign: foreignBreakdown(recByCur, home),
+    overdueCount: rows.filter((i) => i.status === 'overdue' && (i.currency || 'KRW') === home).length,
+  };
+}
+
+// ── 대시보드 «이번 달 회사 현황» (대표·관리자 화면만 부른다 — Fable 설계 2026-12-15) ──
+//   12개월 추이·가동률·첫 응답은 넣지 않는다(무거움). 숫자는 위 두 함수 그대로 — 통계 화면과 같은 값.
+async function buildDashboardKpis(businessId, period, prevPeriod) {
+  const home = await getHomeCurrency(businessId);
+  const [cur, prev, rec] = await Promise.all([
+    computeHeadline(businessId, period, home),
+    computeHeadline(businessId, prevPeriod, home),
+    computeReceivable(businessId, home),
+  ]);
+  return {
+    period: { from: period.from, to: period.to },
+    prev_period: { from: prevPeriod.from, to: prevPeriod.to },
+    home_currency: home,
+    revenue: { value: Math.round(cur.revenue), prev: Math.round(prev.revenue), by_currency: cur.revenueForeign },
+    receivable: { value: Math.round(rec.receivable), overdue_count: rec.overdueCount, by_currency: rec.receivableForeign },
+    active_projects: { value: cur.activeProjects },
+    new_clients: { value: cur.newClients },
+  };
+}
+
 async function buildOverviewTab(businessId, period) {
   const { Invoice, InvoicePayment, Project, Client, OverheadItem } = require('../models');
 
@@ -470,11 +523,8 @@ async function buildOverviewTab(businessId, period) {
   const toDt = new Date(period.to + ' 23:59:59');
   const home = await getHomeCurrency(businessId);
 
-  // 매출 (수금) — 원장 단일 원천(ledgerPayments, 홈 통화만, 외화는 분리)
-  const payments = await ledgerPayments(businessId, { from: fromDt, to: toDt });
-  const revByCur = groupByCurrency(payments, (p) => p.Invoice?.currency, netPay);
-  const revenue = revByCur[home] || 0;
-  const revenueForeign = foreignBreakdown(revByCur, home);
+  // 매출(수금)·활성 프로젝트·신규 고객 — 대시보드 숫자와 **한 함수**(computeHeadline)
+  const { revenue, revenueForeign, activeProjects, newClients } = await computeHeadline(businessId, period, home);
 
   // 발행액 (issued) — 홈 통화만, 외화는 분리
   const issuedInvoices = await Invoice.findAll({
@@ -504,13 +554,6 @@ async function buildOverviewTab(businessId, period) {
   // 영업이익 = 매출 − 고정비 (단순 모델, 노동비는 hourly_rate 미입력 시 0)
   const profit = revenue - overheadAlloc;
 
-  // 활성 프로젝트 — 전사 대시보드이므로 내부/고객 구분 없이 전체 (수익성 세그먼트는 profit 탭 전용).
-  const activeProjects = await Project.count({ where: { business_id: businessId, status: 'active' } });
-
-  // 신규 고객 (기간 내 created) — kind='customer' 만 (vendor/freelancer/other 제외)
-  const newClients = await Client.count({
-    where: { business_id: businessId, kind: 'customer', created_at: { [Op.between]: [fromDt, toDt] } },
-  });
 
   // 가동률 / 실현율 — Tasks 데이터 재사용 (단순화: 모든 task 의 actual_hours 합계 / 가용시간 합계)
   // 정확한 가용시간은 BusinessMember.daily_work_hours 등 필요 — 간이 추정으로 8 × 5 × N members × 주차
@@ -1071,6 +1114,14 @@ async function buildTeamTab(businessId, period, segment = 'client') {
     };
   });
 
+  // ★ 이름은 워크스페이스 표시명 — 계정 이름(users.name)을 그대로 내보내지 않는다(security-detail «사람 이름은 표시명»).
+  //   빌더에서 덮어야 화면·PDF 가 같은 이름을 쓴다(Fable 2026-12-15).
+  {
+    const { getMemberNameMap } = require('./displayName');
+    const nameMap = await getMemberNameMap(businessId, rows.map((r) => r.user_id));
+    for (const r of rows) { const m = nameMap.get(r.user_id); if (m?.name) r.name = m.name; }
+  }
+
   // 인사이트
   const sortedByRev = [...rows].filter((r) => r.revenue_share > 0).sort((a, b) => b.revenue_share - a.revenue_share);
   const overUtil = rows.filter((r) => r.utilization_pct != null && r.utilization_pct > 100);
@@ -1152,14 +1203,8 @@ async function buildFinanceTab(businessId, period, segment = 'client') {
   const revenue = revByCur[home] || 0;
   const revenueForeign = foreignBreakdown(revByCur, home);
 
-  // 미수금 (current overdue) — 홈 통화만, 외화는 분리
-  const overdueInvoices = await Invoice.findAll({
-    where: { business_id: businessId, status: { [Op.in]: ['sent', 'partially_paid', 'overdue'] } },
-    attributes: ['grand_total', 'paid_amount', 'status', 'due_date', 'currency'],
-  });
-  const recByCur = groupByCurrency(overdueInvoices, (i) => i.currency, (i) => Number(i.grand_total || 0) - Number(i.paid_amount || 0));
-  const receivable = recByCur[home] || 0;
-  const receivableForeign = foreignBreakdown(recByCur, home);
+  // 미수금 (current overdue) — 홈 통화만, 외화는 분리 · 대시보드와 한 함수(computeReceivable)
+  const { rows: overdueInvoices, receivable, receivableForeign } = await computeReceivable(businessId, home);
 
   // 고정비 (월정 기준 기간 분배)
   const overheads = await OverheadItem.findAll({
@@ -1299,6 +1344,9 @@ async function buildReportsTab(businessId) {
 module.exports = {
   buildTasksTab,
   buildOverviewTab,
+  buildDashboardKpis,
+  computeHeadline,
+  computeReceivable,
   computeFirstResponse,
   buildProfitTab,
   buildTeamTab,

@@ -104,7 +104,11 @@
     "hint": "Pick a workspace from the top-left switcher to see analytics."
   },
   "download": {
-    "csv": "Download CSV"
+    "csv": "Download CSV",
+    "pdf": "PDF report",
+    "pdfBusy": "Creating PDF…",
+    "pdfFailed": "Couldn't create the PDF. Please try again",
+    "pdfTooMany": "Please wait a moment — up to 10 PDFs per minute"
   },
   "overview": {
     "kpi": {

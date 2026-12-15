@@ -100,10 +100,12 @@ function prevPeriod(period) {
 //   insights: [{ severity, title, value, action_label, action_link }]
 //   filters_applied: { from, to, assignee_id?, category?, source? }
 // ============================================
-router.get('/:businessId/tasks', authenticateToken, checkBusinessAccess, requireMenu('insights', 'read'), async (req, res, next) => {
-  try {
+// 업무 탭 데이터 — 화면 API 와 PDF 가 **같은 함수**를 부른다(공개 범위 taskListWhere · 표시명 · AI 추정).
+//   PDF 쪽에 조회를 다시 쓰면 남의 «나만 보기» 업무 제목이 파일로 샌다(Fable 2026-12-15).
+//   반환에 _meta.fetched(가져온 행 수)·_meta.limit — PDF 각주용.
+const TASKS_TAB_LIMIT = 2000;
+async function loadTasksTab(req, period) {
     const businessId = req.businessId;
-    const period = parsePeriod(req.query);
     const compare = req.query.compare === 'prev';
     const prev = compare ? prevPeriod(period) : null;
 
@@ -128,7 +130,7 @@ router.get('/:businessId/tasks', authenticateToken, checkBusinessAccess, require
         { model: User, as: 'assignee', attributes: ['id', 'name', 'name_localized'], required: false },
       ],
       order: [['created_at', 'DESC']],
-      limit: 2000, // 안전 가드
+      limit: TASKS_TAB_LIMIT, // 안전 가드
     });
 
     // 워크스페이스 표시명 우선 — BusinessMember.name → fallback User.name
@@ -167,6 +169,13 @@ router.get('/:businessId/tasks', authenticateToken, checkBusinessAccess, require
     }
 
     const result = stats.buildTasksTab({ tasks, aiByTask, period, prevAgg });
+    Object.defineProperty(result, '_meta', { value: { fetched: tasks.length, limit: TASKS_TAB_LIMIT }, enumerable: false });
+    return result;
+}
+
+router.get('/:businessId/tasks', authenticateToken, checkBusinessAccess, requireMenu('insights', 'read'), async (req, res, next) => {
+  try {
+    const result = await loadTasksTab(req, parsePeriod(req.query));
     return sendTab(req, res, result);
   } catch (err) { next(err); }
 });
@@ -283,6 +292,90 @@ router.get('/:businessId/reports/:id/pdf', authenticateToken, checkBusinessAcces
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader('Content-Disposition', `inline; filename="${encodeURIComponent(report.title || `report-${report.id}`)}.pdf"`);
     return fs.createReadStream(report.pdf_url).pipe(res);
+  } catch (err) { next(err); }
+});
+
+// ============================================
+// GET /api/stats/:businessId/dashboard-kpis — 대시보드 «이번 달 회사 현황» (가벼운 판)
+//   개요·재무 탭과 같은 함수(computeHeadline·computeReceivable) — 숫자가 갈라지지 않는다.
+//   화면은 대표·관리자에게만 부른다(멤버 홈에 회사 매출을 올리지 않는다 — Fable 2026-12-15). 서버 권한은 통계와 같은 선.
+router.get('/:businessId/dashboard-kpis', authenticateToken, checkBusinessAccess, requireMenu('insights', 'read'), async (req, res, next) => {
+  try {
+    const data = await stats.buildDashboardKpis(req.businessId, parsePeriod({ range: 'month' }), parsePeriod({ range: 'prev-month' }));
+    return successResponse(res, data);
+  } catch (err) { next(err); }
+});
+
+// ============================================
+// GET /api/stats/:businessId/:tab/pdf — 통계 탭 «PDF 보고서» (그때그때 생성 · 저장 안 함)
+//   tab ∈ overview|tasks|profit|team|finance|entry. 데이터는 화면 API 와 같은 빌더 → localizeTab → statsPdfTemplates.
+//   Puppeteer 가 무거워 사용자당 1분 10회(costGuard). 설계: Fable 2026-12-15 (.claude/plans/qmxp40u4l.md).
+const PDF_TABS = ['overview', 'tasks', 'profit', 'team', 'finance', 'entry'];
+const YMD_RE = /^\d{4}-\d{2}-\d{2}$/;
+const { perUserLimiter } = require('../middleware/costGuard');
+const statsPdfLimit = perUserLimiter('stats-pdf', { windowMs: 60 * 1000, max: 10, message: 'too_many_pdf' });
+// 기간 검사 — from/to 는 날짜 형식 · from ≤ to · 최대 400일. 그 값이 PDF 머리에 찍히므로 아무 문자열이나 통과시키지 않는다.
+function pdfPeriod(q) {
+  if (q.from || q.to) {
+    if (!YMD_RE.test(String(q.from || '')) || !YMD_RE.test(String(q.to || ''))) return null;
+    const a = new Date(q.from + 'T00:00:00Z'); const b = new Date(q.to + 'T00:00:00Z');
+    if (Number.isNaN(a.getTime()) || Number.isNaN(b.getTime()) || a > b) return null;
+    if ((b - a) / 86400000 > 400) return null;
+    return parsePeriod({ from: q.from, to: q.to });
+  }
+  const r = String(q.range || '30d');
+  if (!['7d', '30d', '90d', 'month', 'prev-month', 'quarter'].includes(r)) return null;
+  return parsePeriod({ range: r });
+}
+router.get('/:businessId/:tab/pdf', authenticateToken, checkBusinessAccess, requireMenu('insights', 'read'), statsPdfLimit, async (req, res, next) => {
+  try {
+    const tab = String(req.params.tab);
+    if (!PDF_TABS.includes(tab)) return errorResponse(res, 'invalid_tab', 400);
+    const period = pdfPeriod(req.query);
+    if (!period) return errorResponse(res, 'invalid_period', 400);
+    const segment = parseSegment(req.query);
+    const lang = (req.user?.language === 'en') ? 'en' : 'ko';
+    const businessId = req.businessId;
+
+    let data;
+    if (tab === 'tasks') data = await loadTasksTab(req, period);
+    else if (tab === 'overview') data = await stats.buildOverviewTab(businessId, period);
+    else if (tab === 'profit') data = await stats.buildProfitTab(businessId, period, segment);
+    else if (tab === 'team') data = await stats.buildTeamTab(businessId, period, segment);
+    else if (tab === 'finance') data = await stats.buildFinanceTab(businessId, period, segment);
+    else data = await buildEntryFunnel(businessId, period);
+    const meta = data && data._meta;
+    data = localizeTab(data, lang);
+
+    const { Business, BusinessMember } = require('../models');
+    const biz = await Business.findByPk(businessId, { attributes: ['name', 'brand_name', 'timezone'] });
+    const nameMap = await getMemberNameMap(businessId, [req.user.id]);
+    const authorName = nameMap.get(req.user.id)?.name || req.user.name || '';
+    const { statsPdfHtml } = require('../services/statsPdfTemplates');
+    const html = statsPdfHtml({
+      tab, data, lang, period, segment,
+      business: { name: biz?.brand_name || biz?.name || '', timezone: biz?.timezone || 'Asia/Seoul' },
+      author: authorName,
+      filters: tab === 'tasks' ? { assignee_id: req.query.assignee_id || null, category: req.query.category || null, source: req.query.source || null } : null,
+      meta: meta || null,
+      generatedAt: new Date(),
+    });
+    const { renderPdfFromHtml } = require('../services/pdfService');
+    const pdf = await renderPdfFromHtml(html, {
+      format: 'A4',
+      margin: { top: '14mm', right: '12mm', bottom: '16mm', left: '12mm' },
+      // 쪽 번호 — 머리 틀은 비워 두고 바닥에만(퍼펫티어는 둘 중 하나만 줄 수 없다)
+      headerTemplate: '<div></div>',
+      footerTemplate: '<div style="width:100%;font-size:8px;color:#94A3B8;text-align:center;"><span class="pageNumber"></span> / <span class="totalPages"></span></div>',
+    });
+
+    const safeWs = String(biz?.brand_name || biz?.name || 'workspace').replace(/["\r\n\\/]/g, '').slice(0, 60);
+    const base = `${safeWs}_${tab}_${period.from}_${period.to}.pdf`;
+    const ascii = `planq_${tab}_${period.from}_${period.to}.pdf`;
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('Content-Disposition', `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(base)}`);
+    return res.end(pdf);
   } catch (err) { next(err); }
 });
 

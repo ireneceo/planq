@@ -163,3 +163,32 @@ export async function generateReport(
   if (!j.success) throw new Error(j.message || 'generate failed');
   return j.data;
 }
+
+// ── 통계 탭 «PDF 보고서» — 서버가 그때그때 만든다(GET /api/stats/:biz/:tab/pdf · 저장 안 함) ──
+//   화면의 기간·구분·업무 필터를 그대로 실어 화면과 같은 숫자로 만든다. 실패는 던진다(호출부가 한 줄로 알린다).
+export type PdfTab = 'overview' | 'tasks' | 'profit' | 'team' | 'finance' | 'entry';
+export async function fetchStatsPdf(
+  businessId: number, tab: PdfTab, range: RangePreset, segment: StatsSegment, filter?: TasksFilter | null,
+): Promise<{ blob: Blob; filename: string }> {
+  const sp = new URLSearchParams();
+  sp.set('range', range);
+  if (tab === 'profit') sp.set('segment', segment);
+  if (tab === 'tasks' && filter) {
+    if (filter.assignee_id) sp.set('assignee_id', String(filter.assignee_id));
+    if (filter.category) sp.set('category', filter.category);
+    if (filter.source) sp.set('source', filter.source);
+  }
+  const r = await apiFetch(`/api/stats/${businessId}/${tab}/pdf?${sp.toString()}`);
+  if (!r.ok) {
+    let code = `HTTP ${r.status}`;
+    try { const j = await r.json(); code = j.message || code; } catch { /* PDF 가 아닌 본문 */ }
+    throw new Error(r.status === 429 ? 'too_many' : code);
+  }
+  const blob = await r.blob();
+  const cd = r.headers.get('content-disposition') || '';
+  const star = /filename\*=UTF-8''([^;]+)/i.exec(cd);
+  const plain = /filename="([^"]+)"/i.exec(cd);
+  let filename = `planq_${tab}.pdf`;
+  try { if (star) filename = decodeURIComponent(star[1]); else if (plain) filename = plain[1]; } catch { /* 기본 이름 */ }
+  return { blob, filename };
+}

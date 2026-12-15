@@ -19,8 +19,10 @@ import {
 } from '../components';
 import { downloadRowsAsCsv } from '../../../utils/csv';
 import { STATUS_COLOR, type StatusCode } from '../../../utils/taskLabel';
+import type { TasksFilter } from '../../../services/insights';
 
-const TasksTab: React.FC<{ businessId: number; range: RangePreset }> = ({ businessId, range }) => {
+// onFilterChange — 페이지 머리 «PDF 보고서» 가 지금 고른 필터를 그대로 싣게 알린다(화면 = PDF 숫자).
+const TasksTab: React.FC<{ businessId: number; range: RangePreset; onFilterChange?: (f: TasksFilter) => void }> = ({ businessId, range, onFilterChange }) => {
   const { t } = useTranslation('insights');
   const { t: tq } = useTranslation('qtask');   // #206 — 업무 상태 라벨은 qtask ns 단일 원천
   const navigate = useNavigate();
@@ -33,6 +35,10 @@ const TasksTab: React.FC<{ businessId: number; range: RangePreset }> = ({ busine
   const [fSource, setFSource] = useState<string | null>(null);
   const [optAssignees, setOptAssignees] = useState<{ id: number; name: string }[]>([]);
   const [optCategories, setOptCategories] = useState<string[]>([]);
+
+  useEffect(() => {
+    onFilterChange?.({ assignee_id: fAssignee, category: fCategory, source: fSource });
+  }, [fAssignee, fCategory, fSource, onFilterChange]);
 
   useEffect(() => {
     setLoading(true);

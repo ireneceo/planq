@@ -104,7 +104,11 @@
     "hint": "좌측 상단에서 워크스페이스를 선택한 후 통계를 확인할 수 있습니다."
   },
   "download": {
-    "csv": "CSV (Excel)"
+    "csv": "CSV (Excel)",
+    "pdf": "PDF 보고서",
+    "pdfBusy": "PDF 만드는 중…",
+    "pdfFailed": "PDF 를 만들지 못했어요. 다시 눌러 주세요",
+    "pdfTooMany": "잠시 뒤 다시 눌러 주세요 — 1분에 10번까지 만들 수 있어요"
   },
   "overview": {
     "kpi": {
