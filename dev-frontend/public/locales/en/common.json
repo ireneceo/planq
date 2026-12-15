@@ -186,7 +186,9 @@
     "retry": "Try again",
     "approve": "Approve — queue for work",
     "approvedAt": "Approved",
-    "flowHint": "New → Reviewing → Approved → In progress → Done. Only approved items go to development. Inquiries can simply be answered and closed as Done.",
+    "flowHint": "New → Reviewing → Approved → In progress → Done. Only approved items go to development. For questions, write a reply and press [Send reply & close] — the user gets the reply and the item closes.",
+    "flowHintDone": "This item is done. Edit the reply and press [Send reply only] to notify the user again. Press [Reopen] only if it needs more work.",
+    "flowHintWontfix": "This item is on hold. Edit the reply and press [Send reply only] to notify the user again. Press [Reopen] only if it needs more work.",
     "flowHintFollowup": "Follow-ups follow their original post — to start work, reopen and approve the original.",
     "transitionError": {
       "review_required": "New items must go through Reviewing before they can be approved.",
@@ -204,10 +206,20 @@
       "wontfix": "Won't fix"
     },
     "moveAction_back": {
-      "reviewing": "Reopen for review",
+      "reviewing": "Reopen — back to Reviewing",
       "queued": "Back to approved"
     },
-    "saveReply": "Save reply only — keep status",
+    "saveReply": "Send reply only — keep stage",
+    "moveWithReply": {
+      "done": "Send reply & close",
+      "wontfix": "Send reply & put on hold"
+    },
+    "moveNoReply": {
+      "done": "Close without reply",
+      "wontfix": "Hold without reply"
+    },
+    "replied": "Replied",
+    "noReply": "No reply",
     "movedNotice": "Moved #{{id}} to “{{status}}”",
     "movedView": "View",
     "attachOpen": "View {{name}} larger",

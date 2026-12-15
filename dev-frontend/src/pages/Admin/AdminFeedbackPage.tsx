@@ -220,10 +220,19 @@ const AdminFeedbackPage = () => {
   };
   // 갈 수 있는 단계는 서버가 준다(next_statuses — 전이 표를 화면에 베끼지 않는다). 첫 값이 앞으로 가는 단계라 주 버튼.
   const nextChoices: Status[] = detail?.next_statuses || [];
+  // 답 칸 — 새로 쓴(또는 고친) 답이 있나 / 답이 하나라도 있나. 저장 = 사용자에게 알림이 가는 «보내기» 다(respondToFeedback).
+  const replyText = response.trim();
+  const replyChanged = !!detail && replyText !== (detail.admin_response || '').trim();
   const moveLabel = (from: Status, to: Status) => {
     // 거꾸로 가는 전이(승인 취소·다시 열기)는 이름이 다르다
     const back = (to === 'reviewing' && from !== 'pending') || (to === 'queued' && from === 'in_progress');
-    return t(back ? `adminFeedback.moveAction_back.${to}` : `adminFeedback.moveAction.${to}`) as string;
+    if (back) return t(`adminFeedback.moveAction_back.${to}`) as string;
+    // 닫는 전이는 답이 가는지·없이 닫는지를 버튼이 말한다(2026-12-15 Irene «뭘 누르면 답변하고 문의가 닫히는 거지?»)
+    if (to === 'done' || to === 'wontfix') {
+      if (replyText && replyChanged) return t(`adminFeedback.moveWithReply.${to}`) as string;
+      if (!replyText) return t(`adminFeedback.moveNoReply.${to}`) as string;
+    }
+    return t(`adminFeedback.moveAction.${to}`) as string;
   };
 
   const filtered = useMemo(() => items, [items]);
@@ -308,6 +317,9 @@ const AdminFeedbackPage = () => {
               <KindChip $inq={it.kind === 'inquiry'}>{t(`adminFeedback.kind.${it.kind === 'inquiry' ? 'inquiry' : 'feedback'}`)}</KindChip>
               {it.kind !== 'inquiry' && <CatChip $cat={it.category}>{t(`qhelper.fbCat.${it.category}`)}</CatChip>}
               {it.priority === 'high' && <UrgentChip>{t('adminFeedback.urgent', '긴급')}</UrgentChip>}
+              {(it.admin_response || '').trim()
+                ? <ReplyChip $has data-testid="admin-feedback-replied">{t('adminFeedback.replied')}</ReplyChip>
+                : (it.status === 'done' || it.status === 'wontfix') && <ReplyChip $has={false} data-testid="admin-feedback-noreply">{t('adminFeedback.noReply')}</ReplyChip>}
               {it.ai_triage_verdict && <TriageChip $v={it.ai_triage_verdict} data-testid="admin-feedback-triage-chip">{triageLabel(it.ai_triage_verdict)}</TriageChip>}
               <RowTitle>
                 {shownBody ? <HighlightText text={shownBody} query={search} /> : `#${it.id}`}
@@ -390,7 +402,9 @@ const AdminFeedbackPage = () => {
               )}
               <Section>
                 <SectionLabel>{t('adminFeedback.response', '운영팀 답변')}</SectionLabel>
-                <FlowHint>{t(detail.parent_id ? 'adminFeedback.flowHintFollowup' : 'adminFeedback.flowHint')}</FlowHint>
+                <FlowHint>{t(detail.status === 'done' ? 'adminFeedback.flowHintDone'
+                  : detail.status === 'wontfix' ? 'adminFeedback.flowHintWontfix'
+                  : detail.parent_id ? 'adminFeedback.flowHintFollowup' : 'adminFeedback.flowHint')}</FlowHint>
                 <ResponseArea
                   value={response}
                   onChange={e => setResponse(e.target.value)}
@@ -406,7 +420,7 @@ const AdminFeedbackPage = () => {
           {submitError && <SubmitError role="alert" data-testid="admin-feedback-submit-error">{submitError}</SubmitError>}
           {detail && (
             <FooterActions>
-              <SecondaryBtn type="button" data-testid="admin-feedback-save" onClick={() => { void submit(); }} disabled={submitting}>
+              <SecondaryBtn type="button" data-testid="admin-feedback-save" onClick={() => { void submit(); }} disabled={submitting || !replyText || !replyChanged}>
                 {t('adminFeedback.saveReply')}
               </SecondaryBtn>
               {nextChoices.slice().reverse().map((s) => {
@@ -477,6 +491,13 @@ const KindChip = styled.span<{ $inq: boolean }>`
   color: ${p => (p.$inq ? '#1D4ED8' : '#475569')};
   background: ${p => (p.$inq ? '#EFF6FF' : '#FFFFFF')};
   border: 1px solid ${p => (p.$inq ? '#BFDBFE' : '#E2E8F0')};
+`;
+// 답을 보냈나 — 완료·보류 건에서 «답 없이 닫힘» 이 보이게(2026-12-15 Irene «답변을 했고 안했고를 모르잖아»)
+const ReplyChip = styled.span<{ $has: boolean }>`
+  flex-shrink: 0; white-space: nowrap; font-size: 0.6875rem; font-weight: 700; border-radius: 6px; padding: 2px 7px;
+  color: ${p => (p.$has ? '#0F766E' : '#92400E')};
+  background: ${p => (p.$has ? '#F0FDFA' : '#FFFBEB')};
+  border: 1px solid ${p => (p.$has ? '#99F6E4' : '#FDE68A')};
 `;
 const CatChip = styled.span<{ $cat: Category }>`
   flex-shrink: 0; white-space: nowrap;

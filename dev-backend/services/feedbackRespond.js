@@ -53,8 +53,10 @@ async function respondToFeedback(item, { status, admin_response, actorUserId, io
       title: (lang) => (L(lang) === 'en'
         ? `${item.kind === 'inquiry' ? 'Inquiry' : 'Feedback'} ${LABEL.en[item.status] || LABEL.en.pending} — ${item.title}`
         : `${item.kind === 'inquiry' ? '문의' : '피드백'} ${LABEL.ko[item.status] || LABEL.ko.pending} — ${item.title}`),
+      // 답 글 없이 단계만 바뀌면 «회신했습니다» 가 거짓이다(2026-12-15 — 답 없이 완료해도 그렇게 갔다). 바뀐 단계를 말한다.
       body: (lang) => (item.admin_response ? String(item.admin_response).slice(0, 300)
-        : (L(lang) === 'en' ? 'The PlanQ team has replied.' : '운영팀이 회신했습니다.')),
+        : (L(lang) === 'en' ? `Status changed to “${LABEL.en[item.status] || LABEL.en.pending}”.`
+          : `«${LABEL.ko[item.status] || LABEL.ko.pending}» 단계로 바뀌었습니다.`)),
       link: `/me/feedback?item=${item.id}`,   // 그 피드백이 바로 열리게(MyFeedbackPage ?item=) — 2026-12-14 알림 링크 점검
       ctaLabel: (lang) => (L(lang) === 'en' ? 'View my feedback' : '내역 보기'),
       actorUserId: actorUserId || null,

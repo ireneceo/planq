@@ -171,7 +171,7 @@
     "status": {
       "pending": "신규",
       "reviewing": "검토중",
-      "done": "처리됨",
+      "done": "완료",
       "wontfix": "보류",
       "queued": "진행대기",
       "in_progress": "반영중"
@@ -186,7 +186,9 @@
     "retry": "다시 불러오기",
     "approve": "승인 — 진행대기로",
     "approvedAt": "승인",
-    "flowHint": "접수 → 검토중 → 진행대기(승인) → 반영중 → 완료. 진행대기로 올린 것만 개발에 들어갑니다. 문의는 답하고 완료로 닫으면 됩니다.",
+    "flowHint": "접수 → 검토중 → 진행대기(승인) → 반영중 → 완료. 진행대기로 올린 것만 개발에 들어갑니다. 문의는 답을 쓰고 [답변 보내고 완료]를 누르면 사용자에게 답이 가고 닫힙니다.",
+    "flowHintDone": "완료된 건입니다. 답을 고쳐 [답변만 보내기]를 누르면 사용자에게 다시 알림이 갑니다. 다시 처리해야 할 때만 [다시 열기]를 누르세요.",
+    "flowHintWontfix": "보류된 건입니다. 답을 고쳐 [답변만 보내기]를 누르면 사용자에게 다시 알림이 갑니다. 다시 처리해야 할 때만 [다시 열기]를 누르세요.",
     "flowHintFollowup": "추가 문의는 원래 글의 단계를 따릅니다 — 개발이 필요하면 원래 글을 다시 열어 승인하세요.",
     "transitionError": {
       "review_required": "접수 건은 검토중을 먼저 거쳐야 진행대기로 올릴 수 있습니다.",
@@ -204,10 +206,20 @@
       "wontfix": "보류"
     },
     "moveAction_back": {
-      "reviewing": "다시 검토",
+      "reviewing": "다시 열기 — 검토중으로",
       "queued": "진행대기로 되돌리기"
     },
-    "saveReply": "답글만 저장 — 상태 그대로",
+    "saveReply": "답변만 보내기 — 단계 그대로",
+    "moveWithReply": {
+      "done": "답변 보내고 완료",
+      "wontfix": "답변 보내고 보류"
+    },
+    "moveNoReply": {
+      "done": "답변 없이 완료",
+      "wontfix": "답변 없이 보류"
+    },
+    "replied": "답변함",
+    "noReply": "답변 없음",
     "movedNotice": "#{{id}} → «{{status}}» 로 옮겼어요",
     "movedView": "보러 가기",
     "attachOpen": "{{name}} 크게 보기",

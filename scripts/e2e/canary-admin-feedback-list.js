@@ -188,6 +188,57 @@ async function run() {
       const noApprove = await page.evaluate(() => !document.querySelector('[data-testid="admin-feedback-approve"]') && !!document.querySelector('[data-testid="admin-feedback-save"]'));
       push('접수 건에는 [승인] 버튼이 없다(검토중을 먼저)', noApprove, noApprove ? 'ok' : '승인 버튼이 보인다');
 
+      // ⑥ 닫는 버튼이 «답이 가는지» 를 말한다 · 완료 건 «답변함/답변 없음» (2026-12-15 Irene «뭘 누르면 답변하고 문의가 닫히는 거지?»)
+      const typeReply = async (text) => {
+        await page.click('[aria-modal="true"] textarea', { clickCount: 3 }).catch(() => null);
+        await page.keyboard.press('Backspace');
+        if (text) await page.type('[aria-modal="true"] textarea', text);
+        await b.sleep(200);
+      };
+      const footer = () => page.evaluate(() => ({
+        save: (() => { const e = document.querySelector('[data-testid="admin-feedback-save"]'); return e ? { text: e.textContent.trim(), disabled: e.disabled } : null; })(),
+        done: (() => { const e = document.querySelector('[data-testid="admin-feedback-move-done"]'); return e ? e.textContent.trim() : null; })(),
+        reopen: (() => { const e = document.querySelector('[data-testid="admin-feedback-move-reviewing"]'); return e ? e.textContent.trim() : null; })(),
+      }));
+      await b.goto(page, `/admin/feedback?id=${pend.id}`);
+      await page.waitForSelector('[aria-modal="true"] textarea', { timeout: 15000 }).catch(() => null);
+      await typeReply('');
+      const empty = await footer();
+      await typeReply('canary reply');
+      const typed = await footer();
+      push('답 칸이 비면 [답변 없이 완료]·[답변만 보내기] 꺼짐 / 쓰면 [답변 보내고 완료]·켜짐',
+        empty.done === '답변 없이 완료' && empty.save && empty.save.disabled && typed.done === '답변 보내고 완료' && typed.save && !typed.save.disabled,
+        JSON.stringify({ empty, typed }));
+      const [dn] = await sequelize.query(
+        `INSERT INTO feedback_items (user_id, kind, category, priority, title, body, status, admin_response, is_popout, created_at, updated_at)
+         VALUES (?, 'inquiry', 'other', 'normal', ?, ?, 'done', NULL, 0, NOW(), NOW()), (?, 'inquiry', 'other', 'normal', ?, ?, 'done', '답', 0, NOW(), NOW())`,
+        { replacements: [uid, `${TAG} 완료 답없음`, `${TAG} 완료 답없음 본문`, uid, `${TAG} 완료 답있음`, `${TAG} 완료 답있음 본문`] });
+      await b.goto(page, `/admin/feedback?id=${dn}`);
+      await page.waitForSelector('[data-testid="admin-feedback-move-reviewing"]', { timeout: 15000 }).catch(() => null);
+      const doneF = await footer();
+      push('완료 건 — [다시 열기 — 검토중으로] · 답 없으면 [답변만 보내기] 꺼짐',
+        doneF.reopen === '다시 열기 — 검토중으로' && doneF.save && doneF.save.disabled, JSON.stringify(doneF));
+      for (const vp of WIDTHS) {
+        await page.setViewport(vp);
+        await b.goto(page, '/admin/feedback');
+        await page.waitForSelector('[data-testid="admin-feedback-row"]', { timeout: 15000 }).catch(() => null);
+        await page.evaluate(() => { const t = Array.from(document.querySelectorAll('button')).find((x) => /^완료/.test((x.textContent || '').trim())); if (t) t.click(); });
+        await page.waitForSelector('[data-testid="admin-feedback-replied"]', { timeout: 10000 }).catch(() => null);
+        await b.sleep(400);
+        const chips = await page.evaluate((tag) => {
+          const rows = Array.from(document.querySelectorAll('[data-testid="admin-feedback-row"]'));
+          const of = (title) => rows.find((r) => (r.textContent || '').includes(title));
+          const vis = (row, sel) => { const e = row && row.querySelector(sel); if (!e) return false; e.scrollIntoView({ block: 'center' }); const r = e.getBoundingClientRect(); const h = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return r.width > 0 && !!h && e.contains(h); };
+          const no = of(`${tag} 완료 답없음`); const yes = of(`${tag} 완료 답있음`);
+          const why = (row, sel) => { const e = row && row.querySelector(sel); if (!e) return row ? 'no-chip' : 'no-row'; const r = e.getBoundingClientRect(); const h = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return h ? (h.getAttribute('data-testid') || h.tagName + '.' + String(h.className).slice(0, 30)) : 'none'; };
+          return { noReply: vis(no, '[data-testid="admin-feedback-noreply"]'), replied: vis(yes, '[data-testid="admin-feedback-replied"]'),
+            rows: rows.length, hitNo: why(no, '[data-testid="admin-feedback-noreply"]'), url: location.search,
+            hScroll: document.documentElement.scrollWidth > window.innerWidth + 1 };
+        }, TAG);
+        push(`${vp.name} · 완료 탭 «답변 없음»/«답변함» 칩이 보인다 · 가로 넘침 없음`, chips.noReply && chips.replied && !chips.hScroll, JSON.stringify(chips));
+      }
+      await page.setViewport(WIDTHS[2]);
+
       // ③ 음성 대조군 — 목록 API 실패 → «불러오지 못했습니다»
       await page.setRequestInterception(true);
       const onReq = (req) => {
