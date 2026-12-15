@@ -1,0 +1,80 @@
+// scripts/e2e/lib/patrol-report.js — 버튼 순찰 보고서(사람이 읽는 판정) 쓰기 · 덩어리 사이 이어쓰기 (2026-12-15)
+//
+//   왜: 밤 순찰이 7환경(≈160분)을 한 프로세스로 돌며 메모리 자리표(planq-chrome)를 통째로 쥐어 작업방 빌드가 1시간 넘게
+//     줄에서 기다렸다(Irene 12-15 «이거 하나가 계속 몇 분 째 해결을 못하고 돌기만 하는 거야?»).
+//     → nightly-patrol.sh 가 환경 덩어리마다 run.js 를 따로 띄워 자리를 매번 내놓는다(낮은 일이라 기다리던 빌드가 먼저 들어감).
+//     그런데 보고서는 프로세스 메모리(report[])로 통째로 다시 써서 덩어리마다 앞 환경 결과를 덮었다 → 상태 파일(PATROL_STATE)에
+//     환경 결과를 쌓고, 보고서는 언제나 상태 전체로 다시 그린다.
+//   상태 파일 모양: { file, tStart, allEnvs[], meta{ownerRoutes, detailRoutes, missing[], clientRoutes, maxN}, report[], skipped[{env, reason}] }
+//   부르는 곳: canary-button-patrol.js(환경 하나 끝날 때마다) · nightly-patrol.sh(덩어리를 못 돌았을 때 «미측정» 을 적을 때 — CLI)
+//   CLI: node scripts/e2e/lib/patrol-report.js skip <상태 파일> <env,env> <이유>   (puppeteer·자리표를 부르지 않는다)
+const fs = require('fs');
+const path = require('path');
+
+const DIR = '/opt/planq/logs/patrol';
+const mins = (sec) => `${Math.floor(sec / 60)}분 ${sec % 60}초`;
+
+function readState(p) {
+  try { return JSON.parse(fs.readFileSync(p, 'utf8')); } catch { return null; }
+}
+
+function writeState(p, st) {
+  const tmp = `${p}.tmp`;
+  fs.writeFileSync(tmp, JSON.stringify(st));
+  fs.renameSync(tmp, p);
+}
+
+// 같은 환경이 두 번 있으면(덩어리가 자리표 «비켜 주기» 로 다시 돌았을 때) 나중 것만 남긴다
+function dedupe(rows) {
+  const m = new Map();
+  for (const r of rows) m.set(r.env, r);
+  return [...m.values()];
+}
+
+// 보고서 그리기 — done 은 «모든 환경이 결과 또는 미측정으로 채워졌나» 로 판정한다(덩어리 하나가 끝났다고 끝이 아니다)
+function render(st) {
+  const report = dedupe(st.report || []);
+  const skipped = (st.skipped || []).filter((s) => !report.some((r) => r.env === s.env));
+  const all = st.allEnvs && st.allEnvs.length ? st.allEnvs : report.map((r) => r.env);
+  const covered = report.length + skipped.length;
+  const done = covered >= all.length;
+  const m = st.meta || {};
+  const lines = [
+    `# 버튼 순찰 ${new Date().toISOString()}${done ? '' : ` — 도는 중(환경 ${covered}/${all.length} 끝남)`} · 걸린 시간 ${mins(Math.round((Date.now() - st.tStart) / 1000))}`,
+    `화면 ${m.ownerRoutes || 0}(상세 ${m.detailRoutes || 0} 포함${m.missing && m.missing.length ? ' · 못 고른 상세: ' + m.missing.join(',') : ''}) · 고객 화면 ${m.clientRoutes || 0} × 환경 ${all.join(', ')} · 화면당 최대 ${m.maxN || 0}개`,
+    '',
+  ];
+  // 환경 순서는 allEnvs 순서 그대로(돈 순서·미측정 섞여도 읽기 쉽게)
+  const order = (e) => { const i = all.indexOf(e); return i < 0 ? 999 : i; };
+  const rows = [...report.map((r) => ({ r })), ...skipped.map((s) => ({ s }))].sort((a, b) => order((a.r || a.s).env) - order((b.r || b.s).env));
+  for (const { r, s } of rows) {
+    if (s) { lines.push(`## ${s.env} — ⚪ 미측정(${s.reason})`, ''); continue; }
+    const fails = r.findings.filter((f) => f.severity === 'FAIL');
+    const warns = r.findings.filter((f) => f.severity === 'WARN');
+    lines.push(`## ${r.env} — 누름 ${r.clicked} · 연 창 ${r.openedJudged} · 막은 쓰기 ${r.blocked} · 요청 한도(429) ${r.r429 || 0} · 실패 ${fails.length} · 경고 ${warns.length} · ${mins(r.sec || 0)}`);
+    for (const f of [...fails, ...warns]) lines.push(`- [${f.severity}] ${f.route} · «${f.button}» · ${f.kind} — ${f.detail}`);
+    lines.push('');
+  }
+  try {
+    fs.mkdirSync(DIR, { recursive: true });
+    fs.writeFileSync(path.join(DIR, st.file), lines.join('\n'));
+  } catch { /* 보고서 실패는 판정에 영향 없음 */ }
+  return done;
+}
+
+module.exports = { readState, writeState, render, dedupe };
+
+if (require.main === module) {
+  const [cmd, p, envs, ...why] = process.argv.slice(2);
+  if (cmd !== 'skip' || !p || !envs) { console.error('사용: patrol-report.js skip <상태 파일> <env,env> <이유>'); process.exit(2); }
+  const st = readState(p);
+  if (!st) {
+    // 첫 덩어리부터 못 돌았다 — 상태 파일이 없으니 미측정만으로 보고서를 만든다
+    console.error(`[patrol-report] 상태 파일 없음 — 새로 만든다: ${p}`);
+  }
+  const s = st || { file: `patrol-${new Date().toISOString().slice(0, 10)}${process.env.PATROL_TAG ? '-' + process.env.PATROL_TAG : ''}.log`, tStart: Date.now(), allEnvs: (process.env.PATROL_ALL_ENVS || envs).split(','), meta: {}, report: [], skipped: [] };
+  s.skipped = s.skipped || [];
+  for (const e of envs.split(',')) if (!s.skipped.some((x) => x.env === e)) s.skipped.push({ env: e, reason: why.join(' ') || '이유 없음' });
+  writeState(p, s);
+  render(s);
+}

@@ -23,12 +23,15 @@ if (!process.env.PLANQ_MEM_SLOT && fs.existsSync(MEM_SLOT)) {
   // 운영 배포가 도는 중이면 자리를 잡기 **전에** 기다린다 — 자리를 쥔 채 기다리면 다른 방의 줄을 막는다.
   //   (run.js 는 스위트마다 다시 본다 — 도중에 시작한 배포용. 판정은 scripts/deploy-busy.sh 한 곳)
   spawnSync('/opt/planq/scripts/deploy-busy.sh', ['--wait', '5400', 'e2e:mem-slot'], { stdio: ['ignore', 'ignore', 'inherit'] });
-  const r = spawnSync(MEM_SLOT, ['run', 'planq-chrome', String(NEED_MB), '--', process.execPath, ...process.execArgv, ...process.argv.slice(1)], {
+  // PLANQ_MEM_SLOT_WAIT(초) — 줄에서 기다릴 최대 시간(기본 자리표 3600). 밤 순찰은 낮은 일(MEM_SLOT_LOW=1)이라 작업방 일 뒤에
+  //   서므로 더 오래 설 수 있다 — nightly-patrol.sh 가 남은 예산만큼 준다(2026-12-15). MEM_SLOT_LOW 는 env 그대로 넘어간다.
+  const waitArg = /^\d+$/.test(process.env.PLANQ_MEM_SLOT_WAIT || '') ? ['--wait', process.env.PLANQ_MEM_SLOT_WAIT] : [];
+  const r = spawnSync(MEM_SLOT, ['run', 'planq-chrome', String(NEED_MB), ...waitArg, '--', process.execPath, ...process.execArgv, ...process.argv.slice(1)], {
     stdio: 'inherit',
     env: { ...process.env, PLANQ_MEM_SLOT: '1' },
   });
   if (r.error) { console.error('[mem-slot] 자리표 실행 실패:', r.error.message); process.exit(1); }
-  if (r.status === 75) console.error('[mem-slot] planq-chrome — 메모리 자리표 차례가 안 와서 시험하지 않았다(우회하지 말 것). mem-slot status 로 확인');
+  if (r.status === 75) console.error('[mem-slot] planq-chrome — 메모리 자리표 차례가 안 와서 시험하지 않았다(우회하지 말 것 · 낮은 일이면 작업방 일 뒤라 오래 선다). mem-slot status 로 확인');
   process.exit(r.status === null ? 1 : r.status);
 }
 

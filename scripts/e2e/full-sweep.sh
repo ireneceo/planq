@@ -13,6 +13,9 @@
 #         SWEEP_SKIP=gdrivesync scripts/e2e/full-sweep.sh
 set -o pipefail
 cd /opt/planq || exit 1
+# 낮은 일 — 메모리 자리표 줄에서 작업방 일(빌드·시험) 뒤에 선다(2026-12-15 · 서버 mem-slot-low.list 에도 있지만 목록이 바뀌어도 유지).
+#   스위트마다 run.js 를 따로 띄우므로 스위트 사이에 자리를 내놓는다. 줄에서 오래 서서 75 로 끝난 스위트는 summary 에 «미측정».
+export MEM_SLOT_LOW=1
 D=${SWEEP_DATE:-$(date -u +%F)}
 OUT=logs/sweep/$D
 mkdir -p "$OUT"
