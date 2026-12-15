@@ -68,6 +68,8 @@ const whatsapp = {
 
 // 결과 분류: ours = 우리 설정 문제(인증·템플릿·한도) → 채널 30분 멈춤 · 그 밖 실패 = 받는 쪽/일시 문제
 async function postJson(url, body, headers, pickId) {
+  // 스테이징(운영 사본) 서버 — 메신저로 내보내지 않는다(utils/stagingSwitches · env 없으면 그대로)
+  if (require('../../utils/stagingSwitches').outboundDisabled()) throw new Error('outbound_disabled');
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
   try {

@@ -69,6 +69,8 @@ const { afterPermanentFailure } = require('./pushHealth');
 // 한 user 의 web push + 네이티브(APNs/FCM) 구독 모두에게 kind 별 발송 (fan-out).
 //   notify()/트리거/prefs/badge 계산은 무변경 — 이 함수의 말단만 kind 별로 갈라짐.
 async function sendPushToUser(userId, payload, opts = {}) {
+  // 스테이징(운영 사본) 서버 — 푸시를 내보내지 않는다(utils/stagingSwitches · env 없으면 그대로)
+  if (require('../utils/stagingSwitches').outboundDisabled()) return { sent: 0, total: 0 };
   const category = opts.category || null;
   const subs = await PushSubscription.findAll({
     where: { user_id: userId, expired_at: null },

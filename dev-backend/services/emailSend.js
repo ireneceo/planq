@@ -29,6 +29,8 @@ function deriveSmtpHost(imapHost) {
 
 // account 의 nodemailer transport 생성 (auth_type 분기). OAuth 토큰 만료 시 갱신 후 저장.
 async function buildTransport(account) {
+  // 스테이징(운영 사본) 서버 — 사용자 메일함으로 밖에 보내지 않는다(utils/stagingSwitches · env 없으면 그대로)
+  if (require('../utils/stagingSwitches').outboundDisabled()) throw new Error('outbound_disabled');
   if (account.auth_type === 'google_oauth') {
     let accessToken = decrypt(account.oauth_access_token_encrypted);
     const expiresAt = account.oauth_expires_at ? new Date(account.oauth_expires_at).getTime() : 0;

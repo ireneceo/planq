@@ -39,6 +39,8 @@ function getLogoAttachment() {
 }
 
 const getTransporter = () => {
+  // 스테이징(운영 사본) 서버 — 시스템 메일을 보내지 않는다(«SMTP 미설정» 과 같은 길 · env 없으면 그대로)
+  if (require('./../utils/stagingSwitches').outboundDisabled()) return null;
   if (transporter) return transporter;
   if (!process.env.SMTP_HOST || !process.env.SMTP_USER) {
     console.warn('SMTP not configured. Email sending disabled.');

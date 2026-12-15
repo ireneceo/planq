@@ -805,6 +805,11 @@ server.listen(PORT, BIND_HOST, () => {
   console.log(`PlanQ server running on ${BIND_HOST}:${PORT} (${process.env.NODE_ENV})`);
 });
 
+// ★ 스테이징(운영 사본) 서버는 예약 작업을 하나도 걸지 않는다 — env PLANQ_CRON_DISABLED=1 일 때만(utils/stagingSwitches ·
+//   docs/cue-agent/CUE_AGENT_DESIGN.md §5-2). env 가 없으면 아래 블록은 그대로 돈다. 블록 안 들여쓰기는 diff 를 줄이려고 그대로 둔다.
+const CRON_ENABLED = !require('./utils/stagingSwitches').cronDisabled();
+if (!CRON_ENABLED) console.warn('[staging] PLANQ_CRON_DISABLED=1 — 예약 작업을 걸지 않는다');
+if (CRON_ENABLED) {
 // 매일 00시(서버 로컬) — 업무 스냅샷 + 자체결제 cron (active→past_due→grace→demoted) + 매월 1일 보고서 + 정기청구 + 연체 정지
 const taskSnapshot = require('./services/task_snapshot');
 const billing = require('./services/billing');
@@ -1039,11 +1044,12 @@ require('./services/messenger/escalation').initMessengerEscalationCron();
 
 // SNS 자동 발송 cron (2분 단위) — .env SOCIAL_PUBLISH_ENABLED=1 일 때만 건다. 채널별 «자동 발송 준비됨» 이 켜진 계정만 집는다.
 require('./services/social/socialSender').initSocialSendCron();
+}   // if (CRON_ENABLED)
 
 // 채팅 자동 업무 추출 디바운스 트리거 + cron fallback (사이클 N+27)
 const taskExtractorScheduler = require('./services/taskExtractorScheduler');
 taskExtractorScheduler.setIo(io);
-taskExtractorScheduler.initCronFallback();
+if (CRON_ENABLED) taskExtractorScheduler.initCronFallback();
 
 // Graceful shutdown
 // ★ PM2 는 멈출·재시작할 때 기본 **SIGINT** 를 보낸다 — SIGTERM 만 받으면 이 정리를 한 번도 안 탔다.
