@@ -6,13 +6,21 @@
 // ★ «백업에 들어가는 것» 목록은 서버 manifest.coverage 와 같은 원천(services/exportSerializers INCLUDED_KEYS·EXCLUDED
 //   ↔ i18n common.trust.backupAreas·backupExcluded). 영역을 더하면 서버 목록과 i18n 을 같이 고친다.
 // ★ 껍데기는 기능 페이지와 공용(components/Landing/landingSections) — 새 디자인을 만들지 않는다.
+// ★ 2026-12-15 구조 — docs/PLATFORM_SECURITY_DESIGN.md §7-2(Fable 설계): 약속 → 보관 기준 → 두 겹 → 장치 → AI·백업·결제 → 한계.
+//   «보관 기준» 문구는 그 단계가 운영에 반영된 만큼만 쓴다(§7-2 표 «사실이 되는 때»). 연락처 카드는 4단계(90일 삭제) 뒤에 더한다.
+//   문구 키 ↔ 기준표(config/dataClassification) 대응은 가드 --category=dataclass 가 본다 — 문구가 실제보다 앞서 나가면 빨강.
+//   상단 메뉴 «보안»(2026-12-15 Irene «아예 상단에 따로 메뉴 있어도 될 이슈»).
 import { Link } from 'react-router-dom';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
 import LandingLayout from '../../components/Landing/LandingLayout';
-import { Container, SubHero, Eyebrow, Title, Sub, Group, GroupTitle, GroupDesc, SmallCard, SmallName, SmallLead, CtaBand, CtaTitle, CtaSub, CtaBtn } from '../../components/Landing/landingSections';
+import { Container, SubHero, Eyebrow, Title, Sub, Anchors, Anchor, Group, GroupTitle, GroupDesc, SmallCard, SmallName, SmallLead, CtaBand, CtaTitle, CtaSub, CtaBtn } from '../../components/Landing/landingSections';
 
 const PROMISES = ['export', 'keep', 'delete'] as const;
+const STANDARD = ['keys', 'secret', 'personal', 'content'] as const;
+const LAYERS = ['ours', 'yours'] as const;
+const LIMITS = ['body', 'server'] as const;
+const ANCHORS = ['standard', 'layers', 'promises', 'measures', 'more', 'limits'] as const;
 const MEASURES = ['transport', 'login', 'isolation', 'encryption', 'visibility', 'links', 'audit'] as const;
 const MORE = ['hosting', 'ai', 'backup', 'payment'] as const;
 // 서버 services/exportSerializers.js 의 INCLUDED_KEYS · EXCLUDED area 와 같은 순서
@@ -30,10 +38,42 @@ const SecurityPage: React.FC = () => {
           <Eyebrow>{t('securityPage.eyebrow')}</Eyebrow>
           <Title>{t('securityPage.title')}</Title>
           <Sub>{t('securityPage.sub')}</Sub>
+          <Anchors data-testid="security-anchors">
+            {ANCHORS.map((id) => <Anchor key={id} href={`#${id}`}>{t(`securityPage.anchors.${id}`)}</Anchor>)}
+          </Anchors>
         </Container>
       </SubHero>
 
-      <Group>
+      <Group id="standard" data-testid="security-standard">
+        <Container>
+          <GroupTitle>{t('securityPage.standard.title')}</GroupTitle>
+          <GroupDesc>{t('securityPage.standard.sub')}</GroupDesc>
+          <Grid2>
+            {STANDARD.map((k) => (
+              <SmallCard key={k} data-testid={`security-standard-${k}`}>
+                <SmallName>{t(`securityPage.standard.${k}.name`)}</SmallName>
+                <SmallLead>{t(`securityPage.standard.${k}.lead`)}</SmallLead>
+              </SmallCard>
+            ))}
+          </Grid2>
+        </Container>
+      </Group>
+
+      <Group id="layers" $bg="bg" data-testid="security-layers">
+        <Container>
+          <GroupTitle>{t('securityPage.layers.title')}</GroupTitle>
+          <Grid2>
+            {LAYERS.map((k) => (
+              <SmallCard key={k}>
+                <SmallName>{t(`securityPage.layers.${k}.name`)}</SmallName>
+                <SmallLead>{t(`securityPage.layers.${k}.lead`)}</SmallLead>
+              </SmallCard>
+            ))}
+          </Grid2>
+        </Container>
+      </Group>
+
+      <Group id="promises">
         <Container>
           <GroupTitle>{t('securityPage.promises.title')}</GroupTitle>
           <Grid3>
@@ -61,7 +101,7 @@ const SecurityPage: React.FC = () => {
         </Container>
       </Group>
 
-      <Group $bg="bg">
+      <Group id="measures" $bg="bg">
         <Container>
           <GroupTitle>{t('securityPage.measures.title')}</GroupTitle>
           <GroupDesc>{t('securityPage.measures.sub')}</GroupDesc>
@@ -76,7 +116,7 @@ const SecurityPage: React.FC = () => {
         </Container>
       </Group>
 
-      <Group>
+      <Group id="more">
         <Container>
           <Grid2>
             {MORE.map((k) => (
@@ -86,10 +126,19 @@ const SecurityPage: React.FC = () => {
               </SmallCard>
             ))}
           </Grid2>
-          <NotYet data-testid="security-not-yet">
-            <SmallName>{t('securityPage.notYet.name')}</SmallName>
-            <SmallLead>{t('securityPage.notYet.lead')}</SmallLead>
-          </NotYet>
+          <Limits id="limits" data-testid="security-limits">
+            <LimitsTitle>{t('securityPage.limits.title')}</LimitsTitle>
+            {LIMITS.map((k) => (
+              <NotYet key={k}>
+                <SmallName>{t(`securityPage.limits.${k}.name`)}</SmallName>
+                <SmallLead>{t(`securityPage.limits.${k}.lead`)}</SmallLead>
+              </NotYet>
+            ))}
+            <NotYet data-testid="security-not-yet">
+              <SmallName>{t('securityPage.notYet.name')}</SmallName>
+              <SmallLead>{t('securityPage.notYet.lead')}</SmallLead>
+            </NotYet>
+          </Limits>
           <Docs>
             <DocsTitle>{t('securityPage.docs.title')}</DocsTitle>
             <DocLink to="/privacy">{t('securityPage.docs.privacy')} →</DocLink>
@@ -137,8 +186,9 @@ const Chip = styled.span`
   border-radius: 999px; padding: 4px 12px;
 `;
 const ExList = styled.ul`margin: 0; padding-left: 18px; font-size: 0.8125rem; color: #475569; line-height: 1.7;`;
-const NotYet = styled.div`
-  margin-top: 24px; border: 1px dashed #CBD5E1; border-radius: 16px; padding: 20px 24px;
+const Limits = styled.div`margin-top: 40px; scroll-margin-top: 80px; display: flex; flex-direction: column; gap: 12px;`;
+const LimitsTitle = styled.h3`font-size: 1.25rem; font-weight: 700; color: #0F172A; margin: 0 0 4px;`;
+const NotYet = styled.div` border: 1px dashed #CBD5E1; border-radius: 16px; padding: 20px 24px;
   display: flex; flex-direction: column; gap: 6px;
   @media (max-width: 640px) { padding: 18px 16px; }
 `;

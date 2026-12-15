@@ -43,8 +43,11 @@ interface CompanyInfo {
 //   - /service 는 PlanQ 제품이 아니라 업무체계 컨설팅(워프로랩 스튜디오)이라 라벨을 «컨설팅» 으로.
 //     요금제와 합치지 않는다(2026-06-23 «끼워팔기 금지·합치지 말고 잇기») — 요금제 하단 밴드로 잇는다.
 //   도움말(/guide)은 같은 창(2026-10-12) — 랜딩과 같은 GNB·푸터를 단 페이지다. 앱 안의 문은 새 탭 그대로.
+//   - ★ «보안» 은 상단 메뉴에 따로(2026-12-15, Irene «우리 랜딩페이지의 보안 이라는 메뉴 넣고 … 아예 상단에 따로 메뉴 있어도 될 이슈»).
+//     B2B 구매자가 «기능» 다음에 찾는 것이 «자료를 맡겨도 되나» 라서 기능 바로 뒤. 바닥글 «보안·데이터 정책» 링크는 그대로 둔다.
 const NAV_ITEMS: { to: string; key: string }[] = [
   { to: '/features', key: 'nav.features' },
+  { to: '/security', key: 'nav.security' },
   { to: '/pricing', key: 'nav.pricing' },
   { to: '/service', key: 'nav.service' },   // 업무체계 설계·구축 컨설팅 (2026-08-24)
   { to: '/insights', key: 'nav.blog' },     // 별도 메뉴 — 위 주석
@@ -384,7 +387,7 @@ const GnbInner = styled.div`
   display: flex; align-items: center; justify-content: space-between;
   gap: 24px;
   /* 1024~1279 — «브랜드스토리» 라벨(«소개» 보다 길다)까지 한 줄에 들도록 간격만 줄인다. 항목은 숨기지 않는다 */
-  @media (max-width: 1279px) { gap: 8px; padding: 0 20px; }
+  @media (max-width: 1279px) { gap: 8px; padding: 0 16px; }
   @media (max-width: 640px) { padding: 0 16px; height: 56px; }
 `;
 const Gnb = styled.header<{ $transparent: boolean; $solid: boolean; $pill: boolean }>`
@@ -445,7 +448,9 @@ const NavItem = styled(NavLink)<{ $light: boolean }>`
   font-size: 0.875rem; font-weight: 500; white-space: nowrap;
   border-radius: 8px;
   transition: background 0.15s, color 0.15s;
-  @media (max-width: 1279px) { padding: 0 6px; }
+  /* 2026-12-15 «보안» 이 들어와 영어 머리줄이 1024·1280·1366 에서 오른쪽 끝을 넘었다(실측 1069/1024 · 1349/1280 · 1392/1366) — 라벨·항목은 그대로, 여백·글자만 */
+  @media (max-width: 1439px) { padding: 0 9px; }
+  @media (max-width: 1279px) { padding: 0 4px; font-size: 0.8125rem; }
   &:hover {
     background: ${p => p.$light ? 'rgba(255,255,255,0.08)' : '#F1F5F9'};
     color: ${p => p.$light ? '#FFFFFF' : '#0F172A'};
@@ -529,7 +534,9 @@ const ResTrigger = styled.button<{ $light: boolean; $active: boolean }>`
   font-size: 0.875rem; font-weight: 500; white-space: nowrap;
   border-radius: 8px;
   transition: background 0.15s, color 0.15s;
-  @media (max-width: 1279px) { padding: 0 6px; }
+  /* 2026-12-15 «보안» 이 들어와 영어 머리줄이 1024·1280·1366 에서 오른쪽 끝을 넘었다(실측 1069/1024 · 1349/1280 · 1392/1366) — 라벨·항목은 그대로, 여백·글자만 */
+  @media (max-width: 1439px) { padding: 0 9px; }
+  @media (max-width: 1279px) { padding: 0 4px; font-size: 0.8125rem; }
   &:hover {
     background: ${p => p.$light ? 'rgba(255,255,255,0.08)' : '#F1F5F9'};
     color: ${p => p.$light ? '#FFFFFF' : '#0F172A'};

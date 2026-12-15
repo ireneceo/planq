@@ -8,6 +8,7 @@ import { useTranslation } from 'react-i18next';
 import LandingLayout from '../../components/Landing/LandingLayout';
 import { useReveal } from '../../hooks/useReveal';
 import HomeBragGrid from '../../components/Landing/HomeBragGrid';
+import HomeSecurityBand from '../../components/Landing/HomeSecurityBand';
 import StandardModal from '../../components/Common/StandardModal';
 import YouTubeLite from '../../components/Common/YouTubeLite';
 import { useMarketingVideos } from '../../hooks/useMarketingVideos';
@@ -270,6 +271,8 @@ const HomePage: React.FC = () => {
               <TrustCite>— {t('trust.cite', 'PlanQ를 만든 이유')}</TrustCite>
             </TrustQuote>
           </Reveal>
+          {/* 보안 신뢰 띠 — components/Landing/HomeSecurityBand */}
+          <Reveal><HomeSecurityBand /></Reveal>
         </Container>
       </Section>
 

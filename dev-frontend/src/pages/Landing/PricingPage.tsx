@@ -9,7 +9,7 @@ import { useReveal } from '../../hooks/useReveal';
 const PLANS = ['free', 'starter', 'basic', 'pro'] as const;
 // 가입 화면 ?plan= — 무료는 혼자 체험(starter)으로 들어가 끝나면 무료로 내려온다(서버 trial.expireTrialToFree)
 const SIGNUP_PLAN: Record<typeof PLANS[number], string> = { free: 'starter', starter: 'starter', basic: 'basic', pro: 'pro' };
-const FAQ_KEYS = ['cancel', 'team', 'data', 'ownership', 'addon', 'enterprise'] as const;
+const FAQ_KEYS = ['cancel', 'team', 'data', 'ownership', 'secret', 'addon', 'enterprise'] as const;   // secret — 비밀 칸(2026-12-15 · PLATFORM_SECURITY_DESIGN §7-3)
 
 const Reveal: React.FC<{ children: React.ReactNode; as?: React.ElementType }> = ({ children, as = 'div' }) => {
   const ref = useReveal<HTMLElement>();

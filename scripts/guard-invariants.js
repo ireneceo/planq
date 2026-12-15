@@ -1683,6 +1683,16 @@ function checkDataClass() {
       words: [[/결제 연동 비밀값|payment integration secrets/i, ['businesses.portone_api_secret', 'businesses.popbill_secret_key', 'platform_settings.portone_webhook_secret']],
               [/비밀 칸|«비밀»|Secret field/i, ['kb_documents.custom_values', 'q_record_rows.values']],
               [/급여액|서명|목소리|signature|voice|pay,/i, ['business_members.monthly_salary', 'signature_requests.signature_image_b64']]] },
+    // /security «보관 기준» 구역(2026-12-15 · PLATFORM_SECURITY_DESIGN §7-2 장치) — 문구가 실제 저장보다 앞서 나가면 빨강.
+    //   'key:hash' = 그 칸은 해시여야 한다. 문구의 낱말에 따라 더 요구한다(«링크 토큰» 은 4단계 해시화 뒤에만 쓸 수 있다).
+    { key: 'standard.keys.lead', needs: ['email_accounts.imap_password_encrypted', 'external_connections.access_token_encrypted',
+      'businesses.stripe_secret_enc', 'businesses.portone_api_secret', 'businesses.popbill_secret_key',
+      'kb_documents.custom_values', 'q_record_rows.values', 'users.password_hash:hash'],
+      words: [[/API 토큰|API tokens/i, ['api_tokens.token_hash:hash']],
+              [/링크 토큰|link tokens/i, ['kb_documents.share_token:hash', 'posts.share_token:hash', 'files.share_token:hash']]] },
+    { key: 'standard.secret.lead', needs: ['kb_documents.custom_values', 'q_record_rows.values'], words: [] },
+    { key: 'standard.personal.lead', needs: ['payroll_people.bank_account_enc', 'payments.refund_account_enc'],
+      words: [[/급여액|서명|목소리|signature|voice|^Pay/i, ['business_members.monthly_salary', 'signature_requests.signature_image_b64', 'documents.signature_data']]] },
   ];
   for (const lang of ['ko', 'en']) {
     const lp = `${ROOT}/dev-frontend/public/locales/${lang}/landing.json`;
@@ -1693,7 +1703,10 @@ function checkDataClass() {
       if (typeof text !== 'string') { bad.push(`landing(${lang}) securityPage.${c.key} 없음`); continue; }
       const need = [...c.needs];
       for (const [re, cols] of c.words) if (re.test(text)) need.push(...cols);
-      for (const k of need) if (!COLUMNS[k] || COLUMNS[k].store !== 'enc') bad.push(`landing(${lang}) securityPage.${c.key} 가 암호화한다고 말하는데 기준표의 ${k} 는 ${COLUMNS[k] ? COLUMNS[k].store : '없음'}`);
+      for (const raw of need) {
+        const [k, want = 'enc'] = raw.split(':');
+        if (!COLUMNS[k] || COLUMNS[k].store !== want) bad.push(`landing(${lang}) securityPage.${c.key} 가 ${want === 'hash' ? '해시로 둔다' : '암호화한다'}고 말하는데 기준표의 ${k} 는 ${COLUMNS[k] ? COLUMNS[k].store : '없음'}`);
+      }
     }
   }
   report('dataclass', `자체 보안 기준표 (등록 ${Object.keys(COLUMNS).length} · 평문 대기 ${pending.length})`, bad.length === 0, bad);

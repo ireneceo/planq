@@ -14,7 +14,8 @@
     "app": "Get the app",
     "start": "Getting started",
     "resources": "Resources",
-    "directory": "Find a company"
+    "directory": "Find a company",
+    "security": "Security"
   },
   "hero": {
     "watchVideo": "Watch in 1 minute",
@@ -425,7 +426,7 @@
       "desc": "Tenant isolation, org permissions, data export, mobile install — built to production standards from day one.",
       "security": {
         "name": "Security · multi-tenant",
-        "lead": "Secure sign-in (short-lived tokens) · complete data separation between workspaces · change history · abuse and attack protection."
+        "lead": "Login protection · data separated per workspace · access keys and secret fields encrypted at rest · change history."
       },
       "i18n": {
         "name": "Multilingual (KO · EN)",
@@ -487,7 +488,7 @@
         "name": "Q info · Guide",
         "lead": "An information DB for what your team keeps reusing — accounts, contacts, pricing, policies, checklists — stored item by item. Product how-tos are right alongside.",
         "bullets": {
-          "0": "Add fields to organize items like a table · bulk CSV import · secret fields stay masked",
+          "0": "Add fields to organize it like a table · bulk upload by CSV · keep accounts and logins in \"Secret\" fields — encrypted, with a view log",
           "1": "Searchable product help, in English and Korean",
           "2": "Grounds Cue & mail AI replies"
         }
@@ -745,6 +746,10 @@
         "enterprise": {
           "q": "Is there an enterprise plan for larger teams?",
           "a": "Yes. For teams of more than 50 people or with special requirements, we arrange terms separately. Reach us through the contact page."
+        },
+        "secret": {
+          "q": "Can I keep sensitive things like passwords in PlanQ?",
+          "a": "Put them in a \"Secret\" field: they're stored encrypted, kept hidden, and every view is logged. A password typed into a chat or document is stored as ordinary content, so use a Secret field."
         }
       }
     },
@@ -1813,7 +1818,7 @@
       },
       "encryption": {
         "name": "Sensitive data encrypted at rest",
-        "lead": "Mail app passwords, connection tokens, Stripe integration secrets, payroll accounts and refund accounts are encrypted with AES-256 and never sent back to the screen or in responses."
+        "lead": "Mail app passwords, connection tokens, payment integration secrets, payroll and refund accounts, and \"Secret\" field values are encrypted with AES-256 and never sent back to the screen or in responses. The storage standard above lists exactly what is encrypted."
       },
       "visibility": {
         "name": "Visibility and security level per item",
@@ -1858,6 +1863,56 @@
     "hosting": {
       "name": "Where your data lives",
       "lead": "Service data is stored on IONOS SE cloud servers in Germany, with a daily database backup copy on a separate server. This overseas transfer is listed in Section 3 of our Privacy Policy."
+    },
+    "anchors": {
+      "standard": "Storage standard",
+      "layers": "Two layers",
+      "measures": "Measures",
+      "more": "AI · backup · payment",
+      "limits": "Limits",
+      "promises": "Export & deletion"
+    },
+    "standard": {
+      "title": "The storage standard PlanQ holds itself to",
+      "sub": "Separate from the visibility and level you choose, this is a standard PlanQ sets for each kind of information. Your settings can't lower it.",
+      "keys": {
+        "name": "Access keys",
+        "lead": "Mail passwords, connection tokens, payment keys and anything you put in a \"Secret\" field are encrypted with AES-256. Login passwords and API tokens are kept only as one-way hashes. None of it appears in screens, logs, AI or exports."
+      },
+      "personal": {
+        "name": "Information you can't change",
+        "lead": "Personal bank accounts for payroll and refunds are stored encrypted. We don't collect national ID or card numbers at all."
+      },
+      "content": {
+        "name": "Your content",
+        "lead": "Chats, documents and files are kept separately per workspace and open only within the visibility you set."
+      },
+      "secret": {
+        "name": "\"Secret\" fields",
+        "lead": "Values in Q info and table \"Secret\" fields stay hidden and open only when you press \"Show\". Every view is logged with who and when."
+      }
+    },
+    "layers": {
+      "title": "Two layers of protection",
+      "ours": {
+        "name": "What PlanQ always does",
+        "lead": "A storage standard per kind of information, workspace separation, encrypted transport and change history. These can't be turned off."
+      },
+      "yours": {
+        "name": "What you decide",
+        "lead": "Visibility (only me, project, team, everyone) and level (general, internal, confidential) for each item. Raising the level blocks external links and narrows who can see it."
+      }
+    },
+    "limits": {
+      "title": "The limits, stated plainly",
+      "body": {
+        "name": "Content isn't encrypted field by field",
+        "lead": "Chats, documents and mail bodies must be readable by search, AI and translation, so they aren't encrypted field by field. Put passwords in a \"Secret\" field, not in a chat."
+      },
+      "server": {
+        "name": "What our encryption covers",
+        "lead": "Encryption keys are kept by PlanQ's server, apart from the data. This keeps encrypted values unreadable if a database or backup leaks; it is not end-to-end encryption locked with a password only you know."
+      }
     }
   },
   "comparePages": {
@@ -2325,5 +2380,12 @@
         ]
       }
     }
+  },
+  "homeSecurity": {
+    "title": "How we protect your company data",
+    "encrypt": "Passwords and connections stored encrypted",
+    "isolate": "Separated per workspace, checked every night",
+    "export": "Download everything as a ZIP anytime",
+    "link": "See our security policy →"
   }
 }
