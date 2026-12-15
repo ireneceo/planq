@@ -1,0 +1,132 @@
+// canary-dashboard-upgrade — 대시보드 업그레이드 · 통계 PDF 버튼 화면 실측 (2026-12-15)
+//
+//   Irene: «대시보드 … 통계에서 의미있는 것 · 역할별 · 할일목록 잘 표시 · 좌우 빈공간 별로 없게» · «통계들 메뉴에 … pdf 도 다운로드»
+//   잰다(폭 3개 1440·820·390, 역할 owner·member1):
+//     ① 가로 스크롤 0 ② 숫자 띠 4칸이 보이고 손가락이 닿는다(elementFromPoint) · 띠 칸 높이 집합 하나
+//     ③ 1440 에서 2칸(확인 필요 카드와 일정 카드가 같은 줄) · 820·390 은 1칸
+//     ④ «확인 필요» 띠 숫자 == /api/dashboard/todo total (배지 계약)
+//     ⑤ owner 는 «이번 달 회사 현황» 카드 있음 · member 는 카드 0 + dashboard-kpis 호출 0회
+//     ⑥ /stats/overview 머리 «PDF 보고서» 가 보이고 닿는다 · 누르면 PDF 응답(200 application/pdf)
+//   양성 대조군: 2칸 그리드를 1칸으로 강제하면 ③ 판정이 뒤집히는가.
+require('./lib/mem-slot');
+const { launch, login, sleep, BASE } = require('./lib/browser');
+
+const WIDTHS = [[1440, 900], [820, 1180], [390, 844]];
+const ROLES = [
+  { key: 'owner', email: 'owner@test.planq.kr' },
+  { key: 'member', email: 'member1@test.planq.kr' },
+];
+
+async function measure(page) {
+  return page.evaluate(() => {
+    const q = (s) => document.querySelector(s);
+    const reach = (el) => {
+      if (!el) return 'missing';
+      el.scrollIntoView({ block: 'center' });
+      const r = el.getBoundingClientRect();
+      if (r.width < 4 || r.height < 4) return 'zero';
+      const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      return hit && (hit === el || el.contains(hit)) ? 'ok' : `covered:${hit ? hit.tagName : 'null'}`;
+    };
+    const band = q('[data-testid="dashboard-kpi-band"]');
+    const cells = band ? [...band.children] : [];
+    const todo = q('[data-testid="dashboard-todo"]');
+    // 오른쪽 칸 맨 위 카드 — 대표는 회사 현황, 멤버는 일정
+    const ev = q('[data-testid="dashboard-company"]') || q('[data-testid="dashboard-events"]');
+    const tr = todo && todo.getBoundingClientRect(); const er = ev && ev.getBoundingClientRect();
+    const scroller = document.scrollingElement;
+    const overflowX = [...document.querySelectorAll('main, [data-page-scroll], body')].some((n) => n.scrollWidth > n.clientWidth + 1);
+    return {
+      overflowX: overflowX || scroller.scrollWidth > scroller.clientWidth + 1,
+      bandCells: cells.length,
+      bandReach: cells.map(reach),
+      bandHeights: [...new Set(cells.map((c) => Math.round(c.getBoundingClientRect().height)))],
+      inboxNum: (q('[data-testid="dashboard-inbox-card"]')?.querySelector('div:nth-child(2)')?.textContent || '').trim(),
+      twoCol: !!(tr && er && Math.abs(tr.top - er.top) < 4 && er.left > tr.right),
+      company: !!q('[data-testid="dashboard-company"]'),
+      todoW: tr ? Math.round(tr.width) : 0,
+      myweek: reach(q('[data-testid="dashboard-myweek"]')),
+    };
+  });
+}
+
+async function run() {
+  let fail = 0;
+  const ok = (name, cond, msg) => { if (!cond) fail++; console.log(`${cond ? '✓' : '✗'} ${name} — ${msg}`); };
+  for (const role of ROLES) {
+    for (const [w, h] of WIDTHS) {
+      const { browser, page } = await launch();
+      try {
+        await page.setViewport({ width: w, height: h });
+        const kpiCalls = [];
+        page.on('request', (r) => { if (r.url().includes('/dashboard-kpis')) kpiCalls.push(r.url()); });
+        await login(page, { email: role.email, password: 'Test1234!' });
+        await page.goto(BASE + '/dashboard', { waitUntil: 'networkidle2' });
+        await page.waitForSelector('[data-testid="dashboard-kpi-band"]', { timeout: 20000 });
+        await sleep(1500);
+        // 확인 필요 숫자가 다 읽힐 때까지(로딩 중 «—») 최대 15초
+        await page.waitForFunction(() => { const t = (document.querySelector('[data-testid="dashboard-inbox-card"] div:nth-child(2)')?.textContent || '').trim(); return t && t !== '—'; }, { timeout: 15000 }).catch(() => null);
+        const m = await measure(page);
+        const total = await page.evaluate(async (email) => {
+          try {
+            const l = await (await fetch('/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'include', body: JSON.stringify({ email, password: 'Test1234!' }) })).json();
+            const r = await fetch('/api/dashboard/todo?business_id=6', { headers: { Authorization: 'Bearer ' + l.data.token, 'X-Workspace-Id': '6' } });
+            return (await r.json()).data?.total;
+          } catch { return null; }
+        }, role.email);
+        const tag = `${role.key} ${w}`;
+        ok(`${tag} 가로 스크롤`, !m.overflowX, m.overflowX ? '있음' : '0');
+        ok(`${tag} 띠 4칸 닿음`, m.bandCells === 4 && m.bandReach.every((x) => x === 'ok'), JSON.stringify(m.bandReach));
+        ok(`${tag} 띠 칸 높이 집합`, m.bandHeights.length === 1, JSON.stringify(m.bandHeights));
+        ok(`${tag} 2칸 배치`, w >= 1200 ? m.twoCol : !m.twoCol, `twoCol=${m.twoCol} todoW=${m.todoW}`);
+        ok(`${tag} 이번 주 내 업무 카드`, m.myweek === 'ok', m.myweek);
+        if (total != null) ok(`${tag} 확인 필요 숫자 == todo total`, String(total) === m.inboxNum, `${m.inboxNum} vs ${total}`);
+        else console.log(`· ${tag} todo total 직접 조회 생략(토큰 없음) — 띠 숫자 ${m.inboxNum}`);
+        if (role.key === 'owner') ok(`${tag} 회사 현황 카드`, m.company, String(m.company));
+        else ok(`${tag} 회사 현황 없음 + 호출 0`, !m.company && kpiCalls.length === 0, `card=${m.company} calls=${kpiCalls.length}`);
+
+        if (w === 1440 && role.key === 'owner') {
+          // 양성 대조군 — 2칸 그리드를 1칸으로 강제하면 판정이 뒤집혀야 한다
+          await page.evaluate(() => {
+            const todo = document.querySelector('[data-testid="dashboard-todo"]');
+            const grid = todo.parentElement.parentElement; grid.style.gridTemplateColumns = 'minmax(0,1fr)';
+          });
+          const m2 = await measure(page);
+          ok('대조군: 1칸 강제 시 2칸 판정 뒤집힘', m2.twoCol === false, `twoCol=${m2.twoCol}`);
+        }
+
+        // ⑥ 통계 PDF 버튼 (owner 만 — 멤버도 insights read 지만 한 번이면 된다)
+        if (role.key === 'owner') {
+          await page.goto(BASE + '/stats/overview?range=30d', { waitUntil: 'networkidle2' });
+          await page.waitForSelector('[data-testid="stats-pdf-report"]', { timeout: 20000 });
+          const reach = await page.evaluate(() => {
+            const el = document.querySelector('[data-testid="stats-pdf-report"]');
+            const r = el.getBoundingClientRect();
+            const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+            return { ok: !!hit && (hit === el || el.contains(hit)), w: Math.round(r.width), h: Math.round(r.height), right: Math.round(r.right), vw: innerWidth };
+          });
+          ok(`${tag} PDF 버튼 닿음`, reach.ok && reach.right <= reach.vw, JSON.stringify(reach));
+          const respP = page.waitForResponse((r) => r.url().includes('/overview/pdf'), { timeout: 30000 });
+          await page.click('[data-testid="stats-pdf-report"]');
+          const resp = await respP;
+          ok(`${tag} PDF 응답`, resp.status() === 200 && (resp.headers()['content-type'] || '').includes('application/pdf'), `${resp.status()} ${resp.headers()['content-type']}`);
+          await sleep(500);
+          const errText = await page.evaluate(() => document.querySelector('[data-testid="stats-pdf-report"]')?.parentElement?.querySelector('[role="alert"]')?.textContent || '');
+          ok(`${tag} 실패 문구 없음`, !errText, errText || 'none');
+          await page.screenshot({ path: `/home/irene/.claude/jobs/1b743170/tmp/stats-${w}.png` });
+        }
+        await page.goto(BASE + '/dashboard', { waitUntil: 'networkidle2' });
+        await page.waitForSelector('[data-testid="dashboard-kpi-band"]');
+        await sleep(1200);
+        await page.screenshot({ path: `/home/irene/.claude/jobs/1b743170/tmp/dash-${role.key}-${w}.png`, fullPage: false });
+      } catch (e) {
+        fail++; console.log(`✗ ${role.key} ${w} 실행 오류 — ${e.message}`);
+      } finally {
+        await browser.close();
+      }
+    }
+  }
+  console.log(fail ? `\n✗ ${fail}건 실패` : '\n✓ 전부 통과');
+  process.exit(fail ? 1 : 0);
+}
+run();

@@ -161,3 +161,44 @@ export function groupByPriority(items: TodoItem[]): Record<TodoPriority, TodoIte
 }
 
 export const PRIORITY_LIST = PRIORITY_ORDER;
+
+// ── 대시보드 업그레이드 (2026-12-15 · Fable 설계) ──
+// 대표·관리자 «이번 달 회사 현황» — 통계 개요·재무 탭과 같은 함수로 센 숫자(GET /api/stats/:biz/dashboard-kpis).
+export interface DashboardKpis {
+  period: { from: string; to: string };
+  prev_period: { from: string; to: string };
+  home_currency: string;
+  revenue: { value: number; prev: number; by_currency?: Record<string, number> };
+  receivable: { value: number; overdue_count: number; by_currency?: Record<string, number> };
+  active_projects: { value: number };
+  new_clients: { value: number };
+}
+export async function fetchDashboardKpis(businessId: number): Promise<DashboardKpis> {
+  const res = await apiFetch(`/api/stats/${businessId}/dashboard-kpis`);
+  const json = await res.json();
+  if (!res.ok || !json.success) throw new Error(json.message || `HTTP ${res.status}`);
+  return json.data as DashboardKpis;
+}
+
+// 이번 주 내 업무 — Q task «이번 주» 와 같은 정본 집합(GET /api/tasks/my-week). 대시보드는 필요한 칸만 읽는다.
+export interface MyWeekTaskLite {
+  id: number;
+  title: string;
+  status: string;
+  due_date?: string | null;
+  progress_percent?: number | null;
+  assignee_id?: number | null;
+  Project?: { id: number; name: string } | null;
+}
+export interface MyWeekLite {
+  today: string;
+  capacity: { weekly?: number; weekly_effective?: number } | null;
+  summary: { total_tasks: number; total_estimated: number; total_actual: number; total_remaining: number };
+  tasks: MyWeekTaskLite[];
+}
+export async function fetchMyWeek(businessId: number): Promise<MyWeekLite> {
+  const res = await apiFetch(`/api/tasks/my-week?business_id=${businessId}`);
+  const json = await res.json();
+  if (!res.ok || !json.success) throw new Error(json.message || `HTTP ${res.status}`);
+  return json.data as MyWeekLite;
+}

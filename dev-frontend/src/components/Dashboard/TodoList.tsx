@@ -40,7 +40,8 @@ const IconLeave = () => (<svg width="14" height="14" viewBox="0 0 24 24" fill="n
 const IconSale = () => (<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>);
 const IconChevron = () => (<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="9 18 15 12 9 6"/></svg>);
 
-function TypeIcon({ type }: { type: TodoItem['type'] }) {
+// 대시보드 «확인 필요» 미리보기도 같은 아이콘을 쓴다(새로 그리지 않는다 — ui-components.md)
+export function TypeIcon({ type }: { type: TodoItem['type'] }) {
   if (type === 'task') return <IconTask />;
   if (type === 'event') return <IconEvent />;
   if (type === 'invite') return <IconInvite />;

@@ -11,7 +11,7 @@ const { Department, Team, BusinessMember, User, Task } = require('../models');
 const { authenticateToken } = require('../middleware/auth');
 const { successResponse, errorResponse } = require('../middleware/errorHandler');
 const { getUserScope, isMemberOrAbove } = require('../middleware/access_scope');
-const { todayInTz, mondayOfDateStr } = require('../utils/datetime');
+const { todayInTz, mondayOfDateStr, tzOffsetOf } = require('../utils/datetime');
 const { logAudit, auditDiff } = require('../services/auditService');
 
 const ACTIVE_STATUS = { [Op.notIn]: ['completed', 'canceled'] };
@@ -288,7 +288,9 @@ router.get('/:businessId/overview', authenticateToken, async (req, res, next) =>
 
     const [activeTasks, doneThisWeek, overdue, allForBreakdown] = await Promise.all([
       Task.count({ where: { ...taskWhere, status: ACTIVE_STATUS } }),
-      Task.count({ where: { ...taskWhere, status: 'completed', updated_at: { [Op.gte]: new Date(`${weekStartStr}T00:00:00+09:00`) } } }),
+      // «이번 주 완료» = 완료 시각(completed_at)이 워크스페이스 시간대 월요일 0시 이후. 옛 updated_at·+09:00 고정은
+      //   지난주 완료 업무에 댓글만 달아도 세고 다른 시간대를 무시했다(2026-12-15 Fable 설계 확정).
+      Task.count({ where: { ...taskWhere, status: 'completed', completed_at: { [Op.gte]: new Date(`${weekStartStr}T00:00:00${tzOffsetOf(tz)}`) } } }),
       Task.count({ where: { ...taskWhere, status: ACTIVE_STATUS, due_date: { [Op.lt]: todayStr } } }),
       Task.findAll({ where: taskWhere, attributes: ['assignee_id', 'status', 'due_date'], raw: true }),
     ]);

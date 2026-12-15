@@ -1,7 +1,7 @@
 {
   "title": "Dashboard",
   "help": {
-    "body": "The dashboard gathers your inbox (needs action), today's schedule, and in-progress work in one place. Tap a card to jump to that menu.",
+    "body": "The dashboard shows your numbers first — items needing attention, this week’s tasks, overdue work and workload — then your to-dos, schedule and notifications. Owners and admins also see this month’s collections and receivables. Click any card to open that menu.",
     "cuePrefill": "Explain how the dashboard's inbox, today's schedule, and needs-action cards are organized"
   },
   "comingSoon": "Coming soon. Billing summary and analytics cards will appear here.",
@@ -24,16 +24,19 @@
   "preview": {
     "viewAll": "View all →",
     "todo": {
-      "title": "Inbox preview",
+      "title": "Needs your attention",
       "empty": "No items to review",
       "today": "Today"
     },
     "events": {
       "title": "This week",
-      "empty": "No upcoming events"
+      "empty": "No upcoming events",
+      "tomorrow": "Tomorrow",
+      "allDay": "All day"
     },
     "notifications": {
-      "title": "Recent notifications"
+      "title": "Recent notifications",
+      "empty": "No new notifications"
     }
   },
   "todo": {
@@ -348,5 +351,30 @@
         "why": "Bring clients into the flow your team already runs. Client requests and invoices attach to the same project."
       }
     }
+  },
+  "kpi": {
+    "myWeek": "My tasks this week",
+    "myWeekRemain": "{{h}}h left",
+    "overdue": "Overdue",
+    "overdueSub": "My tasks past due",
+    "load": "Workload this week",
+    "loadSub": "Est. {{est}}h / available {{cap}}h"
+  },
+  "myWeek": {
+    "title": "My tasks this week",
+    "empty": "No tasks for this week",
+    "late": "Late",
+    "noDue": "No due date"
+  },
+  "money": {
+    "title": "Company this month",
+    "viewStats": "View stats",
+    "revenue": "Collected",
+    "plusForeign": "+foreign",
+    "prevMonth": "Last month {{amount}}",
+    "receivable": "Receivables",
+    "overdueCount": "{{n}} overdue",
+    "activeProjects": "Active projects",
+    "newClients": "New clients this month"
   }
 }
