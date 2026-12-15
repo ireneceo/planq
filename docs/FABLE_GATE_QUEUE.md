@@ -1,5 +1,9 @@
 # Fable 게이트 대기열 → **판정 기록 보관소** (2026-10-08 부터)
 
+### 2026-12-15 안내방 팀 공용 → 사람마다 1:1 — 설계 결정(decision) — 방 fe65e7fd · **VERDICT: PER-USER**
+- 정본 `docs/GUIDE_ROOM_PER_USER_DESIGN.md`. 근거: dev 133방 중 사람 2명 이상 1개 · Cue 문맥이 남의 질문과 섞임 · 끄기가 방 전체 · 멤버는 사실상 방 없음.
+- Irene 결정 2개(대표가 멤버 방 보기 «아니오» · 공용 옛 방은 대표 방으로 «예») 뒤 구현. 완료 검증은 Fable 대상.
+
 ### 2026-12-15 문의 끝까지 자동 — AI 승인·inquiry-probe 완료 검증(gate) — 방 086628d8 · **VERDICT: PASS** (독립 실호출 56/56 · 차단 0 · 비차단 1 반영)
 - 설계(design) DESIGN: FIX A~M → 반영(docs/FEEDBACK_APPROVAL_DESIGN.md §12). 완료 검증 비차단 1(보류 건 다시 열기 옆문) → feedback-reply `--allow-wontfix` 로 막음.
 - 남김: H·I 는 스크립트에서만 강제(호출자 늘면 서비스로) · 판정·쓰기 사이 새 추가 문의 · responded_via(다음).
