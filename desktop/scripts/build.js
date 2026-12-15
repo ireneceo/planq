@@ -68,8 +68,8 @@ for (const f of fs.readdirSync(path.join(ROOT, 'src'))) {
   fs.writeFileSync(path.join(STAGE, 'src', f), code);
 }
 fs.copyFileSync(path.join(ROOT, 'build', 'icon.png'), path.join(STAGE, 'build', 'icon.png'));
-// 맥 독·런치패드 아이콘 — 애플 격자(824 둥근 사각형 꽉 채움) 그림. 투명 Q 만 넣으면 macOS 26 이 회색 상자 안에 작게 넣는다(scripts/make-mac-icon.js)
-fs.copyFileSync(path.join(ROOT, 'build', 'icon-mac.png'), path.join(STAGE, 'build', 'icon-mac.png'));
+// 맥 독·런치패드 아이콘 — Icon Composer 묶음(scripts/make-mac-icon.js). 옛 .icns 만 넣으면 macOS 26 이 회색 판(아이콘 감옥) 안에 줄여 넣는다
+fs.cpSync(path.join(ROOT, 'build', 'PlanQ.icon'), path.join(STAGE, 'build', 'PlanQ.icon'), { recursive: true });
 fs.copyFileSync(path.join(ROOT, 'build', 'entitlements.mac.plist'), path.join(STAGE, 'build', 'entitlements.mac.plist'));   // 맥 서명 권한(마이크)
 if (STORE) {
   // Store 타일 그림(build/appx — scripts/make-appx-assets.js) · 자동 실행 StartupTask
@@ -101,7 +101,9 @@ const config = {
   mac: {
     target: [{ target: 'dmg', arch: ['universal'] }, { target: 'zip', arch: ['universal'] }],   // zip 은 자동 업데이트용
     category: 'public.app-category.productivity',
-    icon: 'build/icon-mac.png',   // 1024 — electron-builder 가 .icns 로 바꾼다(윈도우·트레이는 build/icon.png 그대로)
+    // Icon Composer(.icon) — electron-builder 가 actool(Xcode 26+)로 Assets.car(macOS 26 새 아이콘) + icon.icns(옛 macOS) 를 둘 다 넣는다.
+    //   Xcode 26 미만 맥에서는 «Is Xcode 26 or higher installed?» 로 멈춘다(codemagic.yaml desktop-mac 은 xcode: latest). 윈도우·트레이는 build/icon.png 그대로
+    icon: 'build/PlanQ.icon',
     hardenedRuntime: true,
     // 서명·공증 때만 의미가 있다 — 마이크 권한(audio-input)이 없으면 서명한 앱에서 Q note 녹음이 막힌다.
     entitlements: 'build/entitlements.mac.plist',
@@ -161,6 +163,19 @@ execFileSync(bin, [`--${STORE ? 'win' : target}`, '--projectDir', STAGE, '--conf
 
 // ── 4) 시험 표면 0 확인 ──
 execFileSync(process.execPath, [path.join(__dirname, 'check.js'), STORE ? 'win-store' : target, config.directories.output], { stdio: 'inherit' });
+// ── 4-1) 맥 아이콘 확인 — macOS 26 새 아이콘(Assets.car + CFBundleIconName)이 실제로 들어갔는가(서명 여부와 상관없이) ──
+if (target === 'mac' && process.platform === 'darwin') {
+  const out = config.directories.output;
+  const apps = fs.readdirSync(out).filter((d) => d.startsWith('mac')).map((d) => path.join(out, d, 'PlanQ.app')).filter((p) => fs.existsSync(p));
+  for (const app of apps) {
+    const plist = require('child_process').spawnSync('plutil', ['-extract', 'CFBundleIconName', 'raw', path.join(app, 'Contents', 'Info.plist')], { encoding: 'utf8' });
+    const car = fs.existsSync(path.join(app, 'Contents', 'Resources', 'Assets.car'));
+    const icns = fs.existsSync(path.join(app, 'Contents', 'Resources', 'icon.icns'));
+    const ok = plist.status === 0 && plist.stdout.trim() === 'Icon' && car && icns;
+    console.log(`[desktop-mac-icon] ${path.basename(path.dirname(app))}: CFBundleIconName=${(plist.stdout || '').trim() || '없음'} · Assets.car ${car ? '있음' : '없음'} · icon.icns ${icns ? '있음' : '없음'} → ${ok ? 'OK' : 'FAIL'}`);
+    if (!ok) process.exit(1);
+  }
+}
 // ── 5) 맥 서명·공증 확인 — 로그에 «서명됨·공증 붙음·Gatekeeper 통과» 를 남긴다(맥 장비에서만) ──
 if (target === 'mac' && process.platform === 'darwin' && env.CSC_LINK) {
   const out = config.directories.output;
