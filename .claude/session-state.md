@@ -9,6 +9,15 @@
 
 
 
+### ✅ 문의 끝까지 자동 연결 — inquiry-probe · AI 승인 · 첫 답장 keep (방 086628d8 · 2026-12-15 · [Fable] 설계 FIX 반영·완료 검증 · [Opus] 구현)
+- 무엇: Server 방이 넘긴 일 — Irene 12-15 «문의가 들어오면 일단 답변 … 알아서 승인하고 위 요청대로 해줘»(10-22 «플랫폼관리자 승인 뒤에만» 을 바꿈). 상황판 설계 ~/dev-server/INQUIRY_AUTO_FLOW.md.
+- ① `dev-backend/scripts/inquiry-probe.js`(+`.sql`·selftest 10) — 운영 읽기 전용, 번호·시각만(고객 글·이름·메일 칸 조회 안 함) · ref `fb#`/`landing#` · lastBy customer|staff. 운영 실제 실행 {"ok":true,"items":[]}(지금 열린 건 0). **inquiry-probe 준비됨.**
+- ② AI 승인 `scripts/feedback-ai-approve.js`(관리자 [승인] 과 같은 `respondToFeedback` — aiApproval 경로) · 칸 `approved_via`·`approval_note` · 관리자 화면 «AI 승인» 칩+메모 · 설계 `docs/FEEDBACK_APPROVAL_DESIGN.md` §12. 운영 `migrate-feedback-ai-approval.js` 배포 슬롯.
+- ③ `feedback-reply.js` `"status":"keep"`(답만) · 승인 거절 · wontfix 는 `--allow-wontfix`. 손님 문의(landing)는 AI 발송 길 없음 → 처리 방 no-path(Fable 승인).
+- ④ 문서: 개발시작 1-B ★★(12-15 지시·예민 목록·«끝까지 자동» 이 맡은 번호 다시 시작 안 함) · 개발완료 7-B · CLAUDE.md 답글 길 · rules/org-feedback.
+- 자체 검증: 실호출 35/35 · build EXIT 0 · guard 95/96(⚠ 문서 신선도만) · health-check 107/107 · 화면 3폭 칩 보임. 확인용 `fb#4009`(dev).
+- 운영 반영: 다음 배포 때 — 그 전엔 AI 승인 스크립트가 운영에서 exit 2(처리 방은 상태 두고 단계만 올림).
+
 ### ✅ 한도에 걸렸을 때 해결 방법 안내 · 오래된 파일 한 번에 정리 (방 6d6c9a35 · 2026-12-15 · [Fable] 설계·완료 검증 PASS · [Opus] 구현)
 - 무엇: Irene «용량·AI·각종 한도에 부딪히면 해결 방법 안내 — 돈 아끼세요 · 오래된 파일 기간 골라 한 번에 삭제 · Drive 연결 추천 · AI 없이 쓰는 법 · 최소 결제 안내(개발됐나 확인) · 멤버 한도면 고객/프리랜서로 · fable 검토»
 - 한도 창(`LimitReachedDialog`)에 «돈 아끼세요 — 결제 전에» 카드 ≤3: 저장 공간(오래된 파일 정리[대표] · Drive 연결) / Cue·녹음(AI 없이 쓰는 법 · 다시 채워지는 날) / 멤버(프리랜서로 등록 → `/sale?tab=clients&new=1&kind=freelancer`). 결제 줄은 «한 묶음 추가» 표현. 앱은 결제 머리말 숨김. 대시보드 사용량 경고(저장 공간)에도 정리·Drive 줄.

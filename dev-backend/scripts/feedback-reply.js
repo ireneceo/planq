@@ -52,6 +52,8 @@ if (!file) { console.error('사용: node scripts/feedback-reply.js <replies.json
     // 옆문 막기(2026-12-15 Fable K) — 이 스크립트의 행위자는 «첫 플랫폼관리자» 라 승인하면 사람으로 꾸며진다.
     //   승인은 관리자 화면 또는 scripts/feedback-ai-approve.js · 거절(wontfix)은 Irene 이 정한 것만(--allow-wontfix).
     if (r.status === 'queued' && item.status !== 'queued' && !item.approved_at) { console.log(`#${id} 거절 — 승인은 이 스크립트로 하지 않는다(관리자 화면 또는 feedback-ai-approve.js)`); continue; }
+    // 사람이 보류한 건을 다시 여는 것도 Irene 결정이다(Fable 완료 검증 비차단 1 — 다시 열고 AI 승인으로 이어지는 두 명령 길)
+    if (item.status === 'wontfix' && r.status !== 'wontfix' && !ALLOW_WONTFIX) { console.log(`#${id} 거절 — 보류된 건을 다시 여는 것은 Irene 이 정한 것만: --allow-wontfix`); continue; }
     if (r.status === 'wontfix' && item.status !== 'wontfix' && !ALLOW_WONTFIX) { console.log(`#${id} 거절 — 보류(거절)는 Irene 이 정한 것만: --allow-wontfix`); continue; }
     if (item.status === r.status && String(item.admin_response || '').trim() === response) { console.log(`#${id} 이미 같은 답글 — 건너뜀`); continue; }
     console.log(`#${id} [${item.status} → ${r.status}] ${item.title}\n    ↳ ${response.replace(/\n/g, ' ')}`);

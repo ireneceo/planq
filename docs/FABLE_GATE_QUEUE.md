@@ -1,5 +1,9 @@
 # Fable 게이트 대기열 → **판정 기록 보관소** (2026-10-08 부터)
 
+### 2026-12-15 문의 끝까지 자동 — AI 승인·inquiry-probe 완료 검증(gate) — 방 086628d8 · **VERDICT: PASS** (독립 실호출 56/56 · 차단 0 · 비차단 1 반영)
+- 설계(design) DESIGN: FIX A~M → 반영(docs/FEEDBACK_APPROVAL_DESIGN.md §12). 완료 검증 비차단 1(보류 건 다시 열기 옆문) → feedback-reply `--allow-wontfix` 로 막음.
+- 남김: H·I 는 스크립트에서만 강제(호출자 늘면 서비스로) · 판정·쓰기 사이 새 추가 문의 · responded_via(다음).
+
 ### 2026-12-15 오래된 파일 한 번에 정리 — 완료 검증(gate) — 방 6d6c9a35 · **VERDICT: PASS** (비차단 6건 → 1·2·3·4 반영)
 - 1 플랫폼 관리자가 대표 문을 통과(req.businessRole) → `scope.isOwner` 로 판정(owner_id 대표 포함) · 실측 관리자 403
 - 2 두 창 동시 실행 시 용량 두 번 반환 → 트랜잭션 안 행 잠금 + 휴지통 아닌 것만 다시 고름 · 실측 동시 2회 = 3개/0개, 반환 1,228,800 한 번
