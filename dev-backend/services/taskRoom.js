@@ -33,11 +33,15 @@ async function viewerIds(p, hidden = null) {
   const ids = await require('../middleware/access_scope').namedTaskUserIds(p);
   // 숨은 프로젝트(참여 멤버만)의 L3·L4 는 «프로젝트 L2» 와 같은 청중이다(관리자 + 프로젝트 멤버 + 관계 고객). 2026-10-16
   if (p.vlevel === 'L2' || (hidden && (OPEN.has(p.vlevel) || !p.vlevel))) {
-    const admins = await BusinessMember.findAll({
-      where: { business_id: p.business_id, role: { [Op.in]: ['owner', 'admin'] }, removed_at: null }, attributes: ['user_id'],
-    });
-    for (const a of admins) ids.add(Number(a.user_id));
     const targets = p.vlevel === 'L2' ? targetsOf(p) : [];
+    // «특정 멤버»(명단) 업무는 대표·관리자에게도 보내지 않는다 — canAccessTask 와 같은 선(2026-12-15 ADMIN_VISIBILITY).
+    //   (대표 ∧ 볼 사람 0명 예외는 실시간에서 빼 둔다 — 다시 열 때 목록이 보여 준다.)
+    if (!targets.length) {
+      const admins = await BusinessMember.findAll({
+        where: { business_id: p.business_id, role: { [Op.in]: ['owner', 'admin'] }, removed_at: null }, attributes: ['user_id'],
+      });
+      for (const a of admins) ids.add(Number(a.user_id));
+    }
     if (targets.length) targets.forEach((id) => ids.add(id));
     else {
       // 관계로 닿는 고객(프로젝트 고객·대화 참여 비멤버)은 보안등급 일반일 때만(2026-12-01 CONFIDENTIAL_TIGHTEN §1.2) —

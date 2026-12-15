@@ -1095,6 +1095,8 @@ router.put('/:id/visibility', authenticateToken, async (req, res, next) => {
     const isAuthor = post.author_id === req.user.id;
     const isOwner = scope.isOwner || scope.isPlatformAdmin;
     if (!isAuthor && !isOwner) return errorResponse(res, 'forbidden', 403);
+    // ★ 볼 수 없는 문서의 공개 범위는 대표도 못 바꾼다(남의 나만 보기·명단 밖 특정 멤버 — 2026-12-15 ADMIN_VISIBILITY).
+    if (!isAuthor && !(await require('../middleware/access_scope').postLevelAllows(req.user.id, post, scope))) return errorResponse(res, 'forbidden', 403);
 
     // ★ 운영 (Irene 2026-08-28): "프로젝트 > 문서에 왜 나만보기는 안나와? 보기표시 하고 나오긴 해야지."
     //   옛 코드는 L1/L3/L4 로 바꿀 때 project_id 를 **null 로 지웠다.** 그래서 프로젝트 문서를
@@ -1119,7 +1121,9 @@ router.put('/:id/visibility', authenticateToken, async (req, res, next) => {
     if (await require('../services/signatureCore').blockIfBelowSignatureFloor(res, post, level)) return;   // 서명 바닥 — 누구도 L1 로 못 좁힌다
     // D4 #62 — 보안등급 게이트: 일반 외 문서는 L4(외부 공개) 전환 차단
     if (level === 'L4' && blocksExternalShare(post)) return errorResponse(res, 'security_level_blocks_share', 403, 'security_level_blocks_share');
-    const patch = { vlevel: level, project_id: nextProjectId, ...(nextTargets ? { target_member_ids: nextTargets } : {}) };
+    // 명단은 사람이 «특정 멤버» 를 고를 때만 남는다 — 다른 단계(특정 프로젝트·나만·워크스페이스·외부)를 직접 고르면 지운다
+    //   (2026-12-15 ADMIN_VISIBILITY — 남은 옛 명단이 «명단이 이긴다» 로 프로젝트 문서를 조용히 좁히지 않게).
+    const patch = { vlevel: level, project_id: nextProjectId, target_member_ids: nextTargets || null };
     // 좁히면(L1·L2) 이미 나간 링크를 끊는다 — 달력과 같은 규칙(services/share_helper.shareOffPatch).
     {
       const sh = require('../services/share_helper');
@@ -1166,6 +1170,11 @@ router.delete('/:id', authenticateToken, async (req, res, next) => {
     }
     if (!isAuthor && !isOwner && !isPlatformAdmin) {
       return errorResponse(res, '작성자 또는 오너만 문서를 삭제할 수 있습니다', 403);
+    }
+    // ★ 볼 수 없는 문서는 대표도 못 지운다(2026-12-15 ADMIN_VISIBILITY · 관리 행위 중 볼 수 없는 것은 수정·삭제도 못 한다).
+    if (isOwner && !isAuthor) {
+      const as = require('../middleware/access_scope');
+      if (!(await as.postLevelAllows(req.user.id, post, await as.getUserScope(req.user.id, post.business_id, req.user.platform_role)))) return errorResponse(res, 'forbidden', 403);
     }
     const snapshot = { title: post.title, category: post.category, status: post.status, project_id: post.project_id };
     // ★ 첨부는 여기서 지우지 않는다. 여긴 휴지통행이다 — 지우면 복원해도 첨부가 사라진 문서가 된다.
@@ -1560,6 +1569,8 @@ router.put('/:id/security-level', authenticateToken, async (req, res, next) => {
     const isAuthor = post.author_id === req.user.id;
     const isOwner = scope.isOwner || scope.isPlatformAdmin || scope.isAdmin;
     if (!isAuthor && !isOwner) return errorResponse(res, 'forbidden', 403);
+    // 못 읽는 문서의 등급은 대표·관리자도 못 바꾼다(2026-12-15 ADMIN_VISIBILITY · Fable 완료 검증 B2)
+    if (!isAuthor && !scope.isPlatformAdmin && !(await require('../middleware/access_scope').postLevelAllows(req.user.id, post, scope))) return errorResponse(res, 'forbidden', 403);
     const prev = post.security_level;
     // 고객 화면이 바뀌는가 — 내려서 새로 보이게 되면 명단으로 되묻고(409), 올리면 못 보게 된 수를 돌려준다(2026-12-01 §3)
     const exposure = await require('../services/clientExposure').guardLevelChange(req, res, 'post', post, level);

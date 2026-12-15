@@ -479,9 +479,13 @@ async function canAccessTask(userId, task, scope) {
     // ② 멤버
     if (v === 'L3' || v === 'L4') return true;
     if (v !== 'L2') return false;                       // L1 — 이름이 박힌 사람만(owner/admin 도)
-    if (scope.isOwner || scope.isAdmin) return true;
     const targets = taskTargets(task);
-    if (targets.length) return targets.includes(uid);
+    // ★ 2026-12-15 ADMIN_VISIBILITY — «특정 멤버» 는 대표·관리자에게도 명단 밖이면 닫힌다(대표 ∧ 볼 사람 0명만 예외).
+    if (targets.length) {
+      if (targets.includes(uid)) return true;
+      return (scope.isOwner || scope.isAdmin) && adminListFallback(scope, task.business_id, task.created_by, targets);
+    }
+    if (scope.isOwner || scope.isAdmin) return true;
     return !!task.project_id && (scope.projectMemberIds || []).includes(task.project_id);
   }
 
@@ -523,7 +527,9 @@ async function taskListWhere(userId, businessId, scope) {
   if (memberish) {
     const rest = [{ vlevel: { [Op.in]: ['L3', 'L4'] } }];
     if (scope.isOwner || scope.isAdmin) {
-      rest.push({ vlevel: 'L2' });
+      // 명단 없는 L2 전부 + 명단 있는 L2 는 명단에 듦 ∨ 대표 ∧ 볼 사람 0명(2026-12-15 ADMIN_VISIBILITY)
+      rest.push({ [Op.and]: [{ vlevel: 'L2' }, sequelize.literal(TARGETS_EMPTY_SQL)] });
+      rest.push(sequelize.literal(listRowsForAdminSql(scope, 'Task', 'created_by')));
     } else {
       // «특정 멤버» — 표 이름을 붙인다(위 TARGETS_EMPTY_SQL 와 같은 이유). uid 는 정수로 강제했다.
       rest.push(sequelize.literal(`(\`Task\`.\`vlevel\` = 'L2' AND JSON_CONTAINS(\`Task\`.\`target_member_ids\`, '${uid}'))`));
@@ -714,7 +720,7 @@ async function calendarListWhere(userId, businessId, scope) {
   }
 
   // ★ owner/admin 도 남의 «나만 보기»(L1·옛 personal) 일정은 못 본다 — 문서·파일 L1 과 같은 규칙
-  //   (2026-10-09 보안 점검 2차 D2, Irene «권고대로»). 그 밖(팀·프로젝트·지정 멤버 L2·L3·L4)은 종전대로 전부 본다.
+  //   (2026-10-09 보안 점검 2차 D2, Irene «권고대로»). «지정 멤버» L2 도 명단 밖이면 닫힌다(2026-12-15 ADMIN_VISIBILITY). 그 밖은 전부 본다.
   //   초대받은 일정은 공개 범위와 무관하게 보인다(아래 멤버 규칙과 같다).
   if (scope?.isPlatformAdmin) return { business_id: businessId };
   const isAdmin = scope?.isOwner || scope?.isAdmin;
@@ -726,7 +732,10 @@ async function calendarListWhere(userId, businessId, scope) {
         [Op.or]: [
           { created_by: uid },
           ...(attendedA.length ? [{ id: { [Op.in]: attendedA } }] : []),
-          { vlevel: { [Op.in]: ['L2', 'L3', 'L4'] } },
+          { vlevel: { [Op.in]: ['L3', 'L4'] } },
+          // L2 — 명단 없는 것 전부 + 명단 있는 것은 명단에 듦 ∨ 대표 ∧ 볼 사람 0명(2026-12-15 ADMIN_VISIBILITY)
+          { [Op.and]: [{ vlevel: 'L2' }, sequelize.literal(`NOT ${hasListSql('CalendarEvent')}`)] },
+          sequelize.literal(listRowsForAdminSql(scope, 'CalendarEvent', 'created_by')),
           { vlevel: null, visibility: { [Op.ne]: 'personal' } },
         ],
       }],
@@ -753,7 +762,8 @@ async function calendarListWhere(userId, businessId, scope) {
         ...scopedOr(scope, [
         { vlevel: 'L3' },
         { vlevel: 'L4' },
-        { vlevel: 'L2', project_id: { [Op.in]: myProjectIds.length > 0 ? myProjectIds : [0] } },
+        // 프로젝트 L2 는 명단이 없을 때만 — 명단이 있으면 명단이 이긴다(문서·파일과 같은 선, 2026-12-15 ADMIN_VISIBILITY · Fable 비차단 1)
+        { [Op.and]: [{ vlevel: 'L2', project_id: { [Op.in]: myProjectIds.length > 0 ? myProjectIds : [0] } }, sequelize.literal(`NOT ${hasListSql('CalendarEvent')}`)] },
         // ★ 2026-09-21 — 표 이름을 붙인다. 일정 조회가 미팅자료(File·Post) 를 JOIN 하면서(#411) 두 표에도
         //   `vlevel` 이 있어 **"Column 'vlevel' in where clause is ambiguous"** — owner/admin 이 아닌 멤버의
         //   캘린더 목록이 통째로 500 이었다(운영 2026-09-21 29회). literal 은 Sequelize 가 표 이름을 못 붙인다.
@@ -892,6 +902,55 @@ function fileMemberList(file) {
   if (typeof t === 'string') { try { t = JSON.parse(t); } catch (_) { t = null; } }
   return Array.isArray(t) ? t.map(Number).filter(Number.isFinite) : [];
 }
+// ─────────────────────────────────────────────
+// «특정 멤버»(L2 + 명단) — **대표·관리자에게도 닫힌다** (2026-12-15, Irene «멤버설정과 나만보기 해놓으면 그 멤버만 보고 나만보는 걸로»
+//   · Fable 설계 DESIGN-READY · docs/ADMIN_VISIBILITY_DESIGN.md). 파일·문서·Q info·일정·업무 다섯이 같은 선:
+//   명단에 든 사람 + 올린(만든) 사람만. 대표·관리자도 명단 밖이면 멤버처럼 잠긴 제목 + «열람 요청».
+//   예외 ① 서명·확인 요청이 살아 있는 문서 — 회사 기록이라 대표·관리자 열람(signatureOpenToAdmins).
+//   예외 ② 볼 수 있는 활성 직원이 0명(올린 사람·명단 전원이 나감) — **대표만**(listOrphan*). 나만 보기(L1)에는 넓히지 않는다
+//          (회사가 개인 범위 자료를 가져가는 규칙은 약관에 먼저 있어야 한다 — memberHandover 의 L1 시행일과 같은 이유).
+// ─────────────────────────────────────────────
+const LIST_STAFF_ROLES = ['owner', 'admin', 'member'];
+function normIdList(t) {
+  if (typeof t === 'string') { try { t = JSON.parse(t); } catch (_) { t = null; } }
+  return Array.isArray(t) ? t.map(Number).filter((n) => Number.isInteger(n) && n > 0) : [];
+}
+/** 단건 — 올린 사람 ∪ 명단에 활성 직원이 한 명도 없는가. */
+async function isListOrphan(businessId, ownerId, list) {
+  const ids = [...new Set([Number(ownerId), ...normIdList(list)].filter((n) => Number.isInteger(n) && n > 0))];
+  if (!ids.length) return true;
+  const n = await BusinessMember.count({ where: { business_id: businessId, user_id: { [Op.in]: ids }, role: { [Op.in]: LIST_STAFF_ROLES } } });
+  return n === 0;
+}
+/** 목록 — 위 단건의 SQL 판. table = 모델 별칭(File·Post·KbDocument·CalendarEvent·Task), ownerCol = 올린(만든) 사람 칸. */
+function listOrphanSql(table, ownerCol) {
+  return `NOT EXISTS (SELECT 1 FROM business_members bm_lo WHERE bm_lo.business_id = \`${table}\`.\`business_id\``
+    + ` AND bm_lo.removed_at IS NULL AND bm_lo.user_id IS NOT NULL AND bm_lo.role IN ('owner','admin','member')`
+    + ` AND (bm_lo.user_id = \`${table}\`.\`${ownerCol}\` OR JSON_CONTAINS(\`${table}\`.\`target_member_ids\`, CAST(bm_lo.user_id AS JSON))))`;
+}
+/** 명단이 있는 L2 인가(SQL) — table 별칭. legacy visibility 칸이 있는 파일은 IFNULL 로. */
+function hasListSql(table, levelExpr) {
+  const lv = levelExpr || `\`${table}\`.\`vlevel\``;
+  return `(${lv} <=> 'L2' AND \`${table}\`.\`target_member_ids\` IS NOT NULL AND JSON_LENGTH(\`${table}\`.\`target_member_ids\`) > 0)`;
+}
+/** 명단 있는 L2 를 대표·관리자가 볼 때의 조건(목록) — 명단에 듦 ∨ (대표 ∧ 볼 사람 0명) ∨ extra(문서 서명). */
+function listRowsForAdminSql(scope, table, ownerCol, levelExpr, extraSql) {
+  const uid = Number(scope.userId);
+  const parts = [`JSON_CONTAINS(\`${table}\`.\`target_member_ids\`, '${uid}')`];
+  if (scope.isOwner) parts.push(listOrphanSql(table, ownerCol));
+  if (extraSql) parts.push(extraSql);
+  return `(${hasListSql(table, levelExpr)} AND (${parts.join(' OR ')}))`;
+}
+const SIGNATURE_ACTIVE_SQL_STATUSES = "('pending','sent','viewed','signed')";   // signatureCore.SIGNATURE_ACTIVE_STATUSES 와 같은 값
+function postSignatureActiveSql() {
+  return `EXISTS (SELECT 1 FROM signature_requests sr_lo WHERE sr_lo.entity_type = 'post' AND sr_lo.entity_id = \`Post\`.\`id\` AND sr_lo.status IN ${SIGNATURE_ACTIVE_SQL_STATUSES})`;
+}
+/** 명단 밖 대표·관리자 단건 판정 — 대표 ∧ 볼 사람 0명이면 true. (서명 예외는 문서 술어가 따로 본다.) */
+async function adminListFallback(scope, businessId, ownerId, list) {
+  if (!scope.isOwner) return false;
+  return isListOrphan(businessId, ownerId, list);
+}
+
 /** «특정 멤버» 명단이 없는 파일만 — 명단 밖 표면(고객·무인증 게스트 링크)의 목록 조건 한 벌(2026-11-27 Fable 게이트 FAIL: 게스트 링크가 명단 파일을 냈다). */
 function fileNotMemberListedLiteral() {
   return sequelize.literal("NOT (IFNULL(`File`.`vlevel`, `File`.`visibility`) <=> 'L2' AND `File`.`target_member_ids` IS NOT NULL AND JSON_LENGTH(`File`.`target_member_ids`) > 0)");
@@ -915,7 +974,12 @@ async function fileLevelAllows(userId, file, scope) {
   //   이름 박힌 사람 규칙이라 숨은 프로젝트 판정보다 먼저 본다. 고객은 명단에 들 수 없다(clientFileReadable 도 뺀다).
   if (v === 'L2') {
     const list = fileMemberList(file);
-    if (list.length > 0) return !scope.isClient && (list.includes(Number(userId)) || fullView);
+    // 명단에 든 사람만 — 대표·관리자도 명단 밖이면 닫힌다(2026-12-15 ADMIN_VISIBILITY). 예외: 볼 사람 0명이면 대표.
+    if (list.length > 0) {
+      if (scope.isClient) return false;
+      if (list.includes(Number(userId))) return true;
+      return fullView && adminListFallback(scope, file.business_id, file.uploader_id, list);
+    }
   }
   // 숨은 프로젝트의 파일 — 올린 사람만(2026-10-16 프로젝트 가시성)
   if (!canSeeProject(scope, file.project_id)) return false;
@@ -1001,8 +1065,9 @@ function fileListWhereByLevel(scope) {
       + "AND (`File`.`target_member_ids` IS NULL OR JSON_LENGTH(`File`.`target_member_ids`) = 0)"));
   }
   if (fullView) {
-    conds.push({ vlevel: 'L2' });
-    conds.push({ vlevel: null, visibility: 'L2' });
+    // 명단 없는 L2 전부 + 명단 있는 L2 는 명단에 들었거나(아래 memberListF 와 같은 뜻) 대표 ∧ 볼 사람 0명(2026-12-15 ADMIN_VISIBILITY).
+    conds.push({ [Op.and]: [{ vlevel: 'L2' }, sequelize.literal(`NOT ${hasListSql('File', "IFNULL(`File`.`vlevel`, `File`.`visibility`)")}`)] });
+    conds.push({ [Op.and]: [{ vlevel: null, visibility: 'L2' }, sequelize.literal(`NOT ${hasListSql('File', "IFNULL(`File`.`vlevel`, `File`.`visibility`)")}`)] });
   } else {
     // L2 — project_id 매칭 OR target_member_ids 안 본인 포함
     // ★ 프로젝트 L2 는 «명단 없음» 일 때만 프로젝트 멤버에게 — 명단이 있으면 명단이 이긴다(2026-11-27 Fable 설계 B · 단건 fileLevelAllows 와 같은 선).
@@ -1015,9 +1080,10 @@ function fileListWhereByLevel(scope) {
   // N+74 — L2-members (target_member_ids JSON contains userId). MySQL JSON_CONTAINS 사용.
   //   자격 부여 — 위와 같은 이유(조인 시 ambiguous). 여태 안 터진 것은 운이 좋았을 뿐이다.
   //   ★ 이름 박힌 사람이라 프로젝트 범위(scopedOr) **밖**에 둔다 — 숨은 프로젝트 소속이어도 명단에 들면 본다(단건과 같은 순서, 2026-11-27).
-  //   fullView 는 위 { vlevel:'L2' } 로 본다.
-  const memberListF = fullView ? [] : [sequelize.literal(
-    `\`File\`.\`vlevel\` = 'L2' AND JSON_CONTAINS(\`File\`.\`target_member_ids\`, '${Number(scope.userId)}')`)];
+  //   ★ 2026-12-15 — 대표·관리자도 이 조건으로만 명단 파일을 본다(+ 대표 ∧ 볼 사람 0명).
+  const memberListF = [sequelize.literal(fullView
+    ? listRowsForAdminSql(scope, 'File', 'uploader_id', "IFNULL(`File`.`vlevel`, `File`.`visibility`)")
+    : `\`File\`.\`vlevel\` = 'L2' AND JSON_CONTAINS(\`File\`.\`target_member_ids\`, '${Number(scope.userId)}')`)];
   // 올린 사람 밖의 조건은 보이는 프로젝트로 감싼다(2026-10-16) — `File` 자격은 where 키라 Sequelize 가 붙인다.
   const fconds = [mineF, ...memberListF, ...scopedOr(scope, conds)];
   // 열람 요청 승인 — 그 사람·그 항목(L2)만. 프로젝트 범위로 감싸지 않는다(승인이 곧 «이름 박힌 사람» 이다).
@@ -1050,15 +1116,18 @@ async function postLevelAllows(userId, post, scope) {
   if (v === 'L4') return fullView || scope.isMember;
   // L3 — 워크스페이스 전체
   if (v === 'L3') return fullView || scope.isMember;
-  // L2 — 프로젝트 (project_id 있음) 또는 specific members (target_member_ids)
+  // L2 — «특정 멤버»(명단) 먼저: **명단이 이긴다**(파일과 같은 순서 · 2026-12-15 ADMIN_VISIBILITY — 프로젝트 연결은 보는 사람을 넓히지 않는다).
+  //   대표·관리자도 명단 밖이면 닫힌다. 예외: 서명·확인 요청이 살아 있는 문서(회사 기록) · 대표 ∧ 볼 사람 0명.
   if (v === 'L2') {
+    const targetIds = normIdList(post.target_member_ids);
+    if (targetIds.length > 0) {
+      if (targetIds.includes(Number(userId))) return true;
+      if (!fullView) return false;
+      if ((await require('../services/signatureCore').signatureVisibilityFloor(post)).floor) return true;
+      return adminListFallback(scope, post.business_id, post.author_id, targetIds);
+    }
     if (post.project_id) {
       return (scope.projectMemberIds || []).includes(post.project_id) || fullView;
-    }
-    // L2-members 분기 — target_member_ids 검사
-    const targetIds = Array.isArray(post.target_member_ids) ? post.target_member_ids : [];
-    if (targetIds.length > 0) {
-      return targetIds.includes(userId) || fullView;
     }
     // 옛 L2 (target 없음) — workspace fallback
     return fullView || scope.isMember;
@@ -1080,14 +1149,18 @@ function postListWhereByLevel(scope) {
     conds.push({ vlevel: 'L4' });  // N+72 fix — L4 도 워크스페이스 멤버 보여야
     conds.push({ vlevel: null });
   }
+  // ★ 2026-12-15 ADMIN_VISIBILITY — 명단이 있으면 명단이 이긴다(프로젝트·대표·관리자 모두). 단건 postLevelAllows 와 같은 선.
+  const noListP = sequelize.literal(`NOT ${hasListSql('Post')}`);
   if (fullView) {
-    conds.push({ vlevel: 'L2' });
-  } else if ((scope.projectMemberIds || []).length > 0) {
-    conds.push({ vlevel: 'L2', project_id: { [Op.in]: scope.projectMemberIds } });
-  }
-  // N+74 — L2-members (target_member_ids JSON 에 본인 포함). owner/admin 은 위에서 이미 통과
-  if (!fullView) {
-    conds.push(sequelize.literal(`vlevel = 'L2' AND JSON_CONTAINS(target_member_ids, '${Number(scope.userId)}')`));
+    conds.push({ [Op.and]: [{ vlevel: 'L2' }, noListP] });
+    // 명단 있는 L2 — 명단에 듦 ∨ 서명·확인 요청 살아 있음(회사 기록) ∨ 대표 ∧ 볼 사람 0명
+    conds.push(sequelize.literal(listRowsForAdminSql(scope, 'Post', 'author_id', null, postSignatureActiveSql())));
+  } else {
+    if ((scope.projectMemberIds || []).length > 0) {
+      conds.push({ [Op.and]: [{ vlevel: 'L2', project_id: { [Op.in]: scope.projectMemberIds } }, noListP] });
+    }
+    // N+74 — L2-members (target_member_ids JSON 에 본인 포함)
+    conds.push(sequelize.literal(`\`Post\`.\`vlevel\` = 'L2' AND JSON_CONTAINS(\`Post\`.\`target_member_ids\`, '${Number(scope.userId)}')`));
   }
   // 작성자 본인(앞 두 줄) 밖은 보이는 프로젝트로 감싼다(2026-10-16 프로젝트 가시성)
   const pconds = [...conds.slice(0, 2), ...scopedOr(scope, conds.slice(2))];
@@ -1113,7 +1186,15 @@ async function canAccessKbDocumentByLevel(userId, doc, scope) {
   }
   // ★ owner/admin 도 남의 «나만 보기»(L1·옛 private)는 못 본다 — 문서·파일 L1 과 같은 규칙(2026-10-09 D2).
   //   그 밖은 종전대로 전부 본다.
-  if (scope.isOwner || scope.isAdmin) return !isPrivateKb(doc);
+  //   ★ 2026-12-15 ADMIN_VISIBILITY — «특정 멤버»(L2 명단) 도 명단 밖이면 닫힌다(대표 ∧ 볼 사람 0명만 예외).
+  if (scope.isOwner || scope.isAdmin) {
+    if (isPrivateKb(doc)) return false;
+    if (doc.vlevel === 'L2' && doc.scope !== 'project') {
+      const targets = normIdList(doc.target_member_ids);
+      if (targets.length > 0 && !targets.includes(Number(userId))) return adminListFallback(scope, doc.business_id, doc.uploaded_by, targets);
+    }
+    return true;
+  }
   if (!scope.isMember) return false;
   // 숨은 프로젝트의 자료 — 올린 사람만(2026-10-16 프로젝트 가시성)
   if (!canSeeProject(scope, doc.project_id)) return false;
@@ -1178,7 +1259,10 @@ function kbDocumentsListWhereByLevel(scope) {
       business_id: scope.businessId,
       [Op.or]: [
         { uploaded_by: Number(scope.userId) },
-        { vlevel: { [Op.in]: ['L2', 'L3', 'L4'] } },
+        { vlevel: { [Op.in]: ['L3', 'L4'] } },
+        // L2 — 명단 없는 것(프로젝트형 포함) 전부 + 명단 있는 것은 명단에 듦 ∨ 대표 ∧ 볼 사람 0명(2026-12-15 ADMIN_VISIBILITY)
+        { [Op.and]: [{ vlevel: 'L2' }, sequelize.literal(`(\`KbDocument\`.\`scope\` = 'project' OR NOT ${hasListSql('KbDocument')})`)] },
+        sequelize.literal(`(\`KbDocument\`.\`scope\` <> 'project' AND ${listRowsForAdminSql(scope, 'KbDocument', 'uploaded_by')})`),
         { vlevel: null, scope: { [Op.ne]: 'private' } },
       ],
     };
@@ -1301,6 +1385,9 @@ async function canDownloadFile(scope, userId, file) {
 
 module.exports = {
   fileMemberList,
+  isListOrphan,
+  adminListFallback,
+  normIdList,
   fileNotMemberListedLiteral,
   isWorkspaceAdmin,
   isWorkspaceAdminReq,

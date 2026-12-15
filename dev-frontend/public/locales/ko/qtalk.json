@@ -984,5 +984,14 @@
     "namesMore": "{{names}} 외 {{count}}명",
     "joinBy": "{{actor}}님이 {{names}}을 초대했어요",
     "joinSelf": "{{names}}이 들어왔어요"
+  },
+  "adminVisible": {
+    "chip": "대표·관리자 열람 가능",
+    "note": "프로젝트·고객 대화는 업무 기록이라, 참여자가 아니어도 대표·관리자가 볼 수 있어요. 참여자만 보는 대화는 팀 대화에서 만드세요.",
+    "listLabel": "열람 가능(참여자 아님)",
+    "roleOwner": "대표",
+    "roleAdmin": "관리자",
+    "clientChip": "담당 팀 공유",
+    "clientNote": "이 대화는 {{company}} 담당 팀이 함께 봅니다."
   }
 }

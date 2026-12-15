@@ -217,6 +217,10 @@ const NewChatModal: React.FC<Props> = ({ businessId, open, preselectedProjectId,
             {projectId === null && clientId === null && (
               <Hint>{t('newChat.privateNote', '프로젝트·고객과 연결하지 않은 대화는 참여자만 볼 수 있습니다. 대표·관리자도 참여자가 아니면 보지 못합니다.')}</Hint>
             )}
+            {/* 프로젝트·고객 대화는 대표·관리자가 참여 없이 읽는다 — 만들 때 미리 알린다(2026-12-15 ADMIN_VISIBILITY) */}
+            {(projectId !== null || clientId !== null) && (
+              <Hint data-testid="newchat-admin-visible">{t('adminVisible.note', '프로젝트·고객 대화는 업무 기록이라, 참여자가 아니어도 대표·관리자가 볼 수 있어요. 참여자만 보는 대화는 팀 대화에서 만드세요.')}</Hint>
+            )}
             <Chips>
               <MeChip>
                 <LetterAvatar name={displayName(user, i18n.language) || t('newChat.me', '나')} size={20} />

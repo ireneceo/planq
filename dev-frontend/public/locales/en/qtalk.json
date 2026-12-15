@@ -984,5 +984,14 @@
     "namesMore": "{{names}} and {{count}} more",
     "joinBy": "{{actor}} invited {{names}}",
     "joinSelf": "{{names}} joined"
+  },
+  "adminVisible": {
+    "chip": "Visible to owners & admins",
+    "note": "Project and customer chats are work records, so owners and admins can read them without joining. For participants-only talk, use a team chat.",
+    "listLabel": "Can read (not participants)",
+    "roleOwner": "Owner",
+    "roleAdmin": "Admin",
+    "clientChip": "Shared with team",
+    "clientNote": "This conversation is shared with the {{company}} team."
   }
 }

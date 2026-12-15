@@ -972,7 +972,28 @@ router.get('/:businessId/:id/participants', authenticateToken, attachWorkspaceSc
       }
     }
 
-    return successResponse(res, { participants, member_candidates, client_candidates, pending_clients });
+    // 참여자가 아니어도 이 방을 읽을 수 있는 대표·관리자 — 프로젝트·고객 방은 업무 기록이라 그들이 본다(2026-12-15 ADMIN_VISIBILITY ·
+    //   Fable 설계: 막지 않고 «보인다» 를 화면에 적는다). 계산은 역할에서 — 열어 봤는지 기록하지 않는다(감시의 감시가 된다).
+    //   팀 대화(사적 방)·안내방은 참여자만 보므로 비운다. 고객에게는 내부 명단을 주지 않고 «담당 팀이 함께 봄» 표식만.
+    const { isPrivateConversation, isPlatformConversation } = require('../middleware/access_scope');
+    const adminReadable = !isPlatformConversation(conv) && !(await isPrivateConversation(conv));
+    let admin_viewers = [];
+    if (showEmail && adminReadable) {
+      const admins = await BusinessMember.findAll({
+        where: { business_id: businessId, removed_at: null, role: { [Op.in]: ['owner', 'admin'] } },
+        include: [{ model: User, as: 'user', attributes: ['id', 'name'] }],
+      });
+      const adminRows = admins.map(m => m.toJSON());
+      await applyMemberDisplayName(adminRows, businessId, ['user']);
+      admin_viewers = adminRows
+        .filter(m => m.user && !partUserIds.has(m.user_id))
+        .map(m => ({ user_id: m.user_id, name: m.user.name, role: m.role }));
+    }
+
+    return successResponse(res, {
+      participants, member_candidates, client_candidates, pending_clients,
+      admin_readable: adminReadable, admin_viewers,
+    });
   } catch (error) { next(error); }
 });
 ProjectMember; // silence unused import (future: project member pre-selection)

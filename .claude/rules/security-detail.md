@@ -73,6 +73,9 @@ paths:
 - **공개 링크 하위 주소는 비밀번호를 주소에 싣지 않는다** — 메타 응답이 주는 서명(`download_qs` → `?dl=`)을 쓴다. 공유 비밀번호는 링크당 15분 10회.
 - **지운 워크스페이스의 공개 링크는 닫힌다** — 공개 라우터마다 `router.param('token', workspaceAliveParam(...))`(하위 PDF·다운로드까지). 새 공개 라우터도 같은 줄을 붙인다.
 - **«나만 보기» 는 owner/admin 에게도 닫힌다** (2026-10-09 D2, Irene «권고대로») — 문서·파일·**Q info·일정·업무** 모두 같은 선(관리 행위 중 볼 수 없는 것은 수정·삭제도 못 한다).
+- **«특정 멤버»(L2 + 명단)도 명단에 없는 owner/admin 에게 닫힌다** (2026-12-15, Irene · Fable 설계 `docs/ADMIN_VISIBILITY_DESIGN.md`) — 5개 자료 같은 선, 목록·상세·쓰기·실시간·열람 요청 승인까지.
+  예외 둘: 서명이 살아 있는 문서(대표·관리자 봄) · 볼 사람 0명 명단 자료(대표만 — `access_scope.adminListFallback`). 문서는 명단이 프로젝트보다 이긴다.
+  대표·관리자 목록 SQL 은 `listRowsForAdminSql` 한 벌. 프로젝트·고객 대화는 계속 대표·관리자가 읽되 방 머리 칩 «대표·관리자 열람 가능» + 방 설정 명단으로 늘 보인다.
 - **업무도 문서와 같은 공개 범위·보안등급이다** (2026-10-12, Irene *"문서랑 일정처럼 … 기존 기능 그대로 반영해야지"*) — `tasks.vlevel`·`target_member_ids`·`security_level`.
   업무에 이름이 박힌 사람(작성·담당·요청·컨펌)은 범위와 무관하게 본다(일정 참석자 규칙). 판정 `access_scope.canAccessTask`/`taskListWhere` 한 곳,
   값 정규화 `services/taskVisibility`, 실시간은 **`services/taskRoom.emitTask` 한 문**(L1·L2 행은 볼 수 있는 사람 개인 방에만).

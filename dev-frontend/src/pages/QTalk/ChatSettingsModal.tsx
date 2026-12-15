@@ -81,6 +81,8 @@ const ChatSettingsModal: React.FC<Props> = ({
   const [participants, setParticipants] = useState<Participant[]>([]);
   const [candidates, setCandidates] = useState<Candidate[]>([]);   // 멤버 + 고객 후보
   const [pendingClients, setPendingClients] = useState<{ name: string; email: string }[]>([]);
+  // 참여자가 아니어도 이 방을 읽는 대표·관리자(2026-12-15 ADMIN_VISIBILITY) — 서버가 역할로 계산
+  const [adminView, setAdminView] = useState<{ readable: boolean; viewers: { user_id: number; name: string; role: string }[] }>({ readable: false, viewers: [] });
 
   useEffect(() => {
     if (!open) return;
@@ -96,6 +98,7 @@ const ChatSettingsModal: React.FC<Props> = ({
     // 참여자 패널 데이터 fetch — 현재 참여자 + 멤버/고객 후보 + 미수락 초대고객
     fetchParticipantPanel(businessId, conversation.id).then(panel => {
       setParticipants(panel.participants.map(p => ({ user_id: p.user_id, name: p.name, email: p.email, role: p.role, is_ai: p.is_ai })));
+      setAdminView({ readable: !!panel.admin_readable, viewers: panel.admin_viewers || [] });
       setCandidates([
         ...panel.member_candidates.map(m => ({ ...m, kind: 'member' as const })),
         ...panel.client_candidates.map(c => ({ ...c, kind: 'client' as const })),
@@ -164,6 +167,7 @@ const ChatSettingsModal: React.FC<Props> = ({
 
   const reloadPanel = () => fetchParticipantPanel(businessId, conversation.id).then(panel => {
     setParticipants(panel.participants.map(p => ({ user_id: p.user_id, name: p.name, email: p.email, role: p.role, is_ai: p.is_ai })));
+      setAdminView({ readable: !!panel.admin_readable, viewers: panel.admin_viewers || [] });
     setCandidates([
       ...panel.member_candidates.map(m => ({ ...m, kind: 'member' as const })),
       ...panel.client_candidates.map(c => ({ ...c, kind: 'client' as const })),
@@ -361,6 +365,17 @@ const ChatSettingsModal: React.FC<Props> = ({
               ))}
               {participants.length === 0 && <Empty>{t('settings.participants.empty', '참여자가 없습니다')}</Empty>}
             </MemberList>
+            {adminView.readable && (
+              <AdminViewNote data-testid="chat-settings-admin-visible">
+                <div>{t('adminVisible.note', '프로젝트·고객 대화는 업무 기록이라, 참여자가 아니어도 대표·관리자가 볼 수 있어요. 참여자만 보는 대화는 팀 대화에서 만드세요.')}</div>
+                {adminView.viewers.length > 0 && (
+                  <div>
+                    <b>{t('adminVisible.listLabel', '열람 가능(참여자 아님)')}:</b>{' '}
+                    {adminView.viewers.map(v => `${v.role === 'owner' ? t('adminVisible.roleOwner', '대표') : t('adminVisible.roleAdmin', '관리자')} ${v.name}`).join(' · ')}
+                  </div>
+                )}
+              </AdminViewNote>
+            )}
             {memberOptions.length > 0 && (
               <InviteRow>
                 <PlanQSelect size="sm"
@@ -478,6 +493,11 @@ const MemberRow = styled.div`
 const MemberInfo = styled.div`display:flex;flex-direction:column;gap:2px;`;
 const MemberName = styled.div`font-size:0.8125rem;font-weight:600;color:#0F172A;display:flex;align-items:center;gap:6px;`;
 const MemberEmail = styled.div`font-size:0.6875rem;color:#64748B;`;
+const AdminViewNote = styled.div`
+  margin-top: 8px; padding: 8px 10px; border-radius: 8px; background: #F8FAFC; border: 1px solid #E2E8F0;
+  font-size: 0.75rem; color: #475569; line-height: 1.5; display: flex; flex-direction: column; gap: 2px;
+  b { font-weight: 600; color: #334155; }
+`;
 const Empty = styled.div`text-align:center;padding:14px;color:#94A3B8;font-size:0.75rem;`;
 const RoleTag = styled.span<{ $kind: 'client' | 'ai' }>`
   font-size:0.625rem;font-weight:700;padding:1px 7px;border-radius:999px;

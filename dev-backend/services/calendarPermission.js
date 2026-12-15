@@ -22,7 +22,12 @@ function canEditEvent(event, bm, userId) {
   //   (2026-10-09 보안 점검 2차 D2, 목록·상세와 같은 선).
   const privateOfOther = (event.vlevel === 'L1' || (!event.vlevel && event.visibility === 'personal'))
     && Number(event.created_by) !== Number(userId);
-  if (role === 'owner' || role === 'admin') return !privateOfOther;
+  // ★ «지정 멤버»(L2 + 명단)도 명단 밖이면 대표·관리자가 고치지 못한다(2026-12-15 ADMIN_VISIBILITY — 볼 수 없으면 고칠 수 없다).
+  let list = event.target_member_ids;
+  if (typeof list === 'string') { try { list = JSON.parse(list); } catch (_) { list = null; } }
+  const listedOut = event.vlevel === 'L2' && Array.isArray(list) && list.length > 0
+    && !list.map(Number).includes(Number(userId)) && Number(event.created_by) !== Number(userId);
+  if (role === 'owner' || role === 'admin') return !privateOfOther && !listedOut;
   return Number(event.created_by) === Number(userId);
 }
 

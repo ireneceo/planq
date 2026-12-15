@@ -4,6 +4,19 @@ const crypto = require('crypto');
 const path = require('path');
 const { Op } = require('sequelize');
 const router = express.Router();
+
+// 프로젝트 화면(캔버스·보고서 산출물)에 싣는 문서는 보는 사람이 읽을 수 있는 것만 — 문서 단건과 같은 술어(postLevelAllows).
+//   «나만 보기»·명단 밖 «특정 멤버» 문서의 제목이 프로젝트 멤버·대표에게 새지 않게(2026-12-15 ADMIN_VISIBILITY · Fable 완료 검증 B3).
+async function readablePostsFor(req, businessId, rows, cap) {
+  const as = require('../middleware/access_scope');
+  const scope = await as.getUserScope(req.user.id, businessId, req.user.platform_role);
+  const out = [];
+  for (const p of rows) {
+    if (out.length >= cap) break;
+    if (await as.postLevelAllows(req.user.id, p, scope)) out.push(p);
+  }
+  return out;
+}
 const { sequelize } = require('../config/database');
 const { archivePatch, unarchivePatch } = require('../services/conversationLifecycle');
 const {
@@ -2015,9 +2028,10 @@ router.get('/:id/canvas', authenticateToken, async (req, res, next) => {
     const [posts, documents] = await Promise.all([
       Post.findAll({
         where: { project_id: project.id, status: 'published' },
-        attributes: ['id', 'title', 'category', 'status', 'createdAt', 'share_token'],   // 작성일 속성 = createdAt
-        order: [['created_at', 'DESC']], limit: 30,
-      }),
+        // 판정용 칸(vlevel·명단·작성자·보안등급)도 읽는다 — 아래 readablePostsFor 가 보는 사람 기준으로 거른다
+        attributes: ['id', 'title', 'category', 'status', 'createdAt', 'share_token', 'vlevel', 'target_member_ids', 'author_id', 'business_id', 'project_id', 'security_level', 'visibility'],
+        order: [['created_at', 'DESC']], limit: 60,
+      }).then((rows) => readablePostsFor(req, project.business_id, rows, 30)),
       Document.findAll({
         where: { project_id: project.id },
         attributes: ['id', 'title', 'kind', 'status', 'created_at'],
@@ -2429,7 +2443,8 @@ router.get('/:id/report', authenticateToken, async (req, res, next) => {
 
     // 산출물·이슈·단계
     const [posts, documents, issues, stages] = await Promise.all([
-      Post.findAll({ where: { project_id: project.id, status: 'published' }, attributes: ['id', 'title', 'category', 'created_at'], order: [['created_at', 'DESC']], limit: 20 }),
+      Post.findAll({ where: { project_id: project.id, status: 'published' }, attributes: ['id', 'title', 'category', 'created_at', 'vlevel', 'target_member_ids', 'author_id', 'business_id', 'project_id', 'security_level', 'visibility'], order: [['created_at', 'DESC']], limit: 40 })
+        .then((rows) => readablePostsFor(req, project.business_id, rows, 20)),
       Document.findAll({ where: { project_id: project.id }, attributes: ['id', 'title', 'kind', 'created_at'], order: [['created_at', 'DESC']], limit: 20 }),
       ProjectIssue.findAll({ where: { project_id: project.id }, attributes: ['id', 'body', 'created_at'], order: [['created_at', 'DESC']], limit: 10 }),
       ProjectStage.findAll({ where: { project_id: project.id }, attributes: ['id', 'kind', 'label', 'status', 'order_index'], order: [['order_index', 'ASC']] }),

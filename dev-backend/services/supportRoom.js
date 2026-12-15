@@ -30,11 +30,13 @@ const NOTICE_TEXT = {
     welcome: 'PlanQ 안내방이에요. PlanQ 쓰다가 궁금한 것을 여기에 물어보세요. Cue 가 바로 답하고, PlanQ 팀도 함께 봅니다. 이 방은 나와 PlanQ 팀만 봐요 — 같은 워크스페이스의 대표·동료에게는 보이지 않아요.',
     human_requested: 'PlanQ 팀에 알렸어요. 확인하는 대로 여기서 답드릴게요.',
     cue_failed: '지금은 Cue 가 답을 찾지 못했어요. PlanQ 팀에 넘겼어요.',
+    visibility_rules: '보기 권한 안내: ① «나만 보기»·«특정 멤버» 자료는 고른 사람만 봅니다(대표·관리자 포함 안 됨). ② 프로젝트·고객 대화와 프로젝트 자료는 대표·관리자가 볼 수 있습니다. ③ 팀 대화(프로젝트·고객 없는 대화)는 참여자만 봅니다.',
   },
   en: {
     welcome: 'This is your PlanQ help room. Ask anything about using PlanQ here — Cue answers right away and the PlanQ team reads along. Only you and the PlanQ team can see this room — not your workspace owner or teammates.',
     human_requested: "We've let the PlanQ team know. They'll reply here as soon as they can.",
     cue_failed: "Cue couldn't find an answer this time. We've passed it to the PlanQ team.",
+    visibility_rules: 'Who can see what: ① Private and selected-member items — only the people chosen (not owners/admins). ② Project and customer chats and project items — owners and admins can see them. ③ Team chats (no project or customer) — participants only.',
   },
 };
 async function langOf(userId) {
@@ -228,6 +230,27 @@ async function postNotice(conv, cueUserId, notice, io, lang = 'ko', extraMeta = 
   await conv.update({ last_message_at: new Date() });
   if (io) await broadcast(io, conv, await loadForEmit(msg.id, conv.business_id));
   return msg;
+}
+
+/**
+ * 한 번짜리 안내 줄(2026-12-15 ADMIN_VISIBILITY «보기 권한 안내») — 그 사람 안내방에 Cue 이름으로 1줄.
+ *   멱등: 같은 notice 가 그 방에 이미 있으면 건너뛴다(다시 돌려도 0). 방이 없으면 만든다(ensureRoom — 열 때 생기는 것과 같은 방).
+ *   알림(푸시·메일)은 보내지 않는다 — 안내방 안 배지만(Cue 줄 규칙과 같다). 돌려주는 값: 'sent' | 'already' | 'no_room' | 'no_cue'.
+ */
+async function postOnceNotice(businessId, userId, notice, io = null) {
+  if (!NOTICE_TEXT.ko[notice]) throw new Error(`unknown notice ${notice}`);
+  const r = await ensureRoom(businessId, userId);
+  if (!r) return 'no_room';
+  const { Message, Business } = M();
+  const biz = await Business.findByPk(Number(businessId), { attributes: ['id', 'cue_user_id'] });
+  if (!biz?.cue_user_id) return 'no_cue';
+  const dup = await Message.findOne({
+    where: { conversation_id: r.conv.id, [Op.and]: [sequelize.literal(`JSON_UNQUOTE(JSON_EXTRACT(meta, '$.support_notice')) = ${sequelize.escape(notice)}`)] },
+    attributes: ['id'],
+  });
+  if (dup) return 'already';
+  await postNotice(r.conv, biz.cue_user_id, notice, io, await langOf(userId));
+  return 'sent';
 }
 
 /** 지금 이 사람의 «사용 모양» 한 덩어리 — 단계·안 끝난 줄·안 한 설정(키만, 제목·본문 없음). */
@@ -519,6 +542,6 @@ async function broadcastMessage(io, conv, msgId) { await broadcast(io, conv, awa
 
 module.exports = {
   ensureRoom, roomForMember, join, requestHuman, afterMessage, afterMessageSoon, staffWriteBlocked,
-  postStaffMessage, listRoomsForAdmin, openForAdmin, roomForAdmin, roomOfConversation, ownerUserId, NOTICE_TEXT,
+  postStaffMessage, postOnceNotice, listRoomsForAdmin, openForAdmin, roomForAdmin, roomOfConversation, ownerUserId, NOTICE_TEXT,
   _memberRole: memberRole, _langOf: langOf, _broadcastMessage: broadcastMessage,
 };

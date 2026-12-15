@@ -72,7 +72,9 @@ async function run() {
     ok((await call(M1, 'PUT', `/api/posts/${d1}/visibility`, { level: 'L2' })).s === 400, '명단·프로젝트 없이 L2 는 여전히 400');
     const { id: d6 } = await mk(M1, { vlevel: 'L3' });
     const l6 = await call(M1, 'PUT', `/api/posts/${d6}/visibility`, { level: 'L2', target_member_ids: [M1] });
-    ok(l6.s === 200 && (await call(M2, 'GET', `/api/posts/${d6}`)).s !== 200 && (await call(OWNER, 'GET', `/api/posts/${d6}`)).s === 200, '서명 없는 문서 L2 특정 멤버(나) — member2 못 읽음 · owner 읽음', l6.j);
+    ok(l6.s === 200 && (await call(M2, 'GET', `/api/posts/${d6}`)).s !== 200 && (await call(OWNER, 'GET', `/api/posts/${d6}`)).s !== 200, '서명 없는 문서 L2 특정 멤버(나) — member2·owner 못 읽음(2026-12-15 ADMIN_VISIBILITY — 명단 밖 대표도 닫힘)', l6.j);
+    // 서명 바닥 예외 — 서명이 살아 있는 d1(명단에 owner 합쳐짐)은 owner 가 읽는다
+    ok((await call(OWNER, 'GET', `/api/posts/${d1}`)).s === 200, '서명 살아 있는 문서는 owner 읽음');
 
     console.log('3. 확인 요청(confirm)·받는 쪽만 — 같은 바닥');
     const { id: d2 } = await mk(M1, { vlevel: 'L1' });

@@ -1530,6 +1530,13 @@ post_restart_backfills() {
   log "Terms update notice (version 1.3 business-only · banner · member mail)..."
   prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-terms-business-only.js 2>&1 | grep -E 'terms-bizonly' | tail -6" \
     || warn "약관 1.3 고지 단계 실패 — 출력 확인 후 수동 재실행"
+  # 2026-12-15 보기 권한 안내(docs/ADMIN_VISIBILITY_DESIGN.md · Fable 설계 §6) — «특정 멤버» 가 대표·관리자에게도 닫히고
+  #   채팅에 «대표·관리자 열람 가능» 이 붙는 배포 **직후** 사람 멤버 각자 안내방에 Cue 1줄(푸시·메일 없음). 멱등(다시 돌면 already) · 실패해도 배포 계속.
+  if [ "$DRY_RUN" != true ]; then
+    log "Visibility rules notice (guide room, once per person)..."
+    prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/send-visibility-notice.js --deploy 2>&1 | grep -E 'visibility-notice' | tail -3" \
+      || warn "보기 권한 안내 실패 — node scripts/send-visibility-notice.js 미리보기 → --send --confirm=<수> 수동 재실행"
+  fi
   # 2026-10-23 서명 문서 공개 범위 바닥 — 서명·확인 요청이 살아 있는 «나만 보기»(L1) 옛 문서를 L2 로(docs/SIGNATURE_VISIBILITY_FLOOR_DESIGN.md).
   #   Irene «권고대로»(= A 일괄 올림, 2026-10-23 상황판 답). 대상 목록(읽기만)을 먼저 로그에 남기고 --apply · 감사 reason signature_floor.backfill · 멱등(다시 돌리면 0건).
   #   ★ 재시작 뒤 — 새 코드가 떠 있어야 올린 뒤 바로 «나만 보기» 로 되돌리는 문이 닫혀 있다. 실패해도 배포 계속(수동 재실행).

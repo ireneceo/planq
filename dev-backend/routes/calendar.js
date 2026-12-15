@@ -349,6 +349,18 @@ router.get('/by-business/:businessId/:id', authenticateToken, attachWorkspaceSco
         && !(await attendedEventIds(req.user.id, businessId)).includes(Number(event.id))) {
       return errorResponse(res, 'forbidden', 403);
     }
+    // ★ «지정 멤버»(L2 + 명단) — 대표·관리자도 명단 밖이면 못 연다(2026-12-15 ADMIN_VISIBILITY · 목록 calendarListWhere 와 같은 선).
+    //   만든 사람·초대받은 사람·대표 ∧ 볼 사람 0명은 연다.
+    if (isEventAdmin && req.user?.platform_role !== 'platform_admin' && event.vlevel === 'L2') {
+      const { normIdList, adminListFallback } = require('../middleware/access_scope');
+      const list = normIdList(event.target_member_ids);
+      const uid = parseInt(req.user.id, 10);
+      if (list.length > 0 && !list.includes(uid) && event.created_by !== uid
+        && !(await attendedEventIds(req.user.id, businessId)).includes(Number(event.id))
+        && !(await adminListFallback(req.scope || await getUserScope(req.user.id, businessId, req.user.platform_role), businessId, event.created_by, list))) {
+        return errorResponse(res, 'forbidden', 403);
+      }
+    }
     if (!isEventAdmin && !req.scope?.isClient) {
       const uid = parseInt(req.user.id, 10);
       let allowed = false;
@@ -361,8 +373,9 @@ router.get('/by-business/:businessId/:id', authenticateToken, attachWorkspaceSco
         const inProject = event.project_id
           ? !!(await ProjectMember.findOne({ where: { user_id: uid, project_id: event.project_id }, attributes: ['id'] }))
           : false;
-        const targets = Array.isArray(event.target_member_ids) ? event.target_member_ids.map(Number) : [];
-        if (inProject || targets.includes(uid)) allowed = true;
+        const targets = require('../middleware/access_scope').normIdList(event.target_member_ids);
+        // 명단이 있으면 명단이 이긴다(목록 calendarListWhere 와 같은 선 — 2026-12-15 ADMIN_VISIBILITY)
+        if (targets.length ? targets.includes(uid) : inProject) allowed = true;
       } else if (!event.vlevel) {                                          // legacy (vlevel 미마이그레이션)
         if (event.visibility === 'business') allowed = true;
         else if (event.visibility === 'personal' && event.created_by === uid) allowed = true;

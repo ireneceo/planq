@@ -50,9 +50,16 @@ async function canDecide(user, reqRow) {
   if (!reqRow || Number(reqRow.requester_id) === Number(user.id)) return false;
   const scope = await getUserScope(user.id, reqRow.business_id, user.platform_role);
   if (scope.isClient && !scope.isMember && !scope.isOwner && !scope.isAdmin) return false;
-  if (isWorkspaceAdmin(scope)) return true;
   if (reqRow.approver_id && Number(reqRow.approver_id) === Number(user.id)) return true;
   const row = await loadEntity(reqRow.business_id, reqRow.entity_type, reqRow.entity_id);
+  // 대표·관리자 — 받을 사람이 없는(올린 사람이 나간) 요청이거나, 그 자료를 자기도 읽을 수 있을 때만(2026-12-15 ADMIN_VISIBILITY:
+  //   «특정 멤버» 는 대표·관리자에게도 닫힌다 — 못 보는 자료의 열람을 남에게 열어 주지 않는다).
+  if (isWorkspaceAdmin(scope)) {
+    if (!reqRow.approver_id) return true;
+    const as = require('../middleware/access_scope');
+    if (row && reqRow.entity_type === 'file' && await as.fileLevelAllows(user.id, row, scope)) return true;
+    if (row && reqRow.entity_type === 'post' && await as.postLevelAllows(user.id, row, scope)) return true;
+  }
   return !!row && ownerIdOf(reqRow.entity_type, row) === Number(user.id);
 }
 

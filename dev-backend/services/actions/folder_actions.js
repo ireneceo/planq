@@ -128,8 +128,10 @@ async function createFolder(actor, params = {}) {
 /** 화면 canMutateFile 과 같은 술어 — 플랫폼 관리자 · 대표 · 올린 사람 · 그 프로젝트 PM. */
 async function canMutateFile(file, subjectId, scope) {
   if (scope.isPlatformAdmin) return true;
-  if (scope.isOwner) return true;
   if (Number(file.uploader_id) === Number(subjectId)) return true;
+  // 볼 수 없는 파일은 대표·PM 도 옮기지 못한다(2026-12-15 ADMIN_VISIBILITY · Fable 완료 검증 B2 — routes/files.js canMutateFile 과 같은 선)
+  if (!(await require('../../middleware/access_scope').fileLevelAllows(subjectId, file, scope))) return false;
+  if (scope.isOwner) return true;
   if (file.project_id) {
     const pm = await ProjectMember.findOne({ where: { project_id: file.project_id, user_id: subjectId, is_pm: true }, attributes: ['id'] });
     if (pm) return true;

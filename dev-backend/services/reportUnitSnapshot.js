@@ -47,7 +47,7 @@ async function fetchDeliverables(projectId) {
   const [posts, docs] = await Promise.all([
     // ★ 보고서는 여러 사람이 본다(공유 링크면 바깥 사람도) — «나만 보기»(L1) 문서와 보안등급(내부·기밀) 자료의
     //   제목은 싣지 않는다(2026-10-09 보안점검: 남의 개인 문서 제목이 통합보고서 공개 링크에 실렸다).
-    Post.findAll({ where: { project_id: projectId, status: 'published', [Op.and]: [{ [Op.or]: [{ vlevel: { [Op.ne]: 'L1' } }, { vlevel: null }] }], security_level: 'general' }, attributes: ['id', 'title', 'category', 'created_at'], order: [['created_at', 'DESC']], limit: 12 }),
+    Post.findAll({ where: { project_id: projectId, status: 'published', [Op.and]: [{ [Op.or]: [{ vlevel: { [Op.ne]: 'L1' } }, { vlevel: null }] }, require('sequelize').literal("NOT (`Post`.`vlevel` <=> 'L2' AND `Post`.`target_member_ids` IS NOT NULL AND JSON_LENGTH(`Post`.`target_member_ids`) > 0)")], security_level: 'general' }, attributes: ['id', 'title', 'category', 'created_at'], order: [['created_at', 'DESC']], limit: 12 }),
     Document.findAll({ where: { project_id: projectId, security_level: 'general' }, attributes: ['id', 'title', 'kind', 'created_at'], order: [['created_at', 'DESC']], limit: 12 }),
   ]);
   return [

@@ -1,5 +1,11 @@
 # Fable 게이트 대기열 → **판정 기록 보관소** (2026-10-08 부터)
 
+### 2026-12-15 대표·관리자 열람 범위(특정 멤버 닫힘 · 채팅 열람 표시) — 완료 검증(gate) 1차 **FAIL** → 수정 → 재검증 **VERDICT: PASS** — 방 5086f016
+- 정본 `docs/ADMIN_VISIBILITY_DESIGN.md`(설계 DESIGN-READY). 1차 독립 검증: GET 1,707개 전수 스윕(새 SQL 500 0건) · AI 도구·Cue 문맥 토큰 0 · 쓰기 차단 대부분 403.
+- 1차 FAIL 차단 3: B1 파일 범위 PUT 이 읽기 술어 없이 대표 통과(넓혀서 Q info 가져오기로 본문 읽힘 · 남의 L1 도) · B2 파일 옮기기·보안등급, 문서 보안등급 같은 뿌리 · B3 프로젝트+명단 문서 제목이 프로젝트 이력·캔버스·보고서로 샘(캔버스·보고서는 L1 조건도 없던 기존 결함).
+- 수정 → 재검증 실HTTP 65/0(양성 대조 포함) · 비차단 1(일정도 명단이 프로젝트보다 이김)도 반영.
+- 남김(비차단): ① 볼 사람 0명 명단 일정은 대표 열람만(편집·삭제 안 됨) ② **배포 전 운영 `dev-backend/scripts/admin-visibility-preview.sql` 의 post_project_and_list 숫자 확인** — 0 아니면 옛 명단 프로젝트 문서가 배포 순간 프로젝트 멤버에게 닫힘 ③ `/api/stats/:biz/reports/:id/pdf` report_not_found 500(직전 커밋 통계 PDF — 무관, 별건).
+
 ### 2026-12-15 안내방 사람마다 1:1 — 완료 검증(gate) 1차 **FAIL** → 수정 → 재검증 **VERDICT: PASS** — 방 fe65e7fd · 커밋 89d6657c4 · 6a0f20e78 · fa160ecc2
 - 정본 `docs/GUIDE_ROOM_PER_USER_DESIGN.md` §구현. 1차 FAIL 차단 2: ① 이관과 PM2 reload 사이 옛 코드(joinManagers)가 대표·관리자를 멤버 방에 다시 넣고 아무도 안 치움(다음 배포도 이관 검증에서 멈춤) ② 그 사람에게 이미 방이 있으면 이관이 UNIQUE 예외로 죽어 배포를 세움.
 - 수정: 안내방 읽기·목록 = `support_rooms.user_id` 한 사람(access_scope · 참여자 행 무관 · 주인 없는 방 닫힘) · `pruneStrangers` 자가 치유(감사 support.room_prune) · 이관 매번 정리 + 배포 reload 뒤 한 번 더 · 이미 방 있으면 NULL 로 두고 비움. 대조군: 대표 행 심음 → 판정 끄면 읽기 200·목록 뜸 / 켜면 403·안 뜸.

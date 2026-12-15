@@ -974,8 +974,13 @@ router.post('/:businessId', authenticateToken, ...perUserDaily('file-upload', { 
 // PERMISSION_MATRIX.md §5.3 — "파일 삭제: 본인 업로드 + owner + PM만"
 async function canMutateFile(file, req) {
   if (req.user.platform_role === 'platform_admin') return true;
-  if (req.businessRole === 'owner') return true;
   if (file.uploader_id === req.user.id) return true;
+  // ★ 볼 수 없는 파일은 고치거나 지우지 못한다 — 대표·PM 도(남의 «나만 보기»·명단 밖 «특정 멤버», 2026-12-15 ADMIN_VISIBILITY).
+  //   열람 요청 승인은 읽기 전용이라 여기선 보지 않는다(fileLevelAllows).
+  const { getUserScope, fileLevelAllows } = require('../middleware/access_scope');
+  const scope = await getUserScope(req.user.id, file.business_id, req.user.platform_role);
+  if (!(await fileLevelAllows(req.user.id, file, scope))) return false;
+  if (req.businessRole === 'owner') return true;
   if (file.project_id) {
     try {
       const { ProjectMember } = require('../models');
@@ -1109,6 +1114,8 @@ router.put('/:businessId/:id/visibility', authenticateToken, attachWorkspaceScop
     const isOwner = req.scope.isOwner || req.scope.isPlatformAdmin || req.businessRole === 'admin';
     const isUploader = file.uploader_id === req.user.id;
     if (!isOwner && !isUploader) return errorResponse(res, 'forbidden', 403);
+    // 볼 수 없는 파일(남의 «나만 보기»·명단 밖 «특정 멤버»)은 대표·관리자도 범위·등급을 못 바꾼다(2026-12-15 ADMIN_VISIBILITY · Fable 완료 검증 B1·B2)
+    if (!isUploader && !req.scope.isPlatformAdmin && !(await require('../middleware/access_scope').fileLevelAllows(req.user.id, file, req.scope))) return errorResponse(res, 'forbidden', 403);
     // ★ 2026-11-27 — **공개 범위(vlevel)와 소속(project_id)을 가른다** (문서 2026-08-28 과 같은 원칙 · Fable 설계 A·B).
     //   Irene: «특정프로젝트에서 특정멤버로 바꿨다가 다시 특정프로젝트로 옮기면 … 연결된 프로젝트는 그래도 끊기면 안되는데 끊겨».
     //   옛 코드는 L1/L3/L4·«특정 멤버» 로 바꿀 때마다 project_id 를 지워 파일이 프로젝트에서 빠져나갔다.
@@ -1252,6 +1259,8 @@ router.put('/:businessId/:id/security-level', authenticateToken, attachWorkspace
     const isOwner = req.scope.isOwner || req.scope.isPlatformAdmin || req.businessRole === 'admin';
     const isUploader = file.uploader_id === req.user.id;
     if (!isOwner && !isUploader) return errorResponse(res, 'forbidden', 403);
+    // 볼 수 없는 파일(남의 «나만 보기»·명단 밖 «특정 멤버»)은 대표·관리자도 범위·등급을 못 바꾼다(2026-12-15 ADMIN_VISIBILITY · Fable 완료 검증 B1·B2)
+    if (!isUploader && !req.scope.isPlatformAdmin && !(await require('../middleware/access_scope').fileLevelAllows(req.user.id, file, req.scope))) return errorResponse(res, 'forbidden', 403);
     // ★ 서명 완료 사본(files.source_key 'signed-post:…')은 원본 문서 등급을 바꿀 수 있는 사람만, 원본 등급 아래로는 못 내린다
     //   (2026-11-27 Fable 완료 검증 FAIL 1 — 저장한 멤버가 내부 계약서 사본을 일반으로 내려 고객·Drive 로 나갔다). 판정은 services/signedPdfSave 한 곳.
     const sigBlock = await require('../services/signedPdfSave').signedCopyDowngradeBlock(file, level, req.user, req.scope);

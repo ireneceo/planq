@@ -78,7 +78,9 @@ async function canMovePostProject(userId, post, platformRole) {
   if (platformRole === 'platform_admin') return true;
   if (post.author_id === userId) return true;
   const scope = await getUserScope(userId, post.business_id, platformRole);
-  return !!(scope.isOwner || scope.isPlatformAdmin);
+  if (!(scope.isOwner || scope.isPlatformAdmin)) return false;
+  // 볼 수 없는 문서는 옮기지 못한다(2026-12-15 ADMIN_VISIBILITY)
+  return require('../middleware/access_scope').postLevelAllows(userId, post, scope);
 }
 
 module.exports = {

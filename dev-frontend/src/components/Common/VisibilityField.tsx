@@ -101,11 +101,11 @@ const VisibilityField: React.FC<VisibilityFieldProps> = ({
   const visibleVariants = VARIANT_ORDER.filter(v => !hide[v]);
   const defaultLabel = (variant: VVariant) => {
     switch (variant) {
-      case 'L3': return { title: t('visibility.workspace', { defaultValue: '전체 워크스페이스' }) as string, hint: t('visibility.workspaceHint', { defaultValue: '오너·멤버 모두 볼 수 있어요' }) as string };
-      case 'L2_project': return { title: t('visibility.project', { defaultValue: '특정 프로젝트' }) as string, hint: t('visibility.projectHint', { defaultValue: '그 프로젝트 멤버만 볼 수 있어요' }) as string };
-      case 'L2_members': return { title: t('visibility.members', { defaultValue: '특정 멤버' }) as string, hint: t('visibility.membersHint', { defaultValue: '선택한 멤버만 볼 수 있어요 (단가표·내부 계정 등)' }) as string };
+      case 'L3': return { title: t('visibility.workspace', { defaultValue: '전체 워크스페이스' }) as string, hint: t('visibility.workspaceHint', { defaultValue: '워크스페이스 멤버 모두 볼 수 있어요' }) as string };
+      case 'L2_project': return { title: t('visibility.project', { defaultValue: '특정 프로젝트' }) as string, hint: t('visibility.projectHint', { defaultValue: '그 프로젝트 멤버와 대표·관리자가 볼 수 있어요' }) as string };
+      case 'L2_members': return { title: t('visibility.members', { defaultValue: '특정 멤버' }) as string, hint: t('visibility.membersHint', { defaultValue: '선택한 멤버만 볼 수 있어요. 대표·관리자도 목록에 없으면 볼 수 없어요 (단가표·내부 계정 등)' }) as string };
       case 'L4': return { title: t('visibility.client', { defaultValue: '특정 고객 (다중 가능)' }) as string, hint: t('visibility.clientHint', { defaultValue: '선택한 고객(들)과 우리 팀이 볼 수 있어요' }) as string };
-      case 'L1': return { title: t('visibility.private', { defaultValue: '나만 보기' }) as string, hint: t('visibility.privateHint', { defaultValue: '본인만 볼 수 있어요 (개인 보관함)' }) as string };
+      case 'L1': return { title: t('visibility.private', { defaultValue: '나만 보기' }) as string, hint: t('visibility.privateHint', { defaultValue: '본인만 볼 수 있어요. 대표·관리자도 볼 수 없어요 (개인 보관함)' }) as string };
     }
   };
   return (

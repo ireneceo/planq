@@ -1629,6 +1629,21 @@ const ChatPanel: React.FC<Props> = ({
               {!isClient && !isSupportRoom && (activeConv.channel_type === 'customer'
                 ? <CustomerTag data-testid="chat-channel-tag">{t('channelBadge.customer', '고객')}</CustomerTag>
                 : <InternalTag data-testid="chat-channel-tag">{t('channelBadge.internal', '내부')}</InternalTag>)}
+              {/* 대표·관리자 열람 표시 (2026-12-15 ADMIN_VISIBILITY · Fable 설계) — 프로젝트·고객 대화는 업무 기록이라
+                  참여자가 아니어도 대표·관리자가 읽는다. 막지 않고 «보인다» 를 상시 적는다. 판정은 서버 access_scope
+                  isPrivateConversation 의 반대(프로젝트·고객 연결 ∨ 사적 채널 아님). 누르면 방 정보(설정 › 참여자 아래 명단). */}
+              {!isSupportRoom && (!!activeConv.project_id || !!activeConv.client || !['internal', 'group', 'platform'].includes(activeConv.channel_type)) && (
+                isClient
+                  ? <AdminViewTag as="span" data-testid="chat-admin-visible" $client
+                      title={t('adminVisible.clientNote', { company: user?.business_name || '', defaultValue: '이 대화는 {{company}} 담당 팀이 함께 봅니다.' }) as string}>
+                      <EyeIcon /><AdminViewText>{t('adminVisible.clientChip', '담당 팀 공유')}</AdminViewText>
+                    </AdminViewTag>
+                  : <AdminViewTag type="button" data-testid="chat-admin-visible" onClick={onOpenSettings}
+                      title={t('adminVisible.note', '프로젝트·고객 대화는 업무 기록이라, 참여자가 아니어도 대표·관리자가 볼 수 있어요. 참여자만 보는 대화는 팀 대화에서 만드세요.') as string}
+                      aria-label={t('adminVisible.chip', '대표·관리자 열람 가능') as string}>
+                      <EyeIcon /><AdminViewText>{t('adminVisible.chip', '대표·관리자 열람 가능')}</AdminViewText>
+                    </AdminViewTag>
+              )}
             </ChatNameRow>
           )}
         </HeaderLeft>
@@ -2302,7 +2317,7 @@ const ChatPanel: React.FC<Props> = ({
                           aria-label={`${t('attachList.download', { ns: 'common', defaultValue: '내려받기' })}: ${a.file_name}`}
                           onClick={(e) => { e.stopPropagation(); void downloadAttachment(a.id, a.file_name); }}
                           onKeyDown={(e) => { if (isEnterAction(e) || e.key === ' ') { e.preventDefault(); e.stopPropagation(); void downloadAttachment(a.id, a.file_name); } }}>
-                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
                             <path d="M12 3v12" /><polyline points="7 10 12 15 17 10" /><path d="M5 21h14" />
                           </svg>
                         </AttachDl>
@@ -3113,6 +3128,26 @@ const InternalTag = styled.span`
   letter-spacing: 0.2px;
   flex-shrink: 0;
 `;
+// 대표·관리자 열람 표시 — 분류 칩과 같은 높이·글자. 폰(≤640)에선 눈 아이콘만(제목 줄 폭).
+const AdminViewTag = styled.button<{ $client?: boolean }>`
+  display: inline-flex; align-items: center; gap: 3px;
+  padding: 1px 7px; border: 0; border-radius: 10px;
+  background: #F1F5F9; color: #475569;
+  font-size: 0.625rem; font-weight: 700; letter-spacing: 0.2px; line-height: 1.6;
+  flex-shrink: 0; white-space: nowrap;
+  cursor: ${p => (p.$client ? 'default' : 'pointer')};
+  &:hover { background: ${p => (p.$client ? '#F1F5F9' : '#E2E8F0')}; }
+  && svg { width: 1.1em; height: 1.1em; min-width: 1.1em; flex-shrink: 0; }
+  @media (max-width: 640px) { padding: 3px 6px; }
+`;
+const AdminViewText = styled.span`
+  @media (max-width: 640px) { display: none; }
+`;
+const EyeIcon = () => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+    <path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z" /><circle cx="12" cy="12" r="3" />
+  </svg>
+);
 const CustomerTag = styled.span`
   padding: 1px 7px;
   background: rgba(244, 63, 94, 0.10);

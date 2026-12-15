@@ -726,6 +726,9 @@ export interface ParticipantPanel {
   member_candidates: { user_id: number; name: string; email: string }[];
   client_candidates: { user_id: number; name: string; email: string }[];
   pending_clients: { name: string; email: string }[];
+  // 2026-12-15 ADMIN_VISIBILITY — 대표·관리자가 참여 없이 읽는 방인가 + 참여자 아닌 대표·관리자(직원에게만)
+  admin_readable?: boolean;
+  admin_viewers?: { user_id: number; name: string; role: string }[];
 }
 export async function fetchParticipantPanel(businessId: number, conversationId: number): Promise<ParticipantPanel> {
   const res = await apiFetch(`/api/conversations/${businessId}/${conversationId}/participants`);

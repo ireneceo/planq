@@ -415,6 +415,9 @@ async function getProjectStream(project, viewerUserId, opts = {}) {
               { vlevel: { [Op.ne]: 'L1' } },
               { author_id: viewer },
             ] },
+            // «특정 멤버» 문서는 명단·작성자에게만 — 프로젝트 멤버·대표도 명단 밖이면 제목이 안 보인다(2026-12-15 ADMIN_VISIBILITY · Fable 완료 검증 B3, 파일 블록과 같은 선)
+            require('sequelize').literal(`(NOT (\`Post\`.\`vlevel\` <=> 'L2' AND \`Post\`.\`target_member_ids\` IS NOT NULL AND JSON_LENGTH(\`Post\`.\`target_member_ids\`) > 0)`
+              + ` OR \`Post\`.\`author_id\` = ${Number(viewer) || 0} OR JSON_CONTAINS(\`Post\`.\`target_member_ids\`, '${Number(viewer) || 0}'))`),
           ],
         },
         attributes: ['id', 'title', 'author_id', 'created_at'],
