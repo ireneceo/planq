@@ -22,6 +22,8 @@ Irene 원문: «정기업무 알림도 매일아침 받을지 말지 설정 있�
    본문 «오늘 일정 K개 · 새 정기업무 R건»(0 뺌, 비면 «확인 필요에서 오늘 할 일을 확인하세요»). 링크 `/todo`, tag `daily-brief-<ws>`.
    N = 오늘 리뷰 today_tasks 와 같은 식 · M = computeTodo().total(배지) · K = todayEventsOf 길이 · R = 지난 24시간 매일 생성이 만든 내 담당 회차.
    보내는 조건(근무일): N + M + R > 0.
+   **워크스페이스 이름(2026-12-15 Irene «워크스페이스가 여러 개인 경우 표시해야 해. 어딘지 모르게 여러 개 와»)** — 살아 있는 워크스페이스 2곳 이상 활성 멤버인 사람만
+   본문 앞에 `[워크스페이스 이름] ` (brand_name || name · notifyTitle 규약대로 제목엔 안 넣음). 1곳뿐이면 그대로. 대표가 정한 이름이라 자유 텍스트 금지 대상 아님.
 6. **스위치 = notification_prefs**(daily_brief × inbox/push). 오늘 리뷰 체크: 켜짐 = push 또는 inbox 켜짐, 누르면 둘 다 같은 값.
 7. **멱등 = 표 `daily_brief_sends`** (user_id, business_id, brief_date, status, counts, created_at · UNIQUE(user,business,date)). 먼저 INSERT 선점, 성공 때만 notify.
    0건도 skipped_zero 로 남김(늦게 보내지 않음). 최근 12시간 안 같은 (사람, ws) 행(skipped_rollout 제외)이 있으면 건너뜀. 30일 지난 행 정리.

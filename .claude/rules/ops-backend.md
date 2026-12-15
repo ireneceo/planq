@@ -40,7 +40,7 @@ paths:
 
 16. **자동 접수 확인 회신(메일) 상한·자동 꺼짐·비상 정지 (2026-12-11)** — 메일함마다 1시간 20통·하루 100통을 넘으면 그 메일함을 **자동으로 끄고**(`auto_ack_off_reason` cap_hour/cap_day) 관리자에게 종·푸시(메일 제외) + 감사. 발송 3회 연속 실패도 끈다(send_fail). 서버 전체 비상 정지는 env `MAIL_AUTO_ACK_DISABLED=1`(재시작). 원장 = `mail_auto_acks`(외부 발송 로그 테이블 규칙 6). 설계 `docs/MAIL_AUTOACK_DESIGN.md`.
 
-17. **매일 아침 요약 알림 = `daily_brief` 한 종류 (2026-12-14 · Irene «매일아침 알림 받을지 말지 … 워크스페이스마다 각각» · Fable 설계 `docs/DAILY_BRIEF_DESIGN.md`)** — (사람 × 워크스페이스)당 하루 최대 1건 · 종·푸시만(`notificationPrefs.KIND_CHANNELS` — 메일 칸 없음) · 기본 켜짐 · 0건이면 안 보냄 · 숫자만(제목·자유 텍스트 금지).
+17. **매일 아침 요약 알림 = `daily_brief` 한 종류 (2026-12-14 · Irene «매일아침 알림 받을지 말지 … 워크스페이스마다 각각» · Fable 설계 `docs/DAILY_BRIEF_DESIGN.md`)** — (사람 × 워크스페이스)당 하루 최대 1건 · 종·푸시만(`notificationPrefs.KIND_CHANNELS` — 메일 칸 없음) · 기본 켜짐 · 0건이면 안 보냄 · 숫자만(제목·자유 텍스트 금지) — 단 워크스페이스 2곳 이상인 사람은 본문 앞 `[워크스페이스 이름]`(2026-12-15).
    시각 = 워크스페이스 시간대 09:00(근무시간 맞춤 알림을 켠 사람은 그 시간표 시작) ~ +3시간, 놓치면 그날 없음 · 크론이 직접 판정(notify 근무시간 게이트에 맡기지 않는다).
    숫자는 `services/todayBrief.briefCounts` 한 벌(오늘 리뷰 today_tasks · 확인 필요 computeTodo.total) — 크론에 식을 따로 두지 않는다.
    **매일 정기업무 생성 알림은 여기로 합쳤다** — 담당자가 활성 멤버면 `recurringTaskGenerator` 가 보내지 않는다(요약을 끈 사람에게 'task' 로 되살리지 않는다). 시리즈 만들 때 즉시 회차·멤버 아닌 담당자만 옛 'task' 알림.

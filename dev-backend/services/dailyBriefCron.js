@@ -38,8 +38,10 @@ const TEXT = {
   },
 };
 
-/** 숫자만 싣는다(업무 제목·사람이 쓴 글 금지 — 푸시 미리보기 규칙). 0 토막은 뺀다. */
-function composeBrief(c, lang) {
+/** 숫자만 싣는다(업무 제목·사람이 쓴 글 금지 — 푸시 미리보기 규칙). 0 토막은 뺀다.
+ *  wsName — 이 사람이 살아 있는 워크스페이스 2곳 이상 멤버일 때만 준다(2026-12-15 Irene «워크스페이스가 여러 개인 경우 표시 · 어딘지 모르게 여러 개 와»).
+ *  본문 앞 `[이름] ` — notifyTitle 규약(워크스페이스명은 제목에 넣지 않고 본문 접두가 담당). 대표가 정한 이름이라 «사람이 쓴 글» 금지 대상이 아니다(도착 카드도 싣는다). */
+function composeBrief(c, lang, wsName = null) {
   const T = TEXT[lang === 'en' ? 'en' : 'ko'];
   const head = [];
   if (c.today_tasks > 0) head.push(T.todayTasks(c.today_tasks));
@@ -49,7 +51,9 @@ function composeBrief(c, lang) {
   if (c.recurring_new > 0) tail.push(T.recurring(c.recurring_new));
   const tail2 = head.length ? tail : tail.filter((x) => x !== T.recurring(c.recurring_new));
   const title = head.length ? head.join(' · ') : T.recurring(c.recurring_new);   // 둘 다 0 → «새 정기업무 R건» 이 제목
-  return { title, body: tail2.length ? tail2.join(' · ') : T.fallback, cta: T.cta };
+  const body = tail2.length ? tail2.join(' · ') : T.fallback;
+  const name = wsName ? String(wsName).trim() : '';
+  return { title, body: name ? `[${name}] ${body}` : body, cta: T.cta };
 }
 
 /** 보내는 조건 — 근무일: N+M+R>0 · (근무시간 설정 없는 사람의) 비근무일: N+R>0. 일정만 있는 날은 안 보냄. */
@@ -115,7 +119,7 @@ async function claim(userId, businessId, briefDate, now) {
   }
 }
 
-async function briefOne({ user, biz, setting, now, io, deps }) {
+async function briefOne({ user, biz, setting, now, io, deps, multiWs = false }) {
   const ws = await windowState(setting, biz, user.id, now, deps);
   if (!ws) return 'outside';
   const { dateStrInTz } = require('../utils/datetime');
@@ -134,11 +138,12 @@ async function briefOne({ user, biz, setting, now, io, deps }) {
   const counts = await require('./todayBrief').briefCounts(user, biz.id, biz.timezone || 'Asia/Seoul', now);
   if (!shouldSend(counts, ws.workday)) { await row.update({ status: 'skipped_zero', counts }); return 'skipped_zero'; }
 
+  const wsLabel = multiWs ? (biz.brand_name || biz.name || null) : null;
   await notify({
     userId: user.id, businessId: biz.id, eventKind: 'daily_brief',
-    title: (lang) => composeBrief(counts, lang).title,
-    body: (lang) => composeBrief(counts, lang).body,
-    ctaLabel: (lang) => composeBrief(counts, lang).cta,
+    title: (lang) => composeBrief(counts, lang, wsLabel).title,
+    body: (lang) => composeBrief(counts, lang, wsLabel).body,
+    ctaLabel: (lang) => composeBrief(counts, lang, wsLabel).cta,
     link: `${getAppUrl()}/todo`,
     tag: `daily-brief-${biz.id}`,
     workspaceName: biz.brand_name || biz.name || null,
@@ -163,6 +168,17 @@ async function runDailyBrief(now = new Date(), opts = {}) {
   if (opts.onlyBusinessIds) bizWhere.id = { [Op.in]: opts.onlyBusinessIds };   // 검사용 좁히기
   const bizs = await Business.findAll({ where: bizWhere, attributes: ['id', 'name', 'brand_name', 'timezone'] });
   const settingCache = new Map();
+  const wsCountCache = new Map();   // user_id → 살아 있는 워크스페이스 멤버십 수(이번 틱 한 번)
+  const wsCountOf = async (userId) => {
+    if (!wsCountCache.has(userId)) {
+      const n = await BusinessMember.count({
+        where: { user_id: userId, removed_at: null },
+        include: [{ model: Business, required: true, attributes: [], where: aliveBusinessWhere() }],
+      });
+      wsCountCache.set(userId, n);
+    }
+    return wsCountCache.get(userId);
+  };
 
   for (const biz of bizs) {
     const open = inDefaultWindow(biz, now);
@@ -184,7 +200,8 @@ async function runDailyBrief(now = new Date(), opts = {}) {
           if (!settingCache.has(user.id)) settingCache.set(user.id, workHours.plain(await workHours.loadSetting(user.id)));
           setting = settingCache.get(user.id);
         }
-        const r = await briefOne({ user, biz, setting, now, io: opts.io, deps: opts.deps });
+        const multiWs = (await wsCountOf(user.id)) >= 2;
+        const r = await briefOne({ user, biz, setting, now, io: opts.io, deps: opts.deps, multiWs });
         out[r] = (out[r] || 0) + 1;
       } catch (e) {
         out.fail += 1;
