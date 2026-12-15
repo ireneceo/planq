@@ -78,7 +78,10 @@ const WorkspaceSwitcher: React.FC<Props> = ({ collapsed }) => {
 
   const isAdminMode = isAdminContext(location.pathname);
   const isPlatformAdmin = user.platform_role === 'platform_admin';
-  const activeWs = workspaces.find((w) => w.is_active) || workspaces[0] || null;
+  // 고정 창(브라우저 탭 고정)은 «이 탭의 워크스페이스»(user.business_id)가 지금이다 — is_active 는 정본(다른 창·데스크탑 앱)이다.
+  //   보통 창은 둘이 같다. 고정 탭에서 정본 워크스페이스를 고르면 switchWorkspace 가 고정을 풀고 그리로 간다.
+  const activeWs = (user.view_pinned ? workspaces.find((w) => w.business_id === Number(user.business_id)) : null)
+    || workspaces.find((w) => w.is_active) || workspaces[0] || null;
 
   // 트리거 표시 — 플랫폼 관리자 모드면 가상 컨텍스트, 아니면 활성 워크스페이스
   const currentDot = isAdminMode ? '#FB7185' : (activeWs ? ROLE_DOT[activeWs.role] : '#94A3B8');

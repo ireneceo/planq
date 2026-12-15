@@ -167,7 +167,10 @@ const getUserWithBusiness = async (userId, opts = {}) => {
     ? Number(opts.viewBusinessId) : null;
   if (opts.viewBusinessId != null) {
     const vw = Number.isInteger(viewId) && viewId > 0 ? map.get(viewId) : null;
-    if (!vw || !VIEW_ROLES.includes(vw.role)) return { view_denied: true };
+    // 탭 고정(opts.viewScope 'tab' — 브라우저 탭으로 연 다른 워크스페이스 링크)은 들어갈 수 있는 모든 역할(고객 포함).
+    //   전환(switch-workspace)이 받는 범위와 같다 — 새 접근 권한 0. 메일 팝아웃(기본)은 직원만 그대로.
+    const roleOk = opts.viewScope === 'tab' ? !!vw : !!vw && VIEW_ROLES.includes(vw.role);
+    if (!roleOk) return { view_denied: true };
     scopeWs = vw;
   }
 
@@ -918,8 +921,13 @@ router.post('/logout', async (req, res, next) => {
 router.get('/me', authenticateToken, async (req, res, next) => {
   try {
     // ?view_ws=N — 고정 창(메일 팝아웃)이 자기 워크스페이스 범위로 받는다. 직원 멤버가 아니면 403(창이 정본으로 돌아간다).
+    //   &view_scope=tab — 브라우저 탭 고정(다른 워크스페이스 링크, 2026-12-15) · 고객 포함 · 사칭 중이면 거절.
     const hasView = req.query.view_ws !== undefined;
-    const userData = await getUserWithBusiness(req.user.id, hasView ? { viewBusinessId: req.query.view_ws } : {});
+    const viewScope = req.query.view_scope === 'tab' ? 'tab' : null;
+    if (hasView && viewScope === 'tab' && req.user.impersonator) {
+      return res.status(403).json({ success: false, code: 'view_ws_denied', message: 'view_ws_denied' });
+    }
+    const userData = await getUserWithBusiness(req.user.id, hasView ? { viewBusinessId: req.query.view_ws, viewScope } : {});
     if (!userData) {
       return errorResponse(res, 'User not found', 404);
     }
@@ -955,19 +963,12 @@ router.post('/switch-workspace', authenticateToken, async (req, res, next) => {
 
     // ★ 삭제된 워크스페이스로는 전환할 수 없다 (Fable 치명-3).
     //   안 막으면 스위처를 우회한 직접 호출로 삭제본이 active 가 되어 로그인 후 계속 그리로 착지한다.
-    const targetBiz = await Business.findByPk(targetId, { attributes: ['id', 'deleted_at'] });
-    if (!targetBiz || targetBiz.deleted_at) {
+    // 권한 체크: 멤버(해제되지 않은) 또는 활성 클라이언트 — 브라우저 탭 고정(workspaceContext.adoptPinned)과 같은 술어 한 벌
+    const entry = await require('../services/workspaceMembership').entryStatus(req.user.id, targetId);
+    if (entry === 'not_found') {
       return errorResponse(res, 'Workspace not found', 404);
     }
-
-    // 권한 체크: 멤버(해제되지 않은) 또는 활성 클라이언트
-    const isMember = await BusinessMember.findOne({
-      where: { user_id: req.user.id, business_id: targetId, removed_at: null },
-    });
-    const isClient = isMember ? null : await Client.findOne({
-      where: { user_id: req.user.id, business_id: targetId, status: 'active' }
-    });
-    if (!isMember && !isClient) {
+    if (entry !== 'ok') {
       return errorResponse(res, 'You do not have access to this workspace', 403);
     }
 

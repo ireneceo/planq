@@ -255,7 +255,7 @@ const setupSecurity = (app) => {
     //                 누락 시 모든 디바이스가 'web' (30d) 으로 처리되어 PWA 365d 미적용.
     // X-Internal-Api-Key: Q Note (Python) → Node 내부 호출용. CORS 통과 필요.
     // X-Workspace-Id: 창이 믿는 워크스페이스 (WORKSPACE_SCOPE_DESIGN C2 — middleware/workspaceContext).
-    allowedHeaders: ['Content-Type', 'Authorization', 'X-Client-Kind', 'X-Internal-Api-Key', 'X-Workspace-Id']
+    allowedHeaders: ['Content-Type', 'Authorization', 'X-Client-Kind', 'X-Internal-Api-Key', 'X-Workspace-Id', 'X-Workspace-Pinned']
   });
   app.use((req, res, next) => (req.method === 'POST' && req.path === APPLE_CALLBACK ? next() : corsMw(req, res, next)));
 

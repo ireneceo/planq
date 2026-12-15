@@ -109,6 +109,9 @@ const authenticateToken = async (req, res, next) => {
     // 창이 믿는 워크스페이스(X-Workspace-Id)를 정본과 대조해 req 에 싣는다 — 설계 C2·C3 (middleware/workspaceContext)
     try { require('./workspaceContext').observe(req, user.active_business_id); }
     catch (e) { console.warn('[authenticateToken workspaceContext]', e.message); }
+    // 고정 창(브라우저 탭 고정·메일 팝아웃)이 밝힌 워크스페이스 — 들어갈 수 있을 때만 그 범위로(정본 불변 · 실패면 stale 그대로)
+    try { await require('./workspaceContext').adoptPinned(req); }
+    catch (e) { console.warn('[authenticateToken adoptPinned]', e.message); }
 
     // ★ 삭제된 워크스페이스 차단 — **인증 요청의 단일 관문** (Fable 치명-4).
     //   워크스페이스 접근 판정이 attachWorkspaceScope / getUserScope / 라우트 인라인
@@ -161,6 +164,7 @@ const optionalAuth = async (req, res, next) => {
         active_business_id: user.active_business_id || null,
       };
       try { require('./workspaceContext').observe(req, user.active_business_id); } catch { /* 관찰 실패 무시 */ }
+      try { await require('./workspaceContext').adoptPinned(req); } catch { /* stale 그대로 */ }
     }
   } catch (_) {
     // 무효 토큰 → 게스트로 계속

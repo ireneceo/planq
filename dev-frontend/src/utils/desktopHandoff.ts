@@ -6,6 +6,7 @@
 import { isNativeApp, isDesktopApp } from '../services/native';
 import { splitWorkspaceParam, WS_PARAM } from './workspaceLink';
 import { isIPadOS } from './device';
+import { getPinKind } from './popout';
 
 // scripts/native-link-paths.js prefixes 와 같아야 한다(guard-invariants desktophandoff)
 export const APP_LINK_PREFIXES = ['/inbox', '/notifications', '/dashboard', '/home', '/talk', '/task', '/projects', '/docs', '/notes', '/calendar', '/mail', '/work-check', '/files', '/info', '/bills', '/sale', '/signatures', '/attendance', '/stats', '/whats-new', '/personal-vault', '/business/', '/settings', '/profile', '/me/', '/admin'];
@@ -51,6 +52,8 @@ function isMobileLike(): boolean {
  */
 export function handoffTarget(): string | null {
   if (isNativeApp() || isDesktopApp() || isMobileLike()) return null;
+  // 다른 워크스페이스 링크로 고정된 브라우저 탭 — 데스크탑 앱으로 넘기지 않는다(앱의 워크스페이스를 건드리지 않는다 · 2026-12-15)
+  if (getPinKind() === 'tab') return null;
   try {
     if (window.top !== window.self) return null;
     if (window.opener) return null;

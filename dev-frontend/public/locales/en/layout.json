@@ -331,5 +331,11 @@
     "title": "This menu is hidden for you",
     "desc": "A workspace admin has hidden this menu. Ask an admin if you need access.",
     "goInbox": "Go to Inbox"
+  },
+  "pinnedTab": {
+    "band": "Viewing «{{name}}» in this tab only. Your other windows and the desktop app stay where they are.",
+    "switch": "Switch to this workspace",
+    "back": "Back to my workspace",
+    "hide": "Hide"
   }
 }

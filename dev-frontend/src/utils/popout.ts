@@ -3,7 +3,9 @@
 // 이동해도 그 창은 끝까지 "팝아웃"으로 취급 → 우측 하단 퀵메뉴·토스터 재노출 차단(#84).
 // sessionStorage 는 창(브라우징 컨텍스트)별 격리 → window.open 분리 창에만 표시되고
 // 메인 창엔 안 묻음. 한 번 set 하면 그 창 생애 동안 유지(언마운트 해도 안 지움).
-import { isNativeApp } from '../services/native';
+import { isNativeApp, isDesktopApp } from '../services/native';
+import { isNonAppPath } from './nonAppPath';
+import { isPublicSurfacePath } from './publicSurface';
 
 const KEY = 'pq_popout';
 
@@ -78,8 +80,8 @@ function onPinnedPath(): boolean {
   try { return window.location.pathname === PINNED_WS_PATH; } catch { return false; }
 }
 
-/** 이 창이 고정된 워크스페이스 — 고정 창이 아니면 null. 처음 부를 때 주소의 ?ws= 를 심는다. */
-export function getPinnedWorkspace(): number | null {
+/** 메일 팝아웃 고정 — 고정 창이 아니면 null. 처음 부를 때 주소의 ?ws= 를 심는다. */
+function getMailPinnedWorkspace(): number | null {
   if (typeof window === 'undefined' || !onPinnedPath()) return null;
   try {
     const fromUrl = Number(new URLSearchParams(window.location.search).get('ws'));
@@ -92,8 +94,73 @@ export function getPinnedWorkspace(): number | null {
   } catch { return null; }
 }
 
+// ─── 브라우저 탭 고정 (2026-12-15 · Irene «다른 워크스페이스 링크는 그 브라우저 탭에서만 보고 데스크탑 앱은 건드리지 않기» · Fable 설계) ───
+//   브라우저 탭으로 연 앱 화면 주소에 ?ws=N 이 있으면 **그 탭만** N 으로 고정한다 — 정본·다른 창·데스크탑 앱은 그대로.
+//   · 심는 것은 부팅 때 한 번(seedTabPinFromBootUrl, main.tsx 첫 렌더 전) — 탭 안 SPA 이동이 심지 않게 getter 에서 심지 않는다.
+//   · 앱 표면(데스크탑 Electron · 폰 앱 · 설치형 PWA)은 종전대로 진짜 전환이다 — 그곳은 «그 앱» 이 곧 사람의 작업 공간이다.
+//   · 값은 탭의 sessionStorage(새로고침·탭 안 이동은 유지, 새 탭은 정본). window.open 으로 연 창은 물려받는다(그 워크스페이스 항목을 여는 창).
+//   · 서버: /api/auth/me?view_ws=N&view_scope=tab(고객 포함) · 요청마다 X-Workspace-Pinned: 1 → workspaceContext.adoptPinned 가
+//     전환과 같은 술어(services/workspaceMembership.canEnter)로 확인한 뒤 그 범위로 받는다. 정본·소켓 전파 없음.
+const TAB_PIN_KEY = 'pq_tab_ws';
+
+/** 앱 표면 — 데스크탑 앱 · 폰 네이티브 앱 · 설치형 PWA. 여기서는 다른 워크스페이스 링크가 종전대로 진짜 전환이다. */
+export function isAppSurface(): boolean {
+  try {
+    if (isNativeApp() || isDesktopApp()) return true;
+    return !!(window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+  } catch { return false; }
+}
+
+/** 부팅 때 한 번 — 주소의 ?ws= 로 이 탭을 고정한다(브라우저 탭 · 앱 화면 · iframe 아님). 앱 표면이면 남은 고정을 지운다. */
+export function seedTabPinFromBootUrl(): void {
+  try {
+    if (typeof window === 'undefined') return;
+    if (isAppSurface() || window.top !== window.self) { sessionStorage.removeItem(TAB_PIN_KEY); return; }
+    const path = window.location.pathname || '';
+    if (path === PINNED_WS_PATH || isNonAppPath(path) || isPublicSurfacePath(path)) return;
+    const ws = Number(new URLSearchParams(window.location.search).get('ws'));
+    if (Number.isInteger(ws) && ws > 0) sessionStorage.setItem(TAB_PIN_KEY, String(ws));
+  } catch { /* noop */ }
+}
+
+/** 이 탭이 고정된 워크스페이스(브라우저 탭 고정) — 없으면 null */
+export function getTabPinnedWorkspace(): number | null {
+  try {
+    if (typeof window === 'undefined' || onPinnedPath()) return null;
+    const v = Number(sessionStorage.getItem(TAB_PIN_KEY));
+    return Number.isInteger(v) && v > 0 ? v : null;
+  } catch { return null; }
+}
+
+export function clearTabPin(): void {
+  try { sessionStorage.removeItem(TAB_PIN_KEY); } catch { /* noop */ }
+}
+
+/** 이 탭만 다른 워크스페이스로 — 같은 주소(ws 뗀 것)로 다시 부팅한다. 정본·다른 창 그대로. */
+export function repinTab(businessId: number, path?: string): void {
+  try {
+    sessionStorage.setItem(TAB_PIN_KEY, String(businessId));
+    const u = new URL(path || (window.location.pathname + window.location.search + window.location.hash), window.location.origin);
+    u.searchParams.delete('ws');
+    window.location.replace(u.pathname + u.search + u.hash);
+  } catch { /* noop */ }
+}
+
+/** 이 창의 고정 종류 — 메일 팝아웃 / 브라우저 탭 / 없음 */
+export function getPinKind(): 'mail' | 'tab' | null {
+  if (getMailPinnedWorkspace()) return 'mail';
+  if (getTabPinnedWorkspace()) return 'tab';
+  return null;
+}
+
+/** 이 창이 고정된 워크스페이스 — 메일 팝아웃 고정 ?? 브라우저 탭 고정. 고정 창이 아니면 null. */
+export function getPinnedWorkspace(): number | null {
+  return getMailPinnedWorkspace() ?? getTabPinnedWorkspace();
+}
+
 /** 고정 풀기 — 서버가 그 워크스페이스를 못 보게 됐다고 답했을 때(멤버 해제·삭제·고객). 주소의 ?ws= 도 지운다. */
 export function clearPinnedWorkspace(): void {
+  if (getPinKind() === 'tab') { clearTabPin(); return; }
   try {
     sessionStorage.removeItem(PIN_WS_KEY);
     const u = new URL(window.location.href);

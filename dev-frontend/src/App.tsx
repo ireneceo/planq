@@ -6,7 +6,7 @@ import { lazyRetry } from './utils/lazyWithRetry';
 // 첫 paint 에 반드시 필요한 eager — Auth/PWA context, Layout, ErrorBoundary, ProtectedRoute, prefetch
 import ProtectedRoute from './components/ProtectedRoute';
 import ErrorBoundary from './components/Common/ErrorBoundary';
-import { isPopoutWindow } from './utils/popout';
+import { isPopoutWindow, isAppSurface } from './utils/popout';
 import { isPublicSurfacePath, isPublicViewPath } from './utils/publicSurface';
 import { useAppI18nReady } from './hooks/useAppI18nReady';
 import { isNonAppPath } from './utils/nonAppPath';
@@ -33,6 +33,8 @@ const DesktopHandoffBand = lazyRetry(() => import('./components/Common/DesktopHa
 const BuildVersionGuard = lazyRetry(() => import('./components/Common/BuildVersionGuard'));
 // 다른 창·기기의 워크스페이스 전환을 이 창에 반영 (docs/WORKSPACE_SCOPE_DESIGN.md C4)
 const WorkspaceSyncGuard = lazyRetry(() => import('./components/Common/WorkspaceSyncGuard'));
+// 브라우저 탭 고정(다른 워크스페이스 링크 — 이 탭만) 안내 한 줄 · utils/popout getPinKind 'tab'
+const PinnedTabBand = lazyRetry(() => import('./components/Common/PinnedTabBand'));
 const AccountSyncGuard = lazyRetry(() => import('./components/Common/AccountSyncGuard'));
 const SignupSourceReporter = lazyRetry(() => import('./components/Common/SignupSourceReporter'));
 const MarketingTags = lazyRetry(() => import('./components/Landing/MarketingTags'));
@@ -1005,7 +1007,9 @@ function ModeGate() {
       setWsLink('done');
       return;
     }
-    if (!foreignWorkspaceOf(here, user)) { stripWorkspaceParamFromLocation(); setWsLink('done'); return; }
+    // 브라우저 탭(앱 표면 아님)은 전환하지 않는다 — 부팅 때 이미 이 탭만 고정했다(utils/popout seedTabPinFromBootUrl ·
+    //   2026-12-15 Irene «다른 워크스페이스 링크는 그 탭에서만»). 고정이 거절됐으면 ws 만 떼고 종전 «다른 워크스페이스» 안내가 받는다.
+    if (!foreignWorkspaceOf(here, user) || !isAppSurface()) { stripWorkspaceParamFromLocation(); setWsLink('done'); return; }
     setWsLink('switching');
     void enterWorkspaceLink(here, user, switchWorkspace).then((reloading) => {
       if (reloading) return;                       // 이 창은 곧 새 워크스페이스로 다시 뜬다
@@ -1038,7 +1042,7 @@ function ModeGate() {
   //   판정 effect 가 돌기 전 첫 렌더도 막는다(effect 는 그린 뒤에 돈다).
   // 로그인 뒤 앱 화면은 번역이 다 온 뒤 처음 그린다(hooks/useAppI18nReady — 번역 이름이 1~2초 보이던 것).
   const i18nReady = useAppI18nReady(!isLoading && isAuthenticated && !isPublicSurfacePath(window.location.pathname));
-  const needsSwitch = wsLink === null && !isLoading && isAuthenticated
+  const needsSwitch = wsLink === null && !isLoading && isAuthenticated && isAppSurface()
     && !!foreignWorkspaceOf(window.location.pathname + window.location.search, user);
   if (wsLink === 'switching' || needsSwitch || !i18nReady) return <PageLoadingFallback />;
   if (mode === 'tab') return <TabAppShell />;
@@ -1056,6 +1060,7 @@ function App() {
           트리 안쪽에 두면 한쪽에만 걸린다(2026-09-11 실측: ShellApp 에만 있어 데스크탑 메인 탭 창이 전부 무반응).
           Router 를 쓰지 않는다(재부팅은 window.location). */}
       <Suspense fallback={null}><WorkspaceSyncGuard /></Suspense>
+      <Suspense fallback={null}><PinnedTabBand /></Suspense>
       {/* 한 기기 여러 계정 — 다른 창·알림이 계정을 바꾸면 이 창도 따라간다(docs/MULTI_ACCOUNT_DESIGN.md) */}
       <Suspense fallback={null}><AccountSyncGuard /></Suspense>
       {/* 가입 출처 보고(로그인된 순간 한 번) — 같은 이유로 루트 한 곳 */}

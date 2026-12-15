@@ -10,6 +10,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { isNativeApp } from '../../services/native';
 import LangSwitch from '../../components/Common/LangSwitch';
 import { foreignWorkspaceOf, enterWorkspaceLink, splitWorkspaceParam } from '../../utils/workspaceLink';
+import { isAppSurface } from '../../utils/popout';
 
 const Container = styled.div`
   /* dvh (dynamic viewport height) — iOS Safari 의 가변 주소창 포함 정확한 화면 높이.
@@ -550,6 +551,9 @@ const LoginPage: React.FC = () => {
         if (wsSwitchingRef.current) return;
         if (foreignWorkspaceOf(target, user)) {
           wsSwitchingRef.current = true;
+          // 브라우저 탭 — 전환하지 않고 그 주소로 문서를 다시 연다. 부팅 판정 한 곳(utils/popout seedTabPinFromBootUrl)이
+          //   이 탭만 그 워크스페이스로 고정한다(정본·데스크탑 앱 그대로 · 2026-12-15).
+          if (!isAppSurface()) { window.location.replace(target); return; }
           void enterWorkspaceLink(target, user, switchWorkspace).then((reloading) => {
             if (reloading) return;
             wsSwitchingRef.current = false;

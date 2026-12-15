@@ -392,6 +392,7 @@ const SUITES = {
   // 입력하고 debounce 안에 떠나도(화면 이동·✕·새로고침·로그아웃) 저장이 나가는가 (D-C3 라운드 1B).
   //   "떠나기 전 0건 + 떠난 뒤 1건" 을 같이 잰다 — 늦게 터진 debounce 와 떠날 때 보낸 것을 가른다.
   leavesave: () => require('./canary-leave-save'),
+  wstab: () => require('./canary-workspace-tab'),   // 다른 워크스페이스 링크는 그 브라우저 탭만 고정 — 정본·데스크탑 앱 그대로 (2026-12-15)
   wssync: () => require('./canary-workspace-sync'),   // 워크스페이스 전환이 모든 창·팝아웃에 전해지는가 (WORKSPACE_SCOPE_DESIGN C4)
   phonebands: () => require('./canary-phone-bands'),
   personcard: () => require('./canary-person-card'),   // 이름 → 사람 카드 · 행 상세 안 열림(대조군) · 계정 없는 고객 · 고객 계정은 그냥 글자 (2026-12-06)   // 폰 상세 밴드2 한 줄 · 버튼 1개 · 나머지 ⋯ · 문서 내용만 보기 · 업무 속성 접기 (2026-11-27)

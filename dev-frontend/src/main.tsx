@@ -7,7 +7,7 @@ import './index.css'
 import { initFontScale } from './services/fontScale'
 import { captureFirstTouch } from './services/firstTouch'
 import App from './App.tsx'
-import { healStrayPopoutMark } from './utils/popout'
+import { healStrayPopoutMark, seedTabPinFromBootUrl } from './utils/popout'
 import { bindPermissionSync } from './services/push.ts'
 import { isNativeApp, isDesktopApp, nativePlatform } from './services/native'
 import { isIOSDevice } from './utils/device';
@@ -449,6 +449,8 @@ initFontScale();
 captureFirstTouch();
 // 메인 창에 잘못 남은 «팝아웃» 표식 지우기 — 첫 렌더 전에(출근 묻는 창·도크가 표식을 보고 숨는다, 2026-11-23).
 healStrayPopoutMark();
+// 브라우저 탭으로 연 다른 워크스페이스 링크(?ws=) — 이 탭만 그 워크스페이스로 고정(utils/popout · 정본·데스크탑 앱 그대로). 첫 렌더 전 한 번.
+seedTabPinFromBootUrl();
 
 // 크래시 직전 조작을 남긴다 — 보고에 '어디서' 뿐 아니라 '무엇을 눌렀을 때' 가 실린다.
 installCrashTrail();

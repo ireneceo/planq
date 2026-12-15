@@ -6,7 +6,7 @@ import i18n from '../i18n';
 import { detectClientKind, nativePlatform } from '../services/native';
 import { setDatePrefs, type DateFormatPref, type TimeFormatPref, type WeekStartPref } from '../utils/dateFormat';
 import { clearPageCache } from '../lib/pageCache';
-import { getPinnedWorkspace, clearPinnedWorkspace } from '../utils/popout';
+import { getPinnedWorkspace, clearPinnedWorkspace, getPinKind, getTabPinnedWorkspace, clearTabPin } from '../utils/popout';
 import {
   purgeDraftsNotOwnedBy, purgeDraftsOf, setDraftOwner, sweepExpiredDrafts, setDraftsSuppressed, listLeaveBlockers,
   DRAFT_OWNER_KEY,
@@ -74,6 +74,9 @@ export interface User {
   can_manage_payroll?: boolean;
   /** 받을 수 있는 데스크탑 앱 세션이 살아 있다 — 브라우저 «데스크탑 앱에서 열기» 띠(utils/desktopHandoff · 서버 getUserWithBusiness 가 싣는다) */
   desktop_open_links?: boolean;
+  // 고정 창(브라우저 탭 고정·메일 팝아웃)이면 true — business_id 는 이 창 범위, canonical_business_id 는 정본
+  view_pinned?: boolean;
+  canonical_business_id?: number | null;
   // 사이드바 «메뉴 편집» — 이 워크스페이스에서 내가 고른 순서·숨김(서버 services/navPrefs). null = 기본 그대로
   nav_prefs?: NavPrefs | null;
   // 표 열 설정(순서·폭·숨김) — 사람 × 워크스페이스(서버 services/tablePrefs). null = 전부 기본
@@ -171,6 +174,10 @@ export function isImpersonatingNow(): boolean {
 //   맞추면 자식 화면의 첫 요청이 부모 effect 보다 먼저 나가 헤더 없이 간다(React effect 는 자식부터 돈다).
 let requestWorkspaceId: number | null = null;
 export const getRequestWorkspaceId = () => requestWorkspaceId;
+// 이 창이 고정 창(브라우저 탭 고정·메일 팝아웃)이고 서버가 그 범위를 확인해 줬다 — X-Workspace-Pinned: 1 을 같이 싣는다.
+//   출처는 서버가 준 view_pinned 하나(setUser 깔때기). 잘못 실려도 서버가 멤버십을 다시 보므로 새는 쪽이 아니라 닫힌 쪽이다.
+let requestWorkspacePinned = false;
+export const isRequestWorkspacePinned = () => requestWorkspacePinned;
 // 같은 출처로 가는 요청에만 싣는다 — 제3자 주소에 워크스페이스 번호를 흘리지 않는다.
 const isSameOrigin = (url: string): boolean => {
   if (url.startsWith('/')) return !url.startsWith('//');
@@ -469,6 +476,7 @@ const apiFetch = async (url: string, options: ApiFetchOptions = {}): Promise<Res
   }
   if (accessToken && requestWorkspaceId && !headers.has('X-Workspace-Id') && isSameOrigin(url)) {
     headers.set('X-Workspace-Id', String(requestWorkspaceId));
+    if (requestWorkspacePinned) headers.set('X-Workspace-Pinned', '1');
   }
 
   const { retryOnNetworkError, ...init } = options;
@@ -529,6 +537,7 @@ const apiFetch = async (url: string, options: ApiFetchOptions = {}): Promise<Res
       retryHeaders.set('Authorization', `Bearer ${accessToken}`);
       if (requestWorkspaceId && !retryHeaders.has('X-Workspace-Id') && isSameOrigin(url)) {
         retryHeaders.set('X-Workspace-Id', String(requestWorkspaceId));
+        if (requestWorkspacePinned) retryHeaders.set('X-Workspace-Pinned', '1');
       }
       const retried = await fetch(url, { ...init, headers: retryHeaders, credentials: 'include' });
       await signalWorkspaceStale(retried);
@@ -598,6 +607,7 @@ function xhrSend(url: string, body: FormData, token: string | null, opts?: ApiUp
     xhr.withCredentials = true;             // HttpOnly refresh 쿠키 — apiFetch 의 credentials:'include' 와 동일
     if (token) xhr.setRequestHeader('Authorization', `Bearer ${token}`);
     if (token && requestWorkspaceId && isSameOrigin(url)) xhr.setRequestHeader('X-Workspace-Id', String(requestWorkspaceId));
+    if (token && requestWorkspaceId && requestWorkspacePinned && isSameOrigin(url)) xhr.setRequestHeader('X-Workspace-Pinned', '1');
 
     if (opts?.onProgress) {
       xhr.upload.onprogress = (e) => {
@@ -686,6 +696,8 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   // 모든 user 갱신이 지나는 한 곳 — 요청 헤더 사본(requestWorkspaceId)을 **렌더보다 먼저** 맞춘다(위 C2 주석).
   const setUser = useCallback((next: User | null) => {
     requestWorkspaceId = next?.business_id ? Number(next.business_id) : null;
+    requestWorkspacePinned = !!next?.view_pinned && !!next?.business_id
+      && Number(next.business_id) !== Number(next.canonical_business_id || 0);
     // 이 창의 계정 — refresh 가 «이 창은 누구» 를 실어 보내고(기기 계정이 바뀌었으면 409), 사람별 저장값 래퍼가 읽는다.
     setCurrentAccountId(next?.id ? Number(next.id) : null);
     // 날짜 형식도 같은 이유로 모듈 사본 — 포맷터는 훅 밖(유틸·서비스)에서도 불린다. 렌더보다 먼저.
@@ -698,7 +710,9 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   //   붙든 채 빈 화면·오류로 남지 않게. 실패·비정상 응답은 null(호출자 종전 동작).
   const fetchMe = async (): Promise<Record<string, unknown> | null> => {
     const pinned = getPinnedWorkspace();
-    let res = await apiFetch(pinned ? `/api/auth/me?view_ws=${pinned}` : '/api/auth/me');
+    // 브라우저 탭 고정은 고객 역할도 받는다(view_scope=tab — 전환과 같은 범위). 메일 팝아웃은 직원만(종전).
+    const scopeQ = pinned && getPinKind() === 'tab' ? '&view_scope=tab' : '';
+    let res = await apiFetch(pinned ? `/api/auth/me?view_ws=${pinned}${scopeQ}` : '/api/auth/me');
     if (pinned && res.status === 403) {
       const j = await res.clone().json().catch(() => null);
       if (j?.code === 'view_ws_denied') {
@@ -708,7 +722,12 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     }
     if (!res.ok) return null;
     const result = await res.json().catch(() => null);
-    return result?.success && result.data ? result.data as Record<string, unknown> : null;
+    const data = result?.success && result.data ? result.data as Record<string, unknown> : null;
+    // 탭 고정인데 그 워크스페이스가 곧 정본이면 고정할 까닭이 없다 — 풀고 보통 탭으로(응답은 같은 범위라 다시 묻지 않는다)
+    if (data && getTabPinnedWorkspace() && data.view_pinned && Number(data.business_id) === Number(data.canonical_business_id || 0)) {
+      clearTabPin();
+    }
+    return data;
   };
   const refreshTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -732,6 +751,9 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     attendance_tracked: apiUser.attendance_tracked !== false,
     can_manage_payroll: !!apiUser.can_manage_payroll,
     desktop_open_links: apiUser.desktop_open_links === true,
+    // 고정 창(브라우저 탭 고정·메일 팝아웃) — 서버가 이 창 범위로 답했다 · 정본(다른 창·데스크탑 앱이 보는 곳)
+    view_pinned: apiUser.view_pinned === true,
+    canonical_business_id: (apiUser.canonical_business_id as number) || null,
     nav_prefs: (apiUser.nav_prefs as NavPrefs) || null,
     table_prefs: (apiUser.table_prefs as User['table_prefs']) || null,
     workspaces: (apiUser.workspaces as WorkspaceMembership[]) || [],
@@ -1019,6 +1041,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       if (opts?.all) for (const id of knownDeviceAccountIds()) purgeDraftsOf(id);   // 모든 계정 로그아웃 — 이 기기의 다른 계정 초안도
       setDraftOwner('');
       clearPageCache();   // 다음 사용자에게 남의 목록이 한 프레임도 비치지 않게
+      clearTabPin();      // 브라우저 탭 고정은 그 사람의 것 — 다음 계정이 물려받지 않게
       setUser(null);
       setAccessToken(null);
       if (refreshTimerRef.current) clearTimeout(refreshTimerRef.current);
@@ -1101,7 +1124,9 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   // 워크스페이스 전환 — 백엔드에 active_business_id 영구 저장 + user 상태 갱신
   const switchWorkspace = async (businessId: number, onSwitched?: (u: User) => void): Promise<boolean> => {
     if (!user) return false;
-    if (user.business_id === businessId) return true; // 이미 active
+    // 브라우저 탭 고정 중이면 «이 탭의 워크스페이스» 가 정본이 아니다 — 같은 곳을 골라도 진짜 전환(고정 풀기)으로 간다
+    const tabPinned = getTabPinnedWorkspace();
+    if (user.business_id === businessId && !tabPinned) return true; // 이미 active
     // Q note 녹음 중이면 먼저 묻는다 — 전환은 탭 목록·화면을 통째로 바꿔 녹음이 멈춘다(services/recordingGuard)
     if (!(await confirmLeaveAsync('workspace'))) return false;
     // 전환 POST 전에 대기 중인 자동저장을 **지금 워크스페이스로** 보낸다 — 전환 뒤에 나가면 새 범위로 가거나 409 로 막힌다
@@ -1111,15 +1136,18 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     //   WorkspaceSyncGuard 가 "다른 곳에서 바뀌었다" 로 읽고 이 창을 다시 부팅한다 — 관리자 화면에서는
     //   **제자리** 재부팅이라 워크스페이스를 골랐는데 /admin 에 남았다(--suite crash185 간헐 실패).
     markSwitching();
+    // 고정을 먼저 푼다 — 응답 user 는 정본 범위다. 실패하면 되돌린다.
+    if (tabPinned) clearTabPin();
+    const restorePin = () => { if (tabPinned) { try { sessionStorage.setItem('pq_tab_ws', String(tabPinned)); } catch { /* noop */ } } };
     try {
       const res = await apiFetch('/api/auth/switch-workspace', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ business_id: businessId }),
       });
-      if (!res.ok) { clearSwitching(); return false; }
+      if (!res.ok) { clearSwitching(); restorePin(); return false; }
       const body = await res.json();
-      if (!body.success || !body.data) { clearSwitching(); return false; }
+      if (!body.success || !body.data) { clearSwitching(); restorePin(); return false; }
       clearPageCache();   // 워크스페이스가 바뀌면 앞 워크스페이스 캐시는 전부 무효
       // ★ 2026-09-11 (C4) — 누른 창은 자기가 보낸 전파를 다시 받지 않는다(이중 리로드 방지).
       //   같은 브라우저의 다른 창(팝아웃·핀·다른 탭)에는 채널로 즉시, 다른 기기는 서버 소켓 emit 으로 간다.
@@ -1133,6 +1161,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       // eslint-disable-next-line no-console
       console.error('[switchWorkspace] failed', e);
       clearSwitching();
+      restorePin();
       return false;
     }
   };

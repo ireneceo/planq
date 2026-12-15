@@ -5,7 +5,7 @@
 // ★ 401 재시도 불가 · 본문이 60KB 를 넘으면 보내지 않는다(Chrome keepalive 상한 64KB — 넘기면 요청 자체가 거부된다).
 // ★ X-Workspace-Id 도 싣는다 — 창의 워크스페이스 관찰 카운터(workspaceContext.observe)가 헤더 없는 요청으로 오염되지 않게.
 //   (이 파일은 AuthContext 가 import 하지 않는다 — 순환 참조를 만들지 않는다)
-import { getAccessToken, getRequestWorkspaceId } from '../contexts/AuthContext';
+import { getAccessToken, getRequestWorkspaceId, isRequestWorkspacePinned } from '../contexts/AuthContext';
 
 export const KEEPALIVE_MAX_BYTES = 60 * 1024;
 
@@ -19,6 +19,7 @@ export function keepaliveJson(url: string, method: 'PUT' | 'PATCH' | 'POST', bod
     if (token) headers.Authorization = `Bearer ${token}`;
     const ws = getRequestWorkspaceId();
     if (ws) headers['X-Workspace-Id'] = String(ws);
+    if (ws && isRequestWorkspacePinned()) headers['X-Workspace-Pinned'] = '1';   // 고정 창(브라우저 탭 고정·메일 팝아웃)
     void fetch(url, { method, headers, body: json, keepalive: true, credentials: 'include' }).catch(() => null);
     return true;
   } catch {

@@ -11,6 +11,8 @@
 //   requestScope(req, explicit, { legacy })   범위 인자가 없는 라우트가 **추측 대신** 부른다.
 //        ① 명시값(params/query/body)            → 그것 (권한 검증은 라우트 몫 — 종전과 같다)
 //        ② 헤더 == 정본                          → 헤더
+//        ②-b 헤더 ≠ 정본 + X-Workspace-Pinned: 1 + 그 워크스페이스에 들어갈 수 있음(services/workspaceMembership.canEnter
+//            — 전환과 같은 술어) → 헤더 (고정 창: 브라우저 탭으로 연 다른 워크스페이스 링크·메일 팝아웃 · adoptPinned 가 ② 로 바꿔 둔다)
 //        ③ 헤더 ≠ 정본                           → stale → 409 workspace_stale (창은 WorkspaceSyncGuard 로 따라간다)
 //        ④ 헤더 없음(옛 번들)                    → 옛 동작 그대로. legacy:'active' = 정본 · 'aggregate' = null(합산 라우트)
 //           ★ ④ 는 X-Workspace-Id 를 안 싣는 **옛 번들 전용 호환**이다. 요약 로그 `[wsctx]` 의 legacy 가 0 이 되면
@@ -25,7 +27,7 @@
 const SUMMARY_MS = 60 * 60 * 1000;   // 요약 한 줄 주기
 const ONCE_MS = 10 * 60 * 1000;      // 같은 (사용자·경로) 개별 로그 최소 간격
 
-const fresh = () => ({ authed: 0, header: 0, no_header: 0, stale: 0, mismatch: 0, legacy: 0, stale_409: 0 });
+const fresh = () => ({ authed: 0, header: 0, no_header: 0, stale: 0, mismatch: 0, legacy: 0, stale_409: 0, pinned: 0, pinned_denied: 0 });
 let counters = fresh();
 let since = Date.now();
 const lastLogged = new Map();
@@ -85,6 +87,28 @@ function observe(req, canonical) {
 }
 
 /**
+ * 고정 창(②-b) — observe 직후 authenticateToken·optionalAuth 가 부른다. 정본은 바꾸지 않는다.
+ *   창이 «고정이라» 밝혔고(X-Workspace-Pinned: 1) 사칭 중이 아니며, 그 사람이 헤더의 워크스페이스에 들어갈 수 있으면
+ *   (전환과 같은 술어 — 새 접근 권한 0) 그 요청의 범위를 헤더로 받는다. 확인 실패·예외는 stale 그대로(→ 409, 닫힌 쪽).
+ *   캐시하지 않는다(멤버 해제가 다음 요청부터 바로 닫히게).
+ */
+async function adoptPinned(req) {
+  if (!req.workspaceStale || !req.workspaceHeader) return;
+  if (String(req.headers['x-workspace-pinned'] || '') !== '1') return;
+  if (!req.user || req.user.impersonator) return;
+  try {
+    const ok = await require('../services/workspaceMembership').canEnter(req.user.id, req.workspaceHeader);
+    if (!ok) { bump('pinned_denied'); return; }
+    req.workspaceId = req.workspaceHeader;
+    req.workspaceStale = false;
+    req.workspacePinned = true;
+    if (!pathOf(req).startsWith('/api/auth/')) bump('pinned');
+  } catch (e) {
+    console.warn('[wsctx] adoptPinned failed:', e.message);   // stale 그대로 — 409
+  }
+}
+
+/**
  * 범위 인자가 없을 때 무엇으로 채울지 — 추측하지 않는다.
  * @param {object} req
  * @param {*} explicit  요청이 명시한 business_id (query/body/params 중 라우트가 고른 것)
@@ -124,4 +148,4 @@ function snapshot() {
   return { since: new Date(since).toISOString(), ...counters };
 }
 
-module.exports = { observe, requestScope, staleResponse, snapshot };
+module.exports = { observe, adoptPinned, requestScope, staleResponse, snapshot };

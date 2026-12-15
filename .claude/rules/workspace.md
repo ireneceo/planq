@@ -26,15 +26,23 @@ paths:
    명시값≠헤더(Q3 mismatch)는 **관찰만** 한다(`[wsctx] mismatch`) — 목록·집계 분류 전에 막으면 의도된 교차 조회가 깨진다.
 3. **전환은 모든 창에 전파된다** — `WorkspaceSyncGuard` 는 **App 루트 한 곳**(ModeGate 옆). ShellApp·ChromeOverlays
    어느 한 트리에만 두면 데스크탑 메인 창(TabAppShell)에서 안 돈다(2026-09-11 실측). 회귀: `--suite wssync`.
-   ★ **유일한 예외 — 메일 팝아웃(`/mail-popout`)은 연 워크스페이스에 고정된다** (2026-11-17, Irene «권고대로» · Fable 설계 2단계).
+   ★ **예외 둘 ① — 메일 팝아웃(`/mail-popout`)은 연 워크스페이스에 고정된다** (2026-11-17, Irene «권고대로» · Fable 설계 2단계).
    > Irene: *"다른 창이랑 옆에 두고 봐야 하는 일이 자꾸 생기는데 … 워크스페이스 바뀌어도 모두 연동 안되는 건 어려울까?"*
    - 판정·저장은 `utils/popout.getPinnedWorkspace` **한 곳**(창의 sessionStorage + 주소 `?ws=`, **경로가 /mail-popout 일 때만** — window.open 이
      sessionStorage 를 복사하므로 이 창이 연 다른 창이 고정을 물려받지 않게). 창 안 전환은 `switchPinnedWorkspace`(이 창만 다시 부팅, 정본 불변).
    - 서버는 정본을 바꾸지 않는다 — `GET /api/auth/me?view_ws=N` 이 그 워크스페이스의 **직원 멤버(대표·관리자·멤버)** 일 때만 그 범위로 답하고
      (`routes/auth.js getUserWithBusiness` opts.viewBusinessId), 아니면 403 `view_ws_denied` → 창이 고정을 풀고 정본으로(`AuthContext.fetchMe`).
    - 고정 창은 다른 창 전환(①②)·409 stale(④)을 따르지 않는다. 삭제(⑥)·내보내짐(소켓 `workspace:left`)·창 복귀(30초)는 /me 로 다시 확인한다.
-   - 고정 창이 부르는 범위 없는 라우트는 헤더(=고정값)≠정본이라 **409 로 실패한다**(정본 데이터로 새지 않는 쪽). 메일 화면은 전부 `/businesses/:id/` 명시값이다 —
-     메일 화면에 범위 없는 호출을 더하면 고정 창에서 깨진다.
+   - 고정 창은 요청마다 `X-Workspace-Pinned: 1` 을 싣고, 서버(`middleware/workspaceContext.adoptPinned`)가 **전환과 같은 술어**(`services/workspaceMembership.canEnter`)로
+     확인되면 범위 없는 라우트도 그 워크스페이스로 답한다(2026-12-15부터). 확인 실패·플래그 없음은 종전대로 409(닫힌 쪽). 플래그 출처는 서버가 준 `view_pinned` 하나.
+   ★ **예외 둘 ② — 브라우저 탭으로 연 다른 워크스페이스 링크(`?ws=`)는 그 탭만 고정된다** (2026-12-15, Irene «다른 워크스페이스 링크는 그 브라우저 탭에서만 보고 데스크탑 앱은 건드리지 않기» → «권고대로» · Fable 설계 DESIGN-READY).
+   > Irene: *"다른 워크스페이스 고객이 우리 문서 url이나 뭐든 받으면 웹으로 열리는 거 맞지? 링크로 접속하면 데스크탑에서는 이동 안하는게 맞지 않아?"*
+   - 옛 동작: 브라우저가 링크의 워크스페이스로 **정본을 전환** → 소켓 `workspace:switched` → 데스크탑 앱·다른 창이 통째로 그 워크스페이스로 다시 떴다(고객으로 속한 곳도).
+   - 판정·저장은 `utils/popout` 한 곳 — 부팅 때 한 번 `seedTabPinFromBootUrl`(main.tsx · 키 `pq_tab_ws` · 탭 sessionStorage) · `getPinKind()` 'mail'|'tab' · `repinTab` · `clearTabPin`. 새로고침·탭 안 이동은 유지, 새 탭은 정본.
+   - **앱 표면(`isAppSurface` — 데스크탑 앱·폰 앱·설치형 PWA)과 앱 안에서 누른 것(토스터·종·스위처·전환해서 열기)은 종전대로 진짜 전환.** ModeGate·LoginPage 는 브라우저 탭에서 `enterWorkspaceLink` 를 부르지 않는다.
+   - 서버는 정본을 바꾸지 않는다 — `/api/auth/me?view_ws=N&view_scope=tab`(고객 포함 · 사칭 거절) + 위 `X-Workspace-Pinned` 수락. 새 접근 권한 0(전환해서 할 수 있는 것과 같다).
+   - 고정 탭 안 `switchWorkspace` 는 고정을 풀고 진짜 전환 · 스위처의 «지금» 은 이 탭의 워크스페이스(`user.view_pinned`) · 아래 띠 `PinnedTabBand`(App 루트)에 [이 워크스페이스로 전환]/[내 워크스페이스로 돌아가기] · 고정 탭은 «데스크탑 앱에서 열기» 띠를 내지 않는다(`desktopHandoff.handoffTarget`).
+   - 남는 것(의도): 일반 브라우저 탭에서 누른 웹 푸시도 탭 고정 · 브라우저 탭 안 토스터 «전환해서 열기» 는 진짜 전환(데스크탑도 따라감).
    - **다른 팝아웃(업무·대화·노트)은 종전대로 같이 바뀐다.** 넓힐지는 써 보고 Irene 이 정한다. 새로 넓힐 때 위 판정 함수의 경로 조건만 늘리지 말고 그 화면의 범위 없는 호출부터 0 으로.
 4. **id 로 여는 상세는 항목의 워크스페이스를 확인한다.** 엔티티 라우트는 항목 자기 워크스페이스 권한만 보므로(설계 C3)
    화면이 막는다 — `utils/workspaceMatch.isOtherWorkspace` + `DetailFallback status="other_workspace" businessId=…`
