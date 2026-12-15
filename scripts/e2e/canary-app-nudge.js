@@ -334,6 +334,9 @@ async function run() {
       }
       await sequelize.query('UPDATE businesses SET team_conversation_id = NULL WHERE id = ?', { replacements: [made.biz] }).catch(() => {});
       await sequelize.query('DELETE FROM conversations WHERE business_id = ?', { replacements: [made.biz] }).catch((e) => console.warn('cleanup conv', e.message));
+      // 전체 방 생성 등이 남긴 감사 행 — 워크스페이스를 지우면 FK(SET NULL)가 business_id 를 비워 고아 행이 된다
+      //   (health-check [retention] «워크스페이스 없이 기록» 이 걸림 · 2026-12-15 배포 실패). 워크스페이스보다 먼저 지운다.
+      await sequelize.query('DELETE FROM audit_logs WHERE business_id = ?', { replacements: [made.biz] }).catch((e) => console.warn('cleanup audit', e.message));
       await M.Business.destroy({ where: { id: made.biz } }).catch((e) => console.warn('cleanup biz', e.message));
     }
     if (made.users.length) await M.User.destroy({ where: { id: made.users }, force: true }).catch((e) => console.warn('cleanup users', e.message));
