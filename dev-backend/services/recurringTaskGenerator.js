@@ -137,6 +137,8 @@ async function createOccurrence(parent, nextDateStr, io = null, notifyBucket = n
       priority_level: parent.priority_level,
       // 공개 범위·보안등급도 회차에 물려준다 — 안 물려주면 «나만 보기» 시리즈의 새 회차가 전원에게 보인다.
       vlevel: parent.vlevel, target_member_ids: parent.target_member_ids, security_level: parent.security_level,
+      // 마감 알림(2026-12-15) — 회차가 설정을 물려받는다. 발송 몫(reminder_sent_at)은 모델 훅이 이 회차 마감일로 정한다.
+      reminder_minutes: parent.reminder_minutes ?? null, reminder_set_by: parent.reminder_minutes != null ? (parent.reminder_set_by ?? null) : null,
       // #348 ③ — parent 가 start~due 기간을 가지면 그 일수를 유지해 새 due 기준으로 재계산
       start_date: inheritedStartDate(parent, nextDateStr),
       due_date: nextDateStr,

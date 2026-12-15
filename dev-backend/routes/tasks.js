@@ -199,6 +199,7 @@ router.get('/my-week', authenticateToken, async (req, res, next) => {
     if (tagScope.isClient) {
       for (const tj of tasksJson) {
         delete tj.revision_seen_at;
+        delete tj.reminder_minutes; delete tj.reminder_sent_at; delete tj.reminder_set_by;
         for (const r of tj.reviewers || []) { delete r.seen_at; delete r.seen_tracked; }
       }
     }
@@ -353,6 +354,12 @@ router.post('/', authenticateToken, async (req, res, next) => { // audit-exempt:
       cue_kind, cue_context_ref, recurrence_rule, workstream_id, client_id, security_level, vlevel, target_member_ids, priority_level,
       as_request } = req.body;
 
+    // 마감 알림 — 허용 밖 값·마감일 없이 켜기는 400(수정 PUT 과 같은 판정 · services/taskReminder)
+    if (req.body.reminder_minutes !== undefined && req.body.reminder_minutes !== null) {
+      const rm = require('../services/taskReminder').normalizeReminderInput(req.body.reminder_minutes);
+      if (!rm.ok) return errorResponse(res, 'invalid_reminder_minutes', 400);
+      if (rm.value !== null && !due_date) return errorResponse(res, 'reminder_requires_due_date', 400);
+    }
     // 생성은 행동 계층 단일 착지점을 지난다 (services/actions/task_actions.js).
     //   권한·요청자 자동 컨펌자·Cue 실행·socket·알림·감사가 전부 그 안에서 일어난다 — Cue 도 같은 문.
     const result = await taskActions.createTask(actorFrom(req), {
@@ -369,6 +376,7 @@ router.post('/', authenticateToken, async (req, res, next) => { // audit-exempt:
       priorityLevel: priority_level,
       // «요청하기» 뜻 — 폼 «요청하기» 모드만 true 를 싣는다(2026-11-18 Fable §4-6). 없으면 배정 업무(옛 번들 포함, §4-11).
       asRequest: as_request === true,
+      reminderMinutes: req.body.reminder_minutes,   // 마감 알림 — 고객이면 행동 계층이 버린다
       outputKindIds: req.body.output_kind_ids,   // 산출물(docs/TASK_DELIVERABLES_DESIGN.md) — 생성 트랜잭션 안에서 연결
     }, { autoAiEstimate: true });
     if (!result.ok) return errorResponse(res, result.code, result.http || 400);
@@ -1327,6 +1335,16 @@ router.put('/by-business/:businessId/:id', authenticateToken, async (req, res, n
       }
     }
 
+    // 마감 알림(2026-12-15 · docs/TASK_REMINDER_DESIGN.md) — 허용값·발송 시각 판정은 services/taskReminder 한 곳.
+    //   마감일 없이 켜면 400 · 마감일을 지우면 모델 훅이 세 칸을 같이 비운다.
+    if (req.body.reminder_minutes !== undefined) {
+      const rm = require('../services/taskReminder').normalizeReminderInput(req.body.reminder_minutes);
+      if (!rm.ok) return errorResponse(res, 'invalid_reminder_minutes', 400);
+      const finalDue = updates.due_date !== undefined ? updates.due_date : task.due_date;
+      if (rm.value !== null && !finalDue) return errorResponse(res, 'reminder_requires_due_date', 400);
+      updates.reminder_minutes = rm.value;
+    }
+
     // #349 — 미수행 회차 정책. 시리즈 부모에만 의미가 있다(회차 인스턴스는 자기 정책을 갖지 않는다).
     //   값 검증은 여기서 한다 — ENUM 밖 값이 오면 DB 가 에러를 내고 그 에러는 사용자에게 안 보인다.
     if (miss_policy !== undefined && ['carry', 'auto_skip'].includes(miss_policy)) {
@@ -1493,6 +1511,8 @@ router.put('/by-business/:businessId/:id', authenticateToken, async (req, res, n
     if (denied.length > 0) {
       return errorResponse(res, `forbidden_fields:${denied.join(',')}`, 403);
     }
+    // 알림을 켠 사람 = 발송 대상(담당자와 함께). 끄면 비운다. 권한 검사 뒤에 붙인다(표에 없는 서버 칸).
+    if (updates.reminder_minutes !== undefined) updates.reminder_set_by = updates.reminder_minutes === null ? null : myId;
 
     // ── 결과물 본문은 **편집 상태에서만** 바뀐다 (결과물 버전 재설계, 2026-09-05) ──────────
     //   검토 중(reviewing)에 본문이 바뀌면 **컨펌하는 사람이 본 것과 승인한 것이 달라진다.**
@@ -1583,9 +1603,23 @@ router.put('/by-business/:businessId/:id', authenticateToken, async (req, res, n
         const { ids } = await seriesScopeSvc.seriesTargetIds(task, seriesScope);
         const others = ids.filter((id) => id !== task.id);
         if (others.length) {
-          seriesApplied = (await Task.update(propagate, {
-            where: { business_id: businessId, id: { [Op.in]: others } },
-          }))[0] || 0;
+          // 마감 알림은 회차마다 마감일이 달라 «이 설정 몫» 을 회차별로 다시 정한다 — 한 행씩 저장해 모델 훅을 탄다.
+          const reminderPatch = {};
+          if (propagate.reminder_minutes !== undefined) { reminderPatch.reminder_minutes = propagate.reminder_minutes; reminderPatch.reminder_set_by = updates.reminder_set_by ?? null; delete propagate.reminder_minutes; }
+          if (Object.keys(propagate).length) {
+            seriesApplied = (await Task.update(propagate, {
+              where: { business_id: businessId, id: { [Op.in]: others } },
+            }))[0] || 0;
+          }
+          if (Object.keys(reminderPatch).length) {
+            const rows = await Task.findAll({ where: { business_id: businessId, id: { [Op.in]: others } } });
+            for (const r of rows) {
+              // 마감일 없는 회차에는 켜지 않는다(설계 2 — 마감일 없이 알림 없음)
+              const p = reminderPatch.reminder_minutes !== null && !r.due_date ? { reminder_minutes: null, reminder_set_by: null } : reminderPatch;
+              await r.update(p);
+            }
+            seriesApplied = Math.max(seriesApplied, rows.length);
+          }
         }
       }
     }
@@ -1957,6 +1991,9 @@ router.post('/:id/copy', authenticateToken, async (req, res, next) => {
       conversation_id: src.conversation_id,
       // 공개 범위·보안등급은 승계한다(넓히지 않는다 — 문서 복사 계약). 공유 토큰은 따라가지 않는다.
       vlevel: src.vlevel, target_member_ids: src.target_member_ids, security_level: src.security_level,
+      // 마감 알림 — 마감일을 복사하므로 설정도 따라간다. 켠 사람 = 복사한 사람 · 발송 몫은 모델 훅.
+      reminder_minutes: src.due_date ? (src.reminder_minutes ?? null) : null,
+      reminder_set_by: src.due_date && src.reminder_minutes != null ? req.user.id : null,
       planned_week_start: src.planned_week_start,
       created_by: req.user.id,
       source: 'manual',

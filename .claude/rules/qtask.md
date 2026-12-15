@@ -113,3 +113,10 @@ paths:
 > - **고객 응답엔 칸이 없다** — `taskClientView`(revision_seen_at + reviewers[].seen_*) · workflow GET(고객 보는 사람) · my-week(고객 범위). 화면 문구는 `components/QTask/reviewSeen.ts` 한 곳.
 > - 보이는 곳: 상세 컨펌자 칸 아래 줄(칩은 폭이 좁아 꼬리가 잘린다 — 데스크탑 86px 실측) · 상태 옆 «담당자 열어봄» · 목록은 담당자 눈에만(표 = 알약 아래 작은 글, 폰 카드·팝아웃 = 알약 꼬리).
 > - 운영 `migrate-task-review-seen.js`(배포 슬롯) · 회귀 `node dev-backend/scripts/check-task-review-seen.js`(실 HTTP · 진짜 고객 연락처 — dev «client@test» 는 ws 6 멤버 행이 있어 고객으로 안 잡힌다).
+
+> **업무 마감 알림 — 업무 한 건에 설정 하나, 기본 꺼짐 (2026-12-15, Irene «업무마다 알림설정도 되나? 중요한 건 일정처럼» · Fable 설계 `docs/TASK_REMINDER_DESIGN.md`)**
+> - 기준 = **마감일 09:00(워크스페이스 시간대)** − 설정(1 당일 아침·1일·2일·7일 전). 종일 일정과 같은 값·같은 라벨(`reminderOptions.reminderLabel(v, true)`).
+> - 저장 판정은 **Task 모델 beforeSave 훅 → `services/taskReminder.applyOnSave` 한 곳**(마감일·설정이 바뀌면 다시 계산 · 저장 때 이미 지난 시각이면 닫아 늦게 안 쏨 · 마감일 지우면 세 칸 null). 마감일을 바꾸는 새 길이 묶음 `Task.update` 를 쓰면 훅을 안 탄다 — 행 단위로. `save({ fields: ['due_date'] })` 처럼 칸을 좁힌 저장도 훅이 정한 `reminder_sent_at` 을 버린다 — 좁히지 않는다(Fable 12-15).
+> - 권한 `FIELD_RULES.reminder_minutes` = 기간과 같은 집합에서 고객만 뺌 · 받는 사람 = 담당자 ∪ 켠 사람(발송 때 멤버·`canAccessTask` 다시) · 완료·취소·승인완료·확인 중은 건너뜀 · 마감일 지나면 닫힘 · 종류 'task' · 근무시간 밖에도.
+> - 시리즈 공유 값(`SERIES_CONTENT_FIELDS` ↔ 화면 `TASK_SERIES_FIELDS`) · 회차·복사 승계 · 고객 응답엔 없음 · AI 도구엔 없음(v1).
+> - 회귀 `node dev-backend/scripts/check-task-reminder.js`(실 HTTP + 크론 now 주입 30항목 · 양성 대조 2).

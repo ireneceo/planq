@@ -308,6 +308,13 @@ Task.init({
     allowNull: false,
     defaultValue: 'general',
   },
+  // ─── 마감 알림 (2026-12-15 · Irene «중요한 건 일정처럼 알림설정» · Fable 설계 docs/TASK_REMINDER_DESIGN.md) ───
+  //   업무 한 건에 설정 하나(공유) · 기본 꺼짐 · 기준 = 마감일 09:00(워크스페이스 시간대) − reminder_minutes.
+  //   허용값·발송 시각·«이미 지난 시각이면 보내지 않음» 판정은 services/taskReminder 한 곳 — 아래 beforeSave 훅이 부른다
+  //   (마감일이 바뀌는 모든 길: 상세 저장·일정 옮기기·반복 회차·복사). 발송은 services/taskReminderCron.
+  reminder_minutes: { type: DataTypes.INTEGER, allowNull: true, defaultValue: null },
+  reminder_sent_at: { type: DataTypes.DATE, allowNull: true, defaultValue: null },
+  reminder_set_by: { type: DataTypes.INTEGER, allowNull: true, defaultValue: null },
 }, {
   sequelize,
   tableName: 'tasks',
@@ -315,7 +322,11 @@ Task.init({
   underscored: true,
   indexes: [
     { unique: true, fields: ['share_token'], name: 'tasks_share_token_unique' },
+    { fields: ['reminder_minutes', 'reminder_sent_at', 'due_date'], name: 'idx_tasks_reminder' },
   ],
 });
+
+// 마감일·알림 설정이 바뀌면 «이 설정 몫» 을 다시 정한다 — 판정은 services/taskReminder.applyOnSave 한 곳.
+Task.addHook('beforeSave', 'taskReminder', (task, options) => require('../services/taskReminder').applyOnSave(task, options));
 
 module.exports = Task;

@@ -19,6 +19,8 @@ export const TASK_SERIES_FIELDS = [
   'workstream_id', 'is_milestone',
   // 공개 범위·보안등급(2026-10-12) — 서버 SERIES_CONTENT_FIELDS 와 같이 늘렸다.
   'vlevel', 'target_member_ids', 'security_level',
+  // 마감 알림(2026-12-15) — 서버 SERIES_CONTENT_FIELDS 와 같이(중요도와 같은 축).
+  'reminder_minutes',
 ];
 
 /** 업무 본문 필드가 아니라 **별도 엔드포인트**로 저장되는 시리즈 공유 내용.

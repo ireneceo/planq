@@ -358,7 +358,7 @@ CREATE TABLE tasks (
 > **2026-07-10 실측 정정 (Q Task 워크플로우로 전면 확장):**
 > - **status ENUM 실측 8값** — `('not_started','waiting','in_progress','reviewing','revision_requested','done_feedback','completed','canceled')`. `done_feedback`은 2026-04-25 폐지되어 미사용 (ENUM 값만 잔존). 위 SQL의 `pending` 계열과 §6.2의 10값 ENUM은 모두 폐기.
 > - **`priority` 컬럼 없음** — `priority_order` INT로 대체.
-> - 주요 확장 컬럼: `project_id`, `body`(결과물), `email_thread_id`·`source_email_message_id`·`qnote_session_id`(출처 확장), `cue_kind`·`cue_context_ref`(Cue 팀원 실행), `review_policy`·`review_round`·`requires_client_review`(컨펌), `source`·`request_by_user_id`·`request_ack_at`(요청 흐름), `start_date`, `estimated_hours`·`actual_hours`·`actual_source`·`progress_percent`(시간/진행율), `planned_week_start`·`workstream_id`·`is_milestone`(주간/캔버스), `category`, `from_candidate_id`, `recurrence_rule`·`recurrence_parent_id`·`next_occurrence_at`(반복), `share_token` 4종. 전체는 `models/Task.js`.
+> - 주요 확장 컬럼: `project_id`, `body`(결과물), `email_thread_id`·`source_email_message_id`·`qnote_session_id`(출처 확장), `cue_kind`·`cue_context_ref`(Cue 팀원 실행), `review_policy`·`review_round`·`requires_client_review`(컨펌), `source`·`request_by_user_id`·`request_ack_at`(요청 흐름), `start_date`, `estimated_hours`·`actual_hours`·`actual_source`·`progress_percent`(시간/진행율), `planned_week_start`·`workstream_id`·`is_milestone`(주간/캔버스), `category`, `from_candidate_id`, `recurrence_rule`·`recurrence_parent_id`·`next_occurrence_at`(반복), `share_token` 4종, `reminder_minutes`·`reminder_sent_at`·`reminder_set_by`(마감 알림 2026-12-15 — docs/TASK_REMINDER_DESIGN.md). 전체는 `models/Task.js`.
 > - 부속 테이블(task_reviewers·task_status_history·task_comments 등 11개)은 §7.2 참조.
 
 ### 2.10 File (공유자료)

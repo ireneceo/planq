@@ -1,5 +1,5 @@
 {
-  "_generated": "2026-12-14",
+  "_generated": "2026-12-15",
   "_db": "planq_dev_db",
   "_note": "스키마 변경 후 `node scripts/dump-schema.js` 로 갱신할 것. guard-invariants schemacol 이 읽는다.",
   "tables": {
@@ -45,6 +45,15 @@
       "updated_by",
       "created_at",
       "updated_at"
+    ],
+    "adoption_milestones": [
+      "id",
+      "business_id",
+      "user_id",
+      "milestone_key",
+      "reached_at",
+      "source",
+      "created_at"
     ],
     "agent_clients": [
       "id",
@@ -100,6 +109,15 @@
       "cost_usd",
       "created_at",
       "updated_at"
+    ],
+    "ai_work_daily": [
+      "id",
+      "usage_date",
+      "business_id",
+      "user_id",
+      "domain",
+      "by_kind",
+      "n"
     ],
     "api_tokens": [
       "id",
@@ -3695,7 +3713,10 @@
       "hold_prev_status",
       "hold_reason",
       "miss_policy",
-      "priority_level"
+      "priority_level",
+      "reminder_minutes",
+      "reminder_sent_at",
+      "reminder_set_by"
     ],
     "teams": [
       "id",
@@ -3707,6 +3728,30 @@
       "sort_order",
       "created_at",
       "updated_at"
+    ],
+    "usage_daily": [
+      "id",
+      "usage_date",
+      "business_id",
+      "user_id",
+      "platform",
+      "visits",
+      "first_at",
+      "last_at"
+    ],
+    "usage_menu_daily": [
+      "id",
+      "usage_date",
+      "business_id",
+      "user_id",
+      "menu_key",
+      "opens"
+    ],
+    "usage_rollup_days": [
+      "rollup",
+      "usage_date",
+      "business_id",
+      "done_at"
     ],
     "user_entity_prefs": [
       "id",

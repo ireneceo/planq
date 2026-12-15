@@ -26,6 +26,8 @@ const SERIES_CONTENT_FIELDS = [
   'priority_level', 'workstream_id', 'is_milestone',
   // 공개 범위·보안등급 — 시리즈의 성질(누구에게 보이나). 전파 시 링크 끊기는 routes/tasks.js PUT 이 같이 한다.
   'vlevel', 'target_member_ids', 'security_level',
+  // 마감 알림(2026-12-15) — 중요도와 같은 축(시리즈의 성질). 회차별 발송 몫은 routes/tasks.js PUT 이 한 행씩 저장해 다시 정한다.
+  'reminder_minutes',
 ];
 
 /** 이 업무가 반복 시리즈에 속하는가 (부모이거나 회차이거나). */

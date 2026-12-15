@@ -8,6 +8,7 @@
 // 종일 일정은 기준이 **시작일 09:00**(서버 services/calendarReminderCron.reminderTimeFor).
 //   그래서 하루 안쪽 설정은 "1분 전" 이 아니라 "당일 아침" 이다 — 서버 humanizeLead 와 같은 말.
 import type { TFunction } from 'i18next';
+import { wallToUtcMs } from '../../utils/timezones';
 
 /** "알림 없음" 을 셀렉트 값으로 표현하기 위한 센티널. 서버로는 null 로 보낸다. */
 export const REMINDER_NONE = -1;
@@ -46,4 +47,16 @@ export function reminderOptions(
     ...values.map((v) => ({ value: v, label: reminderLabel(v, allDay, t) })),
     { value: REMINDER_NONE, label: reminderLabel(REMINDER_NONE, allDay, t) },
   ];
+}
+
+// ─── 업무 마감 알림(2026-12-15 · docs/TASK_REMINDER_DESIGN.md) ───
+// 기준은 종일 일정과 같다 — 마감일 09:00(워크스페이스 시간대). 그래서 라벨도 reminderLabel(v, true) 한 벌을 쓴다.
+// 값은 서버 services/taskReminder.REMINDER_VALUES 와 같다(1 = 당일 아침).
+export const TASK_REMINDER_PRESETS = [1, 1440, 2880, 10080];
+
+/** 이 업무 알림이 나갈 시각(ms). 마감일이 없으면 null. */
+export function taskReminderAt(dueDate: string | null | undefined, minutes: number, tz: string): number | null {
+  const ymd = dueDate ? String(dueDate).slice(0, 10) : '';
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(ymd)) return null;
+  return wallToUtcMs(ymd, 9, tz || 'Asia/Seoul') - minutes * 60000;
 }

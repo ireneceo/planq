@@ -158,6 +158,8 @@ const FIELD_RULES = {
   //     recurringTaskGenerator 는 next_occurrence_at 만 신뢰하고 그 값은 recurrence_rule 이
   //     payload 에 있을 때만 재계산되므로, 담당자의 due 단독 변경은 시리즈를 옮기지 않는다.
   due_date: (c) => c.isAssignee || c.isCreator || c.isOwnerOrAdmin,
+  // 마감 알림(2026-12-15 · Fable 설계) — 마감일과 같은 집합에서 고객만 뺀다.
+  reminder_minutes: (c) => !c.isClient && (c.isAssignee || c.isCreator || c.isOwnerOrAdmin),
   start_date: (c) => c.isAssignee || c.isCreator || c.isOwnerOrAdmin,
   planned_week_start: (c) => c.isCreator || c.isAssignee || c.isOwnerOrAdmin,
   recurrence_rule: (c) => c.isCreator || c.isOwnerOrAdmin,
@@ -918,6 +920,9 @@ async function createTask(actor, params = {}, opts = {}) {
       //   ★ 화이트리스트로만 받는다 — LLM 이 'medium' 같은 없는 값을 내면 조용히 NULL 로 떨군다.
       //     ENUM 에 없는 값을 그대로 넘기면 MySQL strict 모드에서 **저장 전체가 실패**한다.
       priority_level: PRIORITY_LEVELS.includes(params.priorityLevel) ? params.priorityLevel : null,
+      // 마감 알림(2026-12-15 · docs/TASK_REMINDER_DESIGN.md) — 고객은 못 켠다 · 마감일 없으면 없음 · 허용값만(검증은 라우트가 400). 발송 몫은 모델 훅.
+      ...(!isClient && params.dueDate && require('../taskReminder').normalizeReminderInput(params.reminderMinutes ?? null).value != null
+        ? { reminder_minutes: require('../taskReminder').normalizeReminderInput(params.reminderMinutes).value, reminder_set_by: subjectId } : {}),
       source_message_id: params.sourceMessageId || null,
       conversation_id: params.conversationId || null,
       email_thread_id: params.emailThreadId || null,

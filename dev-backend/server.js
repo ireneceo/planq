@@ -972,6 +972,8 @@ initReportUnitCron();
 // N+63 — 일정 임박 알림 cron (5분 단위)
 const { initCalendarReminderCron } = require('./services/calendarReminderCron');
 initCalendarReminderCron();
+// 업무 마감 알림(2026-12-15 · docs/TASK_REMINDER_DESIGN.md) — 일정 알림과 같은 5분 주기
+require('./services/taskReminderCron').initTaskReminderCron();
 // 창구 P2 — 끝난 상담 예약을 상담 원장(client_interactions)에 1행씩(멱등, 15분 단위)
 require('./services/booking').initBookingCron();
 // 2026-12-14 — 저장 전 만든 Meet 링크 초안 중 버려진 것의 구글 일정 지우기(30분 · services/meetDraft)

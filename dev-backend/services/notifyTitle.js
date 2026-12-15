@@ -61,6 +61,10 @@ const ACTIONS = {
   task_completed: { ko: '완료', en: 'Completed' },
   task_canceled: { ko: '업무 취소', en: 'Task canceled' },
   task_due_changed: { ko: '마감일 변경', en: 'Due date changed' },
+  // 마감 알림(2026-12-15 · services/taskReminderCron) — 받는 날 기준 남은 날짜. 일정 알림(calendar_*)과 같은 계산.
+  task_due_today: { ko: '오늘 마감', en: 'Due today' },
+  task_due_tomorrow: { ko: '내일 마감', en: 'Due tomorrow' },
+  task_due_in_days: { ko: '{{n}}일 뒤 마감', en: 'Due in {{n}} days' },
   // 무엇이 바뀌었는지대로 부른다(task_actions.notifyScheduleChange). 시작일만 바뀌었는데
   // "마감일 변경" 이라고 보내면 제목이 거짓이 된다(2026-09-11 Fable 게이트 W1).
   task_start_changed: { ko: '시작일 변경', en: 'Start date changed' },

@@ -51,6 +51,7 @@ import { todayInTz } from '../../utils/timezones';
 import type { DraftKind } from '../../hooks/draftKinds';
 import { orderProjectsForMe } from '../../utils/projectOrder';
 import { StarGlyph } from '../../components/Common/StarToggle';
+import TaskReminderField from './TaskReminderField';
 
 export interface TaskFormMember { user_id: number; name: string }
 export interface TaskFormProject { id: number; name: string; my_pinned_at?: string | null }
@@ -168,6 +169,8 @@ const TaskCreateForm: React.FC<TaskCreateFormProps> = ({
     || myWsRoleForForm === 'owner' || myWsRoleForForm === 'admin' || myWsRoleForForm === 'member';
   const [startDate, setStartDate] = useState<string>(initial?.startDate ?? '');
   const [dueDate, setDueDate] = useState<string>(initial?.dueDate ?? '');
+  // 마감 알림(2026-12-15 · docs/TASK_REMINDER_DESIGN.md) — 기본 꺼짐. 마감일이 있을 때만 서버로 보낸다.
+  const [reminderMinutes, setReminderMinutes] = useState<number | null>(null);
   const [estHours, setEstHours] = useState<string>('');
   const [tagIds, setTagIds] = useState<number[]>([]);
   const [outputKinds, setOutputKinds] = useState<OutputKindLite[]>([]);   // 산출물 — 제출 본문 output_kind_ids
@@ -419,6 +422,7 @@ const TaskCreateForm: React.FC<TaskCreateFormProps> = ({
           ...(outputKinds.length ? { output_kind_ids: outputKinds.map((k) => k.id) } : {}),
           // 중요도 — 칸이 늘 보이므로 보낸 값 = 화면 값(상세에서 고르는 것과 같은 컬럼)
           ...(priorityLevel ? { priority_level: priorityLevel } : {}),
+          ...(reminderMinutes != null && finalDue ? { reminder_minutes: reminderMinutes } : {}),
           ...(canPickSecurity ? { vlevel: vis.vlevel, target_member_ids: vis.target_member_ids, security_level: securityLevel } : {}),
         }),
       })).json();
@@ -571,6 +575,12 @@ const TaskCreateForm: React.FC<TaskCreateFormProps> = ({
               onClose={() => setDatePickerOpen(false)} />
           )}
         </AddOptField>
+        {canPickSecurity && (
+          <AddOptField data-field="reminder" data-testid="task-add-reminder" style={{ flex: '1 1 200px' }}>
+            <AddOptLabel>{t('reminder.label', '마감 알림')}</AddOptLabel>
+            <TaskReminderField dueDate={dueDate || (isRequest ? null : createDefaults?.due_date) || null} value={reminderMinutes} canEdit onChange={setReminderMinutes} />
+          </AddOptField>
+        )}
         {/* 요청에서는 예측시간·AI 추천을 숨긴다 — estimated_hours 는 담당자만(PERMISSION_MATRIX §5.7).
             요청자는 명세만 쓴다(기대 시간은 설명에). */}
         {capacityMine && (

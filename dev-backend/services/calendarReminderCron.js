@@ -83,22 +83,8 @@ function leadAction(minutes, allDay, occurrence, now, tz) {
 const DAY_MS = 24 * 60 * 60 * 1000;
 const allDayDate = require('../utils/allDayDate');
 
-/** 'YYYY-MM-DD' 의 hour 시(워크스페이스 시간대 벽시계) → 실제 시각. 서머타임 경계는 두 번 맞춰 수렴. */
-function wallToUtc(ymd, hour, timezone) {
-  const [y, m, d] = String(ymd).split('-').map(Number);
-  const target = Date.UTC(y, m - 1, d, hour, 0, 0);
-  let guess = target;
-  for (let i = 0; i < 3; i++) {
-    const p = {};
-    for (const x of new Intl.DateTimeFormat('en-US', { timeZone: timezone || 'Asia/Seoul', hourCycle: 'h23',
-      year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' })
-      .formatToParts(new Date(guess))) if (x.type !== 'literal') p[x.type] = Number(x.value);
-    const seen = Date.UTC(p.year, p.month - 1, p.day, p.hour === 24 ? 0 : p.hour, p.minute, p.second);
-    if (seen === target) break;
-    guess += target - seen;
-  }
-  return new Date(guess);
-}
+// wallToUtc — 업무 마감 알림(services/taskReminder)도 같이 쓴다. 정본 utils/wallClock.
+const { wallToUtc } = require('../utils/wallClock');
 
 function nextOccurrence(ev, now, tz = 'Asia/Seoul') {
   const start = new Date(ev.start_at);

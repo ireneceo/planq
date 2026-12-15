@@ -84,6 +84,7 @@ import AssigneeOffHoursHint from './AssigneeOffHoursHint';
 import TaskCollaboratorsField, { type CollaboratorRow } from './TaskCollaboratorsField';
 import { MetaLock } from './metaLock';
 import TaskOutputKindsField from './TaskOutputKindsField';
+import TaskReminderField from './TaskReminderField';
 import PersonName, { withPersonName } from '../Common/PersonName';
 import { ToProduceLine } from './OutputKindChips';
 import type { OutputKindLite } from './outputKindLabel';
@@ -177,6 +178,7 @@ interface TaskDetail {
   output_kinds?: OutputKindLite[] | null;   // 만들 산출물(docs/TASK_DELIVERABLES_DESIGN.md) — 상세 응답이 싣는다
   /** #353 ⑤ 중요도. 주간 랭킹 priority_order 와 **다른 것** — 이름을 갈라 뒀다. */
   priority_level?: 'low' | 'normal' | 'high' | 'urgent' | null;
+  reminder_minutes?: number | null;   // 마감 알림(2026-12-15) — 고객 응답엔 없다
   // 공개 범위·보안등급(2026-10-12) — 문서와 같은 두 축. 고객 응답에는 키가 없다.
   vlevel?: 'L1' | 'L2' | 'L3' | 'L4';
   target_member_ids?: number[] | null;
@@ -2114,8 +2116,21 @@ const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
                   <DateRangeCell start={detailTask.start_date} due={detailTask.due_date}
                     readOnly={!canEditDates}
                     readOnlyHint={t('detail.meta.datesReadOnly', '기간은 요청자·담당자·관리자만 변경할 수 있어요') as string}
-                    onSave={(s, d) => { saveFields({ start_date: s, due_date: d }); }} />
+                    onSave={(s, d) => {
+                      // 마감일을 지우면 서버가 마감 알림도 끈다 — 화면도 같이(다시 열지 않아도 맞게)
+                      saveFields({ start_date: s, due_date: d }).then(() => { if (!d) setDetailTask(prev => (prev ? { ...prev, reminder_minutes: null } : prev)); });
+                    }} />
                 </MetaCell>
+                {/* 마감 알림(2026-12-15 · docs/TASK_REMINDER_DESIGN.md) — 고객에게는 없다. 권한 = 기간과 같은 집합(서버 FIELD_RULES.reminder_minutes). */}
+                {myWsRole !== 'client' && (
+                  <MetaCell>
+                    <MetaLabel>{t('reminder.label', '마감 알림')}
+                      {!canEditDates && <MetaLock title={t('detail.readOnly', '읽기 전용') as string} aria-label={t('detail.readOnly', '읽기 전용') as string} />}
+                    </MetaLabel>
+                    <TaskReminderField dueDate={detailTask.due_date} value={detailTask.reminder_minutes ?? null}
+                      canEdit={canEditDates} onChange={(v) => { saveField('reminder_minutes', v); }} />
+                  </MetaCell>
+                )}
                 <MetaCell>
                   <MetaLabel>{t('detail.meta.project', '프로젝트')}
                     {!canEditProject && <MetaLock title={t('detail.readOnly', '읽기 전용') as string} aria-label={t('detail.readOnly', '읽기 전용') as string} />}
