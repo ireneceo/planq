@@ -47,7 +47,7 @@ case "${1:-}" in
     C=$(mycnf)
     [ -f "$DATA/dev-snapshot.sql.gz" ] || { echo "snapshot 먼저"; exit 1; }
     mysql --defaults-extra-file="$C" -e "SELECT 1" "$SDB" >/dev/null || { echo "$SDB 접근 불가 — DB 관리자 권한으로 먼저 만들어야 한다"; exit 1; }
-    tables=$(mysql --defaults-extra-file="$C" -N -e "SELECT GROUP_CONCAT(CONCAT('\`',TABLE_NAME,'\`')) FROM information_schema.TABLES WHERE TABLE_SCHEMA='$SDB'")
+    tables=$(mysql --defaults-extra-file="$C" -N -e "SET SESSION group_concat_max_len=1000000; SELECT GROUP_CONCAT(CONCAT('\`',TABLE_NAME,'\`')) FROM information_schema.TABLES WHERE TABLE_SCHEMA='$SDB'")
     if [ "$tables" != "NULL" ] && [ -n "$tables" ]; then mysql --defaults-extra-file="$C" "$SDB" -e "SET FOREIGN_KEY_CHECKS=0; DROP TABLE $tables; SET FOREIGN_KEY_CHECKS=1;"; fi
     gunzip -c "$DATA/dev-snapshot.sql.gz" | mysql --defaults-extra-file="$C" "$SDB"
     make_env 3013 "$DATA/env.scrub"
@@ -60,17 +60,17 @@ case "${1:-}" in
     [ -e "$dir/node_modules" ] || ln -s $ROOT/dev-backend/node_modules "$dir/node_modules"
     make_env $port "$DATA/env.$who"
     for kv in "$@"; do echo "$kv" >> "$DATA/env.$who"; done
-    if [ -f "$DATA/$who.pid" ] && kill -0 "$(cat "$DATA/$who.pid")" 2>/dev/null; then echo "$who 이미 떠 있음"; exit 1; fi
-    (cd "$dir" && nohup env -i PATH="$PATH" HOME="$HOME" DOTENV_CONFIG_PATH="$DATA/env.$who" node -r dotenv/config server.js > "$DATA/$who.log" 2>&1 & echo $! > "$DATA/$who.pid")
-    for i in $(seq 1 60); do curl -s -o /dev/null "http://127.0.0.1:$port/api/health" && { echo "$who :$port 뜸 (pid $(cat "$DATA/$who.pid"))"; exit 0; }; sleep 1; done
+    # PM2 로 띄운다(server.js 가 PM2 밖 실행을 거절한다) — 이름 planq-cue-stg-<who>. pm2 save 는 하지 않는다(재부팅 뒤 안 살아남).
+    name=planq-cue-stg-$who
+    if pm2 describe "$name" >/dev/null 2>&1; then echo "$name 이미 있음 — stop 먼저"; exit 1; fi
+    (cd "$dir" && DOTENV_CONFIG_PATH="$DATA/env.$who" pm2 start server.js --name "$name" --cwd "$dir" --node-args="-r dotenv/config" --no-autorestart --output "$DATA/$who.log" --error "$DATA/$who.log" >/dev/null)
+    for i in $(seq 1 90); do curl -s -o /dev/null "http://127.0.0.1:$port/api/health" && { echo "$who :$port 뜸 ($name)"; exit 0; }; sleep 1; done
     echo "$who 안 뜸 — $DATA/$who.log"; tail -20 "$DATA/$who.log"; exit 1 ;;
   stop)
     for who in $( [ "${2:-all}" = all ] && echo "branch base" || echo "$2" ); do
-      if [ -f "$DATA/$who.pid" ]; then kill "$(cat "$DATA/$who.pid")" 2>/dev/null || true; rm -f "$DATA/$who.pid"; echo "$who 멈춤"; fi
+      pm2 delete "planq-cue-stg-$who" >/dev/null 2>&1 && echo "$who 멈춤" || true
     done ;;
   status)
-    for who in branch base; do
-      if [ -f "$DATA/$who.pid" ] && kill -0 "$(cat "$DATA/$who.pid")" 2>/dev/null; then echo "$who 떠 있음 pid $(cat "$DATA/$who.pid")"; else echo "$who 꺼짐"; fi
-    done ;;
+    for who in branch base; do pm2 describe "planq-cue-stg-$who" >/dev/null 2>&1 && echo "$who 떠 있음" || echo "$who 꺼짐"; done ;;
   *) sed -n 2,12p "$0"; exit 1 ;;
 esac

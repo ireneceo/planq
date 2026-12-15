@@ -28,12 +28,11 @@ function fingerprint() {
   return envOn() ? `on:${[...workspaceIds()].sort((a, b) => a - b).join(',')}` : 'off';
 }
 
-// 라우트 문 — 꺼진 워크스페이스는 «없는 주소» 와 같은 404(Q-3). 판정 근거를 응답에 싣지 않는다.
+// 라우트 문 — 꺼진 워크스페이스는 «없는 주소» 와 **똑같은** 404(Q-3).
+//   자기 404 를 만들지 않고 이 라우터를 통째로 건너뛴다(next('router')) — 뒤 라우트·앱 기본 404 로 떨어져
+//   env 가 없을 때(라우터 미마운트)와 응답 본문까지 같다. 자기 JSON 404 를 주면 «기능이 있다» 가 드러난다(골든 양성 대조 실측).
 function assertOn(param = 'businessId') {
-  return (req, res, next) => {
-    if (isOn(req.params[param])) return next();
-    return res.status(404).json({ success: false, code: 'not_found', message: 'Not found' });
-  };
+  return (req, res, next) => (isOn(req.params[param]) ? next() : next('router'));
 }
 
 module.exports = { envOn, workspaceIds, isOn, fingerprint, assertOn };

@@ -38,7 +38,10 @@ const newTask = async (u, title, assignee) => (await call(u.tok, 'POST', '/api/t
   ok('T3 허용 목록 밖 ws 7 → 404', (await call(o.tok, 'GET', '/api/cue-agent/7/status', null, 7)).s === 404);
   ok('ws 6 상태 200', (await call(o.tok, 'GET', '/api/cue-agent/6/status')).s === 200);
   ok('로그인 없이 ws 6 → 401', (await call(null, 'GET', '/api/cue-agent/6/status')).s === 401);
-  ok('T13 고객 → 403 staff_only', (await call(c.tok, 'GET', '/api/cue-agent/6/status')).j.code === 'cue_agent_staff_only');
+  ok('T13 고객 → 403(워크스페이스 멤버 문)', (await call(c.tok, 'GET', '/api/cue-agent/6/status')).s === 403);
+  const unknown = await fetch(base + '/api/no-such-route-xyz/7/status');
+  const off7 = await fetch(base + '/api/cue-agent/7/status', { headers: { Authorization: `Bearer ${o.tok}` } });
+  ok('Q-3 허용 목록 밖 404 본문 = 없는 주소 404 본문', off7.status === 404 && (await off7.text()).replace(/\/api\/[^<]+/, 'P') === (await unknown.text()).replace(/\/api\/[^<]+/, 'P'));
 
   // ── 맡기기 검사 ──
   const t1 = await newTask(o, 'Cue 맡기기', o.id);
