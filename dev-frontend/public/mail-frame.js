@@ -22,6 +22,21 @@
   var showLabel = (s && s.getAttribute('data-fold-show')) || '이전 내용 보기';
   var hideLabel = (s && s.getAttribute('data-fold-hide')) || '이전 내용 접기';
 
+  // ── 앱 안: 본문 링크를 부모로 넘긴다 (2026-12-15 fb#478) ──────────────
+  //   WebView 는 이 iframe 의 _blank 링크를 열지 못한다(대용량 첨부 다운로드 주소가 «안 열림»).
+  //   http(s) 링크만 넘기고, 부모(nativeLinks)가 인앱 브라우저로 연다. mailto 등은 그대로 둔다.
+  if (s && s.getAttribute('data-link-relay') === '1') {
+    document.addEventListener('click', function (e) {
+      if (e.defaultPrevented || e.button !== 0) return;
+      var a = e.target && e.target.closest ? e.target.closest('a[href]') : null;
+      if (!a) return;
+      var href = a.href || '';
+      if (!/^https?:\/\//i.test(href)) return;
+      e.preventDefault();
+      try { parent.postMessage({ planqMailLink: href }, '*'); } catch (err) { /* 무시 */ }
+    }, true);
+  }
+
   // ── 인용문 접기 ────────────────────────────────────────────────
   //   Gmail·Outlook 이 붙이는 인용 블록을 접어 둔다. 첫 높이 보고가 **접힌 높이**여야
   //   커졌다 줄어드는 3단 점프가 없다 — 그래서 접기를 높이 보고보다 먼저 한다.

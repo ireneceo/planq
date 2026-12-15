@@ -6,6 +6,7 @@
 //
 // 인용 접기(2R-1)도 여기에 있다. 서버가 저장한 body_html 은 권위 데이터라 한 글자도 바꾸지 않고,
 // **화면에서만** 접는다 — 그래서 옛 메일에도 백필 없이 즉시 적용된다.
+import { isNativeApp } from '../../services/native';
 import { sanitizeMailHtml } from '../../utils/sanitizeHtml';
 
 export interface QuoteFoldLabels { show: string; hide: string }
@@ -91,7 +92,13 @@ export function buildMailSrcDoc(
   // ★ 전체 화면 본문은 높이를 보고하지 않는다(frame-id 0) — 같은 메일 id 로 보내면 MailPage 의
   //   높이 리스너가 **뒤에 깔린 상세 iframe** 높이를 전체 화면 값(확대하면 더 큰 값)으로 바꾼다.
   const frameId = opts?.fullscreen ? 0 : id;
-  const resize = `<script src="/mail-frame.js" data-frame-id="${frameId}"${attrs}><\/script>`;
+  // ★ 2026-12-15 fb#478 — 앱(안드로이드·iOS WebView) 안에서는 본문 링크를 **부모로 넘겨** 연다.
+  //   본문은 sandbox iframe(다른 문서)이라 부모의 바깥 링크 처리(nativeLinks 클릭 가로채기)가 닿지 않고,
+  //   WebView 는 iframe 의 _blank 링크를 새 창으로 못 열어(새 창·다운로드 처리 없음) 대용량 첨부(다운로드 주소)가
+  //   눌러도 아무 일도 안 일어났다. 부모가 받아 인앱 브라우저로 연다(services/nativeLinks.ts). 웹은 그대로(새 탭).
+  const relay = isNativeApp() ? ' data-link-relay="1"' : '';
+  // ?v= — 링크 넘기기가 들어간 판을 옛 캐시보다 먼저 받게(스크립트 주소가 같으면 앱이 옛 파일을 쓸 수 있다)
+  const resize = `<script src="/mail-frame.js?v=2" data-frame-id="${frameId}"${attrs}${relay}><\/script>`;
   // 가로 넘침만 최소 보정 (고정폭 템플릿이 패널보다 넓을 때 잘리지 않고 스크롤되게)
   // 최상위 고정폭 블록(뉴스레터 table/div/center)을 가운데 정렬 — Gmail 등 타 클라이언트와 동일.
   //   width 없는(=full) 콘텐츠는 margin:auto 영향 없이 그대로 풀폭. 고정폭만 중앙으로 모인다(Irene).

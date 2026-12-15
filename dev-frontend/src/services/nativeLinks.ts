@@ -103,9 +103,22 @@ function install(): () => void {
     if (route(a.href)) e.preventDefault();
   };
   document.addEventListener('click', onClick, true);
+  // 메일 본문 iframe(sandbox·다른 문서)은 위 클릭 가로채기가 닿지 않는다 — /mail-frame.js 가 링크를 넘겨 준다
+  //   (2026-12-15 fb#478 대용량 첨부 «안 열림»). 우리 문서 안 iframe 이 보낸 http(s) 주소만 받는다.
+  const onMessage = (e: MessageEvent) => {
+    const d = e.data as { planqMailLink?: unknown } | null;
+    if (!d || typeof d.planqMailLink !== 'string') return;
+    const href = d.planqMailLink;
+    if (!/^https?:\/\//i.test(href)) return;
+    const fromOurFrame = Array.from(document.querySelectorAll('iframe')).some((f) => f.contentWindow === e.source);
+    if (!fromOurFrame) return;
+    route(href);
+  };
+  window.addEventListener('message', onMessage);
   return () => {
     window.open = origOpen as typeof window.open;
     nativeOpen = null;
     document.removeEventListener('click', onClick, true);
+    window.removeEventListener('message', onMessage);
   };
 }
