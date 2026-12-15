@@ -53,7 +53,7 @@ const TABLES = [
       requested_by_user_id INT NOT NULL, run_as_user_id INT NOT NULL,
       status ENUM(${JOB_STATUS}) NOT NULL DEFAULT 'queued',
       active_task_id INT NULL, active_device_id BIGINT NULL, device_id BIGINT NULL,
-      claim_token CHAR(32) NULL,
+      claim_token_hash CHAR(64) NULL,
       claimed_at DATETIME NULL, heartbeat_at DATETIME NULL, started_at DATETIME NULL, finished_at DATETIME NULL,
       attempt INT NOT NULL DEFAULT 0,
       trigger_type ENUM('chat','launcher','routine') NOT NULL,

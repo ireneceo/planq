@@ -155,7 +155,7 @@ status ENUM('queued','waiting_device','claimed','running','waiting_user',
 active_task_id INT NULL             -- 활성 상태일 때만 = task_id (전이와 같은 UPDATE 에서 넣고 비움)
 active_device_id BIGINT NULL        -- claimed·running 일 때만 = device_id → 기기당 잡은 일감 1건
 device_id BIGINT NULL
-claim_token CHAR(32) NULL
+claim_token_hash CHAR(64) NULL      -- 잡기 열쇠는 sha256 만 저장(PC 에 평문 한 번 · 1단계 보안 기준표 가드)
 claimed_at, heartbeat_at, started_at, finished_at DATETIME NULL
 attempt INT NOT NULL DEFAULT 0      -- PC 가 죽어서 다시 잡은 횟수만(질문·승인 대기는 세지 않음)
 trigger_type ENUM('chat','launcher','routine') NOT NULL

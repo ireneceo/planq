@@ -4,7 +4,7 @@
 //   문 순서: 플래그(꺼진 워크스페이스 = 404, Q-3) → 로그인 → 워크스페이스 멤버 → 내부 직원만(owner·admin·member).
 //   ★ 브라우저 로그인 토큰만 받는다 — AI 연결 토큰은 MCP 쪽(/agent/mcp)이라 여기 못 들어온다.
 //   ★ 지시는 «직원이 친 글» 또는 고정 틀 키뿐(§2-4). 업무 제목·본문은 지시로 옮기지 않는다.
-//   ★ 응답은 화이트리스트(serializeJob) — claim_token 은 어떤 응답에도 싣지 않는다.
+//   ★ 응답은 화이트리스트(serializeJob) — 잡기 열쇠(claim_token_hash)는 어떤 응답에도 싣지 않는다.
 //   1단계 범위: 맡기기·목록·상세·중지·다시 하기·답하기·상태. 승인·Cue 방·제안·패널은 2~4단계.
 'use strict';
 const express = require('express');
@@ -198,6 +198,7 @@ router.post('/:businessId/jobs/:jobId/answer', ...gate, async (req, res, next) =
     try { next1 = await jobState.transition(job, 'queued', { byUserId: req.user.id }); }
     catch (e) { return stateError(res, e); }
     await events.append({ businessId: job.business_id, userId: job.run_as_user_id, jobId: job.id, kind: 'answer', actor: 'user', text });
+    await logAudit(req, { action: 'agent.cue_job_answer', targetType: 'cue_agent_job', targetId: job.id, newValue: { length: text.length } });   // 답 내용은 감사에 싣지 않는다
     emitSignal(req, next1);
     return successResponse(res, serializeJob(next1));
   } catch (err) { next(err); }

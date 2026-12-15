@@ -23,7 +23,8 @@ CueAgentJob.init({
   active_task_id: { type: DataTypes.INTEGER, allowNull: true },
   active_device_id: { type: DataTypes.BIGINT, allowNull: true },
   device_id: { type: DataTypes.BIGINT, allowNull: true, references: { model: 'cue_agent_devices', key: 'id' }, onDelete: 'SET NULL' },
-  claim_token: { type: DataTypes.CHAR(32), allowNull: true },
+  // 잡기 열쇠 — PC 에는 평문을 한 번만 주고, 여기에는 sha256 만 둔다(config/dataClassification.js S1b)
+  claim_token_hash: { type: DataTypes.CHAR(64), allowNull: true },
   claimed_at: { type: DataTypes.DATE, allowNull: true },
   heartbeat_at: { type: DataTypes.DATE, allowNull: true },
   started_at: { type: DataTypes.DATE, allowNull: true },

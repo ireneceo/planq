@@ -5,7 +5,11 @@
 //   active_task_id·active_device_id 는 전이와 **같은 UPDATE** 에서 넣고 비운다 — UNIQUE 가 «업무당 활성 1건»·«기기당 1건» 을 지킨다.
 'use strict';
 const { Op } = require('sequelize');
+const crypto = require('crypto');
 const CueAgentJob = require('../../models/CueAgentJob');
+
+// 잡기 열쇠는 해시로만 저장한다 — 비교도 해시끼리(2단계 MCP cue_* 도구)
+const hashClaimToken = (t) => (t ? crypto.createHash('sha256').update(String(t)).digest('hex') : null);
 
 const ACTIVE = ['queued', 'waiting_device', 'claimed', 'running', 'waiting_user', 'waiting_approval', 'review'];
 const TERMINAL = ['done', 'declined', 'failed', 'stopped'];
@@ -35,8 +39,8 @@ function sideEffects(job, to, opts) {
   const p = { status: to };
   if (ACTIVE.includes(to)) p.active_task_id = job.task_id || null; else p.active_task_id = null;
   // 기기를 붙잡는 것은 claimed·running 뿐 — 질문·승인 대기에서 PC 세션이 끝나도 된다
-  if (to === 'claimed') { p.active_device_id = opts.deviceId; p.device_id = opts.deviceId; p.claimed_at = now; p.heartbeat_at = now; p.claim_token = opts.claimToken; }
-  else if (to !== 'running') { p.active_device_id = null; p.claim_token = null; }
+  if (to === 'claimed') { p.active_device_id = opts.deviceId; p.device_id = opts.deviceId; p.claimed_at = now; p.heartbeat_at = now; p.claim_token_hash = hashClaimToken(opts.claimToken); }
+  else if (to !== 'running') { p.active_device_id = null; p.claim_token_hash = null; }
   if (to === 'running') { p.started_at = job.started_at || now; p.heartbeat_at = now; }
   if (TERMINAL.includes(to) || to === 'done') p.finished_at = now;
   if (to === 'stopped') {
@@ -83,4 +87,4 @@ function activeForTask(taskId, opts = {}) {
   return CueAgentJob.findOne({ where: { active_task_id: taskId, status: { [Op.in]: ACTIVE } }, transaction: opts.transaction });
 }
 
-module.exports = { ACTIVE, TERMINAL, FROM, transition, activeForTask, JobStateError };
+module.exports = { ACTIVE, TERMINAL, FROM, transition, activeForTask, hashClaimToken, JobStateError };

@@ -76,6 +76,7 @@ const COLUMNS = {
   'posts.share_password_hash': hash('공유 비밀번호'),
   'tasks.share_password_hash': hash('공유 비밀번호'),
   'ephemeral_tokens.token_key': hash('services/ephemeralStore hashSecret'),
+  'cue_agent_jobs.claim_token_hash': hash('Cue 에이전트 잡기 열쇠 — PC 에 한 번만 평문'),
 
   // ── S1b 인데 아직 평문 — 주소에 들어가는 링크 열쇠(4단계: 해시 + 다시 보여줄 것만 암호화) ──
   ...Object.fromEntries([

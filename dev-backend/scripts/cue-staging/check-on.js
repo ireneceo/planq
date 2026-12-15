@@ -55,7 +55,7 @@ const newTask = async (u, title, assignee) => (await call(u.tok, 'POST', '/api/t
   let r = await call(o.tok, 'POST', J, { task_id: t1, instruction: '자료 정리해 줘' });
   ok('맡기기 201 queued', r.s === 201 && r.j.data.status === 'queued', JSON.stringify(r.j).slice(0, 200));
   const job1 = r.j.data?.id;
-  ok('응답에 claim_token 없음', r.j.data && !('claim_token' in r.j.data));
+  ok('응답에 잡기 열쇠 없음', r.j.data && !Object.keys(r.j.data).some((k) => /claim/.test(k)));
   ok('T9 같은 업무 두 번째 → 409', (await call(o.tok, 'POST', J, { task_id: t1, instruction_template: 'do_task' })).j.code === 'job_active_exists');
   ok('남의 일감 상세 → 404', (await call(m1.tok, 'GET', `${J}/${job1}`)).s === 404);
   r = await call(o.tok, 'GET', `${J}/${job1}`);
