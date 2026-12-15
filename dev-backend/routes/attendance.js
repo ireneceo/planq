@@ -296,6 +296,7 @@ router.get('/days/:id/events', authenticateToken, async (req, res, next) => {
   } catch (err) { next(err); }
 });
 
+router.use(require('./attendance_daily'));   // GET /stats/daily — 한 사람 한 달 날짜별(#477)
 // ─── GET /stats — 월별 통계 (§8.1) ──────────────────────────────
 // owner/admin 은 전원, member 는 본인만. member 가 남의 수치를 보는 길은 여기에도 없다.
 //
@@ -390,8 +391,7 @@ router.get('/stats', authenticateToken, async (req, res, next) => {
       r.break_sec += Number(d.break_total_sec || 0);
       // «확인 안 된 자동 마감» 만 품질 신호로 센다 — 본인이 «맞아요» 했거나 고친 날은 문제가 아니다(설계 §4.3).
       if (d.auto_closed && !d.close_confirmed_at) r.auto_closed_count += 1;
-      const dailySec = (Number(byUser.get(d.user_id)?.daily_work_hours) || 8) * 3600;
-      r.overtime_sec += Math.max(0, Number(d.work_total_sec || 0) - dailySec);
+      r.overtime_sec += require('../services/attendanceDaily').overtimeSecOf(d.work_total_sec, byUser.get(d.user_id)?.daily_work_hours);   // 날짜별(/stats/daily)과 한 함수
       // 평균 출근 — 자정 이어받기가 있는 날은 첫 «사람의» 출근, 없으면 표본에서 뺀다.
       const firstRealIn = hasMidIn ? (ins.find((e) => !isMid(e))?.at || null) : d.clock_in_at;
       const mi = minutesOf(firstRealIn);

@@ -519,5 +519,24 @@
       "invalid_place": "Invalid place value."
     },
     "enableNoNetworks": "No office network is registered yet. If you turn this on now, every clock-in will be marked \"Outside\" — register your office network first."
+  },
+  "daily": {
+    "column": "Daily",
+    "open": "View daily",
+    "title": "{{name}} · Daily attendance",
+    "date": "Date",
+    "in": "In",
+    "out": "Out",
+    "total": "Total",
+    "hm": "{{h}}h {{m}}m",
+    "overtimeDays": "Days over standard",
+    "days": "{{count}} days",
+    "basis": "Standard day: {{hours}}h (member setting «Daily work hours»). Work beyond this on a day counts as over standard.",
+    "continued": "Across midnight",
+    "nextDay": "(next day)",
+    "working": "Working",
+    "auto": "Auto",
+    "loadFailed": "Couldn't load. Please reopen in a moment.",
+    "autoLong": "Auto-closed"
   }
 }

@@ -14,6 +14,7 @@ import { joinRoom, leaveRoom, onSocket } from '../../services/socket';
 import { useVisibilityRefresh } from '../../hooks/useVisibilityRefresh';
 import { pickableMembers } from '../../utils/pickableMembers';
 import { placeStatText } from './PlaceBadge';
+import { AttendanceDailyDrawer } from './AttendanceDailyDrawer';
 import {
   type StatRow, shiftMonth, Section, SectionTitle, Empty, TableWrap, Table, Th, Td, Muted, Badge, Hint,
 } from './shared';
@@ -23,6 +24,7 @@ export const AttendanceStatsSection: React.FC<{ bizId: number }> = ({ bizId }) =
   const [statMonth, setStatMonth] = useState(() => new Date().toISOString().slice(0, 7));
   const [stats, setStats] = useState<StatRow[] | null>(null);
   const [members, setMembers] = useState<{ user_id: number; name: string }[]>([]);
+  const [dailyUser, setDailyUser] = useState<number | null>(null);   // 날짜별 드로어(#477)
 
   const load = useCallback(async () => {
     const r = await apiFetch(`/api/attendance/stats?business_id=${bizId}&month=${statMonth}`);
@@ -89,6 +91,7 @@ export const AttendanceStatsSection: React.FC<{ bizId: number }> = ({ bizId }) =
                 {showPunctStats && (<>
                   <Th>{t('stats.lateCount')}</Th><Th>{t('stats.earlyCount')}</Th><Th>{t('stats.noShowCount')}</Th><Th>{t('stats.excusedCount')}</Th>
                 </>)}
+                <Th>{t('daily.column')}</Th>
               </tr>
             </thead>
             <tbody>
@@ -112,12 +115,16 @@ export const AttendanceStatsSection: React.FC<{ bizId: number }> = ({ bizId }) =
                     <Td>{r.no_show_count || '–'}</Td>
                     <Td>{r.excused_count || '–'}</Td>
                   </>))}
+                  <Td>
+                    <ActionButton tone="secondary" size="sm" data-testid="attn-stats-daily-open" onClick={() => setDailyUser(r.user_id)}>{t('daily.open')}</ActionButton>
+                  </Td>
                 </tr>
               ))}
             </tbody>
           </Table>
         </TableWrap>
       )}
+      <AttendanceDailyDrawer bizId={bizId} userId={dailyUser} name={dailyUser ? nameOf(dailyUser) : ''} month={statMonth} onClose={() => setDailyUser(null)} />
     </Section>
   );
 };
