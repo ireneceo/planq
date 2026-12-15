@@ -11,15 +11,13 @@ import { isNativeApp, isDesktopApp } from '../../services/native';
 import { track } from '../../services/marketingTags';
 import LandingLayout from '../../components/Landing/LandingLayout';
 import AppQrCode, { appDownloadUrl } from '../../components/Common/AppQrCode';
-import { isIOSDevice } from '../../utils/device';
+import { isIOSDevice, detectDesktopOs, type DesktopOs } from '../../utils/device';
+import { fetchAppDownloadLinks, isTestFlightUrl } from '../../config/appLinks';
 
 type Platform = 'ios' | 'android' | 'desktop';
 
-/** 이 주소가 Apple TestFlight 인가 — 안내 문구를 주소에서 파생시키기 위한 판정. */
-function viaTestFlight(url: string | null): boolean {
-  if (!url) return false;
-  try { return new URL(url).hostname === 'testflight.apple.com'; } catch { return false; }
-}
+/** 이 주소가 Apple TestFlight 인가 — 안내 문구를 주소에서 파생(판정은 config/appLinks 한 곳). */
+const viaTestFlight = isTestFlightUrl;
 
 function detectPlatform(): Platform {
   if (typeof navigator === 'undefined') return 'desktop';
@@ -29,19 +27,7 @@ function detectPlatform(): Platform {
   return 'desktop';
 }
 
-/** 데스크탑 OS — 카드 이름·버튼·«어디서 여나» 문구를 OS 에 맞춘다. 알 수 없으면 null(=특정 기기라고 말하지 않는다).
- *  2026-10-20 Irene «이 컴퓨터라고 하면서 Windows · Mac 둘다 표시하면 어떻게 해? … 파악 안되면 이 컴퓨터라고 지정하면 안되지» */
-type DesktopOs = 'windows' | 'mac' | 'linux' | 'chromeos';
-function detectDesktopOs(): DesktopOs | null {
-  if (typeof navigator === 'undefined') return null;
-  const hint = ((navigator as Navigator & { userAgentData?: { platform?: string } }).userAgentData?.platform || '').toLowerCase();
-  const ua = navigator.userAgent || '';
-  if (hint === 'windows' || /Windows NT/.test(ua)) return 'windows';
-  if (hint === 'macos' || /Macintosh|Mac OS X/.test(ua)) return 'mac';
-  if (hint === 'chrome os' || hint === 'chromeos' || /CrOS/.test(ua)) return 'chromeos';
-  if (hint === 'linux' || /Linux/.test(ua)) return 'linux';
-  return null;
-}
+// 데스크탑 OS 판정은 utils/device.detectDesktopOs 한 곳(설치 카드와 같이 쓴다 · 2026-12-15)
 /** 시작 메뉴·Dock 처럼 OS 마다 다른 문구는 windows/mac 만 따로, 나머지는 공통(other). */
 const launchKey = (os: DesktopOs | null) => (os === 'windows' || os === 'mac' ? os : 'other');
 
@@ -59,10 +45,9 @@ export default function DownloadAppPage() {
 
   useEffect(() => {
     let cancelled = false;
-    fetch('/api/app-download')
-      .then((r) => r.json())
-      .then((j) => { if (!cancelled) setInfo(j?.data || { ios_url: null, android_url: null }); })
-      .catch(() => { if (!cancelled) setInfo({ ios_url: null, android_url: null }); })
+    // 배너·설치 카드와 같은 원천(config/appLinks — 창마다 한 번 받는다)
+    fetchAppDownloadLinks()
+      .then((l) => { if (!cancelled) setInfo(l); })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
   }, []);

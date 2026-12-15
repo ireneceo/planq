@@ -1,30 +1,59 @@
-// 네이티브 앱 배포 링크 — 단일 원천.
+// 네이티브·데스크탑 앱 배포 링크 — 단일 원천은 서버 `/api/app-download`(관리자가 platform_settings 에 넣는 값).
 //
-// 왜 상수 파일인가: 링크가 필요한 자리는 하나가 아니다(설치 안내 배너·설정·도움말·랜딩).
-// 각자 문자열을 들고 있으면 스토어 심사로 URL 이 바뀔 때 한 군데만 고치고 끝난다.
-//
-// 상태 (2026-09-03)
-//   iOS  — TestFlight 베타 승인 완료. 정식 App Store 는 심사 전이라 null.
-//   안드로이드 — Play Console 등록 진행 중. 공개되면 PLAY_URL 을 채운다.
+// ★ 2026-12-15 — 여기 있던 하드코딩 상수(TestFlight·App Store·Play)를 걷었다. 09-03 이후 갱신이 안 돼
+//   운영에 App Store·Play 주소가 들어간 뒤에도 폰 배너가 iPhone 을 TestFlight 베타로, Android 를 PWA 로 보냈다.
+//   이제 배너·/app·설치 카드가 모두 같은 응답을 쓴다. 주소가 없거나 못 받으면 PWA 안내로 떨어진다 —
+//   하드코딩 주소로 떨어지는 길은 두지 않는다 (docs/APP_INSTALL_NUDGE_DESIGN.md §E).
+import { useEffect, useState } from 'react';
 import { isIOSDevice } from '../utils/device';
 
-/** iOS 베타(TestFlight). 누구나 링크로 참여할 수 있는 공개 테스터 링크. */
-export const TESTFLIGHT_URL = 'https://testflight.apple.com/join/18aF7Ze5';
+export interface AppDownloadLinks {
+  ios_url: string | null;
+  android_url: string | null;
+  windows_url: string | null;
+  mac_url: string | null;
+}
 
-/** iOS 정식 출시 후 App Store 링크. 심사 통과 전에는 null — null 이면 TestFlight 를 안내한다. */
-export const APP_STORE_URL: string | null = null;
+const EMPTY: AppDownloadLinks = { ios_url: null, android_url: null, windows_url: null, mac_url: null };
 
-/** Android Play 스토어 링크. 심사 통과 전에는 null — null 이면 홈 화면 추가(PWA)를 안내한다. */
-export const PLAY_URL: string | null = null;
+let cache: Promise<AppDownloadLinks> | null = null;
 
-/** 이 기기에 권할 네이티브 앱 링크. 없으면 null(= PWA 안내로 떨어진다). */
-export function nativeAppLink(): { url: string; beta: boolean } | null {
-  if (typeof navigator === 'undefined') return null;
-  const ua = navigator.userAgent;
-  if (isIOSDevice()) {   // 아이패드 데스크탑 모드(UA 가 맥)도 App Store 로 (utils/device)
-    if (APP_STORE_URL) return { url: APP_STORE_URL, beta: false };
-    return { url: TESTFLIGHT_URL, beta: true };
+/** 창 하나에 한 번만 받는다(공개 라우트). 실패하면 전부 null — 다음 호출에서 다시 시도한다. */
+export function fetchAppDownloadLinks(): Promise<AppDownloadLinks> {
+  if (cache) return cache;
+  const p = fetch('/api/app-download')
+    .then((r) => r.json())
+    .then((j) => ({ ...EMPTY, ...(j?.data || {}) }) as AppDownloadLinks)
+    .catch(() => { cache = null; return EMPTY; });
+  cache = p;
+  return p;
+}
+
+/** null = 아직 받는 중. */
+export function useAppDownloadLinks(): AppDownloadLinks | null {
+  const [links, setLinks] = useState<AppDownloadLinks | null>(null);
+  useEffect(() => {
+    let alive = true;
+    fetchAppDownloadLinks().then((l) => { if (alive) setLinks(l); });
+    return () => { alive = false; };
+  }, []);
+  return links;
+}
+
+/** TestFlight(베타) 주소인가 — 문구를 박지 않고 주소에서 파생한다. */
+export function isTestFlightUrl(url: string | null | undefined): boolean {
+  if (!url) return false;
+  try { return new URL(url).hostname.toLowerCase() === 'testflight.apple.com'; } catch { return false; }
+}
+
+/** 이 기기에 권할 폰 앱 링크. 없으면 null(= PWA 안내로 떨어진다). */
+export function nativeAppLink(links: AppDownloadLinks | null): { url: string; beta: boolean; os: 'ios' | 'android' } | null {
+  if (!links || typeof navigator === 'undefined') return null;
+  if (isIOSDevice()) {   // 아이패드 데스크탑 모드(UA 가 맥)도 iOS 로 (utils/device)
+    return links.ios_url ? { url: links.ios_url, beta: isTestFlightUrl(links.ios_url), os: 'ios' } : null;
   }
-  if (/Android/.test(ua) && PLAY_URL) return { url: PLAY_URL, beta: false };
+  if (/Android/.test(navigator.userAgent) && links.android_url) {
+    return { url: links.android_url, beta: false, os: 'android' };
+  }
   return null;
 }

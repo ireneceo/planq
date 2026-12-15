@@ -14,8 +14,18 @@ import { isNativeApp } from '../../services/native';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
 import { isPushSupported, getPushStatus, subscribe as subscribePush } from '../../services/push';
-import { nativeAppLink } from '../../config/appLinks';
+import { nativeAppLink, useAppDownloadLinks } from '../../config/appLinks';
 import { isIOSDevice } from '../../utils/device';
+import { usePushPromptVisible } from '../../hooks/usePushPromptVisible';
+import { apiFetch, useAuth } from '../../contexts/AuthContext';
+
+// 설치 권유 측정(2026-12-15 docs/APP_INSTALL_NUDGE_DESIGN.md §F) — 이 배너는 세기만 한다(닫기 규칙은 아래 localStorage 7일 그대로).
+function nudgeEvent(event: 'shown' | 'click' | 'later', variant: 'native' | 'homescreen', role: string) {
+  apiFetch('/api/app-nudge/event', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ card: 'mobile_web', variant, surface: 'mobile_web', role_group: role === 'client' ? 'client' : 'staff', event }),
+  }).catch(() => null);
+}
 
 const DISMISS_KEY = 'planq.install.dismissed_at';
 const NOTIF_DISMISS_KEY = 'planq.notif.dismissed_at';
@@ -71,6 +81,18 @@ const InstallPromptBanner: React.FC = () => {
   const [busy, setBusy] = useState(false);
   // iOS / installEvent 없는 환경에서 [방법 보기] 클릭 시 단계별 안내 펼침
   const [expanded, setExpanded] = useState(false);
+  // 스토어 주소는 서버(관리자 값) 한 원천 — 받기 전(null)에는 앱 버튼을 그리지 않고 PWA 안내로 둔다.
+  const appLinks = useAppDownloadLinks();
+  const { user } = useAuth();
+  const roleKey = String(user?.business_role || '');
+  const nativeLink = nativeAppLink(appLinks);
+  const nudgeVariant: 'native' | 'homescreen' = nativeLink ? 'native' : 'homescreen';
+  // 보임은 배너가 실제로 나온 렌더에서 한 번(서버가 하루 한 번으로 센다). 주소를 받은 뒤에 센다(variant 가 정해진 뒤).
+  const pushVisible = usePushPromptVisible();
+  useEffect(() => {
+    if (mode !== 'install' || !appLinks || pushVisible || !user?.id) return;
+    nudgeEvent('shown', nudgeVariant, roleKey);
+  }, [mode, appLinks, pushVisible, user?.id, nudgeVariant, roleKey]);
 
   // 결정 로직: install vs notify vs hidden
   const decideMode = useCallback(async () => {
@@ -145,21 +167,22 @@ const InstallPromptBanner: React.FC = () => {
   if (mode === 'hidden') return null;
   // ★ 알림 안내 배너가 이미 떠 있으면 이쪽은 양보한다 (2026-08-25).
   //   둘 다 "홈 화면에 추가해서 앱처럼 쓰세요" 라는 같은 이야기이고, 동시에 뜨면 모바일 상단을
-  //   250px 잡아먹어 정작 페이지 내용이 안 보인다. PushPromptBanner 가 mount 시 이 플래그를 세운다.
-  if (typeof document !== 'undefined' && document.body.dataset.pushPromptVisible === '1') return null;
+  //   250px 잡아먹어 정작 페이지 내용이 안 보인다. PushPromptBanner 가 띠를 그릴 때 이 플래그를 세운다(구독 — 닫으면 바로 나온다).
+  if (pushVisible) return null;
 
   if (mode === 'install') {
     const ios = isIOS();
     // ★ 네이티브 앱이 있는 기기에는 홈 화면 추가(PWA)보다 앱을 먼저 권한다.
-    //   iOS 는 TestFlight 베타가 승인돼 있다(2026-09-03). 앱이 없는 기기에서는 null 이라
-    //   여태처럼 PWA 안내가 그대로 나온다 — 회귀 0.
-    const native = nativeAppLink();
+    //   주소는 /api/app-download(관리자 값) — App Store/Play 가 들어가 있으면 그리로, TestFlight 면 «베타» 표시,
+    //   없거나 못 받으면 null 이라 PWA 안내가 그대로 나온다 (2026-12-15 하드코딩 TestFlight 걷음).
+    const native = nativeAppLink(appLinks);
     // 환경별 PrimaryBtn 동작:
     //  - installEvent 존재 (Android Chrome 등): 즉시 prompt() 호출
     //  - 그 외 (iOS Safari / Mac Safari / Firefox 등): [방법 보기] 토글 → 단계 안내 펼침
     const handlePrimary = () => {
-      if (native) { window.open(native.url, '_blank', 'noopener'); return; }
-      if (installEvent) onInstall();
+      // «방법 보기» 펼치기는 누름으로 세지 않는다 — 앱 받기·설치만
+      if (native) { nudgeEvent('click', nudgeVariant, roleKey); window.open(native.url, '_blank', 'noopener'); return; }
+      if (installEvent) { nudgeEvent('click', nudgeVariant, roleKey); onInstall(); }
       else setExpanded((v) => !v);
     };
     const primaryLabel = native
@@ -188,7 +211,7 @@ const InstallPromptBanner: React.FC = () => {
             <PrimaryBtn type="button" onClick={handlePrimary} disabled={busy}>
               {primaryLabel}
             </PrimaryBtn>
-            <DismissBtn type="button" onClick={(e) => { e.stopPropagation(); dismiss(DISMISS_KEY); }} aria-label={t('installPrompt.dismiss', '나중에') as string}>
+            <DismissBtn type="button" onClick={(e) => { e.stopPropagation(); nudgeEvent('later', nudgeVariant, roleKey); dismiss(DISMISS_KEY); }} aria-label={t('installPrompt.dismiss', '나중에') as string}>
               ×
             </DismissBtn>
           </BannerActions>

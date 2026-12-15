@@ -39,11 +39,19 @@ function isIosNotPwa(): boolean {
   return !standalone;
 }
 
-export default function PushPromptBanner() {
+/** «알림 켜기 띠가 지금 보인다» 표식 — 설치 안내(폰 배너·설치 카드)가 이것을 보고 양보한다.
+ *  ★ 2026-12-15 — 여태 이 표식을 **컴포넌트가 붙는 순간** 세웠다(08-25). 이 컴포넌트는 로그인한 웹 화면에 늘 붙어 있고
+ *    알림이 이미 켜졌거나 닫았으면 아무것도 안 그리는데도 표식은 '1' 이라, 폰 설치 배너(InstallPromptBanner)가
+ *    **늘 양보해 한 번도 안 떴다.** 이제 띠를 실제로 그리는 세 갈래 안에서만 세운다. */
+function VisibleMark() {
   useEffect(() => {
     document.body.dataset.pushPromptVisible = '1';
     return () => { delete document.body.dataset.pushPromptVisible; };
   }, []);
+  return null;
+}
+
+export default function PushPromptBanner() {
   const { t } = useTranslation('settings');
   const { status, refresh } = usePushStatus();
   const [dismissed, setDismissed] = useState<boolean>(() => {
@@ -109,7 +117,8 @@ export default function PushPromptBanner() {
     if (nativeStatus === 'loading' || nativeStatus === 'granted') return null; // 허용됨/판정중 → 숨김
     const denied = nativeStatus === 'denied';
     return (
-      <Banner role="status" data-pq-writing-hide="">
+      <Banner role="status" data-pq-writing-hide="" data-testid="push-prompt">
+        <VisibleMark />
         <BellIcon>
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
             <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/>
@@ -142,7 +151,7 @@ export default function PushPromptBanner() {
             {busy ? t('pushPrompt.enabling', '켜는 중…') as string : t('pushPrompt.enable', '지금 켜기') as string}
           </CtaBtn>
         )}
-        <CloseBtn type="button" onClick={nativeDismiss} aria-label={t('common.close', '닫기') as string}>×</CloseBtn>
+        <CloseBtn type="button" data-testid="push-prompt-close" onClick={nativeDismiss} aria-label={t('common.close', '닫기') as string}>×</CloseBtn>
       </Banner>
     );
   }
@@ -151,13 +160,14 @@ export default function PushPromptBanner() {
   if (iosNotPwa && status !== 'denied') {
     // iOS Safari (PWA 아님) — "홈 화면에 추가" 유도 banner
     return (
-      <Banner role="status" data-pq-writing-hide="">
+      <Banner role="status" data-pq-writing-hide="" data-testid="push-prompt">
+        <VisibleMark />
         <BellIcon>📱</BellIcon>
         <Body>
           <Title>{t('pushPrompt.iosTitle', { defaultValue: 'iPhone·iPad 알림은 PlanQ 앱 설치 후 가능' }) as string}</Title>
           <Desc>{t('pushPrompt.iosDesc', { defaultValue: 'Safari 하단 공유 버튼 → "홈 화면에 추가" → 추가된 PlanQ 앱에서 알림이 작동해요' }) as string}</Desc>
         </Body>
-        <CloseBtn type="button" onClick={() => {
+        <CloseBtn type="button" data-testid="push-prompt-close" onClick={() => {
           try { sessionStorage.setItem(SESSION_DISMISS_KEY, '1'); } catch { /* */ }
           setDismissed(true);
         }} aria-label={t('common.close', { defaultValue: '닫기' }) as string}>×</CloseBtn>
@@ -191,7 +201,8 @@ export default function PushPromptBanner() {
   const isDenied = status === 'denied';
 
   return (
-    <Banner role="status" data-pq-writing-hide="">
+    <Banner role="status" data-pq-writing-hide="" data-testid="push-prompt">
+        <VisibleMark />
       <BellIcon>
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
           <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
@@ -219,7 +230,7 @@ export default function PushPromptBanner() {
       <SettingsLink to="/business/settings/notifications" onClick={dismiss}>
         {t('pushPrompt.settings', '알림 설정')}
       </SettingsLink>
-      <CloseBtn type="button" onClick={dismiss} aria-label={t('common.close', '닫기') as string}>×</CloseBtn>
+      <CloseBtn type="button" data-testid="push-prompt-close" onClick={dismiss} aria-label={t('common.close', '닫기') as string}>×</CloseBtn>
     </Banner>
   );
 }

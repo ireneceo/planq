@@ -709,6 +709,8 @@ app.use('/api/admin', require('./routes/admin_support'));
 app.use('/api/support-room', require('./routes/support_room'));
 // 사용 통계 접속 신호(docs/ADMIN_USAGE_ANALYTICS_DESIGN.md) — 로그인한 사람 멤버만 기록 · 언제나 204
 app.use('/api/usage', require('./routes/usage_ping'));
+// 앱 설치 권유 카드(docs/APP_INSTALL_NUDGE_DESIGN.md) — 본인 상태·사건 기록만
+app.use('/api/app-nudge', require('./routes/app_nudge'));
 // 플랫폼 관리자 > 사용 통계(접속·흐름·AI 비율) — platform_admin 전용 · 읽기만
 app.use('/api/admin/usage-stats', require('./routes/admin_usage_stats'));
 // 배포별 개발 현황 — platform_admin 전용. 라우터 자체가 authenticateToken+requireRole 로 닫혀 있다.

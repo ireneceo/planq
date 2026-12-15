@@ -1126,13 +1126,6 @@
     }
   },
   "pwa": {
-    "installAria": "Install app",
-    "installTitle": "Install PlanQ app",
-    "installCta": "Install",
-    "androidHint": "Add to home screen for notifications and faster access",
-    "iosHint": "Tap the Share button → \"Add to Home Screen\"",
-    "snooze7d": "Don't show for 7 days",
-    "snooze7dShort": "Hide 7 days",
     "openInApp": {
       "aria": "Open in PlanQ app",
       "title": "PlanQ app is installed",
@@ -2624,5 +2617,44 @@
     "error": "Couldn't load the flow",
     "unlinked": "{{count}} contacts not linked to a client — link them in Settings"
   },
-  "appTitle": "PlanQ — Client chat, tasks, docs and invoices in one workspace"
+  "appTitle": "PlanQ — Client chat, tasks, docs and invoices in one workspace",
+  "appNudge": {
+    "later": "Later",
+    "desktop": {
+      "app": {
+        "title": "PlanQ desktop app",
+        "desc": "Get notifications without keeping a browser open, and stop hunting for the PlanQ tab."
+      },
+      "pwa": {
+        "title": "Install PlanQ on this computer",
+        "desc": "Opens in its own window instead of a tab, and launches from your taskbar or Dock.",
+        "cta": "Install"
+      },
+      "switch": {
+        "title": "The PlanQ desktop app is here",
+        "desc": "After installing, remove the browser-installed PlanQ. Otherwise notifications arrive twice."
+      },
+      "cta": {
+        "windows": "Get the Windows app",
+        "mac": "Get the Mac app"
+      }
+    },
+    "phone": {
+      "title": "PlanQ on your phone",
+      "staff": {
+        "qr": "Reply to client messages and approval requests away from your desk. Scan the QR code with your phone camera.",
+        "short": "Reply to client messages and approval requests away from your desk."
+      },
+      "client": {
+        "qr": "Get replies and progress updates as notifications on your phone. Scan the QR code with your phone camera.",
+        "short": "Get replies and progress updates as notifications on your phone."
+      },
+      "cta": {
+        "ios": "Get it on the App Store",
+        "android": "Get it on Google Play",
+        "testflight": "Get the beta on TestFlight"
+      },
+      "qrAlt": "QR code that opens the PlanQ app download page on your phone"
+    }
+  }
 }

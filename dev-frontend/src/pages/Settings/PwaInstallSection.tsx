@@ -4,7 +4,7 @@
 //   - canPrompt (Android/Desktop OK) → "설치" 버튼
 //   - iOS Safari                      → 공유 → 홈 화면 추가 안내 + 단계
 //   - 그 외 (브라우저 미지원/이미 prompted) → 주소창 메뉴 안내
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
 import { usePwaInstall } from '../../contexts/PwaInstallContext';
@@ -33,8 +33,11 @@ const PwaInstallSection: React.FC = () => {
   //   이미 앱으로 실행 중이라 사용자에게는 고장 난 안내로 읽힌다(2026-08-25 Irene).
   //   ★ 훅 호출 뒤에 둔다 — early return 을 훅 위에 두면 React #310 으로 화면이 깨진다
   //     (memory feedback_hooks_after_early_return).
-  // 폰 앱·데스크탑 앱은 이미 설치된 앱이다 — PWA 설치 칸을 그리지 않는다
-  const native = isNativeApp() || isDesktopApp();
+  // 폰 앱은 이미 설치된 앱이다 — 이 칸을 그리지 않는다.
+  // ★ 데스크탑 앱은 PWA 설치 칸만 숨기고 «폰 앱» QR 칸은 보인다(2026-12-15 docs/APP_INSTALL_NUDGE_DESIGN.md §B —
+  //   데스크탑 앱 사용자에게 폰 앱을 권하는 길이 0 이었다). 사용자 메뉴 «폰 앱 받기» 가 이 칸(#settings-phone-app)으로 온다.
+  const native = isNativeApp();
+  const desktopApp = isDesktopApp();
   const { isStandalone, isRelatedInstalled, canPrompt, isIos, platform, install } = usePwaInstall();
   const [busy, setBusy] = useState(false);
   const [resultMsg, setResultMsg] = useState<string | null>(null);
@@ -52,11 +55,34 @@ const PwaInstallSection: React.FC = () => {
     else setResultMsg(t('pwa.unavailableMsg', '지금은 설치 프롬프트를 띄울 수 없습니다.') as string);
   };
 
+  // 사용자 메뉴 «폰 앱 받기» 가 #settings-phone-app 으로 보낸다 — 그 칸을 화면에 맞춘다
+  useEffect(() => {
+    if (typeof window === 'undefined' || window.location.hash !== '#settings-phone-app') return;
+    const id = window.setTimeout(() => document.getElementById('settings-phone-app')?.scrollIntoView({ block: 'center' }), 300);
+    return () => window.clearTimeout(id);
+  }, []);
+
   // 모든 훅이 호출된 뒤에 접는다 (훅 순서 보존).
   if (native) return null;
 
+  const isEn = (i18n.language || '').startsWith('en');
+  const phoneRow = (
+    <PhoneRow data-testid="settings-app-qr-row">
+      <AppQrCode url={appDownloadUrl(isEn)} size={120} alt={t('pwa.phoneQrAlt', '휴대폰으로 찍으면 PlanQ 앱 다운로드 화면이 열리는 QR 코드') as string} testId="settings-app-qr" />
+      <PhoneText>
+        <PhoneTitle>{t('pwa.phoneTitle', '휴대폰 앱')}</PhoneTitle>
+        <Note>{t('pwa.phoneDesc', '휴대폰 카메라로 QR 을 찍으면 앱 다운로드 화면이 바로 열려요. iPhone·Android 에 맞는 설치로 안내합니다.')}</Note>
+        <PhoneLink href={isEn ? '/en/app' : '/app'} target="_blank" rel="noopener noreferrer">{t('pwa.phoneOpen', '앱 다운로드 페이지 열기 →')}</PhoneLink>
+      </PhoneText>
+    </PhoneRow>
+  );
+
+  if (desktopApp) {
+    return <Section id="settings-phone-app" data-testid="settings-phone-app">{phoneRow}</Section>;
+  }
+
   return (
-    <Section>
+    <Section id="settings-phone-app">
       <SectionHeader>
         <IconWrap>
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -125,16 +151,7 @@ const PwaInstallSection: React.FC = () => {
 
       {/* 웹(데스크탑)에서 쓰다가 폰 앱을 받고 싶을 때 — 주소를 치지 않고 카메라로 찍어 /app 으로 (2026-10-12 Irene).
           랜딩 /app 과 같은 조각·같은 주소. 폰·태블릿에서는 찍을 일이 없어 그리지 않는다. */}
-      {platform.startsWith('desktop') && (
-        <PhoneRow data-testid="settings-app-qr-row">
-          <AppQrCode url={appDownloadUrl((i18n.language || '').startsWith('en'))} size={120} alt={t('pwa.phoneQrAlt', '휴대폰으로 찍으면 PlanQ 앱 다운로드 화면이 열리는 QR 코드') as string} testId="settings-app-qr" />
-          <PhoneText>
-            <PhoneTitle>{t('pwa.phoneTitle', '휴대폰 앱')}</PhoneTitle>
-            <Note>{t('pwa.phoneDesc', '휴대폰 카메라로 QR 을 찍으면 앱 다운로드 화면이 바로 열려요. iPhone·Android 에 맞는 설치로 안내합니다.')}</Note>
-            <PhoneLink href={(i18n.language || '').startsWith('en') ? '/en/app' : '/app'} target="_blank" rel="noopener noreferrer">{t('pwa.phoneOpen', '앱 다운로드 페이지 열기 →')}</PhoneLink>
-          </PhoneText>
-        </PhoneRow>
-      )}
+      {platform.startsWith('desktop') && phoneRow}
 
       {resultMsg && <ResultLine>{resultMsg}</ResultLine>}
     </Section>

@@ -222,6 +222,8 @@ const SUITES = {
   onboarding: () => require('./canary-onboarding'),
   // 알림 켠 직후 «근무 시간에만 받을까요?» 한 번 (2026-12-15 · Fable UX 설계)
   workhoursnudge: () => require('./canary-workhours-nudge'),
+  // 앱 설치 권유(데스크탑 앱·폰 앱) — 노출 매트릭스·쉼·양보·데스크탑 앱 안 폰 QR·폰 배너 주소 (2026-12-15 · Fable UX 설계)
+  appnudge: () => require('./canary-app-nudge'),
   agentconsent: () => require('./canary-agent-consent'),   // #439 AI 앱 연결 — 동의 화면 3폭·연결 이동·연결된 AI 앱
   saleextract: () => require('./canary-sale-extract'),   // #382 상담 기록 → 업무 추출 — 3폭 보임 · AI 창에 기록 전문
   eventnotify: () => require('./canary-event-notify'),   // #462 일정 알림 선택 — 등록 체크·변경 확인창·알리지 않음 0·알리기 1(양성 대조군)

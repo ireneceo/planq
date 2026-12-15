@@ -27,11 +27,12 @@
 const { Op } = require('sequelize');
 const {
   Client, Conversation, Task, PushSubscription, Business, BusinessMember,
-  EmailAccount, ExternalConnection, RefreshToken, AgentGrant,
+  EmailAccount, ExternalConnection, AgentGrant,
 } = require('../models');
 const { registeredClientWhere } = require('./clientQuota');
 const { notPlatformConversation } = require('../middleware/access_scope');
 const { getAdoptionStages } = require('./adoptionStages');
+const { installedApps } = require('./installedApps');
 
 /** 팀 적응 단계를 내놓은 시각 — 이보다 앞선 «다시 보지 않기» 는 단계 묶음에 먹지 않는다(아래 stages 주석). */
 const STAGES_RELEASED_AT = Date.parse('2026-10-09T18:00:00+09:00');
@@ -55,19 +56,16 @@ function summarize(scope, dismissed, steps) {
  * @returns {Promise<Array<{key:string, done:boolean}>>}
  */
 async function personalSetup(userId, bizId) {
-  const now = new Date();
-  const [pushSubs, calendars, appSubs, appSessions, aiGrants] = await Promise.all([
+  const [pushSubs, calendars, apps, aiGrants] = await Promise.all([
     // 알림은 워크스페이스가 아니라 **이 사람**의 기기 기준이다 — 기기 허용은 사람이 하는 일이다.
     PushSubscription.count({ where: { user_id: userId, expired_at: null } }),
     // 캘린더 — 이 사람이 이 워크스페이스에서 연결한 개인 캘린더(내 외부 연동 화면과 같은 행).
     ExternalConnection.count({
       where: { user_id: userId, business_id: bizId, owner_scope: 'user', provider: CALENDAR_PROVIDERS, is_active: true },
     }),
-    // 앱 — 네이티브 앱 푸시 구독(apns/fcm) 또는 설치된 앱(PWA·iOS·Android)으로 로그인한 살아 있는 세션.
-    PushSubscription.count({ where: { user_id: userId, expired_at: null, kind: ['apns', 'fcm'] } }),
-    RefreshToken.count({
-      where: { user_id: userId, client_kind: APP_CLIENT_KINDS, revoked_at: null, expires_at: { [Op.gt]: now } },
-    }),
+    // 앱 — 설치 권유 카드와 같은 술어 한 벌(services/installedApps · 2026-12-15). 기간 제한 없이 = 옛 결과 그대로
+    //   (네이티브 푸시 구독 apns/fcm 또는 pwa·ios·android·desktop 으로 로그인한 살아 있는 세션).
+    installedApps(userId),
     // AI 앱 — 이 워크스페이스에 닿게(기본 또는 함께 허용) 동의를 마치고(코드 교환 끝) 아직 끊지 않은 연결.
     AgentGrant.count({
       where: { ...require('./agent_oauth/grants').grantsTouchingWorkspaceWhere(userId, bizId), revoked_at: null, activated_at: { [Op.ne]: null } },
@@ -77,7 +75,7 @@ async function personalSetup(userId, bizId) {
   return [
     { key: 'enable_notifications', done: pushSubs > 0 },
     { key: 'connect_calendar', done: calendars > 0 },
-    { key: 'install_app', done: appSubs + appSessions > 0 },
+    { key: 'install_app', done: apps.desktop || apps.phone || apps.pwa },
     { key: 'connect_ai_app', done: aiGrants > 0 },
   ];
 }

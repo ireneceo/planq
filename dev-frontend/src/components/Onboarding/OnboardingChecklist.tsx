@@ -31,6 +31,7 @@ import { CONTROL } from '../../theme/tokens';
 import { mediaPhone } from '../../theme/breakpoints';
 import ActionButton from '../Common/ActionButton';
 import { emitPushEnabledByUser } from '../../utils/pushEnabledEvent';
+import { usePushPromptVisible } from '../../hooks/usePushPromptVisible';
 
 interface Step { key: string; done: boolean }
 interface Group { scope: 'workspace' | 'me'; dismissed: boolean; done_count: number; total: number; steps: Step[] }
@@ -107,6 +108,8 @@ const OnboardingChecklist: React.FC<Props> = ({ businessId, variant = 'dashboard
   const { t, i18n } = useTranslation('dashboard');
   const navigate = useNavigate();
   const [state, setState] = useState<OnboardingState | null>(null);
+  // 알림 띠가 지금 보이나 — 구독(띠를 닫으면 바로 «알림 켜기» 줄이 돌아온다). 훅이라 이른 return 위에 둔다.
+  const bannerUp = usePushPromptVisible();
   const [busy, setBusy] = useState(false);
   const [collapsed, setCollapsed] = useState<boolean>(() => readCollapsedFor(variant));
   // 들여다보는 단계 — null 이면 서버가 정한 «지금 단계». 보는 사람의 편의라 저장하지 않는다.
@@ -171,7 +174,6 @@ const OnboardingChecklist: React.FC<Props> = ({ businessId, variant = 'dashboard
   //   같은 행동을 같은 화면에서 두 번 시킨다. 양보 방향은 저장소의 기존 규칙을 그대로 따른다 —
   //   InstallPromptBanner 가 PushPromptBanner 에게 양보할 때 쓰는 바로 그 플래그다.
   //   배너를 접으면(7일 안 보기) 이 줄이 다시 나온다 — 켜는 길이 사라지지는 않는다.
-  const bannerUp = typeof document !== 'undefined' && document.body.dataset.pushPromptVisible === '1';
   const stages = state.stages;
   // 단계가 오면 «워크스페이스» 묶음(고객 초대 → 대화 → 업무 → 메일)은 단계가 대신한다 — 같은 줄을 두 번 시키지 않는다.
   const showStages = !!stages && !stages.dismissed && stages.current !== null && stages.steps.length > 0;

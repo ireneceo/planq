@@ -249,6 +249,7 @@
   "user": {
     "profile": "My Profile",
     "downloadApp": "Download apps",
+    "getPhoneApp": "Get the phone app",
     "logout": "Log out",
     "menu": "Account menu"
   },

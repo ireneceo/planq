@@ -2190,6 +2190,7 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children, tabMode: tabModeProp 
                     <UserMenuItemLink to="/profile" onClick={() => setUserMenuOpen(false)} role="menuitem">
                       {t('user.profile')}
                     </UserMenuItemLink>
+                    {isDesktopApp() && <UserMenuItemLink to="/business/settings/notifications#settings-phone-app" onClick={() => setUserMenuOpen(false)} role="menuitem" data-testid="user-menu-phone-app">{t('user.getPhoneApp')}</UserMenuItemLink>}{/* 데스크탑 앱 안 — 폰 앱 QR 칸으로(2026-12-15 docs/APP_INSTALL_NUDGE_DESIGN.md §B) */}
                     {!isNativeApp() && !isDesktopApp() && <UserMenuItemBtn type="button" role="menuitem" data-testid="user-menu-download" onClick={() => { setUserMenuOpen(false); window.open(i18n.language?.startsWith('en') ? '/en/app' : '/app', '_blank', 'noopener'); }}>{t('user.downloadApp')}</UserMenuItemBtn>}{/* 앱 다운로드 — /app 은 랜딩 껍데기라 새 탭. 앱 안에선 쓸모없어 숨김 */}
                     <UserMenuItemBtn type="button" $danger data-testid="user-menu-logout" onClick={() => { setUserMenuOpen(false); logout(); }} role="menuitem">
                       {t('user.logout')}

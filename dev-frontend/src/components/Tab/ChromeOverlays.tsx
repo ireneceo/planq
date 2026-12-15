@@ -6,14 +6,15 @@
 import { Suspense } from 'react';
 import NativeBridge from '../NativeBridge';
 import DesktopBridge from '../DesktopBridge';
-import { isNativeApp, isDesktopApp } from '../../services/native';
+import { isNativeApp } from '../../services/native';
 import { lazyRetry } from '../../utils/lazyWithRetry';
 
 const CueHelpDrawer = lazyRetry(() => import('../Common/CueHelpDrawer'));
 const MemoFab = lazyRetry(() => import('../QNote/MemoFab'));
 const RightDock = lazyRetry(() => import('../Common/RightDock'));
 const NotificationToaster = lazyRetry(() => import('../Common/NotificationToaster'));
-const PwaInstallBanner = lazyRetry(() => import('../Common/PwaInstallBanner'));
+// 앱 설치 권유(데스크탑 앱·폰 앱) — 옛 PwaInstallBanner 를 바꿈(2026-12-15 docs/APP_INSTALL_NUDGE_DESIGN.md)
+const AppInstallNudge = lazyRetry(() => import('../Common/AppInstallNudge'));
 const OpenInAppBanner = lazyRetry(() => import('../Common/OpenInAppBanner'));
 const DesktopHandoffBand = lazyRetry(() => import('../Common/DesktopHandoffBand'));
 const BuildVersionGuard = lazyRetry(() => import('../Common/BuildVersionGuard'));
@@ -35,7 +36,8 @@ export default function ChromeOverlays() {
       <NativeBridge />
       <DesktopBridge />
       {/* 데스크탑 앱은 이미 설치된 앱이다 — PWA 설치 안내를 띄우지 않는다 */}
-      {!isNativeApp() && !isDesktopApp() && <PwaInstallBanner />}
+      {/* 데스크탑 앱 안에서도 뜬다 — 그곳에선 폰 앱 카드(QR) */}
+      {!isNativeApp() && <AppInstallNudge />}
       {!isNativeApp() && <OpenInAppBanner />}
       {/* 브라우저 앱 화면 링크 → 데스크탑 앱(띠) · 데스크탑 앱 안 «다른 계정 링크» 안내 */}
       {!isNativeApp() && <DesktopHandoffBand />}

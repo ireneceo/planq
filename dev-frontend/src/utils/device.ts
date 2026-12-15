@@ -37,3 +37,17 @@ export function isTouchPrimary(): boolean {
     return typeof window !== 'undefined' && !!window.matchMedia?.('(hover: none) and (pointer: coarse)').matches;
   } catch { return false; }
 }
+
+/** 데스크탑 OS — 카드 이름·버튼·«어디서 여나» 문구를 OS 에 맞춘다. 알 수 없으면 null(=특정 기기라고 말하지 않는다).
+ *  2026-10-20 Irene «이 컴퓨터라고 하면서 Windows · Mac 둘다 표시하면 어떻게 해? … 파악 안되면 이 컴퓨터라고 지정하면 안되지» */
+export type DesktopOs = 'windows' | 'mac' | 'linux' | 'chromeos';
+export function detectDesktopOs(): DesktopOs | null {
+  if (typeof navigator === 'undefined') return null;
+  const hint = ((navigator as Navigator & { userAgentData?: { platform?: string } }).userAgentData?.platform || '').toLowerCase();
+  const ua = navigator.userAgent || '';
+  if (hint === 'windows' || /Windows NT/.test(ua)) return 'windows';
+  if (hint === 'macos' || /Macintosh|Mac OS X/.test(ua)) return 'mac';
+  if (hint === 'chrome os' || hint === 'chromeos' || /CrOS/.test(ua)) return 'chromeos';
+  if (hint === 'linux' || /Linux/.test(ua)) return 'linux';
+  return null;
+}
