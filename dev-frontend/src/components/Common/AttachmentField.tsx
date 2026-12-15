@@ -83,13 +83,9 @@ const AttachmentField: React.FC<Props> = ({
   // 파일첨부 열고 닫기 되게 하고 접어두자."* 드롭존(약 110px)+검색+Drive 가 본문 쓰는 자리를 먹었다.
   const [open, setOpen] = useState(!collapsible);
   const attachedCount = uploads.length + existingFileIds.length + (includePosts ? existingPostIds.length : 0);
-  // 바깥(본문 에디터에 끌어놓은 파일 등)에서 새 파일이 붙으면 접힌 칸을 편다 — 접힌 줄에 떨어뜨렸을 때와 같은 동작.
-  //   숫자만 1 오르면 무엇이 붙었는지 안 보인다(2026-10-15 메일 본문 첨부).
-  const prevUploadsLen = useRef(uploads.length);
-  useEffect(() => {
-    if (collapsible && uploads.length > prevUploadsLen.current) setOpen(true);
-    prevUploadsLen.current = uploads.length;
-  }, [uploads.length, collapsible]);
+  // 접힌 줄 바로 밑에 붙은 파일 칩을 그린다 — 2026-12-15 Irene «메일에서 파일첨부하면 아래로 가버려서 헷갈려».
+  //   옛 방식(2026-10-15)은 바깥에서 파일이 붙으면 칸을 펴서 드롭존 **밑**에 칩이 생겼다 = 화면 아래로 밀려 보였다.
+  //   이제는 접힌 채로 머리줄 아래에 무엇이 붙었는지 보이므로 자동으로 펴지 않는다(칸이 갑자기 커지지 않는다).
   const inputRef = useRef<HTMLInputElement>(null);
 
   const wsFiles = providedFiles ?? internalFiles;
@@ -162,6 +158,33 @@ const AttachmentField: React.FC<Props> = ({
   };
   const removeUpload = (idx: number) =>
     onUploadsChange(uploads.filter((_, i) => i !== idx));
+  const removeExisting = (id: number) =>
+    onExistingFileIdsChange(existingFileIds.filter((x) => x !== id));
+
+  // 접는 모드의 칩 줄 — 머리줄 바로 아래(드롭존 위). 접혀 있을 때는 기존 파일(검색으로 붙인 것)도 칩으로 보인다 —
+  //   펼치면 그것들은 검색칸의 선택값으로 보이므로 두 번 그리지 않는다.
+  const collapsedChips = (withExisting: boolean) => {
+    const showExisting = withExisting && existingFileIds.length > 0;
+    if (uploads.length === 0 && !showExisting) return null;
+    return (
+      <ChipList data-testid="attach-chips" $top>
+        {uploads.map((f, i) => (
+          <UploadChipItem key={`u${i}`} file={f} onRemove={() => removeUpload(i)} disabled={disabled} />
+        ))}
+        {showExisting && valueOptions.map((o) => (
+          <Chip key={`f${o.value}`}>
+            <ChipFileIcon viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+              <polyline points="14 2 14 8 20 8" />
+            </ChipFileIcon>
+            <ChipText>{o.label}</ChipText>
+            <ChipX type="button" onClick={() => removeExisting(Number(o.value))} disabled={disabled}
+              aria-label={t('attach.remove', { name: o.label, defaultValue: '{{name}} 빼기' }) as string}>×</ChipX>
+          </Chip>
+        ))}
+      </ChipList>
+    );
+  };
 
   if (collapsible && !open) {
     return (
@@ -172,7 +195,7 @@ const AttachmentField: React.FC<Props> = ({
           aria-expanded={false}
           $dragOver={dragOver}
           onClick={() => setOpen(true)}
-          onDrop={(e) => { onDrop(e); if (!disabled) setOpen(true); }}
+          onDrop={onDrop}
           onDragOver={onDragOver}
           onDragLeave={onDragLeave}
         >
@@ -185,6 +208,7 @@ const AttachmentField: React.FC<Props> = ({
             <path d="M6 9l6 6 6-6" />
           </CollapseChevron>
         </CollapseHead>
+        {collapsedChips(true)}
       </Wrap>
     );
   }
@@ -203,6 +227,8 @@ const AttachmentField: React.FC<Props> = ({
           </CollapseChevron>
         </CollapseHead>
       )}
+      {collapsible && collapsedChips(false)}
+      {collapsible && uploads.length > 0 && <FieldGap $small />}
       <UploadDrop
         $dragOver={dragOver}
         onClick={() => !disabled && inputRef.current?.click()}
@@ -228,7 +254,7 @@ const AttachmentField: React.FC<Props> = ({
         />
       </UploadDrop>
 
-      {uploads.length > 0 && (
+      {!collapsible && uploads.length > 0 && (
         <ChipList>
           {uploads.map((f, i) => (
             <UploadChipItem key={i} file={f} onRemove={() => removeUpload(i)} disabled={disabled} />
@@ -386,8 +412,8 @@ const UploadIcon = styled.svg`width: 36px; height: 36px; color: #94A3B8;
 `;
 const UploadText = styled.div`font-size: 0.8125rem; font-weight: 600; color: #334155;`;
 const UploadSub = styled.div`font-size: 0.6875rem; color: #94A3B8;`;
-const ChipList = styled.div`
-  display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px;
+const ChipList = styled.div<{ $top?: boolean }>`
+  display: flex; flex-wrap: wrap; gap: 6px; margin-top: ${p => (p.$top ? '6px' : '8px')};
 `;
 const Chip = styled.span`
   display: inline-flex; align-items: center; gap: 6px;
@@ -413,7 +439,7 @@ const ChipX = styled.button`
   &:hover { background: #FEE2E2; color: #DC2626; }
   &:disabled { opacity: 0.5; cursor: not-allowed; }
 `;
-const FieldGap = styled.div`height: 12px;`;
+const FieldGap = styled.div<{ $small?: boolean }>`height: ${p => (p.$small ? '8px' : '12px')};`;
 // 접기 머리줄 — 메일 «전달할 원문» 접기 머리(FwdPreviewHead)와 같은 톤. 폰은 터치 40px.
 const CollapseHead = styled.button<{ $dragOver?: boolean; $open?: boolean }>`
   all: unset; box-sizing: border-box; cursor: pointer;

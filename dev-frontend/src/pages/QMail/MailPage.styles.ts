@@ -1324,3 +1324,7 @@ export const ImpersonationNote = styled(SpamProviderNote)`
   background: #FEF2F2; border-color: #FECACA; color: #991B1B;
   ul { margin: 4px 0 0; padding-left: 18px; }
 `;
+// 첨부 칸 자리(본문 위) — 첨부 머리줄·칩 + 전달 원본 첨부 안내를 한 묶음으로(2026-12-15).
+export const ComposeAttachSlot = styled.div`
+  display: flex; flex-direction: column; gap: 8px;
+`;

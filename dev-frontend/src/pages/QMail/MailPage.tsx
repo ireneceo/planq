@@ -95,6 +95,7 @@ import {
   ClipIcon,
   CloseBtn,
   ComposeBody,
+  ComposeAttachSlot,
   ComposeBtn,
   ComposeField,
   ComposeFoot,
@@ -3016,6 +3017,14 @@ const MailPage: React.FC = () => {
                   <ComposeLabel>{t('compose.subject', { defaultValue: '제목' }) as string}</ComposeLabel>
                   <ComposeInput data-testid="mail-compose-subject" value={cSubject} onChange={(e) => { markComposeTouched(); setCSubject(e.target.value); }} placeholder={t('compose.subjectPh', { defaultValue: '제목을 입력하세요' }) as string} />
                 </ComposeField>
+                {/* 첨부는 받는 사람·제목 바로 아래, 본문 위 — 2026-12-15 Irene «메일에서 파일첨부하면 아래로 가버려서 헷갈려».
+                    맨 아래(본문·전달 원문·서명 다음)에 있어 본문이 길수록 화면 밖으로 밀렸다. 전달 원본 첨부 안내도 같은 자리에. */}
+                <ComposeAttachSlot data-pq-editor-hide="" data-testid="mail-compose-attach">
+                  <AttachmentField collapsible businessId={businessId} uploads={cUploads} onUploadsChange={(u) => { markComposeTouched(); setCUploads(u); }} existingFileIds={cFileIds} onExistingFileIdsChange={(ids) => { markComposeTouched(); setCFileIds(ids); }} />
+                  {fwdFromMsgId && fwdAttachCount > 0 && (
+                    <FwdAttachHint><ClipIcon viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></ClipIcon> {t('forward.origAttach', { defaultValue: '원본 첨부 {{n}}개 포함', n: fwdAttachCount }) as string}</FwdAttachHint>
+                  )}
+                </ComposeAttachSlot>
                 {/* #221 — 새 메일도 AI 로 쓴다. 생성 결과에는 markComposeTouched() 를 부르지 않는다 —
                     시스템이 채운 값이라, 사용자가 손대지 않고 닫아도 단일 초안 row 가 덮어써진다. */}
                 <ComposeAiRow
@@ -3032,7 +3041,7 @@ const MailPage: React.FC = () => {
                 />
                 <RichEditor value={cBody} onChange={(v: string) => { markComposeTouched(); setCBody(v); }} toolbar placeholder={t('compose.bodyPh', { defaultValue: '메일 내용을 입력하세요…' }) as string} uploadUrl={businessId ? `/api/files/${businessId}` : undefined}
                   privateInline={inlineIsPrivate(cAccountId)}
-                  /* 본문에 끌어놓거나 붙여넣은 이미지 아닌 파일은 아래 첨부 칸으로 — 그림은 본문 미리보기로 들어간다 */
+                  /* 본문에 끌어놓거나 붙여넣은 이미지 아닌 파일은 위 첨부 칸으로 — 그림은 본문 미리보기로 들어간다 */
                   onAttachFiles={(fs) => { markComposeTouched(); setCUploads((prev) => [...prev, ...fs]); }} />
                 {fwdFromMsgId && (
                   <FwdAttachHint>{t('forward.originalIncluded', { defaultValue: '원본 메일이 아래에 그대로 붙어 전달됩니다 — 위에 덧붙일 말만 쓰시면 돼요 (비워도 됩니다)' }) as string}</FwdAttachHint>
@@ -3065,9 +3074,6 @@ const MailPage: React.FC = () => {
                     )}
                   </FwdPreview>
                 )}
-                {fwdFromMsgId && fwdAttachCount > 0 && (
-                  <FwdAttachHint><ClipIcon viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></ClipIcon> {t('forward.origAttach', { defaultValue: '원본 첨부 {{n}}개 포함', n: fwdAttachCount }) as string}</FwdAttachHint>
-                )}
                 <SignatureBadge
                   businessId={businessId}
                   accountId={cAccountId || null}
@@ -3077,7 +3083,6 @@ const MailPage: React.FC = () => {
                   enabled={cSignature}
                   onToggle={setCSignature}
                 />
-                <AttachmentField collapsible businessId={businessId} uploads={cUploads} onUploadsChange={(u) => { markComposeTouched(); setCUploads(u); }} existingFileIds={cFileIds} onExistingFileIdsChange={(ids) => { markComposeTouched(); setCFileIds(ids); }} />
                 {cError && <ComposerError>{cError}</ComposerError>}
               </ComposeBody>
               <ComposeFoot>
@@ -3482,6 +3487,17 @@ const MailPage: React.FC = () => {
                       <CcField testId="reply-cc" variant="inline" value={replyCc} onChange={setReplyCc} suggestions={toSuggestions} disabled={sending} />
                       <CcField testId="reply-bcc" kind="bcc" variant="inline" value={replyBcc} onChange={setReplyBcc} suggestions={toSuggestions} disabled={sending} />
                     </AddrAddRow>
+                    {/* 첨부는 받는 사람 아래, 본문 위 — 새 메일과 같은 자리(2026-12-15). */}
+                    <ComposeAttachSlot data-pq-editor-hide="" data-testid="mail-reply-attach">
+                      <AttachmentField
+                        collapsible
+                        businessId={businessId}
+                        uploads={replyUploads}
+                        onUploadsChange={setReplyUploads}
+                        existingFileIds={replyFileIds}
+                        onExistingFileIdsChange={setReplyFileIds}
+                      />
+                    </ComposeAttachSlot>
                     {/* ★ 2026-09-16 (Irene: *"이 이메일이 AI답변 초안을 눌러도 아무 반응이 없어."*)
                         누르는 순간 답장창으로 바뀌면서 **누른 버튼(스피너·"AI 작성 중…")이 사라진다.**
                         진행 표시가 답장창 맨 아래에만 있어, 본문이 긴 메일에서는 화면 밖이었다.
@@ -3536,14 +3552,6 @@ const MailPage: React.FC = () => {
                       onAttachFiles={(fs) => setReplyUploads((prev) => [...prev, ...fs])}
                     />
                     </FocusBlock>
-                    <AttachmentField
-                      collapsible
-                      businessId={businessId}
-                      uploads={replyUploads}
-                      onUploadsChange={setReplyUploads}
-                      existingFileIds={replyFileIds}
-                      onExistingFileIdsChange={setReplyFileIds}
-                    />
                     {replyError && <ComposerError>{replyError}</ComposerError>}
                     {aiFaqSources.length > 0 && (
                       <FaqUsedBadge title={aiFaqSources.join(', ')}>
