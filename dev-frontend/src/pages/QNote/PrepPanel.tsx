@@ -427,6 +427,9 @@ const InputBar = styled.div`
   align-items: center;
   margin: 0 12px 12px;
   margin-bottom: calc(12px + var(--pq-safe-bottom, 0px));
+  /* 데스크탑 우하단 대화 버튼(FAB)이 [넣기] 를 덮었다(2026-12-14 실측 1280 — 누르면 FAB 가 눌림).
+     ≤1024 는 노트 상세에서 FAB 가 숨는다(RightDock onBottomBarScreen). 노트에게 묻기·질문 입력줄과 같은 계약 */
+  @media (min-width: 1025px) { margin-right: var(--pq-fab-clearance, 88px); }
   padding: 8px 10px;
   background: #ffffff;
   border: 1px solid #e2e8f0;

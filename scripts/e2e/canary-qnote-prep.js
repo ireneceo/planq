@@ -75,7 +75,9 @@ async function run() {
         check(await page.evaluate(seen, '[data-testid="qnote-prep-item"]'), `${P} ① 준비 메모 보임`);
         await page.click('[data-testid="qnote-prep-kind-ask"]');
         await page.type('[data-testid="qnote-prep-text"]', '[확인용] 계약 기간');
-        await page.keyboard.press('Enter'); await sleep(1200);
+        // [넣기] 가 우하단 대화 버튼(FAB)에 덮이지 않는가 — Enter 만 쓰면 못 잡는다(2026-12-14 데스크탑 1280 실측). 사람처럼 단추를 누른다
+        check(await page.evaluate(seen, '[data-testid="qnote-prep-send"]'), `${P} ① [넣기] 가려지지 않음`);
+        await page.click('[data-testid="qnote-prep-send"]'); await sleep(1200);
         const l1 = (await api(tok, 'GET', `/api/sessions/${prepSid}/prep`)).data;
         check(l1.items.length === 2 && l1.items[1].kind === 'ask', `${P} ① 화면에서 넣은 물어볼 것 → 서버 ${l1.items.length}개`);
         // ②
@@ -85,6 +87,8 @@ async function run() {
           const w = await page.evaluate(() => document.querySelector('[data-testid="qnote-prep-side"]')?.getBoundingClientRect().width || 0);
           check(Math.round(w) === 360, `${P} ② 옆 패널 폭 ${Math.round(w)}`);
           check(await page.evaluate(seen, '[data-testid="qnote-transcript"]'), `${P} ② 녹취가 가려지지 않음`);
+          await page.type('[data-testid="qnote-prep-side"] [data-testid="qnote-prep-text"]', 'x');
+          check(await page.evaluate(seen, '[data-testid="qnote-prep-side"] [data-testid="qnote-prep-send"]'), `${P} ② 옆 패널 [넣기] 가려지지 않음`);
           await page.click('[data-testid="qnote-prep-check"]'); await sleep(1000);
         } else {
           check(!(await page.evaluate(seen, '[data-testid="qnote-prep-toggle"]')), `${P} ② 밴드 토글 숨김`);
