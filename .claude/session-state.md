@@ -7519,3 +7519,9 @@
 - Fable 검증 PASS(차단 0). 비차단: 운영 원인 확증 안 됨(운영 revoked_reason 읽기 권한 막힘) → 배포 뒤 운영 MCP 로그 `refresh replay within grace` 빈도로 확인 · 남은 후보 `/agent/token` IP당 30회/분 한도(429).
 - 운영 반영: 다음 배포 때(스키마 변경 없음, MCP 프로세스 재시작 필요).
 - 다음 할 일: 배포 뒤 운영 `[agent-req] POST /token` 의 400/429 와 replay 로그를 한 번 본다.
+
+## 12-15 맥 앱 아이콘 회색 테두리 (방 63834fae) [Opus]
+- 원인: macOS 26 은 옛 .icns 만 든 앱 아이콘을 회색 판(아이콘 감옥)에 줄여 넣는다. 12-07(17be111dd) 흰 둥근 사각형 PNG 도 .icns 라 회색 판이 한 겹 남음.
+- 고침 a4174a053: Icon Composer 묶음 `desktop/build/PlanQ.icon`(icon.json 흰 바탕 + Assets/q.png 투명 Q, make-mac-icon.js 가 iOS 아이콘에서 흰색 빼서 만듦) · build.js mac.icon=.icon(electron-builder 26.17 이 actool 로 Assets.car + icon.icns) · 빌드 뒤 [desktop-mac-icon] 확인(CFBundleIconName·Assets.car·icon.icns 없으면 실패) · codemagic desktop-mac `xcode: latest` + [actool] 버전 줄. icon-mac.png 삭제. 윈도우·트레이 icon.png 그대로. GitHub 푸시함.
+- 확인 못 함: 맥 빌드·실기기(서버에 actool 없음).
+### 나중에 — 직접 할 일 «Codemagic 에서 맥 앱 다시 만들고 새 dmg 를 맥에 설치하기»(todomxornd8e) · Irene «다 했어요» 뒤 · then 대로 결과 확인
