@@ -7,6 +7,9 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import styled from 'styled-components';
 import AutoSaveField from '../../components/Common/AutoSaveField';
+import ChipPopover from '../../components/Common/ChipPopover';
+import { PickerList, PickerItem } from '../../components/Common/pickerList';
+import { Switch, SwitchKnob } from '../../components/Common/switchShell';
 import { onSocket } from '../../services/socket';
 import {
   getConversationCue, setConversationCue,
@@ -138,19 +141,69 @@ export const CueReplySetting: React.FC<SettingProps> = ({ businessId, conversati
   );
 };
 
-// ─── 채팅 밴드2 칩 — 이 방에서 Cue 가 못 답할 때만 보인다 ───
+// ─── 채팅 밴드2 Cue 칩 — 늘 보이고, 눌러서 바로 켜고 끈다 (2026-12-15 Irene «채팅에서 설정을 키고 닫고 바로 알아야 해. 쉽게.») ───
+//   옛 칩은 «못 답할 때만» 보여 켜져 있을 때는 채팅 화면 어디에도 Cue 상태가 없었다 → 늘 보인다.
+//   스위치 하나: 켜기 = «워크스페이스 설정 따름»(지금 방식 그대로) · 끄기 = «답하지 않음». 같은 PUT(설정 창과 한 벌) · 낙관 갱신 → 실패면 되돌리고 «!».
+//   바로 답변/초안만은 같은 팝오버에서 고른다. 자세한 설명은 «자세히» → 채팅 설정.
 export const CueStatusChip: React.FC<{ businessId: number; conversationId: number; onOpen?: () => void }> = ({ businessId, conversationId, onOpen }) => {
   const { t } = useTranslation('qtalk');
-  const { state } = useConversationCue(businessId, conversationId);
-  if (!state?.blocked) return null;
-  const label = state.blocked === 'usage_limit'
-    ? t('chat.cueChipUsage', 'Cue 한도 초과')
-    : t('chat.cueChipOff', 'Cue 꺼짐');
+  const modeLabel = useModeLabel();
+  const { state, setState } = useConversationCue(businessId, conversationId);
+  const [saving, setSaving] = useState(false);
+  const [err, setErr] = useState(false);
+  if (!state) return null;
+  const roomOn = state.room_mode !== 'off';
+  const label = state.blocked === 'usage_limit' ? t('chat.cueChipUsage', 'Cue 한도 초과')
+    : state.blocked === 'workspace_paused' ? t('chat.cueChipPaused', 'Cue 멈춤')
+    : state.effective === 'off' ? t('chat.cueChipOff', 'Cue 꺼짐')
+    : state.effective === 'draft' ? t('chat.cueChipDraft', 'Cue 켜짐 · 초안만')
+    : t('chat.cueChipAuto', 'Cue 켜짐 · 바로 답변');
+  const save = async (mode: CueRoomMode) => {
+    if (saving || mode === state.room_mode) return;
+    const prev = state;
+    setSaving(true); setErr(false);
+    setState({ ...state, room_mode: mode, effective: mode === 'off' ? 'off' : mode === 'inherit' ? state.workspace_mode : mode, blocked: mode === 'off' ? 'room_off' : (state.blocked === 'room_off' ? null : state.blocked) });
+    try {
+      // savemerge-exempt: PUT 응답이 곧 GET 과 같은 «이 방 Cue 상태» 전체(서버 statePayload 한 벌)
+      setState(await setConversationCue(businessId, conversationId, mode));
+      window.dispatchEvent(new CustomEvent(CUE_CHANGED, { detail: { conversation_id: conversationId } }));
+    } catch { setState(prev); setErr(true); } finally { setSaving(false); }
+  };
+  const pick = (mode: CueRoomMode) => { void save(mode); };
   return (
-    <Chip type="button" data-testid="chat-cue-chip" onClick={onOpen} disabled={!onOpen}
-      title={t('chat.cueChipTitle', '이 방에서 Cue가 답하지 않아요 — 눌러서 설정 보기') as string}>
-      {label}
-    </Chip>
+    <CueChipWrap $off={state.effective === 'off' || !!state.blocked}>
+      <ChipPopover data-testid="chat-cue-chip" label={(err ? '! ' : '') + label} active={state.effective !== 'off' && !state.blocked}
+        ariaLabel={t('chat.cueChipAria', '이 방 Cue 답변') as string} width={280}>
+        {() => (
+          <PopBody>
+            <SwitchRow>
+              <span>{t('chat.cueSwitch', '이 방에서 Cue 가 고객에게 답하기')}</span>
+              <Switch type="button" role="switch" aria-checked={roomOn} $on={roomOn} disabled={saving}
+                data-testid="chat-cue-switch" onClick={() => pick(roomOn ? 'off' : 'inherit')}>
+                <SwitchKnob $on={roomOn} />
+              </Switch>
+            </SwitchRow>
+            {roomOn && (
+              <PickerList>
+                {(['inherit', 'auto', 'draft'] as CueRoomMode[]).map((m) => (
+                  <PickerItem key={m} type="button" $on={state.room_mode === m} disabled={saving}
+                    data-testid={`chat-cue-opt-${m}`} onClick={() => pick(m)}>
+                    {m === 'inherit'
+                      ? t('settings.cue.inherit', { mode: modeLabel(state.workspace_mode), defaultValue: '워크스페이스 설정 따름 (지금: {{mode}})' })
+                      : modeLabel(m as 'auto' | 'draft')}
+                  </PickerItem>
+                ))}
+              </PickerList>
+            )}
+            {state.blocked === 'workspace_paused' && <PopWarn role="status">{t('settings.cue.blockedPaused', '워크스페이스 전체에서 Cue가 멈춰 있어 이 방에서도 답하지 않습니다.')}</PopWarn>}
+            {state.blocked === 'usage_limit' && <PopWarn role="status">{t('settings.cue.blockedUsage', { total: state.usage?.total ?? 0, limit: state.usage?.limit ?? 0, defaultValue: '이번 달 Cue 사용량을 다 썼습니다 ({{total}}/{{limit}}) — 다음 달까지 답하지 않습니다.' })}</PopWarn>}
+            {err && <PopWarn role="alert">{t('chat.cueSaveFailed', '저장하지 못했어요. 다시 눌러 주세요.')}</PopWarn>}
+            <PopHint>{t('settings.cue.scopeHint', 'Cue는 고객이 보낸 글에만 답합니다. 인사·감사처럼 답할 필요가 없는 글에는 말하지 않습니다.')}</PopHint>
+            {onOpen && <LinkBtn type="button" onClick={onOpen}>{t('chat.cueMore', '자세히 설정')}</LinkBtn>}
+          </PopBody>
+        )}
+      </ChipPopover>
+    </CueChipWrap>
   );
 };
 
@@ -177,9 +230,12 @@ const Choice = styled.label<{ $active: boolean }>`
 const ChoiceBody = styled.div`display:flex;flex-direction:column;gap:2px;min-width:0;`;
 const ChoiceTitle = styled.div`font-size:0.8125rem;font-weight:600;color:#0F172A;`;
 const ChoiceHint = styled.div`font-size:0.6875rem;color:#64748B;line-height:1.5;`;
-const Chip = styled.button`
-  flex-shrink:0;padding:3px 9px;line-height:1.4;border-radius:999px;border:1px solid #FED7AA;background:#FFF7ED;color:#9A3412;
-  font-size:0.6875rem;font-weight:700;cursor:pointer;white-space:nowrap;
-  &:disabled{cursor:default;}
-  &:hover:not(:disabled){background:#FFEDD5;}
+// 꺼짐·멈춤·한도는 주황으로 — 켜짐은 ChipPopover 의 active(민트)
+const CueChipWrap = styled.span<{ $off: boolean }>`
+  display:inline-flex;flex-shrink:0;
+  ${(p) => (p.$off ? '& > span > button, & > div > button { border-color:#FED7AA; background:#FFF7ED; color:#9A3412; }' : '')}
 `;
+const PopBody = styled.div`display:flex;flex-direction:column;gap:8px;padding:4px 2px;`;
+const SwitchRow = styled.div`display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:0.8125rem;font-weight:600;color:#0F172A;`;
+const PopWarn = styled.div`font-size:0.75rem;color:#9A3412;background:#FFF7ED;border:1px solid #FED7AA;border-radius:8px;padding:6px 8px;line-height:1.5;`;
+const PopHint = styled.div`font-size:0.6875rem;color:#94A3B8;line-height:1.5;`;

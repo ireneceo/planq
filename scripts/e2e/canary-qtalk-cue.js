@@ -5,8 +5,9 @@
 // 재는 것(폰 390 · 태블릿 820 · 데스크탑 1440, 대표):
 //   ① 채팅 설정에 «Cue 답변» 절이 그려지고(elementFromPoint) 4택이 다 보인다 · «따름» 이 골라져 있다 · 가로 넘침 0
 //   ② «답하지 않음» 을 누르면 PUT …/cue 정확히 1건 · DB cue_enabled=0
-//   ③ 창을 닫으면 밴드2 에 «Cue 꺼짐» 칩이 그려진다 → 칩을 누르면 설정이 다시 열린다
-//   ④ «바로 답변» 을 누르면 DB cue_enabled=1 · cue_reply_mode=auto · 칩 사라짐
+//   ③ 창을 닫으면 밴드2 에 «Cue 꺼짐» 칩이 그려진다
+//   ③ 칩을 누르면 스위치 — 한 번 눌러 켬(따름) · 칩 «Cue 켜짐» (2026-12-15)
+//   ④ «바로 답변» 을 누르면 DB cue_enabled=1 · cue_reply_mode=auto · 칩 «켜짐 · 바로 답변» 이 남는다
 //   ⑤ 멤버(참여자) — 절이 보이고 고를 수 있다 · ⑥ 고객 — 설정 문·절·칩 모두 없음
 //   양성 대조군: 절을 숨기면 «그려짐» 판정이 뒤집힌다(폰 1회).
 require('/opt/planq/dev-backend/node_modules/dotenv').config({ path: '/opt/planq/dev-backend/.env', quiet: true });
@@ -108,19 +109,29 @@ async function run() {
         const chip = await page.evaluate(PAINTED, '[data-testid="chat-cue-chip"]');
         const chipText = await page.evaluate(() => document.querySelector('[data-testid="chat-cue-chip"]')?.innerText || '');
         push(`${label} ③ 밴드2 «Cue 꺼짐» 칩 그려짐`, chip.ok && /Cue 꺼짐|Cue off/.test(chipText), `${JSON.stringify(chip)} «${chipText}»`);
+        // ③b 칩을 누르면 바로 켜고 끄는 스위치(2026-12-15 Irene «채팅에서 설정을 키고 닫고 바로 알아야 해. 쉽게.»)
         await page.evaluate(() => document.querySelector('[data-testid="chat-cue-chip"]')?.click());
-        await page.waitForSelector('[data-testid="chat-settings-cue-off"]', { timeout: 8000 }).catch(() => null);
+        await page.waitForSelector('[data-testid="chat-cue-switch"]', { timeout: 6000 }).catch(() => null);
+        const sw0 = await page.evaluate(() => document.querySelector('[data-testid="chat-cue-switch"]')?.getAttribute('aria-checked'));
+        const swBox = await page.evaluate(PAINTED, '[data-testid="chat-cue-switch"]');
+        await page.evaluate(() => document.querySelector('[data-testid="chat-cue-switch"]')?.click());
+        await b.sleep(1800);
+        st = await state(ids);
+        const chipOn = await page.evaluate(() => document.querySelector('[data-testid="chat-cue-chip"]')?.innerText || '');
+        push(`${label} ③ 칩 → 스위치(꺼짐) 한 번 → DB 켬·따름 · 칩 «Cue 켜짐» · PUT 2건`, sw0 === 'false' && swBox.ok && Number(st.e) === 1 && !st.m && /Cue 켜짐|Cue on/.test(chipOn) && puts === 2, `sw0=${sw0} ${JSON.stringify(swBox)} ${JSON.stringify(st)} «${chipOn}» puts=${puts}`);
+        await page.keyboard.press('Escape');
+        await page.mouse.click(5, 5);
         await b.sleep(400);
-        const checked2 = await page.evaluate(() => document.querySelector('[data-testid="chat-settings-cue"] input:checked')?.value);
-        push(`${label} ③ 칩 누르면 설정 열림 · «답하지 않음» 골라짐`, checked2 === 'off', `checked=${checked2}`);
 
+        await openSettings(page);
+        const checked2 = await page.evaluate(() => document.querySelector('[data-testid="chat-settings-cue"] input:checked')?.value);
         await pick(page, 'auto');
         await b.sleep(1800);
         st = await state(ids);
         await closeSettings(page);
         await b.sleep(1200);
-        const chipGone = await page.evaluate(() => !document.querySelector('[data-testid="chat-cue-chip"]'));
-        push(`${label} ④ «바로 답변» → DB 켬·auto · 칩 사라짐 · PUT 2건`, Number(st.e) === 1 && st.m === 'auto' && chipGone && puts === 2, `${JSON.stringify(st)} chipGone=${chipGone} puts=${puts}`);
+        const chipAuto = await page.evaluate(() => document.querySelector('[data-testid="chat-cue-chip"]')?.innerText || '');
+        push(`${label} ④ 설정 창도 «따름» 으로 맞음 → «바로 답변» → DB auto · 칩 «켜짐 · 바로 답변» 남음 · PUT 3건`, checked2 === 'inherit' && Number(st.e) === 1 && st.m === 'auto' && /바로 답변|replies directly/.test(chipAuto) && puts === 3, `checked=${checked2} ${JSON.stringify(st)} «${chipAuto}» puts=${puts}`);
       } catch (e) { push(`${label} 실행`, false, e.message); } finally { await browser.close().catch(() => {}); }
     }
     // ⑤ 멤버
@@ -145,12 +156,13 @@ async function run() {
       try {
         await page.setViewport({ width: 1440, height: 900 });
         await openRoom(page, 'client', ids);
-        await b.sleep(3000);
+        await page.waitForSelector('textarea, [contenteditable=true]', { timeout: 20000 }).catch(() => null);   // 고객 화면이 늦게 차면 «방 안 열림» 으로 거짓 빨강이었다(12-15)
+        await b.sleep(1500);
         const seen = await page.evaluate(() => ({
           settings: !!document.querySelector('[data-testid="chat-open-settings"]'),
           sec: !!document.querySelector('[data-testid="chat-settings-cue"]'),
           chip: !!document.querySelector('[data-testid="chat-cue-chip"]'),
-          inRoom: /conv=/.test(location.href) && !!document.querySelector('textarea'),
+          inRoom: (/conv=|\/talk\/\d/.test(location.href)) && !!document.querySelector("textarea, [contenteditable=true]"), url: location.pathname + location.search,
         }));
         push('client ⑥ 설정 문·절·칩 없음(방은 열림)', seen.inRoom && !seen.settings && !seen.sec && !seen.chip, JSON.stringify(seen));
       } catch (e) { push('client 실행', false, e.message); } finally { await browser.close().catch(() => {}); }
