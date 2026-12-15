@@ -199,7 +199,7 @@
     "leaveUsed": "Leave used",
     "autoClosed": "Unchecked auto-close",
     "empty": "No records this month.",
-    "overtimeHint": "‘Over baseline’ totals time past each person's daily baseline. With flexible hours some days run over and others under — this is not a legal overtime figure.",
+    "overtimeHint": "‘Over baseline’ totals time beyond each day's baseline. On days with a work schedule the baseline is the scheduled time (break excluded); otherwise it is the member's ‘Daily work hours’. All time worked on scheduled days off is included. On days with no break recorded, the scheduled break is treated as taken. This is not a legal overtime figure.",
     "autoClosedHint": "Days auto-closed for a missed clock-out that the person hasn't confirmed or corrected yet",
     "lateCount": "Late",
     "earlyCount": "Early",
@@ -391,7 +391,19 @@
       "member_not_found": "Not a member of this workspace.",
       "forbidden": "Only admins can change this.",
       "effective_from_too_far": "Pick a date within a year."
-    }
+    },
+    "break": "Break",
+    "breakAuto": "Auto",
+    "breakNone": "None",
+    "breakNoneShort": "no break",
+    "breakH": "{{h}}h",
+    "breakM": "{{m}} min",
+    "breakHM": "{{h}}h {{m}}m",
+    "breakExcl": "excl. {{len}} break",
+    "breakHint": "Auto: 1 hour if the schedule is 9 hours or longer, 30 minutes if 4.5 hours or longer. On days with no break recorded, this much is treated as break.",
+    "basisOne": "{{hours}}h ({{range}}, {{brk}})",
+    "basisLine": "Daily baseline {{detail}} — time beyond this counts as ‘Over baseline’.",
+    "basisFlex": "With flexible hours, each member's ‘Daily work hours’ setting (Settings › Members) is the baseline for ‘Over baseline’."
   },
   "punct": {
     "late": "{{min}} min late",
@@ -537,6 +549,14 @@
     "working": "Working",
     "auto": "Auto",
     "loadFailed": "Couldn't load. Please reopen in a moment.",
-    "autoLong": "Auto-closed"
+    "autoLong": "Auto-closed",
+    "basisSchedule": "Baseline {{hours}}h a day — work schedule {{start}}–{{end}}, excluding {{brk}} break. On days with no break recorded, that much is treated as break.",
+    "basisMixed": "The baseline varies by day — scheduled days use the schedule (break excluded), other days use the member's ‘Daily work hours’, and all work on days off counts as over baseline.",
+    "basisOff": "All work this month was on days off (scheduled day off, holiday or leave), so it all counts as over baseline.",
+    "breakNone": "no",
+    "basisCol": "Baseline",
+    "dayOff": "Day off",
+    "hoursShort": "{{h}}h",
+    "unpunched": "(excl. {{len}} unrecorded break)"
   }
 }

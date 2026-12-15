@@ -18,6 +18,9 @@ AttendanceSchedule.init({
   schedule: { type: DataTypes.JSON, allowNull: true },
   grace_min: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 },
   half_day_at: { type: DataTypes.DECIMAL(3, 1), allowNull: true },
+  /** 고정 근무 휴게(분) — null = 자동(일정 9h 이상 60 · 4h30 이상 30 · 그 밖 0). «기준 초과» 의 기준 = 일정 길이 − 휴게.
+   *  운영 칸은 scripts/migrate-attendance-break-min.js(배포 슬롯 — 모델이 SELECT 하므로 코드보다 먼저). 2026-12-15 #479 · Fable calc 설계. */
+  break_min: { type: DataTypes.SMALLINT, allowNull: true },
   created_by: { type: DataTypes.INTEGER, allowNull: false },
 }, {
   sequelize,

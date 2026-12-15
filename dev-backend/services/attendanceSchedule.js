@@ -10,6 +10,14 @@ const { ymd, addDaysStr, dateStrInTz } = require('../utils/datetime');
 const { normalizeWorkHours, serializeWorkHours } = require('./booking');
 
 const GRACE_CHOICES = [0, 5, 10, 15, 30];
+// 휴게(분) — null = 자동. «기준 초과» 기준 = 일정 길이 − 휴게 (2026-12-15 #479 · Fable calc 설계 · services/attendanceDaily.basisFor).
+const BREAK_CHOICES = [0, 30, 60, 90, 120];
+/** 자동 휴게 — 일정 길이(분) 9h 이상 60 · 4h30 이상 30 · 그 밖 0. */
+function autoBreakMin(spanMin) {
+  if (spanMin >= 540) return 60;
+  if (spanMin >= 270) return 30;
+  return 0;
+}
 const WS_MODES = ['flex', 'fixed'];
 const MEMBER_MODES = ['inherit', 'flex', 'fixed'];
 
@@ -35,6 +43,14 @@ function view(row) {
     hours: norm ? norm.map((h) => (h ? [Math.round(h[0] * 60), Math.round(h[1] * 60)] : null)) : null,
     grace_min: Number(row.grace_min || 0),
     half_day_at: row.half_day_at === null || row.half_day_at === undefined ? null : Number(row.half_day_at),
+    break_min: row.break_min === null || row.break_min === undefined ? null : Number(row.break_min),
+    // 요일별 기준 근무 분(표시용) — 일정 길이 − 휴게(설정값, 없으면 자동). 쉬는 날 null.
+    basis_min: norm ? norm.map((h) => {
+      if (!h) return null;
+      const span = Math.round(h[1] * 60) - Math.round(h[0] * 60);
+      const brk = row.break_min === null || row.break_min === undefined ? autoBreakMin(span) : Number(row.break_min);
+      return Math.max(0, span - Math.min(brk, span));
+    }) : null,
   };
 }
 
@@ -72,10 +88,10 @@ function currentOf(rows, userId, today) {
   return rows.find((r) => (r.user_id || null) === (userId || null) && r.effective_from <= today) || null;
 }
 
-function validate({ mode, schedule, grace_min, half_day_at }, isMember) {
+function validate({ mode, schedule, grace_min, half_day_at, break_min }, isMember) {
   const modes = isMember ? MEMBER_MODES : WS_MODES;
   if (!modes.includes(mode)) throw new ScheduleError('invalid_mode');
-  const out = { mode, schedule: null, grace_min: 0, half_day_at: null };
+  const out = { mode, schedule: null, grace_min: 0, half_day_at: null, break_min: null };
   if (mode !== 'fixed') return out;
   const ser = serializeWorkHours(schedule);
   if (!ser) throw new ScheduleError('invalid_schedule');
@@ -83,6 +99,11 @@ function validate({ mode, schedule, grace_min, half_day_at }, isMember) {
   const g = grace_min === undefined || grace_min === null ? 0 : Number(grace_min);
   if (!GRACE_CHOICES.includes(g)) throw new ScheduleError('invalid_grace');
   out.grace_min = g;
+  if (break_min !== undefined && break_min !== null && break_min !== '') {
+    const b = Number(break_min);
+    if (!BREAK_CHOICES.includes(b)) throw new ScheduleError('invalid_break');
+    out.break_min = b;
+  }
   if (half_day_at !== undefined && half_day_at !== null && half_day_at !== '') {
     const h = Number(half_day_at);
     if (!Number.isFinite(h) || h < 0 || h > 24 || Math.round(h * 2) !== h * 2) throw new ScheduleError('invalid_half_day_at');
@@ -138,5 +159,5 @@ async function cancel({ businessId, id }) {
 }
 
 module.exports = {
-  ScheduleError, GRACE_CHOICES, loadAll, resolveFrom, resolveSchedule, upcomingOf, currentOf, save, cancel, view, tzOf,
+  ScheduleError, GRACE_CHOICES, BREAK_CHOICES, autoBreakMin, loadAll, resolveFrom, resolveSchedule, upcomingOf, currentOf, save, cancel, view, tzOf,
 };

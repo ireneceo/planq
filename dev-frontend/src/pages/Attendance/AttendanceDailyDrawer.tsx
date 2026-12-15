@@ -1,4 +1,4 @@
-// 한 사람 × 한 달 날짜별 근태 — 통계 › 근태·휴가 «날짜별» (2026-12-15 운영 피드백 #477)
+// 한 사람 × 한 달 날짜별 근태 — 통계 › 근태·휴가 «날짜별» (2026-12-15 운영 피드백 #477 · 기준은 근무 일정을 따른다 #479)
 //
 // 고객 요청: 직원 한 명의 한 달을 날짜별로 — 퇴근 시각 · 그날 기준 초과(연장) 시간 · 월 합계.
 //   API GET /api/attendance/stats/daily (수식은 월 표와 한 함수 — 합계 = 월 표 «기준 초과»).
@@ -20,9 +20,15 @@ interface DailyRow {
   open: boolean;
   break_sec: number; work_sec: number; overtime_sec: number;
   auto_closed: boolean;
+  // 그날 기준(#479) — schedule = 근무 일정(휴게 제외) · member = 멤버 «하루 근무시간» · off = 쉬는 날(근무 전부가 기준 초과)
+  basis_kind: 'schedule' | 'member' | 'off' | string;
+  basis_sec: number; deemed_break_sec: number; unpunched_break_sec: number;
+  sched_start: string | null; sched_end: string | null;
 }
+interface Basis { kind: string; basis_sec: number; deemed_break_sec: number; sched_start: string | null; sched_end: string | null }
 interface DailyData {
   daily_work_hours: number;
+  basis_uniform: Basis | null;
   days: DailyRow[];
   totals: { work_sec: number; break_sec: number; overtime_sec: number; overtime_days: number };
 }
@@ -81,6 +87,26 @@ export const AttendanceDailyDrawer: React.FC<Props> = ({ bizId, userId, name, mo
     return `${ymd.slice(5).replace('-', '/')} (${wd})`;
   };
 
+  const hoursOf = (sec: number) => String(Math.round((sec / 3600) * 10) / 10);
+  const mixed = !!data && data.days.length > 0 && !data.basis_uniform;
+  const basisHint = (dd: DailyData) => {
+    const u = dd.basis_uniform;
+    if (!u && dd.days.length) return t('daily.basisMixed');
+    if (u && u.kind === 'schedule') {
+      return t('daily.basisSchedule', {
+        hours: hoursOf(u.basis_sec), start: u.sched_start, end: u.sched_end,
+        brk: u.deemed_break_sec ? hm(u.deemed_break_sec) : t('daily.breakNone'),
+      });
+    }
+    if (u && u.kind === 'off') return t('daily.basisOff');
+    return t('daily.basis', { hours: dd.daily_work_hours });
+  };
+  const basisCell = (d: DailyRow) => {
+    if (d.basis_kind === 'off') return <Muted>{t('daily.dayOff')}</Muted>;
+    if (d.basis_kind === 'schedule' || d.basis_kind === 'member') return t('daily.hoursShort', { h: hoursOf(d.basis_sec) });
+    return d.basis_kind;   // 모르는 값은 그대로(status-values 규약)
+  };
+
   return (
     <DetailDrawer open={!!userId} onClose={onClose} ariaLabel={t('daily.title', { name }) as string}>
       <DetailDrawer.Header onClose={onClose}>
@@ -99,13 +125,14 @@ export const AttendanceDailyDrawer: React.FC<Props> = ({ bizId, userId, name, mo
               <SumItem><SumLabel>{t('stats.overtime')}</SumLabel><SumValue data-testid="attn-daily-total-ot">{sumShown('overtime_sec') ? `+${hm(sumShown('overtime_sec'))}` : '–'}</SumValue></SumItem>
               <SumItem><SumLabel>{t('daily.overtimeDays')}</SumLabel><SumValue>{t('daily.days', { count: data.totals.overtime_days })}</SumValue></SumItem>
             </Summary>
-            <Hint>{t('daily.basis', { hours: data.daily_work_hours })}</Hint>
+            <Hint data-testid="attn-daily-basis">{basisHint(data)}</Hint>
             {data.days.length === 0 ? <Empty>{t('stats.empty')}</Empty> : (
               <TableWrapTop>
                 <Table>
                   <thead>
                     <tr>
                       <Th>{t('daily.date')}</Th><Th>{t('daily.in')}</Th><Th>{t('daily.out')}</Th>
+                      {mixed && <Th>{t('daily.basisCol')}</Th>}
                       <Th>{t('stats.overtime')}</Th><Th>{t('stats.workHours')}</Th><Th>{t('stats.breakHours')}</Th>
                     </tr>
                   </thead>
@@ -120,15 +147,19 @@ export const AttendanceDailyDrawer: React.FC<Props> = ({ bizId, userId, name, mo
                               : <>{d.clock_out}{d.clock_out_next_day ? <Muted> {t('daily.nextDay')}</Muted> : null}</>}
                           {d.auto_closed ? <> <Badge $tone="warn" title={`${t('daily.autoLong')} — ${t('stats.autoClosedHint')}`}>{t('daily.auto')}</Badge></> : null}
                         </Td>
-                        <Td data-testid="attn-daily-ot">{d.overtime_sec ? <strong>+{hm(d.overtime_sec)}</strong> : '–'}</Td>
+                        {mixed && <Td data-testid="attn-daily-basis-cell">{basisCell(d)}</Td>}
+                        <Td data-testid="attn-daily-ot">{Math.round(d.overtime_sec / 60) ? <strong>+{hm(d.overtime_sec)}</strong> : '–'}</Td>
                         <Td>{hm(d.work_sec)}</Td>
-                        <Td>{d.break_sec ? hm(d.break_sec) : '–'}</Td>
+                        <Td>
+                          {d.break_sec ? hm(d.break_sec) : '–'}
+                          {d.unpunched_break_sec > 0 && <Muted data-testid="attn-daily-unpunched"> {t('daily.unpunched', { len: hm(d.unpunched_break_sec) })}</Muted>}
+                        </Td>
                       </tr>
                     ))}
                   </tbody>
                   <tfoot>
                     <tr>
-                      <TotalTd>{t('daily.total')}</TotalTd><TotalTd /><TotalTd />
+                      <TotalTd>{t('daily.total')}</TotalTd><TotalTd /><TotalTd />{mixed && <TotalTd />}
                       <TotalTd data-testid="attn-daily-foot-ot">{sumShown('overtime_sec') ? `+${hm(sumShown('overtime_sec'))}` : '–'}</TotalTd>
                       <TotalTd>{hm(sumShown('work_sec'))}</TotalTd>
                       <TotalTd>{hm(sumShown('break_sec'))}</TotalTd>

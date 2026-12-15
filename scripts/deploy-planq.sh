@@ -844,6 +844,9 @@ sync_database() {
   # 2026-12-15 AI 승인(상황판 «끝까지 자동») — feedback_items.approved_via ENUM('admin','ai') · approval_note VARCHAR(500)(멱등, 백필 없음 — 옛 행 NULL = 사람).
   #   모델이 SELECT 하므로 PM2 reload 전. 쓰는 길 scripts/feedback-ai-approve.js(서비스 feedbackRespond aiApproval). 설계 docs/FEEDBACK_APPROVAL_DESIGN.md §12.
   prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-feedback-ai-approval.js 2>&1 | tail -5"
+  # 2026-12-15 근무 일정 휴게 — attendance_schedules.break_min SMALLINT NULL(멱등, 백필 없음 — null = 자동 휴게).
+  #   모델이 SELECT 하므로 PM2 reload 전(없으면 근태 일정·통계 500). «기준 초과» 기준 = 일정 길이 − 휴게(피드백 #479 · Fable calc 설계).
+  prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-attendance-break-min.js 2>&1 | tail -4"
   # 2026-11-04 PlanQ 안내방 — conversations.channel_type ENUM 끝 'platform' · help_question_logs.mode 끝 'support_room' · support_rooms 표(멱등).
   #   모델이 새 값·표를 쓰므로 PM2 reload 전. 롤백은 코드만(값·표는 남겨도 무해). 설계 docs/PLANQ_GUIDE_ROOM_DESIGN.md §8.
   prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-support-room.js 2>&1 | tail -5"

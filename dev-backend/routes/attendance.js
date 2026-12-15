@@ -326,12 +326,11 @@ router.get('/stats', authenticateToken, async (req, res, next) => {
       attributes: ['id', 'user_id', 'work_date', 'clock_in_at', 'clock_out_at', 'work_total_sec', 'break_total_sec', 'auto_closed', 'close_confirmed_at', 'place', 'place_reason', 'place_reason_due'],
     });
 
-    // 근무 기준시간·부서는 멤버 설정에서 온다 — 초과 판정의 분모다.
     const memberWhere = { business_id: businessId, removed_at: null };
     if (!manager) memberWhere.user_id = req.user.id;
     const members = await BusinessMember.findAll({
       where: memberWhere,
-      attributes: ['user_id', 'daily_work_hours', 'department_id', 'attendance_tracked'],
+      attributes: ['user_id', 'department_id', 'attendance_tracked'],   // 기준 근무시간은 services/attendanceDaily 가 읽는다
     });
     const byUser = new Map(members.map((m) => [m.user_id, m]));
 
@@ -380,6 +379,7 @@ router.get('/stats', authenticateToken, async (req, res, next) => {
     const tz = await A.workspaceTz(businessId);
     const minutesOf = (dt) => (dt ? PU.wallOf(dt, tz).min : null);
     const pj = await PU.judgeDays({ businessId, userIds: manager ? null : [req.user.id], from, to });
+    const otOf = await require('../services/attendanceDaily').loadOvertime({ businessId, userIds: [...new Set(days.map((d) => d.user_id))], from, to });   // «기준 초과» 한 곳 — 날짜별(/stats/daily)과 같은 함수(#477·#479: 기준 = 근무 일정 or 멤버 «하루 근무시간»)
     for (const d of days) {
       const r = row(d.user_id);
       const evs = evByDay.get(d.id) || [];
@@ -391,7 +391,7 @@ router.get('/stats', authenticateToken, async (req, res, next) => {
       r.break_sec += Number(d.break_total_sec || 0);
       // «확인 안 된 자동 마감» 만 품질 신호로 센다 — 본인이 «맞아요» 했거나 고친 날은 문제가 아니다(설계 §4.3).
       if (d.auto_closed && !d.close_confirmed_at) r.auto_closed_count += 1;
-      r.overtime_sec += require('../services/attendanceDaily').overtimeSecOf(d.work_total_sec, byUser.get(d.user_id)?.daily_work_hours);   // 날짜별(/stats/daily)과 한 함수
+      r.overtime_sec += otOf(d.user_id, ymd(d.work_date), d.work_total_sec, d.break_total_sec);
       // 평균 출근 — 자정 이어받기가 있는 날은 첫 «사람의» 출근, 없으면 표본에서 뺀다.
       const firstRealIn = hasMidIn ? (ins.find((e) => !isMid(e))?.at || null) : d.clock_in_at;
       const mi = minutesOf(firstRealIn);

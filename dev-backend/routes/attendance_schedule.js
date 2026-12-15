@@ -75,7 +75,8 @@ router.get('/schedule', authenticateToken, async (req, res, next) => {
     const r = S.resolveFrom(rows, req.user.id, today);
     const mine = { mode: r.mode, source: r.source, ...(r.row ? {
       schedule: r.row.schedule, grace_min: r.row.grace_min, half_day_at: r.row.half_day_at, effective_from: r.row.effective_from,
-    } : { schedule: null, grace_min: 0, half_day_at: null, effective_from: null }) };
+      break_min: r.row.break_min, basis_min: r.row.basis_min,
+    } : { schedule: null, grace_min: 0, half_day_at: null, effective_from: null, break_min: null, basis_min: null }) };
     mine.tracked = await TR.isTracked(businessId, req.user.id);
     const data = { today, mine, workspace: { current: S.currentOf(rows, null, today) } };
     if (isManager(scope)) {

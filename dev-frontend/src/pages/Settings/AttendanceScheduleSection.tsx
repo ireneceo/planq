@@ -18,7 +18,7 @@ import MemberOfficeExemptSwitch from './MemberOfficeExemptSwitch';   // 사무�
 
 interface SchedRow {
   id: number; user_id: number | null; effective_from: string; mode: 'flex' | 'fixed' | 'inherit' | string;
-  schedule: WeekHours | null; grace_min: number; half_day_at: number | null;
+  schedule: WeekHours | null; grace_min: number; half_day_at: number | null; break_min?: number | null;
 }
 interface SchedData {
   today: string;
@@ -28,6 +28,9 @@ interface SchedData {
 interface Props { businessId: number; members: { user_id: number; name: string }[] }
 
 const GRACE = [0, 5, 10, 15, 30];
+// 휴게 — '' = 자동. «기준 초과» 기준 = 일정 길이 − 휴게(서버 services/attendanceDaily.basisFor · 자동 규칙은 attendanceSchedule.autoBreakMin 과 같다)
+const BREAKS = [0, 30, 60, 90, 120];
+const autoBreakMin = (spanMin: number) => (spanMin >= 540 ? 60 : spanMin >= 270 ? 30 : 0);
 const HALF_OPTS = Array.from({ length: 33 }, (_, i) => 8 + i / 4).filter((h) => h * 2 === Math.round(h * 2));
 const hm = (h: number) => `${String(Math.floor(h)).padStart(2, '0')}:${h % 1 ? '30' : '00'}`;
 const addDay = (ymd: string, n: number) => {
@@ -51,6 +54,41 @@ function summarize(h: WeekHours | null, dayLabel: (d: string) => string): string
   return parts.join(' · ');
 }
 
+/** «하루 기준 근무시간 10시간 (09:00–20:00, 휴게 1시간 제외)» — 같은 기준인 이웃 요일은 묶는다. */
+function useBasisLine() {
+  const { t } = useTranslation('attendance');
+  const { t: ts } = useTranslation('settings');
+  return (h: WeekHours, breakMin: number | null): string => {
+    const items: { day: string; key: string; text: string }[] = [];
+    for (const d of WEEK_DAYS) {
+      const v = h[d];
+      if (!v) continue;
+      const span = Math.round((v[1] - v[0]) * 60);
+      const brk = Math.min(breakMin === null ? autoBreakMin(span) : breakMin, span);
+      const basis = span - brk;
+      const text = t('schedule.basisOne', {
+        hours: fmtHours(basis), range: `${hm(v[0])}–${hm(v[1])}`,
+        brk: brk ? t('schedule.breakExcl', { len: fmtLen(t, brk) }) : t('schedule.breakNoneShort'),
+      });
+      items.push({ day: d, key: text, text });
+    }
+    if (!items.length) return '';
+    const groups: { days: string[]; text: string }[] = [];
+    for (const it of items) {
+      const last = groups[groups.length - 1];
+      if (last && last.text === it.text) last.days.push(it.day); else groups.push({ days: [it.day], text: it.text });
+    }
+    if (groups.length === 1) return t('schedule.basisLine', { detail: groups[0].text });
+    const lab = (d: string) => ts(`entry.booking.day.${d}`);
+    return t('schedule.basisLine', { detail: groups.map((g) => `${g.days.length > 1 ? `${lab(g.days[0])}~${lab(g.days[g.days.length - 1])}` : lab(g.days[0])} ${g.text}`).join(' · ') });
+  };
+}
+const fmtHours = (min: number) => String(Math.round((min / 60) * 10) / 10);
+const fmtLen = (t: (k: string, o?: Record<string, unknown>) => string, min: number) =>
+  (min % 60 ? (min >= 60 ? t('schedule.breakHM', { h: Math.floor(min / 60), m: min % 60 }) : t('schedule.breakM', { m: min })) : t('schedule.breakH', { h: min / 60 }));
+const breakLabel = (t: (k: string, o?: Record<string, unknown>) => string, b: number | null) =>
+  (b === null ? t('schedule.breakAuto') : b === 0 ? t('schedule.breakNone') : fmtLen(t, b));
+
 export default function AttendanceScheduleSection({ businessId, members }: Props) {
   const { t } = useTranslation('attendance');
   const { t: ts } = useTranslation('settings');
@@ -60,6 +98,8 @@ export default function AttendanceScheduleSection({ businessId, members }: Props
   const [hours, setHours] = useState<WeekHours>(DEFAULT_WEEK_HOURS);
   const [grace, setGrace] = useState(0);
   const [halfAt, setHalfAt] = useState<number | null>(null);
+  const [breakMin, setBreakMin] = useState<number | null>(null);
+  const basisLine = useBasisLine();
   const [from, setFrom] = useState('');
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState<{ tone: 'ok' | 'err'; text: string } | null>(null);
@@ -91,6 +131,7 @@ export default function AttendanceScheduleSection({ businessId, members }: Props
     setHours(base?.schedule ? readWeekHours(base.schedule) : DEFAULT_WEEK_HOURS);
     setGrace(base?.grace_min || 0);
     setHalfAt(base?.half_day_at ?? null);
+    setBreakMin(base?.break_min ?? null);
     setFrom((prev) => prev || d.workspace.upcoming?.effective_from || addDay(d.today, 1));
   }, [businessId]);
   useEffect(() => { void load(); }, [load]);
@@ -120,7 +161,7 @@ export default function AttendanceScheduleSection({ businessId, members }: Props
     try {
       const r = await apiFetch('/api/attendance/schedule', {
         method: 'PUT', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ business_id: businessId, mode, schedule: mode === 'fixed' ? hours : null, grace_min: grace, half_day_at: halfAt, effective_from: from }),
+        body: JSON.stringify({ business_id: businessId, mode, schedule: mode === 'fixed' ? hours : null, grace_min: grace, half_day_at: halfAt, break_min: mode === 'fixed' ? breakMin : null, effective_from: from }),
       });
       const j = await r.json().catch(() => null);
       if (!r.ok || !j?.success) { setMsg({ tone: 'err', text: errText(j?.message) }); return; }
@@ -177,10 +218,20 @@ export default function AttendanceScheduleSection({ businessId, members }: Props
                 value={halfAt === null ? { value: '', label: t('schedule.halfAuto') } : { value: String(halfAt), label: hm(halfAt) }}
                 onChange={(o) => { const v = (o as { value: string }).value; setHalfAt(v === '' ? null : Number(v)); }} />
             </Field>
+            <Field>
+              <Label>{t('schedule.break')}</Label>
+              <PlanQSelect size="sm"
+                options={[{ value: '', label: t('schedule.breakAuto') }, ...BREAKS.map((b) => ({ value: String(b), label: breakLabel(t, b) }))]}
+                value={{ value: breakMin === null ? '' : String(breakMin), label: breakLabel(t, breakMin) }}
+                onChange={(o) => { const v = (o as { value: string }).value; setBreakMin(v === '' ? null : Number(v)); }} />
+            </Field>
           </Grid>
           <Hint>{t('schedule.halfHint')}</Hint>
+          <Hint>{t('schedule.breakHint')}</Hint>
+          <Basis data-testid="attn-schedule-basis">{basisLine(hours, breakMin)}</Basis>
         </Fixed>
       )}
+      {mode === 'flex' && <Hint data-testid="attn-schedule-basis-flex">{t('schedule.basisFlex')}</Hint>}
 
       <Line>
         <Field>
@@ -251,6 +302,8 @@ const MemberEditor: React.FC<{
   const [mode, setMode] = useState<string>(base?.mode === 'flex' || base?.mode === 'fixed' ? base.mode : 'inherit');
   const [hours, setHours] = useState<WeekHours>(base?.schedule ? readWeekHours(base.schedule) : wsHours);
   const [grace, setGrace] = useState(base?.grace_min || 0);
+  const [breakMin, setBreakMin] = useState<number | null>(base?.break_min ?? null);
+  const basisLine = useBasisLine();
   const [from, setFrom] = useState(base && base.effective_from >= tomorrow ? base.effective_from : tomorrow);
   const [saving, setSaving] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -262,7 +315,7 @@ const MemberEditor: React.FC<{
     try {
       const r = await apiFetch(`/api/attendance/schedule/members/${userId}`, {
         method: 'PUT', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ business_id: businessId, mode, schedule: mode === 'fixed' ? hours : null, grace_min: grace, effective_from: from }),
+        body: JSON.stringify({ business_id: businessId, mode, schedule: mode === 'fixed' ? hours : null, grace_min: grace, break_min: mode === 'fixed' ? breakMin : null, effective_from: from }),
       });
       const j = await r.json().catch(() => null);
       if (!r.ok || !j?.success) { setErr(t(`schedule.error.${j?.message || 'generic'}`, { defaultValue: t('error.generic') })); return; }
@@ -285,12 +338,23 @@ const MemberEditor: React.FC<{
               onChange={(o) => setGrace(Number((o as { value: string }).value))} />
           </Field>
         )}
+        {mode === 'fixed' && (
+          <Field>
+            <Label>{t('schedule.break')}</Label>
+            <PlanQSelect size="sm"
+              options={[{ value: '', label: t('schedule.breakAuto') }, ...BREAKS.map((b) => ({ value: String(b), label: breakLabel(t, b) }))]}
+              value={{ value: breakMin === null ? '' : String(breakMin), label: breakLabel(t, breakMin) }}
+              onChange={(o) => { const v = (o as { value: string }).value; setBreakMin(v === '' ? null : Number(v)); }} />
+          </Field>
+        )}
         <Field>
           <Label>{t('schedule.effectiveFrom')}</Label>
           <SingleDateField value={from} minDate={tomorrow} onChange={setFrom} />
         </Field>
       </Grid>
       {mode === 'fixed' && <WeekHoursEditor hours={hours} onChange={(fn) => setHours(fn)} closedLabel={t('schedule.dayOff')} testIdPrefix={`attn-schedule-m${userId}-hours`} />}
+      {mode === 'fixed' && <Basis>{basisLine(hours, breakMin)}</Basis>}
+      {mode === 'flex' && <Hint>{t('schedule.basisFlex')}</Hint>}
       {err && <Msg $tone="err" role="alert">{err}</Msg>}
       <Line>
         {onCancelUpcoming && <LinkBtn type="button" onClick={onCancelUpcoming}>{t('schedule.cancelUpcoming')}</LinkBtn>}
@@ -324,6 +388,7 @@ const Field = styled.div`display: flex; flex-direction: column; gap: 6px; min-wi
 const Label = styled.div`font-size: 0.75rem; font-weight: 600; color: #475569;`;
 const Hint = styled.div`font-size: 0.6875rem; color: #94A3B8; line-height: 1.5;`;
 const SaveSlot = styled.div`margin-left: auto;`;
+const Basis = styled.div`font-size: 0.75rem; color: #0F766E; font-weight: 600; line-height: 1.5;`;
 const Msg = styled.div<{ $tone: 'ok' | 'err' }>`font-size: 0.75rem; color: ${(p) => (p.$tone === 'ok' ? '#0F766E' : '#BE123C')};`;
 const Info = styled.div`display: flex; flex-direction: column; gap: 4px; font-size: 0.75rem; color: #475569; padding-top: 6px; border-top: 1px solid #F1F5F9;`;
 const LinkBtn = styled.button`

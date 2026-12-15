@@ -1,6 +1,6 @@
 // GET /api/attendance/stats/daily — 한 사람 × 한 달 날짜별 출근·퇴근·휴게·근무·기준 초과 (2026-12-15 운영 피드백 #477)
 //   관리자(owner/admin)는 아무 멤버나, 멤버는 본인만(남의 user_id 는 403) — 월 통계(/stats)와 같은 열람 범위.
-//   수식은 services/attendanceDaily.overtimeSecOf — 월 통계와 한 함수(날짜별 합 = 월 «기준 초과»).
+//   수식은 services/attendanceDaily.basisFor·overtimeOf — 월 통계와 한 함수(날짜별 합 = 월 «기준 초과»).
 //   attendance.js 가 이 라우터를 /stats 앞에 붙인다(server.js 마운트 없음).
 const express = require('express');
 const { authenticateToken } = require('../middleware/auth');

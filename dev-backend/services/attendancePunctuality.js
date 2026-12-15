@@ -120,6 +120,33 @@ function hasIssue(p) {
 }
 
 /**
+ * 쉬는 날 문맥 — 공휴일(is_off) 집합 + 사람·날짜별 승인 휴가(종일·반차·시간). 지각 판정과 «기준 초과» 기준(services/attendanceDaily)이
+ *   같은 원천을 쓴다(2026-12-15 #479 · Fable calc 설계 — 따로 다시 판정하지 않는다).
+ */
+async function loadOffContext({ businessId, uids, from, to }) {
+  const [holidays, leaves] = await Promise.all([
+    WorkspaceHoliday.findAll({ where: { business_id: businessId, is_off: true, date: { [Op.between]: [from, to] } }, attributes: ['date'] }),
+    uids.length ? LeaveRequest.findAll({
+      where: { business_id: businessId, user_id: { [Op.in]: uids }, status: 'approved', start_date: { [Op.lte]: to }, end_date: { [Op.gte]: from } },
+      attributes: ['user_id', 'unit', 'half_kind', 'hours', 'start_date', 'end_date'],
+    }) : [],
+  ]);
+  const holidaySet = new Set(holidays.map((h) => ymd(h.date)));
+  const leaveOf = (uid, date) => {
+    let full = false; let half = null; let hoursMin = 0;
+    for (const l of leaves) {
+      if (l.user_id !== uid || ymd(l.start_date) > date || ymd(l.end_date) < date) continue;
+      if (l.unit === 'full_day') full = true;
+      else if (l.unit === 'half_day') half = half && half !== l.half_kind ? 'both' : l.half_kind;
+      else if (l.unit === 'hours') hoursMin += Math.round(Number(l.hours || 0) * 60);
+    }
+    if (half === 'both') full = true;   // 오전·오후 반차를 다 쓰면 종일
+    return { full, half: half === 'both' ? null : half, hoursMin };
+  };
+  return { holidaySet, leaveOf };
+}
+
+/**
  * 여러 사람 × 여러 날 판정.
  *   userIds null = 활동 멤버 전원(대표·관리자·멤버 — 고객·AI 제외).
  *   반환 { mode_any_fixed, results: Map<`${uid}|${date}`, punct|null>, dayIdOf: Map<key, dayId> }
@@ -158,13 +185,9 @@ async function judgeDays({ businessId, userIds = null, from, to, now = new Date(
     }];
   }));
 
-  const [days, holidays, leaves, exceptions] = await Promise.all([
+  const [days, { holidaySet, leaveOf }, exceptions] = await Promise.all([
     AttendanceDay.findAll({ where: { business_id: businessId, user_id: { [Op.in]: uids }, work_date: { [Op.between]: [from, to] } } }),
-    WorkspaceHoliday.findAll({ where: { business_id: businessId, is_off: true, date: { [Op.between]: [from, to] } }, attributes: ['date'] }),
-    LeaveRequest.findAll({
-      where: { business_id: businessId, user_id: { [Op.in]: uids }, status: 'approved', start_date: { [Op.lte]: to }, end_date: { [Op.gte]: from } },
-      attributes: ['user_id', 'unit', 'half_kind', 'hours', 'start_date', 'end_date'],
-    }),
+    loadOffContext({ businessId, uids, from, to }),
     AttendanceException.findAll({ where: { business_id: businessId, user_id: { [Op.in]: uids }, work_date: { [Op.between]: [from, to] } } }),
   ]);
   const dayIds = days.map((d) => d.id);
@@ -186,19 +209,7 @@ async function judgeDays({ businessId, userIds = null, from, to, now = new Date(
   const fixByDay = new Map();
   for (const f of fixes) if (!fixByDay.has(f.attendance_day_id)) fixByDay.set(f.attendance_day_id, f.status);
   const dayByKey = new Map(days.map((d) => [`${d.user_id}|${ymd(d.work_date)}`, d]));
-  const holidaySet = new Set(holidays.map((h) => ymd(h.date)));
   const excByKey = new Map(exceptions.map((x) => [`${x.user_id}|${ymd(x.work_date)}`, x]));
-  const leaveOf = (uid, date) => {
-    let full = false; let half = null; let hoursMin = 0;
-    for (const l of leaves) {
-      if (l.user_id !== uid || ymd(l.start_date) > date || ymd(l.end_date) < date) continue;
-      if (l.unit === 'full_day') full = true;
-      else if (l.unit === 'half_day') half = half && half !== l.half_kind ? 'both' : l.half_kind;
-      else if (l.unit === 'hours') hoursMin += Math.round(Number(l.hours || 0) * 60);
-    }
-    if (half === 'both') full = true;   // 오전·오후 반차를 다 쓰면 종일
-    return { full, half: half === 'both' ? null : half, hoursMin };
-  };
 
   for (const uid of uids) {
     for (let date = from; date <= to; date = addDaysStr(date, 1)) {
@@ -249,6 +260,7 @@ function statsOf(results, userId, from, to) {
 
 module.exports = {
   MAX_RANGE_DAYS, judgeOne, judgeDays, attachToDays, statsOf, hasIssue, firstHumanClockIn, wallOf, minuteOnDay, hhmm,
+  halfBoundary, loadOffContext, dowOf,
 };
 
 /** /today 용 — 내 오늘 기준 시각 + 판정. 유연이면 둘 다 null. */
