@@ -1907,6 +1907,8 @@ router.delete('/by-business/:businessId/:id', authenticateToken, async (req, res
     //   services/taskSeriesDelete 한 곳 — 남은 자식은 detach(독립 업무로 보존).
     const io = req.app.get('io');
     await seriesDel.ensureHeir(task, seriesScope, io);
+    // Cue 에이전트 일감 멈춤 — 실삭제 뒤에는 FK SET NULL 로 일감을 찾을 수 없다(docs/cue-agent §2-1 · env 없으면 조회 0)
+    for (const x of [task, ...extraTasks]) await require('../services/cueAgent/hooks').onTaskDeleting(x.id, req.user.id);
     const { sequelize } = require('../config/database');
     const t = await sequelize.transaction();
     let heirId = null;

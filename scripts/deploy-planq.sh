@@ -367,6 +367,14 @@ preflight_check() {
     fi
     success "운영 .env 에 DEV_LOGIN_SECRET 없음"
 
+    # Cue 에이전트(docs/cue-agent/CUE_AGENT_DESIGN.md §4-0·§5-3) — 공개 결정(Irene) 전에는 운영 .env 에 켜는 값·스테이징 스위치가 없어야 한다.
+    #   공개 때는 이 점검을 고치는 커밋이 같이 나간다(조용히 켜지는 길을 두지 않는다).
+    if ssh $SSH_OPTS "$PROD_HOST" "[ -f $PROD_BE/.env ] && grep -Eq '^[[:space:]]*(export[[:space:]]+)?(CUE_AGENT_ENABLED|CUE_AGENT_WORKSPACE_IDS|PLANQ_CRON_DISABLED|PLANQ_OUTBOUND_DISABLED)[[:space:]]*=' $PROD_BE/.env"; then
+      error "운영 .env 에 Cue 에이전트·스테이징 값 있음 — 공개 결정 전이다. 운영 $PROD_BE/.env 에서 그 줄을 지우고 다시 배포"
+      exit 1
+    fi
+    success "운영 .env 에 Cue 에이전트·스테이징 값 없음"
+
     # 메일 한국 중계(docs/MAIL_KR_RELAY_DESIGN.md) — 서울 서버 실측·Fable 재검증 전에는 운영에서 켜지 않는다(2026-11-17 Fable 완료 검증 F).
     #   재검증을 통과하면 그 문서 8절에 줄 맨 앞이 «RELAY-PROD-OK:» 인 줄을 남긴다 — 그 줄이 없으면서 운영 .env 에 MAIL_RELAY_URL 이 있으면 멈춘다.
     if ssh $SSH_OPTS "$PROD_HOST" "[ -f $PROD_BE/.env ] && grep -Eq '^[[:space:]]*(export[[:space:]]+)?MAIL_RELAY_URL[[:space:]]*=' $PROD_BE/.env" \
@@ -584,6 +592,10 @@ sync_database() {
   #   + platform_settings.ad_measurement_settings JSON. ★ sync-database 앞(고유키를 스크립트가 만들고 재조회로 판정 · 빠지면 채움).
   #   모델이 설정 칸을 선언하므로 PM2 reload 전. 실패 = exit 1 → 배포 멈춤. 백필 없음(docs/marketing/AD_MEASUREMENT_DESIGN.md §5-1).
   prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-ad-measurement.js 2>&1 | tail -3"
+  # 2026-12-15 Cue 에이전트 새 표 8개(cue_agent_*) — 빈 표 · 기존 표 무변경 · ★ sync-database 앞(CHECK 2개·FK 삭제 동작·UNIQUE 이름을
+  #   스크립트가 만들고 재조회로 판정 — sync 가 먼저 만들면 CHECK 가 빠진다). MySQL 8.0.16 미만이면 exit 1 → 배포 멈춤.
+  #   기능은 env 가 없어 꺼진 채다. 표 지우기 = scripts/rollback-cue-agent.js --apply(Irene 승인 뒤만) · docs/cue-agent/CUE_AGENT_DESIGN.md §2-5·§2-6.
+  prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-cue-agent.js 2>&1 | tail -10"
   prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node sync-database.js 2>&1 | tail -20"
   success "DB sync 완료"
 

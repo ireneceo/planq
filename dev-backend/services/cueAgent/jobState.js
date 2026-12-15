@@ -1,0 +1,86 @@
+// Cue 에이전트 일감 상태 전이 — **이 파일 한 곳만** 상태를 바꾼다 (docs/cue-agent/CUE_AGENT_DESIGN.md §2-2 전이 표)
+//
+//   표에 없는 전이는 409 job_state_conflict. 전이는 «지금 상태가 허용 목록 안일 때만» 바뀌는 원자 UPDATE 하나라
+//   두 요청이 겹쳐도 한쪽만 성공한다(영향 행 1).
+//   active_task_id·active_device_id 는 전이와 **같은 UPDATE** 에서 넣고 비운다 — UNIQUE 가 «업무당 활성 1건»·«기기당 1건» 을 지킨다.
+'use strict';
+const { Op } = require('sequelize');
+const CueAgentJob = require('../../models/CueAgentJob');
+
+const ACTIVE = ['queued', 'waiting_device', 'claimed', 'running', 'waiting_user', 'waiting_approval', 'review'];
+const TERMINAL = ['done', 'declined', 'failed', 'stopped'];
+
+// to → 허용되는 from 목록 (전이 표 그대로). 같은 to 라도 «누가» 는 호출부가 지킨다.
+const FROM = {
+  claimed: ['queued', 'waiting_device'],
+  running: ['claimed'],
+  waiting_user: ['running'],
+  waiting_approval: ['running'],
+  queued: ['waiting_user', 'waiting_approval', 'review', 'declined', 'failed', 'stopped'],
+  review: ['running'],
+  done: ['review'],
+  declined: ['running'],
+  waiting_device: ['claimed', 'running'],
+  failed: ['claimed', 'running', 'waiting_device'],
+  stopped: ACTIVE,
+};
+
+class JobStateError extends Error {
+  constructor(code, status = 409) { super(code); this.code = code; this.status = status; }
+}
+
+// 전이마다 같이 바뀌는 칸 — 표의 «같이 하는 일»
+function sideEffects(job, to, opts) {
+  const now = new Date();
+  const p = { status: to };
+  if (ACTIVE.includes(to)) p.active_task_id = job.task_id || null; else p.active_task_id = null;
+  // 기기를 붙잡는 것은 claimed·running 뿐 — 질문·승인 대기에서 PC 세션이 끝나도 된다
+  if (to === 'claimed') { p.active_device_id = opts.deviceId; p.device_id = opts.deviceId; p.claimed_at = now; p.heartbeat_at = now; p.claim_token = opts.claimToken; }
+  else if (to !== 'running') { p.active_device_id = null; p.claim_token = null; }
+  if (to === 'running') { p.started_at = job.started_at || now; p.heartbeat_at = now; }
+  if (TERMINAL.includes(to) || to === 'done') p.finished_at = now;
+  if (to === 'stopped') {
+    p.stop_requested_at = now;
+    p.stop_requested_by_user_id = opts.byUserId || null;
+    p.stop_reason = String(opts.reason || 'user').slice(0, 40);
+  }
+  if (to === 'queued' && TERMINAL.includes(job.status)) {
+    // 사람 retry — 처음부터(attempt·중지 표시 초기화)
+    Object.assign(p, { attempt: 0, stop_requested_at: null, stop_requested_by_user_id: null, stop_reason: null, finished_at: null });
+  }
+  if (to === 'claimed' && job.status === 'waiting_device') p.attempt = job.attempt + 1;
+  if (to === 'declined') { p.decline_reason = opts.declineReason; p.decline_alternatives = opts.declineAlternatives; }
+  return p;
+}
+
+/**
+ * 전이 한 번. 성공하면 다시 읽은 행을 돌려준다.
+ * @param {CueAgentJob} job  지금 읽은 행(business_id·id 로 다시 묶는다)
+ * @param {string} to
+ * @param {object} opts { byUserId, reason, deviceId, claimToken, declineReason, declineAlternatives, transaction }
+ */
+async function transition(job, to, opts = {}) {
+  const from = FROM[to];
+  if (!from) throw new JobStateError('job_state_unknown', 400);
+  if (!from.includes(job.status)) throw new JobStateError('job_state_conflict');
+  const patch = sideEffects(job, to, opts);
+  let n;
+  try {
+    [n] = await CueAgentJob.update(patch, {
+      where: { id: job.id, business_id: job.business_id, status: job.status },
+      transaction: opts.transaction,
+    });
+  } catch (e) {
+    if (e.name === 'SequelizeUniqueConstraintError') throw new JobStateError('job_active_exists');
+    throw e;
+  }
+  if (n !== 1) throw new JobStateError('job_state_conflict');
+  return CueAgentJob.findByPk(job.id, { transaction: opts.transaction });
+}
+
+// 활성 일감(업무 기준) — 훅·서버 Cue 실행기가 쓴다
+function activeForTask(taskId, opts = {}) {
+  return CueAgentJob.findOne({ where: { active_task_id: taskId, status: { [Op.in]: ACTIVE } }, transaction: opts.transaction });
+}
+
+module.exports = { ACTIVE, TERMINAL, FROM, transition, activeForTask, JobStateError };

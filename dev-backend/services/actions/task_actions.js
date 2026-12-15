@@ -226,6 +226,9 @@ async function afterAssigneeChange({ task, prevAssigneeId, actorUserId }) {
   if (task.email_thread_id && next !== prevAssigneeId) {
     try { await require('../mailReplyTask').mirrorAssigneeFromTask(task); } catch (e) { console.warn('[mailReplyTask mirror]', e.message); }
   }
+  // Cue 에이전트(내 PC) 일감이 걸린 업무면 멈춘다 — 서버 Cue 자동 실행보다 **먼저**(두 실행자 겹침 방지 · docs/cue-agent §2-3).
+  //   env 가 없으면 DB 조회 없이 끝난다(OFF 불변) · 실패해도 담당자 변경은 막지 않는다.
+  if (next !== prevAssigneeId) await require('../cueAgent/hooks').onAssigneeChanged([task.id], actorUserId);
   if (!next || next === prevAssigneeId) return;
   try {
     const cueBiz = await Business.findByPk(task.business_id, { attributes: ['cue_user_id'] });
@@ -2172,6 +2175,8 @@ async function handoverNamedRoles(task, actor, { from, to, assignUnassignedL1 = 
     }
     await t.commit();
   } catch (e) { await t.rollback(); throw e; }
+  // 인수인계는 afterAssigneeChange 를 부르지 않는다 — Cue 에이전트 일감 멈춤을 여기서 따로(docs/cue-agent §2-3 · env 없으면 조회 0)
+  if (roles.includes('assignee')) await require('../cueAgent/hooks').onAssigneeChanged([task.id], actor.userId);
   if (!roles.length) return done({ changed: false, roles });
   await task.reload();
   broadcastTask(task, 'task:updated', actor.userId);

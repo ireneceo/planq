@@ -749,6 +749,9 @@ app.use('/api/docs', require('./routes/docs'));
 app.use('/api/api-tokens', require('./routes/api_tokens'));   // #D-4 — MCP 외부 토큰 관리
 app.use('/api/agent', require('./routes/agent_service_key'));   // 서버 연결 열쇠(상황판) — «/service-key/:id» 꼬리만(대표만 · docs/BOARD_SERVICE_KEY_DESIGN.md)
 app.use('/api/agent', require('./routes/agent_oauth'));   // #439 AI 에이전트 연동 — 동의 화면·연결 목록/해제
+// Cue 에이전트(내 PC 의 AI 가 일감 처리) — env CUE_AGENT_ENABLED 가 없으면 싣지도 않는다(OFF 불변 · docs/cue-agent §4-1 S1).
+//   켜져 있어도 허용 목록 밖 워크스페이스는 라우트 첫 문(cueAgentFlag.assertOn)이 404.
+if (require('./services/cueAgentFlag').envOn()) app.use('/api/cue-agent', require('./routes/cue_agent'));
 // 서명 — /api/posts/:id/signatures, /api/signatures/:id, /api/sign/:token/* (공개)
 // 보낸 서명·서명 관리 목록 — /api/signatures/sent · /api/signatures/manage/:businessId (2026-10-23, 꼬리 경로 고유 · signatures 보다 앞)
 app.use('/api', require('./routes/signatures_sent'));
