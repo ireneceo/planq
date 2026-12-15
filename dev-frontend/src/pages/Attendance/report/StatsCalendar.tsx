@@ -91,7 +91,7 @@ const Head = styled.div<{ $weekend?: boolean }>`
 `;
 const Cell = styled.div<{ $out?: boolean; $weekend?: boolean; $today?: boolean; $clickable?: boolean }>`
   background: ${(p) => (p.$out ? '#F8FAFC' : p.$weekend ? '#FCFCFD' : '#fff')};
-  min-height: 96px; padding: 6px 8px; display: flex; flex-direction: column; gap: 3px; min-width: 0;
+  min-height: 96px; padding: 6px 8px; display: flex; flex-direction: column; gap: 3px; min-width: 0; overflow: hidden;
   cursor: ${(p) => (p.$clickable ? 'pointer' : 'default')};
   ${(p) => (p.$today ? 'box-shadow: inset 0 0 0 2px #14B8A6;' : '')}
   &:hover { ${(p) => (p.$clickable ? 'background: #F0FDFA;' : '')} }
@@ -110,7 +110,12 @@ const Strong = styled.span`
   @media (max-width: 640px) { font-size: 0.6875rem; }
 `;
 const Over = styled.span` font-size: 0.75rem; font-weight: 600; color: #B45309; @media (max-width: 640px) { display: none; } `;
-const Tags = styled.span` display: flex; flex-wrap: wrap; gap: 3px; `;
+// 지각 «513분» 같은 긴 표지가 칸을 밀지 않게 — 칸 폭에서 말줄임
+const Tags = styled.span`
+  display: flex; flex-wrap: wrap; gap: 3px; min-width: 0; max-width: 100%;
+  > * { max-width: 100%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  @media (max-width: 640px) { > * { font-size: 0.5625rem; padding: 0 3px; } }
+`;
 const TONES = {
   warn: ['#FFFBEB', '#B45309'], bad: ['#FEF2F2', '#B91C1C'], leave: ['#EFF6FF', '#1D4ED8'], muted: ['#F1F5F9', '#475569'],
 } as const;
