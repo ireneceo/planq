@@ -164,6 +164,11 @@ router.put('/me/external-connections/:id/sync', authenticateToken, async (req, r
     const enabled = !!req.body?.sync_enabled;
     const prevSync = !!conn.sync_enabled;
     await conn.update({ sync_enabled: enabled });
+    // 끔 → 켬: 꺼져 있던 동안 만든 내 일정을 올린다(설계 2단계 4번).
+    if (!prevSync && enabled && conn.provider === 'google_calendar') {
+      try { require('../services/calendarPersonalBackfill').triggerAfterConnect(conn, { trigger: 'sync_on', io: req.app.get('io') }); }
+      catch (be) { console.warn('[sync toggle] 개인 백필 시작 실패:', be.message); }
+    }
     if (prevSync !== enabled) require('../services/auditService').logAudit(req, { action: 'external_connection.sync_toggle', targetType: 'external_connection', targetId: conn.id, businessId: conn.business_id ?? null, oldValue: { sync_enabled: prevSync }, newValue: { sync_enabled: enabled, provider: conn.provider } });
     successResponse(res, { id: conn.id, sync_enabled: enabled });
   } catch (err) { next(err); }
@@ -356,6 +361,11 @@ router.get('/me/oauth/google/callback', async (req, res) => {
       },
     });
     if (!created) await conn.update(baseFields);
+    // 개인 구글 캘린더를 (다시) 연결했다 — 연결 전에 만든 내 일정을 올린다(응답을 막지 않는다 · 설계 2단계 4번).
+    if (parsed.provider === 'google_calendar') {
+      try { require('../services/calendarPersonalBackfill').triggerAfterConnect(conn, { trigger: 'connect', io: req.app.get('io') }); }
+      catch (be) { console.warn('[me/oauth callback] 개인 백필 시작 실패:', be.message); }
+    }
 
     const labelMap = { google_calendar: 'Google Calendar', google_drive: 'Google Drive', gmail: 'Gmail' };
     // #125a — 네이티브면 앱으로 복귀 (시스템 브라우저는 window.close() 가 안 먹혀 창이 멈춘다)

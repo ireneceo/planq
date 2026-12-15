@@ -1160,6 +1160,11 @@ sync_database() {
   log "Adding business_members.calendar_prefs..."
   prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-calendar-prefs.js 2>&1 | tail -4"
 
+  # 2026-12-15 — 개인 구글 묘비(docs/CALENDAR_DEFAULT_DEST_DESIGN.md 2단계 · Fable DESIGN-READY): calendar_events.gcal_personal_removed_at DATETIME NULL.
+  #   ★ **코드보다 먼저 돈다** — CalendarEvent 모델이 선언하므로 없으면 캘린더 조회가 전부 500. 멱등.
+  log "Adding calendar_events.gcal_personal_removed_at..."
+  prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-calendar-personal-tombstone.js 2>&1 | tail -4"
+
   # 2026-09-14 — Q sale 상담 메모(댓글)의 **기준**을 남기는 칸: project_notes.client_id.
   #   Irene: "메모라고 메모남기기가 댓글처럼 … 어떤 문의를 기준으로 저장된건지 남기게 하고."
   #   ★ **코드보다 먼저 돈다** — 모델이 client_id 를 선언하므로 컬럼이 없으면 메모 조회가 500 이다.

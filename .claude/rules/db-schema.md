@@ -159,3 +159,5 @@ surface `drawer`(Q helper) / `talk`·`mail`(우측 패널 — 대상마다 1개,
 
 > **2026-12-14 — `project_clients.join_conversation_id`** BIGINT NULL (`docs/CUSTOMER_ROOM_CREATION_DESIGN.md` §6 · Fable DESIGN-READY) — 사람이 골라 둔 고객 채팅방(수락하면·계정 있으면 바로 들어감). 고객 추가·초대 수락은 방을 새로 만들지 않는다. 멱등 `scripts/migrate-project-client-join-room.js`(배포 슬롯 · reload 앞) · 백필 없음.
 > **2026-12-15 — 업무 마감 알림** — `tasks.reminder_minutes`(1·1440·2880·10080, NULL = 끔)·`reminder_sent_at`(이 설정 몫 끝남)·`reminder_set_by`(켠 사람) + `idx_tasks_reminder`. 발송 몫 판정은 Task 모델 beforeSave 훅 → `services/taskReminder.applyOnSave` 한 곳 · 발송 `services/taskReminderCron`(5분). 운영 `dev-backend/scripts/migrate-task-reminder.js`(배포 슬롯, reload 전, 백필 없음). 설계 `docs/TASK_REMINDER_DESIGN.md`.
+
+- 2026-12-15 — `calendar_events.gcal_personal_removed_at DATETIME NULL` (개인 구글 묘비 — 구글에서 지워진 일정을 백필·재시도가 되살리지 않게. 사람이 저장하면 NULL). `migrate-calendar-personal-tombstone.js`. `rules/calendar.md` «개인 구글 백필».

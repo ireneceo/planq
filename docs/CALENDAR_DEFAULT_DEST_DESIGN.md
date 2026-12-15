@@ -87,3 +87,26 @@ google_calendar: { synced_to: ['workspace'|'personal'], not_synced_reason: null 
 12. 감사 스크립트는 역동기화로 들어온 행·반복 회차·예약 행을 «누락»에서 빼고 소유자 = created_by · `--apply` 는 운영에서 Irene 지시 때만.
 13. `migrate-calendar-prefs.js` 는 코드보다 먼저 도는 배포 슬롯(BusinessMember 는 거의 모든 요청이 SELECT).
 14. 회귀 양성 대조군: 설정 team+생략 → L3·카드 «팀» · 설정 private+모델 team → L3·user_request · NULL → L1 · L1 일정의 workspace 링크 0.
+
+---
+
+## 2단계 — 개인 구글 캘린더 백필 · 실패 재시도 (2026-12-14 · 운영 읽기 뒤 · Fable 원인·설계 판정 DESIGN-READY)
+
+**운영 실측(최근 30일, 반복 회차·예약 제외):** 팀 구글 연결 0곳 · 개인 연결 6명 · 구글 어디에도 없는 일정 5건.
+- 4건(ws1 user1 — 81·86·87 AI 나만 · 89 화면 팀) = 개인 연결(12-13 11:58:42) **전에** 만든 일정. 개인 캘린더로 뒤늦게 올리는 길이 없었다(팀 재연결 백필만 있었고 «개인은 비대칭 의도»).
+- 1건(ws17 user62 · 85) = 연결 있는데 빠짐. A(저장 때 push 일시 실패 — 증거는 `personal_calendar.js:162` 화면 읽기가 지움 · 재시도 없음) / B(올라갔다가 구글에서 지워져 링크만 회수) 를 지금 자료로 못 가른다.
+
+**결정(Fable):** 개인 백필을 넣어 옛 «비대칭 의도» 를 뒤집는다(본인이 만든 · 본인이 켠 체크 · 본인이 연결한 캘린더 = 연동 계약 이행. 팀 백필이 이미 reconcile 전체를 불러 작성자 개인에도 올리고 있었다). 재시도도 둔다. **선행 조건 = 묘비** — «한 번도 안 올라감» 과 «구글에서 본인이 지움» 을 가르지 못하면 지운 일정을 되살린다.
+
+1. `calendar_events.gcal_personal_removed_at DATETIME NULL` — 쓰기: 역동기화 personal 링크 cancelled · reconcile personal update 404/410(링크 지울 때 now). 지우기: 사람이 저장하는 길(화면 PUT·AI update)의 reconcile 직전 NULL. 백필·재시도는 안 지운다. 팀 링크엔 없음. 멱등 마이그레이션(배포 슬롯, 코드보다 먼저).
+2. `services/calendarPersonalBackfill.backfillPersonal(userId, {limit, trigger})` — 후보: created_by=나 · gcal_sync_personal=1 · removed_at NULL · personal 링크 0 · start_at ≥ now-30일 · created_at < now-2분 · 살아 있는 워크스페이스 · 활성 멤버 · 반복 회차·예약 제외(감사 SQL 술어와 같게). start_at ASC · 상한 100 · remaining 반환.
+3. 실행은 `calendarSync.reconcile(event, {businessId, userId: created_by})` 그대로 — 목적지·권한·#126 은 resolveTargets 단독. 건별 실패 삼키고 계속.
+4. 방아쇠 ① 개인 google_calendar 연결 직후(쓰기 권한·sync_enabled) fire-and-forget · sync_enabled 끔→켬 때도. limit 100.
+5. 방아쇠 ② 역동기화 크론에 15분 청소 — 활성·쓰기·sync_enabled·last_sync_error 없음 연결만 · 한 번 20건 · 사람당 10 · 같은 일정 프로세스당 3회 · 실패 뒤 6시간 쉼(메모리 Map) · 실패는 AUTH 계열만 연결에 기록(reconcile 옵션, 기본 종전) · cronalive.
+6. 동시성: inFlight(userId) · reconcile add 의 링크 create unique 위반이면 방금 넣은 구글 이벤트 removeAt 보상 · PM2 1개 전제.
+7. 감사: `calendar.gcal_personal_backfill`(pushed>0||failed>0 · {eligible,pushed,failed,remaining,trigger}) · `calendar.gcal_push_failed`({event_id,target,stage,code}) · `calendar.gcal_link_dropped`({event_id,target,reason}) — 원문·제목·이메일 없음. 감사 SQL 에 셋 + 묘비 칸.
+8. 화면 새 것 없음 · 1건 이상 올리면 `user:<id>` 에만 `calendar:sync-changed`(건수만) · gcalReport 불변.
+9. 문서: calendarWorkspaceBackfill 머리말 · rules calendar/db-schema · 이 문서.
+
+검증 사례: 연결 전 3건(L1 1·L3 2)→콜백 개인 링크 3·L1 팀 0·감사 1 / 두 번·동시 멱등 / 남의 것·sp=0·31일 전·떠난 ws 미대상 / **묘비 양성 대조**(cancelled→재등록 0, NULL 로 되돌리면 1, 사람 저장하면 다시) / insert 1회 실패→청소로 생김 · 영구 400 3회 멈춤·연결 오류 NULL / 백필+PUT 동시 링크 1·구글 1 / #126 L3→L1 팀 0 / 가드.
+운영 영향(보고에 적을 것): 배포 뒤 첫 청소가 알려진 누락 5건을 각자 개인 구글에 올린다 · 85 가 B 였다면 한 번 되살아난다(과거분은 묘비가 없어 못 가름).

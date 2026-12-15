@@ -40,3 +40,20 @@ WHERE e.created_at > NOW() - INTERVAL 30 DAY
   AND e.vlevel IN ('L3', 'L4') AND e.gcal_sync_workspace <> 0
   AND NOT EXISTS (SELECT 1 FROM calendar_event_gcal_links l WHERE l.event_id = e.id AND l.target = 'workspace')
 ORDER BY e.created_at DESC LIMIT 40;
+
+-- ⑤ (2026-12-15 개인 백필 배포 뒤에만 — 칸이 없으면 여기서 멈춘다. 위 ①~④ 는 이미 나왔다)
+--    개인 구글 증거: 백필 요약 · push 실패 · 구글 쪽에서 지워져 링크 회수 (최근 30일, 코드·건수만)
+SELECT a.business_id, a.action,
+       JSON_UNQUOTE(JSON_EXTRACT(a.new_value, '$.target')) target,
+       COALESCE(JSON_UNQUOTE(JSON_EXTRACT(a.new_value, '$.reason')), JSON_UNQUOTE(JSON_EXTRACT(a.new_value, '$.trigger')), JSON_UNQUOTE(JSON_EXTRACT(a.new_value, '$.code'))) why,
+       COUNT(*) n, MAX(a.created_at) last_at
+FROM audit_logs a
+WHERE a.action IN ('calendar.gcal_personal_backfill', 'calendar.gcal_push_failed', 'calendar.gcal_link_dropped')
+  AND a.created_at > NOW() - INTERVAL 30 DAY
+GROUP BY a.business_id, a.action, target, why
+ORDER BY a.business_id, a.action;
+
+-- ⑥ 묘비(개인 구글에서 지워져 다시 안 올리는 일정) 수 — 워크스페이스별
+SELECT e.business_id, COUNT(*) tombstoned, MAX(e.gcal_personal_removed_at) last_at
+FROM calendar_events e WHERE e.gcal_personal_removed_at IS NOT NULL
+GROUP BY e.business_id;

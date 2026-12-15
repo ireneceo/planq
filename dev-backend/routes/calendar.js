@@ -848,6 +848,8 @@ router.put('/by-business/:businessId/:id', authenticateToken, checkBusinessAcces
     //   담당한다 — 목적지 목록에서 빠지면 구글에서 지우고 링크를 끊는다.
     //   목적지별 체크(gcal_sync_workspace/personal)를 끈 경우도 같은 경로로 구글에서 사라진다.
     try {
+      // 사람이 저장했다 — 개인 구글 묘비를 지워 «다음 저장 때 다시 만들어진다» 를 지킨다(설계 2단계 1번).
+      await calendarSync.clearPersonalTombstone(event);
       const r = await calendarSync.reconcile(event, { businessId, userId: req.user.id });
       if (r.errors.length) console.warn('[calendarSync PUT]', JSON.stringify(r.errors).slice(0, 300));
     } catch (e) {

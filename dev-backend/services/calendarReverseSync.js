@@ -389,6 +389,15 @@ async function pollSourceInner(source, { io, key, out }) {
         // 구글에서 지워짐 → **PlanQ 일정은 지우지 않는다.** 파괴를 자동화하지 않는다.
         //   링크만 회수해 다음 저장 때 다시 만들어지게 한다.
         await link.destroy();
+        // 개인 캘린더에서 사람이 지운 것 — 묘비를 남겨 백필·청소가 되살리지 않게 한다(사람이 PlanQ 에서 저장하면 다시 올라간다).
+        //   감사는 사건 코드만(제목·내용 없음 — 개인 캘린더의 사생활).
+        try {
+          const ev = await CalendarEvent.findByPk(link.event_id);
+          if (ev) {
+            if (link.target === 'personal') await calendarSync.markPersonalRemoved(ev);
+            createAuditLog({ action: 'calendar.gcal_link_dropped', targetType: 'calendar_event', targetId: ev.id, businessId: ev.business_id, userId: null, newValue: { event_id: ev.id, target: link.target, reason: 'google_cancelled' } });
+          }
+        } catch (te) { console.warn('[reverseSync] 묘비 기록 실패:', te.message); }
         out.applied += 1;
         continue;
       }

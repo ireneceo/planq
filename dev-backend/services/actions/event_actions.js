@@ -464,6 +464,8 @@ async function updateEvent(actor, params = {}) {
   });
   let syncOut = null;
   try {
+    // 사람이 저장했다 — 개인 구글 묘비를 지워 «다음 저장 때 다시 만들어진다» 를 지킨다(설계 2단계 1번).
+    await calendarSync.clearPersonalTombstone(event);
     const r = await calendarSync.reconcile(event, { businessId, userId: subjectId });
     syncOut = r;
     if (r.errors.length) console.warn('[calendarSync updateEvent]', JSON.stringify(r.errors).slice(0, 300));

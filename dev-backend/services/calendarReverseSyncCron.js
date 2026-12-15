@@ -34,11 +34,29 @@ async function runCalendarReverseSyncCron() {
   }
 }
 
+// 개인 구글 청소(15분) — 저장 때 실패한 push 재시도 + 연결 전 일정 남은 것. 설계 2단계 5번(docs/CALENDAR_DEFAULT_DEST_DESIGN.md).
+//   같은 겹침 방지. 새 프로세스 없음.
+let sweeping = false;
+// cronalive-exempt: 후보는 calendarPersonalBackfill.eligibleEvents 가 aliveBusinessIds 로 거른다
+async function runPersonalSweep() {
+  if (sweeping) return;
+  sweeping = true;
+  try {
+    const io = appRef ? appRef.get('io') : null;
+    await require('./calendarPersonalBackfill').sweep({ io });
+  } catch (e) {
+    console.error('[calendarReverseSyncCron] 개인 청소 실패:', e.message);
+  } finally {
+    sweeping = false;
+  }
+}
+
 /** @param {import('express').Express} app — socket.io 인스턴스를 얻기 위해 받는다(실시간 반영 16번). */
 function initCalendarReverseSyncCron(app) {
   appRef = app || null;
   cron.schedule('* * * * *', runCalendarReverseSyncCron);
+  cron.schedule('*/15 * * * *', runPersonalSweep);
   console.log('[calendarReverseSyncCron] initialized — ticks every minute (소스별 백오프로 실제 호출을 거른다)');
 }
 
-module.exports = { initCalendarReverseSyncCron, runCalendarReverseSyncCron };
+module.exports = { initCalendarReverseSyncCron, runCalendarReverseSyncCron, runPersonalSweep };

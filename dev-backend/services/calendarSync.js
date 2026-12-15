@@ -21,6 +21,7 @@
 const { CalendarEventGcalLink, BusinessCloudToken, ExternalConnection, Business } = require('../models');
 const gcal = require('./google_calendar');
 const personalCalendar = require('./personalCalendar');
+const { createAuditLog } = require('./auditService');
 
 // 일정 → 구글 이벤트 입력 shape (팀/개인 공용)
 //   timezone 은 워크스페이스 설정(Business.timezone)을 실어 보낸다. 안 넘기면 항상 KST 기본값이라
@@ -92,7 +93,9 @@ async function resolveTargets(event, { businessId, userId }) {
   //     Cue 생성 일정은 actor 가 AI 멤버, created_by 가 위임자라 **위임자 캘린더로 간다** —
   //     에이전트 권한 모델(위임자 권한으로만 행동)과 정합인 의도된 변화다.
   const ownerId = event.created_by || userId;
-  if (ownerId && wantsPersonal(event)) {
+  // ★ 묘비 — 개인 구글에서 지워진 일정은 다시 올리지 않는다(백필·재시도·팀 백필·예약 전이 모두 이 함수를 지난다).
+  //   사람이 그 일정을 저장하면 저장 길이 묘비를 먼저 지우므로 종전처럼 다시 만들어진다(clearPersonalTombstone).
+  if (ownerId && wantsPersonal(event) && !event.gcal_personal_removed_at) {
     const conn = await pickPersonalConn(ownerId, businessId);
     if (conn && conn.sync_enabled !== false && personalCalendar.hasCalendarWrite(conn)) {
       targets.push({ target: 'personal', connection_id: conn.id, user_id: ownerId, token: conn });
@@ -111,8 +114,13 @@ const keyOf = (t) => `${t.target}:${t.connection_id ?? ''}`;
  *   화면은 "정상" 이라 말하며, 서버는 그 연결을 계속 목적지로 골랐다.
  *   분기를 3곳에 복붙하면 또 한 곳이 빠진다 — 단일 헬퍼로 고정한다.
  */
-async function recordTargetError(t, err) {
+// 연결 전체의 «오류» 로 올릴 만한 실패 — 권한·토큰 계열. 주기 청소는 이것만 연결에 기록한다
+//   (일정 하나의 400 이 연결 전체를 «연결 오류» 로 만들면 안 된다 — calendarReverseSync runAll 과 같은 규칙).
+const AUTH_ERR_RE = /invalid_grant|unauthorized|insufficient|invalid_credentials/i;
+
+async function recordTargetError(t, err, { authOnly = false } = {}) {
   if (!t) return;
+  if (authOnly && !AUTH_ERR_RE.test((err && err.message) || '')) return;
   try {
     if (t.target === 'workspace') return await gcal.recordPushError(t.token, err);
     const conn = t.token || (t.connection_id ? await ExternalConnection.findByPk(t.connection_id) : null);
@@ -219,13 +227,48 @@ async function removeAt(link, businessId) {
   await personalCalendar.deleteEvent(conn, link.gcal_event_id, { calendarId: link.gcal_calendar_id || 'primary' });
 }
 
+// ── 증거 남기기 (2026-12-15 · 설계 2단계 7번) ──
+//   «저장 때 push 가 실패했나 / 올라갔다가 구글에서 지워졌나» 를 다음부터는 DB 만으로 가른다.
+//   오류 원문·제목·이메일은 싣지 않는다(코드·단계·목적지 종류만).
+function errCode(e) {
+  const c = e && (e.code || e.status);
+  return (typeof c === 'number' || (typeof c === 'string' && c.length <= 40)) ? c : null;
+}
+function auditPush(action, event, value) {
+  try {
+    createAuditLog({
+      action, targetType: 'calendar_event', targetId: event.id,
+      businessId: event.business_id ?? null, userId: null,
+      newValue: { event_id: event.id, ...value },
+    });
+  } catch (_) { /* 감사 실패가 동기화를 막지 않는다 */ }
+}
+
+/** 개인 구글에서 지워졌다는 표시. 이미 있으면 그대로. */
+async function markPersonalRemoved(event) {
+  if (event.gcal_personal_removed_at) return;
+  try { await event.update({ gcal_personal_removed_at: new Date() }, { hooks: false }); }
+  catch (e) { console.warn('[calendarSync] 묘비 기록 실패:', e.message); }
+}
+
+/**
+ * 사람이 그 일정을 저장하는 길(화면 PUT · 행동 계층 update)만 부른다 — reconcile 직전에.
+ * 묘비를 지워 «다음 저장 때 다시 만들어진다» 는 종전 계약을 지킨다. 백필·청소·팀 백필·예약은 부르지 않는다.
+ */
+async function clearPersonalTombstone(event) {
+  if (!event || !event.gcal_personal_removed_at) return;
+  try { await event.update({ gcal_personal_removed_at: null }, { hooks: false }); }
+  catch (e) { console.warn('[calendarSync] 묘비 해제 실패:', e.message); }
+}
+
 /**
  * 일정을 목적지들과 일치시킨다. 개별 목적지 실패는 삼키되(부분 성공 허용) 결과로 보고한다 —
  * 구글 한 곳이 죽었다고 PlanQ 일정 저장을 되돌리면 사용자가 일을 못 한다.
  * @returns {Promise<{added:number, updated:number, removed:number, errors:Array}>}
  */
-async function reconcile(event, { businessId, userId }) {
+async function reconcile(event, { businessId, userId, authOnlyErrors = false }) {
   const out = { added: 0, updated: 0, removed: 0, errors: [] };
+  const recOpts = { authOnly: authOnlyErrors };
   const targets = await resolveTargets(event, { businessId, userId });
   // 워크스페이스 타임존 1회 조회 (목적지마다 다시 읽지 않는다). 없으면 google_calendar 의 기본값.
   let tz = null;
@@ -265,7 +308,7 @@ async function reconcile(event, { businessId, userId }) {
     } catch (e) {
       out.errors.push({ stage: 'remove', target: link.target, message: e.message });
       // 구글에서 못 지운 것도 연결 이상 신호다 — 여태 이 경로만 기록이 아예 없었다.
-      await recordTargetError({ target: link.target, connection_id: link.connection_id }, e);
+      await recordTargetError({ target: link.target, connection_id: link.connection_id }, e, recOpts);
     }
   }
 
@@ -275,13 +318,24 @@ async function reconcile(event, { businessId, userId }) {
     try {
       const r = await pushTo(t, event, tz);
       if (!r || !r.id) continue;
-      await CalendarEventGcalLink.create({
-        event_id: event.id, target: t.target, connection_id: t.connection_id,
-        user_id: t.user_id, gcal_event_id: r.id,
-        gcal_calendar_id: r.calendarId || 'primary',
-        // insert 시점부터 etag 를 박는다 — 안 박으면 첫 폴링이 자기 insert 를 남의 변경으로 읽는다.
-        last_pushed_etag: r.etag || null,
-      });
+      try {
+        await CalendarEventGcalLink.create({
+          event_id: event.id, target: t.target, connection_id: t.connection_id,
+          user_id: t.user_id, gcal_event_id: r.id,
+          gcal_calendar_id: r.calendarId || 'primary',
+          // insert 시점부터 etag 를 박는다 — 안 박으면 첫 폴링이 자기 insert 를 남의 변경으로 읽는다.
+          last_pushed_etag: r.etag || null,
+        });
+      } catch (ce) {
+        // ★ 동시 저장(백필·청소 + 사람 저장)이 같은 목적지를 둘 다 «없다» 로 보고 넣은 경우 — 링크는 하나만 선다.
+        //   진 쪽이 방금 구글에 넣은 사본을 지운다. 안 지우면 추적 안 되는 고아가 남는다.
+        if (ce && ce.name === 'SequelizeUniqueConstraintError') {
+          try { await removeAt({ target: t.target, connection_id: t.connection_id, gcal_event_id: r.id, gcal_calendar_id: r.calendarId || 'primary' }, businessId); }
+          catch (re) { console.warn('[calendarSync] 동시 저장 보상 삭제 실패:', re.message); }
+          continue;
+        }
+        throw ce;
+      }
       if (t.target === 'workspace') {
         // 옛 단일 컬럼도 계속 채운다 — 오버레이 중복 제거·기존 삭제 경로가 이 값을 본다(회귀 0).
         await event.update({ gcal_event_id: r.id }).catch(() => {});
@@ -290,7 +344,8 @@ async function reconcile(event, { businessId, userId }) {
       out.added++;
     } catch (e) {
       out.errors.push({ stage: 'add', target: t.target, message: e.message });
-      await recordTargetError(t, e);
+      auditPush('calendar.gcal_push_failed', event, { target: t.target, stage: 'add', code: errCode(e) });
+      await recordTargetError(t, e, recOpts);
     }
   }
 
@@ -310,10 +365,14 @@ async function reconcile(event, { businessId, userId }) {
       if (code === 404 || code === 410) {
         // 구글 쪽에서 이미 사라짐 — 링크만 정리하면 다음 저장 때 다시 만들어진다.
         await link.destroy().catch(() => {});
+        // 개인은 묘비를 남긴다 — 백필·청소가 «한 번도 안 올라감» 으로 오인해 되살리지 않게.
+        if (t.target === 'personal') await markPersonalRemoved(event);
+        auditPush('calendar.gcal_link_dropped', event, { target: t.target, reason: 'google_404' });
         out.removed++;
       } else {
         out.errors.push({ stage: 'update', target: t.target, message: e.message });
-        await recordTargetError(t, e);
+        auditPush('calendar.gcal_push_failed', event, { target: t.target, stage: 'update', code: errCode(e) });
+        await recordTargetError(t, e, recOpts);
       }
     }
   }
@@ -474,4 +533,7 @@ module.exports = {
   updateAtLink, recordTargetError, clearTargetError,
   // Meet 링크 초안(services/meetDraft)이 버린 초안의 구글 일정을 지울 때 같은 삭제 규칙을 쓴다.
   removeAt,
+  markPersonalRemoved,
+  clearPersonalTombstone,
+  AUTH_ERR_RE,
 };

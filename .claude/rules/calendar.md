@@ -62,3 +62,11 @@ Meet 계정은 하나면 그것 · 둘 다면 사람이 고른다(서버 `meet_s
 - **구글에 올라갔는지는 결과가 말한다** — `event_actions` create/update 가 `gcalReport`(링크 행 기준 `synced_to` · 고정 이유 코드 `not_synced_reason`) → 화면 POST `gcal_sync` · AI 도구 `google_calendar`. 이메일·토큰·오류 원문은 싣지 않는다. 화면은 연결 고장(push_failed·scope_missing·sync_disabled·partial)만 한 줄로(`QCalendar/gcalSyncText`).
 - 새 일정 창은 설정을 시작값으로(사람이 먼저 만진 칸은 덮지 않음) · «나만 + 내 구글 없음» 은 저장 전에 경고(`CalendarDefaultHint`). 설정 카드 `components/Calendar/CalendarDefaultSection`(내 업무 환경 `#calendar-default`).
 - 운영 점검(읽기 전용) `dev-backend/scripts/gcal-sync-audit.sql`. 운영 `migrate-calendar-prefs.js`(배포 슬롯 · 코드보다 먼저).
+
+**개인 구글 백필·실패 재시도 = `services/calendarPersonalBackfill` 한 곳 (2026-12-15 · 운영 «구글 어디에도 없는» 5건 · Fable 원인·설계 DESIGN-READY · `docs/CALENDAR_DEFAULT_DEST_DESIGN.md` 2단계)** —
+옛 «개인은 백필 안 함 · 비대칭은 의도» 를 뒤집었다(본인이 만든 · 본인이 켠 체크 · 본인이 연결한 캘린더 = 연동 계약 이행).
+- **묘비 `calendar_events.gcal_personal_removed_at`** — 개인 구글에서 지워짐(역동기화 cancelled · update 404/410)을 적는다. 있으면 `resolveTargets` 가 개인 목적지를 빼므로 백필·청소·팀 백필·예약 전이 어느 길도 되살리지 않는다. 지우는 곳은 **사람이 저장하는 길(화면 PUT · `event_actions` update)의 `clearPersonalTombstone` 뿐**. 새 «저장» 길을 만들면 reconcile 앞에 같은 한 줄.
+- 방아쇠 ① 개인 google_calendar 연결 콜백 · 동기화 끔→켬(`triggerAfterConnect`, 응답 안 막음, 100건) ② 역동기화 크론 15분 `sweep`(전체 20 · 사람당 10 · 같은 일정 프로세스당 3회 · 실패 뒤 6시간 쉼). 청소는 권한·토큰 오류 연결만 건너뛰고(일시 오류 표시는 재시도 대상), 청소 중 실패는 권한·토큰 계열만 연결에 적는다(`reconcile({authOnlyErrors})`).
+- push 규칙은 `reconcile` 한 벌(actor 안 넘김 — created_by 본인 연결만). 링크 unique 충돌(동시 저장)이면 진 쪽이 방금 넣은 구글 사본을 지운다.
+- 증거 감사: `calendar.gcal_personal_backfill` · `calendar.gcal_push_failed` · `calendar.gcal_link_dropped`(코드·목적지만 — 제목·원문·이메일 없음). 운영 점검 `gcal-sync-audit.sql` ⑤⑥. 신호 `calendar:sync-changed` 는 `user:<id>` 에만(건수만).
+- 운영 `migrate-calendar-personal-tombstone.js`(배포 슬롯 · 코드보다 먼저). PM2 1개 전제(inFlight·재시도 기록이 메모리).
