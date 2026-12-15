@@ -711,7 +711,8 @@ router.get('/:businessId', authenticateToken, attachWorkspaceScope(), requireMen
       include: [
         // `country` 는 receiptKindOf 술어의 입력이다 — 빼면 비KR 사업자가 `!client.country` 분기로
         //   흘러 목록만 'tax' 로 판정된다(상세와 불일치). 술어 입력은 전 라우트에서 같아야 한다.
-        { model: Client, attributes: ['id', 'display_name', 'company_name', 'biz_name', 'biz_tax_id', 'is_business', 'country'] },
+        // tax_invoice_before_payment 는 receiptTimingOf(결제 전 발행) 술어의 입력 — 목록 행의 «발행번호 입력» 버튼이 상세와 같은 판정을 쓴다
+        { model: Client, attributes: ['id', 'display_name', 'company_name', 'biz_name', 'biz_tax_id', 'is_business', 'country', 'tax_invoice_before_payment', 'tax_invoice_email', 'billing_contact_email', 'invite_email'] },
         { model: InvoiceItem, as: 'items' },
         { model: InvoiceInstallment, as: 'installments', separate: true, order: [['installment_no', 'ASC']] },
         { model: Post, as: 'sourcePost', attributes: ['id', 'category', 'title', 'status', 'share_token'], required: false },
@@ -725,6 +726,11 @@ router.get('/:businessId', authenticateToken, attachWorkspaceScope(), requireMen
       const j = inv.toJSON();
       j.receipt_kind = receiptKindOf(inv, inv.Client || null);
       j.payer_code = payerCodeOf(inv, inv.Client || null);   // #274
+      // 목록·결제 추적의 바로 처리 버튼(결제 완료·발행번호 입력)이 상세와 같은 판정을 쓰게 — 상세 GET 과 같은 두 함수
+      j.receipt_issue = issuerIssueView(inv, inv.installments || [], j.receipt_kind);
+      j.receipt_timing = issuerTimingView(inv, inv.Client || null, inv.installments || [], j.receipt_kind);
+      // 발행번호 입력 창이 «받는 곳» 을 적는다(외부 발송 확인 규칙) — 증빙 탭·발송과 같은 함수
+      j.receipt_notify_email = resolveReceiptNotifyEmailSync(inv, inv.Client || null);
       const rp = resolveReceiptProfile(inv, inv.Client || null, priorOf(inv));
       j.receipt_profile_effective = rp.profile;
       j.receipt_profile_source = rp.source;
@@ -1282,6 +1288,7 @@ router.get('/:businessId/:id', authenticateToken, attachWorkspaceScope(), requir
     payload.receipt_issue = issuerIssueView(invoice, invoice.installments || [], payload.receipt_kind);
     // 세금계산서 발행 시점(결제 전 발행) — 판정은 receiptsDue.receiptTimingOf 한 곳
     payload.receipt_timing = issuerTimingView(invoice, invoice.Client || null, invoice.installments || [], payload.receipt_kind);
+    payload.receipt_notify_email = resolveReceiptNotifyEmailSync(invoice, invoice.Client || null);
     // ★ 증빙 정보(공급받는자) — receipt_profile 은 **고객이 공개 페이지에서 입력한** 값이라
     //   계좌이체만 하는 정기 구독 고객은 영영 NULL 이다. 화면이 그것만 보면 사업자 정보가
     //   저장돼 있어도 아무것도 안 뜬다 (운영 2026-09-01, 고객 #6 청구서 4건 전부 NULL).
@@ -2021,7 +2028,7 @@ async function notifyReceiptIssued(req, invoice, kindLabel, no) {
 //   수신자 우선순위: receipt_profile.tax_email > Client 세금/청구/초대 이메일 > invoice.recipient_email.
 //   형식 검증 통과 + 명시적 수신자만 발송 (미인증 자동메일 금지 — memory feedback_no_automail_unverified).
 // 증빙 통지 수신자·형식 검증은 services/receiptNotify.js 단일 원천 (증빙 큐 화면도 같은 함수를 쓴다).
-const { EMAIL_RE, resolveReceiptNotifyEmail } = require('../services/receiptNotify');
+const { EMAIL_RE, resolveReceiptNotifyEmail, resolveReceiptNotifyEmailSync } = require('../services/receiptNotify');
 
 /** 고객 통지 여부 — 프론트가 명시적으로 `false` 를 보낼 때만 끈다.
  *  미전달은 발송(기존 동작 유지) — 옛 스크립트·외부 호출 호환. */

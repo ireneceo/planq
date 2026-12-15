@@ -3,7 +3,9 @@ import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate } from 'react-router-dom';
 import styled from 'styled-components';
 import { useAuth } from '../../contexts/AuthContext';
-import { invoiceViewerOf } from './invoiceCaps';
+import { invoiceViewerOf, invoiceCapsOf } from './invoiceCaps';
+import InvoiceQuickButtons from './InvoiceQuickButtons';
+import { useInvoicePayActions } from './useInvoicePayActions';
 import { joinRoom, leaveRoom, onSocket } from '../../services/socket';
 import { useVisibilityRefresh } from '../../hooks/useVisibilityRefresh';
 import {
@@ -95,6 +97,9 @@ export default function InvoicesTab() {
   }, [businessId, reloadKey]);
 
   const reload = useCallback(() => setReloadKey(k => k + 1), []);
+  // 목록에서 바로 결제 완료·발행번호 — 상세와 같은 처리 한 벌(대표만 · 서버도 대표 전용)
+  const caps = invoiceCapsOf(invoiceViewerOf(user));
+  const pay = useInvoicePayActions(() => { reload(); });
 
   // N+39 — PWA visibility 안전망
   useVisibilityRefresh(reload);
@@ -298,6 +303,11 @@ export default function InvoicesTab() {
                   <StatusDot $color={sc.dot} />
                   {t(`invoices.status.${inv.status}`)}
                 </StatusBadge>
+                {caps.canMarkPaid && (
+                  <InvoiceQuickButtons invoice={inv} short busy={pay.busy}
+                    onPay={(i, ins) => pay.markPaid(i, ins)}
+                    onReceipt={(i, st) => pay.openReceipt(i, st.installment ? st.installment.id : null, st.kind)} />
+                )}
                 {['sent', 'partially_paid', 'overdue'].includes(inv.status) && (
                   <ViewedTag $seen={!!inv.viewed_at} title={inv.viewed_at ? inv.viewed_at.split('T')[0] : undefined}>
                     <ViewedDot $seen={!!inv.viewed_at} />
@@ -316,6 +326,8 @@ export default function InvoicesTab() {
           })}
         </List>
       )}
+
+      {caps.canMarkPaid && pay.dialogs}
 
       {/* Q6 — 목록에 없는 ?invoice= 를 못 열었을 때 이유를 말한다 */}
       <DetailFallbackDrawer state={directInvoice} onClose={closeDetail} />
@@ -422,7 +434,7 @@ const List = styled.div`
 `;
 const ListHead = styled.div`
   display: grid;
-  grid-template-columns: 130px 180px minmax(0, 1.5fr) 130px 100px 130px 110px;
+  grid-template-columns: 130px 180px minmax(0, 1.5fr) 130px 100px 140px 110px;
   gap: 12px; padding: 10px 16px; background: #F8FAFC;
   border-bottom: 1px solid #E2E8F0;
   font-size: 0.6875rem; font-weight: 700; color: #64748B; text-transform: uppercase; letter-spacing: 0.4px;
@@ -433,7 +445,7 @@ const ListHead = styled.div`
 `;
 const Row = styled.div<{ $active: boolean }>`
   display: grid;
-  grid-template-columns: 130px 180px minmax(0, 1.5fr) 130px 100px 130px 110px;
+  grid-template-columns: 130px 180px minmax(0, 1.5fr) 130px 100px 140px 110px;
   gap: 12px; padding: 14px 16px; cursor: pointer;
   border-bottom: 1px solid #F1F5F9;
   background: ${p => p.$active ? '#F0FDFA' : 'transparent'};

@@ -16,6 +16,12 @@ const CODE_KEY: Record<string, string> = {
   too_many_attachments: 'attach.error.tooMany',
   // 메일 참조 — 확인 창이 본 참조와 서버 값이 다를 때(409). 드로어가 다시 읽어 바뀐 참조를 보여 준다
   cc_changed: 'cc.changed',
+  // 재무 거절 — «처리에 실패했습니다» 로 뭉개지던 것(2026-12-15 Fable 점검 ⑭)
+  cannot_change_paid: 'errors.cannotChangePaid',
+  cannot_cancel_paid: 'errors.cannotCancelPaid',
+  use_installment_mark_paid: 'errors.useInstallmentMarkPaid',
+  receipt_issue_once: 'errors.receiptIssueOnce',
+  invoice_tax_issued: 'errors.invoiceTaxIssued',
 };
 
 /** 알려진 거절 코드면 qbill 문구, 아니면 null(부르는 쪽이 자기 기본 문구를 쓴다). t 는 useTranslation('qbill').t */

@@ -117,6 +117,11 @@ async function markInstallmentPaid({ businessId, invoiceId, installmentId, paidA
   try {
     invoice = await Invoice.findOne({ where: { id: invoiceId, business_id: businessId }, transaction: t });
     if (!invoice) { await t.rollback(); const e = new Error('invoice_not_found'); e.code = 'NOT_FOUND'; throw e; }
+    // 사람이 누르는 결제 완료는 보낸 청구서에만(2026-12-15 Fable 점검 ①) — 초안·취소 청구서 회차를 눌러 매출 원장에 잡히던 길.
+    //   단건(PATCH status)은 원래 막혀 있었다. 카드 결제 웹훅(source≠manual)은 실제로 돈이 들어온 것이라 막지 않는다.
+    if (source === 'manual' && (invoice.status === 'draft' || invoice.status === 'canceled')) {
+      await t.rollback(); const e = new Error('invoice_not_open'); e.code = 'INVALID_STATE'; throw e;
+    }
     // ★ FOR UPDATE 락 — Stripe 는 checkout.session.completed + payment_intent.succeeded 를 거의 동시에
     //   보낸다. 락 없이 findOne 하면 두 트랜잭션이 모두 status='pending' 스냅샷으로 아래 멱등 가드를
     //   통과 → payment 2행 = 매출 이중계상. 락 후 status 재검사로 직렬화한다. (R2)

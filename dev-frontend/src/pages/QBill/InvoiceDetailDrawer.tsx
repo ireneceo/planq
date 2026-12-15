@@ -1,5 +1,5 @@
 // 청구서 상세 우측 드로어 — 실 API
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { deliveryLabel, deliveryTone, isDeliveryInFlight } from '../../utils/invoiceDelivery';
 import { ReportProblemLink } from '../../components/Common/ReportProblem';
@@ -9,15 +9,17 @@ import styled from 'styled-components';
 import { backButtonLook, BackChevron } from '../../components/Layout/PanelHeader';
 import DetailDrawer from '../../components/Common/DetailDrawer';
 import ConfirmDialog from '../../components/Common/ConfirmDialog';
-import { apiFetch, useAuth } from '../../contexts/AuthContext';
+import { useAuth } from '../../contexts/AuthContext';
+import OverflowMenu from '../../components/Common/OverflowMenu';
+import { useInvoicePayActions } from './useInvoicePayActions';
+import { nextPayStep, nextReceiptStep, installmentTaxOpen } from './invoiceNextActions';
 import { invoiceViewerOf, invoiceCapsOf } from './invoiceCaps';
 import { invoiceErrorText } from './invoiceErrors';
 import { CheckIcon } from '../../components/Common/Icons';
 import {
   formatMoney, invoiceStatusColor, installmentStatusColor,
-  getInvoice, markInstallmentPaid, unmarkInstallmentPaid, unmarkInvoicePaid,
-  markInstallmentTaxInvoice, cancelInstallment, updateInvoiceStatus,
-  markInvoiceTaxInvoice, markInvoiceCashReceipt, setReceiptIssueMode, type ReceiptIssueMode, setReceiptTiming, type ReceiptTiming,
+  getInvoice, unmarkInstallmentPaid, unmarkInvoicePaid,
+  cancelInstallment, updateInvoiceStatus, setReceiptIssueMode, type ReceiptIssueMode, setReceiptTiming, type ReceiptTiming,
   findConversationForClient, deleteInvoice, sendInvoiceReminder, sendInvoicePreview, resendInvoice, downloadInvoicePdf,
   sendInvoice, duplicateInvoice,
   setInvoiceOverdueNotify,
@@ -34,7 +36,6 @@ import InvoiceAttachmentsField from '../../components/QBill/InvoiceAttachmentsFi
 import InvoiceCcLine from '../../components/QBill/InvoiceCcLine';
 import InvoiceIssuerActions from './InvoiceIssuerActions';
 import { useTimeFormat } from '../../hooks/useTimeFormat';
-import { isEnterAction } from '../../utils/imeKey';
 
 interface ConfirmState {
   open: boolean;
@@ -148,10 +149,6 @@ export default function InvoiceDetailDrawer({ invoice: initialInvoice, onClose, 
       },
     });
   };
-  const [taxModal, setTaxModal] = useState<{ installmentId: number | null; kind?: 'tax' | 'cash' } | null>(null);
-  const [taxNoInput, setTaxNoInput] = useState('');
-  const [taxFile, setTaxFile] = useState<File | null>(null);
-  const [taxFileDropOver, setTaxFileDropOver] = useState(false); // #77 — 발행 파일 첨부
   const [remindBusy, setRemindBusy] = useState(false);
   const [remindNote, setRemindNote] = useState<{ tone: 'ok' | 'warn'; text: string } | null>(null);
   const [previewBusy, setPreviewBusy] = useState(false);
@@ -179,7 +176,14 @@ export default function InvoiceDetailDrawer({ invoice: initialInvoice, onClose, 
         .then((fresh) => setInvoice((prev) => (prev && prev.id === fresh.id ? { ...prev, ...fresh } : prev)))
         .catch(() => { /* 보던 내용 유지 */ });
     });
-    return () => { off(); offClient(); };
+    // 결제 완료·증빙 발행은 invoice:updated 가 아니라 inbox:refresh(invoice_id 동봉)만 쏜다 — 이 청구서면 다시 읽는다(Fable 점검 ⑩)
+    const offInbox = onSocket<{ invoice_id?: number }>('inbox:refresh', (data) => {
+      if (!data || !invoice || Number(data.invoice_id) !== Number(invoice.id)) return;
+      getInvoice(invoice.business_id, invoice.id)
+        .then((fresh) => setInvoice((prev) => (prev && prev.id === fresh.id ? { ...prev, ...fresh } : prev)))
+        .catch(() => { /* 보던 내용 유지 */ });
+    });
+    return () => { off(); offClient(); offInbox(); };
     // invoice.id·client_id 만 의존한다 — invoice 전체를 넣으면 setInvoice 마다 구독이 재생성된다
   }, [invoice?.id, invoice?.client_id]);
 
@@ -187,6 +191,9 @@ export default function InvoiceDetailDrawer({ invoice: initialInvoice, onClose, 
   //   선언한다 — 이 드로어는 InvoicesTab 에서 invoice={selected|null} 로 **항상 mount** 되므로,
   //   아래쪽에 두면 열리는 순간 훅 개수가 변해 React #310 으로 드로어 전체가 크래시한다.
   const [sendBusy, setSendBusy] = useState(false);
+  // 결제 완료·증빙 발행번호 — 목록·결제 추적과 같은 처리 한 벌(useInvoicePayActions). 훅이라 이른 return 위에 둔다.
+  const refreshRef = useRef<() => Promise<void>>(async () => {});
+  const pay = useInvoicePayActions(async () => { await refreshRef.current(); });
 
   const onDownloadPdf = async () => {
     if (!invoice || pdfBusy) return;
@@ -287,14 +294,18 @@ export default function InvoiceDetailDrawer({ invoice: initialInvoice, onClose, 
   // 재무 헬퍼는 throw 함(403 owner_only·400 등) — catch 없으면 uncaught rejection + 사용자 피드백 0.
   //   서버 거절 코드는 invoiceErrorText 로 옮긴다 — 원문(영어)을 그대로 띄우던 것(2026-10-16 신고).
   const financeErr = (e: unknown) => setRemindNote({ tone: 'warn', text: invoiceErrorText(e, t) || (t('detail.financeError', { defaultValue: '처리에 실패했습니다' }) as string) });
-  const handleMarkPaid = async (installmentId: number) => {
-    if (busy) return;
-    setBusy(true); setRemindNote(null);
-    try { await markInstallmentPaid(invoice.business_id, invoice.id, installmentId, { paid_at: new Date().toISOString() }); await refresh(); }
-    catch (e) { financeErr(e); }
-    finally { setBusy(false); }
+  refreshRef.current = refresh;
+  const handleUnmarkPaid = (installmentId: number) => {
+    const ins = (invoice.installments || []).find((i) => i.id === installmentId);
+    setConfirm({
+      open: true,
+      title: t('quick.unmarkTitle', '결제 취소') as string,
+      message: `${t('quick.unmarkInstMsg', { no: ins?.installment_no ?? '', amount: ins ? formatMoney(ins.amount, invoice.currency) : '', defaultValue: '{{no}}차 {{amount}} 결제 완료 표시를 되돌립니다. 받은 돈 기록(매출)에서도 빠집니다.' })}${ins?.tax_invoice_no ? `\n${t('quick.unmarkTaxWarn', { no: ins.tax_invoice_no, defaultValue: '이 회차에는 세금계산서({{no}})가 이미 발행돼 있습니다. 필요하면 수정세금계산서를 따로 발행하세요.' })}` : ''}`,
+      tone: 'warning',
+      onConfirm: () => { setConfirm(null); void doUnmarkPaid(installmentId); },
+    });
   };
-  const handleUnmarkPaid = async (installmentId: number) => {
+  const doUnmarkPaid = async (installmentId: number) => {
     if (busy) return;
     setBusy(true); setRemindNote(null);
     try { await unmarkInstallmentPaid(invoice.business_id, invoice.id, installmentId); await refresh(); }
@@ -302,16 +313,21 @@ export default function InvoiceDetailDrawer({ invoice: initialInvoice, onClose, 
     finally { setBusy(false); }
   };
   // Q Bill — 단일 invoice 결제 취소 (실수로 결제 확인한 것 되돌림)
-  const handleUnmarkInvoicePaid = async () => {
+  const handleUnmarkInvoicePaid = () => {
+    setConfirm({
+      open: true,
+      title: t('quick.unmarkTitle', '결제 취소') as string,
+      message: `${t('quick.unmarkMsg', { amount: formatMoney(invoice.grand_total, invoice.currency), defaultValue: '{{amount}} 결제 완료 표시를 되돌립니다. 받은 돈 기록(매출)에서도 빠집니다.' })}${invoice.tax_invoice_external_id ? `\n${t('quick.unmarkTaxWarn', { no: invoice.tax_invoice_external_id, defaultValue: '이 회차에는 세금계산서({{no}})가 이미 발행돼 있습니다. 필요하면 수정세금계산서를 따로 발행하세요.' })}` : ''}`,
+      tone: 'warning',
+      onConfirm: () => { setConfirm(null); void doUnmarkInvoicePaid(); },
+    });
+  };
+  const doUnmarkInvoicePaid = async () => {
     if (busy) return;
     setBusy(true); setRemindNote(null);
     try { await unmarkInvoicePaid(invoice.business_id, invoice.id); await refresh(); }
     catch (e) { financeErr(e); }
     finally { setBusy(false); }
-  };
-  const handleMarkTax = (installmentId: number) => {
-    setTaxNoInput(''); setTaxFile(null);
-    setTaxModal({ installmentId, kind: 'tax' });
   };
   // 분할 세금계산서 발행 방식 확정 — 선택 자체가 결과인 액션(저장 버튼 없음). 서버가 잠금(409)을 판정한다.
   const handleIssueMode = async (mode: ReceiptIssueMode) => { // autosave-exempt: 두 값 중 고르는 즉시 확정되는 액션
@@ -327,37 +343,6 @@ export default function InvoiceDetailDrawer({ invoice: initialInvoice, onClose, 
     setBusy(true);
     try { await setReceiptTiming(invoice.business_id, invoice.id, mode); await refresh(); }
     catch (e) { financeErr(e); }
-    finally { setBusy(false); }
-  };
-  const handleMarkInvoiceReceipt = (kind: 'tax' | 'cash') => {
-    setTaxNoInput(''); setTaxFile(null);
-    setTaxModal({ installmentId: null, kind });
-  };
-  const submitTaxNo = async () => {
-    if (!taxModal || !taxNoInput.trim() || busy) return;
-    setBusy(true);
-    try {
-      // #77 — 발행 파일(선택) 업로드 → file_id
-      let fileId: number | undefined;
-      if (taxFile) {
-        const fd = new FormData();
-        fd.append('file', taxFile);
-        const ur = await apiFetch(`/api/files/${invoice.business_id}`, { method: 'POST', body: fd });
-        const uj = await ur.json();
-        if (!uj.success || !uj.data?.id) throw new Error(uj.message || 'file_upload_failed');
-        fileId = Number(uj.data.id);
-      }
-      if (taxModal.installmentId != null) {
-        await markInstallmentTaxInvoice(invoice.business_id, invoice.id, taxModal.installmentId, { tax_invoice_no: taxNoInput.trim(), file_id: fileId });
-      } else if (taxModal.kind === 'cash') {
-        await markInvoiceCashReceipt(invoice.business_id, invoice.id, { cash_receipt_no: taxNoInput.trim(), file_id: fileId });
-      } else {
-        await markInvoiceTaxInvoice(invoice.business_id, invoice.id, { tax_invoice_no: taxNoInput.trim(), file_id: fileId });
-      }
-      setTaxModal(null);
-      setTaxNoInput(''); setTaxFile(null);
-      await refresh();
-    } catch (e) { financeErr(e); }
     finally { setBusy(false); }
   };
   const doCancelInst = async (installmentId: number) => {
@@ -380,6 +365,8 @@ export default function InvoiceDetailDrawer({ invoice: initialInvoice, onClose, 
     if (busy) return;
     setBusy(true);
     try { await updateInvoiceStatus(invoice.business_id, invoice.id, 'canceled'); await refresh(); }
+    // 결제(일부 포함)된 청구서는 서버가 cannot_change_paid 로 거절한다 — 여태 catch 가 없어 아무 일도 안 일어난 것처럼 보였다(Fable 점검 ③)
+    catch (e) { financeErr(e); }
     finally { setBusy(false); }
   };
   const handleCancelInvoice = () => {
@@ -413,22 +400,6 @@ export default function InvoiceDetailDrawer({ invoice: initialInvoice, onClose, 
     finally { setSendBusy(false); }
   };
 
-  const doMarkInvoicePaid = async () => {
-    if (busy) return;
-    setBusy(true);
-    try { await updateInvoiceStatus(invoice.business_id, invoice.id, 'paid'); await refresh(); }
-    catch (e) { financeErr(e); }
-    finally { setBusy(false); }
-  };
-  const handleMarkInvoicePaid = () => {
-    setConfirm({
-      open: true,
-      title: t('detail.confirm.markPaidTitle', { defaultValue: '결제 완료 처리' }) as string,
-      message: t('detail.confirm.markPaidMsg', { defaultValue: '입금을 확인했다면 이 청구서를 결제 완료로 표시합니다. 계속할까요?' }) as string,
-      tone: 'default',
-      onConfirm: () => { setConfirm(null); doMarkInvoicePaid(); },
-    });
-  };
   const handleSendPreview = async () => {
     if (!invoice || previewBusy) return;
     setPreviewBusy(true);
@@ -572,7 +543,10 @@ export default function InvoiceDetailDrawer({ invoice: initialInvoice, onClose, 
           onDelete={handleDelete}
           onCopyLink={copyShareLink}
           onDownloadPdf={onDownloadPdf}
-          onMarkPaid={handleMarkInvoicePaid}
+          payStep={caps.canMarkPaid ? nextPayStep(invoice) : null}
+          receiptStep={caps.canMarkReceipt ? nextReceiptStep(invoice) : null}
+          onMarkPaid={(ins) => pay.markPaid(invoice, ins)}
+          onReceipt={(st) => pay.openReceipt(invoice, st.installment ? st.installment.id : null, st.kind)}
           onUnmarkPaid={handleUnmarkInvoicePaid}
           onResend={handleResend}
           onRemind={handleSendReminder}
@@ -825,12 +799,12 @@ export default function InvoiceDetailDrawer({ invoice: initialInvoice, onClose, 
                   key={ins.id}
                   ins={ins}
                   currency={invoice.currency}
-                  busy={busy}
-                  onMarkPaid={handleMarkPaid}
+                  busy={busy || pay.busy}
+                  onMarkPaid={(x) => pay.markPaid(invoice, x)}
                   onUnmarkPaid={handleUnmarkPaid}
-                  onMarkTax={handleMarkTax}
-                  taxOnce={invoice.receipt_issue?.mode === 'once'}
-                  taxBeforePay={invoice.receipt_timing?.mode === 'before_payment'}
+                  onMarkTax={(id) => pay.openReceipt(invoice, id, 'tax')}
+                  taxOpen={installmentTaxOpen(invoice, ins)}
+                  invoiceOpen={['sent', 'partially_paid', 'overdue'].includes(invoice.status)}
                   onCancel={handleCancelInst}
                   // #274 — 회차 ⋮ 메뉴(결제완료·발행 마킹·결제취소·회차취소)는 전부 발행자 액션이다.
                   //   분할 청구서를 받은 고객에게 "결제 완료로 표시" 가 보이면 안 된다.
@@ -1060,10 +1034,10 @@ export default function InvoiceDetailDrawer({ invoice: initialInvoice, onClose, 
                   member 도 백엔드에서 403 이므로 owner 에게만 보인다. */}
               {caps.canMarkReceipt && !isSplit && status !== 'issued' && (
                 <ReceiptMarkRow>
-                  <ReceiptMarkBtn type="button" onClick={() => handleMarkInvoiceReceipt('tax')}>
+                  <ReceiptMarkBtn type="button" onClick={() => pay.openReceipt(invoice, null, 'tax')}>
                     {t('detail.tax.markTaxBtn', { defaultValue: '세금계산서 발행번호 입력' })}
                   </ReceiptMarkBtn>
-                  <ReceiptMarkBtn type="button" onClick={() => handleMarkInvoiceReceipt('cash')}>
+                  <ReceiptMarkBtn type="button" onClick={() => pay.openReceipt(invoice, null, 'cash')}>
                     {t('detail.tax.markCashBtn', { defaultValue: '현금영수증 번호 입력' })}
                   </ReceiptMarkBtn>
                 </ReceiptMarkRow>
@@ -1071,7 +1045,7 @@ export default function InvoiceDetailDrawer({ invoice: initialInvoice, onClose, 
               {/* 분할 «완납 뒤 한 번에» — 총액 1장을 청구서 단위로 단다(서버가 회차 발행과 상호 차단). */}
               {caps.canMarkReceipt && isSplit && ri && ri.mode === 'once' && status !== 'issued' && (
                 <ReceiptMarkRow>
-                  <ReceiptMarkBtn type="button" data-testid="invoice-receipt-once-mark" onClick={() => handleMarkInvoiceReceipt('tax')}>
+                  <ReceiptMarkBtn type="button" data-testid="invoice-receipt-once-mark" onClick={() => pay.openReceipt(invoice, null, 'tax')}>
                     {t('detail.tax.markTaxBtn', { defaultValue: '세금계산서 발행번호 입력' })}
                   </ReceiptMarkBtn>
                 </ReceiptMarkRow>
@@ -1184,59 +1158,8 @@ export default function InvoiceDetailDrawer({ invoice: initialInvoice, onClose, 
           onClose={() => setConfirm(null)}
         />
       )}
-      {/* #274 — 오프너(증빙 마킹 버튼·회차 ⋮)가 이미 게이트돼 있지만 모달 자체에도 건다.
-          "오프너가 막혀 있으니 안전" 은 이번 사건에서 두 번 틀린 가정이다(fail-closed). */}
-      {caps.canMarkReceipt && taxModal && (
-        <TaxModalBackdrop onClick={() => setTaxModal(null)}>
-          <TaxModalDialog onClick={e => e.stopPropagation()} role="dialog" aria-modal="true" aria-label={t('detail.tax.issuePromptTitle') as string}>
-            <TaxModalHead>
-              <TaxModalTitle>{taxModal.kind === 'cash' ? t('detail.tax.cashPromptTitle', { defaultValue: '현금영수증 번호 입력' }) : t('detail.tax.issuePromptTitle')}</TaxModalTitle>
-              <TaxModalClose type="button" onClick={() => setTaxModal(null)} aria-label={t('common.close') as string}>
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
-              </TaxModalClose>
-            </TaxModalHead>
-            <TaxModalBody>
-              <TaxModalDesc>{t('detail.tax.issuePromptDesc')}</TaxModalDesc>
-              <TaxModalLabel htmlFor="tax-no-input">{t('detail.tax.issueNo')}</TaxModalLabel>
-              <TaxModalInput
-                id="tax-no-input"
-                type="text"
-                value={taxNoInput}
-                onChange={e => setTaxNoInput(e.target.value)}
-                placeholder={t('detail.tax.issueNoPh') as string}
-                autoFocus
-                onKeyDown={e => { if (isEnterAction(e) && (e.metaKey || e.ctrlKey)) submitTaxNo(); }}
-              />
-              {/* #77 — 발행 파일 첨부 (선택) */}
-              <TaxModalLabel htmlFor="tax-file-input" style={{ marginTop: 12 }}>
-                {t('detail.tax.fileLabel', { defaultValue: '발행 파일 첨부 (선택)' }) as string}
-              </TaxModalLabel>
-              {/* #232 — 버튼만 있던 첨부를 드롭 가능하게. */}
-              <TaxFileRow
-                $over={taxFileDropOver}
-                onDragOver={e => { e.preventDefault(); setTaxFileDropOver(true); }}
-                onDragLeave={() => setTaxFileDropOver(false)}
-                onDrop={e => { e.preventDefault(); setTaxFileDropOver(false); const f = e.dataTransfer?.files?.[0]; if (f) setTaxFile(f); }}
-              >
-                <TaxFileBtn type="button" onClick={() => document.getElementById('tax-file-input')?.click()}>
-                  {t('detail.tax.filePick', { defaultValue: '파일 선택' }) as string}
-                </TaxFileBtn>
-                <TaxFileName>{taxFile ? taxFile.name : (t('detail.tax.fileNone', { defaultValue: '선택된 파일 없음' }) as string)}</TaxFileName>
-                {taxFile && <TaxFileClear type="button" onClick={() => setTaxFile(null)} aria-label="clear">×</TaxFileClear>}
-                <input id="tax-file-input" type="file" accept=".pdf,.jpg,.jpeg,.png" style={{ display: 'none' }}
-                  onChange={e => setTaxFile(e.target.files?.[0] || null)} />
-              </TaxFileRow>
-              <TaxFileHint>{t('detail.tax.fileHint', { defaultValue: '첨부하면 고객이 공개 청구서 페이지에서 다운로드할 수 있어요.' }) as string}</TaxFileHint>
-            </TaxModalBody>
-            <TaxModalFooter>
-              <TaxModalSecondary type="button" onClick={() => setTaxModal(null)}>{t('common.cancel')}</TaxModalSecondary>
-              <TaxModalPrimary type="button" onClick={submitTaxNo} disabled={!taxNoInput.trim() || busy}>
-                {busy ? t('common.issuing') : t('detail.tax.issueAction')}
-              </TaxModalPrimary>
-            </TaxModalFooter>
-          </TaxModalDialog>
-        </TaxModalBackdrop>
-      )}
+      {/* #274 — 오프너(증빙 버튼·회차 버튼)가 이미 게이트돼 있지만 창 자체에도 건다(fail-closed). */}
+      {caps.canMarkPaid && pay.dialogs}
     </DetailDrawer>
   );
 }
@@ -1246,21 +1169,28 @@ interface InstallmentRowProps {
   ins: ApiInstallment;
   currency: ApiInvoice['currency'];
   busy: boolean;
-  onMarkPaid: (id: number) => void;
+  onMarkPaid: (ins: ApiInstallment) => void;
   onUnmarkPaid: (id: number) => void;
   onMarkTax: (id: number) => void;
-  /** 세금계산서를 «완납 뒤 한 번에» 발행 — 회차 발행 메뉴를 숨긴다(서버도 400). */
-  taxOnce?: boolean;
-  /** 세금계산서 결제 전 발행 — 미결제 회차에도 발행번호 입력을 연다 */
-  taxBeforePay?: boolean;
+  /** 이 회차에 지금 세금계산서 발행번호를 넣을 수 있나 — invoiceNextActions.installmentTaxOpen(목록·머리줄과 같은 판정) */
+  taxOpen?: boolean;
+  /** 청구서가 보낸 상태(발송·일부 결제·연체)인가 — 초안·취소 청구서 회차는 결제 완료를 열지 않는다(Fable 점검 ①) */
+  invoiceOpen?: boolean;
   onCancel: (id: number) => void;
-  /** #274 — 발행자 액션(⋮ 메뉴)을 그릴지. 고객·member 는 false. 없으면 **안 그리는 쪽**이 기본(fail-closed). */
+  /** #274 — 발행자 액션을 그릴지. 고객·member 는 false. 없으면 **안 그리는 쪽**이 기본(fail-closed). */
   canManage?: boolean;
 }
-function InstallmentRow({ ins, currency, busy, onMarkPaid, onUnmarkPaid, onMarkTax, onCancel, canManage = false, taxOnce = false, taxBeforePay = false }: InstallmentRowProps) {
+// 2026-12-15 — 결제 완료·발행번호 입력은 회차 줄에 **버튼으로 바로** 보인다(Irene «버튼들이 나와야 일처리를 하지»).
+//   옛 ⋮ 메뉴는 뒤 막(z 1000)이 메뉴(z 51)를 덮어 항목을 눌러도 닫히기만 했다(«분할 청구에서 결제 마킹이 안돼»).
+//   드물게 쓰는 결제 취소·회차 취소만 공용 OverflowMenu(화면 위에 띄워 잘리지 않는다)에 둔다.
+function InstallmentRow({ ins, currency, busy, onMarkPaid, onUnmarkPaid, onMarkTax, onCancel, canManage = false, taxOpen = false, invoiceOpen = false }: InstallmentRowProps) {
   const { t } = useTranslation('qbill');
   const sc = installmentStatusColor(ins.status);
-  const [menuOpen, setMenuOpen] = useState(false);
+  const canPay = invoiceOpen && ins.status !== 'paid' && ins.status !== 'canceled';
+  const more = [
+    ...(ins.status === 'paid' ? [{ key: 'unpaid', testId: `invoice-installment-${ins.installment_no}-unpaid`, label: t('detail.installments.menu.unmarkPaid') as string, onClick: () => onUnmarkPaid(ins.id) }] : []),
+    ...(invoiceOpen && ins.status !== 'paid' && ins.status !== 'canceled' ? [{ key: 'cancel', danger: true, testId: `invoice-installment-${ins.installment_no}-cancel`, label: t('detail.installments.menu.cancel') as string, onClick: () => onCancel(ins.id) }] : []),
+  ];
 
   return (
     <InstRowWrap data-testid={`invoice-installment-${ins.installment_no}`}>
@@ -1282,8 +1212,10 @@ function InstallmentRow({ ins, currency, busy, onMarkPaid, onUnmarkPaid, onMarkT
         {ins.status === 'paid' && ins.paid_at && (
           <InstSubMeta>
             <CheckIcon size={11} style={{ verticalAlign: '-1px' }} /> {t('detail.installments.paidAt', { date: ins.paid_at.split('T')[0] })}
-            {ins.tax_invoice_no && ` · ${t('detail.installments.taxNo', { no: ins.tax_invoice_no })}`}
           </InstSubMeta>
+        )}
+        {ins.tax_invoice_no && (
+          <InstSubMeta>{t('detail.installments.taxNo', { no: ins.tax_invoice_no })}</InstSubMeta>
         )}
       </InstInfo>
       <InstRight>
@@ -1293,41 +1225,23 @@ function InstallmentRow({ ins, currency, busy, onMarkPaid, onUnmarkPaid, onMarkT
           {t(`detail.installments.status.${ins.status}`)}
         </InstStatus>
       </InstRight>
-      {/* #274 — ⋮ 메뉴 전체가 발행자 액션이다. 고객에게는 메뉴 버튼조차 그리지 않는다. */}
-      {canManage && (
-      <InstMenuWrap>
-        <InstMenuBtn type="button" onClick={() => setMenuOpen(o => !o)} aria-label="actions" disabled={busy}>
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="12" cy="6" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="12" cy="18" r="1.5"/></svg>
-        </InstMenuBtn>
-        {menuOpen && (
-          <>
-            <MenuBackdrop onClick={() => setMenuOpen(false)} />
-            <Menu role="menu">
-              {ins.status !== 'paid' && ins.status !== 'canceled' && (
-                <MenuItem type="button" onClick={() => { setMenuOpen(false); onMarkPaid(ins.id); }}>
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
-                  {t('detail.installments.menu.markPaid')}
-                </MenuItem>
-              )}
-              {(ins.status === 'paid' || (taxBeforePay && ins.status !== 'canceled')) && !ins.tax_invoice_no && !taxOnce && (
-                <MenuItem type="button" onClick={() => { setMenuOpen(false); onMarkTax(ins.id); }}>
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
-                  {t('detail.installments.menu.markTax')}
-                </MenuItem>
-              )}
-              {ins.status === 'paid' && (
-                <MenuItem type="button" onClick={() => { setMenuOpen(false); onUnmarkPaid(ins.id); }}>
-                  {t('detail.installments.menu.unmarkPaid')}
-                </MenuItem>
-              )}
-              <MenuDivider />
-              <MenuItem type="button" $danger onClick={() => { setMenuOpen(false); onCancel(ins.id); }}>
-                {t('detail.installments.menu.cancel')}
-              </MenuItem>
-            </Menu>
-          </>
-        )}
-      </InstMenuWrap>
+      {/* #274 — 회차 버튼 전체가 발행자 액션이다. 고객에게는 그리지 않는다. */}
+      {canManage && (canPay || taxOpen || more.length > 0) && (
+        <InstActions>
+          {canPay && (
+            <InstBtn type="button" $primary disabled={busy} data-testid={`invoice-installment-${ins.installment_no}-pay`} onClick={() => onMarkPaid(ins)}>
+              <CheckIcon size={12} /> {t('quick.markPaid', '결제 완료')}
+            </InstBtn>
+          )}
+          {taxOpen && (
+            <InstBtn type="button" disabled={busy} data-testid={`invoice-installment-${ins.installment_no}-tax`} onClick={() => onMarkTax(ins.id)}>
+              {t('quick.taxNo', '세금계산서 발행번호 입력')}
+            </InstBtn>
+          )}
+          {more.length > 0 && (
+            <InstMore><OverflowMenu items={more} label={t('detail.moreMenu.label', '더보기') as string} data-testid={`invoice-installment-${ins.installment_no}-more`} /></InstMore>
+          )}
+        </InstActions>
       )}
     </InstRowWrap>
   );
@@ -1380,77 +1294,6 @@ function ProgressStepper({ status }: { status: ApiInvoice['status'] }) {
 }
 
 // (eventColor / formatDateTime — 활동 타임라인 백엔드 API 추가 후 재도입)
-
-// ─── styled (세금계산서 마킹 모달) ───
-const TaxModalBackdrop = styled.div`
-  overflow-y: auto;
-  position: fixed; inset: var(--pq-popup-top, 0px) 0 0; background: rgba(15, 23, 42, 0.5);
-  display: flex; align-items: center; justify-content: center; z-index: 1100; padding: 20px;
-`;
-const TaxModalDialog = styled.div`
-  max-height: calc(100vh - 40px);
-  background: #fff; border-radius: 12px; max-width: 460px; width: 100%;
-  display: flex; flex-direction: column; box-shadow: 0 24px 64px rgba(0, 0, 0, 0.2);
-`;
-const TaxModalHead = styled.div`
-  display: flex; justify-content: space-between; align-items: center;
-  padding: 16px 20px; border-bottom: 1px solid #F1F5F9;
-`;
-const TaxModalTitle = styled.h3`
-  font-size: 0.9375rem; font-weight: 700; color: #0F172A; margin: 0;
-`;
-const TaxModalClose = styled.button`
-  width: 26px; height: 26px; display: inline-flex; align-items: center; justify-content: center;
-  background: transparent; border: none; cursor: pointer; color: #64748B; border-radius: 4px;
-  &:hover { background: #F1F5F9; }
-`;
-const TaxModalBody = styled.div`
-  overflow-y: auto; min-height: 0;
-  padding: 18px 20px; display: flex; flex-direction: column; gap: 10px;
-`;
-const TaxModalDesc = styled.div`font-size: 0.75rem; color: #64748B; line-height: 1.5;`;
-const TaxModalLabel = styled.label`font-size: 0.6875rem; font-weight: 600; color: #475569;`;
-const TaxModalInput = styled.input`
-  width: 100%; padding: 9px 12px; font-size: 0.8125rem; color: #0F172A;
-  background: #fff; border: 1px solid #E2E8F0; border-radius: 8px;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  &:focus { outline: none; border-color: #14B8A6; box-shadow: 0 0 0 3px rgba(20,184,166,0.15); }
-`;
-// #77 — 발행 파일 첨부
-const TaxFileRow = styled.div<{ $over?: boolean }>`display: flex; align-items: center; gap: 8px; margin-top: 4px;
-  padding: 10px;
-  border: 1px dashed ${p => (p.$over ? '#14B8A6' : '#CBD5E1')};
-  border-radius: 8px;
-  background: ${p => (p.$over ? '#F0FDFA' : '#F8FAFC')};
-  transition: border-color 0.15s, background 0.15s;
-`;
-const TaxFileBtn = styled.button`
-  flex-shrink: 0; padding: 7px 12px; font-size: 0.75rem; font-weight: 600;
-  color: #334155; background: #fff; border: 1px solid #E2E8F0; border-radius: 6px; cursor: pointer;
-  &:hover { border-color: #14B8A6; color: #0F766E; }
-`;
-const TaxFileName = styled.span`flex: 1; min-width: 0; font-size: 0.75rem; color: #64748B; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;`;
-const TaxFileClear = styled.button`
-  flex-shrink: 0; width: 22px; height: 22px; border: none; background: transparent;
-  color: #94A3B8; font-size: 1rem; cursor: pointer; border-radius: 4px;
-  &:hover { background: #F1F5F9; color: #EF4444; }
-`;
-const TaxFileHint = styled.div`font-size: 0.6875rem; color: #94A3B8; line-height: 1.5; margin-top: 4px;`;
-const TaxModalFooter = styled.div`
-  display: flex; justify-content: flex-end; gap: 8px; padding: 12px 20px;
-  border-top: 1px solid #F1F5F9;
-`;
-const TaxModalPrimary = styled.button`
-  padding: 8px 16px; font-size: 0.8125rem; font-weight: 700; color: #fff; background: #14B8A6;
-  border: none; border-radius: 6px; cursor: pointer;
-  &:hover:not(:disabled) { background: #0D9488; }
-  &:disabled { background: #CBD5E1; cursor: not-allowed; }
-`;
-const TaxModalSecondary = styled.button`
-  padding: 8px 14px; font-size: 0.8125rem; font-weight: 600; color: #334155;
-  background: #fff; border: 1px solid #E2E8F0; border-radius: 6px; cursor: pointer;
-  &:hover { background: #F8FAFC; }
-`;
 
 // ─── styled ───
 const DrawerHeader = styled.div`
@@ -1701,7 +1544,7 @@ const InstallmentList = styled.div`
   display: flex; flex-direction: column; gap: 6px;
 `;
 const InstRowWrap = styled.div`
-  display: grid; grid-template-columns: 24px minmax(0, 1fr) auto 28px;
+  display: grid; grid-template-columns: 24px minmax(0, 1fr) auto;
   gap: 10px; align-items: center;
   padding: 12px 12px;
   background: #F8FAFC; border: 1px solid #F1F5F9; border-radius: 8px;
@@ -1752,33 +1595,21 @@ const InstStatus = styled.span<{ $bg: string; $fg: string }>`
   padding: 3px 8px; font-size: 0.6875rem; font-weight: 700;
   background: ${p => p.$bg}; color: ${p => p.$fg}; border-radius: 999px;
 `;
-const InstMenuWrap = styled.div`
-  position: relative;
+// 회차 버튼 줄 — 번호 칸 다음부터 끝까지. 한 줄 안 컨트롤은 같은 높이(32 · 폰 40).
+const InstActions = styled.div`
+  grid-column: 2 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
 `;
-const InstMenuBtn = styled.button`
-  width: 28px; height: 28px; display: inline-flex; align-items: center; justify-content: center;
-  background: transparent; border: 1px solid transparent; border-radius: 6px; cursor: pointer; color: #64748B;
-  &:hover { background: #fff; border-color: #E2E8F0; color: #0F172A; }
+const InstBtn = styled.button<{ $primary?: boolean }>`
+  display: inline-flex; align-items: center; gap: 4px; height: 32px; padding: 0 12px;
+  font-size: 0.75rem; font-weight: 600; border-radius: 8px; cursor: pointer; transition: all 0.15s;
+  background: ${(p) => (p.$primary ? '#14B8A6' : '#fff')};
+  color: ${(p) => (p.$primary ? '#fff' : '#0F766E')};
+  border: 1px solid ${(p) => (p.$primary ? '#14B8A6' : '#99F6E4')};
+  &:hover:not(:disabled) { background: ${(p) => (p.$primary ? '#0D9488' : '#F0FDFA')}; }
+  &:disabled { opacity: 0.5; cursor: default; }
+  @media (max-width: 640px) { height: 40px; }
 `;
-const MenuBackdrop = styled.div`
-  position: fixed; inset: 0; z-index: 1000;
-`;
-const Menu = styled.div`
-  position: absolute; right: 0; top: 32px; z-index: 51;
-  background: #fff; border: 1px solid #E2E8F0; border-radius: 8px;
-  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.12);
-  min-width: 180px; padding: 4px; display: flex; flex-direction: column; gap: 1px;
-`;
-const MenuItem = styled.button<{ $danger?: boolean }>`
-  display: inline-flex; align-items: center; gap: 8px;
-  padding: 8px 10px; font-size: 0.75rem; font-weight: 500;
-  color: ${p => p.$danger ? '#DC2626' : '#334155'};
-  background: transparent; border: none; border-radius: 6px; cursor: pointer; text-align: left;
-  &:hover { background: ${p => p.$danger ? '#FEF2F2' : '#F8FAFC'}; }
-`;
-const MenuDivider = styled.div`
-  height: 1px; background: #F1F5F9; margin: 4px 0;
-`;
+const InstMore = styled.div`margin-left: auto;`;
 const BankCard = styled.div`
   display: flex; flex-direction: column; gap: 6px;
 `;

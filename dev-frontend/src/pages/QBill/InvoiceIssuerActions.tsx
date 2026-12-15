@@ -17,7 +17,8 @@ import { useTranslation } from 'react-i18next';
 import OverflowMenu, { type OverflowItem } from '../../components/Common/OverflowMenu';
 import ConfirmDialog from '../../components/Common/ConfirmDialog';
 import { CheckIcon } from '../../components/Common/Icons';
-import type { ApiInvoice } from '../../services/invoices';
+import type { ApiInstallment, ApiInvoice } from '../../services/invoices';
+import type { PayStep, ReceiptStep } from './invoiceNextActions';
 import { getInvoiceChatTarget, postInvoiceToCustomerChat, InvoiceChatError, type InvoiceChatTarget } from '../../services/invoiceChat';
 import InvoiceTeamShareModal from './InvoiceTeamShareModal';
 
@@ -42,7 +43,12 @@ interface Props {
   onDelete: () => void;
   onCopyLink: () => void;
   onDownloadPdf: () => void;
-  onMarkPaid: () => void;
+  /** 결제 완료로 표시할 다음 대상(invoiceNextActions.nextPayStep) — 대표가 아니면 null */
+  payStep: PayStep | null;
+  /** 증빙 발행번호를 넣을 다음 대상(nextReceiptStep) — 대표가 아니면 null */
+  receiptStep: ReceiptStep | null;
+  onMarkPaid: (ins: ApiInstallment | null) => void;
+  onReceipt: (step: ReceiptStep) => void;
   onUnmarkPaid: () => void;
   onResend: (ccConfirmed: string[]) => void;
   onRemind: (ccConfirmed: string[]) => void;
@@ -80,10 +86,14 @@ export default function InvoiceIssuerActions(p: Props) {
   // ── 초안 발송: 채팅방이 있으면 «메일·채팅 모두» / «메일만» ─────────────
   const askSend = () => {
     const email = p.sendEmail;
+    // 결제 기한이 이미 지났으면 보내자마자 «연체» 가 된다 — 보내기 전에 알린다(2026-12-15 Fable 점검 ⑤)
+    const due = inv.due_date ? String(inv.due_date).split('T')[0] : null;
+    const now = new Date(); const todayYmd = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    const dueWarn = due && due < todayYmd ? `${t('detail.confirm.duePassed', { date: due, defaultValue: '⚠ 결제 기한({{date}})이 이미 지났습니다. 보내면 바로 «연체» 로 보입니다. 아래 «날짜» 에서 기한을 먼저 고칠 수 있어요.' })}\n\n` : '';
     if (room && email) {
       setAsk({
         title: t('detail.confirm.sendTitle', '청구서 발송') as string,
-        message: `${t('detail.confirm.sendMsgBoth', { email, room, defaultValue: '보낼 곳\n· 메일: {{email}}\n· 채팅: «{{room}}» 방\n\n보낸 뒤에는 되돌릴 수 없습니다.' })}${ccLine}`,
+        message: `${dueWarn}${t('detail.confirm.sendMsgBoth', { email, room, defaultValue: '보낼 곳\n· 메일: {{email}}\n· 채팅: «{{room}}» 방\n\n보낸 뒤에는 되돌릴 수 없습니다.' })}${ccLine}`,
         confirmText: t('detail.confirm.sendBoth', '메일·채팅 모두') as string,
         secondaryText: t('detail.confirm.sendMailOnly', '메일만') as string,
         onConfirm: () => { setAsk(null); p.onSend({ send_email: true, send_chat: true, cc_confirmed: cc }); },
@@ -92,13 +102,13 @@ export default function InvoiceIssuerActions(p: Props) {
     } else if (room) {
       setAsk({
         title: t('detail.confirm.sendTitle', '청구서 발송') as string,
-        message: t('detail.confirm.sendMsgChatOnly', { room, defaultValue: '이 고객은 이메일 주소가 없어 «{{room}}» 방에 청구서 카드로만 보냅니다. 계속할까요?' }) as string,
+        message: `${dueWarn}${t('detail.confirm.sendMsgChatOnly', { room, defaultValue: '이 고객은 이메일 주소가 없어 «{{room}}» 방에 청구서 카드로만 보냅니다. 계속할까요?' })}`,
         onConfirm: () => { setAsk(null); p.onSend({ send_email: false, send_chat: true }); },
       });
     } else {
       setAsk({
         title: t('detail.confirm.sendTitle', '청구서 발송') as string,
-        message: (email
+        message: dueWarn + (email
           ? `${t('detail.confirm.sendMsgTo', { email, defaultValue: '{{email}} 로 청구서 메일을 보냅니다. 보낸 뒤에는 되돌릴 수 없습니다. 계속할까요?' })}${ccLine}`
           : t('detail.confirm.sendMsgNoEmail', '이 고객은 이메일 주소가 없어 메일은 나가지 않습니다. 계속할까요?')) as string,
         onConfirm: () => { setAsk(null); p.onSend({ send_email: true, send_chat: false, cc_confirmed: cc }); },
@@ -188,14 +198,25 @@ export default function InvoiceIssuerActions(p: Props) {
         {p.busy.send ? t('detail.send.sending', '보내는 중…') : t('detail.send.action', '발송')}
       </Btn>
     );
-  } else if (p.isOwner && !p.isSplit && live) {
+  } else if (p.payStep) {
+    // 분할이면 아직 안 낸 가장 앞 회차를 이름으로 — 2026-12-15 전에는 분할에 주 버튼이 없어 회차 ⋮ 뿐이었다(그마저 안 눌렸다)
+    const ins = p.payStep.installment;
     primary = (
-      <Btn $primary data-testid="invoice-mark-paid" onClick={p.onMarkPaid} disabled={p.busy.status} title={t('detail.markPaid.hint', '입금 확인 후 결제 완료로 표시') as string}>
+      <Btn $primary data-testid="invoice-mark-paid" onClick={() => p.onMarkPaid(ins)} disabled={p.busy.status} title={t('detail.markPaid.hint', '입금 확인 후 결제 완료로 표시') as string}>
         <CheckIcon size={13} style={{ verticalAlign: '-1px' }} />
-        {t('detail.markPaid.action', '결제 완료')}
+        {ins ? t('quick.markPaidInst', { no: ins.installment_no, defaultValue: '{{no}}차 결제 완료' }) : t('detail.markPaid.action', '결제 완료')}
       </Btn>
     );
   }
+  // 증빙 발행번호 — 결제 완료와 나란히 하는 일이라 머리줄에 같이 선다(Irene 2026-12-15 «병행하는 일»)
+  const rs = p.receiptStep;
+  const receiptBtn = rs ? (
+    <Btn data-testid="invoice-receipt-quick" onClick={() => p.onReceipt(rs)} disabled={p.busy.status}>
+      {rs.kind === 'cash'
+        ? t('quick.cashNo', '현금영수증 번호 입력')
+        : rs.installment ? t('quick.taxNoInst', { no: rs.installment.installment_no, defaultValue: '{{no}}차 세금계산서 발행' }) : t('quick.taxIssue', '세금계산서 발행')}
+    </Btn>
+  ) : null;
 
   // ── 보내기 ▾ ─────────────────────────────────────────────────
   const chatReason = !target ? null
@@ -268,6 +289,7 @@ export default function InvoiceIssuerActions(p: Props) {
     <>
       <Row data-testid="invoice-issuer-actions">
         {primary}
+        {receiptBtn}
         <OverflowMenu items={sendItems} align="start" label={t('detail.sendMenu.label', '보내기') as string}
           triggerLabel={t('detail.sendMenu.label', '보내기') as string} data-testid="invoice-send-menu" />
         {(isDraft || isCanceled) && p.onEdit && (

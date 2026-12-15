@@ -296,7 +296,8 @@
         "hint": "결제 전 발행을 고르면 입금 전이어도 증빙 탭 «발행 필요» 에 올라갑니다. 고객마다 기본값은 Q sale 사업자·증빙 정보에서 정합니다.",
         "issueBeforeDesc": "결제 전 발행 — 외부(홈택스 등)에서 발행한 뒤 발행번호를 입력하세요.",
         "requestedRecipient": "세금계산서를 먼저 받고 싶다는 요청을 전달했습니다."
-      }
+      },
+      "cashNo": "현금영수증 번호"
     },
     "bank": {
       "title": "입금 안내",
@@ -390,7 +391,8 @@
       "sendMsgBoth": "보낼 곳\n· 메일: {{email}}\n· 채팅: «{{room}}» 방\n\n보낸 뒤에는 되돌릴 수 없습니다.",
       "sendBoth": "메일·채팅 모두",
       "sendMailOnly": "메일만",
-      "sendMsgChatOnly": "이 고객은 이메일 주소가 없어 «{{room}}» 방에 청구서 카드로만 보냅니다. 계속할까요?"
+      "sendMsgChatOnly": "이 고객은 이메일 주소가 없어 «{{room}}» 방에 청구서 카드로만 보냅니다. 계속할까요?",
+      "duePassed": "⚠ 결제 기한({{date}})이 이미 지났습니다. 보내면 바로 «연체» 로 보입니다. 아래 «날짜» 에서 기한을 먼저 고칠 수 있어요."
     },
     "markPaid": {
       "action": "결제 완료",
@@ -880,7 +882,9 @@
       "alerts": "송금 알림이 없습니다",
       "completed": "결제 완료 내역이 없습니다",
       "all": "결제 내역이 없습니다"
-    }
+    },
+    "round": "{{no}}차 · {{label}}",
+    "single": "단일"
   },
   "taxInvoices": {
     "title": "증빙",
@@ -1169,7 +1173,8 @@
     "today": "오늘",
     "yesterday": "어제",
     "daysAgo": "{{days}}일 전",
-    "back": "뒤로"
+    "back": "뒤로",
+    "clear": "지우기"
   },
   "public": {
     "loading": "청구서 로드 중...",
@@ -1345,7 +1350,12 @@
     "ownerOnly": "청구서 발행·결제 처리·증빙 표시·삭제는 워크스페이스 대표만 할 수 있어요.",
     "clientNotInProject": "고른 고객이 이 프로젝트에 연결돼 있지 않아요. 프로젝트를 바꾸거나 비워 주세요.",
     "projectNotInWorkspace": "이 워크스페이스의 프로젝트가 아니에요. 다시 골라 주세요.",
-    "clientNotInWorkspace": "이 워크스페이스의 고객이 아니에요. 다시 골라 주세요."
+    "clientNotInWorkspace": "이 워크스페이스의 고객이 아니에요. 다시 골라 주세요.",
+    "cannotChangePaid": "결제된 회차가 있어 취소할 수 없어요. 결제된 회차를 먼저 «결제 취소» 한 뒤 다시 해 주세요.",
+    "cannotCancelPaid": "결제 완료된 회차는 취소할 수 없어요. 먼저 «결제 취소» 해 주세요.",
+    "useInstallmentMarkPaid": "분할 청구서는 회차마다 결제 완료로 표시해 주세요.",
+    "receiptIssueOnce": "«완납 뒤 한 번에» 발행으로 정한 청구서라 회차에는 넣을 수 없어요.",
+    "invoiceTaxIssued": "청구서 전체로 세금계산서가 이미 발행돼 있어요."
   },
   "tax": {
     "defaultLabel": "부가세",
@@ -1454,5 +1464,27 @@
     "reason": {
       "roomShared": "이 고객의 채팅방에 다른 고객이 있어 채팅 카드는 보내지 않았습니다"
     }
+  },
+  "quick": {
+    "markPaid": "결제 완료",
+    "markPaidInst": "{{no}}차 결제 완료",
+    "markPaidInstShort": "{{no}}차 결제",
+    "markPaidConfirm": "결제 완료로 표시",
+    "markPaidMsg": "{{number}} · {{amount}} 입금을 확인했나요? 이 청구서를 결제 완료로 표시합니다.",
+    "markPaidInstMsg": "{{number}} · {{no}}차 «{{label}}» {{amount}} 입금을 확인했나요? 이 회차를 결제 완료로 표시합니다.",
+    "taxNo": "세금계산서 발행번호 입력",
+    "taxIssue": "세금계산서 발행번호 입력",
+    "taxNoInst": "{{no}}차 발행번호 입력",
+    "taxShort": "계산서 번호",
+    "taxShortInst": "{{no}}차 계산서 번호",
+    "cashNo": "현금영수증 번호 입력",
+    "cashShort": "현금영수증",
+    "instTag": "{{no}}차",
+    "failTitle": "처리하지 못했습니다",
+    "invalidState": "그 사이 상태가 바뀌었어요. 화면을 다시 확인해 주세요",
+    "unmarkTitle": "결제 취소",
+    "unmarkInstMsg": "{{no}}차 {{amount}} 결제 완료 표시를 되돌립니다. 받은 돈 기록(매출)에서도 빠집니다.",
+    "unmarkMsg": "{{amount}} 결제 완료 표시를 되돌립니다. 받은 돈 기록(매출)에서도 빠집니다.",
+    "unmarkTaxWarn": "이미 발행한 세금계산서({{no}})가 있습니다. 필요하면 수정세금계산서를 따로 발행하세요."
   }
 }

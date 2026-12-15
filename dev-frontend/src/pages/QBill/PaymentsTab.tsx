@@ -1,9 +1,18 @@
 // 결제 추적 — 회차별 임박/완료 큐 (실 API)
-import { useEffect, useMemo, useState } from 'react';
+//   2026-12-15 (Irene «결제추적에서 눌렀는데 우측패널 열릴 때 왜 전체로 탭이 이동해? … 같은 우측패널 열려야지 · 리스트에도 액션버튼»)
+//   — 줄을 누르면 이 탭 그대로 같은 상세(InvoiceDetailDrawer)가 열린다(?invoice= · 다시 누르면 닫힘).
+//   — 줄마다 결제 완료·발행번호 버튼(InvoiceQuickButtons, 상세와 같은 판정·처리) · 실시간 갱신(§16).
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
+import { joinRoom, leaveRoom, onSocket } from '../../services/socket';
+import { useVisibilityRefresh } from '../../hooks/useVisibilityRefresh';
+import { invoiceViewerOf, invoiceCapsOf } from './invoiceCaps';
+import InvoiceDetailDrawer from './InvoiceDetailDrawer';
+import InvoiceQuickButtons from './InvoiceQuickButtons';
+import { useInvoicePayActions } from './useInvoicePayActions';
 import {
   listInvoices, formatMoney, installmentStatusColor,
   type ApiInstallment, type ApiInvoice,
@@ -23,22 +32,55 @@ interface FlatRow {
 export default function PaymentsTab() {
   const { t } = useTranslation('qbill');
   const navigate = useNavigate();
+  const location = useLocation();
   const { user } = useAuth();
   const businessId = user?.business_id ? Number(user.business_id) : null;
+  const viewer = invoiceViewerOf(user);
+  const caps = invoiceCapsOf(viewer);
   const [tab, setTab] = useState<PaymentTab>('upcoming');
   const [invoices, setInvoices] = useState<ApiInvoice[]>([]);
   const [loading, setLoading] = useState(true);
+  const [reloadKey, setReloadKey] = useState(0);
+  const reload = useCallback(() => setReloadKey((k) => k + 1), []);
 
   useEffect(() => {
     if (!businessId) { setLoading(false); return; }
     let cancelled = false;
-    setLoading(true);
+    // 처음 한 번만 «불러오는 중» — 다시 읽을 때 목록이 사라졌다 나타나면 보던 자리가 흔들린다
+    if (reloadKey === 0) setLoading(true);
     listInvoices(businessId)
       .then(list => { if (!cancelled) setInvoices(list); })
-      .catch(() => { if (!cancelled) setInvoices([]); })
+      .catch(() => { if (!cancelled && reloadKey === 0) setInvoices([]); })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
-  }, [businessId]);
+  }, [businessId, reloadKey]);
+
+  // 실시간 — 다른 창·사람이 결제 완료·발행을 하면 이 목록도 바로(InvoicesTab 과 같은 신호)
+  useVisibilityRefresh(reload);
+  useEffect(() => {
+    if (!businessId) return;
+    let pending: number | null = null;
+    const debounced = () => {
+      if (pending) return;
+      pending = window.setTimeout(() => { pending = null; reload(); }, 250);
+    };
+    joinRoom(`business:${businessId}`);
+    const offs = ['invoice:new', 'invoice:updated', 'invoice:deleted', 'inbox:refresh', 'client:updated'].map((ev) => onSocket(ev, debounced));
+    return () => { if (pending) window.clearTimeout(pending); leaveRoom(`business:${businessId}`); offs.forEach((off) => off()); };
+  }, [businessId, reload]);
+
+  // 같은 상세를 이 탭에서 연다 — ?invoice=:id (다시 누르면 닫힘)
+  const selectedId = useMemo(() => {
+    const n = Number(new URLSearchParams(location.search).get('invoice'));
+    return Number.isFinite(n) && n > 0 ? n : null;
+  }, [location.search]);
+  const setSelected = useCallback((id: number | null) => {
+    const sp = new URLSearchParams(location.search);
+    if (id == null) sp.delete('invoice'); else sp.set('invoice', String(id));
+    navigate(`${location.pathname}${sp.toString() ? `?${sp.toString()}` : ''}`, { replace: true });
+  }, [location.pathname, location.search, navigate]);
+  const selectedInvoice = selectedId ? invoices.find((i) => i.id === selectedId) || null : null;
+  const pay = useInvoicePayActions(() => { reload(); });
 
   const allRows = useMemo(() => buildRows(invoices), [invoices]);
 
@@ -78,20 +120,23 @@ export default function PaymentsTab() {
             <Cell style={{ width: 130 }}>{t('payments.col.due')}</Cell>
             <Cell style={{ width: 130, textAlign: 'right' }}>{t('payments.col.amount')}</Cell>
             <Cell style={{ width: 110 }}>{t('payments.col.status')}</Cell>
+            {caps.canMarkPaid && <Cell style={{ width: 190 }}>{t('payments.col.actions')}</Cell>}
           </ListHead>
           {filtered.map((r, i) => {
             const sc = installmentStatusColor((r.status as any) || 'pending');
             const client = r.invoice.Client || r.invoice.client;
             return (
-              <Row key={`${r.invoice.id}-${r.installment?.id || 'single'}-${i}`} onClick={() => navigate(`/bills?tab=invoices&invoice=${r.invoice.id}`)}>
+              <Row key={`${r.invoice.id}-${r.installment?.id || 'single'}-${i}`} $active={selectedId === r.invoice.id}
+                data-testid={`payments-row-${r.invoice.id}-${r.installment?.installment_no || 0}`}
+                onClick={() => setSelected(selectedId === r.invoice.id ? null : r.invoice.id)}>
                 <Cell style={{ width: 130 }}>
                   <RowNum>{r.invoice.invoice_number}</RowNum>
                 </Cell>
                 <Cell style={{ width: 100 }}>
                   {r.installment ? (
-                    <RoundChip>{r.installment.installment_no}차 · {r.installment.label}</RoundChip>
+                    <RoundChip>{t('payments.round', { no: r.installment.installment_no, label: r.installment.label || '', defaultValue: '{{no}}차 · {{label}}' })}</RoundChip>
                   ) : (
-                    <SingleChip>단일</SingleChip>
+                    <SingleChip>{t('payments.single', '단일')}</SingleChip>
                   )}
                 </Cell>
                 <Cell>
@@ -100,7 +145,7 @@ export default function PaymentsTab() {
                 </Cell>
                 <Cell style={{ width: 130 }}>
                   <DueDate>{r.due_date || '—'}</DueDate>
-                  {r.status === 'overdue' && <Overdue>연체</Overdue>}
+                  {r.status === 'overdue' && <Overdue>{t('payments.filter.overdue', '연체')}</Overdue>}
                 </Cell>
                 <Cell style={{ width: 130, textAlign: 'right' }}>
                   <Amt>{formatMoney(r.amount, r.invoice.currency)}</Amt>
@@ -111,11 +156,27 @@ export default function PaymentsTab() {
                     {t(`detail.installments.status.${r.status}` as any, { defaultValue: r.status })}
                   </StatusBadge>
                 </Cell>
+                {caps.canMarkPaid && (
+                  <Cell style={{ width: 190 }}>
+                    <InvoiceQuickButtons invoice={r.invoice} only={{ installment: r.installment }} busy={pay.busy}
+                      onPay={(inv, ins) => pay.markPaid(inv, ins)}
+                      onReceipt={(inv, st) => pay.openReceipt(inv, st.installment ? st.installment.id : null, st.kind)} />
+                  </Cell>
+                )}
               </Row>
             );
           })}
         </List>
       )}
+
+      {caps.canMarkPaid && pay.dialogs}
+      {/* 청구서 탭과 같은 우측 상세 — 여기서 열고 닫아도 결제 추적 탭에 그대로 있다 */}
+      <InvoiceDetailDrawer
+        invoice={selectedInvoice}
+        onClose={() => setSelected(null)}
+        onChanged={reload}
+        onEdit={viewer === 'recipient' ? undefined : (id) => navigate(`/bills?tab=invoices&invoice=${id}`)}
+      />
     </Wrap>
   );
 }
@@ -174,13 +235,14 @@ const List = styled.div`
 const ListHead = styled.div`
   display: flex; gap: 12px; padding: 10px 16px; background: #F8FAFC; border-bottom: 1px solid #E2E8F0;
   font-size: 0.6875rem; font-weight: 700; color: #64748B; text-transform: uppercase; letter-spacing: 0.4px;
-  min-width: 720px;
+  min-width: 900px;
 `;
-const Row = styled.div`
-  display: flex; gap: 12px; padding: 14px 16px; border-bottom: 1px solid #F1F5F9; align-items: center;
+const Row = styled.div<{ $active?: boolean }>`
+  display: flex; gap: 12px; padding: 14px 16px; border-bottom: 1px solid #F1F5F9; align-items: center; cursor: pointer;
+  background: ${p => (p.$active ? '#F0FDFA' : 'transparent')};
   &:last-child { border-bottom: none; }
-  &:hover { background: #F8FAFC; }
-  min-width: 720px;
+  &:hover { background: ${p => (p.$active ? '#F0FDFA' : '#F8FAFC')}; }
+  min-width: 900px;
 `;
 const Cell = styled.div`flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px;`;
 const RowNum = styled.div`

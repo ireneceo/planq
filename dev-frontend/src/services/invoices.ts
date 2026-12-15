@@ -144,6 +144,8 @@ export interface ApiInvoice {
   //   프론트에서 receipt_type/tax_invoice_status 로 자체 판정하면 옛 데이터·정기청구처럼
   //   receipt_type 이 'none' 인 건에서 큐(대기중)와 상세(발행 대상 아님)가 갈라진다.
   receipt_kind?: 'tax' | 'cash' | null;
+  /** 증빙 발행 알림이 갈 주소(서버 resolveReceiptNotifyEmailSync) — 발행번호 입력 창이 «받는 곳» 을 적는다 */
+  receipt_notify_email?: string | null;
   // 분할 + 세금계산서의 발행 방식 — 서버 receiptsDue.receiptIssueModeOf 판정값(null = 선택 대상 아님).
   //   by: 'client' = 고객 희망 · 'issuer' = 발행자 확정 · null = 기본값. locked_reason 이 있으면 바꿀 수 없다.
   receipt_issue?: {

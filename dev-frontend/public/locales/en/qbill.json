@@ -296,7 +296,8 @@
         "hint": "With \"Before payment\", the invoice shows under \"To issue\" in the Receipts tab even before payment. Set a client default in Q sale business & receipt info.",
         "issueBeforeDesc": "Before payment — issue it externally (e.g. Hometax), then enter the issue number.",
         "requestedRecipient": "We passed on your request to receive the tax invoice first."
-      }
+      },
+      "cashNo": "Cash receipt number"
     },
     "bank": {
       "title": "Bank info",
@@ -390,7 +391,8 @@
       "sendMsgBoth": "Sending to\n· Email: {{email}}\n· Chat: «{{room}}»\n\nThis cannot be undone.",
       "sendBoth": "Email and chat",
       "sendMailOnly": "Email only",
-      "sendMsgChatOnly": "This client has no email address, so the invoice goes only as a card in «{{room}}». Continue?"
+      "sendMsgChatOnly": "This client has no email address, so the invoice goes only as a card in «{{room}}». Continue?",
+      "duePassed": "⚠ The payment due date ({{date}}) has already passed. Once sent it will show as overdue. You can fix the due date under \"Dates\" first."
     },
     "markPaid": {
       "action": "Mark paid",
@@ -880,7 +882,9 @@
       "alerts": "No alerts",
       "completed": "No completed payments",
       "all": "No payments yet"
-    }
+    },
+    "round": "#{{no}} · {{label}}",
+    "single": "Single"
   },
   "taxInvoices": {
     "title": "Receipts",
@@ -1169,7 +1173,8 @@
     "today": "Today",
     "yesterday": "Yesterday",
     "daysAgo": "{{days}}d ago",
-    "back": "Back"
+    "back": "Back",
+    "clear": "Clear"
   },
   "public": {
     "loading": "Loading invoice...",
@@ -1345,7 +1350,12 @@
     "ownerOnly": "Only the workspace owner can issue invoices, mark payments or receipts, or delete them.",
     "clientNotInProject": "This client is not linked to the selected project. Choose another project or leave it empty.",
     "projectNotInWorkspace": "This project is not in this workspace. Please choose again.",
-    "clientNotInWorkspace": "This client is not in this workspace. Please choose again."
+    "clientNotInWorkspace": "This client is not in this workspace. Please choose again.",
+    "cannotChangePaid": "Some installments are already paid, so this cannot be canceled. Undo those payments first, then try again.",
+    "cannotCancelPaid": "A paid installment cannot be canceled. Undo the payment first.",
+    "useInstallmentMarkPaid": "Split invoices are marked paid per installment.",
+    "receiptIssueOnce": "This invoice issues one tax invoice after full payment, so installments cannot take a number.",
+    "invoiceTaxIssued": "A tax invoice has already been issued for the whole invoice."
   },
   "tax": {
     "defaultLabel": "VAT",
@@ -1454,5 +1464,27 @@
     "reason": {
       "roomShared": "Not posted to chat — this customer's room has other customers"
     }
+  },
+  "quick": {
+    "markPaid": "Mark paid",
+    "markPaidInst": "Mark #{{no}} paid",
+    "markPaidInstShort": "#{{no}} paid",
+    "markPaidConfirm": "Mark as paid",
+    "markPaidMsg": "{{number}} · Have you confirmed the {{amount}} payment? This invoice will be marked as paid.",
+    "markPaidInstMsg": "{{number}} · Have you confirmed the {{amount}} payment for installment #{{no}} \"{{label}}\"? This installment will be marked as paid.",
+    "taxNo": "Enter tax invoice number",
+    "taxIssue": "Enter tax invoice number",
+    "taxNoInst": "Tax invoice no. for #{{no}}",
+    "taxShort": "Tax inv. no.",
+    "taxShortInst": "#{{no}} tax inv. no.",
+    "cashNo": "Enter cash receipt number",
+    "cashShort": "Cash receipt",
+    "instTag": "#{{no}}",
+    "failTitle": "Could not complete",
+    "invalidState": "The status changed in the meantime. Please check the screen again.",
+    "unmarkTitle": "Undo payment",
+    "unmarkInstMsg": "Undo the paid mark on installment #{{no}} ({{amount}}). It will also be removed from received payments (revenue).",
+    "unmarkMsg": "Undo the paid mark ({{amount}}). It will also be removed from received payments (revenue).",
+    "unmarkTaxWarn": "A tax invoice ({{no}}) was already issued. Issue an amended tax invoice separately if needed."
   }
 }

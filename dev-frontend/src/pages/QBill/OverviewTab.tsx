@@ -7,8 +7,9 @@ import { useAuth } from '../../contexts/AuthContext';
 import { joinRoom, leaveRoom, onSocket } from '../../services/socket';
 import { useVisibilityRefresh } from '../../hooks/useVisibilityRefresh';
 import { mediaPhone } from '../../theme/breakpoints';
+import { useInvoicePayActions } from './useInvoicePayActions';
 import {
-  listInvoices, getRevenueLedger, formatMoney, updateInvoiceStatus, markInstallmentPaid,
+  listInvoices, getRevenueLedger, formatMoney,
   type ApiInvoice, type ApiInstallment, type RevenueLedger, type Currency,
 } from '../../services/invoices';
 
@@ -36,7 +37,6 @@ export default function OverviewTab() {
   const [ledger, setLedger] = useState<RevenueLedger | null>(null);
   const [loading, setLoading] = useState(true);
   const [reloadKey, setReloadKey] = useState(0);
-  const [confirming, setConfirming] = useState<string | null>(null);
 
   useEffect(() => {
     if (!businessId) { setLoading(false); return; }
@@ -87,23 +87,11 @@ export default function OverviewTab() {
   const topUnpaid = useMemo(() => buildTopUnpaid(invoices), [invoices]);
   const pendingDeposits = useMemo(() => buildPendingDeposits(invoices), [invoices]);
 
-  const handleConfirm = async (item: PendingDeposit) => {
-    if (!businessId || confirming) return;
-    setConfirming(item.key);
-    try {
-      if (item.installment) {
-        await markInstallmentPaid(businessId, item.inv.id, item.installment.id,
-          item.payerName ? { payer_memo: item.payerName } : {});
-      } else {
-        await updateInvoiceStatus(businessId, item.inv.id, 'paid');
-      }
-      reload();
-    } catch {
-      // 실패 시 reload 로 최신 상태 재조회 (낙관적 제거 없음)
-      reload();
-    } finally {
-      setConfirming(null);
-    }
+  // 입금 확인 — 목록·상세와 같은 처리 한 벌(금액·회차를 적고 묻는다 · 실패는 이유를 보인다, 2026-12-15 Fable 점검 ⑧)
+  const pay = useInvoicePayActions(() => { reload(); });
+  const handleConfirm = (item: PendingDeposit) => {
+    if (!businessId || pay.busy) return;
+    pay.markPaid(item.inv, item.installment || null, item.payerName || null);
   };
 
   return (
@@ -165,10 +153,10 @@ export default function OverviewTab() {
                     {isOwner ? (
                       <ConfirmBtn
                         type="button"
-                        disabled={confirming === item.key}
+                        disabled={pay.busy}
                         onClick={() => handleConfirm(item)}
                       >
-                        {confirming === item.key
+                        {pay.busy
                           ? t('overview.pendingDeposit.confirming')
                           : t('overview.pendingDeposit.confirm')}
                       </ConfirmBtn>
@@ -241,7 +229,7 @@ export default function OverviewTab() {
           <Panel>
             <PanelHead>
               <PanelTitle>{t('overview.topUnpaid.title')}</PanelTitle>
-              <PanelLink onClick={() => navigate('/bills?tab=invoices&filter=outstanding')}>
+              <PanelLink onClick={() => navigate('/bills?tab=payments')}>
                 {t('overview.topUnpaid.viewAll')}
               </PanelLink>
             </PanelHead>
@@ -297,6 +285,7 @@ export default function OverviewTab() {
           </Panel>
         </SidePanels>
       </ContentGrid>
+      {pay.dialogs}
     </Wrap>
   );
 }
