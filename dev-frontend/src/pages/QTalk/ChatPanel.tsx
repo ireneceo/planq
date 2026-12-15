@@ -3429,7 +3429,7 @@ const SkelMsgBubble = styled.div<{ $width: string; $mine?: boolean }>`
 `;
 
 // Hangouts/Slack 패턴 — 그룹 첫 메시지는 윗 마진 (그룹 간격), 연속(같은 발신자 + 5분 이내) 은
-// 거의 붙어서 나오게 (Irene 명시: 줄간격 좁게). 그룹 시작 12px / 연속 0px.
+// 이름·시간만 숨기고 말풍선끼리 살짝 띄운다 (2026-12-15 Irene «들러붙어 … 조금 떨어지게, 시간만 안 나오게»).
 const MessageItem = styled.div<{ $continuation?: boolean; $selected?: boolean; $flashing?: boolean; $pinned?: boolean; $clickable?: boolean; $mine?: boolean }>`
   position: relative;
   display: flex;
@@ -3441,8 +3441,8 @@ const MessageItem = styled.div<{ $continuation?: boolean; $selected?: boolean; $
   gap: 12px;
   align-items: flex-start;
   /* #209 — 같은 발신자 연속 메시지(이름·시간 헤더 없음)는 한 덩어리로 붙인다.
-     비연속은 28px(옛 flex gap 16 + margin 12 과 동일), 연속은 0 + 좌우 padding 만 */
-  margin-top: ${(p) => (p.$continuation ? '0' : '28px')};
+     비연속은 28px(옛 flex gap 16 + margin 12 과 동일), 연속은 6px — 말풍선이 붙지 않게(2026-12-15) */
+  margin-top: ${(p) => (p.$continuation ? '6px' : '28px')};
   padding: ${(p) => (p.$continuation ? '1px 6px' : '4px 6px')};
   margin-left: -6px;
   margin-right: -6px;
@@ -3476,7 +3476,7 @@ const MessageItem = styled.div<{ $continuation?: boolean; $selected?: boolean; $
   /* N+93 (#7) — 모바일: 간격 압축으로 채팅 더 많이 보이게 */
   @media (max-width: 640px) {
     gap: 8px;
-    margin-top: ${(p) => (p.$continuation ? '0' : '24px')};   /* 옛 gap 16 + margin 8 */
+    margin-top: ${(p) => (p.$continuation ? '6px' : '24px')};   /* 옛 gap 16 + margin 8 · 연속 6px(붙지 않게) */
     padding: ${(p) => (p.$continuation ? '0 6px' : '2px 6px')};
   }
 `;
