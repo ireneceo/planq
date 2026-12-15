@@ -378,9 +378,13 @@ const TaskCreateForm: React.FC<TaskCreateFormProps> = ({
 
   const invalid = !title.trim() || (isRequest && !assigneeId);
   // 담당자는 컨펌자가 될 수 없다(서버 assignee_cannot_be_reviewer) — 담당자를 바꾸면 그 사람은 컨펌자 칸에서 빠진다.
-  const reviewerIds = reviewerPick.filter((id) => id !== assigneeId);
+  // 업무요청이면 서버가 나(요청자)를 컨펌자로 자동으로 넣는다(task_actions.createTask isRequest) — 화면에도 지울 수 없는 칩으로 보이고,
+  //   저장 뒤 따로 붙이지 않는다(이미 있어 409 already_reviewer → «컨펌자를 못 붙였어요» 부분 실패가 났다).
+  //   (2026-12-15 Irene «업무요청할 때 내가 컨펌자에 들어가 있는게 덜 헷갈릴 것 같아»)
+  const autoMeReviewer = isRequest && myId != null;
+  const reviewerIds = reviewerPick.filter((id) => id !== assigneeId && !(autoMeReviewer && id === myId));
   // 한 사람 한 역할 — 나(작성자)·담당자·컨펌자는 참조로 못 넣는다(서버 409 already_named)
-  const collaboratorIds = collabPick.filter((id) => id !== assigneeId && !reviewerIds.includes(id)).slice(0, 10);
+  const collaboratorIds = collabPick.filter((id) => id !== assigneeId && !reviewerIds.includes(id) && !(autoMeReviewer && id === myId)).slice(0, 10);
   const watcherIds = watcherPick.filter((id) => id !== assigneeId && id !== myId && !reviewerIds.includes(id) && !collaboratorIds.includes(id));
 
   const submit = async () => {
@@ -535,20 +539,27 @@ const TaskCreateForm: React.FC<TaskCreateFormProps> = ({
             <AddOptLabel>{t('collab.createLabel', '함께 하는 사람')}</AddOptLabel>
             <TaskWatcherSelect businessId={bizId ? Number(bizId) : null} myId={myId} value={collaboratorIds}
               placeholder={t('collab.placeholder', '선택 — 이 일을 같이 하는 사람') as string}
-              excludeIds={[assigneeId, ...reviewerIds, ...watcherIds]} onChange={setCollabIds} />
+              excludeIds={[assigneeId, ...reviewerIds, ...watcherIds, ...(autoMeReviewer ? [myId] : [])]} onChange={setCollabIds} />
           </AddOptField>
           <AddOptField data-field="reviewers" data-testid="task-add-reviewers" style={{ flex: '1 1 200px' }}>
             <AddOptLabel>{t('add.reviewers', '컨펌자')}</AddOptLabel>
-            <PlanQSelect<true> size="sm" isMulti isClearable isSearchable
+            <PlanQSelect<true> size="sm" isMulti isClearable={reviewerIds.length > 0} isSearchable
               placeholder={t('add.reviewersPh', '선택 — 끝내기 전에 확인할 사람') as string}
-              value={reviewerIds.map((id) => ({
-                value: String(id),
-                label: (members.find((m) => m.user_id === id)?.name || externals.find((e) => e.user_id === id)?.name || '-')
-                  + (id === myId ? t('detail.meSuffix', ' (나)') : ''),
-              }))}
-              onChange={(v) => setReviewerIds((v || []).map((o) => Number(o.value)))}
+              value={[
+                ...(autoMeReviewer ? [{
+                  value: String(myId),
+                  label: (members.find((m) => m.user_id === myId)?.name || '-') + t('add.reviewerMeAuto', ' (나 · 요청자)'),
+                  isFixed: true,
+                }] : []),
+                ...reviewerIds.map((id) => ({
+                  value: String(id),
+                  label: (members.find((m) => m.user_id === id)?.name || externals.find((e) => e.user_id === id)?.name || '-')
+                    + (id === myId ? t('detail.meSuffix', ' (나)') : ''),
+                })),
+              ]}
+              onChange={(v) => setReviewerIds((v || []).map((o) => Number(o.value)).filter((id) => !(autoMeReviewer && id === myId)))}
               options={[
-                ...members.filter((m) => m.user_id !== assigneeId)
+                ...members.filter((m) => m.user_id !== assigneeId && !(autoMeReviewer && m.user_id === myId))
                   .map((m) => ({ value: String(m.user_id), label: m.name + (m.user_id === myId ? t('detail.meSuffix', ' (나)') : '') })),
                 ...externals.filter((e) => e.user_id !== assigneeId && !members.some((m) => m.user_id === e.user_id))
                   .map((e) => ({ value: String(e.user_id), label: e.name, icon: <PartnerKindBadge kind={e.kind} size="xs" /> })),

@@ -56,6 +56,7 @@ export interface PlanQSelectOption {
   subline?: string;     // 둘째 줄 — 제목 아래 작은 글씨(예: 문서의 작성자 · 작성일 · 프로젝트)
   icon?: React.ReactNode; // 아이콘/국기 등
   isDisabled?: boolean;
+  isFixed?: boolean;    // 여러 개 고르기에서 지울 수 없는 칩(× 숨김) — 예: 업무요청의 «나(요청자)» 컨펌자. 지우기 막기는 호출부 onChange 가 다시 붙여서 한다
 }
 
 interface PlanQSelectProps<IsMulti extends boolean = false>
@@ -290,14 +291,17 @@ function buildStyles(
       borderRadius: 6,
       padding: '2px 4px',
     }),
-    multiValueLabel: (base) => ({
+    multiValueLabel: (base, state) => ({
       ...base,
       color: C.primary700,
       fontSize: rem(fontSizePx - 1),
       fontWeight: 500,
+      // 고정 칩은 뜻(«나 · 요청자»)이 꼬리에 있다 — 좁은 칸(폰 2열)에서 «…» 로 잘리지 않게 줄을 바꾼다
+      ...((state.data as PlanQSelectOption | undefined)?.isFixed ? { whiteSpace: 'normal', overflow: 'visible', textOverflow: 'clip' } : {}),
     }),
-    multiValueRemove: (base) => ({
+    multiValueRemove: (base, state) => ({
       ...base,
+      ...((state.data as PlanQSelectOption | undefined)?.isFixed ? { display: 'none' } : {}),
       color: C.primary600,
       borderRadius: 4,
       '&:hover': {
