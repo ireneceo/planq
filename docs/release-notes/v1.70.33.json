@@ -1,0 +1,82 @@
+{
+  "version": "1.70.33",
+  "date": "2026-12-15",
+  "_auto": true,
+  "_range": "6866005c..2cb3aa41",
+  "summary": {
+    "ko": "근태 통계 달력·기록기 확장과 Cue AI 추가 구매, 한도 안내 개선",
+    "en": "Expanded attendance calendar & log views, easier Cue AI add-ons, and smarter usage guidance"
+  },
+  "items": [
+    {
+      "ko": {
+        "title": "근태 통계 달력 보기 추가",
+        "body": "근태 통계에 한 달 달력 보기가 생겼습니다. 팀은 날짜별 인원·시간·지각·휴가를, 개인은 출퇴근·근무·표지를 한눈에 보고, 날짜를 누르면 그날 기록부로 바로 이동할 수 있습니다."
+      },
+      "en": {
+        "title": "New calendar view in attendance stats",
+        "body": "A monthly calendar view is now available in attendance stats. See team members, hours, tardiness, and leave by day, or each person’s in/out times and work marks, and jump straight to that day’s log by tapping a date."
+      }
+    },
+    {
+      "ko": {
+        "title": "출퇴근 기록기: 필터·기간별 묶어 보기",
+        "body": "근태 통계의 출퇴근 기록기에서 필터와 일·주·월·기간별 묶어 보기가 가능해졌습니다. 원하는 기간과 조건만 골라 기록부와 CSV를 더 쉽게 정리할 수 있습니다."
+      },
+      "en": {
+        "title": "Attendance log: filters and flexible periods",
+        "body": "In attendance stats, the in/out log now supports filters and daily/weekly/monthly/custom period grouping. You can focus on just the records you need and export cleaner CSV files."
+      }
+    },
+    {
+      "ko": {
+        "title": "Cue AI 200회 추가 구매 묶음",
+        "body": "Cue에서 AI를 200회씩 추가 구매할 수 있는 묶음이 생겼습니다(₩5,000/$5). 한도에 걸리면 필요한 최소 횟수만 결제되도록 처리됩니다."
+      },
+      "en": {
+        "title": "New 200-use Cue AI add-on pack",
+        "body": "You can now buy Cue AI in 200-use add-on packs (₩5,000/$5). When you hit your limit, only the minimum number of extra uses needed will be charged."
+      }
+    },
+    {
+      "ko": {
+        "title": "AI가 처리한 문의도 ‘승인’으로 정리",
+        "body": "문의 자동 처리에서 AI가 처리한 건도 관리자 [승인]과 같은 방식으로 승인됩니다. 처리된 문의에는 «AI 승인» 표시가 붙고, 첫 답장은 그대로 보관됩니다."
+      },
+      "en": {
+        "title": "AI-handled inquiries now show as approved",
+        "body": "In automated inquiry handling, AI-processed cases are now approved the same way as manual approvals. These inquiries are marked as “AI approved,” and the first reply is kept as is."
+      }
+    },
+    {
+      "ko": {
+        "title": "한도에 걸리면 ‘돈 안 드는 방법’부터 안내",
+        "body": "한도에 가까워지면 오래된 파일 기간 정리, Drive 정리, AI 없이 쓰기, 프리랜서 등록 등 비용이 들지 않는 방법을 먼저 안내해 드립니다."
+      },
+      "en": {
+        "title": "When nearing limits, we suggest free options first",
+        "body": "As you approach usage limits, we now guide you to free options first, such as cleaning up old files by period, organizing Drive, using features without AI, or registering freelancers."
+      }
+    },
+    {
+      "ko": {
+        "title": "근태 달력 지각 표지 모바일 가독성 개선",
+        "body": "모바일에서 긴 지각 표지가 칸 밖으로 넘치지 않도록, 칸 폭에 맞춰 말줄임 처리했습니다."
+      },
+      "en": {
+        "title": "Better tardiness labels on mobile attendance calendar",
+        "body": "On mobile, long tardiness labels in the attendance calendar now truncate within the cell instead of overflowing, improving readability."
+      }
+    },
+    {
+      "ko": {
+        "title": "그 밖의 개선",
+        "body": "연장 근무 기준을 근무 일정에 맞게 계산하도록 바로잡았습니다. 메일 작성 시 첨부 파일 칸을 본문 위로 옮기고, 붙인 파일을 접힌 줄 아래 칩으로 보여 헷갈리지 않게 했습니다. Cue 답변의 서식·복사 값·불필요한 예시 출력도 다듬었습니다."
+      },
+      "en": {
+        "title": "Other improvements",
+        "body": "Overtime is now calculated based on each work schedule. In email compose, attachments are shown above the body and as chips under the folded line to reduce confusion. Cue replies now render formatting correctly, separate copyable values, and avoid unnecessary examples."
+      }
+    }
+  ]
+}
