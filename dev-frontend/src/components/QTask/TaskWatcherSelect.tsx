@@ -25,9 +25,11 @@ interface Props {
   variant?: 'box' | 'inline';
   placeholder?: string;
   onChange: (nextIds: number[]) => void;
+  /** 방금 «+ 항목 추가» 로 꺼낸 칸 — 고르기 메뉴를 바로 연다 */
+  autoOpen?: boolean;
 }
 
-export default function TaskWatcherSelect({ businessId, value, excludeIds = [], names = {}, myId, disabled, variant = 'box', placeholder, onChange }: Props) {
+export default function TaskWatcherSelect({ businessId, value, excludeIds = [], names = {}, myId, disabled, variant = 'box', placeholder, onChange, autoOpen }: Props) {
   const { t } = useTranslation('qtask');
   const [cands, setCands] = useState<Candidate[]>(() => (businessId ? cache.get(businessId) || [] : []));
   useEffect(() => {
@@ -56,7 +58,7 @@ export default function TaskWatcherSelect({ businessId, value, excludeIds = [], 
   const excluded = new Set(excludeIds.filter((x): x is number => x != null).map(Number));
   return (
     <PlanQSelect<true> size="sm" variant={variant} isMulti isClearable={false} isSearchable
-      isDisabled={disabled}
+      isDisabled={disabled} {...(autoOpen ? { openMenuOnFocus: true } : {})}
       placeholder={placeholder ?? (t('watchers.placeholder', '선택 — 알아야 하거나 일부 도울 사람') as string)}
       value={value.map((id) => ({ value: String(id), label: nameOf(id) + me(id) }))}
       onChange={(v) => onChange((v || []).map((o) => Number(o.value)))}

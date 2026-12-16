@@ -27,9 +27,11 @@ interface Props {
   watcherIds: number[];
   /** 저장이 끝나면 부모가 워크플로를 다시 읽는다 */
   onChanged: () => void;
+  /** 방금 «+ 항목 추가» 로 꺼낸 칸 — 고르기 메뉴를 바로 연다 */
+  autoOpen?: boolean;
 }
 
-export default function TaskCollaboratorsField({ taskId, businessId, myId, rows, canManage, excludeIds, watcherIds, onChanged }: Props) {
+export default function TaskCollaboratorsField({ taskId, businessId, myId, rows, canManage, excludeIds, watcherIds, onChanged, autoOpen }: Props) {
   const { t } = useTranslation('qtask');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -76,7 +78,7 @@ export default function TaskCollaboratorsField({ taskId, businessId, myId, rows,
       <TaskWatcherSelect variant="inline" businessId={businessId} myId={myId} disabled={!canManage || busy}
         placeholder={(canManage ? t('collab.placeholder', '선택 — 이 일을 같이 하는 사람') : t('collab.empty', '없음')) as string}
         value={rows.map((r) => r.user_id)} names={Object.fromEntries(rows.map((r) => [r.user_id, r.user?.name || '']))}
-        excludeIds={excludeIds} onChange={change} />
+        excludeIds={excludeIds} onChange={change} autoOpen={autoOpen} />
       {canManage && watcherIds.length > 0 && (
         <Hint>{t('collab.fromWatcherHint', '참조자를 고르면 참조에서 옮겨져요')}</Hint>
       )}

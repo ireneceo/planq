@@ -31,9 +31,11 @@ interface Props {
   onDictAdd: (tag: TaskTagLite) => void;
   /** 업무 상세의 속성 줄에서는 테두리 없는 inline 모양 (PlanQSelect variant) */
   variant?: 'box' | 'inline';
+  /** 방금 «+ 항목 추가» 로 꺼낸 칸 — 고르기 메뉴를 바로 연다 */
+  autoOpen?: boolean;
 }
 
-const TagPicker: React.FC<Props> = ({ bizId, dict, value, disabled, onChange, onDictAdd, variant }) => {
+const TagPicker: React.FC<Props> = ({ bizId, dict, value, disabled, onChange, onDictAdd, variant, autoOpen }) => {
   const { t } = useTranslation('qtask');
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
@@ -63,7 +65,7 @@ const TagPicker: React.FC<Props> = ({ bizId, dict, value, disabled, onChange, on
     <>
       <PlanQSelect size="sm" variant={variant} isMulti isClearable isSearchable
         creatable
-        isDisabled={disabled || busy}
+        isDisabled={disabled || busy} {...(autoOpen ? { openMenuOnFocus: true } : {})}
         isLoading={busy}
         placeholder={t('detail.meta.tagsPh', '태그 선택') as string}
         value={value.map(tg => ({ value: String(tg.id), label: tg.name }))}

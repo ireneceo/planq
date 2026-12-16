@@ -594,7 +594,19 @@
       "toggleClose": "Hide",
       "toggleDue": "Due {{date}}",
       "toggleReviewers": "{{count}} {{count, plural(one: reviewer; other: reviewers)}}",
-      "boardRequestedOn": "Board request"
+      "boardRequestedOn": "Board request",
+      "addField": "Add field",
+      "addFieldAria": "Add a field to this task",
+      "add": {
+        "collaborators": "Collaborators — people working on this with you",
+        "reviewers": "Reviewers — who checks before it's done",
+        "watchers": "CC — people who should stay informed",
+        "tags": "Tags",
+        "reminder": "Due reminder — notify before the due date",
+        "milestone": "Milestone — highlight on the timeline",
+        "security": "Visibility & security level",
+        "recur": "Repeat — recreate on a schedule"
+      }
     },
     "description": "Description",
     "descriptionSelf": "My work notes",

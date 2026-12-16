@@ -54,14 +54,14 @@ type Props = {
   /** 'start' = 트리거 왼쪽 끝에 맞춘다(줄 왼쪽의 트리거). 기본 'end' */
   align?: 'end' | 'start';
   /** 'ghost' = 테두리·배경 없는 회색 아이콘 — 입력줄의 📎·😊 같은 줄에 설 때(크기도 입력줄 버튼 규격 36 / ≤1024 44). 기본 'outline' */
-  triggerVariant?: 'outline' | 'ghost';
+  triggerVariant?: 'outline' | 'ghost' | 'text';
   className?: string;
   'data-testid'?: string;
 };
 
 export default function OverflowMenu({ items, label, triggerLabel, triggerIcon, triggerActive, placement, align, triggerVariant = 'outline', className, ...rest }: Props) {
   const { open, toggle, close, pos, style: menuStyle, wrapRef, panelRef } = usePopoverAnchor({ placement, align });
-  const T = triggerVariant === 'ghost' ? GhostTrigger : Trigger;
+  const T = triggerVariant === 'ghost' ? GhostTrigger : triggerVariant === 'text' ? TextTrigger : Trigger;
 
   if (items.length === 0) return null;
 
@@ -78,7 +78,9 @@ export default function OverflowMenu({ items, label, triggerLabel, triggerIcon, 
         title={label}
         onClick={toggle}
       >
-        {triggerLabel ? (
+        {triggerVariant === 'text' ? (
+          <>{triggerIcon}<span>{triggerLabel || label}</span></>
+        ) : triggerLabel ? (
           <TriggerText>{triggerLabel}</TriggerText>
         ) : triggerIcon ? (
           <>{triggerIcon}{triggerActive && <TriggerDot aria-hidden="true" />}</>
@@ -151,6 +153,16 @@ const GhostTrigger = styled.button<{ $open: boolean; $active: boolean }>`
   &:hover{background:#F1F5F9;color:#0F172A;}
   &:focus-visible{outline:2px solid #14B8A6;outline-offset:2px;}
   @media (max-width: 1024px){ width:44px;height:44px; }
+`;
+// 'text' = 테두리 없는 글자 버튼(아이콘 + 글자) — 업무 상세 «+ 항목 추가»(2026-12-16 Fable 설계). 높이 32 / 폰 40.
+const TextTrigger = styled.button<{ $open: boolean; $active: boolean }>`
+  display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 6px;margin-left:-6px;
+  border:none;border-radius:6px;background:${p => (p.$open ? '#F0FDFA' : 'transparent')};
+  font-size:0.75rem;font-weight:600;font-family:inherit;cursor:pointer;
+  color:${p => (p.$open ? '#0F766E' : '#64748B')};
+  &:hover{color:#0F766E;background:#F0FDFA;}
+  &:focus-visible{outline:2px solid #14B8A6;outline-offset:1px;}
+  @media (max-width: 640px){ height:40px; }
 `;
 // 기본값이 아닌 값이 골라져 있음 — 아이콘 오른쪽 위 점
 const TriggerDot = styled.span`
