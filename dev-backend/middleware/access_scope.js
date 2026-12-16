@@ -298,11 +298,13 @@ function participantOnlyScope(scope) {
 async function canAccessConversation(userId, conversation, scope) {
   if (!conversation) return false;
   if (!scope) scope = await getUserScope(userId, conversation.business_id);
-  if (scope?.isPlatformAdmin && isMemberOrAbove(scope)) return true;
-  // 안내방 — 주인 한 사람만(참여자 행과 무관 · 위 foreignSupportRoomIds)
+  // 안내방 — 주인 한 사람만(참여자 행과 무관 · 위 foreignSupportRoomIds). ★ 플랫폼 관리자 통과보다 먼저 본다(2026-12-16):
+  //   관리자가 남의 안내방을 보는 길은 /api/admin/support/* 하나다. 여기서 통과시키면 관리자 계정 Q talk 에 멤버 수만큼 «PlanQ» 방이
+  //   뜨고(목록) 메시지 라우트(scope 없이 부름)는 403 이라 열면 에러였다(Irene 12-16 «안내 채팅이 4개 … 에러나서 나오지도 않아»).
   let ch = conversation.channel_type;
   if (ch === undefined) ch = (await Conversation.findByPk(conversation.id, { attributes: ['channel_type'] }))?.channel_type;
   if (ch === PLATFORM_CHANNEL) return isSupportRoomOwner(userId, conversation.id);
+  if (scope?.isPlatformAdmin && isMemberOrAbove(scope)) return true;
   if (isMemberOrAbove(scope)) {
     if (scope.isPlatformAdmin) return true;
     if (participantOnlyScope(scope)) return isConversationParticipant(userId, conversation.id);
@@ -329,7 +331,17 @@ async function canAccessConversation(userId, conversation, scope) {
 async function conversationListWhere(userId, businessId, scope) {
   if (!scope) scope = await getUserScope(userId, businessId);
   if (isMemberOrAbove(scope)) {
-    if (scope.isPlatformAdmin) return { business_id: businessId };
+    if (scope.isPlatformAdmin) {
+      // 전부 보되 남의 안내방은 뺀다 — canAccessConversation 과 같은 선(내 안내방만). 2026-12-16
+      const own = (await sequelize.query(
+        'SELECT conversation_id FROM support_rooms WHERE business_id = :b AND user_id = :u',
+        { replacements: { b: Number(businessId) || 0, u: Number(userId) || 0 }, type: sequelize.QueryTypes.SELECT },
+      )).map((r) => Number(r.conversation_id));
+      return {
+        business_id: businessId,
+        [Op.and]: [{ [Op.or]: [notPlatformConversation(), ...(own.length ? [{ id: { [Op.in]: own } }] : [])] }],
+      };
+    }
     // 사적 대화방(isPrivateConversation 의 SQL 판)은 내가 참여한 것만 — 그 밖은 종전대로 전부.
     let mine = (await ConversationParticipant.findAll({
       where: { user_id: userId }, attributes: ['conversation_id'],

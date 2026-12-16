@@ -127,6 +127,19 @@ const HOURS = (h) => new Date(Date.now() - h * 3600 * 1000);
     const [, lst] = await api(owner.tok, 'GET', `/api/conversations/${WS}`);
     const ownerSees = ((lst && lst.data) || []).map((c) => Number(c.id));
     check('대표 대화 목록에 멤버 안내방 없음 · 자기 방은 있음', !ownerSees.includes(mConv) && ownerSees.includes(convId), `목록 ${ownerSees.length}개`);
+    // ①-d 플랫폼 관리자 계정도 Q talk 에선 남의 안내방을 못 본다 — 관리자 화면(/api/admin/support/*)으로만 (2026-12-16 Irene «안내 채팅 4개 · 에러»)
+    const adm = await login('admin');
+    const [pa0, la] = await api(adm.tok, 'GET', `/api/conversations/${WS}`);
+    const admSees = ((la && la.data) || []).map((c) => Number(c.id));
+    const admPlatform = ((la && la.data) || []).filter((c) => c.channel_type === 'platform').length;
+    check('플랫폼 관리자 대화 목록에 남의 안내방 0', pa0 === 200 && admPlatform === 0 && !admSees.includes(mConv) && !admSees.includes(convId), `${pa0} 안내방 ${admPlatform}개 · 목록 ${admSees.length}개`);
+    check('양성 대조: 플랫폼 관리자 목록에 다른 방은 있다', admSees.length > 0, `${admSees.length}개`);
+    const [pa2] = await api(adm.tok, 'GET', `/api/conversations/${WS}/${mConv}`);
+    check('플랫폼 관리자 → 멤버 안내방 상세 막힘', pa2 === 403 || pa2 === 404, `status ${pa2}`);
+    const [pa3] = await api(adm.tok, 'PUT', `/api/conversations/${WS}/${mConv}/read`);
+    check('플랫폼 관리자 → 멤버 안내방 읽음 표시(참여자 행 만들기) 막힘', pa3 === 403 || pa3 === 404, `status ${pa3}`);
+    const [pa4] = await api(adm.tok, 'GET', `/api/admin/support/rooms/${WS}?user=${member.id}`);
+    check('관리자 화면 길은 그대로 200', pa4 === 200, `status ${pa4}`);
     // 검색 — 멤버 방에만 있는 낱말
     const secret = `확인용멤버비밀${Date.now() % 100000}`;
     const [sw] = await api(member.tok, 'POST', `/api/projects/conversations/${mConv}/messages`, { content: `[확인용] ${secret}` });
