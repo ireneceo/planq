@@ -39,3 +39,12 @@ paths:
 - 보통 로그인 = 이 기기 다른 계정 정리(공용 PC). 계정 추가는 `POST /api/auth/accounts/add-intent`(접속 토큰) 가 남긴 `rt_add` 가 있을 때만. 쿠키가 안 오는 콜백(애플 form_post)은 `rt_solo` 로 다음 요청에서 마저 판정.
 - `/refresh` 는 창이 실어 온 `user_id` 가 지금 계정과 다르면 409 `account_stale`(회전·이미지 쿠키 없음). 전환 문은 `/switch` 하나.
 - 푸시는 기기 주소 × 사람 UNIQUE — 다른 사람 행 유지 판정은 `device_proof`(본인 포함)만. 회귀: dev-backend 실호출 시험 37건(방 d5609fe9 기록).
+
+## 이메일 6자리 코드 로그인 (2026-12-16 · 설계 `docs/EMAIL_CODE_LOGIN_DESIGN.md` · Fable 설계 FIX 6건)
+> Irene: *"비번 쓰는 방식 말고 이메일로 … 코드를 보내는 방식"* → «권고대로»(코드 방식 · 추가만 · 비번·구글·애플 유지 · 링크 아님 · 패스키는 다음).
+- 판정은 `services/loginCode.js` 한 곳, 라우트 `routes/auth_login_code.js`(`/api/auth/login-code/request|verify`), 세션은 `issueLoginSession(method:'email_code')`. 표 `login_codes`(원문 저장 0).
+- 요청은 **가입 여부와 상관없이 같은 200** — DB·메일은 응답 **뒤**(setImmediate). 확인 실패는 **한 가지 401 `login_code_invalid`**(없음·만료·씀·잠김·틀림·정지 구별 없음 — 사유는 감사에만).
+- 오답 세기는 **조건부 UPDATE 하나**(동시 요청 경합) · 행당 5회 · **사람당 24시간 오답 10회면 코드 로그인만 쉼**(비번·OAuth 그대로) · IP 한도는 `middleware/security.js`(`/api/auth/login` 한도는 `/login-code` 에 안 걸린다 — 따로 붙였다).
+- **이메일 인증 전 계정을 코드로 처음 증명하면** 그 전 세션 전부 끊고 비밀번호도 무효(`claimUnverifiedAccount` — 남이 그 주소로 먼저 가입해 둔 계정 가로채기 방지). OAuth 전용 표식은 그대로.
+- 살아 있는 코드는 **비번 재설정·이메일 변경 때 `revokeForUser`** · 확인 때 «보낸 주소 == 지금 주소». 비밀번호·이메일을 바꾸는 새 문을 만들면 같이 부른다.
+- 운영 `scripts/migrate-login-codes.js`(배포 슬롯 등록, PM2 reload 앞). 운영 앞단이 CDN 없이 nginx 직접인지(2026-12-16 응답 헤더로 확인 — `trust proxy 1` 이 맞다) — 앞에 CDN 을 두면 IP 한도부터 다시 본다.

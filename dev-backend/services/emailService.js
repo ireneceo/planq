@@ -2199,7 +2199,7 @@ async function sendTermsNoticeEmail({ to, name, lang, userId, effectiveOn, templ
 
 module.exports = {
   sendTrialRefundDoneEmail,
-  MAIL_FONT_STACK,
+  MAIL_FONT_STACK, emailWrap, escapeHtml, mailLang,   // 따로 둔 메일 모듈(loginCodeMail)이 같은 껍데기를 쓴다
   sendEmail, emailSendingDisabled, isSingleAddress,
   sendEventInviteEmail,
   sendInviteEmail, normalizeInviteMessage, sendPostShareEmail, sendEntityShareEmail, sendSignatureRequestEmail, sendSignatureOtpEmail,

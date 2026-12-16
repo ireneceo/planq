@@ -1003,6 +1003,9 @@ sync_database() {
   # 2026-10-02 #424 근무일·휴일 — businesses.holiday_country + workspace_holidays 표(멱등, 백필 없음).
   #   모델이 선언하므로 PM2 reload 전(없으면 워크스페이스 조회·my-week 가 500).
   prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-workspace-holidays.js 2>&1 | tail -5"
+  # 2026-12-16 이메일 6자리 코드 로그인 — login_codes 표(멱등). PM2 reload 앞(모델이 표를 선언). docs/EMAIL_CODE_LOGIN_DESIGN.md
+  prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-login-codes.js 2>&1 | grep -E 'migrate-login-codes' | tail -3" \
+    || error "login_codes 표 만들기 실패 — node scripts/migrate-login-codes.js"
   # 2026-09-23 「지금 결제하면 1개월 추가」 — subscriptions.bonus_months INT NOT NULL DEFAULT 0.
   #   ★ 반드시 PM2 reload **앞**. 모델이 이 컬럼을 선언하므로 컬럼 없이 새 백엔드가 뜨면
   #     markPaymentPaid / createPendingSubscription 이 ER_BAD_FIELD_ERROR 로 죽는다(결제 전멸).

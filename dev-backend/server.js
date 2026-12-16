@@ -468,6 +468,8 @@ require('./models');
 app.use('/api/auth', require('./routes/auth'));
 // 한 기기 여러 계정 — 목록·전환·추가 의도 (docs/MULTI_ACCOUNT_DESIGN.md · 쿠키 path /api/auth 안)
 app.use('/api/auth', require('./routes/auth_accounts'));
+// 이메일 6자리 코드 로그인(2026-12-16 · docs/EMAIL_CODE_LOGIN_DESIGN.md) — 한도는 middleware/security.js
+app.use('/api/auth', require('./routes/auth_login_code'));
 // dev-login(상황판 «시험 계정으로 열기») — 개발서버에서만 마운트. 꺼지면 라우트가 없다(404). 계약 ~/dev-server/kit/DEV-LOGIN.md
 if (require('./services/devLogin/verify').devLoginEnabled()) {
   app.use('/api/auth', require('./routes/auth_dev_login'));

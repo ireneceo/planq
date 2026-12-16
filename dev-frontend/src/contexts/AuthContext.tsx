@@ -125,6 +125,8 @@ interface AuthContextType {
   isAuthenticated: boolean;
   isLoading: boolean;
   login: (email: string, password: string, remember?: boolean) => Promise<boolean>;
+  // 이메일 6자리 코드 로그인(docs/EMAIL_CODE_LOGIN_DESIGN.md) — 실패는 한 가지(false)
+  loginWithCode: (challenge: string, code: string, remember?: boolean) => Promise<boolean>;
   register: (name: string, email: string, password: string, businessName: string, opts?: { terms_accepted?: boolean; privacy_accepted?: boolean; invite_token?: string; plan_code?: string }) => Promise<boolean>;
   /** flush:false — 계정 삭제 뒤처럼 대기 중인 자동저장을 보내면 안 되는 경우(확인도 건너뛴다)
    *  discardUnsaved — 로그아웃 확인창에서 "버리고 로그아웃" 을 고른 경우 */
@@ -971,6 +973,25 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     return false;
   };
 
+  // 이메일 코드 로그인 — 세션 받는 모양은 비번 로그인과 같다(서버도 같은 issueLoginSession).
+  const loginWithCode = async (challenge: string, code: string, remember: boolean = true): Promise<boolean> => {
+    const clientKind = detectClientKind();
+    const res = await fetch('/api/auth/login-code/verify', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Client-Kind': clientKind },
+      credentials: 'include',
+      body: JSON.stringify({ challenge, code, remember, client_kind: clientKind }),
+    });
+    if (res.status === 429) throw new Error('too_many_code_attempts');
+    if (!res.ok) return false;
+    const result = await res.json().catch(() => null);
+    if (!result?.success || !result.data) return false;
+    setAccessToken(result.data.token);
+    setUser(normalizeUser(result.data.user));
+    scheduleRefresh();
+    return true;
+  };
+
   const register = async (name: string, email: string, password: string, businessName: string, opts?: { terms_accepted?: boolean; privacy_accepted?: boolean; invite_token?: string; plan_code?: string }): Promise<boolean> => {
     const clientKind = detectClientKind();
     const res = await fetch('/api/auth/register', {
@@ -1179,7 +1200,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   const isAuthenticated = !!user;
 
   return (
-    <AuthContext.Provider value={{ user, isAuthenticated, isLoading, login, register, logout, updateUser, refreshUser, hasRole, switchWorkspace }}>
+    <AuthContext.Provider value={{ user, isAuthenticated, isLoading, login, loginWithCode, register, logout, updateUser, refreshUser, hasRole, switchWorkspace }}>
       {children}
     </AuthContext.Provider>
   );

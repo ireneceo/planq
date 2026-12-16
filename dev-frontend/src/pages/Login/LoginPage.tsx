@@ -11,6 +11,8 @@ import { isNativeApp } from '../../services/native';
 import LangSwitch from '../../components/Common/LangSwitch';
 import { foreignWorkspaceOf, enterWorkspaceLink, splitWorkspaceParam } from '../../utils/workspaceLink';
 import { isAppSurface } from '../../utils/popout';
+import { Form, InputGroup, Input, Button, ErrorMessage, ModeSwitch } from './loginFormParts';
+import EmailCodeLogin from './EmailCodeLogin';
 
 const Container = styled.div`
   /* dvh (dynamic viewport height) — iOS Safari 의 가변 주소창 포함 정확한 화면 높이.
@@ -167,43 +169,8 @@ const RecoverBtn = styled.button`
   &:disabled { opacity: 0.6; cursor: not-allowed; }
 `;
 
-const Form = styled.form`
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-`;
 
-const InputGroup = styled.div`
-  display: flex;
-  flex-direction: column;
-`;
 
-const Input = styled.input`
-  padding: 14px 16px;
-  border: 1px solid #E2E8F0;
-  border-radius: 50px;
-  font-size: 1rem;
-  transition: all 0.2s;
-  width: 100%;
-  box-sizing: border-box;
-  background: #F8FAFC;
-  color: #0F172A;
-
-  &::placeholder {
-    color: #94A3B8;
-  }
-
-  &:hover {
-    border-color: #CBD5E1;
-  }
-
-  &:focus {
-    outline: none;
-    border-color: #14B8A6;
-    box-shadow: 0 0 0 3px rgba(20, 184, 166, 0.1);
-    background: #FFFFFF;
-  }
-`;
 
 const PasswordWrapper = styled.div`
   position: relative;
@@ -234,45 +201,7 @@ const PasswordToggle = styled.button`
   }
 `;
 
-const Button = styled.button`
-  padding: 14px 24px;
-  background: #0D9488;
-  color: white;
-  border: none;
-  border-radius: 50px;
-  font-size: 1rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.2s;
-  margin-top: 8px;
 
-  &:hover {
-    background: #0F766E;
-    transform: translateY(-2px);
-    box-shadow: 0 10px 20px rgba(13, 148, 136, 0.3);
-  }
-
-  &:active {
-    transform: translateY(0);
-    background: #115E59;
-  }
-
-  &:disabled {
-    background: #99F6E4;
-    cursor: not-allowed;
-    transform: none;
-    box-shadow: none;
-  }
-`;
-
-const ErrorMessage = styled.div`
-  background: #FEF2F2;
-  color: #DC2626;
-  padding: 12px 16px;
-  border-radius: 8px;
-  font-size: 0.875rem;
-  border: 1px solid #FEE2E2;
-`;
 
 const RememberRow = styled.div`
   display: flex;
@@ -440,6 +369,8 @@ const LoginPage: React.FC = () => {
   // 탈퇴 유예 중 복구 (account_deleted_pending)
   const [recoverPending, setRecoverPending] = useState(false);
   const [recovering, setRecovering] = useState(false);
+  // 이메일 6자리 코드 로그인 모드(docs/EMAIL_CODE_LOGIN_DESIGN.md) — 비밀번호·구글·애플은 그대로
+  const [codeMode, setCodeMode] = useState(false);
 
   // ★ OAuth 실패 사유를 **화면이 말한다** (2026-09-06).
   //   서버는 실패하면 `/login?oauth_error=…` 로 보내고, 프론트도 세 곳(no_token·storage_failed·
@@ -637,6 +568,15 @@ const LoginPage: React.FC = () => {
           <FormSubtitle>{add.active ? t('login.addSubtitle', { name: add.fromName, defaultValue: '{{name}} 계정은 그대로 두고 다른 계정으로 로그인해요. 프로필 메뉴에서 눌러 바꿀 수 있어요.' }) : t('login.subtitle')}</FormSubtitle>
           {add.active && <AddAccountCancel />}
 
+          {codeMode ? (
+            <EmailCodeLogin
+              initialEmail={email}
+              remember={remember}
+              beforeVerify={(em) => addGate(em)}
+              onBack={(em) => { if (em) setEmail(em); setError(''); setCodeMode(false); }}
+              outerError={error}
+            />
+          ) : (<>
           {recoverPending && (
             <RecoverBanner>
               <RecoverText>{t('login.recoverPending', '이 계정은 탈퇴 유예 중입니다. 지금 복구하면 계속 사용할 수 있습니다.')}</RecoverText>
@@ -705,6 +645,10 @@ const LoginPage: React.FC = () => {
               {isLoading ? t('login.submitting') : t('login.submit')}
             </Button>
           </Form>
+          <ModeSwitch type="button" onClick={() => { setError(''); setRecoverPending(false); setCodeMode(true); }} data-testid="login-mode-code">
+            {t('login.code.useCode', '이메일로 코드 받아 로그인')}
+          </ModeSwitch>
+          </>)}
 
           {/* OAuth 로그인 (Google) — N+70.
               네이티브 앱: initiate 에 ?client=native → callback 이 일회용 code-exchange 딥링크로 분기(H-2).

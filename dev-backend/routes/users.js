@@ -401,6 +401,8 @@ router.post('/:id/email-change-verify', authenticateToken, async (req, res, next
       email_change_otp_expires_at: null,
       email_change_otp_attempts: 0,
     });
+    // 옛 주소로 보낸 이메일 로그인 코드는 닫는다(docs/EMAIL_CODE_LOGIN_DESIGN.md · Fable FIX 5 — 확인 때 주소 대조도 한다)
+    await require('../services/loginCode').revokeForUser(user.id);
 
     // 감사 — 로그인 신원이 바뀌었다. 옛/새 주소를 남긴다(계정 복구·분쟁 때 유일한 근거).
     require('../services/auditService').logAudit(req, {

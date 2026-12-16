@@ -234,6 +234,7 @@ const ClientInteraction = require('./ClientInteraction');
 // ─── Refresh Token (다중 디바이스 세션) ───
 const RefreshToken = require('./RefreshToken');
 const EphemeralToken = require('./EphemeralToken');
+const LoginCode = require('./LoginCode');
 const ApiToken = require('./ApiToken');
 const WidgetToken = require('./WidgetToken');
 const AgentClient = require('./AgentClient');
@@ -938,6 +939,7 @@ module.exports = {
   ReceiptCorrection,
   RefreshToken,
   EphemeralToken,
+  LoginCode,
   ApiToken,
   WidgetToken,
   AgentClient,

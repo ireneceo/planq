@@ -378,6 +378,24 @@ const setupSecurity = (app) => {
   // 탈퇴 복구도 비밀번호 브루트포스 대상 — login 과 동일 limiter 적용 (Fable 🟠2).
   app.use('/api/auth/deletion-recover', loginLimiter);
 
+  // 이메일 코드 로그인(2026-12-16 · docs/EMAIL_CODE_LOGIN_DESIGN.md) — /api/auth/login 한도는 /login-code 에 걸리지 않으므로 따로 붙인다.
+  //   요청: IP 15분 5회 + 이메일 1시간 5회(계정 메일 폭탄 방지 — 이메일 문자열로 세므로 가입 여부와 무관하게 같은 답).
+  //   확인: IP 15분 20회(여러 열쇠를 돌려 맞혀 보기). 행당 5회·사람당 24시간 10회는 services/loginCode 가 DB 로 센다.
+  app.use('/api/auth/login-code/request', rateLimit({
+    windowMs: 15 * 60 * 1000, max: 5, standardHeaders: true, legacyHeaders: false,
+    message: { success: false, message: 'too_many_code_requests' },
+    skip: isDevTestLogin,
+  }), rateLimit({
+    windowMs: 60 * 60 * 1000, max: 5, standardHeaders: true, legacyHeaders: false,
+    keyGenerator: (req) => 'login-code-acct-' + String(req.body?.email || '').trim().toLowerCase().slice(0, 254),
+    message: { success: false, message: 'too_many_code_requests' },
+    skip: (req) => isDevTestLogin(req) || !req.body?.email,
+  }));
+  app.use('/api/auth/login-code/verify', rateLimit({
+    windowMs: 15 * 60 * 1000, max: 20, standardHeaders: true, legacyHeaders: false,
+    message: { success: false, message: 'too_many_code_attempts' },
+  }));
+
   // Rate Limiting — 회원가입
   // ★ 살아 있는 초대 링크로 오는 가입은 IP 몫을 쓰지 않는다 (2026-10-09 새 팀 첫 길 점검).
   //   한 사무실(같은 IP)에서 대표 가입 + 팀원 3명이 초대 링크로 가입하면 **4번째 팀원이 1시간 막혔다**
