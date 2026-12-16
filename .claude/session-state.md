@@ -2,6 +2,10 @@
 
 ## 현재 작업 상태
 
+### ✅ 정책 결정 목록 docs/DECISIONS.md + CLAUDE.md «먼저 짚기» (방 b1d04365 · 2026-12-16 · [Opus] · Fable 안 씀 — 문서 정리)
+- 협업 «이랬다저랬다» 막기 4단계(~/dev-server/COLLAB_GUARD_PLAN.md). 51항목(살아 있음 48) · 뒤집힘 3: D1→D41(부분) · D13→D46 · D30→D40(채팅만). 커밋 acdddf49d.
+- 다음: 새 Irene 지시·Fable 판정으로 갈림길을 고르면 같은 커밋에서 한 줄 더한다(50 넘으면 오래된 것부터 규칙 파일로만 남김).
+
 ### ✅ 업무 상세 우측 패널 정리 — 드문 항목은 «+ 항목 추가» 로 (방 99c918de · 2026-12-16 · [Fable] 설계 DESIGN-READY · [Opus] 구현·자체 검증)
 - Irene «업무 상세 우측패널 … 정신이 없는데. 거의 사용안하는 건 추가로 원할 때 쓰게». Fable 설계: 매일 보는 7칸(담당자·기간·프로젝트·중요도·예측·실제·진행) 고정 · 드문 8종(함께 하는 사람·컨펌자·참조·태그·마감 알림·주요 업무·공개 범위/보안등급·반복)은 «보임 = 값 있음 ∨ 이번에 꺼냄», 없으면 속성 끝 «+ 항목 추가» 메뉴(OverflowMenu 새 변형 `text`)에서 꺼낸다. 사람별 기억 없음 · 업무 바꾸면 초기화 · 열린 동안 값 지워도 칸 유지 · 메뉴 항목 = 그 칸의 기존 편집 술어(새 권한 0) · 꺼낸 칸은 정해진 자리.
 - 파일: `components/QTask/TaskDetailOptionalFields.tsx`(새) · TaskDetailDrawer(순서·조건) · OverflowMenu(text) · TaskWatcherSelect/TaskCollaboratorsField/TaskReminderField/TagPicker(`autoOpen` = openMenuOnFocus) · qtask.json ko/en `detail.meta.addField*`·`detail.meta.add.*`. 라벨 칸 64→72px·낱말 경계 두 줄.
