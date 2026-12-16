@@ -82,6 +82,7 @@ async function run() {
       const hasAdd = items.some((s) => /업무 추가|일정 추가/.test(s));
       if (!hasAttach) fails.push(`① 메뉴에 업무/일정 첨부 없음 ${JSON.stringify(items)}`);
       if (hasAdd) fails.push('① 옛 «추가» 항목이 남음');
+      if (!(await page.$('[data-testid=chat-plus-task]'))) { results.push({ name: `owner/${vp.name}`, fail: 1, details: [`① «+» 메뉴에 업무 첨부 없음 ${JSON.stringify(items)} · ${page.url()}`] }); await page.close(); continue; }
       await page.click('[data-testid=chat-plus-task]');
       let st = null;
       for (let i = 0; i < 16; i++) { st = await modalState(page); if (st && (st.rows || st.empty)) break; await b.sleep(500); }
@@ -91,16 +92,58 @@ async function run() {
         if (!st.rows) fails.push('② 검색어 없이 업무 줄 0');
         if (!st.visible) fails.push('② 첫 줄이 가려짐');
         if (!st.hint.includes('고객도')) fails.push(`③ 고객 방 안내 없음 «${st.hint}»`);
+        // ⑥ 검색 — 띄어쓰기를 빼고 쳐도·프로젝트 이름으로 쳐도 나온다 (2026-12-16 Irene «이 프로젝트업무 추가라고 검색하면 안나오고»)
+        const pick = await page.evaluate(() => {
+          const d = [...document.querySelectorAll('[role=dialog][aria-modal=true]')].find((e) => e.querySelector('[data-testid=chat-attach-hint]'));
+          const rows = [...d.querySelectorAll('[data-testid^=chat-attach-task-]')];
+          const info = rows.map((r) => ({ id: r.getAttribute('data-testid'), title: (r.firstElementChild?.firstElementChild?.textContent || '').trim(), sub: (r.firstElementChild?.children[1]?.textContent || '').trim() }));
+          return { spaced: info.find((x) => /\S\s+\S/.test(x.title)), withProj: info.find((x) => x.sub && !/^마감|^완료|^취소/.test(x.sub)) };
+        });
+        // 기다림은 고정 시간이 아니라 «기대한 줄이 보일 때까지»(최대 8초) — 폰에서 한글을 한 자씩 치면 요청이 여러 번 나간다
+        const searchFor = async (q, expectId) => {
+          await page.click('[data-testid=chat-attach-search]', { clickCount: 3 });
+          await page.keyboard.press('Backspace');
+          if (q) await page.type('[data-testid=chat-attach-search]', q);
+          const ids = () => page.evaluate(() => [...document.querySelectorAll('[data-testid^=chat-attach-task-]')].map((r) => r.getAttribute('data-testid')));
+          for (let i = 0; i < 16; i++) { await b.sleep(500); const got = await ids(); if (!expectId || got.includes(expectId)) { if (!expectId && i < 3) continue; return got; } }
+          return ids();
+        };
+        if (pick.spaced) {
+          const ids = await searchFor(pick.spaced.title.replace(/\s+/g, '').slice(0, 20), pick.spaced.id);
+          notes.push(`붙여 쓴 검색 ${ids.includes(pick.spaced.id) ? '찾음' : '못 찾음'}`);
+          if (!ids.includes(pick.spaced.id)) fails.push(`⑥ 띄어쓰기 뺀 «${pick.spaced.title}» 검색에 안 나옴`);
+        } else notes.push('붙여 쓴 검색: 띄어쓰기 있는 업무 없음(미측정)');
+        if (pick.withProj) {
+          const proj = pick.withProj.sub.split(' · ')[0];
+          const ids = await searchFor(proj, pick.withProj.id);
+          if (!ids.includes(pick.withProj.id)) fails.push(`⑥ 프로젝트 이름 «${proj}» 검색에 그 업무 안 나옴`);
+          else notes.push('프로젝트 이름 검색 찾음');
+        }
+        const err = await page.$('[data-testid=chat-attach-error]');
+        if (err) fails.push('⑥ «불러오지 못했어요» 가 남아 있음');
+        await searchFor('');
+        for (let i = 0; i < 10; i++) { st = await modalState(page); if (st && st.rows) break; await b.sleep(400); }
         if (vp.name === 'desktop' && st.firstId) {
           const since = new Date(Date.now() - 1000);
           const before = await cardCount('task', since);
           await page.click(`[data-testid=${st.firstId}]`);
           await b.sleep(2500);
           const after = await cardCount('task', since);
-          const still = await modalState(page);
+          let still = await modalState(page);
+          for (let i = 0; i < 10 && still; i++) { await b.sleep(500); still = await modalState(page); }
           notes.push(`카드 ${before}→${after}`);
           if (before !== 0 || after !== 1) fails.push(`④ 업무 카드 ${before}→${after} (기대 0→1)`);
           if (still) fails.push('④ 고른 뒤 창이 안 닫힘');
+          // ④b 카드를 누르면 멤버는 데스크탑에서도 진짜 업무 상세(공개 미리보기 창 아님)
+          let popups = 0; const onT = () => { popups += 1; }; browser.on('targetcreated', onT);
+          await page.evaluate(() => { const c = [...document.querySelectorAll('[data-testid=chat-task-card]')].pop(); c && c.scrollIntoView({ block: 'center' }); c && c.click(); });
+          await b.sleep(2500);
+          browser.off('targetcreated', onT);
+          const href = page.url();
+          notes.push(`카드 누름 → ${href.replace(BASE, '')} · 새 창 ${popups}`);
+          if (!/\/tasks\?.*task=\d+/.test(href) || popups) fails.push(`④b 업무 카드가 업무 상세로 안 감 (${href} · 새 창 ${popups})`);
+          await page.goto(`${BASE}/talk/${CONV}`, { waitUntil: 'domcontentloaded' }); await b.sleep(3000);
+          for (let i = 0; i < 20; i++) { if (await page.$('[data-testid=chat-plus]')) break; await b.sleep(500); }
         } else {
           await page.keyboard.press('Escape'); await b.sleep(400);
         }
@@ -114,6 +157,22 @@ async function run() {
       else {
         notes.push(`일정 ${ev.rows}줄(비공개 막힘 ${ev.disabled})`);
         if (!ev.rows && !ev.empty) fails.push('⑤ 일정 줄도 빈 안내도 없음');
+      }
+      if (ev) { await page.keyboard.press('Escape'); await b.sleep(400); }
+      // ⑦ «+» 나머지 항목 — 누르면 무언가 열린다(«눌러도 아무 일 없음» 금지)
+      const opened = async (sel) => page.evaluate((q) => [...document.querySelectorAll(q)].some((e) => e.getBoundingClientRect().height > 0), sel);
+      for (const [tid, sel] of [['chat-send-name-card', '[role=dialog][aria-modal=true]'], ['chat-plus-profile', '[role=dialog][aria-modal=true]'], ['chat-plus-ai', '[data-testid=chat-ai-bar]'], ['chat-plus-meeting', '[data-testid=chat-meeting-modal]']]) {
+        await openPlus(page);
+        const item = await page.$(`[data-testid=${tid}]`);
+        if (!item) { notes.push(`${tid} 없음`); await page.keyboard.press('Escape'); continue; }
+        const disabled = await page.evaluate((e) => e.disabled || e.getAttribute('aria-disabled') === 'true', item);
+        if (disabled) { notes.push(`${tid} 꺼짐(이유 표시)`); await page.keyboard.press('Escape'); await b.sleep(300); continue; }
+        await item.click(); await b.sleep(1200);
+        const ok = await opened(sel);
+        notes.push(`${tid} ${ok ? '열림' : '안 열림'}`);
+        if (!ok) fails.push(`⑦ «+» ${tid} 눌러도 안 열림`);
+        if (tid === 'chat-plus-ai') { await page.click('[data-testid=chat-ai-close]').catch(() => null); } else { await page.keyboard.press('Escape'); }
+        await b.sleep(500);
       }
       results.push({ name: `owner/${vp.name}`, fail: fails.length ? 1 : 0, details: [notes.join(' · '), ...fails] });
       await page.close();

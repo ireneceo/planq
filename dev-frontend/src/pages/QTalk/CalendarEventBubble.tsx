@@ -1,10 +1,13 @@
 // 채팅 일정 카드 — ChatPanel 에서 옮김(동작·모양 그대로) + 화상 미팅 카드면 «참여하기»(2026-12-14 · docs/CHAT_MEETING_DESIGN.md).
-//   카드는 버튼이라 «참여하기» 는 카드 **밖** 형제 링크로 둔다(버튼 안 버튼 금지). 카드 누름 = 종전처럼 공개 미리보기.
+//   카드는 버튼이라 «참여하기» 는 카드 **밖** 형제 링크로 둔다(버튼 안 버튼 금지).
+//   카드 누름 — 멤버(staff)는 진짜 일정 상세(/calendar?event=), 고객은 공개 미리보기(2026-12-16 — 업무 카드와 같은 규칙).
 import React from 'react';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
 import { SharedCard, SharedCardIcon, DocCardBody, DocCardTitle, DocCardLabel, DocCardArrow } from './chatCardShell';
 import { openPreviewWindow } from '../../utils/openPreviewWindow';
+import { goMainOr } from '../../components/Common/PopoutBridge';
+import { tabStore } from '../../stores/tabStore';
 import { formatDayTime } from '../../utils/dateFormat';
 import type { CalendarEventCardMeta } from './types';
 
@@ -12,7 +15,7 @@ function httpsUrl(u?: string | null): string | null {
   try { const x = new URL(String(u || '')); return x.protocol === 'https:' ? x.toString() : null; } catch { return null; }
 }
 
-const CalendarEventBubble: React.FC<{ card: CalendarEventCardMeta }> = ({ card: ec }) => {
+const CalendarEventBubble: React.FC<{ card: CalendarEventCardMeta; staff?: boolean }> = ({ card: ec, staff = false }) => {
   const { t } = useTranslation('qtalk');
   const fmt = (iso?: string) => {
     if (!iso) return '';
@@ -20,7 +23,10 @@ const CalendarEventBubble: React.FC<{ card: CalendarEventCardMeta }> = ({ card: 
   };
   const meetUrl = httpsUrl(ec.meeting_url);
   const cardEl = (
-    <SharedCard type="button" onClick={() => openPreviewWindow(ec.share_url, ec.title)}>
+    <SharedCard type="button" data-testid="chat-event-card" onClick={() => {
+      if (staff && ec.event_id) { goMainOr(`/calendar?event=${ec.event_id}`, (p) => tabStore.openInNewTab(p)); return; }
+      openPreviewWindow(ec.share_url, ec.title);
+    }}>
       <SharedCardIcon $tone="calendar">
         {meetUrl ? (
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="2" y="6" width="14" height="12" rx="2"/><path d="M16 10l6-3v10l-6-3"/></svg>

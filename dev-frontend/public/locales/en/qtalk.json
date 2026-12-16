@@ -492,7 +492,7 @@
       "tabEvent": "Events",
       "thisProject": "This project",
       "all": "All",
-      "searchTask": "Search tasks by name",
+      "searchTask": "Search by task or project name",
       "searchEvent": "Search events by name",
       "hint": "Pick one to post it as a card in this chat.",
       "hintCustomer": "Pick one to post it as a card in this chat — the client will see it too.",

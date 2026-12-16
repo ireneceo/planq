@@ -1,6 +1,7 @@
 import { openPopout } from '../../utils/pinHost';
 import { withW } from '../../utils/imageWidth';
 import { canOpenSeparateWindow } from '../../utils/popout';
+import { goMainOr } from '../../components/Common/PopoutBridge';
 import { tabStore } from '../../stores/tabStore';
 import React, { useMemo, useState, useEffect, useRef, useCallback } from 'react';
 import { downloadFromApi } from '../../utils/download';
@@ -2081,8 +2082,10 @@ const ChatPanel: React.FC<Props> = ({
                   const tc = m.card as import('./types').TaskCardMeta;
                   return (
                     <SharedCard type="button" data-testid="chat-task-card" onClick={() => {
-                      // 폰·앱의 멤버는 진짜 업무 상세로(상태·댓글까지 — 앱 머리줄·뒤로=닫기 그대로). 고객·데스크탑은 공유 미리보기.
-                      if (!isClient && tc.task_id && !canOpenSeparateWindow()) { tabStore.openInNewTab(`/tasks?task=${tc.task_id}`); return; }
+                      // 멤버는 폭과 무관하게 진짜 업무 상세로(상태·댓글까지). 고객만 공유 미리보기.
+                      //   2026-12-16 Irene «연결들이 잘 안된 듯» — 옛 코드는 데스크탑 멤버도 공개 미리보기로 보내 상태·댓글을 못 했다.
+                      //   대화 팝아웃 창이면 메인 창에서 연다(goMainOr — 팝아웃 안에 업무 화면을 띄우지 않는다).
+                      if (!isClient && tc.task_id) { goMainOr(`/tasks?task=${tc.task_id}`, (p) => tabStore.openInNewTab(p)); return; }
                       openPreviewWindow(tc.share_url, tc.title);
                     }}>
                       <SharedCardIcon $tone="task">
@@ -2159,7 +2162,7 @@ const ChatPanel: React.FC<Props> = ({
                   );
                 })()
               ) : m.card?.card_type === 'calendar_event' ? (
-                <CalendarEventBubble card={m.card as import('./types').CalendarEventCardMeta} />
+                <CalendarEventBubble card={m.card as import('./types').CalendarEventCardMeta} staff={!isClient} />
               ) : (m.card?.card_type === 'client_profile' || m.card?.card_type === 'member_profile') && businessId ? (
                 <ProfileCardBubble businessId={Number(businessId)} kind={m.card.card_type === 'client_profile' ? 'client' : 'member'}
                   targetId={Number(m.card.card_type === 'client_profile' ? (m.card as import('./types').ProfileCardMeta).client_id : (m.card as import('./types').ProfileCardMeta).user_id)} />

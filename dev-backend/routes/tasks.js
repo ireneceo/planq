@@ -3033,7 +3033,23 @@ router.get('/by-business/:businessId/search', authenticateToken, checkBusinessAc
     const where = await taskListWhere(req.user.id, businessId, scope);
     // 볼 수 있는 업무가 없는 사람(멤버도 고객도 아님) — null 에 조건을 덧붙이면 500 이 났다
     if (!where) return successResponse(res, []);
-    if (q) where.title = { [Op.like]: `%${q}%` };
+    // 검색 규칙은 통합 검색과 한 벌(searchScope.makeMatcher — 띄어쓰기 무시 · LIKE 특수문자 이스케이프 · 제목 관련도).
+    //   2026-12-16 Irene «이 프로젝트업무 추가라고 검색하면 안나오고» — 옛 `title LIKE %q%` 한 줄은 «업무추가» 로 «업무 추가» 를 못 찾았고
+    //   프로젝트 이름으로 쳐도 그 프로젝트 업무가 안 나왔다. 제목 또는 프로젝트 이름(Project include 그대로)으로 찾는다 — 권한 범위(taskListWhere)는 그대로.
+    let M = null;
+    if (q) {
+      const { sequelize } = require('../config/database');
+      M = require('../services/searchScope').makeMatcher(q);
+      // 열 이름이 겹친다(Task·Project) — 표 별칭까지 적는다(makeMatcher.likeAny 는 한 표용이라 같은 규칙을 여기서 별칭으로 쓴다).
+      const likeCol = (c) => [
+        sequelize.literal(`${c} LIKE ${sequelize.escape(`%${M.qEsc}%`)}`),
+        ...(M.qSquashed ? [sequelize.literal(`REPLACE(${c}, ' ', '') LIKE ${sequelize.escape(`%${M.qSquashed}%`)}`)] : []),
+      ];
+      where[Op.and] = [...(where[Op.and] || []), { [Op.or]: [...likeCol('`Task`.`title`'), ...likeCol('`Project`.`name`')] }];
+      // 제목에 맞은 것 먼저(그대로 > 띄어쓰기 무시 > 프로젝트 이름만)
+      M.order = sequelize.literal(`(CASE WHEN \`Task\`.\`title\` LIKE ${sequelize.escape(`%${M.qEsc}%`)} THEN 2
+        WHEN REPLACE(\`Task\`.\`title\`, ' ', '') LIKE ${sequelize.escape(`%${M.qSquashed}%`)} THEN 1 ELSE 0 END) DESC`);
+    }
     // 같은 권한 범위 안에서 좁히기만 한다(넓히지 않는다)
     //   (보안 규칙 «목록 범위 조건은 Op.and 안에» — 최상위 키로 덮어쓰지 않는다)
     if (req.query.project_id) where[Op.and] = [...(where[Op.and] || []), { project_id: Number(req.query.project_id) }];
@@ -3046,7 +3062,7 @@ router.get('/by-business/:businessId/search', authenticateToken, checkBusinessAc
       include: [{ model: Project, attributes: ['id', 'name'], required: false }],
       // created_by·request_by_user_id — Q task 헤더 «전체 업무 찾기»(#430)가 «내 담당/내 요청/다른 사람» 을 가른다
       attributes: ['id', 'title', 'status', 'project_id', 'due_date', 'assignee_id', 'created_by', 'request_by_user_id', 'source', 'request_ack_at', 'start_date', 'planned_week_start'],
-      order: [['updated_at', 'DESC']],
+      order: M ? [M.order, ['updated_at', 'DESC']] : [['updated_at', 'DESC']],
       limit,
     });
 

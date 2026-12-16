@@ -56,6 +56,7 @@ const ChatAttachEntityModal: React.FC<Props> = ({ kind: initialKind, businessId,
     if (kind !== 'task') return undefined;
     const my = ++seq.current;
     setTasks(null);
+    setErr(null);   // 한 번 실패한 안내가 검색어를 바꿔 성공해도 남아 있었다(2026-12-16)
     const h = window.setTimeout(async () => {
       const qs = new URLSearchParams({ q: q.trim(), limit: '40', recent: '1' });
       if (onlyProject && projectId) qs.set('project_id', String(projectId));
@@ -77,6 +78,7 @@ const ChatAttachEntityModal: React.FC<Props> = ({ kind: initialKind, businessId,
     if (kind !== 'event') return undefined;
     let alive = true;
     setEvents(null);
+    setErr(null);
     const now = Date.now();
     listEvents(businessId, {
       start: new Date(now - 60 * 86400000).toISOString(),
@@ -181,8 +183,8 @@ const ChatAttachEntityModal: React.FC<Props> = ({ kind: initialKind, businessId,
         ) : null}
       </Bar>
       <Search value={q} onChange={(e) => setQ(e.target.value)} data-testid="chat-attach-search"
-        placeholder={(kind === 'task' ? t('chat.attach.searchTask', '업무 이름으로 찾기') : t('chat.attach.searchEvent', '일정 이름으로 찾기')) as string}
-        aria-label={(kind === 'task' ? t('chat.attach.searchTask', '업무 이름으로 찾기') : t('chat.attach.searchEvent', '일정 이름으로 찾기')) as string} />
+        placeholder={(kind === 'task' ? t('chat.attach.searchTask', '업무·프로젝트 이름으로 찾기') : t('chat.attach.searchEvent', '일정 이름으로 찾기')) as string}
+        aria-label={(kind === 'task' ? t('chat.attach.searchTask', '업무·프로젝트 이름으로 찾기') : t('chat.attach.searchEvent', '일정 이름으로 찾기')) as string} />
       {loading && <Muted aria-busy="true">…</Muted>}
       {!loading && rows.length === 0 && (
         <Muted data-testid="chat-attach-empty">
