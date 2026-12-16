@@ -86,5 +86,16 @@ eq('29b 환불 문의·환불 기록 없음 → 결정 필요', pick(rf(null)), 
 eq('29c 환불 칸이 문자열 JSON 이어도', rf('{"id":3,"status":"refunded","amount":1,"refunded_at":null}').verdict, '이미 해결');
 eq('30 basis 200자 이하', one(fb({ triage_verdict: 'needs_fix', triage_at: OLD, open_followups: 3 })).basis.length <= 200, true);
 
+// 2026-12-16 fb#480 — 제목 기본값 = AI 조사 요약(없으면 '')
+eq('31a triage_summary → title 기본값', one(fb({ triage_summary: '  로그인 뒤 알림이\n 두 번 옴  ' })).title, '로그인 뒤 알림이 두 번 옴');
+eq('31b 요약 없으면 빈 title', one(fb({})).title, '');
+eq('31c title 120자 이하', one(fb({ triage_summary: '가'.repeat(400) })).title.length, 120);
+eq('31d 손님 문의는 그대로 빈 title', one({ src: 'landing', id: 3, status: 'new', created_at: OLD, body: 'x', triage_summary: '무시' }).title, '');
+const sb = buildItems([fb({ id: 1, triage_summary: '알림 설정 화면이 안 열린다는 신고' }), fb({ id: 2, triage_summary: '본문 원문 앞부분이 여기에 있습니다 길게' }), fb({ id: 3, triage_summary: '원래 제목입니다' })], { now: NOW }).items;
+const sbChk = checkForPost(sb, sb);
+eq('32a 요약 제목 그대로 올리면 통과(우리 말)', sbChk.errors.filter((e) => e.startsWith('fb#1')), []);
+eq('32b 요약이 본문 원문 베낌 → 거절', sbChk.errors.some((e) => e.startsWith('fb#2') && e.includes('원문 그대로')), true);
+eq('32c 요약이 원문 제목 베낌 → 거절', sbChk.errors.some((e) => e.startsWith('fb#3') && e.includes('원문 그대로')), true);
+
 console.log(`feedback-board selftest: ${pass} pass · ${fail} fail`);
 process.exit(fail ? 1 : 0);

@@ -2,7 +2,7 @@
 // 상황판 «들어온 문의» 칸 올리기 — 개발시작.md 1-B (설계 docs/FEEDBACK_AUTOREPLY_BOARD_DESIGN.md §2)
 //
 //   --build [--out <파일>] [--deployed <운영 커밋>]   표준입력 = 운영 조회 결과(한 줄에 JSON 하나, src 'fb'|'landing') → 줄 뼈대 JSON
-//                            (기본 /opt/planq/.claude/plans/inquiries-board.json · 커밋 안 함). title·draft 는 비워 둔다.
+//                            (기본 /opt/planq/.claude/plans/inquiries-board.json · 커밋 안 함). title 은 AI 조사 요약(있으면)으로 미리 채움·draft 는 비워 둔다.
 //                            --deployed = 운영 backend/.last-deployed-commit — AI 조사 «이미 고쳐짐» 커밋이 운영에 나갔는지 근거로 쓴다(없으면 «모름»).
 //   --post [--file <파일>]   방이 title(우리 말 요약)·draft 를 채운 파일을 검사 → POST /api/inquiries. 걸리면 안 올리고 exit 1.
 //   --fail "<이유>"          운영을 못 읽었을 때 — ok:false 만 올린다(지난 목록 유지). 빈 목록을 ok:true 로 올리지 않는다.

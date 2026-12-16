@@ -21,6 +21,7 @@ const day = (v) => { const n = ts(v); return n == null ? '' : new Date(n).toISOS
 const TRIAGE_KO = { already_fixed: '이미 고쳐짐', needs_fix: '고칠 것 있음', needs_decision: '정할 것 있음', not_dev: '개발 일 아님', unclear: '원인 못 찾음' };
 const won = (v) => `${Number(v || 0).toLocaleString('ko-KR')}원`;
 const daysSince = (v, now) => { const n = ts(v); return n == null ? null : Math.floor((now - n) / DAY); };
+const norm = (s) => String(s || '').replace(/\s+/g, ' ').trim();
 const short = (c) => String(c || '').trim().slice(0, 7);
 
 /**
@@ -88,7 +89,9 @@ function fbRow(r, now, opts = {}) {
   return {
     ref: `fb#${r.id}`, kind: isInquiry ? 'inquiry' : 'feedback', at: day(r.created_at),
     who: `로그인 사용자${r.ws ? ` · ${String(r.ws).slice(0, 60)}` : ''}`,
-    title: '', verdict, basis: basis.slice(0, 200), replied, next, needsIrene,
+    // 제목 기본값 = AI 조사 요약(우리 말, 조회의 triage_summary) — 없으면 '' (방이 채움). 상황판은 build 가 채운 title 을
+    //   자리 글(«요약 전») 대신 보여 준다(fb#480 · Irene «문의 내용이 뭔지는 알게 해줘야지»). 원문 베낌은 --post 검사가 그대로 잡는다.
+    title: norm(r.triage_summary).slice(0, 120), verdict, basis: basis.slice(0, 200), replied, next, needsIrene,
     link: `${APP}/admin/feedback?id=${r.id}`, queueRef, draft: '',
     _orig: { title: String(r.title || ''), head: String(r.body || '').slice(0, 40) },
     _status: st, _closeWait: closeWait,
@@ -153,7 +156,6 @@ function buildItems(rows, { now = Date.now(), isDeployed = null } = {}) {
 
 const EMAIL_RE = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/;
 const SECRET_RE = /(sk-[A-Za-z0-9_-]{16,}|AKIA[0-9A-Z]{16}|ghp_[A-Za-z0-9]{20,}|xox[abp]-[A-Za-z0-9-]{10,}|-----BEGIN [A-Z ]*PRIVATE KEY|eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.)/;
-const norm = (s) => String(s || '').replace(/\s+/g, ' ').trim();
 
 /**
  * 올리기 전 검사 — 방이 채운 뼈대(filled)와 기계가 만든 뼈대(base)를 비교.
