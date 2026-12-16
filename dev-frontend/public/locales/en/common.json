@@ -232,7 +232,9 @@
         "needs_decision": "Needs decision",
         "not_dev": "Not dev work",
         "unclear": "Unclear",
-        "failed": "Check failed"
+        "failed": "Check failed",
+        "resolved": "Resolved",
+        "held": "On hold"
       },
       "size": {
         "small": "Small",
@@ -245,7 +247,8 @@
         "fix": "How to fix",
         "repro": "Repro / check",
         "files": "Related files"
-      }
+      },
+      "atTriage": "At investigation: {{v}}"
     },
     "newReply": "Write a reply",
     "thread": {

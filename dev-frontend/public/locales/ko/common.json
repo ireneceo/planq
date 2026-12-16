@@ -232,7 +232,9 @@
         "needs_decision": "결정 필요",
         "not_dev": "개발 아님",
         "unclear": "불분명",
-        "failed": "조사 실패"
+        "failed": "조사 실패",
+        "resolved": "처리됨",
+        "held": "보류함"
       },
       "size": {
         "small": "작음",
@@ -245,7 +247,8 @@
         "fix": "고칠 방법",
         "repro": "재현·확인",
         "files": "관련 파일"
-      }
+      },
+      "atTriage": "조사 때 판단: {{v}}"
     },
     "newReply": "답변 쓰기",
     "thread": {

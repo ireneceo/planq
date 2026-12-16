@@ -20,7 +20,7 @@ import { onSocket } from '../../services/socket';
 import { useImageLightbox } from '../../components/Common/ImageLightbox';
 import { formatDay, formatDayTime } from '../../utils/dateFormat';
 import AdminReplyDraftButton from './AdminReplyDraftButton';
-import { TriageBox, TriageChip, type TriageVerdict, type TriageBody } from './AdminFeedbackTriage';
+import { TriageBox, TriageChip, triageShown, type TriageVerdict, type TriageShown, type TriageBody } from './AdminFeedbackTriage';
 
 // 접수 → 검토중 → 진행대기(플랫폼관리자 승인) → 반영중 → 완료/보류 — 전이 판정은 서버 services/feedbackStatus 한 곳(2026-10-22).
 type Status = 'pending' | 'reviewing' | 'queued' | 'in_progress' | 'done' | 'wontfix';
@@ -70,7 +70,7 @@ const CATEGORIES: Category[] = ['bug', 'improve', 'feature', 'other'];
 
 const AdminFeedbackPage = () => {
   const { t } = useTranslation('common');
-  const triageLabel = (v: TriageVerdict) => t(`adminFeedback.triage.verdict.${v}`);
+  const triageLabel = (v: TriageShown) => t(`adminFeedback.triage.verdict.${v}`);
   const [items, setItems] = useState<FeedbackItem[]>([]);
   const [counts, setCounts] = useState<Record<string, number>>({});
   const [loading, setLoading] = useState(true);
@@ -344,7 +344,11 @@ const AdminFeedbackPage = () => {
                 ? <ReplyChip $has data-testid="admin-feedback-replied">{t('adminFeedback.replied')}</ReplyChip>
                 : (it.status === 'done' || it.status === 'wontfix') && <ReplyChip $has={false} data-testid="admin-feedback-noreply">{t('adminFeedback.noReply')}</ReplyChip>}
               {it.approved_via === 'ai' && it.approved_at && <AiApprovedChip data-testid="admin-feedback-ai-approved-row">{t('adminFeedback.aiApproved')}</AiApprovedChip>}
-              {it.ai_triage_verdict && <TriageChip $v={it.ai_triage_verdict} data-testid="admin-feedback-triage-chip">{triageLabel(it.ai_triage_verdict)}</TriageChip>}
+              {it.ai_triage_verdict && (() => {
+                const sv = triageShown(it.ai_triage_verdict, it.status);
+                return <TriageChip $v={sv} data-testid="admin-feedback-triage-chip"
+                  title={sv !== it.ai_triage_verdict ? t('adminFeedback.triage.atTriage', { v: triageLabel(it.ai_triage_verdict) }) : undefined}>{triageLabel(sv)}</TriageChip>;
+              })()}
               <RowTitle>
                 {shownBody ? <HighlightText text={shownBody} query={search} /> : `#${it.id}`}
                 {hit && !hit.shown && <MatchReason field={hit.field} snippet={hit.snippet} query={search} />}
