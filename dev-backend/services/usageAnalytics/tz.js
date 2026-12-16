@@ -29,6 +29,15 @@ function localDate(date, tz) {
   return `${p.year}-${p.month}-${p.day}`;
 }
 
+/** 그 순간의 시간대 날짜·시(0~23)·그 시 안에서 지난 ms — 활동 시간을 시 경계에서 나눌 때 */
+function localHourParts(date, tz) {
+  const p = parts(date, tz);
+  return {
+    date: `${p.year}-${p.month}-${p.day}`, hour: Number(p.hour) % 24,
+    intoHourMs: (Number(p.minute) * 60 + Number(p.second)) * 1000 + date.getUTCMilliseconds(),
+  };
+}
+
 /** 'YYYY-MM-DD' ± n일 */
 function addDays(ymd, n) {
   const d = new Date(`${ymd}T00:00:00Z`);
@@ -54,4 +63,4 @@ function dayRangeUtc(ymd, tz) {
   return { from: localMidnightUtc(ymd, tz), to: localMidnightUtc(addDays(ymd, 1), tz) };
 }
 
-module.exports = { DEFAULT_TZ, safeTz, localDate, addDays, dayRangeUtc, localMidnightUtc };
+module.exports = { DEFAULT_TZ, safeTz, localDate, localHourParts, addDays, dayRangeUtc, localMidnightUtc };

@@ -1,13 +1,17 @@
 // 관리자 > 사용 통계 > 워크스페이스 한 곳의 멤버별 — 접속·기기·단계·AI 비율 + 메뉴 이용 표(메뉴 × 사람).
 //   서버: GET /api/admin/usage-stats/workspaces/:id (report.workspaceMembers) — 업무·대화·문서의 제목·내용은 오지 않는다.
 //   메뉴 칸: 시행일 전 = «기록 전» · 그 메뉴 권한이 없으면 «해당 없음» · 있으면 «이용한 날(열기 횟수)».
+//   2차(2026-12-16): 이름 옆 접속 점(지금 접속중 자료 — OnlineCard 가 받은 것) · 하루 평균 활동 시간 · 24칸 시간 띠 · 줄을 누르면 날별(MemberDays).
 import { useCallback, useEffect, useState } from 'react';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
 import { apiFetch } from '../../../contexts/AuthContext';
 import { useTimeFormat } from '../../../hooks/useTimeFormat';
 import { useVisibilityRefresh } from '../../../hooks/useVisibilityRefresh';
-import { Card, CardTitle, Dim, ErrLine, Head, HideNarrow, Hint, Key, LinkBtn, Num, Row, Sub, Tag, TitleRow, Who, n, pct } from './kit';
+import { Card, CardTitle, Dim, ErrLine, Head, HideNarrow, Hint, Key, LinkBtn, Muted, Num, RowBtn, Sub, Tag, TitleRow, Who, beforeActive, n, pct } from './kit';
+import { HourBand, useDur } from './charts';
+import { Dot, type OnlineData } from './OnlineCard';
+import MemberDays from './MemberDays';
 
 interface MenuCell { allowed: boolean; days: number; opens: number }
 interface Member {
@@ -18,22 +22,27 @@ interface Member {
   did: Array<{ key: string; stage: number; done: boolean | null }>;
   stage_current: number | null;
   ai: { ai: number; denom: number; ratio: number | null };
+  active_seconds: number; active_days_since: number; avg_active_seconds: number | null; hours: number[];
 }
 interface Data {
   business_id: number; name: string | null; created_at: string; deleted: boolean; days: number; since: string; invites_pending: number;
-  menu_keys: string[]; menu_tracking_from: string; menu_tracking_on: boolean; ai_work_from: string; members: Member[];
+  menu_keys: string[]; menu_tracking_from: string; menu_tracking_on: boolean; ai_work_from: string; active_time_from: string; members: Member[];
 }
 
-const COLS = 'minmax(0, 1.6fr) 56px 56px 84px minmax(0, 1fr) 56px 56px';
-const NARROW_COLS = 'minmax(0, 1fr) 56px 56px 56px';
+const COLS = 'minmax(0, 1.6fr) 56px 56px 84px minmax(0, 1fr) 84px 56px 56px';
+const NARROW_COLS = 'minmax(0, 1fr) 48px 72px 48px';
 
-export default function MembersPanel({ businessId, days, onClose }: { businessId: number; days: number; onClose: () => void }) {
+export default function MembersPanel({ businessId, days, online, onClose }: { businessId: number; days: number; online: OnlineData | null; onClose: () => void }) {
   const { t } = useTranslation('admin');
   const tf = useTimeFormat();   // 날짜는 보는 사람 시간대로(서버 값은 UTC 시각)
   const day = (s: string | null) => (s ? tf.formatDate(s) : '—');
   const { t: td } = useTranslation('dashboard');
   const [data, setData] = useState<Data | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const [pick, setPick] = useState<number | null>(null);
+  const dur = useDur(t);
+  const here = online?.workspaces.find((w) => w.business_id === businessId);
+  const stateOf = (uid: number) => here?.people.find((p) => p.user_id === uid)?.state || 'off';
 
   const load = useCallback(async () => {
     const r = await apiFetch(`/api/admin/usage-stats/workspaces/${businessId}?days=${days}`);
@@ -63,7 +72,8 @@ export default function MembersPanel({ businessId, days, onClose }: { businessId
       {!data ? <Dim>{t('usageStats.loading')}</Dim> : (
         <>
           <Hint>
-            {t('usageStats.members.hint', { days: data.days })}
+            {t('usageStats.members.hint', { days: data.days })} · {t('usageStats.active.hint')}
+            {beforeActive(data.active_time_from) && <> {t('usageStats.active.before', { date: data.active_time_from })}</>}
             {data.invites_pending > 0 && <> · {t('usageStats.members.pending', { count: data.invites_pending })}</>}
           </Hint>
           <Head $cols={COLS} $narrow={NARROW_COLS}>
@@ -72,29 +82,47 @@ export default function MembersPanel({ businessId, days, onClose }: { businessId
             <HideNarrow><Num as="span">{t('usageStats.members.colVisits')}</Num></HideNarrow>
             <HideNarrow><Num as="span">{t('usageStats.members.colLast')}</Num></HideNarrow>
             <HideNarrow>{t('usageStats.members.colPlatform')}</HideNarrow>
-            <Num as="span">{t('usageStats.members.colStage')}</Num>
+            <Num as="span">{t('usageStats.members.colActive')}</Num>
+            <HideNarrow><Num as="span">{t('usageStats.members.colStage')}</Num></HideNarrow>
             <Num as="span">{t('usageStats.members.colAi')}</Num>
           </Head>
           {data.members.length === 0 ? <Dim>{t('usageStats.members.empty')}</Dim> : data.members.map((m) => {
             const todo = m.did.filter((s) => s.done === false);
             return (
-              <Row key={m.user_id} $cols={COLS} $narrow={NARROW_COLS}>
+              <RowBtn key={m.user_id} type="button" $cols={COLS} $narrow={NARROW_COLS} $on={pick === m.user_id}
+                onClick={() => setPick(pick === m.user_id ? null : m.user_id)} data-testid={`us-member-row-${m.user_id}`}>
                 <Who>
-                  <Key title={m.name || ''}>{m.name || t('usageStats.members.noName', { id: m.user_id })}<Tag>{roleLabel(m.role)}</Tag></Key>
+                  <Key title={`${m.name || ''} · ${t(`usageStats.online.${stateOf(m.user_id)}`)}`}>
+                    <Dot $s={stateOf(m.user_id)} data-testid={`us-member-dot-${m.user_id}`} data-state={stateOf(m.user_id)} />
+                    {m.name || t('usageStats.members.noName', { id: m.user_id })}<Tag>{roleLabel(m.role)}</Tag>
+                  </Key>
                   <Sub title={todo.map((s) => td(`onboarding.step.${s.key}.label`)).join(', ')}>
                     {todo.length ? t('usageStats.members.todo', { list: todo.slice(0, 3).map((s) => td(`onboarding.step.${s.key}.label`)).join(', '), count: todo.length })
                       : t('usageStats.members.allDone')}
                   </Sub>
+                  {m.active_seconds > 0 && (
+                    <BandWrap><HourBand values={m.hours} height={6}
+                      label={(h, v) => t('usageStats.days.hourTitle', { h, v: dur(v) }) as string} /></BandWrap>
+                  )}
                 </Who>
                 <Num>{n(m.active_days)}</Num>
                 <HideNarrow><Num as="div">{n(m.visits)}</Num></HideNarrow>
                 <HideNarrow><Num as="div">{day(m.last_seen_at)}</Num></HideNarrow>
                 <HideNarrow><Sub>{m.platforms.length ? m.platforms.map((p) => `${platformLabel(p.platform)} ${p.days}`).join(' · ') : '—'}</Sub></HideNarrow>
-                <Num>{m.stage_current === null ? '—' : m.stage_current}</Num>
+                <Num title={t('usageStats.members.activeTitle', { total: dur(m.active_seconds), days: m.active_days_since }) as string}>
+                  {m.active_days_since ? dur(m.avg_active_seconds) : beforeActive(data.active_time_from) ? <Muted>{t('usageStats.active.beforeShort')}</Muted> : '—'}
+                </Num>
+                <HideNarrow><Num as="div">{m.stage_current === null ? '—' : m.stage_current}</Num></HideNarrow>
                 <Num title={t('usageStats.members.aiTitle', { ai: m.ai.ai, total: m.ai.denom }) as string}>{pct(m.ai.ratio)}</Num>
-              </Row>
+              </RowBtn>
             );
           })}
+
+          {pick !== null && (
+            <MemberDays businessId={businessId} userId={pick} days={days}
+              name={data.members.find((m) => m.user_id === pick)?.name || t('usageStats.members.noName', { id: pick }) as string}
+              onClose={() => setPick(null)} />
+          )}
 
           <MenuTitle>{t('usageStats.members.menuTitle')}</MenuTitle>
           <Hint>{data.menu_tracking_on ? t('usageStats.members.menuHint') : t('usageStats.members.menuHintBefore', { date: data.menu_tracking_from })}</Hint>
@@ -127,3 +155,4 @@ const GridCell = styled.div`padding: 6px 8px; border-bottom: 1px solid #f1f5f9; 
 const CellText = styled.span<{ $muted?: boolean; $zero?: boolean }>`font-size: 0.75rem; font-variant-numeric: tabular-nums; white-space: nowrap;
   color: ${(p) => (p.$muted ? '#cbd5e1' : p.$zero ? '#f59e0b' : '#0f172a')}; font-weight: ${(p) => (p.$muted || p.$zero ? 400 : 600)};
   small { margin-left: 2px; font-size: 0.625rem; color: #94a3b8; font-weight: 400; }`;
+const BandWrap = styled.div`margin-top: 4px; max-width: 220px;`;

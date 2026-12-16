@@ -47,3 +47,6 @@ export const KIND_COLOR: Record<string, string> = {
 };
 export const KINDS = ['external_ai', 'ai_auto', 'ai_assisted', 'system', 'human'] as const;
 export const SmallNum = styled.small`display: block; font-size: 0.625rem; color: #94a3b8; font-weight: 400;`;
+export const Muted = styled.span`color: #cbd5e1; font-weight: 400;`;
+/** 활동 시간 시행일 전인가(보는 사람 날짜 기준 — 하루 어긋나도 «기록 전/—» 표기만 다르다) */
+export const beforeActive = (from: string | null | undefined) => !!from && new Date().toISOString().slice(0, 10) < from;

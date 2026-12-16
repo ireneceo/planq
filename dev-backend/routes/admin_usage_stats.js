@@ -6,11 +6,16 @@
 //   GET /workspaces/:id?days=30                     멤버별 접속·메뉴·해 본 것·AI
 //   GET /funnel?from=YYYY-MM-DD&to=YYYY-MM-DD       가입 코호트 흐름(7·14·30일 도달률·걸린 날)
 //   GET /ai?days=30                                 영역별 AI 비율 ‖ 비용
+//   GET /trend?days=30[&include_excluded=1]         날별 DAU·WAU·MAU·방문·기기·요일·활동 시간 히트맵(그래프)
+//   GET /online                                     지금 접속중·자리 비움(메모리 · 2차)
+//   GET /workspaces/:id/members/:uid?days=30        한 사람의 날별 처음·마지막·방문·활동 시간·시간 띠(2차)
 const express = require('express');
 const router = express.Router();
 const { authenticateToken, requireRole } = require('../middleware/auth');
 const { successResponse, errorResponse } = require('../middleware/errorHandler');
 const report = require('../services/usageAnalytics/report');
+const { trend } = require('../services/usageAnalytics/trend');
+const activity = require('../services/usageAnalytics/activity');
 
 router.use(authenticateToken, requireRole('platform_admin'));
 
@@ -33,6 +38,22 @@ router.get('/workspaces/:id', async (req, res, next) => {
   } catch (err) { next(err); }
 });
 
+router.get('/workspaces/:id/members/:uid', async (req, res, next) => {
+  try {
+    const id = Number(req.params.id); const uid = Number(req.params.uid);
+    if (!Number.isInteger(id) || id <= 0 || !Number.isInteger(uid) || uid <= 0) return errorResponse(res, 'invalid_id', 400);
+    const data = await activity.memberDays(id, uid, { days: Math.min(90, daysOf(req.query.days)) });
+    if (!data) return errorResponse(res, 'not_found', 404);
+    return successResponse(res, data);
+  } catch (err) { next(err); }
+});
+
+router.get('/online', async (req, res, next) => {
+  try {
+    return successResponse(res, await activity.onlineNow({ excluded: await report.excludedMap() }));
+  } catch (err) { next(err); }
+});
+
 router.get('/funnel', async (req, res, next) => {
   try {
     const now = new Date();
@@ -49,6 +70,12 @@ router.get('/funnel', async (req, res, next) => {
 router.get('/ai', async (req, res, next) => {
   try {
     return successResponse(res, await report.aiOverview({ days: daysOf(req.query.days) }));
+  } catch (err) { next(err); }
+});
+
+router.get('/trend', async (req, res, next) => {
+  try {
+    return successResponse(res, await trend({ days: Math.min(180, daysOf(req.query.days)), includeExcluded: req.query.include_excluded === '1' }));
   } catch (err) { next(err); }
 });
 

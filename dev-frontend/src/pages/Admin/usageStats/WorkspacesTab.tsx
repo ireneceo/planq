@@ -7,18 +7,22 @@ import { apiFetch } from '../../../contexts/AuthContext';
 import { useTimeFormat } from '../../../hooks/useTimeFormat';
 import { useVisibilityRefresh } from '../../../hooks/useVisibilityRefresh';
 import MembersPanel from './MembersPanel';
+import TrendPanel from './TrendPanel';
+import OnlineCard, { type OnlineData } from './OnlineCard';
+import { useDur } from './charts';
 import {
-  Card, CardTitle, Dim, ErrLine, Head, HideNarrow, Hint, Key, LinkBtn, Note, Num, RowBtn, Stat, StatLabel, StatNum, Stats, Sub, Tag, TitleRow, Who, n, pct,
+  Card, CardTitle, Dim, Muted, beforeActive, ErrLine, Head, HideNarrow, Hint, Key, LinkBtn, Note, Num, RowBtn, Stat, StatLabel, StatNum, Stats, Sub, Tag, TitleRow, Who, n, pct,
 } from './kit';
 
 interface WsRow {
   business_id: number; name: string | null; created_at: string; deleted: boolean; plan: string | null; subscription_status: string | null; excluded: boolean;
   active_days: number; visits: number; active_people: number; last_seen_at: string | null;
   members_joined: number; invites_pending: number; members_active_7d: number; stage_done: number; ai_ratio: number | null; ai_work_total: number;
+  active_seconds: number; person_days: number; avg_active_seconds: number | null;
 }
-interface Data { days: number; since: string; tracking_started: string | null; rows: WsRow[]; total: number }
+interface Data { days: number; since: string; tracking_started: string | null; active_time_from: string; rows: WsRow[]; total: number }
 
-const COLS = 'minmax(0, 2fr) 64px 72px 64px 64px 84px 56px 60px';
+const COLS = 'minmax(0, 2fr) 64px 72px 64px 64px 84px 72px 56px 60px';
 const NARROW_COLS = 'minmax(0, 1fr) 64px 64px 60px';
 
 export default function WorkspacesTab({ days, includeExcluded, onToggleExcluded }: { days: number; includeExcluded: boolean; onToggleExcluded: () => void }) {
@@ -29,6 +33,8 @@ export default function WorkspacesTab({ days, includeExcluded, onToggleExcluded 
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState<string | null>(null);
   const [open, setOpen] = useState<number | null>(null);
+  const [online, setOnline] = useState<OnlineData | null>(null);
+  const dur = useDur(t);
 
   const load = useCallback(async () => {
     try {
@@ -58,6 +64,8 @@ export default function WorkspacesTab({ days, includeExcluded, onToggleExcluded 
     <>
       <Note>{data?.tracking_started ? t('usageStats.ws.note', { started: data.tracking_started }) : t('usageStats.ws.noteNoData')}</Note>
       {err && <ErrLine>{err}</ErrLine>}
+      <OnlineCard onData={setOnline} />
+      {data?.tracking_started && <TrendPanel days={days} includeExcluded={includeExcluded} />}
       {loading && !data ? <Dim>{t('usageStats.loading')}</Dim> : !data || rows.length === 0 ? (
         <EmptyState title={t('usageStats.ws.emptyTitle') as string} description={t('usageStats.ws.emptyDesc') as string} />
       ) : (
@@ -69,7 +77,7 @@ export default function WorkspacesTab({ days, includeExcluded, onToggleExcluded 
             <Stat><StatNum>{n(sum.noTeam)}</StatNum><StatLabel>{t('usageStats.ws.statNoTeam')}</StatLabel></Stat>
           </Stats>
 
-          {open !== null && <MembersPanel businessId={open} days={days} onClose={() => setOpen(null)} />}
+          {open !== null && <MembersPanel businessId={open} days={days} online={online} onClose={() => setOpen(null)} />}
 
           <Card data-testid="us-ws-table">
             <TitleRow>
@@ -84,6 +92,7 @@ export default function WorkspacesTab({ days, includeExcluded, onToggleExcluded 
               <HideNarrow><Num as="span">{t('usageStats.ws.colPending')}</Num></HideNarrow>
               <Num as="span">{t('usageStats.ws.colDays')}</Num>
               <HideNarrow><Num as="span">{t('usageStats.ws.colLast')}</Num></HideNarrow>
+              <HideNarrow><Num as="span">{t('usageStats.ws.colActive')}</Num></HideNarrow>
               <HideNarrow><Num as="span">{t('usageStats.ws.colStage')}</Num></HideNarrow>
               <Num as="span">{t('usageStats.ws.colAi')}</Num>
             </Head>
@@ -103,6 +112,9 @@ export default function WorkspacesTab({ days, includeExcluded, onToggleExcluded 
                 <HideNarrow><Num as="div">{r.invites_pending ? <Tag $tone="amber">{n(r.invites_pending)}</Tag> : '0'}</Num></HideNarrow>
                 <Num title={t('usageStats.ws.visitsTitle', { visits: r.visits }) as string}>{n(r.active_days)}</Num>
                 <HideNarrow><Num as="div">{day(r.last_seen_at)}</Num></HideNarrow>
+                <HideNarrow><Num as="div" title={t('usageStats.ws.activeTitle', { days: r.person_days }) as string}>
+                  {r.person_days ? dur(r.avg_active_seconds) : beforeActive(data.active_time_from) ? <Muted>{t('usageStats.active.beforeShort')}</Muted> : '—'}
+                </Num></HideNarrow>
                 <HideNarrow><Num as="div">{r.stage_done}/5</Num></HideNarrow>
                 <Num title={t('usageStats.ws.aiTitle', { total: r.ai_work_total }) as string}>{pct(r.ai_ratio)}</Num>
               </RowBtn>

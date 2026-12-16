@@ -1752,7 +1752,9 @@
       "created": "Created {{date}}",
       "peopleTitle": "{{active}} people visited in the period / {{joined}} members joined",
       "visitsTitle": "{{visits}} visits",
-      "aiTitle": "Based on {{total}} items created in the period (automatic excluded)"
+      "aiTitle": "Based on {{total}} items created in the period (automatic excluded)",
+      "colActive": "Avg active",
+      "activeTitle": "Avg active time per person per active day ({{days}} person-days)"
     },
     "members": {
       "title": "{{name}} — by member",
@@ -1776,7 +1778,9 @@
       "menuHint": "Cell = days the menu was opened (times opened). 0 = available but never opened.",
       "menuHintBefore": "Menu recording starts on {{date}} (privacy policy notice period). Earlier cells show «not yet recorded».",
       "notApplicable": "N/A",
-      "beforeTracking": "Not yet"
+      "beforeTracking": "Not yet",
+      "colActive": "Avg active/day",
+      "activeTitle": "Active time {{total}} ÷ {{days}} active days"
     },
     "role": {
       "owner": "Owner",
@@ -1886,6 +1890,94 @@
       "payroll": "Payroll",
       "platform": "Platform ops",
       "other": "Other"
+    },
+    "trend": {
+      "title": "At a glance — daily activity",
+      "hint": "People = distinct people active that day (counted once even across two workspaces). Excluded workspaces are left out, as in the workspace table.",
+      "dauToday": "Active today",
+      "wau": "Last 7 days (WAU)",
+      "mau": "Last 30 days (MAU)",
+      "avgDau": "30-day avg daily active (DAU)",
+      "stickiness": "Stickiness (DAU÷MAU)",
+      "stickinessTitle": "Share of monthly users who show up on a given day — above 20% is close to a daily tool. — when MAU is under 10",
+      "visits": "Visits (period total)",
+      "peopleChart": "Active people — daily · 7-day · 30-day",
+      "dau": "Daily (DAU)",
+      "visitsChart": "Visits per day",
+      "visitsHint": "One visit = a stretch of activity after a break of more than 30 minutes.",
+      "visitsName": "Visits",
+      "workspacesName": "Active workspaces",
+      "platformChart": "Visits by device",
+      "platformHint": "Each day’s visits stacked by device (web, app, desktop) — bar height = visits that day.",
+      "weekdayChart": "Average daily active by weekday",
+      "weekdayHint": "Averaged only over days since tracking started.",
+      "avgName": "Avg active",
+      "before": "Before tracking",
+      "table": "Show table",
+      "chart": "Show chart",
+      "colDate": "Date",
+      "activeChart": "Avg daily active time (per person, per active day)",
+      "activeName": "Avg active (min)",
+      "heatTitle": "Weekday × hour — avg active minutes per day",
+      "heatHint": "For each weekday, the active minutes of everyone in that hour, averaged over those days. Darker = more use.",
+      "minutes": "{{v}} min",
+      "today": "Today (in progress)",
+      "partialHint": "WAU, MAU and stickiness appear once 7 and 30 days of data exist (earlier windows are incomplete, so they show —). The value in brackets counts only the days recorded so far."
+    },
+    "weekday": {
+      "0": "Sun",
+      "1": "Mon",
+      "2": "Tue",
+      "3": "Wed",
+      "4": "Thu",
+      "5": "Fri",
+      "6": "Sat"
+    },
+    "funnelChart": {
+      "title": "Reached by step — to date",
+      "hint": "Workspaces created in this period that reached each step (no time limit).",
+      "name": "Reached"
+    },
+    "aiChart": {
+      "title": "Daily AI share",
+      "hint": "AI (three kinds) ÷ (all − automated) that day. Left blank when the day has fewer than 10 items.",
+      "name": "AI share"
+    },
+    "online": {
+      "title": "Online now",
+      "hint": "«Active» = input within the last 3 minutes; «Away» = window open but no input for over 3 minutes. Not stored — counted in server memory only; after a server restart it refills within 2 minutes.",
+      "active": "Active",
+      "idle": "Away",
+      "off": "Offline",
+      "none": "Nobody is online right now.",
+      "summary": "{{active}} active · {{idle}} away",
+      "wsCount": "{{active}} active · {{idle}} away",
+      "lastActive": "Last active {{time}}",
+      "menuNow": "Viewing: {{menu}}",
+      "updated": "As of {{time}} · refreshes every minute"
+    },
+    "active": {
+      "name": "Active time",
+      "hint": "Only time with input counts — time the app was just left open is excluded, so this runs lower than reality.",
+      "before": "Active time is recorded from {{date}} (after the Privacy Policy notice; earlier days show «not recorded»).",
+      "lessMin": "< 1 min",
+      "hm": "{{h}}h {{m}}m",
+      "m": "{{m}}m",
+      "beforeShort": "Not recorded"
+    },
+    "days": {
+      "open": "By day",
+      "title": "{{name}} — activity by day",
+      "hint": "First ~ last = the first and last signal that day (not continuous use in between). Hour strip = active time per hour.",
+      "colDate": "Date",
+      "colSpan": "First ~ last",
+      "colVisits": "Visits",
+      "colDevice": "Device",
+      "colActive": "Active time",
+      "colHours": "Hour strip (0–23)",
+      "empty": "No activity in this period.",
+      "close": "Close",
+      "hourTitle": "{{h}}:00 — {{v}}"
     }
   },
   "signupSurveys": {

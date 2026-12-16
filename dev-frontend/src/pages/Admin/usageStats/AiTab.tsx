@@ -7,6 +7,8 @@ import { useTranslation } from 'react-i18next';
 import EmptyState from '../../../components/Common/EmptyState';
 import { apiFetch } from '../../../contexts/AuthContext';
 import { useVisibilityRefresh } from '../../../hooks/useVisibilityRefresh';
+import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { AXIS, ChartBox, GRID, ONE, TIP, shortDate } from './charts';
 import {
   BarSeg, BarTrack, Card, CardTitle, Dim, ErrLine, Head, Hint, KIND_COLOR, KINDS, Key, Note, Num, Row, Stat, StatLabel, StatNum, Stats, n, pct,
 } from './kit';
@@ -50,6 +52,12 @@ export default function AiTab({ days }: { days: number }) {
       </BarTrack>
     );
   };
+  // 날별 AI 비율 — 서버 비율과 같은 식(AI 셋 ÷ (전체 − 자동 처리)) · 분모 10 미만이면 비움(«—» 규칙)
+  const ratioDaily = (data?.daily || []).map((d) => {
+    const ai = (d.counts.external_ai || 0) + (d.counts.ai_auto || 0) + (d.counts.ai_assisted || 0);
+    const denom = sumOf(d.counts) - (d.counts.system || 0);
+    return { date: shortDate(d.date), ratio: denom >= 10 ? Math.round((ai / denom) * 1000) / 10 : null };
+  });
   const maxDay = Math.max(1, ...(data?.daily || []).map((d) => sumOf(d.counts)));
 
   return (
@@ -83,6 +91,22 @@ export default function AiTab({ days }: { days: number }) {
               <Key $muted>{t('usageStats.ai.notMeasured')}</Key>
               <Num>—</Num>
             </Row>
+          </Card>
+
+          <Card data-testid="us-ai-ratio-chart">
+            <CardTitle>{t('usageStats.aiChart.title')}</CardTitle>
+            <Hint>{t('usageStats.aiChart.hint')}</Hint>
+            <ChartBox>
+              <ResponsiveContainer width="100%" height="100%">
+                <LineChart data={ratioDaily} margin={{ top: 8, right: 12, bottom: 0, left: -16 }}>
+                  <CartesianGrid stroke={GRID} vertical={false} />
+                  <XAxis dataKey="date" tick={AXIS} tickLine={false} axisLine={{ stroke: GRID }} minTickGap={16} />
+                  <YAxis tick={AXIS} tickLine={false} axisLine={false} domain={[0, 100]} unit="%" />
+                  <Tooltip {...TIP} formatter={(v) => `${v}%`} />
+                  <Line type="linear" dataKey="ratio" name={t('usageStats.aiChart.name') as string} stroke={ONE} strokeWidth={2} dot={{ r: 2 }} activeDot={{ r: 4 }} isAnimationActive={false} />
+                </LineChart>
+              </ResponsiveContainer>
+            </ChartBox>
           </Card>
 
           <Card data-testid="us-ai-daily">

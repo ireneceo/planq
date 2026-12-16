@@ -8,6 +8,8 @@ import { useTranslation } from 'react-i18next';
 import EmptyState from '../../../components/Common/EmptyState';
 import { apiFetch } from '../../../contexts/AuthContext';
 import { useVisibilityRefresh } from '../../../hooks/useVisibilityRefresh';
+import { Bar, BarChart, CartesianGrid, LabelList, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { AXIS, ChartBox, GRID, ONE, TIP } from './charts';
 import { Card, CardTitle, Dim, ErrLine, Head, HideNarrow, Hint, Key, Note, Num, Row, SmallNum, Stat, StatLabel, StatNum, Stats, Sub, TitleRow, Who, n, pct } from './kit';
 
 interface Win { denom: number; reached: number; rate: number | null }
@@ -56,6 +58,24 @@ export default function FunnelTab({ days }: { days: number }) {
             <Stat><StatNum>{n(data.deleted)}</StatNum><StatLabel>{t('usageStats.funnel.deleted')}</StatLabel></Stat>
             <Stat><StatNum>{n(data.excluded)}</StatNum><StatLabel>{t('usageStats.funnel.excluded')}</StatLabel></Stat>
           </Stats>
+          <Card data-testid="us-funnel-chart">
+            <CardTitle>{t('usageStats.funnelChart.title')}</CardTitle>
+            <Hint>{t('usageStats.funnelChart.hint')}</Hint>
+            <ChartBox $h={Math.max(200, data.steps.length * 30 + 24)}>
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart layout="vertical" data={data.steps.map((s) => ({ name: t(`usageStats.step.${s.key}`) as string, v: s.reached_total }))}
+                  margin={{ top: 0, right: 40, bottom: 0, left: 0 }}>
+                  <CartesianGrid stroke={GRID} horizontal={false} />
+                  <XAxis type="number" tick={AXIS} tickLine={false} axisLine={false} allowDecimals={false} />
+                  <YAxis type="category" dataKey="name" tick={{ ...AXIS, width: 400 }} tickLine={false} axisLine={false} width={150} interval={0} />
+                  <Tooltip {...TIP} cursor={{ fill: '#f1f5f9' }} />
+                  <Bar dataKey="v" name={t('usageStats.funnelChart.name') as string} fill={ONE} radius={[0, 4, 4, 0]} barSize={16} isAnimationActive={false}>
+                    <LabelList dataKey="v" position="right" style={{ fontSize: '0.6875rem', fill: '#334155' }} formatter={(v: unknown) => String(v ?? 0)} />
+                  </Bar>
+                </BarChart>
+              </ResponsiveContainer>
+            </ChartBox>
+          </Card>
           <Card data-testid="us-funnel-table">
             <TitleRow><CardTitle>{t('usageStats.funnel.title')}</CardTitle></TitleRow>
             <Hint>{t('usageStats.funnel.hint')}</Hint>

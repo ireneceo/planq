@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 사용 통계 회귀 검사 — 실제 HTTP(3003) + dev DB (docs/ADMIN_USAGE_ANALYTICS_DESIGN.md «검증 사례» 1~12)
+// 사용 통계 회귀 검사 — 실제 HTTP(3003) + dev DB (docs/ADMIN_USAGE_ANALYTICS_DESIGN.md «검증 사례» 1~12 · «2차» 검증 사례 1~9 = 여기 21~29)
 //
 // 시험 계정(ws 6 owner·member1·member2·client / admin) — dev-login 서명 코드.
 // 만드는 것은 전부 2030년 날짜(현재 숫자와 섞이지 않게) — 끝에 지운다. 시각을 넣어야 하는 사례는 서비스 함수를 직접 부른다(같은 함수를 라우트가 부른다).
@@ -13,6 +13,7 @@ const { closeDay, DOMAIN_SQL, tzGroups, runAiWorkRollup } = require('../services
 const { deleteUserUsage, deleteWorkspaceUsage, pruneUsage } = require('../services/usageAnalytics/retention');
 const { localDate, dayRangeUtc } = require('../services/usageAnalytics/tz');
 const report = require('../services/usageAnalytics/report');
+const online = require('../services/usageAnalytics/online');
 
 const BASE = process.env.API_BASE || 'http://127.0.0.1:3003';
 const WS = 6; const OWNER = 15; const M1 = 16; const M2 = 17; const CLIENT = 18;
@@ -46,6 +47,7 @@ async function usageRows(uid, from = '2030-01-01') {
 async function cleanup() {
   await sequelize.query("DELETE FROM usage_daily WHERE usage_date >= '2030-01-01' OR usage_date < '2010-01-01'");
   await sequelize.query("DELETE FROM usage_menu_daily WHERE usage_date >= '2030-01-01' OR usage_date < '2010-01-01'");
+  await sequelize.query("DELETE FROM usage_hourly WHERE usage_date >= '2030-01-01' OR usage_date < '2012-01-01' OR user_id = 999999998");
   await sequelize.query("DELETE FROM ai_work_daily WHERE usage_date >= '2030-01-01' OR usage_date < '2010-01-01'");
   await sequelize.query("DELETE FROM usage_rollup_days WHERE usage_date >= '2030-01-01' AND rollup = 'ai_work'");
   await sequelize.query("DELETE FROM tasks WHERE business_id = :biz AND created_at >= '2030-01-01'", { replacements: { biz: WS } });
@@ -277,6 +279,78 @@ async function main() {
   check('12 없는 날짜 400', sbad2 === 400, String(sbad2));
   const [, jt] = await api(tokAdmin, 'GET', '/api/admin/usage-stats/workspaces');
   check('12 기록 시작일 YYYY-MM-DD', /^\d{4}-\d{2}-\d{2}$/.test(String(jt.data.tracking_started)), String(jt.data.tracking_started));
+
+  // ── 21~29. 2차 — 활동 시간(usage_hourly) · 지금 접속중(online.js) (설계 문서 «2차» 검증 사례 1~9)
+  const hourly = async (uid, d) => Object.fromEntries((await q('SELECT hour, active_seconds s FROM usage_hourly WHERE user_id = :uid AND business_id = :biz AND usage_date = :d', { uid, biz: WS, d }))
+    .map((x) => [Number(x.hour), Number(x.s)]));
+  const ping = (uid, t, kind = 'web', extra = {}) => recordPing({ userId: uid, businessId: WS, clientKind: kind, now: kst(t), ...extra });
+  for (const t of ['09:00:00', '09:02:00', '09:04:00', '09:40:00']) await ping(M2, `2030-03-01T${t}`);
+  let h = await hourly(M2, '2030-03-01'); r = await usageRows(M2, '2030-03-01');
+  check('21 09:00·09:02·09:04·09:40 → 9시 240초 · 방문 2', h[9] === 240 && Object.keys(h).length === 1 && Number(r[0].visits) === 2, JSON.stringify(h));
+  await ping(M2, '2030-03-02T09:00:00'); await ping(M2, '2030-03-02T09:05:00');
+  await ping(M2, '2030-03-03T09:00:00'); await ping(M2, '2030-03-03T09:05:01');
+  const h2a = await hourly(M2, '2030-03-02'); const h2b = await hourly(M2, '2030-03-03');
+  check('22 틈 300초 = 300 · 301초 = 0(잘라 더하지 않음)', h2a[9] === 300 && !h2b[9], `${JSON.stringify(h2a)} ${JSON.stringify(h2b)}`);
+  await ping(M2, '2030-03-04T09:58:00'); await ping(M2, '2030-03-04T10:01:00');
+  h = await hourly(M2, '2030-03-04');
+  check('23 09:58·10:01 → 9시 120 · 10시 60', h[9] === 120 && h[10] === 60, JSON.stringify(h));
+  await ping(M2, '2030-03-05T23:58:00'); await ping(M2, '2030-03-06T00:01:00');
+  const h4a = await hourly(M2, '2030-03-05'); const h4b = await hourly(M2, '2030-03-06');
+  r = await usageRows(M2, '2030-03-05');
+  check('24 자정 23:58·00:01 → 23시 120 · 다음 날 0시 60 · 방문 1·0',
+    h4a[23] === 120 && h4b[0] === 60 && r.length === 2 && Number(r[0].visits) === 1 && Number(r[1].visits) === 0, `${JSON.stringify(h4a)} ${JSON.stringify(h4b)} ${JSON.stringify(r)}`);
+  await ping(M2, '2030-03-07T09:00:00', 'web'); await ping(M2, '2030-03-07T09:01:00', 'desktop');
+  await ping(M2, '2030-03-07T09:02:00', 'web'); await ping(M2, '2030-03-07T09:03:00', 'desktop');
+  h = await hourly(M2, '2030-03-07'); r = await usageRows(M2, '2030-03-07');
+  // 기준점을 기기별로 되돌리면 같은 신호가 240 이 된다(2026-12-16 손 대조로 FAIL 확인) — 180 이 합집합의 판별
+  check('25 웹·데스크탑 번갈아 → 180(합집합) · 기기별 방문 1·1', h[9] === 180 && r.length === 2 && r.every((x) => Number(x.visits) === 1), JSON.stringify(h));
+  online._clear();
+  await ping(M2, '2030-03-08T09:00:00');
+  await ping(M2, '2030-03-08T09:02:00', 'web', { idle: true });
+  const st = (t, uid = M2) => { const x = online.snapshot(kst(t).getTime()).find((o) => o.user_id === uid && o.business_id === WS); return x ? x.state : 'off'; };
+  const s259 = st('2030-03-08T09:02:59'); const s301 = st('2030-03-08T09:03:01');
+  const lastIdle = (await q("SELECT DATE_FORMAT(last_at, '%H:%i') t FROM usage_daily WHERE user_id = :u AND business_id = :b AND usage_date = '2030-03-08'", { u: M2, b: WS }))[0];
+  await ping(M2, '2030-03-08T09:04:00', 'web', { idle: true });
+  await ping(M2, '2030-03-08T09:06:00');
+  h = await hourly(M2, '2030-03-08');
+  await ping(OWNER, '2030-03-08T09:00:00');
+  const sOff = st('2030-03-08T09:03:01', OWNER);
+  check('26 idle 은 DB 안 씀(last_at 00:00 UTC 그대로) · 적립 0', lastIdle && lastIdle.t === '00:00' && !h[9], `${lastIdle && lastIdle.t} ${JSON.stringify(h)}`);
+  check('26 상태 09:02:59 접속중 · 09:03:01 자리 비움 · idle 없으면 꺼짐', s259 === 'active' && s301 === 'idle' && sOff === 'off', `${s259} ${s301} ${sOff}`);
+  await ping(M1, '2026-12-21T10:00:00'); await ping(M1, '2026-12-21T10:02:00');
+  const pre = await q("SELECT COUNT(*) n FROM usage_hourly WHERE user_id = :u AND usage_date = '2026-12-21'", { u: M1 });
+  const preDaily = await q("SELECT COUNT(*) n FROM usage_daily WHERE user_id = :u AND business_id = :b AND usage_date = '2026-12-21'", { u: M1, b: WS });
+  check('27 시행일 전 날짜 → usage_hourly 0줄 · usage_daily 생김', Number(pre[0].n) === 0 && Number(preDaily[0].n) === 1);
+  await sequelize.query("DELETE FROM usage_daily WHERE user_id = :u AND usage_date = '2026-12-21'", { replacements: { u: M1 } });
+  online._clear();
+  await recordPing({ userId: M2, businessId: WS, clientKind: 'web', impersonator: 14 });
+  await recordPing({ userId: CLIENT, businessId: WS, clientKind: 'web' });
+  check('28 대리 로그인·고객 핑 → 접속 상태 없음', online.snapshot().length === 0, String(online.snapshot().length));
+  const [sOn, jOn, tOn] = await api(tokAdmin, 'GET', '/api/admin/usage-stats/online');
+  const [sOnOwner] = await api(tokOwner, 'GET', '/api/admin/usage-stats/online');
+  const m1On = jOn && jOn.data.workspaces.find((w) => w.business_id === WS);
+  const m1p = m1On && m1On.people.find((p) => p.user_id === M1);
+  check('28 HTTP 핑 뒤 /online 에 member1 접속중 · 고객 없음 · 대표 403', sOn === 200 && sOnOwner === 403 && m1p && m1p.state === 'active' && !m1On.people.find((p) => p.user_id === CLIENT),
+    `${sOn} ${sOnOwner} ${m1p ? m1p.state : 'none'}`);
+  const menus = new Set(require('../config/usageMenus').MENU_KEYS);
+  check('28 /online 응답 메뉴는 사전 값·null 만 · 경로 없음', jOn.data.workspaces.every((w) => w.people.every((p) => p.menu === null || menus.has(p.menu))) && !tOn.includes('/tasks/'), '');
+  const [sMd, jMd] = await api(tokAdmin, 'GET', `/api/admin/usage-stats/workspaces/${WS}/members/${M1}?days=7`);
+  const [sMdO] = await api(tokOwner, 'GET', `/api/admin/usage-stats/workspaces/${WS}/members/${M1}?days=7`);
+  const [sTr, jTr] = await api(tokAdmin, 'GET', '/api/admin/usage-stats/trend?days=30');
+  check('28 날별 상세·흐름 200 · 대표 403', sMd === 200 && sMdO === 403 && Array.isArray(jMd.data.rows) && sTr === 200 && jTr.data.daily.length === 30 && jTr.data.heatmap.length === 7, `${sMd} ${sMdO} ${sTr}`);
+  const md = await require('../services/usageAnalytics/activity').memberDays(WS, M2, { days: 30, now: kst('2030-03-08T12:00:00') });
+  const d4 = md.rows.find((x) => x.date === '2030-03-04');
+  check('28 날별 상세 2030-03-04 활동 180 · 9시 120 · 10시 60', d4 && d4.active_seconds === 180 && d4.hours[9] === 120 && d4.hours[10] === 60, d4 ? JSON.stringify({ a: d4.active_seconds }) : 'none');
+  const wm = await report.workspaceMembers(WS, { days: 8, now: kst('2030-03-08T12:00:00') });
+  const wm2 = wm.members.find((m) => m.user_id === M2);
+  // 03-01~03-08 M2: 240+300+0+180+120+60+180+0 = 1080 · 접속일 8 → 하루 평균 135
+  check('28 멤버 하루 평균 = 기간 합 ÷ 접속일 (1080÷8 = 135)', wm2 && wm2.active_seconds === 1080 && wm2.active_days_since === 8 && wm2.avg_active_seconds === 135,
+    wm2 ? JSON.stringify({ s: wm2.active_seconds, d: wm2.active_days_since, a: wm2.avg_active_seconds }) : 'none');
+  await sequelize.query("INSERT INTO usage_hourly (usage_date, business_id, user_id, hour, active_seconds) VALUES ('2030-03-09', :b, 999999998, 9, 60), ('2011-01-01', :b, 999999997, 9, 60)", { replacements: { b: WS } });
+  await deleteUserUsage(999999998);
+  await pruneUsage();
+  const gone = await q("SELECT COUNT(*) n FROM usage_hourly WHERE user_id IN (999999998, 999999997)");
+  check('29 탈퇴·13개월 정리 → usage_hourly 0줄', Number(gone[0].n) === 0, String(gone[0].n));
 
   await cleanup();
   console.log(`\n${pass} PASS · ${fail} FAIL`);

@@ -1752,7 +1752,9 @@
       "created": "{{date}} 만듦",
       "peopleTitle": "기간 안 접속한 사람 {{active}}명 / 들어온 멤버 {{joined}}명",
       "visitsTitle": "방문 {{visits}}번",
-      "aiTitle": "이 기간 만든 일 {{total}}건 기준(자동 처리 제외)"
+      "aiTitle": "이 기간 만든 일 {{total}}건 기준(자동 처리 제외)",
+      "colActive": "평균 활동",
+      "activeTitle": "1인 하루 평균 활동 시간(사람·접속일 {{days}}개 기준)"
     },
     "members": {
       "title": "{{name}} — 멤버별",
@@ -1776,7 +1778,9 @@
       "menuHint": "칸 = 그 메뉴를 연 날 수(연 횟수). 0 = 열 수 있지만 한 번도 안 연 메뉴.",
       "menuHintBefore": "메뉴 기록은 {{date}} 부터 시작해요(개인정보 처리방침 안내 기간). 그 전 칸은 «기록 전» 으로 보여요.",
       "notApplicable": "해당 없음",
-      "beforeTracking": "기록 전"
+      "beforeTracking": "기록 전",
+      "colActive": "하루 평균 활동",
+      "activeTitle": "기간 활동 시간 {{total}} ÷ 접속일 {{days}}"
     },
     "role": {
       "owner": "대표",
@@ -1886,6 +1890,94 @@
       "payroll": "급여",
       "platform": "플랫폼 운영",
       "other": "기타"
+    },
+    "trend": {
+      "title": "한눈에 — 날별 접속",
+      "hint": "사람 = 그 날 접속한 서로 다른 사람(워크스페이스 둘에 들어와도 1명). 제외 워크스페이스는 워크스페이스 표와 같이 뺐습니다.",
+      "dauToday": "오늘 접속한 사람",
+      "wau": "최근 7일 (WAU)",
+      "mau": "최근 30일 (MAU)",
+      "avgDau": "30일 평균 하루 접속 (DAU)",
+      "stickiness": "붙는 정도 (DAU÷MAU)",
+      "stickinessTitle": "한 달에 쓰는 사람 가운데 하루에 들어오는 몫 — 20% 넘으면 매일 쓰는 도구에 가깝습니다. MAU 10명 미만이면 —",
+      "visits": "방문 (기간 합)",
+      "peopleChart": "접속한 사람 — 하루·7일·30일",
+      "dau": "하루 (DAU)",
+      "visitsChart": "날별 방문 수",
+      "visitsHint": "방문 1회 = 30분 넘게 쉬었다가 다시 들어온 묶음.",
+      "visitsName": "방문",
+      "workspacesName": "접속한 워크스페이스",
+      "platformChart": "기기별 방문 수",
+      "platformHint": "그 날 방문을 기기(웹·앱·데스크탑)별로 쌓았습니다 — 막대 높이 = 그 날 방문 수.",
+      "weekdayChart": "요일별 평균 하루 접속",
+      "weekdayHint": "접속 기록이 시작된 뒤 날만 평균 냅니다.",
+      "avgName": "평균 접속",
+      "before": "기록 전",
+      "table": "표로 보기",
+      "chart": "그래프로 보기",
+      "colDate": "날짜",
+      "activeChart": "하루 평균 활동 시간 (1인 · 접속한 날 기준)",
+      "activeName": "평균 활동(분)",
+      "heatTitle": "요일 × 시각 — 하루 평균 활동 분",
+      "heatHint": "그 요일 하루에 모든 사람이 그 시간대에 활동한 분의 합을 평균 낸 값. 진할수록 많이 씁니다.",
+      "minutes": "{{v}}분",
+      "today": "오늘(진행 중)",
+      "partialHint": "WAU·MAU·붙는 정도는 기록이 7·30일 쌓인 뒤부터 보입니다(그 전에는 창이 덜 차 작게 나와 «—»). 괄호 안은 지금까지 쌓인 날로만 센 값."
+    },
+    "weekday": {
+      "0": "일",
+      "1": "월",
+      "2": "화",
+      "3": "수",
+      "4": "목",
+      "5": "금",
+      "6": "토"
+    },
+    "funnelChart": {
+      "title": "단계별 도달 — 지금까지",
+      "hint": "이 기간에 만든 워크스페이스 가운데 그 단계에 이른 곳 수(기간 제한 없이).",
+      "name": "도달한 곳"
+    },
+    "aiChart": {
+      "title": "날별 AI 비율",
+      "hint": "그 날 AI 셋 ÷ (전체 − 자동 처리). 그 날 건수가 10 미만이면 비웁니다.",
+      "name": "AI 비율"
+    },
+    "online": {
+      "title": "지금 접속중",
+      "hint": "3분 안에 입력이 있었으면 «접속중», 창은 열려 있는데 3분 넘게 입력이 없으면 «자리 비움». 저장하지 않고 서버 메모리로만 셉니다 — 서버를 다시 켜면 2분 안에 다시 찹니다.",
+      "active": "접속중",
+      "idle": "자리 비움",
+      "off": "접속 안 함",
+      "none": "지금 접속한 사람이 없습니다.",
+      "summary": "접속중 {{active}}명 · 자리 비움 {{idle}}명",
+      "wsCount": "접속중 {{active}} · 자리 비움 {{idle}}",
+      "lastActive": "마지막 활동 {{time}}",
+      "menuNow": "보는 메뉴: {{menu}}",
+      "updated": "{{time}} 기준 · 1분마다 새로고침"
+    },
+    "active": {
+      "name": "활동 시간",
+      "hint": "입력이 있던 시간만 셉니다 — 켜 두기만 한 시간은 빠져 실제보다 적게 잡힙니다.",
+      "before": "활동 시간은 {{date}}부터 쌓입니다(개인정보처리방침 공지 뒤 · 그 전은 «기록 전»).",
+      "lessMin": "1분 미만",
+      "hm": "{{h}}시간 {{m}}분",
+      "m": "{{m}}분",
+      "beforeShort": "기록 전"
+    },
+    "days": {
+      "open": "날별 보기",
+      "title": "{{name}} — 날별 접속",
+      "hint": "처음 ~ 마지막 = 그 날 첫 신호와 마지막 신호(그 사이 내내 쓴 것은 아님). 시간 띠 = 시간대별 활동 시간.",
+      "colDate": "날짜",
+      "colSpan": "처음 ~ 마지막",
+      "colVisits": "방문",
+      "colDevice": "기기",
+      "colActive": "활동 시간",
+      "colHours": "시간 띠 (0~23시)",
+      "empty": "이 기간에 접속한 날이 없습니다.",
+      "close": "닫기",
+      "hourTitle": "{{h}}시 — {{v}}"
     }
   },
   "signupSurveys": {

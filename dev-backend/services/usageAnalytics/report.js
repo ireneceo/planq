@@ -10,7 +10,8 @@ const { getMemberMenuLevels } = require('../../middleware/menu_permission');
 const { getAdoptionStages } = require('../adoptionStages');
 const { MILESTONE_KEYS, STAGE_KEYS } = require('./milestones');
 const { AI_WORK_FROM, DOMAINS, KINDS, AI_KINDS } = require('./aiWork');
-const { MENU_KEYS, USAGE_MENUS, MENU_TRACKING_FROM } = require('../../config/usageMenus');
+const { MENU_KEYS, USAGE_MENUS, MENU_TRACKING_FROM, ACTIVE_TIME_FROM } = require('../../config/usageMenus');
+const { activeOf } = require('./activity');
 
 const q = (sql, replacements = {}) => sequelize.query(sql, { replacements, type: QueryTypes.SELECT });
 const DAY = 86400000;
@@ -70,9 +71,13 @@ async function workspaceTable({ days = 30, includeExcluded = false, now = new Da
   const stages = await q(`SELECT business_id biz, MAX(CAST(SUBSTRING(milestone_key, 7, 1) AS UNSIGNED)) stage FROM adoption_milestones
       WHERE user_id = 0 AND milestone_key LIKE 'stage\\_%\\_done' GROUP BY business_id`);
   const ai = await q(`SELECT business_id biz, by_kind kind, SUM(n) n FROM ai_work_daily WHERE usage_date >= :since AND usage_date <= :until GROUP BY business_id, by_kind`, { since, until: untilOf(now) });
+  // 활동 시간 평균 = 사람 합 ÷ 사람·접속일 합 — 분모는 시행일(ACTIVE_TIME_FROM) 뒤 날만(그 전 날은 적립이 없어 평균이 묽어진다)
+  const aSince = since > ACTIVE_TIME_FROM ? since : ACTIVE_TIME_FROM;
+  const act = await q(`SELECT business_id biz, SUM(active_seconds) s FROM usage_hourly WHERE usage_date >= :aSince AND usage_date <= :until GROUP BY business_id`, { aSince, until: untilOf(now) });
+  const pdays = await q(`SELECT business_id biz, COUNT(DISTINCT user_id, usage_date) n FROM usage_daily WHERE usage_date >= :aSince AND usage_date <= :until GROUP BY business_id`, { aSince, until: untilOf(now) });
 
   const idx = (rows) => new Map(rows.map((r) => [Number(r.biz), r]));
-  const U = idx(usage); const M = idx(members); const A7 = idx(active7); const S = idx(stages);
+  const U = idx(usage); const M = idx(members); const A7 = idx(active7); const S = idx(stages); const ACT = idx(act); const PD = idx(pdays);
   const AI = new Map();
   for (const r of ai) {
     const b = Number(r.biz);
@@ -98,11 +103,13 @@ async function workspaceTable({ days = 30, includeExcluded = false, now = new Da
       members_joined: num(m.joined), invites_pending: num(m.invites_pending), members_active_7d: num((A7.get(id) || {}).n),
       stage_done: S.get(id) ? num(S.get(id).stage) : 0,
       ai_ratio: aiRatio, ai_work_total: aiDenom,
+      active_seconds: num((ACT.get(id) || {}).s), person_days: num((PD.get(id) || {}).n),
+      avg_active_seconds: num((PD.get(id) || {}).n) ? Math.round(num((ACT.get(id) || {}).s) / num(PD.get(id).n)) : null,
     });
   }
   rows.sort((a, b) => (new Date(b.last_seen_at || 0) - new Date(a.last_seen_at || 0)) || (new Date(b.created_at) - new Date(a.created_at)));
   const [first] = await q("SELECT DATE_FORMAT(MIN(usage_date), '%Y-%m-%d') d FROM usage_daily WHERE usage_date >= '2020-01-01'");
-  return { days, since, tracking_started: first && first.d ? first.d : null, rows: rows.slice(0, 500), total: rows.length };
+  return { days, since, tracking_started: first && first.d ? first.d : null, active_time_from: ACTIVE_TIME_FROM, rows: rows.slice(0, 500), total: rows.length };
 }
 
 /** 워크스페이스 한 곳의 멤버별 접속·메뉴·단계·AI */
@@ -118,7 +125,8 @@ async function workspaceMembers(businessId, { days = 30, now = new Date() } = {}
   const ids = people.map((p) => Number(p.uid));
   const pending = await q(`SELECT COUNT(*) n FROM business_members WHERE business_id = :biz AND removed_at IS NULL AND joined_at IS NULL
       AND invite_token IS NOT NULL AND invited_at > :cut`, { biz, cut: new Date(now.getTime() - INVITE_EXPIRY_DAYS * DAY) });
-  const [nameMap, usage, platforms, menus, ai] = await Promise.all([
+  const aSince = since > ACTIVE_TIME_FROM ? since : ACTIVE_TIME_FROM;
+  const [nameMap, usage, platforms, menus, ai, hours, adays] = await Promise.all([
     getMemberNameMap(biz, ids),
     ids.length ? q(`SELECT user_id uid, COUNT(DISTINCT usage_date) active_days, SUM(visits) visits, MAX(last_at) last_at
         FROM usage_daily WHERE business_id = :biz AND usage_date >= :since AND usage_date <= :until GROUP BY user_id`, { biz, since, until: untilOf(now) }) : [],
@@ -128,7 +136,12 @@ async function workspaceMembers(businessId, { days = 30, now = new Date() } = {}
         WHERE business_id = :biz AND usage_date >= :since AND usage_date <= :until GROUP BY user_id, menu_key`, { biz, since, until: untilOf(now) }) : [],
     q(`SELECT user_id uid, domain, by_kind kind, SUM(n) n FROM ai_work_daily WHERE business_id = :biz AND usage_date >= :since AND usage_date <= :until
         GROUP BY user_id, domain, by_kind`, { biz, since, until: untilOf(now) }),
+    ids.length ? q(`SELECT user_id uid, hour, SUM(active_seconds) s FROM usage_hourly WHERE business_id = :biz AND usage_date >= :aSince AND usage_date <= :until
+        GROUP BY user_id, hour`, { biz, aSince, until: untilOf(now) }) : [],
+    ids.length ? q(`SELECT user_id uid, COUNT(DISTINCT usage_date) d FROM usage_daily WHERE business_id = :biz AND usage_date >= :aSince AND usage_date <= :until
+        GROUP BY user_id`, { biz, aSince, until: untilOf(now) }) : [],
   ]);
+  const AD = new Map(adays.map((r) => [Number(r.uid), num(r.d)]));
   const U = new Map(usage.map((r) => [Number(r.uid), r]));
   const members = [];
   for (let i = 0; i < people.length; i += 5) {
@@ -156,6 +169,7 @@ async function workspaceMembers(businessId, { days = 30, now = new Date() } = {}
         did: stages ? stages.steps.map((s) => ({ key: s.key, stage: s.stage, done: s.done })) : [],
         stage_current: stages ? stages.current : null,
         ai: aiSummary(ai.filter((r) => Number(r.uid) === uid)).total,
+        ...activeOf(hours.filter((r) => Number(r.uid) === uid), AD.get(uid) || 0),
       };
     })));
   }
@@ -163,6 +177,7 @@ async function workspaceMembers(businessId, { days = 30, now = new Date() } = {}
     business_id: biz, name: b.brand_name || b.name || null, created_at: b.created_at, deleted: !!b.deleted_at, days, since,
     invites_pending: num(pending[0] && pending[0].n),
     menu_keys: MENU_KEYS, menu_tracking_from: MENU_TRACKING_FROM, menu_tracking_on: ymd(now) >= MENU_TRACKING_FROM,
+    active_time_from: ACTIVE_TIME_FROM,
     members, ai: aiSummary(ai), ai_work_from: AI_WORK_FROM,
   };
 }
@@ -248,4 +263,4 @@ async function aiOverview({ days = 30, now = new Date() } = {}) {
   };
 }
 
-module.exports = { workspaceTable, workspaceMembers, funnel, aiOverview, aiSummary, rate };
+module.exports = { workspaceTable, workspaceMembers, funnel, aiOverview, aiSummary, rate, excludedMap };
