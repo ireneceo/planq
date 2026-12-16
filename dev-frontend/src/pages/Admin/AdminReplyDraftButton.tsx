@@ -57,16 +57,16 @@ export default function AdminReplyDraftButton({ endpoint, value, onDraft, varian
           maxLength={1000}
           disabled={busy}
         />
-        <AiBtn type="button" onClick={() => void run()} disabled={busy} data-testid="admin-reply-draft-btn">
+        {/* «칸만 채웁니다» 는 늘 보이는 줄이 아니라 버튼 설명으로 — 본문에 두니 무엇을 눌러야 하는지 더 헷갈렸다(2026-12-16 Irene «버튼들도 다 뭐하라는지 모르겠어») */}
+        <AiBtn type="button" onClick={() => void run()} disabled={busy} data-testid="admin-reply-draft-btn" title={t('adminReplyDraft.hint') as string}>
           {busy ? t('adminReplyDraft.busy') : t(hasText ? 'adminReplyDraft.refine' : (variant === 'outreach' ? 'adminReplyDraft.outreach.make' : 'adminReplyDraft.make'))}
         </AiBtn>
       </Row>
-      <Hint>
-        {t('adminReplyDraft.hint')}
-        {prev !== null && (
+      {prev !== null && (
+        <Hint>
           <UndoBtn type="button" onClick={() => { onDraft(prev); setPrev(null); }}>{t('adminReplyDraft.undo')}</UndoBtn>
-        )}
-      </Hint>
+        </Hint>
+      )}
       {error && <Err role="alert">{error}</Err>}
     </Wrap>
   );

@@ -187,9 +187,7 @@
     "approve": "Approve — queue for work",
     "approvedAt": "Approved",
     "aiApproved": "AI-approved",
-    "flowHint": "New → Reviewing → Approved → In progress → Done. Only approved items go to development. For questions, write a reply and press [Send reply & close] — the user gets the reply and the item closes.",
-    "flowHintDone": "This item is done. Write a new reply and press [Send reply only] — it is added to the conversation above and the user is notified. Press [Reopen] only if it needs more work.",
-    "flowHintWontfix": "This item is on hold. Edit the reply and press [Send reply only] to notify the user again. Press [Reopen] only if it needs more work.",
+    "flowHint": "Only approved items go to development.",
     "flowHintFollowup": "Follow-ups follow their original post — to start work, reopen and approve the original.",
     "transitionError": {
       "review_required": "New items must go through Reviewing before they can be approved.",
@@ -210,11 +208,7 @@
       "reviewing": "Reopen — back to Reviewing",
       "queued": "Back to approved"
     },
-    "saveReply": "Send reply only — keep stage",
-    "moveWithReply": {
-      "done": "Send reply & close",
-      "wontfix": "Send reply & put on hold"
-    },
+    "saveReply": "Post reply",
     "moveNoReply": {
       "done": "Close without reply",
       "wontfix": "Hold without reply"
@@ -253,7 +247,7 @@
         "files": "Related files"
       }
     },
-    "newReply": "Send a new reply",
+    "newReply": "Write a reply",
     "thread": {
       "title": "Conversation",
       "customer": "Customer",
@@ -263,7 +257,12 @@
       "seen": "Read by the user · {{at}}",
       "unseen": "Not read by the user yet",
       "noReply": "No reply sent yet"
-    }
+    },
+    "flowHintInquiry": "For questions, post a reply above and close with [Reply & close].",
+    "flowHintClosed": "This item is closed — you can still post more replies above. Reopen only if it needs more work.",
+    "stageLabel": "Change stage (no reply sent)",
+    "stageBlocked": "You have an unsent reply — post it with [Post reply] above or clear the box to change the stage.",
+    "replyAndClose": "Reply & close"
   },
   "qhelper": {
     "action": {

@@ -198,6 +198,8 @@ async function run() {
       const footer = () => page.evaluate(() => ({
         save: (() => { const e = document.querySelector('[data-testid="admin-feedback-save"]'); return e ? { text: e.textContent.trim(), disabled: e.disabled } : null; })(),
         done: (() => { const e = document.querySelector('[data-testid="admin-feedback-move-done"]'); return e ? e.textContent.trim() : null; })(),
+        doneOff: (() => { const e = document.querySelector('[data-testid="admin-feedback-move-done"]'); return e ? e.disabled : null; })(),
+        replyClose: (() => { const e = document.querySelector('[data-testid="admin-feedback-reply-close"]'); return e ? { text: e.textContent.trim(), disabled: e.disabled } : null; })(),
         reopen: (() => { const e = document.querySelector('[data-testid="admin-feedback-move-reviewing"]'); return e ? e.textContent.trim() : null; })(),
       }));
       await b.goto(page, `/admin/feedback?id=${pend.id}`);
@@ -206,9 +208,33 @@ async function run() {
       const empty = await footer();
       await typeReply('canary reply');
       const typed = await footer();
-      push('답 칸이 비면 [답변 없이 완료]·[답변만 보내기] 꺼짐 / 쓰면 [답변 보내고 완료]·켜짐',
-        empty.done === '답변 없이 완료' && empty.save && empty.save.disabled && typed.done === '답변 보내고 완료' && typed.save && !typed.save.disabled,
+      // 2026-12-16 — 답 달기(칸 아래)와 단계 바꾸기(바닥)를 갈랐다: 쓰는 중이면 단계 버튼이 꺼지고, 칸 아래 [답변 달기]·[답변 달고 완료] 가 켜진다
+      push('답 칸이 비면 [답변 달기] 꺼짐·[답변 없이 완료] 켜짐 / 쓰면 [답변 달기]·[답변 달고 완료] 켜짐·단계 버튼 꺼짐',
+        empty.done === '답변 없이 완료' && empty.doneOff === false && empty.save && empty.save.disabled && empty.save.text === '답변 달기'
+          && typed.save && !typed.save.disabled && typed.doneOff === true
+          && typed.replyClose && !typed.replyClose.disabled && typed.replyClose.text === '답변 달고 완료',
         JSON.stringify({ empty, typed }));
+      // ⑦ 댓글처럼 — 두 번 달면 둘 다 대화에 붙고, 창은 열린 채, 칸은 비워진다 (2026-12-16 Irene «입력만 되고 달리지도 않고»)
+      const sentCount = () => page.evaluate(() => document.querySelectorAll('[aria-modal="true"] [data-testid="admin-feedback-sent-reply"]').length);
+      const sentBefore = await sentCount();
+      for (const txt of ['canary reply one', 'canary reply two']) {
+        await typeReply(txt);
+        const n0 = await sentCount();
+        await page.waitForFunction(() => { const e = document.querySelector('[data-testid="admin-feedback-save"]'); return e && !e.disabled; }, { timeout: 5000 }).catch(() => null);
+        await page.click('[data-testid="admin-feedback-save"]').catch(() => null);
+        await page.waitForFunction((n) => document.querySelectorAll('[aria-modal="true"] [data-testid="admin-feedback-sent-reply"]').length > n, { timeout: 10000 }, n0).catch(() => null);
+        await b.sleep(300);
+      }
+      const sentAfter = await page.evaluate(() => ({
+        sent: Array.from(document.querySelectorAll('[aria-modal="true"] [data-testid="admin-feedback-sent-reply"]')).map((e) => (e.textContent || '').trim()),
+        open: !!document.querySelector('[aria-modal="true"] [data-testid="admin-feedback-thread"]'),
+        box: (document.querySelector('[aria-modal="true"] textarea') || {}).value,
+      }));
+      const [[dbn]] = await sequelize.query('SELECT COUNT(*) AS n FROM feedback_replies WHERE feedback_item_id = ?', { replacements: [pend.id] });
+      push('답 두 번 → 대화에 둘 다 붙음 · 창 열린 채 · 칸 비워짐 · 기록 2줄',
+        sentAfter.sent.length === sentBefore + 2 && sentAfter.sent.some((x) => x.includes('canary reply one')) && sentAfter.sent.some((x) => x.includes('canary reply two'))
+          && sentAfter.open && sentAfter.box === '' && Number(dbn.n) === 2,
+        JSON.stringify({ sentBefore, sentAfter, db: dbn.n }));
       const [dn] = await sequelize.query(
         `INSERT INTO feedback_items (user_id, kind, category, priority, title, body, status, admin_response, is_popout, created_at, updated_at)
          VALUES (?, 'inquiry', 'other', 'normal', ?, ?, 'done', NULL, 0, NOW(), NOW()), (?, 'inquiry', 'other', 'normal', ?, ?, 'done', '답', 0, NOW(), NOW())`,

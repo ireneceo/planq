@@ -211,10 +211,13 @@ const AdminFeedbackPage = () => {
     return () => { alive = false; };
   }, [needFull, detailId]);
 
-  // 단계 버튼 하나 = 그 단계 + 지금 적은 답글로 바로 저장. 인자 없음 = 답글만(상태 그대로).
+  // 답 달기와 단계 바꾸기를 가른다 (2026-12-16, Irene «댓글처럼 하게 해줘 … 버튼들도 다 뭐하라는지 모르겠어»).
+  //   - 답 칸 아래 [답변 달기] = 답만(단계 그대로) — 창은 열린 채 대화 끝에 붙고 칸이 비워진다(댓글).
+  //     닫을 수 있는 건이면 옆에 [답변 달고 완료] 하나 — 문의는 이것으로 닫는다.
+  //   - 바닥 «단계 바꾸기» 버튼 = 단계만(답 없음). 쓰는 중인 답이 있으면 꺼 둔다 — 단계 버튼이 답까지 보내는지 헷갈렸다.
   //   ★ 옛 화면은 «상태» 셀렉트 + [승인 — 진행대기로] 였는데 승인 버튼이 셀렉트 값을 덮어써서
   //     «보류» 를 고르고 초록 버튼을 누르면 진행대기로 갔다(= 승인 안 한 것이 개발 대기열에). 고른 것과 누른 것이 같은 버튼이게 했다.
-  const submit = async (nextStatus?: Status) => {
+  const submit = async (nextStatus?: Status, withReply = true) => {
     if (!detail || submitting) return;
     setSubmitting(true);
     setSubmitError(null);
@@ -224,7 +227,7 @@ const AdminFeedbackPage = () => {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           status: nextStatus || detail.status,
-          admin_response: response.trim(),
+          admin_response: withReply ? response.trim() : '',
         }),
       });
       const j = await r.json().catch(() => null);
@@ -234,7 +237,7 @@ const AdminFeedbackPage = () => {
         return;
       }
       const movedTo = nextStatus && nextStatus !== detail.status ? nextStatus : null;
-      setResponse('');
+      if (withReply) setResponse('');
       if (movedTo) { setDetailId(null); setMoved({ id: detail.id, status: movedTo }); }
       else { setMoved(null); void loadThread(detail.id); }   // 답만 보냈으면 창을 두고 대화에 붙은 것을 보여 준다
       await Promise.all([load(), loadCounts()]);
@@ -250,11 +253,8 @@ const AdminFeedbackPage = () => {
     // 거꾸로 가는 전이(승인 취소·다시 열기)는 이름이 다르다
     const back = (to === 'reviewing' && from !== 'pending') || (to === 'queued' && from === 'in_progress');
     if (back) return t(`adminFeedback.moveAction_back.${to}`) as string;
-    // 닫는 전이는 답이 가는지·없이 닫는지를 버튼이 말한다(2026-12-15 Irene «뭘 누르면 답변하고 문의가 닫히는 거지?»)
-    if (to === 'done' || to === 'wontfix') {
-      if (replyText && replyChanged) return t(`adminFeedback.moveWithReply.${to}`) as string;
-      if (!replyText) return t(`adminFeedback.moveNoReply.${to}`) as string;
-    }
+    // 단계 버튼은 답을 보내지 않는다 — 닫는 전이는 그것을 이름에 적는다(2026-12-15 Irene «뭘 누르면 답변하고 문의가 닫히는 거지?»)
+    if (to === 'done' || to === 'wontfix') return t(`adminFeedback.moveNoReply.${to}`) as string;
     return t(`adminFeedback.moveAction.${to}`) as string;
   };
 
@@ -479,9 +479,6 @@ const AdminFeedbackPage = () => {
               )}
               <Section>
                 <SectionLabel>{t('adminFeedback.newReply')}</SectionLabel>
-                <FlowHint>{t(detail.status === 'done' ? 'adminFeedback.flowHintDone'
-                  : detail.status === 'wontfix' ? 'adminFeedback.flowHintWontfix'
-                  : detail.parent_id ? 'adminFeedback.flowHintFollowup' : 'adminFeedback.flowHint')}</FlowHint>
                 <ResponseArea
                   data-testid="admin-feedback-reply-input"
                   value={response}
@@ -490,6 +487,16 @@ const AdminFeedbackPage = () => {
                   rows={6}
                 />
                 <AdminReplyDraftButton key={detail.id} endpoint={`/api/feedback/${detail.id}/ai-draft`} value={response} onDraft={setResponse} />
+                <ReplyActions>
+                  <PrimaryBtn type="button" data-testid="admin-feedback-save" onClick={() => { void submit(); }} disabled={submitting || !replyText || !replyChanged}>
+                    {t('adminFeedback.saveReply')}
+                  </PrimaryBtn>
+                  {nextChoices.includes('done') && (
+                    <SecondaryBtn type="button" data-testid="admin-feedback-reply-close" onClick={() => { void submit('done'); }} disabled={submitting || !replyText || !replyChanged}>
+                      {t('adminFeedback.replyAndClose')}
+                    </SecondaryBtn>
+                  )}
+                </ReplyActions>
               </Section>
             </DrawerSections>
           )}
@@ -497,21 +504,29 @@ const AdminFeedbackPage = () => {
         <DetailDrawer.Footer>
           {submitError && <SubmitError role="alert" data-testid="admin-feedback-submit-error">{submitError}</SubmitError>}
           {detail && (
-            <FooterActions>
-              <SecondaryBtn type="button" data-testid="admin-feedback-save" onClick={() => { void submit(); }} disabled={submitting || !replyText || !replyChanged}>
-                {t('adminFeedback.saveReply')}
-              </SecondaryBtn>
-              {nextChoices.slice().reverse().map((s) => {
-                const primary = s === nextChoices[0];
-                const Btn = primary ? PrimaryBtn : SecondaryBtn;
-                return (
-                  <Btn key={s} type="button" data-testid={s === 'queued' ? 'admin-feedback-approve' : `admin-feedback-move-${s}`}
-                    onClick={() => { void submit(s); }} disabled={submitting}>
-                    {submitting && primary ? t('saving') : moveLabel(detail.status, s)}
-                  </Btn>
-                );
-              })}
-            </FooterActions>
+            <StageBar data-testid="admin-feedback-stage">
+              <StageHead>
+                <StageLabel>{t('adminFeedback.stageLabel')}</StageLabel>
+                <FlowHint data-testid="admin-feedback-flow-hint">
+                  {replyText ? t('adminFeedback.stageBlocked')
+                    : t(detail.parent_id ? 'adminFeedback.flowHintFollowup'
+                      : (detail.status === 'done' || detail.status === 'wontfix') ? 'adminFeedback.flowHintClosed'
+                      : detail.kind === 'inquiry' ? 'adminFeedback.flowHintInquiry' : 'adminFeedback.flowHint')}
+                </FlowHint>
+              </StageHead>
+              <FooterActions>
+                {nextChoices.slice().reverse().map((s) => {
+                  const primary = s === nextChoices[0];
+                  const Btn = primary ? PrimaryBtn : SecondaryBtn;
+                  return (
+                    <Btn key={s} type="button" data-testid={s === 'queued' ? 'admin-feedback-approve' : `admin-feedback-move-${s}`}
+                      onClick={() => { void submit(s, false); }} disabled={submitting || !!replyText}>
+                      {submitting && primary ? t('saving') : moveLabel(detail.status, s)}
+                    </Btn>
+                  );
+                })}
+              </FooterActions>
+            </StageBar>
           )}
         </DetailDrawer.Footer>
       </DetailDrawer>
@@ -690,6 +705,14 @@ const MovedLink = styled.button`
 const FooterActions = styled.div`
   margin-left: auto; display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end;
 `;
+// 답 칸 바로 아래 — 댓글 [달기] 자리
+const ReplyActions = styled.div`display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end;`;
+// 바닥 — 단계만 바꾸는 줄(답과 따로)
+const StageBar = styled.div`
+  display: flex; align-items: center; gap: 8px 12px; flex-wrap: wrap; width: 100%; min-width: 0;
+`;
+const StageHead = styled.div`display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1 1 180px;`;
+const StageLabel = styled.div`font-size: 0.75rem; font-weight: 700; color: #334155;`;
 const ResponseArea = styled.textarea`
   width: 100%; padding: 10px 12px;
   border: 1px solid #E2E8F0; border-radius: 8px;
