@@ -543,6 +543,19 @@
       "all": "파일 {{count}}개 모두 삭제",
       "oneAria": "파일 삭제: {{name}}",
       "failed": "삭제하지 못했어요. 잠시 뒤 다시 해 주세요."
+    },
+    "cueHandoff": {
+      "label": "Cue 가 답하지 않고 넘김 — {{reason}}",
+      "hint": "직원에게만 보여요. 고객에게는 아무것도 보내지 않았어요.",
+      "reason": {
+        "no_source": "자료에 답 없음",
+        "needs_person_action": "담당자 확인·처리 필요",
+        "needs_promise": "새 약속 필요(일정·가격)",
+        "sensitive": "민감한 내용(환불·계약·불만)",
+        "unparsed": "판정 형식 오류",
+        "llm_failed": "AI 응답 실패",
+        "other": "기타"
+      }
     }
   },
   "page": {

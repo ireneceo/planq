@@ -614,6 +614,19 @@
       "all": "Delete all {{count}} files",
       "oneAria": "Delete file: {{name}}",
       "failed": "Couldn’t delete. Please try again shortly."
+    },
+    "cueHandoff": {
+      "label": "Cue didn't reply and handed off — {{reason}}",
+      "hint": "Only staff can see this. Nothing was sent to the customer.",
+      "reason": {
+        "no_source": "Answer not in sources",
+        "needs_person_action": "Needs staff to check or act",
+        "needs_promise": "Needs a new commitment (date, price)",
+        "sensitive": "Sensitive (refund, contract, complaint)",
+        "unparsed": "Unreadable decision",
+        "llm_failed": "AI response failed",
+        "other": "Other"
+      }
     }
   },
   "page": {

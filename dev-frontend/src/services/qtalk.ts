@@ -280,6 +280,8 @@ export interface ApiMessage {
   attachments?: ApiMessageAttachment[];
   /** 원본 휴지통으로 빠진 첨부 수 — 직원 응답에만(2026-12-08) */
   removed_attachment_count?: number;
+  /** Cue 가 답하지 않고 넘긴 고객 글 — 직원 응답에만(services/cueHandoff · 2026-12-15) */
+  cue_handoff?: { reason: string; at?: string } | null;
   meta?: ApiMessageMeta | null;
   translations?: Partial<Record<SupportedLang, string>> | null;
   detected_language?: SupportedLang | null;

@@ -177,6 +177,8 @@ export interface MockMessage {
     file_id?: number | null; drive_editable?: boolean }[];
   /** 원본 파일을 휴지통에 넣어 빠진 첨부 수 — 직원에게만 서버가 준다(이름 없음). «삭제된 파일» 자리표시(2026-12-08). */
   removed_attachment_count?: number;
+  /** Cue 가 답하지 않고 넘긴 고객 글 — 직원에게만 서버가 준다(CueHandoffNote · 2026-12-15). */
+  cue_handoff?: { reason: string; at?: string } | null;
   // #138 — 이모지 리액션 (백엔드가 메시지에 동봉)
   reactions?: { id: number; user_id: number; emoji: string }[];
   card?: PostCardMeta | SignatureCardMeta | InvoiceCardMeta | TaskCardMeta | FileCardMeta | KbDocCardMeta | CalendarEventCardMeta | NameCardMeta | ProfileCardMeta | InvoiceRefCardMeta | null;

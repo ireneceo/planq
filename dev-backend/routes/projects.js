@@ -1806,6 +1806,7 @@ router.get('/conversations/:id/messages', authenticateToken, async (req, res, ne
     if (viewer?.isClient) { const { withoutVia } = require('../services/actions/chat_actions'); for (let i = 0; i < result.length; i++) result[i] = withoutVia(result[i]); }
     // 원본 휴지통으로 숨긴 첨부 — **직원에게만** 이름 없는 개수(«삭제된 파일» 자리표시 · Fable 설계 qmxee0csz 1). 고객 응답엔 키 없음.
     if (!viewer?.isClient) await require('../services/chatAttachmentTrash').attachRemovedCounts(result);
+    { const ch = require('../services/cueHandoff'); if (ch.isStaffScope(viewer)) await ch.attachCueHandoffs(result, conv.business_id); }   // Cue 넘김 — 직원만
     // data 는 기존과 동일하게 메시지 배열 (호출처 무변경). has_more 만 추가 (무한 스크롤 업 판별용).
     // conversation_business_id — 이 대화의 워크스페이스. 권한은 위에서 이미 통과했으므로 새로 드러나는 것은 없다.
     //   2026-09-11 (WORKSPACE_SCOPE_DESIGN Q6) 화면이 "지금 워크스페이스 대화인가" 를 판정하는 근거(QTalkPage).

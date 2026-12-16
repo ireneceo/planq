@@ -24,3 +24,10 @@ Irene: «지금 큐가 채팅에서 고객에게 자동답변 하는게 설정�
 
 ## Irene 결정 — 12-15 «권고대로 진행해 줘» = A (고객 안내 안 보냄)
 넘길 때 고객에게 «담당자에게 전달했습니다» 같은 짧은 안내를 보낼까? A 안 보냄(Fable 권고 — 11-25 «빈말 금지» 유지, 직원 표시·칩으로 해결) / B 한 구간 1회 안내(외부 발송·고객 알림, 워크스페이스 설정 기본 꺼짐).
+
+## 구현 (2026-12-16 · [Opus] · 2·3번)
+- 2번 직원 전용 넘김 표시: `services/cueHandoff.js` 한 곳 — `attachCueHandoffs`(감사 cue.no_reply → 직원 응답 메시지에 `cue_handoff {reason, at}`, 같은 글 마지막 판정이 none 이면 지움) · `isStaffScope`(대표·관리자·멤버·플랫폼 관리자만 — «고객 아님» 으로 판정하지 않음, 게스트 그림자 막음) · `emitCueHandoff`(`conv:<id>:staff` 에 `cue:handoff` 번호·사유만). 붙이는 곳 = 메시지 조회 두 길(`routes/conversations.js` 상세 · `routes/projects.js` 페이지). 화면 `pages/QTalk/CueHandoffNote.tsx`(점선 한 줄 · 고객 화면엔 안 그림 · 목록 밖 사유는 «기타»). Message 행 0.
+- 3번 넘김 범위: `cue_orchestrator.buildSystemPrompt` — reply = 자료·맥락에 이미 있는 사실(정해진 일정·진행 상태·자료에 적힌 사용법) / handoff 사유 고정 4(+ 시스템 2: unparsed·llm_failed). 목록 밖 사유는 unparsed + 감사 `raw_reason`.
+  더한 두 줄(완료 검증 때 볼 것): ① 여러 질문 중 하나라도 handoff 면 전체 handoff(«일부 답 + 나머지는 곧 안내» 빈 약속을 dev 에서 실측) ② 사용법은 FAQ·지식 자료에 적힌 것만 — 워크스페이스 맥락의 메뉴 목록으로 화면·버튼을 지어내지 않는다(dev 에서 «Q file 메뉴 우측 상단 파일 업로드 버튼» 을 지어냄 — 고객은 그 메뉴가 없다).
+- dev 실측(ws6 방 4885 · 실제 HTTP · 고친 뒤): (a) 주차 FAQ → reply auto · (b) «네 감사합니다» → none · 표시 없음 · (c) «잔금 입금 확인 부탁» → handoff needs_person_action · 고객 메시지 0 · 직원 목록·상세에 cue_handoff · 고객 목록·상세엔 키 없음 · 직원 소켓만 신호 · (d) 방 끔 → 답 0·판정 0 / 켬 → 다시 답 · dev 2건: 견적 일정 → handoff needs_promise · 파일 어디서 → handoff(지어낸 답 막음).
+- 방 64 9건 재생: 운영 읽기가 이 방 권한에서 막혀 못 함 — 읽기 쿼리 `cue-room64-replay.sql` 을 Irene 실행으로 받는다.

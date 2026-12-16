@@ -199,6 +199,7 @@ function apiMessageToMock(m: qtalkApi.ApiMessage): MockMessage {
       drive_editable: !!a.drive_editable,
     })),
     removed_attachment_count: m.removed_attachment_count || 0,
+    cue_handoff: m.cue_handoff || null,
     card: (() => {
       if (m.kind !== 'card' || !m.meta) return null;
       const ct = (m.meta as { card_type?: string }).card_type;
@@ -692,6 +693,15 @@ const QTalkPage: React.FC<QTalkPageProps> = ({ embedded = false, initialConvId =
         const arr = prev[mapped.conversation_id];
         if (!arr || arr.some((m) => m.id === mapped.id)) return prev;
         return { ...prev, [mapped.conversation_id]: [...arr, mapped] };
+      });
+    });
+
+    // Cue 넘김 — 직원 방(conv:<id>:staff)에만 오는 신호(번호·사유만 · services/cueHandoff). 그 글에 «넘김» 표시만 붙인다.
+    on('cue:handoff', (p: { conversation_id: number; message_id: number; reason: string; at?: string }) => {
+      setMessages((prev) => {
+        const arr = prev[p.conversation_id];
+        if (!arr || !arr.some((m) => m.id === p.message_id)) return prev;
+        return { ...prev, [p.conversation_id]: arr.map((m) => (m.id === p.message_id ? { ...m, cue_handoff: { reason: p.reason, at: p.at } } : m)) };
       });
     });
 

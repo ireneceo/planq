@@ -17,6 +17,7 @@ const Client = require('../models/Client');
 const CueUsage = require('../models/CueUsage');
 const { createAuditLog } = require('../middleware/audit');
 const kbService = require('./kb_service');
+const { normalizeHandoffReason, emitCueHandoff } = require('./cueHandoff');
 
 const MODEL_NANO = 'gpt-4.1-nano';
 const MODEL_MINI = 'gpt-4o-mini';
@@ -172,10 +173,21 @@ First decide whether the customer's latest message(s) need a reply from you at a
 Return ONLY a JSON object: {"action":"reply"|"handoff"|"none","reason":"<short code>","reply":"<message or empty>"}
 - "none": nothing to answer — thanks, acknowledgements ("네", "알겠습니다"), greetings only, emoji/stickers, small talk,
   words addressed to a staff member, or something a staff member (marked "(직원)" in the conversation) already answered.
-- "handoff": a reply is needed but the sources and context below do not contain the answer, or it needs a person's
-  promise/judgement (price negotiation, schedule commitment, refund, contract, complaint). reply = "".
-- "reply": you can answer from the sources/context. Put the message in "reply".
-Never write holding phrases such as "확인 후 답변드리겠습니다" / "확인 후 안내드리겠습니다" / "Let me check and get back to you" — use "handoff" instead.
+- "reply": the answer is a fact ALREADY written in the sources or the workspace context below — e.g. a schedule or due date
+  that is already set, the current progress/status of the work, how-to steps written in the Pinned FAQ / Knowledge base
+  snippets (NOT from the menu list in the workspace context — the customer does not see staff menus; never describe
+  screens, buttons or menu paths that no source spells out) —
+  even if the customer phrases it as a request ("시안 언제 나와요?" when the due date is in the context → reply with it).
+  Put the message in "reply". If the customer asked several things and ANY of them needs "handoff", choose "handoff"
+  for the whole message (a staff member answers everything at once) — never answer part and promise the rest.
+- "handoff": answering needs something you do not have. reply = "". Pick exactly one "reason" code:
+    "no_source"           — a reply is needed but the sources/context do not contain the answer (never guess).
+    "needs_person_action" — a staff member must check or do something first (confirm a payment, add/fix an account,
+                            look into a login problem, decide a design choice).
+    "needs_promise"       — it asks for a NEW commitment not in the context (a new date, a price or quote, scope change).
+    "sensitive"           — refund, contract change/termination, complaint, legal matters.
+Never write holding phrases or follow-up promises such as "확인 후 답변드리겠습니다" / "확인 후 안내드리겠습니다" /
+"담당자가 곧 안내드리겠습니다" / "Let me check and get back to you" — use "handoff" instead.
 
 Rules for "reply":
 1. NEVER say "I am an AI" or similar self-negations
@@ -225,19 +237,27 @@ function parseCueDecision(raw) {
   if (!o || typeof o !== 'object' || !CUE_ACTIONS.has(o.action)) return { action: 'handoff', reason: 'unparsed', reply: '' };
   const reply = typeof o.reply === 'string' ? o.reply.trim() : '';
   const reason = String(o.reason || '').slice(0, 40).replace(/[^\w\-]/g, '') || o.action;
-  if (o.action === 'reply' && !reply) return { action: 'handoff', reason: 'empty_reply', reply: '' };
+  if (o.action === 'reply' && !reply) return { action: 'handoff', reason: 'unparsed', rawReason: 'empty_reply', reply: '' };
+  // handoff 사유는 고정 목록(services/cueHandoff · Fable 확정) — 목록 밖은 unparsed, 원문은 감사에 raw_reason.
+  if (o.action === 'handoff') {
+    const fixed = normalizeHandoffReason(reason);
+    return { action: 'handoff', reason: fixed, ...(fixed !== reason ? { rawReason: reason } : {}), reply: '' };
+  }
   return { action: o.action, reason, reply };
 }
 
 // 답하지 않음 — 메시지 0 · 소켓 0 · last_message_at 무변경. 감사(본문 없음) + 실비(월 한도 차감 없음).
-async function recordNoReply(business, triggerMessage, decision, reason, llm) {
+//   handoff 는 직원 전용 표시가 된다(services/cueHandoff) — 직원 방에만 신호. 감사 쓰기는 setImmediate 로 던지므로
+//   신호가 행보다 먼저 갈 수 있다(쓰기가 실패하면 실시간 줄만 뜨고 새로고침 때 사라짐 — Fable 비차단 1, 실해 작음).
+async function recordNoReply(business, triggerMessage, decision, reason, llm, opts = {}) {
   if (llm) await recordUsage(business.id, 'answer', llm.model, llm.input_tokens || 0, llm.output_tokens || 0, { count: 0 }).catch(() => {});
   try {
     createAuditLog({
       userId: business.cue_user_id, businessId: business.id, action: 'cue.no_reply', targetType: 'Message', targetId: triggerMessage.id,
-      newValue: { decision, reason, trigger_message_id: triggerMessage.id, model: llm?.model || null },
+      newValue: { decision, reason, ...(opts.rawReason ? { raw_reason: opts.rawReason } : {}), trigger_message_id: triggerMessage.id, model: llm?.model || null },
     });
   } catch { /* non-fatal */ }
+  if (decision === 'handoff' && opts.conversationId) emitCueHandoff(opts.conversationId, triggerMessage.id, reason);
   return { skipped: true, reason: `no_reply:${decision}`, decision, why: reason };
 }
 
@@ -272,7 +292,8 @@ async function respondToMessage({ message, conversation, business, client }) {
   const { getUserScope } = require('../middleware/access_scope');
   // 3-B. 답할 대상 묶음 · 글자 없음 사전 판정(LLM 호출 0)
   const target = await loadReplyTarget(conversation, message, business.id);
-  if (hasNoLetters(target)) return recordNoReply(business, message, 'none', 'no_letters', null);
+  const nr = { conversationId: conversation.id };
+  if (hasNoLetters(target)) return recordNoReply(business, message, 'none', 'no_letters', null, nr);
 
   const askerScope = message.sender_id
     ? await getUserScope(message.sender_id, business.id).catch(() => null)
@@ -307,10 +328,10 @@ async function respondToMessage({ message, conversation, business, client }) {
   // 5-B. 판정 — 실패·파싱 불가·none·handoff 는 메시지를 만들지 않는다(Fable 2026-11-25).
   //   고객 글은 이미 응대 상태(conversation_care) open 으로 직원 «답할 문의» 에 떠 있다 — «확인 후 답변드리겠습니다» 는
   //   직원 대신 하는 빈 약속이었다(Irene 이 거절한 «쓸데없는 말»).
-  if (llmResult.fallback) return recordNoReply(business, message, 'handoff', 'llm_failed', null);
+  if (llmResult.fallback) return recordNoReply(business, message, 'handoff', 'llm_failed', null, nr);
   const decision = parseCueDecision(llmResult.content);
-  if (decision.action !== 'reply') return recordNoReply(business, message, decision.action, decision.reason, llmResult);
-  if (await hasNewerHumanMessage(conversation.id, message.id)) return recordNoReply(business, message, 'none', 'stale', llmResult);
+  if (decision.action !== 'reply') return recordNoReply(business, message, decision.action, decision.reason, llmResult, { ...nr, rawReason: decision.rawReason });
+  if (await hasNewerHumanMessage(conversation.id, message.id)) return recordNoReply(business, message, 'none', 'stale', llmResult, nr);
   llmResult.content = decision.reply;
 
   // 6. Confidence 판정 (간단: 검색 결과 점수 최대값 기반)

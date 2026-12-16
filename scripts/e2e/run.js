@@ -383,6 +383,7 @@ const SUITES = {
   talkcare: () => require('./canary-talk-care'),
   qtalkautojoin: () => require('./canary-qtalk-autojoin'),   // 2026-11-24 프로젝트 방 «자동 참여» 스위치·확인창 3폭
   qtalkcue: () => require('./canary-qtalk-cue'),   // 2026-12-09 고객방 «Cue 답변» 4택·«Cue 꺼짐» 칩 3폭·멤버·고객
+  cuehandoff: () => require('./canary-cue-handoff'),   // 2026-12-16 Cue 넘김 표시 — 직원 목록·상세엔 있고 고객 응답 원문엔 0 (LLM 0)
   // 메시지 [더보기] 반복 — 갱신 함수 안 e.currentTarget(null) 로 화면이 죽던 운영 크래시 (2026-10-05)
   chatmore: () => require('./canary-chat-more-menu'),
   // «모든 버튼 눌러보기» 순찰 — 화면 × 폰·태블릿·PC 웹 + 폰·아이패드 앱 흉내. 쓰기 요청은 전부 막는다(데이터 불변). 매일 밤 cron.

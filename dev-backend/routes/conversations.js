@@ -1102,6 +1102,8 @@ router.get('/:businessId/:id', authenticateToken, attachWorkspaceScope(), async 
     if (req.scope?.isClient) result.messages = result.messages.map(require('../services/actions/chat_actions').withoutVia);
     // 원본 휴지통으로 숨긴 첨부 — 직원에게만 이름 없는 개수(Fable 설계 qmxee0csz 1). 고객 응답엔 키 없음.
     if (!req.scope?.isClient) await require('../services/chatAttachmentTrash').attachRemovedCounts(result.messages);
+    // Cue 가 답하지 않고 넘긴 고객 글 — 직원에게만 «넘김 · 사유»(services/cueHandoff · 고객 응답엔 키 없음).
+    { const ch = require('../services/cueHandoff'); if (ch.isStaffScope(req.scope)) await ch.attachCueHandoffs(result.messages, conversation.business_id); }
     if (Array.isArray(result.participants)) {
       // participants[i].User 로 nested 됨 → path 'User'
       await applyMemberDisplayName(result.participants, Number(req.params.businessId), ['User']);
