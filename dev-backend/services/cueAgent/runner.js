@@ -81,10 +81,17 @@ const PINS = {
     return (await planSend(p, { thread_id: a.thread_id })).version;
   },
 };
-async function fingerprintOf(p, toolName, args) {
+// 고정값이 실행 인자로 들어갈 칸 — 승인을 소비할 때 서버가 방금 계산한 값을 넣는다(PC 는 그 값을 받을 길이 없다 · Fable 완료 검증 차단 2).
+//   지문에 같은 값이 들어 있으므로 «승인 때 본 초안 버전 = 지금 버전» 이 아니면 소비부터 안 된다.
+const PIN_ARG = { send_mail_reply: 'draft_version' };
+async function pinAndPrint(p, toolName, args) {
   const norm = normalizedArgs(toolName, args);
   const pin = PINS[toolName] ? await PINS[toolName](p, norm) : null;
-  return crypto.createHash('sha256').update(`${toolName}|${stableStringify(norm)}|${pin == null ? '' : pin}`).digest('hex');
+  const fp = crypto.createHash('sha256').update(`${toolName}|${stableStringify(norm)}|${pin == null ? '' : pin}`).digest('hex');
+  return { fp, pin };
+}
+async function fingerprintOf(p, toolName, args) {
+  return (await pinAndPrint(p, toolName, args)).fp;
 }
 
 // ── ① 일감 묶기 — 이 연결(grant)의 기기 → 그 기기가 잡은 일감 ──
@@ -144,7 +151,7 @@ async function gateWrite(p, tool, args) {
   touchHeartbeat(job.id);
   if (isCueFree(tool, args)) return { job, approved: false };
   // 승인 소비 — 실행 전에 원자 UPDATE(영향 행 1). 핸들러가 실패해도 소비된 채로 둔다(다시 하려면 새 승인).
-  const fp = await fingerprintOf(p, tool.name, args);
+  const { fp, pin } = await pinAndPrint(p, tool.name, args);
   const { sequelize } = require('../../config/database');
   const [, meta] = await sequelize.query(
     `UPDATE cue_agent_approvals SET consumed_at = NOW(), updated_at = NOW()
@@ -154,7 +161,8 @@ async function gateWrite(p, tool, args) {
   const n = meta && typeof meta.affectedRows === 'number' ? meta.affectedRows : 0;
   if (n !== 1) throw new RunnerDenied('cue_approval_required', 403, { job_id: Number(job.id), tool: tool.name });
   require('./events').append({ businessId: job.business_id, userId: job.run_as_user_id, jobId: job.id, kind: 'system', actor: 'system', meta: { reason: 'approval_consumed' } }).catch(() => {});
-  return { job, approved: true };
+  const pinned = PIN_ARG[tool.name] && pin != null ? { [PIN_ARG[tool.name]]: pin } : null;
+  return { job, approved: true, pinned };
 }
 
 function touchHeartbeat(jobId) {

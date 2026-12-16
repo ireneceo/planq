@@ -255,14 +255,18 @@ router.post('/:businessId/jobs/:jobId/redo', ...actGate, async (req, res, next) 
   } catch (err) { next(err); }
 });
 
-// 승인 카드의 principal — 그 일감을 처리하는 Cue 전용 연결(기기)의 권한으로 미리보기를 그린다(실행과 같은 판정).
+// 승인 카드의 principal — 그 사람의 «지금 살아 있는» Cue 전용 연결로 미리보기를 그린다(실행과 같은 판정 · 같은 몸통
+//   grants.principalFromGrantRow — 끊긴 연결·꺼진 워크스페이스·멤버 이탈이면 null). 일감의 옛 기기를 먼저 본다.
+//   하나도 없으면 null → 카드는 잠긴다(Fable 완료 검증 차단 1 — 미리보기 없이 승인되던 구멍).
 async function runnerPrincipalFor(job) {
-  const dev = job.device_id ? await CueAgentDevice.findByPk(job.device_id) : null;
-  if (!dev) return null;
-  const { AgentGrant } = require('../models');
-  const g = await AgentGrant.findByPk(dev.grant_id);
-  if (!g || g.revoked_at) return null;
-  return { userId: job.run_as_user_id, businessId: job.business_id, platformRole: null, grantId: g.id, clientId: g.client_id, provider: g.provider, scopes: g.scopes || [], defaultBusinessId: job.business_id, grantScopes: g.scopes || [] };
+  const grants = require('../services/agent_oauth/grants');
+  const devs = await CueAgentDevice.findAll({ where: { business_id: job.business_id, user_id: job.run_as_user_id, revoked_at: null }, order: [['last_seen_at', 'DESC']], limit: 10 });
+  devs.sort((a, b) => (Number(b.id) === Number(job.device_id)) - (Number(a.id) === Number(job.device_id)));
+  for (const d of devs) {
+    const pr = await grants.principalFromGrantRow(d.grant_id, { uid: job.run_as_user_id, bid: job.business_id }).catch(() => ({ ok: false }));
+    if (pr.ok && require('../services/cueAgent/runner').isCueRunner(pr.principal)) return pr.principal;
+  }
+  return null;
 }
 
 async function loadMyApproval(req, res) {
@@ -286,7 +290,8 @@ async function approvalCard(row, job) {
     consumed: !!row.consumed_at, requested_at: row.requested_at, preview: null, stale: false, preview_error: null,
   };
   const p = await runnerPrincipalFor(job);
-  if (!tool || !p) { out.preview_error = 'runner_unavailable'; return out; }
+  // 미리보기를 못 그리면 잠근다 — 본 것 없이 승인할 수 없다
+  if (!tool || !p) { out.preview_error = 'runner_unavailable'; out.stale = true; return out; }
   try {
     out.preview = typeof tool.preview === 'function' ? await tool.preview(p, args) : null;
     out.stale = (await runner.fingerprintOf(p, row.tool, args)) !== row.fingerprint;
@@ -321,7 +326,7 @@ router.post('/:businessId/approvals/:approvalId/decide', ...actGate, async (req,
     if (job.status !== 'waiting_approval') return errorResponse(res, 'job_state_conflict', 409);
     if (decision === 'approved') {
       const card = await approvalCard(row, job);
-      if (card.stale) return errorResponse(res, 'approval_stale', 409);
+      if (card.stale || card.preview_error) return errorResponse(res, card.preview_error === 'runner_unavailable' ? 'approval_runner_unavailable' : 'approval_stale', 409);
     }
     const [n] = await CueAgentApproval.update(
       { decision, decision_note: note, decided_by_user_id: req.user.id, decided_at: new Date() },

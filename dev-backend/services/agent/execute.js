@@ -21,9 +21,12 @@ function stableStringify(v) {
 }
 
 /** 감사 입력 — 본문 같은 긴 글은 길이만 남긴다(감사 원장이 사본 저장소가 되지 않게). */
-function maskArgs(args) {
+function maskArgs(args, { lengthOnly = false } = {}) {
   const out = {};
   for (const [k, v] of Object.entries(args || {})) {
+    // Cue 에이전트 전용 연결 — 글 칸은 짧아도 길이만(거절된 이미지·자료가 감사에 원문으로 남지 않게 · 설계 T24)
+    if (lengthOnly && typeof v === 'string' && !/^(task_id|thread_id|tool)$/.test(k)) { if (k !== 'idempotency_key' && k !== 'confirmation_token' && k !== 'claim_token') out[k] = `<${v.length} chars>`; continue; }
+    if (lengthOnly && v && typeof v === 'object') { out[k] = `<${JSON.stringify(v).length} chars json>`; continue; }
     // 키·확인 토큰은 감사에 남기지 않는다 — 토큰 로깅 금지(CLAUDE.md 체크리스트, Fable M2-a 관찰)
     if (k === 'idempotency_key' || k === 'confirmation_token') continue;
     // 채팅 글은 짧아도 본문 그대로 남기지 않는다 — 원문은 메시지가 정본(docs/AGENT_CHAT_SEND_DESIGN.md §1.2)
@@ -43,7 +46,7 @@ function audit(p, tool, args, result) {
     newValue: {
       // 앱 안 Cue 는 로그인 세션이 근거다(OAuth 동의 없음) — «AI 가 한 일» 필터는 외부·Cue 를 같이 본다
       acting_for: { instructed_by: p.userId, permission_basis: p.provider === 'cue' ? 'session' : (p.service ? 'service_key' : 'oauth_grant'), provider: p.provider, client_id: p.clientId, grant_id: p.grantId },
-      args: maskArgs(args),
+      args: maskArgs(args, { lengthOnly: require('../cueAgent/runner').isCueRunner(p) }),
       result: { ok: result?.ok !== false, code: result?.code || null, replayed: !!result?.replayed },
     },
   });
@@ -201,6 +204,7 @@ async function runTool(p0, name, rawArgs, opts = {}) {
           try {
             const g = await cueRunner.gateWrite(p, tool, args);
             if (g.approved) humanConfirmed = true;
+            if (g.pinned) args = { ...args, ...g.pinned };   // 승인 지문에 묶인 값(예: 메일 초안 버전)을 실행 인자로
           } catch (e) {
             if (!(e instanceof cueRunner.RunnerDenied)) throw e;
             const code = e.http === 409 ? 'CONFLICT' : e.http === 400 ? 'VALIDATION_ERROR' : 'PERMISSION_DENIED';

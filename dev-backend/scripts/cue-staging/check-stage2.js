@@ -94,7 +94,7 @@ const data = (x) => x.c?.data ?? x.c;
   r = await consent(o, { request_id: req.requestId, business_id: 6, access: 'read', approve: true, cue_agent: true, extra_business_ids: [7] });
   ok('Cue 연결 — 함께 허용 워크스페이스 → 400', r.s === 400);
   req = await newRequest('http://127.0.0.1:47123/callback');
-  r = await consent(o, { request_id: req.requestId, business_id: 6, access: 'read', approve: true, cue_agent: true });
+  r = await consent(o, { request_id: req.requestId, business_id: 6, access: 'read', approve: true, cue_agent: true, mail: true });
   ok('Cue 연결 — local · ws 6 → 200', r.s === 200, JSON.stringify(r.j).slice(0, 200));
   const tR = await exchange(req, r);
   const gR = await AgentGrant.findOne({ where: { user_id: o.id, client_id: req.clientId }, order: [['id', 'DESC']] });
@@ -231,6 +231,48 @@ const data = (x) => x.c?.data ?? x.c;
   r = await call(o.tok, 'POST', `${J}/${job1}/confirm`);
   ok('사람 확인 → done', r.s === 200 && r.j.data.status === 'done', JSON.stringify(r.j).slice(0, 160));
 
+  // ── 메일 답장 보내기: 초안(무승인) → 승인 → 그 초안 그대로 발송(Fable 완료 검증 차단 2 재현) ──
+  {
+    const TH = Number((await q1(`SELECT t.id FROM email_threads t JOIN email_accounts a ON a.id=t.account_id
+      WHERE a.business_id=6 AND a.is_active=1 AND t.subject LIKE '[확인용] 전체 답장%' ORDER BY t.id LIMIT 1`)).id);
+    ok('메일 스레드 있음(스테이징 사본)', !!TH);
+    const t5 = (await call(o.tok, 'POST', '/api/tasks', { business_id: 6, title: '[확인용] Cue 2단계 메일', assignee_id: o.id })).j?.data?.id;
+    const job5 = (await call(o.tok, 'POST', J, { task_id: t5, instruction_template: 'draft_reply' })).j.data?.id;
+    let c5 = data(await tool(tR, 'cue_claim_job', { job_id: job5 }));
+    r = await tool(tR, 'create_mail_reply_draft', { thread_id: TH, body_text: '[확인용] 확인했습니다.\n\nBest regards,' });
+    ok('답장 초안(무승인) 됨', r.c?.ok === true, code(r));
+    const before = (await q1('SELECT COUNT(*) n FROM email_messages WHERE thread_id=?', [TH])).n;
+    r = await tool(tR, 'send_mail_reply', { thread_id: TH });
+    ok('보내기 승인 없이 → cue_approval_required', code(r) === 'PERMISSION_DENIED:cue_approval_required', code(r));
+    r = await tool(tR, 'cue_request_approval', { job_id: job5, claim_token: c5.claim_token, tool: 'send_mail_reply', arguments: { thread_id: TH } });
+    const ap5 = data(r).approval_id;
+    ok('보내기 승인 요청', !!ap5, code(r));
+    r = await call(o.tok, 'GET', `/api/cue-agent/6/approvals/${ap5}`);
+    ok('보내기 카드 = 받는 사람·본문 미리보기', r.s === 200 && r.j.data.stale === false && /확인했습니다/.test(JSON.stringify(r.j.data.preview || {})), JSON.stringify(r.j).slice(0, 200));
+    ok('보내기 승인', (await call(o.tok, 'POST', `/api/cue-agent/6/approvals/${ap5}/decide`, { decision: 'approved' })).s === 200);
+    c5 = data(await tool(tR, 'cue_claim_job', { job_id: job5 }));
+    r = await tool(tR, 'send_mail_reply', { thread_id: TH });
+    const after = (await q1('SELECT COUNT(*) n FROM email_messages WHERE thread_id=?', [TH])).n;
+    const via = (await q1('SELECT sent_via v FROM email_messages WHERE thread_id=? ORDER BY id DESC LIMIT 1', [TH])).v;
+    // 스테이징은 PLANQ_OUTBOUND_DISABLED=1 이라 마지막 단계(emailSend)가 outbound_disabled 로 실패한다 = 초안 버전 검사를 지나 실제 발송 호출까지 갔다.
+    //   (스위치가 없는 곳이면 ok + 행 +1 + sent_via agent:*)
+    const outboundOff = require('../../utils/stagingSwitches').outboundDisabled();
+    ok('T38 승인된 보내기 = 버전 검사 통과 → 발송 단계 도달(초안 버전은 서버가 넣음)',
+      outboundOff ? (code(r) === 'INTERNAL:send_failed' && after === before)
+        : (r.c?.ok === true && after === before + 1 && /^agent:/.test(via || '')),
+      `${code(r)} ${before}→${after} via=${via}`);
+    r = await tool(tR, 'send_mail_reply', { thread_id: TH });
+    ok('같은 승인으로 두 번째 보내기 → 승인 필요', code(r) === 'PERMISSION_DENIED:cue_approval_required', code(r));
+    await tool(tR, 'cue_submit_result', { job_id: job5, claim_token: c5.claim_token, summary: '[확인용] 답장 보냄' });
+  }
+
+  // ── 감사: Cue 연결의 글 칸은 길이만(T24) ──
+  {
+    const a = await q1("SELECT new_value v FROM audit_logs WHERE action='agent.cue_report_progress' ORDER BY id DESC LIMIT 1");
+    const v = typeof a.v === 'string' ? a.v : JSON.stringify(a.v || {});
+    ok('T24 감사에 진행 글 원문 없음(길이만)', !!a.v && !/자료를 읽는 중|Cue 2단계/.test(v) && /chars/.test(v), v.slice(0, 160));
+  }
+
   // ── 질문·답 / 멈춤 / 거절 ──
   const t2 = (await call(o.tok, 'POST', '/api/tasks', { business_id: 6, title: '[확인용] Cue 2단계 질문', assignee_id: o.id })).j?.data?.id;
   const job2 = (await call(o.tok, 'POST', J, { task_id: t2, instruction_template: 'do_task' })).j.data?.id;
@@ -301,6 +343,27 @@ const data = (x) => x.c?.data ?? x.c;
   ok('내보내면 PC 연결(기기) 끊김', !!(await q1('SELECT revoked_at r FROM cue_agent_devices WHERE grant_id=?', [gM.id])).r);
   ok('훅 멈춤 감사 기록', !!(await q1("SELECT id FROM audit_logs WHERE action='agent.cue_job_stop' AND target_id=?", [job4])).id);
   ok('내보낸 사람 Cue 연결 → 401', (await mcp(tM, 'tools/list', {})).s === 401);
+
+  // ── 미리보기를 못 그리는 카드는 잠긴다(Fable 완료 검증 차단 1 재현) ──
+  {
+    const t6 = (await call(o.tok, 'POST', '/api/tasks', { business_id: 6, title: '[확인용] Cue 2단계 잠금', assignee_id: o.id })).j?.data?.id;
+    const job6 = (await call(o.tok, 'POST', J, { task_id: t6, instruction_template: 'do_task' })).j.data?.id;
+    const c6 = data(await tool(tR, 'cue_claim_job', { job_id: job6 }));
+    r = await tool(tR, 'cue_request_approval', { job_id: job6, claim_token: c6.claim_token, tool: 'complete_task', arguments: { task_id: t6 } });
+    const ap6 = data(r).approval_id;
+    ok('잠금 시험 승인 요청', !!ap6, code(r));
+    ok('Cue 연결 끊기', (await call(o.tok, 'DELETE', `/api/agent/grants/${gR.id}`)).s === 200);
+    r = await call(o.tok, 'GET', `/api/cue-agent/6/approvals/${ap6}`);
+    ok('살아 있는 Cue 연결 없음 → 카드 잠김', r.s === 200 && r.j.data.stale === true && r.j.data.preview_error === 'runner_unavailable', JSON.stringify(r.j.data).slice(0, 200));
+    r = await call(o.tok, 'POST', `/api/cue-agent/6/approvals/${ap6}/decide`, { decision: 'approved' });
+    ok('잠긴 카드 승인 → 409', r.s === 409, `${r.s} ${JSON.stringify(r.j).slice(0, 120)}`);
+    // 새 Cue 연결을 만들면 그 연결로 다시 그려 승인할 수 있다(사람이 실제 미리보기를 본 뒤)
+    const rq = await newRequest('http://127.0.0.1:47125/callback');
+    const tR2 = await exchange(rq, await consent(o, { request_id: rq.requestId, business_id: 6, access: 'read', approve: true, cue_agent: true }));
+    await tool(tR2, 'cue_register_device', { label: '[확인용] PC2' });
+    r = await call(o.tok, 'GET', `/api/cue-agent/6/approvals/${ap6}`);
+    ok('새 Cue 연결로 카드가 다시 그려짐', r.s === 200 && r.j.data.stale === false && !!r.j.data.preview, JSON.stringify(r.j.data).slice(0, 200));
+  }
 
   console.log(`\n${pass} 통과 · ${fail} 실패`);
   await sequelize.close();
