@@ -181,4 +181,4 @@ async function sendMailReply(p, a) {
   };
 }
 
-module.exports = { previewSendMailReply, sendMailReply, HOURLY_LIMIT, DAILY_LIMIT };
+module.exports = { previewSendMailReply, sendMailReply, planSend, HOURLY_LIMIT, DAILY_LIMIT };   // planSend — Cue 에이전트 승인 지문이 «지금 나갈 초안 버전» 을 다시 계산한다(services/cueAgent/runner PINS)

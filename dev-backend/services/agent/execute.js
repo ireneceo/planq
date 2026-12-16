@@ -95,7 +95,7 @@ async function proposeTool(p, name, rawArgs) {
 async function runTool(p0, name, rawArgs, opts = {}) {
   let p = p0;
   // 사람 확인 면제는 **앱 안 Cue 에만** — 카드를 누른 것이 확인이다. 외부 AI 앱은 언제나 확인 토큰 2단계.
-  const humanConfirmed = !!opts.humanConfirmed && p && p.provider === 'cue';
+  let humanConfirmed = !!opts.humanConfirmed && p && p.provider === 'cue';
   // Cue 의 읽기 루프는 건별 감사를 남기지 않는다 — /help 가 «이번 질문에 무엇을 읽었는지» 를 1행으로 남긴다(설계 A)
   const tool = byName.get(name);
   const quiet = !!opts.quietRead && p && p.provider === 'cue' && !!tool && !tool.write;
@@ -107,6 +107,13 @@ async function runTool(p0, name, rawArgs, opts = {}) {
   if (service && !svc.SERVICE_TOOLS.includes(name)) return envelope(err('NOT_FOUND', 'unknown_tool'));
   // 앱 안 전용 도구(appOnly)는 Cue 밖(외부 AI 앱·서버 열쇠)에서 «없는 도구» 와 같은 답(2026-12-05 Fable Q1)
   if (tool.appOnly && !(p && p.provider === 'cue')) return envelope(err('NOT_FOUND', 'unknown_tool'));
+  // Cue 에이전트(내 PC) — Cue 전용 연결(cue_agent:write)만 cue_* 도구를 본다. 그 밖·꺼진 워크스페이스는 «없는 도구»(docs/cue-agent §4-1 S3).
+  //   isCueRunner 는 권한 목록만 본다(DB 0) — 평소 연결은 여기서 바로 지나간다.
+  const cueRunner = require('../cueAgent/runner');
+  const isRunner = cueRunner.isCueRunner(p);
+  if (tool.cueOnly && !(isRunner && require('../cueAgentFlag').isOn(p.businessId))) return envelope(err('NOT_FOUND', 'unknown_tool'));
+  // Cue 전용 연결은 업로드 길 전부 막음(§3-1 (a)) — 인자 검사보다 먼저(무엇을 보내든 같은 거절)
+  if (isRunner && cueRunner.UPLOAD_TOOLS.has(tool.name)) return envelope(err('PERMISSION_DENIED', 'cue_upload_blocked'));
   let args = rawArgs || {};
   let idemKey = null;
   let lockOnly = false;
@@ -119,6 +126,10 @@ async function runTool(p0, name, rawArgs, opts = {}) {
     if (!cfg.enabledFor(p)) throw err('AUTH_REQUIRED', 'agent_disabled');
     if (external) {
       const { workspace_id: wsArg, ...restArgs } = args;
+      // Cue 전용 연결은 워크스페이스 1곳에 묶인다 — 다른 값은 해석하지 않고 거절(§3-1 · T44)
+      if (isRunner && wsArg !== undefined && wsArg !== null && Number(wsArg) !== Number(p.businessId)) {
+        throw err('PERMISSION_DENIED', 'cue_workspace_bound', { workspace: null, hint: 'This Cue connection works in one workspace only. Nothing was done.' });
+      }
       if (wsArg !== undefined && wsArg !== null && !(Number.isInteger(wsArg) && wsArg > 0)) {
         throw err('VALIDATION_ERROR', 'invalid_input', { fields: [{ path: 'workspace_id', message: 'positive integer' }] });
       }
@@ -135,7 +146,10 @@ async function runTool(p0, name, rawArgs, opts = {}) {
       p = r.principal;
       args = restArgs;
     }
-    const missing = tool.scopes.filter((s) => !(p.scopes || []).includes(s));
+    // Cue 전용 연결 — 기존 쓰기 도구의 쓰기 권한은 cue_agent:write 가 대신한다(평소 쓰기 묶음은 주지 않는다 · §3-1).
+    //   대신 아래 쓰기 문에서 «일감 묶기 + cueFree 아니면 사람 승인 1회 소비» 를 지나야 한다(§3-4). 읽기 권한(mail:read 등)은 그대로 본다.
+    const needScopes = isRunner && !tool.cueOnly ? tool.scopes.filter((s) => !(s.endsWith(':write') || s === 'mail:send')) : tool.scopes;
+    const missing = needScopes.filter((s) => !(p.scopes || []).includes(s));
     if (missing.length) {
       // 별도 동의 scope(mail:*) 는 «재연결 + 체크박스» 로만 얻는다 — 모델이 사용자에게 그 절차를 말하게 한다(설계 M3 §10).
       const optIn = missing.filter((x) => cfg.OPT_IN_SCOPES.includes(x));
@@ -177,6 +191,25 @@ async function runTool(p0, name, rawArgs, opts = {}) {
         const plan = require('../plan');
         const can = await plan.can(p.businessId, 'use_cue', { actions: 1, actionType: 'agent_tool' });   // 무게 0(2026-12-06) — 기록과 같은 표라 한도로 막지 않는다
         if (!can.ok) throw err('QUOTA_EXCEEDED', can.reason || 'quota', { limit: can.limit ?? null, current: can.current ?? null });
+      }
+
+      // Cue 전용 연결의 쓰기 = 기본 거부(§3-4) — 일감 묶기 · 업로드 차단 · 이미지 거절 · cueFree 아니면 승인 1회 소비(실행 전 원자 UPDATE).
+      //   승인을 소비했으면 확인 2단계 토큰 대신 사람이 확인한 것과 같은 길로 넘긴다(기존 2단계 토큰만으로는 통과하지 못한다).
+      if (isRunner) {
+        if (cueRunner.binaryish(args)) throw err('VALIDATION_ERROR', 'cue_binary_rejected', { hint: 'Images and encoded files are not accepted on this connection. Send text only.' });
+        if (!tool.cueOnly) {
+          try {
+            const g = await cueRunner.gateWrite(p, tool, args);
+            if (g.approved) humanConfirmed = true;
+          } catch (e) {
+            if (!(e instanceof cueRunner.RunnerDenied)) throw e;
+            const code = e.http === 409 ? 'CONFLICT' : e.http === 400 ? 'VALIDATION_ERROR' : 'PERMISSION_DENIED';
+            const hint = e.code === 'cue_approval_required'
+              ? 'This needs the person\'s approval first. Nothing was done. Call cue_request_approval with this tool and these exact arguments.'
+              : e.code === 'cue_no_active_job' ? 'Claim a job first (cue_claim_job). Nothing was done.' : undefined;
+            throw err(code, e.code, { ...e.extra, ...(hint ? { hint } : {}) });
+          }
+        }
       }
 
       const { idempotency_key: k, confirmation_token: ct, ...rest } = args;

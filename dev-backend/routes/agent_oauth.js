@@ -73,7 +73,7 @@ router.get('/oauth/request/:id', authenticateToken, async (req, res, next) => {
 router.post('/oauth/consent', authenticateToken, consentLimit, async (req, res, next) => { // audit-exempt: 감사는 grants.auditGrantPerWorkspace 가 쓴다(agent_grant.create — 연결이 닿는 워크스페이스마다 한 줄)
   try {
     if (!cfg.enabled() || !cfg.tokenSecret()) return errorResponse(res, 'agent_disabled', 404);
-    const { request_id, business_id, access, approve, mail, mail_drafts, chat_customer, mail_send, extra_business_ids } = req.body || {};
+    const { request_id, business_id, access, approve, mail, mail_drafts, chat_customer, mail_send, extra_business_ids, cue_agent } = req.body || {};
     const row = await store.get('agent_authreq', String(request_id || ''));
     if (!row) return errorResponse(res, 'request_expired', 404);
     const p = row.payload || {};
@@ -100,6 +100,26 @@ router.post('/oauth/consent', authenticateToken, consentLimit, async (req, res, 
         const c = await grants.canConnect(req.user.id, id);
         if (!c.ok) return errorResponse(res, c.code, 403);
       }
+    }
+    // Cue 에이전트 전용 연결(docs/cue-agent/CUE_AGENT_DESIGN.md §3-1) — 평소 AI 연결과 따로 만든다.
+    //   받을 수 있는 연결: 이 PC 의 공식 Claude Code(provider local · loopback)만 · 켜진 워크스페이스 1곳(함께 허용 없음).
+    //   권한: 읽기 묶음 + (고르면) 메일 읽기 + cue_agent:write. 평소 쓰기 묶음은 주지 않는다 — 쓰기는 일감 묶기 + 사람 승인 문을 지난다.
+    //   꺼진 워크스페이스·다른 앱이면 «없는 칸» 과 같은 400(켜진 곳 밖에 기능이 있다는 것을 알리지 않는다).
+    if (cue_agent === true) {
+      const provC = cfg.providerForRedirect(p.redirect_uri);
+      const flagOn = require('../services/cueAgentFlag').isOn(bizId);
+      if (!flagOn || !provC || provC.id !== 'local' || extraIds.length) return errorResponse(res, 'invalid_input', 400);
+      const vC = await perms.validateOptIns({ userId: req.user.id, businessId: bizId, hasWrite: false, mail: mail === true });
+      if (!vC.ok) return errorResponse(res, vC.code, vC.status);
+      const { AgentGrant: AG } = require('../models');
+      const cueScopes = [...cfg.READ_SCOPES, ...(vC.optIn.mail ? ['mail:read'] : []), 'cue_agent:write'];
+      const g = await AG.create({ user_id: req.user.id, business_id: bizId, client_id: p.client_id, provider: 'local', scopes: cueScopes, extra_business_ids: null });
+      const codeC = grants.randomToken();
+      await store.set('agent_code', grants.sha256(codeC), {
+        grant_id: g.id, client_id: p.client_id, code_challenge: p.code_challenge, redirect_uri: p.redirect_uri, resource: p.resource || null,
+      }, cfg.CODE_TTL_MS);
+      grants.auditGrantPerWorkspace(req, g, 'agent_grant.create', { provider: 'local', client_id: p.client_id, client_name: p.client_name || null, scopes: cueScopes, cue_agent: true });
+      return successResponse(res, { redirect: redirectWith(p.redirect_uri, { code: codeC, state: p.state }) });
     }
     // 별도 동의(메일·초안·보내기·고객 대화방) — 검증기 한 벌(services/agent_oauth/permissions.validateOptIns).
     //   프로필 «연결된 AI 앱» 의 권한 바꾸기(PATCH /grants/:id/permissions)도 같은 함수를 지난다(2026-12-14 Fable FIX ③).

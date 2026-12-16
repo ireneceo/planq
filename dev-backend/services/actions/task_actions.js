@@ -2472,7 +2472,35 @@ async function updateSchedule(task, actor, { start_date, due_date, allowClosed =
   return done({ before, after, changed: true });
 }
 
+/**
+ * 시작 — 아직 시작 안 한 업무(not_started·waiting)를 «진행 중» 으로. 사람이 상태를 «진행» 으로 바꾼 것과 같은 결과
+ *   (상태·이력 status_change·Focus 동기·방송 · 알림 없음 — 화면 PUT 도 in_progress 진입엔 알림이 없다).
+ *   이미 진행·검토·끝남이면 아무것도 안 하고 성공(changed:false). 지금은 Cue 에이전트(내 PC)가 일감을 잡을 때만 부른다
+ *   (docs/cue-agent/CUE_AGENT_DESIGN.md §2-3 — 업무 상태 ENUM 은 늘리지 않는다).
+ */
+async function startWork(task, actor) {
+  if (!['not_started', 'waiting'].includes(task.status)) return done({ changed: false });
+  if (!(await canChangeStatus(task, actor))) return fail('forbidden_fields:status', 403);
+  const fromStatus = task.status;
+  const t = await sequelize.transaction();
+  try {
+    await task.update({ status: 'in_progress' }, { transaction: t });
+    await logHistory({ taskId: task.id, eventType: 'status_change', fromStatus, toStatus: 'in_progress', actorUserId: actor.userId, transaction: t });
+    await t.commit();
+  } catch (e) { await t.rollback(); throw e; }
+  try { await syncFocusOnTaskStatus(task, fromStatus, 'in_progress', { actorUserId: actor.userId }); }
+  catch (e) { console.warn('[task_actions startWork focusSync]', e.message); }
+  await task.reload();
+  broadcastTask(task, 'task:updated', actor.userId);
+  audit(actor, {
+    action: 'task.start', targetType: 'task', targetId: task.id, businessId: task.business_id,
+    oldValue: { status: fromStatus }, newValue: { status: 'in_progress' },
+  });
+  return done({ changed: true });
+}
+
 module.exports = {
+  startWork,
   saveDeliverableVersion,
   // 행동 — 생성
   createTask, createComment,

@@ -1,0 +1,168 @@
+// Cue 에이전트 — «Cue 전용 연결»(내 PC 의 AI 가 일감을 처리하는 연결)의 판정·보호 한 곳
+//   (docs/cue-agent/CUE_AGENT_DESIGN.md §3-1 · §3-4)
+//
+//   ★ 판정은 권한 하나로만: isCueRunner(p) = p.scopes 에 'cue_agent:write'. 기기 등록 여부 같은 다른 기준은 쓰지 않는다.
+//   ★ 이 연결의 쓰기는 «기본 거부» —
+//       ① 모든 쓰기는 이 기기가 잡은 일감 1건(active_device_id)에 묶인다. 잡은 일감이 없으면 403 cue_no_active_job.
+//       ② 도구마다 cueFree 선언(CUE_POLICY)이 있다. 밖에 닿지 않는 것만 true. 선언이 없으면 레지스트리가 시작을 멈춘다.
+//       ③ cueFree 가 아니면 사람 승인 1건을 «실행 전에» 원자 UPDATE 로 소비해야 통과한다(지문 = 도구 + 정규화 인자 · grant 제외).
+//   ★ 업로드 길은 전부 막는다 · 쓰기 입력의 이미지·긴 base64 는 거절한다(최선 장치 — 보장은 업로드 차단 + 표에 이미지 칸 없음).
+//   ★ OFF 불변: 평소 연결(이 권한 없음)은 isCueRunner 첫 줄에서 끝난다 — DB 조회 0.
+'use strict';
+const crypto = require('crypto');
+
+const CUE_SCOPE = 'cue_agent:write';
+const isCueRunner = (p) => !!(p && Array.isArray(p.scopes) && p.scopes.includes(CUE_SCOPE));
+
+// ── ② 도구별 선언 — 레지스트리의 모든 쓰기 도구는 여기 한 줄이 있어야 한다(registry 시작 검사) ──
+//   true  = 승인 없이(밖에 닿지 않음: 초안·나만/내부 메모·Cue 진행 도구)
+//   false = 사람 승인 1회 소비 뒤에만
+//   함수  = 인자로 판정(add_task_note: personal·internal 만 무승인 — shared 는 고객에게 보인다)
+const CUE_POLICY = {
+  create_mail_reply_draft: true,
+  create_mail_draft: true,
+  create_memo: true,
+  add_task_note: (a) => (a.visibility || 'internal') !== 'shared',
+  // 밖에 닿거나(알림·고객·발송) 남의 것을 바꾸는 것 — 전부 승인
+  create_task: false, add_task_reviewers: false, add_task_watchers: false, add_client_interaction: false,
+  create_client_inquiry: false, add_project_note: false, create_event: false, update_event: false,
+  add_meeting_to_event: false, reschedule_events: false, post_chat_message: false, send_mail_reply: false,
+  create_document: false, append_to_document: false, update_document: false, link_documents: false,
+  move_document_to_project: false, attach_files_to_task: false, attach_files_to_document: false,
+  create_folder: false, move_files_to_folder: false, create_text_file: false, create_project: false,
+  create_workstream: false, create_knowledge_item: false, reschedule_task: false, complete_task: false,
+  cancel_task: false, submit_review: false, assign_task: false, move_task_to_project: false,
+  update_task: false, set_task_workstream: false, append_to_task: false,
+  // 업로드 길 — 승인으로도 열지 않는다(UPLOAD_TOOLS 에서 먼저 403)
+  upload_file: false, create_upload_link: false,
+  // 앱 안 전용(appOnly) — 외부 연결에는 애초에 없다
+  move_my_files_to_project_folder: false, remember_for_cue: false,
+};
+const UPLOAD_TOOLS = new Set(['upload_file', 'create_upload_link']);
+
+function isCueFree(tool, args) {
+  if (tool.cueOnly) return true;   // cue_* 진행 도구
+  const v = CUE_POLICY[tool.name];
+  return typeof v === 'function' ? !!v(args || {}) : v === true;
+}
+
+// ── 글 속 이미지 거절(최선) — data: URI · 이미지 매직 앞머리(base64) · 400자 넘는 base64 덩어리 ──
+const DATA_URI = /data:[a-z]+\/[a-z0-9.+-]+;base64,/i;
+const IMG_MAGIC_B64 = /(iVBORw0KGgo|\/9j\/[0-9A-Za-z+/]{2}|R0lGOD|UklGR|Qk[0-9A-Za-z+/]{2}AAAAA)/;
+const LONG_B64 = /[A-Za-z0-9+/]{400,}={0,2}/;
+function binaryish(v, depth = 0) {
+  if (depth > 6 || v == null) return false;
+  if (typeof v === 'string') return DATA_URI.test(v) || (v.length >= 40 && IMG_MAGIC_B64.test(v)) || LONG_B64.test(v.replace(/\s+/g, ''));
+  if (Array.isArray(v)) return v.some((x) => binaryish(x, depth + 1));
+  if (typeof v === 'object') return Object.values(v).some((x) => binaryish(x, depth + 1));
+  return false;
+}
+
+// ── ③ 지문 — 도구 + 정규화 인자(+ 메일은 서버가 다시 계산한 초안 버전). grant 는 넣지 않는다(다시 잡은 PC 도 같은 승인). ──
+function stableStringify(v) {
+  if (Array.isArray(v)) return `[${v.map(stableStringify).join(',')}]`;
+  if (v && typeof v === 'object') return `{${Object.keys(v).sort().filter((k) => v[k] !== undefined).map((k) => `${JSON.stringify(k)}:${stableStringify(v[k])}`).join(',')}}`;
+  return JSON.stringify(v);
+}
+const DROP_KEYS = ['idempotency_key', 'confirmation_token', 'workspace_id'];
+function normalizedArgs(tool, args) {
+  const out = {};
+  for (const [k, v] of Object.entries(args || {})) {
+    if (DROP_KEYS.includes(k)) continue;
+    if (tool === 'send_mail_reply' && k === 'draft_version') continue;   // 호출 인자의 버전은 믿지 않는다(빠지면 비교를 건너뛰는 지금 동작)
+    out[k] = v;
+  }
+  return out;
+}
+// 도구마다 «지금 실제로 나갈 것» 의 서버 계산 값 — 승인 뒤 바뀌면 지문이 달라져 거부된다
+const PINS = {
+  send_mail_reply: async (p, a) => {
+    const { planSend } = require('../agent/tools/mail_send');
+    return (await planSend(p, { thread_id: a.thread_id })).version;
+  },
+};
+async function fingerprintOf(p, toolName, args) {
+  const norm = normalizedArgs(toolName, args);
+  const pin = PINS[toolName] ? await PINS[toolName](p, norm) : null;
+  return crypto.createHash('sha256').update(`${toolName}|${stableStringify(norm)}|${pin == null ? '' : pin}`).digest('hex');
+}
+
+// ── ① 일감 묶기 — 이 연결(grant)의 기기 → 그 기기가 잡은 일감 ──
+async function deviceOf(p) {
+  const CueAgentDevice = require('../../models/CueAgentDevice');
+  return CueAgentDevice.findOne({ where: { grant_id: p.grantId, business_id: p.businessId, user_id: p.userId, revoked_at: null } });
+}
+async function heldJob(device) {
+  const CueAgentJob = require('../../models/CueAgentJob');
+  return CueAgentJob.findOne({ where: { active_device_id: device.id, status: ['claimed', 'running'] } });
+}
+// 방금 멈춘 일감인가(PC 가 아직 모름) — 409 job_stopped 로 알린다(403 cue_no_active_job 과 구별)
+async function recentlyStopped(device) {
+  const CueAgentJob = require('../../models/CueAgentJob');
+  return CueAgentJob.findOne({ where: { device_id: device.id, status: 'stopped' }, order: [['updated_at', 'DESC']] });
+}
+
+class RunnerDenied extends Error {
+  constructor(code, http, extra = {}) { super(code); this.code = code; this.http = http; this.extra = extra; }
+}
+
+/**
+ * 일감의 업무에 대한 권한을 다시 본다(호출마다) — 줄었으면 그 순간 failed + 403.
+ */
+async function recheckTaskAccess(job) {
+  if (!job.task_id) return;
+  const { Task } = require('../../models');
+  const { canAccessTask, getUserScope } = require('../../middleware/access_scope');
+  const task = await Task.findOne({ where: { id: job.task_id, business_id: job.business_id } });
+  const scope = task ? await getUserScope(job.run_as_user_id, job.business_id, null) : null;
+  const ok = !!(task && scope && (scope.isOwner || scope.isAdmin || scope.isMember) && (await canAccessTask(job.run_as_user_id, task, scope)));
+  if (ok) return;
+  const jobState = require('./jobState');
+  try { await jobState.transition(job, 'failed', { reason: 'access_lost' }); } catch (_) { /* 이미 바뀜 */ }
+  await require('./events').append({ businessId: job.business_id, userId: job.run_as_user_id, jobId: job.id, kind: 'system', actor: 'system', meta: { reason: 'access_lost' } }).catch(() => {});
+  throw new RunnerDenied('cue_access_lost', 403);
+}
+
+/**
+ * Cue 전용 연결의 기존 쓰기 도구 호출 한 번 — 실행 전 문. 통과하면 { job, approved } 를 돌려준다.
+ *   approved = 사람 승인을 소비했다(확인 2단계 토큰 대신 — execute 가 humanConfirmed 와 같은 길로 넘긴다).
+ */
+async function gateWrite(p, tool, args) {
+  if (UPLOAD_TOOLS.has(tool.name)) throw new RunnerDenied('cue_upload_blocked', 403);
+  if (binaryish(args)) throw new RunnerDenied('cue_binary_rejected', 400);
+  const device = await deviceOf(p);
+  if (!device) throw new RunnerDenied('cue_no_active_job', 403);
+  let job = await heldJob(device);
+  if (!job) {
+    const st = await recentlyStopped(device);
+    if (st && st.claimed_at && (!st.finished_at || Date.now() - new Date(st.finished_at).getTime() < 24 * 3600e3)) throw new RunnerDenied('job_stopped', 409, { job_id: Number(st.id) });
+    throw new RunnerDenied('cue_no_active_job', 403);
+  }
+  await recheckTaskAccess(job);
+  // 첫 쓰기 = 첫 보고(claimed → running)
+  if (job.status === 'claimed') job = await require('./jobState').transition(job, 'running', {});
+  touchHeartbeat(job.id);
+  if (isCueFree(tool, args)) return { job, approved: false };
+  // 승인 소비 — 실행 전에 원자 UPDATE(영향 행 1). 핸들러가 실패해도 소비된 채로 둔다(다시 하려면 새 승인).
+  const fp = await fingerprintOf(p, tool.name, args);
+  const { sequelize } = require('../../config/database');
+  const [, meta] = await sequelize.query(
+    `UPDATE cue_agent_approvals SET consumed_at = NOW(), updated_at = NOW()
+      WHERE job_id = ? AND business_id = ? AND consumed_at IS NULL AND decision = 'approved' AND fingerprint = ?
+      ORDER BY id ASC LIMIT 1`,
+    { replacements: [job.id, job.business_id, fp] });
+  const n = meta && typeof meta.affectedRows === 'number' ? meta.affectedRows : 0;
+  if (n !== 1) throw new RunnerDenied('cue_approval_required', 403, { job_id: Number(job.id), tool: tool.name });
+  require('./events').append({ businessId: job.business_id, userId: job.run_as_user_id, jobId: job.id, kind: 'system', actor: 'system', meta: { reason: 'approval_consumed' } }).catch(() => {});
+  return { job, approved: true };
+}
+
+function touchHeartbeat(jobId) {
+  const CueAgentJob = require('../../models/CueAgentJob');
+  CueAgentJob.update({ heartbeat_at: new Date() }, { where: { id: jobId } }).catch(() => {});
+}
+
+module.exports = {
+  CUE_SCOPE, CUE_POLICY, UPLOAD_TOOLS, isCueRunner, isCueFree, binaryish, normalizedArgs, fingerprintOf,
+  deviceOf, heldJob, gateWrite, recheckTaskAccess, touchHeartbeat, RunnerDenied, stableStringify,
+};

@@ -111,6 +111,7 @@ deleteRouter.post('/:id/delete', authenticateToken, async (req, res, next) => {
     } catch (e) { await t.rollback().catch(() => {}); throw e; }
 
     workspaceAliveGate.invalidate();   // 30초 캐시가 지운 워크스페이스를 열어 두지 않게(설계 지적 1)
+    await require('../services/cueAgent/hooks').onWorkspaceDeleted(biz.id, me.id);   // Cue 에이전트 일감·PC 연결(env 꺼지면 DB 0)
 
     // 열린 창을 옮긴다 — 외부 발송(메일·푸시)은 없다(설계 ③-1). 멤버는 business 방, 이 워크스페이스를 보던 고객은 user 방으로.
     try {

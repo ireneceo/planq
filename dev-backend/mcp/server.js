@@ -299,7 +299,13 @@ function buildAgentServer(principal) {
   });
   // 서버 열쇠(상황판)는 허용 도구만 목록에 보인다(실행 판정은 runTool 이 다시 본다)
   const svc = require('../services/agent_oauth/service');
-  const tools = svc.isServicePrincipal(principal) ? AGENT_TOOLS.filter((x) => svc.SERVICE_TOOLS.includes(x.name)) : AGENT_TOOLS;
+  // Cue 에이전트(내 PC) 도구 — Cue 전용 연결 + 켜진 워크스페이스에만 보인다. 평소 연결의 목록은 main 과 같다(§4-1 S2 · 목록 해시 T3).
+  //   Cue 전용 연결에는 업로드 도구를 싣지 않는다(실행도 runTool 이 막는다).
+  const cueRunner = require('../services/cueAgent/runner');
+  const runnerOn = cueRunner.isCueRunner(principal) && require('../services/cueAgentFlag').isOn(principal.businessId);
+  const tools = svc.isServicePrincipal(principal) ? AGENT_TOOLS.filter((x) => svc.SERVICE_TOOLS.includes(x.name))
+    : runnerOn ? AGENT_TOOLS.filter((x) => !cueRunner.UPLOAD_TOOLS.has(x.name))
+      : AGENT_TOOLS.filter((x) => !x.cueOnly);
   for (const tool of tools) {
     const annotations = toolAnnotations(tool);
     server.registerTool(tool.name, {
@@ -347,8 +353,41 @@ app.get('/agent/mcp', agentOn, (req, res) => {
 });
 app.delete('/agent/mcp', agentOn, (req, res) => res.status(405).json({ jsonrpc: '2.0', error: { code: -32000, message: 'Method Not Allowed (stateless)' }, id: null }));
 
+// Cue 에이전트 플래그 — 백엔드와 이 프로세스가 같은 판정인지 시작할 때 대조한다(docs/cue-agent §3-1 «두 프로세스 판정 일치» · T6).
+//   다르면 시작을 멈춘다(한쪽만 켜지면 화면에는 일감이 있는데 PC 도구가 없거나, 그 반대가 된다).
+//   켜진 쪽: 백엔드가 아직 안 떴으면 30초까지 기다리고, 끝내 답이 없으면 멈춘다. 꺼진 쪽: 바로 열고 뒤에서 한 번 대조.
+async function assertCueFlagMatchesBackend() {
+  const mine = require('../services/cueAgentFlag').fingerprint();
+  const http = require('http');
+  const ask = () => new Promise((resolve) => {
+    const r = http.get({ host: '127.0.0.1', port: Number(process.env.PORT) || 3003, path: '/api/internal/cue-agent-flag', headers: { 'x-internal-api-key': process.env.INTERNAL_API_KEY || '' }, timeout: 3000 }, (res) => {
+      let b = ''; res.on('data', (c) => { b += c; }); res.on('end', () => { try { resolve(res.statusCode === 200 ? JSON.parse(b).data.fingerprint : null); } catch { resolve(null); } });
+    });
+    r.on('error', () => resolve(null)); r.on('timeout', () => { r.destroy(); resolve(null); });
+  });
+  // 꺼진 쪽(기본·운영)은 기다리지 않는다 — 바로 연 뒤 한 번만 뒤에서 대조(백엔드가 켜져 있으면 그때 멈춘다). 시작 시간이 main 과 같다.
+  if (mine === 'off') {
+    setTimeout(async () => {
+      const theirs = await ask();
+      if (theirs != null && theirs !== mine) { console.error(`[planq-mcp] Cue 에이전트 플래그가 백엔드와 다르다(mcp=off backend=${theirs}) — 멈춘다`); process.exit(1); }
+    }, 5000).unref();
+    return;
+  }
+  for (let i = 0; i < 10; i += 1) {
+    const theirs = await ask();
+    if (theirs != null) {
+      if (theirs !== mine) { console.error(`[planq-mcp] Cue 에이전트 플래그가 백엔드와 다르다(mcp=${mine} backend=${theirs}) — 시작을 멈춘다`); process.exit(1); }
+      return;
+    }
+    await new Promise((r) => setTimeout(r, 3000));
+  }
+  console.error('[planq-mcp] Cue 에이전트가 켜져 있는데 백엔드 판정을 확인하지 못했다 — 시작을 멈춘다'); process.exit(1);
+}
+
 if (require.main === module) {
-  app.listen(PORT, '127.0.0.1', () => console.log(`[planq-mcp] listening on 127.0.0.1:${PORT} (stateless, read-only)`));
+  assertCueFlagMatchesBackend().then(() => {
+    app.listen(PORT, '127.0.0.1', () => console.log(`[planq-mcp] listening on 127.0.0.1:${PORT} (stateless, read-only)`));
+  });
 }
 
 module.exports = { app, buildServer, buildAgentServer, toolAnnotations };

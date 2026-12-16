@@ -31,6 +31,10 @@ const { requireInternalKey } = require('../utils/internalAuth');   // 관문은 
 
 router.use(requireInternalKey);
 
+// ─── Cue 에이전트 플래그 판정 지문 — MCP 프로세스가 시작할 때 백엔드와 같은지 대조한다(docs/cue-agent §3-1) ───
+//   값은 'off' 또는 'on:<워크스페이스 id 목록>' 뿐(비밀 아님). 내부 키 + 루프백에서만.
+router.get('/cue-agent-flag', (req, res) => successResponse(res, { fingerprint: require('../services/cueAgentFlag').fingerprint() }));
+
 // ─── 특정 user 가 특정 project 의 멤버인지 ───
 // GET /api/internal/project-membership/:userId/:projectId
 router.get('/project-membership/:userId/:projectId', async (req, res, next) => {

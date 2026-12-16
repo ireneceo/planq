@@ -154,6 +154,7 @@ router.post('/me/deletion-request', authenticateToken, async (req, res, next) =>
       await t.commit();
     } catch (e) { await t.rollback().catch(() => {}); throw e; }
     require('../middleware/workspaceAlive').invalidate();   // 동반 삭제한 워크스페이스를 바로 닫는다(30초 캐시)
+    await require('../services/cueAgent/hooks').onUserWithdrawn(userId);   // Cue 에이전트 일감·PC 연결(env 꺼지면 DB 0)
 
     // 5) socket 강제 disconnect (모든 디바이스)
     try {

@@ -6,7 +6,8 @@
 #   ★ 두 서버 모두 PLANQ_CRON_DISABLED=1 · PLANQ_OUTBOUND_DISABLED=1 · 외부 발송·AI 키를 뺀 env 로만 뜬다.
 #   ★ 운영 DB 는 쓰지 않는다. 개발 DB(planq_dev_db)는 읽기(덤프)만 한다.
 #
-#   사용: scripts/cue-staging.sh snapshot | restore | start <branch|base> [env…] | stop <branch|base|all> | status
+#   MCP   mcp = branch 작업 폴더의 mcp/server.js → :3015 (PORT=3013 백엔드에 붙는다 · env.branch 와 같은 값 · 2단계)
+#   사용: scripts/cue-staging.sh snapshot | restore | start <branch|base|mcp> [env…] | stop <branch|base|mcp|all> | status
 #   (DB 를 처음 만드는 일은 DB 관리자 권한 — `sudo mysql` 한 줄, 작업기록 참고)
 set -euo pipefail
 ROOT=/opt/planq
@@ -54,7 +55,18 @@ case "${1:-}" in
     (cd "$BR/dev-backend" && DOTENV_CONFIG_PATH="$DATA/env.scrub" node -r dotenv/config scripts/cue-staging/scrub.js)
     (cd "$BR/dev-backend" && DOTENV_CONFIG_PATH="$DATA/env.scrub" node -r dotenv/config scripts/migrate-cue-agent.js) ;;
   start)      # start branch|base [KEY=VAL …]  (Cue 켜기: CUE_AGENT_ENABLED=1 CUE_AGENT_WORKSPACE_IDS=6)
-    who=${2:?branch|base}; shift 2
+    who=${2:?branch|base|mcp}; shift 2
+    if [ "$who" = mcp ]; then
+      # MCP 는 branch 서버의 env 를 그대로 쓰고 MCP_PORT 만 더한다(플래그 판정이 같아야 시작한다 — 다르면 일부러 따로 KEY=VAL 로)
+      [ -f "$DATA/env.branch" ] || { echo "branch 먼저"; exit 1; }
+      cp "$DATA/env.branch" "$DATA/env.mcp"; echo "MCP_PORT=3015" >> "$DATA/env.mcp"
+      for kv in "$@"; do echo "$kv" >> "$DATA/env.mcp"; done; chmod 600 "$DATA/env.mcp"
+      name=planq-cue-stg-mcp
+      if pm2 describe "$name" >/dev/null 2>&1; then echo "$name 이미 있음 — stop 먼저"; exit 1; fi
+      (cd "$BR/dev-backend" && DOTENV_CONFIG_PATH="$DATA/env.mcp" pm2 start mcp/server.js --name "$name" --cwd "$BR/dev-backend" --node-args="-r dotenv/config" --no-autorestart --output "$DATA/mcp.log" --error "$DATA/mcp.log" >/dev/null)
+      for i in $(seq 1 60); do curl -s -o /dev/null "http://127.0.0.1:3015/.well-known/oauth-authorization-server" && { echo "mcp :3015 뜸"; exit 0; }; pm2 describe "$name" 2>/dev/null | grep -q "status.*online" || break; sleep 1; done
+      echo "mcp 안 뜸 — $DATA/mcp.log"; tail -5 "$DATA/mcp.log"; exit 1
+    fi
     if [ "$who" = branch ]; then dir=$BR/dev-backend; port=3013; else dir=$BASE/dev-backend; port=3023; fi
     [ -d "$dir" ] || { echo "$dir 없음"; exit 1; }
     [ -e "$dir/node_modules" ] || ln -s $ROOT/dev-backend/node_modules "$dir/node_modules"
@@ -68,10 +80,10 @@ case "${1:-}" in
     for i in $(seq 1 90); do curl -s -o /dev/null "http://127.0.0.1:$port/api/health" && { echo "$who :$port 뜸 ($name)"; exit 0; }; sleep 1; done
     echo "$who 안 뜸 — $DATA/$who.log"; tail -20 "$DATA/$who.log"; exit 1 ;;
   stop)
-    for who in $( [ "${2:-all}" = all ] && echo "branch base" || echo "$2" ); do
+    for who in $( [ "${2:-all}" = all ] && echo "branch base mcp" || echo "$2" ); do
       pm2 delete "planq-cue-stg-$who" >/dev/null 2>&1 && echo "$who 멈춤" || true
     done ;;
   status)
-    for who in branch base; do pm2 describe "planq-cue-stg-$who" >/dev/null 2>&1 && echo "$who 떠 있음" || echo "$who 꺼짐"; done ;;
+    for who in branch base mcp; do pm2 describe "planq-cue-stg-$who" >/dev/null 2>&1 && echo "$who 떠 있음" || echo "$who 꺼짐"; done ;;
   *) sed -n 2,12p "$0"; exit 1 ;;
 esac

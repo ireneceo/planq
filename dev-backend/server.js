@@ -818,6 +818,11 @@ server.listen(PORT, BIND_HOST, () => {
 //   docs/cue-agent/CUE_AGENT_DESIGN.md §5-2). env 가 없으면 아래 블록은 그대로 돈다. 블록 안 들여쓰기는 diff 를 줄이려고 그대로 둔다.
 const CRON_ENABLED = !require('./utils/stagingSwitches').cronDisabled();
 if (!CRON_ENABLED) console.warn('[staging] PLANQ_CRON_DISABLED=1 — 예약 작업을 걸지 않는다');
+// Cue 에이전트(내 PC) 하트비트 스윕 — env 가 꺼져 있으면 파일을 싣지도 않는다(docs/cue-agent §4-1 S7 · OFF 불변)
+if (CRON_ENABLED && require('./services/cueAgentFlag').envOn()) {
+  const cueSweep = require('./services/cueAgent/sweep');
+  setInterval(() => { cueSweep.run().catch((e) => console.warn('[cueAgent sweep]', e.message)); }, 60 * 1000).unref();
+}
 if (CRON_ENABLED) {
 // 매일 00시(서버 로컬) — 업무 스냅샷 + 자체결제 cron (active→past_due→grace→demoted) + 매월 1일 보고서 + 정기청구 + 연체 정지
 const taskSnapshot = require('./services/task_snapshot');

@@ -7,6 +7,38 @@
 'use strict';
 const flag = require('../cueAgentFlag');
 
+// 훅이 일감을 멈춘 것도 감사에 남긴다(사람이 누른 멈춤과 같은 행동 이름 · 1단계 남은 숙제)
+function auditHookStop(job, reason, byUserId) {
+  require('../auditService').logAudit(null, {
+    userId: byUserId || null, businessId: job.business_id, action: 'agent.cue_job_stop',
+    targetType: 'cue_agent_job', targetId: job.id, newValue: { reason, by: 'hook' },
+  });
+}
+
+// 사람·워크스페이스 단위로 멈춤 + 그 PC 연결(기기) 끊기 — 멤버 내보내기·워크스페이스 삭제·탈퇴
+async function stopAndRevokeWhere(where, reason, byUserId) {
+  const { Op } = require('sequelize');
+  const CueAgentJob = require('../../models/CueAgentJob');
+  const CueAgentDevice = require('../../models/CueAgentDevice');
+  const jobState = require('./jobState');
+  const events = require('./events');
+  const jobs = await CueAgentJob.findAll({ where: { ...where, status: { [Op.in]: jobState.ACTIVE } } });
+  let n = 0;
+  for (const job of jobs) {
+    try {
+      await jobState.transition(job, 'stopped', { reason, byUserId });
+      await events.append({ businessId: job.business_id, userId: job.run_as_user_id, jobId: job.id, kind: 'stopped', actor: 'system', meta: { reason } });
+      auditHookStop(job, reason, byUserId);
+      n += 1;
+    } catch (e) { if (e.code !== 'job_state_conflict') throw e; }
+  }
+  const devWhere = { revoked_at: null };
+  if (where.business_id) devWhere.business_id = where.business_id;
+  if (where.run_as_user_id) devWhere.user_id = where.run_as_user_id;
+  await CueAgentDevice.update({ revoked_at: new Date() }, { where: devWhere });
+  return n;
+}
+
 async function stopActiveForTasks(taskIds, reason, byUserId) {
   const { Op } = require('sequelize');
   const CueAgentJob = require('../../models/CueAgentJob');
@@ -21,6 +53,7 @@ async function stopActiveForTasks(taskIds, reason, byUserId) {
     try {
       await jobState.transition(job, 'stopped', { reason, byUserId });
       await events.append({ businessId: job.business_id, userId: job.run_as_user_id, jobId: job.id, kind: 'stopped', actor: 'system', meta: { reason } });
+      auditHookStop(job, reason, byUserId);
       n += 1;
     } catch (e) {
       if (e.code !== 'job_state_conflict') throw e;   // 이미 다른 요청이 바꿈
@@ -63,4 +96,30 @@ async function onTasksDeleting(taskIds, byUserId) {
   catch (e) { console.warn('[cueAgent hook tasks delete]', e.message); return 0; }
 }
 
-module.exports = { onAssigneeChanged, onTaskDeleting, onTasksDeleting, shouldSkipServerCue };
+// 멤버 내보내기 — 그 사람이 그 워크스페이스에 맡긴 일감 멈춤 + 그 PC 연결 끊기(연결 자체도 canConnect 로 닫힌다)
+async function onMemberRemoved(businessId, userId, byUserId) {
+  if (!flag.envOn()) return 0;
+  if (!flag.isOn(businessId)) return 0;
+  try { return await stopAndRevokeWhere({ business_id: businessId, run_as_user_id: userId }, 'member_removed', byUserId); }
+  catch (e) { console.warn('[cueAgent hook member removed]', e.message); return 0; }
+}
+
+// 워크스페이스 삭제(대표 삭제·탈퇴 동반) — 그 워크스페이스의 일감 전부 멈춤 + 기기 끊기
+async function onWorkspaceDeleted(businessId, byUserId) {
+  if (!flag.envOn()) return 0;
+  if (!flag.isOn(businessId)) return 0;
+  try { return await stopAndRevokeWhere({ business_id: businessId }, 'workspace_deleted', byUserId); }
+  catch (e) { console.warn('[cueAgent hook workspace deleted]', e.message); return 0; }
+}
+
+// 계정 탈퇴 — 켜진 워크스페이스들에서 그 사람 일감 멈춤 + 기기 끊기
+async function onUserWithdrawn(userId) {
+  if (!flag.envOn()) return 0;
+  const { Op } = require('sequelize');
+  const ids = [...flag.workspaceIds()];
+  if (!ids.length) return 0;
+  try { return await stopAndRevokeWhere({ business_id: { [Op.in]: ids }, run_as_user_id: userId }, 'account_deleted', userId); }
+  catch (e) { console.warn('[cueAgent hook withdrawn]', e.message); return 0; }
+}
+
+module.exports = { onAssigneeChanged, onTaskDeleting, onTasksDeleting, shouldSkipServerCue, onMemberRemoved, onWorkspaceDeleted, onUserWithdrawn };

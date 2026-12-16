@@ -376,8 +376,11 @@ async function supersedeSiblings(grant, redirectUri) {
     for (const c of clients) if ((Array.isArray(c.redirect_uris) ? c.redirect_uris : []).includes(redirectUri)) sameApp.add(c.client_id);
   }
   let n = 0;
+  // Cue 에이전트 전용 연결과 평소 연결은 «같은 앱» 이 아니다 — 같은 PC 의 같은 loopback 주소라도 서로 닫지 않는다(docs/cue-agent T51)
+  const isRunnerGrant = (g) => (g.scopes || []).includes('cue_agent:write');
   for (const g of others) {
     if (!sameApp.has(g.client_id)) continue;
+    if (isRunnerGrant(g) !== isRunnerGrant(grant)) continue;
     await revokeGrant(g, 'client', { replaced_by: grant.id });
     n += 1;
   }
@@ -432,6 +435,11 @@ async function principalFromGrantRow(grantId, { uid, bid, exp = null }) {
         scopes: (grant.scopes || []).filter((x) => svc.SERVICE_SCOPES.includes(x)), role: 'ai', exp: p.exp,
       },
     };
+  }
+  // Cue 에이전트 전용 연결(cue_agent:write) — 그 워크스페이스가 꺼져 있으면 연결 자체를 거절한다(docs/cue-agent §3-1 ·
+  //   «꺼진 워크스페이스로 돌려 우회» 없음). 권한 목록만 보고 판정 — 평소 연결은 DB 조회 0.
+  if ((grant.scopes || []).includes('cue_agent:write')) {
+    if (!require('../cueAgentFlag').isOn(grant.business_id) || extraIdsOf(grant).length) return { ok: false, code: 'invalid' };
   }
   // ★ 기본 워크스페이스를 떠나면 함께 허용한 워크스페이스가 살아 있어도 연결 전체를 닫는다(설계 §1-1, Fable 8) —
   //   기본을 다른 것으로 올리면 토큰 bid·메일 동의·형제 정리가 전부 갈라진다. 다시 연결하면 된다.

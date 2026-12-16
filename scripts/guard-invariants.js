@@ -1319,6 +1319,9 @@ function checkAgentSurface() {
       add_meeting_to_event: 'args', submit_review: 'state', remember_for_cue: 'args',   // 회의 추가는 부를 때마다 새 회의·새 링크(2026-11-24 감사) → args
       post_chat_message: 'args',   // 내부 대화방 글 올리기(2026-12-10 docs/AGENT_CHAT_SEND_DESIGN.md) — 부를 때마다 새 글. send_* 규칙은 그대로 둔다
       send_mail_reply: 'args',     // 저장된 답장 초안 보내기(§5-B) — 같은 스레드에 다시 쓰고 보내면 또 한 통
+      // Cue 에이전트(내 PC) 전용 도구(docs/cue-agent §3-4) — 등록·잡기·끝내기·거절은 목표 상태, 진행·질문·승인 요청은 부를 때마다 한 줄 더
+      cue_register_device: 'state', cue_claim_job: 'state', cue_submit_result: 'state', cue_decline_job: 'state',
+      cue_report_progress: 'args', cue_ask_user: 'args', cue_request_approval: 'args',
       create_upload_link: 'state', // 한 번 쓰는 올리기 열쇠(2026-12-10 docs/AGENT_FILE_HANDOFF_DESIGN.md §1.2) — 'args' 면 10분 replay 가 이미 태운 열쇠를 «성공» 으로 돌려준다. 입력에 idempotency_key 도 없다(아래 NO_IDEM)
     };
     // 멱등 키를 «두지 않는» 쓰기 도구 — 부를 때마다 새 것이어야 하는 것만(결과 기억 = 거짓 성공)

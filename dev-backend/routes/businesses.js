@@ -1390,6 +1390,8 @@ router.delete('/:id/members/:memberId', authenticateToken, async (req, res, next
     if (!member.joined_at) await require('../services/inviteNotify').dismissInviteNotice('business_member', member.id);
     // 내보낸 사람의 소켓을 이 워크스페이스 룸에서 뺀다 — 안 빼면 연결이 끊길 때까지 방송을 계속 받는다.
     if (member.user_id) require('../services/socketRevoke').leaveBusinessRooms(req.app.get('io'), member.user_id, businessId);
+    // Cue 에이전트(내 PC) — 그 사람이 맡긴 일감 멈춤 + PC 연결 끊기(첫 줄 env 검사 — 꺼져 있으면 DB 0)
+    if (member.user_id) await require('../services/cueAgent/hooks').onMemberRemoved(businessId, member.user_id, req.user.id);
     // 무료 «내 업무 점검» 기록은 그 사람·그 워크스페이스 것 — 나가면 지운다(docs/diagnosis/WORK_CHECK_DESIGN.md §13)
     if (member.user_id) { try { await require('../services/workCheckStore').forgetMember(businessId, member.user_id); } catch (e) { console.warn('[workCheck forget]', e.message); } }
     // 그 사람의 «이 워크스페이스에 고정된 창»(메일 팝아웃)이 바로 알게 — 신호만(id). 창은 /me 로 다시 확인하고 정본으로 돌아간다.

@@ -40,6 +40,8 @@ function norm(v, key = '') {
   if (typeof v === 'string') {
     if (/token|request_id|requestId|etag/i.test(key)) return '<tok>';
     if (ISO.test(v)) return '<ts>';
+    // 서명 링크의 토큰 — scrub 이 NOT NULL 토큰 칸을 사본마다 무작위로 덮어(restore 마다 다름) 링크 문자열에 섞여 나온다
+    if (/\/sign\/[0-9a-f]{32,64}/.test(v)) return v.replace(/\/sign\/[0-9a-f]{32,64}/g, '/sign/<tok>');
   }
   if (/(_at|At|_ago|elapsed|server_time|now)$/.test(key) && v != null) return '<ts>';
   return v;
@@ -139,7 +141,7 @@ function diff(a, b) {
   let bad = 0;
   if (A.length !== B.length) { console.log(`개수 다름 ${A.length} vs ${B.length}`); bad += 1; }
   for (let i = 0; i < Math.min(A.length, B.length); i += 1) {
-    const x = JSON.stringify(A[i]); const y = JSON.stringify(B[i]);
+    const x = JSON.stringify(norm(A[i])); const y = JSON.stringify(norm(B[i]));   // 저장 뒤에 더한 정규화도 비교 때 다시 적용
     if (x !== y) {
       bad += 1;
       const lab = A[i].label || `${A[i].who}@${A[i].ws} ${A[i].method} ${A[i].path}`;

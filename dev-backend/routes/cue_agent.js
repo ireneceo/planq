@@ -21,6 +21,9 @@ const jobState = require('../services/cueAgent/jobState');
 const events = require('../services/cueAgent/events');
 const templates = require('../services/cueAgent/templates');
 const { logAudit } = require('../services/auditService');
+const { sequelize } = require('../config/database');
+const CueAgentApproval = require('../models/CueAgentApproval');
+const CueAgentDevice = require('../models/CueAgentDevice');
 
 const INSTRUCTION_MAX = 2000;
 const ANSWER_MAX = 2000;
@@ -37,7 +40,14 @@ function staffOnly(req, res, next) {
   return errorResponse(res, 'cue_agent_staff_only', 403);
 }
 
+// 대리 로그인(관리자가 사용자로 들어간 세션)은 Cue 에 일을 맡기거나 승인하지 못한다 — 남의 PC·AI 사용량·발송 승인이 된다(1단계 남은 숙제)
+function noImpersonation(req, res, next) {
+  if (req.user && req.user.impersonator) return errorResponse(res, 'cue_agent_impersonation', 403);
+  return next();
+}
+
 const gate = [flag.assertOn('businessId'), authenticateToken, checkBusinessAccess, staffOnly];
+const actGate = [...gate, noImpersonation];   // 바꾸는 문(맡기기·답·승인·지시)
 
 function serializeJob(j) {
   return {
@@ -56,7 +66,7 @@ function serializeJob(j) {
 
 function emitSignal(req, job) {
   const io = req.app.get('io');
-  if (io) io.to(`user:${job.run_as_user_id}`).emit('cue_agent:job', { id: job.id, business_id: job.business_id });
+  if (io) io.to(`user:${job.run_as_user_id}`).emit('cue_agent:job_changed', { id: Number(job.id), business_id: job.business_id });
 }
 
 function stateError(res, e) {
@@ -73,7 +83,7 @@ async function loadMyJob(req, res) {
 }
 
 // ─── POST /:businessId/jobs — 맡기기 ───
-router.post('/:businessId/jobs', ...gate, async (req, res, next) => {
+router.post('/:businessId/jobs', ...actGate, async (req, res, next) => {
   try {
     const businessId = req.businessId;
     const b = req.body || {};
@@ -97,7 +107,9 @@ router.post('/:businessId/jobs', ...gate, async (req, res, next) => {
     if (task.assignee_id !== req.user.id) return errorResponse(res, 'not_assignee', 403);
     if (['completed', 'canceled'].includes(task.status)) return errorResponse(res, 'task_closed', 409);
 
+    // 일감 + 첫 지시 이벤트는 한 트랜잭션(이벤트 없는 일감이 남지 않게 — 1단계 남은 숙제)
     let job;
+    const t = await sequelize.transaction();
     try {
       job = await CueAgentJob.create({
         business_id: businessId, task_id: task.id, active_task_id: task.id,
@@ -105,15 +117,17 @@ router.post('/:businessId/jobs', ...gate, async (req, res, next) => {
         status: 'queued', trigger_type: 'chat', ai_mode: 'cloud',
         instruction, instruction_template: tpl,
         reference_refs: [{ source: 'task', ref_id: task.id, author_kind: 'staff' }],
+      }, { transaction: t });
+      await events.append({
+        businessId, userId: req.user.id, jobId: job.id, kind: 'instruction', actor: 'user',
+        text: instruction || templates.text(tpl, req.user.language), meta: tpl ? { template: tpl } : null, transaction: t,
       });
+      await t.commit();
     } catch (e) {
+      await t.rollback();
       if (e.name === 'SequelizeUniqueConstraintError') return errorResponse(res, 'job_active_exists', 409);
       throw e;
     }
-    await events.append({
-      businessId, userId: req.user.id, jobId: job.id, kind: 'instruction', actor: 'user',
-      text: instruction || templates.text(tpl, req.user.language), meta: tpl ? { template: tpl } : null,
-    });
     await logAudit(req, { action: 'agent.cue_job_create', targetType: 'cue_agent_job', targetId: job.id, newValue: { task_id: task.id, template: tpl } });
     emitSignal(req, job);
     return successResponse(res, serializeJob(job), undefined, 201);
@@ -147,7 +161,7 @@ router.get('/:businessId/jobs/:jobId', ...gate, async (req, res, next) => {
 });
 
 // ─── POST /:businessId/jobs/:jobId/stop ───
-router.post('/:businessId/jobs/:jobId/stop', ...gate, async (req, res, next) => {
+router.post('/:businessId/jobs/:jobId/stop', ...actGate, async (req, res, next) => {
   try {
     const job = await loadMyJob(req, res);
     if (!job) return;
@@ -162,7 +176,7 @@ router.post('/:businessId/jobs/:jobId/stop', ...gate, async (req, res, next) => 
 });
 
 // ─── POST /:businessId/jobs/:jobId/retry — declined·failed·stopped → queued ───
-router.post('/:businessId/jobs/:jobId/retry', ...gate, async (req, res, next) => {
+router.post('/:businessId/jobs/:jobId/retry', ...actGate, async (req, res, next) => {
   try {
     const job = await loadMyJob(req, res);
     if (!job) return;
@@ -189,7 +203,7 @@ router.post('/:businessId/jobs/:jobId/retry', ...gate, async (req, res, next) =>
 });
 
 // ─── POST /:businessId/jobs/:jobId/answer — Cue 질문에 답(waiting_user → queued, attempt 불변) ───
-router.post('/:businessId/jobs/:jobId/answer', ...gate, async (req, res, next) => {
+router.post('/:businessId/jobs/:jobId/answer', ...actGate, async (req, res, next) => {
   try {
     const job = await loadMyJob(req, res);
     if (!job) return;
@@ -204,6 +218,159 @@ router.post('/:businessId/jobs/:jobId/answer', ...gate, async (req, res, next) =
     await logAudit(req, { action: 'agent.cue_job_answer', targetType: 'cue_agent_job', targetId: job.id, newValue: { length: text.length } });   // 답 내용은 감사에 싣지 않는다
     emitSignal(req, next1);
     return successResponse(res, serializeJob(next1));
+  } catch (err) { next(err); }
+});
+
+// ─── POST /:businessId/jobs/:jobId/confirm — 결과 확인(review → done). 업무를 닫는 것은 사람의 기존 완료·컨펌 흐름 ───
+router.post('/:businessId/jobs/:jobId/confirm', ...actGate, async (req, res, next) => {
+  try {
+    const job = await loadMyJob(req, res);
+    if (!job) return;
+    let next1;
+    try { next1 = await jobState.transition(job, 'done', { byUserId: req.user.id }); }
+    catch (e) { return stateError(res, e); }
+    await events.append({ businessId: job.business_id, userId: job.run_as_user_id, jobId: job.id, kind: 'system', actor: 'user', meta: { reason: 'confirmed' } });
+    await logAudit(req, { action: 'agent.cue_job_confirm', targetType: 'cue_agent_job', targetId: job.id, oldValue: { status: job.status } });
+    emitSignal(req, next1);
+    return successResponse(res, serializeJob(next1));
+  } catch (err) { next(err); }
+});
+
+// ─── POST /:businessId/jobs/:jobId/redo — 결과를 보고 다시 하기(review → queued) + 지시 한 줄 ───
+router.post('/:businessId/jobs/:jobId/redo', ...actGate, async (req, res, next) => {
+  try {
+    const job = await loadMyJob(req, res);
+    if (!job) return;
+    const text = String(req.body?.text || '').trim();
+    if (!text) return errorResponse(res, 'instruction_required', 400);
+    if (text.length > INSTRUCTION_MAX) return errorResponse(res, 'instruction_too_long', 400);
+    if (job.status !== 'review') return errorResponse(res, 'job_state_conflict', 409);
+    let next1;
+    try { next1 = await jobState.transition(job, 'queued', { byUserId: req.user.id }); }
+    catch (e) { return stateError(res, e); }
+    await events.append({ businessId: job.business_id, userId: job.run_as_user_id, jobId: job.id, kind: 'instruction', actor: 'user', text });
+    await logAudit(req, { action: 'agent.cue_job_redo', targetType: 'cue_agent_job', targetId: job.id, newValue: { length: text.length } });
+    emitSignal(req, next1);
+    return successResponse(res, serializeJob(next1));
+  } catch (err) { next(err); }
+});
+
+// 승인 카드의 principal — 그 일감을 처리하는 Cue 전용 연결(기기)의 권한으로 미리보기를 그린다(실행과 같은 판정).
+async function runnerPrincipalFor(job) {
+  const dev = job.device_id ? await CueAgentDevice.findByPk(job.device_id) : null;
+  if (!dev) return null;
+  const { AgentGrant } = require('../models');
+  const g = await AgentGrant.findByPk(dev.grant_id);
+  if (!g || g.revoked_at) return null;
+  return { userId: job.run_as_user_id, businessId: job.business_id, platformRole: null, grantId: g.id, clientId: g.client_id, provider: g.provider, scopes: g.scopes || [], defaultBusinessId: job.business_id, grantScopes: g.scopes || [] };
+}
+
+async function loadMyApproval(req, res) {
+  const id = Number(req.params.approvalId);
+  const row = id ? await CueAgentApproval.findOne({ where: { id, business_id: req.businessId } }) : null;
+  const job = row ? await CueAgentJob.findOne({ where: { id: row.job_id, business_id: req.businessId, run_as_user_id: req.user.id } }) : null;
+  if (!row || !job) { errorResponse(res, 'not_found', 404); return {}; }
+  return { row, job };
+}
+
+// 카드 = 실시간 전문(§3-4 5) — 승인 행에는 지문·인자만. 열 때마다 tool.preview 로 «지금 실제로 나갈 것» 을 그리고,
+//   지문이 달라졌으면(초안이 바뀜) 잠근다(stale) — 마스킹된 사본으로 승인하지 않는다.
+async function approvalCard(row, job) {
+  const runner = require('../services/cueAgent/runner');
+  const { byName } = require('../services/agent/registry');
+  const tool = byName.get(row.tool);
+  const args = (row.target_ref && row.target_ref.args) || {};
+  const out = {
+    id: Number(row.id), job_id: Number(row.job_id), task_id: job.task_id, tool: row.tool, arguments: args,
+    decision: row.decision || null, decision_note: row.decision_note || null, decided_at: row.decided_at,
+    consumed: !!row.consumed_at, requested_at: row.requested_at, preview: null, stale: false, preview_error: null,
+  };
+  const p = await runnerPrincipalFor(job);
+  if (!tool || !p) { out.preview_error = 'runner_unavailable'; return out; }
+  try {
+    out.preview = typeof tool.preview === 'function' ? await tool.preview(p, args) : null;
+    out.stale = (await runner.fingerprintOf(p, row.tool, args)) !== row.fingerprint;
+  } catch (e) {
+    out.preview_error = e.message || 'preview_failed';
+    out.stale = true;
+  }
+  return out;
+}
+
+// ─── GET /:businessId/approvals/:approvalId — 승인 카드 ───
+router.get('/:businessId/approvals/:approvalId', ...gate, async (req, res, next) => {
+  try {
+    const { row, job } = await loadMyApproval(req, res);
+    if (!row) return;
+    return successResponse(res, await approvalCard(row, job));
+  } catch (err) { next(err); }
+});
+
+// ─── POST /:businessId/approvals/:approvalId/decide — approved | revise | rejected (맡긴 사람만 · Q-7) ───
+//   approved·revise → 일감 queued(attempt 불변) · rejected → 일감 stopped(이유 «승인 거절»).
+//   승인은 카드가 지금 그리는 내용과 같을 때만 — 바뀌었으면 409 approval_stale(다시 확인).
+router.post('/:businessId/approvals/:approvalId/decide', ...actGate, async (req, res, next) => {
+  try {
+    const { row, job } = await loadMyApproval(req, res);
+    if (!row) return;
+    const decision = String(req.body?.decision || '');
+    if (!['approved', 'revise', 'rejected'].includes(decision)) return errorResponse(res, 'decision_invalid', 400);
+    const note = req.body?.note == null ? null : String(req.body.note).trim().slice(0, 1000) || null;
+    if (decision === 'revise' && !note) return errorResponse(res, 'note_required', 400);
+    if (row.decision) return errorResponse(res, 'already_decided', 409);
+    if (job.status !== 'waiting_approval') return errorResponse(res, 'job_state_conflict', 409);
+    if (decision === 'approved') {
+      const card = await approvalCard(row, job);
+      if (card.stale) return errorResponse(res, 'approval_stale', 409);
+    }
+    const [n] = await CueAgentApproval.update(
+      { decision, decision_note: note, decided_by_user_id: req.user.id, decided_at: new Date() },
+      { where: { id: row.id, decision: null } });
+    if (n !== 1) return errorResponse(res, 'already_decided', 409);
+    let next1;
+    try {
+      next1 = decision === 'rejected'
+        ? await jobState.transition(job, 'stopped', { byUserId: req.user.id, reason: 'approval_rejected' })
+        : await jobState.transition(job, 'queued', { byUserId: req.user.id });
+    } catch (e) { return stateError(res, e); }
+    await events.append({ businessId: job.business_id, userId: job.run_as_user_id, jobId: job.id, kind: 'approval_decided', actor: 'user', text: note, meta: { approval_id: Number(row.id), decision } });
+    await logAudit(req, { action: 'agent.cue_approval_decide', targetType: 'cue_agent_approval', targetId: row.id, newValue: { decision, tool: row.tool, job_id: Number(job.id) } });
+    emitSignal(req, next1);
+    return successResponse(res, { approval_id: Number(row.id), decision, job: serializeJob(next1) });
+  } catch (err) { next(err); }
+});
+
+// ─── POST /:businessId/instructions — Cue 방 입력칸(직원이 친 글만 지시가 된다 · 브라우저 로그인만) ───
+//   job_id 를 주면 그 일감(내 것·끝나지 않은 것)에 붙는다. 없으면 방 글로만 남는다(다음 일감 지시는 맡길 때 따로).
+router.post('/:businessId/instructions', ...actGate, async (req, res, next) => {
+  try {
+    const text = String(req.body?.text || '').trim();
+    if (!text) return errorResponse(res, 'instruction_required', 400);
+    if (text.length > INSTRUCTION_MAX) return errorResponse(res, 'instruction_too_long', 400);
+    let job = null;
+    if (req.body?.job_id != null) {
+      job = await CueAgentJob.findOne({ where: { id: Number(req.body.job_id) || 0, business_id: req.businessId, run_as_user_id: req.user.id } });
+      if (!job) return errorResponse(res, 'not_found', 404);
+      if (!jobState.ACTIVE.includes(job.status)) return errorResponse(res, 'job_state_conflict', 409);
+    }
+    const ev = await events.append({ businessId: req.businessId, userId: req.user.id, jobId: job ? job.id : null, kind: 'instruction', actor: 'user', text });
+    await logAudit(req, { action: 'agent.cue_instruction', targetType: 'cue_agent_job', targetId: job ? job.id : null, newValue: { length: text.length } });
+    if (job) emitSignal(req, job);
+    return successResponse(res, events.serialize(ev), undefined, 201);
+  } catch (err) { next(err); }
+});
+
+// ─── GET /:businessId/inbox?after_seq= — Cue 방 이벤트(내 방 · seq 순) ───
+router.get('/:businessId/inbox', ...gate, async (req, res, next) => {
+  try {
+    const after = Number(req.query.after_seq) || 0;
+    const { limit } = parsePagination(req, { defaultLimit: 100, maxLimit: 500 });
+    const rows = await CueAgentJobEvent.findAll({
+      where: { business_id: req.businessId, user_id: req.user.id, seq: { [Op.gt]: after } },
+      order: [['seq', 'ASC']], limit: limit + 1,
+    });
+    const has_more = rows.length > limit;
+    return successResponse(res, { events: rows.slice(0, limit).map(events.serialize), has_more });
   } catch (err) { next(err); }
 });
 

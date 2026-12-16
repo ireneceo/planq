@@ -93,7 +93,8 @@ async function handler(req, res) {
 
   // 연결 다시 판정 — 매 MCP 호출과 같은 몸통
   const pr = await grants.principalFromGrantRow(row.grant, { uid: row.user, bid: row.default_business }).catch(() => ({ ok: false }));
-  if (!pr.ok || pr.principal.service) return invalid(res);
+  // Cue 에이전트 전용 연결은 업로드 길 전부 막음(docs/cue-agent §3-1 (a)) — 열쇠를 받을 길도 없지만 받는 문에서도 한 번 더
+  if (!pr.ok || pr.principal.service || require('../services/cueAgent/runner').isCueRunner(pr.principal)) return invalid(res);
   const ws = await grants.resolveWorkspace(pr.principal, row.business).catch(() => ({ ok: false }));
   if (!ws.ok) return invalid(res);
   const p = ws.principal;
