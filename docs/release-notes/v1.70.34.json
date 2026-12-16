@@ -1,0 +1,112 @@
+{
+  "version": "1.70.34",
+  "date": "2026-12-16",
+  "_auto": true,
+  "_range": "2cb3aa41..beeec884",
+  "summary": {
+    "ko": "Cue 넘김 사유, 역할별 대시보드, 통계 PDF 등 실무 화면이 더 똑똑해졌어요",
+    "en": "Smarter daily screens with Cue pass reasons, role-based dashboard, and PDF stats reports"
+  },
+  "items": [
+    {
+      "ko": {
+        "title": "Cue가 넘긴 고객 글, 이유를 한눈에 확인",
+        "body": "Cue가 답하지 않고 직원에게 넘긴 고객 글에 대해 «넘김 사유»를 직원 전용으로 보여줍니다. 자주 쓰는 사유를 고정 목록에서 골라 빠르게 정리할 수 있어 후속 대응이 쉬워집니다."
+      },
+      "en": {
+        "title": "See clear reasons when Cue hands off customer messages",
+        "body": "When Cue skips replying and hands a customer message to staff, a staff-only “handoff reason” is now shown. You can pick from a preset list of common reasons, so follow-up and internal triage become much faster."
+      }
+    },
+    {
+      "ko": {
+        "title": "역할별로 다른 대시보드, 이번 주 할 일까지 한눈에",
+        "body": "대시보드에서 역할별 숫자 띠와 2칸 배치로 내 업무와 회사 현황을 한 번에 볼 수 있습니다. 확인이 필요한 묶음과 이번 주 안에 처리해야 할 업무가 따로 모여 더 쉽게 우선순위를 잡을 수 있습니다."
+      },
+      "en": {
+        "title": "Role-based dashboard with this week’s tasks at a glance",
+        "body": "The dashboard now shows role-specific number badges and a two-column layout so you can see both your work and company status at once. Items needing review and tasks due this week are grouped, making it easier to set priorities."
+      }
+    },
+    {
+      "ko": {
+        "title": "통계 화면에서 바로 PDF 보고서 저장",
+        "body": "통계 화면마다 «PDF 보고서»를 내려받을 수 있습니다. 화면에서 보던 주요 지표를 그대로 묶어 파일로 저장해 회의 자료나 공유용 보고서로 바로 쓸 수 있습니다."
+      },
+      "en": {
+        "title": "Download PDF reports directly from each stats tab",
+        "body": "Each statistics tab now lets you download a “PDF report.” The key metrics you see on screen are packaged into a file you can use immediately for meetings or sharing with your team."
+      }
+    },
+    {
+      "ko": {
+        "title": "사람마다 1:1 안내방으로 더 조용하게 소통",
+        "body": "안내방이 사람마다 따로 열리는 1:1 구조로 바뀌어, 각 멤버는 자신의 안내만 조용히 받을 수 있습니다. 기존 공용 안내방은 대표용 안내방으로 정리됩니다."
+      },
+      "en": {
+        "title": "Quieter 1:1 announcement rooms for each person",
+        "body": "Announcement rooms are now one-on-one per person, so each member receives only their own announcements in a quieter space. The old shared announcement room is organized as a dedicated room for the owner/manager."
+      }
+    },
+    {
+      "ko": {
+        "title": "근태 기준 초과 계산, 지난 기록까지 자동 반영",
+        "body": "근태 기준 초과 설정을 바꾸면 지난 근무 기록에도 첫 근무 일정 기준이 함께 적용됩니다. «기준 초과 계산» 설정을 3칸으로 나눠, 회사 기준에 맞게 더 세밀하게 조정할 수 있습니다."
+      },
+      "en": {
+        "title": "Overtime rules now apply cleanly to past attendance",
+        "body": "When you change your overtime rule, the first shift rule is now applied to past attendance records as well. The “overtime calculation” setting is split into three fields so you can fine-tune it to match your company policy."
+      }
+    },
+    {
+      "ko": {
+        "title": "가입 설문에 답하면 첫 결제 1개월 20% 할인",
+        "body": "가입 설문에서 PlanQ를 어떻게 알게 되었는지, 가장 불편한 점이 무엇인지에 답하면 첫 결제 1개월분을 20% 할인해 드립니다. 간단한 답변만으로 요금 부담을 조금 줄일 수 있습니다."
+      },
+      "en": {
+        "title": "Answer a short signup survey and get 20% off your first month",
+        "body": "During signup, if you answer how you found PlanQ and what feels most inconvenient, you’ll receive 20% off your first month’s payment. A few quick answers help improve PlanQ and slightly reduce your initial cost."
+      }
+    },
+    {
+      "ko": {
+        "title": "폰에서도 PlanQ 쓰도록 안내 QR 제공",
+        "body": "안내방에서 폰 앱을 아직 쓰지 않는 사람에게 «폰에서도 PlanQ» QR 칸이 보입니다. 각자의 역할과 메뉴 권한에 맞춰, 어떤 기능을 모바일에서 쓸 수 있는지 함께 안내해 줍니다."
+      },
+      "en": {
+        "title": "Guided QR to start using PlanQ on mobile",
+        "body": "In announcement rooms, members who don’t use the mobile app yet will see a “PlanQ on your phone” QR section. The guidance is tailored to their role and menu permissions, showing what they can do on mobile."
+      }
+    },
+    {
+      "ko": {
+        "title": "알림 종 목록은 안 읽은 것만, 열면 바로 읽음 처리",
+        "body": "알림 종을 눌렀을 때 이제 안 읽은 알림만 목록에 보입니다. 피드백 글을 열면 관련 알림도 함께 읽음 처리되어, 같은 알림이 계속 남지 않습니다."
+      },
+      "en": {
+        "title": "Bell shows only unread alerts, auto-clears when opened",
+        "body": "The bell icon now lists only unread notifications. When you open a feedback post, its related notification is marked as read automatically, so old alerts don’t keep lingering."
+      }
+    },
+    {
+      "ko": {
+        "title": "그 밖의 개선: 피드백 답변·업무 첨부·로그인 안정화",
+        "body": "관리자 피드백·문의 답 화면에서 [답변 달기]·[답변 달고 완료] 버튼이 분리되어 답변과 단계 변경을 헷갈리지 않게 했습니다. 채팅에서 업무를 첨부할 때 띄어쓰기나 프로젝트 이름으로도 잘 찾아지며, 멤버가 카드를 누르면 실제 업무·일정 상세로 바로 이동합니다. 또한 새로고침 중 일시적인 오류가 나도 로그인 화면으로 튕기지 않도록 로그인 유지 방식을 안정화했습니다."
+      },
+      "en": {
+        "title": "Other improvements: feedback replies, task attach, login stability",
+        "body": "On the feedback and inquiry reply screen, “Reply” and “Reply & complete” are now separate, so sending answers and changing stages don’t get mixed up. When attaching tasks from chat, search now handles spacing and project names better, and tapping a card opens the real task or schedule detail. Login has also been made more stable so brief errors during refresh no longer kick you back to the login screen."
+      }
+    },
+    {
+      "ko": {
+        "title": "보안과 안정성 강화",
+        "body": "데이터를 더 안전하게 지키도록 보안과 안정성을 강화했습니다."
+      },
+      "en": {
+        "title": "Security and stability improvements",
+        "body": "We strengthened security and stability to keep your data safer."
+      }
+    }
+  ]
+}
