@@ -1,5 +1,8 @@
 // N+63 — 알림 dropdown (사이드바 종 모양 클릭 시 popover).
-//   최근 10건 표시. 클릭 시 link 이동 + 자동 읽음. "모두 읽음" + "전체 보기" 버튼.
+//   **안 읽은 것만** 최근 10건. 클릭 시 link 이동 + 자동 읽음. "모두 읽음" + "전체 보기" 버튼.
+//   ★ 2026-12-16 운영 #480 — 읽은 알림까지 늘어놓으니 채팅을 읽어도 «알림이 남아 있다» 로 보였고(읽음 표시는 글자 굵기 차이뿐),
+//     읽은 채팅 알림 10건이 칸을 채워 정작 안 읽은 알림(종 숫자)이 목록에서 밀려 안 보였다.
+//     지난 알림은 «전체 알림 보기»(/notifications)·대시보드 카드에서 그대로 본다.
 import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation, Trans } from 'react-i18next';
 import {
@@ -30,7 +33,7 @@ const NotificationDropdown: React.FC<Props> = ({ open, onClose, anchorRef, scope
   const { t } = useTranslation('layout');
   const { user, switchWorkspace } = useAuth();
   const [switchingId, setSwitchingId] = useState<number | null>(null);
-  const { items, loading, markRead, markAllRead } = useNotifications({ limit: 10, autoRefresh: open });
+  const { items, loading, markRead, markAllRead } = useNotifications({ limit: 10, unreadOnly: true, autoRefresh: open });
   const popoverRef = useRef<HTMLDivElement>(null);
   const { formatTimeAgo } = useTimeFormat();
 

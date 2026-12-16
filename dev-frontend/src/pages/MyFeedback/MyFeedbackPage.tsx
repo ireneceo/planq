@@ -156,15 +156,23 @@ const MyFeedbackPage = () => {
 
   // 스레드를 열면 답을 읽은 것 — 목록의 «새 답변» 칩이 빠진다(확인필요·메뉴 배지에는 2026-10-16 부터 안 들어간다).
   //   알림·확인필요 링크(?item=)로 바로 들어와도 목록이 오고 나서 한 번 찍힌다.
+  //   ★ 답이 없어도 연다 — 서버가 그 스레드의 종 알림(접수·단계 바뀜)도 읽음으로 한다(2026-12-16 #480: 열어 봐도 종 숫자가 남았다).
+  //   같은 스레드는 한 번만 찍는다(새 답이 오면 unread_reply 가 다시 서서 한 번 더).
   const selectedUnread = !!selected?.unread_reply;
   const selectedThreadId = selected?.id ?? null;
+  const seenSentRef = useRef<string | null>(null);
   useEffect(() => {
-    if (!selectedThreadId || !selectedUnread) return;
+    if (!selectedThreadId) return;
+    const key = `${selectedThreadId}:${selectedUnread ? 1 : 0}`;
+    if (seenSentRef.current === key) return;
+    seenSentRef.current = key;
     let cancelled = false;
     apiFetch(`/api/feedback/${selectedThreadId}/seen`, { method: 'POST' })
       .then(r => r.json())
       .then(j => {
         if (cancelled || !j?.success) return;
+        seenSentRef.current = `${selectedThreadId}:0`;   // 아래 칩 끄기로 키가 바뀌어도 다시 안 찍는다
+        if (j.data?.notifications_read > 0) window.dispatchEvent(new CustomEvent('notification:refresh'));
         setThreads(prev => prev.map(th => (th.id === selectedThreadId ? { ...th, unread_reply: false } : th)));
       })
       .catch(() => { /* 실패하면 표시는 그대로 — 다음에 열 때 다시 찍는다 */ });

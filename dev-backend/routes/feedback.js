@@ -239,7 +239,24 @@ router.post('/:id/seen', authenticateToken, async (req, res, next) => {
         reply_seen_at: null,
       },
     });
-    return successResponse(res, { updated });
+    // 그 스레드의 종 알림(접수 확인·단계 바뀜·답변)도 읽은 것 — 대화방을 열면 채팅 알림이 읽음이 되는 것과 같다
+    //   (2026-12-16 운영 #480: 피드백 글을 열어 봐도 종 숫자 8 이 그대로였다). 링크로 찾는다 — 단계 알림은 entity 칸이 비어 있다.
+    let notifRead = 0;
+    try {
+      const { Notification } = require('../models');
+      const ids = (await FeedbackItem.findAll({
+        where: { user_id: req.user.id, [Op.or]: [{ id: rootId }, { parent_id: rootId }] }, attributes: ['id'],
+      })).map((r) => r.id);
+      [notifRead] = await Notification.update({ read_at: new Date() }, {
+        where: {
+          user_id: req.user.id, read_at: null, event_kind: 'feedback',
+          link: { [Op.in]: ids.map((x) => `/me/feedback?item=${x}`) },
+        },
+      });
+      const io = req.app.get('io');
+      if (io && notifRead > 0) io.to(`user:${req.user.id}`).emit('notification:read', { feedback_id: rootId });
+    } catch (e) { /* best-effort — 알림 읽음 실패가 답 읽음 표시를 막지 않는다 */ }
+    return successResponse(res, { updated, notifications_read: notifRead });
   } catch (err) { next(err); }
 });
 
