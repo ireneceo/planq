@@ -281,6 +281,8 @@ const reportSessionEnd = (reason: string, code?: string) => {
 // 백오프 상한 — 무한히 촘촘한 재시도로 서버를 두드리지 않되, 복귀는 빠르게.
 const BACKOFF_MS = [5_000, 15_000, 60_000];
 const BACKOFF_MAX_MS = 5 * 60 * 1000;
+// 부팅 세션 복원의 일시 실패 재시도 간격 — 합 약 5.6초(+요청 시간) 뒤에도 안 되면 게스트로 부팅(checkSession).
+const BOOT_REFRESH_RETRY_MS = [800, 1600, 3200];
 
 // Refresh 시도. 동시 호출은 동일 promise 공유.
 //   1회 호출의 결과만 돌려준다 — 재시도 정책은 호출자(세션 유지 루프)가 결정한다.
@@ -859,10 +861,18 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         }
 
         // 일반 경로 (또는 상속 실패) — refresh cookie 로 세션 복원.
-        //   부팅은 재시도 루프에 넣지 않는다: 게스트도 여기를 지나가므로(쿠키 없으면 401),
-        //   버티게 하면 로그인 화면 진입이 지연된다. 1회 시도 후 실패하면 그대로 게스트로 부팅하고,
-        //   세션 유지 책임은 로그인 이후의 scheduleRefresh 가 진다.
-        const refreshRes = await tryRefresh();
+        //   게스트는 쿠키가 없어 곧바로 401 — 기다리지 않고 게스트로 부팅한다.
+        //   ★ 401 이 아닌 일시 실패(429·5xx·끊김)는 짧게 몇 번 더 묻는다(#244 원칙 «세션을 끝낼 수 있는 것은 401 뿐»).
+        //     한 번에 게스트로 떨어뜨리면 로그인된 사람이 새로고침 한 번에 로그인 화면으로 튕기고, 뒤이은 refresh 가
+        //     성공해도 ModeGate 는 이미 shell 로 정해져 데스크탑 탭 막대 없이 굳었다(2026-12-16 · 밤 검사 tabs F5 빨강 ·
+        //     첫 refresh 만 503/429/끊김으로 막아 셋 다 재현). 상한을 둬 오프라인이면 몇 초 뒤 종전대로 게스트로 간다.
+        //     account_stale(409)은 다시 물어도 같다 — AccountSyncGuard 몫이라 기다리지 않는다.
+        let refreshRes = await tryRefresh();
+        for (const wait of BOOT_REFRESH_RETRY_MS) {
+          if (refreshRes.ok || isTerminal(refreshRes) || refreshRes.code === 'account_stale') break;
+          await new Promise<void>((resolve) => setTimeout(resolve, wait));
+          refreshRes = await tryRefresh();
+        }
         if (refreshRes.ok) {
           // refresh 응답에 user 가 실려 있으면 그것으로 부팅을 끝낸다(왕복 1회 절약).
           //   payload 는 /api/auth/me 와 같은 단일 원천(getUserWithBusiness)이 만든다.

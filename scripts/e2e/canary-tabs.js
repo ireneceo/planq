@@ -118,7 +118,10 @@ async function run() {
     try {
       const before = hasHook ? await page.evaluate(() => window.__pqTab.getSnapshot().tabs.length) : 0;
       await page.reload({ waitUntil: 'networkidle2', timeout: 30000 });
-      await new Promise((r) => setTimeout(r, 2500));
+      // 고정 2.5초가 아니라 «탭 막대가 뜰 때까지» (상한 10초) — 부팅 refresh 가 서버 부하에 수 초 걸리는 판을
+      //   «굳음» 으로 잘못 세지 않는다(2026-12-16 실측: refresh 1.5~6초). 굳음이면 10초 뒤에도 없다.
+      await page.waitForSelector('[data-testid="tabstrip"]', { timeout: 10000 }).catch(() => null);
+      await new Promise((r) => setTimeout(r, 500));
       const after = await page.evaluate(() => (window.__pqTab ? window.__pqTab.getSnapshot().tabs.length : 0));
       const body5 = await page.evaluate(() => document.body.innerText.slice(0, 200));
       const strip5 = await page.evaluate(() => !!document.querySelector('[data-testid="tabstrip"]'));
@@ -126,6 +129,47 @@ async function run() {
       f5.detail = `before=${before} after=${after} strip=${strip5}`;
     } catch (e) { f5.detail = e.message; }
     results.push({ name: 'tabs:F5 복원(sessionStorage 탭셋)', fail: f5.ok ? 0 : 1, fatal: 0, details: f5.ok ? [] : [f5.detail] });
+
+    // 5b) F5 때 첫 refresh 가 일시 실패(503)해도 로그인 화면으로 튕기거나 shell 로 굳지 않는다 (2026-12-16)
+    //   옛 checkSession 은 401 이 아닌 실패도 한 번에 게스트로 부팅 → /login → 뒤이은 refresh 200 에도 ModeGate 는 shell 로 굳었다.
+    //   대조군 5c: refresh 가 401 이면 종전대로 로그인 화면(세션을 끝낼 수 있는 것은 401 뿐) — 이 둘이 갈려야 5b 를 믿는다.
+    //   (고치기 전 빌드에서 5b 는 /login 으로 떨어졌다 — 503·429·끊김 셋 다 실측.)
+    const injectRefresh = async (status, count) => {
+      let n = 0;
+      await page.setRequestInterception(true);
+      const h = (r) => {
+        if (/\/api\/auth\/refresh/.test(r.url()) && n < count) { n += 1; return r.respond({ status, contentType: 'application/json', body: '{"success":false}' }); }
+        return r.continue();
+      };
+      page.on('request', h);
+      return async () => { page.off('request', h); await page.setRequestInterception(false); };
+    };
+    const stateNow = () => page.evaluate(() => ({ path: location.pathname, strip: !!document.querySelector('[data-testid="tabstrip"]') }));
+    let tr = { ok: false, detail: '' };
+    try {
+      const off = await injectRefresh(503, 1);
+      await page.reload({ waitUntil: 'networkidle2', timeout: 30000 });
+      await page.waitForSelector('[data-testid="tabstrip"]', { timeout: 15000 }).catch(() => null);
+      const st = await stateNow();
+      await off();
+      tr.ok = st.strip && st.path !== '/login';
+      tr.detail = `path=${st.path} strip=${st.strip}`;
+    } catch (e) { tr.detail = e.message; }
+    results.push({ name: 'tabs:F5 첫 refresh 일시 실패(503)에도 탭 모드 유지', fail: tr.ok ? 0 : 1, fatal: 0, details: tr.ok ? [] : [tr.detail] });
+    let neg = { ok: false, detail: '' };
+    try {
+      const off = await injectRefresh(401, 99);
+      await page.reload({ waitUntil: 'networkidle2', timeout: 30000 });
+      await new Promise((r) => setTimeout(r, 1500));
+      const st = await stateNow();
+      await off();
+      neg.ok = st.path === '/login' && !st.strip;
+      neg.detail = `path=${st.path} strip=${st.strip}`;
+      // 뒤 검사를 위해 원상 복구 — 쿠키는 그대로 살아 있다
+      await page.goto(`${FRONT}/dashboard`, { waitUntil: 'networkidle2', timeout: 30000 });
+      await page.waitForSelector('[data-testid="tabstrip"]', { timeout: 15000 }).catch(() => null);
+    } catch (e) { neg.detail = e.message; }
+    results.push({ name: 'tabs:대조군 — refresh 401 이면 로그인 화면', fail: neg.ok ? 0 : 1, fatal: 0, details: neg.ok ? [] : [neg.detail] });
 
     // 6) 마이크 track-alive — 활성 탭에서 getUserMedia → 탭 전환(숨김 display:none+inert) → 스트림 track 유지
     //   Q Note 녹음이 탭 전환에도 안 끊기는지의 브라우저 레벨 프록시. fake-device 로 하드웨어 없이 검증.
