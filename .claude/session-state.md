@@ -7717,3 +7717,5 @@
 - 배포 직후 안내방 1줄 `scripts/send-visibility-notice.js --deploy`(deploy-planq.sh 등록 · 멱등) · 배포 전 읽기 숫자 `dev-backend/scripts/admin-visibility-preview.sql`.
 - 설계 `docs/ADMIN_VISIBILITY_DESIGN.md` · 규칙 `.claude/rules/security-detail.md`. 운영 반영: 다음 배포 때.
 - 커밋 61458eecc · Fable 완료 검증 1차 FAIL(파일 범위·등급·옮기기 / 프로젝트 화면 문서 제목) → 수정 → 재검증 PASS. 남김: 볼 사람 0명 일정 편집 불가 · 배포 전 운영 preview SQL 확인.
+
+- [Claude Code] 2026-12-16 배포 뒤 완료 답장: fb#480 — 운영 v1.70.34 에 4c108d63d 포함 확인(종 목록 안 읽은 것만 · 피드백 글 열면 알림 읽음) → 진행대기→반영중(단계만)→완료 답장 적용(feedback-reply.js dry-run→--apply). 상태 done.
