@@ -538,6 +538,15 @@ const ARTICLES = [
         'PlanQ collects agreed action items from a chat as task candidates. Review and register them as real tasks.'),
       s('대화 우측 패널에서 업무 후보 카드를 확인합니다.', 'Check the task candidate cards in the right panel of the chat.'),
       s('필요한 후보를 선택해 담당자·마감을 정하고 업무로 등록합니다.', 'Pick the candidates you want, set owner/due date, and create tasks.'),
+      // 2026-12-17 fb#482 — «채팅에서 /task 처럼 바로 업무 만들기» 문의에 관리자 답변 AI 초안이 «없다» 고 했다.
+      //   대화 중 바로 업무로 만드는 길은 셋인데 도움말이 흩어져 근거로 안 잡혔다 → 한 글에 모은다.
+      h('대화하다가 바로 업무로 만드는 다른 방법', 'Other ways to turn a chat into tasks right away'),
+      s('Q talk 우측 패널의 «Cue 에게 묻기» 에 «이 대화 업무로 만들어줘» 라고 적으면 확인 카드가 뜨고, 누르면 업무로 추가됩니다.',
+        'In the Q talk right panel, type «make this chat a task» into «Ask Cue» — a confirmation card appears, and tapping it adds the task.'),
+      s('Q Task 위쪽 «Cue에게 말하기» 칸에 할 일을 한 줄로 적으면 Cue 가 업무로 정리해 미리 보여 주고, [추가] 를 누르면 등록됩니다. «@이름 할 일» 처럼 쓰면 그 사람이 담당자가 됩니다.',
+        'Type a line into «Talk to Cue» at the top of Q Task — Cue turns it into tasks, shows a preview, and [Add] creates them. Write «@name task» to make that person the owner.'),
+      note('채팅 입력칸에서 «/task» 같은 명령어로 바로 업무를 만드는 기능은 없습니다 — 위 방법을 쓰세요.',
+        'There is no slash command such as «/task» in the chat box — use the ways above.'),
     ] },
   { cat: 'qtalk', slug: 'message-reactions', visibility: 'public', linked_route: '/talk', est: 2,
     title: t('메시지에 이모지로 반응하기', 'React to a message with an emoji'),
@@ -2105,8 +2114,8 @@ const ARTICLES = [
     title: t('Cue에게 업무 맡기기', 'Hand off a task to Cue'),
     summary: t('업무를 Cue에게 배정하고 결과를 받아 검토', 'Assign a task to Cue and review the result'),
     body: [
-      p('업무 담당자를 Cue로 지정하거나, Q Task 상단 "Cue에게 말하기"에 한 줄 적으면 Cue가 업무로 정리해 처리합니다.',
-        'Assign Cue as the task owner, or type a line into "Talk to Cue" atop Q Task, and Cue turns it into tasks and handles them.'),
+      p('업무 담당자를 Cue로 지정하면 Cue 가 맡아 처리합니다. Q Task 상단 "Cue에게 말하기"에 한 줄 적으면 Cue가 업무로 정리해 미리 보여 주고, [추가]를 누르면 등록됩니다(«@이름» 을 넣으면 그 사람이 담당자).',
+        'Assign Cue as the task owner and Cue handles it. Type a line into "Talk to Cue" atop Q Task and Cue turns it into tasks with a preview; [Add] creates them (add «@name» to make that person the owner).'),
       s('업무를 만들고 담당자를 Cue로 선택합니다.', 'Create a task and choose Cue as the owner.'),
       s('Cue가 결과물을 만들면 확인 요청으로 받아 검토하고, 필요하면 코멘트로 수정 방향을 알려줍니다.', 'When Cue produces a result, review it via the confirmation flow and leave a comment to guide revisions.'),
     ] },

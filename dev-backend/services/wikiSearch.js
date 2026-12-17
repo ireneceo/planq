@@ -131,9 +131,14 @@ async function semanticSearchScores(query, { onlyPublic }) {
 
 // ─── 하이브리드 검색 → 정렬된 article id 배열 ───
 // FTS 점수(정규화) + 시맨틱 코사인을 가중 합산. 둘 중 하나만 있어도 동작.
-async function searchArticleIds(query, { onlyPublic = false, limit = 20 } = {}) {
+async function searchArticleIds(query, opts = {}) {
+  return (await rankArticles(query, opts)).ids;
+}
+
+// 정렬 본체 — ids + 시맨틱 상위(답 근거 고르기가 같이 쓴다)
+async function rankArticles(query, { onlyPublic = false, limit = 20 } = {}) {
   const q = String(query || '').trim();
-  if (!q) return [];
+  if (!q) return { ids: [], semTop: [] };
 
   const [fts, sem] = await Promise.all([
     ftsSearchScores(q, { onlyPublic }),
@@ -159,17 +164,32 @@ async function searchArticleIds(query, { onlyPublic = false, limit = 20 } = {}) 
     scored.push({ id, score: combined });
   }
   scored.sort((a, b) => b.score - a.score);
-  return scored.slice(0, limit).map((s) => s.id);
+  const semTop = Object.entries(sem).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([id, v]) => ({ id: Number(id), score: v }));
+  return { ids: scored.slice(0, limit).map((s) => s.id), semTop };
+}
+
+// 답 근거용 — 시맨틱으로 뚜렷한 글을 FTS 잡음이 밀어내지 않게 (2026-12-17 fb#482 관리자 답변 초안)
+//   ngram FTS 는 긴 질문이면 «있나요» 같은 조각으로 50건을 다 맞히고, 그 정규화 점수(0.55)가
+//   뜻이 맞는 글(시맨틱 1위 «대화에서 업무 자동 추출»)을 4위 밖으로 밀었다 → 초안이 «그런 기능 없음».
+//   시맨틱 상위 중 SEM_STRONG 이상은 앞자리에 먼저 넣고, 나머지는 종전 하이브리드 순서.
+const SEM_STRONG = 0.42;
+const SEM_PIN = 3;
+async function answerArticleIds(query, { limit = 4 } = {}) {
+  const { ids, semTop } = await rankArticles(query, { onlyPublic: false, limit: Math.max(limit * 3, 12) });
+  const pinned = semTop.filter((r) => r.score >= SEM_STRONG).slice(0, SEM_PIN).map((r) => r.id);
+  const out = [];
+  for (const id of [...pinned, ...ids]) if (!out.includes(id)) out.push(id);
+  return out.slice(0, Math.max(limit * 2, 8)); // 앱 필터로 빠질 몫까지 넉넉히 — 자르기는 호출부
 }
 
 /**
  * Cue 답의 근거 — 질문으로 Q위키 글 4건까지 찾아 { wikiSources, wikiTopArticleId, docBlocks } (routes/cue.js /help 에서 옮김).
  *   실패는 삼켜 빈 결과(답이 덜 똑똑해질 뿐 막히지 않는다).
  */
-async function retrieveForAnswer(query, { limit = 4, app = false } = {}) {
+async function retrieveForAnswer(query, { limit = 4, app = false, lang = 'ko' } = {}) {
   const out = { wikiSources: [], wikiTopArticleId: null, docBlocks: [] };
   try {
-    const ids = await searchArticleIds(query, { onlyPublic: false, limit });
+    const ids = await answerArticleIds(query, { limit });
     if (ids.length) {
       // app: 앱에서 온 질문이면 요금·체험 글은 근거로 쓰지 않는다(App Store 3.1.3(f) · services/wikiAppFilter)
       const { hiddenInApp } = require('./wikiAppFilter');
@@ -178,9 +198,12 @@ async function retrieveForAnswer(query, { limit = 4, app = false } = {}) {
       arts.sort((a, b) => (orderMap.get(a.id) ?? 9) - (orderMap.get(b.id) ?? 9));
       out.wikiTopArticleId = arts[0]?.id || null;
       for (const a of arts.slice(0, limit)) {
-        const title = a.title_ko || a.title_en || '';
-        const summary = a.summary_ko || a.summary_en || '';
-        const body = blocksToText(a.body_ko, 'ko') || blocksToText(a.body_en, 'en') || '';
+        // lang 'en' = 영어 본문 먼저(영어 답에 한국어 화면 이름이 섞이지 않게) · 기본 ko 는 종전 그대로
+        const en = lang === 'en';
+        const title = (en ? a.title_en || a.title_ko : a.title_ko || a.title_en) || '';
+        const summary = (en ? a.summary_en || a.summary_ko : a.summary_ko || a.summary_en) || '';
+        const body = (en ? blocksToText(a.body_en, 'en') || blocksToText(a.body_ko, 'ko')
+          : blocksToText(a.body_ko, 'ko') || blocksToText(a.body_en, 'en')) || '';
         out.docBlocks.push(`## ${title}\n${summary}\n${body}`.slice(0, 1500));
         out.wikiSources.push({ slug: a.slug, title });
       }
@@ -200,4 +223,5 @@ module.exports = {
   ftsSearchScores,
   semanticSearchScores,
   searchArticleIds,
+  answerArticleIds,
 };
