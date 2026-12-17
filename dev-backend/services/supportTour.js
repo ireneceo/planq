@@ -11,12 +11,17 @@
 //   (옛 «방 단위·이름 없음»(Fable 차단 1·2)은 팀이 같이 보는 방이라서였다 — 1:1 이 되며 사라졌다.)
 // ★ 판정은 전부 조건부 UPDATE 한 문(Fable 차단 4) — 여러 탭이 동시에 불러도 한 줄만 나간다. 메시지 쓰기가 실패하면 되돌린다.
 // ★ 조용시간은 따로 두지 않는다 — 팁은 본인이 그 메뉴를 연 순간에만 나가고, 첫 말 걸기는 본인이 PlanQ 를 쓰는 중에만 나간다.
-const { Op } = require('sequelize');
+const { Op, QueryTypes } = require('sequelize');
 const { sequelize } = require('../config/database');
 const { HIGHLIGHTS, MENU_TIPS, BY_KEY, catalogText } = require('../config/featureHighlights');
 
 const FRESH_DAYS = 30;                       // 워크스페이스·사람이 새로 온 지 30일 안에만 먼저 말을 건다
 const DAY_GATE_MS = 20 * 60 * 60 * 1000;     // 사람(방)당 하루 1줄(20시간 — 매일 같은 시각 근처에 써도 다음 날 나가게)
+// 2026-12-17 (Irene «권고대로» · Fable 설계 docs/NOTICE_FATIGUE_DESIGN.md §2.5-8) — 메뉴 팁은 주 2줄까지 · 3줄 연속 안 읽으면 스스로 멈춘다.
+//   안 읽어서 멈춘 것은 그 방을 읽으면 다시 열린다(끄기가 아니라 «듣고 있지 않으니 기다린다»). 첫 말 걸기는 이 셈에 넣지 않는다.
+const WEEK_TIPS_MAX = 2;
+const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+const UNREAD_STOP = 3;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 function M() { return require('../models'); }
@@ -32,8 +37,8 @@ const TIP_HEAD = {
 };
 const TIP_MORE = { ko: '자세한 사용법', en: 'How-to' };
 const TIP_TAIL_FIRST = {
-  ko: '이런 안내는 하루 한 번까지만 드려요. 그만 받으시려면 이 방 위의 [기능 안내 끄기] 를 눌러 주세요.',
-  en: 'You will get at most one tip like this a day. To stop them, press [Turn off feature tips] at the top of this room.',
+  ko: '이런 안내는 일주일에 두 번까지만 드려요. 그만 받으시려면 이 방 위의 [기능 안내 끄기] 를 눌러 주세요.',
+  en: 'You will get at most two tips like this a week. To stop them, press [Turn off feature tips] at the top of this room.',
 };
 const FALLBACK_HEAD = {
   ko: 'PlanQ 가 자랑하는 기능 몇 가지부터 보여 드릴게요.',
@@ -216,6 +221,8 @@ async function onSeen({ businessId, userId, menu, io }) {
   if (sent.includes(menu)) return { status: 'never', reason: 'already' };
   const biz = await cueUserOf(bizId);
   if (!biz || !biz.cue_user_id) return { status: 'never', reason: 'no_cue' };
+  const tipGate = await tipFatigue(room.conversation_id, userId, new Date());
+  if (tipGate) return { status: 'later', reason: tipGate };
 
   // 원자적 하루 문 — 오늘 아직 한 줄도 안 나갔고 이 팁을 받은 적 없을 때만 1행이 바뀐다.
   //   ★ 시각은 전부 JS 값으로 넣는다 — DB NOW() 는 세션 시간대라 Sequelize 가 쓴 UTC 값과 섞이면 문이 열린 채가 된다
@@ -243,6 +250,33 @@ async function onSeen({ businessId, userId, menu, io }) {
     await SupportRoom.update({ last_tip_at: room.last_tip_at, tour_tips_sent: sent.length ? sent : null }, { where: { id: room.id } }).catch(() => {});
     throw e;
   }
+}
+
+/**
+ * 팁 피로 문 — 주 2줄 · 3줄 연속 안 읽음(§2.5-8). null = 보내도 됨, 문자열 = later 사유.
+ *   «최근 팁» = 이 방의 Cue 메뉴 팁 메시지(meta.tour_tip). 읽음 = 그 사람의 읽음 커서(conversation_participants.last_read_at).
+ *   하루 문(아래 원자적 UPDATE)이 동시 요청을 하나로 줄이므로 여기서는 읽기만 한다.
+ */
+async function tipFatigue(convId, userId, now) {
+  const rows = await sequelize.query(
+    `SELECT id, created_at FROM messages
+      WHERE conversation_id = :c AND is_ai = 1 AND is_deleted = 0
+        AND JSON_EXTRACT(meta, '$.tour_tip') IS NOT NULL
+      ORDER BY id DESC LIMIT :n`,
+    { replacements: { c: convId, n: Math.max(WEEK_TIPS_MAX, UNREAD_STOP) }, type: QueryTypes.SELECT },
+  );
+  const weekFrom = now.getTime() - WEEK_MS;
+  if (rows.filter((r) => new Date(r.created_at).getTime() >= weekFrom).length >= WEEK_TIPS_MAX) return 'week_gate';
+  if (rows.length >= UNREAD_STOP) {
+    const oldest = rows[UNREAD_STOP - 1];
+    const [p] = await sequelize.query(
+      'SELECT last_read_at FROM conversation_participants WHERE conversation_id = :c AND user_id = :u LIMIT 1', // own-row: 그 사람 자신의 읽음 커서
+      { replacements: { c: convId, u: userId }, type: QueryTypes.SELECT },
+    );
+    const readAt = p && p.last_read_at ? new Date(p.last_read_at).getTime() : 0;
+    if (readAt < new Date(oldest.created_at).getTime()) return 'unread_stop';
+  }
+  return null;
 }
 
 /** [기능 안내 끄기]/[다시 받기] — 내 방만(다른 사람에게는 영향 없음). PlanQ 가 먼저 거는 말 전부(기능 안내 + 앞으로의 제안 메시지)를 멈춘다. */
@@ -331,6 +365,7 @@ async function pickForWork(text, lang) {
 }
 
 module.exports = {
+  _tipFatigue: tipFatigue,
   tryIntro, onSeen, setOff, tourTurnOf, tourContext, fallbackText, tipText, roomQuiet, isFresh, isYes, nextBatch, pickForWork,
   INTRO_TEXT, FRESH_DAYS, DAY_GATE_MS,
 };

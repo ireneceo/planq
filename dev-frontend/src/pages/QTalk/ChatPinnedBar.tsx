@@ -31,7 +31,7 @@ const ChatPinnedBar: React.FC<Props> = ({ pinnedMessages, canPin, onJump, onUnpi
           <PinnedHeader type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} disabled={!pinnedMessages.length}>
             <PinIcon viewBox="0 0 24 24" fill="currentColor"><path d="M14 4l-1 1 1 1-4 4-4-1-1 1 4 4-5 5 1 1 5-5 4 4 1-1-1-4 4-4 1 1 1-1z"/></PinIcon>
             <PinnedTitle>{pinnedMessages.length
-              ? t('chat.pinned.count', { count: pinnedMessages.length, defaultValue: `공지 ${pinnedMessages.length}개` })
+              ? t('chat.pinned.count', { count: pinnedMessages.length, defaultValue: `고정 ${pinnedMessages.length}개` })
               : t('team.bar.none', '게시 중인 공지 없음')}</PinnedTitle>
             {pinnedMessages.length > 0 && (
               <PinChevron $open={open} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
@@ -59,8 +59,8 @@ const ChatPinnedBar: React.FC<Props> = ({ pinnedMessages, canPin, onJump, onUnpi
                   <PinnedUnpinBtn
                     type="button"
                     onClick={(e) => { e.stopPropagation(); onUnpin(m); }}
-                    title={t('chat.pinned.unpin', '공지 해제') as string}
-                    aria-label={t('chat.pinned.unpin', '공지 해제') as string}
+                    title={t('chat.pinned.unpin', '고정 해제') as string}
+                    aria-label={t('chat.pinned.unpin', '고정 해제') as string}
                   >
                     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
                   </PinnedUnpinBtn>

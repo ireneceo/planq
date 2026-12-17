@@ -52,6 +52,8 @@ paths:
 >
 > **Phase E 알림 매트릭스 (2026-04-27 신규):** `notification_prefs` 테이블 — user × business × event_kind × channel × enabled. event_kind 7종 × channel 3종 = 21 토글. row 없으면 기본 ON (열린 문화), 명시적 OFF row 만 차단. `routes/notifications.isAllowed()` helper 발송 시점 검사.
 > **앱 설치 권유 측정 (2026-12-15):** `app_nudge_states`(user_id × card ENUM desktop·phone·mobile_web UNIQUE · variant·surface·role_group · 처음/마지막 보임 · shown_days·ignore_streak · click·later 횟수 · snooze_until·stopped_at). business_id 없음 — 사람 단위, 본인 행만 읽고 씀. «설치했나» 판정은 `services/installedApps` 한 벌(카드·온보딩 install_app 같이). 라우트 `routes/app_nudge.js` · 상태 `services/appNudge` · 통계 `scripts/check-app-nudge.js` · 운영 `migrate-app-nudge.js`(배포 슬롯). 설계 `docs/APP_INSTALL_NUDGE_DESIGN.md`.
+
+> **권유 카드 닫기 (2026-12-17):** `user_dismissals`(user_id × business_id × dkey UNIQUE · dismiss_count · last_dismissed_at). 카드 이름은 `services/userDismissals.KEYS` 한 곳(signup_survey·onboarding_call·support_app_qr). 본인 행만 · 멤버인 워크스페이스만. 판정 규칙은 화면 `hooks/useAccountDismiss`. 라우트 `routes/me_dismissals.js` · 운영 `migrate-user-dismissals.js`(배포 슬롯). 설계 `docs/NOTICE_FATIGUE_DESIGN.md` §4.
 > **근무 시간 맞춤 알림 (2026-12-11):** `notification_work_hours`(user_id PK · enabled · timezone · schedule JSON · skip_holidays · skip_leave) + `notifications.held_at·released_at·held_mail·offhours_pass`(idx_held_pending). 행 없음/꺼짐 = 지금 동작 그대로. 판정 `services/notifyWorkHours` · 푸는 크론 `services/notifyWorkHoursRelease` · 마이그레이션 `migrate-work-hours-notify.js`. 설계 `docs/WORK_HOURS_NOTIFY_DESIGN.md`.
 >
 > **Q-H 사이클 — 계정 vs 워크스페이스 프로필 분리 (2026-05-01):**

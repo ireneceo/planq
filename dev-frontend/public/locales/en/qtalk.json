@@ -364,7 +364,7 @@
     "action": {
       "copy": "Copy message",
       "edit": "Edit",
-      "pin": "Pin as notice",
+      "pin": "Pin",
       "unpin": "Unpin",
       "more": "More",
       "selectMulti": "Select multiple",

@@ -317,7 +317,14 @@
       "loadFailed": "설정을 불러오지 못했습니다.",
       "retry": "다시 시도"
     },
-    "noChannel": "이 알림은 이 경로로 보내지 않습니다"
+    "noChannel": "이 알림은 이 경로로 보내지 않습니다",
+    "group": {
+      "conversations": "대화·멘션",
+      "work": "업무·일정·청구",
+      "mail": "메일",
+      "digests": "요약",
+      "other": "기타"
+    }
   },
   "permissions": {
     "title": "권한 정책",

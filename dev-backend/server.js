@@ -628,6 +628,7 @@ app.use('/api/sale', require('./routes/sale_inquiries'));
 app.use('/api/work-flow', require('./routes/work_flow'));
 app.use('/api/invites', require('./routes/invites'));
 app.use('/api/me/invites', require('./routes/me_invites'));   // 나에게 온 초대 — «시작하기»(/welcome), 이메일 인증 뒤에만
+app.use('/api/me/dismissals', require('./routes/me_dismissals'));   // 권유 카드 닫기 — 계정 단위(docs/NOTICE_FATIGUE_DESIGN.md §2.4)
 app.use('/api/join', require('./routes/join'));   // 워크스페이스 참여 신청(신청자 쪽) — 로그인+이메일 인증, 이름 검색 없음
 app.use('/api/conversations', require('./routes/conversations'));
 app.use('/api/message-attachments', require('./routes/message_attachments'));

@@ -293,8 +293,8 @@
     "action": {
       "copy": "메시지 복사",
       "edit": "수정",
-      "pin": "공지로 고정",
-      "unpin": "공지 해제",
+      "pin": "고정",
+      "unpin": "고정 해제",
       "more": "더보기",
       "selectMulti": "여러 메시지 선택",
       "delete": "삭제",
@@ -303,9 +303,9 @@
       "forward": "전달"
     },
     "pinned": {
-      "count_one": "공지 {{count}}개",
-      "count_other": "공지 {{count}}개",
-      "unpin": "공지 해제"
+      "count_one": "고정 {{count}}개",
+      "count_other": "고정 {{count}}개",
+      "unpin": "고정 해제"
     },
     "selection": {
       "count_one": "{{count}}개 선택됨",

@@ -13,10 +13,10 @@ import { apiFetch } from '../../contexts/AuthContext';
 import { canPurchaseInApp } from '../../utils/purchase';
 import { mapApiError } from '../../utils/apiError';
 import CreateDrawer from './CreateDrawer';
+import { useAccountDismiss } from '../../hooks/useAccountDismiss';
 
 export const SURVEY_AUTO_OPEN_KEY = 'planq:signup-survey-open';
 export const OPEN_ONBOARDING_CALL_EVENT = 'planq:open-onboarding-call';
-const DISMISS_KEY = 'planq:signup-survey-dismissed';
 
 const SOURCES = ['naver', 'google', 'ai', 'referral_person', 'client_invite', 'social', 'community', 'app_store', 'dont_remember', 'other'] as const;
 const SEARCH_SOURCES = ['naver', 'google', 'ai'];
@@ -33,17 +33,6 @@ interface SurveyStatus {
   offer: { pct: number; expires_at: string; days_left: number } | null;
 }
 
-function readDismissed(bizId: number): boolean {
-  try { return (sessionStorage.getItem(DISMISS_KEY) || '').split(',').includes(String(bizId)); } catch { return false; }
-}
-function writeDismissed(bizId: number) {
-  // 이번 접속 동안만 접는다 — 체험이 끝날 때까지 다시 권하는 것이 설계(§9)다.
-  try {
-    const cur = (sessionStorage.getItem(DISMISS_KEY) || '').split(',').filter(Boolean);
-    if (!cur.includes(String(bizId))) cur.push(String(bizId));
-    sessionStorage.setItem(DISMISS_KEY, cur.join(','));
-  } catch { /* 저장 못 해도 이번 화면에서만 닫힌다 */ }
-}
 function takeAutoOpen(): boolean {
   try {
     if (sessionStorage.getItem(SURVEY_AUTO_OPEN_KEY) !== '1') return false;
@@ -57,7 +46,11 @@ const SignupSurveyCard: React.FC<{ businessId: number | null | undefined; varian
   const { t } = useTranslation('common');
   const { t: tErr } = useTranslation('errors');
   const [status, setStatus] = useState<SurveyStatus | null>(null);
-  const [dismissed, setDismissed] = useState(false);
+  // 닫기는 계정 단위(서버) — 14일 뒤 한 번 더, 두 번 닫으면 끝(2026-12-17 docs/NOTICE_FATIGUE_DESIGN.md §2.4 · 옛: 세션마다 다시).
+  //   요금제 화면(variant 'plan')은 «다시 여는 길» 이라 닫은 기록을 보지 않는다 — 거기서 닫아도 그 화면에서만 접힌다.
+  const acct = useAccountDismiss('signup_survey', businessId);
+  const [localClosed, setLocalClosed] = useState(false);
+  const dismissed = variant === 'plan' ? localClosed : (!acct.loaded || acct.hidden || localClosed);
   const [open, setOpen] = useState(false);
   const [source, setSource] = useState('');
   const [sourceOther, setSourceOther] = useState('');
@@ -83,7 +76,6 @@ const SignupSurveyCard: React.FC<{ businessId: number | null | undefined; varian
   }, [businessId]);
 
   useEffect(() => { void load(); }, [load]);
-  useEffect(() => { if (businessId) setDismissed(readDismissed(businessId)); }, [businessId]);
   useEffect(() => {
     if (status?.can_answer && takeAutoOpen()) { viaRef.current = 'welcome'; setOpen(true); }
   }, [status?.can_answer]);
@@ -172,7 +164,7 @@ const SignupSurveyCard: React.FC<{ businessId: number | null | undefined; varian
             </OpenBtn>
             <CloseBtn type="button" aria-label={t('signupSurvey.dismiss', '닫기') as string}
               title={t('signupSurvey.dismiss', '닫기') as string}
-              onClick={() => { if (businessId) writeDismissed(businessId); setDismissed(true); }}>×</CloseBtn>
+              onClick={() => { if (variant !== 'plan') acct.dismiss(); setLocalClosed(true); }}>×</CloseBtn>
           </Actions>
         </Card>
       )}

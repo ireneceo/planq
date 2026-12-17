@@ -2551,8 +2551,8 @@ const ChatPanel: React.FC<Props> = ({
                   <ToolBarBtn
                     type="button"
                     onClick={(e) => { e.stopPropagation(); handleTogglePinMsg(m); }}
-                    title={isPinned ? t('chat.action.unpin', '공지 해제') as string : t('chat.action.pin', '공지로 고정') as string}
-                    aria-label={isPinned ? t('chat.action.unpin', '공지 해제') as string : t('chat.action.pin', '공지로 고정') as string}
+                    title={isPinned ? t('chat.action.unpin', '고정 해제') as string : t('chat.action.pin', '고정') as string}
+                    aria-label={isPinned ? t('chat.action.unpin', '고정 해제') as string : t('chat.action.pin', '고정') as string}
                     $active={isPinned}
                   >
                     <svg width="14" height="14" viewBox="0 0 24 24" fill={isPinned ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">

@@ -317,7 +317,14 @@
       "loadFailed": "Couldn't load this setting.",
       "retry": "Try again"
     },
-    "noChannel": "This notification is not sent this way"
+    "noChannel": "This notification is not sent this way",
+    "group": {
+      "conversations": "Conversations",
+      "work": "Work, schedule & billing",
+      "mail": "Mail",
+      "digests": "Digests",
+      "other": "Other"
+    }
   },
   "permissions": {
     "title": "Permission Policy",

@@ -20,6 +20,8 @@ import { useAppDownloadLinks, isTestFlightUrl } from '../../config/appLinks';
 import { detectDesktopOs, isIOSDevice } from '../../utils/device';
 import AppQrCode, { appDownloadUrl } from './AppQrCode';
 import { scopedStorage } from '../../services/accounts';
+import { useBodyFlag } from '../../hooks/useBodyFlag';
+import { usePushPromptVisible } from '../../hooks/usePushPromptVisible';
 
 type Card = 'desktop' | 'phone';
 type Variant = 'app' | 'pwa' | 'switch' | 'qr' | 'store';
@@ -59,6 +61,8 @@ export default function AppInstallNudge() {
   const [ready, setReady] = useState(false);
   const [gone, setGone] = useState(false);
   const [busy, setBusy] = useState(false);
+  const noticeUp = useBodyFlag('serviceNoticeVisible');
+  const pushUp = usePushPromptVisible();
   const rootRef = useRef<HTMLDivElement | null>(null);
   const shownRef = useRef(false);
 
@@ -133,7 +137,9 @@ export default function AppInstallNudge() {
     return () => window.clearInterval(id);
   }, [ready, pick, gone, surface, roleGroup]);
 
-  if (!pick || !ready || gone || !roleGroup) return null;
+  // 띠는 한 번에 하나 — 서비스 알림 띠·알림 켜기 띠가 떠 있으면 이 카드는 비킨다(2026-12-17 docs/NOTICE_FATIGUE_DESIGN.md §2.4).
+  //   «보임» 은 실제로 그려졌을 때만 세므로(위 check) 비킨 동안은 세지 않는다.
+  if (!pick || !ready || gone || !roleGroup || noticeUp || pushUp) return null;
 
   const meta = { card: pick.card, variant: pick.variant, surface, role_group: roleGroup };
   const onLater = () => { sendEvent({ ...meta, event: 'later' }); setGone(true); };

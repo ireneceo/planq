@@ -91,6 +91,13 @@ const HOURS = (h) => new Date(Date.now() - h * 3600 * 1000);
     check('대표 GET 200 ×4', g.every(([s]) => s === 200));
     let room = await roomOf(owner);
     const convId = room.conversation_id;
+    // «하루가 지났다» — 하루 문을 열고, 2026-12-17 주 2줄·안 읽음 문(docs/NOTICE_FATIGUE_DESIGN.md §2.5-8)이 앞 시험의 팁에 막히지 않게
+    //   이 방의 지난 팁을 8일 전으로 미루고 읽음 커서를 지금으로 둔다. 주·안 읽음 문은 ⑦-b 에서 따로 잰다.
+    const nextDay = async (r, cid, uid) => {
+      await r.update({ last_tip_at: HOURS(21) });
+      await sequelize.query("UPDATE messages SET created_at = DATE_SUB(created_at, INTERVAL 8 DAY) WHERE conversation_id = ? AND is_ai = 1 AND JSON_EXTRACT(meta, '$.tour_tip') IS NOT NULL AND created_at > DATE_SUB(NOW(), INTERVAL 8 DAY)", { replacements: [cid] });
+      await sequelize.query('UPDATE conversation_participants SET last_read_at = ? WHERE conversation_id = ? AND user_id = ?', { replacements: [new Date(), cid, uid] });
+    };
     const tourMsgs = async (since, cid = convId) => M.Message.findAll({ where: { conversation_id: cid, created_at: { [Op.gte]: since }, is_ai: true }, attributes: ['id', 'content', 'meta'], order: [['id', 'ASC']] });
     const intros = (await tourMsgs(startedAt)).filter((m) => (m.meta || {}).support_notice === 'tour_intro');
     check('동시 4회 열기 → 첫 말 걸기 정확히 1줄', intros.length === 1, `${intros.length}줄`);
@@ -155,23 +162,23 @@ const HOURS = (h) => new Date(Date.now() - h * 3600 * 1000);
     check('같은 날 seen → later, 팁 0', s2 === 200 && j2.data.status === 'later', `${s2} ${JSON.stringify(j2)}`);
 
     // ③ 다음 날 — 세 메뉴가 동시에 → 1줄만(차단 4)
-    await room.update({ last_tip_at: HOURS(21) });
+    await nextDay(room, convId, owner.id);
     const before3 = new Date();
     const r3 = await Promise.all([seen(owner, 'task'), seen(owner, 'mail'), seen(owner, 'note')]);
     const sent3 = r3.filter(([, j]) => j && j.data && j.data.status === 'sent').length;
     const tips3 = (await tourMsgs(before3)).filter((m) => (m.meta || {}).tour_tip);
-    check('동시 3메뉴 → sent 1 · 팁 메시지 1줄', sent3 === 1 && tips3.length === 1, `sent ${sent3} · 메시지 ${tips3.length}`);
+    check('동시 3메뉴 → sent 1 · 팁 메시지 1줄', sent3 === 1 && tips3.length === 1, `sent ${sent3} · 메시지 ${tips3.length} · ${r3.map(([, j]) => JSON.stringify(j && j.data)).join(' ')}`);
     const tip = tips3[0];
     const ownerName = (await require('../services/displayName').getMemberDisplayNameByUser(WS, owner.id)).name;
     check('팁 문구에 그 사람 이름(본인만 보는 방)', tip && !!ownerName && tip.content.startsWith(`${ownerName} 님,`), tip && tip.content.split('\n')[0]);
-    check('첫 팁에 «하루 한 번 · 끄기» 꼬리', tip && /하루 한 번/.test(tip.content) && /기능 안내 끄기/.test(tip.content));
+    check('첫 팁에 «일주일에 두 번 · 끄기» 꼬리', tip && /일주일에 두 번/.test(tip.content) && /기능 안내 끄기/.test(tip.content));
     check('팁에 도움말 주소', tip && /\/guide\/a\//.test(tip.content));
     room = await roomOf(owner);
     check('방 기록엔 팁 키만', Array.isArray(room.tour_tips_sent) && room.tour_tips_sent.length === 1 && typeof room.tour_tips_sent[0] === 'string', JSON.stringify(room.tour_tips_sent));
     const sentMenu = room.tour_tips_sent[0];
 
     // ④ 같은 메뉴는 그 사람에게 다시 안 감 · 다른 사람에겐 따로(사람 단위)
-    await room.update({ last_tip_at: HOURS(21) });
+    await nextDay(room, convId, owner.id);
     const [, j4] = await seen(owner, sentMenu);
     check('보낸 메뉴 다시 → never', j4.data.status === 'never', j4.data.status);
     const other = ['task', 'mail', 'note'].find((k) => k !== sentMenu);
@@ -180,11 +187,13 @@ const HOURS = (h) => new Date(Date.now() - h * 3600 * 1000);
     const [, j4c] = await seen(owner, 'docs');
     check('같은 날 둘째 메뉴 → later', j4c.data.status === 'later', j4c.data.status);
     const mr = await roomOf(member);
-    await mr.update({ last_tip_at: HOURS(21) });
+    await nextDay(mr, mConv, member.id);
     const [, j4d] = await seen(member, sentMenu);
     check('대표가 받은 메뉴도 멤버에겐 따로 → sent(멤버 방에)', j4d.data.status === 'sent', j4d.data.status);
     const mTip = (await tourMsgs(before3, mConv)).filter((m) => (m.meta || {}).tour_tip === sentMenu);
-    check('멤버 팁은 멤버 방에만 1줄', mTip.length === 1 && (await tourMsgs(before3)).filter((m) => (m.meta || {}).tour_tip === sentMenu).length === 1, `${mTip.length}`);
+    // 대표 방은 번호로 센다 — nextDay 가 지난 팁의 시각을 8일 전으로 미뤄 «before3 이후» 로는 못 센다
+    const ownerSame = (await M.Message.findAll({ where: { conversation_id: convId, is_ai: true, id: { [Op.gte]: tip.id } }, attributes: ['meta'] })).filter((m) => (m.meta || {}).tour_tip === sentMenu).length;
+    check('멤버 팁은 멤버 방에만 1줄', mTip.length === 1 && ownerSame === 1, `${mTip.length} · 대표 방 ${ownerSame}`);
 
     // ⑤ 모르는 메뉴 200 never · 고객 403
     const [s5, j5] = await seen(owner, 'nope');
@@ -204,10 +213,10 @@ const HOURS = (h) => new Date(Date.now() - h * 3600 * 1000);
     const auditBefore = await M.AuditLog.count({ where: { business_id: WS, action: ['support.tour_off', 'support.tour_on'] } });
     const [s7, j7] = await api(owner.tok, 'POST', '/api/support-room/tour', { business_id: WS, off: true });
     check('끄기 200', s7 === 200 && j7.data.tour_off === true);
-    await room.update({ last_tip_at: HOURS(21) });
+    await nextDay(room, convId, owner.id);
     const [, j7b] = await seen(owner, 'bill');
     check('끈 사람(대표) seen → later', j7b.data.status === 'later', j7b.data.status);
-    await mr.update({ last_tip_at: HOURS(21) });
+    await nextDay(mr, mConv, member.id);
     const [, j7m] = await seen(member, 'bill');
     check('대표가 꺼도 멤버는 받는다 → sent', j7m.data.status === 'sent', j7m.data.status);
     const [, gm7] = await api(member.tok, 'GET', `/api/support-room?business_id=${WS}`);
@@ -219,6 +228,32 @@ const HOURS = (h) => new Date(Date.now() - h * 3600 * 1000);
     check('다시 켠 뒤 → sent', j7c.data.status === 'sent', j7c.data.status);
     const auditAfter = await M.AuditLog.count({ where: { business_id: WS, action: ['support.tour_off', 'support.tour_on'] } });
     check('끄기·켜기 감사 2행', auditAfter - auditBefore === 2, `${auditAfter - auditBefore}`);
+
+    // ⑦-b 주 2줄 · 3줄 연속 안 읽으면 멈춤 (2026-12-17 · docs/NOTICE_FATIGUE_DESIGN.md §2.5-8)
+    {
+      const fatigue = require('../services/supportTour')._tipFatigue;
+      await nextDay(mr, mConv, member.id);
+      const [, w1] = await seen(member, 'docs');
+      await mr.update({ last_tip_at: HOURS(21) });   // 하루만 지남(지난 팁은 이번 주 그대로)
+      const [, w2] = await seen(member, 'project');
+      check('양성 대조: 이번 주 1줄 뒤 다음 날 → sent', w1.data.status === 'sent' && w2.data.status === 'sent', `${w1.data.status}/${w2.data.status}`);
+      await mr.update({ last_tip_at: HOURS(21) });
+      const [, w3] = await seen(member, 'note');
+      check('이번 주 2줄 → 셋째 날 later(week_gate)', w3.data.status === 'later' && (await fatigue(mConv, member.id, new Date())) === 'week_gate', `${w3.data.status}`);
+      // 안 읽음: 최근 3줄을 이번 주 밖(8·9·10일 전)으로 두고 읽음 커서를 그 앞에 → 멈춤 / 읽으면 다시 열림
+      const last3 = await sequelize.query("SELECT id FROM messages WHERE conversation_id = ? AND is_ai = 1 AND JSON_EXTRACT(meta, '$.tour_tip') IS NOT NULL ORDER BY id DESC LIMIT 3", { replacements: [mConv], type: sequelize.QueryTypes.SELECT });
+      check('안 읽음 시험 재료: 멤버 방 팁 3줄 이상', last3.length === 3, `${last3.length}`);
+      for (let i = 0; i < last3.length; i += 1) {
+        await sequelize.query('UPDATE messages SET created_at = DATE_SUB(NOW(), INTERVAL ? DAY) WHERE id = ?', { replacements: [8 + i, last3[i].id] });
+      }
+      await sequelize.query('UPDATE conversation_participants SET last_read_at = DATE_SUB(NOW(), INTERVAL 30 DAY) WHERE conversation_id = ? AND user_id = ?', { replacements: [mConv, member.id] });
+      await mr.update({ last_tip_at: HOURS(21) });
+      const [, u1] = await seen(member, 'note');
+      check('3줄 연속 안 읽음 → later(unread_stop)', u1.data.status === 'later' && (await fatigue(mConv, member.id, new Date())) === 'unread_stop', u1.data.status);
+      await sequelize.query('UPDATE conversation_participants SET last_read_at = ? WHERE conversation_id = ? AND user_id = ?', { replacements: [new Date(), mConv, member.id] });
+      const [, u2] = await seen(member, 'note');
+      check('양성 대조: 읽은 뒤 → sent', u2.data.status === 'sent', u2.data.status);
+    }
 
     // ⑧ PlanQ 팀 답 기다리는 중이면 later
     await room.update({ last_tip_at: HOURS(21), human_requested_at: new Date() });

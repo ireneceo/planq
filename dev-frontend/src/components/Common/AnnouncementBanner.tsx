@@ -1,11 +1,13 @@
-// 운영 공지 배너 — 본문 영역 맨 위(MainLayout, 결제 안내 줄 아래). /me 의 platform.announcement_text 사용.
+// 서비스 알림 띠(옛 이름 «운영 공지» — «공지» 는 워크스페이스 «전체» 방 공지에만 쓴다 · 2026-12-17 docs/NOTICE_FATIGUE_DESIGN.md §2.3) — 본문 영역 맨 위(MainLayout, 결제 안내 줄 아래). /me 의 platform.announcement_text 사용.
 // 점검 모드 알림은 별도 미들웨어가 503 응답 → 점검 시 사용자는 페이지에 못 들어옴, 이 배너는 평시 공지용.
+// ★ 띠가 보이는 동안 body[data-service-notice-visible] — 알림 켜기 띠·앱 설치 카드가 양보한다(띠는 한 번에 하나).
 // ★ 운영 공지가 비어 있으면 약관·처리방침 개정 공지(config/policyNotices)를 저절로 띄운다 — 시행일 다음 날 사라진다.
 import React, { useState, useEffect } from 'react';
 import { activePolicyNotice } from '../../config/policyNotices';
 import styled from 'styled-components';
 import { useAuth } from '../../contexts/AuthContext';
 import { useTranslation } from 'react-i18next';
+import { BodyFlagMark } from '../../hooks/useBodyFlag';
 
 const DISMISS_KEY_PREFIX = 'planq_announce_dismissed:';
 
@@ -59,6 +61,7 @@ const AnnouncementBanner: React.FC = () => {
     };
     return (
       <Banner $sev="info" data-testid="policy-notice-banner" data-pq-writing-hide="">
+        <BodyFlagMark name="serviceNoticeVisible" />
         <BannerIcon $sev="info">ⓘ</BannerIcon>
         <BannerText>
           {t(`policyNotice.${policy.id}`)}{' '}
@@ -74,7 +77,8 @@ const AnnouncementBanner: React.FC = () => {
   if (!ann || !text || dismissed) return null;
 
   return (
-    <Banner $sev={ann.announcement_severity} data-pq-writing-hide="">
+    <Banner $sev={ann.announcement_severity} data-pq-writing-hide="" data-testid="service-notice-banner">
+      <BodyFlagMark name="serviceNoticeVisible" />
       <BannerIcon $sev={ann.announcement_severity}>
         {ann.announcement_severity === 'critical' ? '⚠' : ann.announcement_severity === 'warn' ? '!' : 'ⓘ'}
       </BannerIcon>

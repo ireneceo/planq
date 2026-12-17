@@ -198,8 +198,8 @@ async function remindDue(now = new Date()) {
           ? `Your ${pct}% first-payment discount ends on ${day}`
           : `첫 결제 ${pct}% 할인이 ${day} 에 끝나요`),
         body: (lang) => (lang === 'en'
-          ? 'Signup survey offer — pay your first plan before then and one month\'s worth is discounted.'
-          : '가입 설문 혜택 — 그 전에 첫 결제하면 1개월치 할인이 적용됩니다.'),
+          ? 'Signup survey offer — until that day, one month\'s worth is discounted on your first plan payment.'
+          : '가입 설문 혜택 — 그날까지 첫 결제에 1개월치 할인이 적용됩니다.'),   // 사실만 — 권유 문장을 섞지 않는다(D56 · 2026-12-17)
         link: '/business/settings/plan', ctaLabel: (lang) => (lang === 'en' ? 'View plan' : '요금제 보기'),
         entityType: 'signup_survey_offer', entityId: r.business_id,
         skipChannels: ['email'], suppressEscalation: true,

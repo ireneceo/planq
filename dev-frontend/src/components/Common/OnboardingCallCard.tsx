@@ -14,27 +14,20 @@ import CreateDrawer from './CreateDrawer';
 import OnboardingCallFields, {
   emptyOnboardingCall, toDetails, hasValidSlot, browserTimezone, type OnboardingCallValue,
 } from './OnboardingCallFields';
+import { useAccountDismiss } from '../../hooks/useAccountDismiss';
 
 interface CallStatus { available: boolean; requested_at: string | null }
-const DISMISS_KEY = 'planq:onboarding-call-dismissed';
-
-function readDismissed(bizId: number): boolean {
-  try { return (localStorage.getItem(DISMISS_KEY) || '').split(',').includes(String(bizId)); } catch { return false; }
-}
-function writeDismissed(bizId: number) {
-  try {
-    const cur = (localStorage.getItem(DISMISS_KEY) || '').split(',').filter(Boolean);
-    if (!cur.includes(String(bizId))) cur.push(String(bizId));
-    localStorage.setItem(DISMISS_KEY, cur.join(','));
-  } catch { /* 저장 못 해도 이번 화면에서만 닫힌다 */ }
-}
-
 const OnboardingCallCard: React.FC<{ businessId: number | null | undefined }> = ({ businessId }) => {
   const { t, i18n } = useTranslation('common');
   const { t: tErr } = useTranslation('errors');
   const { user } = useAuth();
   const [status, setStatus] = useState<CallStatus | null>(null);
-  const [dismissed, setDismissed] = useState(false);
+  // 닫기는 계정 단위(서버) — 14일 뒤 한 번 더, 두 번 닫으면 끝(2026-12-17 docs/NOTICE_FATIGUE_DESIGN.md §2.4 · 옛: 기기마다 영구).
+  //   시작 설문에서 «화상 안내 원해요» 를 고르면(아래 이벤트) 닫은 기록과 무관하게 연다 — 사람이 직접 고른 것이다.
+  const acct = useAccountDismiss('onboarding_call', businessId);
+  const [forceShow, setForceShow] = useState(false);
+  const [localClosed, setLocalClosed] = useState(false);
+  const dismissed = !forceShow && (!acct.loaded || acct.hidden || localClosed);
   const [open, setOpen] = useState(false);
   const [value, setValue] = useState<OnboardingCallValue>(emptyOnboardingCall);
   const [note, setNote] = useState('');
@@ -51,11 +44,10 @@ const OnboardingCallCard: React.FC<{ businessId: number | null | undefined }> = 
   useEffect(() => { load(); }, [load]);
   // 시작 설문에서 «화상 안내 원해요» 를 고르면 이 신청 창을 연다(SignupSurveyCard OPEN_ONBOARDING_CALL_EVENT)
   useEffect(() => {
-    const onOpen = () => { setErr(null); setDismissed(false); setOpen(true); };
+    const onOpen = () => { setErr(null); setForceShow(true); setOpen(true); };
     window.addEventListener('planq:open-onboarding-call', onOpen);
     return () => window.removeEventListener('planq:open-onboarding-call', onOpen);
   }, []);
-  useEffect(() => { if (businessId) setDismissed(readDismissed(businessId)); }, [businessId]);
   useEffect(() => {
     const onVis = () => { if (document.visibilityState === 'visible') load(); };
     window.addEventListener('focus', load);
@@ -120,7 +112,7 @@ const OnboardingCallCard: React.FC<{ businessId: number | null | undefined }> = 
             </OpenBtn>
             <CloseBtn type="button" aria-label={t('onboardingCall.card.dismiss', '닫기') as string}
               title={t('onboardingCall.card.dismiss', '닫기') as string}
-              onClick={() => { if (businessId) writeDismissed(businessId); setDismissed(true); }}>×</CloseBtn>
+              onClick={() => { acct.dismiss(); setForceShow(false); setLocalClosed(true); }}>×</CloseBtn>
           </Actions>
         )}
       </Card>

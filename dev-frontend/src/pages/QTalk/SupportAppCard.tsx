@@ -17,6 +17,7 @@ import { useAppDownloadLinks, isTestFlightUrl } from '../../config/appLinks';
 import { isIOSDevice } from '../../utils/device';
 import AppQrCode, { appDownloadUrl } from '../../components/Common/AppQrCode';
 import { scopedStorage } from '../../services/accounts';
+import { useAccountDismiss } from '../../hooks/useAccountDismiss';
 
 type Level = 'none' | 'read' | 'write';
 type Benefit = 'approve' | 'customer' | 'billing' | 'tasks' | 'chat' | 'attendance' | 'calendar' | 'note' | 'mail';
@@ -71,10 +72,18 @@ export default function SupportAppCard() {
   const role = String(user?.business_role || '');
   const staff = STAFF.includes(role) && !isImpersonatingNow();
   const [phone, setPhone] = useState<boolean | null>(null);
-  const foldKey = `planq.guideroom.appcard.folded.${uid}`;
-  const [folded, setFolded] = useState<boolean>(() => {
-    try { return scopedStorage.get(foldKey) === '1'; } catch { return false; }
-  });
+  // 접기는 계정 단위(서버) — 다른 기기에서 접은 칸이 또 펼쳐져 뜨지 않게(2026-12-17 docs/NOTICE_FATIGUE_DESIGN.md §2.5-10 · 옛: 기기마다).
+  //   옛 기기 기록(scopedStorage)이 있으면 한 번 서버로 옮긴다.
+  const bizId = Number(user?.business_id) || null;
+  const acct = useAccountDismiss('support_app_qr', bizId, 'fold');
+  const folded = acct.hidden;
+  const legacyKey = `planq.guideroom.appcard.folded.${uid}`;
+  useEffect(() => {
+    if (!acct.loaded || acct.hidden || !uid) return;
+    try {
+      if (scopedStorage.get(legacyKey) === '1') { scopedStorage.remove(legacyKey); acct.dismiss(); }
+    } catch { /* 옮기지 못해도 펼친 채로 둔다 */ }
+  }, [acct.loaded, acct.hidden, acct.dismiss, uid, legacyKey]);
 
   useEffect(() => {
     if (!uid || !staff) return;
@@ -90,7 +99,7 @@ export default function SupportAppCard() {
     [role, user?.menu_levels, user?.modules],
   );
 
-  if (!staff || phone !== false || !links) return null;
+  if (!staff || phone !== false || !links || !acct.loaded) return null;
   const phoneAny = !!(links.ios_url || links.android_url);
   if (!phoneAny) return null;
 
@@ -98,10 +107,7 @@ export default function SupportAppCard() {
     : (typeof navigator !== 'undefined' && /Android/.test(navigator.userAgent)) ? 'android' : null;
   const storeUrl = touchOs === 'ios' ? links.ios_url : touchOs === 'android' ? links.android_url : null;
   const isEn = (i18n.language || '').startsWith('en');
-  const fold = (v: boolean) => {
-    setFolded(v);
-    try { if (v) scopedStorage.set(foldKey, '1'); else scopedStorage.remove(foldKey); } catch { /* 이 기기만의 편의 */ }
-  };
+  const fold = (v: boolean) => { if (v) acct.dismiss(); else acct.undo(); };
 
   if (folded) {
     return (

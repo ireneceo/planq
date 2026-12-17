@@ -1,7 +1,10 @@
 // 디바이스 알림 안내 — 모든 페이지 상단 (MainLayout 통합).
 //   - default-off / granted-off / denied / iOS-not-pwa 표시
 //   - granted-off: 자동 silent re-subscribe 시도 — 실패 시 명시 banner
-//   - dismiss 는 sessionStorage (탭 닫으면 다시 표시 — 적극 유도)
+//   - 닫기(×)는 이 기기에 영구 저장 — 1번째 × 뒤 14일 쉬고 한 번 더, 2번째 × 면 다시 안 뜬다
+//     (2026-12-17 D54 · Irene «권고대로» · Fable 설계 docs/NOTICE_FATIGUE_DESIGN.md — 옛 «세션마다 다시(적극 유도)» 를 바꿈.
+//      알림 권한은 기기에 딸린 것이라 기기 저장 · 다시 켜는 길은 설정 › 내 알림에만)
+//   - 서비스 알림 띠(AnnouncementBanner)가 떠 있으면 양보한다(띠는 한 번에 하나)
 //   - iOS Safari (PWA 아님) — push 자체 미지원이지만 사용자 안내 + "홈 화면에 추가" 유도
 import { useState, useEffect, useRef } from 'react';
 import ChromeLink from '../Tab/ChromeLink';
@@ -12,8 +15,30 @@ import { isNativeApp, nativePlatform, openAppNotificationSettings } from '../../
 import { nativePushStatus } from '../../services/nativePush';
 import { isIOSDevice } from '../../utils/device';
 import { emitPushEnabledByUser } from '../../utils/pushEnabledEvent';
+import { useBodyFlag } from '../../hooks/useBodyFlag';
 
 const SESSION_DISMISS_KEY = 'pq_push_prompt_dismiss_session';
+const DISMISS_KEY = 'pq_push_prompt_dismiss';          // {n: 닫은 횟수, at: 마지막 닫은 시각}
+const SNOOZE_MS = 14 * 24 * 60 * 60 * 1000;
+const STOP_AFTER = 2;
+/** 이 기기에서 닫아 둔 상태인가 — 2번 닫았으면 영구, 1번이면 14일. */
+export function pushPromptSnoozed(now = Date.now()): boolean {
+  try {
+    const raw = localStorage.getItem(DISMISS_KEY); // storage-ok: 알림 권한은 기기 단위 — 닫기도 기기에 남긴다(D54)
+    if (!raw) return false;
+    const v = JSON.parse(raw) as { n?: number; at?: number };
+    const n = Number(v.n) || 0;
+    if (n >= STOP_AFTER) return true;
+    return n >= 1 && now - (Number(v.at) || 0) < SNOOZE_MS;
+  } catch { return false; }
+}
+function recordPushPromptDismiss() {
+  try {
+    const raw = localStorage.getItem(DISMISS_KEY); // storage-ok: 위와 같은 기기 단위 값
+    const n = raw ? (Number((JSON.parse(raw) as { n?: number }).n) || 0) : 0;
+    localStorage.setItem(DISMISS_KEY, JSON.stringify({ n: n + 1, at: Date.now() })); // storage-ok: 위와 같은 기기 단위 값
+  } catch { /* 저장 안 돼도 이번 화면에선 닫는다 */ }
+}
 // 이 브라우저의 첫 세션에는 띄우지 않는다(웹) — 막 가입·초대 수락한 사람의 첫 화면에 주황 «알림이 꺼져/차단되어 있어요» 가
 //   설치 카드·체험 카드와 겹쳐 «뭔가 고장났다» 로 읽혔다(2026-11-03 첫 길 점검 · Fable «한 번에 권유 하나»).
 //   둘째 세션(탭을 닫고 다시 온 때)부터 종전대로 적극 유도한다. 앱(네이티브)은 그대로 — 앱을 깐 이유가 알림이다.
@@ -55,8 +80,9 @@ export default function PushPromptBanner() {
   const { t } = useTranslation('settings');
   const { status, refresh } = usePushStatus();
   const [dismissed, setDismissed] = useState<boolean>(() => {
-    try { return sessionStorage.getItem(SESSION_DISMISS_KEY) === '1'; } catch { return false; }
+    try { return sessionStorage.getItem(SESSION_DISMISS_KEY) === '1' || pushPromptSnoozed(); } catch { return false; }
   });
+  const noticeUp = useBodyFlag('serviceNoticeVisible');
   const [firstSession] = useState<boolean>(() => !isNativeApp() && isFirstWebSession());
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -79,7 +105,7 @@ export default function PushPromptBanner() {
     if (r.ok) { setNativeStatus('granted'); await refresh(); emitPushEnabledByUser(); } // 사람이 직접 켰다 → 근무 시간 권유(한 번)
     else setErr(t('pushPrompt.errMsg', '알림 켜기 실패: {{r}}', { r: r.reason || '' }) as string);
   };
-  const nativeDismiss = () => { try { sessionStorage.setItem(SESSION_DISMISS_KEY, '1'); } catch { /* */ } setDismissed(true); };
+  const nativeDismiss = () => { recordPushPromptDismiss(); setDismissed(true); };
 
   // ★ 네이티브 자가복구 — OS 권한이 granted 여도 **서버에 토큰이 없으면 알림은 안 온다.**
   //   웹에는 아래 granted-off 복구가 있는데 네이티브에는 없었다: usePushStatus 는 웹 Push API 기준이라
@@ -110,7 +136,7 @@ export default function PushPromptBanner() {
     })();
   }, [status, refresh]);
 
-  if (dismissed || firstSession) return null;
+  if (dismissed || firstSession || noticeUp) return null;
 
   // ★ 네이티브앱: OS 권한 기준으로 표시 (웹 문구/상태 사용 안 함).
   if (native) {
@@ -168,7 +194,7 @@ export default function PushPromptBanner() {
           <Desc>{t('pushPrompt.iosDesc', { defaultValue: 'Safari 하단 공유 버튼 → "홈 화면에 추가" → 추가된 PlanQ 앱에서 알림이 작동해요' }) as string}</Desc>
         </Body>
         <CloseBtn type="button" data-testid="push-prompt-close" onClick={() => {
-          try { sessionStorage.setItem(SESSION_DISMISS_KEY, '1'); } catch { /* */ }
+          recordPushPromptDismiss();
           setDismissed(true);
         }} aria-label={t('common.close', { defaultValue: '닫기' }) as string}>×</CloseBtn>
       </Banner>
@@ -180,7 +206,9 @@ export default function PushPromptBanner() {
   // granted-off 자동 silent subscribe 시도 중 — banner 안 보임 (사용자 noise 차단)
   if (status === 'granted-off') return null;
 
-  const dismiss = () => {
+  const dismiss = () => { recordPushPromptDismiss(); setDismissed(true); };
+  // 설정으로 가는 링크는 «닫기» 가 아니다 — 이번 탭에서만 비킨다(횟수에 안 센다)
+  const hideForSession = () => {
     try { sessionStorage.setItem(SESSION_DISMISS_KEY, '1'); } catch { /* */ }
     setDismissed(true);
   };
@@ -227,7 +255,7 @@ export default function PushPromptBanner() {
           {busy ? t('pushPrompt.enabling', '켜는 중…') : t('pushPrompt.enable', '지금 켜기')}
         </CtaBtn>
       )}
-      <SettingsLink to="/business/settings/notifications" onClick={dismiss}>
+      <SettingsLink to="/business/settings/notifications" onClick={hideForSession}>
         {t('pushPrompt.settings', '알림 설정')}
       </SettingsLink>
       <CloseBtn type="button" data-testid="push-prompt-close" onClick={dismiss} aria-label={t('common.close', '닫기') as string}>×</CloseBtn>

@@ -3,6 +3,7 @@
 import { isNativeApp, isDesktopApp } from '../../services/native';
 import DesktopAppNotifyBody from './DesktopAppNotifyBody';
 import React, { useEffect, useRef, useState } from 'react';
+import { groupedEvents } from './notificationGroups';
 import styled from 'styled-components';
 import { useTranslation, Trans } from 'react-i18next';
 import { apiFetch } from '../../contexts/AuthContext';
@@ -265,7 +266,10 @@ const NotificationSettings: React.FC<Props> = ({ businessId }) => {
               `Cannot read properties of undefined (reading 'inbox')`). 그리고 한 번 죽으면
               다른 화면까지 에러 화면으로 보였다 — **한 줄의 목록 차이가 앱을 막았다.**
               정본은 서버 목록이고(그쪽에 `sale` 을 넣었다), 여기서는 어긋나도 죽지 않게 거른다. */}
-          {EVENTS.filter(ev => !!matrix[ev]).map(ev => (
+          {groupedEvents(EVENTS.filter(ev => !!matrix[ev])).map(g => (
+            <React.Fragment key={g.id}>
+            <GroupHead data-testid={`notif-group-${g.id}`}>{t(`notifications.group.${g.id}`)}</GroupHead>
+            {g.kinds.map(ev => (
             <MatrixRow key={ev}>
               <EventCell>
                 <EventLabel>{t(`notifications.eventLabel.${ev}`)}</EventLabel>
@@ -301,6 +305,8 @@ const NotificationSettings: React.FC<Props> = ({ businessId }) => {
                 );
               })}
             </MatrixRow>
+            ))}
+            </React.Fragment>
           ))}
         </Matrix>
 
@@ -667,6 +673,12 @@ const MatrixRow = styled.div`
   &:hover { background: #FAFBFC; }
 `;
 // 열 일괄 줄 — 머리줄 바로 아래, 연한 바탕으로 «이 열 전체» 로 읽히게.
+// 묶음 소제목 — 표 전폭 한 줄(폰도 같은 줄)
+const GroupHead = styled.div`
+  padding: 14px 14px 6px; font-size: 0.75rem; font-weight: 700; color: #0F766E; letter-spacing: 0.2px;
+  border-top: 1px solid #E2E8F0; background: #FFFFFF;
+  @media (max-width: 640px) { padding: 14px 0 4px; }
+`;
 const BulkRow = styled(MatrixRow)`
   background: #F8FAFC;
   border-bottom: 1px solid #E2E8F0;

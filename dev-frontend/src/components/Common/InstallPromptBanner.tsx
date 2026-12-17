@@ -17,6 +17,7 @@ import { isPushSupported, getPushStatus, subscribe as subscribePush } from '../.
 import { nativeAppLink, useAppDownloadLinks } from '../../config/appLinks';
 import { isIOSDevice } from '../../utils/device';
 import { usePushPromptVisible } from '../../hooks/usePushPromptVisible';
+import { useBodyFlag } from '../../hooks/useBodyFlag';
 import { apiFetch, useAuth } from '../../contexts/AuthContext';
 
 // 설치 권유 측정(2026-12-15 docs/APP_INSTALL_NUDGE_DESIGN.md §F) — 이 배너는 세기만 한다(닫기 규칙은 아래 localStorage 7일 그대로).
@@ -88,7 +89,9 @@ const InstallPromptBanner: React.FC = () => {
   const nativeLink = nativeAppLink(appLinks);
   const nudgeVariant: 'native' | 'homescreen' = nativeLink ? 'native' : 'homescreen';
   // 보임은 배너가 실제로 나온 렌더에서 한 번(서버가 하루 한 번으로 센다). 주소를 받은 뒤에 센다(variant 가 정해진 뒤).
-  const pushVisible = usePushPromptVisible();
+  const noticeVisible = useBodyFlag('serviceNoticeVisible');
+  // 띠는 한 번에 하나 — 알림 켜기 띠·서비스 알림 띠가 떠 있으면 비킨다(2026-12-17 docs/NOTICE_FATIGUE_DESIGN.md §2.4)
+  const pushVisible = usePushPromptVisible() || noticeVisible;
   useEffect(() => {
     if (mode !== 'install' || !appLinks || pushVisible || !user?.id) return;
     nudgeEvent('shown', nudgeVariant, roleKey);

@@ -663,6 +663,8 @@ sync_database() {
   prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-chat-export-extract.js 2>&1 | tail -5"
   # 2026-12-15 앱 설치 권유 — app_nudge_states 표(멱등). ★ PM2 reload 앞 — 없으면 /api/app-nudge 가 실패해 카드가 안 뜬다(다른 화면 무관).
   prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-app-nudge.js 2>&1 | tail -5"
+  # 2026-12-17 권유 카드 닫기 계정 저장 — user_dismissals 표(멱등). ★ PM2 reload 앞 — 없으면 /api/me/dismissals 가 실패해 닫기가 안 남는다(카드는 종전대로).
+  prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-user-dismissals.js 2>&1 | tail -5"
   # 2026-12-08 해외 USD 결제 — businesses.billing_country(멱등). ★ PM2 reload 앞 — 없으면 플랜 화면·결제가 500.
   prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-billing-country.js 2>&1 | tail -5"
   # 2026-12-08 아이폰 위젯 열쇠 — widget_tokens 표(멱등). ★ PM2 reload 앞 — 없으면 /api/widget/* 가 500(다른 화면은 무관).
