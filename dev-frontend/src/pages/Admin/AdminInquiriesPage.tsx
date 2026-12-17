@@ -527,7 +527,7 @@ const AdminInquiriesPage = () => {
                           <ReplyStatusChip $s={rp.status}>{t(`adminInq.reply.status.${rp.status}`)}</ReplyStatusChip>
                           <ReplyMeta>{tf.formatDateTime(rp.sent_at || rp.created_at)}</ReplyMeta>
                         </ReplyHead>
-                        <ReplyMeta>{t('adminInq.reply.by', { name: rp.sent_by?.name || '—', email: rp.to_email })}</ReplyMeta>
+                        <ReplyMeta title={rp.sent_by?.name ? t('adminInq.reply.sentBy', { name: rp.sent_by.name }) : undefined}>{t('adminInq.reply.by', { email: rp.to_email })}</ReplyMeta>
                         <ReplyBody $clamp={long && !open}>{rp.body}</ReplyBody>
                         {long && (
                           <LinkBtn type="button" onClick={() => setExpanded((m) => ({ ...m, [rp.id]: !open }))}>

@@ -82,7 +82,9 @@ async function respondToFeedback(item, { status, admin_response, actorUserId, io
           : `«${LABEL.ko[item.status] || LABEL.ko.pending}» 단계로 바뀌었습니다.`)),
       link: `/me/feedback?item=${item.id}`,   // 그 피드백이 바로 열리게(MyFeedbackPage ?item=) — 2026-12-14 알림 링크 점검
       ctaLabel: (lang) => (L(lang) === 'en' ? 'View my feedback' : '내역 보기'),
-      actorUserId: actorUserId || null,
+      // 고객에게 가는 답은 «PlanQ» 이름으로만 — 답한 관리자를 알림 행(actor)에 싣지 않는다.
+      //   실으면 고객의 알림 목록 응답에 관리자 본명이 같이 내려간다(2026-12-17 Irene «고객에게 답변하는 건 다 플랜큐로»).
+      actorUserId: null,
       ioApp,
     }).catch(() => null);
     if (waitNotify) await sending;

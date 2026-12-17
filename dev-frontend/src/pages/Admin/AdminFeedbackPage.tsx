@@ -419,7 +419,7 @@ const AdminFeedbackPage = () => {
                     <BodyBox>{detail.body}</BodyBox>
                     {detail.admin_response && String(detail.admin_response).trim() && (
                       <Bubble $us data-testid="admin-feedback-sent-reply">
-                        <BubbleWho>{t('adminFeedback.thread.sent')}</BubbleWho>
+                        <BubbleWho>{t('adminFeedback.thread.sentAs')}</BubbleWho>
                         <BubbleBody>{detail.admin_response}</BubbleBody>
                       </Bubble>
                     )}
@@ -439,8 +439,9 @@ const AdminFeedbackPage = () => {
                       </Bubble>
                       {it.responses.map((r, ri) => (
                         <Bubble key={r.id ?? `r${ri}`} $us data-testid="admin-feedback-sent-reply">
-                          <BubbleWho>
-                            {t('adminFeedback.thread.sent')}{r.sender?.name ? ` · ${r.sender.name}` : ''}
+                          {/* 고객에게 답은 «PlanQ» 로만 보인다 — 관리자 화면도 같게. 보낸 사람은 내부 기록으로 마우스를 올렸을 때만 (2026-12-17 Irene) */}
+                          <BubbleWho title={r.sender?.name ? t('adminFeedback.thread.sentBy', { name: r.sender.name }) : undefined}>
+                            {t('adminFeedback.thread.sentAs')}
                             {r.status_after && <ThreadTag>{t(`adminFeedback.status.${r.status_after}`)}</ThreadTag>}
                             {r.created_at && <BubbleTime>{formatDayTime(r.created_at, { year: 'always' })}</BubbleTime>}
                           </BubbleWho>
