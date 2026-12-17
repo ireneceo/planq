@@ -114,6 +114,10 @@ useBodyScrollLock(open);                 // ★ **가운데 모달에만.** 우�
 - **검색창(⌘K·메뉴 «검색»)은 열린 햄버거 메뉴보다 아래다** (2026-12-14, Irene «모바일에서 검색팝업 열면 좌측 메뉴가 팝업 뒤로 열리는데 … 팝업 위치 잘못된 거지?») —
   ≤1024 검색 막 z **10050** < 메뉴 막 10055 < 열린 메뉴 10060 < 알림 드롭다운 10070. 검색창은 머리줄 아래라 햄버거가 눌리므로 메뉴가 **위로** 와야 한다.
   메뉴에서 검색을 열면 메뉴를 닫는다(`MainLayout.openSearch` 한 함수 — ⌘K·메뉴 둘 다). 회귀 `--suite cuehistory` ②(옛 10070 양성 대조군).
+- **랜딩(공개 소개 페이지) 펼침 메뉴도 같은 계약 — 나중에 연 것이 이긴다** (2026-12-17, Irene «우리 공개페이지 열면 팝업이 메뉴 뒤에서 열려. 모바일에서. 메뉴도 닫혀야 하고 순서도 틀렸어») —
+  랜딩 셸은 MainLayout 과 다른 트리라 신호 한 곳 `utils/landingMenu`: 창(쿠키 설정·Q helper)이 열리면 `closeLandingMenu()` · 메뉴가 열리면 `closeQhelper()` ·
+  메뉴가 열린 동안 `html[data-landing-menu='1']` → 동의 띠·Q helper 버튼 `display:none` · Q helper 버튼은 띠 위(`--pq-consent-h`) · 팝오버 투명 막은 머리줄 아래(`--pq-landing-gnb-h`).
+  랜딩에 새 떠 있는 창을 더하면 열 때 `closeLandingMenu()` 한 줄. 회귀 `--suite landingoverlay` 4폭(LOV_CONTROL=1 대조군).
 - 재발은 가드가 막는다: `node scripts/guard-invariants.js --category=overlaytop`
   (`position:fixed` + `right:0` 인 styled 의 `top` 이 토큰이 아니면 실패).
 - 실브라우저 회귀: `node scripts/e2e/run.js --suite tabletchrome` (9 뷰포트 + **네이티브 상태바 모사**).
