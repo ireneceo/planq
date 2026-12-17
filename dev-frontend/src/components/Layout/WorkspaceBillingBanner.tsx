@@ -209,7 +209,7 @@ const CTA = styled.span`
     padding: 0;
     background: none;
     margin-top: 4px;
-    &::after { content: ' →'; }
+    /* 화살표는 i18n banner.cta 문구 끝에 이미 있다 — 여기서 덧붙이면 폰에서 «→ →» 두 번 (2026-12-17) */
   }
 `;
 const CloseBtn = styled.button`
