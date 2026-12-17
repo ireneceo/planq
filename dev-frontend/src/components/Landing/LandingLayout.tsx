@@ -5,6 +5,7 @@ import { Link, NavLink, useLocation } from 'react-router-dom';
 import { useSeoHead } from '../../hooks/useSeoHead';
 import { useLandingBeacon } from '../../hooks/useLandingBeacon';
 import { CONSENT_OPEN_EVENT } from '../../services/marketingTags';
+import { LANDING_MENU_ATTR, LANDING_MENU_CLOSE_EVENT, closeQhelper } from '../../utils/landingMenu';
 import BILLING_ENTITY from '../../config/legalEntities';
 import styled, { css } from 'styled-components';
 import { useTranslation } from 'react-i18next';
@@ -126,6 +127,32 @@ const LandingLayout: React.FC<Props> = ({ children, transparentTop = true, pill 
   const [company, setCompany] = useState<CompanyInfo | null>(null);
 
   useEffect(() => { setMobileOpen(false); }, [location.pathname]);
+  // «열린 메뉴와 팝업은 동시에 서지 않는다» (2026-12-17 · utils/landingMenu) — 나중에 연 것이 이긴다.
+  //   메뉴가 열리면 html 에 표식(동의 띠·Q helper 버튼이 비킨다) + Q helper 팝오버를 닫고, 창이 열리며 보내는 신호에 메뉴를 닫는다.
+  useEffect(() => {
+    const root = document.documentElement;
+    if (mobileOpen) { root.dataset[LANDING_MENU_ATTR] = '1'; closeQhelper(); }
+    else delete root.dataset[LANDING_MENU_ATTR];
+    return () => { delete root.dataset[LANDING_MENU_ATTR]; };
+  }, [mobileOpen]);
+  useEffect(() => {
+    const onClose = () => setMobileOpen(false);
+    window.addEventListener(LANDING_MENU_CLOSE_EVENT, onClose);
+    return () => window.removeEventListener(LANDING_MENU_CLOSE_EVENT, onClose);
+  }, []);
+  // 머리줄 아래 끝을 html --pq-landing-gnb-h 로 알린다 — Q helper 팝오버의 투명 막이 그 아래에서 시작해
+  //   햄버거가 한 번에 눌린다(막이 덮으면 첫 누름은 팝오버만 닫았다). 랜딩 셸이 없으면 변수 없음 = 0.
+  const gnbInnerRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    const el = gnbInnerRef.current;
+    if (!el) return;
+    const root = document.documentElement;
+    const set = () => root.style.setProperty('--pq-landing-gnb-h', `${Math.max(0, Math.ceil(el.getBoundingClientRect().bottom))}px`);
+    set();
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(set) : null;
+    ro?.observe(el);
+    return () => { ro?.disconnect(); root.style.removeProperty('--pq-landing-gnb-h'); };
+  }, [ready, scrolled]);   // ready 전엔 머리줄이 없다 · 알약(≥1024)은 스크롤에 자리가 바뀐다
   // 공개 페이지 제목·설명·대표 주소 — public/seo-pages.json (워크스페이스 화면은 대상 아님)
   useSeoHead(location.pathname, i18n.language || 'ko');
   // 랜딩 방문 집계(쿠키 없음) — 로그인 사용자는 세지 않는다
@@ -179,7 +206,7 @@ const LandingLayout: React.FC<Props> = ({ children, transparentTop = true, pill 
   return (
     <Page>
       <Gnb $transparent={isTransparent} $solid={!isTransparent} $pill={pill && pillOn && !mobileOpen} data-testid="landing-gnb" data-pill={pill && pillOn && !mobileOpen ? '1' : '0'}>
-        <GnbInner data-testid="landing-gnb-inner">
+        <GnbInner ref={gnbInnerRef} data-testid="landing-gnb-inner">
           <Brand to="/" aria-label="PlanQ">
             <BrandLogo src={isTransparent ? '/planQ_white_new.svg' : '/planQ_color.svg'} alt="PlanQ" />
           </Brand>

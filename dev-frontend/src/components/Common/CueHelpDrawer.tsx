@@ -30,6 +30,7 @@ import { POPOUT_CHANNEL, requestMainNavigate } from './PopoutBridge';
 import { isAdminContext } from '../../stores/tabStore';
 import { canPurchaseInApp } from '../../utils/purchase';
 import { withHelpReturn } from '../../utils/helpReturn';
+import { QHELPER_CLOSE_EVENT, closeLandingMenu } from '../../utils/landingMenu';
 
 // 사이클 P7d — 채팅 모드 분리: qhelper(PlanQ 매뉴얼) / workspace(Cue, 워크스페이스 데이터)
 // 'feedback' / 'inquiry' 는 별도 view (채팅 아닌 폼)
@@ -340,6 +341,18 @@ const CueHelpDrawer: React.FC<{
     if (!standalone && isAdminContext(location.pathname)) setOpen(false);
   }, [standalone, location.pathname]);
 
+  // 랜딩 펼침 메뉴와 동시에 서지 않는다(2026-12-17 · utils/landingMenu) — 나중에 연 것이 이긴다.
+  //   공개 표면에서 열리면 메뉴를 닫고, 메뉴가 열리며 보내는 신호에 닫는다. 랜딩 셸이 없으면 두 신호 모두 받는 이가 없다.
+  useEffect(() => {
+    if (open && publicSurface && !standalone) closeLandingMenu();
+  }, [open, publicSurface, standalone]);
+  useEffect(() => {
+    if (standalone) return;
+    const onClose = () => setOpen(false);
+    window.addEventListener(QHELPER_CLOSE_EVENT, onClose);
+    return () => window.removeEventListener(QHELPER_CLOSE_EVENT, onClose);
+  }, [standalone]);
+
   useBodyScrollLock(open);
   // 뒤로 가기 = Q helper 닫기 (#437 "헬프도"). 분리 창(standalone)은 창 자체라 제외.
   const closeHelper = useCallback(() => setOpen(false), []);
@@ -604,6 +617,7 @@ const CueHelpDrawer: React.FC<{
       {!standalone && !open && !fabHidden && (!dockManaged || publicSurface) && !isLoading && (
         <FloatingTrigger
           type="button"
+          data-testid="qhelper-fab"
           onClick={() => { setMode(guestView ? 'qhelper' : 'workspace'); setOpen(true); }}
           aria-label={t('qhelper.openFloating', 'Q helper — 사용 안내 + 피드백') as string}
           title={t('qhelper.openFloating', 'Q helper — 사용 안내 + 피드백') as string}
@@ -1115,8 +1129,10 @@ const Drawer = styled.div<{ $standalone?: boolean; $popover?: boolean }>`
   `)}
 `;
 // 팝오버 배경 — 딤 없이 투명. 바깥 클릭만 닫기(랜딩을 가리지 않는다, #188).
+//   ★ 위 끝은 랜딩 머리줄 아래(--pq-landing-gnb-h, 랜딩 셸만 건다 · 없으면 0) — 머리줄까지 덮으면 햄버거 첫 누름이
+//     팝오버만 닫고 메뉴는 안 열렸다(2026-12-17). 머리줄을 누르면 메뉴가 열리며 팝오버를 닫는다(utils/landingMenu).
 const PopoverBackdrop = styled.div`
-  position: fixed; inset: 0; z-index: 1000; background: transparent;
+  position: fixed; inset: var(--pq-landing-gnb-h, 0px) 0 0 0; z-index: 1000; background: transparent;
 `;
 const Header = styled.div<{ $safeTop?: boolean }>`
   flex-shrink: 0;
@@ -1502,10 +1518,15 @@ const FloatingTrigger = styled.button`
        ≤1024 = Q talk 드릴다운 폭(입력줄이 화면 전체 폭) — RightDock 의 하단 입력줄 규칙과 같은 기준 */
     body[data-chat-composer-open="1"] & { display: none; }
   }
+  /* 쿠키 동의 띠(랜딩 바닥 카드, z900)가 떠 있으면 그 위로 — 띠 뒤에 깔려 이 버튼 자리를 누르면 띠의 [허용]이 눌렸다
+     (2026-12-17 실측). --pq-consent-h = 띠 높이 + 24 (MarketingTags 가 걸고, 띠가 없으면 0). 넓은 화면은 띠(최대 720)와 안 겹친다. */
+  @media (max-width: 1024px) { bottom: calc(20px + var(--pq-consent-h, 0px)); }
   @media (max-width: 640px) {
-    right: 16px; bottom: 16px;
+    right: 16px; bottom: calc(16px + var(--pq-consent-h, 0px));
     width: 48px; height: 48px;
   }
+  /* 랜딩 펼침 메뉴가 열린 동안은 비킨다(utils/landingMenu) */
+  html[data-landing-menu='1'] & { display: none; }
   /* 모달/드로어가 열려있는 동안에는 안 보이게 (Footer 버튼 가림 방지) */
   body[data-overlay-open="true"] & {
     opacity: 0;

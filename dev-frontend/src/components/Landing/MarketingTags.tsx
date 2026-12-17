@@ -15,6 +15,7 @@ import {
   CONSENT_CHANGED_EVENT, CONSENT_OPEN_EVENT, ctaTargetOf, effectiveConsent, ensureLoaded, isKoreanVisitor,
   isSignupDone, isTrackable, leaveScope, loadContainerId, pageTypeOf, readConsent, saveConsent, tagsLoaded, track,
 } from '../../services/marketingTags';
+import { closeLandingMenu } from '../../utils/landingMenu';
 
 const MarketingTags: React.FC = () => {
   const { t } = useTranslation('landing');
@@ -26,6 +27,8 @@ const MarketingTags: React.FC = () => {
   const [decided, setDecided] = useState(() => !!readConsent());
   const [settingsOpen, setSettingsOpen] = useState(false);
   const lastPathRef = useRef<string | null>(null);
+  // 설정 창을 열면 랜딩 펼침 메뉴는 닫는다 — 창 뒤에 메뉴가 열린 채 남았다(2026-12-17 · utils/landingMenu)
+  const openSettings = () => { closeLandingMenu(); setSettingsOpen(true); };
 
   // 주소가 바뀔 때 — 범위 밖이면(실었던 문서면) 새로 읽고, 안이면 싣고 페이지뷰.
   useEffect(() => {
@@ -63,7 +66,7 @@ const MarketingTags: React.FC = () => {
         track('pq_page_view', { page_type: pageTypeOf(location.pathname) || 'other', page_title: document.title.slice(0, 120) });
       });
     };
-    const onOpen = () => setSettingsOpen(true);
+    const onOpen = () => openSettings();
     window.addEventListener(CONSENT_CHANGED_EVENT, onChange);
     window.addEventListener(CONSENT_OPEN_EVENT, onOpen);
     return () => {
@@ -112,7 +115,7 @@ const MarketingTags: React.FC = () => {
         <Banner ref={bannerRef} role="region" aria-label={t('consent.bannerLabel')} data-testid="consent-banner">
           <BannerText>{korean ? t('consent.bannerNotice') : t('consent.bannerAsk')}</BannerText>
           <BannerActions>
-            <ActionButton size="sm" tone="secondary" type="button" onClick={() => setSettingsOpen(true)} data-testid="consent-settings">
+            <ActionButton size="sm" tone="secondary" type="button" onClick={openSettings} data-testid="consent-settings">
               {t('consent.settings')}
             </ActionButton>
             {!korean && (
@@ -181,6 +184,9 @@ const Banner = styled.div`
   display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
   padding: 12px 14px; border-radius: 12px;
   background: #fff; border: 1px solid #E2E8F0; box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12);
+  /* 랜딩 펼침 메뉴가 열린 동안은 비킨다 — 방금 연 메뉴 위에 띠가 남아 아래 항목을 덮었다(2026-12-17).
+     닫으면 다시 보인다(동의를 건너뛴 것이 아니다 · 저장값 불변). */
+  html[data-landing-menu='1'] & { display: none; }
 `;
 const BannerText = styled.p`
   margin: 0; flex: 1 1 260px; min-width: 0;

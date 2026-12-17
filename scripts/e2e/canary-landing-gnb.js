@@ -2,6 +2,7 @@
 //
 //   Irene: "랜딩페이지 GNB가 너무 많은데 … 전체 다 판단 좀 해줘. fable이"
 //   계약: 데스크탑 메뉴는 기능·요금제·컨설팅·인사이트·앱 다운로드·리소스▾·브랜드스토리 / 리소스 = 시작 가이드·도움말 /
+//         (2026-12-15 60db1ca09 — «보안»(/security)이 기능 다음에 들어왔다 · 검사 기대값을 12-17 에 맞춤)
 //         우측 KO·EN [문의](outline) [로그인] [무료로 시작]. 인사이트·앱 다운로드는 메뉴 줄에 따로
 //         (2026-10-12 Irene «인사이트랑 앱다운로드는 별도 메뉴로 빼줘. 중요해»). 폰·태블릿 시트는 가입 버튼 바로 아래 앱 다운로드
 //         (스크롤 없이 첫 화면 — 2026-10-12 Irene «앱 다운로드 … 아예 없애면 어떻게 해? 상단에서»).
@@ -61,7 +62,7 @@ async function run() {
           }, VIS_FN);
           const hrefs = g.links.map((x) => x.href).join(',');
           push(`${w}px · ① 메뉴 = 기능·요금제·컨설팅·인사이트·브랜드스토리·앱 다운로드(맨 끝) + 리소스 · 우측 문의·로그인·무료로 시작 · 한 줄 · 넘침 0`,
-            hrefs === '/features,/pricing,/service,/insights,/about,/app' && g.links.every((x) => x.v) && g.res && g.right.every(Boolean) && g.oneLine && g.tall === 0 && g.overflow <= 0, JSON.stringify(g));
+            hrefs === '/features,/security,/pricing,/service,/insights,/about,/app' && g.links.every((x) => x.v) && g.res && g.right.every(Boolean) && g.oneLine && g.tall === 0 && g.overflow <= 0, JSON.stringify(g));
           // ② 리소스 — 마우스를 올리면 열리고, 네 항목이 보이고, 누르면 같은 창으로 간다
           await page.hover('[data-testid="landing-gnb-resources"]');
           await sleep(300);
@@ -96,7 +97,7 @@ async function run() {
           await page.click('header button[aria-label]'); await sleep(400);
           const appFirst = await page.evaluate(() => window.__pqVis(document.querySelector('[data-testid="landing-mobile-sheet"] a[href="/app"]')));
           push(`${w}px · ①a 메뉴 시트를 연 첫 화면에 앱 다운로드 보임(스크롤 없이)`, appFirst, JSON.stringify({ appFirst }));
-          const want = ['/register', '/login', '/app', '/features', '/pricing', '/service', '/insights', '/about', ...RES, '/contact'];
+          const want = ['/register', '/login', '/app', '/features', '/security', '/pricing', '/service', '/insights', '/about', ...RES, '/contact'];
           const s = await page.evaluate(async (vis, want) => { const V = window.__pqVis;
             const sheet = document.querySelector('[data-testid="landing-mobile-sheet"]'); if (!sheet) return { sheet: false };
             const order = [...sheet.querySelectorAll('a')].map((a) => a.getAttribute('href'));
