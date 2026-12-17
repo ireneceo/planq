@@ -394,15 +394,20 @@ const Card = styled.div<{ $disabled: boolean }>`
   border-radius: 8px;
   opacity: ${p => p.$disabled ? 0.6 : 1};
   display: flex; flex-direction: column; gap: 6px;
+  /* 카드 폭 기준 감김 — 작업대(Q talk·Q mail 오른쪽 칸)는 화면이 넓어도 카드가 좁다 */
+  container-type: inline-size;
 `;
 /* 폰에서는 제목이 한 줄을 다 쓰고 기간·시간·담당자가 아래 줄로 감긴다(제목이 잘려 읽히지 않는 것보다 낫다). */
 const CardHeader = styled.div`
   display: flex; align-items: center; gap: 6px;
   @media (max-width: 640px) { flex-wrap: wrap; row-gap: 2px; }
+  @container (max-width: 480px) { flex-wrap: wrap; row-gap: 2px; }
 `;
 const RowMeta = styled.div`
   display: flex; align-items: center; gap: 6px; flex-shrink: 0; margin-left: auto;
   @media (max-width: 640px) { width: 100%; padding-left: 22px; gap: 4px; }
+  @container (max-width: 480px) { width: 100%; padding-left: 22px; gap: 4px; }
+  @container (max-width: 300px) { padding-left: 0; flex-wrap: wrap; row-gap: 2px; }
 `;
 const RowDate = styled.span`
   font-size: 0.75rem; font-weight: 600; color: #334155; white-space: nowrap; font-variant-numeric: tabular-nums;
@@ -444,6 +449,7 @@ const AssigneeInline = styled.div`
   flex-shrink: 0; width: 132px;
   /* 폰 — 둘째 줄에서 남는 폭을 담당자가 가져간다(줄이 셋으로 감기지 않게) */
   @media (max-width: 640px) { flex: 1 1 auto; width: auto; min-width: 84px; }
+  @container (max-width: 480px) { flex: 1 1 auto; width: auto; min-width: 84px; }
 `;
 const CardMetaRow = styled.div`
   display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
