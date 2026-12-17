@@ -37,6 +37,9 @@ async function purgeFile(file, transaction, externalQueue) {
   // 바이트가 사라졌음을 기록 — 휴지통 목록이 SQL 로 이것을 걸러낸다.
   file.purged_at = new Date();
   await file.save({ transaction });
+  // 대화 내보내기 파일에서 뽑은 대기 후보 — 원본이 영구히 사라지면 발췌(제목·설명)도 남기지 않는다
+  //   (2026-12-17 · docs/messenger-integration/STEP2_INBOUND_FOUNDATION_DESIGN.md §11 차단 1 · Fable 완료 검증)
+  await require('../models/TaskCandidate').destroy({ where: { source_file_id: file.id, status: 'pending' }, transaction });
   // ref_count 감소 + 0이면 물리 파일 제거
   await file.decrement('ref_count', { transaction });
   await file.reload({ transaction });

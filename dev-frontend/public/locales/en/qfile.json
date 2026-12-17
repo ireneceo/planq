@@ -73,7 +73,8 @@
       "noNew": "Everything in this period was already checked. Export and upload a newer chat to check only new messages.",
       "noRange": "No messages in this period.",
       "none": "No tasks found in this chat.",
-      "truncated": "{{n}} older messages were not checked this time. Press again to continue."
+      "truncated": "{{n}} older messages were not checked this time. Press again to continue.",
+      "unread": "{{n}} messages weren't checked because the AI didn't respond. Press again to continue from there."
     },
     "err": {
       "quota": "This month's AI usage limit is used up.",

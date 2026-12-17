@@ -19,7 +19,7 @@ interface Preview {
 }
 interface Result {
   candidates: { id: number; title: string }[]; reason?: string;
-  scanned?: number; new_lines?: number; skipped_seen?: number; truncated?: number;
+  scanned?: number; new_lines?: number; skipped_seen?: number; truncated?: number; unread?: number;
 }
 
 const NAME_KEY = (app: string, room: string) => `pq_chatfile_me:${app}:${room}`;
@@ -133,6 +133,7 @@ const ChatFileExtractCard: React.FC<{ businessId: number; fileId: number; fileNa
           <ResultBox data-testid="chat-file-extract-result">
             <p>{resultText(res)}</p>
             {res.candidates.length > 0 && <ul>{res.candidates.slice(0, 8).map((c) => <li key={c.id}>{c.title}</li>)}</ul>}
+            {!!res.unread && <Muted data-testid="chat-file-extract-unread">{t('chatExtract.res.unread', { n: res.unread, defaultValue: '메시지 {{n}}개는 AI 가 응답하지 않아 보지 못했어요. 한 번 더 누르면 그 부분부터 봅니다.' })}</Muted>}
             {!!res.truncated && <Muted>{t('chatExtract.res.truncated', { n: res.truncated, defaultValue: '오래된 메시지 {{n}}개는 이번에 보지 않았어요. 한 번 더 누르면 이어서 봅니다.' })}</Muted>}
           </ResultBox>
         ) : (

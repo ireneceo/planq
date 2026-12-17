@@ -220,6 +220,7 @@ const SUITES = {
   attntracking: () => require('./canary-attn-tracking'),   // 멤버별 «출퇴근 안 함» — 설정 스위치·확인창·멤버 화면 3폭(2026-11-24)
   attnpromptroles: () => require('./canary-attn-prompt-roles'),   // 출근 묻기 창 역할별 — 대표 나만 끄기·설정 / 멤버 없음 / 플랫폼 관리 화면 없음(2026-12-07)
   candmerge: () => require('./canary-candidate-merge'),   // 업무 후보 합치기 — 체크·바·창·제안 띠·합친 뒤 DB (2026-12-07)
+  chatfileextract: () => require('./canary-chat-file-extract'),   // 대화 내보내기 파일 «업무 찾기» 칸·창 3폭 · 대화 아닌 파일 대조군 (2026-12-17 · LLM 안 부름)
   landingfirst: () => require('./canary-landing-firstvisit'),   // 공개 페이지 캐시 없는 첫 방문 크래시(returnObjects 레이스)
   marketingtags: () => require('./canary-marketingtags'),   // 랜딩 마케팅 측정(GTM) — 랜딩·가입만 싣기·동의(한국 기본/그 밖 허용 전 0)·범위 밖 새로 읽기·가입 전환 1회·ID 스위치
   landinggnb: () => require('./canary-landing-gnb'),   // 랜딩 상단 메뉴 정리(2026-10-12 Fable) — 메뉴 5·리소스·문의 버튼·시트·소개 순서 4폭 (LGNB_CONTROL=1 대조군)

@@ -18,7 +18,8 @@ const MAX_BYTES = 5 * 1024 * 1024;
 const MSG_MAX = 600;        // 한 메시지 최대 글자
 const EXT_OK = /\.(txt|csv)$/i;
 
-// 같은 사람 × 같은 파일 동시 실행 막기 — 백엔드는 프로세스 하나(fork)라 메모리로 충분. 10분 뒤 풀림.
+// 같은 사람 × 같은 파일 동시 실행 막기 — 백엔드는 프로세스 하나(ecosystem fork · instances 1)라 메모리로 충분. 10분 뒤 풀림.
+//   ★ 클러스터(여러 프로세스)로 바꾸면 이 잠금은 무효 — DB 잠금으로 옮길 것.
 const locks = new Map();
 function takeLock(key) {
   const t = locks.get(key);
@@ -125,6 +126,7 @@ async function extractChatFileCandidates({ file, userId, businessId, meName = nu
       + 'Speakers may not be our team members. Only extract work our team must deliver.';
 
     const extracted = [];
+    const seenKeys = [];   // LLM 이 정상 응답한 묶음의 줄만 — 후보 저장이 끝난 뒤에 원장에 적는다
     let batches = 0; let fallback = false;
     for (let i = 0; i < work.length; i += BATCH) {
       const slice = work.slice(i, i + BATCH);
@@ -141,8 +143,10 @@ async function extractChatFileCandidates({ file, userId, businessId, meName = nu
         console.warn('[chatFileExtract] llm failed', e.message);
         break;
       }
+      // ★ callLLM 은 실패(키 없음·지출 브레이크·재시도 소진)해도 throw 하지 않고 fallback:true 를 준다 (Fable 완료 검증 FAIL 실측).
+      //   그 묶음부터 멈추고 원장에 적지 않는다 — 적으면 그 줄은 파일을 다시 올려도 영영 다시 못 본다.
+      if (!llm || llm.fallback) { fallback = true; break; }
       batches++;
-      if (llm.fallback) fallback = true;
       await recordUsage(businessId, 'task_extraction', MODEL, llm.input_tokens, llm.output_tokens);
       let tasks = [];
       try { const p = JSON.parse(llm.content); tasks = Array.isArray(p.tasks) ? p.tasks : []; } catch { tasks = []; }
@@ -151,11 +155,15 @@ async function extractChatFileCandidates({ file, userId, businessId, meName = nu
         const idx = (Array.isArray(t.source_message_ids) ? t.source_message_ids : []).map(Number).filter((n) => n >= 1 && n <= slice.length);
         extracted.push({ ...t, bundle_key: t.bundle_key && String(t.bundle_key).toLowerCase() !== 'null' ? `${batches}:${t.bundle_key}` : null, _keys: [...new Set(idx.map((n) => slice[n - 1].key))].slice(0, 20), _batch: batches });
       }
-      // 이 묶음 줄을 «봤다» 로 — 실패한 묶음은 여기 오지 않는다
-      const rows = slice.map((m) => `(${Number(businessId)}, ${Number(userId)}, ${sequelize.escape(m.key)})`).join(',');
-      await sequelize.query(`INSERT IGNORE INTO chat_export_seen_lines (business_id, user_id, line_key) VALUES ${rows}`);
+      for (const m of slice) seenKeys.push(m.key);
     }
     if (!batches) return { candidates: [], scanned, new_lines: work.length, skipped_seen: skippedSeen, reason: 'llm_failed' };
+    const markSeen = async () => {
+      for (let i = 0; i < seenKeys.length; i += 500) {
+        const rows = seenKeys.slice(i, i + 500).map((k) => `(${Number(businessId)}, ${Number(userId)}, ${sequelize.escape(k)})`).join(',');
+        await sequelize.query(`INSERT IGNORE INTO chat_export_seen_lines (business_id, user_id, line_key) VALUES ${rows}`);
+      }
+    };
 
     // 같은 사람의 대기 후보와 제목이 같으면 뺀다(다른 파일·다시 내보낸 파일)
     const pending = await TaskCandidate.findAll({ where: { business_id: businessId, extracted_by_user_id: userId, source_file_id: { [Op.ne]: null }, status: { [Op.in]: ['pending', 'registered', 'merged', 'rejected'] } }, attributes: ['title'], order: [['id', 'DESC']], limit: 300, raw: true });
@@ -167,7 +175,7 @@ async function extractChatFileCandidates({ file, userId, businessId, meName = nu
       blocked.add(k);
       list.push(t);
     }
-    if (!list.length) return { candidates: [], scanned, new_lines: work.length, skipped_seen: skippedSeen, truncated, batches, reason: 'no_tasks_found', fallback };
+    if (!list.length) { await markSeen(); return { candidates: [], scanned, new_lines: seenKeys.length, unread: work.length - seenKeys.length, skipped_seen: skippedSeen, truncated, batches, reason: 'no_tasks_found', fallback }; }
 
     const created = [];
     const tx = await sequelize.transaction();
@@ -192,8 +200,9 @@ async function extractChatFileCandidates({ file, userId, businessId, meName = nu
       }
       await tx.commit();
     } catch (e) { await tx.rollback(); throw e; }
+    await markSeen();   // 후보가 저장된 뒤에만 «봤다» — 저장이 실패하면 다시 누를 때 같은 줄을 다시 본다
     await require('./candidateSignal').emitCandidates(null, created.map((c) => c.toJSON()), 'candidate:new');
-    return { candidates: created.map((c) => ({ id: c.id, title: c.title })), scanned, new_lines: work.length, skipped_seen: skippedSeen, truncated, batches, fallback };
+    return { candidates: created.map((c) => ({ id: c.id, title: c.title })), scanned, new_lines: seenKeys.length, unread: work.length - seenKeys.length, skipped_seen: skippedSeen, truncated, batches, fallback };
   } finally {
     locks.delete(lockKey);
   }

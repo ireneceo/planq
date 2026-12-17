@@ -167,3 +167,10 @@ user:   <<<REF-xxxx
 - 화면: 파일 상세 «연결된 곳» 위 `components/ChatFileExtract/ChatFileExtractCard.tsx`(대화 파일일 때만) · 확인 필요 후보 출처 «대화 파일»(링크 `/files?file=`).
 - 회귀 `node dev-backend/scripts/check-chat-file-extract.js`(실 HTTP · LLM 실호출 · [확인용] 파일은 끝에 지움) — 미리보기 · 뽑기 · 같은 파일 다시 0 · 다시 내보낸 파일은 새 줄만(4 건너뜀) · 인젝션 · 멤버에게 안 보임·처리 404 · 고객 404 · 대화 아닌 파일 · 날짜 400 · 기밀 403 · 등록 → 업무 · 파일 삭제 → 후보 빠짐.
 - 남김: 공유 받기(ShareReceive) 저장 뒤 화면의 바로가기 단추는 이번에 안 넣음 — 저장된 파일 상세에서 같은 단추를 쓴다.
+
+### 12-1. Fable 완료 검증 1차 FAIL → 고침 (2026-12-17)
+- **차단 1** — `callLLM` 은 실패해도 throw 하지 않고 `fallback:true` 를 준다. 옛 코드는 그 묶음 줄을 «본 줄» 에 적어, AI 가 한 번 실패하면 그 줄은 다시 내보낸 파일로도 영영 다시 못 봤다(Fable 실측 A1~A4).
+  → `fallback` 이면 그 묶음에서 멈추고 세지 않음 · 원장은 **후보 저장(트랜잭션 커밋) 뒤에만** 적음 · 응답에 `unread`(못 본 줄 수) + 화면 안내 «한 번 더 누르면 그 부분부터».
+  회귀 `check-chat-file-extract.js` 에 «AI 실패 → llm_failed · 다시 누르면 같은 줄을 다시 본다» 추가 — **옛 코드로 돌리면 2 FAIL**(양성 대조군), 새 코드 18/18.
+- **차단 2** — 새 카나리가 `scripts/e2e/run.js` SUITES 에 없어 가드 CANARY 가 빨강 → `--suite chatfileextract` 로 등록(러너 계약 `{name, run}`).
+- 권고 반영 — 파일 **영구 삭제**(`services/filePurge.purgeFile`) 때 그 파일의 대기 후보 행을 지운다(발췌가 90일 남지 않게) · 회귀에 «영구 삭제 → 대기 후보 0» · 메모리 잠금 주석에 «클러스터로 바꾸면 무효».

@@ -99,7 +99,13 @@ async function run() {
     } finally { await browser.close(); }
   }
   console.log(`\n검사 ${checked}개 · 실패 ${fails.length}`);
-  if (fails.length) { console.log(fails.join('\n')); process.exit(1); }
-  process.exit(0);
+  fails.forEach((f) => console.log('  - ' + f));
+  // 러너 계약 — [{ name, fail, details }]. 0개 검사는 실패로 센다(거짓 통과 차단).
+  return [{ name: `대화 파일 업무 찾기 3폭 (검사 ${checked}개)`, fail: fails.length + (checked === 0 ? 1 : 0), details: fails }];
 }
-run().catch((e) => { console.error(e); process.exit(1); });
+
+module.exports = { name: '대화 파일 «업무 찾기» 칸·창 3폭 · 대화 아닌 파일 대조군', run };
+
+if (require.main === module) {
+  run().then((r) => process.exit(r[0].fail ? 1 : 0)).catch((e) => { console.error(e); process.exit(1); });
+}

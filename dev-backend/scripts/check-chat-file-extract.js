@@ -92,6 +92,22 @@ const kakao = (lines) => `${stamp} 님과 카카오톡 대화\n저장한 날짜 
   [s] = await api(owner.tok, 'GET', `/api/files/${WS}/${f3}/chat-export`);
   check('기밀 파일 → 403', s === 403, String(s));
 
+  // 5b) AI 실패(fallback) → 줄을 «봤다» 로 적지 않는다 (Fable 완료 검증 FAIL 재현 사례) — 프로세스 안에서 callLLMJson 만 바꿔 끼운다
+  {
+    const ex = require('../services/task_extractor');
+    const cfx = require('../services/chatFileExtract');
+    const { File } = require('../models');
+    const fb = await upload(owner.tok, `[확인용] KakaoTalk_${stamp}_fb.txt`, kakao([...LINES.slice(0, 1), '[최고객] [오후 4:00] 회사 소개 영상 자막 번역본도 금요일까지 부탁해요'].map((x) => x.replace(stamp, stamp + 'fb')))); made.push(fb);
+    const row = await File.findByPk(fb);
+    const orig = ex.callLLMJson;
+    ex.callLLMJson = async () => ({ content: '{"tasks":[]}', fallback: true, input_tokens: 0, output_tokens: 0 });
+    let out;
+    try { out = await cfx.extractChatFileCandidates({ file: row, userId: owner.id, businessId: WS, meName: null }); } finally { ex.callLLMJson = orig; }
+    check('AI 실패 → reason llm_failed · 후보 0', out.reason === 'llm_failed' && out.candidates.length === 0, JSON.stringify(out));
+    [s, j] = await api(owner.tok, 'POST', `/api/files/${WS}/${fb}/chat-extract`, {});
+    check('AI 실패 뒤 다시 누르면 같은 줄을 다시 본다(원장에 안 적힘)', s === 200 && j.data.reason !== 'no_new_lines' && j.data.skipped_seen === 0 && j.data.new_lines === 2, JSON.stringify(j?.data).slice(0, 300));
+  }
+
   // 6) 등록 — 후보 → 업무
   const reg = first[first.length - 1];
   if (reg) {
@@ -101,10 +117,16 @@ const kakao = (lines) => `${stamp} 님과 카카오톡 대화\n저장한 날짜 
     if (tid) made.task = tid;
   }
 
-  // 7) 파일 지우면 후보도 안 보임
+  // 7) 파일 지우면 후보도 안 보임 · 영구 삭제하면 대기 후보 행도 지워짐
   [s] = await api(owner.tok, 'DELETE', `/api/files/${WS}/${f1}`);
   const after = await listMine(owner);
   check('파일 삭제 → 그 파일 후보 목록에서 빠짐', (s === 200) && !after.some((x) => Number(x.source_file_id) === f1), String(s));
+  [s] = await api(owner.tok, 'DELETE', `/api/files/${WS}/${f1}/purge`);
+  {
+    const { sequelize: sq } = require('../config/database');
+    const [[r]] = await sq.query("SELECT COUNT(*) n FROM task_candidates WHERE source_file_id = ? AND status = 'pending'", { replacements: [f1] });
+    check('영구 삭제 → 그 파일 대기 후보 행 0', s === 200 && Number(r.n) === 0, `${s} · 남은 ${r.n}`);
+  }
 
   if (!KEEP) {
     if (made.task) await api(owner.tok, 'DELETE', `/api/tasks/by-business/${WS}/${made.task}`);
