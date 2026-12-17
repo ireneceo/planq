@@ -24,7 +24,9 @@
       "storage_5gb": "Extra storage (5GB)"
     },
     "lineReferral": "Referral discount {{pct}}%",
-    "lineSurvey": "Signup survey discount {{pct}}%"
+    "lineSurvey": "Signup survey discount {{pct}}%",
+    "hintCard": "Pay by card now, or transfer to our bank account and press \"I've paid\". Card payments activate right away.",
+    "hintCardOnly": "Your plan activates as soon as the card payment goes through."
   },
   "current": {
     "title": "Current Plan",
@@ -437,5 +439,20 @@
     "active": "Referral discount active — {{pct}}% off until {{date}}",
     "inviteeOffer": "You were referred — you get {{months}} extra month(s) free with your first payment.",
     "loadFailed": "Could not load referral info."
+  },
+  "stripeReturn": {
+    "checkingTitle": "Confirming your card payment",
+    "checkingBadge": "Checking",
+    "checkingDesc": "This page updates by itself once the card company confirms. Please don't pay again.",
+    "doneTitle": "Card payment complete",
+    "doneBadge": "Done",
+    "doneDescPlan": "Your {{plan}} subscription has started. Your next payment is due {{date}} — we'll send a reminder before then, and you can pay by card right here.",
+    "doneDesc": "Your payment has been applied.",
+    "slowTitle": "Confirmation is taking longer than usual",
+    "slowDesc": "Your payment may already be received and should show up within a few minutes. Please don't pay again; if it still doesn't appear, let us know at support@planq.kr.",
+    "canceledTitle": "The card payment wasn't completed",
+    "canceledDesc": "The bill is still open. You can try the card again or pay by bank transfer.",
+    "retry": "Pay again",
+    "close": "Close"
   }
 }

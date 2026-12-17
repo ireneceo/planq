@@ -1570,6 +1570,7 @@ const BILL_MAIL_TEXT = {
     noAccount: (mail) => `현재 PlanQ 결제 계좌가 설정돼 있지 않습니다. 잠시 후 PlanQ 운영팀에서 입금 계좌를 별도로 안내드릴 예정입니다. 문의: ${mail}`,
     amount: '결제 금액', prorated: (d) => ` (남은 ${d}일 일할 적용)`, payNo: (id) => `결제번호 #${id}`,
     cardLead: 'PlanQ 의 플랜·결제 화면에서 카드로 결제해 주세요.', cardCta: '카드로 결제하기',
+    cardAlsoLead: '카드로 결제하셔도 됩니다 — PlanQ 플랜·결제 화면에서 바로 결제되고 즉시 활성화됩니다.',
     subjectAddon: (item, q, id) => `${item}${q > 1 ? ` × ${q}` : ''} 추가 결제 안내 #${id}`,
     subjectPlan: (item, c, id) => `${item}${c ? ` ${c}` : ''} 결제 안내 #${id}`,
     mailTitle: (item) => `결제 안내 — ${item}`,
@@ -1590,6 +1591,7 @@ const BILL_MAIL_TEXT = {
     noAccount: (mail) => `The PlanQ bank account isn't set up yet. The PlanQ team will send you the account details shortly. Questions: ${mail}`,
     amount: 'Amount due', prorated: (d) => ` (prorated for ${d} remaining days)`, payNo: (id) => `Payment #${id}`,
     cardLead: 'Please pay by card on the Plan & billing page in PlanQ.', cardCta: 'Pay by card',
+    cardAlsoLead: 'You can also pay by card — it goes through on the Plan & billing page in PlanQ and activates right away.',
     subjectAddon: (item, q, id) => `Payment for ${item}${q > 1 ? ` × ${q}` : ''} #${id}`,
     subjectPlan: (item, c, id) => `Payment for ${item}${c ? ` (${c})` : ''} #${id}`,
     mailTitle: (item) => `Payment — ${item}`,
@@ -1598,7 +1600,7 @@ const BILL_MAIL_TEXT = {
 };
 function billAmountStr(amount, currency, L) { return require('./money').formatMoney(amount, currency, L); }
 
-function billingInstructionEmailHtml({ kind, workspaceName, itemName, cycle, quantity, daysRemain, amount, currency, paymentId, accountInfo, configured, lang }) {
+function billingInstructionEmailHtml({ kind, workspaceName, itemName, cycle, quantity, daysRemain, amount, currency, paymentId, accountInfo, configured, lang, cardAlso = false }) {
   const L = mailLang(lang); const T = BILL_MAIL_TEXT[L];
   const card = currency !== 'KRW';   // 달러 = 카드만(계좌 안내 없음)
   const amountStr = billAmountStr(amount, currency, L);
@@ -1611,7 +1613,12 @@ function billingInstructionEmailHtml({ kind, workspaceName, itemName, cycle, qua
   const noticeLine = kind === 'addon'
     ? (card ? T.noticeAddonCard : T.noticeAddonBank)
     : (card ? T.noticePlanCard : T.noticePlanBank);
-  const payUrl = `${APP_URL}/business/settings/plan`;
+  // ?pay=1 — 요금제 화면이 이 청구의 결제 창을 바로 연다(PlanSettings payParam)
+  const payUrl = `${APP_URL}/business/settings/plan?pay=1`;
+  // 원화 플랜 청구도 카드가 켜져 있으면 카드 길을 같이 준다 — 지난번 카드로 낸 고객이 갱신 메일에서 계좌만 보던 것(2026-12-17)
+  const cardAlsoBlock = (!card && cardAlso) ? `
+    <div style="margin-top:14px;font-size:14px;color:#475569;line-height:1.7;">${escapeHtml(T.cardAlsoLead)}</div>
+    <div style="margin-top:12px;text-align:center;">${ctaButton(payUrl, T.cardCta)}</div>` : '';
   const accountBlock = card ? `
     <div style="margin-top:14px;font-size:14px;color:#475569;line-height:1.7;">${escapeHtml(T.cardLead)}</div>
     <div style="margin-top:16px;text-align:center;">${ctaButton(payUrl, T.cardCta)}</div>
@@ -1641,6 +1648,7 @@ function billingInstructionEmailHtml({ kind, workspaceName, itemName, cycle, qua
       </td></tr>
     </table>
     ${accountBlock}
+    ${cardAlsoBlock}
     <div style="margin-top:16px;font-size:12px;color:#94A3B8;line-height:1.6;">${noticeLine}</div>`;
   return emailWrap({
     title: T.mailTitle(itemName),
@@ -1659,6 +1667,11 @@ async function sendBillingInstructionEmail({ to, kind, workspaceName, itemName, 
     ? (L === 'en' && bank.name_en ? `${bank.name_en} ${bank.account} (${T.holder} ${bank.holder_en || bank.holder})` : `${bank.name} ${bank.account} (${T.holder} ${bank.holder})`)
     : null;
   const q = Number(quantity) || 0;
+  // 원화 추가 구매는 카드가 없다(CheckoutModal — 달러만 카드) · 플랜 청구만 카드 길을 덧붙인다
+  let cardAlso = false;
+  if (kind === 'plan' && currency === 'KRW') {
+    try { cardAlso = await require('./stripeService').isStripeEnabled('platform'); } catch { cardAlso = false; }
+  }
   const subject = kind === 'addon'
     ? `${subjectPrefix(workspaceName)} ${T.subjectAddon(itemName, q, paymentId)}`
     : `${subjectPrefix(workspaceName)} ${T.subjectPlan(itemName, T.cycle[cycle] || '', paymentId)}`;
@@ -1667,7 +1680,7 @@ async function sendBillingInstructionEmail({ to, kind, workspaceName, itemName, 
     html: billingInstructionEmailHtml({
       kind, workspaceName, itemName, cycle, quantity, daysRemain,
       amount, currency, paymentId,
-      accountInfo, configured: bank.configured, lang: L,
+      accountInfo, configured: bank.configured, lang: L, cardAlso,
     }),
     template: kind === 'addon' ? 'addon_request' : 'plan_request',
     relatedEntityType: 'payment',

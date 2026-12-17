@@ -166,14 +166,20 @@ const PlanSettings: React.FC<Props> = ({ businessId }) => {
 
   // ─── 미결제 청구 결제 흐름 (피드백: 배너 "결제하러 가기" → 플랜 재선택이 아니라 청구 내역 보고 결제) ───
   // 미결제 payment 가 있으면 그 구독 플랜으로 CheckoutModal(입금 안내 + mark-paid)을 직접 연다.
+  // 미결제 청구가 무슨 플랜의 청구인가 — 그 청구의 플랜 줄이 정본(올리기 청구는 지금 쓰는 플랜과 다르다:
+  //   «베이직 · 월간 83,900원» 아래 «프로 플랜 79,000원» 이 함께 보였다 · 2026-12-17)
+  const pendingPlanCode = useMemo<PlanCode | null>(() => {
+    const line = (status?.pending_payment?.line_items || []).find(l => l.kind === 'plan');
+    return (line?.code as PlanCode) || (status?.subscription?.plan_code as PlanCode) || status?.plan?.code || null;
+  }, [status]);
   const openPayDue = useCallback(() => {
     if (!status?.pending_payment) return;
-    const code = (status.subscription?.plan_code as PlanCode) || status.plan?.code;
+    const code = pendingPlanCode;
     if (!code || code === 'free' || code === 'enterprise') return;
     if (status.pending_payment.cycle) setCycle(status.pending_payment.cycle as BillingCycle);
     setActionPlan(code);
     setPaymentOpen(true);
-  }, [status]);
+  }, [status, pendingPlanCode]);
 
   // 배너 CTA → /business/settings/plan?pay=1 로 진입 시 미결제 결제 모달 자동 오픈 (한 번만).
   const [searchParams, setSearchParams] = useSearchParams();
@@ -188,6 +194,50 @@ const PlanSettings: React.FC<Props> = ({ businessId }) => {
     sp.delete('pay');
     setSearchParams(sp, { replace: true });
   }, [searchParams, status, openPayDue, setSearchParams]);
+
+  // ─── 카드 결제(Stripe)에서 돌아왔을 때 (2026-12-17 · Irene «카드결제가 구독하는 형태로 잘 이어지는지») ───
+  //   결제 확정은 웹훅이 한다 — 돌아온 순간엔 아직 «결제가 필요한 청구 · 계좌이체로 입금하신 뒤…» 가 보일 수 있었다.
+  //   돌아온 주소(?stripe=success|cancel&payment_id=)를 읽어 «확인 중 → 완료(다음 결제일)» / «결제 안 됨 → 다시 결제» 를 보여 준다.
+  type StripeReturn = { kind: 'checking' | 'done' | 'slow' | 'canceled'; paymentId: number };
+  const [stripeReturn, setStripeReturn] = useState<StripeReturn | null>(null);
+  const stripeParamHandled = useRef(false);
+  useEffect(() => {
+    if (stripeParamHandled.current) return;
+    const kind = searchParams.get('stripe');
+    if (kind !== 'success' && kind !== 'cancel') return;
+    stripeParamHandled.current = true;
+    const pid = Number(searchParams.get('payment_id') || 0);
+    if (pid > 0) setStripeReturn({ kind: kind === 'success' ? 'checking' : 'canceled', paymentId: pid });
+    const sp = new URLSearchParams(searchParams);
+    sp.delete('stripe'); sp.delete('payment_id');
+    setSearchParams(sp, { replace: true });
+  }, [searchParams, setSearchParams]);
+  // 돌아온 결제가 추가 구매 청구였는지 — 확정되면 목록에서 빠지므로 본 적 있는 번호를 기억한다(완료 문구를 가른다)
+  const seenAddonPayIds = useRef<Set<number>>(new Set());
+  useEffect(() => { (status?.pending_addon_payments || []).forEach(p => seenAddonPayIds.current.add(p.id)); }, [status]);
+  const stillPending = useCallback((s: PlanStatus | null, pid: number) => (
+    !!s && (s.pending_payment?.id === pid || (s.pending_addon_payments || []).some(p => p.id === pid))
+  ), []);
+  useEffect(() => {
+    if (stripeReturn?.kind !== 'checking') return;
+    const pid = stripeReturn.paymentId;
+    let alive = true; let tries = 0;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const tick = async () => {
+      tries += 1;
+      try {
+        const s = await fetchStatus(businessId);
+        if (!alive) return;
+        if (s) setStatus(s);
+        if (s && !stillPending(s, pid)) { setStripeReturn({ kind: 'done', paymentId: pid }); return; }
+      } catch { /* 다음 차례에 다시 */ }
+      if (!alive) return;
+      if (tries >= 20) { setStripeReturn({ kind: 'slow', paymentId: pid }); return; }
+      timer = setTimeout(tick, 3000);
+    };
+    timer = setTimeout(tick, 1500);
+    return () => { alive = false; if (timer) clearTimeout(timer); };
+  }, [stripeReturn, businessId, stillPending]);
 
   // 업그레이드 여부 판별용 순서
   const planOrder: PlanCode[] = ['free', 'starter', 'basic', 'pro', 'enterprise'];
@@ -304,7 +354,51 @@ const PlanSettings: React.FC<Props> = ({ businessId }) => {
 
       {/* 미결제 청구 — 입금 통보 진입점. 통보 후엔 "입금 확인 대기중" 상태로 전환 (관리자 확인 후 활성화). */}
       {/* App Store 3.1.1 — 앱 안에서는 금액·입금 안내·결제 버튼을 띄우지 않는다(모달도 앱에선 없다) */}
-      {canPurchaseInApp() && status.pending_payment && (() => {
+      {/* 카드 결제에서 돌아옴 — 확인 중 · 완료(다음 결제일) · 늦어짐 · 결제 안 됨 */}
+      {stripeReturn && (() => {
+        const sr = stripeReturn;
+        const done = sr.kind === 'done';
+        const isPlanPay = !seenAddonPayIds.current.has(sr.paymentId);
+        const nextAt = status.subscription?.next_billing_at || status.subscription?.current_period_end || null;
+        const title = sr.kind === 'checking' ? t('stripeReturn.checkingTitle', '카드 결제를 확인하고 있습니다')
+          : done ? t('stripeReturn.doneTitle', '카드 결제가 완료되었습니다')
+          : sr.kind === 'slow' ? t('stripeReturn.slowTitle', '결제 확인이 늦어지고 있습니다')
+          : t('stripeReturn.canceledTitle', '카드 결제가 끝나지 않았습니다');
+        const desc = sr.kind === 'checking' ? t('stripeReturn.checkingDesc', '결제사에서 확인이 오면 이 화면이 저절로 바뀝니다. 다시 결제하지 마세요.')
+          : done ? (isPlanPay && status.subscription?.status === 'active'
+            ? t('stripeReturn.doneDescPlan', {
+              plan: planDisplayName(catalog.find(p => p.code === status.subscription?.plan_code)) || planDisplayName(currentPlan),
+              date: nextAt ? formatDate(nextAt) : '-',
+              defaultValue: '{{plan}} 구독이 시작되었습니다. 다음 결제일은 {{date}} 입니다 — 그 전에 결제 안내를 보내 드리고, 이 화면에서 카드로 바로 결제할 수 있습니다.',
+            })
+            : t('stripeReturn.doneDesc', '결제가 반영되었습니다.'))
+          : sr.kind === 'slow' ? t('stripeReturn.slowDesc', '결제는 접수되었을 수 있습니다. 몇 분 안에 저절로 반영되니 다시 결제하지 마시고, 계속 반영되지 않으면 support@planq.kr 로 알려 주세요.')
+          : t('stripeReturn.canceledDesc', '청구는 그대로 남아 있습니다. 카드 결제를 다시 하거나 계좌이체로 낼 수 있습니다.');
+        const canRetry = sr.kind === 'canceled' && status.pending_payment?.id === sr.paymentId;
+        return (
+          <PayDueCard data-testid="plan-stripe-return" data-state={sr.kind} role="status" $notified={sr.kind !== 'canceled'}>
+            <PayDueHead>
+              <PayDueLabel $notified={sr.kind !== 'canceled'}>{title}</PayDueLabel>
+              {sr.kind === 'checking' && <StateBadge $kind="trial">{t('stripeReturn.checkingBadge', '확인 중')}</StateBadge>}
+              {done && <StateBadge $kind="active">{t('stripeReturn.doneBadge', '완료')}</StateBadge>}
+            </PayDueHead>
+            <PayDueRow>
+              <PayDueInfo><PayDueHint>{desc}</PayDueHint></PayDueInfo>
+              {canRetry ? (
+                <PayDueBtn type="button" data-testid="plan-stripe-retry" onClick={() => { setStripeReturn(null); openPayDue(); }}>
+                  {t('stripeReturn.retry', '다시 결제하기')}
+                </PayDueBtn>
+              ) : sr.kind !== 'checking' && (
+                <PayDueBtn type="button" $notified onClick={() => setStripeReturn(null)}>
+                  {t('stripeReturn.close', '닫기')}
+                </PayDueBtn>
+              )}
+            </PayDueRow>
+          </PayDueCard>
+        );
+      })()}
+
+      {canPurchaseInApp() && status.pending_payment && !(stripeReturn && stripeReturn.kind !== 'canceled' && stripeReturn.paymentId === status.pending_payment.id) && (() => {
         const notified = !!status.pending_payment.notify_paid_at;
         return (
         <PayDueCard id="pay-due" $notified={notified}>
@@ -319,7 +413,7 @@ const PlanSettings: React.FC<Props> = ({ businessId }) => {
           <PayDueRow>
             <PayDueInfo>
               <PayDuePlan>
-                {planDisplayName(catalog.find(p => p.code === (status.subscription?.plan_code || currentPlan.code))) || planDisplayName(currentPlan)}
+                {planDisplayName(catalog.find(p => p.code === (pendingPlanCode || currentPlan.code))) || planDisplayName(currentPlan)}
                 {' · '}
                 {status.pending_payment.cycle === 'yearly' ? t('comparison.yearly') : t('comparison.monthly')}
               </PayDuePlan>
@@ -333,7 +427,11 @@ const PlanSettings: React.FC<Props> = ({ businessId }) => {
               <PayDueHint>
                 {notified
                   ? t('payDue.waitingHint', '입금 통보가 접수되었습니다. 관리자가 입금을 확인하면 자동으로 활성화됩니다.')
-                  : t('payDue.hint', '계좌이체로 입금하신 뒤 "입금했어요" 를 눌러주세요. 관리자가 입금을 확인하면 활성화됩니다.')}
+                  : (status.pending_payment.currency || 'KRW') !== 'KRW'
+                    ? t('payDue.hintCardOnly', '카드로 결제하면 바로 활성화됩니다.')
+                    : stripeEnabled
+                      ? t('payDue.hintCard', '카드로 바로 결제하거나, 계좌이체 뒤 "입금했어요" 를 눌러 주세요. 카드 결제는 바로 활성화됩니다.')
+                      : t('payDue.hint', '계좌이체로 입금하신 뒤 "입금했어요" 를 눌러주세요. 관리자가 입금을 확인하면 활성화됩니다.')}
               </PayDueHint>
             </PayDueInfo>
             <PayDueBtn type="button" onClick={openPayDue} $notified={notified}>
