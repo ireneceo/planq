@@ -45,7 +45,7 @@ import { useWhatsNew } from '../../hooks/useWhatsNew';
 import WhatsNewDropdown from '../Common/WhatsNewDropdown';
 import { useUnreadTotal } from '../../hooks/useUnreadTotal';
 import { useGlobalBadge } from '../../hooks/useGlobalBadge';
-import { setTabScope, setTabScopeBusiness, tabScopeOf } from '../../stores/tabStore'; import AccountSwitcher from './AccountSwitcher'; import { useRememberWorkspacePath } from '../../hooks/useRememberWorkspacePath';
+import { setTabScope, setTabScopeBusiness, tabScopeOf, isAdminContext } from '../../stores/tabStore'; import AccountSwitcher from './AccountSwitcher'; import { useRememberWorkspacePath } from '../../hooks/useRememberWorkspacePath';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
 import { useEscapeStack } from '../../hooks/useEscapeStack';
 import { useAppShellLock } from '../../hooks/useAppShellLock';
@@ -1025,6 +1025,9 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children, tabMode: tabModeProp 
   //   보였다(데이터는 서버가 403 으로 막았지만, 관리자 기능 목록은 노출됐고 "권한 없음" 안내는 없었다).
   //   경로는 **의도**이고 역할이 **자격**이다 — 둘 다 맞아야 관리자 모드다.
   const isAdminMode = location.pathname.startsWith('/admin') && user?.platform_role === 'platform_admin';
+  // 관리자 범위(경로) — RightDock·CueHelpDrawer 와 같은 술어. 관리자 범위에는 워크스페이스 도구(Cue·워크스페이스 검색)가 없다
+  // (10-22 결정 · 12-17 «플랫폼관리자에서 Cue 열었는데 워크스페이스 Cue 가 나와»).
+  const adminScope = isAdminContext(location.pathname);
   const inboxCounts = useInboxCount(user?.business_id ? Number(user.business_id) : null);
   const inboxCount = inboxCounts.total;
   const taskMenuCount = inboxCounts.task;  // Q Task 메뉴 뱃지 — 받은 요청·수정 요청·내가 컨펌·보낸 요청
@@ -1230,7 +1233,7 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children, tabMode: tabModeProp 
         onMarkAllRead={markWhatsNewSeen} onItemRead={markWhatsNewRead} />
       {/* 폰·태블릿 머리줄 — [메뉴] 로고 [메일][Q talk]. 배지·보이는가는 사이드바와 같은 값(MobileTopBar 머리말) */}
       <MobileTopBar tabMode={tabMode} onMenu={() => setSidebarOpen(true)} recording={!!mirrorRecording}
-        showCue={hasBiz('owner', 'member', 'client')}
+        showCue={!adminScope && hasBiz('owner', 'member', 'client')}
         onCue={() => { setSidebarOpen(false); launchDockTool('qhelper', { toggle: true }); }}
         showTalk={show('/talk')} showMail={show('/mail')} talkCount={talkUnreadCount} mailCount={mailMenuCount} />
 
@@ -1321,6 +1324,7 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children, tabMode: tabModeProp 
               <SearchKbd>⌘K</SearchKbd>
             </GlobalSearchTrigger>
             {/* 폰·태블릿(머리줄이 보일 때)은 머리줄 «Cue» 버튼이 같은 문 — 여기서는 숨긴다(index.css data-pq-topbar-dup · D16) */}
+            {!adminScope && (<>
             <QuickDivider aria-hidden="true" data-pq-topbar-dup="" />
             <CueTrigger
               type="button"
@@ -1337,6 +1341,7 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children, tabMode: tabModeProp 
               </CueIconSvg>
               <CueLabel>{t('nav.cue', 'Cue')}</CueLabel>
             </CueTrigger>
+            </>)}
           </QuickRow>
         )}
 
@@ -2578,6 +2583,7 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children, tabMode: tabModeProp 
           open={searchOpen}
           onClose={() => setSearchOpen(false)}
           businessId={Number(user.business_id)}
+          scope={adminScope ? 'admin' : 'workspace'}
         />
       )}
     </LayoutContainer>

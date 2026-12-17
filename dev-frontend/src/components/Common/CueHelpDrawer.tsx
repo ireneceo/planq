@@ -101,6 +101,10 @@ const CueHelpDrawer: React.FC<{
   useEscapeStack(open, () => setOpen(false));
   const openRef = useRef(open);
   openRef.current = open;
+  // 관리자 범위(/admin)에는 워크스페이스 Cue 를 열지 않는다 — 10-22 결정(«관리자 범위에는 워크스페이스 도구가 없다»)과
+  // 같은 술어. 효과 안에서 최신 경로를 읽으려고 ref 로 둔다(12-17 «플랫폼관리자에서 Cue 열었는데 지메이트 Cue 가 나와»).
+  const adminScopeRef = useRef(false);
+  adminScopeRef.current = !standalone && isAdminContext(location.pathname);
   const [mode, setMode] = useState<Mode>('workspace'); // N+93 — 첫 탭(워크스페이스 안내)이 디폴트 (Irene)
   // #293 — 피드백에서 "안내로 돌아가기" 는 **왔던 탭**으로 돌아가야 한다.
   //   여태 무조건 qhelper(Q위키) 로 보내서, Cue 에서 들어간 사용자는 "Q위키로 갔는데
@@ -226,6 +230,7 @@ const CueHelpDrawer: React.FC<{
       if (d?.tool === 'qhelper') {
         // 머리줄 «Cue» 버튼은 다시 누르면 닫는다(toggle) — 열려 있을 때 탭을 Cue 로 되돌리지 않는다
         if (d.toggle && openRef.current) { setOpen(false); return; }
+        if (adminScopeRef.current) return;
         setMode(guestView ? 'qhelper' : 'workspace');
         setOpen(true);
       }
@@ -330,6 +335,11 @@ const CueHelpDrawer: React.FC<{
     return () => { cancelled = true; };
   }, [mode, guestView, open, location.pathname, wLang]);
 
+  // 열린 채 관리자 화면으로 옮기면 닫는다 — 그 범위에서 워크스페이스 대화를 보여 주지 않는다
+  useEffect(() => {
+    if (!standalone && isAdminContext(location.pathname)) setOpen(false);
+  }, [standalone, location.pathname]);
+
   useBodyScrollLock(open);
   // 뒤로 가기 = Q helper 닫기 (#437 "헬프도"). 분리 창(standalone)은 창 자체라 제외.
   const closeHelper = useCallback(() => setOpen(false), []);
@@ -342,6 +352,8 @@ const CueHelpDrawer: React.FC<{
       const wantOpen = (isMac && e.metaKey && e.key === '?') || (!isMac && e.ctrlKey && e.key === '/');
       if (wantOpen) {
         e.preventDefault();
+        // 관리자 범위에서는 열지 않는다(열려 있으면 닫기만)
+        if (adminScopeRef.current && !openRef.current) return;
         setOpen(v => !v);
       }
       // Esc 닫기는 아래 공용 Esc 스택 — 패널 안에서 연 이미지 보기를 Esc 로 닫을 때 패널까지 닫히지 않게(2026-10-02)
@@ -352,6 +364,7 @@ const CueHelpDrawer: React.FC<{
 
   // cue:ask — detail.tab 으로 진입 탭 결정 ('wiki' → Q위키, 'cue' → Cue)
   const applyAsk = useCallback((prefill: string, tab?: 'wiki' | 'cue') => {
+    if (adminScopeRef.current) return;
     if (tab === 'wiki') setMode('qhelper');
     else if (tab === 'cue' && !guestView) setMode('workspace');
     setOpen(true);
