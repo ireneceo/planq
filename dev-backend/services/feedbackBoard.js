@@ -12,7 +12,7 @@ const MAX_ITEMS = 100;
 const APP = 'https://planq.kr';
 const DAY = 24 * 3600 * 1000;
 
-const STATUS_KO = { pending: '접수', reviewing: '검토중', queued: '진행대기(승인)', in_progress: '반영중', new: '새 문의' };
+const STATUS_KO = { pending: '접수', reviewing: '검토중', queued: '진행대기(승인)', in_progress: '반영중', done: '완료', wontfix: '보류', new: '새 문의' };
 
 const ts = (v) => { const n = Date.parse(v || ''); return Number.isFinite(n) ? n : null; };
 const mmdd = (v) => { const n = ts(v); if (n == null) return ''; const d = new Date(n); return `${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`; };
@@ -60,8 +60,11 @@ function fbRow(r, now, opts = {}) {
     needsIrene = false; queueRef = `fb#${r.id}`; next = `개발 대기열 fb#${r.id} 에서 고치는 중`;
   } else if (st === 'in_progress') {
     verdict = '개발 필요'; needsIrene = false; next = '고쳤음 — 다음 배포 뒤 닫힘';
+  } else if ((st === 'done' || st === 'wontfix') && openFollow) {
+    // 닫힌 원글에 붙은 답 없는 추가 문의 — 고객이 기다린다(2026-12-17 · fb#482→#483 이 칸에 안 보였다)
+    verdict = '확인 중'; needsIrene = true; next = '닫힌 글에 고객 추가 글 — 읽고 답장(고칠 일이면 다시 진행)';
   } else {
-    return null; // 닫힌 상태(done·wontfix) — 조회가 거르지만 한 번 더
+    return null; // 닫힌 상태(done·wontfix)·추가 글 없음 — 조회가 거르지만 한 번 더
   }
   // 이미 답했고 새 글 없는 접수·검토중 = 고객은 기다리지 않는다. 남은 건 승인·보류·닫기 — 급하지 않아 Irene 필요 아님(2026-11-16)
   let closeWait = false;
@@ -69,7 +72,7 @@ function fbRow(r, now, opts = {}) {
     closeWait = true; needsIrene = false; next = '답함 · 급한 일 없음 — 시간 날 때 관리자 화면에서 진행·보류·닫기';
     if (verdict === '답장만 필요') verdict = '이미 해결';
   }
-  if (openFollow) { needsIrene = true; next = `고객 추가 글에 답장 · ${next}`; }
+  if (openFollow && st !== 'done' && st !== 'wontfix') { needsIrene = true; next = `고객 추가 글에 답장 · ${next}`; }
 
   const replied = answered ? `답함(${mmdd(r.responded_at)})`
     : (r.ack_sent_at ? `접수 확인 나감(${mmdd(r.ack_sent_at)})` : '아직');

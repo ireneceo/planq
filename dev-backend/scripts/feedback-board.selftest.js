@@ -46,6 +46,8 @@ const ord = buildItems([
 ], { now: NOW }).items.map((x) => x.ref);
 eq('10h 정렬 — Irene 필요 → 닫기만 남음 → 진행 중', ord, ['fb#3', 'landing#9', 'fb#2']);
 eq('11 닫힌 상태는 줄 없음', buildItems([fb({ status: 'done' })], { now: NOW }).items.length, 0);
+eq('11b 닫힌 원글 + 답 없는 추가 글 → 줄 있음·Irene 필요', pick(one(fb({ status: 'done', answered: 1, open_followups: 1 }))), ['확인 중', true, '닫힌 글에 고객 추가 글 — 읽고 답장(고칠 일이면 다시 진행)']);
+eq('11c 보류 원글 + 추가 글 basis', one(fb({ status: 'wontfix', answered: 1, open_followups: 2 })).basis, '답 없는 고객 추가 글 2개 · 보류');
 eq('12 replied 답함/접수 확인', [one(fb({ answered: 1, responded_at: OLD })).replied, one(fb({ ack_sent_at: YOUNG })).replied], ['답함(11-10)', '접수 확인 나감(11-15)']);
 // 정렬·100건
 const many = Array.from({ length: 130 }, (_, i) => fb({ id: i + 1, status: i % 2 ? 'queued' : 'pending', created_at: OLD }));

@@ -17,7 +17,13 @@ SELECT JSON_OBJECT(
   'ws', b.name
 )
 FROM feedback_items fi LEFT JOIN businesses b ON b.id = fi.business_id
-WHERE fi.parent_id IS NULL AND fi.status IN ('pending', 'reviewing', 'queued', 'in_progress')
+-- 닫힌(완료·보류) 원글이라도 그 뒤 답 없는 추가 문의가 붙으면 싣는다 — inquiry-probe.sql 과 같은 대상(60일 안).
+--   (2026-12-17 · fb#482 완료 뒤 붙은 추가 문의 #483 이 «들어온 문의» 칸에 안 보였다)
+WHERE fi.parent_id IS NULL AND (fi.status IN ('pending', 'reviewing', 'queued', 'in_progress')
+  OR EXISTS (SELECT 1 FROM feedback_items c WHERE c.parent_id = fi.id
+      AND (c.admin_response IS NULL OR c.admin_response = '')
+      AND c.created_at > COALESCE(fi.responded_at, fi.created_at)
+      AND c.created_at > UTC_TIMESTAMP() - INTERVAL 60 DAY))
 ORDER BY fi.id;
 SELECT JSON_OBJECT(
   'src', 'landing', 'id', ci.id, 'kind', ci.kind, 'source', ci.source, 'status', ci.status, 'created_at', ci.created_at,
