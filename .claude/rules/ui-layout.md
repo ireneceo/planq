@@ -182,6 +182,10 @@ import { mediaPhone, mediaTablet, BP } from 'theme/breakpoints';
   **새 편집 화면은 줄에 표식만 단다**: 글 쓰는 동안 접을 줄 `data-pq-writing-hide` · 본문 편집 때만 접을 칸(메일 받는 사람·제목처럼 칸끼리 옮겨 다니는 것) `data-pq-editor-hide`.
   화면마다 `@media (max-width:768px) { body[data-keyboard-up] … }` 를 새로 쓰지 않는다. `:has()` 금지(구형 앱 브라우저). 채팅 입력줄에는 표식을 달지 않는다(머리말을 보며 친다).
   바닥 버튼 줄(`DrawerFooter`)은 글 쓰는 중 static · 문서 편집 판은 글 쓰는 중 자동 전체 화면(`docComposeSurface`, 높이 `--vvh`).
+- **검색칸 엔터 = 화면 키보드 내리기 — 앱 전체 한 곳** (2026-12-17, Irene *"메일에서 검색하고 엔터치면 모바일에서 키보드 내려가야 해. 이렇게 안되는 곳 너무 많아"*) —
+  `utils/searchEnterBlur`(main.tsx 에서 설치). 검색칸 판정 `isSearchField` = enterkeyhint/type/inputmode=search·`data-pq-search`, 없으면 placeholder·aria-label 의 «검색·찾기·search·find».
+  화면 키보드 기기에서만, 칸의 원래 엔터 처리 뒤 blur(한글 조합 중이면 조합 끝난 뒤). 데스크탑은 칸에 남는다.
+  **새 검색칸은 `enterKeyHint="search"` 만 단다**(SearchBox·SearchInput 은 이미 닮) — 화면마다 onKeyDown 으로 blur 를 쓰지 않는다. 빼려면 조상에 `data-pq-keep-keyboard`.
 - **눌렀다 떼기(blur)만으로 저장하지 않는다** — 칸에 처음 보여준 값(`input.defaultValue`)과 같으면 건너뛴다
   (`utils/hours.sameHours`). 안 그러면 반복 업무 «어디까지 반영» 창이 까닭 없이 뜨고 실제 시간 자동 누적이 멈춘다.
 - **폰 밴드1 은 목록·상세 모두 56px** — 액션 칸·뒤로 버튼은 터치 44px 을 유지하되 줄 높이에는 34px 만 차지한다

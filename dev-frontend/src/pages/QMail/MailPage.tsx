@@ -2645,6 +2645,7 @@ const MailPage: React.FC = () => {
               <circle cx="11" cy="11" r="7" /><line x1="21" y1="21" x2="16.65" y2="16.65" />
             </SearchIcon>
             <SearchInput
+              enterKeyHint="search"
               value={searchQ}
               onChange={(e) => setSearchQ(e.target.value)}
               placeholder={t('search.placeholder', { defaultValue: '메일 검색 (제목·내용·보낸사람)' }) as string}

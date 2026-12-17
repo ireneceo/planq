@@ -31,6 +31,7 @@ const SearchBox = forwardRef<HTMLInputElement, SearchBoxProps>(function SearchBo
       <Input
         ref={ref}
         type="text"
+        enterKeyHint="search"
         value={value}
         onChange={e => onChange(e.target.value)}
         placeholder={placeholder}

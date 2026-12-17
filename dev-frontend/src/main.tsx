@@ -11,6 +11,10 @@ import { healStrayPopoutMark, seedTabPinFromBootUrl } from './utils/popout'
 import { bindPermissionSync } from './services/push.ts'
 import { isNativeApp, isDesktopApp, nativePlatform } from './services/native'
 import { isIOSDevice } from './utils/device';
+import { installSearchEnterBlur } from './utils/searchEnterBlur';
+
+// 검색칸 엔터 = 화면 키보드 내리기 (앱 전체 한 곳 — utils/searchEnterBlur 머리말)
+installSearchEnterBlur();
 
 // iOS 입력 자동확대 끄기 (운영 #435, 2026-09-28).
 //   Irene: *"업무상세를 입력하려고 하니 입력창이 확대되고 위아래 제대로 안보여 … 확대된 채로 다른 모든

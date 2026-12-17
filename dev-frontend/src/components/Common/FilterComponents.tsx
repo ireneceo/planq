@@ -93,6 +93,7 @@ interface CommonSearchInputProps extends React.InputHTMLAttributes<HTMLInputElem
 export const SearchInput: React.FC<CommonSearchInputProps> = ({ placeholder = "Search...", value, onChange, style, ...props }) => (
   <SearchInputWrapper style={style}>
     <CommonSearchInput
+      enterKeyHint="search"
       placeholder={placeholder}
       value={value}
       onChange={onChange}
