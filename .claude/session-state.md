@@ -45,7 +45,7 @@
 - 고친 코드(3b455802e)는 운영 반영 확인(운영 .last-deployed-commit a88dec47d 의 조상).
 - 다음 할 일: 12-24 이후 공지 칸 비우기(사과는 며칠이면 충분 · 약관 공지도 12-23 시행 끝). ★ 운영 공지가 있는 동안 처리방침 1.6(12-29 시행) 자동 띠가 안 뜬다(띠는 한 번에 하나 · 11-16 부터 이미 그랬음) — 12-22 부터 1.6 띠가 보이려면 그 전에 공지를 비우거나 1.6 문장을 공지에 같이 넣어야 한다.
 
-### ✅ 갱신도 기간 끝 7일(연간 14일) 전에 미리 청구·안내 — 자동 결제 아님 (방 fba26f15 · 2026-12-17 · [Fable] 판정 A·설계 READY · [Opus] 구현·자체 검증)
+### ✅ 갱신도 기간 끝 7일(연간 14일) 전에 미리 청구·안내 — 자동 결제 아님 (방 fba26f15 · 2026-12-17 · [Fable] 판정 A·설계 READY → 완료 검증 3차 PASS · [Opus] 구현·자체 검증 · b1dc4b288)
 - Irene «Fable 체크해» → Fable: A(B는 D5와 반대·정기과금 법 의무 / C는 기간이 끊기는 신고를 그대로 둠). 설계 `docs/RENEWAL_EARLY_BILL_DESIGN.md` · D57 · rules/billing.md 새 절.
 - 서버: `services/renewalEarly.js`(cron 0단계 미리 청구·D-1·연체 안내·예약 변경 처리) · `billing.ensureRenewalPayment({early})`(예약 플랜이 다르면 청구 안 함·결제 수단 0이면 안 함) · 2단계에 연체 안내(미리 청구가 있으면 연체 메일이 0통이던 빈틈) · `findPayablePending` → `/status.pending_payment.stage·due_at` · 다운그레이드 예약 시 미리 청구 닫기(입금 통보·카드 결제 중 409) · 메일 문구 단계별(«자동으로 결제되지 않습니다» · template plan_renewal_<stage> = 멱등 키).
 - 화면: 배너 `renewal_due`(중립 하늘색·대표만·«연체» 없음) · 요금제 카드 «다음 이용 기간 청구»(흰 바탕·Primary 버튼·«지금 기간 ~까지 · 결제하면 ~까지»).
