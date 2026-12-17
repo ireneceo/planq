@@ -2,6 +2,12 @@
 
 ## 현재 작업 상태
 
+### ✅ fb#483(482 후속) «@김도일 로 써도 담당이 나로 됨» — @이름 = 지목으로 고침 (방 39530659 · 2026-12-17 · [Opus] · Fable 안 씀 — 지목 규칙의 좁은 확장, 기계 검사로 갈림)
+- 원인: 담당자 안전망(memberMention.findTargets)은 «에게 요청·맡겨» 같은 맡기는 말이 있어야 돌아, «@김도일 구청통화완료하기» 는 모델이 이름을 놓치면 요청한 사람 업무가 됐다(대조 실측: 고치기 전 코드 = 나).
+- 고침 16580b575: `findAtTargets`/`stripAtPrefix` · Cue 업무 바(aiTaskPlanner) @ 한 사람이면 모든 후보 담당 = 그 사람(모델 값보다 앞섬)·줄 목록이면 줄마다 · Cue 대화창(settleTaskAssignee)도 같은 규칙. 채팅 본문 추출(task_extractor — 다른 방 미커밋 있음)은 안 건드림.
+- 검증: check-member-mention 41/41 (양성 대조: 연결 빼면 3 FAIL) · dev 실 API ai-create 5문장(@이디자·/task·@박개발 두 건·@ 없음 = 나·줄 목록 둘) 기대대로 · 가드 95/96 · health 107/107. 운영 DB 읽기는 자동 허락 거절 → 김도일 멤버 행 직접 확인 못 함.
+- 운영 반영: 다음 배포 때. **다음 할 일: 배포 뒤 #483 답장** — 초안 `.claude/plans/fb483-reply.json` → 운영 `node scripts/feedback-reply.js` → `--apply`.
+
 ### ✅ fb#482 «간단히 업무 미션 주기» — Cue에게 말하기로 안내·답장 보냄 (방 91fa5656 · 2026-12-17 · [Opus] 조사 · Fable 판정 GUIDE_ONLY)
 - 실측(dev 실 API): 고객 예시 «@이디자 /task 구청통화완료하기» 그대로 Cue 바에 넣으면 담당자 정확히 잡힘(박개발·«…에게 요청해줘» 도 같음). 완료 시 만든 사람에게 알림(task_actions.complete). 운영에도 이름 해석(memberMention) 있음.
 - 없음: 채팅 입력칸 `/task` 명령 · 대화창에 «업무 등록됨» 글. 고객 워크스페이스는 Cue 바 30일 6회 전부 본인 배정 → 기능을 몰랐던 것.
