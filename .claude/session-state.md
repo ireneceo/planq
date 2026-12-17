@@ -73,7 +73,16 @@
 - 검토로 둠(Fable): 채팅 입력칸 `/task`·`@이름` → 업무 미리보기 + 대화에 직원 전용 «업무 등록됨» 카드. 같은 요청이 더 오거나 Irene 지시 때 Fable 설계 1회부터.
 
 
-### 답 기다림: 메신저 대화 → 업무 자동 파악 — 2차 검토 끝, 착수 순서 결정 (방 157e1c44 · 2026-12-16 · [Opus] 조사 · Fable 안 씀 — 읽기 전용 조사, 착수 시 설계 1회 + 완료 검증 1회)
+### ✅ 메신저 대화 → 업무: ① 추출 울타리 + 대화 내보내기 파일 → 업무 후보 구현 (방 157e1c44 · 2026-12-17 · [Opus] 구현·자체 검증 · [Fable] 설계 DESIGN-FIX + 완료 검증 1차 FAIL → 28a64fd48 고침 → 2차 PASS)
+- Irene 12-17 «Cue에이전트 개발에 겹치는 부분들 없는지 확인하고 진행해줘» → 겹침 점검 C1~C10 «막는 겹침 없음»(설계 §0·§11).
+- b90e1a9d7 전 출처(채팅·메일·노트) 추출 울타리 · 되돌림 env `TASK_EXTRACT_FENCE=0` · 회귀 `dev-backend/scripts/check-extract-fence.js`(인젝션 0/30) · 한글 제목 중복 거르기 버그(`titleKey` \W) 같이 고침.
+- ce8f7f105 대화 파일 → 업무 후보(파일 상세 «업무 찾기») · 칸·표 `migrate-chat-export-extract.js`(배포 슬롯 등록) · 회귀 `check-chat-file-extract.js` 15/15 · `canary-chat-file-extract` 27/27.
+- **Cue 쪽에 남길 것(C9)**: Cue 3단계 `cue_submit_candidates`·«맡기기» 의 출처 판정은 `candidateAccess.sourceOf` 하나만 쓴다 — 새 출처 'chatfile' 이 project 로 떨어지면 권한이 넓어진다. C10: 이 출처도 «서버 AI 호출 → PC 로 옮길» 목록에. C8: refFence.js 를 고치면 `check-extract-fence.js --unit` 이 잡는다.
+- 28a64fd48: AI 실패 묶음은 «본 줄» 에 안 적음(Fable 1차 FAIL) · 영구 삭제 시 대기 후보 삭제 · 카나리 `--suite chatfileextract` 등록. 회귀 18/18 · 카나리 27/27 · health-check 107/107.
+- 운영 반영: 다음 배포 때(마이그레이션 `migrate-chat-export-extract.js` 슬롯 등록됨).
+- 다음 할 일: 공유 받기(ShareReceive) 저장 뒤 바로가기 단추 · 휴지통 복구 시 후보 되살아남 확인 · 2단계(실시간 연결 — WA Coexistence 등)는 별도 결정.
+
+### ✅ (이전) 답 기다림: 메신저 대화 → 업무 자동 파악 — 2차 검토 끝, 착수 순서 결정 (방 157e1c44 · 2026-12-16 · [Opus] 조사 · Fable 안 씀 — 읽기 전용 조사, 착수 시 설계 1회 + 완료 검증 1회) — Irene 12-17 답함 → 위 항목
 - 보고서 `docs/messenger-integration/PHASE2_INBOUND_AGENT_REVIEW.md`. 1차(PHASE1, 12-07)와 겹치는 PC 분석·보내기 알림은 빼고 새것만: DroidPod 전체 소스 · 안드로이드/iOS · WA Coexistence · Telegram/Slack · 업무 연결 · 정책·법 · 공통 구조 · MVP.
 - 결론: 개인 카톡 공식 읽기 길 없음(그대로) · DroidPod 는 «AI 가 폰 조종» MCP 서버라 통째로 X, 알림 수집 ~600줄의 방식만 가져올 것 · 새 길 WA Coexistence(기존 비즈니스 앱 번호, 1:1 180일 이력 — 한국 지원 미확인) · 안드로이드 알림 수집은 법률 검토 뒤 별도 커넥터 앱 시범 · 업무 쪽은 기존 후보 파이프라인 재사용.
 - **기존 구멍 발견(안 고침)**: `services/task_extractor.js:146-147,676` 이 메일·채팅 원문을 시스템 프롬프트에 울타리 없이 넣음 → 프롬프트 인젝션. 지시서 «기존 변경은 보고 후» 라 대기.
