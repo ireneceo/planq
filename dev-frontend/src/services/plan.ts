@@ -108,6 +108,9 @@ export interface PendingPayment {
   // 확정 시 기간 끝·체험 승계 일수 — 서버가 확정과 같은 함수로 계산(FIX_0AB A-⑤)
   period_end_preview?: string | null;
   trial_days_carried?: number;
+  // 갱신 단계(서버 renewalEarly.stageOf) — upcoming = 기간 안 미리 청구(연체 아님) · overdue = 기간 끝남 · first = 첫 결제·체크아웃
+  stage?: 'upcoming' | 'overdue' | 'first';
+  due_at?: string | null;   // upcoming = 지금 기간 끝 · overdue = 유예 끝
   // 금액 내역 — 플랜 줄 + 애드온 줄(서버 buildRenewalLines 한 벌). 카드가 «왜 이 금액인가» 를 보인다.
   line_items?: PaymentLineItem[] | null;
 }

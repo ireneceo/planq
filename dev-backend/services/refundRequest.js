@@ -26,7 +26,7 @@ async function refundEffects(rows) {
   const subIds = [...new Set(planRows.map((p) => p.subscription_id))];
   const bizIds = [...new Set(planRows.map((p) => p.business_id))];
   const [subs, bizs, laterRows] = await Promise.all([
-    subIds.length ? Subscription.findAll({ where: { id: subIds }, attributes: ['id', 'status'] }) : [],
+    subIds.length ? Subscription.findAll({ where: { id: subIds }, attributes: ['id', 'status', 'started_at', 'current_period_end'] }) : [],   // started_at·기간 끝 = 미리 낸 갱신 판정(billing.isUnstartedRenewal)
     bizIds.length ? Business.findAll({ where: { id: bizIds }, attributes: ['id', 'plan'] }) : [],
     subIds.length ? Payment.findAll({ where: { subscription_id: subIds, status: 'paid' }, attributes: ['id', 'subscription_id', 'paid_at'] }) : [],
   ]);

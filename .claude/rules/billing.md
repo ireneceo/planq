@@ -142,3 +142,15 @@ paths:
 - **자격** — 대표만 · 워크스페이스당 1번 · 면제·이미 결제·새 고객 아님(다른 워크스페이스를 가졌던 사람, 지운 것 포함)이면 답은 받고 할인은 없다(`offer_skip_reason`).
 - 줄 종류를 읽는 세 곳(요금제 `renderChargeLines` · `PaymentHistory` · 영수증 PDF lineRows)에 `survey_discount` 가 들어가 있다. 앱(네이티브) 안에서는 할인 문구를 싣지 않는다.
 - 효과 판정(8주 응답률 ≥60% · 모호한 답 ≤20% · 6개월 첫 결제 수 전후 비교)이 나쁘면 할인만 걷고 설문은 남긴다 — 관리자 > 가입 설문(`/admin/signup-surveys`).
+
+## 갱신도 기간 끝 전에 미리 청구한다 — 자동 결제는 아니다 (2026-12-17 · D57 · Irene «Fable 체크해» → Fable 판정 A · `docs/RENEWAL_EARLY_BILL_DESIGN.md`)
+> 지메이트(ws21): 첫 달을 카드로 냈는데 기간 끝까지 다음 청구가 없었고, 끝난 뒤에야 계좌 안내만 갔다 — «구독처럼 안 이어진다».
+- **한 곳 `services/renewalEarly.js`** — cron 0단계 `runEarlyStep`: active ∧ `now < 기간 끝 ≤ now + N일`(월간 7 · 연간 14, `RENEWAL_EARLY_DAYS`) → `billing.ensureRenewalPayment(s, { early:true })`.
+  미리 내면 `resolvePeriodStart` 가 옛 기간 끝에서 잇는다(날짜 손실 0 · 보너스 0). 멱등 = 그 구독의 pending 재사용. 1~4단계는 안전망으로 그대로.
+- **예약 플랜 변경이 걸리면 미리 청구하지 않는다**(`scheduled_change_deferred`) — 새 pending 구독은 기간 끝이 없어 «지금» 시작 + 옛 active 를 즉시 replaced → 낸 기간이 잘린다.
+  안내만 1회(`renewal_scheduled_change`). 미리 청구 뒤 다운그레이드를 예약하면 `closeEarlyRenewalForSchedule` 가 그 청구를 닫는다(입금 통보·카드 결제 중이면 409 `renewal_payment_in_progress`).
+  «결제됨·시작 전» 상태로 없애려면 별도 설계.
+- **단계는 `renewalEarly.stageOf` 한 함수** — upcoming(기간 안) · overdue(past_due·grace) · first. `/status.pending_payment.stage·due_at`(billing.findPayablePending 이 싣는다) · 메일 문구 · 배너 `renewal_due`(중립색·대표만·«연체» 낱말 없음)가 같은 값.
+- **안내 셋, 멱등 키 = 결제 번호** — 메일 template `plan_renewal_<stage>`(EmailLog) · 앱 `renewal_<stage>`(Notification): upcoming(청구 생성) · last_day(D-1) · overdue(past_due→grace 때 — 미리 청구가 있으면 4단계가 안 만들어 연체 메일이 0통이 되던 빈틈).
+  연체 안내는 막 넘어간 구독(48시간)만 · 기간 끝난 뒤 만든 청구의 옛 안내(`plan_request`)가 이미 갔으면 메일 다시 안 보냄. 문구에 «자동으로 결제되지 않습니다» · 권유 문장 없음(D56).
+- 회귀(실호출 28개, 이 날 시험): D-8 0·D-7 1·재실행 1 · 미리 결제 기간 이음 · 연체 메일 1통 · 예약 0+안내 1 · 예약 시 닫힘·409 · 애드온 A+B · 면제 0 · 양성 대조(창 0일 → 0).

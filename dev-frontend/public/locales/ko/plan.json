@@ -26,7 +26,9 @@
     "lineReferral": "추천 할인 {{pct}}%",
     "lineSurvey": "가입 설문 할인 {{pct}}%",
     "hintCard": "카드로 바로 결제하거나, 계좌이체 뒤 \"입금했어요\" 를 눌러 주세요. 카드 결제는 바로 활성화됩니다.",
-    "hintCardOnly": "카드로 결제하면 바로 활성화됩니다."
+    "hintCardOnly": "카드로 결제하면 바로 활성화됩니다.",
+    "upcomingTitle": "다음 이용 기간 청구",
+    "upcomingPeriod": "지금 기간은 {{end}}까지 · 결제하면 {{next}}까지 이어집니다. 자동으로 결제되지 않습니다."
   },
   "current": {
     "title": "현재 플랜",
@@ -176,7 +178,11 @@
       "desc_native": "결제가 확인되지 않아 플랜이 강등되었습니다. 데이터는 그대로 보존됩니다."
     },
     "cta": "결제하러 가기 →",
-    "dismiss": "닫기"
+    "dismiss": "닫기",
+    "renewalDue": {
+      "title": "다음 이용 기간 결제 안내",
+      "desc": "{{date}}까지 결제하면 끊김 없이 이어집니다."
+    }
   },
   "checkout": {
     "title": "결제 요청",

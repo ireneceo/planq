@@ -1,5 +1,11 @@
 # Fable 게이트 대기열 → **판정 기록 보관소** (2026-10-08 부터)
 
+## 2026-12-17 갱신 미리 청구 — 기간 끝 7일(연간 14일) 전 청구·안내 · D57 (방 fba26f15) — 판정 A·설계 READY → 완료 검증 1차 FAIL → 2차 FAIL → 3차 **PASS**
+- 1차 차단: ① 미리 낸 갱신 수동 환불이 즉시 무료(keep 이면 한 주기 공짜) → `isUnstartedRenewal`·`rollbackUnstartedRenewalInTx` ② 미리 낸 뒤 애드온 일할이 남은 날을 뺌 → `runningPaidPeriod paidAhead`.
+- 2차 차단: 미리 낸 같은 플랜 확정이 `plan_expires_at` 을 안 바꿔 옛 끝부터 무료 판정 → 확정 때 `expiresStale` 이면 맞춤 · 환불 되돌리기도 만료일 되돌림.
+- 비차단(남김): 관리자 플랜 변경·유예 중 예약은 미리 청구를 닫지 않음 · 업그레이드 결제창과 겹침 · 미리 낸 뒤 산 애드온 37일치는 그 갱신 환불 때 자동 환불 안 됨 · 관리자가 준 긴 만료일은 같은 플랜 결제 확정 때 덮임.
+- 자체 검증: 실호출 28 + 18 + 8(양성 대조 포함) · 브라우저 3폭 · build TS 0 · guard 95/96(문서 신선도 경고) · health 107/107.
+
 ## 2026-12-17 채팅 «비밀값으로 보내기» (방 3b6d4a24)
 - 설계 DESIGN-FIX(결정 ①–⑦ · FIX 1–13) → `docs/CHAT_SECRET_MESSAGE_DESIGN.md` §8.
 - 완료 검증 1차 FAIL: 운영 배포에서 sync-database.js 가 모델로 표를 먼저 만들어 FK CASCADE 4개가 빠짐 → 방 하드 삭제 때 암호문 고아(FIX 13 위반).

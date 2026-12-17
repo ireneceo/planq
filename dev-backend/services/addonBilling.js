@@ -47,15 +47,26 @@ async function runningPaidPeriod(businessId, t, now = new Date()) {
     order: [['current_period_end', 'DESC']], transaction: t,
   });
   if (!sub) return null;
-  const start = sub.current_period_start && new Date(sub.current_period_start) > now ? new Date(sub.current_period_start) : now;
+  let start = sub.current_period_start && new Date(sub.current_period_start) > now ? new Date(sub.current_period_start) : now;
+  // 기간 시작이 미래인 경우는 둘이다 — ① 체험 중 선결제(지금은 체험 · 애드온 무료 → 그 기간 시작부터)
+  //   ② 갱신을 미리 냄(D57 — 지금 기간도 이미 낸 돈이 돌고 있다 → 지금부터, 다음 기간까지 한 번에). 지금을 덮는 paid 플랜 결제로 가른다(Fable 완료 검증 차단 2).
+  let paidAhead = false;
+  if (start > now) {
+    const covering = await Payment.findOne({
+      where: { subscription_id: sub.id, kind: 'plan', status: 'paid', period_start: { [Op.lte]: now }, period_end: { [Op.gt]: now } },
+      attributes: ['id'], transaction: t,
+    });
+    if (covering) { start = now; paidAhead = true; }
+  }
   const days = Math.ceil((new Date(sub.current_period_end).getTime() - start.getTime()) / 86400000);
   if (days <= 0) return null;
-  return { sub, start, end: new Date(sub.current_period_end), days };
+  return { sub, start, end: new Date(sub.current_period_end), days, paidAhead };
 }
 
 // 일할 금액 — 상한은 월간 1개월치 · 연간 12개월치(옛 30일 상한은 연간 구독자에게 1개월치만 받았다).
-function prorateFor(unitPrice, qty, days, cycle, currency) {
-  const cap = cycle === 'yearly' ? 12 : 1;
+//   paidAhead — 갱신을 미리 내 남은 날 + 다음 한 기간이 겹쳐 있다 → 상한도 한 기간 더(남은 날이 30일 상한에 잘리지 않게)
+function prorateFor(unitPrice, qty, days, cycle, currency, paidAhead = false) {
+  const cap = (cycle === 'yearly' ? 12 : 1) * (paidAhead ? 2 : 1);
   return roundMoney(unitPrice * qty * Math.min(days / DAYS_PER_PERIOD, cap), currency);
 }
 
@@ -64,7 +75,7 @@ function prorateFor(unitPrice, qty, days, cycle, currency) {
 function decideAddonCharge({ running, pendingPay, frozen, unitPrice, qty, currency }) {
   const cycle = (running && running.sub.cycle) || (pendingPay && pendingPay.cycle) || 'monthly';
   const nextPeriodAmount = roundMoney(unitPrice * qty * (cycle === 'yearly' ? 12 : 1), currency);
-  if (running) return { mode: 'prorated', cycle, nextPeriodAmount, chargeAmount: prorateFor(unitPrice, qty, running.days, running.sub.cycle, currency), daysRemain: running.days };
+  if (running) return { mode: 'prorated', cycle, nextPeriodAmount, chargeAmount: prorateFor(unitPrice, qty, running.days, running.sub.cycle, currency, !!running.paidAhead), daysRemain: running.days };
   if (pendingPay && frozen) return { mode: 'separate', cycle, nextPeriodAmount, chargeAmount: nextPeriodAmount, daysRemain: null };
   if (pendingPay) return { mode: 'folded', cycle, nextPeriodAmount, chargeAmount: 0, daysRemain: null };
   return { mode: 'next_bill', cycle, nextPeriodAmount, chargeAmount: 0, daysRemain: null };

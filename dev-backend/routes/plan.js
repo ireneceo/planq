@@ -130,7 +130,7 @@ router.get('/:businessId/status', authenticateToken, checkBusinessAccess, async 
         line_items: pendingPayment.line_items || null,   // 플랜 + 애드온 줄(카드가 «왜 이 금액인가» 를 보인다)
         // 확정 시 기간 — 확정과 같은 함수(billing.previewPeriod)로 계산한 값(A-⑤)
         period_end_preview: payable && payable.preview ? payable.preview.period_end : null,
-        trial_days_carried: payable && payable.preview ? payable.preview.trial_days_carried : 0,
+        trial_days_carried: payable && payable.preview ? payable.preview.trial_days_carried : 0, stage: (payable && payable.stage) || 'first', due_at: (payable && payable.due_at) || null,   // 갱신 미리 청구(renewalEarly)
       } : null,
       // 따로 발행된 애드온 청구(일할·별도) 중 아직 안 낸 것 — 화면이 입금 안내·«입금했어요» 를 보인다(2026-11-29 Fable 설계 4).
       //   관리자 미결제 목록과 같은 술어(billing.findPendingAddonPayments). 면제 워크스페이스는 비운다(pending_payment 와 같은 규칙).
@@ -263,8 +263,9 @@ router.post('/:businessId/change', authenticateToken, checkBusinessAccess, async
       //   유료 기간에 낸 돈이 걸려 있어 자동으로 비우지 않는다(2026-11-29 — 운영 해당 0곳).
       const blocked = require('../config/plans').unavailableAddonFields(biz, to_plan);
       if (blocked.length) return res.status(409).json({ success: false, message: 'addon_not_available_on_target', data: { fields: blocked } });
-      // 다운그레이드는 결제주기 말 적용 예약
-      // 기준일 — 워크스페이스 만료일 → 활성 구독의 기간 끝 → +30일 (FIX_0AB A-③)
+      // 다운그레이드는 결제주기 말 적용 예약 · 기준일 — 워크스페이스 만료일 → 활성 구독의 기간 끝 → +30일 (FIX_0AB A-③)
+      // 미리 만든 같은 플랜 갱신 청구는 닫는다(입금 통보·카드 결제 중이면 409 — renewalEarly, Fable 12-17)
+      const closeR = await require('../services/renewalEarly').closeEarlyRenewalForSchedule(businessId).catch((e) => e); if (closeR instanceof Error) return errorResponse(res, closeR.code || 'renewal_payment_in_progress', 409);
       const curSub = biz.plan_expires_at ? null : await billing.getCurrentSubscription(businessId);
       const scheduledAt = biz.plan_expires_at
         || (curSub && curSub.current_period_end ? new Date(curSub.current_period_end) : null)

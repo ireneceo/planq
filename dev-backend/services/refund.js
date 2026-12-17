@@ -201,6 +201,13 @@ async function refundPayment({ paymentId, mode = 'manual', reason, viaStripe = f
         const sub = pay.subscription_id ? await Subscription.findByPk(pay.subscription_id, { transaction: t, lock: t.LOCK.UPDATE }) : null;
         const laterPaidCount = await billing.countLaterPaid(pay, t);
         const cancels = billing.refundCancelsSubscription({ payment: pay, sub, biz, laterPaidCount });
+        // 미리 낸 갱신(다음 기간 값)이면 해지 대신 기간을 그 결제 전으로 되돌린다 — 보상성 환불(keepSubscription)이면 기간 그대로(D57 · Fable 차단 1)
+        if (!keepSubscription && sub && billing.isUnstartedRenewal({ payment: pay, sub })) {
+          const rb = await billing.rollbackUnstartedRenewalInTx({ pay, sub, biz, t });
+          audit = { renewal_rolled_back: true, subscription_id: sub.id,
+            period_end_before: rb.before.current_period_end ? new Date(rb.before.current_period_end).toISOString() : null,
+            period_end_after: rb.after.current_period_end ? new Date(rb.after.current_period_end).toISOString() : null };
+        }
         if (cancels && !keepSubscription) {
           const c = await billing.cancelToFreeInTx({
             biz, sub, t, cancelReason: 'refund', historyReason: 'refund',

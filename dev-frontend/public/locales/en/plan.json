@@ -26,7 +26,9 @@
     "lineReferral": "Referral discount {{pct}}%",
     "lineSurvey": "Signup survey discount {{pct}}%",
     "hintCard": "Pay by card now, or transfer to our bank account and press \"I've paid\". Card payments activate right away.",
-    "hintCardOnly": "Your plan activates as soon as the card payment goes through."
+    "hintCardOnly": "Your plan activates as soon as the card payment goes through.",
+    "upcomingTitle": "Bill for your next period",
+    "upcomingPeriod": "Current period ends {{end}} · paying extends it to {{next}}. Nothing is charged automatically."
   },
   "current": {
     "title": "Current Plan",
@@ -176,7 +178,11 @@
       "desc_native": "Your plan was downgraded because payment wasn't confirmed. Your data is preserved."
     },
     "cta": "Pay now →",
-    "dismiss": "Dismiss"
+    "dismiss": "Dismiss",
+    "renewalDue": {
+      "title": "Renewal due",
+      "desc": "Pay by {{date}} to continue without interruption."
+    }
   },
   "checkout": {
     "title": "Checkout",

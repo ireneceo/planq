@@ -112,7 +112,11 @@ async function findPayablePending(businessId, { transaction } = {}) {
   for (const p of rows) {
     const sub = p.subscription_id ? await Subscription.findByPk(p.subscription_id, { transaction }) : null;
     if (sub && (await subscriptionConfirmability(sub, biz, { transaction })).ok) {
-      return { payment: p, subscription: sub, preview: previewPeriod({ sub, biz }) };
+      // 단계(upcoming = 기간 안 미리 청구 · overdue = 기간 끝남 · first)와 기한 — 화면이 스스로 조합하지 않게(renewalEarly 한 곳)
+      const re = require('./renewalEarly');
+      const periodSub = sub.status === 'pending' ? await re.periodSubFor(sub) : sub;
+      const stage = periodSub ? re.stageOf(periodSub) : 'first';
+      return { payment: p, subscription: sub, preview: previewPeriod({ sub, biz }), stage, due_at: stage === 'first' ? null : re.dueAtOf(periodSub, stage) };
     }
   }
   return null;
@@ -336,11 +340,44 @@ function trialRefundability({ payment, sub, biz, at = new Date(), trialRefundsUs
 //   시계를 쓰지 않는다. laterPaidCount(같은 구독에 이 결제보다 뒤의 paid 결제 수)는 호출부가 센다(countLaterPaid).
 //   관리자 목록(refund_cancels_subscription)·처리(refund.refundPayment manual, 트랜잭션 안 재판정)가 같이 쓴다.
 const LIVE_SUB_STATUSES = ['active', 'past_due', 'grace'];
-function refundCancelsSubscription({ payment, sub, biz, laterPaidCount }) {
+function refundCancelsSubscription({ payment, sub, biz, laterPaidCount, now = new Date() }) {
   if (!payment || payment.kind !== 'plan' || payment.status !== 'paid') return false;
   if (!sub || sub.id !== payment.subscription_id || !LIVE_SUB_STATUSES.includes(sub.status)) return false;
   if (!biz || biz.plan === 'free') return false;
+  // 미리 낸 갱신(아직 시작 안 한 다음 기간의 값)은 해지가 아니라 기간 되돌리기다 — 지금 기간은 이미 낸 돈이다(D57 · Fable 완료 검증 차단 1)
+  if (isUnstartedRenewal({ payment, sub, now })) return false;
   return Number(laterPaidCount) === 0;
+}
+
+// 미리 낸 갱신 결제인가 — 그 결제의 기간이 아직 시작 전 ∧ 구독의 지금 기간 끝이 그 결제가 늘린 끝 ∧ 구독이 그 결제 전부터 돌고 있었다.
+//   «전부터» = started_at 이 결제 시각보다 1분 이상 앞(첫 결제·체험 선결제는 started_at = 그 결제 시각 — 체험 환불 길이 따로 있다).
+//   미리 청구(services/renewalEarly)가 생기기 전에는 갱신 결제가 기간이 끝난 뒤에만 나서 이 경우가 없었다.
+function isUnstartedRenewal({ payment, sub, now = new Date() }) {
+  if (!payment || payment.kind !== 'plan' || !payment.period_start || !payment.period_end || !payment.paid_at) return false;
+  if (!sub || sub.id !== payment.subscription_id || !sub.started_at || !sub.current_period_end) return false;
+  if (!(new Date(payment.period_start) > now)) return false;
+  if (Math.abs(new Date(sub.current_period_end) - new Date(payment.period_end)) > 1000) return false;
+  return new Date(sub.started_at).getTime() < new Date(payment.paid_at).getTime() - 60e3;
+}
+
+// 미리 낸 갱신을 환불하면 구독 기간을 그 결제 전으로 되돌린다(트랜잭션 안 · sub 는 FOR UPDATE 로 잡아 넘긴다).
+//   끝 = 그 결제의 시작(= 옛 끝) · 시작 = 옛 끝에서 끝나는 직전 paid 결제의 시작(없으면 그대로).
+//   워크스페이스 만료일(plan_expires_at — 플랜 판정의 실제 게이트)도 그 결제가 늘린 끝이면 옛 끝으로 되돌린다.
+async function rollbackUnstartedRenewalInTx({ pay, sub, biz = null, t }) {
+  const prev = await Payment.findOne({
+    where: { subscription_id: sub.id, status: 'paid', id: { [Op.ne]: pay.id }, period_end: pay.period_start },
+    order: [['paid_at', 'DESC']], transaction: t,
+  });
+  const before = { current_period_start: sub.current_period_start, current_period_end: sub.current_period_end };
+  await sub.update({
+    current_period_end: pay.period_start, next_billing_at: pay.period_start,
+    ...(prev && prev.period_start ? { current_period_start: prev.period_start } : {}),
+  }, { transaction: t });
+  if (biz && biz.plan_expires_at && Math.abs(new Date(biz.plan_expires_at) - new Date(pay.period_end)) <= 1000) {
+    await biz.update({ plan_expires_at: pay.period_start }, { transaction: t });
+    try { require('./plan').invalidateBusinessCache(biz.id); } catch { /* noop */ }
+  }
+  return { before, after: { current_period_start: sub.current_period_start, current_period_end: sub.current_period_end } };
 }
 
 // 같은 구독에서 이 결제보다 뒤(paid_at 이 늦거나, 같으면 id 가 큰)의 paid 결제 수.
@@ -641,7 +678,10 @@ async function markPaymentPaid({ paymentId, markedByUserId, payerName, payerMemo
 
     // Business.plan 동기화 + 이력 기록
     const fromPlan = biz.plan;
-    if (biz.plan !== sub.plan_code || biz.subscription_status !== 'active') {
+    // ★ 만료일이 새 끝과 다르면 같은 플랜·active 여도 맞춘다 — 갱신을 기간 안에 미리 내면(D57) 플랜·상태는 그대로라
+    //   plan_expires_at 이 옛 끝에 남아 옛 끝부터 무료 한도로 판정됐다(planActive.subscriptionState · Fable 완료 검증 2차 차단).
+    const expiresStale = !biz.plan_expires_at || Math.abs(new Date(biz.plan_expires_at) - periodEnd) > 1000;
+    if (biz.plan !== sub.plan_code || biz.subscription_status !== 'active' || expiresStale) {
       await biz.update({
         plan: sub.plan_code,
         subscription_status: 'active',
@@ -779,7 +819,10 @@ async function downgradeToFree({ businessId, userId, reason = 'expire' }) {
 // 구독이 갱신일 도래/연체(past_due·grace)로 들어가면 "결제할 청구"가 있어야
 // 배너 → '결제가 필요한 청구' 카드 → 결제 모달 → mark-paid(연장) 흐름이 동작한다.
 // cron 은 상태만 바꾸고 결제 건을 안 만들던 회귀를 막는다. 같은 구독에 pending 이 이미 있으면 재사용.
-async function ensureRenewalPayment(sub) {
+//   opts.early — 기간 끝 전 미리 청구(docs/RENEWAL_EARLY_BILL_DESIGN.md · services/renewalEarly 가 부른다).
+//     예약 플랜이 다르면 청구하지 않는다(새 pending 구독은 기간 끝이 없어 «지금» 시작 + 옛 기간을 자른다 — Fable 12-17).
+//     결제 수단이 0(달러인데 카드 꺼짐)이면 만들지 않는다(체험 사전청구와 같은 가드).
+async function ensureRenewalPayment(sub, { early = false } = {}) {
   if (!sub || sub.plan_code === 'free') return { payment: null, created: false };
 
   // 면제 워크스페이스에는 갱신 청구를 만들지 않는다 (운영 #275).
@@ -818,6 +861,11 @@ async function ensureRenewalPayment(sub) {
   const targetPlan = (biz && biz.scheduled_plan && biz.scheduled_plan !== sub.plan_code) ? biz.scheduled_plan : sub.plan_code;
   // free 는 폐지 플랜 — 예약돼 있어도 청구를 만들지 않는다(기존 과금 종료 → 유예 → 강등 경로가 처리)
   if (targetPlan === 'free') return { payment: null, created: false, skipped: 'scheduled_free' };
+  if (early && targetPlan !== sub.plan_code) return { payment: null, created: false, skipped: 'scheduled_change_deferred', targetPlan };
+  if (early) {
+    const bill = await require('./billingCurrency').resolveBilling(sub.business_id);
+    if (!bill.methods || bill.methods.length === 0) return { payment: null, created: false, skipped: 'no_method' };
+  }
   let targetSub = sub;
   if (targetPlan !== sub.plan_code) {
     const cur = sub.currency || 'KRW';
@@ -857,12 +905,23 @@ async function ensureRenewalPayment(sub) {
   });
 
   // 입금 안내 이메일 — owner 들에게 (검증된 수신자만). 실패해도 cron 진행.
-  setImmediate(() => { notifyRenewalDue(targetSub, pay).catch(() => null); });
+  //   미리 청구(구독 active)면 «다음 기간» 안내, 기간이 끝난 뒤(past_due·grace)면 «기간 끝남» 안내 — 단계는 구독 상태로 유도(renewalEarly.stageOf).
+  //   ★ 기다리지 않으면 같은 cron 의 연체 단계가 «안내 기록 없음» 으로 보고 한 통 더 보낸다 — 그래서 await(실패는 삼킨다).
+  const renewalEarly = require('./renewalEarly');
+  await renewalEarly.notifyRenewalStage({ sub, billSub: targetSub, pay, stage: renewalEarly.stageOf(sub) }).catch(() => null);
   return { payment: pay, created: true };
 }
 
 // 갱신 청구 입금 안내 메일 (createPendingSubscription 의 메일 로직 재사용)
-async function notifyRenewalDue(sub, pay) {
+//   renewal — { stage:'upcoming'|'last_day'|'overdue', periodEnd, dueAt } 이면 «다음 기간·기간 끝남» 문구(renewalEarly 가 넘긴다).
+//   없으면 종전 문구(금액이 바뀌어 다시 안내할 때는 구독 상태로 단계를 유도한다 — pendingPlanSync).
+async function notifyRenewalDue(sub, pay, renewal = null) {
+  if (!renewal) {
+    const re = require('./renewalEarly');
+    const periodSub = sub.status === 'pending' ? await re.periodSubFor(sub) : sub;
+    const stage = periodSub ? re.stageOf(periodSub) : 'first';
+    if (stage !== 'first') renewal = re.renewalMailFields(periodSub, stage);
+  }
   const plan = PLANS.PLANS?.[sub.plan_code] || PLANS[sub.plan_code];
   if (!plan) return;
   const biz = await Business.findByPk(sub.business_id, { attributes: ['name', 'brand_name'] });
@@ -886,6 +945,7 @@ async function notifyRenewalDue(sub, pay) {
         currency: pay.currency,
         paymentId: pay.id,
         businessId: sub.business_id,
+        renewal,
       }).catch(() => null);
     }
   }
@@ -975,6 +1035,10 @@ async function runDailyBillingCron() {
     exempt_skipped: 0, exempt_restored: 0,
   };
 
+  // 0) 기간 끝 N일 전(월간 7 · 연간 14) 갱신 미리 청구 + D-1 안내 — services/renewalEarly (2026-12-17 Fable 판정 A).
+  //    ★ 이 호출이 없으면 모듈이 아무리 건강해도 돌지 않는다(배선 누락 — 면제 안내 때와 같은 계열).
+  try { await require('./renewalEarly').runEarlyStep(now, stats); } catch (e) { console.warn('[billing cron renewal-early]', e.message); }
+
   // 1) active 중 current_period_end 지나간 것 → past_due
   const expiringActive = await filterAlive(await Subscription.findAll({
     where: {
@@ -1025,6 +1089,8 @@ async function runDailyBillingCron() {
     stats.past_due_to_grace += 1;
     // 결제 기한 지남 카카오톡·WhatsApp 안내(대표가 번호를 연결했을 때만 · 밤이면 아침 9시) — v3 A-2a. 실패해도 청구 흐름은 그대로
     try { await require('./messenger/account').queuePayOverdue(s, endsAt, now); } catch (e) { console.warn('[billing cron messenger]', e.message); }
+    // 미리 만든 갱신 청구가 있으면 4단계가 새로 안 만들어 연체 안내가 0통이 된다 — 여기서 1회(멱등, renewalEarly).
+    try { await require('./renewalEarly').notifyOverdueIfBilled(s, now); } catch (e) { console.warn('[billing cron overdue-notice]', e.message); }
   }
 
   // 3) grace 만료 → demoted (Free 강등)
@@ -1182,6 +1248,8 @@ module.exports = {
   isFirstPlanPayment,
   trialRefundability,
   refundCancelsSubscription,
+  isUnstartedRenewal,
+  rollbackUnstartedRenewalInTx,
   countLaterPaid,
   cancelToFreeInTx,
   closeDeadPendingPayments,

@@ -400,11 +400,12 @@ const PlanSettings: React.FC<Props> = ({ businessId }) => {
 
       {canPurchaseInApp() && status.pending_payment && !(stripeReturn && stripeReturn.kind !== 'canceled' && stripeReturn.paymentId === status.pending_payment.id) && (() => {
         const notified = !!status.pending_payment.notify_paid_at;
+        const upcoming = status.pending_payment.stage === 'upcoming';   // 기간 안 미리 청구 — 연체로 보이지 않게(renewalEarly)
         return (
-        <PayDueCard id="pay-due" $notified={notified}>
+        <PayDueCard id="pay-due" $notified={notified} $upcoming={upcoming}>
           <PayDueHead>
-            <PayDueLabel $notified={notified}>
-              {notified ? t('payDue.waitingTitle', '입금 확인 대기중') : t('payDue.title', '결제가 필요한 청구')}
+            <PayDueLabel $notified={notified} $upcoming={upcoming}>
+              {notified ? t('payDue.waitingTitle', '입금 확인 대기중') : upcoming ? t('payDue.upcomingTitle', '다음 이용 기간 청구') : t('payDue.title', '결제가 필요한 청구')}
             </PayDueLabel>
             {notified
               ? <StateBadge $kind="grace">{t('payDue.waitingBadge', '확인 대기')}</StateBadge>
@@ -420,6 +421,7 @@ const PlanSettings: React.FC<Props> = ({ businessId }) => {
               <PayDueAmount>
                 {formatPrice(Number(status.pending_payment.amount), (status.pending_payment.currency as Currency) || 'KRW')}
               </PayDueAmount>
+              {upcoming && status.pending_payment.due_at && <PayDueHint>{t('payDue.upcomingPeriod', { end: formatDate(status.pending_payment.due_at), next: status.pending_payment.period_end_preview ? formatDate(status.pending_payment.period_end_preview) : '-' })}</PayDueHint>}
               {/* 애드온이 실린 청구면 내역 — 플랜만 보이면 «멤버를 추가해도 금액이 같다» 로 읽힌다 */}
               {(status.pending_payment.line_items || []).some(l => l.kind !== 'plan') && (
                 renderChargeLines(status.pending_payment.line_items || [], (status.pending_payment.currency as Currency) || 'KRW', 'paydue-lines')
@@ -434,7 +436,7 @@ const PlanSettings: React.FC<Props> = ({ businessId }) => {
                       : t('payDue.hint', '계좌이체로 입금하신 뒤 "입금했어요" 를 눌러주세요. 관리자가 입금을 확인하면 활성화됩니다.')}
               </PayDueHint>
             </PayDueInfo>
-            <PayDueBtn type="button" onClick={openPayDue} $notified={notified}>
+            <PayDueBtn type="button" onClick={openPayDue} $notified={notified} $upcoming={upcoming}>
               {notified ? t('payDue.ctaNotified', '다시 통보하기') : t('payDue.cta', '결제 진행하기')}
             </PayDueBtn>
           </PayDueRow>

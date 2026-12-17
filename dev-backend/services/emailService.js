@@ -1575,6 +1575,14 @@ const BILL_MAIL_TEXT = {
     subjectPlan: (item, c, id) => `${item}${c ? ` ${c}` : ''} 결제 안내 #${id}`,
     mailTitle: (item) => `결제 안내 — ${item}`,
     holder: '예금주',
+    // 갱신 미리 청구 단계(2026-12-17 · docs/RENEWAL_EARLY_BILL_DESIGN.md) — 권유 문장 없음(D56)
+    renewal: {
+      upcoming: { subject: (item, id) => `${item} 다음 이용 기간 결제 안내 #${id}`, intro: (ws, item, end) => `${ws} 워크스페이스의 ${item} 다음 이용 기간 청구서입니다. 지금 기간은 <b>${end}</b>까지입니다.` },
+      last_day: { subject: (item, id) => `이용 기간이 곧 끝납니다 — ${item} 결제 안내 #${id}`, intro: (ws, item, end) => `${ws} 워크스페이스의 ${item} 이용 기간이 <b>${end}</b>에 끝납니다.` },
+      overdue: { subject: (item, id) => `이용 기간 종료 — ${item} 결제 안내 #${id}`, intro: (ws, item, end) => `${ws} 워크스페이스의 ${item} 이용 기간이 <b>${end}</b>에 끝났습니다.` },
+      noticeBefore: (end) => `자동으로 결제되지 않습니다. <b>${end}</b>까지 결제하면 끊김 없이 이어집니다. 결제하지 않으면 기간이 끝나고 7일 뒤 무료 플랜으로 바뀌며, 자료는 그대로 남습니다.`,
+      noticeAfter: (due) => `<b>${due}</b>까지 결제하면 그대로 이어서 씁니다. 그때까지 결제하지 않으면 무료 플랜으로 바뀌며, 자료는 그대로 남습니다.`,
+    },
   },
   en: {
     cycle: { monthly: 'monthly', yearly: 'yearly' },
@@ -1596,12 +1604,32 @@ const BILL_MAIL_TEXT = {
     subjectPlan: (item, c, id) => `Payment for ${item}${c ? ` (${c})` : ''} #${id}`,
     mailTitle: (item) => `Payment — ${item}`,
     holder: 'Account holder',
+    renewal: {
+      upcoming: { subject: (item, id) => `${item} — bill for your next period #${id}`, intro: (ws, item, end) => `Here is the bill for the next period of ${item} for the ${ws} workspace. Your current period runs until <b>${end}</b>.` },
+      last_day: { subject: (item, id) => `Your plan period ends soon — ${item} #${id}`, intro: (ws, item, end) => `The ${item} period for the ${ws} workspace ends on <b>${end}</b>.` },
+      overdue: { subject: (item, id) => `Your plan period has ended — ${item} #${id}`, intro: (ws, item, end) => `The ${item} period for the ${ws} workspace ended on <b>${end}</b>.` },
+      noticeBefore: (end) => `Nothing is charged automatically. Pay by <b>${end}</b> to continue without interruption. If unpaid, the workspace moves to the Free plan 7 days after the period ends — your data stays.`,
+      noticeAfter: (due) => `Pay by <b>${due}</b> to keep using it as is. If unpaid by then, the workspace moves to the Free plan — your data stays.`,
+    },
   },
 };
 function billAmountStr(amount, currency, L) { return require('./money').formatMoney(amount, currency, L); }
 
-function billingInstructionEmailHtml({ kind, workspaceName, itemName, cycle, quantity, daysRemain, amount, currency, paymentId, accountInfo, configured, lang, cardAlso = false }) {
+// 갱신 단계(upcoming·last_day·overdue)면 그 단계 문구 — 아니면 null(종전 문구). 날짜는 받는 사람 언어(한국어 = 서울 시각).
+function renewalStageText(renewal, L) {
+  const st = renewal && renewal.stage;
+  const R = BILL_MAIL_TEXT[L].renewal;
+  if (!R || !R[st]) return null;
+  const fmt = (d) => (d ? (L === 'en'
+    ? new Date(d).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })
+    : new Date(d).toLocaleDateString('ko-KR', { timeZone: 'Asia/Seoul', year: 'numeric', month: 'long', day: 'numeric' })) : '');
+  const end = escapeHtml(fmt(renewal.periodEnd)); const due = escapeHtml(fmt(renewal.dueAt));
+  return { R: R[st], end, notice: st === 'overdue' ? R.noticeAfter(due) : R.noticeBefore(end) };
+}
+
+function billingInstructionEmailHtml({ kind, workspaceName, itemName, cycle, quantity, daysRemain, amount, currency, paymentId, accountInfo, configured, lang, cardAlso = false, renewal = null }) {
   const L = mailLang(lang); const T = BILL_MAIL_TEXT[L];
+  const rs = kind === 'plan' ? renewalStageText(renewal, L) : null;
   const card = currency !== 'KRW';   // 달러 = 카드만(계좌 안내 없음)
   const amountStr = billAmountStr(amount, currency, L);
   const cycleLabel = T.cycle[cycle] || '';
@@ -1609,8 +1637,9 @@ function billingInstructionEmailHtml({ kind, workspaceName, itemName, cycle, qua
   const ws = escapeHtml(workspaceName || '');
   const q = Number(quantity) || 0;
   const titleLine = kind === 'addon' ? T.titleAddon(item, q) : T.titlePlan(item, cycleLabel);
-  const introLine = kind === 'addon' ? T.introAddon(item, q) : T.introPlan(ws, item, cycleLabel);
-  const noticeLine = kind === 'addon'
+  const introLine = rs ? rs.R.intro(ws, item, rs.end) : kind === 'addon' ? T.introAddon(item, q) : T.introPlan(ws, item, cycleLabel);
+  // 갱신 단계 안내는 «24시간 내 미입금 시 취소» 같은 첫 결제 문구를 쓰지 않는다(기한 = 기간 끝·유예 끝)
+  const noticeLine = rs ? rs.notice : kind === 'addon'
     ? (card ? T.noticeAddonCard : T.noticeAddonBank)
     : (card ? T.noticePlanCard : T.noticePlanBank);
   // ?pay=1 — 요금제 화면이 이 청구의 결제 창을 바로 연다(PlanSettings payParam)
@@ -1658,7 +1687,7 @@ function billingInstructionEmailHtml({ kind, workspaceName, itemName, cycle, qua
   });
 }
 
-async function sendBillingInstructionEmail({ to, kind, workspaceName, itemName, cycle, quantity, daysRemain, amount, currency = 'KRW', paymentId, businessId, lang }) {
+async function sendBillingInstructionEmail({ to, kind, workspaceName, itemName, cycle, quantity, daysRemain, amount, currency = 'KRW', paymentId, businessId, lang, renewal = null }) {
   if (!to) return false;
   if (kind !== 'plan' && kind !== 'addon') throw new Error('invalid_billing_kind');
   const L = mailLang(lang); const T = BILL_MAIL_TEXT[L];
@@ -1672,17 +1701,21 @@ async function sendBillingInstructionEmail({ to, kind, workspaceName, itemName, 
   if (kind === 'plan' && currency === 'KRW') {
     try { cardAlso = await require('./stripeService').isStripeEnabled('platform'); } catch { cardAlso = false; }
   }
+  const rStage = kind === 'plan' && renewal && T.renewal[renewal.stage] ? renewal.stage : null;
   const subject = kind === 'addon'
     ? `${subjectPrefix(workspaceName)} ${T.subjectAddon(itemName, q, paymentId)}`
-    : `${subjectPrefix(workspaceName)} ${T.subjectPlan(itemName, T.cycle[cycle] || '', paymentId)}`;
+    : rStage
+      ? `${subjectPrefix(workspaceName)} ${T.renewal[rStage].subject(itemName, paymentId)}`
+      : `${subjectPrefix(workspaceName)} ${T.subjectPlan(itemName, T.cycle[cycle] || '', paymentId)}`;
   return sendEmail({
     to, subject,
     html: billingInstructionEmailHtml({
       kind, workspaceName, itemName, cycle, quantity, daysRemain,
       amount, currency, paymentId,
-      accountInfo, configured: bank.configured, lang: L, cardAlso,
+      accountInfo, configured: bank.configured, lang: L, cardAlso, renewal,
     }),
-    template: kind === 'addon' ? 'addon_request' : 'plan_request',
+    // 갱신 단계 안내는 단계별 template — renewalEarly 가 이 값으로 «이미 보냈나» 를 본다(멱등 키)
+    template: kind === 'addon' ? 'addon_request' : rStage ? `plan_renewal_${rStage}` : 'plan_request',
     relatedEntityType: 'payment',
     relatedEntityId: paymentId || null,
     businessId: businessId || null,

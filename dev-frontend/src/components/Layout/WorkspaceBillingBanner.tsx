@@ -15,10 +15,13 @@ import { useAuth } from '../../contexts/AuthContext';
 import { fetchStatus, type PlanStatus } from '../../services/plan';
 import { canPurchaseInApp, purchaseCopyKeys } from '../../utils/purchase';
 import { isEnterAction } from '../../utils/imeKey';
+import { useTimeFormat } from '../../hooks/useTimeFormat';
 
-type BannerKind = 'past_due' | 'grace' | 'demoted' | null;
+type BannerKind = 'past_due' | 'grace' | 'demoted' | 'renewal_due' | null;
 
-function pickBanner(status: PlanStatus | null): BannerKind {
+// renewal_due — 기간 안에 갱신 청구가 미리 나왔다(서버 stage 'upcoming' · docs/RENEWAL_EARLY_BILL_DESIGN.md).
+//   연체가 아니므로 중립색·«연체» 낱말 없음 · 대표에게만(isOwner).
+function pickBanner(status: PlanStatus | null, isOwner = false): BannerKind {
   if (!status) return null;
   // 결제 면제 워크스페이스(내부·테스터)에는 결제 배너를 띄우지 않는다 (운영 #275).
   // 백엔드 plan 엔진의 단일 판정을 그대로 따른다 — 여기서 plan/status 조합으로 다시 판정하지 말 것.
@@ -28,6 +31,7 @@ function pickBanner(status: PlanStatus | null): BannerKind {
   if (status.subscription?.status === 'past_due') return 'past_due';
   if (status.subscription_status === 'past_due') return 'past_due';
   if (status.subscription?.status === 'demoted') return 'demoted';
+  if (isOwner && status.pending_payment?.stage === 'upcoming' && !status.pending_payment.notify_paid_at) return 'renewal_due';
   return null;
 }
 
@@ -39,6 +43,7 @@ function daysLeft(iso: string | null | undefined): number | null {
 
 export default function WorkspaceBillingBanner() {
   const { t } = useTranslation('plan');
+  const { formatDate } = useTimeFormat();   // 사용자 날짜 형식 설정을 따른다(가드 datefmt)
   const { user } = useAuth();
   const navigate = useChromeNav();
   const location = useChromeLocation();
@@ -64,7 +69,7 @@ export default function WorkspaceBillingBanner() {
     return () => { window.removeEventListener('focus', onFocus); };
   }, [load]);
 
-  const kind = pickBanner(status);
+  const kind = pickBanner(status, user?.business_role === 'owner');
   if (!kind || dismissed || onPlatformAdmin) return null;
   // App Store 3.1.3(f) — 앱 안에서는 미결제·유예·무료 전환 띠를 띄우지 않는다(구독 상태 = 결제 깔때기로 읽힌다).
   //   잠긴 워크스페이스는 TrialStatusBanner 가 중립 문구로 알린다. 2026-11-29 Fable 판정 가)
@@ -94,7 +99,11 @@ export default function WorkspaceBillingBanner() {
         $static={!payEnabled}
         onKeyDown={payEnabled ? ((e) => { if (isEnterAction(e)) handleClick(); }) : undefined}>
         <Icon $kind={kind}>
-          {kind === 'demoted' ? (
+          {kind === 'renewal_due' ? (
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>
+            </svg>
+          ) : kind === 'demoted' ? (
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
               <circle cx="12" cy="12" r="10"/><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/>
             </svg>
@@ -110,11 +119,13 @@ export default function WorkspaceBillingBanner() {
             {kind === 'past_due' && t('banner.pastDue.title')}
             {kind === 'grace' && t('banner.grace.title', { days: graceEndsIn ?? 7 })}
             {kind === 'demoted' && t('banner.demoted.title')}
+            {kind === 'renewal_due' && t('banner.renewalDue.title')}
           </Title>
           <Desc>
             {kind === 'past_due' && periodEndedAt && t('banner.pastDue.desc', { date: new Date(periodEndedAt).toISOString().slice(0, 10) })}
             {kind === 'grace' && t('banner.grace.desc')}
             {kind === 'demoted' && t(purchaseCopyKeys('banner.demoted.desc'))}
+            {kind === 'renewal_due' && status?.pending_payment?.due_at && t('banner.renewalDue.desc', { date: formatDate(status.pending_payment.due_at) })}
           </Desc>
         </Body>
         {payEnabled && <CTA>{t('banner.cta')}</CTA>}
@@ -128,16 +139,19 @@ const KIND_BG: Record<Exclude<BannerKind, null>, string> = {
   past_due: '#FEF3C7',
   grace: '#FEE2E2',
   demoted: '#F1F5F9',
+  renewal_due: '#F0F9FF',
 };
 const KIND_BORDER: Record<Exclude<BannerKind, null>, string> = {
   past_due: '#F59E0B',
   grace: '#EF4444',
   demoted: '#CBD5E1',
+  renewal_due: '#BAE6FD',
 };
 const KIND_FG: Record<Exclude<BannerKind, null>, string> = {
   past_due: '#92400E',
   grace: '#B91C1C',
   demoted: '#475569',
+  renewal_due: '#0C4A6E',
 };
 
 const Wrap = styled.div<{ $kind: Exclude<BannerKind, null> }>`
