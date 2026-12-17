@@ -1006,5 +1006,12 @@
     "roleAdmin": "Admin",
     "clientChip": "Shared with team",
     "clientNote": "This conversation is shared with the {{company}} team."
+  },
+  "secretGuard": {
+    "title": "This looks like a password or key",
+    "message": "Anything you type here is visible to everyone in this room and is saved as part of the conversation.",
+    "messageStaff": "Anything you type here is visible to everyone in this room and is saved as part of the conversation.\nPut passwords and API keys in a Q info \"Secret\" field instead — they're stored encrypted, and every view is logged.",
+    "sendAnyway": "Send as is",
+    "edit": "Edit"
   }
 }

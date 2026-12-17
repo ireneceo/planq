@@ -1,0 +1,102 @@
+// 비밀값 모양 — 서버·화면 공용 한 벌 (2026-12-17, docs/PLATFORM_SECURITY_DESIGN.md §5 «패턴은 한 곳에서»)
+//
+// Irene 12-17: «채팅에서 api키나 비번 같은 거 올려도 암호화 돼? … 우리 보안되는 걸 고객이 불안한 느낌 없게 살짝 살짝 알릴 수 없나?»
+//
+// 쓰는 곳 둘:
+//   · 서버 services/secretMask.js — 외부 AI(Cue)로 나가기 전에 **가린다**(maskText). 넓게 잡는다 — 미탐은 유출, 오탐은 답 품질만 깎는다.
+//   · 화면 pages/QTalk/useSecretSendGuard — 채팅을 보내기 전에 **한 줄 안내**(looksSecret). 막지 않는다.
+//     안내는 오탐이 곧 «잔소리» 라 좁게 잡는다: 라벨 뒤 값에 숫자가 있어야 하고(«비밀번호 변경해 주세요» 는 아님),
+//     뜻이 여럿인 낱말(token·pin·otp·credential·계정정보)은 빼고, 카드 번호는 룬 검사(Luhn)를 통과해야 한다.
+// 화면(dev-frontend)이 이 파일을 빌드 때 가져온다(chartSvg.js·pqPageBlocks.js 와 같은 길 — 이 파일만 바뀐 배포는
+// scripts/deploy-planq.sh 가 --skip-build 를 막는다). 타입은 옆의 .d.ts.
+// ★ 사용자에게 보이는 낱말을 여기 두지 않는다(가림 표시 MASK 는 AI 프롬프트용 — 화면에 안 나간다).
+(function (root) {
+  'use strict';
+
+  var MASK = '[비밀값 가림]';
+
+  // 가림용 라벨(넓게) — 옛 secretMask.js 의 목록 그대로
+  var MASK_LABELS = '비밀번호|비번|패스워드|암호|계정정보|인증번호|인증 코드|보안코드|핀번호|'
+    + 'password|passwd|passphrase|secret|api[ _-]?key|token|otp|pin|credential';
+  // 안내용 라벨(좁게) — 뜻이 여럿인 낱말 제외. 영어는 낱말 경계(«passwords are» 의 s 뒤 값은 잡지 않게).
+  var WARN_LABELS = '비밀번호|비번|패스워드|암호|인증번호|보안코드|핀번호|'
+    + '\\bpassword\\b|\\bpasswd\\b|\\bpw\\b|\\bpwd\\b|\\bpassphrase\\b|\\bsecret\\b|\\bapi[ _-]?key\\b';
+
+  function labeledForMask() {
+    return new RegExp(
+      '(' + MASK_LABELS + ')'
+      + '\\s*[:=]?\\s*["\'\\u201c]?([^\\s"\'\\u201d\\n]{4,})',
+      'gi',
+    );
+  }
+  // 라벨 + (: = 은 는 이 가)? + 숫자가 하나라도 든 4자 이상 값
+  function labeledForWarn() {
+    return new RegExp(
+      '(?:' + WARN_LABELS + ')'
+      + '\\s*(?:[:=]|은|는|이|가)?\\s*["\'\\u201c]?(?=[^\\s"\'\\u201d\\n]*\\d)[^\\s"\'\\u201d\\n]{4,}',
+      'i',
+    );
+  }
+
+  // 알려진 키 접두사 — 값 자체가 곧 비밀
+  function keyShapes() {
+    return [
+      /\bsk-[A-Za-z0-9_-]{16,}/g, // OpenAI 계열(sk-ant- 포함)
+      /\bghp_[A-Za-z0-9]{20,}/g, // GitHub
+      /\bAKIA[0-9A-Z]{12,}/g, // AWS access key
+      /\bxox[baprs]-[A-Za-z0-9-]{10,}/g, // Slack
+      /\bey[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{5,}/g, // JWT
+      /\bBearer\s+[A-Za-z0-9._~+/=-]{20,}/gi, // Authorization 헤더 통째 붙여넣기
+      /\bhttps?:\/\/[^\s/]+:[^\s/@]+@[^\s]+/gi, // URL 안 자격증명
+    ];
+  }
+  // 번호류 — 카드번호(13~19자리, 구분자 허용) · 주민등록번호
+  function cardShape() { return /\b(?:\d[ -]?){13,19}\b/g; }
+  function residentShape() { return /\b\d{6}\s*[-–]\s*[1-4]\d{6}\b/g; }
+
+  function luhnOk(digits) {
+    var sum = 0; var dbl = false;
+    for (var i = digits.length - 1; i >= 0; i -= 1) {
+      var d = digits.charCodeAt(i) - 48;
+      if (dbl) { d *= 2; if (d > 9) d -= 9; }
+      sum += d; dbl = !dbl;
+    }
+    return sum % 10 === 0;
+  }
+
+  /** 외부 AI 로 보내기 전 가림 — { text, masked }. 옛 secretMask.maskSecrets 와 같은 결과. */
+  function maskText(text) {
+    if (!text || typeof text !== 'string') return { text: text || '', masked: 0 };
+    var out = text;
+    var n = 0;
+    var bump = function () { n += 1; return MASK; };
+    // ① 라벨 + 값 — 라벨은 남기고 값만
+    out = out.replace(labeledForMask(), function (_m, label) { n += 1; return label + ': ' + MASK; });
+    // ② 모양만으로 비밀인 것
+    var shapes = keyShapes();
+    for (var i = 0; i < shapes.length; i += 1) out = out.replace(shapes[i], bump);
+    // ③ 번호류
+    out = out.replace(cardShape(), bump);
+    out = out.replace(residentShape(), bump);
+    return { text: out, masked: n };
+  }
+
+  /** 보내기 전 안내가 필요한가 — 좁게(위 머리말). 던지지 않는다. */
+  function looksSecret(text) {
+    if (!text || typeof text !== 'string') return false;
+    if (labeledForWarn().test(text)) return true;
+    var shapes = keyShapes();
+    for (var i = 0; i < shapes.length; i += 1) if (shapes[i].test(text)) return true;
+    if (residentShape().test(text)) return true;
+    var cards = text.match(cardShape()) || [];
+    for (var j = 0; j < cards.length; j += 1) {
+      var digits = cards[j].replace(/\D/g, '');
+      if (digits.length >= 13 && digits.length <= 19 && luhnOk(digits)) return true;
+    }
+    return false;
+  }
+
+  var api = { MASK: MASK, maskText: maskText, looksSecret: looksSecret };
+  if (typeof module === 'object' && module && module.exports) module.exports = api;
+  else root.PqSecretPatterns = api;
+})(typeof globalThis !== 'undefined' ? globalThis : this);

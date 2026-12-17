@@ -76,6 +76,7 @@ import { useTeamPresence, PRESENCE_DOT } from '../../hooks/useTeamPresence';
 import { registerViewing } from '../../services/socket';
 import { useTypingSender, useConversationTyping, TypingIndicator } from './ChatTyping';
 import { SystemLineRow, UnreadDivider } from './chatLines';   // 가운데 한 줄들 — 시스템 안내줄·«여기까지 읽음»
+import { useSecretSendGuard } from './useSecretSendGuard';   // 보내기 전 «비밀번호·키처럼 보여요» 안내(막지 않음)
 
 // 운영 #367 — 작성 중 메시지 초안의 저장 키. **사용자별로 갈라야 한다** — 한 브라우저를 둘이
 //   나눠 쓰면(공용 PC·로그아웃 후 재로그인) 앞사람이 쓰다 만 글이 뒷사람 입력칸에 그대로 떴다.
@@ -983,7 +984,10 @@ const ChatPanel: React.FC<Props> = ({
   useEffect(() => {
     if (sharedStaged && !input.trim() && stagedExistingIds.length === 0) setSharedStaged(false);
   }, [sharedStaged, input, stagedExistingIds.length]);
-  const handleSend = () => {
+  const secretGuard = useSecretSendGuard(!isClient);
+  // 비밀처럼 보이면 한 번 알리고 «그대로 보내기» 로 이어 보낸다(설계 PLATFORM_SECURITY_DESIGN §5 ①)
+  const handleSend = () => { if (secretGuard.check(input, sendNow)) sendNow(); };
+  const sendNow = () => {
     setSharedStaged(false);
     const hasFiles = stagedExistingIds.length > 0 || stagedRawFiles.length > 0;
     const hasPosts = stagedPostIds.length > 0;
@@ -2975,6 +2979,7 @@ const ChatPanel: React.FC<Props> = ({
       })()}
 
       {attachRemove.dialog}
+      {secretGuard.dialog}
       <ForwardFlow businessId={businessId ? Number(businessId) : null} sourceConversationId={activeConv?.id ?? null}
         messages={forwardIds ? convMessages.filter((m) => forwardIds.includes(m.id)) : null}
         onClose={() => setForwardIds(null)} onSent={exitSelection} />

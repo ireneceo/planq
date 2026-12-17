@@ -19,32 +19,8 @@
  *   · base64 로 인코딩해 붙여넣으면 길이 규칙에만 걸린다
  */
 
-const MASK = '[비밀값 가림]';
-
-// 라벨 뒤에 오는 값 — "비밀번호: xxxx", "pw = xxxx", "OTP 123456"
-const LABELED = new RegExp(
-  '(비밀번호|비번|패스워드|암호|계정정보|인증번호|인증 코드|보안코드|핀번호|'
-  + 'password|passwd|passphrase|secret|api[ _-]?key|token|otp|pin|credential)'
-  + '\\s*[:=]?\\s*["\'\\u201c]?([^\\s"\'\\u201d\\n]{4,})',
-  'gi',
-);
-
-// 알려진 키 접두사 — 값 자체가 곧 비밀
-const KEY_SHAPES = [
-  /\bsk-[A-Za-z0-9_-]{16,}/g,              // OpenAI 계열
-  /\bghp_[A-Za-z0-9]{20,}/g,               // GitHub
-  /\bAKIA[0-9A-Z]{12,}/g,                  // AWS access key
-  /\bxox[baprs]-[A-Za-z0-9-]{10,}/g,       // Slack
-  /\bey[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{5,}/g, // JWT
-  /\bBearer\s+[A-Za-z0-9._~+/=-]{20,}/gi,  // Authorization 헤더 통째 붙여넣기
-  /\bhttps?:\/\/[^\s/]+:[^\s/@]+@[^\s]+/gi, // URL 안 자격증명
-];
-
-// 번호류 — 카드번호(13~19자리, 구분자 허용) · 주민등록번호
-const NUMERIC = [
-  /\b(?:\d[ -]?){13,19}\b/g,
-  /\b\d{6}\s*[-–]\s*[1-4]\d{6}\b/g,
-];
+// 규칙(라벨·키 모양·번호류)은 utils/secretPatterns.js 한 벌 — 화면의 «보내기 전 안내» 도 같은 파일을 쓴다(2026-12-17).
+const { MASK, maskText } = require('../utils/secretPatterns');
 
 /**
  * @param {string} text
@@ -52,18 +28,7 @@ const NUMERIC = [
  *   호출부가 "가렸다" 를 프롬프트에 적으려면 이 숫자가 필요하다.
  */
 function maskSecrets(text) {
-  if (!text || typeof text !== 'string') return { text: text || '', masked: 0 };
-  let out = text;
-  let n = 0;
-  const bump = () => { n += 1; return MASK; };
-
-  // ① 라벨 + 값 — 라벨은 남기고 **값만** 가린다(무슨 얘기였는지는 모델이 알아야 한다)
-  out = out.replace(LABELED, (_m, label) => { n += 1; return `${label}: ${MASK}`; });
-  // ② 모양만으로 비밀인 것
-  for (const re of KEY_SHAPES) out = out.replace(re, bump);
-  // ③ 번호류
-  for (const re of NUMERIC) out = out.replace(re, bump);
-  return { text: out, masked: n };
+  return maskText(text);
 }
 
 /** 여러 줄을 한 번에 — 가린 총 개수를 같이 준다. */

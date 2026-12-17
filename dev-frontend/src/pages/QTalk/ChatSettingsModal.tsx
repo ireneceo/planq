@@ -12,6 +12,7 @@ import { phoneSheetFlow } from '../../components/Common/modalShell';
 import ConfirmDialog from '../../components/Common/ConfirmDialog';
 import { useNavigate } from 'react-router-dom';
 import { CueReplySetting } from './CueReplySetting';
+import TrustNote from '../../components/Common/TrustNote';
 import {
   updateConversation,
   addConversationParticipant, removeConversationParticipant,
@@ -405,6 +406,9 @@ const ChatSettingsModal: React.FC<Props> = ({
               </PendingNote>
             )}
           </Section>
+
+          {/* 안심 한 줄 — 대화가 어떻게 보호되는지 사실만(전송 암호화·워크스페이스 분리) + 비밀은 Q info 비밀 칸으로 (2026-12-17 Irene «살짝 살짝 알릴 수 없나?») */}
+          <TrustNote spot="chat" />
 
           {error && <ErrorMsg>{error}</ErrorMsg>}
         </Body>

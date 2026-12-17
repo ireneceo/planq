@@ -6,7 +6,7 @@ import React from 'react';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
 
-export type TrustSpot = 'signup' | 'mailConnect' | 'integrations' | 'clientInvite' | 'memberRemove' | 'dataExport';
+export type TrustSpot = 'signup' | 'mailConnect' | 'integrations' | 'clientInvite' | 'memberRemove' | 'dataExport' | 'chat';
 
 const TrustNote: React.FC<{ spot: TrustSpot; className?: string }> = ({ spot, className }) => {
   const { t } = useTranslation('common');
