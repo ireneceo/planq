@@ -59,3 +59,5 @@
 | D49 | 2026-12-15 | Irene·Fable 설계 | 업무 마감 알림은 업무 한 건에 설정 하나, 기본 꺼짐 | «중요한 건 일정처럼» | docs/TASK_REMINDER_DESIGN.md · rules/qtask.md | 살아 있음 | rules/qtask.md |
 | D50 | 2026-12-15 | Irene(«권고대로»)·Fable 설계 | 가입 설문에 답하면 첫 결제 1개월분 20% 할인 | «답하면 첫달 20% 할인» | docs/marketing/SIGNUP_SURVEY_OFFER_DESIGN.md §9 | 살아 있음 | rules/billing.md |
 | D51 | 2026-12-16 | Irene(«권고대로»)·Fable 설계 | 이메일 6자리 코드 로그인을 «추가» — 비번·구글·애플 유지, 링크 방식 아님, 패스키는 다음 | «비번 쓰는 방식 말고 이메일로 … 코드를 보내는 방식» | docs/EMAIL_CODE_LOGIN_DESIGN.md · rules/auth.md | 살아 있음 | rules/auth.md |
+| D52 | 2026-10-11 | Irene | 카톡·WhatsApp «대화 내보내기» 파일은 파일 그대로 보관 — 대화를 Q talk 메시지로 풀거나 동기화하지 않는다 | «그냥 내보내기 기능만 할까? 앱들 편하게 이용하게» | `dev-frontend/src/utils/chatExport.ts` · 공유 받기 | 살아 있음 | 커밋 c9011e967 |
+| D53 | 2026-12-17 | Irene(«Cue 겹침 확인하고 진행»)·Fable 설계 | 메신저 대화 → 업무는 사람이 내보낸 대화 파일에서 **후보만** 뽑는다(자동 등록·자동 완료 없음 · 메신저 자동 읽기 없음 · 파싱한 대화는 저장 안 함) — D52 위에 얹음 · 후보는 뽑은 사람만 봄 · 업무 추출은 모든 출처에서 원문을 «자료 울타리» 안에만 | 외부 글이 업무를 조종하지 못하게 · 상대방 대화 노출 최소 | docs/messenger-integration/STEP2_INBOUND_FOUNDATION_DESIGN.md §11 · `services/task_extractor.buildExtractionMessages` | 살아 있음 | 2차 검토 PHASE2_INBOUND_AGENT_REVIEW.md |
