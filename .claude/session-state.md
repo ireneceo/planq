@@ -2,6 +2,12 @@
 
 ## 현재 작업 상태
 
+### ✅ 문의 fb#481 «맥에서 X 누르면 앱이 꺼져 알림 못 봄» — 첫 답장·AI 승인 (방 f626b5da · 2026-12-17 · [Opus] · Fable 안 씀 — 코드 변경 0, 읽기 확인)
+- 운영 읽기: 이 고객은 맥에서 앱스토어 앱(아이폰·아이패드용, client_kind ios + Mac UA)·크롬으로 씀. 맥 데스크탑 앱은 받기 주소(`app_mac_url`) NULL = 공개 전.
+- 맥 데스크탑 앱(`desktop/src/main.js` close→hide · window-all-closed 유지 · 트레이 상주)은 11-07 부터 이미 고객이 원하는 동작 — 고칠 코드 없음.
+- 첫 답장 2026-12-17T06:47Z(상태 keep): OS 규칙상 지금 앱은 X=종료 · 맥 전용 앱 준비 중(X=창만 닫고 메뉴 막대 상주) · 그 전엔 노란 버튼/Cmd+H. AI 승인 06:47:26(reviewing→queued).
+### 나중에 — fb#481 완료 답장 · 맥 앱이 공개되면(Codemagic 카드 todomxornd8e 통과 + Irene 의 publish.sh·`app_mac_url` 지시 뒤) · «맥 앱 받기» 위치 안내 답장 + 완료(done)
+
 ### ✅ fb#483(482 후속) «@김도일 로 써도 담당이 나로 됨» — @이름 = 지목으로 고침 (방 39530659 · 2026-12-17 · [Opus] · Fable 안 씀 — 지목 규칙의 좁은 확장, 기계 검사로 갈림)
 - 원인: 담당자 안전망(memberMention.findTargets)은 «에게 요청·맡겨» 같은 맡기는 말이 있어야 돌아, «@김도일 구청통화완료하기» 는 모델이 이름을 놓치면 요청한 사람 업무가 됐다(대조 실측: 고치기 전 코드 = 나).
 - 고침 16580b575: `findAtTargets`/`stripAtPrefix` · Cue 업무 바(aiTaskPlanner) @ 한 사람이면 모든 후보 담당 = 그 사람(모델 값보다 앞섬)·줄 목록이면 줄마다 · Cue 대화창(settleTaskAssignee)도 같은 규칙. 채팅 본문 추출(task_extractor — 다른 방 미커밋 있음)은 안 건드림.
