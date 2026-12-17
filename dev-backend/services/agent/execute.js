@@ -151,8 +151,8 @@ async function runTool(p0, name, rawArgs, opts = {}) {
     }
     // Cue 전용 연결 — 기존 쓰기 도구의 쓰기 권한은 cue_agent:write 가 대신한다(평소 쓰기 묶음은 주지 않는다 · §3-1).
     //   대신 아래 쓰기 문에서 «일감 묶기 + cueFree 아니면 사람 승인 1회 소비» 를 지나야 한다(§3-4). 읽기 권한(mail:read 등)은 그대로 본다.
-    const needScopes = isRunner && !tool.cueOnly ? tool.scopes.filter((s) => !(s.endsWith(':write') || s === 'mail:send')) : tool.scopes;
-    const missing = needScopes.filter((s) => !(p.scopes || []).includes(s));
+    const cueWriteCovered = (s) => isRunner && !tool.cueOnly && (s.endsWith(':write') || s === 'mail:send');
+    const missing = tool.scopes.filter((s) => !cueWriteCovered(s) && !(p.scopes || []).includes(s));
     if (missing.length) {
       // 별도 동의 scope(mail:*) 는 «재연결 + 체크박스» 로만 얻는다 — 모델이 사용자에게 그 절차를 말하게 한다(설계 M3 §10).
       const optIn = missing.filter((x) => cfg.OPT_IN_SCOPES.includes(x));

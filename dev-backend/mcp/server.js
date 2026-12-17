@@ -358,13 +358,15 @@ app.delete('/agent/mcp', agentOn, (req, res) => res.status(405).json({ jsonrpc: 
 //   켜진 쪽: 백엔드가 아직 안 떴으면 30초까지 기다리고, 끝내 답이 없으면 멈춘다. 꺼진 쪽: 바로 열고 뒤에서 한 번 대조.
 async function assertCueFlagMatchesBackend() {
   const mine = require('../services/cueAgentFlag').fingerprint();
-  const http = require('http');
-  const ask = () => new Promise((resolve) => {
-    const r = http.get({ host: '127.0.0.1', port: Number(process.env.PORT) || 3003, path: '/api/internal/cue-agent-flag', headers: { 'x-internal-api-key': process.env.INTERNAL_API_KEY || '' }, timeout: 3000 }, (res) => {
-      let b = ''; res.on('data', (c) => { b += c; }); res.on('end', () => { try { resolve(res.statusCode === 200 ? JSON.parse(b).data.fingerprint : null); } catch { resolve(null); } });
-    });
-    r.on('error', () => resolve(null)); r.on('timeout', () => { r.destroy(); resolve(null); });
-  });
+  const ask = async () => {
+    try {
+      const r = await fetch(`http://127.0.0.1:${Number(process.env.PORT) || 3003}/api/internal/cue-agent-flag`, {
+        headers: { 'x-internal-api-key': process.env.INTERNAL_API_KEY || '' }, signal: AbortSignal.timeout(3000),
+      });
+      if (r.status !== 200) return null;
+      return (await r.json()).data.fingerprint;
+    } catch { return null; }
+  };
   // 꺼진 쪽(기본·운영)은 기다리지 않는다 — 바로 연 뒤 한 번만 뒤에서 대조(백엔드가 켜져 있으면 그때 멈춘다). 시작 시간이 main 과 같다.
   if (mine === 'off') {
     setTimeout(async () => {
