@@ -134,7 +134,9 @@ async function settleTaskAssignee(businessId, args, saidName, ctx = {}) {
   const pool = await mm.memberPool(businessId);
   const lastText = String(ctx.lastText || '');
   const allText = String(ctx.userText || lastText);
-  const targets = lastText ? mm.resolveTargetsInText(lastText, pool, { askerId }) : [];
+  // «@김도일 …» 도 지목이다(업무를 만드는 자리에서만 — 2026-12-17 fb#482 후속, Cue 업무 바와 같은 규칙)
+  const atSaid = lastText ? mm.findAtTargets(lastText).filter((x) => !mm.findTargets(lastText).includes(x)) : [];
+  const targets = lastText ? [...mm.resolveTargetsInText(lastText, pool, { askerId }), ...atSaid.map((x) => mm.resolveSaid(x, pool, { askerId }))] : [];
   const hitIds = [...new Set(targets.filter((t) => t.userId).map((t) => t.userId))];
   const say = (r) => {
     if (r.status === 'matched' || r.status === 'self') { args.assignee_user_id = r.userId; return true; }
@@ -171,6 +173,7 @@ async function settleTaskAssignee(businessId, args, saidName, ctx = {}) {
     const who = args.assignee_user_id ? pool.find((m) => m.user_id === args.assignee_user_id) : null;
     const names = [...targets.map((t) => t.said), ...(who ? who.names : []), unresolved, saidName].filter(Boolean);
     args.title = mm.cleanRequestTitle(args.title, names);
+    if (atSaid.length) args.title = mm.stripAtPrefix(args.title);
   }
   return { notes, unresolved };
 }

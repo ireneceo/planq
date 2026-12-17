@@ -103,6 +103,29 @@ function check(name, ok, detail) {
   check('음성 대조: 지목 없는 «고객에게 …» 제목은 그대로', x.a.title === '고객에게 보낼 견적서 작성', JSON.stringify(x.a));
   check('음성 대조: 이름이 아닌 앞말은 안 뗌', mm.cleanRequestTitle('고객에게 보낼 견적서 작성 요청', ['안혜숙']) === '고객에게 보낼 견적서 작성');
 
+  // ④-3 «@이름 …» = 지목(2026-12-17 fb#482 후속 — «@김도일 구청통화완료하기» 가 요청한 사람 업무가 됐다)
+  check('@이름 — findAtTargets', JSON.stringify(mm.findAtTargets(`@${m1Head} /task 구청통화완료하기`)) === JSON.stringify([m1Head]));
+  check('@ 음성 대조: 메일 주소·@task 는 지목 아님', mm.findAtTargets('a@b.com 확인 @task').length === 0);
+  check('@ 음성 대조: 맡기는 말 없는 이름(@ 없음)은 지목 아님', mm.findTargets(`${m1Head} 구청 통화`).length === 0);
+  x = await S({ title: `@${m1Head} 구청통화완료하기` }, null, `@${m1Head} 구청통화완료하기`);
+  check('Cue 대화 — @이름 → 그 사람 · 제목에서 @ 뗌', x.a.assignee_user_id === m1 && x.a.title === '구청통화완료하기', JSON.stringify(x.a));
+  x = await S({ title: '구청통화완료하기', assignee_user_id: m2 }, null, `@${m1Head} 구청통화완료하기`);
+  check('Cue 대화 — 모델이 다른 사람을 골라도 @이름이 이김', x.a.assignee_user_id === m1, JSON.stringify(x.a));
+  {
+    const llm = require('../services/llm'); const keep = { c: llm.callLLM, e: llm.isEnabled };
+    llm.isEnabled = () => true;
+    llm.callLLM = async () => ({ content: JSON.stringify({ tasks: [{ title: `@${m1Head} 구청통화완료하기`, assignee_name: null }] }), input_tokens: 0, output_tokens: 0 });
+    delete require.cache[require.resolve('../services/aiTaskPlanner')];   // callLLM 을 구조분해로 잡으므로 바꾼 뒤 새로 읽는다
+    const planner = require('../services/aiTaskPlanner');
+    const members = pool.map((m) => ({ user_id: m.user_id, name: m.display_name, role: m.role }));
+    const plan = async (prompt) => (await planner.planTasksFromPrompt({ prompt, businessId: null, members, todayLocal: '2026-12-17', language: 'ko', mode: 'quick' })).candidates[0];
+    let c = await plan(`@${m1Head} /task 구청통화완료하기`);
+    check('Cue 업무 바 — 모델이 이름을 놓쳐도 @이름 → 그 사람 · 제목 @ 뗌', c.assignee_user_id === m1 && c.title === '구청통화완료하기', JSON.stringify(c));
+    c = await plan('구청통화완료하기');
+    check('Cue 업무 바 음성 대조: @ 없으면 담당 비움(= 나)', !c.assignee_user_id, JSON.stringify(c));
+    llm.callLLM = keep.c; llm.isEnabled = keep.e;
+  }
+
   // ⑤ 양성 대조군 — 옛 정확 일치는 같은 이름을 못 찾는다(이 검사가 «원래 되던 것» 만 재고 있지 않다는 증거)
   //   (옛 cue_tools·task_extractor 1차 = 표시명/계정명과 글자 그대로 같은지만 봤다 — 그 술어를 여기 그대로 둔다)
   const oldExact = (said) => pool.find((m) => m.names.some((n) => String(n).trim() === String(said).trim()))?.user_id || null;

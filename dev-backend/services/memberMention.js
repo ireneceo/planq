@@ -155,6 +155,25 @@ function findTargets(text) {
   return out.filter((x) => !/^(업무|일|할일|이거|이것|그거|그것|저거|그|이|이번|다음|오늘|내일|모레)$/.test(norm(x)));
 }
 
+// «@김도일 구청 통화» — 업무를 만드는 입력칸(Cue 업무 바)에서 @이름 은 그 자체로 지목이다(맡기는 말이 없어도).
+//   2026-12-17 fb#482 후속: «@김도일 구청통화완료하기» 가 모델이 이름을 놓치면 요청한 사람 업무가 됐다(안전망은 맡기는 말이 있어야 돌았다).
+//   메일 주소(a@b.com)는 @ 앞이 글자라 잡히지 않는다. 채팅 본문 추출(task_extractor)은 이 함수를 쓰지 않는다 — «@이름 회의록 올렸어요» 는 지목이 아니다.
+const AT_RE = new RegExp(`(?:^|[\\s,.(«"'])@(${TOKEN})`, 'g');
+function findAtTargets(text) {
+  const out = [];
+  for (const m of String(text || '').matchAll(AT_RE)) {
+    const v = String(m[1] || '').trim().replace(/(?:님|씨)$/, '');
+    if (v && !out.includes(v) && !/^(task|todo|할일|업무)$/i.test(v)) out.push(v);
+  }
+  return out;
+}
+/** 제목 앞에 남은 «@이름»·«/task» 를 뗀다(받는 사람에게는 할 일이 제목). */
+function stripAtPrefix(title) {
+  const t = String(title || '');
+  const s = t.replace(new RegExp(`^\\s*(?:@${TOKEN}\\s*(?:님|씨)?[\\s,:]*)+`), '').replace(/^\s*\/(?:task|todo)\b\s*/i, '').trim();
+  return s.length >= 2 ? s : t;
+}
+
 /** 두 낱말 지목(«이번 박개발», «박 개발자»)은 둘 다 해 본다 — 붙인 꼴이 먼저, 안 되면 뒤 낱말. */
 function resolveSaid(said, pool, opts) {
   const parts = String(said).trim().split(/\s+/);
@@ -196,4 +215,4 @@ function cleanRequestTitle(title, names = []) {
   return s.length >= 2 ? s : t;
 }
 
-module.exports = { memberPool, resolveMention, resolveSaid, findTargets, resolveTargetsInText, isMentioned, cleanRequestTitle, formsOf, ASSIGN_VERB, _norm: norm };
+module.exports = { memberPool, resolveMention, resolveSaid, findTargets, findAtTargets, stripAtPrefix, resolveTargetsInText, isMentioned, cleanRequestTitle, formsOf, ASSIGN_VERB, _norm: norm };

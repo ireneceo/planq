@@ -290,7 +290,7 @@ Rules:
   A completed task is recorded on today's date. Never combine completed:true with a recurrence.
 ${listedBlock ? '- depends_on_index: null for listed items — they are independent unless the user wrote an order between them.' : '- depends_on_index: 0-based index of another task in the SAME response that must complete first. Use this aggressively — most tasks have at least one upstream.'}
 - assignee_hint: short role keyword (예: "디자이너" / "백엔드 개발자" / "마케터" / "기획자"). Match domain expertise.
-- assignee_name: if the user EXPLICITLY named a specific person to handle this task (예: "루아에게 요청", "민수가 맡아"), set the EXACT member name copied from the Workspace members list below. Otherwise null. Names take priority over assignee_hint. Never put that person's name, "~에게/께" or "요청합니다/부탁드립니다" in title — title is the work itself as a short noun phrase (예: "오픈AI API 키 발급").
+- assignee_name: if the user EXPLICITLY named a specific person to handle this task (예: "루아에게 요청", "민수가 맡아", "@루아 견적서 보내기" — "@이름" always means that person handles it), set the EXACT member name copied from the Workspace members list below. Otherwise null. Names take priority over assignee_hint. Never put that person's name, "~에게/께" or "요청합니다/부탁드립니다" in title — title is the work itself as a short noun phrase (예: "오픈AI API 키 발급").
 - description: 1-2 sentences explaining what the deliverable contains. CRITICAL — if the user's input contains any URL/link or specific reference, PRESERVE it verbatim inside the description (never drop the link). Capture the user's actual request faithfully; do NOT replace it with a generic restatement.
 - instruction: OPTIONAL long-form execution guide for the assignee — steps, checklist, standards, references.
   Write it ONLY when the user asked for a routine/guideline or the task genuinely needs multi-step guidance
@@ -1003,6 +1003,31 @@ async function planTasksFromPrompt({ prompt, businessId, projectContext, members
   //   정확히 1명으로 특정될 때만 적용 — 여러 이름이면 모호하므로 건드리지 않는다.
   //   2026-11-27 — «이름이 나왔다» 가 아니라 «지목했다»(OO에게 요청·시켜·맡겨 / 담당은 OO)일 때만(memberMention.findTargets).
   //   «박개발이 보내준 자료 정리» 가 박개발 업무가 되던 것(dev 실측). 나열한 줄 수 = 후보 수면 줄마다 그 줄의 지목을 쓴다.
+  // 2026-12-17 fb#482 후속 — «@김도일 구청통화완료하기»: @이름 은 맡기는 말 없이도 명시 지목이다.
+  //   모델이 이름을 놓치면(운영 실측: 요청한 사람 업무로 저장) 위 안전망은 «에게 요청» 같은 말이 없어 돌지 않았다.
+  //   @ 는 사람이 일부러 고른 표시라 모델이 고른 담당보다 앞선다. 줄마다 적은 목록이면 그 줄의 @, 아니면 @ 한 사람일 때만 전부에.
+  if (members.length && candidates.length) {
+    const mm = require('./memberMention');
+    const setTo = (c, id) => {
+      const m = members.find((x) => x.user_id === id);
+      c.assignee_user_id = id;
+      c.assignee_name = m?.name || m?.account_name || c.assignee_name || null;
+      c.assignee_display_name = m?.name || m?.account_name || null;
+      c.title = mm.stripAtPrefix(c.title);
+    };
+    const atLines = String(prompt).split(/\r?\n/).map((l) => l.trim()).filter((l) => LIST_LINE.test(l));
+    if (enumerated >= 2 && atLines.length === candidates.length) {
+      candidates.forEach((c, i) => {
+        const said = mm.findAtTargets(atLines[i])[0];
+        const id = said ? matchMemberByName(said, members) : null;
+        if (id) setTo(c, id);
+      });
+    } else {
+      const ids = new Set(mm.findAtTargets(String(prompt)).map((said) => matchMemberByName(said, members)).filter(Boolean));
+      if (ids.size === 1) { const id = [...ids][0]; candidates.forEach((c) => setTo(c, id)); }
+    }
+  }
+
   const unassigned = candidates.filter((c) => !c.assignee_user_id);
   if (unassigned.length && members.length) {
     const promptText = String(prompt);
