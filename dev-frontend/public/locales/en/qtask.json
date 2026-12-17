@@ -1313,7 +1313,7 @@
       "thinking": "Cue is organizing...",
       "organized": "Cue organized it like this",
       "close": "Close",
-      "hintEnter": "Press Enter to send to Cue · Shift+Enter for a new line",
+      "hintEnter": "Press Enter to send to Cue · Add @name to assign it to that person · Shift+Enter for a new line",
       "shortfall": "Only {{got}} of the {{expected}} items you listed {{got, plural(one: was; other: were)}} organized — send the missing ones again",
       "examples": [
         "Finish the main draft by tomorrow",

@@ -216,7 +216,7 @@ export default function CueTaskBar({ businessId, members, projectId = null, cont
       </BarRow>
 
       {stage === 'idle' && prompt && (
-        <SubHint>{t('ai.bar.hintEnter', 'Enter 로 Cue에게 보내기 · Shift+Enter 줄바꿈')}</SubHint>
+        <SubHint>{t('ai.bar.hintEnter', 'Enter 로 Cue에게 보내기 · @이름을 넣으면 그 사람에게 배정 · Shift+Enter 줄바꿈')}</SubHint>
       )}
       {stage === 'idle' && error && <ErrorMsg role="alert">{error}</ErrorMsg>}
       {stage === 'idle' && notice && <NoticeMsg role="status">{notice}</NoticeMsg>}
