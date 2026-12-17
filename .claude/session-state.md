@@ -128,6 +128,10 @@
 
 
 
+### ✅ 직접 할 일 정기 점검 — 카드 3장 그대로 (방 8625dc89 · 2026-12-17 · [Opus] · Fable 안 씀 — 읽기 확인만, 소스 변경 0)
+- 근거: 운영 .last-deployed-commit = a88dec47d. 운영 DB 읽기만.
+- 그대로: todomxmyc6dk(운영 platform_settings 픽셀 칸 없음 · B1 코드 아직 — Pixel ID 받았는지 확인 못 함, 외부 화면) · todomxlpa7v4(Threads ko reply_ok NULL · 인스타 줄 없음) · todomxmryubo(유튜브 줄 없음 · video_projects 30편 awaiting_link).
+
 ### ✅ 직접 할 일 정기 점검 — 4장: 1장 고침 · 3장 그대로 (방 3d9ec0d1 · 2026-12-17 · [Opus] · Fable 안 씀 — 읽기 확인만, 소스 변경 0)
 - 근거: 운영 .last-deployed-commit = a88dec47d(12-17 01:54). 운영 DB·공개 주소 읽기만.
 - 고침: todomxpfat3n(#479 정정 안내) — 고침 6fa85313a·b12fdfbc2 운영 반영·attendance_ot_* 칸 있음 · feedback_replies 는 12-15 19:52 답 1줄뿐 → 제목·1단계 «배포 뒤» → «지금 가능».
