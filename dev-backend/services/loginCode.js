@@ -81,7 +81,11 @@ function prepareRequest({ email, ip, lang }) {
     });
     if (!issued) return { sent: false, why: 'held' };
     const user = issued;
-    if (process.env.NODE_ENV !== 'production' && !process.env.SMTP_HOST) {
+    // 개발 서버에서 코드를 볼 길 — 운영(NODE_ENV=production)에서는 어떤 경우에도 찍지 않는다(로그인 코드 노출 금지).
+    //   비운영에서 메일이 실제로 안 나가면(emailService ① 발송 정지와 같은 술어 · 또는 SMTP 미설정) 서버 기록에 찍는다.
+    //   2026-12-17: dev 는 SMTP_HOST 가 있어 «!SMTP_HOST» 만 보던 옛 조건으로는 코드를 볼 길이 없었다.
+    const mailOff = require('./emailService').emailSendingDisabled() || !process.env.SMTP_HOST;
+    if (process.env.NODE_ENV !== 'production' && mailOff) {
       console.log(`[DEV-LOGIN-CODE] user_id=${user.id} code=${code}`);
     }
     await require('./loginCodeMail').sendLoginCodeEmail({
