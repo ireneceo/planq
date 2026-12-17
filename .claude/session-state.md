@@ -2,6 +2,12 @@
 
 ## 현재 작업 상태
 
+### ✅ 이메일 코드 로그인 — 개발서버에서 6자리 코드를 볼 길 (방 830c8725 · 2026-12-17 · [Opus] · Fable 안 씀 — 운영 분기 불변·개발 기록 한 줄, 기계 검사로 갈림)
+- 원인: `services/loginCode.js` 가 `NODE_ENV!=='production' && !SMTP_HOST` 일 때만 `[DEV-LOGIN-CODE]` 를 찍었는데 dev .env 에 SMTP_HOST 가 있어 0건(메일은 EMAIL_SENDING_ENABLED=false 로 skipped).
+- 고침 ff826de46: 비운영 ∧ (emailService.emailSendingDisabled() ∨ SMTP 미설정) → 찍음. 운영(production)은 종전대로 절대 안 찍음.
+- 검증: API 코드 받기 → 기록에서 코드 → 틀린 코드 401 · 맞는 코드 200 토큰 · 브라우저(데스크탑) /login → 코드 받기 → 기록 코드 입력 → /dashboard(김오너).
+- 개발완료 12/17 같이 함 — 방 157e1c44 의 메신저 1단계 미커밋(task_extractor 울타리 등)은 넣지 않고 그대로 둠.
+
 ### ✅ 플랫폼 관리자 화면에서 Cue 를 열면 워크스페이스(지메이트) Cue 가 뜨던 것 (방 3b6d4a24 · 2026-12-17 · [Opus] · Fable 안 씀 — 10-22 결정과 같은 술어로 문 닫기, 화면만)
 - 원인: 10-22 «관리자 범위엔 워크스페이스 도구 없음» 뒤에 생긴 문 넷(사이드바 [Cue] · 폰 머리줄 [Cue] · ⌘?/Ctrl+/ · 통합검색 «Cue 에게 묻기»)이 경로를 안 봐서, 관리자가 멤버인 워크스페이스의 Cue·대화 기록이 /admin 에서 열렸다. 사이드바 검색은 scope 를 안 넘겨 메뉴도 섞였다.
 - 고침 a618f7b6f: MainLayout adminScope(isAdminContext) · CueHelpDrawer 관리자 경로 무시+옮기면 닫기 · GlobalSearchModal scope 전달·admin 에선 묻기 줄 숨김.
