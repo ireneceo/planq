@@ -1,0 +1,42 @@
+{
+  "version": "1.70.35",
+  "date": "2026-12-17",
+  "_auto": true,
+  "_range": "beeec884..a88dec47",
+  "summary": {
+    "ko": "Cue 에이전트와 업무 화면, 사용 통계가 더 똑똑해졌어요",
+    "en": "Smarter Cue agents, cleaner task details, and richer usage stats"
+  },
+  "items": [
+    {
+      "ko": {
+        "title": "Cue 에이전트: 대기열과 자동 실행 트리거",
+        "body": "Cue 에이전트 요청이 대기열로 정리되고, 정해둔 조건에 따라 자동으로 실행되도록 준비 중이에요. 실 서비스 적용 전, 일부 환경에서 먼저 테스트되고 있습니다."
+      },
+      "en": {
+        "title": "Cue agents: queueing and auto-run triggers",
+        "body": "Cue agent requests are now organized in a queue and can be set to run automatically based on conditions. This is being tested in limited environments before full rollout."
+      }
+    },
+    {
+      "ko": {
+        "title": "업무 상세: 자주 쓰는 7개만 먼저 보여줘요",
+        "body": "업무 상세 화면에서 매일 쓰는 주요 7개 속성만 기본으로 보이고, 나머지 드문 속성은 «+ 항목 추가» 버튼으로 골라서 붙일 수 있어요. 자주 보는 정보에 더 집중할 수 있습니다."
+      },
+      "en": {
+        "title": "Task details: focus on the 7 fields you use most",
+        "body": "In task details, the 7 most-used fields are shown by default, and less common fields can be added via the “+ Add field” button. This helps you focus on the information you use every day."
+      }
+    },
+    {
+      "ko": {
+        "title": "사용 통계: 접속 현황과 시간대별 활동 그래프",
+        "body": "사용 통계에서 지금 접속 중인 인원과 시간대별 활동량 그래프를 볼 수 있어요. 언제 PlanQ를 가장 많이 쓰는지 한눈에 파악할 수 있습니다."
+      },
+      "en": {
+        "title": "Usage stats: live sessions and hourly activity charts",
+        "body": "In Usage Statistics, you can now see who is currently online and view hourly activity charts. This makes it easier to understand when your team uses PlanQ the most."
+      }
+    }
+  ]
+}
