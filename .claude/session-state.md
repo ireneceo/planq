@@ -69,6 +69,11 @@
 
 
 
+### ✅ 직접 할 일 정기 점검 — 4장: 1장 고침 · 3장 그대로 (방 3d9ec0d1 · 2026-12-17 · [Opus] · Fable 안 씀 — 읽기 확인만, 소스 변경 0)
+- 근거: 운영 .last-deployed-commit = a88dec47d(12-17 01:54). 운영 DB·공개 주소 읽기만.
+- 고침: todomxpfat3n(#479 정정 안내) — 고침 6fa85313a·b12fdfbc2 운영 반영·attendance_ot_* 칸 있음 · feedback_replies 는 12-15 19:52 답 1줄뿐 → 제목·1단계 «배포 뒤» → «지금 가능».
+- 그대로: todomxlitni3(운영 social_accounts 영어 0 · 한/영 코드 운영 반영) · todomxmt7sdw(MCP 401·OAuth 메타·문서·개인정보·아이콘 200 — 제출 여부는 확인 못 함) · todomxornd8e(a4174a053 GitHub main · 새 dmg 결과 확인 못 함).
+
 ### ✅ 직접 할 일 정기 점검 — 카드 3장 그대로 (방 4482e9d9 · 2026-12-16 · [Opus] · Fable 안 씀 — 읽기 확인만, 소스 변경 0)
 - 근거: 운영 .last-deployed-commit = beeec8849(12-16 07:38). 운영 DB·q-note .env 읽기만.
 - 그대로: todomxfaatrn(q-note .env 에 QNOTE_MULTILANG_WORKSPACES 없음 — 아직 닫힘) · todomxlpa7v4(Threads ko reply_ok 비어 있음 · 인스타 줄 없음) · todomxmryubo(유튜브 연결 없음 · video_projects 30편 모두 awaiting_link).
@@ -156,7 +161,7 @@
 - 자체 검증: 검산 108/0 · 대조 3/3 · 실HTTP(만들고 지움) · 빌드 EXIT 0 · 가드 초록 · secrets 20/20 · 3폭 25/25. **Fable 완료 검증 PASS**(독립 56/56 · 비차단 5 — docs/FABLE_GATE_QUEUE.md 맨 위).
 - Irene 12-16 «권고대로» → 운영 배포 전이라 «직접 할 일» 카드로 올림(todomxpfat3n · 배포 뒤 관리자 > 피드백 #479 에 정정 답 · «했어요» 뒤 운영 읽기로 확인).
 ### Irene 할 일
-- #479 고객에게 연장 기준 정정 안내 보내기(배포 뒤) — 상황판 카드 todomxpfat3n
+- #479 고객에게 연장 기준 정정 안내 보내기 — 12-17 배포로 지금 가능 · 상황판 카드 todomxpfat3n
 ### 다음 할 일 (연장 기준 — 개발 메모)
 - validate 배열 거절(Fable 비차단 ①) · 시간 휴가 날 간주 휴게 정의(②).
 - 배포 때 숫자가 바뀐다(의도): ws26 12-11~14 일정 기준 · 유연 근무 워크스페이스는 휴게 미기록일 간주 휴게만큼 기준 초과가 준다 · 하루 최대 59초 내림.
