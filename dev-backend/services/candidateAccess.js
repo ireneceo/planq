@@ -5,6 +5,8 @@
 //     술어가 둘이면 «숫자엔 있는데 목록엔 없는» 후보가 생긴다(배지 계약 · .claude/rules/badges.md).
 //   ★ 규칙을 새로 쓰지 않는다 — 대화는 access_scope.canAccessConversation, 메일은 accessibleAccountIds + 메뉴,
 //     노트는 noteCandidateAccess(뽑은 사람 ∨ 주인), 프로젝트는 canSeeProject. 넓히지 않고 모으기만 한다.
+//     대화 파일(chatfile, 2026-12-17 · docs/messenger-integration/STEP2_INBOUND_FOUNDATION_DESIGN.md §11)은 **뽑은 사람만** ∧ 지금도 그 파일을
+//     읽음(canAccessFileByLevel) ∧ 파일 살아 있음 — 대표도 아니다(D6·D47: 나만 보기 파일 발췌가 새지 않게). 파일이 사라지면 후보도 안 보인다.
 //   ★ 워크스페이스 범위는 출처로 건다 — task_candidates.business_id 는 옛 대화 행에 비어 있다(노트만 직접).
 'use strict';
 const { Op } = require('sequelize');
@@ -13,7 +15,7 @@ const SAFE_CAP = 500;   // 한 워크스페이스 대기 후보 안전 상한 �
 
 // 출처 — workEvents.candidateSource 와 같은 순서(mail > note > chat > project)
 function sourceOf(c) {
-  return c.email_thread_id ? 'mail' : c.qnote_session_id ? 'note' : c.conversation_id ? 'chat' : 'project';
+  return c.email_thread_id ? 'mail' : c.qnote_session_id ? 'note' : c.source_file_id ? 'chatfile' : c.conversation_id ? 'chat' : 'project';
 }
 
 // ── 사람별 문맥 (요청 안 메모) ─────────────────────────────
@@ -43,7 +45,15 @@ async function userCtx(memo, userId, businessId) {
   return p;
 }
 
-function newMemo() { return { users: new Map(), convAccess: new Map() }; }
+function newMemo() { return { users: new Map(), convAccess: new Map(), fileAccess: new Map() }; }
+
+async function fileAccess(memo, ctx, file) {
+  const key = `${ctx.userId}:${file.id}`;
+  if (!memo.fileAccess.has(key)) {
+    memo.fileAccess.set(key, require('../middleware/access_scope').canAccessFileByLevel(ctx.userId, file, ctx.scope));
+  }
+  return memo.fileAccess.get(key);
+}
 
 async function convAccess(memo, ctx, conv) {
   const key = `${ctx.userId}:${conv.id}`;
@@ -62,6 +72,9 @@ async function visibleIn(memo, ctx, c) {
     const me = Number(ctx.userId);
     return Number(c.extracted_by_user_id) === me || Number(c.owner_user_id) === me;
   }
+  if (src === 'chatfile') {
+    return !!c._file && Number(c.extracted_by_user_id) === Number(ctx.userId) && !!(await fileAccess(memo, ctx, c._file));
+  }
   if (src === 'chat') return !!c._conv && convAccess(memo, ctx, c._conv);
   const { canSeeProject } = require('../middleware/access_scope');
   return !!c.project_id && canSeeProject(ctx.scope, c.project_id);
@@ -72,7 +85,7 @@ function canActIn(ctx, c) {
   if (!ctx.member) return false;
   const src = sourceOf(c);
   if (src === 'mail') return !!ctx.mailWrite;
-  if (src === 'note') return !!ctx.taskWrite;
+  if (src === 'note' || src === 'chatfile') return !!ctx.taskWrite;
   const { canSeeProject } = require('../middleware/access_scope');
   const pid = c.project_id || c._conv?.project_id || null;
   // 프로젝트 문(loadProjectOrForbidden): 대표·관리자는 통과, 멤버는 canSeeProject
@@ -81,7 +94,7 @@ function canActIn(ctx, c) {
 }
 
 // ── 워크스페이스의 대기 후보 + 출처 행 ─────────────────────
-//   filter: { conversation_id, email_thread_id, qnote_session_id, project_id, ids } · includeHidden
+//   filter: { conversation_id, email_thread_id, qnote_session_id, source_file_id, project_id, ids } · includeHidden
 async function loadPending(businessId, { includeHidden = false, filter = {}, statusAll = false } = {}) {
   const { TaskCandidate, Conversation, EmailThread, EmailAccount, Project, Message } = require('../models');
   const { notPlatformConversation } = require('../middleware/access_scope');
@@ -102,13 +115,14 @@ async function loadPending(businessId, { includeHidden = false, filter = {}, sta
   const projMap = new Map(projs.map((p) => [p.id, p]));
 
   const ors = [];
-  const only = (k) => !Object.keys(filter).some((f) => ['conversation_id', 'email_thread_id', 'qnote_session_id', 'project_id'].includes(f) && f !== k && filter[f]);
+  const only = (k) => !Object.keys(filter).some((f) => ['conversation_id', 'email_thread_id', 'qnote_session_id', 'source_file_id', 'project_id'].includes(f) && f !== k && filter[f]);
   if (threads.length && only('email_thread_id')) ors.push({ email_thread_id: { [Op.in]: threads.map((t) => t.id) } });
   if (only('qnote_session_id')) ors.push({ business_id: bid, qnote_session_id: filter.qnote_session_id ? Number(filter.qnote_session_id) : { [Op.ne]: null }, email_thread_id: null });
-  if (convs.length && only('conversation_id')) ors.push({ conversation_id: { [Op.in]: convs.map((c) => c.id) }, email_thread_id: null, qnote_session_id: null });
+  if (only('source_file_id')) ors.push({ business_id: bid, source_file_id: filter.source_file_id ? Number(filter.source_file_id) : { [Op.ne]: null }, email_thread_id: null, qnote_session_id: null });
+  if (convs.length && only('conversation_id')) ors.push({ conversation_id: { [Op.in]: convs.map((c) => c.id) }, email_thread_id: null, qnote_session_id: null, source_file_id: null });
   if (projs.length && only('project_id')) {
     const pids = filter.project_id ? projs.filter((p) => p.id === Number(filter.project_id)).map((p) => p.id) : projs.map((p) => p.id);
-    if (pids.length) ors.push({ project_id: { [Op.in]: pids }, conversation_id: null, email_thread_id: null, qnote_session_id: null });
+    if (pids.length) ors.push({ project_id: { [Op.in]: pids }, conversation_id: null, email_thread_id: null, qnote_session_id: null, source_file_id: null });
   }
   if (!ors.length) return [];
   const where = { [Op.or]: ors };
@@ -128,6 +142,14 @@ async function loadPending(businessId, { includeHidden = false, filter = {}, sta
   const acctIds = [...new Set(threads.map((t) => t.account_id))];
   const accts = acctIds.length ? await EmailAccount.findAll({ where: { id: { [Op.in]: acctIds } }, attributes: ['id', 'owner_user_id', 'responsible_user_id', 'email', 'display_name', 'auto_extract_scope'], raw: true }) : [];
   const acctMap = new Map(accts.map((a) => [a.id, a]));
+  // 대화 파일 — 이 워크스페이스의 살아 있는 파일만(휴지통·삭제면 후보도 안 보인다 · Fable 차단 1)
+  const fileIds = [...new Set(list.filter((c) => sourceOf(c) === 'chatfile').map((c) => Number(c.source_file_id)).filter(Boolean))];
+  const fileMap = new Map();
+  if (fileIds.length) {
+    const { File } = require('../models');
+    const fs = await File.findAll({ where: { id: { [Op.in]: fileIds }, business_id: bid, deleted_at: null } });
+    for (const f of fs) fileMap.set(f.id, f);
+  }
 
   const out = [];
   for (const c of list) {
@@ -137,6 +159,9 @@ async function loadPending(businessId, { includeHidden = false, filter = {}, sta
       if (!c._conv) continue;
       const ids = Array.isArray(c.source_message_ids) ? c.source_message_ids.map(Number).filter(Boolean) : [];
       if (ids.length && alive && !ids.some((id) => alive.has(id))) continue;
+    } else if (src === 'chatfile') {
+      c._file = fileMap.get(Number(c.source_file_id)) || null;
+      if (!c._file) continue;
     } else if (src === 'mail') {
       c._thread = threadMap.get(c.email_thread_id) || null;
       if (!c._thread) continue;
@@ -190,6 +215,8 @@ async function triageOwnersOf(memo, businessId, c) {
   const stages = [[c.guessed_assignee_user_id]];
   if (src === 'note') {
     stages.push([c.extracted_by_user_id || c.owner_user_id]);
+  } else if (src === 'chatfile') {
+    stages.push([c.extracted_by_user_id]);   // 볼 수 있는 사람이 뽑은 사람 하나뿐 — 마지막 «전원» 단계도 결국 그 사람
   } else if (src === 'mail') {
     const a = c._acct;
     if (a && a.owner_user_id) stages.push([a.owner_user_id]);
@@ -274,7 +301,7 @@ async function businessOf(c) {
   const { Conversation, EmailThread, Project } = require('../models');
   const src = sourceOf(c);
   if (src === 'mail') return (await EmailThread.findByPk(c.email_thread_id, { attributes: ['business_id'], raw: true }))?.business_id || null;
-  if (src === 'note') return c.business_id || null;
+  if (src === 'note' || src === 'chatfile') return c.business_id || null;
   if (src === 'chat') return (await Conversation.findByPk(c.conversation_id, { attributes: ['business_id'], raw: true }))?.business_id || null;
   if (c.project_id) return (await Project.findByPk(c.project_id, { attributes: ['business_id'], raw: true }))?.business_id || null;
   return null;
@@ -302,7 +329,8 @@ function serialize(c, nameMap = new Map(), similar = null) {
   for (const k of Object.keys(j)) if (k.startsWith('_')) delete j[k];
   const src = c._source || sourceOf(c);
   const label = src === 'mail' ? (c._thread?.subject || null)
-    : src === 'chat' ? (c._conv?.display_name || c._conv?.title || null) : null;
+    : src === 'chat' ? (c._conv?.display_name || c._conv?.title || null)
+      : src === 'chatfile' ? (c._file?.file_name || null) : null;
   return {
     ...j,
     source: src,

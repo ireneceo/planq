@@ -13,6 +13,9 @@ TaskCandidate.init({
   // N+88 — Q Note 세션 후보 (cross-DB: qnote 는 SQLite). business_id 직접 저장 (tenant 격리 — 다른 스코프는 linked 엔티티로 해석하지만 qnote 는 MySQL 에 없음).
   qnote_session_id: { type: DataTypes.INTEGER, allowNull: true },
   business_id: { type: DataTypes.BIGINT, allowNull: true },
+  // 2026-12-17 대화 내보내기 파일 후보(docs/messenger-integration/STEP2_INBOUND_FOUNDATION_DESIGN.md §11) — 출처 = 그 파일. business_id 직접 저장.
+  //   보기 = 뽑은 사람만 ∧ 지금도 그 파일을 읽음 ∧ 파일 살아 있음(services/candidateAccess). 운영 칸: scripts/migrate-chat-export-extract.js
+  source_file_id: { type: DataTypes.INTEGER, allowNull: true },
   extracted_at: { type: DataTypes.DATE, defaultValue: DataTypes.NOW },
   extracted_by_user_id: { type: DataTypes.INTEGER, allowNull: true },
   // Q note 후보의 세션 주인(뽑을 때 q-note 가 «이 사람 것» 이라고 답했을 때만 = 뽑은 사람). 공유받은 노트에서 남이 뽑으면 NULL —
@@ -20,6 +23,7 @@ TaskCandidate.init({
   owner_user_id: { type: DataTypes.INTEGER, allowNull: true },
   source_message_ids: { type: DataTypes.JSON, allowNull: true },  // 채팅 메시지 id (email 이면 null)
   source_email_message_ids: { type: DataTypes.JSON, allowNull: true }, // N+87 — 메일 메시지 id
+  source_line_keys: { type: DataTypes.JSON, allowNull: true },  // 대화 파일 줄 지문 ['f:…'] (services/chatExportParse.lineKey)
   title: { type: DataTypes.STRING(300), allowNull: false },
   description: { type: DataTypes.TEXT, allowNull: true },
   guessed_role: { type: DataTypes.STRING(50), allowNull: true },

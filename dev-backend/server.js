@@ -688,6 +688,8 @@ app.use('/api/content-trash', require('./routes/content_trash'));
 app.use('/api/files', require('./routes/file_usage'));
 // 오래된 파일 한 번에 정리(2026-12-15) — cleanup-preview·cleanup 이 files.js 의 /:businessId/:id 에 먹히지 않게 앞에 둔다
 app.use('/api/files', require('./routes/file_cleanup'));
+// 대화 내보내기 파일 → 업무 후보(2026-12-17) — /:businessId/:id/chat-* 가 files.js 에 먹히지 않게 앞에
+app.use('/api/files', require('./routes/file_chat_extract'));
 // 열람 요청 · 잠금 줄 · «검색에서 숨김» (2026-11-25 · docs/FILE_SEARCH_DISCOVERY_DESIGN.md)
 app.use('/api/access-requests', require('./routes/access_requests'));
 app.use('/api/files', require('./routes/files'));

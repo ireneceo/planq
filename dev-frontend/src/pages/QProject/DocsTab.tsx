@@ -63,7 +63,7 @@ import { useIncrementalList, IncrementalSentinel } from '../../hooks/useIncremen
 import TrashDrawer from '../../components/Trash/TrashDrawer';
 import TrashButton from '../../components/Trash/TrashButton';
 import { joinRoom, leaveRoom, onSocket } from '../../services/socket';
-import FileUsagePanel from '../../components/FileUsage/FileUsagePanel'; import UsageWarning, { useUsageSummary } from '../../components/FileUsage/UsageWarning'; import { useNarrowConfirm } from '../../components/FileUsage/useNarrowConfirm'; import { fileIdOfRow } from '../../components/FileUsage/fileUsageApi';
+import FileUsagePanel from '../../components/FileUsage/FileUsagePanel'; import UsageWarning, { useUsageSummary } from '../../components/FileUsage/UsageWarning'; import { useNarrowConfirm } from '../../components/FileUsage/useNarrowConfirm'; import { fileIdOfRow } from '../../components/FileUsage/fileUsageApi'; import ChatFileExtractCard from '../../components/ChatFileExtract/ChatFileExtractCard';
 import { useFileDragOut, isMovableInApp } from '../../hooks/useFileDragOut';
 import { isEnterAction } from '../../utils/imeKey';
 import { openDriveEditor } from '../../utils/driveEdit';
@@ -1929,7 +1929,7 @@ const DocsTab: React.FC<Props> = (props) => {
                   <CueReadVal $ok={preview.cue_read.ok}>{cueReadText(preview, t)}</CueReadVal>
                 </MetaItem>}
               </MetaList>
-              {fileIdOfRow(preview) ? <FileUsagePanel key={`usage-${preview.id}`} businessId={scope.businessId} fileId={fileIdOfRow(preview)!} /> : preview.context && <MetaItem><MetaKey>{t('docs.col.context', '출처')}</MetaKey><MetaVal>{preview.context.label}</MetaVal></MetaItem>}
+              {fileIdOfRow(preview) ? <><ChatFileExtractCard key={`chatx-${preview.id}`} businessId={scope.businessId} fileId={fileIdOfRow(preview)!} fileName={preview.file_name || ''} /><FileUsagePanel key={`usage-${preview.id}`} businessId={scope.businessId} fileId={fileIdOfRow(preview)!} /></> : preview.context && <MetaItem><MetaKey>{t('docs.col.context', '출처')}</MetaKey><MetaVal>{preview.context.label}</MetaVal></MetaItem>}
               {/* 연결 프로젝트(2026-10-27) — 소속은 하나, 다른 프로젝트에도 «연결». 직접 올린 파일만 걸고 떼며, 연결로 들어온 행은 소속만 보인다 */}
               {preview.source === 'direct' && parseFileId(preview.id) && (
                 <VisibilitySection data-testid="file-project-refs">

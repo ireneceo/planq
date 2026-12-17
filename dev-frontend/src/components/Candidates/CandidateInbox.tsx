@@ -24,12 +24,13 @@ export interface InboxCandidate {
   id: number;
   title: string;
   description: string | null;
-  source: 'chat' | 'mail' | 'note' | 'project';
+  source: 'chat' | 'mail' | 'note' | 'chatfile' | 'project';
   source_label: string | null;
   project_name: string | null;
   conversation_id: number | null;
   email_thread_id: number | null;
   qnote_session_id: number | null;
+  source_file_id?: number | null;   // 대화 내보내기 파일 후보(2026-12-17) — 뽑은 사람만 본다
   project_id: number | null;
   business_id?: number | null;
   bundle_key?: string | null;
@@ -79,6 +80,7 @@ interface Props {
 function sourceKey(c: InboxCandidate): string | null {
   if (c.email_thread_id) return `mail:${c.email_thread_id}`;
   if (c.qnote_session_id) return c.business_id ? `note:${c.business_id}:${c.qnote_session_id}` : null;
+  if (c.source_file_id) return c.business_id ? `file:${c.business_id}:${c.source_file_id}` : null;
   if (c.conversation_id) return `conv:${c.conversation_id}:${c.project_id || 0}`;
   if (c.project_id) return `proj:${c.project_id}`;
   return null;
@@ -88,6 +90,7 @@ function sourceLink(c: InboxCandidate): string | null {
   if (c.source === 'chat' && c.conversation_id) return `/talk?conv=${c.conversation_id}`;
   if (c.source === 'mail' && c.email_thread_id) return `/mail?thread=${c.email_thread_id}`;
   if (c.source === 'note' && c.qnote_session_id) return `/notes?session=${c.qnote_session_id}`;
+  if (c.source === 'chatfile' && c.source_file_id) return `/files?file=${c.source_file_id}`;
   if (c.project_id) return `/projects/p/${c.project_id}`;
   return null;
 }
@@ -359,7 +362,7 @@ const CandidateInbox: React.FC<Props> = ({ businessId, myUserId, canSeeAll, memb
           />
           {(items || []).map((c) => {
             const link = sourceLink(c);
-            const srcName = t(`candidate.source.${c.source}`, { defaultValue: { chat: '대화', mail: '메일', note: '회의', project: '프로젝트' }[c.source] }) as string;
+            const srcName = t(`candidate.source.${c.source}`, { defaultValue: { chat: '대화', mail: '메일', note: '회의', chatfile: '대화 파일', project: '프로젝트' }[c.source] }) as string;
             const where = c.source_label || c.project_name;
             return (
               <TaskCandidateCard

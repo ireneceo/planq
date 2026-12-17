@@ -24,7 +24,7 @@ async function runCleanup() {
 
     // 1) 30일 이전 pending → hidden_at 마크 (+ 업무 사건 candidate.expired — 일괄 update 라 모델 훅이 안 타서 여기서 남긴다)
     const hideWhere = { status: 'pending', hidden_at: null, extracted_at: { [Op.lt]: hideCutoff } };
-    const toHide = await TaskCandidate.findAll({ where: hideWhere, attributes: ['id', 'business_id', 'project_id', 'conversation_id', 'email_thread_id', 'qnote_session_id', 'extracted_by_user_id', 'owner_user_id', 'status'], raw: true });
+    const toHide = await TaskCandidate.findAll({ where: hideWhere, attributes: ['id', 'business_id', 'project_id', 'conversation_id', 'email_thread_id', 'qnote_session_id', 'source_file_id', 'extracted_by_user_id', 'owner_user_id', 'status'], raw: true });
     const [hiddenCount] = await TaskCandidate.update(
       { hidden_at: new Date() },
       { where: { ...hideWhere, id: { [Op.in]: toHide.map((r) => r.id) } } }

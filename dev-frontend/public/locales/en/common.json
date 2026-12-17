@@ -1529,6 +1529,7 @@
       "chat": "Chat",
       "mail": "Mail",
       "note": "Meeting",
+      "chatfile": "Chat file",
       "project": "Project"
     },
     "ageToday": "Today",

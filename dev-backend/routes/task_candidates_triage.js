@@ -18,7 +18,7 @@ const { logAudit } = require('../services/auditService');
 const ca = require('../services/candidateAccess');
 const extractor = require('../services/task_extractor');
 
-const FILTERS = ['conversation_id', 'email_thread_id', 'qnote_session_id', 'project_id'];
+const FILTERS = ['conversation_id', 'email_thread_id', 'qnote_session_id', 'source_file_id', 'project_id'];
 
 // 비슷한 업무 — 같은 워크스페이스 ∧ 볼 수 있음 ∧ 남아 있음일 때만(R8). 아니면 null(버튼·경고 줄 없음).
 async function similarOf(user, businessId, c) {

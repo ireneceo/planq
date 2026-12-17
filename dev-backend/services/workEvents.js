@@ -180,7 +180,7 @@ function taskCreatedEvent(task, actor) {
 
 const CAND_RESULT = { registered: 'candidate.sent', merged: 'candidate.merged', rejected: 'candidate.rejected' };
 function candidateSource(c) {
-  return c.email_thread_id ? 'mail' : c.qnote_session_id ? 'note' : c.conversation_id ? 'chat' : 'project';
+  return c.email_thread_id ? 'mail' : c.qnote_session_id ? 'note' : c.source_file_id ? 'chatfile' : c.conversation_id ? 'chat' : 'project';
 }
 function candidateEvents(c, { created = false, actor } = {}) {
   const base = { business_id: c.business_id, project_id: c.project_id, source_type: 'candidate', source_id: c.id, actor };
@@ -277,7 +277,7 @@ async function reconcileAndPurge({ sinceHours = 48 } = {}) {
     }
     const tasks = await sequelize.query('SELECT id, business_id, project_id, client_id, created_by, created_at, source, request_by_user_id, from_candidate_id, recurrence_parent_id FROM tasks WHERE created_at >= :since', { replacements: { since }, type: QueryTypes.SELECT });
     for (const t of tasks) evts.push({ ...taskCreatedEvent(t), actor: { ...sys, actor_user_id: t.created_by } });
-    const cands = await sequelize.query('SELECT id, business_id, project_id, conversation_id, email_thread_id, qnote_session_id, bundle_key, status, extracted_at, extracted_by_user_id, resolved_at, resolved_by_user_id, registered_task_id FROM task_candidates WHERE extracted_at >= :since OR resolved_at >= :since',
+    const cands = await sequelize.query('SELECT id, business_id, project_id, conversation_id, email_thread_id, qnote_session_id, source_file_id, bundle_key, status, extracted_at, extracted_by_user_id, resolved_at, resolved_by_user_id, registered_task_id FROM task_candidates WHERE extracted_at >= :since OR resolved_at >= :since',
       { replacements: { since }, type: QueryTypes.SELECT });
     for (const c of cands) {
       const bid = await candidateBusinessId(c);

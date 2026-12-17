@@ -1529,6 +1529,7 @@
       "chat": "대화",
       "mail": "메일",
       "note": "회의",
+      "chatfile": "대화 파일",
       "project": "프로젝트"
     },
     "ageToday": "오늘",

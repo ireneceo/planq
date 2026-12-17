@@ -38,6 +38,7 @@ async function audienceOf(c) {
     return { users: (await staffIds(th.business_id)).map((r) => r.user_id), businessId: th.business_id };
   }
   if (src === 'note') return { users: [c.extracted_by_user_id, c.owner_user_id], businessId: c.business_id };
+  if (src === 'chatfile') return { users: [c.extracted_by_user_id], businessId: c.business_id };   // 뽑은 사람만 본다
   const businessId = await ca.businessOf(c);
   if (!businessId) return { users: [], businessId: null };
   const admins = (await staffIds(businessId)).filter((r) => r.role !== 'member').map((r) => r.user_id);
@@ -54,10 +55,11 @@ async function emitCandidates(io, cands, event = 'candidate:updated') {
     const seen = new Set();
     for (const c of (cands || []).filter(Boolean)) {
       const src = ca.sourceOf(c);
-      const key = `${src}:${c.email_thread_id || c.qnote_session_id || c.conversation_id || c.project_id}:${src === 'note' ? c.extracted_by_user_id : ''}`;
+      const key = `${src}:${c.email_thread_id || c.qnote_session_id || c.source_file_id || c.conversation_id || c.project_id}:${src === 'note' || src === 'chatfile' ? c.extracted_by_user_id : ''}`;
       const payload = {
         id: c.id, source: src, status: c.status,
         conversation_id: c.conversation_id || null, email_thread_id: c.email_thread_id || null, qnote_session_id: c.qnote_session_id || null,
+        source_file_id: c.source_file_id || null,
       };
       const aud = await audienceOf(c);
       payload.business_id = aud.businessId || null;

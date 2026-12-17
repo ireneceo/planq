@@ -45,5 +45,41 @@
     "taskCopyHead": "Copied to {{n}} {{n, plural(one: task; other: tasks)}} — task copies stay even if you delete this file",
     "chatGone": "It will also disappear from {{n}} {{n, plural(one: chat; other: chats)}}. Restoring from the trash brings it back.",
     "taskCopyStays": "{{n}} {{n, plural(one: copy; other: copies)}} in tasks will stay."
+  },
+  "chatExtract": {
+    "app": {
+      "kakao": "KakaoTalk chat",
+      "whatsapp": "WhatsApp chat"
+    },
+    "summary": "{{n}} messages · {{from}} – {{to}}",
+    "desc": "Finds work we need to do in this chat and adds it as task candidates. Only you see them; you register them yourself.",
+    "open": "Find tasks",
+    "title": "Find tasks in this chat",
+    "me": "My name in the chat",
+    "meNone": "Not selected",
+    "meHint": "Helps tell apart requests made to you. Remembered in this browser only.",
+    "period": "Period",
+    "since": "From",
+    "until": "To",
+    "periodHint": "Messages already checked are skipped. Up to the latest {{n}} at a time.",
+    "privacy": "The chat is sent to AI only to find task candidates. The parsed chat is not stored.",
+    "cancel": "Cancel",
+    "run": "Find",
+    "running": "Finding…",
+    "close": "Close",
+    "go": "View task candidates",
+    "res": {
+      "found": "Found {{n}} task candidates. Register or dismiss them in Needs attention › Task candidates.",
+      "noNew": "Everything in this period was already checked. Export and upload a newer chat to check only new messages.",
+      "noRange": "No messages in this period.",
+      "none": "No tasks found in this chat.",
+      "truncated": "{{n}} older messages were not checked this time. Press again to continue."
+    },
+    "err": {
+      "quota": "This month's AI usage limit is used up.",
+      "tooMany": "Please try again in a moment.",
+      "busy": "Already searching this file. Try again when it finishes.",
+      "generic": "Couldn't find tasks. Please try again."
+    }
   }
 }
