@@ -120,8 +120,16 @@ async function postChatMessage(prep, o = {}) {
     try { if (io) io.to(`business:${conv.business_id}`).emit('conversation:updated', { id: conv.id, status: 'active' }); } catch (e) { console.warn('[conv reactivate emit]', e.message); }
   }
 
-  const meta = o.via ? { via: o.via } : null;
-  const msg = await Message.create({
+  // 비밀값(2026-12-17 · docs/CHAT_SECRET_MESSAGE_DESIGN.md) — o.secret = { value } (라우트 routes/chat_secrets 가 검사 뒤에만 준다).
+  //   메시지(표지만) → 봉인(AAD 에 메시지 번호) → 비밀 행을 한 트랜잭션으로. 실패하면 메시지도 없다(Fable FIX 2). 방송은 커밋 뒤(아래).
+  const secret = o.secret && typeof o.secret.value === 'string' ? o.secret : null;
+  const chatSecret = secret ? require('../chatSecret') : null;
+  let meta = o.via ? { via: o.via } : null;
+  if (secret) meta = chatSecret.withSecretMeta(meta, 'active');
+  const replyTo = o.replyToMessageId
+    ? await require('../messageReply').resolveReplyTo(conv, senderId, o.replyToMessageId)   // 같은 대화 메시지만
+    : null;
+  const createRow = (transaction) => Message.create({
     conversation_id: conv.id,
     sender_id: senderId,
     content: cleaned,
@@ -129,10 +137,15 @@ async function postChatMessage(prep, o = {}) {
     is_ai: false,
     is_internal: internalFlag,
     ...(meta ? { meta } : {}),
-    reply_to_message_id: o.replyToMessageId
-      ? await require('../messageReply').resolveReplyTo(conv, senderId, o.replyToMessageId)   // 같은 대화 메시지만
-      : null,
-  });
+    reply_to_message_id: replyTo,
+  }, transaction ? { transaction } : undefined);
+  const msg = secret
+    ? await require('../../config/database').sequelize.transaction(async (t) => {
+      const row = await createRow(t);
+      await chatSecret.sealForMessage({ businessId: conv.business_id, conversationId: conv.id, messageId: row.id, senderId, value: secret.value }, t);
+      return row;
+    })
+    : await createRow(null);
   await conv.update({ last_message_at: new Date() });
   // 열어 보기만 하던 사람이 말하면 참여자다(2026-10-15 Fable A) — 알림 팬아웃(아래 참여자 조회)보다 먼저.
   await require('../convParticipants').promoteSpeaker(conv.id, senderId, { io });
@@ -185,9 +198,11 @@ async function postChatMessage(prep, o = {}) {
     const wsName = biz?.brand_name || biz?.name || null;
     const { attachmentBody } = require('../outsidePreview');
     const attachHint = (!cleaned && attachmentBody(attachKind, attachCount, 'ko')) ? { kind: attachKind, count: attachCount } : null;
-    const previewBody = attachHint
-      ? (lang) => attachmentBody(attachHint.kind, attachHint.count, lang)
-      : (cleaned.length > 140 ? cleaned.slice(0, 140) + '…' : cleaned);
+    const previewBody = secret
+      ? (lang) => chatSecret.secretPreview({ content: cleaned }, lang)   // 값은 원래 여기 없다 — 빈 알림 대신 «🔒 비밀값 · 설명»(FIX 6)
+      : attachHint
+        ? (lang) => attachmentBody(attachHint.kind, attachHint.count, lang)
+        : (cleaned.length > 140 ? cleaned.slice(0, 140) + '…' : cleaned);
     const link = `${appUrl()}/talk?conv=${conv.id}`;
     // #132 — 알림 표시명은 워크스페이스 표시명 우선(계정명 노출 금지).
     const senderUser = await User.findByPk(senderId, { attributes: ['name'] });
@@ -258,6 +273,9 @@ async function postChatMessage(prep, o = {}) {
       } catch (e) { console.warn('[message translation]', e.message); }
     });
   }
+
+  // 비밀 메시지는 안내방 답·Cue 자동 응답·업무 자동 추출을 타지 않는다(Fable FIX 7) — 설명 번역(위)은 허용.
+  if (secret) return { msg, payload: fullJson };
 
   require('../supportRoom').afterMessageSoon(conv, fullJson, io);   // PlanQ 안내방이면 Cue 답 · 관리자 신호(아니면 아무 일 없음)
 

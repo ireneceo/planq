@@ -565,6 +565,28 @@ export async function editMessage(businessId: number, conversationId: number, me
   });
   return handle<ApiMessage>(res);
 }
+// ── 비밀값으로 보내기 (2026-12-17 · docs/CHAT_SECRET_MESSAGE_DESIGN.md) ──
+//   값은 서버 금고(암호화)에만 — 메시지에는 표지(meta.secret)만. 열 때마다 서버가 기록한다.
+export async function sendSecretMessage(businessId: number, conversationId: number,
+  body: { label: string; value: string; is_internal?: boolean; reply_to_message_id?: number | null }): Promise<ApiMessage> {
+  const res = await apiFetch(`/api/conversations/${businessId}/${conversationId}/secret-messages`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+  });
+  return handle<ApiMessage>(res);
+}
+export async function revealSecret(businessId: number, conversationId: number, messageId: number): Promise<string> {
+  const res = await apiFetch(`/api/conversations/${businessId}/${conversationId}/messages/${messageId}/secret/reveal`, { method: 'POST', cache: 'no-store' });
+  return (await handle<{ value: string }>(res)).value;
+}
+export interface SecretView { user_id: number; name: string | null; viewed_at: string }
+export async function fetchSecretViews(businessId: number, conversationId: number, messageId: number): Promise<SecretView[]> {
+  const res = await apiFetch(`/api/conversations/${businessId}/${conversationId}/messages/${messageId}/secret/views`, { cache: 'no-store' });
+  return (await handle<{ views: SecretView[] }>(res)).views;
+}
+export async function eraseSecret(businessId: number, conversationId: number, messageId: number): Promise<void> {
+  const res = await apiFetch(`/api/conversations/${businessId}/${conversationId}/messages/${messageId}/secret/erase`, { method: 'POST' });
+  await handle<unknown>(res);
+}
 export async function deleteMessage(businessId: number, conversationId: number, messageId: number): Promise<boolean> {
   const res = await apiFetch(`/api/conversations/${businessId}/${conversationId}/messages/${messageId}`, { method: 'DELETE' });
   const j = await res.json().catch(() => null);

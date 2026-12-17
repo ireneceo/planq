@@ -387,5 +387,9 @@
       "form_disabled": "지금은 문의 폼을 받지 않아요.",
       "network": "연결이 불안정해요. 다시 시도해 주세요."
     }
+  },
+  "chat": {
+    "secretAppOnly": "비밀값 — PlanQ 앱에 로그인해야 볼 수 있어요",
+    "secretErased": "비밀값이 지워졌어요"
   }
 }

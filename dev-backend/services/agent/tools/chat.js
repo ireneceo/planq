@@ -140,7 +140,7 @@ async function getChatMessages(p, a) {
   if (a.before_message_id) where.id = { [Op.lt]: a.before_message_id };
   const rows = await Message.findAll({
     where,
-    attributes: ['id', 'sender_id', 'content', 'kind', 'is_ai', 'is_internal', 'created_at', 'is_edited'],
+    attributes: ['id', 'sender_id', 'content', 'kind', 'is_ai', 'is_internal', 'created_at', 'is_edited', 'meta'],
     include: [{ model: User, as: 'sender', attributes: ['id', 'name', 'name_localized', 'is_guest'], required: false }],
     order: [['id', 'DESC']],
     limit: limit + 1,
@@ -176,6 +176,8 @@ async function getChatMessages(p, a) {
       internal_note: !!m.is_internal,
       kind: m.kind,
       attachment_count: counts.get(m.id) || 0,
+      // 비밀값 메시지 — 값은 messages 에 없고 AI 는 열 수 없다(Fable FIX 6). content 는 설명(평문)뿐.
+      ...(require('../../chatSecret').isSecretMessage(m) ? { secret: true, secret_note: 'Secret value — only people can open it in PlanQ.' } : {}),
     };
   });
   const [room] = await roomSummaries(p, [conv]);

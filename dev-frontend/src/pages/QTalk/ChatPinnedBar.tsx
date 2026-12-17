@@ -53,7 +53,7 @@ const ChatPinnedBar: React.FC<Props> = ({ pinnedMessages, canPin, onJump, onUnpi
             {pinnedMessages.map((m) => (
               <PinnedItem key={m.id} type="button" onClick={() => onJump(m.id)}>
                 <PinnedSender>{m.sender_name}</PinnedSender>
-                <PinnedBody>{m.announcement?.title || m.body || (m.attachments?.length ? t('preview.attachments', { defaultValue: '[첨부 {{count}}개]', count: m.attachments.length }) : '')}</PinnedBody>
+                <PinnedBody>{m.announcement?.title || (m.secret ? `🔒 ${m.body || t('secret.chipShort', '비밀값')}` : '') || m.body || (m.attachments?.length ? t('preview.attachments', { defaultValue: '[첨부 {{count}}개]', count: m.attachments.length }) : '')}</PinnedBody>
                 <PinnedTime>{formatTime(m.pinned_at || m.created_at)}</PinnedTime>
                 {canPin && (
                   <PinnedUnpinBtn

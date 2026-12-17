@@ -1,5 +1,7 @@
 const express = require('express');
 const router = express.Router();
+// 채팅 비밀값 문(보내기·열기·열람 기록·지우기) — 꼬리가 고유하다(secret-messages · /secret/*). docs/CHAT_SECRET_MESSAGE_DESIGN.md
+router.use(require('./chat_secrets'));
 const { Op } = require('sequelize');
 const { Conversation, ConversationParticipant, Message, User, Client, Business, Project, ProjectMember, BusinessMember } = require('../models');
 const { sequelize } = require('../config/database');
@@ -185,7 +187,8 @@ router.get('/:businessId', authenticateToken, attachWorkspaceScope(), async (req
                      ELSE COALESCE(NULLIF(bm.name, ''), u.name) END AS sender_name,
                 CASE WHEN u.is_guest = 1 THEN NULL
                      ELSE COALESCE(bm.name_localized, u.name_localized) END AS sender_name_localized,
-                (SELECT COUNT(*) FROM message_attachments ma WHERE ma.message_id = m1.id AND ma.deleted_at IS NULL) AS att_count
+                (SELECT COUNT(*) FROM message_attachments ma WHERE ma.message_id = m1.id AND ma.deleted_at IS NULL) AS att_count,
+                JSON_EXTRACT(m1.meta, '$.secret.v') AS secret_v
            FROM messages m1
            INNER JOIN (
              -- ★ MAX(id). created_at 으로 잡으면 **같은 초에 쓴 메시지가 여럿일 때 동점**이 나서
@@ -203,6 +206,8 @@ router.get('/:businessId', authenticateToken, attachWorkspaceScope(), async (req
       );
       for (const r of lastRows) {
         let preview = (r.content || '').trim();
+        // 비밀값 메시지 — 설명만 있거나 비어 있어도 «🔒 비밀값» 으로 보이게(값은 원래 messages 에 없다 · Fable FIX 6)
+        if (r.secret_v != null && Number(r.secret_v) === 1) preview = require('../services/chatSecret').secretPreview({ content: preview }, req.user?.language);
         if (!preview) {
           if (r.kind === 'card') preview = '[카드]';
           else if (Number(r.att_count) > 0) preview = Number(r.att_count) === 1 ? '[첨부 1개]' : `[첨부 ${r.att_count}개]`;
@@ -1164,7 +1169,13 @@ router.put('/:businessId/:id/messages/:msgId', authenticateToken, attachWorkspac
     if (Number(msg.sender_id) !== Number(req.user.id)) return errorResponse(res, 'only_sender_can_edit', 403);
 
     const content = String(req.body?.content || '').trim();
-    if (!content) return errorResponse(res, 'empty_content', 400);
+    const isSecretMsg = require('../services/chatSecret').isSecretMessage(msg);
+    if (!content && !isSecretMsg) return errorResponse(res, 'empty_content', 400);
+    // 비밀값 메시지는 설명만 고친다(값·표지 불변) — 설명은 모두에게 보이므로 비밀처럼 보이면 거절(Fable FIX 8·9)
+    if (isSecretMsg && content) {
+      const v = require('../services/chatSecret').validateLabel(content);
+      if (!v.ok) return errorResponse(res, v.code, 400, v.code);
+    }
     await msg.update({ content, is_edited: true, edited_at: new Date() });
     // 원본 휴지통으로 숨긴 첨부만 있던 메시지에 본문이 생기면 «고객에게 숨김» 깃발을 다시 맞춘다(Fable 게이트 B1)
     if (msg.meta && msg.meta.att_trashed) { await require('../services/chatAttachmentTrash').refreshMessageFlags([msg.id]); await msg.reload(); }
@@ -1204,7 +1215,16 @@ router.delete('/:businessId/:id/messages/:msgId', authenticateToken, attachWorks
     if (!isSender && !isOwner) return errorResponse(res, 'forbidden_delete', 403);
 
     // 마스킹 (CLAUDE.md 운영 정책): is_deleted=true, content/첨부 DB 유지. UI 가 '삭제된 메시지' 처리.
-    await msg.update({ is_deleted: true, deleted_at: new Date(), pinned_at: null });
+    // 비밀값 메시지면 값도 같은 트랜잭션에서 지운다(Fable ⑦) — 마스킹 정책은 본문을 DB 에 남기지만 비밀값은 남기지 않는다.
+    const chatSecret = require('../services/chatSecret');
+    if (chatSecret.isSecretMessage(msg)) {
+      await require('../config/database').sequelize.transaction(async (t) => {
+        await chatSecret.eraseForMessage(msg, { userId: req.user.id, transaction: t });
+        await msg.update({ is_deleted: true, deleted_at: new Date(), pinned_at: null }, { transaction: t });
+      });
+    } else {
+      await msg.update({ is_deleted: true, deleted_at: new Date(), pinned_at: null });
+    }
 
     const io = req.app.get('io');
     if (io) io.to(`conv:${conv.id}`).emit('message:deleted', { id: msg.id, conversation_id: conv.id });
@@ -1471,6 +1491,8 @@ router.delete('/:businessId/:id', authenticateToken, checkBusinessAccess, async 
          WHERE m.conversation_id = :cid`,
         { replacements: { cid: convId }, transaction: t }
       );
+      // 1-c. message_secrets(비밀값 암호문) — FK CASCADE 가 있어도 명시 삭제(FK 없이 만들어진 환경 대비 · Fable 완료 검증 1차 FAIL).
+      await require('../models').MessageSecret.destroy({ where: { conversation_id: convId }, transaction: t });
       // 2. messages
       await Message.destroy({ where: { conversation_id: convId }, transaction: t });
       //    Cue 초안 고침 기록(학습 재료 — 원문이 들어 있다)도 대화와 같이 지운다(2026-12-05 · Fable 차단 6)

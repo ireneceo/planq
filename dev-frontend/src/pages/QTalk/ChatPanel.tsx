@@ -34,6 +34,8 @@ import SignatureLinkModal from '../../components/QTalk/SignatureLinkModal';
 import FilePicker, { type FilePickerResult } from '../../components/Common/FilePicker';
 import SendNameCardModal from '../../components/NameCard/SendNameCardModal';
 import SendProfileCardModal from './SendProfileCardModal';
+import SecretSendModal from './SecretSendModal';
+import SecretChip from './SecretChip';
 import ProfileCardBubble from './ProfileCardBubble';
 import InvoiceRefBubble from './InvoiceRefBubble';
 import { getProfileCardRoom, type ProfileCardRoom } from '../../services/profileCards';
@@ -984,8 +986,16 @@ const ChatPanel: React.FC<Props> = ({
   useEffect(() => {
     if (sharedStaged && !input.trim() && stagedExistingIds.length === 0) setSharedStaged(false);
   }, [sharedStaged, input, stagedExistingIds.length]);
-  const secretGuard = useSecretSendGuard(!isClient);
-  // 비밀처럼 보이면 한 번 알리고 «그대로 보내기» 로 이어 보낸다(설계 PLATFORM_SECURITY_DESIGN §5 ①)
+  // 비밀값으로 보내기 창(docs/CHAT_SECRET_MESSAGE_DESIGN.md) — 안내창에서 넘어오면 그 글로 설명·값을 미리 나눈다.
+  const [secretSend, setSecretSend] = useState<{ text: string } | null>(null);
+  const secretRoomOk = !!activeConv && activeConv.channel_type !== 'platform';
+  const openSecretFromInput = (text: string) => {
+    // 원문 초안을 바로 지운다 — 비밀이 입력칸·초안 저장(localStorage)에 남지 않게(Fable FIX 10)
+    putInput('');   // 입력칸 + 그 방 초안을 같이 비운다
+    setSecretSend({ text });
+  };
+  const secretGuard = useSecretSendGuard(!isClient, secretRoomOk ? openSecretFromInput : undefined);
+  // 비밀처럼 보이면 한 번 알리고 «비밀값으로 보내기»·«그대로 보내기» 를 준다(설계 PLATFORM_SECURITY_DESIGN §5 ①②)
   const handleSend = () => { if (secretGuard.check(input, sendNow)) sendNow(); };
   const sendNow = () => {
     setSharedStaged(false);
@@ -2236,6 +2246,11 @@ const ChatPanel: React.FC<Props> = ({
                 })()
               )}
               {!isDeleted && m.card?.note && <CardNote>{m.card.note}</CardNote>}
+              {/* 비밀값 칩은 말풍선 밖(밝은 바탕)에 그린다 — onDark 를 주지 않는다 */}
+              {!isDeleted && m.secret && businessId && (
+                <SecretChip businessId={Number(businessId)} conversationId={m.conversation_id} messageId={m.id} state={m.secret.state}
+                  mine={!!isSender} staff={!isClient} admin={isOwnerOrAdmin || user?.business_role === 'admin'} />
+              )}
 
               {!isDeleted && m.attachments && m.attachments.length > 0 && (() => {
                 // 같은 메시지의 이미지 첨부만 갤러리로 묶음 — 한 이미지 클릭 후 ← → 로 이동 가능
@@ -2731,6 +2746,17 @@ const ChatPanel: React.FC<Props> = ({
                 ),
                 onClick: () => setFilePickerOpen(true),
               },
+              ...(businessId && activeConversationId && secretRoomOk ? [{
+                key: 'secret',
+                label: t('secret.menu', '비밀값 보내기') as string,
+                testId: 'chat-plus-secret',
+                icon: (
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                    <rect x="4" y="11" width="16" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" />
+                  </svg>
+                ),
+                onClick: () => setSecretSend({ text: '' }),
+              }] : []),
               ...(!isClient && businessId && activeConversationId ? [{
                 key: 'card',
                 label: t('cards:sendCard.button') as string,
@@ -2908,6 +2934,13 @@ const ChatPanel: React.FC<Props> = ({
           businessId={Number(businessId)}
           conversationId={Number(activeConversationId)}
         />
+      )}
+      {businessId && activeConversationId && secretSend && (
+        <SecretSendModal open onClose={() => setSecretSend(null)} businessId={Number(businessId)} conversationId={Number(activeConversationId)}
+          initialText={secretSend.text} staff={!isClient}
+          customerEars={!!activeConv && (activeConv.channel_type === 'customer' || !!activeConv.client)}
+          replyToMessageId={replyTarget ? replyTarget.id : null}
+          onSent={() => { setReplyTarget(null); pinBottomRef.current = true; scrollToBottom(); }} />
       )}
       {businessId && activeConversationId && profileOpen && (
         <SendProfileCardModal open onClose={() => setProfileOpen(false)} businessId={Number(businessId)}

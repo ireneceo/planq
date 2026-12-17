@@ -387,5 +387,9 @@
       "form_disabled": "This form is not accepting inquiries right now.",
       "network": "Connection problem. Please try again."
     }
+  },
+  "chat": {
+    "secretAppOnly": "Secret value — log in to PlanQ to view it",
+    "secretErased": "Secret erased"
   }
 }

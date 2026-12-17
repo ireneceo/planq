@@ -583,6 +583,10 @@ sync_database() {
   # 무료 «내 업무 점검» 결과 표 work_check_snapshots(2026-12-11 · docs/diagnosis/WORK_CHECK_DESIGN.md) — ★ sync-database **앞**(Fable 완료 검증 FAIL 실측):
   #   sync 가 models/WorkCheckSnapshot.js 로 먼저 만들면 FK CASCADE·인덱스 없는 표가 된다(member_roles 와 같은 계열). 스크립트는 빠진 FK·인덱스를 채우기도 한다(이중 방어).
   prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-work-check.js 2>&1 | tail -4"
+  # 2026-12-17 채팅 «비밀값으로 보내기» — message_secrets 표(멱등). ★ sync-database.js 앞 — 모델 sync 가 먼저 만들면
+  #   FK(CASCADE) 4개가 빠져 방을 지워도 암호문이 남는다(Fable 완료 검증 1차 FAIL). 늦게 돌아도 스크립트가 빠진 FK 를 채운다.
+  prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-message-secrets.js 2>&1 | grep -E 'migrate-message-secrets' | tail -3" \
+    || error "message_secrets 표 만들기 실패 — node scripts/migrate-message-secrets.js"
   # 2026-12-14 매일 아침 요약 — 두 알림 표 event_kind 끝 'daily_brief' + daily_brief_sends 표 + «업무» 를 종·푸시에서 꺼 둔 사람은 요약도 꺼 둠
   #   + 표가 비어 있으면(첫 배포) 오늘 skipped_rollout(옛 정기업무 알림이 이미 간 날 두 번 안 가게). 멱등.
   #   ★ sync-database **앞**(Fable 완료 검증 FAIL 실측 — sync 가 모델로 먼저 만들면 UNIQUE 가 빠져 «하루 한 번» 이 무너진다; 스크립트도 빠진 인덱스를 채운다).

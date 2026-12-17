@@ -96,7 +96,47 @@
     return false;
   }
 
-  var api = { MASK: MASK, maskText: maskText, looksSecret: looksSecret };
+  /** 안내창에서 «비밀값으로 보내기» 로 넘어갈 때 설명·값을 미리 나눈다 — { label, value }.
+   *  비밀 조각(라벨 뒤 값 · 키 모양 · 주민번호 · 룬 통과 카드번호) 하나만 값으로 빼고 나머지 글은 설명으로.
+   *  조각이 둘 이상이거나 못 찾으면 전체를 값으로(설명은 빈 칸) — 비밀을 설명에 남기는 쪽으로 틀리지 않는다(Fable FIX 11). */
+  function splitSecret(text) {
+    var src = typeof text === 'string' ? text.trim() : '';
+    if (!src) return { label: '', value: '' };
+    var hits = [];
+    var m = labeledForWarn().exec(src);
+    if (m) {
+      // 값 = 라벨·구분자(: = 은 는 이 가) 뒤 마지막 덩어리
+      var vm = /(?:^|[\s:="'\u201c]|은|는|이|가)((?=[^\s"'\u201d\n:=]*\d)[^\s"'\u201d\n:=]{4,})$/.exec(m[0]);
+      if (vm) hits.push({ start: m.index + m[0].length - vm[1].length, end: m.index + m[0].length });
+    }
+    var shapes = keyShapes();
+    for (var i = 0; i < shapes.length; i += 1) {
+      var r; var re = shapes[i];
+      while ((r = re.exec(src)) !== null) hits.push({ start: r.index, end: r.index + r[0].length });
+    }
+    var rr; var res = residentShape();
+    while ((rr = res.exec(src)) !== null) hits.push({ start: rr.index, end: rr.index + rr[0].length });
+    var cr; var cre = cardShape();
+    while ((cr = cre.exec(src)) !== null) {
+      var dg = cr[0].replace(/\D/g, '');
+      if (dg.length >= 13 && dg.length <= 19 && luhnOk(dg)) hits.push({ start: cr.index, end: cr.index + cr[0].replace(/\s+$/, '').length });
+    }
+    // 겹친 조각은 하나로
+    hits.sort(function (a, b) { return a.start - b.start; });
+    var merged = [];
+    for (var k = 0; k < hits.length; k += 1) {
+      var last = merged[merged.length - 1];
+      if (last && hits[k].start < last.end) last.end = Math.max(last.end, hits[k].end);
+      else merged.push({ start: hits[k].start, end: hits[k].end });
+    }
+    if (merged.length !== 1) return { label: '', value: src };
+    var value = src.slice(merged[0].start, merged[0].end).trim();
+    var label = (src.slice(0, merged[0].start) + ' ' + src.slice(merged[0].end)).replace(/\s+/g, ' ').replace(/[\s:=]+$/, '').trim();
+    if (!value || looksSecret(label)) return { label: '', value: src };
+    return { label: label, value: value };
+  }
+
+  var api = { MASK: MASK, maskText: maskText, looksSecret: looksSecret, splitSecret: splitSecret };
   if (typeof module === 'object' && module && module.exports) module.exports = api;
   else root.PqSecretPatterns = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

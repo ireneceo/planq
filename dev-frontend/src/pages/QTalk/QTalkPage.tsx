@@ -152,6 +152,13 @@ function apiConversationToMock(c: qtalkApi.ApiConversation): MockConversation {
 const isRejectedCueDraft = (m: qtalkApi.ApiMessage) => !!m.is_ai && (m.ai_draft_approved === false || (m.ai_draft_approved as unknown) === 0);
 const mapVisibleMessages = (list: qtalkApi.ApiMessage[]) => list.filter((m) => !isRejectedCueDraft(m)).map(apiMessageToMock);
 
+/** 비밀값 표지(meta.secret) — 값은 없다. docs/CHAT_SECRET_MESSAGE_DESIGN.md */
+function secretOf(m: qtalkApi.ApiMessage): { state: 'active' | 'erased' } | null {
+  const s = (m.meta as { secret?: { v?: number; state?: string } } | null | undefined)?.secret;
+  if (!s || Number(s.v) !== 1) return null;
+  return { state: s.state === 'erased' ? 'erased' : 'active' };
+}
+
 function apiMessageToMock(m: qtalkApi.ApiMessage): MockMessage {
   // Cue AI 메시지 + draft 미승인 → cue_draft 카드 표시.
   // 백엔드와 같은 정의를 쓴다 (routes/conversations.js: is_ai && ai_mode_used='draft' && approved!==true).
@@ -229,7 +236,9 @@ function apiMessageToMock(m: qtalkApi.ApiMessage): MockMessage {
       return a ? { title: String(a.title || '') } : null;
     })(),
     forwarded: m.kind === 'text' && !!(m.meta as { forwarded?: boolean } | null | undefined)?.forwarded,
-    forwardable: m.kind === 'text' && !m.is_deleted && !m.is_internal && !(m.is_ai && m.ai_mode_used === 'draft' && !m.ai_draft_approved),
+    // 비밀값 메시지 — 서버(services/messageForward)와 같은 식으로 전달 불가
+    forwardable: m.kind === 'text' && !m.is_deleted && !m.is_internal && !(m.is_ai && m.ai_mode_used === 'draft' && !m.ai_draft_approved) && !secretOf(m),
+    secret: secretOf(m),
     system: m.kind === 'system'
       ? (((m.meta as { system?: import('./types').SystemLineMeta } | null | undefined)?.system) || { type: 'unknown' })
       : null,
@@ -719,6 +728,14 @@ const QTalkPage: React.FC<QTalkPageProps> = ({ embedded = false, initialConvId =
     });
 
     // 메시지 업데이트 (Draft 승인/거절 + 사이클 N+16-E 수정)
+    // 비밀값 표지 신호(번호·상태만 — docs/CHAT_SECRET_MESSAGE_DESIGN.md) — 지우면 열린 값도 그 자리에서 닫힌다(SecretChip)
+    on('message:secret', (p: { id: number; conversation_id: number; state: 'active' | 'erased' }) => {
+      setMessages((prev) => {
+        const arr = prev[p.conversation_id];
+        if (!arr) return prev;
+        return { ...prev, [p.conversation_id]: arr.map((m) => (m.id === p.id ? { ...m, secret: { state: p.state === 'erased' ? 'erased' : 'active' } } : m)) };
+      });
+    });
     on('message:updated', (msg: qtalkApi.ApiMessage) => {
       // 거절·자동 정리된 Cue 초안 — 자리째 뺀다(빈 줄로 바꿔 끼우지 않는다). 자동 정리는 신호만 온다(본문 없음 · services/cueDrafts).
       if (isRejectedCueDraft(msg)) {

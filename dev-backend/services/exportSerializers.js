@@ -261,11 +261,12 @@ async function exportConversations(ctx) {
     // 대화 하나씩 메시지를 1,000행씩 — 한 대화에 수만 줄이 있어도 메모리에 다 올리지 않는다
     for (const convId of ids) {
       for await (const msgs of chunks(m.Message, { conversation_id: convId },
-        ['id', 'conversation_id', 'sender_id', 'kind', 'content', 'is_ai', 'is_internal', 'is_edited', 'is_deleted', 'reply_to_message_id', 'createdAt'])) {
+        ['id', 'conversation_id', 'sender_id', 'kind', 'content', 'is_ai', 'is_internal', 'is_edited', 'is_deleted', 'reply_to_message_id', 'createdAt', 'meta'])) {
         maskDeletedMessages(msgs);
         for (const g of msgs) {
           await tM.write({ id: g.id, conversation_id: g.conversation_id || convId, sender: g.is_ai ? 'Cue' : ctx.who(g.sender_id), kind: g.kind,
-            content: g.content, is_ai: g.is_ai, is_internal: g.is_internal, is_edited: g.is_edited, is_deleted: !!g.is_deleted,
+            // 비밀값 메시지 — 값은 messages 에 없고 내보내지 않는다(설명 + 꼬리표 · Fable FIX 6)
+            content: require('./chatSecret').isSecretMessage(g) && !g.is_deleted ? [g.content, require('./chatSecret').secretPlaceholder(ctx.lang)].filter(Boolean).join(' ') : g.content, is_ai: g.is_ai, is_internal: g.is_internal, is_edited: g.is_edited, is_deleted: !!g.is_deleted,
             reply_to_message_id: g.reply_to_message_id, created_at: ts(g, 'created_at') });
         }
       }

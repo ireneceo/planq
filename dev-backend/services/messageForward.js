@@ -82,6 +82,8 @@ async function forwardMessages(req) {
     order: [['created_at', 'ASC'], ['id', 'ASC']],
   });
   if (msgs.length !== ids.length) throw new ForwardError(404, 'message_not_found');
+  // 비밀값 메시지는 전달하지 않는다 — 설명만 복사된 가짜 사본이 생기고, 값 사본이 생기면 열람 범위가 바뀐다(Fable FIX 8)
+  if (msgs.some((m) => require('./chatSecret').isSecretMessage(m))) throw new ForwardError(409, 'secret_not_forwardable');
   if (msgs.some((m) => !isForwardableMessage(m))) throw new ForwardError(400, 'not_forwardable');
 
   // 6. 첨부 — 파일 연결 첨부는 ① 내가 볼 수 있는 파일 ② 보안등급 general 만. 하나라도 걸리면 전체를 안 보낸다.

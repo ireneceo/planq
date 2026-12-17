@@ -31,6 +31,8 @@ export type GuestMsg = {
   id: number; content: string; created_at: string; is_mine: boolean; sender_name: string | null;
   kind?: string; card?: GuestCard | null;
   attachments?: GuestAttachment[];
+  /** 비밀값 메시지 표지 — 링크로는 열 수 없다(docs/CHAT_SECRET_MESSAGE_DESIGN.md v1) */
+  secret?: { state: 'active' | 'erased' } | null;
 };
 
 type Props = {
@@ -265,6 +267,13 @@ export default function GuestChatPanel({ token, canWrite, active = true, onGone,
               ) : (
                 m.content ? <Text>{m.content}</Text> : null
               )}
+              {m.secret && (
+                <SecretNote data-testid={`guest-secret-${m.id}`}>
+                  🔒 {m.secret.state === 'erased'
+                    ? t('chat.secretErased', '비밀값이 지워졌어요')
+                    : t('chat.secretAppOnly', '비밀값 — PlanQ 앱에 로그인해야 볼 수 있어요')}
+                </SecretNote>
+              )}
               {!!m.attachments?.length && (
                 <MessageAttachments token={token} items={m.attachments} mine={m.is_mine} onNeedLogin={onNeedLogin} />
               )}
@@ -359,6 +368,7 @@ const Bubble = styled.div<{ $mine: boolean; $pending?: boolean }>`
 `;
 const Who = styled.div`font-size:0.75rem;font-weight:700;color:#64748b;margin-bottom:2px;`;
 const Text = styled.div`font-size:0.875rem;line-height:1.55;white-space:pre-wrap;word-break:break-word;`;
+const SecretNote = styled.div`margin-top:4px;font-size:0.8125rem;font-weight:600;opacity:0.85;`;
 const Empty = styled.div`margin:auto;color:#94a3b8;font-size:0.875rem;`;
 const Foot = styled.div<{ $column: boolean }>`
   background:#fff;border-top:1px solid #e2e8f0;padding:10px 20px;padding-bottom:calc(10px + env(safe-area-inset-bottom));

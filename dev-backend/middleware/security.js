@@ -179,6 +179,8 @@ const sqlInjectionPatterns = [
   /exec(\s|\+)+(s|x)p\w+/i                                  // exec sp_/xp_
 ];
 
+const SECRET_VALUE_PATH = /^\/api\/conversations\/\d+\/\d+\/secret-messages\/?$/;
+
 const sqlInjectionProtection = (req, res, next) => {
   const checkValue = (value, path) => {
     if (typeof value === 'string') {
@@ -201,8 +203,12 @@ const sqlInjectionProtection = (req, res, next) => {
     }
   }
 
+  // 채팅 비밀값(2026-12-17 · docs/CHAT_SECRET_MESSAGE_DESIGN.md Fable FIX 1) — 비밀번호는 «' or '» 같은 모양일 수 있고,
+  //   여기서 걸리면 값 앞 50자가 로그에 평문으로 남는다. 그 값은 DB 에 바인딩·암호화로만 들어가므로 이 검사에서 뺀다(다른 칸은 그대로 본다).
+  const secretValueExempt = req.method === 'POST' && SECRET_VALUE_PATH.test(req.path || req.originalUrl || '');
   if (req.body && typeof req.body === 'object') {
     for (const [key, value] of Object.entries(req.body)) {
+      if (secretValueExempt && key === 'value') continue;
       if (checkValue(value, `body.${key}`)) {
         return res.status(400).json({
           success: false,

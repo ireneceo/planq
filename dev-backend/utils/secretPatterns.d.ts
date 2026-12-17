@@ -3,5 +3,6 @@ declare const api: {
   MASK: string;
   maskText(text: string): { text: string; masked: number };
   looksSecret(text: string | null | undefined): boolean;
+  splitSecret(text: string | null | undefined): { label: string; value: string };
 };
 export default api;

@@ -114,7 +114,23 @@ function judgeCells(values, columns, kind, aad) {   // 자리에 안 묶인 옛 
     if (!have.has(key)) { console.log(`- ${key}: DB 에 칸 없음(건너뜀)`); continue; }
     const c = { sealed: 0, sealedOld: 0, legacy: 0, plain: 0, fail: 0, written: 0 };
 
-    if (e.how === 'cells') {
+    if (e.how === 'msgSecret') {
+      // 채팅 비밀값(services/chatSecret) — 처음부터 pq1(vault). 평문 행은 있을 수 없다 → 세기만, 회전·되돌리기만 쓴다.
+      const chatSecret = require('../services/chatSecret');
+      const [rows] = await sequelize.query(`SELECT id, business_id biz, conversation_id conv, message_id msg, \`${col}\` v FROM \`${table}\` WHERE \`${col}\` IS NOT NULL`);
+      for (const row of rows) {
+        const a = chatSecret.aad(row.biz, row.conv, row.msg);
+        if (!keyring.isSealed(row.v)) { c.fail += 1; fails.push(`${key}#${row.id}(not pq1)`); continue; }
+        let plain; try { plain = keyring.open(row.v, 'vault', a); } catch (err) { c.fail += 1; fails.push(`${key}#${row.id}(${err.message})`); continue; }
+        const old = keyring.keyIdOf(row.v) !== keyring.currentKeyId();
+        c[old ? 'sealedOld' : 'sealed'] += 1;
+        if ((MODE === 'rotate' || MODE === 'apply') && old) {
+          const [, meta] = await sequelize.query(`UPDATE \`${table}\` SET \`${col}\` = :v WHERE id = :id AND \`${col}\` = :old`,
+            { replacements: { v: keyring.seal(plain, 'vault', a), id: row.id, old: row.v } });
+          if (affected(meta)) c.written += 1; else c.skipped = (c.skipped || 0) + 1;
+        }
+      }
+    } else if (e.how === 'cells') {
       const sql = e.cells === 'kb'
         ? `SELECT id, \`${col}\` v, custom_columns cols, business_id biz FROM \`${table}\` WHERE \`${col}\` IS NOT NULL`
         : `SELECT r.id, r.\`${col}\` v, q.columns cols, q.business_id biz, q.id qid FROM q_record_rows r JOIN q_records q ON q.id = r.q_record_id`;

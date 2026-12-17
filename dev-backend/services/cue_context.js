@@ -156,11 +156,16 @@ async function getConversationHistory(conversationId, limit = HISTORY_TURN_LIMIT
     // ★ 고객이 실제로 본 글만 — 미승인·거절 Cue 초안은 «Cue 가 한 말» 이 아니다(2026-11-25: 거절한 말을 Cue 가
     //   자기가 한 말로 읽고 이어 갔다). 고객 술어 한 벌을 그대로 쓴다(삭제·내부 메모는 원래도 뺐다).
     where: { conversation_id: conversationId, ...require('../utils/messageVisibility').CLIENT_VISIBLE_MESSAGE_WHERE },
-    attributes: ['id', 'sender_id', 'content', 'is_ai', 'created_at'],
+    attributes: ['id', 'sender_id', 'content', 'is_ai', 'created_at', 'meta'],
     include: [{ model: User, as: 'sender', attributes: ['id', 'name'], required: false }],
     order: [['created_at', 'DESC']],
     limit,
   });
+  // 비밀값 메시지 — 값은 messages 에 없다. Cue 에는 «[비밀값]» 꼬리표로만(Fable FIX 7).
+  const chatSecret = require('./chatSecret');
+  for (const m of msgs) {
+    if (chatSecret.isSecretMessage(m)) m.content = chatSecret.secretPreview({ content: m.content }, 'ko').replace('🔒 비밀값', '[비밀값]');
+  }
   // 화자 역할(직원/고객) — 이름만으로는 직원 말과 고객 말이 갈리지 않아 Cue 가 «직원이 이미 답한 것» 을 몰랐다(2026-11-25 Fable B2 축소판).
   if (businessId && msgs.length) {
     const ids = [...new Set(msgs.filter((m) => !m.is_ai && m.sender_id).map((m) => m.sender_id))];

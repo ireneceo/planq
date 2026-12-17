@@ -34,6 +34,8 @@ const serializeMessage = (m, guestUserId, cardState, partyNames) => ({
   content: m.content,
   created_at: m.created_at,
   is_mine: m.sender_id === guestUserId,
+  // 비밀값 메시지 — 게스트는 열 수 없다(v1, Fable ④). 표지만 내려 «앱에서만 볼 수 있는 비밀값» 으로 보이게.
+  secret: require('../services/chatSecret').isSecretMessage(m) ? { state: require('../services/chatSecret').secretState(m) } : null,
   // 카드(청구서·문서·업무…) — **주소는 넣지 않는다.** 누를 때 서버가 302 로만 준다.
   //   meta.share_url 은 발급 당시 스냅샷이라 이미 죽어 있는 경우가 많다(운영 8건 중 5건).
   card: m.kind === 'card' && cardState

@@ -1,5 +1,11 @@
 # Fable 게이트 대기열 → **판정 기록 보관소** (2026-10-08 부터)
 
+## 2026-12-17 채팅 «비밀값으로 보내기» (방 3b6d4a24)
+- 설계 DESIGN-FIX(결정 ①–⑦ · FIX 1–13) → `docs/CHAT_SECRET_MESSAGE_DESIGN.md` §8.
+- 완료 검증 1차 FAIL: 운영 배포에서 sync-database.js 가 모델로 표를 먼저 만들어 FK CASCADE 4개가 빠짐 → 방 하드 삭제 때 암호문 고아(FIX 13 위반).
+- 2차 PASS: 마이그레이션 슬롯을 sync 앞으로 · 스크립트가 빠진 FK 채움(dev DROP→채움→skip 실측) · 방 삭제 트랜잭션에 message_secrets 명시 삭제(FK 없는 상태 1→0 실측) · 설명 수정은 validateLabel · 열람 감사 await(실패 시 값 안 줌 503). 실호출 40/40 · 브라우저 3폭+고객 36/36.
+- 비차단(범위 밖): login_codes 마이그레이션도 sync 뒤 · 고객이 참여자로만 있는 그룹 방은 «고객 포함/직원만» 선택이 안 뜸 · 내부 메모 비밀 삭제 신호가 conv: 방으로만(기존) · conversations.js 밖 새 삭제 길이 생기면 값 지우기 같이 · FK 채우기는 삭제 규칙까지는 안 봄.
+
 ## 2026-12-17 메신저 대화 → 업무 ①: 전 출처 추출 울타리 + 대화 내보내기 파일 → 업무 후보 (방 157e1c44)
 - 설계 DESIGN-FIX(차단 6) → `docs/messenger-integration/STEP2_INBOUND_FOUNDATION_DESIGN.md` §11 반영 → 구현 b90e1a9d7·ce8f7f105.
 - 완료 검증 1차 FAIL: ① callLLM 이 실패해도 throw 안 하고 fallback 을 줘 실패 묶음 줄이 «본 줄» 원장에 적힘(재현 4/4 → 다시 누르면 영구 0건) ② 새 카나리 러너 미등록(가드 빨강).

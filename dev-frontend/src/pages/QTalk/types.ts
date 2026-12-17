@@ -202,6 +202,8 @@ export interface MockMessage {
   forwardable?: boolean;
   // 시스템 안내줄(kind='system' — «A님이 B님을 초대했어요») — 서버 meta.system. 있으면 가운데 회색 한 줄로만 그린다(docs/CHAT_JOIN_NOTICE_DESIGN.md).
   system?: SystemLineMeta | null;
+  /** 비밀값 메시지 표지 — 값은 없다(누를 때 서버에서 읽는다). docs/CHAT_SECRET_MESSAGE_DESIGN.md */
+  secret?: { state: 'active' | 'erased' } | null;
 }
 
 export interface SystemLineMeta {

@@ -235,6 +235,7 @@ const ClientInteraction = require('./ClientInteraction');
 const RefreshToken = require('./RefreshToken');
 const EphemeralToken = require('./EphemeralToken');
 const LoginCode = require('./LoginCode');
+const MessageSecret = require('./MessageSecret');   // 채팅 비밀값 금고(2026-12-17)
 const ApiToken = require('./ApiToken');
 const WidgetToken = require('./WidgetToken');
 const AgentClient = require('./AgentClient');
@@ -940,6 +941,7 @@ module.exports = {
   RefreshToken,
   EphemeralToken,
   LoginCode,
+  MessageSecret,
   ApiToken,
   WidgetToken,
   AgentClient,

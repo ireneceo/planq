@@ -1012,6 +1012,47 @@
     "message": "Anything you type here is visible to everyone in this room and is saved as part of the conversation.",
     "messageStaff": "Anything you type here is visible to everyone in this room and is saved as part of the conversation.\nPut passwords and API keys in a Q info \"Secret\" field instead — they're stored encrypted, and every view is logged.",
     "sendAnyway": "Send as is",
-    "edit": "Edit"
+    "edit": "Edit",
+    "messageSecret": "Anything you type here is visible to everyone in this room and is saved as part of the conversation.\nWith \"Send as a secret\", the value is encrypted and stored separately, shown only when tapped, and every view is recorded.",
+    "sendSecret": "Send as a secret"
+  },
+  "secret": {
+    "menu": "Send a secret",
+    "sendTitle": "Send a secret",
+    "cancel": "Cancel",
+    "send": "Send",
+    "labelField": "Description (optional)",
+    "labelPlaceholder": "e.g. Server admin password",
+    "labelHint": "Don't put the secret in the description — everyone can see it.",
+    "valueField": "Secret value",
+    "showValue": "Show",
+    "hideValue": "Hide",
+    "audience": "Who can open it?",
+    "audienceAll": "Including the client — everyone in this room",
+    "audienceStaff": "Staff only — send as an internal note",
+    "info": "The value is encrypted and stored separately, and shown only when someone taps it. Anyone who can see this room can open it, and every view is recorded.",
+    "chip": "Secret · tap to view",
+    "chipTitle": "Tap to show it. Each view is recorded.",
+    "hide": "Hide",
+    "copy": "Copy",
+    "copied": "Copied",
+    "views": "View history",
+    "viewsTitle": "Secret view history",
+    "viewsEmpty": "No one has opened it yet",
+    "erase": "Erase value",
+    "eraseTitle": "Erase this secret?",
+    "eraseMessage": "Once erased, no one can open it again. The message will show \"Secret erased\".",
+    "erased": "Secret erased",
+    "err": {
+      "labelLooksSecret": "The description looks like it contains a secret. Put the value in the field below.",
+      "valueRequired": "Enter the secret value.",
+      "valueTooLong": "A secret can be up to 2,000 characters.",
+      "labelTooLong": "The description can be up to 200 characters.",
+      "notAllowedHere": "Secrets can't be sent in this room.",
+      "sendFailed": "Couldn't send. Please try again in a moment.",
+      "revealFailed": "Couldn't open it",
+      "eraseFailed": "Couldn't erase it"
+    },
+    "chipShort": "Secret"
   }
 }

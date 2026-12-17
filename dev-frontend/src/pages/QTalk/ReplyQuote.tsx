@@ -11,7 +11,9 @@ type Tr = (k: string, o?: Record<string, unknown>) => string;
 export function replySnippet(m: MockMessage | undefined, t: Tr): string {
   if (!m) return t('reply.unavailable', { defaultValue: '원문을 볼 수 없어요' });
   if (m.is_deleted) return t('chat.deleted', { defaultValue: '삭제된 메시지입니다' });
-  const body = (m.body || '').replace(/\s+/g, ' ').trim();
+  const raw = (m.body || '').replace(/\s+/g, ' ').trim();
+  // 비밀값 메시지 — 설명만 인용한다(값은 원래 화면에 없다 · docs/CHAT_SECRET_MESSAGE_DESIGN.md)
+  const body = m.secret ? `🔒 ${raw || t('secret.chipShort', { defaultValue: '비밀값' })}` : raw;
   if (body) return body.length > 80 ? `${body.slice(0, 80)}…` : body;
   if ((m.attachments || []).length > 0) return t('reply.attachment', { defaultValue: '첨부 파일' });
   return '';
