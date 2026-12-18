@@ -1,5 +1,6 @@
 # PlanQ - 개발 진행 현황
 
+> **최종 업데이트:** 2026-12-19 ([Opus] Opus 5.5, 방 bf8fd3e7 · 정기 점검 12/19 00:15 개발완료) — 12/17 밤~12/18 작업 기록(문의 답변 고객에게 «PlanQ» 로만 a79487c1d · 결제 안내 띠 화살표 두 번 a17c98057 · 앱 구독 상태 항목 누름 안내창 b94727db3 · 좌측 메뉴 즐겨찾기 줄 검토 문서 fc0d0054d(답 기다림)) · 운영 반영: 다음 배포 때
 > **최종 업데이트:** 2026-12-18 ([Opus] Opus 5.5, 방 8ee7e0fa · 정기 점검 12/18 00:15 개발완료) — 12/17 낮~밤 작업 기록(갱신 미리 청구 b1dc4b288 Fable 설계 A·완료 3차 PASS · 채팅 비밀값 보내기 cb95d790a Fable 2차 PASS · 메신저 대화 → 업무 ① ce8f7f105·b90e1a9d7 Fable 2차 PASS · 카드결제 돌아옴 안내 d7ffefbdd · 알림 피로 1단계 5b2c1f09a(Fable 설계) · 관리자 답변 AI 초안 대안 안내 2f588630a · 랜딩 모바일 메뉴·팝업 순서 b154e505e · 모바일 검색 엔터 키보드 내리기 90c79fc05 · 한 줄 업무 등록 제목칸 d43563b75 · v1.70.35 새 소식) · 운영 반영: 다음 배포 때
 > **최종 업데이트:** 2026-12-17 ([Opus] Opus 5.5, 방 830c8725 · 개발완료) — 12/16 오후~12/17 작업 기록(이메일 코드 로그인 dev 코드 기록 ff826de46 · 관리자 화면 Cue 문 넷 a618f7b6f · 채팅 비밀값 보내기 전 안내 82bb1eb88 · Cue «@이름» 지목 16580b575(fb#483) · Cue 바 @ 안내 c89edcb47(fb#482) · 상황판 문의 칸 추가 문의 b8eead3ed · 안내방 관리자 구멍 3b455802e · 업무 상세 «+ 항목 추가» 0fda8aa74 · 사용 통계 접속중·활동 시간 03b2b18fa · 결정 목록 DECISIONS.md · Cue 에이전트 2단계 main 합침(꺼진 채)) · 운영 반영: 다음 배포 때
 > **최종 업데이트:** 2026-12-16 ([Opus] Opus 5.5, 방 9bc2c1d9 · 개발완료) — 12/15~12/16 작업 기록(이메일 6자리 코드 로그인 6b73ee3b3 Fable 설계 FIX + 완료 2차 PASS · 로그인 부팅 refresh 재시도 · Cue 넘김 직원 전용 표시 · «특정 멤버» 대표·관리자에게도 닫힘 · 대시보드 업그레이드·통계 PDF · Q bill 분할 결제 마킹 · 안내방 사람마다 1:1 · 가입 설문 20% · Cue 200회 묶음 · 근태 통계 확장·기준 초과 · 밤 순찰 자리 양보) · 운영 반영: 다음 배포 때
@@ -156,6 +157,24 @@
 > 오전([Opus] Opus 5.5, 1M): **운영 배포 6회(v1.61.0 ~ v1.63.5).**
 > 게스트 진입(P0·A·B) · 이미지 보안 2a·2b(0~2단계) · 감사 1~3순위(328→98) · PDF 이미지 · **남의 워크스페이스에 쓰던 권한 결함 3건**.
 > ★ v1.63.3 의 PDF 수정이 이미지 많은 문서를 500 으로 만든 회귀를 **배포 후 운영 실측**으로 잡아 v1.63.4 로 되돌렸다.
+
+---
+
+## ✅ 완료: 2026-12-17~12-18 [Opus] — 문의 답변 PlanQ 이름 · 결제 안내 띠 · 앱 구독 상태 안내창 · 좌측 메뉴 검토 (기록 bf8fd3e7 · 개발완료 12/19)
+
+### 완료된 작업
+
+| 작업 | 설명 | 상태 |
+|------|------|:----:|
+| 문의 답변 이름 | 고객에게 가는 답 알림에 관리자 이름을 싣지 않고 관리자 화면도 «PlanQ» 표시 (a79487c1d) | ✅ 완료 |
+| 결제 안내 띠 | 폰에서 단추 글 화살표 두 번(«→ →») — 문구 화살표 하나만 (a17c98057) | ✅ 완료 |
+| 앱 구독 상태 항목 | 앱에서 «구독 상태 확인 필요» 를 눌러도 반응 없던 것 → 읽기 전용 안내창(결제·웹 유도 없음) (b94727db3) | ✅ 완료 |
+| 좌측 메뉴 즐겨찾기 검토 | 다른 솔루션 비교·권고 문서 `docs/SIDEBAR_QUICKNAV_REVIEW.md` (fc0d0054d) — 범위는 Irene 답 기다림 | ✅ 검토 |
+
+### 수정된 파일 (대표)
+- `dev-backend/services/feedbackRespond.js` · `dev-frontend/src/pages/Admin/AdminFeedbackPage.tsx` · `dev-frontend/src/pages/Admin/AdminInquiriesPage.tsx`
+- `dev-frontend/src/components/Layout/WorkspaceBillingBanner.tsx`
+- `dev-frontend/src/components/Dashboard/PlanStatusNotice.tsx` · `TodoList.tsx` · `pages/Dashboard/DashboardPage.tsx` · `components/Common/ConfirmDialog.tsx`
 
 ---
 
