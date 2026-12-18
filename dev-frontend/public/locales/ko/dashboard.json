@@ -106,7 +106,7 @@
       "sign_rejected": "서명 거절됨",
       "sign_revise": "수정 요청 받음",
       "pay": "결제 대기",
-      "plan_status": "구독 상태 확인 필요 — 워크스페이스 관리자에게 문의해 주세요",
+      "plan_status": "구독 상태 확인 필요",
       "revise": "수정 재제출",
       "attend": "오늘 미팅",
       "respond": "응답 대기",
@@ -160,7 +160,12 @@
       "action": "당장 할 일",
       "candidates": "업무 후보"
     },
-    "candSummary": "업무 후보 {{n}}건 정리하기"
+    "candSummary": "업무 후보 {{n}}건 정리하기",
+    "planStatusNotice": {
+      "title": "구독 상태 확인 필요",
+      "body": "이 워크스페이스의 PlanQ 구독에 확인할 것이 있습니다.\n구독은 이 앱에서 관리하지 않습니다.",
+      "ok": "확인"
+    }
   },
   "review": {
     "title": "오늘의 업무 리뷰",

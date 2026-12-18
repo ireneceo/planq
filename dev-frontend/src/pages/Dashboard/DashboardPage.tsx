@@ -24,6 +24,7 @@ import { useVisibilityRefresh } from '../../hooks/useVisibilityRefresh';
 import { joinRoom, leaveRoom, onSocket } from '../../services/socket';
 import { fetchTodo, fetchMyWeek, fetchDashboardKpis, groupByPriority, PRIORITY_LIST, type TodoResponse, type TodoItem, type MyWeekLite, type DashboardKpis } from '../../services/dashboard';
 import { TypeIcon } from '../../components/Dashboard/TodoList';
+import PlanStatusNotice, { isPlanStatusNotice } from '../../components/Dashboard/PlanStatusNotice';
 import { KpiBand, QuickRow, MyWeekCard, CompanyCard, pickMyWeekRows, Card, CardHead, CardTitle, CardCount, CardLink, CardEmpty, Row, RowMain, RowTitle, RowMeta, RowSide, GroupLabel, rowKeys } from '../../components/Dashboard/DashboardBlocks';
 import { useNotifications } from '../../hooks/useNotifications';
 import { useTimeFormat } from '../../hooks/useTimeFormat';
@@ -65,6 +66,7 @@ const DashboardPage: React.FC = () => {
   useEffect(() => { reloadOrg(); }, [reloadOrg]);
 
   const [todo, setTodo] = useState<TodoResponse | null>(null);
+  const [planNoticeOpen, setPlanNoticeOpen] = useState(false);
   const [todoLoading, setTodoLoading] = useState(true);
   const [events, setEvents] = useState<CalEventLite[]>([]);
   const [eventsLoading, setEventsLoading] = useState(true);
@@ -194,9 +196,11 @@ const DashboardPage: React.FC = () => {
         <React.Fragment key={pri}>
           <GroupLabel>{t(`todo.priority.${pri}`, pri)}</GroupLabel>
           {rows.map((item: TodoItem) => {
-            const open = () => { if (item.link) navigate(item.link); };
+            const notice = isPlanStatusNotice(item);  // 앱 안 구독 항목 — 링크 없음(3.1.1), 누르면 안내만
+            const open = () => { if (notice) setPlanNoticeOpen(true); else if (item.link) navigate(item.link); };
+            const clickable = !!item.link || notice;
             return (
-              <Row key={item.id} $clickable={!!item.link} onClick={open} {...(item.link ? rowKeys(open) : {})}>
+              <Row key={item.id} $clickable={clickable} onClick={open} {...(clickable ? rowKeys(open) : {})}>
                 <TypeBadge $priority={pri}><TypeIcon type={item.type} /></TypeBadge>
                 <RowMain>
                   <RowTitle>{item.subject}</RowTitle>
@@ -298,6 +302,7 @@ const DashboardPage: React.FC = () => {
           </Col>
         </Grid>
       </>)}
+      <PlanStatusNotice open={planNoticeOpen} onClose={() => setPlanNoticeOpen(false)} />
     </PageShell>
   );
 };

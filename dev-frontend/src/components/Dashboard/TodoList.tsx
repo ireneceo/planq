@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import styled, { css } from 'styled-components';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
@@ -6,6 +6,7 @@ import type { TodoItem, TodoPriority } from '../../services/dashboard';
 import { groupByPriority, PRIORITY_LIST } from '../../services/dashboard';
 import { useTimeFormat } from '../../hooks/useTimeFormat';
 import EmptyState from '../Common/EmptyState';
+import PlanStatusNotice, { isPlanStatusNotice } from './PlanStatusNotice';
 import { askCue } from '../../utils/cueAsk';
 import { isEnterAction } from '../../utils/imeKey';
 import { formatDayTime } from '../../utils/dateFormat';
@@ -142,6 +143,7 @@ interface Props {
 
 const TodoList: React.FC<Props> = ({ items, hiddenCount = 0, loading, groupBy = 'priority', hideHeader, onOpenDrawer, onInviteAction }) => {
   const { t } = useTranslation('dashboard');
+  const [planNoticeOpen, setPlanNoticeOpen] = useState(false);
   const navigate = useNavigate();
   const fmt = useTimeFormat();
 
@@ -178,6 +180,7 @@ const TodoList: React.FC<Props> = ({ items, hiddenCount = 0, loading, groupBy = 
   }
 
   const handleClick = (it: TodoItem) => {
+    if (isPlanStatusNotice(it)) { setPlanNoticeOpen(true); return; }  // 앱 안 구독 항목 — 링크 없음(3.1.1), 안내만
     if (it.drawer && onOpenDrawer) {
       onOpenDrawer(it);
       return;
@@ -305,6 +308,7 @@ const TodoList: React.FC<Props> = ({ items, hiddenCount = 0, loading, groupBy = 
           </Section>
         );
       })}
+      <PlanStatusNotice open={planNoticeOpen} onClose={() => setPlanNoticeOpen(false)} />
     </Shell>
   );
 };

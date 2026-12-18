@@ -106,7 +106,7 @@
       "sign_rejected": "Signature rejected",
       "sign_revise": "Revision requested",
       "pay": "Payment pending",
-      "plan_status": "Subscription needs attention — please contact your workspace admin",
+      "plan_status": "Subscription needs attention",
       "revise": "Resubmit",
       "attend": "Meeting today",
       "respond": "Response needed",
@@ -160,7 +160,12 @@
       "action": "To do now",
       "candidates": "Suggestions"
     },
-    "candSummary": "Review {{n}} suggestions"
+    "candSummary": "Review {{n}} suggestions",
+    "planStatusNotice": {
+      "title": "Subscription needs attention",
+      "body": "Something about this workspace's PlanQ subscription needs attention.\nSubscriptions are not managed in this app.",
+      "ok": "OK"
+    }
   },
   "review": {
     "title": "Today's review",

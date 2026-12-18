@@ -15,6 +15,8 @@ interface ConfirmDialogProps {
   secondaryText?: string;
   onSecondary?: () => void;
   variant?: 'danger' | 'warning' | 'info';
+  /** 알리기만 하는 창 — [취소] 없이 [확인] 하나(눌러도 할 일이 없는 안내). */
+  hideCancel?: boolean;
   /** 기본 2100. 더 높은 레이어(예: MemoPopup 2301) 위에서 물어야 할 때만 올린다 —
    *  낮으면 확인창이 뒤에 깔려 사용자에겐 "아무 반응 없음" 으로 보인다. */
   zIndex?: number;
@@ -22,7 +24,7 @@ interface ConfirmDialogProps {
 
 const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
   isOpen, onClose, onConfirm, title, message,
-  confirmText, cancelText, secondaryText, onSecondary, variant = 'info', zIndex = 2100
+  confirmText, cancelText, secondaryText, onSecondary, variant = 'info', hideCancel = false, zIndex = 2100
 }) => {
   // ★ 기본 버튼 글은 화면 언어를 따른다 (2026-11-24, Irene «한국어 화면인데 Cancel») — 영어 리터럴 기본값이던
   //   탓에 cancelText 를 안 넘긴 확인창 19곳이 한국어 화면에서 «Cancel»/«Confirm» 이었다. 호출부마다 넘기지 말고 여기 한 곳.
@@ -41,7 +43,7 @@ const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
 
   const footer = (
     <>
-      <Button variant="secondary" onClick={onClose}>{cancelLabel}</Button>
+      {!hideCancel && <Button variant="secondary" onClick={onClose}>{cancelLabel}</Button>}
       {secondaryText && onSecondary && (
         <Button variant="secondary" onClick={onSecondary}>{secondaryText}</Button>
       )}
