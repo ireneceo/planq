@@ -1725,7 +1725,8 @@
     "tab": {
       "workspaces": "Workspaces",
       "funnel": "Flow",
-      "ai": "AI share"
+      "ai": "AI share",
+      "daily": "Daily access"
     },
     "ws": {
       "note": "Visits are recorded from {{started}}. Active day = a day the app was opened; visit = a return after a 30+ minute break (dates in the workspace's time zone). Exempt and admin-owned workspaces are left out by default.",
@@ -1733,6 +1734,7 @@
       "emptyTitle": "No workspaces to show",
       "emptyDesc": "Try a longer period or include excluded workspaces.",
       "statActive": "Workspaces active in the last {{days}} days",
+      "statActiveToday": "Workspaces active today",
       "statPeople": "People who visited (sum)",
       "statPending": "Invites awaiting acceptance",
       "statNoTeam": "Workspaces still solo",
@@ -1978,6 +1980,41 @@
       "empty": "No activity in this period.",
       "close": "Close",
       "hourTitle": "{{h}}:00 — {{v}}"
+    },
+    "todayOption": "Today",
+    "today": {
+      "title": "People who signed in today",
+      "count": "{{count}}",
+      "summary": "Active {{active}} · Away {{idle}} · Gone {{off}}",
+      "hint": "Anyone who opened the app today (Seoul date). Dot = status now (green active · yellow away · gray gone). Days = days they opened the app in the selected period. Click a row to open that workspace's member table.",
+      "none": "No one has signed in yet today.",
+      "colPerson": "Person",
+      "colSpan": "Today first ~ last",
+      "colVisits": "Visits",
+      "colActive": "Active today",
+      "colDays": "Days",
+      "colDays7": "Last 7 days",
+      "daysOf": "{{n}}/{{days}} d",
+      "days7Of": "{{n}}/7 d",
+      "more": "{{count}} more in the Daily access tab."
+    },
+    "daily": {
+      "title": "Daily access",
+      "count": "{{count}}",
+      "hint": "A filled cell = opened the app that day (darker = more visits · dates in the workspace time zone). Top numbers = people that day. Streak = consecutive days back from today (or yesterday if not yet today). Click a row for that person's day-by-day first/last time and active time.",
+      "wsLabel": "Workspace",
+      "allWs": "All",
+      "colPerson": "Person",
+      "colDays": "Days",
+      "colStreak": "Streak",
+      "colLast": "Last",
+      "streak": "{{count}} d",
+      "before": "Not tracked",
+      "cellTitle": "{{date}} · {{visits}} visits · {{devices}}",
+      "emptyCell": "{{date}} · no access",
+      "dayTitle": "{{date}}: {{count}} people",
+      "empty": "No one signed in during this period.",
+      "more": "Showing {{shown}} of {{total}} — pick a workspace to narrow it down."
     }
   },
   "signupSurveys": {

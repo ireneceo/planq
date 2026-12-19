@@ -207,3 +207,17 @@
 7. 시행일 전 날짜 신호 → usage_hourly 0줄, usage_daily 는 생김.
 8. 대리 로그인·고객·AI 핑 → /online 에 없음. owner 토큰 /online 403.
 9. 탈퇴·13개월 정리 → usage_hourly 0줄. 응답에 경로·제목 없음.
+
+## 3차 — 오늘 접속한 사람 · 날짜별 접속 (2026-12-19 · [Opus] · Fable 안 씀 — 새 지표 정의 없음, 기존 정의 재배치)
+> Irene: *"사용통계에서 오늘도 보여야 하고 오늘 접속한 사람도 알아야 하고 접속한 일수도 그리고 현재 접속여부도"* ·
+> *"플랫폼관리자에서 사용자 접속을 누가 했는지 날짜별로 봐야해. 사용통계에 탭을 추가하던 해. 매일 매일 접속하는지 봐야"*
+
+- **정의는 그대로 쓴다** — 접속 = `usage_daily` 줄(사람 × 워크스페이스 × 날짜) · 날짜 = 워크스페이스 시간대 usage_date · 오늘 = 서울 날짜(trend 끝과 같음) ·
+  지금 상태 = online 메모리(3분) · 활동 시간 = usage_hourly(시행일 뒤). 새로 더한 셈은 하나 — **연속 접속일** = 오늘(아직이면 어제)부터 거꾸로 이어진 접속일 수.
+- 서버 한 곳 `services/usageAnalytics/people.peopleDays` → `GET /api/admin/usage-stats/people?days=&include_excluded=&business_id=&today_only=1`.
+  날마다 사람 수 = trend DAU 와 같은 값(대조 검사). 제외(면제·관리자 소유)는 표와 같이 기본으로 뺀다. 이름은 표시명(getMemberNameMap).
+- 화면: 워크스페이스 탭 기간에 «오늘»(days=1) · «오늘 접속한 사람» 카드(지금 접속중 카드 아래 — 상태 점·오늘 처음~마지막·방문·오늘 활동·기간 접속일·최근 7일, 줄 → 멤버 표) ·
+  새 탭 «날짜별 접속»(`?tab=daily`, 7·14·30·60일 — 사람 × 날짜 칸, 기록 전 날은 빗금, 줄 → MemberDays).
+- **창 시작 날짜 고침** — workspaceTable·workspaceMembers·aiOverview·memberDays 의 since 가 UTC 날짜였다(한국 00~09시에 하루 밀림 · «오늘» 창이 어제를 섞음).
+  이제 서울 날짜 «오늘» − (days−1) — trend 와 같은 끝.
+- 남은 것: «메뉴별 사용량(정보량)» 탭은 새 통계 정의라 Fable 설계가 먼저 — 대기열로 되돌림(정찰 계획 qmxtqn99s «탭 B»).

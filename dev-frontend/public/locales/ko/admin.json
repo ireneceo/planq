@@ -1725,7 +1725,8 @@
     "tab": {
       "workspaces": "워크스페이스",
       "funnel": "흐름",
-      "ai": "AI 활용"
+      "ai": "AI 활용",
+      "daily": "날짜별 접속"
     },
     "ws": {
       "note": "접속은 {{started}} 부터 기록돼요. 접속일 = 앱을 연 날, 방문 = 30분 넘게 쉬었다가 다시 온 횟수(날짜는 워크스페이스 시간대). 면제·관리자 소유 워크스페이스는 기본으로 빼고 봐요.",
@@ -1733,6 +1734,7 @@
       "emptyTitle": "보여줄 워크스페이스가 없어요",
       "emptyDesc": "기간을 늘리거나 제외한 워크스페이스를 같이 보세요.",
       "statActive": "최근 {{days}}일 접속한 워크스페이스",
+      "statActiveToday": "오늘 접속한 워크스페이스",
       "statPeople": "접속한 사람(합)",
       "statPending": "수락 기다리는 초대",
       "statNoTeam": "아직 혼자인 워크스페이스",
@@ -1978,6 +1980,41 @@
       "empty": "이 기간에 접속한 날이 없습니다.",
       "close": "닫기",
       "hourTitle": "{{h}}시 — {{v}}"
+    },
+    "todayOption": "오늘",
+    "today": {
+      "title": "오늘 접속한 사람",
+      "count": "{{count}}명",
+      "summary": "지금 접속중 {{active}} · 자리 비움 {{idle}} · 나감 {{off}}",
+      "hint": "오늘(서울 날짜) 한 번이라도 앱을 연 사람이에요. 점 = 지금 상태(초록 접속중 · 노랑 자리 비움 · 회색 나감). 접속일 = 고른 기간 안 앱을 연 날 수. 줄을 누르면 그 워크스페이스 멤버 표가 열려요.",
+      "none": "오늘 아직 접속한 사람이 없어요.",
+      "colPerson": "사람",
+      "colSpan": "오늘 처음 ~ 마지막",
+      "colVisits": "방문",
+      "colActive": "오늘 활동",
+      "colDays": "접속일",
+      "colDays7": "최근 7일",
+      "daysOf": "{{n}}/{{days}}일",
+      "days7Of": "{{n}}/7일",
+      "more": "외 {{count}}명은 날짜별 접속 탭에서 볼 수 있어요."
+    },
+    "daily": {
+      "title": "날짜별 접속",
+      "count": "{{count}}명",
+      "hint": "칸 = 그날 앱을 연 사람(진할수록 방문이 많음 · 날짜는 워크스페이스 시간대). 맨 위 숫자 = 그날 접속한 사람 수. 연속 = 오늘(아직이면 어제)부터 거꾸로 매일 들어온 날 수. 줄을 누르면 그 사람의 날별 처음·마지막·활동 시간이 열려요.",
+      "wsLabel": "워크스페이스",
+      "allWs": "전체",
+      "colPerson": "사람",
+      "colDays": "접속일",
+      "colStreak": "연속",
+      "colLast": "마지막",
+      "streak": "{{count}}일",
+      "before": "기록 전",
+      "cellTitle": "{{date}} · 방문 {{visits}}번 · {{devices}}",
+      "emptyCell": "{{date}} · 접속 안 함",
+      "dayTitle": "{{date}} 접속 {{count}}명",
+      "empty": "이 기간에 접속한 사람이 없어요.",
+      "more": "{{shown}}명까지 보여요(전체 {{total}}명) — 워크스페이스를 골라 좁혀 보세요."
     }
   },
   "signupSurveys": {
