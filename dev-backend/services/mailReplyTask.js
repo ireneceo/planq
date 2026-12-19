@@ -167,6 +167,20 @@ async function afterViewersChanged({ actor, account, removedIds = [] }) {
   return out;
 }
 
+/**
+ * 업무 쪽 담당 바꾸기도 메일 쪽과 같은 계약 — 답변 업무의 담당은 그 메일함을 볼 수 있는 사람만(assignee_cannot_see_mail).
+ *   PUT /api/tasks/:id 와 task_actions.reassign 이 부른다(2026-12-19 Fable 재판정 비차단 N2 — 업무 화면으로 명단 밖 사람을 담당으로 넣으면
+ *   제목이 보이고 메일 거울에 담당으로 올라갔다). 답변 업무가 아니면 false.
+ */
+async function replyAssigneeBlocked(task, userId) {
+  if (!task || !userId) return false;
+  const { EmailThread, EmailAccount } = require('../models');
+  const th = await EmailThread.findOne({ where: { reply_task_id: task.id, business_id: task.business_id }, attributes: ['account_id'], raw: true });
+  if (!th) return false;
+  const acc = await EmailAccount.findByPk(th.account_id, { attributes: ['id', 'business_id', 'owner_user_id', 'viewer_mode'], raw: true });
+  return !acc || !(await canSeeAccount(task.business_id, acc, Number(userId)));
+}
+
 /** 업무 쪽에서 담당이 바뀌면 메일 거울을 맞춘다 — task_actions.afterAssigneeChange 가 부른다. */
 async function mirrorAssigneeFromTask(task) {
   const { EmailThread, EmailAccount } = require('../models');
@@ -218,4 +232,5 @@ async function onReplyNotNeeded({ thread, actorUserId, platformRole = null, reas
 }
 
 module.exports = {
-  afterViewersChanged, assignReply, mirrorAssigneeFromTask, onReplySent, onReplyNotNeeded, canSeeAccount, openReplyTask };
+  afterViewersChanged,
+  replyAssigneeBlocked, assignReply, mirrorAssigneeFromTask, onReplySent, onReplyNotNeeded, canSeeAccount, openReplyTask };

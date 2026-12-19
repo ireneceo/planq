@@ -192,6 +192,11 @@ async function threadIds(u) {
       check('A5-2 member2 — 통합 검색에 없음 · 상세 403/404', !(await searchHas(m2, task5.id)) && (d2 === 403 || d2 === 404), { d2 });
       check('A5-3 member2 자기 업무의 출처 링크 = 없음(메일 제목 안 나감)', (await src(m2)) === null, { s: await src(m2) });
       check('A5-4 명단 안 member1 — 같은 업무의 출처 링크 email(대조군)', (await src(m1) || {}).type === 'email');
+      // A6 업무 화면으로 담당 바꾸기 — 메일 쪽과 같은 계약(명단 밖 400 · 명단 안 200)
+      const [a6x] = await api(owner.tok, 'PUT', `/api/tasks/by-business/${WS}/${task5.id}`, { assignee_id: m2.id });
+      const [a6o] = await api(owner.tok, 'PUT', `/api/tasks/by-business/${WS}/${task5.id}`, { assignee_id: m1.id });
+      await task5.reload();
+      check('A6 업무 화면 담당 — 명단 밖 member2 400 · 명단 안 member1 200', a6x === 400 && a6o === 200 && task5.assignee_id === m1.id, { a6x, a6o, assignee: task5.assignee_id });
     } finally {
       await M.EmailAccount.update({ viewer_mode: acc5.viewer_mode, responsible_user_id: acc5.responsible_user_id }, { where: { id: ACC } });
       await M.EmailAccountViewer.destroy({ where: { email_account_id: ACC } });

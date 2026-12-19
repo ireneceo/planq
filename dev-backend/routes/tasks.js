@@ -1406,6 +1406,8 @@ router.put('/by-business/:businessId/:id', authenticateToken, async (req, res, n
       const targetProjectId = (updates.project_id !== undefined ? updates.project_id : task.project_id);
       const chk = await assertAssignable(updates.assignee_id, businessId, targetProjectId);
       if (!chk.ok) return errorResponse(res, `cannot_assign:${chk.reason}`, 403);
+      // 메일 답변 업무 — 그 메일함을 못 보는 사람은 담당이 될 수 없다(메일 쪽 assign 과 같은 계약 · services/mailReplyTask)
+      if (await require('../services/mailReplyTask').replyAssigneeBlocked(task, updates.assignee_id)) return errorResponse(res, 'assignee_cannot_see_mail', 400);
     }
 
     // 완료 전환 시 progress 자동 100 (양방향 일관) — sync with PATCH /api/tasks/:id/time 로직

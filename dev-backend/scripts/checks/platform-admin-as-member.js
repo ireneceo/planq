@@ -102,6 +102,21 @@ const convIds = (j) => new Set(((j && j.data) || []).map((c) => c.id));
     const [g2s] = await api(admin.tok, 'PATCH', `/api/businesses/${WS}/members/${bm.id}/role`, { business_id: WS_OTHER, role: 'owner' });
     await bm.reload();
     check('⑨ 본문 business_id=ws7 도 403 · 역할 member 그대로', g2s === 403 && bm.role === 'member', { g2s, role: bm.role });
+    // ⑩ 경로에 워크스페이스가 없는 항목 주소 + ?business_id=<멤버 아닌 ws7> — 쿼리 번호로는 통과를 남기지 않는다(2026-12-19 Fable 재판정 FAIL B1/B2)
+    //   owner 가 적은 프로젝트 이력 한 줄을 admin(ws6 멤버)이 지우려 한다: 쿼리 없이 403 · 쿼리 붙여도 403 · 행은 그대로.
+    //   멤버가 볼 수 있는 «전체 공개» 프로젝트여야 한다 — 못 보는 프로젝트면 권한 판정 전에 403 이라 이 검사가 아무것도 안 잰다(대조군으로 확인).
+    const proj = await M.Project.findOne({ where: { business_id: WS, visibility: 'workspace', status: 'active' }, attributes: ['id'], order: [['id', 'ASC']] });
+    const [hs, hj] = await api(owner.tok, 'POST', `/api/projects/${proj.id}/history-entries`, { title: `[확인용] 플랫폼관리자 이력 검사 ${tag}` });
+    const entryId = hj && hj.data && hj.data.id;
+    if (!entryId) check('⑩ 준비 — owner 이력 한 줄', false, { hs, hj });
+    else {
+      const [h1s] = await api(admin.tok, 'DELETE', `/api/projects/${proj.id}/history-entries/${entryId}`);
+      const [h2s] = await api(admin.tok, 'DELETE', `/api/projects/${proj.id}/history-entries/${entryId}?business_id=${WS_OTHER}`);
+      const [h3s] = await api(admin.tok, 'DELETE', `/api/projects/${proj.id}/history-entries/${entryId}`, { business_id: WS_OTHER });
+      const row = await M.ProjectHistoryEntry.findByPk(entryId, { attributes: ['deleted_at'], raw: true });
+      check('⑩ 항목 주소 + 쿼리·본문 ws7 — 남의 이력 지우기 403 · 행 그대로', h1s === 403 && h2s === 403 && h3s === 403 && row && row.deleted_at === null, { h1s, h2s, h3s, deleted_at: row && row.deleted_at });
+      await M.ProjectHistoryEntry.destroy({ where: { id: entryId } });
+    }
     // /me 는 여전히 플랫폼 관리자라고 말한다(관리 화면 길목)
     const [me1s, me1] = await api(admin.tok, 'GET', '/api/auth/me');
     const meUser = me1 && me1.data && (me1.data.user || me1.data);

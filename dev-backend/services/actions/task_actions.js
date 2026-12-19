@@ -265,6 +265,7 @@ async function reassign(task, actor, { assigneeId } = {}) {
   if (next !== null) {
     const chk = await assertAssignable(next, task.business_id, task.project_id);
     if (!chk.ok) return fail(`cannot_assign:${chk.reason}`, 403);
+    if (await require('../mailReplyTask').replyAssigneeBlocked(task, next)) return fail('assignee_cannot_see_mail', 400);
   }
   const prevAssigneeId = task.assignee_id;
   const ev = await assigneeChangeEvent(prevAssigneeId, next);
