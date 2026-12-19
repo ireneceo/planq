@@ -73,6 +73,10 @@ const PaymentHistory: React.FC<Props> = ({ businessId, payments, isOwner, trialR
               <PaymentAmount>
                 {p.currency === 'KRW' ? t('amountKrw', { amount: Number(p.amount).toLocaleString() }) : `${p.currency} ${Number(p.amount).toLocaleString()}`}
                 {/* 금액이 플랜표와 다르면 사용자는 오류로 읽는다 — 내역(플랜 + 애드온)을 같이 적는다(FIX_0AB A-④) */}
+                {/* 알림 크레딧 충전(2026-12-19) — 무엇을 샀는지 한 줄 */}
+                {p.kind === 'credit' && (
+                  <PaymentLines>{t('billing.history.credit', { count: Number(p.line_items?.find(l => l.kind === 'credit')?.credits || 0), defaultValue: '메신저 알림 크레딧 {{count}}' })}</PaymentLines>
+                )}
                 {p.line_items && p.line_items.length > 1 && (() => {
                   const planL = p.line_items.find(l => l.kind === 'plan');
                   const planAmt = planL ? Number(planL.amount) : 0;

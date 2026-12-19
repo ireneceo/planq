@@ -499,6 +499,8 @@ router.post('/:businessId/payments/:paymentId/stripe-checkout', authenticateToke
     if (!pay) return errorResponse(res, 'payment_not_found', 404);
     if (pay.status === 'paid') return errorResponse(res, 'already_paid', 400);
     if (pay.status !== 'pending') return errorResponse(res, 'invalid_state', 400);
+    // 알림 크레딧 충전은 대표만(설계 STEP1_CREDITS_DESIGN §3-9)
+    if (pay.kind === 'credit' && !(await require('../services/messenger/creditPurchase').isRealOwner(req.user.id, businessId))) return errorResponse(res, 'owner_only', 403);
 
     // ★ 2026-09-15 — **여기에 게이트가 없었다.** 화면은 `stripe_enabled` 로 버튼을 숨기는데
     //   이 라우트는 그 판정을 보지 않아, 꺼 둔 상태에서도 직접 부르면 **실제 Stripe 세션이 만들어졌다**
@@ -514,8 +516,9 @@ router.post('/:businessId/payments/:paymentId/stripe-checkout', authenticateToke
     try {
       const { url, session_id, reused } = await stripeCheckout.startPlatformSubscriptionCheckout({
         paymentId: pay.id,
-        successUrl: `${APP_URL}/business/settings/plan?stripe=success&payment_id=${pay.id}`,
-        cancelUrl: `${APP_URL}/business/settings/plan?stripe=cancel&payment_id=${pay.id}`,
+        // 알림 크레딧 충전은 산 화면(설정 › 알림)으로 돌아간다
+        successUrl: `${APP_URL}/business/settings/${pay.kind === 'credit' ? 'notifications' : 'plan'}?stripe=success&payment_id=${pay.id}`,
+        cancelUrl: `${APP_URL}/business/settings/${pay.kind === 'credit' ? 'notifications' : 'plan'}?stripe=cancel&payment_id=${pay.id}`,
       });
       require('../services/auditService').logAudit(req, {
         action: 'subscription.stripe_checkout',
@@ -550,6 +553,7 @@ router.post('/:businessId/payments/:paymentId/notify-paid', authenticateToken, c
     if (pay.status !== 'pending') return errorResponse(res, 'invalid_state', 400);
     // 달러 결제는 카드만 — 계좌 입금 통보 길이 없다(관리자 수동 확정은 남김).
     if (pay.currency !== 'KRW') return errorResponse(res, 'bank_transfer_krw_only', 400);
+    if (pay.kind === 'credit' && !(await require('../services/messenger/creditPurchase').isRealOwner(req.user.id, businessId))) return errorResponse(res, 'owner_only', 403);
 
     const payerName = req.body?.payer_name ? String(req.body.payer_name).slice(0, 80).trim() : null;
     const payerMemo = req.body?.payer_memo ? String(req.body.payer_memo).slice(0, 255).trim() : null;
@@ -607,13 +611,13 @@ router.post('/:businessId/payments/:paymentId/notify-paid', authenticateToken, c
         const amountStr = require('../services/money').formatMoney(pay.amount, pay.currency, 'ko');
         // 링크는 그 건을 가리킨다 — 목록만 열면 체험 체크아웃(통보 없는 대기)들 사이에서 찾아야 한다.
         //   플랜 결제 → 구독 관리의 그 구독 행([입금 확인]) · 추가 구매 → 결제 이력의 그 결제 행. adminTodo 링크와 같은 규칙.
-        const link = pay.kind === 'addon'
+        const link = (pay.kind === 'addon' || pay.kind === 'credit')   // 추가 구매·알림 크레딧 = 결제 이력의 그 행
           ? `${APP_URL}/admin/payments?status=pending&payment=${pay.id}`
           : `${APP_URL}/admin/subscriptions?status=pending&sub=${pay.subscription_id}`;
         notifyPlatformAdmins({
           eventKind: 'payment',
           title: `입금 통보 도착 — 확인 필요 (${amountStr})`,
-          body: `워크스페이스 ID ${businessId} 가 결제 #${pay.id} 입금을 통보했습니다.${payerName ? ` 입금자명 ${payerName}.` : ''} 관리자 확인 후 구독이 활성화됩니다.`,
+          body: `워크스페이스 ID ${businessId} 가 결제 #${pay.id} 입금을 통보했습니다.${payerName ? ` 입금자명 ${payerName}.` : ''} 관리자 확인 후 ${pay.kind === 'credit' ? '알림 크레딧이 충전됩니다' : '구독이 활성화됩니다'}.`,
           link,
           ctaLabel: '입금 확인',
           relatedEntityId: pay.id,

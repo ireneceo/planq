@@ -132,6 +132,17 @@ async function tableExists(t) { return (await q('SHOW TABLES LIKE ?', [t])).leng
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`);
     else console.log(`${TAG} messenger_credit_ledger 이미 있음 — skip`);
 
+    // ── 2026-12-19 S2 충전 결제 — payments.kind 끝에 'credit' · cycle 끝에 'once'(한 번 사는 것 · 기간 없음) ──
+    //   ★ ENUM 끝에 붙인다(기존 값 순서 불변). 모델이 새 값을 쓰기 전에(배포 슬롯 — 코드보다 먼저).
+    const payKind = (await q("SHOW COLUMNS FROM `payments` LIKE 'kind'"))[0];
+    if (!/'credit'/.test(payKind.Type)) {
+      await run("payments.kind ENUM + credit", "ALTER TABLE `payments` MODIFY `kind` ENUM('plan','addon','credit') NOT NULL DEFAULT 'plan'");
+    } else console.log(`${TAG} payments.kind 이미 credit 있음 — skip`);
+    const payCycle = (await q("SHOW COLUMNS FROM `payments` LIKE 'cycle'"))[0];
+    if (!/'once'/.test(payCycle.Type)) {
+      await run("payments.cycle ENUM + once", "ALTER TABLE `payments` MODIFY `cycle` ENUM('monthly','yearly','once') NOT NULL");
+    } else console.log(`${TAG} payments.cycle 이미 once 있음 — skip`);
+
     console.log(`${TAG} 끝`);
     process.exit(0);
   } catch (e) {

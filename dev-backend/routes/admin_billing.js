@@ -304,6 +304,7 @@ router.get('/payments', async (req, res, next) => {
       refund_request_trial: trialReq.has(p.id),
       refund_cancels_subscription: !!(effects.get(p.id) || {}).cancels,
       refund_addon_units: (effects.get(p.id) || {}).addonUnits || null,
+      refund_credits: (effects.get(p.id) || {}).credits || null,
       refund_trial_addons: trialAddons.get(p.id) || null,
       has_refund_account: !!p.refund_account_enc,
       refund_kind: p.refund_kind,
@@ -380,7 +381,7 @@ router.post('/payments/:id/refund', async (req, res, next) => {
 
 // POST /admin/payments/:id/mark-paid — kind 자동 판별 (plan 또는 addon)
 //   body: { payer_name?, payer_memo?, tax_invoice? }
-// audit-exempt: 감사는 서비스 안 — 플랜 billing.markPaymentPaid(`payment.paid`) · 애드온 addonBilling.markAddonPaid(`addon_payment_paid`)
+// audit-exempt: 감사는 서비스 안 — 플랜 billing.markPaymentPaid(`payment.paid`) · 애드온 addonBilling.markAddonPaid(`addon_payment_paid`) · 크레딧 creditPurchase.markCreditPaid(`messenger_credit.paid`)
 router.post('/payments/:id/mark-paid', async (req, res, next) => {
   try {
     const p = await Payment.findByPk(req.params.id);
@@ -389,20 +390,11 @@ router.post('/payments/:id/mark-paid', async (req, res, next) => {
     if (p.status !== 'pending') return errorResponse(res, 'invalid_state', 400);
 
     const taxInvoice = req.body?.tax_invoice && req.body.tax_invoice.biz_no ? req.body.tax_invoice : null;
-    let result;
-    if (p.kind === 'addon') {
-      result = await require('../services/addonBilling').markAddonPaid({
-        paymentId: p.id, markedByUserId: req.user.id,
-        payerName: req.body?.payer_name, payerMemo: req.body?.payer_memo,
-        taxInvoice,
-      });
-    } else {
-      result = await require('../services/billing').markPaymentPaid({
-        paymentId: p.id, markedByUserId: req.user.id,
-        payerName: req.body?.payer_name, payerMemo: req.body?.payer_memo,
-        taxInvoice, source: 'admin', actor: { userId: req.user.id, ip: req.ip },
-      });
-    }
+    // 종류별 착지는 services/paymentLanding 한 곳(플랜 markPaymentPaid · 애드온 markAddonPaid · 알림 크레딧 markCreditPaid)
+    const result = await require('../services/paymentLanding').markPaidByKind(p, {
+      markedByUserId: req.user.id, payerName: req.body?.payer_name, payerMemo: req.body?.payer_memo,
+      taxInvoice, source: 'admin', actor: { userId: req.user.id, ip: req.ip },
+    });
     // 감사는 서비스 안 한 곳이다 — 플랜 결제는 billing.markPaymentPaid(`payment.paid`),
     //   애드온은 addonBilling.markAddonPaid(`addon_payment_paid`). 둘 다 트랜잭션 안 writeAudit. 여기서 또 쓰면 두 줄이 된다.
     return successResponse(res, result, 'marked_paid');

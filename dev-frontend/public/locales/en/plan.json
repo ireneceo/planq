@@ -275,11 +275,13 @@
       "receiptFailed": "Couldn't get the receipt. Please try again.",
       "linesPlanOnly": "Plan {{plan}}",
       "referral": " · referral discount −{{amount}}",
-      "survey": " · signup survey discount −{{amount}}"
+      "survey": " · signup survey discount −{{amount}}",
+      "credit": "Messenger alert credits {{count}}"
     },
     "cycle": {
       "monthly": "Monthly",
-      "yearly": "Yearly"
+      "yearly": "Yearly",
+      "once": "One-time"
     },
     "payment": {
       "status": {

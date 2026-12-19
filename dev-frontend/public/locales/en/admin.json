@@ -208,7 +208,8 @@
       "renewal": "Auto renewal bill: {{at}}",
       "addon": "Add-on requested: {{at}} · {{who}}",
       "unknownBy": "Bill created: {{at}} · {{who}}",
-      "unknown": "Bill created: {{at}}"
+      "unknown": "Bill created: {{at}}",
+      "credit": "Alert credit top-up requested: {{at}} · {{who}}"
     },
     "taxRequestedBadge": "Tax invoice requested",
     "trialRefundOutside": "I refunded this payment in Stripe and checked its status",
@@ -223,7 +224,9 @@
     "stripeGuide3": "Click \"Refund\" at the top right → full amount → \"Refund\".",
     "stripeGuide4": "If the payment shows \"Refunded\" or \"Pending\", check the box below and press \"Stripe refund done\". If it shows \"Failed\", do not press it.",
     "trialRefundAddons": "Add-ons for the same period are settled too — refunded with it: {{paid}} ({{amount}}) · canceled (unpaid): {{pending}}. Limits stay, as add-ons are free during the trial.",
-    "trialRefundCancelNotified": "I checked that no transfer arrived for the {{n}} add-on {{n, plural(one: invoice; other: invoices)}} marked “I’ve paid” — cancel {{n, plural(one: it; other: them)}} too. (If it did arrive, confirm the deposit first; it will then be refunded too.)"
+    "trialRefundCancelNotified": "I checked that no transfer arrived for the {{n}} add-on {{n, plural(one: invoice; other: invoices)}} marked “I’ve paid” — cancel {{n, plural(one: it; other: them)}} too. (If it did arrive, confirm the deposit first; it will then be refunded too.)",
+    "creditTag": "Alert credits",
+    "refundEffectCredit": "Takes back whatever is left of the {{credits}} credits from this top-up (credits already used stay used)."
   },
   "subs": {
     "title": "Subscriptions",

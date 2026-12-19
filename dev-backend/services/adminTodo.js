@@ -36,11 +36,11 @@ function paymentBucketWhere(bucket) {
   const refund = { status: 'paid', refund_requested_at: { [Op.ne]: null } };   // 체험 중·일반 환불 요청 둘 다(routes/plan_refund)
   switch (bucket) {
     case 'deposit': return deposit;
-    case 'deposit_plan': return { ...deposit, kind: { [Op.ne]: 'addon' } };
-    case 'deposit_addon': return { ...deposit, kind: 'addon' };
+    case 'deposit_plan': return { ...deposit, kind: 'plan' };
+    case 'deposit_addon': return { ...deposit, kind: { [Op.in]: ['addon', 'credit'] } };
     case 'tax_invoice': return tax;
     case 'refund_request': return refund;
-    case 'payments': return { [Op.or]: [{ ...deposit, kind: 'addon' }, tax, refund] };
+    case 'payments': return { [Op.or]: [{ ...deposit, kind: { [Op.in]: ['addon', 'credit'] } }, tax, refund] };
     default: throw new Error(`unknown payment bucket: ${bucket}`);
   }
 }
@@ -108,7 +108,7 @@ async function collectAdminTodo() {
 
   const items = [];
   for (const p of deposits) {
-    const isAddon = p.kind === 'addon';
+    const isAddon = p.kind !== 'plan';   // 추가 구매·알림 크레딧 = 결제 이력 행으로
     items.push({
       type: isAddon ? 'deposit_addon' : 'deposit_plan',
       id: p.id,
@@ -178,8 +178,8 @@ async function collectAdminTodo() {
   }
 
   const counts = {
-    deposit_plan: deposits.filter((p) => p.kind !== 'addon').length,
-    deposit_addon: deposits.filter((p) => p.kind === 'addon').length,
+    deposit_plan: deposits.filter((p) => p.kind === 'plan').length,
+    deposit_addon: deposits.filter((p) => p.kind !== 'plan').length,
     tax_invoice: taxes.length,
     refund_request: refunds.length,
     inquiry: inquiryCount,

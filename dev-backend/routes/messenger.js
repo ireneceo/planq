@@ -7,6 +7,9 @@
 //   PUT    /api/messenger/settings         — { delay_min: 1|5|30, quiet_on, account_on(결제·체험 안내 — 대표, 기본 켬) }
 //   GET    /api/messenger/workspace/:businessId — 이 워크스페이스 업무 알림(선택 기능) 켜짐·이 달 포함량·크레딧·내 번호 1통 차감 · 대표면 이 달 발송 수
 //   PUT    /api/messenger/workspace/:businessId — { enabled } 대표만 (docs/messenger-integration/STEP1_CREDITS_DESIGN.md §3-1·12)
+//   POST   /api/messenger/workspace/:businessId/credit-orders — { pack } 대표만 · 충전 주문(S2 — 입금 확인·카드 웹훅 때만 적립)
+//   DELETE /api/messenger/workspace/:businessId/credit-orders/:paymentId — 대표만 · 입금 통보 전 주문 취소
+//   (결제는 기존 /api/plan/:biz/payments/:pid/stripe-checkout · notify-paid 를 그대로 — 크레딧 주문은 대표만)
 const express = require('express');
 const router = express.Router();
 const { authenticateToken, checkBusinessAccess } = require('../middleware/auth');
@@ -100,12 +103,8 @@ router.put('/settings', authenticateToken, async (req, res, next) => {
 });
 
 // ─── 워크스페이스 업무 알림(선택 기능 · 기본 꺼짐) ───
-// 대표 판정 — 실제 대표(owner 멤버 또는 owner_id). 플랫폼 관리자가 owner 로 «통과» 하는 것은 켜기 권한이 아니다.
-async function isRealOwner(userId, businessId) {
-  const { BusinessMember, Business } = require('../models');
-  if (await BusinessMember.findOne({ where: { user_id: userId, business_id: businessId, removed_at: null, role: 'owner' }, attributes: ['id'] })) return true;
-  return !!(await Business.findOne({ where: { id: businessId, owner_id: userId, deleted_at: null }, attributes: ['id'] }));
-}
+// 대표 판정 — services/messenger/creditPurchase.isRealOwner 한 벌(켜기·충전 같이)
+const { isRealOwner } = require('../services/messenger/creditPurchase');
 
 async function workspaceView(req, businessId) {
   const { paidStatus } = require('../services/messenger/paid');
@@ -136,9 +135,68 @@ async function workspaceView(req, businessId) {
     tier_credits: rates.TIER_CREDITS,
     my_numbers: mine,
   };
-  if (owner) out.month = await require('../services/messenger/usage').workspaceMonth(businessId);
+  if (owner) {
+    out.month = await require('../services/messenger/usage').workspaceMonth(businessId);
+    out.topup = await topupView(businessId, biz);
+  }
   return out;
 }
+
+// 충전(S2) — 대표에게만 · 묶음 가격은 이 워크스페이스 청구 통화로 · 열린 주문 하나 · 쓸 수 있는가(유료 ∧ 면제 아님)
+async function topupView(businessId, biz) {
+  const cp = require('../services/messenger/creditPurchase');
+  const rates = require('../config/messengerRates');
+  const billing = require('../services/billing');
+  const exempt = await billing.isBillingExempt(businessId);
+  const { currency } = await require('../services/addonBilling').addonCurrencyContext(businessId);
+  const pending = await cp.pendingOrder(businessId);
+  let stripeEnabled = false;
+  try { stripeEnabled = await require('../services/stripeService').isStripeEnabled('platform'); } catch { stripeEnabled = false; }
+  return {
+    available: !!biz.paid && !exempt,
+    blocked_reason: exempt ? 'billing_exempt' : (biz.paid ? null : biz.reason),
+    currency,
+    packs: cp.packsFor(currency),
+    valid_months: rates.PAID_VALID_MONTHS,
+    refund_days: cp.REFUND_DAYS,
+    bank_transfer: currency === 'KRW',
+    card: stripeEnabled,
+    order: cp.orderView(pending),
+  };
+}
+
+const orderLimiter = perUserLimiter('messenger-credit-order', { windowMs: 60 * 1000, max: 10 });
+
+function sendErr(res, e, next) {
+  if (e && e.code && e.statusCode) return errorResponse(res, e.code, e.statusCode);
+  return next(e);
+}
+
+// POST /api/messenger/workspace/:businessId/credit-orders — { pack } 대표만 · 결제 대기 주문(입금 확인 때만 적립)
+// audit-exempt: 감사는 서비스 안 — creditPurchase.createOrder(`messenger_credit.order`, 트랜잭션 안 writeAudit)
+router.post('/workspace/:businessId/credit-orders', authenticateToken, checkBusinessAccess, orderLimiter, async (req, res, next) => {
+  try {
+    const businessId = Number(req.params.businessId);
+    if (!(await isRealOwner(req.user.id, businessId))) return errorResponse(res, 'owner_only', 403);
+    const pack = String(req.body?.pack || '');
+    const cp = require('../services/messenger/creditPurchase');
+    const r = await cp.createOrder({ businessId, packCode: pack, userId: req.user.id });
+    try { req.app.get('io')?.to(`business:${businessId}`).emit('messenger:workspace', { business_id: businessId }); } catch { /* 화면 복귀 재조회가 메운다 */ }
+    return successResponse(res, { order: cp.orderView(r.payment), replaced: r.replaced, workspace: await workspaceView(req, businessId) });
+  } catch (err) { return sendErr(res, err, next); }
+});
+
+// DELETE /api/messenger/workspace/:businessId/credit-orders/:paymentId — 대표만 · 입금 통보 전 주문만
+// audit-exempt: 감사는 서비스 안 — creditPurchase.cancelOrder(`messenger_credit.order_cancel`)
+router.delete('/workspace/:businessId/credit-orders/:paymentId', authenticateToken, checkBusinessAccess, async (req, res, next) => {
+  try {
+    const businessId = Number(req.params.businessId);
+    if (!(await isRealOwner(req.user.id, businessId))) return errorResponse(res, 'owner_only', 403);
+    await require('../services/messenger/creditPurchase').cancelOrder({ businessId, paymentId: Number(req.params.paymentId), userId: req.user.id });
+    try { req.app.get('io')?.to(`business:${businessId}`).emit('messenger:workspace', { business_id: businessId }); } catch { /* noop */ }
+    return successResponse(res, { canceled: true, workspace: await workspaceView(req, businessId) });
+  } catch (err) { return sendErr(res, err, next); }
+});
 
 router.get('/workspace/:businessId', authenticateToken, checkBusinessAccess, async (req, res, next) => {
   try {

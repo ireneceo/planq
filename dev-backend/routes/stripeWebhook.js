@@ -54,7 +54,7 @@ router.post('/', async (req, res) => {
       // metadata 는 session·payment_intent 양쪽에 심어둠(startPlatformSubscriptionCheckout)
       const paymentId = Number(obj.metadata?.payment_id || 0);
       const kind = obj.metadata?.kind;
-      if (paymentId && (kind === 'saas_subscription' || kind === 'saas_addon')) {
+      if (paymentId && (kind === 'saas_subscription' || kind === 'saas_addon' || kind === 'saas_credit')) {
         const pay = await Payment.findByPk(paymentId);
         // 결제가 끝난 이벤트인데 청구가 이미 닫혀 있다(교체·취소) — 돈은 받았는데 확정할 곳이 없다. 관리자에게 알린다.
         //   checkout.session.completed 만 본다(payment_intent.succeeded 는 같은 결제의 두 번째 이벤트라 알림이 겹친다).
@@ -91,11 +91,8 @@ router.post('/', async (req, res) => {
             stripe_customer_id: obj.customer || pay.stripe_customer_id,
           });
           // 멱등 단일 착지점 — 이미 paid 면 내부에서 alreadyPaid 반환(webhook 재전송 안전). system 호출(marked_by=null).
-          if (pay.kind === 'addon') {
-            await require('../services/addonBilling').markAddonPaid({ paymentId: pay.id, markedByUserId: null, payerName: 'Stripe' });
-          } else {
-            await billing.markPaymentPaid({ paymentId: pay.id, markedByUserId: null, payerName: 'Stripe', source: 'stripe_webhook' });
-          }
+          //   종류별 착지는 services/paymentLanding 한 곳(플랜·애드온·알림 크레딧).
+          await require('../services/paymentLanding').markPaidByKind(pay, { markedByUserId: null, payerName: 'Stripe', source: 'stripe_webhook' });
         }
       }
     }

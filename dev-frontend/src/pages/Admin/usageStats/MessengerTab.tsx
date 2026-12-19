@@ -16,6 +16,7 @@ interface Data {
   by_kind: Array<{ kind: string; channel: string; sent: number; cost_krw: number; credits: number }>;
   enabled_workspaces: number;
   credit_revenue_krw: number;
+  credit_revenue_usd?: number;   // 달러 충전(카드) — 원화와 따로
   workspaces: Array<{ business_id: number; name: string | null; sent: number; credits: number; cost_krw: number }>;
 }
 const KIND_COLS = 'minmax(0, 1fr) 64px 72px 84px';
@@ -67,7 +68,7 @@ export default function MessengerTab() {
             <Stat><StatNum>{won(data.total.cost_krw)}</StatNum><StatLabel>{t('usageStats.messenger.cost')}</StatLabel></Stat>
             <Stat><StatNum>{n(data.total.credits)}</StatNum><StatLabel>{t('usageStats.messenger.credits')}</StatLabel></Stat>
             <Stat><StatNum>{n(data.enabled_workspaces)}</StatNum><StatLabel>{t('usageStats.messenger.enabled')}</StatLabel></Stat>
-            <Stat><StatNum>{won(data.credit_revenue_krw)}</StatNum><StatLabel>{t('usageStats.messenger.revenue')}</StatLabel></Stat>
+            <Stat><StatNum>{won(data.credit_revenue_krw)}{data.credit_revenue_usd ? ` + $${data.credit_revenue_usd.toLocaleString()}` : ''}</StatNum><StatLabel>{t('usageStats.messenger.revenue')}</StatLabel></Stat>
           </Stats>
           {data.total.sent === 0 ? (
             <EmptyState title={t('usageStats.messenger.emptyTitle') as string} description={t('usageStats.messenger.emptyDesc') as string} />

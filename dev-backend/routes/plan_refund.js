@@ -78,7 +78,14 @@ router.post('/:businessId/payments/:paymentId/refund-request', authenticateToken
     }
     if (ctx.payment.status !== 'paid') return errorResponse(res, 'not_paid', 409);
     if (ctx.payment.refund_requested_at) return errorResponse(res, 'already_requested', 409);
-    const isTrial = billing.trialRefundability({ ...ctx, stage: 'request' }).eligible;
+    // 알림 크레딧 충전 — 고객이 요청할 수 있는 것은 «7일 안 · 그 묶음을 하나도 안 씀» 뿐(전액). 그 밖은 문의로(관리자 판단).
+    let creditOk = false;
+    if (ctx.payment.kind === 'credit') {
+      const cr = await require('../services/messenger/creditPurchase').refundability(ctx.payment);
+      if (!cr.eligible) return errorResponse(res, cr.reason, 409);
+      creditOk = true;
+    }
+    const isTrial = ctx.payment.kind === 'credit' ? false : billing.trialRefundability({ ...ctx, stage: 'request' }).eligible;
 
     // 계좌이체는 돌려받을 계좌가 있어야 한다. 카드는 결제한 카드로 취소하므로 받지 않는다(보내도 버린다).
     let accountEnc = null;
@@ -89,7 +96,7 @@ router.post('/:businessId/payments/:paymentId/refund-request', authenticateToken
     }
     const note = req.body?.note ? String(req.body.note).trim().slice(0, 255) : null;
     // 일반 환불은 관리자가 약관 기준으로 판단해야 하므로 사유가 있어야 한다(체험 중 환불은 조건만 맞으면 전액이라 선택).
-    if (!isTrial && !note) return errorResponse(res, 'refund_reason_required', 400);
+    if (!isTrial && !creditOk && !note) return errorResponse(res, 'refund_reason_required', 400);
     const now = new Date();
     // 동시 요청 — 조건부 UPDATE 로 못을 박는다(자격은 위에서 봤다). 한 건만 1 행을 바꾼다.
     const [affected] = await Payment.update({

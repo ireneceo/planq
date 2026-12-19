@@ -34,7 +34,7 @@ interface PaymentRow {
   } | null;
   // 이 청구가 생긴 길 — 서버 파생(services/adminPaymentView). 사용자가 고른 것과 자동 청구를 가른다.
   origin: {
-    kind: 'checkout' | 'trial_prebill' | 'renewal' | 'addon' | 'unknown';
+    kind: 'checkout' | 'trial_prebill' | 'renewal' | 'addon' | 'credit' | 'unknown';
     at: string | null;
     by: { id: number; name: string | null; email: string } | null;
     trial_option?: string | null;
@@ -61,7 +61,7 @@ interface PaymentRow {
   is_revenue: boolean;
   created_at: string;
   // Day 8/10 — addon / 세금계산서
-  kind: 'plan' | 'addon';
+  kind: 'plan' | 'addon' | 'credit';
   addon_code: string | null;
   addon_quantity: number | null;
   tax_invoice_requested: boolean;
@@ -76,6 +76,7 @@ interface PaymentRow {
   // 환불하면 같이 바뀌는 것 — 서버 판정(docs/REFUND_CANCEL_DESIGN.md §5-1)
   refund_cancels_subscription?: boolean;
   refund_addon_units?: number | null;
+  refund_credits?: number | null;   // 알림 크레딧 충전 — 그 묶음 크레딧 수
   has_refund_account?: boolean;
   refund_kind?: 'trial' | 'manual' | null;
   stripe_refund_id?: string | null;
@@ -184,6 +185,7 @@ const AdminPaymentsPage = () => {
       case 'trial_prebill': return t('payments.origin.trialPrebill', { at, defaultValue: '자동 청구(체험 종료 전): {{at}}' });
       case 'renewal': return t('payments.origin.renewal', { at, defaultValue: '갱신 자동 청구: {{at}}' });
       case 'addon': return t('payments.origin.addon', { at, who, defaultValue: '애드온 신청: {{at}} · {{who}}' });
+      case 'credit': return t('payments.origin.credit', { at, who, defaultValue: '알림 크레딧 충전 신청: {{at}} · {{who}}' });
       default: return who ? t('payments.origin.unknownBy', { at, who, defaultValue: '청구 생성: {{at}} · {{who}}' })
         : t('payments.origin.unknown', { at, defaultValue: '청구 생성: {{at}}' });
     }
@@ -433,6 +435,7 @@ const AdminPaymentsPage = () => {
                       <Tag>{t('payments.taxIssued', '세금계산서 발행됨')}</Tag>
                     )}
                     {p.kind === 'addon' && <Tag>Add-on</Tag>}
+                    {p.kind === 'credit' && <Tag>{t('payments.creditTag', '알림 크레딧')}</Tag>}
                     {p.status === 'paid' && p.refund_requested_at && (
                       <DangerBtn type="button" disabled={busyId === p.id} data-testid={`admin-trial-refund-open-${p.id}`}
                         onClick={() => setTrialRefund({
@@ -468,6 +471,7 @@ const AdminPaymentsPage = () => {
             message={`${t('payments.confirmRefundMsg', { amount: `${confirm.currency} ${fmtKRW(confirm.amount)}`, biz: confirm.business?.name, defaultValue: '{{biz}} 의 {{amount}} 결제를 환불 처리합니다.' })} ${
               // 환불하면 같이 바뀌는 것을 같은 규칙으로 말한다(처리 창과 같은 문구 — 모르고 해지하지 않게)
               confirm.refund_cancels_subscription ? t('payments.refundEffectCancel', '처리하면 전액 환불되고 워크스페이스가 무료 플랜으로 바뀝니다(구독 해지).')
+                : confirm.kind === 'credit' ? t('payments.refundEffectCredit', { credits: confirm.refund_credits ?? '', defaultValue: '이 충전으로 들어온 크레딧 {{credits}} 중 남은 만큼을 거둡니다(이미 쓴 것은 그대로).' })
                 : confirm.kind === 'addon' ? t('payments.refundEffectAddon', { units: confirm.refund_addon_units ?? '', defaultValue: '애드온 한도 {{units}} 이 돌아갑니다(줄어듭니다).' })
                   : t('payments.refundEffectKeep', '지금 구독의 결제가 아니라 구독은 그대로입니다.')
             }`}

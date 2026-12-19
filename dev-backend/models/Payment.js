@@ -26,9 +26,10 @@ Payment.init({
     references: { model: 'subscriptions', key: 'id' },
   },
 
-  // 결제 종류: 'plan' (구독료) 또는 'addon' (추가 슬롯 1회 결제)
+  // 결제 종류: 'plan' (구독료) · 'addon' (추가 슬롯 1회 결제) · 'credit' (메신저 알림 크레딧 충전 — 2026-12-19,
+  //   subscription_id NULL · cycle 'once' · 묶음은 line_items[0] {kind:'credit', code, credits} 스냅샷 · 착지 services/messenger/creditPurchase)
   kind: {
-    type: DataTypes.ENUM('plan', 'addon'),
+    type: DataTypes.ENUM('plan', 'addon', 'credit'),
     allowNull: false, defaultValue: 'plan',
   },
   // addon 인 경우 카탈로그 코드 (config/plans.js ADDONS) + 수량
@@ -51,7 +52,7 @@ Payment.init({
   line_items: { type: DataTypes.JSON, allowNull: true },
 
   // 주기 및 청구 기간 (스냅샷)
-  cycle: { type: DataTypes.ENUM('monthly', 'yearly'), allowNull: false },
+  cycle: { type: DataTypes.ENUM('monthly', 'yearly', 'once'), allowNull: false },   // once = 크레딧 충전(기간 없음)
   period_start: { type: DataTypes.DATE, allowNull: true },
   period_end: { type: DataTypes.DATE, allowNull: true },
 

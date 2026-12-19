@@ -65,6 +65,15 @@ async function refundPayment({ paymentId, mode = 'manual', reason, viaStripe = f
   if (pre.status === 'refunded') return { payment: pre, alreadyRefunded: true, restoredTo: null };
   if (pre.status !== 'paid') throw err('only_paid_can_refund', 400);
 
+  // 알림 크레딧 충전(kind credit)은 체험 환불 대상이 아니다 — 관리자 manual 로만(남은 만큼 거둔다 · messenger/credits.clawbackPurchaseInTx).
+  if (pre.kind === 'credit' && mode === 'trial') throw err('credit_not_trial_refundable', 409);
+  let creditPlanCode = null;
+  if (pre.kind === 'credit') {
+    const mc = require('./messenger/credits');
+    await mc.ensureRow(pre.business_id);   // 잔액 행은 트랜잭션 밖에서(교착 방지)
+    creditPlanCode = await mc.planCodeFor(pre.business_id);
+  }
+
   // 트랜잭션 전에 자격을 먼저 본다 — 자격 없는 건으로 Stripe 에서 돈이 나가면 안 된다(안에서 한 번 더 본다).
   if (mode === 'trial') {
     const ctx = await billing.loadTrialRefundContext(pre.business_id, { paymentId: pre.id });
@@ -187,7 +196,15 @@ async function refundPayment({ paymentId, mode = 'manual', reason, viaStripe = f
       const pendingPay = (pay.kind === 'addon' && !keepSubscription && pay.addon_code)
         ? await require('./pendingPlanSync').lockPayablePending(pay.business_id, t) : null;
       const biz = await Business.findByPk(pay.business_id, { transaction: t, lock: t.LOCK.UPDATE });
-      if (pay.kind === 'addon') {
+      if (pay.kind === 'credit') {
+        // 알림 크레딧 — 그 결제로 들어온 크레딧 중 남은 만큼 거둔다(이미 쓴 것은 못 거둔다 · 원장 'refund' 결제당 1회). 잠금 pay → biz → 잔액.
+        //   보상성 환불(keepSubscription)이면 크레딧은 그대로 둔다(애드온과 같은 뜻).
+        if (!keepSubscription) {
+          const pk = require('./messenger/creditPurchase').packOf(pay);
+          const r = await require('./messenger/credits').clawbackPurchaseInTx({ t, businessId: pay.business_id, paymentId: pay.id, credits: pk.credits, planCode: creditPlanCode, now });
+          audit = { credit_pack: pk.code, credits: pk.credits, credits_removed: r.removed, paid_remaining_after: r.paid_remaining };
+        }
+      } else if (pay.kind === 'addon') {
         // 돈을 돌려줬는데 한도가 열려 있으면 어긋난다 — 보상성 환불(keepSubscription)이면 그대로 둔다.
         if (!keepSubscription && biz && pay.addon_code) {
           const r = await require('./addonBilling').revokeUnitsInTx({ biz, addonCode: pay.addon_code, quantity: pay.addon_quantity, t });

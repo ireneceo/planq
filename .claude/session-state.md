@@ -3,12 +3,14 @@
 ## 현재 작업 상태
 **마지막 업데이트:** 2026-12-19 UTC (방 72758eb8 — Claude 디렉터리 제출 막힘 4건 고침) · 그 전: 2026-12-19 (방 fa3a9891 · 메신저 알림 크레딧 S1)
 
-### ⏸ 답 기다림: 메신저 알림 크레딧 숫자 확정하고 충전 결제(S2) 만들까 (방 fa3a9891 · 2026-12-19 · [Opus] 구현 · Fable 설계 DESIGN-READY · 상황판 질문 askmxu7f718)
-- 무엇: Irene 12-19 17:19 과금 정책 → S1 완료(커밋 cf160f069). 업무 알림(카톡·WhatsApp) 선택 기능·기본 꺼짐(대표 스위치) · 월 포함량 + 크레딧 잔액·원장(Σ원장=잔액) · 보내기 전 차감·실패 환원 · 나라별 1/3/6 · 소진·20% 안내 · 설정›알림 카드 · 관리자 › 사용 통계 «메신저 알림» 탭. 숫자 정본 `dev-backend/config/messengerRates.js`(제안값). 설계 `docs/messenger-integration/STEP1_CREDITS_DESIGN.md` §7 · D60.
-- 왜: 포함량·묶음 가격·유효기간·환불은 Irene 확인 사항(정책 5번).
-- 답이 오면: 숫자 바뀌면 messengerRates.js 만 고침 → S2 충전 결제(Payment kind 'credit' · paid 때만 적립 · 약관 한 줄 · 영수증 줄 종류 세 곳) → **S1+S2 뒤 Fable 완료 검증 1회**(아직 안 받음 — 자체 검증만) → WhatsApp 결제 수단 등록(카드 todomxd2q465 뒤 단계).
-- 자체 검증: 크레딧 19/19 · 발송 경로 8/8 · API 12/12 · 가드 전체 통과 · health-check external 8/8(Σ원장 검사 양성 대조 FAIL→복구 PASS) · build EXIT 0 · 브라우저 3폭(대표·멤버·관리자) 보임·넘침 0.
-- 운영 반영: 다음 배포 때(마이그레이션 migrate-messenger.js 배포 슬롯 기존 · 운영엔 키가 없어 실발송 0).
+### 🔨 메신저 알림 크레딧 S2 충전 결제 — 구현·자체 검증 끝, Fable 완료 검증(S1+S2) 차례 (방 fa3a9891 · 2026-12-19 · [Opus])
+- Irene 12-19 «권고대로» — 숫자 제안값대로 확정(포함량 30/150/400/1,000 · 300=12,000원/$12 · 1,000=36,000원/$36 · 12개월 · 7일·미사용 전액 환불). D60 갱신.
+- S2: payments.kind 'credit'·cycle 'once'(migrate-messenger.js) · `services/messenger/creditPurchase.js`(주문·착지·환불 자격) · `services/paymentLanding.js`(종류별 착지 한 곳 — 관리자 입금 확인·Stripe 웹훅) · 환불 회수(refund.js) · 영수증·결제 이력·관리자 화면 줄 종류 · 설정›알림 [크레딧 충전] 화면(`MessengerTopup.tsx`) · health-check «충전 결제 ↔ 원장 짝». 설계 §8.
+- 자체 검증: 실 API 47/47 · health-check external 9/9(새 검사 양성 대조 FAIL→PASS) · 가드 95/96 · check-error-locale 통과.
+- 다음: Fable 완료 검증 1회(S1+S2 — 돈·외부 발송). PASS 전에는 운영에서 충전을 팔지 않는다. 그 뒤 WhatsApp 결제 수단 등록 카드(todomxd2q465 다음 단계).
+- 운영 반영: 다음 배포 때(마이그레이션 migrate-messenger.js 배포 슬롯 기존).
+
+### ✅ (이전) 답 기다림: 메신저 알림 크레딧 숫자 확정하고 충전 결제(S2) 만들까 — Irene «권고대로»(제안값 확정) → 위 S2 진행
 
 **마지막 업데이트:** 2026-12-19 (방 cfbfe573 · 이어지는 업무(바통) 1차 구현)
 

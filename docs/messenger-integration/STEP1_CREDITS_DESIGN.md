@@ -87,3 +87,27 @@
 - 검사: health-check external «메신저 크레딧 Σ원장 = 잔액 · 음수 0»(양성 대조 — 잔액만 +1 하면 FAIL 확인).
 - 자체 검증(2026-12-19): 크레딧 서비스 19/19(동시 20건 → 5건·잔액 0 · Σ원장 = 잔액 5곳 · 환원 1회 · 올림 차액 · 내림 다음 달 · 달 넘김 1회 · 지난 달 환원 없음 · 만료) · 발송 경로 8/8(스위치 꺼짐 0통·원장 0 · 켜짐 1통 1크레딧 KR 13원 · 받는 쪽 실패 → 같은 ref 환원 · 결제·체험 안내 차감 0) · API 12/12(대표·멤버·다른 워크스페이스 403·플랫폼 관리자 PUT 403·잘못된 값 400·감사·관리자 통계·대표 403).
 - 남은 것: **S2(충전 결제)** — 약관(유효기간·환불)·세금계산서 시점 확인 뒤 · S1+S2 뒤 Fable 완료 검증 1회. **S3** — WhatsApp 결제 수단 등록·실청구 대조.
+
+## 8. 구현 기록 (S2 충전 결제 · [Opus] · 2026-12-19)
+- **숫자 확정** — Irene 12-19 «권고대로»(§5 표 1~7 그대로). `config/messengerRates.js` 값 불변.
+- 마이그레이션 `scripts/migrate-messenger.js` 끝: `payments.kind` ENUM 끝에 `'credit'` · `payments.cycle` ENUM 끝에 `'once'`(멱등 · 배포 슬롯 기존 · 코드보다 먼저).
+- 주문·착지·자격 한 곳 `services/messenger/creditPurchase.js`:
+  - `createOrder` — 실제 대표만(`isRealOwner` — 켜기와 같은 술어) · 유료 플랜만(체험·무료 409) · 결제 면제 409 · 통화 = 이 워크스페이스 청구 통화(`addonCurrencyContext`) ·
+    열린 주문 하나(새 주문이 얼지 않은 옛 주문을 `credit_reorder` 로 닫음 · 입금 통보·카드 결제창이 걸린 주문이 있으면 409 `credit_order_in_progress`, 카드 창은 먼저 닫아 본다) ·
+    Payment(kind credit · cycle once · subscription_id NULL · `addon_code`=묶음 코드 · `line_items[0]={kind:'credit', code, credits}`) · 감사 `messenger_credit.order`.
+  - `markCreditPaid` — 결제 행 FOR UPDATE → 잔액 행(credits.`grantPurchaseInTx`) · 원장 `purchase`(ref payment id) — UNIQUE + 먼저 세기로 1회 ·
+    적립 전 `roll`(만료된 옛 충전분을 먼저 닫아 새 만료일이 죽은 잔액을 되살리지 않게) · 만료일 = 지금 + 12개월(전체 연장) · 소진·20% 안내 키 비움(§7 어긋난 점 2 해소) ·
+    is_revenue 찍음 · 감사 `messenger_credit.paid` · 커밋 뒤 대표 앱 안 알림(메일 끔) + 플랫폼 관리자 알림 + 소켓 `messenger:workspace`.
+  - `refundability` — 결제 7일 안 ∧ 충전분 잔액 ≥ 그 묶음(= 하나도 안 씀). 고객 환불 요청(`plan_refund`)은 이 자격일 때만 받고(사유 불필요), 아니면 409(`credit_refund_window_passed`·`credit_already_used`) — 그 밖은 문의 → 관리자 판단.
+- **종류별 착지 한 곳** `services/paymentLanding.markPaidByKind` — 관리자 입금 확인(`admin_billing`)·Stripe 웹훅이 같이 쓴다(plan·addon·credit · 모르는 kind 는 던진다).
+- 환불 `services/refund.refundPayment` manual: credit 이면 `clawbackPurchaseInTx`(그 결제 몫 중 남은 만큼만 · 원장 `refund` 1회 · 잠금 pay → biz → 잔액) · trial 모드는 409 · `keepSubscription`(보상성)이면 크레딧 그대로.
+- 결제 길: 계좌이체 = 기존 `notify-paid`(크레딧 주문은 대표만 · 관리자 알림 링크 = 결제 이력) · 카드 = 기존 `stripe-checkout`(대표만 · 돌아오는 곳 설정 › 알림 · 상품명 «messenger alert credits» · metadata kind `saas_credit`).
+- 줄 종류 세 곳: 영수증 PDF(«알림 크레딧» 줄 · 기간 줄 없음 · 주기 «1회») · `PaymentHistory`(«메신저 알림 크레딧 N») · 요금제 카드(`renderChargeLines` 는 플랜 미결제만 그려 credit 줄이 오지 않음).
+- 관리자: 확인 필요 «입금 통보»(결제 이력 칸) · 결제 이력 태그 «알림 크레딧»·신청 출처·환불 확인 문구(남은 만큼 거둠) · 사용 통계 «메신저 알림» 충전 매출(이 달 입금 확인 · 매출만 · 원화/달러).
+- 화면: `pages/Settings/MessengerTopup.tsx`(대표만 — [크레딧 충전] → 묶음 고르기 → 확인 창(크레딧·금액·12개월·7일 환불 규칙) → 결제 대기 칸(계좌 안내 · 입금자명 · [입금했어요] · [카드로 결제] · [신청 취소]) · 입금 확인 중 · 카드 복귀 안내).
+- 검사: health-check external «알림 크레딧 충전 결제 ↔ 원장 짝» — paid/refunded = purchase 1줄 · pending/canceled = 0줄 · 양성 대조(대기 결제에 purchase 줄 심기 → FAIL 확인 → 지우면 PASS).
+- 자체 검증(2026-12-19, 실 API 47/47): 대표만(멤버 주문·통보 403) · 없는 묶음 400 · 주문 = 적립 0 · 새 주문이 옛 주문 닫음 · 통보 뒤 새 주문·취소 409 · 관리자 확인필요 링크 ·
+  입금 확인 2번(+서비스 재호출) → 적립 1회·원장 1줄·만료 ≈ 365일 · 구독 행·미결제 플랜 청구·워크스페이스 플랜·/status 결제 대기 불변 · 영수증 PDF 200 · 결제 이력·관리자 목록·매출 ·
+  환불 요청 → 관리자 환불 → 잔액 복귀·원장 refund 1줄·두 번째 alreadyRefunded · 웹훅 길 착지 1회 · 1 쓰면 자격 없음(요청 409) · 8일 지나면 자격 없음 · trial 환불 거절 ·
+  만료 2번 읽어도 expire 1줄 · 만료 뒤 충전이 옛 잔액을 되살리지 않음 · 통보 전 대표 취소 · Σ원장 = 잔액.
+- **아직 안 한 것**: 세금계산서 정보 입력은 충전 화면에 없음(관리자 입금 확인 때 넣을 수 있음) · 약관에 «알림 크레딧 유효기간·환불» 문구 — 법무 미확인(구매 확인 창에는 적었다) · **S1+S2 Fable 완료 검증 1회** · S3(WhatsApp 결제 수단·실청구 대조).

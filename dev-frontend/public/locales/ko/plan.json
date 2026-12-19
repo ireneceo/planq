@@ -275,11 +275,13 @@
       "receiptFailed": "영수증을 받지 못했습니다. 다시 시도해 주세요.",
       "linesPlanOnly": "플랜 {{plan}}",
       "referral": " · 추천 할인 −{{amount}}",
-      "survey": " · 가입 설문 할인 −{{amount}}"
+      "survey": " · 가입 설문 할인 −{{amount}}",
+      "credit": "메신저 알림 크레딧 {{count}}"
     },
     "cycle": {
       "monthly": "월간",
-      "yearly": "연간"
+      "yearly": "연간",
+      "once": "1회"
     },
     "payment": {
       "status": {

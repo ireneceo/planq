@@ -58,9 +58,17 @@ async function adminMonth(period) {
   const byKind = kinds.map((k) => ({ kind: k.kind, channel: k.channel, sent: num(k.sent), cost_krw: num(k.cost), credits: num(k.credits) }));
   const total = byKind.reduce((a, k) => ({ sent: a.sent + k.sent, cost_krw: a.cost_krw + k.cost_krw, credits: a.credits + k.credits }), { sent: 0, cost_krw: 0, credits: 0 });
   const enabledCount = await Business.count({ where: { messenger_alerts_enabled: true, deleted_at: null } });
+  // 충전 판매(S2) — 이 달(KST) 입금 확인된 알림 크레딧 결제 · 매출만(비매출·환불된 것 제외) · 통화별
+  const { Payment } = require('../../models');
+  const rev = await Payment.findAll({
+    where: { kind: 'credit', status: 'paid', is_revenue: true, paid_at: { [Op.gte]: start, [Op.lt]: end } },
+    attributes: ['currency', [fn('SUM', col('amount')), 'amt'], [fn('COUNT', col('id')), 'n']], group: ['currency'], raw: true,
+  });
+  const revOf = (cur) => { const r = rev.find((x) => x.currency === cur); return r ? Number(r.amt) || 0 : 0; };
+  const revCount = rev.reduce((a, r) => a + (Number(r.n) || 0), 0);
   return {
     period: p, total, by_kind: byKind, enabled_workspaces: enabledCount,
-    credit_revenue_krw: 0,   // 충전 판매는 S2 — 그 전에는 0
+    credit_revenue_krw: revOf('KRW'), credit_revenue_usd: revOf('USD'), credit_orders_paid: revCount,
     workspaces: ws.map((w) => ({ business_id: w.business_id, name: bname.get(w.business_id) || null, sent: num(w.sent), credits: num(w.credits), cost_krw: num(w.cost) })),
   };
 }

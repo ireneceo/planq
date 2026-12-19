@@ -52,14 +52,14 @@ async function startPlatformSubscriptionCheckout({ paymentId, successUrl, cancel
 
   // 애드온 청구(kind addon)는 웹훅이 markAddonPaid 로 착지한다 — 구독 착지(markPaymentPaid)는 애드온 건에서 subscription_not_found 로 던진다
   //   (2026-12-08 Fable 완료 검증 차단 1: 달러 애드온은 카드가 유일한 길).
-  const kind = pay.kind === 'addon' ? 'saas_addon' : 'saas_subscription';
+  const kind = pay.kind === 'addon' ? 'saas_addon' : pay.kind === 'credit' ? 'saas_credit' : 'saas_subscription';   // 착지는 kind 를 보지 않는다(결제 행의 kind 로 services/paymentLanding)
   const session = await stripe.checkout.sessions.create({
     ...usdBusinessCheckoutParams(currency),
     mode: 'payment',
     line_items: [{
       price_data: {
         currency,
-        product_data: { name: pay.kind === 'addon' ? `PlanQ add-on payment #${pay.id}` : `PlanQ subscription payment #${pay.id}` },
+        product_data: { name: pay.kind === 'addon' ? `PlanQ add-on payment #${pay.id}` : pay.kind === 'credit' ? `PlanQ messenger alert credits #${pay.id}` : `PlanQ subscription payment #${pay.id}` },
         unit_amount: amount,
       },
       quantity: 1,

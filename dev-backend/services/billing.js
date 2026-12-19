@@ -1137,12 +1137,12 @@ async function runDailyBillingCron() {
 // 영수증 문구 ko/en — 언어 = 내려받는 사람(users.language). 2026-12-08 해외 USD 결제(§3).
 const RECEIPT_TEXT = {
   ko: { title: '영수증 / Receipt', no: '영수번호', paidAt: '결제일', plan: '플랜', addon: '애드온', discount: '할인', other: '기타',
-    referral: '추천 할인', survey: '가입 설문 할인', period: '이용 기간', amount: '결제 금액', method: '결제 방식', payer: '입금자명', months: (m) => ` × ${m}개월`,
-    cycle: { monthly: '월간', yearly: '연간' }, methods: { bank_transfer: '계좌이체', stripe: '카드', card: '카드' },
+    referral: '추천 할인', survey: '가입 설문 할인', credit: '알림 크레딧', creditName: (n) => `메신저 알림 크레딧 ${n}`, period: '이용 기간', amount: '결제 금액', method: '결제 방식', payer: '입금자명', months: (m) => ` × ${m}개월`,
+    cycle: { monthly: '월간', yearly: '연간', once: '1회' }, methods: { bank_transfer: '계좌이체', stripe: '카드', card: '카드' },
     issuer: '발행자 정보', legal: '상호', taxId: '사업자등록번호', rep: '대표자', addr: '주소' },
   en: { title: 'Receipt', no: 'Receipt no.', paidAt: 'Paid on', plan: 'Plan', addon: 'Add-on', discount: 'Discount', other: 'Other',
-    referral: 'Referral discount', survey: 'Signup survey discount', period: 'Service period', amount: 'Amount paid', method: 'Payment method', payer: 'Payer', months: (m) => ` × ${m} months`,
-    cycle: { monthly: 'monthly', yearly: 'yearly' }, methods: { bank_transfer: 'Bank transfer', stripe: 'Card', card: 'Card' },
+    referral: 'Referral discount', survey: 'Signup survey discount', credit: 'Alert credits', creditName: (n) => `Messenger alert credits ${n}`, period: 'Service period', amount: 'Amount paid', method: 'Payment method', payer: 'Payer', months: (m) => ` × ${m} months`,
+    cycle: { monthly: 'monthly', yearly: 'yearly', once: 'one-time' }, methods: { bank_transfer: 'Bank transfer', stripe: 'Card', card: 'Card' },
     issuer: 'Issuer', legal: 'Company', taxId: 'Business registration no.', rep: 'Representative', addr: 'Address' },
 };
 
@@ -1173,6 +1173,7 @@ async function buildReceiptPdf(paymentId, { lang } = {}) {
     if (l.kind === 'addon') { const a = PLANS.getAddon(l.code); return (a && a.name_en) || l.label; }   // 옛 묶음(cue_1000) 줄도 이름을 찾는다
     if (l.kind === 'referral_discount') return `${T.referral}${l.pct ? ` ${l.pct}%` : ''}`;
     if (l.kind === 'survey_discount') return `${T.survey}${l.pct ? ` ${l.pct}%` : ''}`;
+    if (l.kind === 'credit') return T.creditName(Number(l.credits) || 0);
     return l.label;
   };
   const lineItems = Array.isArray(pay.line_items) ? pay.line_items : null;
@@ -1181,6 +1182,7 @@ async function buildReceiptPdf(paymentId, { lang } = {}) {
     if (l.kind === 'addon') return `<tr><th>${T.addon}</th><td>${esc(lineLabel(l))} × ${Number(l.quantity || 1)}${Number(l.months) > 1 ? T.months(Number(l.months)) : ''} — ${money(l.amount)}</td></tr>`;
     if (l.kind === 'referral_discount') return `<tr><th>${T.discount}</th><td>${esc(lineLabel(l) || T.referral)} — ${money(l.amount)}</td></tr>`;
     if (l.kind === 'survey_discount') return `<tr><th>${T.discount}</th><td>${esc(lineLabel(l) || T.survey)} — ${money(l.amount)}</td></tr>`;
+    if (l.kind === 'credit') return `<tr><th>${T.credit}</th><td>${esc(lineLabel(l))} — ${money(l.amount)}</td></tr>`;
     if (l.kind === 'plan') return `<tr><th>${T.plan}</th><td>${esc(lineLabel(l) || planLabel)} (${cycleLabel}) — ${money(l.amount)}</td></tr>`;
     return `<tr><th>${T.other}</th><td>${esc(lineLabel(l) || l.kind)} — ${money(l.amount)}</td></tr>`;
   }).join('') : '';
@@ -1203,7 +1205,7 @@ async function buildReceiptPdf(paymentId, { lang } = {}) {
       <tr><th>${T.no}</th><td>R-${pay.id}-${new Date(pay.paid_at || pay.created_at).getFullYear()}</td></tr>
       <tr><th>${T.paidAt}</th><td>${paidAt}</td></tr>
       ${lineRows || `<tr><th>${T.plan}</th><td>${esc(planLabel)} (${cycleLabel})</td></tr>`}
-      <tr><th>${T.period}</th><td>${periodStart} ~ ${periodEnd}</td></tr>
+      ${pay.kind === 'credit' ? '' : `<tr><th>${T.period}</th><td>${periodStart} ~ ${periodEnd}</td></tr>`}
       <tr><th>${T.amount}</th><td class="amount">${amount}</td></tr>
       <tr><th>${T.method}</th><td>${esc(T.methods[pay.method] || pay.method)}</td></tr>
       ${pay.payer_name ? `<tr><th>${T.payer}</th><td>${esc(pay.payer_name)}</td></tr>` : ''}

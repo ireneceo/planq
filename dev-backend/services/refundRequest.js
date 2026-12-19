@@ -22,7 +22,7 @@ async function refundEffects(rows) {
   const paid = rows.filter((p) => p.status === 'paid');
   if (!paid.length) return out;
   const { getAddon } = require('../config/plans');
-  const planRows = paid.filter((p) => p.kind !== 'addon' && p.subscription_id);
+  const planRows = paid.filter((p) => p.kind === 'plan' && p.subscription_id);
   const subIds = [...new Set(planRows.map((p) => p.subscription_id))];
   const bizIds = [...new Set(planRows.map((p) => p.business_id))];
   const [subs, bizs, laterRows] = await Promise.all([
@@ -40,6 +40,10 @@ async function refundEffects(rows) {
     return ta > tb || (ta === tb && a.id > b.id);
   };
   for (const p of paid) {
+    if (p.kind === 'credit') {   // 알림 크레딧 충전 — 구독·한도와 무관(환불하면 남은 크레딧만 거둔다)
+      out.set(p.id, { cancels: false, addonUnits: null, credits: require('./messenger/creditPurchase').packOf(p).credits });
+      continue;
+    }
     if (p.kind === 'addon') {
       const a = p.addon_code ? getAddon(p.addon_code) : null;
       out.set(p.id, { cancels: false, addonUnits: a ? a.unit * Math.max(1, Number(p.addon_quantity) || 1) : null });

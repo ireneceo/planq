@@ -207,4 +207,56 @@ async function adjust({ businessId, planCode, bucket, delta, refId }) {
   });
 }
 
-module.exports = { periodOf, reserve, refund, status, adjust, _roll: roll, _lockRow: lockRow, _ensureRow: ensureRow };
+// 포함량을 고를 플랜 — 유료일 때만 그 플랜, 아니면 free(0). 화면·차감·충전 착지가 같은 규칙(routes/messenger workspaceView 와 같다).
+async function planCodeFor(businessId) {
+  const ps = await require('./paid').paidStatus(businessId);
+  return ps.paid ? ps.planCode : 'free';
+}
+
+// 만료일 — 마지막 충전 시각 + 12개월(새 충전이 전체를 연장 · 설계 §2)
+function paidExpiryFrom(now = new Date()) {
+  const d = new Date(now);
+  d.setMonth(d.getMonth() + R.PAID_VALID_MONTHS);
+  return d;
+}
+
+/** 충전 착지(S2) — 호출부 트랜잭션 안 · 결제 행을 먼저 잠근 뒤(잠금 순서 pay → 잔액). ensureRow 는 호출부가 트랜잭션 전에.
+ *  원장 UNIQUE(purchase, payment, id, paid) 가 두 번째 착지를 막는다 — 그래도 먼저 세어 조용히 0 을 돌려준다. */
+async function grantPurchaseInTx({ t, businessId, paymentId, credits, planCode, now = new Date() }) {
+  const { MessengerCreditLedger } = require('../../models');
+  const n = Math.max(0, Number(credits) || 0);
+  if (!n) throw new Error('credit_pack_invalid');
+  const row = await roll(t, await lockRow(t, businessId), planCode, now);   // 만료된 옛 충전분을 먼저 닫는다 — 안 그러면 새 만료일이 죽은 잔액을 되살린다
+  if (await MessengerCreditLedger.count({ where: { business_id: businessId, reason: 'purchase', ref_type: 'payment', ref_id: String(paymentId) }, transaction: t })) {
+    return { granted: 0, duplicate: true, ...view(row) };
+  }
+  row.paid_remaining += n;
+  row.paid_expires_at = paidExpiryFrom(now);
+  row.low_notified_key = null;     // 충전했으면 이 달 안내를 다시 울릴 수 있게(설계 §7 어긋난 점 2)
+  row.empty_notified_key = null;
+  await addLedger(t, row, 'paid', n, 'purchase', 'payment', paymentId);
+  await row.save({ transaction: t });
+  return { granted: n, ...view(row) };
+}
+
+/** 충전 환불(S2) — 그 결제로 들어온 크레딧 중 아직 남은 만큼만 거둔다(충전분 잔액 아래로는 안 감) · 결제당 1회.
+ *  호출부 트랜잭션 안 · 잠금 순서 pay → (biz) → 잔액. ensureRow 는 호출부가 트랜잭션 전에. */
+async function clawbackPurchaseInTx({ t, businessId, paymentId, credits, planCode, now = new Date() }) {
+  const { MessengerCreditLedger } = require('../../models');
+  const row = await roll(t, await lockRow(t, businessId), planCode, now);
+  if (await MessengerCreditLedger.count({ where: { business_id: businessId, reason: 'refund', ref_type: 'payment', ref_id: String(paymentId) }, transaction: t })) {
+    return { removed: 0, duplicate: true, ...view(row) };
+  }
+  const bought = await MessengerCreditLedger.count({ where: { business_id: businessId, reason: 'purchase', ref_type: 'payment', ref_id: String(paymentId) }, transaction: t });
+  if (!bought) return { removed: 0, not_granted: true, ...view(row) };   // 착지 전 환불(있을 수 없음) — 거둘 것이 없다
+  const take = Math.min(Math.max(0, Number(credits) || 0), row.paid_remaining);
+  if (take > 0) {
+    row.paid_remaining -= take;
+    if (row.paid_remaining === 0) row.paid_expires_at = null;
+    await addLedger(t, row, 'paid', -take, 'refund', 'payment', paymentId);
+    await row.save({ transaction: t });
+  }
+  return { removed: take, ...view(row) };
+}
+
+module.exports = { periodOf, reserve, refund, status, adjust, planCodeFor, paidExpiryFrom, grantPurchaseInTx, clawbackPurchaseInTx, ensureRow, _roll: roll, _lockRow: lockRow, _ensureRow: ensureRow };

@@ -774,6 +774,36 @@ function defineExternalTests() {
     return true;
   });
 
+  // 알림 크레딧 충전(S2) — 결제 상태 ↔ 원장 짝. paid/refunded 크레딧 결제 = 원장 purchase 정확히 1줄 ·
+  //   pending/canceled = 0줄(입금 확인 전 적립 금지) · refunded = refund 0~1줄(안 쓴 몫이 0이면 줄이 없다) · paid = refund 0줄.
+  test('external', '알림 크레딧 충전 결제 ↔ 원장 짝(적립 1회 · 대기 0)', async () => {
+    const { spawnSync } = require('child_process');
+    const r = spawnSync('node', ['-e', `
+      const { sequelize } = require('./config/database');
+      (async () => {
+        const [rows] = await sequelize.query(\`
+          SELECT p.id, p.status,
+            (SELECT COUNT(*) FROM messenger_credit_ledger l WHERE l.business_id = p.business_id AND l.reason='purchase' AND l.ref_type='payment' AND l.ref_id = CAST(p.id AS CHAR)) AS np,
+            (SELECT COUNT(*) FROM messenger_credit_ledger l WHERE l.business_id = p.business_id AND l.reason='refund' AND l.ref_type='payment' AND l.ref_id = CAST(p.id AS CHAR)) AS nr
+          FROM payments p WHERE p.kind = 'credit'\`);
+        const bad = rows.filter((x) => {
+          const np = Number(x.np); const nr = Number(x.nr);
+          if (x.status === 'paid') return np !== 1 || nr !== 0;
+          if (x.status === 'refunded') return np !== 1 || nr > 1;
+          return np !== 0 || nr !== 0;
+        }).map((x) => x.id + ':' + x.status);
+        process.stdout.write(JSON.stringify({ n: rows.length, bad }));
+        process.exit(0);
+      })().catch(e => { process.stderr.write(e.message); process.exit(1); });
+    `], { cwd: '/opt/planq/dev-backend', encoding: 'utf-8', timeout: 10000 });
+    if (r.status !== 0) throw new Error('child process failed: ' + (r.stderr || 'unknown'));
+    const m = String(r.stdout || '').match(/\{"n":\d+,"bad":\[[^\]]*\]\}/);
+    if (!m) throw new Error('parse failed: ' + (r.stdout || '').slice(0, 100));
+    const j = JSON.parse(m[0]);
+    if (j.bad.length) throw new Error(`결제 상태와 원장이 어긋난 충전 결제 ${j.bad.join(',')} — 적립은 creditPurchase.markCreditPaid 한 곳`);
+    return true;
+  });
+
   // 메일 "우리 주소" 커버리지 — buildOwnEmailSet 이 현실의 도착 주소를 덮고 있는가.
   //   집합이 현실보다 작으면 isAddressedToUs 가 거짓이 되어 **명백한 요청이 확인 권장으로 강등된다**
   //   (#221 → 재발). 그때 유출된 이유는 "ownEmails ⊇ 실제 도착 주소" 불변식이 검증 항목에

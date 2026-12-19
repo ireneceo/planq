@@ -10,6 +10,7 @@ import { Switch, SwitchKnob } from '../../components/Common/switchShell';
 import { onSocket } from '../../services/socket';
 import { useVisibilityRefresh } from '../../hooks/useVisibilityRefresh';
 import { useTimeFormat } from '../../hooks/useTimeFormat';
+import MessengerTopup, { type TopupView } from './MessengerTopup';
 
 type Ch = 'kakao' | 'whatsapp';
 interface WsView {
@@ -20,6 +21,7 @@ interface WsView {
   credits: { period: string; included_total: number; included_remaining: number; paid_remaining: number; paid_expires_at: string | null; remaining: number };
   tier_credits: Record<string, number>;
   my_numbers: Partial<Record<Ch, { supported: boolean; credits_per_alert?: number; country?: string }>>;
+  topup?: TopupView;   // 대표에게만 — 충전 묶음·열린 주문(S2)
   month?: { sent: number; credits: number; by_channel: Partial<Record<Ch, number>>; members: Array<{ user_id: number; name: string | null; sent: number; credits: number }> };
 }
 
@@ -90,7 +92,7 @@ const MessengerWorkspaceCard: React.FC<{ businessId: number }> = ({ businessId }
           <Stat>
             <StatLabel>{t('notifications.messenger.ws.paid')}</StatLabel>
             <StatNum>{num(c.paid_remaining)}</StatNum>
-            <StatSub>{c.paid_expires_at && c.paid_remaining > 0 ? t('notifications.messenger.ws.expires', { date: formatDate(c.paid_expires_at) }) : t('notifications.messenger.ws.topupSoon')}</StatSub>
+            <StatSub>{c.paid_expires_at && c.paid_remaining > 0 ? t('notifications.messenger.ws.expires', { date: formatDate(c.paid_expires_at) }) : t('notifications.messenger.ws.noPaid')}</StatSub>
           </Stat>
           {v.month && (
             <Stat>
@@ -101,6 +103,7 @@ const MessengerWorkspaceCard: React.FC<{ businessId: number }> = ({ businessId }
           )}
         </Stats>
       )}
+      {v.is_owner && v.topup && <MessengerTopup businessId={businessId} topup={v.topup} onChanged={() => void load()} />}
       {v.paid && v.enabled && c.remaining <= 0 && <Warn data-testid="messenger-ws-empty">{t('notifications.messenger.ws.empty')}</Warn>}
 
       {v.month && v.month.members.length > 0 && (
