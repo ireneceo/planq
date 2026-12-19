@@ -1,5 +1,12 @@
 # Fable 게이트 대기열 → **판정 기록 보관소** (2026-10-08 부터)
 
+## 2026-12-19 Cue 에이전트 3단계 — 업무 후보 제출·후보 표시·후보→일감·맡겨 볼 업무 + 2단계 남은 것 (방 1f1999da · 브랜치 feature/cue-agent 62b72a459·db44d8771·d9cdd6a2b, main 미병합·꺼진 채) — 설계 docs/cue-agent/STAGE3_DESIGN.md DESIGN-FIX 반영 → 완료 검증 **PASS**
+- Irene 12-19: «3단계 시작 · 3·4단계는 Fable 완료 검증 PASS 면 Irene 확인 없이 다음 단계로».
+- Fable 재현: check-stage3 64/64 · check-stage2 95/95 · OFF 쓰기 15/15 · 읽기 104/105(판매 last_touch_at NULL 동률 LIMIT 경계 — 브랜치끼리도 갈림, 브랜치 탓 아님) · 가드 96/96 · 마이그레이션 재실행 무변화 · 롤백이 대기 후보를 먼저 보임.
+- 독립 탐침 41/41: 출처 술어 7종(시스템 줄·삭제·미승인 초안·보관 대화·다른 워크스페이스·스팸·보관 스레드) 데이터 뒤집기 양성 대조 · 무시된 출처 duplicate · 소켓 candidate:new 제목 없음·사적 방은 참여자만 · 꺼진 워크스페이스·플래그 끔 키 0·404 · merged/rejected/pending 맡기기 409 · 메일→후보→등록→맡기기→초안→승인→보내기(발송 끔 단계·1회 소비) · 위조 표지 무력화 · 감사 길이만 · JWT 분리.
+- 비차단 → 고침(e44027fae, 스테이징 64/64 재확인): 건수 키 created_count · 상태 invalid 문서화 · from_candidate 는 후보 필수 · 설계를 구현(호출 1회 트랜잭션·만들기 전 판정)에 맞춤.
+- 비차단 → 4단계 첫 일: check-stage3 에 독립 탐침 항목 상설화(«같은 대화·다른 메시지·같은 제목 → duplicate» 는 아무도 못 잼) · 골든 읽기 A/A 불안정(판매 동률·has_unread 부작용) 정규화 · 공용 메일함은 qmail 쓰기 직원 누구든 낸 사람이 정리 책임자(책임자 mine 에 안 옴) → 화면에 «누구의 Cue 가 냈는지».
+
 ## 2026-12-19 SNS 자동 운영 S1~S4 — 도움말 연결·리듬·자동 운영 화면·상황판 열쇠 문(/api/content-supply)·지문·품질 기록·approveBySupply·민감 보류·글 자동 공개 (방 881df350 · 6b14f08d8·337cf3554·38ac05748·05e7463c6·326732b4d) — 설계 docs/SNS_MARKETING_STRATEGY.md F1~F5 → 완료 검증 1차 FAIL → 재판정 **PASS**
 - Irene: «앞으로 아무것도 안 하게 자동화가 제대로 연결되고, 관리자 설정에서 이해하고 다룰 수 있는 UI/UX로.»
 - 1차 차단: ① 열쇠 PATCH 로 본문 null·빈 제목 글이 공개 가능 → checkFields 한 함수(만들기·고치기·발행 의사·공개 전 재검사) ② /plan 이 slot_at·provider·ref 를 버려 계획이 자리 고르기에 효과 0 → supplyPlan.js §3.3 모양 · plannedIds 가 읽음 · 화면 «주간 계획» 표.

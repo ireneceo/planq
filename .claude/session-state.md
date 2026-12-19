@@ -618,10 +618,15 @@
 - 카나리 `--suite qnoteprep` 가 Enter 대신 [넣기] 를 눌러 가림을 잰다(① 준비 · ② 데스크탑 옆 패널). 3폭 [넣기] 가림 0 · 1280 양성 대조(여백 제거) → 빨강. ②·①메모 항목은 sleep 타이밍으로 가끔 빨강(재실행 통과) — 기존 흔들림.
 - 운영 반영: 다음 배포 때.
 
-### 진행 중 — Cue 에이전트 3단계 (방 1f1999da · 2026-12-19 Irene «다해»)
+### ✅ Cue 에이전트 3단계 끝(꺼진 채 · 브랜치) → 4단계 이어감 (방 1f1999da · 2026-12-19 Irene «다해» · [Opus] 구현·스테이징 + [Fable] 설계 DESIGN-FIX → 완료 검증 PASS)
 - 결정: 3·4단계는 단계 끝 Fable 완료 검증 PASS 면 Irene 확인 없이 다음 단계로(끝날 때 한 장 보고) · 5·6단계·운영 켜기는 Irene 확인 — 계획서 §8 에 기록.
-- 첫 일(2단계 남은 것) 끝: 스테이징 로그인 열쇠 분리 · 운영 MySQL 8.0.46 확인(읽기) · 메일 승인 지문 본문 해시 · 연결 끊기면 기기 회수 · 권한 없는 연결 승인 카드 잠금 (브랜치 81877006e).
-- 다음: 3단계 보완 설계(후보 출처 표시·의견 줄 저장 자리 · 하루 상한 · 맡길 수 있음 규칙) Fable 설계 검토 1회 → 구현 → 스테이징 검사 → Fable 완료 검증.
+- 첫 일(2단계 남은 것) 끝: 스테이징 로그인 열쇠 분리 · 운영 MySQL 8.0.46 확인(읽기) · 메일 승인 지문 본문 해시 · 연결 끊기면 기기 회수 · 권한 없는 연결 승인 카드 잠금 (브랜치 62b72a459).
+- 설계: docs/cue-agent/STAGE3_DESIGN.md — [Fable] 설계 검토 DESIGN-FIX(B1~B4) 반영(db44d8771).
+- 구현(d9cdd6a2b, 꺼진 채 · 브랜치만): cue_submit_candidates · 9번째 표 cue_agent_candidate_marks · 정리 목록 cue_suggestion/author_kind · POST /jobs candidate_id + from_candidate · cue_suggest_delegable · GET /suggest.
+- 검증: 스테이징 check-stage3 64/64 · 양성 대조 2건 뒤집힘 · check-stage2 95/95 · OFF 쓰기 15/15 · 읽기 104/105(판매 동률 LIMIT 경계) · 가드(작업 폴더 기준) 96/96. 스테이징 서버 꺼짐(사본은 오늘 개발 DB 로 새로 뜸 · cue-base 작업 폴더를 main b4d2e2b1a 로 옮김).
+- [Fable] 완료 검증 PASS(차단 0 · 독립 탐침 41/41) → 비차단 4건 고침 e44027fae(스테이징 64/64 재확인). 기록 docs/FABLE_GATE_QUEUE.md 맨 위.
+- 다음 = 4단계(화면: Q task Cue 표시 · Cue 대화방 · 투명성 패널 · 사이드바 · 승인 카드 «나갈 내용» 그리기) — 새 화면이라 Fable UX 설계 1회 → 구현 → 3폭 실측 → Fable 완료 검증. 첫 일: check-stage3 상설 탐침 보강 · 골든 읽기 정규화(판매 동률·has_unread) · 화면에 «누구의 Cue 가 냈는지».
+- 아직 main 에 안 합침(3·4단계는 브랜치에서 이어감 · main 합침·운영 켜기는 Irene 확인).
 
 ### ✅ Cue 에이전트 2단계 main 합침 — Irene «권고대로» 12-17 (방 1f1999da · [Opus] 구현·스테이징 실측 + [Fable] 완료 검증 1차 FAIL → 2차 PASS)
 - 합침: main 위로 rebase → fast-forward(74314d569 · f35fc0b64 · fa365aec2, 푸시 안 함). 표 변화 없음 · dev 백엔드·MCP 재시작(online · Cue 주소 404 = 꺼짐) · 개발 .env 에 켜는 값 없음. 운영 반영: 다음 배포 때(꺼진 코드).
