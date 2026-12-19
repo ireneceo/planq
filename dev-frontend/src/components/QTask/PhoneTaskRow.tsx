@@ -17,6 +17,7 @@ import {
 } from './TaskPopoutView.styles';
 import TagChips, { type TaskTagLite } from './TagChips';
 import ImportanceChip, { type PriorityLevel } from './ImportanceChip';
+import BatonChip from './baton/BatonChip';
 
 export interface PhoneTaskRowProps {
   taskId: number;
@@ -42,6 +43,8 @@ export interface PhoneTaskRowProps {
   dueText?: string | null;
   overdueText?: string | null;
   tags?: TaskTagLite[] | null;
+  /** 이어지는 업무 칩(서버 계산) — 한 줄 보기에서도 남긴다(«앞 업무 대기 중» 은 지금 할 수 있나를 가른다) */
+  batonState?: string | null;
   /** 요청자/담당자·이월·반복·담당자 이름(전체 업무) 같은 작은 칩 — QTaskPage 가 기존 칩을 그대로 넘긴다 */
   extra?: React.ReactNode;
   /** 시간 측정 버튼(보일 때만) */
@@ -79,6 +82,7 @@ const PhoneTaskRow: React.FC<PhoneTaskRowProps> = (p) => {
             {p.overdueText
               ? <MetaDue $overdue data-testid="qtask-phone-due">{p.overdueText}</MetaDue>
               : (p.dueText && <MetaDue $overdue={false} data-testid="qtask-phone-due">{p.dueText}</MetaDue>)}
+            <BatonChip state={p.batonState} compact />
             {!p.compact && <TagChips tags={p.tags || []} max={1} />}
             {p.projectName && <ProjChip $compact={p.compact} data-testid="qtask-phone-project">{p.projectName}</ProjChip>}
             {!p.compact && p.extra}

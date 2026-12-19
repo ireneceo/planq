@@ -120,3 +120,12 @@ paths:
 > - 권한 `FIELD_RULES.reminder_minutes` = 기간과 같은 집합에서 고객만 뺌 · 받는 사람 = 담당자 ∪ 켠 사람(발송 때 멤버·`canAccessTask` 다시) · 완료·취소·승인완료·확인 중은 건너뜀 · 마감일 지나면 닫힘 · 종류 'task' · 근무시간 밖에도.
 > - 시리즈 공유 값(`SERIES_CONTENT_FIELDS` ↔ 화면 `TASK_SERIES_FIELDS`) · 회차·복사 승계 · 고객 응답엔 없음 · AI 도구엔 없음(v1).
 > - 회귀 `node dev-backend/scripts/check-task-reminder.js`(실 HTTP + 크론 now 주입 30항목 · 양성 대조 2).
+
+> **이어지는 업무(바통) — 앞 업무가 끝나면 다음 담당자에게 바로 (2026-12-19, Irene «업무를 순서대로 다른 담당자들이 해야 하는데 … 연결될 때 사람들이 바로 바로 알아야해. 누가 끝냈다고» → «권고대로» · Fable 설계 `docs/TASK_BATON_DESIGN.md` · D59)**
+> - 저장 `task_baton_links`(prev → next · 같은 워크스페이스 · 앞/다음 각 10개 · 순환 거절) + 알림 장부 `task_baton_state`(열림 1행). 걸기·풀기는 **`services/taskBaton/links.js` 한 곳**(화면 `/api/tasks/:id/baton*` · AI 도구 같이 · 워크스페이스 GET_LOCK) — 표에 직접 쓰지 않는다.
+> - **업무 상태를 바꾸지 않는다** — 칩 `baton_state`(locked 앞 업무 대기 중 · ready 시작 가능 · slip 순서 어긋남)는 **서버 계산 `taskBaton/state.batonState` 한 함수**. 끝남 = done_feedback|completed(확인자 있으면 승인 때 넘김) · 취소된 앞 = 없는 것 · 보류된 앞 = 아직. 화면에 같은 식을 두지 않는다.
+> - 넘김 판정 = **Task 모델 훅 한 곳**(`taskBaton/hooks` — 맨 바깥 트랜잭션 커밋 뒤) → `events.reevaluate`. 장부 INSERT IGNORE/DELETE 바뀐 줄 수가 승자 — 앞 둘이 동시에 끝나도 한 통. 묶음 `Task.update(where)` 는 훅을 안 탄다 → 하루 한 번 대조(`reconcile`, 아침 요약 틱)가 늦은 알림 + 로그.
+> - 알림 = 다음 담당자 한 사람(끝낸 사람 = 다음 담당이면 없음) · 링크 `?task=<다음>&baton_from=<앞>`(상세 위 띠) · 못 보는 앞 업무는 제목 없이. 같은 일로 가는 «완료/취소» 일반 알림에서 그 사람을 뺀다(`batonRecipientsOnDone/OnCancel`). 연결만으로는 알리지 않는다.
+> - 순서 어긋남은 막지 않는다 — 아침 요약에 한 줄(앞 담당자 + 프로젝트 책임자 · 연결당 최대 3일 · 앞이 끝나면 다시 0).
+> - 고객 응답엔 `baton_*` 없음(`taskClientView`) · 화면 `components/QTask/baton/`(흐름 줄·고르기·칩) · 회귀 `node dev-backend/scripts/check-task-baton.js`(실 HTTP 51항목 · 장부 대조군).
+> - 2차(아직): 템플릿 «순서대로 넘기기» 묶음 · 날짜 밀기 제안 · 일정 선 · «넘겨받은 업무» 묶음.

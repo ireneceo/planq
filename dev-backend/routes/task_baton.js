@@ -120,6 +120,7 @@ router.get('/:id/baton/candidates', authenticateToken, async (req, res, next) =>
   } catch (e) { next(e); }
 });
 
+// audit-exempt: 감사는 services/taskBaton/links.js 가 task.baton_link/unlink 로 쓴다(화면·AI 도구 한 곳)
 router.post('/:id/baton', authenticateToken, async (req, res, next) => {
   try {
     const { task, err } = await loadForStaff(req);
@@ -136,6 +137,7 @@ router.post('/:id/baton', authenticateToken, async (req, res, next) => {
   } catch (e) { next(e); }
 });
 
+// audit-exempt: 감사는 services/taskBaton/links.js 가 task.baton_link/unlink 로 쓴다(화면·AI 도구 한 곳)
 router.delete('/:id/baton/:otherId', authenticateToken, async (req, res, next) => {
   try {
     const { task, err } = await loadForStaff(req);

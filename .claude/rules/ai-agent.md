@@ -96,6 +96,7 @@ paths:
 - **Claude 디렉터리(마켓플레이스) 심사 기준을 지킨다**(2026-12-14, Irene «마켓플레이스에 플랜큐 올릴 수 있는지 검토하고 진행» · `docs/CLAUDE_DIRECTORY_SUBMISSION.md`) —
   도구 제목·힌트는 `mcp/server.js toolAnnotations` 한 곳(제목 = 이름에서 · 읽기 readOnly · 더하기 꼴 이름 + LOW 만 non-destructive · 나머지 쓰기 destructive · 밖으로 나가는 것 openWorldHint). 새 도구는 이름만 맞게 지으면 된다.
   **도구 설명·안내문에 다른 도구·연결을 «쓰지 말라/먼저 써라» 는 명령을 넣지 않는다**(심사 반려 사유 «interfere with other tools») — 필요하면 사실로 쓴다(«Gmail 로 보낸 메일은 PlanQ 서명·스레드·기록이 없다»). 읽기·쓰기 섞은 만능 도구 금지.
+- **이어지는 업무(바통)(2026-12-19, D59 · `docs/TASK_BATON_DESIGN.md` §7)** — `link_tasks_in_order`(LOW · state · tasks:write) · `unlink_tasks_in_order`(MEDIUM 확인 2단계 — 풀면 «순서 어긋남» 경고가 사라진다) · `get_task.sequence` · `search_tasks.sequence_state`(+거르기) · `create_task.after_task_ids`(못 건 것은 업무를 남기고 `sequence_skipped`). 실행은 화면과 같은 `services/taskBaton/links.js`(권한·순환·개수) · 새 scope 없음 · Cue 에이전트 정책 둘 다 승인(false).
 - **HIGH(삭제·청구·발송·권한·대량)는 도구로 두지 않는다** — 가드 `--category=agentsurface` 가 막는다(도메인 모델 직접 쓰기 0 · 재무 참조 0 · 고위험 이름 0 · 쓰기 도구 scope·멱등 선언 · 워크스페이스 묶음).
 - **켜는 스위치**: `.env` `AGENT_ENABLED=1` + `AGENT_TOKEN_SECRET`(JWT_SECRET 과 **다른 값**, 32자 이상). 없으면 `/agent/*` 404. **쓰기 도구는 `AGENT_WRITE_ENABLED=1` 이 있어야 켜진다**(기본 꺼짐 — `config.writeEnabled`). 2026-10-04 운영에 셋 다 넣었다.
 - **nginx**: `location /agent/` · `location /.well-known/oauth-` → `127.0.0.1:3005`. 운영 스키마 `scripts/migrate-agent-oauth.js`(멱등, 배포 슬롯).

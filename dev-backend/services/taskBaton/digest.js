@@ -88,6 +88,8 @@ async function collectFor(userId, businessId, today, cache) {
       prev: m.prev.title,
       next: nextVisible ? m.next.title : '…',
       nextWho: nextVisible && m.next.assignee_id ? await nameOf(m.next.assignee_id) : null,
+      // 어긋남의 까닭 — 다음 업무가 이미 시작됐나(아니면 시작일이 지난 것) · 문구를 가른다(Fable 12-19 지적 3)
+      nextStarted: !['not_started', 'waiting'].includes(m.next.status),
     });
   }
   const { appUrl } = require('../../utils/appUrl');

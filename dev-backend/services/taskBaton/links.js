@@ -89,25 +89,36 @@ async function link({ businessId, prevId, nextId, actor }) {
   if (denied) return fail(denied.error, denied.status);
 
   let result;
-  await sequelize.transaction(async (t) => {
-    // 워크스페이스 단위 잠금 — 두 사람이 동시에 가→나, 나→가 를 걸어 순환이 생기는 것을 막는다(같은 연결 안에서).
-    const [[lock]] = await sequelize.query('SELECT GET_LOCK(?, 5) AS ok', { replacements: [`planq:baton:${businessId}`], transaction: t });
+  // 워크스페이스 단위 잠금 — 두 사람이 동시에 가→나, 나→가 를 걸어 순환이 생기는 것을 막는다.
+  //   ★ 잠금은 «작업 트랜잭션이 커밋된 뒤» 푼다(Fable 12-19 완료 검증 — 커밋 전에 풀면 기다리던 쪽의 첫 조회에
+  //     앞 줄이 아직 안 보여 20회 중 1회 순환이 생겼다). 잠금은 자기 연결(lockT)에 두고, 작업은 따로 연 트랜잭션에서.
+  const lockName = `planq:baton:${businessId}`;
+  await sequelize.transaction(async (lockT) => {
+    const [[lock]] = await sequelize.query('SELECT GET_LOCK(?, 5) AS ok', { replacements: [lockName], transaction: lockT });
     if (!lock || Number(lock.ok) !== 1) { result = fail('baton_busy', 409); return; }
     try {
-      const exist = await TaskBatonLink.findOne({ where: { prev_task_id: prevId, next_task_id: nextId }, transaction: t });
-      if (exist) { result = { ok: true, already: true, link: exist }; return; }
-      const [nOut, nIn] = await Promise.all([
-        TaskBatonLink.count({ where: { prev_task_id: prevId }, transaction: t }),
-        TaskBatonLink.count({ where: { next_task_id: nextId }, transaction: t }),
-      ]);
-      if (nOut >= MAX_PER_SIDE || nIn >= MAX_PER_SIDE) { result = fail('baton_too_many', 400, { limit: MAX_PER_SIDE }); return; }
-      const loop = await reaches(businessId, nextId, prevId, t);
-      if (loop === 'too_deep') { result = fail('baton_too_deep'); return; }
-      if (loop) { result = fail('baton_cycle'); return; }
-      const row = await TaskBatonLink.create({ business_id: businessId, prev_task_id: prevId, next_task_id: nextId, created_by: actor.userId || null }, { transaction: t });
-      result = { ok: true, already: false, link: row };
+      await sequelize.transaction(async (t) => {
+        const exist = await TaskBatonLink.findOne({ where: { prev_task_id: prevId, next_task_id: nextId }, transaction: t });
+        if (exist) { result = { ok: true, already: true, link: exist }; return; }
+        const [nOut, nIn] = await Promise.all([
+          TaskBatonLink.count({ where: { prev_task_id: prevId }, transaction: t }),
+          TaskBatonLink.count({ where: { next_task_id: nextId }, transaction: t }),
+        ]);
+        if (nOut >= MAX_PER_SIDE || nIn >= MAX_PER_SIDE) { result = fail('baton_too_many', 400, { limit: MAX_PER_SIDE }); return; }
+        const loop = await reaches(businessId, nextId, prevId, t);
+        if (loop === 'too_deep') { result = fail('baton_too_deep'); return; }
+        if (loop) { result = fail('baton_cycle'); return; }
+        const row = await TaskBatonLink.create({ business_id: businessId, prev_task_id: prevId, next_task_id: nextId, created_by: actor.userId || null }, { transaction: t });
+        result = { ok: true, already: false, link: row };
+      });
+    } catch (e) {
+      // 같은 연결을 동시에 두 번 — 유일 제약에 걸린 쪽은 «이미 있음» 으로 그대로 성공(설계 §4-2 6항)
+      if (e && e.name === 'SequelizeUniqueConstraintError') {
+        const exist = await TaskBatonLink.findOne({ where: { prev_task_id: prevId, next_task_id: nextId } });
+        result = { ok: true, already: true, link: exist };
+      } else throw e;
     } finally {
-      await sequelize.query('SELECT RELEASE_LOCK(?)', { replacements: [`planq:baton:${businessId}`], transaction: t }).catch(() => {});
+      await sequelize.query('SELECT RELEASE_LOCK(?)', { replacements: [lockName], transaction: lockT }).catch(() => {});
     }
   });
   if (!result.ok) return result;

@@ -58,6 +58,7 @@ import DeliverableHistory from './DeliverableHistory';
 import TaskAttachments from './TaskAttachments';
 import PostPreviewModal from '../Docs/PostPreviewModal';
 import RelatedTasksSection from './RelatedTasksSection';
+import TaskFlowLine, { BatonAddButton } from './baton/TaskFlowLine';
 import TaskActionItemsSection from './TaskActionItemsSection';
 import CommentContextTag from './CommentContextTag';
 import DescriptionAttachments from './DescriptionAttachments';
@@ -1994,6 +1995,8 @@ const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
                   ) : null)}
                 </HoldBanner>
               )}
+              {/* 이어지는 업무(바통) 흐름 줄 + 알림에서 들어온 띠 — 우리 쪽만(docs/TASK_BATON_DESIGN.md §6-1). 연결 없으면 그리지 않는다 */}
+              {myWsRole !== 'client' && <TaskFlowLine key={`baton-${detailTask.id}`} taskId={detailTask.id} />}
               {/* #290 — 팝아웃은 "오늘 내 업무를 체크하는" 용도(Irene). 관리 필드 8칸이 440px 창에서
                   2열로 쌓여 300px 를 먹는 바람에 정작 업무 내용이 화면 밖으로 밀렸다.
                   팝아웃에서만 기본 접힘 — 섹션 순서·구성은 메인과 동일하게 두고(두 화면이 갈리면
@@ -2796,6 +2799,8 @@ const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
               {bizId && (
                 <RelatedTasksSection taskId={detailTask.id} businessId={bizId} canEdit={iAmAssignee || iAmCreator || iAmWsOwner || isPlatformAdmin} />
               )}
+              {/* 이어지는 업무 — 연결이 없을 때만 조용한 단추(있으면 위 흐름 줄이 대신한다) */}
+              {myWsRole !== 'client' && <BatonAddButton key={`baton-add-${detailTask.id}`} taskId={detailTask.id} />}
             </Section>
 
             <Section>

@@ -64,13 +64,15 @@ function composeSlip(items) {
       const nw = first.nextWho ? ` (${first.nextWho})` : '';
       return {
         title: en ? `Out of order — ${qe(prev)} isn't finished` : `순서 어긋남 — ${q(prev)}${josa(prev, '이', '가')} 아직 안 끝났습니다`,
-        body: en ? `Next task ${qe(next)}${nw} was due to start.` : `다음 업무 ${q(next)}${nw}의 시작일이 지났습니다.`,
+        body: first.nextStarted
+          ? (en ? `Next task ${qe(next)}${nw} has already started.` : `다음 업무 ${q(next)}${nw}${josa(first.nextWho || next, '이', '가')} 먼저 시작됐습니다.`)
+          : (en ? `Next task ${qe(next)}${nw} was due to start.` : `다음 업무 ${q(next)}${nw}의 시작일이 지났습니다.`),
         cta: en ? 'Review' : '확인하기',
       };
     }
     return {
       title: en ? `${n} tasks out of order` : `순서 어긋남 ${n}건`,
-      body: en ? `${qe(prev)} and ${n - 1} more — the next task's start date has passed.` : `${q(prev)} 외 ${n - 1}건 — 앞 업무가 안 끝났는데 다음 업무 시작일이 지났습니다.`,
+      body: en ? `${qe(prev)} and ${n - 1} more — the previous task isn't finished but the next one has started or is due.` : `${q(prev)} 외 ${n - 1}건 — 앞 업무가 안 끝났는데 다음 업무가 먼저 시작됐거나 시작일이 지났습니다.`,
       cta: en ? 'Review' : '확인하기',
     };
   };

@@ -406,6 +406,7 @@ const SUITES = {
   wssync: () => require('./canary-workspace-sync'),   // 워크스페이스 전환이 모든 창·팝아웃에 전해지는가 (WORKSPACE_SCOPE_DESIGN C4)
   phonebands: () => require('./canary-phone-bands'),
   personcard: () => require('./canary-person-card'),   // 이름 → 사람 카드 · 행 상세 안 열림(대조군) · 계정 없는 고객 · 고객 계정은 그냥 글자 (2026-12-06)   // 폰 상세 밴드2 한 줄 · 버튼 1개 · 나머지 ⋯ · 문서 내용만 보기 · 업무 속성 접기 (2026-11-27)
+  baton: () => require('./canary-task-baton'),   // 이어지는 업무 — 알림 띠·흐름 줄(폰 세로·넓은 폭 가로·지금 칸 화면 안)·목록 칩·고객 대조 3폭 (2026-12-19)
   chatmention: () => require('./canary-chat-mention'),   // 채팅 @멘션 색 · 누르면 사람 카드(직원) · 고객은 색만 · 모르는 이름 대조군 (2026-12-09)
   chatattachentity: () => require('./canary-chat-attach-entity'),   // 채팅 «+» 업무·일정 첨부(이미 있는 것을 골라 카드로) · 옛 «추가» 없음 · 데스크탑 카드 0→1 (2026-12-09)
   chatattachremove: () => require('./canary-chat-attach-remove'),   // 채팅 첨부 하나씩·모두 삭제(3폭 · 남의 창 실시간 · 남의 글 × 없음) + 새 대화 참여자 1명 이상(운영 «탁부장님 1:1» 2026-12-14)

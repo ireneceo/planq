@@ -81,6 +81,7 @@ import { usePanelStack } from '../../hooks/usePanelStack';
 import { askCue } from '../../utils/cueAsk';
 import { isEnterAction } from '../../utils/imeKey';
 import ImportanceChip from '../../components/QTask/ImportanceChip';
+import BatonChip from '../../components/QTask/baton/BatonChip';
 import SecurityLevelBadge from '../../components/Common/SecurityLevelBadge';
 import SeriesScopeDialog, { type SeriesScope } from '../../components/QTask/SeriesScopeDialog';
 import { needsSeriesScope, isSeriesTask } from '../../utils/taskSeries';
@@ -145,6 +146,8 @@ interface TaskRow {
   category: string | null;
   // #250 — 백엔드가 이름 사전순으로 실어 보낸다. [0] 이 대표 태그.
   tags?: TaskTagLite[] | null;
+  // 이어지는 업무 칩 — 서버 계산(locked/ready/slip). 고객 응답엔 없다(docs/TASK_BATON_DESIGN.md §6-3)
+  baton_state?: string | null;
   completed_at?: string | null;
   assignee_id: number | null; project_id: number | null; created_by: number;
   // Phase 1 워크플로우 필드
@@ -2270,6 +2273,7 @@ const QTaskPage:React.FC=()=>{
                         dueText={_due?t('popout.due','마감 {{date}}',{date:fmtDueShort(_due)}) as string:null}
                         overdueText={isDelayed?(lateDays>=1?t('status.delayedDays',{d:lateDays}):t('status.delayed','Delayed')) as string:null}
                         tags={tagFilter != null ? (task.tags || []).filter(tg => tg.id !== tagFilter) : task.tags}
+                        batonState={task.baton_state}
                         extra={<>
                           <SecurityLevelBadge level={task.security_level || undefined} />
                           {relation}
@@ -2396,6 +2400,8 @@ const QTaskPage:React.FC=()=>{
                         <TaskTitle $done={task.status==='completed'} title={task.title} data-testid="task-row-title">
                           <HighlightText text={task.title} query={search} />
                         </TaskTitle>
+                        {/* 이어지는 업무 칩 — 누르면 행과 같이 상세가 열린다(흐름 줄이 맨 위에 있다) */}
+                        <BatonChip state={task.baton_state} />
                         {/* 폰은 이 표 행을 그리지 않는다 — 아래 PhoneTaskRow(팝아웃 행 모양)가 맡는다. */}
                         {/* #353 ⑤ 중요도 — 높음·긴급만 그린다. 보통까지 그리면 배경 소음이 된다. */}
                         <ImportanceChip level={task.priority_level} />

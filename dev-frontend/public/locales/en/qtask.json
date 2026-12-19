@@ -1869,5 +1869,70 @@
     "label": "Due reminder",
     "needDue": "Set a due date first",
     "passed": "The reminder time has passed"
+  },
+  "baton": {
+    "chip": {
+      "locked": "Waiting on previous",
+      "ready": "Ready to start",
+      "slip": "Out of order",
+      "lockedHint": "A previous task is not finished yet",
+      "readyHint": "All previous tasks are finished — you can start",
+      "slipHint": "A previous task is not finished, but this one has started or its start date has passed"
+    },
+    "flow": {
+      "title": "Task sequence",
+      "now": "now",
+      "hidden": "Task you can't view",
+      "addPrev": "Add previous task",
+      "addNext": "Add next task",
+      "unlink": "Unlink",
+      "prevProgress": "{{done}} of {{total}} previous tasks finished",
+      "more": "Show {{count}} more",
+      "truncated": "Only part of a long sequence is shown"
+    },
+    "banner": {
+      "done": "{{who}} finished \"{{title}}\". You can start now.",
+      "doneNoWho": "The previous task \"{{title}}\" is finished. You can start now.",
+      "open": "View result"
+    },
+    "picker": {
+      "titlePrev": "Add previous task",
+      "titleNext": "Add next task",
+      "search": "Find a task by name",
+      "cancel": "Cancel",
+      "loading": "Loading…",
+      "empty": "No tasks to link",
+      "sameProject": "Same project",
+      "others": "Other tasks",
+      "hintPrev": "When the chosen task is finished, this task's assignee is told they can start.",
+      "hintNext": "When this task is finished, the chosen task's assignee is told they can start.",
+      "blocked": {
+        "already": "Already linked",
+        "cycle": "Would make a loop (A→B→A)",
+        "done": "Finished task"
+      }
+    },
+    "empty": {
+      "add": "+ Task sequence",
+      "choose": "Link this task",
+      "asPrev": "after another task",
+      "asNext": "before another task",
+      "hint": "When the previous task is finished, the next assignee is notified right away. Linking alone sends no notification."
+    },
+    "unlink": {
+      "title": "Unlink these tasks?",
+      "message": "\"{{next}}\" will no longer follow \"{{prev}}\". The tasks are not deleted.",
+      "confirm": "Unlink"
+    },
+    "error": {
+      "load": "Couldn't load",
+      "failed": "Couldn't do that. Please try again shortly.",
+      "baton_cycle": "Can't link — it would make a loop (A→B→A).",
+      "baton_too_many": "A task can have up to 10 previous and 10 next tasks.",
+      "baton_forbidden": "Only someone who can change the status of one of the two tasks can link them.",
+      "baton_busy": "Someone else is changing the order. Please try again shortly.",
+      "baton_self": "A task can't follow itself.",
+      "not_found": "Task not found."
+    }
   }
 }

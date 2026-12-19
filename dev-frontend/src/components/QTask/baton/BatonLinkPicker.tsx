@@ -1,0 +1,124 @@
+// 이어지는 업무 고르기 — 앞/다음 업무 찾기 (docs/TASK_BATON_DESIGN.md §6-2)
+//   «관련 업무»(RelatedTasksSection)의 입력·결과 모양을 그대로 따른다. 후보는 서버가 준다(같은 프로젝트 먼저 · 걸 수 없는 이유).
+//   한 줄을 누르면 바로 걸린다(확인 창 없음 — 풀기가 쉽다). 실패는 창 안 빨간 글씨(alert·성공 토스트 없음).
+import React, { useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import styled from 'styled-components';
+import HighlightText from '../../Common/HighlightText';
+import { listRowTitleCss } from '../../../theme/tokens';
+import { fetchCandidates, linkTask, signalBatonChanged, type BatonCandidate } from '../../../services/taskBaton';
+import { isEnterAction } from '../../../utils/imeKey';
+
+interface Props {
+  taskId: number;
+  side: 'prev' | 'next';
+  onDone: () => void;
+  onCancel: () => void;
+}
+
+const BatonLinkPicker: React.FC<Props> = ({ taskId, side, onDone, onCancel }) => {
+  const { t } = useTranslation('qtask');
+  const [q, setQ] = useState('');
+  const [rows, setRows] = useState<BatonCandidate[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [errMsg, setErrMsg] = useState<string | null>(null);
+  const timer = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (timer.current) window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(async () => {
+      setLoading(true);
+      try { setRows(await fetchCandidates(taskId, side, q)); setErrMsg(null); }
+      catch { setErrMsg(t('baton.error.load')); }
+      finally { setLoading(false); }
+    }, q ? 250 : 0);
+    return () => { if (timer.current) window.clearTimeout(timer.current); };
+  }, [q, taskId, side, t]);
+
+  const pick = async (c: BatonCandidate) => {
+    if (busy || c.blocked) return;
+    setBusy(true); setErrMsg(null);
+    try {
+      await linkTask(taskId, side, c.id);
+      signalBatonChanged();
+      onDone();
+    } catch (e) {
+      const code = (e as { code?: string }).code || '';
+      const known = ['baton_cycle', 'baton_too_many', 'baton_forbidden', 'baton_busy', 'baton_self', 'not_found'];
+      setErrMsg(t(`baton.error.${known.includes(code) ? code : 'failed'}`));
+    } finally { setBusy(false); }
+  };
+
+  const same = rows.filter((r) => r.same_project);
+  const other = rows.filter((r) => !r.same_project);
+  const fmt = (d: string | null) => (d ? d.slice(5, 10).replace('-', '/') : '');
+  const renderRow = (c: BatonCandidate) => {
+    const dates = [fmt(c.start_date), fmt(c.due_date)].filter(Boolean);
+    return (
+      <Row key={c.id} type="button" onClick={() => pick(c)} disabled={busy || !!c.blocked} $dim={!!c.blocked}
+        data-testid={`baton-pick-${c.id}`}>
+        <RowTitle><HighlightText text={c.title} query={q} /></RowTitle>
+        <RowMeta>
+          {c.blocked ? t(`baton.picker.blocked.${c.blocked}`) : [c.assignee?.name, dates.length ? dates.join('~') : null, c.same_project ? null : c.project_name].filter(Boolean).join(' · ')}
+        </RowMeta>
+      </Row>
+    );
+  };
+
+  return (
+    <Box data-testid="baton-picker">
+      <Head>
+        <HeadTitle>{side === 'prev' ? t('baton.picker.titlePrev') : t('baton.picker.titleNext')}</HeadTitle>
+        <Cancel type="button" onClick={onCancel}>{t('baton.picker.cancel')}</Cancel>
+      </Head>
+      <Input autoFocus value={q} enterKeyHint="search" data-testid="baton-picker-search"
+        placeholder={t('baton.picker.search') as string}
+        onChange={(e) => setQ(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Escape') onCancel();
+          if (isEnterAction(e)) { const first = rows.find((r) => !r.blocked); if (first) { e.preventDefault(); void pick(first); } }
+        }} />
+      {errMsg && <Err role="alert">{errMsg}</Err>}
+      <List>
+        {loading && !rows.length && <Empty>{t('baton.picker.loading')}</Empty>}
+        {!loading && !rows.length && <Empty>{t('baton.picker.empty')}</Empty>}
+        {same.length > 0 && <Group>{t('baton.picker.sameProject')}</Group>}
+        {same.map(renderRow)}
+        {other.length > 0 && same.length > 0 && <Group>{t('baton.picker.others')}</Group>}
+        {other.map(renderRow)}
+      </List>
+      <Hint>{side === 'prev' ? t('baton.picker.hintPrev') : t('baton.picker.hintNext')}</Hint>
+    </Box>
+  );
+};
+
+export default BatonLinkPicker;
+
+const Box = styled.div`margin-top:8px;padding:10px;background:#F8FAFC;border:1px solid #E2E8F0;border-radius:8px;`;
+const Head = styled.div`display:flex;align-items:center;gap:8px;margin-bottom:8px;`;
+const HeadTitle = styled.div`flex:1;font-size:0.8125rem;font-weight:600;color:#334155;`;
+const Cancel = styled.button`
+  padding:4px 10px;height:32px;border:1px solid #E2E8F0;background:#FFFFFF;border-radius:6px;
+  font-size:0.75rem;font-weight:500;color:#64748B;cursor:pointer;font-family:inherit;
+  &:hover{background:#F1F5F9;}
+`;
+const Input = styled.input`
+  width:100%;box-sizing:border-box;padding:6px 10px;height:32px;border:1px solid #CBD5E1;
+  border-radius:6px;font-size:0.8125rem;color:#0F172A;background:#FFFFFF;font-family:inherit;
+  &:focus{outline:none;border-color:#14B8A6;box-shadow:0 0 0 2px rgba(20,184,166,0.15);}
+`;
+const Err = styled.div`margin-top:6px;font-size:0.75rem;color:#DC2626;`;
+const List = styled.div`margin-top:8px;display:flex;flex-direction:column;gap:2px;max-height:260px;overflow-y:auto;`;
+const Group = styled.div`padding:6px 2px 2px;font-size:0.6875rem;font-weight:600;color:#94A3B8;`;
+const Row = styled.button<{ $dim: boolean }>`
+  display:flex;align-items:center;gap:8px;padding:8px 10px;min-height:36px;
+  background:#FFFFFF;border:1px solid #E2E8F0;border-radius:6px;cursor:pointer;text-align:left;font-family:inherit;
+  opacity:${(p) => (p.$dim ? 0.55 : 1)};
+  &:hover:not(:disabled){background:#F0FDFA;border-color:#14B8A6;}
+  &:disabled{cursor:not-allowed;}
+`;
+const RowTitle = styled.span`flex:1;min-width:0;${listRowTitleCss}font-weight:500;color:#0F172A;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;`;
+const RowMeta = styled.span`flex-shrink:0;max-width:45%;font-size:0.6875rem;color:#94A3B8;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;`;
+const Empty = styled.div`padding:8px 2px;font-size:0.75rem;color:#94A3B8;`;
+const Hint = styled.div`margin-top:8px;font-size:0.6875rem;color:#94A3B8;line-height:1.4;`;
