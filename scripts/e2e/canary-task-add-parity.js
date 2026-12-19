@@ -37,6 +37,9 @@ const FIELDS = `(() => {
 })()`;
 
 async function clickTestId(page, id) {
+  // 목록 화면은 머리 단추가 데이터를 받은 뒤(≈1초) 그려진다 — 없으면 바로 «없다» 하지 말고 잠시 기다린다
+  //   (2026-12-19 실측: goto 직후 0.9초 동안 [task-add-btn] 없음 → 밤 검사 ①②④⑧ 빨강).
+  await page.waitForSelector(`[data-testid="${id}"]`, { timeout: 8000 }).catch(() => null);
   const got = await page.evaluate((sel) => {
     const el = document.querySelector(`[data-testid="${sel}"]`);
     if (!el) return false;
