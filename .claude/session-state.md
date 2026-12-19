@@ -48,10 +48,10 @@
 - 밤 검사(12-17): 순찰 실패 0 · 전체 검사 216 중 실패 19 + 하니스 죽음 2(qbillquick·cuehistory) · deploygate 통과. 다시 돌림(12-18 16:3xZ): dashupgrade·leavetypes·contractbilling 통과(= 그날 밤 흔들림) · **allday**(LA 1440 에서만 «새 일정» 단추 못 찾음) · **appnudge**(⑦ — 알림 피로 1단계 5b2c1f09a 뒤 카드가 «숨김» 이 아니라 아예 빠져 검사기가 null 에 죽음 = 설계 바뀐 뒤 검사기 안 고침) 은 그대로 빨강. 나머지 14개는 오늘 밤(12-18 18:00Z) 결과로 다시 본다.
 ### 다음 할 일 — 밤 검사 빨강 처리(appnudge 검사기 ⑦ 을 «빠짐 = 숨김» 으로 · allday LA 1440 원인 · 오늘 밤 결과로 남은 14개 가르기) → 알림 피로 2단계 → 업무관리 자동화 2-B
 
-### 진행 중: 빠른 이동 1단계(즐겨찾기 줄) 구현 (방 3eb96233 · 2026-12-19 · [Opus] · Fable 설계 판정 반영 · 배포 스크립트 한 줄 Irene «권고대로» 받음)
-- 서버(끝·실호출 19/19): `business_members.nav_favorites`(dev 칸 추가 완료) · `services/navFavorites.js` · `PUT /api/businesses/:id/me/nav-favorites`(고객 403) · /me 실음(고객 null) · 멤버 내보내면 비움 · `scripts/deploy-planq.sh` 에 `migrate-nav-favorites.js` 한 줄.
-- 화면(빌드·실측 중): `components/Layout/QuickNav.tsx`·`QuickNavEditDialog.tsx` · `hooks/useNavFavorites.ts` · `config/navFavorites.ts` · `utils/quickNavSignal.ts` · MainLayout(검색 줄 [☆] · 줄 마운트) · AppContextMenu(우클릭 고정·바꾸기·빼기) · i18n layout/common ko·en · 검사 `--suite quicknav`.
-- 다음: 빌드 → 6폭 실측(대조군) → 커밋 → 2단계(최근 연 것·닫은 탭 다시 열기) → Fable 완료 검증.
+### ✅ 사이드바 빠른 이동 — 즐겨찾기 줄 · 최근 연 것 · 닫은 탭 다시 열기 (방 3eb96233 · 2026-12-19 · [Opus] · Fable 설계 판정 반영 → 완료 검증 PASS)
+- 커밋 ffa69cf18(본체) · 6d694e1fb(Fable 비차단 반영). 운영 반영: 다음 배포 때(배포 슬롯 `migrate-nav-favorites.js` 가 칸을 만든다).
+- 확인할 곳: https://dev.planq.kr/dashboard [as=owner ws=6] — 통합 검색 아래 아이콘 줄([확인용] 7개)·[+1] 펼침·⌘K 맨 위 «최근 연 것».
+- 다음 할 일(써 보고 Irene 판단): 즐겨찾기 숫자 배지(1차는 없음) · 최근 연 것을 서버로 올릴지(지금은 기기).
 
 ### (이전) 답 기다림: 빠른 이동 구현 — 배포 스크립트 한 줄 (12-19 · Irene «권고대로» 로 끝남)
 
