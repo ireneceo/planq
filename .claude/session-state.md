@@ -1,6 +1,15 @@
 - ✅ 근태 통계 달력 보기 추가 (a51561409) — 화면 시험은 공용 mem-slot 고장(19:10)으로 못 돌림
 
 ## 현재 작업 상태
+**마지막 업데이트:** 2026-12-19 (방 fa3a9891 · 메신저 알림 크레딧 S1)
+
+### ⏸ 답 기다림: 메신저 알림 크레딧 숫자 확정하고 충전 결제(S2) 만들까 (방 fa3a9891 · 2026-12-19 · [Opus] 구현 · Fable 설계 DESIGN-READY · 상황판 질문 askmxu7f718)
+- 무엇: Irene 12-19 17:19 과금 정책 → S1 완료(커밋 cf160f069). 업무 알림(카톡·WhatsApp) 선택 기능·기본 꺼짐(대표 스위치) · 월 포함량 + 크레딧 잔액·원장(Σ원장=잔액) · 보내기 전 차감·실패 환원 · 나라별 1/3/6 · 소진·20% 안내 · 설정›알림 카드 · 관리자 › 사용 통계 «메신저 알림» 탭. 숫자 정본 `dev-backend/config/messengerRates.js`(제안값). 설계 `docs/messenger-integration/STEP1_CREDITS_DESIGN.md` §7 · D60.
+- 왜: 포함량·묶음 가격·유효기간·환불은 Irene 확인 사항(정책 5번).
+- 답이 오면: 숫자 바뀌면 messengerRates.js 만 고침 → S2 충전 결제(Payment kind 'credit' · paid 때만 적립 · 약관 한 줄 · 영수증 줄 종류 세 곳) → **S1+S2 뒤 Fable 완료 검증 1회**(아직 안 받음 — 자체 검증만) → WhatsApp 결제 수단 등록(카드 todomxd2q465 뒤 단계).
+- 자체 검증: 크레딧 19/19 · 발송 경로 8/8 · API 12/12 · 가드 전체 통과 · health-check external 8/8(Σ원장 검사 양성 대조 FAIL→복구 PASS) · build EXIT 0 · 브라우저 3폭(대표·멤버·관리자) 보임·넘침 0.
+- 운영 반영: 다음 배포 때(마이그레이션 migrate-messenger.js 배포 슬롯 기존 · 운영엔 키가 없어 실발송 0).
+
 **마지막 업데이트:** 2026-12-19 (방 cfbfe573 · 이어지는 업무(바통) 1차 구현)
 
 ### 🕓 나중에 — SNS 자동 운영(S1~S4) 운영 배포 뒤 Irene 열쇠 넣기 · 상황판 정기 일 등록 (방 881df350 · 2026-12-19 · [Opus] 구현 · Fable 설계 F1~F5 → 완료 검증 1차 FAIL → 재판정 PASS · 6b14f08d8·337cf3554·38ac05748·05e7463c6·326732b4d)
@@ -1733,7 +1742,7 @@
 - 다음: B(고객에게 알림)는 솔라피 문의 ①②③ 답 뒤 별도 설계 · 숫자(월 포함량·묶음 가격) Irene · pay_overdue 반려 대비 변형 문구.
 ### 나중에 — 카톡 실발송: 카카오 @planq 비즈니스 심사 승인 뒤 · Irene 카드 todomxd2q41c(솔라피 연동→키→`scripts/set-solapi-env.sh keys --dev`→양식 9종 심사→`templates --dev`) · 그다음 개발 허용 번호로 1통씩 · WhatsApp 은 카드 todomxd2q465 · 개인정보처리방침 위탁 목록
 - 12-14 진행: 카카오 심사 접수·채널 공개·고객센터 번호 등록 / 솔라피 가입 완료, 연동은 «비즈니스 채널 전환 필요» 로 대기.
-### 나중에 — WhatsApp 실발송: Irene 카드 todomxd2q465(결제 수단·영구 토큰 → `scripts/set-whatsapp-env.sh keys/register/test/check --dev`) · 12-19 번호 +82 70 8080 3664 음성 인증 완료(전화번호 ID 1615721771614307 · WABA 1511429324179504) · 그다음 양식 9종(ko·en) 심사 → templates --dev · webhook 은 B 설계 때(§8-3)
+### 나중에 — WhatsApp 실발송: Irene 카드 todomxd2q465(영구 토큰 → keys/register/check · 결제 수단·test 는 크레딧 S2 뒤 — 12-19 정책 6 · `scripts/set-whatsapp-env.sh keys/register/test/check --dev`) · 12-19 번호 +82 70 8080 3664 음성 인증 완료(전화번호 ID 1615721771614307 · WABA 1511429324179504) · 그다음 양식 9종(ko·en) 심사 → templates --dev · webhook 은 B 설계 때(§8-3)
 ### ✅ 카톡·WhatsApp 업무 알림 보내기 ① — 코드 끝, 실발송은 키 받은 뒤 (방 fa3a9891 · 2026-12-07 · [Opus] 구현 · Fable 설계 DESIGN-FIX → v2 · Fable 완료 1차 FAIL → 2차 PASS)
 - Irene 답(12-07): «권고대로 진행해 줘. (권고: A — 공식 길. 개인 대화 자동 수집은 법률 검토 결과를 보고 다시 정하기)»
 - 설계 `docs/messenger-integration/STEP1_OUTBOUND_NOTIFY_DESIGN.md` v2 §11. 구현: 표 4개(messenger_contacts·settings·logs·verify_logs) + notifications.messenger_escalated_at(`migrate-messenger.js` 배포 슬롯 등록) ·
