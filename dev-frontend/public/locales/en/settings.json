@@ -330,7 +330,7 @@
         "close": "Close",
         "next": "Request top-up",
         "confirmTitle": "Top up alert credits?",
-        "confirmMsg": "You are requesting {{credits}} credits for {{price}}. Credits are added once the transfer (or card payment) is confirmed and stay valid for {{months}} months from your last top-up. Fully refundable within {{days}} days if none have been used; other refunds are handled by request.",
+        "confirmMsg": "You are requesting {{credits}} credits for {{price}}. Credits are added once the transfer (or card payment) is confirmed and stay valid for {{months}} months from your last top-up. Fully refundable within {{days}} days if none have been used; other refunds are handled by request (Terms of Service, Articles 3 and 4).",
         "confirmOk": "Request",
         "orderTitle": "Top-up requested: {{credits}} credits · {{price}}",
         "pending": "Awaiting payment",

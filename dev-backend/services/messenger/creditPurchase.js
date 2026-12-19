@@ -12,7 +12,7 @@ const R = require('../../config/messengerRates');
 const REFUND_DAYS = 7;
 
 // 판매 스위치 — 기본 꺼짐(Fable 완료 검증 B3: 약관(유효기간·환불) 확인 전·실발송(S3) 전에 배포만으로 팔리지 않게).
-//   켜기 = 서버 .env MESSENGER_CREDIT_SALES=1(재시작). 꺼져 있으면 화면은 «충전 준비 중» · 주문 409. 이미 산 크레딧·입금 확인·환불은 그대로 된다.
+//   켜기 = 서버 .env MESSENGER_CREDIT_SALES=1(재시작) — 약관 제3조·제4조 알림 크레딧 조항이 운영에 나간 뒤 7일 이상(제13조) · Irene 확인 · S3 뒤(D60). 꺼져 있으면 화면은 «충전 준비 중» · 주문 409. 이미 산 크레딧·입금 확인·환불은 그대로 된다.
 const salesOpen = () => process.env.MESSENGER_CREDIT_SALES === '1';
 
 function err(code, statusCode = 409) { const e = new Error(code); e.code = code; e.statusCode = statusCode; return e; }
