@@ -556,6 +556,9 @@
         "llm_failed": "AI 응답 실패",
         "other": "기타"
       }
+    },
+    "dateDivider": {
+      "today": "오늘"
     }
   },
   "page": {

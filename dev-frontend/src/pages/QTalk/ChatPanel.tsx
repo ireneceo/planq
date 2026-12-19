@@ -77,7 +77,7 @@ import CalendarEventBubble from './CalendarEventBubble';
 import { useTeamPresence, PRESENCE_DOT } from '../../hooks/useTeamPresence';
 import { registerViewing } from '../../services/socket';
 import { useTypingSender, useConversationTyping, TypingIndicator } from './ChatTyping';
-import { SystemLineRow, UnreadDivider } from './chatLines';   // 가운데 한 줄들 — 시스템 안내줄·«여기까지 읽음»
+import { SystemLineRow, UnreadDivider, DateDividerRow, dayKeyOf, dayOffsetOf } from './chatLines';   // 가운데 한 줄들 — 시스템 안내줄·«여기까지 읽음»
 import { useSecretSendGuard } from './useSecretSendGuard';   // 보내기 전 «비밀번호·키처럼 보여요» 안내(막지 않음)
 
 // 운영 #367 — 작성 중 메시지 초안의 저장 키. **사용자별로 갈라야 한다** — 한 브라우저를 둘이
@@ -191,7 +191,7 @@ const ChatPanel: React.FC<Props> = ({
   const { t: tAtt } = useTranslation('attendance');
   // #429 — 멤버 이름 옆 오늘 상태 점. 고객이 보는 화면에서는 부르지도 않는다(서버도 403).
   const presence = useTeamPresence(user?.business_role !== 'client' && user?.business_id && attendanceOn(user?.modules) ? Number(user.business_id) : null);   // 근태 꺼짐 = 이름 옆 근무 점 없음
-  const { formatTime } = useTimeFormat();
+  const { formatTime, tz } = useTimeFormat();
   const isClient = user?.business_role === 'client';
 
   // 첨부 이미지 라이트박스 — 같은 메시지 안 이미지들이 갤러리로 묶임
@@ -202,23 +202,18 @@ const ChatPanel: React.FC<Props> = ({
   // Hangouts/Slack 패턴 — 그룹 헤더에서 풍부한 시각 표시
   //   오늘 → 14:18 / 어제 → 어제 14:18 / 7일내 → 월 14:18 / 그 외 → 5/3 14:18
   const formatGroupTime = (iso: string) => {
-    if (!iso) return '';
-    const d = new Date(iso);
-    if (Number.isNaN(d.getTime())) return '';
-    const now = new Date();
+    // 날 판정은 워크스페이스 tz(시각·날짜 구분선과 같은 기준) — 옛 코드는 기기 tz 라 «오늘» 구분선 아래에 «어제 00:02» 가 섰다.
+    const off = iso ? dayOffsetOf(iso, tz) : null;
+    if (!off) return '';
     const time = formatTime(iso);
-    const sameDay = (a: Date, b: Date) =>
-      a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
-    if (sameDay(d, now)) return time;
-    const yesterday = new Date(now); yesterday.setDate(yesterday.getDate() - 1);
-    if (sameDay(d, yesterday)) return `${t('chat.yesterday', '어제')} ${time}`;
-    const diffDays = Math.floor((now.getTime() - d.getTime()) / 86400000);
-    if (diffDays >= 0 && diffDays < 7) {
-      const wkKey = ['sun','mon','tue','wed','thu','fri','sat'][d.getDay()];
-      const wkLabel = t(`chat.weekday.${wkKey}`, ['일','월','화','수','목','금','토'][d.getDay()]);
-      return `${wkLabel} ${time}`;
+    if (off.diff === 0) return time;
+    if (off.diff === 1) return `${t('chat.yesterday', '어제')} ${time}`;
+    const wd = new Date(`${off.key}T00:00:00Z`).getUTCDay();
+    if (off.diff > 1 && off.diff < 7) {
+      const wkKey = ['sun','mon','tue','wed','thu','fri','sat'][wd];
+      return `${t(`chat.weekday.${wkKey}`, ['일','월','화','수','목','금','토'][wd])} ${time}`;
     }
-    return `${d.getMonth() + 1}/${d.getDate()} ${time}`;
+    return `${Number(off.key.slice(5, 7))}/${Number(off.key.slice(8, 10))} ${time}`;
   };
 
   // 두 메시지를 한 그룹으로 묶을지 — 같은 발신자 + 5분 이내
@@ -227,6 +222,7 @@ const ChatPanel: React.FC<Props> = ({
     if (!prev) return false;
     if (cur.system || prev.system) return false;   // 시스템 안내줄 앞뒤는 묶지 않는다(docs/CHAT_JOIN_NOTICE_DESIGN.md §3)
     if (prev.sender_id !== cur.sender_id) return false;
+    if (dayKeyOf(cur.created_at, tz) !== dayKeyOf(prev.created_at, tz)) return false;   // 날짜 구분선 아래는 새 묶음
     const cur_t = new Date(cur.created_at).getTime();
     const prev_t = new Date(prev.created_at).getTime();
     if (Number.isNaN(cur_t) || Number.isNaN(prev_t)) return false;
@@ -1894,8 +1890,10 @@ const ChatPanel: React.FC<Props> = ({
         )}
         {convMessages.map((m, idx) => {
           // 시스템 안내줄(«A님이 B님을 초대했어요») — 가운데 회색 한 줄만. 아바타·이름·시간·툴바·반응·선택·읽음 없음.
-          if (m.system) return <SystemLineRow key={m.id} id={m.id} system={m.system} body={m.body} />;
           const prev = idx > 0 ? convMessages[idx - 1] : undefined;
+          // 날짜 구분선 — 날(워크스페이스 tz)이 바뀌는 첫 줄 위(맨 위 글 포함). 순서: 날짜 → 여기까지 읽음 → 글.
+          const dayLine = (!prev || dayKeyOf(prev.created_at, tz) !== dayKeyOf(m.created_at, tz)) ? <DateDividerRow iso={m.created_at} tz={tz} /> : null;
+          if (m.system) return <React.Fragment key={m.id}>{dayLine}<SystemLineRow id={m.id} system={m.system} body={m.body} /></React.Fragment>;
           // #209 — 안읽음 구분선 바로 아래 메시지는 그룹을 끊는다 (구분선 뒤에 이름·시간 없는 행이 오면 발신자 불명)
           const continuation = m.id === unreadDividerBeforeId ? false : isContinuation(m, prev);
           // 읽음 표시 묶기 — 다음 메시지가 이 묶음에 이어지고 표시가 같으면 여기는 숨긴다(문장마다 «읽음» 이 붙지 않게).
@@ -1916,6 +1914,7 @@ const ChatPanel: React.FC<Props> = ({
           const canPinThis = canPinMessage && !isDeleted;
           return (
           <React.Fragment key={m.id}>
+            {dayLine}
             {m.id === unreadDividerBeforeId && (
               <UnreadDivider><span>{t('chat.unreadDivider', { defaultValue: '여기까지 읽음' }) as string}</span></UnreadDivider>
             )}

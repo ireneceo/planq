@@ -627,6 +627,9 @@
         "llm_failed": "AI response failed",
         "other": "Other"
       }
+    },
+    "dateDivider": {
+      "today": "Today"
     }
   },
   "page": {

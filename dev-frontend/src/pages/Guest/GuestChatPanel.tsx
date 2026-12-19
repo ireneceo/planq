@@ -6,10 +6,14 @@
 //
 // ★ 폴링은 `active` 일 때만 돈다. 프로젝트 페이지에서 다른 탭에 있는 동안 5초마다 요청하면
 //   무인증 표면에 쓸데없는 부하가 걸린다. 탭으로 돌아오면 즉시 1회 다시 읽는다.
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import styled from 'styled-components';
 import { READ_W } from './guestShell';
+import { DateDividerRow, dayKeyOf } from '../QTalk/chatLines';   // 날짜 구분선 — 직원 대화와 같은 한 줄
+
+// 손님 화면은 로그인이 없어 워크스페이스 시간대를 모른다 — 기기 시간대로 날을 가른다.
+const DEVICE_TZ = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'; } catch { return 'UTC'; } })();
 import { usePublicRevalidate } from '../../hooks/usePublicRevalidate';
 
 // 탭 본문(GuestTabPane)과 같은 기둥 규칙 — 폰 여백까지 같아야 글의 왼쪽 x 가 탭마다 같다.
@@ -240,8 +244,10 @@ export default function GuestChatPanel({ token, canWrite, active = true, onGone,
     <>
       <Body $column={column}>
         {msgs.length === 0 && pending.length === 0 && <Empty>{t('empty', { defaultValue: '아직 주고받은 메시지가 없습니다.' })}</Empty>}
-        {msgs.map((m) => (
-          <Row key={m.id} $mine={m.is_mine}>
+        {msgs.map((m, idx) => (
+          <Fragment key={m.id}>
+          {(idx === 0 || dayKeyOf(msgs[idx - 1].created_at, DEVICE_TZ) !== dayKeyOf(m.created_at, DEVICE_TZ)) && <DateDividerRow iso={m.created_at} tz={DEVICE_TZ} />}
+          <Row $mine={m.is_mine}>
             <Bubble $mine={m.is_mine}>
               {!m.is_mine && <Who>{m.sender_name || ''}</Who>}
               {m.kind === 'card' && m.card ? (
@@ -279,6 +285,7 @@ export default function GuestChatPanel({ token, canWrite, active = true, onGone,
               )}
             </Bubble>
           </Row>
+          </Fragment>
         ))}
         {pending.map((p) => (
           <Row key={`p${p.key}`} $mine data-testid="guest-msg-pending">

@@ -4,6 +4,8 @@ import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import type { SystemLineMeta } from './types';
+import { dateStrInTz, todayInTz, addDaysStr } from '../../utils/timezones';
+import { formatDay } from '../../utils/dateFormat';
 
 // '여기까지 읽음' 구분선 — 진입 시점 기준 첫 안 읽은 메시지 앞. 가운데 라벨 + 양옆 라인(Coral).
 export const UnreadDivider = styled.div`
@@ -48,5 +50,44 @@ export function SystemLineRow({ id, system, body }: { id: number; system: System
     <SystemLine data-testid="chat-system-line" data-msg-id={id} role="note">
       <span>{systemLineText(t, system, body)}</span>
     </SystemLine>
+  );
+}
+
+// 날짜 구분선 — 날이 바뀌는 첫 글 위에 가운데 날짜 한 줄(카톡·왓츠앱처럼). «여기까지 읽음» 과 같은 뼈대, 회색.
+//   날의 경계는 **워크스페이스 시간대** — 시각(formatTime)과 같은 기준이어야 자정 근처 글이 어긋나지 않는다.
+const DateDivider = styled.div`
+  display: flex; align-items: center; gap: 10px;
+  margin: 20px 4px 8px; color: #94A3B8; font-size: 0.6875rem; font-weight: 600;
+  &::before, &::after { content: ''; flex: 1; height: 1px; background: rgba(148, 163, 184, 0.25); }
+  span { flex-shrink: 0; letter-spacing: 0.2px; }
+`;
+
+export function dayKeyOf(iso: string | null | undefined, tz: string): string {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  return dateStrInTz(d, tz);
+}
+
+/** 오늘(워크스페이스 tz)과 며칠 차이인가 — 묶음 머리 시각(«어제 14:18»)이 구분선과 같은 날 기준을 쓰게. */
+export function dayOffsetOf(iso: string, tz: string): { key: string; diff: number } | null {
+  const key = dayKeyOf(iso, tz);
+  if (!key) return null;
+  return { key, diff: Math.round((Date.parse(todayInTz(tz)) - Date.parse(key)) / 86400000) };
+}
+
+export function DateDividerRow({ iso, tz }: { iso: string; tz: string }) {
+  const { t } = useTranslation('qtalk');
+  const key = dayKeyOf(iso, tz);
+  const today = todayInTz(tz);
+  const label = key === today
+    ? (t('chat.dateDivider.today', '오늘') as string)
+    : key === addDaysStr(today, -1)
+      ? (t('chat.yesterday', '어제') as string)
+      : formatDay(iso, { tz, weekday: true, year: 'auto' });
+  return (
+    <DateDivider data-testid="chat-date-divider" data-day={key} role="separator">
+      <span>{label}</span>
+    </DateDivider>
   );
 }
