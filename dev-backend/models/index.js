@@ -146,6 +146,8 @@ const MessengerContact = require('./MessengerContact');
 const MessengerSetting = require('./MessengerSetting');
 const MessengerLog = require('./MessengerLog');
 const MessengerVerifyLog = require('./MessengerVerifyLog');
+const MessengerCreditBalance = require('./MessengerCreditBalance');
+const MessengerCreditLedger = require('./MessengerCreditLedger');
 const EmailLog = require('./EmailLog');
 const PlatformSetting = require('./PlatformSetting');
 // ─── Q docs (문서·템플릿 통합 시스템) ───
@@ -892,6 +894,8 @@ module.exports = {
   MessengerSetting,
   MessengerLog,
   MessengerVerifyLog,
+  MessengerCreditBalance,
+  MessengerCreditLedger,
   EmailLog,
   PlatformSetting,
   // OAuth Connections (N+70)

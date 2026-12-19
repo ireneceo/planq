@@ -13,14 +13,15 @@ import FunnelTab from './usageStats/FunnelTab';
 import AiTab from './usageStats/AiTab';
 import DailyTab from './usageStats/DailyTab';
 import MenuVolumeTab from './usageStats/MenuVolumeTab';
+import MessengerTab from './usageStats/MessengerTab';
 import { SelWrap } from './usageStats/kit';
 
-type TabKey = 'workspaces' | 'daily' | 'menus' | 'funnel' | 'ai';
-const TABS: TabKey[] = ['workspaces', 'daily', 'menus', 'funnel', 'ai'];
+type TabKey = 'workspaces' | 'daily' | 'menus' | 'funnel' | 'ai' | 'messenger';
+const TABS: TabKey[] = ['workspaces', 'daily', 'menus', 'funnel', 'ai', 'messenger'];
 // 흐름은 «그 기간에 만들어진 곳» 이라 30일 창이 다 지나려면 기간이 길어야 한다 — 기본을 따로 둔다.
 // 1 = «오늘»(서울 날짜 하루) · 날짜별 접속은 칸이 날마다라 60일까지(서버 상한 90).
-const DAY_OPTIONS: Record<TabKey, number[]> = { workspaces: [1, 7, 30, 90], daily: [7, 14, 30, 60], menus: [7, 30, 90], funnel: [30, 90, 180, 365], ai: [7, 30, 90] };
-const DEFAULT_DAYS: Record<TabKey, number> = { workspaces: 30, daily: 14, menus: 30, funnel: 90, ai: 30 };
+const DAY_OPTIONS: Record<TabKey, number[]> = { workspaces: [1, 7, 30, 90], daily: [7, 14, 30, 60], menus: [7, 30, 90], funnel: [30, 90, 180, 365], ai: [7, 30, 90], messenger: [30] };
+const DEFAULT_DAYS: Record<TabKey, number> = { workspaces: 30, daily: 14, menus: 30, funnel: 90, ai: 30, messenger: 30 };
 
 export default function AdminUsageStatsPage() {
   const { t } = useTranslation('admin');
@@ -41,7 +42,7 @@ export default function AdminUsageStatsPage() {
   return (
     <PageShell
       title={t('usageStats.title') as string}
-      actions={(
+      actions={tab === 'messenger' ? undefined : (   // 메신저 탭은 달 단위(탭 안 이 달/지난 달)
         <SelWrap>
           <PlanQSelect size="sm" isSearchable={false} isClearable={false}
             value={options.find((o) => o.value === String(days))} options={options}
@@ -57,6 +58,7 @@ export default function AdminUsageStatsPage() {
       {tab === 'menus' && <MenuVolumeTab days={days} includeExcluded={includeExcluded} onToggleExcluded={() => setIncludeExcluded((v) => !v)} />}
       {tab === 'funnel' && <FunnelTab days={days} />}
       {tab === 'ai' && <AiTab days={days} />}
+      {tab === 'messenger' && <MessengerTab />}
     </PageShell>
   );
 }

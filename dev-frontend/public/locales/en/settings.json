@@ -293,7 +293,34 @@
       },
       "phonePlaceholder": "+1 415 555 0123",
       "accountLabel": "Also send billing and trial notices",
-      "accountHint": "Owners only — once when a payment is overdue, and 7 days and 1 day before a trial ends (alongside the email). Notices created at night are sent at 9 AM."
+      "accountHint": "Owners only — once when a payment is overdue, and 7 days and 1 day before a trial ends (alongside the email). Notices created at night are sent at 9 AM.",
+      "ws": {
+        "title": "KakaoTalk & WhatsApp work alerts (optional)",
+        "desc": "Push, email and in-app notifications stay free as they are. When on, important alerts left unread for 5 minutes also go to people who connected a messenger number. Paid plans include a monthly amount; beyond that, alert credits are used.",
+        "on": "On",
+        "off": "Off",
+        "blocked": "Messenger work alerts are not sent on the free trial or free plan. They are available on paid plans.",
+        "ownerOnly": "The workspace owner can turn this on.",
+        "included": "Included this month",
+        "includedValue": "{{left}} of {{total}} left",
+        "paid": "Alert credits",
+        "expires": "Valid until {{date}}",
+        "topupSoon": "Top-up opens soon",
+        "monthSent": "Sent this month",
+        "monthValue": "{{sent}} sent · {{credits}} credits",
+        "memberValue": "{{sent}} · {{credits}} credits",
+        "unknownMember": "(no name)",
+        "empty": "Included alerts and credits are used up, so messenger alerts are paused. Push, email and in-app notifications continue.",
+        "rate": "Your {{ch}} number uses {{n}} credit(s) per alert.",
+        "unsupported": "Messenger work alerts are not yet supported for your {{ch}} number's country.",
+        "tiers": "Credits per alert: KakaoTalk, Korea, US etc. {{t1}} · UK etc. {{t2}} · Germany etc. {{t3}} (WhatsApp prices differ by country).",
+        "confirmTitle": "Turn on messenger work alerts?",
+        "confirmMsg": "Members who connected a number will also get important alerts left unread for 5 minutes on KakaoTalk/WhatsApp. This month's included {{total}} are used first, then alert credits (1–6 credits per alert by country). With no credits left, only the messenger copy stops; push and email continue.",
+        "confirmOk": "Turn on",
+        "err": {
+          "owner_only": "Only the workspace owner can change this."
+        }
+      }
     },
     "workHours": {
       "title": "Notify me only during work hours",

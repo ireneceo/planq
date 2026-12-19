@@ -1727,7 +1727,8 @@
       "funnel": "Flow",
       "ai": "AI share",
       "daily": "Daily access",
-      "menus": "By menu"
+      "menus": "By menu",
+      "messenger": "Messenger alerts"
     },
     "ws": {
       "note": "Visits are recorded from {{started}}. Active day = a day the app was opened; visit = a return after a 30+ minute break (dates in the workspace's time zone). Exempt and admin-owned workspaces are left out by default.",
@@ -2053,6 +2054,39 @@
       "defAtt": "Attendance — only counts person-days with a clock-in (pressed / auto or admin fix). Individual clock times, hours and lateness are not shown — they are the customer's employment records.",
       "defLive": "From {{from}} the nightly rollup has not run yet, so these are live counts (in progress).",
       "otherHint": "Record types not in the dictionary — distinct items as far as the audit log still goes (30 days on Free). Anything that keeps showing should be mapped."
+    },
+    "messenger": {
+      "note": "Counts only messages actually sent on KakaoTalk/WhatsApp (skipped and failed excluded). Cost is estimated from the rate table; billing/trial notices and number verification are on us.",
+      "month": "Month",
+      "thisMonth": "This month",
+      "lastMonth": "Last month",
+      "won": "₩{{v}}",
+      "sent": "Messages sent",
+      "cost": "Cost (est.)",
+      "credits": "Credits used",
+      "enabled": "Workspaces with it on",
+      "revenue": "Credit revenue",
+      "emptyTitle": "No messenger alerts sent this month",
+      "emptyDesc": "Numbers appear once channel keys are set and workspaces turn the feature on.",
+      "byKind": "By type",
+      "byKindHint": "Only work alerts use credits.",
+      "byWorkspace": "Work alerts by workspace",
+      "noWorkspace": "None",
+      "colKind": "Type",
+      "colWorkspace": "Workspace",
+      "colSent": "Sent",
+      "colCredits": "Credits",
+      "colCost": "Cost",
+      "kind": {
+        "alert": "Work alert",
+        "account": "Billing/trial notice",
+        "verify": "Verification",
+        "biz": "Customer alert"
+      },
+      "ch": {
+        "kakao": "KakaoTalk",
+        "whatsapp": "WhatsApp"
+      }
     }
   },
   "signupSurveys": {

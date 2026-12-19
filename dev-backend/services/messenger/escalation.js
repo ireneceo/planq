@@ -8,6 +8,8 @@ const { outsideTitleFor, neutral } = require('./outsideTitle');
 const send = require('./send');
 const { isStaffOf } = require('./contacts');
 const { paidStatus } = require('./paid');
+const rates = require('../../config/messengerRates');
+const credits = require('./credits');
 
 const INTERVAL_MS = 60 * 1000;
 const MAX_AGE_HOURS = 24;
@@ -155,6 +157,9 @@ async function runOnce() {
         if (!bizCache.has(businessId)) bizCache.set(businessId, await paidStatus(businessId));
         const biz = bizCache.get(businessId);
         if (!biz.paid) { await skip(biz.reason); continue; }
+        if (!biz.enabled) { await skip('ws_off'); continue; }   // 선택 기능 — 대표가 켠 워크스페이스만(STEP1_CREDITS_DESIGN §3-1)
+        const rate = rates.rateFor(ch, contact.phone_e164);
+        if (!rate) { await skip('unsupported_country'); continue; }   // 단가표에 없는 나라는 보내지 않는다(§2)
         if (settings.get(userId)?.quiet_on && inQuiet(u.timezone)) { await skip('quiet_hours'); continue; }
         // 근무 시간 맞춤 알림(services/notifyWorkHours) — 만들 땐 근무 중이었는데 기다리는 사이 근무 밖이 된 경우(잡힌 행은 애초에 후보가 아니다)
         //   ★ 관문을 통과한 행(offhours_pass — 긴급·일정 시작·결제)은 근무 밖에도 간다. 나머지만 건너뛴다.
@@ -168,19 +173,27 @@ async function runOnce() {
         if (await sentCount({ user_id: userId }) >= USER_DAILY_MAX) { await skip('user_daily_cap'); continue; }
         if (await sentCount({ business_id: businessId }) >= BIZ_DAILY_MAX) { await skip('biz_daily_cap'); continue; }
 
+        // 크레딧 — 보내기 전에 차감, 못 보냈으면 되돌린다(§3-6). 모자라면 메신저만 건너뜀(푸시·메일·앱 알림은 이미 갔다)
+        const hold = await credits.reserve({ businessId, planCode: biz.planCode, credits: rate.credits });
+        if (!hold.ok) { await skip('no_credit'); continue; }
+
         const first = sendable[0];
         const title = await outsideTitleFor(first, lang);
         const bundle = sendable.length > 1;
         const { withWorkspace } = require('../notification_link');
         const path = String(withWorkspace(safeLink(bundle ? null : first.link), businessId) || '/notifications').replace(/^https?:\/\/[^/]+/, '').replace(/^\//, '');
-        const r = await send.sendAlert({
+        let r;
+        try {
+          r = await send.sendAlert({
           userId, businessId, channel: ch, to: contact.phone_e164, bundle, lang,
-          notificationIds: lb.notification_ids,
+          notificationIds: lb.notification_ids, credit: { ref: hold.ref, credits: hold.credits },
           content: {
             workspace: biz.name, title, titleMasked: title === neutral(lang), eventKind: first.event_kind,
             count: sendable.length, path, time: send.fmtTime(new Date(first.get('created_at')), lang, u.timezone),
           },
-        });
+          });
+        } catch (e) { r = { failed: true, ours: true, error: e.message }; }
+        if (!r.ok) await credits.refund({ businessId, ref: hold.ref }).catch((e) => console.warn('[messenger credit refund]', e.message));
         if (r.ok) { stats.sent += 1; if (contact.fail_streak) await M.MessengerContact.update({ fail_streak: 0 }, { where: { id: contact.id } }); }
         else if (r.failed) {
           stats.failed += 1;

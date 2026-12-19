@@ -334,6 +334,10 @@ Business.init({
   addon_qnote_minutes: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 },
   addon_cue_actions: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 },
   addon_storage_bytes: { type: DataTypes.BIGINT, allowNull: false, defaultValue: 0 },
+  // ─── 메신저(카카오톡·WhatsApp) 업무 알림 — 선택 기능, 기본 꺼짐 · 대표만 켠다 (docs/messenger-integration/STEP1_CREDITS_DESIGN.md §3-1) ───
+  messenger_alerts_enabled: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
+  messenger_alerts_enabled_by: { type: DataTypes.INTEGER, allowNull: true },
+  messenger_alerts_enabled_at: { type: DataTypes.DATE, allowNull: true },
   // ─── 권한 토글 (PERMISSION_MATRIX §4) ───
   // financial / schedule / client_info — 기본값 모두 "all" (열린 문화).
   // 값이 "pm" 이면 해당 카테고리 액션은 프로젝트 PM 또는 오너만.

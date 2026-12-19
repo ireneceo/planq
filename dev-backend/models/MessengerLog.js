@@ -24,7 +24,10 @@ MessengerLog.init({
   provider_message_id: { type: DataTypes.STRING(120), allowNull: true },
   status_code: { type: DataTypes.INTEGER, allowNull: true },
   error_message: { type: DataTypes.STRING(500), allowNull: true },
-  cost_krw: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 },   // 추정(보낸 것만)
+  cost_krw: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 },   // 추정(보낸 것만) — config/messengerRates 단가표 값
+  country: { type: DataTypes.STRING(2), allowNull: true },                   // 받는 번호 나라(단가표) — 번호 자체는 남기지 않는다
+  credits_charged: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 },   // 업무 알림이 쓴 크레딧(보낸 것만 — 실패·건너뜀은 환원돼 0)
+  credit_ref: { type: DataTypes.STRING(40), allowNull: true },               // 크레딧 원장 ref_id(차감·환원 짝)
 }, {
   sequelize, tableName: 'messenger_logs', timestamps: true, underscored: true,
   indexes: [

@@ -1,6 +1,7 @@
 // 메신저 한 통 보내기 — 채널 준비·개발 서버 허용 번호·채널 멈춤·로그(messenger_logs)를 여기 한 곳이 본다.
 //   크론(escalation)·번호 연결(contacts)이 이 함수만 부른다. 설계 §5 · §11 B2·B6·B7.
 const { PROVIDERS, COST_KRW, configured } = require('./providers');
+const { rateFor } = require('../../config/messengerRates');
 
 const PAUSE_MS = 30 * 60 * 1000;
 const ADMIN_MAIL_GAP_MS = 6 * 3600 * 1000;
@@ -49,7 +50,10 @@ function fmtTime(date, lang, tz) {
 const T = require('./templates');
 
 // 공통 — 양식 하나를 한 번호로. 기록(base)은 호출부가 정한다(kind·template·event_key 등).
-async function deliver({ channel, to, code, values, path, lang, purpose, base }) {
+async function deliver({ channel, to, code, values, path, lang, purpose, base: base0, credit }) {
+  // 단가·나라는 config/messengerRates 한 곳 · 업무 알림 크레딧은 보낸 것에만 남긴다(못 보내면 호출부가 환원 — STEP1_CREDITS_DESIGN §3-6·7)
+  const rate = rateFor(channel, to);
+  const base = { ...base0, country: rate ? rate.country : null, credits_charged: 0, credit_ref: credit ? credit.ref : null };
   if (!configured(channel)) { await log({ ...base, status: 'skipped', skip_reason: 'no_key' }); return { skipped: 'no_key' }; }
   if (!channelReady(channel)) { await log({ ...base, status: 'skipped', skip_reason: 'paused' }); return { skipped: 'paused' }; }
   if (!devAllowed(to)) { await log({ ...base, status: 'skipped', skip_reason: 'dev_not_allowed' }); return { skipped: 'dev_not_allowed' }; }
@@ -62,7 +66,7 @@ async function deliver({ channel, to, code, values, path, lang, purpose, base })
     : await p.send({ to, code, lang, purpose, params: built.params, buttonParam: built.buttonParam });
   const sender = r.sender || null;
   if (r.ok) {
-    await log({ ...base, template: code, sender_profile: sender, status: 'sent', provider_message_id: r.id, status_code: r.status, cost_krw: COST_KRW[channel] });
+    await log({ ...base, template: code, sender_profile: sender, status: 'sent', provider_message_id: r.id, status_code: r.status, cost_krw: rate ? rate.cost_krw : COST_KRW[channel], credits_charged: credit ? credit.credits : 0 });
     return { ok: true };
   }
   await log({ ...base, template: code, sender_profile: sender, status: 'failed', status_code: r.status || null, error_message: r.error });
@@ -71,11 +75,11 @@ async function deliver({ channel, to, code, values, path, lang, purpose, base })
 }
 
 /** 안 읽은 업무 알림 한 통 또는 묶음. content = { workspace, title, titleMasked, eventKind, count, path, time } */
-async function sendAlert({ userId, businessId, channel, to, bundle, content, lang, notificationIds }) {
+async function sendAlert({ userId, businessId, channel, to, bundle, content, lang, notificationIds, credit }) {
   const code = T.pickAlertTemplate(channel, { eventKind: content.eventKind, titleMasked: content.titleMasked, bundle });
   const base = { user_id: userId, business_id: businessId, channel, kind: 'alert', recipient_type: 'user', notification_ids: notificationIds, template: code };
   return deliver({
-    channel, to, code, lang, purpose: 'alert', base, path: content.path,
+    channel, to, code, lang, purpose: 'alert', base, path: content.path, credit,
     values: { 워크스페이스: String(content.workspace || 'PlanQ').slice(0, 30), 제목: content.title, 시각: content.time, 건수: content.count },
   });
 }

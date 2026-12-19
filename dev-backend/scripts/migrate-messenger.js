@@ -105,6 +105,33 @@ async function tableExists(t) { return (await q('SHOW TABLES LIKE ?', [t])).leng
     await addCol('messenger_verify_logs', 'branch', '`branch` VARCHAR(10) NULL');
     await addCol('messenger_settings', 'account_on', '`account_on` TINYINT(1) NOT NULL DEFAULT 1');
 
+    // ── 2026-12-19 선택 기능·월 포함량·알림 크레딧 (docs/messenger-integration/STEP1_CREDITS_DESIGN.md) ──
+    await addCol('businesses', 'messenger_alerts_enabled', '`messenger_alerts_enabled` TINYINT(1) NOT NULL DEFAULT 0');
+    await addCol('businesses', 'messenger_alerts_enabled_by', '`messenger_alerts_enabled_by` INT NULL');
+    await addCol('businesses', 'messenger_alerts_enabled_at', '`messenger_alerts_enabled_at` DATETIME NULL');
+    await addCol('messenger_logs', 'country', '`country` VARCHAR(2) NULL');
+    await addCol('messenger_logs', 'credits_charged', '`credits_charged` INT NOT NULL DEFAULT 0');
+    await addCol('messenger_logs', 'credit_ref', '`credit_ref` VARCHAR(40) NULL');
+    if (!(await tableExists('messenger_credit_balances'))) await run('messenger_credit_balances 만듦', `CREATE TABLE \`messenger_credit_balances\` (
+      \`business_id\` INT NOT NULL PRIMARY KEY,
+      \`included_period\` VARCHAR(7) NULL, \`included_total\` INT NOT NULL DEFAULT 0, \`included_remaining\` INT NOT NULL DEFAULT 0,
+      \`paid_remaining\` INT NOT NULL DEFAULT 0, \`paid_expires_at\` DATETIME NULL,
+      \`low_notified_key\` VARCHAR(20) NULL, \`empty_notified_key\` VARCHAR(20) NULL,
+      \`created_at\` DATETIME NOT NULL, \`updated_at\` DATETIME NOT NULL,
+      CONSTRAINT \`messenger_credit_balances_biz_fk\` FOREIGN KEY (\`business_id\`) REFERENCES \`businesses\` (\`id\`) ON DELETE CASCADE
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`);
+    else console.log(`${TAG} messenger_credit_balances 이미 있음 — skip`);
+    if (!(await tableExists('messenger_credit_ledger'))) await run('messenger_credit_ledger 만듦', `CREATE TABLE \`messenger_credit_ledger\` (
+      \`id\` BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+      \`business_id\` INT NOT NULL, \`bucket\` ENUM('included','paid') NOT NULL, \`delta\` INT NOT NULL,
+      \`reason\` ENUM('grant_monthly','purchase','send','send_refund','expire','refund','admin_adjust') NOT NULL,
+      \`ref_type\` VARCHAR(20) NOT NULL, \`ref_id\` VARCHAR(40) NOT NULL, \`balance_after\` INT NOT NULL,
+      \`created_at\` DATETIME NOT NULL,
+      UNIQUE KEY \`messenger_credit_ledger_once\` (\`business_id\`,\`reason\`,\`ref_type\`,\`ref_id\`,\`bucket\`),
+      KEY \`messenger_credit_ledger_business_id_created_at\` (\`business_id\`,\`created_at\`)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`);
+    else console.log(`${TAG} messenger_credit_ledger 이미 있음 — skip`);
+
     console.log(`${TAG} 끝`);
     process.exit(0);
   } catch (e) {

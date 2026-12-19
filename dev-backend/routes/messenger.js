@@ -5,9 +5,11 @@
 //   POST   /api/messenger/:channel/confirm — { code } 연결
 //   DELETE /api/messenger/:channel         — 끊기(즉시 발송 0)
 //   PUT    /api/messenger/settings         — { delay_min: 1|5|30, quiet_on, account_on(결제·체험 안내 — 대표, 기본 켬) }
+//   GET    /api/messenger/workspace/:businessId — 이 워크스페이스 업무 알림(선택 기능) 켜짐·이 달 포함량·크레딧·내 번호 1통 차감 · 대표면 이 달 발송 수
+//   PUT    /api/messenger/workspace/:businessId — { enabled } 대표만 (docs/messenger-integration/STEP1_CREDITS_DESIGN.md §3-1·12)
 const express = require('express');
 const router = express.Router();
-const { authenticateToken } = require('../middleware/auth');
+const { authenticateToken, checkBusinessAccess } = require('../middleware/auth');
 const { successResponse, errorResponse } = require('../middleware/errorHandler');
 const { perUserLimiter } = require('../middleware/costGuard');
 const contacts = require('../services/messenger/contacts');
@@ -94,6 +96,77 @@ router.put('/settings', authenticateToken, async (req, res, next) => {
     };
     await MessengerSetting.upsert({ user_id: req.user.id, ...next_ });
     return successResponse(res, next_);
+  } catch (err) { next(err); }
+});
+
+// ─── 워크스페이스 업무 알림(선택 기능 · 기본 꺼짐) ───
+// 대표 판정 — 실제 대표(owner 멤버 또는 owner_id). 플랫폼 관리자가 owner 로 «통과» 하는 것은 켜기 권한이 아니다.
+async function isRealOwner(userId, businessId) {
+  const { BusinessMember, Business } = require('../models');
+  if (await BusinessMember.findOne({ where: { user_id: userId, business_id: businessId, removed_at: null, role: 'owner' }, attributes: ['id'] })) return true;
+  return !!(await Business.findOne({ where: { id: businessId, owner_id: userId, deleted_at: null }, attributes: ['id'] }));
+}
+
+async function workspaceView(req, businessId) {
+  const { paidStatus } = require('../services/messenger/paid');
+  const credits = require('../services/messenger/credits');
+  const rates = require('../config/messengerRates');
+  const { Business } = require('../models');
+  const biz = await paidStatus(businessId);
+  const row = await Business.findByPk(businessId, { attributes: ['messenger_alerts_enabled_at'] });
+  const owner = await isRealOwner(req.user.id, businessId);
+  const bal = await credits.status({ businessId, planCode: biz.paid ? biz.planCode : 'free' });
+  // 내 연결 번호마다 «1통 N크레딧» · 단가표에 없는 나라는 «아직 지원 안 함»(§3-12)
+  const mine = {};
+  for (const ch of OPT_IN_CHANNELS) {
+    const c = await contacts.activeContact(req.user.id, ch);
+    if (!c) continue;
+    const r = rates.rateFor(ch, c.phone_e164);
+    mine[ch] = r ? { supported: true, credits_per_alert: r.credits, country: r.country } : { supported: false };
+  }
+  const out = {
+    business_id: businessId,
+    enabled: biz.enabled,
+    enabled_at: row ? row.messenger_alerts_enabled_at : null,
+    is_owner: owner,
+    paid: biz.paid,
+    blocked_reason: biz.paid ? null : biz.reason,   // trial · not_paid_plan · no_plan — 체험·무료는 0통(정책 3)
+    plan_code: biz.planCode,
+    credits: bal,
+    tier_credits: rates.TIER_CREDITS,
+    my_numbers: mine,
+  };
+  if (owner) out.month = await require('../services/messenger/usage').workspaceMonth(businessId);
+  return out;
+}
+
+router.get('/workspace/:businessId', authenticateToken, checkBusinessAccess, async (req, res, next) => {
+  try {
+    return successResponse(res, await workspaceView(req, Number(req.params.businessId)));
+  } catch (err) { next(err); }
+});
+
+router.put('/workspace/:businessId', authenticateToken, checkBusinessAccess, async (req, res, next) => {
+  try {
+    const businessId = Number(req.params.businessId);
+    if (typeof req.body?.enabled !== 'boolean') return errorResponse(res, 'invalid_enabled', 400);
+    if (!(await isRealOwner(req.user.id, businessId))) return errorResponse(res, 'owner_only', 403);
+    const { Business } = require('../models');
+    const b = await Business.findByPk(businessId, { attributes: ['id', 'messenger_alerts_enabled'] });
+    if (!b) return errorResponse(res, 'not_found', 404);
+    const was = !!b.messenger_alerts_enabled;
+    if (was !== req.body.enabled) {
+      await Business.update(
+        req.body.enabled
+          ? { messenger_alerts_enabled: true, messenger_alerts_enabled_by: req.user.id, messenger_alerts_enabled_at: new Date() }
+          : { messenger_alerts_enabled: false },
+        { where: { id: businessId } },
+      );
+      await writeAudit({ userId: req.user.id, businessId, action: 'messenger.workspace_toggle', targetType: 'business', targetId: businessId, oldValue: { enabled: was }, newValue: { enabled: req.body.enabled } }).catch(() => {});
+      // 같은 워크스페이스의 열린 설정 화면이 다시 읽게 — 신호만(rules/realtime)
+      try { req.app.get('io')?.to(`business:${businessId}`).emit('messenger:workspace', { business_id: businessId }); } catch { /* 신호 실패는 화면 복귀 재조회가 메운다 */ }
+    }
+    return successResponse(res, await workspaceView(req, businessId));
   } catch (err) { next(err); }
 });
 

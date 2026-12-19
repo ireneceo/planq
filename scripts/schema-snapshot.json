@@ -566,7 +566,10 @@
       "attendance_office_enabled_at",
       "attendance_ot_hours",
       "attendance_ot_break_min",
-      "attendance_ot_early"
+      "attendance_ot_early",
+      "messenger_alerts_enabled",
+      "messenger_alerts_enabled_by",
+      "messenger_alerts_enabled_at"
     ],
     "calendar_categories": [
       "id",
@@ -2404,6 +2407,29 @@
       "created_at",
       "updated_at"
     ],
+    "messenger_credit_balances": [
+      "business_id",
+      "included_period",
+      "included_total",
+      "included_remaining",
+      "paid_remaining",
+      "paid_expires_at",
+      "low_notified_key",
+      "empty_notified_key",
+      "created_at",
+      "updated_at"
+    ],
+    "messenger_credit_ledger": [
+      "id",
+      "business_id",
+      "bucket",
+      "delta",
+      "reason",
+      "ref_type",
+      "ref_id",
+      "balance_after",
+      "created_at"
+    ],
     "messenger_logs": [
       "id",
       "user_id",
@@ -2424,7 +2450,10 @@
       "sender_profile",
       "event_key",
       "send_after",
-      "payload"
+      "payload",
+      "country",
+      "credits_charged",
+      "credit_ref"
     ],
     "messenger_settings": [
       "user_id",

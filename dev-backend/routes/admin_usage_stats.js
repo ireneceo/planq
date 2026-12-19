@@ -100,6 +100,13 @@ router.get('/ai', async (req, res, next) => {
   } catch (err) { next(err); }
 });
 
+// 메신저 알림 — 이 달 종류별·워크스페이스별 건수·크레딧·원가(docs/messenger-integration/STEP1_CREDITS_DESIGN.md §3-12)
+router.get('/messenger', async (req, res, next) => {
+  try {
+    return successResponse(res, await require('../services/messenger/usage').adminMonth(req.query.month));
+  } catch (err) { next(err); }
+});
+
 router.get('/trend', async (req, res, next) => {
   try {
     return successResponse(res, await trend({ days: Math.min(180, daysOf(req.query.days)), includeExcluded: req.query.include_excluded === '1' }));

@@ -14,6 +14,7 @@ import AutoSaveField from '../../components/Common/AutoSaveField';
 import { Switch, SwitchKnob } from '../../components/Common/switchShell';
 import { SegmentedToggle, SegmentedBtn } from '../../components/Common/segmentedToggle';
 import { FormGroup, FormLabel, FormInput } from '../../components/UI/Modal';
+import MessengerWorkspaceCard from './MessengerWorkspaceCard';
 
 type Ch = 'kakao' | 'whatsapp';
 const CHS: Ch[] = ['kakao', 'whatsapp'];
@@ -88,12 +89,14 @@ const MessengerNotifySection: React.FC<{ businessId: number }> = ({ businessId }
     await load();
   };
 
-  if (!st) return err ? <ErrorLine>{err}</ErrorLine> : null;
-  if (!st.eligible) return <Note data-testid="messenger-not-eligible">{t('notifications.messenger.notEligible')}</Note>;
+  // 워크스페이스 카드(선택 기능 켜짐·포함량·크레딧)는 누구에게나 먼저 — 기능이 있다는 것을 알게(STEP1_CREDITS_DESIGN §3-12)
+  if (!st) return err ? <ErrorLine>{err}</ErrorLine> : <MessengerWorkspaceCard businessId={businessId} />;
+  if (!st.eligible) return <Wrap><MessengerWorkspaceCard businessId={businessId} /><Note data-testid="messenger-not-eligible">{t('notifications.messenger.notEligible')}</Note></Wrap>;
 
   const connected = CHS.filter((ch) => st.channels[ch].contact);
   return (
     <Wrap data-testid="messenger-section">
+      <MessengerWorkspaceCard businessId={businessId} />
       {err && <ErrorLine role="alert">{err}</ErrorLine>}
       {CHS.map((ch) => {
         const c = st.channels[ch];

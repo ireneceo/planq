@@ -748,6 +748,32 @@ function defineExternalTests() {
     return true;
   });
 
+  // 메신저 알림 크레딧 — Σ원장(칸별) = 잔액(칸별) · 음수 잔액 0 (docs/messenger-integration/STEP1_CREDITS_DESIGN.md §3-4)
+  //   양성 대조: 잔액 행 하나를 원장 없이 +1 하면 이 검사가 그 워크스페이스를 잡는다(2026-12-19 확인).
+  test('external', '메신저 크레딧 Σ원장 = 잔액 · 음수 0', async () => {
+    const { spawnSync } = require('child_process');
+    const r = spawnSync('node', ['-e', `
+      const { sequelize } = require('./config/database');
+      (async () => {
+        const [rows] = await sequelize.query(\`
+          SELECT b.business_id, b.included_remaining, b.paid_remaining,
+                 COALESCE(SUM(CASE WHEN l.bucket='included' THEN l.delta END),0) AS li,
+                 COALESCE(SUM(CASE WHEN l.bucket='paid' THEN l.delta END),0) AS lp
+          FROM messenger_credit_balances b LEFT JOIN messenger_credit_ledger l ON l.business_id = b.business_id
+          GROUP BY b.business_id, b.included_remaining, b.paid_remaining\`);
+        const bad = rows.filter((x) => Number(x.li) !== x.included_remaining || Number(x.lp) !== x.paid_remaining || x.included_remaining < 0 || x.paid_remaining < 0).map((x) => x.business_id);
+        process.stdout.write(JSON.stringify({ n: rows.length, bad }));
+        process.exit(0);
+      })().catch(e => { process.stderr.write(e.message); process.exit(1); });
+    `], { cwd: '/opt/planq/dev-backend', encoding: 'utf-8', timeout: 10000 });
+    if (r.status !== 0) throw new Error('child process failed: ' + (r.stderr || 'unknown'));
+    const m = String(r.stdout || '').match(/\{"n":\d+,"bad":\[[^\]]*\]\}/);
+    if (!m) throw new Error('parse failed: ' + (r.stdout || '').slice(0, 100));
+    const j = JSON.parse(m[0]);
+    if (j.bad.length) throw new Error(`원장과 잔액이 다른 워크스페이스 ${j.bad.join(',')} — services/messenger/credits.js 밖에서 잔액을 바꿨는지`);
+    return true;
+  });
+
   // 메일 "우리 주소" 커버리지 — buildOwnEmailSet 이 현실의 도착 주소를 덮고 있는가.
   //   집합이 현실보다 작으면 isAddressedToUs 가 거짓이 되어 **명백한 요청이 확인 권장으로 강등된다**
   //   (#221 → 재발). 그때 유출된 이유는 "ownEmails ⊇ 실제 도착 주소" 불변식이 검증 항목에
