@@ -91,6 +91,8 @@ router.post('/:businessId/jobs', ...actGate, async (req, res, next) => {
     if (!taskId) return errorResponse(res, 'task_id_required', 400);
     const candidateId = b.candidate_id == null ? null : Number(b.candidate_id);
     if (b.candidate_id != null && !(candidateId > 0)) return errorResponse(res, 'candidate_id_invalid', 400);
+    // from_candidate 틀은 «원문 메시지» 를 말한다 — 후보 없이 쓰면 가리킬 원문이 없다(Fable 3단계 비차단 6)
+    if (b.instruction_template === 'from_candidate' && !candidateId) return errorResponse(res, 'candidate_id_required', 400);
 
     let instruction = b.instruction == null ? null : String(b.instruction).trim();
     const tpl = b.instruction_template == null ? null : String(b.instruction_template);

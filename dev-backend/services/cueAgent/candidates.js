@@ -152,7 +152,7 @@ async function submitCandidates(p, a) {
   }
   return {
     results,
-    created: created.length,
+    created_count: created.length,   // «created» 는 멱등 재생 봉투가 덮는 이름이라 쓰지 않는다(Fable 3단계 비차단 1)
     limits: { daily: DAILY_CAP, backlog: BACKLOG_CAP },
     note: 'Saved as pending task candidates in PlanQ. The person decides whether each becomes a task. Write titles from the source message only.',
   };

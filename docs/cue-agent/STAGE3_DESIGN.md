@@ -38,7 +38,12 @@ INDEX ix_cue_mark_user_day (business_id, user_id, submitted_at)   -- 하루 상�
   - 하루 30건(워크스페이스 시간대 하루, marks 셈) → `daily_cap`
   - **내 Cue 가 낸 대기 후보 잔량 30건**(marks ⋈ pending) → `backlog_cap` — 워크스페이스 대기 후보 500 안전 상한(`candidateAccess.SAFE_CAP`)에서 남의 후보가 밀려나지 않게(Fable B4).
 
-**항목마다(한 항목씩 트랜잭션 · 스레드/대화 행 `FOR UPDATE`):**
+**항목마다(스레드/대화 행 `FOR UPDATE`):**
+
+> **구현 기록 (2026-12-19 · Fable 완료 검증 비차단 2)** — 실제 구현은 **호출 1회 = 한 트랜잭션**(사람 잠금 → 항목 순서대로)이고,
+> 사후 조건은 «만든 뒤 다시 읽기» 대신 **만들기 전 판정**(`candidateAccess.canSubmitFor` 가 만들 후보와 같은 모양의 가상 행으로
+> `triage_owner_ids == [나]` 를 본다)이다. 결과는 같다(스테이징 실측 · 정리 책임 `[15]`). 대가: 한 항목의 DB 오류가 묶음 전체를 되돌리고,
+> 사람·출처 잠금을 최대 10항목 동안 쥔다(10항목 상한이라 받아들임). 항목 결과에 `invalid`(정리 뒤 제목이 빔)가 더 있다. 응답 건수는 `created_count`.
 1. **제출 자격 = «제출자가 그 후보의 정리 자격자(eligible)»** — `candidateAccess.canSubmitFor(user, businessId, {kind, message})` 한 함수(Fable B1). 같은 로더 조건(`loadPending` — 보관 대화·안내방·archived/spam 스레드 제외) + `visibleIn` + `canActIn`(메일 = qmail write · 대화 = 프로젝트 문)을 «가상의 후보 행» 에 그대로 건다. `tools/mail`·`tools/chat` 판정을 다시 조립하지 않는다.
    그 위에 AND: 연결 scope(메일 `mail:read` · 채팅 `chat:read`) · 메일은 `workspaceMailAllowed` · 워크스페이스 묶음.
 2. **출처 메시지 술어(Fable B2)** — 새로 열거하지 않고 기존 where 를 export 해 그대로 AND:
