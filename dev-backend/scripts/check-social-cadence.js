@@ -18,6 +18,8 @@ const cadence = require('../services/social/socialCadence');
 const CS = require('../services/content/contentSettings');
 const { channelOf } = require('../services/social/channels');
 const { BLOG_WHERE } = require('../services/publicContent');
+const { contentHash } = require('../services/social/socialQuality');
+const machineKeys = require('../services/content/machineKeys');
 
 const CONTROL = process.argv.includes('--control');
 const TAG = '[확인용]';
@@ -35,6 +37,7 @@ let ART = null;
 let ACC = null;
 let orig = null;
 let angle = 3000;
+let KEY = null;
 
 /** 다음 다음 주 월요일 00:00 KST — 지금 시각과 겹치지 않게 */
 function simMonday() {
@@ -79,6 +82,8 @@ async function videoPost(mv) {
     approved_by: ADMIN_ID, approved_at: new Date(Date.now() - 3600_000 + angle), created_by: ADMIN_ID, media: {},
   });
   made.posts.push(p.id);
+  // D5 — 영상 게시물은 품질 기록(통과 ∧ 지금 지문 ∧ 살아 있는 열쇠)이 있어야 자리에 든다(supplyGate). 시험 열쇠로 통과 기록을 단다.
+  await p.update({ quality: { verdict: 'pass', content_sha256: contentHash(p), key_id: KEY.id, by: 'board' } });
   return p;
 }
 
@@ -113,6 +118,7 @@ async function main() {
     access_token_enc: encrypt('tok-cadence'), status: 'active', connected_by: ADMIN_ID, connected_at: new Date(),
   });
   made.accounts.push(ACC.id);
+  KEY = await machineKeys.issue({ userId: ADMIN_ID, name: `${TAG} 리듬 열쇠`, allowIps: ['127.0.0.1'] });
   await setReady(true);
   const FC = require('../services/video/featureCatalog');
   const keys = FC.FEATURES.slice(0, 4).map((f) => f.key);
@@ -278,6 +284,7 @@ async function main() {
       await wipePosts();
       if (made.accounts.length) await M.SocialAccount.destroy({ where: { id: made.accounts } });
       if (made.videos.length) await M.MarketingVideo.destroy({ where: { id: made.videos.map((v) => v.id) } });
+      if (KEY) await M.MachineKey.destroy({ where: { id: KEY.id } });
       if (orig) { const ps = await M.PlatformSetting.findOne({ order: [['id', 'ASC']] }); await ps.update(orig); }
       const [[left]] = await sequelize.query(`SELECT (SELECT COUNT(*) FROM social_posts WHERE body LIKE '${TAG} 리듬%') + (SELECT COUNT(*) FROM social_accounts WHERE display_name LIKE '${TAG} 리듬%') + (SELECT COUNT(*) FROM marketing_videos WHERE title_ko LIKE '${TAG} 리듬%') n`);
       ok(99, '정리 — 남은 [확인용] 리듬 행 0', Number(left.n) === 0, { left: Number(left.n) });

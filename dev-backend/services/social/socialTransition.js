@@ -217,6 +217,37 @@ async function approveByPublishIntent(id, userId, youtubeId, t) {
   return t ? run(t) : sequelize.transaction(run);
 }
 
+/**
+ * 상황판 품질 통과로 자동 승인 — 문은 이것 하나(docs/SNS_MARKETING_STRATEGY.md F3-4).
+ *   조건 전부를 행 잠금 안에서 services/content/supplyGate.verdict 로 다시 본다: 자동 승인 켜짐 ∧ 열쇠 살아 있음 ∧ 서버가 다시 계산한 지문 일치 ∧
+ *   기계 검사 0 ∧ 민감 검사 ∧ 주소 검사(planq.kr 만) ∧ 주 몫 ∧ 그 자리 준비됨(+ 글이면 공개됨). 승인자 = 없음(approved_by NULL — 사람으로 꾸미지 않는다).
+ *   보류 사유가 나오면 supply_hold 를 적고 자리를 비운다(사람이 보고 직접 승인 가능). 기다릴 사유(주 몫)는 자리만 비운다.
+ * @returns {{ok:true} | {ok:false, hold?:string, wait?:string, reason?:string}}
+ */
+async function approveBySupply(id, { now = new Date() } = {}, t) {
+  const run = async (tx) => {
+    const post = await lockPost(id, tx);
+    if (post.status !== 'draft') return { ok: false, reason: `not_draft_${post.status}` };
+    const gate = require('../content/supplyGate');
+    const v = await gate.verdict(post, { now, requireAutoApprove: true, t: tx });
+    if (v.hold) {
+      await post.update({ supply_hold: v.hold.slice(0, 60), scheduled_at: null }, { transaction: tx });
+      await record(post, { from: 'draft', to: 'draft', action: 'supply_hold', userId: null, message: v.hold }, tx);
+      return { ok: false, hold: v.hold };
+    }
+    if (v.wait) {
+      if (post.scheduled_at) await post.update({ scheduled_at: null }, { transaction: tx });
+      return { ok: false, wait: v.wait };
+    }
+    await post.update({ status: 'approved', approved_by: null, approved_at: now, media: await withApprovedYoutube(post, null, tx) }, { transaction: tx });
+    await record(post, { from: 'draft', to: 'approved', action: 'approve_by_supply', userId: null, message: `key ${post.quality && post.quality.key_id}` }, tx);
+    await writeAudit({ userId: null, businessId: null, action: 'content.approve_by_supply', targetType: 'social_post', targetId: post.id,
+      oldValue: { status: 'draft' }, newValue: { status: 'approved', key_id: post.quality && post.quality.key_id, content_sha256: post.quality && post.quality.content_sha256 } }, { transaction: tx });
+    return { ok: true };
+  };
+  return t ? run(t) : sequelize.transaction(run);
+}
+
 /** 영상 발행 취소·보관 — 그 영상의 draft·approved·scheduled 를 같은 트랜잭션에서 취소(sent 는 그대로) */
 async function cancelForVideo(marketingVideoId, userId, t) {
   const posts = await SocialPost.findAll({ where: { marketing_video_id: marketingVideoId, status: [...CANCELABLE] }, transaction: t, lock: t.LOCK.UPDATE });
@@ -470,6 +501,6 @@ async function noteFollowUp(id, state, message, { patch = {}, t } = {}) {
 
 module.exports = {
   claimForSend, heartbeat, markSent, markFailed, noteEvent, noteReply, requeueReply, replaceMedia, linkModeAllowed, LINK_MODES, releaseClaim, failStale, editContent, approve, markPosted, cancel, restore, createDrafts, createDraftsIn,
-  approveByPublishIntent, cancelForVideo, videoBodyProblem, TransitionError,
+  approveByPublishIntent, approveBySupply, urlProblem, cancelForVideo, videoBodyProblem, TransitionError,
   releaseForRetry, requeueFailed, resolveSent, createYoutubeUpload, cancelYoutubeUpload, noteFollowUp, PUBLISH_STATES,
 };

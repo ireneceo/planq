@@ -20,14 +20,11 @@ const YU = require('../services/video/youtubeUpload');
 const { channelsForProject, snsCounts } = require('../services/video/videoChannels');
 const { perUserDaily } = require('../middleware/costGuard');
 const path = require('path');
+const { planFeatures, onlySet } = require('../services/video/planFeatures');
 
 // 녹화 장면 목록 — dev 에만 있다(video-engine). 운영엔 없으니 null = «모름»(장면 검사 건너뜀, 렌더는 dev 작업자 몫)
 // 녹화 장면 id — dev 는 video-engine 목록, 운영(video-engine 없음)은 녹화 때 같이 쓰는 백엔드 사본.
 //   2026-12-09: 사본이 없을 때 운영이 «장면 없음» 을 못 가려 Q mail 2편을 넣고 실패로 떨궜다.
-function catalogIds() {
-  try { return JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'video-engine', 'capture', 'catalog.json'), 'utf8')).map((c) => c.id); } catch { /* 운영 */ }
-  try { return JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'services', 'video', 'recordedScenes.json'), 'utf8')); } catch { return null; }
-}
 
 const router = express.Router();
 router.use(authenticateToken, requireRole('platform_admin'));
@@ -132,32 +129,10 @@ router.patch('/projects/:id', async (req, res) => {
 //   only = [{feature_key, variant}] — 시험 몇 편만(비차단 1: 32편 전에 설명 1 + 쇼츠 1). 모르는 키뿐이면 400
 router.post('/projects/plan-features', async (req, res) => {
   try {
-    const dry = req.query.dry === '1';
-    const only = Array.isArray(req.body && req.body.only) && req.body.only.length
-      ? new Set(req.body.only.filter((o) => o && FC.isFeatureKey(o.feature_key) && FC.isVariant(o.variant)).map((o) => `${o.feature_key}|${o.variant}`)) : null;
+    const only = onlySet(req.body && req.body.only);
     if (only && !only.size) return errorResponse(res, 'bad_only', 400);
-    const ids = catalogIds();
-    const missing = ids ? FC.FEATURES.filter((f) => f.scenes && !FC.allowedScenes(f.key, ids).length).map((f) => f.key) : [];
-    const out = await sequelize.transaction(async (t) => {
-      const have = await VideoProject.findAll({ where: { feature_key: { [Op.ne]: null } }, attributes: ['id', 'feature_key', 'variant'], paranoid: false, transaction: t, lock: t.LOCK.UPDATE });
-      const taken = new Set(have.map((r) => `${r.feature_key}|${r.variant}`));
-      const todo = [];
-      for (const variant of FC.VARIANT_KEYS) {            // 설명 영상 먼저, 그다음 쇼츠
-        for (const f of FC.FEATURES) {
-          if (missing.includes(f.key) || taken.has(`${f.key}|${variant}`)) continue;
-          if (only && !only.has(`${f.key}|${variant}`)) continue;
-          todo.push(FC.projectFields(f, variant));
-        }
-      }
-      if (dry) return { to_add: todo.length, existing: taken.size, missing_scenes: missing };
-      const max = await VideoProject.max('plan_order', { where: { status: 'planned' }, transaction: t });
-      let order = Number.isFinite(max) ? max : 0;
-      const created = [];
-      for (const f of todo) created.push(await VideoProject.create({ ...f, status: 'planned', plan_order: ++order, created_by: req.user.id }, { transaction: t }));
-      await writeAudit({ userId: req.user.id, businessId: null, action: 'video.plan_features', targetType: 'video_project', targetId: null, newValue: { added: created.map((p) => p.id), missing_scenes: missing } }, { transaction: t });
-      if (created.length) videoSignal({ planned: created.length }, t);
-      return { added: created.length, missing_scenes: missing };
-    });
+    const out = await planFeatures({ only, dry: req.query.dry === '1', userId: req.user.id });
+    if (out.added_ids) delete out.added_ids;
     return successResponse(res, out);
   } catch (e) { return fail(res, e); }
 });

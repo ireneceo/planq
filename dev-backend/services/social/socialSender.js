@@ -27,6 +27,8 @@ const { checkAutoOff } = require('./socialAutoOff');
 const { buildCardMedia, publishWithFallback } = require('./socialCarousel');
 const socialReply = require('./socialReply');
 const cadence = require('./socialCadence');
+// 상황판 공급분의 관문(후보 거르기·자리 시각 고리) — 리듬이 쓰기 전에 한 번 설치(SNS_MARKETING_STRATEGY F3·D5)
+require('../content/supplyGate').install();
 
 const LOCK = 'social_send';
 const STALE_VIDEO_MS = 30 * 60_000;

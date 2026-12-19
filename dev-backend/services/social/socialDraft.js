@@ -327,4 +327,33 @@ async function draftForArticle(article, { lang = 'ko', newAccount = null } = {})
   };
 }
 
-module.exports = { draftForArticle, passedOf, normalizeCard, cardComplete, channelsFor, sourceOf, SYSTEM_KO, SYSTEM_EN, PROMPT_VERSION };
+/**
+ * 상황판이 써 온 초안(같은 JSON 모양)을 LLM 없이 같은 정리·검사에 태운다(docs/SNS_MARKETING_STRATEGY.md §3.4 · F3).
+ *   서버가 하는 것은 draftForArticle ⑥ 정리와 같다 — 모양 맞추기(shape) · 카드 틀·글자 상한(normalizeCard) · 링크·마크다운·카드 라벨 걷기(cleanBody) · 기계 검사.
+ *   링크·해시태그·계정·시각·상태는 여기서 정하지 않는다(socialDraftSave 가 서버 규칙으로).
+ * @returns {{ok:true, lang, hooks, cards, channels, tags, self_check, issues, prompt_version} | {ok:false, reason}}
+ */
+function draftFromSupplied(article, json, { lang = 'ko', newAccount = null } = {}) {
+  const L = lang === 'en' ? 'en' : 'ko';
+  const providers = channelsFor(L);
+  const na = {};
+  for (const p of providers) na[p] = newAccount && p in newAccount ? !!newAccount[p] : true;
+  const source = sourceOf(article, L);
+  const draft = shape(json, providers);
+  const cards = draft.cards.map((c) => normalizeCard(c, c.template, L)).filter(cardComplete);
+  if (!cards.length) return { ok: false, reason: 'no_cards' };
+  const channels = {};
+  for (const [p, c] of Object.entries(draft.channels)) {
+    const body = cleanBody(c.body).slice(0, 5000);
+    if (body) channels[p] = { hook_index: c.hook_index, body };
+  }
+  if (!Object.keys(channels).length) return { ok: false, reason: 'no_channels' };
+  const hooksOut = draft.hooks.map((h) => ({ type: h.type, text: clean(h.text, 120) }));
+  const issues = lint.check({ hooks: hooksOut, cards, channels, tags: draft.tags }, source, { lang: L, newAccount: na });
+  return {
+    ok: true, lang: L, source_lang: source.lang, hooks: lint.annotateHooks(hooksOut, issues), cards, channels, tags: draft.tags,
+    self_check: { passed: issues.length === 0, rounds: 0, by: 'board', lint_after: lint.codes(issues) }, issues, new_account: na, prompt_version: 'board',
+  };
+}
+
+module.exports = { draftForArticle, draftFromSupplied, passedOf, normalizeCard, cardComplete, channelsFor, sourceOf, SYSTEM_KO, SYSTEM_EN, PROMPT_VERSION };

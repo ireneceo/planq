@@ -1668,6 +1668,29 @@ function defineSecretTests() {
     }
   });
 
+  // 상황판 열쇠(machine_keys) — 자동 운영 개요 응답에 열쇠 해시가 실리지 않는다(2026-12-19, docs/SNS_MARKETING_STRATEGY.md F3-8 ⓒ).
+  //   대조군: 넣은 열쇠 이름은 응답에 있다(빈 응답의 거짓 통과 차단). 열쇠 값은 발급 응답에만 — 여기서는 해시 원문·칸 이름을 본다.
+  test('secrets', '자동 운영 개요 응답에 상황판 열쇠 해시가 실리지 않는다', async () => {
+    if (!BACKEND.startsWith('http://localhost')) return true;
+    const run = (code) => execSync(`node -e "${code}"`, { cwd: '/opt/planq/dev-backend', encoding: 'utf8', timeout: 30000 });
+    const name = `hc-key-${Date.now()}`;
+    const made = run(`require('dotenv').config();const M=require('./models');const mk=require('./services/content/machineKeys');const jwt=require('jsonwebtoken');(async()=>{`
+      + `const u=await M.User.findOne({where:{platform_role:'platform_admin',status:'active'},order:[['id','ASC']]});`
+      + `const k=await mk.issue({userId:u.id,name:'${name}',allowIps:['127.0.0.1']});const row=await M.MachineKey.findByPk(k.id);`
+      + `process.stdout.write('<<'+JSON.stringify({id:k.id,h:row.token_hash,v:k.token,t:jwt.sign({userId:u.id,id:u.id},process.env.JWT_SECRET,{expiresIn:'10m'})}));process.exit(0);})().catch(e=>{process.stdout.write('<<'+JSON.stringify({err:e.message}));process.exit(0);});`);
+    const fx = JSON.parse(made.slice(made.indexOf('<<') + 2));
+    if (fx.err) throw new Error(`열쇠 픽스처 실패: ${fx.err}`);
+    try {
+      const raw = JSON.stringify(await http('GET', `${BACKEND}/api/admin/content-supply/overview`, { headers: { Authorization: `Bearer ${fx.t}` } }));
+      if (raw.includes(fx.h) || raw.includes(fx.v)) throw new Error('개요 응답에 열쇠 해시·값 원문이 있다');
+      if (/token_hash/.test(raw)) throw new Error('개요 응답에 token_hash 칸이 있다');
+      if (!raw.includes(name)) throw new Error('넣은 열쇠 이름이 응답에 없다 — 빈 응답으로 거짓 통과');
+      return '자동 운영 개요 원문 — 열쇠 해시·값 0 · 이름 유지';
+    } finally {
+      run(`require('dotenv').config();const M=require('./models');M.MachineKey.destroy({where:{id:${Number(fx.id)},name:'${name}'}}).then(()=>process.exit(0));`);
+    }
+  });
+
   // 고객 홈 «자료» 칸 · Q info 공개 링크 — 비밀(secret) 칸 값이 나가지 않는다(2026-10-23, docs/CLIENT_QINFO_VIEW_DESIGN.md ②).
   //   대조군: 같은 자료의 text 칸 값은 그대로 온다(통째로 빈 응답의 거짓 통과 차단).
   test('secrets', '고객 홈 자료·Q info 공개 링크에 비밀 칸 값·작성자·범위 칸이 실리지 않는다', async () => {

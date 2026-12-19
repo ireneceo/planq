@@ -65,17 +65,18 @@ const hasEnPageOf = (article) => hasEnArticle(article, blocksToParagraphs);
 /**
  * @returns {{ok:true, set, posts, draft} | {ok:false, reason, status, overflow?}}
  */
-async function createFromArticle(article, { lang = 'ko', userId }) {
+async function createFromArticle(article, { lang = 'ko', userId, supplied = null, supply = null }) {
   const L = lang === 'en' ? 'en' : 'ko';
-  const { channelsFor } = require('./socialDraft');
+  const { channelsFor, draftFromSupplied } = require('./socialDraft');
   const accounts = {};
   const newAccount = {};
   for (const p of channelsFor(L)) {
     accounts[p] = await slotAccount(p, L);
     newAccount[p] = accounts[p] ? accounts[p].new_account_mode !== false : true;
   }
-  const d = await draftForArticle(article, { lang: L, newAccount });
-  if (!d.ok) return { ok: false, reason: d.reason, status: 502 };
+  // supplied = 상황판이 써 온 초안(LLM 없이 같은 정리·검사) · supply = {keyId, ref} — 만든 열쇠·다시 돌려도 1벌(SNS_MARKETING_STRATEGY F3·F5)
+  const d = supplied ? draftFromSupplied(article, supplied, { lang: L, newAccount }) : await draftForArticle(article, { lang: L, newAccount });
+  if (!d.ok) return { ok: false, reason: d.reason, status: supplied ? 400 : 502 };
   const r = await renderCards(d.cards, 'feed', { lang: L });
   if (r.overflow) return { ok: false, reason: 'text_overflow', status: 422, overflow: r.overflow };
   const media = r.media;
@@ -93,6 +94,7 @@ async function createFromArticle(article, { lang = 'ko', userId }) {
       kind: ch.kind === 'image' ? 'image' : (media.length > 1 ? 'carousel' : 'image'),
       body: composed.body, first_comment: composed.first_comment, link_url: composed.link_url, link_mode: linkMode,
       media: ch.kind === 'image' ? media.slice(0, 1) : media,
+      ...(supply ? { supply_key_id: supply.keyId, supply_ref: `${supply.ref}:${provider}`.slice(0, 120) } : {}),
     });
   }
 
