@@ -1,7 +1,7 @@
 - ✅ 근태 통계 달력 보기 추가 (a51561409) — 화면 시험은 공용 mem-slot 고장(19:10)으로 못 돌림
 
 ## 현재 작업 상태
-**마지막 업데이트:** 2026-12-19 (방 fa3a9891 · 메신저 알림 크레딧 S1)
+**마지막 업데이트:** 2026-12-19 UTC (방 72758eb8 — Claude 디렉터리 제출 막힘 4건 고침) · 그 전: 2026-12-19 (방 fa3a9891 · 메신저 알림 크레딧 S1)
 
 ### ⏸ 답 기다림: 메신저 알림 크레딧 숫자 확정하고 충전 결제(S2) 만들까 (방 fa3a9891 · 2026-12-19 · [Opus] 구현 · Fable 설계 DESIGN-READY · 상황판 질문 askmxu7f718)
 - 무엇: Irene 12-19 17:19 과금 정책 → S1 완료(커밋 cf160f069). 업무 알림(카톡·WhatsApp) 선택 기능·기본 꺼짐(대표 스위치) · 월 포함량 + 크레딧 잔액·원장(Σ원장=잔액) · 보내기 전 차감·실패 환원 · 나라별 1/3/6 · 소진·20% 안내 · 설정›알림 카드 · 관리자 › 사용 통계 «메신저 알림» 탭. 숫자 정본 `dev-backend/config/messengerRates.js`(제안값). 설계 `docs/messenger-integration/STEP1_CREDITS_DESIGN.md` §7 · D60.
@@ -813,6 +813,12 @@
 - 확인 못 함: 실제 구글 Meet 생성(dev 구글 연동 없음 — 가짜로 바꿔 끼워 흐름만). 운영 첫 사용 때 팀 계정 호스트일 때 다른 사람이 바로 들어가는지.
 - 시험 데이터: ws6 «[확인용] 화상 미팅 팀방/고객방 mxm…»(4848~4855, 미팅 카드 있음).
 - 운영 반영: 다음 배포 때.
+
+### 🕓 Claude 디렉터리 제출 막힘 4건 고침 (방 72758eb8 · 2026-12-19 · [Opus] · Fable 안 씀 — 입력 칸 스키마 표기만, 검사 범위·권한 불변)
+- Irene 12-19 제출 시도 «Add a type to this parameter» 4건(search_tasks.due_to · create_task.start_date · create_project.end_date · reschedule_task.start_date) — 날짜 칸 zod 객체 재사용 → SDK 가 $ref 로 냄. 569b41987: `dateOnly()` 매번 새로 · 검사 `dev-backend/scripts/check-agent-tool-schema.js` + 가드 agentsurface.
+- 실측(dev MCP tools/list 실호출): 도구 72 · 매개변수 482 · type 없음 0 · $ref 0 · 제목 없음 0 · 4칸 모두 type string · search_tasks 날짜 인자 정상/«2026-12-1» 거절 · 양성 대조(옛 모양) 가드 FAIL · 전체 가드 95/96.
+### 나중에 — 다음 운영 배포 뒤 Claude 디렉터리 다시 제출
+- Irene 할 일 카드 todomxmt7sdw(같은 카드 고쳐 올림) · 넣을 값 docs/CLAUDE_DIRECTORY_SUBMISSION.md 3절 · 그때 할 일: 결과 받아 반려 사유 고치기.
 
 ### 🕓 Claude 마켓플레이스(디렉터리) 등록 준비 (방 72758eb8 · 2026-12-14 · [Opus] · Fable 안 씀 — 도구 표시 정보·안내 문구만)
 - Irene «클로드에서 마켓플레이스가 생겼어. 우리 플랜큐 올릴 수 있는지 검토하고 진행». 결론: 올릴 수 있다 — 마켓플레이스 = Claude 디렉터리, MCP 커넥터로 제출(claude.ai/directory/manage).
