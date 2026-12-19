@@ -188,10 +188,14 @@ function buildRows(invoices: ApiInvoice[]): FlatRow[] {
     const installments = inv.installments || [];
     if (installments.length > 0) {
       // 회차 연체 = 안 낸 회차의 기한이 지남(UTC 날짜 — 서버 services/invoiceOverdue 와 같은 기준). 회차 행에는 cron 이 상태를 쓰지 않는다.
+      //   기한 없는 회차는 연체 아님 — 단 한 회차도 안 냈고 첫 미결제 회차면 청구서 기한(서버와 같은 폴백)
       const todayUtc = new Date().toISOString().slice(0, 10);
+      const anyPaid = installments.some(i => i.status === 'paid');
+      const firstOpen = [...installments].sort((a, b) => a.installment_no - b.installment_no).find(i => i.status !== 'paid' && i.status !== 'canceled');
       for (const ins of installments) {
         const open = ins.status !== 'paid' && ins.status !== 'canceled';
-        const due = ins.due_date ? String(ins.due_date).slice(0, 10) : null;
+        const own = ins.due_date ? String(ins.due_date).slice(0, 10) : null;
+        const due = own || (!anyPaid && firstOpen && firstOpen.id === ins.id && inv.due_date ? String(inv.due_date).slice(0, 10) : null);
         rows.push({
           invoice: inv, installment: ins,
           amount: Number(ins.amount || 0), due_date: ins.due_date,
