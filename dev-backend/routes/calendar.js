@@ -1141,7 +1141,10 @@ const videoStatusAccess = (req, res, next) => (
 );
 router.get('/video/status', authenticateToken, videoStatusAccess, async (req, res, next) => {
   try {
-    const businessId = req.query.business_id ? Number(req.query.business_id) : null;
+    // 멤버십을 확인한 그 번호(req.businessId)만 쓴다 — 확인은 params·body·query 순으로 읽는데 여기서 query 를 다시 읽으면
+    //   본문에 내 워크스페이스 번호를 넣고 쿼리에 남의 번호를 넣어 남의 연결 상태를 읽었다(2026-12-19 Fable 4차 판정 N-A · 실측 200).
+    const businessId = req.query.business_id ? (Number(req.businessId) || null) : null;
+    if (req.query.business_id && businessId !== Number(req.query.business_id)) return errorResponse(res, 'business_id_mismatch', 400);
     const configured = gcal.isConfigured();
     // 워크스페이스 축 — 팀 캘린더 동기화·push-to-gcal 은 여전히 이 축에서만 가능하다.
     let workspaceConnected = false;
