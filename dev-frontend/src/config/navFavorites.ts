@@ -43,7 +43,7 @@ const ALLOWED_FIRST = new Set([
   'files', 'bills', 'knowledge', 'records', 'memo', 'personal-vault', 'signatures', 'me', 'attendance',
   'payroll', 'stats', 'business', 'profile', 'settings', 'notifications', 'whats-new', 'wiki', 'access-requests',
 ]);
-const SECRET_QUERY_RE = /^(token|code|state|key|sig|signature|secret|password|otp)$|token|secret/i;
+const SECRET_QUERY_RE = /^(token|code|state|key|sig|signature|secret|password|otp|auth|session|sessionid|sid|apikey|api_key|access_key)$|token|secret|jwt/i;
 // eslint-disable-next-line no-control-regex
 const CTRL_RE = /[\u0000-\u001f\u007f]/;
 const INVISIBLE_RE = /[\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069\ufeff]/;

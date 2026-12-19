@@ -113,7 +113,7 @@
 - 색: 아이콘 뒤 원형 바탕 6색(사이드바 어두운 바탕에서 대비 측정해 고름 — 구현 때 숫자로).
 - 기본 아이콘: 메뉴 = 그 메뉴 아이콘 · 화면 = **이름 첫 글자 + 색 원**(문서 5개를 고정해도 구별되게 — 종류 아이콘은 말풍선에 작게). 색 기본은 이름에서 정해지는 6색 중 하나.
 
-## 4. 저장 — 서버, 사람 × 워크스페이스 (**새 칸 `business_members.nav_favorites` JSON + 별도 `PUT /api/nav-prefs/favorites`**)
+## 4. 저장 — 서버, 사람 × 워크스페이스 (**새 칸 `business_members.nav_favorites` JSON + 별도 `PUT /api/businesses/:id/me/nav-favorites`**)
 > Fable: 지금 PUT 은 값을 통째로 덮고 `normalizeNavPrefs` 는 sections 가 비면 null 을 돌려준다 → nav_prefs 에 넣으면 «기본으로»·옛 화면 번들이 즐겨찾기를 지운다. 그래서 칸을 가른다.
 ```jsonc
 { "v": 1,

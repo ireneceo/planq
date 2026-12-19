@@ -23,7 +23,7 @@ const ALLOWED_FIRST = new Set([
   'files', 'bills', 'knowledge', 'records', 'memo', 'personal-vault', 'signatures', 'me', 'attendance',
   'payroll', 'stats', 'business', 'profile', 'settings', 'notifications', 'whats-new', 'wiki', 'access-requests',
 ]);
-const SECRET_QUERY_RE = /^(token|code|state|key|sig|signature|secret|password|otp)$|token|secret/i;
+const SECRET_QUERY_RE = /^(token|code|state|key|sig|signature|secret|password|otp|auth|session|sessionid|sid|apikey|api_key|access_key)$|token|secret|jwt/i;
 // eslint-disable-next-line no-control-regex
 const CTRL_RE = /[\u0000-\u001f\u007f]/;
 // 폭 0·방향 전환 문자 — 이름·이모지 둘 다 거절(보이는 것과 다른 글자가 숨는다)

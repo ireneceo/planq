@@ -139,6 +139,7 @@ router.post('/me/deletion-request', authenticateToken, async (req, res, next) =>
       await PushSubscription.destroy({ where: { user_id: userId }, transaction: t }).catch(() => {});
 
       // 3) membership 마크 — 유예 중 멤버 목록/배정 후보에서 제외. 복구 시 이 마커로만 원복(🔴B).
+      //    nav_favorites(사이드바 즐겨찾기)는 비우지 않는다 — 유예 중 복구하면 그대로 돌아와야 한다(멤버 내보내기만 비움).
       await BusinessMember.update(
         { removed_at: now, removed_by: userId, removed_reason: 'account_deletion' },
         { where: { user_id: userId, removed_at: null }, transaction: t });
