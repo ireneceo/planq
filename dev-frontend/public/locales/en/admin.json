@@ -2014,7 +2014,8 @@
       "colDays7": "Last 7 days",
       "daysOf": "{{n}}/{{days}} d",
       "days7Of": "{{n}}/7 d",
-      "more": "{{count}} more in the Daily access tab."
+      "more": "{{count}} more rows in the Daily access tab.",
+      "rowsSplit": "Someone who opened more than one workspace gets one row per workspace — {{rows}} rows · {{people}} people."
     },
     "daily": {
       "title": "Daily access",

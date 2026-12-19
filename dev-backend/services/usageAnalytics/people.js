@@ -129,11 +129,36 @@ async function peopleDays({ days = 14, includeExcluded = false, onlyExcluded = f
   return {
     days, since, end, tracking_started: trackingStarted, active_time_from: ACTIVE_TIME_FROM,
     total: out.length,
-    counts: { active: out.filter((x) => x.state === 'active').length, idle: out.filter((x) => x.state === 'idle').length, today: out.filter((x) => x.today).length },
+    counts: personCounts(out),
     dates: todayOnly ? [] : dates,
     workspaces: wsRows.map((w) => ({ business_id: Number(w.id), name: w.brand_name || w.name || null })).sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''))),
     people: out.slice(0, MAX_ROWS),
   };
 }
 
-module.exports = { peopleDays, streakOf };
+/**
+ * 카드 숫자 — **사람 단위**(2026-12-19 · AI 재검사 d96fbd06 ④ «오늘 접속한 사람 24명» ≠ 날짜별 표 오늘 22명).
+ * 줄(people[])은 사람 × 워크스페이스라 한 사람이 두 곳에 들어오면 두 줄이다. 숫자는 «명» 이므로 user_id 로 한 번만 센다 —
+ * 날짜별 표(dates[].people)·trend DAU 와 같은 정의. 지금 상태는 그 사람의 줄 중 가장 앞선 것(접속중 > 자리 비움 > 꺼짐).
+ * 검산: 김오너 ws6·ws7 + 봇 ws5·ws73 + 20명 한 곳씩 = 줄 24 · today 22 · rows 24.
+ */
+function personCounts(out) {
+  const rank = { active: 0, idle: 1, off: 2 };
+  const best = new Map();   // uid → 상태
+  const todayIds = new Set();
+  for (const x of out) {
+    const cur = best.get(x.user_id);
+    if (cur === undefined || rank[x.state] < rank[cur]) best.set(x.user_id, x.state);
+    if (x.today) todayIds.add(x.user_id);
+  }
+  const st = [...best.values()];
+  return {
+    active: st.filter((v) => v === 'active').length,
+    idle: st.filter((v) => v === 'idle').length,
+    today: todayIds.size,
+    people: best.size,
+    rows: out.length,
+  };
+}
+
+module.exports = { peopleDays, streakOf, personCounts };

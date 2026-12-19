@@ -9,7 +9,8 @@ export interface PersonRow {
 }
 export interface PeopleData {
   days: number; since: string; end: string; tracking_started: string | null; active_time_from: string; total: number;
-  counts: { active: number; idle: number; today: number };
+  /** 사람 단위(user_id 한 번) — rows 만 줄(사람 × 워크스페이스) 수 · services/usageAnalytics/people.personCounts */
+  counts: { active: number; idle: number; today: number; people: number; rows: number };
   dates: Array<{ date: string; people: number; tracked: boolean }>;
   workspaces: Array<{ business_id: number; name: string | null }>;
   people: PersonRow[];

@@ -46,7 +46,7 @@ export default function TodayPeople({ days, scope, open, onOpen }: { days: numbe
       <TitleRow>
         <CardTitle>
           {t('usageStats.today.title')}
-          {data && <Count>{t('usageStats.today.count', { count: data.counts.today })}</Count>}
+          {data && <Count data-testid="us-today-count">{t('usageStats.today.count', { count: data.counts.today })}</Count>}
           {data && data.counts.today > 0 && <Sum>{t('usageStats.today.summary', { active: data.counts.active, idle: data.counts.idle, off })}</Sum>}
         </CardTitle>
       </TitleRow>
@@ -84,6 +84,7 @@ export default function TodayPeople({ days, scope, open, onOpen }: { days: numbe
               <HideNarrow><Num as="div">{t('usageStats.today.days7Of', { n: p.days_7 })}</Num></HideNarrow>
             </RowBtn>
           ))}
+          {data.counts.rows > data.counts.today && <Hint style={{ marginTop: 8 }} data-testid="us-today-rows-split">{t('usageStats.today.rowsSplit', { rows: data.counts.rows, people: data.counts.today })}</Hint>}
           {data.people.length > SHOW && <Hint style={{ marginTop: 8 }}>{t('usageStats.today.more', { count: data.people.length - SHOW })}</Hint>}
         </>
       )}
