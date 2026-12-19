@@ -53,6 +53,9 @@ EmailAccount.init({
   //   보는 권한은 그대로, 화면 표시와 확인필요 귀속만 바꾼다(services/mailTodoWhere). NULL = 지정 안 함.
   //   개인 메일함에는 두지 않는다(PUT 400 · 개인 전환 시 NULL). 스레드 «답변 담당»(is_assigned)이 이 값보다 이긴다.
   responsible_user_id: { type: DataTypes.INTEGER, allowNull: true, references: { model: 'users', key: 'id' } },
+  // 공용 메일함 «볼 수 있는 사람» — 'all' 모든 멤버(옛 행 기본) · 'list' 명단만(email_account_viewers). 개인 메일함은 읽지 않는다.
+  //   판정은 services/mailViewers 한 곳 (2026-12-19, docs/MAIL_VIEWER_LIST_DESIGN.md)
+  viewer_mode: { type: DataTypes.ENUM('all', 'list'), allowNull: false, defaultValue: 'all' },
   // 상태
   is_active: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: true },
   is_default: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },

@@ -12,13 +12,10 @@ const { EmailAccount, EmailThread, EmailMessage } = require('../models');
 const { resolveOutgoingIdentity } = require('./emailSend');
 const { emailsOf } = require('./emailAddress');
 
-// 프라이버시 격리 — 회사 공용 계정(owner_user_id NULL) + 본인 개인 계정만.
+// 프라이버시 격리 — 볼 수 있는 공용 메일함(«모든 멤버» 또는 명단에 든 것) + 본인 개인 계정만.
+//   판정은 services/mailViewers 한 곳(2026-12-19) — 이 이름은 호출부 37곳을 위해 위임 한 줄로 남긴다.
 async function accessibleAccountIds(businessId, userId) {
-  const accts = await EmailAccount.findAll({
-    where: { business_id: businessId, [Op.or]: [{ owner_user_id: null }, { owner_user_id: userId }] },
-    attributes: ['id'],
-  });
-  return accts.map(a => a.id);
+  return require('./mailViewers').viewableAccountIds(businessId, userId);
 }
 
 /**

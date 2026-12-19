@@ -25,7 +25,8 @@ async function clusterForBusiness(businessId) {
   // 1) 최근 inbound 질문 (상한)
   // ★ **공용 메일 계정만**(owner_user_id NULL). 개인 계정 메일은 그 사람만 보는 메일함인데, 여기서 모으면
   //   FAQ 제안으로 Q mail 멤버 전원에게 보이고 수락하면 팀 공개 Q info 가 된다(2026-09-27 점검).
-  const sharedAccts = await EmailAccount.findAll({ where: { business_id: businessId, owner_user_id: null }, attributes: ['id'] });
+  //   «모든 멤버» 메일함만 — «고른 사람만» 메일함 메일이 팀 공개 Q info 로 새면 안 된다(2026-12-19 docs/MAIL_VIEWER_LIST_DESIGN.md §2.2).
+  const sharedAccts = await EmailAccount.findAll({ where: { business_id: businessId, owner_user_id: null, viewer_mode: 'all' }, attributes: ['id'] });
   if (!sharedAccts.length) return { businessId, candidates: 0, reason: 'no_shared_account' };
   const sharedThreads = await EmailThread.findAll({
     // 스팸 스레드는 FAQ 근거가 아니다(업체 스팸함 가져오기 — Fable 2026-10-07)

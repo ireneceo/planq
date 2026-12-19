@@ -22,12 +22,11 @@ function isAdmin(req) {
     || req.user?.platform_role === 'platform_admin';
 }
 
-// 이 사용자가 볼 수 있는 계정 where 조건:
-//   회사 공용 계정 (owner_user_id NULL, 모든 멤버) + 본인 개인 계정 (owner_user_id = 나).
-//   다른 사람의 개인 메일은 절대 노출 X (admin 도 차단 — email_threads.accessibleAccountIds 와 정합).
+// 이 사용자가 «관리 화면에서 찾을 수 있는» 계정 where 조건 — 공용 전부 + 본인 개인 (services/mailViewers.sharedOrOwnWhere).
+//   다른 사람의 개인 메일은 절대 노출 X (admin 도 차단).
+//   ★ 공용인데 «볼 수 있는 사람» 명단 밖이면: 대표·관리자는 설정에서 관리(can_view:false 로 표시)하고, 멤버에게는 목록에서도 빠진다(GET 아래).
 function accessibleWhere(req) {
-  const { Op } = require('sequelize');
-  return { [Op.or]: [{ owner_user_id: null }, { owner_user_id: req.user.id }] };
+  return require('../services/mailViewers').sharedOrOwnWhere(req.user.id);
 }
 
 // 이 계정을 관리(편집/삭제/동기화)할 수 있는가:
@@ -87,14 +86,17 @@ const { serializeExtraFolders, extraFoldersByAccount } = require('../services/ma
 // GET — 계정 목록 (회사 공용 + 본인 개인. 멤버도 접근 가능 — 개인 메일 관리 위해)
 router.get('/:businessId/email-accounts', authenticateToken, checkBusinessAccess, async (req, res, next) => {
   try {
-    const rows = await EmailAccount.findAll({
+    const all = await EmailAccount.findAll({
       where: { business_id: req.params.businessId, ...accessibleWhere(req) },
       order: [['owner_user_id', 'ASC'], ['is_default', 'DESC'], ['created_at', 'ASC']],
     });
+    // 볼 수 있는가 — 대표·관리자는 명단 밖 공용도 관리하려고 목록에 남기되 can_view:false, 그 밖의 사람에게는 빼 버린다(있다는 것도 알리지 않음).
+    const viewable = new Set(await require('../services/mailViewers').viewableAccountIds(Number(req.params.businessId), req.user.id));
+    const rows = all.filter((r) => viewable.has(r.id) || (r.owner_user_id === null && isAdmin(req)));
     // 업체 보낸편지함·스팸함 — 찾은 폴더 이름과 켜짐 상태를 화면이 그린다(docs/MAIL_SENT_SPAM_SYNC_DESIGN.md)
     const folderMap = await extraFoldersByAccount(req.params.businessId, rows.map((r) => r.id));
     const ackCounts = await autoAckSentCounts(Number(req.params.businessId), rows.filter((r) => canManageAccount(req, r)).map((r) => r.id));
-    successResponse(res, rows.map((r) => ({ ...serializeAccount(r, { manage: canManageAccount(req, r), sent24h: ackCounts.get(r.id) || 0 }), extra_folders: folderMap.get(r.id) || serializeExtraFolders([]) })));
+    successResponse(res, rows.map((r) => ({ ...serializeAccount(r, { manage: canManageAccount(req, r), sent24h: ackCounts.get(r.id) || 0 }), can_view: viewable.has(r.id), extra_folders: folderMap.get(r.id) || serializeExtraFolders([]) })));
   } catch (err) { next(err); }
 });
 

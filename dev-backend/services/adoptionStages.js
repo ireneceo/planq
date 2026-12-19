@@ -110,10 +110,10 @@ async function getAdoptionStages({ businessId, userId, role }) {
     team_chat: () => countOne(
       `SELECT COUNT(*) n FROM messages m JOIN conversations c ON c.id = m.conversation_id
         WHERE c.business_id = :biz AND m.sender_id = :me AND m.kind = 'text' AND NOT ${CLIENT_CONV} AND ${notPlatformSql('c')}`, R),   // 안내방 발언은 팀 채팅 습관이 아니다
-    // 메일 — 이 사람이 볼 수 있는 계정(회사 공용 + 내 개인). routes/email_accounts.js accessibleWhere 와 같은 술어.
+    // 메일 — 이 사람이 볼 수 있는 계정. 판정 SQL 은 services/mailViewers.viewableAccountSql 한 곳.
     connect_mail: () => countOne(
       `SELECT COUNT(*) n FROM email_accounts WHERE business_id = :biz AND is_active = 1
-         AND (owner_user_id IS NULL OR owner_user_id = :me)`, R),
+         AND ${require('./mailViewers').viewableAccountSql(':me', 'email_accounts')}`, R),
     // 일정 — 고객 예약(booking)은 서버가 담당 멤버 명의로 만든다. 사람이 만든 것만.
     create_event: () => countOne(
       'SELECT COUNT(*) n FROM calendar_events WHERE business_id = :biz AND created_by = :me AND booking_status IS NULL', R),

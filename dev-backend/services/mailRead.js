@@ -112,30 +112,9 @@ async function markUnreadFor(userId, threadId) {
  * 반환 [{ user_id, name }]. 이름은 워크스페이스 표시명(BusinessMember.name → User.name).
  */
 async function audienceOf(businessId, account) {
-  const { BusinessMember, User } = require('../models');
-  const ownerId = account && account.owner_user_id ? Number(account.owner_user_id) : null;
-  const where = { business_id: Number(businessId), user_id: { [Op.ne]: null } };
-  if (ownerId) where.user_id = ownerId;
-  const rows = await BusinessMember.findAll({
-    where, attributes: ['user_id', 'name', 'role'],
-    include: [{ model: User, as: 'user', attributes: ['id', 'name', 'status'], required: true }],
-  });
-  const { getMemberMenuLevels } = require('../middleware/menu_permission');
-  const out = [];
-  for (const r of rows) {
-    if (r.role === 'ai') continue;
-    if (r.user && r.user.status && r.user.status !== 'active') continue;
-    if (!ownerId) {
-      try {
-        const lv = await getMemberMenuLevels(businessId, r.user_id);
-        if (lv && lv.menus && lv.menus.qmail === 'none') continue;
-      } catch { /* 권한 표를 못 읽으면 기본(열린 문화)으로 둔다 — 명단 표시용이다 */ }
-    }
-    out.push({ user_id: r.user_id, name: r.name || (r.user && r.user.name) || null });
-  }
-  return out;
+  // 볼 수 있는 사람만 — services/mailViewers 한 곳(2026-12-19 · «읽음표시도 보기권한 있는 사람만»)
+  return require('./mailViewers').viewerIdsOf(businessId, account);
 }
-
 /**
  * 상세의 «읽음 n/m» 재료 — 명단 각 사람이 마지막 받은 메일까지 읽었나 + 시각. 답장한 멤버는 호출부(senderMap)가 더한다.
  * thread 는 last_inbound_message_id·read_floor_message_id 를 가진 행.

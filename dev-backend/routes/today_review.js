@@ -152,13 +152,8 @@ router.get('/today-review', authenticateToken, async (req, res, next) => {
 
     // ② 메일 — 어제 이후 새 메일이 온 스레드 중 답장 대기·확인 권장
     try {
-      const accs = await EmailAccount.findAll({
-        where: {
-          business_id: { [Op.in]: bizIds }, is_active: true,
-          [Op.or]: [{ owner_user_id: null }, { owner_user_id: userId }],
-        }, attributes: ['id'],
-      });
-      const accIds = accs.map((a) => a.id);
+      // 볼 수 있는 메일함만 — services/mailViewers 한 곳
+      const accIds = await require('../services/mailViewers').viewableAccountIdsIn(bizIds, userId, { activeOnly: true });
       if (accIds.length) {
         const threads = await EmailThread.findAll({
           where: {

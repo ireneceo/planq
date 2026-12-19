@@ -346,7 +346,7 @@ router.get('/:businessId/mail-accounts',
       const accts = await EmailAccount.findAll({
         where: {
           business_id: businessId, is_active: true,
-          [Op.or]: [{ owner_user_id: null }, { owner_user_id: req.user.id }],
+          ...(await require('../services/mailViewers').viewableWhere(businessId, req.user.id)),   // 볼 수 있는 메일함만
         },
         attributes: ['id', 'email', 'display_name', 'owner_user_id', 'responsible_user_id', 'auto_ack_enabled'],
         order: [['owner_user_id', 'ASC'], ['created_at', 'ASC']],

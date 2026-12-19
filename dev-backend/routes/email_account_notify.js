@@ -9,9 +9,9 @@ const { EmailAccount, EmailAccountNotifyPref } = require('../models');
 const { authenticateToken, checkBusinessAccess } = require('../middleware/auth');
 const { successResponse, errorResponse } = require('../middleware/errorHandler');
 
-// email_accounts.js accessibleWhere · services/mailIdentity.accessibleAccountIds 와 같은 술어
-function accessibleWhere(req) {
-  return { [Op.or]: [{ owner_user_id: null }, { owner_user_id: req.user.id }] };
+// 볼 수 있는 메일함만 — services/mailViewers 한 곳(명단 밖 공용 메일함은 알림 설정에도 안 나온다)
+async function accessibleWhere(req) {
+  return require('../services/mailViewers').viewableWhere(Number(req.params.businessId), req.user.id);
 }
 
 //   본인 것만 읽고 쓴다(관리 권한 불필요). 계정은 accessibleWhere + business_id + is_active — mailNotify 의 수신자 집합과
@@ -36,7 +36,7 @@ router.get('/:businessId/email-accounts/my-notify', authenticateToken, checkBusi
   try {
     const businessId = parseInt(req.params.businessId, 10);
     const rows = await EmailAccount.findAll({
-      where: { business_id: businessId, is_active: true, ...accessibleWhere(req) },
+      where: { business_id: businessId, is_active: true, ...(await accessibleWhere(req)) },
       attributes: ['id', 'email', 'display_name', 'owner_user_id', 'notify_scope', 'created_at'],
       order: [['owner_user_id', 'ASC'], ['created_at', 'ASC']],   // 회사 메일함 먼저
       limit: 200,   // 메일함은 워크스페이스당 몇 개뿐 — 무한 목록이 되지 않게 상한만
@@ -54,7 +54,7 @@ router.put('/:businessId/email-accounts/:id/my-notify', authenticateToken, check
   try {
     const businessId = parseInt(req.params.businessId, 10);
     const acc = await EmailAccount.findOne({
-      where: { id: req.params.id, business_id: businessId, is_active: true, ...accessibleWhere(req) },
+      where: { id: req.params.id, business_id: businessId, is_active: true, ...(await accessibleWhere(req)) },
     });
     if (!acc) return errorResponse(res, 'not_found', 404);
     const v = req.body?.notify_scope;

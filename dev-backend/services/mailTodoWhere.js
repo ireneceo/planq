@@ -60,7 +60,7 @@ async function mailTodoScope(businessId, userId) {
     where: {
       business_id: businessId,
       is_active: true,
-      [Op.or]: [{ owner_user_id: null }, { owner_user_id: me }],  // 남의 개인 메일함은 제외
+      ...(await require('./mailViewers').viewableWhere(businessId, me)),  // 볼 수 있는 메일함만(남의 개인·명단 밖 공용 제외)
     },
     attributes: ['id', 'email', 'owner_user_id', 'responsible_user_id'],
     raw: true,
