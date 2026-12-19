@@ -52,7 +52,9 @@ async function notifyRefundRequested({ payment: p, biz, isTrial, note, requester
     `${ws} 에서 결제 환불을 요청했습니다${requesterName ? ` (요청: ${requesterName})` : ''}.`,
     `결제일 ${paidDay} · ${amountStr} · ${method} · 결제 #${p.id}`,
     note ? `사유: ${note}` : null,
-    isTrial
+    p.kind === 'credit'
+      ? '메신저 알림 크레딧 충전입니다 — 결제 7일 안이고 하나도 안 썼으면 전액 환불 대상입니다. 관리자 결제 관리에서 남은 크레딧을 확인하고 [환불 처리] 또는 [반려] 하세요. 구독·플랜은 바뀌지 않습니다.'
+      : isTrial
       ? '체험 중 결제입니다 — 환불 처리하면 결제 금액 전액이 돌아가고 구독이 체험 상태로 돌아갑니다.'
       : '약관 제4조 기준(월간 7일·연간 14일 이내 전액, 그 뒤 일할)으로 확인한 뒤 관리자 결제 관리에서 [환불 처리] 또는 [반려] 하세요. 지금 구독의 결제를 환불 처리하면 워크스페이스는 무료로 전환됩니다.',
   ].filter(Boolean);

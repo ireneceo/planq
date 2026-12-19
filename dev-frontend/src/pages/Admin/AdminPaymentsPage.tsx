@@ -16,6 +16,7 @@ import { formatDay, formatDayTime } from '../../utils/dateFormat';
 import { useSearchParams } from 'react-router-dom';
 import { refreshAdminTodo } from '../../hooks/useAdminInboxCounts';
 import TrialRefundModal, { type TrialRefundTarget } from '../../components/Admin/TrialRefundModal';
+import { creditEffectText } from '../../components/Admin/creditRefundText';
 
 // 할 일 탭 — 상태가 아니라 할 일 필터라 서버엔 따로 간다. 술어는 사이드바 배지와 같은 한 곳(services/adminTodo.paymentBucketWhere).
 //   todo = 처리 필요(= 사이드바 «결제 이력» 배지: 애드온 입금 통보 + 세금계산서 + 환불 요청) → ?todo=1
@@ -77,6 +78,7 @@ interface PaymentRow {
   refund_cancels_subscription?: boolean;
   refund_addon_units?: number | null;
   refund_credits?: number | null;   // 알림 크레딧 충전 — 그 묶음 크레딧 수
+  refund_credits_left?: number | null;   // 그 충전분 중 지금 남은 것(서버 — 쓴 게 있으면 환불은 남은 만큼만 거둔다)
   has_refund_account?: boolean;
   refund_kind?: 'trial' | 'manual' | null;
   stripe_refund_id?: string | null;
@@ -163,7 +165,7 @@ const AdminPaymentsPage = () => {
       businessName: p.business?.name || null, requestedAt: p.refund_requested_at || null,
       note: p.refund_request_note || null, hasStripeIntent: !!p.has_stripe_intent,
       taxIssued: p.tax_invoice_status === 'issued', trial: !!p.refund_request_trial,
-      cancelsSubscription: !!p.refund_cancels_subscription, addonUnits: p.refund_addon_units ?? null, trialAddons: p.refund_trial_addons ?? null, stripeDashboardUrl: p.stripe_dashboard_url ?? null,
+      cancelsSubscription: !!p.refund_cancels_subscription, addonUnits: p.refund_addon_units ?? null, credits: p.kind === 'credit' ? (p.refund_credits ?? null) : null, creditsLeft: p.kind === 'credit' ? (p.refund_credits_left ?? null) : null, trialAddons: p.refund_trial_addons ?? null, stripeDashboardUrl: p.stripe_dashboard_url ?? null,
     });
   }, [focusId, loading, items]);
 
@@ -223,14 +225,15 @@ const AdminPaymentsPage = () => {
     businessName: p.business?.name || null, requestedAt: p.refund_requested_at || null,
     note: p.refund_request_note || null, hasStripeIntent: !!p.has_stripe_intent,
     taxIssued: p.tax_invoice_status === 'issued', trial: !!p.refund_request_trial,
-    cancelsSubscription: !!p.refund_cancels_subscription, addonUnits: p.refund_addon_units ?? null, trialAddons: p.refund_trial_addons ?? null, stripeDashboardUrl: p.stripe_dashboard_url ?? null,
+    cancelsSubscription: !!p.refund_cancels_subscription, addonUnits: p.refund_addon_units ?? null, credits: p.kind === 'credit' ? (p.refund_credits ?? null) : null, creditsLeft: p.kind === 'credit' ? (p.refund_credits_left ?? null) : null, trialAddons: p.refund_trial_addons ?? null, stripeDashboardUrl: p.stripe_dashboard_url ?? null,
   });
   const handleRefund = async (p: PaymentRow) => {
     setBusyId(p.id); setError(null);
     try {
       const r = await apiFetch(`/api/admin/payments/${p.id}/refund`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ reason: t('payments.refundReason', '관리자 환불') }),
+        // 알림 크레딧 — 확인 창이 «남은 N / 쓴 M» 을 보였으니 그걸 알고 누른 것이다(쓴 게 있을 때만 넘긴다 — 서버는 처리 시점에 다시 본다)
+        body: JSON.stringify({ reason: t('payments.refundReason', '관리자 환불'), ...(p.kind === 'credit' && (p.refund_credits_left ?? 0) < (p.refund_credits ?? 0) ? { allow_credit_partial: true } : {}) }),
       });
       const j = await r.json();
       if (!j.success) throw new Error(j.message || 'failed');
@@ -443,7 +446,7 @@ const AdminPaymentsPage = () => {
                           businessName: p.business?.name || null, requestedAt: p.refund_requested_at || null,
                           note: p.refund_request_note || null, hasStripeIntent: !!p.has_stripe_intent,
                           taxIssued: p.tax_invoice_status === 'issued', trial: !!p.refund_request_trial,
-      cancelsSubscription: !!p.refund_cancels_subscription, addonUnits: p.refund_addon_units ?? null, trialAddons: p.refund_trial_addons ?? null, stripeDashboardUrl: p.stripe_dashboard_url ?? null,
+      cancelsSubscription: !!p.refund_cancels_subscription, addonUnits: p.refund_addon_units ?? null, credits: p.kind === 'credit' ? (p.refund_credits ?? null) : null, creditsLeft: p.kind === 'credit' ? (p.refund_credits_left ?? null) : null, trialAddons: p.refund_trial_addons ?? null, stripeDashboardUrl: p.stripe_dashboard_url ?? null,
                         })}>
                         {p.refund_request_trial ? t('payments.trialRefundOpen', '체험 환불 처리') : t('payments.requestRefundOpen', '환불 요청 처리')}
                       </DangerBtn>
@@ -471,7 +474,7 @@ const AdminPaymentsPage = () => {
             message={`${t('payments.confirmRefundMsg', { amount: `${confirm.currency} ${fmtKRW(confirm.amount)}`, biz: confirm.business?.name, defaultValue: '{{biz}} 의 {{amount}} 결제를 환불 처리합니다.' })} ${
               // 환불하면 같이 바뀌는 것을 같은 규칙으로 말한다(처리 창과 같은 문구 — 모르고 해지하지 않게)
               confirm.refund_cancels_subscription ? t('payments.refundEffectCancel', '처리하면 전액 환불되고 워크스페이스가 무료 플랜으로 바뀝니다(구독 해지).')
-                : confirm.kind === 'credit' ? t('payments.refundEffectCredit', { credits: confirm.refund_credits ?? '', defaultValue: '이 충전으로 들어온 크레딧 {{credits}} 중 남은 만큼을 거둡니다(이미 쓴 것은 그대로).' })
+                : confirm.kind === 'credit' ? creditEffectText(t, confirm.refund_credits ?? 0, confirm.refund_credits_left ?? 0)
                 : confirm.kind === 'addon' ? t('payments.refundEffectAddon', { units: confirm.refund_addon_units ?? '', defaultValue: '애드온 한도 {{units}} 이 돌아갑니다(줄어듭니다).' })
                   : t('payments.refundEffectKeep', '지금 구독의 결제가 아니라 구독은 그대로입니다.')
             }`}
@@ -487,6 +490,7 @@ const AdminPaymentsPage = () => {
 };
 
 export default AdminPaymentsPage;
+
 
 const Wrap = styled.div`display: flex; flex-direction: column; gap: 16px; padding: 0 20px 20px;`;
 const KpiRow = styled.div`

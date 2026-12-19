@@ -181,7 +181,8 @@
       "stripe_intent_missing": "This payment has no Stripe payment ID, so it cannot be refunded automatically (nothing was changed). Follow the steps below to refund it in Stripe, then press \"Stripe refund done\".",
       "card_refund_not_confirmed": "A card payment is only recorded as refunded via Stripe, or after you confirm you refunded it in Stripe and checked its status (nothing was changed).",
       "stripe_refund_failed": "Stripe created the refund but marked it failed (nothing was changed). Check the reason with the link below — do not press \"Stripe refund done\" until it is refunded.",
-      "addon_payment_notified": "An add-on invoice is marked “I’ve paid”. Confirm the deposit first, or tick the box above if nothing arrived."
+      "addon_payment_notified": "An add-on invoice is marked “I’ve paid”. Confirm the deposit first, or tick the box above if nothing arrived.",
+      "credit_partially_used": "Some of this top-up was already used — reload to see what is left, then try again."
     },
     "requestRefundReason": "Customer-requested refund",
     "requestRefundTitle": "Handle refund request",
@@ -226,7 +227,9 @@
     "trialRefundAddons": "Add-ons for the same period are settled too — refunded with it: {{paid}} ({{amount}}) · canceled (unpaid): {{pending}}. Limits stay, as add-ons are free during the trial.",
     "trialRefundCancelNotified": "I checked that no transfer arrived for the {{n}} add-on {{n, plural(one: invoice; other: invoices)}} marked “I’ve paid” — cancel {{n, plural(one: it; other: them)}} too. (If it did arrive, confirm the deposit first; it will then be refunded too.)",
     "creditTag": "Alert credits",
-    "refundEffectCredit": "Takes back whatever is left of the {{credits}} credits from this top-up (credits already used stay used)."
+    "refundEffectCredit": "Takes back whatever is left of the {{credits}} credits from this top-up (credits already used stay used).",
+    "refundEffectCreditUsed": "{{used}} of the {{credits}} credits in this top-up were already used ({{left}} left). Refunding takes back only the {{left}} left and returns the full amount — this is not a full-refund case under the terms (7 days, unused).",
+    "refundEffectCreditUnused": "None of the {{credits}} credits in this top-up were used — refunding takes back all {{credits}}."
   },
   "subs": {
     "title": "Subscriptions",

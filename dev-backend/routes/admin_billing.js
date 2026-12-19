@@ -241,6 +241,16 @@ router.get('/payments', async (req, res, next) => {
     const trialReq = await require('../services/refundRequest').trialRequestIds(rows);
     // 환불하면 무엇이 같이 바뀌는가(구독 해지·애드온 한도) — 처리와 같은 술어, 결제 완료 행만(docs/REFUND_CANCEL_DESIGN.md §5-1)
     const effects = await require('../services/refundRequest').refundEffects(rows);
+    // 알림 크레딧 충전 행 — 지금 남은 충전분(읽기만, 만료면 0). 확인 창이 «남은 N / 쓴 M» 을 말하고, 쓴 게 있으면 그걸 알고 환불하게(Fable 완료 검증 B2).
+    const creditLeft = new Map();
+    {
+      const bizIds = [...new Set(rows.filter((p) => p.kind === 'credit' && p.status === 'paid').map((p) => p.business_id))];
+      if (bizIds.length) {
+        const [bal] = await Subscription.sequelize.query('SELECT business_id, paid_remaining, paid_expires_at FROM messenger_credit_balances WHERE business_id IN (?)', { replacements: [bizIds] });
+        const now = Date.now();
+        for (const r of bal) creditLeft.set(r.business_id, (r.paid_expires_at && new Date(r.paid_expires_at).getTime() <= now) ? 0 : Number(r.paid_remaining || 0));
+      }
+    }
     // 체험 환불 행이면 같이 환불·취소될 애드온 청구(처리와 같은 술어 billing.trialPeriodAddonPayments) — 확인 창이 «같이 환불 n건 X원 · 같이 취소 n건» 을 말한다.
     const trialAddons = new Map();
     for (const p of rows) {
@@ -305,6 +315,7 @@ router.get('/payments', async (req, res, next) => {
       refund_cancels_subscription: !!(effects.get(p.id) || {}).cancels,
       refund_addon_units: (effects.get(p.id) || {}).addonUnits || null,
       refund_credits: (effects.get(p.id) || {}).credits || null,
+      refund_credits_left: (p.kind === 'credit' && p.status === 'paid') ? Math.min((effects.get(p.id) || {}).credits || 0, creditLeft.get(p.business_id) ?? 0) : null,
       refund_trial_addons: trialAddons.get(p.id) || null,
       has_refund_account: !!p.refund_account_enc,
       refund_kind: p.refund_kind,
@@ -361,16 +372,20 @@ router.post('/payments/:id/refund', async (req, res, next) => {
       reason: req.body?.reason, viaStripe: req.body?.via_stripe === true, refundedOutside: req.body?.refunded_outside === true,
       keepSubscription: mode === 'manual' && req.body?.keep_subscription === true,
       cancelNotifiedAddons: mode === 'trial' && req.body?.cancel_notified_addons === true,
+      allowCreditPartial: mode === 'manual' && req.body?.allow_credit_partial === true,   // 알림 크레딧 — 일부 쓴 충전분을 알고 환불(남은 만큼만 거둠)
       adminUserId: req.user.id, actor: { userId: req.user.id, ip: req.ip },
     });
     if (mode === 'manual') require('../services/refundRequest').notifyAfterManualRefund(r);   // 대표 알림(§5-6)
     return successResponse(res, {
       refunded: true, already_refunded: !!r.alreadyRefunded, refunded_at: r.payment.refunded_at,
-      restored_to: r.restoredTo || null, stripe_refund_id: r.stripeRefundId || null, addon_units_removed: r.addonUnitsRemoved ?? null,
+      restored_to: r.restoredTo || null, stripe_refund_id: r.stripeRefundId || null, addon_units_removed: r.addonUnitsRemoved ?? null, credits_removed: r.creditsRemoved ?? null,
       addon_refunded_ids: r.addonRefundedIds || [], addon_canceled_ids: r.addonCanceledIds || [],
     }, 'refunded');
   } catch (err) {
-    if (err.statusCode) return errorResponse(res, err.code || err.message, err.statusCode);
+    if (err.statusCode) {
+      if (err.detail) return res.status(err.statusCode).json({ success: false, message: err.code || err.message, detail: err.detail });
+      return errorResponse(res, err.code || err.message, err.statusCode);
+    }
     next(err);
   }
 });

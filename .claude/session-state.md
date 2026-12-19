@@ -7,7 +7,8 @@
 - Irene 12-19 «권고대로» — 숫자 제안값대로 확정(포함량 30/150/400/1,000 · 300=12,000원/$12 · 1,000=36,000원/$36 · 12개월 · 7일·미사용 전액 환불). D60 갱신.
 - S2: payments.kind 'credit'·cycle 'once'(migrate-messenger.js) · `services/messenger/creditPurchase.js`(주문·착지·환불 자격) · `services/paymentLanding.js`(종류별 착지 한 곳 — 관리자 입금 확인·Stripe 웹훅) · 환불 회수(refund.js) · 영수증·결제 이력·관리자 화면 줄 종류 · 설정›알림 [크레딧 충전] 화면(`MessengerTopup.tsx`) · health-check «충전 결제 ↔ 원장 짝». 설계 §8.
 - 자체 검증: 실 API 47/47 · health-check external 9/9(새 검사 양성 대조 FAIL→PASS) · 가드 95/96 · check-error-locale 통과.
-- 다음: Fable 완료 검증 1회(S1+S2 — 돈·외부 발송). PASS 전에는 운영에서 충전을 팔지 않는다. 그 뒤 WhatsApp 결제 수단 등록 카드(todomxd2q465 다음 단계).
+- Fable 완료 검증 1회차 FAIL(차단 3: 교착 · 요청 뒤 쓴 크레딧 전액 환불 · 약관 전 판매) → 고침(설계 §8-1). 판매 스위치 `MESSENGER_CREDIT_SALES` 기본 꺼짐(개발 서버만 켬).
+- 다음: 고친 부분만 Fable 재검증 → PASS 면 마커. 운영에서 판매 켜기 = 약관 조항 + Irene 확인 + S3(WhatsApp 결제 수단) 뒤.
 - 운영 반영: 다음 배포 때(마이그레이션 migrate-messenger.js 배포 슬롯 기존).
 
 ### ✅ (이전) 답 기다림: 메신저 알림 크레딧 숫자 확정하고 충전 결제(S2) 만들까 — Irene «권고대로»(제안값 확정) → 위 S2 진행

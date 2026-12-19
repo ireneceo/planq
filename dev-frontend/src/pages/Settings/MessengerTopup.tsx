@@ -120,6 +120,7 @@ const MessengerTopup: React.FC<Props> = ({ businessId, topup, onChanged }) => {
   };
 
   if (!topup.available && !order) {
+    if (topup.blocked_reason === 'sales_closed') return <Note data-testid="messenger-topup-soon">{t('notifications.messenger.topup.salesClosed')}</Note>;   // 판매 스위치 꺼짐(서버 MESSENGER_CREDIT_SALES)
     return topup.blocked_reason === 'billing_exempt'
       ? <Note data-testid="messenger-topup-exempt">{t('notifications.messenger.topup.exempt')}</Note>
       : null;   // 체험·무료는 카드 위 «유료 플랜에서» 안내가 이미 말한다
@@ -248,7 +249,7 @@ const PackBtn = styled.button<{ $on: boolean }>`
 `;
 const PackTop = styled.span`display: flex; align-items: center; gap: 8px;`;
 const Dot = styled.span<{ $on: boolean }>`
-  width: 16px; height: 16px; border-radius: 50%; flex-shrink: 0; box-sizing: border-box;
+  width: 16px; aspect-ratio: 1; border-radius: 50%; flex-shrink: 0; box-sizing: border-box;   /* 선택 표시 점 — 컨트롤이 아니다(높이 토큰 대상 아님) */
   border: ${(p) => (p.$on ? '5px solid #0D9488' : '1.5px solid #CBD5E1')}; background: #FFFFFF;
 `;
 const PackCredits = styled.span`font-size: 0.875rem; font-weight: 700; color: #0F172A;`;

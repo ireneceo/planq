@@ -174,7 +174,9 @@ async function runOnce() {
         if (await sentCount({ business_id: businessId }) >= BIZ_DAILY_MAX) { await skip('biz_daily_cap'); continue; }
 
         // 크레딧 — 보내기 전에 차감, 못 보냈으면 되돌린다(§3-6). 모자라면 메신저만 건너뜀(푸시·메일·앱 알림은 이미 갔다)
-        const hold = await credits.reserve({ businessId, planCode: biz.planCode, credits: rate.credits });
+        let hold;
+        try { hold = await credits.reserve({ businessId, planCode: biz.planCode, credits: rate.credits }); }
+        catch (e) { console.warn('[messenger] credit reserve', businessId, e.message); await skip('credit_error'); continue; }   // 한 곳의 원장 오류가 이 회차 다른 알림을 버리지 않게(Fable 비차단 2)
         if (!hold.ok) { await skip('no_credit'); continue; }
 
         const first = sendable[0];

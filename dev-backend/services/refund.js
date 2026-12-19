@@ -58,7 +58,7 @@ async function stripeRefund(payment) {
 /**
  * @returns {{ payment, alreadyRefunded?: boolean, restoredTo?: 'trialing'|'past_due'|'free'|null, stripeRefundId?: string|null, addonUnitsRemoved?: number|null }}
  */
-async function refundPayment({ paymentId, mode = 'manual', reason, viaStripe = false, refundedOutside = false, keepSubscription = false, cancelNotifiedAddons = false, adminUserId = null, actor = null, _stripeRefund = stripeRefund }) {
+async function refundPayment({ paymentId, mode = 'manual', reason, viaStripe = false, refundedOutside = false, keepSubscription = false, cancelNotifiedAddons = false, allowCreditPartial = false, adminUserId = null, actor = null, _stripeRefund = stripeRefund }) {
   if (mode !== 'trial' && mode !== 'manual') throw err('invalid_mode', 400);
   const pre = await Payment.findByPk(paymentId);
   if (!pre) throw err('payment_not_found', 404);
@@ -72,6 +72,17 @@ async function refundPayment({ paymentId, mode = 'manual', reason, viaStripe = f
     const mc = require('./messenger/credits');
     await mc.ensureRow(pre.business_id);   // 잔액 행은 트랜잭션 밖에서(교착 방지)
     creditPlanCode = await mc.planCodeFor(pre.business_id);
+    // 처리 시점에 다시 본다(Fable 완료 검증 B2) — 요청 뒤에 쓴 크레딧까지 전액 환불되지 않게. 이 충전분이 남은 충전분보다 많으면(=일부 썼다)
+    //   관리자가 «남은 만큼만 거두고 금액은 전액» 을 알고 넘길 때(allowCreditPartial)만 처리한다. 돈(Stripe)보다 먼저 막는다.
+    if (!keepSubscription && !allowCreditPartial) {
+      const pk = require('./messenger/creditPurchase').packOf(pre);
+      const bal = await mc.status({ businessId: pre.business_id, planCode: creditPlanCode });
+      if (bal.paid_remaining < pk.credits) {
+        const e = err('credit_partially_used', 409);
+        e.detail = { credits: pk.credits, paid_remaining: bal.paid_remaining };
+        throw e;
+      }
+    }
   }
 
   // 트랜잭션 전에 자격을 먼저 본다 — 자격 없는 건으로 Stripe 에서 돈이 나가면 안 된다(안에서 한 번 더 본다).
@@ -118,6 +129,7 @@ async function refundPayment({ paymentId, mode = 'manual', reason, viaStripe = f
     let restoredTo = null;
     let audit = {};
     let addonUnitsRemoved = null;
+    let creditsRemoved = null;
     let pendingSync = null;
     const addonRefundedIds = [];
     const addonCanceledIds = [];
@@ -202,7 +214,10 @@ async function refundPayment({ paymentId, mode = 'manual', reason, viaStripe = f
         if (!keepSubscription) {
           const pk = require('./messenger/creditPurchase').packOf(pay);
           const r = await require('./messenger/credits').clawbackPurchaseInTx({ t, businessId: pay.business_id, paymentId: pay.id, credits: pk.credits, planCode: creditPlanCode, now });
-          audit = { credit_pack: pk.code, credits: pk.credits, credits_removed: r.removed, paid_remaining_after: r.paid_remaining };
+          // 잠근 뒤에도 다시 본다 — 위 확인과 잠금 사이에 쓴 만큼이 생겼으면(돈은 아직 안 나갔을 때만) 되돌린다
+          if (r.removed < pk.credits && !allowCreditPartial && !stripeRefundId) throw err('credit_partially_used', 409);
+          creditsRemoved = r.removed;
+          audit = { credit_pack: pk.code, credits: pk.credits, credits_removed: r.removed, paid_remaining_after: r.paid_remaining, partial_allowed: !!allowCreditPartial };
         }
       } else if (pay.kind === 'addon') {
         // 돈을 돌려줬는데 한도가 열려 있으면 어긋난다 — 보상성 환불(keepSubscription)이면 그대로 둔다.
@@ -284,7 +299,7 @@ async function refundPayment({ paymentId, mode = 'manual', reason, viaStripe = f
         } catch (e) { console.warn('[refund notify]', e.message); }
       });
     }
-    return { payment: pay, alreadyRefunded: false, restoredTo, stripeRefundId, addonUnitsRemoved, addonRefundedIds, addonCanceledIds };
+    return { payment: pay, alreadyRefunded: false, restoredTo, stripeRefundId, addonUnitsRemoved, creditsRemoved, addonRefundedIds, addonCanceledIds };
   } catch (e) {
     try { await t.rollback(); } catch { /* already finished */ }
     throw e;

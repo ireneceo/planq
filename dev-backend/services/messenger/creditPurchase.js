@@ -11,6 +11,10 @@ const R = require('../../config/messengerRates');
 
 const REFUND_DAYS = 7;
 
+// 판매 스위치 — 기본 꺼짐(Fable 완료 검증 B3: 약관(유효기간·환불) 확인 전·실발송(S3) 전에 배포만으로 팔리지 않게).
+//   켜기 = 서버 .env MESSENGER_CREDIT_SALES=1(재시작). 꺼져 있으면 화면은 «충전 준비 중» · 주문 409. 이미 산 크레딧·입금 확인·환불은 그대로 된다.
+const salesOpen = () => process.env.MESSENGER_CREDIT_SALES === '1';
+
 function err(code, statusCode = 409) { const e = new Error(code); e.code = code; e.statusCode = statusCode; return e; }
 
 const packOf = (pay) => {
@@ -61,8 +65,9 @@ async function releaseCardWindow(pay) {
 
 /** 주문 — { payment, replaced:[ids] } */
 async function createOrder({ businessId, packCode, userId, taxInvoice = null }) {
-  const pack = R.CREDIT_PACKS[packCode];
+  const pack = Object.prototype.hasOwnProperty.call(R.CREDIT_PACKS, packCode) ? R.CREDIT_PACKS[packCode] : null;   // __proto__ 같은 키로 500 나지 않게(Fable 비차단 1)
   if (!pack) throw err('invalid_pack', 400);
+  if (!salesOpen()) throw err('credit_sales_closed', 409);
   const ps = await require('./paid').paidStatus(businessId);
   if (!ps.paid) throw err(ps.reason === 'trial' ? 'trial_no_messenger' : 'not_paid_plan', 409);
   const billing = require('../billing');
@@ -76,10 +81,14 @@ async function createOrder({ businessId, packCode, userId, taxInvoice = null }) 
   if (prev && prev.stripe_session_id && !prev.notify_paid_at) await releaseCardWindow(prev);
 
   const { sequelize } = require('../../config/database');
-  const { Payment, Business } = require('../../models');
+  const { Payment } = require('../../models');
   const replaced = [];
   const pay = await sequelize.transaction(async (t) => {
-    await Business.findByPk(businessId, { transaction: t, lock: t.LOCK.UPDATE, attributes: ['id'] });   // 같은 워크스페이스 주문을 한 줄로 세운다
+    // 같은 워크스페이스 주문을 한 줄로 세운다 — 업체 행을 잠그지 않는다(Fable 완료 검증 B1: 업체 → 결제 순서가 기존 결제 → 업체 경로와 엇갈려 교착).
+    //   이름 잠금(GET_LOCK)은 InnoDB 행 잠금 순서에 끼지 않는다 · 같은 연결(트랜잭션)에서 잡고 끝에 놓는다. 그 뒤 결제 행만 잠근다(결제가 먼저 — 다른 경로와 같은 순서).
+    const [[g]] = await sequelize.query('SELECT GET_LOCK(?, 5) AS g', { replacements: [`planq_credit_order_${businessId}`], transaction: t });
+    if (!g || Number(g.g) !== 1) throw err('credit_order_busy', 409);
+    try {
     const open = await Payment.findAll({ where: { business_id: businessId, kind: 'credit', status: 'pending' }, transaction: t, lock: t.LOCK.UPDATE });
     if (open.some(isFrozen)) throw err('credit_order_in_progress', 409);
     for (const o of open) {
@@ -106,6 +115,9 @@ async function createOrder({ businessId, packCode, userId, taxInvoice = null }) 
       newValue: { pack: pack.code, credits: pack.credits, amount: price, currency, replaced },
     }, { transaction: t });
     return p;
+    } finally {
+      await sequelize.query('SELECT RELEASE_LOCK(?)', { replacements: [`planq_credit_order_${businessId}`], transaction: t }).catch(() => null);
+    }
   });
   return { payment: pay, replaced };
 }
@@ -230,4 +242,4 @@ async function isRealOwner(userId, businessId) {
   return !!(await Business.findOne({ where: { id: businessId, owner_id: userId, deleted_at: null }, attributes: ['id'] }));
 }
 
-module.exports = { isRealOwner, REFUND_DAYS, packsFor, packOf, orderView, pendingOrder, createOrder, cancelOrder, markCreditPaid, refundability, isFrozen };
+module.exports = { salesOpen, isRealOwner, REFUND_DAYS, packsFor, packOf, orderView, pendingOrder, createOrder, cancelOrder, markCreditPaid, refundability, isFrozen };

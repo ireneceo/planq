@@ -45,7 +45,10 @@ async function roll(t, row, planCode, now = new Date()) {
     const n = row.paid_remaining;
     row.paid_remaining = 0;
     await addLedger(t, row, 'paid', -n, 'expire', 'expiry', new Date(row.paid_expires_at).toISOString().slice(0, 10));
+    row.paid_expires_at = null;   // 만료일을 남겨 두면 다음에 들어온 충전분이 같은 날짜로 또 만료돼 원장 키가 겹친다(Fable 완료 검증 비차단 3)
     dirty = true;
+  } else if (row.paid_remaining === 0 && row.paid_expires_at && new Date(row.paid_expires_at) <= now) {
+    row.paid_expires_at = null; dirty = true;
   }
   if (row.included_period !== cur) {
     if (row.included_period && row.included_remaining > 0) {
@@ -173,7 +176,11 @@ async function refund({ businessId, ref }) {
       if (s.bucket === 'included') {
         if (periodOf(new Date(s.createdAt || s.get('created_at'))) !== row.included_period) continue;   // 지난 달 포함분은 이미 expire 로 닫혔다
         row.included_remaining += back;
-      } else row.paid_remaining += back;
+      } else {
+        // 충전분이 그새 만료·환불 회수로 닫혔으면(만료일 없음·지남) 되살리지 않는다 — 만료일 없는 충전분이 생기지 않게(Fable 완료 검증 비차단 3)
+        if (!row.paid_expires_at || new Date(row.paid_expires_at) <= new Date()) continue;
+        row.paid_remaining += back;
+      }
       await addLedger(t, row, s.bucket, back, 'send_refund', 'send', ref);
       n += back;
     }
@@ -201,6 +208,7 @@ async function adjust({ businessId, planCode, bucket, delta, refId }) {
     const key = bucket === 'included' ? 'included_remaining' : 'paid_remaining';
     if (row[key] + delta < 0) return { ok: false, reason: 'below_zero' };
     row[key] += delta;
+    if (bucket === 'paid' && delta > 0 && !row.paid_expires_at) row.paid_expires_at = paidExpiryFrom(new Date());   // 충전분에는 늘 만료일이 있다
     await addLedger(t, row, bucket, delta, 'admin_adjust', 'admin', refId);
     await row.save({ transaction: t });
     return { ok: true, ...view(row) };

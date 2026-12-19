@@ -357,8 +357,11 @@
           "card_payment_disabled": "Card payment is not available right now.",
           "stripe_not_configured": "Card payment is not available right now.",
           "invalid_pack": "That pack is not available.",
-          "generic": "Couldn't complete that. Please try again shortly."
-        }
+          "generic": "Couldn't complete that. Please try again shortly.",
+          "credit_sales_closed": "Alert credit top-ups are not open yet.",
+          "credit_order_busy": "Another top-up request is being processed. Please try again shortly."
+        },
+        "salesClosed": "Alert credit top-ups are coming soon. For now, alerts are sent within your monthly included amount."
       }
     },
     "workHours": {

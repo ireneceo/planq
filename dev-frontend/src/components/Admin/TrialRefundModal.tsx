@@ -9,6 +9,7 @@
 //   계좌이체: 사용자가 적은 환불 계좌를 보여 주고(읽는 문 GET refund-account — 열람이 감사에 남는다),
 //            «이체를 마쳤습니다» 를 확인해야 처리한다(돈 먼저, 장부 나중).
 //   처리 = POST /api/admin/payments/:id/refund { mode:'trial', via_stripe } — 구독이 체험 상태로 돌아간다.
+import { creditEffectText } from './creditRefundText';
 import React, { useEffect, useState } from 'react';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
@@ -32,6 +33,9 @@ export interface TrialRefundTarget {
   cancelsSubscription?: boolean;
   /** 애드온 결제면 돌아가는 한도 수 */
   addonUnits?: number | null;
+  /** 알림 크레딧 충전이면 그 묶음 크레딧 수 · 지금 남은 충전분 */
+  credits?: number | null;
+  creditsLeft?: number | null;
   /** 카드 결제 — Stripe 대시보드에서 이 결제를 여는 주소(서버가 만든다, 결제 번호 없으면 대표 이메일 검색) */
   stripeDashboardUrl?: string | null;
   /** 체험 환불이면 같이 환불·취소될 애드온 청구(서버 billing.trialPeriodAddonPayments — 처리와 같은 술어) */
@@ -119,6 +123,7 @@ const TrialRefundModal: React.FC<Props> = ({ target, onClose, onDone, fmtMoney, 
           via_stripe: stripeRuns,
           ...(isCard && !stripeRuns ? { refunded_outside: outsideDone } : {}),
           ...(trial ? { cancel_notified_addons: cancelNotified } : { keep_subscription: keepSubscription }),
+          ...(!trial && target.credits != null && (target.creditsLeft ?? 0) < target.credits ? { allow_credit_partial: true } : {}),
           reason: trial ? t('payments.trialRefundReason', '체험 중 환불')
             : hasRequest ? t('payments.requestRefundReason', '고객 요청 환불') : t('payments.refundReason', '관리자 환불'),
         }),
@@ -188,7 +193,9 @@ const TrialRefundModal: React.FC<Props> = ({ target, onClose, onDone, fmtMoney, 
       )}
       {!trial && (
         <Effect data-testid="admin-refund-effect">
-          {target.cancelsSubscription
+          {target.credits != null
+            ? creditEffectText(t, target.credits, target.creditsLeft ?? 0)
+            : target.cancelsSubscription
             ? (keepSubscription ? t('payments.refundEffectKept', '결제만 환불로 기록되고 구독은 그대로입니다(보상성 환불).') : t('payments.refundEffectCancel', '처리하면 전액 환불되고 워크스페이스가 무료 플랜으로 바뀝니다(구독 해지).'))
             : target.addonUnits != null
               ? (keepSubscription ? t('payments.refundEffectKept', '결제만 환불로 기록되고 구독은 그대로입니다(보상성 환불).') : t('payments.refundEffectAddon', { units: target.addonUnits, defaultValue: '애드온 한도 {{units}} 이 돌아갑니다(줄어듭니다).' }))

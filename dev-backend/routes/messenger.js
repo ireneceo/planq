@@ -152,9 +152,10 @@ async function topupView(businessId, biz) {
   const pending = await cp.pendingOrder(businessId);
   let stripeEnabled = false;
   try { stripeEnabled = await require('../services/stripeService').isStripeEnabled('platform'); } catch { stripeEnabled = false; }
+  const open = cp.salesOpen();
   return {
-    available: !!biz.paid && !exempt,
-    blocked_reason: exempt ? 'billing_exempt' : (biz.paid ? null : biz.reason),
+    available: open && !!biz.paid && !exempt,
+    blocked_reason: !open ? 'sales_closed' : exempt ? 'billing_exempt' : (biz.paid ? null : biz.reason),
     currency,
     packs: cp.packsFor(currency),
     valid_months: rates.PAID_VALID_MONTHS,

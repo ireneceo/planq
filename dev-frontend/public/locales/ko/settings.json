@@ -357,8 +357,11 @@
           "card_payment_disabled": "지금은 카드 결제를 쓸 수 없습니다.",
           "stripe_not_configured": "지금은 카드 결제를 쓸 수 없습니다.",
           "invalid_pack": "고를 수 없는 묶음입니다.",
-          "generic": "처리하지 못했습니다. 잠시 후 다시 시도해 주세요."
-        }
+          "generic": "처리하지 못했습니다. 잠시 후 다시 시도해 주세요.",
+          "credit_sales_closed": "알림 크레딧 충전은 지금 준비 중입니다.",
+          "credit_order_busy": "다른 충전 신청을 처리하는 중입니다. 잠시 뒤 다시 시도해 주세요."
+        },
+        "salesClosed": "알림 크레딧 충전은 준비 중입니다. 지금은 매달 포함량 안에서 보냅니다."
       }
     },
     "workHours": {
