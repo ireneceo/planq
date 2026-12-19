@@ -10,7 +10,7 @@ const DELAYS_MS = [10 * 60_000, 60 * 60_000, 6 * 60 * 60_000];
 const RETRY_AFTER_CAP_MS = 24 * 60 * 60_000;
 
 // 확정 앞 단계에서 «일시적» 으로 보는 실패 문구(폴링이 낸 것)
-// 할당량·업로드 한도 거절(유튜브 403) — 공급자가 거절했으니 아무것도 안 만들어졌다 · 한도는 시간이 지나면 풀린다 → 재시도(최소 6시간 간격)
+// 할당량·업로드 한도 거절(유튜브 403·400 — uploadLimitExceeded 는 400 으로 온다) — 공급자가 거절했으니 아무것도 안 만들어졌다 · 한도는 시간이 지나면 풀린다 → 재시도(최소 6시간 간격)
 //   Fable 완료 검증 비차단 4: 이것을 final 로 두면 본인 확인 전 채널의 한도 3건으로 채널이 자동으로 꺼진다.
 const QUOTA_REASONS = new Set(['quotaExceeded', 'uploadLimitExceeded', 'rateLimitExceeded', 'userRateLimitExceeded', 'dailyLimitExceeded']);
 const QUOTA_RETRY_AFTER_S = 6 * 60 * 60;
@@ -34,7 +34,8 @@ function classify(err, adapter) {
   // 우리 코드 오류·어느 단계인지 모름 — 확정 호출이 나갔는지 알 수 없다
   if (!(err instanceof SocialApiError) || !err.step) return 'unknown';
   if (err.step === 'compose') return 'final';
-  if (Number(err.status) === 403 && QUOTA_REASONS.has(err.providerError)) {
+  // 유튜브는 한도 이유를 403(quotaExceeded) 뿐 아니라 400(uploadLimitExceeded — 채널 업로드 횟수)으로도 보낸다(2026-12-19 운영 실측 #17·#18 final)
+  if ((Number(err.status) === 403 || Number(err.status) === 400) && QUOTA_REASONS.has(err.providerError)) {
     if (!(Number(err.retryAfter) > 0)) err.retryAfter = QUOTA_RETRY_AFTER_S;
     return 'retry';
   }

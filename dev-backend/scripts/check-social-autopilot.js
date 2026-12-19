@@ -189,9 +189,12 @@ function item1() {
     [new SocialApiError('container_error: x', { step: 'status' }), adapters.threads, 'retry'],
     [new SocialApiError('video_processing_failed', { step: 'video_status' }), adapters.linkedin, 'final'],
     [new Error('boom'), adapters.threads, 'unknown'],
+    // 2026-12-19 운영 실측 — 유튜브 채널 업로드 횟수 한도는 400 uploadLimitExceeded 로 온다(재시도) · 400 다른 이유는 그대로 final(대조)
+    [new SocialApiError('x', { status: 400, step: 'yt_init', providerError: 'uploadLimitExceeded' }), adapters.youtube, 'retry'],
+    [new SocialApiError('x', { status: 400, step: 'yt_init', providerError: 'invalidTitle' }), adapters.youtube, 'final'],
   ];
   const bad2 = extra.filter(([e, a, w]) => retry.classify(e, a) !== w).map(([e, , w]) => `${e.step}/${e.message}≠${w}`);
-  ok(1, '덧칸 7(토큰 무효·compose·no_post_id·앞 단계 네트워크·컨테이너 오류·처리 실패·우리 코드 오류)', !bad2.length, bad2.length ? bad2 : '7/7');
+  ok(1, '덧칸 9(토큰 무효·compose·no_post_id·앞 단계 네트워크·컨테이너 오류·처리 실패·우리 코드 오류·유튜브 400 한도·400 다른 이유)', !bad2.length, bad2.length ? bad2 : '9/9');
   const ra = retry.nextAttemptAt(0, { retryAfter: 7200 }, new Date(0)).getTime();
   ok(1, '간격 10분·1시간·6시간 · Retry-After 가 길면 그것', retry.nextAttemptAt(0, null, new Date(0)).getTime() === 600_000 && retry.nextAttemptAt(1, null, new Date(0)).getTime() === 3_600_000 && retry.nextAttemptAt(2, null, new Date(0)).getTime() === 21_600_000 && ra === 7_200_000, { ra });
 }

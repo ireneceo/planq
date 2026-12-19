@@ -1972,7 +1972,8 @@
 - **12-12 Irene 지시: 스레드·링크드인·유튜브·인스타 통합 자동 운영** — Fable 설계 DESIGN-READY `docs/SNS_AUTOPILOT_DESIGN.md`(유튜브 = 기존 social_posts 큐 · Data API 조각 업로드 → 처리 끝+공개 확인 뒤 publishOne 자동 · 재시도는 «확정 앞 단계 일시 오류»만 3번 · 해시태그 서버 규칙 · 나중 연결 채널 [순서대로 내보내기] · 영상 공방 «채널 결과»). 자격 넣기 `scripts/set-social-env.sh`(354a11d7d). 백엔드 구현 진행 중 → 화면 → Fable 완료 검증 1회.
   - Irene 직접 할 일 카드 3: LinkedIn 앱 마무리(todomxbjchdi) · 구글 클라우드 유튜브 앱(todomxkjw0l5) · Meta 앱(todomxkjw0pd). 옛 «유튜브 손 업로드» 카드 todomxh5de6p 는 뺌(서버 자동 올리기로 바뀜).
   - 12-19 운영 확인(읽기만, 방 e7193de3): 유튜브 계정 id 2 active · 갱신 토큰 있음 · token_expires_at = 1시간짜리 출입증(보낼 때 freshAccessToken 이 갱신 · 6시간 sweep 은 유튜브 제외) · 올림 6편 sent(04:14~04:23Z) = 영상 공방 published 6 · approved 24 대기(하루 6편). «연결 만료 12월 19일» 표시는 출입증 만료라 갱신 토큰 있는 계정은 숨김(auto_refresh 칸 · dev). OAuth «테스트/프로덕션» 은 구글 화면이라 못 읽음 — 12-13 기록상 프로덕션.
-  - ### 다음 할 일: 12-20 06Z 뒤 운영 social_posts provider=youtube sent 가 12편인지(갱신 토큰 실제로 돌았는지) 읽기 · 실패 줄 있으면 error_message 보고 고치기.
+  - 12-19 16Z 다시 읽음: sent 10 · approved 18 · failed 2(#17·#18 yt_init 400 uploadLimitExceeded — 유튜브 채널 업로드 횟수 한도, 24시간에 10편 남짓) · 갱신 토큰 실제로 돔(15:01Z 갱신). 한도 400 을 재시도로 고침(Fable PASS · dev).
+  - ### 나중에 — 다음 운영 배포 뒤: 운영 SNS 발송 화면에서 유튜브 #17·#18 [다시 보내기] (Irene 카드) · 그 뒤 sent 가 30 될 때까지 읽기 확인. 배포 전엔 운영 코드가 한도를 final 로 봐 같은 날 3건이면 채널 자동 꺼짐 — 꺼지면 배포 뒤 준비됨 다시 켜기.
   - 12-14: 맥 크롬이 옛 손 업로드 카드(todomxh5de6p)를 다시 돌렸다가 «파일 10MB 넘어 못 올림» ⏸ → 손 업로드 대신 «배포 뒤 유튜브 [연결] → 1편 → [전부 올리기]» 카드로 고쳐 올림(새 tid todomxmryubo).
 - **12-13 Irene 답(재개)**: Meta 앱 PlanQ(1183655357966054) · Threads 키 운영 .env(configured true) · 운영 @planq.kr 스레드 시험 게시 성공 · 유튜브 키 운영 .env(구글 프로젝트 planq-48cf7, 동의화면 프로덕션, configured false = 배포 뒤 true) · 새 지시 4건: ① 인스타 = 비즈니스용 Facebook 로그인+config_id 로 바꾸기 ② 한/영 계정 분리(전 채널) ③ 캐러셀(«1/4» 한 장 문제) ④ 글 품질 — Fable 마케팅 규칙 8개 socialDraft 반영 + 같은 칼럼 전/후 비교. 운영 배포 금지.
   - Fable 설계 의뢰 중 → `docs/SNS_LANG_CAROUSEL_DESIGN.md`. 전 비교본(현 프롬프트, dev meeting-notes-to-tasks) = `$CLAUDE_JOB_DIR/tmp/compare/before.json`.
