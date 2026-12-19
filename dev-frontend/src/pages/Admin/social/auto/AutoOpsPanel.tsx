@@ -178,7 +178,7 @@ const Card = styled.div<{ $active: boolean }>`
 `;
 const CardHead = styled.div`display: flex; align-items: center; gap: 8px; justify-content: space-between;`;
 const CardTitle = styled.div`font-size: 0.875rem; font-weight: 700; color: #0F172A;`;
-const Row = styled.div`display: flex; align-items: center; gap: 8px; font-size: 0.8125rem; color: #334155; min-height: 24px; min-width: 0; > span { overflow-wrap: anywhere; }`;
+const Row = styled.div`display: flex; align-items: center; gap: 8px; font-size: 0.8125rem; color: #334155; padding: 2px 0; min-width: 0; > span { overflow-wrap: anywhere; }`;
 const RL = styled.span`flex: none; width: 64px; color: #94A3B8; font-size: 0.75rem;`;
 const Reason = styled.span`color: #64748B; font-size: 0.75rem;`;
 const Open = styled.button`

@@ -1,5 +1,5 @@
 {
-  "_generated": "2026-12-17",
+  "_generated": "2026-12-19",
   "_db": "planq_dev_db",
   "_note": "스키마 변경 후 `node scripts/dump-schema.js` 로 갱신할 것. guard-invariants schemacol 이 읽는다.",
   "tables": {
@@ -842,6 +842,28 @@
       "status",
       "error_message",
       "sent_at",
+      "created_at",
+      "updated_at"
+    ],
+    "content_plans": [
+      "id",
+      "week_start",
+      "status",
+      "items",
+      "note",
+      "created_by_key",
+      "created_at",
+      "updated_at"
+    ],
+    "content_runs": [
+      "id",
+      "kind",
+      "key_id",
+      "started_at",
+      "finished_at",
+      "ok",
+      "counts",
+      "message",
       "created_at",
       "updated_at"
     ],
@@ -1784,7 +1806,10 @@
       "blog_category",
       "og_image_path",
       "marketing_video_id",
-      "feature_keys"
+      "feature_keys",
+      "supply_key_id",
+      "supply_meta",
+      "supply_ref"
     ],
     "help_categories": [
       "id",
@@ -2204,6 +2229,21 @@
       "ip",
       "created_at"
     ],
+    "machine_keys": [
+      "id",
+      "name",
+      "token_hash",
+      "scopes",
+      "allow_ips",
+      "created_by",
+      "expires_at",
+      "last_used_at",
+      "last_ip",
+      "revoked_at",
+      "revoked_by",
+      "created_at",
+      "updated_at"
+    ],
     "mail_auto_acks": [
       "id",
       "business_id",
@@ -2266,6 +2306,14 @@
       "created_at",
       "updated_at"
     ],
+    "menu_work_daily": [
+      "usage_date",
+      "business_id",
+      "menu_key",
+      "measure",
+      "by_kind",
+      "n"
+    ],
     "message_attachments": [
       "id",
       "message_id",
@@ -2290,6 +2338,17 @@
       "emoji",
       "created_at",
       "updated_at"
+    ],
+    "message_secrets": [
+      "id",
+      "business_id",
+      "conversation_id",
+      "message_id",
+      "sender_id",
+      "value_enc",
+      "erased_at",
+      "erased_by",
+      "created_at"
     ],
     "messages": [
       "id",
@@ -2732,7 +2791,8 @@
       "public_pages_enabled",
       "social_ready",
       "social_daily_quota",
-      "ad_measurement_settings"
+      "ad_measurement_settings",
+      "content_supply"
     ],
     "post_attachments": [
       "id",
@@ -3499,7 +3559,11 @@
       "reply_attempts",
       "reply_error",
       "sent_media_count",
-      "reply_claimed_at"
+      "reply_claimed_at",
+      "quality",
+      "supply_key_id",
+      "supply_ref",
+      "supply_hold"
     ],
     "subscriptions": [
       "id",
@@ -3632,6 +3696,22 @@
       "external_id",
       "external_url",
       "post_id"
+    ],
+    "task_baton_links": [
+      "id",
+      "business_id",
+      "prev_task_id",
+      "next_task_id",
+      "created_by",
+      "warn_count",
+      "last_warned_on",
+      "created_at"
+    ],
+    "task_baton_state": [
+      "task_id",
+      "business_id",
+      "opened_at",
+      "opened_by_task_id"
     ],
     "task_candidates": [
       "id",
@@ -3953,6 +4033,16 @@
       "usage_date",
       "business_id",
       "done_at"
+    ],
+    "user_dismissals": [
+      "id",
+      "user_id",
+      "business_id",
+      "dkey",
+      "dismiss_count",
+      "last_dismissed_at",
+      "created_at",
+      "updated_at"
     ],
     "user_entity_prefs": [
       "id",

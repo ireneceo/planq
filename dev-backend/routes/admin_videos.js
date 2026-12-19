@@ -127,6 +127,7 @@ router.patch('/projects/:id', async (req, res) => {
 // 전 기능 영상 계획 넣기(§21.1 · Fable 차단 1) — featureCatalog × (explainer, short) 중 아직 없는 쌍만(보관 포함 — 지운 것을 되살리지 않는다).
 //   장면이 하나도 없는 기능은 빼고 missing_scenes 로 알린다(비차단 2). ?dry=1 = 세기만.
 //   only = [{feature_key, variant}] — 시험 몇 편만(비차단 1: 32편 전에 설명 1 + 쇼츠 1). 모르는 키뿐이면 400
+// audit-exempt: 감사는 services/video/planFeatures 가 남긴다(video.plan_features)
 router.post('/projects/plan-features', async (req, res) => {
   try {
     const only = onlySet(req.body && req.body.only);

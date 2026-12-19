@@ -35,6 +35,7 @@ router.get('/overview', async (req, res) => {
   try { return successResponse(res, await autoOverview.build(new Date())); } catch (e) { return fail(res, e); }
 });
 
+// audit-exempt: 감사는 contentSettings.update 가 남긴다(content.settings · 바뀐 칸 전/후)
 router.put('/settings', async (req, res) => {
   try {
     const b = req.body || {};
@@ -44,6 +45,7 @@ router.put('/settings', async (req, res) => {
   } catch (e) { return fail(res, e); }
 });
 
+// audit-exempt: 감사는 contentSettings.stopAll 이 남긴다(content.stop_all)
 router.post('/stop-all', async (req, res) => {
   try {
     const r = await contentSettings.stopAll(req.user.id);
@@ -52,6 +54,7 @@ router.post('/stop-all', async (req, res) => {
   } catch (e) { return fail(res, e); }
 });
 
+// audit-exempt: 감사는 socialCadence.skipPost 가 남긴다(content.skip_post)
 router.post('/posts/:id/skip', async (req, res) => {
   try {
     const r = await cadence.skipPost(Number(req.params.id), req.user.id);
@@ -61,6 +64,7 @@ router.post('/posts/:id/skip', async (req, res) => {
   } catch (e) { return fail(res, e); }
 });
 
+// audit-exempt: 감사는 socialCadence.unholdPost 가 남긴다(content.unhold_post)
 router.post('/posts/:id/unhold', async (req, res) => {
   try {
     const r = await cadence.unholdPost(Number(req.params.id), req.user.id);
@@ -81,6 +85,7 @@ router.get('/next-slot', async (req, res) => {
 });
 
 // 상황판 연결 열쇠 — 발급은 비밀번호를 다시 받는다(AI 앱 서비스 키와 같은 문 · routes/agent_service_key.js). 값은 이 응답에 한 번만, 저장은 sha256.
+// audit-exempt: 감사는 machineKeys.issue 가 남긴다(content.key_issue · 값 없음)
 router.post('/keys', keyLimit, async (req, res) => {
   res.set('Cache-Control', 'no-store');
   try {
@@ -94,6 +99,7 @@ router.post('/keys', keyLimit, async (req, res) => {
   } catch (e) { return fail(res, e); }
 });
 
+// audit-exempt: 감사는 machineKeys.revoke 가 남긴다(content.key_revoke)
 router.delete('/keys/:id', async (req, res) => {
   try {
     const r = await machineKeys.revoke(Number(req.params.id), req.user.id);

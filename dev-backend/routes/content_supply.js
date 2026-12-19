@@ -69,6 +69,7 @@ router.get('/metrics', scope('metrics:read'), async (req, res) => {
 });
 
 // ── 계획·실행 기록 ────────────────────────────────────────────────────────
+// audit-exempt: 감사는 machineKeys.audit(writeAudit · 행위자 = 열쇠 key_id)가 남긴다
 router.post('/runs', async (req, res) => {
   try {
     const kind = ['plan', 'attest', 'report'].includes(req.body && req.body.kind) ? req.body.kind : null;
@@ -82,6 +83,7 @@ router.post('/runs', async (req, res) => {
   } catch (e) { return fail(res, e); }
 });
 
+// audit-exempt: 감사는 machineKeys.audit(writeAudit · 행위자 = 열쇠 key_id)가 남긴다
 router.post('/runs/:id/finish', async (req, res) => {
   try {
     const run = await M.ContentRun.findOne({ where: { id: Number(req.params.id) || 0, key_id: req.machineKey.id } });
@@ -97,6 +99,7 @@ router.post('/runs/:id/finish', async (req, res) => {
   } catch (e) { return fail(res, e); }
 });
 
+// audit-exempt: 감사는 machineKeys.audit(writeAudit · 행위자 = 열쇠 key_id)가 남긴다
 router.post('/plan', scope('plan:write'), async (req, res) => {
   try {
     const b = req.body || {};
@@ -113,6 +116,7 @@ router.post('/plan', scope('plan:write'), async (req, res) => {
   } catch (e) { return fail(res, e); }
 });
 
+// audit-exempt: 감사는 machineKeys.audit(writeAudit · 행위자 = 열쇠 key_id)가 남긴다
 router.post('/video-plan', scope('plan:write'), async (req, res) => {
   try {
     const only = onlySet(req.body && req.body.only);
@@ -123,6 +127,7 @@ router.post('/video-plan', scope('plan:write'), async (req, res) => {
   } catch (e) { return fail(res, e); }
 });
 
+// audit-exempt: 감사는 machineKeys.audit(writeAudit · 행위자 = 열쇠 key_id)가 남긴다
 router.post('/reports', scope('report:write'), async (req, res) => {
   try {
     const counts = {};
@@ -136,6 +141,7 @@ router.post('/reports', scope('report:write'), async (req, res) => {
 });
 
 // ── 글 ──────────────────────────────────────────────────────────────────
+// audit-exempt: 감사는 machineKeys.audit(writeAudit · 행위자 = 열쇠 key_id)가 남긴다
 router.post('/articles', scope('drafts:write'), async (req, res) => {
   try {
     const { article, created } = await articles.create(req.machineKey.id, req.body || {});
@@ -144,6 +150,7 @@ router.post('/articles', scope('drafts:write'), async (req, res) => {
   } catch (e) { return fail(res, e); }
 });
 
+// audit-exempt: 감사는 machineKeys.audit(writeAudit · 행위자 = 열쇠 key_id)가 남긴다
 router.patch('/articles/:id', scope('drafts:write'), async (req, res) => {
   try {
     const a = await articles.edit(req.machineKey.id, req.params.id, req.body || {});
@@ -152,6 +159,7 @@ router.patch('/articles/:id', scope('drafts:write'), async (req, res) => {
   } catch (e) { return fail(res, e); }
 });
 
+// audit-exempt: 감사는 machineKeys.audit(writeAudit · 행위자 = 열쇠 key_id)가 남긴다
 router.post('/articles/:id/publish-intent', scope('drafts:write'), async (req, res) => {
   try {
     const r = await articles.publishIntent(req.machineKey.id, req.params.id, req.body || {});
@@ -160,6 +168,7 @@ router.post('/articles/:id/publish-intent', scope('drafts:write'), async (req, r
   } catch (e) { return fail(res, e); }
 });
 
+// audit-exempt: 감사는 machineKeys.audit(writeAudit · 행위자 = 열쇠 key_id)가 남긴다
 router.post('/articles/:id/posts', scope('drafts:write'), async (req, res) => {
   try {
     const b = req.body || {};
@@ -171,6 +180,7 @@ router.post('/articles/:id/posts', scope('drafts:write'), async (req, res) => {
 });
 
 // ── 게시물 ──────────────────────────────────────────────────────────────
+// audit-exempt: 감사는 machineKeys.audit(writeAudit · 행위자 = 열쇠 key_id)가 남긴다
 router.patch('/posts/:id', scope('drafts:write'), async (req, res) => {
   try {
     const v = await posts.patch(req.machineKey.id, req.params.id, { body: req.body && req.body.body });
@@ -180,6 +190,7 @@ router.patch('/posts/:id', scope('drafts:write'), async (req, res) => {
   } catch (e) { return fail(res, e); }
 });
 
+// audit-exempt: 감사는 machineKeys.audit(writeAudit · 행위자 = 열쇠 key_id)가 남긴다
 router.post('/posts/:id/attest', scope('quality:attest'), async (req, res) => {
   try {
     const b = req.body || {};

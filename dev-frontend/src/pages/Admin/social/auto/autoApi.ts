@@ -1,5 +1,6 @@
 // «자동 운영» 화면 API 모양 — 서버 dev-backend/services/content/autoOverview.js 한 벌 응답 (docs/SNS_MARKETING_STRATEGY.md §4 · F4).
 import { socialCall, jsonInit } from '../socialApi';
+import { formatDayTime } from '../../../../utils/dateFormat';
 
 export const AUTO_API = '/api/admin/content-supply';
 
@@ -64,5 +65,5 @@ export function kstLabel(iso: string | null | undefined, lang: string): string {
   if (!iso) return '—';
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return '—';
-  return new Intl.DateTimeFormat(lang === 'en' ? 'en-US' : 'ko-KR', { timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric', weekday: 'short', hour: '2-digit', minute: '2-digit', hour12: false }).format(d);
+  return formatDayTime(d, { tz: 'Asia/Seoul', locale: lang === 'en' ? 'en-US' : 'ko-KR', weekday: true });
 }
