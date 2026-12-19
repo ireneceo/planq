@@ -1915,6 +1915,11 @@
   - ### 나중에 — 다음 운영 배포 뒤: Threads 한국어 [다시 연결] · Instagram 한국어 [연결] → 시험 1건 → 준비됨 (카드 올림)
   - ### 답 기다림: 영어 계정 영상 — «당분간 글 채널만(A)» 으로 할까요? (askmxlg4i73 · 그동안 A 로 만들어 둠 · B/C 답이 오면 영어 유튜브 자리 잠금 풀기 설계)
 
+- **12-19 Irene 지시(자동 운영 전체)**: 운영 연결 끝(Instagram ko @planq.kr · Threads ko · YouTube ko 자동 올리기 29편) → «Fable 이 체크하고 다 자동화 스타트» + 마케팅 전략·콘텐츠 자동 공급(주간 계획은 상황판 정기 방 = Irene 구독, 운영 서버는 보내기만) + 유튜브 = 기능 안내 도서관(재생목록) · SNS 주 2회(영상 1 + 글 1) · 도움말↔영상 양방향 · 관리자 «자동 운영» 한 화면.
+  - 원인 확정(4편에 Threads·IG 없음): `services/video/marketingVideo.js:20` CHANNELS_BY_VARIANT — 가로 설명 영상은 linkedin·facebook 만, 쇼츠만 threads·instagram(설계였음). 새 리듬에서 결정.
+  - 이 방은 운영 접속 불가(ssh 거절) → 운영 큐 읽기·시험 보내기·준비됨 켜기는 직접 못 함. 설계에 «상황판 → 운영 관리자 API 기계 열쇠» 포함.
+  - 진행: 설계 초안 docs/SNS_MARKETING_STRATEGY.md(작업 모델) → Fable 설계 판정 → 구현 → Fable 완료 검증 → 배포 대기열.
+
 ### ✅ (이전) 나중에 — 일시정지로 멈춤 (12-12 · 방 881df350) → 12-13 정기 점검(방 7e1c29d1)이 Fable 재검증 받음: PASS(차단 0) · 판정 docs/FABLE_GATE_QUEUE.md 맨 위
 - 멈춘 상태: 코드는 다 커밋됨(미커밋 소스 0). 반쯤 고친 파일 없음.
 - 다시 시작하면: ① Fable 재검증(/fable-검증) — 범위 eb213188b·078e88eb5·f789c3a3d·0b49d8aa2, 위 숫자 넘김. PASS 면 마커 by:fable + `docs/FABLE_GATE_QUEUE.md` 맨 위에 12-12 판정(1차 FAIL→재검증 결과·비차단 남김 ③ followUp 계정 없음·expired 면 계속 기다림 ⑤ 유튜브 게시물에 일반 approve/cancel/mark-posted 문 열림) 기록 · 작업기록 커밋. ② 그 뒤 운영 반영은 다음 배포(마이그레이션 migrate-social-autopilot.js 배포 슬롯 등록됨). ③ Irene 직접 할 일 카드 3장의 «했어요» 가 오면 then 대로.
