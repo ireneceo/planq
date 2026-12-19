@@ -212,7 +212,7 @@ export const AckBtn = styled.button`
   position: relative;
   &::before {
     content: ''; position: absolute;
-    width: 20px; height: 20px; border-radius: 50%;
+    width: 20px; aspect-ratio: 1; border-radius: 50%;   /* 장식 동그라미 — 누르는 칸은 버튼 36(폰 40) */
     border: 2px solid #14B8A6; box-sizing: border-box; background: #F0FDFA;
     transition: background 0.12s, border-color 0.12s;
   }

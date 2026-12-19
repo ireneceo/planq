@@ -21,7 +21,7 @@
 - 설계 `docs/MAIL_VIEWER_LIST_DESIGN.md`(Fable): B 플랫폼 관리자=그 워크스페이스 멤버면 보통 사용자(/api/admin·비멤버 워크스페이스는 그대로) → A 메일함 viewer_mode all/list + email_account_viewers · services/mailViewers.js 한 곳 · 옛 메일함 «모든 멤버» 유지 · 명단 밖은 대표도 닫힘 · 알림·읽음 n/m·첨부 같은 판정. 단계 B1·B2·A1~A4, 단계마다 /fable-검증.
 - 답이 오면: «권고대로» → B1부터 구현(DECISIONS D61·D62 추가) · 다르게 → 설계 «Irene 고를 것» 3개 중 바뀐 것 반영.
 
-**마지막 업데이트:** 2026-12-19 UTC (방 839a05e0 — 상황판 묶음 3건)
+**마지막 업데이트:** 2026-12-19 UTC (방 b7c8b9b5 — 업무 목록 요청 확인·확인요청 D63 + 개발완료)
 
 ### ✅ 완료: 업무 목록 앞자리 «요청 확인 체크 · 행에서 확인요청 · 진행 없이 확인요청» (방 b7c8b9b5 · 2026-12-19 · [Opus] · Irene «권고대로»(A) · Fable 설계 · D63)
 - 설계 `docs/TASK_ROW_QUICK_REVIEW_DESIGN.md` · 판정 한 곳 `popoutQuickAction.quickActionFor(…, ackPending)` · 작은 확인창 `SubmitReviewDialog` · `useRowSubmit`(상세가 열려 있으면 상세 칸으로) · 상세는 시작 전·진행대기에도 [확인 요청](보조). 백엔드 변경 0.

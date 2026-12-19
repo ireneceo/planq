@@ -666,6 +666,11 @@ const ARTICLES = [
       // 2026-12-07 64d58cd57 — 확인요청 뒤 «열어봄»
       note('확인 요청을 보낸 뒤 확인자가 업무를 열어 보면 확인자 칸 아래에 **«열어봄»** 과 시각이 표시됩니다(목록에는 «1/2 열어봄»). 수정 요청을 보낸 뒤에는 «담당자 열어봄» 이 보입니다. 고객 화면에는 이 표시가 나오지 않습니다.',
         'After you send for review, an **«Opened»** mark with the time appears under each reviewer once they open the task (lists show «1/2 opened»). After a revision request, «Assignee opened» appears. Clients never see these marks.'),
+      // 2026-12-19 590034fd4 — 목록에서 바로 처리 (D63)
+      s('**목록에서 바로 처리할 수 있습니다.** 받은 요청을 아직 확인하지 않았으면 업무 앞에 동그란 «요청 확인» 체크가 보입니다 — 누르면 요청한 사람에게 확인했다고 알려집니다. 그다음 그 자리의 보내기 아이콘을 누르면 작은 창에서 받는 확인자와 남길 말을 보고 확인 요청을 보냅니다(업무 상세를 열지 않아도 됩니다).',
+        '**You can act right from the list.** A request you haven’t acknowledged yet shows a round «Acknowledge» check in front of the task — tap it to let the requester know. The send icon that then appears opens a small window showing the reviewers and an optional note, so you can send for review without opening the task.'),
+      note('«진행» 을 누르지 않았어도(시작 전·진행대기) 확인 요청을 보낼 수 있습니다. 보내면 이미 받은 승인은 처음부터 다시 받습니다.',
+        'You can send for review even before starting the task (Not started / Waiting). Sending again resets approvals already given.'),
     ] },
   { cat: 'qtask', slug: 'focus-weekly', visibility: 'public', linked_route: '/tasks', est: 2,
     title: t('포커스와 주간 업무 진척', 'Focus and weekly progress'),
@@ -680,8 +685,8 @@ const ARTICLES = [
         'In the popout, "Ask Cue", "Add a task" and "View settings" can each be shown or hidden from the "Choose what to show" menu in the header. Your choice is remembered.'),
       s('팝아웃 정렬에서 **마감일순** 을 고르면 마감이 가까운(지난 것 포함) 업무부터, 마감 없는 업무는 뒤에 보입니다. 태그·프로젝트로 묶어 볼 때도 묶음 안에서 같은 순서입니다.',
         'Choose **Due date** in the popout sort to see the nearest (including overdue) deadlines first and tasks without a due date last. The same order applies inside tag or project groups.'),
-      note('컨펌자가 지정된 업무는 체크 대신 "확인 요청"이 뜹니다 — 컨펌 절차를 건너뛰지 않도록 하기 위함입니다.',
-        'Tasks with reviewers show "request review" instead of a checkbox, so the confirmation round is never skipped.'),
+      note('컨펌자가 지정된 업무는 체크 대신 "확인 요청" 아이콘이 뜹니다 — 누르면 작은 창에서 바로 보냅니다. 아직 확인하지 않은 받은 요청은 동그란 «요청 확인» 체크가 먼저 보입니다.',
+        'Tasks with reviewers show a "Send for review" icon instead of a checkbox — it sends from a small window. Requests you haven’t acknowledged show a round «Acknowledge» check first.'),
     ] },
 
   { cat: 'qtask', slug: 'popout-pin', visibility: 'public', linked_route: '/tasks', est: 2,

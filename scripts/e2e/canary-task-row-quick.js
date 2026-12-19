@@ -94,10 +94,10 @@ const SHOTS = process.env.SHOT_DIR || null;
 
 async function run() {
   const results = [];
-  const owner = await apiLogin('owner');
-  const m1 = await apiLogin('member');
   let browser;
   try {
+    const owner = await apiLogin('owner');
+    const m1 = await apiLogin('member');
     ({ browser } = await b.launch());
     const VPS = [
       { name: 'phone', path: '/tasks', vp: { width: 390, height: 844, isMobile: true, hasTouch: true } },
@@ -173,17 +173,22 @@ async function run() {
       results.push({ v: v.name, fails, notes });
       await page.close();
     }
+  } catch (e) {
+    results.push({ v: '실행', fails: [String(e && e.stack || e).slice(0, 400)], notes: [] });
   } finally {
     if (browser) await browser.close().catch(() => null);
-    await sequelize.close().catch(() => null);
   }
-  let bad = 0;
-  for (const r of results) {
-    console.log(`${r.fails.length ? 'FAIL' : 'PASS'} ${r.v}${r.notes.length ? ' · ' + r.notes.join(' · ') : ''}`);
-    r.fails.forEach((f) => console.log('   - ' + f));
-    if (r.fails.length) bad++;
-  }
-  console.log(`\n${results.length - bad}/${results.length} PASS`);
-  process.exit(bad ? 1 : 0);
+  return results.map((r) => ({ name: r.v, fail: r.fails.length ? 1 : 0, details: [...r.notes, ...r.fails.map((f) => 'FAIL ' + f)] }));
 }
-run().catch((e) => { console.error(e); process.exit(2); });
+
+module.exports = { run, name: 'canary-task-row-quick' };
+
+if (require.main === module) {
+  run().then(async (results) => {
+    await sequelize.close().catch(() => null);
+    let fail = 0;
+    for (const r of results) { fail += r.fail; console.log(`${r.fail ? '✗' : '✓'} ${r.name} — ${r.details.join(' · ')}`); }
+    console.log(`\n${results.length - fail}/${results.length} 통과`);
+    process.exit(fail ? 1 : 0);
+  }).catch((e) => { console.error(e); process.exit(2); });
+}

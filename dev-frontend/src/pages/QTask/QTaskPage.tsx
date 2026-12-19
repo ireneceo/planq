@@ -3735,8 +3735,9 @@ const TaskCheck=styled.input`accent-color:#0D9488;cursor:pointer;width:15px;heig
 // 체크박스를 내주지 않는 행의 자리 유지 — 안 그리면 제목 좌측선이 행마다 어긋난다.
 const CheckSpacer=styled.span`width:15px;height:15px;flex-shrink:0;display:inline-block;`;
 // 표 행 앞자리는 체크박스 폭(15px) — 팝아웃 버튼(36px)을 그대로 쓰면 그 행만 제목 좌측선이 밀린다. 모양은 같고 크기만 줄인다.
-const TableAckBtn=styled(PopAckBtn)`width:15px;height:15px;&::before{width:16px;height:16px;border-width:2px;}& > svg{width:9px;height:9px;}`;
-const TableSubmitBtn=styled(PopSubmitBtn)`width:15px;height:15px;&::before{width:20px;height:20px;}& > svg{width:11px;height:11px;}`;
+//   누르는 칸은 규격 32px(체크박스보다 크다 — 누르기 쉽게)이고, 음수 여백으로 자리는 15px 만 차지한다.
+const TableAckBtn=styled(PopAckBtn)`width:32px;height:32px;margin:-8.5px;&::before{width:16px;aspect-ratio:1;}& > svg{width:9px;aspect-ratio:1;}`;
+const TableSubmitBtn=styled(PopSubmitBtn)`width:32px;height:32px;margin:-8.5px;&::before{width:20px;aspect-ratio:1;}& > svg{width:11px;aspect-ratio:1;}`;
 // 저장 실패 배너 — UI_DESIGN_GUIDE §1.3 (에러는 인라인, alert 금지)
 const SaveErrorBar=styled.div`
   display:flex;align-items:center;gap:8px;

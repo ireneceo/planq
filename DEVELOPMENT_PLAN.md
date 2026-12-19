@@ -1,5 +1,6 @@
 # PlanQ - 개발 진행 현황
 
+> **최종 업데이트:** 2026-12-19 ([Opus] Opus 5.5, 방 b7c8b9b5 · 개발완료 20:xx) — 12/19 낮~밤 작업 기록(업무 목록 «요청 확인» 체크·행에서 확인요청·진행 없이 확인요청 590034fd4 D63 · 메일함 «볼 수 있는 사람»·플랫폼 관리자 역할 내림 fb1960057~4b637511e Fable 4차 · 메신저 알림 크레딧 S1·S2 Fable PASS · SNS 자동 운영 S1~S4 Fable PASS · 이어지는 업무(바통) 1차 Fable PASS · AI 앱 새 메일 보내기 Fable PASS · 사이드바 빠른 이동 · 사용 통계 탭·범위 · Q talk 날짜 구분선·밴드2 접기 · Q bill 분할 연체 · 유튜브 한도 재시도 · 약관 알림 크레딧 조항) · Q위키 1곳(확인 요청 — 목록에서 바로) · 운영 반영: 다음 배포 때
 > **최종 업데이트:** 2026-12-19 ([Opus] Opus 5.5, 방 bf8fd3e7 · 정기 점검 12/19 00:15 개발완료) — 12/17 밤~12/18 작업 기록(문의 답변 고객에게 «PlanQ» 로만 a79487c1d · 결제 안내 띠 화살표 두 번 a17c98057 · 앱 구독 상태 항목 누름 안내창 b94727db3 · 좌측 메뉴 즐겨찾기 줄 검토 문서 fc0d0054d(답 기다림)) · 운영 반영: 다음 배포 때
 > **최종 업데이트:** 2026-12-18 ([Opus] Opus 5.5, 방 8ee7e0fa · 정기 점검 12/18 00:15 개발완료) — 12/17 낮~밤 작업 기록(갱신 미리 청구 b1dc4b288 Fable 설계 A·완료 3차 PASS · 채팅 비밀값 보내기 cb95d790a Fable 2차 PASS · 메신저 대화 → 업무 ① ce8f7f105·b90e1a9d7 Fable 2차 PASS · 카드결제 돌아옴 안내 d7ffefbdd · 알림 피로 1단계 5b2c1f09a(Fable 설계) · 관리자 답변 AI 초안 대안 안내 2f588630a · 랜딩 모바일 메뉴·팝업 순서 b154e505e · 모바일 검색 엔터 키보드 내리기 90c79fc05 · 한 줄 업무 등록 제목칸 d43563b75 · v1.70.35 새 소식) · 운영 반영: 다음 배포 때
 > **최종 업데이트:** 2026-12-17 ([Opus] Opus 5.5, 방 830c8725 · 개발완료) — 12/16 오후~12/17 작업 기록(이메일 코드 로그인 dev 코드 기록 ff826de46 · 관리자 화면 Cue 문 넷 a618f7b6f · 채팅 비밀값 보내기 전 안내 82bb1eb88 · Cue «@이름» 지목 16580b575(fb#483) · Cue 바 @ 안내 c89edcb47(fb#482) · 상황판 문의 칸 추가 문의 b8eead3ed · 안내방 관리자 구멍 3b455802e · 업무 상세 «+ 항목 추가» 0fda8aa74 · 사용 통계 접속중·활동 시간 03b2b18fa · 결정 목록 DECISIONS.md · Cue 에이전트 2단계 main 합침(꺼진 채)) · 운영 반영: 다음 배포 때
@@ -157,6 +158,28 @@
 > 오전([Opus] Opus 5.5, 1M): **운영 배포 6회(v1.61.0 ~ v1.63.5).**
 > 게스트 진입(P0·A·B) · 이미지 보안 2a·2b(0~2단계) · 감사 1~3순위(328→98) · PDF 이미지 · **남의 워크스페이스에 쓰던 권한 결함 3건**.
 > ★ v1.63.3 의 PDF 수정이 이미지 많은 문서를 500 으로 만든 회귀를 **배포 후 운영 실측**으로 잡아 v1.63.4 로 되돌렸다.
+
+---
+
+## ✅ 완료: 2026-12-19 [Opus](+[Fable]) — 업무 목록 요청 확인·확인요청 · 메일함 볼 수 있는 사람 · 알림 크레딧 · SNS 자동 운영 · 이어지는 업무 · AI 새 메일 · 빠른 이동 · 사용 통계 (기록 b7c8b9b5 · 개발완료 12/19)
+
+### 완료된 작업
+
+| 작업 | 설명 | 상태 |
+|------|------|:----:|
+| 업무 목록 앞자리 (D63) | 미확인 받은 요청 «요청 확인» 동그란 체크 · 행에서 확인요청(작은 확인창) · 진행 없이 확인요청 — 팝아웃·메인 표·폰 행 한 판정 590034fd4 | ✅ 완료 |
+| 메일함 «볼 수 있는 사람» (D61·D62) | 공용 메일함 명단 · 플랫폼 관리자도 멤버인 곳에선 그 역할 fb1960057~4b637511e (Fable 4차) | ✅ 완료 |
+| 메신저 알림 크레딧 S1·S2 (D60) | 스위치·원장·충전 결제(판매 스위치 꺼짐) · 약관 조항 507e93707 | ✅ 완료 |
+| SNS 자동 운영 S1~S4 | 도움말 연결·리듬·자동 운영 화면·열쇠 문·자동 승인 (Fable PASS) | ✅ 완료 |
+| 이어지는 업무(바통) 1차 (D59) | 연결·넘김 알림·칩·흐름 줄 bc0273693·fa7ecde92 (Fable PASS) | ✅ 완료 |
+| AI 앱 새 메일 보내기 (D58) | send_mail_draft a90c35728 (Fable PASS) | ✅ 완료 |
+| 사이드바 빠른 이동 · 사용 통계 · Q talk · Q bill | 즐겨찾기 줄·날짜별 접속·메뉴별 사용량·날짜 구분선·밴드2 접기·분할 연체 | ✅ 완료 |
+
+### 수정된 파일 (D63)
+- `dev-frontend/src/components/QTask/{popoutQuickAction.ts,PopoutQuickAction.tsx,SubmitReviewDialog.tsx,useRowSubmit.tsx,TaskPopoutView.tsx,TaskPopoutView.styles.tsx,PhoneTaskRow.tsx,TaskDetailDrawer.tsx,useQuickAction.ts}`
+- `dev-frontend/src/pages/QTask/QTaskPage.tsx` · `hooks/draftKinds.ts` · locales qtask ko/en
+- 회귀 `scripts/check-row-quick-action.js` · `dev-backend/scripts/check-task-row-quick.js` · `scripts/e2e/canary-task-row-quick.js`(suite taskrowquick)
+- 문서 `docs/TASK_ROW_QUICK_REVIEW_DESIGN.md` · `docs/DECISIONS.md` D63 · `.claude/rules/qtask.md` · Q위키 confirm-review·focus-weekly
 
 ---
 
