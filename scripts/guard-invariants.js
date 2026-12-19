@@ -1559,6 +1559,16 @@ function checkAgentSurface() {
       if (/billing:\s*\[/.test(at)) bad.push('services/agent/tools/attention.js: 청구 종류에 읽기 문을 열었다 — 제목에 거래처·금액(재무 봉쇄)');
     }
   }
+  // ⑳ 도구 입력 칸 JSON 스키마(2026-12-19 · Claude 디렉터리 «Add a type to this parameter») — 모든 매개변수에 type · $ref 0 · 제목/힌트.
+  //    tools/list 와 같은 변환으로 실제로 만들어 본다(정규식으로는 같은 zod 객체 재사용을 못 본다). 개발 .env 를 읽고 DB 연결은 쓰지 않는다.
+  const schemaChk = path.join(ROOT, 'dev-backend/scripts/check-agent-tool-schema.js');
+  if (fs.existsSync(schemaChk)) {
+    const r = require('child_process').spawnSync(process.execPath, [schemaChk], { cwd: path.join(ROOT, 'dev-backend'), encoding: 'utf8', timeout: 90000 });
+    if (r.status !== 0) {
+      const lines = String(r.stdout || '').split('\n').filter((l) => /✗|검사 실패/.test(l)).slice(0, 10);
+      bad.push(`dev-backend/scripts/check-agent-tool-schema.js: exit ${r.status}${r.signal ? ' ' + r.signal : ''} — ${lines.join(' | ') || String(r.stderr || '').slice(0, 200)}`);
+    }
+  }
   report('agentsurface', `AI 에이전트 표면 불변식 (파일 ${files.length})`, bad.length === 0, bad);
 }
 

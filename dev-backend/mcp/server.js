@@ -283,6 +283,11 @@ function toolAnnotations(tool) {
   };
 }
 
+// 외부 AI 에 보이는 입력 칸 — 등록과 검사(scripts/check-agent-tool-schema.js)가 같은 함수를 쓴다.
+function agentToolInputSchema(tool) {
+  return z.object({ ...tool.input, workspace_id: WORKSPACE_ID_INPUT }).strict();
+}
+
 function buildAgentServer(principal) {
   // 클라이언트 목록에 보일 정체 — 이름·설명·아이콘·사이트(MCP serverInfo). 아이콘은 공개 PNG(로그인 없이 열려야 한다).
   //   ★ 지원은 클라이언트마다 다르다 — 2026-10 기준 ChatGPT·Claude 사용자 지정 앱은 이 아이콘을 안 그리는 사례가 많다(디렉터리 앱만 그림).
@@ -314,7 +319,7 @@ function buildAgentServer(principal) {
       title: annotations.title,
       description: tool.description,
       // .strict() — 모르는 칸(business_id·user_id 등)을 조용히 버리지 않고 거절한다. 범위는 토큰(연결이 허용한 워크스페이스 목록)에서만 정한다(설계 §5.1).
-      inputSchema: z.object({ ...tool.input, workspace_id: WORKSPACE_ID_INPUT }).strict(),
+      inputSchema: agentToolInputSchema(tool),
       annotations,
       // 도구별 클라이언트 메타 — 예: upload_file 의 `openai/fileParams`(ChatGPT 가 대화에 올린 파일을 넘겨 주는 칸).
       ...(tool._meta ? { _meta: tool._meta } : {}),
@@ -394,4 +399,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { app, buildServer, buildAgentServer, toolAnnotations };
+module.exports = { app, buildServer, buildAgentServer, toolAnnotations, agentToolInputSchema };

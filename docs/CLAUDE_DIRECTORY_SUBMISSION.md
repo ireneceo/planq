@@ -54,6 +54,12 @@
 - **Compliance**: 7개 동의 체크(디렉터리 지침·자체 API·금융 거래 없음·AI 미디어 생성 없음·프롬프트 주입 없음·대화 데이터 수집 없음·공개 문서).
 - 심사자 시험 계정은 제출 화면에 넣지 않는다 — Verified 심사 때 메일로 요청이 오면 그때 준다.
 
+## 3-1. 12-19 제출 시도 — 막힘 4건 고침
+- Irene 12-19 제출 시도: 연결·도구 69개·OAuth(DCR) 감지 OK · «콘텐츠» 단계 «수정 필요 4» = «Add a type to this parameter»(search_tasks.due_to · create_task.start_date · create_project.end_date · reschedule_task.start_date).
+- 원인: `registry.js` 의 날짜 칸(같은 zod 객체)을 한 도구에서 두 번 쓰면 SDK 변환이 두 번째를 `{"$ref":"#/properties/…"}` 로 내보내 type 이 빠졌다. → 날짜 칸을 쓸 때마다 새로 만든다.
+- 검사: `dev-backend/scripts/check-agent-tool-schema.js`(tools/list 와 같은 변환 — 모든 매개변수 type · $ref 0 · 제목·힌트 · 이름 64자) · 가드 agentsurface 가 부른다(옛 모양 되살리면 FAIL 확인).
+- «제안 4»(설명에 대상 API 문서 링크 — assign_task·create_mail_draft·create_project 등)는 선택. 우리 도구는 고정 기능이라 넣지 않았다 — 통과에 필요하면 그때 한 줄씩.
+
 ## 4. 남은 것
 - 운영 반영(다음 배포) → Irene 이 제출 화면에서 위 값으로 제출(외부 화면이라 Irene 할 일 카드).
 - 제출 뒤 상태·반려 사유는 같은 화면. 문의 mcp-review@anthropic.com.

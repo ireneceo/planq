@@ -25,7 +25,10 @@ const chatt = require('./tools/chat');
 const baton = require('./tools/task_baton');
 const { pageInput, LIST_SUFFIX } = require('./page');
 
-const dateOnly = t.dateOnly;
+// 날짜 칸은 쓸 때마다 새로 만든다(2026-12-19, Claude 디렉터리 제출 «Add a type to this parameter» 4건) — 같은 zod 객체를
+//   한 도구에서 두 번 쓰면 SDK 의 JSON 스키마 변환이 두 번째를 {"$ref":"#/properties/…"} 로 내보내 type 이 빠진다.
+//   .describe() 는 새 정의 객체를 만든다. 검사: dev-backend/scripts/check-agent-tool-schema.js (가드 agentsurface 가 부른다).
+const dateOnly = () => t.dateOnly.describe(t.dateOnly.description || 'YYYY-MM-DD');
 const idem = z.string().max(64).optional().describe('같은 요청을 다시 보낼 때 같은 값을 주면 한 번만 실행된다(선택)');
 // M3-c 출처(설계 §6) — 조회한 메일·채팅·업무에서 만든 기록이면 그 id 를 준다. PlanQ 가 읽기 권한을 확인한 뒤에만 연결한다.
 const mailSource = z.object({ kind: z.literal('mail'), thread_id: z.number().int().positive(), message_id: z.number().int().positive().optional() }).strict();
@@ -56,7 +59,7 @@ const TOOLS = [
         .describe('"me" (default unless role is given), "anyone", or a user_id'),
       role: z.enum(['requester', 'reviewer']).optional().describe('"requester" = tasks I requested (asked others to do). "reviewer" = tasks waiting for MY review/approval now. Use for "what do I need to approve?" / "how are the tasks I assigned going?"'),
       status: z.enum(['open', 'overdue', 'done', 'all']).optional().describe('Default "open"'),
-      due_from: dateOnly.optional(), due_to: dateOnly.optional(),
+      due_from: dateOnly().optional(), due_to: dateOnly().optional(),
       project_id: z.number().int().positive().optional(),
       client_id: z.number().int().positive().optional(),
       updated_since: z.string().max(40).optional().describe('Only tasks updated at or after this time (ISO 8601)'),
@@ -80,7 +83,7 @@ const TOOLS = [
     input: {
       title: z.string().trim().min(1).max(300),
       description: z.string().max(20000).optional(),
-      due_date: dateOnly.optional(), start_date: dateOnly.optional(),
+      due_date: dateOnly().optional(), start_date: dateOnly().optional(),
       assignee_user_id: z.number().int().positive().optional(),
       project_id: z.number().int().positive().optional(),
       client_id: z.number().int().positive().optional(),
@@ -342,7 +345,7 @@ const TOOLS = [
     input: {
       moves: z.array(z.object({
         event_id: z.number().int().positive(),
-        date: dateOnly.describe('New date YYYY-MM-DD in the workspace time zone'),
+        date: dateOnly().describe('New date YYYY-MM-DD in the workspace time zone'),
         start_time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'HH:MM').optional().describe('New start time HH:MM, only if the user said one'),
       }).strict()).min(1).max(20),
       confirmation_token: confirm, idempotency_key: idem,
@@ -802,7 +805,7 @@ const TOOLS = [
       description: z.string().max(20000).optional(),
       kind: z.enum(['client', 'internal']).describe('"client" for work for a client, "internal" for internal work'),
       project_type: z.enum(['fixed', 'ongoing']).optional().describe('"fixed" (has an end, default) or "ongoing"'),
-      start_date: dateOnly.optional(), end_date: dateOnly.optional(),
+      start_date: dateOnly().optional(), end_date: dateOnly().optional(),
       stage_template: z.enum(['fixed', 'subscription', 'consulting', 'custom']).optional().describe('Deal stage template (quote → contract → invoice …). Default follows project_type.'),
       client_ids: z.array(z.number().int().positive()).max(10).optional(),
       member_user_ids: z.array(z.number().int().positive()).max(30).optional(),
@@ -872,7 +875,7 @@ const TOOLS = [
     description: 'Change a task\'s due date and/or start date. Requires confirmation: the first call only returns a preview; nothing changes until called again with the confirmation_token after the user agrees.',
     input: {
       task_id: z.number().int().positive(),
-      due_date: dateOnly.optional(), start_date: dateOnly.optional(),
+      due_date: dateOnly().optional(), start_date: dateOnly().optional(),
       confirmation_token: confirm, idempotency_key: idem,
     },
     preview: (p, a) => t.previewReschedule(p, a),
