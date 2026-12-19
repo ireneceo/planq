@@ -1239,6 +1239,7 @@ const INVOICE_MAIL_TEXT = {
   ko: {
     sentBy: (sender, ws) => `<b>${sender}</b>${ws ? ` · ${ws}` : ''} 님이 청구서를 보냈습니다.`,
     total: '총액',
+    amountDue: '결제할 금액',
     due: (d) => `결제 기한 ${d}`,
     dueOver: (d, n) => `결제 기한 ${d} · ${n}일 경과`,
     payer: (code) => `입금자명(보내는 분 표시)에 <b style="font-family:ui-monospace,monospace;">${code}</b> 를 적어 주시면 확인이 빠릅니다.<br><span style="font-size:12px;color:#64748B;">은행에 따라 글자 수가 제한되어 짧게 만들었습니다. 번호만 그대로면 이름은 보내는 분 이름으로 바꿔 써도 됩니다.</span>`,
@@ -1273,6 +1274,7 @@ const INVOICE_MAIL_TEXT = {
   en: {
     sentBy: (sender, ws) => `<b>${sender}</b>${ws ? ` · ${ws}` : ''} sent you an invoice.`,
     total: 'Total',
+    amountDue: 'Amount due',
     due: (d) => `Due ${d}`,
     dueOver: (d, n) => `Due ${d} · ${n} day${n === 1 ? '' : 's'} overdue`,
     payer: (code) => `Please put <b style="font-family:ui-monospace,monospace;">${code}</b> in the transfer reference (sender name) so the payment can be matched quickly.<br><span style="font-size:12px;color:#64748B;">It is kept short because some banks limit the length. Keep the number; the name part can be your own.</span>`,
@@ -1369,7 +1371,8 @@ async function sendInvoiceEmail({ to, cc, invoiceNumber, title, total, currency,
 }
 
 // 결제 독촉(리마인더) — 운영자가 미결제 청구서에 수동으로 발송. overdue_handler 자동 단계와 별개.
-function paymentReminderEmailHtml({ invoiceNumber, title, total, currency, dueDate, daysOverdue, workspaceName, message, shareUrl, payerCode, workspaceContact, lang }) {
+// amountKind 'due' = 남은(연체) 회차 금액 — 분할 청구서에서 이미 낸 회차를 빼고 적는다(2026-12-19). 기본은 총액.
+function paymentReminderEmailHtml({ invoiceNumber, title, total, amountKind, currency, dueDate, daysOverdue, workspaceName, message, shareUrl, payerCode, workspaceContact, lang }) {
   const L = mailLang(lang); const T = INVOICE_MAIL_TEXT[L];
   const totalStr = invoiceTotalStr(total, currency, L);
   const dueStr = dueDate ? String(dueDate).slice(0, 10) : '';
@@ -1386,7 +1389,7 @@ function paymentReminderEmailHtml({ invoiceNumber, title, total, currency, dueDa
     <div style="font-size:11px;font-weight:700;color:#64748B;letter-spacing:0.4px;font-family:ui-monospace,monospace;margin-top:12px;">${escapeHtml(invoiceNumber)}</div>
     <div style="font-size:18px;font-weight:700;color:#0F172A;line-height:1.4;margin-top:4px;">${escapeHtml(title)}</div>
     <div style="margin-top:16px;background:#F8FAFC;border:1px solid #E2E8F0;border-radius:10px;padding:14px 16px;">
-      <div style="font-size:11px;color:#64748B;text-transform:uppercase;letter-spacing:0.4px;font-weight:700;">${T.total}</div>
+      <div style="font-size:11px;color:#64748B;text-transform:uppercase;letter-spacing:0.4px;font-weight:700;">${amountKind === 'due' ? T.amountDue : T.total}</div>
       <div style="font-size:24px;font-weight:800;color:#0F172A;letter-spacing:-0.3px;margin-top:2px;">${totalStr}</div>
       ${dueLine}
     </div>
@@ -1400,7 +1403,7 @@ function paymentReminderEmailHtml({ invoiceNumber, title, total, currency, dueDa
 }
 
 // 돌려주는 값: sendInvoiceEmail 과 같은 결과 객체
-async function sendPaymentReminderEmail({ to, cc, invoiceNumber, title, total, currency, dueDate, daysOverdue, workspaceName, message, shareUrl, fromName, replyTo, businessId, invoiceId, payerCode, lang }) {
+async function sendPaymentReminderEmail({ to, cc, invoiceNumber, title, total, amountKind, currency, dueDate, daysOverdue, workspaceName, message, shareUrl, fromName, replyTo, businessId, invoiceId, payerCode, lang }) {
   requireCc(cc, 'sendPaymentReminderEmail');
   if (!to) return { status: 'failed', error: 'no_recipient', cc: [], cc_dropped: [] };
   const overdue = Number(daysOverdue) > 0;
@@ -1408,7 +1411,7 @@ async function sendPaymentReminderEmail({ to, cc, invoiceNumber, title, total, c
   const subject = INVOICE_MAIL_TEXT[L].remSubject(overdue, invoiceNumber, title);
   return deliverEmail({
     to, cc, subject,
-    html: paymentReminderEmailHtml({ invoiceNumber, title, total, currency, dueDate, daysOverdue, workspaceName, message, shareUrl, payerCode, workspaceContact: contactOf(replyTo), lang: L }),
+    html: paymentReminderEmailHtml({ invoiceNumber, title, total, amountKind, currency, dueDate, daysOverdue, workspaceName, message, shareUrl, payerCode, workspaceContact: contactOf(replyTo), lang: L }),
     fromName, replyTo,
     template: 'payment_reminder', relatedEntityType: 'invoice', relatedEntityId: invoiceId,
     businessId,

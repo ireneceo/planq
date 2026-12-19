@@ -8,6 +8,7 @@ const { sequelize } = require('../config/database');
 const { Invoice, InvoiceInstallment, InvoiceStatusHistory, InvoicePayment, Message } = require('../models');
 const { logBillEvent } = require('./billEvents');
 const { appUrl } = require('../utils/appUrl');
+const { openStatusOf } = require('./invoiceOverdue');
 
 // 결제수단 → InvoicePayment.method ENUM(portone|bank_transfer|cash|other) 매핑.
 //   stripe 는 ENUM 에 없어 other + pg_provider='stripe' 로 기록(portone 전환 대비 최소 변경).
@@ -148,7 +149,9 @@ async function markInstallmentPaid({ businessId, invoiceId, installmentId, paidA
     paidSum = all.filter(i => i.status === 'paid').reduce((s, i) => s + Number(i.amount), 0);
     totalSum = all.reduce((s, i) => s + Number(i.amount), 0);
     prevStatus = invoice.status;
-    newStatus = paidSum >= totalSum ? 'paid' : (paidSum > 0 ? 'partially_paid' : invoice.status);
+    // 다 내지 않았으면 열린 상태는 services/invoiceOverdue 한 곳 — 남은 회차 기한이 지났을 때만 «연체»
+    //   (옛 식은 늘 partially_paid 로 두고 다음 날 cron 이 청구서 전체 기한만 보고 «연체» 로 되돌렸다 — 2026-12-19 성주재단)
+    newStatus = paidSum >= totalSum ? 'paid' : openStatusOf({ ...invoice.get({ plain: true }), status: 'sent' }, all);
     await invoice.update({
       paid_amount: paidSum,
       status: newStatus,

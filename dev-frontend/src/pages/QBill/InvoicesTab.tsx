@@ -316,10 +316,20 @@ export default function InvoicesTab() {
                 )}
               </ColStatus>
               <ColDue>
-                <DueDate>{inv.due_date ? inv.due_date.split('T')[0] : '—'}</DueDate>
-                {inv.status === 'overdue' && inv.due_date && (
-                  <DueOverdue>{t('invoices.list.overdueDays', { days: Math.abs(daysSince(inv.due_date)) })}</DueOverdue>
-                )}
+                {/* 분할 청구서의 열린 기한은 회차 기준(서버 next_due_date) — 청구서 전체 기한은 낸 회차를 모른다(2026-12-19) */}
+                {(() => {
+                  const openSplit = inv.installment_mode === 'split' && ['sent', 'partially_paid', 'overdue'].includes(inv.status);
+                  const shown = openSplit ? (inv.next_due_date ?? null) : inv.due_date;
+                  const overOn = inv.overdue_due_date || (inv.installment_mode === 'split' ? null : inv.due_date);
+                  return (
+                    <>
+                      <DueDate>{shown ? shown.split('T')[0] : '—'}</DueDate>
+                      {inv.status === 'overdue' && overOn && (
+                        <DueOverdue>{t('invoices.list.overdueDays', { days: Math.abs(daysSince(overOn)) })}</DueOverdue>
+                      )}
+                    </>
+                  );
+                })()}
               </ColDue>
             </Row>
             );

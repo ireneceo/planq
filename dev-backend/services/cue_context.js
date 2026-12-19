@@ -930,12 +930,12 @@ async function getWorkspaceOverview({ businessId, scope, businessTimezone, audie
     try {
       const base = await invoiceListWhere(scope.userId, businessId, scope);
       if (base) {
-        const inv = await Invoice.findAll({ where: base, attributes: ['status', 'grand_total', 'paid_amount', 'currency', 'due_date'], limit: 500 });
+        const inv = await Invoice.findAll({ where: base, attributes: ['id', 'status', 'grand_total', 'paid_amount', 'currency', 'due_date', 'installment_mode'], limit: 500 });
         let unpaid = 0, unpaidAmt = 0, overdueInv = 0, cur = 'KRW';
         for (const i of inv) {
           if (['sent', 'viewed', 'partially_paid', 'overdue'].includes(i.status)) {
             unpaid++; unpaidAmt += Number(i.grand_total || 0) - Number(i.paid_amount || 0);
-            if (i.due_date && String(i.due_date).slice(0, 10) < today) overdueInv++;
+            if (i.status === 'overdue') overdueInv++;   // 연체 판정은 services/invoiceOverdue(cron) 한 곳 — 분할은 회차 기한
             cur = i.currency || cur;
           }
         }

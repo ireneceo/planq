@@ -13,7 +13,8 @@
 //    옛 paused_at 은 결제 마킹 시 unpauseProjectIfApplicable 가 정리한다.)
 //
 // 흐름 (daily):
-//   - due_date 초과 + status not in (paid, draft, canceled) 인 invoice 검색
+//   - 열린 청구서(sent·partially_paid·overdue) 중 services/invoiceOverdue 판정으로 연체인 것
+//     (단건 = 청구서 기한 · 분할 = 미결제 회차 기한 — 2026-12-19). 연체가 아닌데 «연체» 로 남은 것은 되돌린다.
 //   - status = 'overdue' 로 마킹 (사실 기록 — 외부로 나가지 않음)
 //   - 청구 담당자(owner/admin + 청구서 담당자 + 워크스페이스 기본 청구담당)에게 알림
 //   - 유예기간(overdue_grace_days) 초과분은 "장기 연체" 톤으로 강조
@@ -25,7 +26,8 @@
 //   - meta.overdue_notify_off = true 면 이 청구서는 더 묻지 않는다 (청구서 상세에서 끄기).
 
 const { Op } = require('sequelize');
-const { Project, Invoice } = require('../models');
+const { Project, Invoice, InvoiceInstallment } = require('../models');
+const { overdueDueDate, openStatusOf } = require('./invoiceOverdue');
 const { resolveBillingRecipients } = require('./billingRecipients');
 const { appUrl } = require('../utils/appUrl');
 
@@ -43,12 +45,42 @@ function isPastDue(dueDate, now = new Date()) {
   return String(dueDate).slice(0, 10) < utcDateStr(now);
 }
 
+// 회차를 읽어 둔다(분할 판정 재료) — 목록에서 이미 실었으면 그대로
+async function installmentsOf(invoice) {
+  if (Array.isArray(invoice.installments)) return invoice.installments;
+  if (invoice.installment_mode !== 'split') return [];
+  return InvoiceInstallment.findAll({ where: { invoice_id: invoice.id }, order: [['installment_no', 'ASC']] });
+}
+
+// 연체가 아닌데 «연체» 로 남은 청구서를 되돌린다(2026-12-19 — 분할 청구서가 선금 결제 뒤에도 연체로 남던 것).
+//   외부 발송 없음. 다음 연체는 새 사건이라 «독촉할까요» 스누즈 기록도 지운다(끄기·실제 독촉 기록은 둔다).
+async function clearStaleOverdue(invoice, installments, today) {
+  const next = openStatusOf(invoice, installments, today);
+  // 풀어서 가는 곳은 «보냄·부분 결제» 뿐 — 완납(paid)은 결제 표시(원장·감사)만 만든다
+  if (!['sent', 'partially_paid'].includes(next) || next === invoice.status) return null;
+  const meta = (invoice.meta && typeof invoice.meta === 'object') ? { ...invoice.meta } : {};
+  delete meta.last_overdue_notify_at;
+  delete meta.overdue_notify_count;
+  const prev = invoice.status;
+  await invoice.update({ status: next, meta });
+  const { recordInvoiceStatusChange, updateInvoiceChatCards } = require('./invoicePayments');
+  await recordInvoiceStatusChange(invoice, prev, next, null, 'overdue cron — not past due');
+  await updateInvoiceChatCards(invoice.id, { status: next });
+  return { invoice_id: invoice.id, action: 'cleared', from: prev, to: next };
+}
+
 // 단일 invoice 처리
 async function handleOverdueInvoice(invoice, today = new Date(), ioApp = null) {
-  if (!invoice.due_date) return { invoice_id: invoice.id, skipped: 'no_due_date' };
   if (invoice.status === 'paid') return { invoice_id: invoice.id, skipped: 'paid' };
+  const installments = await installmentsOf(invoice);
 
-  const dueDate = new Date(invoice.due_date);
+  // 연체 판정은 services/invoiceOverdue 한 곳 — 분할은 회차 기한으로 본다(청구서 전체 기한 아님)
+  const overdueOn = overdueDueDate(invoice, installments, today);
+  if (!overdueOn) {
+    if (invoice.status === 'overdue') return (await clearStaleOverdue(invoice, installments, today)) || { invoice_id: invoice.id, skipped: 'not_overdue' };
+    return { invoice_id: invoice.id, skipped: 'not_overdue_yet' };
+  }
+  const dueDate = new Date(`${overdueOn}T00:00:00Z`);
   const daysOverdue = Math.floor((today - dueDate) / 86400000);
   if (daysOverdue < 1) return { invoice_id: invoice.id, skipped: 'not_overdue_yet' };
 
@@ -56,7 +88,9 @@ async function handleOverdueInvoice(invoice, today = new Date(), ioApp = null) {
 
   // 연체 사실 기록 — 외부 발송 아님. 상태만 갱신하고 알림 판단으로 넘어간다.
   if (invoice.status !== 'overdue') {
+    const prev = invoice.status;
     await invoice.update({ status: 'overdue' });
+    require('./invoicePayments').recordInvoiceStatusChange(invoice, prev, 'overdue', null, 'overdue cron').catch(() => null);
   }
 
   if (meta.overdue_notify_off) {
@@ -96,7 +130,7 @@ async function handleOverdueInvoice(invoice, today = new Date(), ioApp = null) {
   const bodyOf = (l) => [
     `${invoice.title || invoice.invoice_number} · ${totalStr(l)}`,
     project ? (l === 'en' ? `Project "${project.name}"` : `프로젝트 "${project.name}"`) : null,
-    `${l === 'en' ? 'Due' : '결제 기한'} ${String(invoice.due_date).slice(0, 10)}`,
+    `${l === 'en' ? 'Due' : '결제 기한'} ${overdueOn}`,
     askLine(l),
   ].filter(Boolean).join(' · ');
 
@@ -134,22 +168,30 @@ async function runDailyOverdueCron(today = new Date(), ioApp = null) {
   const todayStr = utcDateStr(today);
   // 지운 워크스페이스는 건너뛴다 — 독촉이 고객에게 나간다(WORKSPACE_DELETION ⑦)
   const { filterAliveRows } = require('./workspaceAlive');
+  // 고르는 조건: 단건은 청구서 기한이 지난 것 · 분할은 회차 기한으로 보므로 열린 분할 전부 · 이미 «연체» 인 것은 되돌림 판단용으로 전부.
+  //   «연체인가» 자체는 아래 handleOverdueInvoice 가 services/invoiceOverdue 로 정한다(이 조건은 후보만 줄인다).
   const invoices = await filterAliveRows(await Invoice.findAll({
     where: {
-      status: { [Op.notIn]: ['paid', 'draft', 'canceled'] },
-      due_date: { [Op.lt]: todayStr },
+      status: { [Op.in]: ['sent', 'partially_paid', 'overdue'] },
+      [Op.or]: [
+        { due_date: { [Op.lt]: todayStr } },
+        { installment_mode: 'split' },
+        { status: 'overdue' },
+      ],
     },
-    attributes: ['id', 'business_id', 'project_id', 'client_id', 'owner_user_id', 'invoice_number', 'title', 'due_date', 'grand_total', 'currency', 'share_token', 'status', 'meta'],
+    attributes: ['id', 'business_id', 'project_id', 'client_id', 'owner_user_id', 'invoice_number', 'title', 'due_date', 'grand_total', 'paid_amount', 'currency', 'share_token', 'status', 'meta', 'installment_mode'],
+    include: [{ model: InvoiceInstallment, as: 'installments', separate: true, order: [['installment_no', 'ASC']] }],
   }));
 
-  const out = { asked: 0, long_overdue: 0, skip: 0, fail: 0, total: invoices.length };
+  const out = { asked: 0, long_overdue: 0, cleared: 0, skip: 0, fail: 0, total: invoices.length };
   for (const inv of invoices) {
     try {
       const r = await handleOverdueInvoice(inv, today, ioApp);
       if (r.action === 'asked') {
         out.asked += 1;
         if (r.long_overdue) out.long_overdue += 1;
-      } else out.skip += 1;
+      } else if (r.action === 'cleared') out.cleared += 1;
+      else out.skip += 1;
     } catch (e) {
       console.warn('[overdue] invoice', inv.id, 'crash', e.message);
       out.fail += 1;

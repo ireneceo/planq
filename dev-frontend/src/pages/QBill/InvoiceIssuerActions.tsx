@@ -87,7 +87,12 @@ export default function InvoiceIssuerActions(p: Props) {
   const askSend = () => {
     const email = p.sendEmail;
     // 결제 기한이 이미 지났으면 보내자마자 «연체» 가 된다 — 보내기 전에 알린다(2026-12-15 Fable 점검 ⑤)
-    const due = inv.due_date ? String(inv.due_date).split('T')[0] : null;
+    //   분할이면 회차 기한으로 본다(서버 services/invoiceOverdue 와 같은 규칙 — 첫 회차에 기한이 없으면 청구서 기한)
+    const ymd = (v?: string | null) => (v ? String(v).split('T')[0] : null);
+    const insts = inv.installment_mode === 'split' ? (inv.installments || []).filter(i => i.status !== 'canceled' && i.status !== 'paid') : [];
+    const due = insts.length
+      ? insts.map((i, idx) => ymd(i.due_date) || (idx === 0 ? ymd(inv.due_date) : null)).filter((d): d is string => !!d).sort()[0] || null
+      : ymd(inv.due_date);
     const now = new Date(); const todayYmd = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
     const dueWarn = due && due < todayYmd ? `${t('detail.confirm.duePassed', { date: due, defaultValue: '⚠ 결제 기한({{date}})이 이미 지났습니다. 보내면 바로 «연체» 로 보입니다. 아래 «날짜» 에서 기한을 먼저 고칠 수 있어요.' })}\n\n` : '';
     if (room && email) {

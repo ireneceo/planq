@@ -542,21 +542,28 @@ async function collectInvoices(businessId, userRole, userId, lang) {
     where: {
       business_id: businessId,
       client_id: cli.id,
-      status: { [Op.in]: ['sent', 'overdue'] },
+      status: { [Op.in]: ['sent', 'partially_paid', 'overdue'] },
       // notify_paid_at 이 있는 건은 collectPaymentNotifies 가 처리 (중복 방지)
       notify_paid_at: null,
     },
-    attributes: ['id', 'invoice_number', 'recipient_business_name', 'grand_total', 'paid_amount', 'due_date', 'status', 'currency', 'sent_at', 'createdAt'],
+    attributes: ['id', 'invoice_number', 'recipient_business_name', 'grand_total', 'paid_amount', 'due_date', 'status', 'currency', 'sent_at', 'createdAt', 'installment_mode'],
+    include: [{ model: InvoiceInstallment, as: 'installments', separate: true, order: [['installment_no', 'ASC']] }],
     order: [['due_date', 'ASC']],
     limit: COLLECT_LIMIT,
   });
+  const { overdueDueDate, nextDueDate } = require('../services/invoiceOverdue');
   const items = [];
   for (const inv of invoices) {
     const paid = Number(inv.paid_amount || 0);
     const total = Number(inv.grand_total || 0);
     if (total <= paid) continue;
-    const dueStr = inv.due_date ? String(inv.due_date).slice(0, 10) : null;
-    const overdue = dueStr && dueStr < todayStr;
+    // 기한은 연체 판정과 같은 곳(services/invoiceOverdue) — 분할은 회차 기한. 선금을 낸 분할 청구서가
+    //   청구서 전체 기한으로 «지남» 이 되던 것(2026-12-19). 일부 낸 청구서는 다음 기한이 있을 때만 올린다(검수 뒤 회차 = 아직 낼 것 없음).
+    const insts = inv.installments || [];
+    const overdueOn = overdueDueDate(inv, insts);
+    const dueStr = overdueOn || nextDueDate(inv, insts);
+    if (inv.status === 'partially_paid' && !dueStr) continue;
+    const overdue = !!overdueOn;
     const dueAt = dueStr ? new Date(`${dueStr}T23:59:59+09:00`) : null;
     items.push({
       id: `invoice-${inv.id}`,

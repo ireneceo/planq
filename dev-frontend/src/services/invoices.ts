@@ -98,6 +98,10 @@ export interface ApiInvoice {
   currency: Currency;
   issued_at: string | null;
   due_date: string | null;
+  /** 연체를 만든 기한(YYYY-MM-DD) — 연체 아니면 null. 분할은 회차 기한(서버 services/invoiceOverdue 한 곳) */
+  overdue_due_date?: string | null;
+  /** 다음에 낼 기한 — 미결제 회차/청구서 중 가장 이른 기한(없으면 null) */
+  next_due_date?: string | null;
   sent_at: string | null;
   paid_at: string | null;
   total_amount: string | number;

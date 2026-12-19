@@ -144,7 +144,7 @@ export default function PaymentsTab() {
                   <ClientTitle>{r.invoice.title}</ClientTitle>
                 </Cell>
                 <Cell style={{ width: 130 }}>
-                  <DueDate>{r.due_date || '—'}</DueDate>
+                  <DueDate>{r.due_date ? String(r.due_date).slice(0, 10) : '—'}</DueDate>
                   {r.status === 'overdue' && <Overdue>{t('payments.filter.overdue', '연체')}</Overdue>}
                 </Cell>
                 <Cell style={{ width: 130, textAlign: 'right' }}>
@@ -187,11 +187,15 @@ function buildRows(invoices: ApiInvoice[]): FlatRow[] {
     if (inv.status === 'draft' || inv.status === 'canceled') continue;
     const installments = inv.installments || [];
     if (installments.length > 0) {
+      // 회차 연체 = 안 낸 회차의 기한이 지남(UTC 날짜 — 서버 services/invoiceOverdue 와 같은 기준). 회차 행에는 cron 이 상태를 쓰지 않는다.
+      const todayUtc = new Date().toISOString().slice(0, 10);
       for (const ins of installments) {
+        const open = ins.status !== 'paid' && ins.status !== 'canceled';
+        const due = ins.due_date ? String(ins.due_date).slice(0, 10) : null;
         rows.push({
           invoice: inv, installment: ins,
           amount: Number(ins.amount || 0), due_date: ins.due_date,
-          status: ins.status, paid_at: ins.paid_at,
+          status: open && due && due < todayUtc ? 'overdue' : ins.status, paid_at: ins.paid_at,
         });
       }
     } else {

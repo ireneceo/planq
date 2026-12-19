@@ -249,8 +249,8 @@ export default function OverviewTab() {
                         </UnpaidLeft>
                         <UnpaidRight>
                           <UnpaidAmt>{formatMoney(out, inv.currency)}</UnpaidAmt>
-                          {inv.status === 'overdue' && inv.due_date && (
-                            <OverdueBadge>{t('common.overdueDays', { days: Math.max(0, daysSince(inv.due_date)) })}</OverdueBadge>
+                          {inv.status === 'overdue' && (inv.overdue_due_date || inv.due_date) && (
+                            <OverdueBadge>{t('common.overdueDays', { days: Math.max(0, daysSince(inv.overdue_due_date || inv.due_date)) })}</OverdueBadge>
                           )}
                         </UnpaidRight>
                       </UnpaidRow>

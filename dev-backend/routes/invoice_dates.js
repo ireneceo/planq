@@ -16,7 +16,7 @@ const { successResponse, errorResponse } = require('../middleware/errorHandler')
 const { Invoice, InvoiceInstallment, InvoicePayment, Business } = require('../models');
 const { sequelize } = require('../config/database');
 const { todayInTz } = require('../utils/datetime');
-const { isPastDue } = require('../services/overdue_handler');
+const { openStatusOf } = require('../services/invoiceOverdue');
 const { recordInvoiceStatusChange, updateInvoiceChatCards } = require('../services/invoicePayments');
 // 재무 변경 판정은 routes/invoices.js 한 벌을 쓴다(같은 선 · 판정을 다시 쓰지 않는다)
 const { assertInvoiceMutationOwner } = require('./invoices');
@@ -156,12 +156,14 @@ router.patch('/:businessId/:id/dates', authenticateToken, checkBusinessAccess, r
       return successResponse(res, { changed: false, status: invoice.status });
     }
 
-    // ── 연체 되돌리기 — 기한이 아직 안 지났으면(cron 과 같은 술어) ──
+    // ── 연체 되돌리기 — 고친 날짜로 다시 봐서 연체가 아니면(cron 과 같은 판정 services/invoiceOverdue — 분할은 회차 기한) ──
     const prevStatus = invoice.status;
-    const dueAfter = invUpdates.due_date !== undefined ? invUpdates.due_date : dateOf(invoice.due_date);
-    if (prevStatus === 'overdue' && !isPastDue(dueAfter)) {
-      const paidInst = insts.filter((i) => i.status === 'paid').length;
-      invUpdates.status = (Number(invoice.paid_amount || 0) > 0 || paidInst > 0) ? 'partially_paid' : 'sent';
+    if (prevStatus === 'overdue') {
+      const dueAfter = invUpdates.due_date !== undefined ? invUpdates.due_date : dateOf(invoice.due_date);
+      const instDue = new Map(instChanges.map((c) => [c.ins.id, c.to]));
+      const instsAfter = insts.map((i) => ({ ...i.get({ plain: true }), due_date: instDue.has(i.id) ? instDue.get(i.id) : dateOf(i.due_date) }));
+      const next = openStatusOf({ ...invoice.get({ plain: true }), due_date: dueAfter }, instsAfter);
+      if (next && next !== 'overdue' && next !== prevStatus) invUpdates.status = next;
     }
 
     if (Object.keys(invUpdates).length) await invoice.update(invUpdates, { transaction: t });

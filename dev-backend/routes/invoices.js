@@ -23,6 +23,7 @@ const { requireMenu } = require('../middleware/menu_permission');
 // 회차 결제 확정(단일 착지점) + 상태 전이 history + 채팅 카드 동기 — 서비스로 이관(Stripe webhook 공용).
 //   호출부는 아래 이름 그대로 사용(무변경). 정의는 services/invoicePayments.js.
 const { markInstallmentPaid, markInvoicePaid, recordInvoiceStatusChange, updateInvoiceChatCards } = require('../services/invoicePayments');
+const { openStatusOf, overdueDueDate, nextDueDate, overdueAmount } = require('../services/invoiceOverdue');
 const { attachWorkspaceScope, invoiceListWhere, canAccessInvoice, isMemberOrAbove } = require('../middleware/access_scope');
 const { successResponse, errorResponse } = require('../middleware/errorHandler');
 const { sequelize } = require('../config/database');
@@ -734,6 +735,9 @@ router.get('/:businessId', authenticateToken, attachWorkspaceScope(), requireMen
       const rp = resolveReceiptProfile(inv, inv.Client || null, priorOf(inv));
       j.receipt_profile_effective = rp.profile;
       j.receipt_profile_source = rp.source;
+      // 연체 기준일·다음 기한 — 분할은 회차로 본다(services/invoiceOverdue 한 곳). 화면의 «N일 지남» 은 이것으로 센다.
+      j.overdue_due_date = overdueDueDate(inv, inv.installments || []);
+      j.next_due_date = nextDueDate(inv, inv.installments || []);
       return j;
     }));
   } catch (error) {
@@ -1297,6 +1301,8 @@ router.get('/:businessId/:id', authenticateToken, attachWorkspaceScope(), requir
     const rpDetail = resolveReceiptProfile(invoice, invoice.Client || null, priorDetail(invoice));
     payload.receipt_profile_effective = rpDetail.profile;
     payload.receipt_profile_source = rpDetail.source;
+    payload.overdue_due_date = overdueDueDate(invoice, invoice.installments || []);
+    payload.next_due_date = nextDueDate(invoice, invoice.installments || []);
     // 받는 쪽 표시값 — 발송·PDF 와 같은 함수(등록 고객이면 지금 고객 값이 먼저). 화면은 이것을 그대로 그린다.
     payload.recipient = require('../services/invoiceRecipient').recipientOf(invoice, invoice.Client || null);
     if (isMemberOrAbove(req.scope)) payload.recipient.cc = (await require('../services/invoiceRecipient').mailTargetsOf(invoice)).cc;   // 참조 — 직원만(고객 역할 응답에 싣지 않는다)
@@ -1633,9 +1639,18 @@ router.post('/:businessId/:id/send-reminder', authenticateToken, reminderLimiter
 
     const business = await Business.findByPk(businessId);
     const wsSender = require('../services/workspaceSender').workspaceSender(business);
-    const daysOverdue = invoice.due_date
-      ? Math.max(0, Math.floor((Date.now() - new Date(invoice.due_date).getTime()) / 86400000))
+    // 기한·금액은 연체 판정과 같은 곳(services/invoiceOverdue) — 분할이면 회차 기준.
+    //   옛 줄은 청구서 전체 기한·총액을 적어, 선금을 낸 분할 청구서에도 «총액 · N일 지남» 이 나갔다(2026-12-19).
+    const remInsts = invoice.installment_mode === 'split'
+      ? await InvoiceInstallment.findAll({ where: { invoice_id: invoice.id }, order: [['installment_no', 'ASC']] })
+      : [];
+    const overdueOn = overdueDueDate(invoice, remInsts);
+    const remDue = overdueOn || nextDueDate(invoice, remInsts) || (remInsts.length ? null : invoice.due_date);
+    const daysOverdue = overdueOn
+      ? Math.max(0, Math.floor((Date.now() - new Date(`${overdueOn}T00:00:00Z`).getTime()) / 86400000))
       : 0;
+    const remAmount = overdueAmount(invoice, remInsts);
+    const remAmountIsTotal = Math.abs(remAmount - Number(invoice.grand_total || 0)) < 0.005;
     const shareUrl = `${appUrl()}/public/invoices/${shareToken}`;
     const customMsg = req.body?.message ? String(req.body.message).slice(0, 1000) : '';
 
@@ -1650,9 +1665,10 @@ router.post('/:businessId/:id/send-reminder', authenticateToken, reminderLimiter
       cc: targets.cc,
       invoiceNumber: invoice.invoice_number,
       title: invoice.title,
-      total: invoice.grand_total,
+      total: remAmountIsTotal ? invoice.grand_total : remAmount,
+      amountKind: remAmountIsTotal ? 'total' : 'due',
       currency: invoice.currency || 'KRW',
-      dueDate: invoice.due_date,
+      dueDate: remDue,
       daysOverdue,
       ...wsSender,
       message: customMsg,
@@ -1816,7 +1832,8 @@ router.post('/:businessId/:id/installments/:installId/unmark-paid', authenticate
     const paidSum = all.filter(i => i.status === 'paid').reduce((s, i) => s + Number(i.amount), 0);
     const totalSum = all.reduce((s, i) => s + Number(i.amount), 0);
     const prevStatus = invoice.status;
-    const newStatus = paidSum >= totalSum ? 'paid' : (paidSum > 0 ? 'partially_paid' : 'sent');
+    // 열린 상태는 services/invoiceOverdue 한 곳(남은 회차 기한이 지났으면 «연체», 아니면 부분 결제·보냄)
+    const newStatus = paidSum >= totalSum ? 'paid' : openStatusOf({ ...invoice.get({ plain: true }), status: 'sent' }, all);
     await invoice.update({ paid_amount: paidSum, status: newStatus, paid_at: newStatus === 'paid' ? invoice.paid_at : null }, { transaction: t });
     await t.commit();
     // 사이클 N+21 — status history
@@ -1865,17 +1882,19 @@ router.post('/:businessId/:id/unmark-paid', authenticateToken, checkBusinessAcce
     await InvoicePayment.destroy({ where: { invoice_id: invoice.id, installment_id: null }, transaction: t });
 
     const prevStatus = invoice.status;
-    await invoice.update({ status: 'sent', paid_at: null, paid_amount: 0 }, { transaction: t });
+    // 기한이 이미 지났으면 «연체» 로 돌아간다(services/invoiceOverdue 한 곳 — cron 이 다음 날 바꾸던 것을 바로)
+    const backTo = openStatusOf({ ...invoice.get({ plain: true }), status: 'sent', paid_amount: 0 }, []);
+    await invoice.update({ status: backTo, paid_at: null, paid_amount: 0 }, { transaction: t });
     await t.commit();
 
-    setImmediate(() => recordInvoiceStatusChange(invoice, prevStatus, 'sent', req.user.id, 'invoice unmark-paid'));
-    await updateInvoiceChatCards(invoice.id, { status: 'sent', paid_at: null, paid_amount: 0 });
+    setImmediate(() => recordInvoiceStatusChange(invoice, prevStatus, backTo, req.user.id, 'invoice unmark-paid'));
+    await updateInvoiceChatCards(invoice.id, { status: backTo, paid_at: null, paid_amount: 0 });
     const io = req.app.get('io');
-    if (io) io.to(`business:${invoice.business_id}`).emit('inbox:refresh', { reason: 'invoice_status', invoice_id: invoice.id, status: 'sent' });
+    if (io) io.to(`business:${invoice.business_id}`).emit('inbox:refresh', { reason: 'invoice_status', invoice_id: invoice.id, status: backTo });
     if (invoice.project_id) require('../services/projectStageEngine').onInvoiceChanged(invoice.id).catch(() => null);
     require('../services/auditService').logAudit(req, {
       action: 'invoice.unmark_paid', targetType: 'invoice', targetId: invoice.id,
-      newValue: { from: prevStatus, to: 'sent', removed_payments: removedSnapshot },
+      newValue: { from: prevStatus, to: backTo, removed_payments: removedSnapshot },
     });
     const refreshed = await Invoice.findByPk(invoice.id);
     return successResponse(res, refreshed, 'Invoice payment unmarked');

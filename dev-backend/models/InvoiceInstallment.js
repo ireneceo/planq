@@ -7,7 +7,7 @@
 //   pending  = 생성 직후 (invoice draft 단계)
 //   sent     = invoice 가 sent → installment 도 자동 sent
 //   paid     = 사용자 수동 마킹 (계좌이체 확인 후)
-//   overdue  = cron 으로 due_date 초과 시 자동 전환
+//   overdue  = (쓰지 않음 — 연체 판정은 services/invoiceOverdue 가 청구서 단위로 하고, 결제 추적 화면이 회차 기한으로 «연체» 를 그린다 · 2026-12-19)
 //   canceled = 사용자 취소
 //
 // 세금계산서: 사용자가 외부 채널 (홈택스/팝빌/회계사) 발행 후 마킹.
