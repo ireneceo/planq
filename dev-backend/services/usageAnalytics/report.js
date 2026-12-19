@@ -53,7 +53,7 @@ function aiSummary(rows) {
 }
 
 /** 워크스페이스 표 — 접속·멤버·단계·AI 비율 (days 창) */
-async function workspaceTable({ days = 30, includeExcluded = false, now = new Date() } = {}) {
+async function workspaceTable({ days = 30, includeExcluded = false, onlyExcluded = false, now = new Date() } = {}) {
   const since = sinceOf(now, days);
   const since7 = sinceOf(now, 7);
   const inviteCut = new Date(now.getTime() - INVITE_EXPIRY_DAYS * DAY);
@@ -91,7 +91,8 @@ async function workspaceTable({ days = 30, includeExcluded = false, now = new Da
   for (const b of bizRows) {
     const id = Number(b.id);
     const ex = excluded.get(id) || null;
-    if (ex && !includeExcluded) continue;
+    if (ex && !includeExcluded && !onlyExcluded) continue;
+    if (!ex && onlyExcluded) continue;   // «제외한 곳만» 보기(2026-12-19)
     const u = U.get(id) || {}; const m = M.get(id) || {}; const k = AI.get(id);
     if (b.deleted_at && !u.last_at) continue; // 지운 곳은 창 안 접속이 있을 때만
     let aiRatio = null; let aiDenom = 0;
@@ -112,7 +113,9 @@ async function workspaceTable({ days = 30, includeExcluded = false, now = new Da
   }
   rows.sort((a, b) => (new Date(b.last_seen_at || 0) - new Date(a.last_seen_at || 0)) || (new Date(b.created_at) - new Date(a.created_at)));
   const [first] = await q("SELECT DATE_FORMAT(MIN(usage_date), '%Y-%m-%d') d FROM usage_daily WHERE usage_date >= '2020-01-01'");
-  return { days, since, tracking_started: first && first.d ? first.d : null, active_time_from: ACTIVE_TIME_FROM, rows: rows.slice(0, 500), total: rows.length };
+  // 제외한 곳 수(지운 곳 빼고) — 화면이 «무엇을 몇 곳 뺐는지» 를 말하게
+  const excludedCount = bizRows.filter((b) => !b.deleted_at && excluded.has(Number(b.id))).length;
+  return { days, since, tracking_started: first && first.d ? first.d : null, active_time_from: ACTIVE_TIME_FROM, rows: rows.slice(0, 500), total: rows.length, excluded_count: excludedCount };
 }
 
 /** 워크스페이스 한 곳의 멤버별 접속·메뉴·단계·AI */

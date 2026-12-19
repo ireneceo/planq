@@ -9,7 +9,7 @@ import { apiFetch } from '../../../contexts/AuthContext';
 import { useVisibilityRefresh } from '../../../hooks/useVisibilityRefresh';
 import styled from 'styled-components';
 import { AXIS, ChartBox, ChartGrid, GRID, LegendRow, ONE, SERIES, TIP, seqColor, shortDate } from './charts';
-import { Card, CardTitle, ErrLine, Head, Hint, LinkBtn, Muted, Num, Row, Stat, StatLabel, StatNum, Stats, TitleRow, beforeActive, n, pct } from './kit';
+import { Card, CardTitle, ErrLine, Head, Hint, LinkBtn, Muted, Num, Row, Stat, StatLabel, StatNum, Stats, TitleRow, beforeActive, n, pct, scopeQs, type Scope } from './kit';
 
 interface Day {
   date: string; tracked: boolean; dau: number; visits: number; workspaces: number; wau: number | null; mau: number | null; platforms: Record<string, number>;
@@ -24,18 +24,18 @@ interface Data {
 
 const TABLE_COLS = '72px repeat(5, minmax(0, 1fr))';
 
-export default function TrendPanel({ days, includeExcluded }: { days: number; includeExcluded: boolean }) {
+export default function TrendPanel({ days, scope }: { days: number; scope: Scope }) {
   const { t } = useTranslation('admin');
   const [data, setData] = useState<Data | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [table, setTable] = useState(false);
 
   const load = useCallback(async () => {
-    const r = await apiFetch(`/api/admin/usage-stats/trend?days=${days}${includeExcluded ? '&include_excluded=1' : ''}`);
+    const r = await apiFetch(`/api/admin/usage-stats/trend?days=${days}${scopeQs(scope)}`);
     const j = await r.json().catch(() => null);
     if (!r.ok || !j?.success) { setErr(j?.message || `HTTP ${r.status}`); return; }
     setData(j.data); setErr(null);
-  }, [days, includeExcluded]);
+  }, [days, scope]);
   useEffect(() => { void load(); }, [load]);
   useVisibilityRefresh(() => { void load(); });
 

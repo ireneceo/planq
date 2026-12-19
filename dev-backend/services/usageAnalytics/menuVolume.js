@@ -27,7 +27,7 @@ function grade(days) {
   return days <= 2 ? 'tried' : 'used';
 }
 
-async function menuVolume({ days = 30, businessId = null, includeExcluded = false, now = new Date() } = {}) {
+async function menuVolume({ days = 30, businessId = null, includeExcluded = false, onlyExcluded = false, now = new Date() } = {}) {
   const until = localDate(now, 'Asia/Seoul');
   const since = addDays(until, -(days - 1));
   const excluded = await excludedMap();
@@ -37,7 +37,8 @@ async function menuVolume({ days = 30, businessId = null, includeExcluded = fals
   if (businessId) {
     if (!nameOf.has(businessId)) return null;
     ids = [businessId];
-  } else if (!includeExcluded) ids = ids.filter((id) => !excluded.has(id));
+  } else if (onlyExcluded) ids = ids.filter((id) => excluded.has(id));
+  else if (!includeExcluded) ids = ids.filter((id) => !excluded.has(id));
   const init = await menuWork.initInfo();
   const out = {
     days, since, until, business: businessId ? { id: businessId, name: nameOf.get(businessId), excluded: excluded.get(businessId) || null } : null,

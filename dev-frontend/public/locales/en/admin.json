@@ -1737,10 +1737,10 @@
       "messenger": "Messenger alerts"
     },
     "ws": {
-      "note": "Visits are recorded from {{started}}. Active day = a day the app was opened; visit = a return after a 30+ minute break (dates in the workspace's time zone). Exempt and admin-owned workspaces are left out by default.",
+      "note": "Visits are recorded from {{started}}. Active day = a day the app was opened; visit = a return after a 30+ minute break (dates in the workspace's time zone).",
       "noteNoData": "No visits recorded yet. They start the day people open the app.",
       "emptyTitle": "No workspaces to show",
-      "emptyDesc": "Try a longer period or include excluded workspaces.",
+      "emptyDesc": "Try a longer period or switch to «All» above.",
       "statActive": "Workspaces active in the last {{days}} days",
       "statActiveToday": "Workspaces active today",
       "statPeople": "People who visited (sum)",
@@ -1748,23 +1748,33 @@
       "statNoTeam": "Workspaces still solo",
       "title_one": "{{count}} workspace",
       "title_other": "{{count}} workspaces",
-      "showExcluded": "Show excluded",
-      "hideExcluded": "Hide excluded",
-      "hint": "Click a row to see each member's visits, menus and stage.",
+      "hint": "Click a column name to sort by it (click again to reverse). Click a row to see each member's visits, menus and stage.",
       "colWorkspace": "Workspace",
-      "colPeople": "Active/members",
-      "colMembers": "Active 7d",
-      "colPending": "Invites",
-      "colDays": "Days",
+      "colPeople": "Active / team",
+      "colMembers": "Team, last 7d",
+      "colPending": "Pending invites",
+      "colDays": "Active days",
       "colLast": "Last visit",
-      "colStage": "Stage",
-      "colAi": "AI share",
+      "colStage": "Setup stage",
+      "colAi": "Done by AI",
       "created": "Created {{date}}",
       "peopleTitle": "{{active}} people visited in the period / {{joined}} members joined",
       "visitsTitle": "{{visits}} visits",
       "aiTitle": "Based on {{total}} items created in the period (automatic excluded)",
       "colActive": "Avg active",
-      "activeTitle": "Avg active time per person per active day ({{days}} person-days)"
+      "activeTitle": "Avg active time per person per active day ({{days}} person-days)",
+      "defsShow": "What the columns mean",
+      "defsHide": "Hide column notes",
+      "def": {
+        "people": "Active / team — people who opened the app in the period / team members who joined (owner and unaccepted invites excluded). e.g. 2/5",
+        "members7": "Team, last 7d — team members who visited in the last 7 days, regardless of the period (owner excluded)",
+        "pending": "Pending invites — sent but not yet accepted (not expired)",
+        "days": "Active days — days anyone opened the app in the period (hover for visit count)",
+        "last": "Last visit — the last day anyone used the app in that workspace",
+        "active": "Avg active — average time a person actually used the app on a day they visited",
+        "stage": "Setup stage — how many of the 5 starter stages are done (1 tasks · 2 chat/mail · 3 calendar/meetings · 4 files/docs · 5 clients/billing), by the owner",
+        "ai": "Done by AI — share of items created in the period that AI made (external AI apps, Cue auto, AI assist), automatic processing excluded"
+      }
     },
     "members": {
       "title": "{{name}} — by member",
@@ -2093,6 +2103,26 @@
         "kakao": "KakaoTalk",
         "whatsapp": "WhatsApp"
       }
+    },
+    "scope": {
+      "label": "Scope",
+      "real": "Real customers",
+      "all": "All",
+      "excluded": "Excluded only",
+      "hint_real": "Showing real customers only. Fee-exempt workspaces and workspaces owned by a platform admin (our company, demos, tests) are left out — switch to «All» or «Excluded only» above.",
+      "hint_all": "Showing everything — real customers plus fee-exempt and platform-admin-owned workspaces (our company, demos, tests) in the totals, charts and table.",
+      "hint_excluded": "Showing excluded workspaces only — fee-exempt and platform-admin-owned (our company, demos, tests). These are not customer numbers.",
+      "count_real": "{{count}} excluded left out",
+      "count_all": "incl. {{count}} excluded",
+      "count_excluded": "{{count}} excluded"
+    },
+    "excludedReason": {
+      "exempt": "Fee-exempt",
+      "platform_admin": "Admin-owned"
+    },
+    "excludedWhy": {
+      "exempt": "Fee-exempt, so left out of customer numbers",
+      "platform_admin": "Owned by a platform admin (our company, demos, tests), so left out of customer numbers"
     }
   },
   "signupSurveys": {

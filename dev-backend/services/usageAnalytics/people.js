@@ -37,16 +37,17 @@ function streakOf(daySet, end) {
  * 사람 × 날짜 접속표.
  * @param days 창(오늘 포함) · todayOnly = 오늘 접속한 사람만, 날짜 칸 없이 · businessId = 그 워크스페이스만
  */
-async function peopleDays({ days = 14, includeExcluded = false, businessId = null, todayOnly = false, now = new Date() } = {}) {
+async function peopleDays({ days = 14, includeExcluded = false, onlyExcluded = false, businessId = null, todayOnly = false, now = new Date() } = {}) {
   const end = localDate(now, 'Asia/Seoul');
   const since = addDays(end, -(days - 1));
   const since7 = addDays(end, -6);
   const from = since < since7 ? since : since7;
   const excluded = await excludedMap();
-  const ex = includeExcluded ? [] : [...excluded.keys()];
+  const ex = (includeExcluded || onlyExcluded) ? [] : [...excluded.keys()];
+  const only = onlyExcluded ? [...excluded.keys(), 0] : null;   // «제외한 곳만» — 0 은 빈 목록 SQL 막이
   const rows = await q(`SELECT DATE_FORMAT(usage_date, '%Y-%m-%d') d, business_id biz, user_id uid, platform, visits, first_at, last_at
-      FROM usage_daily ud WHERE usage_date >= :from AND usage_date <= :end ${ex.length ? 'AND business_id NOT IN (:ex)' : ''}
-       AND EXISTS (SELECT 1 FROM businesses b WHERE b.id = ud.business_id)`, { from, end, ex });
+      FROM usage_daily ud WHERE usage_date >= :from AND usage_date <= :end ${ex.length ? 'AND business_id NOT IN (:ex)' : ''} ${only ? 'AND business_id IN (:only)' : ''}
+       AND EXISTS (SELECT 1 FROM businesses b WHERE b.id = ud.business_id)`, { from, end, ex, only });
   const [first] = await q("SELECT DATE_FORMAT(MIN(usage_date), '%Y-%m-%d') d FROM usage_daily WHERE usage_date >= '2020-01-01'");
   const trackingStarted = first && first.d ? first.d : null;
 

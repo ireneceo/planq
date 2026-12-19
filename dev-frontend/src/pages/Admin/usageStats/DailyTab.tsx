@@ -14,11 +14,11 @@ import { useVisibilityRefresh } from '../../../hooks/useVisibilityRefresh';
 import MemberDays from './MemberDays';
 import { Dot } from './OnlineCard';
 import type { PeopleData, PersonRow } from './peopleTypes';
-import { Card, CardTitle, Dim, ErrLine, Hint, LinkBtn, NARROW, Note, Sub, Tag, TitleRow } from './kit';
+import { Card, CardTitle, Dim, ErrLine, Hint, NARROW, Note, Sub, Tag, TitleRow, excludedKey, scopeQs, type Scope } from './kit';
 
 const shade = (v: number) => (v >= 6 ? '#0f766e' : v >= 3 ? '#14b8a6' : '#5eead4');
 
-export default function DailyTab({ days, includeExcluded, onToggleExcluded }: { days: number; includeExcluded: boolean; onToggleExcluded: () => void }) {
+export default function DailyTab({ days, scope }: { days: number; scope: Scope }) {
   const { t } = useTranslation('admin');
   const tf = useTimeFormat();
   const [ws, setWs] = useState<number | null>(null);
@@ -29,12 +29,12 @@ export default function DailyTab({ days, includeExcluded, onToggleExcluded }: { 
 
   const load = useCallback(async () => {
     try {
-      const r = await apiFetch(`/api/admin/usage-stats/people?days=${days}${includeExcluded ? '&include_excluded=1' : ''}${ws ? `&business_id=${ws}` : ''}`);
+      const r = await apiFetch(`/api/admin/usage-stats/people?days=${days}${scopeQs(scope)}${ws ? `&business_id=${ws}` : ''}`);
       const j = await r.json().catch(() => null);
       if (!r.ok || !j?.success) { setErr(j?.message || `HTTP ${r.status}`); return; }
       setData(j.data); setErr(null);
     } finally { setLoading(false); }
-  }, [days, includeExcluded, ws]);
+  }, [days, scope, ws]);
   useEffect(() => { setLoading(true); void load(); }, [load]);
   useVisibilityRefresh(() => { void load(); });
 
@@ -61,7 +61,6 @@ export default function DailyTab({ days, includeExcluded, onToggleExcluded }: { 
               <PlanQSelect size="sm" isSearchable isClearable={false} value={wsOptions.find((o) => o.value === String(ws ?? '')) || wsOptions[0]}
                 options={wsOptions} onChange={(o) => { setPick(null); setWs(Number((o as PlanQSelectOption)?.value) || null); }} />
             </WsSel>
-            <LinkBtn type="button" onClick={onToggleExcluded}>{includeExcluded ? t('usageStats.ws.hideExcluded') : t('usageStats.ws.showExcluded')}</LinkBtn>
           </Tools>
         </TitleRow>
         <Hint>{t('usageStats.daily.hint')}</Hint>
@@ -103,7 +102,7 @@ export default function DailyTab({ days, includeExcluded, onToggleExcluded }: { 
                           <NameLine title={`${t(`usageStats.online.${p.state}`)} · ${nameOf(p)}`}>
                             <Dot $s={p.state} />{nameOf(p)}
                             {p.role && <Tag>{t(`usageStats.role.${p.role}`, { defaultValue: p.role })}</Tag>}
-                            {p.excluded && <Tag>{t('usageStats.excluded')}</Tag>}
+                            {p.excluded && <Tag>{t(excludedKey(p.excluded))}</Tag>}
                           </NameLine>
                           <Sub>{p.ws_name || t('usageStats.unnamed', { id: p.business_id })}{p.last_at ? ` · ${tf.formatDate(p.last_at)}` : ''}</Sub>
                         </NameBtn>

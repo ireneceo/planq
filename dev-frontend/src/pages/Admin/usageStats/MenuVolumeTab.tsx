@@ -9,7 +9,7 @@ import EmptyState from '../../../components/Common/EmptyState';
 import PlanQSelect, { type PlanQSelectOption } from '../../../components/Common/PlanQSelect';
 import { apiFetch } from '../../../contexts/AuthContext';
 import { useVisibilityRefresh } from '../../../hooks/useVisibilityRefresh';
-import { Card, CardTitle, Dim, ErrLine, Head, HideNarrow, Hint, Key, LinkBtn, Muted, NARROW, Note, Num, Row, SmallNum, Tag, TitleRow, n } from './kit';
+import { Card, CardTitle, Dim, ErrLine, Head, HideNarrow, Hint, Key, Muted, NARROW, Note, Num, Row, SmallNum, Tag, TitleRow, n, excludedKey, scopeQs, type Scope } from './kit';
 
 interface Made { human: number; ai: number; system: number; unsplit: number }
 interface Touched { human: number; ai: number }
@@ -35,7 +35,7 @@ function dateList(since: string, until: string) {
   return out;
 }
 
-export default function MenuVolumeTab({ days, includeExcluded, onToggleExcluded }: { days: number; includeExcluded: boolean; onToggleExcluded: () => void }) {
+export default function MenuVolumeTab({ days, scope }: { days: number; scope: Scope }) {
   const { t } = useTranslation('admin');
   const [ws, setWs] = useState<number | null>(null);
   const [wsList, setWsList] = useState<Data['workspaces']>([]);
@@ -45,13 +45,13 @@ export default function MenuVolumeTab({ days, includeExcluded, onToggleExcluded 
 
   const load = useCallback(async () => {
     try {
-      const r = await apiFetch(`/api/admin/usage-stats/menus?days=${days}${includeExcluded ? '&include_excluded=1' : ''}${ws ? `&business_id=${ws}` : ''}`);
+      const r = await apiFetch(`/api/admin/usage-stats/menus?days=${days}${scopeQs(scope)}${ws ? `&business_id=${ws}` : ''}`);
       const j = await r.json().catch(() => null);
       if (!r.ok || !j?.success) { setErr(j?.message || `HTTP ${r.status}`); return; }
       setData(j.data); setErr(null);
       if (!ws) setWsList(j.data.workspaces || []); // 고르기 목록은 전체 보기에서 받은 것을 유지
     } finally { setLoading(false); }
-  }, [days, includeExcluded, ws]);
+  }, [days, scope, ws]);
   useEffect(() => { setLoading(true); void load(); }, [load]);
   useVisibilityRefresh(() => { void load(); });
 
@@ -113,14 +113,13 @@ export default function MenuVolumeTab({ days, includeExcluded, onToggleExcluded 
         <TitleRow>
           <CardTitle>
             {t('usageStats.menus.title')}
-            {data?.business && data.business.excluded && <Tag>{t('usageStats.excluded')}</Tag>}
+            {data?.business && data.business.excluded && <Tag>{t(excludedKey(data.business.excluded))}</Tag>}
           </CardTitle>
           <Tools>
             <WsSel>
               <PlanQSelect size="sm" isSearchable isClearable={false} value={wsOptions.find((o) => o.value === String(ws ?? '')) || wsOptions[0]}
                 options={wsOptions} onChange={(o) => setWs(Number((o as PlanQSelectOption)?.value) || null)} />
             </WsSel>
-            {!ws && <LinkBtn type="button" onClick={onToggleExcluded}>{includeExcluded ? t('usageStats.ws.hideExcluded') : t('usageStats.ws.showExcluded')}</LinkBtn>}
           </Tools>
         </TitleRow>
         <Hint>{t('usageStats.menus.hint')}</Hint>

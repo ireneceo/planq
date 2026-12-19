@@ -9,14 +9,14 @@ import { apiFetch } from '../../../contexts/AuthContext';
 import { useDur } from './charts';
 import { Dot } from './OnlineCard';
 import type { PeopleData } from './peopleTypes';
-import { Card, CardTitle, Dim, ErrLine, Head, HideNarrow, Hint, Key, Muted, Num, RowBtn, Sub, Tag, TitleRow, Who } from './kit';
+import { Card, CardTitle, Dim, ErrLine, Head, HideNarrow, Hint, Key, Muted, Num, RowBtn, Sub, Tag, TitleRow, Who, excludedKey, scopeQs, type Scope } from './kit';
 
 const REFRESH_MS = 60 * 1000;
 const SHOW = 100;
 const COLS = 'minmax(0, 2fr) 104px 48px 80px 72px 64px';
 const NARROW_COLS = 'minmax(0, 1fr) 72px 60px';
 
-export default function TodayPeople({ days, includeExcluded, open, onOpen }: { days: number; includeExcluded: boolean; open: number | null; onOpen: (businessId: number) => void }) {
+export default function TodayPeople({ days, scope, open, onOpen }: { days: number; scope: Scope; open: number | null; onOpen: (businessId: number) => void }) {
   const { t } = useTranslation('admin');
   const dur = useDur(t);
   const [data, setData] = useState<PeopleData | null>(null);
@@ -25,11 +25,11 @@ export default function TodayPeople({ days, includeExcluded, open, onOpen }: { d
   const span = days <= 1 ? 7 : days;
 
   const load = useCallback(async () => {
-    const r = await apiFetch(`/api/admin/usage-stats/people?today_only=1&days=${span}${includeExcluded ? '&include_excluded=1' : ''}`);
+    const r = await apiFetch(`/api/admin/usage-stats/people?today_only=1&days=${span}${scopeQs(scope)}`);
     const j = await r.json().catch(() => null);
     if (!r.ok || !j?.success) { setErr(j?.message || `HTTP ${r.status}`); return; }
     setData(j.data); setErr(null);
-  }, [span, includeExcluded]);
+  }, [span, scope]);
   useEffect(() => {
     void load();
     const id = window.setInterval(() => { if (document.visibilityState === 'visible') void load(); }, REFRESH_MS);
@@ -70,6 +70,7 @@ export default function TodayPeople({ days, includeExcluded, open, onOpen }: { d
                   <Dot $s={p.state} />
                   {p.name || t('usageStats.members.noName', { id: p.user_id })}
                   {p.role && <Tag>{t(`usageStats.role.${p.role}`, { defaultValue: p.role })}</Tag>}
+                  {p.excluded && <Tag>{t(excludedKey(p.excluded))}</Tag>}
                 </Key>
                 <Sub>
                   {p.ws_name || t('usageStats.unnamed', { id: p.business_id })}

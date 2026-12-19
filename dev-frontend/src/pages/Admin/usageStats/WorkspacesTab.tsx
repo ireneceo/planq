@@ -12,21 +12,30 @@ import OnlineCard, { type OnlineData } from './OnlineCard';
 import TodayPeople from './TodayPeople';
 import { useDur } from './charts';
 import {
-  Card, CardTitle, Dim, Muted, beforeActive, ErrLine, Head, HideNarrow, Hint, Key, LinkBtn, Note, Num, RowBtn, Stat, StatLabel, StatNum, Stats, Sub, Tag, TitleRow, Who, n, pct,
+  Card, CardTitle, Defs, Dim, Muted, beforeActive, ErrLine, Head, HideNarrow, Hint, Key, LinkBtn, Note, Num, RowBtn, Stat, StatLabel, StatNum, Stats, Sub, Tag, TitleRow, Who, n, pct,
+  excludedKey, scopeQs, sortRows, type Scope, type SortDir,
 } from './kit';
+import SortHead, { nextSort } from './SortHead';
 
 interface WsRow {
-  business_id: number; name: string | null; created_at: string; deleted: boolean; plan: string | null; subscription_status: string | null; excluded: boolean;
+  business_id: number; name: string | null; created_at: string; deleted: boolean; plan: string | null; subscription_status: string | null; excluded: 'exempt' | 'platform_admin' | null;
   active_days: number; visits: number; active_people: number; last_seen_at: string | null;
   members_joined: number; invites_pending: number; members_active_7d: number; stage_done: number; ai_ratio: number | null; ai_work_total: number;
   active_seconds: number; person_days: number; avg_active_seconds: number | null;
 }
-interface Data { days: number; since: string; tracking_started: string | null; active_time_from: string; rows: WsRow[]; total: number }
+interface Data { days: number; since: string; tracking_started: string | null; active_time_from: string; rows: WsRow[]; total: number; excluded_count?: number }
 
 const COLS = 'minmax(0, 2fr) 64px 72px 64px 64px 84px 72px 56px 60px';
 const NARROW_COLS = 'minmax(0, 1fr) 64px 64px 60px';
 
-export default function WorkspacesTab({ days, includeExcluded, onToggleExcluded }: { days: number; includeExcluded: boolean; onToggleExcluded: () => void }) {
+type SortKey = 'name' | 'people' | 'members7' | 'pending' | 'days' | 'last' | 'active' | 'stage' | 'ai' | 'created';
+const SORT_GET: Record<SortKey, (r: WsRow) => string | number | null> = {
+  name: (r) => r.name || '', people: (r) => r.active_people, members7: (r) => r.members_active_7d, pending: (r) => r.invites_pending,
+  days: (r) => r.active_days, last: (r) => r.last_seen_at, active: (r) => r.avg_active_seconds, stage: (r) => r.stage_done, ai: (r) => r.ai_ratio,
+  created: (r) => r.created_at,
+};
+
+export default function WorkspacesTab({ days, scope }: { days: number; scope: Scope }) {
   const { t } = useTranslation('admin');
   const tf = useTimeFormat();   // 날짜는 보는 사람 시간대로(서버 값은 UTC 시각)
   const day = (s: string | null) => (s ? tf.formatDate(s) : '—');
@@ -36,19 +45,23 @@ export default function WorkspacesTab({ days, includeExcluded, onToggleExcluded 
   const [open, setOpen] = useState<number | null>(null);
   const [online, setOnline] = useState<OnlineData | null>(null);
   const dur = useDur(t);
+  const [sort, setSort] = useState<{ key: SortKey; dir: SortDir }>({ key: 'last', dir: 'desc' });
+  const [defsOpen, setDefsOpen] = useState(false);
+  const onSort = (k: SortKey) => setSort((c) => nextSort(c, k, ['name']));
 
   const load = useCallback(async () => {
     try {
-      const r = await apiFetch(`/api/admin/usage-stats/workspaces?days=${days}${includeExcluded ? '&include_excluded=1' : ''}`);
+      const r = await apiFetch(`/api/admin/usage-stats/workspaces?days=${days}${scopeQs(scope)}`);
       const j = await r.json().catch(() => null);
       if (!r.ok || !j?.success) { setErr(j?.message || `HTTP ${r.status}`); return; }
       setData(j.data); setErr(null);
     } finally { setLoading(false); }
-  }, [days, includeExcluded]);
+  }, [days, scope]);
   useEffect(() => { setLoading(true); void load(); }, [load]);
   useVisibilityRefresh(() => { void load(); });
 
-  const rows = useMemo(() => [...(data?.rows || [])].sort((a, b) => (b.last_seen_at || '').localeCompare(a.last_seen_at || '') || b.business_id - a.business_id), [data]);
+  // 기본 = 마지막 접속 최근순. 머리 칸을 누르면 그 칸으로(빈 값은 늘 맨 아래). 요약 숫자는 정렬과 무관.
+  const rows = useMemo(() => sortRows(data?.rows || [], SORT_GET[sort.key], sort.dir), [data, sort]);
   const sum = useMemo(() => {
     const live = rows.filter((r) => !r.deleted);
     return {
@@ -72,9 +85,9 @@ export default function WorkspacesTab({ days, includeExcluded, onToggleExcluded 
       <Note>{data?.tracking_started ? t('usageStats.ws.note', { started: data.tracking_started }) : t('usageStats.ws.noteNoData')}</Note>
       {err && <ErrLine>{err}</ErrLine>}
       <OnlineCard onData={setOnline} />
-      <TodayPeople days={days} includeExcluded={includeExcluded} open={open} onOpen={openFromToday} />
+      <TodayPeople days={days} scope={scope} open={open} onOpen={openFromToday} />
       {/* 그래프는 하루로는 선이 안 된다 — «오늘» 을 골라도 7일로 그린다 */}
-      {data?.tracking_started && <TrendPanel days={Math.max(7, days)} includeExcluded={includeExcluded} />}
+      {data?.tracking_started && <TrendPanel days={Math.max(7, days)} scope={scope} />}
       {loading && !data ? <Dim>{t('usageStats.loading')}</Dim> : !data || rows.length === 0 ? (
         <EmptyState title={t('usageStats.ws.emptyTitle') as string} description={t('usageStats.ws.emptyDesc') as string} />
       ) : (
@@ -90,20 +103,30 @@ export default function WorkspacesTab({ days, includeExcluded, onToggleExcluded 
 
           <Card data-testid="us-ws-table">
             <TitleRow>
-              <CardTitle>{t('usageStats.ws.title', { count: data.total })}</CardTitle>
-              <LinkBtn type="button" onClick={onToggleExcluded}>{includeExcluded ? t('usageStats.ws.hideExcluded') : t('usageStats.ws.showExcluded')}</LinkBtn>
+              <CardTitle>
+                {t('usageStats.ws.title', { count: data.total })}
+                {typeof data.excluded_count === 'number' && <Tag data-testid="us-ws-excluded-count">{t(`usageStats.scope.count_${scope}`, { count: data.excluded_count })}</Tag>}
+              </CardTitle>
+              <LinkBtn type="button" onClick={() => setDefsOpen((v) => !v)} aria-expanded={defsOpen} data-testid="us-ws-defs-toggle">
+                {defsOpen ? t('usageStats.ws.defsHide') : t('usageStats.ws.defsShow')}
+              </LinkBtn>
             </TitleRow>
+            {defsOpen && (
+              <Defs data-testid="us-ws-defs">
+                {(['people', 'members7', 'pending', 'days', 'last', 'active', 'stage', 'ai'] as const).map((k) => <li key={k}>{t(`usageStats.ws.def.${k}`)}</li>)}
+              </Defs>
+            )}
             <Hint>{t('usageStats.ws.hint')}</Hint>
             <Head $cols={COLS} $narrow={NARROW_COLS}>
-              <span>{t('usageStats.ws.colWorkspace')}</span>
-              <Num as="span">{t('usageStats.ws.colPeople')}</Num>
-              <HideNarrow><Num as="span">{t('usageStats.ws.colMembers')}</Num></HideNarrow>
-              <HideNarrow><Num as="span">{t('usageStats.ws.colPending')}</Num></HideNarrow>
-              <Num as="span">{t('usageStats.ws.colDays')}</Num>
-              <HideNarrow><Num as="span">{t('usageStats.ws.colLast')}</Num></HideNarrow>
-              <HideNarrow><Num as="span">{t('usageStats.ws.colActive')}</Num></HideNarrow>
-              <HideNarrow><Num as="span">{t('usageStats.ws.colStage')}</Num></HideNarrow>
-              <Num as="span">{t('usageStats.ws.colAi')}</Num>
+              <SortHead k="name" label={t('usageStats.ws.colWorkspace')} sort={sort} onSort={onSort} />
+              <SortHead k="people" label={t('usageStats.ws.colPeople')} sort={sort} onSort={onSort} right title={t('usageStats.ws.def.people') as string} />
+              <HideNarrow><SortHead k="members7" label={t('usageStats.ws.colMembers')} sort={sort} onSort={onSort} right title={t('usageStats.ws.def.members7') as string} /></HideNarrow>
+              <HideNarrow><SortHead k="pending" label={t('usageStats.ws.colPending')} sort={sort} onSort={onSort} right title={t('usageStats.ws.def.pending') as string} /></HideNarrow>
+              <SortHead k="days" label={t('usageStats.ws.colDays')} sort={sort} onSort={onSort} right title={t('usageStats.ws.def.days') as string} />
+              <HideNarrow><SortHead k="last" label={t('usageStats.ws.colLast')} sort={sort} onSort={onSort} right title={t('usageStats.ws.def.last') as string} /></HideNarrow>
+              <HideNarrow><SortHead k="active" label={t('usageStats.ws.colActive')} sort={sort} onSort={onSort} right title={t('usageStats.ws.def.active') as string} /></HideNarrow>
+              <HideNarrow><SortHead k="stage" label={t('usageStats.ws.colStage')} sort={sort} onSort={onSort} right title={t('usageStats.ws.def.stage') as string} /></HideNarrow>
+              <SortHead k="ai" label={t('usageStats.ws.colAi')} sort={sort} onSort={onSort} right title={t('usageStats.ws.def.ai') as string} />
             </Head>
             {rows.map((r) => (
               <RowBtn key={r.business_id} type="button" $cols={COLS} $narrow={NARROW_COLS} $on={open === r.business_id}
@@ -112,7 +135,7 @@ export default function WorkspacesTab({ days, includeExcluded, onToggleExcluded 
                   <Key $muted={r.deleted} title={label(r)}>
                     {label(r)}
                     {r.deleted && <Tag $tone="red">{t('usageStats.deleted')}</Tag>}
-                    {r.excluded && <Tag>{t('usageStats.excluded')}</Tag>}
+                    {r.excluded && <Tag title={t(`usageStats.excludedWhy.${r.excluded}`, { defaultValue: '' }) as string}>{t(excludedKey(r.excluded))}</Tag>}
                   </Key>
                   <Sub>{t('usageStats.ws.created', { date: day(r.created_at) })}{r.plan ? ` · ${r.plan}` : ''}</Sub>
                 </Who>

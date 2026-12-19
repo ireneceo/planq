@@ -50,3 +50,34 @@ export const SmallNum = styled.small`display: block; font-size: 0.625rem; color:
 export const Muted = styled.span`color: #cbd5e1; font-weight: 400;`;
 /** 활동 시간 시행일 전인가(보는 사람 날짜 기준 — 하루 어긋나도 «기록 전/—» 표기만 다르다) */
 export const beforeActive = (from: string | null | undefined) => !!from && new Date().toISOString().slice(0, 10) < from;
+
+// ─── 보기 범위 · 정렬 (2026-12-19 Irene «제외한 곳도 보기 … 전체보기야? / 소팅도 되게 · 이해되게») ─────────────
+/** 보기 범위 — real = 실고객만(기본) · all = 제외한 곳까지 전체 · excluded = 제외한 곳만. 서버 ?scope= 와 같은 값. */
+export type Scope = 'real' | 'all' | 'excluded';
+export const SCOPES: Scope[] = ['real', 'all', 'excluded'];
+export const scopeQs = (s: Scope) => (s === 'real' ? '' : `&scope=${s}`);
+/** 제외 꼬리표 — 서버가 이유('exempt' | 'platform_admin')를 준다. 옛 값(true)이면 그냥 «제외». */
+export const excludedKey = (v: unknown) => (v === 'exempt' || v === 'platform_admin' ? `usageStats.excludedReason.${v}` : 'usageStats.excluded');
+
+export type SortDir = 'asc' | 'desc';
+export type SortVal = string | number | null | undefined;
+/** 앞단 정렬(서버 500줄 상한 안) — 빈 값(null·'')은 방향과 상관없이 맨 아래. 같으면 원래 순서. */
+export function sortRows<T>(rows: T[], get: (r: T) => SortVal, dir: SortDir): T[] {
+  const empty = (v: SortVal) => v === null || v === undefined || v === '';
+  return rows.map((r, i) => ({ r, i, v: get(r) })).sort((a, b) => {
+    if (empty(a.v) || empty(b.v)) return empty(a.v) === empty(b.v) ? a.i - b.i : empty(a.v) ? 1 : -1;
+    const c = typeof a.v === 'number' && typeof b.v === 'number' ? a.v - b.v : String(a.v).localeCompare(String(b.v), undefined, { numeric: true });
+    return (dir === 'asc' ? c : -c) || a.i - b.i;
+  }).map((x) => x.r);
+}
+
+/** 정렬되는 머리 칸 — 누르면 그 칸으로(처음엔 desc, 다시 누르면 뒤집음). */
+export const SortBtn = styled.button<{ $on: boolean; $right?: boolean }>`
+  display: inline-flex; align-items: center; gap: 2px; width: 100%; justify-content: ${(p) => (p.$right ? 'flex-end' : 'flex-start')};
+  background: none; border: none; padding: 2px 0; margin: 0; font: inherit; font-size: 0.6875rem; cursor: pointer; white-space: nowrap;
+  color: ${(p) => (p.$on ? '#0f172a' : '#94a3b8')}; font-weight: ${(p) => (p.$on ? 700 : 500)};
+  &:hover { color: #0f172a; }
+  &:focus-visible { outline: 2px solid #14b8a6; outline-offset: 1px; border-radius: 4px; }
+`;
+export const Defs = styled.ul`margin: 0 0 10px; padding-left: 18px; font-size: 0.75rem; color: #475569; line-height: 1.6;
+  li { margin: 0; } b { color: #0f172a; font-weight: 600; }`;

@@ -14,7 +14,9 @@ import AiTab from './usageStats/AiTab';
 import DailyTab from './usageStats/DailyTab';
 import MenuVolumeTab from './usageStats/MenuVolumeTab';
 import MessengerTab from './usageStats/MessengerTab';
-import { SelWrap } from './usageStats/kit';
+import { SelWrap, SCOPES, type Scope } from './usageStats/kit';
+import { SegmentedToggle, SegmentedBtn } from '../../components/Common/segmentedToggle';
+import styled from 'styled-components';
 
 type TabKey = 'workspaces' | 'daily' | 'menus' | 'funnel' | 'ai' | 'messenger';
 const TABS: TabKey[] = ['workspaces', 'daily', 'menus', 'funnel', 'ai', 'messenger'];
@@ -29,7 +31,16 @@ export default function AdminUsageStatsPage() {
   const raw = params.get('tab') as TabKey | null;
   const tab: TabKey = raw && TABS.includes(raw) ? raw : 'workspaces';
   const [daysBy, setDaysBy] = useState<Record<TabKey, number>>(DEFAULT_DAYS);
-  const [includeExcluded, setIncludeExcluded] = useState(false);
+  // 보기 범위 — 페이지 머리 한 곳(요약 숫자·오늘 접속·그래프·표가 다 같이 바뀐다). 주소 ?scope= 에 남겨 새로고침·링크에 유지.
+  //   흐름·AI·메신저 탭은 설계상 늘 실고객 기준이라 고르는 칸을 세우지 않는다.
+  const rawScope = params.get('scope') as Scope | null;
+  const scope: Scope = rawScope && SCOPES.includes(rawScope) ? rawScope : 'real';
+  const scoped = tab === 'workspaces' || tab === 'daily' || tab === 'menus';
+  const setScope = (s: Scope) => {
+    const next = new URLSearchParams(params);
+    if (s === 'real') next.delete('scope'); else next.set('scope', s);
+    setParams(next, { replace: true });
+  };
   const days = daysBy[tab];
 
   const options: PlanQSelectOption[] = DAY_OPTIONS[tab].map((d) => ({ value: String(d), label: (d === 1 ? t('usageStats.todayOption') : t('usageStats.lastDays', { count: d })) as string }));
@@ -43,22 +54,39 @@ export default function AdminUsageStatsPage() {
     <PageShell
       title={t('usageStats.title') as string}
       actions={tab === 'messenger' ? undefined : (   // 메신저 탭은 달 단위(탭 안 이 달/지난 달)
+        <Actions>
+        {scoped && (
+          <SegmentedToggle role="group" aria-label={t('usageStats.scope.label') as string} data-testid="us-scope">
+            {SCOPES.map((s) => (
+              <SegmentedBtn key={s} type="button" $active={scope === s} aria-pressed={scope === s} onClick={() => setScope(s)} data-testid={`us-scope-${s}`}>
+                {t(`usageStats.scope.${s}`)}
+              </SegmentedBtn>
+            ))}
+          </SegmentedToggle>
+        )}
         <SelWrap>
           <PlanQSelect size="sm" isSearchable={false} isClearable={false}
             value={options.find((o) => o.value === String(days))} options={options}
             onChange={(o) => setDaysBy((p) => ({ ...p, [tab]: Number((o as PlanQSelectOption)?.value) || DEFAULT_DAYS[tab] }))} />
         </SelWrap>
+        </Actions>
       )}
     >
       <Tabs>
         {TABS.map((k) => <Tab key={k} active={tab === k} onClick={() => go(k)}>{t(`usageStats.tab.${k}`)}</Tab>)}
       </Tabs>
-      {tab === 'workspaces' && <WorkspacesTab days={days} includeExcluded={includeExcluded} onToggleExcluded={() => setIncludeExcluded((v) => !v)} />}
-      {tab === 'daily' && <DailyTab days={days} includeExcluded={includeExcluded} onToggleExcluded={() => setIncludeExcluded((v) => !v)} />}
-      {tab === 'menus' && <MenuVolumeTab days={days} includeExcluded={includeExcluded} onToggleExcluded={() => setIncludeExcluded((v) => !v)} />}
+      {scoped && <ScopeHint data-testid="us-scope-hint">{t(`usageStats.scope.hint_${scope}`)}</ScopeHint>}
+      {tab === 'workspaces' && <WorkspacesTab days={days} scope={scope} />}
+      {tab === 'daily' && <DailyTab days={days} scope={scope} />}
+      {tab === 'menus' && <MenuVolumeTab days={days} scope={scope} />}
       {tab === 'funnel' && <FunnelTab days={days} />}
       {tab === 'ai' && <AiTab days={days} />}
       {tab === 'messenger' && <MessengerTab />}
     </PageShell>
   );
 }
+
+const Actions = styled.div`display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end;`;
+// 무엇을 보고 있는지·«제외» 가 무엇인지 한 줄 — 옛 «제외한 곳도 보기» 링크는 뜻이 안 보였다(Irene «전체보기야?»).
+const ScopeHint = styled.p`margin: 10px 0 12px; padding: 8px 12px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px;
+  font-size: 0.75rem; color: #475569; line-height: 1.5;`;
