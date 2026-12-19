@@ -3,6 +3,12 @@
 ## 현재 작업 상태
 **마지막 업데이트:** 2026-12-19 (방 cfbfe573 · 이어지는 업무(바통) 1차 구현)
 
+### 🕓 나중에 — SNS 자동 운영(S1~S4) 운영 배포 뒤 Irene 열쇠 넣기 · 상황판 정기 일 등록 (방 881df350 · 2026-12-19 · [Opus] 구현 · Fable 설계 F1~F5 → 완료 검증 1차 FAIL → 재판정 PASS · 6b14f08d8·337cf3554·38ac05748·05e7463c6·326732b4d)
+- 된 것(dev): 도움말↔영상 연결 · 주 2회 리듬(화·목 10시, 첫 4주 주 3) · «SNS 발송 > 자동 운영» 한 화면(6칸·[모두 멈추기]·다음에 나갈 것·주간 계획 표) · 상황판 열쇠 문 /api/content-supply · 지문·품질 기록·자동 승인 문 하나·민감 보류·글 자동 공개 · 상황판 쪽 실행기 scripts/content-supply/supply.js · 열쇠 넣기 scripts/set-content-key.sh.
+- 운영 배포 뒤 Irene(이 방에서 안내): ① 운영 관리자 «SNS 발송 > 자동 운영 > ① 계획» [새 열쇠] → 64자 값 한 번 보임 ② 개발서버 터미널 `bash /opt/planq/scripts/set-content-key.sh`(값 숨김 입력 · 끝에 HTTP 200) ③ 유튜브 [다시 연결] 1회(재생목록 권한) ④ 화면 켜기 확인창 3개.
+- 상황판 정기 일(서버 방 몫 · ~/dev-server): 매시 정각 `node /opt/planq/scripts/content-supply/supply.js due` — exit 0 이면 계획 방 열기 · 3 이면 안 엶 · 1 이면 빨강. 순서는 scripts/content-supply/README.md.
+- 다음 할 일(Fable 비차단): 보이지 않는 글자만으로 된 글 거절 · supplyPlan.save 동시 첫 저장 500→409 · week_start YYYY-MM-DD · 하니스 23 에 HTTP 저장→assignUpcoming · 운영 req.ip 허용 판정 확인(틀려도 닫힘). S6 재생목록·주간 보고 · S7 반응 지표.
+
 ### ✅ 완료: 이어지는 업무(바통) 1차 (방 cfbfe573 · 2026-12-19 · [Opus] · Irene «권고대로»(가·가·가) · D59 · Fable 완료 검증 PASS)
 - 서버 bc0273693 + 화면·잠금 고침 커밋(아래). 앞 업무가 끝나면 다음 담당자에게 «○○님이 ‹앞›을 끝냈습니다 · 이제 시작할 수 있습니다» 1통 + 상세 위 띠 [결과 보기] · 흐름 줄(폰 세로·넓은 폭 가로) · 목록 칩(앞 업무 대기 중/시작 가능/순서 어긋남) · 아침 요약 어긋남 한 줄 · AI 도구.
 - 검증: check-task-baton 51/51 · 경합(반대 방향 동시 걸기 20/20 정상 · 같은 연결 동시 10/10 성공 — 고치기 전 Fable 실측 1/20 순환·8/10 409) · `--suite baton` 0 실패(3폭) · `--suite tenant` 0 · guard 95/96 · health 107/107 · build EXIT 0.
