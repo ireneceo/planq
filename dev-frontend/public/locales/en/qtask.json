@@ -1934,5 +1934,23 @@
       "baton_self": "A task can't follow itself.",
       "not_found": "Task not found."
     }
+  },
+  "rowAck": {
+    "label": "Acknowledge request — let the requester know you saw it",
+    "what": "Acknowledge request",
+    "errAlready": "Already acknowledged"
+  },
+  "rowSubmit": {
+    "iconLabel": "Send for review",
+    "title": "Send for review",
+    "titleResubmit": "Send for review again",
+    "to": "Reviewers",
+    "loading": "Loading…",
+    "client": "Client",
+    "clientWithMail": "Client · {{email}}",
+    "hint": "Reviewers will be notified, and any approvals already given will need to be given again.",
+    "noteLabel": "Note (optional)",
+    "send": "Send",
+    "cancel": "Cancel"
   }
 }

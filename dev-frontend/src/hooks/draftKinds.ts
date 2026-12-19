@@ -19,7 +19,7 @@ export const DRAFT_KINDS = {
   'task-comment-edit': { ttlMs: 7 * DAY, mode: 'edit', owners: ['components/QTask/TaskDetailDrawer.tsx'] },
   'task-revision-note': { ttlMs: 7 * DAY, mode: 'append', owners: ['components/QTask/TaskDetailDrawer.tsx'] },
   'task-approve-note': { ttlMs: 7 * DAY, mode: 'append', owners: ['components/QTask/TaskDetailDrawer.tsx'] },
-  'task-submit-note': { ttlMs: 7 * DAY, mode: 'append', owners: ['components/QTask/TaskDetailDrawer.tsx'] },
+  'task-submit-note': { ttlMs: 7 * DAY, mode: 'append', owners: ['components/QTask/TaskDetailDrawer.tsx', 'components/QTask/SubmitReviewDialog.tsx'] },
   'task-hold-reason': { ttlMs: 7 * DAY, mode: 'append', owners: ['components/QTask/TaskDetailDrawer.tsx'] },
   // 업무 설명·결과물 — 서버로 못 보낸 채 떠난 값(반복 업무 설명 = 적용 범위를 물어야 함 · 창 닫기·새로고침 백업).
   //   원문(base)이 그 사이 바뀌면 버린다(D-C1d). 반복 업무 설명이 남아 있으면 로그아웃 전에 확인한다(LeaveDecisionGuard).

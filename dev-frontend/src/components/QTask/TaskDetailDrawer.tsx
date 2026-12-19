@@ -22,6 +22,8 @@ import { keepaliveJson } from '../../services/keepaliveFetch';
 import { draftStorageKey, readDraftRecord, writeDraftRecord, clearDraftRecord } from '../../services/draftStore';
 import { formatDate } from '../../utils/dateFormat';
 import { reviewerSeenSuffix, revisionSeenText } from './reviewSeen';
+import { SUBMIT_FROM } from './popoutQuickAction';
+import { TASK_SUBMIT_OPEN_EVENT } from './useRowSubmit';
 import { onSocket } from '../../services/socket';
 import CalendarPicker from '../Common/CalendarPicker';
 import SingleDateField from '../Common/SingleDateField';
@@ -506,6 +508,16 @@ const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
   const revealActions = () => {
     window.requestAnimationFrame(() => actionSectionRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }));
   };
+  // 목록 행의 «확인 요청 보내기» 를 이 업무가 열려 있을 때 누르면 작은 창 대신 여기 칸을 편다(useRowSubmit) —
+  //   편집기에 아직 저장 안 된 결과물이 있으면 이 칸의 보내기가 같이 싣는다.
+  useEffect(() => {
+    const on = (e: Event) => {
+      if ((e as CustomEvent<{ taskId?: number }>).detail?.taskId !== taskId) return;
+      setSubmitOpen(true); revealActions();
+    };
+    window.addEventListener(TASK_SUBMIT_OPEN_EVENT, on);
+    return () => window.removeEventListener(TASK_SUBMIT_OPEN_EVENT, on);
+  }, [taskId]);
   // #466 — 사유를 비운 수정 요청의 «위 댓글 참고» 를 누르면 그 댓글로 데려가 잠깐 테두리를 켠다
   const [flashCommentId, setFlashCommentId] = useState<number | null>(null);
   const jumpToComment = (id: number) => {
@@ -1726,7 +1738,11 @@ const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
           const ackAvailable = iAmAssignee && dStatus === 'task_requested';
           const resumeFromRevision = iAmAssignee && detailTask.status === 'revision_requested' && reviewers.length === 0;
           const startAvailable = iAmAssignee && !ackAvailable && (detailTask.status === 'not_started' || detailTask.status === 'waiting' || resumeFromRevision);
-          const submitAvailable = iAmAssignee && reviewers.length > 0 && (detailTask.status === 'in_progress' || detailTask.status === 'revision_requested');
+          // ★ 2026-12-19 (Irene «진행안했어도 확인요청 보낼 수 있어야» · docs/TASK_ROW_QUICK_REVIEW_DESIGN.md §3) — 시작 전·진행대기에서도.
+          //   서버(submitReview)는 원래 받았다. 미확인 요청이면 확인이 먼저(ackAvailable) — 보내기가 확인을 대신하지 않는다.
+          //   집합은 목록 행과 같다(popoutQuickAction.SUBMIT_FROM).
+          const submitAvailable = iAmAssignee && !ackAvailable && reviewers.length > 0 && SUBMIT_FROM.includes(detailTask.status);
+          const SubmitOpenTone = startAvailable ? ActionSecondary : ActionPrimary;   // 시작 전·진행대기: [진행 시작] 이 주 버튼
           const cancelReviewAvailable = iAmAssignee && detailTask.status === 'reviewing';
           const completeSimple = iAmAssignee && reviewers.length === 0 && detailTask.status === 'in_progress';
           // ★ 2026-09-12 (Irene) — 승인완료(done_feedback) 단계 부활. 컨펌이 끝나도 자동으로 닫지 않고
@@ -2626,9 +2642,9 @@ const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
                     </RevisionRow>
                   </RevisionForm>
                 ) : (
-                  <ActionPrimary onClick={() => setSubmitOpen(true)} disabled={actionBusy} data-testid="task-submit-open">
+                  <SubmitOpenTone onClick={() => setSubmitOpen(true)} disabled={actionBusy} data-testid="task-submit-open">
                     {detailTask.status === 'revision_requested' ? t('detail.actions.resubmitReview', 'Resubmit after revision') : t('detail.actions.submitReview', 'Submit for review')}
-                  </ActionPrimary>
+                  </SubmitOpenTone>
                 ))}
                 {cancelReviewAvailable && <ActionSecondary onClick={actCancelReview} disabled={actionBusy}>{t('detail.actions.cancelReview', 'Cancel review request')}</ActionSecondary>}
                 {completeSimple && <ActionPrimary onClick={actComplete} disabled={actionBusy}>{t('detail.actions.completeSimple', 'Mark complete')}</ActionPrimary>}
@@ -3206,11 +3222,15 @@ const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
                 <ActionPrimary key="start" onClick={actStart} disabled={actionBusy} data-testid="task-footer-start">
                   {resumeFromRevision ? t('detail.footer.resume', '다시 진행하기') : t('detail.footer.start', '진행 시작하기')}
                 </ActionPrimary>);
-              if (submitAvailable) footerActions.push(
-                <ActionPrimary key="submit" disabled={actionBusy} data-testid="task-footer-submit"
+              if (submitAvailable) {
+                // 시작 전·진행대기에선 [진행 시작하기] 가 주 버튼, 확인 요청은 보조(2026-12-19 설계 §3)
+                const SubmitTone = startAvailable ? ActionSecondary : ActionPrimary;
+                footerActions.push(
+                <SubmitTone key="submit" disabled={actionBusy} data-testid="task-footer-submit"
                   onClick={() => { if (submitOpen || submitNote) void submitReviewWithNote(); else { setSubmitOpen(true); revealActions(); } }}>
                   {isResubmit ? t('detail.footer.resubmit', '재확인 요청하기') : t('detail.footer.submit', '확인 요청하기')}
-                </ActionPrimary>);
+                </SubmitTone>);
+              }
               if (completeSimple) footerActions.push(
                 <ActionPrimary key="complete" onClick={actComplete} disabled={actionBusy} data-testid="task-footer-complete">{t('detail.footer.complete', '완료 처리하기')}</ActionPrimary>);
               if (completeFinal) footerActions.push(

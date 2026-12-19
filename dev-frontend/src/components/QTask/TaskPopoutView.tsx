@@ -68,7 +68,8 @@ import { listSeenSuffix } from './reviewSeen';
 import { getRoles, primaryPerspective } from '../../utils/taskRoles';
 import TagChips, { type TaskTagLite } from './TagChips';
 import TagQuickMenu from './TagQuickMenu';
-import { quickActionFor } from './popoutQuickAction';
+import { quickActionFor, rowAckPending } from './popoutQuickAction';
+import { useRowSubmit } from './useRowSubmit';
 import { useQuickAction } from './useQuickAction';   // 행 퀵액션 실행(낙관 반영·행 단위 잠금)
 import { useTaskTagDict } from './useTaskTagDict';
 import TagManageModal from './TagManageModal';
@@ -341,6 +342,7 @@ const TaskPopoutView: React.FC<TaskPopoutViewProps> = ({ pinSlot, embedded }) =>
   // 얹힌 화면은 주인의 상세(주소 ?task= 싱크·재클릭 토글)로 연다 — 이 창의 상세를 따로 띄우지 않는다.
   const handleRow = (id: number) => (embedded ? embedded.onOpenTask(id) : setSelectedId((prev) => (prev === id ? null : id)));
   const activeId = embedded ? embedded.activeId : selectedId;
+  const { requestSubmit, submitDialog } = useRowSubmit({ openDetailId: activeId ?? null, onSent: () => { void silentLoad(); } });
 
   // 우선순위 번호 버튼은 팝아웃에서 내렸다(2026-10-12 — 끌어 옮기는 «내 순서» 로 대체, priority_order 데이터·메인 번호는 그대로).
 
@@ -646,7 +648,7 @@ const TaskPopoutView: React.FC<TaskPopoutViewProps> = ({ pinSlot, embedded }) =>
               const color = STATUS_COLOR[code] || STATUS_COLOR.not_started;
               const role = primaryPerspective(getRoles(tk, myId));
               const rc = Number(tk.reviewer_count ?? 0) || 0;
-              const qa = quickActionFor(tk.status, rc, tk.assignee_id === myId);
+              const qa = quickActionFor(tk.status, rc, tk.assignee_id === myId, rowAckPending(tk, myId));
               const busy = busyIds.has(tk.id);
               // 시간 측정 상태 — 상세(TaskFocusBar)와 **같은 판정·같은 숫자**를 쓴다(hooks/useFocusControl).
               const focusState = focus.stateFor(tk);
@@ -669,7 +671,7 @@ const TaskPopoutView: React.FC<TaskPopoutViewProps> = ({ pinSlot, embedded }) =>
                 >
                   <RowInner>
                     <RowLead>
-                      <PopoutQuickAction taskId={tk.id} qa={qa} busy={busy} onAction={(id, action) => runAction(id, `/${action}`)} onOpenDetail={handleRow} />
+                      <PopoutQuickAction taskId={tk.id} qa={qa} busy={busy} onAction={(id, action) => runAction(id, `/${action}`)} onSubmit={(id) => requestSubmit(id, tk.title, tk.status)} />
                     </RowLead>
                     {/* 내 순서 손잡이 — 우선순위 번호가 비운 자리. ★ RowMain(button) **밖 형제**(button-in-button 금지).
                         끌 수 있는 보기에서는 모든 행에 칸을 남긴다(완료 행은 빈 칸) — 제목 좌측선이 안 흔들리게. */}
@@ -774,6 +776,7 @@ const TaskPopoutView: React.FC<TaskPopoutViewProps> = ({ pinSlot, embedded }) =>
         )}
 
       </Body>
+      {submitDialog}
 
       {!embedded && selectedId !== null && (
         <TaskDetailDrawer

@@ -129,3 +129,10 @@ paths:
 > - 순서 어긋남은 막지 않는다 — 아침 요약에 한 줄(앞 담당자 + 프로젝트 책임자 · 연결당 최대 3일 · 앞이 끝나면 다시 0).
 > - 고객 응답엔 `baton_*` 없음(`taskClientView`) · 화면 `components/QTask/baton/`(흐름 줄·고르기·칩) · 회귀 `node dev-backend/scripts/check-task-baton.js`(실 HTTP 51항목 · 장부 대조군).
 > - 2차(아직): 템플릿 «순서대로 넘기기» 묶음 · 날짜 밀기 제안 · 일정 선 · «넘겨받은 업무» 묶음.
+
+> **업무 목록 앞자리 — 요청 확인 체크 · 행에서 확인요청 · 진행 없이 확인요청 (2026-12-19, Irene «요청확인이 오면 … 확인했다는 체크 … 우측패널을 매번 안눌러도 … 진행안했어도 확인요청» → «권고대로» · Fable 설계 `docs/TASK_ROW_QUICK_REVIEW_DESIGN.md` · D63)**
+> - 판정은 **`components/QTask/popoutQuickAction.quickActionFor(status, rc, isAssignee, ackPending)` 한 곳** — 팝아웃·메인 표·폰 행이 같이 쓴다. `ackPending = rowAckPending(task, me)`(확인필요 ① 술어 + source≠manual).
+>   미확인 요청은 컨펌자 유무와 관계없이 **먼저** 'ack'(동그란 체크 · `/ack` 한 번 · 확인창 없음). 'submit' 은 `SUBMIT_FROM`(시작 전·진행대기·진행 중·수정요청) — 상세 `submitAvailable` 도 같은 집합(+ 미확인이면 확인이 먼저).
+> - 행의 보내기는 **작은 확인창 `SubmitReviewDialog`**(컨펌자 이름·고객이면 주소 · 남길 말 = 상세와 같은 초안 `task-submit-note` · body 안 실음). 같은 업무 상세가 열려 있으면 `useRowSubmit` 이 창 대신 상세 칸을 편다(`pq:task-submit-open`) — 저장 안 된 결과물이 빠지지 않게.
+> - 확인 중(reviewing)은 표시만(다시 보내면 승인 초기화). 컨펌자 있는 업무엔 완료 체크 없음(2026-08-24) 그대로. 표 행은 체크 폭(15px)에 맞춘 작은 모양(`TableAckBtn`·`TableSubmitBtn`).
+> - 회귀 `node scripts/check-row-quick-action.js`(판정표 20 · QA_CONTROL=1 옛 판정 대조군) · `node dev-backend/scripts/check-task-row-quick.js`(실 HTTP 13).

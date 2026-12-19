@@ -1,10 +1,10 @@
-// 팝아웃 행의 **퀵액션** (완료 체크 / 되돌리기 / 확인요청 신호 / 확인 중)
+// 팝아웃 행의 **퀵액션** (요청 확인 / 완료 체크 / 되돌리기 / 확인요청 보내기 / 확인 중)
 //   TaskPopoutView 에서 뺐다 — 그 파일이 god-file 선(800줄)을 넘었고, 이 조각은 그 자체로 완결이다.
 //   동작·문구·주석은 옮기기 전과 같다(행동 무변경 리팩터).
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import type { QuickAction } from './popoutQuickAction';
-import { Slot, Spin, CheckBtn, CheckIcon, SubmitBtn, SendIcon, WaitDot } from './TaskPopoutView.styles';
+import { Slot, Spin, CheckBtn, CheckIcon, SubmitBtn, SendIcon, WaitDot, AckBtn, AckIcon } from './TaskPopoutView.styles';
 
 interface Props {
   taskId: number;
@@ -12,12 +12,12 @@ interface Props {
   busy: boolean;
   /** 워크플로 액션 실행 — **이름만** 넘긴다(경로 조립은 호출부).
    *  여기 '/complete' 같은 문자열을 두면 SPA 라우트 링크 검사기가 죽은 링크로 읽는다. */
-  onAction: (taskId: number, action: 'complete' | 'revert-status') => void;
-  /** 상세 열기 — 확인 요청은 여기서 바로 보내지 않는다(운영 #280) */
-  onOpenDetail: (taskId: number) => void;
+  onAction: (taskId: number, action: 'complete' | 'revert-status' | 'ack') => void;
+  /** 확인요청 보내기 — 작은 확인창을 연다(SubmitReviewDialog). 2026-12-19 #280 을 바꿈(DECISIONS D63). */
+  onSubmit: (taskId: number) => void;
 }
 
-const PopoutQuickAction: React.FC<Props> = ({ taskId, qa, busy, onAction, onOpenDetail }) => {
+const PopoutQuickAction: React.FC<Props> = ({ taskId, qa, busy, onAction, onSubmit }) => {
   const { t } = useTranslation('qtask');
     // 체크/해제는 낙관적으로 이미 뒤집혀 있다 — 스피너로 덮으면 **즉시 반영을 도로 감춘다**.
     //   나머지(제출 등)는 서버 판정을 기다려야 하므로 종전대로 스피너를 보인다.
@@ -56,19 +56,27 @@ const PopoutQuickAction: React.FC<Props> = ({ taskId, qa, busy, onAction, onOpen
             title={t('popout.act.lockedTip', '컨펌으로 완료됨 — 되돌리기는 상세에서')}
           ><CheckIcon /></CheckBtn>
         );
+      case 'ack':
+        // 받은 요청 «확인했어요» — 한 번에 처리(되돌릴 것이 없고 요청자에게 앱 알림만 간다 · 설계 §1).
+        return (
+          <AckBtn
+            type="button" disabled={locked}
+            data-testid="task-row-ack"
+            aria-label={t('rowAck.label', '요청 확인 — 눌러서 확인했다고 알리기')}
+            title={t('rowAck.label', '요청 확인 — 눌러서 확인했다고 알리기')}
+            onClick={() => onAction(taskId, 'ack')}
+          ><AckIcon /></AckBtn>
+        );
       case 'submit':
-        // ★ 여기서 **바로 보내지 않는다** (운영 #280: "팝아웃 테스크에 나오는 보내는 아이콘은 뭐야?
-        //   기존 Q task 리스트에 없는 기능은 따로 추가하기에 통일성이나 혼란이 있어서 조심해야 할 것
-        //   같아. 그냥 패널열고 보내면 될 것 같은데").
-        //   아이콘은 남긴다 — "이 업무는 확인 요청이 필요하다" 는 **신호**는 목록에서 보여야 한다.
-        //   다만 누르면 상세를 열고, 보내는 것은 메인 Q task 와 같은 자리(상세)에서 한다.
+        // ★ 2026-12-19 — 상세를 열지 않고 작은 확인창에서 보낸다(Irene «우측패널을 매번 안눌러도» · 설계 §2).
+        //   옛 #280 «패널 열고 보내면» 의 걱정은 «팝아웃에만 있는 기능» 이었다 → 메인 표·폰 행에도 같은 아이콘.
         return (
           <SubmitBtn
             type="button" disabled={locked}
             data-testid="task-popout-submit-review"
-            aria-label={t('popout.act.needSubmit', '확인 요청이 필요해요 — 눌러서 상세에서 보내기')}
-            title={t('popout.act.needSubmit', '확인 요청이 필요해요 — 눌러서 상세에서 보내기')}
-            onClick={() => onOpenDetail(taskId)}
+            aria-label={t('rowSubmit.iconLabel', '확인 요청 보내기')}
+            title={t('rowSubmit.iconLabel', '확인 요청 보내기')}
+            onClick={() => onSubmit(taskId)}
           ><SendIcon /></SubmitBtn>
         );
       case 'reviewing':

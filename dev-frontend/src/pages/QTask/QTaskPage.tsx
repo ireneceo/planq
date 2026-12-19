@@ -13,7 +13,9 @@ import { escapeConsumedByOverlay } from '../../hooks/useEscapeStack';
 import { createTaskTag } from '../../components/QTask/createTaskTag';
 import { useTranslation } from 'react-i18next';
 import AutoSaveField, { type AutoSaveHandle } from '../../components/Common/AutoSaveField';
-import { quickActionFor } from '../../components/QTask/popoutQuickAction';   // 체크박스 노출 규칙 — 팝아웃과 단일 원천
+import { quickActionFor, rowAckPending } from '../../components/QTask/popoutQuickAction';
+import { useRowSubmit } from '../../components/QTask/useRowSubmit';   // 행에서 확인요청 — 작은 확인창(2026-12-19)
+import { AckBtn as PopAckBtn, AckIcon, SubmitBtn as PopSubmitBtn, SendIcon as RowSendIcon } from '../../components/QTask/TaskPopoutView.styles';   // 체크박스 노출 규칙 — 팝아웃과 단일 원천
 import { useAuth } from '../../contexts/AuthContext';
 import { useTabActive } from '../../contexts/TabActiveContext';
 import { joinRoom, leaveRoom, onSocket, getSocket } from '../../services/socket';
@@ -1204,6 +1206,25 @@ const QTaskPage:React.FC=()=>{
     else changeStatus(task.id,'completed');
   };
   const completeBlocked=(status?:string)=>status==='on_hold'||status==='external_review';
+  // ★ 2026-12-19 (Irene «요청확인이 오면 … 확인했다는 체크 · 우측패널을 매번 안눌러도» · docs/TASK_ROW_QUICK_REVIEW_DESIGN.md)
+  //   행 앞자리 «요청 확인»(/ack, 확인창 없음) · «확인 요청 보내기»(작은 확인창). 판정은 팝아웃과 같은 quickActionFor.
+  const[ackBusyId,setAckBusyId]=useState<number|null>(null);
+  const ackRequest=async(task:TaskRow)=>{
+    if(ackBusyId!==null)return;
+    setAckBusyId(task.id);
+    try{
+      const r=await apiFetch(`/api/tasks/${task.id}/ack`,{method:'POST'});
+      if(!r.ok){ reportSaveFail(t('rowAck.what','요청 확인') as string, r.status); }
+      else{
+        const now=new Date().toISOString();
+        setAllTasks(prev=>prev.map(x=>x.id!==task.id?x:{...x,request_ack_at:now,status:x.status==='not_started'?'waiting':x.status}));
+        try{ window.dispatchEvent(new CustomEvent('inbox:refresh')); }catch{ /* noop */ }
+      }
+      await load();
+    }catch{ /* 네트워크 — 다음 읽기에서 맞춘다 */ }
+    finally{ setAckBusyId(null); }
+  };
+  const{requestSubmit,submitDialog}=useRowSubmit({openDetailId:detailTaskId,onSent:()=>{ void load(); }});
 
   const handleSort=(key:SortKey)=>{
     if(effSortKey===key)setSortDir(d=>d==='asc'?'desc':'asc');
@@ -2245,7 +2266,7 @@ const QTaskPage:React.FC=()=>{
                   {isPhone?(()=>{
                     // 폰 — 팝아웃 행 모양(components/QTask/PhoneTaskRow). 판정·동작은 표 행과 같은 함수를 쓴다:
                     //   체크 노출 quickActionFor · 완료 toggleComplete(해제 = 진행 중 + 진행률 0) · 보류 막기 completeBlocked · 재클릭 토글.
-                    const qa=quickActionFor(task.status,(task.reviewers||[]).length,task.assignee_id===myId);
+                    const qa=quickActionFor(task.status,(task.reviewers||[]).length,task.assignee_id===myId,rowAckPending(task,myId));
                     const dueStr=(task.due_date||'').slice(0,10);
                     const lateDays=isDelayed&&dueStr?Math.floor((new Date(todayStr).getTime()-new Date(dueStr).getTime())/86400000):0;
                     const relation=scope==='workspace'
@@ -2289,7 +2310,9 @@ const QTaskPage:React.FC=()=>{
                           )}
                         </>}
                         trailing={showFocusCol?<TaskRowFocusButton focus={focus} task={task} />:null}
-                        onAction={()=>toggleComplete(task)}
+                        onAction={(a)=>{ if(a==='ack')void ackRequest(task); else toggleComplete(task); }}
+                        onSubmit={()=>requestSubmit(task.id,task.title,task.status)}
+                        busy={ackBusyId===task.id}
                         onOpen={()=>{ if(detailTaskId===task.id){closeDetail();return;} openDetail(task.id); }}
                       />
                     );
@@ -2365,7 +2388,25 @@ const QTaskPage:React.FC=()=>{
                             · reviewing / 제출 대기  → 체크박스 없음 (재제출은 승인을 리셋한다)
                           자리는 항상 차지한다 — 안 그리면 제목 좌측선이 행마다 어긋난다. */}
                       {(()=>{
-                        const qa=quickActionFor(task.status,(task.reviewers||[]).length,task.assignee_id===myId);
+                        const qa=quickActionFor(task.status,(task.reviewers||[]).length,task.assignee_id===myId,rowAckPending(task,myId));
+                        if(qa==='ack'){
+                          return (
+                            <TableAckBtn type="button" data-testid="task-row-ack" disabled={ackBusyId===task.id}
+                              aria-label={t('rowAck.label','요청 확인 — 눌러서 확인했다고 알리기') as string}
+                              title={t('rowAck.label','요청 확인 — 눌러서 확인했다고 알리기') as string}
+                              onClick={e=>{ e.stopPropagation(); void ackRequest(task); }}
+                              onMouseDown={e=>e.stopPropagation()}><AckIcon /></TableAckBtn>
+                          );
+                        }
+                        if(qa==='submit'){
+                          return (
+                            <TableSubmitBtn type="button" data-testid="task-popout-submit-review"
+                              aria-label={t('rowSubmit.iconLabel','확인 요청 보내기') as string}
+                              title={t('rowSubmit.iconLabel','확인 요청 보내기') as string}
+                              onClick={e=>{ e.stopPropagation(); requestSubmit(task.id,task.title,task.status); }}
+                              onMouseDown={e=>e.stopPropagation()}><RowSendIcon /></TableSubmitBtn>
+                          );
+                        }
                         if(qa==='complete'||qa==='uncheck'){
                           return (
                             <TaskCheck type="checkbox" checked={task.status==='completed'}
@@ -2972,6 +3013,7 @@ const QTaskPage:React.FC=()=>{
           ariaLabel={`${(rightCollapsed ? t('right.expand','패널 열기') : t('right.collapse','패널 접기')) as string} (⌘/)`}
         />
       )}
+      {submitDialog}
       {/* TaskDetailDrawer 는 position:fixed 오버레이 — rightCollapsed 와 무관하게 detailTaskId 만 보고 렌더. */}
       {detailTaskId && bizId && (
         <TaskDetailDrawer
@@ -3692,6 +3734,9 @@ const DelayChip=styled.button`
 const TaskCheck=styled.input`accent-color:#0D9488;cursor:pointer;width:15px;height:15px;flex-shrink:0;margin:0;`;
 // 체크박스를 내주지 않는 행의 자리 유지 — 안 그리면 제목 좌측선이 행마다 어긋난다.
 const CheckSpacer=styled.span`width:15px;height:15px;flex-shrink:0;display:inline-block;`;
+// 표 행 앞자리는 체크박스 폭(15px) — 팝아웃 버튼(36px)을 그대로 쓰면 그 행만 제목 좌측선이 밀린다. 모양은 같고 크기만 줄인다.
+const TableAckBtn=styled(PopAckBtn)`width:15px;height:15px;&::before{width:16px;height:16px;border-width:2px;}& > svg{width:9px;height:9px;}`;
+const TableSubmitBtn=styled(PopSubmitBtn)`width:15px;height:15px;&::before{width:20px;height:20px;}& > svg{width:11px;height:11px;}`;
 // 저장 실패 배너 — UI_DESIGN_GUIDE §1.3 (에러는 인라인, alert 금지)
 const SaveErrorBar=styled.div`
   display:flex;align-items:center;gap:8px;

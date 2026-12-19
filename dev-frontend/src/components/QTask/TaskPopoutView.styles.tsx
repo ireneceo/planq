@@ -203,6 +203,31 @@ export const RowErr = styled.div`
   background: #FEF2F2; color: #BE123C;
   font-size: 0.71875rem; font-weight: 600; line-height: 1.4;
 `;
+// «요청 확인» 체크 — 받은 요청을 아직 확인 안 했을 때 앞자리(2026-12-19 · docs/TASK_ROW_QUICK_REVIEW_DESIGN.md §1).
+//   네모 완료 체크와 헷갈리지 않게 **동그라미**(브랜드 색 테두리) + 옅은 체크. 팝아웃·메인 표·폰 행이 같이 쓴다.
+export const AckBtn = styled.button`
+  width: 36px; height: 36px; flex-shrink: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  padding: 0; border: 0; background: transparent; cursor: pointer; color: #0F766E;
+  position: relative;
+  &::before {
+    content: ''; position: absolute;
+    width: 20px; height: 20px; border-radius: 50%;
+    border: 2px solid #14B8A6; box-sizing: border-box; background: #F0FDFA;
+    transition: background 0.12s, border-color 0.12s;
+  }
+  & > svg { position: relative; opacity: 0.55; transition: opacity 0.12s; }
+  &:hover::before { background: #CCFBF1; border-color: #0F766E; }
+  &:hover > svg { opacity: 1; }
+  &:focus-visible { outline: 2px solid rgba(15,118,110,0.5); outline-offset: 0; border-radius: 50%; }
+  &:disabled { cursor: default; opacity: 0.5; }
+`;
+export const AckIcon: React.FC = () => (
+  <svg width="11" height="11" viewBox="0 0 12 12" fill="none" aria-hidden="true">
+    <path d="M2.5 6.2 L4.8 8.5 L9.5 3.6" stroke="currentColor" strokeWidth="2.2"
+      strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
+);
 export const CheckIcon: React.FC = () => (
   <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true">
     <path d="M2.5 6.2 L4.8 8.5 L9.5 3.6" stroke="#FFFFFF" strokeWidth="2.2"
@@ -417,7 +442,7 @@ export const PopoutCueSlot = styled.div`
 // 폰 손가락 규격 — 체크·확인요청 40px · 체크 네모 22px. 폰 목록 행(PhoneTaskRow)과 폰 Q task 에 얹은 팝아웃(PopoutEmbedSlot)이 같이 쓴다.
 //   팝아웃 창도 폭이 좁아(520) @media 로 걸지 않고 쓰는 쪽이 감싼다.
 export const phoneTouchCss = css`
-  ${Slot}, ${CheckBtn}, ${SubmitBtn} { width: 40px; height: 40px; }
-  ${CheckBtn}::before { width: 22px; height: 22px; }
+  ${Slot}, ${CheckBtn}, ${SubmitBtn}, ${AckBtn} { width: 40px; height: 40px; }
+  ${CheckBtn}::before, ${AckBtn}::before { width: 22px; height: 22px; }
   ${RowLead} { display: flex; align-items: center; margin-left: -6px; }
 `;

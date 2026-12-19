@@ -30,6 +30,7 @@ export function useQuickAction<T extends HasStatus>(opts: {
       no_reviewers_add_first: t('popout.act.errNoReviewers', '컨펌자를 먼저 지정하세요'),
       nothing_to_revert: t('popout.act.errNothingToRevert', '되돌릴 이력이 없습니다'),
       forbidden_revert: t('popout.act.errForbiddenRevert', '되돌릴 권한이 없습니다'),
+      already_acked: t('rowAck.errAlready', '이미 확인한 요청입니다'),
     };
     return map[code] || t('popout.act.errGeneric', '처리하지 못했습니다');
   }, [t]);

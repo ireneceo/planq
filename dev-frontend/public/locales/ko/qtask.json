@@ -1934,5 +1934,23 @@
       "baton_self": "자기 자신은 걸 수 없습니다.",
       "not_found": "업무를 찾을 수 없습니다."
     }
+  },
+  "rowAck": {
+    "label": "요청 확인 — 눌러서 확인했다고 알리기",
+    "what": "요청 확인",
+    "errAlready": "이미 확인한 요청입니다"
+  },
+  "rowSubmit": {
+    "iconLabel": "확인 요청 보내기",
+    "title": "확인 요청 보내기",
+    "titleResubmit": "다시 확인 요청 보내기",
+    "to": "받는 컨펌자",
+    "loading": "불러오는 중…",
+    "client": "고객",
+    "clientWithMail": "고객 · {{email}}",
+    "hint": "보내면 컨펌자에게 알림이 가고, 이미 받은 승인은 처음부터 다시 받습니다.",
+    "noteLabel": "남길 말 (선택)",
+    "send": "보내기",
+    "cancel": "취소"
   }
 }

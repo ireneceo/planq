@@ -49,7 +49,11 @@ export interface PhoneTaskRowProps {
   extra?: React.ReactNode;
   /** 시간 측정 버튼(보일 때만) */
   trailing?: React.ReactNode;
-  onAction: (action: 'complete' | 'revert-status') => void;
+  onAction: (action: 'complete' | 'revert-status' | 'ack') => void;
+  /** 확인요청 보내기(작은 확인창) — QTaskPage useRowSubmit */
+  onSubmit: () => void;
+  /** 이 행이 처리 중(요청 확인 등 서버 판정을 기다림) */
+  busy?: boolean;
   onOpen: () => void;
 }
 
@@ -60,8 +64,8 @@ const PhoneTaskRow: React.FC<PhoneTaskRowProps> = (p) => {
   const lead = p.qa === 'complete' && p.completeBlocked
     ? <CheckBtn type="button" role="checkbox" aria-checked={false} disabled data-testid="task-row-check"
         aria-label={p.completeBlockedHint} title={p.completeBlockedHint} />
-    : <PopoutQuickAction taskId={p.taskId} qa={p.qa} busy={false}
-        onAction={(_id, action) => p.onAction(action)} onOpenDetail={() => p.onOpen()} />;
+    : <PopoutQuickAction taskId={p.taskId} qa={p.qa} busy={!!p.busy}
+        onAction={(_id, action) => p.onAction(action)} onSubmit={() => p.onSubmit()} />;
   return (
     <PRow role="listitem" data-task-row data-qtask-row={p.taskId} data-row-id={p.taskId}
       data-testid="qtask-phone-row" data-density={p.compact ? 'compact' : 'card'}
