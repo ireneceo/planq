@@ -39,7 +39,7 @@ function wrapMaterial(items, lang = 'ko') {
     notice: NOTICE[lang] || NOTICE.ko,
     marker,
     items: (items || []).map((it) => (it.text == null
-      ? { source: it.source, ref_id: it.ref_id ?? null, author_kind: it.author_kind || null, unavailable: it.unavailable || 'not_readable' }
+      ? { source: it.source, ref_id: it.ref_id ?? null, author_kind: it.author_kind || null, unavailable: it.unavailable || 'not_readable', ...(it.room_id ? { room_id: it.room_id } : {}) }
       : { source: it.source, ref_id: it.ref_id ?? null, author_kind: it.author_kind || null, text: fence(it.text, marker) })),
   };
 }

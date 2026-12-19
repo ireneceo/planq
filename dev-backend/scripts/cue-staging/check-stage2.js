@@ -117,7 +117,7 @@ const data = (x) => x.c?.data ?? x.c;
   const listR = await mcp(tR, 'tools/list', {});
   const namesR = (listR.j.result?.tools || []).map((t) => t.name);
   ok('평소 연결 목록에 cue_* 0개', namesN.length > 0 && !namesN.some((n) => n.startsWith('cue_')), `n=${namesN.length}`);
-  ok('Cue 연결 목록에 cue_* 11개', namesR.filter((n) => n.startsWith('cue_')).length === 11, namesR.filter((n) => n.startsWith('cue_')).join(','));
+  ok('Cue 연결 목록에 cue_* 13개(3단계 +2)', namesR.filter((n) => n.startsWith('cue_')).length === 13, namesR.filter((n) => n.startsWith('cue_')).join(','));
   ok('Cue 연결 목록에 업로드 도구 없음', !namesR.includes('upload_file') && !namesR.includes('create_upload_link'));
   ok('평소 연결이 cue_list_jobs 부르면 «없는 도구»', /unknown_tool|not found/i.test(JSON.stringify((await tool(tN, 'cue_list_jobs')).raw)));
   // 꺼진 워크스페이스의 Cue 연결(행을 직접 — 동의 화면은 위에서 400 으로 막혔다) → 연결 자체 거절

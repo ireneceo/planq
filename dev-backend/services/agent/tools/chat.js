@@ -350,4 +350,4 @@ async function postChatMessage(p, a) {
   };
 }
 
-module.exports = { listChatRooms, getChatMessages, previewPostChatMessage, postChatMessage, POST_MAX, CUSTOMER_SCOPE };
+module.exports = { listChatRooms, getChatMessages, previewPostChatMessage, postChatMessage, POST_MAX, CUSTOMER_SCOPE, STAFF_READABLE_WHERE };

@@ -131,6 +131,22 @@ async function readReferences(p, job, lang) {
       } catch (e) {
         items.push({ source: 'task', ref_id: Number(r.ref_id), author_kind: r.author_kind || null, text: null, unavailable: e.code === 'NOT_FOUND' ? 'deleted' : 'not_readable' });
       }
+    } else if (r.source === 'mail_message') {
+      // 핸들러 직접 호출은 runTool 의 scope 검사를 건너뛴다 — 여기서 본다(Fable B3-a). 메일함·스위치·메뉴는 핸들러(mailGate)가 본다.
+      if (!(p.scopes || []).includes('mail:read')) { items.push({ source: r.source, ref_id: Number(r.ref_id), author_kind: r.author_kind || null, text: null, unavailable: 'no_mail_read_permission' }); continue; }
+      try {
+        const out = await require('../agent/tools/mail').getMailMessage(p, { message_id: Number(r.ref_id) });
+        const m = out.message || {};
+        const from = m.from ? (m.from.email || m.from.name || '') : '';
+        const head = [m.subject ? `Subject: ${m.subject}` : null, from ? `From: ${from}` : null].filter(Boolean).join('\n');
+        items.push({ source: r.source, ref_id: Number(r.ref_id), author_kind: r.author_kind || null, text: `${head}${head ? '\n\n' : ''}${m.body_text || ''}` });
+      } catch (e) {
+        items.push({ source: r.source, ref_id: Number(r.ref_id), author_kind: r.author_kind || null, text: null, unavailable: e.code === 'NOT_FOUND' ? 'deleted' : 'not_readable' });
+      }
+    } else if (r.source === 'chat_message') {
+      // 채팅은 포인터만 — PC 가 get_chat_messages 로 읽는다(한 메시지 읽기 표면을 새로 만들지 않는다)
+      if (!(p.scopes || []).includes('chat:read')) { items.push({ source: r.source, ref_id: Number(r.ref_id), author_kind: r.author_kind || null, text: null, unavailable: 'no_chat_read_permission' }); continue; }
+      items.push({ source: r.source, ref_id: Number(r.ref_id), author_kind: r.author_kind || null, text: null, unavailable: 'read_with_get_chat_messages', room_id: Number(r.conversation_id) || null });
     } else {
       items.push({ source: r.source, ref_id: r.ref_id ?? null, author_kind: r.author_kind || null, text: null, unavailable: 'not_supported_yet' });
     }

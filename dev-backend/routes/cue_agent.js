@@ -89,7 +89,8 @@ router.post('/:businessId/jobs', ...actGate, async (req, res, next) => {
     const b = req.body || {};
     const taskId = Number(b.task_id);
     if (!taskId) return errorResponse(res, 'task_id_required', 400);
-    if (b.candidate_id != null) return errorResponse(res, 'candidate_not_supported_yet', 400);
+    const candidateId = b.candidate_id == null ? null : Number(b.candidate_id);
+    if (b.candidate_id != null && !(candidateId > 0)) return errorResponse(res, 'candidate_id_invalid', 400);
 
     let instruction = b.instruction == null ? null : String(b.instruction).trim();
     const tpl = b.instruction_template == null ? null : String(b.instruction_template);
@@ -107,16 +108,31 @@ router.post('/:businessId/jobs', ...actGate, async (req, res, next) => {
     if (task.assignee_id !== req.user.id) return errorResponse(res, 'not_assignee', 403);
     if (['completed', 'canceled'].includes(task.status)) return errorResponse(res, 'task_closed', 409);
 
+    // 후보에서 맡기기(3단계 §4) — 화면이 먼저 기존 등록 문으로 업무를 만든다. 후보는 연결만 남기고 참고 자료는 업무 + 출처 메시지.
+    //   후보 제목·설명은 참고 자료에 넣지 않는다(메일 파생물 · 사람이 등록 때 고친 것을 건너뛴다 — Fable B3-b).
+    const refs = [{ source: 'task', ref_id: task.id, author_kind: 'staff' }];
+    if (candidateId) {
+      const { TaskCandidate } = require('../models');
+      const cand = await TaskCandidate.findByPk(candidateId);
+      const denied = await require('../services/candidateAccess').actError(req.user, cand);
+      if (denied) return errorResponse(res, denied.code === 403 ? 'forbidden' : 'candidate_not_found', denied.code === 403 ? 403 : 404);
+      if (cand.status !== 'registered' || Number(cand.registered_task_id) !== task.id) return errorResponse(res, 'candidate_not_registered_to_task', 409);
+      const client = (await require('../services/cueAgent/candidateView').clientAuthored([cand])).get(Number(cand.id)) === 'client';
+      const kind = client ? 'client' : 'staff';
+      if (cand.email_thread_id) for (const id of (cand.source_email_message_ids || []).map(Number).filter(Boolean).slice(0, 5)) refs.push({ source: 'mail_message', ref_id: id, author_kind: kind });
+      else if (cand.conversation_id) for (const id of (cand.source_message_ids || []).map(Number).filter(Boolean).slice(0, 5)) refs.push({ source: 'chat_message', ref_id: id, conversation_id: Number(cand.conversation_id), author_kind: kind });
+    }
+
     // 일감 + 첫 지시 이벤트는 한 트랜잭션(이벤트 없는 일감이 남지 않게 — 1단계 남은 숙제)
     let job;
     const t = await sequelize.transaction();
     try {
       job = await CueAgentJob.create({
-        business_id: businessId, task_id: task.id, active_task_id: task.id,
+        business_id: businessId, task_id: task.id, active_task_id: task.id, candidate_id: candidateId,
         requested_by_user_id: req.user.id, run_as_user_id: req.user.id,
         status: 'queued', trigger_type: 'chat', ai_mode: 'cloud',
         instruction, instruction_template: tpl,
-        reference_refs: [{ source: 'task', ref_id: task.id, author_kind: 'staff' }],
+        reference_refs: refs,
       }, { transaction: t });
       await events.append({
         businessId, userId: req.user.id, jobId: job.id, kind: 'instruction', actor: 'user',
@@ -128,7 +144,7 @@ router.post('/:businessId/jobs', ...actGate, async (req, res, next) => {
       if (e.name === 'SequelizeUniqueConstraintError') return errorResponse(res, 'job_active_exists', 409);
       throw e;
     }
-    await logAudit(req, { action: 'agent.cue_job_create', targetType: 'cue_agent_job', targetId: job.id, newValue: { task_id: task.id, template: tpl } });
+    await logAudit(req, { action: 'agent.cue_job_create', targetType: 'cue_agent_job', targetId: job.id, newValue: { task_id: task.id, template: tpl, candidate_id: candidateId } });
     emitSignal(req, job);
     return successResponse(res, serializeJob(job), undefined, 201);
   } catch (err) { next(err); }
@@ -379,6 +395,14 @@ router.get('/:businessId/inbox', ...gate, async (req, res, next) => {
     });
     const has_more = rows.length > limit;
     return successResponse(res, { events: rows.slice(0, limit).map(events.serialize), has_more });
+  } catch (err) { next(err); }
+});
+
+// ─── GET /:businessId/suggest — «N건 맡기면 약 Xh» (3단계 §5 · 규칙 판정만, AI 호출 없음) ───
+//   PC 도구 cue_suggest_delegable 과 같은 함수. 목록은 최대 20건(요약 숫자는 전체).
+router.get('/:businessId/suggest', ...gate, async (req, res, next) => {
+  try {
+    return successResponse(res, await require('../services/cueAgent/suggest').delegable(req.user.id, req.businessId));
   } catch (err) { next(err); }
 });
 

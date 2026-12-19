@@ -95,18 +95,25 @@ function canActIn(ctx, c) {
 
 // ── 워크스페이스의 대기 후보 + 출처 행 ─────────────────────
 //   filter: { conversation_id, email_thread_id, qnote_session_id, source_file_id, project_id, ids } · includeHidden
+// 후보가 «살아 있는» 출처 — 목록 로더와 후보 제출 문(canSubmitFor)이 같은 조건을 쓴다(보관 대화·안내방·보관/스팸 스레드 제외)
+const CONV_ATTRS = ['id', 'business_id', 'project_id', 'client_id', 'channel_type', 'title', 'display_name', 'auto_extract_enabled'];
+function liveConvWhere(bid, id) {
+  const { notPlatformConversation } = require('../middleware/access_scope');
+  return { [Op.and]: [{ business_id: bid, archived_at: null }, notPlatformConversation(), ...(id ? [{ id: Number(id) }] : [])] };
+}
+function liveThreadWhere(bid, id) {
+  return { business_id: bid, status: { [Op.notIn]: ['archived', 'spam'] }, ...(id ? { id: Number(id) } : {}) };
+}
+
 async function loadPending(businessId, { includeHidden = false, filter = {}, statusAll = false } = {}) {
   const { TaskCandidate, Conversation, EmailThread, EmailAccount, Project, Message } = require('../models');
-  const { notPlatformConversation } = require('../middleware/access_scope');
   const bid = Number(businessId);
   const convs = await Conversation.findAll({
-    where: { [Op.and]: [{ business_id: bid, archived_at: null }, notPlatformConversation(),
-      ...(filter.conversation_id ? [{ id: Number(filter.conversation_id) }] : [])] },
-    attributes: ['id', 'business_id', 'project_id', 'client_id', 'channel_type', 'title', 'display_name', 'auto_extract_enabled'], raw: true,
+    where: liveConvWhere(bid, filter.conversation_id),
+    attributes: CONV_ATTRS, raw: true,
   });
   const threads = await EmailThread.findAll({
-    where: { business_id: bid, status: { [Op.notIn]: ['archived', 'spam'] },
-      ...(filter.email_thread_id ? { id: Number(filter.email_thread_id) } : {}) },
+    where: liveThreadWhere(bid, filter.email_thread_id),
     attributes: ['id', 'business_id', 'account_id', 'subject', 'status'], raw: true,
   });
   const projs = await Project.findAll({ where: { business_id: bid }, attributes: ['id', 'name'], raw: true });
@@ -345,6 +352,33 @@ function serialize(c, nameMap = new Map(), similar = null) {
   };
 }
 
+// 제출 자격 — Cue 에이전트가 «이 출처로 후보를 내도 되나»(docs/cue-agent/STAGE3_DESIGN.md §2-1 · Fable B1).
+//   새 판정을 만들지 않는다: 같은 로더 조건(살아 있는 출처) + visibleIn + canActIn 을 «제출자가 정리 책임자인 가상의 후보» 에 걸고,
+//   정리 책임자 계산(triageOwnersOf)이 제출자 한 사람이어야 한다 — 아니면 그 후보는 조용히 남의 확인 필요로 떨어진다.
+//   source: { kind:'mail', email_thread_id } | { kind:'chat', conversation_id } → { ok, conv?, thread?, acct?, project_id } | { ok:false }
+async function canSubmitFor(user, businessId, source, memo = newMemo()) {
+  const { Conversation, EmailThread, EmailAccount } = require('../models');
+  const bid = Number(businessId);
+  const me = await userCtx(memo, Number(user.id), bid);
+  if (!me.member || me.isAi) return { ok: false };
+  const c = { extracted_by_user_id: Number(user.id), guessed_assignee_user_id: Number(user.id) };
+  if (source.kind === 'mail') {
+    const t = await EmailThread.findOne({ where: liveThreadWhere(bid, source.email_thread_id), attributes: ['id', 'business_id', 'account_id', 'subject', 'status', 'project_id', 'client_id'], raw: true });
+    if (!t) return { ok: false };
+    c.email_thread_id = t.id; c.project_id = t.project_id || null; c._thread = t;
+    c._acct = await EmailAccount.findByPk(t.account_id, { attributes: ['id', 'owner_user_id', 'responsible_user_id', 'email', 'display_name', 'auto_extract_scope'], raw: true });
+  } else if (source.kind === 'chat') {
+    const conv = await Conversation.findOne({ where: liveConvWhere(bid, source.conversation_id), attributes: CONV_ATTRS, raw: true });
+    if (!conv) return { ok: false };
+    c.conversation_id = conv.id; c.project_id = conv.project_id || null; c._conv = conv;
+  } else return { ok: false };
+  c._source = sourceOf(c);
+  if (!(await visibleIn(memo, me, c)) || !canActIn(me, c)) return { ok: false };
+  const owners = await triageOwnersOf(memo, bid, c);
+  if (owners.length !== 1 || owners[0] !== Number(user.id)) return { ok: false };
+  return { ok: true, conv: c._conv || null, thread: c._thread || null, acct: c._acct || null, project_id: c.project_id };
+}
+
 // 자동으로 뽑힌 후보의 «그 자동 설정» (2026-12-14 Irene «어디서 자동으로 가져온 건지 · 설정은 어디서 자동인지 · 자동→수동»)
 //   자동 = extracted_by_user_id 가 비어 있음(대화 스케줄러·메일 자동 추출이 userId null 로 뽑는다). 노트·프로젝트는 사람이 뽑는다 → null.
 //   설정을 바꾸는 문은 원래 화면의 문 그대로(대화 PATCH /api/projects/conversations/:id · 메일 PUT …/email-accounts/:id) — 여기는 읽기만.
@@ -365,4 +399,4 @@ function autoSourceOf(c, user, { isAdmin = false } = {}) {
   return null;
 }
 
-module.exports = { autoSourceOf, sourceOf, newMemo, loadPending, listFor, mineFor, filterVisible, actError, businessOf, triageOwnersOf, serialize, SAFE_CAP };
+module.exports = { liveConvWhere, liveThreadWhere, canSubmitFor, autoSourceOf, sourceOf, newMemo, loadPending, listFor, mineFor, filterVisible, actError, businessOf, triageOwnersOf, serialize, SAFE_CAP };

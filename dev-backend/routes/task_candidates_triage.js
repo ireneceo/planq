@@ -61,6 +61,7 @@ router.get('/', authenticateToken, async (req, res, next) => {
     const items = [];
     const adminLike = !!(scope.isOwner || scope.isAdmin || scope.isPlatformAdmin);
     for (const c of pick) items.push({ ...ca.serialize(c, nameMap, await similarOf(req.user, businessId, c)), auto_source: ca.autoSourceOf(c, req.user, { isAdmin: adminLike }) });
+    await require('../services/cueAgent/candidateView').decorate(items, businessId);   // Cue 에이전트 표시 칸(S10) — 꺼지면 첫 줄에서 끝(DB 0)
     return successResponse(res, { items, mine_count: mineRows.length, all_count: rows.length });
   } catch (err) { next(err); }
 });

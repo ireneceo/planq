@@ -424,16 +424,7 @@ async function extractTaskCandidates({ conversationId, userId, businessId }) {
     // 커서 이후 메시지 조회
     // CRITICAL: kind='card' 메시지는 시스템 이벤트 (서명 요청·문서 공유·청구서 발송) 라 액션 아이템이 아님.
     //          LLM 에 넣으면 "[서명 요청] 견적서" 같은 카드 본문이 "견적서 작성" 업무로 오인됨 + 담당자도 카드 발행자로 잘못 추정.
-    const where = {
-      conversation_id: conversationId,
-      is_deleted: false,
-      is_ai: false, // AI 메시지 제외
-      // 카드 메시지 제외 (kind IS NULL OR kind != 'card')
-      [Op.or]: [
-        { kind: null },
-        { kind: { [Op.notIn]: ['card', 'system'] } },   // 시스템 안내줄(초대 등)도 대화가 아니다 — utils/messageVisibility NOT_SYSTEM_WHERE
-      ],
-    };
+    const where = extractableMessageWhere(conversationId);
     if (conversation.last_extracted_message_id) {
       where.id = { [Op.gt]: conversation.last_extracted_message_id };
     }
@@ -889,6 +880,22 @@ async function extractNoteTaskCandidates({ text, title, qnoteSessionId, userId, 
   } catch (err) { await tx.rollback(); throw err; }
 }
 
+// ─── 업무 후보가 될 수 있는 대화 메시지 — 추출기와 Cue 에이전트 후보 제출(services/cueAgent/candidates)이 같이 쓴다 ───
+// CRITICAL: kind='card' 메시지는 시스템 이벤트 (서명 요청·문서 공유·청구서 발송) 라 액션 아이템이 아님.
+//          LLM 에 넣으면 "[서명 요청] 견적서" 같은 카드 본문이 "견적서 작성" 업무로 오인됨 + 담당자도 카드 발행자로 잘못 추정.
+function extractableMessageWhere(conversationId) {
+  return {
+    conversation_id: conversationId,
+    is_deleted: false,
+    is_ai: false, // AI 메시지 제외
+    // 카드 메시지 제외 (kind IS NULL OR kind != 'card')
+    [Op.or]: [
+      { kind: null },
+      { kind: { [Op.notIn]: ['card', 'system'] } },   // 시스템 안내줄(초대 등)도 대화가 아니다 — utils/messageVisibility NOT_SYSTEM_WHERE
+    ],
+  };
+}
+
 // ─── 후보 → 정식 업무 등록 ───
 // overrides: 우측 패널에서 사용자가 인라인 편집한 값 (title/assignee_id/due_date) 우선 적용.
 // 30년차 시각: LLM 추측은 hint 일 뿐, 등록 시점에 사용자 결정이 source of truth.
@@ -1228,4 +1235,6 @@ module.exports = {
   buildAssigneePool,      // #90 디버그·테스트용 노출
   resolveAssignees,       // #90 디버그·테스트용 노출
   sanitizeTitle,          // 대화 파일 추출(services/chatFileExtract)이 같이 쓴다
+  titleKey,               // Cue 에이전트 후보 제출 중복 판정(services/cueAgent/candidates)
+  extractableMessageWhere,
 };

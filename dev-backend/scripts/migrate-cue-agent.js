@@ -126,6 +126,15 @@ const TABLES = [
     fks: [['business_id', 'businesses', 'CASCADE'], ['user_id', 'users', 'CASCADE']],
   },
   {
+    // 3단계(docs/cue-agent/STAGE3_DESIGN.md §1) — «Cue 가 찾은 후보» 표시·의견 한 줄·상한 셈. task_candidates 에 칸을 더하지 않는다.
+    name: 'cue_agent_candidate_marks',
+    ddl: `id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+      business_id INT NOT NULL, candidate_id BIGINT NOT NULL, user_id INT NOT NULL,
+      opinion VARCHAR(300) NULL, submitted_at DATETIME NOT NULL`,
+    indexes: [['uq_cue_mark_candidate', 'UNIQUE', '(candidate_id)'], ['ix_cue_mark_user_day', '', '(business_id, user_id, submitted_at)']],
+    fks: [['business_id', 'businesses', 'CASCADE'], ['candidate_id', 'task_candidates', 'CASCADE'], ['user_id', 'users', 'CASCADE']],
+  },
+  {
     name: 'cue_agent_rules',
     ddl: `id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
       business_id INT NOT NULL, user_id INT NOT NULL, rule_text VARCHAR(500) NOT NULL,
