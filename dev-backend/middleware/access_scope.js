@@ -980,6 +980,8 @@ async function canAccessFileByLevel(userId, file, scope) {
   return require('../services/accessGrants').hasGrant(scope, 'file', file);
 }
 async function fileLevelAllows(userId, file, scope) {
+  // ★ «고른 사람만» 메일함 첨부 — 맨 앞(올린 사람 = 대표 지름길보다 먼저 · 순서가 계약, docs/MAIL_VIEWER_LIST_DESIGN.md §4.3)
+  if (!(await require('../services/mailViewers').canViewMailFile(file.id, userId))) return false;
   if (scope.isPlatformAdmin) return true;
   // 본인 업로드 무조건 OK
   if (file.uploader_id === userId) return true;
@@ -1049,6 +1051,12 @@ function clientFileListWhere(scope) {
 }
 
 function fileListWhereByLevel(scope) {
+  // ★ «고른 사람만» 메일함 첨부는 그 메일함을 볼 수 있는 사람만 — 모든 갈래 앞에 한 겹(단건 fileLevelAllows 와 같은 선)
+  const w = fileListWhereByLevelInner(scope);
+  const gate = sequelize.literal(require('../services/mailViewers').attachmentGateSql(scope.userId, '`File`', scope.businessId));
+  return { ...w, [Op.and]: [...(w[Op.and] || []), gate] };
+}
+function fileListWhereByLevelInner(scope) {
   if (scope.isPlatformAdmin) return { business_id: scope.businessId };
   if (scope.isClient) return clientFileListWhere(scope);
   const fullView = scope.isOwner || scope.isAdmin;  // admin(N+21) = owner 급 가시성
@@ -1395,6 +1403,7 @@ async function canShareFile(scope, userId, file) {
 async function canDownloadFile(scope, userId, file) {
   if (!file) return false;
   if (scope && scope.isClient) {
+    if (!(await require('../services/mailViewers').canViewMailFile(file.id, userId))) return false;   // «고른 사람만» 메일함 첨부
     // ★ 남의 «나만 보기»(L1)는 내 프로젝트 파일이어도 안 된다 — 비공개로 올린 본문 이미지(inline=private)가
     //   L1 + project_id 로 저장돼 그 프로젝트 고객이 받을 수 있었다(2026-09-27 점검). 판정은 목록과 같은 clientFileReadable.
     if (file.uploader_id === userId) return true;

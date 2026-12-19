@@ -148,7 +148,10 @@ router.get('/email-accounts/oauth/gmail/callback', async (req, res) => {
       await acc.update(payload);
     } else {
       payload.is_default = isFirstTeam;
+      // 새 공용 메일함은 «고른 사람만 = 연결한 사람» 으로 시작(2026-12-19 · docs/MAIL_VIEWER_LIST_DESIGN.md §2)
+      if (ownerUserId === null) payload.viewer_mode = 'list';
       acc = await EmailAccount.create(payload);
+      if (ownerUserId === null) await require('../services/mailViewers').startAsList(acc, parsed.userId);
     }
     require('../services/emailImapCron').startIdleForAccount(acc).catch((e) => console.error('[idle-start-oauth]', e.message)); // OAuth 연결/재연결 → 즉시 IMAP IDLE 재시작
     return res.redirect(302, buildSuccessRedirect(parsed.returnUrl, tokens.email));

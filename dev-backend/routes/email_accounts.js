@@ -171,7 +171,10 @@ router.post('/:businessId/email-accounts', authenticateToken, checkBusinessAcces
       is_active: true,
       is_default: scope === 'team' && teamCount === 0,
       connect_route: verify.route || null, connect_route_checked_at: verify.route ? new Date() : null,   // 성공한 길(직접/한국 중계) — services/mailRoute
+      // 새 공용 메일함은 «고른 사람만 = 연결한 사람» 으로 시작한다(2026-12-19 · docs/MAIL_VIEWER_LIST_DESIGN.md §2)
+      ...(scope === 'team' ? { viewer_mode: 'list' } : {}),
     });
+    if (scope === 'team') await require('../services/mailViewers').startAsList(acc, req.user.id);
     await createAuditLog({
       userId: req.user.id, businessId,
       action: 'email_account.create',
@@ -208,6 +211,11 @@ router.put('/:businessId/email-accounts/:id', authenticateToken, checkBusinessAc
       const r = await resolveResponsiblePatch({ raw: b.responsible_user_id, businessId: acc.business_id, isAdmin: isAdmin(req),
         willBeTeam: (patch.owner_user_id !== undefined ? patch.owner_user_id : acc.owner_user_id) == null });
       if (r.error) return errorResponse(res, r.error, r.status);
+      // 책임자는 그 메일함을 볼 수 있는 사람만(«고른 사람만» 이면 명단 안) — 2026-12-19
+      if (r.value && (patch.owner_user_id === undefined ? acc.owner_user_id : patch.owner_user_id) == null
+        && !(await require('../services/mailViewers').canViewAccount({ id: acc.id, business_id: acc.business_id, owner_user_id: null, viewer_mode: acc.viewer_mode }, r.value))) {
+        return errorResponse(res, 'not_a_viewer', 400);
+      }
       patch.responsible_user_id = r.value;
     }
     if (patch.owner_user_id != null) patch.responsible_user_id = null;
@@ -307,6 +315,12 @@ router.put('/:businessId/email-accounts/:id', authenticateToken, checkBusinessAc
     const prevOwner = acc.owner_user_id;
     const prevResponsible = acc.responsible_user_id ?? null;
     await acc.update(patch);
+    // 개인 → 공용: «고른 사람만 = 바꾼 사람» 으로 시작 · 공용 → 개인: 명단 행 정리 (services/mailViewers)
+    if ('owner_user_id' in patch && (prevOwner == null) !== (acc.owner_user_id == null)) {
+      const MV = require('../services/mailViewers');
+      if (acc.owner_user_id == null) await MV.startAsList(acc, req.user.id);
+      else await MV.clearForPersonal(acc);
+    }
     if (ackOffAudit) await ackOffAudit();
     await createAuditLog({
       userId: req.user.id, businessId: req.params.businessId,

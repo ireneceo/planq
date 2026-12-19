@@ -702,6 +702,8 @@ sync_database() {
   prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-mail-mark-unread.js 2>&1 | tail -5"
   # 2026-12-10 AI 앱 메일 답장 보내기(docs/AGENT_CHAT_SEND_DESIGN.md §5-B) — email_messages.sent_via 칸(멱등, 채울 값 없음). ★ PM2 reload 앞 — 없으면 메일 화면이 500.
   prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-mail-sent-via.js 2>&1 | tail -5"
+  # 2026-12-19 공용 메일함 «볼 수 있는 사람»(docs/MAIL_VIEWER_LIST_DESIGN.md §3) — email_accounts.viewer_mode('all' 기본 = 옛 동작) + email_account_viewers 표(멱등). ★ PM2 reload 앞 — 없으면 메일 화면·파일 목록이 500.
+  prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-mail-viewers.js 2>&1 | tail -5"
   # 2026-12-10 문서 검색 글자 상한 5,000 → 100,000(클로드 피드백 ②) — 옛 상한에 잘린 행만 원본에서 다시 뽑는다(멱등·원본/수정시각 불변). reload 앞뒤 무관.
   prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/backfill-post-content-text.js --apply 2>&1 | tail -5"
   # 2026-11-19 업무 «산출물» 고르기(docs/TASK_DELIVERABLES_DESIGN.md) — task_output_kinds·task_output_kind_links 표(멱등, 데이터 0).

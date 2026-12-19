@@ -34,6 +34,8 @@ function serializeAccount(acc, { manage = false, sent24h = 0 } = {}) {
     owner_user_id: j.owner_user_id ?? null,
     // 회사 공용 메일함 책임자 — 이름은 화면이 멤버 목록으로 매핑한다(원천을 둘로 만들지 않는다)
     responsible_user_id: j.responsible_user_id ?? null,
+    // 공용 메일함 «볼 수 있는 사람» — 'all' 모든 멤버 · 'list' 고른 사람만 (명단은 GET …/viewers · services/mailViewers)
+    viewer_mode: j.owner_user_id != null ? null : (j.viewer_mode || 'all'),
     is_personal: j.owner_user_id != null,
     scope: j.owner_user_id != null ? 'personal' : 'team',
     last_sync_at: j.last_sync_at,

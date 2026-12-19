@@ -33,9 +33,11 @@ async function audienceOf(c) {
   if (src === 'mail') {
     const th = await EmailThread.findByPk(c.email_thread_id, { attributes: ['business_id', 'account_id'], raw: true });
     if (!th) return { users: [], businessId: null };
-    const acct = await EmailAccount.findByPk(th.account_id, { attributes: ['owner_user_id'], raw: true });
+    const acct = await EmailAccount.findByPk(th.account_id, { attributes: ['id', 'business_id', 'owner_user_id', 'viewer_mode'], raw: true });
     if (acct?.owner_user_id) return { users: [acct.owner_user_id], businessId: th.business_id };
-    return { users: (await staffIds(th.business_id)).map((r) => r.user_id), businessId: th.business_id };
+    // 공용 — 그 메일함을 볼 수 있는 직원만(«고른 사람만» 이면 명단 · services/mailViewers)
+    const viewers = new Set((await require('./mailViewers').viewerIdsOf(th.business_id, acct)).map((v) => Number(v.user_id)));
+    return { users: (await staffIds(th.business_id)).map((r) => r.user_id).filter((u) => viewers.has(Number(u))), businessId: th.business_id };
   }
   if (src === 'note') return { users: [c.extracted_by_user_id, c.owner_user_id], businessId: c.business_id };
   if (src === 'chatfile') return { users: [c.extracted_by_user_id], businessId: c.business_id };   // 뽑은 사람만 본다

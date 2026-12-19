@@ -1314,6 +1314,15 @@
       "created_at",
       "updated_at"
     ],
+    "email_account_viewers": [
+      "id",
+      "business_id",
+      "email_account_id",
+      "user_id",
+      "added_by",
+      "created_at",
+      "updated_at"
+    ],
     "email_accounts": [
       "id",
       "business_id",
@@ -1358,7 +1367,8 @@
       "auto_ack_enabled_by",
       "auto_ack_enabled_at",
       "auto_ack_off_reason",
-      "auto_ack_off_at"
+      "auto_ack_off_at",
+      "viewer_mode"
     ],
     "email_attachments": [
       "id",

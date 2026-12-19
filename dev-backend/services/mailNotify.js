@@ -115,19 +115,11 @@ async function notifyInboundMail({ account, thread, fromName, fromEmail, subject
   const kind = classify({ replyNeeded, status, triage });
   const scope = account.notify_scope || 'recommended';   // 계정 기본값 — 사람별 덮어쓰기가 없을 때
 
-  // 수신자 — 개인 계정은 본인만, 회사 계정은 워크스페이스 멤버 전원
-  //   (accessibleAccountIds 의 전치. 사람별 설정은 이 집합을 **좁히기만** 한다)
-  const { BusinessMember, Business, User, EmailAccountNotifyPref } = require('../models');
-  let userIds = [];
-  if (account.owner_user_id) {
-    userIds = [account.owner_user_id];
-  } else {
-    const members = await BusinessMember.findAll({
-      where: { business_id: account.business_id },
-      attributes: ['user_id'],
-    });
-    userIds = members.map((m) => m.user_id).filter(Boolean);
-  }
+  // 수신자 — 이 메일함을 볼 수 있는 사람(services/mailViewers.viewerIdsOf — 개인=주인 · 공용 «모든 멤버»=활성 사람 멤버(Q mail «없음» 제외)
+  //   · 공용 «고른 사람만»=명단). 2026-12-19 부터 나간 멤버·AI·Q mail «없음» 도 여기서 빠진다(옛: business_members 전부).
+  //   사람별 설정은 이 집합을 **좁히기만** 한다.
+  const { Business, User, EmailAccountNotifyPref } = require('../models');
+  const userIds = (await require('./mailViewers').viewerIdsOf(account.business_id, account)).map((v) => v.user_id).filter(Boolean);
   if (!userIds.length) return { sent: 0, reason: 'no_recipients' };
 
   // 사람별 범위 — pref ?? 계정 기본값. 쿼리 한 번.

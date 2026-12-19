@@ -29,10 +29,15 @@ async function activeHumanMemberIds(businessId) {
   return rows.filter((r) => !r.user || !r.user.status || r.user.status === 'active').map((r) => ({ user_id: Number(r.user_id), role: r.role }));
 }
 
-/** 활성 대표 id 집합 — 역할 owner 또는 businesses.owner_id(옛 워크스페이스). */
+/**
+ * 활성 대표 id 집합 — 역할 owner 또는 businesses.owner_id(옛 워크스페이스).
+ *   ★ 관리 권한 판정(isWorkspaceAdminReq 대상)이 아니다 — 명단의 사람이 0명일 때 «아무도 못 보는 메일함» 을 막는 받는 사람 집합이고,
+ *     설계(docs/MAIL_VIEWER_LIST_DESIGN.md §2 · D61)가 관리자 아닌 «대표만» 으로 정했다(access_scope.adminListFallback 과 같은 선).
+ */
+const FALLBACK_ROLE = 'owner';
 async function activeOwnerIds(businessId, members) {
   const { Business } = models();
-  const ids = new Set(members.filter((m) => m.role === 'owner').map((m) => m.user_id));
+  const ids = new Set(members.filter((m) => m.role === FALLBACK_ROLE).map((m) => m.user_id));
   const biz = await Business.findByPk(Number(businessId), { attributes: ['owner_id'] });
   if (biz && biz.owner_id && members.some((m) => m.user_id === Number(biz.owner_id))) ids.add(Number(biz.owner_id));
   return ids;
@@ -111,7 +116,8 @@ function viewableAccountSql(meParam = ':me', alias = 'email_accounts') {
   const meOwner = `EXISTS (SELECT 1 FROM business_members bmo JOIN users uo ON uo.id = bmo.user_id AND uo.status = 'active'
       WHERE bmo.business_id = ${alias}.business_id AND bmo.user_id = ${meParam} AND bmo.removed_at IS NULL
         AND (bmo.role = 'owner' OR bmo.user_id = (SELECT b.owner_id FROM businesses b WHERE b.id = ${alias}.business_id)))`;
-  return `(${alias}.owner_user_id = ${meParam} OR (${alias}.owner_user_id IS NULL AND (
+  // <=> — NULL 안전 비교. «=» 면 공용 메일함에서 NULL 이 나와 NOT(…) 으로 감싼 첨부 판정이 통째로 열린다(2026-12-19 실측).
+  return `(${alias}.owner_user_id <=> ${meParam} OR (${alias}.owner_user_id IS NULL AND (
       ${alias}.viewer_mode <> 'list'
       OR EXISTS (${activeViewer} AND v.user_id = ${meParam})
       OR (NOT EXISTS (${activeViewer}) AND ${meOwner}))))`;
@@ -169,7 +175,145 @@ async function viewableWhere(businessId, userId, opts = {}) {
   return { id: { [Op.in]: await viewableAccountIds(businessId, userId, opts) } };
 }
 
+// ── 명단 쓰기 ─────────────────────────────────────────────
+
+/** 지금 명단(행) — 'all' 이어도 남겨 둔 행을 돌려준다(화면의 초깃값). [{ user_id, name }] 표시명. */
+async function storedViewers(account) {
+  const { EmailAccountViewer, BusinessMember, User } = models();
+  const rows = await EmailAccountViewer.findAll({ where: { email_account_id: account.id }, attributes: ['user_id'], raw: true });
+  const ids = rows.map((r) => Number(r.user_id));
+  if (!ids.length) return [];
+  const bms = await BusinessMember.findAll({
+    where: { business_id: Number(account.business_id), user_id: ids },
+    attributes: ['user_id', 'name'], include: [{ model: User, as: 'user', attributes: ['id', 'name'], required: true }],
+  });
+  const nm = new Map(bms.map((b) => [Number(b.user_id), b.name || (b.user && b.user.name) || null]));
+  return ids.map((u) => ({ user_id: u, name: nm.get(u) || null }));
+}
+
+/** 바꾼 뒤 «실제로 볼 수 있는 사람» 집합 — 저장 전 미리보기와 저장이 같은 계산을 쓴다. */
+async function effectiveAfter(account, mode, userIds) {
+  if (mode === 'all') return new Set((await viewerIdsOf(account.business_id, { ...account, viewer_mode: 'all' })).map((v) => Number(v.user_id)));
+  const members = await activeHumanMemberIds(account.business_id);
+  const active = new Set(members.map((m) => m.user_id));
+  const named = (userIds || []).map(Number).filter((u) => active.has(u));
+  return new Set(named.length ? named : [...(await activeOwnerIds(account.business_id, members))]);
+}
+
+/**
+ * 바꾸면 내려가는 것 — 쓰기 없음. 미리보기(화면 확인창 숫자)와 setViewers 의 cleared 가 **같은 함수**로 센다(qmail ④).
+ *   removed = 지금 볼 수 있는데 바꾼 뒤 못 보는 사람 · assigned = 그 사람들의 이 메일함 답변 담당 행 수 · responsible = 책임자가 빠지나.
+ */
+async function removalImpact(account, mode, userIds) {
+  const before = new Set((await viewerIdsOf(account.business_id, account)).map((v) => Number(v.user_id)));
+  const after = await effectiveAfter(account, mode, userIds);
+  const removedIds = [...before].filter((u) => !after.has(u));
+  let assigned = 0;
+  if (removedIds.length) {
+    const { sequelize } = require('../config/database');
+    const [[r]] = await sequelize.query(
+      `SELECT COUNT(*) n FROM email_thread_participants p JOIN email_threads t ON t.id = p.thread_id
+        WHERE t.account_id = :acct AND t.business_id = :biz AND p.user_id IN (:ids) AND p.is_assigned = 1`,
+      { replacements: { acct: account.id, biz: account.business_id, ids: removedIds } });
+    assigned = Number(r.n);
+  }
+  const responsible = !!account.responsible_user_id && !after.has(Number(account.responsible_user_id));
+  const names = new Map((await viewerIdsOf(account.business_id, { ...account, viewer_mode: 'all' })).map((v) => [Number(v.user_id), v.name]));
+  return { removed: removedIds.map((u) => ({ user_id: u, name: names.get(u) || null })), cleared: { assigned, responsible }, after };
+}
+
+/**
+ * 명단 저장 — 한 트랜잭션: 모드·명단 교체 → 빠진 사람의 이 메일함 답변 담당·보는 중·쓰는 중 내림 → 책임자가 빠졌으면 비움.
+ *   읽음·팔로우 행은 지우지 않는다(설계 §2.1 · §9). 'all' 로 바꾸면 명단 행은 남긴다(다시 'list' 의 초깃값).
+ *   호출부가 userIds 를 활성 멤버로 검사한 뒤 부른다. 반환 { mode, cleared:{assigned,responsible}, removed }.
+ */
+async function setViewers({ account, mode, userIds, actorId }) {
+  const { EmailAccountViewer, EmailAccount } = models();
+  const { sequelize } = require('../config/database');
+  const impact = await removalImpact(account, mode, userIds);
+  const removedIds = impact.removed.map((r) => r.user_id);
+  await sequelize.transaction(async (t) => {
+    await EmailAccount.update({ viewer_mode: mode, ...(impact.cleared.responsible ? { responsible_user_id: null } : {}) },
+      { where: { id: account.id, business_id: account.business_id }, transaction: t });
+    if (mode === 'list') {
+      const ids = [...new Set((userIds || []).map(Number))];
+      await EmailAccountViewer.destroy({ where: { email_account_id: account.id, user_id: { [Op.notIn]: ids.length ? ids : [0] } }, transaction: t });
+      const have = new Set((await EmailAccountViewer.findAll({ where: { email_account_id: account.id }, attributes: ['user_id'], raw: true, transaction: t })).map((r) => Number(r.user_id)));
+      const add = ids.filter((u) => !have.has(u));
+      if (add.length) {
+        await EmailAccountViewer.bulkCreate(add.map((u) => ({ business_id: account.business_id, email_account_id: account.id, user_id: u, added_by: actorId || null })), { transaction: t });
+      }
+    }
+    if (removedIds.length) {
+      await sequelize.query(
+        `UPDATE email_thread_participants p JOIN email_threads t ON t.id = p.thread_id
+            SET p.is_assigned = 0, p.is_viewing = 0, p.is_drafting = 0, p.updated_at = NOW()
+          WHERE t.account_id = :acct AND t.business_id = :biz AND p.user_id IN (:ids)
+            AND (p.is_assigned = 1 OR p.is_viewing = 1 OR p.is_drafting = 1)`,
+        { replacements: { acct: account.id, biz: account.business_id, ids: removedIds }, transaction: t });
+    }
+  });
+  return { mode, cleared: impact.cleared, removed: impact.removed };
+}
+
+/** 새 공용 메일함 / 개인→공용 전환 — «고른 사람만 = 만든 사람 1명» 으로 시작(설계 §2). 트랜잭션은 호출부 것. */
+async function startAsList(account, actorId, transaction) {
+  const { EmailAccountViewer, EmailAccount } = models();
+  await EmailAccount.update({ viewer_mode: 'list' }, { where: { id: account.id }, transaction });
+  await EmailAccountViewer.findOrCreate({
+    where: { email_account_id: account.id, user_id: Number(actorId) },
+    defaults: { business_id: account.business_id, email_account_id: account.id, user_id: Number(actorId), added_by: Number(actorId) },
+    transaction,
+  });
+}
+
+/** 공용 → 개인 전환 — 명단 행 정리. */
+async function clearForPersonal(account, transaction) {
+  const { EmailAccountViewer } = models();
+  await EmailAccountViewer.destroy({ where: { email_account_id: account.id }, transaction });
+}
+
+// ── 첨부 파일 (설계 §4.3) ─────────────────────────────────────
+//   공용 메일함 첨부는 Q file 에 워크스페이스 공개(L3)로, 올린 사람 = 대표로 저장된다. «고른 사람만» 메일함의 첨부는
+//   그 메일함을 볼 수 있는 사람만 — access_scope 의 파일 판정 **맨 앞**(올린 사람·대표 지름길보다 먼저)에서 부른다.
+
+/**
+ * where 조각(SQL) — 이 파일이 «고른 사람만» 메일함 메일의 첨부이고 내가 그 메일함을 못 보면 거짓. fileAlias 는 자격 붙은 표 이름.
+ *   ★ 파일마다 첨부→메일→스레드를 거슬러 오르면 메일 첨부가 많은 워크스페이스에서 목록이 6배 느려졌다(dev ws5 7.6→49ms).
+ *     그래서 «고른 사람만» 메일함에서 출발하는 상관 없는 부분 질의 한 번으로 막을 파일 id 를 모은다(대부분의 워크스페이스는 0행).
+ *   ★ ea.file_id IS NOT NULL — NOT IN 목록에 NULL 이 하나라도 있으면 모든 파일이 막힌다.
+ */
+function attachmentGateSql(userId, fileAlias = '`File`', businessId = null) {
+  const me = Number(userId) || 0;
+  const biz = Number(businessId) || 0;
+  // 바깥 SELECT … FROM ( … GROUP BY ) 로 감싼다 — 그냥 NOT IN 이면 MySQL 이 파일마다 도는 종속 질의로 바꿔 더 느려졌다(ws6 1.3→81ms 실측).
+  return `${fileAlias}.\`id\` NOT IN (SELECT mvb.file_id FROM (SELECT ea.file_id FROM email_accounts ga
+      JOIN email_threads et ON et.account_id = ga.id
+      JOIN email_messages em ON em.thread_id = et.id
+      JOIN email_attachments ea ON ea.message_id = em.id
+     WHERE ${biz ? `ga.business_id = ${biz} AND ` : ''}ga.owner_user_id IS NULL AND ga.viewer_mode = 'list' AND ea.file_id IS NOT NULL
+       AND NOT ${viewableAccountSql(String(me), 'ga')}
+     GROUP BY ea.file_id) mvb)`;   // GROUP BY = 합쳐 넣지 못하는 파생 표 → 한 번만 계산(그냥 감싸면 옵티마이저가 다시 펴서 파일마다 돌았다)
+}
+
+/** 단건 — 위와 같은 판정. 메일 첨부가 아니거나 «모든 멤버»·개인 메일함 첨부면 true(지금과 같음). */
+async function canViewMailFile(fileId, userId) {
+  if (!fileId) return true;
+  const { sequelize } = require('../config/database');
+  const accts = await sequelize.query(
+    `SELECT DISTINCT ga.id, ga.business_id, ga.owner_user_id, ga.viewer_mode FROM email_attachments ea
+       JOIN email_messages em ON em.id = ea.message_id
+       JOIN email_threads et ON et.id = em.thread_id
+       JOIN email_accounts ga ON ga.id = et.account_id
+      WHERE ea.file_id = :fid AND ga.owner_user_id IS NULL AND ga.viewer_mode = 'list'`,
+    { replacements: { fid: Number(fileId) }, type: sequelize.QueryTypes.SELECT });
+  for (const a of accts) if (!(await canViewAccount(a, userId))) return false;
+  return true;
+}
+
 module.exports = {
+  attachmentGateSql, canViewMailFile,
+  storedViewers, removalImpact, setViewers, startAsList, clearForPersonal,
   sharedOrOwnWhere, viewableWhere,
   isShared, viewableAccountIds, viewableAccountIdsIn, canViewAccount, viewableAccountSql, viewerIdsOf, listViewerSets,
 };
