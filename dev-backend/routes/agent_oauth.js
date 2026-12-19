@@ -73,7 +73,7 @@ router.get('/oauth/request/:id', authenticateToken, async (req, res, next) => {
 router.post('/oauth/consent', authenticateToken, consentLimit, async (req, res, next) => { // audit-exempt: 감사는 grants.auditGrantPerWorkspace 가 쓴다(agent_grant.create — 연결이 닿는 워크스페이스마다 한 줄)
   try {
     if (!cfg.enabled() || !cfg.tokenSecret()) return errorResponse(res, 'agent_disabled', 404);
-    const { request_id, business_id, access, approve, mail, mail_drafts, chat_customer, mail_send, extra_business_ids, cue_agent } = req.body || {};
+    const { request_id, business_id, access, approve, mail, mail_drafts, chat_customer, mail_send, mail_new_send, extra_business_ids, cue_agent } = req.body || {};
     const row = await store.get('agent_authreq', String(request_id || ''));
     if (!row) return errorResponse(res, 'request_expired', 404);
     const p = row.payload || {};
@@ -126,7 +126,7 @@ router.post('/oauth/consent', authenticateToken, consentLimit, async (req, res, 
     const { AgentGrant } = require('../models');
     const v = await perms.validateOptIns({
       userId: req.user.id, businessId: bizId, hasWrite: access === 'write',
-      mail: mail === true, mail_drafts: mail_drafts === true, mail_send: mail_send === true, chat_customer: chat_customer === true,
+      mail: mail === true, mail_drafts: mail_drafts === true, mail_send: mail_send === true, mail_new_send: mail_new_send === true, chat_customer: chat_customer === true,
     });
     if (!v.ok) return errorResponse(res, v.code, v.status);
     const scopes = grants.grantedScopes(p.scopes, access === 'write' ? 'write' : 'read', v.optIn);
@@ -174,6 +174,7 @@ router.get('/grants', authenticateToken, async (req, res, next) => {
       mail: (g.scopes || []).includes('mail:read'),
       // 고객에게 나가는 두 권한 — 어느 연결이 할 수 있는지 사람이 보고 끊을 수 있게(설계 §5)
       mail_send: (g.scopes || []).includes('mail:send'),
+      mail_new_send: (g.scopes || []).includes('mail_new:send'),
       mail_drafts: (g.scopes || []).includes('mail_drafts:write'),
       chat_write: (g.scopes || []).includes('chat:write'),
       // 이 연결의 기본 워크스페이스 메일 — 켤 수 있는지(스위치)·켜면 보이는 계정(동의 화면과 같은 목록)

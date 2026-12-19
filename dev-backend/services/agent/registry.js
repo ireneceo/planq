@@ -569,7 +569,7 @@ const TOOLS = [
   // ── 2026-11-08 — 새 메일 «초안»(Irene «AI 가 내용 써서 보내고 서명 붙고» · Fable decision C 의 A). 여전히 보내지 않는다(HIGH) ──
   {
     name: 'create_mail_draft', risk: 'LOW', write: true, dedupe: 'args', scopes: ['mail:read', 'mail_drafts:write'],
-    description: 'Save a NEW mail draft (not a reply) in PlanQ: recipients, subject and plain-text body, optionally with PlanQ files attached. Nothing is sent: the user opens the returned url, checks the recipients and the sender address, and sends it themselves; PlanQ adds the signature configured for that sender. Tell the user plainly it is not sent yet. Mail sent from another mail connector (such as Gmail) is not part of PlanQ: it has no PlanQ signature, thread or sent record. To reply to an existing mail use create_mail_reply_draft instead. If the user already has an unsent new-mail draft it is never overwritten (CONFLICT draft_exists).',
+    description: 'Save a NEW mail draft (not a reply) in PlanQ: recipients, subject and plain-text body, optionally with PlanQ files attached. This tool sends nothing: the user opens the returned url, checks the recipients and the sender address, and sends it themselves; PlanQ adds the signature configured for that sender. If the user clearly asked to send it and this connection has the "send new mail" permission, send_mail_draft can send this saved draft after the user confirms a preview (AI apps send to at most 5 people, To + Cc). Otherwise tell the user plainly it is not sent yet. Mail sent from another mail connector (such as Gmail) is not part of PlanQ: it has no PlanQ signature, thread or sent record. To reply to an existing mail use create_mail_reply_draft instead. If the user already has an unsent new-mail draft it is never overwritten (CONFLICT draft_exists).',
     input: {
       to: z.array(z.string().trim().min(3).max(254)).min(1).max(10).describe('Recipient email addresses (plain addresses like name@example.com). Only "To" — no Cc/Bcc.'),
       subject: z.string().trim().min(1).max(300),
@@ -579,6 +579,23 @@ const TOOLS = [
       idempotency_key: idem,
     },
     handler: (p, a) => mail.createMailDraft(p, a),
+  },
+  // ── 2026-12-19 — 새 메일 «보내기»(docs/AGENT_MAIL_NEW_SEND_DESIGN.md · Irene «권고대로» · Fable DESIGN-FIX). 저장된 새 메일 초안만 · 별도 동의 mail_new:send ──
+  //   send_* 이름 금지의 두 번째 예외 — registry 아래 SEND_EXCEPTIONS 표·가드 agentsurface 가 MEDIUM + mail:send + mail_new:send 일 때만 허용.
+  {
+    name: 'send_mail_draft', risk: 'MEDIUM', write: true, dedupe: 'args', scopes: ['mail:read', 'mail_drafts:write', 'mail:send', 'mail_new:send'],
+    confirmFpOmit: ['draft_version'],
+    description: 'Send, through PlanQ, the NEW mail draft already saved in PlanQ (made with create_mail_draft or written by the user in PlanQ) — only when the user clearly asked to send it. It sends exactly that saved draft: you cannot set recipients, sender, subject or body here. At most 5 recipients (To + Cc), no Bcc, a subject is required, never forwards. Always needs confirmation: the first call returns a preview (from, to, cc, subject, full body with signature, attachments, first_time_recipients, draft_version); show all of it to the user — say clearly which addresses are first_time_recipients — and call again with the same draft_version and confirmation_token only if they agree. If the draft changed after the preview you get CONFLICT draft_changed — preview again. Mail sent from another mail connector (such as Gmail) is not part of PlanQ: it has no PlanQ signature, thread or sent record. Needs the separate "send new mail" permission; if refused, give the user the url to send it in PlanQ.',
+    input: {
+      draft_version: z.string().trim().min(10).max(80).optional().describe('draft_version from the preview (it pins the draft, sender, recipients and body you showed the user). Required when confirming.'),
+      idempotency_key: idem,
+      confirmation_token: confirm,
+    },
+    preview: (p, a) => mailSend.previewSendMailDraft(p, a),
+    handler: (p, a) => {
+      if (!a.draft_version) throw require('./errors').err('VALIDATION_ERROR', 'draft_version_required', { hint: 'Pass draft_version from the preview.' });
+      return mailSend.sendMailDraft(p, a);
+    },
   },
   // ── 2026-10-05 — Q docs 문서 쓰기 · 파일 올리기 (Irene: "문서도 작성할 수 있어야지. 파일도 보낼 수 있어야 하고.") ──
   //   문서는 services/actions/post_actions(화면과 같은 함수), 파일은 driveImport.ingestDownloadedFile.
@@ -1022,13 +1039,16 @@ const TOOLS = [
 
 // HIGH — 존재하면 안 되는 이름(가드 agentsurface 도 같은 표를 본다)
 const HIGH_PATTERNS = [/^delete_/, /^remove_/, /^send_/, /invoice|payment|contract|refund/, /permission|role/, /^bulk_/];
+const SEND_EXCEPTIONS = { send_mail_reply: ['mail:send'], send_mail_draft: ['mail:send', 'mail_new:send'] };
 
 for (const tool of TOOLS) {
   // 목록 도구 공통 접미 — «한 페이지만 돌려준다» 를 모든 목록 도구가 같은 문장으로 말한다(설계 M3 §4.0)
   if (tool.list && !tool.description.endsWith(LIST_SUFFIX)) tool.description += LIST_SUFFIX;
-  // send_mail_reply 하나만 예외(2026-12-10 Irene «권고대로» · 설계 docs/AGENT_CHAT_SEND_DESIGN.md §5-B) — MEDIUM(확인 2단계) + 별도 동의 mail:send 일 때만
-  const sendReplyOk = tool.name === 'send_mail_reply' && tool.risk === 'MEDIUM' && tool.scopes.includes('mail:send');
-  if (!sendReplyOk && HIGH_PATTERNS.some((re) => re.test(tool.name))) throw new Error(`agent registry: HIGH 위험 도구는 등록할 수 없다 — ${tool.name}`);
+  // send_* 예외는 이름 표 하나(SEND_EXCEPTIONS) — 확인 2단계(MEDIUM) + 표에 적힌 별도 동의 scope 를 전부 가질 때만
+  //   send_mail_reply(2026-12-10 · docs/AGENT_CHAT_SEND_DESIGN.md §5-B) · send_mail_draft(2026-12-19 · docs/AGENT_MAIL_NEW_SEND_DESIGN.md)
+  const ex = SEND_EXCEPTIONS[tool.name];
+  const sendOk = !!ex && tool.risk === 'MEDIUM' && ex.every((s) => tool.scopes.includes(s));
+  if (!sendOk && HIGH_PATTERNS.some((re) => re.test(tool.name))) throw new Error(`agent registry: HIGH 위험 도구는 등록할 수 없다 — ${tool.name}`);
   if (!['LOW', 'MEDIUM'].includes(tool.risk)) throw new Error(`agent registry: risk 선언 필수 — ${tool.name}`);
   if (tool.write && !tool.scopes.some((s) => s.endsWith(':write'))) throw new Error(`agent registry: 쓰기 도구는 쓰기 scope 필수 — ${tool.name}`);
   // 멱등 방식 선언 필수 — 기본값 없음(2026-11-24 Fable 설계). «같은 인자로 연달아 두 번 실행하면 무언가 하나 더 생기는가?»

@@ -25,7 +25,8 @@ const WRITE_SCOPES = ['tasks:write', 'notes:write', 'schedule:write', 'docs:writ
 //   mail_drafts:write  — 답장 초안(M3-c). mail:read 없이는 붙지 않는다.
 //   chat_customer:write — 고객이 있는 대화방에 글 올리기(2026-12-10 · docs/AGENT_CHAT_SEND_DESIGN.md §5-A). chat:write(읽기+쓰기 묶음) 없이는 붙지 않는다.
 //   mail:send          — 저장된 답장 초안 보내기(2026-12-10 · 같은 설계 §5-B). mail_drafts:write 없이는 붙지 않는다.
-const OPT_IN_SCOPES = ['mail:read', 'mail_drafts:write', 'chat_customer:write', 'mail:send'];
+//   mail_new:send      — 저장된 새 메일 초안 보내기(2026-12-19 · docs/AGENT_MAIL_NEW_SEND_DESIGN.md). mail:send 없이는 붙지 않는다(위험의 포함 관계).
+const OPT_IN_SCOPES = ['mail:read', 'mail_drafts:write', 'chat_customer:write', 'mail:send', 'mail_new:send'];
 const BUNDLE_SCOPES = [...READ_SCOPES, ...WRITE_SCOPES];
 // 디스커버리(scopes_supported)에 보여야 하므로 ALL 에는 넣는다 — 부여 판단은 grants.grantedScopes 가 묶음과 체크박스로 한다.
 const ALL_SCOPES = [...BUNDLE_SCOPES, ...OPT_IN_SCOPES];

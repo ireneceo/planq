@@ -245,7 +245,9 @@ const AGENT_INSTRUCTIONS = [
   'When confirming, show the room name and the full message. Rooms with clients or guests need a separate permission; when the preview says visible_to_customer, tell the user the client will see it. If posting is refused, write the text and give the room url.',
   'To share PlanQ files in a chat room pass their file_ids to post_chat_message (a file you just uploaded included); the preview lists the files — show them to the user.',
   'Work mail goes through PlanQ only. PlanQ mail tools save a draft in PlanQ; the user presses Send in PlanQ (give the draft url).',
-  'Replies only: if the user clearly asked to send a reply and this connection has send_mail_reply permission, save the reply draft, then call send_mail_reply and show its preview (from, to, subject, full body) before confirming. New mail and forwards are never sent by AI apps.',
+  'Replies: if the user clearly asked to send a reply and this connection has send_mail_reply permission, save the reply draft, then call send_mail_reply and show its preview (from, to, subject, full body) before confirming.',
+  // 2026-12-19 — 새 메일 보내기(docs/AGENT_MAIL_NEW_SEND_DESIGN.md · D58) · 전달은 여전히 초안만
+  'New mail: if the user clearly asked to send it and this connection has send_mail_draft permission, save the draft with create_mail_draft, then call send_mail_draft and show its preview (from, to, subject, full body, first_time_recipients) before confirming. Forwards are never sent by AI apps.',
   'Mail sent from another mail connector (such as Gmail) is not part of PlanQ: it has no PlanQ signature, thread or sent record.',
   'Otherwise, if the user says "send", create the PlanQ draft, give the link, and say plainly that it is not sent yet.',
 ].join(' ');
@@ -262,7 +264,7 @@ const WORKSPACE_ID_INPUT = z.number().int().positive().nullable().optional()
 //   밖으로 나가는 것(메일 답장 보내기)은 openWorldHint:true.
 const ADDITIVE_PREFIX = /^(create|add|append|link|attach|upload)_/;
 const ADDITIVE_EXTRA = new Set(['create_upload_link']);
-const OPEN_WORLD_TOOLS = new Set(['send_mail_reply']);
+const OPEN_WORLD_TOOLS = new Set(['send_mail_reply', 'send_mail_draft']);
 const TITLE_WORDS = { ai: 'AI', id: 'ID', ids: 'IDs' };
 function toolTitle(name) {
   return String(name).split('_').map((w) => TITLE_WORDS[w] || (w.charAt(0).toUpperCase() + w.slice(1))).join(' ');

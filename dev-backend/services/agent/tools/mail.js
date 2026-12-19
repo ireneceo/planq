@@ -451,7 +451,7 @@ async function createMailDraft(p, a) {
     || (Array.isArray(existing.attachment_file_ids) && existing.attachment_file_ids.length))) {
     throw err('CONFLICT', 'draft_exists', {
       existing_draft: { subject: existing.subject || '', body_chars: String(existing.body_html || '').replace(/<[^>]*>/g, '').length, updated_at: ser.iso(existing.updated_at || existing.updatedAt) },
-      hint: 'The user already has an unsent new-mail draft in PlanQ. Ask them to send or discard it first; it is never overwritten.',
+      hint: 'The user already has an unsent new-mail draft in PlanQ; it is never overwritten. Show the user existing_draft and ask: send that draft (send_mail_draft, if allowed), or change or discard it in PlanQ at url first.',
       url: `${cfg.APP_URL}/mail?compose=1`,
     });
   }

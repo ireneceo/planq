@@ -26,7 +26,7 @@
 | D16 | 2026-10-23 | Irene·Fable 설계 A+D | 서명 완료 계약서 → 청구서 초안은 «청구 조건» 이 적혀 있을 때만 (AI 가 본문을 읽지 않음) | «매번 ai가 살펴보지 않고» | `post_billing_terms` · rules/qdocs.md | 살아 있음 | rules/qdocs.md |
 | D17 | 2026-10-29 | Irene(«권고대로»)·Fable 설계 | 피드백이 접수되면 AI 가 원인·고칠 방법만 조사해 관리자 상세 칸에 붙인다 — 그 칸 운영 쓰기 상시 승인 | 처리 속도 · 알림·답장은 사람 몫 | `scripts/feedback-triage.js` · docs/FEEDBACK_AI_TRIAGE_DESIGN.md | 살아 있음 | rules/org-feedback.md |
 | D18 | 2026-11-06 | Irene·Fable | 대화방 목록·접근: owner/admin 은 프로젝트·고객 방 전부, 멤버는 참여한 방만 | 멤버에게 남의 방이 보임 | `access_scope.participantOnlyScope` | 살아 있음 | rules/security-detail.md |
-| D19 | 2026-11-08 | Irene·Fable decision C 중 A | AI 앱은 새 메일을 «초안» 까지만 만든다 — 실제 발송은 Irene 정책 승인 + Fable 설계 뒤 | 외부 발송은 되돌릴 수 없다 | `create_mail_draft` · rules/ai-agent.md | 살아 있음 | rules/ai-agent.md |
+| D19 | 2026-11-08 | Irene·Fable decision C 중 A | AI 앱은 새 메일을 «초안» 까지만 만든다 — 실제 발송은 Irene 정책 승인 + Fable 설계 뒤 | 외부 발송은 되돌릴 수 없다 | `create_mail_draft` · rules/ai-agent.md | 바뀜→D58 | rules/ai-agent.md |
 | D20 | 2026-11-10 | Irene | 반복 설정을 바꾸면 오늘까지의 회차는 건드리지 않고, 바꾸는 즉시 새 회차를 만든다 | «과거 지연된 업무들 다 없어졌어» | `.claude/rules/qtask.md` | 살아 있음 | rules/qtask.md |
 | D21 | 2026-11-10 | Irene·Fable | 메일 «답변 필요» 폴더는 귀속(할 일) 축 — 담당 아닌 사람에게는 안 나온다 | «주소에 담당자 넣으면 … 담당아닌 사람은 안나와야» | `.claude/rules/qmail.md` ⑨ | 살아 있음 | rules/qmail.md |
 | D22 | 2026-11-15 | Fable 결정 B | 윈도우 앱 공개는 Microsoft Store(MSIX) — 무서명 설치본은 비공개 파일럿 링크만 | 인증서 없이 공개 배포 경로 확보 | `.claude/rules/desktop-app.md` | 살아 있음 | rules/desktop-app.md |
@@ -65,3 +65,4 @@
 | D55 | 2026-12-17 | Irene(«권고대로»)·Fable 설계 | «전체» 방 공지: 방 음소거를 넘는 것은 유지, 직원은 공지의 푸시·메일만 끌 수 있고 앱 안 기록은 남는다. 대표가 «중요» 를 붙인 공지(워크스페이스당 주 2회)는 개인 끔을 넘는다 | 직원은 조용히 · 대표는 꼭 알릴 길 | docs/NOTICE_FATIGUE_DESIGN.md §2.2 (2단계 구현) | 살아 있음 | docs/NOTICE_FATIGUE_DESIGN.md |
 | D56 | 2026-12-17 | Irene(«권고대로»)·Fable 설계 | 광고성 수신 동의 칸은 지금 만들지 않는다 — 대신 «광고성 글은 푸시·메일·메신저로 보내지 않는다 · 거래 고지에 권유 문장을 섞지 않는다» 를 규칙으로. 광고 발송 계획이 서면 그때 3단계(동의·2년 재확인·(광고)·수신거부) | 보낼 광고 없이 묻는 것 자체가 귀찮음 + 동의 받으면 재확인 의무 | docs/NOTICE_FATIGUE_DESIGN.md §2.4 | 살아 있음 | docs/NOTICE_FATIGUE_DESIGN.md |
 | D57 | 2026-12-17 | Irene(«Fable 체크해»)·Fable 판정 A | 갱신도 기간 끝 7일(연간 14일) 전에 청구서를 미리 만들고 안내(앱·메일 · D-1 · 기간 끝) — 자동 결제는 아니다(D5 그대로). 예약 플랜 변경이 걸린 곳은 미리 청구하지 않고 안내만 | 카드로 냈어도 기간이 끊긴 뒤에야 계좌 안내만 가던 것(지메이트 12-17) | docs/RENEWAL_EARLY_BILL_DESIGN.md · services/renewalEarly.js | 살아 있음 | rules/billing.md |
+| D58 | 2026-12-19 | Irene(«권고대로»)·Fable 설계 | AI 앱이 저장된 새 메일 초안을 보낼 수 있다 — 별도 동의(`mail_new:send`)·스위치·미리보기 후 동의·받는 사람 수·시간당 한도. 전달은 여전히 초안만 | «메일이 가지 않아» — 안 열면 AI 가 다른 메일 연결로 보내 기록이 안 남는다 | docs/AGENT_MAIL_NEW_SEND_DESIGN.md · rules/ai-agent.md | 살아 있음 | 방 2151a52a |

@@ -22,7 +22,7 @@ interface Workspace {
   business_id: number; name: string; role: string;
   mail?: { enabled: boolean; accounts: MailAccount[] };
   // 같은 앱의 직전 연결에서 고른 별도 동의(2026-12-14 Fable FIX ⑥) — 재연결 한 번에 메일이 조용히 꺼지지 않게 미리 채운다. 없으면 null(기본 꺼짐).
-  previous?: { mail: boolean; mail_drafts: boolean; mail_send: boolean; chat_customer: boolean } | null;
+  previous?: { mail: boolean; mail_drafts: boolean; mail_send: boolean; mail_new_send?: boolean; chat_customer: boolean } | null;
 }
 interface RequestInfo {
   client_name: string | null;
@@ -49,6 +49,8 @@ const AgentConsentPage: React.FC = () => {
   // 고객에게 나가는 두 권한(설계 docs/AGENT_CHAT_SEND_DESIGN.md §5) — 둘 다 기본 꺼짐, 앞 단계를 켜야 켤 수 있다.
   //   메일 답장 보내기 = 답장 초안을 허용해야 · 고객 대화방 글 = «읽기+쓰기» 여야.
   const [mailSend, setMailSend] = useState(false);
+  // 새 메일 보내기(2026-12-19 docs/AGENT_MAIL_NEW_SEND_DESIGN.md) — 답장 보내기를 켜야 켤 수 있다 · 직전 연결 값으로 미리 채우지 않는다
+  const [mailNewSend, setMailNewSend] = useState(false);
   const [chatCustomer, setChatCustomer] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
@@ -80,7 +82,7 @@ const AgentConsentPage: React.FC = () => {
   //   단 그 워크스페이스에 같은 앱의 직전 연결이 있으면 그때 고른 값으로 채운다(재연결 때 메일이 조용히 꺼지던 것 — 12-14 신고)
   useEffect(() => {
     const prev = (info?.workspaces || []).find((w) => w.business_id === bizId)?.previous || null;
-    setMail(!!prev?.mail); setDrafts(!!prev?.mail_drafts); setMailSend(!!prev?.mail_send); setChatCustomer(!!prev?.chat_customer);
+    setMail(!!prev?.mail); setDrafts(!!prev?.mail_drafts); setMailSend(!!prev?.mail_send); setMailNewSend(false); setChatCustomer(!!prev?.chat_customer);
   }, [bizId, info]);
   const prefilled = !!ws?.previous && Object.values(ws.previous).some(Boolean);
   // 기본으로 고른 워크스페이스는 «함께 허용» 에서 뺀다(같은 곳이 두 번 들어가지 않게)
@@ -94,6 +96,8 @@ const AgentConsentPage: React.FC = () => {
   // 보내기는 답장 초안 허용 + «읽기+쓰기» 일 때만(읽기만 = 아무것도 바꾸지 않는다)
   const sendOk = draftsOn && access === 'write';
   useEffect(() => { if (!sendOk) setMailSend(false); }, [sendOk]);
+  const newSendOk = sendOk && mailSend;
+  useEffect(() => { if (!newSendOk) setMailNewSend(false); }, [newSendOk]);
   useEffect(() => { if (access !== 'write') setChatCustomer(false); }, [access]);
 
   const submit = async (approve: boolean) => {
@@ -102,7 +106,7 @@ const AgentConsentPage: React.FC = () => {
     try {
       const r = await apiFetch('/api/agent/oauth/consent', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ request_id: requestId, business_id: bizId, access, approve, mail: approve && mailOn, mail_drafts: approve && mailOn && drafts, mail_send: approve && sendOk && mailSend, chat_customer: approve && access === 'write' && chatCustomer, extra_business_ids: approve ? extraIds.filter((x) => x !== bizId) : [] }),
+        body: JSON.stringify({ request_id: requestId, business_id: bizId, access, approve, mail: approve && mailOn, mail_drafts: approve && mailOn && drafts, mail_send: approve && sendOk && mailSend, mail_new_send: approve && newSendOk && mailNewSend, chat_customer: approve && access === 'write' && chatCustomer, extra_business_ids: approve ? extraIds.filter((x) => x !== bizId) : [] }),
       });
       const j = await r.json();
       if (!j.success || !j.data?.redirect) { setError(j.message === 'request_expired' ? 'expired' : 'failed'); setSubmitting(false); return; }
@@ -215,6 +219,15 @@ const AgentConsentPage: React.FC = () => {
                   <strong>{t('agentConsent.mailSendTitle')}</strong>
                   <small>{t('agentConsent.mailSendBody')}</small>
                   {!sendOk && <Reason>{t(draftsOn ? 'agentConsent.chatCustomerNeedsWrite' : 'agentConsent.mailSendNeedsDrafts')}</Reason>}
+                </span>
+              </Choice>
+              <Choice $on={newSendOk && mailNewSend} $disabled={!newSendOk} data-testid="agent-consent-mail-new-send">
+                <input type="checkbox" checked={newSendOk && mailNewSend} disabled={!newSendOk}
+                  onChange={(e) => setMailNewSend(e.target.checked)} data-testid="agent-consent-mail-new-send-check" />
+                <span>
+                  <strong>{t('agentConsent.mailNewSendTitle')}</strong>
+                  <small>{t('agentConsent.mailNewSendBody')}</small>
+                  {!newSendOk && <Reason>{t('agentConsent.mailNewSendNeedsSend')}</Reason>}
                 </span>
               </Choice>
             </Field>

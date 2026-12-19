@@ -51,8 +51,7 @@ paths:
   ★ 2026-11-20 — 있는 업무 배정 전용 `set_task_workstream`(LOW · `tasks:write` · 정수 하나, 0=빼기 · 실행은 update_task 와 같은 `updateFields`). Irene «챗지피티가 workstream_id 가 없다고 해» — update_task 의 칸은 «숫자|null» 두 모양(anyOf)이라 ChatGPT 가 인자 목록에서 못 본 것으로 보인다(운영 화면 실측 없음 — 우리 서버 목록에는 있었다). **ChatGPT 에 보일 칸은 한 모양으로 둔다**(nullable 은 피한다).
 - **새 메일 초안 `create_mail_draft`(2026-11-08, Irene «AI 가 써서 보내고 서명 붙고» · Fable decision C 중 A)** — LOW · scope 는 답장 초안과 같은 `mail:read`+`mail_drafts:write`(재연결 없음) ·
   본인 compose 초안 칸(`email_drafts` thread_id null) 하나 · 받는 사람은 «받는 사람» 칸만(작성 폼에 참조 칸이 없어 숨은 수신자가 된다) · 계정은 `mailGate` 집합 안 ·
-  이미 쓰던 새 메일 초안이 있으면 CONFLICT(덮지 않음) · 링크 `/mail?compose=1` · 서명은 보낼 때 `emailSend` 가 그 주소대로. **실제 발송(B)은 Irene 정책 승인 + Fable 설계 1회 뒤에만** —
-  열 때 최소선: 새 scope `mail:send`(재동의) · 별도 킬스위치 · 미리보기에 From·받는 사람·서명 적용 본문 · 사람이 화면에서 보낼 수 있는 계정만 · 받는 사람 수·시간당 한도 · `sent_via='agent'` · 설계서 §7·가드 `send_*` 규칙을 같은 커밋에서 · 첫 범위는 답장만.
+  이미 쓰던 새 메일 초안이 있으면 CONFLICT(덮지 않음) · 링크 `/mail?compose=1` · 서명은 보낼 때 `emailSend` 가 그 주소대로. 실제 발송(B)은 2026-12-19 `send_mail_draft` 로 열었다(아래 메일 보내기 항목) — 그때 지킨 최소선(옛 기록): 새 scope `mail:send`(재동의) · 별도 킬스위치 · 미리보기에 From·받는 사람·서명 적용 본문 · 사람이 화면에서 보낼 수 있는 계정만 · 받는 사람 수·시간당 한도 · `sent_via='agent'` · 설계서 §7·가드 `send_*` 규칙을 같은 커밋에서 · 첫 범위는 답장만.
   앱 안 Cue 허용목록(`cue_tools.js`)에는 넣지 않았다(요청 범위 = 외부 AI 앱). Fable 비차단: `account_id` 명시 시 비활성 공용 계정도 받음(사람 경로와 같은 집합) · 서명 없는 공용 계정이면 맺음 이름이 메일함 이름 — B 설계 때 같이 정한다.
 - **업무 참조(watcher)(2026-11-18, Irene «클로드가 업무를 추가해줬는데 참조에 이름을 넣을 수가 없어» · Fable 설계)** — `create_task.watcher_user_ids` · `add_task_watchers`(MEDIUM) · `get_task.watchers`. 참조 = 알림 + 그 업무 볼 권한(숨은·나만 보기 업무도) → 확인 2단계.
   자격 판정은 **`task_actions.checkWatcherCandidate` 한 벌**(화면 addWatcher·미리보기·만들기 전) — 내부 멤버만. `assertAssignable` 로 바꾸지 않는다(고객이 통과 — 양성 대조군 실측). 이미 이름 박힌 사람은 skip 보고. 반복 시리즈 인자 없음(이 업무 한 건).
@@ -76,7 +75,10 @@ paths:
   ★ **2단계(같은 날 Irene «권고대로» A) — 고객 대화방 글·메일 답장 보내기도 열었다**(설계 §5-A·§5-B·§5-C 구현 기록):
   고객 방 = 별도 동의 `chat_customer:write`(읽기+쓰기일 때만 체크) + 스위치 `AGENT_CHAT_CUSTOMER_ENABLED`(기본 꺼짐) → `agentPostTarget(conv, {allowCustomer})` · 미리보기 `visible_to_customer`+고객 이름 · 고객 방 사용자당 1시간 10건 · `meta.via.customer` 면 `conv:<id>` 방송·수정 방송에서 via 를 뺀다(`viaForRoom`).
   메일 = `send_mail_reply`(MEDIUM · `mail:send` 별도 동의, 답장 초안 허용일 때만) — **저장된 그 스레드의 내 답장 초안만** 보낸다(입력 thread_id·draft_version) · 스레드에 있던 주소만(`new_recipient`) · To+Cc ≤10 · Bcc·no-reply 거절 · 1시간 10통·하루 30통 · 스위치 `AGENT_MAIL_SEND_ENABLED`(기본 꺼짐). 발송은 **`services/actions/mail_actions.sendReply` 한 곳**(화면 답장 라우트도) · 기록 `email_messages.sent_via='agent:<provider>'`(운영 `migrate-mail-sent-via.js` 배포 슬롯) · 화면 «Claude 로 보냄».
-  `send_*` 금지는 **이 이름 하나만** 예외(레지스트리 throw·가드 둘 다 MEDIUM+mail:send 일 때만). 새 메일·전달은 여전히 초안만 — 서버 안내문·초안 도구에 «다른 메일 연결(Gmail)로 보내지 말 것 · 안 보냈으면 안 보냈다고 말할 것».
+  `send_*` 금지의 예외는 **이름 표 `SEND_EXCEPTIONS` 하나**(레지스트리 throw·가드 둘 다 MEDIUM + 표의 scope 전부일 때만). 전달은 여전히 초안만 — 서버 안내문·초안 도구에 «다른 메일 연결(Gmail)로 보내지 말 것 · 안 보냈으면 안 보냈다고 말할 것».
+  ★ **새 메일 보내기 `send_mail_draft`(2026-12-19, Irene «메일이 가지 않아» → «권고대로» · D58 · Fable DESIGN-FIX `docs/AGENT_MAIL_NEW_SEND_DESIGN.md` §9)** — MEDIUM · 별도 동의 **`mail_new:send`**(답장 보내기를 켠 쓰기 연결만 · 재연결 미리 채움 없음) ·
+  저장된 내 새 메일 초안 하나만(입력 draft_version 뿐) · To+Cc ≤ 5 · Bcc·no-reply·제목 없음 거절 · **«처음 보내는 주소»**(`firstTimeRecipients` — 사람이 보낸 메일·고객 연락처·내 메일함만 근거) 미리보기 표시 ·
+  1시간 5통·하루 15통(`agentSentCounts.fresh` — 답장 셈과 갈림) · 스위치 `AGENT_MAIL_SEND_ENABLED` ∧ `AGENT_MAIL_NEW_SEND_ENABLED` · 발송 `mail_actions.sendCompose(requireActive)`(화면 compose 라우트도 같은 함수) · 보낸 뒤 본인 종·푸시 알림.
 - **AI 가 만든 파일 넣기 · 채팅에 파일 붙이기(2026-12-10, Irene «이건 다 왜 안되는 거야?» · Fable 설계 `docs/AGENT_FILE_HANDOFF_DESIGN.md`)** — MCP 에는 파일 바이트를 넘길 길이 없다(base64 는 계속 두지 않는다).
   `create_upload_link`(LOW · files:write · **dedupe state + 멱등 키 없음** — replay 가 이미 쓴 열쇠를 «성공» 으로 돌려주면 거짓)가 1회용 열쇠를 주고, AI 가 자기 작업 공간에서 `curl -H "Authorization: Bearer pqu_…" -F file=@x` 로 **`POST /agent/upload`(MCP 프로세스 `mcp/upload_route.js`)** 에 올린다.
   받는 문 = 새 무인증(열쇠) 표면: 열쇠는 **헤더로만**(주소·쿼리 금지 — 접근 기록) · 해시만 저장 · 15분·1회 · 크기는 태우기 전 · 연결 재판정 `grants.principalFromGrantRow`(매 MCP 호출과 같은 몸통 — 사본 금지) + `resolveWorkspace` · 붙일 곳 `resolveTarget` 재판정 · 저장 `storeAndAttach` 만(파일 행 직접 쓰기 0) · 이름·형식은 발급 때 값 · 실패는 전부 같은 404 본문. 스위치 `AGENT_UPLOAD_LINK_ENABLED`.

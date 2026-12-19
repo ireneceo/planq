@@ -292,4 +292,88 @@ async function sendReply(actor, opts = {}) {
   } };
 }
 
-module.exports = { sendReply, resolveAttachments, parseFromAliasId };
+// ─── 새 메일 보내기 (2026-12-19 · docs/AGENT_MAIL_NEW_SEND_DESIGN.md §5) ───
+//   화면 POST /:biz/email-compose 본문을 옮겼다(라우트는 입력·HTTP 코드만 — 동작 불변). AI 앱 send_mail_draft 도 이 함수를 쓴다.
+//   sendCompose(actor, { businessId, body, io, sentVia, requireActive })
+//     body = 화면이 보내던 그대로(account_id·to·cc·bcc·subject·body_html·attachment_file_ids·from_alias_id·signature)
+//     requireActive — AI 길은 꺼진 메일함으로 보내지 않는다(화면은 종전대로).
+async function sendCompose(actor, opts = {}) {
+  const io = opts.io || null;
+  const ioReq = { app: { get: (k) => (k === 'io' ? io : null) } };
+  const businessId = Number(opts.businessId);
+  const body = opts.body || {};
+  const { account_id, to, cc, bcc, subject, body_html, attachment_file_ids } = body;
+  if (!body_html || !String(body_html).trim()) return fail('body_required', 400);
+  const toList = (Array.isArray(to) ? to : [to]).map(s => String(s || '').trim()).filter(Boolean);
+  if (!toList.length) return fail('recipient_required', 400);
+
+  // 발신 계정 — 본인이 접근 가능한 계정만 (개인 메일 격리 동일 적용)
+  const acctIds = await accessibleAccountIds(businessId, actor.id);
+  const accId = Number(account_id);
+  if (!acctIds.includes(accId)) return fail('account_not_accessible', 403);
+  const account = await EmailAccount.findOne({ where: { id: accId, business_id: businessId } });
+  if (!account) return fail('account_not_found', 404);
+  if (opts.requireActive && account.is_active === false) return fail('account_inactive', 403);
+
+  const { atts, files, denied: attDenied } = await resolveAttachments(attachment_file_ids, businessId, actor);
+  if (attDenied) return fail('attachment_not_allowed', 403, 'attachment_not_allowed');
+  const subj = String(subject || '').trim() || '(제목 없음)';
+  const bodyHtmlOut2 = inlineMailTableStyles(body_html);
+
+  let sendResult;
+  try {
+    // 표 인라인 — 저장본과 발송본에 같은 값 (전달은 인용을 붙이지 않는다: 원문이 이미 본문에 있다)
+    sendResult = await sendMail(account, { to: toList, cc, bcc, subject: subj, html: bodyHtmlOut2, attachments: atts, fromAliasId: parseFromAliasId(body), signature: body.signature !== false, senderUserId: actor.id, langHtml: String(body_html || ''),
+      // ★ 제목도 **사용자가 쓴 것만**. 서버 기본값('(제목 없음)'·'Fwd: 원제목')은 판정에서 뺀다 —
+      //   detectLang 이 제목을 ×3 가중해서, 빈 제목의 짧은 영어 메일이 한국어로 뒤집혔다.
+      langSubject: String(subject || '') });
+  } catch (e) {
+    console.error('[qmail] compose send failed:', e.message);
+    // ★ #378 — 본문 이미지 문제는 **사용자가 고칠 수 있는** 오류다(보안등급·용량·바이트 없음).
+    //   502 로 뭉뚱그리면 "서버 탓" 으로 읽혀 무엇을 고쳐야 할지 알 수 없다.
+    if (e.code && String(e.code).startsWith('mail_image_')) return fail(e.code, 400);
+    return fail(`send_failed: ${e.message}`, 502);
+  }
+
+  const now = new Date();
+  const preview = htmlToPreview(body_html);
+  // #200(b') — 새 스레드도 처음부터 참여자를 갖는다. 이게 비어 있으면 상대 답장이
+  //   헤더 없이 올 때 같은 제목 스레드로 못 붙는다.
+  const composeParticipants = mergeParticipants(
+    [],
+    [...toList, ...(Array.isArray(cc) ? cc : [])],
+    { excludeEmails: await selfEmailsForAccount(account) },
+  );
+  const thread = await EmailThread.create({
+    business_id: businessId, account_id: accId, subject: subj, status: 'open',
+    reply_needed: false, message_count: 1, unread_count: 0,
+    last_message_at: now, last_message_direction: 'outbound', last_message_preview: preview,
+    participants: composeParticipants,
+  });
+  // 고객·프로젝트 연결 — **우리가 보낸 메일도 걸어야 한다.** 술어는 services/mailLink.js 하나(받은 메일 경로와 같은 함수).
+  try {
+    await require('../mailLink').linkThread(thread, { addresses: [...toList, ...(Array.isArray(cc) ? cc : [])] });
+  } catch (e) { console.warn('[mail/compose] linkThread', e.message); }
+  const outMsg = await EmailMessage.create({
+    thread_id: thread.id, business_id: businessId, direction: 'outbound',
+    message_id: sendResult.messageId || `<planq-compose-${thread.id}-${now.getTime()}@planq>`,
+    from_email: sendResult.fromEmail || account.email, from_name: sendResult.fromName || account.display_name || null,
+    to_emails: toList,
+    cc_emails: (Array.isArray(cc) && cc.length) ? cc : null,
+    bcc_emails: (Array.isArray(bcc) && bcc.length) ? bcc : null,
+    subject: subj, body_html: bodyHtmlOut2, body_text: preview,
+    sent_by_user_id: actor.id, is_read: true, ...deliveryFromSendResult(sendResult), sent_at: now,
+    ...(opts.sentVia ? { sent_via: String(opts.sentVia).slice(0, 20) } : {}),
+  });
+  for (const f of files) {
+    await EmailAttachment.create({ message_id: outMsg.id, file_id: f.id, filename: f.file_name, mime_type: f.mime_type || null, size_bytes: f.file_size || null });
+  }
+  broadcastMail(ioReq, businessId, 'mail:new', { thread_id: thread.id });
+  if (thread.project_id) require('../mailLink').signalProjectHistory(io, thread.project_id);
+  return { ok: true, data: {
+    id: thread.id, thread_id: thread.id, message_id: outMsg.id, rejected: sendResult.rejected,
+    delivery_status: outMsg.delivery_status, suppressed: !!sendResult.suppressed,
+  } };
+}
+
+module.exports = { sendReply, sendCompose, resolveAttachments, parseFromAliasId };

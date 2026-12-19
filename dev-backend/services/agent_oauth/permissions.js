@@ -12,7 +12,7 @@ const cfg = require('./config');
 const grants = require('./grants');
 
 /** 사람 말 이름 ↔ scope — 화면·감사가 같은 표 */
-const OPT_IN_KEYS = { mail: 'mail:read', mail_drafts: 'mail_drafts:write', mail_send: 'mail:send', chat_customer: 'chat_customer:write' };
+const OPT_IN_KEYS = { mail: 'mail:read', mail_drafts: 'mail_drafts:write', mail_send: 'mail:send', mail_new_send: 'mail_new:send', chat_customer: 'chat_customer:write' };
 
 /** scope 목록 → {mail, mail_drafts, mail_send, chat_customer} */
 function optInsOf(scopes) {
@@ -27,7 +27,7 @@ function optInsOf(scopes) {
  *   조용히 빼지 않고 거절해서 알린다(사람이 켠 줄 알고 넘어가지 않게).
  * @returns {Promise<{ok:true, optIn:object} | {ok:false, code:string, status:number}>}
  */
-async function validateOptIns({ userId, businessId, hasWrite, mail, mail_drafts, mail_send, chat_customer, mailAlreadyOn = false }) {
+async function validateOptIns({ userId, businessId, hasWrite, mail, mail_drafts, mail_send, mail_new_send, chat_customer, mailAlreadyOn = false }) {
   let wantsMail = false;
   // 이미 켜진 메일을 그대로 두는 요청(초안·보내기 끄기 등)은 스위치·계정을 다시 보지 않는다 — 줄이는 요청이 막히면 안 된다(Fable 비차단 2).
   //   스위치가 꺼져 있어도 매 호출 메일 문(mailGate)이 따로 거절한다.
@@ -41,6 +41,8 @@ async function validateOptIns({ userId, businessId, hasWrite, mail, mail_drafts,
   }
   if (mail_drafts === true && !wantsMail) return { ok: false, code: 'drafts_need_mail', status: 400 };
   if (mail_send === true && !(wantsMail && mail_drafts === true)) return { ok: false, code: 'send_needs_drafts', status: 400 };
+  // 새 메일 보내기는 답장 보내기 위에만(2026-12-19 · docs/AGENT_MAIL_NEW_SEND_DESIGN.md B4)
+  if (mail_new_send === true && mail_send !== true) return { ok: false, code: 'new_send_needs_send', status: 400 };
   if (chat_customer === true && !hasWrite) return { ok: false, code: 'customer_chat_needs_write', status: 400 };
   if (mail_send === true && !hasWrite) return { ok: false, code: 'mail_send_needs_write', status: 400 };
   return {
@@ -48,6 +50,7 @@ async function validateOptIns({ userId, businessId, hasWrite, mail, mail_drafts,
     optIn: {
       mail: wantsMail, mail_drafts: wantsMail && mail_drafts === true,
       mail_send: wantsMail && mail_drafts === true && mail_send === true,
+      mail_new_send: wantsMail && mail_drafts === true && mail_send === true && mail_new_send === true && hasWrite,
       chat_customer: hasWrite && chat_customer === true,
     },
   };
@@ -63,7 +66,10 @@ function withOptIns(scopes, optIn) {
     out.push('mail:read');
     if (optIn.mail_drafts) {
       out.push('mail_drafts:write');
-      if (optIn.mail_send && base.some((s) => cfg.WRITE_SCOPES.includes(s))) out.push('mail:send');
+      if (optIn.mail_send && base.some((s) => cfg.WRITE_SCOPES.includes(s))) {
+        out.push('mail:send');
+        if (optIn.mail_new_send) out.push('mail_new:send');
+      }
     }
   }
   if (optIn.chat_customer && base.includes('chat:write')) out.push('chat_customer:write');
@@ -103,8 +109,9 @@ async function updateGrantPermissions(req, grantId, body) {
       for (const k of Object.keys(OPT_IN_KEYS)) if (typeof b[k] === 'boolean') want[k] = b[k];
       // 의존은 양방향 — 메일을 «끄면» 초안·보내기도, 초안을 «끄면» 보내기도 같이 꺼진다.
       //   단 끄는 요청일 때만 따라 끈다 — 메일 없이 초안을 «켜 달라» 는 요청은 조용히 빼지 않고 validateOptIns 가 거절한다.
-      if (b.mail === false) { want.mail_drafts = false; want.mail_send = false; }
-      if (b.mail_drafts === false) want.mail_send = false;
+      if (b.mail === false) { want.mail_drafts = false; want.mail_send = false; want.mail_new_send = false; }
+      if (b.mail_drafts === false) { want.mail_send = false; want.mail_new_send = false; }
+      if (b.mail_send === false) want.mail_new_send = false;
       const hasWrite = before.some((s) => cfg.WRITE_SCOPES.includes(s));
       if (want.chat_customer && !before.includes('chat:write')) {
         await t.rollback();
@@ -142,14 +149,15 @@ async function previousOptIns(userId, provider, businessIds) {
     attributes: ['id', 'business_id', 'scopes'], order: [['id', 'DESC']],
   });
   const out = new Map();
-  for (const r of rows) if (!out.has(Number(r.business_id))) out.set(Number(r.business_id), optInsOf(r.scopes));
+  // ★ 새 메일 보내기는 미리 채우지 않는다 — 가장 위험한 권한은 매번 사람이 직접 켠다(2026-12-19 Fable B4)
+  for (const r of rows) if (!out.has(Number(r.business_id))) out.set(Number(r.business_id), { ...optInsOf(r.scopes), mail_new_send: false });
   return out;
 }
 
 const ENABLE_PAGE = () => `${cfg.APP_URL}/profile/integrations?focus=ai`;
 const BOX_EN = {
   'mail:read': '"Allow reading email"', 'mail_drafts:write': '"Allow reply drafts"',
-  'mail:send': '"Send mail replies"', 'chat_customer:write': '"Post to client chat rooms"',
+  'mail:send': '"Send mail replies"', 'mail_new:send': '"Send new mail"', 'chat_customer:write': '"Post to client chat rooms"',
 };
 
 /**

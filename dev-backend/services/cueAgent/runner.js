@@ -26,7 +26,7 @@ const CUE_POLICY = {
   // 밖에 닿거나(알림·고객·발송) 남의 것을 바꾸는 것 — 전부 승인
   create_task: false, add_task_reviewers: false, add_task_watchers: false, add_client_interaction: false,
   create_client_inquiry: false, add_project_note: false, create_event: false, update_event: false,
-  add_meeting_to_event: false, reschedule_events: false, post_chat_message: false, send_mail_reply: false,
+  add_meeting_to_event: false, reschedule_events: false, post_chat_message: false, send_mail_reply: false, send_mail_draft: false,
   create_document: false, append_to_document: false, update_document: false, link_documents: false,
   move_document_to_project: false, attach_files_to_task: false, attach_files_to_document: false,
   create_folder: false, move_files_to_folder: false, create_text_file: false, create_project: false,

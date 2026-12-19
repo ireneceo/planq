@@ -1319,6 +1319,7 @@ function checkAgentSurface() {
       add_meeting_to_event: 'args', submit_review: 'state', remember_for_cue: 'args',   // 회의 추가는 부를 때마다 새 회의·새 링크(2026-11-24 감사) → args
       post_chat_message: 'args',   // 내부 대화방 글 올리기(2026-12-10 docs/AGENT_CHAT_SEND_DESIGN.md) — 부를 때마다 새 글. send_* 규칙은 그대로 둔다
       send_mail_reply: 'args',     // 저장된 답장 초안 보내기(§5-B) — 같은 스레드에 다시 쓰고 보내면 또 한 통
+      send_mail_draft: 'args',     // 저장된 새 메일 초안 보내기(2026-12-19 docs/AGENT_MAIL_NEW_SEND_DESIGN.md) — 다시 쓰고 보내면 또 한 통
       // Cue 에이전트(내 PC) 전용 도구(docs/cue-agent §3-4) — 등록·잡기·끝내기·거절은 목표 상태, 진행·질문·승인 요청은 부를 때마다 한 줄 더
       cue_register_device: 'state', cue_claim_job: 'state', cue_submit_result: 'state', cue_decline_job: 'state',
       cue_report_progress: 'args', cue_ask_user: 'args', cue_request_approval: 'args',
@@ -1332,9 +1333,10 @@ function checkAgentSurface() {
     if (!/tool\.write && !\['args', 'state'\]\.includes\(tool\.dedupe\)\) throw/.test(src)) bad.push('registry.js: 쓰기 도구 dedupe 선언 필수 throw 가 없음');
     for (const [, name, risk, write, dedupe, scopes] of tools) {
       if (risk === 'HIGH') bad.push(`registry.js: HIGH 도구 ${name}`);
-      // send_mail_reply 하나만 예외(2026-12-10 Irene «권고대로» · 설계 §5-B) — MEDIUM(확인 2단계) + 별도 동의 mail:send 여야 한다. 다른 send_* 는 계속 금지.
-      const sendReplyOk = name === 'send_mail_reply' && risk === 'MEDIUM' && /'mail:send'/.test(scopes);
-      if (name === 'send_mail_reply' && !sendReplyOk) bad.push('registry.js: send_mail_reply 는 MEDIUM(확인 2단계) + mail:send 여야 한다 — 확인 없이 고객에게 메일이 나간다');
+      // send_* 예외는 이름 표(2026-12-10 send_mail_reply §5-B · 2026-12-19 send_mail_draft) — MEDIUM(확인 2단계) + 표의 별도 동의 scope 전부. 다른 send_* 는 계속 금지.
+      const SEND_EX = { send_mail_reply: ["'mail:send'"], send_mail_draft: ["'mail:send'", "'mail_new:send'"] };
+      const sendReplyOk = !!SEND_EX[name] && risk === 'MEDIUM' && SEND_EX[name].every((x) => scopes.includes(x));
+      if (SEND_EX[name] && !sendReplyOk) bad.push(`registry.js: ${name} 는 MEDIUM(확인 2단계) + ${SEND_EX[name].join('+')} 여야 한다 — 확인 없이 밖으로 메일이 나간다`);
       if (!sendReplyOk && /^(delete|remove|send|bulk)_|invoice|payment|contract|refund|permission|role/.test(name)) bad.push(`registry.js: 고위험 이름 ${name}`);
       if (write === 'true') {
         if (!/:write'/.test(scopes)) bad.push(`registry.js: 쓰기 도구 ${name} 에 쓰기 scope 없음`);
@@ -1513,10 +1515,21 @@ function checkAgentSurface() {
       if (/require\([^)]*emailSend/.test(ms)) bad.push('services/agent/tools/mail_send.js: emailSend 직접 호출 — mail_actions.sendReply 만(서명·스레딩·기록이 같다)');
       if (!/new_recipient/.test(ms)) bad.push('services/agent/tools/mail_send.js: 스레드 밖 주소 거절(new_recipient)이 없음 — 받은 메일 글이 시키는 새 주소로 나간다');
       if (!/AGENT_MAIL_SEND_ENABLED/.test(ms)) bad.push('services/agent/tools/mail_send.js: 스위치 AGENT_MAIL_SEND_ENABLED 판정이 없음');
+      // 새 메일 보내기(2026-12-19 · docs/AGENT_MAIL_NEW_SEND_DESIGN.md · Fable B6) — 받는 사람을 스레드로 묶을 수 없으니 아래가 전부다
+      if (/send_mail_draft/.test(regSrc)) {
+        if (!/sendCompose\(/.test(ms) || !/requireActive:\s*true/.test(ms)) bad.push('services/agent/tools/mail_send.js: 새 메일은 mail_actions.sendCompose(requireActive: true) 로만 — 꺼진 메일함·다른 발송 길');
+        if (!/AGENT_MAIL_NEW_SEND_ENABLED/.test(ms) || !/newSendEnabled = \(\) => sendEnabled\(\) &&/.test(ms)) bad.push('services/agent/tools/mail_send.js: 새 메일 스위치 둘(AGENT_MAIL_SEND_ENABLED ∧ AGENT_MAIL_NEW_SEND_ENABLED) 판정이 없음');
+        if (!/NEW_MAX_RECIPIENTS = 5;/.test(ms)) bad.push('services/agent/tools/mail_send.js: 새 메일 받는 사람 상한(NEW_MAX_RECIPIENTS = 5) 이 없음');
+        if (!/firstTimeRecipients\(p, acctIds, all\)/.test(ms)) bad.push('services/agent/tools/mail_send.js: «처음 보내는 주소» 판정(firstTimeRecipients) 호출이 없음 — 미리보기·알림에서 주입 주소가 안 보인다');
+        if (!/sent_via IS NULL/.test(ms)) bad.push('services/agent/tools/mail_send.js: «아는 주소» 근거가 사람이 보낸 메일(sent_via IS NULL)로 좁혀지지 않음 — AI 가 보낸 주소가 스스로 «아는 주소» 가 된다');
+        const nd = regSrc.slice(regSrc.indexOf("name: 'send_mail_draft'"), regSrc.indexOf('preview:', regSrc.indexOf("name: 'send_mail_draft'")));
+        const keys = [...nd.slice(nd.indexOf('input:')).matchAll(/^\s{6}([a-z_]+):/gm)].map((m) => m[1]).sort().join(',');
+        if (keys !== 'confirmation_token,draft_version,idempotency_key') bad.push(`registry.js: send_mail_draft 입력 칸은 draft_version·idempotency_key·confirmation_token 셋뿐이어야 한다(지금 ${keys}) — 받는 사람·본문 칸이 생기면 AI 가 직접 정한다`);
+      }
     }
-    if (fs.existsSync(cueToolsF) && /send_mail_reply/.test(read(cueToolsF))) bad.push('services/cue_tools.js: send_mail_reply — 외부 AI 앱 전용');
+    if (fs.existsSync(cueToolsF) && /send_mail_reply|send_mail_draft|mail_new:send/.test(read(cueToolsF))) bad.push('services/cue_tools.js: send_mail_reply·send_mail_draft — 외부 AI 앱 전용');
     if (fs.existsSync(cueToolsF) && /\.\.\.cfg\.OPT_IN_SCOPES/.test(read(cueToolsF))) bad.push('services/cue_tools.js: Cue principal 에 OPT_IN_SCOPES 통째 — 외부 앱 전용 발송 권한(mail:send·chat_customer:write)이 Cue 에 붙는다');
-    if (fs.existsSync(svcF) && /send_mail_reply/.test(read(svcF))) bad.push('services/agent_oauth/service.js: 서버 열쇠에 send_mail_reply 가 있음');
+    if (fs.existsSync(svcF) && /send_mail_reply|send_mail_draft/.test(read(svcF))) bad.push('services/agent_oauth/service.js: 서버 열쇠에 메일 보내기 도구가 있음');
     // 한 번 쓰는 올리기 주소(2026-12-10 · docs/AGENT_FILE_HANDOFF_DESIGN.md §5) — 새 무인증(열쇠) 표면. 각 줄은 «빼면 무엇이 새는가».
     const upDecl = regSrc.match(/name:\s*'create_upload_link',\s*risk:\s*'([A-Z]+)',\s*write:\s*true,\s*dedupe:\s*'state',\s*scopes:\s*\[([^\]]*)\]/);
     if (/name:\s*'create_upload_link'/.test(regSrc) && (!upDecl || upDecl[2].trim() !== "'files:write'")) bad.push("registry.js: create_upload_link 는 dedupe 'state' + scope files:write 하나여야 한다");

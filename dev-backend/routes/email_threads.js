@@ -1232,82 +1232,15 @@ router.post('/:businessId/email-compose',
   authenticateToken, checkBusinessAccess, requireMenu('qmail', 'write'), emailSendLimiter,
   async (req, res, next) => {
     try {
-      const businessId = Number(req.params.businessId);
-      const { account_id, to, cc, bcc, subject, body_html, attachment_file_ids } = req.body || {};
-      if (!body_html || !String(body_html).trim()) return errorResponse(res, 'body_required', 400);
-      const toList = (Array.isArray(to) ? to : [to]).map(s => String(s || '').trim()).filter(Boolean);
-      if (!toList.length) return errorResponse(res, 'recipient_required', 400);
-
-      // 발신 계정 — 본인이 접근 가능한 계정만 (개인 메일 격리 동일 적용)
-      const acctIds = await accessibleAccountIds(businessId, req.user.id);
-      const accId = Number(account_id);
-      if (!acctIds.includes(accId)) return errorResponse(res, 'account_not_accessible', 403);
-      const account = await EmailAccount.findOne({ where: { id: accId, business_id: businessId } });
-      if (!account) return errorResponse(res, 'account_not_found', 404);
-
-      const { atts, files, denied: attDenied } = await resolveAttachments(attachment_file_ids, businessId, req.user);
-      if (attDenied) return errorResponse(res, 'attachment_not_allowed', 403, 'attachment_not_allowed');
-      const subj = String(subject || '').trim() || '(제목 없음)';
-      const bodyHtmlOut2 = inlineMailTableStyles(body_html);
-
-      let sendResult;
-      try {
-        // 표 인라인 — 저장본과 발송본에 같은 값 (전달은 인용을 붙이지 않는다: 원문이 이미 본문에 있다)
-        sendResult = await sendMail(account, { to: toList, cc, bcc, subject: subj, html: bodyHtmlOut2, attachments: atts, fromAliasId: parseFromAliasId(req.body), signature: req.body.signature !== false, senderUserId: req.user.id, langHtml: String(req.body?.body_html || ''),
-          // ★ 제목도 **사용자가 쓴 것만**. 서버 기본값('(제목 없음)'·'Fwd: 원제목')은 판정에서 뺀다 —
-          //   detectLang 이 제목을 ×3 가중해서, 빈 제목의 짧은 영어 메일이 한국어로 뒤집혔다.
-          langSubject: String(req.body?.subject || '') });
-      } catch (e) {
-        console.error('[qmail] compose send failed:', e.message);
-        // ★ #378 — 본문 이미지 문제는 **사용자가 고칠 수 있는** 오류다(보안등급·용량·바이트 없음).
-        //   502 로 뭉뚱그리면 "서버 탓" 으로 읽혀 무엇을 고쳐야 할지 알 수 없다.
-        if (e.code && String(e.code).startsWith('mail_image_')) {
-          return errorResponse(res, e.code, 400);
-        }
-        return errorResponse(res, `send_failed: ${e.message}`, 502);
-      }
-
-      const now = new Date();
-      const preview = htmlToPreview(body_html);
-      // #200(b') — 새 스레드도 처음부터 참여자를 갖는다. 이게 비어 있으면 상대 답장이
-      //   헤더 없이 올 때 같은 제목 스레드로 못 붙는다.
-      const composeParticipants = mergeParticipants(
-        [],
-        [...toList, ...(Array.isArray(cc) ? cc : [])],
-        { excludeEmails: await selfEmailsForAccount(account) },
-      );
-      const thread = await EmailThread.create({
-        business_id: businessId, account_id: accId, subject: subj, status: 'open',
-        reply_needed: false, message_count: 1, unread_count: 0,
-        last_message_at: now, last_message_direction: 'outbound', last_message_preview: preview,
-        participants: composeParticipants,
+      // 본문은 services/actions/mail_actions.sendCompose 한 곳(2026-12-19 — AI 앱 send_mail_draft 와 같이 쓴다 · 동작 불변)
+      const r = await require('../services/actions/mail_actions').sendCompose(req.user, {
+        businessId: Number(req.params.businessId), body: req.body || {}, io: req.app.get('io'),
       });
-      // 고객·프로젝트 연결 — **우리가 보낸 메일도 걸어야 한다.**
-      //   여태 발송 경로에는 매칭이 아예 없어서, 수신자가 고객이어도 스레드가 어디에도 안 걸렸다.
-      //   술어는 services/mailLink.js 하나(받은 메일 경로와 같은 함수).
-      try {
-        await require('../services/mailLink').linkThread(thread, {
-          addresses: [...toList, ...(Array.isArray(cc) ? cc : [])],
-        });
-      } catch (e) { console.warn('[mail/compose] linkThread', e.message); }
-      const outMsg = await EmailMessage.create({
-        thread_id: thread.id, business_id: businessId, direction: 'outbound',
-        message_id: sendResult.messageId || `<planq-compose-${thread.id}-${now.getTime()}@planq>`,
-        from_email: sendResult.fromEmail || account.email, from_name: sendResult.fromName || account.display_name || null,
-        to_emails: toList,
-        cc_emails: (Array.isArray(cc) && cc.length) ? cc : null,
-        bcc_emails: (Array.isArray(bcc) && bcc.length) ? bcc : null,
-        subject: subj, body_html: bodyHtmlOut2, body_text: preview,
-        sent_by_user_id: req.user.id, is_read: true, ...deliveryFromSendResult(sendResult), sent_at: now,
-      });
-      for (const f of files) {
-        await EmailAttachment.create({ message_id: outMsg.id, file_id: f.id, filename: f.file_name, mime_type: f.mime_type || null, size_bytes: f.file_size || null });
-      }
-      broadcastMail(req, businessId, 'mail:new', { thread_id: thread.id });
-      if (thread.project_id) require('../services/mailLink').signalProjectHistory(req.app.get('io'), thread.project_id);
+      if (!r.ok) return errorResponse(res, r.code, r.http, r.apiCode);
+      const d = r.data;
       return successResponse(res, {
-        id: thread.id, thread_id: thread.id, rejected: sendResult.rejected,
-        delivery_status: outMsg.delivery_status, suppressed: !!sendResult.suppressed,
+        id: d.id, thread_id: d.thread_id, rejected: d.rejected,
+        delivery_status: d.delivery_status, suppressed: d.suppressed,
       }, 'sent', 201);
     } catch (err) { next(err); }
   }

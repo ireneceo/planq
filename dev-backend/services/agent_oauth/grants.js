@@ -151,7 +151,7 @@ function mailDeniedReason(p, scope = 'mail:read') {
  *   클라이언트가 mail:read 를 요청해도 사람이 체크하지 않으면 붙지 않고, 요청하지 않았어도 체크하면 붙는다.
  * @param {string[]} requested
  * @param {'read'|'write'} access
- * @param {{ mail?: boolean, mail_drafts?: boolean, chat_customer?: boolean, mail_send?: boolean }} [optIn]
+ * @param {{ mail?: boolean, mail_drafts?: boolean, chat_customer?: boolean, mail_send?: boolean, mail_new_send?: boolean }} [optIn]
  */
 function grantedScopes(_requested, access, optIn = {}) {
   // ★ 2026-10-06 — 요청 scope 로 **좁히지 않는다.** 동의 화면은 scope 목록을 보여 주지 않고 «읽기만 / 읽기+쓰기»
@@ -166,7 +166,11 @@ function grantedScopes(_requested, access, optIn = {}) {
     if (optIn.mail_drafts === true) {
       out.push('mail_drafts:write');
       // 답장 보내기 — 답장 초안을 허용했을 때만(보내는 것은 «저장된 그 초안» 이다, 설계 §5-B)
-      if (optIn.mail_send === true && access === 'write') out.push('mail:send');   // 읽기만 연결엔 보내기 없음
+      if (optIn.mail_send === true && access === 'write') {
+        out.push('mail:send');   // 읽기만 연결엔 보내기 없음
+        // 새 메일 보내기 — 답장 보내기를 켰을 때만(2026-12-19 · docs/AGENT_MAIL_NEW_SEND_DESIGN.md B4)
+        if (optIn.mail_new_send === true) out.push('mail_new:send');
+      }
     }
   }
   // 고객 대화방 글 — 읽기+쓰기 묶음(chat:write)일 때만(설계 §5-A)

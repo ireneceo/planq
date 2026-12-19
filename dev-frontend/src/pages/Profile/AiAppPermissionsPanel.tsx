@@ -20,6 +20,7 @@ export interface PermGrant {
   mail?: boolean;
   mail_drafts?: boolean;
   mail_send?: boolean;
+  mail_new_send?: boolean;
   chat_customer?: boolean;
   chat_write?: boolean;
   default_mail?: { enabled: boolean; accounts: MailAccount[] };
@@ -33,6 +34,7 @@ const AiAppPermissionsPanel: React.FC<Props> = ({ grant, onSaved, onClose }) => 
   const [mail, setMail] = useState(!!grant.mail);
   const [drafts, setDrafts] = useState(!!grant.mail_drafts);
   const [send, setSend] = useState(!!grant.mail_send);
+  const [newSend, setNewSend] = useState(!!grant.mail_new_send);
   const [chatCustomer, setChatCustomer] = useState(!!grant.chat_customer);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -44,12 +46,13 @@ const AiAppPermissionsPanel: React.FC<Props> = ({ grant, onSaved, onClose }) => 
   const draftsOn = mailOn && drafts;
   const sendOk = draftsOn && grant.access === 'write';
   const sendOn = sendOk && send;
+  const newSendOn = sendOn && newSend;
   const chatOk = grant.access === 'write' && !!grant.chat_write;
   const chatOn = chatOk && chatCustomer;
   const defName = grant.workspaces?.find((w) => w.is_default)?.name || '';
   // 메일을 켤 수 없는 상태(스위치 꺼짐·계정 없음)면 메일 칸은 손대지 않는다 — 고객 대화방만 바꾸려다 메일 권한이 같이 지워지지 않게(Fable 비차단 3)
-  const mailPart = mailBlocked ? {} : { mail: mailOn, mail_drafts: draftsOn, mail_send: sendOn };
-  const changed = mailBlocked ? chatOn !== !!grant.chat_customer : mailOn !== !!grant.mail || draftsOn !== !!grant.mail_drafts || sendOn !== !!grant.mail_send || chatOn !== !!grant.chat_customer;
+  const mailPart = mailBlocked ? {} : { mail: mailOn, mail_drafts: draftsOn, mail_send: sendOn, mail_new_send: newSendOn };
+  const changed = mailBlocked ? chatOn !== !!grant.chat_customer : mailOn !== !!grant.mail || draftsOn !== !!grant.mail_drafts || sendOn !== !!grant.mail_send || newSendOn !== !!grant.mail_new_send || chatOn !== !!grant.chat_customer;
 
   // autosave-exempt: 동의 게이트 — 별도 동의(메일·보내기)는 고른 뒤 [저장]으로 한 번에 반영(답장 보내기 켜기는 확인창)
   const save = async () => {
@@ -68,15 +71,16 @@ const AiAppPermissionsPanel: React.FC<Props> = ({ grant, onSaved, onClose }) => 
       setError(t(`aiApps.perm.err.${code}`, { defaultValue: t('aiApps.perm.err.failed') }));
     } finally { setBusy(false); }
   };
-  // 답장 보내기를 새로 켜면 확인창 — 외부 발송 표면(CLAUDE.md «외부 발송은 확인을 받는다»)
-  const onSave = () => { if (!mailBlocked && sendOn && !grant.mail_send) setConfirmSend(true); else save(); };
+  // 답장·새 메일 보내기를 새로 켜면 확인창 — 외부 발송 표면(CLAUDE.md «외부 발송은 확인을 받는다»)
+  const newSendTurnedOn = !mailBlocked && newSendOn && !grant.mail_new_send;
+  const onSave = () => { if (!mailBlocked && ((sendOn && !grant.mail_send) || newSendTurnedOn)) setConfirmSend(true); else save(); };
 
   return (
     <Panel data-testid={`ai-app-perm-panel-${grant.id}`}>
       <PanelNote>{t('aiApps.perm.scopeNote', { name: defName })}</PanelNote>
       <Choice $disabled={!!mailBlocked}>
         <input type="checkbox" checked={mailOn} disabled={!!mailBlocked} data-testid={`ai-app-perm-mail-${grant.id}`}
-          onChange={(e) => { setMail(e.target.checked); if (!e.target.checked) { setDrafts(false); setSend(false); } }} />
+          onChange={(e) => { setMail(e.target.checked); if (!e.target.checked) { setDrafts(false); setSend(false); setNewSend(false); } }} />
         <span>
           <strong>{t('agentConsent.mailTitle')}</strong>
           <small>{t('agentConsent.mailBody')}</small>
@@ -97,7 +101,7 @@ const AiAppPermissionsPanel: React.FC<Props> = ({ grant, onSaved, onClose }) => 
       )}
       <Choice $disabled={!mailOn}>
         <input type="checkbox" checked={draftsOn} disabled={!mailOn} data-testid={`ai-app-perm-drafts-${grant.id}`}
-          onChange={(e) => { setDrafts(e.target.checked); if (!e.target.checked) setSend(false); }} />
+          onChange={(e) => { setDrafts(e.target.checked); if (!e.target.checked) { setSend(false); setNewSend(false); } }} />
         <span>
           <strong>{t('agentConsent.draftTitle')}</strong>
           <small>{t('agentConsent.draftBody')}</small>
@@ -106,11 +110,20 @@ const AiAppPermissionsPanel: React.FC<Props> = ({ grant, onSaved, onClose }) => 
       </Choice>
       <Choice $disabled={!sendOk}>
         <input type="checkbox" checked={sendOn} disabled={!sendOk} data-testid={`ai-app-perm-send-${grant.id}`}
-          onChange={(e) => setSend(e.target.checked)} />
+          onChange={(e) => { setSend(e.target.checked); if (!e.target.checked) setNewSend(false); }} />
         <span>
           <strong>{t('agentConsent.mailSendTitle')}</strong>
           <small>{t('agentConsent.mailSendBody')}</small>
           {!sendOk && <Reason>{t(draftsOn ? 'aiApps.perm.needsWrite' : 'agentConsent.mailSendNeedsDrafts')}</Reason>}
+        </span>
+      </Choice>
+      <Choice $disabled={!sendOn}>
+        <input type="checkbox" checked={newSendOn} disabled={!sendOn} data-testid={`ai-app-perm-new-send-${grant.id}`}
+          onChange={(e) => setNewSend(e.target.checked)} />
+        <span>
+          <strong>{t('agentConsent.mailNewSendTitle')}</strong>
+          <small>{t('agentConsent.mailNewSendBody')}</small>
+          {!sendOn && <Reason>{t('agentConsent.mailNewSendNeedsSend')}</Reason>}
         </span>
       </Choice>
       <Choice $disabled={!chatOk}>
@@ -134,7 +147,7 @@ const AiAppPermissionsPanel: React.FC<Props> = ({ grant, onSaved, onClose }) => 
         onClose={() => setConfirmSend(false)}
         onConfirm={() => { setConfirmSend(false); save(); }}
         title={t('aiApps.perm.sendConfirmTitle')}
-        message={t('aiApps.perm.sendConfirmMessage', { list: dm.accounts.map((a) => a.email).join(', ') })}
+        message={t(newSendTurnedOn ? 'aiApps.perm.newSendConfirmMessage' : 'aiApps.perm.sendConfirmMessage', { list: dm.accounts.map((a) => a.email).join(', ') })}
         confirmText={t('aiApps.perm.sendConfirmOk')}
       />
     </Panel>
