@@ -3,6 +3,13 @@
 ## 현재 작업 상태
 **마지막 업데이트:** 2026-12-19 (방 54b7ad2f · 사용 통계 오늘·날짜별 접속)
 
+### ⏸ 답 기다림: AI(클로드) 새 메일 «바로 보내기» 를 열까 (방 2151a52a · 2026-12-19 · [Opus] · Fable 안 씀 — 조사만, 코드 변경 0)
+- Irene «메일이 가지 않아 · 메일주소 있는데 없대 (클로드에서)» — 클로드가 피클 제휴 문의를 초안으로만 저장, help@planq.kr 은 «연결 안 됨» 이라 답한 건.
+- 조사(운영 커넥터 읽기 도구로 실측): 워프로랩(ws1) 연결 메일함 = help@irenewp.com(공용)·irene@irenewp.com(개인) 2개뿐 → 클로드 답이 사실과 같다. help@planq.kr 은 PlanQ 시스템 발신·고객지원 주소(서버 SMTP 설정 `emailService.supportEmail`·PLATFORM_SUPPORT_EMAIL)이지 Q mail 메일함이 아니다. 메일 도구는 기본 워크스페이스(워프로랩)만.
+- 안 보낸 이유: 결정 D19(2026-11-08 Irene·Fable C 중 A) «AI 앱은 새 메일을 초안까지만». 답장은 운영에서 켜져 있음(12-13 AGENT_MAIL_SEND_ENABLED=1).
+- 운영 DB 직접 조회는 자동 허락이 막음(우회 안 함) — 다른 워크스페이스·남의 개인 메일함에 help@planq.kr 이 있는지는 확인 못 함.
+- 답이 오면: «예» → D19 를 바뀜으로 · Fable 설계 1회(새 scope `mail:send_new` 재동의·확인 2단계 미리보기(보내는 주소·받는 사람·서명 붙은 본문)·사람이 화면에서 보낼 수 있는 메일함만·한도·킬스위치·sent_via) → 구현 → 검증. «아니오» → 그대로(초안 링크 안내).
+
 ### ✅ 사용 통계 «메뉴별 사용량» 탭 · 출퇴근 사용 빈도 (방 033f0c4e · 2026-12-19 · [Opus] · Fable 설계 DESIGN-FIX 반영 → 완료 검증 1차 FAIL → 재판정 PASS)
 - Irene «메뉴별로 업데이트나 정보량이 얼마나 있나 봐야지. 사용빈도.» + «출퇴근 … 보면 문제될까?» (방 54b7ad2f 에서 나눠 되돌린 일).
 - 새 표 `menu_work_daily`(사람 칸 없음 · 닫힌 날 불변 · 첫 30일 되메움) · 사전 `config/menuActions.js` · `services/usageAnalytics/menuWork`(밤 크론 ai_work 뒤)·`menuVolume` · `GET /api/admin/usage-stats/menus` · 화면 `?tab=menus`.

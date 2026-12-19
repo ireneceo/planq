@@ -16,6 +16,8 @@ import { handleNativeReturnUrl } from '../services/nativeReturn';
 import { markDeepLinkInflight, markDeepLinkArrived } from '../services/nativePush';
 import { installNativeLinkRouting } from '../services/nativeLinks';
 import { markBridgeReady, journalStep, reportStaleTaps } from '../services/navDiag';
+import { leftHrefSince } from '../hooks/useBackToClose';
+import { isConsumingNav } from '../stores/tabHistory';
 
 // 딥링크가 착지하기를 기다리는 시간 — 400ms × 6 = 2.4초.
 //   실측(2026-09-14, 모바일 뷰포트)상 웹에서는 한 번에 착지하므로, 기다림이 도는 것은
@@ -79,10 +81,16 @@ export default function NativeBridge() {
     //   SPA 이동은 **한 번만** 부른다 — tabStore 가 통로(navigateDelegate)가 붙을 때까지
     //   들고 있다가 스스로 보낸다. 되풀이해 부르면 통로 없는 창에서 `newTab` 폴백이
     //   매번 새 탭을 만든다(newTab 은 같은 경로를 합치지 않는다).
+    const startedAt = Date.now();
+    // 도착 = 목적지 주소에 있다 · 또는 목적지에 섰다가 그 화면이 «한 번 쓰고 지우는 여는 신호»(compose·create·new·ai)만 지웠다.
+    //   ★ 2026-12-19 (Irene «만들었다는 링크 열면 빈 화면») — `/mail?compose=1` 은 메일 화면이 열자마자 `/mail` 로 지운다.
+    //     옛 판정(주소 == 목적지)은 그걸 «못 갔다» 로 읽어 2.4초 뒤 문서를 통째로 다시 읽었다(그동안 빈 화면 · 데스크탑 앱 «앱에서 열기» 길).
+    //     «섰다가 떠났나» 를 같이 봐야 원래 /mail 에 있던 창(신호 없이 같은 주소)을 도착으로 오인하지 않는다.
+    const arrived = () => here() === path || (leftHrefSince(path, startedAt) && isConsumingNav(path, here()));
     try { chromeNav(path); } catch { /* 아래 폴백이 받는다 */ }
     let waited = 0;
     const tick = () => {
-      if (here() === path) { markDeepLinkArrived(path); return; }   // 도착 — 끝
+      if (arrived()) { markDeepLinkArrived(path); return; }   // 도착 — 끝
       if (waited < DEEP_LINK_RETRY_MS * DEEP_LINK_SPA_TRIES) {
         waited += DEEP_LINK_RETRY_MS;
         window.setTimeout(tick, DEEP_LINK_RETRY_MS);

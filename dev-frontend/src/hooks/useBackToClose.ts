@@ -40,11 +40,29 @@ let lastNavAt = 0;
 let ownPush = false;
 // 마지막 «덮어쓰기» 이동 — 어디서 어디로 갔는가. 주소를 replace 로 바꿔 여는 패널(Q task `?task=`)을 알아본다.
 let lastReplace: { at: number; from: string; to: string } | null = null;
+// 최근에 «떠난» 주소(push·replace 둘 다) — 딥링크 도착 판정용(NativeBridge.deepLinkNav · leftHrefSince).
+//   화면이 여는 신호(`?compose=1`)를 읽자마자 주소에서 지우면 «지금 주소 == 목적지» 판정은 영영 거짓이다.
+//   그래서 «목적지 주소에 한 번 섰다가 떠났나» 를 여기서 본다(2026-12-19 Irene «만들었다는 링크 열면 빈 화면»).
+const recentLeft: Array<{ at: number; href: string }> = [];
+function noteLeft(from: string) {
+  if (window.location.href === from) return;
+  recentLeft.push({ at: Date.now(), href: from });
+  if (recentLeft.length > 20) recentLeft.shift();
+}
+/** since(ms) 이후 이 창이 href(같은 출처 경로+검색 또는 전체 주소)에서 다른 주소로 떠난 적이 있는가. */
+export function leftHrefSince(href: string, since: number): boolean {
+  let target: string;
+  try { target = new URL(href, window.location.origin).href; } catch { return false; }
+  return recentLeft.some((e) => e.at >= since && e.href === target);
+}
 if (typeof window !== 'undefined' && window.history) {
   const origPush = window.history.pushState.bind(window.history);
   window.history.pushState = (...args: Parameters<History['pushState']>) => {
     if (!ownPush) lastNavAt = Date.now();
-    return origPush(...args);
+    const from = window.location.href;
+    const r = origPush(...args);
+    noteLeft(from);
+    return r;
   };
   const origReplace = window.history.replaceState.bind(window.history);
   window.history.replaceState = (...args: Parameters<History['replaceState']>) => {
@@ -59,6 +77,7 @@ if (typeof window !== 'undefined' && window.history) {
       if (st[MARK] === undefined) state = { ...st, [MARK]: cur };
     }
     const r = origReplace(state, unused, url);
+    noteLeft(from);
     if (window.location.href !== from) lastReplace = { at: Date.now(), from, to: window.location.href };
     return r;
   };
