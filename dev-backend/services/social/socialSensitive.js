@@ -12,7 +12,7 @@ const GROUPS = {
   legal_tax: [/합법|불법|위법|절세\s*보장|세금\s*0|탈세|법적\s*책임\s*없|무조건\s*승소|법률\s*자문/, /\b(legal advice|guaranteed? tax|tax[- ]free guarantee|100% legal|lawsuit)\b/i],
   investment: [/투자|수익\s*보장|원금\s*보장|수익률|코인|주식|재테크|대박/, /\b(invest\w*|guaranteed returns?|roi guarantee|crypto\w*|stocks?)\b/i],
   price_numbers: [/\d[\d,.]*\s*(원|만원|달러)|\d+\s*%\s*(할인|off)|할인|환불|무료\s*\d|가격\s*\d|₩\s*\d/, /(\$\s*\d|\d+\s*%\s*off|\bdiscount|\brefund|\bcoupon)/i],
-  competitor: [/노션|슬랙|잔디\s*(메신저|협업)|먼데이닷컴|아사나|트렐로|카카오워크|네이버웍스|두레이|클릭업|구글\s*워크스페이스/, /\b(notion|slack|jandi|monday\.com|asana|trello|jira|clickup|basecamp|hubspot|salesforce)\b/i],
+  competitor: [/노션|슬랙|잔디\s*(메신저|협업)|먼데이닷컴|아사나|트렐로|카카오워크|네이버웍스|두레이|클릭업|구글\s*워크스페이스|(마이크로소프트|MS)\s*팀즈|팀즈/i, /\b(notion|slack|jandi|monday\.com|asana|trello|jira|clickup|basecamp|hubspot|salesforce|microsoft\s+teams|ms\s+teams)\b/i],
   real_name: [/고객\s*사례|후기|추천사|[가-힣]{2,4}\s*(대표님|원장님|실장님|팀장님)|㈜|\(주\)|주식회사/, /\b(case study|testimonial|review from|inc\.|ltd\.|co\., ltd)\b/i],
   superlative: [/국내\s*1위|업계\s*1위|유일한|유일하게|최초|최고의|넘버\s*원|1등\s*(서비스|솔루션)|세계\s*최/, /\b(no\.?\s*1|number one|the only|first ever|best in|world'?s (best|first)|#1)\b/i],
   hate_sexual: [/혐오|차별|비하|장애인\s*비|성적|음란|야한|섹스|외모\s*비하/, /\b(racis\w*|sexis\w*|sexual|porn\w*|nsfw|slur)\b/i],

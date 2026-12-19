@@ -4,10 +4,11 @@
 //     ① /admin/social?tab=auto — 맨 앞 탭이 «자동 운영» · 요약(«N/4 단계 켜짐»)·[모두 멈추기]·단계 카드 6장이 실제로 보인다(elementFromPoint · 가로 넘침 0)
 //     ② ⑤ SNS 카드를 누르면 상세(폰 = 전면 드로어) · «다음에 나갈 것» 에 심은 게시물 · [전문 보기] 를 누르면 본문 전문이 보인다
 //     ③ 리듬 스위치를 누르면 확인 창(aria-modal) → [취소] → DB 리듬 그대로 꺼짐(켜기는 확인 뒤에만)
+//     ⑥ ① 계획 카드를 누르면 «주간 계획» 표에 심은 계획(다음 주 · 그 게시물)이 보인다(content_plans → supplyPlan.weeksView)
 //   폰 390 에서 한 번 — 동작을 DB 로:
 //     ④ [이번엔 빼기] → DB scheduled_at NULL · supply_hold skipped_by_admin
 //     ⑤ [모두 멈추기] → DB 계획·리듬 꺼짐 · threads ko 준비됨 꺼짐 · 화면에 «멈춤» 시각
-//   양성 대조 E2E_AO_CONTROL=1 — 단계 카드를 visibility:hidden 으로 가린 채 ① 을 재 «보인다» 가 FAIL 로 뒤집히는지.
+//   양성 대조 E2E_AO_CONTROL=1 — 단계 카드·주간 계획 표를 visibility:hidden 으로 가린 채 ①·⑥ 을 재 «보인다» 가 FAIL 로 뒤집히는지.
 //   ★ 임시 platform_admin·게시물은 [확인용] — finally 에서 지운다. 자동 운영 설정·준비됨 값은 원래대로 되돌린다.
 require('/opt/planq/dev-backend/node_modules/dotenv').config({ path: '/opt/planq/dev-backend/.env' });
 const { sequelize } = require('/opt/planq/dev-backend/config/database');
@@ -45,7 +46,7 @@ async function click(page, sel) {
 async function run() {
   const results = [];
   const push = (n, ok, m) => results.push({ name: n, fail: ok === null ? 0 : (ok ? 0 : 1), details: [(ok === null ? '⬜ 미측정 — ' : '') + m] });
-  const made = { user: null, post: null };
+  const made = { user: null, post: null, plan: null };
   let orig = null;
   const cred = { email: `adminauto-${Date.now()}@test.planq.kr`, password: 'AdminAuto2026!' };
   try {
@@ -66,6 +67,18 @@ async function run() {
     const [pid] = await q(`INSERT INTO social_posts (article_id, provider, lang, angle, kind, body, status, approved_by, approved_at, scheduled_at, created_at, updated_at)
        VALUES (?, 'threads', 'ko', 991, 'text', ?, 'approved', ?, NOW(), DATE_ADD(NOW(), INTERVAL 2 DAY), NOW(), NOW())`, [art.id, BODY, id]);
     made.post = pid;
+    // 다음 주 계획 한 벌 — 그 게시물을 목 10:00 자리에(이미 그 주 계획이 있으면 건드리지 않고 ⑥ 은 미측정)
+    const kst = new Date(Date.now() + 9 * 3600_000);
+    const back = (kst.getUTCDay() + 6) % 7;
+    const mon = new Date(Date.UTC(kst.getUTCFullYear(), kst.getUTCMonth(), kst.getUTCDate() - back + 7));
+    const W = mon.toISOString().slice(0, 10);
+    const slotAt = new Date(mon.getTime() + 3 * 86_400_000 + 1 * 3600_000).toISOString();   // 목 10:00 KST = 01:00Z
+    const [[hadPlan]] = await q('SELECT COUNT(*) n FROM content_plans WHERE week_start = ?', [W]);
+    if (!Number(hadPlan.n)) {
+      const [planId] = await q(`INSERT INTO content_plans (week_start, status, items, created_by_key, created_at, updated_at) VALUES (?, 'ready', ?, NULL, NOW(), NOW())`,
+        [W, JSON.stringify([{ slot_at: slotAt, provider: 'threads', kind: 'text', ref: { post_id: pid }, pillar: null, hook_type: null }])]);
+      made.plan = planId;
+    }
 
     const { browser, page } = await b.launch();
     try {
@@ -76,7 +89,7 @@ async function run() {
         await b.goto(page, '/admin/social?tab=auto');
         await page.waitForSelector('[data-testid="auto-panel"]', { timeout: 15000 }).catch(() => null);
         await sleep(400);
-        if (CONTROL) await page.addStyleTag({ content: '[data-testid^="auto-stage-"]{visibility:hidden !important}' });
+        if (CONTROL) await page.addStyleTag({ content: '[data-testid^="auto-stage-"]{visibility:hidden !important} [data-testid="auto-plan-weeks"]{visibility:hidden !important}' });
         const tabFirst = await page.evaluate(() => {
           const t = document.querySelector('[data-testid="social-tab-auto"]');
           return !!t && t.parentElement && t.parentElement.firstElementChild === t && t.getAttribute('aria-selected') !== 'false';
@@ -90,6 +103,16 @@ async function run() {
         const okA = tabFirst && summary.ok && stop.ok && cards.every(([, v]) => v) && /\d\s*\/\s*4|4\D+\d/.test(sumText) && overflowX <= 1;
         push(`① ${vp.name} 자동 운영 탭 맨 앞 · 요약·[모두 멈추기]·단계 카드 6장 보임 · 가로 넘침 0${CONTROL ? ' [양성 대조: 가린 카드 → FAIL 이어야 함]' : ''}`,
           okA, JSON.stringify({ tabFirst, summary: summary.ok, stop: stop.ok, cards, sumText, overflowX }));
+
+        if (made.plan) {
+          await click(page, '[data-testid="auto-stage-open-plan"]');
+          await page.waitForSelector(`[data-testid="auto-plan-item-post-${pid}"]`, { timeout: 8000 }).catch(() => null);
+          await sleep(700);
+          const pr = await visibleHit(page, `[data-testid="auto-plan-item-post-${pid}"]`);
+          const ptxt = await page.$eval(`[data-testid="auto-plan-item-post-${pid}"]`, (e) => e.textContent).catch(() => '');
+          push(`⑥ ${vp.name} ① 계획 상세 · 주간 계획 표에 심은 계획(그 게시물 첫 줄·Threads) 보임${CONTROL ? ' [양성 대조: 가린 표 → FAIL 이어야 함]' : ''}`, pr.ok && ptxt.includes('카나리 자동 운영 본문') && /Threads/i.test(ptxt), JSON.stringify({ hit: pr, text: ptxt.slice(0, 80) }));
+          if (vp.width <= 640) { await page.keyboard.press('Escape').catch(() => null); await sleep(500); }
+        } else push(`⑥ ${vp.name} 주간 계획 표`, null, '다음 주 계획이 이미 있어 심지 않음');
         if (CONTROL) continue;
 
         await click(page, '[data-testid="auto-stage-open-sns"]');
@@ -142,6 +165,7 @@ async function run() {
     push('카나리 실행', false, String((e && e.stack) || e).slice(0, 600));
   } finally {
     try {
+      if (made.plan) await q('DELETE FROM content_plans WHERE id = ?', [made.plan]);
       if (made.post) { await q('DELETE FROM social_post_logs WHERE post_id = ?', [made.post]); await q('DELETE FROM social_posts WHERE id = ?', [made.post]); }
       if (orig) await q('UPDATE platform_settings SET social_ready = ?, content_supply = ? WHERE id = ?', [
         orig.social_ready == null ? null : (typeof orig.social_ready === 'string' ? orig.social_ready : JSON.stringify(orig.social_ready)),

@@ -2,6 +2,12 @@
 import { socialCall, jsonInit } from '../socialApi';
 import { formatDayTime } from '../../../../utils/dateFormat';
 
+/** 주간 계획 한 주 — 서버 services/content/supplyPlan.weeksView 한 벌 */
+export interface PlanWeek {
+  week_start: string; status: string; by_board: boolean;
+  items: { slot_at: string; kind: 'video' | 'text'; provider: string | null; ref_type: 'post' | 'article' | 'video' | null; ref_id: number | null; label: string | null; placed: string[] }[];
+}
+
 export const AUTO_API = '/api/admin/content-supply';
 
 export type SlotKind = 'video' | 'text';
@@ -33,7 +39,7 @@ export interface Overview {
   summary: { on: number; total: number };
   stopped: { at: string | null; by: number | null };
   stages: {
-    plan: StageBase & { run_requested_at: string | null; attest_last: RunView | null; keys: MachineKeyView[]; article_auto_publish: boolean; plan_day: { weekday: number; time: string } };
+    plan: StageBase & { run_requested_at: string | null; attest_last: RunView | null; keys: MachineKeyView[]; article_auto_publish: boolean; plan_day: { weekday: number; time: string }; weeks: PlanWeek[] };
     make: StageBase & { counts: Record<string, number>; worker_seen_at: string | null };
     youtube: StageBase & { today: number; quota: number; waiting: number };
     help: StageBase & { total: number; explainer: number; short: number; coverage: Coverage[] };

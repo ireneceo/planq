@@ -20,8 +20,11 @@ const { channelOf } = require('../services/social/channels');
 const { BLOG_WHERE } = require('../services/publicContent');
 const { contentHash } = require('../services/social/socialQuality');
 const machineKeys = require('../services/content/machineKeys');
+const supplyPlan = require('../services/content/supplyPlan');
 
 const CONTROL = process.argv.includes('--control');
+//   --control=plan = 양성 대조: 리듬이 계획을 못 읽게(ContentPlan.findOne → null) 해 항목 23 이 FAIL 하는지 본다
+const CONTROL_PLAN = process.argv.includes('--control=plan');
 const TAG = '[확인용]';
 const ADMIN_ID = 14;
 const DAY = 86_400_000;
@@ -31,8 +34,9 @@ function ok(item, name, cond, detail) { results.push({ item, name, pass: !!cond 
 require('../services/platformNotify').notifyPlatformAdmins = async () => ({ sent: 0 });
 
 if (CONTROL) cadence.sendableWhere = () => ({});
+if (CONTROL_PLAN) M.ContentPlan.findOne = async () => null;
 
-const made = { accounts: [], posts: [], videos: [] };
+const made = { accounts: [], posts: [], videos: [], plans: [] };
 let ART = null;
 let ACC = null;
 let orig = null;
@@ -258,6 +262,29 @@ async function main() {
   ok(20, '[모두 멈추기] 감사 1행', Number(aud.n) >= 1, { audit: Number(aud.n) });
   await wipePosts();
 
+  // ── 23. 주간 계획 — 계획이 고른 게시물이 그 자리에 · 계획 없으면 기본 순서(오래 승인된 것부터) ─────────
+  //   계획은 열쇠 문과 같은 서비스(supplyPlan.save — 모양·자리 시각·채널·닿는 행 검증)로 넣고, 리듬은 socialCadence.plannedIds 로 읽는다.
+  await setSupply({ cadence: { enabled: true, started_on: dayStr(MON), ramp: { enabled: false, extra: [] } } });
+  await setReady(true);   // 19 의 [모두 멈추기] 가 준비됨을 껐다
+  const t23 = [];
+  for (let i = 0; i < 3; i++) t23.push(await textPost({ approvedAt: new Date(Date.now() - (10 - i) * 3600_000) }));
+  const THU = at(MON, 3, 10);
+  const s23 = await CS.get();
+  await cadence.assignUpcoming(at(MON, 0, 0), s23);
+  const def = await M.SocialPost.findOne({ where: { id: t23.map((p) => p.id), scheduled_at: THU }, attributes: ['id'] });
+  await M.SocialPost.update({ scheduled_at: null }, { where: { id: made.posts } });
+  const chosen = t23[2];
+  await M.SocialPost.update({ supply_key_id: KEY.id }, { where: { id: chosen.id } });   // 열쇠가 닿는 게시물(자기 글 게시물)
+  const plan23 = await supplyPlan.save(KEY.id, { week_start: dayStr(MON), items: [{ slot_at: THU.toISOString(), provider: 'threads', kind: 'text', ref: { post_id: chosen.id }, hook_type: 'scene' }] });
+  made.plans.push(plan23.row.id);
+  await cadence.assignUpcoming(at(MON, 0, 0), s23);
+  const got = await M.SocialPost.findOne({ where: { id: t23.map((p) => p.id), scheduled_at: THU }, attributes: ['id'] });
+  ok(23, '계획 없음 = 기본 순서(가장 오래 승인된 글) · 계획이 고른 게시물(가장 늦은 것)이 목 10:00 자리에 듦',
+    def && def.id === t23[0].id && got && got.id === chosen.id, { default: def && def.id, oldest: t23[0].id, planned: chosen.id, got: got && got.id });
+  await M.ContentPlan.destroy({ where: { id: made.plans } });
+  made.plans = [];
+  await wipePosts();
+
   // ── 21. 유튜브는 리듬 밖(하루 6편 그대로) ─────────
   const sw = cadence.sendableWhere({ provider: 'youtube' }, new Date(), await (async () => { await setSupply({ cadence: { enabled: true } }); return CS.get(); })());
   ok(21, '유튜브 발송 조건 = 리듬 없음 · 하루 몫 6', Object.keys(sw).length === 0 && Object.getOwnPropertySymbols(sw).length === 0 && channelOf('youtube').dailyQuota === 6, { keys: Object.keys(sw).length, quota: channelOf('youtube').dailyQuota });
@@ -284,6 +311,7 @@ async function main() {
       await wipePosts();
       if (made.accounts.length) await M.SocialAccount.destroy({ where: { id: made.accounts } });
       if (made.videos.length) await M.MarketingVideo.destroy({ where: { id: made.videos.map((v) => v.id) } });
+      if (made.plans.length) await M.ContentPlan.destroy({ where: { id: made.plans } });
       if (KEY) await M.MachineKey.destroy({ where: { id: KEY.id } });
       if (orig) { const ps = await M.PlatformSetting.findOne({ order: [['id', 'ASC']] }); await ps.update(orig); }
       const [[left]] = await sequelize.query(`SELECT (SELECT COUNT(*) FROM social_posts WHERE body LIKE '${TAG} 리듬%') + (SELECT COUNT(*) FROM social_accounts WHERE display_name LIKE '${TAG} 리듬%') + (SELECT COUNT(*) FROM marketing_videos WHERE title_ko LIKE '${TAG} 리듬%') n`);
@@ -291,7 +319,11 @@ async function main() {
     } catch (e) { console.error('정리 오류:', e.message); }
     const fails = results.filter((r) => !r.pass);
     console.log(`\n${results.length - fails.length}/${results.length} PASS`);
-    if (CONTROL) {
+    if (CONTROL_PLAN) {
+      const caught = fails.some((r) => r.item === 23);
+      console.log(caught ? '양성 대조 성공 — 리듬이 계획을 못 읽으면 항목 23 이 FAIL' : '양성 대조 실패 — 계획을 못 읽어도 항목 23 이 통과(검사가 죽었다)');
+      code = caught ? 0 : 1;
+    } else if (CONTROL) {
       const caught = fails.some((r) => r.item === 2);
       console.log(caught ? '양성 대조 성공 — 리듬을 무시하면 항목 2 가 FAIL' : '양성 대조 실패 — 리듬을 무시해도 항목 2 가 통과(검사가 죽었다)');
       code = caught ? 0 : 1;

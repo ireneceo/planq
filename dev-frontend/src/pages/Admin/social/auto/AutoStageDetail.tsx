@@ -11,6 +11,7 @@ import ConfirmDialog from '../../../../components/Common/ConfirmDialog';
 import StandardModal from '../../../../components/Common/StandardModal';
 import { type Overview, type RunView, putSettings, issueKey, revokeKey, kstLabel } from './autoApi';
 import { ConfirmSwitch, PlainSwitch, Section, SectionTitle, Line, Label, Hint, SelWrap } from './autoParts';
+import PlanWeeks from './PlanWeeks';
 
 type Stages = Overview['stages'];
 const TIMES = Array.from({ length: 48 }, (_, i) => `${String(Math.floor(i / 2)).padStart(2, '0')}:${i % 2 ? '30' : '00'}`);
@@ -134,6 +135,7 @@ function PlanDetail({ plan, onChanged, onError }: { plan: Stages['plan']; onChan
         <Label>{t('auto.plan.attestLast')}</Label>
         <RunLine run={plan.attest_last} />
       </Section>
+      <PlanWeeks weeks={plan.weeks || []} />
       <Section>
         <SectionTitle>{t('auto.plan.articleTitle')}</SectionTitle>
         <Line>

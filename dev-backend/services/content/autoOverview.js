@@ -128,7 +128,7 @@ async function build(now = new Date()) {
   const s = await contentSettings.get();
   const ss = await socialSettings.getSettings();
   const lastOf = async (kind) => runView(await M.ContentRun.findOne({ where: { kind }, order: [['started_at', 'DESC'], ['id', 'DESC']] }));
-  const [planLast, reportLast, attestLast, keys] = await Promise.all([lastOf('plan'), lastOf('report'), lastOf('attest'), liveKeys(now)]);
+  const [planLast, reportLast, attestLast, keys, planWeeks] = await Promise.all([lastOf('plan'), lastOf('report'), lastOf('attest'), liveKeys(now), require('./supplyPlan').weeksView(now)]);
 
   // ① 계획
   const planAge = planLast ? Math.floor((now - new Date(planLast.at)) / DAY) : null;
@@ -150,7 +150,7 @@ async function build(now = new Date()) {
   const sns = await snsBlock(s, now);
 
   const stages = {
-    plan: { who: 'board', status: planStatus, last: planLast, next_at: s.plan.enabled ? nextWeekly(s.plan.weekday, s.plan.time, now) : null, switch: { kind: 'toggle', key: 'plan', on: s.plan.enabled }, run_requested_at: s.run_request.at, attest_last: attestLast, keys, article_auto_publish: s.article_auto_publish.enabled, plan_day: { weekday: s.plan.weekday, time: s.plan.time } },
+    plan: { who: 'board', status: planStatus, last: planLast, next_at: s.plan.enabled ? nextWeekly(s.plan.weekday, s.plan.time, now) : null, switch: { kind: 'toggle', key: 'plan', on: s.plan.enabled }, run_requested_at: s.run_request.at, attest_last: attestLast, keys, article_auto_publish: s.article_auto_publish.enabled, plan_day: { weekday: s.plan.weekday, time: s.plan.time }, weeks: planWeeks },
     make: { who: 'worker', status: makeStatus, last: null, next_at: null, switch: { kind: 'reason', reason: 'video_schedule', on: schedOn }, counts: vcounts, worker_seen_at: vs ? vs.worker_seen_at : null },
     youtube: { who: 'server', status: ytSending ? 'uploading' : ytReady ? 'on' : 'off', last: null, next_at: null, switch: { kind: 'reason', reason: 'youtube_ready', on: ytReady }, today: ytToday, quota: 6, waiting: ytWaiting },
     help: { who: 'server', status: 'auto', last: null, next_at: null, switch: { kind: 'reason', reason: 'auto_on_publish' }, ...help },

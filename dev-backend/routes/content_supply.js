@@ -12,6 +12,7 @@ const keys = require('../services/content/machineKeys');
 const contentSettings = require('../services/content/contentSettings');
 const articles = require('../services/content/supplyArticles');
 const posts = require('../services/content/supplyPosts');
+const plan = require('../services/content/supplyPlan');
 const metrics = require('../services/content/supplyMetrics');
 const { planFeatures, onlySet } = require('../services/video/planFeatures');
 const { signal } = require('../services/social/socialNotify');
@@ -28,7 +29,6 @@ function fail(res, e) {
   return res.status(500).json({ success: false, message: 'server_error' });
 }
 const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : null);
-const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 // ── 읽기 ────────────────────────────────────────────────────────────────
 router.get('/settings', scope('supply:read'), async (req, res) => {
@@ -102,15 +102,8 @@ router.post('/runs/:id/finish', async (req, res) => {
 // audit-exempt: 감사는 machineKeys.audit(writeAudit · 행위자 = 열쇠 key_id)가 남긴다
 router.post('/plan', scope('plan:write'), async (req, res) => {
   try {
-    const b = req.body || {};
-    if (!DATE_RE.test(String(b.week_start || ''))) return res.status(400).json({ success: false, message: 'bad_week_start' });
-    const items = (Array.isArray(b.items) ? b.items : []).slice(0, 12).map((x) => ({
-      kind: ['video', 'text'].includes(x && x.kind) ? x.kind : null, post_id: num(x && x.post_id), article_id: num(x && x.article_id), marketing_video_id: num(x && x.marketing_video_id),
-    })).filter((x) => x.kind && (x.post_id || x.article_id || x.marketing_video_id));
-    const had = await M.ContentPlan.findOne({ where: { week_start: b.week_start } });
-    if (had && had.created_by_key && had.created_by_key !== req.machineKey.id) return res.status(404).json({ success: false, message: 'not_found' });
-    const row = had ? await had.update({ items, status: 'ready' }) : await M.ContentPlan.create({ week_start: b.week_start, items, status: 'ready', created_by_key: req.machineKey.id });
-    await keys.audit(req, 'content.plan', 'content_plan', row.id, { week_start: b.week_start, items: items.length });
+    const { row, items } = await plan.save(req.machineKey.id, req.body || {});
+    await keys.audit(req, 'content.plan', 'content_plan', row.id, { week_start: row.week_start, items: items.length });
     signal({ content: 'plan' });
     return ok(res, { id: row.id, week_start: row.week_start, items: items.length });
   } catch (e) { return fail(res, e); }

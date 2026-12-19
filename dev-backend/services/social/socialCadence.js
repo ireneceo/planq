@@ -139,7 +139,7 @@ async function videoCandidates(account, slot, s, single) {
   });
   if (!posts.length) return [];
   const { publishedWhere } = require('../video/marketingVideo');
-  const mvs = await MarketingVideo.findAll({ where: publishedWhere({ id: [...new Set(posts.map((p) => p.marketing_video_id))] }), attributes: ['id', 'feature_key', 'variant'] });
+  const mvs = await MarketingVideo.findAll({ where: publishedWhere({ id: [...new Set(posts.map((p) => p.marketing_video_id))] }), attributes: ['id', 'feature_key', 'variant', 'video_project_id'] });
   const byId = new Map(mvs.map((m) => [m.id, m]));
   const FC = require('../video/featureCatalog');
   const ramp = inRamp(s, slot.at);
@@ -182,12 +182,16 @@ async function plannedIds(account, slot) {
   const ws = kstDay(weekStart(slot.at));
   const plan = await ContentPlan.findOne({ where: { week_start: ws }, attributes: ['items'] });
   const items = plan && Array.isArray(plan.items) ? plan.items : [];
-  const out = { posts: [], articles: [] };
+  const out = { posts: [], articles: [], projects: [] };
+  // 모양 = services/content/supplyPlan.save 가 검증해 저장한 것({slot_at, provider?, kind, ref:{post_id|article_id|video_project_id}}) — 한 곳에서만 만든다
   for (const it of items) {
     if (!it || !it.slot_at || new Date(it.slot_at).getTime() !== slot.at.getTime()) continue;
+    if (it.kind && it.kind !== slot.kind) continue;
     if (it.provider && it.provider !== account.provider) continue;
-    if (it.ref && Number.isInteger(it.ref.post_id)) out.posts.push(it.ref.post_id);
-    if (it.ref && Number.isInteger(it.ref.article_id)) out.articles.push(it.ref.article_id);
+    const ref = it.ref || {};
+    if (Number.isInteger(ref.post_id)) out.posts.push(ref.post_id);
+    if (Number.isInteger(ref.article_id)) out.articles.push(ref.article_id);
+    if (Number.isInteger(ref.video_project_id)) out.projects.push(ref.video_project_id);
   }
   return out;
 }
@@ -195,14 +199,14 @@ async function plannedIds(account, slot) {
 /** 자리 하나의 후보 — {post, fallback} | null */
 async function pickFor(account, slot, s, single) {
   const planned = await plannedIds(account, slot);
-  const preferPlanned = (list, idOf, artOf) => {
-    const hit = list.find((x) => planned.posts.includes(idOf(x)) || (artOf && planned.articles.includes(artOf(x))));
+  const preferPlanned = (list, idOf, artOf, projOf) => {
+    const hit = list.find((x) => planned.posts.includes(idOf(x)) || (artOf && planned.articles.includes(artOf(x))) || (projOf && planned.projects.includes(projOf(x))));
     return hit || null;
   };
   if (slot.kind === 'video') {
     const vids = await videoCandidates(account, slot, s, single);
     if (!vids.length) return null;
-    const p = preferPlanned(vids, (x) => x.post.id);
+    const p = preferPlanned(vids, (x) => x.post.id, null, (x) => x.mv.video_project_id);
     if (p) return { post: p.post, fallback: false };
     const last = inRamp(s, slot.at) ? null : await lastVideoVariant(account);
     const want = last === 'short' ? 'explainer' : last === 'explainer' ? 'short' : null;
@@ -321,6 +325,6 @@ async function unholdPost(id, userId) {
 }
 
 module.exports = {
-  tick, sendableWhere, weekUsed, weekLoad, weekStart, slotsBetween, inRamp, nextFreeSlot, skipPost, unholdPost, releaseMissed, assignUpcoming,
+  tick, sendableWhere, plannedIds, weekUsed, weekLoad, weekStart, slotsBetween, inRamp, nextFreeSlot, skipPost, unholdPost, releaseMissed, assignUpcoming,
   isCadenceProvider, kindsForLang, setCandidateFilter, onDue, cadenceAccounts, kstDay, MISSED_MS, LOOKAHEAD_DAYS, TEXT_KINDS, OPEN_STATUSES,
 };

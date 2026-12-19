@@ -21,6 +21,14 @@ const WEEK_CAP = 1;
 
 class SupplyError extends Error { constructor(code, status = 400) { super(code); this.code = code; this.status = status; } }
 
+/** 글 안 주소 — 게시물과 같은 판정(socialTransition.urlProblem: 스킴 없는 evil.xyz/abc 도) + 옛 패턴. 글에는 planq.kr 주소도 넣지 않는다(링크는 서버가 붙인다) */
+function hasLink(t) {
+  if (URLISH.test(t)) return true;
+  const { urlProblem } = require('../social/socialTransition');
+  if (urlProblem(t, null)) return true;
+  return /(?:^|[\s(])(?:www\.)?planq\.kr\b/i.test(t);
+}
+
 const slugify = (s) => String(s || '').toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 70);
 
 function cleanText(v, max) {
@@ -31,7 +39,6 @@ function cleanText(v, max) {
 
 /** 본문 블록 — 허용 종류·글자만 남기지 않고, 어기면 거절(고쳐서 다시 보내게) */
 function cleanBlocks(body, lang) {
-  if (body == null) return null;
   if (!Array.isArray(body) || !body.length || body.length > MAX_BLOCKS) throw new SupplyError('bad_body');
   let total = 0;
   const out = body.map((b) => {
@@ -39,7 +46,7 @@ function cleanBlocks(body, lang) {
     const t = cleanText(b[`text_${lang}`] ?? b.text, MAX_BLOCK_CHARS);
     if (!t) throw new SupplyError('empty_block');
     if (t.includes('<') || t.includes('>')) throw new SupplyError('html_not_allowed');
-    if (URLISH.test(t)) throw new SupplyError('link_not_allowed');
+    if (hasLink(t)) throw new SupplyError('link_not_allowed');
     if (/!\[|\]\(/.test(t)) throw new SupplyError('image_not_allowed');
     total += t.length;
     return { type: b.type, [`text_${lang}`]: t };
@@ -56,6 +63,29 @@ async function cleanSources(src) {
   if (!okIds.length && !keys.length) throw new SupplyError('sources_required');
   return { article_ids: okIds, feature_keys: keys };
 }
+
+/**
+ * 글 칸 불변식 — 만들기·고치기(합친 결과)·공개 직전 재검사가 같은 함수를 쓴다.
+ * 제목(ko 필수 · en 에 영문 · slug 8자 이상이 되는 제목) · 요약 · 본문 ko 필수(블록 규칙) · 본문 en 은 있으면 블록 규칙. 어기면 SupplyError.
+ */
+function checkFields(f) {
+  const title_ko = cleanText(f.title_ko, 120);
+  const title_en = cleanText(f.title_en, 160);
+  if (!title_ko || !title_en || !/[a-z]/i.test(title_en)) throw new SupplyError('title_required');
+  if (/[<>]/.test(title_ko + title_en) || hasLink(title_ko) || hasLink(title_en)) throw new SupplyError('bad_title');
+  if (slugify(title_en).length < 8) throw new SupplyError('bad_title');
+  const sk = f.summary_ko == null ? '' : cleanText(f.summary_ko, 300);
+  const se = f.summary_en == null ? '' : cleanText(f.summary_en, 400);
+  if (/[<>]/.test(sk + se) || (sk && hasLink(sk)) || (se && hasLink(se))) throw new SupplyError('link_not_allowed');
+  if (f.body_ko == null) throw new SupplyError('bad_body');
+  cleanBlocks(f.body_ko, 'ko');
+  if (f.body_en != null) cleanBlocks(f.body_en, 'en');
+  return true;
+}
+
+let fieldsCheck = checkFields;
+/** 시험 전용 — 양성 대조(불변식 검사를 끄면 하니스가 FAIL 하는지) */
+function _setFieldsCheckForTest(fn) { fieldsCheck = fn || checkFields; }
 
 /** 글 지문 — 제목·요약·본문(정해진 순서) */
 function articleHash(a) {
@@ -97,17 +127,14 @@ async function create(keyId, b) {
   if (weekMade >= WEEK_CAP) throw new SupplyError('week_cap', 429);   // 새 글은 주 1편(D2 · F5 «주 2편째 거절»)
   const title_ko = cleanText(b.title_ko, 120);
   const title_en = cleanText(b.title_en || b.title_ko, 160);
-  if (!title_ko || !/[a-z]/i.test(title_en)) throw new SupplyError('title_required');
-  if (/[<>]/.test(title_ko + title_en) || URLISH.test(title_ko) || URLISH.test(title_en)) throw new SupplyError('bad_title');
   const summary_ko = b.summary_ko ? cleanText(b.summary_ko, 300) : null;
   const summary_en = b.summary_en ? cleanText(b.summary_en, 400) : null;
-  if (/[<>]/.test(`${summary_ko || ''}${summary_en || ''}`) || URLISH.test(`${summary_ko || ''} ${summary_en || ''}`)) throw new SupplyError('link_not_allowed');
+  if (b.body_ko == null) throw new SupplyError('bad_body');
   const body_ko = cleanBlocks(b.body_ko, 'ko');
-  if (!body_ko) throw new SupplyError('bad_body');
   const body_en = b.body_en ? cleanBlocks(b.body_en, 'en') : null;
+  checkFields({ title_ko, title_en, summary_ko, summary_en, body_ko, body_en });
   const sources = await cleanSources(b.sources);
   const slug = slugify(title_en);
-  if (slug.length < 8) throw new SupplyError('bad_title');
   if (await M.HelpArticle.count({ where: { slug } })) throw new SupplyError('slug_taken', 409);
   const fields = { title_ko, title_en, summary_ko, summary_en, body_ko, body_en };
   const article = await M.HelpArticle.create({
@@ -129,13 +156,15 @@ async function edit(keyId, id, b) {
     if (b.title_en !== undefined) next.title_en = cleanText(b.title_en, 160);
     if (b.summary_ko !== undefined) next.summary_ko = b.summary_ko ? cleanText(b.summary_ko, 300) : null;
     if (b.summary_en !== undefined) next.summary_en = b.summary_en ? cleanText(b.summary_en, 400) : null;
-    if (b.body_ko !== undefined) next.body_ko = cleanBlocks(b.body_ko, 'ko');
+    if (b.body_ko !== undefined) {
+      if (b.body_ko == null) throw new SupplyError('bad_body');   // 본문 ko 는 지울 수 없다(만들기와 같은 불변식)
+      next.body_ko = cleanBlocks(b.body_ko, 'ko');
+    }
     if (b.body_en !== undefined) next.body_en = b.body_en ? cleanBlocks(b.body_en, 'en') : null;
-    const joined = [next.title_ko, next.title_en, next.summary_ko, next.summary_en].filter(Boolean).join(' ');
-    if (/[<>]/.test(joined) || URLISH.test(joined)) throw new SupplyError('link_not_allowed');
     const meta = { ...(a.supply_meta || {}) };
     if (b.sources !== undefined) meta.sources = await cleanSources(b.sources);
     const merged = { title_ko: a.title_ko, title_en: a.title_en, summary_ko: a.summary_ko, summary_en: a.summary_en, body_ko: a.body_ko, body_en: a.body_en, ...next };
+    fieldsCheck(merged);   // 합친 결과로 — 제목 비우기·영문 없애기·slug 가 안 되는 제목도 만들기처럼 거절
     meta.content_sha256 = articleHash(merged);
     meta.publish_intent = false;
     meta.attested_sha256 = null;
@@ -149,6 +178,7 @@ async function publishIntent(keyId, id, { content_sha256 } = {}) {
   return sequelize.transaction(async (t) => {
     const a = await ownArticle(keyId, id, t);
     if (a.is_published) throw new SupplyError('published_locked', 409);
+    fieldsCheck(a);   // 빈 본문·빈 제목 글은 발행 의사도 받지 않는다
     const now = articleHash(a);
     if (!content_sha256 || content_sha256 !== now) throw new SupplyError('stale_content', 409);
     const sc = sensitive.check(textsOf(a));
@@ -170,7 +200,8 @@ async function publishProblem(a, now) {
   if (!(await require('./machineKeys').isAlive(a.supply_key_id, now))) return 'key_revoked';
   const sc = sensitive.check(textsOf(a));
   if (!sc.ok) return sc.hold;
-  try { cleanBlocks(a.body_ko, 'ko'); if (a.body_en) cleanBlocks(a.body_en, 'en'); } catch (e) { return e.code || 'bad_body'; }
+  try { fieldsCheck(a); } catch (e) { return e.code || 'bad_body'; }   // 빈 본문·빈 제목·주소 — 만들기와 같은 불변식
+  if (a.blog_category !== 'insights' || a.visibility !== 'public') return 'bad_article';
   if (!meta.sources || (!(meta.sources.article_ids || []).length && !(meta.sources.feature_keys || []).length)) return 'sources_required';
   const weekPub = await M.HelpArticle.count({ where: { supply_key_id: { [Op.ne]: null }, blog_published_at: { [Op.gte]: kstWeekStart(now) } } });
   if (weekPub >= WEEK_CAP) return 'week_cap';
@@ -220,4 +251,4 @@ function view(a) {
   return { id: a.id, slug: a.slug, is_published: !!a.is_published, content_sha256: articleHash(a), publish_intent: !!m.publish_intent, hold: m.hold || null };
 }
 
-module.exports = { create, edit, publishIntent, publishDue, publishProblem, articleHash, view, cleanBlocks, SupplyError, WEEK_CAP, _setSeoForTest, ownArticle, textsOf };
+module.exports = { checkFields, hasLink, _setFieldsCheckForTest, create, edit, publishIntent, publishDue, publishProblem, articleHash, view, cleanBlocks, SupplyError, WEEK_CAP, _setSeoForTest, ownArticle, textsOf };

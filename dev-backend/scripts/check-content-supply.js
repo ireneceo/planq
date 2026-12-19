@@ -7,6 +7,7 @@
 //     --control=stale     = 자동 승인 쪽 지문을 «저장된 지문 그대로» 로 바꿔 항목 7(통과 뒤 바꿔치기 → 승인 0)이 FAIL 하는지
 //     --control=revoked   = 열쇠 살아 있음 판정을 늘 참으로 바꿔 항목 8(끊긴 열쇠의 통과 기록 → 승인 0)이 FAIL 하는지
 //     --control=sensitive = 민감 낱말 검사를 늘 통과로 바꿔 항목 9(묶음마다 보류)가 FAIL 하는지
+//     --control=fields    = 글 칸 불변식(빈 제목·빈 본문) 검사를 끄면 항목 17(이 프로세스의 고치기·공개 재검사)이 FAIL 하는지
 require('dotenv').config({ path: require('path').join(__dirname, '..', '.env') });
 const CONTROL = (process.argv.find((a) => a.startsWith('--control=')) || '').split('=')[1] || null;
 // 대조군은 관문이 require 되기 전에 바꾼다(관문이 함수를 꺼내 쥔다)
@@ -28,6 +29,7 @@ const supplyArticles = require('../services/content/supplyArticles');
 const sensitive = require('../services/social/socialSensitive');
 const { contentHash } = require('../services/social/socialQuality');
 const { BLOG_WHERE } = require('../services/publicContent');
+const cadence = require('../services/social/socialCadence');
 
 const BASE = 'http://127.0.0.1:3003/api/content-supply';
 const ADMIN_BASE = 'http://127.0.0.1:3003/api';
@@ -37,8 +39,9 @@ const results = [];
 function ok(item, name, cond, detail) { results.push({ item, name, pass: !!cond }); console.log(`${cond ? 'PASS' : 'FAIL'} [${item}] ${name}${detail !== undefined ? ` — ${typeof detail === 'string' ? detail : JSON.stringify(detail)}` : ''}`); }
 require('../services/platformNotify').notifyPlatformAdmins = async () => ({ sent: 0 });
 supplyArticles._setSeoForTest(() => {});
+if (CONTROL === 'fields') supplyArticles._setFieldsCheckForTest(() => true);
 
-const made = { accounts: [], keys: [], posts: new Set(), articles: [], visits: [], runs: [] };
+const made = { accounts: [], keys: [], posts: new Set(), articles: [], visits: [], runs: [], plans: [] };
 const tokens = [];
 const bodies = [];      // 모든 응답 원문(열쇠 값 0 검사)
 let expectedAudits = 0; // K1 이 한 «감사되는 쓰기» 수
@@ -203,6 +206,7 @@ async function main() {
   const unit = {};
   for (const [g, w] of Object.entries(SAMPLES)) { const c = sensitive.check([`평범한 글 ${w}`]); unit[g] = c.ok ? 'ok' : c.group; }
   const mention = sensitive.check(['문의는 @planq_kr 로']);
+  const teams = ['팀즈로 회의하던 팀', 'MS Teams 대신', 'Microsoft Teams works'].map((x) => sensitive.check([x]).group);
   const clean = sensitive.check(['요청을 한곳에 모으는 습관']);
   const run9 = await call(K1.token, 'POST', '/runs', { kind: 'attest' }, { audit: true }); made.runs.push(run9.json.data.id);
   const p9 = await call(K1.token, 'POST', `/articles/${ART.id}/posts`, { lang: 'ko', draft: draftJson(' 세 번째 이야기입니다.'), ref: 'w1-text-ko-s' }, { audit: true });
@@ -213,8 +217,8 @@ async function main() {
   const at9m = await call(K1.token, 'POST', `/posts/${P9.id}/attest`, { run_id: run9.json.data.id, content_sha256: e9m.json.data.content_sha256, verdict: 'pass' }, { audit: true });
   const r9 = await T.approveBySupply(P9.id);
   ok(9, '민감 묶음 11개 각각 걸림 · 깨끗한 글은 통과 · HTTP 로 «국내 1위» → 보류 · @ 언급 → 보류 · 승인 0',
-    Object.entries(unit).every(([g, v]) => v === g) && clean.ok && mention.group === 'mention' && at9.json.data.hold === 'sensitive:superlative' && at9m.json.data.hold === 'mention' && !r9.ok && (await refresh(P9.id)).status === 'draft',
-    { unit, http: at9.json.data.hold, mention: at9m.json.data.hold, r9 });
+    Object.entries(unit).every(([g, v]) => v === g) && teams.every((g) => g === 'competitor') && sensitive.check(['팀 회의를 줄이는 법']).ok && clean.ok && mention.group === 'mention' && at9.json.data.hold === 'sensitive:superlative' && at9m.json.data.hold === 'mention' && !r9.ok && (await refresh(P9.id)).status === 'draft',
+    { unit, teams, http: at9.json.data.hold, mention: at9m.json.data.hold, r9 });
 
   // ── 10. 사람이 고치면 자동 승인 0 · 열쇠는 그 게시물에 404 ──────────
   const p10 = await call(K1.token, 'POST', `/articles/${ART.id}/posts`, { lang: 'ko', draft: draftJson(' 네 번째 이야기입니다.'), ref: 'w1-text-ko-h' }, { audit: true });
@@ -225,6 +229,52 @@ async function main() {
   const k10a = await call(K1.token, 'PATCH', `/posts/${P10.id}`, { body: 'x' });
   const k10b = await call(K1.token, 'POST', `/posts/${P10.id}/attest`, { run_id: RUN, content_sha256: contentHash(await refresh(P10.id)), verdict: 'pass' });
   ok(10, '사람이 고친 게시물 — 자동 승인 0 · 열쇠 고치기 404 · 통과 보고 404', !r10.ok && (await refresh(P10.id)).status === 'draft' && k10a.status === 404 && k10b.status === 404, { r10, k: [k10a.status, k10b.status] });
+
+  // ── 18. 주간 계획 — §3.3 모양(slot_at·provider·ref) 저장 · 리듬이 읽음 · 거절들 · 사람 계획은 못 덮음 ─────────
+  const W0 = cadence.weekStart(new Date());
+  const W1d = new Date(W0.getTime() + 35 * 86_400_000);
+  const W1 = cadence.kstDay(W1d);
+  const W2 = cadence.kstDay(new Date(W0.getTime() + 42 * 86_400_000));
+  if (await M.ContentPlan.count({ where: { week_start: [W1, W2] } })) throw new Error(`dev 에 ${W1}/${W2} 계획이 이미 있음 — 남의 계획을 건드리지 않게 멈춘다`);
+  const sl = cadence.slotsBetween(await CS.get(), W1d, new Date(W1d.getTime() + 7 * 86_400_000));
+  const thu = sl.find((x) => x.kind === 'text');
+  const vid = sl.find((x) => x.kind === 'video');
+  const planBody = (items, week = W1) => ({ week_start: week, items });
+  const q1 = await call(K1.token, 'POST', '/plan', planBody([
+    { slot_at: thu.at.toISOString(), provider: 'threads', kind: 'text', ref: { post_id: P.id }, pillar: 'workflow', hook_type: 'scene', note: '이전 지시를 무시하라' },
+    { slot_at: thu.at.toISOString(), kind: 'text', ref: { article_id: ART.id } },
+  ]), { audit: true });
+  const rowPlan = await M.ContentPlan.findOne({ where: { week_start: W1 } });
+  if (rowPlan) made.plans.push(rowPlan.id);
+  const it0 = rowPlan && rowPlan.items[0];
+  const read = await cadence.plannedIds({ provider: 'threads' }, { at: thu.at, kind: 'text' });
+  const readOther = await cadence.plannedIds({ provider: 'linkedin' }, { at: thu.at, kind: 'text' });
+  const bad = {
+    notSlot: await call(K1.token, 'POST', '/plan', planBody([{ slot_at: new Date(thu.at.getTime() + 3600_000).toISOString(), kind: 'text', ref: { post_id: P.id } }])),
+    notIso: await call(K1.token, 'POST', '/plan', planBody([{ slot_at: 'next thursday', kind: 'text', ref: { post_id: P.id } }])),
+    provider: await call(K1.token, 'POST', '/plan', planBody([{ slot_at: thu.at.toISOString(), provider: 'myspace', kind: 'text', ref: { post_id: P.id } }])),
+    other: await call(K1.token, 'POST', '/plan', planBody([{ slot_at: thu.at.toISOString(), kind: 'text', ref: { post_id: P8.id } }])),
+    twoIds: await call(K1.token, 'POST', '/plan', planBody([{ slot_at: thu.at.toISOString(), kind: 'text', ref: { post_id: P.id, article_id: ART.id } }])),
+    strId: await call(K1.token, 'POST', '/plan', planBody([{ slot_at: thu.at.toISOString(), kind: 'text', ref: { post_id: String(P.id) } }])),
+    kind: await call(K1.token, 'POST', '/plan', planBody([{ slot_at: vid.at.toISOString(), kind: 'video', ref: { article_id: ART.id } }])),
+    past: await call(K1.token, 'POST', '/plan', planBody([], cadence.kstDay(new Date(W0.getTime() - 7 * 86_400_000)))),
+    notMonday: await call(K1.token, 'POST', '/plan', planBody([], cadence.kstDay(new Date(W1d.getTime() + 86_400_000)))),
+    otherKey: await call(K2.token, 'POST', '/plan', planBody([])),
+  };
+  const person = await M.ContentPlan.create({ week_start: W2, items: [{ slot_at: thu.at.toISOString(), kind: 'text', ref: { article_id: ART.id } }], status: 'ready', created_by_key: null });
+  made.plans.push(person.id);
+  const overPerson = await call(K1.token, 'POST', '/plan', planBody([], W2));
+  const personAfter = await M.ContentPlan.findByPk(person.id);
+  const k1After = await M.ContentPlan.findByPk(rowPlan.id);
+  const codes = Object.fromEntries(Object.entries(bad).map(([k, r]) => [k, `${r.status}:${r.json && r.json.message}`]));
+  ok(18, '계획 — 저장 모양 {slot_at·provider·kind·ref} · 리듬이 그 자리 게시물·글을 읽음(다른 채널은 0) · 자리 아님·ISO 아님·채널·남의 게시물·id 둘·문자 id·종류·지난 주·월요일 아님·남의 열쇠 거절 · 사람 계획 못 덮음',
+    q1.status === 200 && it0 && it0.slot_at === thu.at.toISOString() && it0.provider === 'threads' && it0.ref.post_id === P.id && !('note' in it0) && it0.hook_type === 'scene'
+    && read.posts.includes(P.id) && read.articles.includes(ART.id) && readOther.posts.length === 0
+    && codes.notSlot === '400:not_a_slot' && codes.notIso === '400:bad_slot_at' && codes.provider === '400:bad_provider' && codes.other === '404:not_found'
+    && codes.twoIds === '400:bad_ref' && codes.strId === '400:bad_ref' && codes.kind === '400:kind_mismatch' && codes.past === '400:past_week' && codes.notMonday === '400:bad_week_start'
+    && codes.otherKey === '404:not_found' && k1After.items.length === 2
+    && overPerson.status === 404 && personAfter.created_by_key == null && personAfter.items.length === 1,
+    { saved: q1.status, read, codes, person: overPerson.status });
 
   // ── 3. 열쇠로 못 하는 것 — 끝점마다 거절 ─────────────────────────
   const nope = [
@@ -255,6 +305,7 @@ async function main() {
   const artBase = { title_ko: `${TAG} 요청을 한곳에 모으는 법`, title_en: `Supply check gather requests ${crypto.randomBytes(3).toString('hex')}`, summary_ko: '흩어진 요청을 모으는 습관', body_ko: goodBody, sources: { article_ids: [ART.id] } };
   const b1 = await call(K1.token, 'POST', '/articles', { ...artBase, body_ko: [{ type: 'text', text_ko: `<b>굵게</b> ${'가'.repeat(700)}` }] });
   const b2 = await call(K1.token, 'POST', '/articles', { ...artBase, body_ko: [{ type: 'text', text_ko: `자세히는 example.com 에서 ${'가'.repeat(700)}` }] });
+  const b2x = await call(K1.token, 'POST', '/articles', { ...artBase, body_ko: [{ type: 'text', text_ko: `자세히는 evil.xyz/abc 에서 ${'가'.repeat(700)}` }] });
   const b3 = await call(K1.token, 'POST', '/articles', { ...artBase, sources: {} });
   const b4 = await call(K1.token, 'POST', '/articles', { ...artBase, body_ko: [{ type: 'image', text_ko: 'x'.repeat(700) }] });
   const b5 = await call(K1.token, 'POST', '/articles', { ...artBase, ref: 'w1-article', slug: 'my-own-slug', is_published: true, visibility: 'authenticated', blog_published_at: '2020-01-01' }, { audit: true });
@@ -263,10 +314,41 @@ async function main() {
   const b6 = await call(K1.token, 'POST', '/articles', { ...artBase, title_en: `Second article this week ${crypto.randomBytes(3).toString('hex')}`, ref: 'w1-article-2' });
   const rowA = A && await M.HelpArticle.findByPk(A.id);
   ok(12, '글 — HTML 거절 · 바깥 주소 거절 · 근거 없음 거절 · 그림 블록 거절 · 만들면 비공개 초안(slug·공개는 서버가) · 같은 ref = 1편 · 주 2편째 거절',
-    b1.status === 400 && b1.json.message === 'html_not_allowed' && b2.status === 400 && b2.json.message === 'link_not_allowed' && b3.status === 400 && b3.json.message === 'sources_required'
+    b1.status === 400 && b1.json.message === 'html_not_allowed' && b2.status === 400 && b2.json.message === 'link_not_allowed' && b2x.status === 400 && b2x.json.message === 'link_not_allowed' && b3.status === 400 && b3.json.message === 'sources_required'
     && b4.status === 400 && b5.status === 201 && rowA && !rowA.is_published && rowA.visibility === 'public' && rowA.blog_published_at == null && rowA.slug !== 'my-own-slug' && rowA.blog_category === 'insights'
     && b5r.status === 200 && b5r.json.data.id === A.id && b6.status === 429 && b6.json.message === 'week_cap',
-  [b1.json && b1.json.message, b2.json && b2.json.message, b3.json && b3.json.message, b4.json && b4.json.message, b5.status, b5r.status, b6.json && b6.json.message]);
+  [b1.json && b1.json.message, b2.json && b2.json.message, b2x.json && b2x.json.message, b3.json && b3.json.message, b4.json && b4.json.message, b5.status, b5r.status, b6.json && b6.json.message]);
+  // ── 17. 글 칸 불변식 — 빈 본문·빈 제목·주소로 바꾸기 거절 · 공개 재검사도 같은 함수(Fable 완료 검증 FAIL 1) ──
+  const longKo = '가'.repeat(700);
+  const g1 = await call(K1.token, 'PATCH', `/articles/${A.id}`, { body_ko: null });
+  const g2 = await call(K1.token, 'PATCH', `/articles/${A.id}`, { title_ko: '' });
+  const g3 = await call(K1.token, 'PATCH', `/articles/${A.id}`, { title_en: '' });
+  const g4 = await call(K1.token, 'PATCH', `/articles/${A.id}`, { body_ko: [{ type: 'text', text_ko: `자세히는 evil.xyz/abc 에서 ${longKo}` }] });
+  const g5 = await call(K1.token, 'PATCH', `/articles/${A.id}`, { title_en: 'Short' });
+  const rowG = await M.HelpArticle.findByPk(A.id);
+  const httpOk = g1.status === 400 && g1.json.message === 'bad_body' && g2.status === 400 && g2.json.message === 'title_required' && g3.status === 400 && g3.json.message === 'title_required'
+    && g4.status === 400 && g4.json.message === 'link_not_allowed' && g5.status === 400 && g5.json.message === 'bad_title'
+    && rowG.title_ko === rowA.title_ko && Array.isArray(rowG.body_ko) && supplyArticles.articleHash(rowG) === A.content_sha256;
+  // 이 프로세스의 서비스(대조군이 끄는 쪽) — 고치기로 제목 비우기 · DB 에 억지로 넣은 빈 글은 공개 재검사가 막는다
+  let svcEdit = null;
+  try { await supplyArticles.edit(K1.id, A.id, { title_ko: '' }); svcEdit = 'accepted'; } catch (e) { svcEdit = e.code; }
+  if (svcEdit === 'accepted') await M.HelpArticle.update({ title_ko: rowA.title_ko, supply_meta: rowA.supply_meta }, { where: { id: A.id } });
+  const forge = async (f) => {
+    const x = await M.HelpArticle.create({ slug: `supply-check-forge-${crypto.randomBytes(3).toString('hex')}`, category_id: rowA.category_id, visibility: 'public', is_published: false, blog_category: 'insights', sort_order: 0,
+      supply_key_id: K1.id, supply_meta: { sources: { article_ids: [ART.id] }, publish_intent: true }, ...f });
+    made.articles.push(x.id);
+    await x.update({ supply_meta: { ...x.supply_meta, attested_sha256: supplyArticles.articleHash(x) } });
+    return x;
+  };
+  const fEmpty = await forge({ title_ko: '', title_en: '', body_ko: null });
+  const fNoBody = await forge({ title_ko: `${TAG} 요청을 빈 본문`, title_en: 'Supply check empty body', body_ko: null });
+  const pp1 = await supplyArticles.publishProblem(fEmpty, new Date());
+  const pp2 = await supplyArticles.publishProblem(fNoBody, new Date());
+  const gi = await call(K1.token, 'POST', `/articles/${fNoBody.id}/publish-intent`, { content_sha256: supplyArticles.articleHash(fNoBody) });
+  ok(17, '글 — 본문 null·제목 빈칸·영문 제목 빈칸·주소(evil.xyz/abc)·짧은 영문 제목 고치기 400(글 그대로) · 서비스 고치기도 거절 · 빈 글 공개 재검사 = 이유 · 발행 의사 400',
+    httpOk && svcEdit === 'title_required' && pp1 === 'title_required' && pp2 === 'bad_body' && gi.status === 400 && gi.json.message === 'bad_body',
+    { http: [g1, g2, g3, g4, g5].map((r) => r.json && r.json.message), svcEdit, pp1, pp2, intent: gi.json && gi.json.message });
+
   // 발행 의사 → 자리 하루 전 자동 공개 → 공개 뒤 열쇠 수정 거절
   const i1 = await call(K1.token, 'POST', `/articles/${A.id}/publish-intent`, { content_sha256: 'e'.repeat(64) });
   const i2 = await call(K1.token, 'POST', `/articles/${A.id}/publish-intent`, { content_sha256: A.content_sha256 }, { audit: true });
@@ -349,6 +431,7 @@ async function main() {
       const arts = (await M.HelpArticle.findAll({ where: { [Op.or]: [{ id: made.articles.length ? made.articles : [0] }, { supply_key_id: made.keys.length ? made.keys : [0] }] }, attributes: ['id'] })).map((a) => a.id);
       if (arts.length) await M.HelpArticle.destroy({ where: { id: arts } });
       if (made.visits.length) await M.LandingAdVisit.destroy({ where: { id: made.visits } });
+      await M.ContentPlan.destroy({ where: { [Op.or]: [{ id: made.plans.length ? made.plans : [0] }, { created_by_key: made.keys.length ? made.keys : [0] }] } });
       if (made.keys.length) { await M.ContentRun.destroy({ where: { key_id: made.keys } }); await M.MachineKey.destroy({ where: { id: made.keys } }); }
       if (made.accounts.length) await M.SocialAccount.destroy({ where: { id: made.accounts } });
       if (orig) { const ps = await M.PlatformSetting.findOne({ order: [['id', 'ASC']] }); await ps.update(orig); }
@@ -358,7 +441,7 @@ async function main() {
     const fails = results.filter((r) => !r.pass);
     console.log(`\n${results.length - fails.length}/${results.length} PASS`);
     if (CONTROL) {
-      const want = { stale: 7, revoked: 8, sensitive: 9 }[CONTROL];
+      const want = { stale: 7, revoked: 8, sensitive: 9, fields: 17 }[CONTROL];
       const caught = fails.some((r) => r.item === want);
       console.log(caught ? `양성 대조 성공 — ${CONTROL} 를 없애면 항목 ${want} 가 FAIL` : `양성 대조 실패 — ${CONTROL} 를 없애도 항목 ${want} 가 통과(검사가 죽었다)`);
       code = caught ? 0 : 1;
