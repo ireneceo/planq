@@ -15,6 +15,7 @@ import NewProjectClientsField, { type ClientInput } from './NewProjectClientsFie
 import { useLocalDraft, useDraftKey } from '../../hooks/useLocalDraft';
 import { readDraftRecord } from '../../services/draftStore';
 import FormDraftNote from '../../components/Common/FormDraftNote';
+import { actsAsPlatformAdmin } from '../../utils/platformRole';
 
 // 새 프로젝트 입력 초안 (2026-11-14 Irene «정보를 많이 넣는 화면 … 다 날라가서 너무 불편해») —
 //   닫기·새로고침·화면 이동에도 남고, 다시 열면 복원 줄과 함께 채운다. 지우는 곳은 만들기 성공과 [지우고 처음부터] 뿐.
@@ -80,7 +81,7 @@ const NewProjectModal: React.FC<Props> = ({ businessId, open, onClose, onCreate,
   const { user } = useAuth();
   // 역할 이름 변경·삭제는 owner/admin (프로젝트 상세와 같은 식) — 추가는 RolePicker 에서 멤버도 된다
   const myWsRole: string | undefined = (user?.workspaces || []).find((w) => w.business_id === businessId)?.role;
-  const canManageRoles = myWsRole === 'owner' || myWsRole === 'admin' || user?.platform_role === 'platform_admin';
+  const canManageRoles = myWsRole === 'owner' || myWsRole === 'admin' || actsAsPlatformAdmin(user);
   const [roleManageOpen, setRoleManageOpen] = useState(false);
   const [availableMembers, setAvailableMembers] = useState<WorkspaceMemberRow[]>([]);
   const [name, setName] = useState('');

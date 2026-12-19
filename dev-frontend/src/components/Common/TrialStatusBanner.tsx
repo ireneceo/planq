@@ -16,6 +16,7 @@ import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../contexts/AuthContext';
 import { canPurchaseInApp } from '../../utils/purchase';
 import { fetchStatus } from '../../services/plan';
+import { actsAsPlatformAdmin } from '../../utils/platformRole';
 
 interface PlanStatus {
   plan: { code: string; name?: string };
@@ -47,7 +48,7 @@ const TrialStatusBanner: React.FC<Props> = ({ businessId }) => {
   const { t } = useTranslation('common');
   const { user } = useAuth();
   // 결제할 수 있는 사람 = 대표·관리자(2026-11-16 Irene «관리자도 결제할 수 있어야» — 서버 routes/plan.js isWorkspaceAdminReq 와 같은 선)
-  const isOwner = user?.business_role === 'owner' || user?.business_role === 'admin' || user?.platform_role === 'platform_admin';
+  const isOwner = user?.business_role === 'owner' || user?.business_role === 'admin' || actsAsPlatformAdmin(user);
   const [status, setStatus] = useState<PlanStatus | null>(null);
 
   const load = useCallback(() => {

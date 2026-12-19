@@ -26,7 +26,7 @@ interface ViewerUser {
 export function invoiceViewerOf(user?: ViewerUser | null): InvoiceViewer {
   if (!user) return 'recipient';                        // 모르면 가장 좁은 쪽 (fail-closed)
   if (user.business_role === 'client') return 'recipient';
-  if (user.platform_role === 'platform_admin') return 'owner';
+  if (actsAsPlatformAdmin(user)) return 'owner';
   if (user.business_role === 'owner') return 'owner';
   return 'member';
 }
@@ -98,3 +98,5 @@ export function payerCodeOf(
   const head = installmentNo ? `${seq}-${installmentNo}` : seq;
   return `${head}${(clientName || '').trim()}`;
 }
+
+import { actsAsPlatformAdmin } from '../../utils/platformRole';

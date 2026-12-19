@@ -65,6 +65,7 @@ import {
   IconStatsProfit, IconStatsTeam, IconStatsFinance, IconStatsReports, IconStatsOverview, IconChevronLeft,
   IconChevronRight, IconLogout, IconClose,
 } from './navIcons';
+import { actsAsPlatformAdmin } from '../../utils/platformRole';
 
 // ─────────────────────────────────────────────────────────────
 // localStorage
@@ -885,7 +886,7 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children, tabMode: tabModeProp 
         userTzExplicit={userTzExplicit}
         referenceTzs={[...workspaceRefs, ...userRefs]}
         locale={(i18n.language === 'ko' ? 'ko' : 'en')}
-        isWorkspaceAdmin={hasRole('business_owner', 'platform_admin')}
+        isWorkspaceAdmin={hasRole('business_owner') || actsAsPlatformAdmin(user)}
       />
       {/* #208 — 근태와 업무 흐름을 한 카드로. 위=오늘 근무(관리자도 봄) / 아래=지금 이 업무(나만 봄). */}
       <WorkBlock>

@@ -296,7 +296,7 @@ router.post('/:businessId/change', authenticateToken, checkBusinessAccess, async
     //   플랜 활성화의 단일 착지점은 결제 확정(billing.markPaymentPaid)이다 — 계좌이체 확인이든
     //   Stripe webhook 이든 거기서만 Business.plan 이 올라간다.
     //   → 업그레이드 요청은 결제 생성 안내로 돌려보낸다. platform_admin 은 운영 보정을 위해 허용.
-    const isPlatformAdmin = req.user.platform_role === 'platform_admin';
+    const isPlatformAdmin = require('../services/platformRole').isPlatformStaff(req);   // 플랫폼 업무 — 실제 관리자 계정
     if (!isPlatformAdmin) {
       return errorResponse(res, 'upgrade_requires_payment', 402);
     }
@@ -762,7 +762,7 @@ router.post('/:businessId/addons/request', authenticateToken, checkBusinessAcces
 //     정식 경로는 admin.js POST /admin/payments/:id/mark-paid (admin 전용). owner 는 신청만.
 router.post('/:businessId/addons/orders/:paymentId/mark-paid', authenticateToken, checkBusinessAccess, async (req, res, next) => {
   try {
-    if (req.user.platform_role !== 'platform_admin') {
+    if (!require('../services/platformRole').isPlatformStaff(req)) {   // 플랫폼 업무 — 멤버인 워크스페이스에서도 입금 확인
       return errorResponse(res, 'admin_only — 애드온 결제 확인은 관리자 입금 확인 후 처리됩니다 (구독과 동일)', 403, 'admin_only');
     }
     const businessId = Number(req.params.businessId);
@@ -834,7 +834,7 @@ router.delete('/:businessId/addons/:addonCode', authenticateToken, checkBusiness
 //   body: { field, delta }   (field: addon_members | addon_clients | addon_qnote_minutes | addon_cue_actions | addon_storage_bytes)
 router.post('/:businessId/addons/apply', authenticateToken, checkBusinessAccess, async (req, res, next) => {
   try {
-    if (req.user.platform_role !== 'platform_admin') return errorResponse(res, 'admin_only', 403);
+    if (!require('../services/platformRole').isPlatformStaff(req)) return errorResponse(res, 'admin_only', 403);
     const businessId = Number(req.params.businessId);
     const { field, delta } = req.body || {};
     const allowed = ['addon_members', 'addon_clients', 'addon_qnote_minutes', 'addon_cue_actions', 'addon_storage_bytes'];
@@ -878,7 +878,7 @@ router.post('/:businessId/addons/apply', authenticateToken, checkBusinessAccess,
 // ─── cron 수동 트리거 (platform_admin only) ───
 router.post('/cron/run', authenticateToken, async (req, res, next) => {
   try {
-    if (req.user.platform_role !== 'platform_admin') return errorResponse(res, 'admin_only', 403);
+    if (!require('../services/platformRole').isPlatformStaff(req)) return errorResponse(res, 'admin_only', 403);
     const stats = await billing.runDailyBillingCron();
     // 감사 — 청구 생성 트리거를 **사람이** 눌렀다(건별 청구는 서비스가 따로 남긴다).
     require('../services/auditService').logAudit(req, { action: 'billing.cron_manual_run', targetType: 'platform', targetId: null, businessId: null, newValue: { stats } });

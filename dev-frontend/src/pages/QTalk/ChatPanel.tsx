@@ -576,7 +576,7 @@ const ChatPanel: React.FC<Props> = ({
   const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
   const [pinnedBarFlashId, setPinnedBarFlashId] = useState<number | null>(null);
 
-  const isOwnerOrAdmin = user?.business_role === 'owner' || user?.platform_role === 'platform_admin';
+  const isOwnerOrAdmin = user?.business_role === 'owner' || actsAsPlatformAdmin(user);
   const canPinMessage = isOwnerOrAdmin; // 프로젝트 owner 도 가능하지만 UI 단순화 (backend 가 검사)
 
   const handleCopyText = async (text: string) => {
@@ -1796,7 +1796,7 @@ const ChatPanel: React.FC<Props> = ({
 
       {/* 핀 공지 띠 + «전체» 방 공지 목록·올리기 — ChatPinnedBar(2026-11-16 분리) */}
       <ChatPinnedBar pinnedMessages={pinnedMessages} canPin={canPinMessage} onJump={scrollToMessage} onUnpin={handleTogglePinMsg} formatTime={formatGroupTime}
-        team={activeConv.is_team && businessId && user ? { businessId: Number(businessId), conversationId: activeConv.id, myUserId: Number(user.id), canAnnounce: ['owner', 'admin'].includes(String(user.business_role)) || user.platform_role === 'platform_admin' } : null} />
+        team={activeConv.is_team && businessId && user ? { businessId: Number(businessId), conversationId: activeConv.id, myUserId: Number(user.id), canAnnounce: ['owner', 'admin'].includes(String(user.business_role)) || actsAsPlatformAdmin(user) } : null} />
 
       {/* 사이클 N+16-E — 묶음 선택 모드 액션 바 */}
       {selectionMode && (
@@ -4495,3 +4495,5 @@ const StagedX = styled.button`
 const PromoteErrLine = styled.div`
   margin-top: 4px; font-size: 0.75rem; color: #B91C1C; line-height: 1.4;
 `;
+
+import { actsAsPlatformAdmin } from '../../utils/platformRole';

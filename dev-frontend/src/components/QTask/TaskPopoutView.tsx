@@ -90,6 +90,7 @@ import BatonChip from './baton/BatonChip';
 import { pickableMembers } from '../../utils/pickableMembers';
 import PopoutEmbedHead, { type PopoutEmbedded } from './PopoutEmbedHead';
 import { isCollabOnlyFor, isCollaboratorOf } from '../../utils/taskPeople';
+import { actsAsPlatformAdmin } from '../../utils/platformRole';
 
 interface PopoutTask {
   id: number;
@@ -157,7 +158,7 @@ const TaskPopoutView: React.FC<TaskPopoutViewProps> = ({ pinSlot, embedded }) =>
   const canEditTagsFor = useCallback((t: { created_by?: number | null; assignee_id?: number | null }) => (
     t.created_by === myId || t.assignee_id === myId
     || user?.business_role === 'owner' || user?.business_role === 'admin'
-    || user?.platform_role === 'platform_admin'
+    || actsAsPlatformAdmin(user)
   ), [myId, user?.business_role, user?.platform_role]);
   // 로컬 기준 오늘 (toISOString 은 UTC 라 KST 자정 직후 전날로 밀린다).
   //   ★ 상수로 두면 팝아웃을 밤새 열어둔 사용자의 "오늘" 이 어제에 머문다 — 60초 타이머 + 복귀 시 재평가.

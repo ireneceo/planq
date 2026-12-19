@@ -42,9 +42,15 @@ async function getUserScope(userId, businessId, platformRole) {
     visibleProjectIds: [],
   };
   if (scope.isPlatformAdmin) {
-    scope.businessRole = 'admin';
-    scope.visibleProjectIds = null;
-    return scope;
+    // ★ 둘째 겹 (2026-12-19 · services/platformRole · 설계 docs/MAIL_VIEWER_LIST_DESIGN.md §6) —
+    //   플랫폼 관리자도 자기가 들어가 있는(멤버·활성 고객) 워크스페이스에선 그 멤버십대로만 본다.
+    //   워크스페이스를 모르거나 들어가 있지 않은 곳만 종전 통과(복구·감사).
+    if (await require('../services/platformRole').bypass(platformRole, userId, businessId)) {
+      scope.businessRole = 'admin';
+      scope.visibleProjectIds = null;
+      return scope;
+    }
+    scope.isPlatformAdmin = false;
   }
   if (!userId || !businessId) return scope;
 
@@ -1333,13 +1339,15 @@ function attachWorkspaceScope(opts = {}) {
       // 계정 삭제로 soft-delete 된 워크스페이스 차단 — 전 워크스페이스 접근의 단일 관문(ACCOUNT_DELETION_DESIGN 🔴A).
       //   platform_admin 은 복구/감사 목적으로 통과(deleted_at 무시). 현재 노출 경로는 없으나(soft-delete 대상이
       //   owner 도 탈퇴한 데이터-0 솔로) 범용 워크스페이스 삭제 도입 대비 심층방어.
-      if (!req.user.platform_role || req.user.platform_role !== 'platform_admin') {
+      const realRole = require('../services/platformRole').realPlatformRole(req);
+      if (realRole !== 'platform_admin') {
         const bizRow = await Business.findByPk(businessId, { attributes: ['id', 'deleted_at'] });
         if (bizRow && bizRow.deleted_at) {
           return res.status(404).json({ success: false, message: 'Workspace not found', code: 'workspace_deleted', business_id: businessId });
         }
       }
-      const scope = await getUserScope(req.user.id, businessId, req.user.platform_role);
+      // 실제 역할로 묻는다 — 첫 겹이 요청 동안 내린 역할이어도 «들어가 있지 않은 워크스페이스» 통과는 둘째 겹이 다시 가른다.
+      const scope = await getUserScope(req.user.id, businessId, realRole);
       // platformAdminAs 옵션 적용 (옛 호환)
       if (platformAdminAs && scope.isPlatformAdmin) {
         scope.businessRole = platformAdminAs;

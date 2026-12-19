@@ -286,7 +286,7 @@ router.put('/:id', authenticateToken, async (req, res, next) => {
     const tpl = await TaskTemplate.findByPk(req.params.id);
     if (!tpl) return errorResponse(res, 'not_found', 404);
     if (tpl.is_system) {
-      if (req.user.platform_role !== 'platform_admin') {
+      if (!require('../services/platformRole').isPlatformStaff(req)) {   // 시스템 preset = 플랫폼 업무
         return errorResponse(res, 'system_preset_readonly', 403);
       }
     } else {
@@ -330,7 +330,7 @@ router.put('/:id/items', authenticateToken, async (req, res, next) => {
     const tpl = await TaskTemplate.findByPk(req.params.id);
     if (!tpl) return errorResponse(res, 'not_found', 404);
     if (tpl.is_system) {
-      if (req.user.platform_role !== 'platform_admin') {
+      if (!require('../services/platformRole').isPlatformStaff(req)) {   // 시스템 preset = 플랫폼 업무
         return errorResponse(res, 'system_preset_readonly', 403);
       }
     } else {

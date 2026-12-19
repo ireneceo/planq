@@ -90,6 +90,7 @@ import TaskReminderField from './TaskReminderField';
 import PersonName, { withPersonName } from '../Common/PersonName';
 import { ToProduceLine } from './OutputKindChips';
 import type { OutputKindLite } from './outputKindLabel';
+import { actsAsPlatformAdmin } from '../../utils/platformRole';
 
 export interface DrawerTaskPatch {
   id: number;
@@ -1550,7 +1551,7 @@ const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
     const wsRole = (user?.workspaces || []).find(w => w.business_id === bizId)?.role
       || (user?.business_id === bizId ? user?.business_role : null);
     return detailTask.created_by === myId || roles.includes('assignee')
-      || wsRole === 'owner' || wsRole === 'admin' || user?.platform_role === 'platform_admin';
+      || wsRole === 'owner' || wsRole === 'admin' || actsAsPlatformAdmin(user);
   })();
 
   return (<>
@@ -1654,7 +1655,7 @@ const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
           const iAmCreator = detailTask.created_by === myId;
           const myWsRole = (user?.workspaces || []).find(w => w.business_id === bizId)?.role
             || (user?.business_id === bizId ? user?.business_role : null);
-          const isPlatformAdmin = user?.platform_role === 'platform_admin';
+          const isPlatformAdmin = actsAsPlatformAdmin(user);
           const iAmWsOwner = myWsRole === 'owner' || isPlatformAdmin;
           // 단계 직접 변경(드롭다운)은 owner/admin 만 — 일반 멤버는 워크플로 버튼(ack/제출/승인 등)으로만 전이.
           // 단계를 마음대로 점프하면 컨펌·검토 우회됨 (운영 피드백 #10).
@@ -3188,7 +3189,7 @@ const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
             </Collapsible>
 
             {(() => {
-              const isAdmin = hasRole('platform_admin', 'business_owner');
+              const isAdmin = (hasRole('business_owner') || actsAsPlatformAdmin(user));
               const isMine = detailTask.created_by === myId
                 || detailTask.assignee_id === myId
                 || detailTask.request_by_user_id === myId;

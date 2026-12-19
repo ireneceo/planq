@@ -72,7 +72,7 @@ function extractBusinessId(req) {
  * @returns {Promise<boolean>} true 면 차단해야 한다.
  */
 async function workspaceAliveCheck(req) {
-  if (req.user?.platform_role === 'platform_admin') return false;
+  if (req.user?.platform_role === 'platform_admin' || req.user?.platform_staff === true) return false;
   const businessId = extractBusinessId(req);
   if (!businessId) return false;
   const dead = await deletedBusinessIds();

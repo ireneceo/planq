@@ -16,6 +16,7 @@ import { onSocket } from '../../services/socket';
 import { useVisibilityRefresh } from '../../hooks/useVisibilityRefresh';
 import { useTimeFormat } from '../../hooks/useTimeFormat';
 import InquiryDrawer, { type Inquiry } from './InquiryDrawer';
+import { actsAsPlatformAdmin } from '../../utils/platformRole';
 
 type Status = 'new' | 'held' | 'handled' | 'spam';
 const TABS: Status[] = ['new', 'held', 'handled', 'spam'];
@@ -33,7 +34,7 @@ export default function InquirySection({ businessId, onRegistered }: { businessI
   const role = String(user?.business_role || '');
   const lv = user?.menu_levels?.qsale;
   // 서버 writeChain(requireMenu qsale write)과 같은 선 — 화면이 서버보다 넓으면 눌러도 403 이다
-  const canWrite = role === 'owner' || role === 'admin' || user?.platform_role === 'platform_admin' || (role === 'member' && (!lv || lv === 'write'));
+  const canWrite = role === 'owner' || role === 'admin' || actsAsPlatformAdmin(user) || (role === 'member' && (!lv || lv === 'write'));
 
   const load = useCallback(async () => {
     try {

@@ -72,6 +72,7 @@ import ConfirmDialog from '../Common/ConfirmDialog';
 import RecordModal from './RecordModal';
 import NextContactModal, { NextContactLine } from './NextContactModal';
 import TaskCreateForm from '../QTask/TaskCreateForm';
+import { actsAsPlatformAdmin } from '../../utils/platformRole';
 
 /** 상담에서 열었을 때 **상단 문의 박스**가 그리는 값 — 원본에서 가져올 수 있는 것은 다 넣는다.
  *  ★ 고객으로 등록된 상담(`ref.kind === 'client'`)도 이 박스를 갖는다 — 그 건이 무엇이었는지는
@@ -125,7 +126,7 @@ const ClientPanel: React.FC<Props> = ({
   const { t } = useTranslation('qsale');
   const navigate = useChromeNav();
   const { user } = useAuth(); // 관리 행위(사업자·증빙·메모·재발송·보관) = 대표·플랫폼 관리자(옛 설정 > 고객 과 같은 선)
-  const canManage = user?.business_role === 'owner' || user?.platform_role === 'platform_admin';
+  const canManage = user?.business_role === 'owner' || actsAsPlatformAdmin(user);
   const [inviteFormOpen, setInviteFormOpen] = useState(false);
   // 시각은 목록과 **같은 포맷터**로 — 날 ISO 문자열을 그대로 내보내면 사람이 읽는 값이 아니다
   const { formatDateTime } = useTimeFormat();

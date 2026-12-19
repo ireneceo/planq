@@ -9,6 +9,7 @@ import { useTranslation } from 'react-i18next';
 import StandardModal from '../Common/StandardModal';
 import ActionButton from '../Common/ActionButton';
 import { apiFetch, useAuth } from '../../contexts/AuthContext';
+import { actsAsPlatformAdmin } from '../../utils/platformRole';
 
 export interface TrialRefundState {
   available: boolean;
@@ -46,7 +47,7 @@ const TrialRefundRequest: React.FC<Props> = ({ businessId, state, onChanged, for
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const isOwner = user?.business_role === 'owner' || user?.platform_role === 'platform_admin';
+  const isOwner = user?.business_role === 'owner' || actsAsPlatformAdmin(user);
   if (!isOwner || !state || !state.payment_id) return null;
   const isCard = state.method === 'stripe' || state.method === 'card';
   const refundTotal = state.total_amount != null ? state.total_amount : state.amount;

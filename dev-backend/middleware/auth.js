@@ -135,6 +135,11 @@ const authenticateToken = async (req, res, next) => {
       console.warn('[authenticateToken workspaceAlive]', e.message);   // 판정 실패로 정상 트래픽을 막지 않는다
     }
 
+    // ★ 플랫폼 관리자는 자기가 들어가 있는 워크스페이스에선 그 역할만 따른다 — 첫 겹 (2026-12-19 · services/platformRole).
+    //   삭제 워크스페이스 판정(위)은 실제 역할로 먼저 끝낸다. 판정이 실패하면 닫는 쪽(역할을 내린 채)으로 둔다.
+    try { await require('../services/platformRole').settleRequestRole(req, require('./workspaceAlive').extractBusinessId); }
+    catch (e) { console.warn('[authenticateToken platformRole]', e.message); if (req.user.platform_role === 'platform_admin') { req.user.platform_staff = true; req.user.platform_role = 'user'; } }
+
     next();
   } catch (error) {
     return next(error);
@@ -165,6 +170,9 @@ const optionalAuth = async (req, res, next) => {
       };
       try { require('./workspaceContext').observe(req, user.active_business_id); } catch { /* 관찰 실패 무시 */ }
       try { await require('./workspaceContext').adoptPinned(req); } catch { /* stale 그대로 */ }
+      // 플랫폼 관리자 첫 겹 — authenticateToken 과 같은 판정(두 생성자가 갈라지지 않게)
+      try { await require('../services/platformRole').settleRequestRole(req, require('./workspaceAlive').extractBusinessId); }
+      catch { if (req.user.platform_role === 'platform_admin') { req.user.platform_staff = true; req.user.platform_role = 'user'; } }
     }
   } catch (_) {
     // 무효 토큰 → 게스트로 계속
@@ -181,13 +189,17 @@ const requireRole = (...allowedRoles) => {
         code: 'no_auth_context',
       });
     }
-    if (!allowedRoles.includes(req.user.platform_role)) {
+    // 실제 역할로 본다 — 첫 겹이 요청 동안 내린 역할(platform_staff)은 플랫폼 운영 문에서 그대로 통과.
+    const real = req.user.platform_staff === true ? 'platform_admin' : req.user.platform_role;
+    if (!allowedRoles.includes(real)) {
       return res.status(403).json({
         success: false,
         message: 'Insufficient permissions',
         code: 'insufficient_role',
       });
     }
+    // 플랫폼 운영 문을 통과한 요청 — 뒤 처리(감사·응답 서비스)가 플랫폼 관리자로 보게 역할을 되돌린다.
+    if (real === 'platform_admin') require('../services/platformRole').restoreForPlatformSurface(req);
     next();
   };
 };

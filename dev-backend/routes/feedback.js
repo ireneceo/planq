@@ -149,7 +149,7 @@ router.post('/', authenticateToken, async (req, res, next) => {
       // 화면이 실어 보낸 사건 맥락. 사용자가 "어디서 뭐 하다가" 를 다시 쓰지 않아도 된다.
       error_context: sanitizeErrorContext(error_context),
       // 처음 상태 — 플랫폼관리자가 쓴 최상위 건만 바로 «진행대기»(본인 승인). 나머지는 접수 → 검토중 → 승인을 거친다.
-      ...initialFields({ isPlatformAdmin: req.user.platform_role === 'platform_admin', userId: req.user.id, isFollowup: !!parent }),
+      ...initialFields({ isPlatformAdmin: require('../services/platformRole').isPlatformStaff(req), userId: req.user.id, isFollowup: !!parent }),
     });
 
     // 플랫폼 관리자 알림 — fan-out 비동기 (추가 문의는 스레드 맥락 표기)

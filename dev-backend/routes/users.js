@@ -65,7 +65,7 @@ router.get('/:id', authenticateToken, async (req, res, next) => {
     const targetId = parseInt(req.params.id, 10);
     if (Number.isNaN(targetId)) return errorResponse(res, 'invalid_id', 400);
     const isSelf = targetId === req.user.id;
-    const isPlatformAdmin = req.user.platform_role === 'platform_admin';
+    const isPlatformAdmin = require('../services/platformRole').isPlatformStaff(req);   // 사용자 관리 = 플랫폼 업무
     if (!isSelf && !isPlatformAdmin) return errorResponse(res, 'forbidden', 403);
     const user = await User.findByPk(targetId, {
       attributes: { exclude: USER_SENSITIVE_FIELDS }
@@ -80,7 +80,7 @@ router.get('/:id', authenticateToken, async (req, res, next) => {
 // Update user
 router.put('/:id', authenticateToken, async (req, res, next) => {
   try {
-    if (req.user.id !== parseInt(req.params.id) && req.user.platform_role !== 'platform_admin') {
+    if (req.user.id !== parseInt(req.params.id) && !require('../services/platformRole').isPlatformStaff(req)) {
       return errorResponse(res, 'Insufficient permissions', 403);
     }
 

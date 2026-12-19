@@ -11,6 +11,7 @@ import { isEnterAction } from '../../utils/imeKey';
 import { formatDay } from '../../utils/dateFormat';
 import { TaxRateInput, TaxFormula } from '../QBill/TaxFields';
 import { splitTax, type TaxMode } from '../../utils/taxCalc';
+import { actsAsPlatformAdmin } from '../../utils/platformRole';
 
 interface Signer {
   id: number; signer_email: string; signer_name: string | null;
@@ -121,7 +122,7 @@ const TransactionsTab: React.FC<Props> = ({ projectId }) => {
   const navigate = useNavigate();
   const { user } = useAuth();
   const isClient = user?.business_role === 'client';
-  const isOwner = user?.business_role === 'owner' || user?.platform_role === 'platform_admin';
+  const isOwner = user?.business_role === 'owner' || actsAsPlatformAdmin(user);
   const [data, setData] = useState<TransactionsResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState<string | null>(null);

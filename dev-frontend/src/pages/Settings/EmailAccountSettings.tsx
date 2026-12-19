@@ -28,6 +28,7 @@ import { useSettingsHeaderAction } from './settingsHeaderAction';
 import { formatDay } from '../../utils/dateFormat';
 import { IMAP_ERROR_GUIDE } from './MailConnectGuide';
 import MailAllowlistRequest, { ALLOWLIST_CODES } from './MailAllowlistRequest';
+import { actsAsPlatformAdmin } from '../../utils/platformRole';
 
 // Gmail 원클릭(OAuth) 연결 버튼 — Google 앱 심사(mail.google.com 제한 scope) 통과 전까지 숨긴다.
 // 심사 완료 시 true 로만 바꾸면 됨. 그 전에도 Gmail 을 포함한 모든 메일이 "앱 비밀번호" 방식으로 정상 연결된다.
@@ -37,7 +38,7 @@ const EmailAccountSettings: React.FC = () => {
   const { t, i18n } = useTranslation('qmail');
   const { user } = useAuth();
   const businessId = user?.business_id ? Number(user.business_id) : null;
-  const isAdmin = user?.business_role === 'owner' || user?.business_role === 'admin' || user?.platform_role === 'platform_admin';
+  const isAdmin = user?.business_role === 'owner' || user?.business_role === 'admin' || actsAsPlatformAdmin(user);
   // 스코프 뷰 — ?scope=personal (내 메일 계정) vs 회사 공용(회사 메일). 메뉴 진입로가 범위를 결정.
   const [searchParams, setSearchParams] = useSearchParams();
   const personalView = searchParams.get('scope') === 'personal';

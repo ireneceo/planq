@@ -54,6 +54,7 @@ import {
   SALE_STAGES,
   type SaleClientDetail, type SaleStage, type TimelineItem, type TimelineType,
 } from '../../services/sale';
+import { actsAsPlatformAdmin } from '../../utils/platformRole';
 
 type LoadStatus = 'loading' | 'ready' | 'not_found' | 'forbidden' | 'error' | 'other_workspace';
 const CHANNELS: TimelineType[] = ['chat', 'email', 'task', 'invoice', 'interaction', 'stage', 'guest', 'note'];
@@ -152,7 +153,7 @@ export default function SaleDetailPage() {
 
   const silentReload = useCallback(() => { loadClient(true); loadTimeline(true); }, [loadClient, loadTimeline]);
   // 관리 행위(사업자·증빙·메모 · 초대 재발송 · 되살리기) — 대표·플랫폼 관리자. 패널과 같은 선(2026-10-16 설정 > 고객 을 합침)
-  const canManage = user?.business_role === 'owner' || user?.platform_role === 'platform_admin';
+  const canManage = user?.business_role === 'owner' || actsAsPlatformAdmin(user);
   const [inviteFormOpen, setInviteFormOpen] = useState(false);
   const restoreClient = useCallback(async () => {
     if (!businessId || !client) return;

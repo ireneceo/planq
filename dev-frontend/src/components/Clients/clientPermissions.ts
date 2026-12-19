@@ -3,5 +3,7 @@
 //   서버는 requireMenu('qsale','write') 로 막는다 — 화면은 옛 설정 > 고객 과 같은 선(대표·플랫폼 관리자)만 문을 보인다.
 interface U { business_role?: string | null; platform_role?: string | null }
 export function canManageClients(user: U | null | undefined): boolean {
-  return user?.business_role === 'owner' || user?.platform_role === 'platform_admin';
+  return user?.business_role === 'owner' || actsAsPlatformAdmin(user);
 }
+
+import { actsAsPlatformAdmin } from '../../utils/platformRole';

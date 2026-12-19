@@ -20,6 +20,7 @@ import {
   previewConversationAutoJoin, setConversationAutoJoin, AutoJoinChangedError,
   type ApiConversation, type SupportedLang, type AutoJoinPerson,
 } from '../../services/qtalk';
+import { actsAsPlatformAdmin } from '../../utils/platformRole';
 
 interface Participant {
   user_id: number;
@@ -52,7 +53,7 @@ const ChatSettingsModal: React.FC<Props> = ({
   // [내보내기] — 서버와 같은 술어(본인 나가기 또는 워크스페이스 관리자: owner·admin·platform_admin, 0-E E-1)
   const { user: me } = useAuth();
   const canRemove = (uid: number) => Number(uid) === Number(me?.id)
-    || ['owner', 'admin'].includes(String(me?.business_role || '')) || me?.platform_role === 'platform_admin';
+    || ['owner', 'admin'].includes(String(me?.business_role || '')) || actsAsPlatformAdmin(me);
   const { t } = useTranslation('qtalk');
   useBodyScrollLock(open);
   useEscapeStack(open, onClose);
@@ -76,7 +77,7 @@ const ChatSettingsModal: React.FC<Props> = ({
   const [autoJoinNote, setAutoJoinNote] = useState<string | null>(null);
   const isCustomerRoom = conversation.channel_type === 'customer';
   const navigate = useNavigate();
-  const isWsAdmin = me?.business_role === 'owner' || me?.platform_role === 'platform_admin';   // Cue 설정 화면(navMenus ws-cue)이 대표 전용
+  const isWsAdmin = me?.business_role === 'owner' || actsAsPlatformAdmin(me);   // Cue 설정 화면(navMenus ws-cue)이 대표 전용
 
   // 참여자 — 서버에서 fetch (prop 의존 시 빈 목록 오표시 → #1 fix). 추가/제거 시 로컬 즉시 반영.
   const [participants, setParticipants] = useState<Participant[]>([]);

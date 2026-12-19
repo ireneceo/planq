@@ -4,5 +4,7 @@
 export function canManageProjectMembers(user: { business_role?: string | null; platform_role?: string | null } | null | undefined): boolean {
   if (!user) return false;
   const r = String(user.business_role || '');
-  return user.platform_role === 'platform_admin' || r === 'owner' || r === 'admin';
+  return actsAsPlatformAdmin(user) || r === 'owner' || r === 'admin';
 }
+
+import { actsAsPlatformAdmin } from './platformRole';

@@ -79,6 +79,7 @@ import WorkspaceDeletionSection from './WorkspaceDeletionSection';
 import WorkspacePageSettings from '../../components/WorkspacePage/WorkspacePageSettings';
 import NameCardViewDrawer, { MemberCardButton } from '../../components/NameCard/NameCardViewDrawer';
 import { formatDay, formatDayTime } from '../../utils/dateFormat';
+import { actsAsPlatformAdmin } from '../../utils/platformRole';
 
 type TabKey = 'payroll' | 'attendance' | 'brand' | 'legal' | 'language' | 'work-env' | 'storage' | 'plan' | 'permissions' | 'members' | 'cue' | 'billing' | 'email' | 'mail-accounts' | 'notifications' | 'work-flow' | 'data-export' | 'activity' | 'signatures' | 'public-page';   // signatures — 서명 관리(owner/admin, 2026-10-23) · activity — 팀원 활동 기록(owner 전용)
 
@@ -490,14 +491,14 @@ export default function WorkspaceSettingsPage() {
   const { user, refreshUser } = useAuth();
   const businessId = user?.business_id || 0;
   // isAdmin = **오너 전용** 판정(서버 businesses.js isAdmin — 브랜드·법인정보 PUT 등 owner_only, 0-E 판정으로 넓히지 않는다).
-  const isAdmin = user?.business_role === 'owner' || user?.platform_role === 'platform_admin';
+  const isAdmin = user?.business_role === 'owner' || actsAsPlatformAdmin(user);
   // isWsAdmin = 워크스페이스 관리자(owner·admin) — 서버 assertWorkspaceAdmin 과 같은 술어(권한 정책·근태·활동, 0-E E-1)
   const isWsAdmin = isAdmin || user?.business_role === 'admin';
   // 역할 사전 — 프로젝트 멤버 역할과 «기본 역할» 이 같은 목록(docs/MEMBER_ROLES_DESIGN.md). 고객은 이 화면에 오지 않는다.
   const roleDict = useMemberRoleDict(businessId || null);
   const [roleManageOpen, setRoleManageOpen] = useState(false);
   const [announceOpen, setAnnounceOpen] = useState(false);
-  const canAnnounce = ['owner', 'admin'].includes(String(user?.business_role)) || user?.platform_role === 'platform_admin';
+  const canAnnounce = ['owner', 'admin'].includes(String(user?.business_role)) || actsAsPlatformAdmin(user);
 
   const location = useLocation();
   const navigate = useNavigate();

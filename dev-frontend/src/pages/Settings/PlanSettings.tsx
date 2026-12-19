@@ -24,6 +24,7 @@ import BillingCountryPicker from './BillingCountryPicker';
 import { Seg, SegBtn } from './planSegStyles';
 import { CheckIcon } from '../../components/Common/Icons';
 import { canPurchaseInApp } from '../../utils/purchase';
+import { actsAsPlatformAdmin } from '../../utils/platformRole';
 
 interface Props { businessId: number; }
 
@@ -31,7 +32,7 @@ const PlanSettings: React.FC<Props> = ({ businessId }) => {
   const { t, i18n } = useTranslation('plan');
   const { formatDate } = useTimeFormat();
   const { user } = useAuth();
-  const isOwnerRole = user?.business_role === 'owner' || user?.platform_role === 'platform_admin';
+  const isOwnerRole = user?.business_role === 'owner' || actsAsPlatformAdmin(user);
 
   const [catalog, setCatalog] = useState<PlanDef[]>([]);
   const [status, setStatus] = useState<PlanStatus | null>(null);
@@ -310,7 +311,7 @@ const PlanSettings: React.FC<Props> = ({ businessId }) => {
   };
 
   // ─── 체험 중 플랜 바꾸기 (2026-10-09) — 결제 없이, 체험 종료일 그대로. 가능 여부는 서버 판정(status.trial_plan_switch) ───
-  const isOwnerish = user?.business_role === 'owner' || user?.platform_role === 'platform_admin';
+  const isOwnerish = user?.business_role === 'owner' || actsAsPlatformAdmin(user);
   const canTrialSwitch = !!status?.trial_plan_switch?.available && isOwnerish;
   const [trialSwitching, setTrialSwitching] = useState<PlanCode | null>(null);
   const [trialSwitchErr, setTrialSwitchErr] = useState('');
@@ -779,7 +780,7 @@ const PlanSettings: React.FC<Props> = ({ businessId }) => {
           네이티브에서 노출하면 안 된다. 플랜 CTA 와 같은 게이트. */}
       {canPurchaseInApp() && currentPlan.code !== 'free' && currentPlan.code !== 'enterprise' && businessId && (
         <Section>
-          <AddonSection businessId={businessId} isOwner={user?.business_role === 'owner' || user?.business_role === 'admin' || user?.platform_role === 'platform_admin'} onChanged={load} />
+          <AddonSection businessId={businessId} isOwner={user?.business_role === 'owner' || user?.business_role === 'admin' || actsAsPlatformAdmin(user)} onChanged={load} />
         </Section>
       )}
 

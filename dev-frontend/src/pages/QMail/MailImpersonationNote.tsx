@@ -9,6 +9,7 @@ import { trustMailDomain } from '../../services/mail';
 import ConfirmDialog from '../../components/Common/ConfirmDialog';
 import { ImpersonationNote } from './MailPage.styles';
 import type { Thread } from './mailTypes';
+import { actsAsPlatformAdmin } from '../../utils/platformRole';
 
 interface Props {
   thread: Thread;
@@ -24,7 +25,7 @@ const MailImpersonationNote: React.FC<Props> = ({ thread, businessId, onChanged 
   const [error, setError] = useState<string | null>(null);
   const imp = thread.impersonation;
   if (!imp) return null;
-  const canManage = user?.business_role === 'owner' || user?.business_role === 'admin' || user?.platform_role === 'platform_admin';
+  const canManage = user?.business_role === 'owner' || user?.business_role === 'admin' || actsAsPlatformAdmin(user);
   const cand = imp.trust_candidate || null;
   const quarantined = thread.status === 'spam' && thread.spam_origin === 'impersonation';
 

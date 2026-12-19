@@ -3613,6 +3613,63 @@ function checkMenuDefault() {
 }
 
 // ═══════════════════════════════════════════════
+// mailviewers — 메일함 «볼 수 있나» 는 services/mailViewers 한 곳 (2026-12-19 · 설계 docs/MAIL_VIEWER_LIST_DESIGN.md §7 A1)
+//   «공용 ∪ 내 개인» 술어를 손으로 다시 쓰면 «고른 사람만» 메일함이 그 길로 명단 밖에 열린다(옛 손 복사 7곳).
+// ═══════════════════════════════════════════════
+function checkMailViewers() {
+  const base = path.join(ROOT, 'dev-backend');
+  const PATS = [/owner_user_id:\s*null\s*\}\s*,\s*\{\s*owner_user_id:/, /owner_user_id\s+IS\s+NULL\s+OR\s+owner_user_id\s*=/i];
+  const bad = [];
+  for (const d of ['routes', 'services', 'middleware', 'utils']) {
+    const dir = path.join(base, d);
+    if (!fs.existsSync(dir)) continue;
+    for (const f of walk(dir, ['.js'])) {
+      const r = path.relative(ROOT, f);
+      if (/services\/mailViewers\.js$/.test(r)) continue;
+      fs.readFileSync(f, 'utf-8').split('\n').forEach((ln, i) => {
+        if (/^\s*(\/\/|\*)/.test(ln)) return;
+        if (PATS.some((re) => re.test(ln))) bad.push(`${r}:${i + 1}  ${ln.trim().slice(0, 120)}`);
+      });
+    }
+  }
+  report('mailviewers', '메일함 보기 판정은 services/mailViewers 한 곳 — «공용 ∪ 내 개인» 손 복사 0', bad.length === 0, bad);
+}
+
+// ═══════════════════════════════════════════════
+// platformrole — 플랫폼 관리자 판정은 services/platformRole 한 곳 (2026-12-19 · 설계 docs/MAIL_VIEWER_LIST_DESIGN.md §6.2)
+//   첫 겹(middleware/auth)이 «들어가 있는 워크스페이스» 요청에서 req.user.platform_role 을 내리므로 옛 직접 비교는 닫히는 쪽으로 실패한다.
+//   ① 직접 비교 줄 수 래칫 — 새 코드는 platformRole.isPlatformStaff(플랫폼 업무) · getUserScope(워크스페이스 판정)를 쓴다.
+//   ② «플랫폼 관리자만» 문(플랫폼 업무)에 홀로 선 직접 비교가 남으면 실패 — 멤버인 워크스페이스에서 입금 확인·시스템 템플릿이 막힌다.
+// ═══════════════════════════════════════════════
+function checkPlatformRole() {
+  const base = path.join(ROOT, 'dev-backend');
+  const RE = /platform_role\s*[!=]==?\s*['"]platform_admin['"]/;
+  const current = {}; const samples = [];
+  const lone = [];
+  for (const d of ['routes', 'services', 'middleware', 'utils']) {
+    const dir = path.join(base, d);
+    if (!fs.existsSync(dir)) continue;
+    for (const f of walk(dir, ['.js'])) {
+      const r = path.relative(ROOT, f);
+      if (/\/routes\/admin/.test(r) || /services\/platformRole\.js$/.test(r)) continue;
+      let n = 0;
+      fs.readFileSync(f, 'utf-8').split('\n').forEach((ln, i) => {
+        if (/^\s*(\/\/|\*|\/\*)/.test(ln) || !RE.test(ln)) return;
+        n++;
+        if (samples.length < 12) samples.push(`${r}:${i + 1}`);
+        // 홀로 선 «플랫폼 관리자만» 문 — 같은 줄에 워크스페이스 역할 조건이 없다
+        if (/if\s*\(\s*req\.user\??\.platform_role\s*!==\s*['"]platform_admin['"]\s*\)/.test(ln)) lone.push(`${r}:${i + 1}  ${ln.trim().slice(0, 120)}`);
+      });
+      if (n) current[r] = n;
+    }
+  }
+  const rt = ratchet('platformrole', current, samples);
+  report('platformrole', `플랫폼 관리자 직접 비교 래칫 — 새 것은 services/platformRole (현재 ${rt.curTotal} / 베이스 ${rt.baseTotal})`,
+    rt.fails.length === 0, rt.fails.length ? [...rt.fails, ...samples] : (opts.verbose ? samples : []));
+  report('platformrole', '«플랫폼 관리자만» 문은 isPlatformStaff(req) — 홀로 선 직접 비교 0', lone.length === 0, lone);
+}
+
+// ═══════════════════════════════════════════════
 // mailread — **메일 읽음은 «사람 × 스레드» 한 곳(services/mailRead)** (2026-10-22 신설 · Fable N1)
 //
 //   Irene: "그냥 읽음 표시는 누구 기준이야? … 내가 읽은 건지 아닌지 기준이고"
@@ -4647,6 +4704,8 @@ const CATEGORIES = {
   csv: checkCsv,
   menudefault: checkMenuDefault,
   mailread: checkMailRead,
+  platformrole: checkPlatformRole,
+  mailviewers: checkMailViewers,
   leavetypes: checkLeaveTypes,
   navmenu: checkNavMenu,
   i18n: checkI18n,

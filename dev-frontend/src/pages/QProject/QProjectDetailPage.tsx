@@ -161,6 +161,7 @@ import FloatingMenu from '../../components/Common/FloatingMenu';
 import { PickerFilter } from '../../components/Common/pickerList';
 import { isPickableRow } from '../../utils/pickableMembers';
 import { textMatches } from '../../utils/searchMatch';
+import { actsAsPlatformAdmin } from '../../utils/platformRole';
 
 const PROJECT_COLORS = PROJECT_COLOR_PALETTE.map(p => p.value);
 
@@ -332,7 +333,7 @@ const QProjectDetailPage: React.FC = () => {
   // 다른 워크스페이스 프로젝트를 /projects/p/:id 로 열었을 때 그 워크스페이스 — 내용 대신 전환 안내
   const { user: authUser } = useAuth();
   // 공개 범위를 바꿀 수 있는가 — 서버 PUT /api/projects/:id 와 같은 술어(관리자·PM). 2026-10-16
-  const canSetVisibility = !!authUser && (authUser.platform_role === 'platform_admin'
+  const canSetVisibility = !!authUser && (actsAsPlatformAdmin(authUser)
     || authUser.business_role === 'owner' || authUser.business_role === 'admin'
     || (project?.projectMembers || []).some((m) => Number(m.user_id) === Number(authUser.id) && !!m.is_pm));
   // 프로젝트 멤버 추가·빼기·PM·역할 — 서버 PUT /api/projects/:id/members 와 같은 술어(대표·관리자·플랫폼 관리자, utils/projectMemberPerm).
@@ -348,7 +349,7 @@ const QProjectDetailPage: React.FC = () => {
   const [roleManageOpen, setRoleManageOpen] = useState(false);
   // 워크스페이스 관리자(owner·admin) — 역할 이름 변경·삭제. 멤버십 role 타입에 admin 이 빠져 있어 글자로 비교한다.
   const myWsRole: string | undefined = (authUser?.workspaces || []).find((w) => w.business_id === project?.business_id)?.role;
-  const canManageRoles = myWsRole === 'owner' || myWsRole === 'admin' || authUser?.platform_role === 'platform_admin';
+  const canManageRoles = myWsRole === 'owner' || myWsRole === 'admin' || actsAsPlatformAdmin(authUser);
   // 고객이 숨겨진 탭(캔버스 등)으로 진입하면 허용 탭(문서)으로 이동 — 빈/에러 화면 방지.
   useEffect(() => {
     if (isClient && CLIENT_HIDDEN_TABS.includes(tab)) setTab('docs');

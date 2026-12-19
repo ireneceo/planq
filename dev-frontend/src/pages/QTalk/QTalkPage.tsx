@@ -37,6 +37,7 @@ import { displayName } from '../../utils/displayName';
 import { createOnceById } from '../../utils/onceById';
 import { isPanelToggleKey } from '../../utils/panelShortcut';
 import { bindAttachmentTrashSignals } from './attachmentTrashSignals';
+import { actsAsPlatformAdmin } from '../../utils/platformRole';
 
 /**
  * QTalkPage — 실데이터 기반 (시드 데이터 로드)
@@ -371,10 +372,10 @@ const QTalkPage: React.FC<QTalkPageProps> = ({ embedded = false, initialConvId =
   // 멤버(member)는 채팅방 보관/분리 권한 없음 — 의도된 차단. PERMISSION_MATRIX §5.3.
   // (project owner 인 member 는 backend 가 허용하지만 UI 진입점은 단순화 — 다음 fix 에서 정교화)
   const canManageConversation = useCallback((_c: MockConversation) => {
-    return user?.business_role === 'owner' || user?.business_role === 'admin' || user?.platform_role === 'platform_admin';
+    return user?.business_role === 'owner' || user?.business_role === 'admin' || actsAsPlatformAdmin(user);
   }, [user?.business_role, user?.platform_role]);
   // 보관함 진입점 — owner/admin/platform_admin. canManageConversation 과 같은 정책.
-  const canViewArchive = user?.business_role === 'owner' || user?.business_role === 'admin' || user?.platform_role === 'platform_admin';
+  const canViewArchive = user?.business_role === 'owner' || user?.business_role === 'admin' || actsAsPlatformAdmin(user);
 
   const location = useLocation();
   const navigate = useNavigate();

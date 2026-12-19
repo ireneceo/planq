@@ -14,6 +14,7 @@ import PlanQSelect, { type PlanQSelectOption } from '../../components/Common/Pla
 import { TaxRateInput, TaxModeSelect } from './TaxFields';
 import { Switch, Knob } from './InvoiceLinesEditor';
 import { isTaxEnabled, type TaxMode } from '../../utils/taxCalc';
+import { actsAsPlatformAdmin } from '../../utils/platformRole';
 
 // 통화: 한국 계좌 1개로 외화 송금받으면 은행에서 자동 KRW 환전. 견적/청구서는 해당 통화로 표기.
 // 해외 고객 송금에는 SWIFT 코드 + 영문 계좌 정보 필요 (그 입력 필드는 입금 계좌 섹션에서 추가 예정).
@@ -38,7 +39,7 @@ export default function SettingsTab({ inWorkspaceSettings = false }: SettingsTab
   const businessId = user?.business_id ? Number(user.business_id) : null;
   // 입금 계좌·Stripe 키 = 돈이 들어오는 경로. owner/admin 만 편집 가능 (백엔드 게이트와 동일).
   const canManageMoney = user?.business_role === 'owner' || user?.business_role === 'admin'
-    || user?.platform_role === 'platform_admin';
+    || actsAsPlatformAdmin(user);
 
   const [info, setInfo] = useState<ApiBusinessInfo | null>(null);
   const [loading, setLoading] = useState(true);

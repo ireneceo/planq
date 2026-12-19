@@ -164,7 +164,7 @@ router.put('/templates/:id', authenticateToken, async (req, res, next) => {
     const tpl = await DocumentTemplate.findByPk(req.params.id);
     if (!tpl) return errorResponse(res, 'not_found', 404);
     if (tpl.is_system) {
-      if (req.user.platform_role !== 'platform_admin') return errorResponse(res, 'forbidden', 403);
+      if (!require('../services/platformRole').isPlatformStaff(req)) return errorResponse(res, 'forbidden', 403);   // 시스템 템플릿 = 플랫폼 업무
     } else {
       if (!(await assertBusinessAccess(req.user.id, tpl.business_id, req.user.platform_role))) {
         return errorResponse(res, 'forbidden', 403);

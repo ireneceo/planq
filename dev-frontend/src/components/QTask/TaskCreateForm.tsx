@@ -52,6 +52,7 @@ import type { DraftKind } from '../../hooks/draftKinds';
 import { orderProjectsForMe } from '../../utils/projectOrder';
 import { StarGlyph } from '../../components/Common/StarToggle';
 import TaskReminderField from './TaskReminderField';
+import { actsAsPlatformAdmin } from '../../utils/platformRole';
 
 export interface TaskFormMember { user_id: number; name: string }
 export interface TaskFormProject { id: number; name: string; my_pinned_at?: string | null }
@@ -165,7 +166,7 @@ const TaskCreateForm: React.FC<TaskCreateFormProps> = ({
   const secLabel = useSecurityLevelLabel();
   const myWsRoleForForm = (user?.workspaces || []).find((w) => w.business_id === Number(bizId))?.role
     || (user?.business_id === Number(bizId) ? user?.business_role : null);
-  const canPickSecurity = user?.platform_role === 'platform_admin'
+  const canPickSecurity = actsAsPlatformAdmin(user)
     || myWsRoleForForm === 'owner' || myWsRoleForForm === 'admin' || myWsRoleForForm === 'member';
   const [startDate, setStartDate] = useState<string>(initial?.startDate ?? '');
   const [dueDate, setDueDate] = useState<string>(initial?.dueDate ?? '');

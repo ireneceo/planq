@@ -93,6 +93,7 @@ import { useRevealRow } from '../../hooks/useRevealRow';
 import { orderProjectsForMe } from '../../utils/projectOrder';
 import { isPanelToggleKey } from '../../utils/panelShortcut';
 import { collaboratorIdsOf, isCollaboratorOf, isWatcherOnlyOf, isCollabOnlyFor } from '../../utils/taskPeople';
+import { actsAsPlatformAdmin } from '../../utils/platformRole';
 
 // #249 — 우측 패널을 인라인으로 붙여둘 최소 뷰포트 폭.
 //   이보다 좁으면 overlay(기본 닫힘 + 떠 있는 토글 + ⌘/·Ctrl+\)로 전환해 리스트가 전폭을 쓴다.
@@ -244,13 +245,13 @@ const QTaskPage:React.FC=()=>{
   // 전체 보고서(통합) 는 owner/admin 전용 — 백엔드 /integrated 게이트와 일치. 멤버에겐 탭 자체 숨김.
   const myWsRole=(user?.workspaces||[]).find((w)=>w.business_id===bizId)?.role
     ||(user?.business_id===bizId?user?.business_role:null);
-  const canManageReports=myWsRole==='owner'||myWsRole==='admin'||user?.platform_role==='platform_admin';
+  const canManageReports=myWsRole==='owner'||myWsRole==='admin'||actsAsPlatformAdmin(user);
   // 운영 #279 — 기간(착수·마감) 편집 가능 여부. 백엔드 FIELD_RULES.due_date/start_date 와 같은 집합
   //   (담당자 OR 작성자 OR owner OR admin). 여태 프론트에 이 판정이 아예 없어 담당자에게 편집 가능한
   //   셀을 열어두고 저장 시점에 403 → "저장 실패" 만 떴다.
   const canEditDatesFor=useCallback((t:{created_by?:number|null;assignee_id?:number|null})=>(
     t.created_by===myId||t.assignee_id===myId
-    ||myWsRole==='owner'||myWsRole==='admin'||user?.platform_role==='platform_admin'
+    ||myWsRole==='owner'||myWsRole==='admin'||actsAsPlatformAdmin(user)
   ),[myId,myWsRole,user?.platform_role]);
 
   const location=useLocation();
@@ -3186,7 +3187,7 @@ const QTaskPage:React.FC=()=>{
                     })}
                   </CapFormulaHint>
                   <CapacityWorkdays capacity={capacity}
-                    canManageHolidays={user?.business_role==='owner'||user?.business_role==='admin'||user?.platform_role==='platform_admin'}
+                    canManageHolidays={user?.business_role==='owner'||user?.business_role==='admin'||actsAsPlatformAdmin(user)}
                     onClearManual={()=>saveCapacity('weekly_holidays',0)} />
                   {rateSuggestion && (
                     <CapSuggest title={t('capacity.suggestHint', { focus: formatHours(rateSuggestion.focusHours), weeks: rateSuggestion.weeks, defaultValue: '최근 {{weeks}}주 포커스 실측 {{focus}}h 기준. 포커스를 주 업무 추적에 쓸 때 정확합니다.' }) as string}>

@@ -63,10 +63,11 @@ function requireMenu(menuKey, requiredLevel = 'read', opts = {}) {
 
   return async (req, res, next) => {
     try {
-      // platform_admin = 통과
-      if (req.user?.platform_role === 'platform_admin') return next();
-
       const bizId = Number(extractBusinessId(req, opts));
+      // platform_admin = 통과 — 단 자기가 들어가 있는 워크스페이스에선 그 역할대로(2026-12-19 · services/platformRole)
+      const PR = require('../services/platformRole');
+      if (await PR.bypass(PR.realPlatformRole(req), req.user && req.user.id, bizId)) return next();
+
       if (!bizId) {
         return res.status(400).json({ success: false, code: 'business_id_required' });
       }
@@ -182,7 +183,8 @@ async function getMemberMenuLevels(businessId, userId, opts = {}) {
 //   requireMenu 와 같은 축: platform_admin 통과 · owner/admin 전권 · ai 차단 · member 는 resolveMemberLevels. 비멤버는 false.
 async function menuAllows(businessId, user, menuKey, requiredLevel = 'read') {
   if (!user) return false;
-  if (user.platform_role === 'platform_admin') return true;
+  const realRole = user.platform_staff === true ? 'platform_admin' : user.platform_role;
+  if (await require('../services/platformRole').bypass(realRole, user.id, businessId)) return true;
   const lv = await getMemberMenuLevels(Number(businessId), Number(user.id));
   if (!lv || lv.role === 'ai') return false;
   const level = lv.menus[menuKey];

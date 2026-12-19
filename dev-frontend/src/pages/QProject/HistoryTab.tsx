@@ -23,6 +23,7 @@ import { Switch, SwitchKnob } from '../../components/Common/switchShell';
 // 자동 기록 한 줄의 «설명 줄» 고치기 — 업무 상세·상태 이력 카드와 같은 컴포넌트(docs/HISTORY_OVERRIDE_DESIGN.md)
 import HistoryNote, { type HistoryNoteFields } from '../../components/Common/HistoryNote';
 import { useAuth } from '../../contexts/AuthContext';
+import { actsAsPlatformAdmin } from '../../utils/platformRole';
 
 interface HistoryEvent extends HistoryNoteFields {
   id: string;
@@ -87,7 +88,7 @@ export default function HistoryTab({ projectId }: Props) {
   const [manualEdit, setManualEdit] = useState<ManualEditTarget | null>(null);
   const canEditManual = (e: HistoryEvent) => !!user && (
     Number(e.actor_user_id) === Number(user.id)
-    || user.business_role === 'owner' || user.business_role === 'admin' || user.platform_role === 'platform_admin');
+    || user.business_role === 'owner' || user.business_role === 'admin' || actsAsPlatformAdmin(user));
   const [events, setEvents] = useState<HistoryEvent[]>([]);
   const [loading, setLoading] = useState(true);
   const [more, setMore] = useState(false);

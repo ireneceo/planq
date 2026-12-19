@@ -94,6 +94,7 @@ import { toPlainText } from '../../utils/searchMatch';
 import useWorkstreamOps from './useWorkstreamOps';
 import { sortTaskRows, type TaskSortKey, type TaskSortDir, type TaskGroupMode } from './ProjectTaskFilters';
 import { placeCopiesBelow, copiedTask } from '../../utils/copyPlacement'; import { collaboratorIdsOf } from '../../utils/taskPeople';
+import { actsAsPlatformAdmin } from '../../utils/platformRole';
 
 export interface TaskRow {
   id: number; project_id: number | null; business_id: number;
@@ -152,7 +153,7 @@ const ProjectTaskList: React.FC<Props> = ({
   const { user } = useAuth();
   const myWsRole = (user?.workspaces || []).find((w) => w.business_id === businessId)?.role
     || (user?.business_id === businessId ? user?.business_role : null);
-  const isOwnerOrAdmin = myWsRole === 'owner' || myWsRole === 'admin' || user?.platform_role === 'platform_admin';
+  const isOwnerOrAdmin = myWsRole === 'owner' || myWsRole === 'admin' || actsAsPlatformAdmin(user);
   const [editingTitle, setEditingTitle] = useState<number | null>(null);
   const [titleDraft, setTitleDraft] = useState('');
   const [copyAnchors, setCopyAnchors] = useState<Map<number, number>>(() => new Map());  // 방금 복사한 업무 → 원본 id

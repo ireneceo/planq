@@ -14,6 +14,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { listProjects, type ApiProject } from '../../services/qtalk';
 import { fetchEntityRefs, linkProjectRef, unlinkProjectRef, type ProjectRefChip, type ProjectRefEntity } from '../../services/projectRefs';
 import { tabStore } from '../../stores/tabStore';
+import { actsAsPlatformAdmin } from '../../utils/platformRole';
 
 interface Props {
   entityType: ProjectRefEntity;
@@ -47,7 +48,7 @@ const ProjectRefsField: React.FC<Props> = ({ entityType, entityId, businessId, h
 
   // 걸 수 있는 곳 — 닫히지 않음 ∧ 내가 그 프로젝트 멤버(owner/admin 은 전부) ∧ 소속·이미 연결 아님. 서버도 같은 판정을 한다.
   const options: PlanQSelectOption[] = useMemo(() => {
-    const admin = user?.business_role === 'owner' || user?.business_role === 'admin' || user?.platform_role === 'platform_admin';
+    const admin = user?.business_role === 'owner' || user?.business_role === 'admin' || actsAsPlatformAdmin(user);
     const linked = new Set(refs.map((r) => r.project_id));
     return projects
       .filter((p) => p.status !== 'closed' && p.id !== homeProjectId && !linked.has(p.id))
