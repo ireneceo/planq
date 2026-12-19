@@ -73,7 +73,10 @@ const AiAppPermissionsPanel: React.FC<Props> = ({ grant, onSaved, onClose }) => 
   };
   // 답장·새 메일 보내기를 새로 켜면 확인창 — 외부 발송 표면(CLAUDE.md «외부 발송은 확인을 받는다»)
   const newSendTurnedOn = !mailBlocked && newSendOn && !grant.mail_new_send;
-  const onSave = () => { if (!mailBlocked && ((sendOn && !grant.mail_send) || newSendTurnedOn)) setConfirmSend(true); else save(); };
+  const replySendTurnedOn = !mailBlocked && sendOn && !grant.mail_send;
+  // 확인창 문구 = 새로 켜는 것(답장만 · 새 메일만 · 둘 다)
+  const confirmKind = newSendTurnedOn ? (replySendTurnedOn ? 'bothSend' : 'newSend') : 'send';
+  const onSave = () => { if (replySendTurnedOn || newSendTurnedOn) setConfirmSend(true); else save(); };
 
   return (
     <Panel data-testid={`ai-app-perm-panel-${grant.id}`}>
@@ -146,8 +149,8 @@ const AiAppPermissionsPanel: React.FC<Props> = ({ grant, onSaved, onClose }) => 
         isOpen={confirmSend}
         onClose={() => setConfirmSend(false)}
         onConfirm={() => { setConfirmSend(false); save(); }}
-        title={t('aiApps.perm.sendConfirmTitle')}
-        message={t(newSendTurnedOn ? 'aiApps.perm.newSendConfirmMessage' : 'aiApps.perm.sendConfirmMessage', { list: dm.accounts.map((a) => a.email).join(', ') })}
+        title={t(`aiApps.perm.${confirmKind}ConfirmTitle`)}
+        message={t(`aiApps.perm.${confirmKind}ConfirmMessage`, { list: dm.accounts.map((a) => a.email).join(', ') })}
         confirmText={t('aiApps.perm.sendConfirmOk')}
       />
     </Panel>

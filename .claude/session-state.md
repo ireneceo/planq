@@ -3,7 +3,12 @@
 ## 현재 작업 상태
 **마지막 업데이트:** 2026-12-19 (방 54b7ad2f · 사용 통계 오늘·날짜별 접속)
 
-### ⏸ 답 기다림: AI(클로드) 새 메일 «바로 보내기» 를 열까 (방 2151a52a · 2026-12-19 · [Opus] · Fable 안 씀 — 조사만, 코드 변경 0)
+### ✅ 완료: AI(클로드·챗지피티) 새 메일 보내기 `send_mail_draft` (방 2151a52a · 2026-12-19 · [Opus] · Irene «권고대로»·«해» · D58)
+- Fable 설계 DESIGN-FIX(B1~B6) 반영 구현 끝 — `docs/AGENT_MAIL_NEW_SEND_DESIGN.md` §9 · 별도 동의 `mail_new:send` · 받는 사람 ≤5 · 1시간 5통·하루 15통 · 처음 보내는 주소 표시 · 보낸 뒤 본인 알림 · 스위치 `AGENT_MAIL_NEW_SEND_ENABLED`(dev 켬).
+- 자체 검증: 도구 23/23 · 권한 8/8 · 가드 대조군 6 · guard 95/96 · health 107/107 · build EXIT 0 · agentconsent 0 실패 · 동의 화면 3폭 15/15. Fable 완료 검증 PASS(a90c35728) — 남는 위험: 동시 두 토큰 확인 시 2통(잠금은 다음에) · 열린 작성 창 중복 · SMTP 성공 뒤 DB 실패 재시도 중복.
+- 운영: 배포 뒤 운영 `.env` 에 `AGENT_MAIL_NEW_SEND_ENABLED=1` 필요 · 쓰는 사람은 «연결된 AI 앱 › 권한 바꾸기» 에서 «새 메일 보내기» 켜기.
+
+### ⏸ 답 기다림 (이전): AI(클로드) 새 메일 «바로 보내기» 를 열까 (방 2151a52a · 2026-12-19 · [Opus] · Fable 안 씀 — 조사만, 코드 변경 0) — Irene «권고대로»·«해» 로 답함 → 위 진행 중
 - Irene «메일이 가지 않아 · 메일주소 있는데 없대 (클로드에서)» — 클로드가 피클 제휴 문의를 초안으로만 저장, help@planq.kr 은 «연결 안 됨» 이라 답한 건.
 - 조사(운영 커넥터 읽기 도구로 실측): 워프로랩(ws1) 연결 메일함 = help@irenewp.com(공용)·irene@irenewp.com(개인) 2개뿐 → 클로드 답이 사실과 같다. help@planq.kr 은 PlanQ 시스템 발신·고객지원 주소(서버 SMTP 설정 `emailService.supportEmail`·PLATFORM_SUPPORT_EMAIL)이지 Q mail 메일함이 아니다. 메일 도구는 기본 워크스페이스(워프로랩)만.
 - 안 보낸 이유: 결정 D19(2026-11-08 Irene·Fable C 중 A) «AI 앱은 새 메일을 초안까지만». 답장은 운영에서 켜져 있음(12-13 AGENT_MAIL_SEND_ENABLED=1).

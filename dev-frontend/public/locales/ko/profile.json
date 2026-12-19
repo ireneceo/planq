@@ -443,7 +443,10 @@
         "not_found": "이 연결은 이미 끊겼어요. 목록을 새로 불러와 주세요.",
         "members_only": "이 워크스페이스의 멤버만 바꿀 수 있습니다."
       },
-      "newSendConfirmMessage": "이 AI 앱이 아래 메일 주소에서 새 메일을 보낼 수 있게 됩니다(보낼 때마다 대화에서 확인 · 받는 사람 최대 5명 · 한 시간 5통): {{list}}"
+      "newSendConfirmMessage": "이 AI 앱이 아래 메일 주소에서 새 메일을 보낼 수 있게 됩니다(보낼 때마다 대화에서 확인 · 받는 사람 최대 5명 · 한 시간 5통): {{list}}",
+      "newSendConfirmTitle": "새 메일 보내기를 허용할까요?",
+      "bothSendConfirmTitle": "메일 답장·새 메일 보내기를 허용할까요?",
+      "bothSendConfirmMessage": "이 AI 앱이 아래 메일 주소에서 메일 답장(그 대화에 있던 주소로만 · 한 시간 10통)과 새 메일(받는 사람 최대 5명 · 한 시간 5통)을 보낼 수 있게 됩니다. 보낼 때마다 대화에서 확인합니다: {{list}}"
     }
   },
   "agentConsent": {

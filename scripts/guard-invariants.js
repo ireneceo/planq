@@ -1524,6 +1524,8 @@ function checkAgentSurface() {
         if (!/sent_via IS NULL/.test(ms)) bad.push('services/agent/tools/mail_send.js: «아는 주소» 근거가 사람이 보낸 메일(sent_via IS NULL)로 좁혀지지 않음 — AI 가 보낸 주소가 스스로 «아는 주소» 가 된다');
         const nd = regSrc.slice(regSrc.indexOf("name: 'send_mail_draft'"), regSrc.indexOf('preview:', regSrc.indexOf("name: 'send_mail_draft'")));
         const keys = [...nd.slice(nd.indexOf('input:')).matchAll(/^\s{6}([a-z_]+):/gm)].map((m) => m[1]).sort().join(',');
+        const runnerF = path.join(ROOT, 'dev-backend/services/cueAgent/runner.js');
+        if (fs.existsSync(runnerF) && !/send_mail_draft:\s*false/.test(read(runnerF))) bad.push('services/cueAgent/runner.js: CUE_POLICY.send_mail_draft 는 false 여야 한다 — 내 PC Cue 가 승인 없이 새 메일을 보낸다');
         if (keys !== 'confirmation_token,draft_version,idempotency_key') bad.push(`registry.js: send_mail_draft 입력 칸은 draft_version·idempotency_key·confirmation_token 셋뿐이어야 한다(지금 ${keys}) — 받는 사람·본문 칸이 생기면 AI 가 직접 정한다`);
       }
     }

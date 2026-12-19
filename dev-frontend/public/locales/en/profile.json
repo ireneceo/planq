@@ -443,7 +443,10 @@
         "not_found": "This connection was already disconnected. Reload the list.",
         "members_only": "Only members of this workspace can change it."
       },
-      "newSendConfirmMessage": "This AI app will be able to send new mail from these addresses (you confirm each one in the conversation · at most 5 recipients · 5 per hour): {{list}}"
+      "newSendConfirmMessage": "This AI app will be able to send new mail from these addresses (you confirm each one in the conversation · at most 5 recipients · 5 per hour): {{list}}",
+      "newSendConfirmTitle": "Allow sending new mail?",
+      "bothSendConfirmTitle": "Allow sending mail replies and new mail?",
+      "bothSendConfirmMessage": "This AI app will be able to send mail replies (only to addresses already in that thread · 10 per hour) and new mail (at most 5 recipients · 5 per hour) from these addresses. You confirm each one in the conversation: {{list}}"
     }
   },
   "agentConsent": {
