@@ -23,6 +23,7 @@ import MailDomainRuleSection from './MailDomainRuleSection';
 import MailAuthDiagSection from './MailAuthDiagSection';
 import MailAccountEditForm, { ActionBtn, PrimaryBtn, AddBtn } from './MailAccountEditForm';
 import MailResponsibleSection, { type MailMemberOption } from './MailResponsibleSection';
+import MailViewersSection from './MailViewersSection';
 import { displayName, type NameLocalizable } from '../../utils/displayName';
 import { useSettingsHeaderAction } from './settingsHeaderAction';
 import { formatDay } from '../../utils/dateFormat';
@@ -100,6 +101,14 @@ const EmailAccountSettings: React.FC = () => {
     return () => { alive = false; };
   }, [businessId, i18n.language]);
   const memberName = (uid?: number | null) => (uid ? members.find(m => m.user_id === uid)?.name : undefined);
+  // 메일함별 «볼 수 있는 사람» — 책임자 후보를 이 안으로 좁힌다(서버도 not_a_viewer 로 막는다). 모르면 멤버 전원.
+  const [viewersOf, setViewersOf] = useState<Record<number, number[]>>({});
+  const onViewersChanged = useCallback((accId: number, st: { viewerIds: number[]; responsibleCleared: boolean; fromSave: boolean }) => {
+    setViewersOf(prev => ({ ...prev, [accId]: st.viewerIds }));
+    if (st.responsibleCleared) setAccounts(prev => prev.map(a => a.id === accId ? { ...a, responsible_user_id: null } : a));
+    // 저장했을 때만 목록을 다시 읽는다(«내게는 안 보임» = can_view) — 처음 읽을 때마다 돌면 카드 수만큼 목록을 또 읽는다
+    if (st.fromSave && businessId) void listEmailAccounts(businessId).then(setAccounts).catch(() => null);
+  }, [businessId]);
 
   // ★ 훅은 전부 early return **위**에. 아래에 두면 businessId 가 늦게 잡히는 렌더(새로고침 직후)
   //   다음에 훅이 7→8 개로 늘어 React 가 "Rendered more hooks than during the previous render"
@@ -200,6 +209,10 @@ const EmailAccountSettings: React.FC = () => {
               <ResponsibleBadge>{t('responsible.chip', { name: memberName(acc.responsible_user_id) }) as string}</ResponsibleBadge>
             )}
             {acc.is_default && <DefaultBadge>{t('settings.default', '기본') as string}</DefaultBadge>}
+            {/* 명단 밖 대표·관리자 — 관리는 하지만 Q mail 에는 이 메일함이 없다 */}
+            {!acc.is_personal && acc.can_view === false && (
+              <PersonalBadge data-testid={`mail-not-visible-${acc.id}`}>{t('viewers.notVisibleToMe') as string}</PersonalBadge>
+            )}
             {!acc.is_active && <InactiveBadge>{t('settings.inactive', '비활성') as string}</InactiveBadge>}
             {acc.needs_reconnect && <ErrorBadge>{t('settings.needsReconnect') as string}</ErrorBadge>}
             {/* 자동 접수 확인 — 켜져 있는 동안 상시 표시(외부 발송 규칙) · 자동으로 꺼졌으면 경고 */}
@@ -299,13 +312,24 @@ const EmailAccountSettings: React.FC = () => {
           Irene: "버튼들 있는 아래에 내용이 안 나오고 우측에 여백이 너무 많이 생겨".
           카드 직계 자식으로 내려 **전체 폭**을 쓰게 한다. */}
         {/* 회사 공용 메일함 책임자 — 개인 메일함에는 없다 */}
+        {/* 공용 메일함 «볼 수 있는 사람» — «누가 맡나» 보다 먼저 */}
+        {!acc.is_personal && (
+          <MailViewersSection
+            key={`viewers-${acc.id}`}
+            businessId={businessId}
+            accountId={acc.id}
+            members={members}
+            canEdit={isAdmin}
+            onChanged={(st) => onViewersChanged(acc.id, st)}
+          />
+        )}
         {!acc.is_personal && (
           <MailResponsibleSection
-            key={`responsible-${acc.id}`}
+            key={`responsible-${acc.id}-${acc.responsible_user_id ?? 0}`}
             businessId={businessId}
             accountId={acc.id}
             initial={acc.responsible_user_id ?? null}
-            members={members}
+            members={viewersOf[acc.id] ? members.filter(m => viewersOf[acc.id].includes(m.user_id)) : members}
             canEdit={isAdmin}
             onSaved={(next) => setAccounts(prev => prev.map(a => a.id === acc.id ? { ...a, responsible_user_id: next } : a))}
           />

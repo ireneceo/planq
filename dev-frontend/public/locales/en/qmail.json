@@ -1128,6 +1128,20 @@
     "none": "Not set — shown to everyone",
     "chip": "In charge: {{name}}"
   },
+  "viewers": {
+    "title": "Who can see this mailbox",
+    "modeAll": "All members",
+    "modeList": "Only selected people",
+    "help": "People not on the list — including owners and admins — cannot see this mailbox's mail, search results, or notifications. Owners and admins manage the list.",
+    "newDefault": "Only you can see this mailbox for now. Add the people who should see it.",
+    "notVisibleToMe": "Not visible to me",
+    "removeConfirmTitle": "Remove from this mailbox",
+    "removeConfirmBody": "{{names}} will no longer see this mailbox. {{count}} mail(s) they were assigned to will become unassigned.",
+    "removeResponsibleNote": "The mailbox owner assignment will also be cleared.",
+    "errorEmpty": "Select at least one person.",
+    "errorNotViewer": "Only people who can see this mailbox can be assigned.",
+    "toAllConfirmBody": "Every member of this workspace will see this mailbox, including past mail."
+  },
   "popout": {
     "open": "Open in new window",
     "windowTitle": "PlanQ Mail",

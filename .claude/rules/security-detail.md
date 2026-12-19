@@ -115,6 +115,8 @@ paths:
   응답 원문으로 · 대조군 = 표시명이 실렸는가). 사람이 실리는 새 화면 API 는 `scripts/health-access.js displayname_wide` 의 목록에 한 줄 더한다.
   ★ 2026-12-03 (Irene «채팅 프로젝트 정보에 프로필 본명 … 모든 것») — `display_name` 만 같이 싣고 `name` 을 계정 이름으로 두면 `name` 을 읽는 화면에서 샌다(프로젝트 목록·멤버 목록·대화방 목록·고객 변경 이력이 그랬다). **표시명이 있으면 `name` 도 덮는다**(applyMemberDisplayName 과 같은 규칙). 넓은 훑기 `displayname_wide2`(채팅·메시지·노트·이슈·멤버·파일·고객 이력 12곳).
 - **관리자는 남의 개인 메일 계정을 끄기만 한다**(공용 전환은 주인만, 2026-10-09 D4).
+- **공용 메일함도 «볼 수 있는 사람» 명단 밖이면 대표·관리자에게 닫힌다** (2026-12-19 D61) — 메일·검색·알림·첨부·읽음 분모. 판정 `services/mailViewers` 한 곳(rules/qmail.md ⑬).
+- **플랫폼 관리자도 들어가 있는 워크스페이스에선 그 역할만** (2026-12-19 D62) — `middleware/auth` 가 요청 동안 역할을 내린다(`services/platformRole`). 플랫폼 업무 문은 `isPlatformStaff(req)`, 워크스페이스 화면은 `actsAsPlatformAdmin(user)`(역할 있으면 그 역할). 직접 비교 새로 쓰면 가드 `platformrole` 래칫.
 - **멤버 초대는 수락할 때만 계정을 붙인다** (2026-10-15 Fable D1) — 멤버십을 읽는 곳은 `user_id` 로 찾고 `joined_at` 을 안 보므로,
   초대 순간 `business_members.user_id` 를 채우면 **수락 전부터 멤버**다(거절 불가·만료 뒤에도). 초대 행은 `user_id NULL` 로 만들고
   `services/invites.acceptInvite` 만 채운다. 옛 행은 `scripts/migrate-invite-prefill.js`(기본 읽기만 · `--apply` 따로).

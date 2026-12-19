@@ -89,13 +89,13 @@ paths:
 >
 > ⑧ **메일 알림 범위는 «메일함 기본값 + 사람별 덮어쓰기»** (2026-10-22, Irene *"회사 건 받고 개인 거 안 받거나 … 반대도"* · Fable 설계) —
 >   `email_account_notify_prefs`(사람 × 메일함, `off|reply_only|recommended|all`, **행 없음 = 메일함 기본값** — ENUM 에 default 없음).
->   판정은 `services/mailNotify` 한 곳: 수신자 집합(개인=주인·회사=활성 멤버)은 그대로 두고 **좁히기만** 한다 · `off` 는 답변 필요도 끈다 ·
+>   판정은 `services/mailNotify` 한 곳: 수신자 집합(`mailViewers.viewerIdsOf` — 개인=주인·공용=볼 수 있는 사람, ⑬)은 그대로 두고 **좁히기만** 한다 · `off` 는 답변 필요도 끈다 ·
 >   전원 거절이면 시간당 캡을 쓰기 **전에** 끝 · 중복 표시(`seenRecently`)는 **실제로 알릴 사람만** 찍는다(끈 메일함이 켠 메일함 알림을 «중복» 으로 버리던 순서).
 >   본인 설정 API `routes/email_account_notify.js`(GET my-notify · PUT :id/my-notify, 볼 수 있는 메일함만 — 남의 개인 계정 404) · 화면 설정 > 알림 «메일 주소별 알림».
 >   채널 매트릭스(mail × 채널)와는 독립 축. 운영 `migrate-mail-notify-per-user.js`(배포 슬롯, 코드보다 먼저). 설계 `docs/MAIL_NOTIFY_PER_ADDRESS_DESIGN.md`.
 >
 > ⑨ **«답변 필요» 폴더는 귀속(할 일) 축이다** (2026-11-10, Irene *"주소에 담당자 넣으면 답변필요에 담당아닌 사람은 안나와야"* · Fable DESIGN-READY) —
->   답변 담당 > 공용 메일함 책임자(활성 멤버) > 볼 수 있는 전원(대표도 같음). 목록·탭 수·«모두 답변 불필요»(all+folder) 가 `services/mailTodoWhere.folderOwnershipWhere`
+>   답변 담당 > 공용 메일함 책임자(활성 멤버 ∧ 그 메일함을 볼 수 있는 사람 — ⑬) > 볼 수 있는 전원(대표도 같음). 목록·탭 수·«모두 답변 불필요»(all+folder) 가 `services/mailTodoWhere.folderOwnershipWhere`
 >   **한 함수**를 부른다(확인필요·메뉴 배지와 같은 빌더). 전체·검색·상세·확인 권장은 그대로(보는 권한 불변). 책임자 바뀌면 `responsible_changed` 방송.
 >   «모두 답변 불필요/확인완료» 는 메일 자체 상태라 공용이면 전원에게 바뀐다 → 확인 단계에 `bulk.sharedNote`(공용 메일함이 섞일 때만). 읽음만 사람별.
 >
@@ -127,3 +127,17 @@ paths:
 >   - **판정 조건(§2.2 표·`LIMITS`·보낼 상태 `SEND_STATUSES`)을 바꾸는 것은 Fable `design`/`decision`** — 작업 모델이 바꾸지 않는다.
 >     보낼 상태는 **«답변 필요»(open) 만**이다(2026-12-11 Fable 완료 검증 — «확인 권장» 은 대부분 서비스 공지·홍보였다).
 >   - 회귀 `node dev-backend/scripts/checks/mail-auto-ack.js`(진짜 수신 함수에 원문 MIME · `--mutate=<코드>` 로 문 하나를 빼면 그 대조군이 빨강) · 마른 실행 `mail-auto-ack-dryrun.js --days=30`(읽기만).
+
+> ⑬ **공용 메일함 «볼 수 있는 사람» (2026-12-19, Irene *"회사 공용메일로 해도 보기도 권한 주는 사람만 봐야 … 그래서 그 읽음표시도 보기권한 있는 사람만"* · Fable 설계 `docs/MAIL_VIEWER_LIST_DESIGN.md` · D61)** —
+>   `email_accounts.viewer_mode`('all' 옛 메일함 그대로 / 'list') + `email_account_viewers`. **판정은 `services/mailViewers.js` 한 곳** —
+>   `viewableAccountIds(In)`·`canViewAccount`·`viewableWhere`·`viewableAccountSql`(SQL)·`viewerIdsOf`(읽음 n/m·새 메일 알림·업무 후보 알림 대상)·`attachmentGateSql`/`canViewMailFile`(첨부).
+>   «공용 ∪ 내 개인» 술어를 손으로 다시 쓰지 않는다 — 가드 `--category=mailviewers`(옛 손 복사 7곳을 모았다).
+>   - 명단 밖이면 **대표·관리자도** 메일·검색·알림·첨부·«읽음 n/m» 분모에서 빠진다. 대표·관리자는 설정에서 명단을 바꾸고(감사 `email_account.viewers`), 설정 목록에 «내게는 안 보임»(`can_view:false`)으로 남는다. 플랫폼 관리자 통과 없음.
+>   - 명단의 활성 사람이 0이면 활성 대표(아무도 못 보는 메일함 없음). 새 공용 메일함·개인→공용 전환은 «연결한 사람 1명» 으로 시작(`startAsList`).
+>   - **빼면 내려간다** — `setViewers` 한 트랜잭션에서 그 사람의 이 메일함 답변 담당·보는 중·쓰는 중을 내리고, 책임자가 빠지면 비운다. 읽음·팔로우 행은 남긴다. 확인창 숫자 = `removalImpact`(미리보기 수 = 저장 수, ④).
+>   - 책임자·답변 담당은 명단 안에서만(`not_a_viewer` · `assignee_cannot_see_mail`). FAQ 재료(`emailFaqCluster`)는 «모든 멤버» 메일함만.
+>   - **첨부 판정은 Q file 지름길보다 앞**(올린 사람 = 대표로 저장된다 — 뒤에 두면 명단 밖 대표가 본다). 목록 조각은 «고른 사람만» 메일함에서 출발하는 묶인 부분 질의(GROUP BY 로 한 번만 계산 — 파일마다 거슬러 오르면 6배 느렸다).
+>   - ★ SQL 에서 `owner_user_id = :me` 대신 `<=>` — 공용 메일함은 NULL 이라 `NOT(…)` 으로 감싼 첨부 판정이 통째로 열렸다(실측).
+>   - 화면: 설정 카드 `MailViewersSection`(책임자 칸 바로 위 · 빼기·넓히기 확인창) · 신호 `mail:updated {viewers_changed}` → Q mail 은 기존 신호 처리로 다시 읽는다.
+>   - API `routes/email_account_viewers.js`(GET · POST preview · PUT) · 운영 `migrate-mail-viewers.js`(배포 슬롯, 코드보다 먼저).
+>   - 회귀 `node dev-backend/scripts/checks/mail-viewers.js`(25 · 대조군 포함) · `--suite mailviewers`(3폭 · MV_CONTROL=1).

@@ -1128,6 +1128,20 @@
     "none": "지정 안 함 — 모두에게 보임",
     "chip": "책임 {{name}}"
   },
+  "viewers": {
+    "title": "볼 수 있는 사람",
+    "modeAll": "모든 멤버",
+    "modeList": "고른 사람만",
+    "help": "명단에 없는 사람은 대표·관리자도 이 메일함의 메일·검색 결과·알림을 볼 수 없습니다. 명단은 대표·관리자가 바꿉니다.",
+    "newDefault": "지금은 나만 볼 수 있습니다. 함께 볼 사람을 추가하세요.",
+    "notVisibleToMe": "내게는 안 보임",
+    "removeConfirmTitle": "볼 수 있는 사람에서 빼기",
+    "removeConfirmBody": "{{names}} 님은 이 메일함을 더 볼 수 없습니다. 답변 담당이던 메일 {{count}}건은 담당 없음으로 돌아갑니다.",
+    "removeResponsibleNote": "메일함 책임자 지정도 해제됩니다.",
+    "errorEmpty": "볼 수 있는 사람을 한 명 이상 골라 주세요.",
+    "errorNotViewer": "이 메일함을 볼 수 있는 사람만 지정할 수 있습니다.",
+    "toAllConfirmBody": "이 워크스페이스의 모든 멤버가 이 메일함의 지난 메일까지 보게 됩니다."
+  },
   "popout": {
     "open": "새 창으로 열기",
     "windowTitle": "PlanQ 메일",

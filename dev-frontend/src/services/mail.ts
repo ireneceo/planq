@@ -32,6 +32,10 @@ export interface EmailAccountRow {
   owner_user_id: number | null;
   // 회사 공용 메일함 책임자(NULL = 지정 안 함) — 이름은 화면이 멤버 목록으로 매핑
   responsible_user_id?: number | null;
+  /** 공용 메일함 «볼 수 있는 사람» — 'all' 모든 멤버 · 'list' 고른 사람만 (개인 메일함은 null) */
+  viewer_mode?: 'all' | 'list' | null;
+  /** 내가 이 메일함 메일을 볼 수 있나 — 대표·관리자는 명단 밖이어도 관리하려고 목록에 남는다(false) */
+  can_view?: boolean;
   is_personal: boolean;
   scope: 'team' | 'personal';
   last_sync_at: string | null;
