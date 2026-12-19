@@ -9,6 +9,7 @@ import { useVisibilityRefresh } from '../../../hooks/useVisibilityRefresh';
 import MembersPanel from './MembersPanel';
 import TrendPanel from './TrendPanel';
 import OnlineCard, { type OnlineData } from './OnlineCard';
+import TodayPeople from './TodayPeople';
 import { useDur } from './charts';
 import {
   Card, CardTitle, Dim, Muted, beforeActive, ErrLine, Head, HideNarrow, Hint, Key, LinkBtn, Note, Num, RowBtn, Stat, StatLabel, StatNum, Stats, Sub, Tag, TitleRow, Who, n, pct,
@@ -58,6 +59,12 @@ export default function WorkspacesTab({ days, includeExcluded, onToggleExcluded 
     };
   }, [rows]);
 
+  // 오늘 접속한 사람 줄 → 그 워크스페이스 멤버 표를 열고 그 자리로 내려간다(표는 아래쪽에 있다)
+  const openFromToday = useCallback((id: number) => {
+    setOpen(id);
+    window.requestAnimationFrame(() => document.querySelector('[data-testid="us-members"]')?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+  }, []);
+
   const label = (r: WsRow) => r.name || (t('usageStats.unnamed', { id: r.business_id }) as string);
 
   return (
@@ -65,13 +72,15 @@ export default function WorkspacesTab({ days, includeExcluded, onToggleExcluded 
       <Note>{data?.tracking_started ? t('usageStats.ws.note', { started: data.tracking_started }) : t('usageStats.ws.noteNoData')}</Note>
       {err && <ErrLine>{err}</ErrLine>}
       <OnlineCard onData={setOnline} />
-      {data?.tracking_started && <TrendPanel days={days} includeExcluded={includeExcluded} />}
+      <TodayPeople days={days} includeExcluded={includeExcluded} open={open} onOpen={openFromToday} />
+      {/* 그래프는 하루로는 선이 안 된다 — «오늘» 을 골라도 7일로 그린다 */}
+      {data?.tracking_started && <TrendPanel days={Math.max(7, days)} includeExcluded={includeExcluded} />}
       {loading && !data ? <Dim>{t('usageStats.loading')}</Dim> : !data || rows.length === 0 ? (
         <EmptyState title={t('usageStats.ws.emptyTitle') as string} description={t('usageStats.ws.emptyDesc') as string} />
       ) : (
         <>
           <Stats data-testid="us-ws-stats">
-            <Stat><StatNum>{n(sum.active)} / {n(rows.filter((r) => !r.deleted).length)}</StatNum><StatLabel>{t('usageStats.ws.statActive', { days })}</StatLabel></Stat>
+            <Stat><StatNum>{n(sum.active)} / {n(rows.filter((r) => !r.deleted).length)}</StatNum><StatLabel>{(days <= 1 ? t('usageStats.ws.statActiveToday') : t('usageStats.ws.statActive', { days }))}</StatLabel></Stat>
             <Stat><StatNum>{n(sum.people)}</StatNum><StatLabel>{t('usageStats.ws.statPeople')}</StatLabel></Stat>
             <Stat><StatNum>{n(sum.pending)}</StatNum><StatLabel>{t('usageStats.ws.statPending')}</StatLabel></Stat>
             <Stat><StatNum>{n(sum.noTeam)}</StatNum><StatLabel>{t('usageStats.ws.statNoTeam')}</StatLabel></Stat>

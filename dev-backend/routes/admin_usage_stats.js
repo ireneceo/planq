@@ -9,6 +9,7 @@
 //   GET /trend?days=30[&include_excluded=1]         날별 DAU·WAU·MAU·방문·기기·요일·활동 시간 히트맵(그래프)
 //   GET /online                                     지금 접속중·자리 비움(메모리 · 2차)
 //   GET /workspaces/:id/members/:uid?days=30        한 사람의 날별 처음·마지막·방문·활동 시간·시간 띠(2차)
+//   GET /people?days=14[&include_excluded=1][&business_id=][&today_only=1]  사람 × 날짜 접속·접속일·연속·지금 상태(3차)
 const express = require('express');
 const router = express.Router();
 const { authenticateToken, requireRole } = require('../middleware/auth');
@@ -16,6 +17,7 @@ const { successResponse, errorResponse } = require('../middleware/errorHandler')
 const report = require('../services/usageAnalytics/report');
 const { trend } = require('../services/usageAnalytics/trend');
 const activity = require('../services/usageAnalytics/activity');
+const { peopleDays } = require('../services/usageAnalytics/people');
 
 router.use(authenticateToken, requireRole('platform_admin'));
 
@@ -51,6 +53,17 @@ router.get('/workspaces/:id/members/:uid', async (req, res, next) => {
 router.get('/online', async (req, res, next) => {
   try {
     return successResponse(res, await activity.onlineNow({ excluded: await report.excludedMap() }));
+  } catch (err) { next(err); }
+});
+
+router.get('/people', async (req, res, next) => {
+  try {
+    const biz = req.query.business_id ? Number(req.query.business_id) : null;
+    if (biz !== null && (!Number.isInteger(biz) || biz <= 0)) return errorResponse(res, 'invalid_id', 400);
+    return successResponse(res, await peopleDays({
+      days: Math.min(90, daysOf(req.query.days)), includeExcluded: req.query.include_excluded === '1',
+      businessId: biz, todayOnly: req.query.today_only === '1',
+    }));
   } catch (err) { next(err); }
 });
 

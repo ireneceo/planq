@@ -12,6 +12,7 @@ const { MILESTONE_KEYS, STAGE_KEYS } = require('./milestones');
 const { AI_WORK_FROM, DOMAINS, KINDS, AI_KINDS } = require('./aiWork');
 const { MENU_KEYS, USAGE_MENUS, MENU_TRACKING_FROM, ACTIVE_TIME_FROM } = require('../../config/usageMenus');
 const { activeOf } = require('./activity');
+const { localDate, addDays } = require('./tz');
 
 const q = (sql, replacements = {}) => sequelize.query(sql, { replacements, type: QueryTypes.SELECT });
 const DAY = 86400000;
@@ -22,6 +23,8 @@ const rate = (n, d) => (d >= MIN_DENOM ? Math.round((n / d) * 1000) / 10 : null)
 const ymd = (d) => d.toISOString().slice(0, 10);
 // 창의 끝 — 워크스페이스 시간대 날짜는 UTC 보다 최대 하루 앞선다(Asia/Seoul +9h). 미래 날짜 줄(시험 데이터)이 섞이지 않게 막는다.
 const untilOf = (now) => ymd(new Date(now.getTime() + DAY));
+// 창의 시작 — 서울 날짜 «오늘» 에서 (days−1)일 전(usage_date 는 워크스페이스 시간대 날짜 · trend 와 같은 끝). UTC 로 자르면 한국 00~09시에 하루가 밀린다.
+const sinceOf = (now, days) => addDays(localDate(now, 'Asia/Seoul'), -(days - 1));
 
 async function excludedMap() {
   const exempt = new Set((await exemptBusinessIds()).map(Number));
@@ -51,8 +54,8 @@ function aiSummary(rows) {
 
 /** 워크스페이스 표 — 접속·멤버·단계·AI 비율 (days 창) */
 async function workspaceTable({ days = 30, includeExcluded = false, now = new Date() } = {}) {
-  const since = ymd(new Date(now.getTime() - (days - 1) * DAY));
-  const since7 = ymd(new Date(now.getTime() - 6 * DAY));
+  const since = sinceOf(now, days);
+  const since7 = sinceOf(now, 7);
   const inviteCut = new Date(now.getTime() - INVITE_EXPIRY_DAYS * DAY);
   const excluded = await excludedMap();
   const bizRows = await q(`SELECT id, brand_name, name, created_at, deleted_at, plan, subscription_status, owner_id FROM businesses ORDER BY created_at DESC`);
@@ -117,7 +120,7 @@ async function workspaceMembers(businessId, { days = 30, now = new Date() } = {}
   const biz = Number(businessId);
   const [b] = await q('SELECT id, brand_name, name, owner_id, created_at, deleted_at FROM businesses WHERE id = :biz', { biz });
   if (!b) return null;
-  const since = ymd(new Date(now.getTime() - (days - 1) * DAY));
+  const since = sinceOf(now, days);
   const people = await q(`SELECT bm.user_id uid, bm.role, COALESCE(bm.joined_at, bm.created_at) joined_at, u.name account_name
       FROM business_members bm JOIN users u ON u.id = bm.user_id AND u.is_ai = 0
      WHERE bm.business_id = :biz AND bm.removed_at IS NULL AND bm.role IN ('owner','admin','member')
@@ -234,7 +237,7 @@ async function funnel({ from, to, now = new Date() }) {
 
 /** AI 탭 — 영역별 건수 비율 ‖ 비용(장부, UTC) */
 async function aiOverview({ days = 30, now = new Date() } = {}) {
-  const since = ymd(new Date(now.getTime() - (days - 1) * DAY));
+  const since = sinceOf(now, days);
   const excluded = await excludedMap();
   const ex = [...excluded.keys()];
   const rows = await q(`SELECT domain, by_kind kind, SUM(n) n FROM ai_work_daily WHERE usage_date >= :since AND usage_date <= :until

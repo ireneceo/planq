@@ -6,7 +6,7 @@ const { sequelize } = require('../../config/database');
 const { getMemberNameMap } = require('../displayName');
 const { ACTIVE_TIME_FROM, MENU_TRACKING_FROM } = require('../../config/usageMenus');
 const online = require('./online');
-const { localDate, localHourParts, safeTz } = require('./tz');
+const { localDate, localHourParts, safeTz, addDays } = require('./tz');
 
 const q = (sql, replacements = {}) => sequelize.query(sql, { replacements, type: QueryTypes.SELECT });
 const DAY = 86400000;
@@ -32,7 +32,7 @@ async function memberDays(businessId, userId, { days = 30, now = new Date() } = 
   const [bz] = await q('SELECT timezone tz FROM businesses WHERE id = :biz', { biz });
   const tz = safeTz(bz && bz.tz);
   const hm = (v) => { const d = new Date(v); const p = localHourParts(d, tz); const mm = Math.floor(p.intoHourMs / 60000); return `${String(p.hour).padStart(2, '0')}:${String(mm).padStart(2, '0')}`; };
-  const since = ymd(new Date(now.getTime() - (days - 1) * DAY));
+  const since = addDays(localDate(now, 'Asia/Seoul'), -(days - 1)); // 서울 날짜 기준(report·trend 와 같은 끝)
   const [daily, hourly] = await Promise.all([
     q(`SELECT DATE_FORMAT(usage_date, '%Y-%m-%d') d, MIN(first_at) first_at, MAX(last_at) last_at, SUM(visits) visits, GROUP_CONCAT(DISTINCT platform) pf
         FROM usage_daily WHERE business_id = :biz AND user_id = :uid AND usage_date >= :since AND usage_date <= :until GROUP BY usage_date ORDER BY usage_date DESC`,
