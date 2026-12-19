@@ -187,3 +187,9 @@
 - `scripts/set-solapi-env.sh <keys|templates|check> [--dev]` — 서버 창에서 직접(대화형). keys = API Key·Secret(안 보이게)·PFID(+ 개발서버면 허용 번호) · templates = 심사 통과 양식 ID 9종(Enter 건너뜀) · check = 값 없이 상태.
   운영은 ssh 표준입력으로만 · .env 사본 · 권한 유지 · 아무것도 보내지 않음. 시험(임시 .env): 빈 상태 → 키 → 양식 3종 → «켜짐 예·연결 열림 예» · 따옴표·$ 든 값 그대로 · 다시 넣으면 덮어씀 · 빈 값 거절.
 - 순서(카카오 비즈니스 채널 심사 승인 뒤): ① 솔라피 채널 연동 다시 → ② API Key 발급 → ③ `keys --dev` (개발) → ④ 양식 9종 심사 신청(§8 문구·버튼 경로 `#{경로}`) → ⑤ 통과한 것부터 `templates --dev` → 개발 허용 번호로 1통씩 확인 → ⑥ 운영은 v3 배포 뒤 `keys`·`templates`(배포 전 운영 messenger_contacts 0건 확인).
+
+### 8-3. WhatsApp 키·번호 등록·시험 (2026-12-19 · Irene 요청)
+- Meta 쪽 진행(Irene 12-19): 앱 PlanQ(1183655357966054)에 «WhatsApp 연결» · 발신 번호 +82 70 8080 3664(전화번호 ID 1615721771614307 · WABA 1511429324179504 · 표시 이름 PlanQ) 음성 인증 완료.
+- `scripts/set-whatsapp-env.sh <keys|register|check|templates|test> [--dev]` — keys = 시스템 사용자 토큰·앱 시크릿(안 보이게)·전화번호 ID·WABA ID(기본값 위 번호) + webhook 확인 토큰 자동 생성(화면에 안 찍음, 다시 넣어도 유지) · register = POST /{phone}/register + 새 2단계 PIN · check = 값 없이 상태 + Meta 번호 상태(표시 이름 심사·Cloud API 등록·품질)·WABA 양식 심사 상태 · templates = 양식 이름 9종(`WA_TPL_<양식>`, 언어 ko·en — 서버가 ko/en 으로 보냄) · test = 입력한 번호 하나로 hello_world 1통(y 확인).
+  새 .env 키: `WA_WABA_ID`·`WA_APP_SECRET`·`WA_WEBHOOK_VERIFY_TOKEN`(지금은 스크립트만 읽음). 시험(임시 .env·가짜 토큰): 빈 → 키(양식 기다림) → 양식 2종(켜짐 예) · Meta 조회 실패 문구에 토큰 안 섞임 · PIN 불일치 거절 · 시험 «n» 이면 안 보냄 · 다시 넣으면 확인 토큰 유지.
+- **webhook(받기)은 아직 없다** — 보내기에는 필요 없다(Cloud API 는 webhook 없이 보낸다). 배달·읽음 상태와 사람이 답장한 것을 받으려면 공개 주소 `/api/webhooks/whatsapp`(GET 확인 토큰 · POST X-Hub-Signature-256 = 앱 시크릿 서명)를 새로 만들어야 하고, 공개(무인증) 표면이라 Fable 설계·완료 검증 대상 — B(고객 알림) 설계 때 같이.
