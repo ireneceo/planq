@@ -858,7 +858,9 @@ function scheduleNextMidnight() {
       const ua = require('./services/usageAnalytics/milestones');
       const aw = require('./services/usageAnalytics/aiWork');
       const rt = require('./services/usageAnalytics/retention');
-      console.log('[usage-stats]', JSON.stringify({ milestones: await ua.fillMilestones(), ai_work: await aw.runAiWorkRollup(), prune: await rt.pruneUsage() }));
+      const mw = require('./services/usageAnalytics/menuWork');
+      // 메뉴별 사용량(4차)은 AI 업무 닫기 뒤 — 업무·대화·일정·보낸 메일 «만든 것» 을 ai_work_daily 에서 옮긴다
+      console.log('[usage-stats]', JSON.stringify({ milestones: await ua.fillMilestones(), ai_work: await aw.runAiWorkRollup(), menu_work: await mw.runMenuWorkRollup(), prune: await rt.pruneUsage() }));
     } catch (e) { console.warn('[usage-stats] failed', e.message); }
     // Cue 질문 보존 — 질문 로그 90일(소급) · 가명 원문 30일 · 주제 통계 400일. 멱등(날짜 기준 삭제).
     try { console.log('[cue-question prune]', JSON.stringify(await require('./services/cueQuestionAnalysis').pruneCueQuestionData())); }

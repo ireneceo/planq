@@ -10,6 +10,7 @@
 //   GET /online                                     지금 접속중·자리 비움(메모리 · 2차)
 //   GET /workspaces/:id/members/:uid?days=30        한 사람의 날별 처음·마지막·방문·활동 시간·시간 띠(2차)
 //   GET /people?days=14[&include_excluded=1][&business_id=][&today_only=1]  사람 × 날짜 접속·접속일·연속·지금 상태(3차)
+//   GET /menus?days=7|30|90[&business_id=][&include_excluded=1]  메뉴별 만든 것·손댄 대상 수·쓴 날·쓴 워크스페이스(4차 — 사람 이름·근태 시각 없음)
 const express = require('express');
 const router = express.Router();
 const { authenticateToken, requireRole } = require('../middleware/auth');
@@ -18,6 +19,7 @@ const report = require('../services/usageAnalytics/report');
 const { trend } = require('../services/usageAnalytics/trend');
 const activity = require('../services/usageAnalytics/activity');
 const { peopleDays } = require('../services/usageAnalytics/people');
+const { menuVolume } = require('../services/usageAnalytics/menuVolume');
 
 router.use(authenticateToken, requireRole('platform_admin'));
 
@@ -64,6 +66,18 @@ router.get('/people', async (req, res, next) => {
       days: Math.min(90, daysOf(req.query.days)), includeExcluded: req.query.include_excluded === '1',
       businessId: biz, todayOnly: req.query.today_only === '1',
     }));
+  } catch (err) { next(err); }
+});
+
+router.get('/menus', async (req, res, next) => {
+  try {
+    const biz = req.query.business_id ? Number(req.query.business_id) : null;
+    if (biz !== null && (!Number.isInteger(biz) || biz <= 0)) return errorResponse(res, 'invalid_id', 400);
+    // 창은 7·30·90 셋뿐(등급 기준이 30일) — 그 밖 값은 30 (Fable 완료 검증 N1)
+    const mDays = [7, 30, 90].includes(Number(req.query.days)) ? Number(req.query.days) : 30;
+    const data = await menuVolume({ days: mDays, businessId: biz, includeExcluded: req.query.include_excluded === '1' });
+    if (!data) return errorResponse(res, 'not_found', 404);
+    return successResponse(res, data);
   } catch (err) { next(err); }
 });
 

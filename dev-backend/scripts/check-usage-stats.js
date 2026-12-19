@@ -3,6 +3,7 @@
 //
 // 시험 계정(ws 6 owner·member1·member2·client / admin) — dev-login 서명 코드.
 // 만드는 것은 전부 2030년 날짜(현재 숫자와 섞이지 않게) — 끝에 지운다. 시각을 넣어야 하는 사례는 서비스 함수를 직접 부른다(같은 함수를 라우트가 부른다).
+// 4차(메뉴별 사용량 · menu_work_daily) 검증 사례 = 여기 41~48 (설계 문서 «4차» 검증 사례).
 // 사용: node scripts/check-usage-stats.js [--control]   (--control = 양성 대조: 안내방·면제 제외를 뺀 계산이 숫자를 뒤집는지)
 require('dotenv').config({ quiet: true });
 const crypto = require('crypto');
@@ -14,6 +15,7 @@ const { deleteUserUsage, deleteWorkspaceUsage, pruneUsage } = require('../servic
 const { localDate, dayRangeUtc } = require('../services/usageAnalytics/tz');
 const report = require('../services/usageAnalytics/report');
 const online = require('../services/usageAnalytics/online');
+const menuWork = require('../services/usageAnalytics/menuWork');
 
 const BASE = process.env.API_BASE || 'http://127.0.0.1:3003';
 const WS = 6; const OWNER = 15; const M1 = 16; const M2 = 17; const CLIENT = 18;
@@ -53,6 +55,12 @@ async function cleanup() {
   await sequelize.query("DELETE FROM tasks WHERE business_id = :biz AND created_at >= '2030-01-01'", { replacements: { biz: WS } });
   await sequelize.query("DELETE FROM messages WHERE created_at >= '2030-01-01' AND content LIKE '[확인용 usage]%'");
   await sequelize.query('DELETE FROM adoption_milestones WHERE business_id = 999999999 OR user_id = 999999998');
+  // 4차 — 2030 시험 행
+  await sequelize.query("DELETE FROM menu_work_daily WHERE usage_date >= '2030-01-01'");
+  await sequelize.query("DELETE FROM usage_rollup_days WHERE usage_date >= '2030-01-01' AND rollup = 'menu_work'");
+  await sequelize.query("DELETE FROM audit_logs WHERE business_id = :biz AND created_at >= '2030-01-01'", { replacements: { biz: WS } });
+  await sequelize.query("DELETE FROM attendance_events WHERE business_id = :biz AND at >= '2030-01-01'", { replacements: { biz: WS } });
+  await sequelize.query("DELETE FROM attendance_days WHERE business_id = :biz AND work_date >= '2030-01-01'", { replacements: { biz: WS } });
 }
 
 async function main() {
@@ -351,6 +359,98 @@ async function main() {
   await pruneUsage();
   const gone = await q("SELECT COUNT(*) n FROM usage_hourly WHERE user_id IN (999999998, 999999997)");
   check('29 탈퇴·13개월 정리 → usage_hourly 0줄', Number(gone[0].n) === 0, String(gone[0].n));
+
+  // ── 41~48. 4차 — 메뉴별 사용량(menu_work_daily) (설계 문서 «4차» 검증 사례)
+  const mwOf = async (d, menu) => Object.fromEntries((await q('SELECT CONCAT(measure, ".", by_kind) k, n FROM menu_work_daily WHERE usage_date = :d AND business_id = :b AND menu_key = :m',
+    { d, b: WS, m: menu })).map((x) => [x.k, Number(x.n)]));
+  const liveOf = async (d, menu) => Object.fromEntries((await menuWork.computeDay(d, TZ, [WS], { live: true }))
+    .filter((x) => x.menu === menu).map((x) => [`${x.measure}.${x.kind}`, x.n]));
+  const audit = async (d, rows) => {
+    const at = new Date(dayRangeUtc(d, TZ).from.getTime() + 3 * 3600 * 1000);
+    for (const [uid, action, tt, tid] of rows) {
+      await sequelize.query('INSERT INTO audit_logs (user_id, business_id, action, target_type, target_id, created_at) VALUES (:uid, :b, :action, :tt, :tid, :at)',
+        { replacements: { uid, b: WS, action, tt, tid, at } });
+    }
+  };
+  // 41. 대상 수 — 문서 A 에 create 1 + visibility 1 + update 7, 문서 B 에 update 1 → 손댄 것 2 (행 수 10 이 아니다)
+  await audit('2030-04-01', [[M1, 'post.create', 'post', 990001], [M1, 'post.visibility_change', 'post', 990001],
+    ...Array.from({ length: 7 }, () => [M1, 'post.update', 'post', 990001]), [M2, 'post.update', 'post', 990002]]);
+  await menuWork.closeDay('2030-04-01', TZ, [WS]);
+  const d41 = await mwOf('2030-04-01', 'docs');
+  check('41 문서 손댄 것 = 대상 2(행 10 아님) · 쓴 사람 2', d41['touched.human'] === 2 && d41['people.human'] === 2, JSON.stringify(d41));
+  // 41b. (Fable 완료 검증 B1) 같은 문서를 'post'·'Post' 로 적어도 대상 1 · 대조: id 가 다르면 2 · (N4) target_id 없는 일괄 행 2개 = 그 행동 1
+  await audit('2030-04-07', [[M1, 'post.update', 'post', 990031], [M1, 'signature.request', 'Post', 990031],
+    [M1, 'file.bulk_delete', 'file', null], [M1, 'file.bulk_delete', 'file', null]]);
+  const d41b = await liveOf('2030-04-07', 'docs');
+  const f41b = await liveOf('2030-04-07', 'files');
+  check('41b 대소문자 다른 같은 대상 = 1 · id 없는 같은 일괄 행동 = 1', d41b['touched.human'] === 1 && f41b['touched.human'] === 1, `${JSON.stringify(d41b)} ${JSON.stringify(f41b)}`);
+  await audit('2030-04-08', [[M1, 'post.update', 'post', 990031], [M1, 'signature.request', 'Post', 990032]]);
+  const c41b = await liveOf('2030-04-08', 'docs');
+  check('41b 대조: 대상 id 가 다르면 2', c41b['touched.human'] === 2, JSON.stringify(c41b));
+  // 42. 빼는 목록 — 열람·내보내기·자동·알림 부수·외부 AI 조회·사람 없는 행 → 어느 메뉴도 0
+  await audit('2030-04-02', [[M1, 'kb.secret_reveal', 'KbDocument', 990010], [OWNER, 'payroll.bank_account_view', 'payroll', 990011],
+    [M1, 'file.purge', 'file', 990012], [M1, 'event.change_notified', 'calendar_event', 990013], [OWNER, 'agent.search_mail', 'business', WS],
+    [null, 'mail.auto_ack_sent', 'email_message', 990014], [M1, 'auth.login', 'user', M1], [M1, 'create', 'conversation', 990015], [OWNER, 'workspace.invoice_defaults_auto', 'business', WS]]);
+  const d42 = (await menuWork.computeDay('2030-04-02', TZ, [WS], { live: true })).filter((x) => x.measure === 'touched');
+  check('42 빼는 목록 → 손댄 것 0(other 포함)', d42.length === 0, JSON.stringify(d42));
+  // 43. AI 한 통 — T1 에 agent.create_task(task) + 사람 task.create + agent(business), T2 에 사람 task.update → ai 1 · human 1
+  await audit('2030-04-03', [[OWNER, 'agent.create_task', 'task', 990021], [M1, 'task.create', 'task', 990021],
+    [OWNER, 'agent.create_task', 'business', WS], [M2, 'task.update', 'task', 990022]]);
+  const d43 = await liveOf('2030-04-03', 'task');
+  check('43 같은 대상에 AI 가 닿으면 AI 한 통 — ai 1 · human 1', d43['touched.ai'] === 1 && d43['touched.human'] === 1, JSON.stringify(d43));
+  // 43 대조: 같은 행에서 agent 행만 빼면 T1 이 사람 몫으로 돌아와 human 2 (한 통 규칙이 실제로 판정을 가른다)
+  await audit('2030-04-04', [[M1, 'task.create', 'task', 990021], [M2, 'task.update', 'task', 990022]]);
+  const c43 = await liveOf('2030-04-04', 'task');
+  check('43 대조: AI 행이 없으면 human 2', c43['touched.human'] === 2 && !c43['touched.ai'], JSON.stringify(c43));
+  // 44. 닫힌 날 불변 — 업무 4건 → 닫은 뒤 1건 지움 → 다시 닫아도 4 · 대조: 그때 세면 3
+  const { from: f44 } = dayRangeUtc('2030-04-05', TZ);
+  const t44 = [];
+  for (let i = 0; i < 4; i += 1) {
+    const [id] = await sequelize.query(`INSERT INTO tasks (business_id, title, created_by, status, created_at, updated_at)
+      VALUES (:b, '[확인용 usage] 메뉴', :me, 'not_started', :at, :at)`, { replacements: { b: WS, me: M1, at: new Date(f44.getTime() + 3600000) } });
+    t44.push(id);
+  }
+  await menuWork.closeDay('2030-04-05', TZ, [WS]);
+  await sequelize.query('DELETE FROM tasks WHERE id = :id', { replacements: { id: t44[0] } });
+  const again44 = await menuWork.closeDay('2030-04-05', TZ, [WS]);
+  const d44 = await mwOf('2030-04-05', 'task');
+  const l44 = await liveOf('2030-04-05', 'task');
+  check('44 닫힌 날 다시 닫기 0줄 · 업무 만든 것 4 그대로', again44.rows === 0 && d44['made.human'] === 4, `${again44.rows} ${JSON.stringify(d44)}`);
+  check('44 대조: 닫힘을 건너뛰고 그때 세면 3', l44['made.human'] === 3, JSON.stringify(l44));
+  const aw44 = (await q("SELECT SUM(n) n FROM ai_work_daily WHERE usage_date = '2030-04-05' AND business_id = :b AND domain = 'task'", { b: WS }))[0].n;
+  check('44 업무 만든 것 합 = ai_work_daily 합', Number(aw44) === 4, String(aw44));
+  // 45. 출퇴근 — 직접 누름 1 · auto_focus 만 1 · admin_fix 만 1 → human 1 · system 2 · 쓴 사람 1
+  const att = async (uid, source) => {
+    const at = new Date('2030-04-06T00:30:00Z');
+    const [dayId] = await sequelize.query(`INSERT INTO attendance_days (business_id, user_id, work_date, clock_in_at, created_at, updated_at)
+      VALUES (:b, :uid, '2030-04-06', :at, :at, :at)`, { replacements: { b: WS, uid, at } });
+    await sequelize.query(`INSERT INTO attendance_events (business_id, user_id, attendance_day_id, kind, at, source, actor_user_id, created_at, updated_at)
+      VALUES (:b, :uid, :dayId, 'clock_in', :at, :source, :uid, :at, :at)`, { replacements: { b: WS, uid, dayId, at, source } });
+  };
+  await att(M1, 'user'); await att(M2, 'auto_focus'); await att(OWNER, 'admin_fix');
+  const d45 = await liveOf('2030-04-06', 'attendance');
+  check('45 근태 human 1 · system 2 · 쓴 사람 1 · 손댄 것 없음', d45['made.human'] === 1 && d45['made.system'] === 2 && d45['people.human'] === 1
+    && !Object.keys(d45).some((k) => k.startsWith('touched')), JSON.stringify(d45));
+  // 46. dev 전체 대조 — 닫힌 날 업무·대화·일정·보낸 메일 «만든 것» 합 = ai_work_daily 같은 날 합
+  const s46 = await q(`SELECT (SELECT COALESCE(SUM(n),0) FROM menu_work_daily WHERE measure = 'made' AND usage_date < '2030-01-01'
+      AND (menu_key IN ('task','talk','calendar') OR (menu_key = 'mail' AND by_kind IN ('human','ai')))) m,
+    (SELECT COALESCE(SUM(a.n),0) FROM ai_work_daily a WHERE a.usage_date < '2030-01-01' AND EXISTS (SELECT 1 FROM usage_rollup_days r
+      WHERE r.rollup = 'menu_work' AND r.usage_date = a.usage_date AND r.business_id = a.business_id)) w`);
+  check('46 dev 닫힌 날 네 영역 만든 것 합 = ai_work_daily 합', Number(s46[0].m) === Number(s46[0].w) && Number(s46[0].m) > 0, `${s46[0].m} vs ${s46[0].w}`);
+  // 47. 관리자 문 · 응답에 사람·대상 번호·근태 시각 없음
+  const [s47o] = await api(tokOwner, 'GET', '/api/admin/usage-stats/menus');
+  const [s47, j47, t47] = await api(tokAdmin, 'GET', `/api/admin/usage-stats/menus?days=30&business_id=${WS}`);
+  check('47 대표 403 · 관리자 200 · 메뉴 17줄', s47o === 403 && s47 === 200 && j47.data.menus.length === 17, `${s47o} ${s47} ${j47 && j47.data && j47.data.menus.length}`);
+  check('47 응답에 user_id·target_id·출근 시각·이름 칸 없음', !/"user_id"|"target_id"|"clock_in_at"|"work_total_sec"|"display_name"/.test(t47));
+  const [s47b] = await api(tokAdmin, 'GET', '/api/admin/usage-stats/menus?business_id=abc');
+  check('47 잘못된 워크스페이스 번호 400', s47b === 400, String(s47b));
+  // 48. 탈퇴 연결 없음(사람 칸 없음) · 워크스페이스 정리·13개월 정리는 지운다
+  await sequelize.query("INSERT INTO menu_work_daily (usage_date, business_id, menu_key, measure, by_kind, n) VALUES ('2011-01-01', :b, 'task', 'made', 'human', 1), ('2030-05-01', 999999999, 'task', 'made', 'human', 1)", { replacements: { b: WS } });
+  await deleteWorkspaceUsage(999999999);
+  await pruneUsage();
+  const g48 = await q("SELECT COUNT(*) n FROM menu_work_daily WHERE usage_date = '2011-01-01' OR business_id = 999999999");
+  check('48 워크스페이스 정리·13개월 정리 → menu_work_daily 0줄', Number(g48[0].n) === 0, String(g48[0].n));
+  await sequelize.query('DELETE FROM tasks WHERE id IN (:ids)', { replacements: { ids: t44 } });
 
   await cleanup();
   console.log(`\n${pass} PASS · ${fail} FAIL`);

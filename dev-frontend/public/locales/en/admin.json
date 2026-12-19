@@ -1726,7 +1726,8 @@
       "workspaces": "Workspaces",
       "funnel": "Flow",
       "ai": "AI share",
-      "daily": "Daily access"
+      "daily": "Daily access",
+      "menus": "By menu"
     },
     "ws": {
       "note": "Visits are recorded from {{started}}. Active day = a day the app was opened; visit = a return after a 30+ minute break (dates in the workspace's time zone). Exempt and admin-owned workspaces are left out by default.",
@@ -2015,6 +2016,43 @@
       "dayTitle": "{{date}}: {{count}} people",
       "empty": "No one signed in during this period.",
       "more": "Showing {{shown}} of {{total}} — pick a workspace to narrow it down."
+    },
+    "menus": {
+      "title": "Usage by menu",
+      "note": "Recorded from {{from}} — numbers up to {{until}} were counted once in hindsight, so anything deleted since is missing. This window covers {{recorded}} recorded days.",
+      "noteNoData": "No rollup yet — once the nightly rollup runs, the last 30 days fill in.",
+      "hint": "Created = new items that day (volume) · Edited = distinct items changed or deleted that day (saving one doc ten times counts once) · Days used = days a person created or edited. Units differ by menu, so menus are never summed.",
+      "empty": "No recorded days yet.",
+      "colMenu": "Menu",
+      "colDays": "Days used",
+      "colDaysTitle": "Days a person created or edited / recorded days",
+      "colMade": "Created",
+      "colTouched": "Edited",
+      "colWs": "Workspaces",
+      "colGrade": "Level",
+      "colPeople": "Peak/day",
+      "colOpened": "Days opened",
+      "colTrend": "By day",
+      "ai": "AI {{n}}",
+      "auto": "auto {{n}}",
+      "inbound": "received {{n}}",
+      "unsplit": "AI not tracked",
+      "attAuto": "auto/fixed {{n}}",
+      "attTitle": "Person-days with a clock-in — pressed by the person / only auto clock-in or admin fix",
+      "dayTitle": "{{date}} · people {{human}} · AI {{ai}}",
+      "other": "Other (not mapped)",
+      "grade": {
+        "none": "Not used",
+        "tried": "Tried",
+        "used": "Used"
+      },
+      "defsTitle": "How this is counted",
+      "defMade": "Created — tasks, chat, events and sent mail are split into person / AI / automatic; other menus have no source column, so they show as «AI not tracked». Received mail is volume, not use, and is shown separately.",
+      "defTouched": "Edited — distinct items touched that day, from the audit log. Views, notifications, automatic jobs and external-AI lookups are left out; an item touched by AI at all counts as AI (so the people share reads slightly low).",
+      "defDays": "Peak/day = the highest number of people using that menu on a single day (who they are is not stored). Level applies to one workspace over 30 days: 0 days = not used · 1–2 = tried · 3+ = used.",
+      "defAtt": "Attendance — only counts person-days with a clock-in (pressed / auto or admin fix). Individual clock times, hours and lateness are not shown — they are the customer's employment records.",
+      "defLive": "From {{from}} the nightly rollup has not run yet, so these are live counts (in progress).",
+      "otherHint": "Record types not in the dictionary — distinct items as far as the audit log still goes (30 days on Free). Anything that keeps showing should be mapped."
     }
   },
   "signupSurveys": {

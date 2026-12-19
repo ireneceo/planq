@@ -5,6 +5,7 @@
 //   adoption_milestones  워크스페이스의 «처음 한 시각»(user_id 0) — source observed|backfill
 //   ai_work_daily        날 × 워크스페이스 × 사람 × 영역 × 통(human·ai_assisted·ai_auto·external_ai·system) 건수
 //   usage_hourly         사람 × 워크스페이스 × 날 × 시(0~23) — 활동 초(2차 · 처리방침 1.7 시행일부터만 쌓인다 · config/usageMenus ACTIVE_TIME_FROM)
+//   menu_work_daily      날 × 워크스페이스 × 메뉴 × 잣대(made·touched·people) × 통 건수 — 사람 칸 없음(4차 · 2026-12-19)
 //   usage_rollup_days    ai_work_daily 가 닫은 날 — 닫힌 날은 다시 계산하지 않는다(업무 hard delete 로 숫자가 줄지 않게)
 //   ★ UNIQUE 칸은 모두 NOT NULL(0 = 없음) — NULL 끼리는 다르다고 봐서 같은 줄이 계속 생긴다.
 //   ★ PM2 reload 앞 — 없어도 서버는 뜬다(신호 쓰기 실패는 조용히 버림). 하지만 그동안 기록이 비므로 앞에 둔다.
@@ -84,10 +85,21 @@ async function run() {
     KEY idx_usage_hourly_biz (business_id, usage_date),
     KEY idx_usage_hourly_user (user_id)
   ) ${TAIL}`);
-  for (const t of ['usage_daily', 'usage_menu_daily', 'adoption_milestones', 'ai_work_daily', 'usage_rollup_days', 'usage_hourly']) {
+  // 4차 — 메뉴별 사용량(정보량·손댄 대상 수·쓴 사람 수). user_id 칸 없음(Fable 차단 6). 닫힌 날 불변(usage_rollup_days 'menu_work').
+  await sequelize.query(`CREATE TABLE IF NOT EXISTS menu_work_daily (
+    usage_date DATE NOT NULL,
+    business_id INT NOT NULL,
+    menu_key VARCHAR(30) NOT NULL,
+    measure VARCHAR(10) NOT NULL,
+    by_kind VARCHAR(10) NOT NULL,
+    n INT UNSIGNED NOT NULL DEFAULT 0,
+    PRIMARY KEY (usage_date, business_id, menu_key, measure, by_kind),
+    KEY idx_menu_work_biz (business_id, usage_date)
+  ) ${TAIL}`);
+  for (const t of ['usage_daily', 'usage_menu_daily', 'adoption_milestones', 'ai_work_daily', 'usage_rollup_days', 'usage_hourly', 'menu_work_daily']) {
     if (!(await has(t))) throw new Error(`CREATE 는 돌았는데 ${t} 가 없다 — 판정 실패`);
   }
-  console.log('[migration] usage_daily · usage_menu_daily · adoption_milestones · ai_work_daily · usage_rollup_days · usage_hourly 있음 — OK');
+  console.log('[migration] usage_daily · usage_menu_daily · adoption_milestones · ai_work_daily · usage_rollup_days · usage_hourly · menu_work_daily 있음 — OK');
 }
 
 if (require.main === module) {

@@ -221,3 +221,44 @@
 - **창 시작 날짜 고침** — workspaceTable·workspaceMembers·aiOverview·memberDays 의 since 가 UTC 날짜였다(한국 00~09시에 하루 밀림 · «오늘» 창이 어제를 섞음).
   이제 서울 날짜 «오늘» − (days−1) — trend 와 같은 끝.
 - 남은 것: «메뉴별 사용량(정보량)» 탭은 새 통계 정의라 Fable 설계가 먼저 — 대기열로 되돌림(정찰 계획 qmxtqn99s «탭 B»).
+
+## 4차 — 메뉴별 사용량(정보량·사용 빈도) · 출퇴근 (2026-12-19 · Irene «메뉴별로 업데이트나 정보량이 얼마나 있나 봐야지. 사용빈도.» · «출퇴근 … 얼마나 출근하는지 보면 문제될까?» · [Fable] 설계 DESIGN-FIX 7건 → 반영해 구현)
+
+사실 정리(정찰 계획 `.claude/plans/qmxtqn99s.md` «탭 B» + dev·운영 읽기 실측): 감사 행동 이름 730종 · 30일 `task.create` 감사 1097 vs 남은 `tasks` 252(hard delete) ·
+감사 보관 무료 30일(운영 `RETENTION_PURGE_APPLY=1`) · 한 문서 저장에 감사 여러 행 · `agent.*` 에 조회가 섞임 · 근태 출근 대부분 자동(auto_focus).
+
+**Fable 차단 7 (모두 반영)** — ① 감사 «행 수» 가 아니라 그 날 손댄 «대상 수»((target_type, target_id) 중복 제거) ② 매번 계산 말고 닫힌 날 일별표 `menu_work_daily`
+③ «만든 것» 과 «손댄 것» 은 다른 열(더하지 않음) · 대화·Q Note·근태의 «손댄 것» 은 «—» ④ 빼는 목록(열람·내보내기·알림 부수·자동·로그인)과 «사람만» 술어 · AI 가 닿은 대상은 AI 한 통
+⑤ `record` → 문서 · 대화 접두어는 손댄 것 사전에서 뺌 ⑥ 메뉴 × 사람 표를 만들지 않고 사람 칸도 저장하지 않음(«쓴 사람 수» 숫자만) ⑦ 근태는 워크스페이스 단위 건수만, 직접 누름/자동 구분.
+
+### 4차 최종 지표 정의 (정본)
+- **표 `menu_work_daily`** PK(usage_date 워크스페이스 시간대, business_id, menu_key = usageMenus 키 + other, measure made|touched|people, by_kind human|ai|system|unsplit) · n. **user_id 칸 없음.**
+  닫힌 날 규칙은 ai_work_daily 와 같다(밤 크론 각 시간대 «어제» 까지 최근 3일 · `usage_rollup_days` 'menu_work' · 닫힌 날 다시 안 셈 · purged 워크스페이스 제외 · 재실행 덮어쓰기).
+  건수 0 인 워크스페이스도 닫는다(안 닫으면 읽을 때마다 다시 센다). 첫 실행 30일 되메움(표시 'menu_work_init' — usage_date = 기록 시작일).
+  열린 날(최근 3일 중 안 닫힌 곳)은 같은 함수로 그때 세고 저장하지 않는다(«진행 중»). 정리: 워크스페이스 영구 정리 · 13개월. 탈퇴 연결 없음(사람 줄 없음).
+- **만든 것(정보량)** — 그 날 새로 생긴 원 표 행 수. 업무·대화·일정·보낸 메일 = ai_work_daily(열린 날은 `aiWork.DOMAIN_SQL`) 그대로 → human / ai(external·auto·assisted) / system.
+  받은 메일 = system. 문서(posts — 지금 지워졌어도 그 날 만든 것)·Q info·파일·청구서·고객·프로젝트·녹음 세션(그 날 처음 나온 session_id) = unsplit(«AI 구분 없음» — 추정하지 않음).
+  근태 = 출근 기록 있는 사람·날 — 그 날 `source='user'`·대체 안 된 이벤트가 있으면 human, 자동·관리자 수정만이면 system.
+- **손댄 것(사용 빈도)** — `audit_logs` 그 날 (target_type, target_id) 고유 수, business_id 있는 행만. 접두어 → 메뉴 사전 `config/menuActions.js` 한 곳(사전 밖 = other, 조용히 버리지 않음).
+  빼는 것: `auth.*`·`retention.*`·`*_reveal|_view|_export|_read|_reads|_notified|purge`·`.reminder|ingest|chat_extract|midnight_split`·`auto_*`(undo_auto_* 는 사람 행동이라 셈).
+  사람 몫 = user_id 가 그 워크스페이스 owner·admin·member 이고 is_ai=0 · AI 몫 = `agent.*` 쓰기(get_/search_/list_ 아님 · target_type≠business · 대상 종류 사전으로 메뉴) 또는 is_ai 계정의 사전 안 행동.
+  한 대상은 하루 한 통 — AI 행이 하나라도 있으면 ai(사람 몫이 조금 적게 잡힘을 화면에 적는다). 고객·게스트·시스템 행은 세지 않음.
+- **쓴 사람 수** — 그 날 그 메뉴에서 사람 몫을 만든(원 표 만든 사람 칸이 있는 곳) ∪ 손댄 사람 고유 수. 창에서는 «하루 최대».
+- **읽기** `GET /api/admin/usage-stats/menus?days=7|30|90[&business_id=][&include_excluded=1]`(platform_admin). 창 끝 = 서울 오늘. 메뉴마다 만든 것·손댄 것·쓴 날(사람 몫 > 0 인 날)·쓴 워크스페이스·하루 최대·연 날(12-29 뒤 usage_menu_daily)·날별.
+  워크스페이스 하나 × 30일 창이면 등급(쓴 날 0 안 씀 · 1~2 써 봄 · 3+ 씀). 기록 전 날은 0 이 아니라 «기록 전». 메뉴끼리 더하지 않는다.
+  응답에 사람 이름·user_id·제목·본문·target_id·감사 원문·근태 시각 없음(메뉴 키·날짜·건수·워크스페이스 id·이름·other 접두어 이름과 건수만).
+- **출퇴근 답** — 워크스페이스 단위 숫자(출근 기록 사람·날 · 직접 누름/자동 · 하루 최대 쓴 사람 · 쓴 날)는 사용 빈도라 문제없다. 사람별 출퇴근 시각·근무 시간·지각·장소·휴가·사유는 보지 않는다(고객사 직원의 근로 기록).
+- **처리방침** — 이 정의(사람 줄 없음 · 워크스페이스 단위 건수)는 제2조 «서비스 개선을 위한 통계 분석(개인 식별 정보 제외)» 안이라 공지 불필요.
+  나중에 이름 붙은 메뉴 × 사람 표를 열려면 `privacy_1_8` + 7일 공지(1.7 시행 2027-01-06 뒤 · 시행일 전 날짜 되메움 없음) — Fable 권고 «이번에는 열지 않음» 대로 진행.
+- 곁 발견(이 일 밖): 처리방침 제4조 «감사 로그 90일~7년» 인데 무료 플랜 값은 30일(`config/plans.js`).
+
+### 검증 (회귀 `node dev-backend/scripts/check-usage-stats.js --control` 41~48)
+41 대상 수(행 10 → 2) · 42 빼는 목록 → 0 · 43 AI 한 통(ai 1·human 1) + 대조(AI 행 없으면 human 2) · 44 닫힌 날 불변 4 + 대조(그때 세면 3) + ai_work 합 일치 ·
+45 근태 human 1·system 2·쓴 사람 1·손댄 것 없음 · 46 dev 닫힌 날 네 영역 만든 것 합 = ai_work_daily 합 · 47 대표 403·관리자 200·응답에 user_id·target_id·근태 시각 없음·400 · 48 워크스페이스·13개월 정리.
+
+### 4차 완료 검증 (2026-12-19 · [Fable])
+- 1차 **FAIL** 차단 2 — B1 감사 기록이 같은 대상을 'post'·'Post' 로 달리 적어 docs 손댄 것이 부풀었다(12-16 299 vs 독립 재계산 253) → `menuActions.targetKey`(대상 종류 소문자 · target_id 없는 일괄 행은 «그 행동» 하나) ·
+  B2 전체 가드 UISPEC +1(날별 막대 px 높이) → 1.5rem. 비차단 같이: /menus days 7·30·90 만 · other_prefixes 술어를 팀 사람·창 끝으로 · 접두어 없는 `create`(대화) 건너뜀 · `…_auto` 끝도 자동.
+  dev 표를 비우고 30일 다시 되메움 → 저장값 253·89·156 = 독립 재계산.
+- 재판정 **PASS** — 회귀 69/0(41b 대소문자·대조 포함) · 전체 가드 rc 0(95/96, 남은 1 = 문서 신선도 경고) · 옛 방식 대조 299/104/171 로 뒤집힘 확인.
+- 남은 비차단: other_prefixes 는 target_id 없는 행을 0 으로 셈(목록은 «대략») · 전체 보기 «하루 최대» 는 워크스페이스별 합(두 곳 사람은 2) · 밤 크론이 3일 넘게 빠지면 그 사이 날은 비어 보인다(ai_work 와 같은 성질).

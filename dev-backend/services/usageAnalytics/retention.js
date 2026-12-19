@@ -31,6 +31,7 @@ async function deleteWorkspaceUsage(businessId, transaction) {
   await sequelize.query('DELETE FROM usage_menu_daily WHERE business_id = :biz', o);
   await sequelize.query('DELETE FROM usage_hourly WHERE business_id = :biz', o);
   await sequelize.query('DELETE FROM ai_work_daily WHERE business_id = :biz', o);
+  await sequelize.query('DELETE FROM menu_work_daily WHERE business_id = :biz', o); // 4차 — 사람 칸이 없어 탈퇴 연결은 없다
   await sequelize.query('DELETE FROM adoption_milestones WHERE business_id = :biz AND user_id <> 0', o);
 }
 
@@ -39,7 +40,7 @@ async function pruneUsage(now = new Date()) {
   cut.setUTCMonth(cut.getUTCMonth() - KEEP_MONTHS);
   const d = cut.toISOString().slice(0, 10);
   const out = {};
-  for (const t of ['usage_daily', 'usage_menu_daily', 'usage_hourly', 'ai_work_daily']) {
+  for (const t of ['usage_daily', 'usage_menu_daily', 'usage_hourly', 'ai_work_daily', 'menu_work_daily']) {
     const [res] = await sequelize.query(`DELETE FROM ${t} WHERE usage_date < :d`, { replacements: { d } });
     out[t] = Number((res && res.affectedRows) || 0);
   }
