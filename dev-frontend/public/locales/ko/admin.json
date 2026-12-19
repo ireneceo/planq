@@ -2095,5 +2095,256 @@
     "searched": "검색어: {{text}}",
     "sourceOther": "출처: {{text}}",
     "painOther": "불편: {{text}}"
+  },
+  "auto": {
+    "tab": "자동 운영",
+    "title": "자동 운영",
+    "desc": "매주 계획을 세우고, 영상을 만들어 유튜브·도움말·SNS 에 순서대로 올립니다.",
+    "whoBoard": "계획·글쓰기·품질 검사는 서버 상황판(개발서버 Claude Code · 운영자 구독)이 합니다.",
+    "whoServer": "PlanQ 서버는 정해진 시각에 보내기만 합니다.",
+    "summary": "{{total}}단계 중 {{on}} 켜짐",
+    "stopAll": "모두 멈추기",
+    "stoppedAt": "{{at}}에 모두 멈췄습니다. 다시 켜려면 단계마다 켜 주세요.",
+    "fromVideos": "자동 운영에서 보기",
+    "more": "자세히",
+    "close": "닫기",
+    "on": "켜짐",
+    "off": "꺼짐",
+    "lastRunLabel": "마지막 실행",
+    "autoApprove": "품질 통과 글 자동 승인",
+    "ramp": "처음 4주 더 많이",
+    "held": "보류 — {{reason}}",
+    "empty": "{{slot}}에 낼 것이 없습니다.",
+    "approveWhen": "승인하면 {{at}}에 나갑니다",
+    "stage": {
+      "plan": "계획",
+      "make": "제작",
+      "youtube": "유튜브",
+      "help": "도움말",
+      "sns": "SNS",
+      "report": "성과"
+    },
+    "who": {
+      "board": "서버 상황판",
+      "worker": "영상 작업자",
+      "server": "PlanQ 서버"
+    },
+    "row": {
+      "who": "누가",
+      "now": "지금",
+      "last": "마지막",
+      "next": "다음",
+      "switch": "켜기",
+      "none": "—"
+    },
+    "status": {
+      "ok": "정상",
+      "on": "켜짐",
+      "auto": "자동",
+      "working": "일하는 중",
+      "uploading": "올리는 중",
+      "running": "도는 중",
+      "idle": "쉬는 중",
+      "attention": "볼 것 있음",
+      "never": "아직 안 돎",
+      "stale": "오래 안 돎",
+      "failed": "실패",
+      "off": "꺼짐",
+      "unknown": "알 수 없음({{value}})"
+    },
+    "reason": {
+      "video_schedule": "영상 공방 일정 스위치",
+      "youtube_ready": "채널 탭 «유튜브 준비됨»",
+      "auto_on_publish": "발행되면 자동 — 끌 것 없음",
+      "with_plan": "계획과 함께",
+      "none": "—"
+    },
+    "now": {
+      "make": "만들 것 {{n}} · 유튜브 대기 {{wait}}",
+      "youtube": "오늘 {{n}}/{{quota}} · 줄 {{waiting}}",
+      "help": "설명 {{e}}/{{total}} · 쇼츠 {{s}}/{{total}}",
+      "sns": "이번 주 {{sent}}/{{slots}}"
+    },
+    "run": {
+      "never": "아직 실행 기록이 없습니다",
+      "ok": "성공",
+      "failed": "실패",
+      "running": "도는 중"
+    },
+    "count": {
+      "drafts": "초안 {{n}}",
+      "pass": "Fable 통과 {{n}}",
+      "fail": "탈락 {{n}}",
+      "video_plans": "영상 계획 {{n}}",
+      "articles": "글 {{n}}",
+      "posts": "게시물 {{n}}",
+      "fable_waiting": "검사 대기 {{n}}",
+      "stock_weeks": "재고 {{n}}주",
+      "approved": "자동 승인 {{n}}",
+      "held": "보류 {{n}}"
+    },
+    "kind": {
+      "video": "영상",
+      "text": "글"
+    },
+    "wd": {
+      "0": "일",
+      "1": "월",
+      "2": "화",
+      "3": "수",
+      "4": "목",
+      "5": "금",
+      "6": "토"
+    },
+    "holdReason": {
+      "sensitive": "민감 주제",
+      "mention": "다른 계정 언급(@)",
+      "skipped_by_admin": "이번엔 뺌",
+      "lint": "기계 검사 걸림",
+      "url": "링크 주소 문제",
+      "stale_content": "검사 뒤 글이 바뀜",
+      "quality_missing": "품질 기록 없음"
+    },
+    "guide": {
+      "plan_stale": {
+        "text": "상황판이 {{days}}일째 계획을 안 세웠습니다.",
+        "do": "서버 상황판에서 «콘텐츠 공급» 방을 확인해 주세요."
+      },
+      "plan_failed": {
+        "text": "상황판의 마지막 계획 실행이 실패했습니다.",
+        "do": "① 계획 [자세히]에서 실패 내용을 보고 [지금 한 번 돌리기 요청]을 눌러 주세요."
+      },
+      "key_missing": {
+        "text": "상황판 연결이 끊겼습니다.",
+        "do": "① 계획 [자세히] → [새 열쇠] → 안내된 명령을 서버 창에 붙여 넣기."
+      },
+      "key_expiring": {
+        "text": "상황판 연결이 {{days}}일 뒤 끊깁니다.",
+        "do": "① 계획 [자세히] → [새 열쇠] → 안내된 명령을 서버 창에 붙여 넣기."
+      },
+      "fable_wait": {
+        "text": "품질 검사를 못 해 {{n}}건이 기다립니다. 쌓아 둔 것으로 {{weeks}}주 버팁니다.",
+        "do": "할 것 없음(풀리면 자동)."
+      },
+      "held": {
+        "text": "{{reason}} 때문에 내보내지 않았습니다.",
+        "do": "⑤ SNS [자세히] → [보기] → 고쳐서 직접 승인 또는 그대로 두기."
+      },
+      "empty": {
+        "text": "{{slot}}에 낼 것이 없습니다.",
+        "do": "할 것 없음 · 2주 이어지면 알림."
+      },
+      "channel_off": {
+        "text": "{{channel}} 자동 발송이 꺼졌습니다.",
+        "do": "[채널] 탭에서 원인 확인 뒤 다시 켜기."
+      }
+    },
+    "confirm": {
+      "turnOn": "켜기",
+      "cadenceTitle": "SNS 리듬을 켤까요?",
+      "cadenceMsg": "매주 {{slots}}에 승인된 게시물이 {{accounts}}으로 나갑니다. 계정당 주 최대 {{cap}}건. 승인한 게시물은 바로가 아니라 다음 빈 자리에 나갑니다.",
+      "cadenceMsgNone": "매주 {{slots}}에 나가도록 켭니다. 지금은 준비된 채널이 없어서, 채널을 준비하면 그때부터 나갑니다. 계정당 주 최대 {{cap}}건.",
+      "approveTitle": "품질 통과 글 자동 승인을 켤까요?",
+      "approveMsg": "상황판이 Fable 통과로 보고한 글이 사람 확인 없이 나갑니다. 서버가 다시 검사하는 것: 글 지문이 통과한 것과 같은지 · 기계 검사(글자 수·링크 주소) · 민감 주제 낱말 · 주·하루 상한 · 채널 준비됨. 하나라도 걸리면 보류합니다.",
+      "articleTitle": "글 자동 공개를 켤까요?",
+      "articleMsg": "planq.kr/insights 에 주 1편이 사람 확인 없이 공개됩니다. 공개 하루 전까지 글 탭에서 보고 고치거나 뺄 수 있습니다."
+    },
+    "plan": {
+      "title": "① 계획 — 서버 상황판이 합니다",
+      "on": "계획 켜기",
+      "onText": "상황판이 정한 요일·시각에 다음 주 계획을 세웁니다.",
+      "offText": "꺼짐 — 상황판이 계획을 세우지 않습니다.",
+      "when": "요일·시각",
+      "runNow": "지금 한 번 돌리기 요청",
+      "requested": "{{at}} 요청됨 · 상황판이 1시간 안에 시작",
+      "attestLast": "마지막 품질 검사",
+      "articleTitle": "인사이트 글 자동 공개",
+      "articleOn": "글 자동 공개(주 1편)"
+    },
+    "make": {
+      "title": "② 제작 — 영상 작업자",
+      "scheduleOn": "영상 공방 일정 켜짐",
+      "scheduleOff": "영상 공방 일정 꺼짐",
+      "worker": "작업자 마지막 신호 {{at}}",
+      "open": "영상 공방 열기",
+      "count": {
+        "planned": "계획",
+        "producing": "만드는 중",
+        "needs_review": "검토",
+        "awaiting_link": "유튜브 대기",
+        "published": "발행"
+      }
+    },
+    "youtube": {
+      "title": "③ 유튜브 — PlanQ 서버",
+      "today": "오늘 {{n}}/{{quota}}편",
+      "waiting": "줄 {{n}}편",
+      "readyOn": "유튜브 준비됨 켜짐",
+      "readyOff": "유튜브 준비됨 꺼짐 — 채널 탭에서 켭니다",
+      "openChannels": "채널 탭 열기"
+    },
+    "help": {
+      "title": "④ 도움말 — 설명 {{e}}/{{total}} · 쇼츠 {{s}}/{{total}}",
+      "desc": "영상이 발행되면 그 기능 도움말 글에 자동으로 붙습니다.",
+      "feature": "기능",
+      "articles": "글",
+      "explainer": "설명 영상",
+      "short": "쇼츠"
+    },
+    "report": {
+      "title": "⑥ 성과 — 서버 상황판",
+      "desc": "주간 계획과 함께 상황판이 지난주 숫자를 보고합니다."
+    },
+    "sns": {
+      "rhythmTitle": "⑤ 내보내는 요일·시각",
+      "rhythmOn": "SNS 리듬 켜기",
+      "rhythmOnText": "켜짐 — 정한 요일·시각에만 나갑니다.",
+      "rhythmOffText": "꺼짐 — 승인 순서대로 하루 몫만큼 나갑니다.",
+      "weekday": "요일",
+      "time": "시각",
+      "rampUntil": "({{day}}까지)",
+      "kstHint": "시각은 모두 한국 시각입니다.",
+      "approveTitle": "승인",
+      "weeklyCap": "계정당 주 최대",
+      "dailyQuota": "하루 최대 {{n}}건(채널 탭)",
+      "channelsTitle": "채널",
+      "notConnected": "미연결",
+      "ready": "준비됨",
+      "notReady": "준비 안 됨",
+      "upcomingTitle": "다음에 나갈 것 {{n}}",
+      "upcomingEmpty": "자리에 들어간 게시물이 없습니다.",
+      "fallback": "글 자리 대체",
+      "byBoard": "상황판",
+      "show": "전문 보기",
+      "hide": "접기",
+      "skip": "이번엔 빼기",
+      "firstComment": "첫 답글",
+      "link": "링크",
+      "heldTitle": "보류 {{n}}",
+      "unhold": "보류 풀기",
+      "heldHint": "고치려면 글 탭에서 그 글을 열어 고친 뒤 직접 승인하세요. 직접 승인하면 보류가 풀립니다.",
+      "emptyTitle": "낼 것이 없는 자리 {{n}}"
+    },
+    "key": {
+      "title": "상황판 연결",
+      "ok": "정상",
+      "none": "없음",
+      "lastUsed": "마지막 사용 {{at}}",
+      "expires": "만료 {{at}}({{days}}일 남음)",
+      "issue": "새 열쇠",
+      "issueGo": "열쇠 만들기",
+      "revoke": "끊기",
+      "cancel": "취소",
+      "done": "닫기",
+      "copy": "복사",
+      "copied": "복사했습니다",
+      "hint": "열쇠는 상황판이 이 서버에 계획·초안·보고를 넣을 때 씁니다. 90일 뒤 끊깁니다.",
+      "pw": "비밀번호",
+      "pwAsk": "본인 확인을 위해 비밀번호를 다시 입력해 주세요.",
+      "once": "이 열쇠는 지금 한 번만 보입니다. 서버 창 명령으로 상황판에 넣어 주세요.",
+      "command": "개발서버 창에서 아래 명령을 실행하고, 묻는 칸에 위 열쇠를 붙여 넣으세요(화면에 다시 보이지 않습니다).",
+      "revokeTitle": "상황판 연결을 끊을까요?",
+      "revokeMsg": "끊으면 상황판이 더 이상 계획·초안·보고를 넣지 못하고, 이 열쇠로 받은 품질 통과로는 자동 승인되지 않습니다."
+    }
   }
 }

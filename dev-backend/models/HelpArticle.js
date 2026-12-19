@@ -105,6 +105,12 @@ HelpArticle.init({
   marketing_video_id: { type: DataTypes.INTEGER, allowNull: true },
   // 인사이트 글의 관련 기능(featureCatalog key, 최대 2) — 글 끝 «이 기능 영상으로 보기» 카드(§21.3 · 비차단 8)
   feature_keys: { type: DataTypes.JSON, allowNull: true },
+  // 콘텐츠 자동 공급(2026-12-19 · docs/SNS_MARKETING_STRATEGY.md F3-6 · migrate-content-supply) — 상황판이 만든 인사이트 초안.
+  //   supply_key_id = 만든 기계 열쇠(공개 뒤엔 열쇠가 못 고친다) · supply_meta = {pillar, sources, quality, publish_intent, auto_published_at} ·
+  //   supply_ref = 다시 돌려도 1벌. 공개는 서버(services/content/supplyArticles.publishDue)만 한다.
+  supply_key_id: { type: DataTypes.INTEGER, allowNull: true },
+  supply_meta: { type: DataTypes.JSON, allowNull: true },
+  supply_ref: { type: DataTypes.STRING(120), allowNull: true },
   // KNOWLEDGE_LOOP 축2 — 자동 클러스터 제안 초안 구분
   origin: {
     type: DataTypes.ENUM('manual', 'auto_cluster'),
@@ -126,6 +132,7 @@ HelpArticle.init({
     { fields: ['category_id'] },
     { fields: ['visibility', 'is_published'], name: 'help_articles_vis_pub' },
     { fields: ['linked_route'] },
+    { unique: true, fields: ['supply_ref'], name: 'help_articles_supply_ref' },
   ],
 });
 

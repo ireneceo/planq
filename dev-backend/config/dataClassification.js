@@ -69,6 +69,7 @@ const COLUMNS = {
   'api_tokens.token_hash': hash('API 토큰'),
   'refresh_tokens.token_hash': hash('로그인 유지'),
   'widget_tokens.token_hash': hash('아이폰 위젯'),
+  'machine_keys.token_hash': hash('상황판 콘텐츠 공급 열쇠'),
   'guest_links.token_hash': hash('게스트 링크'),
   'guest_links.otp_hash': hash('OTP'),
   'signature_requests.otp_code_hash': hash('OTP'),

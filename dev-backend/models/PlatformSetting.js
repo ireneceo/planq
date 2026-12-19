@@ -140,6 +140,8 @@ PlatformSetting.init({
   social_ready: { type: DataTypes.JSON, allowNull: true },
   // 계정당 하루(KST) 자동 발송 몫 — 기본 1(도배 방지, §21.4). 1~5.
   social_daily_quota: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 1 },
+  // 자동 운영(콘텐츠 공급·리듬 — docs/SNS_MARKETING_STRATEGY.md §3.3 · F4-1 최상위 enabled 없음). 읽기·쓰기는 services/content/contentSettings 한 곳.
+  content_supply: { type: DataTypes.JSON, allowNull: true },
   updated_by_user_id: {
     type: DataTypes.INTEGER,
     allowNull: true,

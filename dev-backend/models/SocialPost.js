@@ -57,6 +57,14 @@ SocialPost.init({
   reply_claimed_at: { type: DataTypes.DATE, allowNull: true },
   // 실제로 나간 카드 장수(캐러셀 N · 단독 대체 1) — markSent 가 적는다
   sent_media_count: { type: DataTypes.TINYINT, allowNull: true },
+  // 콘텐츠 자동 공급(2026-12-19 · docs/SNS_MARKETING_STRATEGY.md F3·F5 · migrate-content-supply) —
+  //   quality = 상황판 «품질 통과» 기록(표시 — 자동 승인 근거는 서버가 다시 계산한 지문·검사) · supply_key_id = 만든 기계 열쇠(열쇠는 자기 것만) ·
+  //   supply_ref = 다시 돌려도 1벌(주·종류·채널·언어·글) · supply_hold = 보류 사유(리듬이 자리에 넣지 않음 · 사람이 풀면 NULL).
+  //   리듬 자리 시각은 위 scheduled_at(새 칸·새 상태 없음 — 승인된 것이 시각을 기다릴 뿐).
+  quality: { type: DataTypes.JSON, allowNull: true },
+  supply_key_id: { type: DataTypes.INTEGER, allowNull: true },
+  supply_ref: { type: DataTypes.STRING(120), allowNull: true },
+  supply_hold: { type: DataTypes.STRING(60), allowNull: true },
   metrics: { type: DataTypes.JSON, allowNull: true },
   metrics_at: { type: DataTypes.DATE, allowNull: true },
   created_by: { type: DataTypes.INTEGER, allowNull: true },
@@ -70,6 +78,8 @@ SocialPost.init({
     { fields: ['status', 'scheduled_at'], name: 'social_posts_status' },
     { unique: true, fields: ['marketing_video_id', 'provider', 'lang', 'angle'], name: 'social_posts_video_lang_unique' },
     { unique: true, fields: ['video_project_id', 'provider', 'lang', 'angle'], name: 'social_posts_upload_lang_unique' },
+    { unique: true, fields: ['supply_ref'], name: 'social_posts_supply_ref' },
+    { fields: ['supply_key_id'], name: 'social_posts_supply_key' },
   ],
 });
 

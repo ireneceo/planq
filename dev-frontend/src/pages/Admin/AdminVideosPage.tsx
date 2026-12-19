@@ -2,7 +2,7 @@
 //   서버 dev-backend/routes/admin_videos.js · 설계 docs/DEMO_VIDEO_DESIGN.md §20.9(D′2 화면) · §21(전 기능 일괄).
 //   Irene 12-06: «우리 영상편집하는 기능 어디에 있어? 지금 플랫폼관리에서 메뉴 어디서든 볼 수가 없어» — 화면이 없던 것.
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
 import PageShell from '../../components/Layout/PageShell';
@@ -164,6 +164,7 @@ export default function AdminVideosPage() {
           {why && sc?.enabled ? ` · ${t(`video.schedule.why.${why}`, { defaultValue: why })}` : ''}
         </span>
         <BarBtn type="button" onClick={() => setScheduleOpen(true)} data-testid="video-schedule-open">{t('video.schedule.edit')}</BarBtn>
+        <AutoLink to="/admin/social?tab=auto" data-testid="video-auto-link">{t('auto.fromVideos')}</AutoLink>
       </StatusBar>
       {err && <ErrLine role="alert">{t(`video.err.${err}`, { defaultValue: t('video.err.generic', { code: err }) })}</ErrLine>}
 
@@ -240,6 +241,8 @@ const StatusBar = styled.div`
 `;
 const Dot = styled.span<{ $on: boolean }>`width: 8px; height: 8px; border-radius: 50%; background: ${(p) => (p.$on ? '#14B8A6' : '#CBD5E1')}; flex: none;`;
 const Sep = styled.span`color: #CBD5E1;`;
+// «자동 운영에서 보기» — 계획→제작→유튜브→도움말→SNS 한눈에(SNS_MARKETING_STRATEGY F4-8)
+const AutoLink = styled(Link)`margin-left: 4px; font-size: 0.8125rem; color: #0F766E; white-space: nowrap; &:hover { text-decoration: underline; }`;
 const BarBtn = styled.button`
   margin-left: auto; height: 32px; padding: 0 12px; border-radius: 6px; border: 1px solid #E2E8F0; background: #fff;
   font-size: 0.8125rem; color: #0F172A; cursor: pointer; &:hover { border-color: #14B8A6; }

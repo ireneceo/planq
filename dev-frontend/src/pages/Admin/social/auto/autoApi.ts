@@ -1,0 +1,68 @@
+// «자동 운영» 화면 API 모양 — 서버 dev-backend/services/content/autoOverview.js 한 벌 응답 (docs/SNS_MARKETING_STRATEGY.md §4 · F4).
+import { socialCall, jsonInit } from '../socialApi';
+
+export const AUTO_API = '/api/admin/content-supply';
+
+export type SlotKind = 'video' | 'text';
+export interface Slot { weekday: number; time: string; kind: SlotKind }
+export interface AutoSettings {
+  plan: { enabled: boolean; weekday: number; time: string };
+  cadence: { enabled: boolean; started_on: string | null; slots: Slot[]; ramp: { enabled: boolean; extra: Slot[] } };
+  auto_approve: { enabled: boolean };
+  article_auto_publish: { enabled: boolean };
+  weekly_cap: { per_account: number };
+  run_request: { at: string | null };
+  stopped: { at: string | null; by: number | null };
+}
+export interface RunView { id: number; at: string; started_at: string; finished: boolean; ok: boolean | null; counts: Record<string, number>; message: string | null }
+export type StageSwitch = { kind: 'toggle'; key: 'plan' | 'cadence'; on: boolean } | { kind: 'reason'; reason: 'video_schedule' | 'youtube_ready' | 'auto_on_publish' | 'with_plan'; on?: boolean };
+export interface StageBase { who: 'board' | 'worker' | 'server'; status: string; last: RunView | null; next_at: string | null; switch: StageSwitch }
+export interface MachineKeyView { id: number; name: string; scopes: string[]; expires_at: string; last_used_at: string | null; created_at: string; days_left: number }
+export interface UpcomingPost {
+  id: number; provider: string; lang: 'ko' | 'en'; kind: string; status: string; at: string; body: string; first_comment: string | null;
+  link_url: string | null; link_mode: string | null; slot_kind: SlotKind | null; fallback: boolean; by_board: boolean;
+  quality: { verdict: string | null; checked_at: string | null } | null;
+}
+export interface HeldPost { id: number; provider: string; lang: 'ko' | 'en'; kind: string; status: string; reason: string; body: string; article_id: number | null }
+export interface ChannelSlot { provider: string; lang: 'ko' | 'en'; connected: boolean; name: string | null; ready: boolean }
+export interface Coverage { key: string; name_ko: string; name_en: string; articles: number; explainer: boolean; short: boolean }
+export interface Overview {
+  now: string;
+  settings: AutoSettings;
+  summary: { on: number; total: number };
+  stopped: { at: string | null; by: number | null };
+  stages: {
+    plan: StageBase & { run_requested_at: string | null; attest_last: RunView | null; keys: MachineKeyView[]; article_auto_publish: boolean; plan_day: { weekday: number; time: string } };
+    make: StageBase & { counts: Record<string, number>; worker_seen_at: string | null };
+    youtube: StageBase & { today: number; quota: number; waiting: number };
+    help: StageBase & { total: number; explainer: number; short: number; coverage: Coverage[] };
+    sns: StageBase & {
+      enabled: boolean; week_sent: number; week_slots: number; next_slot: { at: string; kind: SlotKind } | null; ramp_until: string | null; daily_quota: number;
+      channels: ChannelSlot[]; upcoming: UpcomingPost[]; held: HeldPost[]; empty: { at: string; kind: SlotKind; provider: string; lang: string }[];
+      auto_approve: boolean; weekly_cap: number; slots: Slot[]; ramp: { enabled: boolean; extra: Slot[] }; started_on: string | null;
+    };
+    report: StageBase;
+  };
+  guidance: { level: 'red' | 'yellow'; code: string; params: Record<string, string | number> }[];
+}
+export type StageKey = keyof Overview['stages'];
+export const STAGE_KEYS: StageKey[] = ['plan', 'make', 'youtube', 'help', 'sns', 'report'];
+
+export const getOverview = () => socialCall<Overview>(`${AUTO_API}/overview`);
+/** 단계 설정 — 바깥으로 나가는 켜기는 확인 창 뒤 confirm:true(서버가 아니면 409 confirm_required) */
+export const putSettings = (patch: Record<string, unknown>, confirm = false) => socialCall<{ settings: AutoSettings; changed: boolean }>(`${AUTO_API}/settings`, jsonInit('PUT', { patch, confirm }));
+export const stopAll = () => socialCall<{ stopped: { plan: boolean; cadence: boolean; youtube: boolean; sns_slots: string[] } }>(`${AUTO_API}/stop-all`, jsonInit('POST'));
+export const skipPost = (id: number) => socialCall<{ id: number }>(`${AUTO_API}/posts/${id}/skip`, jsonInit('POST'));
+export const unholdPost = (id: number) => socialCall<{ id: number }>(`${AUTO_API}/posts/${id}/unhold`, jsonInit('POST'));
+export const nextSlot = (provider: string, lang: string, kind: string) =>
+  socialCall<{ at: string | null }>(`${AUTO_API}/next-slot?provider=${encodeURIComponent(provider)}&lang=${encodeURIComponent(lang)}&kind=${encodeURIComponent(kind)}`);
+export const issueKey = (password: string) => socialCall<{ id: number; name: string; token: string; expires_at: string }>(`${AUTO_API}/keys`, jsonInit('POST', { password }));
+export const revokeKey = (id: number) => socialCall<{ id: number }>(`${AUTO_API}/keys/${id}`, jsonInit('DELETE'));
+
+/** 시각을 한국 시각으로 «12/24 (목) 10:00» — 리듬·계획 시각은 모두 KST(서버 설정이 KST) */
+export function kstLabel(iso: string | null | undefined, lang: string): string {
+  if (!iso) return '—';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '—';
+  return new Intl.DateTimeFormat(lang === 'en' ? 'en-US' : 'ko-KR', { timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric', weekday: 'short', hour: '2-digit', minute: '2-digit', hour12: false }).format(d);
+}

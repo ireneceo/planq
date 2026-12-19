@@ -26,6 +26,7 @@ const { signal, notifyAdmins } = require('./socialNotify');
 const { checkAutoOff } = require('./socialAutoOff');
 const { buildCardMedia, publishWithFallback } = require('./socialCarousel');
 const socialReply = require('./socialReply');
+const cadence = require('./socialCadence');
 
 const LOCK = 'social_send';
 const STALE_VIDEO_MS = 30 * 60_000;
@@ -52,11 +53,14 @@ async function sweepStale(now = new Date()) {
 }
 
 /** 계정 하나의 다음 후보(점유 안 함) — 잠금 안에서 부른다 */
-async function nextCandidate(account, quota, singleOfProvider, t, now = new Date()) {
+async function nextCandidate(account, quota, singleOfProvider, t, now = new Date(), cs = null) {
   const busy = await SocialPost.count({ where: { account_id: account.id, status: 'sending' }, transaction: t });
   if (busy) return { why: 'sending' };
   const today = await SocialPost.count({ where: { account_id: account.id, sending_at: { [Op.gte]: kstMidnight(now) }, status: ['sending', 'sent', 'failed'] }, transaction: t });
   if (today >= quota) return { why: 'quota' };
+  // 리듬(SNS_MARKETING_STRATEGY F5) — 켜진 SNS 자리는 계정당 주 상한(KST 월~일 · sending_at)
+  const cadenceOn = !!(cs && cs.cadence.enabled && cadence.isCadenceProvider(account.provider));
+  if (cadenceOn && (await cadence.weekUsed(account.provider, account.lang || 'ko', now, t)) >= cs.weekly_cap.per_account) return { why: 'week_cap' };
   const ownership = singleOfProvider ? { [Op.or]: [{ account_id: account.id }, { account_id: null }] } : { account_id: account.id };
   const post = await SocialPost.findOne({
     where: {
@@ -68,15 +72,19 @@ async function nextCandidate(account, quota, singleOfProvider, t, now = new Date
         { [Op.or]: [{ error_message: null }, { error_message: { [Op.ne]: FILE_MISSING } }, { updated_at: { [Op.lte]: new Date(now.getTime() - 3600_000) } }] },
         // 자동 재시도 예약 — 그 시각 전에는 집지 않는다(SNS_AUTOPILOT §3.3)
         { [Op.or]: [{ next_attempt_at: null }, { next_attempt_at: { [Op.lte]: now } }] },
+        // 보류(상황판 공급 · 민감 주제 · [이번엔 빼기])는 집지 않는다 — 사람이 풀면 NULL
+        { supply_hold: null },
+        // 발송 조건 한 곳 — 리듬 켜진 자리는 자리 시각이 된 것만(6시간 넘게 놓친 첫 시도는 안 보낸다) · 꺼지면 {}
+        cadence.sendableWhere(account, now, cs),
       ],
     },
-    order: [['approved_at', 'ASC'], ['id', 'ASC']], transaction: t,
+    order: cadenceOn ? [['scheduled_at', 'ASC'], ['id', 'ASC']] : [['approved_at', 'ASC'], ['id', 'ASC']], transaction: t,
   });
   return post ? { post } : { why: 'empty' };
 }
 
 /** 잠금 안에서 점유 — onlyAccountId·postId 가 있으면 시험 보내기(준비됨 스위치·하루 몫을 보지 않는다, sending 0 은 본다) */
-async function claimRound({ onlyAccountId = null, postId = null, userId = null } = {}) {
+async function claimRound({ onlyAccountId = null, postId = null, userId = null, now = null } = {}) {
   return sequelize.transaction(async (t) => {
     const [[row]] = await sequelize.query(`SELECT GET_LOCK('${LOCK}', 5) AS got`, { transaction: t });
     if (!row || Number(row.got) !== 1) return { claimed: [], why: 'locked' };
@@ -94,15 +102,17 @@ async function claimRound({ onlyAccountId = null, postId = null, userId = null }
         return { claimed };
       }
       const s = await settings.getSettings();
+      const cs = await require('../content/contentSettings').get();
+      const at = now || new Date();
       for (const a of accounts) {
         const lang = a.lang || 'ko';
         if (!settings.readyOf(s.ready, a.provider, lang) || !a.getDataValue('access_token_enc')) continue;
         // «주인 없는 게시물도 집는다» = 그 자리(provider, lang)의 active 계정이 정확히 1개일 때
         const nActive = await SocialAccount.count({ where: { status: 'active', provider: a.provider, lang }, transaction: t });
         const ch = channelOf(a.provider);
-        const c = await nextCandidate(a, (ch && ch.dailyQuota) || s.daily_quota, nActive === 1, t);
+        const c = await nextCandidate(a, (ch && ch.dailyQuota) || s.daily_quota, nActive === 1, t, at, cs);
         if (!c.post) continue;
-        const p = await T.claimForSend(c.post.id, a.id, { by: 'cron', userId: null }, t, lang);
+        const p = await T.claimForSend(c.post.id, a.id, { by: 'cron', userId: null, now: at }, t, lang);
         if (p) claimed.push({ post: p, account: a });
       }
       return { claimed };
@@ -232,7 +242,9 @@ async function tick(opts = {}) {
       const warn = [...(r.expiring || []), ...(r.failed || [])];
       if (warn.length) await notifyAdmins('[SNS] 곧 만료되는 연결', `${warn.map((a) => `${a.provider} ${a.display_name || a.external_id}`).join(', ')} — 7일 안에 만료됩니다. 다시 연결해 주세요.`);
     }
-    const { claimed, why } = await claimRound();
+    // 리듬(SNS_MARKETING_STRATEGY §3.6) — 놓친 자리 비우기 · 시각이 된 자리 처리 · 앞으로 14일 자리 넣기. 꺼져 있으면 아무것도 안 한다
+    const rhythm = await cadence.tick(opts.now || new Date()).catch((e) => ({ error: scrub(e.message) }));
+    const { claimed, why } = await claimRound({ now: opts.now || null });
     const results = [];
     for (const { post, account } of claimed) {
       const done = await sendClaimed(post, account, opts);
@@ -242,7 +254,7 @@ async function tick(opts = {}) {
     const follow = await require('../video/youtubeUpload').followUp(opts.followUp || {}).catch((e) => ({ error: scrub(e.message) }));
     // 남은 첫 답글(SNS_LANG_CAROUSEL §3.5) — 본문과 따로, 실패해도 자동 꺼짐·하루 몫에 안 센다
     const replies = await socialReply.followUp(new Date(), opts).catch((e) => ({ error: scrub(e.message) }));
-    return { stale, claimed: claimed.length, why: why || null, results, follow, replies };
+    return { stale, rhythm, claimed: claimed.length, why: why || null, results, follow, replies };
   } finally { running = false; }
 }
 

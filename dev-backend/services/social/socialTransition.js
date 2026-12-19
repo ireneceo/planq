@@ -69,7 +69,8 @@ async function editContent(id, patch, userId, { link = null } = {}) {
     if (!changed) return post;
     const from = post.status;
     if (from !== 'draft') Object.assign(next, { status: 'draft', approved_by: null, approved_at: null, scheduled_at: null });
-    Object.assign(next, { attempt_count: 0, next_attempt_at: null });
+    // 고치면 품질 기록·리듬 자리도 풀린다(SNS_MARKETING_STRATEGY F3-3 — 통과한 지문이 아니다 · 다시 검사·다시 자리)
+    Object.assign(next, { attempt_count: 0, next_attempt_at: null, quality: null, scheduled_at: null });
     await post.update(next, { transaction: t });
     await record(post, { from, to: post.status, action: from === 'draft' ? 'edit' : 'edit_unapprove', userId }, t);
     return post;
@@ -107,7 +108,8 @@ async function approve(id, userId) {
     const post = await lockPost(id, t);
     if (post.status !== 'draft') throw new TransitionError(`not_draft_${post.status}`);
     if (!String(post.body || '').trim()) throw new TransitionError('empty_body', 400);
-    await post.update({ status: 'approved', approved_by: userId, approved_at: new Date(), media: await withApprovedYoutube(post, null, t) }, { transaction: t });
+    // 사람이 직접 승인하면 보류(민감 주제·[이번엔 빼기])가 풀린다 — 사람이 본 것이다(SNS_MARKETING_STRATEGY F3-5)
+    await post.update({ status: 'approved', approved_by: userId, approved_at: new Date(), supply_hold: null, media: await withApprovedYoutube(post, null, t) }, { transaction: t });
     await record(post, { from: 'draft', to: 'approved', action: 'approve', userId }, t);
     return post;
   });
@@ -248,7 +250,7 @@ async function claimForSend(id, accountId, who, t, lang) {
   // 언어 자리(SNS_LANG_CAROUSEL §2.4) — 다른 언어 계정이 집으면 0행. lang 을 안 주면 ko(옛 호출부)
   const L = lang === 'en' ? 'en' : 'ko';
   const run = async (tx) => {
-    const now = new Date();
+    const now = (who && who.now) || new Date();   // 리듬 시험(check-social-cadence)이 흉내 시각을 넘긴다 — 주 상한이 sending_at 으로 센다
     const [n] = await SocialPost.update(
       { status: 'sending', account_id: accountId, sending_at: now, heartbeat_at: now, error_message: null, next_attempt_at: null },
       { where: { id, status: 'approved', lang: L, [Op.or]: [{ account_id: null }, { account_id: accountId }] }, transaction: tx },

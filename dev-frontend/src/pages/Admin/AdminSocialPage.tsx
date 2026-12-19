@@ -18,6 +18,7 @@ import SocialArticleDrawer from './social/SocialArticleDrawer';
 import SocialVideosPanel from './social/SocialVideosPanel';
 import { SOCIAL_API, socialCall, type SocialAccount, type SocialArticleRow, type SocialChannel, type SocialReady, type TestAccountFor, readySlot } from './social/socialApi';
 import SocialChannelsPanel from './social/SocialChannelsPanel';
+import AutoOpsPanel from './social/auto/AutoOpsPanel';
 
 interface Overview { channels: SocialChannel[]; accounts: SocialAccount[]; publish_enabled: boolean }
 
@@ -25,7 +26,8 @@ export default function AdminSocialPage() {
   const { t } = useTranslation('admin');
   const [params, setParams] = useSearchParams();
   const tabParam = params.get('tab');
-  const tab = tabParam === 'channels' || params.get('connected') || params.get('connect_error') || params.get('pick') ? 'channels' : tabParam === 'videos' ? 'videos' : 'articles';
+  const tab = tabParam === 'channels' || params.get('connected') || params.get('connect_error') || params.get('pick') ? 'channels'
+    : tabParam === 'videos' ? 'videos' : tabParam === 'auto' ? 'auto' : 'articles';   // «자동 운영» 은 첫 탭 자리(SNS_MARKETING_STRATEGY F4-8) — 기본은 글 그대로
   const [videoCount, setVideoCount] = useState<number | null>(null);
   const articleId = Number(params.get('article')) || null;
   const [category, setCategory] = useState('');
@@ -84,19 +86,23 @@ export default function AdminSocialPage() {
       count={tab === 'articles' && rows ? rows.length : tab === 'videos' && videoCount != null ? videoCount : undefined}
       actions={(
         <SegmentedToggle role="tablist">
+          <SegmentedBtn type="button" role="tab" $active={tab === 'auto'} aria-selected={tab === 'auto'}
+            data-testid="social-tab-auto" onClick={() => setQuery({ tab: 'auto', article: null })}>{t('auto.tab')}</SegmentedBtn>
           <SegmentedBtn type="button" role="tab" $active={tab === 'articles'} aria-selected={tab === 'articles'}
-            onClick={() => setQuery({ tab: null })}>{t('social.tabArticles')}</SegmentedBtn>
+            onClick={() => setQuery({ tab: null, stage: null })}>{t('social.tabArticles')}</SegmentedBtn>
           <SegmentedBtn type="button" role="tab" $active={tab === 'videos'} aria-selected={tab === 'videos'}
-            data-testid="social-tab-videos" onClick={() => setQuery({ tab: 'videos', article: null })}>{t('social.tabVideos')}</SegmentedBtn>
+            data-testid="social-tab-videos" onClick={() => setQuery({ tab: 'videos', article: null, stage: null })}>{t('social.tabVideos')}</SegmentedBtn>
           <SegmentedBtn type="button" role="tab" $active={tab === 'channels'} aria-selected={tab === 'channels'}
-            data-testid="social-tab-channels" onClick={() => setQuery({ tab: 'channels', article: null })}>{t('social.tabChannels')}</SegmentedBtn>
+            data-testid="social-tab-channels" onClick={() => setQuery({ tab: 'channels', article: null, stage: null })}>{t('social.tabChannels')}</SegmentedBtn>
         </SegmentedToggle>
       )}
     >
-      <Note>{t('social.stageNote')}</Note>
+      {tab !== 'auto' && <Note>{t('social.stageNote')}</Note>}
       {err && <ErrLine role="alert">{t(`social.err.${err}`, { defaultValue: t('social.err.generic', { code: err }) })}</ErrLine>}
 
-      {tab === 'articles' ? (
+      {tab === 'auto' ? (
+        <AutoOpsPanel onError={setErr} />
+      ) : tab === 'articles' ? (
         <>
           <Filters>
             <AxisLabel>{t('social.category')}</AxisLabel>

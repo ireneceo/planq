@@ -13,6 +13,7 @@ import { SOCIAL_API, socialCall, jsonInit, downloadMedia, type SocialPost } from
 import { PostStatusChip, PostExtraChips, PostErrorLine, PostFailActions } from './SocialPostState';
 import { downloadVideo } from '../videos/videoApi';
 import { LintChips, LinkModeRow, PreviewBlock, ResultLine } from './SocialPostExtras';
+import ApproveWhen from './auto/ApproveWhen';
 
 interface Props {
   post: SocialPost;
@@ -182,6 +183,7 @@ export default function SocialPostCard({ post, maxChars, slug, onChanged, onErro
         {(post.status === 'draft' || post.status === 'approved') && (
           <ActionButton tone="secondary" size="sm" disabled={!!busy} onClick={() => setAsk('cancel')}>{t('social.cancel')}</ActionButton>
         )}
+        {post.status === 'draft' && !semi && post.provider !== 'youtube' && <ApproveWhen provider={post.provider} lang={post.lang || 'ko'} kind={post.kind} />}
         {post.status === 'draft' && (
           <ActionButton tone="primary" size="sm" data-testid={`social-approve-${post.provider}`} loading={busy === 'approve'}
             disabled={!body.trim() || !!busy} onClick={() => act('approve')}>{t('social.approve')}</ActionButton>

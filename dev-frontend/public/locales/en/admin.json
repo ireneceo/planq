@@ -2095,5 +2095,256 @@
     "searched": "Searched: {{text}}",
     "sourceOther": "Source: {{text}}",
     "painOther": "Pain: {{text}}"
+  },
+  "auto": {
+    "tab": "Autopilot",
+    "title": "Autopilot",
+    "desc": "Plans every week, makes videos and posts them to YouTube, Help and social — in order.",
+    "whoBoard": "Planning, writing and quality checks run on the server board (dev server Claude Code · the operator's subscription).",
+    "whoServer": "The PlanQ server only sends at the set times.",
+    "summary": "{{on}} of {{total}} stages on",
+    "stopAll": "Stop all",
+    "stoppedAt": "Everything was stopped at {{at}}. Turn stages back on one by one.",
+    "fromVideos": "View in Autopilot",
+    "more": "Details",
+    "close": "Close",
+    "on": "On",
+    "off": "Off",
+    "lastRunLabel": "Last run",
+    "autoApprove": "Auto-approve posts that pass the quality check",
+    "ramp": "Post more for the first 4 weeks",
+    "held": "Held — {{reason}}",
+    "empty": "Nothing to post at {{slot}}.",
+    "approveWhen": "If approved, goes out {{at}}",
+    "stage": {
+      "plan": "Plan",
+      "make": "Make",
+      "youtube": "YouTube",
+      "help": "Help",
+      "sns": "Social",
+      "report": "Results"
+    },
+    "who": {
+      "board": "Server board",
+      "worker": "Video worker",
+      "server": "PlanQ server"
+    },
+    "row": {
+      "who": "Who",
+      "now": "Now",
+      "last": "Last",
+      "next": "Next",
+      "switch": "Switch",
+      "none": "—"
+    },
+    "status": {
+      "ok": "OK",
+      "on": "On",
+      "auto": "Automatic",
+      "working": "Working",
+      "uploading": "Uploading",
+      "running": "Running",
+      "idle": "Idle",
+      "attention": "Needs a look",
+      "never": "Not run yet",
+      "stale": "Not run for a while",
+      "failed": "Failed",
+      "off": "Off",
+      "unknown": "Unknown ({{value}})"
+    },
+    "reason": {
+      "video_schedule": "Video studio schedule switch",
+      "youtube_ready": "\"YouTube ready\" in the Channels tab",
+      "auto_on_publish": "Automatic when published — nothing to turn off",
+      "with_plan": "Runs with the plan",
+      "none": "—"
+    },
+    "now": {
+      "make": "{{n}} to make · {{wait}} waiting for YouTube",
+      "youtube": "Today {{n}}/{{quota}} · {{waiting}} queued",
+      "help": "Explainers {{e}}/{{total}} · Shorts {{s}}/{{total}}",
+      "sns": "This week {{sent}}/{{slots}}"
+    },
+    "run": {
+      "never": "No runs yet",
+      "ok": "Succeeded",
+      "failed": "Failed",
+      "running": "Running"
+    },
+    "count": {
+      "drafts": "{{n}} drafts",
+      "pass": "Fable passed {{n}}",
+      "fail": "rejected {{n}}",
+      "video_plans": "{{n}} video plans",
+      "articles": "{{n}} articles",
+      "posts": "{{n}} posts",
+      "fable_waiting": "{{n}} waiting for check",
+      "stock_weeks": "{{n}} weeks in stock",
+      "approved": "{{n}} auto-approved",
+      "held": "{{n}} held"
+    },
+    "kind": {
+      "video": "Video",
+      "text": "Post"
+    },
+    "wd": {
+      "0": "Sun",
+      "1": "Mon",
+      "2": "Tue",
+      "3": "Wed",
+      "4": "Thu",
+      "5": "Fri",
+      "6": "Sat"
+    },
+    "holdReason": {
+      "sensitive": "Sensitive topic",
+      "mention": "Mentions another account (@)",
+      "skipped_by_admin": "Skipped this time",
+      "lint": "Failed automatic checks",
+      "url": "Link problem",
+      "stale_content": "Changed after the check",
+      "quality_missing": "No quality record"
+    },
+    "guide": {
+      "plan_stale": {
+        "text": "The board hasn't planned for {{days}} days.",
+        "do": "Check the \"Content supply\" room on the server board."
+      },
+      "plan_failed": {
+        "text": "The board's last planning run failed.",
+        "do": "Open ① Plan details, read the error and press \"Request a run now\"."
+      },
+      "key_missing": {
+        "text": "The board connection is off.",
+        "do": "① Plan details → New key → paste the command shown into the server window."
+      },
+      "key_expiring": {
+        "text": "The board connection ends in {{days}} days.",
+        "do": "① Plan details → New key → paste the command shown into the server window."
+      },
+      "fable_wait": {
+        "text": "{{n}} items are waiting because the quality check couldn't run. Stock lasts {{weeks}} weeks.",
+        "do": "Nothing to do (resumes automatically)."
+      },
+      "held": {
+        "text": "Not sent because of: {{reason}}.",
+        "do": "⑤ Social details → Show → fix and approve it yourself, or leave it."
+      },
+      "empty": {
+        "text": "Nothing to post at {{slot}}.",
+        "do": "Nothing to do · you'll be alerted if it lasts 2 weeks."
+      },
+      "channel_off": {
+        "text": "Auto-posting to {{channel}} was turned off.",
+        "do": "Check the cause in the Channels tab, then turn it back on."
+      }
+    },
+    "confirm": {
+      "turnOn": "Turn on",
+      "cadenceTitle": "Turn on the social rhythm?",
+      "cadenceMsg": "Approved posts will go out to {{accounts}} every {{slots}}. Max {{cap}} per account per week. Approved posts go into the next free slot, not right away.",
+      "cadenceMsgNone": "Posts will go out every {{slots}}. No channel is ready yet, so nothing goes out until one is. Max {{cap}} per account per week.",
+      "approveTitle": "Auto-approve posts that pass the quality check?",
+      "approveMsg": "Posts the board reports as passing Fable will go out without human review. The server re-checks: the post fingerprint matches what passed · automatic checks (length, link address) · sensitive-topic words · weekly/daily caps · channel ready. If anything fails, the post is held.",
+      "articleTitle": "Turn on automatic article publishing?",
+      "articleMsg": "One article a week will be published to planq.kr/insights without human review. Until a day before, you can review, edit or remove it in the Articles tab."
+    },
+    "plan": {
+      "title": "① Plan — run by the server board",
+      "on": "Turn on planning",
+      "onText": "The board plans next week on the set day and time.",
+      "offText": "Off — the board does not plan.",
+      "when": "Day · time",
+      "runNow": "Request a run now",
+      "requested": "Requested {{at}} · the board starts within an hour",
+      "attestLast": "Last quality check",
+      "articleTitle": "Automatic insight articles",
+      "articleOn": "Publish articles automatically (1 a week)"
+    },
+    "make": {
+      "title": "② Make — video worker",
+      "scheduleOn": "Video studio schedule on",
+      "scheduleOff": "Video studio schedule off",
+      "worker": "Worker last seen {{at}}",
+      "open": "Open video studio",
+      "count": {
+        "planned": "Planned",
+        "producing": "Producing",
+        "needs_review": "Review",
+        "awaiting_link": "Waiting for YouTube",
+        "published": "Published"
+      }
+    },
+    "youtube": {
+      "title": "③ YouTube — PlanQ server",
+      "today": "Today {{n}}/{{quota}}",
+      "waiting": "{{n}} queued",
+      "readyOn": "YouTube ready is on",
+      "readyOff": "YouTube ready is off — turn it on in the Channels tab",
+      "openChannels": "Open the Channels tab"
+    },
+    "help": {
+      "title": "④ Help — explainers {{e}}/{{total}} · shorts {{s}}/{{total}}",
+      "desc": "When a video is published, it is added to that feature's help article automatically.",
+      "feature": "Feature",
+      "articles": "Articles",
+      "explainer": "Explainer",
+      "short": "Short"
+    },
+    "report": {
+      "title": "⑥ Results — server board",
+      "desc": "Along with the weekly plan, the board reports last week's numbers."
+    },
+    "sns": {
+      "rhythmTitle": "⑤ Posting days and times",
+      "rhythmOn": "Turn on social rhythm",
+      "rhythmOnText": "On — posts go out only at the set days and times.",
+      "rhythmOffText": "Off — approved posts go out in order, up to the daily limit.",
+      "weekday": "Day",
+      "time": "Time",
+      "rampUntil": "(until {{day}})",
+      "kstHint": "All times are Korea time (KST).",
+      "approveTitle": "Approval",
+      "weeklyCap": "Max per account per week",
+      "dailyQuota": "Max {{n}} a day (Channels tab)",
+      "channelsTitle": "Channels",
+      "notConnected": "Not connected",
+      "ready": "Ready",
+      "notReady": "Not ready",
+      "upcomingTitle": "Up next {{n}}",
+      "upcomingEmpty": "No posts in slots yet.",
+      "fallback": "Fills a post slot",
+      "byBoard": "Board",
+      "show": "Show full text",
+      "hide": "Hide",
+      "skip": "Skip this time",
+      "firstComment": "First reply",
+      "link": "Link",
+      "heldTitle": "Held {{n}}",
+      "unhold": "Release",
+      "heldHint": "To fix it, open the article in the Articles tab, edit and approve it yourself. Approving it yourself releases the hold.",
+      "emptyTitle": "Slots with nothing to post {{n}}"
+    },
+    "key": {
+      "title": "Board connection",
+      "ok": "OK",
+      "none": "None",
+      "lastUsed": "Last used {{at}}",
+      "expires": "Expires {{at}} ({{days}} days left)",
+      "issue": "New key",
+      "issueGo": "Create key",
+      "revoke": "Revoke",
+      "cancel": "Cancel",
+      "done": "Close",
+      "copy": "Copy",
+      "copied": "Copied",
+      "hint": "The board uses this key to send plans, drafts and reports to this server. It expires after 90 days.",
+      "pw": "Password",
+      "pwAsk": "Enter your password again to confirm it's you.",
+      "once": "This key is shown only once. Put it into the board with the server command.",
+      "command": "Run this command in the dev server window and paste the key above when asked (it won't be shown again).",
+      "revokeTitle": "Disconnect the board?",
+      "revokeMsg": "The board will no longer be able to send plans, drafts or reports, and quality passes made with this key won't auto-approve anything."
+    }
   }
 }

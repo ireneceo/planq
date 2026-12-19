@@ -194,6 +194,10 @@ const SocialAccount = require('./SocialAccount');
 const SocialPost = require('./SocialPost');
 const SocialPostLog = require('./SocialPostLog');
 const SocialDraftSet = require('./SocialDraftSet');
+// 콘텐츠 자동 공급(2026-12-19 · docs/SNS_MARKETING_STRATEGY.md) — 기계 열쇠 · 실행 보고 · 주간 계획
+const MachineKey = require('./MachineKey');
+const ContentRun = require('./ContentRun');
+const ContentPlan = require('./ContentPlan');
 const VideoProject = require('./VideoProject');
 const MarketingVideo = require('./MarketingVideo');
 const VideoVersion = require('./VideoVersion');
@@ -767,7 +771,7 @@ module.exports = {
   PayrollRun, PayrollEntry, PayrollEntryLine, PayrollStatusHistory,
   LandingVisit, LandingVisitor,
   SignupAttribution, LeadAttribution, LandingAdVisit, LandingAdVisitor, AdCampaign, AdSpend,
-  SocialAccount, SocialPost, SocialPostLog, SocialDraftSet,
+  SocialAccount, SocialPost, SocialPostLog, SocialDraftSet, MachineKey, ContentRun, ContentPlan,
   VideoProject, VideoVersion, VideoJob, VideoSetting, MarketingVideo,
   ProjectHistoryEntry,
   HistoryOverride,

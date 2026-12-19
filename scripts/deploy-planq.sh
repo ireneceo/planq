@@ -1003,6 +1003,10 @@ sync_database() {
   #   social_posts.lang·link_mode·reply_*·sent_media_count · 유일키 (…, lang, angle) 로 교체(새 키 먼저 → 옛 키 DROP) · social_draft_sets 표 · ephemeral kind social_oauth_pick.
   #   모델이 새 칸을 SELECT 하므로 reload 전(없으면 SNS 발송 화면 500). 멱등. 롤백 = 코드만(옛 코드가 새 social_ready 모양을 읽으면 전 채널 꺼짐 — 안전한 쪽).
   prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-social-lang.js 2>&1 | tail -8"
+  # 2026-12-19 콘텐츠 자동 공급·리듬·기계 열쇠·품질 기록(docs/SNS_MARKETING_STRATEGY.md §3.3 · F3·F5) — platform_settings.content_supply ·
+  #   social_posts.quality·supply_key_id·supply_ref(UNIQUE)·supply_hold · help_articles.supply_key_id·supply_meta·supply_ref(UNIQUE) · machine_keys·content_runs·content_plans 표.
+  #   모델이 새 칸을 SELECT 하므로 reload 전(없으면 SNS 발송·도움말 화면 500). 멱등. 롤백 = 코드만. 리듬 자리 시각은 있는 scheduled_at(새 칸 없음).
+  prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-content-supply.js 2>&1 | tail -8"
   # 2026-12-14 일정 Meet 링크 미리 만들기 · 고객 초대 메일(docs/CALENDAR_INVITE_DESIGN.md) — ephemeral kind meet_draft ·
   #   calendar_event_attendees.invite_mail_to·_at·_fp·_seq. 모델이 새 칸을 SELECT 하므로 reload 전(없으면 일정 화면 500). 멱등.
   prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-event-invite.js 2>&1 | tail -6"

@@ -730,6 +730,8 @@ app.use('/api/admin', require('./routes/admin_ad_measurement'));
 app.use('/api/admin/ai-usage', require('./routes/admin_ai_usage'));
 // 인사이트 글 SNS 발송 — platform_admin 전용 (2026-10-22, docs/SNS_PUBLISH_DESIGN.md 단계 1: 외부 발송 없음)
 app.use('/api/admin/social', require('./routes/admin_social'));
+// 자동 운영(콘텐츠 공급·리듬 — docs/SNS_MARKETING_STRATEGY.md §4) — platform_admin 화면
+app.use('/api/admin/content-supply', require('./routes/admin_content_supply'));
 // 시연 영상 공방 — platform_admin 전용 (2026-11-04, docs/DEMO_VIDEO_DESIGN.md §20). 라우터 자체가 authenticateToken+requireRole 로 닫혀 있다.
 app.use('/api/admin/videos', require('./routes/admin_videos'));
 // 이력 라우터를 먼저 — /:id/revisions 가 /:id 패턴에 먹히지 않도록 순서를 명시한다.
