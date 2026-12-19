@@ -64,7 +64,7 @@ import { AttachRow, AttachImageBtn, AttachImage, AttachFileLink, AttachIcon, Att
 import { useAttachRemove, AttachItemWrap, AttachRemoveX, RemoveAllButton } from './ChatAttachRemove';   // 첨부 하나씩·한꺼번에 빼기(2026-12-14)
 import { ForwardFlow, ForwardedLabel, ForwardIcon } from './ForwardFlow';   // 다른 방으로 전달(docs/QTALK_FORWARD_DESIGN.md)
 import ChatSearchPanel from './ChatSearchPanel';   // 대화 안 찾기   // #380 입력창 이모지 (보내는 것)
-import { PanelBackButton, PanelHeaderBar, DetailMetaBar, DetailMetaLeft } from '../../components/Layout/PanelHeader';
+import { PanelBackButton, PanelHeaderBar, DetailMetaBar, DetailMetaLeft, DetailMetaRight } from '../../components/Layout/PanelHeader';
 import CareChips from './CareChips';
 import { CueStatusChip } from './CueReplySetting';
 import type { ConvCare } from './careList';
@@ -78,7 +78,8 @@ import { useTeamPresence, PRESENCE_DOT } from '../../hooks/useTeamPresence';
 import { registerViewing } from '../../services/socket';
 import { useTypingSender, useConversationTyping, TypingIndicator } from './ChatTyping';
 import { SystemLineRow, UnreadDivider, DateDividerRow, dayKeyOf, dayOffsetOf } from './chatLines';   // 가운데 한 줄들 — 시스템 안내줄·«여기까지 읽음»
-import { useSecretSendGuard } from './useSecretSendGuard';   // 보내기 전 «비밀번호·키처럼 보여요» 안내(막지 않음)
+import { useSecretSendGuard } from './useSecretSendGuard';
+import { useBand2Collapse, Band2ToggleBtn, band2Css } from './ChatBand2Toggle';   // 밴드2 접기(한 줄)   // 보내기 전 «비밀번호·키처럼 보여요» 안내(막지 않음)
 
 // 운영 #367 — 작성 중 메시지 초안의 저장 키. **사용자별로 갈라야 한다** — 한 브라우저를 둘이
 //   나눠 쓰면(공용 PC·로그아웃 후 재로그인) 앞사람이 쓰다 만 글이 뒷사람 입력칸에 그대로 떴다.
@@ -272,6 +273,7 @@ const ChatPanel: React.FC<Props> = ({
     || channels[0]
     || null;
   const convMessages: MockMessage[] = activeConv ? messages[activeConv.id] || [] : [];
+  const band2 = useBand2Collapse([activeConv?.id, channels.length, project?.id, activeConv?.care]);
   // 사이클 N+15-A — 활성 대화 메시지 lazy-load 진행 중 (undefined). 빈 conv (배열은 있되 길이 0) 와 구분.
   const messagesLoading = activeConv ? messages[activeConv.id] === undefined : false;
   // 사이클 N+15-E — 스크롤-바닥 floating 버튼 노출 여부 + 새 메시지 카운트.
@@ -1740,8 +1742,8 @@ const ChatPanel: React.FC<Props> = ({
           || channels.some((c) => c.id !== activeConv.id);
         if (!hasBand2) return null;
         return (
-      <ChatMetaBar data-testid="chat-header-band2">
-        <DetailMetaLeft>
+      <ChatMetaBar data-testid="chat-header-band2" data-collapsed={band2.collapsed ? '1' : '0'} $collapsed={band2.collapsed} $overflowing={band2.showToggle}>
+        <DetailMetaLeft ref={band2.leftRef}>
           {/* 고객에게는 자기 이름 링크(→ 직원용 Q sales, 고객은 403)를 보이지 않는다(2026-11-03 첫 길 점검) */}
           {!isClient && isSupportRoom && <><InternalTag>{t('supportRoom.band', '나와 PlanQ 팀만 보는 PlanQ 사용법 안내방')}</InternalTag>{businessId && <SupportTourToggle businessId={Number(businessId)} />}</>}
           {/* 응대 상태·담당(직원 · 고객 방만 — docs/QTALK_CARE_DESIGN.md). 칩·팝오버는 CareChips 한 곳 */}
@@ -1780,6 +1782,7 @@ const ChatPanel: React.FC<Props> = ({
             </QuickSwitchBtn>
           ))}
         </DetailMetaLeft>
+        {band2.showToggle && <DetailMetaRight><Band2ToggleBtn collapsed={band2.collapsed} onClick={band2.toggle} /></DetailMetaRight>}
       </ChatMetaBar>
         );
       })()}
@@ -3078,7 +3081,8 @@ const Container = styled.main<{ $mobileHidden?: boolean }>`
 //   제목 아래 정보는 밴드2(ChatMetaBar)로 내렸으므로 이 밴드는 자랄 이유가 없다.
 const HeaderBar = styled(PanelHeaderBar)``;
 // 밴드2 — DetailMetaBar 상속. 정보만 담는다(액션은 밴드1).
-const ChatMetaBar = styled(DetailMetaBar)`
+const ChatMetaBar = styled(DetailMetaBar)<{ $collapsed: boolean; $overflowing: boolean }>`
+  ${(p) => band2Css(p.$collapsed, p.$overflowing)}
   /* 폰 입력 중에는 정보 밴드(분류·소속·고객)를 접어 메시지 자리를 돌려준다 — 메일 쓰기 모드(#436)와 같은 계약 */
   @media (max-width: 768px) { body[data-keyboard-up='1'] & { display: none; } }
 `;

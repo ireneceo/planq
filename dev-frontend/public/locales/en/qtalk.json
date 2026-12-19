@@ -630,7 +630,9 @@
     },
     "dateDivider": {
       "today": "Today"
-    }
+    },
+    "band2Collapse": "Collapse details",
+    "band2Expand": "Show details"
   },
   "page": {
     "title": "Q talk",

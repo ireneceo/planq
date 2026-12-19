@@ -559,7 +559,9 @@
     },
     "dateDivider": {
       "today": "오늘"
-    }
+    },
+    "band2Collapse": "상단 정보 접기",
+    "band2Expand": "상단 정보 펼치기"
   },
   "page": {
     "title": "Q talk",
