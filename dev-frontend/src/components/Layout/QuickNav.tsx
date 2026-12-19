@@ -11,7 +11,7 @@
 //  · 폰·태블릿 서랍에서 누르면 메뉴와 같이 누르는 순간 서랍을 닫는다(onNavigate). 길게 누름은 쓰지 않는다(바꾸기·빼기는 펼침 ✎).
 //  · 우클릭 메뉴(AppContextMenu)는 `pq:quicknav` {action:'add-path'|'add-menu'|'edit'|'remove'} 신호만 보낸다 — 저장은 여기 한 곳.
 //  · 단축키 ⌥1~⌥6(윈도우 Alt+1~6) = 줄의 1~6번째. e.code 판정 · 입력칸·한글 조합 중 무시.
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import styled, { css } from 'styled-components';
 import { useTranslation } from 'react-i18next';
@@ -250,10 +250,37 @@ export default function QuickNav({ menus, collapsed, onNavigate }: Props) {
     return out;
   }, [menus, menuLabel, menuGlyph]);
 
+  // ── 줄에 실제로 들어가는 칸 수 — 폭으로 센다(2026-12-19 AI 재검사 d96fbd06 ①) ──
+  // 옛: 늘 6칸을 그리고 서랍(240px · 칸 40)에서는 가로로 넘겼다 → 칸 2개가 서랍 밖, [+1] 이 4번째 칸을 덮고
+  //     실제로 안 보이는 3개를 «+1» 이라고 했다. 이제 [▾] 자리를 먼저 빼고 남는 칸만 그린다. [+n] = 전체 − 그린 칸.
+  const rowRef = useRef<HTMLDivElement>(null);
+  const [fit, setFit] = useState<number>(NAV_FAV_ROW);
+  const showRowNow = enabled && resolved.length > 0;
+  useLayoutEffect(() => {
+    const row = rowRef.current;
+    if (!showRowNow || !row || collapsed) { setFit(NAV_FAV_ROW); return undefined; }
+    const measure = () => {
+      const more = moreRef.current;
+      if (!more) return;
+      const cs = window.getComputedStyle(row);
+      const avail = row.clientWidth - parseFloat(cs.paddingLeft || '0') - parseFloat(cs.paddingRight || '0');
+      const cellW = more.offsetWidth;   // 칸과 [▾] 는 같은 크기(cellCss)
+      const gap = parseFloat(cs.columnGap || '0') || 0;
+      if (avail <= 0 || cellW <= 0) return;   // 숨은 동안(display:none)은 옛 값 유지
+      const slots = Math.floor((avail + gap) / (cellW + gap));
+      setFit(Math.max(0, Math.min(NAV_FAV_ROW, slots - 1)));   // 하나는 [▾] 몫
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(row);
+    return () => ro.disconnect();
+  }, [showRowNow, collapsed]);
+
   if (!enabled) return null;
 
   const afterNav = () => { close(); onNavigate?.(); };
-  const rowItems = resolved.slice(0, NAV_FAV_ROW);
+  const rowItems = resolved.slice(0, fit);
+  const hiddenCount = resolved.length - rowItems.length;
   const showRow = resolved.length > 0;
   const editingRes = editing ? resolved.find((r) => r.item.id === editing.id) : null;
   const editingDefault = editing?.type === 'menu' && editing.key && menuByKey.get(editing.key) ? menuLabel(menuByKey.get(editing.key)!) : (editingRes?.label || '');
@@ -261,7 +288,7 @@ export default function QuickNav({ menus, collapsed, onNavigate }: Props) {
   return (
     <>
       {showRow && (
-        <Row $collapsed={collapsed} data-testid="quicknav-row" role="toolbar" aria-label={t('nav.fav.quick', '빠른 이동') as string}>
+        <Row ref={rowRef} $collapsed={collapsed} data-testid="quicknav-row" role="toolbar" aria-label={t('nav.fav.quick', '빠른 이동') as string}>
           {rowItems.map((r, i) => (r.href ? (
             <Cell key={r.item.id} to={r.href} paintFirst $collapsed={collapsed} $active={r.active}
               data-testid={`quicknav-item-${i}`} data-quicknav-id={r.item.id}
@@ -279,7 +306,7 @@ export default function QuickNav({ menus, collapsed, onNavigate }: Props) {
             aria-expanded={!!anchor} aria-haspopup="dialog"
             title={t('nav.fav.quick', '빠른 이동') as string} aria-label={t('nav.fav.quick', '빠른 이동') as string}
             onClick={(e) => { const el = e.currentTarget; setAnchor((cur) => (cur ? null : el)); }}>
-            {resolved.length > NAV_FAV_ROW ? <MoreCount>+{resolved.length - NAV_FAV_ROW}</MoreCount> : <Chevron />}
+            {hiddenCount > 0 ? <MoreCount>+{hiddenCount}</MoreCount> : <Chevron />}
           </MoreBtn>
         </Row>
       )}
@@ -408,7 +435,8 @@ const Chevron = () => (
   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9" /></svg>
 );
 
-// ── 줄 ── (데스크탑 칸 24×28 · 간격 3 = 7칸 186px / 서랍 40×40 가로 넘김 / 접힘 세로)
+// ── 줄 ── (데스크탑 칸 24×32 · 간격 3 = 7칸 186px / 서랍 칸 40×40 · 간격 4 · 좌우 12 = 216px 에 5칸(4 + [▾]) / 접힘 세로)
+// 넘치는 칸은 그리지 않는다(위 fit) — 가로 넘김을 두면 칸이 서랍 밖으로 나가고 [+n] 이 칸을 덮었다.
 const Row = styled.div<{ $collapsed: boolean }>`
   display: flex; align-items: center; gap: 3px;
   padding: 0 16px;
@@ -417,10 +445,7 @@ const Row = styled.div<{ $collapsed: boolean }>`
     border-top: 1px solid rgba(255,255,255,0.08); border-bottom: 1px solid rgba(255,255,255,0.08);
     margin: 4px 0;
   `}
-  ${mediaTablet} {
-    gap: 6px; padding: 4px 16px 6px; overflow-x: auto; scroll-snap-type: x proximity; scroll-padding-inline: 16px;
-    scrollbar-width: none; &::-webkit-scrollbar { display: none; }
-  }
+  ${mediaTablet} { gap: 4px; padding: 4px 12px 6px; overflow: hidden; }
 `;
 const cellCss = css<{ $collapsed: boolean; $active?: boolean }>`
   flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center;
@@ -430,18 +455,14 @@ const cellCss = css<{ $collapsed: boolean; $active?: boolean }>`
   &:focus-visible { outline: 2px solid rgba(94,234,212,0.5); outline-offset: 0; }
   ${(p) => p.$active && css`&::after { content: ''; position: absolute; left: 4px; right: 4px; bottom: 0; height: 2px; border-radius: 1px; background: #5EEAD4; }`}
   ${(p) => p.$collapsed && css`width: 40px; height: 32px;`}
-  ${mediaTablet} { width: 40px; height: 40px; scroll-snap-align: start; }
+  ${mediaTablet} { width: 40px; height: 40px; }
 `;
 const Cell = styled(ChromeLink)<{ $collapsed: boolean; $active?: boolean }>`${cellCss}`;
 const GoneCell = styled.button<{ $collapsed: boolean }>`${cellCss} opacity: 0.4;`;
-// 서랍(≤1024)에서는 줄이 서랍보다 넓어 가로로 넘긴다 — [▾] 는 오른쪽 끝에 붙여 늘 보이게(펼침이 바꾸기·빼기의 유일한 문이다)
+// [▾]/[+n] 은 오른쪽 끝 — 펼침이 바꾸기·빼기의 유일한 문이라 늘 보인다(칸 수 계산이 이 자리를 먼저 뺀다)
 const MoreBtn = styled.button<{ $collapsed: boolean }>`
   ${cellCss} color: #99F6E4;
-  ${mediaTablet} {
-    position: sticky; right: 0; z-index: 1; margin-left: auto;
-    background: #134E4A; box-shadow: -8px 0 8px -4px #134E4A, 16px 0 0 0 #134E4A;   /* 오른쪽 여백 칸까지 덮어 뒤 칸이 비치지 않게 */
-    &:hover { background: #1F5F5A; }
-  }
+  ${mediaTablet} { margin-left: auto; }
 `;
 const MoreCount = styled.span`font-size: 0.6875rem; font-weight: 700;`;
 const Dot = styled.span<{ $bg: string | null; $light?: boolean }>`

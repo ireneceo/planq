@@ -93,12 +93,18 @@ async function run() {
       const top1 = await navTop(page);
       const r = await page.evaluate(() => {
         const cells = [...document.querySelectorAll('[data-testid^="quicknav-item-"]')];
-        return { cells: cells.length, seen: cells.filter((c) => window.__pqVis(c)).length, more: (document.querySelector('[data-testid="quicknav-more"]')?.textContent || '').trim(), moreVis: window.__pqVis(document.querySelector('[data-testid="quicknav-more"]')) };
+        const moreEl = document.querySelector('[data-testid="quicknav-more"]');
+        const navR = Math.round(document.querySelector('nav')?.getBoundingClientRect().right || 0);
+        const mr = moreEl?.getBoundingClientRect();
+        // 칸이 서랍(사이드바) 오른쪽 끝을 넘거나 [▾]/[+n] 과 겹치면 안 된다 — 2026-12-19 AI 재검사(폰 x=286 · +1 이 4번째 칸 위)
+        const out = cells.filter((c) => { const b = c.getBoundingClientRect(); return b.right > navR + 0.5 || (mr && b.right > mr.left + 0.5); }).length;
+        return { cells: cells.length, seen: cells.filter((c) => window.__pqVis(c)).length, out, navR, more: (moreEl?.textContent || '').trim(), moreVis: window.__pqVis(moreEl) };
       });
       const loss = top1 - top0;
       const lim = touch ? 52 : 32;
-      // 서랍 가로 넘김 — 폭이 모자라면 뒤 칸은 넘겨서 본다. 첫 칸은 반드시 보여야 한다.
-      push(`② ${tag} 줄 보임 · 6칸 + [+1]`, r.cells === 6 && r.seen >= (touch ? 3 : 6) && r.more === '+1' && r.moreVis, JSON.stringify(r));
+      // 폭에 들어가는 칸만 그린다 — 데스크탑 6칸+[+1] · 서랍 4칸+[+3]. 그린 칸은 전부 보이고 [+n] = 7 − 그린 칸.
+      push(`② ${tag} 줄 보임 · ${touch ? 4 : 6}칸 + [+${touch ? 3 : 1}] · 넘침 0`,
+        r.cells === (touch ? 4 : 6) && r.seen === r.cells && r.out === 0 && r.more === `+${7 - r.cells}` && r.moreVis, JSON.stringify(r));
       push(`② ${tag} 메뉴 칸 손해 ≤ ${lim}px`, loss <= lim && loss >= 0, `${top0} → ${top1} (${loss}px)`);
       // ③ 두 번째(Q task) 누름
       await page.evaluate(() => document.querySelector('[data-testid="quicknav-item-1"]')?.click());
