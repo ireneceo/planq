@@ -256,6 +256,21 @@ async function setViewers({ account, mode, userIds, actorId }) {
   return { mode, cleared: impact.cleared, removed: impact.removed };
 }
 
+/**
+ * 이 메일함의 글이 «볼 수 있는 사람» 밖으로 나가면 안 되는가 — 개인 메일함 또는 «고른 사람만» 공용 메일함.
+ *   메일 제목을 싣는 다른 자료(답변 업무 «메일 답변: 제목»)의 공개 범위를 이 값으로 고른다(2026-12-19 Fable 게이트 FAIL 차단 2).
+ */
+async function isClosedAccount(account) {
+  if (!account) return true;
+  if (!isShared(account)) return true;
+  let mode = account.viewer_mode;
+  if (mode === undefined) {
+    const row = await models().EmailAccount.findByPk(account.id, { attributes: ['viewer_mode'], raw: true });
+    mode = row ? row.viewer_mode : 'all';
+  }
+  return mode === 'list';
+}
+
 /** 새 공용 메일함 / 개인→공용 전환 — «고른 사람만 = 만든 사람 1명» 으로 시작(설계 §2). 트랜잭션은 호출부 것. */
 async function startAsList(account, actorId, transaction) {
   const { EmailAccountViewer, EmailAccount } = models();
@@ -312,6 +327,7 @@ async function canViewMailFile(fileId, userId) {
 }
 
 module.exports = {
+  isClosedAccount,
   attachmentGateSql, canViewMailFile,
   storedViewers, removalImpact, setViewers, startAsList, clearForPersonal,
   sharedOrOwnWhere, viewableWhere,

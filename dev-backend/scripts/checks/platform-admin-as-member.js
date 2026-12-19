@@ -95,6 +95,13 @@ const convIds = (j) => new Set(((j && j.data) || []).map((c) => c.id));
     const [n1s] = await api(m1.tok, 'GET', `/api/tasks/${taskId}/detail`);
     const [n2s] = await api(m1.tok, 'GET', `/api/conversations/${WS}`);
     check('⑧ member1: 남의 «나만 보기» 업무 403/404 · 대화 목록 200', (n1s === 403 || n1s === 404) && n2s === 200, { n1s, n2s });
+    // ⑨ 멤버인 ws6 주소에 멤버 아닌 ws7 번호를 실어도 내려간 역할 그대로(2026-12-19 Fable 게이트 FAIL 차단 1 — 쿼리 하나로 자기 역할을 owner 로 올렸다)
+    const [g1s] = await api(admin.tok, 'PATCH', `/api/businesses/${WS}/members/${bm.id}/role?business_id=${WS_OTHER}`, { role: 'owner' });
+    await bm.reload();
+    check('⑨ ?business_id=ws7 을 붙여도 자기 역할 올리기 403 · 역할 member 그대로', g1s === 403 && bm.role === 'member', { g1s, role: bm.role });
+    const [g2s] = await api(admin.tok, 'PATCH', `/api/businesses/${WS}/members/${bm.id}/role`, { business_id: WS_OTHER, role: 'owner' });
+    await bm.reload();
+    check('⑨ 본문 business_id=ws7 도 403 · 역할 member 그대로', g2s === 403 && bm.role === 'member', { g2s, role: bm.role });
     // /me 는 여전히 플랫폼 관리자라고 말한다(관리 화면 길목)
     const [me1s, me1] = await api(admin.tok, 'GET', '/api/auth/me');
     const meUser = me1 && me1.data && (me1.data.user || me1.data);
@@ -107,7 +114,9 @@ const convIds = (j) => new Set(((j && j.data) || []).map((c) => c.id));
   const [r1s, r1] = await api(admin.tok, 'GET', `/api/conversations/${WS}`);
   check('대조군(행 지운 뒤) — 프로젝트 방이 다시 보인다', r1s === 200 && convIds(r1).has(projConv.id), { r1s });
 
-  await api(owner.tok, 'DELETE', `/api/tasks/${taskId}`);
+  // 시험 업무 정리 — 지우는 주소는 /api/tasks/by-business/:biz/:id (옛 /api/tasks/:id 는 안 지워져 돌릴 때마다 남았다 — Fable 지적 11)
+  const [ds] = await api(owner.tok, 'DELETE', `/api/tasks/by-business/${WS}/${taskId}`);
+  if (ds >= 300) await M.Task.destroy({ where: { id: taskId } });
   console.log(`\n[platform-admin-as-member] PASS ${pass} · FAIL ${fail}`);
   process.exit(fail ? 1 : 0);
 })().catch((e) => { console.error('ERROR', e.message); process.exit(2); });

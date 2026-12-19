@@ -2249,8 +2249,13 @@ async function buildSourceRef(task, viewerId) {
   try {
     const { Conversation, EmailThread } = require('../models');
     if (task.email_thread_id) {
-      const th = await EmailThread.findByPk(task.email_thread_id, { attributes: ['id', 'subject', 'business_id'] }).catch(() => null);
-      if (th && th.business_id === task.business_id) {
+      const th = await EmailThread.findByPk(task.email_thread_id, { attributes: ['id', 'subject', 'business_id', 'account_id'] }).catch(() => null);
+      // 메일 제목은 그 메일함을 볼 수 있는 사람에게만(대화 갈래의 canAccessConversation 과 같은 자리 — 2026-12-19 Fable 게이트 FAIL 차단 2)
+      const mailOk = th && (!viewerId || await (async () => {
+        const acc = await require('../models').EmailAccount.findByPk(th.account_id, { attributes: ['id', 'business_id', 'owner_user_id', 'viewer_mode'], raw: true });
+        return !!acc && acc.business_id === task.business_id && require('../services/mailViewers').canViewAccount(acc, viewerId);
+      })());
+      if (th && th.business_id === task.business_id && mailOk) {
         return { type: 'email', id: th.id, label: th.subject || `mail ${th.id}`, route: `/mail?thread=${th.id}` };
       }
     }

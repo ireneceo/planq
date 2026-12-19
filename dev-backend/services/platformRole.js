@@ -47,13 +47,35 @@ async function bypass(platformRole, userId, businessId) {
  *   플랫폼 관리자이면 platform_staff 를 박고, 플랫폼 운영 주소도 아니고 «들어가 있지 않은 워크스페이스» 도 아니면 역할을 내린다.
  *   같은 요청에서 여러 번 불려도 결과가 같다(req.user 를 다시 만들 때마다 다시 판정).
  */
+/** 요청에 실린 워크스페이스 번호 모두(중복 제거) — params.businessId·business_id · /api/businesses/:id · query · body · extractBusinessId 결과. */
+function requestBusinessIds(req, extractBusinessId) {
+  const raw = [req.params?.businessId, req.params?.business_id, req.query?.business_id, req.body?.business_id];
+  const base = String(req.baseUrl || '');
+  if (base === '/api/businesses' || base.endsWith('/api/businesses')) raw.push(req.params?.id);
+  if (typeof extractBusinessId === 'function') raw.push(extractBusinessId(req));
+  const out = new Set();
+  for (const r of raw) {
+    const n = Number(Array.isArray(r) ? r[0] : r);
+    if (Number.isFinite(n) && n > 0) out.add(n);
+  }
+  return [...out];
+}
+
 async function settleRequestRole(req, extractBusinessId) {
   const u = req && req.user;
   if (!u || u.platform_role !== 'platform_admin') return;
   u.platform_staff = true;
   if (isPlatformSurface(req)) return;
-  const target = typeof extractBusinessId === 'function' ? extractBusinessId(req) : null;
-  if (target && !(await canEnter(u.id, target))) return;   // 멤버가 아닌 워크스페이스를 밝힘 — 복구·감사 통과 유지
+  // ★ 요청에 실린 워크스페이스 번호를 **전부** 본다(2026-12-19 Fable 게이트 FAIL 차단 1):
+  //   extractBusinessId 는 query·body 를 /api/businesses/:id 보다 먼저 봐서, 멤버인 ws6 주소에 `?business_id=7`(멤버 아님)을 붙이면
+  //   첫 겹이 «멤버 아닌 곳» 으로 읽고 platform_admin 을 유지했다 → 멤버 세션이 쿼리 하나로 자기 역할을 owner 로 올렸다.
+  //   하나라도 «내가 들어가 있는 곳» 이면 내린다. 번호가 하나도 없으면(예: /api/users/me) 내린다 — 옛 동작 그대로.
+  const ids = requestBusinessIds(req, extractBusinessId);
+  if (ids.length) {
+    let anyMember = false;
+    for (const id of ids) { if (await canEnter(u.id, id)) { anyMember = true; break; } }
+    if (!anyMember) return;   // 실린 번호가 전부 멤버 아닌 워크스페이스 — 복구·감사 통과 유지
+  }
   u.platform_role = 'user';
 }
 
@@ -62,4 +84,4 @@ function restoreForPlatformSurface(req) {
   if (req && req.user && req.user.platform_staff === true) req.user.platform_role = 'platform_admin';
 }
 
-module.exports = { isPlatformSurface, isPlatformStaff, realPlatformRole, bypass, settleRequestRole, restoreForPlatformSurface };
+module.exports = { requestBusinessIds, isPlatformSurface, isPlatformStaff, realPlatformRole, bypass, settleRequestRole, restoreForPlatformSurface };

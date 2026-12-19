@@ -136,8 +136,12 @@ paths:
 >   - 명단의 활성 사람이 0이면 활성 대표(아무도 못 보는 메일함 없음). 새 공용 메일함·개인→공용 전환은 «연결한 사람 1명» 으로 시작(`startAsList`).
 >   - **빼면 내려간다** — `setViewers` 한 트랜잭션에서 그 사람의 이 메일함 답변 담당·보는 중·쓰는 중을 내리고, 책임자가 빠지면 비운다. 읽음·팔로우 행은 남긴다. 확인창 숫자 = `removalImpact`(미리보기 수 = 저장 수, ④).
 >   - 책임자·답변 담당은 명단 안에서만(`not_a_viewer` · `assignee_cannot_see_mail`). FAQ 재료(`emailFaqCluster`)는 «모든 멤버» 메일함만.
+>   - **메일 제목을 싣는 다른 자료도 같은 선** (2026-12-19 Fable 게이트 FAIL 차단 2) — 답변 업무(«메일 답변: 제목»)는 «고른 사람만» 메일함이면 «나만 보기»(L1, 개인 메일함과 같은 규칙 · `mailViewers.isClosedAccount`) ·
+>     명단을 저장하면 `mailReplyTask.afterViewersChanged` 가 그 메일함 답변 업무를 L1 로 좁히고(넓히지 않는다) 빠진 사람이 담당인 열린 답변 업무의 담당을 비운다(답변 담당 정본 = 업무) ·
+>     업무 상세 출처 링크(`routes/tasks.js buildSourceRef`)는 그 메일함을 볼 수 있는 사람에게만 · «답장 없음» 팔로우 알림은 보내기 직전 `viewerIdsOf` 교집합(`mailFollowUpCron`).
+>     메일 제목을 내보내는 새 자료를 만들면 이 넷과 같은 판정을 단다. 남은 것(Fable 비차단): 옛 FAQ 제안·후보 등록 업무·AI 고객 요약·연결 업무 조회·명단 밖 새 초안.
 >   - **첨부 판정은 Q file 지름길보다 앞**(올린 사람 = 대표로 저장된다 — 뒤에 두면 명단 밖 대표가 본다). 목록 조각은 «고른 사람만» 메일함에서 출발하는 묶인 부분 질의(GROUP BY 로 한 번만 계산 — 파일마다 거슬러 오르면 6배 느렸다).
 >   - ★ SQL 에서 `owner_user_id = :me` 대신 `<=>` — 공용 메일함은 NULL 이라 `NOT(…)` 으로 감싼 첨부 판정이 통째로 열렸다(실측).
 >   - 화면: 설정 카드 `MailViewersSection`(책임자 칸 바로 위 · 빼기·넓히기 확인창) · 신호 `mail:updated {viewers_changed}` → Q mail 은 기존 신호 처리로 다시 읽는다.
 >   - API `routes/email_account_viewers.js`(GET · POST preview · PUT) · 운영 `migrate-mail-viewers.js`(배포 슬롯, 코드보다 먼저).
->   - 회귀 `node dev-backend/scripts/checks/mail-viewers.js`(25 · 대조군 포함) · `--suite mailviewers`(3폭 · MV_CONTROL=1).
+>   - 회귀 `node dev-backend/scripts/checks/mail-viewers.js`(30 · 대조군 포함 · A5 답변 업무) · `--suite mailviewers`(3폭 · MV_CONTROL=1).

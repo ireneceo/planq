@@ -80,11 +80,18 @@ router.put('/:businessId/email-accounts/:id/viewers', authenticateToken, checkBu
     if (p.error) return errorResponse(res, p.error, 400);
     const before = { mode: acc.viewer_mode || 'all', user_ids: (await MV.storedViewers(acc)).map((v) => v.user_id) };
     const r = await MV.setViewers({ account: acc, mode: p.mode, userIds: p.ids, actorId: req.user.id });
+    // 답변 업무 맞추기 — «고른 사람만» 이면 «나만 보기»로 · 빠진 사람이 담당인 열린 답변 업무는 담당 비움(services/mailReplyTask)
+    const fresh = await EmailAccount.findByPk(acc.id, { attributes: ['id', 'business_id', 'owner_user_id', 'viewer_mode', 'responsible_user_id'] });
+    const tasksFix = await require('../services/mailReplyTask').afterViewersChanged({
+      actor: { kind: 'user', userId: req.user.id, onBehalfOfUserId: null, platformRole: req.user.platform_role || null, req },
+      account: fresh, removedIds: r.removed.map((x) => x.user_id),
+    });
+    if (tasksFix.errors.length) console.warn('[email_account_viewers] reply tasks', tasksFix.errors.join(','));
     await createAuditLog({
       userId: req.user.id, businessId: acc.business_id,
       action: 'email_account.viewers', targetType: 'EmailAccount', targetId: acc.id,
       oldValue: before,
-      newValue: { mode: p.mode, user_ids: p.ids, cleared: r.cleared, removed_user_ids: r.removed.map((x) => x.user_id) },
+      newValue: { mode: p.mode, user_ids: p.ids, cleared: r.cleared, removed_user_ids: r.removed.map((x) => x.user_id), reply_tasks: { narrowed: tasksFix.narrowed, unassigned: tasksFix.unassigned } },
     });
     broadcastMail(req, acc.business_id, 'mail:updated', { viewers_changed: true });
     return successResponse(res, { mode: r.mode, cleared: r.cleared, removed: r.removed });

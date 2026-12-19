@@ -157,9 +157,21 @@ async function runMailFollowUpCron(now = new Date(), ioApp = null) {
     if (!followersOf.has(r.thread_id)) followersOf.set(r.thread_id, []);
     followersOf.get(r.thread_id).push(r.user_id);
   }
+  // 팔로우한 사람 ∩ 지금 그 메일함을 볼 수 있는 사람 — 명단에서 빠져도 팔로우 행은 남으므로(설계 §2.1) 보내기 직전에 거른다
+  //   (2026-12-19 Fable 게이트 비차단 1 — 제목·상대 주소가 명단 밖 사람에게 가던 길). 판정은 mailViewers 한 곳.
+  const viewersByAccount = new Map();
+  {
+    const { EmailAccount } = require('../models');
+    const accIds = [...new Set(dueItems.map((it) => it.thread.account_id))];
+    const accs = await EmailAccount.findAll({ where: { id: accIds }, attributes: ['id', 'business_id', 'owner_user_id', 'viewer_mode'], raw: true });
+    const MV = require('./mailViewers');
+    for (const a of accs) viewersByAccount.set(a.id, new Set((await MV.viewerIdsOf(a.business_id, a)).map((v) => Number(v.user_id))));
+  }
   const byUser = new Map();   // key: `${userId}:${businessId}` → { userId, businessId, items: [] }
   for (const it of dueItems) {
+    const canSee = viewersByAccount.get(it.thread.account_id) || new Set();
     for (const userId of followersOf.get(it.thread.id) || []) {
+      if (!canSee.has(Number(userId))) continue;
       const key = `${userId}:${it.thread.business_id}`;
       if (!byUser.has(key)) byUser.set(key, { userId, businessId: it.thread.business_id, items: [] });
       byUser.get(key).items.push(it);

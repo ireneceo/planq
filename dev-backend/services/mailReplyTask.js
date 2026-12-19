@@ -100,8 +100,9 @@ async function assignReply({ actor, businessId, thread, account, userId }) {
     createdVia: 'mail_reply',
     // 남에게 맡긴 메일 답변은 지금처럼 요청이다(2026-11-18 Fable §4-6 — 명시 true. 기본은 배정 업무).
     asRequest: true,
-    // 개인 메일 계정 = «나만 보기»(개인 메일 제목이 팀 업무 목록에 나가지 않게). 담당도 주인뿐이다(위 canSeeAccount).
-    ...(account.owner_user_id ? { vlevel: 'L1' } : {}),
+    // 개인 메일 계정 · «고른 사람만» 공용 메일함 = «나만 보기»(메일 제목이 볼 수 없는 사람의 업무 목록·검색에 나가지 않게 —
+    //   2026-12-19 Fable 게이트 FAIL 차단 2). 이름 박힌 사람(만든 사람·담당)은 둘 다 이 메일함을 볼 수 있는 사람이다(위 canSeeAccount).
+    ...((await require('./mailViewers').isClosedAccount(account)) ? { vlevel: 'L1' } : {}),
   };
   // 요청자 자동 컨펌자는 붙이지 않는다 — 답장이 곧 결과물이라 답장하면 닫힌다(Fable 결정 · task_actions opts.autoReviewer).
   const createOpts = { autoReviewer: false };
@@ -116,6 +117,54 @@ async function assignReply({ actor, businessId, thread, account, userId }) {
   const { EmailThread } = require('../models');
   await EmailThread.update({ reply_task_id: task.id }, { where: { id: thread.id, business_id: businessId } });
   return { ok: true, data: { assignee_user_id: target, task_id: task.id, task_created: true } };
+}
+
+/**
+ * 메일함 «볼 수 있는 사람» 이 바뀐 뒤 답변 업무를 맞춘다 — routes/email_account_viewers PUT 이 setViewers 다음에 부른다.
+ *   ① «고른 사람만» 이면 이 메일함 답변 업무를 «나만 보기»(L1)로 좁힌다(넓히지 않는다 — 'all' 로 돌려도 그대로).
+ *      업무 목록·통합 검색이 «메일 답변: <메일 제목>» 을 명단 밖 사람에게 보여 주던 것(Fable 게이트 FAIL 차단 2).
+ *   ② 빠진 사람이 담당인 열린 답변 업무는 담당을 비운다 — 답변 담당의 정본은 업무다(setViewers 가 메일 거울만 내리면
+ *      업무 담당이 남아 제목이 계속 보이고 두 값이 갈라진다). 지정·해제와 같은 문(assignReply userId:null)을 쓴다.
+ * @returns {{ narrowed:number, unassigned:number, errors:string[] }}
+ */
+async function afterViewersChanged({ actor, account, removedIds = [] }) {
+  const { EmailThread, Task } = require('../models');
+  const { Op } = require('sequelize');
+  const out = { narrowed: 0, unassigned: 0, errors: [] };
+  const threads = await EmailThread.findAll({
+    where: { account_id: account.id, business_id: account.business_id, reply_task_id: { [Op.ne]: null } },
+    attributes: ['id', 'business_id', 'account_id', 'reply_task_id', 'subject', 'client_id', 'project_id', 'last_inbound_message_id'],
+  });
+  if (!threads.length) return out;
+  const removed = new Set(removedIds.map(Number));
+  // ② 먼저 — 담당 해제 뒤 ① 에서 좁힌다(해제가 실패해도 좁히기는 한다)
+  if (removed.size) {
+    const tasks = await Task.findAll({ where: { id: threads.map((t) => t.reply_task_id), business_id: account.business_id }, attributes: ['id', 'assignee_id'] });
+    const byId = new Map(tasks.map((t) => [t.id, t]));
+    for (const th of threads) {
+      const task = byId.get(th.reply_task_id);
+      if (!task || !removed.has(Number(task.assignee_id))) continue;
+      if (!(await openReplyTask(th))) continue;   // 끝난 답변 업무는 그대로(이력)
+      const r = await assignReply({ actor, businessId: account.business_id, thread: th, account, userId: null });
+      if (r.ok) out.unassigned += 1; else out.errors.push(`${th.id}:${r.code}`);
+    }
+  }
+  if (await require('./mailViewers').isClosedAccount(account)) {
+    const wide = await Task.findAll({ where: { id: threads.map((t) => t.reply_task_id), business_id: account.business_id, vlevel: { [Op.ne]: 'L1' } } });
+    const io = require('./taskTransition').getIO();
+    for (const task of wide) {
+      await task.update({ vlevel: 'L1', target_member_ids: null });   // 행 단위 — 모델 훅을 탄다
+      out.narrowed += 1;
+      if (io) {
+        try {
+          const { serializeTaskForBroadcast } = require('./taskBroadcast');
+          const payload = (await serializeTaskForBroadcast(task.id, task.business_id)) || task.toJSON();
+          await require('./taskRoom').emitTask(io, 'task:updated', payload, { businessId: task.business_id, projectId: task.project_id });   // 못 보게 된 사람 화면에서는 지운다
+        } catch (e) { console.warn('[mailReplyTask] emit', e.message); }
+      }
+    }
+  }
+  return out;
 }
 
 /** 업무 쪽에서 담당이 바뀌면 메일 거울을 맞춘다 — task_actions.afterAssigneeChange 가 부른다. */
@@ -168,4 +217,5 @@ async function onReplyNotNeeded({ thread, actorUserId, platformRole = null, reas
   return r.ok ? 'canceled' : null;
 }
 
-module.exports = { assignReply, mirrorAssigneeFromTask, onReplySent, onReplyNotNeeded, canSeeAccount, openReplyTask };
+module.exports = {
+  afterViewersChanged, assignReply, mirrorAssigneeFromTask, onReplySent, onReplyNotNeeded, canSeeAccount, openReplyTask };

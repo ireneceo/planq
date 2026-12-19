@@ -52,6 +52,12 @@ async function threadIds(u) {
   const owner = await login('owner');
   const m1 = await login('member');
   const m2 = await login('member2');
+  // 명단을 «고른 사람만» 으로 저장하면 이 메일함 답변 업무가 L1 로 좁혀지고 빠진 사람 담당이 풀린다(afterViewersChanged) —
+  //   A2·A5 둘 다 그렇게 하므로 맨 처음 상태를 잡아 두고 맨 끝에 되돌린다(시험이 시험 데이터를 바꿔 두지 않게).
+  const replyTasks0 = await M.Task.findAll({
+    where: { id: (await M.EmailThread.findAll({ where: { account_id: ACC }, attributes: ['reply_task_id'], raw: true })).map((r) => r.reply_task_id).filter(Boolean) },
+    attributes: ['id', 'vlevel', 'assignee_id', 'target_member_ids'], raw: true,
+  });
   const acc0 = await M.EmailAccount.findByPk(ACC, { raw: true });
   const rows0 = await M.EmailAccountViewer.findAll({ where: { email_account_id: ACC }, raw: true });
   const thread = await M.EmailThread.findOne({ where: { business_id: WS, account_id: ACC }, order: [['id', 'DESC']], raw: true });
@@ -156,6 +162,53 @@ async function threadIds(u) {
     for (const r of rows3) await M.EmailAccountViewer.create(r);
   }
   check('A3-3 되돌리면 owner 다시 내려받기 200(대조군)', (await dl(owner)) === 200);
+
+  // ── A5 답변 업무 — «메일 답변: <제목>» 이 명단 밖으로 나가지 않는다 (2026-12-19 Fable 게이트 FAIL 차단 2) ──
+  //   647 의 답변 업무 7825 에 member2 를 담당으로 두고 명단 [owner, member1] 로 바꾼다 → L1 로 좁혀지고 담당이 비고 member2 검색·상세에서 사라진다.
+  //   출처 링크: member2 가 만든 일반 업무에 그 메일을 붙여 두면 명단 밖일 때 source_ref 가 비고, 명단 안 member1 에게는 보인다.
+  const th5 = await M.EmailThread.findOne({ where: { account_id: ACC, reply_task_id: { [require('sequelize').Op.ne]: null } } });
+  const task5 = th5 && await M.Task.findByPk(th5.reply_task_id);
+  if (!task5) { check('A5 준비 — 647 에 답변 업무가 있다', false); } else {
+    const snap = replyTasks0.find((t) => t.id === task5.id) || task5;
+    const t0 = { vlevel: snap.vlevel, assignee_id: snap.assignee_id, target_member_ids: snap.target_member_ids };
+    await M.Task.update({ vlevel: t0.vlevel, target_member_ids: t0.target_member_ids }, { where: { id: task5.id }, hooks: false });   // A2 가 좁혀 둔 것을 시작점으로 되돌림
+    const acc5 = await M.EmailAccount.findByPk(ACC, { raw: true });
+    const rows5 = await M.EmailAccountViewer.findAll({ where: { email_account_id: ACC }, raw: true });
+    const parts5 = await M.EmailThreadParticipant.findAll({ where: { thread_id: th5.id }, raw: true });
+    const q5 = encodeURIComponent('책임자 시험');
+    const searchHas = async (u, id) => { const [, d] = await api(u.tok, 'GET', `/api/search?business_id=${WS}&q=${q5}&limit=30`); return (((d && d.data) || {}).tasks || []).some((t) => t.id === id); };
+    let mine = null;
+    try {
+      await M.Task.update({ assignee_id: m2.id }, { where: { id: task5.id }, hooks: false });
+      const [cs, cj] = await api(m2.tok, 'POST', '/api/tasks', { business_id: WS, title: `[확인용] 메일 출처 검사 ${Date.now().toString(36).slice(-4)}`, assignee_id: m2.id });
+      mine = cj && cj.data && (cj.data.id || (cj.data.task && cj.data.task.id));
+      if (mine) await M.Task.update({ email_thread_id: th5.id }, { where: { id: mine }, hooks: false });
+      const src = async (u) => { const [st, d] = await api(u.tok, 'GET', `/api/tasks/${mine}/detail`); return st === 200 ? ((d.data || {}).source_ref || null) : `http${st}`; };
+      check('A5-0 대조 시작점(«모든 멤버») — member2 검색에 답변 업무 · 출처 링크 email', await searchHas(m2, task5.id) && (await src(m2) || {}).type === 'email', { cs, mine });
+      const [ps] = await api(owner.tok, 'PUT', P(`/email-accounts/${ACC}/viewers`), { mode: 'list', user_ids: [owner.id, m1.id] });
+      await task5.reload();
+      check('A5-1 명단 저장 → 답변 업무 «나만 보기»(L1) · 빠진 member2 담당 해제', ps === 200 && task5.vlevel === 'L1' && task5.assignee_id === null, { ps, vlevel: task5.vlevel, assignee: task5.assignee_id });
+      const [d2] = await api(m2.tok, 'GET', `/api/tasks/${task5.id}/detail`);
+      check('A5-2 member2 — 통합 검색에 없음 · 상세 403/404', !(await searchHas(m2, task5.id)) && (d2 === 403 || d2 === 404), { d2 });
+      check('A5-3 member2 자기 업무의 출처 링크 = 없음(메일 제목 안 나감)', (await src(m2)) === null, { s: await src(m2) });
+      check('A5-4 명단 안 member1 — 같은 업무의 출처 링크 email(대조군)', (await src(m1) || {}).type === 'email');
+    } finally {
+      await M.EmailAccount.update({ viewer_mode: acc5.viewer_mode, responsible_user_id: acc5.responsible_user_id }, { where: { id: ACC } });
+      await M.EmailAccountViewer.destroy({ where: { email_account_id: ACC } });
+      for (const r of rows5) await M.EmailAccountViewer.create(r);
+      // 담당 해제(reassign) 뒤에 늦게 끝나는 저장이 있어 바로 되돌리면 덮인다 — 잠깐 기다렸다가 되돌리고 읽어서 확인한다
+      await new Promise((r) => setTimeout(r, 3000));
+      await M.Task.update(t0, { where: { id: task5.id }, hooks: false });
+      const back = await M.Task.findByPk(task5.id, { attributes: ['vlevel', 'assignee_id'], raw: true });
+      if (back.vlevel !== t0.vlevel || back.assignee_id !== t0.assignee_id) console.warn('[mail-viewers] 7825 되돌리기 어긋남', back, t0);
+      await M.EmailThreadParticipant.destroy({ where: { thread_id: th5.id } });
+      for (const r of parts5) await M.EmailThreadParticipant.create(r);
+      if (mine) await M.Task.destroy({ where: { id: mine } });
+    }
+  }
+
+  await new Promise((r) => setTimeout(r, 2000));
+  for (const t of replyTasks0) await M.Task.update({ vlevel: t.vlevel, assignee_id: t.assignee_id, target_member_ids: t.target_member_ids }, { where: { id: t.id }, hooks: false });
 
   console.log(`\n결과: PASS ${pass} / FAIL ${fail}`);
   process.exit(fail ? 1 : 0);
