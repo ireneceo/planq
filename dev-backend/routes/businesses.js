@@ -1263,7 +1263,7 @@ router.patch('/:id/members/:memberId/default-role', authenticateToken, async (re
   } catch (err) { next(err); }
 });
 
-// ─── PATCH /api/businesses/:id/members/:memberId/role — 역할 변경 (owner ↔ member) ───
+// ─── PATCH /api/businesses/:id/members/:memberId/role — 역할 변경 (owner ↔ member · owner → admin 내려놓기) ───
 router.patch('/:id/members/:memberId/role', authenticateToken, async (req, res, next) => {
   const { sequelize } = require('../config/database');
   const t = await sequelize.transaction();
@@ -1285,13 +1285,18 @@ router.patch('/:id/members/:memberId/role', authenticateToken, async (req, res, 
     if (member.role === 'ai') { await t.rollback(); return errorResponse(res, 'ai_role_locked', 400); }
 
     const nextRole = req.body?.role;
-    if (!['owner', 'member'].includes(nextRole)) { await t.rollback(); return errorResponse(res, 'invalid_role', 400); }
+    if (!['owner', 'member', 'admin'].includes(nextRole)) { await t.rollback(); return errorResponse(res, 'invalid_role', 400); }
     if (member.role === nextRole) { await t.rollback(); return successResponse(res, member.toJSON()); }
+    // admin 은 «오너를 내려놓기» 로만 받는다(owner→admin · 2026-12-19 Irene «오너가 자신을 오너에서 강등»).
+    //   멤버→관리자 임명은 PUT /:businessId/members/:userId/role 문이 따로 맡는다(이 문을 우회 임명 길로 쓰지 않게).
+    if (nextRole === 'admin' && member.role !== 'owner') { await t.rollback(); return errorResponse(res, 'invalid_role', 400); }
 
     // 마지막 오너 강등 방지 (FOR UPDATE 잠금으로 race 방어)
-    if (member.role === 'owner' && nextRole === 'member') {
+    //   ★ 내보낸(removed_at)·대기(user_id 없음) 행은 세지 않는다 — 내보낸 옛 공동 오너 행이 role 'owner' 로 남아
+    //     «다른 오너가 있다» 로 읽히면 유일한 활성 오너가 스스로 내려가 오너 0명이 됐다(자기 강등을 열며 막음).
+    if (member.role === 'owner' && nextRole !== 'owner') {
       const otherOwners = await BusinessMember.count({
-        where: { business_id: businessId, role: 'owner', id: { [require('sequelize').Op.ne]: member.id } },
+        where: { business_id: businessId, role: 'owner', removed_at: null, user_id: { [require('sequelize').Op.ne]: null }, id: { [require('sequelize').Op.ne]: member.id } },
         transaction: t, lock: t.LOCK.UPDATE,
       });
       if (otherOwners === 0) { await t.rollback(); return errorResponse(res, 'last_owner_protection', 409); }
@@ -1357,7 +1362,7 @@ router.delete('/:id/members/:memberId', authenticateToken, async (req, res, next
     // 마지막 오너 제거 금지 (FOR UPDATE 로 동시 강등/제거 race 방어)
     if (member.role === 'owner') {
       const otherOwners = await BusinessMember.count({
-        where: { business_id: businessId, role: 'owner', id: { [require('sequelize').Op.ne]: member.id } },
+        where: { business_id: businessId, role: 'owner', removed_at: null, user_id: { [require('sequelize').Op.ne]: null }, id: { [require('sequelize').Op.ne]: member.id } },
         transaction: t, lock: t.LOCK.UPDATE,
       });
       if (otherOwners === 0) { await t.rollback(); return errorResponse(res, 'last_owner_protection', 409); }
@@ -1461,7 +1466,11 @@ router.post('/:id/transfer-ownership', authenticateToken, async (req, res, next)
       oldValue: { owner_id: prevOwnerId }, newValue: { owner_id: toUserId },
     });
     const io = req.app.get('io');
-    if (io) io.to(`business:${businessId}`).emit('business:updated', { id: businessId, owner_id: toUserId });
+    if (io) {
+      io.to(`business:${businessId}`).emit('business:updated', { id: businessId, owner_id: toUserId });
+      // 두 사람의 역할이 바뀌었다 — 멤버 목록·권한 표가 다시 읽게(PATCH role 과 같은 신호)
+      io.to(`business:${businessId}`).emit('member:updated', { user_id: toUserId, business_id: businessId });
+    }
     return successResponse(res, { business_id: businessId, owner_id: toUserId, prev_owner_id: prevOwnerId });
   } catch (err) { await t.rollback().catch(() => {}); next(err); }
 });

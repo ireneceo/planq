@@ -684,7 +684,7 @@
       "removeConfirm": "이 멤버를 워크스페이스에서 제거합니다. 과거 업무 이력은 보존됩니다.",
       "leaveConfirm": "이 워크스페이스에서 나가시겠습니까? 과거 업무 이력은 보존됩니다.",
       "cancelInviteConfirm": "이 초대를 취소할까요? 초대 링크가 무효화됩니다.",
-      "errLastOwner": "마지막 관리자는 제거·강등할 수 없습니다. 먼저 다른 멤버를 관리자로 지정해 주세요.",
+      "errLastOwner": "마지막 오너는 내리거나 내보낼 수 없습니다. 먼저 다른 사람에게 소유권을 넘겨 주세요.",
       "errForbidden": "제거 권한이 없습니다.",
       "transferLabel": "소유권",
       "transferBtn": "소유권 이전",
@@ -705,7 +705,12 @@
       "unassigned": "미배정",
       "teamLead": "팀장",
       "payrollContracts": "계약 이력 보기",
-      "title": "멤버 상세"
+      "title": "멤버 상세",
+      "selfTransferLabel": "소유권 넘기기",
+      "selfTransferPick": "받을 사람 고르기",
+      "selfTransferNone": "넘겨받을 멤버가 없습니다. 먼저 멤버를 초대해 주세요.",
+      "selfTransferConfirm": "{{name}} 님에게 워크스페이스 소유권을 넘깁니다. 나는 관리자(admin)로 바뀌고, 이후 오너 전용 작업(재무·삭제 등)은 {{name}} 님이 하게 됩니다. 되돌리려면 새 오너가 다시 넘겨야 합니다.",
+      "leaveSoleOwner": "유일한 오너는 나갈 수 없습니다. 먼저 위에서 소유권을 넘겨 주세요."
     },
     "roleOwner": "오너",
     "roleAdmin": "관리자",
@@ -1380,7 +1385,11 @@
     "demoteOwnerTitle": "공동 오너를 멤버로",
     "demoteOwner": "{{name}} 의 오너 권한을 거두고 멤버로 바꿀까요? 재무·삭제 같은 오너 전용 작업을 더 할 수 없습니다.",
     "sectionTitle": "권한",
-    "openTable": "전체 권한 표"
+    "openTable": "전체 권한 표",
+    "demoteSelfBtn": "오너 내려놓기",
+    "demoteSelfTitle": "오너 내려놓기",
+    "demoteSelf": "내 오너 권한을 내려놓고 관리자로 바뀝니다. 재무·삭제 같은 오너 전용 작업을 더 할 수 없고, 되돌리려면 다른 오너가 다시 오너로 지정해야 합니다.",
+    "soleOwnerHint": "내가 이 워크스페이스의 유일한 오너입니다. 오너를 내려놓으려면 아래 «소유권 넘기기» 로 다른 사람에게 먼저 넘겨 주세요."
   },
   "wsDeletion": {
     "title": "워크스페이스 삭제",

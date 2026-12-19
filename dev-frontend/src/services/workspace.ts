@@ -150,7 +150,8 @@ export async function inviteMembersBulk(id: number, payload: BulkInvitePayload):
   return { status: r.status, ...(j.data || {}), results: j.data?.results || [] };
 }
 
-export async function updateMemberRole(id: number, memberId: number, role: 'owner' | 'member'): Promise<WorkspaceMember> {
+// role 'admin' 은 오너가 «오너 내려놓기» 할 때만(owner→admin) — 서버가 그 외엔 400
+export async function updateMemberRole(id: number, memberId: number, role: 'owner' | 'member' | 'admin'): Promise<WorkspaceMember> {
   return unwrap(await apiFetch(`/api/businesses/${id}/members/${memberId}/role`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },

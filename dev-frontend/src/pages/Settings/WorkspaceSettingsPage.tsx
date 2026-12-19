@@ -461,6 +461,8 @@ const ConfirmBox = styled.div`
 `;
 const ConfirmText = styled.div`font-size: 0.75rem; color: #7F1D1D; line-height: 1.5;`;
 const ConfirmRow = styled.div`display: flex; gap: 6px; justify-content: flex-end;`;
+const SelfTransferRow = styled.div`display: flex; align-items: center; gap: 8px; padding-bottom: 6px;`;
+const SelfTransferPick = styled.div`flex: 1; min-width: 0;`;
 
 const ErrorBanner = styled.div`
   background: #fff1f2;
@@ -632,6 +634,9 @@ export default function WorkspaceSettingsPage() {
   const [memberError, setMemberError] = useState<string | null>(null);
   const [confirmRemoveId, setConfirmRemoveId] = useState<number | null>(null);
   const [confirmTransferId, setConfirmTransferId] = useState<number | null>(null);  // 소유권 이전 확인
+  // 내 상세에서 넘기기(내가 유일한 오너일 때) — 받을 사람 · 확인 열림 (2026-12-19 Irene «오너가 없으면 다른 오너에게 넘기면 되지»)
+  const [selfTransferTo, setSelfTransferTo] = useState<number | null>(null);
+  const [selfTransferConfirm, setSelfTransferConfirm] = useState(false);
 
   // 워크스페이스 소유권 이전 — owner 만. 대상 멤버가 owner 가 되고 현 owner 는 admin 강등.
   const handleTransferOwnership = async (targetUserId: number) => {
@@ -652,7 +657,10 @@ export default function WorkspaceSettingsPage() {
       const fresh = await listMembers(businessId);
       setMembers(fresh);
       setConfirmTransferId(null);
+      setSelfTransferTo(null); setSelfTransferConfirm(false);
       openMember(null);
+      // 내 역할이 오너 → 관리자로 바뀌었다 — 사이드바·설정 탭이 새로고침 없이 새 역할로
+      await refreshUser();
     } catch (err: unknown) {
       setMemberError(mapApiError(err, tErr));
     } finally { setMemberBusy(false); }
@@ -1718,6 +1726,12 @@ export default function WorkspaceSettingsPage() {
             const target = members.find((m) => m.id === selectedMemberId);
             if (!target) return null;
             const isSelf = target.user_id != null && String(target.user_id) === String(user?.id);
+            // 내가 유일한 (활성) 오너 — 내려놓기·나가기 대신 «소유권 넘기기» 를 보인다. 서버 마지막 오너 보호(409)와 같은 술어
+            const soleOwnerSelf = isSelf && String(target.role) === 'owner' && user?.business_role === 'owner'
+              && !members.some((m) => m.id !== target.id && m.user_id && String(m.role) === 'owner');
+            const selfTransferOpts = soleOwnerSelf
+              ? handoverCandidates.filter((c) => String(c.user_id) !== String(user?.id)).map((c) => ({ value: c.user_id, label: c.name }))
+              : [];
             const canEditHours = isSelf || isAdmin;
             const isPending = !target.user_id && !!target.invite_email;
             const u = target.user;
@@ -1925,7 +1939,7 @@ export default function WorkspaceSettingsPage() {
                         <DrawerSectionTitle>{t('memberPerm.sectionTitle', '권한')}</DrawerSectionTitle>
                         <MemberPermissionPanel key={target.id} businessId={businessId} userId={Number(target.user_id)} memberRowId={target.id}
                           name={targetName} canEdit={isWsAdmin} actorIsOwner={user?.business_role === 'owner'} isSelf={isSelf}
-                          onRoleChanged={async () => { setMembers(await listMembers(businessId)); }} />
+                          onRoleChanged={async () => { setMembers(await listMembers(businessId)); if (isSelf) await refreshUser(); }} />
                         {isWsAdmin && (
                           <PermTableLink type="button" onClick={() => navigate('/business/settings/permissions')}>
                             {t('memberPerm.openTable', '전체 권한 표')} →
@@ -1940,6 +1954,51 @@ export default function WorkspaceSettingsPage() {
                         <DrawerSectionTitle>{t('members.drawer.danger', 'Danger Zone')}</DrawerSectionTitle>
 
                         {memberError && <DangerError>{memberError}</DangerError>}
+
+                        {/* 소유권 넘기기 — 내 상세 · 내가 유일한 오너일 때(다른 오너가 있으면 권한 절의 «오너 내려놓기»). 서버 문은 아래 «소유권 이전» 과 같다 */}
+                        {soleOwnerSelf && (
+                          <>
+                            <DangerRow>
+                              <DangerRowLabel>{t('members.drawer.selfTransferLabel', '소유권 넘기기')}</DangerRowLabel>
+                            </DangerRow>
+                            <SelfTransferRow>
+                              <SelfTransferPick>
+                                <PlanQSelect
+                                  size="sm"
+                                  placeholder={t('members.drawer.selfTransferPick', '받을 사람 고르기') as string}
+                                  value={selfTransferOpts.find((o) => o.value === selfTransferTo) || null}
+                                  onChange={(opt) => { setSelfTransferTo((opt as { value: number } | null)?.value ?? null); setSelfTransferConfirm(false); }}
+                                  options={selfTransferOpts}
+                                  isDisabled={memberBusy || selfTransferOpts.length === 0}
+                                />
+                              </SelfTransferPick>
+                              <DangerBtn type="button" data-testid="member-self-transfer" disabled={memberBusy || !selfTransferTo} onClick={() => setSelfTransferConfirm(true)}>
+                                {t('members.drawer.transferBtn', '소유권 이전')}
+                              </DangerBtn>
+                            </SelfTransferRow>
+                            {selfTransferOpts.length === 0 && (
+                              <DrawerSectionHint>{t('members.drawer.selfTransferNone', '넘겨받을 멤버가 없습니다. 먼저 멤버를 초대해 주세요.')}</DrawerSectionHint>
+                            )}
+                            {selfTransferConfirm && selfTransferTo && (
+                              <ConfirmBox>
+                                <ConfirmText>
+                                  {t('members.drawer.selfTransferConfirm', {
+                                    name: selfTransferOpts.find((o) => o.value === selfTransferTo)?.label || '',
+                                    defaultValue: '{{name}} 님에게 워크스페이스 소유권을 넘깁니다. 나는 관리자(admin)로 바뀌고, 이후 오너 전용 작업(재무·삭제 등)은 {{name}} 님이 하게 됩니다. 되돌리려면 새 오너가 다시 넘겨야 합니다.',
+                                  })}
+                                </ConfirmText>
+                                <ConfirmRow>
+                                  <InviteCancel type="button" onClick={() => setSelfTransferConfirm(false)}>
+                                    {t('members.inviteCancel', '취소')}
+                                  </InviteCancel>
+                                  <DangerBtn type="button" disabled={memberBusy} onClick={() => handleTransferOwnership(selfTransferTo)}>
+                                    {memberBusy ? t('members.drawer.transferring', '이전 중...') : t('members.drawer.transferBtn', '소유권 이전')}
+                                  </DangerBtn>
+                                </ConfirmRow>
+                              </ConfirmBox>
+                            )}
+                          </>
+                        )}
 
                         {/* 제거 / 나가기 / 초대 취소 */}
                         {/* 소유권 이전 — 현재 owner 가, 대상(owner 아닌 활성 human 멤버)에게 넘김 */}
@@ -1976,7 +2035,7 @@ export default function WorkspaceSettingsPage() {
                                 ? t('members.drawer.leaveLabel', '워크스페이스')
                                 : t('members.drawer.removeLabel', '멤버')}
                           </DangerRowLabel>
-                          <DangerBtn type="button" disabled={memberBusy} onClick={() => setConfirmRemoveId(target.id)}>
+                          <DangerBtn type="button" disabled={memberBusy || soleOwnerSelf} onClick={() => setConfirmRemoveId(target.id)}>
                             {isPending
                               ? t('members.drawer.cancelInvite', '초대 취소')
                               : isSelf
@@ -1984,6 +2043,10 @@ export default function WorkspaceSettingsPage() {
                                 : t('members.drawer.remove', '멤버 제거')}
                           </DangerBtn>
                         </DangerRow>
+
+                        {soleOwnerSelf && (
+                          <DrawerSectionHint>{t('members.drawer.leaveSoleOwner', '유일한 오너는 나갈 수 없습니다. 먼저 위에서 소유권을 넘겨 주세요.')}</DrawerSectionHint>
+                        )}
 
                         {confirmRemoveId === target.id && !isPending && !isSelf && businessId && (
                           // 남은 일 넘기기 — 퇴사 인수인계(docs/ORG_STAGE0_DESIGN.md). 남은 일이 없으면 종전 확인 그대로 그린다

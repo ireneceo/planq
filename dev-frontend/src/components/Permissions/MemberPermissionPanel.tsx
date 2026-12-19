@@ -7,6 +7,9 @@
 // 역할: 멤버 ↔ 관리자(admin)는 표와 같은 문(PUT role). 옛 상세의 «관리자» 옵션은 값이 owner 라 확인 없이 소유자 권한을
 //   붙였다 — 임명 방향은 없앴고(소유권은 «소유권 이전» 하나), 이미 오너가 둘인 워크스페이스의 공동 오너를 멤버로 내리는 길만
 //   오너에게 남긴다(PATCH owner→member · 마지막 오너 보호 409 그대로).
+// 2026-12-19 Irene «오너가 자신을 오너에서 강등시킬 수 있어야 해. 오너가 없으면 다른 오너에게 넘기면 되지» —
+//   본인 상세: 다른 오너가 있으면 «오너 내려놓기»(PATCH owner→admin — 양도와 같은 결과) · 내가 유일한 오너면 내려놓기 대신
+//   «Danger Zone › 소유권 넘기기» 로 안내한다(그 문은 WorkspaceSettingsPage).
 import React, { useCallback, useEffect, useState } from 'react';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
@@ -39,13 +42,15 @@ const MemberPermissionPanel: React.FC<Props> = ({ businessId, userId, memberRowI
   const [defaults, setDefaults] = useState<Record<MenuKey, PermissionLevel> | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [savedKey, setSavedKey] = useState<string | null>(null);
-  const [confirm, setConfirm] = useState<null | 'promote' | 'demote' | 'demoteOwner'>(null);
+  const [confirm, setConfirm] = useState<null | 'promote' | 'demote' | 'demoteOwner' | 'demoteSelf'>(null);
+  const [otherOwnerCount, setOtherOwnerCount] = useState(0);
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
     try {
       const r = await listMembersPermissions(businessId);
       setRow(r.members.find((m) => Number(m.user_id) === Number(userId)) || null);
+      setOtherOwnerCount(r.members.filter((m) => m.role === 'owner' && m.user_id && Number(m.user_id) !== Number(userId)).length);
       setDefaults(r.member_defaults || null);
       setError(null);
     } catch (e) { setError((e as Error).message); }
@@ -82,13 +87,14 @@ const MemberPermissionPanel: React.FC<Props> = ({ businessId, userId, memberRowI
     setBusy(true);
     try {
       if (kind === 'demoteOwner') await updateOwnerRole(businessId, memberRowId, 'member');
+      else if (kind === 'demoteSelf') await updateOwnerRole(businessId, memberRowId, 'admin');
       else await updateMemberRole(businessId, userId, kind === 'promote' ? 'admin' : 'member');
       await load();
       emitPermissionsChanged(businessId);
       onRoleChanged?.();
     } catch (e) {
       const msg = (e as Error).message || '';
-      setError(msg.includes('last_owner_protection') ? t('members.drawer.errLastOwner', '마지막 오너는 내릴 수 없습니다.') as string : msg);
+      setError(msg.includes('last_owner_protection') ? t('members.drawer.errLastOwner', '마지막 오너는 내리거나 내보낼 수 없습니다. 먼저 다른 사람에게 소유권을 넘겨 주세요.') as string : msg);
     } finally { setBusy(false); }
   };
 
@@ -101,6 +107,11 @@ const MemberPermissionPanel: React.FC<Props> = ({ businessId, userId, memberRowI
             <RoleChip $kind="owner">{t('role.owner', '오너')}</RoleChip>
             {actorIsOwner && !isSelf && (
               <LinkBtn type="button" disabled={busy} onClick={() => setConfirm('demoteOwner')}>{t('role.demote', '멤버로')}</LinkBtn>
+            )}
+            {actorIsOwner && isSelf && otherOwnerCount > 0 && (
+              <LinkBtn type="button" disabled={busy} data-testid="member-perm-demote-self" onClick={() => setConfirm('demoteSelf')}>
+                {t('memberPerm.demoteSelfBtn', '오너 내려놓기')}
+              </LinkBtn>
             )}
           </RoleRight>
         ) : canChangeRole ? (
@@ -115,6 +126,9 @@ const MemberPermissionPanel: React.FC<Props> = ({ businessId, userId, memberRowI
         )}
       </RoleLine>
 
+      {row.role === 'owner' && actorIsOwner && isSelf && otherOwnerCount === 0 && (
+        <Note data-testid="member-perm-sole-owner">{t('memberPerm.soleOwnerHint', '내가 이 워크스페이스의 유일한 오너입니다. 오너를 내려놓으려면 아래 «소유권 넘기기» 로 다른 사람에게 먼저 넘겨 주세요.')}</Note>
+      )}
       {fullAccess ? (
         <Note>{t('memberPerm.fullAccess', '오너·관리자는 모든 메뉴를 쓸 수 있습니다. 메뉴별 권한은 «멤버» 역할에만 적용됩니다.')}</Note>
       ) : (
@@ -162,6 +176,16 @@ const MemberPermissionPanel: React.FC<Props> = ({ businessId, userId, memberRowI
         title={t('memberPerm.demoteOwnerTitle', '공동 오너를 멤버로') as string}
         message={t('memberPerm.demoteOwner', { name, defaultValue: '{{name}} 의 오너 권한을 거두고 멤버로 바꿀까요? 재무·삭제 같은 오너 전용 작업을 더 할 수 없습니다.' }) as string}
         confirmText={t('role.demote', '멤버로') as string}
+        cancelText={t('common:cancel', '취소') as string}
+        variant="danger"
+      />
+      <ConfirmDialog
+        isOpen={confirm === 'demoteSelf'}
+        onClose={() => setConfirm(null)}
+        onConfirm={runConfirm}
+        title={t('memberPerm.demoteSelfTitle', '오너 내려놓기') as string}
+        message={t('memberPerm.demoteSelf', '내 오너 권한을 내려놓고 관리자로 바뀝니다. 재무·삭제 같은 오너 전용 작업을 더 할 수 없고, 되돌리려면 다른 오너가 다시 오너로 지정해야 합니다.') as string}
+        confirmText={t('memberPerm.demoteSelfBtn', '오너 내려놓기') as string}
         cancelText={t('common:cancel', '취소') as string}
         variant="danger"
       />

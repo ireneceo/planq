@@ -684,7 +684,7 @@
       "removeConfirm": "Remove this member from the workspace. Their past task history is preserved.",
       "leaveConfirm": "Leave this workspace? Your past task history will be preserved.",
       "cancelInviteConfirm": "Cancel this invite? The invitation link will be revoked.",
-      "errLastOwner": "Cannot remove or demote the last admin. Promote another member to admin first.",
+      "errLastOwner": "The last owner cannot be demoted or removed. Transfer ownership to someone else first.",
       "errForbidden": "You don't have permission to remove.",
       "transferLabel": "Ownership",
       "transferBtn": "Transfer ownership",
@@ -705,7 +705,12 @@
       "unassigned": "Unassigned",
       "teamLead": "Team lead",
       "payrollContracts": "View contract history",
-      "title": "Member details"
+      "title": "Member details",
+      "selfTransferLabel": "Transfer ownership",
+      "selfTransferPick": "Choose a new owner",
+      "selfTransferNone": "There is no member to take over. Invite a member first.",
+      "selfTransferConfirm": "You are transferring workspace ownership to {{name}}. You will become an admin, and owner-only tasks (finance, deletion, etc.) will be handled by {{name}}. To undo, the new owner must transfer it back.",
+      "leaveSoleOwner": "The only owner cannot leave. Transfer ownership above first."
     },
     "roleOwner": "Owner",
     "roleAdmin": "Admin",
@@ -1380,7 +1385,11 @@
     "demoteOwnerTitle": "Make co-owner a member",
     "demoteOwner": "Remove owner rights from {{name}} and make them a member? They will no longer be able to do owner-only work such as finance or deletion.",
     "sectionTitle": "Permissions",
-    "openTable": "Full permission table"
+    "openTable": "Full permission table",
+    "demoteSelfBtn": "Step down as owner",
+    "demoteSelfTitle": "Step down as owner",
+    "demoteSelf": "You will give up owner rights and become an admin. You can no longer do owner-only tasks such as finance or deletion, and only another owner can make you an owner again.",
+    "soleOwnerHint": "You are the only owner of this workspace. To step down, transfer ownership to someone below first."
   },
   "wsDeletion": {
     "title": "Delete workspace",
