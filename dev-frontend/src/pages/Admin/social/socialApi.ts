@@ -15,7 +15,7 @@ export interface SocialChannel {
 }
 export interface SocialAccount {
   id: number; provider: SocialProvider; display_name: string | null; status: string;
-  token_expires_at: string | null; token_set: boolean;
+  token_expires_at: string | null; token_set: boolean; auto_refresh?: boolean;
   /** 2026-12-13 자리 언어 · 새 계정 모드(링크 안내·판매 문구 없는 정보형 글) · 첫 답글 권한(null 모름) — SNS_LANG_CAROUSEL §2.5 */
   lang?: 'ko' | 'en'; new_account_mode?: boolean; reply_ok?: boolean | null;
 }

@@ -61,6 +61,8 @@ function serializeAccount(a) {
     id: a.id, provider: a.provider, external_id: a.external_id, display_name: a.display_name, avatar_url: a.avatar_url,
     status: a.status, token_expires_at: a.token_expires_at, connected_at: a.connected_at, last_error: a.last_error,
     token_set: !!a.getDataValue('access_token_enc'),
+    // 갱신 토큰이 있으면 token_expires_at 은 짧은 출입증 만료일 뿐 — 보낼 때 저절로 갱신된다(화면이 «연결 만료» 로 내보이지 않게 · 12-19)
+    auto_refresh: !!a.getDataValue('refresh_token_enc'),
     // 2026-12-13 자리·새 계정 모드·첫 답글 권한 (SNS_LANG_CAROUSEL §2.5)
     lang: a.lang || 'ko', new_account_mode: a.new_account_mode !== false, reply_ok: a.reply_ok == null ? null : !!a.reply_ok,
   };

@@ -194,7 +194,7 @@ export default function SocialChannelsPanel({ channels, accounts, ready, onChang
                         </SlotHead>
                         <Desc>
                           {acc ? acc.display_name : stale ? t('social.channels.reconnectNeeded') : t('social.channels.connectHint')}
-                          {acc?.token_expires_at && <Sub>{t('social.channels.expires', { date: formatDay(acc.token_expires_at) })}</Sub>}
+                          {acc?.token_expires_at && !acc.auto_refresh && <Sub>{t('social.channels.expires', { date: formatDay(acc.token_expires_at) })}</Sub>}
                         </Desc>
                         {lang === 'ko' && acc && (ch.backlog || 0) > 0 && (
                           <Backlog data-testid={`social-backlog-${ch.provider}`}>
