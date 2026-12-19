@@ -292,6 +292,9 @@ async function approvalCard(row, job) {
   const p = await runnerPrincipalFor(job);
   // 미리보기를 못 그리면 잠근다 — 본 것 없이 승인할 수 없다
   if (!tool || !p) { out.preview_error = 'runner_unavailable'; out.stale = true; return out; }
+  // 그 연결이 실행할 수 없는 승인은 잠근다(실행 때 scope 판정과 같은 식 — 쓰기 scope 만 cue_agent:write 가 대신한다)
+  const lacks = (tool.scopes || []).filter((s) => !(s.endsWith(':write') || s === 'mail:send') && !(p.scopes || []).includes(s));
+  if (lacks.length) { out.preview_error = 'runner_scope_missing'; out.missing_scopes = lacks; out.stale = true; return out; }
   try {
     out.preview = typeof tool.preview === 'function' ? await tool.preview(p, args) : null;
     out.stale = (await runner.fingerprintOf(p, row.tool, args)) !== row.fingerprint;
@@ -326,7 +329,7 @@ router.post('/:businessId/approvals/:approvalId/decide', ...actGate, async (req,
     if (job.status !== 'waiting_approval') return errorResponse(res, 'job_state_conflict', 409);
     if (decision === 'approved') {
       const card = await approvalCard(row, job);
-      if (card.stale || card.preview_error) return errorResponse(res, card.preview_error === 'runner_unavailable' ? 'approval_runner_unavailable' : 'approval_stale', 409);
+      if (card.stale || card.preview_error) return errorResponse(res, card.preview_error === 'runner_unavailable' ? 'approval_runner_unavailable' : card.preview_error === 'runner_scope_missing' ? 'approval_runner_scope_missing' : 'approval_stale', 409);
     }
     const [n] = await CueAgentApproval.update(
       { decision, decision_note: note, decided_by_user_id: req.user.id, decided_at: new Date() },

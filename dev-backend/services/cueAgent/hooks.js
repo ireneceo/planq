@@ -122,4 +122,23 @@ async function onUserWithdrawn(userId) {
   catch (e) { console.warn('[cueAgent hook withdrawn]', e.message); return 0; }
 }
 
-module.exports = { onAssigneeChanged, onTaskDeleting, onTasksDeleting, shouldSkipServerCue, onMemberRemoved, onWorkspaceDeleted, onUserWithdrawn };
+// 연결(grant)이 끊기면 그 연결로 등록한 기기도 회수한다 — 남아 있으면 승인 카드가 «끊긴 연결» 로 미리보기를 그리려 든다(Fable 2단계 비차단).
+//   잡고 있던 일감은 멈추지 않고 «PC 기다림» 으로 — 같은 사람이 다시 연결하면 이어서 잡는다(사람이 맡긴 일은 그대로).
+async function onGrantRevoked(grantId) {
+  if (!flag.envOn()) return 0;
+  const { Op } = require('sequelize');
+  const CueAgentJob = require('../../models/CueAgentJob');
+  const CueAgentDevice = require('../../models/CueAgentDevice');
+  const jobState = require('./jobState');
+  const devs = await CueAgentDevice.findAll({ where: { grant_id: grantId, revoked_at: null } });
+  if (!devs.length) return 0;
+  const ids = devs.map((d) => d.id);
+  const held = await CueAgentJob.findAll({ where: { active_device_id: { [Op.in]: ids }, status: { [Op.in]: ['claimed', 'running'] } } });
+  for (const job of held) {
+    try { await jobState.transition(job, 'waiting_device', { reason: 'connection_revoked' }); } catch (e) { if (e.code !== 'job_state_conflict') throw e; }
+  }
+  await CueAgentDevice.update({ revoked_at: new Date() }, { where: { id: ids, revoked_at: null } });
+  return ids.length;
+}
+
+module.exports = { onGrantRevoked, onAssigneeChanged, onTaskDeleting, onTasksDeleting, shouldSkipServerCue, onMemberRemoved, onWorkspaceDeleted, onUserWithdrawn };

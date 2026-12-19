@@ -76,10 +76,14 @@ function normalizedArgs(tool, args) {
   return out;
 }
 // 도구마다 «지금 실제로 나갈 것» 의 서버 계산 값 — 승인 뒤 바뀌면 지문이 달라져 거부된다
+//   arg = 실행 인자로 넣을 값 · extra = 지문에만 더할 값.
+//   메일 draft_version 은 초안 «시각(초)» 을 보므로 같은 초 안에 본문만 바뀌면 같다 → 본문·제목 해시를 지문에 더한다(Fable 2단계 비차단).
 const PINS = {
   send_mail_reply: async (p, a) => {
     const { planSend } = require('../agent/tools/mail_send');
-    return (await planSend(p, { thread_id: a.thread_id })).version;
+    const pl = await planSend(p, { thread_id: a.thread_id });
+    const body = crypto.createHash('sha256').update(`${pl.draft.subject || ''}\u0000${pl.draft.body_html || ''}`).digest('hex');
+    return { arg: pl.version, extra: body };
   },
 };
 // 고정값이 실행 인자로 들어갈 칸 — 승인을 소비할 때 서버가 방금 계산한 값을 넣는다(PC 는 그 값을 받을 길이 없다 · Fable 완료 검증 차단 2).
@@ -87,8 +91,9 @@ const PINS = {
 const PIN_ARG = { send_mail_reply: 'draft_version' };
 async function pinAndPrint(p, toolName, args) {
   const norm = normalizedArgs(toolName, args);
-  const pin = PINS[toolName] ? await PINS[toolName](p, norm) : null;
-  const fp = crypto.createHash('sha256').update(`${toolName}|${stableStringify(norm)}|${pin == null ? '' : pin}`).digest('hex');
+  const got = PINS[toolName] ? await PINS[toolName](p, norm) : null;
+  const pin = got ? got.arg : null;
+  const fp = crypto.createHash('sha256').update(`${toolName}|${stableStringify(norm)}|${got ? `${got.arg}|${got.extra}` : ''}`).digest('hex');
   return { fp, pin };
 }
 async function fingerprintOf(p, toolName, args) {

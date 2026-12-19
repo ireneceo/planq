@@ -348,6 +348,8 @@ function auditGrantPerWorkspace(req, grant, action, value) {
 async function revokeGrant(grant, reason, extra = {}) {
   if (!grant || grant.revoked_at) return;
   await grant.update({ revoked_at: new Date(), revoked_reason: reason, refresh_token_hash: null });
+  // Cue 에이전트 기기 회수 — 첫 줄 env 검사(꺼지면 DB 조회 0) · 실패해도 끊기는 막지 않는다
+  await require('../cueAgent/hooks').onGrantRevoked(grant.id).catch((e) => console.warn('[cue-agent] onGrantRevoked', e.message));
   // 함께 허용한 워크스페이스에도 한 줄씩 — 그 워크스페이스 감사에서 «닿던 연결이 끊겼다» 가 보여야 한다(Fable 5)
   const { auditGrantPerWorkspace } = module.exports;
   auditGrantPerWorkspace(null, grant, 'agent_grant.revoke', { reason, provider: grant.provider, client_id: grant.client_id, ...extra });
