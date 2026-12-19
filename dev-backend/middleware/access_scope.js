@@ -1340,7 +1340,8 @@ function attachWorkspaceScope(opts = {}) {
       }
       const rawBizId =
         req.params.businessId || req.body?.business_id || req.query?.business_id;
-      const businessId = Number(rawBizId);
+      // 번호는 엄격히(`6e3`·`6.5` 는 400) — 판정(Number)과 처리부(parseInt)가 다른 워크스페이스로 읽던 것(2026-12-19 Fable 3차 FAIL)
+      const businessId = require('../services/platformRole').strictBusinessId(rawBizId);
       if (!businessId || Number.isNaN(businessId)) {
         return res.status(400).json({ success: false, message: 'Business ID required' });
       }

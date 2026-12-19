@@ -117,6 +117,17 @@ const convIds = (j) => new Set(((j && j.data) || []).map((c) => c.id));
       check('⑩ 항목 주소 + 쿼리·본문 ws7 — 남의 이력 지우기 403 · 행 그대로', h1s === 403 && h2s === 403 && h3s === 403 && row && row.deleted_at === null, { h1s, h2s, h3s, deleted_at: row && row.deleted_at });
       await M.ProjectHistoryEntry.destroy({ where: { id: entryId } });
     }
+    // ⑪ 주소 번호를 `6e3`·`6.5` 로 — 판정과 처리부(parseInt → 6)가 다르게 읽던 것(2026-12-19 Fable 3차 FAIL). 대표 전용 문이 열리면 안 된다.
+    for (const w of ['6e3', '6.5']) {
+      const [x1] = await api(admin.tok, 'GET', `/api/activity/${w}?limit=3`);
+      const [x2] = await api(admin.tok, 'GET', `/api/signatures/manage/${w}`);
+      const [x3] = await api(admin.tok, 'GET', `/api/businesses/${w}/external-connections?include_legacy=true`);
+      const [x4, j4] = await api(admin.tok, 'POST', `/api/businesses/${w}/email-accounts`, { scope: 'team', email: 'x' });
+      const closed = (st) => st === 400 || st === 403 || st === 404;
+      const m4 = String((j4 && (j4.code || j4.message)) || '');
+      const x4closed = closed(x4) && !/invalid_email/.test(m4);   // 400 invalid_email = 관리자 문을 통과해 본문 검사까지 갔다
+      check(`⑪ 주소 ${w} — 감사 기록·서명 관리·외부 연결·공용 메일함 등록 문이 열리지 않는다`, closed(x1) && closed(x2) && closed(x3) && x4closed, { x1, x2, x3, x4, m4 });
+    }
     // /me 는 여전히 플랫폼 관리자라고 말한다(관리 화면 길목)
     const [me1s, me1] = await api(admin.tok, 'GET', '/api/auth/me');
     const meUser = me1 && me1.data && (me1.data.user || me1.data);

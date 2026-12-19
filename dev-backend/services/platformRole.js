@@ -35,10 +35,24 @@ function realPlatformRole(req) {
  * 이 워크스페이스에서 플랫폼 관리자 통과를 쓰는가 — 플랫폼 관리자 ∧ (워크스페이스를 모름 ∨ 들어가 있지 않음).
  * 워크스페이스를 모르면(businessId 없음) 종전 통과를 둔다 — 호출부가 워크스페이스 없이 묻는 곳은 플랫폼 문뿐이다.
  */
+/**
+ * 워크스페이스 번호를 **엄격히** 읽는다 — 한 곳(2026-12-19 Fable 3차 FAIL: 주소 `6e3`·`6.5` 를 Number() 는 6000·6.5 로,
+ *   처리부 parseInt 는 6 으로 읽어 «멤버 아닌 곳» 판정으로 ws6 대표 전용 문이 열렸다).
+ *   없음(undefined·null·'') → null · 양의 정수(숫자) 또는 `^[1-9]\d*$` 문자열 → 그 수 · 그 밖 → NaN(«값이 왔는데 번호가 아님»).
+ */
+function strictBusinessId(v) {
+  if (v === undefined || v === null || v === '') return null;
+  if (Array.isArray(v)) return NaN;
+  if (typeof v === 'number') return Number.isSafeInteger(v) && v > 0 ? v : NaN;
+  const s = String(v);
+  return /^[1-9]\d{0,14}$/.test(s) ? Number(s) : NaN;
+}
+
 async function bypass(platformRole, userId, businessId) {
   if (platformRole !== 'platform_admin') return false;
-  const bid = Number(businessId);
-  if (!Number.isInteger(bid) || bid <= 0 || !userId) return true;
+  const bid = strictBusinessId(businessId);
+  if (Number.isNaN(bid)) return false;          // 값이 왔는데 번호 모양이 아님 — 통과시키지 않는다(3차 FAIL)
+  if (bid === null || !userId) return true;     // 번호 자체가 없음 — 종전(플랫폼 통과)
   return !(await canEnter(userId, bid));
 }
 
@@ -50,17 +64,21 @@ async function bypass(platformRole, userId, businessId) {
 const toIds = (raw) => {
   const out = new Set();
   for (const r of raw) {
-    const n = Number(Array.isArray(r) ? r[0] : r);
-    if (Number.isFinite(n) && n > 0) out.add(n);
+    const n = strictBusinessId(r);
+    if (n !== null && !Number.isNaN(n)) out.add(n);
   }
   return [...out];
 };
-/** 주소(경로)가 가리키는 워크스페이스 번호 — :businessId · :business_id · /api/businesses/:id. 쿼리·본문은 여기 없다. */
-function pathBusinessIds(req) {
+/** 주소의 워크스페이스 번호 자리 값(원문) — 있는 것만. */
+function pathBusinessRaw(req) {
   const raw = [req.params?.businessId, req.params?.business_id];
   const base = String(req.baseUrl || '');
   if (base === '/api/businesses' || base.endsWith('/api/businesses')) raw.push(req.params?.id);
-  return toIds(raw);
+  return raw.filter((v) => v !== undefined && v !== null && v !== '');
+}
+/** 주소(경로)가 가리키는 워크스페이스 번호 — :businessId · :business_id · /api/businesses/:id. 쿼리·본문은 여기 없다. */
+function pathBusinessIds(req) {
+  return toIds(pathBusinessRaw(req));
 }
 /** 요청에 실린 워크스페이스 번호 모두(중복 제거) — 주소 + query · body · extractBusinessId 결과. */
 function requestBusinessIds(req, extractBusinessId) {
@@ -78,6 +96,8 @@ async function settleRequestRole(req, extractBusinessId) {
   //   ① 요청에 실린 번호(주소·쿼리·본문) 중 하나라도 «내가 들어가 있는 곳» 이면 내린다 — `?business_id=7` 로 멤버인 ws6 문을 풀던 것(1차 FAIL).
   //   ② 쿼리·본문 번호만으로는 풀지 않는다 — 항목 주소(/api/projects/:id/…)는 경로에 워크스페이스가 없어 `?business_id=<멤버 아닌 곳>` 하나로
   //      «멤버 아닌 곳» 으로 읽혀 관리자 전용 쓰기(이력 삭제 실측 200)가 열렸다(재판정 FAIL). 경로 번호가 없으면 내린다(번호 0개 = 옛 동작 그대로).
+  //   ③ 주소 번호 자리에 번호 모양이 아닌 값(`6e3`·`6.5`·`06`)이 오면 «멤버 아닌 곳» 으로 읽지 않고 내린다(3차 FAIL — 처리부 parseInt 는 6 으로 읽는다).
+  if (pathBusinessRaw(req).some((v) => Number.isNaN(strictBusinessId(v)))) { u.platform_role = 'user'; return; }
   const all = requestBusinessIds(req, extractBusinessId);
   for (const id of all) { if (await canEnter(u.id, id)) { u.platform_role = 'user'; return; } }
   if (pathBusinessIds(req).length) return;   // 주소가 멤버 아닌 워크스페이스 — 복구·감사 통과 유지
@@ -89,4 +109,4 @@ function restoreForPlatformSurface(req) {
   if (req && req.user && req.user.platform_staff === true) req.user.platform_role = 'platform_admin';
 }
 
-module.exports = { requestBusinessIds, pathBusinessIds, isPlatformSurface, isPlatformStaff, realPlatformRole, bypass, settleRequestRole, restoreForPlatformSurface };
+module.exports = { strictBusinessId, requestBusinessIds, pathBusinessIds, isPlatformSurface, isPlatformStaff, realPlatformRole, bypass, settleRequestRole, restoreForPlatformSurface };
