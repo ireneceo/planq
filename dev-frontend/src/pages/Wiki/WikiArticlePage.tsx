@@ -9,6 +9,8 @@ import { fetchWikiArticle, wikiLang, type WikiArticleDetail, type WikiBlock } fr
 import { mediaPhone } from '../../theme/breakpoints';
 import { useAuth } from '../../contexts/AuthContext';
 import { useHelpReturn } from './useHelpReturn';
+import { useMarketingVideos } from '../../hooks/useMarketingVideos';
+import YouTubeLite from '../../components/Common/YouTubeLite';
 
 export default function WikiArticlePage() {
   const { slug = '' } = useParams();
@@ -43,6 +45,12 @@ export default function WikiArticlePage() {
       .finally(() => { if (alive) setLoading(false); });
     return () => { alive = false; };
   }, [slug, authLoading, user?.id, lang]);
+  // 이 글의 기능 영상(docs/SNS_MARKETING_STRATEGY.md §3.8-2) — 카테고리 slug = 기능 key 일 때만 서버가 공개 영상을 준다(기능이 아니면 빈 목록 → 상자 없음).
+  //   설명 영상(가로) + 쇼츠 1편. 새 공개 표면 없음 — 카테고리 머리 영상과 같은 공개 API.
+  const featureKey = article?.category?.slug || '';
+  const { videos: featVideos } = useMarketingVideos({ feature: featureKey, enabled: !!featureKey });
+  const featExplainer = featVideos.find((v) => v.feature_key === featureKey && v.variant === 'explainer') || null;
+  const featShort = featVideos.find((v) => v.feature_key === featureKey && v.variant === 'short') || null;
   // 맨 위로는 다른 글을 열 때만 — 언어만 바꿨으면 읽던 자리를 둔다
   useEffect(() => { window.scrollTo(0, 0); }, [slug]);
   // 릴리즈노트 발행 스크립트가 2026-09-26 전까지 언어 없는 `text` 로 썼다(#432 — 열면 빈 글).
@@ -105,6 +113,16 @@ export default function WikiArticlePage() {
           </Body>
           {lightbox}
 
+          {(featExplainer || featShort) && (
+            <FeatureVideos data-testid="wiki-article-videos" aria-label={t('article.featureVideos') as string}>
+              <FeatureVideosHead>{t('article.featureVideos')}</FeatureVideosHead>
+              <FeatureVideosRow $both={!!(featExplainer && featShort)}>
+                {featExplainer && <YouTubeLite video={featExplainer} />}
+                {featShort && <ShortBox><YouTubeLite video={featShort} compact /></ShortBox>}
+              </FeatureVideosRow>
+            </FeatureVideos>
+          )}
+
           {article.related && article.related.length > 0 && (
             <Related>
               <RelatedHead>{t('article.related')}</RelatedHead>
@@ -155,6 +173,14 @@ const Figure = styled.figure`
   figcaption { font-size: 0.75rem; color: #94a3b8; padding: 8px 12px; }
 `;
 const ImgBtn = styled.button` display: block; width: 100%; padding: 0; border: none; background: none; cursor: zoom-in; `;
+const FeatureVideos = styled.section` margin-top: 32px; border-top: 1px solid #e2e8f0; padding-top: 20px; `;
+const FeatureVideosHead = styled.h4` font-size: 0.875rem; font-weight: 700; color: #0f172a; margin: 0 0 12px; `;
+const FeatureVideosRow = styled.div<{ $both: boolean }>`
+  display: grid; gap: 16px; align-items: start;
+  grid-template-columns: ${(p) => (p.$both ? 'minmax(0, 1fr) 200px' : 'minmax(0, 1fr)')};
+  ${mediaPhone} { grid-template-columns: minmax(0, 1fr); }
+`;
+const ShortBox = styled.div` width: 100%; max-width: 240px; ${mediaPhone} { margin: 0 auto; } `;
 const Related = styled.section` margin-top: 36px; border-top: 1px solid #e2e8f0; padding-top: 20px; `;
 const RelatedHead = styled.h4` font-size: 0.875rem; font-weight: 700; color: #0f172a; margin: 0 0 12px; `;
 const RelatedList = styled.div`

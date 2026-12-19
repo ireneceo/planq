@@ -13,6 +13,7 @@ const media = require('../social/socialMedia');
 const tokens = require('../social/socialTokens');
 const { request, scrub } = require('../social/socialHttp');
 const { HOSTS } = require('../social/socialProviders');
+const { guideUrlFor } = require('../social/channels');
 const { toHashtags, fitWithTags } = require('../social/hashtags');
 const { signal, notifyAdmins } = require('../social/socialNotify');
 const { videoSignal } = require('./videoSignal');
@@ -23,12 +24,23 @@ const GIVE_UP_MS = 24 * 3600_000;
 
 class UploadError extends Error { constructor(code, status = 409) { super(code); this.code = code; this.status = status; } }
 
-/** 유튜브 설명 — 메타 설명(끝 줄 planq.kr) + 빈 줄 + 해시태그 3개. 5,000바이트 안으로(해시태그 → 본문 끝 순으로 버림 · 링크는 남김) */
-function ytDescription(meta) {
+// 설명 «첫 링크» 줄 머리말 — 시청자가 그 기능 도움말로 가는 길(docs/SNS_MARKETING_STRATEGY.md §3.8-1 · F5 S1)
+const GUIDE_LINE = '사용법 자세히 보기:';
+/**
+ * 유튜브 설명 — 메타 설명(끝 줄 planq.kr) + 빈 줄 + 해시태그 3개. 5,000바이트 안으로(해시태그 → 본문 끝 순으로 버림 · 링크는 남김).
+ *   featureKey 가 기능 목록에 있으면 첫 줄(시청자의 문제) 바로 아래에 그 기능 도움말 + utm(youtube/video) 줄을 넣는다 — 설명의 첫 링크.
+ *   승인 순간 media.yt 에 찍히므로 이미 줄 선·올라간 영상은 바뀌지 않는다(그 편들은 S6 videos.update 로 한 번).
+ */
+function ytDescription(meta, featureKey = null) {
   const d = String((meta && meta.description) || '').trim();
   const lines = d.split('\n');
   const hasSite = lines.length && lines[lines.length - 1].trim() === SITE;
-  const body = hasSite ? lines.slice(0, -1).join('\n').trim() : d;
+  let body = hasSite ? lines.slice(0, -1).join('\n').trim() : d;
+  const guide = featureKey ? guideUrlFor(featureKey, 'youtube', { medium: 'video' }) : null;
+  if (guide && !body.includes(guide)) {
+    const bl = body ? body.split('\n') : [];
+    body = (bl.length ? [bl[0], '', `${GUIDE_LINE} ${guide}`, ...(bl.length > 1 ? ['', ...bl.slice(1)] : [])] : [`${GUIDE_LINE} ${guide}`]).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+  }
   return fitWithTags({ body, link: hasSite ? SITE : null, tags: toHashtags(meta && meta.tags).slice(0, 3), max: 5000, bytes: true });
 }
 
@@ -129,7 +141,7 @@ async function uploadProjects({ project_ids, privacy }, userId, { dry = false } 
         const meta = p.youtube_meta || {};
         return ST.createYoutubeUpload({
           video_project_id: p.id, account_id: acc.id, angle: maxAngle + 1, approved_at: now,
-          body: ytDescription(meta), link_url: null, marketing_video_id: null, article_id: null,
+          body: ytDescription(meta, p.feature_key), link_url: null, marketing_video_id: null, article_id: null,
           media: { aspect: aspectOf(p), video_project_id: p.id, version_id: p.approved_version_id, yt: { title: String(meta.title).trim(), tags: ytTags(meta.tags), privacy: priv, publish_state: 'pending' } },
         }, userId, t);
       });

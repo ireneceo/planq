@@ -36,4 +36,24 @@ function linkUrlFor(slug, provider, lang = 'ko') {
   return u.toString();
 }
 
-module.exports = { CHANNELS, channelOf, isSemi, linkUrlFor, acceptsLang };
+// 영상·SNS 가 보내는 도움말 주소의 바깥 주소 — 유튜브 설명 끝 줄(youtubeUpload SITE)과 같은 고정값.
+//   dev 에서도 planq.kr 로 만든다(올라간 설명·나간 게시물은 운영 주소여야 하고, 본문 주소 검사 urlProblem 도 planq.kr 만 통과).
+const PUBLIC_SITE = 'https://planq.kr';
+
+/**
+ * 그 기능 도움말 + utm — 영상 게시물·유튜브 설명의 «첫 링크»(docs/SNS_MARKETING_STRATEGY.md §3.8 · F5 S1).
+ *   source = 채널 이름(threads·youtube …) · medium = social(SNS) | video(유튜브) · campaign = video_<기능>.
+ *   기능 목록(featureCatalog)에 없는 key 면 null — 부르는 곳이 옛 링크(유튜브 주소)로 둔다.
+ */
+function guideUrlFor(featureKey, source, { medium = 'social' } = {}) {
+  const FC = require('../video/featureCatalog');
+  if (!FC.isFeatureKey(featureKey)) return null;
+  const u = new URL(`${PUBLIC_SITE}/guide`);
+  u.searchParams.set('category', featureKey);
+  u.searchParams.set('utm_source', String(source || 'social'));
+  u.searchParams.set('utm_medium', medium === 'video' ? 'video' : 'social');
+  u.searchParams.set('utm_campaign', `video_${featureKey}`);
+  return u.toString();
+}
+
+module.exports = { CHANNELS, channelOf, isSemi, linkUrlFor, guideUrlFor, acceptsLang, PUBLIC_SITE };

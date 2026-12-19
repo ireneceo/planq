@@ -10,7 +10,7 @@ const { writeAudit } = require('../auditService');
 const T = require('./videoTransition');
 const FC = require('./featureCatalog');
 const ST = require('../social/socialTransition');
-const { channelOf } = require('../social/channels');
+const { channelOf, guideUrlFor } = require('../social/channels');
 const { toHashtags, stripTrailingHashtags, fitWithTags } = require('../social/hashtags');
 
 const ID_RE = /^[A-Za-z0-9_-]{11}$/;
@@ -18,6 +18,21 @@ const BLOG_CATEGORY = 'guide-video';
 const VIDEO_HELP_CATEGORY = 'videos';
 // 기본 채널(차단 3) — 쇼츠 4채널 · 설명 영상 LinkedIn·Facebook
 const CHANNELS_BY_VARIANT = { short: ['threads', 'instagram', 'facebook', 'linkedin'], explainer: ['linkedin', 'facebook'] };
+// 설명 영상의 세로판을 Threads·Instagram 영상 자리에도 (docs/SNS_MARKETING_STRATEGY.md F1 D6) — **그 판에 세로 파일이 실제로 있을 때만**.
+//   첫 4주는 리듬 엔진(socialCadence)이 쇼츠만 고른다 — 여기서는 게시물만 만든다.
+const PORTRAIT_EXTRA = ['threads', 'instagram'];
+/** 그 영상의 채널 목록 + 채널별 화면 비율 — 쇼츠 = 세로 · 설명 = 가로(+ 세로 파일이 있으면 threads·instagram 은 세로) */
+async function channelsForPublish(p, v) {
+  const base = CHANNELS_BY_VARIANT[p.variant] || CHANNELS_BY_VARIANT.explainer;
+  const aspect = p.variant === 'short' ? 'portrait' : 'landscape';
+  const out = base.map((provider) => ({ provider, aspect }));
+  if (p.variant === 'explainer' && v && Array.isArray(v.outputs) && v.outputs.some((o) => o && o.aspect === 'portrait')) {
+    const media = require('../social/socialMedia');
+    const file = await media.fileFor({ kind: 'video', media: { version_id: v.id, aspect: 'portrait', video_project_id: p.id } }, { type: 'video' }).catch(() => null);
+    if (file) for (const provider of PORTRAIT_EXTRA) if (!base.includes(provider)) out.push({ provider, aspect: 'portrait' });
+  }
+  return out;
+}
 
 /** watch · youtu.be · shorts · embed 네 형태 → 11자 id. 아니면 null */
 function parseYoutubeId(input) {
@@ -128,6 +143,8 @@ async function previewPublish(items) {
 const HASHTAG_COUNT = { linkedin: 3, facebook: 2, threads: 1, instagram: 5 };
 // 영상 게시물 첫 답글(link_mode reply) — 링크 = 그 영상 유튜브 주소(SNS_LANG_CAROUSEL §4.7)
 const VIDEO_REPLY_TEXT = '영상은 여기에서도 볼 수 있어요.';
+// 링크가 그 기능 도움말일 때(§3.8-4 — 유튜브로 보내면 가입 귀속이 끊긴다)
+const VIDEO_GUIDE_REPLY_TEXT = '사용법과 영상을 여기에 정리했어요.';
 /**
  * 채널 본문 — 메타 SNS 글(끝 해시태그 걷어냄) + 서버 해시태그 (+ 링크). 넘치면 해시태그 → 본문 끝 순으로 버린다(링크 자리는 남긴다).
  *   linkMode 없음(옛 메타 copy_v≠2 · 옛 호출) = 종전 그대로 — 본문에 유튜브 링크 · link_mode NULL.
@@ -136,11 +153,14 @@ const VIDEO_REPLY_TEXT = '영상은 여기에서도 볼 수 있어요.';
  *     reply → link_url + first_comment(«영상은 여기에서도 볼 수 있어요.\n<유튜브>») · none → 링크 없음
  *     threads 해시태그는 #PlanQ 고정을 빼고 주제 태그 1개(지시 4-4).
  */
-function snsBody(provider, meta, youtubeId, variant, { linkMode } = {}) {
+function snsBody(provider, meta, youtubeId, variant, { linkMode, featureKey } = {}) {
   const raw = meta && meta.sns && meta.sns[provider];
   if (!raw) return null;
   const ch = channelOf(provider);
-  const link = variant === 'short' ? `https://youtube.com/shorts/${youtubeId}` : watchUrl(youtubeId);
+  // 링크 = 그 기능 도움말 + utm(F5 S1) · 기능 목록 밖 영상은 종전대로 유튜브 주소
+  const guide = featureKey ? guideUrlFor(featureKey, provider, { medium: 'social' }) : null;
+  const link = guide || (variant === 'short' ? `https://youtube.com/shorts/${youtubeId}` : watchUrl(youtubeId));
+  const replyText = guide ? VIDEO_GUIDE_REPLY_TEXT : VIDEO_REPLY_TEXT;
   const body = stripTrailingHashtags(raw);
   const max = (ch && ch.maxChars) || 500;
   if (linkMode === undefined) {
@@ -154,7 +174,7 @@ function snsBody(provider, meta, youtubeId, variant, { linkMode } = {}) {
     const fitted = fitWithTags({ body, link, tags, max });
     return { body: fitted.replace(`\n\n${link}`, '').replace(link, '').trim(), link_url: link, link_mode: 'body', first_comment: null };
   }
-  if (linkMode === 'reply') return { body: fitWithTags({ body, tags, max }), link_url: link, link_mode: 'reply', first_comment: `${VIDEO_REPLY_TEXT}\n${link}` };
+  if (linkMode === 'reply') return { body: fitWithTags({ body, tags, max }), link_url: link, link_mode: 'reply', first_comment: `${replyText}\n${link}` };
   return { body: fitWithTags({ body, tags, max }), link_url: null, link_mode: 'none', first_comment: null };
 }
 
@@ -228,14 +248,14 @@ async function publishOne({ project_id, youtube_video_id }, userId) {
     const rows = [];
     // 글 판 2 메타(copy_v 2)만 링크 위치를 적는다(§4.7) — 옛 메타는 종전대로(본문 링크 · link_mode NULL)
     const v2 = meta.copy_v === 2;
-    for (const prov of (CHANNELS_BY_VARIANT[p.variant] || CHANNELS_BY_VARIANT.explainer)) {
+    for (const { provider: prov, aspect: chAspect } of await channelsForPublish(p, v)) {
       const linkMode = v2 ? await videoLinkMode(prov, accOf[prov], t) : undefined;
-      const b = snsBody(prov, meta, youtube_video_id, p.variant, { linkMode });
+      const b = snsBody(prov, meta, youtube_video_id, p.variant, { linkMode, featureKey: p.feature_key || null });
       rows.push({
         article_id: null, marketing_video_id: mv.id, account_id: accOf[prov] ? accOf[prov].id : null, provider: prov, lang: 'ko', angle: lastAngle + 1, kind: 'video',
         body: b ? b.body : '', link_url: b ? b.link_url : null,
         ...(v2 && b ? { link_mode: b.link_mode, first_comment: b.first_comment } : {}),
-        media: { aspect: p.variant === 'short' ? 'portrait' : 'landscape', video_project_id: p.id, version_id: p.approved_version_id },
+        media: { aspect: chAspect, video_project_id: p.id, version_id: p.approved_version_id },
       });
     }
     const posts = await ST.createDraftsIn(rows, userId, t);
@@ -265,4 +285,4 @@ async function unpublishInTx(projectId, userId, t) {
   return { marketing_video_id: mv.id, youtube_video_id: youtubeId, canceled };
 }
 
-module.exports = { parseYoutubeId, oembedCheck, publishedWhere, publicView, videoJsonLd, previewPublish, publishOne, unpublishInTx, snsBody, videoLinkMode, VIDEO_REPLY_TEXT, CHANNELS_BY_VARIANT, thumbUrl, embedUrl, watchUrl };
+module.exports = { parseYoutubeId, oembedCheck, publishedWhere, publicView, videoJsonLd, previewPublish, publishOne, unpublishInTx, snsBody, videoLinkMode, VIDEO_REPLY_TEXT, VIDEO_GUIDE_REPLY_TEXT, CHANNELS_BY_VARIANT, channelsForPublish, thumbUrl, embedUrl, watchUrl };

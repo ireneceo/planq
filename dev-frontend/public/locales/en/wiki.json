@@ -23,7 +23,8 @@
     "related": "Related articles",
     "notFound": "Article not found.",
     "loginRequired": "Please sign in to view this article.",
-    "updatedAt": "Updated: {{date}}"
+    "updatedAt": "Updated: {{date}}",
+    "featureVideos": "Videos for this feature"
   },
   "drawer": {
     "title": "Q helper",
