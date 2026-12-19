@@ -1292,8 +1292,9 @@ router.patch('/:id/members/:memberId/role', authenticateToken, async (req, res, 
     if (nextRole === 'admin' && member.role !== 'owner') { await t.rollback(); return errorResponse(res, 'invalid_role', 400); }
 
     // 마지막 오너 강등 방지 (FOR UPDATE 잠금으로 race 방어)
-    //   ★ 내보낸(removed_at)·대기(user_id 없음) 행은 세지 않는다 — 내보낸 옛 공동 오너 행이 role 'owner' 로 남아
-    //     «다른 오너가 있다» 로 읽히면 유일한 활성 오너가 스스로 내려가 오너 0명이 됐다(자기 강등을 열며 막음).
+    //   ★ 대기(user_id 없음) 행은 세지 않는다 — 초대만 된 owner 행이 «다른 오너가 있다» 로 읽히면 유일한 활성 오너가
+    //     스스로 내려가 오너 0명이 된다(자기 강등을 열며 막음). removed_at 은 BusinessMember defaultScope 가 이미 빼지만
+    //     scope 를 끈 호출로 옮겨도 갈라지지 않게 적어 둔다(Fable 2026-12-19 비차단 2).
     if (member.role === 'owner' && nextRole !== 'owner') {
       const otherOwners = await BusinessMember.count({
         where: { business_id: businessId, role: 'owner', removed_at: null, user_id: { [require('sequelize').Op.ne]: null }, id: { [require('sequelize').Op.ne]: member.id } },
