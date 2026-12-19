@@ -993,7 +993,8 @@
     "includeMailFiles": "Include mail attachments",
     "hideScreenshots": "Hide screenshots ({{count}})",
     "hideScreenshotsHint": "Hides pasted images and screen captures from the list. They still show up when you search.",
-    "fromMail": "Mail attachment"
+    "fromMail": "Mail attachment",
+    "recentChanged": "Recently changed"
   },
   "attach": {
     "toggle": "Attach files",
@@ -2067,7 +2068,12 @@
     "linkPlaceholder": "Paste a URL (https://…)",
     "cancel": "Cancel",
     "apply": "Apply",
-    "browserMenuHint": "Browser menu: Shift + right-click"
+    "browserMenuHint": "Browser menu: Shift + right-click",
+    "favAdd": "Pin to favorites",
+    "favAddPage": "Pin this page",
+    "favEdit": "Edit favorite",
+    "favRemove": "Remove from favorites",
+    "reopenClosed": "Reopen closed tab"
   },
   "connect": {
     "projectNone": "No project linked",

@@ -245,7 +245,50 @@
     "aiUsage": "AI usage",
     "referrals": "Referrals",
     "statsAttendance": "Attendance & Leave",
-    "signupSurveys": "Signup survey"
+    "signupSurveys": "Signup survey",
+    "fav": {
+      "quick": "Quick access",
+      "title": "Favorites",
+      "pin": "Pin to favorites",
+      "pinHere": "Pin this page",
+      "herePinned": "This page is already pinned",
+      "cannotPin": "This page can't be pinned",
+      "unpin": "Remove from favorites",
+      "edit": "Edit",
+      "empty": "Pin places you visit often",
+      "pickMenu": "Choose from menu",
+      "back": "Back",
+      "dialogTitle": "Edit favorite",
+      "name": "Name",
+      "icon": "Icon",
+      "iconDefault": "Default",
+      "iconMenu": "Menu icons",
+      "iconEmoji": "Emoji",
+      "emojiOwn": "Own",
+      "emojiOne": "Only one emoji is allowed",
+      "color": "Color",
+      "full": "You can pin up to 12 favorites",
+      "gone": "This place is no longer available",
+      "saveFailed": "Couldn't save. Please try again",
+      "save": "Save",
+      "cancel": "Cancel",
+      "colors": {
+        "white": "White",
+        "mint": "Mint",
+        "yellow": "Yellow",
+        "pink": "Pink",
+        "blue": "Blue",
+        "purple": "Purple"
+      }
+    },
+    "recent": {
+      "title": "Recently opened",
+      "empty": "Nothing yet — pages you open on this device will show up here",
+      "clear": "Clear history",
+      "today": "Today",
+      "yesterday": "Yesterday",
+      "earlier": "Earlier"
+    }
   },
   "user": {
     "profile": "My Profile",

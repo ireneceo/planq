@@ -27,6 +27,9 @@ import { tabStore } from '../../stores/tabStore';
 import { useTabState } from '../../hooks/useTabStore';
 import type { Editor } from '@tiptap/core';
 import { isEnterAction } from '../../utils/imeKey';
+import { useAuth } from '../../contexts/AuthContext';
+import { cleanFavPath } from '../../config/navFavorites';
+import { sendQuickNav } from '../../utils/quickNavSignal';
 
 type MenuItem = {
   key: string;
@@ -66,7 +69,8 @@ const IS_MAC = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(naviga
 const keyHint = (k: string) => (IS_MAC ? `⌘${k}` : `Ctrl+${k}`);
 
 type Target =
-  | { kind: 'link'; path: string; absolute: string }
+  /** favId — 사이드바 «빠른 이동» 즐겨찾기 칸 위 · label — 즐겨찾기에 넣을 때 이름 */
+  | { kind: 'link'; path: string; absolute: string; favId?: string | null; label?: string | null }
   | { kind: 'tab'; tabId: string; path: string; absolute: string }
   /** 화면이 직접 선언한 동작 — `data-pq-context="키,키"` 를 단 요소 위에서 (2026-09-16) */
   | { kind: 'custom'; el: HTMLElement; actions: string[] }
@@ -128,7 +132,11 @@ function resolveTarget(e: MouseEvent): Target {
   if (a) {
     if (a.target === '_blank') return null;   // 이미 새 창 링크면 브라우저에게
     const path = internalPathOf(a);
-    if (path) return { kind: 'link', path, absolute: window.location.origin + path };
+    if (path) {
+      const favId = a.closest<HTMLElement>('[data-quicknav-id]')?.getAttribute('data-quicknav-id') || null;
+      const label = a.getAttribute('aria-label') || a.getAttribute('title') || (a.innerText || '').split('\n')[0];
+      return { kind: 'link', path, absolute: window.location.origin + path, favId, label: (label || '').trim().slice(0, 60) || null };
+    }
   }
   return null;
 }
@@ -192,9 +200,15 @@ async function pasteInto(ed: Editor) {
   else if (text) ed.view.pasteText(text);
 }
 
+const IS_MAC_CTX = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
+
 const AppContextMenu: React.FC = () => {
   const { t } = useTranslation('common');
   const { tabs, mirror } = useTabState();
+  const { user } = useAuth();
+  // 사이드바 «빠른 이동» 즐겨찾기(2026-12-19) — 멤버·대표, 워크스페이스 화면에서만. 저장은 QuickNav 한 곳(신호만 보낸다)
+  const favOn = !!user?.business_id && !!user?.business_role && user.business_role !== 'client'
+    && !(typeof window !== 'undefined' && window.location.pathname.startsWith('/admin'));
   const [open, setOpen] = useState(false);
   const [pos, setPos] = useState({ x: 0, y: 0 });
   const [items, setItems] = useState<MenuItem[]>([]);
@@ -310,6 +324,14 @@ const AppContextMenu: React.FC = () => {
         label: t('ctx.copyLink', { defaultValue: '링크 복사' }) as string,
         onSelect: () => copyText(target.absolute),
       });
+      if (favOn && target.favId) {
+        const id = target.favId;
+        out.push({ key: 'fav-edit', sep: true, label: t('ctx.favEdit', { defaultValue: '즐겨찾기 바꾸기' }) as string, onSelect: () => sendQuickNav({ action: 'edit', id }) });
+        out.push({ key: 'fav-remove', label: t('ctx.favRemove', { defaultValue: '즐겨찾기에서 빼기' }) as string, onSelect: () => sendQuickNav({ action: 'remove', id }) });
+      } else if (favOn && cleanFavPath(target.path)) {
+        out.push({ key: 'fav-add', sep: true, label: t('ctx.favAdd', { defaultValue: '즐겨찾기에 고정' }) as string,
+          onSelect: () => sendQuickNav({ action: 'add-path', path: target.path, label: target.label }) });
+      }
     }
 
     if (target.kind === 'custom') {
@@ -341,6 +363,11 @@ const AppContextMenu: React.FC = () => {
         label: t('ctx.copyLink', { defaultValue: '링크 복사' }) as string,
         onSelect: () => copyText(target.absolute),
       });
+      if (favOn && cleanFavPath(target.path)) {
+        const tab = tabs.find((x) => x.id === target.tabId);
+        out.push({ key: 'fav-add', label: t('ctx.favAddPage', { defaultValue: '이 화면 즐겨찾기' }) as string,
+          onSelect: () => sendQuickNav({ action: 'add-path', path: target.path, label: tab?.title || null }) });
+      }
       if (!mirror && tabs.length > 1) {
         out.push({
           key: 'close',
@@ -354,6 +381,16 @@ const AppContextMenu: React.FC = () => {
           onSelect: () => {
             tabs.filter((x) => x.id !== target.tabId).forEach((x) => tabStore.closeTab(x.id));
           },
+        });
+      }
+      if (!mirror) {
+        const n = tabStore.closedTabCount();
+        out.push({
+          key: 'reopen-closed',
+          sep: !(tabs.length > 1),
+          label: `${t('ctx.reopenClosed', { defaultValue: '닫은 탭 다시 열기' }) as string}${IS_MAC_CTX ? '  ⌥⇧T' : '  Alt+Shift+T'}`,
+          disabled: n === 0,
+          onSelect: () => { tabStore.reopenClosedTab(); },
         });
       }
     }
@@ -371,7 +408,7 @@ const AppContextMenu: React.FC = () => {
       onSelect: () => window.history.forward(),
     });
     return out;
-  }, [mirror, t, tabs]);
+  }, [mirror, t, tabs, favOn]);
 
   useEffect(() => {
     const onCtx = (e: MouseEvent) => {

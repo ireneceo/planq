@@ -245,7 +245,50 @@
     "aiUsage": "AI 사용량",
     "referrals": "추천 관리",
     "statsAttendance": "근태·휴가",
-    "signupSurveys": "가입 설문"
+    "signupSurveys": "가입 설문",
+    "fav": {
+      "quick": "빠른 이동",
+      "title": "즐겨찾기",
+      "pin": "즐겨찾기에 고정",
+      "pinHere": "이 화면 즐겨찾기",
+      "herePinned": "지금 화면은 고정되어 있어요",
+      "cannotPin": "이 화면은 즐겨찾기에 둘 수 없어요",
+      "unpin": "즐겨찾기에서 빼기",
+      "edit": "바꾸기",
+      "empty": "자주 가는 곳을 여기에 고정",
+      "pickMenu": "메뉴에서 고르기",
+      "back": "뒤로",
+      "dialogTitle": "즐겨찾기 바꾸기",
+      "name": "이름",
+      "icon": "아이콘",
+      "iconDefault": "기본",
+      "iconMenu": "메뉴 아이콘",
+      "iconEmoji": "이모지",
+      "emojiOwn": "직접",
+      "emojiOne": "이모지 한 개만 넣을 수 있어요",
+      "color": "색",
+      "full": "즐겨찾기는 12개까지예요",
+      "gone": "열 수 없는 곳이에요",
+      "saveFailed": "저장하지 못했어요. 다시 해 주세요",
+      "save": "저장",
+      "cancel": "취소",
+      "colors": {
+        "white": "흰색",
+        "mint": "민트",
+        "yellow": "노랑",
+        "pink": "분홍",
+        "blue": "파랑",
+        "purple": "보라"
+      }
+    },
+    "recent": {
+      "title": "최근 연 것",
+      "empty": "아직 기록이 없어요 — 이 기기에서 연 화면이 여기에 쌓여요",
+      "clear": "기록 지우기",
+      "today": "오늘",
+      "yesterday": "어제",
+      "earlier": "이전"
+    }
   },
   "user": {
     "profile": "내 프로필",

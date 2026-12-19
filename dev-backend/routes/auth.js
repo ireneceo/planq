@@ -73,7 +73,7 @@ const getUserWithBusiness = async (userId, opts = {}) => {
   //   removed_at 도 같이 건다 — 여태 select 만 하고 쓰지 않아 제거된 멤버십이 남아 있었다.
   const memberships = await BusinessMember.findAll({
     where: { user_id: userId, removed_at: null },
-    attributes: ['business_id', 'role', 'name', 'name_localized', 'removed_at', 'nav_prefs', 'table_prefs'],
+    attributes: ['business_id', 'role', 'name', 'name_localized', 'removed_at', 'nav_prefs', 'table_prefs', 'nav_favorites'],
     include: [{
       model: Business,
       required: true,
@@ -116,6 +116,8 @@ const getUserWithBusiness = async (userId, opts = {}) => {
       nav_prefs: m.nav_prefs || null,
       // 표 열 설정(services/tablePrefs) — 같은 축. 고객은 서버 저장 없음
       table_prefs: m.table_prefs || null,
+      // 사이드바 «빠른 이동» 즐겨찾기(services/navFavorites) — 같은 축. 멤버 행에서만 온다
+      nav_favorites: m.nav_favorites || null,
     });
   }
   for (const c of clientRows) {
@@ -209,6 +211,8 @@ const getUserWithBusiness = async (userId, opts = {}) => {
     // 메모 project_account_workspace_profile_split: 계정 (User.name) vs 워크스페이스 (BusinessMember.name) 분리.
     userData.nav_prefs = activeWs_.nav_prefs || null;
     userData.table_prefs = activeWs_.table_prefs || null;
+    // 즐겨찾기 — 고객에게는 내려주지 않는다(줄도 안 그림 · Fable)
+    userData.nav_favorites = activeWs_.role === 'client' ? null : (activeWs_.nav_favorites || null);
     userData.display_name = activeWs_.member_name || user.name;
     userData.display_name_localized = activeWs_.member_name_localized || user.name_localized || null;
   } else {
@@ -218,6 +222,7 @@ const getUserWithBusiness = async (userId, opts = {}) => {
     userData.menu_levels = null;
     userData.nav_prefs = null;
     userData.table_prefs = null;
+    userData.nav_favorites = null;
     userData.modules = null;
     userData.attendance_tracked = true;
     userData.can_manage_payroll = false;

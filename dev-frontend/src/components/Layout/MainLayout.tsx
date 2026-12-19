@@ -1,7 +1,8 @@
 import { onSocket } from '../../services/socket';
 import React, { Suspense, useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { BetaChip } from '../Common/BetaChip';   // #449 베타 메뉴 표시(navMenus maturity 한 곳)
-import { visibleNavMenus, permKeyForPath } from '../../config/navMenus';   // 0-E — «보이는가» 의 정본
+import { visibleNavMenus, permKeyForPath } from '../../config/navMenus';
+import QuickNav, { QuickNavStarButton } from './QuickNav';   // 사이드바 «빠른 이동» 즐겨찾기 (2026-12-19)   // 0-E — «보이는가» 의 정본
 import MenuHiddenPage from '../Common/MenuHiddenPage';
 import EditableNavSection, { type MoreRowProps } from './EditableNavSection';   // 사이드바 «메뉴 편집»(2026-10-16)
 import { useNavPrefsSave } from '../../hooks/useNavPrefsSave';
@@ -1130,10 +1131,14 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children, tabMode: tabModeProp 
   //   역할 + 멤버 메뉴 권한(menu_levels 'none' = 숨김). 표에 없는 경로는 show() 가 거짓이라 **구조적으로** 안 보인다
   //   (가드 --category=navregistry 가 이 파일의 to="…" 가 표에 있는지 잰다). 키는 `to` 전체(쿼리 포함) —
   //   쿼리를 떼면 ws-backup(오너)과 me-data(멤버)가 같은 키가 되어 멤버에게 오너 메뉴가 보인다.
-  const visiblePaths = useMemo(() => new Set(visibleNavMenus({
+  const wsMenus = useMemo(() => visibleNavMenus({
     businessRole: user?.business_role, isPlatformAdmin: user?.platform_role === 'platform_admin',
     scope: 'workspace', menuLevels: user?.menu_levels, modules: user?.modules, canManagePayroll: user?.can_manage_payroll,
-  }).map((m) => m.to)), [user?.business_role, user?.platform_role, user?.menu_levels, user?.modules, user?.can_manage_payroll]);
+  }), [user?.business_role, user?.platform_role, user?.menu_levels, user?.modules, user?.can_manage_payroll]);
+  const visiblePaths = useMemo(() => new Set(wsMenus.map((m) => m.to)), [wsMenus]);
+  // 사이드바 «빠른 이동» 즐겨찾기(2026-12-19 · components/Layout/QuickNav) — 멤버·대표만, 관리자 범위 밖에서만
+  const quickNavOn = !isAdminMode && !adminScope && hasBiz('owner', 'member');
+  const hasFavorites = (user?.nav_favorites?.items?.length || 0) > 0;
   const show = (to: string) => visiblePaths.has(to);
   const saveNavPrefs = useNavPrefsSave();   // 사이드바 «메뉴 편집» 저장
   // 워크스페이스 기능이 켜지고 꺼지면(PUT /modules) 메뉴를 다시 그린다 — 신호만 오고 값은 /api/auth/me 가 다시 준다
@@ -1324,6 +1329,11 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children, tabMode: tabModeProp 
               <SearchKbd>⌘K</SearchKbd>
             </GlobalSearchTrigger>
             {/* 폰·태블릿(머리줄이 보일 때)은 머리줄 «Cue» 버튼이 같은 문 — 여기서는 숨긴다(index.css data-pq-topbar-dup · D16) */}
+            {/* 즐겨찾기가 0개면 줄 대신 [☆] 하나 — 메뉴 칸 높이를 먹지 않는다(설계 §2-1 · Fable) */}
+            {quickNavOn && !hasFavorites && (<>
+              <QuickDivider aria-hidden="true" />
+              <QuickNavStarButton label={t('nav.fav.quick', '빠른 이동') as string} />
+            </>)}
             {!adminScope && (<>
             <QuickDivider aria-hidden="true" data-pq-topbar-dup="" />
             <CueTrigger
@@ -1349,6 +1359,8 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children, tabMode: tabModeProp 
             폰에서 이걸 푸터에 고정하면 213px 를 늘 차지해 메뉴가 261px 만 남는다(실측 375×667:
             19개 중 5개만 보였다). Irene: "하단에 여백이 너무 많아. 아래까지 내려가게 해서
             메뉴가 조금이라도 많이 보이게". 숨기지 않고 **자리만 옮긴다** — 기능은 그대로다. */}
+        {quickNavOn && <QuickNav menus={wsMenus} collapsed={isCollapsed} onNavigate={() => setSidebarOpen(false)} />}
+
         <SidebarNav>
           {isAdminMode ? (
             <>

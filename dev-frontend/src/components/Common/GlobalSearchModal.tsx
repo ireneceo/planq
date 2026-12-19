@@ -16,7 +16,10 @@ import { askCue } from '../../utils/cueAsk';
 import { useCueChat, cueActionDeepLink } from '../../hooks/useCueChat';
 import CueTurnList from './CueTurnList';
 import { useChromeLocation } from '../../hooks/useChromeNav';
-import { tabStore } from '../../stores/tabStore';
+import { tabStore, kindOfPath } from '../../stores/tabStore';
+import { listRecent } from '../../stores/recentVisits';
+import { cleanFavPath } from '../../config/navFavorites';
+import { iconForTab } from '../Tab/tabIcon';
 import HighlightText from './HighlightText';
 import MatchReason from './MatchReason';
 import type { SearchMatchInfo } from '../../utils/searchMatch';
@@ -105,6 +108,12 @@ const CAT_BADGE_COLOR: Record<Category, string> = {
 };
 
 // #210 — 메뉴 매칭 정규화: 대소문자·공백·중점 무시("q mail" → "qmail", "Q Bill" → "qbill")
+// 최근 연 것·즐겨찾기 줄의 화면 아이콘 — 종류 배지 자리(같은 폭)
+const PageIcon = styled.span`
+  flex-shrink: 0; width: 22px; aspect-ratio: 1; display: inline-flex; align-items: center; justify-content: center;
+  color: #0F766E; background: #F0FDFA; border-radius: 6px;
+`;
+
 const normalize = (s: string) => s.toLowerCase().replace(/[\s·.]/g, '');
 
 const GlobalSearchModal: React.FC<Props> = ({ open, onClose, businessId, onNavigate, scope }) => {
@@ -264,6 +273,26 @@ const GlobalSearchModal: React.FC<Props> = ({ open, onClose, businessId, onNavig
 
   const goto = (to: string) => { onClose(); (onNavigate || navigate)(to); };
 
+  // 빈 검색창 맨 위 — «최근 연 것»(이 기기, 사이드바 빠른 이동과 같은 기록) → 즐겨찾기 → «최근 바뀐 것» → 메뉴
+  //   (2026-12-19 · docs/SIDEBAR_QUICKNAV_DESIGN.md §5-3). 관리자 범위에는 없다.
+  const wsScope = scope !== 'admin' && !!businessId;
+  const visits = useMemo(() => (open && wsScope ? listRecent(user?.id, businessId).slice(0, 5) : []),
+    [open, wsScope, user?.id, businessId]);
+  const favRows = useMemo(() => {
+    if (!wsScope) return [] as Array<{ id: string; to: string; label: string; kind: string }>;
+    const out: Array<{ id: string; to: string; label: string; kind: string }> = [];
+    for (const it of user?.nav_favorites?.items || []) {
+      if (it.type === 'menu') {
+        const m = menus.find((x) => x.key === it.key);
+        if (m) out.push({ id: it.id, to: m.to, label: it.label || menuLabel(m), kind: kindOfPath(m.to) });
+      } else {
+        const to = cleanFavPath(it.path);
+        if (to) out.push({ id: it.id, to, label: it.label || to, kind: kindOfPath(to) });
+      }
+    }
+    return out;
+  }, [wsScope, user?.nav_favorites, menus, menuLabel]);
+
   if (!open) return null;
 
   // ★ document.body 로 포탈 — 부모의 stacking context 안에 갇히지 않게.
@@ -281,6 +310,26 @@ const GlobalSearchModal: React.FC<Props> = ({ open, onClose, businessId, onNavig
       {lockedItems.map((it) => <LockedResultRow key={`${it.kind}-${it.id}`} businessId={businessId} item={it} query={query} />)}
     </div>
   ) : null;
+
+  const menuBlock = (
+    <>
+          {menuHits.length > 0 && (
+            <>
+              <GroupTitle>{t('search.menus', { defaultValue: '메뉴' }) as string}</GroupTitle>
+              {menuHits.map(m => (
+                <Hit key={`menu-${m.key}`} type="button" data-testid={`gsearch-menu-${m.key}`} onClick={() => goto(m.to)}>
+                  <TypeBadge $color="#0F766E">{tNav(SECTION_LABEL_KEY[m.section]) as string}</TypeBadge>
+                  <HitMain>
+                    <HitTitle><HighlightText text={menuLabel(m)} query={query} />{m.maturity === 'beta' && <BetaChip path={m.to} />}</HitTitle>
+                    <HitSub>{m.to}</HitSub>
+                  </HitMain>
+                </Hit>
+              ))}
+            </>
+          )}
+    </>
+  );
+  const pageIcon = (kind: string, to: string) => { const Ic = iconForTab(kind as never, to); return <Ic size={14} />; };
 
   const node = (
     <Backdrop onClick={onClose}>
@@ -351,41 +400,52 @@ const GlobalSearchModal: React.FC<Props> = ({ open, onClose, businessId, onNavig
               </CueFootRow>
             </CueAnswerBox>
           )}
-          {/* #210 — 메뉴 이동. 검색어 없을 때는 전체 메뉴가 그대로 목록이 된다(고르면 그 페이지로) */}
-          {menuHits.length > 0 && (
-            <>
-              <GroupTitle>{t('search.menus', { defaultValue: '메뉴' }) as string}</GroupTitle>
-              {menuHits.map(m => (
-                <Hit key={`menu-${m.key}`} type="button" data-testid={`gsearch-menu-${m.key}`} onClick={() => goto(m.to)}>
-                  <TypeBadge $color="#0F766E">{tNav(SECTION_LABEL_KEY[m.section]) as string}</TypeBadge>
-                  <HitMain>
-                    <HitTitle><HighlightText text={menuLabel(m)} query={query} />{m.maturity === 'beta' && <BetaChip path={m.to} />}</HitTitle>
-                    <HitSub>{m.to}</HitSub>
-                  </HitMain>
-                </Hit>
-              ))}
-            </>
-          )}
-
+          {/* #210 — 메뉴 이동. 검색어가 있으면 결과 위 · 없으면 최근·즐겨찾기 아래(전체 메뉴 목록) */}
+          {query.trim() && menuBlock}
           {!query.trim() ? (
-            /* #305 — 검색 전에도 할 일이 있어야 한다. 최근에 손댄 것을 바로 연다. */
-            recentHits.length > 0 ? (
-              <>
-                <GroupTitle>{t('search.recent', { defaultValue: '최근 항목' }) as string}</GroupTitle>
-                {recentHits.map(h => (
-                  <Hit key={`recent-${h.type}-${h.id}`} type="button" onClick={() => goto(h.to)}>
-                    <TypeBadge $color={CAT_BADGE_COLOR[h.type]}>{t(`search.cat.${h.type}`, { defaultValue: CAT_LABEL_KO[h.type] ?? h.type })}</TypeBadge>
-                    <HitMain>
-                      <HitTitle>{h.title}</HitTitle>
-                      {h.sub && <HitSub>{h.sub}</HitSub>}
-                    </HitMain>
-                  </Hit>
-                ))}
-                <FootHint>{t('search.hint')}</FootHint>
-              </>
-            ) : menuHits.length > 0
-              ? <FootHint>{t('search.hint')}</FootHint>
-              : <Hint>{t('search.hint')}</Hint>
+            /* #305 — 검색 전에도 할 일이 있어야 한다. 방금 있던 곳 → 즐겨찾기 → 최근에 바뀐 것 → 메뉴 */
+            <>
+              {visits.length > 0 && (
+                <div data-testid="gsearch-visits">
+                  <GroupTitle>{tNav('nav.recent.title', '최근 연 것') as string}</GroupTitle>
+                  {visits.map((v) => (
+                    <Hit key={`visit-${v.path}`} type="button" onClick={() => goto(v.path)}>
+                      <PageIcon aria-hidden="true">{pageIcon(v.kind, v.path)}</PageIcon>
+                      <HitMain><HitTitle>{v.label || v.path}</HitTitle></HitMain>
+                    </Hit>
+                  ))}
+                </div>
+              )}
+              {favRows.length > 0 && (
+                <div data-testid="gsearch-favs">
+                  <GroupTitle>{tNav('nav.fav.title', '즐겨찾기') as string}</GroupTitle>
+                  {favRows.map((f) => (
+                    <Hit key={`fav-${f.id}`} type="button" onClick={() => goto(f.to)}>
+                      <PageIcon aria-hidden="true">{pageIcon(f.kind, f.to)}</PageIcon>
+                      <HitMain><HitTitle>{f.label}</HitTitle></HitMain>
+                    </Hit>
+                  ))}
+                </div>
+              )}
+              {recentHits.length > 0 && (
+                <>
+                  <GroupTitle>{t('search.recentChanged', { defaultValue: '최근 바뀐 것' }) as string}</GroupTitle>
+                  {recentHits.map(h => (
+                    <Hit key={`recent-${h.type}-${h.id}`} type="button" onClick={() => goto(h.to)}>
+                      <TypeBadge $color={CAT_BADGE_COLOR[h.type]}>{t(`search.cat.${h.type}`, { defaultValue: CAT_LABEL_KO[h.type] ?? h.type })}</TypeBadge>
+                      <HitMain>
+                        <HitTitle>{h.title}</HitTitle>
+                        {h.sub && <HitSub>{h.sub}</HitSub>}
+                      </HitMain>
+                    </Hit>
+                  ))}
+                </>
+              )}
+              {menuBlock}
+              {(visits.length + favRows.length + recentHits.length + menuHits.length) > 0
+                ? <FootHint>{t('search.hint')}</FootHint>
+                : <Hint>{t('search.hint')}</Hint>}
+            </>
           ) : allHits.length === 0 ? (
             lockedItems.length > 0 ? lockedBlock : (loading || menuHits.length === 0) && (
               <Hint>{loading ? t('search.searching', '검색 중...') : t('search.noResults', '결과 없음')}</Hint>

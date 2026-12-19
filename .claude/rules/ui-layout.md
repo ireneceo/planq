@@ -226,3 +226,13 @@ const handleSelect = (id) => {
 };
 ```
 
+
+## 사이드바 «빠른 이동» 즐겨찾기 (2026-12-19 · `docs/SIDEBAR_QUICKNAV_DESIGN.md` · Fable 설계 판정)
+> Irene: *"좌측메뉴에서 즐겨찾기할 수 있게 하자. 아이콘을 위에 커스텀해서 넣을 수 있게 하고 메뉴아이콘 넣고 바로 바로 갈 수 있게."*
+- 자리: 통합 검색·Cue 줄 바로 아래 아이콘 한 줄(최대 6) + 끝 [▾] 펼침(전부·«이 화면 즐겨찾기»·«메뉴에서 고르기»). 그리는 곳 `components/Layout/QuickNav` 한 곳(바꾸기 창 `QuickNavEditDialog` = StandardModal).
+- **0개면 줄이 없다** — 검색 줄 끝 [☆] 하나(메뉴 칸 높이 손해 0). 워크스페이스 카드를 줄여 자리를 만들지 않는다.
+- 저장은 사람 × 워크스페이스 `business_members.nav_favorites`(검증 `services/navFavorites.js` · PUT `/api/businesses/:id/me/nav-favorites`) — **nav_prefs 와 칸을 가른다**(«기본으로» 가 즐겨찾기를 지우지 않게). 고객은 저장 403 · /me 에 안 실림 · 멤버 내보내면 비운다.
+- 주소형은 허용 목록 첫 마디만 · token/code/state/key/sig 쿼리는 지운다(서버·화면 같은 규칙). **즐겨찾기는 권한이 아니다** — 메뉴형은 지금 보이는 메뉴(visibleNavMenus)일 때만 열린다.
+- 밖에서 넣는 문(우클릭 «즐겨찾기에 고정»·[☆])은 `utils/quickNavSignal.sendQuickNav` 신호만 — 저장은 QuickNav 한 곳.
+- 숫자 배지를 달지 않는다(배지 계약을 두 곳으로 늘리지 않는다) · 폰 길게 누름 없음(펼침 ✎) · 서랍에서 누르면 서랍 닫힘 · 단축키 ⌥1~6 만(e.code · 입력칸·조합 중 무시).
+- 회귀 `node scripts/e2e/run.js --suite quicknav`(6폭 · QN_CONTROL=1 대조군).

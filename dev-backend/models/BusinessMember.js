@@ -79,6 +79,14 @@ BusinessMember.init({
     allowNull: true,
     defaultValue: null,
   },
+  // 사이드바 «빠른 이동» 즐겨찾기(2026-12-19) — { v:1, items:[{id,type:'menu'|'path',key|path,label,icon,color,kind}] } · NULL = 없음.
+  //   메뉴 편집(nav_prefs)과 칸을 가른다(Fable — 한 JSON 이면 «기본으로» 가 즐겨찾기를 지운다). 검증 services/navFavorites 한 곳.
+  //   운영: scripts/migrate-nav-favorites.js(배포 슬롯). 설계 docs/SIDEBAR_QUICKNAV_DESIGN.md
+  nav_favorites: {
+    type: DataTypes.JSON,
+    allowNull: true,
+    defaultValue: null,
+  },
   // 표 열 설정 — 업무 목록 등에서 이 사람이 고른 열 순서·폭·숨김(2026-10-27, Irene «권고대로» 계정별).
   //   { v:1, tables: { '<tableId>': { order:[key], widths:{key:px}, hidden:[key] } } } · NULL = 전부 기본.
   //   검증·정규화는 services/tablePrefs 한 곳. 운영: scripts/migrate-table-prefs.js(배포 슬롯).

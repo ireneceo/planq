@@ -993,7 +993,8 @@
     "includeMailFiles": "메일 첨부도 검색",
     "hideScreenshots": "스크린샷 가리기 ({{count}})",
     "hideScreenshotsHint": "붙여 넣은 그림·화면 캡처를 목록에서 가립니다. 검색하면 같이 나옵니다.",
-    "fromMail": "메일에서 온 첨부"
+    "fromMail": "메일에서 온 첨부",
+    "recentChanged": "최근 바뀐 것"
   },
   "attach": {
     "toggle": "파일 첨부",
@@ -2067,7 +2068,12 @@
     "linkPlaceholder": "https://… 주소를 넣으세요",
     "cancel": "취소",
     "apply": "적용",
-    "browserMenuHint": "브라우저 메뉴: Shift + 우클릭"
+    "browserMenuHint": "브라우저 메뉴: Shift + 우클릭",
+    "favAdd": "즐겨찾기에 고정",
+    "favAddPage": "이 화면 즐겨찾기",
+    "favEdit": "즐겨찾기 바꾸기",
+    "favRemove": "즐겨찾기에서 빼기",
+    "reopenClosed": "닫은 탭 다시 열기"
   },
   "connect": {
     "projectNone": "프로젝트 연결 안 함",

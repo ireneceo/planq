@@ -406,7 +406,8 @@
       "attendance_tracked_since",
       "attendance_office_exempt",
       "attendance_office_notice_at",
-      "calendar_prefs"
+      "calendar_prefs",
+      "nav_favorites"
     ],
     "business_plan_history": [
       "id",

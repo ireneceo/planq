@@ -270,6 +270,23 @@ function scrub(tabs: Tab[], activeId: string | null): { tabs: Tab[]; activeId: s
   return { tabs: kept, activeId: stillThere ? activeId : (kept.length ? kept[kept.length - 1].id : null) };
 }
 
+// ── 닫은 탭 (2026-12-19 · docs/SIDEBAR_QUICKNAV_DESIGN.md §5-3) ──
+//   창마다(sessionStorage)·범위마다 최근 10개. 범위를 모르면 쓰지 않는다(persist 와 같은 이유 — 남의 범위 통에 쌓이지 않게).
+const CLOSED_KEY = 'planq_closed_tabs_v1';
+const CLOSED_MAX = 10;
+function readClosed(): string[] {
+  if (!tabScope) return [];
+  try { const v = JSON.parse(sessionStorage.getItem(scoped(CLOSED_KEY)) || '[]'); return Array.isArray(v) ? v.filter((x) => typeof x === 'string') : []; } catch { return []; }
+}
+function writeClosed(list: string[]) {
+  if (!tabScope) return;
+  try { sessionStorage.setItem(scoped(CLOSED_KEY), JSON.stringify(list.slice(-CLOSED_MAX))); } catch { /* 무시 */ }
+}
+function rememberClosed(path: string) {
+  if (!path || state.mirror) return;
+  writeClosed([...readClosed().filter((p) => p !== path), path]);
+}
+
 // ── 외부 store 구현 ───────────────────────────────────────────
 let state: TabState = load();
 const listeners = new Set<() => void>();
@@ -656,6 +673,7 @@ export const tabStore = {
     if (tabIsRecording(id)) { requestLeave('close', () => this.closeTab(id), id); return; }
     const idx = state.tabs.findIndex((t) => t.id === id);
     if (idx < 0) return;
+    rememberClosed(state.tabs[idx].path);   // 닫은 탭 다시 열기(⌥⇧T) — 이 창·이 범위에만
     const tabs = state.tabs.filter((t) => t.id !== id);
     let activeId = state.activeId;
     if (activeId === id) {
@@ -692,6 +710,18 @@ export const tabStore = {
     if (!state.tabs.some((t) => t.id === id && t.title !== title)) return;
     set({ tabs: state.tabs.map((t) => (t.id === id ? { ...t, title } : t)) });
   },
+
+  /** 닫은 탭 다시 열기(⌥⇧T · 탭 우클릭) — 가장 최근에 닫은 것부터. 열었으면 true */
+  reopenClosedTab(): boolean {
+    if (state.mirror) return false;
+    const list = readClosed();
+    const path = list.pop();
+    writeClosed(list);
+    if (!path) return false;
+    this.newTab(path);
+    return true;
+  },
+  closedTabCount(): number { return state.mirror ? 0 : readClosed().length; },
 
   setMirror(on: boolean) { set({ mirror: on }); },
 

@@ -1,5 +1,7 @@
 import { confirmLeaveAsync } from '../services/recordingGuard';
 import type { NavPrefs } from '../config/navPrefs';
+import type { NavFavorites } from '../config/navFavorites';
+import { purgeRecentOf } from '../stores/recentVisits';
 import React, { createContext, useContext, useState, useEffect, useRef, useCallback } from 'react';
 import type { ReactNode } from 'react';
 import i18n from '../i18n';
@@ -81,6 +83,8 @@ export interface User {
   nav_prefs?: NavPrefs | null;
   // 표 열 설정(순서·폭·숨김) — 사람 × 워크스페이스(서버 services/tablePrefs). null = 전부 기본
   table_prefs?: { v: 1; tables: Record<string, unknown> } | null;
+  // 사이드바 «빠른 이동» 즐겨찾기 — 사람 × 워크스페이스(서버 services/navFavorites). 고객은 늘 null
+  nav_favorites?: NavFavorites | null;
   workspaces?: WorkspaceMembership[];
   language?: string | null;
   // Q note 답변 생성용 프로필
@@ -760,6 +764,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     canonical_business_id: (apiUser.canonical_business_id as number) || null,
     nav_prefs: (apiUser.nav_prefs as NavPrefs) || null,
     table_prefs: (apiUser.table_prefs as User['table_prefs']) || null,
+    nav_favorites: (apiUser.nav_favorites as NavFavorites) || null,
     workspaces: (apiUser.workspaces as WorkspaceMembership[]) || [],
     language: (apiUser.language as string) || null,
     bio: (apiUser.bio as string) || null,
@@ -1073,6 +1078,8 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       setDraftOwner('');
       clearPageCache();   // 다음 사용자에게 남의 목록이 한 프레임도 비치지 않게
       clearTabPin();      // 브라우저 탭 고정은 그 사람의 것 — 다음 계정이 물려받지 않게
+      purgeRecentOf(leavingUserId);   // 사이드바 «최근 연 것»(이 기기 기록) — 다음 사람에게 남지 않게
+      if (opts?.all) for (const id of knownDeviceAccountIds()) purgeRecentOf(id);
       setUser(null);
       setAccessToken(null);
       if (refreshTimerRef.current) clearTimeout(refreshTimerRef.current);

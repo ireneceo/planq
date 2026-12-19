@@ -1363,7 +1363,8 @@ router.delete('/:id/members/:memberId', authenticateToken, async (req, res, next
       if (otherOwners === 0) { await t.rollback(); return errorResponse(res, 'last_owner_protection', 409); }
     }
 
-    await member.update({ removed_at: new Date(), removed_by: req.user.id }, { transaction: t });
+    // 즐겨찾기(주소·이름)는 사람의 사적 메모 — 내보낼 때 비운다(다시 들어와도 옛 주소가 살아나지 않게 · 설계 §4)
+    await member.update({ removed_at: new Date(), removed_by: req.user.id, nav_favorites: null }, { transaction: t });
     if (member.user_id) await moveOwnerIdOff(businessId, member.user_id, req.user.id, t);
     // Q sale — 떠난 사람이 담당으로 남으면 그 고객의 "확인 필요" 가 **아무에게도 안 뜬다**.
     //   담당을 비워 owner·admin 에게 귀속시킨다(services/saleCommon.saleOwnerWhere 와 한 쌍).

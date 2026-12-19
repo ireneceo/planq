@@ -48,12 +48,12 @@
 - 밤 검사(12-17): 순찰 실패 0 · 전체 검사 216 중 실패 19 + 하니스 죽음 2(qbillquick·cuehistory) · deploygate 통과. 다시 돌림(12-18 16:3xZ): dashupgrade·leavetypes·contractbilling 통과(= 그날 밤 흔들림) · **allday**(LA 1440 에서만 «새 일정» 단추 못 찾음) · **appnudge**(⑦ — 알림 피로 1단계 5b2c1f09a 뒤 카드가 «숨김» 이 아니라 아예 빠져 검사기가 null 에 죽음 = 설계 바뀐 뒤 검사기 안 고침) 은 그대로 빨강. 나머지 14개는 오늘 밤(12-18 18:00Z) 결과로 다시 본다.
 ### 다음 할 일 — 밤 검사 빨강 처리(appnudge 검사기 ⑦ 을 «빠짐 = 숨김» 으로 · allday LA 1440 원인 · 오늘 밤 결과로 남은 14개 가르기) → 알림 피로 2단계 → 업무관리 자동화 2-B
 
-### 답 기다림: 빠른 이동 구현 — 배포 스크립트에 새 칸 마이그레이션 한 줄 넣어도 되나 (방 3eb96233 · 2026-12-19 · [Opus] · Fable 설계 판정 반영 · Irene «권고대로 진행» 받음)
-- 무엇: 즐겨찾기 저장 칸 `business_members.nav_favorites` 를 만들면서 `scripts/deploy-planq.sh` 에 `migrate-nav-favorites.js` 한 줄(표 열 설정 줄 바로 뒤, PM2 reload 전)을 넣는 편집이 허락 창에서 멈춤 → 상황판이 창을 닫음. **아무 파일도 안 바뀜**(확인함).
-- 왜: 배포 스크립트는 운영 배포 경로라 허락이 필요. 안 넣으면 운영 배포 때 칸이 없어 멤버 조회가 500(모델이 SELECT).
-- 지금 상태: `dev-backend/services/navFavorites.js`(검증 함수 — 주소 허용 목록·토큰 쿼리 제거·이모지 1개·12개) 새 파일만 있음, 아직 어디서도 안 부름(미커밋 · 무해).
-- 답이 오면(«예»): 모델 칸 + `scripts/migrate-nav-favorites.js` + 배포 스크립트 한 줄 + `PUT /:biz/me/nav-favorites` + /me 실음(고객 제외) + 멤버 제거 때 비움 → API 경계 시험 → 화면(줄·펼침·바꾸기 창·접힘·서랍·⌥1~6) → 6폭 실측 → 커밋 → 2단계.
-- 다음 할 일: 위 순서 그대로(설계 `docs/SIDEBAR_QUICKNAV_DESIGN.md` §10).
+### 진행 중: 빠른 이동 1단계(즐겨찾기 줄) 구현 (방 3eb96233 · 2026-12-19 · [Opus] · Fable 설계 판정 반영 · 배포 스크립트 한 줄 Irene «권고대로» 받음)
+- 서버(끝·실호출 19/19): `business_members.nav_favorites`(dev 칸 추가 완료) · `services/navFavorites.js` · `PUT /api/businesses/:id/me/nav-favorites`(고객 403) · /me 실음(고객 null) · 멤버 내보내면 비움 · `scripts/deploy-planq.sh` 에 `migrate-nav-favorites.js` 한 줄.
+- 화면(빌드·실측 중): `components/Layout/QuickNav.tsx`·`QuickNavEditDialog.tsx` · `hooks/useNavFavorites.ts` · `config/navFavorites.ts` · `utils/quickNavSignal.ts` · MainLayout(검색 줄 [☆] · 줄 마운트) · AppContextMenu(우클릭 고정·바꾸기·빼기) · i18n layout/common ko·en · 검사 `--suite quicknav`.
+- 다음: 빌드 → 6폭 실측(대조군) → 커밋 → 2단계(최근 연 것·닫은 탭 다시 열기) → Fable 완료 검증.
+
+### (이전) 답 기다림: 빠른 이동 구현 — 배포 스크립트 한 줄 (12-19 · Irene «권고대로» 로 끝남)
 
 ### (이전) 답 기다림: 빠른 이동 설계 승인 (12-19 · Irene «권고대로 진행» 으로 끝남)
 
