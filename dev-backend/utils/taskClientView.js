@@ -21,6 +21,8 @@
 
 // 고객에게서 제거할 최상위 필드.
 const BLOCKED_FIELDS = [
+  // 이어지는 업무(바통) 표시 — 고객 응답엔 싣지 않는다(docs/TASK_BATON_DESIGN.md §6-8)
+  'baton_state', 'baton_prev_count', 'baton_next_count',
   'estimated_hours',
   'actual_hours',
   'actual_source',

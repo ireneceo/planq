@@ -128,21 +128,31 @@ async function briefOne({ user, biz, setting, now, io, deps, multiWs = false }) 
   if (!row) return 'already';
   if (ws.skip) { await row.update({ status: ws.skip }); return ws.skip; }
 
+  // 이어지는 업무 «순서 어긋남» 아침 묶음(docs/TASK_BATON_DESIGN.md §5-3) — 요약이 나가면 한 줄로 합치고, 안 나가면 따로 한 통.
+  //   요약의 «0건이면 안 보냄» 판정에는 넣지 않는다. 실패해도 요약은 그대로.
+  let slip = null;
+  try { slip = await require('./taskBaton/digest').collectFor(user.id, biz.id, briefDate, deps && deps.batonCache); }
+  catch (e) { console.warn('[dailyBrief baton]', e.message); }
+  const sendSlipAlone = () => (slip ? require('./taskBaton/digest').sendAlone(user.id, biz.id, slip, io).catch((e) => console.warn('[dailyBrief baton alone]', e.message)) : null);
+
   const { isAllowed, notify } = require('../routes/notifications');
   const [inbox, push] = await Promise.all([
     isAllowed(user.id, biz.id, 'daily_brief', 'inbox'),
     isAllowed(user.id, biz.id, 'daily_brief', 'push'),
   ]);
-  if (!inbox && !push) { await row.update({ status: 'skipped_off' }); return 'skipped_off'; }
+  if (!inbox && !push) { await sendSlipAlone(); await row.update({ status: 'skipped_off' }); return 'skipped_off'; }
 
   const counts = await require('./todayBrief').briefCounts(user, biz.id, biz.timezone || 'Asia/Seoul', now);
-  if (!shouldSend(counts, ws.workday)) { await row.update({ status: 'skipped_zero', counts }); return 'skipped_zero'; }
+  if (!shouldSend(counts, ws.workday)) { await sendSlipAlone(); await row.update({ status: 'skipped_zero', counts }); return 'skipped_zero'; }
 
   const wsLabel = multiWs ? (biz.brand_name || biz.name || null) : null;
   await notify({
     userId: user.id, businessId: biz.id, eventKind: 'daily_brief',
     title: (lang) => composeBrief(counts, lang, wsLabel).title,
-    body: (lang) => composeBrief(counts, lang, wsLabel).body,
+    body: (lang) => {
+      const b = composeBrief(counts, lang, wsLabel).body;
+      return slip ? `${b} · ${require('./taskBaton/messages').slipLine(slip.count, lang)}` : b;
+    },
     ctaLabel: (lang) => composeBrief(counts, lang, wsLabel).cta,
     link: `${getAppUrl()}/todo`,
     tag: `daily-brief-${biz.id}`,
@@ -163,6 +173,10 @@ async function runDailyBrief(now = new Date(), opts = {}) {
   const out = { sent: 0, skipped_zero: 0, skipped_off: 0, skipped_leave: 0, already: 0, outside: 0, fail: 0, waited: false };
   if (!opts.ignoreRecurringWait && waitForRecurringGen(now)) { out.waited = true; return out; }
 
+  // 이어지는 업무 — 훅이 놓친 열림 대조(서버 하루 한 번 · docs/TASK_BATON_DESIGN.md §4-5)
+  if (!opts.onlyUserIds) await require('./taskBaton/reconcile').reconcile(now).catch((e) => console.warn('[dailyBrief baton reconcile]', e.message));
+  const batonCache = new Map();
+  opts = { ...opts, deps: { ...(opts.deps || {}), batonCache } };
   const whIds = await workHours.enabledUserIds();
   const bizWhere = { ...aliveBusinessWhere() };
   if (opts.onlyBusinessIds) bizWhere.id = { [Op.in]: opts.onlyBusinessIds };   // 검사용 좁히기

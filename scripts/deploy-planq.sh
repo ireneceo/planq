@@ -663,6 +663,8 @@ sync_database() {
   prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-task-review-seen.js 2>&1 | tail -5"
   # 2026-12-15 업무 마감 알림 — tasks.reminder_minutes·reminder_sent_at·reminder_set_by + 인덱스(멱등). ★ PM2 reload 앞 — 없으면 업무 저장·목록이 500.
   prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-task-reminder.js 2>&1 | tail -5"
+  # 2026-12-19 이어지는 업무(바통) — task_baton_links·task_baton_state 표(멱등). ★ PM2 reload 앞 — 없으면 업무 목록·상세가 500.
+  prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-task-baton.js 2>&1 | tail -5"
   # 2026-12-17 대화 내보내기 파일에서 업무 찾기 — task_candidates.source_file_id·source_line_keys + chat_export_seen_lines(멱등). ★ PM2 reload 앞 — 없으면 후보 목록·확인 필요가 500.
   prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-chat-export-extract.js 2>&1 | tail -5"
   # 2026-12-15 앱 설치 권유 — app_nudge_states 표(멱등). ★ PM2 reload 앞 — 없으면 /api/app-nudge 가 실패해 카드가 안 뜬다(다른 화면 무관).

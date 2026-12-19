@@ -22,6 +22,7 @@ const tw = require('./tools/task_watchers');
 const cw = require('./tools/clients_write');
 const cuem = require('./tools/cue_memory');
 const chatt = require('./tools/chat');
+const baton = require('./tools/task_baton');
 const { pageInput, LIST_SUFFIX } = require('./page');
 
 const dateOnly = t.dateOnly;
@@ -59,6 +60,8 @@ const TOOLS = [
       project_id: z.number().int().positive().optional(),
       client_id: z.number().int().positive().optional(),
       updated_since: z.string().max(40).optional().describe('Only tasks updated at or after this time (ISO 8601)'),
+      sequence_state: z.enum(['locked', 'ready', 'slip']).optional()
+        .describe('Tasks that follow other tasks in order: "locked" = waiting for a previous task, "ready" = all previous tasks finished and it can start, "slip" = out of order (previous not finished but this one started or its start date passed). Each result has sequence_state.'),
       limit: z.number().int().min(1).max(50).optional().describe('Same as page_size (kept for older clients)'),
       ...pageInput,
     },
@@ -66,7 +69,7 @@ const TOOLS = [
   },
   {
     name: 'get_task', risk: 'LOW', write: false, scopes: ['tasks:read'],
-    description: 'Get one task by task_id: full description (the request) and body (the result) as Markdown (description_format), attachments (names only), where it came from (mail or chat), related tasks, watchers (참조) and the latest notes. To edit, change this Markdown and send it back with update_task. description_lossy/body_lossy = the field has formatting Markdown cannot carry (e.g. tables), so it cannot be replaced. Read-only.',
+    description: 'Get one task by task_id: full description (the request) and body (the result) as Markdown (description_format), attachments (names only), where it came from (mail or chat), related tasks, watchers (참조), sequence (tasks that come before/after it in order, and its state) and the latest notes. To edit, change this Markdown and send it back with update_task. description_lossy/body_lossy = the field has formatting Markdown cannot carry (e.g. tables), so it cannot be replaced. Read-only.',
     input: { task_id: z.number().int().positive() },
     handler: (p, a) => t.getTask(p, a),
   },
@@ -103,6 +106,8 @@ const TOOLS = [
         .describe('Watchers (참조) — internal members who should be kept informed (user_id from search_members). They are notified and can see the task, but do NOT need to sign off. When the user says "참조"/"cc"/"keep X in the loop", use this — not reviewer_user_ids. People already on the task (the user, the assignee, reviewers) are skipped. Clients cannot be watchers. Requires confirmation: the first call only returns a preview naming them.'),
       file_ids: z.array(z.number().int().positive()).min(1).max(10).optional()
         .describe('Existing PlanQ files to attach (file_id from list_files or a mail attachment). All are checked before creating — if any cannot be attached, nothing is created. Requires confirmation.'),
+      after_task_ids: z.array(z.number().int().positive()).min(1).max(10).optional()
+        .describe('Tasks this new task follows in order (same workspace). When they are all finished, its assignee is notified that it can start. If a link cannot be made (permission, loop), the task is still created and sequence_skipped says why.'),
       confirmation_token: confirm, idempotency_key: idem,
     },
     riskOf: (a) => ((a.reviewer_user_ids || []).length || (a.watcher_user_ids || []).length || (a.file_ids || []).length ? 'MEDIUM' : 'LOW'),
@@ -155,6 +160,28 @@ const TOOLS = [
     handler: (p, a, actor) => tw.addWatchers(p, a, actor),
   },
   // 참조 빼기는 도구로 두지 않는다 — 남의 볼 권한 회수 = HIGH «권한»(2026-11-18 Fable 판정 A). 화면에서만.
+  // ── 2026-12-19 이어지는 업무(바통) — docs/TASK_BATON_DESIGN.md §7. 실행은 화면과 같은 services/taskBaton/links.js ──
+  {
+    name: 'link_tasks_in_order', risk: 'LOW', write: true, dedupe: 'state', scopes: ['tasks:write'],
+    description: 'Make next_task_id follow prev_task_id in order (이어지는 업무 — a hand-off between people). Both must be in this workspace and visible to the user; the user must be able to change the status of one of them. A loop (the tasks already lead into each other) is rejected. Linking sends no notification: when the previous task is finished (approved, if it has reviewers), PlanQ tells the next task\'s assignee it can start. It never blocks anyone from starting the next task early — it only shows "out of order". Linking the same pair again changes nothing (already: true).',
+    input: {
+      prev_task_id: z.number().int().positive().describe('The task that comes first'),
+      next_task_id: z.number().int().positive().describe('The task that follows it'),
+      idempotency_key: idem,
+    },
+    handler: (p, a, actor) => baton.linkInOrder(p, a, actor),
+  },
+  {
+    name: 'unlink_tasks_in_order', risk: 'MEDIUM', write: true, dedupe: 'state', scopes: ['tasks:write'],
+    description: 'Remove an order link between two tasks (made with link_tasks_in_order or in PlanQ). Afterwards the next task no longer waits for the previous one and its "out of order" warning disappears. Requires confirmation: the first call only returns a preview.',
+    input: {
+      prev_task_id: z.number().int().positive(),
+      next_task_id: z.number().int().positive(),
+      confirmation_token: confirm, idempotency_key: idem,
+    },
+    preview: (p, a) => baton.previewUnlink(p, a),
+    handler: (p, a, actor) => baton.unlinkInOrder(p, a, actor),
+  },
   // ── #453 «2번» — 대화 결과를 PlanQ 에 기록(상담·프로젝트 메모). 추가만 한다 ─────────
   {
     name: 'add_client_interaction', risk: 'LOW', write: true, dedupe: 'args', scopes: ['notes:write'],

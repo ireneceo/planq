@@ -65,6 +65,8 @@ const WorkspaceHoliday = require('./WorkspaceHoliday');
 const ApprovalApprover = require('./ApprovalApprover');   // 결재자 지정(2026-12-07)
 const TaskAttachment = require('./TaskAttachment');
 const TaskLink = require('./TaskLink');
+const TaskBatonLink = require('./TaskBatonLink');
+const TaskBatonState = require('./TaskBatonState');
 const TaskActionItem = require('./TaskActionItem');
 const TaskUserOrder = require('./TaskUserOrder');
 const TaskTag = require('./TaskTag');
@@ -689,6 +691,9 @@ TaskComment.hasMany(TaskAttachment, { as: 'attachments', foreignKey: 'comment_id
 TaskLink.belongsTo(Task, { as: 'taskA', foreignKey: 'task_a_id', onDelete: 'CASCADE' });
 TaskLink.belongsTo(Task, { as: 'taskB', foreignKey: 'task_b_id', onDelete: 'CASCADE' });
 TaskLink.belongsTo(User, { as: 'creator', foreignKey: 'created_by' });
+// TaskBatonLink (이어지는 업무 «앞 → 다음» — docs/TASK_BATON_DESIGN.md)
+TaskBatonLink.belongsTo(Task, { as: 'prevTask', foreignKey: 'prev_task_id', onDelete: 'CASCADE' });
+TaskBatonLink.belongsTo(Task, { as: 'nextTask', foreignKey: 'next_task_id', onDelete: 'CASCADE' });
 
 // TaskActionItem (업무 «결과물 액션» — docs/TASK_ACTIONS_DESIGN.md)
 TaskActionItem.belongsTo(Task, { foreignKey: 'task_id', onDelete: 'CASCADE' });
@@ -752,6 +757,8 @@ EmailAccountFolder.belongsTo(EmailAccount, { foreignKey: 'account_id', as: 'acco
 // ─── 업무 사건 기록(work_events) — 업무·후보 원본 행이 생기고 바뀔 때 같은 트랜잭션(저장점)에서 (Phase 2 ①) ───
 //   길마다 부르지 않고 모델 훅 한 곳 — 화면·Cue·외부 AI·자동 작업 어느 길로 만들어도 빠지지 않게. services/workEvents.
 require('../services/workEvents').registerHooks({ Task, TaskStatusHistory, TaskCandidate });
+// 이어지는 업무(바통) — 상태가 바뀐 저장을 모델 훅 한 곳에서 잡는다(길마다 부르지 않는다). docs/TASK_BATON_DESIGN.md §4-3
+require('../services/taskBaton/hooks').register({ Task });
 
 module.exports = {
   ReferralCode, Referral, SignupSurvey,
@@ -818,6 +825,8 @@ module.exports = {
   TaskStatusHistory,
   TaskAttachment,
   TaskLink,
+  TaskBatonLink,
+  TaskBatonState,
   TaskActionItem,
   TaskUserOrder,
   TaskTag,

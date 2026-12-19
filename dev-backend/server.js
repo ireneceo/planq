@@ -635,6 +635,7 @@ app.use('/api/message-attachments', require('./routes/message_attachments'));
 app.use('/api/messages', require('./routes/message_reactions'));   // #138 이모지 리액션
 // 업무 «결과물 액션»(docs/TASK_ACTIONS_DESIGN.md) — /:id/actions 는 tasks.js **앞**(마운트 순서가 계약)
 app.use('/api/tasks', require('./routes/task_action_items'));
+app.use('/api/tasks', require('./routes/task_baton'));   // 이어지는 업무(바통) /:id/baton* — 고유 꼬리, routes/tasks.js 앞 (docs/TASK_BATON_DESIGN.md)
 app.use('/api/task-actions', require('./routes/task_action_items').handoffRouter);
 app.use('/api/tasks', require('./routes/tasks'));
 app.use('/api/tasks', require('./routes/task_workflow'));

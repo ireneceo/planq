@@ -1323,6 +1323,7 @@ function checkAgentSurface() {
       // Cue 에이전트(내 PC) 전용 도구(docs/cue-agent §3-4) — 등록·잡기·끝내기·거절은 목표 상태, 진행·질문·승인 요청은 부를 때마다 한 줄 더
       cue_register_device: 'state', cue_claim_job: 'state', cue_submit_result: 'state', cue_decline_job: 'state',
       cue_report_progress: 'args', cue_ask_user: 'args', cue_request_approval: 'args',
+      unlink_tasks_in_order: 'state',   // 이어지는 업무 연결 풀기(2026-12-19 docs/TASK_BATON_DESIGN.md §7) — 목표 상태(없으면 removed:false)
       create_upload_link: 'state', // 한 번 쓰는 올리기 열쇠(2026-12-10 docs/AGENT_FILE_HANDOFF_DESIGN.md §1.2) — 'args' 면 10분 replay 가 이미 태운 열쇠를 «성공» 으로 돌려준다. 입력에 idempotency_key 도 없다(아래 NO_IDEM)
     };
     // 멱등 키를 «두지 않는» 쓰기 도구 — 부를 때마다 새 것이어야 하는 것만(결과 기억 = 거짓 성공)

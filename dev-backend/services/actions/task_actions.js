@@ -1472,8 +1472,11 @@ async function complete(task, actor) {
   broadcastTask(task, 'task:updated', actor.userId);
 
   const wsNameDone = await workspaceName(task.business_id);
-  notifyTask({
-    userId: task.request_by_user_id || task.created_by,
+  // 이어지는 업무 — 다음 담당자는 바통 알림 한 통만 받는다(«완료» 알림에서 뺀다, docs/TASK_BATON_DESIGN.md §5-2)
+  const batonTo = await require('../taskBaton/events').batonRecipientsOnDone(task.id);
+  const requesterDone = task.request_by_user_id || task.created_by;
+  if (!batonTo.has(Number(requesterDone))) notifyTask({
+    userId: requesterDone,
     task, wsName: wsNameDone, excludeUserId: actor.userId,
     action: 'task_completed',
     ctaLabel: '결과 확인',
@@ -1494,13 +1497,14 @@ async function notifyCanceled(task, actor, { fromStatus, reason = null, wsName }
       const reviewers = await TaskReviewer.findAll({ where: { task_id: task.id }, attributes: ['user_id'] });
       ids.push(...reviewers.map((r) => r.user_id));
     }
+    // 이어지는 업무 — «앞 업무 취소» 바통 알림을 받을 다음 담당자는 뺀다(한 통만 · docs/TASK_BATON_DESIGN.md §5-2)
+    const seen = new Set(await require('../taskBaton/events').batonRecipientsOnCancel(task.id));
     const name = wsName !== undefined ? wsName : await workspaceName(task.business_id);
     const clean = reason ? String(reason).trim().slice(0, 500) : '';
     const body = clean ? `"${task.title}" — ${clean}` : undefined;   // 보류 알림과 같은 모양
-    const seen = new Set();
     for (const userId of ids) {
-      if (!userId || seen.has(userId)) continue;
-      seen.add(userId);
+      if (!userId || seen.has(Number(userId))) continue;
+      seen.add(Number(userId));
       notifyTask({
         userId, task, wsName: name, excludeUserId: actor.userId, action: 'task_canceled',
         body, previewPolicy: body ? 'excerpt' : undefined,
@@ -2297,6 +2301,8 @@ async function removeWatcher(task, actor, { userId } = {}) {
 async function notifyWatchersCompleted(task, actorUserId, wsName) {
   try {
     const skip = new Set([Number(actorUserId), Number(task.request_by_user_id || task.created_by)]);
+    // 이어지는 업무 — 바통 알림을 받을 다음 담당자는 뺀다(한 통만 · docs/TASK_BATON_DESIGN.md §5-2)
+    for (const id of await require('../taskBaton/events').batonRecipientsOnDone(task.id)) skip.add(id);
     const ids = (await activeWatcherIds(task)).filter((id) => !skip.has(id));
     if (!ids.length) return;
     const name = wsName === undefined ? await workspaceName(task.business_id) : wsName;

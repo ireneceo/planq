@@ -180,6 +180,8 @@ async function searchTasks(p, a) {
     // 설명 검색은 일반 등급만 — 보안등급 업무 본문을 검색으로 캐묻는 통로를 닫는다(get_task 가 본문을 안 주는 것과 같은 선)
     conds.push({ [Op.or]: [{ title: { [Op.like]: like } }, { [Op.and]: [{ description: { [Op.like]: like } }, { security_level: 'general' }] }] });
   }
+  // 이어지는 업무 칩 거르기(docs/TASK_BATON_DESIGN.md §7) — 계산 값이라 후보 id 로 좁힌다
+  if (a.sequence_state) conds.push({ id: { [Op.in]: await require('./task_baton').idsWithState(p, a.sequence_state) } });
   const pg = parsePage(a);
   // 권한 조건은 Op.and 안에 — 최상위 키로 두면 뒤 필터가 덮어쓴다(memory feedback_scope_where_top_key_overwritten)
   const { rows, count } = await Task.findAndCountAll({
@@ -187,7 +189,7 @@ async function searchTasks(p, a) {
     // 마감 없는 업무를 뒤로(MySQL 은 오름차순에서 NULL 이 먼저 — 첫 페이지가 마감 없는 업무로 찼다)
     order: [[sequelize.literal('`Task`.`due_date` IS NULL'), 'ASC'], ['due_date', 'ASC'], ['updated_at', 'DESC'], ['id', 'DESC']], limit: pg.pageSize, offset: pg.offset, distinct: true,
   });
-  return pageOf(await shapeTasks(rows, p.businessId), count, pg);
+  return pageOf(await require('./task_baton').attachSequenceStates(p, await shapeTasks(rows, p.businessId)), count, pg);
 }
 
 // ── get_task ────────────────────────────────────────────────
@@ -300,6 +302,7 @@ async function getTask(p, a) {
       ...extras,
       watchers: await require('./task_watchers').watchersOf(p, t.id),   // 참조자(알아야 하는 사람 · 승인 의무 없음)
       outputs: await outputNamesOf(p, t.id),   // 만들 산출물(docs/TASK_DELIVERABLES_DESIGN.md §5.1)
+      sequence: await require('./task_baton').sequenceOf(p, t.id),   // 이어지는 업무 — 앞·다음·칩(docs/TASK_BATON_DESIGN.md §7)
     },
     recent_notes: notes.items,
     notes_has_more: notes.truncated,
@@ -450,6 +453,8 @@ async function createTask(p, a, actor) {
   if ((a.watcher_user_ids || []).length) Object.assign(out, await tw.addAfterCreate(p, t.id, actor, wv));
   // 파일 — 화면 «기존 파일 연결» 과 같은 함수. 만든 뒤 경합 실패만 files_failed(업무는 남긴다).
   if (pf.files.length) Object.assign(out, await fa.attachAfterCreate('task', p, actor, t, pf.files));
+  // 이어지는 업무(docs/TASK_BATON_DESIGN.md §7) — 못 건 것은 업무를 되돌리지 않고 sequence_skipped
+  if ((a.after_task_ids || []).length) Object.assign(out, await require('./task_baton').linkAfterCreate(p, t.id, a.after_task_ids, actor));
   out.upload_url = fa.uploadUrl('task', t.id);
   out.files_hint = fa.FILES_HINT;
   // «완료로 추가»(#237) — 이미 끝난 일의 기록. 행동 계층 complete() 로 닫는다(status 직접 쓰기 금지).

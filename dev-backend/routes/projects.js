@@ -2848,6 +2848,8 @@ router.get('/:id/tasks', authenticateToken, async (req, res, next) => {
     // 워크스페이스 표시명(BusinessMember.name) 적용 — 타임라인 등에서 User.name(예: 한수정) 대신 표시명(예: 루아) 노출
     const json = tasks.map((t) => t.toJSON());
     await applyMemberDisplayName(json, project.business_id, ['assignee', 'requester']);
+    // 이어지는 업무 칩(locked/ready/slip) — 우리 쪽만(docs/TASK_BATON_DESIGN.md §6-3)
+    if (role !== 'client') await require('../services/taskBaton/state').attachBatonStates(json, { businessId: project.business_id });
     // 고객에게는 내부 공수·예측 출처·공유 열쇠를 싣지 않는다 — 업무 상세와 같은 직렬화(2026-10-09 보안점검).
     return successResponse(res, role === 'client' ? clientTasks(json) : json);
   } catch (err) { next(err); }
@@ -3284,6 +3286,7 @@ router.get('/workspace/:businessId/all-tasks', authenticateToken, async (req, re
     //   ★ include 가 아니라 task_id IN (...) 배치 2차 쿼리 — 위 findAndCountAll 은 limit + distinct
     //     조합이라 M:N include 를 끼우면 count 가 조인 행 수로 오염된다.
     if (bm && bm.role !== 'ai') await require('./task_tags').attachTagsTo(rowsJson, businessId);
+    if (bm) await require('../services/taskBaton/state').attachBatonStates(rowsJson, { businessId });   // 이어지는 업무 칩 — 우리 쪽만
     // 고객(멤버 아님)이면 고객용 직렬화 — 위 주석의 «선행 사안» 을 닫는다(2026-10-09 보안점검).
     return paginatedResponse(res, bm ? rowsJson : clientTasks(rowsJson), count, { limit, page, offset });
   } catch (err) { next(err); }
