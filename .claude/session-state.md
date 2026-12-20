@@ -709,7 +709,8 @@
 - 3·4단계 main 합침(꺼진 채): 브랜치 main 위로 rebase(충돌 0) → fast-forward(cf83193dd · 이름 정리 0d… 포함, 푸시 안 함). 개발 DB 에 새 표 1개(cue_agent_candidate_marks — migrate-cue-agent, 다시 돌려 바꿀 것 0) · 개발 백엔드·MCP 재시작 online · Cue 주소 404(꺼짐).
   main 검사: 가드 98/99 → health-check 네이티브 팝업 오탐(cueAgentApi.confirm) → confirmResult 로 이름 바꿈 → health-check 110/110 · 빌드 error TS 0 · dev 브라우저(owner·member1, 5화면) Cue API·번역·화면 0 · /me cue_agent 없음 · 화면 오류 0 (실린 것은 236바이트 켜짐 판정 조각 하나).
 - 5단계 설계 초안 docs/cue-agent/STAGE5_DESIGN.md · Anthropic 요청 초안 docs/cue-agent/ANTHROPIC_CONFIRMATION_REQUEST.md (7b3185d7b · 문서만 main 에도).
-- 이어갈 지점: [Fable] 5단계 설계 검토 돌리는 중(이 사안 1번째) → DESIGN-READY 면 구현(서버 → 연결 프로그램 cue-launcher → 스테이징 T5-1~10) · DESIGN-FIX 면 설계 고쳐 구현. 완료 검증 1번 남음.
+- [Fable] 설계 검토 DESIGN-FIX(차단 6) → 스파이크 실측(실행 줄 A/B/C/D · 머리 전달) → 설계 v2(9d47a71b6). 반복 확인(예약 실행)은 5단계에서 안 켬(해석 — Anthropic 답 뒤).
+- 이어갈 지점: 구현 — 설계 v2 §7 순서(서버 표·launcher 라우트·wake·MCP 머리 묶기·회수 훅·화면 → 스테이징 T5-1~8·10 + 가짜 프로그램 → cue-launcher/ → T5-9). Fable 완료 검증 1번 남음 · T40 은 Irene Mac.
 ### Irene 할 일
 - Anthropic 에 Cue 연결 프로그램 서면 확인 요청 보내기 — 상황판 카드 todomxvo7b8y(외부 서비스 · 답 오기 전 운영 켜기·프로그램 공개 안 함).
 

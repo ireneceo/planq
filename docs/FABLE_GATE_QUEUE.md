@@ -1,6 +1,12 @@
 # Fable 게이트 대기열 → **판정 기록 보관소** (2026-10-08 부터)
 
 
+## 2026-12-20 Cue 에이전트 5단계(연결 프로그램) 설계 검토 (방 1f1999da · 7b3185d7b) — **DESIGN-FIX** → v2 반영(9d47a71b6)
+- 차단 6: B1 무인증 짝짓기 6자리·전역 조회 겹침(→ 40비트 UNIQUE · IP+전역 상한 · 2단 확인 pending→confirmed · 같은 본문 · `pqcl_`) · B2 wait/wake/stop 모순(→ 실행 중에도 wait · 순번+ack at-least-once · DB 정본+15초 재확인 · 연결 1개 · 스윕 되돌림 깨우기) · B3 실행 줄이 거부 목록·사용자 설정 무시(→ `--tools "" --restricted --permission-mode manual --permission-prompts none` + init 런타임 검사 · 최소 버전) · B4 Cue OAuth 처음·만료 흐름 없음(→ 대화형 1회 · init 상태 판정 · exit 0 ≠ 성공) · B5 기기 묶기 추측(→ cue.json 머리 `X-PlanQ-Launcher` · trigger_kind 서버가 정함) · B6 반복 확인 회차에 할 일 없음(→ 5단계에서 켜지 않음 · Anthropic 답 뒤 별도).
+- 비차단 13(PC 중지 범위·비밀 칸·회수 훅·세션 기록·CLAUDE.md·ran 한도·자동 업데이트 서명·Finder PATH·잠자기·2대·요청문 2번 나눔·IP 버킷·운영 앞단). Q5-1 이 저장소 cue-launcher/ 가능(조건부) · Q5-2 비권고 맞음 · Q5-3 긴 대기 · Q5-4 맞음(조건) · Q5-5 enum 만.
+- 스파이크 실측(이 서버 claude 2.1.353 · init 만): 채택 줄 도구 1·MCP planq-cue 만·적대 프로젝트 훅 안 돎 / 옛 줄 도구 20·훅 돎·명령 101 / strict 없으면 계정 커넥터(claude.ai PlanQ 평소 연결·Gmail·Drive) 실림 / 인증 전 failed·도구 0 / 머리 요청마다 전달.
+
+
 ## 2026-12-20 Cue 에이전트 4단계(화면) 완료 검증 (방 1f1999da · 브랜치 feature/cue-agent 69b018e8d..b65e63ee2) — **FAIL → 고침(자체 검증)**
 - 재현: API 59/59 · 브라우저 36/36 · stage2 95 · stage3 86 · on 44 · OFF 골든 105/105·15/15 · 가드 96/96. 독립 탐침: OFF 브라우저 Cue 요청·청크 0 · 대리 로그인·AI 토큰·고객·꺼진 ws·남의 일감 문 전부 막힘 · 소켓은 번호만 · 알림에 AI 이유 없음·메일 0 · 화면 끝까지(승인/거절/대안/내가 하기/본문 넣기 1회·이스케이프/맡기기/중지/폰 뒤로가기/연결 끊기) 통과.
 - 차단 1: 후보 [Cue에게 맡기기] 창 없이 담당 나로 등록(§7-1 B10). 차단 2: 패널 «동의» 늘 «기록 없음»(cue_agent_consents 쓰는 코드 0).
