@@ -91,11 +91,11 @@
     {
       "ko": {
         "title": "추천 링크로 초대한 워크스페이스에 자동 할인 혜택을 드려요",
-        "body": "추천 링크·코드로 들어온 새 워크스페이스는 첫 결제에 1개월이 더해지고, 추천한 쪽 워크스페이스는 12개월 동안 20% 할인을 받습니다. 추천받은 곳 요금제가 더 싼 경우에는 자동으로 보류해 불리한 조건으로 시작하지 않도록 했어요."
+        "body": "추천 링크·코드로 들어온 새 워크스페이스는 첫 결제에 1개월이 더해지고, 추천한 쪽 워크스페이스는 그곳이 두 번째 달까지 결제를 이어 가면(연간은 첫 결제) 12개월 동안 20% 할인을 받습니다. 설정 > 요금제 «추천하고 할인 받기» 에서 내 링크를 복사할 수 있어요."
       },
       "en": {
         "title": "Referral links now give automatic discounts to both workspaces",
-        "body": "Workspaces that join via your referral link or code get one extra month added to their first payment, and your workspace receives 20% off for 12 months. If the referred plan would be cheaper than yours, the system holds it so no one is forced into a worse deal."
+        "body": "Workspaces that join via your referral link or code get one extra month added to their first payment, and once they keep paying into their second month (or make a yearly payment), your workspace receives 20% off for 12 months. Copy your link from Settings > Plan › “Refer and save.”"
       }
     },
     {
