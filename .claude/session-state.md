@@ -62,6 +62,12 @@
 - 운영 반영: 다음 배포 때.
 
 
+### 🕓 나중에 — 직접 할 일 «Meta 메시징 계정 IreneKim 에 planqbot 전체 액세스 주기» (방 fa3a9891 · 2026-12-20 · [Opus] · 상황판 todomxvmce9v)
+- 확인(운영 check·읽기만): 토큰·앱 시크릿·번호 ID·WABA ID·확인 토큰 있음 · 번호 +82 70-8080-3664 CONNECTED · Cloud API 등록됨(register 불필요) · 표시 이름 PENDING_REVIEW · 양식 목록 «missing permissions».
+- 원인: 1511429324179504 = 새 구조의 «메시징 계정»(IreneKim) — planqbot 권한은 번호 쪽(WhatsApp 계정)에만 있음 · `me/assigned_whatsapp_business_accounts` 빈 목록. 설계 §8-4.
+- 고친 것 330e25b36: `set-whatsapp-env.sh submit`(양식 9종 × ko·en 18개 심사 신청 · 목록 못 읽으면 안 보냄) · 기본 Graph v23.0.
+- 그때 할 일(then): check 로 «WABA 양식(n)» 확인 → `echo y | … submit` → 결과 §8-4 기록 → 통과 뒤 `templates` 에 `planq_<양식>_v1`. 결제 수단·시험 1통은 크레딧 S3(정책 6).
+
 ### ✅ 메신저 알림 크레딧 S2 충전 결제 — Fable 완료 검증 PASS(1회차 FAIL → 고침 049f9b7dd → 재판정 PASS) (방 fa3a9891 · 2026-12-19 · [Opus])
 - Irene 12-19 «권고대로» — 숫자 제안값대로 확정(포함량 30/150/400/1,000 · 300=12,000원/$12 · 1,000=36,000원/$36 · 12개월 · 7일·미사용 전액 환불). D60 갱신.
 - S2: payments.kind 'credit'·cycle 'once'(migrate-messenger.js) · `services/messenger/creditPurchase.js`(주문·착지·환불 자격) · `services/paymentLanding.js`(종류별 착지 한 곳 — 관리자 입금 확인·Stripe 웹훅) · 환불 회수(refund.js) · 영수증·결제 이력·관리자 화면 줄 종류 · 설정›알림 [크레딧 충전] 화면(`MessengerTopup.tsx`) · health-check «충전 결제 ↔ 원장 짝». 설계 §8.
