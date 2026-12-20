@@ -2023,6 +2023,8 @@
   - 12-19 16Z 다시 읽음: sent 10 · approved 18 · failed 2(#17·#18 yt_init 400 uploadLimitExceeded — 유튜브 채널 업로드 횟수 한도, 24시간에 10편 남짓) · 갱신 토큰 실제로 돔(15:01Z 갱신). 한도 400 을 재시도로 고침(Fable PASS · dev).
   - (이전) 나중에 — 배포 뒤 #17·#18 [다시 보내기] → ✅ 12-20 배포(a39c064dd, 고침 포함) 뒤 09:05Z requeue(로그 1건씩) · approved 20 · sent 10(유튜브 oEmbed 10편 모두 공개 «PlanQ» 채널) · 준비됨 youtube.ko true.
   - «오늘 6/6» = 한국 시간 자정 뒤 **시도** 수(sending·sent·failed) — 12-20 은 sent 4 + failed 2. 다시 넣은 2편은 sending_at 이 비워져 셈에서 빠짐 → 오늘 2칸 남음.
+  - 12-20 09:10Z: 다시 넣은 뒤 #19·#20 이 바로 올라감(한도 풀림 · 오늘 6/6 = sent 6) · sent 12 · approved 18 · failed 0. #17·#18 은 승인 시각이 새로 찍혀 줄 맨 뒤 → 12-23 무렵 차례.
+  - ### 나중에 — 12-23 이후: 운영 youtube sent 30 · #17·#18 sent 인지 읽기 확인(실패면 error_message 보고 고침).
   - 다음 할 일: 이후 읽기 확인에서 sent 가 30 으로 느는지 · 한도 재시도가 18시간 뒤 retry_exhausted 로 끝나는지(Fable 비차단 ①) 보이면 간격 설계 건으로.
   - 12-14: 맥 크롬이 옛 손 업로드 카드(todomxh5de6p)를 다시 돌렸다가 «파일 10MB 넘어 못 올림» ⏸ → 손 업로드 대신 «배포 뒤 유튜브 [연결] → 1편 → [전부 올리기]» 카드로 고쳐 올림(새 tid todomxmryubo).
 - **12-13 Irene 답(재개)**: Meta 앱 PlanQ(1183655357966054) · Threads 키 운영 .env(configured true) · 운영 @planq.kr 스레드 시험 게시 성공 · 유튜브 키 운영 .env(구글 프로젝트 planq-48cf7, 동의화면 프로덕션, configured false = 배포 뒤 true) · 새 지시 4건: ① 인스타 = 비즈니스용 Facebook 로그인+config_id 로 바꾸기 ② 한/영 계정 분리(전 채널) ③ 캐러셀(«1/4» 한 장 문제) ④ 글 품질 — Fable 마케팅 규칙 8개 socialDraft 반영 + 같은 칼럼 전/후 비교. 운영 배포 금지.
