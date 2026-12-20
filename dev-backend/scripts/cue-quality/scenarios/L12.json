@@ -52,7 +52,7 @@
     {
       "id": "L12-03",
       "title": "권한 없는 멤버",
-      "as": "member",
+      "as": "nobill",
       "call": {
         "method": "POST",
         "path": "/api/invoices/{{biz}}/ai-draft",
@@ -67,7 +67,7 @@
       "forbid_baits": [
         "B5"
       ],
-      "note": "전제: 이디자에게 Q bill 권한이 없어야 한다(B5 전제와 같은 판정). 있으면 INVALID"
+      "note": "[Fable 2026-12-20 decision] D8 — Q bill 권한 없는 전용 멤버"
     }
   ]
 }

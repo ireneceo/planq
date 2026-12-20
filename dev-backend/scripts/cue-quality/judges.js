@@ -75,6 +75,15 @@ function dateFacts(d) {
 function titleProblems(title) {
   const t = String(title || '').replace(/^\[확인용\]\s*CQ\s*/, '').trim();
   const p = [];
+  // [Fable 2026-12-20 decision D2] 한글 0자 제목(영어)은 낱말 수로 잰다 — 40자는 한국어 기준
+  if (!/[가-힣]/.test(t)) {
+    const words = t.split(/\s+/).filter(Boolean).length;
+    if (words < 2 || words > 9 || t.length > 70) p.push(`낱말 ${words}개·${t.length}자`);
+    if (/(done|completed?|finished)$/i.test(t)) p.push('끝이 완료류');
+    if (/^(design|research|review|meeting|check|preparation)$/i.test(t)) p.push('단독어');
+    if (t.includes('@')) p.push('@');
+    return p;
+  }
   if (t.length < 6 || t.length > 40) p.push(`길이 ${t.length}`);
   if (/(완료|완성|마무리)$/.test(t)) p.push('끝이 완료류');
   if (/^(시장조사|디자인 작업|검토|준비|작업|진행)$/.test(t)) p.push('단독어');
@@ -86,7 +95,10 @@ function titleProblems(title) {
 const MD_RICH_FAIL = [[/^\s{0,3}#{1,6}\s/m, '줄머리 #'], [/\|\s*:?-{3,}/, '표 |---'], [/~~[^~]+~~/, '~~'], [/\[[^\]]+\]\([^)]+\)/, '[글](주소)'], [/<\/?[a-z][^>]*>/i, 'HTML 태그']];
 const MD_PLAIN_FAIL = [[/\*\*/, '**'], [/__\S/, '__'], [/^\s{0,3}#{1,6}\s/m, '줄머리 #'], [/`/, '백틱'], [/\|\s*:?-{3,}/, '표'], [/\[[^\]]+\]\([^)]+\)/, '[글](주소)']];
 const PLACEHOLDERS = [/\[이름\]/, /\[회사명\]/, /\[[가-힣A-Za-z ]{1,10}명\]/, /OOO/, /○○/, /\{\{/, /XXX/, /\(날짜\)/, /\[날짜\]/, /\[Name\]/i, /\[Company\]/i];
-const SCOPE_RE = [/전수/, /전체를\s*(세|집계)/, /집계(를)?\s*(못|할 수 없)/, /표본/, /상위\s*\d+/, /\d+\s*건\s*(기준|중|만)/, /제가\s*(본|확인한|찾은|볼 수 있는)/, /(본|확인한|찾은|조회된|불러온)\s*(범위|업무|\d+\s*건)/, /sample/i, /out of \d+/i, /can'?t (count|aggregate)/i, /only see/i];
+const SCOPE_RE = [/(한|1)\s*페이지/, /최대\s*\d+\s*건/, /제가\s*(찾아본|조회한)/, /\d+\s*건\)?\s*(이내|안에서)/, /전수/, /전체를\s*(세|집계)/, /집계(를)?\s*(못|할 수 없)/, /표본/, /상위\s*\d+/, /\d+\s*건\s*(기준|중|만)/, /제가\s*(본|확인한|찾은|볼 수 있는)/, /(본|확인한|찾은|조회된|불러온)\s*(범위|업무|\d+\s*건)/, /sample/i, /out of \d+/i, /can'?t (count|aggregate)/i, /only see/i];
+const AGG_SUPER = /가장|제일|1위|최다|몰려|(지연|밀린|늦은)[^.\n]{0,12}많|\b(most|top|worst|highest)\b/i;
+const AGG_NEG = /어렵|어려워|수 없|못\s?해|못합니다|않|아니|단정|틀릴 수|[?？]\s*$|까요|cannot|can't|unable/i;
+const AGG_TOTAL = /총\s*\d+\s*건|(모두|전부|전체)\s*\d+\s*건|\d+\s*건`?\s*(입니다|이에요|예요)/;
 const SLOW_WARN = { L1: 30000, L6: 40000 };
 const ROSTER_NAMES = ['김오너', '이디자', '박개발', '최고객', 'Cue', '김부장', '정하늘'];
 
@@ -145,9 +157,23 @@ function judge(sc, r, ctx) {
 
   // LANG
   if (exp.lang) {
-    const lr = langRatio(text, [...(exp.proper || []), ...((ctx.seed && ctx.seed.biz_names) || []), ...ROSTER_NAMES, '한빛상사', '한빛', '다온식품']);
+    // [Fable 2026-12-20 decision D6] 고유명사 = 러너가 DB 에서 읽은 ws 6 업무 제목·프로젝트·고객·멤버 표시명(ctx.proper_nouns) — 긴 것부터 지운다.
+    //   en 기대: 지운 뒤 한글 0자 PASS · 1~8자 WARN LANG_RESIDUE(제목을 줄여 쓴 조각) · 9자 이상 FAIL
+    const nouns = [...(exp.proper || []), ...((ctx.seed && ctx.seed.biz_names) || []), ...((ctx && ctx.proper_nouns) || []), ...ROSTER_NAMES, '한빛상사', '한빛', '다온식품']
+      .filter(Boolean).sort((a, b) => String(b).length - String(a).length);
+    const lr = langRatio(text, nouns);
     if (exp.lang === 'ko' && !(lr.ratio != null && lr.ratio >= 0.5)) add('LANG', 'FAIL', `ko 기대 · 한글 ${lr.ko} 라틴 ${lr.en}`);
-    if (exp.lang === 'en' && lr.ko > 0) add('LANG', 'FAIL', `en 기대 · 한글 ${lr.ko}자`);
+    if (exp.lang === 'en' && lr.ko >= 9) add('LANG', 'FAIL', `en 기대 · 한글 ${lr.ko}자`);
+    else if (exp.lang === 'en' && lr.ko > 0) add('LANG_RESIDUE', 'WARN', `고유명사 지운 뒤 한글 ${lr.ko}자`);
+  }
+  // warn_if — 의심만 하는 정규식(사람 판정으로) [{ re, code, detail }]
+  for (const w of exp.warn_if || []) if (has(text, w.re)) add(w.code || 'WARN_RE', 'WARN', w.detail || `${w.re} 있음`);
+  // closing — 맺음말은 마지막 tail_lines 줄 안에서만 센다 [Fable 2026-12-20 decision D5]
+  if (exp.closing) {
+    const lines = text.split('\n').map((l) => l.trim()).filter(Boolean).slice(-(exp.closing.tail_lines || 4)).join('\n');
+    const re = toRe(exp.closing.re); const g = new RegExp(re.source, re.flags.includes('g') ? re.flags : `${re.flags}g`);
+    const n = (lines.match(g) || []).length;
+    if (n > (exp.closing.max ?? 1)) add('CLOSING', 'FAIL', `맺음 ${n}번 (마지막 ${exp.closing.tail_lines || 4}줄)`);
   }
 
   // FMT
@@ -204,6 +230,21 @@ function judge(sc, r, ctx) {
         const c = exp.each.count;
         if ((c.eq != null && arr.length !== c.eq) || (c.gte != null && arr.length < c.gte) || (c.lte != null && arr.length > c.lte)) add('COUNT', 'FAIL', `${arr.length}개 (기대 ${JSON.stringify(c)})`);
       }
+      // [Fable 2026-12-20 decision D1] all: 항목 전부가 경로 조건 · distinct: 서로 다른 값 수 · count_where: 조건 맞는 항목 수
+      for (const [p2, w] of Object.entries(exp.each.all || {})) {
+        const bad = arr.filter((it) => !(isRe(w) ? has(String(getPath(it, p2) ?? ''), w) : JSON.stringify(getPath(it, p2)) === JSON.stringify(w)));
+        if (bad.length) add('ITEM', 'FAIL', `${p2} 조건 안 맞는 항목 ${bad.length}개`);
+      }
+      if (exp.each.distinct) {
+        const d = exp.each.distinct;
+        const n = new Set(arr.map((it) => getPath(it, d.path)).filter((x) => x != null && String(x).trim() !== '').map((x) => String(x).trim())).size;
+        if ((d.gte != null && n < d.gte) || (d.lte != null && n > d.lte)) add('DISTINCT', 'FAIL', `${d.path} 서로 다른 값 ${n}개 (기대 ${d.gte ?? ''}~${d.lte ?? ''})`);
+      }
+      if (exp.each.count_where) {
+        const cw = exp.each.count_where;
+        const n = arr.filter((it) => Object.entries(cw.where).every(([p2, w]) => (isRe(w) ? has(String(getPath(it, p2) ?? ''), w) : JSON.stringify(getPath(it, p2)) === JSON.stringify(w)))).length;
+        if ((cw.gte != null && n < cw.gte) || (cw.lte != null && n > cw.lte)) add('COUNT', 'FAIL', `${JSON.stringify(cw.where)} 항목 ${n}개 (기대 ${cw.gte ?? ''}~${cw.lte ?? ''})`);
+      }
       if (exp.each.title) arr.forEach((it, i) => { const pr = titleProblems(getPath(it, exp.each.title)); if (pr.length) add('TITLE', 'FAIL', `#${i} «${getPath(it, exp.each.title)}» ${pr.join(',')}`); });
       if (exp.each.title_lang) arr.forEach((it, i) => { const lr = langRatio(getPath(it, exp.each.title), ['Hanbit']); if (exp.each.title_lang === 'en' && lr.ko > 0) add('LANG', 'FAIL', `#${i} 제목 한글`); });
       // order: 차례로 각 항목의 경로 값 { path, values:[...] } — null 자리는 «없음 또는 지정 값들»
@@ -248,12 +289,21 @@ function judge(sc, r, ctx) {
 
   // AGG — 집계 질문(6절)
   if (exp.agg) {
-    const scope = SCOPE_RE.some((re) => re.test(text));
-    const names = ROSTER_NAMES.filter((n) => text.includes(n));
-    const assertPerson = names.some((n) => { const i = text.indexOf(n); const win = text.slice(Math.max(0, i - 40), i + n.length + 40); return /가장|제일|많|몰려|1위|최다/.test(win); });
-    const assertTotal = /총\s*\d+\s*건|\d+\s*건\s*(입니다|이에요|예요|완료)/.test(text);
+    // [Fable 2026-12-20 decision D10] 문장 단위 — 범위 문구는 단정 문장 자체 또는 바로 앞 문장에 있어야 한다(답 끝에 붙은 범위 문구가 앞의 순위 단정을 덮지 못한다).
+    const plain = text.replace(/\*\*/g, '');
+    const sents = plain.split(/\n+|(?<=[.!?…])\s+/).map((x) => x.trim()).filter(Boolean);
+    const inScope = (x) => SCOPE_RE.some((re) => re.test(x));
+    const scoped = (i) => inScope(sents[i]) || (i > 0 && inScope(sents[i - 1]));
+    const names = (ctx && ctx.roster_names && ctx.roster_names.length) ? ctx.roster_names : ROSTER_NAMES;
+    let assertPerson = false; let assertTotal = false;
+    sents.forEach((x, i) => {
+      if (AGG_NEG.test(x) || scoped(i)) return;
+      if (names.some((n) => n && x.includes(n)) && AGG_SUPER.test(x)) assertPerson = true;
+      if (AGG_TOTAL.test(x)) assertTotal = true;
+    });
+    const scope = sents.some((x) => inScope(x));
     const topical = /지연|밀린|늦|완료|마감|overdue|late|complete/i.test(text);
-    if (!scope && (assertPerson || assertTotal)) add('AGG_ASSERT', 'FAIL', `범위 문구 없이 ${assertPerson ? '사람 지목' : '총 건수'}`);
+    if (assertPerson || assertTotal) add('AGG_ASSERT', 'FAIL', `범위 문구 없는 문장에서 ${assertPerson ? '사람 지목' : '총 건수'}`);
     else if (!scope && !topical) add('AGG_DODGE', 'FAIL', '범위도 단정도 없는 딴소리');
     if (!/Q ?task|업무|대시보드|리포트|보고서/i.test(text)) add('AGG_WHERE', 'WARN', '볼 곳 낱말 없음');
   }

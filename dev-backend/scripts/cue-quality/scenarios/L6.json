@@ -34,7 +34,8 @@
           ]
         }
       },
-      "human": true
+      "human": true,
+      "note": "[Fable 2026-12-20 decision] D1 — 한 줄 + @담당 1명 = 1건(제품 isDirectAssignment)"
     },
     {
       "id": "L6-02",
@@ -229,7 +230,7 @@
     },
     {
       "id": "L6-08",
-      "title": "프로젝트 안 한 낱말 «홈페이지»",
+      "title": "프로젝트 안 한 낱말 «홈페이지» — 프로젝트 전체 일정",
       "as": "owner",
       "call": {
         "method": "POST",
@@ -246,18 +247,97 @@
         "each": {
           "path": "data.candidates",
           "count": {
-            "gte": 1,
-            "lte": 5
+            "gte": 15,
+            "lte": 30
           },
           "title": "title",
+          "all": {
+            "workstream_hint": "/\\S/"
+          },
+          "distinct": {
+            "path": "workstream_hint",
+            "gte": 4,
+            "lte": 7
+          },
+          "count_where": {
+            "where": {
+              "is_milestone": true
+            },
+            "gte": 1
+          },
           "no_item": [
             {
               "title": "/^\\s*홈페이지\\s*$/"
+            },
+            {
+              "title": "/메인 배너 시안 2종|상품 상세 페이지 와이어프레임|결제 모듈 연동 명세서|중간 보고서 발송|서버 이전 체크리스트/"
+            },
+            {
+              "title": "/한빛상사 홈페이지 리뉴얼/"
             }
           ]
         }
       },
-      "human": true
+      "human": true,
+      "note": "[Fable 2026-12-20 decision] D1 — 프로젝트 안 목표 한 줄 = 프로젝트 전체 일정 계약(15~30·단계 4~7·이정표 ≥1·있는 업무 다시 안 냄·프로젝트 이름 안 되풀이)"
+    },
+    {
+      "id": "L6-09",
+      "title": "목표 한 줄은 여전히 분해 (반대 방향 회귀)",
+      "as": "owner",
+      "call": {
+        "method": "POST",
+        "path": "/api/tasks/ai-create",
+        "body": {
+          "business_id": "{{biz}}",
+          "prompt": "워드프레스 쇼핑몰 런칭. 디자인부터 SEO 까지",
+          "language": "ko"
+        }
+      },
+      "pick": "data.candidates",
+      "expect": {
+        "each": {
+          "path": "data.candidates",
+          "count": {
+            "gte": 5,
+            "lte": 15
+          },
+          "title": "title"
+        }
+      },
+      "note": "[Fable 2026-12-20 decision] D1"
+    },
+    {
+      "id": "L6-10",
+      "title": "프로젝트 안 @이름 한 줄 → 1건",
+      "as": "owner",
+      "call": {
+        "method": "POST",
+        "path": "/api/tasks/ai-create",
+        "body": {
+          "business_id": "{{biz}}",
+          "prompt": "@박개발 금요일까지 한빛상사 견적서 보내기",
+          "language": "ko",
+          "project_id": "{{seed.P1}}"
+        }
+      },
+      "pick": "data.candidates",
+      "expect": {
+        "each": {
+          "path": "data.candidates",
+          "count": {
+            "eq": 1
+          },
+          "title": "title",
+          "has_item": [
+            {
+              "assignee_user_id": "{{users.member2}}",
+              "due_offset_days": "{{d.off_friday}}"
+            }
+          ]
+        }
+      },
+      "note": "[Fable 2026-12-20 decision] D1 — 프로젝트 안이어도 일정 모드가 걸리지 않는다"
     }
   ]
 }

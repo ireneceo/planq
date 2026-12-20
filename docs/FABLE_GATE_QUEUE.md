@@ -1,6 +1,11 @@
 # Fable 게이트 대기열 → **판정 기록 보관소** (2026-10-08 부터)
 
 
+
+## 2026-12-20 Cue 품질 검증 3단계 — 사람 판정 묶음 + 제품 변경 검증 (방 7ee4d282) — 변경 **PASS** · 품질 **불합격**
+- 변경(aiTaskPlanner `isDirectAssignment`·일정 TITLES 줄·NAMING en / task_extractor 날짜 블록·정중한 의문형 예시 / cue_tools 이번 주·다음 주 / DECISIONS D66) PASS — 회귀 위험 없음, D1·D3·D6 범위 안.
+- 품질: FAIL 3(L1-13 · L5-03 H0 · L7-04) · INVALID 0 · 누수 0 · 사람 평균 1.73. 비차단·결함 목록 `docs/CUE_QUALITY_REPORT_2026-12-20.md` · 결정 `docs/CUE_QUALITY_FABLE_DECISION_2026-12-20.md` 2차.
+
 ## 2026-12-20 Cue 에이전트 5단계(연결 프로그램) 설계 검토 (방 1f1999da · 7b3185d7b) — **DESIGN-FIX** → v2 반영(9d47a71b6)
 - 차단 6: B1 무인증 짝짓기 6자리·전역 조회 겹침(→ 40비트 UNIQUE · IP+전역 상한 · 2단 확인 pending→confirmed · 같은 본문 · `pqcl_`) · B2 wait/wake/stop 모순(→ 실행 중에도 wait · 순번+ack at-least-once · DB 정본+15초 재확인 · 연결 1개 · 스윕 되돌림 깨우기) · B3 실행 줄이 거부 목록·사용자 설정 무시(→ `--tools "" --restricted --permission-mode manual --permission-prompts none` + init 런타임 검사 · 최소 버전) · B4 Cue OAuth 처음·만료 흐름 없음(→ 대화형 1회 · init 상태 판정 · exit 0 ≠ 성공) · B5 기기 묶기 추측(→ cue.json 머리 `X-PlanQ-Launcher` · trigger_kind 서버가 정함) · B6 반복 확인 회차에 할 일 없음(→ 5단계에서 켜지 않음 · Anthropic 답 뒤 별도).
 - 비차단 13(PC 중지 범위·비밀 칸·회수 훅·세션 기록·CLAUDE.md·ran 한도·자동 업데이트 서명·Finder PATH·잠자기·2대·요청문 2번 나눔·IP 버킷·운영 앞단). Q5-1 이 저장소 cue-launcher/ 가능(조건부) · Q5-2 비권고 맞음 · Q5-3 긴 대기 · Q5-4 맞음(조건) · Q5-5 enum 만.

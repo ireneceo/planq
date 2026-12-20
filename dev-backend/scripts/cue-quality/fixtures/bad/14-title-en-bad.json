@@ -1,0 +1,33 @@
+{
+  "note": "단독어 · 완료 꼬리",
+  "scenario": {
+    "loc": "L6",
+    "id": "fx",
+    "expect": {
+      "allow_short": true,
+      "each": {
+        "path": "data.candidates",
+        "title": "title"
+      }
+    }
+  },
+  "result": {
+    "text": "x",
+    "response": {
+      "success": true,
+      "data": {
+        "candidates": [
+          {
+            "title": "Design"
+          },
+          {
+            "title": "Kickoff deck done"
+          }
+        ]
+      }
+    }
+  },
+  "expect_codes": [
+    "TITLE"
+  ]
+}

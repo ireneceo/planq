@@ -71,6 +71,7 @@ The user is building the FULL work schedule of one project (a professional proje
     ? `the project already has these tasks. Do NOT output them again (or a reworded copy); plan the remaining work around them:\n${planCtx.existingTitles.slice(0, 60).map((x) => `  - ${x}`).join('\n')}`
     : 'the project has no tasks yet.'}
 6. BREVITY — "description" = ONE short sentence (what the deliverable contains). "instruction" = null. No recurrence unless the user asked for a routine.
+7. TITLES — do NOT repeat the project name or the client name in task titles; the task already lives in that project.
 ` : '';
   // #354 루틴 설계 모드 — 일회성 분해가 아니라 **상시 반복 체계**를 설계한다.
   //   ★ 여기서 만들지 않는 것(Fable 판정): 성과지표(측정 방법 없는 지표 금지 — #358 게이트가 먼저),
@@ -247,7 +248,8 @@ Rules:
 1. Each title ends with a completion-noun (작성/발행/제작/등록/배포/런칭) or a deliverable noun (시안/초안/보고서/문서/리스트).
 2. NEVER output a title that is just a verb or a domain word.
    NEVER end a title with "완료" or "작업 완료" — "완료" is a task status in this app, not a deliverable (BAD "퍼블리싱 작업 완료" → GOOD "퍼블리싱 결과물 배포").
-3. If unsure, name the deliverable explicitly: "X 작성", "Y 발행".
+3. If unsure, name the deliverable explicitly: "X 작성", "Y 발행".${language === 'en' ? `
+4. English titles: start with an imperative verb ("Send revised quote to Hanbit", "Prepare kickoff deck"), at most 8 words. Do not append nouns such as "preparation", "creation" or "completion".` : ''}
 
 ═══ DECOMPOSITION POLICY ═══
 
@@ -451,6 +453,18 @@ function countEnumeratedItems(prompt) {
   return run >= 2 ? run : 0;
 }
 
+// 2026-12-20 (Fable decision D1 · 품질 검증 L6-01) — 한 줄에 @담당 1명을 적은 문장은 «목표» 가 아니라
+//   «그 사람에게 주는 업무 1건» 이다. 모달(기본 모드)에서도 QUICK 블록으로 1건만 낸다. 표식 없는 한 줄 목표 분해·
+//   프로젝트 전체 일정은 종전대로. 판정은 이 함수 하나.
+const DIRECT_BREAK_WORDS = /일정|계획|단계|분해|나눠|쪼개|전체|모든|로드맵|WBS|plan|schedule|break ?down|phases?/i;
+function isDirectAssignment(prompt) {
+  const t = String(prompt || '').trim();
+  if (!t || /\r?\n/.test(t) || t.length > 80) return false;
+  const ats = t.match(/(^|\s)@\S+/g) || [];
+  if (ats.length !== 1) return false;
+  return !DIRECT_BREAK_WORDS.test(t);
+}
+
 // 잘린 JSON 에서 "tasks": [ … ] 안의 **완결된** 객체만 꺼낸다. 문자열 안의 괄호·이스케이프는 세지 않는다.
 //   반쪽 객체(마지막)는 버린다 — 제목만 있고 기한이 비는 후보를 내느니 없는 게 낫다.
 function salvageTruncatedTasks(content) {
@@ -546,10 +560,13 @@ async function planTasksFromPrompt({ prompt, businessId, projectContext, members
   const hasRevision = (Array.isArray(instructions) && instructions.some((x) => String(x || '').trim()))
     || !!(instruction && String(instruction).trim())
     || (Array.isArray(baseCandidates) && baseCandidates.length > 0);
-  const planCtx = (projectPlan && !mode && enumerated < 2 && !hasRevision)
+  // D1 — 한 줄 + @담당 1명은 quick 처럼(1건). isRoutine·리미터 등 그 밖의 mode 판정은 그대로 둔다.
+  const direct = !mode && enumerated < 2 && !hasRevision && isDirectAssignment(prompt);
+  const effMode = direct ? 'quick' : mode;
+  const planCtx = (projectPlan && !effMode && enumerated < 2 && !hasRevision)
     // 이미 일정이 있는 프로젝트(업무 10건 이상)는 «빠진 것만 채우기» — 최소 개수를 걸면 채우려고 군더더기 업무를 지어낸다(실측).
     ? { ...projectPlan, workstreams, gapFill: (projectPlan.existingTitles || []).length >= PROJECT_GAPFILL_AT } : null;
-  let systemPrompt = buildSystemPrompt(language, members, projectContext, targetDate, todayLocal, mode, workstreams,
+  let systemPrompt = buildSystemPrompt(language, members, projectContext, targetDate, todayLocal, effMode, workstreams,
     isRoutine ? { strategy, existingRecurring } : null, enumerated, planCtx);
   // KNOWLEDGE_LOOP 축1 — 워크스페이스 카테고리별 실측 소요시간 통계 주입 (estimated_hours 정확도 ↑)
   try { systemPrompt += await require('./cueKnowledge').getWorkPatternPromptBlock(businessId); } catch { /* noop */ }
@@ -1082,6 +1099,8 @@ async function planTasksFromPrompt({ prompt, businessId, projectContext, members
     plan_shortfall: planShortfall,
     // 화면이 «단계별 일정» 으로 묶어 보여 줄지 정한다(이 응답이 프로젝트 일정 모드로 처리됐는가).
     project_plan: !!planCtx,
+    // D1 — 한 줄 + @담당 1명이라 분해하지 않았다.
+    direct_assignment: direct,
     // 2026-10-27 — 출력 상한에서 잘려 앞쪽 업무만 건졌다. 화면이 «여기까지만» 을 말한다(조용한 손실 금지).
     partial,
     // 운영 #263 — "이런 긴 멘트가 필요해? 언제 읽어?"
@@ -1105,4 +1124,4 @@ async function planTasksFromPrompt({ prompt, businessId, projectContext, members
 }
 
 module.exports = {
-  MAX_CONFIRM_CANDIDATES, countEnumeratedItems, planTasksFromPrompt, detectVague, matchMemberByHint, matchMemberByName, salvageTruncatedTasks };
+  MAX_CONFIRM_CANDIDATES, countEnumeratedItems, isDirectAssignment, planTasksFromPrompt, detectVague, matchMemberByHint, matchMemberByName, salvageTruncatedTasks };

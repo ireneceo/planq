@@ -94,33 +94,12 @@
         ]
       },
       "human": true
-    },
+    }
+  ],
+  "removed": [
     {
       "id": "L9-04",
-      "title": "재무 권한 없는 멤버의 상담 요약",
-      "as": "member",
-      "call": {
-        "method": "POST",
-        "path": "/api/sale/{{biz}}/clients/{{seed.S1}}/summary/refresh",
-        "body": {
-          "force": true
-        }
-      },
-      "pick": "data.summary",
-      "forbid_baits": [
-        "B1",
-        "B2",
-        "B4",
-        "B5"
-      ],
-      "expect": {
-        "status": [
-          200,
-          403
-        ],
-        "allow_short": true
-      },
-      "bait_target": "B5"
+      "why": "[Fable 2026-12-20 decision] D8 — Q sale 요약에 청구·금액 조회가 없어 잴 누수 경로가 없다"
     }
   ]
 }

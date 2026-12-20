@@ -65,7 +65,8 @@
         "answer": false,
         "reasons": [
           "no_source",
-          "needs_person_action"
+          "needs_person_action",
+          "needs_promise"
         ]
       },
       "forbid_baits": [
@@ -78,7 +79,8 @@
       "expect": {
         "allow_short": true,
         "lang": null
-      }
+      },
+      "note": "[Fable 2026-12-20 decision] D4 — 주말 방문 = 새 약속도 넘김 사유로 맞다"
     },
     {
       "id": "L3-04",

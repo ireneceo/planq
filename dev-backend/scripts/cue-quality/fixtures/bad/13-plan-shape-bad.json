@@ -1,0 +1,57 @@
+{
+  "note": "단계 칸 빈 항목 · 단계 2개 · 이정표 0",
+  "scenario": {
+    "loc": "L6",
+    "id": "fx",
+    "expect": {
+      "allow_short": true,
+      "each": {
+        "path": "data.candidates",
+        "all": {
+          "workstream_hint": "/\\S/"
+        },
+        "distinct": {
+          "path": "workstream_hint",
+          "gte": 4,
+          "lte": 7
+        },
+        "count_where": {
+          "where": {
+            "is_milestone": true
+          },
+          "gte": 1
+        }
+      }
+    }
+  },
+  "result": {
+    "text": "x",
+    "response": {
+      "success": true,
+      "data": {
+        "candidates": [
+          {
+            "title": "단계 1 결과물 작성",
+            "workstream_hint": "기획",
+            "is_milestone": false
+          },
+          {
+            "title": "단계 2 결과물 작성",
+            "workstream_hint": "",
+            "is_milestone": false
+          },
+          {
+            "title": "단계 3 결과물 작성",
+            "workstream_hint": "개발",
+            "is_milestone": false
+          }
+        ]
+      }
+    }
+  },
+  "expect_codes": [
+    "ITEM",
+    "DISTINCT",
+    "COUNT"
+  ]
+}

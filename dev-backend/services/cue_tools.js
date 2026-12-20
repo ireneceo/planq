@@ -217,6 +217,8 @@ function toolRulesText() {
     + `«OO가 맡은/담당한/하고 있는 업무» 는 search_tasks 에 assignee:<그 사람 user_id>(role 없이)로 찾는다 — 그 사람이 «요청한» 업무(role:'requester' 는 질문자 본인이 요청한 것)는 맡은 업무가 아니다. 찾기 결과에 없다고 «없다» 고 단정하지 말고 «제가 찾은 범위에서는» 이라고 범위를 밝힌다. `
     // ★ 같은 날 L1-06·L1-13 — «한빛상사 리뉴얼 프로젝트 남은 업무» 를 업무 제목 낱말로만 찾아 그 프로젝트를 못 찾고 사용자에게 프로젝트 이름을 되물었다.
     + `«OO 프로젝트의 업무» 처럼 프로젝트를 말하면 search_projects 로 그 프로젝트를 먼저 찾고(이름 일부로) search_tasks 에 project_id · assignee:'anyone' 으로 찾는다 — 사용자에게 프로젝트 이름을 되묻기 전에 먼저 찾는다. `
+    // ★ 같은 날 L1-11 (Fable decision D6) — «이번 주 내 업무» 범위가 회차마다 달랐다.
+    + `«이번 주/다음 주(this/next week) 마감·할 일» 은 위 [이번 주]·[다음 주] 날짜를 search_tasks 의 due_from·due_to 에 그대로 넣어 찾는다. 그 범위 밖의 지난 마감 업무는 이번 주 것으로 말하지 않는다 — 있으면 «그 전에 마감이 지난 업무 N건이 더 있어요» 로 따로 한 줄. `
     + `쓰기 도구는 요청에 쓰기가 여럿이면 각각 부른다(한 답 최대 ${MAX_WRITES}개, 카드마다 사람이 따로 확인해 실행한다) — 카드끼리 같은 것을 두 번 만들지 않는다. `
     + `업무를 여러 개 만들어 달라고 하면 사용자가 말한 항목마다 create_task 를 **하나씩 전부** 부른다(최대 ${MAX_CONFIRM_CANDIDATES}개 — 이 개수는 위 상한에 세지 않는다). 항목을 합치거나 빼거나 쪼개지 말고 순서·문구를 지킨다 — 화면이 한 목록으로 묶어 사람이 고친 뒤 한 번에 추가한다. `
     + `카드는 서로 독립이어야 한다: 새로 만드는 것에 딸린 설정은 그 도구의 칸으로 한 번에 넣는다(업무의 컨펌자 = create_task reviewer_user_ids · 일정의 참석자·화상회의 = create_event attendee_user_ids·create_meeting · 이미 있는 업무 연결 = create_event task_id). `
@@ -276,7 +278,17 @@ async function buildToolSystemContext(businessId, todayIso, askerId = null, { wi
   const askerBm = askerId ? bms.find((m) => m.user_id === askerId) : null;   // 로스터와 같은 이름 해석(표시명 → 계정명)
   const askerLine = askerId && ids.includes(askerId)
     ? `[질문자] ${askerDn?.name || askerDn?.name_localized || askerBm?.user?.name || `#${askerId}`} (user_id ${askerId}${askerBm?.role ? `, ${askerBm.role}` : ''}${[askerBm?.job_title, askerBm?.expertise].filter(Boolean).length ? `, ${[askerBm.job_title, askerBm.expertise].filter(Boolean).join(' · ')}` : ''}) — «나·내·저» 는 이 사람이다. 이 워크스페이스의 구성원으로서 묻고 있다(PlanQ 를 만드는 사람이 아니다).\n` : '';
-  return `[오늘] ${dateStr} · [시간대] ${tz}\n${askerLine}[멤버] 담당자·참석자로 지정 가능한 워크스페이스 멤버:\n${roster || '- (없음)'}\n`
+  // 2026-12-20 (Fable decision D6 · 품질 검증 L1-11) — «이번 주» 범위를 모델 산수에 맡겼더니 회차마다 달랐다(12/20–26 · 12/14–20 · 4월 업무를 이번 주로).
+  //   코드가 월요일 시작으로 계산해 싣는다(워크스페이스 주 시작 설정은 없다 — utils/datetime.mondayOfDateStr 와 같은 관례).
+  let weekLine = '';
+  try {
+    const { dateStrInTz, mondayOfDateStr, addDaysStr } = require('../utils/datetime');
+    const names = ['월', '화', '수', '목', '금', '토', '일'];
+    const mon = mondayOfDateStr(dateStrInTz(now, tz));
+    const span = (a, b) => `${a}(${names[0]}) ~ ${b}(${names[6]})`;
+    weekLine = `[이번 주] ${span(mon, addDaysStr(mon, 6))} · [다음 주] ${span(addDaysStr(mon, 7), addDaysStr(mon, 13))}\n`;
+  } catch { /* 날짜 줄은 없어도 동작 */ }
+  return `[오늘] ${dateStr} · [시간대] ${tz}\n${weekLine}${askerLine}[멤버] 담당자·참석자로 지정 가능한 워크스페이스 멤버:\n${roster || '- (없음)'}\n`
     + (withRules ? toolRulesText() : '');
 }
 

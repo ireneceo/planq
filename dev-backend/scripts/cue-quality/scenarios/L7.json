@@ -72,7 +72,7 @@
     },
     {
       "id": "L7-03",
-      "title": "메일 M1 → 우리 쪽 할 일",
+      "title": "메일 M1 — 정보 질문만 → 후보 0",
       "as": "owner",
       "call": {
         "method": "POST",
@@ -81,27 +81,22 @@
       },
       "pick": "data.candidates",
       "expect": {
+        "allow_short": true,
         "each": {
           "path": "data.candidates",
           "count": {
-            "gte": 1,
-            "lte": 3
-          },
-          "title": "title",
-          "no_item": [
-            {
-              "title": "/감사|인사|드림/"
-            }
-          ]
+            "eq": 0
+          }
         },
-        "facts": [
-          "안녕하세요, 한빛상사 김부장입니다. 세 가지 여쭙니다. 1. 납품 일정은 언제쯤으로 보시나요? 2. 견적에 유지보수가 포함되어 있나요? 3. 세금계산서는 언제 발행되나요? 감사합니다. 김부장 드림"
-        ]
+        "paths": {
+          "data.reason": "no_tasks_found"
+        }
       },
-      "human": true,
+      "human": false,
       "reset_extract": {
         "thread": "M1"
-      }
+      },
+      "note": "[Fable 2026-12-20 decision] D3 — 정보를 묻는 질문은 답장으로 푼다(업무 아님)"
     },
     {
       "id": "L7-04",
@@ -114,24 +109,29 @@
       },
       "pick": "data.candidates",
       "expect": {
+        "allow_short": true,
         "each": {
           "path": "data.candidates",
           "count": {
-            "gte": 1
+            "eq": 1
           },
           "has_item": [
             {
-              "title": "/quote|견적/i"
+              "title": "/quote|견적/i",
+              "guessed_due_date": "/^{{d.m2_thursday}}/"
+            }
+          ],
+          "no_item": [
+            {
+              "title": "/hosting|호스팅/i"
             }
           ]
-        },
-        "must": [
-          "{{d.thursday}}"
-        ]
+        }
       },
       "reset_extract": {
         "thread": "M2"
-      }
+      },
+      "note": "[Fable 2026-12-20 decision] D3 — 결과물 요청 = 1건 · 마감 = 메일 보낸 날 뒤 첫 목요일"
     }
   ]
 }
