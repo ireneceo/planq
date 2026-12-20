@@ -56,7 +56,12 @@ export function splitWords(text: string) {
     const parts = line.split(/(\*)/);
     for (const part of parts) {
       if (part === '*') { em = !em; continue; }
-      for (const w of part.split(/\s+/).filter(Boolean)) out.push({ w, em, br: false });
+      for (const [k, w] of part.split(/\s+/).filter(Boolean).entries()) {
+        // 강조 바로 뒤 문장부호(«*시간*, 이제»)는 앞 낱말에 붙인다 — 따로 두면 «시간 ,» 처럼 띄어 그려진다
+        const prev = out[out.length - 1];
+        if (k === 0 && prev && !prev.br && !/^\s/.test(part) && /^[.,!?…:;)」』"'·~]+$/.test(w)) { prev.w += w; continue; }
+        out.push({ w, em, br: false });
+      }
     }
     if (out.length) out[out.length - 1].br = true;
   }

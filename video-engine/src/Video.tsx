@@ -81,7 +81,7 @@ export const Video: React.FC<{ sb: Storyboard; aspect: Aspect }> = ({ sb, aspect
       })}
       {sb.music && <Audio src={sb.music.src.startsWith('http') ? sb.music.src : staticFile(sb.music.src)} startFrom={Math.round(sb.music.startAt * fps)} volume={musicVol} loop={!!sb.music.loop} loopVolumeCurveBehavior="extend" />}
       {sb.voice && <Audio src={sb.voice.src} volume={sb.voice.volume} />}
-      {sb.voice && sb.voice.face && <FaceCircle src={sb.voice.face} aspect={aspect} accent={tpl.palette.accent} />}
+      {sb.voice && sb.voice.face && <FaceCircle src={sb.voice.face} pos={sb.voice.facePos || '50% 40%'} aspect={aspect} accent={tpl.palette.accent} />}
       {sb.sfx.map((x, i) => (
         <Sequence key={'sfx' + i} from={Math.max(0, Math.round(x.t * fps))} durationInFrames={Math.round(1.5 * fps)}>
           <Audio src={staticFile(`sfx/${x.kind}.wav`)} volume={(x.vol ?? 1) * ((tpl.sfx as Record<string, number>)[x.kind] ?? 0.6)} />
@@ -92,7 +92,7 @@ export const Video: React.FC<{ sb: Storyboard; aspect: Aspect }> = ({ sb, aspect
 };
 
 // 얼굴 원 — 녹음과 같은 자르기를 거친 얼굴 영상(소리 없음)을 원 안에. 시각 축이 같아 입 모양이 맞는다.
-const FaceCircle: React.FC<{ src: string; aspect: Aspect; accent: string }> = ({ src, aspect, accent }) => {
+const FaceCircle: React.FC<{ src: string; pos: string; aspect: Aspect; accent: string }> = ({ src, pos, aspect, accent }) => {
   const { width: W, height: H, fps } = useVideoConfig();
   const t = useT();
   const portrait = aspect === 'portrait';
@@ -103,7 +103,7 @@ const FaceCircle: React.FC<{ src: string; aspect: Aspect; accent: string }> = ({
   return (
     <div style={{ position: 'absolute', left: x, top: y, width: d, height: d, borderRadius: 999, overflow: 'hidden', opacity: u, transform: `scale(${0.85 + 0.15 * u})`,
       boxShadow: `0 0 0 ${d * 0.025}px #fff, 0 0 0 ${d * 0.045}px ${accent}, 0 ${d * 0.08}px ${d * 0.3}px rgba(0,0,0,.4)`, background: '#000' }}>
-      <OffthreadVideo src={src} muted style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+      <OffthreadVideo src={src} muted style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: pos }} />
     </div>
   );
 };

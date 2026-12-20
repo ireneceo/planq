@@ -56,19 +56,23 @@ function system(mode, tpl, seconds) {
   ].join('\n');
 }
 
-// 녹음 기반: say 가 문장 0..N-1 을 순서대로 빠짐없이 덮게 고친다(겹침·빈틈은 앞 장면으로 흡수)
+// 녹음 기반: say 가 문장 0..N-1 을 순서대로 빠짐없이 덮게 고친다.
+// 겹침 = 뒤 장면 시작을 줄인다 · 앞 장면이 다 덮은 장면 = 버린다(뒤로 밀면 그 뒤가 줄줄이 한 칸씩 밀려 끝 장면이
+// 없는 문장을 맡았다 — 2026-12-20 Irene 녹음) · 빈틈 = 앞 장면이 흡수 · 문장 범위 밖 = 버린다.
 function fixSay(script, n) {
   const sc = script.scenes.filter((s) => Array.isArray(s.say));
   if (!sc.length) return ['say 없음'];
   const notes = [];
-  let next = 0;
+  let next = 0; let prev = null;
   sc.forEach((s, k) => {
     let [a, b] = s.say.map(Number);
-    if (a !== next) { notes.push(`장면 ${k} say 시작 ${a}→${next}`); a = next; }
-    if (k === sc.length - 1) b = n - 1;
-    b = Math.max(a, Math.min(n - 1, b));
-    s.say = [a, b]; next = b + 1;
+    b = Math.min(n - 1, Math.max(a, b));
+    if (a > n - 1 || b < next) { notes.push(`장면 ${k} say ${s.say.join('–')} 버림(앞 장면이 이미 맡음·범위 밖)`); s.say = [1, 0]; return; }
+    if (a > next) { if (prev) { notes.push(`장면 ${k} 앞 빈틈 ${next}–${a - 1} → 앞 장면`); prev.say[1] = a - 1; } else { notes.push(`첫 장면 시작 ${a}→0`); a = 0; } }
+    if (a < next) { notes.push(`장면 ${k} say 시작 ${a}→${next}`); a = next; }
+    s.say = [a, b]; next = b + 1; prev = s;
   });
+  if (prev && next <= n - 1) { notes.push(`끝 문장 ${next}–${n - 1} → 마지막 장면`); prev.say[1] = n - 1; }
   // 문장을 못 맡은 장면(say 없는 장면)은 버린다 — 말 없는 장면은 녹음 기반에서 시간 축이 없다
   const before = script.scenes.length;
   // 끝의 로고 장면은 말이 끝난 뒤 붙는다(say 없음 허용)
@@ -120,7 +124,7 @@ async function generate({ mode = 'instruction', template, seconds, id, instructi
   for (const c of catalog) { try { c.seconds = JSON.parse(fs.readFileSync(path.join(ROOT, 'out', 'shots', c.id, 'shot.json'), 'utf8')).duration; } catch { /* 녹화 전 */ } }
   const user = [
     `지시: ${instruction || '(녹음 내용에 맞는 화면을 골라라)'}`,
-    ...(voiceJ ? ['', `녹음 문장(${voiceJ.sentences.length}개, 번호·초·말) — 이 말이 영상의 목소리와 자막이 된다. 장면마다 say 로 맡을 문장 범위를 정하고, 말하는 내용이 보이는 화면을 고른다:`,
+    ...(voiceJ ? ['', `녹음 문장(${voiceJ.sentences.length}개, 번호·초·말) — 이 말이 영상의 목소리와 자막이 된다. 장면마다 say 로 맡을 문장 범위를 정하고, 말하는 내용이 보이는 화면을 고른다. screen 장면 하나가 맡는 말 길이(문장 초 합)는 그 녹화 초의 1.5배를 넘기지 않는다 — 넘으면 문장을 다른 장면에 나눈다(화면 없는 도입 말은 kinetic). 넘기면 마지막 화면이 멈춰 보인다:`,
       ...voiceJ.sentences.map((x, i) => `[${i}] ${x.t0.toFixed(1)}–${x.t1.toFixed(1)}초 ${x.text}`)] : []),
     '', '제품 사실:', ...facts().map((f) => `- ${f}`),
     '', '쓸 수 있는 녹화 장면(id · 장치 · 길이 · 내용 · beat 키):',

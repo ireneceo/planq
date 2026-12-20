@@ -1,0 +1,156 @@
+{
+  "id": "c1-irene",
+  "mode": "recording",
+  "voice": {
+    "id": "irene-1",
+    "face": true,
+    "fixes": {
+      "수긍": "수금"
+    },
+    "facePos": "50% 40%"
+  },
+  "template": "ref-mix-notion-slack",
+  "music": "MinimalTech",
+  "instruction": "녹음에 맞는 화면 — 문장마다 말하는 기능을 실제 화면으로 보여 주기",
+  "title": "Q talk에서 시작해 한 흐름으로 끝내기",
+  "concept": "카톡에 묻히는 고객 요청을 Q talk → Q task → Q note → Q project·Q file → 고객 뷰 순서로 한 번에 보여 주는 30초 설명",
+  "hook": "카톡에 *묻힌* 고객 요청,\n한 번이라도 놓치셨나요?",
+  "scenes": [
+    {
+      "kind": "kinetic",
+      "lines": [
+        {
+          "text": "카톡 · 메일 · 전화",
+          "at": 0.2
+        },
+        {
+          "text": "어딘가에 *묻힌* 고객 요청",
+          "at": 1.6
+        }
+      ],
+      "say": [
+        0,
+        1
+      ]
+    },
+    {
+      "kind": "screen",
+      "shot": "talk-d",
+      "fromBeat": "request",
+      "maxSec": 7,
+      "side": {
+        "kicker": "Q talk",
+        "title": "카톡 대신\n업무용 대화로"
+      },
+      "say": [
+        2,
+        3
+      ]
+    },
+    {
+      "kind": "screen",
+      "shot": "task-d",
+      "fromBeat": "list",
+      "maxSec": 6.5,
+      "side": {
+        "kicker": "Q task",
+        "title": "대화에서 나온 일,\n한눈에 관리"
+      },
+      "say": [
+        4,
+        5
+      ]
+    },
+    {
+      "kind": "screen",
+      "shot": "note-d",
+      "fromBeat": "summary",
+      "maxSec": 6.5,
+      "side": {
+        "kicker": "Q note",
+        "title": "회의는 기록과\n요약까지 자동으로"
+      },
+      "say": [
+        6,
+        6
+      ]
+    },
+    {
+      "kind": "screen",
+      "shot": "project-d",
+      "fromBeat": "open",
+      "maxSec": 7,
+      "side": {
+        "kicker": "Q project",
+        "title": "프로젝트별로\n흐름을 한 번에"
+      },
+      "say": [
+        7,
+        7
+      ]
+    },
+    {
+      "kind": "screen",
+      "shot": "client-d",
+      "fromBeat": "client",
+      "maxSec": 6.5,
+      "side": {
+        "kicker": "고객 뷰",
+        "title": "고객은 앱 설치 없이\n링크 하나로"
+      },
+      "say": [
+        8,
+        8
+      ]
+    },
+    {
+      "kind": "converge",
+      "at": 3,
+      "chips": [
+        {
+          "label": "채팅",
+          "icon": "chat"
+        },
+        {
+          "label": "메일",
+          "icon": "mail"
+        },
+        {
+          "label": "파일",
+          "icon": "file"
+        },
+        {
+          "label": "회의록",
+          "icon": "sheet"
+        },
+        {
+          "label": "캘린더",
+          "icon": "calendar"
+        }
+      ],
+      "line": "흩어진 도구 오가며 찾는 *시간*, 이제 줄여보세요",
+      "say": [
+        9,
+        10
+      ]
+    },
+    {
+      "kind": "logo",
+      "slogan": "일을 *일답게* 하다",
+      "cta": "planq.kr 에서 시작하기",
+      "say": [
+        11,
+        12
+      ]
+    }
+  ],
+  "_ai": {
+    "model": "gpt-5.1",
+    "input_tokens": 3682,
+    "output_tokens": 1098,
+    "dropped": [
+      "장면 4 say 7–7 버림(앞 장면이 이미 맡음·범위 밖)",
+      "say 없는 장면 1개 버림"
+    ]
+  }
+}

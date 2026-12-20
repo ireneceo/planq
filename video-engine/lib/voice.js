@@ -175,7 +175,13 @@ function applyCuts({ src, spans, outDir, face = false }) {
   let faceOut = null;
   if (face) {
     faceOut = path.join(outDir, 'face.mp4');
-    ff(['-i', src, '-an', '-vf', `select='${sel}',setpts=N/FRAME_RATE/TB,fps=30,scale=-2:720`, '-c:v', 'libx264', '-preset', 'medium', '-crf', '20', '-pix_fmt', 'yuv420p', faceOut]);
+    // 아이폰 셀카는 HDR(HLG 10비트)이다. HLG 는 일반 화면과 호환되게 만든 방식이라 화소는 그대로 두는 것이 가장 자연스럽다
+    // (톤 맞춤 hable·색 공간 변환은 실측에서 얼굴이 붉거나 하얗게 날아갔다 — 2026-12-20 Irene 셀카 비교).
+    // 대신 파일 표식을 bt709 로 바꾼다 — 그대로 두면 브라우저가 HDR 로 읽어 색을 다시 바꾼다. PQ(HDR10)만 톤 맞춤.
+    // 크기는 원본보다 키우지 않는다(540p 사본을 720 으로 늘리면 흐릿함만 커진다).
+    const info = ffLog(['-i', src]);
+    const tone = /smpte2084/.test(info) ? 'zscale=t=linear:npl=203,format=gbrpf32le,zscale=p=bt709,tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv,' : '';
+    ff(['-i', src, '-an', '-vf', `select='${sel}',setpts=N/FRAME_RATE/TB,fps=30,${tone}scale=-2:'min(720,ih)',format=yuv420p,setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv`, '-color_primaries', 'bt709', '-color_trc', 'bt709', '-colorspace', 'bt709', '-c:v', 'libx264', '-preset', 'medium', '-crf', '20', '-pix_fmt', 'yuv420p', faceOut]);
   }
   return { audioOut, faceOut, seconds: probe(audioOut).duration };
 }

@@ -208,6 +208,16 @@ function retimeScreenTo(sc, target) {
   sc.spots.forEach((x) => { x.t0 = r3(x.t0 * k); x.t1 = r3(x.t1 * k); });
   sc.waits.forEach((x) => { x.t0 = r3(x.t0 * k); x.t1 = r3(x.t1 * k); x.rate = r3(x.rate * f); });
   sc._clicks = sc.clicks.map((c) => c.t);
+  // 느리게(0.6배)도 다 못 채우면 남는 시간은 마지막 화면을 멈춰 둔다 — 안 그러면 영상이 끝난 뒤가 빈 흰 화면이다
+  // (2026-12-20 Irene 녹음: 문장 5개를 맡은 talk-d 가 21.5초인데 녹화는 18초까지만 늘어나 11~21초가 하얬다).
+  const last = sc.segments[sc.segments.length - 1];
+  const end = last ? last.at + last.dur : 0;
+  if (last && target - end > 0.05) {
+    const hold = target - end;
+    const srcEnd = last.src + last.dur * last.rate;
+    sc.segments.push({ at: r3(end), src: r3(Math.max(0, srcEnd - 0.1)), dur: r3(hold), rate: r3(Math.max(0.005, 0.08 / hold)), hold: true });
+    sc._hold = r3(hold);
+  }
   sc.dur = r3(target);
 }
 
@@ -296,7 +306,9 @@ function build(script, aspect = 'landscape') {
       sc.captions.forEach((c, i) => { const nx = sc.captions[i + 1]; if (nx && c.at + c.dur > nx.at) c.dur = r3(Math.max(0.3, nx.at - c.at)); });
     });
     voice = { src: `media/voice/${script.voice.id}/voice.m4a`, volume: 1, spans: S.map((x) => ({ t0: x.t0, t1: x.t1 })),
-      face: script.voice.face && fs.existsSync(path.join(vdir, 'face.mp4')) ? `media/voice/${script.voice.id}/face.mp4` : null };
+      face: script.voice.face && fs.existsSync(path.join(vdir, 'face.mp4')) ? `media/voice/${script.voice.id}/face.mp4` : null,
+      // 얼굴 원에 보일 자리(CSS object-position) — 세로 셀카를 가까이 찍으면 가운데 정사각형에 눈이 잘린다
+      facePos: typeof script.voice.facePos === 'string' && /^\d{1,3}% \d{1,3}%$/.test(script.voice.facePos) ? script.voice.facePos : '50% 40%' };
   }
 
   // 음악 박자: 영상 0초 = 음악 startAt. 장면 경계를 박자에 붙인다(녹음 기반은 말이 길이를 정하므로 안 붙인다)
@@ -402,6 +414,7 @@ if (require.main === module) {
     fs.mkdirSync(path.dirname(out), { recursive: true });
     fs.writeFileSync(out, JSON.stringify(sb, null, 1));
     console.log(`장면 목록 ${path.basename(out)} · 장면 ${sb.scenes.length} · ${sb._total}s · 효과음 ${sb.sfx.length}`);
+    for (const sc of sb.scenes) if (sc._hold > 1.5) console.log(`  ⚠ ${sc.id}: 녹화가 모자라 마지막 화면을 ${sc._hold}s 멈춤 — 말 문장을 나누거나 다른 장면을 더 넣는 게 낫다`);
   }
 }
 module.exports = { build, attachMontageBeats, template, music };
