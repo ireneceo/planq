@@ -11,14 +11,14 @@ set -euo pipefail
 
 BASE=https://planq.kr; [ "${1:-}" = "--dev" ] && BASE=https://dev.planq.kr
 FILE="${PLANQ_CONTENT_KEY_FILE:-$HOME/dev-server/board/secrets/planq-content.json}"
-mkdir -p "$(dirname "$FILE")"
-chmod 700 "$(dirname "$FILE")" 2>/dev/null || true
-
 if [ -z "${PLANQ_CONTENT_KEY_FILE:-}" ] && ! [ -d "$HOME/dev-server/board" ]; then
   echo "✗ 여기는 개발서버가 아닙니다(상황판이 없는 서버). 운영 서버 창이면 exit 로 나와서"
   echo "  개발서버(87.106.11.184)에 접속한 창에서 다시 실행해 주세요."
   exit 4
 fi
+mkdir -p "$(dirname "$FILE")"
+chmod 700 "$(dirname "$FILE")" 2>/dev/null || true
+
 if ! [ -t 0 ]; then
   echo "✗ 이 명령은 값을 직접 입력받아야 해서 작업방 안 «!» 로는 실행되지 않습니다."
   echo "  ssh 로 접속한 개발서버 터미널(또는 상황판 «서버 창에서 하기»)에서 앞에 ! 없이 실행해 주세요:"
