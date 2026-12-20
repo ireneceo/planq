@@ -51,6 +51,8 @@ interface Props {
   mobileHidden?: boolean;
   /** 팝아웃 창의 핀(항상 위) 토글 — 헤더 우측 액션에 그대로 놓는다. 일반 /talk 는 undefined. */
   pinSlot?: React.ReactNode;
+  /** 목록 맨 위 고정 항목(Cue 에이전트 «Cue» 방 — 꺼지면 없음) */
+  topSlot?: React.ReactNode;
 }
 
 
@@ -64,7 +66,7 @@ const LeftPanel: React.FC<Props> = ({
   projects, conversations, activeConversationId,
   loading = false,
   onSelectConversation, onOpenNewChat, collapsed, width, onResizeStart,
-  onTogglePin, canManage, onArchive, onUnlink, onOpenArchive, mobileHidden = false, pinSlot,
+  onTogglePin, canManage, onArchive, onUnlink, onOpenArchive, mobileHidden = false, pinSlot, topSlot,
 }) => {
   const { t } = useTranslation('qtalk');
   // 알림 끈 방 — 종 끄기 아이콘 + 회색 안읽음 숫자(docs/QTALK_MUTE_DESIGN.md §4). 묶음은 토스트·사이드바와 같은 한 벌.
@@ -232,6 +234,7 @@ const LeftPanel: React.FC<Props> = ({
         filterMode={filterMode} onFilterMode={setFilterMode} unreadCount={unreadChatCount} mineCount={isClient ? null : mineCount} />
 
       <ChatList>
+        {topSlot}
         {/* skeleton: 캐시 없음 + 초기 fetch 진행 중일 때만 노출. 캐시 있으면 항상 실 데이터 우선 표시. */}
         {filteredChats.length === 0 && loading && !query && (
           <SkeletonList aria-busy="true" aria-label="loading conversations">

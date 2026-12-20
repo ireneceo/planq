@@ -15,6 +15,12 @@ export interface DraftKindSpec {
 }
 
 export const DRAFT_KINDS = {
+  // Cue 에이전트(내 PC) — 맡길 때 덧붙이는 말·방 입력·물음 답·다시 해 달라는 말·승인 «고쳐서 다시» 메모(4단계 · 꺼지면 안 쓰인다)
+  'cue-delegate-instruction': { ttlMs: 7 * DAY, mode: 'append', owners: ['components/CueAgent/CueDelegateDialog.tsx'] },
+  'cue-room-input': { ttlMs: 7 * DAY, mode: 'append', owners: ['components/CueAgent/CueRoom.tsx'] },
+  'cue-job-answer': { ttlMs: 7 * DAY, mode: 'append', owners: ['components/CueAgent/CueCards.tsx'] },
+  'cue-job-redo': { ttlMs: 7 * DAY, mode: 'append', owners: ['components/CueAgent/CueCards.tsx'] },
+  'cue-approval-note': { ttlMs: 7 * DAY, mode: 'append', owners: ['components/CueAgent/CueCards.tsx'] },
   'task-comment': { ttlMs: 7 * DAY, mode: 'append', owners: ['components/QTask/TaskDetailDrawer.tsx'] },
   'task-comment-edit': { ttlMs: 7 * DAY, mode: 'edit', owners: ['components/QTask/TaskDetailDrawer.tsx'] },
   'task-revision-note': { ttlMs: 7 * DAY, mode: 'append', owners: ['components/QTask/TaskDetailDrawer.tsx'] },

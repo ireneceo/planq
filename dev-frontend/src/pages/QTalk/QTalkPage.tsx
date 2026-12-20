@@ -1,4 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
+import { useCueAgentEnabled } from '../../hooks/useCueAgentEnabled';
+import { CueRoom, CueRoomListItem } from '../../components/CueAgent/lazy';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
@@ -379,6 +381,9 @@ const QTalkPage: React.FC<QTalkPageProps> = ({ embedded = false, initialConvId =
 
   const location = useLocation();
   const navigate = useNavigate();
+  // Cue 에이전트 방(`/talk?cue=1`) — 켜진 직원만 · 대화(conv)·프로젝트와 배타(4단계 §7-3 8). 꺼지면 이 값은 늘 false.
+  const cueAgentOn = useCueAgentEnabled() && !embedded;
+  const cueMode = cueAgentOn && new URLSearchParams(location.search).get('cue') === '1';
   const { conversationId: pathConvId } = useParams<{ conversationId?: string }>();
   // URL: /talk/:conversationId 패스 파라미터 또는 ?project=:pid&conv=:cid 쿼리.
   // 패스 파라미터가 우선 — 다른 화면에서 navigate('/talk/123') 으로 진입하는 케이스.
@@ -434,6 +439,9 @@ const QTalkPage: React.FC<QTalkPageProps> = ({ embedded = false, initialConvId =
       onEmbeddedContextChange?.(activeProjectId, activeConversationId);
       return;
     }
+    // Cue 방 주소(?cue=1)에서 아무 대화도 안 골랐으면 주소를 그대로 둔다 — 켜짐 판정(/me)보다 이 효과가 먼저 돌 수 있어
+    //   cueMode 가 아니라 주소로 본다(먼저 돌면 cue 가 지워져 Cue 방이 영영 안 열렸다 · 실측). 꺼진 사람은 cueMode 가 false 라 방이 안 그려진다.
+    if (new URLSearchParams(location.search).get('cue') === '1' && !activeProjectId && !activeConversationId) return;
     const sp = new URLSearchParams();
     if (activeProjectId) sp.set('project', String(activeProjectId));
     if (activeConversationId) sp.set('conv', String(activeConversationId));
@@ -2067,10 +2075,13 @@ const QTalkPage: React.FC<QTalkPageProps> = ({ embedded = false, initialConvId =
             console.warn('[togglePin]', e);
           }
         }}
-        mobileHidden={activeConversationId !== null}
+        mobileHidden={activeConversationId !== null || cueMode}
+        topSlot={cueAgentOn ? <CueRoomListItem active={cueMode} onClick={() => navigate(cueMode ? '/talk' : '/talk?cue=1')} /> : undefined}
       />
       {/* 다른 워크스페이스 대화 — 대화 화면 대신 전환 안내 (WORKSPACE_SCOPE_DESIGN Q6) */}
-      {otherWsConv && otherWsConv.convId === activeConversationId ? (
+      {cueMode ? (
+        <CueRoom onBack={() => navigate('/talk')} />
+      ) : otherWsConv && otherWsConv.convId === activeConversationId ? (
         <OtherWsChatPane data-testid="qtalk-other-workspace">
           <DetailFallback status="other_workspace" businessId={otherWsConv.bizId} />
         </OtherWsChatPane>

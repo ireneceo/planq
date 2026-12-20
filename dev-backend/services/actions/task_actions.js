@@ -2485,7 +2485,9 @@ async function updateSchedule(task, actor, { start_date, due_date, allowClosed =
  *   이미 진행·검토·끝남이면 아무것도 안 하고 성공(changed:false). 지금은 Cue 에이전트(내 PC)가 일감을 잡을 때만 부른다
  *   (docs/cue-agent/CUE_AGENT_DESIGN.md §2-3 — 업무 상태 ENUM 은 늘리지 않는다).
  */
-async function startWork(task, actor) {
+// opts.focus === false — 상태만 바꾸고 집중 타이머·자동 출근은 건드리지 않는다(Cue 에이전트가 PC 에서 일감을 잡을 때:
+//   사람이 자리에 없어도 Cue 가 일할 수 있어 근태·업무 시간이 거짓이 된다 — 4단계 브라우저 시험에서 발견).
+async function startWork(task, actor, opts = {}) {
   if (!['not_started', 'waiting'].includes(task.status)) return done({ changed: false });
   if (!(await canChangeStatus(task, actor))) return fail('forbidden_fields:status', 403);
   const fromStatus = task.status;
@@ -2495,8 +2497,10 @@ async function startWork(task, actor) {
     await logHistory({ taskId: task.id, eventType: 'status_change', fromStatus, toStatus: 'in_progress', actorUserId: actor.userId, transaction: t });
     await t.commit();
   } catch (e) { await t.rollback(); throw e; }
-  try { await syncFocusOnTaskStatus(task, fromStatus, 'in_progress', { actorUserId: actor.userId }); }
-  catch (e) { console.warn('[task_actions startWork focusSync]', e.message); }
+  if (opts.focus !== false) {
+    try { await syncFocusOnTaskStatus(task, fromStatus, 'in_progress', { actorUserId: actor.userId }); }
+    catch (e) { console.warn('[task_actions startWork focusSync]', e.message); }
+  }
   await task.reload();
   broadcastTask(task, 'task:updated', actor.userId);
   audit(actor, {

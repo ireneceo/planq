@@ -47,6 +47,8 @@ export interface PhoneTaskRowProps {
   batonState?: string | null;
   /** 요청자/담당자·이월·반복·담당자 이름(전체 업무) 같은 작은 칩 — QTaskPage 가 기존 칩을 그대로 넘긴다 */
   extra?: React.ReactNode;
+  /** Cue 에이전트 한 줄 — 촘촘히 보기에서도 보인다(바통처럼 상태 정보다 · 꺼지면 넘기지 않는다) */
+  cue?: React.ReactNode;
   /** 시간 측정 버튼(보일 때만) */
   trailing?: React.ReactNode;
   onAction: (action: 'complete' | 'revert-status' | 'ack') => void;
@@ -87,6 +89,7 @@ const PhoneTaskRow: React.FC<PhoneTaskRowProps> = (p) => {
               ? <MetaDue $overdue data-testid="qtask-phone-due">{p.overdueText}</MetaDue>
               : (p.dueText && <MetaDue $overdue={false} data-testid="qtask-phone-due">{p.dueText}</MetaDue>)}
             <BatonChip state={p.batonState} compact />
+            {p.cue}
             {!p.compact && <TagChips tags={p.tags || []} max={1} />}
             {p.projectName && <ProjChip $compact={p.compact} data-testid="qtask-phone-project">{p.projectName}</ProjChip>}
             {!p.compact && p.extra}

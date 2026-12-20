@@ -169,28 +169,28 @@ const st = (x, i = 0) => data(x)?.results?.[i]?.status;
   ok('두 번째 dismiss → 409', r.s === 409, String(r.s));
 
   // ── 질문·승인 알림 + 승인 카드 대상·상태 (B6·B8) ──
-  const tA = await mkTask(o, '[확인용] s4 승인 대상');
-  const jA = (await call(o.tok, 'POST', `${B}/jobs`, { task_id: tA, instruction_template: 'do_task' })).j.data?.id;
-  c = data(await tool(cO.tok, 'cue_claim_job', { job_id: jA }));
-  await tool(cO.tok, 'cue_ask_user', { job_id: jA, claim_token: c.claim_token, question: '[확인용] 어느 쪽?' });
-  ok('질문 알림 1행', Number((await q1("SELECT COUNT(*) n FROM notifications WHERE user_id=? AND entity_type='cue_agent_job' AND entity_id=?", [o.id, jA])).n) === 1);
-  await call(o.tok, 'POST', `${B}/jobs/${jA}/answer`, { text: '[확인용] 이쪽' });
-  c = data(await tool(cO.tok, 'cue_claim_job', { job_id: jA }));
-  r = await tool(cO.tok, 'cue_request_approval', { job_id: jA, claim_token: c.claim_token, tool: 'append_to_task', arguments: { task_id: 999999999, body: '[확인용] 덧붙임' } });
+  const tAp = await mkTask(o, '[확인용] s4 승인 대상');
+  const jAp = (await call(o.tok, 'POST', `${B}/jobs`, { task_id: tAp, instruction_template: 'do_task' })).j.data?.id;
+  c = data(await tool(cO.tok, 'cue_claim_job', { job_id: jAp }));
+  await tool(cO.tok, 'cue_ask_user', { job_id: jAp, claim_token: c.claim_token, question: '[확인용] 어느 쪽?' });
+  ok('질문 알림 1행', Number((await q1("SELECT COUNT(*) n FROM notifications WHERE user_id=? AND entity_type='cue_agent_job' AND entity_id=?", [o.id, jAp])).n) === 1);
+  await call(o.tok, 'POST', `${B}/jobs/${jAp}/answer`, { text: '[확인용] 이쪽' });
+  c = data(await tool(cO.tok, 'cue_claim_job', { job_id: jAp }));
+  r = await tool(cO.tok, 'cue_request_approval', { job_id: jAp, claim_token: c.claim_token, tool: 'append_to_task', arguments: { task_id: 999999999, body: '[확인용] 덧붙임' } });
   ok('못 보는 업무 id 로 승인 요청 → approval_target_unresolved', code(r) === 'VALIDATION_ERROR:approval_target_unresolved', code(r));
-  r = await tool(cO.tok, 'cue_request_approval', { job_id: jA, claim_token: c.claim_token, tool: 'append_to_task', arguments: { task_id: tA, body: '[확인용] 덧붙임' } });
+  r = await tool(cO.tok, 'cue_request_approval', { job_id: jAp, claim_token: c.claim_token, tool: 'append_to_task', arguments: { task_id: tAp, body: '[확인용] 덧붙임' } });
   const apA = data(r)?.approval_id;
   ok('승인 요청(미리보기 없는 도구)', !!apA, code(r));
-  ok('승인 알림 — 같은 일감은 tag 하나(행은 2)', Number((await q1("SELECT COUNT(*) n FROM notifications WHERE user_id=? AND entity_type='cue_agent_job' AND entity_id=?", [o.id, jA])).n) === 2);
+  ok('승인 알림 — 같은 일감은 tag 하나(행은 2)', Number((await q1("SELECT COUNT(*) n FROM notifications WHERE user_id=? AND entity_type='cue_agent_job' AND entity_id=?", [o.id, jAp])).n) === 2);
   r = await call(o.tok, 'GET', `${B}/approvals/${apA}`);
   const card = r.j.data || {};
   ok('카드 대상 = 업무 이름 · 잠기지 않음 · state pending', card.state === 'pending' && !card.stale && (card.target || []).some((x) => x.kind === 'task' && x.title === '[확인용] s4 승인 대상'), JSON.stringify(card).slice(0, 260));
   // 그 업무를 못 보게 되면 카드가 잠긴다
-  const vl0 = (await q1('SELECT vlevel FROM tasks WHERE id=?', [tA])).vlevel;
-  await qx("UPDATE tasks SET vlevel='L1', target_member_ids=NULL, assignee_id=?, created_by=? WHERE id=?", [m1.id, m1.id, tA]).catch((e) => console.log('vlevel', e.message));
+  const vl0 = (await q1('SELECT vlevel FROM tasks WHERE id=?', [tAp])).vlevel;
+  await qx("UPDATE tasks SET vlevel='L1', target_member_ids=NULL, assignee_id=?, created_by=? WHERE id=?", [m1.id, m1.id, tAp]).catch((e) => console.log('vlevel', e.message));
   r = await call(o.tok, 'GET', `${B}/approvals/${apA}`);
   const locked = r.j.data || {};
-  const restore = () => qx("UPDATE tasks SET vlevel=?, assignee_id=?, created_by=? WHERE id=?", [vl0, o.id, o.id, tA]);
+  const restore = () => qx("UPDATE tasks SET vlevel=?, assignee_id=?, created_by=? WHERE id=?", [vl0, o.id, o.id, tAp]);
   if ((locked.target || []).length === 0 || locked.preview_error === 'target_unresolved') {
     ok('대상을 못 보면 카드 잠김(target_unresolved)', locked.preview_error === 'target_unresolved' && locked.stale === true, JSON.stringify(locked).slice(0, 200));
     r = await call(o.tok, 'POST', `${B}/approvals/${apA}/decide`, { decision: 'approved' });
@@ -203,8 +203,8 @@ const st = (x, i = 0) => data(x)?.results?.[i]?.status;
   ok('되돌리면 승인 200', r.s === 200, `${r.s} ${r.j.message}`);
   r = await call(o.tok, 'GET', `${B}/approvals/${apA}`);
   ok('승인 뒤 state approved_waiting(아직 안 나감)', r.j.data?.state === 'approved_waiting', r.j.data?.state);
-  c = data(await tool(cO.tok, 'cue_claim_job', { job_id: jA }));
-  r = await tool(cO.tok, 'append_to_task', { task_id: tA, body: '[확인용] 덧붙임' });
+  c = data(await tool(cO.tok, 'cue_claim_job', { job_id: jAp }));
+  r = await tool(cO.tok, 'append_to_task', { task_id: tAp, body: '[확인용] 덧붙임' });
   ok('승인된 호출 실행', !r.c?.error, code(r));
   r = await call(o.tok, 'GET', `${B}/approvals/${apA}`);
   ok('실행 뒤 state executed', r.j.data?.state === 'executed', `${r.j.data?.state} ${r.j.data?.consumed}`);
@@ -245,6 +245,34 @@ const st = (x, i = 0) => data(x)?.results?.[i]?.status;
   ok('내 규칙 지우기 200 · 행 없음', r.s === 200 && !(await q1('SELECT id FROM cue_agent_rules WHERE id=?', [ruleId])).id);
   r = await call(cl.tok, 'GET', `${B}/panel`);
   ok('고객 → panel 403', r.s === 403, String(r.s));
+
+  // ── 결과물에 넣기 (F8 «본문에 넣기») ──
+  // 일감을 잡아도 사람의 집중 타이머·근태는 그대로(Cue 가 자리 비운 사이 일할 수 있다)
+  const fsN = async () => Number((await q1('SELECT COUNT(*) n FROM focus_sessions WHERE user_id=?', [o.id])).n);
+  const atN = async () => Number((await q1('SELECT COUNT(*) n FROM attendance_events WHERE user_id=?', [o.id])).n);
+  const [fs0, at0] = [await fsN(), await atN()];
+  const tRes = await mkTask(o, '[확인용] s4 결과 넣기');
+  r = await call(o.tok, 'POST', `${B}/jobs`, { task_id: tRes, instruction_template: 'do_task' });
+  const jRes = r.j.data?.id;
+  r = await call(o.tok, 'POST', `${B}/jobs/${jRes}/append-result`);
+  ok('결과 없는 일감 넣기 → 409 invalid_transition', r.s === 409 && r.j.message === 'invalid_transition', `${r.s} ${r.j.message}`);
+  c = data(await tool(cO.tok, 'cue_claim_job', { job_id: jRes }));
+  ok('잡기 → 업무 진행 중 · 집중 타이머·출근 기록 0', (await q1('SELECT status FROM tasks WHERE id=?', [tRes])).status === 'in_progress' && (await fsN()) === fs0 && (await atN()) === at0, JSON.stringify([fs0, await fsN(), at0, await atN()]));
+  r = await tool(cO.tok, 'cue_submit_result', { job_id: jRes, claim_token: c.claim_token, summary: '[확인용] 결과 <b>요약</b>' });
+  ok('결과 제출 → review', data(r)?.job?.status === 'review', code(r));
+  r = await call(o.tok, 'GET', `${B}/by-task?task_id=${tRes}`);
+  ok('by-task — result_summary · appended false', r.j.data?.items?.[0]?.result_summary === '[확인용] 결과 <b>요약</b>' && r.j.data.items[0].appended === false, JSON.stringify(r.j.data?.items?.[0]).slice(0, 200));
+  r = await call(m2.tok, 'POST', `${B}/jobs/${jRes}/append-result`);
+  ok('남(member2)이 넣기 → 404', r.s === 404, String(r.s));
+  const bodyBefore = (await q1('SELECT body FROM tasks WHERE id=?', [tRes])).body || '';
+  r = await call(o.tok, 'POST', `${B}/jobs/${jRes}/append-result`);
+  const bodyAfter = (await q1('SELECT body FROM tasks WHERE id=?', [tRes])).body || '';
+  ok('넣기 200 · 결과물 끝에 이스케이프된 글', r.s === 200 && bodyAfter.startsWith(bodyBefore) && bodyAfter.includes('&lt;b&gt;') && !bodyAfter.includes('<b>'), `${r.s} ${r.j.message} ${bodyAfter.slice(-80)}`);
+  r = await call(o.tok, 'POST', `${B}/jobs/${jRes}/append-result`);
+  ok('두 번째 넣기 → 409 already_appended · 본문 그대로', r.s === 409 && r.j.message === 'already_appended' && (await q1('SELECT body FROM tasks WHERE id=?', [tRes])).body === bodyAfter, `${r.s} ${r.j.message}`);
+  r = await call(o.tok, 'GET', `${B}/by-task?task_id=${tRes}`);
+  ok('by-task — appended true', r.j.data?.items?.[0]?.appended === true);
+  ok('감사 agent.cue_job_append_result 1건', Number((await q1("SELECT COUNT(*) n FROM audit_logs WHERE action='agent.cue_job_append_result' AND target_id=?", [jRes])).n) === 1);
 
   // ── 후보 배지 낸 사람 이름 (S17) ──
   const CARD = Number((await q1("SELECT m.id FROM messages m JOIN conversations c ON c.id=m.conversation_id WHERE c.id=5325 AND m.kind='text' AND m.is_deleted=0 ORDER BY m.id DESC LIMIT 1")).id);

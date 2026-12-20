@@ -4,6 +4,8 @@
 //   닿는 연결 — 기본이든 함께 허용이든. 여러 곳에 닿으면 그 이름들을 적고, 해제는 연결 전체를 끊는다고 확인창이 말한다.
 //   연결하는 문은 AI 앱 쪽에 있다(ChatGPT 커스텀 커넥터에 아래 주소를 넣으면 PlanQ 동의 화면이 뜬다).
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useCueAgentEnabled } from '../../hooks/useCueAgentEnabled';
+import { CueProfileLine } from '../../components/CueAgent/lazy';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
 import { apiFetch } from '../../contexts/AuthContext';
@@ -15,6 +17,8 @@ import AiAppPermissionsPanel, { type PermGrant } from './AiAppPermissionsPanel';
 
 interface Grant extends PermGrant {
   id: number;
+  /** Cue 에이전트(내 PC) 연결 — 서버가 켜졌을 때만 온다 */
+  cue_agent?: boolean;
   provider: string | null;
   client_name: string | null;
   // access·mail·mail_drafts·mail_send·chat_customer·default_mail 은 PermGrant(권한 바꾸기 칸)와 같은 모양
@@ -41,6 +45,7 @@ const OPEN_URLS = {
 
 const ConnectedAiAppsSection: React.FC<{ businessId: number }> = ({ businessId }) => {
   const { t } = useTranslation('profile');
+  const cueOn = useCueAgentEnabled();
   const { formatDateTime } = useTimeFormat();
   const [items, setItems] = useState<Grant[] | null>(null);
   const [failed, setFailed] = useState(false);
@@ -156,6 +161,7 @@ const ConnectedAiAppsSection: React.FC<{ businessId: number }> = ({ businessId }
             <ConnRow key={g.id} data-testid={`ai-app-${g.id}`}>
               <ConnInfo>
                 <ConnTitle>{(g.provider && PROVIDER_LABEL[g.provider]) || g.client_name || t('aiApps.unknownApp')}</ConnTitle>
+                {g.cue_agent && cueOn && <CueProfileLine />}
                 <ConnSub>
                   {g.access === 'write' ? t('aiApps.accessWrite') : t('aiApps.accessRead')}
                   {g.mail && <MailChip data-testid={`ai-app-mail-${g.id}`}>{t('aiApps.mailIncluded')}</MailChip>}

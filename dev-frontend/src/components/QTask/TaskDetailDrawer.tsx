@@ -7,6 +7,8 @@ import { useCloseOnTabStripClick } from '../../hooks/useCloseOnTabStripClick';
 // 연결 입력 문구는 한 곳에서 온다 (화면마다 적으면 갈라진다)
 import { CONNECT_PROMPT } from '../../components/Common/connectPrompts';
 import DetailFallback from '../Common/DetailFallback';
+import { useCueAgentEnabled } from '../../hooks/useCueAgentEnabled';
+import { CueTaskSection } from '../CueAgent/lazy';
 import { isOtherWorkspace } from '../../utils/workspaceMatch';
 import type { DetailStatus } from '../../hooks/useDetailResource';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -263,6 +265,7 @@ const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
   const { t: tc } = useTranslation('common');   // 연결 문구 정본
   // «지금 작업중» 판정 — 목록·팝아웃과 같은 훅 하나(2026-10-27 Fable 설계 A). 칩 글자만 쓴다.
   const focusLive = useFocusControl({ businessId: bizId, myId });
+  const cueAgentOn = useCueAgentEnabled();
   // 댓글 첨부 이미지 라이트박스 — 한 댓글의 이미지들이 갤러리로 묶임
   // 문서 첨부 미리보기 — 화면 전체를 갈아끼우지 않고 그 문서만 연다.
   const [docPreview, setDocPreview] = useState<{ id: number; title: string } | null>(null);
@@ -2014,6 +2017,8 @@ const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
               )}
               {/* 이어지는 업무(바통) 흐름 줄 + 알림에서 들어온 띠 — 우리 쪽만(docs/TASK_BATON_DESIGN.md §6-1). 연결 없으면 그리지 않는다 */}
               {myWsRole !== 'client' && <TaskFlowLine key={`baton-${detailTask.id}`} taskId={detailTask.id} />}
+              {/* Cue 에이전트(내 PC) 일감 — 켜진 직원만(꺼지면 조각을 안 싣는다 · 4단계 F8) */}
+              {cueAgentOn && <CueTaskSection key={`cue-${detailTask.id}`} taskId={detailTask.id} isAssignee={detailTask.assignee_id === myId} />}
               {/* #290 — 팝아웃은 "오늘 내 업무를 체크하는" 용도(Irene). 관리 필드 8칸이 440px 창에서
                   2열로 쌓여 300px 를 먹는 바람에 정작 업무 내용이 화면 밖으로 밀렸다.
                   팝아웃에서만 기본 접힘 — 섹션 순서·구성은 메인과 동일하게 두고(두 화면이 갈리면

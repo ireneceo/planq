@@ -181,6 +181,8 @@ const TodoList: React.FC<Props> = ({ items, hiddenCount = 0, loading, groupBy = 
 
   const handleClick = (it: TodoItem) => {
     if (isPlanStatusNotice(it)) { setPlanNoticeOpen(true); return; }  // 앱 안 구독 항목 — 링크 없음(3.1.1), 안내만
+    // Cue 가 거절한 일 — 거절 이유·다른 방법은 Cue 방 카드에 있다(서버가 켜졌을 때만 이 항목이 온다)
+    if (it.verb === 'cue_declined' && it.cue_job_id) { navigate(`/talk?cue=1&job=${it.cue_job_id}`); return; }
     if (it.drawer && onOpenDrawer) {
       onOpenDrawer(it);
       return;

@@ -28,6 +28,8 @@ import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { useNavPressFeedback, useNavWidthVar } from '../../hooks/useNavPressFeedback';
 import { useAuthedImageSrc } from '../../hooks/useAuthedImageSrc';
 import FocusWidget from '../Focus/FocusWidget';
+import { useCueAgentEnabled } from '../../hooks/useCueAgentEnabled';
+import { CueSidebarRow } from '../CueAgent/lazy';
 import AttendanceWidget from '../Attendance/AttendanceWidget';   // #208 출퇴근
 import AttendancePromptHost from '../Attendance/AttendancePromptHost';   // «출근하셨어요?» 묻는 창 — 위젯은 여러 벌이라 메인 창 한 곳(AnnouncementBanner 아래)
 import WorkHoursNudgeHost from '../Common/WorkHoursNudgeHost';   // 알림 켠 직후 «근무 시간에만 받을까요?» 한 번(앱·폰 폭 · 직원만)
@@ -837,6 +839,7 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children, tabMode: tabModeProp 
   useAppShellLock();  // 모바일 뷰포트 고정 락 — 앱 셸에서만 (공개 페이지는 body 스크롤)
   const { t } = useTranslation('layout');
   const { user, logout, hasRole, refreshUser } = useAuth();
+  const cueAgentOn = useCueAgentEnabled();   // Cue 에이전트(내 PC) — 꺼지면 조각을 싣지 않는다
   const userDisplayName = displayName(user, i18n.language);
   // 프로필 사진(#455) — 우리 API 주소는 인증이 필요해 받아서 그린다. 없거나 실패하면 첫 글자
   const userPhoto = useAuthedImageSrc(user?.avatar_url);
@@ -893,6 +896,7 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children, tabMode: tabModeProp 
       <WorkBlock>
         <AttendanceWidget variant="sidebar" embedded />
         <FocusWidget isCollapsed={false} embedded />
+        {cueAgentOn && <CueSidebarRow />}
       </WorkBlock>
       {/* #429 — 동료 오늘 상태(상태만, 고객에겐 없음) */}
       <TeamPresenceRow />

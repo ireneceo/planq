@@ -198,7 +198,7 @@ async function claimJob(p, a) {
       const task = await Task.findOne({ where: { id: claimed.task_id, business_id: claimed.business_id } });
       if (task) {
         const actor = { kind: 'user', userId: claimed.run_as_user_id, platformRole: null, req: null, channel: { kind: 'agent', provider: p.provider, grant_id: p.grantId, client_id: p.clientId } };
-        await require('../actions/task_actions').startWork(task, actor);
+        await require('../actions/task_actions').startWork(task, actor, { focus: false });
       }
     } catch (e) { console.warn('[cueAgent claim startWork]', e.message); }
   }

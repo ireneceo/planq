@@ -71,6 +71,8 @@ export interface User {
   menu_levels?: Record<string, 'none' | 'read' | 'write'> | null;
   // 워크스페이스 기능 켜기/끄기(서버 services/modules — 메뉴가 서버 가드와 같은 값을 본다) + 급여 관리자 여부
   modules?: { payroll: boolean; attendance?: boolean; doc_billing_terms?: boolean } | null;
+  /** Cue 에이전트(내 PC) — 켜진 워크스페이스의 직원에게만 서버가 true 를 싣는다. 꺼지면 키 자체가 없다(4단계 B1). */
+  cue_agent?: boolean;
   /** 지금 워크스페이스에서 출퇴근을 기록하는가 — false = 대표·관리자가 «출퇴근 안 함» 으로 정함(utils/workspaceModules.attendanceTrackedHere) */
   attendance_tracked?: boolean;
   can_manage_payroll?: boolean;
@@ -756,6 +758,8 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     business_role: (apiUser.business_role as string) || null,
     menu_levels: (apiUser.menu_levels as Record<string, 'none' | 'read' | 'write'>) || null,
     modules: (apiUser.modules as { payroll: boolean; attendance?: boolean; doc_billing_terms?: boolean }) || null,
+    // Cue 에이전트(내 PC) — 서버가 켰을 때만 오는 키. 꺼지면 키 자체를 만들지 않는다(4단계 B1)
+    ...(apiUser.cue_agent === true ? { cue_agent: true } : {}),
     attendance_tracked: apiUser.attendance_tracked !== false,
     can_manage_payroll: !!apiUser.can_manage_payroll,
     desktop_open_links: apiUser.desktop_open_links === true,

@@ -5,6 +5,10 @@ import LanguageDetector from 'i18next-browser-languagedetector';
 
 export const ALL_NS = ['common', 'auth', 'layout', 'profile', 'qnote', 'settings', 'qtalk', 'qtask', 'qproject', 'qdocs', 'qfile', 'clients', 'qcalendar', 'plan', 'legal', 'admin', 'dashboard', 'qbill', 'knowledge', 'insights', 'qtable', 'landing', 'errors', 'focus', 'qmail', 'qsale', 'wiki', 'org', 'appdownload', 'attendance', 'guest', 'payroll', 'cards', 'welcome', 'wspage', 'workcheck'];
 
+// 지연 묶음 — 로그인 뒤에도 먼저 받지 않는다. 그 기능 조각이 열릴 때 i18n.loadNamespaces 로 받는다.
+//   'cueagent' = Cue 에이전트(내 PC) — 꺼진 워크스페이스·꺼진 서버에서는 번역 파일 요청이 0이어야 한다(4단계 B9).
+export const LAZY_NS = ['cueagent'];
+
 // ★ 2026-11-01 — 첫 방문자(랜딩·로그인·가입)는 33개 1.2MB 를 다 받을 때까지 글자가 안 나왔다
 //   (그동안 «pricingPage.plans.basic.name» 같은 이름이 보였고, 고친 뒤엔 빈 화면 1~3초).
 //   공개 첫 화면에서는 그 화면이 쓰는 것만 먼저 받고 나머지는 준비된 뒤 뒤에서 받는다.

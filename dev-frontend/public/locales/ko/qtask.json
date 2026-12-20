@@ -1169,7 +1169,8 @@
     "errHasActivity": "다른 사람이 참여한 업무라 삭제할 수 없어요. 워크스페이스 소유자에게 요청하세요.",
     "confirmDeleteSeries": "반복 업무입니다. 어디까지 삭제할까요?",
     "deleteSingle": "이 업무만",
-    "deleteFuture": "이 업무와 이후 모두"
+    "deleteFuture": "이 업무와 이후 모두",
+    "cueDelegate": "Cue에게 맡기기"
   },
   "tpl": {
     "title": "템플릿으로 업무 추가",

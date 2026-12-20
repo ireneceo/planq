@@ -35,6 +35,8 @@ import TaskDetailDrawer from '../../components/QTask/TaskDetailDrawer';
 import { useVisibilityRefresh } from '../../hooks/useVisibilityRefresh';
 import { cacheKey, readCache, hasCache, writeCache } from '../../lib/pageCache';
 import TaskRowActionMenu from '../../components/QTask/TaskRowActionMenu';
+import { useCueAgentEnabled } from '../../hooks/useCueAgentEnabled';
+import { CueTaskChip, CueDelegateDialog, CueTaskFilter, CueSuggestSection } from '../../components/CueAgent/lazy';
 import FloatingMenu from '../../components/Common/FloatingMenu';
 import { responsiveDrawerWidth } from '../../utils/responsiveDrawer';
 import { plainToHtml } from '../../utils/plainToHtml';
@@ -423,6 +425,10 @@ const QTaskPage:React.FC=()=>{
   // Filters
   const[search,setSearch]=useState('');
   const[statusFilter,setStatusFilter]=useState('');
+  // Cue 에이전트(내 PC) — 꺼지면 아래 셋은 쓰이지 않는다(조각도 안 실림)
+  const cueAgentOn=useCueAgentEnabled();
+  const[cueIds,setCueIds]=useState<Set<number>|null>(null);   // 필터 «Cue» 가 고른 업무 id(null = 거르지 않음)
+  const[cueDelegateId,setCueDelegateId]=useState<number|null>(null);
   // #250 — 태그 필터. ★ 이 값은 `filtered`(보기 옵션) 에만 들어간다.
   //   weekSet / displayPriorityMap / 서버 재인덱스 입력에는 **절대 닿지 않는다** —
   //   보기 옵션이 우선순위 번호의 정본 집합을 좁히면 필터 밖 업무의 번호와 충돌한다
@@ -1336,6 +1342,7 @@ const QTaskPage:React.FC=()=>{
     }
     if(search){const q=search.toLowerCase();list=list.filter(t=>t.title.toLowerCase().includes(q)||(t.Project?.name||'').toLowerCase().includes(q));}
     if(statusFilter)list=list.filter(t=>t.status===statusFilter);
+    if(cueIds)list=list.filter(t=>cueIds.has(t.id));
     // #250 태그 필터 — 보기 옵션이다. 위 weekSet(정본)에는 관여하지 않는다.
     if(tagFilter!=null)list=list.filter(t=>(t.tags||[]).some(tg=>tg.id===tagFilter));
     // week 탭은 자체 hideCompletedInWeek 로직을 위 위에서 처리. 다른 탭만 일괄 hideCompleted 적용.
@@ -1396,7 +1403,7 @@ const QTaskPage:React.FC=()=>{
     // 방금 복사한 업무는 원본 바로 아래(utils/copyPlacement). 완료가 맨 아래 규칙은 지킨다 — 완료 원본 밑으로 끌어내리지 않는다.
     const isDoneRow=(x:TaskRow)=>x.status==='completed'||x.status==='canceled';
     return placeCopiesBelow(list,copyAnchors,(src,copy)=>isDoneRow(src)===isDoneRow(copy));
-  },[allTasks,scope,tab,assigneeFilter,todayStr,myId,search,statusFilter,tagFilter,hideCompleted,effSortKey,hasPrioCol,sortDir,hideCompletedInWeek,periodFrom,periodTo,copyAnchors]);
+  },[allTasks,scope,tab,assigneeFilter,todayStr,myId,search,statusFilter,cueIds,tagFilter,hideCompleted,effSortKey,hasPrioCol,sortDir,hideCompletedInWeek,periodFrom,periodTo,copyAnchors]);
 
   // (grouped removed — flat list with project column)
 
@@ -2135,6 +2142,7 @@ const QTaskPage:React.FC=()=>{
               );
             })()}
             <FilterGroup $open={phoneFiltersOpen} data-testid="qtask-filter-group">
+            {cueAgentOn && <CueTaskFilter onIdsChange={setCueIds} />}
             <div style={{minWidth:140}}>
               <PlanQSelect size="sm" isClearable
                 placeholder={t('filter.allStatus','All status')}
@@ -2296,6 +2304,7 @@ const QTaskPage:React.FC=()=>{
                         overdueText={isDelayed?(lateDays>=1?t('status.delayedDays',{d:lateDays}):t('status.delayed','Delayed')) as string:null}
                         tags={tagFilter != null ? (task.tags || []).filter(tg => tg.id !== tagFilter) : task.tags}
                         batonState={task.baton_state}
+                        cue={cueAgentOn ? <CueTaskChip taskId={task.id} variant="line" /> : undefined}
                         extra={<>
                           <SecurityLevelBadge level={task.security_level || undefined} />
                           {relation}
@@ -2356,6 +2365,7 @@ const QTaskPage:React.FC=()=>{
                       {/* 폰에서는 접는다 — 복사·삭제는 상세에서, 아래에 추가는 [+ 업무 추가] 로 */}
                       <DesktopOnly>
                       <TaskRowActionMenu
+                        onCueDelegate={cueAgentOn && task.assignee_id===myId ? () => setCueDelegateId(task.id) : undefined}
                         onAddBelow={() => { setNewBelowTitle(''); setAddingBelowId(task.id); }}
                         onCopy={async () => {
                           const r = await apiFetch(`/api/tasks/${task.id}/copy`, { method: 'POST' });
@@ -2444,6 +2454,7 @@ const QTaskPage:React.FC=()=>{
                         </TaskTitle>
                         {/* 이어지는 업무 칩 — 누르면 행과 같이 상세가 열린다(흐름 줄이 맨 위에 있다) */}
                         <BatonChip state={task.baton_state} />
+                        {cueAgentOn && <CueTaskChip taskId={task.id} />}
                         {/* 폰은 이 표 행을 그리지 않는다 — 아래 PhoneTaskRow(팝아웃 행 모양)가 맡는다. */}
                         {/* #353 ⑤ 중요도 — 높음·긴급만 그린다. 보통까지 그리면 배경 소음이 된다. */}
                         <ImportanceChip level={task.priority_level} />
@@ -2611,6 +2622,7 @@ const QTaskPage:React.FC=()=>{
                         aria-haspopup={isCollabOnlyFor(task,myId)?undefined:'listbox'} aria-expanded={statusDropdownId===task.id}
                       >{focus.liveFor(task)?<LiveStatusText live>{_statusLabel}</LiveStatusText>:<><StatusGlyph code={task.status} /> {_statusLabel}</>}</StatusPill>
                       {_seenText&&<SeenUnder data-testid="task-row-seen">{_seenText}</SeenUnder>}
+                      {cueAgentOn&&<CueTaskChip taskId={task.id} variant="line" />}
                       {statusDropdownId===task.id&&(
                         <FloatingMenu align="center" onDismiss={()=>setStatusDropdownId(null)}><StatusDropdown data-dropdown="status">
                           {statusOptionsFor(task).map(s=>{const c=STATUS_COLOR[s as StatusCode]||STATUS_COLOR.not_started;return(
@@ -3046,6 +3058,7 @@ const QTaskPage:React.FC=()=>{
         }}
       />
       {/* ── 탭별 기본 패널 — 항상 렌더. 상세 드로어는 position:fixed로 덮음. ── */}
+      {cueAgentOn && cueDelegateId!=null && <CueDelegateDialog taskId={cueDelegateId} onClose={()=>setCueDelegateId(null)} />}
       {isNarrow && rightOverlayOpen && <RightPanelBackdrop onClick={()=>setRightOverlayOpen(false)} />}
       {isNarrow && !detailTaskId && (
         <FloatingPanelToggle
@@ -3374,6 +3387,7 @@ const QTaskPage:React.FC=()=>{
                     </EmptyChart>
                   )}
                 </RSection>
+                {cueAgentOn && <CueSuggestSection />}
                 {projectProgressNode}
                 {issuesNode}
                 {notesNode}

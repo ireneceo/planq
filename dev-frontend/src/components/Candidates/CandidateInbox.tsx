@@ -5,6 +5,8 @@
 //   ★ 카드는 공용 TaskCandidateCard(Q talk·Q mail·Q note 와 같은 것) — 출처 줄·사유 메뉴만 얹는다.
 //   ★ 대표·관리자만 [전체 보기](남이 정리할 후보까지 — 단 대표도 볼 수 없는 출처의 후보는 서버가 뺀다).
 //   ★ 실시간: candidate:new / candidate:updated / inbox:refresh 소켓 + 같은 탭 inbox:refresh + 화면 복귀(§16).
+import { useCueAgentEnabled } from '../../hooks/useCueAgentEnabled';
+import { CueCandidateBar } from '../CueAgent/lazy';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import styled from 'styled-components';
@@ -46,6 +48,9 @@ export interface InboxCandidate {
   status: 'pending';
   /** 자동으로 뽑혔으면 그 자동 설정(대화방·메일함) — 사람이 뽑았으면 null (서버 candidateAccess.autoSourceOf) */
   auto_source?: AutoSource | null;
+  /** Cue 에이전트 표시 칸(서버 candidateView — 꺼지면 키가 없다) */
+  cue_suggestion?: { opinion: string | null; user_id: number; user_name: string | null } | null;
+  author_kind?: 'client';
 }
 
 export interface AutoSource {
@@ -96,6 +101,7 @@ function sourceLink(c: InboxCandidate): string | null {
 }
 
 const CandidateInbox: React.FC<Props> = ({ businessId, myUserId, canSeeAll, members, onRegistered, onOpenTask, leading }) => {
+  const cueAgentOn = useCueAgentEnabled();
   const { t } = useTranslation('common');
   const navigate = useNavigate();
   const [scope, setScope] = useState<'mine' | 'all'>('mine');
@@ -398,6 +404,11 @@ const CandidateInbox: React.FC<Props> = ({ businessId, myUserId, canSeeAll, memb
                       </ViewSource>
                     )}
                   </SourceLine>
+                  {cueAgentOn && (
+                    <CueCandidateBar candidateId={c.id} myUserId={myUserId} canAct={c.can_act}
+                      suggestion={c.cue_suggestion || null} fromClient={c.author_kind === 'client'}
+                      onDone={(id, n, taskId) => { drop(id); say(n.tone, n.text, n.action); onRegistered?.(taskId); }} />
+                  )}
                   {c.auto_source && (() => {
                     const a = c.auto_source;
                     const mode = a.kind === 'mail' && a.scope && a.scope !== 'off'

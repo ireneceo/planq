@@ -1169,7 +1169,8 @@
     "errHasActivity": "This task has activity from others and can't be deleted. Ask the workspace owner.",
     "confirmDeleteSeries": "This task repeats. What should be deleted?",
     "deleteSingle": "This task only",
-    "deleteFuture": "This and following"
+    "deleteFuture": "This and following",
+    "cueDelegate": "Hand to Cue"
   },
   "tpl": {
     "title": "Add tasks from template",

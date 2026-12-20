@@ -17,9 +17,11 @@ interface Props {
   onDelete: (scope?: 'single' | 'future') => Promise<DeleteResult> | DeleteResult;
   busy?: boolean;
   series?: boolean;
+  /** Cue 에이전트(내 PC) 켜짐 ∧ 담당 = 나 일 때만 넘긴다 — 없으면 메뉴에 줄이 없다 */
+  onCueDelegate?: () => void;
 }
 
-export default function TaskRowActionMenu({ onAddBelow, onCopy, onDelete, busy, series }: Props) {
+export default function TaskRowActionMenu({ onAddBelow, onCopy, onDelete, busy, series, onCueDelegate }: Props) {
   const { t } = useTranslation('qtask');
   const [open, setOpen] = useState(false);
   const [confirming, setConfirming] = useState(false);
@@ -96,6 +98,12 @@ export default function TaskRowActionMenu({ onAddBelow, onCopy, onDelete, busy, 
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
             {t('rowAction.copy', '복사')}
           </MenuItem>
+          {onCueDelegate && (
+            <MenuItem type="button" role="menuitem" data-testid="row-cue-delegate" onClick={(e) => { e.stopPropagation(); setOpen(false); onCueDelegate(); }}>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polygon points="12 2 15 9 22 9 16.5 13.5 18.5 21 12 16.5 5.5 21 7.5 13.5 2 9 9 9"/></svg>
+              {t('rowAction.cueDelegate')}
+            </MenuItem>
+          )}
           <MenuDivider />
           {errMsg ? (
             <ErrBox role="alert">{errMsg}</ErrBox>

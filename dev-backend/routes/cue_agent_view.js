@@ -42,6 +42,13 @@ module.exports = function attachView(router, kit) {
     return out;
   }
 
+  // 결과를 업무 결과물 끝에 넣었는가 — 이벤트로 기억한다(4단계 B4 · 넣은 뒤 버튼 비활성)
+  async function appendedSet(jobIds) {
+    if (!jobIds.length) return new Set();
+    const rows = await CueAgentJobEvent.findAll({ where: { job_id: jobIds, kind: 'system', actor: 'user' }, attributes: ['job_id', 'meta'] });
+    return new Set(rows.filter((r) => r.meta && r.meta.reason === 'result_appended').map((r) => Number(r.job_id)));
+  }
+
   const bucketOf = (st) => (BUCKETS.working.includes(st) ? 'working' : BUCKETS.needs_me.includes(st) ? 'needs_me' : 'closed');
 
   // ─── GET /:businessId/by-task — 내 일감, 업무마다 최신 1건(Q task 칩·줄 · 업무 상세 «Cue 일감») ───
@@ -55,6 +62,7 @@ module.exports = function attachView(router, kit) {
       const jobs = [...latest.values()];
       const titles = await taskTitles(req, jobs.map((j) => j.task_id));
       const lines = await lastLines(jobs.map((j) => Number(j.id)));
+      const appended = await appendedSet(jobs.map((j) => Number(j.id)));
       const items = jobs.map((j) => {
         const t = titles.get(Number(j.task_id));
         return {
@@ -64,6 +72,8 @@ module.exports = function attachView(router, kit) {
           alternatives: j.status === 'declined' && Array.isArray(j.decline_alternatives) ? j.decline_alternatives : [],
           last_line: lines.get(Number(j.id)) || null,
           task_visible: !!t, task_title: t ? t.title : null,
+          result_summary: ['review', 'done'].includes(j.status) ? (j.result_summary || null) : null,
+          appended: appended.has(Number(j.id)),
           updated_at: j.updated_at,
         };
       });
@@ -84,11 +94,35 @@ module.exports = function attachView(router, kit) {
       const rows = await CueAgentJob.findAll({ where, order: [['updated_at', 'DESC'], ['id', 'DESC']], limit });
       const titles = await taskTitles(req, rows.map((j) => j.task_id));
       const lines = await lastLines(rows.map((j) => Number(j.id)));
+      const appended = await appendedSet(rows.map((j) => Number(j.id)));
       const items = rows.map((j) => {
         const t = titles.get(Number(j.task_id));
-        return { ...serializeJob(j), bucket: bucketOf(j.status), last_line: lines.get(Number(j.id)) || null, task_visible: !!t, task_title: t ? t.title : null };
+        return { ...serializeJob(j), bucket: bucketOf(j.status), last_line: lines.get(Number(j.id)) || null, task_visible: !!t, task_title: t ? t.title : null, appended: appended.has(Number(j.id)) };
       });
       return successResponse(res, { items });
+    } catch (err) { next(err); }
+  });
+
+  // ─── POST /:businessId/jobs/:jobId/append-result — [본문에 넣기]: 결과 글을 업무 결과물 끝에 덧붙인다(사람 행동 · B4) ───
+  //   기존 업무 고치기 문(task_actions.updateFields mode append)을 사람 이름으로 부른다 — 권한·방송·감사가 그 문 그대로.
+  //   결과 글은 AI 가 쓴 글이라 HTML 로 받지 않는다(늘 글자로 바꿔 넣는다). 한 번만(이벤트로 기억).
+  router.post('/:businessId/jobs/:jobId/append-result', ...actGate, async (req, res, next) => {
+    try {
+      const job = await CueAgentJob.findOne({ where: { id: Number(req.params.jobId) || 0, business_id: req.businessId, run_as_user_id: req.user.id } });
+      if (!job) return errorResponse(res, 'not_found', 404);
+      if (!['review', 'done'].includes(job.status) || !job.task_id || !String(job.result_summary || '').trim()) return errorResponse(res, 'invalid_transition', 409);
+      if ((await appendedSet([Number(job.id)])).size) return errorResponse(res, 'already_appended', 409);
+      const task = await Task.findOne({ where: { id: job.task_id, business_id: req.businessId } });
+      if (!task || !(await canAccessTask(req.user.id, task, req.scope))) return errorResponse(res, 'not_found', 404);
+      const esc = String(job.result_summary).trim().replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      const html = esc.split(/\n{2,}/).map((para) => `<p>${para.replace(/\n/g, '<br/>')}</p>`).join('');
+      const taskActions = require('../services/actions/task_actions');
+      const r = await taskActions.updateFields(task, { kind: 'user', userId: req.user.id, platformRole: req.user.platform_role, req }, { body: html, mode: 'append' });
+      if (!r.ok) return errorResponse(res, r.code || 'append_failed', r.http || 409);
+      await events.append({ businessId: req.businessId, userId: req.user.id, jobId: job.id, kind: 'system', actor: 'user', meta: { reason: 'result_appended', task_id: Number(job.task_id) } });
+      await logAudit(req, { action: 'agent.cue_job_append_result', targetType: 'cue_agent_job', targetId: job.id, newValue: { task_id: Number(job.task_id) } });
+      emitSignal(req, job);
+      return successResponse(res, { job_id: Number(job.id), task_id: Number(job.task_id), appended: true });
     } catch (err) { next(err); }
   });
 

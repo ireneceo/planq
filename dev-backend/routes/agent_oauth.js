@@ -180,6 +180,8 @@ router.get('/grants', authenticateToken, async (req, res, next) => {
       // 이 연결의 기본 워크스페이스 메일 — 켤 수 있는지(스위치)·켜면 보이는 계정(동의 화면과 같은 목록)
       default_mail: mailOf.get(Number(g.business_id)) || { enabled: false, accounts: [] },
       chat_customer: (g.scopes || []).includes('chat_customer:write'),
+      // Cue 에이전트 연결 표시(4단계 F12) — 서버가 켜졌을 때·그 연결일 때만 키가 생긴다(꺼지면 응답 그대로)
+      ...(process.env.CUE_AGENT_ENABLED === '1' && (g.scopes || []).includes('cue_agent:write') ? { cue_agent: true } : {}),
       // ★ underscored 모델 — 속성 이름은 createdAt(g.created_at 은 undefined 라 «연결:» 날짜가 빈칸이었다)
       connected: !!g.activated_at, created_at: g.createdAt, last_used_at: g.last_used_at,
       // 이 연결이 닿는 워크스페이스 — 해제하면 전부가 끊긴다(화면이 확인창에 적는다)
