@@ -7,8 +7,14 @@
 #   ★ 운영 DB 는 쓰지 않는다. 개발 DB(planq_dev_db)는 읽기(덤프)만 한다.
 #
 #   MCP   mcp = branch 작업 폴더의 mcp/server.js → :3015 (PORT=3013 백엔드에 붙는다 · env.branch 와 같은 값 · 2단계)
-#   사용: scripts/cue-staging.sh snapshot | restore | start <branch|base|mcp> [env…] | stop <branch|base|mcp|all> | status
+#   사용: scripts/cue-staging.sh snapshot | restore | start <branch|base|mcp> [env…] | stop <branch|base|mcp|all> | status | dbuser
 #   (DB 를 처음 만드는 일은 DB 관리자 권한 — `sudo mysql` 한 줄, 작업기록 참고)
+#
+#   ★ binlog 를 남기지 않는다 (2026-12-21 · 12-20 하루 binlog ~500개 = 88G → 디스크 100%. 원인 = restore 한 번에
+#      덤프 적재 + 자격 비우기 30만 행 UPDATE 가 수 GB 씩 binlog 로). 사본은 복구 대상이 아니다.
+#      사본에 쓰는 것은 전용 DB 계정 planq_cue_stg(스테이징 DB 만 + 세션 binlog 끄기 권한)로, 세션마다 sql_log_bin=0.
+#      계정이 없으면 restore 는 멈춘다(`dbuser` 가 만들 명령을 알려 줌). 일부러 binlog 를 남기며 돌리려면 CUE_STAGING_ALLOW_BINLOG=1.
+#   ★ 서버는 시험이 끝나도 떠 있지 않게 — start 뒤 CUE_STAGING_TTL_H 시간(기본 6)이 지나면 저절로 멈춘다(0 = 끄지 않음).
 set -euo pipefail
 ROOT=/opt/planq
 BR=$ROOT/.claude/worktrees/cue-agent
@@ -22,6 +28,15 @@ val() { grep -E "^$1=" "$DEVENV" | head -1 | cut -d= -f2- | sed -e 's/^"//' -e '
 mycnf() {
   local f="$DATA/my.cnf"
   printf '[client]\nuser=%s\npassword=%s\nhost=%s\nport=%s\n' "$(val DB_USER)" "$(val DB_PASSWORD)" "$(val DB_HOST)" "$(val DB_PORT || echo 3306)" > "$f"
+  chmod 600 "$f"; echo "$f"
+}
+# 스테이징 전용 계정(binlog 끄기) — $DATA/db.staging 에 STG_DB_USER·STG_DB_PASSWORD. 없으면 비어 있음.
+STGU=planq_cue_stg
+stg_ready() { [ -f "$DATA/db.staging" ]; }
+stg_val() { grep -E "^$1=" "$DATA/db.staging" | head -1 | cut -d= -f2-; }
+stg_cnf() {
+  local f="$DATA/my-stg.cnf"
+  printf '[client]\nuser=%s\npassword=%s\nhost=%s\nport=%s\n' "$(stg_val STG_DB_USER)" "$(stg_val STG_DB_PASSWORD)" "$(val DB_HOST)" "$(val DB_PORT || echo 3306)" > "$f"
   chmod 600 "$f"; echo "$f"
 }
 
@@ -39,10 +54,24 @@ EMAIL_SENDING_ENABLED=0
 PLANQ_CRON_DISABLED=1
 PLANQ_OUTBOUND_DISABLED=1
 EOV
+  if stg_ready; then
+    # 같은 키가 두 번이면 dotenv 는 첫 값을 쓴다 — 개발 DB 계정 줄을 먼저 빼고 넣는다
+    sed -i -E '/^(DB_USER|DB_PASSWORD|DB_SESSION_NO_BINLOG)=/d' "$2"
+    printf 'DB_USER=%s\nDB_PASSWORD=%s\nDB_SESSION_NO_BINLOG=1\n' "$(stg_val STG_DB_USER)" "$(stg_val STG_DB_PASSWORD)" >> "$2"
+  fi
   chmod 600 "$2"
   for k in JWT_SECRET JWT_REFRESH_SECRET; do
     if [ "$(grep "^$k=" "$2" | cut -d= -f2-)" = "$(grep "^$k=" "$DEVENV" | cut -d= -f2-)" ]; then echo "스테이징 $k 가 개발 서버와 같다 — 멈춘다"; exit 1; fi
   done
+}
+
+# 시험이 끝나도 서버가 떠 있지 않게 — start 뒤 TTL 시간이 지나면 같은 프로세스(pid 그대로)일 때만 멈춘다
+reap_later() { # $1 pm2 이름
+  local h=${CUE_STAGING_TTL_H:-6} id
+  [ "$h" = 0 ] && return 0
+  id=$(pm2 pid "$1" 2>/dev/null || true)
+  setsid nohup bash -c "sleep $((h*3600)); [ \"\$(pm2 pid $1 2>/dev/null)\" = '$id' ] && pm2 delete $1 >/dev/null 2>&1 && echo \"\$(date -u +%FT%TZ) $1 ${h}시간 지나 멈춤\" >> '$DATA/auto-stop.log'" >/dev/null 2>&1 </dev/null &
+  echo "  (${h}시간 뒤 저절로 멈춤 · CUE_STAGING_TTL_H=0 이면 안 멈춤)"
 }
 
 case "${1:-}" in
@@ -50,13 +79,34 @@ case "${1:-}" in
     C=$(mycnf)
     mysqldump --defaults-extra-file="$C" --single-transaction --no-tablespaces --routines=false --set-gtid-purged=OFF "$(val DB_NAME)" | gzip > "$DATA/dev-snapshot.sql.gz"
     ls -la "$DATA/dev-snapshot.sql.gz" ;;
+  dbuser)     # 전용 계정을 만들 SQL 을 쓰고, Irene 가 붙여 넣을 sudo 한 줄을 보여 준다(비밀번호는 화면에 안 나옴)
+    if ! stg_ready; then umask 077; printf 'STG_DB_USER=%s\nSTG_DB_PASSWORD=%s\n' "$STGU" "$(openssl rand -hex 24)" > "$DATA/db.staging"; fi
+    umask 077
+    cat > "$DATA/db-user.sql" <<EOS
+CREATE USER IF NOT EXISTS '$STGU'@'localhost' IDENTIFIED BY '$(stg_val STG_DB_PASSWORD)';
+ALTER USER '$STGU'@'localhost' IDENTIFIED BY '$(stg_val STG_DB_PASSWORD)';
+GRANT ALL PRIVILEGES ON \`$SDB\`.* TO '$STGU'@'localhost';
+GRANT SESSION_VARIABLES_ADMIN ON *.* TO '$STGU'@'localhost';
+EOS
+    echo "붙여 넣을 명령: sudo mysql < $DATA/db-user.sql"
+    echo "확인: scripts/cue-staging.sh status  (binlog 끔 = 예)" ;;
   restore)    # 덤프 → 스테이징 DB(통째로 갈아엎음) → 자격 비우기 → Cue 표 마이그레이션
-    C=$(mycnf)
     [ -f "$DATA/dev-snapshot.sql.gz" ] || { echo "snapshot 먼저"; exit 1; }
+    if stg_ready; then
+      grep -q DB_SESSION_NO_BINLOG "$BR/dev-backend/config/database.js" || { echo "$BR 코드에 binlog 끄기 고리가 없다(config/database.js) — main 을 받아 오고 다시"; exit 1; }
+      C=$(stg_cnf)
+      NB=(--init-command="SET SESSION sql_log_bin=0")
+      [ "$(mysql --defaults-extra-file="$C" "${NB[@]}" -N -e 'SELECT @@SESSION.sql_log_bin' "$SDB")" = 0 ] || { echo "binlog 를 못 끈다 — 'sudo mysql < $DATA/db-user.sql' 먼저"; exit 1; }
+    elif [ "${CUE_STAGING_ALLOW_BINLOG:-}" = 1 ]; then
+      C=$(mycnf); NB=(); echo "★ binlog 를 남기며 복원한다(CUE_STAGING_ALLOW_BINLOG=1) — 한 번에 수 GB"
+    else
+      echo "스테이징 전용 DB 계정이 없다 — 이대로 복원하면 binlog 가 수 GB 쌓인다(12-20 디스크 100%)."
+      echo "scripts/cue-staging.sh dbuser 를 돌리고 그 sudo 한 줄을 먼저. (일부러 binlog 를 남기려면 CUE_STAGING_ALLOW_BINLOG=1)"; exit 1
+    fi
     mysql --defaults-extra-file="$C" -e "SELECT 1" "$SDB" >/dev/null || { echo "$SDB 접근 불가 — DB 관리자 권한으로 먼저 만들어야 한다"; exit 1; }
     tables=$(mysql --defaults-extra-file="$C" -N -e "SET SESSION group_concat_max_len=1000000; SELECT GROUP_CONCAT(CONCAT('\`',TABLE_NAME,'\`')) FROM information_schema.TABLES WHERE TABLE_SCHEMA='$SDB'")
-    if [ "$tables" != "NULL" ] && [ -n "$tables" ]; then mysql --defaults-extra-file="$C" "$SDB" -e "SET FOREIGN_KEY_CHECKS=0; DROP TABLE $tables; SET FOREIGN_KEY_CHECKS=1;"; fi
-    gunzip -c "$DATA/dev-snapshot.sql.gz" | mysql --defaults-extra-file="$C" "$SDB"
+    if [ "$tables" != "NULL" ] && [ -n "$tables" ]; then mysql --defaults-extra-file="$C" "${NB[@]}" "$SDB" -e "SET FOREIGN_KEY_CHECKS=0; DROP TABLE $tables; SET FOREIGN_KEY_CHECKS=1;"; fi
+    gunzip -c "$DATA/dev-snapshot.sql.gz" | mysql --defaults-extra-file="$C" "${NB[@]}" "$SDB"
     make_env 3013 "$DATA/env.scrub"
     (cd "$BR/dev-backend" && DOTENV_CONFIG_PATH="$DATA/env.scrub" node -r dotenv/config scripts/cue-staging/scrub.js)
     (cd "$BR/dev-backend" && DOTENV_CONFIG_PATH="$DATA/env.scrub" node -r dotenv/config scripts/migrate-cue-agent.js)
@@ -67,6 +117,8 @@ case "${1:-}" in
     touch "$DATA/fresh" ;;   # 골든 read/write 는 이 표지를 한 번 쓰고 지운다 — restore 없이 두 번 재면 읽기 부작용(열어봄 표시)이 차이로 나온다
   start)      # start branch|base [KEY=VAL …]  (Cue 켜기: CUE_AGENT_ENABLED=1 CUE_AGENT_WORKSPACE_IDS=6)
     who=${2:?branch|base|mcp}; shift 2
+    if stg_ready && [ "$(mysql --defaults-extra-file="$(stg_cnf)" --init-command='SET SESSION sql_log_bin=0' -N -e 'SELECT @@SESSION.sql_log_bin' "$SDB" 2>/dev/null)" != 0 ]; then
+      echo "전용 계정 $STGU 로 binlog 를 못 끈다 — 'sudo mysql < $DATA/db-user.sql' 먼저"; exit 1; fi
     if [ "$who" = mcp ]; then
       # MCP 는 branch 서버의 env 를 그대로 쓰고 MCP_PORT 만 더한다(플래그 판정이 같아야 시작한다 — 다르면 일부러 따로 KEY=VAL 로)
       [ -f "$DATA/env.branch" ] || { echo "branch 먼저"; exit 1; }
@@ -75,7 +127,7 @@ case "${1:-}" in
       name=planq-cue-stg-mcp
       if pm2 describe "$name" >/dev/null 2>&1; then echo "$name 이미 있음 — stop 먼저"; exit 1; fi
       (cd "$BR/dev-backend" && DOTENV_CONFIG_PATH="$DATA/env.mcp" pm2 start mcp/server.js --name "$name" --cwd "$BR/dev-backend" --node-args="-r dotenv/config" --no-autorestart --output "$DATA/mcp.log" --error "$DATA/mcp.log" >/dev/null)
-      for i in $(seq 1 60); do curl -s -o /dev/null "http://127.0.0.1:3015/.well-known/oauth-authorization-server" && { echo "mcp :3015 뜸"; exit 0; }; pm2 describe "$name" 2>/dev/null | grep -q "status.*online" || break; sleep 1; done
+      for i in $(seq 1 60); do curl -s -o /dev/null "http://127.0.0.1:3015/.well-known/oauth-authorization-server" && { echo "mcp :3015 뜸"; reap_later "$name"; exit 0; }; pm2 describe "$name" 2>/dev/null | grep -q "status.*online" || break; sleep 1; done
       echo "mcp 안 뜸 — $DATA/mcp.log"; tail -5 "$DATA/mcp.log"; exit 1
     fi
     if [ "$who" = branch ]; then dir=$BR/dev-backend; port=3013; else dir=$BASE/dev-backend; port=3023; fi
@@ -88,13 +140,14 @@ case "${1:-}" in
     name=planq-cue-stg-$who
     if pm2 describe "$name" >/dev/null 2>&1; then echo "$name 이미 있음 — stop 먼저"; exit 1; fi
     (cd "$dir" && DOTENV_CONFIG_PATH="$DATA/env.$who" pm2 start server.js --name "$name" --cwd "$dir" --node-args="-r dotenv/config" --no-autorestart --output "$DATA/$who.log" --error "$DATA/$who.log" >/dev/null)
-    for i in $(seq 1 90); do curl -s -o /dev/null "http://127.0.0.1:$port/api/health" && { echo "$who :$port 뜸 ($name)"; exit 0; }; sleep 1; done
+    for i in $(seq 1 90); do curl -s -o /dev/null "http://127.0.0.1:$port/api/health" && { echo "$who :$port 뜸 ($name)"; reap_later "$name"; exit 0; }; sleep 1; done
     echo "$who 안 뜸 — $DATA/$who.log"; tail -20 "$DATA/$who.log"; exit 1 ;;
   stop)
     for who in $( [ "${2:-all}" = all ] && echo "branch base mcp" || echo "$2" ); do
       pm2 delete "planq-cue-stg-$who" >/dev/null 2>&1 && echo "$who 멈춤" || true
     done ;;
   status)
-    for who in branch base mcp; do pm2 describe "planq-cue-stg-$who" >/dev/null 2>&1 && echo "$who 떠 있음" || echo "$who 꺼짐"; done ;;
+    for who in branch base mcp; do pm2 describe "planq-cue-stg-$who" >/dev/null 2>&1 && echo "$who 떠 있음" || echo "$who 꺼짐"; done
+    if stg_ready && [ "$(mysql --defaults-extra-file="$(stg_cnf)" --init-command='SET SESSION sql_log_bin=0' -N -e 'SELECT @@SESSION.sql_log_bin' "$SDB" 2>/dev/null)" = 0 ]; then echo "binlog 끔: 예 (전용 계정 $STGU)"; else echo "binlog 끔: 아니오 — scripts/cue-staging.sh dbuser"; fi ;;
   *) sed -n 2,12p "$0"; exit 1 ;;
 esac

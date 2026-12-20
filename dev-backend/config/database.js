@@ -61,7 +61,15 @@ const sequelize = new Sequelize(
       max: 5
     },
     query: { raw: false },
-    isolationLevel: Sequelize.Transaction.ISOLATION_LEVELS.READ_COMMITTED
+    isolationLevel: Sequelize.Transaction.ISOLATION_LEVELS.READ_COMMITTED,
+    // Cue 스테이징 사본 DB 전용(scripts/cue-staging.sh 가 env 로 켠다) — 사본에 쓰는 것을 binlog 에 남기지 않는다.
+    //   2026-12-20 restore 한 번 = 덤프 적재 + 자격 비우기 30만 행 → binlog 수 GB · 하루 ~500개(88G) 로 디스크 100%.
+    //   못 끄면(권한 없음) 연결 자체를 실패시킨다 — 조용히 binlog 를 다시 쌓지 않게. 개발·운영 env 에는 이 값이 없다.
+    hooks: process.env.DB_SESSION_NO_BINLOG === '1' ? {
+      afterConnect: (connection) => new Promise((resolve, reject) => {
+        connection.query('SET SESSION sql_log_bin = 0', (err) => (err ? reject(err) : resolve()));
+      })
+    } : {}
   }
 );
 
