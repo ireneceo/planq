@@ -13,6 +13,7 @@
 //             앱 자격 = Meta 앱 PlanQ 의 앱 ID·시크릿(SOCIAL_META_APP_ID/SECRET) + 구성 ID(SOCIAL_INSTAGRAM_CONFIG_ID) — 셋 다 있어야 configured
 //   Facebook  로그인 대화창·교환  https://developers.facebook.com/docs/facebook-login/guides/advanced/manual-flow
 //             장기 사용자 토큰 → 페이지 토큰(만료 없음)  https://developers.facebook.com/docs/facebook-login/guides/access-tokens/get-long-lived
+//             영상 게시 권한  https://developers.facebook.com/docs/graph-api/reference/page/videos/ (Requirements — pages_manage_posts·pages_read_engagement·pages_show_list)
 //   LinkedIn  인가·교환  https://learn.microsoft.com/en-us/linkedin/shared/authentication/authorization-code-flow
 //             갱신(승인된 파트너만)  https://learn.microsoft.com/en-us/linkedin/shared/authentication/programmatic-refresh-tokens
 //             회사 페이지 관리자 찾기  https://learn.microsoft.com/en-us/linkedin/marketing/community-management/organizations/organization-access-control-by-role
@@ -55,8 +56,10 @@ const SCOPES = {
   threads: ['threads_basic', 'threads_content_publish', 'threads_manage_replies'],
   // 기록용 — 인가 주소에 싣지 않는다(권한은 Meta «구성» 이 정한다 · §1.1). 화면 안내·주석이 읽는다.
   instagram: ['instagram_basic', 'instagram_content_publish', 'pages_show_list', 'pages_read_engagement', 'business_management'],
-  // publish_video 는 Pages API 문서가 영상 게시에 요구 · pages_show_list 는 /me/accounts(페이지 목록)
-  facebook: ['pages_show_list', 'pages_read_engagement', 'pages_manage_posts', 'publish_video'],
+  // 페이지 글·사진·영상 게시 = pages_manage_posts + pages_read_engagement + pages_show_list(/me/accounts)
+  //   (2026-12-20 Page videos 문서 «Requirements» 확인 — publish_video 는 라이브 방송용이라 요구하지 않음.
+  //    넣으면 Meta 가 «Invalid Scopes: publish_video» 로 연결 자체를 막았다)
+  facebook: ['pages_show_list', 'pages_read_engagement', 'pages_manage_posts'],
   // 회사 페이지 게시 + 관리자인 회사 찾기(organizationAcls) + 회사 이름
   //   + w_organization_social_feed = 회사 이름 댓글(첫 답글 링크 — Comments API 문서 …/community-management/shares/comments-api · Community Management API 승인 뒤 다시 연결)
   linkedin: ['w_organization_social', 'r_organization_social', 'rw_organization_admin', 'w_organization_social_feed'],

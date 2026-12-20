@@ -943,7 +943,7 @@
       "howTo": "연결하려면",
       "guide": {
         "linkedin": "LinkedIn 회사 페이지의 관리자(ADMINISTRATOR) 계정이 필요합니다. LinkedIn 개발자 센터에서 앱을 만들어 회사 페이지와 연결하고 «Community Management API» 사용 신청(w_organization_social·r_organization_social·rw_organization_admin)을 승인받아야 합니다. 자동 갱신이 안 되면 60일마다 다시 연결합니다.",
-        "facebook": "Facebook 페이지 관리자 권한과 Meta 비즈니스 인증이 필요합니다. Meta 개발자 센터 앱에서 pages_show_list·pages_read_engagement·pages_manage_posts·publish_video 권한 심사를 받습니다.",
+        "facebook": "Facebook 페이지 관리자 권한과 Meta 비즈니스 인증이 필요합니다. Meta 개발자 센터 앱에서 pages_show_list·pages_read_engagement·pages_manage_posts 권한 심사를 받습니다.",
         "instagram": "인스타그램 앱 > 설정 > 계정 유형을 프로페셔널(비즈니스)로 바꾸고, Facebook 페이지 설정 > 연결된 계정에서 그 인스타그램을 연결합니다. Meta 개발자 센터 > 앱 PlanQ > 비즈니스용 Facebook 로그인 > 구성에서 «PlanQ Instagram 게시» 구성(사용자 액세스 토큰 · 자산: 페이지·Instagram 계정 · 권한 instagram_basic·instagram_content_publish·pages_show_list·pages_read_engagement·business_management)을 만들고 구성 ID 를 서버에 넣습니다. 연결할 때 동의 화면에서 그 페이지와 그 인스타그램 계정 하나만 고르세요. 사진은 JPEG 여러 장(캐러셀), 영상은 릴스로 올라갑니다.",
         "threads": "같은 Meta 앱에 Threads 사용 사례를 더하고 threads_basic·threads_content_publish 권한 심사를 받습니다. 본문은 500자까지예요.",
         "naver": "네이버 블로그는 글쓰기 API 가 없어 자동으로 보낼 수 없어요. 소재의 [원고 복사]·[이미지 내려받기] 로 블로그 글쓰기 화면에 붙여 넣고, 올린 뒤 [게시함 표시] 를 누릅니다.",

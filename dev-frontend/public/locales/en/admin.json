@@ -943,7 +943,7 @@
       "howTo": "How to connect",
       "guide": {
         "linkedin": "You need an ADMINISTRATOR account on the LinkedIn company page. Create an app in the LinkedIn Developer Portal, link it to the page and get “Community Management API” access (w_organization_social, r_organization_social, rw_organization_admin). Without automatic refresh, reconnect every 60 days.",
-        "facebook": "You need admin rights on the Facebook page and Meta business verification. Get pages_show_list, pages_read_engagement, pages_manage_posts and publish_video approved for your Meta app.",
+        "facebook": "You need admin rights on the Facebook page and Meta business verification. Get pages_show_list, pages_read_engagement and pages_manage_posts approved for your Meta app.",
         "instagram": "In the Instagram app, set Settings > Account type to Professional (Business), then link that Instagram account in your Facebook Page settings > Linked accounts. In Meta for Developers > app PlanQ > Facebook Login for Business > Configurations, create «PlanQ Instagram 게시» (User access token · assets: Pages and Instagram accounts · permissions instagram_basic, instagram_content_publish, pages_show_list, pages_read_engagement, business_management) and put its configuration ID on the server. When connecting, pick only that Page and that Instagram account. Photos go as JPEG carousels, videos as Reels.",
         "threads": "Add the Threads use case to the same Meta app and get threads_basic and threads_content_publish approved. Posts are up to 500 characters.",
         "naver": "Naver Blog has no posting API, so it can't be automated. Use [Copy text] and [Download] to paste into the blog editor, then press [Mark as posted].",
