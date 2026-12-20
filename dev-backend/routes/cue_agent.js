@@ -202,7 +202,9 @@ router.post('/:businessId/jobs/:jobId/retry', ...actGate, async (req, res, next)
     // 못 한 일의 대안 고르기(4단계 B3) — 화면은 번호만 보낸다. 글은 서버가 저장된 대안에서 꺼낸다(지시를 화면이 만들지 않는다 · 원칙 4)
     let alt = null;
     if (req.body?.alternative_index != null) {
-      const i = Number(req.body.alternative_index);
+      // 번호(숫자) 또는 숫자만 든 글자만 — 빈 글자 «» 가 Number 로 0 이 되어 첫 대안으로 가던 것을 막는다(Fable 비차단 4)
+      const raw = req.body.alternative_index;
+      const i = (typeof raw === 'number' || (typeof raw === 'string' && /^\d+$/.test(raw))) ? Number(raw) : NaN;
       const list = Array.isArray(job.decline_alternatives) ? job.decline_alternatives : [];
       if (job.status !== 'declined' || !Number.isInteger(i) || i < 0 || i >= list.length) return errorResponse(res, 'alternative_invalid', 400);
       alt = { index: i, text: String(list[i]).slice(0, 300) };

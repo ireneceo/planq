@@ -150,6 +150,10 @@ const st = (x, i = 0) => data(x)?.results?.[i]?.status;
   // 대안 고르기
   r = await call(o.tok, 'POST', `${B}/jobs/${jD}/retry`, { alternative_index: 5 });
   ok('없는 대안 번호 → 400', r.s === 400 && r.j.message === 'alternative_invalid', `${r.s} ${r.j.message}`);
+  for (const bad of ['', 'a', '1.0', -1, 0.5]) {
+    r = await call(o.tok, 'POST', `${B}/jobs/${jD}/retry`, { alternative_index: bad });
+    ok(`대안 번호 ${JSON.stringify(bad)} → 400`, r.s === 400 && r.j.message === 'alternative_invalid', `${r.s} ${r.j.message}`);
+  }
   r = await call(o.tok, 'POST', `${B}/jobs/${jD}/stop`);
   ok('못 한 일에 /stop → 409(활성만)', r.s === 409, `${r.s} ${r.j.message}`);
   r = await call(o.tok, 'POST', `${B}/jobs/${jD}/retry`, { alternative_index: 1, text: '[확인용] 화면이 지어낸 지시' });

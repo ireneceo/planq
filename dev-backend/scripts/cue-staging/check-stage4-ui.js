@@ -158,6 +158,41 @@ const st = (x, i = 0) => data(x)?.results?.[i]?.status;
   await page.evaluate(() => { const m = [...document.querySelectorAll('[aria-modal="true"]')].pop(); const b = m && [...m.querySelectorAll('button')].pop(); b && b.click(); });
   let dec = null; for (let i = 0; i < 20 && !dec; i++) { await new Promise((r) => setTimeout(r, 500)); dec = (await q1('SELECT decision FROM cue_agent_approvals WHERE id=?', [ap])).decision; }
   ok('확인창 → 승인 approved', dlg && dec === 'approved', String(dec));
+  // 투명성 패널 «동의» — 연결 동의 날짜가 보인다(«동의 기록 없음» 이 아니다 · Fable 차단 2)
+  await page.goto(`${WEB}/talk?cue=1&cuepanel=1`, { waitUntil: 'domcontentloaded' });
+  const pc = await waitSel('[data-testid="cue-panel-consent"]', 10000);
+  const ptxt = pc ? await page.$eval('[data-testid="cue-panel"]', (el) => el.innerText).catch(() => '') : '';
+  ok('패널 동의 = 연결 동의 날짜', pc && !ptxt.includes('동의 기록이 없습니다'), ptxt.slice(-120));
+  await page.goto(`${WEB}/talk?cue=1`, { waitUntil: 'domcontentloaded' });
+  await new Promise((r) => setTimeout(r, 1500));
+  // 후보 [Cue에게 맡기기] — 확인창 먼저 · 취소면 업무 0 · 확인하면 업무 +1 · 일감(candidate) 1 (Fable 차단 1)
+  const nTask = async () => Number((await q1('SELECT COUNT(*) n FROM tasks WHERE business_id=6')).n);
+  await page.goto(`${WEB}/inbox?seg=candidates`, { waitUntil: 'domcontentloaded' });
+  await waitSel('[data-testid="candidate-cue-delegate"]', 15000);
+  // 화면에 보이는 첫 후보 카드로 잰다 — id 는 바(data-candidate-id)에서, 제목은 DB 에서
+  const cand = Number(await page.$eval('[data-testid="candidate-cue-bar"]', (b) => b.getAttribute('data-candidate-id')));
+  const candTitle = (await q1('SELECT title FROM task_candidates WHERE id=?', [cand]))?.title || '';
+  const clickMine = () => page.evaluate((id) => {
+    const btn = document.querySelector(`[data-testid="candidate-cue-bar"][data-candidate-id="${id}"] [data-testid="candidate-cue-delegate"]`);
+    if (btn) { btn.scrollIntoView({ block: 'center' }); btn.click(); return true; } return false;
+  }, cand);
+  // 이 화면에 먼저 뜨는 다른 창(오늘 시작하기 등)은 닫고 잰다 — 남아 있으면 확인창 판정이 그 창을 집는다
+  for (let i = 0; i < 3 && await page.$('[aria-modal="true"]'); i++) { await page.keyboard.press('Escape'); await new Promise((r) => setTimeout(r, 400)); }
+  const pre = await page.$$eval('[aria-modal="true"]', (a) => a.map((m) => m.innerText.slice(0, 30)));
+  ok('다른 창 없이 시작', pre.length === 0, JSON.stringify(pre));
+  const t0 = await nTask();
+  const found = await clickMine();
+  const dlg1 = await waitSel('[aria-modal="true"]', 5000);
+  const dlgText = dlg1 ? await page.evaluate(() => [...document.querySelectorAll('[aria-modal="true"]')].pop().innerText) : '';
+  ok('후보 맡기기 → 확인창(후보 제목·담당 나)', found && dlg1 && dlgText.includes(candTitle.slice(0, 20)) && dlgText.includes('담당자를 나로'), `${found} ${dlgText.slice(0, 120)}`);
+  await page.evaluate(() => { const m = [...document.querySelectorAll('[aria-modal="true"]')].pop(); const b = m && [...m.querySelectorAll('button')].find((x) => /취소/.test(x.innerText)); b && b.click(); });
+  await new Promise((r) => setTimeout(r, 1500));
+  ok('취소 → 업무 수 그대로', (await nTask()) === t0, `${t0} ${await nTask()}`);
+  await clickMine();
+  await waitSel('[aria-modal="true"]', 5000);
+  await page.evaluate(() => { const m = [...document.querySelectorAll('[aria-modal="true"]')].pop(); const b = m && [...m.querySelectorAll('button')].pop(); b && b.click(); });
+  let jc = 0; for (let i = 0; i < 20 && !jc; i++) { await new Promise((r) => setTimeout(r, 500)); jc = Number((await q1('SELECT COUNT(*) n FROM cue_agent_jobs WHERE candidate_id=?', [cand])).n); }
+  ok('확인 → 업무 +1 · 후보 일감 1', (await nTask()) === t0 + 1 && jc === 1, `${t0} ${await nTask()} jobs=${jc}`);
   ok('화면 오류 0', errs.length === 0, JSON.stringify(errs.slice(0, 3)));
   ok('켜진 직원 — Cue 요청 있음(대조군)', cueReq.length > 0, String(cueReq.length));
   // 영어 한 번

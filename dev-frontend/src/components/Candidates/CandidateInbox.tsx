@@ -405,7 +405,7 @@ const CandidateInbox: React.FC<Props> = ({ businessId, myUserId, canSeeAll, memb
                     )}
                   </SourceLine>
                   {cueAgentOn && (
-                    <CueCandidateBar candidateId={c.id} myUserId={myUserId} canAct={c.can_act}
+                    <CueCandidateBar candidateId={c.id} title={c.title} myUserId={myUserId} canAct={c.can_act}
                       suggestion={c.cue_suggestion || null} fromClient={c.author_kind === 'client'}
                       onDone={(id, n, taskId) => { drop(id); say(n.tone, n.text, n.action); onRegistered?.(taskId); }} />
                   )}

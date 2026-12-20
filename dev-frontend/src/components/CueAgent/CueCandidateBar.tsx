@@ -7,6 +7,7 @@
 import { useState } from 'react';
 import styled from 'styled-components';
 import ActionButton from '../Common/ActionButton';
+import ConfirmDialog from '../Common/ConfirmDialog';
 import { apiFetch } from '../../contexts/AuthContext';
 import { useChromeNav } from '../../hooks/useChromeNav';
 import { useCueAgentBusinessId } from '../../hooks/useCueAgentEnabled';
@@ -18,6 +19,8 @@ export interface CueNotice { tone: 'ok' | 'err'; text: string; action?: { label:
 
 interface Props {
   candidateId: number;
+  /** 확인창에 그대로 보이는 후보 제목 — 무엇이 업무가 되는지 알고 누르게(설계 §7-1 B10) */
+  title: string;
   myUserId: number;
   canAct: boolean;
   suggestion?: { opinion: string | null; user_name: string | null } | null;
@@ -25,12 +28,13 @@ interface Props {
   onDone: (candidateId: number, notice: CueNotice, taskId: number) => void;
 }
 
-export default function CueCandidateBar({ candidateId, myUserId, canAct, suggestion, fromClient, onDone }: Props) {
+export default function CueCandidateBar({ candidateId, title, myUserId, canAct, suggestion, fromClient, onDone }: Props) {
   const { t, ready } = useCueT();
   const biz = useCueAgentBusinessId();
   const nav = useChromeNav();
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const [ask, setAsk] = useState(false);
   if (!ready || !biz) return null;
   if (!suggestion && !fromClient && !canAct) return null;
   const openRoom = (jobId: number) => ({ label: t('delegate.openRoom'), run: () => nav(cueRoomJobPath(jobId)), testId: 'candidate-cue-open-room' });
@@ -49,7 +53,7 @@ export default function CueCandidateBar({ candidateId, myUserId, canAct, suggest
   };
   const run = async () => {
     if (busy) return;
-    setBusy(true); setErr(null);
+    setAsk(false); setBusy(true); setErr(null);
     try {
       const r = await apiFetch(`/api/task-candidates/${candidateId}/register`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ assignee_id: myUserId }),
@@ -62,7 +66,7 @@ export default function CueCandidateBar({ candidateId, myUserId, canAct, suggest
     setBusy(false);
   };
   return (
-    <Bar data-testid="candidate-cue-bar">
+    <Bar data-testid="candidate-cue-bar" data-candidate-id={candidateId}>
       {suggestion && (
         <Line>
           <Badge>{t('candidate.badge', { name: suggestion.user_name || '' })}</Badge>
@@ -71,11 +75,20 @@ export default function CueCandidateBar({ candidateId, myUserId, canAct, suggest
       )}
       {fromClient && <ClientChip>{t('candidate.client')}</ClientChip>}
       {canAct && (
-        <ActionButton tone="secondary" size="xs" loading={busy} disabled={busy} data-testid="candidate-cue-delegate" onClick={run}>
+        <ActionButton tone="secondary" size="xs" loading={busy} disabled={busy} data-testid="candidate-cue-delegate" onClick={() => setAsk(true)}>
           {t('candidate.delegate')}
         </ActionButton>
       )}
       {err && <Err role="alert">{err}</Err>}
+      <ConfirmDialog
+        isOpen={ask}
+        onClose={() => setAsk(false)}
+        onConfirm={run}
+        title={t('candidate.confirmTitle')}
+        message={t('candidate.confirmBody', { title })}
+        confirmText={t('candidate.delegate')}
+        variant="info"
+      />
     </Bar>
   );
 }

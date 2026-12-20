@@ -233,7 +233,7 @@ export function ApprovalCard({ biz, approvalId }: { biz: number; approvalId: num
           <Hint>{t('approval.argsNote')}</Hint>
           <PreviewBox aria-label={t('approval.args')}>
             {Object.entries(card.arguments || {}).map(([k, v]) => (
-              <Kv key={k}><dt>{k}</dt><dd>{typeof v === 'string' ? v : JSON.stringify(v)}</dd></Kv>
+              <Kv key={k}><dt>{t(`approval.field.${k}`, { defaultValue: k })}</dt><dd>{typeof v === 'string' ? v : JSON.stringify(v)}</dd></Kv>
             ))}
           </PreviewBox>
         </>

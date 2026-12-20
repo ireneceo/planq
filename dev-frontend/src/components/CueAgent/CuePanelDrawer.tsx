@@ -80,9 +80,19 @@ export default function CuePanelDrawer({ biz, open, onClose }: { biz: number; op
               </Sec>
               <Sec>
                 <H>{t('panel.consents')}</H>
-                {data.consents.length === 0 ? <Muted>{t('panel.noConsents')}</Muted> : data.consents.map((c, i) => (
-                  <Muted key={i}>{t('panel.consentedAt', { kind: c.kind, when: formatDate(c.accepted_at) })}</Muted>
-                ))}
+                {/* 동의 = Cue 연결 동의 창을 마친 날(그 연결이 켜진 시각 connected_at) — 별도 동의 표는 지금 채우는 곳이 없다(Fable 4단계 완료 검증 차단 2) */}
+                {(() => {
+                  const linked = data.connections.filter((c) => c.connected_at);
+                  if (linked.length === 0 && data.consents.length === 0) return <Muted>{t('panel.noConsents')}</Muted>;
+                  return <>
+                    {linked.map((c) => (
+                      <Muted key={`c${c.device_id}`} data-testid="cue-panel-consent">{t('panel.connectionConsent', { name: c.label || t('panel.thisPc'), when: formatDate(c.connected_at as string) })}</Muted>
+                    ))}
+                    {data.consents.map((c, i) => (
+                      <Muted key={i}>{t('panel.consentedAt', { kind: c.kind, when: formatDate(c.accepted_at) })}</Muted>
+                    ))}
+                  </>;
+                })()}
               </Sec>
             </>
           )}
