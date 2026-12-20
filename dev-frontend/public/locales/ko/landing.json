@@ -764,7 +764,19 @@
       "link": "컨설팅 보기 →"
     },
     "freeNote": "무료 플랜의 한도는 서비스 운영에 따라 조정될 수 있습니다. 고객은 어느 요금제에서든 무료로 들어옵니다.",
-    "teamTrialCta": "팀이라면 30일 동안 다 같이 먼저 써 보세요"
+    "teamTrialCta": "팀이라면 30일 동안 다 같이 먼저 써 보세요",
+    "referral": {
+      "eyebrow": "REFERRAL",
+      "title": "소개로 오면 {{months}}개월 더",
+      "lead": "이미 PlanQ 를 쓰는 업체의 추천 링크로 가입하면 첫 결제 때 {{invitee_bonus_months}}개월을 무료로 더 드려요. 소개한 업체는 {{referrer_discount_months}}개월 동안 요금 {{referrer_discount_pct}}% 할인을 받아요.",
+      "terms": {
+        "invitee": "소개받은 곳 — 첫 플랜 결제 때 {{invitee_bonus_months}}개월이 더해져요. 추천 링크로 들어온 뒤 {{invitee_offer_months}}개월 안에 첫 결제를 해야 하고, «지금 결제하면 1개월 더» 와는 겹치지 않아요(최대 {{invitee_bonus_months}}개월).",
+        "referrer": "소개한 곳 — 소개받은 곳이 두 번째 달까지 결제를 이어 가면(연간은 첫 결제) {{qualify_hold_days}}일 뒤 다음 청구부터 {{referrer_discount_months}}개월 동안 {{referrer_discount_pct}}% 할인돼요. 여러 곳을 소개하면 한 곳마다 {{referrer_discount_months}}개월씩 늘어나요(최대 {{referrer_max_months_ahead}}개월 앞까지).",
+        "who": "워크스페이스를 처음 만드는 업체만 해당돼요. 소개한 곳의 직원·같은 사업자등록번호·결제 면제 워크스페이스는 빠지고, 결제가 환불되면 다시 셉니다.",
+        "other": "할인은 현금으로 돌려드리지 않아요. 요금 % 할인이 둘 이상이면 하나만 적용돼요."
+      },
+      "where": "추천 링크는 PlanQ 설정 > 요금제 «추천하고 할인 받기» 에 있어요."
+    }
   },
   "aboutPage": {
     "eyebrow": "BRAND STORY",

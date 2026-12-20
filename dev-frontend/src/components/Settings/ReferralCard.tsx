@@ -23,7 +23,7 @@ const ReferralCard: React.FC<{ businessId: number }> = ({ businessId }) => {
   const { t } = useTranslation('plan');
   const [data, setData] = useState<ReferralSummary | null>(null);
   const [failed, setFailed] = useState(false);
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState<'' | 'link' | 'message'>('');
 
   const load = useCallback(async () => {
     try {
@@ -42,8 +42,21 @@ const ReferralCard: React.FC<{ businessId: number }> = ({ businessId }) => {
 
   const link = `${window.location.origin}${data.path}`;
   const p = data.policy;
-  const copy = async () => {
-    try { await navigator.clipboard.writeText(link); setCopied(true); window.setTimeout(() => setCopied(false), 2000); } catch { setCopied(false); }
+  // 카톡·메일에 그대로 붙일 소개 문구(링크 포함) — 받는 사람이 혜택을 바로 알게
+  const message = t('referral.shareText', {
+    bonus: p.invitee_bonus_months, link,
+    defaultValue: '요즘 고객 일·업무 정리를 PlanQ 로 하고 있어요. 이 링크로 가입하면 첫 결제 때 {{bonus}}개월을 무료로 더 받아요.\n{{link}}',
+  });
+  const copy = async (what: 'link' | 'message') => {
+    try {
+      await navigator.clipboard.writeText(what === 'link' ? link : message);
+      setCopied(what); window.setTimeout(() => setCopied(''), 2000);
+    } catch { setCopied(''); }
+  };
+  // 폰 공유 시트(되는 기기만) — 취소는 조용히
+  const canShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function';
+  const share = async () => {
+    try { await navigator.share({ title: 'PlanQ', text: message }); } catch { /* 취소 */ }
   };
 
   return (
@@ -57,10 +70,19 @@ const ReferralCard: React.FC<{ businessId: number }> = ({ businessId }) => {
       </Desc>
       <LinkRow>
         <LinkBox data-testid="referral-link" title={link}>{link}</LinkBox>
-        <CopyBtn type="button" onClick={() => { void copy(); }} data-testid="referral-copy">
-          {copied ? t('referral.copied', '복사됨') : t('referral.copy', '링크 복사')}
+        <CopyBtn type="button" onClick={() => { void copy('link'); }} data-testid="referral-copy">
+          {copied === 'link' ? t('referral.copied', '복사됨') : t('referral.copy', '링크 복사')}
         </CopyBtn>
       </LinkRow>
+      <ShareRow>
+        <SubBtn type="button" onClick={() => { void copy('message'); }} data-testid="referral-copy-message">
+          {copied === 'message' ? t('referral.copied', '복사됨') : t('referral.copyMessage', '소개 문구 복사')}
+        </SubBtn>
+        {canShare && (
+          <SubBtn type="button" onClick={() => { void share(); }} data-testid="referral-share">{t('referral.share', '공유')}</SubBtn>
+        )}
+        <TermsLink href="/pricing#referral" target="_blank" rel="noopener noreferrer" data-testid="referral-terms">{t('referral.terms', '조건 보기')}</TermsLink>
+      </ShareRow>
       <Hint>{t('referral.codeHint', { code: data.code, defaultValue: '추천 코드 {{code}} — 시작하기 화면의 «추천 코드» 칸에 넣어도 됩니다.' })}</Hint>
       <Stats data-testid="referral-stats">
         <Stat><b>{data.counts.signed_up}</b><span>{t('referral.statSignedUp', '가입')}</span></Stat>
@@ -98,6 +120,13 @@ const CopyBtn = styled.button`
   background:#0D9488;border:none;border-radius:8px;cursor:pointer;
   &:hover{background:#0F766E;}
 `;
+const ShareRow = styled.div`display:flex;gap:8px;align-items:center;flex-wrap:wrap;`;
+const SubBtn = styled.button`
+  min-height:32px;padding:0 12px;font-size:0.75rem;font-weight:600;color:#0F766E;
+  background:#fff;border:1px solid #99F6E4;border-radius:8px;cursor:pointer;
+  &:hover{background:#F0FDFA;}
+`;
+const TermsLink = styled.a`font-size:0.75rem;font-weight:600;color:#64748B;text-decoration:underline;margin-left:auto;&:hover{color:#0F766E;}`;
 const Hint = styled.span`font-size:0.75rem;color:#64748B;`;
 const Stats = styled.div`display:flex;gap:24px;flex-wrap:wrap;`;
 const Stat = styled.div`

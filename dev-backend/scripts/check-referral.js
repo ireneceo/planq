@@ -318,7 +318,12 @@ async function main() {
   check('9 createPendingSubscription → inviteeOffer', /referral'\)\.inviteeOffer\(/.test(src('services/billing.js')));
   check('9 buildRenewalLines → discountLine', /referral'\)\.discountLine\(/.test(src('services/billing.js')));
   check('9 createWorkspace → attributeNewWorkspace', /attributeNewWorkspace\(/.test(src('services/workspaceCreate.js')));
-  check('9 cron → processDue', /referral'\)\.processDue\(|processDue\(/.test(src('server.js')));
+  // 공개 화면(가입 띠·요금 안내) 숫자 사본 = 서버 정책
+  const fe = fs.readFileSync(path.join(__dirname, '..', '..', 'dev-frontend/src/utils/referralPolicy.ts'), 'utf8');
+  const feKeys = ['referrer_discount_pct', 'referrer_discount_months', 'referrer_max_months_ahead', 'invitee_bonus_months', 'invitee_offer_months', 'qualify_hold_days'];
+  const diff = feKeys.filter((k) => { const m = fe.match(new RegExp(`${k}:\\s*(\\d+)`)); return !m || Number(m[1]) !== P[k]; });
+  check('9 화면 사본 utils/referralPolicy.ts = REFERRAL_POLICY', diff.length === 0, diff.join(',') || 'same');
+  check('9 cron → processDue',/referral'\)\.processDue\(|processDue\(/.test(src('server.js')));
 }
 
 main()

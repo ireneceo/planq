@@ -1,10 +1,15 @@
 // 요금제 페이지 — Free / Starter / Basic / Pro 4 plan + Addon + FAQ.
 // 2026-11-25 무료 재도입(docs/FREE_PLAN_PROPOSAL_2026-11-25.md) — 0원 칸 + «팀이라면 30일 팀 체험» + «무료 한도는 조정될 수 있음».
-import { Link } from 'react-router-dom';
+import { useEffect } from 'react';
+import { Link, useLocation } from 'react-router-dom';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
 import LandingLayout from '../../components/Landing/LandingLayout';
 import { useReveal } from '../../hooks/useReveal';
+import { REFERRAL_PUBLIC } from '../../utils/referralPolicy';
+
+// 추천 조건 — 할인을 알리면 조건을 같은 화면에(제안서 §1-4 · 표시광고법). 숫자는 utils/referralPolicy(서버 REFERRAL_POLICY 사본).
+const REFERRAL_TERMS = ['invitee', 'referrer', 'who', 'other'] as const;
 
 const PLANS = ['free', 'starter', 'basic', 'pro'] as const;
 // 가입 화면 ?plan= — 무료는 혼자 체험(starter)으로 들어가 끝나면 무료로 내려온다(서버 trial.expireTrialToFree)
@@ -19,6 +24,13 @@ const Reveal: React.FC<{ children: React.ReactNode; as?: React.ElementType }> = 
 
 const PricingPage: React.FC = () => {
   const { t } = useTranslation('landing');
+  const { hash } = useLocation();
+  // 가입 화면 «조건 보기»(/pricing#referral) — 그 칸으로 내린다(첫 그림 뒤)
+  useEffect(() => {
+    if (hash !== '#referral') return;
+    const id = window.setTimeout(() => document.getElementById('referral')?.scrollIntoView({ block: 'start' }), 150);
+    return () => window.clearTimeout(id);
+  }, [hash]);
 
   return (
     <LandingLayout transparentTop={false}>
@@ -82,6 +94,24 @@ const PricingPage: React.FC = () => {
           </Reveal>
         </Container>
       </AddonSection>
+
+      <ReferralSection id="referral" data-testid="pricing-referral">
+        <Container>
+          <ReferralBox>
+            <ReferralHead>
+              <ReferralEyebrow>{t('pricingPage.referral.eyebrow', 'REFERRAL')}</ReferralEyebrow>
+              <ReferralTitle>{t('pricingPage.referral.title', { months: REFERRAL_PUBLIC.invitee_bonus_months, defaultValue: '소개로 오면 {{months}}개월 더' })}</ReferralTitle>
+              <ReferralLead>{t('pricingPage.referral.lead', { ...REFERRAL_PUBLIC, defaultValue: '이미 PlanQ 를 쓰는 업체의 추천 링크로 가입하면 첫 결제 때 {{invitee_bonus_months}}개월을 무료로 더 드려요. 소개한 업체는 {{referrer_discount_months}}개월 동안 요금 {{referrer_discount_pct}}% 할인을 받아요.' })}</ReferralLead>
+            </ReferralHead>
+            <ReferralList>
+              {REFERRAL_TERMS.map(k => (
+                <li key={k}>{t(`pricingPage.referral.terms.${k}`, { ...REFERRAL_PUBLIC })}</li>
+              ))}
+            </ReferralList>
+            <ReferralWhere>{t('pricingPage.referral.where', '추천 링크는 PlanQ 설정 > 요금제 «추천하고 할인 받기» 에 있어요.')}</ReferralWhere>
+          </ReferralBox>
+        </Container>
+      </ReferralSection>
 
       <FaqSection>
         <Container>
@@ -256,6 +286,26 @@ const AddonPrice = styled.div`
 `;
 const AddonDesc = styled.div`font-size: 0.8125rem; color: #64748B; line-height: 1.6; word-break: keep-all;`;
 
+const ReferralSection = styled.section`padding: 0 0 64px; background: #FFFFFF; scroll-margin-top: 80px;`;
+const ReferralBox = styled.div`
+  padding: 28px 32px; background: #F0FDFA; border: 1px solid #99F6E4; border-radius: 16px;
+  display: flex; flex-direction: column; gap: 14px;
+  @media (max-width: 768px) { padding: 20px; }
+`;
+const ReferralHead = styled.div`display: flex; flex-direction: column; gap: 6px;`;
+const ReferralEyebrow = styled.div`
+  font-family: 'Outfit', sans-serif; font-size: 0.75rem; font-weight: 500; color: #0D9488; letter-spacing: 3px;
+`;
+const ReferralTitle = styled.h2`
+  margin: 0; font-size: 1.5rem; font-weight: 700; color: #0F172A; letter-spacing: -0.3px; word-break: keep-all;
+  @media (max-width: 768px) { font-size: 1.25rem; }
+`;
+const ReferralLead = styled.p`margin: 0; font-size: 0.9375rem; line-height: 1.7; color: #334155; word-break: keep-all;`;
+const ReferralList = styled.ul`
+  margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px;
+  li { font-size: 0.8125rem; line-height: 1.65; color: #475569; word-break: keep-all; }
+`;
+const ReferralWhere = styled.p`margin: 0; font-size: 0.8125rem; font-weight: 600; color: #0F766E;`;
 const FaqSection = styled.section`
   padding: 96px 0; background: #FFFFFF;
   .reveal { opacity: 0; transform: translateY(24px); transition: opacity 0.7s ease-out, transform 0.7s ease-out; }

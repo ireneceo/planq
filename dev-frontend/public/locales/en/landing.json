@@ -764,7 +764,19 @@
       "link": "See consulting →"
     },
     "freeNote": "Free plan limits may be adjusted as the service evolves. Clients always join for free on every plan — only clients who accept your invite count toward your client limit.",
-    "teamTrialCta": "Working as a team? Try it together for 30 days first"
+    "teamTrialCta": "Working as a team? Try it together for 30 days first",
+    "referral": {
+      "eyebrow": "REFERRAL",
+      "title": "Referred? Get {{months}} extra month(s)",
+      "lead": "Sign up through the referral link of a business already using PlanQ and get {{invitee_bonus_months}} extra month(s) free with your first payment. The business that referred you gets {{referrer_discount_pct}}% off for {{referrer_discount_months}} months.",
+      "terms": {
+        "invitee": "Referred workspace — {{invitee_bonus_months}} month(s) added to your first plan payment. The first payment must be made within {{invitee_offer_months}} months of signing up via the link, and it does not stack with “Pay now, get 1 extra month” (up to {{invitee_bonus_months}} month(s) in total).",
+        "referrer": "Referring workspace — once the referred workspace keeps paying into its second month (or makes a yearly payment), you get {{referrer_discount_pct}}% off for {{referrer_discount_months}} months, starting from the next invoice {{qualify_hold_days}} days later. Each additional referral adds {{referrer_discount_months}} months (up to {{referrer_max_months_ahead}} months ahead).",
+        "who": "Only businesses creating their first workspace qualify. Staff of the referring workspace, the same business registration number, and billing-exempt workspaces are excluded; refunded payments are counted again.",
+        "other": "Discounts are not paid out in cash. If more than one percentage discount applies, only one is used."
+      },
+      "where": "Find your referral link in PlanQ Settings > Plan › “Refer and save.”"
+    }
   },
   "aboutPage": {
     "eyebrow": "BRAND STORY",

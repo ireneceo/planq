@@ -446,7 +446,11 @@
     "statRewarded": "할인 받음",
     "active": "추천 할인 적용 중 — {{date}} 까지 요금 {{pct}}% 할인",
     "inviteeOffer": "추천으로 오셨어요 — 첫 결제 때 {{months}}개월을 무료로 더 드려요.",
-    "loadFailed": "추천 정보를 불러오지 못했습니다."
+    "loadFailed": "추천 정보를 불러오지 못했습니다.",
+    "shareText": "요즘 고객 일·업무 정리를 PlanQ 로 하고 있어요. 이 링크로 가입하면 첫 결제 때 {{bonus}}개월을 무료로 더 받아요.\n{{link}}",
+    "copyMessage": "소개 문구 복사",
+    "share": "공유",
+    "terms": "조건 보기"
   },
   "stripeReturn": {
     "checkingTitle": "카드 결제를 확인하고 있습니다",

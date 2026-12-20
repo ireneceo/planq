@@ -446,7 +446,11 @@
     "statRewarded": "Rewarded",
     "active": "Referral discount active — {{pct}}% off until {{date}}",
     "inviteeOffer": "You were referred — you get {{months}} extra month(s) free with your first payment.",
-    "loadFailed": "Could not load referral info."
+    "loadFailed": "Could not load referral info.",
+    "shareText": "I’ve been using PlanQ to organize client work and tasks. Sign up with this link and get {{bonus}} extra month(s) free with your first payment.\n{{link}}",
+    "copyMessage": "Copy invite message",
+    "share": "Share",
+    "terms": "See terms"
   },
   "stripeReturn": {
     "checkingTitle": "Confirming your card payment",

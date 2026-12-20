@@ -14,6 +14,8 @@ import { useAuth } from '../../contexts/AuthContext';
 import { mapApiError } from '../../utils/apiError';
 import { useAddAccountMode, AddAccountCancel, useAddAccountErrors } from '../Login/addAccountMode';
 import { rebootForAccount, forgetBootScope } from '../../services/accounts';
+import { readReferralCode } from '../../utils/referralCode';
+import { REFERRAL_PUBLIC } from '../../utils/referralPolicy';
 
 const Container = styled.div`
   min-height: 100vh;
@@ -258,6 +260,16 @@ const Button = styled.button`
   }
 `;
 
+const ReferralBand = styled.div`
+  display: flex; align-items: center; justify-content: space-between; gap: 8px 12px; flex-wrap: wrap;
+  margin: 0 0 16px; padding: 10px 14px;
+  font-size: 0.8125rem; font-weight: 600; line-height: 1.5; color: #0F766E;
+  background: #F0FDFA; border: 1px solid #99F6E4; border-radius: 10px;
+`;
+const ReferralTerms = styled.a`
+  font-size: 0.75rem; font-weight: 600; color: #0F766E; white-space: nowrap; text-decoration: underline;
+  &:hover { color: #115E59; }
+`;
 const ErrorMessage = styled.div`
   background: #FEF2F2;
   color: #DC2626;
@@ -374,6 +386,8 @@ const RegisterPage: React.FC = () => {
   // 초대 가입이면 어느 팀에 합류하는지 보여 주고, 초대받은 메일 주소를 채워 둔다(2026-10-09 새 팀 첫 길 점검 —
   //   «14일 무료 체험 · 무료로 시작하기» 만 보여 팀원이 새 회사를 만드는 줄 알았다). 실패하면 보통 가입 화면 그대로.
   const [inviteWorkspace, setInviteWorkspace] = useState<string | null>(null);
+  // 추천 링크로 왔나(브라우저가 30일 들고 있는 코드) — 초대 가입·계정 추가·앱에서는 띠를 안 낸다
+  const [referralCode] = useState(() => (inviteToken || isNativeApp() ? '' : readReferralCode()));
   // 고객 초대(프로젝트·워크스페이스 고객)인지 — 고객에게 «팀원으로 합류» 라고 쓰면 자기가 그 회사 직원이 되는 줄 안다(2026-11-03).
   //   누가 불렀는지는 왼쪽 판(폰은 위 띠)이 말하므로 부제는 할 일만 — 같은 문장을 두 번 쓰지 않는다.
   const [inviteIsClient, setInviteIsClient] = useState(false);
@@ -510,6 +524,13 @@ const RegisterPage: React.FC = () => {
               : t('register.subtitle')}
           </FormSubtitle>
           {add.active && <AddAccountCancel />}
+          {/* 추천 링크(/r/:code)로 왔으면 혜택을 가입 전에 말한다 — 혜택 판정은 서버(services/referral) · 앱에서는 숨김(요금제 카드와 같음) */}
+          {referralCode && !add.active && (
+            <ReferralBand data-testid="register-referral-band">
+              <span>{t('register.referralBand', { months: REFERRAL_PUBLIC.invitee_bonus_months, defaultValue: '소개로 오셨어요 — 가입하고 첫 결제 때 {{months}}개월을 무료로 더 받아요.' })}</span>
+              <ReferralTerms href="/pricing#referral" target="_blank" rel="noopener noreferrer">{t('register.referralTerms', '조건 보기')}</ReferralTerms>
+            </ReferralBand>
+          )}
 
           <Form onSubmit={handleSubmit}>
             <InputGroup>
