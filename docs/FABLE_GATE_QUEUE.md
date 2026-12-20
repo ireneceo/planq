@@ -37,6 +37,12 @@
 - 비차단 → 고침(e44027fae, 스테이징 64/64 재확인): 건수 키 created_count · 상태 invalid 문서화 · from_candidate 는 후보 필수 · 설계를 구현(호출 1회 트랜잭션·만들기 전 판정)에 맞춤.
 - 비차단 → 4단계 첫 일: check-stage3 에 독립 탐침 항목 상설화(«같은 대화·다른 메시지·같은 제목 → duplicate» 는 아무도 못 잼) · 골든 읽기 A/A 불안정(판매 동률·has_unread 부작용) 정규화 · 공용 메일함은 qmail 쓰기 직원 누구든 낸 사람이 정리 책임자(책임자 mine 에 안 옴) → 화면에 «누구의 Cue 가 냈는지».
 
+## 2026-12-20 SNS Facebook 연결 권한에서 publish_video 뺌 (방 881df350 · ee89253bc) — 완료 검증 **PASS** (이 커밋만 — 게이트 마커는 안 남김: 그 사이 다른 방 소스 커밋 18건이 섞여 있어 마커가 그것까지 덮는다)
+- Irene: 운영 Facebook [계정 연결] 이 Meta «Invalid Scopes: publish_video» 로 막힘.
+- 근거: Page videos 문서 Requirements = pages_manage_posts·pages_read_engagement·pages_show_list · publish_video = 라이브용 · 교환(/me/accounts·CREATE_CONTENT)·feed·photos·videos 모두 남은 세 권한으로 충분 · SCOPES 읽는 곳 authorizeUrl 하나 · 다른 공급자 영향 0. 차단 0.
+- 비차단: 운영 Meta 앱에 세 권한이 추가돼 있어야 함(없으면 같은 오류 이름만 바뀜) · 일반 사용자 연결은 Advanced Access 필요 · 번역 .gz 는 정식 빌드로.
+- 자체 검증: scope 실출력 3개 · check-social-autopilot 34/34 · check-social-lang 90/90 · guard parity 통과.
+
 ## 2026-12-19 SNS 자동 운영 S1~S4 — 도움말 연결·리듬·자동 운영 화면·상황판 열쇠 문(/api/content-supply)·지문·품질 기록·approveBySupply·민감 보류·글 자동 공개 (방 881df350 · 6b14f08d8·337cf3554·38ac05748·05e7463c6·326732b4d) — 설계 docs/SNS_MARKETING_STRATEGY.md F1~F5 → 완료 검증 1차 FAIL → 재판정 **PASS**
 - Irene: «앞으로 아무것도 안 하게 자동화가 제대로 연결되고, 관리자 설정에서 이해하고 다룰 수 있는 UI/UX로.»
 - 1차 차단: ① 열쇠 PATCH 로 본문 null·빈 제목 글이 공개 가능 → checkFields 한 함수(만들기·고치기·발행 의사·공개 전 재검사) ② /plan 이 slot_at·provider·ref 를 버려 계획이 자리 고르기에 효과 0 → supplyPlan.js §3.3 모양 · plannedIds 가 읽음 · 화면 «주간 계획» 표.
