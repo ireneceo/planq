@@ -1,11 +1,11 @@
-// Cue 에이전트 새 표 9개 지우기 — 기본은 행 수만 보인다. --apply 일 때만 DROP (docs/cue-agent/CUE_AGENT_DESIGN.md §2-6)
+// Cue 에이전트 새 표 10개 지우기 — 기본은 행 수만 보인다. --apply 일 때만 DROP (docs/cue-agent/CUE_AGENT_DESIGN.md §2-6)
 //   ★ Irene 승인 뒤에만 --apply. 기능 끄기는 이 스크립트가 아니라 env CUE_AGENT_ENABLED 를 지우고 재시작이다.
 //   기존 표가 새 표를 가리키는 FK 는 없다 — 새 표끼리만 가리키므로 가리키는 쪽부터 지운다.
 require('dotenv').config();
 const { sequelize } = require('../config/database');
 
 const APPLY = process.argv.includes('--apply');
-const ORDER = ['cue_agent_candidate_marks', 'cue_agent_approvals', 'cue_agent_job_events', 'cue_agent_jobs', 'cue_agent_devices',
+const ORDER = ['cue_agent_launchers', 'cue_agent_candidate_marks', 'cue_agent_approvals', 'cue_agent_job_events', 'cue_agent_jobs', 'cue_agent_devices',
   'cue_agent_room_reads', 'cue_agent_consents', 'cue_agent_routines', 'cue_agent_rules'];
 
 (async () => {

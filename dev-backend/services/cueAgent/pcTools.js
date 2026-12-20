@@ -73,9 +73,12 @@ function jobView(j) {
 // ── cue_register_device ──
 async function registerDevice(p, a) {
   const D = CueAgentDevice();
+  // 트리거 종류는 서버가 정한다 — 이 사람·이 워크스페이스의 확인된 연결 프로그램 머리가 왔을 때만 launcher(5단계 §2-4)
+  const bound = await require('./launchers').bindDevice({ publicId: p.launcherPublicId, userId: p.userId, businessId: p.businessId });
+  if (bound.mismatch) throw err('PERMISSION_DENIED', 'cue_launcher_workspace_mismatch', { hint: 'This PC program is paired with a different PlanQ workspace than this connection. Pair again or reconnect.' });
   const fields = {
     label: a.label ? String(a.label).slice(0, 80) : null, platform: a.platform || 'other',
-    trigger_kind: a.trigger_kind || 'chat', ai_mode: 'cloud',   // 1차는 클라우드만(Q-A)
+    trigger_kind: bound.kind === 'launcher' ? 'launcher' : 'chat', ai_mode: 'cloud',   // 1차는 클라우드만(Q-A)
     connection_type: a.connection_type || null, app_version: a.app_version ? String(a.app_version).slice(0, 40) : null,
     last_seen_at: new Date(),
   };
@@ -86,6 +89,7 @@ async function registerDevice(p, a) {
     try { d = await D.create({ business_id: p.businessId, user_id: p.userId, grant_id: p.grantId, ...fields }); }
     catch (e) { if (e.name !== 'SequelizeUniqueConstraintError') throw e; d = await D.findOne({ where: { grant_id: p.grantId } }); }
   }
+  if (bound.launcher && Number(bound.launcher.device_id) !== Number(d.id)) await bound.launcher.update({ device_id: d.id });
   return { device: { device_id: Number(d.id), label: d.label, platform: d.platform, trigger_kind: d.trigger_kind, ai_mode: d.ai_mode } };
 }
 

@@ -147,6 +147,8 @@ router.post('/:businessId/jobs', ...actGate, async (req, res, next) => {
     }
     await logAudit(req, { action: 'agent.cue_job_create', targetType: 'cue_agent_job', targetId: job.id, newValue: { task_id: task.id, template: tpl, candidate_id: candidateId } });
     emitSignal(req, job);
+    // 그 사람 PC 연결 프로그램이 있으면 깨운다(5단계 — 없으면 아무 일 없음)
+    require('../services/cueAgent/launchers').requestSoft({ businessId, userId: req.user.id, reason: 'job' });
     return successResponse(res, serializeJob(job), undefined, 201);
   } catch (err) { next(err); }
 });

@@ -82,6 +82,14 @@ async function transition(job, to, opts = {}) {
     throw e;
   }
   if (n !== 1) throw new JobStateError('job_state_conflict');
+  // 다시 기다리게 된 일감 — 그 사람 PC 연결 프로그램을 깨운다(5단계 STAGE5_DESIGN §2-4).
+  //   연결을 끊어서 기다리게 된 것(connection_revoked)은 깨우지 않는다 — 깨워도 연결이 없어 실패만 한다.
+  if ((to === 'queued' || to === 'waiting_device') && opts.reason !== 'connection_revoked') {
+    const wake = () => require('./launchers').requestSoft({
+      businessId: job.business_id, userId: job.run_as_user_id, reason: to === 'queued' ? 'requeue' : 'device_lost',
+    });
+    if (opts.transaction && opts.transaction.afterCommit) opts.transaction.afterCommit(wake); else wake();
+  }
   return CueAgentJob.findByPk(job.id, { transaction: opts.transaction });
 }
 

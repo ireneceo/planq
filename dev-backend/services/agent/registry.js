@@ -979,7 +979,7 @@ const TOOLS = [
     input: {
       label: z.string().trim().max(80).optional().describe('A name for this PC, e.g. "Irene MacBook"'),
       platform: z.enum(['mac', 'windows', 'linux', 'other']).optional(),
-      trigger_kind: z.enum(['chat', 'launcher']).optional().describe('"chat" = the person asks you in chat to process the queue; "launcher" = the PlanQ launcher app runs you'),
+      trigger_kind: z.enum(['chat', 'launcher']).optional().describe('Ignored — PlanQ decides this from the PC program itself. Kept so older setups still work.'),
       connection_type: z.enum(['subscription', 'api_key', 'local_model']).optional(),
       app_version: z.string().max(40).optional(),
       idempotency_key: idem,

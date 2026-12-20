@@ -314,12 +314,64 @@
     "not_found": "Not found",
     "cue_agent_off": "Cue is off",
     "already_appended": "Already added to the description",
-    "body_locked": "The result can’t be edited right now"
+    "body_locked": "The result can’t be edited right now",
+    "pair_code_rate_limited": "Too many codes in a short time. Please try again later.",
+    "launcher_not_found": "That PC connection could not be found. Check the list again."
   },
   "time": {
     "now": "just now",
     "min": "{{n}} min ago",
     "hour": "{{n}}h ago",
     "day": "{{n}}d ago"
+  },
+  "launcher": {
+    "title": "Start from a button on your PC",
+    "lead": "Keep the PlanQ Cue connector open on your PC and it starts by itself when you hand work to Cue. The connector does not read PlanQ data — it only receives a “start” signal.",
+    "pairOpen": "Start from a button on this PC",
+    "addAnother": "Connect another PC",
+    "codeTitle": "PC connection code",
+    "step1": "Open the PlanQ Cue connector on your PC.",
+    "step2": "Enter the code below in the connector.",
+    "step3": "Once it connects, confirm it here once.",
+    "codeAria": "Connection code",
+    "codeLeft": "Enter it within {{left}} · it works only once",
+    "codeExpired": "This code has expired.",
+    "codeAgain": "Get a new code",
+    "askConfirm": "{{name}} — is this the program you just connected?",
+    "yes": "Yes, that’s it",
+    "no": "No",
+    "done": "Connected. When you hand work to Cue, this PC now starts by itself.",
+    "close": "Close",
+    "cancel": "Cancel",
+    "nameWithVersion": "{{os}} · app {{version}}",
+    "platform": {
+      "mac": "Mac",
+      "windows": "Windows PC",
+      "linux": "Linux PC",
+      "other": "PC"
+    },
+    "alive": "On · waiting",
+    "running": "On · working",
+    "offline": "Off",
+    "lastSeen": "last signal {{when}}",
+    "lastResult": "Last run: {{result}} · {{when}}",
+    "result": {
+      "ok": "Finished",
+      "login_required": "The AI program on the PC needs you to sign in again",
+      "not_installed": "The AI program is not installed on the PC",
+      "connection_required": "The PlanQ Cue connection is needed",
+      "workspace_mismatch": "It is connected to a different workspace",
+      "unsupported_config": "It could not run safely with this PC setup",
+      "timeout": "It did not finish in time",
+      "stopped": "Stopped",
+      "other": "It failed for an unknown reason"
+    },
+    "unpair": "Unpair",
+    "unpairTitle": "Unpair the PC connector",
+    "unpairBody": "This unpairs {{name}}. That PC will no longer start by itself. To use it again, connect it with a new code.",
+    "startPc": "Start on PC now",
+    "startSent": "Told your PC",
+    "startOffline": "Your PC is off · it will start when it’s on",
+    "startNothing": "Nothing for the PC to do"
   }
 }

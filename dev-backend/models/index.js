@@ -276,6 +276,8 @@ const SECRET_HASH_KEYS = new Set([
   // 가입 나라·가입 출처(users) — 관리자 집계(GET /api/landing-visits/admin)가 SQL 로만 읽는다. 사람 응답(멤버 목록·프로필·/me)에
   //   싣지 않는다(2026-12-08 Fable 설계 판정 — 화면이 쓰는 곳 0).
   'signup_country', 'signup_source',
+  // Cue 연결 프로그램 짝짓기 코드 해시(cue_agent_launchers · 2026-12-20) — token_hash 는 위에서 이미 막힌다
+  'pair_code_hash',
 ]);
 Sequelize.Model.prototype.toJSON = function () {
   const obj = _origToJSON.call(this);

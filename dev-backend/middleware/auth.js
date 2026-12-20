@@ -23,6 +23,12 @@ const authenticateToken = async (req, res, next) => {
     });
   }
 
+  // Cue PC 연결 프로그램 열쇠(pqcl_)는 사람 로그인 문에 못 들어온다(5단계 §2-2) — JWT 가 아니어서 어차피 실패하지만 이름으로 먼저 닫는다
+  if (token.startsWith('pqcl_')) {
+    require('../services/auditService').logAudit(req, { action: 'auth.cue_launcher_token_rejected', targetType: 'route', businessId: null, userId: null, newValue: { path: String(req.originalUrl || '').slice(0, 120) } });
+    return res.status(401).json({ success: false, message: 'Invalid token', code: 'invalid_token' });
+  }
+
   // JWT verify 만 별도 try — 위조/만료 vs DB 에러를 분리해서 다룬다.
   let decoded;
   try {

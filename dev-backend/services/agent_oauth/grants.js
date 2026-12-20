@@ -398,6 +398,8 @@ async function supersedeSiblings(grant, redirectUri) {
  *   ①서명·kind·aud·iss ②grant 생존(revoked 아님·활성) ③멤버십 생존(canConnect) — 셋 다 매 호출.
  */
 async function principalFromAccess(token) {
+  // Cue PC 연결 프로그램 열쇠(pqcl_)는 MCP 에 못 들어온다 — 기다리기·결과 문 전용(5단계 §2-2). 검증 전에 이름으로 닫는다.
+  if (String(token || '').startsWith('pqcl_')) return { ok: false, code: 'invalid' };
   const secret = cfg.tokenSecret();
   if (!secret) return { ok: false, code: 'disabled' };
   let p;

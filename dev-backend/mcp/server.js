@@ -342,6 +342,12 @@ app.post('/agent/mcp', agentOn, async (req, res) => {
   if (overRate(r.principal.grantId)) {
     return res.status(429).json({ jsonrpc: '2.0', error: { code: -32029, message: 'rate_limited' }, id: null });
   }
+  // Cue 연결이면 PC 연결 프로그램 머리(X-PlanQ-Launcher: 공개 id)를 붙여 둔다 — 기기 등록이 이 값으로 «프로그램이 띄운 실행» 을
+  //   서버가 직접 판정한다(AI 가 넘긴 trigger_kind 는 믿지 않는다 · STAGE5_DESIGN §2-4). 평소 연결은 이 머리를 보지 않는다.
+  if ((r.principal.scopes || []).includes('cue_agent:write')) {
+    const h = req.headers['x-planq-launcher'];
+    if (typeof h === 'string' && h.length <= 40) r.principal.launcherPublicId = h;
+  }
   const server = buildAgentServer(r.principal);
   const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
   res.on('close', () => { transport.close?.(); server.close?.(); });

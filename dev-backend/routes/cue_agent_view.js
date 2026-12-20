@@ -128,20 +128,11 @@ module.exports = function attachView(router, kit) {
 
   // ─── POST /:businessId/stop-all — 사이드바 [중지]: 하는 중(working)인 내 일감 전부 ───
   //   승인·결과 대기(needs_me)는 멈추지 않는다 — 확인창 숫자 = 사이드바 N(4단계 비차단 1)
+  // audit-exempt: 감사는 stopAllFor 안에서 멈춘 일감마다 agent.cue_job_stop(by user)
   router.post('/:businessId/stop-all', ...actGate, async (req, res, next) => {
     try {
-      const rows = await CueAgentJob.findAll({ where: { business_id: req.businessId, run_as_user_id: req.user.id, status: { [Op.in]: BUCKETS.working } } });
-      let stopped = 0;
-      for (const job of rows) {
-        let next1;
-        try { next1 = await jobState.transition(job, 'stopped', { byUserId: req.user.id, reason: 'user_stop_all' }); }
-        catch (e) { if (e instanceof jobState.JobStateError) continue; throw e; }
-        stopped += 1;
-        await events.append({ businessId: job.business_id, userId: job.run_as_user_id, jobId: job.id, kind: 'stopped', actor: 'user', meta: { reason: 'user_stop_all' } });
-        await logAudit(req, { action: 'agent.cue_job_stop', targetType: 'cue_agent_job', targetId: job.id, oldValue: { status: job.status }, newValue: { reason: 'user_stop_all' } });
-        emitSignal(req, next1);
-      }
-      return successResponse(res, { stopped, seen: rows.length });
+      const out = await require('../services/cueAgent/stopAll').stopAllFor({ businessId: req.businessId, userId: req.user.id, byUserId: req.user.id, reason: 'user_stop_all', by: 'user', req });
+      return successResponse(res, out);
     } catch (err) { next(err); }
   });
 

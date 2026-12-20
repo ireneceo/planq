@@ -16,6 +16,7 @@ import ActionButton from '../Common/ActionButton';
 import EmptyState from '../Common/EmptyState';
 import { useCueAgentBusinessId } from '../../hooks/useCueAgentEnabled';
 import { useCueAgentJobs, cueAgentStore } from '../../hooks/useCueAgentJobs';
+import { useCueLaunchers } from '../../hooks/useCueLaunchers';
 import { cueAgentApi, type CueEvent, type CueJob } from '../../services/cueAgent';
 import { enterSends, isComposingEvent } from '../../utils/imeKey';
 import { useCueT, statusText, ago, errorText } from './common';
@@ -46,6 +47,10 @@ export default function CueRoom({ onBack }: { onBack?: () => void }) {
   const [sending, setSending] = useState(false);
   const [sendErr, setSendErr] = useState<string | null>(null);
   const [askStop, setAskStop] = useState(false);
+  const launchers = useCueLaunchers(biz);
+  const hasLauncher = (launchers.items || []).some((l) => l.state === 'confirmed');
+  const [startBusy, setStartBusy] = useState(false);
+  const [startMsg, setStartMsg] = useState<string | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const stickBottom = useRef(true);
   const scrolledToJob = useRef<number | null>(null);
@@ -125,6 +130,23 @@ export default function CueRoom({ onBack }: { onBack?: () => void }) {
     } catch (e) { setSendErr(errorText(t, e)); }
     setSending(false);
   };
+
+  // [지금 PC 에서 시작] — 짝지은 PC 프로그램이 있을 때만(5단계 §4). 결과 문구는 잠깐 머리 줄에 보인다.
+  const startPc = async () => {
+    if (!biz || startBusy) return;
+    setStartBusy(true);
+    try {
+      const r = await cueAgentApi.launcherStart(biz);
+      const anyAlive = (launchers.items || []).some((l) => l.state === 'confirmed' && l.alive);
+      setStartMsg(r.woke === 0 ? t('launcher.startNothing') : anyAlive ? t('launcher.startSent') : t('launcher.startOffline'));
+    } catch (e) { setStartMsg(errorText(t, e)); }
+    setStartBusy(false);
+  };
+  useEffect(() => {
+    if (!startMsg) return undefined;
+    const tm = setTimeout(() => setStartMsg(null), 6000);
+    return () => clearTimeout(tm);
+  }, [startMsg]);
 
   const stopAll = async () => {
     if (!biz) return;
@@ -215,9 +237,10 @@ export default function CueRoom({ onBack }: { onBack?: () => void }) {
           <PanelSubTitle>{t('room.title')} · {t('room.subtitle')}</PanelSubTitle>
         </PanelHeader>
         <DetailMetaBar>
-          <DetailMetaLeft><DevText title={devLine} data-testid="cue-room-device">{devLine}</DevText></DetailMetaLeft>
+          <DetailMetaLeft><DevText title={startMsg || devLine} data-testid="cue-room-device" role={startMsg ? 'status' : undefined}>{startMsg || devLine}</DevText></DetailMetaLeft>
           <DetailMetaRight>
             <ActionButton tone="secondary" size="sm" data-testid="cue-room-panel" onClick={() => setParam('cuepanel', '1')}>{t('room.panelOpen')}</ActionButton>
+            {hasLauncher && <ActionButton tone="secondary" size="sm" data-testid="cue-room-start-pc" disabled={startBusy} onClick={() => void startPc()}>{t('launcher.startPc')}</ActionButton>}
             {working > 0 && <ActionButton tone="danger" size="sm" data-testid="cue-room-stopall" onClick={() => setAskStop(true)}>{t('room.stopAll')}</ActionButton>}
           </DetailMetaRight>
         </DetailMetaBar>

@@ -48,6 +48,8 @@ io.use((socket, next) => {
   if (!token) {
     return next(new Error('Authentication required'));
   }
+  // Cue PC 연결 프로그램 열쇠(pqcl_)는 소켓에 못 붙는다 — 모양으로 먼저 닫는다(5단계 §2-2 ⑤)
+  if (String(token).startsWith('pqcl_')) return next(new Error('Invalid token'));
   try {
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
     // ★ 용도가 박힌 토큰(kind)은 소켓 인증에도 못 쓴다 — middleware/auth.js 와 같은 규칙.
@@ -765,6 +767,8 @@ app.use('/api/agent', require('./routes/agent_service_key'));   // 서버 연결
 app.use('/api/agent', require('./routes/agent_oauth'));   // #439 AI 에이전트 연동 — 동의 화면·연결 목록/해제
 // Cue 에이전트(내 PC 의 AI 가 일감 처리) — env CUE_AGENT_ENABLED 가 없으면 싣지도 않는다(OFF 불변 · docs/cue-agent §4-1 S1).
 //   켜져 있어도 허용 목록 밖 워크스페이스는 라우트 첫 문(cueAgentFlag.assertOn)이 404.
+// 연결 프로그램(5단계) 문은 /launcher/… 처럼 워크스페이스 번호가 없는 경로가 있어 cue_agent 보다 먼저 붙인다(STAGE5_DESIGN §2-5)
+if (require('./services/cueAgentFlag').envOn()) app.use('/api/cue-agent', require('./routes/cue_agent_launcher'));
 if (require('./services/cueAgentFlag').envOn()) app.use('/api/cue-agent', require('./routes/cue_agent'));
 // 서명 — /api/posts/:id/signatures, /api/signatures/:id, /api/sign/:token/* (공개)
 // 보낸 서명·서명 관리 목록 — /api/signatures/sent · /api/signatures/manage/:businessId (2026-10-23, 꼬리 경로 고유 · signatures 보다 앞)

@@ -1,0 +1,23 @@
+{
+  "name": "planq-cue-launcher",
+  "version": "0.1.0",
+  "private": true,
+  "description": "PlanQ Cue 연결 프로그램 — PC 메뉴바에서 «시작» 신호만 받아 PC 의 AI 실행 프로그램을 띄운다 (docs/cue-agent/STAGE5_DESIGN.md §3). desktop/·dev-frontend/ 를 import 하지 않는다.",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node test/run-all.js",
+    "dist:mac": "electron-builder --mac"
+  },
+  "build": {
+    "appId": "kr.planq.cue-launcher",
+    "productName": "PlanQ Cue",
+    "files": ["main.js", "origin.json", "src/**/*"],
+    "mac": { "category": "public.app-category.productivity", "target": ["dmg", "zip"], "extendInfo": { "LSUIElement": true } },
+    "publish": null
+  },
+  "devDependencies": {
+    "electron": "^33.2.0",
+    "electron-builder": "^25.1.8"
+  }
+}

@@ -1,4 +1,4 @@
-// Cue 에이전트 새 표 8개 — 추가 전용 · 멱등 (docs/cue-agent/CUE_AGENT_DESIGN.md §2-1·§2-5)
+// Cue 에이전트 새 표 10개 — 추가 전용 · 멱등 (docs/cue-agent/CUE_AGENT_DESIGN.md §2-1·§2-5)
 //
 //   ★ 배포 슬롯에서 sync-database **앞**에 돈다 — sync 가 모델로 먼저 만들면 CHECK·FK 삭제 동작이 빠진다
 //     (work_check·daily_brief 와 같은 이유). 표가 이미 있으면 빠진 UNIQUE·인덱스·CHECK·FK 를 채운다.
@@ -133,6 +133,23 @@ const TABLES = [
       opinion VARCHAR(300) NULL, submitted_at DATETIME NOT NULL`,
     indexes: [['uq_cue_mark_candidate', 'UNIQUE', '(candidate_id)'], ['ix_cue_mark_user_day', '', '(business_id, user_id, submitted_at)']],
     fks: [['business_id', 'businesses', 'CASCADE'], ['candidate_id', 'task_candidates', 'CASCADE'], ['user_id', 'users', 'CASCADE']],
+  },
+  {
+    // 5단계(docs/cue-agent/STAGE5_DESIGN.md §2-1) — 연결 프로그램(PC 의 신호 받는 쪽). 열쇠는 해시만 · 깨우기/중지는 순번(DB 정본).
+    name: 'cue_agent_launchers',
+    ddl: `id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+      business_id INT NOT NULL, user_id INT NOT NULL, public_id VARCHAR(40) NOT NULL,
+      token_hash CHAR(64) NULL, state ENUM('pending','confirmed','revoked') NOT NULL DEFAULT 'pending',
+      pair_code_hash CHAR(64) NULL, pair_expires_at DATETIME NULL, device_id BIGINT NULL,
+      platform ENUM('mac','windows','linux','other') NOT NULL DEFAULT 'other', app_version VARCHAR(40) NULL, label VARCHAR(80) NULL,
+      wake_seq INT NOT NULL DEFAULT 0, acked_seq INT NOT NULL DEFAULT 0, wake_reason VARCHAR(20) NULL,
+      stop_seq INT NOT NULL DEFAULT 0, stop_acked_seq INT NOT NULL DEFAULT 0,
+      run_state ENUM('idle','running') NOT NULL DEFAULT 'idle', last_wait_at DATETIME NULL,
+      last_result VARCHAR(30) NULL, last_result_at DATETIME NULL, fail_streak TINYINT NOT NULL DEFAULT 0,
+      confirmed_at DATETIME NULL, revoked_at DATETIME NULL, created_at DATETIME NOT NULL, updated_at DATETIME NOT NULL`,
+    indexes: [['uq_cue_launcher_public', 'UNIQUE', '(public_id)'], ['uq_cue_launcher_token', 'UNIQUE', '(token_hash)'],
+      ['uq_cue_launcher_code', 'UNIQUE', '(pair_code_hash)'], ['ix_cue_launcher_user', '', '(business_id, user_id)']],
+    fks: [['business_id', 'businesses', 'CASCADE'], ['user_id', 'users', 'CASCADE'], ['device_id', 'cue_agent_devices', 'SET NULL']],
   },
   {
     name: 'cue_agent_rules',

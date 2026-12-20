@@ -147,6 +147,8 @@ async function runTool(p0, name, rawArgs, opts = {}) {
         });
       }
       p = r.principal;
+      // Cue 연결의 PC 프로그램 머리는 워크스페이스를 다시 풀어도 따라간다(5단계 — 기기 등록이 이 값으로 판정)
+      if (p0 && p0.launcherPublicId && p && !p.launcherPublicId) p = { ...p, launcherPublicId: p0.launcherPublicId };
       args = restArgs;
     }
     // Cue 전용 연결 — 기존 쓰기 도구의 쓰기 권한은 cue_agent:write 가 대신한다(평소 쓰기 묶음은 주지 않는다 · §3-1).

@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { useTabActive } from '../contexts/TabActiveContext';
 
 // 모듈 레벨 스택 — 드로어/모달이 중첩 열렸을 때 최상단만 Esc 처리
@@ -69,14 +69,19 @@ export const useEscapeStack = (active: boolean, onClose: () => void): void => {
   //   안 그러면 지금 탭에서 누른 Esc 가 **보이지도 않는 다른 탭의 패널**(쓰던 업무·일정)을 닫는다.
   //   다시 그 탭으로 오면 스택 맨 위로 다시 올라간다. 단일 탭(Provider 없음)은 항상 활성 = 종전 그대로.
   const tabActive = useTabActive();
+  // ★ 닫기 함수는 ref 로 든다(2026-12-20) — deps 에 넣으면 부모가 다시 그려질 때마다(인라인 화살표) 자리를 빼고
+  //   **스택 맨 위로 다시 올라간다.** Cue 패널 안 코드 창이 열린 채 목록이 다시 읽히자 패널이 창 위로 올라가
+  //   Esc 한 번에 패널째 닫혔다(768·1440 실측). 자리는 열린 순서로만 정한다.
+  const handlerRef = useRef(onClose);
+  handlerRef.current = onClose;
   useEffect(() => {
     if (!active || !tabActive) return;
     attachKeyOnce();
-    const entry = { id: ++seq, handler: onClose };
+    const entry = { id: ++seq, handler: () => handlerRef.current() };
     stack.push(entry);
     return () => {
       const idx = stack.findIndex((x) => x.id === entry.id);
       if (idx >= 0) stack.splice(idx, 1);
     };
-  }, [active, tabActive, onClose]);
+  }, [active, tabActive]);
 };

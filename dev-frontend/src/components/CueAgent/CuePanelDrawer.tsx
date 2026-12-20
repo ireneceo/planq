@@ -13,6 +13,7 @@ import { Switch, SwitchKnob } from '../Common/switchShell';
 import { cueAgentApi, type CuePanel } from '../../services/cueAgent';
 import { useCueT, ago } from './common';
 import { useTimeFormat } from '../../hooks/useTimeFormat';
+import CueLauncherSection from './CueLauncherSection';
 
 export default function CuePanelDrawer({ biz, open, onClose }: { biz: number; open: boolean; onClose: () => void }) {
   const { t } = useCueT();
@@ -54,6 +55,7 @@ export default function CuePanelDrawer({ biz, open, onClose }: { biz: number; op
                   </Item>
                 ))}
               </Sec>
+              <CueLauncherSection biz={biz} />
               <Sec>
                 <H>{t('panel.routines')}</H>
                 {data.routines.length === 0 ? <Muted>{t('panel.noRoutines')}</Muted> : data.routines.map((r) => (

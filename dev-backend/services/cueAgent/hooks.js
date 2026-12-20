@@ -36,6 +36,8 @@ async function stopAndRevokeWhere(where, reason, byUserId) {
   if (where.business_id) devWhere.business_id = where.business_id;
   if (where.run_as_user_id) devWhere.user_id = where.run_as_user_id;
   await CueAgentDevice.update({ revoked_at: new Date() }, { where: devWhere });
+  // PC 연결 프로그램 짝도 끊는다(5단계) — 남으면 내보낸 사람의 PC 가 계속 신호를 기다린다
+  await require('./launchers').revoke({ businessId: where.business_id, userId: where.run_as_user_id, reason });
   return n;
 }
 
@@ -138,6 +140,8 @@ async function onGrantRevoked(grantId) {
     try { await jobState.transition(job, 'waiting_device', { reason: 'connection_revoked' }); } catch (e) { if (e.code !== 'job_state_conflict') throw e; }
   }
   await CueAgentDevice.update({ revoked_at: new Date() }, { where: { id: ids, revoked_at: null } });
+  // 그 기기에 묶였던 연결 프로그램은 짝은 그대로 두고 묶음만 푼다 — 다시 연결하면 다음 기기 등록이 새로 묶는다
+  await require('../../models/CueAgentLauncher').update({ device_id: null }, { where: { device_id: { [Op.in]: ids } } });
   return ids.length;
 }
 

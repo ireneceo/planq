@@ -65,6 +65,14 @@ export interface CuePanel {
   counts: { working: number; needs_me: number; closed: number };
 }
 
+/** PC 연결 프로그램(5단계) — 서버 launchers.view 모양 그대로(열쇠·순번 없음) */
+export interface CueLauncher {
+  id: number; state: 'pending' | 'confirmed' | 'revoked'; platform: 'mac' | 'windows' | 'linux' | 'other';
+  label: string | null; app_version: string | null; alive: boolean; running: boolean;
+  last_seen_at: string | null; last_result: string | null; last_result_at: string | null;
+  confirm_expires_at: string | null; confirmed_at: string | null; created_at: string;
+}
+
 /** 서버가 준 code(message) 를 그대로 싣는 오류 — 화면이 cueagent:error.<code> 로 옮긴다 */
 export class CueApiError extends Error {
   code: string; status: number;
@@ -110,4 +118,10 @@ export const cueAgentApi = {
   panel: (b: number) => req<CuePanel>(b, 'panel'),
   setRoutine: (b: number, id: number, enabled: boolean) => req<{ id: number; enabled: boolean }>(b, `routines/${id}`, { method: 'PATCH', body: { enabled } }),
   deleteRule: (b: number, id: number) => req<{ id: number; deleted: boolean }>(b, `rules/${id}`, { method: 'DELETE' }),
+  launchers: (b: number) => req<{ items: CueLauncher[] }>(b, 'launcher'),
+  launcherCode: (b: number) => req<{ code: string; expires_at: string }>(b, 'launcher/pair-code', { method: 'POST', body: {} }),
+  launcherConfirm: (b: number, id: number) => req<CueLauncher>(b, `launcher/${id}/confirm`, { method: 'POST', body: {} }),
+  launcherReject: (b: number, id: number) => req<{ revoked: boolean }>(b, `launcher/${id}/reject`, { method: 'POST', body: {} }),
+  launcherRemove: (b: number, id: number) => req<{ revoked: boolean }>(b, `launcher/${id}`, { method: 'DELETE' }),
+  launcherStart: (b: number) => req<{ woke: number }>(b, 'launcher/start', { method: 'POST', body: {} }),
 };

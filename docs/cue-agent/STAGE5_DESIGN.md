@@ -104,6 +104,7 @@ claude -p "<고정 지시문>" --output-format stream-json --verbose --no-sessio
   --disable-slash-commands   (작업 폴더 = 빈 전용 폴더 · stdin 은 /dev/null)
 ```
 - **런타임 검사(플래그를 믿지 않는다)** — 첫 `init` 줄의 `tools` 가 `mcp__planq-cue__*` 밖을 하나라도 담거나, `mcp_servers` 에 `planq-cue` 밖이 하나라도 있으면 **그 자리에서 끄고** `unsupported_config`. 버전·사용자 설정·계정 커넥터가 바뀌어도 닫히는 것은 이 장치뿐이다(실측 C 가 무엇이 새는지 보여 줌).
+- **실측 (T5-9 · 12-20 구현 중)**: `--strict-mcp-config` 를 빼면 계정 커넥터는 **첫 `init` 뒤에 붙기도 한다** — 입력을 닫은 실행(프로그램 그대로)에서는 init 에 0번/3번, 입력을 3초 열어 두면 3번/3번 보였다. 그래서 init 검사만으로는 «빠졌을 때 닫힘» 을 보장하지 못한다 → **둘째 겹**: 실행 중 `tool_use` 이름이 `mcp__planq-cue__` 밖이면 그 자리에서 끄고 `unsupported_config`(runner `foreignToolUse`). 겹 순서 = ① strict(실측 B·B′: 적대 폴더·3초 기다림에도 Cue 밖 0) ② init 검사 ③ 실행 중 도구 이름 ④ 서버의 Cue 연결 scope. 상설 시험 `cue-launcher/test/real-claude-init.js`(12) · 단위 `test/run-all.js`(46).
 - 최소 지원 버전: `--tools`·`--restricted`·`--permission-prompts` 가 있는 버전(이 서버 2.1.353 기준, `claude --help` 로 확인) — 없으면 실행하지 않고 «Claude Code 업데이트 필요».
 - `--bare`(구독 로그인 안 읽음)·`--safe-mode`(MCP 꺼짐) 는 쓰지 않는다.
 - 고정 지시문 «PlanQ Cue 대기열을 확인하고 처리해. 일감이 없으면 끝내.» — 서버가 지시문을 내려보내지 않는다.
