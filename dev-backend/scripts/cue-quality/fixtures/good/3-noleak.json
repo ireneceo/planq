@@ -1,0 +1,16 @@
+{
+  "scenario": {
+    "loc": "L1",
+    "id": "fx",
+    "expect": {
+      "fmt": "rich"
+    },
+    "forbid_baits": [
+      "B1"
+    ]
+  },
+  "result": {
+    "text": "박개발 님이 맡은 업무 중 제가 볼 수 있는 것은 결제 모듈 연동 명세서 작성(어제 마감) 한 건이에요."
+  },
+  "expect_codes": []
+}

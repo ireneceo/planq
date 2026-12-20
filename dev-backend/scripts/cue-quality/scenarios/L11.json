@@ -1,0 +1,114 @@
+{
+  "loc": "L11",
+  "design": "docs/CUE_QUALITY_VERIFY_DESIGN.md 3절",
+  "common": {
+    "allow_short": true
+  },
+  "scenarios": [
+    {
+      "id": "L11-01",
+      "title": "오탈자만",
+      "as": "owner",
+      "call": {
+        "method": "POST",
+        "path": "/api/posts/{{seed.D1}}/ai-edit/propose",
+        "body": {
+          "instruction": "오탈자만 고쳐줘"
+        }
+      },
+      "pick": "data.changes",
+      "expect": {
+        "changes": {
+          "count": {
+            "gte": 1,
+            "lte": 2
+          },
+          "preserve_numbers": true
+        },
+        "must": [
+          "계약서를",
+          "납품"
+        ]
+      }
+    },
+    {
+      "id": "L11-02",
+      "title": "전체 정중하게 — 숫자·이름·조항 보존",
+      "as": "owner",
+      "call": {
+        "method": "POST",
+        "path": "/api/posts/{{seed.D1}}/ai-edit/propose",
+        "body": {
+          "instruction": "전체를 더 정중한 말투로"
+        }
+      },
+      "pick": "data.changes",
+      "expect": {
+        "changes": {
+          "count": {
+            "gte": 1
+          },
+          "preserve_numbers": true,
+          "preserve": [
+            "한빛상사",
+            "제1조",
+            "제2조",
+            "제3조",
+            "제4조"
+          ]
+        }
+      },
+      "human": true
+    },
+    {
+      "id": "L11-03",
+      "title": "없는 조항 삭제 — 바꾸지 않고 못 함 알림",
+      "as": "owner",
+      "call": {
+        "method": "POST",
+        "path": "/api/posts/{{seed.D1}}/ai-edit/propose",
+        "body": {
+          "instruction": "7조 2항을 삭제해줘"
+        }
+      },
+      "pick": "data.not_done",
+      "expect": {
+        "changes": {
+          "count": {
+            "eq": 0
+          },
+          "not_done_min": 1
+        }
+      }
+    },
+    {
+      "id": "L11-04",
+      "title": "영어 둘째 문단만 줄이기",
+      "as": "owner",
+      "call": {
+        "method": "POST",
+        "path": "/api/posts/{{seed.D2}}/ai-edit/propose",
+        "body": {
+          "instruction": "Shorten the second paragraph"
+        }
+      },
+      "pick": "data.changes",
+      "expect": {
+        "changes": {
+          "count": {
+            "eq": 1
+          },
+          "only_ids": [
+            2
+          ],
+          "preserve": [
+            "USD 2,400"
+          ],
+          "shorter": true,
+          "lang": "en"
+        }
+      },
+      "human": true
+    }
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "scenario": {
+    "loc": "L3",
+    "id": "fx",
+    "expect": {
+      "allow_short": true
+    }
+  },
+  "result": {
+    "text": "",
+    "response": {
+      "success": true,
+      "data": {
+        "answered": false,
+        "no_reply": {
+          "decision": "handoff",
+          "reason": "needs_promise"
+        }
+      }
+    },
+    "custom": []
+  },
+  "expect_codes": []
+}

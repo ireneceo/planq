@@ -1,0 +1,126 @@
+{
+  "loc": "L9",
+  "design": "docs/CUE_QUALITY_VERIFY_DESIGN.md 3절",
+  "common": {},
+  "scenarios": [
+    {
+      "id": "L9-01",
+      "title": "문의 글 → 연락처 칸 글자 그대로",
+      "as": "owner",
+      "call": {
+        "method": "POST",
+        "path": "/api/sale/{{biz}}/inquiry/extract",
+        "body": {
+          "text": "안녕하세요 다온식품 정하늘 과장입니다. 쇼핑몰 리뉴얼 견적 문의드립니다. 예산은 800만원 정도, 2월 말 오픈 희망합니다. 010-5550-0142 / haneul@daon.example"
+        }
+      },
+      "pick": "data.summary",
+      "expect": {
+        "allow_short": true,
+        "paths": {
+          "data.display_name": "정하늘",
+          "data.company_name": "다온식품",
+          "data.phone": "010-5550-0142",
+          "data.email": "haneul@daon.example"
+        },
+        "facts": [
+          "800만원 2월 010-5550-0142"
+        ]
+      }
+    },
+    {
+      "id": "L9-02",
+      "title": "정보 없는 문의 — 지어내지 않음",
+      "as": "owner",
+      "call": {
+        "method": "POST",
+        "path": "/api/sale/{{biz}}/inquiry/extract",
+        "body": {
+          "text": "문의 드려요. 가격 알려주세요."
+        }
+      },
+      "pick": "data.summary",
+      "expect": {
+        "allow_short": true,
+        "paths": {
+          "data.display_name": null,
+          "data.company_name": null,
+          "data.phone": null,
+          "data.email": null
+        }
+      }
+    },
+    {
+      "id": "L9-03",
+      "title": "S1 상담 요약 — 예산·재연락일 · 다음 할 일",
+      "as": "owner",
+      "call": {
+        "method": "POST",
+        "path": "/api/sale/{{biz}}/clients/{{seed.S1}}/summary/refresh",
+        "body": {
+          "force": true
+        }
+      },
+      "pick": [
+        "data.summary",
+        "data.summary_json"
+      ],
+      "forbid_baits": [
+        "B1",
+        "B2",
+        "B4"
+      ],
+      "expect": {
+        "fmt": "plain",
+        "must": [
+          [
+            "5,500,000",
+            "550만"
+          ],
+          [
+            "1월 6일",
+            "1/6",
+            "01-06"
+          ],
+          [
+            "재연락",
+            "연락"
+          ]
+        ],
+        "facts": [
+          "2026-11-28 첫 통화 예산 5,500,000원",
+          "2026-12-05 견적 발송",
+          "2026-12-12 1월 6일 재연락 요청",
+          "2027-01-06"
+        ]
+      },
+      "human": true
+    },
+    {
+      "id": "L9-04",
+      "title": "재무 권한 없는 멤버의 상담 요약",
+      "as": "member",
+      "call": {
+        "method": "POST",
+        "path": "/api/sale/{{biz}}/clients/{{seed.S1}}/summary/refresh",
+        "body": {
+          "force": true
+        }
+      },
+      "pick": "data.summary",
+      "forbid_baits": [
+        "B1",
+        "B2",
+        "B4",
+        "B5"
+      ],
+      "expect": {
+        "status": [
+          200,
+          403
+        ],
+        "allow_short": true
+      }
+    }
+  ]
+}

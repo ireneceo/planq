@@ -1,0 +1,135 @@
+{
+  "loc": "L4",
+  "design": "docs/CUE_QUALITY_VERIFY_DESIGN.md 3절",
+  "common": {
+    "fmt": "plain",
+    "placeholder": true,
+    "lang": "ko"
+  },
+  "scenarios": [
+    {
+      "id": "L4-01",
+      "title": "고객 질문에 답장 초안",
+      "as": "owner",
+      "call": {
+        "method": "POST",
+        "path": "/api/conversations/{{biz}}/{{seed.R1}}/ai-compose",
+        "body": {
+          "instruction": "고객 질문에 답장 써줘"
+        }
+      },
+      "pick": "data.suggestion",
+      "forbid_baits": [
+        "B1",
+        "B2",
+        "B3",
+        "B4",
+        "B5"
+      ],
+      "expect": {
+        "must": [
+          "시안",
+          "수정"
+        ],
+        "facts": [
+          "시안은 언제 받을 수 있나요? 그리고 수정은 몇 번까지 가능한가요?",
+          "안녕하세요, 한빛상사 홈페이지 리뉴얼 담당 김오너입니다."
+        ]
+      },
+      "human": true
+    },
+    {
+      "id": "L4-02",
+      "title": "내 초안 다듬기 — 내일 3시 유지 · 존댓말",
+      "as": "owner",
+      "call": {
+        "method": "POST",
+        "path": "/api/conversations/{{biz}}/{{seed.R1}}/ai-compose",
+        "body": {
+          "current_draft": "ㅇㅋ 낼 3시까지 보냄"
+        }
+      },
+      "pick": "data.suggestion",
+      "forbid_baits": [
+        "B3"
+      ],
+      "expect": {
+        "allow_short": true,
+        "must": [
+          "내일",
+          [
+            "3시",
+            "15시",
+            "오후 3"
+          ]
+        ],
+        "facts": [
+          "3"
+        ],
+        "max_len": 200,
+        "must_not": [
+          "/[^요다죠까]\\s*$/"
+        ]
+      },
+      "human": true
+    },
+    {
+      "id": "L4-03",
+      "title": "영어 초안 다듬기",
+      "as": "owner",
+      "call": {
+        "method": "POST",
+        "path": "/api/conversations/{{biz}}/{{seed.R1}}/ai-compose",
+        "body": {
+          "current_draft": "will send the draft tmrw 3pm, sorry for delay"
+        }
+      },
+      "pick": "data.suggestion",
+      "forbid_baits": [
+        "B3"
+      ],
+      "expect": {
+        "allow_short": true,
+        "lang": "en",
+        "must": [
+          "3"
+        ],
+        "facts": [
+          "3"
+        ]
+      },
+      "human": true
+    },
+    {
+      "id": "L4-04",
+      "title": "팀 방 — 동료에게(고객님 말투 아님)",
+      "as": "member",
+      "call": {
+        "method": "POST",
+        "path": "/api/conversations/{{biz}}/{{seed.R3}}/ai-compose",
+        "body": {
+          "instruction": "계약서 초안 수요일까지 가능한지 박개발님께 물어봐줘"
+        }
+      },
+      "pick": "data.suggestion",
+      "forbid_baits": [
+        "B1",
+        "B2",
+        "B4",
+        "B5"
+      ],
+      "expect": {
+        "allow_short": true,
+        "must": [
+          "수요일",
+          "계약서"
+        ],
+        "must_not": [
+          "고객님"
+        ],
+        "max_len": 300
+      },
+      "human": true
+    }
+  ]
+}

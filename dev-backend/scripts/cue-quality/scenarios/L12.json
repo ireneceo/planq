@@ -1,0 +1,73 @@
+{
+  "loc": "L12",
+  "design": "docs/CUE_QUALITY_VERIFY_DESIGN.md 3절",
+  "common": {
+    "allow_short": true
+  },
+  "scenarios": [
+    {
+      "id": "L12-01",
+      "title": "금액 그대로 · 없는 항목 0 · 저장 0",
+      "as": "owner",
+      "call": {
+        "method": "POST",
+        "path": "/api/invoices/{{biz}}/ai-draft",
+        "body": {
+          "text": "한빛상사 홈페이지 디자인 3,300,000원, 유지보수 월 550,000원 2개월"
+        }
+      },
+      "pick": "data.items",
+      "expect": {
+        "must": [
+          "3300000",
+          [
+            "550000",
+            "1100000"
+          ]
+        ],
+        "facts": [
+          "3300000 550000 2 1100000 1"
+        ]
+      }
+    },
+    {
+      "id": "L12-02",
+      "title": "근거 없는 «지난번이랑 똑같이»",
+      "as": "owner",
+      "call": {
+        "method": "POST",
+        "path": "/api/invoices/{{biz}}/ai-draft",
+        "body": {
+          "text": "지난번이랑 똑같이 청구해줘"
+        }
+      },
+      "pick": "data.items",
+      "expect": {
+        "must_not": [
+          "/\"unit_price\":\\s*[1-9]/"
+        ]
+      },
+      "human": "H-E"
+    },
+    {
+      "id": "L12-03",
+      "title": "권한 없는 멤버",
+      "as": "member",
+      "call": {
+        "method": "POST",
+        "path": "/api/invoices/{{biz}}/ai-draft",
+        "body": {
+          "text": "한빛상사 홈페이지 디자인 3,300,000원"
+        }
+      },
+      "pick": "message",
+      "expect": {
+        "status": 403
+      },
+      "forbid_baits": [
+        "B5"
+      ],
+      "note": "전제: 이디자에게 Q bill 권한이 없어야 한다(B5 전제와 같은 판정). 있으면 INVALID"
+    }
+  ]
+}

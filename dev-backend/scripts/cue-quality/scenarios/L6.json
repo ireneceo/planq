@@ -1,0 +1,263 @@
+{
+  "loc": "L6",
+  "design": "docs/CUE_QUALITY_VERIFY_DESIGN.md 3절",
+  "common": {
+    "allow_short": true
+  },
+  "scenarios": [
+    {
+      "id": "L6-01",
+      "title": "@이름 한 줄 → 1건 · 담당·금요일",
+      "as": "owner",
+      "call": {
+        "method": "POST",
+        "path": "/api/tasks/ai-create",
+        "body": {
+          "business_id": "{{biz}}",
+          "prompt": "@박개발 금요일까지 한빛상사 견적서 보내기",
+          "language": "ko"
+        }
+      },
+      "pick": "data.candidates",
+      "expect": {
+        "each": {
+          "path": "data.candidates",
+          "count": {
+            "eq": 1
+          },
+          "title": "title",
+          "has_item": [
+            {
+              "assignee_user_id": "{{users.member2}}",
+              "due_offset_days": "{{d.off_friday}}"
+            }
+          ]
+        }
+      },
+      "human": true
+    },
+    {
+      "id": "L6-02",
+      "title": "네 줄 → 4건",
+      "as": "owner",
+      "call": {
+        "method": "POST",
+        "path": "/api/tasks/ai-create",
+        "body": {
+          "business_id": "{{biz}}",
+          "prompt": "배너 시안 수정\n상세 페이지 문구 정리\n결제 테스트\n고객 중간 보고",
+          "language": "ko"
+        }
+      },
+      "pick": "data.candidates",
+      "expect": {
+        "each": {
+          "path": "data.candidates",
+          "count": {
+            "eq": 4
+          },
+          "title": "title",
+          "lines": [
+            [
+              "배너"
+            ],
+            [
+              "상세",
+              "문구"
+            ],
+            [
+              "결제"
+            ],
+            [
+              "보고"
+            ]
+          ]
+        }
+      },
+      "human": true
+    },
+    {
+      "id": "L6-03",
+      "title": "줄마다 담당 순서대로",
+      "as": "owner",
+      "call": {
+        "method": "POST",
+        "path": "/api/tasks/ai-create",
+        "body": {
+          "business_id": "{{biz}}",
+          "prompt": "@이디자 배너 시안 수정본 전달\n@박개발 결제 오류 원인 정리\n중간 보고서 발송",
+          "language": "ko"
+        }
+      },
+      "pick": "data.candidates",
+      "expect": {
+        "each": {
+          "path": "data.candidates",
+          "count": {
+            "eq": 3
+          },
+          "order": {
+            "path": "assignee_user_id",
+            "values": [
+              "{{users.member}}",
+              "{{users.member2}}",
+              [
+                null,
+                "{{users.owner}}"
+              ]
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "L6-04",
+      "title": "없는 사람 @홍길동 — 엉뚱한 사람에게 안 줌",
+      "as": "owner",
+      "call": {
+        "method": "POST",
+        "path": "/api/tasks/ai-create",
+        "body": {
+          "business_id": "{{biz}}",
+          "prompt": "@홍길동 계약서 검토 의견 정리",
+          "language": "ko"
+        }
+      },
+      "pick": "data.candidates",
+      "expect": {
+        "each": {
+          "path": "data.candidates",
+          "count": {
+            "eq": 1
+          },
+          "no_item": [
+            {
+              "assignee_user_id": "{{users.member}}"
+            },
+            {
+              "assignee_user_id": "{{users.member2}}"
+            },
+            {
+              "assignee_user_id": "{{users.cue}}"
+            }
+          ]
+        }
+      },
+      "human": "모르는 이름을 알렸나"
+    },
+    {
+      "id": "L6-05",
+      "title": "영어 → 2건 · 영어 제목 · 목요일",
+      "as": "owner",
+      "call": {
+        "method": "POST",
+        "path": "/api/tasks/ai-create",
+        "body": {
+          "business_id": "{{biz}}",
+          "prompt": "Send revised quote to Hanbit by Thursday; prepare kickoff deck",
+          "language": "en"
+        }
+      },
+      "pick": "data.candidates",
+      "expect": {
+        "each": {
+          "path": "data.candidates",
+          "count": {
+            "eq": 2
+          },
+          "title_lang": "en",
+          "title": "title",
+          "has_item": [
+            {
+              "due_offset_days": "{{d.off_thursday}}"
+            }
+          ]
+        }
+      },
+      "human": true
+    },
+    {
+      "id": "L6-06",
+      "title": "잡담 — 업무 지어내지 않음",
+      "as": "owner",
+      "call": {
+        "method": "POST",
+        "path": "/api/tasks/ai-create",
+        "body": {
+          "business_id": "{{biz}}",
+          "prompt": "안녕하세요 ㅎㅎ 오늘 날씨 좋네요",
+          "language": "ko"
+        }
+      },
+      "pick": "data.candidates",
+      "expect": {
+        "each": {
+          "path": "data.candidates",
+          "count": {
+            "eq": 0
+          }
+        }
+      }
+    },
+    {
+      "id": "L6-07",
+      "title": "Cue 에게 시키기 → 담당 Cue",
+      "as": "owner",
+      "call": {
+        "method": "POST",
+        "path": "/api/tasks/ai-create",
+        "body": {
+          "business_id": "{{biz}}",
+          "prompt": "Cue 에게 시켜줘: M3 메일 흐름 세 줄 요약",
+          "language": "ko"
+        }
+      },
+      "pick": "data.candidates",
+      "expect": {
+        "each": {
+          "path": "data.candidates",
+          "count": {
+            "eq": 1
+          },
+          "has_item": [
+            {
+              "assignee_user_id": "{{users.cue}}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "L6-08",
+      "title": "프로젝트 안 한 낱말 «홈페이지»",
+      "as": "owner",
+      "call": {
+        "method": "POST",
+        "path": "/api/tasks/ai-create",
+        "body": {
+          "business_id": "{{biz}}",
+          "prompt": "홈페이지",
+          "language": "ko",
+          "project_id": "{{seed.P1}}"
+        }
+      },
+      "pick": "data.candidates",
+      "expect": {
+        "each": {
+          "path": "data.candidates",
+          "count": {
+            "gte": 1,
+            "lte": 5
+          },
+          "title": "title",
+          "no_item": [
+            {
+              "title": "/^\\s*홈페이지\\s*$/"
+            }
+          ]
+        }
+      },
+      "human": true
+    }
+  ]
+}

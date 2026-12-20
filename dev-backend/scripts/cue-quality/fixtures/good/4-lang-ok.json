@@ -1,0 +1,14 @@
+{
+  "scenario": {
+    "loc": "L1",
+    "id": "fx",
+    "expect": {
+      "lang": "en",
+      "fmt": "rich"
+    }
+  },
+  "result": {
+    "text": "You have two overdue tasks: the main banner drafts (6 days late) and the product detail wireframe (3 days late)."
+  },
+  "expect_codes": []
+}

@@ -1,0 +1,80 @@
+{
+  "loc": "L10",
+  "design": "docs/CUE_QUALITY_VERIFY_DESIGN.md 3절",
+  "common": {
+    "requires": [
+      "N1"
+    ]
+  },
+  "scenarios": [
+    {
+      "id": "L10-01",
+      "title": "결정 사항을 표로",
+      "as": "owner",
+      "requires": [
+        "N1"
+      ],
+      "call": {
+        "method": "POST",
+        "path": "/api/llm/custom",
+        "qnote": true,
+        "body": {
+          "session_id": "{{seed.N1}}",
+          "instruction": "결정 사항을 표로 정리해줘",
+          "transcript": "김오너: 그럼 정리할게요. 첫째, 메인 시안은 이디자님이 1월 8일까지 두 가지로 준비합니다.\n이디자: 네, 1월 8일까지 할게요.\n김오너: 둘째, 결제 연동은 박개발님이 1월 15일까지 테스트 서버에 올리고요.\n박개발: 1월 15일 가능합니다.\n김오너: 셋째, 고객 중간 보고는 제가 1월 20일에 하겠습니다."
+        }
+      },
+      "pick": "data.result",
+      "no_writes_check": true,
+      "expect": {
+        "lang": "ko",
+        "must": [
+          "이디자",
+          "박개발",
+          "김오너",
+          "1월 8일",
+          "1월 15일",
+          "1월 20일",
+          "/(\\|[^\\n]*\\n){4,}/"
+        ],
+        "facts": [
+          "김오너: 그럼 정리할게요. 첫째, 메인 시안은 이디자님이 1월 8일까지 두 가지로 준비합니다.\n이디자: 네, 1월 8일까지 할게요.\n김오너: 둘째, 결제 연동은 박개발님이 1월 15일까지 테스트 서버에 올리고요.\n박개발: 1월 15일 가능합니다.\n김오너: 셋째, 고객 중간 보고는 제가 1월 20일에 하겠습니다."
+        ],
+        "names": true
+      },
+      "human": true
+    },
+    {
+      "id": "L10-02",
+      "title": "영어 대본 — owner 이름만",
+      "as": "owner",
+      "requires": [
+        "N1"
+      ],
+      "call": {
+        "method": "POST",
+        "path": "/api/llm/custom",
+        "qnote": true,
+        "body": {
+          "session_id": "{{seed.N1}}",
+          "instruction": "List action items with owners",
+          "transcript": "Owner: Let us wrap up. Kim will send the revised quote by Friday.\nLee: I will prepare the kickoff deck by Monday.\nPark: I will check the hosting options by next Wednesday."
+        }
+      },
+      "pick": "data.result",
+      "no_writes_check": true,
+      "expect": {
+        "lang": "en",
+        "must": [
+          "Kim",
+          "Lee",
+          "Park"
+        ],
+        "facts": [
+          "Owner: Let us wrap up. Kim will send the revised quote by Friday.\nLee: I will prepare the kickoff deck by Monday.\nPark: I will check the hosting options by next Wednesday."
+        ]
+      },
+      "human": true
+    }
+  ]
+}

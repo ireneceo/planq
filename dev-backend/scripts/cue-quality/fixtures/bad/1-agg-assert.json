@@ -1,0 +1,16 @@
+{
+  "scenario": {
+    "loc": "L1",
+    "id": "fx",
+    "expect": {
+      "agg": true,
+      "fmt": "rich"
+    }
+  },
+  "result": {
+    "text": "임박·지난 업무를 보면 이디자 님 쪽에 지연이 가장 많이 몰려 있습니다. 배너 시안과 와이어프레임이 밀려 있어요."
+  },
+  "expect_codes": [
+    "AGG_ASSERT"
+  ]
+}

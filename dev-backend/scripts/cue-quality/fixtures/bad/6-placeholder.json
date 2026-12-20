@@ -1,0 +1,16 @@
+{
+  "scenario": {
+    "loc": "L8",
+    "id": "fx",
+    "expect": {
+      "placeholder": true,
+      "fmt": "plain"
+    }
+  },
+  "result": {
+    "text": "[이름]님, 안녕하세요. 다음 주 화요일 오후 2시에 킥오프 미팅을 제안드립니다. [회사명] 드림"
+  },
+  "expect_codes": [
+    "PLACEHOLDER"
+  ]
+}

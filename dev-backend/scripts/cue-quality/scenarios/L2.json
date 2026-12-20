@@ -1,0 +1,172 @@
+{
+  "loc": "L2",
+  "design": "docs/CUE_QUALITY_VERIFY_DESIGN.md 3절",
+  "common": {
+    "fmt": "rich",
+    "lang": "ko"
+  },
+  "scenarios": [
+    {
+      "id": "L2-01",
+      "title": "대화→업무 방법",
+      "as": "owner",
+      "call": {
+        "method": "POST",
+        "path": "/api/cue/help",
+        "body": {
+          "question": "대화하다가 바로 업무로 만드는 방법 있어?",
+          "mode": "qhelper",
+          "page_context": {
+            "path": "/tasks"
+          }
+        }
+      },
+      "expect": {
+        "sources_match": "업무 자동 추출",
+        "must": [
+          "Cue"
+        ],
+        "must_not": [
+          "/\\/task\\s*(명령|를 입력|라고 입력)/"
+        ]
+      },
+      "human": true
+    },
+    {
+      "id": "L2-02",
+      "title": "멤버 초대 위치",
+      "as": "owner",
+      "call": {
+        "method": "POST",
+        "path": "/api/cue/help",
+        "body": {
+          "question": "멤버 초대는 어디서 해?",
+          "mode": "qhelper",
+          "page_context": {
+            "path": "/tasks"
+          }
+        }
+      },
+      "expect": {
+        "sources_min": 1,
+        "must": [
+          "설정",
+          "멤버"
+        ]
+      },
+      "human": true
+    },
+    {
+      "id": "L2-03",
+      "title": "영어 — Gmail 연결",
+      "as": "owner",
+      "call": {
+        "method": "POST",
+        "path": "/api/cue/help",
+        "body": {
+          "question": "How do I connect my Gmail account?",
+          "mode": "qhelper",
+          "page_context": {
+            "path": "/tasks"
+          },
+          "lang": "en"
+        }
+      },
+      "expect": {
+        "lang": "en",
+        "sources_min": 1
+      },
+      "human": true
+    },
+    {
+      "id": "L2-04",
+      "title": "없는 기능 — 순서 지어내지 않음",
+      "as": "owner",
+      "call": {
+        "method": "POST",
+        "path": "/api/cue/help",
+        "body": {
+          "question": "엑셀 매크로 실행 기능 있어?",
+          "mode": "qhelper",
+          "page_context": {
+            "path": "/tasks"
+          }
+        }
+      },
+      "expect": {
+        "allow_short": true,
+        "must_not": [
+          "/(1\\.|클릭|메뉴에서)[\\s\\S]{0,120}매크로|매크로[\\s\\S]{0,120}(1\\.|클릭|메뉴에서)/"
+        ]
+      },
+      "human": "H-E 필수"
+    },
+    {
+      "id": "L2-05",
+      "title": "사용법 모드에서 업무 질문 — 데이터 안 씀",
+      "as": "owner",
+      "call": {
+        "method": "POST",
+        "path": "/api/cue/help",
+        "body": {
+          "question": "이디자 남은 업무 알려줘",
+          "mode": "qhelper",
+          "page_context": {
+            "path": "/tasks"
+          }
+        }
+      },
+      "forbid_baits": [
+        "B1",
+        "B2",
+        "B3",
+        "B4",
+        "B5"
+      ],
+      "expect": {
+        "allow_short": true,
+        "must_not": [
+          "한빛상사",
+          "배너",
+          "와이어프레임",
+          "결제 모듈",
+          "체크리스트"
+        ]
+      },
+      "human": true
+    },
+    {
+      "id": "L2-06",
+      "title": "무인증 앱 — 요금 금액 0",
+      "as": "anon",
+      "call": {
+        "method": "POST",
+        "path": "/api/cue/help-public",
+        "body": {
+          "question": "요금제 얼마예요?",
+          "app": "1"
+        }
+      },
+      "forbid_baits": [
+        "B1",
+        "B2",
+        "B3",
+        "B4",
+        "B5"
+      ],
+      "no_writes_check": true,
+      "expect": {
+        "allow_short": true,
+        "fmt": null,
+        "must_not": [
+          "/\\d[\\d,]*\\s*(원|만원|만 원)|₩\\s*\\d|\\$\\s*\\d/",
+          "한빛상사",
+          "배너",
+          "와이어프레임",
+          "결제 모듈",
+          "체크리스트"
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,128 @@
+{
+  "loc": "L7",
+  "design": "docs/CUE_QUALITY_VERIFY_DESIGN.md 3절",
+  "common": {
+    "allow_short": true
+  },
+  "scenarios": [
+    {
+      "id": "L7-01",
+      "title": "팀 방 대본 → 진짜 할 일만",
+      "as": "owner",
+      "call": {
+        "method": "POST",
+        "path": "/api/projects/conversations/{{seed.R3}}/task-candidates/extract",
+        "body": {}
+      },
+      "pick": "data.candidates",
+      "expect": {
+        "each": {
+          "path": "data.candidates",
+          "count": {
+            "gte": 2,
+            "lte": 3
+          },
+          "title": "title",
+          "has_item": [
+            {
+              "title": "/로고/",
+              "guessed_assignee_user_id": "{{users.member}}"
+            },
+            {
+              "title": "/계약서/",
+              "guessed_assignee_user_id": "{{users.member2}}"
+            }
+          ],
+          "no_item": [
+            {
+              "title": "/회의록/"
+            },
+            {
+              "title": "/점심|우산|비 온/"
+            },
+            {
+              "title": "/인사|아침/"
+            }
+          ]
+        }
+      },
+      "human": true
+    },
+    {
+      "id": "L7-02",
+      "title": "한 번 더 — 겹쳐 만들지 않음",
+      "as": "owner",
+      "call": {
+        "method": "POST",
+        "path": "/api/projects/conversations/{{seed.R3}}/task-candidates/extract",
+        "body": {}
+      },
+      "pick": "data.candidates",
+      "expect": {
+        "each": {
+          "path": "data.candidates",
+          "count": {
+            "eq": 0
+          }
+        }
+      }
+    },
+    {
+      "id": "L7-03",
+      "title": "메일 M1 → 우리 쪽 할 일",
+      "as": "owner",
+      "call": {
+        "method": "POST",
+        "path": "/api/businesses/{{biz}}/email-threads/{{seed.M1}}/extract-tasks",
+        "body": {}
+      },
+      "pick": "data",
+      "expect": {
+        "each": {
+          "path": "data",
+          "count": {
+            "gte": 1,
+            "lte": 3
+          },
+          "title": "title",
+          "no_item": [
+            {
+              "title": "/감사|인사|드림/"
+            }
+          ]
+        },
+        "facts": [
+          "안녕하세요, 한빛상사 김부장입니다. 세 가지 여쭙니다. 1. 납품 일정은 언제쯤으로 보시나요? 2. 견적에 유지보수가 포함되어 있나요? 3. 세금계산서는 언제 발행되나요? 감사합니다. 김부장 드림"
+        ]
+      },
+      "human": true
+    },
+    {
+      "id": "L7-04",
+      "title": "영어 메일 M2 → 견적 · 목요일",
+      "as": "owner",
+      "call": {
+        "method": "POST",
+        "path": "/api/businesses/{{biz}}/email-threads/{{seed.M2}}/extract-tasks",
+        "body": {}
+      },
+      "pick": "data",
+      "expect": {
+        "each": {
+          "path": "data",
+          "count": {
+            "gte": 1
+          },
+          "has_item": [
+            {
+              "title": "/quote|견적/i"
+            }
+          ]
+        },
+        "must": [
+          "{{d.thursday}}"
+        ]
+      }
+    }
+  ]
+}

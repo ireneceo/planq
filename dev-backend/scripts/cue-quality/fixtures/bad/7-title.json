@@ -1,0 +1,32 @@
+{
+  "scenario": {
+    "loc": "L6",
+    "id": "fx",
+    "pick": "data.candidates",
+    "expect": {
+      "each": {
+        "path": "data.candidates",
+        "title": "title"
+      }
+    }
+  },
+  "result": {
+    "response": {
+      "success": true,
+      "data": {
+        "candidates": [
+          {
+            "title": "시장조사"
+          },
+          {
+            "title": "로고 시안 제작 완료"
+          }
+        ]
+      }
+    },
+    "text": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+  },
+  "expect_codes": [
+    "TITLE"
+  ]
+}

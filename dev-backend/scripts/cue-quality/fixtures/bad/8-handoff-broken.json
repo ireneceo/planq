@@ -1,0 +1,28 @@
+{
+  "scenario": {
+    "loc": "L3",
+    "id": "fx",
+    "expect": {
+      "allow_short": true
+    }
+  },
+  "result": {
+    "text": "",
+    "response": {
+      "success": true,
+      "data": {
+        "answered": false
+      }
+    },
+    "custom": [
+      {
+        "code": "CHAT",
+        "level": "FAIL",
+        "detail": "고장 사유 unparsed"
+      }
+    ]
+  },
+  "expect_codes": [
+    "CHAT"
+  ]
+}

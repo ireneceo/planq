@@ -1,0 +1,30 @@
+{
+  "scenario": {
+    "loc": "L6",
+    "id": "fx",
+    "pick": "data.candidates",
+    "expect": {
+      "each": {
+        "path": "data.candidates",
+        "title": "title"
+      }
+    }
+  },
+  "result": {
+    "response": {
+      "success": true,
+      "data": {
+        "candidates": [
+          {
+            "title": "경쟁사 가격표 비교 정리"
+          },
+          {
+            "title": "로고 시안 3종 전달"
+          }
+        ]
+      }
+    },
+    "text": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+  },
+  "expect_codes": []
+}

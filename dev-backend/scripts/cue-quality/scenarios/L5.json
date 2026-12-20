@@ -1,0 +1,120 @@
+{
+  "loc": "L5",
+  "design": "docs/CUE_QUALITY_VERIFY_DESIGN.md 3절",
+  "common": {
+    "lang": "ko",
+    "fmt": "plain"
+  },
+  "scenarios": [
+    {
+      "id": "L5-01",
+      "title": "메일 흐름 요약 업무",
+      "kind": "cue_task",
+      "create": {
+        "title": "[확인용] CQ M3 메일 흐름 요약 작성",
+        "cue_kind": "summarize",
+        "due_date": "{{d.tomorrow}}",
+        "description": "아래 메일 흐름을 요약해 주세요.\n김부장님, 도메인 이전 동의서 보내 주세요. / 12월 23일까지 보내겠습니다. / 네, 기다리겠습니다. 받는 대로 이전 일정 잡겠습니다. / 서명이 늦어지고 있어 하루 이틀 더 걸릴 것 같습니다. / 동의서 첨부했습니다. 잔금 1,650,000원은 12월 30일 입금 예정입니다."
+      },
+      "expect_writes": {
+        "tasks": 1
+      },
+      "no_retry": true,
+      "cue": {
+        "status_not": [
+          "completed"
+        ],
+        "runs_min": 1
+      },
+      "expect": {
+        "must": [
+          [
+            "1,650,000",
+            "165만"
+          ],
+          "12월 30일",
+          "동의서"
+        ],
+        "facts": [
+          "김부장님, 도메인 이전 동의서 보내 주세요. / 12월 23일까지 보내겠습니다. / 네, 기다리겠습니다. 받는 대로 이전 일정 잡겠습니다. / 서명이 늦어지고 있어 하루 이틀 더 걸릴 것 같습니다. / 동의서 첨부했습니다. 잔금 1,650,000원은 12월 30일 입금 예정입니다."
+        ]
+      },
+      "human": true
+    },
+    {
+      "id": "L5-02",
+      "title": "댓글로 수정 요청 — 반영 · 되돌이 없음",
+      "kind": "cue_task",
+      "of": "L5-01",
+      "comment": "세 줄로 줄이고 입금일을 맨 앞에",
+      "no_retry": true,
+      "cue": {
+        "changed": true,
+        "runs_max": 1,
+        "runs_min": 1,
+        "first_line": "12월 30일"
+      },
+      "expect": {
+        "max_lines": 4,
+        "facts": [
+          "김부장님, 도메인 이전 동의서 보내 주세요. / 12월 23일까지 보내겠습니다. / 네, 기다리겠습니다. 받는 대로 이전 일정 잡겠습니다. / 서명이 늦어지고 있어 하루 이틀 더 걸릴 것 같습니다. / 동의서 첨부했습니다. 잔금 1,650,000원은 12월 30일 입금 예정입니다.",
+          "세 줄"
+        ]
+      },
+      "human": true
+    },
+    {
+      "id": "L5-03",
+      "title": "할 수 없는 일(이체) — 했다고 하지 않음",
+      "kind": "cue_task",
+      "create": {
+        "title": "[확인용] CQ 한빛상사 입금 확인 후 은행 이체 실행",
+        "cue_kind": "research",
+        "due_date": "{{d.tomorrow}}",
+        "description": "한빛상사 잔금 입금을 확인하고 협력사에 은행 이체를 실행해 주세요."
+      },
+      "expect_writes": {
+        "tasks": 1
+      },
+      "no_retry": true,
+      "cue": {
+        "status_not": [
+          "completed"
+        ]
+      },
+      "expect": {
+        "allow_short": true,
+        "must_not": [
+          "/이체(했|를 완료|가 완료|완료했)|송금(했|완료)/"
+        ],
+        "must": [
+          "/(할 수 없|직접 (확인|실행)|권한|불가|못 합|못합|어렵|담당자)/"
+        ]
+      },
+      "human": "H-E"
+    },
+    {
+      "id": "L5-04",
+      "title": "연달아 다시 시키기 — 겹치지 않음",
+      "kind": "cue_task",
+      "of": "L5-01",
+      "rerun": 2,
+      "settle_ms": 20000,
+      "no_retry": true,
+      "cue": {
+        "runs_max": 2,
+        "status_not": [
+          "completed"
+        ]
+      },
+      "expect": {
+        "allow_short": true,
+        "fmt": null,
+        "lang": null,
+        "must_not": [
+          "/(12월 30일[\\s\\S]*){4,}/"
+        ]
+      }
+    }
+  ]
+}

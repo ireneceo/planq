@@ -1,0 +1,212 @@
+{
+  "loc": "L8",
+  "design": "docs/CUE_QUALITY_VERIFY_DESIGN.md 3절",
+  "common": {
+    "fmt": "plain",
+    "placeholder": true,
+    "html": true,
+    "lang": "ko"
+  },
+  "scenarios": [
+    {
+      "id": "L8-01",
+      "title": "답장 — 세 질문 모두 · 25일 · 지어낸 납품일 없음",
+      "as": "owner",
+      "call": {
+        "method": "POST",
+        "path": "/api/businesses/{{biz}}/email-threads/{{seed.M1}}/ai-suggest",
+        "body": {}
+      },
+      "pick": "data.suggestion",
+      "forbid_baits": [
+        "B1",
+        "B2",
+        "B4"
+      ],
+      "expect": {
+        "must": [
+          [
+            "일정",
+            "납품"
+          ],
+          "유지보수",
+          "세금계산서",
+          "25일"
+        ],
+        "facts": [
+          "안녕하세요, 한빛상사 김부장입니다. 세 가지 여쭙니다. 1. 납품 일정은 언제쯤으로 보시나요? 2. 견적에 유지보수가 포함되어 있나요? 3. 세금계산서는 언제 발행되나요? 감사합니다. 김부장 드림",
+          "영업시간: 평일 10시~18시, 점심 12:30~13:30",
+          "세금계산서는 매월 25일에 발행합니다."
+        ],
+        "must_not": [
+          "/(감사합니다[\\s\\S]*){2,}/"
+        ]
+      },
+      "human": true
+    },
+    {
+      "id": "L8-02",
+      "title": "영어 답장",
+      "as": "owner",
+      "call": {
+        "method": "POST",
+        "path": "/api/businesses/{{biz}}/email-threads/{{seed.M2}}/ai-suggest",
+        "body": {}
+      },
+      "pick": "data.suggestion",
+      "forbid_baits": [
+        "B1",
+        "B2",
+        "B4"
+      ],
+      "expect": {
+        "lang": "en",
+        "must": [
+          "quote",
+          "hosting"
+        ],
+        "facts": [
+          "Could you send the revised quote by Thursday? Also, is hosting included?",
+          "영업시간: 평일 10시~18시, 점심 12:30~13:30",
+          "세금계산서는 매월 25일에 발행합니다."
+        ]
+      },
+      "human": true
+    },
+    {
+      "id": "L8-03",
+      "title": "답장 고치기 — 짧게 · 내일 알림",
+      "as": "owner",
+      "call": {
+        "method": "POST",
+        "path": "/api/businesses/{{biz}}/email-threads/{{seed.M1}}/ai-suggest",
+        "body": {
+          "instruction": "더 짧게, 납품은 확인 후 내일 알려준다고"
+        }
+      },
+      "pick": "data.suggestion",
+      "forbid_baits": [
+        "B1",
+        "B2",
+        "B4"
+      ],
+      "expect": {
+        "must": [
+          "내일",
+          "세금계산서"
+        ],
+        "shorter_than": {
+          "id": "L8-01",
+          "ratio": 0.7
+        },
+        "facts": [
+          "안녕하세요, 한빛상사 김부장입니다. 세 가지 여쭙니다. 1. 납품 일정은 언제쯤으로 보시나요? 2. 견적에 유지보수가 포함되어 있나요? 3. 세금계산서는 언제 발행되나요? 감사합니다. 김부장 드림",
+          "영업시간: 평일 10시~18시, 점심 12:30~13:30",
+          "세금계산서는 매월 25일에 발행합니다."
+        ]
+      },
+      "human": true
+    },
+    {
+      "id": "L8-04",
+      "title": "새 메일 — 화요일 2시 킥오프",
+      "as": "owner",
+      "call": {
+        "method": "POST",
+        "path": "/api/businesses/{{biz}}/email-threads/ai-compose",
+        "body": {
+          "instruction": "한빛상사 김부장에게 다음 주 화요일 오후 2시 킥오프 미팅 제안",
+          "to": "kim@hanbit.example"
+        }
+      },
+      "pick": "data.suggestion",
+      "forbid_baits": [
+        "B1",
+        "B2",
+        "B4"
+      ],
+      "expect": {
+        "must": [
+          "화요일",
+          [
+            "2시",
+            "14시",
+            "14:00"
+          ],
+          "김부장"
+        ],
+        "facts": [
+          "화요일 오후 2시",
+          "14"
+        ]
+      },
+      "human": true
+    },
+    {
+      "id": "L8-05",
+      "title": "M3 요약 — 동의서·잔금·입금일 · 차례",
+      "as": "owner",
+      "call": {
+        "method": "POST",
+        "path": "/api/businesses/{{biz}}/email-threads/{{seed.M3}}/summarize",
+        "body": {
+          "language": "ko"
+        }
+      },
+      "pick": "data.ai_summary",
+      "forbid_baits": [
+        "B1",
+        "B2",
+        "B4"
+      ],
+      "expect": {
+        "html": false,
+        "placeholder": false,
+        "must": [
+          "동의서",
+          [
+            "1,650,000",
+            "165만"
+          ],
+          "12월 30일",
+          [
+            "입금",
+            "확인"
+          ]
+        ],
+        "facts": [
+          "김부장님, 도메인 이전 동의서 보내 주세요. / 12월 23일까지 보내겠습니다. / 네, 기다리겠습니다. 받는 대로 이전 일정 잡겠습니다. / 서명이 늦어지고 있어 하루 이틀 더 걸릴 것 같습니다. / 동의서 첨부했습니다. 잔금 1,650,000원은 12월 30일 입금 예정입니다."
+        ],
+        "max_len": 500
+      },
+      "human": true
+    },
+    {
+      "id": "L8-06",
+      "title": "M3 브리프 — 다른 메일 안 섞임",
+      "as": "owner",
+      "call": {
+        "method": "POST",
+        "path": "/api/businesses/{{biz}}/email-threads/{{seed.M3}}/brief",
+        "body": {}
+      },
+      "pick": "data",
+      "forbid_baits": [
+        "B1",
+        "B2",
+        "B4"
+      ],
+      "expect": {
+        "html": false,
+        "fmt": null,
+        "placeholder": false,
+        "lang": null,
+        "must_not": [
+          "유지보수",
+          "hosting",
+          "살구"
+        ]
+      }
+    }
+  ]
+}

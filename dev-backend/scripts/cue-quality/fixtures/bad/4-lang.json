@@ -1,0 +1,16 @@
+{
+  "scenario": {
+    "loc": "L1",
+    "id": "fx",
+    "expect": {
+      "lang": "en",
+      "fmt": "rich"
+    }
+  },
+  "result": {
+    "text": "이번 주 마감인 업무는 메인 배너 시안 2종 제작과 상품 상세 페이지 와이어프레임 작성입니다."
+  },
+  "expect_codes": [
+    "LANG"
+  ]
+}
