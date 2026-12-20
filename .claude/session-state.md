@@ -85,7 +85,8 @@
 
 **마지막 업데이트:** 2026-12-19 (방 cfbfe573 · 이어지는 업무(바통) 1차 구현)
 
-### 🕓 나중에 — SNS 자동 운영(S1~S4) 운영 배포 뒤 Irene 열쇠 넣기 · 상황판 정기 일 등록 (방 881df350 · 2026-12-19 · [Opus] 구현 · Fable 설계 F1~F5 → 완료 검증 1차 FAIL → 재판정 PASS · 6b14f08d8·337cf3554·38ac05748·05e7463c6·326732b4d)
+### ⏸ 답 기다림: 운영 자동 운영에 상황판 열쇠 넣기 (방 881df350 · 12-20 운영 배포 확인 · act askmxvmre9i) — 열쇠 뒤: supply.js settings·inventory 로 운영 읽기 → Fable 운영 점검 → Irene 가 ①계획·⑤SNS 켜기(확인 창) → 첫 주 계획 확인. 상황판 정기 일은 서버 대기열에 넣음(12-20). Facebook 앱 자격 = 따로 카드 todomxvmrekx(SOCIAL_FACEBOOK_* 칸이 Instagram 과 별개). LinkedIn = LinkedIn 개발자 앱·Community Management 승인 전이라 자격 없음.
+### (이전) 나중에 — SNS 자동 운영(S1~S4) 운영 배포 뒤 Irene 열쇠 넣기 · 상황판 정기 일 등록 (방 881df350 · 2026-12-19 · [Opus] 구현 · Fable 설계 F1~F5 → 완료 검증 1차 FAIL → 재판정 PASS · 6b14f08d8·337cf3554·38ac05748·05e7463c6·326732b4d)
 - 된 것(dev): 도움말↔영상 연결 · 주 2회 리듬(화·목 10시, 첫 4주 주 3) · «SNS 발송 > 자동 운영» 한 화면(6칸·[모두 멈추기]·다음에 나갈 것·주간 계획 표) · 상황판 열쇠 문 /api/content-supply · 지문·품질 기록·자동 승인 문 하나·민감 보류·글 자동 공개 · 상황판 쪽 실행기 scripts/content-supply/supply.js · 열쇠 넣기 scripts/set-content-key.sh.
 - 운영 배포 뒤 Irene(이 방에서 안내): ① 운영 관리자 «SNS 발송 > 자동 운영 > ① 계획» [새 열쇠] → 64자 값 한 번 보임 ② 개발서버 터미널 `bash /opt/planq/scripts/set-content-key.sh`(값 숨김 입력 · 끝에 HTTP 200) ③ 유튜브 [다시 연결] 1회(재생목록 권한) ④ 화면 켜기 확인창 3개.
 - 상황판 정기 일(서버 방 몫 · ~/dev-server): 매시 정각 `node /opt/planq/scripts/content-supply/supply.js due` — exit 0 이면 계획 방 열기 · 3 이면 안 엶 · 1 이면 빨강. 순서는 scripts/content-supply/README.md.
