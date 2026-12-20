@@ -1,6 +1,10 @@
 # Fable 게이트 대기열 → **판정 기록 보관소** (2026-10-08 부터)
 
 
+## 2026-12-20 Cue 에이전트 4단계(화면) 보완 설계 검토 (방 1f1999da · 브랜치 feature/cue-agent) — **DESIGN-FIX**
+- 대상 `docs/cue-agent/STAGE4_DESIGN.md`(4d3b1b715). 차단 11: B1 `/me` 키 역할 조건 · B2 업무 응답 블록 S9 → 새는 길·값 두 벌(→ by-task 따로 읽기) · B3 대안 고르기/내가 하기 서버 길 없음 · B4 결과 카드 없음 · B5 inbox 최신 창·업무 제목 · B6 미리보기 없는 승인 = 인자 표로는 승인 아님(대상 다시 읽기·결정 상태) · B7 트리거 a 에서 «PC 꺼짐» 거짓 안내 · B8 task 종류 알림이 메일·메신저·재알림 · B9 번역 묶음 전원 다운로드 · B10 등록→맡기기 반쯤 실패·기밀 판정 화면만 · B11 못 한 일 버킷 술어.
+- 질문: Q4-1 기존 task 종류 · Q4-2 total+taskCount 같이 · Q4-3 일감 N개. 비차단 11. 결정은 설계 문서 §7 로 반영(69b018e8d).
+
 ## 2026-12-19 유튜브 업로드 한도 400 을 재시도로 (방 e7193de3) — 완료 검증 **PASS**
 - 원인: 운영 #17·#18 이 `yt_init` 400 uploadLimitExceeded(«The user has exceeded the number of videos they may upload») 로 final — 한도 분기가 403 만 봤다. 고침: 400·403 + 한도 이유 5개 → retry(6시간 이상 · 3번).
 - 자체 검증: check-social-autopilot 34/34(새 칸 2 — 400 한도 retry · 400 invalidTitle final 대조) · 양성 대조 HEAD=final / 새=retry.
