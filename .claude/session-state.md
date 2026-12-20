@@ -1,6 +1,14 @@
 - ✅ 근태 통계 달력 보기 추가 (a51561409) — 화면 시험은 공용 mem-slot 고장(19:10)으로 못 돌림
 
 ## 현재 작업 상태
+### ✅ Cue 품질 검증 [단계 1/3] 설계·검사 장치·시험 데이터 (방 381dd1e4 · 2026-12-20 · [Opus] + [Fable] 설계)
+- Irene «Cue 퀄리티를 업무체계나 필요한 업무포인트에 맞춰서 각 위치에 있는 기능들에 제대로 검증 한번 해줘. 품질관리.» · 정찰 계획 qmxvch0h3.
+- 커밋 75a5d5b19. 설계 `docs/CUE_QUALITY_VERIFY_DESIGN.md`(Fable — 위치 12곳·시나리오 70·판정 코드·흔들림 3회 중 2회·대조군 PC0~PC3·합격선).
+- 장치 `dev-backend/scripts/cue-quality/`: `seed.js`(ws6 [확인용] CQ · 멱등 · 미끼 B1~B5) → `run.js --selftest|--dry|--loc|--id` · `judges.js` · `scenarios/L1~L12.json` · `fixtures/{bad,good}`.
+- 자체 검증: PC0 16/16 · --dry 70개 모양 오류 0 · 미끼 전제 10 중 9(B5 — dev 이디자에 Q bill 읽기·쓰기 권한이 있어 «권한 없는 멤버» 시나리오 L1-16·L9-04·L12-03 은 INVALID 로 표시, 역할은 안 바꿈).
+- 찾은 것: 업무 상세는 `GET /api/tasks/:id/detail` 뿐(`/api/tasks/:id` 없음 → 처음엔 «못 봄» 이 가짜 초록이었다 · 전제 확인이 잡음).
+- 다음 [2/3]: 전체 1차 실행(AI ~70회) → 계열별 결함 표 → 두 위치 이상 같은 계열은 공용 지점(cuePrompts·cue_context·cue_tools) 수리 · PC2·PC3(제품 코드 잠깐 되살리기 — 손으로 되돌리고 git diff 확인).
+- [3/3]: 남은 위치 수리 + 사람 판정 묶음 Fable 1회 + `docs/CUE_QUALITY_REPORT_<날짜>.md` + `CUE_CONTEXT_QUALITY_PLAN.md` 머리 상태 고치기.
 ### ✅ (이전) 답 기다림: 센터 쿠폰 — Irene «권고대로» → C3(센터 워크스페이스 링크로 시작 · 코드 변경 없음) · D65 (방 6c0da834 · 2026-12-20 · [Opus])
 - 다음: 센터 2~3곳 반응 보고 있으면 C1 파트너 코드를 Fable 설계로(대기열 일).
 - 왜: 지금 코드는 워크스페이스당 추천 코드 1개뿐. 센터용 파트너 코드(C1)·할인 쿠폰(C2)은 DB·돈·공개 코드라 Fable 설계 필요. 선택지·권고 `docs/marketing/REFERRAL_GUIDE_2026-12-20.md` §4.
