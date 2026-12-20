@@ -1,0 +1,112 @@
+{
+  "version": "1.70.38",
+  "date": "2026-12-20",
+  "_auto": true,
+  "_range": "2c4a1b44..a39c064d",
+  "summary": {
+    "ko": "Q mail·Q talk·Q task·SNS 마케팅·메신저 알림이 더 편해졌어요",
+    "en": "Q mail, Q talk, Q task, SNS marketing, and messenger alerts are now easier to use"
+  },
+  "items": [
+    {
+      "ko": {
+        "title": "Q mail 공용 메일함, 볼 수 있는 사람을 정해요",
+        "body": "Q mail 설정에서 메일 계정·공용 메일함마다 ‘볼 수 있는 사람’을 지정할 수 있어요. 내게는 안 보이게 숨기는 옵션도 있어, 팀별로 메일 접근 범위를 깔끔하게 나눌 수 있습니다."
+      },
+      "en": {
+        "title": "Control who can see each shared mailbox in Q mail",
+        "body": "In Q mail settings, you can now set “Who can see this” for each mail account and shared mailbox. You can also hide a mailbox from yourself, so teams can keep mailbox access cleanly separated."
+      }
+    },
+    {
+      "ko": {
+        "title": "Q talk 대화방 상단 정보줄을 접어 더 넓게 봐요",
+        "body": "Q talk 대화방에서 상단 정보줄(응대 상태·Cue·고객·소속·채널)을 한 줄로 접어 숨길 수 있어요. 채팅 영역이 넓어져 메시지를 더 시원하게 볼 수 있습니다."
+      },
+      "en": {
+        "title": "Collapse the top info bar in Q talk for a wider chat view",
+        "body": "In Q talk rooms, you can now collapse the top info bar (status, Cue, customer, team, channel) into a single line. This gives you more space to read and follow the conversation."
+      }
+    },
+    {
+      "ko": {
+        "title": "Q talk에서 날짜 구분선으로 대화를 더 쉽게 따라가요",
+        "body": "Q talk 채팅에 ‘오늘·어제·12월 17일 (수)’ 같은 날짜 구분선이 생겼어요. 날이 바뀌는 첫 메시지 위에 표시되어, 언제 나눈 대화인지 한눈에 알 수 있습니다."
+      },
+      "en": {
+        "title": "Follow conversations more easily with date separators in Q talk",
+        "body": "Q talk now shows date separators like “Today”, “Yesterday”, or “Dec 17 (Wed)” above the first message of each day. It’s easier to see when each part of the conversation happened."
+      }
+    },
+    {
+      "ko": {
+        "title": "Q task 목록에서 바로 ‘요청 확인’을 체크해요",
+        "body": "Q task 목록에서 각 행에서 바로 ‘요청 확인’을 체크할 수 있는 작은 확인창이 생겼어요. 진행 상태를 바꾸지 않고도 확인 요청만 빠르게 남길 수 있습니다."
+      },
+      "en": {
+        "title": "Mark “Request check” directly from the Q task list",
+        "body": "In the Q task list, you can now mark “Request check” directly on each row with a small confirmation popup. You can leave a check request quickly without changing the task’s progress."
+      }
+    },
+    {
+      "ko": {
+        "title": "SNS 마케팅 자동 운영 리듬과 설정 화면 추가",
+        "body": "SNS 2단계에서 자동 운영 리듬과 설정을 관리하는 ‘자동 운영’ 전용 화면이 생겼어요. 정해 둔 패턴대로 SNS를 꾸준히 운영하기가 더 쉬워집니다."
+      },
+      "en": {
+        "title": "New auto-operation rhythm and settings screen for SNS marketing",
+        "body": "In SNS step 2, there is now a dedicated “Auto operation” screen to manage your posting rhythm and automation settings. This makes it easier to keep your SNS running on a consistent pattern."
+      }
+    },
+    {
+      "ko": {
+        "title": "SNS 1단계에 영상·글 도움말을 바로 연결했어요",
+        "body": "SNS 1단계 화면에서 영상, 설명 글, SNS 링크 도움말을 바로 열 수 있게 연결했어요. planq.kr/guide 기능 글로 이어져, 처음 쓰는 분도 따라 하기 쉽습니다."
+      },
+      "en": {
+        "title": "Quick access to video and article guides in SNS step 1",
+        "body": "From the SNS step 1 screen, you can now open help videos, explanation articles, and SNS links directly. These connect to planq.kr/guide content so new users can follow along more easily."
+      }
+    },
+    {
+      "ko": {
+        "title": "메신저 알림 크레딧 충전 결제가 더 정확해졌어요",
+        "body": "메신저 알림 크레딧을 충전할 때, 입금이 실제로 확인된 결제만 1회 적립되도록 정리했어요. 결제 종류별 처리도 한 곳에서 관리해, 충전 내역을 더 믿고 볼 수 있습니다."
+      },
+      "en": {
+        "title": "More reliable billing for messenger alert credit top-ups",
+        "body": "When topping up messenger alert credits, only payments with confirmed deposits are now credited once. Handling by payment type is unified, so you can trust your credit history more."
+      }
+    },
+    {
+      "ko": {
+        "title": "WhatsApp 메신저 알림 연동 준비 기능 추가",
+        "body": "메신저 알림 설정에서 WhatsApp 키와 번호를 등록하고 상태를 확인할 수 있게 준비했어요. 입력한 번호로 시험 메시지 1통을 보내 연동 여부를 점검할 수 있습니다."
+      },
+      "en": {
+        "title": "Set up WhatsApp for messenger alerts and send a test message",
+        "body": "In messenger alert settings, you can now register your WhatsApp key and number and check the connection status. You can send a single test message to the entered number to verify the setup."
+      }
+    },
+    {
+      "ko": {
+        "title": "오너가 스스로 권한을 내려놓을 수 있어요",
+        "body": "멤버 관리에서 오너가 직접 자신의 오너 권한을 내려놓을 수 있게 했어요. 오너가 한 명뿐일 때는 먼저 다른 멤버에게 소유권을 넘긴 뒤에 내려놓을 수 있습니다."
+      },
+      "en": {
+        "title": "Owners can now step down, with safe handover when only one",
+        "body": "In member management, an owner can now step down from the owner role. If there is only one owner, they must first transfer ownership to another member before stepping down."
+      }
+    },
+    {
+      "ko": {
+        "title": "그 밖의 개선",
+        "body": "관리자 사용 통계에서 보기 범위 선택과 정렬, 칸 이름 설명을 다듬었어요. ‘오늘 접속한 사람 N명’ 통계 수치가 날짜별 접속 표와 정확히 맞도록 수정했고, 휴대폰·태블릿 빠른 이동 서랍에서 즐겨찾기 줄이 칸을 넘길 때 [+n] 표시가 실제 숨은 개수와 일치하도록 고쳤습니다."
+      },
+      "en": {
+        "title": "Other improvements",
+        "body": "In admin usage stats, view range options, sorting, and column labels/descriptions have been refined. The “N users visited today” count now matches the daily access table, and on mobile/tablet quick navigation, the [+n] badge for favorites now correctly shows the number of hidden items when the row overflows."
+      }
+    }
+  ]
+}
