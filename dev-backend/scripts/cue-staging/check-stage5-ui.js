@@ -126,11 +126,16 @@ const touchWait = async (token) => {
   ok('확인 → DB revoked · 줄 2', st3 === 'revoked' && (await page.$$('[data-testid="cue-launcher-row"]')).length === 2, String(st3));
 
   // 영어 화면 — 문구가 영어 · 상표 이름(Claude) 없음
+  const lang0 = (await q1('SELECT language FROM users WHERE id=?', [own.id])).language;
+  await sequelize.query("UPDATE users SET language='en' WHERE id=?", { replacements: [own.id] });   // 화면 언어 정본 = 계정 설정
   await page.evaluate(() => localStorage.setItem('i18nextLng', 'en'));
   await page.goto(`${WEB}/talk?cue=1&cuepanel=1`, { waitUntil: 'domcontentloaded' });
   await waitSel('[data-testid="cue-launcher-section"]');
+  await sleep(1500);
   const en = await text('[data-testid="cue-launcher-section"]');
-  ok('영어 화면 — 연결 칸 영어 · 한글 0', /Start from a button/.test(en) && !/[가-힣]/.test(en), en.slice(0, 120));
+  const enUi = en.replace(/\[확인용\][^\n]*/g, '');   // 줄 이름은 시험 데이터(사람이 붙인 이름) — 화면 문구만 잰다
+  ok('영어 화면 — 연결 칸 영어 · 화면 문구에 한글 0', /Start from a button/.test(en) && !/[가-힣]/.test(enUi), (enUi.match(/[^\n]*[가-힣][^\n]*/g) || []).join(' | '));
+  await sequelize.query('UPDATE users SET language=? WHERE id=?', { replacements: [lang0, own.id] });
   await page.evaluate(() => localStorage.setItem('i18nextLng', 'ko'));
   await page.goto(`${WEB}/talk?cue=1&cuepanel=1`, { waitUntil: 'domcontentloaded' });
   await waitSel('[data-testid="cue-launcher-section"]');
