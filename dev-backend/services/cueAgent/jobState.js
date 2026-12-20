@@ -26,7 +26,7 @@ const FROM = {
   declined: ['running'],
   waiting_device: ['claimed', 'running'],
   failed: ['claimed', 'running', 'waiting_device'],
-  stopped: ACTIVE,
+  stopped: [...ACTIVE, 'declined', 'failed'],   // declined·failed → stopped 는 «내가 하기»(POST /jobs/:id/dismiss) 만 — /stop 은 활성만 받는다(4단계 B3)
 };
 
 class JobStateError extends Error {

@@ -99,6 +99,7 @@
     "verb": {
       "ack": "요청 확인",
       "finish": "승인완료 — 마무리",
+      "cue_declined": "Cue 가 못 한 일 — 대안 고르기",
       "confirm": "승인 대기",
       "approve": "확정 대기",
       "review": "검토",

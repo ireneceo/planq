@@ -104,11 +104,10 @@ router.post('/:businessId/jobs', ...actGate, async (req, res, next) => {
     const task = await Task.findOne({ where: { id: taskId, business_id: businessId } });
     if (!task || !(await canAccessTask(req.user.id, task, req.scope))) return errorResponse(res, 'not_found', 404);
 
+    // 1차: 맡기는 사람 = 그 업무 담당자 본인(Q-4) — run_as 도 본인. 자격은 «맡겨 볼 업무» 목록과 같은 한 함수(4단계 B10)
     const biz = await Business.findByPk(businessId, { attributes: ['id', 'cue_user_id'] });
-    if (biz?.cue_user_id && task.assignee_id === biz.cue_user_id) return errorResponse(res, 'assignee_is_server_cue', 409);
-    // 1차: 맡기는 사람 = 그 업무 담당자 본인(Q-4) — run_as 도 본인
-    if (task.assignee_id !== req.user.id) return errorResponse(res, 'not_assignee', 403);
-    if (['completed', 'canceled'].includes(task.status)) return errorResponse(res, 'task_closed', 409);
+    const denied = require('../services/cueAgent/suggest').delegateError(task, req.user.id, biz);
+    if (denied) return errorResponse(res, denied.code, denied.status);
 
     // 후보에서 맡기기(3단계 §4) — 화면이 먼저 기존 등록 문으로 업무를 만든다. 후보는 연결만 남기고 참고 자료는 업무 + 출처 메시지.
     //   후보 제목·설명은 참고 자료에 넣지 않는다(메일 파생물 · 사람이 등록 때 고친 것을 건너뛴다 — Fable B3-b).
@@ -183,6 +182,7 @@ router.post('/:businessId/jobs/:jobId/stop', ...actGate, async (req, res, next) 
   try {
     const job = await loadMyJob(req, res);
     if (!job) return;
+    if (!jobState.ACTIVE.includes(job.status)) return errorResponse(res, 'job_state_conflict', 409);
     let next1;
     try { next1 = await jobState.transition(job, 'stopped', { byUserId: req.user.id, reason: 'user' }); }
     catch (e) { return stateError(res, e); }
@@ -199,14 +199,21 @@ router.post('/:businessId/jobs/:jobId/retry', ...actGate, async (req, res, next)
     const job = await loadMyJob(req, res);
     if (!job) return;
     if (!jobState.TERMINAL.includes(job.status) || job.status === 'done') return errorResponse(res, 'job_state_conflict', 409);
+    // 못 한 일의 대안 고르기(4단계 B3) — 화면은 번호만 보낸다. 글은 서버가 저장된 대안에서 꺼낸다(지시를 화면이 만들지 않는다 · 원칙 4)
+    let alt = null;
+    if (req.body?.alternative_index != null) {
+      const i = Number(req.body.alternative_index);
+      const list = Array.isArray(job.decline_alternatives) ? job.decline_alternatives : [];
+      if (job.status !== 'declined' || !Number.isInteger(i) || i < 0 || i >= list.length) return errorResponse(res, 'alternative_invalid', 400);
+      alt = { index: i, text: String(list[i]).slice(0, 300) };
+    }
     if (job.task_id) {
       // 그사이 권한·담당이 바뀌었을 수 있다 — 맡길 때와 같은 판정
       const task = await Task.findOne({ where: { id: job.task_id, business_id: job.business_id } });
       if (!task || !(await canAccessTask(req.user.id, task, req.scope))) return errorResponse(res, 'not_found', 404);
       const biz = await Business.findByPk(job.business_id, { attributes: ['id', 'cue_user_id'] });
-      if (biz?.cue_user_id && task.assignee_id === biz.cue_user_id) return errorResponse(res, 'assignee_is_server_cue', 409);
-      if (task.assignee_id !== req.user.id) return errorResponse(res, 'not_assignee', 403);
-      if (['completed', 'canceled'].includes(task.status)) return errorResponse(res, 'task_closed', 409);
+      const denied = require('../services/cueAgent/suggest').delegateError(task, req.user.id, biz);
+      if (denied) return errorResponse(res, denied.code, denied.status);
     } else {
       return errorResponse(res, 'task_gone', 409);
     }
@@ -214,7 +221,25 @@ router.post('/:businessId/jobs/:jobId/retry', ...actGate, async (req, res, next)
     try { next1 = await jobState.transition(job, 'queued', { byUserId: req.user.id }); }
     catch (e) { return stateError(res, e); }
     await events.append({ businessId: job.business_id, userId: job.run_as_user_id, jobId: job.id, kind: 'resumed', actor: 'user', meta: { from: job.status } });
-    await logAudit(req, { action: 'agent.cue_job_retry', targetType: 'cue_agent_job', targetId: job.id, oldValue: { status: job.status } });
+    if (alt) await events.append({ businessId: job.business_id, userId: job.run_as_user_id, jobId: job.id, kind: 'answer', actor: 'user', text: alt.text, meta: { alternative_index: alt.index } });
+    await logAudit(req, { action: 'agent.cue_job_retry', targetType: 'cue_agent_job', targetId: job.id, oldValue: { status: job.status }, newValue: alt ? { alternative_index: alt.index } : undefined });
+    emitSignal(req, next1);
+    return successResponse(res, serializeJob(next1));
+  } catch (err) { next(err); }
+});
+
+// ─── POST /:businessId/jobs/:jobId/dismiss — «내가 할게요»(declined·failed → stopped · 이유 user_took_over · 4단계 B3) ───
+//   못 한 일 버킷(확인 필요)에서 빠지는 길. 업무는 그대로 — 담당자가 직접 한다.
+router.post('/:businessId/jobs/:jobId/dismiss', ...actGate, async (req, res, next) => {
+  try {
+    const job = await loadMyJob(req, res);
+    if (!job) return;
+    if (!['declined', 'failed'].includes(job.status)) return errorResponse(res, 'job_state_conflict', 409);
+    let next1;
+    try { next1 = await jobState.transition(job, 'stopped', { byUserId: req.user.id, reason: 'user_took_over' }); }
+    catch (e) { return stateError(res, e); }
+    await events.append({ businessId: job.business_id, userId: job.run_as_user_id, jobId: job.id, kind: 'stopped', actor: 'user', meta: { reason: 'user_took_over' } });
+    await logAudit(req, { action: 'agent.cue_job_dismiss', targetType: 'cue_agent_job', targetId: job.id, oldValue: { status: job.status } });
     emitSignal(req, next1);
     return successResponse(res, serializeJob(next1));
   } catch (err) { next(err); }
@@ -306,6 +331,9 @@ async function approvalCard(row, job) {
     id: Number(row.id), job_id: Number(row.job_id), task_id: job.task_id, tool: row.tool, arguments: args,
     decision: row.decision || null, decision_note: row.decision_note || null, decided_at: row.decided_at,
     consumed: !!row.consumed_at, requested_at: row.requested_at, preview: null, stale: false, preview_error: null,
+    // 화면이 먼저 보는 한 칸(4단계 B6) — 승인과 실제 실행은 다른 시각이다(승인 → 대기 → PC 가 다시 잡아야 나간다)
+    state: !row.decision ? 'pending' : row.decision === 'approved' ? (row.consumed_at ? 'executed' : 'approved_waiting') : row.decision,
+    target: null,
   };
   const p = await runnerPrincipalFor(job);
   // 미리보기를 못 그리면 잠근다 — 본 것 없이 승인할 수 없다
@@ -316,6 +344,13 @@ async function approvalCard(row, job) {
   try {
     out.preview = typeof tool.preview === 'function' ? await tool.preview(p, args) : null;
     out.stale = (await runner.fingerprintOf(p, row.tool, args)) !== row.fingerprint;
+    // 미리보기가 없는 도구 — 대상을 이름으로(그 순간 다시 읽음). 못 풀면 잠근다(4단계 B6)
+    const at = require('../services/cueAgent/approvalTarget');
+    if (at.NO_PREVIEW_TOOLS.has(row.tool)) {
+      const r = await at.resolve(p, args);
+      out.target = r.items;
+      if (r.unresolved) { out.preview_error = 'target_unresolved'; out.stale = true; }
+    }
   } catch (e) {
     out.preview_error = e.message || 'preview_failed';
     out.stale = true;
@@ -347,7 +382,7 @@ router.post('/:businessId/approvals/:approvalId/decide', ...actGate, async (req,
     if (job.status !== 'waiting_approval') return errorResponse(res, 'job_state_conflict', 409);
     if (decision === 'approved') {
       const card = await approvalCard(row, job);
-      if (card.stale || card.preview_error) return errorResponse(res, card.preview_error === 'runner_unavailable' ? 'approval_runner_unavailable' : card.preview_error === 'runner_scope_missing' ? 'approval_runner_scope_missing' : 'approval_stale', 409);
+      if (card.stale || card.preview_error) return errorResponse(res, card.preview_error === 'runner_unavailable' ? 'approval_runner_unavailable' : card.preview_error === 'runner_scope_missing' ? 'approval_runner_scope_missing' : card.preview_error === 'target_unresolved' ? 'approval_target_unresolved' : 'approval_stale', 409);
     }
     const [n] = await CueAgentApproval.update(
       { decision, decision_note: note, decided_by_user_id: req.user.id, decided_at: new Date() },
@@ -391,10 +426,19 @@ router.get('/:businessId/inbox', ...gate, async (req, res, next) => {
   try {
     const after = Number(req.query.after_seq) || 0;
     const { limit } = parsePagination(req, { defaultLimit: 100, maxLimit: 500 });
-    const rows = await CueAgentJobEvent.findAll({
-      where: { business_id: req.businessId, user_id: req.user.id, seq: { [Op.gt]: after } },
-      order: [['seq', 'ASC']], limit: limit + 1,
-    });
+    const where = { business_id: req.businessId, user_id: req.user.id };
+    // 방을 열 때는 최신 창(latest=1) · 위로 더 보기는 before_seq — 오래된 100개가 오던 것(4단계 B5). 돌려주는 순서는 늘 seq 오름차순.
+    if (req.query.before_seq != null || req.query.latest === '1') {
+      const before = Number(req.query.before_seq) || 0;
+      if (before > 0) where.seq = { [Op.lt]: before };
+      if (req.query.job_id) where.job_id = Number(req.query.job_id) || 0;
+      const rows = await CueAgentJobEvent.findAll({ where, order: [['seq', 'DESC']], limit: limit + 1 });
+      const has_older = rows.length > limit;
+      return successResponse(res, { events: rows.slice(0, limit).reverse().map(events.serialize), has_older, has_more: false });
+    }
+    where.seq = { [Op.gt]: after };
+    if (req.query.job_id) where.job_id = Number(req.query.job_id) || 0;
+    const rows = await CueAgentJobEvent.findAll({ where, order: [['seq', 'ASC']], limit: limit + 1 });
     const has_more = rows.length > limit;
     return successResponse(res, { events: rows.slice(0, limit).map(events.serialize), has_more });
   } catch (err) { next(err); }
@@ -404,7 +448,7 @@ router.get('/:businessId/inbox', ...gate, async (req, res, next) => {
 //   PC 도구 cue_suggest_delegable 과 같은 함수. 목록은 최대 20건(요약 숫자는 전체).
 router.get('/:businessId/suggest', ...gate, async (req, res, next) => {
   try {
-    return successResponse(res, await require('../services/cueAgent/suggest').delegable(req.user.id, req.businessId));
+    return successResponse(res, await require('../services/cueAgent/suggest').delegable(req.user.id, req.businessId, { withIds: req.query.ids === '1' }));
   } catch (err) { next(err); }
 });
 
@@ -413,12 +457,23 @@ router.get('/:businessId/status', ...gate, async (req, res, next) => {
   try {
     const rows = await CueAgentJob.findAll({
       where: { business_id: req.businessId, run_as_user_id: req.user.id, status: { [Op.in]: [...BUCKETS.working, ...BUCKETS.needs_me] } },
-      attributes: ['status'],
+      attributes: ['status', 'trigger_type'],
     });
-    const out = { working: 0, needs_me: 0 };
-    for (const r of rows) out[BUCKETS.working.includes(r.status) ? 'working' : 'needs_me'] += 1;
+    const out = { working: 0, needs_me: 0, declined: 0, waiting_trigger: 0, mode: 'cloud', device: null };
+    for (const r of rows) {
+      out[BUCKETS.working.includes(r.status) ? 'working' : 'needs_me'] += 1;
+      if (r.status === 'declined') out.declined += 1;
+      // 트리거 (a)(대화로만 시작)에서 아직 아무도 안 잡은 것 — «AI 앱에서 ‘대기열 처리해’ 라고 말하면 시작» 안내(4단계 B7)
+      if ((r.status === 'queued' || r.status === 'waiting_device') && r.trigger_type === 'chat') out.waiting_trigger += 1;
+    }
+    // 기기는 회수 안 된 것 중 마지막으로 연결된 것 — online 판정은 하지 않는다(트리거 a 에선 거의 늘 꺼짐으로 보여 틀린 안내가 된다)
+    const d = await CueAgentDevice.findOne({ where: { business_id: req.businessId, user_id: req.user.id, revoked_at: null }, order: [['last_seen_at', 'DESC']] });
+    if (d) out.device = { label: d.label ? String(d.label).slice(0, 60) : null, platform: d.platform || null, trigger_kind: d.trigger_kind || null, last_seen_at: d.last_seen_at };
     return successResponse(res, out);
   } catch (err) { next(err); }
 });
+
+// 화면용 읽기·한꺼번에 하기(4단계) — 같은 문·직렬화로 붙인다
+require('./cue_agent_view')(router, { gate, actGate, BUCKETS, serializeJob, emitSignal });
 
 module.exports = router;

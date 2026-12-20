@@ -238,6 +238,7 @@ async function askUser(p, a) {
   try { next = await jobState.transition(job, 'waiting_user', {}); } catch (e) { throw stateErr(e); }
   await events.append({ businessId: job.business_id, userId: job.run_as_user_id, jobId: job.id, kind: 'question', actor: 'cue', text: a.question, meta: a.options && a.options.length ? { options: a.options } : null });
   signal(next);
+  await require('./notifyPerson').notifyPerson(next, 'question');
   return { job: jobView(next), note: 'The question was sent to the person. This PC no longer holds the job — when they answer it returns to the queue; claim it again then.' };
 }
 
@@ -256,6 +257,9 @@ async function requestApproval(p, a) {
   if (runner.binaryish(args)) throw err('VALIDATION_ERROR', 'cue_binary_rejected');
   // 미리보기가 되는지 먼저 — 거절될 요청으로 사람을 부르지 않는다(실행과 같은 판정)
   if (typeof tool.preview === 'function') await tool.preview(p, args);
+  // 미리보기 없는 도구는 대상을 이름으로 풀 수 있어야 사람을 부른다(카드가 잠길 요청이면 지금 거절 · 4단계 B6)
+  const at = require('./approvalTarget');
+  if (at.NO_PREVIEW_TOOLS.has(tool.name) && (await at.resolve(p, args)).unresolved) throw err('VALIDATION_ERROR', 'approval_target_unresolved', { hint: 'An id in the arguments is not visible to this person. Check the ids.' });
   const pending = await CueAgentApproval().count({ where: { job_id: job.id, decision: null } });
   if (pending >= APPROVAL_PENDING_MAX) throw err('CONFLICT', 'too_many_pending_approvals');
   const fp = await runner.fingerprintOf(p, tool.name, args);
@@ -267,6 +271,7 @@ async function requestApproval(p, a) {
   try { next = await jobState.transition(job, 'waiting_approval', {}); } catch (e) { throw stateErr(e); }
   await events.append({ businessId: job.business_id, userId: job.run_as_user_id, jobId: job.id, kind: 'approval_requested', actor: 'cue', text: a.reason || null, meta: { approval_id: Number(row.id) } });
   signal(next);
+  await require('./notifyPerson').notifyPerson(next, 'approval');
   return {
     approval_id: Number(row.id), job: jobView(next),
     note: 'Sent to the person for approval. This PC no longer holds the job. When they approve, the job returns to the queue: claim it, then call the same tool with exactly the same arguments (once).',
@@ -312,6 +317,7 @@ async function declineJob(p, a) {
   catch (e) { throw stateErr(e); }
   await events.append({ businessId: job.business_id, userId: job.run_as_user_id, jobId: job.id, kind: 'declined', actor: 'cue', text: a.reason, meta: { options: a.alternatives } });
   signal(next);
+  await require('./notifyPerson').notifyPerson(next, 'declined');
   return { job: jobView(next) };
 }
 

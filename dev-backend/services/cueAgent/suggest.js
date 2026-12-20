@@ -9,7 +9,7 @@ const { Op, literal } = require('sequelize');
 const LIMIT = 20;
 const STATUSES = ['not_started', 'waiting', 'in_progress'];
 
-async function delegable(userId, businessId) {
+async function delegable(userId, businessId, { withIds = false } = {}) {
   const { Task, Business } = require('../../models');
   const { myAssignedWeekWhere } = require('../weekTaskSet');
   const { todayInTz, tzOffsetOf } = require('../../utils/datetime');
@@ -44,7 +44,19 @@ async function delegable(userId, businessId) {
   return {
     items: rows.slice(0, LIMIT).map((t) => ({ id: t.id, title: t.title, status: t.status, due_date: t.due_date, estimated_hours: t.estimated_hours == null ? null : Number(t.estimated_hours) })),
     total: { count: rows.length, hours: Math.round(hours * 100) / 100, hours_unknown: unknown },
+    ...(withIds ? { ids: rows.map((t) => Number(t.id)) } : {}),   // Q task 거르기 «맡겨 볼 업무» — 20건에서 자르지 않은 이번 주 전체(4단계 B10)
   };
 }
 
-module.exports = { delegable, LIMIT, STATUSES };
+// «이 업무를 Cue 에게 맡길 수 있나» — 맡기기·다시 맡기기(POST /jobs·retry)와 위 목록이 같은 조건(4단계 B10).
+//   화면만의 판정이 되지 않게 한 곳. 날짜(이번 주)는 목록을 고르는 조건이지 자격이 아니다.
+//   돌려주는 코드: null(된다) | assignee_is_server_cue 409 | not_assignee 403 | task_closed 409 | task_restricted 409
+function delegateError(task, userId, biz) {
+  if (biz && biz.cue_user_id && Number(task.assignee_id) === Number(biz.cue_user_id)) return { code: 'assignee_is_server_cue', status: 409 };
+  if (Number(task.assignee_id) !== Number(userId)) return { code: 'not_assignee', status: 403 };
+  if (['completed', 'canceled'].includes(task.status)) return { code: 'task_closed', status: 409 };
+  if ((task.security_level || 'general') !== 'general' || !STATUSES.includes(task.status)) return { code: 'task_restricted', status: 409 };
+  return null;
+}
+
+module.exports = { delegable, delegateError, LIMIT, STATUSES };

@@ -36,7 +36,7 @@ async function run({ now = new Date() } = {}) {
       await events.append({ businessId: job.business_id, userId: job.run_as_user_id, jobId: job.id, kind: 'system', actor: 'system', meta: { reason: to === 'failed' ? 'heartbeat_lost_final' : 'heartbeat_lost' } });
       const io = global.__planqIo;
       if (io) io.to(`user:${next.run_as_user_id}`).emit('cue_agent:job_changed', { id: Number(next.id), business_id: next.business_id });
-      if (to === 'failed') failed += 1; else released += 1;
+      if (to === 'failed') { failed += 1; await require('./notifyPerson').notifyPerson(next, 'failed'); } else released += 1;
     } catch (e) {
       if (!(e instanceof jobState.JobStateError)) console.warn('[cueAgent sweep]', e.message);
     }

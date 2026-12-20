@@ -201,6 +201,11 @@ const getUserWithBusiness = async (userId, opts = {}) => {
         ? await require('../services/payrollAccess').canManagePayroll(user.id, activeWs_.business_id, user.platform_role, bizRow)
         : false;
     } catch (e) { userData.modules = null; userData.can_manage_payroll = false; console.warn('[auth] modules failed:', e.message); }
+    // Cue 에이전트(내 PC) — 켜진 워크스페이스의 직원에게만 키가 생긴다. 꺼지면 키 자체가 없다(env 첫 줄 · DB 조회 0 · 4단계 B1).
+    if (process.env.CUE_AGENT_ENABLED === '1') {
+      const cueFlag = require('../services/cueAgentFlag');
+      if (cueFlag.isOn(activeWs_.business_id) && ['owner', 'admin', 'member'].includes(activeWs_.role) && !user.is_guest) userData.cue_agent = true;
+    }
     // 이 워크스페이스에서 출퇴근을 기록하는가(멤버별 «출퇴근 안 함» — services/attendanceTracking). false 면 출퇴근 위젯·묻기 창이 숨는다.
     try {
       userData.attendance_tracked = await require('../services/attendanceTracking').isTracked(activeWs_.business_id, user.id);

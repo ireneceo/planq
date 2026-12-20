@@ -99,6 +99,7 @@
     "verb": {
       "ack": "Acknowledge",
       "finish": "Approved — wrap up",
+      "cue_declined": "Cue couldn’t do it — choose next step",
       "confirm": "Awaiting approval",
       "approve": "Awaiting finalization",
       "review": "Review",

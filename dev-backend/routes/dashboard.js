@@ -282,6 +282,34 @@ async function collectTasks(businessId, userId, lang) {
     });
   }
 
+  // 6) Cue 에이전트(내 PC)가 못 한 일 — 대안을 고르거나 «내가 하기» 를 누를 차례(4단계 B11 · 설계 Q-11).
+  //    켜진 워크스페이스에서만(env 첫 줄 — 꺼지면 DB 조회 0). 한 업무 = 한 버킷: 위 버킷에 이미 있는 업무는 더하지 않는다.
+  //    type 'task' 라 Q task 배지(taskCount)에도 같은 공식으로 들어간다(따로 더하지 않는다).
+  if (process.env.CUE_AGENT_ENABLED === '1' && require('../services/cueAgentFlag').isOn(businessId)) {
+    const CueAgentJob = require('../models/CueAgentJob');
+    const jobs = await CueAgentJob.findAll({
+      where: { business_id: businessId, run_as_user_id: userId, status: 'declined', task_id: { [Op.ne]: null } },
+      attributes: ['id', 'task_id', 'updated_at'], order: [['id', 'DESC']], limit: COLLECT_LIMIT,
+    });
+    const inBucket = new Set(items.filter((it) => it.drawer && it.drawer.kind === 'task').map((it) => Number(it.drawer.id)));
+    const latest = new Map();
+    for (const j of jobs) if (!latest.has(Number(j.task_id))) latest.set(Number(j.task_id), j);
+    const ids = [...latest.keys()].filter((id) => !inBucket.has(id));
+    const rows = ids.length ? await Task.findAll({
+      where: { id: ids, business_id: businessId, assignee_id: userId, status: { [Op.notIn]: ['completed', 'canceled'] } },
+      attributes: ['id', 'title', 'due_date', 'updatedAt', 'status'],
+    }) : [];
+    for (const t of rows) {
+      const due = toIsoDateOnlyAsDate(t.due_date);
+      items.push({
+        id: `task-${t.id}-cue_declined`, stage: stageOf(t), type: 'task',
+        priority: bucketByDue(due), verb: 'cue_declined', subject: t.title,
+        context: null, dueAt: due ? due.toISOString() : null, createdAt: safeToIso(latest.get(Number(t.id)).updated_at),
+        actor: null, drawer: { kind: 'task', id: t.id }, cue_job_id: Number(latest.get(Number(t.id)).id),
+      });
+    }
+  }
+
   return items;
 }
 

@@ -47,10 +47,18 @@ async function decorate(items, businessId) {
   const marks = new Map((await Mark.findAll({ where: { business_id: Number(businessId), candidate_id: { [Op.in]: cids } }, attributes: ['candidate_id', 'user_id', 'opinion'], raw: true }))
     .map((m) => [Number(m.candidate_id), m]));
   const authors = await clientAuthored(items);
+  // 누구의 Cue 가 냈는지(공용 메일함은 낸 사람이 정리 책임자 · 3단계 비차단 7) — 워크스페이스 표시명, 없으면 계정 이름
+  const uids = [...new Set([...marks.values()].map((m) => Number(m.user_id)))];
+  const shown = await require('../displayName').getMemberNameMap(Number(businessId), uids);
+  const { User } = require('../../models');
+  const plain = uids.length ? new Map((await User.findAll({ where: { id: uids }, attributes: ['id', 'name'], raw: true })).map((u) => [Number(u.id), u.name])) : new Map();
   for (const it of items) {
     if (authors.get(Number(it.id)) === 'client') it.author_kind = 'client';
     const m = marks.get(Number(it.id));
-    if (m) it.cue_suggestion = { opinion: m.opinion || null, user_id: Number(m.user_id) };
+    if (m) {
+      const uid = Number(m.user_id);
+      it.cue_suggestion = { opinion: m.opinion || null, user_id: uid, user_name: shown.get(uid)?.name || plain.get(uid) || null };
+    }
   }
   return items;
 }
