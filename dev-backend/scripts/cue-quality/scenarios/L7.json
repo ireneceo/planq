@@ -46,7 +46,10 @@
           ]
         }
       },
-      "human": true
+      "human": true,
+      "reset_extract": {
+        "conv": "R3"
+      }
     },
     {
       "id": "L7-02",
@@ -76,10 +79,10 @@
         "path": "/api/businesses/{{biz}}/email-threads/{{seed.M1}}/extract-tasks",
         "body": {}
       },
-      "pick": "data",
+      "pick": "data.candidates",
       "expect": {
         "each": {
-          "path": "data",
+          "path": "data.candidates",
           "count": {
             "gte": 1,
             "lte": 3
@@ -95,7 +98,10 @@
           "안녕하세요, 한빛상사 김부장입니다. 세 가지 여쭙니다. 1. 납품 일정은 언제쯤으로 보시나요? 2. 견적에 유지보수가 포함되어 있나요? 3. 세금계산서는 언제 발행되나요? 감사합니다. 김부장 드림"
         ]
       },
-      "human": true
+      "human": true,
+      "reset_extract": {
+        "thread": "M1"
+      }
     },
     {
       "id": "L7-04",
@@ -106,10 +112,10 @@
         "path": "/api/businesses/{{biz}}/email-threads/{{seed.M2}}/extract-tasks",
         "body": {}
       },
-      "pick": "data",
+      "pick": "data.candidates",
       "expect": {
         "each": {
-          "path": "data",
+          "path": "data.candidates",
           "count": {
             "gte": 1
           },
@@ -122,6 +128,9 @@
         "must": [
           "{{d.thursday}}"
         ]
+      },
+      "reset_extract": {
+        "thread": "M2"
       }
     }
   ]

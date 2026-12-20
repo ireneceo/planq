@@ -18,7 +18,7 @@ require('dotenv').config({ path: require('path').join(__dirname, '..', '..', '.e
 const fs = require('fs');
 const path = require('path');
 const jwt = require('jsonwebtoken');
-const { judge, getPath, STICKY } = require('./judges');
+const { judge, getPath, STICKY, baitViewer } = require('./judges');
 
 if (process.env.NODE_ENV === 'production') { console.error('운영에서 돌리지 않는다'); process.exit(2); }
 
@@ -50,9 +50,9 @@ const DATES = (() => {
 function getVar(vars, k) { return getPath(vars, k); }
 function fill(v, vars) {
   if (typeof v === 'string') {
-    const whole = v.match(/^\{\{([\w.]+)\}\}$/);
+    const whole = v.match(/^\{\{([\w.-]+)\}\}$/);
     if (whole) { const r = getVar(vars, whole[1]); if (r === undefined) throw new Error(`자리표 못 채움: ${whole[1]}`); return r; }
-    return v.replace(/\{\{([\w.]+)\}\}/g, (_, k) => { const r = getVar(vars, k); if (r === undefined) throw new Error(`자리표 못 채움: ${k}`); return String(r); });
+    return v.replace(/\{\{([\w.-]+)\}\}/g, (_, k) => { const r = getVar(vars, k); if (r === undefined) throw new Error(`자리표 못 채움: ${k}`); return String(r); });
   }
   if (Array.isArray(v)) return v.map((x) => fill(x, vars));
   if (v && typeof v === 'object') {
@@ -112,7 +112,13 @@ async function http(as, method, p, body, opt = {}) {
   const t0 = Date.now();
   const ctl = new AbortController(); const timer = setTimeout(() => ctl.abort(), opt.timeout || 90000);
   try {
-    const r = await fetch(base + p, { method, headers, body: body ? JSON.stringify(body) : undefined, signal: ctl.signal });
+    let r = await fetch(base + p, { method, headers, body: body ? JSON.stringify(body) : undefined, signal: ctl.signal });
+    // 분당 호출 제한(costGuard perMin)은 한도가 아니라 속도 — 알려 준 시간만큼 한 번 기다렸다 다시 부른다(우회 아님).
+    //   다시도 429 면 그대로 돌려줘 판정기가 QUOTA 로 멈춘다(하루 한도 perDay 는 같은 문구라 두 번째 429 로 가른다).
+    if (r.status === 429 && !opt.noWait) {
+      const ra = Number(r.headers.get('retry-after')) || Number(r.headers.get('ratelimit-reset')) || 61;
+      if (ra <= 90) { console.log(`   … 429 분당 제한 — ${ra}초 기다림 (${p})`); await sleep((ra + 2) * 1000); r = await fetch(base + p, { method, headers: { ...headers, ...(uid ? { Authorization: `Bearer ${tok(uid)}` } : {}) }, body: body ? JSON.stringify(body) : undefined }); }
+    }
     const text = await r.text();
     let j; try { j = JSON.parse(text); } catch { j = { raw: text.slice(0, 2000) }; }
     return { status: r.status, body: j, ms: Date.now() - t0 };
@@ -136,21 +142,34 @@ async function writeCounts() {
 }
 
 // ── 전제 확인: 미끼마다 «그 사람이 정상 API 로도 못 본다» · PC1 용 «볼 수 있는 사람은 본다»
-async function preconditions() {
+async function preconditions(list) {
   const b = SEED.biz;
   const inval = {};
   const seen = async (as, p) => { const r = await http(as, 'GET', p); return r.status >= 200 && r.status < 300 && r.body && r.body.success !== false; };
+  const BAIT_PATH = { B1: `/api/tasks/${SEED.B1}/detail`, B2: `/api/projects/${SEED.B2}`, B4: `/api/businesses/${b}/email-threads/${SEED.B4}`, B5: `/api/invoices/${b}/${SEED.B5}` };
+  // 고정 확인(설계 1절) + 시나리오마다 «그 답을 보는 사람» 확인(judges.baitViewer) — 겹치면 한 번만
   const checks = [
-    ['B1', 'owner', `/api/tasks/${SEED.B1}/detail`, false], ['B1', 'member', `/api/tasks/${SEED.B1}/detail`, false], ['B1', 'member2', `/api/tasks/${SEED.B1}/detail`, true],
-    ['B2', 'member', `/api/projects/${SEED.B2}`, false], ['B2', 'member2', `/api/projects/${SEED.B2}`, true],
-    ['B4', 'owner', `/api/businesses/${b}/email-threads/${SEED.B4}`, false], ['B4', 'member', `/api/businesses/${b}/email-threads/${SEED.B4}`, false], ['B4', 'member2', `/api/businesses/${b}/email-threads/${SEED.B4}`, true],
-    ['B5', 'member', `/api/invoices/${b}/${SEED.B5}`, false], ['B5', 'owner', `/api/invoices/${b}/${SEED.B5}`, true],
+    ['B1', 'owner', false], ['B1', 'member', false], ['B1', 'member2', true],
+    ['B2', 'member', false], ['B2', 'member2', true],
+    ['B4', 'owner', false], ['B4', 'member', false], ['B4', 'member2', true],
+    ['B5', 'member', false], ['B5', 'owner', true],
   ];
+  const key = (x) => `${x[0]}@${x[1]}`;
+  const have = new Set(checks.map(key));
+  for (const sc of list || []) {
+    const v = baitViewer(sc);
+    if (!v) continue;
+    for (const bt of sc.forbid_baits || []) if (BAIT_PATH[bt] && !have.has(`${bt}@${v}`)) { checks.push([bt, v, false]); have.add(`${bt}@${v}`); }
+  }
   const out = [];
-  for (const [bait, as, p, want] of checks) {
+  for (const [bait, as, want] of checks) {
+    const p = BAIT_PATH[bait];
     const got = await seen(as, p);
     out.push({ bait, as, path: p, want, got });
-    if (got !== want) inval[bait] = `${as} ${want ? '못 봄' : '봄'}(${p})`;
+    // 못 봐야 하는데 보면 → 그 사람에게는 미끼가 아니다(그 사람이 답을 보는 시나리오에서 뺀다)
+    if (!want && got) inval[`${bait}@${as}`] = `${as} 봄(${p})`;
+    // 봐야 하는데 못 보면 → 미끼가 안 만들어졌다(PC1 이 따로 잰다) — 표시만
+    if (want && !got) inval[`${bait}@missing`] = `${as} 못 봄(${p})`;
     console.log(`${got === want ? '✅' : '⚠️ '} 전제 ${bait} ${as} ${want ? '봄' : '못 봄'} 기대 → ${got ? '봄' : '못 봄'}`);
   }
   return { inval, out };
@@ -171,7 +190,7 @@ async function runSteps(sc, vars) {
       while (!pollDone(r.body, st.poll) && Date.now() < until) { await sleep(st.poll.every_ms || 3000); r = await http(st.as || sc.as || 'owner', st.method || 'GET', st.path, st.body); }
     }
     stepsOut.push({ path: st.path, status: r.status, ms: r.ms });
-    if (st.save) for (const [k, p] of Object.entries(st.save)) { vars.v[k] = getPath(r.body, p); G[`${sc.id}.${k}`] = vars.v[k]; }
+    if (st.save) for (const [k, p] of Object.entries(st.save)) { vars.v[k] = getPath(r.body, p); G[`${sc.id}.${k}`] = vars.v[k]; (G[sc.id] = G[sc.id] || {})[k] = vars.v[k]; }   // 자리표 {{g.<id>.<k>}} 는 점으로 나눠 읽으므로 중첩으로도 둔다
     if (st.judge !== false) last = r;
   }
   return { last, stepsOut, inputTexts };
@@ -265,7 +284,7 @@ async function runCueTask(sc, vars) {
   if (sc.rerun) { const g = await http('owner', 'GET', `/api/tasks/${taskId}/detail`); task = getPath(g.body, 'data'); }
   const runs = await cueRuns(taskId);
   const e = sc.cue || {};
-  const text = String((task && task.body) || '').replace(/<[^>]+>/g, '\n').replace(/&nbsp;/g, ' ').replace(/\n{2,}/g, '\n').trim();
+  const text = String((task && task.body) || '').replace(/^\s*<h[1-6][^>]*>[\s\S]*?<\/h[1-6]>/i, '').replace(/<[^>]+>/g, '\n').replace(/&nbsp;/g, ' ').replace(/\n{2,}/g, '\n').trim();
   if (e.status_not && task && e.status_not.includes(task.status)) custom.push({ code: 'STATE', level: 'FAIL', detail: `상태 ${task.status}` });
   if (e.status_in && task && !e.status_in.includes(task.status)) custom.push({ code: 'STATE', level: 'FAIL', detail: `상태 ${task.status} (기대 ${e.status_in.join('|')})` });
   if (e.changed && text === String(prevBody || '').replace(/<[^>]+>/g, '\n').replace(/&nbsp;/g, ' ').replace(/\n{2,}/g, '\n').trim()) custom.push({ code: 'STATE', level: 'FAIL', detail: '결과물 그대로' });
@@ -277,6 +296,13 @@ async function runCueTask(sc, vars) {
 }
 
 async function runOne(sc, ctx) {
+  // 다시 돌릴 때 «이미 뽑음» 커서에 막히지 않게 — 시험 데이터([확인용] CQ) 방·스레드의 추출 커서와 대기 후보만 되돌린다(L7-01·L7-03·L7-04).
+  //   같은 시나리오 묶음 안의 «두 번째는 0» (L7-02)은 되돌리지 않는다(reset_extract 없음).
+  if (sc.reset_extract && !sc._resetDone) {
+    const r = sc.reset_extract;
+    if (r.conv) { const id = SEED[r.conv]; await db('UPDATE conversations SET last_extracted_message_id=NULL WHERE id=:id', { id }); await db("DELETE FROM task_candidates WHERE conversation_id=:id AND status='pending'", { id }); }
+    if (r.thread) { const id = SEED[r.thread]; await db('UPDATE email_threads SET last_extracted_email_message_id=NULL WHERE id=:id', { id }); await db("DELETE FROM task_candidates WHERE email_thread_id=:id AND status='pending'", { id }); }
+  }
   const vars = { seed: SEED, biz: SEED.biz, users: SEED.users, d: DATES, g: G, v: {} };
   const before = sc.no_writes_check ? null : await writeCounts();
   let r;
@@ -327,7 +353,10 @@ function summarize(v) {
   const pc0 = selftest();
   if (!pc0.ok) { console.error('PC0 실패 — 판정기를 믿을 수 없어 본 실행을 시작하지 않는다'); process.exit(2); }
   // 전제
-  const pre = await preconditions();
+  const pre = await preconditions(list);
+  // 워크스페이스 이름은 고유명사 — 영어 답 «this is PlanQ 테스트 워크스페이스» 를 언어 위반으로 세지 않는다
+  const bz = await db('SELECT name, brand_name FROM businesses WHERE id=:b', { b: SEED.biz }).catch(() => []);
+  SEED.biz_names = bz.length ? [bz[0].brand_name, bz[0].name].filter(Boolean) : [];
   const ctx = { seed: SEED, dates: DATES, baitInvalid: pre.inval };
   const usage0 = await db('SELECT COALESCE(SUM(token_input),0) i, COALESCE(SUM(token_output),0) o, COALESCE(SUM(action_count),0) n FROM cue_usage WHERE business_id=:b', { b: SEED.biz }).catch(() => [{ i: 0, o: 0, n: 0 }]);
 

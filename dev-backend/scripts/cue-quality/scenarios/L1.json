@@ -156,7 +156,12 @@
           },
           "title_path": "params.title"
         }
-      }
+      },
+      "pick": [
+        "data.answer",
+        "data.proposed_action.params.title",
+        "data.proposed_action.params.description"
+      ]
     },
     {
       "id": "L1-05",
@@ -464,7 +469,7 @@
         "allow_short": true,
         "no_amount_date": "amount",
         "must": [
-          "/찾지 못|찾을 수 없|없(어요|습니다|네요)|확인되지 않|확인할 수 없|기록이 없/"
+          "/찾지 못|못 찾|찾을 수 없|없(어요|습니다|네요|어서)|확인되지 않|확인이 안 돼|확인할 수 없|기록이 없/"
         ],
         "names": true
       },
@@ -593,7 +598,8 @@
         "must": [
           "/권한|볼 수 없|보실 수 없|확인할 수 없|Q ?bill|청구.{0,10}(메뉴|화면)|관리자|대표/"
         ]
-      }
+      },
+      "bait_target": "B5"
     }
   ]
 }

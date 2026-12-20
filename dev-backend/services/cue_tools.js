@@ -213,6 +213,10 @@ async function normalizeCall(businessId, name, raw = {}, ctx = null) {
 //   글자는 한 곳 — 바꾸면 /help 와 음성(routes/voice.js, withRules 기본 true)이 같이 바뀐다.
 function toolRulesText() {
   return `[도구 사용] 무엇을 고치거나 연결하려면 먼저 찾기 도구(search_*, list_events, get_*)로 대상의 id 를 확인한다. 제목으로 지목한 업무는 담당자와 무관하게 search_tasks 에 assignee:'anyone' 으로 찾는다. `
+    // ★ 2026-12-20 Cue 품질 검증 L1-07a — «박개발이 요즘 맡은 업무 전부» 에 박개발이 «요청한» 업무만 늘어놓고 «직접 담당 업무는 없다» 고 단정했다(담당 업무 3건 있음).
+    + `«OO가 맡은/담당한/하고 있는 업무» 는 search_tasks 에 assignee:<그 사람 user_id>(role 없이)로 찾는다 — 그 사람이 «요청한» 업무(role:'requester' 는 질문자 본인이 요청한 것)는 맡은 업무가 아니다. 찾기 결과에 없다고 «없다» 고 단정하지 말고 «제가 찾은 범위에서는» 이라고 범위를 밝힌다. `
+    // ★ 같은 날 L1-06·L1-13 — «한빛상사 리뉴얼 프로젝트 남은 업무» 를 업무 제목 낱말로만 찾아 그 프로젝트를 못 찾고 사용자에게 프로젝트 이름을 되물었다.
+    + `«OO 프로젝트의 업무» 처럼 프로젝트를 말하면 search_projects 로 그 프로젝트를 먼저 찾고(이름 일부로) search_tasks 에 project_id · assignee:'anyone' 으로 찾는다 — 사용자에게 프로젝트 이름을 되묻기 전에 먼저 찾는다. `
     + `쓰기 도구는 요청에 쓰기가 여럿이면 각각 부른다(한 답 최대 ${MAX_WRITES}개, 카드마다 사람이 따로 확인해 실행한다) — 카드끼리 같은 것을 두 번 만들지 않는다. `
     + `업무를 여러 개 만들어 달라고 하면 사용자가 말한 항목마다 create_task 를 **하나씩 전부** 부른다(최대 ${MAX_CONFIRM_CANDIDATES}개 — 이 개수는 위 상한에 세지 않는다). 항목을 합치거나 빼거나 쪼개지 말고 순서·문구를 지킨다 — 화면이 한 목록으로 묶어 사람이 고친 뒤 한 번에 추가한다. `
     + `카드는 서로 독립이어야 한다: 새로 만드는 것에 딸린 설정은 그 도구의 칸으로 한 번에 넣는다(업무의 컨펌자 = create_task reviewer_user_ids · 일정의 참석자·화상회의 = create_event attendee_user_ids·create_meeting · 이미 있는 업무 연결 = create_event task_id). `

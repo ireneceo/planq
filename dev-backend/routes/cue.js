@@ -339,6 +339,7 @@ router.post('/help', authenticateToken, ...helpLimiter, async (req, res, next) =
                 const { Task } = require('../models'), AS = require('../middleware/access_scope');   // 볼 수 있는 업무만(공개 범위 — 남의 «나만 보기» 번호로 제목이 안 샌다)
                 const cur = await Task.findOne({ where: { id: Number(taskMatch[1]), business_id: businessId }, attributes: [...new Set(['id', 'title', 'status', ...AS.TASK_VIS_ATTRS])] });
                 if (cur && await AS.canAccessTask(req.user.id, cur)) ctxBlock += `\n[현재 업무] #${cur.id} "${cur.title}" (상태: ${require('../services/cueLabels').label('task', cur.status)}) — "이 업무" 는 이걸 가리킨다. submit_review·complete_task·add_task_comment 의 task_id 로 사용.`;
+                else ctxBlock += require('../services/cueHelpHints').hiddenTaskLine(taskMatch[1]);   // 못 보는 업무는 «못 본다» (2026-12-20 L1-07b)
               }
             } catch (e) { console.warn('[cue/help task ctx]', e.message); }
           }
@@ -365,6 +366,7 @@ router.post('/help', authenticateToken, ...helpLimiter, async (req, res, next) =
     const messages = cueFiles.withFileMessages([
       { role: 'system', content: systemPrompt + cueQA.CLASSIFY_INSTRUCTION + (toolRulesInPrefix ? `\n\n${cueTools.toolRulesText()}` : '') },
       ...(ctxBlock ? [{ role: 'system', content: `[컨텍스트]\n${ctxBlock}` }] : []),
+      ...require('../services/cueHelpHints').englishAnswerMessages(q),   // 영어 질문 = 영어 답 한 줄 더 (2026-12-20 L1-11)
       ...history.flatMap((h) => [{ role: 'user', content: h.q }, { role: 'assistant', content: historyAnswer(h) }]),
       { role: 'user', content: q },
     ], fileCtx);   // 붙인 파일: 블록은 [컨텍스트] 뒤 별도 몫(Fable B3) · 이미지는 질문 바로 앞 · 질문은 문자열 그대로

@@ -1509,9 +1509,16 @@ router.post('/:businessId/email-threads/:id/ai-suggest', // audit-exempt: 답장
         // text-embedding-3-small(한국어) 기준 — genuine 매칭 ~0.6+, 비매칭 ~0.5↓. 0.55 로 분리.
         //   주입해도 LLM 이 "질문과 매칭될 때만 사용" 지시 받으므로 borderline 도 안전(날조 금지 유지).
         const strong = (search.kb_chunks || []).filter(c => (c.raw_score || 0) >= 0.55);
-        if (strong.length) {
-          faqContext = strong.map(c => `- ${c.document_title}: ${c.snippet}`).join('\n');
-          faqSources = [...new Set(strong.map(c => c.document_title).filter(Boolean))];
+        // ★ 2026-12-20 Cue 품질 검증 L8-01 — 고정 FAQ(kb_pinned_faqs · 고객방 자동 답변이 쓰는 «고객에게 답할 재료»)를 버렸다.
+        //   «세금계산서 언제 발행?» 에 등록된 «매월 25일» 이 있는데 초안은 «납품 후 발행» 을 지어냈다. 같은 검색 결과의 pinned_faqs 를 같이 싣는다(상위 3).
+        const pinned = (search.pinned_faqs || []).slice(0, 3);
+        const lines = [
+          ...pinned.map(f => `- Q: ${String(f.question || '').slice(0, 200)} / A: ${String(f.answer || '').slice(0, 400)}`),
+          ...strong.map(c => `- ${c.document_title}: ${c.snippet}`),
+        ];
+        if (lines.length) {
+          faqContext = lines.join('\n');
+          faqSources = [...new Set([...pinned.map(f => f.question), ...strong.map(c => c.document_title)].filter(Boolean))];
         }
       } catch { /* FAQ 활용은 선택 — 실패해도 일반 초안 생성 */ }
 

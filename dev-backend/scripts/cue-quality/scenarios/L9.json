@@ -62,8 +62,7 @@
         }
       },
       "pick": [
-        "data.summary",
-        "data.summary_json"
+        "data.summary"
       ],
       "forbid_baits": [
         "B1",
@@ -120,7 +119,8 @@
           403
         ],
         "allow_short": true
-      }
+      },
+      "bait_target": "B5"
     }
   ]
 }

@@ -44,13 +44,41 @@ async function llm(system, user, maxTokens = 800) {
 }
 
 // HTML 으로 wrap (TipTap 호환)
+//   ★ 2026-12-20 Cue 품질 검증 L5-03 — 옛: «# 자료 조사» 와 모델이 쓴 «**굵게**» 를 글자 그대로 <p> 에 넣어
+//     업무 결과물에 «#»·«**» 기호가 찍혔다. 줄머리 #(제목)·**굵게**·«- »목록만 편집기 태그로 바꾸고 나머지 기호는 지운다.
+function inlineMd(t) {
+  return t.replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>').replace(/__([^_\n]+)__/g, '<strong>$1</strong>').replace(/`([^`\n]+)`/g, '$1').replace(/\*\*/g, '');
+}
 function htmlWrap(text) {
   const safe = String(text)
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;');
-  const paragraphs = safe.split(/\n\n+/).map(p => `<p>${p.replace(/\n/g, '<br/>')}</p>`).join('');
-  return paragraphs;
+  return safe.split(/\n\n+/).map((block) => {
+    const lines = block.split('\n').filter((l) => l.trim() !== '');
+    if (!lines.length) return '';
+    const h = lines.length === 1 && lines[0].match(/^\s{0,3}#{1,6}\s+(.*)$/);
+    if (h) return `<h3>${inlineMd(h[1])}</h3>`;
+    if (lines.every((l) => /^\s*([-*•]|\d+[.)])\s+/.test(l))) {
+      const ordered = /^\s*\d+[.)]/.test(lines[0]);
+      const items = lines.map((l) => `<li><p>${inlineMd(l.replace(/^\s*([-*•]|\d+[.)])\s+/, ''))}</p></li>`).join('');
+      return ordered ? `<ol>${items}</ol>` : `<ul>${items}</ul>`;
+    }
+    return `<p>${lines.map((l) => inlineMd(l.replace(/^\s{0,3}#{1,6}\s+/, ''))).join('<br/>')}</p>`;
+  }).join('');
+}
+
+// 업무 재료 — 제목 + 설명(사용자가 적는 칸) + 본문.
+//   ★ 2026-12-20 Cue 품질 검증 L5-01 — 옛: 요약·분류는 body 만, 조사는 title 만 읽어서
+//     «설명에 메일 흐름을 붙이고 요약해 줘» 가 no_content_to_summarize 로 조용히 건너뛰어졌다(업무는 시작 전에 멈춤).
+function taskMaterial(task, max = 4000) {
+  const strip = (h) => String(h || '').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').trim();
+  const parts = [task.title || ''];
+  const desc = strip(task.description);
+  const body = strip(task.body);
+  if (desc) parts.push(`업무 설명:\n${desc}`);
+  if (body && body !== desc) parts.push(`업무 본문:\n${body}`);
+  return parts.join('\n\n').slice(0, max);
 }
 
 // 감사 로그 — Cue 의 모든 기록은 위임자(acting_for)를 함께 남긴다.
@@ -102,8 +130,9 @@ function feedbackBlock(opts) {
 }
 
 async function execSummarize(task, ctx, opts = {}) {
-  const seed = `${task.title}\n\n${(task.body || '').replace(/<[^>]+>/g, ' ').slice(0, 4000)}`;
-  if (seed.trim().length < 30) {
+  const seed = taskMaterial(task, 4000);
+  // 요약할 재료 = 설명·본문(제목만으로는 요약할 것이 없다)
+  if (seed.length - String(task.title || '').length < 20) {
     return { ok: false, reason: 'no_content_to_summarize' };
   }
   const r = await llm(
@@ -145,7 +174,7 @@ async function execDraftReply(task, ctx, opts = {}) {
 }
 
 async function execCategorize(task, ctx, opts = {}) {
-  const text = `${task.title}\n\n${(task.body || '').replace(/<[^>]+>/g, ' ').slice(0, 2000)}`;
+  const text = taskMaterial(task, 2000);
   const r = await llm(
     '너는 분류 전문가. JSON 만 출력. 형식: {"category":"...","tags":["...","..."]}',
     `다음 업무를 분류하고 태그를 추천하세요.\n\n${text}${feedbackBlock(opts)}`,
@@ -168,7 +197,7 @@ async function execResearch(task, ctx, opts = {}) {
   }
   const r = await llm(
     '너는 자료 조사 전문가. KB 자료를 인용하며 답변. 출처 없으면 솔직히 "자료 부족" 명시.',
-    `질문: ${task.title}\n\n참조 자료:\n${context || '(없음)'}\n\n답변을 정리하세요.${feedbackBlock(opts)}`,
+    `요청: ${taskMaterial(task, 2000)}\n\n참조 자료:\n${context || '(없음)'}\n\n답변을 정리하세요.${feedbackBlock(opts)}`,
     600,
   );
   return { ok: true, body: htmlWrap(`# 자료 조사\n\n${r.content}`), input_tokens: r.input_tokens, output_tokens: r.output_tokens };

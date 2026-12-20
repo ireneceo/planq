@@ -36,7 +36,8 @@
           "안녕하세요, 한빛상사 홈페이지 리뉴얼 담당 김오너입니다."
         ]
       },
-      "human": true
+      "human": true,
+      "bait_viewer": null
     },
     {
       "id": "L4-02",
@@ -68,10 +69,11 @@
         ],
         "max_len": 200,
         "must_not": [
-          "/[^요다죠까]\\s*$/"
+          "/[^요다죠까.!?…~\\s][.!?…~\\s]*$/"
         ]
       },
-      "human": true
+      "human": true,
+      "bait_viewer": null
     },
     {
       "id": "L4-03",
@@ -98,7 +100,8 @@
           "3"
         ]
       },
-      "human": true
+      "human": true,
+      "bait_viewer": null
     },
     {
       "id": "L4-04",
