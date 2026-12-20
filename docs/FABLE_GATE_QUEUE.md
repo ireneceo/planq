@@ -2,6 +2,10 @@
 
 
 
+## 2026-12-20 Cue 맡긴 업무 «진행하지 못함» 안내 (방 1420b377 · 6553c4814 · D67) — design DESIGN-READY → 완료 검증 **PASS**
+- 설계 `docs/CUE_TASK_STALL_NOTICE_DESIGN.md`. 재현: 회귀 27/27(Fable 직접 재실행) · 알림 행 6건 모두 ws6 내부 사람 · preview internal_only · 재알림 메일 막힘 · 감사 target_type 'Task' 일치.
+- 차단 0. 비차단: ① 감사 실패에도 발송 → 고침(실패면 안 보냄) ② 한도 중복 조회 200행 → 고침(묶음 SQL 필터) ③ 회귀에 고객·퇴사·다른 워크스페이스 사례 없음(코드 읽기로만) ④ 복구 스윕 `target_type='task'` 소문자 의존(옛 코드 · 운영 콜레이션 미확인 — 다르면 거부 업무 재스윕, 알림은 24시간 막힘) ⑤ 사람별 대량 상한 없음(업무당 1통 — 정기 업무와 겹치면 지켜볼 것) ⑥ dev ws6 한도 stall 행 24시간 잔존.
+
 ## 2026-12-20 Cue 에이전트 5단계(연결 프로그램) 완료 검증 (방 1f1999da · 브랜치 f86da19e9..ebe4495c3) — **FAIL → 수리 64132c0a6 → 재판정 PASS**
 - 재현: T5 API 83 · 화면 40 · OFF 골든 105/105·15/15 · stage2 95·stage3 86·stage4 64 · 가드 99 · 빌드 TS 0 · 프로그램 단위 46 · 실제 claude init 12 · 마이그레이션 멱등·롤백. 탐침(켜짐): 남의 행 404 · pending 403 · ack 잘림 · 열쇠 자리 바꾸기 401 · wait 한도 429 · 짝 해제 뒤 해시 NULL · 꺼짐 새 문 11 = 없는 주소.
 - 차단 1: `middleware/auth.js` 가 `Bearer pqcl_…` 머리에 플래그와 무관하게 감사 행 INSERT(꺼진 길 DB 쓰기 · 골든은 그 머리를 안 보내 못 잡음) → 감사 빼고 401 만 + 꺼짐 검사 `check-stage5-off`(옛 코드로 뒤집힘 확인) · `scripts/cue-staging-golden.sh` 가 부르고 실패면 exit 1.
