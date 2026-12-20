@@ -73,7 +73,7 @@ export function JobActions({ biz, job, compact, onDone }: { biz: number; job: Jo
         <>
           <Row>
             <ActionButton tone="primary" size={size} loading={busy === 'confirm'} disabled={!!busy} data-testid={`cue-confirm-${job.id}`}
-              onClick={() => run('confirm', () => cueAgentApi.confirm(biz, job.id))}>{t('card.confirm')}</ActionButton>
+              onClick={() => run('confirm', () => cueAgentApi.confirmResult(biz, job.id))}>{t('card.confirm')}</ActionButton>
             <ActionButton tone="secondary" size={size} disabled={!!busy} onClick={() => setRedo((v) => !v)}>{t('card.redo')}</ActionButton>
             {job.task_id && job.result_summary && (
               <ActionButton tone="secondary" size={size} disabled={!!busy || !!job.appended} data-testid={`cue-append-${job.id}`}
