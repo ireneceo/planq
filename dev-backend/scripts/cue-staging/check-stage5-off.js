@@ -1,8 +1,9 @@
 'use strict';
-// Cue 5단계 — 꺼진 서버(플래그 없음)에서 연결 프로그램 표면이 «없다» 를 잰다. golden.sh 가 branch 쓰기 골든 뒤에 부른다.
+// Cue 5단계 — 꺼진 서버(플래그 없음)에서 연결 프로그램 표면이 «없다» 를 잰다. scripts/cue-staging-golden.sh 가 branch 쓰기 골든 뒤에 부른다.
 //   ① 새 문 11개 = 없는 주소와 같은 상태·본문(사람 토큰 · pqcl 열쇠 둘 다)
 //   ② pqcl_ 머리 요청이 기존 길에서 DB 에 아무것도 쓰지 않는다(audit_logs 증가 0 — Fable 12-20 FAIL 차단 1)
 //   대조: 잘못된 JWT 도 같은 401 본문
+//   ★ «cue_agent_launchers 행 0» 은 restore 직후 꺼진 서버 전제(cue-staging-golden.sh 가 그 순서로 부른다) — 켠 시험 뒤 단독 실행이면 거짓 빨강.
 //   사용: DOTENV_CONFIG_PATH=<env.scrub> node -r dotenv/config scripts/cue-staging/check-stage5-off.js http://127.0.0.1:3013
 const { sequelize } = require('../../config/database');
 const API = process.argv[2] || 'http://127.0.0.1:3013';
