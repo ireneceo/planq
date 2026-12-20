@@ -35,6 +35,11 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   ok('작업 폴더 = 전용 빈 폴더', seen.cwd === path.join(tmp, 'work'));
   ok('자식 환경에 PLANQ_* 열쇠 없음', !seen.envKeys.some((k) => /^PLANQ_/.test(k)));
   ok('cue.json 은 planq-cue 하나 + 공개 id 머리', (() => { const j = JSON.parse(fs.readFileSync(mcp, 'utf8')); return Object.keys(j.mcpServers).join() === 'planq-cue' && j.mcpServers['planq-cue'].headers['X-PlanQ-Launcher'] === 'pql_test'; })());
+  // 결과 분류 — 성공이 먼저(일감 글에 «/login» 이 섞여도 성공) · 로그인 판정은 결과 줄·stderr 에서만 (Fable 12-20 비차단 4)
+  const succ = { type: 'result', subtype: 'success', is_error: false };
+  ok('분류: 성공 + 일감 글에 /login·credit balance → ok', runner.classifyEnd({ initOk: true, exitCode: 0, resultEvent: succ, stderrTail: '', sawText: 'see /login page; credit balance' }) === 'ok');
+  ok('분류: stderr 로그인 안내 → login_required', runner.classifyEnd({ initOk: true, exitCode: 1, resultEvent: null, stderrTail: 'Not logged in · Please run /login', sawText: '' }) === 'login_required');
+  ok('분류: 일감 글에만 /login + 실패 → other', runner.classifyEnd({ initOk: true, exitCode: 1, resultEvent: { type: 'result', subtype: 'error_during_execution', is_error: true }, stderrTail: '', sawText: 'go to /login' }) === 'other');
   ok('cue.json 권한 600', (fs.statSync(mcp).mode & 0o777) === 0o600, (fs.statSync(mcp).mode & 0o777).toString(8));
   ok('정상 → ok', r.result === 'ok', JSON.stringify(r));
 

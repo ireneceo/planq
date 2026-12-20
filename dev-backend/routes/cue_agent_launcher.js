@@ -31,7 +31,7 @@ const actGate = [...gate, noImpersonation];
 // ─── 프로그램 쪽 문 ───
 //   꺼져 있으면(허용 목록 0) 404 — 사람 쪽 문과 같은 모양
 function envGate(req, res, next) {
-  if (!flag.envOn() || !flag.workspaceIds().size) return res.status(404).json({ success: false, message: 'Not found' });
+  if (!flag.envOn() || !flag.workspaceIds().size) return next('router');   // 없는 주소와 같은 404(기능이 있다는 것을 드러내지 않는다)
   return next();
 }
 
@@ -52,10 +52,16 @@ function notePairFail() {
     pairGlobal.fails = [];
     if (now - pairGlobal.alertedAt > 6 * 60 * 60 * 1000) {
       pairGlobal.alertedAt = now;
-      require('../services/platformNotify').notifyPlatformAdmins({
-        eventKind: 'feedback', title: '[운영] Cue 연결 프로그램 짝짓기 실패 급증 — 5분 닫음',
-        body: '1분 안에 짝짓기 실패 30번. 코드 맞히기 시도일 수 있습니다.', link: '/admin', emailOnly: true,
-      }).catch((e) => console.warn('[cue-pair alert]', e.message));
+      // 종(앱 안 알림)만 — 무인증 요청이 메일을 일으키지 않게(설계 §2-2 ② · Fable 12-20 비차단 1)
+      (async () => {
+        const { User } = require('../models');
+        const admins = await User.findAll({ where: { platform_role: 'platform_admin', status: 'active' }, attributes: ['id'] });
+        const { notify } = require('./notifications');
+        await Promise.all(admins.map((a) => notify({
+          userId: a.id, businessId: null, eventKind: 'system', title: '[운영] Cue 연결 프로그램 짝짓기 실패 급증 — 5분 닫음',
+          body: '1분 안에 짝짓기 실패 30번. 코드 맞히기 시도일 수 있습니다.', link: '/admin', skipChannels: ['email', 'push'],
+        }).catch(() => null)));
+      })().catch((e) => console.warn('[cue-pair alert]', e.message));
     }
   }
 }
@@ -144,7 +150,9 @@ router.get('/:businessId/launcher', ...gate, async (req, res, next) => {
     const L = require('../models/CueAgentLauncher');
     const rows = await L.findAll({ where: { business_id: req.businessId, user_id: req.user.id, state: ['pending', 'confirmed'] }, order: [['id', 'DESC']], limit: 20 });
     // 코드만 받고 아직 짝짓지 않은 행(열쇠 없음)은 목록에 싣지 않는다
-    const items = rows.filter((r) => r.state === 'confirmed' || r.token_hash).map(launchers.view);
+    //   확인 기한이 지난 pending 도 싣지 않는다(누르면 404 — Fable 12-20 비차단 7)
+    const now = Date.now();
+    const items = rows.filter((r) => r.state === 'confirmed' || (r.token_hash && r.pair_expires_at && new Date(r.pair_expires_at).getTime() > now)).map(launchers.view);
     return successResponse(res, { items });
   } catch (err) { next(err); }
 });

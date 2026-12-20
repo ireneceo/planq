@@ -52,7 +52,7 @@ Fable 이 이 사안에 남은 횟수: **완료 검증 1번**.
 2. **한도** — IP 단독 5회/10분 + **서버 전체 실패 상한**(분당 30회 넘으면 pair 를 5분 닫고 플랫폼 관리자에게 종 알림 1회/6시간).
 3. **2단 확인** — pair 가 주는 토큰은 `pending`. 코드를 띄운 PlanQ 화면(사람 JWT)이 «Mac · 앱 0.1.0 — 방금 연결한 프로그램이 맞나요? [맞아요][아니요]» 를 [맞아요] 해야 `confirmed` — wait·stop·ran 은 `confirmed` 만. [아니요]·10분 미확인은 revoked.
 4. 틀린 코드·만료·소비됨·꺼진 워크스페이스·OFF 는 **본문까지 같은 응답** · 해시 대조 상수 시간.
-5. 토큰 앞머리 `pqcl_` — `authenticateToken`·MCP 인증·소켓 인증이 모양으로도 거절(앞머리가 보이면 바로 401, 감사 한 줄).
+5. 토큰 앞머리 `pqcl_` — `authenticateToken`·MCP 인증·소켓 인증이 모양으로도 거절(앞머리가 보이면 바로 401 · DB 에 아무것도 쓰지 않음 — 감사 줄은 12-20 Fable 차단 1 로 뺌).
 
 ### 2-3. 대기·깨우기·중지 계약 (Fable B2)
 - **wait 는 실행 중에도 계속 돈다.** `GET /launcher/wait?state=idle|running&ack=<wake_seq>&stop_ack=<stop_seq>` — ack 로 받은 순번까지 비운다(**at-least-once**). 응답 `{wake_seq, stop_seq, retry_after}` 숫자만(내용·제목·개수 0).
@@ -75,12 +75,12 @@ Fable 이 이 사안에 남은 횟수: **완료 검증 1번**.
 | `POST /:businessId/launcher/pair-code` | 사람 JWT(직원·사칭 403) | 코드 발급 |
 | `POST /launcher/pair` | 코드(§2-2) | pending 토큰 + public_id |
 | `POST /:businessId/launcher/:id/confirm` · `/reject` | 사람 JWT | 2단 확인 |
-| `GET /launcher/wait` | `Authorization: Launcher pqcl_…` | §2-3 |
+| `GET /launcher/wait` | `Authorization: Bearer pqcl_…` | §2-3 |
 | `POST /launcher/ran` | 〃 | `{result: enum, duration_s}` — 자유 글 400 · 3연속 실패면 종 알림 1회(메일·푸시 0) |
 | `POST /launcher/stop` | 〃 | PC [중지] — **그 사람 Cue 일감 «하는 중 전부»(queued 포함)** 멈춤 · 4단계 stop-all 을 함수로 뽑아 같이 씀 · 감사 `by:'launcher', launcher_id` |
 | `DELETE /:businessId/launcher/:id` | 사람 JWT | 짝 해제(대기 연결 즉시 401) |
 - 회수 훅: `hooks.stopAndRevokeWhere`·`onGrantRevoked` 에 launcher revoke 같이 · 멤버 해제는 대기자 표에서 찾아 즉시 끊음.
-- 비밀 칸(`token_hash`·`pair_code_hash`) — 전역 toJSON 제거 이름에 맞추고, panel·목록 응답은 화이트리스트 · `health-check --category=secrets` 1건 추가.
+- 비밀 칸(`token_hash`·`pair_code_hash`) — 전역 toJSON 제거 이름에 맞추고, panel·목록 응답은 화이트리스트 · 검사는 스테이징 시험 «목록 원문에 열쇠·해시·공개 id 없음»(check-stage5-api)이 맡는다(health-check 는 개발 서버 대상이라 꺼진 기능을 못 잰다 — 운영 켜기 때 secrets 1건 더함).
 
 ### 2-6. 반복 확인 — 5단계에서는 켜지 않는다 (Fable B6 · 해석)
 - 지금 회차에 «무엇을 할지»(고정 틀 일감)가 없다 — 빈 대기열 확인은 직원 구독 사용량만 쓴다. 그리고 «사람 없이 예약 실행» 은 Anthropic 요청 2번의 답이 갈리는 곳이다.
@@ -150,3 +150,9 @@ claude -p "<고정 지시문>" --output-format stream-json --verbose --no-sessio
 2. 스테이징 시험 T5-1~8·10 + 가짜 프로그램(Node — 실제 프로그램과 같은 계약 모듈을 씀).
 3. 프로그램 `cue-launcher/`(계약 모듈 · 실행 줄 · 런타임 검사 · 메뉴바) → T5-9(이 서버 실제 claude).
 4. Fable 완료 검증(마지막 1번) → Irene Mac T40(맥 빌드 = codemagic · 서명은 Irene 할 일) .
+
+## 7. 완료 검증 기록 (2026-12-20)
+
+- Fable 1차 **FAIL** — 차단 1: `middleware/auth.js` 가 `Bearer pqcl_…` 머리에 플래그와 무관하게 감사 행을 썼다(«꺼지면 기존 길 DB 0» 위반 · 골든은 그 머리를 안 보내 못 잡음). → 감사를 빼고 401 만. OFF 골든에 «pqcl_ 머리 → audit_logs 증가 0» 검사를 더함.
+- 같이 고친 비차단: 짝짓기 실패 경보 = 메일이 아니라 종(§2-2 ②) · 허용 목록 0 이면 프로그램 문도 없는 주소와 같은 404(`next('router')`) · 확인 기한 지난 pending 은 목록에서 뺌 · 프로그램 결과 분류는 성공을 먼저(일감 글의 «/login» 으로 실패 판정 안 함) · 짝 해제 직후 트레이 문구 null 방지 · 열쇠 머리 표기 Bearer 로 문서 맞춤.
+- 남김(켜기 전 정리): «Cue 연결 다시 이은 뒤 깨움»(§2-4) — 지금은 짝 확인 때만 · 즉시 ack 뒤 프로그램이 죽으면 잡지 않은 일감은 다음 깨움까지 섬(프로그램 시작 때 한 번 확인으로 닫을 것) · `useEscapeStack` 탭 복귀 때 순서(코드 추론, 실측 없음).

@@ -227,7 +227,8 @@ const lrow = (id) => q1('SELECT * FROM cue_agent_launchers WHERE id=?', [id]);
     ok('T5-2 대조군: 사람 토큰 소켓은 붙음', res2 === 'connected', res2);
   }
   const audit = await q1("SELECT COUNT(*) n FROM audit_logs WHERE action='auth.cue_launcher_token_rejected' AND created_at > NOW() - INTERVAL 5 MINUTE");
-  ok('T5-2 사람 문에 들이민 프로그램 열쇠 감사 줄', Number(audit.n) >= 3, String(audit.n));
+  // 감사 행을 쓰지 않는다 — 무인증 요청이 DB 에 행을 쌓는 길이 된다(Fable 12-20 FAIL 차단 1 · 꺼진 쪽은 check-stage5-off 가 잰다)
+  ok('T5-2 사람 문에 들이민 프로그램 열쇠 = DB 쓰기 0(감사 줄 없음)', Number(audit.n) === 0, String(audit.n));
 
   // ═══ T5-7 묶기 (뒤 시험이 기기를 쓴다) ═══
   const H = (pub) => ({ 'X-PlanQ-Launcher': pub });

@@ -66,9 +66,11 @@ const MISMATCH_RE = /cue_launcher_workspace_mismatch/;
 function classifyEnd({ initOk, exitCode, resultEvent, stderrTail, sawText }) {
   const text = `${resultEvent ? JSON.stringify(resultEvent) : ''}\n${stderrTail || ''}\n${sawText || ''}`;
   if (MISMATCH_RE.test(text)) return 'workspace_mismatch';
-  if (LOGIN_RE.test(text)) return 'login_required';
+  // 성공이 먼저 — 일감 본문(sawText)에 «/login» 같은 글이 있어도 성공은 성공(Fable 12-20 비차단 4)
+  if (initOk && resultEvent && resultEvent.subtype === 'success' && !resultEvent.is_error) return 'ok';
+  // 로그인 판정은 끝 결과 줄·stderr 에서만 본다(일감 글이 섞이는 sawText 제외)
+  if (LOGIN_RE.test(`${resultEvent ? JSON.stringify(resultEvent) : ''}\n${stderrTail || ''}`)) return 'login_required';
   if (!initOk) return 'other';
-  if (resultEvent && resultEvent.subtype === 'success' && !resultEvent.is_error) return 'ok';
   if (exitCode === 0 && !resultEvent) return 'other';
   return 'other';
 }

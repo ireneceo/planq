@@ -70,7 +70,8 @@ function stateText() {
   const t = T();
   if (!loadToken()) return t.state.unpaired;
   if (localState && t.state[localState]) return t.state[localState];
-  return t.state[agent ? agent.state : 'offline'] || agent.state;
+  const st = agent ? agent.state : 'offline';
+  return t.state[st] || st;
 }
 
 function refreshMenu() {
