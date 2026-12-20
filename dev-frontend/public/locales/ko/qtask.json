@@ -696,9 +696,23 @@
       "lastEvent": {
         "executed": "실행 완료",
         "failed": "실행 실패",
-        "skipped": "건너뜀"
+        "skipped": "건너뜀",
+        "denied": "진행하지 못함",
+        "skipped_limit": "한도 초과로 건너뜀",
+        "transition_blocked": "결과를 올리지 못함"
       },
-      "rerunError": "재실행 실패: {{reason}}"
+      "rerunError": "재실행 실패: {{reason}}",
+      "kindPending": "Cue 가 아직 진행하지 못함",
+      "reason": {
+        "principal": "요청한 사람이 워크스페이스에 없거나 이 업무를 볼 수 없어요. 요청자나 담당자를 바꿔 주세요.",
+        "limit": "이번 달 Cue 사용 한도에 도달했어요.",
+        "no_content": "요약할 내용이 없어요. 설명이나 본문을 채우고 다시 실행해 주세요.",
+        "no_conversation": "참고할 대화가 없어요.",
+        "conversation_access": "요청한 사람이 볼 수 없는 대화예요.",
+        "temporary": "일시적인 문제예요. 다시 실행해 주세요.",
+        "closed": "업무가 이미 닫혀 결과를 올리지 않았어요.",
+        "none": "Cue 가 맡은 업무가 아니에요."
+      }
     },
     "chip": {
       "fromLabel": "{{name}}에게 요청받음",

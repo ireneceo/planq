@@ -2099,7 +2099,9 @@ router.get('/:id/detail', authenticateToken, async (req, res, next) => {
     } catch { json.latest_estimation_source = null; }
 
     // ─── 사이클 P8.1 — Cue 결과 메타 (출처 resolve + 최근 실행 이벤트) ───
-    if (task.cue_kind) {
+    //   2026-12-20 — Cue 가 진행하지 못한 업무(권한 거부는 cue_kind 를 세우기 전에 끝난다)도 패널이 떠야 사유가 보인다.
+    //   고객 응답에서는 utils/taskClientView 가 cue_meta 를 통째로 걷어낸다.
+    if (task.cue_kind || await isCueAssigned(task)) {
       json.cue_meta = await buildCueMeta(task, req.user.id);
     }
 
@@ -2185,9 +2187,31 @@ router.get('/:id/detail', authenticateToken, async (req, res, next) => {
   } catch (err) { next(err); }
 });
 
-// ─── 헬퍼: Cue task 메타 빌드 (cue_kind 없으면 호출하지 않음) ───
+async function isCueAssigned(task) {
+  if (!task.assignee_id) return false;
+  const biz = await Business.findByPk(task.business_id, { attributes: ['cue_user_id'] }).catch(() => null);
+  return !!biz?.cue_user_id && Number(biz.cue_user_id) === Number(task.assignee_id);
+}
+
+// ─── 헬퍼: Cue task 메타 빌드 (cue_kind 가 있거나 담당이 Cue 일 때) ───
 //  - sources: cue_context_ref 안의 ID 들을 라벨/링크로 resolve
 //  - last_event: AuditLog 최근 cue.task_* 이벤트
+const CUE_EVENT_ACTIONS = ['cue.task_executed', 'cue.task_failed', 'cue.task_skipped', 'cue.task_denied', 'cue.task_skipped_limit', 'cue.task_transition_blocked'];
+function cueEventView(log) {
+  const { groupOf, safeReasonCode } = require('../services/cueTaskNotice');
+  let v = log.new_value;
+  if (typeof v === 'string') { try { v = JSON.parse(v); } catch { v = null; } }
+  let reason = null;
+  if (log.action === 'cue.task_failed') reason = 'execution_failed';
+  else if (log.action === 'cue.task_skipped_limit') reason = 'usage_limit_exceeded';
+  else if (log.action !== 'cue.task_executed') reason = (v && typeof v.reason === 'string') ? v.reason : null;
+  return {
+    action: log.action,
+    at: log.created_at,
+    reason_code: reason ? safeReasonCode(reason) : null,
+    group: reason ? groupOf(reason) : null,
+  };
+}
 async function buildCueMeta(task, viewerId) {
   const { Conversation, Post, KbDocument, AuditLog } = require('../models');
   const ref = task.cue_context_ref || {};
@@ -2226,9 +2250,9 @@ async function buildCueMeta(task, viewerId) {
     where: {
       target_type: 'Task',
       target_id: task.id,
-      action: { [Op.in]: ['cue.task_executed', 'cue.task_failed', 'cue.task_skipped'] },
+      action: { [Op.in]: CUE_EVENT_ACTIONS },
     },
-    order: [['created_at', 'DESC']],
+    order: [['created_at', 'DESC'], ['id', 'DESC']],
     attributes: ['action', 'new_value', 'created_at'],
   }).catch(() => null);
 
@@ -2236,11 +2260,9 @@ async function buildCueMeta(task, viewerId) {
     kind: task.cue_kind,
     context_ref: ref,
     sources,
-    last_event: lastLog ? {
-      action: lastLog.action,
-      at: lastLog.created_at,
-      detail: lastLog.new_value || null,
-    } : null,
+    // ★ detail 원문(new_value)을 내보내지 않는다 — cue.task_failed 의 error 는 서버 예외 문장이다(2026-12-20 Fable).
+    //   사유 코드는 화이트리스트(services/cueTaskNotice.GROUPS)만, 묶음은 늘 — 화면은 묶음 키로 문구를 고른다.
+    last_event: lastLog ? cueEventView(lastLog) : null,
   };
 }
 
@@ -2283,7 +2305,8 @@ router.post('/:id/cue/rerun', authenticateToken, async (req, res, next) => { // 
   try {
     const task = await Task.findByPk(req.params.id);
     if (!task) return errorResponse(res, 'task_not_found', 404);
-    if (!task.cue_kind) return errorResponse(res, 'not_a_cue_task', 400);
+    // 2026-12-20 — 권한 거부로 cue_kind 가 비어 있는 업무도 요청자를 고친 뒤 다시 실행할 수 있게: 판정은 «담당이 Cue 인가»
+    if (!task.cue_kind && !(await isCueAssigned(task))) return errorResponse(res, 'not_a_cue_task', 400);
 
     // 워크스페이스 멤버 이상만 재실행 가능 (Cue 결과는 내부 작업)
     const scope = await getUserScope(req.user.id, task.business_id, req.user.platform_role);
@@ -2292,9 +2315,13 @@ router.post('/:id/cue/rerun', authenticateToken, async (req, res, next) => { // 
     }
 
     const { executeForTask } = require('../services/cue_task_executor');
-    const result = await executeForTask(task.id, { triggeredBy: req.user.id });
+    // silent — 화면이 422 사유를 바로 보여 주므로 진행 못 함 알림은 내지 않는다(감사·패널은 남는다)
+    const result = await executeForTask(task.id, { triggeredBy: req.user.id, silent: true });
     if (!result.ok) {
-      return errorResponse(res, result.reason || 'cue_execution_failed', 422);
+      // 사유 코드(화이트리스트)와 묶음을 같이 — 화면이 묶음 키로 문구를 고른다(err.message 는 싣지 않는다)
+      const { groupOf, safeReasonCode } = require('../services/cueTaskNotice');
+      const reason = result.reason || 'execution_failed';
+      return res.status(422).json({ success: false, message: safeReasonCode(reason) || 'cue_execution_failed', reason_code: safeReasonCode(reason), group: groupOf(reason) });
     }
     const refreshed = await Task.findByPk(task.id);
     const json = refreshed.toJSON();

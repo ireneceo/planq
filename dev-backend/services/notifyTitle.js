@@ -84,6 +84,8 @@ const ACTIONS = {
   // 긴급 업무요청 — 제목 앞 «[긴급]» 은 services/urgentTaskNotify 가 붙인다(행위 문구에 또 넣으면 두 번 읽힌다)
   task_urgent_request: { ko: '업무 요청', en: 'Task request' },
   task_comment_mention: { ko: '댓글 멘션', en: 'Mentioned in a comment' },
+  // Cue 에게 맡긴 업무를 Cue 가 진행하지 못함(services/cueTaskNotice · 2026-12-20)
+  task_cue_stalled: { ko: 'Cue 가 진행하지 못함', en: "Cue couldn't run" },
   // Q docs / 공유
   doc_comment: { ko: '새 댓글', en: 'New comment' },
   doc_comment_mention: { ko: '댓글 멘션', en: 'Mentioned in a comment' },

@@ -19,6 +19,8 @@ const { Task, Business, Message, Conversation, User, AuditLog } = require('../mo
 const { writeAudit } = require('./auditService');
 const { getUserScope, canAccessConversation, canAccessTask, kbDocumentsListWhereByLevel } = require('../middleware/access_scope');
 const { submitForReview } = require('./taskTransition');
+// 진행하지 못하고 끝날 때 맡긴 쪽에 알린다 — 호출부 다섯 곳이 아니라 여기 한 곳(2026-12-20 · docs/CUE_TASK_STALL_NOTICE_DESIGN.md)
+const { reportStall } = require('./cueTaskNotice');
 
 // LLM 호출 — 게이트웨이(services/llm.js) 경유. 반환값에 token usage 포함 (cue_usage recordUsage 용).
 //   이 호출부는 실패를 삼키지 않는다 — Cue 가 업무를 "했다" 고 빈 결과를 남기면 안 된다 (옛 동작: throw).
@@ -229,6 +231,7 @@ async function executeForTaskInner(taskId, opts = {}) {
   // opts.revisionNote  — revision_requested 시 사용자 피드백 (system prompt 에 포함)
   // opts.commentNote   — task 댓글에서 트리거된 경우 댓글 본문
   // opts.triggeredBy   — 이번 실행을 유발한 사람 (감사 기록용. 권한 주체가 아님 — 권한은 위임자 기준)
+  // opts.silent        — 진행 못 함 알림을 내지 않는다(화면이 결과를 바로 보여 주는 [다시 실행] 문)
   const task = await Task.findByPk(taskId);
   if (!task) return { ok: false, reason: 'task_not_found' };
 
@@ -240,6 +243,9 @@ async function executeForTaskInner(taskId, opts = {}) {
   // Cue 에이전트(내 PC) 일감이 이 업무에 살아 있으면 서버 Cue 는 돌지 않는다(docs/cue-agent §2-3 · env 없으면 조회 0)
   if (await require('./cueAgent/hooks').shouldSkipServerCue(task.id, task.business_id)) return { ok: false, reason: 'agent_job_active' };
   const cueUserId = biz.cue_user_id;
+  const stall = (reason, principalId = null) => reportStall({
+    task, reason, triggeredBy: opts.triggeredBy || null, principalId, cueUserId, silent: !!opts.silent,
+  });
 
   // ★ 권한 주체 확보 — 실패 시 실행 자체를 거부 (fail-closed)
   const principal = await resolvePrincipal(task);
@@ -248,6 +254,7 @@ async function executeForTaskInner(taskId, opts = {}) {
       task, cueUserId, actingForUserId: null,
       action: 'cue.task_denied', value: { reason: principal.reason },
     });
+    await stall(principal.reason, null);
     return { ok: false, reason: principal.reason };
   }
   const ctx = { principalId: principal.principalId, scope: principal.scope };
@@ -270,6 +277,7 @@ async function executeForTaskInner(taskId, opts = {}) {
         action: 'cue.task_skipped_limit',
         value: { reason: 'usage_limit_exceeded', total: usage.total, limit: usage.limit },
       });
+      await stall('usage_limit_exceeded', ctx.principalId);
       return { ok: false, reason: 'usage_limit_exceeded', usage };
     }
   } catch { /* checkUsageLimit 실패 시 통과 (best-effort) */ }
@@ -282,6 +290,8 @@ async function executeForTaskInner(taskId, opts = {}) {
       case 'categorize':  result = await execCategorize(task, ctx, opts); break;
       case 'research':    result = await execResearch(task, ctx, opts); break;
       default:
+        await audit({ task, cueUserId, actingForUserId: ctx.principalId, action: 'cue.task_skipped', value: { reason: 'unknown_kind' } });
+        await stall('unknown_kind', ctx.principalId);
         return { ok: false, reason: 'unknown_kind' };
     }
   } catch (err) {
@@ -290,6 +300,7 @@ async function executeForTaskInner(taskId, opts = {}) {
       task, cueUserId, actingForUserId: ctx.principalId,
       action: 'cue.task_failed', value: { error: err.message.slice(0, 500) },
     });
+    await stall('execution_failed', ctx.principalId);
     return { ok: false, reason: 'execution_failed', error: err.message };
   }
 
@@ -298,6 +309,7 @@ async function executeForTaskInner(taskId, opts = {}) {
       task, cueUserId, actingForUserId: ctx.principalId,
       action: 'cue.task_skipped', value: { reason: result.reason },
     });
+    await stall(result.reason, ctx.principalId);
     return result;
   }
 
@@ -331,6 +343,7 @@ async function executeForTaskInner(taskId, opts = {}) {
     // 백업을 못 남기면 덮지 않는다 — 되돌릴 길 없는 덮어쓰기가 이 수정의 이유다.
     console.warn('[cue_task_executor] pre-run backup failed', e.message);
     await audit({ task, cueUserId, actingForUserId: ctx.principalId, action: 'cue.task_skipped', value: { reason: 'backup_failed' } });
+    await stall('backup_failed', ctx.principalId);
     return { ok: false, reason: 'backup_failed' };
   }
   const transition = await submitForReview({
@@ -348,6 +361,7 @@ async function executeForTaskInner(taskId, opts = {}) {
       task, cueUserId, actingForUserId: ctx.principalId,
       action: 'cue.task_transition_blocked', value: { reason: transition.reason },
     });
+    await stall(transition.reason, ctx.principalId);
     return { ok: false, reason: transition.reason };
   }
 

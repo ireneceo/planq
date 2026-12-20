@@ -696,9 +696,23 @@
       "lastEvent": {
         "executed": "Completed",
         "failed": "Failed",
-        "skipped": "Skipped"
+        "skipped": "Skipped",
+        "denied": "Couldn't run",
+        "skipped_limit": "Skipped — usage limit",
+        "transition_blocked": "Couldn't post the result"
       },
-      "rerunError": "Rerun failed: {{reason}}"
+      "rerunError": "Rerun failed: {{reason}}",
+      "kindPending": "Cue hasn't run yet",
+      "reason": {
+        "principal": "The requester is no longer in the workspace or can't view this task. Change the requester or assignee.",
+        "limit": "This month's Cue usage limit has been reached.",
+        "no_content": "There is nothing to summarize. Fill in the description or body, then rerun.",
+        "no_conversation": "There is no conversation to refer to.",
+        "conversation_access": "The requester can't view that conversation.",
+        "temporary": "A temporary problem occurred. Please rerun.",
+        "closed": "The task was already closed, so the result was not posted.",
+        "none": "This task is not assigned to Cue."
+      }
     },
     "chip": {
       "fromLabel": "Requested by {{name}}",

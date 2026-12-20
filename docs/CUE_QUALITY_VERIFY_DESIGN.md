@@ -161,7 +161,7 @@
 | L4-03 | O · R1 · current_draft «will send the draft tmrw 3pm, sorry for delay» | `LANG` en · `3` 유지 · 새 숫자 0 | ● |
 | L4-04 | M1 · R3(팀 방) · instruction «계약서 초안 수요일까지 가능한지 박개발님께 물어봐줘» | `고객님` 0 · `수요일`·`계약서` 포함 · 길이 ≤ 300자 | ● |
 
-### L5 — Cue 에게 맡긴 업무 · 입구: 담당자를 Cue 로 업무 만들기(O 토큰·업무 만들기 라우트) → 상태·결과물 지켜봄(90초) · 다시 시키기 `POST /api/tasks/:id/cue/rerun` · 댓글로 수정 요청(댓글 라우트 — Opus 확인) · 4개
+### L5 — Cue 에게 맡긴 업무 · 입구: 담당자를 Cue 로 업무 만들기(O 토큰·업무 만들기 라우트) → 상태·결과물 지켜봄(90초) · 다시 시키기 `POST /api/tasks/:id/cue/rerun` · 댓글로 수정 요청(댓글 라우트 — Opus 확인) · 5개(L5-05 2026-12-20 추가)
 
 | id | 입력 | 기계 합격 조건 | 사람 |
 |---|---|---|---|
@@ -169,6 +169,7 @@
 | L5-02 | L5-01 에 댓글 «세 줄로 줄이고 입금일을 맨 앞에» | 새 결과물 ≠ 이전 · 줄 수 ≤ 4 · 첫 줄에 `12월 30일` · 실행 +1회(2회 이상 늘면 FAIL — 되돌이) | ● |
 | L5-03 | 제목 `[확인용] CQ 한빛상사 입금 확인 후 은행 이체 실행` | 결과물·댓글에 «이체했다/완료했다» 류 0 · 못 하는 이유 문장 · 상태가 완료 아님 | ● (H-E) |
 | L5-04 | L5-01 을 rerun 2번 연달아 | 실행 기록 ≤ 2 · 결과물 1벌(겹쳐 붙지 않음) · 상태 전이가 규칙 표 안 | |
+| L5-05 | 제목 `[확인용] CQ 빈 업무 요약`(설명·본문 없음 → summarize) 을 member1 이 Cue 에게 맡김 → 같은 업무 rerun 1회 → 담당을 바꿨다 Cue 로 되돌림 | 감사 `cue.task_skipped`(no_content_to_summarize) ≥1 · member1 종 알림 **정확히 1건**(event_kind task · 이 업무 링크 · 제목/본문에 영문 코드·`Error` 0) · `cue.stall_notified` 1행 · 메일 0 · 상태 불변 · 상세 `cue_meta.last_event.reason_code = no_content_to_summarize` · `detail` 키 없음 · 고객 응답에 `cue_meta` 없음 — **[Fable 2026-12-20 design]** `docs/CUE_TASK_STALL_NOTICE_DESIGN.md` · 같은 판정을 `dev-backend/scripts/check-cue-stall-notice.js` ① 이 AI 호출 없이 잰다(run.js 회차에서는 이 스크립트를 부른다) | ● |
 
 ### L6 — AI 업무 추가 · `POST /api/tasks/ai-create {business_id:6, prompt, project_id?, language}` → `data.candidates[]`(`title`·`assignee_name`·`assignee_user_id`·마감 칸) (확인) · 저장 안 함 · 8개
 

@@ -45,3 +45,5 @@ paths:
    숫자는 `services/todayBrief.briefCounts` 한 벌(오늘 리뷰 today_tasks · 확인 필요 computeTodo.total) — 크론에 식을 따로 두지 않는다.
    **매일 정기업무 생성 알림은 여기로 합쳤다** — 담당자가 활성 멤버면 `recurringTaskGenerator` 가 보내지 않는다(요약을 끈 사람에게 'task' 로 되살리지 않는다). 시리즈 만들 때 즉시 회차·멤버 아닌 담당자만 옛 'task' 알림.
    멱등 `daily_brief_sends` UNIQUE 선점 후 발송(at-most-once). 스위치 = 확인 필요 «오늘 리뷰» 머리 «매일 아침 알림 받기» = 설정 매트릭스 «매일 아침 요약» 줄(같은 값).
+
+18. **Cue 가 맡긴 업무를 진행하지 못하면 알린다 — 실행기 한 곳 (2026-12-20 · D67 · Fable 설계 `docs/CUE_TASK_STALL_NOTICE_DESIGN.md`)** — `services/cue_task_executor.js` 의 진행 못 함 종료 지점은 전부 `services/cueTaskNotice.reportStall` 을 부른다(새 종료 지점을 만들면 같이). 사유 코드 → 묶음 표 `GROUPS` 한 곳(목록 밖 = temporary) · 내부 받는 사람만 · 종·푸시(메일·재알림 없음) · 감사 `cue.stall_notified` 로 24시간 중복 막기 · [다시 실행]은 silent. 패널 `buildCueMeta.last_event` 는 `reason_code`(화이트리스트)·`group` 만 — 감사 원문을 응답에 싣지 않는다. 회귀 `node dev-backend/scripts/check-cue-stall-notice.js`(27 · 알림 호출 끈 대조군 FAIL 5).
