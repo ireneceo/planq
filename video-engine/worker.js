@@ -264,6 +264,7 @@ if (require.main === module) {
   const i = process.argv.indexOf('--enqueue');
   if (i > 0) { const j = enqueue(process.argv[i + 1], JSON.parse(process.argv[i + 2] || '{}')); console.log(j.id); }
   else if (process.argv.includes('--remote')) remoteLoop({ once: process.argv.includes('--once') }).then(() => process.exit(0)).catch((e) => { console.error(e); process.exit(1); });
-  else loop({ once: process.argv.includes('--once') }).catch((e) => { console.error(e); process.exit(1); });
+  // --once 는 대기열이 비면 끝 — DB·타이머 손잡이가 남아 스스로 안 끝나던 것(2026-12-20 렌더 뒤 1시간 넘게 남음) → 명시 종료
+  else loop({ once: process.argv.includes('--once') }).then(() => { if (process.argv.includes('--once')) process.exit(0); }).catch((e) => { console.error(e); process.exit(1); });
 }
 module.exports = { runJob, enqueue, claim, recoverStale, runOne, produce, applyOverrides, runRemoteOne };
