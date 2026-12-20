@@ -206,3 +206,6 @@
   «y» 일 때만 · 먼저 목록을 읽어 못 읽으면 아무것도 안 보냄 · 이미 있는 이름·언어 건너뜀. 이름은 `planq_<양식>_v1` → 통과 뒤 `templates` 에 그 이름을 넣는다. 기본 Graph 버전 v21.0 → v23.0.
 - **12-20 결과**: Irene 가 메시징 계정 IreneKim › 사람 › planqbot 전체 액세스 → `check` 양식 목록 조회 성공(hello_world). 운영 `submit` = **신청 18 · 실패 0** — `planq_verify_v1` ko·en 즉시 APPROVED(AUTHENTICATION) · 나머지 8종 ko·en 16개 PENDING(UTILITY). 토큰 재생성 불필요.
   다음: 16개 통과 확인(`check`) → Irene 가 서버 창에서 `templates`(운영)에 `planq_<양식>_v1` 9개 입력(generic 이 들어가야 채널 켜짐) · 반려·MARKETING 재분류 나오면 문구 고쳐 `_v2` 로 다시 신청. 결제 수단·시험 1통은 크레딧 S3.
+- **12-20 17:18 심사 결과**: 18개 전부 APPROVED(UTILITY 16 · AUTHENTICATION 2 — 광고성 재분류 0 · 반려 0). 표시 이름은 아직 PENDING_REVIEW.
+  **운영 .env 에 양식 이름은 아직 넣지 않는다** — generic·verify 가 들어가면 운영 설정›알림 «번호 연결» 이 열리는데, Meta 결제 수단이 없으면 인증번호(유료 인증 양식)가 안 가 «연결하기» 가 실패한다. 양식 이름 넣기 = S3 결제 수단 등록과 같은 날(정책 6).
+  `templates` 모드: Enter = `planq_<양식>_v1` · `-` = 건너뜀 · 결제 수단 먼저라는 경고 줄(임시 .env 시험: 8/9 입력·건너뜀 1 확인).

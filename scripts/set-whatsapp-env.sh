@@ -168,10 +168,13 @@ keys)
   apply_env ;;
 templates)
   echo "▶ 심사 통과한 WhatsApp 양식 이름을 ${TARGET} 서버(.env)에 넣습니다. (WhatsApp 관리자 > 메시지 템플릿 > 이름)"
-  echo "  아직 통과 안 한 양식은 Enter 로 건너뜁니다. 한 이름에 언어 ko 와 en 두 가지로 심사받으세요(en_US 아님 — 서버가 ko/en 으로 보냅니다)."
+  echo "  Enter = submit 으로 신청한 이름(planq_<양식>_v1) · 건너뛰려면 - 입력. 언어는 ko·en 두 가지가 통과해 있어야 합니다(서버가 ko/en 으로 보냄)."
+  echo "  ★ generic·verify 가 들어가면 그 서버에서 «번호 연결» 이 열립니다 — Meta 결제 수단 등록 뒤에 넣으세요(없으면 인증번호가 안 갑니다)."
   for c in "${CODES[@]}"; do
-    read -r -p "  ${LABEL[$c]} [$c]: " V
-    [ -n "$V" ] && add_pair "WA_TPL_$(echo "$c" | tr '[:lower:]' '[:upper:]')" "$V"
+    read -r -p "  ${LABEL[$c]} [Enter = planq_${c}_v1]: " V
+    V="${V:-planq_${c}_v1}"
+    [ "$V" = "-" ] && continue
+    add_pair "WA_TPL_$(echo "$c" | tr '[:lower:]' '[:upper:]')" "$V"
   done
   unset V
   apply_env ;;
