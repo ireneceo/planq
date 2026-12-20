@@ -59,7 +59,8 @@ case "${1:-}" in
     gunzip -c "$DATA/dev-snapshot.sql.gz" | mysql --defaults-extra-file="$C" "$SDB"
     make_env 3013 "$DATA/env.scrub"
     (cd "$BR/dev-backend" && DOTENV_CONFIG_PATH="$DATA/env.scrub" node -r dotenv/config scripts/cue-staging/scrub.js)
-    (cd "$BR/dev-backend" && DOTENV_CONFIG_PATH="$DATA/env.scrub" node -r dotenv/config scripts/migrate-cue-agent.js) ;;
+    (cd "$BR/dev-backend" && DOTENV_CONFIG_PATH="$DATA/env.scrub" node -r dotenv/config scripts/migrate-cue-agent.js)
+    touch "$DATA/fresh" ;;   # 골든 read/write 는 이 표지를 한 번 쓰고 지운다 — restore 없이 두 번 재면 읽기 부작용(열어봄 표시)이 차이로 나온다
   start)      # start branch|base [KEY=VAL …]  (Cue 켜기: CUE_AGENT_ENABLED=1 CUE_AGENT_WORKSPACE_IDS=6)
     who=${2:?branch|base|mcp}; shift 2
     if [ "$who" = mcp ]; then

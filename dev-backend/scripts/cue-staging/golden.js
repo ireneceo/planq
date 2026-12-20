@@ -47,6 +47,26 @@ function norm(v, key = '') {
   return v;
 }
 
+// 판매 «다음 행동» 은 마지막 연락 시각이 비어 동률이면 LIMIT 경계에서 어느 고객이 들어갈지 정해지지 않는다
+//   (services/todo/saleBucket — ORDER BY last_touch_at ASC LIMIT 120 · Fable 3단계 비차단 5). 그 항목만 «개수» 로 비교한다.
+function foldTies(v) {
+  if (Array.isArray(v)) {
+    const tie = v.filter((x) => x && typeof x.id === 'string' && /^sale-\d+-next-action$/.test(x.id));
+    const rest = v.filter((x) => !tie.includes(x)).map(foldTies);
+    return tie.length ? [...rest, { sale_next_action_count: tie.length }] : rest;
+  }
+  if (v && typeof v === 'object') { const o = {}; for (const k of Object.keys(v)) o[k] = foldTies(v[k]); return o; }
+  return v;
+}
+
+// 같은 사본에서만 잰다 — restore 가 남긴 표지를 한 번 쓰고 지운다
+function takeFresh() {
+  const path = require('path'); const fs = require('fs');
+  const f = path.join(path.dirname(process.env.DOTENV_CONFIG_PATH || '.'), 'fresh');
+  if (!fs.existsSync(f)) throw new Error('restore 직후가 아니다 — scripts/cue-staging.sh restore 를 먼저(같은 사본이 아니면 읽기 부작용이 차이로 나온다)');
+  fs.unlinkSync(f);
+}
+
 async function readPlan(base) {
   const out = [];
   const sessions = [['owner', 6], ['member1', 6], ['member2', 6], ['client', 6], ['owner', 7]];
@@ -63,7 +83,7 @@ async function readPlan(base) {
     for (const p of paths) {
       const r = await call(base, tok, 'GET', p, null, ws);
       seen[p] = r;
-      out.push({ who, ws, method: 'GET', path: p, status: r.status, body: norm(r.body) });
+      out.push({ who, ws, method: 'GET', path: p, status: r.status, body: norm(p === '/api/dashboard/todo' ? foldTies(r.body) : r.body) });
     }
     // 목록에서 이어지는 상세(같은 사본이라 양쪽 id 가 같다)
     const tasks = (seen[`/api/tasks/by-business/${ws}`].body?.data || []).slice(0, 4);
@@ -157,6 +177,7 @@ function diff(a, b) {
   const [mode, x, y] = process.argv.slice(2);
   if (mode === 'diff') process.exit(diff(x, y) ? 1 : 0);
   const base = x;
+  if (mode === 'read') takeFresh();   // 쓰기 재생은 같은 사본에서 읽기 뒤에 이어 돈다(기준·브랜치 같은 순서)
   const data = mode === 'read' ? await readPlan(base) : mode === 'write' ? await writePlan(base) : null;
   if (!data) throw new Error('read|write|diff');
   fs.writeFileSync(y, JSON.stringify(data, null, 1));
