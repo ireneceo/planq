@@ -47,7 +47,7 @@
 - 설계 `docs/MAIL_VIEWER_LIST_DESIGN.md`(Fable): B 플랫폼 관리자=그 워크스페이스 멤버면 보통 사용자(/api/admin·비멤버 워크스페이스는 그대로) → A 메일함 viewer_mode all/list + email_account_viewers · services/mailViewers.js 한 곳 · 옛 메일함 «모든 멤버» 유지 · 명단 밖은 대표도 닫힘 · 알림·읽음 n/m·첨부 같은 판정. 단계 B1·B2·A1~A4, 단계마다 /fable-검증.
 - 답이 오면: «권고대로» → B1부터 구현(DECISIONS D61·D62 추가) · 다르게 → 설계 «Irene 고를 것» 3개 중 바뀐 것 반영.
 
-**마지막 업데이트:** 2026-12-19 UTC (방 b7c8b9b5 — 업무 목록 요청 확인·확인요청 D63 + 개발완료)
+**마지막 업데이트:** 2026-12-20 UTC (방 72758eb8 — Claude 디렉터리 제출 뒤 이의 신청 답 기다림) · 그 전: 2026-12-19 UTC (방 b7c8b9b5 — 업무 목록 요청 확인·확인요청 D63 + 개발완료)
 
 ### ✅ 완료: 업무 목록 앞자리 «요청 확인 체크 · 행에서 확인요청 · 진행 없이 확인요청» (방 b7c8b9b5 · 2026-12-19 · [Opus] · Irene «권고대로»(A) · Fable 설계 · D63)
 - 설계 `docs/TASK_ROW_QUICK_REVIEW_DESIGN.md` · 판정 한 곳 `popoutQuickAction.quickActionFor(…, ackPending)` · 작은 확인창 `SubmitReviewDialog` · `useRowSubmit`(상세가 열려 있으면 상세 칸으로) · 상세는 시작 전·진행대기에도 [확인 요청](보조). 백엔드 변경 0.
@@ -705,12 +705,20 @@
 - 카나리 `--suite qnoteprep` 가 Enter 대신 [넣기] 를 눌러 가림을 잰다(① 준비 · ② 데스크탑 옆 패널). 3폭 [넣기] 가림 0 · 1280 양성 대조(여백 제거) → 빨강. ②·①메모 항목은 sleep 타이밍으로 가끔 빨강(재실행 통과) — 기존 흔들림.
 - 운영 반영: 다음 배포 때.
 
-### 진행 중 — Cue 에이전트 5단계(연결 프로그램) 설계 (방 1f1999da · 2026-12-20 Irene «권고대로» — 3·4단계 main 합침 → 5단계)
+### ⏸ 답 기다림: 서버 디스크 꽉 참(100%) — MySQL 변경 기록(binlog) 확인·비우기 (방 1f1999da · 2026-12-20 · 상황판 act askmxvqwe68)
+- 무엇: 232GB 중 남은 1GB · du 로 보이는 것 109GB — 나머지는 내가 못 읽는 곳(/var/lib/mysql 등). binlog 켜짐·30일 보관·100MB 파일. 내 스테이징 restore(1GB 씩 · 12-15 부터 여러 번)가 쌓았을 가능성 큼 — 권한이 없어 확인 못 함.
+- 왜 Irene: sudo(DB 관리자). 명령 두 줄 = 크기 확인(읽기) → PURGE BINARY LOGS BEFORE NOW()-1일 + 보관 3일.
+- 답이 오면: df 확인 → 빌드(Esc 수정) → 화면 시험 check-stage5-ui → OFF 골든(base=cue-base f86da19e9 로 옮김) → Fable 완료 검증. 그 전까지 스테이징 restore 금지.
+### 진행 중 — Cue 에이전트 5단계(연결 프로그램) 구현 (방 1f1999da · 2026-12-20 Irene «권고대로» — 3·4단계 main 합침 → 5단계)
 - 3·4단계 main 합침(꺼진 채): 브랜치 main 위로 rebase(충돌 0) → fast-forward(cf83193dd · 이름 정리 0d… 포함, 푸시 안 함). 개발 DB 에 새 표 1개(cue_agent_candidate_marks — migrate-cue-agent, 다시 돌려 바꿀 것 0) · 개발 백엔드·MCP 재시작 online · Cue 주소 404(꺼짐).
   main 검사: 가드 98/99 → health-check 네이티브 팝업 오탐(cueAgentApi.confirm) → confirmResult 로 이름 바꿈 → health-check 110/110 · 빌드 error TS 0 · dev 브라우저(owner·member1, 5화면) Cue API·번역·화면 0 · /me cue_agent 없음 · 화면 오류 0 (실린 것은 236바이트 켜짐 판정 조각 하나).
 - 5단계 설계 초안 docs/cue-agent/STAGE5_DESIGN.md · Anthropic 요청 초안 docs/cue-agent/ANTHROPIC_CONFIRMATION_REQUEST.md (7b3185d7b · 문서만 main 에도).
 - [Fable] 설계 검토 DESIGN-FIX(차단 6) → 스파이크 실측(실행 줄 A/B/C/D · 머리 전달) → 설계 v2(9d47a71b6). 반복 확인(예약 실행)은 5단계에서 안 켬(해석 — Anthropic 답 뒤).
-- 이어갈 지점: 구현 — 설계 v2 §7 순서(서버 표·launcher 라우트·wake·MCP 머리 묶기·회수 훅·화면 → 스테이징 T5-1~8·10 + 가짜 프로그램 → cue-launcher/ → T5-9). Fable 완료 검증 1번 남음 · T40 은 Irene Mac.
+- 구현(브랜치 미커밋 → 커밋 예정): 서버 표 cue_agent_launchers · routes/cue_agent_launcher.js · launchers.js(짝·확인·wake·stop·wait·결과) · stopAll.js · MCP 머리 X-PlanQ-Launcher 로 등록 판정 · 회수 훅 · pqcl_ 열쇠는 사람 로그인·소켓·AI 연결 어디서도 거절. 화면 = 패널 «PC 에서 버튼으로 시작하기»(CueLauncherSection) + Cue 방 [지금 PC 에서 시작] · ko/en.
+  프로그램 cue-launcher/(Electron 메뉴바 · contract/runner/agent/findClaude · 키체인 저장) — 단위 시험 44/44(실행 줄·init 검사·결과 분류·중지 SIGKILL·고리). 고리 버그 하나 잡음: 하는 중 온 깨움을 ack 안 하면 서버에 쉬지 않고 묻는다 → 들은 순번은 바로 ack, 실행이 덮은 순번 따로.
+  자체 검증: 스테이징 T5 API 83/83 + 양성 대조군 · 3단계 회귀 86/86 · 가드 99/99(보안 기준표 2칸·감사 예외 이유 6) · 빌드 error TS 0. 스테이징 restore 에 migrate-mail-viewers 추가(덤프가 12-19 칸보다 오래됨).
+- 커밋 41d5760ad(브랜치 · 푸시 안 함). 회귀 2단계 95/95 · 3단계 86/86 · 4단계 64/64 · T5 API 83/83 · T5-9 실제 claude 12/12(커넥터가 init 뒤에 붙는 것 실측 → 실행 중 도구 이름 검사 추가) · 화면 3폭 짝짓기 27/27 → Esc 한 번에 패널째 닫힘 발견 → useEscapeStack 고침(빌드·재측정은 디스크 뒤).
+- 이어갈 지점: 디스크 해결 → 빌드 → check-stage5-ui(s5ui.sh) → golden.sh(OFF diff 0) → Fable 완료 검증(마지막 1번) → Irene 에게 5단계 main 합침 확인. T40 은 Irene Mac.
 ### Irene 할 일
 - Anthropic 에 Cue 연결 프로그램 서면 확인 요청 보내기 — 상황판 카드 todomxvo7b8y(외부 서비스 · 답 오기 전 운영 켜기·프로그램 공개 안 함).
 
@@ -936,7 +944,11 @@
 ### 🕓 Claude 디렉터리 제출 막힘 4건 고침 (방 72758eb8 · 2026-12-19 · [Opus] · Fable 안 씀 — 입력 칸 스키마 표기만, 검사 범위·권한 불변)
 - Irene 12-19 제출 시도 «Add a type to this parameter» 4건(search_tasks.due_to · create_task.start_date · create_project.end_date · reschedule_task.start_date) — 날짜 칸 zod 객체 재사용 → SDK 가 $ref 로 냄. 569b41987: `dateOnly()` 매번 새로 · 검사 `dev-backend/scripts/check-agent-tool-schema.js` + 가드 agentsurface.
 - 실측(dev MCP tools/list 실호출): 도구 72 · 매개변수 482 · type 없음 0 · $ref 0 · 제목 없음 0 · 4칸 모두 type string · search_tasks 날짜 인자 정상/«2026-12-1» 거절 · 양성 대조(옛 모양) 가드 FAIL · 전체 가드 95/96.
-### 나중에 — 다음 운영 배포 뒤 Claude 디렉터리 다시 제출
+### 나중에 — Claude 디렉터리 이의 신청 답 기다림 (2026-12-20)
+- 12-20 Irene 제출: 도구 72개 · 필수 수정 0(569b41987 반영 확인). 자동 판정 «변경 요청» = 슬러그/이름 `planq` 가 예약·타사 브랜드·유사 이름.
+- Irene 선택 = 이의 신청 → CASE-EA6A65AD(claude.ai/directory/manage/planq · «This isn't a violation» · planq.kr 자사 도메인 근거). **목록을 고치면 이의가 무효 — 손대지 않는다.**
+- 그때 할 일: 답이 오면 — 통과면 이 절 완료 / 거절이면 이름·슬러그 대안(예: `planq-work`)을 Irene 에게 묻기. Irene 할 일 카드 «Claude 디렉터리 이의 신청 답 확인»(12-23 뒤).
+### 나중에 — 다음 운영 배포 뒤 Claude 디렉터리 다시 제출 (이전 — 12-20 제출함)
 - Irene 할 일 카드 todomxmt7sdw(같은 카드 고쳐 올림) · 넣을 값 docs/CLAUDE_DIRECTORY_SUBMISSION.md 3절 · 그때 할 일: 결과 받아 반려 사유 고치기.
 
 ### 🕓 Claude 마켓플레이스(디렉터리) 등록 준비 (방 72758eb8 · 2026-12-14 · [Opus] · Fable 안 씀 — 도구 표시 정보·안내 문구만)

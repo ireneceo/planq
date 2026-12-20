@@ -60,6 +60,11 @@
 - 검사: `dev-backend/scripts/check-agent-tool-schema.js`(tools/list 와 같은 변환 — 모든 매개변수 type · $ref 0 · 제목·힌트 · 이름 64자) · 가드 agentsurface 가 부른다(옛 모양 되살리면 FAIL 확인).
 - «제안 4»(설명에 대상 API 문서 링크 — assign_task·create_mail_draft·create_project 등)는 선택. 우리 도구는 고정 기능이라 넣지 않았다 — 통과에 필요하면 그때 한 줄씩.
 
+## 3-2. 12-20 제출 결과
+- 제출함: 도구 72개 · 필수 수정 0. 자동 판정 «변경 요청» — 슬러그/이름 `planq` 가 예약·타사 브랜드·유사 이름이라는 것.
+- 이의 신청 CASE-EA6A65AD(planq.kr 자사 도메인·자사 서비스 근거). 답은 claude.ai/directory/manage/planq 사례 페이지. 이의 중 목록 수정 금지(무효).
+- 거절되면: 이름 «PlanQ» 는 두고 슬러그만 바꿀지(예: `planq-work`) Irene 결정.
+
 ## 4. 남은 것
 - 운영 반영(다음 배포) → Irene 이 제출 화면에서 위 값으로 제출(외부 화면이라 Irene 할 일 카드).
 - 제출 뒤 상태·반려 사유는 같은 화면. 문의 mcp-review@anthropic.com.
