@@ -8213,7 +8213,8 @@
 - 원인: macOS 26 은 옛 .icns 만 든 앱 아이콘을 회색 판(아이콘 감옥)에 줄여 넣는다. 12-07(17be111dd) 흰 둥근 사각형 PNG 도 .icns 라 회색 판이 한 겹 남음.
 - 고침 a4174a053: Icon Composer 묶음 `desktop/build/PlanQ.icon`(icon.json 흰 바탕 + Assets/q.png 투명 Q, make-mac-icon.js 가 iOS 아이콘에서 흰색 빼서 만듦) · build.js mac.icon=.icon(electron-builder 26.17 이 actool 로 Assets.car + icon.icns) · 빌드 뒤 [desktop-mac-icon] 확인(CFBundleIconName·Assets.car·icon.icns 없으면 실패) · codemagic desktop-mac `xcode: latest` + [actool] 버전 줄. icon-mac.png 삭제. 윈도우·트레이 icon.png 그대로. GitHub 푸시함.
 - 확인 못 함: 맥 빌드·실기기(서버에 actool 없음).
-### 나중에 — 직접 할 일 «Codemagic 에서 맥 앱 다시 만들고 새 dmg 를 맥에 설치하기»(todomxornd8e) · Irene «다 했어요» 뒤 · then 대로 결과 확인
+- ✅ 12-21 Irene 실기기 확인(Codemagic desktop-mac #6): 독 아이콘 회색 테두리 없음 — 끝. (같은 빌드에서 빨간 X = 창만 닫힘 fb#481 동작 확인)
+- 다음 할 일(다른 방): 맥 앱이 랜딩페이지로 열림 → Irene 가 «맥 앱 시작 화면 고치기» 방을 대기열에 넣음 · 그 뒤 새 맥 빌드 + app_mac_url 공개 + fb#481 답장. 구글 로그인 중 «번호 누르는» 화면 잠깐 떴다 사라짐 — 구글 번호 확인인지 앱 문제인지 미확인(그 방에서 같이 볼 것).
 
 ## 2026-12-15 방 5086f016 — 대표·관리자 열람 범위 정리 (Irene «멤버설정·나만보기 … 관리자 채팅 다 보이는데 괜찮아?» · Fable 설계 DESIGN-READY)
 - «특정 멤버» 자료(문서·파일·Q info·일정·업무)는 명단 밖 대표·관리자에게도 닫힘 — 목록·상세·쓰기·실시간·열람요청 승인. 예외: 서명 살아 있는 문서 · 볼 사람 0명 명단 자료(대표만).
