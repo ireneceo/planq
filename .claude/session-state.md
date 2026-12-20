@@ -1,6 +1,12 @@
 - ✅ 근태 통계 달력 보기 추가 (a51561409) — 화면 시험은 공용 mem-slot 고장(19:10)으로 못 돌림
 
 ## 현재 작업 상태
+### ✅ 맥 앱 시작 화면 = 로그인(랜딩 아님) (방 7a3d5559 · 2026-12-21 · [Opus] · Fable 안 씀 — 첫 주소·라우트 분기·링크 숨김, 공개 표면·권한 변화 없음 · 자체 검증)
+- 원인: 껍데기 `desktop/src/main.js` 가 `${APP_ORIGIN}/` 를 열었고, 웹 `/` 는 폰 앱만 `NativeMarketingRedirect` 로 돌려 데스크탑은 랜딩이 떴다.
+- 고침: ① 껍데기 START_PATH=`/login`(첫 실행·연결 끊김 복구 둘 다 · 로그인돼 있으면 LoginPage 가 /dashboard·고객 /home) · 버전 1.2.1 ② 웹 `/`·`/en` 은 `isNativeApp()||isDesktopApp()` 이면 앱 화면으로(로고·«홈» 링크·모르는 주소 → / → 앱 화면 — 이미 깔린 1.2.0 도 웹 배포로 고쳐짐) ③ 데스크탑 로그인·가입 화면 «← PlanQ 홈으로» 숨김. /pricing 등 다른 공개 페이지는 데스크탑에서 그대로(앱 안 구매 안내 CueHelpDrawer 가 씀 — 폰은 App Store 규칙 때문에 전부 막는 것과 다름).
+- 창 닫기(X=숨김)·메뉴 막대 «PlanQ 열기»·독 누름은 숨김만 풀어 보던 화면 그대로(다시 읽지 않음) — 바꿀 것 없음.
+- 검증: build EXIT 0 · 가드 98/99 · desktop check self-test PASS · 실제 Electron 카나리 `--suite desktop` 전부 통과(새 0 첫 화면 /login · 0b 앱 안 / → /inbox · 대조군 0b′ 보통 크롬 / = 랜딩). 1회차 C(창 자리) 한 번 흔들림 → 재실행 통과.
+- 남은 것: Codemagic «PlanQ Desktop — Mac» 새 빌드(1.2.1) → Irene 맥 설치 확인 → `app_mac_url` 공개 → fb#481 완료 답장. 운영 반영(웹 쪽): 다음 배포 때.
 ### ✅ 정기 점검 12/21 00:15 — 개발완료·개발시작 (방 3b9097e1 · 2026-12-20 16:15Z · [Opus] · Fable 미검증(자체 검증) — 이 방 변경은 Q위키 글 한 칸뿐. 마지막 마커 5f55f493a 뒤 소스 커밋 26개는 각 방 Fable PASS(Cue 3~5단계·맡긴 업무 안내·오너 내려놓기·Facebook 권한) 또는 대상 아님(화면 간격·시험·문서·스크립트))
 - 개발완료: 12/19 밤~12/20 커밋 53개 기록(DEVELOPMENT_PLAN 새 절 · progress.json) · 배포 게이트 미리보기 health 110/110 · 가드 rc=0 · e2e tenant 실패 0 · Q위키 member-permissions 에 «오너 내려놓기·소유권 넘기기» 칸(D64 사용자 화면) — 커버리지 통과 · 백업 backups/dev-daily/20261220 · [확인용] 정리 17건.
 - 미커밋 package.json 2개(1.70.36) · docs/release-notes/v1.70.36.json 은 배포 쪽 산출물이라 이번에도 안 넣음(12-19 판단 그대로 — 새 소식 37·38 은 이미 커밋됨). `core`(git 코어 덤프 40MB, 12-11) · `logs/` 도 안 넣음.

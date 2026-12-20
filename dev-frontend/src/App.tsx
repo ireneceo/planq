@@ -14,7 +14,7 @@ import TabMirror from './components/Tab/TabMirror';
 import TabAppShell from './components/Tab/TabAppShell';
 import { isTabsSpike } from './utils/tabsBeta';
 import { tabStore } from './stores/tabStore';
-import { isNativeApp } from './services/native';
+import { isNativeApp, isDesktopApp } from './services/native';
 import { takeDeepLinkTarget } from './services/nativePush';
 import NativeBridge from './components/NativeBridge';
 import DesktopBridge from './components/DesktopBridge';
@@ -879,7 +879,9 @@ function ShellApp() {
 
         {/* Landing 라우트 — 비로그인 외부 트래픽 (PWA 사용자는 start_url=/inbox 라 안 봄).
             네이티브 앱에서는 마케팅 랜딩(가격 표면)이 App Store 3.1.1 뒷문이라 전부 redirect 봉쇄. */}
-        <Route path="/" element={isNativeApp() ? <NativeMarketingRedirect /> : <RootRoute />} />
+        {/* 앱의 첫 화면은 랜딩이 아니다 — 폰 앱은 마케팅 전부, 데스크탑 앱은 뿌리(/·/en)만 돌린다(로고·«홈» 링크·모르는 주소가 모두 / 로 온다).
+            데스크탑은 /pricing 등은 그대로 — 앱 안 구매 안내(CueHelpDrawer)가 쓴다. 2026-12-21 Irene «맥 앱이 랜딩으로 열림» */}
+        <Route path="/" element={isNativeApp() || isDesktopApp() ? <NativeMarketingRedirect /> : <RootRoute />} />
         <Route path="/features" element={isNativeApp() ? <NativeMarketingRedirect /> : <LandingFeatures />} />
         <Route path="/pricing" element={isNativeApp() ? <NativeMarketingRedirect /> : <LandingPricing />} />
         <Route path="/details" element={isNativeApp() ? <NativeMarketingRedirect /> : <LandingDetails />} />
@@ -892,7 +894,7 @@ function ShellApp() {
         {/* 처음 시작하는 팀의 5단계 적응 안내 (2026-10-09, docs/TEAM_ADOPTION_STAGES_DESIGN.md) */}
         <Route path="/start" element={isNativeApp() ? <NativeMarketingRedirect /> : <LandingStart />} />
         {/* 영어 공개 페이지 /en/… — 같은 화면을 언어만 en 으로(검색·AI 용 영어 HTML 은 seoArtifacts 가 만든다) */}
-        <Route path="/en" element={isNativeApp() ? <NativeMarketingRedirect /> : <EnglishRoute><RootRoute /></EnglishRoute>} />
+        <Route path="/en" element={isNativeApp() || isDesktopApp() ? <NativeMarketingRedirect /> : <EnglishRoute><RootRoute /></EnglishRoute>} />
         <Route path="/en/features" element={isNativeApp() ? <NativeMarketingRedirect /> : <EnglishRoute><LandingFeatures /></EnglishRoute>} />
         <Route path="/en/details" element={isNativeApp() ? <NativeMarketingRedirect /> : <EnglishRoute><LandingDetails /></EnglishRoute>} />
         <Route path="/en/security" element={isNativeApp() ? <NativeMarketingRedirect /> : <EnglishRoute><LandingSecurity /></EnglishRoute>} />

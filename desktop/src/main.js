@@ -28,6 +28,9 @@ function readOrigin() {
   return 'https://planq.kr';
 }
 const APP_ORIGIN = readOrigin();
+// 첫 화면 — 로그인 화면(로그인돼 있으면 웹이 대시보드로 넘긴다). 출처 뿌리(/)는 랜딩이라 앱에서 열지 않는다(2026-12-21 Irene
+//   «맥 앱이 랜딩으로 열림» — 폰 앱과 같은 규칙). 창을 닫았다 다시 열면 숨김을 푸는 것뿐이라 보던 화면 그대로다.
+const START_PATH = '/login';
 const TEST_MODE = !app.isPackaged && process.env.PLANQ_DESKTOP_TEST === '1';
 const START_HIDDEN = process.argv.includes('--hidden');   // 로그인 시 자동 실행은 트레이로만 뜬다
 const SCHEME = 'planq';
@@ -297,7 +300,7 @@ function createMain() {
   //   did-start-navigation 은 막힌 탐색·내려받기·204 에도 와서 녹음 중에 표시가 꺼졌다(Fable 재검증 실측) — 완료(did-navigate)만 본다.
   //   같은 문서 안 이동(pushState)은 did-navigate-in-page 로 따로 와서 여기 안 걸린다.
   mainWin.webContents.on('did-navigate', () => setCaptureGranted(false));
-  mainWin.loadURL(`${APP_ORIGIN}/`);
+  mainWin.loadURL(`${APP_ORIGIN}${START_PATH}`);
   mainWin.once('ready-to-show', () => { if (!START_HIDDEN) mainWin.show(); });
   mainWin.webContents.on('did-finish-load', () => {
     if (pendingDeepLink) { const l = pendingDeepLink; pendingDeepLink = null; deliverDeepLink(l); }
@@ -336,7 +339,7 @@ async function retryOnline() {
   if (offlineChecking || !offlineView) return;
   offlineChecking = true;
   try {
-    if (await originAlive()) { hideOffline(); if (mainWin && !mainWin.isDestroyed()) mainWin.loadURL(`${APP_ORIGIN}/`); }
+    if (await originAlive()) { hideOffline(); if (mainWin && !mainWin.isDestroyed()) mainWin.loadURL(`${APP_ORIGIN}${START_PATH}`); }
   } finally { offlineChecking = false; }
 }
 function showOffline() {

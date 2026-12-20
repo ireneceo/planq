@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import LangSwitch from '../../components/Common/LangSwitch';
 import { useNavigate, useLocation, Link, Navigate } from 'react-router-dom';
-import { isNativeApp } from '../../services/native';
+import { isNativeApp, isDesktopApp } from '../../services/native';
 import { useTranslation } from 'react-i18next';
 import TrustNote from '../../components/Common/TrustNote';
 import { startAuthRedirect } from '../../services/oauth';
@@ -632,7 +632,7 @@ const RegisterPage: React.FC = () => {
           <BottomLinks>
             {t('register.hasAccount')} <Link data-testid="register-login-link" to={loginHref(redirectParam, add.active)}>{t('register.signIn')}</Link>
             {/* 로그인 화면과 같은 이유 — 좁은 화면에서는 왼쪽 브랜드 패널이 숨어 홈으로 갈 길이 없다. */}
-            <span style={{ marginLeft: 10 }}><Link to="/">{t('register.backHome', { defaultValue: '← PlanQ 홈으로' }) as string}</Link></span>
+            {!isDesktopApp() && <span style={{ marginLeft: 10 }}><Link to="/">{t('register.backHome', { defaultValue: '← PlanQ 홈으로' }) as string}</Link></span>}
           </BottomLinks>
         </RightSection>
       </RegisterBox>

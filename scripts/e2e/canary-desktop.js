@@ -70,6 +70,10 @@ async function run() {
     const mainPage = await waitFor(async () => (await browser.pages()).find((p) => p.url().startsWith(ORIGIN)), 20000);
     if (!mainPage) { push('메인 창이 출처를 띄움', false, (await browser.pages()).map((p) => p.url()).join(',')); return results; }
     push('메인 창이 출처를 띄움', true, mainPage.url());
+    // 0 첫 화면은 랜딩이 아니다(2026-12-21 Irene «맥 앱이 랜딩으로 열림») — 껍데기 START_PATH=/login, 로그인돼 있으면 웹이 대시보드로 넘긴다
+    await sleep(3000);
+    const firstPath = new URL(mainPage.url()).pathname;
+    push('0 첫 화면 = 로그인(또는 로그인 뒤 앱 화면) · 랜딩(/) 아님', firstPath !== '/' && /^\/(login|dashboard|home|inbox)/.test(firstPath), firstPath);
     const hasBridge = await mainPage.evaluate(() => !!(window.planqDesktop && window.planqDesktop.__test && window.planqDesktop.platform));
     push('preload 다리(planqDesktop) 노출 · Node 없음', hasBridge && !(await mainPage.evaluate(() => typeof require !== 'undefined' || typeof process !== 'undefined')), '');
 
@@ -89,6 +93,10 @@ async function run() {
     await mainPage.goto(`${ORIGIN}/inbox`, { waitUntil: 'domcontentloaded' });
     await sleep(4000);
     push('로그인(dev-login owner)', login === 200, `status ${login} · ${mainPage.url()}`);
+    // 0b 앱 안에서 뿌리(/)로 가도(로고·«홈» 링크·모르는 주소) 랜딩이 아니라 앱 화면으로 돌린다 — 대조군 0b′ 는 보통 크롬에서 / = 랜딩
+    await mainPage.goto(`${ORIGIN}/`, { waitUntil: 'domcontentloaded' });
+    const rootTo = await waitFor(async () => { const p = new URL(mainPage.url()).pathname; return p !== '/' ? p : null; }, 10000, 300);
+    push('0b 앱 안 / → 앱 화면(랜딩 아님)', !!rootTo && !/^\/(en)?$/.test(rootTo), rootTo || mainPage.url());
     const state = () => mainPage.evaluate(() => window.planqDesktop.__test.state());
 
     // ── A 다중 고정 ──
@@ -306,6 +314,11 @@ async function runControl() {
     });
     await page.goto(`${ORIGIN}/login`, { waitUntil: 'domcontentloaded' });
     await page.evaluate(async (code) => { await fetch('/api/auth/dev-login', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code }) }); }, devCode('owner'));
+    // 0b′ 대조군 — 보통 크롬은 로그인돼 있어도 / 가 랜딩 그대로(돌리기가 «앱일 때만» 갈린다는 증거)
+    await page.goto(`${ORIGIN}/`, { waitUntil: 'domcontentloaded' });
+    await sleep(4000);
+    const webRoot = new URL(page.url()).pathname;
+    push('0b′ 대조군 — 보통 크롬 / 는 랜딩 그대로', webRoot === '/', webRoot);
     await page.goto(`${ORIGIN}/task-popout`, { waitUntil: 'domcontentloaded' });
     const shown = await waitFor(() => clickVisible(page, '[data-testid="popout-pin-toggle"]'), 20000, 500);
     if (!shown) {

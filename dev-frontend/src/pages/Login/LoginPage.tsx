@@ -7,7 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { mapApiError } from '../../utils/apiError';
 import styled from 'styled-components';
 import { useAuth } from '../../contexts/AuthContext';
-import { isNativeApp } from '../../services/native';
+import { isNativeApp, isDesktopApp } from '../../services/native';
 import LangSwitch from '../../components/Common/LangSwitch';
 import { foreignWorkspaceOf, enterWorkspaceLink, splitWorkspaceParam } from '../../utils/workspaceLink';
 import { isAppSurface } from '../../utils/popout';
@@ -686,7 +686,7 @@ const LoginPage: React.FC = () => {
               : <span>{t('login.noAccount')} <Link data-testid="login-register-link" to={registerHref(redirectParam, add.active)}>{t('login.signUp')}</Link></span>}
             <span><Link to="/forgot-password">{t('login.forgotPassword', '비밀번호를 잊으셨나요?')}</Link></span>
             {/* 좁은 화면에서는 왼쪽 브랜드 패널이 숨는다 — 홈으로 가는 길을 여기에도 둔다(앱에는 홈이 없다 — 로그인으로 돌아온다). */}
-            {!isNativeApp() && <span><Link to="/">{t('login.backHome', { defaultValue: '← PlanQ 홈으로' }) as string}</Link></span>}
+            {!isNativeApp() && !isDesktopApp() && <span><Link to="/">{t('login.backHome', { defaultValue: '← PlanQ 홈으로' }) as string}</Link></span>}
           </BottomLinks>
         </RightSection>
       </LoginBox>

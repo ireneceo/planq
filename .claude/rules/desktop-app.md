@@ -31,3 +31,4 @@ paths:
   브라우저 쪽은 `utils/desktopHandoff` + `DesktopHandoffBand` — **자동으로 쏘지 않는다**(서버 표시는 «이 사람에게 받을 앱이 어딘가 있다» 일 뿐) · 브라우저별 선택 3상태(localStorage) · 새 탭 첫 로드만 · 폰·팝업·iframe·PWA·OAuth 복귀 제외.
   «받을 수 있는 껍데기» 는 토큰 행 표시 `refresh_tokens.open_links`(껍데기 안 웹이 `capabilities.openLinks` 를 보고 `POST /api/auth/desktop-open-links` · 회전이 물려받음) → `getUserWithBusiness.desktop_open_links`. 옛 1.1.0 껍데기는 표시가 없어 띠가 안 뜬다.
   앱 경로 목록 복사본 두 개(`desktop/src/link-paths.json`·`desktopHandoff.ts`)는 정본 `scripts/native-link-paths.js` 와 가드 `--category=applinks` 가 대조한다. 운영 DB `migrate-desktop-open-links.js`(배포 슬롯, PM2 reload 전).
+- **첫 화면 = `/login` (2026-12-21, Irene «맥 앱이 랜딩으로 열림»)** — 껍데기 `START_PATH`(로그인돼 있으면 웹이 대시보드로). 웹 `/`·`/en` 은 `isDesktopApp()` 이면 `NativeMarketingRedirect`(폰 앱과 같은 돌리기) — 다른 공개 페이지(/pricing 등)는 데스크탑에서 막지 않는다(앱 안 구매 안내가 씀). 회귀 `--suite desktop` 0·0b·대조군 0b′.
