@@ -406,7 +406,7 @@ function summarize(v) {
     const sc = list.find((s) => s.id === x.id);
     return { id: x.id, loc: x.loc, title: x.title, input: sc.kind === 'chat_auto' ? sc.message : (sc.kind === 'cue_task' ? (sc.create || { comment: sc.comment, rerun: sc.rerun }) : (sc.steps || [sc.call]).map((s) => s.body)), output: (x.runs[0].text || '').slice(0, 4000), machine: x.verdict, warns: x.warns.map((w) => `${w.code}: ${w.detail}`), rubric: sc.human === true ? 'H-A~H-E' : sc.human, score: null };
   });
-  const stamp = new Date().toISOString().replace(/[:]/g, '').slice(0, 15);
+  const stamp = new Date().toISOString().replace(/[:]/g, '').slice(0, 17);   // 초까지 — 같은 분에 여러 번 돌리면 덮어썼다
   const logDir = path.join(ROOT, '..', '..', '..', 'logs', 'cue-quality');
   fs.mkdirSync(logDir, { recursive: true });
   const file = path.join(logDir, `${stamp}.json`);
