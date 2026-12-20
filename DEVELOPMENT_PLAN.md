@@ -1,5 +1,6 @@
 # PlanQ - 개발 진행 현황
 
+> **최종 업데이트:** 2026-12-20 ([Opus] Opus 5.5, 방 3b9097e1 · 정기 점검 12/21 00:15 개발완료) — 12/19 밤~12/20 작업 기록(오너 내려놓기·소유권 넘기기 c315f4d5c D64 Fable PASS · 사이드바 서랍 간격 efd9a7fdf · 리퍼럴 회귀·표시 4b086b0d3·ee6ffe382 · WhatsApp 양식 심사 신청 330e25b36 · Cue 에이전트 3·4·5단계 main 합침(꺼진 채) Fable PASS · Cue 품질 검증 1~3단계(불합격 FAIL 3·누수 0) · Cue 맡긴 업무 진행 못함 안내 6553c4814 D67 Fable PASS · Facebook publish_video 제거 ee89253bc Fable PASS · 상황판 열쇠 넣기 안내 a7c4314bd) · Q위키 1곳(멤버 메뉴 권한 — 오너 내려놓기·소유권 넘기기) · 운영 반영: 다음 배포 때
 > **최종 업데이트:** 2026-12-19 ([Opus] Opus 5.5, 방 b7c8b9b5 · 개발완료 20:xx) — 12/19 낮~밤 작업 기록(업무 목록 «요청 확인» 체크·행에서 확인요청·진행 없이 확인요청 590034fd4 D63 · 메일함 «볼 수 있는 사람»·플랫폼 관리자 역할 내림 fb1960057~4b637511e Fable 4차 · 메신저 알림 크레딧 S1·S2 Fable PASS · SNS 자동 운영 S1~S4 Fable PASS · 이어지는 업무(바통) 1차 Fable PASS · AI 앱 새 메일 보내기 Fable PASS · 사이드바 빠른 이동 · 사용 통계 탭·범위 · Q talk 날짜 구분선·밴드2 접기 · Q bill 분할 연체 · 유튜브 한도 재시도 · 약관 알림 크레딧 조항) · Q위키 1곳(확인 요청 — 목록에서 바로) · 운영 반영: 다음 배포 때
 > **최종 업데이트:** 2026-12-19 ([Opus] Opus 5.5, 방 bf8fd3e7 · 정기 점검 12/19 00:15 개발완료) — 12/17 밤~12/18 작업 기록(문의 답변 고객에게 «PlanQ» 로만 a79487c1d · 결제 안내 띠 화살표 두 번 a17c98057 · 앱 구독 상태 항목 누름 안내창 b94727db3 · 좌측 메뉴 즐겨찾기 줄 검토 문서 fc0d0054d(답 기다림)) · 운영 반영: 다음 배포 때
 > **최종 업데이트:** 2026-12-18 ([Opus] Opus 5.5, 방 8ee7e0fa · 정기 점검 12/18 00:15 개발완료) — 12/17 낮~밤 작업 기록(갱신 미리 청구 b1dc4b288 Fable 설계 A·완료 3차 PASS · 채팅 비밀값 보내기 cb95d790a Fable 2차 PASS · 메신저 대화 → 업무 ① ce8f7f105·b90e1a9d7 Fable 2차 PASS · 카드결제 돌아옴 안내 d7ffefbdd · 알림 피로 1단계 5b2c1f09a(Fable 설계) · 관리자 답변 AI 초안 대안 안내 2f588630a · 랜딩 모바일 메뉴·팝업 순서 b154e505e · 모바일 검색 엔터 키보드 내리기 90c79fc05 · 한 줄 업무 등록 제목칸 d43563b75 · v1.70.35 새 소식) · 운영 반영: 다음 배포 때
@@ -158,6 +159,29 @@
 > 오전([Opus] Opus 5.5, 1M): **운영 배포 6회(v1.61.0 ~ v1.63.5).**
 > 게스트 진입(P0·A·B) · 이미지 보안 2a·2b(0~2단계) · 감사 1~3순위(328→98) · PDF 이미지 · **남의 워크스페이스에 쓰던 권한 결함 3건**.
 > ★ v1.63.3 의 PDF 수정이 이미지 많은 문서를 500 으로 만든 회귀를 **배포 후 운영 실측**으로 잡아 v1.63.4 로 되돌렸다.
+
+---
+
+## ✅ 완료: 2026-12-19~12-20 [Opus](+[Fable]) — 오너 내려놓기 · Cue 에이전트 3~5단계(꺼진 채) · Cue 품질 검증 · Cue 맡긴 업무 안내 · 리퍼럴 · WhatsApp 양식 · 사이드바 서랍 (기록 3b9097e1 · 개발완료 12/21)
+
+### 완료된 작업
+
+| 작업 | 설명 | 상태 |
+|------|------|:----:|
+| 오너 내려놓기·소유권 넘기기 (D64) | 본인 상세 «오너 내려놓기» → 관리자 · 유일 오너는 «소유권 넘기기» · 나가기 막음 c315f4d5c·cd39dd0ac (Fable PASS) | ✅ 완료 |
+| Cue 에이전트 3·4·5단계 | 업무 후보·화면·PC 연결 프로그램(cue-launcher) — main 합침, 플래그 꺼진 채(새 주소 404) 17717b3d0 (Fable PASS) · 운영 켜기는 Anthropic 답 뒤 | ✅ 완료(꺼짐) |
+| Cue 품질 검증 1~3단계 | 설계·장치 `dev-backend/scripts/cue-quality/` · 72개 실행 · 보고서 — 불합격(FAIL 3 · 누수 0) d66cd2181 | ✅ 검증 |
+| Cue 맡긴 업무 진행 못함 안내 (D67) | 맡긴 쪽에 종·푸시 1건 + 업무 상세 사유 줄 6553c4814 (Fable PASS) | ✅ 완료 |
+| 리퍼럴 | 상시 회귀 check-referral 55/55 · 가입 띠·요금 조건 칸·카드 공유 ee6ffe382 | ✅ 완료 |
+| WhatsApp · Facebook | 양식 9종 심사 신청 스크립트 330e25b36 · Facebook 연결 권한 publish_video 제거 ee89253bc (Fable PASS) | ✅ 완료 |
+| 사이드바 서랍 · 상황판 열쇠 | 폰·태블릿 메뉴 줄 40 · [▾] 네모 없앰 efd9a7fdf · 열쇠 넣기 실행 위치 안내 a7c4314bd | ✅ 완료 |
+
+### 수정된 파일 (대표)
+- `dev-backend/services/cueAgent/*` · `dev-frontend/src/components/CueAgent/*` · `cue-launcher/`
+- `dev-backend/scripts/cue-quality/*` · `dev-backend/services/cueTaskNotice.js`
+- `dev-backend/routes/businesses.js` · `components/Permissions/MemberPermissionPanel.tsx` · `pages/Settings/WorkspaceSettingsPage.tsx` · locales settings ko/en
+- `dev-backend/scripts/check-referral.js` · `dev-frontend/src/pages/Register` · `pages/Landing`
+- `scripts/set-whatsapp-env.sh` · `dev-backend/seed-wiki-content.js`(member-permissions)
 
 ---
 

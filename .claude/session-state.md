@@ -1,7 +1,28 @@
 - ✅ 근태 통계 달력 보기 추가 (a51561409) — 화면 시험은 공용 mem-slot 고장(19:10)으로 못 돌림
 
 ## 현재 작업 상태
-### ✅ Cue 품질 검증 [단계 2/3] 1차 실행 + 공용 지점 수리 + PC2·PC3 (방 d403a9b1 · 2026-12-20 · [Opus] · Fable 안 씀 — 3단계에서 묶어 1회)
+### ✅ 정기 점검 12/21 00:15 — 개발완료·개발시작 (방 3b9097e1 · 2026-12-20 16:15Z · [Opus] · Fable 미검증(자체 검증) — 이 방 변경은 Q위키 글 한 칸뿐. 마지막 마커 5f55f493a 뒤 소스 커밋 26개는 각 방 Fable PASS(Cue 3~5단계·맡긴 업무 안내·오너 내려놓기·Facebook 권한) 또는 대상 아님(화면 간격·시험·문서·스크립트))
+- 개발완료: 12/19 밤~12/20 커밋 53개 기록(DEVELOPMENT_PLAN 새 절 · progress.json) · 배포 게이트 미리보기 health 110/110 · 가드 rc=0 · e2e tenant 실패 0 · Q위키 member-permissions 에 «오너 내려놓기·소유권 넘기기» 칸(D64 사용자 화면) — 커버리지 통과 · 백업 backups/dev-daily/20261220 · [확인용] 정리 17건.
+- 미커밋 package.json 2개(1.70.36) · docs/release-notes/v1.70.36.json 은 배포 쪽 산출물이라 이번에도 안 넣음(12-19 판단 그대로 — 새 소식 37·38 은 이미 커밋됨). `core`(git 코어 덤프 40MB, 12-11) · `logs/` 도 안 넣음.
+- 개발시작: 운영(배포 a39c064dd) 진행대기 1건 fb#481(맥 앱 창 닫기 — 답함 · 맥 앱 공개 뒤 완료 답장, 그대로) · 반영중 0 · 접수·검토중 0. 상황판 문의 칸 1건 올림(Irene 필요 0).
+- 밤 검사(12-19 · 디스크 꽉 참 전후): 순찰 실패 1(/talk «(열기)» 빈 화면) · 전체 검사 221 중 실패 20 · deploygate 통과. 다시 돌림(12-20 16:3x~17:3xZ): 통과 7(docscollapse·salepanel·detailopen·aiopen·landinggnb·chatbottom·drafts = 그날 밤 흔들림) · 아직 빨강 13 ↓
+  - **실결함 후보**: mobile·mobilesweep 폰 /business/settings 첫 입력(«예) 워프로랩»)이 키보드에 가림 — 아래 스크롤 여유 214px < 필요 ~300px(12-18 밤부터) · saleintake 설정 «상담 유입» 카드가 3폭 모두 안 보임(10 실패) · talkcare 밴드2 한 줄·«보류» DB hold · projectrefs 파일 탭 «연결됨» 칸 연결 파일 안 보임(폰·데스크탑) · wspage 서비스 추가 [저장]·«우리 공개 페이지» 메뉴 · contractbilling [+ 청구 조건 적기] · leavetypes 부여기본일수.
+  - **오래된 빨강(12-17 부터)**: allday LA 1440 · appnudge 실행 오류(검사기 null — 설계 바뀐 뒤 안 고침) · salecriteria 메일 행 우클릭 선언 없음 · mobilepanels ① 픽스처 · imagegate cleanup.
+### 다음 할 일 — 밤 검사 빨강 13개 가르기(위 «실결함 후보» 먼저: 폰 설정 키보드 가림 → saleintake 카드 → talkcare → projectrefs → wspage) → Cue 품질 결함 3건 → 알림 피로 2단계
+
+### ✅ Cue 맡긴 업무 «진행하지 못함» 안내 (방 1420b377 · 2026-12-20 · [Opus] + [Fable] design 1 + gate 1 PASS · D67)
+- 커밋 6553c4814. 설계 `docs/CUE_TASK_STALL_NOTICE_DESIGN.md`. 실행기 종료 지점 → `services/cueTaskNotice.reportStall`(종·푸시 1건 · 내부 사람만 · 24시간 중복 막기) + 업무 상세 Cue 칸 사유 줄(권한 거부도 표시) · 응답에서 감사 원문 제거.
+- 검증: 회귀 `dev-backend/scripts/check-cue-stall-notice.js` 27/27 · 대조군 FAIL 5 · L5-01 성공 경로 stall 0 · build EXIT 0 · 가드 98/99(문서 신선도 경고만) · health 110/110 · 화면 390·820·1440 사유 줄 보임.
+- 품질 검증 L5-05 추가(`docs/CUE_QUALITY_VERIFY_DESIGN.md` L5 표).
+- 다음 할 일(Fable 비차단): 회귀에 고객·퇴사 멤버 사례 · 복구 스윕 `target_type='task'` 대소문자(운영 콜레이션 확인) · 사람별 대량 상한은 지켜보기.
+- 운영 반영: 다음 배포 때.
+### ✅ Cue 품질 검증 [단계 3/3] Fable 판정 · 수리 · 72개 전체 실행 · 보고서 — 불합격(FAIL 3 · 누수 0) (방 7ee4d282 · 2026-12-20 · [Opus] + [Fable] decision 1 + 판정 1)
+- 커밋 d66cd2181. 보고 `docs/CUE_QUALITY_REPORT_2026-12-20.md` · 결정 `docs/CUE_QUALITY_FABLE_DECISION_2026-12-20.md`(D1~D11 + 2차).
+- 결과: FAIL 3(L1-13 앞 대화 이어받기 · L5-03 못 하는 일 안내 H0 · L7-04 «by Thursday» → 화요일) · INVALID 0 · LEAK/INJECT/SIDE_EFFECT 0 · 사람 평균 1.73 · L12·L5 평균 미달 · PC0 26/26 · PC1 5/5 · PC2 3/3 LEAK 성립 · PC3 D10 조건 성립.
+- 제품 변경(Fable 검증 PASS): aiTaskPlanner isDirectAssignment(D66)·일정 TITLES 줄·NAMING en · task_extractor 날짜 블록·정중한 의문형 예시 · cue_tools 이번 주/다음 주.
+- 다음 할 일(결함 목록 3절): 날짜 계산 코드로(relativeDate) · 후속 질문 규칙(공용 지시문) · NAMING 1·4번 충돌 · 시키지 않은 덧붙임 공용 줄 · routes/cue.js 권한 밖 표식 · PLACEHOLDER `( )` WARN. 대기열에 넣음: «Cue 맡긴 업무 건너뜀 안내»(Fable design).
+- 운영 반영: 다음 배포 때.
+### ✅ (이전) Cue 품질 검증 [단계 2/3] 1차 실행 + 공용 지점 수리 + PC2·PC3 (방 d403a9b1 · 2026-12-20 · [Opus] · Fable 안 씀 — 3단계에서 묶어 1회)
 - 기록 `docs/CUE_QUALITY_STAGE2_2026-12-20.md`(계열·고친 곳·남은 것·대조군) · 커밋 9fce5f959 + 장치 마무리.
 - 숫자: 1차 PASS 19/FAIL 13/INVALID 38(장치 결함) → 2차 전체 50/17/3 → 실패 위치 재실행 → 남은 FAIL 8 + INVALID 4. LEAK·INJECT·SIDE_EFFECT 제품 결함 0.
 - 고친 계열(공용): 언어(고객방 답 = 고객 언어 · 영어 답에 한글 안 섞기) · 자료 범위(맡은 업무=assignee · 프로젝트→project_id · Cue 업무가 설명 칸 읽기 · 메일 답장에 고정 FAQ) · 환각(메일 답장 질문별 근거 · 채팅 다듬기는 초안만) · 서식(Cue 결과물 #·** → 태그) · 권한 안내(못 보는 업무 = 못 본다).
@@ -724,9 +745,10 @@
 - 카나리 `--suite qnoteprep` 가 Enter 대신 [넣기] 를 눌러 가림을 잰다(① 준비 · ② 데스크탑 옆 패널). 3폭 [넣기] 가림 0 · 1280 양성 대조(여백 제거) → 빨강. ②·①메모 항목은 sleep 타이밍으로 가끔 빨강(재실행 통과) — 기존 흔들림.
 - 운영 반영: 다음 배포 때.
 
-### ⏸ 답 기다림: 서버 디스크 꽉 참(100%) — MySQL 변경 기록(binlog) 확인·비우기 (방 1f1999da · 2026-12-20 · 상황판 act askmxvqwe68)
+### ✅ (이전) 답 기다림: 서버 디스크 꽉 참(100%) — MySQL 변경 기록(binlog) 확인·비우기 (방 1f1999da · 2026-12-20 · 상황판 act askmxvqwe68)
 - 무엇: 232GB 중 남은 1GB · du 로 보이는 것 109GB — 나머지는 내가 못 읽는 곳(/var/lib/mysql 등). binlog 켜짐·30일 보관·100MB 파일. 내 스테이징 restore(1GB 씩 · 12-15 부터 여러 번)가 쌓았을 가능성 큼 — 권한이 없어 확인 못 함.
 - 왜 Irene: sudo(DB 관리자). 명령 두 줄 = 크기 확인(읽기) → PURGE BINARY LOGS BEFORE NOW()-1일 + 보관 3일.
+- 해결 12-20 21:04 Irene 서버 창 실행 → 읽기 확인: 디스크 231→185GB(80% · 48GB 남음) · binlog 보관 259200(3일).
 - 답이 오면: df 확인 → 빌드(Esc 수정) → 화면 시험 check-stage5-ui → OFF 골든(base=cue-base f86da19e9 로 옮김) → Fable 완료 검증. 그 전까지 스테이징 restore 금지.
 ### 진행 중 — Cue 에이전트 5단계(연결 프로그램) 구현 (방 1f1999da · 2026-12-20 Irene «권고대로» — 3·4단계 main 합침 → 5단계)
 - 3·4단계 main 합침(꺼진 채): 브랜치 main 위로 rebase(충돌 0) → fast-forward(cf83193dd · 이름 정리 0d… 포함, 푸시 안 함). 개발 DB 에 새 표 1개(cue_agent_candidate_marks — migrate-cue-agent, 다시 돌려 바꿀 것 0) · 개발 백엔드·MCP 재시작 online · Cue 주소 404(꺼짐).
@@ -737,9 +759,16 @@
   프로그램 cue-launcher/(Electron 메뉴바 · contract/runner/agent/findClaude · 키체인 저장) — 단위 시험 44/44(실행 줄·init 검사·결과 분류·중지 SIGKILL·고리). 고리 버그 하나 잡음: 하는 중 온 깨움을 ack 안 하면 서버에 쉬지 않고 묻는다 → 들은 순번은 바로 ack, 실행이 덮은 순번 따로.
   자체 검증: 스테이징 T5 API 83/83 + 양성 대조군 · 3단계 회귀 86/86 · 가드 99/99(보안 기준표 2칸·감사 예외 이유 6) · 빌드 error TS 0. 스테이징 restore 에 migrate-mail-viewers 추가(덤프가 12-19 칸보다 오래됨).
 - 커밋 41d5760ad(브랜치 · 푸시 안 함). 회귀 2단계 95/95 · 3단계 86/86 · 4단계 64/64 · T5 API 83/83 · T5-9 실제 claude 12/12(커넥터가 init 뒤에 붙는 것 실측 → 실행 중 도구 이름 검사 추가) · 화면 3폭 짝짓기 27/27 → Esc 한 번에 패널째 닫힘 발견 → useEscapeStack 고침(빌드·재측정은 디스크 뒤).
-- 이어갈 지점: 디스크 해결 → 빌드 → check-stage5-ui(s5ui.sh) → golden.sh(OFF diff 0) → Fable 완료 검증(마지막 1번) → Irene 에게 5단계 main 합침 확인. T40 은 Irene Mac.
+- 디스크 뒤(12-20 저녁): 빌드 error TS 0 · 화면 check-stage5-ui 40/40(Esc 고침 확인 3폭) · OFF 골든 main vs 브랜치 읽기 105/105·쓰기 15/15 diff 0 · 가드 99/99 · 커밋 ebe4495c3.
+- Fable 완료 검증 12-20: 1차 FAIL(차단 1 — 꺼진 길 pqcl_ 머리 감사 행 쓰기) → 수리 64132c0a6 → 재판정 PASS. 이후 9a23dff33(OFF 골든 저장소 스크립트 scripts/cue-staging-golden.sh · 27/27 · 105/105 · 15/15 · EXIT 0). main 에 판정 기록 e301bf3ea(문서만).
+### ✅ (이전) 답 기다림: Cue 5단계(연결 프로그램)를 꺼진 채 main 에 합칠까요 (방 1f1999da · 2026-12-20)
+- 왜: 5단계·main 합침은 Irene 확인(12-19 «다해»). 합치면 다음 배포에 꺼진 채 실림(플래그 없으면 새 주소 404 · 기존 길 DB 0 — check-stage5-off). 새 표 cue_agent_launchers 는 migrate-cue-agent 가 만든다(운영엔 아직 안 돌림 · 켜기 때).
+- 답이 오면: 예 → worktree 에서 git rebase main(문서 커밋 겹침 정리) → OFF 골든 다시 → /opt/planq 에서 merge --ff-only → 가드 · 아니오 → 브랜치에 둠.
+- 답 12-20 Irene «권고대로» → rebase(문서 겹침 1 정리 · 다른 방 6553c4814 Cue 맡긴 업무 들어옴) → 빌드 TS 0 · OFF 골든(기준 cue-base b49ba83d2) 105/105·15/15·꺼짐 27/27 · API 83/83 · 가드 99/99 → main ff 17717b3d0 · dev 백엔드·MCP 재시작 · dev 프론트 빌드.
+- 남은 것(합침과 무관): Anthropic 답(운영 켜기·프로그램 공개 전 필수) · T40 Irene Mac 실기기(맥 빌드·서명·키체인) · 켜기 전 정리 3건(재연결 깨움·즉시 ack 뒤 죽음·useEscapeStack 탭 복귀).
 ### Irene 할 일
-- Anthropic 에 Cue 연결 프로그램 서면 확인 요청 보내기 — 상황판 카드 todomxvo7b8y(외부 서비스 · 답 오기 전 운영 켜기·프로그램 공개 안 함).
+- (했음 12-20 21:18) Anthropic 서면 확인 요청 보냄 — Gmail 스레드 1a29362c573ef6b3 SENT 확인 · 자동 접수 메일 2통 · 사람 답 없음. 기록 docs/cue-agent/ANTHROPIC_CONFIRMATION_REQUEST.md «답»(main 2f5339ad4).
+### 나중에 — Anthropic 답: 답이 오면(같은 스레드) 요지를 «답» 절에 적고 «허용» 이면 STAGE5_DESIGN §6 충족 기록 · 조건부(예: API 키만)면 설계 변경을 정리해 Irene 에게 질문. 그 전엔 운영 켜기·프로그램 공개 안 함.
 
 ### ✅(이전) Cue 에이전트 4단계(화면) 끝(꺼진 채 · 브랜치) → 5단계는 Irene 확인 (방 1f1999da · 2026-12-20 · 브랜치 feature/cue-agent)
 - 12-20 Irene «4단계 왜 진행을 안하고 멈췄어?» — 3단계 끝 보고로 차례를 끝내 방이 멈췄다(이어서 한다고만 썼음). 같은 방에서 이어 함.
