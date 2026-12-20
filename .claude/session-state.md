@@ -708,7 +708,10 @@
 ### 진행 중 — Cue 에이전트 5단계(연결 프로그램) 설계 (방 1f1999da · 2026-12-20 Irene «권고대로» — 3·4단계 main 합침 → 5단계)
 - 3·4단계 main 합침(꺼진 채): 브랜치 main 위로 rebase(충돌 0) → fast-forward(cf83193dd · 이름 정리 0d… 포함, 푸시 안 함). 개발 DB 에 새 표 1개(cue_agent_candidate_marks — migrate-cue-agent, 다시 돌려 바꿀 것 0) · 개발 백엔드·MCP 재시작 online · Cue 주소 404(꺼짐).
   main 검사: 가드 98/99 → health-check 네이티브 팝업 오탐(cueAgentApi.confirm) → confirmResult 로 이름 바꿈 → health-check 110/110 · 빌드 error TS 0 · dev 브라우저(owner·member1, 5화면) Cue API·번역·화면 0 · /me cue_agent 없음 · 화면 오류 0 (실린 것은 236바이트 켜짐 판정 조각 하나).
-- 다음: 5단계 설계 문서 docs/cue-agent/STAGE5_DESIGN.md → [Fable] 설계 검토 1회 → 구현. Anthropic 서면 확인 요청은 Irene 직접 할 일 카드.
+- 5단계 설계 초안 docs/cue-agent/STAGE5_DESIGN.md · Anthropic 요청 초안 docs/cue-agent/ANTHROPIC_CONFIRMATION_REQUEST.md (7b3185d7b · 문서만 main 에도).
+- 이어갈 지점: [Fable] 5단계 설계 검토 돌리는 중(이 사안 1번째) → DESIGN-READY 면 구현(서버 → 연결 프로그램 cue-launcher → 스테이징 T5-1~10) · DESIGN-FIX 면 설계 고쳐 구현. 완료 검증 1번 남음.
+### Irene 할 일
+- Anthropic 에 Cue 연결 프로그램 서면 확인 요청 보내기 — 상황판 카드 todomxvo7b8y(외부 서비스 · 답 오기 전 운영 켜기·프로그램 공개 안 함).
 
 ### ✅(이전) Cue 에이전트 4단계(화면) 끝(꺼진 채 · 브랜치) → 5단계는 Irene 확인 (방 1f1999da · 2026-12-20 · 브랜치 feature/cue-agent)
 - 12-20 Irene «4단계 왜 진행을 안하고 멈췄어?» — 3단계 끝 보고로 차례를 끝내 방이 멈췄다(이어서 한다고만 썼음). 같은 방에서 이어 함.
