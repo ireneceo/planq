@@ -223,7 +223,7 @@ const ctrlBase = css`
 const TitleIconBtn = styled.button`
   ${ctrlBase}
   width: 28px; height: 32px; margin: -8px 0;
-  ${mediaTablet} { width: 36px; height: 36px; margin: 0; }
+  ${mediaTablet} { width: 40px; height: 40px; margin: -6px 0; }   /* 누르는 칸은 40 · 줄 높이는 28 만 차지 */
 `;
 
 const TitleTextBtn = styled.button`

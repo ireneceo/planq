@@ -445,13 +445,15 @@ const Row = styled.div<{ $collapsed: boolean }>`
     border-top: 1px solid rgba(255,255,255,0.08); border-bottom: 1px solid rgba(255,255,255,0.08);
     margin: 4px 0;
   `}
-  ${mediaTablet} { gap: 4px; padding: 4px 12px 6px; overflow: hidden; }
+  ${mediaTablet} { gap: 4px; padding: 0 12px 2px; overflow: hidden; }
 `;
 const cellCss = css<{ $collapsed: boolean; $active?: boolean }>`
   flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center;
   width: 24px; height: 32px; border-radius: 6px; padding: 0; border: none; cursor: pointer;
   background: transparent; color: #CCFBF1; text-decoration: none; position: relative;
-  &:hover { background: rgba(255,255,255,0.10); color: #fff; }
+  /* 마우스가 있는 기기에서만 올림 배경 — 터치는 누른 뒤 :hover 가 붙은 채 남아 칸 뒤에 진한 네모가 남았다(2026-12-20 Irene «진한색 있고 깔끔하지가 않을까») */
+  @media (hover: hover) { &:hover { background: rgba(255,255,255,0.10); color: #fff; } }
+  -webkit-tap-highlight-color: transparent;
   &:focus-visible { outline: 2px solid rgba(94,234,212,0.5); outline-offset: 0; }
   ${(p) => p.$active && css`&::after { content: ''; position: absolute; left: 4px; right: 4px; bottom: 0; height: 2px; border-radius: 1px; background: #5EEAD4; }`}
   ${(p) => p.$collapsed && css`width: 40px; height: 32px;`}
@@ -462,6 +464,9 @@ const GoneCell = styled.button<{ $collapsed: boolean }>`${cellCss} opacity: 0.4;
 // [▾]/[+n] 은 오른쪽 끝 — 펼침이 바꾸기·빼기의 유일한 문이라 늘 보인다(칸 수 계산이 이 자리를 먼저 뺀다)
 const MoreBtn = styled.button<{ $collapsed: boolean }>`
   ${cellCss} color: #99F6E4;
+  svg { transition: transform 0.15s; }
+  /* 열림 표시는 네모 배경이 아니라 꺾쇠를 뒤집고 밝힌다 */
+  &[aria-expanded='true'] { color: #fff; svg { transform: rotate(180deg); } }
   ${mediaTablet} { margin-left: auto; }
 `;
 const MoreCount = styled.span`font-size: 0.6875rem; font-weight: 700;`;
@@ -478,9 +483,10 @@ const Initial = styled.span`font-size: 0.6875rem; font-weight: 700; line-height:
 const StarBtn = styled.button`
   flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center;
   width: 32px; padding: 0; background: transparent; border: none; color: #99F6E4; cursor: pointer;
-  &:hover { background: rgba(255,255,255,0.08); color: #fff; }
+  @media (hover: hover) { &:hover { background: rgba(255,255,255,0.08); color: #fff; } }
+  -webkit-tap-highlight-color: transparent;
   &:focus-visible { outline: 2px solid rgba(94,234,212,0.4); outline-offset: -2px; }
-  ${mediaTablet} { width: 44px; min-height: 44px; }
+  ${mediaTablet} { width: 44px; min-height: 40px; }
 `;
 
 // ── 펼침 ── (흰 카드 · dropdownShell 과 같은 톤)

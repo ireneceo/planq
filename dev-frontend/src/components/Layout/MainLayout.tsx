@@ -279,7 +279,7 @@ const GlobalSearchTrigger = styled.button`
   white-space: nowrap;
   &:hover { background: rgba(255,255,255,0.08); color: #FFFFFF; }
   &:focus-visible { outline: 2px solid rgba(94,234,212,0.4); outline-offset: -2px; }
-  ${mediaTablet} { padding: 8px 16px; min-height: 44px; font-size: 0.875rem; }
+  ${mediaTablet} { padding: 6px 16px; min-height: 40px; font-size: 0.875rem; }
 `;
 // Cue — 검색과 같은 높이·같은 톤. 색만 포인트(Coral)로 구분한다.
 const CueTrigger = styled.button`
@@ -293,7 +293,7 @@ const CueTrigger = styled.button`
   white-space: nowrap;
   &:hover { background: rgba(255,255,255,0.08); color: #FFFFFF; }
   &:focus-visible { outline: 2px solid rgba(253,164,175,0.5); outline-offset: -2px; }
-  ${mediaTablet} { padding: 8px 14px; min-height: 44px; font-size: 0.875rem; }
+  ${mediaTablet} { padding: 6px 14px; min-height: 40px; font-size: 0.875rem; }
 `;
 const CueIconSvg = styled.svg` width: 17px; height: 17px; flex-shrink: 0; `;
 const CueLabel = styled.span` line-height: 1; `;
@@ -335,7 +335,7 @@ const NavTitleRow = styled.div`
   display: flex; align-items: center; justify-content: space-between;
   margin-top: 15px; margin-bottom: 1px; padding-right: 8px;
   & > div { margin: 0; flex: 1; min-width: 0; }
-  ${mediaTablet} { margin-top: 12px; margin-bottom: 0; }
+  ${mediaTablet} { margin-top: 6px; margin-bottom: 0; }
 `;
 
 const NavTitle = styled.div<{ $isCollapsed?: boolean }>`
@@ -374,10 +374,11 @@ const navItemCss = css<{ $active?: boolean; $isCollapsed?: boolean }>`
   -webkit-tap-highlight-color: transparent;
   touch-action: manipulation;
   @media (hover: none) and (pointer: coarse) { &:active { background: rgba(255, 255, 255, 0.16); } }
+  /* 서랍(≤1024) 한 줄 40px — 44 는 줄 사이가 너무 떠 보였다(2026-12-20 Irene «위아래 간격이 너무 넓은 거 아니야?»). 터치 하한 40 은 지킨다 */
   ${mediaTablet} {
-    padding: 8px 16px;
+    padding: 6px 16px;
     justify-content: flex-start;
-    min-height: 44px;
+    min-height: 40px;
     font-size: 0.875rem;
     &:active { background: rgba(255, 255, 255, 0.16); }
   }
