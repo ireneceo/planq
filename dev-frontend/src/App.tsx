@@ -30,6 +30,7 @@ import { APP_REDIRECTS } from './routes/appRedirects';
 const NotificationToaster = lazyRetry(() => import('./components/Common/NotificationToaster'));
 const OpenInAppBanner = lazyRetry(() => import('./components/Common/OpenInAppBanner'));
 const DesktopHandoffBand = lazyRetry(() => import('./components/Common/DesktopHandoffBand'));
+const DesktopNotifyPermission = lazyRetry(() => import('./components/Common/DesktopNotifyPermission'));
 const BuildVersionGuard = lazyRetry(() => import('./components/Common/BuildVersionGuard'));
 // 다른 창·기기의 워크스페이스 전환을 이 창에 반영 (docs/WORKSPACE_SCOPE_DESIGN.md C4)
 const WorkspaceSyncGuard = lazyRetry(() => import('./components/Common/WorkspaceSyncGuard'));
@@ -974,6 +975,8 @@ function ShellApp() {
         {!isNativeApp() && <OpenInAppBanner />}
         {/* 브라우저 앱 화면 링크 → 데스크탑 앱(띠) · 데스크탑 앱 안 «다른 계정 링크» 안내 */}
         {!isNativeApp() && <DesktopHandoffBand />}
+        {/* 데스크탑 앱 OS 알림 허락 — 첫 로그인 스스로 묻기 · 꺼짐 띠(안에서 데스크탑 메인 창만 가른다) */}
+        <DesktopNotifyPermission />
         {/* #258 — 팝아웃/PiP 가 메인 탭에 보내는 요청의 수신자.
             ★ hideAppChrome 게이트를 걸지 않는다 — 도크가 언마운트되는 경로에서도 살아 있어야 한다
               (Fable 설계 C-1). 자기 자신이 팝아웃이면 컴포넌트가 내부에서 스스로 빠진다. */}

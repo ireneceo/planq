@@ -2848,5 +2848,18 @@
     "thanksPlain": "We'll use what you told us to make PlanQ more useful.",
     "offerTitle": "You can get {{pct}}% off your first payment",
     "offerDesc": "Thanks for the survey — one month's worth of your first plan payment is {{pct}}% off. It applies automatically to a payment invoice created by {{date}} ({{days}} days left). Yearly plans also get one month's worth off, and if you already have a referral discount, only the referral discount applies."
+  },
+  "desktopNotify": {
+    "askTitle": "Allow notifications",
+    "askSub": "Click [Allow] on the «PlanQ» notification prompt at the top right of your screen to get new tasks and mentions as Mac notifications.",
+    "close": "Close",
+    "offAria": "Computer notifications are off",
+    "offTitleMac": "Mac notifications are off — you may miss new tasks and mentions",
+    "offTitleWin": "Windows notifications are off — you may miss new tasks and mentions",
+    "offOpened": "After turning notifications on, come back to PlanQ and you'll get one confirmation notification.",
+    "offSubMac": "[Turn on] opens System Settings › Notifications › PlanQ. Turn on «Allow notifications».",
+    "offSubWin": "[Turn on] opens Settings › Notifications. Find PlanQ in the list and turn it on.",
+    "turnOn": "Turn on",
+    "dismissAria": "Hide for 7 days"
   }
 }

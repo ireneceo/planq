@@ -1345,7 +1345,16 @@
         "errCommon": "복사·붙여넣기처럼 자주 쓰는 키예요 — Shift 나 Alt 를 더해 주세요.",
         "errInUse": "다른 프로그램이 이미 이 키를 쓰고 있어 등록하지 못했어요 — 다른 키로 바꿔 주세요.",
         "errInvalid": "이 키 조합은 쓸 수 없어요 — 글자·숫자·F키·Space 중 하나에 Ctrl·Cmd·Alt 를 더해 주세요."
-      }
+      },
+      "testTitle": "PlanQ 시험 알림",
+      "testBody": "이 컴퓨터 알림으로 보낸 시험 알림이에요.",
+      "stateOff": "꺼짐",
+      "stateOn": "허용됨",
+      "stateUnknown": "확인 전",
+      "stateLabel": "이 컴퓨터 알림",
+      "sendTest": "시험 알림 보내기",
+      "testBlocked": "컴퓨터가 알림을 막았어요. 아래 [컴퓨터 알림 설정 열기]에서 PlanQ 알림을 켜 주세요.",
+      "testSent": "시험 알림을 보냈어요. 안 보이면 방해 금지·집중 모드나 알림 표시 방식(배너)을 확인해 주세요."
     }
   },
   "payrollSettings": {

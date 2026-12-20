@@ -11,6 +11,14 @@ export const isNativeApp = (): boolean => Capacitor.isNativePlatform();
  * 데스크탑 앱(Electron, `desktop/preload.js`)이 창에 붙여 주는 다리 — 이 목록이 **전부**다
  * (docs/DESKTOP_APP_DESIGN.md §5 «preload 표면»). 여기 없는 것을 부르지 않는다.
  */
+export interface DesktopNotifyStatus {
+  /** unknown = 확인 전 · on = 마지막 알림이 OS 에 들어감 · off = OS 가 막음 */
+  state: 'unknown' | 'on' | 'off';
+  asked: boolean;
+  askedAt: number;
+  platform: 'win32' | 'darwin' | 'linux';
+}
+
 export interface PlanqDesktopBridge {
   version: string;
   platform: 'win32' | 'darwin' | 'linux';
@@ -29,6 +37,15 @@ export interface PlanqDesktopBridge {
   setAlwaysOnTop: (on: boolean) => Promise<boolean>;
   /** OS 알림 — 메인 창만 부른다(팝아웃도 같은 소켓 이벤트를 받는다). 같은 id 는 main 이 60초 동안 한 번만 */
   notify: (n: { id: string; title: string; body?: string; link?: string | null; urgent?: boolean; tag?: string }) => Promise<boolean>;
+  /** OS 알림 허락 상태(2026-12-21) — 옛 껍데기엔 없다. 상태는 main 이 보낸 알림의 show·failed 로만 안다(묻는 API 없음) */
+  getNotifyStatus?: () => Promise<DesktopNotifyStatus | false>;
+  /** 첫 로그인 «스스로 묻기» — 한 설치에 한 번(맥은 이때 «"PlanQ"에서 알림을 보내려고 합니다» 창). 메인 창만 */
+  requestNotifyPermission?: () => Promise<DesktopNotifyStatus | false>;
+  /** 시험 알림 1건 — 결과 'on'(보냄) | 'off'(막힘) | 'unknown' | 거절 사유. 메인 창만 · 3초에 한 번 */
+  sendTestNotify?: (n: { title: string; body?: string }) => Promise<{ result: string; status?: DesktopNotifyStatus } | false>;
+  /** OS 알림 설정의 PlanQ 칸(맥 13+) / 알림 목록 열기 */
+  openNotifySettings?: () => Promise<boolean>;
+  onNotifyStatus?: (cb: (s: DesktopNotifyStatus) => void) => () => void;
   /** 작업 표시줄·독 숫자(0 이면 지움) */
   setBadge: (n: number) => Promise<boolean>;
   /** 시스템 브라우저로 열기(http/https 만) */
@@ -175,6 +192,8 @@ export async function openAppNotificationSettings(): Promise<boolean> {
   // 데스크탑 앱 — OS 알림 설정 화면(맥 시스템 설정 › 알림 · 윈도우 설정 › 알림)
   const d = desktopBridge();
   if (d) {
+    // 새 껍데기는 main 이 OS 판(맥 13+ PlanQ 칸 / 옛 맥 알림 목록 / 윈도우)을 고른다
+    if (d.openNotifySettings) return d.openNotifySettings();
     if (d.platform === 'darwin') return d.openExternal('x-apple.systempreferences:com.apple.preference.notifications');
     if (d.platform === 'win32') return d.openExternal('ms-settings:notifications');
     return false;

@@ -16,6 +16,7 @@ const {
 const { DEFAULT_ACCEL, validateAccel, displayAccel, ACTION_ARG, actionFromArgv } = require('./shortcut');
 const { systemAudioSupported, judgeDisplayMedia, CONFIRM_TEXT } = require('./capture');
 const { judgeOpenLink } = require('./openLink');
+const { createNotifyState, judgeAutoProbe, judgeTest } = require('./notifyState');
 
 // ── 출처 — 빌드 때 한 값으로 고정(scripts/build.js 가 src/origin.json 을 쓴다). 실행 중 바꿀 수 없다. ──
 function readOrigin() {
@@ -50,6 +51,7 @@ const KO = {
   leaveTitle: '나가면 하던 일이 멈춥니다',
   leaveDetail: '녹음 중이거나 저장하지 않은 내용이 있어요. 지금 닫으면 녹음이 멈추거나 내용이 사라질 수 있습니다.',
   leaveStay: '계속 사용', leaveGo: '그래도 닫기',
+  probeTitle: 'PlanQ 알림이 켜져 있어요', probeBody: '새 업무·멘션·메시지를 이 컴퓨터 알림으로 알려 드려요.',
 };
 const EN = {
   open: 'Open PlanQ', autoLaunch: 'Start when the computer starts', installUpdate: 'Install update and restart',
@@ -60,6 +62,7 @@ const EN = {
   leaveTitle: 'Leaving will stop what you are doing',
   leaveDetail: 'A recording is running or something is not saved yet. Closing now will pause the recording or lose the changes.',
   leaveStay: 'Keep using', leaveGo: 'Close anyway',
+  probeTitle: 'PlanQ notifications are on', probeBody: 'New tasks, mentions and messages will show up as notifications on this computer.',
 };
 const L = () => (String(app.getLocale() || '').toLowerCase().startsWith('ko') ? KO : EN);
 
@@ -114,8 +117,11 @@ function isContactScheme(u) {
   try { const p = new URL(u).protocol; return p === 'mailto:' || p === 'tel:' || p === 'sms:'; } catch { return false; }
 }
 // OS 알림 설정 화면 두 곳만 예외로 연다(설정 › «컴퓨터 알림 설정 열기»)
+const MAC_NOTIFY_LEGACY = 'x-apple.systempreferences:com.apple.preference.notifications';
+const MAC_NOTIFY_13 = 'x-apple.systempreferences:com.apple.Notifications-Settings.extension?id=kr.planq.desktop';   // macOS 13+ — PlanQ 칸이 바로 열린다(실기기 확인 전)
 const OS_SETTINGS = new Set([
-  'x-apple.systempreferences:com.apple.preference.notifications',
+  MAC_NOTIFY_LEGACY,
+  MAC_NOTIFY_13,
   'ms-settings:notifications',
   STARTUP_APPS,   // Store 설치본의 «컴퓨터 켤 때 자동 실행» 은 이 화면에서 켠다
 ]);
@@ -238,7 +244,7 @@ app.on('web-contents-created', (_e, contents) => {
 });
 
 // ── 바깥 열기 기록(시험용) ──
-const testLog = { notify: [], openExternal: [], displayMedia: [] };
+const testLog = { notify: [], posted: [], openExternal: [], displayMedia: [], notifyOutcome: 'show' };
 function openExternalLogged(url) {
   if (TEST_MODE) { testLog.openExternal.push(url); return; }
   shell.openExternal(url).catch(() => {});
@@ -302,6 +308,7 @@ function createMain() {
   mainWin.webContents.on('did-navigate', () => setCaptureGranted(false));
   mainWin.loadURL(`${APP_ORIGIN}${START_PATH}`);
   mainWin.once('ready-to-show', () => { if (!START_HIDDEN) mainWin.show(); });
+  mainWin.on('focus', autoProbe);   // 꺼짐·확인 전이면 창이 앞으로 올 때 확인(45초에 한 번)
   mainWin.webContents.on('did-finish-load', () => {
     if (pendingDeepLink) { const l = pendingDeepLink; pendingDeepLink = null; deliverDeepLink(l); }
     if (pendingOpen && mainWin && !mainWin.isDestroyed()) { const o = pendingOpen; pendingOpen = null; mainWin.webContents.send('planq:open-link', o); }
@@ -632,6 +639,59 @@ function applyBadge(n) {
 }
 
 // ── 알림 — 메인 창만 보낸다 + id 60초 중복 차단(설계 §3-5) ──
+// ── 알림 허락 상태 — docs/DESKTOP_NOTIFY_PERMISSION_DESIGN.md (Fable DESIGN-CHANGE 반영) ──
+//   Electron 은 맥 허락 상태를 묻는 API 가 없다 → 보낸 알림마다 show·failed 를 notifyState 에 적는다.
+//   show 뒤 2초 안에 failed 가 오면 실패(윈도우는 show 뒤에 failed 가 올 수 있다 · Fable 3). 8초 동안 둘 다 없으면 모름.
+const NOTIFY_GRACE_MS = 2000;
+const NOTIFY_WAIT_MS = 8000;
+let notifyStore = null;
+function notifyState() {
+  if (!notifyStore) {
+    notifyStore = createNotifyState({
+      file: path.join(app.getPath('userData'), 'notify-state.json'), fs,
+      onChange: (v) => { if (mainWin && !mainWin.isDestroyed()) mainWin.webContents.send('planq:notify-status', publicNotifyStatus(v)); },
+    });
+  }
+  return notifyStore;
+}
+function publicNotifyStatus(v) {
+  const s = v || notifyState().get();
+  return { state: s.state, asked: s.asked, askedAt: s.askedAt, platform: process.platform === 'darwin' ? 'darwin' : process.platform === 'win32' ? 'win32' : 'linux' };
+}
+/** OS 알림 한 건 — 결과('on'|'off'|'unknown')를 상태에 적고 돌려준다 */
+function postNotification({ title, body, urgent, silent, onClick }) {
+  return new Promise((resolve) => {
+    let settled = false;
+    let graceTimer = null;
+    const done = (r, why) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(graceTimer); clearTimeout(waitTimer);
+      if (r !== 'unknown') notifyState().record(r, why);
+      resolve(r);
+    };
+    const waitTimer = setTimeout(() => done('unknown'), NOTIFY_WAIT_MS);
+    const onShow = () => { if (!graceTimer) graceTimer = setTimeout(() => done('on'), NOTIFY_GRACE_MS); };
+    const onFailed = (why) => done('off', why);
+    // @test-only-start — 리눅스(xvfb)엔 OS 알림 결과가 없다. 시험이 고른 결과를 흉내 낸다(show · failed · show 뒤 failed)
+    if (TEST_MODE) {
+      testLog.posted.push({ title, body, silent: !!silent });
+      const o = testLog.notifyOutcome || 'show';
+      if (o === 'show' || o === 'show-then-failed') setTimeout(onShow, 50);
+      if (o === 'failed') setTimeout(() => onFailed('Notifications are not allowed for this application'), 50);
+      if (o === 'show-then-failed') setTimeout(() => onFailed('toast failed'), 600);
+      return;
+    }
+    // @test-only-end
+    if (!Notification.isSupported()) { done('off', 'not_supported'); return; }
+    const n = new Notification({ title, body, silent: !!silent, urgency: urgent ? 'critical' : 'normal' });
+    n.on('show', onShow);
+    n.on('failed', (_e, err) => onFailed(err));
+    if (onClick) n.on('click', onClick);
+    n.show();
+  });
+}
+
 const recentNotif = new Map();
 function notify(payload) {
   const id = cap(payload && payload.id, 200);
@@ -643,15 +703,56 @@ function notify(payload) {
   const title = cap(payload.title, 120) || 'PlanQ';
   const body = cap(payload.body, 500);
   const link = safeLink(payload.link);
-  if (TEST_MODE) { testLog.notify.push({ id, title, body, link }); return true; }
-  if (!Notification.isSupported()) return false;
-  const n = new Notification({ title, body, silent: false, urgency: payload.urgent ? 'critical' : 'normal' });
-  n.on('click', () => {
-    showMain();
-    if (mainWin && !mainWin.isDestroyed()) mainWin.webContents.send('planq:notification-click', link);
+  if (TEST_MODE) testLog.notify.push({ id, title, body, link });
+  void postNotification({
+    title, body, urgent: !!payload.urgent,
+    onClick: () => {
+      showMain();
+      if (mainWin && !mainWin.isDestroyed()) mainWin.webContents.send('planq:notification-click', link);
+    },
   });
-  n.show();
   return true;
+}
+
+// 확인 알림 — 꺼짐·확인 전인 동안 창이 앞으로 올 때·앱 시작 때·묻고 10분 동안 15초마다(45초에 한 번까지). 첫 «켜짐» 에서 멈춘다(Fable 2).
+//   성공하면 보이는 알림 한 건 «PlanQ 알림이 켜져 있어요» — 꺼짐→켜짐 한 번에 한 건뿐이다. 실패는 사용자에게 안 보인다.
+let lastAutoProbe = 0;
+let probing = false;
+function autoProbe() {
+  const now = Date.now();
+  if (probing || !judgeAutoProbe({ needs: notifyState().needsProbe(), lastAt: lastAutoProbe, now })) return;
+  lastAutoProbe = now;
+  probing = true;
+  postNotification({ title: L().probeTitle, body: L().probeBody, silent: true, onClick: showMain }).finally(() => { probing = false; });
+}
+let firstRunTimer = null;
+function watchFirstRun() {
+  clearInterval(firstRunTimer);
+  const s = notifyState().get();
+  if (!s.asked || Date.now() - s.askedAt > 10 * 60 * 1000) return;
+  firstRunTimer = setInterval(() => {
+    const st = notifyState().get();
+    if (st.state === 'on' && !notifyState().needsProbe()) { clearInterval(firstRunTimer); return; }
+    if (Date.now() - st.askedAt > 10 * 60 * 1000) { clearInterval(firstRunTimer); return; }
+    autoProbe();
+  }, 15000);
+}
+// 첫 로그인 «스스로 묻기» — 맥은 알림 발신기를 처음 만들 때 허락 창을 띄운다. 먼저 글 없이 발신기만 깨우고(isSupported),
+//   4초 뒤 첫 확인 알림(발신기가 그때야 생기는 Electron 이면 이것이 허락 창을 띄운다). 한 설치에 한 번.
+function requestNotifyPermission() {
+  const s = notifyState().get();
+  if (s.asked) return publicNotifyStatus();
+  notifyState().markAsked();
+  if (!TEST_MODE) { try { Notification.isSupported(); } catch { /* */ } }
+  setTimeout(() => { lastAutoProbe = 0; autoProbe(); }, TEST_MODE ? 200 : 4000);
+  watchFirstRun();
+  return publicNotifyStatus();
+}
+function notifySettingsUrl() {
+  if (process.platform === 'win32') return 'ms-settings:notifications';
+  if (process.platform !== 'darwin') return null;
+  const major = Number(String(process.getSystemVersion ? process.getSystemVersion() : '0').split('.')[0]) || 0;
+  return major >= 13 ? MAC_NOTIFY_13 : MAC_NOTIFY_LEGACY;
 }
 
 // ── IPC — preload 표면과 1:1. 모든 핸들러가 보낸 프레임 출처를 본다 ──
@@ -671,6 +772,27 @@ handle('planq:set-always-on-top', (event, on) => {
 handle('planq:notify', (event, payload) => {
   if (!mainWin || event.sender !== mainWin.webContents) return false;   // 메인 창만(팝아웃도 같은 소켓 이벤트를 받는다)
   return notify(payload || {});
+});
+handle('planq:get-notify-status', () => publicNotifyStatus());
+handle('planq:request-notify-permission', (event) => {
+  if (!mainWin || event.sender !== mainWin.webContents) return false;
+  return requestNotifyPermission();
+});
+let lastTest = 0;
+handle('planq:send-test-notify', async (event, req) => {
+  const now = Date.now();
+  const j = judgeTest({ fromMain: !!mainWin && event.sender === mainWin.webContents, lastAt: lastTest, now });
+  if (!j.ok) return { result: j.reason };
+  lastTest = now;
+  const result = await postNotification({ title: cap(req && req.title, 120) || 'PlanQ', body: cap(req && req.body, 300), onClick: showMain });
+  return { result, status: publicNotifyStatus() };
+});
+handle('planq:open-notify-settings', () => {
+  const url = notifySettingsUrl();
+  if (!url) return false;
+  if (TEST_MODE) { testLog.openExternal.push(url); return true; }
+  shell.openExternal(url).catch(() => { if (url === MAC_NOTIFY_13) shell.openExternal(MAC_NOTIFY_LEGACY).catch(() => {}); });
+  return true;
 });
 handle('planq:set-badge', (event, n) => {
   if (!mainWin || event.sender !== mainWin.webContents) return false;
@@ -693,7 +815,7 @@ handle('planq:set-auto-launch', (_event, on) => setAutoLaunch(!!on));
 
 // @test-only-start — 시험 전용 IPC(test/ 폴더는 패키지에 들어가지 않고, 이 구역도 build.js 가 잘라낸다)
 if (TEST_MODE) {
-  require('../test/test-hooks')({ ipcMain, BrowserWindow, getMain: () => mainWin, testLog, getBadge: () => badgeCount, showMain, deliverDeepLink,
+  require('../test/test-hooks')({ ipcMain, BrowserWindow, getMain: () => mainWin, testLog, getBadge: () => badgeCount, getNotifyStatus: () => notifyState().get(), showMain, deliverDeepLink,
     openQuickAdd, getQuick: () => quickWin, shortcutState });
 }
 // @test-only-end
@@ -793,6 +915,8 @@ app.whenReady().then(() => {
   setupJumpList();
   setupUpdater();
   if (pendingAction === 'quick-task') { pendingAction = null; openQuickAdd(); }
+  setTimeout(autoProbe, TEST_MODE ? 1000 : 8000);   // 앱 시작 때 한 번(꺼짐·확인 전일 때만)
+  watchFirstRun();
 });
 app.on('will-quit', () => { try { globalShortcut.unregisterAll(); } catch { /* */ } });
 app.on('activate', showMain);             // 맥 독 아이콘 누름

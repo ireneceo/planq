@@ -1345,7 +1345,16 @@
         "errCommon": "That key is commonly used, like copy or paste — add Shift or Alt.",
         "errInUse": "Another program is already using this key, so it couldn't be registered — please choose a different key.",
         "errInvalid": "That combination can't be used — combine a letter, number, F-key or Space with Ctrl, Cmd or Alt."
-      }
+      },
+      "testTitle": "PlanQ test notification",
+      "testBody": "This is a test notification sent to this computer.",
+      "stateOff": "Off",
+      "stateOn": "Allowed",
+      "stateUnknown": "Not checked yet",
+      "stateLabel": "This computer's notifications",
+      "sendTest": "Send test notification",
+      "testBlocked": "Your computer blocked the notification. Turn on PlanQ notifications with [Open computer notification settings] below.",
+      "testSent": "Test notification sent. If you don't see it, check Do Not Disturb / Focus and the notification style (banners)."
     }
   },
   "payrollSettings": {

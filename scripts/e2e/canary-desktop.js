@@ -55,6 +55,8 @@ async function run() {
   const results = [];
   const push = (name, ok, msg) => { results.push({ name, fail: ok ? 0 : 1, details: [msg] }); console.log(`${ok ? '✅' : '❌'} ${name} ${msg || ''}`); };
   const electronBin = path.join(DESKTOP, 'node_modules', 'electron', 'dist', 'electron');
+  // 알림 허락 상태(N) — 처음 설치처럼 시작한다
+  for (const d of ['PlanQ', 'planq-desktop']) { try { require('fs').unlinkSync(path.join(require('os').homedir(), '.config', d, 'notify-state.json')); } catch { /* 없음 */ } }
   const child = spawn('xvfb-run', ['-a', '-s', '-screen 0 1920x1080x24', electronBin, DESKTOP, `--remote-debugging-port=${PORT}`, '--no-sandbox'], {
     env: { ...process.env, PLANQ_DESKTOP_TEST: '1', PLANQ_DESKTOP_ORIGIN: ORIGIN, ELECTRON_ENABLE_LOGGING: '0' },
     stdio: ['ignore', 'ignore', 'pipe'],
@@ -282,6 +284,55 @@ async function run() {
     await mainPage.evaluate((u) => window.planqDesktop.__test.deepLink(u), 'planq://evil/path?x=1');
     await sleep(1500);
     push('F planq:// 다른 경로는 무시', mainPage.url() === urlBefore, mainPage.url().replace(ORIGIN, ''));
+
+    // ── N OS 알림 허락(2026-12-21 · docs/DESKTOP_NOTIFY_PERMISSION_DESIGN.md · Fable DESIGN-CHANGE) ──
+    //   리눅스엔 OS 알림 결과가 없다 → 시험 다리로 show·failed 를 흉내 낸다(main 의 판정·상태·웹 띠는 진짜).
+    {
+      const ns = async () => (await state()).notifyStatus;
+      await mainPage.bringToFront();
+      await mainPage.evaluate(() => window.planqDesktop.__test.notifyOutcome('show'));
+      // N1 첫 로그인 스스로 묻기 — 앱 화면에서 한 번 · 확인 알림 show → 켜짐
+      const n1 = await waitFor(async () => { const v = await ns(); return v && v.asked && v.state === 'on' ? v : null; }, 15000, 500);
+      const posted1 = (await state()).posted.length;
+      push('N1 첫 로그인 뒤 스스로 묻기 → 확인 알림 → 켜짐', !!n1 && posted1 >= 1, JSON.stringify({ n1: await ns(), posted1 }));
+      const askedAt = (await ns()).askedAt;
+      // N2 켜짐에서 실패 1번은 아직 켜짐 · 2번이면 꺼짐(일시 오류에 띠 안 띄움 · Fable 5)
+      await mainPage.evaluate(() => window.planqDesktop.__test.notifyOutcome('failed'));
+      await mainPage.evaluate(() => window.planqDesktop.notify({ id: `nfail1-${Date.now()}`, title: '[확인용] 실패 1' }));
+      await sleep(1500);
+      const afterOne = (await ns()).state;
+      await mainPage.evaluate(() => window.planqDesktop.notify({ id: `nfail2-${Date.now()}`, title: '[확인용] 실패 2' }));
+      await sleep(1500);
+      const afterTwo = (await ns()).state;
+      push('N2 실패 1번 = 켜짐 유지 · 2번 = 꺼짐', afterOne === 'on' && afterTwo === 'off', `${afterOne} → ${afterTwo}`);
+      // N3 show 뒤 2초 안 failed = 꺼짐(윈도우 모양 · Fable 3 양성 대조) — 시험 알림 결과도 off
+      await mainPage.evaluate(() => window.planqDesktop.__test.notifyOutcome('show-then-failed'));
+      await sleep(3200);
+      const t3 = await mainPage.evaluate(() => window.planqDesktop.sendTestNotify({ title: '[확인용] 시험', body: 'x' }));
+      push('N3 show 뒤 failed → 결과 off(«보냄» 으로 안 읽음)', !!t3 && t3.result === 'off', JSON.stringify(t3));
+      // N4 팝아웃은 묻기·시험 알림 못 함(메인 창만)
+      const popR = await pops.find((p) => !p.isClosed()).evaluate(() => Promise.all([window.planqDesktop.requestNotifyPermission(), window.planqDesktop.sendTestNotify({ title: 'x' })])).catch(() => 'err');
+      push('N4 팝아웃 창의 묻기·시험 알림 거절', Array.isArray(popR) && popR[0] === false && popR[1] && popR[1].result === 'not_main', JSON.stringify(popR));
+      // N5 꺼짐 띠 — 묻고 60초 뒤부터 보임(그 전엔 안 보임 = 음성 대조)
+      const bandEarly = Date.now() - askedAt < 58000 ? await mainPage.evaluate(() => !!document.querySelector('[data-testid="desktop-notify-off"]')) : null;
+      await sleep(Math.max(0, askedAt + 62000 - Date.now()));
+      const band = await waitFor(() => mainPage.evaluate(() => !!document.querySelector('[data-testid="desktop-notify-off"]')), 8000, 400);
+      push('N5 꺼짐 띠 — 60초 전 없음 · 뒤 보임', bandEarly !== true && !!band, JSON.stringify({ bandEarly, band }));
+      // N6 켠 뒤 창이 앞으로 오면 확인 알림 → 켜짐 → 띠 사라짐
+      await mainPage.evaluate(() => window.planqDesktop.__test.notifyOutcome('show'));
+      await mainPage.evaluate(() => window.planqDesktop.__test.hideMain());
+      await sleep(800);
+      await mainPage.evaluate(() => window.planqDesktop.__test.showMain());
+      const gone = await waitFor(async () => ((await ns()).state === 'on' && !(await mainPage.evaluate(() => !!document.querySelector('[data-testid="desktop-notify-off"]')))) || null, 50000, 500);   // 자동 확인은 45초에 한 번
+      push('N6 창 복귀 확인 알림 → 켜짐 · 띠 사라짐', !!gone, JSON.stringify(await ns()));
+      // N7 설정 › 알림 — 이 컴퓨터 알림 줄 + 시험 알림 결과
+      await mainPage.goto(`${ORIGIN}/business/settings/notifications`, { waitUntil: 'domcontentloaded' });
+      const row = await waitFor(() => mainPage.evaluate(() => { const e = document.querySelector('[data-testid="desktop-notify-state"]'); return e ? e.getAttribute('data-state') : null; }), 15000, 500);
+      await sleep(3200);
+      await clickVisible(mainPage, '[data-testid="desktop-notify-test"]');
+      const res = await waitFor(() => mainPage.evaluate(() => { const e = document.querySelector('[data-testid="desktop-notify-test-result"]'); return e ? e.getAttribute('data-result') : null; }), 12000, 400);
+      push('N7 설정 줄 상태 + [시험 알림 보내기] → 보냄', row === 'on' && res === 'sent', JSON.stringify({ row, res }));
+    }
   } catch (e) {
     push('desktop 카나리 실행', false, `${e && e.message} · ${stderr.slice(-300)}`);
   } finally {

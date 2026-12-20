@@ -40,6 +40,12 @@ const bridge = {
     id: String(n.id || ''), title: String(n.title || ''), body: n.body == null ? '' : String(n.body),
     link: n.link == null ? null : String(n.link), urgent: !!n.urgent, tag: n.tag == null ? '' : String(n.tag),
   } : {}),
+  // OS 알림 허락(2026-12-21 · docs/DESKTOP_NOTIFY_PERMISSION_DESIGN.md) — 상태는 main 이 보낸 알림의 show·failed 로만 안다
+  getNotifyStatus: () => invoke('planq:get-notify-status'),
+  requestNotifyPermission: () => invoke('planq:request-notify-permission'),
+  sendTestNotify: (n) => invoke('planq:send-test-notify', n && typeof n === 'object' ? { title: String(n.title || '').slice(0, 120), body: String(n.body || '').slice(0, 300) } : {}),
+  openNotifySettings: () => invoke('planq:open-notify-settings'),
+  onNotifyStatus: (cb) => listen('planq:notify-status', (v) => { if (v && typeof v === 'object' && typeof v.state === 'string') cb(v); }),
   setBadge: (n) => invoke('planq:set-badge', Number(n) || 0),
   openExternal: (url) => invoke('planq:open-external', String(url || '')),
   getAutoLaunch: () => invoke('planq:get-auto-launch'),
@@ -75,6 +81,7 @@ if (process.argv.includes('--planq-desktop-test')) {
     deepLink: (url) => ipcRenderer.invoke('planq:test:deep-link', String(url)),
     quickAdd: () => ipcRenderer.invoke('planq:test:quick-add'),
     quickKey: (k) => ipcRenderer.invoke('planq:test:quick-key', String(k)),
+    notifyOutcome: (o) => ipcRenderer.invoke('planq:test:notify-outcome', String(o)),
   };
 }
 // @test-only-end

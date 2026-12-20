@@ -10,12 +10,17 @@ import AutoSaveField from '../../components/Common/AutoSaveField';
 import { Switch, SwitchKnob } from '../../components/Common/switchShell';
 import { desktopBridge, openAppNotificationSettings } from '../../services/native';
 import DesktopQuickAddShortcut from './DesktopQuickAddShortcut';
+import { useDesktopNotifyStatus } from '../../hooks/useDesktopNotifyStatus';
 
 const DesktopAppNotifyBody: React.FC = () => {
   const { t } = useTranslation('settings');
   const bridge = desktopBridge();
   const [autoLaunch, setAutoLaunch] = useState<boolean | null>(null);
   const [openFailed, setOpenFailed] = useState(false);
+  // 이 컴퓨터 알림 상태 + 시험 알림(2026-12-21 · docs/DESKTOP_NOTIFY_PERMISSION_DESIGN.md §2-5) — 옛 껍데기엔 없다(줄을 안 그린다)
+  const [notifyStatus, setNotifyStatus] = useDesktopNotifyStatus();
+  const [testResult, setTestResult] = useState<'sent' | 'blocked' | 'unknown' | null>(null);
+  const [testing, setTesting] = useState(false);
   // 래퍼(AutoSaveField)가 300ms 뒤 persist 를 부른다 — 최신 값은 ref 로 읽는다(ui-forms 계약).
   const autoRef = useRef<boolean | null>(null);
   autoRef.current = autoLaunch;
@@ -36,8 +41,45 @@ const DesktopAppNotifyBody: React.FC = () => {
     if (!ok) { setAutoLaunch(!want); throw new Error('auto_launch_failed'); }
   };
 
+  const sendTest = async () => {
+    if (!bridge.sendTestNotify || testing) return;
+    setTesting(true);
+    try {
+      const r = await bridge.sendTestNotify({
+        title: t('push.desktop.testTitle', 'PlanQ 시험 알림'),
+        body: t('push.desktop.testBody', '이 컴퓨터 알림으로 보낸 시험 알림이에요.'),
+      });
+      if (r && r.status) setNotifyStatus(r.status);
+      setTestResult(r && r.result === 'on' ? 'sent' : r && r.result === 'off' ? 'blocked' : 'unknown');
+    } finally { setTesting(false); }
+  };
+  // 윈도우는 «꺼짐» 이어도 show 가 먼저 올 수 있어 «허용됨» 을 약속하지 않는다(Fable 3) — 꺼짐만 확실히 말한다
+  const stateLabel = !notifyStatus ? null
+    : notifyStatus.state === 'off' ? t('push.desktop.stateOff', '꺼짐')
+      : notifyStatus.state === 'on' && notifyStatus.platform === 'darwin' ? t('push.desktop.stateOn', '허용됨')
+        : t('push.desktop.stateUnknown', '확인 전');
+
   return (
     <Body>
+      {notifyStatus && bridge.sendTestNotify && (
+        <>
+          <Row>
+            <Label data-testid="desktop-notify-state" data-state={notifyStatus.state}>
+              {t('push.desktop.stateLabel', '이 컴퓨터 알림')}: <strong>{stateLabel}</strong>
+            </Label>
+            <ActionButton tone="secondary" size="sm" data-testid="desktop-notify-test" disabled={testing} onClick={sendTest}>
+              {t('push.desktop.sendTest', '시험 알림 보내기')}
+            </ActionButton>
+          </Row>
+          {testResult && (
+            <Hint data-testid="desktop-notify-test-result" data-result={testResult}>
+              {testResult === 'blocked'
+                ? t('push.desktop.testBlocked', '컴퓨터가 알림을 막았어요. 아래 [컴퓨터 알림 설정 열기]에서 PlanQ 알림을 켜 주세요.')
+                : t('push.desktop.testSent', '시험 알림을 보냈어요. 안 보이면 방해 금지·집중 모드나 알림 표시 방식(배너)을 확인해 주세요.')}
+            </Hint>
+          )}
+        </>
+      )}
       <Line>{t('push.desktop.howItWorks', 'PlanQ 데스크탑 앱이 켜져 있는 동안 알림이 옵니다. 창을 닫아도 작업 표시줄(맥은 메뉴 막대)에 남아 알림을 받고, 앱을 완전히 끄면 오지 않습니다.')}</Line>
       <Row>
         <ActionButton

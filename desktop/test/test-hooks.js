@@ -2,7 +2,7 @@
 //   e2e `desktop` 스위트(scripts/e2e/canary-desktop.js)가 창 목록·항상 위·알림·바깥 열기 기록을 읽는다.
 'use strict';
 
-module.exports = function installTestHooks({ ipcMain, BrowserWindow, getMain, testLog, getBadge, showMain, deliverDeepLink, openQuickAdd, getQuick, shortcutState }) {
+module.exports = function installTestHooks({ ipcMain, BrowserWindow, getMain, testLog, getBadge, getNotifyStatus, showMain, deliverDeepLink, openQuickAdd, getQuick, shortcutState }) {
   ipcMain.handle('planq:test:state', () => ({
     windows: BrowserWindow.getAllWindows().map((w) => ({
       id: w.id,
@@ -16,6 +16,8 @@ module.exports = function installTestHooks({ ipcMain, BrowserWindow, getMain, te
     })),
     shortcut: shortcutState(),
     notify: testLog.notify.slice(),
+    posted: testLog.posted.slice(),
+    notifyStatus: getNotifyStatus(),
     openExternal: testLog.openExternal.slice(),
     displayMedia: testLog.displayMedia.slice(),
     badge: getBadge(),
@@ -32,5 +34,7 @@ module.exports = function installTestHooks({ ipcMain, BrowserWindow, getMain, te
     q.webContents.sendInputEvent({ type: 'keyUp', keyCode: String(keyCode) });
     return true;
   });
+  // OS 알림 결과 흉내 — 'show' | 'failed' | 'show-then-failed'(윈도우: show 뒤 failed)
+  ipcMain.handle('planq:test:notify-outcome', (_e, o) => { if (['show', 'failed', 'show-then-failed'].includes(o)) testLog.notifyOutcome = o; return testLog.notifyOutcome; });
   ipcMain.handle('planq:test:deep-link', (_e, url) => { deliverDeepLink(String(url)); return true; });
 };
