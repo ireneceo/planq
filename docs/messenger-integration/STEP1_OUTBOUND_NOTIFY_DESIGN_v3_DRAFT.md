@@ -193,3 +193,14 @@
 - `scripts/set-whatsapp-env.sh <keys|register|check|templates|test> [--dev]` — keys = 시스템 사용자 토큰·앱 시크릿(안 보이게)·전화번호 ID·WABA ID(기본값 위 번호) + webhook 확인 토큰 자동 생성(화면에 안 찍음, 다시 넣어도 유지) · register = POST /{phone}/register + 새 2단계 PIN · check = 값 없이 상태 + Meta 번호 상태(표시 이름 심사·Cloud API 등록·품질)·WABA 양식 심사 상태 · templates = 양식 이름 9종(`WA_TPL_<양식>`, 언어 ko·en — 서버가 ko/en 으로 보냄) · test = 입력한 번호 하나로 hello_world 1통(y 확인).
   새 .env 키: `WA_WABA_ID`·`WA_APP_SECRET`·`WA_WEBHOOK_VERIFY_TOKEN`(지금은 스크립트만 읽음). 시험(임시 .env·가짜 토큰): 빈 → 키(양식 기다림) → 양식 2종(켜짐 예) · Meta 조회 실패 문구에 토큰 안 섞임 · PIN 불일치 거절 · 시험 «n» 이면 안 보냄 · 다시 넣으면 확인 토큰 유지.
 - **webhook(받기)은 아직 없다** — 보내기에는 필요 없다(Cloud API 는 webhook 없이 보낸다). 배달·읽음 상태와 사람이 답장한 것을 받으려면 공개 주소 `/api/webhooks/whatsapp`(GET 확인 토큰 · POST X-Hub-Signature-256 = 앱 시크릿 서명)를 새로 만들어야 하고, 공개(무인증) 표면이라 Fable 설계·완료 검증 대상 — B(고객 알림) 설계 때 같이.
+
+### 8-4. 양식 목록 조회 실패 원인 · 심사 신청 길 (2026-12-20 · [Opus])
+- 실측(운영 .env 토큰, 값 안 찍음): 토큰 = 시스템 사용자 planqbot · 앱 1183655357966054 · 만료 없음 · 권한 whatsapp_business_management·messaging.
+  번호 `1615721771614307` 조회 OK(CONNECTED·Cloud API 등록됨·표시 이름 PENDING_REVIEW). 그러나 `1511429324179504` 는 노드 자체·`/phone_numbers`·`/subscribed_apps`·`/message_templates` 모두 «does not exist / missing permissions»(code 100 sub 33) — v21·v23 같음.
+  `me/assigned_whatsapp_business_accounts` = **빈 목록** · debug_token granular_scopes 에 target_ids 없음.
+- 원인: Meta 새 구조에서 기존 WABA ID = **메시징 계정**(양식·결제 수단) ID 이고, 번호는 «WhatsApp 계정» 에 있다. 시스템 사용자 권한은 **두 계정 각각**에 줘야 한다(«Access to the Messaging account alone is not sufficient» — 반대도 같음).
+  12-20 에 «전체 액세스» 를 준 것은 번호 쪽(WhatsApp 계정)이고 메시징 계정 «IreneKim»(1511429324179504)에는 planqbot 이 없다 → 번호는 보이고 양식은 안 보임. 스크립트 엔드포인트(`/{메시징 계정 ID}/message_templates`)는 새 구조에서도 맞다.
+  register(PIN) «(#10)» 는 번호가 이미 Cloud API 등록 상태라 할 필요 없음.
+- 할 일(Meta 화면): 비즈니스 설정 › 계정 › 메시징 계정 › IreneKim › 사람 › «+ 사람 추가» › planqbot › 전체 액세스. 그 뒤 `check` 에 «WABA 양식(n)» 이 보이면 된 것(안 되면 토큰을 다시 만들어 `keys`).
+- `scripts/set-whatsapp-env.sh submit [--dev]` 새로 — 양식 9종 × ko·en = 18개 심사 신청(`scripts/whatsapp-templates-submit.js` 문구 = §3·§8 · 빈칸 순서 = `templates.js` CODES.vars · 버튼 URL `https://planq.kr/{{1}}` · verify = AUTHENTICATION + 코드 복사 · 유효 10분).
+  «y» 일 때만 · 먼저 목록을 읽어 못 읽으면 아무것도 안 보냄 · 이미 있는 이름·언어 건너뜀. 이름은 `planq_<양식>_v1` → 통과 뒤 `templates` 에 그 이름을 넣는다. 기본 Graph 버전 v21.0 → v23.0.

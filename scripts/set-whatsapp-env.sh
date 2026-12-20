@@ -6,6 +6,7 @@
 #   bash /opt/planq/scripts/set-whatsapp-env.sh keys      [--dev]  시스템 사용자 토큰 · 전화번호 ID · WABA ID · 앱 시크릿 · webhook 확인 토큰
 #   bash /opt/planq/scripts/set-whatsapp-env.sh register  [--dev]  번호를 Cloud API 에 등록(2단계 PIN 6자리를 새로 정함) — 한 번만
 #   bash /opt/planq/scripts/set-whatsapp-env.sh check     [--dev]  값 없이 상태 + Meta 쪽 번호 상태(표시 이름 심사 등)·양식 심사 상태
+#   bash /opt/planq/scripts/set-whatsapp-env.sh submit    [--dev]  알림 양식 9종(ko·en = 18개)을 Meta 에 심사 신청(묻고 «y» 일 때만 · 이미 있는 것은 건너뜀 · 아무에게도 안 보냄)
 #   bash /opt/planq/scripts/set-whatsapp-env.sh templates [--dev]  심사 통과한 양식 이름(9종) — Enter 는 그대로 둠
 #   bash /opt/planq/scripts/set-whatsapp-env.sh test      [--dev]  내 번호로 시험 1통(묻고 «y» 일 때만) — 고객에게는 안 감
 #   --dev 없으면 운영(.env 은 ssh 표준입력으로만 보낸다 — 명령줄에 값이 실리지 않는다).
@@ -16,8 +17,8 @@
 set -euo pipefail
 
 MODE="${1:-}"
-case "$MODE" in keys|register|check|templates|test) ;; *)
-  echo "사용: bash $0 <keys|register|check|templates|test> [--dev]"; exit 2 ;; esac
+case "$MODE" in keys|register|check|submit|templates|test) ;; *)
+  echo "사용: bash $0 <keys|register|check|submit|templates|test> [--dev]"; exit 2 ;; esac
 
 if [ "${2:-}" = "--dev" ]; then
   TARGET=dev; DIR=/opt/planq/dev-backend; PM2=planq-dev-backend
@@ -65,7 +66,7 @@ console.log("  .env 고침 (사본 남김) — "+pairs.map(p=>p[0]).join(", "));
 GRAPH_JS_HEAD='
 require("dotenv").config();
 const E=(k)=>(process.env[k]||"").trim();
-const TOKEN=E("WA_ACCESS_TOKEN"), PHONE=E("WA_PHONE_NUMBER_ID"), WABA=E("WA_WABA_ID"), VER=E("WA_GRAPH_VERSION")||"v21.0";
+const TOKEN=E("WA_ACCESS_TOKEN"), PHONE=E("WA_PHONE_NUMBER_ID"), WABA=E("WA_WABA_ID"), VER=E("WA_GRAPH_VERSION")||"v23.0";
 const hide=(s)=>TOKEN?String(s).split(TOKEN).join("***"):String(s);
 async function graph(method, path, body){
   const ctl=new AbortController(); const t=setTimeout(()=>ctl.abort(),15000);
@@ -183,6 +184,13 @@ register)
   case "$PIN" in [0-9][0-9][0-9][0-9][0-9][0-9]) ;; *) echo "✗ PIN 은 숫자 6자리입니다."; exit 1 ;; esac
   printf '%s' "$PIN" | RUN "cd $DIR && timeout 60 node -e '$REGISTER_JS' 2>&1 | grep -v 'injected env'"
   unset PIN PIN2 ;;
+submit)
+  HERE="$(cd "$(dirname "$0")" && pwd)"
+  echo "▶ 알림 양식 9종(ko·en = 18개)을 Meta 에 심사 신청합니다(${TARGET} .env 의 토큰·WABA(메시징 계정) ID 사용)."
+  echo "  문구: $HERE/whatsapp-templates-submit.js · 이미 있는 이름·언어는 건너뜁니다 · 아무에게도 메시지를 보내지 않습니다."
+  read -r -p "  심사 신청할까요? [y/N] " YN
+  case "$YN" in [Yy]*) ;; *) echo "  신청하지 않았습니다."; exit 0 ;; esac
+  { printf '%s\n' "$GRAPH_JS_HEAD"; cat "$HERE/whatsapp-templates-submit.js"; } | RUN "cd $DIR && timeout 180 node - 2>&1 | grep -v 'injected env'" ;;
 test)
   echo "▶ 시험 1통 — 받는 사람은 지금 입력하는 번호 하나뿐입니다(${TARGET} .env 의 토큰 사용)."
   read -r -p "  받을 번호(+8210… · WhatsApp 깔린 내 번호): " TO
