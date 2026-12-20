@@ -143,6 +143,21 @@ const st = (x, i = 0) => data(x)?.results?.[i]?.status;
   await page.evaluate((id) => { const b = [...document.querySelectorAll(`[data-testid="cue-question-${id}"] button`)].pop(); b && b.click(); }, Q.j);
   let st2 = ''; for (let i = 0; i < 20 && st2 !== 'queued'; i++) { await new Promise((r) => setTimeout(r, 500)); st2 = (await q1('SELECT status FROM cue_agent_jobs WHERE id=?', [Q.j])).status; }
   ok('화면 답하기 → 일감 queued', st2 === 'queued', st2);
+  // 실시간 — 방을 연 채로 PC 쪽이 승인을 요청하면 새로고침 없이 카드가 뜬다 → 화면에서 승인(확인창) → 서버에 approved
+  const A = await mk('[확인용] s4ui 승인');
+  await new Promise((r) => setTimeout(r, 800));
+  const ap = data(await tool(cO.tok, 'cue_request_approval', { job_id: A.j, claim_token: A.c.claim_token, tool: 'append_to_task', arguments: { task_id: A.t, body: '[확인용] 덧붙임' } }))?.approval_id;
+  const live = await waitSel(`[data-testid="cue-approval-${ap}"]`, 8000);
+  ok('실시간 — 새로고침 없이 승인 카드', !!ap && live, String(ap));
+  await page.evaluate((x) => document.querySelector(`[data-testid="cue-approval-${x}"]`)?.scrollIntoView({ block: 'center' }), ap);
+  const apv = await shown(`[data-testid="cue-approval-${ap}"]`);
+  ok('승인 카드 보임 · 대상 업무 이름', apv === 'ok' && (await page.$eval(`[data-testid="cue-approval-${ap}"]`, (el) => el.innerText)).includes('s4ui 승인'), apv);
+  await waitSel(`[data-testid="cue-approve-${ap}"]:not([disabled])`, 8000);
+  await page.click(`[data-testid="cue-approve-${ap}"]`);
+  const dlg = await waitSel('[aria-modal="true"]', 5000);
+  await page.evaluate(() => { const m = [...document.querySelectorAll('[aria-modal="true"]')].pop(); const b = m && [...m.querySelectorAll('button')].pop(); b && b.click(); });
+  let dec = null; for (let i = 0; i < 20 && !dec; i++) { await new Promise((r) => setTimeout(r, 500)); dec = (await q1('SELECT decision FROM cue_agent_approvals WHERE id=?', [ap])).decision; }
+  ok('확인창 → 승인 approved', dlg && dec === 'approved', String(dec));
   ok('화면 오류 0', errs.length === 0, JSON.stringify(errs.slice(0, 3)));
   ok('켜진 직원 — Cue 요청 있음(대조군)', cueReq.length > 0, String(cueReq.length));
   // 영어 한 번
@@ -169,6 +184,21 @@ const st = (x, i = 0) => data(x)?.results?.[i]?.status;
   ok('고객 — Cue 요청·번역 0', req2.length === 0, JSON.stringify(req2.slice(0, 3)));
   ok('고객 — Cue 화면 0', anyCue === 0, String(anyCue));
   await b2.browser.close();
+
+  // 꺼진 워크스페이스(ws7)에 있는 직원 — Cue 요청·번역·화면 0 (서버는 켜져 있음)
+  const ws0 = (await q1('SELECT active_business_id a FROM users WHERE id=?', [o.id])).a;
+  await qx('UPDATE users SET active_business_id=7 WHERE id=?', [o.id]);
+  const b3 = await lib.launch();
+  const req3 = [];
+  b3.page.on('request', (rq) => { const u = rq.url(); if (u.includes('/api/cue-agent/') || u.includes('cueagent.json')) req3.push(u); });
+  await lib.login(b3.page, { email: 'owner@test.planq.kr', password: PASSWORD });
+  await b3.page.setViewport({ width: 1440, height: 900 });
+  for (const p of ['/talk?cue=1', '/tasks', '/dashboard']) { await b3.page.goto(`${WEB}${p}`, { waitUntil: 'networkidle2', timeout: 30000 }).catch(() => {}); }
+  const anyCue3 = await b3.page.$$eval('[data-testid^="cue-"],[data-testid*="-cue-"]', (a) => a.length);
+  ok('꺼진 ws7 직원 — Cue 요청·번역 0', req3.length === 0, JSON.stringify(req3.slice(0, 3)));
+  ok('꺼진 ws7 직원 — Cue 화면 0', anyCue3 === 0, String(anyCue3));
+  await b3.browser.close();
+  await qx('UPDATE users SET active_business_id=? WHERE id=?', [ws0, o.id]);
 
   console.log(`\n${pass} 통과 · ${fail} 실패`);
   await sequelize.close();
