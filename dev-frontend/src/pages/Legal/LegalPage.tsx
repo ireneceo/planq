@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { i18nArray } from '../../utils/i18nArray';
 import { Link } from 'react-router-dom';
 import { billingEntityVars } from '../../config/legalEntities';
-import { CONSENT_OPEN_EVENT, loadContainerId } from '../../services/marketingTags';
+import { CONSENT_OPEN_EVENT, hasAnyTag } from '../../services/marketingTags';
 
 interface SectionDef {
   key: string;                    // 번역 키 prefix (예: 'privacy.s1')
@@ -27,7 +27,7 @@ const asItems = (v: unknown): string[] => i18nArray<string>(v);
 
 const LegalPage: React.FC<Props> = ({ doc, effectiveDate, lastUpdated }) => {
   const [hasTags, setHasTags] = useState(false);
-  useEffect(() => { let alive = true; void loadContainerId().then((id) => { if (alive) setHasTags(!!id); }); return () => { alive = false; }; }, []);
+  useEffect(() => { let alive = true; void hasAnyTag().then((any) => { if (alive) setHasTags(any); }); return () => { alive = false; }; }, []);
   const { t, ready } = useTranslation('legal');
 
   // ★ 법인명·등록번호는 **문구에 박지 않는다** — `config/legalEntities.ts` 한 곳에서 보간한다.
@@ -51,6 +51,8 @@ const LegalPage: React.FC<Props> = ({ doc, effectiveDate, lastUpdated }) => {
     operatorEmail: operator?.company_email || 'help@planq.kr',
     operatorRegNo: operator?.biz_registration_no || '-',
     operatorAddress: operator?.company_address || '-',
+    // ChatGPT 광고 측정 픽셀 시행일 — 공지 시작 + 7일(서버 services/openaiPixel). 배포가 공지를 시작하기 전이면 «공지 예정».
+    openaiPixelFrom: operator?.openai_pixel_effective || t('common.openaiPixelTbd'),
   };
 
   // 문서별 섹션 목록

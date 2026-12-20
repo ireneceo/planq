@@ -143,7 +143,9 @@ const cspMiddleware = (req, res, next) => {
     // ★ googletagmanager·connect.facebook.net — 랜딩 마케팅 측정(GTM·GA4·Meta 픽셀, 2026-10-17).
     //   싣는 판정은 프론트 services/marketingTags 한 곳(랜딩·가입 화면만, 동의·ID 있을 때만).
     //   'unsafe-inline' 은 열지 않는다 — GTM 안 «맞춤 HTML» 태그는 막히는 것이 의도다(템플릿만).
-    "script-src 'self' https://apis.google.com https://www.googletagmanager.com https://connect.facebook.net",
+    // ★ bzrcdn.openai.com — ChatGPT 광고 측정 픽셀 SDK(2026-12-20 · docs/marketing/AD_MEASUREMENT_DESIGN.md §4-2 조건 6).
+    //   이벤트는 bzr.openai.com 으로 가지만 connect-src·img-src 가 이미 https: 라 그 둘은 손대지 않는다. 싣는 판정은 marketingTags 한 곳.
+    "script-src 'self' https://apis.google.com https://www.googletagmanager.com https://connect.facebook.net https://bzrcdn.openai.com",
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
     "font-src 'self' https://fonts.gstatic.com data:",
     "img-src 'self' data: blob: https:",

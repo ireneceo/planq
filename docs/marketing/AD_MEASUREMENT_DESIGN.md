@@ -100,6 +100,8 @@ L3 이 정본이려면 **귀속 커버리지**(§5-2)로 빠지는 양을 같이
 | `utm_term` | 컨텍스트 힌트 묶음 | `agency_crm` | `lal1_signup` | **비워 둔다**(`{keyword}` 는 한글·공백 — 키워드는 L1 에서) |
 
 - 광고그룹 키 3개(전 매체 공통): `clientreq`(고객 요청 관리) · `project`(프로젝트 진행 관리) · `billing`(견적·계약·청구) → 매체가 달라도 같은 메시지끼리 L3 비교.
+- **예외 — 첫 ChatGPT 캠페인 (2026-12-20 · Irene 지시 구조 그대로)**: Ads Manager 이름이 «PlanQ campaign» · 광고그룹 «A·B·C» · 소재 «A-1 … C-2» 라 대장 키를 그 이름에 맞췄다 — `utm_campaign=planq_campaign` · 광고그룹 `a`(고객 요청)·`b`(프로젝트)·`c`(청구) · 소재 `a-1`…`c-2`(seed `scripts/seed-chatgpt-campaign.js`).
+  **매체 간 비교를 맞추려면 Meta·Google 도 같은 광고그룹 키 `a`·`b`·`c` 를 쓴다**(위 `clientreq`/`project`/`billing` 대신). 바꾸려면 Irene 결정 — 이미 나간 광고 주소는 못 바꾼다.
 - **캠페인 대장 = 표 `ad_campaigns`**(§5-1). 광고 관리자 화면의 캠페인·광고그룹 이름은 **이 대장의 키와 글자 그대로 같게** 짓는다. 대장이 광고비 입력의 키 · 비콘 허용 목록 · UTM 오타 검출을 한 곳에서 맡는다.
 
 ### 3-2. 광고 vs 자연 — 판정 함수 한 곳 `services/adChannel.js classify({utm, referrer, clickIds})`
@@ -151,6 +153,16 @@ L3 이 정본이려면 **귀속 커버리지**(§5-2)로 빠지는 양을 같이
   5. Pixel ID 는 `platform_settings` 새 칸(공개 `/api/platform/info`, 모양 검증, 비면 꺼짐) — GTM 과 같은 스위치.
   6. **CSP: `script-src` 에 `https://bzrcdn.openai.com` 한 개만**(security.js + nginx 스니펫 두 벌). connect-src·img-src 는 이미 `https:` — 손대지 않는다.
   - 자동 고급 매칭 끔(해시 이메일 0, Q3 전까지).
+- **구현 실측·결정 (2026-12-20 · B1 · Pixel ID 4BWGHA9f… · SDK 0.1.106)**
+  - 조건 4 답: SDK 는 `source_url` = **출처 + 경로**(쿼리·해시 없음)를 보낸다(공식 문서는 «출처만» 이라 했으나 실측은 경로 포함). 공개 페이지 경로라 개인정보 아님 · utm·임의 쿼리 0 확인(`--suite openaipixel` ①). 자동 페이지뷰·pushState 추적은 없다 — `page_viewed` 는 우리가 `contents:[{id:<페이지 종류>}]` 로만 보낸다.
+  - **자동 고급 매칭은 코드로 못 끈다** — SDK 가 `bzrcdn.openai.com/pixel-config/v1/<ID>.json` 의 `automatic_advanced_matching_enabled` 를 읽고, 켜졌으면 화면 전체 입력(change·keydown·click·submit)과 본문에서 이메일·전화·이름을 찾는다. Ads Manager 에서만 끈다.
+    → 우리 로더가 **같은 파일을 먼저 읽어 `false` 일 때만** 싣는다(못 읽음·true = 안 실음 · `marketingTags.openaiMatchingState` 한 함수 — 관리자 «픽셀» 탭도 같은 값을 보여 준다). 2026-12-20 현재 이 픽셀은 **true**(기본값) → Irene 가 Ads Manager 에서 끄기 전까지 픽셀은 어디에도 안 실린다.
+  - 그 위 한 겹: **입력 화면(가입·문의·진단)에는 SDK 를 싣지 않는다**(`OAI_FORM_TYPES`) · 실린 채 화면 안 이동으로 들어가면 문서를 새로 읽는다. 그래서 가입·문의 전환(`registration_completed`·`lead_created`)은 픽셀이 아니라 **D 단계 서버 전송(event_id)** 으로 보낸다. 광고 방문자가 랜딩 → 가입으로 갈 때 문서를 한 번 새로 읽는다(받아들임).
+  - 켜는 날짜: Pixel ID 가 있어도 **처리방침 공지 시작 + 7일(한국 날짜 0시)** 전에는 서버가 ID 를 안 준다(`services/openaiPixel` 한 곳). 공지 시작 = 배포 `post_restart_backfills` 의 `migrate-openai-pixel.js --start-notice`(새 처리방침 화면이 뜬 뒤 한 번 · NULL 일 때만) — 관리자 화면에서 못 바꾼다.
+  - **보내는 것(처리방침 제8조와 같아야 한다)**: 페이지 주소(출처+경로, 쿼리·# 없음) · 페이지 종류 · 브라우저 정보(client hints) · 광고 클릭 표식 · 쿠키 식별자. 이 범위가 바뀌면(SDK 판 올림) 제8조를 먼저 고친다(Fable 완료 검증 1차 FAIL 1 — 문구가 «페이지 종류» 로 좁았다).
+  - 측정은 서로 기다리지 않는다 — OpenAI 설정 파일 확인(3초 제한)은 GTM·GA4 페이지뷰와 따로 돈다(1차 FAIL 2). OpenAI 는 실릴 때 그 페이지를 스스로 센다.
+  - 롤백: 처리방침 화면을 되돌리면 `openai_pixel_notice_at = NULL` 도 같이(아니면 공지가 안 보이는 동안 7일이 흐른다) — `migrate-openai-pixel.js` 머리말.
+  - 광고 클릭 표식은 주소의 `oppref` → 쿠키 `__oppref`(도메인 `.planq.kr`). 광고 동의 끄기는 `consent false` + 두 쿠키를 `.planq.kr` 등 상위 도메인까지 지움 + 새로 읽기(실측 ⑤).
 - 광고 목표: **처음 2주 «클릭»**(픽셀 없어도 됨 — UTM + L3 로 측정) → 가입 주 15~20건 넘으면 «전환(registration_completed)».
 - 소재: 광고그룹 3 × 소재 2~3 · 컨텍스트 힌트 그룹별 · 랜딩 그룹별(Q2).
 

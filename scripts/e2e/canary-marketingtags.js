@@ -48,7 +48,9 @@ async function open(_unused, { lang = 'ko-KR', tz = 'Asia/Seoul', login = null }
 }
 async function go(page, path) {
   await page.goto(`${b.BASE}${path}`, { waitUntil: 'domcontentloaded' });
-  await sleep(2500);
+  // 2.5초 → 5초 (2026-12-20 실측: 서버 부하 4~5 에서 GTM 이 DOM 뒤 0.6~3.2초에 뜬다 — 2.5초면 매번 다른 판정이 «안 실림» 으로 흔들렸다).
+  //   «안 실림» 판정도 같이 길어져 더 엄격해진다.
+  await sleep(5000);
 }
 const state = (page) => page.evaluate(() => ({
   path: location.pathname + location.search,
@@ -126,6 +128,8 @@ async function run() {
     ({ ctx, page } = await open(browser, { lang: 'en-US', tz: 'America/New_York' }));
     try {
       await go(page, '/en/pricing');
+      // 띠는 설정(/api/platform/info)을 읽은 뒤 뜬다 — 서버가 느리면 2.5초를 넘는다(2026-12-20 ⑤a·⑤b 번갈아 «오류»). 띠를 기다린 뒤 잰다.
+      await page.waitForSelector('[data-testid="consent-reject"]', { visible: true, timeout: 10000 }).catch(() => {});
       const s0 = await state(page);
       await page.click('[data-testid="consent-reject"]'); await sleep(800);
       await go(page, '/en/features');
@@ -136,7 +140,7 @@ async function run() {
     ({ ctx, page } = await open(browser, { lang: 'en-US', tz: 'America/New_York' }));
     try {
       await go(page, '/en/features');
-      await page.click('[data-testid="consent-accept"]'); await sleep(1500);
+      await page.waitForSelector('[data-testid="consent-accept"]', { visible: true, timeout: 10000 }); await page.click('[data-testid="consent-accept"]'); await sleep(1500);
       const s = await state(page);
       push('⑤b 허용 누르면 그 자리에서 GTM 실림 · 페이지뷰 1', s.script && names(s).filter((x) => x === 'pq_page_view').length === 1 && !s.banner, JSON.stringify({ script: s.script, n: names(s) }));
     } catch (e) { push('⑤b 오류', false, e.message); } finally { await ctx.close().catch(() => {}); }
@@ -166,9 +170,10 @@ async function run() {
     ({ ctx, page } = await open(browser));
     try {
       await go(page, '/public/tasks/notatokenSECRET9');
+      await page.waitForSelector('a[href="/"]', { timeout: 15000 }).catch(() => {});   // 부하 때 5초 안에 안 그려졌다(Fable 2회차 link:null)
       const link = await page.evaluate(() => { const a = [...document.querySelectorAll('a[href="/"]')][0]; return a ? { rel: a.getAttribute('rel') || '' } : null; });
       await page.goto(`${b.BASE}/features`, { waitUntil: 'domcontentloaded', referer: `${b.BASE}/c/SECRETTOKEN9` });
-      await sleep(2500);
+      await page.waitForSelector('script[data-pq-marketing]', { timeout: 15000 }).catch(() => {});
       const r = await page.evaluate(() => ({ ref: document.referrer, script: !!document.querySelector('script[data-pq-marketing]') }));
       const ext = await (async () => { await page.goto(`${b.BASE}/pricing`, { waitUntil: 'domcontentloaded', referer: 'https://search.naver.com/search?q=planq' }); await sleep(2500);
         return page.evaluate(() => document.referrer); })();
@@ -191,13 +196,17 @@ async function run() {
         JSON.stringify({ reqs: page.__tagReqs || 0, n: names(s), path: s.path }));
     } catch (e) { push('⑩ 오류', false, e.message); } finally { await ctx.close().catch(() => {}); }
 
-    // ⑧ 스위치 — ID 를 비우면 한국 방문자 소개 페이지에서도 안 실림(띠도 없음)
+    // ⑧ 스위치 — GTM ID 를 비우면 한국 방문자 소개 페이지에서도 GTM 안 실림 · 이벤트 0.
+    //   띠는 «실을 도구가 하나라도 있나»(GTM ∨ OpenAI 픽셀 — 2026-12-20) — OpenAI 픽셀이 켜져 있으면 띠는 남는 것이 정답.
     await setGtm(browser, '');
     ({ ctx, page } = await open(browser));
     try {
+      const oai = await (await fetch(`${b.BASE}/api/platform/info`)).json().then((j) => !!(j && j.data && j.data.openai_pixel_id)).catch(() => false);
       await go(page, '/features');
       const s = await state(page);
-      push('⑧ ID 비움 → 안 실림 · 띠 없음 · 이벤트 0', !s.script && !s.banner && s.events.length === 0, JSON.stringify({ script: s.script, banner: s.banner, n: names(s) }));
+      const gtm = await page.evaluate(() => !!document.querySelector('script[data-pq-marketing]:not([data-pq-marketing="openai"])'));
+      push(`⑧ GTM ID 비움 → GTM 안 실림 · 이벤트 0 · 띠 ${oai ? '있음(OpenAI 픽셀 켜짐)' : '없음'}`, !gtm && s.banner === oai && s.events.length === 0,
+        JSON.stringify({ gtm, banner: s.banner, oai, n: names(s) }));
     } catch (e) { push('⑧ 오류', false, e.message); } finally { await ctx.close().catch(() => {}); }
   } catch (e) {
     push('오류', false, e.message.slice(0, 300));

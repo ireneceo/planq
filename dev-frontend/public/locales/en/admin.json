@@ -1670,6 +1670,7 @@
     "tabCampaigns": "Campaign registry",
     "tabSpend": "Ad spend",
     "tabSettings": "Decision rules",
+    "tabPixel": "Pixel",
     "campaignHelp": "Register a line here before creating an ad, then use «Copy URL» as the ad's landing URL. Values not in the registry are grouped as «(not in registry)».",
     "spendHelp": "Copy daily spend, clicks and conversions from the ad platform. The same date, channel, campaign and ad group overwrites the line.",
     "settingsHelp": "Allowed cost = avg monthly payment × retention months × contribution margin ÷ target multiple. Accounts on internal email domains are excluded from ad performance.",
@@ -1717,7 +1718,20 @@
       "conversions_invalid": "Conversions must be a whole number ≥ 0.",
       "margin_invalid": "Contribution margin must be 1–100.",
       "retention_invalid": "Retention months must be 1–60.",
-      "multiple_invalid": "Target multiple must be 1–10."
+      "multiple_invalid": "Target multiple must be 1–10.",
+      "pixel_id_invalid": "The Pixel ID must be 10–40 letters or digits."
+    },
+    "pixel": {
+      "help": "ChatGPT ads (OpenAI) measurement Pixel ID — copy it from Ads Manager › Conversions › Data sources. It loads only on public pages, never on the sign-up, contact or diagnosis screens or inside the app, and never for visitors who turned ad measurement off.",
+      "idLabel": "Pixel ID",
+      "off": "Off — once an ID is set, it loads 7 days after the privacy policy notice.",
+      "noNotice": "Before the privacy notice — the notice starts with the next deployment and the pixel turns on automatically 7 days later (00:00 Korea time).",
+      "waiting": "Waiting — privacy notice started {{notice}} · turns on automatically from {{date}}.",
+      "live": "On — loading on public pages and ad landing pages since {{date}}.",
+      "note": "Sent: the page address (without query), the kind of page, browser information and the ad click marker — no names, emails or phone numbers. Sign-up and inquiry conversions will be sent server-side later (stage D). While «Automatic advanced matching» is on in Ads Manager, the pixel does not load. Clearing the ID turns it off immediately.",
+      "matching_off": "Automatic advanced matching is off — the pixel can load.",
+      "matching_on": "Automatic advanced matching is on, so the pixel will not load — turn off «Automatic advanced matching» in Ads Manager › Conversions › Data source «planq.kr». While it is on, emails or phone numbers typed on the page could be sent to OpenAI.",
+      "matching_unknown": "Could not read the automatic advanced matching setting, so the pixel will not load (no response from OpenAI's config file). Try again later."
     }
   },
   "usageStats": {

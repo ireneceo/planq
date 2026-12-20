@@ -55,17 +55,43 @@ INCLUDE_LINE="include snippets/planq-security-headers.conf;"
 #   frame-ancestors 'self' — 클릭재킹 차단 (X-Frame-Options 의 최신 대체재)
 # ★ 이 값은 dev-backend/middleware/security.js 의 cspMiddleware 와 **같은 값**으로 유지한다.
 mkdir -p "$SNIPPET_DIR"
+# 고치기 전 snippet·map 을 보관한다 — 아래 검사가 실패하면 사이트 설정과 **같이** 되돌린다
+#   (옛 스크립트는 사이트 설정만 되돌려, 깨진 snippet 이 남으면 다음 reload 가 깨질 수 있었다).
+MAP_DIR="${PLANQ_NGINX_MAP_DIR:-/etc/nginx/conf.d}"
+MAP_FILE="$MAP_DIR/planq-robots-map.conf"
+SNIP_OLD=$(mktemp); MAP_OLD=$(mktemp)
+HAD_SNIP=0; HAD_MAP=0
+[ -f "$SNIPPET" ] && { cp "$SNIPPET" "$SNIP_OLD"; HAD_SNIP=1; }
+[ -f "$MAP_FILE" ] && { cp "$MAP_FILE" "$MAP_OLD"; HAD_MAP=1; }
+restore_shared() {
+  if [ "$HAD_SNIP" = 1 ]; then cp "$SNIP_OLD" "$SNIPPET"; else rm -f "$SNIPPET"; fi
+  if [ "$HAD_MAP" = 1 ]; then cp "$MAP_OLD" "$MAP_FILE"; else rm -f "$MAP_FILE"; fi
+}
+# http 단계 map — snippet 의 X-Robots-Tag 값. conf.d 는 nginx.conf 가 http 안에서 읽는다(include /etc/nginx/conf.d/*.conf).
+#   $request_uri(원래 주소)로 본다 — try_files 로 /index.html 이 된 뒤의 $uri 는 /for/ 를 잃는다.
+mkdir -p "$MAP_DIR"
+cat > "$MAP_FILE" <<'MAPEOF'
+# PlanQ — 검색에서 뺄 주소(X-Robots-Tag). scripts/apply-nginx-security-headers.sh 가 관리한다.
+map $request_uri $planq_robots {
+  default "";
+  ~^/(en/)?for/ "noindex, follow";
+}
+MAPEOF
 cat > "$SNIPPET" <<'EOF'
 # PlanQ 앱 화면(HTML·정적) 보안 헤더 — scripts/apply-nginx-security-headers.sh 가 관리한다.
 #   ★ add_header 는 블록마다 상속이 끊긴다. 새 location 을 만들면 이 include 도 같이 넣을 것.
 #   ★ CSP 값은 dev-backend/middleware/security.js 의 cspMiddleware 와 동일하게 유지한다.
-add_header Content-Security-Policy "default-src 'self'; script-src 'self' https://apis.google.com https://www.googletagmanager.com https://connect.facebook.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; media-src 'self' data: blob:; connect-src 'self' blob: https: wss:; frame-src 'self' blob: data: https://docs.google.com https://drive.google.com https://www.youtube-nocookie.com; worker-src 'self' blob:; frame-ancestors 'self'; base-uri 'self'; form-action 'self'; object-src 'none'" always;
+add_header Content-Security-Policy "default-src 'self'; script-src 'self' https://apis.google.com https://www.googletagmanager.com https://connect.facebook.net https://bzrcdn.openai.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; media-src 'self' data: blob:; connect-src 'self' blob: https: wss:; frame-src 'self' blob: data: https://docs.google.com https://drive.google.com https://www.youtube-nocookie.com; worker-src 'self' blob:; frame-ancestors 'self'; base-uri 'self'; form-action 'self'; object-src 'none'" always;
 add_header X-Frame-Options "SAMEORIGIN" always;
 add_header X-Content-Type-Options "nosniff" always;
 add_header Referrer-Policy "strict-origin-when-cross-origin" always;
 add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
 #   geolocation=(self) — 일정 장소 «내 주변 먼저» 버튼(누를 때만 브라우저가 묻는다 · 2026-11-23). () 면 버튼이 조용히 «위치를 쓸 수 없어요».
 add_header Permissions-Policy "camera=(self), microphone=(self), geolocation=(self)" always;
+#   광고 그룹 전용 랜딩(/for/*·/en/for/*)은 검색에서 뺀다(2026-12-20 · docs/marketing/AD_MEASUREMENT_DESIGN.md Q2).
+#   화면 코드가 meta robots 를 달지만 JS 를 안 돌리는 수집기도 있어 응답 헤더로 한 겹 더. 값은 conf.d/planq-robots-map.conf 의 map —
+#   그 밖의 주소는 빈 값이라 헤더가 아예 나가지 않는다.
+add_header X-Robots-Tag $planq_robots always;
 EOF
 echo "snippet: $SNIPPET"
 
@@ -152,7 +178,7 @@ PYEOF
 # ── 4) 문법 검사 (실패 시 원복) ──────────────────────────────────────────────
 echo "== nginx 문법 검사 =="
 if ! $NGINX_BIN -t; then
-  cp "$BAK" "$CONF"
+  cp "$BAK" "$CONF"; restore_shared
   echo "✗ 문법 오류 — 원복했습니다 (변경 없음)"
   exit 1
 fi
@@ -176,11 +202,20 @@ check "루트(HTML)"       "$HOST/"
 [ -n "$ASSET" ] && check "번들 JS" "$HOST$ASSET"
 check "manifest"        "$HOST/manifest.json"
 check "service worker"  "$HOST/sw.js"
+# 광고 랜딩만 검색 제외 — /for/ 에는 있고 홈에는 없어야 한다(양쪽 다 잰다)
+R_FOR=$(curl -sSI "$HOST/for/client-requests" | grep -ic '^x-robots-tag: noindex' || true)
+R_HOME=$(curl -sSI "$HOST/" | grep -ic '^x-robots-tag' || true)
+printf '  %-28s /for/client-requests %s · 홈 %s (기대 1 · 0)\n' "검색 제외 헤더" "$R_FOR" "$R_HOME"
+{ [ "$R_FOR" -ge 1 ] && [ "$R_HOME" = "0" ]; } || FAIL=1
+# CSP 에 OpenAI 측정 픽셀 스크립트 주소가 실렸나(광고 랜딩)
+C_OAI=$(curl -sSI "$HOST/for/client-requests" | grep -i '^content-security-policy' | grep -c 'bzrcdn.openai.com' || true)
+printf '  %-28s %s (기대 1)\n' "CSP OpenAI 픽셀" "$C_OAI"
+[ "$C_OAI" -ge 1 ] || FAIL=1
 
 if [ "$FAIL" = "0" ]; then
   echo "✅ 적용 완료 — 원복이 필요하면:  sudo cp $BAK $CONF && sudo nginx -t && sudo systemctl reload nginx"
 else
-  cp "$BAK" "$CONF"; $NGINX_BIN -t >/dev/null && $RELOAD_CMD
+  cp "$BAK" "$CONF"; restore_shared; $NGINX_BIN -t >/dev/null && $RELOAD_CMD
   echo "✗ 헤더가 붙지 않은 경로가 있어 **원복했습니다** (변경 없음). 위 표에서 0 인 줄의 location 을 확인하세요."
   exit 1
 fi

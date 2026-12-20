@@ -123,6 +123,8 @@ export interface User {
     announcement_severity: 'info' | 'warn' | 'critical';
     current_terms_version: string;
     current_privacy_version: string;
+    // 처리방침 개정 공지(ChatGPT 광고 측정 픽셀) 시행일 'YYYY-MM-DD' — 공지 시작 + 7일(서버 services/openaiPixel). 없으면 null.
+    privacy_openai_effective?: string | null;
   } | null;
 }
 

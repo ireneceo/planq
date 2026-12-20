@@ -3,11 +3,12 @@
 // ★ 띠가 보이는 동안 body[data-service-notice-visible] — 알림 켜기 띠·앱 설치 카드가 양보한다(띠는 한 번에 하나).
 // ★ 운영 공지가 비어 있으면 약관·처리방침 개정 공지(config/policyNotices)를 저절로 띄운다 — 시행일 다음 날 사라진다.
 import React, { useState, useEffect } from 'react';
-import { activePolicyNotice } from '../../config/policyNotices';
+import { dynamicPolicyNotices, livePolicyNotices, type PolicyNotice } from '../../config/policyNotices';
 import styled from 'styled-components';
 import { useAuth } from '../../contexts/AuthContext';
 import { useTranslation } from 'react-i18next';
 import { BodyFlagMark } from '../../hooks/useBodyFlag';
+import { formatDay } from '../../utils/dateFormat';
 
 const DISMISS_KEY_PREFIX = 'planq_announce_dismissed:';
 
@@ -24,11 +25,9 @@ const AnnouncementBanner: React.FC = () => {
   const ann = user?.platform;
   const [dismissed, setDismissed] = useState(false);
   // 개정 공지(자동) — 운영 공지가 없을 때만. 닫기는 공지 id 로 기억한다.
-  const policy = activePolicyNotice();
-  const policyKey = policy ? `${DISMISS_KEY_PREFIX}policy:${policy.id}` : '';
-  const [policyDismissed, setPolicyDismissed] = useState(() => {
-    try { return !!policyKey && window.localStorage.getItem(policyKey) === '1'; } catch { return false; }
-  });
+  //   살아 있는 공지 중 «닫지 않았고 · 공지 뒤 동의한 사람이 아닌» 첫 하나 — 닫으면 다음 것(시행일이 겹치는 개정이 가려지지 않게).
+  const policyKeyOf = (n: PolicyNotice) => `${DISMISS_KEY_PREFIX}policy:${n.id}`;
+  const isDismissed = (n: PolicyNotice) => { try { return window.localStorage.getItem(policyKeyOf(n)) === '1'; } catch { return false; } };
 
   useEffect(() => {
     if (!pickText(ann)) { setDismissed(false); return; }
@@ -49,22 +48,31 @@ const AnnouncementBanner: React.FC = () => {
   // 개정 공지는 **개정 전에 가입·동의한 사람**에게 알리는 것이다 — 공지가 뜬 뒤(시행 7일 전부터) 처리방침에 동의하고
   //   가입한 사람은 이미 새 본문에 동의했다. 그 사람의 첫 화면에 «바뀝니다» 띠를 띄우면 무엇이 바뀌었는지 모를 소식으로
   //   첫 화면을 한 줄 먹는다(2026-11-03 신규 가입 첫 길 점검).
-  const acceptedAfterNotice = (() => {
-    if (!policy || !user?.privacy_accepted_at) return false;
-    const [y, m, d] = policy.effective.split('-').map(Number);
+  const acceptedAfterNotice = (n: PolicyNotice) => {
+    if (!user?.privacy_accepted_at) return false;
+    const [y, m, d] = n.effective.split('-').map(Number);
     return new Date(user.privacy_accepted_at) >= new Date(y, m - 1, d - 7);
-  })();
-  if (!text && policy && user && !policyDismissed && !acceptedAfterNotice) {
+  };
+  const [sessionClosed, setSessionClosed] = useState<string[]>([]);   // 저장이 안 되는 브라우저도 이번 화면에선 닫힌다
+  const policy = user
+    ? livePolicyNotices(new Date(), dynamicPolicyNotices(user.platform))
+      .find((n) => !isDismissed(n) && !sessionClosed.includes(n.id) && !acceptedAfterNotice(n)) || null
+    : null;
+  // 날짜가 서버에서 오는 공지는 문구에 날짜를 보간한다(고정 공지 문구는 날짜가 문장에 들어 있다)
+  const policyDate = policy
+    ? formatDay(policy.effective, { year: 'always', month: 'long', locale: (i18n.language || '').startsWith('en') ? 'en-US' : 'ko-KR' })
+    : '';
+  if (!text && policy && user) {
     const dismissPolicy = () => {
-      try { window.localStorage.setItem(policyKey, '1'); } catch { /* 저장 안 돼도 이번 화면에선 닫는다 */ }
-      setPolicyDismissed(true);
+      try { window.localStorage.setItem(policyKeyOf(policy), '1'); } catch { /* 저장 안 돼도 이번 화면에선 닫는다 */ }
+      setSessionClosed((prev) => [...prev, policy.id]);
     };
     return (
       <Banner $sev="info" data-testid="policy-notice-banner" data-pq-writing-hide="">
         <BodyFlagMark name="serviceNoticeVisible" />
         <BannerIcon $sev="info">ⓘ</BannerIcon>
         <BannerText>
-          {t(`policyNotice.${policy.id}`)}{' '}
+          {t(`policyNotice.${policy.id}`, { date: policyDate })}{' '}
           <PolicyLink href={policy.path} target="_blank" rel="noopener noreferrer">{t('policyNotice.details', '자세히 보기')}</PolicyLink>
         </BannerText>
         <DismissBtn type="button" onClick={dismissPolicy} aria-label={t('policyNotice.dismiss', '닫기') as string}>

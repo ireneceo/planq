@@ -262,6 +262,8 @@ const attachPlatform = async (userData) => {
       announcement_severity: ps.announcement_severity || 'info',
       current_terms_version: ps.terms_version || '1.0',
       current_privacy_version: ps.privacy_version || '1.0',
+      // 처리방침 개정 공지 띠(ChatGPT 광고 측정 픽셀) — 시행일은 공지 시작 + 7일이라 날짜가 서버에 있다(config/policyNotices 의 동적 한 줄).
+      privacy_openai_effective: require('../services/openaiPixel').pixelState(ps).effective,
     };
   } catch { /* skip */ }
 };

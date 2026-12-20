@@ -13,7 +13,7 @@ import ActionButton from '../Common/ActionButton';
 import { Switch, SwitchKnob } from '../Common/switchShell';
 import {
   CONSENT_CHANGED_EVENT, CONSENT_OPEN_EVENT, ctaTargetOf, effectiveConsent, ensureLoaded, isKoreanVisitor,
-  isSignupDone, isTrackable, leaveScope, loadContainerId, pageTypeOf, readConsent, saveConsent, tagsLoaded, track,
+  hasAnyTag, isSignupDone, isTrackable, leaveScope, loadState, mustDropOpenai, pageTypeOf, readConsent, saveConsent, tagsLoaded, track,
 } from '../../services/marketingTags';
 import { closeLandingMenu } from '../../utils/landingMenu';
 
@@ -34,13 +34,15 @@ const MarketingTags: React.FC = () => {
   useEffect(() => {
     if (isLoading) return;
     if (!inScope) { leaveScope(); return; }
+    // OpenAI SDK 가 실린 채 입력 화면(가입·문의·진단)으로 왔으면 문서를 새로 읽어 버린다(services/marketingTags 머리말).
+    if (mustDropOpenai(location.pathname)) { window.location.replace(window.location.href); return; }
     const key = location.pathname;
     let alive = true;
     void (async () => {
-      const id = await loadContainerId();
+      const any = await hasAnyTag();
       if (!alive) return;
-      setHasId(!!id);
-      if (!id || isSignupDone(location.pathname, location.search)) return;   // 가입 완료는 RegisterPage 가 보낸다
+      setHasId(any);
+      if (!any || isSignupDone(location.pathname, location.search)) return;   // 가입 완료는 RegisterPage 가 보낸다
       if (!(await ensureLoaded()) || !alive) return;
       if (lastPathRef.current === key) return;
       lastPathRef.current = key;
@@ -59,11 +61,14 @@ const MarketingTags: React.FC = () => {
   useEffect(() => {
     const onChange = () => {
       setDecided(!!readConsent());
-      if (!inScope || tagsLoaded()) return;
-      void ensureLoaded().then((ok) => {
-        if (!ok) return;
+      if (!inScope) return;
+      // 새로 실린 GTM 에만 지금 페이지를 센다 — 이미 실린 쪽에 두 번 보내지 않는다.
+      //   OpenAI 는 따로 늦게 실리며 실릴 때 스스로 지금 페이지를 센다(services/marketingTags loadOpenai).
+      const before = loadState();
+      void ensureLoaded().then(() => {
+        if (!loadState().gtm || before.gtm) return;
         lastPathRef.current = location.pathname;
-        track('pq_page_view', { page_type: pageTypeOf(location.pathname) || 'other', page_title: document.title.slice(0, 120) });
+        track('pq_page_view', { page_type: pageTypeOf(location.pathname) || 'other', page_title: document.title.slice(0, 120) }, { to: 'gtm' });
       });
     };
     const onOpen = () => openSettings();

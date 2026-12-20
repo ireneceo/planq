@@ -131,6 +131,10 @@ PlatformSetting.init({
   // 광고 성과 판정 결정값 (2026-12-14 · docs/marketing/AD_MEASUREMENT_DESIGN.md §2) — Irene 결정값을 관리자 화면에서 넣는다.
   //   { retention_months, contribution_margin, target_multiple, internal_email_domains[] } — 읽기·검증은 services/adPerformanceStats.settingsOf 한 곳.
   ad_measurement_settings: { type: DataTypes.JSON, allowNull: true },
+  // OpenAI(ChatGPT 광고) 측정 픽셀 (2026-12-20 · §7 B1) — ID 가 있고 공지 시작 + 7일(한국 날짜)이 지나야 켜진다.
+  //   판정은 services/openaiPixel 한 곳 · 칸은 scripts/migrate-openai-pixel.js(배포 슬롯) · 공지 시작은 배포 post_restart 가 한 번 적는다.
+  openai_pixel_id: { type: DataTypes.STRING(40), allowNull: true },
+  openai_pixel_notice_at: { type: DataTypes.DATE, allowNull: true },
   // 사용자 피드백 승인 체계가 이 서버에 처음 생긴 시각 (2026-10-22, scripts/migrate-feedback-approval.js 가 비어 있을 때 한 번만 적는다).
   //   배포 닫기가 이 시각 전에 «고쳤지만 배포 전» 으로 단 옛 검토중만 옛 규칙대로 닫는다(services/feedbackStatus.approvalSince).
   //   ★ 칸 설명(COMMENT)에 두던 첫 구현은 sync-database(alter)가 배포마다 지워 운영에서 한 번도 안 먹었다(Fable 게이트 FAIL 실측).

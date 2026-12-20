@@ -596,6 +596,13 @@ sync_database() {
   #   + platform_settings.ad_measurement_settings JSON. ★ sync-database 앞(고유키를 스크립트가 만들고 재조회로 판정 · 빠지면 채움).
   #   모델이 설정 칸을 선언하므로 PM2 reload 전. 실패 = exit 1 → 배포 멈춤. 백필 없음(docs/marketing/AD_MEASUREMENT_DESIGN.md §5-1).
   prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-ad-measurement.js 2>&1 | tail -3"
+  # 2026-12-20 OpenAI(ChatGPT 광고) 측정 픽셀 칸 2개(openai_pixel_id·openai_pixel_notice_at) + 칸을 이번에 만들었을 때만 Irene 가 준 ID(관리자가 비운 ID 는 다시 넣지 않음).
+  #   ★ sync-database 앞·reload 전(모델이 두 칸을 선언). 공지 시작 시각은 여기서 적지 않는다 — post_restart(새 처리방침 화면이 뜬 뒤).
+  prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-openai-pixel.js 2>&1 | grep -E 'migrate-openai-pixel' | tail -2" \
+    || error "OpenAI 픽셀 칸 만들기 실패 — node scripts/migrate-openai-pixel.js"
+  # ChatGPT 첫 캠페인 대장 6줄(2026-12-20 · 멱등 INSERT IGNORE — 이미 있으면 그대로 · 지우기는 관리자 화면)
+  prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/seed-chatgpt-campaign.js 2>&1 | grep -E 'seed-chatgpt-campaign' | tail -2" \
+    || warn "ChatGPT 캠페인 대장 등록 실패 — 관리자 > 광고 측정 관리 > 캠페인 대장에서 손으로 넣거나 node scripts/seed-chatgpt-campaign.js 재실행"
   # 2026-12-15 Cue 에이전트 새 표 8개(cue_agent_*) — 빈 표 · 기존 표 무변경 · ★ sync-database 앞(CHECK 2개·FK 삭제 동작·UNIQUE 이름을
   #   스크립트가 만들고 재조회로 판정 — sync 가 먼저 만들면 CHECK 가 빠진다). MySQL 8.0.16 미만이면 exit 1 → 배포 멈춤.
   #   기능은 env 가 없어 꺼진 채다. 표 지우기 = scripts/rollback-cue-agent.js --apply(Irene 승인 뒤만) · docs/cue-agent/CUE_AGENT_DESIGN.md §2-5·§2-6.
@@ -1557,6 +1564,13 @@ post_restart_backfills() {
     log "Visibility rules notice (guide room, once per person)..."
     prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/send-visibility-notice.js --deploy 2>&1 | grep -E 'visibility-notice' | tail -3" \
       || warn "보기 권한 안내 실패 — node scripts/send-visibility-notice.js 미리보기 → --send --confirm=<수> 수동 재실행"
+  fi
+  # 2026-12-20 처리방침 개정 공지(ChatGPT 광고 측정 픽셀) 시작 — **새 처리방침 화면·공지 띠가 뜬 뒤(여기)** 비어 있을 때만 지금으로 적는다.
+  #   이 시각 + 7일(한국 날짜 0시)부터 픽셀이 켜진다(services/openaiPixel). 다시 배포해도 날짜가 바뀌지 않는다. 실패하면 픽셀은 꺼진 채(안전) — 경고만.
+  if [ "$DRY_RUN" != true ]; then
+    log "OpenAI pixel — privacy notice start (once)..."
+    prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-openai-pixel.js --start-notice 2>&1 | grep -E 'migrate-openai-pixel' | tail -2" \
+      || warn "OpenAI 픽셀 공지 시작 기록 실패(픽셀은 꺼진 채) — node scripts/migrate-openai-pixel.js --start-notice 수동 재실행"
   fi
   # 2026-10-23 서명 문서 공개 범위 바닥 — 서명·확인 요청이 살아 있는 «나만 보기»(L1) 옛 문서를 L2 로(docs/SIGNATURE_VISIBILITY_FLOOR_DESIGN.md).
   #   Irene «권고대로»(= A 일괄 올림, 2026-10-23 상황판 답). 대상 목록(읽기만)을 먼저 로그에 남기고 --apply · 감사 reason signature_floor.backfill · 멱등(다시 돌리면 0건).

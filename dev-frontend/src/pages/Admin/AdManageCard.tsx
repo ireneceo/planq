@@ -1,4 +1,4 @@
-// 광고 측정 관리 — 캠페인 대장 · 광고비 · 판정 기준 (2026-12-14 · docs/marketing/AD_MEASUREMENT_DESIGN.md §3-1·§5-1·§9)
+// 광고 측정 관리 — 캠페인 대장 · 광고비 · 판정 기준 · OpenAI 픽셀(2026-12-20 §7 B1) (2026-12-14 · docs/marketing/AD_MEASUREMENT_DESIGN.md §3-1·§5-1·§9)
 //   서버 dev-backend/routes/admin_ad_measurement.js (플랫폼 관리자만). 값 모양 검사는 서버가 한다 — 화면은 소문자로만 맞춘다.
 //   바꾸면 window 'ad-measurement:changed' 를 쏴 «광고 성과» 표가 다시 읽는다.
 import { useCallback, useEffect, useState } from 'react';
@@ -8,9 +8,12 @@ import { apiFetch } from '../../contexts/AuthContext';
 import ConfirmDialog from '../../components/Common/ConfirmDialog';
 import PlanQSelect, { type PlanQSelectOption } from '../../components/Common/PlanQSelect';
 import { SegmentedToggle, SegmentedBtn } from '../../components/Common/segmentedToggle';
+import { formatDay, formatDayTime } from '../../utils/dateFormat';
+import { openaiMatchingState } from '../../services/marketingTags';
 
 interface Campaign { id: number; source: string; campaign: string; adgroup: string; creative: string; copy_summary: string | null; landing_path: string | null }
 interface Spend { id: number; spend_date: string; source: string; campaign: string; adgroup: string; amount_krw: number; clicks: number | null; platform_conversions: number | null; note: string | null }
+interface PixelState { pixel_id: string | null; notice_at: string | null; effective: string | null; live: boolean; status: 'off' | 'no_notice' | 'waiting' | 'live' }
 interface Settings { retention_months: number; contribution_margin: number | null; target_multiple: number; internal_email_domains: string[] }
 
 const MEDIUM: Record<string, string> = { chatgpt: 'paid_chat', meta: 'paid_social', google: 'paid_search' };
@@ -29,7 +32,7 @@ export function adUrl(c: Pick<Campaign, 'source' | 'campaign' | 'adgroup' | 'cre
 
 export default function AdManageCard() {
   const { t } = useTranslation('admin');
-  const [tab, setTab] = useState<'campaigns' | 'spend' | 'settings'>('campaigns');
+  const [tab, setTab] = useState<'campaigns' | 'spend' | 'settings' | 'pixel'>('campaigns');
   return (
     <Card data-testid="ad-manage">
       <Top>
@@ -38,11 +41,13 @@ export default function AdManageCard() {
           <SegmentedBtn type="button" $active={tab === 'campaigns'} onClick={() => setTab('campaigns')} data-testid="ad-tab-campaigns">{t('adManage.tabCampaigns')}</SegmentedBtn>
           <SegmentedBtn type="button" $active={tab === 'spend'} onClick={() => setTab('spend')} data-testid="ad-tab-spend">{t('adManage.tabSpend')}</SegmentedBtn>
           <SegmentedBtn type="button" $active={tab === 'settings'} onClick={() => setTab('settings')} data-testid="ad-tab-settings">{t('adManage.tabSettings')}</SegmentedBtn>
+          <SegmentedBtn type="button" $active={tab === 'pixel'} onClick={() => setTab('pixel')} data-testid="ad-tab-pixel">{t('adManage.tabPixel')}</SegmentedBtn>
         </SegmentedToggle>
       </Top>
       {tab === 'campaigns' && <Campaigns />}
       {tab === 'spend' && <SpendTab />}
       {tab === 'settings' && <SettingsTab />}
+      {tab === 'pixel' && <PixelTab />}
     </Card>
   );
 }
@@ -259,6 +264,71 @@ function SettingsTab() {
   );
 }
 
+/** OpenAI(ChatGPT 광고) 측정 픽셀 — ID 와 상태. 켜짐 판정(공지 + 7일)은 서버 services/openaiPixel 한 곳. 공지 시작은 배포가 적는다(여기서 못 바꾼다). */
+function PixelTab() {
+  const { t, i18n } = useTranslation('admin');
+  const errText = useErr();
+  const locale = (i18n.language || '').startsWith('en') ? 'en-US' : 'ko-KR';
+  const [st, setSt] = useState<PixelState | null>(null);
+  const [id, setId] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  // 자동 고급 매칭 — 랜딩이 실을지 고르는 것과 같은 판정(services/marketingTags). 꺼짐이 아니면 픽셀은 실리지 않는다.
+  const [matching, setMatching] = useState<'off' | 'on' | 'unknown' | null>(null);
+  useEffect(() => {
+    const pid = st?.pixel_id;
+    if (!pid) { setMatching(null); return; }
+    let alive = true;
+    void openaiMatchingState(pid).then((m) => { if (alive) setMatching(m); });
+    return () => { alive = false; };
+  }, [st?.pixel_id]);
+  useEffect(() => {
+    void (async () => {
+      const r = await apiFetch('/api/admin/ad-measurement/pixel');
+      const j = await r.json().catch(() => null);
+      if (!r.ok || !j?.success) return;
+      setSt(j.data as PixelState); setId((j.data as PixelState).pixel_id || '');
+    })();
+  }, []);
+  // autosave-exempt: 제3자 측정 스크립트를 켜는 값 — 넣은 뒤 [저장] 으로 확정한다(치는 도중 반쪽 ID 가 저장되지 않게)
+  const save = async () => {
+    if (busy) return;
+    setBusy(true); setMsg(null);
+    try {
+      const r = await apiFetch('/api/admin/ad-measurement/pixel', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pixel_id: id.trim() }) });
+      const j = await r.json().catch(() => null);
+      if (!r.ok || !j?.success) { setMsg({ ok: false, text: errText(j?.message, r.status) }); return; }
+      setSt(j.data as PixelState);
+      setMsg({ ok: true, text: t('adManage.saved') as string });
+    } finally { setBusy(false); }
+  };
+  const day = (v: string | null) => (v ? formatDay(v, { year: 'always', month: 'long', locale }) : '');
+  const status = !st ? '' : st.status === 'live'
+    ? t('adManage.pixel.live', { date: day(st.effective) })
+    : st.status === 'waiting'
+      ? t('adManage.pixel.waiting', { notice: st.notice_at ? formatDayTime(st.notice_at, { year: 'always', locale }) : '', date: day(st.effective) })
+      : st.status === 'no_notice' ? t('adManage.pixel.noNotice') : t('adManage.pixel.off');
+  return (
+    <>
+      <Help>{t('adManage.pixel.help')}</Help>
+      <Form>
+        <Field $wide><Lbl>{t('adManage.pixel.idLabel')}</Lbl><Inp value={id} placeholder="4BWGHA9f…" onChange={(e) => setId(e.target.value)} data-testid="ad-pixel-id" /></Field>
+        <Btn type="button" onClick={save} disabled={busy} data-testid="ad-pixel-save">{t('adManage.save')}</Btn>
+      </Form>
+      {st && <PixelStatus $live={st.live} data-testid="ad-pixel-status" data-status={st.status}>{status}</PixelStatus>}
+      {matching && (
+        <PixelStatus $live={matching === 'off'} data-testid="ad-pixel-matching" data-matching={matching}>
+          {t(`adManage.pixel.matching_${matching}`)}
+        </PixelStatus>
+      )}
+      <Help>{t('adManage.pixel.note')}</Help>
+      {msg && (msg.ok ? <Ok>{msg.text}</Ok> : <Err>{msg.text}</Err>)}
+    </>
+  );
+}
+
+const PixelStatus = styled.div<{ $live: boolean }>`margin: 10px 0; padding: 8px 12px; border-radius: 8px; font-size: 0.8125rem; line-height: 1.5;
+  background: ${(p) => (p.$live ? '#F0FDFA' : '#F8FAFC')}; color: ${(p) => (p.$live ? '#0F766E' : '#475569')}; border: 1px solid ${(p) => (p.$live ? '#99F6E4' : '#E2E8F0')};`;
 const Card = styled.div`background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 14px 16px; margin-bottom: 14px; min-width: 0;`;
 const Top = styled.div`display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 10px;`;
 const Title = styled.div`font-size: 0.9375rem; font-weight: 700; color: #0f172a;`;

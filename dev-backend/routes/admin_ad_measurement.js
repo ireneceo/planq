@@ -9,6 +9,7 @@
 //   PUT    /api/admin/ad-measurement/spend                                 날짜×매체×캠페인×광고그룹 한 줄 넣기/고치기(같은 키면 덮음)
 //   DELETE /api/admin/ad-measurement/spend/:id
 //   GET    /api/admin/ad-measurement/settings · PUT                        판정 결정값(유지 개월·공헌이익률·목표 배수·내부 이메일 도메인)
+//   GET    /api/admin/ad-measurement/pixel · PUT {pixel_id}               OpenAI(ChatGPT 광고) 측정 픽셀 ID · 상태(공지 시작·시행일 — 읽기만)
 //
 // ★ 플랫폼 관리자만. 응답에 사람(이메일·이름·id)을 싣지 않는다 — 숫자와 캠페인 이름만.
 // ★ 키 값은 services/adChannel 과 같은 모양(소문자·[a-z0-9_-], 매체는 점 허용) — 비콘·귀속이 같은 글자로 맞춰야 묶인다.
@@ -206,6 +207,30 @@ router.put('/ad-measurement/settings', async (req, res, next) => {
     await row.update({ ad_measurement_settings: next1, updated_by_user_id: req.user.id });
     logAudit(req, { action: 'admin.ad_measurement_settings', targetType: 'platform_settings', targetId: row.id, businessId: null, oldValue: old, newValue: next1 });
     return successResponse(res, next1);
+  } catch (err) { next(err); }
+});
+
+// ── OpenAI 측정 픽셀 (2026-12-20 · §7 B1) — 켜짐 판정은 services/openaiPixel 한 곳.
+//   ★ 공지 시작 시각은 여기서 바꾸지 않는다(앞당기면 «시행 7일 전 공지» 가 깨진다) — 배포가 한 번 적는다.
+const openaiPixel = require('../services/openaiPixel');
+router.get('/ad-measurement/pixel', async (req, res, next) => {
+  try {
+    const row = await PlatformSetting.findOne({ order: [['id', 'ASC']], attributes: ['id', 'openai_pixel_id', 'openai_pixel_notice_at'] });
+    return successResponse(res, openaiPixel.pixelState(row));
+  } catch (err) { next(err); }
+});
+
+router.put('/ad-measurement/pixel', async (req, res, next) => {
+  try {
+    const raw = String((req.body || {}).pixel_id ?? '').trim();
+    const id = raw ? openaiPixel.validPixelId(raw) : null;
+    if (raw && !id) return errorResponse(res, 'pixel_id_invalid', 400);
+    const row = await PlatformSetting.findOne({ order: [['id', 'ASC']] });
+    if (!row) return errorResponse(res, 'not_found', 404);
+    const old = row.openai_pixel_id || null;
+    await row.update({ openai_pixel_id: id, updated_by_user_id: req.user.id });
+    logAudit(req, { action: 'admin.openai_pixel', targetType: 'platform_settings', targetId: row.id, businessId: null, oldValue: { pixel_id: old }, newValue: { pixel_id: id } });
+    return successResponse(res, openaiPixel.pixelState(row));
   } catch (err) { next(err); }
 });
 

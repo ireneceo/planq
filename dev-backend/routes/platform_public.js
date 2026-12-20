@@ -15,6 +15,7 @@ router.get('/info', async (req, res, next) => {
         'brand', 'legal_entity', 'website',
         'biz_registration_no', 'mail_order_no', 'representative_name',
         'company_phone', 'company_email', 'company_address', 'support_email', 'gtm_container_id',
+        'openai_pixel_id', 'openai_pixel_notice_at',
       ],
     });
     // 전자상거래법 표시의무 항목만 노출 (계좌 등 비표시 필드는 제외 — 최소 노출)
@@ -30,6 +31,10 @@ router.get('/info', async (req, res, next) => {
       company_address: row?.company_address || null,
       // 랜딩 마케팅 측정(GTM) — 비어 있으면 랜딩이 아무것도 싣지 않는다(docs/MARKETING_TRACKING_DESIGN.md §6).
       gtm_container_id: row?.gtm_container_id || null,
+      // OpenAI(ChatGPT 광고) 측정 픽셀 — 켜졌을 때(ID ∧ 공지 + 7일)만 ID 를 싣는다. 시행일은 처리방침 화면이 문구에 넣는다.
+      //   판정 services/openaiPixel 한 곳(docs/marketing/AD_MEASUREMENT_DESIGN.md §4-2).
+      openai_pixel_id: require('../services/openaiPixel').publicPixelId(row),
+      openai_pixel_effective: require('../services/openaiPixel').pixelState(row).effective,
     });
   } catch (err) { next(err); }
 });

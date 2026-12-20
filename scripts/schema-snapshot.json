@@ -1,5 +1,5 @@
 {
-  "_generated": "2026-12-19",
+  "_generated": "2026-12-20",
   "_db": "planq_dev_db",
   "_note": "스키마 변경 후 `node scripts/dump-schema.js` 로 갱신할 것. guard-invariants schemacol 이 읽는다.",
   "tables": {
@@ -2831,7 +2831,9 @@
       "social_ready",
       "social_daily_quota",
       "ad_measurement_settings",
-      "content_supply"
+      "content_supply",
+      "openai_pixel_id",
+      "openai_pixel_notice_at"
     ],
     "post_attachments": [
       "id",

@@ -22,12 +22,27 @@ export const POLICY_NOTICES: PolicyNotice[] = [
   { id: 'privacy_1_7', path: '/privacy', effective: '2027-01-06' },
 ];
 
-/** 지금 띄울 개정 공지(가장 가까운 시행일 하나) — 없으면 null */
-export function activePolicyNotice(now: Date = new Date()): PolicyNotice | null {
-  const live = POLICY_NOTICES.filter((n) => {
+/** 서버가 날짜를 정하는 개정 공지 — 공지 시작 + 7일(배포가 한 번 적는다). 날짜가 없으면 아직 공지 전이라 빼낸다.
+ *  · privacy_openai — ChatGPT 광고 측정 픽셀(2026-12-20 · dev-backend/services/openaiPixel · /me platform.privacy_openai_effective) */
+export function dynamicPolicyNotices(platform: { privacy_openai_effective?: string | null } | null | undefined): PolicyNotice[] {
+  const out: PolicyNotice[] = [];
+  const d = platform?.privacy_openai_effective;
+  if (d && /^\d{4}-\d{2}-\d{2}$/.test(d)) out.push({ id: 'privacy_openai', path: '/privacy', effective: d });
+  return out;
+}
+
+/** 지금 살아 있는 개정 공지 — 시행일 가까운 순. 띠는 이 중 «아직 닫지 않은» 첫 하나를 띄운다
+ *  (하나를 닫으면 다음 것이 뜬다 — 시행일이 겹치는 개정이 앞 공지에 가려 한 번도 안 보이는 일이 없게 · 2026-12-20). */
+export function livePolicyNotices(now: Date = new Date(), extra: PolicyNotice[] = []): PolicyNotice[] {
+  const live = [...POLICY_NOTICES, ...extra].filter((n) => {
     const [y, m, d] = n.effective.split('-').map(Number);
     return now < new Date(y, m - 1, d + 1);
   });
-  live.sort((a, b) => a.effective.localeCompare(b.effective));
-  return live[0] || null;
+  live.sort((a, b) => a.effective.localeCompare(b.effective) || a.id.localeCompare(b.id));
+  return live;
+}
+
+/** 지금 띄울 개정 공지(가장 가까운 시행일 하나) — 없으면 null */
+export function activePolicyNotice(now: Date = new Date(), extra: PolicyNotice[] = []): PolicyNotice | null {
+  return livePolicyNotices(now, extra)[0] || null;
 }
