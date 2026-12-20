@@ -11,6 +11,7 @@ export interface WikiBlock {
   text_en?: string;
   // image 블록
   file_id?: number;
+  src?: string;     // 정적 도식(/wiki-img/…) — utils/wikiImageSrc
   source?: string;
   caption_ko?: string;
   caption_en?: string;

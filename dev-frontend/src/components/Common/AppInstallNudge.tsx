@@ -8,6 +8,12 @@
 //   - 폰 폭(≤768)은 InstallPromptBanner 가 맡는다. 네이티브 앱은 이 컴포넌트를 아예 안 그린다(ChromeOverlays).
 //   쉼·중단·«하루 한 카드» 는 서버(GET /api/app-nudge) 한 곳이 판정 — 기기끼리 같은 상태를 본다.
 //   이 기기 방문 날 수(직원 2일째·고객 3일째부터)와 «뜨고 10초 뒤» 만 화면이 본다.
+//
+//   ★ 맥 앱 갈아타기(2026-12-21 · docs/MAC_APP_SWITCH_DESIGN.md · Fable 설계) — 맥에서만 세 가지가 다르다(윈도우 불변)
+//   - 맥 브라우저 desktop 카드: 맥 문구 · switch(이 기기 PWA) 는 1일째부터 · × = 다시 안 봄(stop)
+//   - mac_remove: 맥 앱을 쓰는 계정이 이 맥의 PWA·푸시 구독 브라우저로 오면 «이 웹앱 지워도 됩니다» + [이 웹앱 알림 끄기]
+//   - mac_cleanup: 맥 앱 안 첫 실행 한 번(계정당) «예전 웹앱 있으면 지워 주세요»
+//   두 맥 카드는 권유가 아니라 «알림 두 번» 막기라 직원·고객 모두, 방문 날 수 조건 없음.
 // ★ 크롬(MainLayout 아래)이라 react-router 훅을 쓰지 않는다.
 // ★ 비모달이라 role="complementary"(dialog 금지 — 검사 하니스가 [role=dialog] 로 모달을 스코핑한다).
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -18,15 +24,20 @@ import { usePwaInstall } from '../../contexts/PwaInstallContext';
 import { isDesktopApp } from '../../services/native';
 import { useAppDownloadLinks, isTestFlightUrl } from '../../config/appLinks';
 import { detectDesktopOs, isIOSDevice } from '../../utils/device';
+import { isMacBrowser, isMacDesktopApp, openMacSwitchGuide } from '../../utils/macAppSwitch';
+import { isSubscribed, muteHere } from '../../services/push';
 import AppQrCode, { appDownloadUrl } from './AppQrCode';
 import { scopedStorage } from '../../services/accounts';
 import { useBodyFlag } from '../../hooks/useBodyFlag';
 import { usePushPromptVisible } from '../../hooks/usePushPromptVisible';
 
-type Card = 'desktop' | 'phone';
-type Variant = 'app' | 'pwa' | 'switch' | 'qr' | 'store';
+type Card = 'desktop' | 'phone' | 'mac_remove' | 'mac_cleanup';
+type Variant = 'app' | 'pwa' | 'switch' | 'qr' | 'store' | 'remove' | 'cleanup';
 type Surface = 'web' | 'pwa' | 'desktop' | 'tablet';
-interface NudgeState { installed: { desktop: boolean; phone: boolean }; can_show: { desktop: boolean; phone: boolean } }
+interface NudgeState {
+  installed: { desktop: boolean; desktop_mac?: boolean; phone: boolean };
+  can_show: { desktop: boolean; phone: boolean; remove?: boolean; cleanup?: boolean };
+}
 interface Pick { card: Card; variant: Variant; url: string | null; os: 'windows' | 'mac' | 'ios' | 'android' | null; beta: boolean }
 
 const SHOW_DELAY_MS = 10_000;
@@ -61,6 +72,10 @@ export default function AppInstallNudge() {
   const [ready, setReady] = useState(false);
   const [gone, setGone] = useState(false);
   const [busy, setBusy] = useState(false);
+  // 맥 브라우저에서만 — 이 브라우저가 지금 웹 푸시를 받는가(mac_remove 조건 · [이 웹앱 알림 끄기] 표시)
+  const macBrowser = isMacBrowser();
+  const [subscribedHere, setSubscribedHere] = useState(false);
+  const [mutedNow, setMutedNow] = useState(false);
   const noticeUp = useBodyFlag('serviceNoticeVisible');
   const pushUp = usePushPromptVisible();
   const rootRef = useRef<HTMLDivElement | null>(null);
@@ -84,12 +99,27 @@ export default function AppInstallNudge() {
     apiFetch('/api/app-nudge').then((r) => r.json()).then((j) => {
       if (alive && j?.success) setState(j.data as NudgeState);
     }).catch(() => null);
-    return () => { alive = false; };
-  }, [uid, roleGroup, narrow]);
+    // 구독 여부는 두 번 본다 — 열자마자는 자동 재구독(24시간 신선도)이 잠깐 구독을 풀었다 다시 거는 중일 수 있다
+    const checkSub = () => { if (macBrowser) isSubscribed().then((v) => { if (alive) setSubscribedHere(v); }).catch(() => null); };
+    checkSub();
+    const again = macBrowser ? window.setTimeout(checkSub, 6000) : 0;
+    return () => { alive = false; if (again) window.clearTimeout(again); };
+  }, [uid, roleGroup, narrow, macBrowser]);
 
   const pick: Pick | null = useMemo(() => {
     if (!state || !links || !roleGroup) return null;
-    const minDay = roleGroup === 'staff' ? 2 : 3;
+    // 맥 앱 안 첫 실행 한 번 — 직원·고객 · 방문 날 수 조건 없음(D13)
+    if (surface === 'desktop' && isMacDesktopApp() && state.can_show.cleanup) {
+      return { card: 'mac_cleanup', variant: 'cleanup', url: null, os: 'mac', beta: false };
+    }
+    // 맥 앱을 쓰는 계정 × 이 맥의 PWA·구독 브라우저 — 직원·고객 · 방문 날 수 조건 없음(B6·B8)
+    if ((surface === 'web' || surface === 'pwa') && macBrowser && state.installed.desktop_mac && state.can_show.remove
+      && (isStandalone || isRelatedInstalled || subscribedHere || mutedNow)) {   // 방금 끈 카드는 «껐어요» 를 보여 주고 남는다
+      return { card: 'mac_remove', variant: 'remove', url: null, os: 'mac', beta: false };
+    }
+    // 맥 브라우저에 이미 PWA 가 있으면(바꾸기) 1일째부터 — 이미 쓰던 사람이다(A2)
+    const macSwitch = macBrowser && roleGroup === 'staff' && (isStandalone || isRelatedInstalled) && !!links.mac_url;
+    const minDay = macSwitch ? 1 : roleGroup === 'staff' ? 2 : 3;
     if (visitDay < minDay) return null;
     const phoneAny = !!(links.ios_url || links.android_url);
     if (surface === 'tablet') {
@@ -112,7 +142,7 @@ export default function AppInstallNudge() {
     }
     if (state.can_show.phone && phoneAny) return { card: 'phone', variant: 'qr', url: null, os: null, beta: false };
     return null;
-  }, [state, links, roleGroup, visitDay, surface, touchOs, isStandalone, isRelatedInstalled, canPrompt]);
+  }, [state, links, roleGroup, visitDay, surface, touchOs, isStandalone, isRelatedInstalled, canPrompt, macBrowser, subscribedHere, mutedNow]);
 
   // 뜨고 10초 뒤, 탭이 보일 때만
   useEffect(() => {
@@ -142,8 +172,24 @@ export default function AppInstallNudge() {
   if (!pick || !ready || gone || !roleGroup || noticeUp || pushUp) return null;
 
   const meta = { card: pick.card, variant: pick.variant, surface, role_group: roleGroup };
-  const onLater = () => { sendEvent({ ...meta, event: 'later' }); setGone(true); };
+  // 맥 카드의 × = 다시 안 봄(stop) — 윈도우·폰 카드는 종전 «나중에»(14·30일 쉼)
+  const macCard = pick.os === 'mac' && pick.card !== 'phone';
+  const onLater = () => { sendEvent({ ...meta, event: macCard ? 'stop' : 'later' }); setGone(true); };
+  const onMute = async () => {
+    setBusy(true);
+    try {
+      const r = await muteHere();
+      if (r.ok) { setMutedNow(true); setSubscribedHere(false); }
+    } finally { setBusy(false); }
+  };
   const onPrimary = async () => {
+    if (pick.card === 'mac_remove' || pick.card === 'mac_cleanup') {
+      // mac_cleanup 은 «지우는 법» 을 누르면 할 일을 안 것 — 다시 안 봄(D14). mac_remove 는 7일 쉼(click).
+      sendEvent({ ...meta, event: pick.card === 'mac_cleanup' ? 'stop' : 'click' });
+      openMacSwitchGuide(i18n.language);
+      setGone(true);
+      return;
+    }
     sendEvent({ ...meta, event: 'click' });
     if (pick.variant === 'pwa') {
       setBusy(true);
@@ -158,7 +204,19 @@ export default function AppInstallNudge() {
   let title = '';
   let desc = '';
   let cta = '';
-  if (pick.card === 'desktop') {
+  if (pick.card === 'mac_remove') {
+    title = t('appNudge.macRemove.title');
+    desc = mutedNow ? t('appNudge.macRemove.muted') : t('appNudge.macRemove.desc');
+    cta = t('appNudge.macRemove.cta');
+  } else if (pick.card === 'mac_cleanup') {
+    title = t('appNudge.macCleanup.title');
+    desc = t('appNudge.macCleanup.desc');
+    cta = t('appNudge.macCleanup.cta');
+  } else if (pick.card === 'desktop' && pick.os === 'mac' && pick.variant !== 'pwa') {
+    title = t('appNudge.desktop.mac.title');
+    desc = t(`appNudge.desktop.mac.${pick.variant === 'switch' ? 'switch' : 'app'}`);
+    cta = t('appNudge.desktop.mac.cta');
+  } else if (pick.card === 'desktop') {
     const key = pick.variant;   // app | pwa | switch
     title = t(`appNudge.desktop.${key}.title`);
     desc = t(`appNudge.desktop.${key}.desc`);
@@ -179,12 +237,17 @@ export default function AppInstallNudge() {
       data-card={pick.card} data-variant={pick.variant} $qr={qr}>
       {qr
         ? <AppQrCode url={appDownloadUrl(isEn)} size={88} alt={t('appNudge.phone.qrAlt')} testId="app-nudge-qr" />
-        : <Icon aria-hidden="true">{pick.card === 'desktop' ? <MonitorGlyph /> : <PhoneGlyph />}</Icon>}
+        : <Icon aria-hidden="true">{pick.card === 'phone' ? <PhoneGlyph /> : <MonitorGlyph />}</Icon>}
       <Body>
         <Title>{title}</Title>
         <Desc>{desc}</Desc>
-        {cta && (
-          <CtaBtn type="button" onClick={onPrimary} disabled={busy} data-testid="app-nudge-cta">{cta}</CtaBtn>
+        {(cta || (pick.card === 'mac_remove' && subscribedHere && !mutedNow)) && (
+          <CtaRow>
+            {cta && <CtaBtn type="button" onClick={onPrimary} disabled={busy} data-testid="app-nudge-cta">{cta}</CtaBtn>}
+            {pick.card === 'mac_remove' && subscribedHere && !mutedNow && (
+              <SubBtn type="button" onClick={onMute} disabled={busy} data-testid="app-nudge-mute">{t('appNudge.macRemove.mute')}</SubBtn>
+            )}
+          </CtaRow>
         )}
       </Body>
       <CloseBtn type="button" onClick={onLater} aria-label={t('appNudge.later')} title={t('appNudge.later')} data-testid="app-nudge-later">×</CloseBtn>
@@ -250,9 +313,16 @@ const Icon = styled.div`
 const Body = styled.div`min-width: 0; display: flex; flex-direction: column; gap: 4px;`;
 const Title = styled.div`font-size: 0.8125rem; font-weight: 700; color: #0F172A; line-height: 1.35;`;
 const Desc = styled.div`font-size: 0.75rem; color: #64748B; line-height: 1.45;`;
+const CtaRow = styled.div`display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px;`;
+const SubBtn = styled.button`
+  height: 32px; padding: 0 12px;
+  background: #FFFFFF; color: #334155; border: 1px solid #CBD5E1; border-radius: 8px;
+  font-size: 0.75rem; font-weight: 600; cursor: pointer;
+  &:hover { background: #F8FAFC; }
+  &:disabled { opacity: 0.6; cursor: default; }
+`;
 const CtaBtn = styled.button`
   align-self: flex-start;
-  margin-top: 6px;
   height: 32px; padding: 0 14px;
   background: #14B8A6; color: #FFFFFF; border: none; border-radius: 8px;
   font-size: 0.75rem; font-weight: 600; cursor: pointer;

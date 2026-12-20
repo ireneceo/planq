@@ -21,6 +21,9 @@ export interface WikiEditBlock {
   text_ko?: string;
   text_en?: string;
   file_id?: number | null;
+  // 정적 도식(/wiki-img/…) — 시드가 넣는다. 언어별 배열이라 둘을 따로 들고 다닌다(편집 저장 때 잃지 않게)
+  src_ko?: string | null;
+  src_en?: string | null;
   caption_ko?: string;
   caption_en?: string;
 }
@@ -124,6 +127,8 @@ export function blocksFromBodies(
       text_ko: (k.text_ko as string) || (k.text as string) || '',
       text_en: (e.text_en as string) || (e.text as string) || '',
       file_id: (k.file_id as number) ?? (e.file_id as number) ?? null,
+      src_ko: (k.src as string) || null,
+      src_en: (e.src as string) || null,
       caption_ko: (k.caption_ko as string) || '',
       caption_en: (e.caption_en as string) || '',
     });
@@ -139,8 +144,8 @@ export function bodiesFromBlocks(blocks: WikiEditBlock[]): {
   const body_en: Array<Record<string, unknown>> = [];
   for (const b of blocks) {
     if (b.type === 'image') {
-      body_ko.push({ type: 'image', file_id: b.file_id ?? null, caption_ko: b.caption_ko || '' });
-      body_en.push({ type: 'image', file_id: b.file_id ?? null, caption_en: b.caption_en || '' });
+      body_ko.push({ type: 'image', file_id: b.file_id ?? null, ...(b.src_ko ? { src: b.src_ko } : {}), caption_ko: b.caption_ko || '' });
+      body_en.push({ type: 'image', file_id: b.file_id ?? null, ...(b.src_en ? { src: b.src_en } : {}), caption_en: b.caption_en || '' });
     } else {
       body_ko.push({ type: b.type, text_ko: b.text_ko || '' });
       body_en.push({ type: b.type, text_en: b.text_en || '' });

@@ -934,7 +934,14 @@
     "phoneTitle": "휴대폰 앱",
     "phoneDesc": "휴대폰 카메라로 QR 을 찍으면 앱 다운로드 화면이 바로 열려요. iPhone·Android 에 맞는 설치로 안내합니다.",
     "phoneOpen": "앱 다운로드 페이지 열기 →",
-    "phoneQrAlt": "휴대폰으로 찍으면 PlanQ 앱 다운로드 화면이 열리는 QR 코드"
+    "phoneQrAlt": "휴대폰으로 찍으면 PlanQ 앱 다운로드 화면이 열리는 QR 코드",
+    "mac": {
+      "title": "맥 앱",
+      "desc": "창을 닫아도 알림을 계속 받아요. 맥에서는 웹앱 대신 맥 앱을 쓰세요.",
+      "get": "맥 앱 받기",
+      "removeNote": "이 맥에 설치한 PlanQ 웹앱은 맥 앱을 설치한 뒤 지워 주세요 — 둘 다 두면 알림이 두 번 올 수 있어요.",
+      "howToRemove": "지우는 법"
+    }
   },
   "matrix": {
     "title": "멤버별 메뉴 권한",

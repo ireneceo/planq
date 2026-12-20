@@ -219,27 +219,29 @@ async function run() {
       const c = await cardOf(page);
       await page.evaluate(() => { const d = document.createElement('div'); d.dataset.testid = 'onboarding-checklist'; d.id = 'apn-fake-onb'; document.body.appendChild(d); });
       await sleep(300);
-      const hidOnb = await page.evaluate(() => getComputedStyle(document.querySelector('[data-testid="app-nudge"]')).display);
+      const hidOnb = await page.evaluate(() => ((el) => (el ? getComputedStyle(el).display : 'absent'))(document.querySelector('[data-testid="app-nudge"]')));
       await page.evaluate(() => {
         const st = document.createElement('style'); st.id = 'apn-ctl';
         st.textContent = '[data-testid="app-nudge"]{display:grid!important}';
         document.head.appendChild(st);
       });
       await sleep(300);
-      const ctl = await page.evaluate(() => getComputedStyle(document.querySelector('[data-testid="app-nudge"]')).display);
+      const ctl = await page.evaluate(() => ((el) => (el ? getComputedStyle(el).display : 'absent'))(document.querySelector('[data-testid="app-nudge"]')));
       await page.evaluate(() => { document.getElementById('apn-ctl').remove(); document.getElementById('apn-fake-onb').remove(); });
       await page.evaluate(() => { document.body.dataset.pushPromptVisible = '1'; });
       await sleep(300);
-      const hidPush = await page.evaluate(() => getComputedStyle(document.querySelector('[data-testid="app-nudge"]')).display);
+      const hidPush = await page.evaluate(() => ((el) => (el ? getComputedStyle(el).display : 'absent'))(document.querySelector('[data-testid="app-nudge"]')));
       await page.evaluate(() => { delete document.body.dataset.pushPromptVisible; });
       await page.evaluate(() => { const i = document.createElement('input'); i.id = 'apn-inp'; i.style.cssText = 'position:fixed;top:0;left:0'; document.body.appendChild(i); i.focus(); });
       await sleep(300);
-      const hidInp = await page.evaluate(() => getComputedStyle(document.querySelector('[data-testid="app-nudge"]')).display);
+      const hidInp = await page.evaluate(() => ((el) => (el ? getComputedStyle(el).display : 'absent'))(document.querySelector('[data-testid="app-nudge"]')));
       await page.evaluate(() => { document.getElementById('apn-inp').blur(); });
       await sleep(300);
-      const back = await page.evaluate(() => getComputedStyle(document.querySelector('[data-testid="app-nudge"]')).display);
-      push('⑦ 알림 켜기 띠·시작 체크리스트가 보이면 비킴 · 입력 중 비킴 · 끝나면 돌아옴', !!c && c.visible && hidPush === 'none' && hidOnb === 'none' && hidInp === 'none' && back !== 'none', { hidPush, hidOnb, hidInp, back });
-      push('⑦ 양성 대조군 — 숨김 규칙을 덮으면 보임(판정이 뒤집힘)', ctl !== 'none', { ctl });
+      const back = await page.evaluate(() => ((el) => (el ? getComputedStyle(el).display : 'absent'))(document.querySelector('[data-testid="app-nudge"]')));
+      // ★ 알림 켜기 띠가 보이면 카드는 CSS 로 숨는 게 아니라 아예 빠진다(2026-12-17 알림 피로 1단계 — usePushPromptVisible) → 'absent' 도 비킴
+      const gone = (v) => v === 'none' || v === 'absent';
+      push('⑦ 알림 켜기 띠·시작 체크리스트가 보이면 비킴 · 입력 중 비킴 · 끝나면 돌아옴', !!c && c.visible && gone(hidPush) && gone(hidOnb) && gone(hidInp) && !gone(back), { hidPush, hidOnb, hidInp, back });
+      push('⑦ 양성 대조군 — 숨김 규칙을 덮으면 보임(판정이 뒤집힘)', ctl !== 'none' && ctl !== 'absent', { ctl });
       // 진짜 시작 체크리스트(새 사람은 대시보드에 뜬다) — 심은 요소가 아니라 실물로도 비키는가
       await b.goto(page, '/dashboard');
       let real = null;
@@ -260,8 +262,9 @@ async function run() {
       const isApp = await page.evaluate(() => !!window.planqDesktop);
       const c = await cardOf(page);
       push('⑧ 데스크탑 앱(다리 흉내) 직원 → 폰 카드(QR)', isApp && !!c && c.visible && c.card === 'phone' && c.variant === 'qr', c);
-      await sleep(1200);
-      const r = await stateRow(U.s7.id, 'phone');
+      // «보임» 은 화면이 보내고 잊는 신호 — 최대 8초 DB 를 본다(1.2초 한 번이면 서버가 바쁠 때 흔들린다)
+      let r = null;
+      for (let i = 0; i < 16; i++) { r = await stateRow(U.s7.id, 'phone'); if (r && r.surface) break; await sleep(500); }
       push('⑧ «보임» 기록 surface=desktop', !!r && r.surface === 'desktop', r && r.surface);
       await b.goto(page, '/business/settings/notifications#settings-phone-app');
       await sleep(1500);

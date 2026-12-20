@@ -5,6 +5,7 @@
 //   카테고리 관리 모달. 본문은 plain-text 블록(text/heading/step/callout/image) — body_ko/body_en 병렬.
 //   백엔드: /api/admin/wiki/* (platform_admin 전용).
 import { useCallback, useEffect, useState } from 'react';
+import { wikiImageSrc } from '../../utils/wikiImageSrc';
 import { listRowTitleCss } from '../../theme/tokens';
 import styled from 'styled-components';
 import { backButtonLook, BackChevron } from '../../components/Layout/PanelHeader';
@@ -382,8 +383,8 @@ const AdminWikiPage = ({ mode = 'help' }: { mode?: 'help' | 'blog' }) => {
                       </BlockBar>
                       {b.type === 'image' ? (
                         <>
-                          {b.file_id
-                            ? <BlockImg src={`/api/wiki/image/${b.file_id}`} alt="" />
+                          {wikiImageSrc({ file_id: b.file_id, src: b.src_ko })
+                            ? <BlockImg src={wikiImageSrc({ file_id: b.file_id, src: b.src_ko }) || ''} alt="" />
                             : <ImgHint>{t('adminWiki.imageFromCapture') as string}</ImgHint>}
                           <BlockTextarea rows={1} value={b.caption_ko} onChange={e => updateBlock(i, { caption_ko: e.target.value })} placeholder={t('adminWiki.captionKo') as string} />
                           <BlockTextarea rows={1} value={b.caption_en} onChange={e => updateBlock(i, { caption_en: e.target.value })} placeholder={t('adminWiki.captionEn') as string} />

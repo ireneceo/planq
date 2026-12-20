@@ -49,6 +49,11 @@
 - `POST /api/app-nudge/event {card,variant,surface,role_group,event:shown|click|later}` → 204. 대리 로그인 기록 안 함. 쉼·중단은 서버가 계산.
 - 효과: `scripts/check-app-nudge.js`(읽기 전용) — 본/누른/닫은/중단 · first_shown 이후 14일 안 해당 세션 생긴 사람. 마케팅 `track()` 은 부르지 않는다.
 
+## 맥 앱 갈아타기 (2026-12-21 · `docs/MAC_APP_SWITCH_DESIGN.md` · D68)
+- 맥 브라우저 desktop 카드만: 맥 문구 · switch 1일째부터 · × = `stop`(다시 안 봄). 윈도우 불변.
+- 새 카드 `mac_remove`(맥 앱 쓰는 계정 × 이 맥의 PWA·푸시 구독 브라우저 — 직원·고객 · [지우는 법]·[이 웹앱 알림 끄기]) · `mac_cleanup`(맥 앱 안 첫 실행, 계정당 한 번 · 무반응 3일 = 중단). 둘은 하루 한 카드 간격에 걸지도 걸리지도 않는다.
+- 사건 `stop` 추가 · `installed.desktop_mac`(desktop 토큰 UA Macintosh) · `can_show.remove/cleanup`. 표 카드 ENUM 은 `migrate-app-nudge.js` 가 늘린다(배포 슬롯 그대로).
+
 ## 하지 말 것
 메일·푸시·SMS 로 설치 권유 · 모달/첫 방문 노출 · 한 화면 카드 둘 · 주소 있는데 PWA 권유 · PWA 를 데스크탑 설치로 세기 · 스토어 주소 하드코딩 · MS Store 필터 풀기 · 온보딩 계약 변경 · 프로토콜 탐침 · 새 관리자 화면·cron · 네이티브 앱에서 데스크탑 권유.
 

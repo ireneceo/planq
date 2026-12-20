@@ -3,6 +3,7 @@
 //   나가버려서 알림(/notifications)과 동작이 달랐다. 같은 자리에 같은 모양의 인앱 페이지를 둔다.
 //   레이아웃은 NotificationsPage 를 그대로 따른다 (PageShell + 목록 + 빈 상태).
 import React, { useEffect, useState } from 'react';
+import { wikiImageSrc } from '../../utils/wikiImageSrc';
 import { renderInlineBold } from '../../utils/inlineBold';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
@@ -49,9 +50,10 @@ const WhatsNewPage: React.FC = () => {
     if (b.type === 'callout') return <BCallout key={i}>{renderInlineBold(blockText(b))}</BCallout>;
     if (b.type === 'step') return <BStep key={i}><em>{i + 1}</em><span>{renderInlineBold(blockText(b))}</span></BStep>;
     if (b.type === 'image') {
-      return b.file_id ? (
+      const src = wikiImageSrc(b);
+      return src ? (
         <BFigure key={i}>
-          <img src={`/api/wiki/image/${b.file_id}`} alt={blockCap(b)} loading="lazy" />
+          <img src={src} alt={blockCap(b)} loading="lazy" />
           {blockCap(b) && <figcaption>{blockCap(b)}</figcaption>}
         </BFigure>
       ) : null;

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { wikiImageSrc } from '../../utils/wikiImageSrc';
 import { renderInlineBold } from '../../utils/inlineBold';
 import { useLocation, useParams, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -84,8 +85,8 @@ export default function WikiArticlePage() {
           <Body>
             {(() => {
               // 이미지 블록 클릭 시 확대 라이트박스 (전체 이미지 갤러리로 묶음)
-              const imgs = (article.body || []).filter(b => b.type === 'image' && b.file_id)
-                .map(b => ({ src: `/api/wiki/image/${b.file_id}`, alt: blockCaption(b) }));
+              const imgs = (article.body || []).filter(b => b.type === 'image' && wikiImageSrc(b))
+                .map(b => ({ src: wikiImageSrc(b) as string, alt: blockCaption(b) }));
               // 단계 번호는 **이어지는 단계 묶음 안에서** 1부터 센다 — 블록 순번(i+1)을 쓰면
               //   앞에 문단·제목이 있을 때 첫 단계가 «4» 로 시작했다.
               let stepNo = 0;
@@ -96,8 +97,8 @@ export default function WikiArticlePage() {
                 if (b.type === 'step') return <Step key={i}><span>{stepNo}</span><p>{renderInlineBold(blockText(b))}</p></Step>;
                 if (b.type === 'image') {
                   const cap = blockCaption(b);
-                  const src = `/api/wiki/image/${b.file_id}`;
-                  return b.file_id ? (
+                  const src = wikiImageSrc(b);
+                  return src ? (
                     <Figure key={i}>
                       <ImgBtn type="button" onClick={() => openLightbox(imgs, Math.max(0, imgs.findIndex(x => x.src === src)))}
                         title={t('article.zoom', { defaultValue: '클릭하여 확대' }) as string}>

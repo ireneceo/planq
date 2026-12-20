@@ -69,6 +69,7 @@
       "windowsStore": "Get it from Microsoft Store"
     },
     "pwaNote": "If you use the desktop app, remove the browser-installed PlanQ (PWA) — otherwise notifications arrive twice.",
-    "orBrowser": "Or install as a browser app"
+    "orBrowser": "Or install as a browser app",
+    "howToRemove": "How to remove"
   }
 }

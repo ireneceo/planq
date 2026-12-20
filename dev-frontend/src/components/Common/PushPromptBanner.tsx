@@ -120,7 +120,7 @@ export default function PushPromptBanner() {
     nativeHealedRef.current = true;
     (async () => {
       const { subscribe } = await import('../../services/push');
-      const r = await subscribe().catch(() => ({ ok: false }));
+      const r = await subscribe({ auto: true }).catch(() => ({ ok: false }));
       if (r && r.ok) await refresh();
     })();
   }, [native, nativeStatus, refresh]);
@@ -131,7 +131,8 @@ export default function PushPromptBanner() {
     if (status !== 'granted-off') return;
     (async () => {
       const { subscribe } = await import('../../services/push');
-      const r = await subscribe();
+      // 자동 경로 — «이 기기 알림 끔»(맥 앱 갈아타기 E18)이면 되살리지 않는다
+      const r = await subscribe({ auto: true });
       if (r.ok) await refresh();  // banner 자동 사라짐
     })();
   }, [status, refresh]);

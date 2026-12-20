@@ -47,6 +47,21 @@ export function isIOS(): boolean {
 //   browser 의 endpoint 가 backend 와 일치해도(겉으론 정상) push service 가 silent drop 하는 stale 구독이 누적된다.
 //   사용자에게 "껐다 켜기" 를 시키는 대신, 앱 사용 중 일정 주기(24h)마다 자동으로 구독을 재생성해 stale 을 청소.
 //   박제: feedback_push_auto_resubscribe.md (운영 알림 미수신 미팅 누락 사고)
+// ★ «이 기기에서는 알림 끔» (2026-12-21 · docs/MAC_APP_SWITCH_DESIGN.md E18) — 맥 앱을 쓰는 사람이 이 브라우저·PWA 의
+//   알림만 끄면(카드 [이 웹앱 알림 끄기]) 자동 재구독(autoSubscribeIfPossible·syncPermissionOnFocus)이 되살리지 않는다.
+//   사용자가 직접 알림 켜기(subscribe — 버튼)를 누르면 지운다. 기기(브라우저 프로필) 단위라 계정 접두 없이 localStorage.
+const MUTED_HERE_KEY = 'planq_push_muted_here';
+export function isPushMutedHere(): boolean {
+  try { return localStorage.getItem(MUTED_HERE_KEY) === '1'; } catch { return false; }   // storage-ok: 브라우저 하나의 웹푸시 구독(출처당 1개 — 계정 공용)에 대한 값
+}
+/** 이 브라우저의 웹 푸시를 끄고 자동으로 다시 켜지지 않게 한다. 서버 구독 행도 지운다(unsubscribe 의 DELETE). */
+export async function muteHere(): Promise<{ ok: boolean }> {
+  try { localStorage.setItem(MUTED_HERE_KEY, '1'); } catch {   // storage-ok: 브라우저 하나의 구독 값(계정 공용)
+    /* 저장 못 하면 다음 방문에 되살아날 수 있다 — 끄기는 한다 */ }
+  const r = await unsubscribe().catch(() => ({ ok: false }));
+  return { ok: !!r.ok };
+}
+
 const RESUB_KEY = 'planq:push:lastResub';
 const RESUB_INTERVAL_MS = 24 * 60 * 60 * 1000; // 24시간
 
@@ -94,7 +109,10 @@ export async function registerServiceWorker(): Promise<ServiceWorkerRegistration
 let carryFromEndpoint: string | null = null;
 function rememberOldEndpoint(ep: string | null | undefined) { if (ep) carryFromEndpoint = ep; }
 
-export async function subscribe(): Promise<{ ok: boolean; reason?: string }> {
+export async function subscribe(opts: { auto?: boolean } = {}): Promise<{ ok: boolean; reason?: string }> {
+  // 자동 경로(재구독)는 «이 기기 알림 끔» 을 지키고, 사람이 누른 켜기만 표시를 지운다(E18)
+  if (opts.auto && isPushMutedHere()) return { ok: false, reason: 'muted_here' };
+  if (!opts.auto) { try { localStorage.removeItem(MUTED_HERE_KEY); } catch { /* ignore */ } }   // storage-ok: 브라우저 하나의 구독 값
   // 사이클 N+17 — logout 상태면 즉시 return. 로그인 페이지에서 401 무한 retry 회귀 차단.
   if (!getAccessToken()) return { ok: false, reason: 'not_authenticated' };
   // 네이티브 앱: 웹 push(SW/VAPID) 대신 APNs/FCM 등록. isPushSupported()는 SW 부재로 false 라 그 앞에 분기.
@@ -239,6 +257,7 @@ export async function autoSubscribeIfPossible(): Promise<{ ok: boolean; reason?:
   if (isNativeApp()) return registerNative();
   if (isDesktopApp()) return { ...DESKTOP };
   if (!(await isPushSupported())) return { ok: false, reason: 'unsupported' };
+  if (isPushMutedHere()) return { ok: false, reason: 'muted_here' };
 
   const perm = Notification.permission;
   if (perm === 'denied') return { ok: false, reason: 'permission_denied' };
@@ -260,7 +279,7 @@ export async function autoSubscribeIfPossible(): Promise<{ ok: boolean; reason?:
         console.warn('[push] backend desync — resubscribing', { browserEndpoint: check.browserEndpoint });
       } catch { /* unsubscribe 실패 무시 — subscribe() 가 재시도 */ }
     }
-    return await subscribe();
+    return await subscribe({ auto: true });
   }
 
   // default — 권한 미결정.
@@ -277,7 +296,7 @@ export async function autoSubscribeIfPossible(): Promise<{ ok: boolean; reason?:
     localStorage.setItem(AUTO_PROMPT_KEY, String(Date.now()));
   } catch { /* localStorage 비활성 환경 무시 */ }
 
-  return await subscribe();
+  return await subscribe({ auto: true });
 }
 
 // 권한 동기화 — 사용자가 OS/브라우저 설정에서 알림 권한 OFF 했을 때 backend 좀비 endpoint 정리.
@@ -297,6 +316,7 @@ export async function syncPermissionOnFocus(): Promise<void> {
     return;
   }
   if (perm === 'granted') {
+    if (isPushMutedHere()) return;   // 이 기기 알림 끔 — 되살리지 않는다(E18)
     // browser 에 sub 가 있는데 backend 에 없거나(desync), 신선도 만료(24h) 면 자동 재구독. 사용자 액션 불필요.
     const check = await backendHasMatchingSub().catch(() => ({ matched: true, browserEndpoint: null }));
     if (!check.matched || shouldForceResub() || receiveStale()) {
@@ -305,7 +325,7 @@ export async function syncPermissionOnFocus(): Promise<void> {
         const s = reg ? await reg.pushManager.getSubscription() : null;
         if (s) { rememberOldEndpoint(s.endpoint); await s.unsubscribe(); }
       } catch { /* ignore */ }
-      await subscribe().catch(() => null);
+      await subscribe({ auto: true }).catch(() => null);
     }
   }
 }
@@ -325,7 +345,7 @@ export function bindPermissionSync(): void {
     navigator.serviceWorker.addEventListener('message', (e: MessageEvent) => {
       if (e.data && e.data.type === 'planq:resubscribe-needed') {
         rememberOldEndpoint(typeof e.data.old_endpoint === 'string' ? e.data.old_endpoint : null);
-        void subscribe();
+        void subscribe({ auto: true });
       }
       // SW 가 push 를 실제 수신할 때마다 시각 기록 → receiveStale 판정 기준 (수신 끊김 자동 감지).
       if (e.data && e.data.type === 'planq:push-received') markPushReceived();

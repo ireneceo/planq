@@ -13,6 +13,8 @@ const h = (ko, en) => ({ type: 'heading', text_ko: ko, text_en: en });
 const p = (ko, en) => ({ type: 'text', text_ko: ko, text_en: en });
 const s = (ko, en) => ({ type: 'step', text_ko: ko, text_en: en });
 const note = (ko, en) => ({ type: 'callout', text_ko: ko, text_en: en });
+// 정적 도식(dev-frontend/public/wiki-img) — 언어별 그림. 화면은 utils/wikiImageSrc 가 /wiki-img/ 만 받는다.
+const img = (srcKo, srcEn, capKo, capEn) => ({ type: 'image', src_ko: srcKo, src_en: srcEn, caption_ko: capKo, caption_en: capEn });
 
 const CATEGORIES = [
   { slug: 'getting-started', icon: 'rocket', sort: 1, title: t('시작하기', 'Getting Started'),
@@ -478,6 +480,27 @@ const ARTICLES = [
         'Hiding is only for tidiness, not a permission — hidden menus still open from search and the tab “+”. Dashboard, Needs attention, Management and Settings always stay in place.'),
     ] },
   // 2026-09-15 — 우리 우클릭 메뉴 + 같은 화면 두 탭.
+  // 2026-12-21 — 맥 앱 갈아타기(docs/MAC_APP_SWITCH_DESIGN.md F · Fable 설계). 설치 권유 카드 «지우는 법»·설정·/app 이 이 글로 온다
+  //   (slug 는 dev-frontend/src/utils/macAppSwitch.ts MAC_SWITCH_GUIDE_SLUG 와 같다). 그림은 직접 그린 도식(/wiki-img) — 실제 화면 흉내 아님.
+  { cat: 'getting-started', slug: 'mac-app-switch', visibility: 'public', linked_route: '/app', est: 2, published: '2026-12-21',
+    title: t('맥 앱으로 갈아타기 — 예전 웹앱 지우는 법', 'Switch to the Mac app — remove the old web app'),
+    summary: t('맥 앱을 받아 설치하고, 크롬·사파리에 설치해 둔 PlanQ 웹앱을 지웁니다. 둘 다 두면 알림이 두 번 옵니다.', 'Install the Mac app, then remove the PlanQ web app you installed in Chrome or Safari. Keeping both delivers notifications twice.'),
+    body: [
+      p('맥 전용 PlanQ 앱은 창을 닫아도 뒤에서 계속 돌아 알림을 받습니다. 예전에 크롬·사파리에서 «앱으로 설치» 한 PlanQ 웹앱이 있으면 **둘 중 맥 앱만** 남겨 주세요 — 둘 다 두면 같은 알림이 두 번 옵니다.',
+        'The PlanQ Mac app keeps running after you close its window, so notifications keep coming. If you installed PlanQ as a web app from Chrome or Safari before, **keep only the Mac app** — with both, the same notification arrives twice.'),
+      h('맥 앱 받기·설치', 'Get and install the Mac app'),
+      s('planq.kr/app 에서 **[맥 앱 받기]** 를 누릅니다.', 'On planq.kr/app, press **[Get the Mac app]**.'),
+      s('내려받은 파일을 열고 PlanQ 를 **응용 프로그램** 폴더로 옮긴 뒤 열어 로그인합니다.', 'Open the downloaded file, move PlanQ to the **Applications** folder, then open it and sign in.'),
+      h('예전 웹앱 지우기', 'Remove the old web app'),
+      s('**크롬 웹앱**: PlanQ 웹앱 창 오른쪽 위 **⋮** → **«PlanQ 제거(Uninstall PlanQ)»** → **«Chrome 데이터도 삭제»** 를 체크하고 제거합니다.',
+        '**Chrome web app**: in the PlanQ web app window, press **⋮** at the top right → **“Uninstall PlanQ”** → tick **“Also clear data from Chrome”** and remove.'),
+      img('/wiki-img/mac-remove-chrome-ko.svg', '/wiki-img/mac-remove-chrome-en.svg', '그림 — 크롬 웹앱 창 오른쪽 위 ⋮ 에서 «PlanQ 제거»', 'Illustration — “Uninstall PlanQ” from ⋮ at the top right of the Chrome web app window'),
+      s('**사파리 웹앱**: Finder → **응용 프로그램** 에서 PlanQ 를 **휴지통**으로 끕니다.', '**Safari web app**: in Finder → **Applications**, drag PlanQ to the **Trash**.'),
+      img('/wiki-img/mac-remove-safari-ko.svg', '/wiki-img/mac-remove-safari-en.svg', '그림 — 응용 프로그램의 PlanQ 를 휴지통으로', 'Illustration — drag PlanQ from Applications to the Trash'),
+      note('설치하지 않고 브라우저 탭으로만 썼다면 지울 것은 없습니다. 화면에 뜨는 안내의 **[이 웹앱 알림 끄기]** 만 누르면 그 브라우저에서는 알림이 오지 않습니다(다시 켜려면 설정 > 알림).',
+        'If you only used PlanQ in a browser tab, there is nothing to remove. Just press **[Turn off notifications here]** in the on-screen notice and that browser stops getting notifications (turn them back on in Settings > Notifications).'),
+      note('폰·아이패드의 PlanQ 앱은 그대로 두세요 — 지우는 것은 이 맥의 웹앱뿐입니다.', 'Keep the PlanQ app on your phone or iPad — only the web app on this Mac goes.'),
+    ] },
   { cat: 'getting-started', slug: 'right-click-menu', visibility: 'public', linked_route: '/dashboard', est: 2,
     title: t('마우스 오른쪽 버튼으로 새 탭 열기', 'Right-click to open a new tab'),
     summary: t('링크·탭에서 오른쪽 버튼을 누르면 새 탭 열기·링크 복사·탭 복제가 나옵니다',
@@ -2256,8 +2279,8 @@ async function run() {
       slug: a.slug, category_id: categoryId,
       title_ko: a.title.ko, title_en: a.title.en,
       summary_ko: a.summary.ko, summary_en: a.summary.en,
-      body_ko: a.body.map((b) => ({ type: b.type, text_ko: b.text_ko })),
-      body_en: a.body.map((b) => ({ type: b.type, text_en: b.text_en })),
+      body_ko: a.body.map((b) => (b.type === 'image' ? { type: 'image', src: b.src_ko, caption_ko: b.caption_ko } : { type: b.type, text_ko: b.text_ko })),
+      body_en: a.body.map((b) => (b.type === 'image' ? { type: 'image', src: b.src_en, caption_en: b.caption_en } : { type: b.type, text_en: b.text_en })),
       // 인사이트 발행분은 게스트에게도 보여야 하므로 public 강제 (그 외는 아티클 정의값 유지)
       visibility: blogCat ? 'public' : a.visibility,
       linked_route: a.linked_route || null,

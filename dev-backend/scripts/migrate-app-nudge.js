@@ -16,7 +16,7 @@ async function run() {
   await sequelize.query(`CREATE TABLE IF NOT EXISTS app_nudge_states (
     id INT UNSIGNED NOT NULL AUTO_INCREMENT,
     user_id INT NOT NULL,
-    card ENUM('desktop','phone','mobile_web') NOT NULL,
+    card ENUM('desktop','phone','mobile_web','mac_remove','mac_cleanup') NOT NULL,
     variant VARCHAR(12) NULL,
     surface VARCHAR(12) NULL,
     role_group VARCHAR(8) NULL,
@@ -36,6 +36,16 @@ async function run() {
     KEY idx_app_nudge_card (card, first_shown_at)
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`);
   if (!(await has('app_nudge_states'))) throw new Error('CREATE 는 돌았는데 표가 없다 — 판정 실패');
+  // 2026-12-21 맥 앱 갈아타기(docs/MAC_APP_SWITCH_DESIGN.md B·D) — 카드 두 종 추가(이미 있으면 건너뜀)
+  const [col] = await sequelize.query(
+    `SELECT COLUMN_TYPE t FROM information_schema.COLUMNS
+      WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'app_nudge_states' AND COLUMN_NAME = 'card'`);
+  const type = String(col[0] && col[0].t || '');
+  if (!type.includes("'mac_remove'") || !type.includes("'mac_cleanup'")) {
+    await sequelize.query(
+      "ALTER TABLE app_nudge_states MODIFY card ENUM('desktop','phone','mobile_web','mac_remove','mac_cleanup') NOT NULL");
+    console.log('[migration] app_nudge_states.card 에 mac_remove·mac_cleanup 추가');
+  }
   console.log('[migration] app_nudge_states 있음 — OK');
 }
 

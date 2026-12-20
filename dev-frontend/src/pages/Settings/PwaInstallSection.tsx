@@ -11,6 +11,8 @@ import { usePwaInstall } from '../../contexts/PwaInstallContext';
 import { isNativeApp, isDesktopApp } from '../../services/native';
 import AppQrCode, { appDownloadUrl } from '../../components/Common/AppQrCode';
 import { getManualSteps } from '../../utils/pwaInstallSteps';
+import { useAppDownloadLinks } from '../../config/appLinks';
+import { macAppOfferUrl, openMacSwitchGuide } from '../../utils/macAppSwitch';
 
 // 브라우저별 메뉴 위치는 OS·버전마다 달라 일반화된 안내 사용.
 // 메뉴 명칭은 브라우저 한국어 UI 기준 (영어 환경에서는 i18n 분기로 영어 명칭 사용).
@@ -41,6 +43,9 @@ const PwaInstallSection: React.FC = () => {
   const { isStandalone, isRelatedInstalled, canPrompt, isIos, platform, install } = usePwaInstall();
   const [busy, setBusy] = useState(false);
   const [resultMsg, setResultMsg] = useState<string | null>(null);
+  // 맥 브라우저 + 맥 앱 주소 있음 → PWA 설치 대신 맥 앱 받기(docs/MAC_APP_SWITCH_DESIGN.md C10). 주소 없으면 종전 그대로.
+  const links = useAppDownloadLinks();
+  const macUrl = macAppOfferUrl(links?.mac_url);
 
   // 이미 설치된 상태 — display-mode: standalone (PWA 로 실행 중) 또는
   // getInstalledRelatedApps 가 같은 origin PWA 를 보고함 (브라우저 탭에서 보고 있어도 true)
@@ -79,6 +84,38 @@ const PwaInstallSection: React.FC = () => {
 
   if (desktopApp) {
     return <Section id="settings-phone-app" data-testid="settings-phone-app">{phoneRow}</Section>;
+  }
+
+  if (macUrl) {
+    return (
+      <Section id="settings-phone-app" data-testid="settings-mac-app">
+        <SectionHeader>
+          <IconWrap>
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/>
+            </svg>
+          </IconWrap>
+          <HeaderText>
+            <Title>{t('pwa.mac.title', '맥 앱')}</Title>
+            <Desc>{t('pwa.mac.desc', '창을 닫아도 알림을 계속 받아요. 맥에서는 웹앱 대신 맥 앱을 쓰세요.')}</Desc>
+          </HeaderText>
+        </SectionHeader>
+        <Body>
+          <Actions>
+            <PrimaryBtn type="button" data-testid="settings-mac-app-get" onClick={() => window.open(macUrl, '_blank', 'noopener')}>
+              {t('pwa.mac.get', '맥 앱 받기')}
+            </PrimaryBtn>
+          </Actions>
+          {installed && (
+            <Note data-testid="settings-mac-app-remove">
+              {t('pwa.mac.removeNote', '이 맥에 설치한 PlanQ 웹앱은 맥 앱을 설치한 뒤 지워 주세요 — 둘 다 두면 알림이 두 번 올 수 있어요.')}{' '}
+              <LinkBtn type="button" onClick={() => openMacSwitchGuide(i18n.language)}>{t('pwa.mac.howToRemove', '지우는 법')}</LinkBtn>
+            </Note>
+          )}
+        </Body>
+        {phoneRow}
+      </Section>
+    );
   }
 
   return (
@@ -164,6 +201,10 @@ export default PwaInstallSection;
 const Section = styled.section`
   background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 12px;
   padding: 18px 20px; display: flex; flex-direction: column; gap: 14px;
+`;
+const LinkBtn = styled.button`
+  background: none; border: none; padding: 0; cursor: pointer;
+  color: #0D9488; font: inherit; font-weight: 600; text-decoration: underline;
 `;
 const SectionHeader = styled.div`
   display: flex; align-items: flex-start; gap: 12px;

@@ -934,7 +934,14 @@
     "phoneTitle": "Phone app",
     "phoneDesc": "Scan the QR code with your phone camera to open the app download page. It guides you to the right install for iPhone or Android.",
     "phoneOpen": "Open the app download page →",
-    "phoneQrAlt": "QR code that opens the PlanQ app download page on your phone"
+    "phoneQrAlt": "QR code that opens the PlanQ app download page on your phone",
+    "mac": {
+      "title": "Mac app",
+      "desc": "Keep getting notifications even after you close the window. On a Mac, use the Mac app instead of the web app.",
+      "get": "Get the Mac app",
+      "removeNote": "After installing the Mac app, remove the PlanQ web app installed on this Mac — keeping both may deliver notifications twice.",
+      "howToRemove": "How to remove"
+    }
   },
   "matrix": {
     "title": "Member menu permissions",

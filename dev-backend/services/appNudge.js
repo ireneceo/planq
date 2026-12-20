@@ -10,9 +10,11 @@ const { QueryTypes } = require('sequelize');
 const { sequelize } = require('../config/database');
 const { installedApps } = require('./installedApps');
 
-const CARDS = ['desktop', 'phone', 'mobile_web'];
-const EVENTS = ['shown', 'click', 'later'];
-const VARIANTS = ['app', 'pwa', 'switch', 'qr', 'store', 'native', 'homescreen'];
+// mac_remove·mac_cleanup — 맥 앱 갈아타기(2026-12-21 · docs/MAC_APP_SWITCH_DESIGN.md B·D). 권유가 아니라 «알림 두 번» 막기라
+//   하루 한 카드(20시간 간격)를 서로 걸지 않는다. stop = «다시 안 봄»(맥 카드의 ×).
+const CARDS = ['desktop', 'phone', 'mobile_web', 'mac_remove', 'mac_cleanup'];
+const EVENTS = ['shown', 'click', 'later', 'stop'];
+const VARIANTS = ['app', 'pwa', 'switch', 'qr', 'store', 'native', 'homescreen', 'remove', 'cleanup'];
 const SURFACES = ['web', 'pwa', 'desktop', 'mobile_web', 'tablet'];
 const ROLE_GROUPS = ['staff', 'client'];
 const LATER_DAYS = [14, 30];        // 1·2번째 × — 3번째는 중단
@@ -45,16 +47,20 @@ function cardOpen(row, other, now) {
 }
 
 /**
- * @returns {Promise<{installed:{desktop:boolean,phone:boolean}, can_show:{desktop:boolean,phone:boolean}}>}
+ * @returns {Promise<{installed:{desktop:boolean,desktop_mac:boolean,phone:boolean}, can_show:{desktop:boolean,phone:boolean,remove:boolean,cleanup:boolean}}>}
  */
 async function nudgeState(userId, nowDate = new Date()) {
   const now = nowDate.getTime();
   const [inst, rows] = await Promise.all([installedApps(userId, { recentDays: RECENT_DAYS }), rowsOf(userId)]);
   return {
-    installed: { desktop: inst.desktop, phone: inst.phone },
+    installed: { desktop: inst.desktop, desktop_mac: inst.desktop_mac, phone: inst.phone },
     can_show: {
       desktop: !inst.desktop && cardOpen(rows.desktop, rows.phone, now),
       phone: !inst.phone && cardOpen(rows.phone, rows.desktop, now),
+      // 맥 앱을 쓰는 계정이 브라우저·PWA 로 왔을 때 «이 웹앱 지워도 됩니다» — 기기 조건(맥·PWA/구독)은 화면이 본다
+      remove: inst.desktop_mac && cardOpen(rows.mac_remove, null, now),
+      // 맥 앱 첫 실행 한 번(계정당) — 앱 안·맥 UA 조건은 화면이 본다
+      cleanup: cardOpen(rows.mac_cleanup, null, now),
     },
   };
 }
@@ -99,7 +105,8 @@ async function recordEvent(userId, body, nowDate = new Date()) {
         patch.shown_days = Number(row.shown_days || 0) + 1;
         const streak = Number(row.ignore_streak || 0) + 1;
         // 앞서 서로 다른 날 보였는데 아무것도 안 했다 → 이번이 그 한계째면 × 한 번(mobile_web 은 세기만)
-        if (card !== 'mobile_web' && streak >= IGNORE_LIMIT) Object.assign(patch, laterPatch(row, now));
+        if (card === 'mac_cleanup' && streak >= IGNORE_LIMIT) Object.assign(patch, { stopped_at: new Date(now), ignore_streak: streak });
+        else if (card !== 'mobile_web' && streak >= IGNORE_LIMIT) Object.assign(patch, laterPatch(row, now));
         else patch.ignore_streak = streak;
       }
     } else if (event === 'click') {
@@ -107,6 +114,9 @@ async function recordEvent(userId, body, nowDate = new Date()) {
         click_count: Number(row.click_count || 0) + 1, clicked_at: new Date(now), ignore_streak: 0,
       });
       if (card !== 'mobile_web') patch.snooze_until = new Date(now + CLICK_DAYS * DAY_MS);
+    } else if (event === 'stop') {
+      // «다시 안 봄» — 맥 카드의 × · mac_cleanup 의 [지우는 법]. mobile_web 은 세기만 하는 카드라 받지 않는다.
+      if (card !== 'mobile_web') Object.assign(patch, { stopped_at: new Date(now), ignore_streak: 0 });
     } else if (event === 'later') {
       if (card === 'mobile_web') Object.assign(patch, { later_count: Number(row.later_count || 0) + 1, ignore_streak: 0 });
       else Object.assign(patch, laterPatch(row, now));

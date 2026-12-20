@@ -15,6 +15,7 @@ export interface WhatsNewBlock {
   caption_ko?: string;
   caption_en?: string;
   file_id?: number;
+  src?: string;      // 정적 도식(/wiki-img/…) — utils/wikiImageSrc
 }
 export interface WhatsNewItem {
   slug: string;

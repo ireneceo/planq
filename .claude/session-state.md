@@ -1,6 +1,11 @@
 - ✅ 근태 통계 달력 보기 추가 (a51561409) — 화면 시험은 공용 mem-slot 고장(19:10)으로 못 돌림
 
 ## 현재 작업 상태
+### ✅ 맥 앱 갈아타기 — 맥 PWA·브라우저 → 맥 앱 · 예전 웹앱 지우기 안내 · 이 웹앱 알림 끄기 (방 124c1e22 · 2026-12-21 · [Opus] + [Fable] design 1 DESIGN-READY · 완료는 자체 검증 — 서버 발송 규칙 0 변경)
+- 설계 `docs/MAC_APP_SWITCH_DESIGN.md`(D68). 카드 mac_remove(맥 앱 계정 × 이 맥 PWA/구독) · mac_cleanup(맥 앱 첫 실행 한 번) · 맥 문구 desktop 카드(× = 중단) · 설정/`/app` 맥 앱 대체 · Q위키 `mac-app-switch`(그림 `public/wiki-img/*.svg`) · [이 웹앱 알림 끄기](`push.muteHere` · 자동 재구독 경로 전부 존중).
+- 검증: 서버 15/15 · `--suite macswitch` 25/25(양성 대조 포함) · `--suite appnudge` 실패 0(오래된 빨강 해소) · build EXIT 0 · 가드 98/99 · health 110/110 · 위키 커버리지 통과.
+- 운영 반영: 다음 배포 때 + 배포 뒤 `node seed-wiki-content.js --only=mac-app-switch`(운영 위키 글). 마이그레이션은 배포 슬롯에 이미 있음(migrate-app-nudge).
+- 순서(그대로): 맥 1.2.1 빌드(Irene 카드 todomxw405ga) → Irene 맥 확인 → 관리자 app_mac_url 공개(= 안내 켜짐) → fb#481 완료 답장(초안 `docs/feedback/fb481-reply-draft.md`, 아직 안 보냄).
 ### ✅ 맥 앱 구글 로그인 뒤 «번호 넣는 창» 깜빡임 없앰 (방 b9c0a878 · 2026-12-21 · [Opus] · Fable 안 씀 — 화면 표시 시점만, 인증·페어링 서버 변화 0 · 자체 검증)
 - 원인: 6자리 코드 입력창(`PairCodePrompt`)은 창이 앞으로 올 때(focus·visible) 서버가 'ready' 라 하면 바로 떴다. 딥링크로 정상 복귀할 때도 focus 가 딥링크보다 먼저 와서 창이 떴다가, 딥링크 교환(clearPair → /inbox)에 밀려 사라졌다. 맥·안드로이드(옛 창 길) 공통. iOS 새 앱(로그인 창 플러그인)은 페어링을 안 써서 해당 없음.
 - 고침: 'ready' 뒤 2.5초 기다려 같은 페어링이 아직 남았을 때(= 딥링크 실패)만 띄움 · `clearPair()` 가 `planq:oauth-pair-cleared` 신호 → 창 즉시 닫힘.

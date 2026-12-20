@@ -8,6 +8,7 @@ import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
 import { usePwaInstall } from '../../contexts/PwaInstallContext';
 import { isNativeApp, isDesktopApp } from '../../services/native';
+import { macAppOfferUrl, openMacSwitchGuide } from '../../utils/macAppSwitch';
 import { track } from '../../services/marketingTags';
 import LandingLayout from '../../components/Landing/LandingLayout';
 import AppQrCode, { appDownloadUrl } from '../../components/Common/AppQrCode';
@@ -34,7 +35,7 @@ const launchKey = (os: DesktopOs | null) => (os === 'windows' || os === 'mac' ? 
 interface DownloadInfo { ios_url: string | null; android_url: string | null; windows_url?: string | null; mac_url?: string | null; }
 
 export default function DownloadAppPage() {
-  const { t } = useTranslation('appdownload');
+  const { t, i18n } = useTranslation('appdownload');
   const navigate = useNavigate();
   const [info, setInfo] = useState<DownloadInfo | null>(null);
   const [loading, setLoading] = useState(true);
@@ -71,6 +72,8 @@ export default function DownloadAppPage() {
   const androidUrl = info?.android_url || null;
   // 데스크탑 앱(2026-11-07 docs/DESKTOP_APP_DESIGN.md §3-9) — 이 컴퓨터 OS 의 설치 파일만. 주소가 비면 버튼 없음(PWA 설치만, 종전 그대로)
   const desktopAppUrl = desktopOs === 'windows' ? (info?.windows_url || null) : desktopOs === 'mac' ? (info?.mac_url || null) : null;
+  // 맥 브라우저 + 맥 앱 주소 → PWA 설치 블록은 숨기고 맥 앱만(docs/MAC_APP_SWITCH_DESIGN.md C10). 주소가 비면 종전 그대로.
+  const macOffer = !!macAppOfferUrl(info?.mac_url);
 
   const StoreCard = ({ p, url }: { p: 'ios' | 'android'; url: string | null }) => (
     <Platform_ $highlight={platform === p}>
@@ -124,11 +127,16 @@ export default function DownloadAppPage() {
                   {/* 윈도우는 Microsoft Store 주소만 온다(2026-12-01 Irene — 서명 인증서 보류, 서버 routes/app_download.js 가 거름).
                       Store 가 서명하므로 SmartScreen 안내는 없다. */}
                   {/* 브라우저 PWA 와 앱을 둘 다 쓰면 알림이 양쪽에서 온다(설계 §9) */}
-                  <ViaHint>{t('desktopApp.pwaNote')}</ViaHint>
-                  <DesktopHint>{t('desktopApp.orBrowser')}</DesktopHint>
+                  <ViaHint>
+                    {t('desktopApp.pwaNote')}
+                    {macOffer && (
+                      <>{' '}<GuideLink type="button" data-testid="app-mac-remove-guide" onClick={() => openMacSwitchGuide(i18n.language)}>{t('desktopApp.howToRemove')}</GuideLink></>
+                    )}
+                  </ViaHint>
+                  {!macOffer && <DesktopHint>{t('desktopApp.orBrowser')}</DesktopHint>}
                 </>
               )}
-              <DesktopPwaInstall />
+              {!macOffer && <DesktopPwaInstall />}
             </DesktopCard>
             <DesktopHint>{t('desktop.or')}</DesktopHint>
             <Grid>
@@ -302,6 +310,10 @@ const PrimaryBtn = styled.a`
 const ComingSoon = styled.div`
   padding: 11px 14px; border-radius: 8px; font-size: 0.8125rem; font-weight: 500;
   color: #64748B; background: #F1F5F9; width: 100%;
+`;
+const GuideLink = styled.button`
+  background: none; border: none; padding: 0; cursor: pointer;
+  color: #0D9488; font: inherit; font-weight: 600; text-decoration: underline;
 `;
 const ViaHint = styled.div`
   margin-top: 8px; font-size: 0.75rem; line-height: 1.5; color: #94A3B8; text-align: center;

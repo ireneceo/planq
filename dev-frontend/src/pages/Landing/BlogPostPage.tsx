@@ -1,6 +1,7 @@
 // KNOWLEDGE_LOOP 축3 — 랜딩 블로그 글 상세 (/blog/:slug). 소스 = Q위키 발행분.
 // 블록 렌더는 WikiArticlePage 와 같은 구조 (heading/text/step/callout/image), 랜딩 톤(teal).
 import { useEffect, useState } from 'react';
+import { wikiImageSrc } from '../../utils/wikiImageSrc';
 import { renderInlineBold } from '../../utils/inlineBold';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import styled from 'styled-components';
@@ -15,6 +16,7 @@ interface BlogBlock {
   text_ko?: string; text_en?: string; text?: string;
   caption_ko?: string; caption_en?: string;
   file_id?: number;
+  src?: string;      // 정적 도식(/wiki-img/…) — utils/wikiImageSrc
 }
 interface BlogPostDetail extends BlogPostCard {
   body_ko?: BlogBlock[] | null;
@@ -117,11 +119,11 @@ const BlogPostPage: React.FC = () => {
                   if (b.type === 'heading') { stepNo = 0; return <H3 key={i}>{renderInlineBold(blockText(b))}</H3>; }
                   if (b.type === 'callout') return <Callout key={i}>{renderInlineBold(blockText(b))}</Callout>;
                   if (b.type === 'step') { stepNo += 1; return <Step key={i}><span>{stepNo}</span><p>{renderInlineBold(blockText(b))}</p></Step>; }
-                  if (b.type === 'image' && b.file_id) {
+                  if (b.type === 'image' && wikiImageSrc(b)) {
                     const cap = (lang === 'en' ? b.caption_en : b.caption_ko) || b.caption_ko || '';
                     return (
                       <Figure key={i}>
-                        <img src={`/api/wiki/image/${b.file_id}`} alt={cap} loading="lazy" />
+                        <img src={wikiImageSrc(b) || ''} alt={cap} loading="lazy" />
                         {cap && <figcaption>{cap}</figcaption>}
                       </Figure>
                     );

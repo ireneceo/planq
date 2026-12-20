@@ -2711,6 +2711,12 @@
       "cta": {
         "windows": "Get the Windows app",
         "mac": "Get the Mac app"
+      },
+      "mac": {
+        "title": "The Mac app is here",
+        "app": "Keep getting notifications even after you close the window.",
+        "switch": "Keep getting notifications even after you close the window. After installing, remove this web app — otherwise notifications may arrive twice.",
+        "cta": "Get it"
       }
     },
     "phone": {
@@ -2729,6 +2735,18 @@
         "testflight": "Get the beta on TestFlight"
       },
       "qrAlt": "QR code that opens the PlanQ app download page on your phone"
+    },
+    "macRemove": {
+      "title": "You're using the Mac app",
+      "desc": "If the Mac app is installed on this Mac too, you can remove this web app. Keeping both may deliver notifications twice.",
+      "cta": "How to remove",
+      "mute": "Turn off notifications here",
+      "muted": "Notifications from this web app are off. You can remove it now."
+    },
+    "macCleanup": {
+      "title": "Did you install the PlanQ web app before?",
+      "desc": "If so, please remove it — notifications may arrive twice.",
+      "cta": "How to remove"
     }
   },
   "cleanup": {

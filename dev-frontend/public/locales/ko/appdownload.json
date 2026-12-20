@@ -69,6 +69,7 @@
       "windowsStore": "Microsoft Store에서 받기"
     },
     "pwaNote": "데스크탑 앱을 쓰면 브라우저에 설치한 PlanQ(PWA)는 지워 주세요 — 알림이 두 번 옵니다.",
-    "orBrowser": "또는 브라우저 앱으로 설치"
+    "orBrowser": "또는 브라우저 앱으로 설치",
+    "howToRemove": "지우는 법"
   }
 }

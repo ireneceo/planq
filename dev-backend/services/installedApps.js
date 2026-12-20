@@ -5,6 +5,8 @@
 //                    (+ recentDays 면 COALESCE(last_used_at, created_at) ≥ now − N일)
 //   desktop = 살아 있는 세션 client_kind 'desktop'  — ★ PWA 는 데스크탑 앱으로 치지 않는다
 //   phone   = 살아 있는 세션 client_kind ios|android ∨ push_subscriptions kind apns|fcm (expired_at NULL, 같은 recentDays)
+//   desktop_mac = desktop 중 user_agent 에 'Macintosh'(맥 앱) — 2026-12-21 맥 앱 갈아타기(docs/MAC_APP_SWITCH_DESIGN.md B5).
+//                 «이 계정이 맥 앱을 쓴다» 일 뿐 «이 맥» 은 모른다 — 카드는 이 기기의 PWA·구독 여부와 AND 로 쓴다.
 //   pwa     = 살아 있는 세션 client_kind 'pwa' — 기기 종류를 못 가르므로 카드 판정에는 쓰지 않는다(화면이 이 기기 PWA 를 본다)
 //
 //   ★ 데스크탑 토큰은 365일이라 앱을 지운 사람이 1년간 «설치됨» 으로 남는다 — 카드는 recentDays 60 으로 부른다.
@@ -15,19 +17,21 @@ const { sequelize } = require('../config/database');
 /**
  * @param {number} userId
  * @param {{ recentDays?: number }} [opts]
- * @returns {Promise<{ desktop: boolean, phone: boolean, pwa: boolean }>}
+ * @returns {Promise<{ desktop: boolean, desktop_mac: boolean, phone: boolean, pwa: boolean }>}
  */
 async function installedApps(userId, opts = {}) {
   const uid = Number(userId);
-  if (!uid) return { desktop: false, phone: false, pwa: false };
+  if (!uid) return { desktop: false, desktop_mac: false, phone: false, pwa: false };
   const days = Number(opts.recentDays) > 0 ? Math.floor(Number(opts.recentDays)) : 0;
   const recentTok = days ? 'AND COALESCE(last_used_at, created_at) >= NOW() - INTERVAL :days DAY' : '';
   const recentSub = days ? 'AND COALESCE(last_used_at, created_at) >= NOW() - INTERVAL :days DAY' : '';
   const [kinds, subs] = await Promise.all([
     sequelize.query(
-      `SELECT DISTINCT client_kind FROM refresh_tokens
+      `SELECT client_kind, MAX(client_kind = 'desktop' AND user_agent LIKE '%Macintosh%') AS mac
+         FROM refresh_tokens
         WHERE user_id = :uid AND revoked_at IS NULL AND expires_at > NOW()
-          AND client_kind IN ('desktop','ios','android','pwa') ${recentTok}`,
+          AND client_kind IN ('desktop','ios','android','pwa') ${recentTok}
+        GROUP BY client_kind`,
       { replacements: { uid, days }, type: QueryTypes.SELECT }),
     sequelize.query(
       `SELECT COUNT(*) n FROM push_subscriptions
@@ -37,6 +41,7 @@ async function installedApps(userId, opts = {}) {
   const set = new Set(kinds.map((r) => r.client_kind));
   return {
     desktop: set.has('desktop'),
+    desktop_mac: kinds.some((r) => r.client_kind === 'desktop' && Number(r.mac) === 1),
     phone: set.has('ios') || set.has('android') || Number(subs[0] && subs[0].n) > 0,
     pwa: set.has('pwa'),
   };
