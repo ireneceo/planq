@@ -2,6 +2,12 @@
 
 
 
+## 2026-12-20 Cue 에이전트 5단계(연결 프로그램) 완료 검증 (방 1f1999da · 브랜치 f86da19e9..ebe4495c3) — **FAIL → 수리 64132c0a6 → 재판정 PASS**
+- 재현: T5 API 83 · 화면 40 · OFF 골든 105/105·15/15 · stage2 95·stage3 86·stage4 64 · 가드 99 · 빌드 TS 0 · 프로그램 단위 46 · 실제 claude init 12 · 마이그레이션 멱등·롤백. 탐침(켜짐): 남의 행 404 · pending 403 · ack 잘림 · 열쇠 자리 바꾸기 401 · wait 한도 429 · 짝 해제 뒤 해시 NULL · 꺼짐 새 문 11 = 없는 주소.
+- 차단 1: `middleware/auth.js` 가 `Bearer pqcl_…` 머리에 플래그와 무관하게 감사 행 INSERT(꺼진 길 DB 쓰기 · 골든은 그 머리를 안 보내 못 잡음) → 감사 빼고 401 만 + 꺼짐 검사 `check-stage5-off`(옛 코드로 뒤집힘 확인) · `scripts/cue-staging-golden.sh` 가 부르고 실패면 exit 1.
+- 같이 고친 비차단: 짝짓기 경보 메일→종 · 목록 0 이면 next('router') · 기한 지난 pending 목록 제외 · 결과 분류 성공 먼저 · 트레이 null · 문서 Bearer. 남김(켜기 전): 재연결 깨움 · 즉시 ack 뒤 죽음 · useEscapeStack 탭 복귀(설계 §8).
+- 재판정(수리분만, 3번째 호출 — FAIL 을 닫으려면 필요): 차단 0 · VERDICT PASS.
+
 ## 2026-12-20 Cue 품질 검증 3단계 — 사람 판정 묶음 + 제품 변경 검증 (방 7ee4d282) — 변경 **PASS** · 품질 **불합격**
 - 변경(aiTaskPlanner `isDirectAssignment`·일정 TITLES 줄·NAMING en / task_extractor 날짜 블록·정중한 의문형 예시 / cue_tools 이번 주·다음 주 / DECISIONS D66) PASS — 회귀 위험 없음, D1·D3·D6 범위 안.
 - 품질: FAIL 3(L1-13 · L5-03 H0 · L7-04) · INVALID 0 · 누수 0 · 사람 평균 1.73. 비차단·결함 목록 `docs/CUE_QUALITY_REPORT_2026-12-20.md` · 결정 `docs/CUE_QUALITY_FABLE_DECISION_2026-12-20.md` 2차.
