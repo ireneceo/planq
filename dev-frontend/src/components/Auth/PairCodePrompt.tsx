@@ -20,6 +20,9 @@ import { useFocusTrap } from '../../hooks/useFocusTrap';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
 import { isEnterAction } from '../../utils/imeKey';
 
+// 앱으로 돌아온 뒤 딥링크(planq://oauth/native-return)가 도착할 틈. 그 안에 오면 이 창은 한 번도 그려지지 않는다.
+const RETURN_GRACE_MS = 2500;
+
 const PairCodePrompt: React.FC<{ authed: boolean }> = ({ authed }) => {
   const { t } = useTranslation('auth');
   const [open, setOpen] = useState(false);
@@ -36,10 +39,28 @@ const PairCodePrompt: React.FC<{ authed: boolean }> = ({ authed }) => {
     if (!usesSystemBrowserAuth() || authed) return;
     // ★ 흐름이 열려 있는 것만으로 띄우지 않는다 — 로그인이 끝나 코드가 생겼을 때만(서버에 묻는다).
     //   창을 그냥 닫으면 입력할 코드가 없다(2026-10-16 Irene 아이패드).
+    //   ★ 바로 띄우지 않고 잠깐(RETURN_GRACE_MS) 기다린다 (2026-12-21 Irene 맥 앱: 구글 로그인 뒤 «번호 넣는 창» 이 잠깐 떴다 사라짐).
+    //     딥링크로 정상 복귀할 때도 창이 앞으로 오는 focus/visible 이 딥링크보다 먼저 와서, 서버가 'ready' 라고 답하는 순간
+    //     이 창이 떴다가 딥링크 교환(clearPair → /inbox)에 밀려 사라졌다. 딥링크가 오면 그 사이 흐름이 지워지므로
+    //     기다린 뒤에도 같은 흐름이 남아 있을 때(= 딥링크가 실패했을 때)만 띄운다.
     let alive = true;
+    let graceTimer: number | null = null;
     const check = () => {
-      if (!pendingPairId()) { setOpen(false); return; }
-      pairReadyForCode().then((ready) => { if (alive) setOpen(ready); });
+      if (graceTimer !== null) { window.clearTimeout(graceTimer); graceTimer = null; }
+      const pairId = pendingPairId();
+      if (!pairId) { setOpen(false); return; }
+      pairReadyForCode().then((ready) => {
+        if (!alive) return;
+        if (!ready) { setOpen(false); return; }
+        graceTimer = window.setTimeout(() => {
+          graceTimer = null;
+          if (alive && pendingPairId() === pairId) setOpen(true);
+        }, RETURN_GRACE_MS);
+      });
+    };
+    const onCleared = () => {
+      if (graceTimer !== null) { window.clearTimeout(graceTimer); graceTimer = null; }
+      setOpen(false);
     };
     check();
     const onVis = () => { if (document.visibilityState === 'visible') check(); };
@@ -47,8 +68,11 @@ const PairCodePrompt: React.FC<{ authed: boolean }> = ({ authed }) => {
     // 데스크탑 앱은 브라우저로 갔다 와도 창이 «보이는» 채라 visibilitychange 가 안 온다 — 창이 앞으로 오는 focus 로도 본다
     window.addEventListener('focus', check);
     window.addEventListener('planq:oauth-dismissed', check);
+    window.addEventListener('planq:oauth-pair-cleared', onCleared);
     return () => {
       alive = false;
+      if (graceTimer !== null) window.clearTimeout(graceTimer);
+      window.removeEventListener('planq:oauth-pair-cleared', onCleared);
       document.removeEventListener('visibilitychange', onVis);
       window.removeEventListener('focus', check);
       window.removeEventListener('planq:oauth-dismissed', check);

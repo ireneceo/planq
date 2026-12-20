@@ -141,10 +141,40 @@ async function run() {
         if (pairId && me) {
           await require('/opt/planq/dev-backend/services/oauthPairing').attach(pairId, me.id);
           await page.evaluate(() => window.dispatchEvent(new CustomEvent('planq:oauth-dismissed')));
-          await b.sleep(2000);
+          await b.sleep(4000);   // 코드 창은 앱으로 돌아온 뒤 2.5초(딥링크 기다림) 지나서 뜬다
           dlg2 = await pairDialog(page);
         }
         P('⑥ 양성 대조군 — 브라우저 로그인이 끝났으면 코드 입력창이 뜬다', dlg2, `코드 입력창 ${dlg2}`);
+      } finally { await ctx.close().catch(() => {}); }
+    }
+    // ⑦ 옛 앱·데스크탑 — 로그인이 끝나(ready) 창이 앞으로 온 직후 딥링크가 도착하면 코드 창은 한 번도 그려지지 않는다
+    //   (2026-12-21 Irene 맥 앱: 구글 로그인 뒤 «번호 넣는 창» 이 잠깐 떴다 사라짐 — focus 가 딥링크보다 먼저 와서).
+    //   딥링크 도착 = handleNativeReturnUrl 첫 줄 clearPair() 와 같은 것(키 지움 + 신호). ⑥ 이 같은 상태에서 딥링크가 없으면 뜨는 대조군.
+    {
+      const ctx = await browser.createBrowserContext();
+      try {
+        const { page } = await openLogin(ctx, false);
+        await clickGoogle(page);
+        await b.sleep(2500);
+        const pairId = await page.evaluate(() => { try { return JSON.parse(localStorage.getItem('planq.oauth.pair') || '{}').id || null; } catch { return null; } });
+        let seen = null;
+        if (pairId && me) {
+          await require('/opt/planq/dev-backend/services/oauthPairing').attach(pairId, me.id);
+          seen = await page.evaluate(async () => {
+            let shown = false;
+            const look = () => { if ([...document.querySelectorAll('[role="dialog"][aria-modal="true"]')].some((d) => d.getClientRects().length && d.querySelector('input'))) shown = true; };
+            const iv = setInterval(look, 50);
+            window.dispatchEvent(new Event('focus'));
+            await new Promise((r) => setTimeout(r, 700));
+            localStorage.removeItem('planq.oauth.pair');
+            window.dispatchEvent(new CustomEvent('planq:oauth-pair-cleared'));
+            await new Promise((r) => setTimeout(r, 3500));
+            clearInterval(iv); look();
+            return shown;
+          });
+        }
+        P('⑦ 돌아온 직후 딥링크가 오면 코드 입력창이 한 번도 안 그려진다(깜빡임 0)', !!pairId && seen === false,
+          `페어링 ${pairId ? '있음' : '없음(판정 불가)'} · 코드 입력창 그려짐 ${seen}`);
       } finally { await ctx.close().catch(() => {}); }
     }
   } finally {

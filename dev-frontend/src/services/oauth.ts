@@ -86,6 +86,8 @@ export function pendingPairId(): string | null {
 }
 export function clearPair(): void {
   try { localStorage.removeItem(PAIR_KEY); } catch { /* private mode */ }
+  // 같은 창 안에서 지운 것은 storage 이벤트가 안 온다 — 코드 입력창(PairCodePrompt)이 바로 닫히게 알린다.
+  try { window.dispatchEvent(new CustomEvent('planq:oauth-pair-cleared')); } catch { /* */ }
 }
 
 /**
