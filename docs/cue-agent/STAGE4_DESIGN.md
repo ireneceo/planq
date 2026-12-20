@@ -66,3 +66,47 @@
 - **Q4-2 «못 한 일» 버킷 합계:** 배지 계약(`.claude/rules/badges.md` — 메뉴 배지 ⊆ 확인 필요, 사람은 둘을 나란히 본다 · 09-07 «확인필요는 다른 메뉴들 알림합친 숫자»). 권고: 업무에 달린 일이므로 **확인 필요 `total` 과 Q task 배지 `taskCount` 에 같이** 센다(합이 어긋나지 않게). 대안: total 에만 — 계약상 허용(부분집합)이지만 09-07 신고 계열이 다시 온다.
 - **Q4-3 F7 한 번에 맡기기:** 여러 건을 한 번에 맡길 때 일감을 한꺼번에 만들지(POST N번) / 한 일감에 여러 업무(지금 모델 없음 · 비권고).
 - 화면 설계 전체(F1~F13 상태·빈 화면·폰) 품질.
+
+---
+
+## 7. Fable UX 설계 검토 (2026-12-20) — DESIGN-FIX → 아래로 고쳐 확정 (차단 11 · 비차단 11)
+> 이 절이 위 §1·§2 보다 우선한다. 원문 요지는 `docs/FABLE_GATE_QUEUE.md` 맨 위.
+
+### 7-1. 차단 → 결정
+| # | 무엇 | 결정 |
+|---|---|---|
+| B1 | `/me` 키에 역할 조건 | `cue_agent:true` = `isOn(활성 ws)` ∧ 그 ws 직원(owner/admin/member) ∧ 게스트 아님. 판정 자리는 `modules` 를 싣는 곳과 같은 활성 ws(고정 창 `view_ws` 포함) |
+| B2 | 업무 응답에 블록(S9) | **S9 폐기.** 기존 업무 라우트·직렬화·방송은 한 줄도 안 건드린다. 새 `GET /cue-agent/:biz/jobs/by-task` = 내 일감의 업무별 **최신 1건** + `last_line` + 업무 제목(그 순간 `canAccessTask(run_as)` 로 다시 읽음 · 못 보면 `task_visible:false`). 훅이 한 번 읽고 `cue_agent:job_changed` 로 다시 읽는다. 표시 규칙: done = 줄 없음 · stopped = 이유별(사람이 멈춤/연결 끊김/내가 하기) · 나머지 상태 = 상태 문구 |
+| B3 | 못 한 일 → 대안/내가 하기 | ① `POST /jobs/:id/retry` 가 `alternative_index` 를 받는다 — 서버가 저장된 `decline_alternatives[i]` 를 `answer` 이벤트(actor user)로 남김(화면은 글을 보내지 않음 · 원칙 4) ② 새 `POST /jobs/:id/dismiss` — declined·failed → stopped, 이유 `user_took_over`(전이 표 한 줄 · 새 표라 추가 전용). S11 술어는 `status='declined'` 하나 |
+| B4 | 결과 단계 | F9 «결과 카드»(요약 전문 · `result_refs` 링크 · [확인]=confirm · [다시 하기 + 글]=redo · [본문에 넣기]) · F8 같은 버튼. [본문에 넣기] = **덧붙이기**(덮어쓰기 아님) · 넣을 글 미리보기 창 · 넣은 뒤 비활성(이벤트로 기억) |
+| B5 | Cue 방 데이터 | `GET /inbox?before_seq=&limit=` (최신 창 · 위로 더 보기) · 카드 업무 제목은 by-task 와 같은 다시 읽기 · `cue_agent_room_reads` 는 4단계에서 쓰지 않는다(표만) — LeftPanel «Cue» 숫자 = `status.needs_me` · Q talk 안읽음 배지에 더하지 않는다 |
+| B6 | 미리보기 없는 도구 승인 | `approvalCard` 에 `target`(종류·제목·주소·고객에게 보이는지 — run_as 권한으로 그 순간 다시 읽음 · 도구별 화이트리스트) · 못 풀면 잠금(`preview_error:'target_unresolved'`). 결정된 카드 = `decision`·`consumed` 먼저 보고 «승인됨 · 아직 안 나감(PC 가 다시 잡으면 나가요)» / «실행됨» / «거절됨 — 일감도 멈춤». 승인 버튼에 받는 주소·방 이름·«고객에게 보임». 승인 카드는 읽기 전용 새 부품(`CueActionCard` 는 모양만 참고 — 편집형이라 지문이 깨짐) |
+| B7 | 기기 상태 문구 | 4단계는 트리거 (a)만 — `trigger_type` chat 이면 queued·waiting_device = «대기 중 — AI 앱에서 ‘대기열 처리해’ 라고 말하면 시작해요»(상표 없음) · 맡긴 직후 알림·Cue 방 빈 상태·사이드바 줄 같은 한 줄. status `device` = `{label, platform, last_seen_at}`(회수 안 된 것 중 최근) · 화면 «마지막 연결 N분 전» · `online` 없음 |
+| B8 | 알림 | 기존 `task` 종류 · `skipChannels:['email','kakao','whatsapp']` + `suppressEscalation:true` · 부르는 자리 = MCP `pcTools`(ask·request_approval·decline) + 스윕(failed) · 제목·본문은 고정 문장 키 + 업무 제목까지(AI 가 쓴 글 금지) · `tag` 로 일감당 한 장. 끈 뒤 남는 알림 링크 `/talk?cue=1&job=` 은 Q talk 로 무해하게 떨어진다(설계 §2-6 에 한 줄) |
+| B9 | 번역 묶음 | `cueagent` 는 `ALL_NS` 에 넣지 않는다 — lazy 조각 안에서 `i18n.loadNamespaces('cueagent')`. 가드 parity·ns 등록에 «지연 묶음» 예외 한 줄 |
+| B10 | 등록 → 맡기기 반쯤 실패 | [Cue에게 맡기기] = 담당 나로 등록(창에 표시) → POST /jobs. 2단째 실패면 «업무는 만들었어요 · Cue 에게는 못 맡겼어요(이유) [다시 맡기기]». **«맡길 수 있나» 서버 한 함수**(`suggest` 와 같은 조건: 담당=나 · 상태 열림 · 보안 일반 · 활성 일감 없음 · 담당≠서버 Cue) — `POST /jobs` 도 409 `task_restricted`. F6 «맡길 수 있음» = 잘리지 않은 id 목록(`GET /suggest?ids=1`) |
+| B11 | S11 버킷 | 수집기 = `type:'task'` 항목 · `taskCount` 는 지금 공식 그대로(따로 안 더함) · **한 업무 = 한 버킷**(이미 다른 업무 버킷이면 새 항목 없음) · 술어 `business_id ∧ run_as=나 ∧ status=declined ∧ 업무 살아 있음(삭제·완료·취소 아님) ∧ 지금도 내가 담당` · `COLLECT_LIMIT` · verb `cue_declined` ko/en · 첫 줄 env + `isOn(ws)` |
+
+### 7-2. 질문 권고(Fable) → 결정
+- Q4-1 = 기존 `task` 종류(새 ENUM 없음 — 값 목록이 모든 사용자 설정 매트릭스를 그려 OFF 불변이 깨짐). 전용 종류는 운영 공개 결정 때 Irene 에게.
+- Q4-2 = `total` 과 `taskCount` 같이(B11 조건).
+- Q4-3 = 일감 N개(POST N번 · 고른 고정 틀 하나 · 건별 결과 · 상한 20 · «차례로 처리» 문구).
+
+### 7-3. 비차단 → 반영
+1. S14 중지 = `working`(queued·waiting_device·claimed·running) — 확인창 숫자 = 사이드바 N · 승인·결과 대기는 안 멈춤 · `actGate` 를 S14·S16·dismiss·retry 에 · 일감마다 이벤트·감사.
+2. S15 이름은 정본 §3-3 `/panel` 로.
+3. 동의(`cue_agent_consents`)는 4단계 화면에서 받지 않는다 — Cue 연결 동의 창(2단계)에서 이미 받음. 투명성 패널에 «동의한 날짜» 만.
+4. 승인 만료 없음 — 카드에 «승인한 시각». 공개 전 결정 목록에 «승인 유효 시간» (§8 남은 결정).
+5. `failed` 는 확인 필요에 안 넣는다 — Q task 줄·Cue 방에만.
+6. F7 `hours_unknown` 이면 «약 Xh + 예상 시간 없는 n건».
+7. F11 은 `useChromeNav`·`useChromeLocation` 만(react-router 훅 금지).
+8. F9 `?cue=1` 은 `conv`·`project` 와 배타 · 폰 목록 → 방 · `?job=<id>` 스크롤.
+9. `cue_agent:job_changed` 받으면 `inbox:refresh` 도.
+10. F12 연결 끊기 → 기기 `revoked_at` + 쥔 일감 놓기(2단계 `onGrantRevoked`) 확인.
+11. F10 빈 상태 문구 · 규칙 0건도 같은 식.
+
+### 7-4. 재는 것(§4 에 더함)
+OFF-A·OFF-B·고객 계정 각각 네트워크 요청 0(`/api/cue-agent/*`·`cueagent.json`·Cue 청크) · 새 길 권한(남 404·고객 403·AI 연결 403·대리 로그인 403·다른 ws 404) · 남에게 Cue 줄 0(member2·고객·공개 링크·`get_task`·소켓 원문) · 배지 계약(+1/+0/−1·꺼짐 불변 · `--suite inboxcount` 편입) · 알림(1행 + push_logs · 메일·메신저 0 · 업무 알림 끈 사람 0) · 화면 끝까지 핵심 흐름(요청 본문에 후보 제목·원문 없음) · 승인 카드 6상태 · 상태 전수 × 3폭 + 영어 1회 · 실시간 4종 · 데스크탑 앱 껍데기·폰 뒤로가기 · 검사기마다 양성 대조.
+
+### 7-5. 순서(§3 고침)
+1. (끝) 넘겨받은 ①② 시험·골든. 2. 서버: B1 · by-task · B3 · B5 · B6 · B10 · S9b(B7) · S14 · S15(/panel) · S16 · S17 · B11 · B8 + `check-stage4-api.js` + OFF 골든. 3. 화면(F13 지연 묶음 → F11 → F9·F10 → F1 → F3~F8 → F2 → F12). 4. 빌드·실측. 5. Fable 완료 검증(화면 점검 겸 1회).
