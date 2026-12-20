@@ -75,7 +75,10 @@
 - 운영 반영: 다음 배포 때.
 
 
-### 🕓 나중에 — 직접 할 일 «Meta 메시징 계정 IreneKim 에 planqbot 전체 액세스 주기» (방 fa3a9891 · 2026-12-20 · [Opus] · 상황판 todomxvmce9v)
+### 🕓 나중에 — WhatsApp 양식 16개 Meta 심사 통과 기다림 · 통과하면 `check` 확인 → Irene 서버 창 `bash /opt/planq/scripts/set-whatsapp-env.sh templates` 에 planq_<양식>_v1 9개 (방 fa3a9891 · 2026-12-20)
+- 12-20 신청 18 · 실패 0 — verify ko·en APPROVED · 나머지 16 PENDING(UTILITY). 반려·MARKETING 재분류면 문구 고쳐 _v2. 표시 이름 PENDING_REVIEW. 결제 수단·시험 1통은 S3.
+
+### ✅ (이전) 직접 할 일 «Meta 메시징 계정 IreneKim 에 planqbot 전체 액세스 주기» — Irene 함 · check 로 양식 조회 확인 (방 fa3a9891 · 2026-12-20 · [Opus] · 상황판 todomxvmce9v)
 - 확인(운영 check·읽기만): 토큰·앱 시크릿·번호 ID·WABA ID·확인 토큰 있음 · 번호 +82 70-8080-3664 CONNECTED · Cloud API 등록됨(register 불필요) · 표시 이름 PENDING_REVIEW · 양식 목록 «missing permissions».
 - 원인: 1511429324179504 = 새 구조의 «메시징 계정»(IreneKim) — planqbot 권한은 번호 쪽(WhatsApp 계정)에만 있음 · `me/assigned_whatsapp_business_accounts` 빈 목록. 설계 §8-4.
 - 고친 것 330e25b36: `set-whatsapp-env.sh submit`(양식 9종 × ko·en 18개 심사 신청 · 목록 못 읽으면 안 보냄) · 기본 Graph v23.0.

@@ -204,3 +204,5 @@
 - 할 일(Meta 화면): 비즈니스 설정 › 계정 › 메시징 계정 › IreneKim › 사람 › «+ 사람 추가» › planqbot › 전체 액세스. 그 뒤 `check` 에 «WABA 양식(n)» 이 보이면 된 것(안 되면 토큰을 다시 만들어 `keys`).
 - `scripts/set-whatsapp-env.sh submit [--dev]` 새로 — 양식 9종 × ko·en = 18개 심사 신청(`scripts/whatsapp-templates-submit.js` 문구 = §3·§8 · 빈칸 순서 = `templates.js` CODES.vars · 버튼 URL `https://planq.kr/{{1}}` · verify = AUTHENTICATION + 코드 복사 · 유효 10분).
   «y» 일 때만 · 먼저 목록을 읽어 못 읽으면 아무것도 안 보냄 · 이미 있는 이름·언어 건너뜀. 이름은 `planq_<양식>_v1` → 통과 뒤 `templates` 에 그 이름을 넣는다. 기본 Graph 버전 v21.0 → v23.0.
+- **12-20 결과**: Irene 가 메시징 계정 IreneKim › 사람 › planqbot 전체 액세스 → `check` 양식 목록 조회 성공(hello_world). 운영 `submit` = **신청 18 · 실패 0** — `planq_verify_v1` ko·en 즉시 APPROVED(AUTHENTICATION) · 나머지 8종 ko·en 16개 PENDING(UTILITY). 토큰 재생성 불필요.
+  다음: 16개 통과 확인(`check`) → Irene 가 서버 창에서 `templates`(운영)에 `planq_<양식>_v1` 9개 입력(generic 이 들어가야 채널 켜짐) · 반려·MARKETING 재분류 나오면 문구 고쳐 `_v2` 로 다시 신청. 결제 수단·시험 1통은 크레딧 S3.
