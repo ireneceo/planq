@@ -14,6 +14,12 @@ FILE="${PLANQ_CONTENT_KEY_FILE:-$HOME/dev-server/board/secrets/planq-content.jso
 mkdir -p "$(dirname "$FILE")"
 chmod 700 "$(dirname "$FILE")" 2>/dev/null || true
 
+if ! [ -t 0 ]; then
+  echo "✗ 이 명령은 값을 직접 입력받아야 해서 작업방 안 «!» 로는 실행되지 않습니다."
+  echo "  ssh 로 접속한 개발서버 터미널(또는 상황판 «서버 창에서 하기»)에서 앞에 ! 없이 실행해 주세요:"
+  echo "  bash /opt/planq/scripts/set-content-key.sh"
+  exit 3
+fi
 read -r -s -p "▶ 열쇠 값(64자 · 화면에 안 보입니다): " KEY; echo
 if ! [[ "$KEY" =~ ^[0-9a-fA-F]{64}$ ]]; then echo "✗ 64자 16진수가 아닙니다 — 다시 복사해 주세요"; exit 2; fi
 [ -f "$FILE" ] && cp -p "$FILE" "$FILE.bak.$(date +%Y%m%d%H%M%S)"
