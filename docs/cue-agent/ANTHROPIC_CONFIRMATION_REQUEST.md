@@ -14,14 +14,16 @@ We run PlanQ (planq.kr), a B2B work-management SaaS. We are building an optional
 
 **How it works**
 1. The employee installs the official Claude Code CLI themselves, unmodified, and signs in on Anthropic's own screen with their own Claude account (Pro/Max) or their own API key. PlanQ never sees, stores or relays Claude credentials or tokens.
-2. A small PlanQ helper app on the same computer receives only a "there is work" signal from PlanQ (no content). When the employee presses a button in PlanQ, or at times the employee chooses (e.g. twice a day), the helper runs the official CLI non-interactively, for example:
-   `claude -p "<fixed instruction>" --mcp-config <planq-only.json> --strict-mcp-config --allowedTools "mcp__planq-cue__*"`
+2. A small PlanQ helper app on the same computer receives only a "there is work" signal from PlanQ (no content). When the employee presses a button in PlanQ, or when the employee hands a task to their AI, the helper runs the official CLI non-interactively with only PlanQ's MCP server loaded and no built-in tools, for example:
+   `claude -p "<fixed instruction>" --tools "" --restricted --strict-mcp-config --mcp-config <planq-only.json> --allowedTools "mcp__planq-cue__*" --permission-mode manual --permission-prompts none --no-session-persistence`
+   The employee connects this MCP server once, interactively, in the CLI's own /mcp screen.
    The CLI then reads and writes PlanQ data only through PlanQ's MCP server, over a connection the employee approved in PlanQ. Outgoing actions (e.g. sending mail) require a person's approval in PlanQ.
 3. The helper does not change, wrap or redistribute Claude Code, and does not use the Claude name or logo in its product name.
 
 **Our questions**
 1. Is it permitted for a third-party helper app to launch the unmodified Claude Code CLI this way, under the employee's own Claude Pro/Max subscription, to process work from our service?
-2. Are runs started by a button press or on a schedule (a few times a day) within the permitted use of a consumer subscription, or should such use require an API key under the Commercial Terms?
+2. (a) Are runs started by the employee's own action (pressing a button, or handing a task to their AI) within the permitted use of a consumer subscription?
+   (b) Separately: would runs that our server signals at scheduled times (e.g. twice a day), while the employee may not be at the computer, be permitted under a consumer subscription, or should such use require an API key under the Commercial Terms?
 3. Beyond install instructions, may we refer to "Claude Code" in our help pages (e.g. "works with Claude Code you have installed")? Are there brand guidelines we should follow?
 
 We would be grateful for a written answer we can keep on file.
@@ -35,4 +37,5 @@ Irene — PlanQ
 1. 직원이 공식 Claude Code 를 직접 설치·로그인(본인 구독 또는 본인 API 키) — PlanQ 는 로그인 정보를 보지도 저장하지도 않음.
 2. PlanQ 연결 프로그램은 «할 일 있음» 신호만 받고, 버튼·정해진 시각에 공식 CLI 를 `claude -p … --strict-mcp-config` 로 실행. 자료는 PlanQ MCP 로만 오가고, 밖으로 나가는 일은 사람 승인.
 3. Claude Code 를 고치거나 다시 배포하지 않고, 제품 이름에 Claude 를 쓰지 않음.
-- 묻는 것: ① 이렇게 실행해도 되는가 ② 버튼·하루 몇 번 자동 실행이 구독 범위인가, API 키(상용 약관)여야 하는가 ③ 도움말에 «Claude Code» 이름을 쓸 수 있는 범위.
+- 묻는 것: ① 이렇게 실행해도 되는가 ② (a) 직원이 누른 버튼·직원이 맡긴 일로 도는 실행이 구독 범위인가 (b) 따로 — 서버가 정한 시각(하루 2번 등)에 사람이 자리에 없어도 도는 예약 실행은 구독 범위인가, API 키(상용 약관)여야 하는가 ③ 도움말에 «Claude Code» 이름을 쓸 수 있는 범위.
+- 5단계는 (a) 만 쓴다. 예약 실행(b)은 답을 본 뒤에 켠다.

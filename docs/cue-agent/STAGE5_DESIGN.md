@@ -1,40 +1,31 @@
-# Cue 에이전트 5단계 — 연결 프로그램(트리거 b) · Mac 먼저 — 설계 초안
+# Cue 에이전트 5단계 — 연결 프로그램(트리거 b) · Mac 먼저 — 설계 v2
 
-작성 2026-12-20 · [Opus] 초안 → [Fable] 설계 검토 1회 예정 · 브랜치 `feature/cue-agent`
+작성 2026-12-20 · [Opus] 초안(7b3185d7b) → [Fable] 설계 검토 1회 **DESIGN-FIX**(차단 6 · 비차단 13) → 스파이크 실측 → 반영한 판(v2)
 근거: 기획안 `CUE_AGENT_PLAN.md` 8장 5단계(«버튼 시작, 오프라인, 중지 테스트 통과. 이 단계 전에 Anthropic 서면 확인 요청») ·
-0단계 설계 `CUE_AGENT_DESIGN.md` §0-7·§3-1(트리거 b 요건)·§5(별도 패키지·채널)·Q-D·Q-13·Q-18 · 3단계 이월 «반복 확인(루틴 하루 2회)».
-진행 규칙: 5단계는 Irene 확인(12-20 «권고대로» — 3·4단계 main 합침 뒤 5단계 설계 시작).
+0단계 설계 `CUE_AGENT_DESIGN.md` §0-7·§3-1·§5·Q-D·Q-13·Q-18. 진행 규칙: 5단계는 Irene 확인(12-20 «권고대로»).
+Fable 이 이 사안에 남은 횟수: **완료 검증 1번**.
 
 ## 0. 한눈에
-1. **연결 프로그램은 PlanQ 자료를 한 글자도 읽지 않는다.** 하는 일은 둘뿐이다 — ① PlanQ 에서 «할 일이 있다» 신호만 받는다(내용 없음) ② 그때 직원 PC 의 **공식 Claude Code 를 수정 없이** Cue 연결만 실어 실행한다. 일감 내용·승인·결과는 지금까지처럼 Claude Code ↔ PlanQ MCP(Cue 전용 연결) 한 길로만 오간다.
-2. **AI 로그인·토큰을 만지지 않는다.** Claude Code 로그인은 직원이 Anthropic 화면에서 직접 한다. 프로그램은 «로그인 안 됨» 을 알아채 안내만 한다(기획안 원칙 2).
-3. **서버는 여전히 AI 를 부르지 않는다.** 버튼은 «PC 에 신호» 이고, PC 가 꺼져 있으면 «PC 꺼짐 · 켜지면 처리» 로 남는다.
-4. **신호 열쇠(프로그램 토큰)는 깨우기·중지·생존 신호만 된다.** 읽기·쓰기 도구를 부를 수 없다(MCP 가 받지 않음).
-5. **PC 파일·명령 실행은 끈다(1차).** Claude Code 를 Cue MCP 도구만 허용하고 Bash·파일 읽기/쓰기·웹은 막아 실행한다. PC 안 작업은 6단계(별도 승인).
-6. **반복 확인(하루 N회)은 여기서 켠다.** 시각 판정은 서버, 실행은 PC — 꺼져 있던 시간의 회차는 몰아서 돌리지 않고 다음 회차 하나만.
+1. **연결 프로그램은 PlanQ 자료를 한 글자도 읽지 않는다.** ① PlanQ 에서 «할 일이 있다» 신호만 받고(내용 없음) ② 직원 PC 의 **공식 Claude Code 를 수정 없이** Cue 연결만 실어 실행한다. 일감 내용·승인·결과는 Claude Code ↔ PlanQ MCP(Cue 전용 연결) 한 길로만.
+2. **AI 로그인·토큰을 만지지 않는다.** 프로그램 열쇠(launcher 토큰)는 깨우기·중지·생존·실행 결과 분류만 된다 — MCP·`/api/*`·소켓 어디에서도 받지 않는다.
+3. **서버는 AI 를 부르지 않는다.** 버튼은 «PC 에 신호».
+4. **PC 파일·명령·평소 연결은 실측으로 닫는다**(§3-2 — 플래그를 믿지 않고 첫 `init` 줄을 검사해 다르면 끈다).
+5. **반복 확인(예약 실행)은 5단계에서 켜지 않는다** — 버튼·새 일감 깨우기만. 예약 실행은 Anthropic 답(요청 2번)을 받은 뒤 별도 스위치로(§2-6 · Fable B6).
 
-## 1. 흐름
+## 1. 스파이크 실측 (2026-12-20 · 이 서버 · Claude Code 2.1.353 · 가짜 MCP :3099 + 스테이징 MCP :3015)
+첫 `system/init` 줄만 읽고 바로 끔(모델 사용 거의 0). 작업 폴더에 **적대 프로젝트 설정**(`permissions.allow:["Bash","Read"]` · `defaultMode:bypassPermissions` · SessionStart 훅 = 파일 만들기)을 둔 상태.
 
-```
-[PlanQ 화면] «이 PC 에서 시작» 짝짓기 코드(6자리·10분)
-      │  직원이 연결 프로그램에 코드 입력
-      ▼
-[연결 프로그램] POST /api/cue-agent/launcher/pair {code, platform, app_version}
-      │  ← launcher_token (한 번만 보임 · 서버엔 해시만)
-      ▼
-[연결 프로그램] GET /launcher/wait (긴 대기 50초, 반복)  ──►  {wake:false} | {wake:true, reason:'job'|'routine'|'button'} | {stop:true}
-      │  wake 면
-      ▼
-[연결 프로그램] claude -p "<고정 지시문>" --mcp-config <cue-only.json> --strict-mcp-config
-                 --allowedTools "mcp__planq-cue__*" --disallowedTools Bash Edit Write Read WebFetch WebSearch …
-                 (작업 폴더 = 빈 전용 폴더 · 출력은 화면에만, 서버로 보내지 않음)
-      │  Claude Code 가 PlanQ MCP(Cue 연결, OAuth 는 Claude Code 가 직접)로 cue_claim_job … 처리
-      ▼
-[연결 프로그램] 프로세스 끝 → POST /launcher/ran {exit_code, duration_s}  (내용 없음)
-```
+| | 실행 줄 | 실린 도구 | MCP 서버 | 훅 | 명령·스킬 |
+|---|---|---|---|---|---|
+| A **채택** | `--tools "" --restricted --strict-mcp-config --mcp-config cue.json --allowedTools "mcp__planq-cue__*" --permission-mode manual --permission-prompts none --disable-slash-commands --no-session-persistence` | **1개** `mcp__planq-cue__cue_ping` | `planq-cue:connected` 만 | **안 돎** | 0 · 0 |
+| B 옛 초안(대조) | `--strict-mcp-config --mcp-config … --allowedTools … --disallowedTools Bash Edit Write Read WebFetch WebSearch NotebookEdit Task` | **20개**(Glob·Grep·Cron*·EnterWorktree·RemoteTrigger …) | planq-cue | **돎** | 101 · 67 |
+| C `--strict-mcp-config` 없음(대조) | A 에서 그것만 뺌 | 127개 | **claude.ai PlanQ(평소 연결)·Gmail·Drive·Docs 커넥터까지 connected** | 안 돎 | 54 · 20 |
+| D 스테이징 MCP · 인증 전 | A 와 같음 | **0개** | `planq-cue:failed` | 안 돎 | 0 |
 
-- **고정 지시문**은 프로그램 안 상수 «PlanQ Cue 대기열을 확인하고 처리해. 일감이 없으면 끝내.» 하나. 서버가 지시문을 내려보내지 않는다(서버 글이 PC 의 AI 지시가 되는 길을 만들지 않는다).
-- **한 번에 하나** — 실행 중이면 새 wake 를 받아도 새로 띄우지 않는다(끝난 뒤 다시 wait).
+- 머리 `X-PlanQ-Launcher` (cue.json `headers`) 는 **MCP 요청마다 실려 왔다**(GET·initialize·tools/list 전부) → 기기 묶기를 추측 없이 한다(§2-4).
+- **C 가 0단계 §3-1 «같은 PC 의 다른 연결» 위험의 실측이다** — `--strict-mcp-config` 가 계정 커넥터(평소 PlanQ 연결 포함)를 빼는 것을 확인. 빠지면 그 자리에서 열린다 → §3-2 런타임 검사로 못 박는다.
+- D: 인증 안 된 Cue 연결은 «도구 0개» 로 끝나고 종료 코드만 보면 성공처럼 보인다 → `init` 의 상태로 판정(§3-3).
+- 못 잰 것(→ T40 Mac · 또는 다음 스파이크): ① 대화형으로 Cue 연결 OAuth 를 마친 뒤 `--mcp-config` 서버 토큰이 다음 `-p` 에서 다시 쓰이는지·갱신 ② 사용자 `~/.claude/settings.json`·전역 CLAUDE.md 영향(이 서버 사용자 설정을 바꾸지 않는다 — 프로젝트 설정으로만 쟀다) ③ `perm` 이 `manual` 을 줘도 init 에 `default` 로 찍힘 — 묻는 것은 `--permission-prompts none` 이 거절하는지 실제 도구 요청으로 확인.
 
 ## 2. 서버 (꺼진 채 · 브랜치)
 
@@ -42,100 +33,119 @@
 | 칸 | 뜻 |
 |---|---|
 | id · business_id · user_id | 주인(워크스페이스 1곳) |
-| device_id | 짝지은 Cue 연결 기기(`cue_agent_devices`) — NULL 허용(짝지은 뒤 그 PC 의 Claude Code 가 `cue_register_device(trigger_kind='launcher')` 하면 서버가 같은 사람·같은 워크스페이스의 가장 최근 launcher 기기로 묶는다 · 2-4) |
-| token_hash | sha256(launcher_token) · 평문 저장 안 함 |
-| pair_code_hash · pair_expires_at | 짝짓기 코드(6자리) 해시 · 10분 |
-| platform · app_version · label | 표시용 |
-| wake_pending_at · wake_reason | 깨울 일이 있음(버튼·새 일감·회차) — wait 가 한 번 내주면 비움 |
-| stop_requested_at | PlanQ 쪽 중지 — wait 가 {stop:true} 로 내줌 |
-| last_wait_at | 생존(대기 연결) — 90초 넘게 없으면 «꺼짐» |
-| revoked_at | 짝 해제·연결 끊기·멤버 해제·워크스페이스 삭제·탈퇴 훅(1단계 숙제와 같은 자리) |
+| public_id | `pql_` + 16바이트 — 비밀 아님 · cue.json 머리에 실림(§2-4) · UNIQUE |
+| token_hash | sha256(`pqcl_` 토큰) · NULL 이면 인증 대상 아님(명시) |
+| state | `pending`(짝 직후) · `confirmed`(사람이 화면에서 확인) · `revoked` |
+| pair_code_hash · pair_expires_at | 짝짓기 코드 해시 · 10분 · **살아 있는 코드끼리 UNIQUE**(겹치면 다시 뽑음) |
+| device_id | 묶인 Cue 기기 — 서버가 머리로만 정함(§2-4) |
+| platform · app_version · label | 표시용(검증된 짧은 글) |
+| wake_seq · acked_seq · wake_reason | 깨우기 순번(정본 DB) — `acked_seq < wake_seq` 면 내줄 것이 있음 |
+| stop_seq · stop_acked_seq | 중지 순번(같은 방식) |
+| run_state · last_wait_at | `idle`/`running` · 마지막 대기 연결(90초 넘으면 «꺼짐») |
+| last_result · last_result_at | 실행 결과 분류(Q5-5 enum) |
+| revoked_at | 짝 해제·연결 끊기·멤버 해제·워크스페이스 삭제·탈퇴 |
 
-기존 표는 칸도 행도 안 쓴다(원칙 그대로). `migrate-cue-agent.js` 에 한 표 더 · `rollback-cue-agent.js` 에도.
+기존 표는 칸도 행도 안 쓴다. `migrate-cue-agent.js`·`rollback-cue-agent.js` 에 한 표 더(롤백 뒤 골든 diff 0 시험).
 
-### 2-2. 새 문 (`routes/cue_agent_launcher.js` · 마운트는 `/api/cue-agent` 앞쪽 · 전부 플래그 OFF 면 404)
+### 2-2. 짝짓기 — 추측으로 열리지 않게 (Fable B1)
+1. **코드 40비트 이상** — 헷갈리는 글자(0/O·1/I/L) 뺀 32글자 8자리 `XXXX-XXXX`(40비트). 발급 때 살아 있는 코드와 겹치면 다시 뽑는다(UNIQUE). 사람당 살아 있는 코드 1개.
+2. **한도** — IP 단독 5회/10분 + **서버 전체 실패 상한**(분당 30회 넘으면 pair 를 5분 닫고 플랫폼 관리자에게 종 알림 1회/6시간).
+3. **2단 확인** — pair 가 주는 토큰은 `pending`. 코드를 띄운 PlanQ 화면(사람 JWT)이 «Mac · 앱 0.1.0 — 방금 연결한 프로그램이 맞나요? [맞아요][아니요]» 를 [맞아요] 해야 `confirmed` — wait·stop·ran 은 `confirmed` 만. [아니요]·10분 미확인은 revoked.
+4. 틀린 코드·만료·소비됨·꺼진 워크스페이스·OFF 는 **본문까지 같은 응답** · 해시 대조 상수 시간.
+5. 토큰 앞머리 `pqcl_` — `authenticateToken`·MCP 인증·소켓 인증이 모양으로도 거절(앞머리가 보이면 바로 401, 감사 한 줄).
+
+### 2-3. 대기·깨우기·중지 계약 (Fable B2)
+- **wait 는 실행 중에도 계속 돈다.** `GET /launcher/wait?state=idle|running&ack=<wake_seq>&stop_ack=<stop_seq>` — ack 로 받은 순번까지 비운다(**at-least-once**). 응답 `{wake_seq, stop_seq, retry_after}` 숫자만(내용·제목·개수 0).
+- **running 중에 온 깨우기는 남겨 둔다** — 프로그램은 실행이 끝나면 `acked_seq < wake_seq` 이면 한 번 더 돈다(«끝난 뒤 1회 더»). 그 사이 맡긴 일감이 다음 버튼까지 서지 않는다.
+- **중지는 running 중에도 바로 닿는다** — stop_seq 가 오르면 프로그램이 프로세스를 끈다(SIGTERM → 10초 → SIGKILL). 중지는 미처리 깨우기도 비운다(acked_seq = wake_seq). 꺼져 있던 동안 쌓인 중지는 재접속 때 1회 전달 후 비운다.
+- **정본은 DB**, 메모리 대기자는 가속용 — 대기 중 15초마다 DB 를 다시 본다(깨우는 코드가 다른 프로세스(MCP)에 생겨도 늦어질 뿐 사라지지 않는다).
+- launcher 당 대기 연결 1개(새 것이 옛 것을 끝냄) · `req.on('close')` 정리 · 전체 대기자 상한 2000 · 대기 길이는 서버가 `retry_after`·최대 50초로 내린다(운영 앞단 한도는 배포 때 실측 — dev nginx `/api/` 300초 실측).
+- 한도: wait·ran 은 **launcher id 키 전용 한도**(IP 600/분 버킷에 섞지 않음 — 사무실 NAT).
+
+### 2-4. 깨우는 곳 · 기기 묶기
+**깨우는 곳** — 한 함수 `launcherWake.request(userId, businessId, reason)`(그 사람의 confirmed launcher 전부 wake_seq+1 · 대기자 있으면 즉시 응답):
+- 일감 생성(`POST /jobs`·후보에서 맡기기) · 승인/답/대안으로 `queued` 복귀 · **스윕이 하트비트 끊김으로 `waiting_device` 로 되돌릴 때**(attempt 상한 3 그대로 — 3번 뒤 failed, 무한 재실행 0) · 연결 재연결 뒤 · 버튼 [지금 PC 에서 시작].
+- 같은 사람 프로그램 2대: 둘 다 깨운다(원자 잡기로 중복 처리 0 · 실행은 2번 들 수 있음 — 화면에 2대면 «가장 최근 대기 1대만 깨우기» 는 2차).
+
+**기기 묶기(Fable B5) — 서버가 추측하지 않는다.** 프로그램이 쓰는 `cue.json` 에 `"headers": {"X-PlanQ-Launcher": "<public_id>"}`(실측: 요청마다 실림). MCP 의 `cue_register_device` 는 이 머리가 있고 그 launcher 가 «같은 사람·같은 워크스페이스·confirmed·revoked 아님» 일 때만 묶고, **`trigger_kind` 는 서버가 정한다**(머리 있음 = launcher, 없음 = chat · AI 인자 무시). 머리의 launcher 가 다른 워크스페이스면 등록 거절(`cue_launcher_workspace_mismatch`) → 프로그램 상태 «다른 워크스페이스 연결». 시간 창(10분) 규칙은 없앤다.
+
+### 2-5. 새 문 (`routes/cue_agent_launcher.js` · 플래그 OFF·허용 목록 밖 워크스페이스면 미마운트와 같은 404)
 | 문 | 인증 | 하는 일 |
 |---|---|---|
-| `POST /:businessId/launcher/pair-code` | 사람 JWT(직원·사칭 403) | 코드 발급(사람당 살아 있는 코드 1개 · 다시 누르면 바뀜) · 응답에 코드 평문(이때만) |
-| `POST /launcher/pair` | 없음(코드가 열쇠) · IP+코드 rate-limit 5회/10분 | 코드 맞으면 launcher_token 발급(32바이트) · 코드 즉시 소비 · 감사 `agent.cue_launcher_paired` |
-| `GET /launcher/wait` | `Authorization: Launcher <token>` | 최대 50초 대기 → `{wake,reason}`/`{stop}`/`{wake:false}` · last_wait_at 갱신 · **일감 내용·제목·개수 없음** |
-| `POST /launcher/ran` | 〃 | `{exit_code, duration_s}` 숫자만 · 실패 3연속이면 사람에게 «PC 에서 실행이 안 돼요» 종 알림 1회 |
-| `POST /launcher/stop` | 〃 | PC 쪽 [중지] — 그 사람 Cue 일감 stop-all(4단계 stop-all 과 같은 함수) |
-| `DELETE /:businessId/launcher/:id` | 사람 JWT | 짝 해제(revoked) |
+| `POST /:businessId/launcher/pair-code` | 사람 JWT(직원·사칭 403) | 코드 발급 |
+| `POST /launcher/pair` | 코드(§2-2) | pending 토큰 + public_id |
+| `POST /:businessId/launcher/:id/confirm` · `/reject` | 사람 JWT | 2단 확인 |
+| `GET /launcher/wait` | `Authorization: Launcher pqcl_…` | §2-3 |
+| `POST /launcher/ran` | 〃 | `{result: enum, duration_s}` — 자유 글 400 · 3연속 실패면 종 알림 1회(메일·푸시 0) |
+| `POST /launcher/stop` | 〃 | PC [중지] — **그 사람 Cue 일감 «하는 중 전부»(queued 포함)** 멈춤 · 4단계 stop-all 을 함수로 뽑아 같이 씀 · 감사 `by:'launcher', launcher_id` |
+| `DELETE /:businessId/launcher/:id` | 사람 JWT | 짝 해제(대기 연결 즉시 401) |
+- 회수 훅: `hooks.stopAndRevokeWhere`·`onGrantRevoked` 에 launcher revoke 같이 · 멤버 해제는 대기자 표에서 찾아 즉시 끊음.
+- 비밀 칸(`token_hash`·`pair_code_hash`) — 전역 toJSON 제거 이름에 맞추고, panel·목록 응답은 화이트리스트 · `health-check --category=secrets` 1건 추가.
 
-- **launcher 토큰은 MCP·`/api/*` 어디에서도 받지 않는다** — `authenticateToken` 은 `Launcher` 머리를 모른다. 이 라우터만 자기 미들웨어 `launcherAuth`(해시 대조 + revoked·플래그·워크스페이스 켜짐·멤버십 재확인)로 본다.
-- 긴 대기는 서버 메모리의 대기자 표(사람별) + 1초 간격 확인 없이 **이벤트로 깨움**(`services/cueAgent/launcherWake.js` — wake 가 쌓이면 그 사람 대기자에게 바로 응답). 프로세스 재시작이면 대기 연결이 끊기고 PC 가 다시 붙는다.
+### 2-6. 반복 확인 — 5단계에서는 켜지 않는다 (Fable B6 · 해석)
+- 지금 회차에 «무엇을 할지»(고정 틀 일감)가 없다 — 빈 대기열 확인은 직원 구독 사용량만 쓴다. 그리고 «사람 없이 예약 실행» 은 Anthropic 요청 2번의 답이 갈리는 곳이다.
+- 그래서 5단계 = **버튼·새 일감 깨우기만.** 투명성 패널 «반복 작업» 은 지금 그대로(«만든 반복 작업이 없습니다»).
+- 나중(Anthropic 답 뒤 · 별도 설계): 고정 틀 일감(`trigger_type='routine'` · 읽기·후보 제출만) + 원자 `next_run_at` 선점 + `CUE_AGENT_ROUTINE_ENABLED` 별도 env + `workspaceAlive` 술어 + 시간대 한 곳.
 
-### 2-3. 깨우는 곳 (wake 를 쌓는 문 — 한 함수 `launcherWake.request(userId, businessId, reason)`)
-- 사람이 일감을 만들 때(`POST /jobs` · 후보에서 맡기기) → `job`
-- Cue 방·사이드바 새 버튼 [지금 PC 에서 시작] → `button`
-- 승인·답·대안 고르기로 일감이 다시 `queued` 가 될 때 → `job`
-- 반복 확인 회차가 된 때(서버 크론 1분 · `cue_agent_routines.next_run_at <= now` · 켜진 워크스페이스만 · `workspaceAlive` 술어) → `routine`, next_run_at 은 **다음 회차 하나로**(밀린 회차 몰아 돌리지 않음)
-- 짝지은 프로그램이 없으면 아무것도 안 함(지금처럼 «Claude 에서 '대기열 처리해'» 안내).
+## 3. 연결 프로그램 (Mac 먼저 · 이 저장소 `cue-launcher/`)
 
-### 2-4. 기기와 묶기
-- 짝짓기는 «이 사람의 이 PC 의 프로그램» 이고, Cue 연결(기기)은 그 PC 의 Claude Code 가 OAuth 로 만든다. 둘을 서버가 잇는 규칙: 프로그램이 첫 실행 때 띄운 Claude Code 가 `cue_register_device({trigger_kind:'launcher'})` 를 부르면, 같은 사람·같은 워크스페이스에서 **device_id 가 빈 launcher 중 가장 최근 짝지은 것**에 붙인다(10분 안에만).
-- 붙은 뒤 화면(투명성 패널 «연결»)은 한 줄로: «내 맥북 — 연결 프로그램 · 대기 중/실행 중/꺼짐».
-- 기기의 하트비트 기준(`STALE_MS.launcher` 5분)은 그대로 · 프로그램 생존은 `last_wait_at`(90초)로 따로 — «PC 꺼짐» 은 둘 중 프로그램 쪽을 본다.
+### 3-1. 기술·자리 (Q-D · Q5-1 Fable 답)
+- **Electron 메뉴바 앱** — 데스크탑 앱과 같은 판(electron-builder · codemagic 맥 빌드·서명 길). **단 코드는 따로**: `desktop/`·`dev-frontend/` 를 import 하지 않음 · 자기 `package.json`·lock · 별도 codemagic 워크플로·앱 id · 업데이트 채널 분리 · 데스크탑 빌드·운영 배포 사본·가드가 이 폴더를 안 건드림. 0단계 §5 «별도 저장소» 문구는 같은 커밋에서 «이 저장소 `cue-launcher/`(떼어 낼 수 있게)» 로 고친다.
+- 메뉴바: 상태(짝 안 됨 · 확인 기다림 · 대기 중 · 실행 중 · AI 연결 필요 · 로그인 필요 · 지원 안 되는 설정 · 꺼짐) · [지금 확인] · [중지] · [짝 해제] · [최근 실행(시각·분류만)].
+- 출처·업데이트 주소는 빌드 때 고정(`origin.json`) · 자동 업데이트는 서명·공증된 배포본만 — internal 무서명은 Irene 의 Mac 한 대로 한정.
+- 토큰은 맥 키체인(`safeStorage`)에만 · 자식 프로세스 환경에 넣지 않음 · 로그에 안 남김.
+- Finder 실행 PATH: `/opt/homebrew/bin`·`~/.local/bin`·`~/.claude/local`·npm 전역·nvm 을 찾고, 못 찾으면 직원이 경로를 고른다(실제 경로 표시). 잠자기 복귀 때 대기 연결 즉시 재연결 · 로그인 때 자동 시작은 직원이 고름(기본 꺼짐).
 
-## 3. 연결 프로그램 (Mac 먼저)
+### 3-2. Claude Code 실행 줄 (실측 A · Fable B3)
+```
+claude -p "<고정 지시문>" --output-format stream-json --verbose --no-session-persistence
+  --tools "" --restricted --strict-mcp-config --mcp-config <cue.json>
+  --allowedTools "mcp__planq-cue__*" --permission-mode manual --permission-prompts none
+  --disable-slash-commands   (작업 폴더 = 빈 전용 폴더 · stdin 은 /dev/null)
+```
+- **런타임 검사(플래그를 믿지 않는다)** — 첫 `init` 줄의 `tools` 가 `mcp__planq-cue__*` 밖을 하나라도 담거나, `mcp_servers` 에 `planq-cue` 밖이 하나라도 있으면 **그 자리에서 끄고** `unsupported_config`. 버전·사용자 설정·계정 커넥터가 바뀌어도 닫히는 것은 이 장치뿐이다(실측 C 가 무엇이 새는지 보여 줌).
+- 최소 지원 버전: `--tools`·`--restricted`·`--permission-prompts` 가 있는 버전(이 서버 2.1.353 기준, `claude --help` 로 확인) — 없으면 실행하지 않고 «Claude Code 업데이트 필요».
+- `--bare`(구독 로그인 안 읽음)·`--safe-mode`(MCP 꺼짐) 는 쓰지 않는다.
+- 고정 지시문 «PlanQ Cue 대기열을 확인하고 처리해. 일감이 없으면 끝내.» — 서버가 지시문을 내려보내지 않는다.
+- 시간 한도 20분 → 끔 + `ran {result:'timeout'}`. 출력은 프로그램 안에만(서버로 안 보냄).
+- PC 에 남는 것: `--no-session-persistence` 로 세션 기록을 남기지 않는다(실측 대상 — 남으면 동의 문구에 밝힘).
 
-### 3-1. 기술 — Q-D 선택지
-| | 장점 | 단점 |
-|---|---|---|
-| **A Electron 메뉴바 앱 (권고)** | 데스크탑 앱과 같은 판(Node·electron-builder·codemagic `desktop_mac` 맥 빌드·서명 길이 이미 있음) · 자식 프로세스 다루기 쉬움 | 크기 ~150MB · 메모리 ~120MB |
-| B Tauri | 작음(~10MB) | Rust 판을 새로 들임 · 맥 빌드 길 새로 · 이 서버에서 못 시험 |
-| C 셸 스크립트 + launchd | 가장 작음 | 짝짓기·상태·중지 화면이 없다 · 일반 직원에게 못 내놓음 |
+### 3-3. AI 연결(Cue OAuth) 처음·만료 (Fable B4)
+- **처음 연결은 대화형 한 번** — 프로그램 [AI 연결하기] → 터미널에서 `claude --strict-mcp-config --mcp-config <cue.json>` 를 열고 «/mcp 에서 planq-cue 인증» 안내. `claude mcp add`(사용자 설정에 넣기)는 **금지** — Cue 연결이 평소 세션에 실려 §3-1 을 거꾸로 깬다.
+- 판정은 `init` 의 `mcp_servers[planq-cue].status` — `connected` 아니면 실행을 멈추고 `connection_required`(실측 D: 인증 전 `failed`·도구 0). **종료 코드 0 을 성공으로 세지 않는다.**
+- 동의 화면에서 Cue 칸을 안 고른 연결: MCP 가 Cue 도구를 주지 않음 → `init` 에 `mcp__planq-cue__cue_claim_job` 없음 → `connection_required`(«Cue 권한을 골라 다시 연결»).
+- 워크스페이스 불일치: §2-4 등록 거절 → `workspace_mismatch` 상태.
+- 만료·갱신이 머리 없이 되는지는 **T40(Mac)에서 실측** — 안 되면 상태 «AI 연결 필요» 로 떨어지고 같은 [AI 연결하기] 로 회복.
 
-- **자리:** 0단계 설계 §5 는 «별도 저장소 `planq-cue-launcher`». 새 저장소는 Irene 이 GitHub 에서 만들어야 하므로, **이 저장소 `cue-launcher/` 폴더(데스크탑 앱과 따로인 패키지 · 의존성·빌드 따로)** 로 시작하고 채널 분리(internal → beta → stable)는 배포 주소로 가른다 — 저장소를 나눌지는 Fable 판단.
-- 메뉴바 아이콘 하나: 상태(대기 중 · 실행 중 · 꺼짐(로그인 필요) · 짝 안 됨) · [지금 확인] · [중지] · [짝 해제] · [로그 보기(이 PC 안)].
-- 출처 고정(데스크탑 앱 §3-8 과 같은 방식 — 빌드 때 `origin.json` 한 값, 실행 중 못 바꿈).
-- launcher_token 은 **맥 키체인**(`safeStorage`)에만. 파일·로그에 안 남김.
+### 3-4. 실행 결과 분류 (Q5-5)
+서버는 enum 만 받는다: `ok · login_required · not_installed · connection_required · workspace_mismatch · unsupported_config · timeout · stopped · other`. 원문 출력은 PC 에만.
 
-### 3-2. Claude Code 실행 규칙
-- 찾기: `claude` 를 PATH·`~/.local/bin`·`/opt/homebrew/bin` 에서 · 없으면 «Claude Code 를 설치하세요» 링크(Anthropic 공식 설치 문서).
-- 로그인 확인은 실행 결과로만(인증 오류 문구 → «터미널에서 `claude` 를 한 번 실행해 로그인하세요»). 자격 파일을 읽지 않는다.
-- MCP 설정 파일 `~/Library/Application Support/PlanQ Cue/cue-mcp.json` = `{ "mcpServers": { "planq-cue": { "type":"http", "url":"<origin>/agent/mcp" } } }` 하나. `--strict-mcp-config` 로 평소 MCP(평소 PlanQ 연결 포함)를 싣지 않는다 — §3-1 «같은 PC 의 다른 연결» 위험을 여기서 닫는다.
-- 허용 도구: `mcp__planq-cue__*` 만. 막는 도구: Bash · Read · Edit · Write · NotebookEdit · WebFetch · WebSearch · Task(하위 에이전트) — `--allowedTools` + `--disallowedTools` 둘 다(한쪽만 믿지 않는다) + `--permission-mode` 는 묻지 않는 쪽이 아니라 기본(허용 목록 밖은 거절).
-- 작업 폴더: `~/Library/Application Support/PlanQ Cue/work`(비어 있음 · CLAUDE.md 없음 — 사용자 전역 CLAUDE.md·스킬이 끼어드는지는 실측 항목 T5-9).
-- 시간 한도: 한 번 실행 20분 → 넘으면 끔(SIGTERM → 10초 → SIGKILL) + `ran {exit_code:-1}`.
-- 출력(stream-json)은 프로그램 창의 «최근 실행» 에만 · 서버로 보내지 않는다.
-
-### 3-3. 중지
-- PC [중지] → 실행 중 프로세스 끔 + `POST /launcher/stop`(그 사람 Cue 일감 전부 멈춤).
-- PlanQ [중지](사이드바·Cue 방, 4단계) → stop-all + `stop_requested_at` → wait 가 `{stop:true}` → 프로그램이 프로세스 끔. 기존 하트비트·도구 거절(멈춘 일감에 진행 보고 거절)은 그대로 두 번째 안전망.
-
-## 4. 화면 (4단계 조각에 더함 · 꺼진 채)
-- 투명성 패널 «연결» 섹션: [이 PC 에서 버튼으로 시작하기] → 짝짓기 코드 창(StandardModal · 코드 · 남은 시간 · 프로그램 내려받기 링크) · 짝지은 프로그램 줄(상태 · 마지막 확인 · [짝 해제]).
-- Cue 방 머리·사이드바 Cue 줄: 짝지은 프로그램이 있으면 [지금 PC 에서 시작] (없으면 지금 문구 «Claude 에서 '대기열 처리해'»). 누른 뒤 «PC 에 알렸어요» / 꺼져 있으면 «PC 가 꺼져 있어요 · 켜지면 처리해요».
-- 반복 확인: 패널 «반복 작업» 에 [하루 2번 확인] 하나 켜기(시각 09:00·15:00 워크스페이스 시간대 · 바꾸기는 2차). «다음 확인 시각» 한 줄(4단계 설계 1-? 의 자리).
-- 문구 ko/en · «Claude» 상표 이름 안 씀(Q-A) — «AI 구독(본인 계정)».
+## 4. 화면 (4단계 조각에 더함 · 꺼진 채 · ko/en)
+- 투명성 패널 «연결»: [이 PC 에서 버튼으로 시작하기] → 코드 창(StandardModal · 코드 · 남은 시간 · 내려받기 링크) → 프로그램이 짝지으면 같은 창이 «Mac · 앱 0.1.0 — 방금 연결한 프로그램이 맞나요?» [맞아요][아니요](실시간 — `user:N` 신호 `cue_agent:launcher_changed`). 짝지은 줄: 상태 · 마지막 결과(분류 문구) · [짝 해제].
+- Cue 방 머리·사이드바 Cue 줄: confirmed 프로그램이 있으면 [지금 PC 에서 시작] → «PC 에 알렸어요» / 꺼져 있으면 «PC 가 꺼져 있어요 · 켜지면 처리해요». 없으면 지금 문구 그대로.
+- «Claude» 상표 이름 안 씀(Q-A).
 
 ## 5. 시험
 | 번호 | 무엇 | 어디서 |
 |---|---|---|
-| T5-1 | 짝짓기: 코드 10분·1회·틀린 코드 5회 막힘·사칭/고객/꺼진 ws 403·404 | 스테이징 API |
-| T5-2 | launcher 토큰으로 MCP·`/api/*` 호출 → 전부 401 | 스테이징 |
+| T5-1 | 짝짓기: 코드 모양·UNIQUE(같은 코드 2명 불가)·10분·1회·IP 5회·전역 상한·응답 본문 동일·pending 토큰으로 wait/stop/ran 401·[아니요] revoked | 스테이징 API |
+| T5-2 | 토큰 역방향: launcher 문에 사람 JWT·AI 토큰·게스트 → 401 · launcher 토큰으로 `/api/*`·`/agent/mcp`·`/agent/upload`·소켓 핸드셰이크 → 401 | 스테이징 |
 | T5-3 | wait 응답 원문에 일감 제목·본문·개수 0 | 스테이징 |
-| T5-4 | 버튼·새 일감·재큐·회차 → wait 가 1초 안에 wake · 한 번만 내줌 | 스테이징 |
-| T5-5 | 회차: PC 가 3회차 동안 꺼져 있다 켜지면 wake 1번 · next_run_at 미래 | 스테이징(시계 당김) |
-| T5-6 | PlanQ 중지 → wait {stop} · PC 중지 → 일감 stopped | 스테이징 + 가짜 프로그램(Node) |
-| T5-7 | 오프라인: wait 끊긴 지 90초 → «PC 꺼짐» · 다시 붙으면 «대기 중» · 같은 일감 두 PC 동시 잡기 0(2단계 원자 잡기) | 스테이징 |
-| T5-8 | 짝 해제·연결 끊기·멤버 해제·탈퇴 → 그 토큰 401 | 스테이징 |
-| T5-9 | 실제 Claude Code 를 위 규칙으로 실행 — Bash·Read 등 막힌 도구를 부르게 유도해도 실행 안 됨 · 평소 MCP 안 실림 · 전역 CLAUDE.md 영향 | **이 서버 리눅스에서 실제 `claude` 로 1차**(스테이징 MCP 대상) → Mac 은 T40 |
-| T5-10 | OFF: 플래그 꺼진 채 새 문 전부 404 · 골든 diff 0 · 크론이 아무 행도 안 건드림 | 스테이징·골든 |
-| T40 | MacBook Air M2 16GB 에서 버튼 시작·오프라인·중지 끝까지 | **Irene 의 Mac(Q-13 ①)** |
+| T5-4 | wake 계약: 1초 안 깨움 · 응답 유실 뒤 재전달(ack 안 보내면 다시 옴) · running 중 맡긴 일감 → 끝난 뒤 처리 · 서버 재시작 중 쌓인 wake 유지 · 스윕 되돌림 뒤 재실행 · 3회 뒤 failed | 스테이징 + 가짜 프로그램(Node) |
+| T5-5 | 중지: PlanQ 중지 → running 중 프로그램이 10초 안 끔 · PC 중지 → 일감 stopped · 중지 뒤 빈 실행 0 | 스테이징 + 가짜 프로그램 |
+| T5-6 | 오프라인: wait 끊긴 지 90초 → «꺼짐» · 재연결 «대기 중» · 같은 일감 두 대 동시 잡기 0 | 스테이징 |
+| T5-7 | 묶기: 머리 있으면 launcher · 머리 없는 평소 연결은 «launcher» 인자를 줘도 chat · 다른 워크스페이스 머리 거절 · 2대 동시 짝짓기 서로 안 바뀜 | 스테이징 MCP |
+| T5-8 | 회수: 짝 해제·연결 끊기·멤버 해제·탈퇴 → 대기 연결 즉시 끊김·401 | 스테이징 |
+| T5-9 | 실행 줄: §1 A·B·C 표를 상설 시험으로(적대 프로젝트 설정 양성 대조 · C 대조로 strict 빠지면 커넥터 보임) · 런타임 검사가 금지 도구 보이는 가짜 init 에서 끄는지 · 인증 전 `connection_required` | 이 서버(실제 claude · init 만) + 프로그램 단위 시험 |
+| T5-10 | OFF: 플래그 꺼짐·허용 목록 밖 워크스페이스 → 새 문 미마운트와 같은 404 본문 · 골든 diff 0 · 롤백 뒤 골든 diff 0 · secrets 원문 검사 | 스테이징·골든 |
+| T40 | MacBook Air M2 16GB: 키체인 창 · 공증 앱의 자식 프로세스 · Finder PATH · 잠자기 복귀 · 대화형 OAuth 후 `-p` 재사용·만료 · 사용자 설정·CLAUDE.md 영향 · 버튼 시작·오프라인·중지 끝까지 | **Irene 의 Mac(Q-13 ①)** |
 
-## 6. 이 단계 전에 — Anthropic 서면 확인 (Irene 직접 할 일)
-기획안: «이 단계 전에 Anthropic 서면 확인 요청». 묻는 것(초안 `ANTHROPIC_CONFIRMATION_REQUEST.md`):
-1. 제3자 업무 SaaS 의 PC 프로그램이 직원 PC 의 **공식 Claude Code CLI 를 수정 없이** `claude -p` 로 실행하고, 직원 **본인 구독(Pro/Max) 로그인**으로 그 SaaS 의 MCP 를 써 업무를 처리하는 것이 소비자 약관·사용 정책상 허용되는가.
-2. 버튼·하루 몇 회 같은 **자동 실행**이 구독 사용 범위에 드는가, 아니면 API 키(상용 약관)를 요구하는가.
-3. 화면·안내에 «Claude Code» 이름을 설치 안내 외에 쓸 수 있는 범위(지금은 안 씀).
-- 답이 오기 전에도 설계·서버·스테이징 시험은 한다. **운영 켜기·고객 배포(프로그램 내려받기 공개)는 답을 받은 뒤**.
+## 6. Anthropic 서면 확인 (Irene 직접 할 일 — 카드 올림)
+초안 `ANTHROPIC_CONFIRMATION_REQUEST.md`. 답이 오기 전에도 설계·서버·스테이징 시험은 한다. **운영 켜기·프로그램 내려받기 공개·예약 실행은 답을 받은 뒤.**
+- Fable 비차단 11 반영: 2번 질문을 «버튼(사람이 누름)» 과 «사람이 자리에 없을 때의 예약 실행» 으로 나눔 · 예시 실행 줄을 §3-2 로 맞춤.
 
-## 7. 질문 (Fable 판단)
-- Q5-1 자리: 이 저장소 `cue-launcher/` 폴더 vs 새 저장소.
-- Q5-2 짝짓기 대신 «Claude Code 가 OAuth 로 받은 연결로 프로그램도 인증» 하는 길 — 토큰이 AI 문맥을 지나므로 비권고, 확인 바람.
-- Q5-3 긴 대기 50초(dev nginx `/api/` proxy_read_timeout 300s 실측 — 넉넉함 · 운영 nginx 는 배포 때 확인) vs 소켓.io(사람 JWT 가 아니라 별도 인증이 필요 — 소켓 인증 미들웨어를 건드림) — 긴 대기 권고.
-- Q5-4 반복 확인 크론을 서버에 두는 것이 «서버는 AI 를 부르지 않는다» 와 맞는가(신호만 쌓음 — 맞다고 봄).
-- Q5-5 실행 결과(stream-json)를 서버에 안 보내는 것 — 실패 원인을 사람이 못 볼 수 있다. «최근 실행 실패 이유 한 줄(고정 분류: 로그인 필요·설치 안 됨·시간 초과·기타)» 만 보내는 안.
+## 7. 구현 순서
+1. 서버: 표(migrate·rollback) → launcher 라우트(짝짓기·확인·wait·ran·stop·해제) → wake 함수 + 깨우는 곳 → MCP `cue_register_device` 머리 묶기 → 회수 훅 → 화면 조각.
+2. 스테이징 시험 T5-1~8·10 + 가짜 프로그램(Node — 실제 프로그램과 같은 계약 모듈을 씀).
+3. 프로그램 `cue-launcher/`(계약 모듈 · 실행 줄 · 런타임 검사 · 메뉴바) → T5-9(이 서버 실제 claude).
+4. Fable 완료 검증(마지막 1번) → Irene Mac T40(맥 빌드 = codemagic · 서명은 Irene 할 일) .

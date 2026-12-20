@@ -470,7 +470,7 @@ CONSTRAINT ck_cue_job_instr CHECK (instruction IS NOT NULL OR instruction_templa
 
 - **메모리:** 이 서버는 공용이다. 스테이징 프로세스 2개는 상시 약 600MB 를 쓰고, 빌드는 메모리 자리표 안에서 한다. 시험 기간에만 띄운다.
 - **OAuth·MCP 주소:** Cue 연결(provider `local`)은 loopback 이라 별도 도메인 OAuth 등록이 필요 없다. 연결 대상 주소만 `cue.dev.planq.kr/agent/mcp` 다.
-- 연결 프로그램(트리거 b)은 별도 저장소 `planq-cue-launcher`(Mac 먼저) · 채널 internal → beta → stable.
+- 연결 프로그램(트리거 b)은 이 저장소 `cue-launcher/`(떼어 낼 수 있게 — 코드·의존성·빌드·앱 id 따로 · 5단계 설계 §3-1, Fable Q5-1 · 옛 «별도 저장소 planq-cue-launcher» 를 바꿈)(Mac 먼저) · 채널 internal → beta → stable.
 
 ### 5-3. 운영 공개 순서
 1. 1단계 병합 → 정기 운영 배포 → 운영에서 골든 재확인(env 없음).
