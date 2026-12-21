@@ -69,7 +69,8 @@
 - Bing 웹마스터는 이미 등록돼 있음(Irene 12-21 확인 · 10/4 사이트맵·12/19 크롤·URL 426) — 카드 todomxwnp43m 끝.
 - 남은 것: 검색 도구(미국 엔진)에 planq.kr 0건 · 운영 www 두 번 이동(운영 nginx 읽기 권한 없음 — 운영 nginx 카드 때) · 배포 뒤 영어 업데이트 글 3개 운영 재발행(기록 4절).
 - 운영 반영: 다음 배포 때.
-### 나중에 — 맥 앱 1.2.2 빌드 번호 기다림 (방 b8d6a674 · askmxwog7xp 답: ① 1.2.2 진행 — Irene 쪽에서 Codemagic main 빌드를 돌리고 번호를 알려 줌 · 2026-12-21)
+### ✅ 맥 앱 알림 허락 — 1.2.2 운영 공개됨 (방 b8d6a674 · 2026-12-21 · 빌드 #8 = f3eeac25a · 게시는 방 f626b5da · 운영 latest-mac.yml version 1.2.2 확인)
+- 남은 것: 실기기 확인(설계 §2-8 — 맥 로그인 직후 허락 창 · 설정 › 알림 [시험 알림 보내기] · 윈도우 failed 여부)은 Irene «확인할 곳» 으로. 결과가 오면 §2-8 에 적는다.
 - 무엇·왜: Codemagic 빌드 #7(1.2.1)은 GitHub main 8365ddac7 로 만들어져 알림 허락(927ff93e8)이 없다 → 1.2.2(f3eeac25a, GitHub 에 올림).
 - 답이 오면(빌드 id): secrets/codemagic.token 이 있으면 `desktop/scripts/fetch-codemagic.sh <id> desktop/dist/mac-1.2.2 1.2.2` → 1.2.1 공개(방 124c1e22 흐름) 끝났는지 운영 https://planq.kr/desktop/latest-mac.yml 로 확인 → `publish.sh --dry-run` → `publish.sh`(Irene 지시 있음) → 실기기 확인할 곳 보고(설계 §2-8). 1.2.1 공개·app_mac_url·위키·fb#481 은 방 124c1e22 몫 — 여기서 하지 않는다.
 - 내 실수: 927ff93e8 뒤 주석 한 줄을 빌드 없이 커밋 → main 빌드 깨짐 → 방 f3b30080 이 d3c7cb609 로 고침.
