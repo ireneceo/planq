@@ -195,8 +195,12 @@ const EmailAccountSettings: React.FC = () => {
     }
   };
 
+  // 이 메일함에서 할 수 있는 것 — 서버 응답 can 이 정본(없으면 = 옛 서버 → 아무것도 열지 않는다, 닫힌 쪽).
+  //   isAdmin 으로 따로 판정하지 않는다: 보기만 하는 사람에게 [편집]·서명·별칭이 눌리게 보였다가 저장 때 403 이 났다(2026-12-21 Irene 신고).
+  const canDo = (acc: EmailAccountRow, k: keyof NonNullable<EmailAccountRow['can']>) => !!acc.can?.[k];
+
   const renderCard = (acc: EmailAccountRow) => (
-    <AccountCard key={acc.id}>
+    <AccountCard key={acc.id} data-testid={`mail-account-card-${acc.id}`}>
       <CardHeader>
         <EmailInfo>
           <EmailRow>
@@ -277,22 +281,28 @@ const EmailAccountSettings: React.FC = () => {
             />
           )}
         </EmailInfo>
-        <CardActions>
+        <CardActions data-testid={`mail-account-actions-${acc.id}`}>
+          {canDo(acc, 'test') && (
           <ActionBtn type="button" onClick={() => handleTest(acc.id)} disabled={testingId === acc.id}>
             {testingId === acc.id ? t('settings.testing', '테스트 중...') as string : t('settings.test', '연결 테스트') as string}
           </ActionBtn>
-          {!acc.is_default && !acc.is_personal && (
+          )}
+          {!acc.is_default && !acc.is_personal && canDo(acc, 'set_default') && (
             <ActionBtn type="button" onClick={() => handleSetDefault(acc.id)}>
               {t('settings.setDefault', '기본으로') as string}
             </ActionBtn>
           )}
+          {canDo(acc, 'sync') && (
           <ActionBtn type="button" onClick={() => handleSyncNow(acc.id)}>
             {t('settings.syncNow', '지금 동기화') as string}
           </ActionBtn>
-          <ActionBtn type="button" onClick={() => setEditing(acc)}>
+          )}
+          {canDo(acc, 'edit') && (
+          <ActionBtn type="button" onClick={() => setEditing(acc)} data-testid={`mail-account-edit-${acc.id}`}>
             {t('settings.edit', '편집') as string}
           </ActionBtn>
-          {isAdmin && (
+          )}
+          {canDo(acc, 'change_scope') && (
             <ActionBtn type="button" onClick={() => handleChangeScope(acc)}
               title={t('settings.changeScopeHint', '이 계정을 개인/회사 공용으로 전환') as string}>
               {acc.is_personal
@@ -300,9 +310,15 @@ const EmailAccountSettings: React.FC = () => {
                 : t('settings.toPersonal', '개인으로 전환') as string}
             </ActionBtn>
           )}
+          {canDo(acc, 'deactivate') && (
           <DangerActionBtn type="button" onClick={() => setDeletingId(acc.id)}>
             {t('settings.deactivate', '비활성화') as string}
           </DangerActionBtn>
+          )}
+          {/* 아무것도 바꿀 수 없는 메일함 — 버튼 대신 «보기만» 한 줄(눌러 보고 403 을 받지 않게) */}
+          {!canDo(acc, 'edit') && !canDo(acc, 'viewers') && (
+            <ReadOnlyNote data-testid={`mail-account-readonly-${acc.id}`}>{t('settings.readOnlyAccount') as string}</ReadOnlyNote>
+          )}
         </CardActions>
       </CardHeader>
 
@@ -319,7 +335,7 @@ const EmailAccountSettings: React.FC = () => {
             businessId={businessId}
             accountId={acc.id}
             members={members}
-            canEdit={isAdmin}
+            canEdit={canDo(acc, 'viewers')}
             onChanged={(st) => onViewersChanged(acc.id, st)}
           />
         )}
@@ -330,27 +346,32 @@ const EmailAccountSettings: React.FC = () => {
             accountId={acc.id}
             initial={acc.responsible_user_id ?? null}
             members={viewersOf[acc.id] ? members.filter(m => viewersOf[acc.id].includes(m.user_id)) : members}
-            canEdit={isAdmin}
+            canEdit={canDo(acc, 'responsible')}
             onSaved={(next) => setAccounts(prev => prev.map(a => a.id === acc.id ? { ...a, responsible_user_id: next } : a))}
           />
         )}
 
-        {/* 보내는 주소(Send-as) — 여러 도메인을 쓰는 메일함 */}
+        {/* 아래 설정은 그 메일함을 바꿀 수 있는 사람에게만 — 보기만 하는 사람에게는 카드 머리(주소·상태)·볼 수 있는 사람·책임자만 */}
+        {canDo(acc, 'aliases') && (
         <MailAliasSection
           businessId={businessId}
           accountId={acc.id}
           accountEmail={acc.email}
         />
+        )}
 
         {/* #207 — 알림 범위. 계정 연결 직후 여기서 바로 고르게 한다 (기본 = 답변필요+확인권장) */}
+        {canDo(acc, 'notify_default') && (
         <MailNotifyScopeSection
           businessId={businessId}
           accountId={acc.id}
           initialScope={acc.notify_scope || 'recommended'}
         />
+        )}
 
         {/* #235 — 업무 자동추출 범위. 같은 껍데기를 필드만 바꿔 쓴다(베끼면 갈라진다).
             기본 'off' — 켜는 것은 사용자 선택이다(비용이 드는 기능이라 opt-in). */}
+        {canDo(acc, 'auto_extract') && (
         <MailNotifyScopeSection
           businessId={businessId}
           accountId={acc.id}
@@ -363,17 +384,21 @@ const EmailAccountSettings: React.FC = () => {
             { value: 'recommended', labelKey: 'autoExtract.recommended', descKey: 'autoExtract.recommendedDesc' },
           ]}
         />
+        )}
 
         {/* 업체 보낸편지함·스팸함 가져오기 — 계정 속성. 찾은 폴더 이름을 그대로 보여준다.
             key 로 계정마다 인스턴스를 가른다(초기값을 한 번만 읽는 컴포넌트다). */}
+        {canDo(acc, 'folders') && (
         <MailExtraFoldersSection
           key={`extra-folders-${acc.id}`}
           businessId={businessId}
           accountId={acc.id}
           initial={acc.extra_folders}
         />
+        )}
 
         {/* 받은 메일 «접수 확인» 자동 회신 — 서명 위(설계 §8.1). key 로 메일함마다 인스턴스를 가른다 */}
+        {canDo(acc, 'auto_ack') && (
         <MailAutoAckSection
           key={`autoack-${acc.id}`}
           businessId={businessId}
@@ -385,8 +410,10 @@ const EmailAccountSettings: React.FC = () => {
           needsReconnect={acc.needs_reconnect}
           onChanged={(next) => setAccounts(prev => prev.map(a => a.id === acc.id ? { ...a, auto_ack: next } : a))}
         />
+        )}
 
         {/* 서명 — 계정마다 등록 (발송 시 백엔드가 본문 끝에 붙인다) */}
+        {canDo(acc, 'signature') && (
         <MailSignatureSection
           businessId={businessId}
           accountId={acc.id}
@@ -394,6 +421,7 @@ const EmailAccountSettings: React.FC = () => {
           initialHtmlEn={acc.signature_html_en ?? null}
           initialEnabled={acc.signature_enabled !== false}
         />
+        )}
     </AccountCard>
   );
 
@@ -525,6 +553,7 @@ export default EmailAccountSettings;
 
 // ─── styled ────────────────────────────────────
 const Wrap = styled.div`display: flex; flex-direction: column;`;
+const ReadOnlyNote = styled.span`font-size: 0.75rem; color: #64748b; align-self: center;`;
 const Toolbar = styled.div`
   display: flex; align-items: center; justify-content: space-between;
   gap: 12px; flex-wrap: wrap; margin-bottom: 16px;

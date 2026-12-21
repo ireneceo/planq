@@ -147,3 +147,10 @@ paths:
 >   - 화면: 설정 카드 `MailViewersSection`(책임자 칸 바로 위 · 빼기·넓히기 확인창) · 신호 `mail:updated {viewers_changed}` → Q mail 은 기존 신호 처리로 다시 읽는다.
 >   - API `routes/email_account_viewers.js`(GET · POST preview · PUT) · 운영 `migrate-mail-viewers.js`(배포 슬롯, 코드보다 먼저).
 >   - 회귀 `node dev-backend/scripts/checks/mail-viewers.js`(31 · 대조군 포함 · A5 답변 업무 · A6 업무 화면 담당) · `--suite mailviewers`(3폭 · MV_CONTROL=1).
+
+> ⑭ **메일 설정 권한·메뉴 «없음» (2026-12-21, Irene *"관리자가 아니게 되었는데 회사메일함 설정을 할 수가 있어 … 메뉴는 없는데 설정은 나오고 확인필요에 알림은 오는데"* · Fable 판정 DESIGN-NEEDS-DECISION — 결함 5건 먼저)** —
+>   - **Q mail 메뉴 «없음» = 모든 공용 메일함 밖** — `mailViewers` 의 판정(`viewableAccountIdsIn`·`canViewAccount`·SQL `viewableAccountSql`·첨부 `attachmentGateSql`/`canViewMailFile`)이 같이 본다(`qmailOffBusinessIds`·`qmailOffSql` — JS·SQL 같은 규칙: 따로 정한 칸 → 워크스페이스 멤버 기본값 → write). 개인 메일함은 주인 것 그대로.
+>     확인필요·메뉴 배지(`mailTodoScope`)·오늘 리뷰는 메뉴 «없음» 이면 메일 0건(개인 포함 — 열 수 없는 항목).
+>   - **설정 화면은 서버 `can.*` 만 읽는다** — `services/emailAccountView.accountCan`(라우트 게이트와 같은 값) → 목록 응답 `can`. 화면에서 `isAdmin` 으로 메일함 조작부를 따로 가르지 않는다(보기만 하는 사람에게 [편집]·서명·별칭이 눌리게 보였다가 403).
+>   - **발신자 규칙 미리보기·멤버 소급은 행위자가 볼 수 있는 메일함 안에서만** — `threadsMatchingRule({accountIds})`. 대표·관리자 소급은 전 메일함, 미리보기는 볼 수 없는 쪽 `hidden_matched`(건수만, 제목 없음).
+>   - 결정 대기(Irene): 담당(책임자)에게 그 메일함 설정 열기 · 자동 접수 확인 켜기 권한 · 발신자 규칙 만들기/지우기 권한(지금 멤버 write 면 가능, 지우기는 전 메일함 복구). 정해지면 `accountCan` 한 곳만 바꾼다.

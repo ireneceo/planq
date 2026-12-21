@@ -4,9 +4,24 @@ const { accountHealth } = require('./emailAccountHealth');
 const { settingsView: autoAckView } = require('./mailAutoAck');
 
 // 응답 시 비밀번호 hash 제외 (frontend 노출 X)
-function serializeAccount(acc, { manage = false, sent24h = 0 } = {}) {
+// 메일함별 «할 수 있는 것» — 응답 can 의 정본. 라우트 게이트(canManageAccount·isAdmin)와 같은 값을 항목별로 풀어 준다.
+//   화면(EmailAccountSettings)은 isAdmin 으로 따로 판정하지 않고 이것만 읽는다 — 따로 판정하면 «눌러 보니 403» 이 된다(2026-12-21 Irene 신고).
+//   항목을 나눠 두는 것은 담당(책임자) 권한을 열지 정할 때(결정 대기) 여기 한 곳만 바꾸게 하려는 것.
+function accountCan(acc, { manage, admin, userId }) {
+  const shared = acc.owner_user_id == null;
+  return {
+    edit: manage, credentials: manage, test: manage, sync: manage, deactivate: manage,
+    signature: manage, aliases: manage, folders: manage, notify_default: manage, auto_extract: manage, auto_ack: manage,
+    viewers: shared && admin, responsible: shared && admin, set_default: shared && admin,
+    change_scope: admin && (shared || Number(acc.owner_user_id) === Number(userId)),
+  };
+}
+
+function serializeAccount(acc, { manage = false, sent24h = 0, can = null } = {}) {
   const j = acc.toJSON ? acc.toJSON() : acc;
   return {
+    // 이 사람이 이 메일함에서 할 수 있는 것 — 화면은 이 값만 읽고 조작부를 그린다(서버·화면 판정 한 벌 · 2026-12-21 Fable 판정)
+    ...(can ? { can } : {}),
     id: j.id,
     business_id: j.business_id,
     email: j.email,
@@ -53,4 +68,4 @@ function serializeAccount(acc, { manage = false, sent24h = 0 } = {}) {
   };
 }
 
-module.exports = { serializeAccount };
+module.exports = { serializeAccount, accountCan };

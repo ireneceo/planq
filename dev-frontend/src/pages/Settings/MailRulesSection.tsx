@@ -248,6 +248,9 @@ export default function MailRulesSection({ businessId }: Props) {
                 n: preview.matched, more: preview.capped ? '+' : '',
                 defaultValue: '지금 받은 메일 {{n}}{{more}}건이 이 조건에 걸립니다',
               }) as string}
+          {(preview.hidden_matched || 0) > 0 && (
+            <div data-testid="mail-rule-preview-hidden">{t('rules.previewHidden', { n: preview.hidden_matched }) as string}</div>
+          )}
           {preview.samples.length > 0 && (
             <SampleList>
               {preview.samples.map((sm) => <li key={sm.id}>{sm.subject || t('rules.noSubject', { defaultValue: '(제목 없음)' }) as string}</li>)}

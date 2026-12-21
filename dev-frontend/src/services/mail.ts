@@ -36,6 +36,9 @@ export interface EmailAccountRow {
   viewer_mode?: 'all' | 'list' | null;
   /** 내가 이 메일함 메일을 볼 수 있나 — 대표·관리자는 명단 밖이어도 관리하려고 목록에 남는다(false) */
   can_view?: boolean;
+  /** 이 사람이 이 메일함에서 할 수 있는 것 — 서버(routes/email_accounts.accountCan)가 정본. 화면은 이것만 읽고 조작부를 그린다 */
+  can?: Partial<Record<'edit' | 'credentials' | 'test' | 'sync' | 'deactivate' | 'signature' | 'aliases' | 'folders'
+    | 'notify_default' | 'auto_extract' | 'auto_ack' | 'viewers' | 'responsible' | 'set_default' | 'change_scope', boolean>>;
   is_personal: boolean;
   scope: 'team' | 'personal';
   last_sync_at: string | null;
@@ -252,6 +255,8 @@ export async function addMailRule(
 /** 저장 전 미리보기 — 이 조건에 지금 걸리는 메일 수와 예시 (2026-09-10) */
 export interface MailRulePreview {
   matched: number;
+  /** 그중 내가 볼 수 없는 메일함 건수(대표·관리자만 >0 — 제목은 오지 않는다) */
+  hidden_matched?: number;
   capped: boolean;
   samples: Array<{ id: number; subject: string | null; status: string; reply_needed: boolean }>;
 }

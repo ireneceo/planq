@@ -11,6 +11,14 @@ const { authenticateToken, checkBusinessAccess } = require('../middleware/auth')
 const { requireMenu } = require('../middleware/menu_permission');
 const { successResponse, errorResponse, parsePagination, paginatedResponse } = require('../middleware/errorHandler');
 
+// 행위자가 볼 수 있는 메일함 — 미리보기 제목·멤버의 소급 적용은 그 안에서만(⑬ «메일 제목을 싣는 자료는 같은 선» · 2026-12-21 Fable 판정).
+//   대표·관리자의 규칙은 워크스페이스 정책이라 소급은 전 메일함이지만, 미리보기에서 볼 수 없는 메일함은 건수만 준다.
+async function actorMailScope(req, businessId) {
+  const { isWorkspaceAdminReq } = require('../middleware/access_scope');
+  const accountIds = await require('../services/mailViewers').viewableAccountIds(businessId, req.user.id);
+  return { admin: isWorkspaceAdminReq(req), accountIds };
+}
+
 function broadcastMail(req, businessId, event, payload) {
   const io = req.app.get('io') || global.__planqIo;
   if (io) io.to(`business:${businessId}`).emit(event, require('../services/mailBroadcast').mailSignal({ ...payload, business_id: Number(businessId) }));
@@ -64,12 +72,15 @@ router.post('/:businessId/mail-rules/preview',
       }
       const matchField = ['from', 'subject', 'body', 'any'].includes(String(req.body?.match_field || ''))
         ? String(req.body.match_field) : (wantKeyword ? 'any' : 'from');
-      const rows = await rules.threadsMatchingRule(businessId, {
-        pattern: raw, pattern_type: patternType, match_field: matchField,
-      }, { limit: 200 });
+      const ruleShape = { pattern: raw, pattern_type: patternType, match_field: matchField };
+      const actor = await actorMailScope(req, businessId);
+      const rows = await rules.threadsMatchingRule(businessId, ruleShape, { limit: 200, accountIds: actor.accountIds });
+      // 대표·관리자는 소급이 전 메일함이라 건수도 전체(④ 미리보기 수 = 적용 수) — 볼 수 없는 쪽은 건수만, 제목은 싣지 않는다
+      const all = actor.admin ? await rules.threadsMatchingRule(businessId, ruleShape, { limit: 200 }) : rows;
       return successResponse(res, {
-        matched: rows.length,
-        capped: rows.length >= 200,   // 200 에서 끊었다 — "정확히 200" 이라고 말하지 않는다
+        matched: all.length,
+        hidden_matched: Math.max(0, all.length - rows.length),
+        capped: all.length >= 200,   // 200 에서 끊었다 — "정확히 200" 이라고 말하지 않는다
         samples: rows.slice(0, 5).map((t) => ({ id: t.id, subject: t.subject, status: t.status, reply_needed: !!t.reply_needed })),
       });
     } catch (err) { next(err); }
@@ -108,7 +119,8 @@ router.post('/:businessId/mail-rules',
           evidence: { added_by: req.user.id, added_at: new Date() },
         });
         // 이미 받은 메일에도 적용한다 — 삭제(되돌리기)와 대칭. 아래 주소·도메인 분기와 같은 함수.
-        const appliedKw = await rules.applyRuleToExisting(businessId, created).catch((e) => {
+        const actorKw = await actorMailScope(req, businessId);
+        const appliedKw = await rules.applyRuleToExisting(businessId, created, { accountIds: actorKw.admin ? null : actorKw.accountIds }).catch((e) => {
           console.warn('[mail-rules] 소급 적용 실패:', e.message); return { matched: 0, changed: 0 };
         });
         if (appliedKw.changed > 0) broadcastMail(req, businessId, 'mail:updated', { bulk: true, rule_applied: created.id });
@@ -139,7 +151,9 @@ router.post('/:businessId/mail-rules',
       // 이미 받은 메일에도 적용한다.
       //   ★ 여태 없던 문이다 — 규칙을 만들어도 **에어비앤비 알림은 자동·마케팅 폴더에 그대로** 있었다.
       //     삭제는 되돌리는데 추가는 소급이 없어, 사용자가 보기에 "만들었는데 아무 일도 안 일어난다".
-      const applied = await rules.applyRuleToExisting(businessId, rule).catch((e) => {
+      const actor = await actorMailScope(req, businessId);
+      // 멤버가 만든 규칙의 소급은 그 사람이 볼 수 있는 메일함 안에서만 — 볼 수 없는 메일의 상태를 바꾸지 않는다
+      const applied = await rules.applyRuleToExisting(businessId, rule, { accountIds: actor.admin ? null : actor.accountIds }).catch((e) => {
         console.warn('[mail-rules] 소급 적용 실패:', e.message); return { matched: 0, changed: 0 };
       });
       if (applied.changed > 0) broadcastMail(req, businessId, 'mail:updated', { bulk: true, rule_applied: rule.id });

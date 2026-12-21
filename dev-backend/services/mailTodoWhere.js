@@ -56,6 +56,8 @@ async function folderOwnershipWhere(folder, hasQuery, businessId, userId, accoun
 // → { accounts: [{id,email,responsible_user_id}], where (EmailThread 조건, 계정 포함) | null, responsibleNames: Map<accountId, name> }
 async function mailTodoScope(businessId, userId) {
   const me = Number(userId);
+  // Q mail 메뉴 «없음» 이면 확인필요·메뉴 배지에 메일 0건 — 개인 메일함도(메뉴가 없으면 눌러도 열 수 없다 · 2026-12-21 Fable 판정)
+  if (await require('./mailViewers').qmailOffFor(businessId, me)) return { accounts: [], where: null, responsibleNames: new Map() };
   const accounts = await EmailAccount.findAll({
     where: {
       business_id: businessId,

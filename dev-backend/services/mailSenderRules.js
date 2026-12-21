@@ -365,8 +365,10 @@ async function restoreThreadsForRule(businessId, ruleId, verdict) {
  * ★ 사람이 이미 판단한 것은 건드리지 않는다 — "답변 완료"(dismissed)·"확인 완료"(handled)·
  *   보관(archived). 재판정 스크립트(scripts/retriage-mail.js)와 같은 기준이다.
  */
-async function threadsMatchingRule(businessId, rule, { limit = 1000 } = {}) {
+async function threadsMatchingRule(businessId, rule, { limit = 1000, accountIds = null } = {}) {
   if (!businessId || !rule || !rule.pattern) return [];
+  // accountIds — 이 메일함들 안에서만(미리보기·소급 적용을 행위자가 볼 수 있는 메일함으로 좁힐 때 · 2026-12-21 ⑬). null = 워크스페이스 전체.
+  if (Array.isArray(accountIds) && !accountIds.length) return [];
   const pattern = String(rule.pattern).toLowerCase();
   const type = rule.pattern_type || 'address';
   const field = rule.match_field || (type === 'keyword' ? 'any' : 'from');
@@ -376,6 +378,7 @@ async function threadsMatchingRule(businessId, rule, { limit = 1000 } = {}) {
   //   재판정의 제외 술어(services/mailRetriage.eligibleWhere)와 같은 뜻이다.
   const threadWhere = {
     business_id: businessId,
+    ...(Array.isArray(accountIds) ? { account_id: { [Op.in]: accountIds.map(Number) } } : {}),
     status: { [Op.notIn]: ['archived'] },
     [Op.and]: [
       { [Op.or]: [
@@ -452,8 +455,8 @@ async function countWouldApply(businessId, ruleLike) {
 }
 
 /** 규칙을 **이미 받은 메일에 소급 적용**한다. @returns {{matched:number, changed:number}} */
-async function applyRuleToExisting(businessId, rule) {
-  const rows = await threadsMatchingRule(businessId, rule);
+async function applyRuleToExisting(businessId, rule, { accountIds = null } = {}) {
+  const rows = await threadsMatchingRule(businessId, rule, { accountIds });
   let changed = 0;
   for (const th of rows) {
     const fields = threadFieldsForVerdict(rule.verdict, th, rule.id);

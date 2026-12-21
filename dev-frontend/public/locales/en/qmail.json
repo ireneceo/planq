@@ -226,7 +226,8 @@
       "langKo": "한국어",
       "langEn": "English"
     },
-    "portPop3Hint": "995/110 are POP3 ports. PlanQ receives over IMAP — when you save, we'll connect to IMAP (993) on the same server."
+    "portPop3Hint": "995/110 are POP3 ports. PlanQ receives over IMAP — when you save, we'll connect to IMAP (993) on the same server.",
+    "readOnlyAccount": "View only — the owner or an admin changes these settings"
   },
   "folders": {
     "title": "Mailboxes",
@@ -554,7 +555,8 @@
     "deleteFailed": "Couldn't delete. Please try again shortly.",
     "filterAll": "All {{n}}",
     "filterSpam": "Blocked as spam {{n}}",
-    "filterSpamEmpty": "No addresses or domains are blocked as spam. Mark the same domain as spam twice and it appears here."
+    "filterSpamEmpty": "No addresses or domains are blocked as spam. Mark the same domain as spam twice and it appears here.",
+    "previewHidden": "{{n}} of them are in mailboxes you can't see, so their subjects are hidden"
   },
   "filters": {
     "allLabels": "All tags",

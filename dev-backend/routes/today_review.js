@@ -153,11 +153,15 @@ router.get('/today-review', authenticateToken, async (req, res, next) => {
     // ② 메일 — 어제 이후 새 메일이 온 스레드 중 답장 대기·확인 권장
     try {
       // 볼 수 있는 메일함만 — services/mailViewers 한 곳
-      const accIds = await require('../services/mailViewers').viewableAccountIdsIn(bizIds, userId, { activeOnly: true });
+      //   Q mail 메뉴 «없음» 인 워크스페이스는 메일을 통째로 뺀다(개인 메일함 포함 — 메뉴가 없으면 열 수 없는 항목 · 2026-12-21 Fable 판정)
+      const MV = require('../services/mailViewers');
+      const offBiz = await MV.qmailOffBusinessIds(bizIds, userId);
+      const mailBizIds = bizIds.filter((b) => !offBiz.has(Number(b)));
+      const accIds = mailBizIds.length ? await MV.viewableAccountIdsIn(mailBizIds, userId, { activeOnly: true }) : [];
       if (accIds.length) {
         const threads = await EmailThread.findAll({
           where: {
-            business_id: { [Op.in]: bizIds },   // 계정 스코프에 더해 워크스페이스도 명시(이중 격리)
+            business_id: { [Op.in]: mailBizIds },   // 계정 스코프에 더해 워크스페이스도 명시(이중 격리)
             account_id: { [Op.in]: accIds },
             last_message_at: { [Op.gte]: since },
             status: { [Op.ne]: 'archived' },

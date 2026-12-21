@@ -36,6 +36,9 @@ function canManageAccount(req, acc) {
   return acc.owner_user_id === req.user.id;
 }
 
+// 메일함별 «할 수 있는 것»(응답 can) — 풀이는 services/emailAccountView.accountCan 한 곳 · 라우트 게이트와 같은 두 값만 넘긴다
+const accountCan = (req, acc) => require('../services/emailAccountView').accountCan(acc, { manage: canManageAccount(req, acc), admin: isAdmin(req), userId: req.user.id });
+
 // 관리자 교정(remediation) — 남의 개인 계정으로 "잘못 등록된" 워크스페이스 자산을 바로잡는 경로.
 //   실사례: 회사 대표 메일(help@)이 한 멤버의 개인 메일로 등록돼 회사 메일이 그 사람에게만 보였다.
 //   프론트엔 admin 전용 "개인 ↔ 회사 공용 전환" 버튼이 있었지만, accessibleWhere 가 남의 개인 계정을
@@ -96,7 +99,7 @@ router.get('/:businessId/email-accounts', authenticateToken, checkBusinessAccess
     // 업체 보낸편지함·스팸함 — 찾은 폴더 이름과 켜짐 상태를 화면이 그린다(docs/MAIL_SENT_SPAM_SYNC_DESIGN.md)
     const folderMap = await extraFoldersByAccount(req.params.businessId, rows.map((r) => r.id));
     const ackCounts = await autoAckSentCounts(Number(req.params.businessId), rows.filter((r) => canManageAccount(req, r)).map((r) => r.id));
-    successResponse(res, rows.map((r) => ({ ...serializeAccount(r, { manage: canManageAccount(req, r), sent24h: ackCounts.get(r.id) || 0 }), can_view: viewable.has(r.id), extra_folders: folderMap.get(r.id) || serializeExtraFolders([]) })));
+    successResponse(res, rows.map((r) => ({ ...serializeAccount(r, { manage: canManageAccount(req, r), sent24h: ackCounts.get(r.id) || 0, can: accountCan(req, r) }), can_view: viewable.has(r.id), extra_folders: folderMap.get(r.id) || serializeExtraFolders([]) })));
   } catch (err) { next(err); }
 });
 
@@ -182,7 +185,7 @@ router.post('/:businessId/email-accounts', authenticateToken, checkBusinessAcces
       newValue: { email, imap_host: acc.imap_host, imap_port: acc.imap_port },
     });
     require('../services/emailImapCron').startIdleForAccount(acc).catch((e) => console.error('[idle-start]', e.message)); // 신규 계정 즉시 IMAP IDLE(실시간)
-    successResponse(res, serializeAccount(acc, { manage: true }), 'EmailAccount created', 201);
+    successResponse(res, serializeAccount(acc, { manage: true, can: accountCan(req, acc) }), 'EmailAccount created', 201);
   } catch (err) { next(err); }
 });
 
@@ -349,7 +352,7 @@ router.put('/:businessId/email-accounts/:id', authenticateToken, checkBusinessAc
     const fm = await extraFoldersByAccount(req.params.businessId, [acc.id]);
     const manageNow = !remediation && canManageAccount(req, acc);
     const ackN = manageNow ? (await autoAckSentCounts(acc.business_id, [acc.id])).get(acc.id) || 0 : 0;
-    successResponse(res, { ...serializeAccount(acc, { manage: manageNow, sent24h: ackN }), extra_folders: fm.get(acc.id) || serializeExtraFolders([]) });
+    successResponse(res, { ...serializeAccount(acc, { manage: manageNow, sent24h: ackN, can: accountCan(req, acc) }), extra_folders: fm.get(acc.id) || serializeExtraFolders([]) });
   } catch (err) { next(err); }
 });
 
@@ -443,7 +446,7 @@ router.post('/:businessId/email-accounts/:id/set-default', authenticateToken, ch
       require('../services/auditService').logAudit(req, { action: 'email_account.set_default', targetType: 'email_account', targetId: acc.id, businessId,
         oldValue: { default_account_id: prevDefault ? prevDefault.id : null, email: prevDefault ? prevDefault.email : null }, newValue: { default_account_id: acc.id, email: acc.email } });
     }
-    successResponse(res, serializeAccount(acc, { manage: canManageAccount(req, acc) }));
+    successResponse(res, serializeAccount(acc, { manage: canManageAccount(req, acc), can: accountCan(req, acc) }));
   } catch (err) { next(err); }
 });
 
