@@ -17,9 +17,10 @@ const Project = require('../models/Project');
 const { recordUsage, checkUsageLimit, PRICING } = require('./cue_orchestrator');
 const { getMemberNameMap } = require('./displayName');
 
-const { callLLM } = require('./llm');
+const { callLLM, modelFor } = require('./llm');
 
-const MODEL = 'gpt-4o-mini';   // 사용량 기록(recordUsage)용 라벨 — 실제 모델 선택은 게이트웨이(PURPOSES)
+// 사용량 기록(recordUsage)용 라벨 — 실제로 부르는 모델(게이트웨이 task_extract 해석값)과 같게. 옛 'gpt-4o-mini' 고정은 모델을 바꾸면 원장이 거짓이 됐다.
+const MODEL = modelFor('task_extract');
 const MAX_MESSAGES = 50;
 
 // ─── LLM 호출 (JSON 모드) ─── 게이트웨이 경유 (services/llm.js: 재시도·타임아웃·상한·통계)
@@ -32,7 +33,7 @@ async function callLLMJson(messages, opts = {}) {
     maxTokens: opts.maxTokens,
     fallback: '{"tasks":[]}',
   });
-  return { content: r.content, input_tokens: r.input_tokens, output_tokens: r.output_tokens, fallback: r.fallback };
+  return { content: r.content, input_tokens: r.input_tokens, output_tokens: r.output_tokens, fallback: r.fallback, model: r.model };
 }
 
 // ─── 자료 울타리 (2026-12-17 · docs/messenger-integration/STEP2_INBOUND_FOUNDATION_DESIGN.md §5 · Fable DESIGN-FIX 5) ───

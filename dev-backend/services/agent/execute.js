@@ -299,7 +299,7 @@ async function runTool(p0, name, rawArgs, opts = {}) {
       // Cue 카드·업무 묶음 실행(p.meter === false, provider cue 한정)은 계량하지 않는다 — 카드를 낸 /help 턴이 1회 계량했다.
       if (!(p.provider === 'cue' && p.meter === false) && !service) {
         const { recordUsage } = require('../cue_orchestrator');
-        recordUsage(p.businessId, 'agent_tool', 'gpt-4.1-nano', 0, 0).catch((e) => console.warn('[agent usage]', e.message));
+        recordUsage(p.businessId, 'agent_tool', 'gpt-6-luna', 0, 0).catch((e) => console.warn('[agent usage]', e.message));
       }
     }
     if (!quiet) audit(p, name, args, { ok: true, ...target });

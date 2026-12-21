@@ -4,7 +4,7 @@
 //  1. 워크스페이스 cue_mode / cue_paused / conversation.cue_enabled 확인
 //  2. cue_usage 월 한도 검사
 //  3. 하이브리드 검색 (Pinned FAQ + KB chunks)
-//  4. LLM 호출 (gpt-4.1-nano / gpt-4o-mini)
+//  4. LLM 호출 (게이트웨이 — 모델은 services/llm.js PURPOSES)
 //  5. 방·워크스페이스 답변 방식(services/cueReplyMode) + 민감 키워드 → Auto/Draft 분기
 //  6. Message 생성 (is_ai=true) + cue_usage 집계 + 감사 로그
 
@@ -19,8 +19,8 @@ const { createAuditLog } = require('../middleware/audit');
 const kbService = require('./kb_service');
 const { normalizeHandoffReason, emitCueHandoff } = require('./cueHandoff');
 
-const MODEL_NANO = 'gpt-4.1-nano';
-const MODEL_MINI = 'gpt-4o-mini';
+// 2026-12-21 gpt-4o-mini → gpt-6-luna (OpenAI 종료 2027-01-14). 옛 MODEL_NANO(gpt-4.1-nano, 2026-10-23 종료)는 쓰는 곳이 없어 지웠다.
+const MODEL_MINI = 'gpt-6-luna';
 
 // 비용 단가표 — services/llmPricing.js 한 곳(실비 장부 ai_usage_daily·일일 브레이크와 같은 표). 여기서는 다시 내보내기만.
 //   ★ 여기에 없는 모델을 쓰면 원장이 거짓이 된다 — 아래 recordUsage 참조.

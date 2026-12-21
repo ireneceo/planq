@@ -21,8 +21,18 @@ from openai import AsyncOpenAI
 logger = logging.getLogger('q-note.llm')
 
 LLM_PROVIDER = os.getenv('LLM_PROVIDER', 'openai')
-LLM_MODEL = os.getenv('LLM_MODEL', 'gpt-4.1-nano')           # 실시간 정제 (속도 우선)
-LLM_MODEL_ANSWER = os.getenv('LLM_MODEL_ANSWER', 'gpt-4o-mini')  # 답변 생성 (품질 우선)
+# 2026-12-21 옛 gpt-4.1-nano(2026-10-23 종료)·gpt-4o-mini(2027-01-14 종료) → gpt-6-luna (Irene «권고대로» · docs/OPENAI_MODEL_RETIREMENT_2027-01.md).
+#   gpt-6 계열 호출 조건(reasoning_effort none 등)은 services/ai_usage._adapt_model_params 가 붙인다.
+#   운영 .env 에 옛 이름(LLM_MODEL=gpt-4o-mini)이 남아 있어도 꺼진 모델은 쓰지 않는다 — 배포 때 .env 를 손으로 고치는 단계가 없다.
+_RETIRED_MODELS = {'gpt-4o', 'gpt-4o-mini', 'gpt-4.1', 'gpt-4.1-mini', 'gpt-4.1-nano'}
+def _model_env(name: str, default: str) -> str:
+  v = (os.getenv(name) or '').strip() or default
+  if v in _RETIRED_MODELS:
+    logger.warning(f'[llm] {name}={v} 는 OpenAI 종료 모델 — {default} 로 대신 쓴다(.env 에서 지울 것)')
+    return default
+  return v
+LLM_MODEL = _model_env('LLM_MODEL', 'gpt-6-luna')                # 실시간 정제 (속도 우선)
+LLM_MODEL_ANSWER = _model_env('LLM_MODEL_ANSWER', 'gpt-6-luna')  # 답변 생성 (품질 우선)
 OPENAI_API_KEY = os.getenv('OPENAI_API_KEY', '')
 
 _client: Optional[AsyncOpenAI] = None
@@ -862,7 +872,7 @@ async def llm_match_question(
   try:
     client = get_client()
     resp = await client.chat.completions.create(
-      model=LLM_MODEL,  # gpt-4.1-nano
+      model=LLM_MODEL,  # 실시간 모델(속도 우선)
       messages=[
         {'role': 'system', 'content': QA_MATCH_SYSTEM},
         {'role': 'user', 'content': user_msg},
@@ -884,7 +894,7 @@ async def llm_match_question(
 
 
 async def detect_question_fast(text: str, language: Optional[str] = None) -> bool:
-  """초경량 질문 판정. gpt-4.1-nano + 20 토큰.
+  """초경량 질문 판정. 실시간 모델(LLM_MODEL) + 20 토큰.
   Returns: True if likely question. 실패 시 False (보수적)."""
   if not text or not text.strip():
     return False
@@ -892,7 +902,7 @@ async def detect_question_fast(text: str, language: Optional[str] = None) -> boo
   try:
     client = get_client()
     resp = await client.chat.completions.create(
-      model=LLM_MODEL,  # gpt-4.1-nano
+      model=LLM_MODEL,  # 실시간 모델(속도 우선)
       messages=[
         {'role': 'system', 'content': system},
         {'role': 'user', 'content': text[:500]},
@@ -1729,7 +1739,7 @@ def _enforce_length_cap(text: str, length: str) -> str:
 async def translate_text(text: str, target_language: str) -> str:
   """
   단순 번역. 답변 텍스트를 대상 언어로 번역.
-  실시간 정제(gpt-4.1-nano)로 빠르게 처리.
+  실시간 정제(LLM_MODEL)로 빠르게 처리.
   """
   if not text or not text.strip():
     return ''
@@ -1737,7 +1747,7 @@ async def translate_text(text: str, target_language: str) -> str:
   client = get_client()
   try:
     response = await client.chat.completions.create(
-      model=LLM_MODEL,  # gpt-4.1-nano — 속도 우선
+      model=LLM_MODEL,  # 실시간 모델(속도 우선)
       messages=[
         {'role': 'system', 'content': f'Translate the following text to {target_name}. Output ONLY the translation, nothing else.'},
         {'role': 'user', 'content': text},
@@ -1765,7 +1775,7 @@ async def translate_interim(text: str, target_language: str) -> str:
   client = get_client()
   try:
     response = await client.chat.completions.create(
-      model=LLM_MODEL,  # gpt-4.1-nano
+      model=LLM_MODEL,  # 실시간 모델(속도 우선)
       messages=[
         {'role': 'system', 'content': (
           f'Translate the text to {target_name}. The text may be an unfinished sentence that is still being spoken. '

@@ -11,7 +11,7 @@ const ex = require('./task_extractor');
 const { parseChatExport } = require('./chatExportParse');
 const { recordUsage, checkUsageLimit } = require('./cue_orchestrator');
 
-const MODEL = 'gpt-4o-mini';
+const MODEL = require('./llm').modelFor('task_extract');   // 원장 라벨 = 실제 모델(ex.callLLMJson → task_extract)
 const BATCH = 60;           // 한 번에 보내는 메시지 수
 const MAX_BATCHES = 8;      // 한 번 누를 때 최대 480줄(최근 것부터)
 const MAX_BYTES = 5 * 1024 * 1024;

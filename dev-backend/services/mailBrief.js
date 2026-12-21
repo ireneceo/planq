@@ -262,6 +262,7 @@ function collectSituation(thread, messages, message) {
 //   messages 는 created_at 을 가진 행이어야 한다(가져온 시각 — 옛 날짜 메일이 늦게 들어와도 잡힌다).
 // 요약 지시문 판 — 판이 바뀌면 저장본을 다시 만든다(2026-11-18 «내용 요약» 판: 옛 판은 «보냈다» 만 적은 두루뭉술한 요약).
 //   @3 (2026-11-24): 받은 질문 메일의 할 일을 «없음 — 답변을 기다림» 으로 뒤집던 것 — 마지막 메일 방향·답장 필요를 넘기고 안전망.
+//   ※ 꼬리표 앞부분은 옛 모델 이름이지만 «지시문 판» 표지다 — 2026-12-21 모델을 gpt-6-luna 로 바꿀 때 일부러 그대로 뒀다(바꾸면 저장된 요약 전부를 다시 만든다).
 const SUMMARY_MODEL_TAG = 'gpt-4o-mini@3';
 function savedSummaryFresh(thread, messages) {
   if (!thread.ai_summary || !thread.ai_summary_at) return false;

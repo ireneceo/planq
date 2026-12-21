@@ -24,6 +24,8 @@ const { currentOwner, markBudgetBlocked, inRequest } = require('./aiUsageContext
 //   ※ 아래 값은 **옛 호출부의 실제 값과 1:1** 이다 (게이트웨이 이관은 동작 무변경 리팩터 — Fable D-1).
 //     레지스트리가 실제와 다르면 그건 문서가 아니라 거짓말이다. 값을 바꾸려면 여기서 의도적으로 바꾼다.
 const PURPOSES = {
+  // ★ 2026-12-21 옛 gpt-4o-mini(24 용도)·gpt-4.1-mini(bizreg_read·kb_help) → gpt-6-luna (OpenAI 2027-01-14 종료 · Irene «권고대로» ·
+  //   docs/OPENAI_MODEL_RETIREMENT_2027-01.md). 아래 주석의 «4o-mini»·«4.1-mini» 실측은 그때 모델 기준 기록이다.
   // ── Cue 답변 계열 — gpt-5.1 (2026-09-03, Irene 결정) ──────────────────────
   //   Irene: "cue가 너무 성능이 낮아 … 딴 소리 하거나 도움 안되면 안되거든."
   //   같은 프롬프트·같은 질문("plesk용")으로 A/B 실측한 결과가 근거다:
@@ -39,14 +41,14 @@ const PURPOSES = {
   //     거면 modelCaps 에 그 조합을 먼저 기록할 것.
   cue_reply:      { model: 'gpt-5.1', temperature: 0.3, maxTokens: 1500, timeoutMs: 45_000, maxInputChars: 24_000 },
   cue_task:       { model: 'gpt-5.1', temperature: 0.3, maxTokens: 2400, timeoutMs: 45_000, maxInputChars: 32_000 },
-  task_extract:   { model: 'gpt-4o-mini', temperature: 0.1, maxTokens: 1500, timeoutMs: 45_000, maxInputChars: 32_000 },
+  task_extract:   { model: 'gpt-6-luna', temperature: 0.1, maxTokens: 1500, timeoutMs: 45_000, maxInputChars: 32_000 },
   // Q sale 문의 추출 — 전화 메모·메일 본문 한 덩어리에서 이름·회사·연락처를 **뽑기만** 한다.
   //   생성이 아니라 추출이라 temperature 0, 출력이 짧다(필드 6개 + 한 줄 요약). 입력 캡은 긴 메일 본문 기준.
-  sale_extract:   { model: 'gpt-4o-mini', temperature: 0, maxTokens: 500, timeoutMs: 30_000, maxInputChars: 12_000 },
-  task_plan:      { model: 'gpt-4o-mini', temperature: 0.2, maxTokens: 2000, timeoutMs: 45_000, maxInputChars: 16_000 },
+  sale_extract:   { model: 'gpt-6-luna', temperature: 0, maxTokens: 500, timeoutMs: 30_000, maxInputChars: 12_000 },
+  task_plan:      { model: 'gpt-6-luna', temperature: 0.2, maxTokens: 2000, timeoutMs: 45_000, maxInputChars: 16_000 },
   // 2026-10-12 — Cue 바에 업무를 8개 넘게 나열하면 2,000토큰에서 JSON 이 잘려 전량 유실됐다(422).
   //   같은 분해에 출력 상한만 넓힌다(상한은 천장 — 짧은 답의 비용은 그대로). aiTaskPlanner 가 나열 수로 고른다.
-  task_plan_list: { model: 'gpt-4o-mini', temperature: 0.2, maxTokens: 8000, timeoutMs: 90_000, maxInputChars: 16_000 },
+  task_plan_list: { model: 'gpt-6-luna', temperature: 0.2, maxTokens: 8000, timeoutMs: 90_000, maxInputChars: 16_000 },
   // 2026-11-16 — 프로젝트 «전체 업무 일정» 만들기(프로젝트 화면 AI 업무추가, 나열·재생성 지시 없음).
   //   Irene «너무 조금 생성돼 … 체계적인 제대로 된 프로페셔널한 일정». 4o-mini 는 5~15 범위 하단(6~9건)으로 몰리고
   //   단계 구조·기간 배치를 지키지 못했다. Cue 답·문서 수정처럼 판단 품질이 곧 기능인 곳이라 gpt-5.1.
@@ -57,28 +59,28 @@ const PURPOSES = {
   //   잘린 JSON 은 parse 실패로 **전량 유실**된다(부분 복구 경로가 없다). 12,000 은
   //   4o-mini 출력 상한(16,384) 안에서 그 최악을 담는 값이다. 지침이 길어 90초로는
   //   모자랄 수 있어 timeout 도 함께 올린다.
-  routine_plan:   { model: 'gpt-4o-mini', temperature: 0.2, maxTokens: 12_000, timeoutMs: 120_000, maxInputChars: 24_000 },
+  routine_plan:   { model: 'gpt-6-luna', temperature: 0.2, maxTokens: 12_000, timeoutMs: 120_000, maxInputChars: 24_000 },
   // Cue 학습 — 고객방 초안 고침 묶음(주 1회·워크스페이스당 1회) → «답장 방식» 제안 카드 최대 3장(services/cueReplyStyleLearn)
-  cue_learn:      { model: 'gpt-4o-mini', temperature: 0.2, maxTokens: 900,  timeoutMs: 45_000, maxInputChars: 14_000 },
-  task_estimate:  { model: 'gpt-4o-mini', temperature: 0.2, maxTokens: 100,  timeoutMs: 20_000, maxInputChars: 12_000 },
-  mail_reply:     { model: 'gpt-4o-mini', temperature: 0.3, maxTokens: 800,  timeoutMs: 45_000, maxInputChars: 24_000 },
+  cue_learn:      { model: 'gpt-6-luna', temperature: 0.2, maxTokens: 900,  timeoutMs: 45_000, maxInputChars: 14_000 },
+  task_estimate:  { model: 'gpt-6-luna', temperature: 0.2, maxTokens: 100,  timeoutMs: 20_000, maxInputChars: 12_000 },
+  mail_reply:     { model: 'gpt-6-luna', temperature: 0.3, maxTokens: 800,  timeoutMs: 45_000, maxInputChars: 24_000 },
   // 플랫폼 관리자 피드백·문의 답변 초안(services/adminReplyDraft) — 저장·발송 없음, 비용은 플랫폼 몫
   //   2026-11-02 gpt-4o-mini → gpt-5.1: mini 는 관리자 지시(«보완했으니 확인해 보라고»)를 무시하고 접수 때 조사(«기능 없음»)를
   //   매번 같은 말로 따랐다(Irene «내가 입력한 거 참고도 안 하고 멋대로 같은 말»). 관리자 전용·하루 100회 한도라 비용은 작다.
   admin_reply:    { model: 'gpt-5.1', temperature: 0.3, maxTokens: 1200, timeoutMs: 45_000, maxInputChars: 16_000, tier: 'background' },
-  mail_summary:   { model: 'gpt-4o-mini', temperature: 0.2, maxTokens: 500,  timeoutMs: 45_000, maxInputChars: 24_000 },
+  mail_summary:   { model: 'gpt-6-luna', temperature: 0.2, maxTokens: 500,  timeoutMs: 45_000, maxInputChars: 24_000 },
   // Q sale 히스토리 요약 (docs/Q_SALE_DESIGN.md §10) — 입력은 타임라인 전 채널이고 출력은
   //   문장마다 **근거 인덱스(refs)** 를 단 JSON 이다. 근거를 요구하면 답이 길어지므로 mail_summary 보다 넉넉히.
   //   입력 상한은 설계의 capText(8000자)보다 크게 둔다 — 자르는 책임은 생성기(saleSummary)가 지고,
   //   게이트웨이 상한에서 **꼬리가 조용히 잘리면** 최근 접점이 사라진 요약이 나온다.
-  sale_summary:   { model: 'gpt-4o-mini', temperature: 0.2, maxTokens: 1200, timeoutMs: 60_000, maxInputChars: 12_000 },
+  sale_summary:   { model: 'gpt-6-luna', temperature: 0.2, maxTokens: 1200, timeoutMs: 60_000, maxInputChars: 12_000 },
   // 명함 사진 읽기(docs/NAME_CARD_V3_STRATEGY.md 9절 결정 3) — 이미지 1장(≤1024px, detail low)에서 칸 10개만 뽑는다.
   //   추출이라 temperature 0 · 출력이 짧다. 글자 부분 상한(maxInputChars)은 callLLMImage 가 직접 본다.
-  card_read:      { model: 'gpt-4o-mini', temperature: 0, maxTokens: 400, timeoutMs: 30_000, maxInputChars: 4_000 },
+  card_read:      { model: 'gpt-6-luna', temperature: 0, maxTokens: 400, timeoutMs: 30_000, maxInputChars: 4_000 },
   // 사업자등록증 읽기(2026-10-23 Fable 설계) — 이미지 1장(≤1600px, detail high)에서 사업자 칸 6개 + 문서 종류만.
   //   모델은 실측으로 4.1-mini — 같은 합성 등록증에서 4o-mini 는 주소를 틀리고(월드컵북로→월드컵로) 입력 25,545 토큰,
   //   4.1-mini 는 정확 + 3,122 토큰(≈$0.0013/장), 4o 는 정확 + 809 토큰(≈$0.002/장).
-  bizreg_read:    { model: 'gpt-4.1-mini', temperature: 0, maxTokens: 400, timeoutMs: 45_000, maxInputChars: 4_000 },
+  bizreg_read:    { model: 'gpt-6-luna', temperature: 0, maxTokens: 400, timeoutMs: 45_000, maxInputChars: 4_000 },
   // 인사이트 글 SNS 소재(2026-10-22, docs/SNS_PUBLISH_DESIGN.md §6) — 채널 6곳 본문 + 훅 5개 + 카드 4장 문구 JSON.
   //   Irene «마케팅 탁월하게» — 회피·밋밋한 문장이 곧 결함이라 Cue 답과 같은 gpt-5.1. 출력이 길어 상한 넉넉히.
   //   비용은 플랫폼 몫(cue_usage 에 안 센다) · 관리자 perUserLimiter 가 막는다.
@@ -88,14 +90,14 @@ const PURPOSES = {
   social_draft:   { model: 'gpt-5.1', temperature: 0.6, maxTokens: 6000, timeoutMs: 120_000, maxInputChars: 20_000, tier: 'background' },
   // SNS 소재 자기검토(2026-12-13, docs/SNS_LANG_CAROUSEL_DESIGN.md §4.4) — 원문 + 초안 + 기계 위반 → 다섯 물음 판정 + 고친 전체 초안. 낮은 온도.
   social_draft_check: { model: 'gpt-5.1', temperature: 0.2, maxTokens: 7000, timeoutMs: 150_000, maxInputChars: 40_000, tier: 'background' },
-  translation:    { model: 'gpt-4o-mini', temperature: 0.1, maxTokens: 2000, timeoutMs: 20_000, maxInputChars: 16_000 },
+  translation:    { model: 'gpt-6-luna', temperature: 0.1, maxTokens: 2000, timeoutMs: 20_000, maxInputChars: 16_000 },
   // 메일 본문 번역 — 채팅 한 줄과 달리 수천 자다. 20초/2000토큰이면 JSON 이 중간에서 잘려
   // 재시도까지 겹쳐 2분 대기 후 실패했다(#197). 다른 mail_* 와 같은 45초로 정렬.
-  translation_long: { model: 'gpt-4o-mini', temperature: 0.1, maxTokens: 4000, timeoutMs: 45_000, maxInputChars: 24_000 },
-  kb_extract:     { model: 'gpt-4o-mini', temperature: 0.1, maxTokens: 4000, timeoutMs: 45_000, maxInputChars: 32_000, tier: 'background' },
+  translation_long: { model: 'gpt-6-luna', temperature: 0.1, maxTokens: 4000, timeoutMs: 45_000, maxInputChars: 24_000 },
+  kb_extract:     { model: 'gpt-6-luna', temperature: 0.1, maxTokens: 4000, timeoutMs: 45_000, maxInputChars: 32_000, tier: 'background' },
   // kb_tags — 옛 호출부는 temperature 를 아예 안 줬다(= API 기본 1.0). 키워드 추출에 1.0 은 실수에 가깝다
   //   (같은 문서에서 매번 다른 태그가 나온다). **의도적으로** 0.3 으로 낮춘다 — 이 한 줄만 1:1 이 아니다.
-  kb_tags:        { model: 'gpt-4o-mini', temperature: 0.3, maxTokens: 200,  timeoutMs: 45_000, maxInputChars: 8_000, tier: 'background' },
+  kb_tags:        { model: 'gpt-6-luna', temperature: 0.3, maxTokens: 200,  timeoutMs: 45_000, maxInputChars: 8_000, tier: 'background' },
   // #379/Cue 확장 — 문서·파일·메일·개인일정·고객이력을 실으면 최악 컨텍스트가 ~31K chars 로
   //   32K 상한에 딱 붙는다. 상한에 걸리면 **꼬리(KB 블록)부터 조용히 잘려** 답이 나빠지는데
   //   어디서 잘렸는지 화면에 안 나온다. 여유를 준다(호출당 비용 증가는 $0.001 미만).
@@ -104,28 +106,28 @@ const PURPOSES = {
   // kb_help — 제품 사용법 안내(Q helper 모드·/help-public 게스트·고객지원방 Q helper)만. 도구·내 데이터 없이 도움말 문서로 답한다.
   //   2026-12-05 Fable 판정(docs/AI_COST_AUDIT_2026-12-05.md §11) + 20문항 비교: 4.1-mini 가 5.1 과 같은 수준(틀린 문항은 둘 다 검색 탓) · 원가 약 −70%.
   //   Cue 모드(내 데이터·작업)는 kb_answer(5.1) 그대로 — 4.1-mini 오답 실측. 되돌리기: LLM_MODEL_KB_HELP=gpt-5.1
-  kb_help:        { model: 'gpt-4.1-mini', temperature: 0.2, maxTokens: 2000, timeoutMs: 45_000, maxInputChars: 40_000 },
+  kb_help:        { model: 'gpt-6-luna', temperature: 0.2, maxTokens: 2000, timeoutMs: 45_000, maxInputChars: 40_000 },
   // 문서 AI 수정(docs/DOC_AI_EDIT_DESIGN.md) — 칸 목록을 읽고 «어느 칸을 어떻게» 만 JSON 으로 낸다.
   //   «소고기 가격» 처럼 표의 행·열머리를 맞춰 칸을 골라야 해 판단이 필요하다 → 답변 계열과 같은 모델.
   //   출력은 바뀐 칸만이라 짧지만, 문서 전체 칸을 바꾸는 지시(번역·높임말)를 대비해 상한을 넉넉히.
   //   ★ 입력 상한에서 꼬리가 잘리면 뒤쪽 칸이 «바꿀 곳 없음» 으로 조용히 빠진다 — 라우트가 이 상한 전에 400 으로 막는다(DOC_TEXT_CAP).
   doc_edit:       { model: 'gpt-5.1', temperature: 0.2, maxTokens: 12_000, timeoutMs: 120_000, maxInputChars: 90_000 },
-  docs_generate:  { model: 'gpt-4o-mini', temperature: 0.4, maxTokens: 3000, timeoutMs: 90_000, maxInputChars: 24_000 },
+  docs_generate:  { model: 'gpt-6-luna', temperature: 0.4, maxTokens: 3000, timeoutMs: 90_000, maxInputChars: 24_000 },
   // brief — 옛 호출부가 자료를 100,000자까지 보냈다(자료 여러 건을 합쳐 요약하는 기능). 상한을 그 아래로
   //   내리면 요약이 조용히 일부 자료를 빠뜨린다. 옛 값을 존중하되 천장은 둔다.
-  brief:          { model: 'gpt-4o-mini', temperature: 0.2, maxTokens: 4000, timeoutMs: 45_000, maxInputChars: 110_000 },
+  brief:          { model: 'gpt-6-luna', temperature: 0.2, maxTokens: 4000, timeoutMs: 45_000, maxInputChars: 110_000 },
   // report — 옛 호출부가 데이터를 40,000자로 잘라 보냈다. 게이트웨이 상한을 그보다 낮추면 리포트가
   //   조용히 짧아진다(동작 변경). 옛 값을 그대로 존중한다.
-  report:         { model: 'gpt-4o-mini', temperature: 0.3, maxTokens: 1200, timeoutMs: 45_000, maxInputChars: 44_000, tier: 'background' },
-  wiki_cluster:   { model: 'gpt-4o-mini', temperature: 0.3, maxTokens: 1500, timeoutMs: 45_000, maxInputChars: 24_000, tier: 'background' },
-  template:       { model: 'gpt-4o-mini', temperature: 0.2, maxTokens: 1500, timeoutMs: 45_000, maxInputChars: 16_000 },
+  report:         { model: 'gpt-6-luna', temperature: 0.3, maxTokens: 1200, timeoutMs: 45_000, maxInputChars: 44_000, tier: 'background' },
+  wiki_cluster:   { model: 'gpt-6-luna', temperature: 0.3, maxTokens: 1500, timeoutMs: 45_000, maxInputChars: 24_000, tier: 'background' },
+  template:       { model: 'gpt-6-luna', temperature: 0.2, maxTokens: 1500, timeoutMs: 45_000, maxInputChars: 16_000 },
   // 급여(docs/PAYROLL_DESIGN.md §7) — 항목 틀 제안(사람·금액 안 보냄) · PDF 대장 → 표(주민번호·계좌 모양을 가린 본문만)
-  payroll_preset: { model: 'gpt-4o-mini', temperature: 0.2, maxTokens: 1500, timeoutMs: 45_000, maxInputChars: 4_000 },
-  payroll_extract: { model: 'gpt-4o-mini', temperature: 0, maxTokens: 8000, timeoutMs: 90_000, maxInputChars: 32_000 },
+  payroll_preset: { model: 'gpt-6-luna', temperature: 0.2, maxTokens: 1500, timeoutMs: 45_000, maxInputChars: 4_000 },
+  payroll_extract: { model: 'gpt-6-luna', temperature: 0, maxTokens: 8000, timeoutMs: 90_000, maxInputChars: 32_000 },
   // invoice_draft — 청구서 AI 작성(services/invoiceExtract.js). 등록이 없어 generic(출력 800·입력 16,000자)으로 떨어지고 있었다 —
   //   재료는 24,000자 + 지시 ~1,500자까지, 품목 30줄 JSON 은 800 토큰을 넘을 수 있다. 모델은 그대로(금액 뽑기 상향은 일치율 시험 뒤).
-  invoice_draft:  { model: 'gpt-4o-mini', temperature: 0, maxTokens: 4000, timeoutMs: 60_000, maxInputChars: 28_000 },
-  generic:        { model: 'gpt-4o-mini', temperature: 0.3, maxTokens: 800,  timeoutMs: 45_000, maxInputChars: 16_000 },
+  invoice_draft:  { model: 'gpt-6-luna', temperature: 0, maxTokens: 4000, timeoutMs: 60_000, maxInputChars: 28_000 },
+  generic:        { model: 'gpt-6-luna', temperature: 0.3, maxTokens: 800,  timeoutMs: 45_000, maxInputChars: 16_000 },
 };
 
 const EMBED_MODEL = process.env.EMBED_MODEL || 'text-embedding-3-small';
@@ -147,6 +149,8 @@ const EMBED_MAX_CHARS = 8_000;
 //     (memory: feedback_column_reference_must_exist — 없는 것을 참조하면 조용히 죽는다)
 //
 //   판정은 접두어로 한다. 새 모델이 나와도 계열이 같으면 자동으로 맞고, 예외만 EXCEPTIONS 에 적는다.
+// OpenAI 종료 모델 — env 덮어쓰기로도 쓰지 않는다(resolve). 4.1-nano 는 2026-10-23, 나머지는 2027-01-14 종료.
+const RETIRED_MODELS = new Set(['gpt-4o', 'gpt-4o-mini', 'gpt-4.1', 'gpt-4.1-mini', 'gpt-4.1-nano']);
 const MODEL_EXCEPTIONS = {
   // 모델명: { maxTokensParam, temperature: true(자유) | false(기본값만) }
 };
@@ -184,7 +188,9 @@ function isEnabled() { return !!OPENAI_API_KEY; }
 
 function resolve(purpose, opts = {}) {
   const base = PURPOSES[purpose] || PURPOSES.generic;
-  const envModel = process.env[`LLM_MODEL_${String(purpose).toUpperCase()}`];
+  let envModel = process.env[`LLM_MODEL_${String(purpose).toUpperCase()}`];
+  // OpenAI 가 끈 모델이 env 에 남아 있으면 쓰지 않는다(2026-12-21 — 404 → 조용한 fallback 이 된다). 기본값으로.
+  if (envModel && RETIRED_MODELS.has(envModel)) envModel = null;
   return {
     model: opts.model || envModel || base.model,
     temperature: opts.temperature ?? base.temperature,

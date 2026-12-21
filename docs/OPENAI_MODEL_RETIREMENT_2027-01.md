@@ -48,3 +48,11 @@ gpt-4.1-mini 대상(kb_help 5회) $0.0057 → luna $0.0015.
 | 질문 판정 | 0.8s yes | 0.9s yes | 0.7s | 1.0s |
 | 메일 답장 초안 | 1.5s | 1.1s · 날짜 약속 없음 | 1.7s | 1.1s |
 | 사업자등록증 읽기(이미지) | 4.1-mini 3.2s · 입력 3130 | 2.1s · 입력 2331 · 칸 모두 맞음 | | |
+
+## 6. 교체 (2026-12-21 · Irene «권고대로» ①)
+- 바꾼 것: llm.js PURPOSES gpt-4o-mini 24 + gpt-4.1-mini 2 → gpt-6-luna · cue_orchestrator MODEL_MINI(MODEL_NANO 지움) · 원장 라벨(task_extractor·chatFileExtract = 게이트웨이 해석값 · agent/execute) · q-note 기본값 · dev q-note .env.
+- **꺼진 모델 이름이 env 에 남아도 안 쓴다** — Node `resolve`(RETIRED_MODELS) · q-note `_model_env`(경고 로그 후 기본값). 운영 q-note `.env` `LLM_MODEL=gpt-4o-mini` 는 배포만으로 gpt-6-luna 가 된다(지워도 됨).
+- 일부러 그대로: mailBrief 요약 꼬리표 `gpt-4o-mini@3`(지시문 판 표지 — 바꾸면 저장 요약 전부 재생성) · 단가표 옛 모델 행(지난 원장 계산용).
+- 검증(dev 실호출): 용도 26건 답 옴(fallback 0) · 번역·메일 답장·스레드 요약·할 일 추출(라벨 gpt-6-luna)·실비 장부·Cue 원장 · 사업자등록증 읽기 luna = 4.1-mini 같은 값(글자 없는 그림 거절) · Q Note 정제/번역·빠른 질문 판정·번역·말하는 중 번역·요약(«3만 2천» 보존)·노트에게 묻기·답변 생성.
+- 질문 판정이 더 엄격해짐(80발화 27 → 16·15·16) — Fable verify PASS(기준대로가 된 것) · 기준 구멍(한국어 예/아니오 질문)은 별도 설계.
+- 남은 것: gpt-5.1 → 2027-04-01 종료(대체 gpt-6.2-sol) · 시험 스크립트 multilang_bench/tts.py gpt-4o-mini-tts 1/6 종료(운영 경로 아님).

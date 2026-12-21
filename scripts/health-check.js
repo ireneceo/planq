@@ -339,15 +339,20 @@ function defineInfraTests() {
     const { PRICING } = require(path.join(root, 'dev-backend/services/llmPricing.js'));
     const used = new Set();
     const llmSrc = fs.readFileSync(path.join(root, 'dev-backend/services/llm.js'), 'utf8');
-    for (const m of llmSrc.matchAll(/\bmodel:\s*'([^']+)'/g)) used.add(m[1]);
+    let reads = 0;   // 읽은 자리 수 — 모델 종류는 적어도(2026-12-21 gpt-6-luna 하나로 모음) 자리 수가 줄면 읽는 식이 낡은 것
+    for (const m of llmSrc.matchAll(/\bmodel:\s*'([^']+)'/g)) { used.add(m[1]); reads++; }
     const em = llmSrc.match(/EMBED_MODEL\s*=\s*process\.env\.EMBED_MODEL\s*\|\|\s*'([^']+)'/);
     if (!em) throw new Error('llm.js EMBED_MODEL 기본값을 못 읽음 — 이 검사를 고칠 것');
     used.add(em[1]);
     for (const f of ['q-note/services/llm_service.py', 'q-note/services/embedding_service.py']) {
       const src = fs.readFileSync(path.join(root, f), 'utf8');
-      for (const m of src.matchAll(/os\.getenv\('(?:LLM_MODEL(?:_[A-Z_]+)?|EMBED_MODEL)',\s*'([^']+)'\)/g)) used.add(m[1]);
+      // os.getenv('LLM_MODEL', '…') 와 _model_env('LLM_MODEL', '…')(꺼진 모델 이름 거르기, 2026-12-21) 둘 다
+      let qn = 0;
+      for (const m of src.matchAll(/(?:os\.getenv|_model_env)\('(?:LLM_MODEL(?:_[A-Z_]+)?|EMBED_MODEL)',\s*'([^']+)'\)/g)) { used.add(m[1]); qn++; }
+      if (!qn) throw new Error(`${f} 에서 모델 기본값을 못 읽음 — 읽는 식이 낡았다`);
+      reads += qn;
     }
-    if (used.size < 4) throw new Error(`모델을 ${used.size}개밖에 못 읽음 — 읽는 식이 낡았다`);
+    if (reads < 20) throw new Error(`모델 자리를 ${reads}곳밖에 못 읽음 — 읽는 식이 낡았다`);
     const missing = [...used].filter((m) => !Object.prototype.hasOwnProperty.call(PRICING, m));
     if (missing.length) throw new Error(`단가표에 없음: ${missing.join(', ')} — dev-backend/services/llmPricing.js 에 추가`);
     return true;
