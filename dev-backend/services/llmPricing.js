@@ -14,6 +14,8 @@ const PRICING = {
   // Cue 답변 계열 (2026-09-03 승격). 4o-mini 대비 입력 8.3배 · 출력 16.7배.
   'gpt-5.1': { input: 1.25, output: 10.00, cachedInput: 0.125 },
   'gpt-5.2': { input: 1.75, output: 14.00, cachedInput: 0.175 },
+  // gpt-4o·4o-mini·4.1·4.1-mini 종료(2027-01-14)의 공식 대체 — 2026-12-21 developers.openai.com/api/docs/pricing 확인(Standard · 짧은 문맥)
+  'gpt-6-luna': { input: 0.10, output: 0.50, cachedInput: 0.01 },
   // 임베딩 — 출력 토큰 없음
   'text-embedding-3-small': { input: 0.02, output: 0 },
 };

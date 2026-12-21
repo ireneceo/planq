@@ -153,6 +153,11 @@ const MODEL_EXCEPTIONS = {
 function modelCaps(model) {
   const m = String(model || '');
   if (MODEL_EXCEPTIONS[m]) return MODEL_EXCEPTIONS[m];
+  // gpt-6 계열 (2026-12-21 실측 gpt-6-luna · gpt-4o/4.1 계열 종료 2027-01-14 의 공식 대체) —
+  //   max_tokens ❌ · 기본 추론(medium)이라 «Apple» 한 단어에 추론 73토큰 → 짧은 상한이면 본문 0자.
+  //   reasoning_effort 'none' 이면 추론 0 · temperature 0~0.6 받음(none 이 아니면 temperature 는 1 만 → 400).
+  //   'minimal' 은 거절(400). 그래서 이 계열은 늘 'none' 을 보내고 temperature 를 같이 보낸다(옛 4o-mini 와 같은 «추론 없는» 동작).
+  if (/^gpt-6/.test(m)) return { maxTokensParam: 'max_completion_tokens', temperature: true, reasoningEffort: 'none', longCache: false };
   // gpt-5 계열 · o 시리즈(추론 모델) — 토큰 상한 파라미터 이름이 다르다
   const isNewGen = /^(gpt-5|o[1-9])/.test(m);
   if (!isNewGen) return { maxTokensParam: 'max_tokens', temperature: true };
@@ -272,6 +277,7 @@ async function callLLM({ purpose = 'generic', messages, json = false, tools = nu
           // ★ 파라미터 이름·지원 여부는 모델마다 다르다 (modelCaps). 틀리면 400 → 조용한 fallback.
           ...(caps.temperature ? { temperature: cfg.temperature } : {}),
           [caps.maxTokensParam]: cfg.maxTokens,
+          ...(caps.reasoningEffort ? { reasoning_effort: caps.reasoningEffort } : {}),
           ...(json ? { response_format: { type: 'json_object' } } : {}),
           ...(tools && tools.length ? { tools, ...(toolChoice ? { tool_choice: toolChoice } : {}) } : {}),
           // 프롬프트 캐시 — 같은 앞부분(고정 지시문 + 도구 목록)을 쓰는 호출을 한 키로 묶는다. 캐시 적중분은 입력 단가 1/10.

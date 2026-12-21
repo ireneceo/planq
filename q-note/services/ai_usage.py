@@ -134,6 +134,22 @@ def _ensure_loop():
       pass  # 이벤트 루프 밖(스크립트) — 다음 호출 때 다시 시도
 
 
+def _adapt_model_params(model: str, kwargs: dict) -> None:
+  """모델 계열마다 받는 파라미터가 다르다 — Node 게이트웨이(dev-backend/services/llm.js modelCaps)와 같은 규칙.
+
+  gpt-6 계열(2026-12-21 실측 gpt-6-luna — gpt-4o·4.1 계열 종료 2027-01-14 의 공식 대체):
+    max_tokens ❌ → max_completion_tokens · 기본이 추론(medium)이라 짧은 상한(질문 판정 20토큰)이면 본문 0자 →
+    reasoning_effort 'none'(추론 0 · temperature 0 허용). SDK 1.54 는 reasoning_effort 인자가 없어 extra_body 로 싣는다.
+  """
+  if not model.startswith('gpt-6'):
+    return
+  if 'max_tokens' in kwargs and 'max_completion_tokens' not in kwargs:
+    kwargs['max_completion_tokens'] = kwargs.pop('max_tokens')
+  extra = dict(kwargs.get('extra_body') or {})
+  extra.setdefault('reasoning_effort', 'none')
+  kwargs['extra_body'] = extra
+
+
 def wrap_client(client):
   """AsyncOpenAI 클라이언트의 chat.completions.create · embeddings.create 를 한 번 감싼다(멱등)."""
   if getattr(client, '_planq_usage_wrapped', False):
@@ -147,6 +163,8 @@ def wrap_client(client):
       if _hard_blocked:
         _add(purpose, model, blocked=1)
         raise AIBudgetBlocked('ai_daily_hard_limit')
+      if kind == 'chat':
+        _adapt_model_params(model, kwargs)
       resp = await orig(*args, **kwargs)
       if kwargs.get('stream'):
         _add(purpose, model, calls=1)   # 흘려 받기는 usage 가 조각 끝에 온다 — 지금 Q note 에는 없다. 횟수만.
