@@ -1,5 +1,6 @@
 # PlanQ - 개발 진행 현황
 
+> **최종 업데이트:** 2026-12-21 ([Opus] Opus 5.5, 방 3f370d54 · 개발완료) — 12/20 밤~12/21 작업 기록(OpenAI 옛 모델 → gpt-6-luna 4c5f6b0fb Fable verify PASS · 세팅 초안 1/2·2/2 a456370f4·0fd32e9ed·6d8c8d24f Fable PASS · 상단 높이·집중 보기 C1~C6 6d12f63ad Fable ux · 업무 산출물 링크 2ee0307e8 Fable PASS · 권한·Q mail 공용 메일함 담당 c900cca55·4b73b90d8 Fable · 데스크탑 앱 Ctrl+1~9 f455a35b7 · 보안 점검 amxwq35zo55 1~6 · 정리 점검 amxwo9ctp1a 1~15 · 메일 AI 답장 링크 db35ace68 · 맥 앱 1.2.2 공개 · 광고 측정 B1) · 운영 반영: 다음 배포 때(**1/14 전 필수 — AI 모델**)
 > **최종 업데이트:** 2026-12-20 ([Opus] Opus 5.5, 방 3b9097e1 · 정기 점검 12/21 00:15 개발완료) — 12/19 밤~12/20 작업 기록(오너 내려놓기·소유권 넘기기 c315f4d5c D64 Fable PASS · 사이드바 서랍 간격 efd9a7fdf · 리퍼럴 회귀·표시 4b086b0d3·ee6ffe382 · WhatsApp 양식 심사 신청 330e25b36 · Cue 에이전트 3·4·5단계 main 합침(꺼진 채) Fable PASS · Cue 품질 검증 1~3단계(불합격 FAIL 3·누수 0) · Cue 맡긴 업무 진행 못함 안내 6553c4814 D67 Fable PASS · Facebook publish_video 제거 ee89253bc Fable PASS · 상황판 열쇠 넣기 안내 a7c4314bd) · Q위키 1곳(멤버 메뉴 권한 — 오너 내려놓기·소유권 넘기기) · 운영 반영: 다음 배포 때
 > **최종 업데이트:** 2026-12-19 ([Opus] Opus 5.5, 방 b7c8b9b5 · 개발완료 20:xx) — 12/19 낮~밤 작업 기록(업무 목록 «요청 확인» 체크·행에서 확인요청·진행 없이 확인요청 590034fd4 D63 · 메일함 «볼 수 있는 사람»·플랫폼 관리자 역할 내림 fb1960057~4b637511e Fable 4차 · 메신저 알림 크레딧 S1·S2 Fable PASS · SNS 자동 운영 S1~S4 Fable PASS · 이어지는 업무(바통) 1차 Fable PASS · AI 앱 새 메일 보내기 Fable PASS · 사이드바 빠른 이동 · 사용 통계 탭·범위 · Q talk 날짜 구분선·밴드2 접기 · Q bill 분할 연체 · 유튜브 한도 재시도 · 약관 알림 크레딧 조항) · Q위키 1곳(확인 요청 — 목록에서 바로) · 운영 반영: 다음 배포 때
 > **최종 업데이트:** 2026-12-19 ([Opus] Opus 5.5, 방 bf8fd3e7 · 정기 점검 12/19 00:15 개발완료) — 12/17 밤~12/18 작업 기록(문의 답변 고객에게 «PlanQ» 로만 a79487c1d · 결제 안내 띠 화살표 두 번 a17c98057 · 앱 구독 상태 항목 누름 안내창 b94727db3 · 좌측 메뉴 즐겨찾기 줄 검토 문서 fc0d0054d(답 기다림)) · 운영 반영: 다음 배포 때
@@ -159,6 +160,27 @@
 > 오전([Opus] Opus 5.5, 1M): **운영 배포 6회(v1.61.0 ~ v1.63.5).**
 > 게스트 진입(P0·A·B) · 이미지 보안 2a·2b(0~2단계) · 감사 1~3순위(328→98) · PDF 이미지 · **남의 워크스페이스에 쓰던 권한 결함 3건**.
 > ★ v1.63.3 의 PDF 수정이 이미지 많은 문서를 500 으로 만든 회귀를 **배포 후 운영 실측**으로 잡아 v1.63.4 로 되돌렸다.
+
+---
+
+## ✅ 완료: 2026-12-20~12-21 [Opus](+[Fable]) — OpenAI 모델 교체 · 세팅 초안 · 상단 높이·집중 보기 · 산출물 링크 · 공용 메일함 담당 · 보안·정리 점검 (기록 3f370d54 · 개발완료 12/21)
+
+### 완료된 작업
+
+| 작업 | 설명 | 상태 |
+|------|------|:----:|
+| OpenAI 옛 모델 종료 대비 | gpt-4o-mini·4.1-mini → gpt-6-luna(서버 26 용도·Cue·Q Note) · 꺼진 모델 env 무시 · gpt-6 호출 조건(reasoning none) · 질문 판정 엄격해짐 Fable verify PASS · 문서 docs/OPENAI_MODEL_RETIREMENT_2027-01.md | ✅ 완료 |
+| 워크스페이스 세팅 초안 | 1/2 서버(미리보기·적용·되돌리기 대표만) · 2/2 /setup 첫 화면 4장 — Fable PASS | ✅ 완료 |
+| 상단 높이·집중 보기 | 문서·프로젝트 머리 60 · 집중 보기 화면 전체 · 폰 프로젝트 ⋮ — Fable ux 점검 | ✅ 완료 |
+| 업무 산출물 링크 | task_output_kind_links.url · 고객 읽기 — Fable PASS | ✅ 완료 |
+| 권한·Q mail | 공용 메일함 담당 범위 · 메뉴 «없음» — Fable FAIL→고침 | ✅ 완료 |
+| 작은 기능·고침 | 데스크탑 Ctrl+1~9 · 컨펌자 칩 · 업무 후보 휴지통 · 채팅 복사 표시 · 상단 공지 한 줄 · AI 답장 링크 ws · 인증 메일 분류 · 도움말 새 글 자동 넣기 | ✅ 완료 |
+| 보안·정리 점검 | amxwq35zo55 1~6(부품 갱신·운영 열쇠 필수 등) · amxwo9ctp1a 1~15(옛 파일 정리) · amxwshl2m8c-4(백업 권한) | ✅ 완료 |
+
+### 수정된 파일 (이 방)
+- `dev-backend/services/llm.js` · `llmPricing.js` · `cue_orchestrator.js` · `task_extractor.js` · `chatFileExtract.js` · `mailBrief.js` · `agent/execute.js`
+- `q-note/services/llm_service.py` · `q-note/services/ai_usage.py` · `scripts/health-check.js`
+- `docs/OPENAI_MODEL_RETIREMENT_2027-01.md` · `docs/FABLE_GATE_QUEUE.md`
 
 ---
 
