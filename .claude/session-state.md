@@ -233,7 +233,7 @@
 - 운영(열쇠로): 실행 #1(plan) · 글 119 too-many-tools SNS 초안 101~104(lint·민감 0) · 이번 주 계획 저장(id 1 · 화 12-22 10시 영상 = 게시물 41 threads·42 instagram · 목 12-24 10시 글 = 글 119).
 - ⚠ 실수: 개발 DB 글 번호(114)로 먼저 보내 운영 글 114(agency-workflow) 링크에 too-many-tools 내용 초안 97~100 이 생김 — 품질 통과 없음이라 자동 승인·발송 안 됨. 운영 관리자 SNS 목록에서 지워야 함(열쇠로는 못 지움).
 - Fable: 102·103·104 품질 PASS(기록함) · 101 FAIL→고침(linkedin 미연결이라 재판정 미룸) · 운영 점검 B FAIL(ramp 끄고 켤 것·영상 품질 기록 길 없음·글 자리는 자동 승인 필요) → 영상 게시물 읽기 GET /posts/:id 추가(9a2bf5f9e · Fable PASS · 운영 반영: 다음 배포 때).
-- ⏸ Irene: 운영 ⑤SNS 상세에서 «처음 4주 더 많이» 끄기 → ⑤ 켜기 → «품질 통과 글 자동 승인» 켜기(확인 창). 그 뒤 목 12-24 10시 글 자리 = 게시물 103·104.
+- ✅ 12-21 운영 확인: ⑤SNS 리듬 켜짐(started_on 12-21) · 덧자리 꺼짐. ⏸ Irene: «품질 통과 글 자동 승인» 켜기 + Threads·Instagram 계정 연결·준비됨(지금 채널 전부 미연결/준비 안 됨 → 나가는 것 0). 그 뒤 목 12-24 10시 글 자리 = 게시물 103·104.
 - 다음 배포 뒤: 영상 게시물 41·42 등 GET 으로 읽어 Fable 품질 → attest(화 영상 자리). 이번 주 화 12-22 영상 자리는 빔.
 - 지울 것: 운영 SNS 초안 97~100(글 114 에 잘못 붙음 · 품질 기록 없어 안 나감).
 ### (이전) ⏸ 답 기다림: 운영 자동 운영에 상황판 열쇠 넣기 (방 881df350 · 12-20 운영 배포 확인 · act askmxvmre9i) — 열쇠 뒤: supply.js settings·inventory 로 운영 읽기 → Fable 운영 점검 → Irene 가 ①계획·⑤SNS 켜기(확인 창) → 첫 주 계획 확인. 상황판 정기 일은 서버 대기열에 넣음(12-20). Facebook 앱 자격 = 따로 카드 todomxvmrekx(SOCIAL_FACEBOOK_* 칸이 Instagram 과 별개). LinkedIn = LinkedIn 개발자 앱·Community Management 승인 전이라 자격 없음.
