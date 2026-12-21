@@ -10,6 +10,7 @@ const { successResponse, errorResponse } = require('../middleware/errorHandler')
 const { perUserLimiter } = require('../middleware/costGuard');
 const { logAudit } = require('../services/auditService');
 const S = require('../services/setupDraft');
+const { RoleError } = require('../services/memberRoles');
 
 async function adminRole(req, res) {
   const businessId = Number(req.params.businessId);
@@ -19,7 +20,8 @@ async function adminRole(req, res) {
   const isOwner = await require('../services/payrollAccess').isOwnerOf(req.user.id, businessId);
   return { businessId, isOwner };
 }
-const fail = (res, next, e) => (e instanceof S.SetupError ? errorResponse(res, e.code, e.http) : next(e));
+// 역할 사전 한도(memberRoles RoleError role_limit 409 — 역할 50개)도 그 코드 그대로 — 500 으로 떨어지면 화면이 이유를 못 말한다
+const fail = (res, next, e) => (e instanceof S.SetupError || e instanceof RoleError ? errorResponse(res, e.code, e.http) : next(e));
 
 // 신호는 기존 이름만 — 받는 화면이 이미 다시 읽는다
 async function emitEffects(req, businessId, effects) {

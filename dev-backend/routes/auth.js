@@ -194,8 +194,11 @@ const getUserWithBusiness = async (userId, opts = {}) => {
     // 워크스페이스 기능 켜기/끄기(services/modules — 메뉴가 서버 가드와 같은 값을 본다) + 급여 관리자 여부(메뉴 노출용)
     try {
       const { Business } = require('../models');
-      const bizRow = await Business.findByPk(activeWs_.business_id, { attributes: ['id', 'modules', 'permissions'] });
+      const bizRow = await Business.findByPk(activeWs_.business_id, { attributes: ['id', 'modules', 'permissions', 'setup_prompt'] });
       const mods = require('../services/modules').modulesOf(bizRow);
+      // 세팅 초안 첫 화면(/setup) 상태 — 값만 싣는다(비밀 아님). «대표 ∧ pending» 판정은 화면 utils/setupGate 한 곳
+      //   (ModeGate · 설문 창) · API 는 routes/setup_draft.js 가 대표·관리자로 다시 막는다(docs/WORKSPACE_SETUP_DRAFT_DESIGN.md §5-1)
+      userData.setup_prompt = bizRow?.setup_prompt || null;
       userData.modules = mods;
       userData.can_manage_payroll = mods.payroll
         ? await require('../services/payrollAccess').canManagePayroll(user.id, activeWs_.business_id, user.platform_role, bizRow)

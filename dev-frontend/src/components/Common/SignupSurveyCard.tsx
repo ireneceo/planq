@@ -9,7 +9,8 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
-import { apiFetch } from '../../contexts/AuthContext';
+import { apiFetch, useAuth } from '../../contexts/AuthContext';
+import { needsSetup } from '../../utils/setupGate';
 import { canPurchaseInApp } from '../../utils/purchase';
 import { mapApiError } from '../../utils/apiError';
 import CreateDrawer from './CreateDrawer';
@@ -76,9 +77,12 @@ const SignupSurveyCard: React.FC<{ businessId: number | null | undefined; varian
   }, [businessId]);
 
   useEffect(() => { void load(); }, [load]);
+  // 세팅 초안(/setup)이 남은 동안은 저절로 열지 않는다 — 열쇠도 쓰지 않고 남겨 둬 세팅을 마치고 온 대시보드에서 연다(설계 §5-1)
+  const { user } = useAuth();
+  const setupPending = needsSetup(user);
   useEffect(() => {
-    if (status?.can_answer && takeAutoOpen()) { viaRef.current = 'welcome'; setOpen(true); }
-  }, [status?.can_answer]);
+    if (status?.can_answer && !setupPending && takeAutoOpen()) { viaRef.current = 'welcome'; setOpen(true); }
+  }, [status?.can_answer, setupPending]);
 
   const togglePain = (k: string) => setPains((p) => p.includes(k) ? p.filter((x) => x !== k) : (p.length >= MAX_PAINS ? p : [...p, k]));
   const toggleTool = (k: string) => setTools((p) => p.includes(k) ? p.filter((x) => x !== k) : [...p, k]);

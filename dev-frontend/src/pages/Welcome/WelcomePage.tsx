@@ -23,6 +23,7 @@ import { purchaseCopyKeys } from '../../utils/purchase';
 import { isNativeApp } from '../../services/native';
 import { INDUSTRY_CODES } from '../../config/industries';
 import { readReferralCode, clearReferralCode, normalizeReferralCode } from '../../utils/referralCode';
+import { Page, TopBar, Brand, TopBtn } from './welcomeShell';
 
 // 새 워크스페이스 시간대 = 만드는 사람 브라우저 시간대(2026-12-08 외국인 사용성 — 전엔 늘 Asia/Seoul 이라
 //   해외 팀의 알림·근태·주간회고가 서울 시각으로 돌았다). 못 읽으면 보내지 않는다(서버 기본값).
@@ -414,28 +415,11 @@ const WelcomePage: React.FC = () => {
 
 export default WelcomePage;
 
-const Page = styled.div`
-  min-height: 100vh; background: #F8FAFC;
-  padding-top: var(--pq-safe-top, 0px);
-`;
-const TopBar = styled.div`
-  height: 60px; display: flex; align-items: center; justify-content: space-between;
-  padding: 0 20px; background: #FFFFFF; border-bottom: 1px solid #E2E8F0;
-`;
-const Brand = styled.div`
-  font-size: 1.25rem; font-weight: 800; color: #0F172A; letter-spacing: -0.3px;
-  span { color: #14B8A6; }
-`;
 const TopActions = styled.div`display: flex; align-items: center; gap: 8px;`;
 const TopLink = styled.a`
   font-size: 0.8125rem; font-weight: 600; color: #475569; text-decoration: none;
   padding: 8px 10px; border-radius: 8px; min-height: 36px; display: inline-flex; align-items: center;
   &:hover { background: #F1F5F9; }
-`;
-const TopBtn = styled.button`
-  font-size: 0.8125rem; font-weight: 600; color: #475569; background: #FFFFFF;
-  border: 1px solid #E2E8F0; border-radius: 8px; padding: 0 12px; min-height: 36px; cursor: pointer;
-  &:hover { background: #F8FAFC; }
 `;
 const Main = styled.main`
   max-width: 560px; margin: 0 auto; padding: 28px 16px calc(96px + var(--pq-safe-bottom, 0px));  /* 우하단 Q helper 단추가 마지막 버튼을 덮지 않게 */

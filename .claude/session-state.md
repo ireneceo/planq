@@ -73,7 +73,15 @@
 - 왜 묻나: 배포 절차를 바꾸는 결정(연결) 또는 검사 장치를 없애는 결정(지움).
 - 답이 오면: ① 연결 → deploy-planq.sh 의 sync-database 뒤 «운영에만 있는 컬럼·운영에 없는 모델 컬럼» 경고 한 줄(배포는 안 막음) · ② 지움 → git rm + projects.json gateFiles 에서 뺌.
 
-### 진행 중: 워크스페이스 세팅 초안 — [단계 1/2 서버 끝] 다음: 2/2 화면 (방 e26743cc · 2026-12-21 · [Opus])
+### 진행 중: 워크스페이스 세팅 초안 — [단계 2/2 화면] (방 7c3d20bf · 2026-12-21 · [Opus])
+- 2/2 화면(이 방): `/setup` 4장 `pages/Welcome/SetupDraftPage.tsx`(질문 → 미리보기 줄 체크·이름 고치기 → 적용 결과 → 다음 할 일 `SetupNextStep.tsx`) · API `setupDraftApi.ts` · 모양 `setupDraftStyles.ts` + 셸 한 벌 `welcomeShell.ts`(/welcome 과 공유).
+  판정 `utils/setupGate.needsSetup`(대표 ∧ pending ∧ 고정 탭 아님) — ModeGate 가 앱 경로면 `/setup` 으로 · `/me` 에 `setup_prompt`(값만, 판정은 화면) + normalizeUser · `/setup` 은 nonAppPath.
+  설문 창은 needsSetup 동안 자동으로 안 뜸(열쇠 보존 → 세팅 끝난 대시보드에서) · 설정 > 워크스페이스(브랜드 탭) `components/Onboarding/SetupRunsLine.tsx`(적용 기록·되돌리기 대표만·안 했으면 «세팅 초안 만들기») ·
+  4장 초대 = 기존 `inviteMembersBulk` dry_run → ConfirmDialog(보낼·안 보낼 주소 전부) → 발송 · i18n `setup` ko/en · 역할 50개 한도 409 `role_limit` 를 라우트가 그대로 넘김(전엔 500).
+  dev-login 시험 워크스페이스 목록에 `ws-kc84uh`(ws 41695 «[확인용] 세팅 초안») 추가.
+- 검증: API 실호출 17/17 + 한도 2/2(시험 스크립트는 지움) · 가드 98/99 · health 110/110 · build EXIT 0 · 크롬 3폭(390·820·1440) 폰 9·태블릿 9·데스크탑 14 실패 0. ws 41695 는 시험 뒤 pending 으로 돌려 둠.
+- Fable 완료 게이트(이 사안 3번째 호출) **PASS** — 실HTTP 59/59(권한 줄·apply 가짜 열쇠 9개 무시·되돌리기 대표만·초대 dry_run 발송 0) · 실브라우저 초대 확인창 주소 20/20 · 차단 0. 비차단 반영: 주석 사실 맞춤 · 2~50명 초대 화면에도 메일 연결 줄.
+- 남은 일(설계 §5-1 과 다름 — 다음에 할지 Irene 판단): ① [3/4] 메일 종류 짐작 장 없음(서버 `GET /setup/mail-hint`·MX 조회도 아직 없음 — 메일은 4장 설정 링크 한 줄) ② 대시보드 «준비 끝 — 만든 것 N개» 한 번 띠 없음(3장 문구로 대신) ③ «나중에» 뒤 대시보드 체크리스트 줄 없음(설정 브랜드 탭 «세팅 초안 만들기» 줄만 — 체크리스트는 2단계 설정 홈과 같이). 실제 초대 발송 끝단은 시험 워크스페이스 좌석 0 이라 못 잼(기존 invite 문 그대로).
 - Irene 12-21 «권고대로 진행» (세무 일정·수임 계약서 조항만 업계 감각으로 한 번 봐 주세요). 설계 `docs/WORKSPACE_SETUP_DRAFT_DESIGN.md`.
 - 1/2 서버(이 방): 새 표 3 + businesses.setup_prompt + 틀 seed_key(`migrate-setup-draft.js` 멱등) · 틀 15·양식 3(`seed-setup-templates.js`) · 묶음 `config/setupBundles` · 계산·적용·되돌리기 `services/setupDraft` · API `routes/setup_draft.js`(GET /setup · preview · apply · runs/:id/revert · PUT prompt — 대표·관리자, 권한·모듈 줄은 대표만) · 새 워크스페이스 setup_prompt=pending · 틀·양식 목록 추천 맨 앞 · 배포 슬롯 2줄.
 - 검증: `node dev-backend/scripts/check-setup-draft.js` 46/46(골든 5사례 · 두 번 적용 중복 0 · 되돌리기 쓰인 역할 남김 · 관리자 skipped_not_owner · 멤버·남의 곳 403 · 모르는 열쇠 무시) · 가드 98/99.

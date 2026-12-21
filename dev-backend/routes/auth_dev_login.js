@@ -32,7 +32,8 @@ const TEST_DOMAIN = '@test.planq.kr';
 // 시험 계정이 들어가도 되는 워크스페이스 — scripts/create-test-accounts.js 가 만드는 두 곳(slug).
 //   ★ dev 에서 member1·member2 는 «워프로랩»(ws 3)에도 멤버라, 멤버십만 보면 시험 계정이 그 화면을 연다.
 //   범위는 «멤버십 ∧ 시험 워크스페이스» 둘 다 본다.
-const TEST_WORKSPACE_SLUGS = ['planq-test', 'brand-partners-test'];
+// 'ws-kc84uh' = ws 41695 «[확인용] 세팅 초안»(setup_prompt pending — /setup 첫 화면 확인용 · 2026-12-21 · 시험 계정만 멤버)
+const TEST_WORKSPACE_SLUGS = ['planq-test', 'brand-partners-test', 'ws-kc84uh'];
 const DEFAULT_WS_SLUG = 'planq-test';   // 범위를 안 준 워크스페이스 역할은 여기로(옛 active 가 ws 3 인 계정이 있다)
 
 const fail = (res, status, error) => res.status(status).json({ success: false, error, message: error });
