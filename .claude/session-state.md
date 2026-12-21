@@ -11,7 +11,7 @@
 
 ## 현재 작업 상태
 ### 나중에 — SEO 재측정 · 2027-01-04 전후 · Bing «site:planq.kr» 색인 수 + ChatGPT 질문(«planq.kr 이 뭐야»·«HoneyBook alternative for agencies») 결과를 `docs/seo/SEO-AEO-GEO-CHECK-2026-12-21.md` 5절에 (방 f3b30080 · Irene 12-21 «1~2주 뒤 재측정만»)
-### 답 기다림: 저장소 맨 위 40MB 메모리 덤프(core) 지울까 (방 af4b0a72 · 2026-12-21 · [Opus] · 점검 amxwo9ctp1a-1)
+### ✅ 저장소 맨 위 40MB 메모리 덤프(core) 지움 — Irene «권고대로» (방 af4b0a72 · 2026-12-21 · [Opus] · 점검 amxwo9ctp1a-1)
 - 한 일: .gitignore 에 /core (b681e6c62) — git status 에 안 뜸. 파일은 git 밖이라 정리 안전선상 안 지움.
 - 까닭: 서버 core_pattern=core · ulimit -c unlimited 라 죽은 프로세스가 작업 폴더에 덤프를 남김(서버 설정은 솔루션 밖).
 - 답이 오면: «지운다» → rm /opt/planq/core · 확인 ls 없음.
