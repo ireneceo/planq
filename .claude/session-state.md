@@ -1,6 +1,11 @@
 - ✅ 근태 통계 달력 보기 추가 (a51561409) — 화면 시험은 공용 mem-slot 고장(19:10)으로 못 돌림
 
 ## 현재 작업 상태
+### 답 기다림: 맥 1.2.1 공개 — Codemagic 열쇠 (방 124c1e22 · 2026-12-21)
+- 무엇: 빌드 #7(6b282f6c6ab779f54a4497d7) 파일을 서버로 받으려면 `/opt/planq/secrets/codemagic.token` 필요 — 상황판 질문 askmxwob4lq(act). 따로 카드는 «재빌드» 카드와 같은 일로 막혀 질문으로 올림.
+- 답이 오면: `desktop/scripts/fetch-codemagic.sh 6b282f6c6ab779f54a4497d7 desktop/dist/mac-1.2.1 1.2.1` → `publish.sh --dry-run` → `publish.sh` → 운영 `node scripts/set-app-download-url.js --mac https://planq.kr/desktop/PlanQ-1.2.1-mac-universal.dmg`(시험 → --apply · 배포 전이면 /tmp 복사) → 배포 끝났으면 위키 seed + fb#481 답장(`docs/feedback/fb481-replies.json`, 운영 feedback-reply.js 시험 → --apply).
+### 나중에 — 운영 배포 카드 todomxwoap09 (Irene 요청으로 할 일)
+- 배포 뒤: 운영 `node seed-wiki-content.js --only=mac-app-switch` → 맥 주소가 들어가 있으면 fb#481 답장·완료. 스크립트 커밋 f22207678.
 ### ✅ SEO·AEO·GEO 전체 점검(한국·해외) + 고칠 것 6건 (방 f3b30080 · 2026-12-21 · [Opus] · Fable 안 씀 — 공개 페이지 생성물의 메타·구조화 데이터·사이트맵 항목, 권한·돈·발송 변화 0 · 자체 검증)
 - 기록 `docs/seo/SEO-AEO-GEO-CHECK-2026-12-21.md`. 운영 447쪽·크롤러 15종 실측 — 이전 작업(프리렌더·정체 그래프·/en/·hreflang·IndexNow·USD Offer·noscript·비교 페이지·SNS 영어) 모두 운영에 제대로 들어감.
 - 고침: /privacy·/terms 사이트맵에서 뺌(홈 HTML 로 나가 canonical 엇갈림) · 한국어 요금 Offer 4개(KRW) · 영어 회사 찾기 og 그림 · 영어 영상 글 VideoObject 영어 이름 · 홈 og:url «/» · 영어 업데이트 글 원문 3개(한국어 메뉴 이름) + make-release-note 검사·publish 경고.
