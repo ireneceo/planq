@@ -111,6 +111,11 @@ import PanelHeader, { PanelSubTitle, DetailMetaBar, DetailMetaLeft, DetailMetaRi
 적용: 문서 보기(`PostsPage` — [편집]/설문 [보내기]/[공유] + «내용만 보기») · 메일 상세([업무 추출]) · 업무 상세(속성 접기). 액션을 아직 안 줄인 화면은 `$phoneOneLine` 을 켜지 않는다(켜면 버튼이 화면 밖으로 밀린다).
 문서 «내용만 보기» 는 편집 «전체 화면으로 쓰기» 와 같은 판(`useDocFocusMode`)이다 — 보기 모드에서도 켜고, 켠 상태는 기억하지 않는다.
 
+**PageShell 화면의 폰 액션은 머리줄 ⋮ 하나로 접을 수 있다 — `phoneActions`** (2026-12-21, Irene «권고대로» 가) · 프로젝트 상세).
+PageShell 은 폰에서 `actions`·`titleAside` 를 머리 아래 자기 줄(PhoneActionRow)로 내린다 — 그 줄 하나가 본문을 50px 넘게 민다.
+`phoneActions` 를 주면 폰 머리줄 오른쪽에 그것만 두고 액션 줄로 내리지 않는다. 폭 판정은 호출부 JS(같은 문 두 곳 X), 상태 줄(진행 흐름)은 그것을 보는 탭 본문으로 옮긴다.
+적용: 프로젝트 상세(`ProjectDetailHeaderActions` — 폰 탭 줄 아래 끝 207 → 154).
+
 **두 밴드는 함께 붙인다 — 한 묶음으로 감싸고, 밴드2 에 `top` 숫자를 주지 않는다** (2026-09-13 박제).
 > Irene: *"헤더가 q docs에서 위로 자꾸 올라가. 서브헤더까지 고정이 되어야지."*
 

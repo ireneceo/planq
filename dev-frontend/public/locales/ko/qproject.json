@@ -948,7 +948,10 @@
     "openMail": "프로젝트 메일",
     "openChatNone": "연결된 채팅방이 없습니다",
     "openMailNone": "이 프로젝트에 연결된 메일이 없습니다",
-    "none": "없음"
+    "none": "없음",
+    "more": "프로젝트 메뉴",
+    "starAdd": "즐겨찾기에 추가",
+    "starRemove": "즐겨찾기 해제"
   },
   "detail": {
     "readOnly": "읽기 전용"

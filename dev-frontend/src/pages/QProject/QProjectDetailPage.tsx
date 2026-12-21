@@ -21,6 +21,9 @@ import DetailFallback from '../../components/Common/DetailFallback';
 import type { DetailStatus } from '../../hooks/useDetailResource';
 import PageShell from '../../components/Layout/PageShell';
 import FlowStrip, { useFlow } from '../../components/WorkFlow/FlowStrip';
+import { useMediaQuery } from '../../hooks/useMediaQuery';
+import { BP } from '../../theme/breakpoints';
+import ProjectDetailHeaderActions from './ProjectDetailHeaderActions';
 import { getProjectFlow } from '../../services/workFlow';
 import { usePersonPopover, PersonNameButton } from '../../components/Common/usePersonPopover';
 import { useTabTitle } from '../../hooks/useTabTitle';
@@ -28,7 +31,6 @@ import AutoSaveField, { type AutoSaveHandle } from '../../components/Common/Auto
 import { useTimeFormat } from '../../hooks/useTimeFormat';
 import { useVisibilityRefresh } from '../../hooks/useVisibilityRefresh';
 import ProjectCanvas from './canvas/ProjectCanvas'; // 기본 탭 — 즉시 로드(로딩 플래시 없음)
-import ProjectShareLinkButton from './ProjectShareLinkButton';
 import ProjectChatInvitePicker, { ClientChatState, ClientRoomPicker, hasPickableRooms } from './ProjectChatInvitePicker';
 // 노트 탭 = **Q Note 본체**(문서 탭이 PostsPage 를 그대로 쓰는 것과 같은 방식, 2026-09-13).
 //   목록만 베껴 그리면 프로젝트 안에서 회의록을 만들지도 고치지도 못한다.
@@ -146,14 +148,10 @@ import {
   IssueInput,
   VisTag,
   Empty,
-  HeaderActions,
-  HeaderBtn,
-  BtnNone,
 } from './QProjectDetailPage.styles';
 import { useProjectHeadCollapse, ProjectHeadCollapsedBar, ProjectHeadCollapseBtn } from './ProjectHeadCollapse';
 import { formatDay } from '../../utils/dateFormat';
 import RolePicker from '../../components/MemberRole/RolePicker';
-import StarToggle from '../../components/Common/StarToggle';
 import { setProjectPinned, PROJECT_PREF_EVENT } from '../../services/projectPrefs';
 import RoleManageModal from '../../components/MemberRole/RoleManageModal';
 import { useMemberRoleDict } from '../../components/MemberRole/useMemberRoleDict';
@@ -587,6 +585,7 @@ const QProjectDetailPage: React.FC = () => {
   const projectBizId = project?.business_id;
   useVisibilityRefresh(useCallback(() => { void load({ silent: true }); }, [load]));
   // 고객 업무 흐름 «지금 여기 · 다음 할 일» (2026-12-07 · docs/CUSTOMER_FLOW_CONNECT_DESIGN.md) — 내부 사람만(고객은 서버도 404)
+  const isPhone = useMediaQuery(`(max-width: ${BP.phone}px)`);
   const flow = useFlow(!isClient && projectId ? () => getProjectFlow(Number(projectId)) : null, [projectId, isClient]);
   useEffect(() => {
     if (!projectBizId || !projectId) return;
@@ -799,57 +798,30 @@ const QProjectDetailPage: React.FC = () => {
   }
   if (!project) return <PageShell title="Not found"><Empty>{t('error.notFound', '프로젝트를 찾을 수 없습니다')}</Empty></PageShell>;
 
+  const flowNode = !isClient && flow.data ? (
+    <FlowStrip data={flow.data} variant={isPhone ? 'block' : 'inline'} businessId={Number(project.business_id)}
+      onIntent={(it) => { if (it === 'close_project') setCloseModalOpen(true); }}
+      onChanged={() => { void flow.reload(); }} />
+  ) : null;
+  // 폰(≤640)은 진행 흐름을 개요 본문 맨 위로, 액션 넷은 머리줄 ⋮ 하나로 (2026-12-21 Irene «권고대로» 가) — 액션 줄 하나가 본문을 밀었다.
+  const headActions = (
+    <ProjectDetailHeaderActions isPhone={isPhone} pinned={!!project.my_pinned_at}
+      onTogglePin={(next) => { void togglePin(next); }}
+      chatCount={convs.length} mailCount={mailCount}
+      onOpenChat={() => navigate(`/talk?project=${projectId}`)}
+      onOpenMail={() => navigate(`/mail?folder=all&project=${projectId}`)}
+      share={!isClient && project.business_id ? {
+        projectId: Number(projectId), projectName: project.name || '', businessId: Number(project.business_id),
+        clients: (project.projectClients || []).filter((c) => c.client_id).map((c) => ({ id: Number(c.client_id), name: c.contact_name })),
+        overviewThin: !(project.description || '').trim() && !project.start_date && !project.end_date,
+      } : null} />
+  );
   return (
     <PageShell
       title={project.name}
-      titleAside={!isClient && flow.data ? (
-        <FlowStrip data={flow.data} variant="inline" businessId={Number(project.business_id)}
-          onIntent={(it) => { if (it === 'close_project') setCloseModalOpen(true); }}
-          onChanged={() => { void flow.reload(); }} />
-      ) : undefined}
-      actions={
-        <HeaderActions>
-          {/* 내 즐겨찾기(별) — 목록 카드·Q talk 대화방과 같은 별(공용 StarToggle). 켜면 프로젝트 목록·고르는 칸에서 맨 위. */}
-          <StarToggle pinned={!!project.my_pinned_at} onToggle={(next) => { void togglePin(next); }}
-            data-testid="project-detail-star"
-            labelOn={t('star.on', '즐겨찾기') as string} labelOff={t('star.off', '즐겨찾기 해제') as string} />
-          {/* 소통 창구로 바로 — 채팅과 메일이 PlanQ 의 두 창구다. 프로젝트에서 한 번에 건너간다. */}
-          {/* ★ 없는 곳으로 보내지 않는다 (Irene 2026-08-31):
-              "채팅방이 없다면서 프로젝트 채팅 누르면 채팅 메뉴로 가서 없는 건지 아닌지 알수없게 해.
-               가기 전부터 프로젝트에서 없다고 알려야지."
-              연결된 채팅방이 0이면 누를 수 없게 하고, **왜 못 누르는지**를 그 자리에서 말한다. */}
-          <HeaderBtn type="button" disabled={convs.length === 0}
-            data-testid="project-open-chat"
-            title={(convs.length === 0
-              ? t('header.openChatNone', '연결된 채팅방이 없습니다')
-              : t('header.openChat', '프로젝트 채팅')) as string}
-            onClick={() => { if (convs.length > 0) navigate(`/talk?project=${projectId}`); }}>
-            {t('header.openChat', '프로젝트 채팅')}
-            {convs.length === 0 && <BtnNone>{t('header.none', '없음')}</BtnNone>}
-          </HeaderBtn>
-          <HeaderBtn type="button" disabled={mailCount === 0}
-            data-testid="project-open-mail"
-            title={(mailCount === 0
-              ? t('header.openMailNone', '이 프로젝트에 연결된 메일이 없습니다')
-              : t('header.openMail', '프로젝트 메일')) as string}
-            onClick={() => { if ((mailCount ?? 1) > 0) navigate(`/mail?folder=all&project=${projectId}`); }}>
-            {t('header.openMail', '프로젝트 메일')}
-            {mailCount === 0 && <BtnNone>{t('header.none', '없음')}</BtnNone>}
-          </HeaderBtn>
-          {/* 외부 열람 링크 (설계 확정·1차 구현 2026-09-05, docs/PROJECT_EXTERNAL_VIEW_DESIGN.md).
-              고객(client)에게는 보이지 않는다 — 고객이 스스로 외부 링크의 문을 열면 안 된다
-              (서버도 403 으로 막지만, 누를 수 있는 버튼을 두지 않는 것이 먼저다). */}
-          {!isClient && project?.business_id && (
-            <ProjectShareLinkButton
-              projectId={Number(projectId)}
-              projectName={project?.name || ''}
-              businessId={Number(project.business_id)}
-              clients={(project.projectClients || []).filter((c) => c.client_id).map((c) => ({ id: Number(c.client_id), name: c.contact_name }))}
-              overviewThin={!(project.description || '').trim() && !project.start_date && !project.end_date}
-            />
-          )}
-        </HeaderActions>
-      }
+      titleAside={!isPhone && flowNode ? flowNode : undefined}
+      actions={isPhone ? undefined : headActions}
+      phoneActions={isPhone ? headActions : undefined}
       /* ★ 2026-09-07 (Irene: "프로젝트 들어간 다음 뒤로가기 안나와") — 여태 "← 목록" 이
          액션 줄 **맨 끝**에 있었다. 폰에서 PageShell 은 액션을 헤더 아래 자기 줄로 내리는데,
          그 줄이 가로로 흘러 맨 끝(=뒤로가기)이 화면 밖에 남았다. 제목 왼쪽으로 옮긴다. */
@@ -889,6 +861,8 @@ const QProjectDetailPage: React.FC = () => {
       {/* #167 — 개요 탭은 보기 전용. 편집(전략·지표·추진과제·프로젝트 연결)은 상세정보 탭 한 곳. */}
       {tab === 'dashboard' && !isClient && (
         <ProjectTabPane data-testid="project-tab-body-dashboard">
+          {/* 폰은 진행 흐름을 머리 대신 개요 맨 위에 둔다 — 개요에서 보는 정보다(2026-12-21 Irene «권고대로» 가). */}
+          {isPhone && flowNode}
           {/* 운영 #339 — "그리고 개요에 표시되게 하고". 설명은 설정 안에만 있어서, 정작 프로젝트를
               열었을 때 "이게 무슨 일인지" 가 어디에도 안 보였다. 편집은 종전대로 설정 한 곳(단일 원천),
               여기서는 읽기 전용으로 보여주기만 한다. 비어 있으면 아무것도 그리지 않는다. */}

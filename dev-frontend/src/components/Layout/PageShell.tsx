@@ -24,6 +24,9 @@ type Props = {
   count?: number | string;          // 제목 우측에 보여줄 카운트 배지 (선택)
   helpDot?: ReactNode;              // 제목 옆 도움말 ⓘ (HelpDot 컴포넌트 권장)
   actions?: ReactNode;              // 헤더 우측 영역 (검색·버튼 등)
+  /** 폰(≤640)에서 머리줄 오른쪽에 둘 것(⋮ 하나 등). 주면 폰에서는 actions 대신 이것을 그리고, 액션 줄로 내리지 않는다
+   *  (2026-12-21 프로젝트 상세 — 액션 줄 하나가 본문을 70px 밀었다). 같은 문이 두 곳에 서지 않게 호출부가 폭별로 나눠 준다. */
+  phoneActions?: ReactNode;
   /** 제목 바로 오른쪽 — 같은 줄에 붙는 짧은 상태 줄(프로젝트 «업무 흐름» · 2026-12-07). 머리줄 높이를 바꾸지 않는다(한 줄 · 넘치면 줄어든다). */
   titleAside?: ReactNode;
   /**
@@ -48,6 +51,7 @@ export default function PageShell({
   count,
   helpDot,
   actions,
+  phoneActions,
   titleAside,
   onBack,
   backLabel,
@@ -104,11 +108,13 @@ export default function PageShell({
           {!isPhone && titleAside}
         </HeaderLeft>
         <HeaderRight>
-          {!isPhone && actions}
+          {!isPhone ? actions : phoneActions}
           <UserChip />
         </HeaderRight>
       </Header>}
-      {!hideHeader && isPhone && (actions || titleAside) && <PhoneActionRow>{titleAside}{actions}</PhoneActionRow>}
+      {!hideHeader && isPhone && ((phoneActions === undefined && actions) || titleAside) && (
+        <PhoneActionRow>{titleAside}{phoneActions === undefined && actions}</PhoneActionRow>
+      )}
       <Body ref={bodyRef} data-testid="page-body" style={bodyPadding ? { padding: bodyPadding } : undefined}>
         {children}
       </Body>

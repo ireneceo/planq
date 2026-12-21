@@ -8,7 +8,7 @@
 //
 // ★ 모달·복사·공유·회수 UI 는 대화방 링크와 **한 벌**을 쓴다(GuestLinkButton 에 주소만 넘긴다).
 //   각자 만들면 반드시 갈라진다 — 이 저장소가 반복해서 데인 지점.
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import styled from 'styled-components';
 import { apiFetch } from '../../contexts/AuthContext';
@@ -17,8 +17,12 @@ import GuestLinkButton from '../../components/QTalk/GuestLinkButton';
 import { HeaderBtn } from './QProjectDetailPage.styles';
 import { Modal } from '../../components/UI/Modal';
 
-export default function ProjectShareLinkButton({ projectId, projectName, businessId, clients = [], overviewThin = false }: {
+export default function ProjectShareLinkButton({ projectId, projectName, businessId, clients = [], overviewThin = false, openSignal = 0, hideTrigger = false }: {
   projectId: number; projectName: string; businessId: number;
+  /** 폰 ⋮ 메뉴에서 열기 — 값이 바뀔 때마다 고르기 창을 연다(2026-12-21 · 폰 머리 액션을 ⋮ 로 접음). */
+  openSignal?: number;
+  /** 아이콘 버튼을 그리지 않는다(폰 — 문은 ⋮ 메뉴 한 곳). 창은 그대로 이 컴포넌트가 띄운다. */
+  hideTrigger?: boolean;
   /** 설명·기간이 비어 있다 — 링크 개요가 빈약해 보인다는 것을 **채울 사람 화면에서** 말한다(§I-1). */
   overviewThin?: boolean;
   /** 이 프로젝트에 연결된 고객 — 늘 «어떤 링크인가» 를 먼저 고른다(고객 링크 · 보기 전용, 2026-12-05 고객 수와 상관없이).
@@ -53,6 +57,13 @@ export default function ProjectShareLinkButton({ projectId, projectName, busines
     setLiveCount(n);
   }, [projectId]);
   useEffect(() => { void loadLive(); }, [loadLive]);
+  //   처음 받은 값으로는 열지 않는다 — 폭이 바뀌어 다시 그려질 때 창이 저절로 뜨지 않게.
+  const lastSignal = useRef(openSignal);
+  useEffect(() => {
+    if (openSignal === lastSignal.current) return;
+    lastSignal.current = openSignal;
+    setPickOpen(true);
+  }, [openSignal]);
   // 같은 화면이 다른 프로젝트로 바뀌면(폰 미러 모드·같은 탭 이동) 열려 있던 고르기·링크 창을 닫는다 —
   //   앞 프로젝트의 고객 목록으로 연 창이 새 프로젝트 위에 남으면 «고객이 없어요» 처럼 거짓을 말한다(2026-12-05 Irene 실측).
   useEffect(() => () => { setPickOpen(false); setOpen(false); setViewOnly(false); setClientId(null); }, [projectId]);
@@ -144,7 +155,7 @@ export default function ProjectShareLinkButton({ projectId, projectName, busines
         </PickList>
       </Modal>
     )}
-    <ShareBtn type="button" onClick={() => setPickOpen(true)}
+    {!hideTrigger && <ShareBtn type="button" onClick={() => setPickOpen(true)}
       data-testid="project-share-link"
       title={liveCount > 0 ? (t('share.projectLinkLive', { defaultValue: '외부 열람 링크 — 지금 열려 있습니다' }) as string) : label}
       aria-label={label}>
@@ -155,7 +166,7 @@ export default function ProjectShareLinkButton({ projectId, projectName, busines
         <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
       </svg>
       {liveCount > 0 && <LiveDot data-testid="project-share-live" aria-hidden />}
-    </ShareBtn>
+    </ShareBtn>}
     </>
   );
 }

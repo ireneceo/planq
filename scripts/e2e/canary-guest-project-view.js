@@ -20,6 +20,21 @@ const API = process.env.E2E_API || 'http://localhost:3003';
 const PID = Number(process.env.GPV_PROJECT || 47);
 const VPS = [{ w: 390, h: 800, m: true, label: 'phone' }, { w: 820, h: 1000, m: false, label: 'tablet' }, { w: 1440, h: 900, m: false, label: 'desktop' }];
 
+// 공유 링크 문 — 넓은 폭은 머리 아이콘, 폰(≤640)은 머리 ⋮ 메뉴의 «외부 열람 링크»(2026-12-21 폰 머리 액션 접기).
+//   탭 모드는 숨은 탭의 단추(0×0)가 먼저 잡히므로 보이는 것만 누른다. 연 문 이름을 돌려준다(없으면 null).
+async function openShare(page) {
+  const visible = async (sel) => { for (const h of await page.$$(sel)) { const bb = await h.boundingBox(); if (bb && bb.width > 0) return h; } return null; };
+  const icon = await visible('[data-testid="project-share-link"]');
+  if (icon) { await icon.click(); return 'icon'; }
+  const more = await visible('[data-testid="project-detail-more"]');
+  if (!more) return null;
+  await more.click();
+  await page.waitForSelector('[data-testid="project-share-link-menu"]', { timeout: 5000 }).catch(() => null);
+  const item = await visible('[data-testid="project-share-link-menu"]');
+  if (!item) return null;
+  await item.click();
+  return 'menu';
+}
 require('/opt/planq/dev-backend/node_modules/dotenv').config({ path: '/opt/planq/dev-backend/.env', quiet: true });
 function devCode(as, ws = 6) {
   const S = process.env.DEV_LOGIN_SECRET;
@@ -110,11 +125,10 @@ async function run() {
         await page.goto(`${BASE}/projects/p/${PID}`, { waitUntil: 'networkidle2' });
         await sleep(1500);
         await dismissBlockers(page).catch(() => null);
-        const btn = await page.$('[data-testid="project-share-link"]');
+        const btn = st === 200 ? await openShare(page) : null;
         if (st !== 200 || !btn) {
-          results.push({ name: `① ${vp.label} 앱 발급 창`, unmeasured: true, details: [`⚪ 로그인 ${st} · 링크 단추 ${btn ? '있음' : '없음(이 폭엔 머리줄에 없음)'}`] });
+          results.push({ name: `① ${vp.label} 앱 발급 창`, unmeasured: true, details: [`⚪ 로그인 ${st} · 링크 문 ${btn || '없음'}`] });
         } else {
-          await btn.click();
           await page.waitForSelector('[data-testid="project-share-pick-viewonly"]', { timeout: 8000 }).catch(() => null);
           const pick = await page.evaluate(() => {
             const el = document.querySelector('[data-testid="project-share-pick-viewonly"]');
@@ -148,10 +162,7 @@ async function run() {
           await sleep(1200);
           await dismissBlockers(page).catch(() => null);
           // ★ 탭 모드(550↑)는 앞서 연 프로젝트 탭을 숨긴 채 살려 둔다 — 그 탭의 단추(0×0)가 먼저 잡힌다. 보이는 것만 고른다.
-          let b2 = null;
-          for (const h of await page.$$('[data-testid="project-share-link"]')) { const bb = await h.boundingBox(); if (bb && bb.width > 0) b2 = h; }
-          if (!b2) { results.push({ name: `④ ${vp.label} 고객 ${n}명 고르기 창`, unmeasured: true, details: ['⚪ 링크 단추 없음'] }); continue; }
-          await b2.click();
+          if (!(await openShare(page))) { results.push({ name: `④ ${vp.label} 고객 ${n}명 고르기 창`, unmeasured: true, details: ['⚪ 링크 문 없음'] }); continue; }
           await page.waitForSelector('[data-testid="project-share-pick-viewonly"]', { timeout: 8000 }).catch(() => null);
           const r = await page.evaluate(() => {
             const seen = (el) => {
@@ -179,10 +190,7 @@ async function run() {
           await page.goto(`${BASE}/projects/p/${few[0]}`, { waitUntil: 'networkidle2' });
           await sleep(1200);
           await dismissBlockers(page).catch(() => null);
-          let b0 = null;
-          for (const h of await page.$$('[data-testid="project-share-link"]')) { const bb = await h.boundingBox(); if (bb && bb.width > 0) b0 = h; }
-          if (b0) {
-            await b0.click();
+          if (await openShare(page)) {
             await page.waitForSelector('[data-testid="project-share-pick-chat"]', { timeout: 8000 }).catch(() => null);
             await page.evaluate((pid) => { window.history.pushState({}, '', `/projects/p/${pid}`); window.dispatchEvent(new PopStateEvent('popstate')); }, PID);
             await sleep(3000);
@@ -191,10 +199,7 @@ async function run() {
               return [...document.querySelectorAll('[data-testid="project-share-pick-chat"]')].filter(vis).length;
             });
             push(`⑤ ${vp.label} 고객 0명 창을 연 채 프로젝트 ${PID} 로 옮김 — 앞 창 안 보임`, stale === 0, `보이는 «문의 받는 링크» 줄 ${stale}`);
-            let b47 = null;
-            for (const h of await page.$$('[data-testid="project-share-link"]')) { const bb = await h.boundingBox(); if (bb && bb.width > 0) b47 = h; }
-            if (b47) {
-              await b47.click();
+            if (await openShare(page)) {
               await page.waitForSelector('[data-testid="project-share-pick-viewonly"]', { timeout: 8000 }).catch(() => null);
               const rows = await page.evaluate(() => {
                 const vis = (el) => { const b = el.getBoundingClientRect(); return b.width > 0 && b.height > 0; };

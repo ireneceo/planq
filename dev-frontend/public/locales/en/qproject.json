@@ -948,7 +948,10 @@
     "openMail": "Project mail",
     "openChatNone": "No chat room is linked",
     "openMailNone": "No mail is linked to this project",
-    "none": "None"
+    "none": "None",
+    "more": "Project menu",
+    "starAdd": "Add to favorites",
+    "starRemove": "Remove from favorites"
   },
   "detail": {
     "readOnly": "Read-only"
