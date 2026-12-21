@@ -43,10 +43,9 @@
 - 권고: ①② 지우고 ③ 영상은 그대로(쓸 수 있는 결과물)
 - 답이 오면: «권고대로» → git worktree remove --force + git branch -D claude/flamboyant-heisenberg-ee3cd7-61mwp3 · rm .deploy[234].log · rm -r desktop/dist/mac-1.2.1 desktop/dist/dev → du 로 확인 · audit 14·15 절에 «고침» 줄
 
-### 답 기다림: 폰 프로젝트 상세 진행 흐름 줄 자리 (방 c110beaa · 2026-12-21 · 상황판 askmxx6lvmd)
-- 무엇: 폰 프로젝트 머리 아래 줄(FlowStrip + 별·채팅·메일·공유 링크). 액션만 ⋮ 로 접어도 FlowStrip 때문에 줄이 남는다.
-- 선택: 가) 폰에서 FlowStrip 을 개요 탭 본문 맨 위로 + 액션 ⋮(권고) · 나) 액션만 ⋮ · 다) 그대로.
-- 답이 오면: `QProjectDetailPage.tsx` 790~860 PhoneActionRow — 가) 면 폰(≤640)에서 titleAside 를 개요 본문 위로, actions 를 OverflowMenu 로 · 폰 개요 본문 시작 ≤155 실측 · `--suite phonebands,projecttabs`.
+### ✅ (이전 답 기다림 — Irene «권고대로» 가) 폰 프로젝트 상세 진행 흐름 줄 자리 (방 c110beaa · 2026-12-21 · askmxx6lvmd)
+- 한 것: 폰(≤640)은 진행 흐름을 개요 탭 본문 맨 위(블록)로 · 별·채팅·메일·외부 열람 링크는 머리줄 ⋮ 하나(`ProjectDetailHeaderActions.tsx` · PageShell `phoneActions`) · 넓은 폭 그대로.
+- 실측: 폰 360·390 탭 줄 아래 끝 207 → 154(개요·업무 둘 다) · 업무 탭엔 흐름 없음 · ⋮ 항목 넷·즐겨찾기 왕복·공유 고르기 창 · 834·1440 머리 60 그대로 — 24/24 · 대조군(줄 되살림) 4 FAIL.
 
 ### ✅ 상단 높이 줄이기 + «집중 보기» 통일 — [단계 2/2] C4~C6 끝 (방 c110beaa · 2026-12-21 · 앞 단계 방 1480fcb3 · Irene «권고대로» · [Opus] 구현 + [Fable] 완성 화면 점검 1회 FAIL → 지적 2건 고침 · 재확인 자체 검증(Fable 2회 상한) · 결과표 `docs/HEADER_FOCUS_DESIGN.md` 끝 «구현 기록 C4~C6»)
 - C4 문서 집중 보기 = 화면 전체 덮기(`focusShell.focusFullCss` + 44px 줄) · C5 메일 본문 크게 보기(앱 안)·업무 설명/결과·메모·메일 답장 같은 판 · 옛 가운데 판 CSS 삭제 · popuptop 허용 한 줄 · C6 메일·메모·Q sale 상세 머리 DetailHead 60.
