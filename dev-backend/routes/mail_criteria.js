@@ -8,7 +8,7 @@
 //   PUT  /:businessId/mail-criteria/:id {enabled} 끄기/켜기 → 이미 받은 메일에도 소급 (owner/admin)
 //
 // ★ 내장 기준 하나를 끄면 워크스페이스 전원의 폴더가 바뀐다 — 워크스페이스 정책이라 owner/admin 만 고친다(설계 결정 ⑤).
-//   보기는 Q mail 읽기 권한 전원. 사용자 규칙(주소·문구) 추가·삭제는 routes/mail_rules.js — 종전대로 멤버.
+//   보기는 Q mail 읽기 권한 전원. 사용자 규칙(주소·문구) 추가·삭제는 routes/mail_rules.js — 2026-12-21 D71 부터 대표·관리자만(멤버는 목록만).
 const express = require('express');
 const router = express.Router();
 const { Op, fn, col } = require('sequelize');
