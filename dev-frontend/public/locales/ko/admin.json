@@ -363,7 +363,11 @@
     "app_windows_url": "데스크탑 앱 — Windows (Microsoft Store 주소)",
     "app_mac_url": "데스크탑 앱 — Mac (dmg URL)",
     "app_desktop_url_hint": "/app 다운로드 페이지가 방문자 컴퓨터(Windows/Mac)에 맞춰 «앱 받기» 버튼을 답니다. 비우면 그 버튼 없이 브라우저 앱(PWA) 설치만 보입니다. https 주소만 쓰입니다.",
-    "app_windows_url_hint": "apps.microsoft.com 주소만 다운로드 페이지에 버튼으로 나갑니다. 설치 파일(.exe) 주소는 코드 서명 전까지 숨깁니다."
+    "app_windows_url_hint": "apps.microsoft.com 주소만 다운로드 페이지에 버튼으로 나갑니다. 설치 파일(.exe) 주소는 코드 서명 전까지 숨깁니다.",
+    "autoNotices": "저절로 뜨는 개정 공지 (지금)",
+    "autoNoticesNone": "지금 떠 있는 개정 공지는 없습니다.",
+    "autoNoticeItem": "{{date}} 시행 · {{what}} — 시행일 다음 날 저절로 사라짐",
+    "autoNoticesHint": "사용자에게는 한 줄로 묶여 한 번에 닫힙니다. 위 «공지 내용» 이 있으면 그것만 보이고 개정 공지는 가려집니다."
   },
   "page": {
     "title": "워크스페이스 관리",

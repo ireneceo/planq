@@ -4,7 +4,7 @@
 // 관리자 화면에 공지 글을 넣고 시행일이 지나면 지웠다 — 잊으면 약속이 깨진다. 이제 개정을 커밋하는 그 커밋에서
 // 여기 한 줄을 더하면, 배포와 함께 띠가 뜨고 `effective` 다음 날 사라진다(서버·DB 쓰기 없음).
 //
-// ★ 문구는 i18n `common.policyNotice.<id>` (ko/en) · 링크는 `path` · 띠 껍데기는 AnnouncementBanner 한 곳.
+// ★ 문구는 i18n `common.policyNotice.<id>` + 여럿일 때 묶어 쓰는 짧은 이름 `common.policyNoticeShort.<id>` (ko/en 둘 다) · 링크는 `path` · 띠 껍데기는 AnnouncementBanner 한 곳.
 // ★ 관리자가 넣은 운영 공지(platform.announcement_text)가 있으면 그것이 먼저다 — 한 번에 띠 하나.
 // ★ 시행일을 미루면 legal.json 의 시행일·변경 이력과 여기 `effective` 를 같이 고친다.
 export interface PolicyNotice {
@@ -17,7 +17,7 @@ export const POLICY_NOTICES: PolicyNotice[] = [
   { id: 'privacy_1_5', path: '/privacy', effective: '2026-11-03' },
   // 1.6 — 메뉴 이용 횟수 저장(사용 통계 · docs/ADMIN_USAGE_ANALYTICS_DESIGN.md). 시행일을 미루면 dev-backend/config/usageMenus.js MENU_TRACKING_FROM 도 같이.
   { id: 'privacy_1_6', path: '/privacy', effective: '2026-12-29' },
-  // 1.7 — 활동 시간(날짜·시간대별 합계) 저장(사용 통계 2차). 띠는 한 번에 하나라 1.6(12-29) 보다 당기지 않는다.
+  // 1.7 — 활동 시간(날짜·시간대별 합계) 저장(사용 통계 2차).
   //   시행일을 미루면 dev-backend/config/usageMenus.js ACTIVE_TIME_FROM 도 같이.
   { id: 'privacy_1_7', path: '/privacy', effective: '2027-01-06' },
 ];
@@ -31,8 +31,9 @@ export function dynamicPolicyNotices(platform: { privacy_openai_effective?: stri
   return out;
 }
 
-/** 지금 살아 있는 개정 공지 — 시행일 가까운 순. 띠는 이 중 «아직 닫지 않은» 첫 하나를 띄운다
- *  (하나를 닫으면 다음 것이 뜬다 — 시행일이 겹치는 개정이 앞 공지에 가려 한 번도 안 보이는 일이 없게 · 2026-12-20). */
+/** 지금 살아 있는 개정 공지 — 시행일 가까운 순. 띠는 이 중 «아직 닫지 않은» 것을 **한 줄에 모두** 싣고
+ *  닫기 한 번에 모두 닫는다(2026-12-21 Irene «상단 공지가 너무 여러 개 떠. 한 3번 닫은 것 같아» — 12-20 의
+ *  «하나 닫으면 다음 것» 은 개정 3건을 세 번 닫게 했다). 짧은 이름은 i18n `common.policyNoticeShort.<id>`. */
 export function livePolicyNotices(now: Date = new Date(), extra: PolicyNotice[] = []): PolicyNotice[] {
   const live = [...POLICY_NOTICES, ...extra].filter((n) => {
     const [y, m, d] = n.effective.split('-').map(Number);

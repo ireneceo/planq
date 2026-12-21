@@ -2458,7 +2458,16 @@
     "privacy_1_7": "Our Privacy Policy changes on January 6, 2027 — we will record how long you actively use the service as per-day and per-hour totals for usage statistics (never what you did; kept 13 months).",
     "privacy_openai": "Our Privacy Policy changes on {{date}} — our public pages may use the OpenAI measurement pixel to measure ChatGPT ad performance (only while OpenAI's «automatic advanced matching» is off; not on sign-up or contact screens; no names or emails are sent; you can turn it off in «Cookie settings»).",
     "details": "Details",
-    "dismiss": "Dismiss"
+    "dismiss": "Dismiss",
+    "multi": "Our Privacy Policy changes in steps — {{items}}",
+    "item": "{{date}}: {{what}}",
+    "sep": " · "
+  },
+  "policyNoticeShort": {
+    "privacy_1_5": "hosting abroad and security measures",
+    "privacy_1_6": "daily menu-open counts",
+    "privacy_1_7": "usage-time totals",
+    "privacy_openai": "ChatGPT ad measurement pixel"
   },
   "focusBlock": {
     "enter": "Write larger",

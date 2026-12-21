@@ -363,7 +363,11 @@
     "app_windows_url": "Desktop app — Windows (Microsoft Store URL)",
     "app_mac_url": "Desktop app — Mac (dmg URL)",
     "app_desktop_url_hint": "The /app download page shows a \"Download\" button for the visitor's computer (Windows/Mac). Leave empty to show only the browser app (PWA) install. Only https addresses are used.",
-    "app_windows_url_hint": "Only an apps.microsoft.com link is shown as a button on the download page. Installer (.exe) links stay hidden until code signing."
+    "app_windows_url_hint": "Only an apps.microsoft.com link is shown as a button on the download page. Installer (.exe) links stay hidden until code signing.",
+    "autoNotices": "Automatic policy-change notices (now)",
+    "autoNoticesNone": "No policy-change notice is showing right now.",
+    "autoNoticeItem": "Effective {{date}} · {{what}} — disappears the day after",
+    "autoNoticesHint": "Users see them combined in one line and dismiss them all at once. If «Announcement text» above is set, only it shows and these are hidden."
   },
   "page": {
     "title": "Workspace Admin",

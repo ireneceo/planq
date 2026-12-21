@@ -6,7 +6,8 @@ import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
 import PageShell from '../../components/Layout/PageShell';
 import AutoSaveField from '../../components/Common/AutoSaveField';
-import { apiFetch } from '../../contexts/AuthContext';
+import { apiFetch, useAuth } from '../../contexts/AuthContext';
+import { dynamicPolicyNotices, livePolicyNotices } from '../../config/policyNotices';
 
 interface PlatformSettings {
   id?: number;
@@ -59,6 +60,9 @@ const EMPTY: PlatformSettings = {
 
 const AdminPlatformSettingsPage = () => {
   const { t } = useTranslation('admin');
+  const { t: tc } = useTranslation('common');
+  const { user: me } = useAuth();
+  const autoNotices = livePolicyNotices(new Date(), dynamicPolicyNotices(me?.platform));
   const [data, setData] = useState<PlatformSettings>(EMPTY);
   const [loading, setLoading] = useState(true);
 
@@ -330,6 +334,17 @@ const AdminPlatformSettingsPage = () => {
             </AutoSaveField>
           </Field>
         </FieldRow>
+        {/* 저절로 뜨는 처리방침 개정 공지(config/policyNotices) — 여기서 쓰는 글이 아니라 안 보이던 것.
+            «상단 공지가 여러 개 떠» 를 점검할 때 무엇이 떠 있는지 한 눈에(2026-12-21). 위 공지가 있으면 이것들은 가려진다. */}
+        <AutoNoticeBox data-testid="platform-auto-notices">
+          <Label>{t('platform.autoNotices', '저절로 뜨는 개정 공지 (지금)')}</Label>
+          {autoNotices.length === 0
+            ? <AutoNoticeLine>{t('platform.autoNoticesNone', '지금 떠 있는 개정 공지는 없습니다.')}</AutoNoticeLine>
+            : autoNotices.map((n) => (
+              <AutoNoticeLine key={n.id}>{t('platform.autoNoticeItem', '{{date}} 시행 · {{what}} — 시행일 다음 날 저절로 사라짐', { date: n.effective, what: tc(`policyNoticeShort.${n.id}`) })}</AutoNoticeLine>
+            ))}
+          <SectionHint>{t('platform.autoNoticesHint', '사용자에게는 한 줄로 묶여 한 번에 닫힙니다. 위 «공지 내용» 이 있으면 그것만 보이고 개정 공지는 가려집니다.')}</SectionHint>
+        </AutoNoticeBox>
       </Card>
 
       {/* SEO / SNS 공유 메타 (사이클 N+23) */}
@@ -562,6 +577,8 @@ const Card = styled.section`
 const SectionTitle = styled.h3`
   margin: 0; font-size: 0.9375rem; font-weight: 700; color: #0F172A;
 `;
+const AutoNoticeBox = styled.div`margin-top: 16px; padding-top: 14px; border-top: 1px solid #e2e8f0;`;
+const AutoNoticeLine = styled.div`font-size: 0.8125rem; color: #334155; line-height: 1.6;`;
 const SectionHint = styled.p`
   margin: -12px 0 0; font-size: 0.75rem; color: #64748B; line-height: 1.6;
 `;

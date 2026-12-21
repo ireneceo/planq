@@ -54,26 +54,37 @@ const AnnouncementBanner: React.FC = () => {
     return new Date(user.privacy_accepted_at) >= new Date(y, m - 1, d - 7);
   };
   const [sessionClosed, setSessionClosed] = useState<string[]>([]);   // 저장이 안 되는 브라우저도 이번 화면에선 닫힌다
-  const policy = user
+  // ★ 살아 있는 개정 공지를 **한 띠에 모두** 싣고, 닫기 한 번에 지금 보이는 것을 모두 닫는다(2026-12-21 Irene
+  //   «상단 공지가 너무 여러 개 떠. 한 3번 닫은 것 같아»). 예전(12-20)엔 하나를 닫으면 다음 것이 떠서 개정 3건
+  //   (ChatGPT 픽셀 · 1.6 · 1.7)이 줄줄이 세 번 닫아야 했다. 겹친 개정이 가려지지 않는다는 목적은 «한 띠에 다» 로 지킨다.
+  const policies = user
     ? livePolicyNotices(new Date(), dynamicPolicyNotices(user.platform))
-      .find((n) => !isDismissed(n) && !sessionClosed.includes(n.id) && !acceptedAfterNotice(n)) || null
-    : null;
+      .filter((n) => !isDismissed(n) && !sessionClosed.includes(n.id) && !acceptedAfterNotice(n))
+    : [];
+  const dateLocale = (i18n.language || '').startsWith('en') ? 'en-US' : 'ko-KR';
   // 날짜가 서버에서 오는 공지는 문구에 날짜를 보간한다(고정 공지 문구는 날짜가 문장에 들어 있다)
-  const policyDate = policy
-    ? formatDay(policy.effective, { year: 'always', month: 'long', locale: (i18n.language || '').startsWith('en') ? 'en-US' : 'ko-KR' })
-    : '';
-  if (!text && policy && user) {
+  const policyDateOf = (n: PolicyNotice) => formatDay(n.effective, { year: 'always', month: 'long', locale: dateLocale });
+  if (!text && policies.length > 0 && user) {
+    const first = policies[0];
     const dismissPolicy = () => {
-      try { window.localStorage.setItem(policyKeyOf(policy), '1'); } catch { /* 저장 안 돼도 이번 화면에선 닫는다 */ }
-      setSessionClosed((prev) => [...prev, policy.id]);
+      try { policies.forEach((n) => window.localStorage.setItem(policyKeyOf(n), '1')); } catch { /* 저장 안 돼도 이번 화면에선 닫는다 */ }
+      setSessionClosed((prev) => [...prev, ...policies.map((n) => n.id)]);
     };
+    // 여럿이면 «언제 · 무엇» 짧은 꼴로 한 줄에 모은다(긴 문장 여럿을 쌓으면 띠가 화면을 먹는다).
+    const body = policies.length === 1
+      ? t(`policyNotice.${first.id}`, { date: policyDateOf(first) })
+      : t('policyNotice.multi', {
+        items: policies
+          .map((n) => t('policyNotice.item', { date: formatDay(n.effective, { month: 'long', locale: dateLocale }), what: t(`policyNoticeShort.${n.id}`) }))
+          .join(t('policyNotice.sep', ' · ')),
+      });
     return (
-      <Banner $sev="info" data-testid="policy-notice-banner" data-pq-writing-hide="">
+      <Banner $sev="info" data-testid="policy-notice-banner" data-policy-count={policies.length} data-pq-writing-hide="">
         <BodyFlagMark name="serviceNoticeVisible" />
         <BannerIcon $sev="info">ⓘ</BannerIcon>
         <BannerText>
-          {t(`policyNotice.${policy.id}`, { date: policyDate })}{' '}
-          <PolicyLink href={policy.path} target="_blank" rel="noopener noreferrer">{t('policyNotice.details', '자세히 보기')}</PolicyLink>
+          {body}{' '}
+          <PolicyLink href={first.path} target="_blank" rel="noopener noreferrer">{t('policyNotice.details', '자세히 보기')}</PolicyLink>
         </BannerText>
         <DismissBtn type="button" onClick={dismissPolicy} aria-label={t('policyNotice.dismiss', '닫기') as string}>
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
