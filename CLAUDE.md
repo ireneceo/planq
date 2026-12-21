@@ -461,18 +461,21 @@ res.status(400).json({ success: false, message: 'Error description' });
 
 ## 설계 문서
 
-| 문서 | 경로 |
-|------|------|
-| 시스템 아키텍처 | `docs/SYSTEM_ARCHITECTURE.md` |
-| ERD 데이터베이스 | `docs/DATABASE_ERD.md` |
-| 정보구조 (IA) | `docs/INFORMATION_ARCHITECTURE.md` |
-| API 설계 | `docs/API_DESIGN.md` |
-| 기능 정의서 | `docs/FEATURE_SPECIFICATION.md` |
-| 보안 설계 | `docs/SECURITY_DESIGN.md` |
-| 개발 로드맵 + 프롬프트 | `docs/DEVELOPMENT_ROADMAP.md` |
-| **Q Bill·서명·결제 통합 설계 (2026-04-26)** | `docs/Q_BILL_SIGNATURE_DESIGN.md` |
-| UI 디자인 가이드 | `dev-frontend/UI_DESIGN_GUIDE.md` |
-| 색상 가이드 | `dev-frontend/COLOR_GUIDE.md` |
+> **상태** — «초기 설계» 표시 문서는 2026-04 초기 설계 그대로라 지금 코드와 많이 다르다(그 뒤 Q mail·Cue·데스크탑 앱·급여 등 추가, API 라우트 대부분이 문서에 없음).
+> 지금 구조의 정본은 **코드 · `.claude/rules/` · 이 파일**이다. 초기 설계 문서는 배경 읽기로만 쓰고, 다를 때는 코드를 믿는다(2026-12-21 점검 amxwo9ctp1a-11).
+
+| 문서 | 경로 | 상태 |
+|------|------|------|
+| 시스템 아키텍처 | `docs/SYSTEM_ARCHITECTURE.md` | 07-10 까지 고침 — 일부 낡음 |
+| ERD 데이터베이스 | `docs/DATABASE_ERD.md` | 계속 고침 (최신 구조는 `.claude/rules/db-schema.md`·모델) |
+| 정보구조 (IA) | `docs/INFORMATION_ARCHITECTURE.md` | 초기 설계 (04-15) |
+| API 설계 | `docs/API_DESIGN.md` | 초기 설계 (04-24) — API 목록은 `dev-backend/routes/` 가 정본 |
+| 기능 정의서 | `docs/FEATURE_SPECIFICATION.md` | 초기 설계 (04-19) |
+| 보안 설계 | `docs/SECURITY_DESIGN.md` | 초기 설계 (04-15) — 지금 값은 이 파일 «보안» 절 |
+| 개발 로드맵 + 프롬프트 | `docs/DEVELOPMENT_ROADMAP.md` | 초기 설계 (04-14) |
+| Q Bill·서명·결제 통합 설계 | `docs/Q_BILL_SIGNATURE_DESIGN.md` | 초기 설계 (04-26) — 지금 규칙은 `.claude/rules/qbill.md`·`billing.md` |
+| UI 디자인 가이드 | `dev-frontend/UI_DESIGN_GUIDE.md` | 계속 고침 |
+| 색상 가이드 | `dev-frontend/COLOR_GUIDE.md` | 07-26 까지 고침 |
 
 ---
 
