@@ -20,20 +20,33 @@
 
 ## 현재 작업 상태
 
+### 답 기다림: 데스크탑 앱 워크스페이스별 창 — A 보류 + 단축키 빠른 전환(B)만 할지 (방 c342d803 · 2026-12-21 · Irene «이거 그냥 하지 말까?»)
+- 권고: A(전용 창) 보류 · B(Ctrl/Cmd+1~9 로 워크스페이스 바로 전환, 웹만, 규칙 예외 없음)만. «예» → B 구현 · «아니, 다 안 함» → 설계 문서에 «보류» 적고 끝.
+### 답 기다림 (이전): 데스크탑 앱 워크스페이스별 창 — 권고안 A 1단계 진행 승인 (방 c342d803 · 2026-12-21 · [Fable] 설계 DESIGN-READY · 코드 변경 0)
+- 무엇: «새 창으로 열기» 로 워크스페이스 전용 창(창마다 고정, 기존 탭 고정 길 재사용 · 서버 변경 0). 설계 `docs/DESKTOP_WORKSPACE_WINDOWS_DESIGN.md`.
+- 왜: 워크스페이스 단일 정본 계약에 예외 3번째 + DECISIONS 12-15 «데스크탑 앱은 그대로» 를 바꿈 → Irene 승인.
+- 답이 오면: «권고대로» → 1단계(웹만) popout.ts 'window' 고정 · AuthContext · PinnedTabBand · 스위처 메뉴 · 시험 W1~W8+W1′ · Fable 게이트 → 2단계(새 설치본: 자리 기억·재시작 복원·알림 라우팅)는 따로.
+
 
 > 2026-11-21 이전 날짜의 끝난 절은 `.claude/session-state-archive-2026-11.md` 로 옮겼다(2026-12-21 점검 amxwo9ctp1a-13 · 상황판은 이 파일만 읽는다).
 
-### 답 기다림: 점검 amxwo9ctp1a-14·15 — git 밖 파일 지우기 (방 c7682d17 · 2026-12-21)
+### ✅ (이전 답 기다림 — Irene «권고대로») 점검 amxwo9ctp1a-14·15 — git 밖 파일 지움 (방 c7682d17 · 2026-12-21) — 4월 작업 공간·브랜치 지움 · .deploy2~4.log · desktop/dist/mac-1.2.1·dev 지움(2.0G→1.1G) · 영상 그대로
 - 무엇: ① 4월 작업 공간 .claude/worktrees/flamboyant-heisenberg-ee3cd7(6.7MB · 브랜치 main 에 다 들어감) — 안의 .claude/plans 사본·게이트 표지가 git 밖이라 --force 로 지워야 함 ② .deploy2~4.log(09-01) · desktop/dist/mac-1.2.1(439M · 운영 공개 끝) · desktop/dist/dev(487M · 11-08) ③ video-engine/out/renders 892M·features 572M(영상 결과물)
 - 왜: 정리 안전선 «git 밖 파일은 Irene 판단»
 - 권고: ①② 지우고 ③ 영상은 그대로(쓸 수 있는 결과물)
 - 답이 오면: «권고대로» → git worktree remove --force + git branch -D claude/flamboyant-heisenberg-ee3cd7-61mwp3 · rm .deploy[234].log · rm -r desktop/dist/mac-1.2.1 desktop/dist/dev → du 로 확인 · audit 14·15 절에 «고침» 줄
 
-### 진행 중: 상단 높이 줄이기 + «집중 보기» 통일 — [단계 1/2] C1~C3 끝(머리 한 덩어리·편집 요약·프로젝트 머리 접기) · 다음 C4~C6 (방 1480fcb3 · 2026-12-21 · Irene «권고대로» · [Opus] 구현·자체 검증 · 결과표 `docs/HEADER_FOCUS_DESIGN.md` 끝 «구현 기록»)
-- 설계 `docs/HEADER_FOCUS_DESIGN.md`(ae44103cb). 실측: 프로젝트>문서 보기 본문 시작 폰 340(40%) · 1180×820 279~303(34~37%) · 1366×768 279(36%) · 편집 304(40%).
-- 권고 설계: A 문서 상세 머리 «왼쪽 2줄(제목·메타)+오른쪽 버튼» 60px 한 줄 덩어리(넓은 폭, 폰은 D32 그대로) · 프로젝트 머리 자동 접기 확대 / B «집중 보기» = 팝업 판 대신 화면 전체 덮기(44px 줄 ⤡·제목·⋮) — 문서 → 메일 본문 → 업무 설명·메모·메일 답장.
-- 물은 것: ① 긴 제목 한 줄 말줄임(권고 가) ② 프로젝트에서 문서·노트 «보기» 때도 탭줄 접기(권고 가).
-- 답이 오면: 설계 5절 C1~C6 차례로(C1 DetailHead+문서 보기 → C2 편집 → C3 프로젝트 접기 → C4 집중 보기 → C5 메일·FocusBlock 교체 → C6 다른 상세) · DECISIONS «두 밴드»·«제목 안 자름»·10-18 «팝업이 머리줄 안 가림» 예외 기록 · 카나리 같은 커밋에서 새 숫자.
+### 답 기다림: 폰 프로젝트 상세 진행 흐름 줄 자리 (방 c110beaa · 2026-12-21 · 상황판 askmxx6lvmd)
+- 무엇: 폰 프로젝트 머리 아래 줄(FlowStrip + 별·채팅·메일·공유 링크). 액션만 ⋮ 로 접어도 FlowStrip 때문에 줄이 남는다.
+- 선택: 가) 폰에서 FlowStrip 을 개요 탭 본문 맨 위로 + 액션 ⋮(권고) · 나) 액션만 ⋮ · 다) 그대로.
+- 답이 오면: `QProjectDetailPage.tsx` 790~860 PhoneActionRow — 가) 면 폰(≤640)에서 titleAside 를 개요 본문 위로, actions 를 OverflowMenu 로 · 폰 개요 본문 시작 ≤155 실측 · `--suite phonebands,projecttabs`.
+
+### ✅ 상단 높이 줄이기 + «집중 보기» 통일 — [단계 2/2] C4~C6 끝 (방 c110beaa · 2026-12-21 · 앞 단계 방 1480fcb3 · Irene «권고대로» · [Opus] 구현 + [Fable] 완성 화면 점검 1회 FAIL → 지적 2건 고침 · 재확인 자체 검증(Fable 2회 상한) · 결과표 `docs/HEADER_FOCUS_DESIGN.md` 끝 «구현 기록 C4~C6»)
+- C4 문서 집중 보기 = 화면 전체 덮기(`focusShell.focusFullCss` + 44px 줄) · C5 메일 본문 크게 보기(앱 안)·업무 설명/결과·메모·메일 답장 같은 판 · 옛 가운데 판 CSS 삭제 · popuptop 허용 한 줄 · C6 메일·메모·Q sale 상세 머리 DetailHead 60.
+- 덤: 폰 문서 편집 중 뒤로 → React #185 로 화면 죽음(페이지 블록 손잡이의 BubbleMenu 렌더 루프) 고침 · MemoView 800줄 → MemoView.styles.tsx.
+- Fable 지적(고침): B1 폰 집중 줄 긴 제목이 줄 밖으로 넘침 → 한 줄 말줄임 · B2 넓은 화면 본문이 1100 으로 안 묶임 → .ProseMirror 1100 가운데(1440 x170 · 1920 x410 = 댓글 칸과 같음) · 낡은 카나리(phonebands 데스크탑 메일) 갱신 · Q sale 넓은 폭 [고객 목록](‹ 와 같은 문) 뺌.
+- Fable 비차단 남김: 1440 메일 머리 메타 흘림 뒤로 «+ 라벨» 칩 숨음 · 폰 집중 줄 ⤡·⋯ 테두리가 44px 꽉 참 · 메일 답장 크게 쓰기 판에 보내기 없음(옛 판도 같음) · «고객으로 등록» 이 머리와 ⋯ 두 곳(옛 코드).
+- 남은 일: 폰 프로젝트 액션 줄 → ⋮ — 같은 줄 FlowStrip(진행 흐름) 자리 결정 필요(설계에 없음).
 
 ### ✅ 맥 앱 공개 1.2.1 → 1.2.2 · fb#481 완료 (방 f626b5da · 2026-12-21 · [Opus] · Fable 안 씀 — 정해진 스크립트(받기·게시·주소) 실행과 답장, 코드는 받기 스크립트만)
 - Codemagic #7(1.2.1) 받기 → publish.sh(시험→실행, 공개 목록 version 확인) → 운영 app_mac_url(시험→--apply, 감사 1줄) → 위키 `seed-wiki-content.js --only=mac-app-switch`(운영 help_articles #207) → fb#481 완료 답장 08:09:41Z(반영중→완료 두 단계 · 답 기록 2줄, 같은 답 두 번 없음).
@@ -52,7 +65,7 @@
 - Fable 게이트: 1차 FAIL(차단 — 첨부 판정까지 메뉴를 봐서 공용 메일로 보낸 자기 Q file 파일이 403) → 107013b56 첨부 판정은 메뉴 안 봄 → 2차 PASS(48칸 base 와 같음 · 24칸 메일함 판정 · 역할 NULL 정합). 결정 뒤 6번(담당 권한)은 다시 게이트.
 - 검증: 실호출 26/26(대조 포함) · mail-viewers 31/31 · platform-admin-as-member 21/21 · --suite mailviewers 0 실패 · 실브라우저 3폭 · build EXIT 0 · 가드 98/99. 운영 Irene 행(기율법무 역할·메뉴)은 읽기 권한 거부로 확인 못 함.
 - 정할 것: A 담당(책임자)에게 그 메일함 설정(표시 이름·서명·추가 폴더·기본 알림·자동 추출·테스트·동기화) 열기 — 권고 A1 연다(비밀번호·서버·명단·책임자·별칭·삭제는 관리자만) · B 자동 접수 확인 — 권고 B1 관리자만 켜고 담당은 끄기만 · C 발신자 규칙 만들기·지우기 — 권고 C1 대표·관리자만.
-### 답 기다림: 점검 amxwo9ctp1a-6 — scripts/schema-drift-check.js 를 연결할지 지울지 (방 967d8584 · 2026-12-21)
+### ✅ (이전 답 기다림) 점검 amxwo9ctp1a-6 — Irene «권고대로» ② 지움 01a864956 · — scripts/schema-drift-check.js 를 연결할지 지울지 (방 967d8584 · 2026-12-21)
 - 무엇: dev↔운영 컬럼 집합 대조 스크립트. 아무 데도 안 걸려 있음(상황판 projects.json gateFiles 목록에만 이름). 오늘 돌려 봄 — 정상 동작(운영 읽기만), 지금 차이 = dev 에만 컬럼 4·표 4(배포 전 새 기능), 운영에만 표 2(cue_agent_*).
 - 왜 묻나: 배포 절차를 바꾸는 결정(연결) 또는 검사 장치를 없애는 결정(지움).
 - 답이 오면: ① 연결 → deploy-planq.sh 의 sync-database 뒤 «운영에만 있는 컬럼·운영에 없는 모델 컬럼» 경고 한 줄(배포는 안 막음) · ② 지움 → git rm + projects.json gateFiles 에서 뺌.
