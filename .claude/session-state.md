@@ -18,7 +18,10 @@
 - 안전장치: 가입·문의·진단 화면 안 실음 · 광고 동의 있을 때만 · Ads Manager «자동 고급 매칭» 켜져 있으면 안 실음(OpenAI 설정 파일 3초 확인 — GA4 와 따로) · ID 비우면 끔(배포가 다시 켜지 않음).
 - 대장 `seed-chatgpt-campaign.js`(planq_campaign · a/b/c · a-1…c-2) · nginx `apply-nginx-security-headers.sh`(CSP bzrcdn + /for/ noindex).
 - 검증: `--suite openaipixel` 19/19 · OPX_CONTROL 대조 ❌1 · marketingtags 0 · 가드 98/99 · health 110/110.
-- Irene 할 일: 개발 nginx sudo(act askmxwd2u01) · Ads Manager 자동 고급 매칭 끄기(todomxwd2u7y) · 운영 nginx 배포 뒤(todomxwd2uh5). 전환 API 키는 D 단계에서.
+- 개발 nginx 적용 확인(12-21): /for/ 3개 + /en/for/ X-Robots-Tag noindex, follow · CSP script-src bzrcdn · 실브라우저 ⑦ csp_blocked=0.
+### 나중에 — 직접 할 일 «ChatGPT Ads Manager — 자동 고급 매칭 끄기»(todomxwd2u7y) 기다림
+- 지금 설정 파일 automatic_advanced_matching_enabled:true → 픽셀 안 실림(의도). 끄면: 설정 파일 false 확인 → 관리자 픽셀 탭 «꺼짐» → `--suite openaipixel` ⑧ 실림 확인 → 보고.
+- 운영 nginx(todomxwd2uh5)는 배포 뒤. 전환 API 키는 D 단계에서.
 - 운영 반영: 다음 배포 때 — 마이그레이션·대장 시드(배포 슬롯 자동) → 재시작 뒤 공지 시작 기록 → 7일 뒤 켜짐(자동 고급 매칭 꺼짐 + 운영 nginx 전제).
 ### ✅ 맥 앱 갈아타기 — 맥 PWA·브라우저 → 맥 앱 · 예전 웹앱 지우기 안내 · 이 웹앱 알림 끄기 (방 124c1e22 · 2026-12-21 · [Opus] + [Fable] design 1 DESIGN-READY · 완료는 자체 검증 — 서버 발송 규칙 0 변경)
 - 설계 `docs/MAC_APP_SWITCH_DESIGN.md`(D68). 카드 mac_remove(맥 앱 계정 × 이 맥 PWA/구독) · mac_cleanup(맥 앱 첫 실행 한 번) · 맥 문구 desktop 카드(× = 중단) · 설정/`/app` 맥 앱 대체 · Q위키 `mac-app-switch`(그림 `public/wiki-img/*.svg`) · [이 웹앱 알림 끄기](`push.muteHere` · 자동 재구독 경로 전부 존중).
