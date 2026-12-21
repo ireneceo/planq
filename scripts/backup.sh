@@ -3,6 +3,8 @@
 # cron: 0 3 * * * irene /opt/planq/scripts/backup.sh
 
 set -e
+# 백업에 비밀 설정(.env)·DB 내용이 들어간다 — 다른 계정은 못 읽게(그룹 planq 는 읽기만). 점검 amxwshl2m8c-4
+umask 027
 
 DATE=$(date +%Y-%m-%d)
 TIMESTAMP=$(date +%Y-%m-%d_%H%M%S)
