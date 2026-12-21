@@ -271,7 +271,7 @@
 - 운영 반영: 다음 배포 때.
 
 
-### 🕓 나중에 — WhatsApp 운영 켜기 = 크레딧 S3(Meta 결제 수단 등록) 때 · 그날 Irene 서버 창 `bash /opt/planq/scripts/set-whatsapp-env.sh templates`(Enter 9번) → check → 시험 1통 (방 fa3a9891 · 2026-12-20)
+### 🕓 나중에 — 직접 할 일 «WhatsApp 실발송 시작할 때 — Meta 결제 수단 등록»(상황판 카드 · then = templates·check·시험 1통) · WhatsApp 운영 켜기 = 크레딧 S3(Meta 결제 수단 등록) 때 · 그날 Irene 서버 창 `bash /opt/planq/scripts/set-whatsapp-env.sh templates`(Enter 9번) → check → 시험 1통 (방 fa3a9891 · 2026-12-20)
 - 12-20 17:18 양식 18개 전부 APPROVED(반려·재분류 0). 표시 이름 PENDING_REVIEW. 운영 양식 이름 0/9 — 일부러 안 넣음(넣으면 번호 연결이 열리는데 결제 수단 없으면 인증번호 안 감). 설계 §8-4.
 
 ### ✅ (이전) 직접 할 일 «Meta 메시징 계정 IreneKim 에 planqbot 전체 액세스 주기» — Irene 함 · check 로 양식 조회 확인 (방 fa3a9891 · 2026-12-20 · [Opus] · 상황판 todomxvmce9v)
@@ -934,7 +934,7 @@
 - 답 12-20 Irene «권고대로» → rebase(문서 겹침 1 정리 · 다른 방 6553c4814 Cue 맡긴 업무 들어옴) → 빌드 TS 0 · OFF 골든(기준 cue-base b49ba83d2) 105/105·15/15·꺼짐 27/27 · API 83/83 · 가드 99/99 → main ff 17717b3d0 · dev 백엔드·MCP 재시작 · dev 프론트 빌드.
 - 남은 것(합침과 무관): Anthropic 답(운영 켜기·프로그램 공개 전 필수) · T40 Irene Mac 실기기(맥 빌드·서명·키체인) · 켜기 전 정리 3건(재연결 깨움·즉시 ack 뒤 죽음·useEscapeStack 탭 복귀).
 ### Irene 할 일
-- (했음 12-20 21:18) Anthropic 서면 확인 요청 보냄 — Gmail 스레드 1a29362c573ef6b3 SENT 확인 · 자동 접수 메일 2통 · 사람 답 없음. 기록 docs/cue-agent/ANTHROPIC_CONFIRMATION_REQUEST.md «답»(main 2f5339ad4).
+- ~~(했음 12-20 21:18) Anthropic 서면 확인 요청 보냄~~ ✅ 보냄 끝 · 답 기다림 — Gmail 스레드 1a29362c573ef6b3 SENT 확인 · 자동 접수 메일 2통 · 사람 답 없음. 기록 docs/cue-agent/ANTHROPIC_CONFIRMATION_REQUEST.md «답»(main 2f5339ad4).
 ### 나중에 — Anthropic 답: 답이 오면(같은 스레드) 요지를 «답» 절에 적고 «허용» 이면 STAGE5_DESIGN §6 충족 기록 · 조건부(예: API 키만)면 설계 변경을 정리해 Irene 에게 질문. 그 전엔 운영 켜기·프로그램 공개 안 함.
 
 ### ✅(이전) Cue 에이전트 4단계(화면) 끝(꺼진 채 · 브랜치) → 5단계는 Irene 확인 (방 1f1999da · 2026-12-20 · 브랜치 feature/cue-agent)
