@@ -297,7 +297,11 @@
 
 **마지막 업데이트:** 2026-12-19 (방 cfbfe573 · 이어지는 업무(바통) 1차 구현)
 
-### 🔄 운영 자동 운영 첫 주 (방 881df350 · 2026-12-21) — 열쇠 들어감(HTTP 200) · 운영 ①계획 켜짐 · 상황판 매시 정기 일 등록됨
+### 🕓 나중에 — 운영 SNS 자동 운영 다음 배포 뒤 (방 881df350 · 2026-12-22)
+- 지금(운영 읽기 12-21 17:35Z): ①계획·⑤리듬·자동 승인 켜짐 · 덧자리 꺼짐 · Threads·Instagram(ko) 준비됨 · 목 12-24 10시 = 글 119 게시물 103(instagram)·104(threads) 자리 들어감(Fable 통과). Instagram 시험 = 게시물 42 sent(reel DhN4VpPh-9t).
+- 다음 배포 뒤 할 일: ① GET /posts/:id(9a2bf5f9e)로 영상 게시물 읽기 → Fable 품질 → attest(화 영상 자리) ② Facebook publish_video 빼기(ee89253bc) 뒤 Facebook [계정 연결]·시험·준비됨 ③ LinkedIn 승인 메일 뒤 연결 ④ 게시물 101(linkedin) Fable 재판정 ⑤ 운영 초안 97~100(글 114 잘못) 지우기(관리자 화면).
+- English: Instagram @planq.en(계정 4) 연결됨 · 준비됨은 영어 승인 글 생기면 시험 1건 · Threads/LinkedIn English 는 Irene todo.
+### (이전) 🔄 운영 자동 운영 첫 주 (방 881df350 · 2026-12-21) — 열쇠 들어감(HTTP 200) · 운영 ①계획 켜짐 · 상황판 매시 정기 일 등록됨
 - 운영(열쇠로): 실행 #1(plan) · 글 119 too-many-tools SNS 초안 101~104(lint·민감 0) · 이번 주 계획 저장(id 1 · 화 12-22 10시 영상 = 게시물 41 threads·42 instagram · 목 12-24 10시 글 = 글 119).
 - ⚠ 실수: 개발 DB 글 번호(114)로 먼저 보내 운영 글 114(agency-workflow) 링크에 too-many-tools 내용 초안 97~100 이 생김 — 품질 통과 없음이라 자동 승인·발송 안 됨. 운영 관리자 SNS 목록에서 지워야 함(열쇠로는 못 지움).
 - Fable: 102·103·104 품질 PASS(기록함) · 101 FAIL→고침(linkedin 미연결이라 재판정 미룸) · 운영 점검 B FAIL(ramp 끄고 켤 것·영상 품질 기록 길 없음·글 자리는 자동 승인 필요) → 영상 게시물 읽기 GET /posts/:id 추가(9a2bf5f9e · Fable PASS · 운영 반영: 다음 배포 때).
