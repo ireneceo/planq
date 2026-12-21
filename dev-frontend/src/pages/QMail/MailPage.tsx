@@ -1348,6 +1348,12 @@ const MailPage: React.FC = () => {
   }, []);
   useEffect(() => { loadMembers(); }, [loadMembers]);
   useEffect(() => { loadFaqSuggestions(); }, [loadFaqSuggestions]);
+  // ★ 2026-12-21 — 상세 effect 는 **연 메일(activeId)이 바뀔 때만** 돈다. loadDetail 을 deps 에 두면 그 함수가 새로 만들어질
+  //   때마다(loadList ← 폴더·필터·t, loadCounts ← 계정 필터 …) 같은 메일을 비우고(뼈대) 다시 읽었다 — AI 답장 초안 링크
+  //   (?reply=1)로 들어오면 답장창이 떴다가 뼈대로 돌아가 다시 그려져 «안 열린다» 로 보였다(운영 12:04 기록: 같은 상세 2번 ·
+  //   답장 폼 부품 2번 · 초안 PUT). 최신 loadDetail 은 ref 로 읽는다.
+  const loadDetailRef = useRef(loadDetail);
+  loadDetailRef.current = loadDetail;
   useEffect(() => {
     // ★ 2R-1 — 옛 스레드 내용을 **즉시** 지운다. 여태는 새 데이터가 도착할 때까지 옛 본문이
     //   그대로 떠 있어서 클릭해도 화면이 안 바뀌는 것처럼 보였다
@@ -1356,9 +1362,9 @@ const MailPage: React.FC = () => {
     setDetail(null);
     if (activeId) {
       if (unreadOnly) keepReadIdsRef.current.add(activeId);   // «안 읽음만» 에서 연 행은 읽어도 제자리에 남긴다
-      justMarkedRef.current = null; loadDetail(activeId);     // 새로 여는 것 — 방금 표시한 메일도 열면 읽음
+      justMarkedRef.current = null; void loadDetailRef.current(activeId);     // 새로 여는 것 — 방금 표시한 메일도 열면 읽음
     }
-  }, [activeId, loadDetail]);   // eslint-disable-line react-hooks/exhaustive-deps -- unreadOnly 가 바뀌면 thread 가 지워진다
+  }, [activeId, businessId]);   // eslint-disable-line react-hooks/exhaustive-deps -- unreadOnly 가 바뀌면 thread 가 지워진다 · loadDetail 은 ref(위)
 
   const onMarkSpam = async () => {
     if (!detail || !businessId) return;

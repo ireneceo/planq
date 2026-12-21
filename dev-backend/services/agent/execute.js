@@ -9,6 +9,7 @@ const { byName } = require('./registry');
 const { AgentError, err, envelope } = require('./errors');
 const store = require('../ephemeralStore');
 const grants = require('../agent_oauth/grants');
+const { linkWorkspaceUrls } = require('./linkWorkspace');
 
 const IDEM_TTL_MS = 10 * 60 * 1000;
 const CONFIRM_TTL_MS = 5 * 60 * 1000;   // MEDIUM 미리보기 → 동의 → 재호출까지
@@ -258,7 +259,7 @@ async function runTool(p0, name, rawArgs, opts = {}) {
           if (!k && !ct) out.hint = 'Nothing new was done (same request within 10 minutes). To do it again on purpose, pass a new idempotency_key.';
           if (external && !out.workspace) out.workspace = await grants.workspaceLabel(p.businessId).catch(() => null);
           audit(p, name, args, { ok: true, replayed: true, target_type: row.payload.target_type, target_id: row.payload.target_id });
-          return out;
+          return external ? linkWorkspaceUrls(out, p.businessId) : out;
         }
         throw err('CONFLICT', 'in_progress', { retry_after_sec: 2 });
       }
@@ -304,7 +305,9 @@ async function runTool(p0, name, rawArgs, opts = {}) {
     if (!quiet) audit(p, name, args, { ok: true, ...target });
     // 외부 앱 응답에는 실제로 일한 워크스페이스를 싣는다(요청 ④) — 도구가 이미 workspace 를 실었으면(get_context) 덮지 않는다
     if (external) wsLabel = await grants.workspaceLabel(p.businessId).catch(() => null);
-    return external && !(data && data.workspace) ? { ok: true, ...data, workspace: wsLabel } : { ok: true, ...data };
+    // 외부 앱에 주는 화면 주소에는 이 연결의 워크스페이스(?ws=)를 싣는다 — 다른 워크스페이스를 보던 브라우저에서도 그 화면이 열리게(./linkWorkspace)
+    if (external) return linkWorkspaceUrls(!(data && data.workspace) ? { ok: true, ...data, workspace: wsLabel } : { ok: true, ...data }, p.businessId);
+    return { ok: true, ...data };
   } catch (e) {
     // 실패한 쓰기는 멱등 자리를 비운다 — 같은 요청을 고쳐 다시 보낼 수 있게
     //   단, «같은 요청이 지금 실행 중»(in_progress) 은 남의 자리다 — 지우면 동시 요청이 두 번 실행된다.
@@ -319,6 +322,7 @@ async function runTool(p0, name, rawArgs, opts = {}) {
     if (external) {
       const unresolved = out.error?.workspace === null || (p === p0 && rawArgs && rawArgs.workspace_id != null);
       out.workspace = unresolved ? null : await grants.workspaceLabel(p.businessId).catch(() => null);
+      if (!unresolved) return linkWorkspaceUrls(out, p.businessId);   // 거절에 실린 링크(초안이 이미 있음 등)도 같은 워크스페이스로
     }
     return out;
   }
