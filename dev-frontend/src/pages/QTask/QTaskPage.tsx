@@ -29,7 +29,7 @@ import { todayInTz, mondayOfDateStr, addDaysStr, detectBrowserTz } from '../../u
 import { inTodaySet, isUnackedRequestToMe, isFutureOnly } from '../../utils/todayTaskSet';
 import { STATUS_CODES, STATUS_COLOR, displayStatus, getStatusLabel, statusOptionsFor, type StatusCode } from '../../utils/taskLabel';
 import { listSeenText } from '../../components/QTask/reviewSeen';
-import { getRoles, primaryPerspective } from '../../utils/taskRoles';
+import { getRoles, primaryPerspective, isReviewingOthersTask } from '../../utils/taskRoles';
 import TaskQuickSearch from '../../components/QTask/TaskQuickSearch';
 import TaskDetailDrawer from '../../components/QTask/TaskDetailDrawer';
 import { useVisibilityRefresh } from '../../hooks/useVisibilityRefresh';
@@ -2284,7 +2284,9 @@ const QTaskPage:React.FC=()=>{
                         ? <NameChip $type="from" title={t('chip.fromRequester','Requester') as string}><PersonName userId={(task.requester?.id||task.request_by_user_id)} name={displayName(task.requester, i18nClient.language)} /></NameChip>
                         : ((task.request_by_user_id===myId||task.created_by===myId)&&task.assignee?.name&&task.assignee_id!==myId)
                           ? <NameChip $type="to" title={t('chip.toAssignee','My requestee') as string}><PersonName userId={task.assignee_id} name={displayName(task.assignee, i18nClient.language)} /></NameChip>
-                          : null;
+                          : isReviewingOthersTask(task,myId)
+                            ? <NameChip $type="review" data-testid="task-row-reviewer-chip" title={displayName(task.assignee, i18nClient.language) || undefined}>{t('roleBadge.reviewer','컨펌자')}</NameChip>
+                            : null;
                     return(
                       <PhoneTaskRow
                         taskId={task.id} title={task.title}
@@ -2515,6 +2517,8 @@ const QTaskPage:React.FC=()=>{
                           if((task.request_by_user_id===myId||task.created_by===myId)&&task.assignee?.name&&task.assignee_id!==myId){
                             return <NameChip $type="to" title={t('chip.toAssignee','My requestee') as string}><PersonName userId={task.assignee_id} name={displayName(task.assignee, i18nClient.language)} /></NameChip>;
                           }
+                          // 남이 담당, 나는 컨펌자 → «컨펌자» (담당자 이름은 툴팁) — 칩이 없으면 왜 내 목록에 있는지 모른다
+                          if(isReviewingOthersTask(task,myId)) return <NameChip $type="review" data-testid="task-row-reviewer-chip" title={displayName(task.assignee, i18nClient.language) || undefined}>{t('roleBadge.reviewer','컨펌자')}</NameChip>;
                           return null;
                         })()}
                         {isDelayed&&(()=>{
@@ -3986,10 +3990,11 @@ const KanbanEmptyBoard=styled.div`
 const ScopeBtn=SegmentedBtn;
 const AssigneeBox=styled.div`display:flex;align-items:center;gap:2px;min-width:0;&>:first-child{flex:1 1 auto;min-width:0;}`;
 const CollabMore=styled.span`flex:0 1 auto;min-width:0;overflow:hidden;font-size:0.6875rem;font-weight:600;color:#64748B;white-space:nowrap;`;
-const NameChip=styled.span<{$type:'from'|'to'|'observer'}>`
+const NameChip=styled.span<{$type:'from'|'to'|'observer'|'review'}>`
   display:inline-block;margin-left:6px;padding:1px 7px;font-size:0.6875rem;font-weight:600;
   border-radius:10px;white-space:nowrap;max-width:120px;overflow:hidden;text-overflow:ellipsis;vertical-align:middle;
-  ${p=>p.$type==='from'?'color:#BE123C;background:#FFE4E6;':p.$type==='to'?'color:#0F766E;background:#CCFBF1;':'color:#64748B;background:#F1F5F9;'}
+  ${p=>p.$type==='from'?'color:#BE123C;background:#FFE4E6;':p.$type==='to'?'color:#0F766E;background:#CCFBF1;':p.$type==='review'?'color:#92400E;background:#FEF3C7;':'color:#64748B;background:#F1F5F9;'}
+  ${p=>p.$type==='review'&&'flex-shrink:0;'} /* 역할 글자(«컨펌자»)는 이름과 달리 잘리면 뜻이 없다 — 긴 제목 쪽이 줄어든다 */
 `;
 
 

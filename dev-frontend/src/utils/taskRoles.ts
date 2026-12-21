@@ -27,3 +27,9 @@ export function primaryPerspective(roles: TaskRole[]): TaskRole {
   if (roles.includes('requester')) return 'requester';
   return 'observer';
 }
+
+// 남이 담당인데 내가 컨펌자로 든 업무 — 내 업무 목록 행의 «컨펌자» 칩 판정(데스크탑·폰 한 벌).
+// 함께·받은 요청·보낸 요청 칩이 먼저 걸리면 그 칩이 이긴다(한 행 = 칩 하나) — 부르는 쪽이 그 순서 맨 끝에서 부른다.
+export function isReviewingOthersTask(task: TaskForRole, myId: number | null | undefined): boolean {
+  return myId != null && task.assignee_id !== myId && (task.reviewers || []).some((r) => r.user_id === myId);
+}
