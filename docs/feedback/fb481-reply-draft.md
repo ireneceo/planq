@@ -3,6 +3,8 @@
 > **아직 보내지 않는다.** 보내는 조건(순서대로): ① 맥 앱 새 빌드(시작 화면·로그인 깜빡임 고친 1.2.1) ② Irene 맥 설치 확인
 > ③ 운영 `app_mac_url` 공개(= 맥 브라우저 안내 카드가 켜짐) ④ 위키 글 `mac-app-switch` 가 운영에 있음(배포 뒤 `node seed-wiki-content.js --only=mac-app-switch`).
 > 보내는 길: 운영 `node scripts/feedback-reply.js <replies.json>`(시험) → `--apply`. 그림은 답장 본문에 넣지 않고 위키 글 링크로 대신한다.
+> 2026-12-21 Irene: 맥 빌드 #7(1.2.1) 성공 · 창 닫기 동작은 빌드 #6 으로 맥에서 확인함 → ② 생략. 보낼 파일 `docs/feedback/fb481-replies.json`(status done).
+> 남은 순서: Codemagic 산출물 받기(`desktop/scripts/fetch-codemagic.sh`) → 운영 게시(`publish.sh`) → 운영 `node scripts/set-app-download-url.js --mac https://planq.kr/desktop/PlanQ-1.2.1-mac-universal.dmg --apply` → 웹 배포 → 위키 글 seed → 이 답장.
 
 ## 한국어
 맥 전용 PlanQ 앱이 나왔습니다. 이제 창을 닫아도 앱이 뒤에서 계속 돌아 알림을 받습니다.

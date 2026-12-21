@@ -1,0 +1,7 @@
+[
+  {
+    "id": 481,
+    "status": "done",
+    "response": "맥 전용 PlanQ 앱이 나왔습니다. 이제 창을 닫아도 앱이 뒤에서 계속 돌아 알림을 받습니다.\n\n① 받기 — planq.kr/app 에서 «맥 앱 받기»\n② 설치 — 내려받은 파일을 열어 PlanQ 를 응용 프로그램 폴더로 옮긴 뒤 열고 로그인\n③ 예전 웹앱 지우기 — 크롬 웹앱은 창 오른쪽 위 ⋮ → «PlanQ 제거»(«Chrome 데이터도 삭제» 체크), 사파리 웹앱은 응용 프로그램 폴더에서 휴지통으로\n\n두 개를 같이 두면 알림이 두 번 옵니다. 그림 설명: https://planq.kr/guide/a/mac-app-switch\n다음부터는 앱이 스스로 업데이트되어 다시 설치할 필요가 없습니다.\n\n—\n\nThe PlanQ Mac app is here. It keeps running after you close the window, so you keep getting notifications.\n\n1. Get it — on planq.kr/app, press \"Get the Mac app\"\n2. Install — open the downloaded file, move PlanQ to Applications, open it and sign in\n3. Remove the old web app — Chrome web app: ⋮ at the top right of its window → \"Uninstall PlanQ\" (tick \"Also clear data from Chrome\"); Safari web app: drag it from Applications to the Trash\n\nKeeping both delivers notifications twice. Illustrated guide: https://planq.kr/en/guide/a/mac-app-switch\nThe app updates itself from now on — no need to reinstall."
+  }
+]
