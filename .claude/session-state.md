@@ -1,6 +1,10 @@
 - ✅ 근태 통계 달력 보기 추가 (a51561409) — 화면 시험은 공용 mem-slot 고장(19:10)으로 못 돌림
 
 ## 현재 작업 상태
+### ✅ 배포 게이트 실패 고침 — 감사 보관 스탬프 (방 d418acf6 · 2026-12-21 · [Opus] · Fable 안 씀 — 스크립트 한 곳 감사 입구 교체)
+- 원인: `dev-backend/scripts/set-app-download-url.js`(f22207678)가 `AuditLog.create` 직접 호출 → retain_until 빠진 행 2건 → health [retention] FAIL. PDF 시간 초과는 다른 방 크롬 시험(메모리 자리 planq-chrome) 중 일시 현상(44회 배포 중 1회 · 다시 재면 2.1초).
+- 고침 5c579c9be: writeAudit 으로 · 개발 DB 2건 backfill --apply · 실호출 set/clear 2줄 스탬프 확인 · health 110/110.
+- 다음 할 일: 가드 auditentry 가 `dev-backend/scripts/` 를 안 본다(이번 구멍) — 검사 범위 넓히기는 검사 스크립트 변경이라 따로(자동 다시 배포를 세움).
 ### 답 기다림: 데스크탑 앱 숫자 7 vs 지메이트 좌측 1 — 기준 정하기 (방 46a4ee51 · 2026-12-21 · [Opus] · 조사만, 코드 변경 0)
 - 원인(운영 읽기 실측): 앱 아이콘 = 지금 워크스페이스 확인필요(1) + **다른 워크스페이스 Q Talk 안 읽은 메시지 수**(6) — `MainLayout.tsx:1097` otherWorkspaceUnread(2026-05-26 «앱 아이콘 = 전 워크스페이스 합산»).
   6 = PlanQ 안내방 자동 글(환영 + 보기 권한 안내) 2통 × 3곳(테스트 워크스페이스 9 · Still standing 12 · 끄트머리집 20, 방 107·122·131, 12-16 07:38 일괄 생성, 한 번도 안 열어 봄).
