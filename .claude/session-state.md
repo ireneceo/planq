@@ -1,3 +1,4 @@
+- ✅ [Opus] 보안 점검 amxwq35zo55-1 — 서버 외부 부품 갱신 (8969efccf · 방 15b30053 · 2026-12-21) — 심각 2→0·높음 27→10 · 메일 받기·보내기 연결·업로드·소켓 실호출 정상 · 운영 Node v20.19.5 호환 확인 · Fable 안 씀(되돌리기 쉬운 부품 판 · 기계 검사로 갈림). 남은 일: puppeteer 계열(Node 22 필요)·zod(AI 연동 스키마 변환기 교체 — 에이전트 표면이라 설계 필요)·archiver 8(ESM). 메모: scripts/checks/mail-attachment-library.js 2건 빨강은 27b310c71 설계(메일 첨부 «메일» 칸 표시)에 검사가 안 따라온 것 — 이번 변경과 무관
 - ✅ [Opus] 점검 amxwo9ctp1a-3 — store-assets/*.zip 5개(8.4MB) git rm + .gitignore (28bc842b3 · 2026-12-21) — 참조 0 · 안의 PNG 전부 원본 있음 · Fable 안 씀
 - ✅ [Opus] 점검 amxwo9ctp1a-2 — .gitignore 에 /logs/ (7ece7a401 · 2026-12-21) — cue-quality·patrol·백업 tsv 가 git 상태에 안 뜸 · Fable 안 씀
 - ✅ [Opus] 링크로 로그인하는 인증 메일(Claude 등)도 확인 권장으로 (0cc978043 · 설정 «찾는 말» 기호 표시 49a221bd3 · 방 a6b9d1a3 · 2026-12-21) — 이미 받은 메일은 그대로(새 메일부터) · Fable 안 씀(기존 기준 낱말 보강, dev 오탐 0 실측)
