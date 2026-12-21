@@ -5611,7 +5611,7 @@ Irene 이 iOS 앱에서 연달아 신고한 것들. **브라우저 시뮬레이�
 | 리스트 열 폭 | 프로젝트·진행률 축소로 제목·담당자 +50px · 반복은 아이콘만 | ✅ |
 | 오늘의 업무 리뷰 | 신설·2회 교정 후 **Fable 이관**(재료·UI 배포 완료, 요약 층 미완) | ⏸ |
 | 받는 사람 칩 입력 | 콤마·엔터로 확정, 잘못된 주소는 빨간 칩으로 보존. **문자열 계약 유지**(소비처 6곳 무변경) | ✅ |
-| 문서 재정비 | `WORK_TODO_2026-08-24.md`(피드백 28건 전수) · `FABLE_VERIFY_QUEUE` §2-B~D · `/개발시작` 연결 | ✅ |
+| 문서 재정비 | `archive/WORK_TODO_2026-08-24.md`(피드백 28건 전수) · `FABLE_VERIFY_QUEUE` §2-B~D · `/개발시작` 연결 | ✅ |
 
 ### 수정된 파일
 - `dev-backend/services/weekTaskSet.js` · `attendanceAutoClose.js` · `emailImapCron.js` · `utils/datetime.js`
@@ -5727,7 +5727,7 @@ Irene 이 iOS 앱에서 연달아 신고한 것들. **브라우저 시뮬레이�
 - `dev-frontend/src/pages/QNote/MemoView.tsx` · `components/QNote/MemoPopup.tsx`
 - `dev-frontend/src/pages/QTalk/ChatPanel.tsx` · `services/files.ts`
 - locales ko/en — knowledge · qdocs · qrecord · errors
-- `docs/` — FABLE_VERIFY_QUEUE.md(신규) · OG_PREVIEW_NGINX.md(신규) · WORK_TODO_2026-08-21.md(신규)
+- `docs/` — FABLE_VERIFY_QUEUE.md(신규) · OG_PREVIEW_NGINX.md(신규) · archive/WORK_TODO_2026-08-21.md(신규)
 
 ### 운영 배포
 - 1차 `20260821_063416` (커밋 5건) · 2차 `20260821_093059` (커밋 8건)
@@ -5834,7 +5834,7 @@ Irene 이 iOS 앱에서 연달아 신고한 것들. **브라우저 시뮬레이�
 - `dev-frontend/src/components/Common/PinHolderView.tsx` (신규) · `PopoutPinButton.tsx` · `RightDock.tsx`
 - `dev-frontend/src/pages/QTalk/{QTalkStandalonePage,QTalkPage,ChatPanel,types}.tsx` · `QTask/QTaskStandalonePage.tsx` · `QNote/{NoteCaptureStandalonePage,MemoStandalonePage}.tsx` · `Help/HelpStandalonePage.tsx` · `components/QNote/MemoPopup.tsx`
 - `dev-frontend/src/services/qtalk.ts` · `public/locales/{ko,en}/common.json`
-- `docs/WORK_TODO_2026-08-20.md` (신규)
+- `docs/archive/WORK_TODO_2026-08-20.md` (신규)
 
 ---
 
