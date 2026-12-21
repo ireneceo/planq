@@ -692,7 +692,7 @@ router.post('/:businessId/email-threads/:id/mark-spam',
           const rules = require('../services/mailSenderRules');
           const r = await rules.onMarkSpam({ businessId: Number(req.params.businessId), fromEmail: sender.email, userId: req.user.id });
           if (r.learned) learned = { pattern: r.rule.pattern };
-          if (r.ready) suggest = { email: r.domain, verdict: 'spam', threshold: r.threshold, progress: r.progress, ready: true, learned: false, rule_id: null, moved: 0, would_move: 0 };
+          if (r.ready && require('../middleware/access_scope').isWorkspaceAdminReq(req)) suggest = { email: r.domain, verdict: 'spam', threshold: r.threshold, progress: r.progress, ready: true, learned: false, rule_id: null, moved: 0, would_move: 0 };
         }
       } catch (e) { console.warn('[mailSenderRules spam]', e.message); }
 
@@ -848,7 +848,7 @@ router.post('/:businessId/email-threads/:id/dismiss-reply',
           });
           if (r.learned) learned = { pattern: r.rule.pattern, cleaned: r.cleaned };
           // 문턱에 닿았으면 묻는다(2026-12-08) — 화면이 폴더 머리 줄에 «앞으로도 그렇게 / 이번만» 을 띄운다.
-          if (r.ready) suggest = { email: sender.email, verdict: 'no_reply', threshold: r.threshold, progress: r.progress, ready: true, learned: false, rule_id: null, moved: 0, would_move: r.would_move };
+          if (r.ready && require('../middleware/access_scope').isWorkspaceAdminReq(req)) suggest = { email: sender.email, verdict: 'no_reply', threshold: r.threshold, progress: r.progress, ready: true, learned: false, rule_id: null, moved: 0, would_move: r.would_move };
         }
       } catch (e) { console.warn('[mailSenderRules dismiss]', e.message); }
 
@@ -897,7 +897,7 @@ router.post('/:businessId/email-threads/:id/mark-reply-needed',
       });
 
       // 학습 — 같은 보낸 사람을 2번 «답변 필요로» 올리면 앞으로 그 주소는 답변 필요(2026-10-15, MAIL_CRITERIA_DESIGN §5).
-      const learning = await learnFromMarkSafe(businessId, thread.id, req.user.id, 'always_reply');
+      const learning = await learnFromMarkSafe(businessId, thread.id, req.user.id, 'always_reply', require('../middleware/access_scope').isWorkspaceAdminReq(req));
 
       broadcastMail(req, businessId, 'mail:updated', { id: thread.id, reply_needed: true });
       await createAuditLog({
@@ -912,7 +912,7 @@ router.post('/:businessId/email-threads/:id/mark-reply-needed',
 );
 
 /** 손으로 옮긴 것에서 배우기 — 실패해도 옮기기 자체는 성공으로 둔다(학습은 부가). 화면이 안내 줄에 쓸 값만 돌려준다. */
-async function learnFromMarkSafe(businessId, threadId, userId, verdict) {
+async function learnFromMarkSafe(businessId, threadId, userId, verdict, admin = false) {   // admin — 규칙을 묻는 줄은 대표·관리자에게만(결정 C)
   try {
     const sender = await lastInboundSender(businessId, threadId);
     if (!sender?.email) return null;
@@ -922,7 +922,7 @@ async function learnFromMarkSafe(businessId, threadId, userId, verdict) {
       progress: r.learned ? r.threshold : (r.progress || 0),
       learned: !!r.learned, rule_id: r.rule?.id || null,
       moved: r.applied?.changed || 0,
-      ready: !!r.ready, would_move: r.would_move || 0,
+      ready: !!r.ready && admin, would_move: r.would_move || 0,
     };
   } catch (e) { console.warn('[mailSenderRules mark]', e.message); return null; }
 }
@@ -940,7 +940,8 @@ router.post('/:businessId/email-threads/learn-confirm',
     try {
       const businessId = Number(req.params.businessId);
       const verdict = String(req.body?.verdict || '');
-      const threadId = Number(req.body?.thread_id) || 0;
+      const threadId = Number(req.body?.thread_id) || 0;   // 규칙을 만드는 문 — 대표·관리자만(2026-12-21 결정 C · mail-rules POST 와 같은 선)
+      if (!require('../middleware/access_scope').isWorkspaceAdminReq(req)) return errorResponse(res, 'admin_required', 403);
       if (!['always_reply', 'review', 'no_reply', 'spam'].includes(verdict)) return errorResponse(res, 'invalid_verdict', 400);
       const acctIds = await accessibleAccountIds(businessId, req.user.id);
       const thread = await EmailThread.findOne({
@@ -996,7 +997,7 @@ router.post('/:businessId/email-threads/:id/mark-review',
         status: 'uncertain', uncertain_reason: 'manual', triage_criterion: 'manual',
         reply_needed: false, reply_needed_at: null,
       });
-      const learning = await learnFromMarkSafe(businessId, thread.id, req.user.id, 'review');
+      const learning = await learnFromMarkSafe(businessId, thread.id, req.user.id, 'review', require('../middleware/access_scope').isWorkspaceAdminReq(req));
       broadcastMail(req, businessId, 'mail:updated', { id: thread.id, status: 'uncertain' });
       await createAuditLog({
         userId: req.user.id, businessId,

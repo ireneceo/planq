@@ -29,15 +29,16 @@ function accessibleWhere(req) {
   return require('../services/mailViewers').sharedOrOwnWhere(req.user.id);
 }
 
-// 이 계정을 관리(편집/삭제/동기화)할 수 있는가:
-//   회사 공용(owner null) → admin 만. 본인 개인(owner=나) → 본인. 그 외 → false.
+// 이 계정을 관리(편집/삭제/동기화)할 수 있는가: 회사 공용(owner null) → admin 만. 본인 개인(owner=나) → 본인. 그 외 → false.
 function canManageAccount(req, acc) {
   if (acc.owner_user_id == null) return isAdmin(req);
   return acc.owner_user_id === req.user.id;
 }
 
-// 메일함별 «할 수 있는 것»(응답 can) — 풀이는 services/emailAccountView.accountCan 한 곳 · 라우트 게이트와 같은 두 값만 넘긴다
-const accountCan = (req, acc) => require('../services/emailAccountView').accountCan(acc, { manage: canManageAccount(req, acc), admin: isAdmin(req), userId: req.user.id });
+// 메일함별 «할 수 있는 것»(응답 can) = emailAccountView.accountCan · 공용 메일함 담당(책임자) 판정·허용 칸 = services/mailAccountSteward (2026-12-21 결정 A·B)
+const accountCan = (req, acc, steward = false) => require('../services/emailAccountView').accountCan(acc, { manage: canManageAccount(req, acc), admin: isAdmin(req), userId: req.user.id, steward });
+const stewardOf = (req, acc) => require('../services/mailAccountSteward').isSteward(acc, req.user.id, { admin: isAdmin(req) });
+const canTendAccount = async (req, acc) => canManageAccount(req, acc) || stewardOf(req, acc);
 
 // 관리자 교정(remediation) — 남의 개인 계정으로 "잘못 등록된" 워크스페이스 자산을 바로잡는 경로.
 //   실사례: 회사 대표 메일(help@)이 한 멤버의 개인 메일로 등록돼 회사 메일이 그 사람에게만 보였다.
@@ -75,13 +76,10 @@ async function findAccountForMutation(req, { allowRemediation = true } = {}) {
   return { acc: any, remediation: true };
 }
 
-// IMAP 자격 검증·비밀번호 정규화 — services/email_credentials.js (라우트 슬림화)
+// IMAP 자격 검증(services/email_credentials) · 응답 모양(emailAccountView — 비밀번호 없음) · 자동 회신 수·저장 검사(mailAutoAck §7.1)
 const { normalizeImapPassword, verifyImapCredentials, verifySmtpCredentials, verifyImapAllowingPop3, findImapHost } = require('../services/email_credentials');
 const { deriveSmtpHost } = require('../services/emailSend');
-
-// 메일함 응답 모양(비밀번호 없음 · 자동 회신 설정은 관리 권한자에게만 문구까지) — services/emailAccountView 한 곳
 const { serializeAccount } = require('../services/emailAccountView');
-// 받은 메일 «접수 확인» 자동 회신 — 최근 24시간 수·저장 검사는 services/mailAutoAck 한 곳(§7.1)
 const { sentCounts: autoAckSentCounts, patchFromBody: autoAckPatch, offWithAccount: autoAckOffWithAccount } = require('../services/mailAutoAck');
 
 const { serializeExtraFolders, extraFoldersByAccount } = require('../services/mailExtraFolders');
@@ -99,7 +97,8 @@ router.get('/:businessId/email-accounts', authenticateToken, checkBusinessAccess
     // 업체 보낸편지함·스팸함 — 찾은 폴더 이름과 켜짐 상태를 화면이 그린다(docs/MAIL_SENT_SPAM_SYNC_DESIGN.md)
     const folderMap = await extraFoldersByAccount(req.params.businessId, rows.map((r) => r.id));
     const ackCounts = await autoAckSentCounts(Number(req.params.businessId), rows.filter((r) => canManageAccount(req, r)).map((r) => r.id));
-    successResponse(res, rows.map((r) => ({ ...serializeAccount(r, { manage: canManageAccount(req, r), sent24h: ackCounts.get(r.id) || 0, can: accountCan(req, r) }), can_view: viewable.has(r.id), extra_folders: folderMap.get(r.id) || serializeExtraFolders([]) })));
+    const stew = new Set(); for (const r of rows) if (await stewardOf(req, r)) stew.add(r.id);
+    successResponse(res, rows.map((r) => ({ ...serializeAccount(r, { manage: canManageAccount(req, r), sent24h: ackCounts.get(r.id) || 0, can: accountCan(req, r, stew.has(r.id)) }), can_view: viewable.has(r.id), extra_folders: folderMap.get(r.id) || serializeExtraFolders([]) })));
   } catch (err) { next(err); }
 });
 
@@ -194,8 +193,10 @@ router.put('/:businessId/email-accounts/:id', authenticateToken, checkBusinessAc
   try {
     const { acc, remediation } = await findAccountForMutation(req);
     if (!acc) return errorResponse(res, 'not_found', 404);
-    if (!remediation && !canManageAccount(req, acc)) return errorResponse(res, 'forbidden', 403);
     const b = req.body || {};
+    const steward = !remediation && !canManageAccount(req, acc) && await stewardOf(req, acc);   // 담당은 허용 칸만(아니면 저장 0)
+    if (!remediation && !canManageAccount(req, acc) && !steward) return errorResponse(res, 'forbidden', 403);
+    if (steward) { const se = require('../services/mailAccountSteward').stewardBodyError(b); if (se) return errorResponse(res, se, 403); }
     const patch = {};
     // #109 — 개인 ↔ 회사공용(scope) 전환. 옛 버그: PUT 에 scope 변경이 없어 "회사공용에 실수로 추가했는데 개인으로 못 바꿈".
     //   회사공용→개인: 본인 소유로 이전(팀 계정 관리 권한은 canManageAccount 가 이미 admin 으로 게이트).
@@ -352,7 +353,7 @@ router.put('/:businessId/email-accounts/:id', authenticateToken, checkBusinessAc
     const fm = await extraFoldersByAccount(req.params.businessId, [acc.id]);
     const manageNow = !remediation && canManageAccount(req, acc);
     const ackN = manageNow ? (await autoAckSentCounts(acc.business_id, [acc.id])).get(acc.id) || 0 : 0;
-    successResponse(res, { ...serializeAccount(acc, { manage: manageNow, sent24h: ackN, can: accountCan(req, acc) }), extra_folders: fm.get(acc.id) || serializeExtraFolders([]) });
+    successResponse(res, { ...serializeAccount(acc, { manage: manageNow, sent24h: ackN, can: accountCan(req, acc, steward) }), extra_folders: fm.get(acc.id) || serializeExtraFolders([]) });
   } catch (err) { next(err); }
 });
 
@@ -385,7 +386,7 @@ router.post('/:businessId/email-accounts/:id/test', authenticateToken, checkBusi
       where: { id: req.params.id, business_id: req.params.businessId, ...accessibleWhere(req) },
     });
     if (!acc) return errorResponse(res, 'not_found', 404);
-    if (!canManageAccount(req, acc)) return errorResponse(res, 'forbidden', 403);
+    if (!(await canTendAccount(req, acc))) return errorResponse(res, 'forbidden', 403);
     const password = decrypt(acc.imap_password_encrypted);
     if (!password) return errorResponse(res, 'password_decrypt_failed', 500);
     // imap-simple 으로 1회 connect → disconnect (10초 timeout)
@@ -458,7 +459,7 @@ router.post('/:businessId/email-accounts/:id/sync-now', authenticateToken, check
       where: { id: req.params.id, business_id: req.params.businessId, ...accessibleWhere(req) },
     });
     if (!acc) return errorResponse(res, 'not_found', 404);
-    if (!canManageAccount(req, acc)) return errorResponse(res, 'forbidden', 403);
+    if (!(await canTendAccount(req, acc))) return errorResponse(res, 'forbidden', 403);
     // 백그라운드 fire-and-forget
     const emailImapCron = require('../services/emailImapCron');
     emailImapCron.syncOne(acc).catch(e => console.error('[sync-now]', e.message));
@@ -493,6 +494,6 @@ router.post('/:businessId/email-accounts/:id/backfill', authenticateToken, check
 //   같은 마운트 경로(/api/businesses)를 공유하므로 여기서 이어 붙인다 — server.js 변경 불필요.
 router.use(require('./email_oauth_gmail'));
 // 업체 보낸편지함·스팸함 켜기/끄기 — 같은 마운트 경로, 파일만 나눈다(이 파일 500줄 상한).
-router.use(require('./email_account_folders')({ accessibleWhere, canManageAccount }));
+router.use(require('./email_account_folders')({ accessibleWhere, canManageAccount: canTendAccount }));
 
 module.exports = router;

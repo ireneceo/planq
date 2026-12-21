@@ -16,7 +16,11 @@ import {
   type MailSenderRule, type MailRulePreview,
 } from '../../services/mail';
 
-interface Props { businessId: number; }
+interface Props {
+  businessId: number;
+  /** 규칙 만들기·지우기 — 대표·관리자만(2026-12-21 Irene 결정 C · 서버 mail-rules POST/DELETE 와 같은 선). 아니면 목록만 본다 */
+  canEdit?: boolean;
+}
 
 /**
  * 예시 프리셋 — **폼을 채워 주기만** 한다. 브랜드 이름을 판정 엔진에 박지 않는다.
@@ -44,7 +48,7 @@ const VERDICT_TONE: Record<MailSenderRule['verdict'], { bg: string; fg: string }
   review: { bg: '#EEF2FF', fg: '#4338CA' },
 };
 
-export default function MailRulesSection({ businessId }: Props) {
+export default function MailRulesSection({ businessId, canEdit = false }: Props) {
   const { t } = useTranslation('qmail');
   const [rules, setRules] = useState<MailSenderRule[]>([]);
   const [loading, setLoading] = useState(true);
@@ -163,6 +167,7 @@ export default function MailRulesSection({ businessId }: Props) {
           여기 있던 4줄 요약은 코드와 따로 쓴 글이라 갈라질 수밖에 없었다 → 판정 엔진이 읽는 **같은 목록**을 그린다. */}
       <MailCriteriaSection businessId={businessId} />
 
+      {canEdit ? (<>
       <HowBox>
         <HowNote>
           {t('rules.how.note', { defaultValue: '기계는 우리가 무엇을 운영하는지 모릅니다 — 에어비앤비 예약 알림, 우리 웹사이트 문의 알림, 같은 업계 소식처럼 "자동발송이지만 우리에겐 중요한 것" 은 아래에서 규칙으로 알려주세요. 규칙은 이미 받은 메일에도 바로 적용됩니다.' }) as string}
@@ -268,6 +273,9 @@ export default function MailRulesSection({ businessId }: Props) {
             : t('rules.appliedNone', { defaultValue: '규칙을 저장했습니다. 앞으로 오는 메일부터 적용됩니다.' }) as string}
         </ResultBox>
       )}
+      </>) : (
+        <Muted data-testid="mail-rules-readonly">{t('rules.readOnly') as string}</Muted>
+      )}
       {err && <ErrText>{err}</ErrText>}
 
       {loading ? (
@@ -311,9 +319,11 @@ export default function MailRulesSection({ businessId }: Props) {
                   </Meta>
                   <Evidence>{evidenceText(r)}</Evidence>
                 </Main>
+                {canEdit && (
                 <ActionButton tone="secondary" size="sm" onClick={() => setDeleteAsk({ id: r.id, pattern: r.pattern })} disabled={busy}>
                   {t('rules.delete', { defaultValue: '삭제' })}
                 </ActionButton>
+                )}
               </Row>
             );
           })}

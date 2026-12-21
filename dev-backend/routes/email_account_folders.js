@@ -22,7 +22,7 @@ module.exports = function buildEmailAccountFoldersRouter({ accessibleWhere, canM
         where: { id: req.params.id, business_id: req.params.businessId, ...accessibleWhere(req) },
       });
       if (!acc) return errorResponse(res, 'not_found', 404);
-      if (!canManageAccount(req, acc)) return errorResponse(res, 'forbidden', 403);
+      if (!(await canManageAccount(req, acc))) return errorResponse(res, 'forbidden', 403);   // 담당 포함(canTendAccount — async)
       const enabled = req.body.enabled;
       const [row] = await EmailAccountFolder.findOrCreate({
         where: { account_id: acc.id, role },

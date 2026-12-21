@@ -227,7 +227,10 @@
       "langEn": "English"
     },
     "portPop3Hint": "995/110 are POP3 ports. PlanQ receives over IMAP — when you save, we'll connect to IMAP (993) on the same server.",
-    "readOnlyAccount": "View only — the owner or an admin changes these settings"
+    "readOnlyAccount": "View only — the owner or an admin changes these settings",
+    "stewardAccount": "You can change some settings as the person in charge — the owner or an admin changes passwords, servers, viewers and sending addresses",
+    "displayNameTitle": "Sender name",
+    "displayNameDesc": "The name recipients see. Leave it empty to show only the address."
   },
   "folders": {
     "title": "Mailboxes",
@@ -556,7 +559,8 @@
     "filterAll": "All {{n}}",
     "filterSpam": "Blocked as spam {{n}}",
     "filterSpamEmpty": "No addresses or domains are blocked as spam. Mark the same domain as spam twice and it appears here.",
-    "previewHidden": "{{n}} of them are in mailboxes you can't see, so their subjects are hidden"
+    "previewHidden": "{{n}} of them are in mailboxes you can't see, so their subjects are hidden",
+    "readOnly": "The owner or an admin creates and removes rules. You can see the rules in place."
   },
   "filters": {
     "allLabels": "All tags",
@@ -1230,6 +1234,8 @@
       "unknown": "Auto-acknowledgement ({{status}}) · {{to}} · {{at}}",
       "show": "Show message",
       "hide": "Hide"
-    }
+    },
+    "offOnly": "The owner or an admin turns this on and writes the message. As the person in charge, you can turn it off.",
+    "turnOff": "Turn off"
   }
 }

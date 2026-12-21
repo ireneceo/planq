@@ -24,6 +24,7 @@ import MailAuthDiagSection from './MailAuthDiagSection';
 import MailAccountEditForm, { ActionBtn, PrimaryBtn, AddBtn } from './MailAccountEditForm';
 import MailResponsibleSection, { type MailMemberOption } from './MailResponsibleSection';
 import MailViewersSection from './MailViewersSection';
+import MailDisplayNameSection from './MailDisplayNameSection';
 import { displayName, type NameLocalizable } from '../../utils/displayName';
 import { useSettingsHeaderAction } from './settingsHeaderAction';
 import { formatDay } from '../../utils/dateFormat';
@@ -316,8 +317,11 @@ const EmailAccountSettings: React.FC = () => {
           </DangerActionBtn>
           )}
           {/* 아무것도 바꿀 수 없는 메일함 — 버튼 대신 «보기만» 한 줄(눌러 보고 403 을 받지 않게) */}
+          {/* 담당(책임자)은 일부만 — 무엇이 닫혀 있는지 한 줄로(2026-12-21 결정 A) */}
           {!canDo(acc, 'edit') && !canDo(acc, 'viewers') && (
-            <ReadOnlyNote data-testid={`mail-account-readonly-${acc.id}`}>{t('settings.readOnlyAccount') as string}</ReadOnlyNote>
+            <ReadOnlyNote data-testid={`mail-account-readonly-${acc.id}`}>
+              {(canDo(acc, 'display_name') ? t('settings.stewardAccount') : t('settings.readOnlyAccount')) as string}
+            </ReadOnlyNote>
           )}
         </CardActions>
       </CardHeader>
@@ -361,6 +365,16 @@ const EmailAccountSettings: React.FC = () => {
         )}
 
         {/* #207 — 알림 범위. 계정 연결 직후 여기서 바로 고르게 한다 (기본 = 답변필요+확인권장) */}
+        {/* 보내는 이름 — 담당에게만 따로(대표·관리자·주인은 [편집] 폼에서) */}
+        {canDo(acc, 'display_name') && !canDo(acc, 'edit') && (
+          <MailDisplayNameSection
+            key={`dn-${acc.id}`}
+            businessId={businessId}
+            accountId={acc.id}
+            initial={acc.display_name ?? null}
+            onSaved={(next) => setAccounts(prev => prev.map(a => a.id === acc.id ? { ...a, display_name: next } : a))}
+          />
+        )}
         {canDo(acc, 'notify_default') && (
         <MailNotifyScopeSection
           businessId={businessId}
@@ -398,8 +412,9 @@ const EmailAccountSettings: React.FC = () => {
         )}
 
         {/* 받은 메일 «접수 확인» 자동 회신 — 서명 위(설계 §8.1). key 로 메일함마다 인스턴스를 가른다 */}
-        {canDo(acc, 'auto_ack') && (
+        {(canDo(acc, 'auto_ack') || canDo(acc, 'auto_ack_off')) && (
         <MailAutoAckSection
+          offOnly={!canDo(acc, 'auto_ack')}
           key={`autoack-${acc.id}`}
           businessId={businessId}
           accountId={acc.id}
@@ -543,7 +558,7 @@ const EmailAccountSettings: React.FC = () => {
       {!personalView && <MailAuthDiagSection businessId={businessId} />}
 
       {/* 메일 분류 규칙 (학습형) — 워크스페이스 단위. 투명성 화면. */}
-      {!personalView && <MailRulesSection businessId={businessId} />}
+      {!personalView && <MailRulesSection businessId={businessId} canEdit={isAdmin} />}
     </Wrap>
   );
 };

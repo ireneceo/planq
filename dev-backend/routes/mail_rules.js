@@ -18,6 +18,7 @@ async function actorMailScope(req, businessId) {
   const accountIds = await require('../services/mailViewers').viewableAccountIds(businessId, req.user.id);
   return { admin: isWorkspaceAdminReq(req), accountIds };
 }
+actorMailScope.isAdmin = (req) => require('../middleware/access_scope').isWorkspaceAdminReq(req);
 
 function broadcastMail(req, businessId, event, payload) {
   const io = req.app.get('io') || global.__planqIo;
@@ -91,6 +92,7 @@ router.post('/:businessId/mail-rules',
   authenticateToken, checkBusinessAccess, requireMenu('qmail', 'write'),
   async (req, res, next) => {
     try {
+      if (!actorMailScope.isAdmin(req)) return errorResponse(res, 'admin_required', 403);   // 규칙 만들기·지우기 = 대표·관리자만(2026-12-21 Irene 결정 C)
       const businessId = Number(req.params.businessId);
       const rules = require('../services/mailSenderRules');
       const { MailSenderRule } = require('../models');
@@ -167,6 +169,7 @@ router.delete('/:businessId/mail-rules/:ruleId',
   authenticateToken, checkBusinessAccess, requireMenu('qmail', 'write'),
   async (req, res, next) => {
     try {
+      if (!actorMailScope.isAdmin(req)) return errorResponse(res, 'admin_required', 403);   // 규칙 만들기·지우기 = 대표·관리자만(2026-12-21 Irene 결정 C)
       const businessId = Number(req.params.businessId);
       const { MailSenderRule } = require('../models');
       const rule = await MailSenderRule.findOne({

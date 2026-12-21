@@ -38,7 +38,7 @@ export interface EmailAccountRow {
   can_view?: boolean;
   /** 이 사람이 이 메일함에서 할 수 있는 것 — 서버(routes/email_accounts.accountCan)가 정본. 화면은 이것만 읽고 조작부를 그린다 */
   can?: Partial<Record<'edit' | 'credentials' | 'test' | 'sync' | 'deactivate' | 'signature' | 'aliases' | 'folders'
-    | 'notify_default' | 'auto_extract' | 'auto_ack' | 'viewers' | 'responsible' | 'set_default' | 'change_scope', boolean>>;
+    | 'notify_default' | 'auto_extract' | 'auto_ack' | 'auto_ack_off' | 'display_name' | 'viewers' | 'responsible' | 'set_default' | 'change_scope', boolean>>;
   is_personal: boolean;
   scope: 'team' | 'personal';
   last_sync_at: string | null;

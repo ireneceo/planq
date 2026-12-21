@@ -26,11 +26,13 @@ interface Props {
   accountActive?: boolean;
   needsReconnect?: boolean;
   onChanged?: (next: MailAutoAckSettings) => void;
+  /** 공용 메일함 담당 — 켜기·문구는 대표·관리자만, 켜져 있으면 끄기만 할 수 있다(2026-12-21 결정 B · 서버 mailAccountSteward 와 같은 선) */
+  offOnly?: boolean;
 }
 
 const OFF_REASONS = ['cap_hour', 'cap_day', 'send_fail', 'account_off'];
 
-export default function MailAutoAckSection({ businessId, accountId, accountEmail, initial, nameOf, onChanged, accountActive = true, needsReconnect = false }: Props) {
+export default function MailAutoAckSection({ businessId, accountId, accountEmail, initial, nameOf, onChanged, accountActive = true, needsReconnect = false, offOnly = false }: Props) {
   const { t } = useTranslation('qmail');
   const manage = !!initial && initial.body_ko !== undefined;
   const [state, setState] = useState<MailAutoAckSettings>(initial || { enabled: false });
@@ -77,7 +79,12 @@ export default function MailAutoAckSection({ businessId, accountId, accountEmail
       <Wrap data-testid={`mail-autoack-${accountId}`}>
         <Head><Title>{t('autoAck.title') as string}</Title>
           <StateText $on={state.enabled}>{state.enabled ? t('autoAck.on') as string : t('autoAck.off') as string}</StateText></Head>
-        <Desc>{t('autoAck.noPermission') as string}</Desc>
+        <Desc>{(offOnly ? t('autoAck.offOnly') : t('autoAck.noPermission')) as string}</Desc>
+        {offOnly && state.enabled && (
+          // autosave-exempt: 액션 버튼(끄기 — 누르는 것이 곧 결과 · 확인 없이 즉시가 외부 발송 규칙)
+          <OffBtn type="button" disabled={busy} onClick={turnOff} data-testid={`mail-autoack-off-${accountId}`}>{t('autoAck.turnOff') as string}</OffBtn>
+        )}
+        {err && <Desc>{err}</Desc>}
       </Wrap>
     );
   }
@@ -201,4 +208,10 @@ const Details = styled.details`
   font-size: 0.75rem; color: #475569; line-height: 1.6;
   summary { cursor: pointer; font-weight: 600; color: #334155; }
   ul { margin: 4px 0 0; padding-left: 18px; }
+`;
+const OffBtn = styled.button`
+  align-self: flex-start; height: 36px; padding: 0 14px; border-radius: 8px; cursor: pointer;
+  border: 1px solid #E2E8F0; background: #fff; color: #334155; font-size: 0.8125rem; font-weight: 600;
+  &:hover:not(:disabled) { background: #F8FAFC; }
+  &:disabled { opacity: 0.5; cursor: default; }
 `;
