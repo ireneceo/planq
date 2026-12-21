@@ -188,6 +188,22 @@ async function run() {
   const legacyS = t.retriageStored({ triage: 'marketing', subject: 'New login alert', bodyText: '', fromEmail: 'noreply@air.example',
     headers: {}, headersComplete: false, ownEmails: OWN });
   ok('헤더 없는 재판정 — 새 로그인 → 확인 권장(security_code)', legacyS.uncertain_reason === 'security_code', JSON.stringify(legacyS));
+  // 2026-12-21 — 코드 없이 링크로 로그인(매직 링크). 대형 발송사라 수신거부 헤더가 붙어 광고로 먼저 분류된다.
+  const magic = await tri(['From: Claude <no-reply@mail.ai.example.com>', 'To: help@irenewp.com', 'Subject: Claude에 로그인',
+    'List-Unsubscribe: <https://ai.example.com/u>'],
+    '<p>Claude에 로그인</p><p>아래 버튼을 클릭하여 로그인을 완료하세요. 이 링크는 10분 후에 만료됩니다.</p><a href="https://x">로그인</a>',
+    { from: 'no-reply@mail.ai.example.com', htmlOnly: true });
+  ok('링크 로그인 메일(수신거부 헤더) → 확인 권장(security_code)', magic.status === 'uncertain' && magic.criterion === 'security_code', JSON.stringify(magic));
+  const magicEn = await tri(['From: App <no-reply@app.example.com>', 'To: help@irenewp.com', 'Subject: Sign in to App',
+    'List-Unsubscribe: <https://app.example.com/u>'],
+    '<p>Click the button below to complete your sign in. This link expires in 10 minutes.</p>',
+    { from: 'no-reply@app.example.com', htmlOnly: true });
+  ok('영문 링크 로그인 메일 → 확인 권장(security_code)', magicEn.status === 'uncertain' && magicEn.criterion === 'security_code', JSON.stringify(magicEn));
+  // 음성 — «로그인» 이 들어간 광고(만료 링크 없음)는 그대로
+  const promoLogin = await tri(['From: Shop <promo@shop.example.org>', 'To: help@irenewp.com', 'Subject: 지금 로그인하고 쿠폰 받으세요',
+    'List-Unsubscribe: <https://shop.example.org/u>'],
+    '<p>앱에 로그인하면 10% 쿠폰을 드려요. 아래 버튼을 눌러 확인하세요.</p>', { from: 'promo@shop.example.org', htmlOnly: true });
+  ok('로그인 권유 광고 → 확인 권장 아님', promoLogin.criterion !== 'security_code' && promoLogin.status !== 'uncertain', JSON.stringify(promoLogin));
 
   // ═══ 2026-10-15 분류 기준 공개·새 기준 (docs/MAIL_CRITERIA_DESIGN.md §10.2) ═══
   //   양성(올라와야 한다)

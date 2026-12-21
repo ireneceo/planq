@@ -108,6 +108,15 @@ const TERMS = {
   '이메일\\s*(주소\\s*)?(인증|확인)',
   // 2026-10-11 (Fable C-3) — «새 기기» 말고도 «새 로그인»·«새 환경» 으로 쓴다(AirAsia·네이버·Dropbox 를 놓쳤다).
   '\\bnew login( alert)?\\b', '새(로운)?\\s*(환경|위치)에서\\s*로그인', '로그인이\\s*감지',
+  // 2026-12-21 (Irene: "이런 거 내가 인증보냈는데 확인권장에 안들어오고 전체로만 가") — 코드 없이 **링크로 로그인**하는
+  //   메일(Claude «Claude에 로그인 … 이 링크는 10분 후에 만료됩니다»)을 놓쳤다. «로그인» 단독은 광고가 걸리므로
+  //   «로그인 + 링크/버튼 + 만료» 짝으로만 본다. 같은 계열로 놓치던 «새로운 로그인»(Luma)·«New log in»·«sign in attempt»
+  //   (Shopee·GitHub)·«Verify your business email» 도 더했다. dev 9,863 스레드 실측: 새로 걸린 5건 전부 로그인·인증 메일(오탐 0).
+  '로그인[\\s\\S]{0,40}(링크|버튼)[\\s\\S]{0,40}만료', '(링크|버튼)[\\s\\S]{0,40}로그인[\\s\\S]{0,40}만료',
+  '\\b(sign[- ]?in|log[- ]?in|login)\\b[\\s\\S]{0,60}\\b(link|button)\\b[\\s\\S]{0,60}\\bexpires?\\b',
+  '\\b(link|button)\\b[\\s\\S]{0,60}\\b(sign[- ]?in|log[- ]?in|login)\\b[\\s\\S]{0,60}\\bexpires?\\b',
+  '\\bmagic (sign[- ]?in )?link\\b', '\\b(sign[- ]?in|log[- ]?in|login) (link|attempt)\\b', '\\bnew log[- ]in\\b',
+  '새(로운)?\\s*로그인', '\\bverify your [\\w-]+ (email|e-mail)( address)?\\b',
   ],
   critical_notice: [
   '\\bpayment (has )?(failed|declined|unsuccessful|overdue|past due)', '\\b(failed|declined) payment',
