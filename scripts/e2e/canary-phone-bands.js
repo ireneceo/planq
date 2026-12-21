@@ -77,7 +77,11 @@ async function run() {
       doc = { id: r?.data?.id };
       if (!doc.id) throw new Error('픽스처 문서 생성 실패');
     }
-    const [[thread]] = await sequelize.query('SELECT id FROM email_threads WHERE business_id=6 ORDER BY id DESC LIMIT 1');
+    // 메일 픽스처 — 표에서 «가장 새 스레드» 를 집으면 시험 대표가 볼 수 없는 메일함(공용 메일함 담당 권한, 2026-12)의 것이 걸려
+    //   상세가 «찾을 수 없는 항목» 이 된다(2026-12-21 실측). 대표가 실제로 보는 목록에서 고른다.
+    const tl = await (await fetch(API + '/businesses/6/email-threads?limit=1', { headers: H })).json().catch(() => null);
+    const thread = { id: tl && Array.isArray(tl.data) && tl.data[0] ? tl.data[0].id : null };
+    if (!thread.id) throw new Error('메일 픽스처 — 시험 대표가 보는 스레드가 없다');
     // 고정 픽스처 — «가장 새 업무» 는 다른 방이 업무를 만들 때마다 바뀌어(배너·상태 카드가 달라) 판정이 흔들렸다
     //   (2026-12-06) 번호 11214 고정은 그 업무가 [확인용] 7일 정리(/개발완료 7단계 cleanup-check-data)로 지워지자 12-04 밤부터 3건 빨강 —
     //   제목으로 찾고 없으면 만든다. 제목은 [확인용]·[카나리] 가 아니어야 정리에 안 걸린다.
@@ -158,7 +162,8 @@ async function run() {
 
       // ── 메일
       await page.goto(`${BASE}/mail?thread=${thread.id}`, { waitUntil: 'domcontentloaded' });
-      await page.waitForFunction((q) => [...document.querySelectorAll(q)].some((x) => x.getBoundingClientRect().height > 0), { timeout: 20000 }, '[data-testid="detail-meta-bar"]');
+      await page.waitForFunction((q) => [...document.querySelectorAll(q)].some((x) => x.getBoundingClientRect().height > 0), { timeout: 20000 }, '[data-testid="detail-meta-bar"]')
+        .catch(async (e) => { await page.screenshot({ path: (process.env.CLAUDE_JOB_DIR || '/tmp') + '/tmp/pb-mail-fail.png' }).catch(() => null); throw new Error('메일 ' + e.message + ' @ ' + page.url()); });
       await b.sleep(1500); await b.dismissBlockers?.(page).catch(() => {});
       m = await page.evaluate(`(${BAND})('[data-testid="detail-meta-bar"]')`);
       push(`메일 ${L} ① 밴드2 한 줄(≤60px)`, m.found && m.h <= 60, JSON.stringify({ h: m.h }));
@@ -188,43 +193,68 @@ async function run() {
       push(`업무 ${L} 속성 접힘 · 요약 줄 터치 ≥44 · 설명이 화면 70% 안`, tk.toggle && tk.toggleH >= 44 && tk.descTop != null && tk.descTop < vp.height * 0.7, JSON.stringify(tk));
     }
 
-    // ── 태블릿 768(아이패드 세로) — 넓은 폭 구성 그대로, 밴드2 는 종전처럼 한 줄(57). 내용만 보기를 밴드2 에 두면 93 이 된다(Fable 검증 M1).
-    //   대조: 같은 화면에서 밴드1 의 토글을 밴드2 로 옮겨 심으면 두 줄로 뒤집혀야 이 판정을 믿는다.
-    await page.setViewport({ width: 768, height: 1024, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
-    await page.goto(`${BASE}/docs?post=${doc.id}`, { waitUntil: 'domcontentloaded' });
-    await page.waitForFunction((q) => [...document.querySelectorAll(q)].some((x) => x.getBoundingClientRect().height > 0), { timeout: 20000 }, '[data-testid="docs-view-meta"]');
-    await b.sleep(1500);
-    const t768 = await page.evaluate(`(${BAND})('[data-testid="docs-view-meta"]')`);
-    push('태블릿 768 — 문서 밴드2 한 줄(≤60px)', t768.found && t768.h <= 60, JSON.stringify({ h: t768.h, ids: t768.ids }));
-    const ctl768 = await page.evaluate((sel) => {
-      const band = [...document.querySelectorAll(sel)].find((x) => x.getBoundingClientRect().height > 0);
-      const tg = [...document.querySelectorAll('[data-testid="docs-view-focus-toggle"]')].find((x) => x.getBoundingClientRect().width > 0);
-      if (!band || !tg) return null;
-      const acts = band.lastElementChild.querySelector('span') || band.lastElementChild;
-      acts.insertBefore(tg.cloneNode(true), acts.firstChild);
-      return Math.round(band.getBoundingClientRect().height);
-    }, '[data-testid="docs-view-meta"]');
-    push('대조군 768 — 토글을 밴드2 에 되돌리면 두 줄(>60px)', ctl768 != null && ctl768 > 60, `h=${ctl768}`);
-
-    // ── 대조군: 태블릿 700 — 폰 판정 ②를 대면 빨강이어야 한다
-    await page.setViewport({ width: 700, height: 900, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
-    await page.goto(`${BASE}/docs?post=${doc.id}`, { waitUntil: 'domcontentloaded' });
-    await page.waitForFunction((q) => [...document.querySelectorAll(q)].some((x) => x.getBoundingClientRect().height > 0), { timeout: 20000 }, '[data-testid="docs-view-meta"]');
-    await b.sleep(1500);
-    const ctl = await page.evaluate(`(${BAND})('[data-testid="docs-view-meta"]')`);
-    push('대조군 700 — 폰 판정 ②가 뒤집힌다(글자 버튼 >1)', ctl.found && ctl.ids.filter((x) => ['post-ai-edit', 'post-edit', 'post-share', 'post-sign'].includes(x)).length >= 3,
-      JSON.stringify({ ids: ctl.ids }));
-
-    // ── 데스크탑 1440 — 종전 그대로
+    // ── 넓은 폭(≥641) — 머리 한 덩어리 DetailHead (2026-12-21 · docs/HEADER_FOCUS_DESIGN.md C1).
+    //   ① 머리 높이 정확히 60 ② 제목 보이는 폭 ≥ 240 ③ 머리에 선 문 + ⋯ 의 «-menu» 문 = 다섯 문 전부, 겹침 0(같은 문이 두 곳 X)
+    //   대조: 머리에 버튼을 복제해 심으면 ②가 뒤집혀야(제목이 240 아래로) 측정기를 믿는다.
+    const HEAD = `(() => {
+      const h = [...document.querySelectorAll('[data-pq-head="docs-detail-head"]')].find((x) => x.getBoundingClientRect().height > 0);
+      if (!h) return { found: false };
+      const r = h.getBoundingClientRect();
+      const tt = h.querySelector('.pq-head-title-text'); const tr = tt ? tt.getBoundingClientRect() : null;
+      const ids = [...h.querySelectorAll('[data-testid]')].map((x) => x.getAttribute('data-testid'));
+      const titleFull = tt ? tt.scrollWidth <= tt.clientWidth + 1 : false;
+      return { found: true, h: Math.round(r.height), w: Math.round(r.width), titleW: tr ? Math.round(tr.width) : 0, titleFull, ids, bottom: Math.round(r.bottom) };
+    })()`;
+    const FIVE = ['post-ai-edit', 'post-edit', 'post-duplicate', 'post-share', 'post-sign'];
+    for (const wv of [{ width: 768, height: 1024, touch: true }, { width: 1440, height: 900, touch: false }]) {
+      await page.setViewport({ width: wv.width, height: wv.height, isMobile: wv.touch, hasTouch: wv.touch, deviceScaleFactor: wv.touch ? 2 : 1 });
+      await page.goto(`${BASE}/docs?post=${doc.id}`, { waitUntil: 'domcontentloaded' });
+      // 폰 → 넓은 폭으로 같은 창 폭을 바꾼 직후라 화면 틀(미러 → 탭 모드)이 다시 선다 — 한 번만 다시 읽는다(측정이 아니라 진입 재시도)
+      const headSeen = () => page.waitForFunction(() => [...document.querySelectorAll('[data-pq-head="docs-detail-head"]')].some((x) => x.getBoundingClientRect().height > 0), { timeout: 20000 });
+      if (!(await headSeen().then(() => true).catch(() => false))) {
+        await page.reload({ waitUntil: 'domcontentloaded' });
+        await headSeen().catch(async (e) => {
+          await page.screenshot({ path: (process.env.CLAUDE_JOB_DIR || '/tmp') + '/tmp/pb-wide-fail.png' }).catch(() => null);
+          const dbg = await page.evaluate(() => [innerWidth, document.querySelectorAll('[data-pq-head]').length, document.querySelectorAll('[data-testid="docs-view-meta"]').length]).catch((x) => String(x));
+          throw new Error(e.message + ' @ ' + page.url() + ' ' + JSON.stringify(dbg));
+        });
+      }
+      await b.sleep(1500);
+      const hd = await page.evaluate(HEAD);
+      const menu = await openMenu(page, '[data-testid="post-more"]');
+      const inHead = FIVE.filter((x) => hd.ids.includes(x));
+      const inMenu = FIVE.filter((x) => menu.includes(x + '-menu'));
+      push(`넓은 폭 ${wv.width} ① 머리 한 덩어리 높이 60`, hd.found && hd.h === 60, JSON.stringify({ h: hd.h, w: hd.w }));
+      push(`넓은 폭 ${wv.width} ② 제목 보이는 폭 ≥240 (또는 제목 전체가 보임)`, hd.found && (hd.titleW >= 240 || hd.titleFull), JSON.stringify({ titleW: hd.titleW, full: hd.titleFull }));
+      push(`넓은 폭 ${wv.width} ③ 다섯 문이 머리 또는 ⋯ 에 · 겹침 0 · 내용만 보기는 머리`, inHead.length + inMenu.length === 5 && inHead.every((x) => !inMenu.includes(x)) && hd.ids.includes('docs-view-focus-toggle'),
+        JSON.stringify({ head: inHead, menu: inMenu }));
+      // ④ 긴 제목(80자) — 머리는 그대로 60 · 제목은 한 줄 말줄임으로 ≥240 을 지킨다(제목 글자만 바꿔 잰다 — 버튼 수는 폭이 정한다)
+      const lt = await page.evaluate(() => {
+        const h = [...document.querySelectorAll('[data-pq-head="docs-detail-head"]')].find((x) => x.getBoundingClientRect().height > 0);
+        const tt = h && h.querySelector('.pq-head-title-text'); if (!tt) return null;
+        const old = tt.textContent; tt.textContent = '긴 제목 확인 '.repeat(12).slice(0, 80);
+        const r = { h: Math.round(h.getBoundingClientRect().height), titleW: Math.round(tt.getBoundingClientRect().width), clipped: tt.scrollWidth > tt.clientWidth + 1 };
+        tt.textContent = old; return r;
+      });
+      push(`넓은 폭 ${wv.width} ④ 긴 제목(80자) — 머리 60 · 제목 ≥240 · 한 줄 말줄임`, !!lt && lt.h === 60 && lt.titleW >= 240 && lt.clipped, JSON.stringify(lt));
+      if (wv.width === 768) {
+        const ctl = await page.evaluate(() => {
+          const h = [...document.querySelectorAll('[data-pq-head="docs-detail-head"]')].find((x) => x.getBoundingClientRect().height > 0);
+          const acts = h && h.querySelector('[data-testid="docs-detail-head-actions"]');
+          const any = acts && acts.querySelector('button');
+          if (!any) return null;
+          for (let i = 0; i < 4; i++) { const c = any.cloneNode(true); c.style.width = '110px'; c.removeAttribute('data-testid'); acts.insertBefore(c, acts.firstChild); }
+          const tt = h.querySelector('.pq-head-title-text');
+          return tt ? Math.round(tt.getBoundingClientRect().width) : null;
+        });
+        push('대조군 768 — 머리에 버튼 넷을 더 심으면 제목 폭 <240 으로 뒤집힌다', ctl != null && ctl < 240, `titleW=${ctl}`);
+      }
+    }
+    // 데스크탑 ⋯ 에 폰 전용 문이 따로 생기지 않는다 — 위 ③(겹침 0)이 같은 것을 잰다.
     await page.setViewport({ width: 1440, height: 900, isMobile: false, hasTouch: false, deviceScaleFactor: 1 });
     await page.goto(`${BASE}/docs?post=${doc.id}`, { waitUntil: 'domcontentloaded' });
-    await page.waitForFunction((q) => [...document.querySelectorAll(q)].some((x) => x.getBoundingClientRect().height > 0), { timeout: 20000 }, '[data-testid="docs-view-meta"]');
-    await b.sleep(1500);
-    const dk = await page.evaluate(`(${BAND})('[data-testid="docs-view-meta"]')`);
-    const dkMenu = await openMenu(page, '[data-testid="post-more"]');
-    const five = ['post-ai-edit', 'post-edit', 'post-duplicate', 'post-share', 'post-sign'];
-    push('데스크탑 문서 — 밴드2 5문 그대로 · ⋯ 에 폰 항목 없음', five.every((x) => dk.ids.includes(x)) && !dk.ids.includes('docs-view-focus-toggle') && !dkMenu.some((x) => /-menu$/.test(x)),
-      JSON.stringify({ band: dk.ids, menu: dkMenu }));
+    await page.waitForFunction(() => [...document.querySelectorAll('[data-pq-head="docs-detail-head"]')].some((x) => x.getBoundingClientRect().height > 0), { timeout: 20000 });
+    await b.sleep(1200);
     // 넓은 폭 «내용만 보기» 는 밴드1(⋯ 앞) — 켠 뒤에도 보여 끄는 버튼이 된다(Fable 검증 S1)
     const vis = `(() => { const x = [...document.querySelectorAll('[data-testid="docs-view-focus-toggle"]')].find((e) => e.getBoundingClientRect().width > 0);
       if (!x) return null; const q = x.getBoundingClientRect(); const h = document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2);

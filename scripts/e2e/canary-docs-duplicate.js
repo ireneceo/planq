@@ -114,6 +114,9 @@ async function run() {
     await page.keyboard.press('Escape').catch(() => {});
 
     // ── ③ 상세 — 편집 옆 **아이콘만** 복사 버튼 ─────────────────
+    //   2026-12-21 머리 한 덩어리(DetailHead) — 머리 칸이 넓을 때만 다섯 버튼이 다 머리에 선다(fitHeadActions · 좁으면 복사는 ⋯ 맨 위 — phonebands 가 잰다).
+    //   그래서 넓은 창(1920)에서 «편집 옆 아이콘» 을 잰다.
+    await page.setViewport({ width: 1920, height: 1080 });
     await b.goto(page, `/docs?post=${srcId}`);
     await b.sleep(2500); await b.dismissBlockers(page).catch(() => {});
     const dup = await page.evaluate(`(() => {

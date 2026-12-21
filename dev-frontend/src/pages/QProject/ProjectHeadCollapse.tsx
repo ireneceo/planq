@@ -1,4 +1,4 @@
-// pages/QProject/ProjectHeadCollapse.tsx — 문서 편집 중 프로젝트 머리 접기 (2026-10-25)
+// pages/QProject/ProjectHeadCollapse.tsx — 문서·노트 상세가 열리면 프로젝트 머리 접기 (2026-10-25 편집 중 · 2026-12-21 보기 포함·노트)
 //
 // Irene: "프로젝트>문서>편집에 가면 상단에 보이는게 너무 많아 … 프로젝트 정보 영역을 접을까?" → «권고대로».
 // 편집 중에는 프로젝트 제목줄(60)·탭 막대(46)·폰 액션 줄이 문서 머리 위에 겹겹이 쌓여 쓰는 칸이 화면의 37~41% 였다.
@@ -13,17 +13,24 @@ import { useTranslation } from 'react-i18next';
 import { HEAD_COLLAPSED_H } from './QProjectDetailPage.styles';
 
 export function useProjectHeadCollapse(tab: string) {
-  const [docEditing, setDocEditing] = useState(false);
+  // 2026-12-21 Irene «권고대로»(Fable 설계 C3 · docs/HEADER_FOCUS_DESIGN.md) — 편집 중만이 아니라 **항목 상세가 열려 있으면(보기 포함)** 접는다.
+  //   문서·노트 탭이 각자 «상세 열림» 을 알린다(노트 탭은 녹음 중 숨은 채 살아 있을 수 있어 신호를 따로 둔다).
+  //   ‹ 로 목록에 돌아가면 저절로 펴진다. 업무·개요 등 다른 탭은 접지 않는다(탭은 이동 수단).
+  const [docOpen, setDocOpen] = useState(false);
+  const [noteOpen, setNoteOpen] = useState(false);
   const [expanded, setExpanded] = useState(false);
-  // 편집에 새로 들어갈 때마다 접힌 채로 시작한다.
-  useEffect(() => { if (docEditing) setExpanded(false); }, [docEditing]);
   const onDocTab = tab === 'docs' || /^doc-\d+$/.test(tab);
-  const active = onDocTab && docEditing;
+  const active = (onDocTab && docOpen) || (tab === 'notes' && noteOpen);
+  // 상세에 새로 들어갈 때마다 접힌 채로 시작한다.
+  useEffect(() => { if (active) setExpanded(false); }, [active]);
   return {
     collapsed: active && !expanded,
-    /** 편집 중에 펼친 상태 — 탭 막대 끝에 [접기] 를 둔다 */
+    /** 상세를 연 채 펼친 상태 — 탭 막대 끝에 [접기] 를 둔다 */
     canCollapse: active && expanded,
-    onEditingChange: setDocEditing,
+    /** 접힌 줄에 «프로젝트 › 문서/노트» */
+    section: (tab === 'notes' ? 'notes' : 'docs') as 'docs' | 'notes',
+    onDocOpenChange: setDocOpen,
+    onNoteOpenChange: setNoteOpen,
     expand: useCallback(() => setExpanded(true), []),
     collapse: useCallback(() => setExpanded(false), []),
   };
@@ -36,13 +43,13 @@ const Chevron = ({ up }: { up?: boolean }) => (
   </svg>
 );
 
-export function ProjectHeadCollapsedBar({ projectName, onExpand }: { projectName: string; onExpand: () => void }) {
+export function ProjectHeadCollapsedBar({ projectName, section = 'docs', onExpand }: { projectName: string; section?: 'docs' | 'notes'; onExpand: () => void }) {
   const { t } = useTranslation('qproject');
   const label = t('headCollapse.expand', { defaultValue: '프로젝트 메뉴 펼치기' }) as string;
   return (
     <Bar data-testid="project-head-collapsed">
       <Name title={projectName}>{projectName}</Name>
-      <Note>· {t('headCollapse.editingNote', { defaultValue: '문서 편집 중' })}</Note>
+      <Note>› {section === 'notes' ? t('headCollapse.sectionNotes', { defaultValue: '노트' }) : t('headCollapse.sectionDocs', { defaultValue: '문서' })}</Note>
       <ExpandBtn type="button" data-testid="project-head-expand" onClick={onExpand} title={label} aria-label={label}>
         <ExpandText>{label}</ExpandText><Chevron />
       </ExpandBtn>

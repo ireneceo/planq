@@ -1,3 +1,4 @@
+import { useDetailOpenSignal } from '../../hooks/useDetailOpenSignal';
 import React, { useState, useMemo, useEffect, useRef, useCallback, Suspense } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -283,11 +284,12 @@ export interface QNotePageProps {
   scope?: { type: 'project'; businessId: number; projectId: number };
   /** embedded 모드에서 녹음이 도는 동안 부모(프로젝트 상세)가 이 탭을 언마운트하지 않게 알린다. */
   onRecordingChange?: (recording: boolean) => void;
+  /** embedded — 노트·메모 상세가 열려 있는가(프로젝트 머리 접기, useDetailOpenSignal · 2026-12-21) */ onDetailOpenChange?: (open: boolean) => void;
   /** 노트 새 창(/note-popout/:id, NoteWindowPage) — 노트 이동은 창 안 상태로, 다른 화면은 본 창에 부탁한다 (2026-12-11) */
   windowMode?: boolean;
 }
 
-const QNotePage = ({ scope, onRecordingChange, windowMode = false }: QNotePageProps = {}) => {
+const QNotePage = ({ scope, onRecordingChange, onDetailOpenChange, windowMode = false }: QNotePageProps = {}) => {
   // 9b — 숨은 앱탭(멀티탭 비활성)·브라우저 백그라운드에선 준비상태/락 폴링을 멈춘다(불필요한 백엔드 부하 차단).
   //   녹음 heartbeat 는 별개로 항상 유지(백그라운드 녹음 지속). 단일탭에선 항상 true → 무회귀.
   const reallyVisible = useReallyVisible();
@@ -869,6 +871,7 @@ const QNotePage = ({ scope, onRecordingChange, windowMode = false }: QNotePagePr
   //   "hidden + 입력 중 아님" 조건이 그대로 맞아떨어져 배포가 뜰 때마다 녹음이 소리 없이 죽었다.
   //   + 메뉴 이동·탭 닫기·새로고침·로그아웃·전환 보호(services/recordingGuard). 프로젝트 탭이면 부모에게도 알린다(트리 유지).
   useRecordingLeaveGuard(phase === 'recording', onRecordingChange);
+  useDetailOpenSignal(!!urlSessionId || composingMemo, embedded ? onDetailOpenChange : undefined);
 
   // 새 메모 즉시 생성 (사이클 N+22 드롭다운 경로). guardRecording 이 감쌀 수 있게 함수로 분리.
   const createMemoSession = async () => {
@@ -4491,8 +4494,6 @@ const NoteMetaLeft = styled.div`
 `;
 
 /* 수평 엣지 바 — Q Note 헤더 높이 접기 (Q Talk 세로 엣지 바와 같은 디자인, 방향만 가로) */
-
-
 
 
 const BtnLabel = styled.span`

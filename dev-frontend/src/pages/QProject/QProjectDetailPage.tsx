@@ -857,7 +857,7 @@ const QProjectDetailPage: React.FC = () => {
       backLabel={t('backToList', '목록') as string}
       hideHeader={head.collapsed}
     >
-      {head.collapsed ? <ProjectHeadCollapsedBar projectName={project.name} onExpand={head.expand} /> : (
+      {head.collapsed ? <ProjectHeadCollapsedBar projectName={project.name} section={head.section} onExpand={head.expand} /> : (
       <TabBar>
         {/* ★ 탭 순서 — Irene 2026-09-13 지시 그대로:
             개요 · 업무 · 문서 · 노트 · 파일 · 정보 · 보고서 · 히스토리 · 거래 · 고객 · 상세정보 · 설정
@@ -1480,16 +1480,17 @@ const QProjectDetailPage: React.FC = () => {
       )}
       {tab === 'docs' && (
         <ProjectTabFull data-testid="project-tab-body-docs" $headCollapsed={head.collapsed}>
-          <PostsPage scope={{ type: 'project', businessId: project.business_id, projectId }} onEditingChange={head.onEditingChange} />
+          <PostsPage scope={{ type: 'project', businessId: project.business_id, projectId }} onEditingChange={head.onDocOpenChange} />
         </ProjectTabFull>
       )}
       {/* 노트 — 문서 탭과 같은 자리·같은 껍데기. Q Note 기능이 그대로 돈다.
           ★ 녹음 중에는 다른 탭으로 옮겨도 **언마운트하지 않는다** — 언마운트가 곧 녹음 중단이다. */}
       {(tab === 'notes' || notesRecording) && (
-        <ProjectNotesWrap data-testid="project-tab-body-notes" $hidden={tab !== 'notes'}>
+        <ProjectNotesWrap data-testid="project-tab-body-notes" $hidden={tab !== 'notes'} $headCollapsed={head.collapsed && tab === 'notes'}>
           <QNotePage
             scope={{ type: 'project', businessId: project.business_id, projectId }}
             onRecordingChange={setNotesRecording}
+            onDetailOpenChange={head.onNoteOpenChange}
           />
         </ProjectNotesWrap>
       )}
@@ -1506,7 +1507,7 @@ const QProjectDetailPage: React.FC = () => {
             key={tab}
             scope={{ type: 'project', businessId: project.business_id, projectId }}
             pinnedPostId={Number(tab.replace('doc-', ''))}
-            onEditingChange={head.onEditingChange}
+            onEditingChange={head.onDocOpenChange}
           />
         </ProjectTabFull>
       )}

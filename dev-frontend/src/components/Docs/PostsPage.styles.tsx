@@ -546,11 +546,11 @@ export const MetaRow = styled.div<{ $phoneOpen?: boolean }>`
   display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 0;
   box-sizing: border-box; min-height: 57px; padding: 12px 20px 8px; background: #FFFFFF;
   border-bottom: 1px solid #F1F5F9; flex-shrink: 0;
-  /* 폰: 요약 줄(MetaSummaryBtn)을 눌렀을 때만 편다. ★ 접어도 **언마운트하지 않는다** — 업무 연결 칸이
+  /* 요약(폰 요약 줄 · 넓은 폭 머리 2줄 «분류·연결», 2026-12-21)을 눌렀을 때만 편다. ★ 접어도 **언마운트하지 않는다** — 업무 연결 칸이
      아직 못 건 업무를 들고 있다(새 문서). 숨기기만 한다. */
+  ${(p) => (p.$phoneOpen ? '' : 'display: none;')}
   @media (max-width: 640px) {
     padding: 8px 14px; min-height: 0; gap: 8px;
-    ${(p) => (p.$phoneOpen ? '' : 'display: none;')}
     & > [data-testid="post-task-link-field"] { flex: 1 1 100%; min-width: 0; }
   }
   /* 입력 중(키보드)에는 본문 자리를 위해 접는다 — 이 칸 안에서 입력 중이면 그대로 */

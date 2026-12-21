@@ -128,8 +128,8 @@ async function run() {
       push(`② ${label} 보기 밴드2 연결 칩 보임`, await visible(page, `[data-testid="project-ref-chip-${P2}"]`));
       await page.click('[data-testid="post-edit"]').catch(() => null);
       await page.waitForSelector('[data-testid="project-refs-field"]', { timeout: 15000 }).catch(() => null); await sleep(800);
-      // 폰은 «분류·연결» 요약을 눌러야 칸이 펼쳐진다
-      if (width <= 640) { await page.click('[data-testid="docs-meta-summary"]').catch(() => null); await sleep(500); }
+      // 2026-12-21 «분류·연결» 줄은 모든 폭에서 접혀 있다(머리 한 덩어리 D72) — 요약을 눌러 편다
+      await page.click('[data-testid="docs-meta-summary"]').catch(() => null); await sleep(500);
       await page.evaluate(() => document.querySelector('[data-testid="project-refs-field"]')?.scrollIntoView({ block: 'center', inline: 'center' }));
       await sleep(300);
       push(`② ${label} 편집 «다른 프로젝트에 연결» 칸 보임`, await visible(page, '[data-testid="project-refs-picker"]'));

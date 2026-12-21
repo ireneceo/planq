@@ -21,14 +21,11 @@ const FocusBtn = styled(IconActionBtn)`
   &::after { content: ''; position: absolute; inset: -5px; }
 `;
 
-export function useDocFocusMode(isEditing: boolean, onEditingChange?: (editing: boolean) => void, docId?: number | null) {
+export function useDocFocusMode(isEditing: boolean, docId?: number | null) {
   const [on, setOn] = useState(false);
   // 보기↔편집이 바뀌거나 다른 문서로 가면 판을 내린다. 보기 모드에서도 켤 수 있다 — «내용만 보기»
   //   (2026-11-27 Irene «내용만 보기 … 메일에 있지» · Fable 설계: 편집과 같은 판을 쓴다, 켠 상태는 기억하지 않는다).
   useEffect(() => { setOn(false); }, [isEditing, docId]);
-  // 프로젝트 상세가 편집 동안 자기 머리줄을 접는다 — 떠날 때(언마운트)는 «편집 아님» 으로 돌려놓는다.
-  useEffect(() => { onEditingChange?.(isEditing); }, [isEditing, onEditingChange]);
-  useEffect(() => () => { onEditingChange?.(false); }, [onEditingChange]);
   const exit = useCallback(() => setOn(false), []);
   const toggle = useCallback(() => setOn((v) => !v), []);
   useFocusShellExit(on, exit);

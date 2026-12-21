@@ -247,7 +247,7 @@ const BarBtn = styled.button`
 `;
 // 카드 휴지통(TaskCandidateCard TrashBtn)과 같은 아이콘·색 — 높이는 같은 줄 버튼에 맞춰 늘린다(stretch), 테두리는 BarBtn 과 같게
 const TrashBtn = styled.button`
-  flex-shrink: 0; width: 30px; align-self: stretch; min-height: 28px; padding: 0; display: inline-flex; align-items: center; justify-content: center;
+  flex-shrink: 0; width: 30px; align-self: stretch; padding: 0; /* 높이는 같은 줄 BarBtn 에 맞춰 늘린다(stretch) — 따로 숫자를 두지 않는다(UI 규격 래칫) */ display: inline-flex; align-items: center; justify-content: center;
   background: #FFF; border: 1px solid #CBD5E1; border-radius: 6px; color: #94A3B8; cursor: pointer;
   &:hover:not(:disabled) { color: #EF4444; background: #FEF2F2; border-color: #FECACA; }
   &:disabled { opacity: 0.5; cursor: not-allowed; }

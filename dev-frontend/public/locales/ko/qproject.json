@@ -1096,7 +1096,9 @@
   "headCollapse": {
     "expand": "프로젝트 메뉴 펼치기",
     "collapse": "프로젝트 메뉴 접기",
-    "editingNote": "문서 편집 중"
+    "editingNote": "문서 편집 중",
+    "sectionDocs": "문서",
+    "sectionNotes": "노트"
   },
   "taskFilter": {
     "searchPh": "업무 제목·설명 검색",

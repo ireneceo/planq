@@ -47,6 +47,12 @@ import PanelHeader, { PanelTitle, PanelSubTitle, PanelMetaTitle } from 'componen
 
 ### 3) 상세 화면은 **두 밴드**로 끝낸다 (2026-09-06 박제 — 전 화면 공통)
 
+> ★ **2026-12-21 바뀜(D72) — 넓은 폭(≥641)은 «머리 한 덩어리» `DetailHead` 60px** (Irene «좌우 2영역 … 왼쪽에 2줄» · Fable 설계 `docs/HEADER_FOCUS_DESIGN.md` · Irene «권고대로»).
+> `components/Layout/DetailHead.tsx`: ‹ / 왼쪽 1줄 제목(**한 줄 말줄임** + title — 옛 «제목 자르지 않는다» 를 넓은 폭에서 바꿈) · 2줄 메타 칩(한 줄 가로 흘림) / 오른쪽 액션 + ⤢ + ⋯.
+> 버튼은 감지 않는다 — `fitHeadActions`(머리 칸 폭, 제목 ≥ max(240, 40%) 보호)가 우선순위대로 몇 개를 둘지 정하고 나머지는 ⋯ 맨 위(같은 문 두 곳 X).
+> 편집 모드도 60: 1줄 제목 입력 · 2줄 «분류·연결» 요약(누르면 MetaRow 가 펴짐 — 숨김만, 언마운트 X). **폰(≤640)은 아래 두 밴드(D32) 그대로.**
+> 적용: 문서(PostsPage) — 메일·Q note 메모·Q sale 상세는 다음 단계(C6). 회귀 `--suite phonebands`(넓은 폭 머리 60 · 제목 ≥240 · 다섯 문 머리/⋯ 겹침 0 · 대조군).
+
 상세(detail) 화면의 제목 위쪽 크롬은 **항상 밴드 2개**다. 셋째 밴드를 만들지 않는다.
 
 | 밴드 | 컴포넌트 | 왼쪽 | 오른쪽 |

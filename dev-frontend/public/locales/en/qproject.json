@@ -1096,7 +1096,9 @@
   "headCollapse": {
     "expand": "Show project menu",
     "collapse": "Hide project menu",
-    "editingNote": "Editing a document"
+    "editingNote": "Editing a document",
+    "sectionDocs": "Docs",
+    "sectionNotes": "Notes"
   },
   "taskFilter": {
     "searchPh": "Search task title or description",
