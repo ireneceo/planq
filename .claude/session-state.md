@@ -12,12 +12,16 @@
 - 덤: DesktopNotifyPermission.tsx 주석이 return·catch 를 삼켜 빌드가 깨져 있던 것(927ff93e8) 고침.
 - 남은 것: 검색엔진에 planq.kr 0건(10월과 같음) → Bing 웹마스터 카드 todomxwnp43m · 운영 www 두 번 이동(운영 nginx 읽기 권한 없음 — 운영 nginx 카드 때) · 배포 뒤 영어 업데이트 글 3개 운영 재발행(기록 4절).
 - 운영 반영: 다음 배포 때.
-### 나중에 — 맥 앱 알림 허락: Irene 맥 1.2.1 빌드·설치(카드 todomxw405ga) 뒤 실기기 결과 확인 (방 b8d6a674 · 2026-12-21 · [Opus] + [Fable] design 1 DESIGN-CHANGE 6건 반영 · 완료는 자체 검증 — 서버·권한·발송 변화 0)
+### 답 기다림: 맥 앱 1.2.2 빌드 한 번 더 (방 b8d6a674 · 상황판 askmxwog7xp · 2026-12-21)
+- 무엇·왜: Codemagic 빌드 #7(1.2.1)은 GitHub main 8365ddac7 로 만들어져 알림 허락(927ff93e8)이 없다 → 1.2.2(f3eeac25a, GitHub 에 올림).
+- 답이 오면(빌드 id): secrets/codemagic.token 이 있으면 `desktop/scripts/fetch-codemagic.sh <id> desktop/dist/mac-1.2.2 1.2.2` → 1.2.1 공개(방 124c1e22 흐름) 끝났는지 운영 https://planq.kr/desktop/latest-mac.yml 로 확인 → `publish.sh --dry-run` → `publish.sh`(Irene 지시 있음) → 실기기 확인할 곳 보고(설계 §2-8). 1.2.1 공개·app_mac_url·위키·fb#481 은 방 124c1e22 몫 — 여기서 하지 않는다.
+- 내 실수: 927ff93e8 뒤 주석 한 줄을 빌드 없이 커밋 → main 빌드 깨짐 → 방 f3b30080 이 d3c7cb609 로 고침.
+### (이전) 맥 앱 알림 허락 구현 (방 b8d6a674 · 2026-12-21 · [Opus] + [Fable] design 1 DESIGN-CHANGE 6건 반영 · 완료는 자체 검증 — 서버·권한·발송 변화 0)
 - 커밋 927ff93e8. 설계 `docs/DESKTOP_NOTIFY_PERMISSION_DESIGN.md`. 원인: Electron 은 맥 허락을 «첫 알림을 만들 때» 만 묻는데 우리는 창을 안 볼 때만 알림을 만들어 허락 창이 늦게·놓치기 쉽게 떴고, 허락 전·거부 때의 failed 를 main 이 안 들어 꺼진 것을 아무도 몰랐다(허락 상태를 묻는 API 없음).
 - 고침: 껍데기 `notifyState.js`·`postNotification`(show 2초 유예 · 켜짐→꺼짐 실패 2번 · 확인 알림 45초에 한 번) · 첫 로그인 스스로 묻기 + 맥 허락 창 안내 카드(60초) · 꺼짐 띠 [켜기](맥 13+ PlanQ 칸) · 설정 «이 컴퓨터 알림: 허용됨/꺼짐/확인 전» + [시험 알림 보내기]. 옛 껍데기(1.2.0)는 아무것도 안 그림.
 - 검증: notifyState 단위(양성 대조 2) · `--suite desktop` 45/45(N1~N7) · build EXIT 0 · 가드 98/99.
 - 언제·그때: Irene 가 카드 «다 했어요» → 맥에서 허락 창·확인 알림·시험 알림 결과를 설계 §2-8 에 적고, 안 됐으면 원인부터. 윈도우 실기기(전체 끔·앱만 끔·방해 금지 때 failed 가 오는가)는 아직 못 잼.
-- 운영 반영: 웹 쪽은 다음 배포 때 · 껍데기는 맥 1.2.1 빌드(같은 빌드에 시작 화면·로그인 깜빡임도).
+- 운영 반영: 웹 쪽은 다음 배포 때 · 껍데기는 1.2.2(Codemagic 빌드 #7=1.2.1 은 이 변경 전 main 으로 만들어져 알림 허락이 없다).
 ### ✅ Cue 스테이징 binlog 폭주 막음 — 전용 DB 계정 planq_cue_stg + sql_log_bin=0 · 서버 자동 멈춤 (방 dfb7bb25 · 2026-12-21 · [Opus] · Fable 안 씀 — 스테이징 사본 쓰기 경로·env 로 켜는 연결 고리, 개발·운영 동작 변화 0)
 - 원인 확정: 12-20 binlog ~500개(88G) = Cue 스테이징 **restore** 한 번마다 덤프 적재(task_daily_progress 7.7만·usage_rollup_days 1.2만 = 사본 행 수와 같음) + scrub.js 자격 비우기 UPDATE 306,219행(refresh_tokens 30만). 서버 런타임 쓰기는 몇 행뿐 · 크론은 PLANQ_CRON_DISABLED=1 로 이미 꺼짐(server.js 830) — 토큰 갱신 루프·크론 재계산 아님.
 - 고침: `scripts/cue-staging.sh` — 전용 계정 planq_cue_stg(스테이징 DB 만 + SESSION_VARIABLES_ADMIN · 자격 `cue-staging-data/db.staging`)로 쓰고 세션마다 sql_log_bin=0(mysql --init-command · node 는 env DB_SESSION_NO_BINLOG=1 → `dev-backend/config/database.js` afterConnect, 못 끄면 연결 실패). 계정 없으면 restore·start 멈춤(일부러 CUE_STAGING_ALLOW_BINLOG=1). start 뒤 6시간(CUE_STAGING_TTL_H) 지나면 저절로 멈춤 · status 에 «binlog 끔» 줄. 7시간 놀던 branch·mcp 서버 멈춤.
