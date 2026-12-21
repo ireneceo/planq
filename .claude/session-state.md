@@ -22,11 +22,11 @@
 - 검증: 실호출 26/26(대조 포함) · mail-viewers 31/31 · platform-admin-as-member 21/21 · --suite mailviewers 0 실패 · 실브라우저 3폭 · build EXIT 0 · 가드 98/99. 운영 Irene 행(기율법무 역할·메뉴)은 읽기 권한 거부로 확인 못 함.
 - 정할 것: A 담당(책임자)에게 그 메일함 설정(표시 이름·서명·추가 폴더·기본 알림·자동 추출·테스트·동기화) 열기 — 권고 A1 연다(비밀번호·서버·명단·책임자·별칭·삭제는 관리자만) · B 자동 접수 확인 — 권고 B1 관리자만 켜고 담당은 끄기만 · C 발신자 규칙 만들기·지우기 — 권고 C1 대표·관리자만.
 - 답이 오면: emailAccountView.accountCan + canManageAccount 를 항목 등급으로(configure 가 보낸 host·password·auto_ack·viewers 는 403) · mail_rules POST/DELETE 게이트 · DECISIONS 새 번호 · qmail ⑭ 갱신 · 실호출 12항목×5계정 + 화면 3폭 → Fable gate(1·3·6 묶음) → 운영 반영은 다음 배포.
-### 답 기다림: 워크스페이스 세팅 초안 — 경우별 매칭 결정 3가지 (방 e26743cc · 2026-12-21 · [Fable] 설계 2회(전략·매칭) + [Opus] 정리 · 코드 변경 0)
-- Irene 12-21 답: «좋은데 완전 제대로 매칭… 케이스바이케이스(업종·조직 크기·1인 대표·부서 종류·흔한 일)». → `docs/WORKSPACE_SETUP_MATCHING_DESIGN.md`(블록 4겹: 크기 뼈대·부서 블록 10·업종 덧씌움 12·일하는 방식 6 · 검산 8사례) · 전략 문서 3절 고침 4곳 표시.
-- 운영 실측(읽기): 27곳 중 혼자 20 · 2~5명 6 · 6~15명 1 · 업종 적힌 곳 4 · 메일 연결 5.
-- 정할 것(매칭 8절): ① 깊게 만들 범위(권고 가: 혼자 + 업종 5개) ② 2~5명 역할만(권고 가) ③ 재무 좁히기 미리 체크(권고 가).
-- 답이 오면: /기능설계 기술 설계(블록 표·판 번호·되돌리기·«추천 표시» 장치 유무) → 새 업무 틀·문서 양식 내용 초안 → Irene 확인 → 권한 제안 Fable 검증.
+### 답 기다림: 워크스페이스 세팅 초안 — 기술 설계·틀/양식 내용 승인 (방 e26743cc · 2026-12-21 · [Opus] 기술 설계 · 코드 변경 0)
+- Irene 12-21 «권고대로 ①가 ②가 ③가 · 기술 설계와 틀·양식 초안 시작» → `docs/WORKSPACE_SETUP_DRAFT_DESIGN.md`(새 표 3·businesses.setup_prompt·seed_key · routes/setup_draft.js 6문 · /setup 4장 · 새 업무 틀 15·문서 양식 3 내용).
+- 조사로 바뀐 것: 기본 역할 7개 이미 자동 → 맞춰 보기 · 급여 권한 이미 좁음 → 권한 제안은 재무(member_defaults.qbill=none) 하나 · 메일 양식 글 저장 기능 없음 → 1단계에서 뺌 · 영어 견적·청구 양식 없음 · 시스템 틀 9개(10 아님).
+- 답이 오면: 마이그레이션·seed → services/setupDraft + 묶음 파일 → 라우트 → /setup 화면 → 검산 5사례 골든 시험 → build·가드 → Fable gate(권한·되돌리기).
+- 이전 결정(매칭): 혼자+업종 5 깊게 · 2~5명 역할만 · 재무 좁히기 미리 체크.
 ### ✅ 배포 게이트 실패 고침 — 감사 보관 스탬프 (방 d418acf6 · 2026-12-21 · [Opus] · Fable 안 씀 — 스크립트 한 곳 감사 입구 교체)
 - ✅ (이전) 답 기다림: 실패 뒤 까닭 확인하고 «배포» 다시 누르기 — Irene «권고대로» (방 79537f45 · 2026-12-21 · 읽기 확인만): 다시 배포는 이미 끝나 있음 — 03:33Z Irene 배포 버튼 · HEAD b0a3bf5cd(고친 5c579c9be 포함) · exit 0 · «Deployment Complete (781s)» · 운영 내부·외부 health OK. 그 뒤 커밋 256fd0517·107013b56(메일 설정 권한)·설계 문서는 다음 배포 때.
 - 원인: `dev-backend/scripts/set-app-download-url.js`(f22207678)가 `AuditLog.create` 직접 호출 → retain_until 빠진 행 2건 → health [retention] FAIL. PDF 시간 초과는 다른 방 크롬 시험(메모리 자리 planq-chrome) 중 일시 현상(44회 배포 중 1회 · 다시 재면 2.1초).
