@@ -14,6 +14,7 @@
 - 정할 것(매칭 8절): ① 깊게 만들 범위(권고 가: 혼자 + 업종 5개) ② 2~5명 역할만(권고 가) ③ 재무 좁히기 미리 체크(권고 가).
 - 답이 오면: /기능설계 기술 설계(블록 표·판 번호·되돌리기·«추천 표시» 장치 유무) → 새 업무 틀·문서 양식 내용 초안 → Irene 확인 → 권한 제안 Fable 검증.
 ### ✅ 배포 게이트 실패 고침 — 감사 보관 스탬프 (방 d418acf6 · 2026-12-21 · [Opus] · Fable 안 씀 — 스크립트 한 곳 감사 입구 교체)
+- ✅ (이전) 답 기다림: 실패 뒤 까닭 확인하고 «배포» 다시 누르기 — Irene «권고대로» (방 79537f45 · 2026-12-21 · 읽기 확인만): 다시 배포는 이미 끝나 있음 — 03:33Z Irene 배포 버튼 · HEAD b0a3bf5cd(고친 5c579c9be 포함) · exit 0 · «Deployment Complete (781s)» · 운영 내부·외부 health OK. 그 뒤 커밋 256fd0517·107013b56(메일 설정 권한)·설계 문서는 다음 배포 때.
 - 원인: `dev-backend/scripts/set-app-download-url.js`(f22207678)가 `AuditLog.create` 직접 호출 → retain_until 빠진 행 2건 → health [retention] FAIL. PDF 시간 초과는 다른 방 크롬 시험(메모리 자리 planq-chrome) 중 일시 현상(44회 배포 중 1회 · 다시 재면 2.1초).
 - 고침 5c579c9be: writeAudit 으로 · 개발 DB 2건 backfill --apply · 실호출 set/clear 2줄 스탬프 확인 · health 110/110.
 - 다음 할 일: 가드 auditentry 가 `dev-backend/scripts/` 를 안 본다(이번 구멍) — 검사 범위 넓히기는 검사 스크립트 변경이라 따로(자동 다시 배포를 세움).
