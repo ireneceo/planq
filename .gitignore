@@ -49,3 +49,5 @@ logs/sweep/
 dev-backend/scripts/out/
 logs/frontend-build.*
 logs/deploy-gate-preview/
+# 프로세스가 죽으며 남긴 메모리 덤프(core_pattern=core · 점검 amxwo9ctp1a-1, 2026-12-21)
+/core
