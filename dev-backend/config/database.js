@@ -22,6 +22,10 @@ const sequelize = new Sequelize(
       }
     },
     dialectOptions: {
+      // DB_SOCKET(선택) — 같은 서버 MySQL 에 유닉스 소켓으로 붙는다. 2026-12-21 서버 재시작 뒤 mysql2 3.27 이
+      // caching_sha2_password 전체 인증(재시작으로 캐시 빔)에서 TCP 공개키 받기를 막아 dev 백엔드 DB 가 전부 끊겼다.
+      // 소켓은 mysql2 가 «안전한 연결» 로 보아 그대로 통과한다. 값이 없으면 지금처럼 host:port(TCP).
+      ...(process.env.DB_SOCKET ? { socketPath: process.env.DB_SOCKET } : {}),
       connectTimeout: 60000,
       multipleStatements: false,
       timezone: '+00:00',
