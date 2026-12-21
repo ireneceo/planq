@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
+import { isAutoNotice } from '../../utils/autoNotice';
 import { useCueAgentEnabled } from '../../hooks/useCueAgentEnabled';
 import { CueRoom, CueRoomListItem } from '../../components/CueAgent/lazy';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
@@ -676,7 +677,8 @@ const QTalkPage: React.FC<QTalkPageProps> = ({ embedded = false, initialConvId =
         if (!prev.some((c) => c.id === mapped.conversation_id)) { window.setTimeout(reloadSoon, 0); return prev; }
         return prev.map((c) => {
         if (c.id !== mapped.conversation_id) return c;
-        const incrementUnread = !isMine && !viewing && !alreadyRead;
+        // 안내방 자동 글(환영·안내·기능 팁)은 서버도 안읽음으로 세지 않는다(utils/autoNotice — 서버 unreadSql 과 같은 목록).
+        const incrementUnread = !isMine && !viewing && !alreadyRead && !isAutoNotice(msg);
         // 사이클 N+15-D — 실시간 last_message_preview 갱신. 채팅 리스트의 한 줄도 즉시 따라옴.
         const previewContent = (mapped.body || '').trim()
           || (mapped.card ? t('preview.card', '[카드]') : (mapped.attachments && mapped.attachments.length > 0 ? t('preview.attachments', { defaultValue: '[첨부 {{count}}개]', count: mapped.attachments.length }) : ''));

@@ -139,8 +139,39 @@ function countedSql(alias = 'm', { client = false } = {}) {
             AND ${notSystemSql(alias)}`;
 }
 
+// ─────────────────────────────────────────────────────────
+// PlanQ 안내방 자동 글 — **보이고 미리보기에도 나오지만 안읽음으로 세지 않는다** (2026-12-21, Irene «권고대로» C).
+//   운영 실측: 앱 아이콘 7 = 지메이트 확인필요 1 + 한 번도 안 연 워크스페이스 세 곳의 안내방 자동 글 6통
+//   (환영·보기 권한 안내 — 12-16 일괄 생성). 좌측 메뉴 어디에도 없는 숫자가 아이콘에만 남았다.
+//   자동 글 = Cue 가 사람의 말 없이 먼저 깐 것: support_notice welcome·visibility_rules·tour_intro + 메뉴 팁(tour_tip).
+//   사람의 말에 대한 Cue 답·PlanQ 팀 답·«PlanQ 팀에 알렸어요»(human_requested)·cue_failed·tour_reply 는 그대로 센다.
+//   새 자동 안내 종류를 만들면 AUTO_NOTICE_KINDS 에 더한다(화면 판 utils/messageVisibility.ts 와 같은 목록).
+const AUTO_NOTICE_KINDS = ['welcome', 'visibility_rules', 'tour_intro'];
+function isAutoNotice(m) {
+  if (!m || !truthy(m.is_ai)) return false;
+  let meta = m.meta;
+  if (typeof meta === 'string') { try { meta = JSON.parse(meta); } catch { meta = null; } }
+  if (!meta || typeof meta !== 'object') return false;
+  return AUTO_NOTICE_KINDS.includes(meta.support_notice) || (meta.tour_tip != null);
+}
+function notAutoNoticeSql(alias = 'm') {
+  if (!/^[A-Za-z][A-Za-z0-9_]*$/.test(alias)) throw new Error('bad alias');
+  const a = `${alias}.`;
+  const kinds = AUTO_NOTICE_KINDS.map((k) => `'${k}'`).join(',');
+  // NULL 이 끼면 NOT(...) 이 NULL 이 되어 보통 글까지 빠진다 — COALESCE(…, 0) = 0 으로 닫는다.
+  return `COALESCE(${a}is_ai = 1 AND (
+              COALESCE(JSON_UNQUOTE(JSON_EXTRACT(${a}meta, '$.support_notice')), '') IN (${kinds})
+              OR COALESCE(JSON_TYPE(JSON_EXTRACT(${a}meta, '$.tour_tip')), 'NULL') <> 'NULL'), 0) = 0`;
+}
+// 안읽음을 **세는** 술어 — 방별 안읽음·안읽음 합계·확인 필요 Q Talk·앱 아이콘·푸시 배지. 미리보기는 countedSql 그대로.
+function unreadSql(alias = 'm', opts = {}) {
+  return `${countedSql(alias, opts)}
+            AND ${notAutoNoticeSql(alias)}`;
+}
+
 module.exports = {
   CLIENT_VISIBLE_MESSAGE_WHERE, isVisibleToClient, clientVisibleSql, STAFF_ONLY_CARD_TYPES, isStaffOnlyCard,
   NOT_REJECTED_DRAFT_WHERE, staffVisibleSql, isRejectedDraft,
   isSystemMessage, NOT_SYSTEM_WHERE, notSystemSql, countedSql,
+  AUTO_NOTICE_KINDS, isAutoNotice, notAutoNoticeSql, unreadSql,
 };

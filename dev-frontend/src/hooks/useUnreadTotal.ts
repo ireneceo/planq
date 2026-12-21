@@ -22,6 +22,7 @@ import { useAuth, apiFetch } from '../contexts/AuthContext';
 import { joinRoom, leaveRoom, onSocket } from '../services/socket';
 import { ensureMutedLoaded, isConversationMuted } from './useMutedConversations';
 import { createOnceById } from '../utils/onceById';
+import { isAutoNotice } from '../utils/autoNotice';
 
 export type UnreadByBusiness = Record<number, number>;
 type AllResponse = { total: number; by_business: UnreadByBusiness };
@@ -80,11 +81,12 @@ function scheduleRefresh() {
 function ensureSocket(userId: string | number) {
   if (offMessage) return; // 이미 구독됨
   ensureMutedLoaded();
-  offMessage = onSocket('message:new', (msg: { id?: number; sender_id?: number; conversation_id?: number }) => {
+  offMessage = onSocket('message:new', (msg: { id?: number; sender_id?: number; conversation_id?: number; is_ai?: unknown; meta?: unknown }) => {
     if (!firstArrival(msg?.id)) return;
     // 옵티미스틱 +1 — 본인 발신 제외 (backend SQL 도 본인 제외).
     //   알림 끈 방은 서버 합계에서 빠지므로 미리 올리지 않는다(올렸다 내려가는 깜빡임 · docs/QTALK_MUTE_DESIGN.md §4).
-    if (msg?.sender_id && Number(msg.sender_id) !== Number(userId) && !isConversationMuted(msg.conversation_id)) {
+    //   안내방 자동 글(환영·안내·기능 팁)도 서버가 세지 않으므로 올리지 않는다(utils/autoNotice).
+    if (msg?.sender_id && Number(msg.sender_id) !== Number(userId) && !isConversationMuted(msg.conversation_id) && !isAutoNotice(msg)) {
       const next = { ...currentState, total: currentState.total + 1 };
       broadcast(next);
     }

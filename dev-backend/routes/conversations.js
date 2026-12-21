@@ -10,7 +10,7 @@ const { attachWorkspaceScope, conversationListWhere, canAccessConversation, isMe
 const { successResponse, errorResponse, parsePagination, paginatedResponse } = require('../middleware/errorHandler');
 const { serializeMessageAttachments } = require('../services/filePreview');
 const { maskDeletedMessages } = require('../utils/deletedMessage');
-const { CLIENT_VISIBLE_MESSAGE_WHERE, isVisibleToClient, NOT_REJECTED_DRAFT_WHERE, countedSql, isSystemMessage } = require('../utils/messageVisibility');
+const { CLIENT_VISIBLE_MESSAGE_WHERE, isVisibleToClient, NOT_REJECTED_DRAFT_WHERE, countedSql, unreadSql, isSystemMessage } = require('../utils/messageVisibility');
 const { createAuditLog } = require('../middleware/audit');
 const { touchOwnRow, ownRows, mutedConversationIds, joinParticipant, removeRows } = require('../services/convParticipants');
 const kbService = require('../services/kb_service');
@@ -61,8 +61,8 @@ router.get('/me/unread-total-all', authenticateToken, async (req, res, next) => 
       //   안 그러면 뱃지에 2가 뜨는데 열면 1건이라 "어디 있는지 모를 안읽음" 이 된다.
       const viewerScope = await getUserScope(uid, bizId).catch(() => null);
       const visSql = viewerScope?.isClient
-        ? `AND ${countedSql('m', { client: true })}`
-        : `AND ${countedSql('m')}`;
+        ? `AND ${unreadSql('m', { client: true })}`
+        : `AND ${unreadSql('m')}`;
       const convs = await Conversation.findAll({
         where: { ...baseWhere, status: 'active', archived_at: null },
         attributes: ['id'],
@@ -141,8 +141,8 @@ router.get('/:businessId', authenticateToken, attachWorkspaceScope(), async (req
     // 고객에게 안 보이는 글은 세지도, 미리 보여주지도 않는다 (utils/messageVisibility 한 술어).
     //   실측 회귀: 고객 목록 미리보기에 **내부 메모 본문**이 그대로 나갔다.
     const listVisSql = req.scope?.isClient
-      ? `AND ${countedSql('m', { client: true })}`
-      : `AND ${countedSql('m')}`;
+      ? `AND ${unreadSql('m', { client: true })}`
+      : `AND ${unreadSql('m')}`;
     const convIds = conversations.map(c => c.id);
     if (convIds.length > 0) {
       const [rows] = await sequelize.query(
@@ -441,8 +441,8 @@ router.get('/:businessId/unread-total', authenticateToken, attachWorkspaceScope(
     // 고객에게 안 보이는 글(내부 메모·미승인 초안·삭제)은 **세지 않는다** — 목록·상세와 한 술어.
     //   안 그러면 뱃지 2인데 열면 1건이라 "찾을 수 없는 안읽음" 이 남는다 (실측 회귀).
     const totVisSql = req.scope?.isClient
-      ? `AND ${countedSql('m', { client: true })}`
-      : `AND ${countedSql('m')}`;
+      ? `AND ${unreadSql('m', { client: true })}`
+      : `AND ${unreadSql('m')}`;
     const [rows] = await sequelize.query(
       `SELECT m.conversation_id AS cid, COUNT(m.id) AS cnt, MAX(cp.muted_at IS NOT NULL) AS muted
          FROM messages m
