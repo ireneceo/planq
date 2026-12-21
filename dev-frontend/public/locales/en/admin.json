@@ -1727,10 +1727,10 @@
       "off": "Off — once an ID is set, it loads 7 days after the privacy policy notice.",
       "noNotice": "Before the privacy notice — the notice starts with the next deployment and the pixel turns on automatically 7 days later (00:00 Korea time).",
       "waiting": "Waiting — privacy notice started {{notice}} · turns on automatically from {{date}}.",
-      "live": "On — loading on public pages and ad landing pages since {{date}}.",
+      "live": "On — allowed from {{date}} (it actually loads only while automatic advanced matching below is off).",
       "note": "Sent: the page address (without query), the kind of page, browser information and the ad click marker — no names, emails or phone numbers. Sign-up and inquiry conversions will be sent server-side later (stage D). While «Automatic advanced matching» is on in Ads Manager, the pixel does not load. Clearing the ID turns it off immediately.",
       "matching_off": "Automatic advanced matching is off — the pixel can load.",
-      "matching_on": "Automatic advanced matching is on, so the pixel will not load — turn off «Automatic advanced matching» in Ads Manager › Conversions › Data source «planq.kr». While it is on, emails or phone numbers typed on the page could be sent to OpenAI.",
+      "matching_on": "Automatic advanced matching is on, so the pixel will not load — Korean ad accounts cannot turn it off in Ads Manager, so ask your OpenAI contact to disable it. Once it is off, the pixel loads automatically.",
       "matching_unknown": "Could not read the automatic advanced matching setting, so the pixel will not load (no response from OpenAI's config file). Try again later."
     }
   },

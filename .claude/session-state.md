@@ -25,8 +25,9 @@
 - 대장 `seed-chatgpt-campaign.js`(planq_campaign · a/b/c · a-1…c-2) · nginx `apply-nginx-security-headers.sh`(CSP bzrcdn + /for/ noindex).
 - 검증: `--suite openaipixel` 19/19 · OPX_CONTROL 대조 ❌1 · marketingtags 0 · 가드 98/99 · health 110/110.
 - 개발 nginx 적용 확인(12-21): /for/ 3개 + /en/for/ X-Robots-Tag noindex, follow · CSP script-src bzrcdn · 실브라우저 ⑦ csp_blocked=0.
-### 나중에 — 직접 할 일 «ChatGPT Ads Manager — 자동 고급 매칭 끄기»(todomxwd2u7y) 기다림
-- 지금 설정 파일 automatic_advanced_matching_enabled:true → 픽셀 안 실림(의도). 끄면: 설정 파일 false 확인 → 관리자 픽셀 탭 «꺼짐» → `--suite openaipixel` ⑧ 실림 확인 → 보고.
+- 12-21 Irene: 한국 계정은 Ads Manager 에서 AAM 을 못 끔(도움말 20001409) → Fable decision **(c)**: OpenAI 에 끄기 요청(Irene 메일) · 그동안 안 실음(코드 그대로) · (a) 기각 · (b) 보류 · 2027-01-03 까지 안 되면 D 단계. D69 · 설계 §4-2. 처리방침·공지·관리자 문구를 «AAM 꺼져 있을 때만» 으로.
+### 나중에 — OpenAI 답(AAM 끄기) · 설정 파일 false 가 되면
+- 그때 할 일(같은 변경): ① 운영 설정 파일 false 실측 ② Q helper 비로그인 문의 모드 열 때 픽셀 실려 있으면 문서 새로 읽기 또는 /contact 로(2차 방어) ③ 문의 칸 입력 시 em/ph/fn/ln 전송 0 실측 ④ 가입·문의·진단 제외 재확인.
 - 운영 nginx(todomxwd2uh5)는 배포 뒤. 전환 API 키는 D 단계에서.
 - 운영 반영: 다음 배포 때 — 마이그레이션·대장 시드(배포 슬롯 자동) → 재시작 뒤 공지 시작 기록 → 7일 뒤 켜짐(자동 고급 매칭 꺼짐 + 운영 nginx 전제).
 ### ✅ 맥 앱 갈아타기 — 맥 PWA·브라우저 → 맥 앱 · 예전 웹앱 지우기 안내 · 이 웹앱 알림 끄기 (방 124c1e22 · 2026-12-21 · [Opus] + [Fable] design 1 DESIGN-READY · 완료는 자체 검증 — 서버 발송 규칙 0 변경)
