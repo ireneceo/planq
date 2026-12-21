@@ -7,12 +7,12 @@
 - 검증: notifyState 단위(양성 대조 2) · `--suite desktop` 45/45(N1~N7) · build EXIT 0 · 가드 98/99.
 - 언제·그때: Irene 가 카드 «다 했어요» → 맥에서 허락 창·확인 알림·시험 알림 결과를 설계 §2-8 에 적고, 안 됐으면 원인부터. 윈도우 실기기(전체 끔·앱만 끔·방해 금지 때 failed 가 오는가)는 아직 못 잼.
 - 운영 반영: 웹 쪽은 다음 배포 때 · 껍데기는 맥 1.2.1 빌드(같은 빌드에 시작 화면·로그인 깜빡임도).
-### 답 기다림: Cue 스테이징 전용 DB 계정 만들기(sudo 한 줄) (방 dfb7bb25 · 2026-12-21 · [Opus] · Fable 안 씀 — 스테이징 사본 쓰기 경로·env 로 켜는 연결 고리, 개발·운영 동작 변화 0)
+### ✅ Cue 스테이징 binlog 폭주 막음 — 전용 DB 계정 planq_cue_stg + sql_log_bin=0 · 서버 자동 멈춤 (방 dfb7bb25 · 2026-12-21 · [Opus] · Fable 안 씀 — 스테이징 사본 쓰기 경로·env 로 켜는 연결 고리, 개발·운영 동작 변화 0)
 - 원인 확정: 12-20 binlog ~500개(88G) = Cue 스테이징 **restore** 한 번마다 덤프 적재(task_daily_progress 7.7만·usage_rollup_days 1.2만 = 사본 행 수와 같음) + scrub.js 자격 비우기 UPDATE 306,219행(refresh_tokens 30만). 서버 런타임 쓰기는 몇 행뿐 · 크론은 PLANQ_CRON_DISABLED=1 로 이미 꺼짐(server.js 830) — 토큰 갱신 루프·크론 재계산 아님.
 - 고침: `scripts/cue-staging.sh` — 전용 계정 planq_cue_stg(스테이징 DB 만 + SESSION_VARIABLES_ADMIN · 자격 `cue-staging-data/db.staging`)로 쓰고 세션마다 sql_log_bin=0(mysql --init-command · node 는 env DB_SESSION_NO_BINLOG=1 → `dev-backend/config/database.js` afterConnect, 못 끄면 연결 실패). 계정 없으면 restore·start 멈춤(일부러 CUE_STAGING_ALLOW_BINLOG=1). start 뒤 6시간(CUE_STAGING_TTL_H) 지나면 저절로 멈춤 · status 에 «binlog 끔» 줄. 7시간 놀던 branch·mcp 서버 멈춤.
 - 검증: 권한 없이 고리 켬 → 연결 실패(Access denied SESSION_VARIABLES_ADMIN) · 고리 끔 → 그대로 · restore/start 멈춤 확인 · 자동 멈춤 대조(같은 pid 멈춤·다른 pid 그대로) · 가드 98/99.
 - 디스크 80% 알림: 상황판·dev-server 어디에도 없음 → 서버 방 대기열에 넘김(binlog 보관 설정 영구 반영 확인 포함).
-- 답이 오면: `scripts/cue-staging.sh status` 가 «binlog 끔: 예» 인지 보고, 스테이징 DB 에 쓰기 한 번 해 binlog 위치가 안 늘었는지(권한 되면) 확인.
+- 12-21 Irene sudo 실행 → 확인: status «binlog 끔: 예» · 계정 권한 = 스테이징 DB 만 + SESSION_VARIABLES_ADMIN(개발 DB 접근 거절 1044) · branch 서버 실제 기동 health 200 · 같은 env 연결 sql_log_bin=0 · CURRENT_USER planq_cue_stg. 전체 restore 는 안 돌림(다음 Cue 시험 때 처음 돎).
 ### ✅ 광고 측정 B1 — ChatGPT(OpenAI) 픽셀 · 처리방침 공지(7일 뒤 자동 켜짐) · 첫 캠페인 대장 6개 · 랜딩 검색 제외 (방 d805b9d6 · 2026-12-20 · [Opus] + [Fable] gate 3회 — FAIL·FAIL·PASS)
 - Pixel ID 4BWGHA9fScFgCAud6MoDMj · `services/openaiPixel`(공지일 한국 날짜 +7일 0시) · 관리자 > 랜딩 방문 > 광고 측정 관리 «픽셀» 탭 · 로그인 띠 공지 privacy_openai · 처리방침 3·8·10조.
 - 안전장치: 가입·문의·진단 화면 안 실음 · 광고 동의 있을 때만 · Ads Manager «자동 고급 매칭» 켜져 있으면 안 실음(OpenAI 설정 파일 3초 확인 — GA4 와 따로) · ID 비우면 끔(배포가 다시 켜지 않음).
