@@ -23,6 +23,8 @@ class SetupError extends Error {
 const langOf = (biz) => (String(biz?.default_language || '').startsWith('en') ? 'en' : 'ko');
 const pick = (obj, lang) => (obj ? obj[lang] || obj.ko : '');
 const cleanName = (raw, max) => String(raw ?? '').trim().replace(/\s+/g, ' ').slice(0, max);
+// 쓸모없는 이름(«기타»·«owner» 등 — memberRoles 의 금칙 한 벌)은 받지 않는다
+const okName = (n) => !!n && !require('./memberRoles').isJunk(n);
 const sameName = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
 
 // ─────────────────────────────────────────────────────────────
@@ -49,7 +51,7 @@ function normalizeAnswers(raw, biz) {
     departments.sort((a, b) => B.DEPT_ORDER.indexOf(a) - B.DEPT_ORDER.indexOf(b));
   }
   const custom_names = size === 'solo' ? [] : (Array.isArray(src.custom_names) ? src.custom_names : [])
-    .map((n) => cleanName(n, 30)).filter(Boolean).filter((n, i, arr) => arr.findIndex((x) => sameName(x, n)) === i).slice(0, CUSTOM_MAX);
+    .map((n) => cleanName(n, 30)).filter(okName).filter((n, i, arr) => arr.findIndex((x) => sameName(x, n)) === i).slice(0, CUSTOM_MAX);
   return { size, industry, sub_industry, workstyles, departments, custom_names };
 }
 
@@ -278,7 +280,7 @@ async function apply(businessId, { userId, isOwner, answers: rawAnswers, items: 
       let name = it.name;
       if (it.editable && c && typeof c.name === 'string') {
         const n = cleanName(c.name, NAME_MAX[it.kind] || 30);
-        if (n && n !== it.name) { name = n; row.renamed = true; }
+        if (okName(n) && n !== it.name) { name = n; row.renamed = true; }
       }
       switch (it.kind) {
         case 'department': {
@@ -501,10 +503,11 @@ async function revert(businessId, runId) {
           const ce = permissions.customer_entry;
           const names = Array.isArray(ce?.services) ? ce.services.map((s) => s.name) : [];
           if (!same(names, it.after_value?.services)) break;
+          // ★ 서비스 칸만 되돌린다 — 적용 뒤 사람이 쓴 소개·숨김·예약·문의 폼·태그는 그대로(Fable 게이트 12-21 차단 2)
           const prev = it.before_value?.customer_entry;
-          const nextPerm = { ...permissions };
-          if (prev) nextPerm.customer_entry = prev; else delete nextPerm.customer_entry;
-          permissions = nextPerm; bizPatch.permissions = permissions; verdict = 'restored';
+          const prevServices = Array.isArray(prev?.services) ? prev.services : [];
+          permissions = { ...permissions, customer_entry: { ...ce, services: prevServices } };
+          bizPatch.permissions = permissions; verdict = 'restored';
           break;
         }
         case 'member_default': {

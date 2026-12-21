@@ -73,6 +73,8 @@ router.post('/:businessId/setup/runs/:runId/revert', authenticateToken, checkBus
   async (req, res, next) => {
     try {
       const ctx = await adminRole(req, res); if (!ctx) return;
+      // 되돌리기는 대표만(설계 §4) — 권한·모듈 줄을 관리자가 되돌려 «대표만» 스위치를 넘지 않게(Fable 게이트 12-21 차단 1)
+      if (!ctx.isOwner) return errorResponse(res, 'owner_only', 403);
       const runId = Number(req.params.runId);
       if (!Number.isInteger(runId) || runId <= 0) return errorResponse(res, 'run_not_found', 404);
       const r = await S.revert(ctx.businessId, runId);

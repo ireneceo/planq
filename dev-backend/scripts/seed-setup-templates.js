@@ -99,7 +99,7 @@ const NEW_TASK = [
     { t: '월 보고', role: '담당자', off: 24, dur: 1, ms: true },
     { t: '정기 청구', role: '대표', off: 24, dur: 1, ms: true },
   ] },
-  { key: 'task.tax_monthly', name: '월 기장·신고 일정', category: 'professional', description: '세무 — 증빙 받기·기장·원천세 신고(매달 10일)·결과 안내. 매달 적용. 분기·연 신고는 일정 반복으로 따로.', items: [
+  { key: 'task.tax_monthly', name: '월 기장·신고 일정', category: 'professional', description: '세무 — 증빙 받기·기장·원천세 신고(매달 10일 · 반기 납부 승인 사업장은 1·7월 10일)·결과 안내. 매달 적용. 분기·연 신고는 일정 반복으로 따로.', items: [
     { t: '고객 증빙 자료 요청', role: '담당자', off: 0, dur: 1 },
     { t: '자료 받기·누락 확인', role: '담당자', off: 1, dur: 5 },
     { t: '기장', role: '담당자', off: 6, dur: 3 },
@@ -185,7 +185,7 @@ const NEW_DOC = [
 <table><tbody>
 <tr><th>착수금</th><td>— 원 (계약 시 지급)</td></tr>
 <tr><th>월 보수</th><td>— 원 (매월 —일 지급) / 해당 없음</td></tr>
-<tr><th>성공 보수</th><td>— / 해당 없음</td></tr>
+<tr><th>성공 보수</th><td>— / 해당 없음 (형사사건은 성공보수 약정을 두지 않음)</td></tr>
 <tr><th>입금 계좌</th><td>{{business.bank_account}}</td></tr>
 </tbody></table>
 <p>부가가치세는 별도로 한다.</p>

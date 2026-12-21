@@ -150,7 +150,26 @@ const allOn = (plan) => plan.items.map((i) => ({ key: i.key, on: i.default_on })
   const [bz3] = await q('SELECT permissions FROM businesses WHERE id=:b', { b: BIZ });
   const p3 = typeof bz3.permissions === 'string' ? JSON.parse(bz3.permissions) : bz3.permissions;
   ok(p3?.member_defaults?.qbill !== 'none', '관리자 적용 뒤 재무 기본 그대로');
+  const ar = await api(ADMIN, 'POST', `/api/businesses/${BIZ}/setup/runs/${a3.body.data.run_id}/revert`, {}, BIZ);
+  ok(ar.status === 403, '관리자 되돌리기 403 (대표만 — 모듈·권한 스위치를 넘지 않게)', ar.status);
   if (a3.body.data?.run_id) await api(OWNER, 'POST', `/api/businesses/${BIZ}/setup/runs/${a3.body.data.run_id}/revert`, {}, BIZ);
+
+  console.log('⑧ 되돌리기는 서비스 칸만 — 적용 뒤 쓴 공개 페이지 소개는 남김');
+  const pv8 = await pv({ size: 'solo', industry: 'design' });
+  const a8 = await api(OWNER, 'POST', `/api/businesses/${BIZ}/setup/apply`, { answers: { size: 'solo', industry: 'design' }, items: allOn(pv8), bundle_version: pv8.bundle_version }, BIZ);
+  ok(a8.body.data?.items.find((i) => i.key === 'page.services')?.outcome === 'updated', '공개 페이지 서비스 초안 적용');
+  const [b8] = await q('SELECT permissions FROM businesses WHERE id=:b', { b: BIZ });
+  const p8 = typeof b8.permissions === 'string' ? JSON.parse(b8.permissions) : b8.permissions;
+  p8.customer_entry.intro = '[확인용] 적용 뒤 쓴 소개';
+  await q('UPDATE businesses SET permissions = :p WHERE id = :b', { p: JSON.stringify(p8), b: BIZ });
+  const r8 = await api(OWNER, 'POST', `/api/businesses/${BIZ}/setup/runs/${a8.body.data.run_id}/revert`, {}, BIZ);
+  const [b9] = await q('SELECT permissions FROM businesses WHERE id=:b', { b: BIZ });
+  const p9 = typeof b9.permissions === 'string' ? JSON.parse(b9.permissions) : b9.permissions;
+  ok(r8.status === 200 && p9?.customer_entry?.intro === '[확인용] 적용 뒤 쓴 소개', '되돌린 뒤 소개글 그대로', p9?.customer_entry?.intro);
+  ok(Array.isArray(p9?.customer_entry?.services) && p9.customer_entry.services.length === 0, '되돌린 뒤 서비스 칸만 비움');
+  delete p9.customer_entry;
+  await q('UPDATE businesses SET permissions = :p WHERE id = :b', { p: JSON.stringify(p9), b: BIZ });
+
 
   console.log('⑤ 막힘');
   const m1 = await api(MEMBER, 'POST', `/api/businesses/${BIZ}/setup/preview`, { answers: { size: 'solo' } }, BIZ);
