@@ -30,7 +30,28 @@ for row in "${ROWS[@]}"; do
   curl -fsSL -H "x-auth-token: $TOKEN" -o "$OUT/$name" "$url"
 done
 yml="$OUT/latest-mac.yml"
+# Codemagic 은 dmg·blockmap·latest-mac.yml 을 «<앱>_<번호>_artifacts.zip» 한 묶음에 넣고 낱개로는 앱 zip 만 준다(2026-12-21 빌드 #7 실측).
+#   묶음이 있으면 허용 이름(평평한 파일 이름 · 설치 파일·blockmap·목록)만 꺼내고 묶음은 지운다 — 경로·다른 파일은 꺼내지 않는다.
+for bundle in "$OUT"/*_artifacts.zip; do
+  [ -f "$bundle" ] || continue
+  mapfile -t INNER < <(unzip -Z1 "$bundle" | grep -E '(^|/)(PlanQ-[A-Za-z0-9._-]+\.(dmg|zip)(\.blockmap)?|latest-mac\.yml)$' || true)
+  for e in "${INNER[@]}"; do
+    case "$e" in *..*) echo "✗ 이상한 묶음 안 이름: $e"; exit 6;; esac
+    echo "  묶음에서 꺼냄 $(basename "$e")"
+    unzip -o -j -q "$bundle" "$e" -d "$OUT"
+  done
+  rm -f "$bundle"
+done
 [ -s "$yml" ] || { echo "✗ latest-mac.yml 없음"; exit 7; }
+# 목록의 sha512·크기가 받은 파일과 같아야 한다(자동 업데이트가 받은 뒤 검사하다 조용히 실패하지 않게)
+node -e '
+  const fs=require("fs"),c=require("crypto"),path=require("path");const dir=process.argv[1];
+  const y=fs.readFileSync(path.join(dir,"latest-mac.yml"),"utf8");let bad=0;
+  for (const m of y.matchAll(/- url: (\S+)\n\s+sha512: (\S+)\n\s+size: (\d+)/g)) {
+    const f=path.join(dir,m[1]); if(!fs.existsSync(f)){console.log("✗ 목록의 파일 없음 "+m[1]);bad++;continue}
+    const h=c.createHash("sha512").update(fs.readFileSync(f)).digest("base64"); const s=fs.statSync(f).size;
+    if(h!==m[2]||String(s)!==m[3]){console.log("✗ 해시·크기 다름 "+m[1]);bad++} else console.log("  확인 "+m[1]+" sha512·크기 일치");
+  } process.exit(bad?9:0);' "$OUT" || exit 9
 got="$(grep -m1 '^version:' "$yml" | awk '{print $2}')"
 echo "[codemagic] latest-mac.yml version $got"
 if [ -n "$WANT" ] && [ "$got" != "$WANT" ]; then echo "✗ 기대 버전 $WANT 과 다름"; exit 8; fi

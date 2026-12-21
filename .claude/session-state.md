@@ -15,6 +15,12 @@
 - ✅ 근태 통계 달력 보기 추가 (a51561409) — 화면 시험은 공용 mem-slot 고장(19:10)으로 못 돌림
 
 ## 현재 작업 상태
+
+### ✅ 맥 앱 공개 1.2.1 → 1.2.2 · fb#481 완료 (방 f626b5da · 2026-12-21 · [Opus] · Fable 안 씀 — 정해진 스크립트(받기·게시·주소) 실행과 답장, 코드는 받기 스크립트만)
+- Codemagic #7(1.2.1) 받기 → publish.sh(시험→실행, 공개 목록 version 확인) → 운영 app_mac_url(시험→--apply, 감사 1줄) → 위키 `seed-wiki-content.js --only=mac-app-switch`(운영 help_articles #207) → fb#481 완료 답장 08:09:41Z(반영중→완료 두 단계 · 답 기록 2줄, 같은 답 두 번 없음).
+- Irene 지시대로 #8(1.2.2 알림 허락, 커밋 f3eeac25a — 웹 쪽 927ff93e8 운영 배포됨) 도 받아 게시 → 자동 업데이트 목록 1.2.2 · 받기 주소도 1.2.2 dmg.
+- fetch-codemagic.sh 고침: Codemagic 은 dmg·blockmap·latest-mac.yml 을 `*_artifacts.zip` 묶음에만 준다 → 허용 이름만 꺼냄 + 목록 sha512·크기 대조(틀리면 exit 9 · 대조군 확인).
+- 운영 설치 파일: desktop-releases 에 1.2.1·1.2.2 둘 다 남음(publish.sh 는 옛 것을 지우지 않는다).
 ### 나중에 — SEO 재측정 · 2027-01-04 전후 · Bing «site:planq.kr» 색인 수 + ChatGPT 질문(«planq.kr 이 뭐야»·«HoneyBook alternative for agencies») 결과를 `docs/seo/SEO-AEO-GEO-CHECK-2026-12-21.md` 5절에 (방 f3b30080 · Irene 12-21 «1~2주 뒤 재측정만»)
 ### ✅ 저장소 맨 위 40MB 메모리 덤프(core) 지움 — Irene «권고대로» (방 af4b0a72 · 2026-12-21 · [Opus] · 점검 amxwo9ctp1a-1)
 - 한 일: .gitignore 에 /core (b681e6c62) — git status 에 안 뜸. 파일은 git 밖이라 정리 안전선상 안 지움.
@@ -44,7 +50,7 @@
 - 고침(C): `utils/messageVisibility.unreadSql`(countedSql + 자동 글 제외 — welcome·visibility_rules·tour_intro·meta.tour_tip) 을 안읽음 세는 5곳(unread-total-all · 방 목록 unread_count · /:biz/unread-total · 확인 필요 Q Talk · 푸시 배지)에. 미리보기는 그대로. 화면 `utils/autoNotice.ts` 로 소켓 «미리 +1» 거름(useUnreadTotal · QTalkPage).
 - 검증: dev owner(15) 안내방 2007 — 옛 7 → 새 4(환영·첫 말·메뉴 팁 3통만 빠지고 Cue 답 1·PlanQ 팀 3 그대로) · unread-total-all ws7 = 3+1+4=8 = 방 목록·unread-total·푸시 배지 일치 · 미리보기 그대로 · isAutoNotice 4대조 · build EXIT 0 · 가드 98/99 · health 110/110 · `--suite inboxcount` 실패 0.
 - 운영 반영: 다음 배포 때 — Irene 계정은 배포 뒤 아이콘 7 → 1(지메이트 확인필요만) 예상. 부작용: 메뉴 팁이 숫자로 안 떠서 «3줄 연속 안 읽음 → 팁 멈춤»(supportTour UNREAD_STOP)이 더 빨리 걸릴 수 있음(의도와 같은 방향).
-### 답 기다림: 맥 1.2.1 공개 — Codemagic 열쇠 (방 124c1e22 · 2026-12-21)
+### ✅ (이전) 답 기다림: 맥 1.2.1 공개 — Codemagic 열쇠 (방 124c1e22 · 2026-12-21) — 12-21 방 f626b5da 가 끝냄(아래)
 - 무엇: 빌드 #7(6b282f6c6ab779f54a4497d7) 파일을 서버로 받으려면 `/opt/planq/secrets/codemagic.token` 필요 — 상황판 질문 askmxwob4lq(act). 12-21 Irene 가 방 안 «!» 로 실행 → 입력칸이 없어 0바이트 파일 → 서버 창에서 다시(질문 askmxwxfs47). 따로 카드는 «재빌드» 카드와 같은 일로 막혀 질문으로 올림.
 - 답이 오면: `desktop/scripts/fetch-codemagic.sh 6b282f6c6ab779f54a4497d7 desktop/dist/mac-1.2.1 1.2.1` → `publish.sh --dry-run` → `publish.sh` → 운영 `node scripts/set-app-download-url.js --mac https://planq.kr/desktop/PlanQ-1.2.1-mac-universal.dmg`(시험 → --apply · 배포 전이면 /tmp 복사) → 배포 끝났으면 위키 seed + fb#481 답장(`docs/feedback/fb481-replies.json`, 운영 feedback-reply.js 시험 → --apply).
 ### ✔ (이전) 운영 배포 카드 todomxwoap09 — 12-21 03:33Z 배포(b0a3bf5cd)에 2d85f905b 포함 · 카드 뺌(12-21 직접 할 일 점검). 남은 위키 seed·fb#481 은 위 «Codemagic 열쇠» 답이 오면 할 일
@@ -446,7 +452,7 @@
 - 운영 읽기: 이 고객은 맥에서 앱스토어 앱(아이폰·아이패드용, client_kind ios + Mac UA)·크롬으로 씀. 맥 데스크탑 앱은 받기 주소(`app_mac_url`) NULL = 공개 전.
 - 맥 데스크탑 앱(`desktop/src/main.js` close→hide · window-all-closed 유지 · 트레이 상주)은 11-07 부터 이미 고객이 원하는 동작 — 고칠 코드 없음.
 - 첫 답장 2026-12-17T06:47Z(상태 keep): OS 규칙상 지금 앱은 X=종료 · 맥 전용 앱 준비 중(X=창만 닫고 메뉴 막대 상주) · 그 전엔 노란 버튼/Cmd+H. AI 승인 06:47:26(reviewing→queued).
-### 나중에 — fb#481 완료 답장 · 맥 앱이 공개되면(Codemagic 카드 todomxornd8e 통과 + Irene 의 publish.sh·`app_mac_url` 지시 뒤) · «맥 앱 받기» 위치 안내 답장 + 완료(done)
+### ✅ (끝남 12-21) fb#481 완료 답장 · 맥 앱이 공개되면(Codemagic 카드 todomxornd8e 통과 + Irene 의 publish.sh·`app_mac_url` 지시 뒤) · «맥 앱 받기» 위치 안내 답장 + 완료(done)
 - 12-21 Irene 맥 실기기(Codemagic desktop-mac #6): 빨간 X → 창만 닫히고 앱 계속 실행(독 점 유지) ✅ — fb#481 기능 동작 확인됨. 남은 것: «맥 앱 시작 화면 고치기» 방(맥 앱이 랜딩으로 열림) → 새 맥 빌드 → `app_mac_url` 공개 → 그 뒤 완료 답장(«맥 앱 받기» 위치) + done. 12-21 운영 읽기: 고객 새 글 없음 · 진행대기 · app_mac_url NULL.
 
 ### ✅ fb#483(482 후속) «@김도일 로 써도 담당이 나로 됨» — @이름 = 지목으로 고침 (방 39530659 · 2026-12-17 · [Opus] · Fable 안 씀 — 지목 규칙의 좁은 확장, 기계 검사로 갈림)
