@@ -4,7 +4,8 @@
 ### 답 기다림: 메일 설정 권한 — 담당에게 설정 열기 등 결정 3가지 (방 47b03874 · 2026-12-21 · [Opus] + [Fable] design 1 DESIGN-NEEDS-DECISION)
 - 한 일(256fd0517): Fable 이 «결정 없이 고칠 결함» 으로 가른 5건 — ① Q mail 메뉴 «없음» = 공용 메일함 밖(mailViewers JS·SQL·첨부) ② 확인필요·메뉴 배지·오늘 리뷰 메일 0건 ③ 발신자 규칙 미리보기·멤버 소급을 볼 수 있는 메일함으로(명단 밖 제목 누출 막음) ④ 서버 can.*(emailAccountView.accountCan) ⑤ 설정 화면 can.* 만 — 보기만이면 버튼·설정 칸 없음 + «보기만» 한 줄. 규칙 qmail.md ⑭.
 - 원인: 서버 쓰기 권한은 원래 대표·관리자만(실측 403)인데 화면이 isAdmin 과 무관하게 버튼·서명·별칭 등을 그려 «바꿀 수 있는 것처럼» 보였다. 메뉴 «없음» 은 알림만 보고 «볼 수 있나» 판정은 안 봐 확인필요·설정에 메일이 남았다.
-- 검증(자체 · Fable 게이트는 결정 뒤 6번과 묶어 1회 — Fable 지시): 실호출 23/23(대조 2) · mail-viewers 31/31 · platform-admin-as-member 21/21 · --suite mailviewers 0 실패 · 실브라우저 3폭 · build EXIT 0 · 가드 98/99. 운영 Irene 행(기율법무 역할·메뉴)은 읽기 권한 거부로 확인 못 함.
+- Fable 게이트: 1차 FAIL(차단 — 첨부 판정까지 메뉴를 봐서 공용 메일로 보낸 자기 Q file 파일이 403) → 107013b56 첨부 판정은 메뉴 안 봄 → 2차 PASS(48칸 base 와 같음 · 24칸 메일함 판정 · 역할 NULL 정합). 결정 뒤 6번(담당 권한)은 다시 게이트.
+- 검증: 실호출 26/26(대조 포함) · mail-viewers 31/31 · platform-admin-as-member 21/21 · --suite mailviewers 0 실패 · 실브라우저 3폭 · build EXIT 0 · 가드 98/99. 운영 Irene 행(기율법무 역할·메뉴)은 읽기 권한 거부로 확인 못 함.
 - 정할 것: A 담당(책임자)에게 그 메일함 설정(표시 이름·서명·추가 폴더·기본 알림·자동 추출·테스트·동기화) 열기 — 권고 A1 연다(비밀번호·서버·명단·책임자·별칭·삭제는 관리자만) · B 자동 접수 확인 — 권고 B1 관리자만 켜고 담당은 끄기만 · C 발신자 규칙 만들기·지우기 — 권고 C1 대표·관리자만.
 - 답이 오면: emailAccountView.accountCan + canManageAccount 를 항목 등급으로(configure 가 보낸 host·password·auto_ack·viewers 는 403) · mail_rules POST/DELETE 게이트 · DECISIONS 새 번호 · qmail ⑭ 갱신 · 실호출 12항목×5계정 + 화면 3폭 → Fable gate(1·3·6 묶음) → 운영 반영은 다음 배포.
 ### 답 기다림: 워크스페이스 세팅 초안 — 경우별 매칭 결정 3가지 (방 e26743cc · 2026-12-21 · [Fable] 설계 2회(전략·매칭) + [Opus] 정리 · 코드 변경 0)
