@@ -44,7 +44,7 @@
 - 검증: dev owner(15) 안내방 2007 — 옛 7 → 새 4(환영·첫 말·메뉴 팁 3통만 빠지고 Cue 답 1·PlanQ 팀 3 그대로) · unread-total-all ws7 = 3+1+4=8 = 방 목록·unread-total·푸시 배지 일치 · 미리보기 그대로 · isAutoNotice 4대조 · build EXIT 0 · 가드 98/99 · health 110/110 · `--suite inboxcount` 실패 0.
 - 운영 반영: 다음 배포 때 — Irene 계정은 배포 뒤 아이콘 7 → 1(지메이트 확인필요만) 예상. 부작용: 메뉴 팁이 숫자로 안 떠서 «3줄 연속 안 읽음 → 팁 멈춤»(supportTour UNREAD_STOP)이 더 빨리 걸릴 수 있음(의도와 같은 방향).
 ### 답 기다림: 맥 1.2.1 공개 — Codemagic 열쇠 (방 124c1e22 · 2026-12-21)
-- 무엇: 빌드 #7(6b282f6c6ab779f54a4497d7) 파일을 서버로 받으려면 `/opt/planq/secrets/codemagic.token` 필요 — 상황판 질문 askmxwob4lq(act). 따로 카드는 «재빌드» 카드와 같은 일로 막혀 질문으로 올림.
+- 무엇: 빌드 #7(6b282f6c6ab779f54a4497d7) 파일을 서버로 받으려면 `/opt/planq/secrets/codemagic.token` 필요 — 상황판 질문 askmxwob4lq(act). 12-21 Irene 가 방 안 «!» 로 실행 → 입력칸이 없어 0바이트 파일 → 서버 창에서 다시(질문 askmxwxfs47). 따로 카드는 «재빌드» 카드와 같은 일로 막혀 질문으로 올림.
 - 답이 오면: `desktop/scripts/fetch-codemagic.sh 6b282f6c6ab779f54a4497d7 desktop/dist/mac-1.2.1 1.2.1` → `publish.sh --dry-run` → `publish.sh` → 운영 `node scripts/set-app-download-url.js --mac https://planq.kr/desktop/PlanQ-1.2.1-mac-universal.dmg`(시험 → --apply · 배포 전이면 /tmp 복사) → 배포 끝났으면 위키 seed + fb#481 답장(`docs/feedback/fb481-replies.json`, 운영 feedback-reply.js 시험 → --apply).
 ### ✔ (이전) 운영 배포 카드 todomxwoap09 — 12-21 03:33Z 배포(b0a3bf5cd)에 2d85f905b 포함 · 카드 뺌(12-21 직접 할 일 점검). 남은 위키 seed·fb#481 은 위 «Codemagic 열쇠» 답이 오면 할 일
 - (옛) 배포 뒤: 운영 `node seed-wiki-content.js --only=mac-app-switch` → 맥 주소가 들어가 있으면 fb#481 답장·완료. 스크립트 커밋 f22207678.
