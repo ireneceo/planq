@@ -23,6 +23,7 @@
 | 3 | `call POST /plan` | `{"week_start":"YYYY-MM-DD(월)","items":[{"kind":"video","marketing_video_id":N},{"kind":"text","article_id":N}]}` — 같은 주 다시 보내면 덮어씀(1벌) |
 | 4 | `call POST /articles/:id/posts` | 기존 공개 인사이트 글(또는 내 초안 글)로 SNS 초안. `{"lang":"ko","ref":"2026w52-text-ko","draft":{hooks[5],cards[],channels:{threads:{hook_index,body}},tags[]}}` — 같은 ref 다시 = 같은 것(1벌). 응답의 `content_sha256`·`lint`·`sensitive` 를 본다 |
 | 5 | `call POST /articles` (주 1편) | 새 글 초안 — blocks `text`·`heading`·`step` 만, HTML·주소·그림 0, `sources`(근거 글 id·기능 key) 필수. 공개는 서버가(자리 하루 전 · «글 자동 공개» 켜졌을 때) |
+| 5b | `call GET /posts/:id` | 영상 게시물(쇼츠 threads·instagram 등 — 열쇠가 만들지 않은 것)의 본문·`content_sha256` 읽기 — 영상 자리는 품질 통과 기록이 있어야 들어간다 |
 | 6 | Fable 품질 검사 | 초안 응답의 본문·카드 글을 Fable 에 넘겨 통과/탈락. 탈락이면 `PATCH /posts/:id {"body":…}` 로 고쳐 다시 검사 |
 | 7 | `call POST /runs` (`{"kind":"attest"}`) → `call POST /posts/:id/attest` | `{"run_id":N,"content_sha256":"<4번 응답 값 그대로>","verdict":"pass","by":"fable","rubric":{"hook":8,…}}` — 지문이 다르면 409 `stale_content`(그 사이 바뀜 → 다시 읽고 다시 검사) |
 | 8 | 새 글이면 `call POST /articles/:id/publish-intent` | `{"content_sha256":"<글 응답 값>"}` |

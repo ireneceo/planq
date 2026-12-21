@@ -228,7 +228,8 @@ async function main() {
   const r10 = await T.approveBySupply(P10.id);
   const k10a = await call(K1.token, 'PATCH', `/posts/${P10.id}`, { body: 'x' });
   const k10b = await call(K1.token, 'POST', `/posts/${P10.id}/attest`, { run_id: RUN, content_sha256: contentHash(await refresh(P10.id)), verdict: 'pass' });
-  ok(10, '사람이 고친 게시물 — 자동 승인 0 · 열쇠 고치기 404 · 통과 보고 404', !r10.ok && (await refresh(P10.id)).status === 'draft' && k10a.status === 404 && k10b.status === 404, { r10, k: [k10a.status, k10b.status] });
+  const k10c = await call(K1.token, 'GET', `/posts/${P10.id}`);
+  ok(10, '사람이 고친 게시물 — 자동 승인 0 · 열쇠 고치기 404 · 통과 보고 404 · 읽기 404', !r10.ok && (await refresh(P10.id)).status === 'draft' && k10a.status === 404 && k10b.status === 404 && k10c.status === 404, { r10, k: [k10a.status, k10b.status, k10c.status] });
 
   // ── 18. 주간 계획 — §3.3 모양(slot_at·provider·ref) 저장 · 리듬이 읽음 · 거절들 · 사람 계획은 못 덮음 ─────────
   const W0 = cadence.weekStart(new Date());
@@ -389,6 +390,10 @@ async function main() {
     const vp = await M.SocialPost.create({ marketing_video_id: mv.id, provider: 'threads', lang: 'ko', kind: 'video', angle: 9000 + Math.floor(Math.random() * 999), body: `${TAG} 영상 글`, status: 'approved', approved_by: ADMIN_ID, approved_at: new Date(), media: {} });
     made.posts.add(vp.id);
     const e0 = (await gate.eligible([vp])).length;
+    const g16 = await call(KR.token, 'GET', `/posts/${vp.id}`);
+    const g16b = await call(K2.token, 'GET', `/posts/${P.id}`);
+    ok('16b', '게시물 읽기 — 영상 게시물은 읽기 열쇠로 200(본문·서버 지문 그대로) · 남의 열쇠 글 게시물 404',
+      g16.status === 200 && g16.json.data.content_sha256 === contentHash(vp) && g16.json.data.body === vp.body && g16b.status === 404, [g16.status, g16b.status]);
     const run16 = await call(K1.token, 'POST', '/runs', { kind: 'attest' }, { audit: true }); made.runs.push(run16.json.data.id);
     const at16 = await call(K1.token, 'POST', `/posts/${vp.id}/attest`, { run_id: run16.json.data.id, content_sha256: contentHash(vp), verdict: 'pass' }, { audit: true });
     const e1 = (await gate.eligible([await refresh(vp.id)])).length;

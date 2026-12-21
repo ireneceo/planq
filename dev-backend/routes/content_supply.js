@@ -173,6 +173,15 @@ router.post('/articles/:id/posts', scope('drafts:write'), async (req, res) => {
 });
 
 // ── 게시물 ──────────────────────────────────────────────────────────────
+// 게시물 하나 읽기 — 품질 검사 전에 본문·지문을 본다(영상 게시물은 열쇠가 만들지 않아 다른 길로는 못 읽는다).
+//   닿는 범위 = 고치기·품질 기록과 같은 문(supplyPosts.reachable — 이 열쇠 글 게시물 · 영상 게시물 · 사람이 고친 것 제외)
+router.get('/posts/:id', scope('supply:read'), async (req, res) => {
+  try {
+    const p = await posts.reachable(req.machineKey.id, req.params.id);
+    return ok(res, await posts.view(p));
+  } catch (e) { return fail(res, e); }
+});
+
 // audit-exempt: 감사는 machineKeys.audit(writeAudit · 행위자 = 열쇠 key_id)가 남긴다
 router.patch('/posts/:id', scope('drafts:write'), async (req, res) => {
   try {
