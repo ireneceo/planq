@@ -1,3 +1,4 @@
+- ✅ [Opus] 점검 amxwo9ctp1a-3 — store-assets/*.zip 5개(8.4MB) git rm + .gitignore (28bc842b3 · 2026-12-21) — 참조 0 · 안의 PNG 전부 원본 있음 · Fable 안 씀
 - ✅ [Opus] 점검 amxwo9ctp1a-2 — .gitignore 에 /logs/ (7ece7a401 · 2026-12-21) — cue-quality·patrol·백업 tsv 가 git 상태에 안 뜸 · Fable 안 씀
 - ✅ [Opus] 링크로 로그인하는 인증 메일(Claude 등)도 확인 권장으로 (0cc978043 · 설정 «찾는 말» 기호 표시 49a221bd3 · 방 a6b9d1a3 · 2026-12-21) — 이미 받은 메일은 그대로(새 메일부터) · Fable 안 씀(기존 기준 낱말 보강, dev 오탐 0 실측)
 - ✅ 근태 통계 달력 보기 추가 (a51561409) — 화면 시험은 공용 mem-slot 고장(19:10)으로 못 돌림
