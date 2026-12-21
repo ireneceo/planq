@@ -57,3 +57,6 @@ logs/deploy-gate-preview/
 
 # 스토어 스크린샷 묶음 zip — PNG 원본만 둔다 (점검 amxwo9ctp1a-3)
 store-assets/*.zip
+
+# nginx 설정 옛 사본(root 소유 · 점검 amxwo9ctp1a-5 로 git 에서 뺌)
+/nginx-backups/
