@@ -1,7 +1,10 @@
 # 데스크탑 앱 — 워크스페이스별 창 따로 열어 두기 (설계 검토)
 
 > Irene 2026-12-21: *"데스크탑앱에서 워크스페이스별로 따로 열어둘 수 있으면 좋겠어. 계속 왔다갔다 하는 거 불편해. 검토해줘. fable"*
-> [Fable] 설계 검토 — VERDICT: DESIGN-READY (방 c342d803 · 코드 변경 0). 구현은 Irene 승인 뒤.
+> [Fable] 설계 검토 — VERDICT: DESIGN-READY (방 c342d803).
+> **결정(2026-12-21 Irene «이거 그냥 하지 말까?» → «권고대로»): A 전용 창은 보류 · B 단축키 빠른 전환만 만든다(D73).** 아래 A 설계는 나중에 다시 꺼낼 때를 위해 남긴다.
+>
+> **B 구현** — 데스크탑 앱 메인 창에서 Ctrl+1~9(맥 ⌘1~9) = 사이드바 워크스페이스 목록 순서로 진짜 전환(스위처와 같은 함수 `hooks/useWorkspaceSwitchTo` — 마지막에 보던 화면으로). 판정 `hooks/useWorkspaceShortcut`(`isDesktopApp` ∧ 팝아웃 아님 ∧ 고정 창 아님) · 스위처 목록 옆에 «Ctrl+1»/«⌘1» 표시 · 입력칸 안에서도 됨 · 한글 조합 중·길게 누름 무시. 브라우저는 Ctrl+숫자가 브라우저 탭 이동이라 끔. 웹 배포만으로 지금 깔린 앱에 반영. 회귀 `--suite desktopws`(W1~W4 + 보통 크롬 대조군 W′).
 
 ## 코드로 확인한 사실
 - 껍데기는 같은 출처 `window.open` 을 새 창으로 띄운다(`desktop/src/main.js` `setWindowOpenHandler`). 창 자리는 `-popout` 경로만 기억(`popoutKey`).

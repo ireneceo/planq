@@ -12,6 +12,8 @@ import ContentSkeleton from './ContentSkeleton';
 //   TabStore 소비로 전환(미러 모드에서 단일탭 동작 동일). Link → ChromeLink, useLocation/Navigate → chromeNav.
 import ChromeLink from '../Tab/ChromeLink'; import MobileTopBar from './MobileTopBar'; import { useMirrorRecording, NoteNavRecording } from '../QNote/RecordingPill'; import { withNavDesc, NavHoverTip } from './SidebarNavDesc';
 import { useChromeLocation, useChromeNav } from '../../hooks/useChromeNav';
+import { useWorkspaceShortcut } from '../../hooks/useWorkspaceShortcut';
+import { useSearchShortcut } from '../../hooks/useSearchShortcut';
 import { useTranslation } from 'react-i18next';
 import { displayName } from '../../utils/displayName';
 import { useAuth } from '../../contexts/AuthContext';
@@ -846,6 +848,7 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children, tabMode: tabModeProp 
   const userInitial = userDisplayName?.charAt(0)?.toUpperCase() || 'U';
   const userAvatarContent = userPhoto ? <img src={userPhoto} alt="" /> : userInitial;
   const location = useChromeLocation();
+  useWorkspaceShortcut(location.pathname);   // 데스크탑 앱 Ctrl/Cmd+1~9 워크스페이스 전환
   const mirrorRecording = useMirrorRecording();
   const navigate = useChromeNav();
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -1003,19 +1006,7 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children, tabMode: tabModeProp 
   // 접힌 아래칸 상태 아이콘(근태·업무 흐름)을 누르면 펼친다 — components/Layout/CollapsedStatusIcon
   useEffect(() => { const h = () => setIsCollapsed(false); window.addEventListener('pq:sidebar-expand', h); return () => window.removeEventListener('pq:sidebar-expand', h); }, []);
 
-  // ⌘K / Ctrl+K 글로벌 검색 단축키
-  //   ★ 2026-10-08 0-J — `Ctrl+\` 를 뺐다. 그 키는 우측 패널 토글 표준(CLAUDE.md «⌘/ · Ctrl+\»)이라
-  //     Q Task·Q Talk·Q mail 에서 한 번 누르면 검색창과 패널 토글이 **같이** 일어났다.
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && (e.key === 'k' || e.key === 'K')) {
-        e.preventDefault();
-        openSearch();
-      }
-    };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [openSearch]);
+  useSearchShortcut(openSearch);   // ⌘K / Ctrl+K — hooks/useSearchShortcut
 
   // 모바일 사이드바 열림 시 배경 스크롤 잠금
   useBodyScrollLock(sidebarOpen);

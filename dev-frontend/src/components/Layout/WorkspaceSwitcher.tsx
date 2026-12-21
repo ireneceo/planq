@@ -5,8 +5,8 @@ import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
 import { useChromeLocation, useChromeNav } from '../../hooks/useChromeNav';
 import { useAuth, type WorkspaceMembership } from '../../contexts/AuthContext';
-import { workspaceSwitchLanding, workspaceMenuHome } from '../../config/navMenus';
-import { lastWorkspacePath, rememberWorkspacePath } from '../../utils/workspaceLastPath';
+import { useWorkspaceSwitchTo } from '../../hooks/useWorkspaceSwitchTo';
+import { workspaceShortcutLabel } from '../../hooks/useWorkspaceShortcut';
 import PageLinkDialog from '../WorkspacePage/PageLinkDialog';
 
 /**
@@ -52,7 +52,8 @@ interface Props {
 
 const WorkspaceSwitcher: React.FC<Props> = ({ collapsed }) => {
   const { t } = useTranslation('layout');
-  const { user, switchWorkspace } = useAuth();
+  const { user } = useAuth();
+  const switchTo = useWorkspaceSwitchTo();
   const location = useChromeLocation();
   const navigate = useChromeNav();
   const [open, setOpen] = useState(false);
@@ -105,47 +106,21 @@ const WorkspaceSwitcher: React.FC<Props> = ({ collapsed }) => {
   const roleLabel = (w: WorkspaceMembership) => t(ROLE_LABEL_KEY[w.role], ROLE_LABEL_FALLBACK[w.role]);
 
   const handleSwitchWs = async (target: WorkspaceMembership) => {
-    // 플랫폼 관리자 모드에서 워크스페이스 선택 시: admin 에서 빠져나옴 + 필요시 워크스페이스 전환
-    if (isAdminMode) {
-      if (activeWs && target.business_id === activeWs.business_id) {
-        setOpen(false);
-        navigate('/talk');
-        return;
-      }
-      setBusyId(target.business_id);
-      const ok = await switchWorkspace(target.business_id);
-      setBusyId(null);
+    // 플랫폼 관리자 모드에서 지금 워크스페이스를 고르면 관리자에서 빠져나오기만
+    if (isAdminMode && activeWs && target.business_id === activeWs.business_id) {
       setOpen(false);
-      if (ok) window.location.href = '/talk';
+      navigate('/talk');
       return;
     }
-    // 일반 모드 — 기존 동작
-    if (activeWs && target.business_id === activeWs.business_id) {
+    if (!isAdminMode && activeWs && target.business_id === activeWs.business_id) {
       setOpen(false);
       return;
     }
-    // 새 워크스페이스에서 **마지막에 보던 화면**으로 간다(2026-11-26 Irene — 11-18 «보던 메뉴» 를 바꿈).
-    //   기억이 없으면 보던 메뉴 첫 화면 → 그것도 안 보이면 /talk. 판정은 전환 응답의 새 역할·메뉴 권한·기능으로.
-    const from = location.pathname;
-    const remembered = lastWorkspacePath(target.business_id);
-    // 기억이 없으면 후보(보던 메뉴 첫 화면)를 **전환 요청 전에** 남긴다 — 서버의 소켓 알림이 이 창의 응답보다 먼저
-    //   다른 창에 닿아, 그 창이 빈 기억을 읽고 /talk 로 가던 것(wssync ① 실측). 권한 판정 뒤 아래에서 확정값으로 고친다.
-    if (!remembered) rememberWorkspacePath(target.business_id, workspaceMenuHome(from) || '/talk');
-    let landing = '/talk';
+    // 전환·착지(마지막에 보던 화면)는 단축키와 같은 한 함수 — hooks/useWorkspaceSwitchTo
     setBusyId(target.business_id);
-    const ok = await switchWorkspace(target.business_id, (u) => {
-      landing = workspaceSwitchLanding(from, {
-        businessRole: u.business_role || target.role,
-        menuLevels: u.menu_levels,
-        modules: u.modules,
-        canManagePayroll: u.can_manage_payroll,
-      }, '/talk', remembered);
-      // 확정 착지를 남긴다(후보가 새 워크스페이스에서 안 보이는 메뉴였으면 여기서 /talk 등으로 고쳐진다)
-      rememberWorkspacePath(target.business_id, landing);
-    });
+    await switchTo(target, { from: location.pathname, fromAdmin: isAdminMode });
     setBusyId(null);
     setOpen(false);
-    if (ok) window.location.href = landing;
   };
 
   const handleSwitchAdmin = () => {
@@ -204,7 +179,8 @@ const WorkspaceSwitcher: React.FC<Props> = ({ collapsed }) => {
           {workspaces.length > 0 && (
             <>
               <MenuLabel>{t('switcher.menuTitle', '내 워크스페이스')}</MenuLabel>
-              {workspaces.map((w) => {
+              {workspaces.map((w, i) => {
+                const shortcut = workspaceShortcutLabel(i);
                 const isCurrent = !isAdminMode && activeWs && w.business_id === activeWs.business_id;
                 const isBusy = busyId === w.business_id;
                 return (
@@ -230,6 +206,7 @@ const WorkspaceSwitcher: React.FC<Props> = ({ collapsed }) => {
                         <polyline points="20 6 9 17 4 12" />
                       </Check>
                     )}
+                    {shortcut && !isBusy && <ShortcutHint aria-hidden>{shortcut}</ShortcutHint>}
                     {isBusy && <Spinner />}
                   </MenuItem>
                 );
@@ -522,6 +499,15 @@ const Check = styled.svg`
   color: #5EEAD4;
   flex-shrink: 0;
 `;
+// 데스크탑 앱 단축키 표시(Ctrl+1 · ⌘1) — hooks/useWorkspaceShortcut
+const ShortcutHint = styled.span`
+  flex-shrink: 0;
+  margin-left: 4px;
+  font-size: 0.75rem;
+  color: rgba(255, 255, 255, 0.5);
+  font-variant-numeric: tabular-nums;
+`;
+
 const Spinner = styled.div`
   width: 12px;
   height: 12px;

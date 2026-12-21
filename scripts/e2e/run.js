@@ -134,6 +134,8 @@ const SUITES = {
   desktopquick: () => require('./canary-desktop-quick'),
   // 데스크탑 앱 2단계 D — 연결 끊김 화면(서버 없음·502 대조군·자동 복귀·다시 연결)
   desktopoffline: () => require('./canary-desktop-offline'),
+  // 데스크탑 앱 Ctrl/Cmd+1~9 워크스페이스 바로 전환 + 보통 크롬 대조군(2026-12-21)
+  desktopws: () => require('./canary-desktop-wsswitch'),
   // 문서 표 [폭 맞춤] — 누른 뒤 오른쪽에 빈 여백이 남지 않는가 · 열이 균등한가.
   //   colgroup·CSS·컨테이너 폭이 합쳐진 뒤에만 존재하는 종류라 정적 검사로는 못 잡는다.
   tablefit: () => require('./canary-table-fit'),

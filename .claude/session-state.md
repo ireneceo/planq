@@ -1,3 +1,4 @@
+- ✅ [Opus]+[Fable 검토] 데스크탑 앱 워크스페이스 단축키 Ctrl/Cmd+1~9 (방 c342d803 · 2026-12-21) — Irene «워크스페이스별로 따로 열어두기» → Fable 검토(A 전용 창 DESIGN-READY) → Irene «하지 말까?» → «권고대로»: A 보류(D73) · B 단축키만. hooks/useWorkspaceShortcut·useWorkspaceSwitchTo(스위처와 한 함수) · 스위처 목록 «Ctrl+1/⌘1» 표시 · ⌘K 효과 hooks/useSearchShortcut 로 옮김(MainLayout 2641→2632). 검증 build EXIT 0·error TS 0 · --suite desktopws 0 실패(W1~W4 + 보통 크롬 대조군) · wssync 0 실패 · 가드 98/99. Fable 안 씀(구현 — 화면 단축키, 권한 변화 0). 운영 반영: 다음 배포 때(웹만).
 - ✅ [Opus] 업무 목록 «컨펌자» 칩 (1bd6c0d29 · 방 3f66e357 · 2026-12-21) — 나의 업무 목록에서 남이 담당·내가 컨펌자인 업무 제목 옆 호박색 «컨펌자» 칩(툴팁 = 담당자) · 데스크탑·폰 같은 판정(taskRoles.isReviewingOthersTask) · 실측 390/820/1440 · 대조군 #17269 칩 없음 · 확인용 #17268(ws 6) · Fable 안 씀(화면 칩) · 메모: 태그 많은 행+좁은 폭이면 칩이 제목 칸 끝에서 잘릴 수 있음(태그와 같은 기존 동작)
 - ✅ [Opus] 보안 점검 amxwq35zo55 3·4·5·6 (방 7be222fa · 2026-12-21) — 3 고침 1f816813f(영상 도구 부품 · 정지 화면 렌더 확인) · 4 고침 a58dd906d(운영 읽기로 확인 · health 110/110) · 5 고침 51ab841ab(운영 열쇠 있음 확인 · 대조 5건) · 6 Irene 구글 콘솔 설정 끝(12-21 21:28 KST · 키는 안드로이드 설정 파일에만 · 푸시 토큰 확인은 «나중에» 절) · Fable 안 씀(운영 설정을 읽어 확인한 뒤 «없으면 멈춤» 만 더함 · 기계로 갈림) · 영상 작업자 2개는 재시작 못 함(권한 거부 — 렌더는 새 프로세스라 새 부품을 씀)
 - ✅ [Opus] 정리 점검 amxwo9ctp1a 11·12·13 (방 c7682d17 · 2026-12-21) — 11 설계 문서 표 «상태» 칸·초기 설계 경고 09796308f · 12 날짜별 할 일 7개 docs/archive/ ff5a44d69 · 13 작업기록 11-21 이전 끝난 절 587개 → session-state-archive-2026-11.md 567b199d9 · 14·15 는 git 밖 파일이라 아래 «답 기다림»
@@ -32,16 +33,6 @@
 - 운영에는 «워프로랩» 이 둘 — 1(주인 Irene)만 열었다. 전체 개방(`*`)은 사람 녹음 채점 통과 뒤.
 - 다음: Irene 녹음 → 카드 «두 언어 회의 — 사람 목소리로 1분 대본 읽기»(todomxfaatrn) «했어요» → 그 노트를 §6-4 대본과 채점.
 
-
-### 답 기다림: 데스크탑 앱 워크스페이스별 창 — A 보류 + 단축키 빠른 전환(B)만 할지 (방 c342d803 · 2026-12-21 · Irene «이거 그냥 하지 말까?»)
-- 권고: A(전용 창) 보류 · B(Ctrl/Cmd+1~9 로 워크스페이스 바로 전환, 웹만, 규칙 예외 없음)만. «예» → B 구현 · «아니, 다 안 함» → 설계 문서에 «보류» 적고 끝.
-### 답 기다림 (이전): 데스크탑 앱 워크스페이스별 창 — 권고안 A 1단계 진행 승인 (방 c342d803 · 2026-12-21 · [Fable] 설계 DESIGN-READY · 코드 변경 0)
-- 무엇: «새 창으로 열기» 로 워크스페이스 전용 창(창마다 고정, 기존 탭 고정 길 재사용 · 서버 변경 0). 설계 `docs/DESKTOP_WORKSPACE_WINDOWS_DESIGN.md`.
-- 왜: 워크스페이스 단일 정본 계약에 예외 3번째 + DECISIONS 12-15 «데스크탑 앱은 그대로» 를 바꿈 → Irene 승인.
-- 답이 오면: «권고대로» → 1단계(웹만) popout.ts 'window' 고정 · AuthContext · PinnedTabBand · 스위처 메뉴 · 시험 W1~W8+W1′ · Fable 게이트 → 2단계(새 설치본: 자리 기억·재시작 복원·알림 라우팅)는 따로.
-
-
-> 2026-11-21 이전 날짜의 끝난 절은 `.claude/session-state-archive-2026-11.md` 로 옮겼다(2026-12-21 점검 amxwo9ctp1a-13 · 상황판은 이 파일만 읽는다).
 
 ### ✅ (이전 답 기다림 — Irene «권고대로») 점검 amxwo9ctp1a-14·15 — git 밖 파일 지움 (방 c7682d17 · 2026-12-21) — 4월 작업 공간·브랜치 지움 · .deploy2~4.log · desktop/dist/mac-1.2.1·dev 지움(2.0G→1.1G) · 영상 그대로
 - 무엇: ① 4월 작업 공간 .claude/worktrees/flamboyant-heisenberg-ee3cd7(6.7MB · 브랜치 main 에 다 들어감) — 안의 .claude/plans 사본·게이트 표지가 git 밖이라 --force 로 지워야 함 ② .deploy2~4.log(09-01) · desktop/dist/mac-1.2.1(439M · 운영 공개 끝) · desktop/dist/dev(487M · 11-08) ③ video-engine/out/renders 892M·features 572M(영상 결과물)
