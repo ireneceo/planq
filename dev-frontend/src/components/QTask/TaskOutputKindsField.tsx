@@ -13,6 +13,7 @@ import AutoSaveField, { type AutoSaveHandle } from '../Common/AutoSaveField';
 import OutputKindPicker from './OutputKindPicker';
 import OutputKindChips from './OutputKindChips';
 import OutputKindManageModal from './OutputKindManageModal';
+import OutputKindLinkRows from './OutputKindLinkRows';
 import SeriesScopeDialog, { type SeriesScope } from './SeriesScopeDialog';
 import { useTaskOutputKindDict } from './useTaskOutputKindDict';
 import type { OutputKindLite } from './outputKindLabel';
@@ -85,7 +86,9 @@ const TaskOutputKindsField: React.FC<Props> = ({ bizId, taskId, value, canEdit, 
             <OutputKindPicker bizId={bizId} rows={dict.rows} pendingPresets={dict.pendingPresets} value={local}
               onChange={(next) => stage(next)} onDictAdd={dict.add} testId="task-output-kinds-picker" />
           </AutoSaveField>
-          <Hint>{t('outputs.clientHint', '고객이 보는 업무에서는 산출물 이름이 고객에게도 보입니다')}</Hint>
+          {/* 산출물별 링크 — 서버 값(value) 기준 줄. 반복이어도 범위를 묻지 않는다(이 업무만 · 설계 §12) */}
+          <OutputKindLinkRows taskId={taskId} items={value} onSaved={onSaved} />
+          <Hint>{t('outputs.clientHint', '고객이 보는 업무에서는 산출물 이름과 링크가 고객에게도 보입니다')}</Hint>
         </>
       ) : (
         <OutputKindChips items={value} />

@@ -408,3 +408,54 @@ mount: `server.js` 의 `app.use('/api/tasks', require('./routes/task_tags'))` **
 - 옛 프론트 + 새 백엔드: 새 칸을 모를 뿐 깨지지 않는다(본문에 `output_kind_ids` 없으면 아무 일도 안 한다).
 - 되돌리기: 코드 롤백만으로 기능이 사라진다. 표와 그동안 쌓인 연결은 남고(무해) 다시 올리면 이어진다.
 - 운영 반영: 다음 배포 때(일하는 방은 배포를 묻지 않는다).
+
+---
+
+## 12. 산출물 링크 (2026-12-21)
+
+설계: [Fable] 2026-12-21 · 상태: **DESIGN-READY** · 구현 [Opus] 같은 날.
+
+> Irene 원문(2026-12-21): *«업무상세에 산출물에 링크값을 넣을 수도 있게 해줘.»*
+
+### 12.0 한 줄 결론
+**업무의 산출물 하나마다 링크 하나(`task_output_kind_links.url`). 링크는 «종류» 가 아니라 «그 업무에서 낸 결과» — `tasks.body` 와 같은 길: 업무 상세에서만 넣고, 업무 복사에는 따라가고, 반복 회차·템플릿·사전·series_scope 에는 따라가지 않는다. 넣는 길은 산출물 하나의 링크만 바꾸는 전용 PUT. 고객에게는 이름과 같이 보이고 눌린다. 공개 링크·게스트·목록·AI 도구는 불변.**
+
+### 12.1 결정표
+| # | 정할 것 | 결정 | 이유 |
+|---|---|---|---|
+| 1 | 어디에 | `task_output_kind_links.url VARCHAR(2048) NULL` — 산출물마다 1개 | 연결 행에 두면 기존 델타 교체가 그대로 보존한다 |
+| 2 | 검사 | 공용 `dev-backend/utils/httpUrl.js` `normalizeHttpUrl` — http/https 만 · 2,048자 · 저장값 `URL.href` | 고객 화면 `href` 로 가는 값 — 스킴 판정 한 곳 |
+| 3 | 누가 | 고르기와 같은 축(작성자·담당자·owner·admin) | 축 하나 |
+| 4 | 고객 | 보이고 눌린다(읽기, 새 탭) · 힌트 «이름과 링크» | 링크가 가려지면 넣는 뜻이 없다 |
+| 5 | 공개 공유·게스트·목록 | 불변 | 무인증 표면 확장 금지(§4) |
+| 6 | 따라가나 | 복사 ✓ · 반복 회차 ✗ · 템플릿 ✗ · series_scope ✗(언제나 이 업무 한 건) | 링크는 그 회차의 결과 |
+| 7 | API | 별도 `PUT /api/tasks/:id/output-kinds/:kindId/link {url}` · 기존 교체 PUT·생성은 그대로 | 목록 교체에 실으면 낡은 화면이 남의 링크를 덮는다 |
+| 7-b | 교체 때 | 남는 산출물 url 유지 · 뺀 것은 행과 함께 삭제(다시 넣으면 빈 값) · 사전 삭제 CASCADE | 지금 델타 그대로 |
+| 8 | 감사·소켓 | 바뀔 때만 · 감사에 url 원문 없음 — `{output_kind_id, had_url, has_url, host}` | 공유 링크는 주소가 열쇠 |
+| 9 | AI 도구 | 이번 범위 밖(`get_task.outputs` 이름 배열 그대로) · update_task(output_names) 가 남는 url 을 안 지우는지는 증명 | 에이전트 쓰기 표면 확장 금지 |
+| 10 | 화면 | 드로어 산출물 칸 Picker 아래 산출물별 링크 줄 · 읽기 칩·«만들 산출물» 줄은 링크 있으면 `<a>` · 만들기 폼엔 없음 | 요청이 «업무상세에» |
+| 11 | 마이그레이션 | 멱등 ADD COLUMN · 데이터 쓰기 0 | INSTANT |
+| 12 | 완료 검증 | 자체 검증 뒤 `/fable-검증` 1회 | 고객에게 가는 새 칸 + 입력이 href 로 |
+
+### 12.2 데이터
+- `url VARCHAR(2048) NULL`, 인덱스 없음, NULL = 없음(빈 문자열 저장 안 함). 모델 `TaskOutputKindLink.url`.
+- 마이그레이션: 이미 매 배포 도는 `scripts/migrate-task-output-kinds.js` 에 멱등 ALTER 를 더했다(설계는 새 파일 + 배포 스크립트 한 줄이었으나, 배포 스크립트에 다른 방 미커밋 변경이 있어 같은 효과를 배포 스크립트 수정 없이 냄).
+
+### 12.3 서버
+- `normalizeHttpUrl(raw)`: 문자열 아님/제어문자·공백 → `invalid_url` · 스킴 없으면 `https://` 붙임 · `new URL` 실패·http(s) 아님·계정 포함·hostname 에 `.` 없음 → `invalid_url` · href > 2048 → `url_too_long`. **서버는 이 주소를 가져오지 않는다**(그래서 내부 IP 차단 불필요 — 가져오는 기능을 붙이면 그때 SSRF 설계).
+- `attachOutputKindsTo` 가 항목에 `url` 을 싣는다(`serialize()` 는 그대로 — 사전 응답에 url 없음). `copyLinks(..., { withUrl })` 기본 false, 업무 복사만 true.
+- `setOutputKindLink(task, actor, {kindId, url})` — 권한 `setOutputKinds` 와 같은 함수 · null/'' = 지우기 · 연결 없음 404 `output_kind_not_linked` · 같은 값이면 쓰기·감사·소켓 없음 · 이 업무 한 행만 · 감사 `task.output_kind_link_update`(원문 없음) · 소켓 `task:updated`.
+- 라우트 `PUT /:id/output-kinds/:kindId/link` — `url` 키 없으면 400 `url_required`.
+
+- ★ 구현 때 실측(L4): **보안 미들웨어 `ssrfProtection`(middleware/security.js)이 본문 `url` 칸을 먼저 본다 — https 전체 주소만 통과**(http·스킴 없음·내부 IP·공백만 있는 값은 400 `Invalid URL parameter: url`). 미들웨어는 느슨하게 하지 않았다(설계 지시). 그래서 화면이 스킴 없는 입력에 `https://` 를 붙여 보내고(`utils/httpUrl.toSubmitUrl`), 비우기는 `null` 로 보낸다. 결과: 저장되는 링크는 https 만(http 링크는 못 넣음 — 안내 문구 «웹 주소(https)만»).
+
+### 12.4 화면
+- `OutputKindLite.url` · 프론트 `utils/httpUrl.ts` `safeHttpHref`(href 두 번째 방어) · `linkLabel`.
+- `OutputKindLinkRows.tsx`: 서버 값 기준 산출물별 줄 — «+ 링크 추가» → 입력칸(blur·Enter 저장, Esc 취소) · 링크 있음: 링크 글자(새 탭) + 고치기 + 지우기 · 오류 `role=alert` · 반복이어도 범위 안 물음 · 폰은 두 줄.
+- `OutputKindChips`: 링크 있으면 `<a target=_blank rel="noopener noreferrer">` + 링크 아이콘.
+- 드로어 순증 0.
+
+### 12.5 문구 — `qtask.json` `outputs.clientHint`(고침) · `outputs.link.{add,placeholder,open,edit,remove,invalid,tooLong,notLinked,saveFailed}`
+
+### 12.6 검증 — `scripts/check-task-output-kinds.js` 에 L 묶음
+L1 마이그레이션 멱등 · L2 저장→조회(대조군: attach 의 url 빼면 FAIL) · L3 정규화·거절(javascript:/data:/mailto:/계정/점 없는 host/2049자/비문자열) · L4 실제 주소가 보안 미들웨어 통과 · L5 null/''/키 없음 · L6 권한 200×3/403×2 · L7 격리·안 붙은 kind 404 · L8 교체 때 보존(대조군) · L9 반복 회차 url null · L10 복사 따라감 · L11 템플릿 url 없음 · L12 고객 보임·PUT 403 · L13 공개·목록·사전·AI 표식 0건 · L14 감사·소켓 바뀔 때만·원문 0 · L15 화면이 나쁜 값을 안 그림(대조군) · L16~18 화면 세 폭·읽기·반복.

@@ -7,6 +7,8 @@ export interface OutputKindLite {
   preset_key?: string | null;
   labels?: { ko: string; en: string } | null;
   usage_count?: number;
+  /** 그 업무에서 낸 산출물 링크(설계 §12) — 업무 상세에만 실린다. href 에 넣을 때는 utils/httpUrl.safeHttpHref 를 거친다 */
+  url?: string | null;
 }
 
 /** 아직 사전 행이 없는 기본 항목 — 고르는 순간 서버가 행을 만든다 */
@@ -29,6 +31,10 @@ export function outputErrorKey(code: string | null | undefined): string | null {
     case 'matches_preset': return 'outputs.matchesPreset';
     case 'duplicate_name': return 'outputs.duplicate';
     case 'name_too_long': return 'outputs.tooLong';
+    case 'invalid_url': return 'outputs.link.invalid';
+    case 'Invalid URL parameter: url': return 'outputs.link.invalid';   // 보안 미들웨어(ssrfProtection)가 먼저 거절한 경우
+    case 'url_too_long': return 'outputs.link.tooLong';
+    case 'output_kind_not_linked': return 'outputs.link.notLinked';
     default: return null;
   }
 }

@@ -88,6 +88,7 @@ paths:
 > - 기본 목록 22개는 서버 코드 한 곳(`services/taskOutputKindPresets.js` — key 는 바꾸거나 빼지 않는다), 처음 고를 때 사전 행 생성(`preset_key`), 보는 사람 언어로 보인다. 직접 입력은 워크스페이스 사전(상한 100·이름 40자·업무당 10).
 > - 고치기 = 태그 축(작성자·담당자·owner·admin, 고객 403) · 반복은 `series_scope` 델타 · 보기 = 상세에만(고객도 읽기 전용) — 목록·공개 링크·게스트엔 싣지 않는다. 드로어가 상세 값으로 교체 PUT 을 보내므로 `attachOutputKindsTo` 를 빼면 데이터가 지워진다.
 > - 따라가는 곳: 만들기·요청하기(생성 트랜잭션 안 `output_kind_ids`) · 반복 회차 · 복사 · 템플릿(`output_names`, 적용 때 없는 이름은 만든다) · AI 도구(있는 이름만). 회귀 `node dev-backend/scripts/check-task-output-kinds.js`(51항목 · 양성 대조군 2).
+> - **산출물 링크(2026-12-21 · 설계 §12)** — 업무의 산출물마다 링크 1개(`task_output_kind_links.url`). 바꾸는 문은 `PUT /api/tasks/:id/output-kinds/:kindId/link` 하나(이 업무만 · 반복 범위 없음 · 감사엔 host 만). 링크는 `tasks.body` 와 같은 길 — 복사엔 따라가고 반복 회차·템플릿·AI 도구엔 없다. 고객은 상세에서 읽고 누른다. 저장은 https 만(보안 미들웨어가 본문 `url` 을 먼저 거른다). href 는 화면 `utils/httpUrl.safeHttpHref` 를 꼭 거친다. 회귀 같은 스크립트(91항목 · 대조군 2) + `--suite outputlinks`(3폭 · OL_CONTROL=1 대조군).
 
 > **Cue 에게 맡긴 업무의 담당자 = 사용자가 한 말로 정한다 (2026-11-27, Irene «큐에게 업무를 요청하면 기본적으로는 요청한 사람에게 … 누구한테 요청 넣어 달라고 하면 그 사람이 담당»)**
 > - 이름·직함 해석은 **`services/memberMention` 한 벌** — Cue 대화창(`cue_tools.settleTaskAssignee`)·말로 추가(voice)·Cue 업무 바/AI 업무 추가(`aiTaskPlanner.matchMemberByName`)·채팅 업무 후보(`task_extractor.resolveAssignees` 1-b). 이름 비교를 길마다 새로 쓰지 않는다.

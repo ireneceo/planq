@@ -6,6 +6,7 @@
 // 시험 계정(owner·member1·member2·client, ws 6) + 격리 상대(ws 7) — dev-login 서명 코드로 들어간다(개발 .env DEV_LOGIN_SECRET).
 // 만든 업무·사전 행은 끝에 지운다(--keep 이면 «[확인용]» 업무 1건을 남긴다).
 // 사용: node scripts/check-task-output-kinds.js [--keep]
+// L 묶음(설계 §12 산출물 링크) — Irene 2026-12-21 «업무상세에 산출물에 링크값을 넣을 수도 있게 해줘.»
 require('dotenv').config({ quiet: true });
 const crypto = require('crypto');
 const { Op } = require('sequelize');
@@ -54,6 +55,7 @@ const ids = (arr) => (arr || []).map((k) => k.id).sort((a, b) => a - b).join(','
   const client = await login('client', WS);
   const auditCount = async (action) => M.AuditLog.count({ where: { action, created_at: { [Op.gte]: t0 } } });
   const t0 = new Date(Date.now() - 1000);
+  let tC = null;
   try {
     // ② 기본 목록
     let [s, j] = await api(owner.tok, 'GET', `/api/tasks/output-kinds/presets?business_id=${WS}`);
@@ -128,7 +130,7 @@ const ids = (arr) => (arr || []).map((k) => k.id).sort((a, b) => a - b).join(','
     const pc = await M.ProjectClient.findOne({ where: { contact_user_id: client.id }, include: [{ model: M.Project, where: { business_id: WS }, required: true }] });
     if (pc) {
       [s, j] = await api(owner.tok, 'POST', '/api/tasks', { business_id: WS, project_id: pc.project_id, title: '[확인용] 고객 산출물', output_kind_ids: [proposal.id] });
-      const tC = j?.data?.id; madeTasks.push(tC);
+      tC = j?.data?.id; madeTasks.push(tC);
       const [cs, cj] = await api(client.tok, 'GET', `/api/tasks/${tC}/detail`);
       check('⑨ 고객이 그 업무 산출물을 본다', cs === 200 && cj.data.output_kinds?.[0]?.id === proposal.id && cj.data.output_kinds[0].usage_count === undefined && cj.data.tags === undefined,
         `${cs} ${JSON.stringify(cj?.data?.output_kinds)} tags=${JSON.stringify(cj?.data?.tags)}`);
@@ -252,6 +254,152 @@ const ids = (arr) => (arr || []).map((k) => k.id).sort((a, b) => a - b).join(','
     const c0 = await auditCount('task_output_kind.create');
     await api(owner.tok, 'POST', '/api/tasks/output-kinds', { business_id: WS, name: '제안서' });
     check('㉑ 같은 목록 두 번 → 감사 +1 · find POST 감사 0', (await auditCount('task.output_kinds_update')) - a0 === 1 && (await auditCount('task_output_kind.create')) === c0);
+
+    // ─── L 묶음 — 산출물 링크 (설계 §12.6) ───
+    const MARK = `planqmark${RUN}`;
+    const quote = (await api(owner.tok, 'POST', '/api/tasks/output-kinds', { business_id: WS, preset_key: 'quote' }))[1].data;
+    [s, j] = await api(owner.tok, 'POST', '/api/tasks', { business_id: WS, title: '[확인용] 산출물 링크', assignee_id: m1.id, output_kind_ids: [proposal.id, design.id] });
+    const tL = j?.data?.id; madeTasks.push(tL);
+    const putLink = (who, task, kid, body) => api(who.tok, 'PUT', `/api/tasks/${task}/output-kinds/${kid}/link`, body);
+    const detailOf = async (who, task) => (await api(who.tok, 'GET', `/api/tasks/${task}/detail`))[1]?.data;
+    const urlOf = (d, kid) => (d?.output_kinds || []).find((k) => k.id === kid)?.url;
+    const GOOD = `https://docs.google.com/document/d/${MARK}/edit?usp=sharing#h=1`;
+    // L2 저장 → 조회
+    const la0 = await auditCount('task.output_kind_link_update');
+    [s, j] = await putLink(owner, tL, proposal.id, { url: GOOD });
+    let dL = await detailOf(owner, tL);
+    check('L2 저장 → 상세 글자까지 같음 · 다른 산출물 null', s === 200 && urlOf(dL, proposal.id) === GOOD && urlOf(dL, design.id) === null && urlOf(j.data, proposal.id) === GOOD, `${s} ${JSON.stringify(dL?.output_kinds)}`);
+    // L3 정규화·거절
+    // 본문 `url` 칸은 보안 미들웨어(ssrfProtection)가 먼저 본다 — https 전체 주소만 통과. 스킴 없는 입력은 화면이 https:// 를 붙여 보낸다.
+    [s, j] = await putLink(owner, tL, design.id, { url: `drive.google.com/${MARK}` });
+    check('L3 스킴 없음 → 400(화면이 https:// 를 붙여 보냄)', s === 400, `${s} ${JSON.stringify(j)}`);
+    [s, j] = await putLink(owner, tL, design.id, { url: `http://example.com/${MARK}` });
+    check('L3 http → 400(미들웨어 https 만)', s === 400, `${s} ${j?.message}`);
+    const bad = ['javascript:alert(1)', 'data:text/html,x', 'mailto:a@b.co', 'https://user:pw@a.co', 'https://제안서', `https://a.co/${'x'.repeat(2049)}`, 12, { a: 1 }, ['https://a.co'], 'https://a.co/a b', 'localhost:3000/x'];
+    let badOk = true; const badSeen = [];
+    for (const v of bad) { const [bs, bj] = await putLink(owner, tL, proposal.id, { url: v }); badSeen.push(`${bs}:${bj?.message}`); if (bs !== 400 || !/^(invalid_url|url_too_long|Invalid URL parameter: url)$/.test(bj?.message)) badOk = false; }
+    dL = await detailOf(owner, tL);
+    check('L3 나쁜 값 11개 전부 400 · 값 불변', badOk && urlOf(dL, proposal.id) === GOOD, badSeen.join(' '));
+    const [[badRows]] = await sequelize.query(`SELECT COUNT(*) c FROM task_output_kind_links WHERE url IS NOT NULL AND url NOT REGEXP '^https?://'`);
+    check('L3 DB 전체 http(s) 아닌 url 0행', Number(badRows.c) === 0, String(badRows.c));
+    // L4 실제 주소가 보안 미들웨어를 지난다
+    const real = [`https://www.figma.com/file/AbC123/${MARK}?node-id=1-2&t=x`, `https://www.notion.so/team/${MARK}-0123456789abcdef`, `https://example.com/자료/${MARK}?select=1&order=a#섹션`, `https://drive.google.com/drive/folders/${MARK}?usp=drive_link`];
+    let realOk = true; const realSeen = [];
+    for (const v of real) { const [rs, rj] = await putLink(owner, tL, design.id, { url: v }); realSeen.push(`${rs}:${rj?.message || ''}`); if (rs !== 200) realOk = false; }
+    check('L4 실제 주소 4개 200', realOk, realSeen.join(' '));
+    // L5 지우기·본문 누락
+    [s, j] = await putLink(owner, tL, design.id, { url: null });
+    check('L5 url:null → 지움', s === 200 && urlOf(j.data, design.id) === null);
+    await putLink(owner, tL, design.id, { url: GOOD });
+    [s, j] = await putLink(owner, tL, design.id, { url: '' });
+    check('L5 url:"" → 지움', s === 200 && urlOf(j.data, design.id) === null);
+    await putLink(owner, tL, design.id, { url: GOOD });
+    [s, j] = await putLink(owner, tL, design.id, {});
+    dL = await detailOf(owner, tL);
+    check('L5 url 키 없음 → 400 url_required · 값 불변', s === 400 && j?.message === 'url_required' && urlOf(dL, design.id) === GOOD, `${s} ${j?.message}`);
+    // L6 권한 축 — 작성 owner · 담당 m1
+    check('L6 owner 200', (await putLink(owner, tL, design.id, { url: GOOD + '&o=1' }))[0] === 200);
+    check('L6 담당자 200', (await putLink(m1, tL, design.id, { url: GOOD + '&o=2' }))[0] === 200);
+    [s, j] = await api(m1.tok, 'POST', '/api/tasks', { business_id: WS, title: '[확인용] 링크 작성자', assignee_id: owner.id, output_kind_ids: [proposal.id] });
+    const tLc = j?.data?.id; madeTasks.push(tLc);
+    check('L6 작성자(멤버) 200', (await putLink(m1, tLc, proposal.id, { url: GOOD }))[0] === 200);
+    check('L6 무관 멤버 403', (await putLink(m2, tL, design.id, { url: GOOD }))[0] === 403);
+    check('L6 고객 403', (await putLink(client, tL, design.id, { url: GOOD }))[0] === 403);
+    // L7 격리·없는 연결
+    const otherK = await M.TaskOutputKind.create({ business_id: WS_OTHER, name: `[확인용] 남의 링크 ${RUN}`, created_by: owner.id });
+    madeKinds.add(otherK.id);
+    [s, j] = await putLink(owner, tL, otherK.id, { url: GOOD });
+    check('L7 ws7 사전 id 404 output_kind_not_linked', s === 404 && j?.message === 'output_kind_not_linked', `${s} ${j?.message}`);
+    [s, j] = await putLink(owner, tL, quote.id, { url: GOOD });
+    check('L7 안 붙은 ws6 id 404', s === 404 && j?.message === 'output_kind_not_linked', `${s} ${j?.message}`);
+    check('L7 숫자 아닌 id 404', (await api(owner.tok, 'PUT', `/api/tasks/${tL}/output-kinds/abc/link`, { url: GOOD }))[0] === 404);
+    const otherTask = await M.Task.findOne({ where: { business_id: WS_OTHER }, attributes: ['id'] });
+    if (otherTask) {
+      const ol = await M.TaskOutputKindLink.findOne({ where: { task_id: otherTask.id } });
+      [s] = await putLink(m2, otherTask.id, ol ? ol.output_kind_id : otherK.id, { url: GOOD });
+      check('L7 ws7 업무에 ws6 멤버 403', s === 403, String(s));
+    }
+    // L8 교체 때 보존 — proposal 에 GOOD
+    await putLink(owner, tL, proposal.id, { url: GOOD });
+    await api(owner.tok, 'PUT', `/api/tasks/${tL}/output-kinds`, { output_kind_ids: [proposal.id, design.id, quote.id] });
+    const l8a = urlOf(await detailOf(owner, tL), proposal.id);
+    await api(owner.tok, 'PUT', `/api/tasks/${tL}/output-kinds`, { output_kind_ids: [proposal.id] });
+    const l8b = urlOf(await detailOf(owner, tL), proposal.id);
+    check('L8 ①② 남는 산출물 링크 그대로', l8a === GOOD && l8b === GOOD, `${l8a} / ${l8b}`);
+    await api(owner.tok, 'PUT', `/api/tasks/${tL}/output-kinds`, { output_kind_ids: [] });
+    await api(owner.tok, 'PUT', `/api/tasks/${tL}/output-kinds`, { output_kind_ids: [proposal.id] });
+    check('L8 ③ 뺐다 넣으면 빈 값', urlOf(await detailOf(owner, tL), proposal.id) === null);
+    await putLink(owner, tL, proposal.id, { url: GOOD });
+    {
+      const toolsL = require('../services/agent/tools/tasks');
+      const pL = { businessId: WS, userId: owner.id, platformRole: null, provider: 'check', grantId: null };
+      const actorL = { kind: 'user', userId: owner.id, platformRole: null, req: null, channel: { kind: 'agent', provider: 'check', grant_id: null } };
+      await toolsL.updateTask(pL, { task_id: tL, output_names: ['제안서', 'Quote'] }, actorL);
+      const dl8 = await detailOf(owner, tL);
+      check('L8 ④ AI update_task 뒤에도 링크 그대로', urlOf(dl8, proposal.id) === GOOD && urlOf(dl8, quote.id) === null, JSON.stringify(dl8?.output_kinds));
+      const gt = await toolsL.getTask(pL, { task_id: tL });
+      check('L13 AI get_task outputs 는 이름 배열 · 링크 없음', Array.isArray(gt.task.outputs) && gt.task.outputs.every((x) => typeof x === 'string') && !JSON.stringify(gt).includes(MARK), JSON.stringify(gt.task.outputs));
+    }
+    // L9 반복 — 회차에 안 따라간다
+    [s, j] = await api(owner.tok, 'POST', '/api/tasks', { business_id: WS, title: '[확인용] 반복 링크', due_date: new Date(Date.now() - 2 * 86400000).toISOString().slice(0, 10), recurrence_rule: 'FREQ=DAILY', output_kind_ids: [proposal.id] });
+    const tRL = j?.data?.id; madeTasks.push(tRL);
+    await putLink(owner, tRL, proposal.id, { url: GOOD });
+    await require('../services/recurringTaskGenerator').generateOneSeries(await M.Task.findByPk(tRL), new Date());
+    const occL = await M.Task.findAll({ where: { recurrence_parent_id: tRL, id: { [Op.ne]: tRL } }, attributes: ['id'] });
+    occL.forEach((o) => madeTasks.push(o.id));
+    const occLinks = await M.TaskOutputKindLink.findAll({ where: { task_id: occL.map((o) => o.id) } });
+    check('L9 새 회차 산출물 같고 url 전부 null', occL.length > 0 && occLinks.length === occL.length && occLinks.every((l) => l.url === null), `회차 ${occL.length} 링크 ${occLinks.map((l) => l.url)}`);
+    if (occL.length) {
+      await putLink(owner, tRL, proposal.id, { url: GOOD + '&p=2' });
+      const sib = await M.TaskOutputKindLink.findOne({ where: { task_id: occL[0].id, output_kind_id: proposal.id } });
+      check('L9 부모 링크 PUT → 형제 불변', sib && sib.url === null);
+      await api(owner.tok, 'PUT', `/api/tasks/${tRL}/output-kinds`, { output_kind_ids: [proposal.id, quote.id], series_scope: 'all' });
+      const qLinks = await M.TaskOutputKindLink.findAll({ where: { task_id: [tRL, ...occL.map((o) => o.id)], output_kind_id: quote.id } });
+      const parentP = await M.TaskOutputKindLink.findOne({ where: { task_id: tRL, output_kind_id: proposal.id } });
+      check('L9 all 추가분 url null · 부모 기존 링크 불변', qLinks.length === occL.length + 1 && qLinks.every((l) => l.url === null) && parentP.url === GOOD + '&p=2', `${qLinks.length} ${parentP?.url}`);
+    }
+    // L10 복사 — 따라간다
+    [s, j] = await api(owner.tok, 'POST', `/api/tasks/${tL}/copy`, {});
+    const tLcopy = j?.data?.id; madeTasks.push(tLcopy);
+    const dCp = await detailOf(owner, tLcopy);
+    check('L10 복사본 같은 링크 · 응답에도', urlOf(dCp, proposal.id) === GOOD && urlOf(j?.data, proposal.id) === GOOD && urlOf(await detailOf(owner, tL), proposal.id) === GOOD, JSON.stringify(dCp?.output_kinds));
+    // L11 템플릿 — 이름만
+    {
+      const tdL = require('../services/templateDetails');
+      const exL = await tdL.collectTaskExtras([await M.Task.findByPk(tL)], WS);
+      check('L11 템플릿 저장에 url 0건', !JSON.stringify(exL.get(tL) || {}).includes(MARK) && (exL.get(tL).output_names || []).length === 2, JSON.stringify(exL.get(tL)));
+    }
+    // L12 고객 — 보인다·막힌다
+    if (tC) {
+      await putLink(owner, tC, proposal.id, { url: GOOD });
+      const cd = await detailOf(client, tC);
+      check('L12 고객 상세에 url 보임', urlOf(cd, proposal.id) === GOOD, JSON.stringify(cd?.output_kinds));
+      check('L12 고객 PUT 403', (await putLink(client, tC, proposal.id, { url: null }))[0] === 403);
+    }
+    const [cs2] = await api(client.tok, 'GET', `/api/tasks/${tL}/detail`);
+    check('L12 고객이 못 보는 업무 detail 거절', cs2 === 403 || cs2 === 404, String(cs2));
+    // L13 공개 공유·목록·사전 — 표식 0건
+    [s, j] = await api(owner.tok, 'POST', `/api/tasks/${tL}/share`, {});
+    if (s === 200 && j?.data?.share_token) {
+      const [ps, pj] = await api(null, 'GET', `/api/tasks/public/by-token/${j.data.share_token}`);
+      check('L13 공개 공유 응답에 링크 0건 · output 키 없음', ps === 200 && !JSON.stringify(pj).includes(MARK) && !/output/.test(JSON.stringify(Object.keys(pj?.data || {}))), `${ps} ${Object.keys(pj?.data || {}).join(',')}`);
+      await api(owner.tok, 'DELETE', `/api/tasks/${tL}/share`);
+    } else check('L13 공유 만들기', false, `${s} ${j?.message}`);
+    [s, j] = await api(owner.tok, 'GET', `/api/tasks/by-business/${WS}?limit=1000`);
+    check('L13 목록 응답에 링크 0건', s === 200 && !JSON.stringify(j).includes(MARK));
+    [s, j] = await api(owner.tok, 'GET', `/api/tasks/output-kinds?business_id=${WS}`);
+    check('L13 사전 응답에 url 키·링크 0건', s === 200 && !JSON.stringify(j).includes(MARK) && j.data.every((k) => !('url' in k)));
+    // L14 감사 — 바뀔 때만 · 원문 없음
+    const la1 = await auditCount('task.output_kind_link_update');
+    await putLink(owner, tLc, proposal.id, { url: GOOD + '&z=1' });
+    await putLink(owner, tLc, proposal.id, { url: GOOD + '&z=1' });
+    const la2 = await auditCount('task.output_kind_link_update');
+    await putLink(owner, tLc, proposal.id, { url: null });
+    const la3 = await auditCount('task.output_kind_link_update');
+    check('L14 감사 같은 값 두 번 +1 · 지우기 +1', la2 - la1 === 1 && la3 - la2 === 1 && la1 > la0, `${la0} ${la1} ${la2} ${la3}`);
+    const [[leak]] = await sequelize.query(`SELECT COUNT(*) c FROM audit_logs WHERE created_at >= :t AND (COALESCE(CAST(old_value AS CHAR),'') LIKE :m OR COALESCE(CAST(new_value AS CHAR),'') LIKE :m)`, { replacements: { t: t0, m: `%${MARK}%` } });
+    const lastA = await M.AuditLog.findOne({ where: { action: 'task.output_kind_link_update' }, order: [['id', 'DESC']] });
+    check('L14 감사에 주소 원문 0건 · host 만', Number(leak.c) === 0 && lastA && JSON.stringify(lastA.old_value).includes('had_url'), `${leak.c} ${JSON.stringify([lastA?.old_value, lastA?.new_value])}`);
   } catch (e) {
     console.error('ERROR', e && (e.stack || e.message), e && e.code, e && JSON.stringify(e.details || e.data || null));
     fail += 1;

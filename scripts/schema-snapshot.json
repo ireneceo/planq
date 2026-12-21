@@ -3843,6 +3843,7 @@
       "id",
       "task_id",
       "output_kind_id",
+      "url",
       "created_at",
       "updated_at"
     ],

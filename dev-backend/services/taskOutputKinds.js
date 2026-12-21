@@ -2,6 +2,7 @@
 //
 //   routes/tasks.js·task_actions.js 는 god-file 이라 본체를 여기 두고 그쪽에는 호출 한 줄씩만 둔다.
 //   ★ 업무에 산출물을 실을 때는 반드시 attachOutputKindsTo() 를 쓴다(사본 금지). 목록·공개 공유·게스트에는 싣지 않는다.
+//   ★ 링크(task_output_kind_links.url, 설계 §12)는 tasks.body 와 같은 길 — 업무 복사엔 따라가고 반복 회차·템플릿엔 안 따라간다.
 const { Op, UniqueConstraintError } = require('sequelize');
 const { PRESETS } = require('./taskOutputKindPresets');
 
@@ -159,6 +160,7 @@ async function attachOutputKindsTo(rows, businessId) {
   const { TaskOutputKind, TaskOutputKindLink } = require('../models');
   const links = await TaskOutputKindLink.findAll({
     where: { task_id: { [Op.in]: ids } },
+    attributes: ['id', 'task_id', 'output_kind_id', 'url'],
     include: [{
       model: TaskOutputKind, as: 'kind', attributes: ['id', 'name', 'preset_key'], required: true,
       ...(businessId ? { where: { business_id: Number(businessId) } } : {}),
@@ -168,20 +170,20 @@ async function attachOutputKindsTo(rows, businessId) {
   for (const l of links) {
     if (!l.kind) continue;
     if (!byTask.has(l.task_id)) byTask.set(l.task_id, []);
-    byTask.get(l.task_id).push(serialize(l.kind));
+    byTask.get(l.task_id).push({ ...serialize(l.kind), url: l.url || null });   // serialize() 는 사전 응답과 같이 쓴다 — url 은 여기서만
   }
   for (const list of byTask.values()) list.sort(compare);
   for (const r of rows) r.output_kinds = byTask.get(Number(r.id)) || [];
   return rows;
 }
 
-/** 연결 그대로 복사 — 반복 회차·업무 복사가 같이 쓴다 */
-async function copyLinks(fromTaskId, toTaskId, transaction) {
+/** 연결 그대로 복사 — 반복 회차·업무 복사가 같이 쓴다. 링크(url)는 withUrl 일 때만(업무 복사 — body 와 같은 계약) */
+async function copyLinks(fromTaskId, toTaskId, transaction, { withUrl = false } = {}) {
   const { TaskOutputKindLink } = require('../models');
-  const src = await TaskOutputKindLink.findAll({ where: { task_id: fromTaskId }, attributes: ['output_kind_id'], transaction });
+  const src = await TaskOutputKindLink.findAll({ where: { task_id: fromTaskId }, attributes: ['output_kind_id', 'url'], transaction });
   if (!src.length) return 0;
   await TaskOutputKindLink.bulkCreate(
-    src.map((l) => ({ task_id: toTaskId, output_kind_id: l.output_kind_id })),
+    src.map((l) => ({ task_id: toTaskId, output_kind_id: l.output_kind_id, ...(withUrl && l.url ? { url: l.url } : {}) })),
     { ignoreDuplicates: true, transaction },
   );
   return src.length;

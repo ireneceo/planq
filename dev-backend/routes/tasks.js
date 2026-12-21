@@ -2012,7 +2012,7 @@ router.post('/:id/copy', authenticateToken, async (req, res, next) => {
       actual_hours: null,
       completed_at: null,
     });
-    const outK = require('../services/taskOutputKinds'); await outK.copyLinks(src.id, copy.id);   // 산출물은 «종류» 라 따라간다(복사 계약)
+    const outK = require('../services/taskOutputKinds'); await outK.copyLinks(src.id, copy.id, undefined, { withUrl: true });   // 산출물·링크 따라간다(body 와 같은 복사 계약 · 설계 §12)
     const [{ output_kinds: copiedOutputs }] = await outK.attachOutputKindsTo([{ id: copy.id }], src.business_id);
 
     const full = await Task.findByPk(copy.id, {

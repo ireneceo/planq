@@ -74,8 +74,13 @@ async function run() {
   if (await hasColumn('task_template_items', 'output_names')) console.log('· task_template_items.output_names 이미 존재 — skip');
   else { console.log('→ task_template_items.output_names 추가'); await sequelize.query('ALTER TABLE task_template_items ADD COLUMN output_names JSON NULL'); created += 1; }
 
+  // ④ 산출물 링크(task_output_kind_links.url) — 업무의 산출물마다 링크 1개(설계 §12). 데이터 쓰기 0.
+  if (await hasColumn('task_output_kind_links', 'url')) console.log('· task_output_kind_links.url 이미 존재 — skip');
+  else { console.log('→ task_output_kind_links.url 추가'); await sequelize.query('ALTER TABLE task_output_kind_links ADD COLUMN url VARCHAR(2048) NULL AFTER output_kind_id'); created += 1; }
+
   // 검증 — 실제 스키마를 다시 읽어 표·인덱스 이름을 판정한다.
   let ok = true;
+  if (!(await hasColumn('task_output_kind_links', 'url'))) { console.log('✗ task_output_kind_links.url 없음'); ok = false; }
   if (!(await hasColumn('task_template_items', 'output_names'))) { console.log('✗ task_template_items.output_names 없음'); ok = false; }
   for (const { name, indexes } of DDL) {
     const present = await exists(name);

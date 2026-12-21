@@ -170,4 +170,22 @@ router.put('/:id/output-kinds', authenticateToken, async (req, res, next) => {
   } catch (err) { next(err); }
 });
 
+// ─── PUT /api/tasks/:id/output-kinds/:kindId/link — 산출물 하나의 링크 (설계 §12) ───
+// body: { url: string | null }  — url 키가 없으면 400(빠뜨린 본문이 «지우기» 가 되지 않게). 반복 범위 없음(이 업무만).
+// audit-exempt: 감사는 행동 계층이 남긴다(이 라우트는 위임만 한다)
+router.put('/:id/output-kinds/:kindId/link', authenticateToken, async (req, res, next) => {
+  try {
+    const taskId = posInt(req.params.id);
+    const kindId = posInt(req.params.kindId);
+    const task = taskId && kindId ? await Task.findByPk(taskId) : null;
+    if (!task) return errorResponse(res, 'task_not_found', 404);
+    if (!req.body || !Object.prototype.hasOwnProperty.call(req.body, 'url')) return errorResponse(res, 'url_required', 400);
+    const { setOutputKindLink } = require('../services/actions/task_output_actions');
+    const r = await setOutputKindLink(task, { kind: 'user', userId: req.user.id, platformRole: req.user.platform_role, req },
+      { kindId, url: req.body.url });
+    if (!r.ok) return errorResponse(res, r.code, r.http || 400);
+    return successResponse(res, { id: task.id, output_kinds: r.data.output_kinds });
+  } catch (err) { next(err); }
+});
+
 module.exports = router;

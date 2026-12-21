@@ -10,6 +10,8 @@ TaskOutputKindLink.init({
   id: { type: DataTypes.INTEGER, primaryKey: true, autoIncrement: true },
   task_id: { type: DataTypes.INTEGER, allowNull: false, references: { model: 'tasks', key: 'id' }, onDelete: 'CASCADE' },
   output_kind_id: { type: DataTypes.INTEGER, allowNull: false, references: { model: 'task_output_kinds', key: 'id' }, onDelete: 'CASCADE' },
+  // 그 업무에서 낸 산출물의 링크(설계 §12) — http/https 만(utils/httpUrl.js). NULL = 없음. 반복 회차·템플릿엔 안 따라간다.
+  url: { type: DataTypes.STRING(2048), allowNull: true },
 }, {
   sequelize, tableName: 'task_output_kind_links', timestamps: true, underscored: true,
   indexes: [

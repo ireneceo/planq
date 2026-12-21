@@ -1826,7 +1826,7 @@
     "toProduce": "To produce",
     "placeholder": "Search or type an output",
     "createNamed": "Add \"{{name}}\"",
-    "clientHint": "On tasks a client can see, output names are visible to the client",
+    "clientHint": "On tasks a client can see, output names and links are visible to the client",
     "manage": "Manage list",
     "manageTitle": "Manage outputs",
     "manageHint": "Only outputs you added can be renamed or deleted",
@@ -1842,7 +1842,18 @@
     "limitWorkspace": "Up to 100 custom outputs",
     "matchesPreset": "That name is already in the default list",
     "duplicate": "An output with this name already exists",
-    "tooLong": "Output names can be up to 40 characters"
+    "tooLong": "Output names can be up to 40 characters",
+    "link": {
+      "add": "Add link",
+      "placeholder": "Paste a link (https://…)",
+      "open": "Open link for {{name}} (new tab)",
+      "edit": "Edit link",
+      "remove": "Remove link",
+      "invalid": "Only web addresses (https) can be added",
+      "tooLong": "Links can be up to 2,048 characters",
+      "notLinked": "This output was removed from the task. Reopen the task",
+      "saveFailed": "Couldn't save the link"
+    }
   },
   "security": {
     "namedClientKeeps": "{{names}} (client) is a requester, reviewer, or assignee and can still see this task.",

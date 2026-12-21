@@ -1826,7 +1826,7 @@
     "toProduce": "만들 산출물",
     "placeholder": "산출물 검색 또는 입력",
     "createNamed": "'{{name}}' 산출물 추가",
-    "clientHint": "고객이 보는 업무에서는 산출물 이름이 고객에게도 보입니다",
+    "clientHint": "고객이 보는 업무에서는 산출물 이름과 링크가 고객에게도 보입니다",
     "manage": "목록 관리",
     "manageTitle": "산출물 목록 관리",
     "manageHint": "직접 추가한 산출물만 이름을 바꾸거나 지울 수 있어요",
@@ -1842,7 +1842,18 @@
     "limitWorkspace": "직접 추가한 산출물은 최대 100개입니다",
     "matchesPreset": "기본 목록에 있는 이름입니다",
     "duplicate": "같은 이름의 산출물이 이미 있습니다",
-    "tooLong": "산출물 이름은 40자 이내입니다"
+    "tooLong": "산출물 이름은 40자 이내입니다",
+    "link": {
+      "add": "링크 추가",
+      "placeholder": "링크 붙여넣기 (https://…)",
+      "open": "{{name}} 링크 열기 (새 탭)",
+      "edit": "링크 고치기",
+      "remove": "링크 지우기",
+      "invalid": "웹 주소(https)만 넣을 수 있어요",
+      "tooLong": "링크는 2,048자 이내입니다",
+      "notLinked": "이 업무에서 빠진 산출물입니다. 업무를 다시 열어 주세요",
+      "saveFailed": "링크를 저장하지 못했습니다"
+    }
   },
   "security": {
     "namedClientKeeps": "고객 {{names}} 님은 요청자·컨펌자·담당자라 이 업무를 계속 봅니다.",
