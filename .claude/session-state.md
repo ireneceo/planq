@@ -1,3 +1,4 @@
+- ✅ [Opus] 정리 점검 amxwo9ctp1a 11·12·13 (방 c7682d17 · 2026-12-21) — 11 설계 문서 표 «상태» 칸·초기 설계 경고 09796308f · 12 날짜별 할 일 7개 docs/archive/ ff5a44d69 · 13 작업기록 11-21 이전 끝난 절 587개 → session-state-archive-2026-11.md 567b199d9 · 14·15 는 git 밖 파일이라 아래 «답 기다림»
 - ✅ [Opus] 정리 점검 amxwo9ctp1a 5·7·8·9·10 (방 967d8584 · 2026-12-21) — 5 nginx 옛 사본 git 에서 뺌 69c0bffd8 · 7 scripts 끝난 4개 archive 420c49400 · 8 dev-backend/scripts 39개 archive b1cd72ee7 · 9 시연용 seed 7개 지움 9c8e2e667 · 10 dev-backend 맨 위 10개 archive aef23a840(setup-wiki-schema.js 남김) · health 110/110 · 가드 98/99(전과 같음) · Fable 안 씀(참조 0 파일 옮기기·지우기, 기계로 갈림)
 - ✅ [Opus] 확인 필요 › 업무 후보 — 선택 줄 [버리기 ▾]·[한꺼번에 등록] 옆에 휴지통(고른 후보 한꺼번에 삭제 · 확인창 1번 · 사유 «기타») (a5374fa9b · 방 7b5e9b4e · 2026-12-21) — 실측 3폭 33/33 · Fable 안 씀(화면 버튼, 기존 버리기 문 재사용) · 남은 [확인용] 후보 «휴지통 다 …» (ws 6)
 - ✅ [Opus]+[Fable] 업무 상세 산출물 링크 (2ee0307e8 · dev DB 끊김 고침 5ff02ba6d · 방 2c859603 · 2026-12-21) — 산출물마다 링크 1개(넣기·고치기·지우기·새 탭) · `task_output_kind_links.url` · PUT `/api/tasks/:id/output-kinds/:kindId/link` · 고객은 읽고 누름 · 복사엔 따라감·반복 회차·템플릿·AI·공개 링크엔 없음 · 저장은 https 만(보안 미들웨어) · Fable 설계 DESIGN-READY → 완료 검증 PASS(비차단: SQL 모양 글자 든 주소는 일반 실패 문구 · 운영도 MySQL 재시작 뒤 DB 끊길 수 있음 — 확인 못 함). 검증 백엔드 91/91 · 화면 3폭 33/33 ×2 · 대조군 3 · health 110/110 · tenant 0 · 가드 98/99. 확인용 업무 #17255(ws 6). 운영 반영: 다음 배포 때(마이그레이션은 기존 배포 단계 ④).
@@ -20,6 +21,12 @@
 
 
 > 2026-11-21 이전 날짜의 끝난 절은 `.claude/session-state-archive-2026-11.md` 로 옮겼다(2026-12-21 점검 amxwo9ctp1a-13 · 상황판은 이 파일만 읽는다).
+
+### 답 기다림: 점검 amxwo9ctp1a-14·15 — git 밖 파일 지우기 (방 c7682d17 · 2026-12-21)
+- 무엇: ① 4월 작업 공간 .claude/worktrees/flamboyant-heisenberg-ee3cd7(6.7MB · 브랜치 main 에 다 들어감) — 안의 .claude/plans 사본·게이트 표지가 git 밖이라 --force 로 지워야 함 ② .deploy2~4.log(09-01) · desktop/dist/mac-1.2.1(439M · 운영 공개 끝) · desktop/dist/dev(487M · 11-08) ③ video-engine/out/renders 892M·features 572M(영상 결과물)
+- 왜: 정리 안전선 «git 밖 파일은 Irene 판단»
+- 권고: ①② 지우고 ③ 영상은 그대로(쓸 수 있는 결과물)
+- 답이 오면: «권고대로» → git worktree remove --force + git branch -D claude/flamboyant-heisenberg-ee3cd7-61mwp3 · rm .deploy[234].log · rm -r desktop/dist/mac-1.2.1 desktop/dist/dev → du 로 확인 · audit 14·15 절에 «고침» 줄
 
 ### 진행 중: 상단 높이 줄이기 + «집중 보기» 통일 — [단계 1/2] C1~C3 끝(머리 한 덩어리·편집 요약·프로젝트 머리 접기) · 다음 C4~C6 (방 1480fcb3 · 2026-12-21 · Irene «권고대로» · [Opus] 구현·자체 검증 · 결과표 `docs/HEADER_FOCUS_DESIGN.md` 끝 «구현 기록»)
 - 설계 `docs/HEADER_FOCUS_DESIGN.md`(ae44103cb). 실측: 프로젝트>문서 보기 본문 시작 폰 340(40%) · 1180×820 279~303(34~37%) · 1366×768 279(36%) · 편집 304(40%).
