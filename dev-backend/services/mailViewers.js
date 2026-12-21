@@ -82,10 +82,11 @@ async function qmailOffBusinessIds(businessIds, userId) {
 async function qmailOffFor(businessId, userId) {
   return (await qmailOffBusinessIds([businessId], userId)).has(Number(businessId));
 }
-/** SQL 조각 — 이 사람이 alias 메일함의 워크스페이스에서 Q mail 메뉴가 «없음» 인 멤버인가(qmailOffBusinessIds 와 같은 규칙). */
+/** SQL 조각 — 이 사람이 alias 메일함의 워크스페이스에서 Q mail 메뉴가 «없음» 인 멤버인가(qmailOffBusinessIds 와 같은 규칙 — 역할 NULL 도 멤버처럼). */
 function qmailOffSql(meParam = ':me', alias = 'email_accounts') {
   return `EXISTS (SELECT 1 FROM business_members bmq JOIN businesses bq ON bq.id = bmq.business_id
-      WHERE bmq.business_id = ${alias}.business_id AND bmq.user_id = ${meParam} AND bmq.removed_at IS NULL AND bmq.role = 'member'
+      WHERE bmq.business_id = ${alias}.business_id AND bmq.user_id = ${meParam} AND bmq.removed_at IS NULL
+        AND (bmq.role IS NULL OR bmq.role NOT IN ('owner', 'admin', 'ai'))
         AND COALESCE((SELECT pq.level FROM business_member_permissions pq
                        WHERE pq.business_id = bmq.business_id AND pq.user_id = bmq.user_id AND pq.menu_key = 'qmail' LIMIT 1),
                      JSON_UNQUOTE(JSON_EXTRACT(bq.permissions, '$.member_defaults.qmail')), 'write') = 'none')`;
@@ -117,7 +118,9 @@ async function viewableAccountIds(businessId, userId, opts = {}) {
 }
 
 /** 한 메일함을 이 사람이 볼 수 있나. account = id·business_id·owner_user_id·viewer_mode 를 가진 행. */
-async function canViewAccount(account, userId) {
+// opts.menu=false — Q mail 메뉴 «없음» 을 보지 않는다(첨부 판정 전용: Q file 은 다른 메뉴다 · 2026-12-21 Fable 게이트 FAIL —
+//   공용 메일로 내보낸 기존 Q file 파일이 메뉴 «없음» 멤버에게 올린 본인 것까지 403 이 됐다).
+async function canViewAccount(account, userId, { menu = true } = {}) {
   if (!account || !userId) return false;
   const me = Number(userId);
   if (!isShared(account)) return Number(account.owner_user_id) === me;
@@ -126,7 +129,7 @@ async function canViewAccount(account, userId) {
     a = await models().EmailAccount.findByPk(account.id, { attributes: ACCOUNT_ATTRS, raw: true });
     if (!a) return false;
   }
-  if (a.business_id && await qmailOffFor(a.business_id, me)) return false;
+  if (menu && a.business_id && await qmailOffFor(a.business_id, me)) return false;
   if (a.viewer_mode !== 'list') return true;
   const s = (await listViewerSets([a])).get(Number(a.id));
   return !!s && s.has(me);
@@ -136,7 +139,7 @@ async function canViewAccount(account, userId) {
  * SQL 조각 — `email_accounts` 행(별칭 alias)을 이 사람이 볼 수 있나. 바인드 이름은 meParam(예 ':me').
  *   viewableAccountIds 와 같은 판정(활성 사람 멤버·0명이면 대표). adoptionStages·파일 조건처럼 SQL 안에서 셀 때만 쓴다.
  */
-function viewableAccountSql(meParam = ':me', alias = 'email_accounts') {
+function viewableAccountSql(meParam = ':me', alias = 'email_accounts', { menu = true } = {}) {
   const activeViewer = `SELECT 1 FROM email_account_viewers v
       JOIN business_members bmv ON bmv.business_id = v.business_id AND bmv.user_id = v.user_id AND bmv.removed_at IS NULL AND bmv.role <> 'ai'
       JOIN users uv ON uv.id = v.user_id AND uv.status = 'active'
@@ -145,7 +148,7 @@ function viewableAccountSql(meParam = ':me', alias = 'email_accounts') {
       WHERE bmo.business_id = ${alias}.business_id AND bmo.user_id = ${meParam} AND bmo.removed_at IS NULL
         AND (bmo.role = 'owner' OR bmo.user_id = (SELECT b.owner_id FROM businesses b WHERE b.id = ${alias}.business_id)))`;
   // <=> — NULL 안전 비교. «=» 면 공용 메일함에서 NULL 이 나와 NOT(…) 으로 감싼 첨부 판정이 통째로 열린다(2026-12-19 실측).
-  return `(${alias}.owner_user_id <=> ${meParam} OR (${alias}.owner_user_id IS NULL AND NOT ${qmailOffSql(meParam, alias)} AND (
+  return `(${alias}.owner_user_id <=> ${meParam} OR (${alias}.owner_user_id IS NULL AND ${menu ? `NOT ${qmailOffSql(meParam, alias)} AND ` : ''}(
       ${alias}.viewer_mode <> 'list'
       OR EXISTS (${activeViewer} AND v.user_id = ${meParam})
       OR (NOT EXISTS (${activeViewer}) AND ${meOwner}))))`;
@@ -334,12 +337,12 @@ function attachmentGateSql(userId, fileAlias = '`File`', businessId = null) {
       JOIN email_threads et ON et.account_id = ga.id
       JOIN email_messages em ON em.thread_id = et.id
       JOIN email_attachments ea ON ea.message_id = em.id
-     WHERE ${biz ? `ga.business_id = ${biz} AND ` : ''}ga.owner_user_id IS NULL AND (ga.viewer_mode = 'list' OR ${qmailOffSql(String(me), 'ga')}) AND ea.file_id IS NOT NULL
-       AND NOT ${viewableAccountSql(String(me), 'ga')}
+     WHERE ${biz ? `ga.business_id = ${biz} AND ` : ''}ga.owner_user_id IS NULL AND ga.viewer_mode = 'list' AND ea.file_id IS NOT NULL
+       AND NOT ${viewableAccountSql(String(me), 'ga', { menu: false })}
      GROUP BY ea.file_id) mvb)`;   // GROUP BY = 합쳐 넣지 못하는 파생 표 → 한 번만 계산(그냥 감싸면 옵티마이저가 다시 펴서 파일마다 돌았다)
 }
 
-/** 단건 — 위와 같은 판정. 메일 첨부가 아니거나 개인 메일함 첨부면 true · 공용은 canViewAccount(«모든 멤버» 도 Q mail 메뉴 «없음» 이면 닫힘). */
+/** 단건 — 위와 같은 판정. 메일 첨부가 아니거나 «모든 멤버»·개인 메일함 첨부면 true(지금과 같음) · Q mail 메뉴 수준은 보지 않는다. */
 async function canViewMailFile(fileId, userId) {
   if (!fileId) return true;
   const { sequelize } = require('../config/database');
@@ -348,9 +351,9 @@ async function canViewMailFile(fileId, userId) {
        JOIN email_messages em ON em.id = ea.message_id
        JOIN email_threads et ON et.id = em.thread_id
        JOIN email_accounts ga ON ga.id = et.account_id
-      WHERE ea.file_id = :fid AND ga.owner_user_id IS NULL`,   // 'all' 메일함도 — 메뉴 «없음» 이면 닫힌다(canViewAccount)
+      WHERE ea.file_id = :fid AND ga.owner_user_id IS NULL AND ga.viewer_mode = 'list'`,
     { replacements: { fid: Number(fileId) }, type: sequelize.QueryTypes.SELECT });
-  for (const a of accts) if (!(await canViewAccount(a, userId))) return false;
+  for (const a of accts) if (!(await canViewAccount(a, userId, { menu: false }))) return false;   // 메뉴는 첨부(Q file) 판정에 넣지 않는다
   return true;
 }
 
