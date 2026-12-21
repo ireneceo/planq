@@ -650,6 +650,7 @@
       "approvedOf": "{{total}}명 중 {{n}}명 승인",
       "approvePlaceholder": "담당자에게 남길 코멘트가 있나요? (선택)",
       "submitNotePlaceholder": "컨펌자에게 남길 말이 있나요? (선택 — 댓글로도 남습니다)",
+      "submitNoteLabel": "남길 말 (선택) — 비워 두고 바로 보내도 됩니다",
       "reviseNew": "수정본 작성하기 (v{{n}})",
       "revisePlain": "수정본 작성하기"
     },

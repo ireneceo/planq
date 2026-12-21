@@ -2641,8 +2641,12 @@ const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
                 {ackAvailable && <ActionPrimary onClick={actAck} disabled={actionBusy}>{t('detail.actions.ack', 'Acknowledge request')}</ActionPrimary>}
                 {startAvailable && <ActionPrimary onClick={actStart} disabled={actionBusy}>{resumeFromRevision ? t('detail.actions.resume', 'Resume work') : t('detail.actions.start', 'Start working')}</ActionPrimary>}
                 {submitAvailable && ((submitOpen || !!submitNote) ? (
-                  <RevisionForm>
+                  // 확인요청 남길 말은 **선택** — 빨간 테두리(수정요청 칸 모양)는 «꼭 써야 하는 칸» 으로 읽혀 막혔다(2026-12-21 Irene
+                  //   «결과물 넣고 확인요청하는데 또 입력란이 뜨니까 애매하네»). 테두리는 중립색 + 칸 위에 «선택 · 비워 두고 보내도 됨» 을 보이게.
+                  <SubmitNoteForm data-testid="task-submit-form">
+                    <SubmitNoteLabel htmlFor="task-submit-note">{t('detail.actions.submitNoteLabel', '남길 말 (선택) — 비워 두고 바로 보내도 됩니다')}</SubmitNoteLabel>
                     <RevisionInput
+                      id="task-submit-note"
                       data-testid="task-submit-note"
                       placeholder={t('detail.actions.submitNotePlaceholder', '컨펌자에게 남길 말이 있나요? (선택 — 댓글로도 남습니다)') as string}
                       {...submitDraft.bind}
@@ -2656,7 +2660,7 @@ const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
                         {detailTask.status === 'revision_requested' ? t('detail.actions.resubmitReview', 'Resubmit after revision') : t('detail.actions.submitReview', 'Submit for review')}
                       </ActionPrimary>
                     </RevisionRow>
-                  </RevisionForm>
+                  </SubmitNoteForm>
                 ) : (
                   <SubmitOpenTone onClick={() => setSubmitOpen(true)} disabled={actionBusy} data-testid="task-submit-open">
                     {detailTask.status === 'revision_requested' ? t('detail.actions.resubmitReview', 'Resubmit after revision') : t('detail.actions.submitReview', 'Submit for review')}
@@ -3867,6 +3871,8 @@ const ReviewProgressFill = styled.div<{ $w: number }>`height:100%;background:lin
 const ReviewProgressText = styled.div`font-size:0.6875rem;color:#475569;font-weight:600;`;
 const RevisionForm = styled.div`display:flex;flex-direction:column;gap:6px;padding:8px;background:#FFF;border:1px solid #F43F5E;border-radius:8px;`;
 const RevisionInput = styled.textarea`width:100%;min-height:60px;padding:6px 8px;border:1px solid #E2E8F0;border-radius:6px;font-size:0.75rem;color:#0F172A;resize:vertical;font-family:inherit;&:focus{outline:none;border-color:#F43F5E;}`;
+const SubmitNoteForm = styled(RevisionForm)`border-color:#E2E8F0;& textarea:focus{border-color:#14B8A6;}`;
+const SubmitNoteLabel = styled.label`font-size:0.75rem;font-weight:600;color:#475569;`;
 const RevisionRow = styled.div`display:flex;gap:6px;align-items:center;justify-content:flex-end;& > button:first-child{margin-right:auto;}`;
 
 // Comments

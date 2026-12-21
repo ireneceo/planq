@@ -650,6 +650,7 @@
       "approvedOf": "{{n}} of {{total}} approved",
       "approvePlaceholder": "Any comment for the assignee? (optional)",
       "submitNotePlaceholder": "Anything to tell the reviewer? (optional — also posted as a comment)",
+      "submitNoteLabel": "Note (optional) — you can leave it empty and send",
       "reviseNew": "Write revision (v{{n}})",
       "revisePlain": "Write revision"
     },
