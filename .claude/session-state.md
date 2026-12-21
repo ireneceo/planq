@@ -1,3 +1,4 @@
+- ✅ [Opus] 정리 점검 amxwo9ctp1a 5·7·8·9·10 (방 967d8584 · 2026-12-21) — 5 nginx 옛 사본 git 에서 뺌 69c0bffd8 · 7 scripts 끝난 4개 archive 420c49400 · 8 dev-backend/scripts 39개 archive b1cd72ee7 · 9 시연용 seed 7개 지움 9c8e2e667 · 10 dev-backend 맨 위 10개 archive aef23a840(setup-wiki-schema.js 남김) · health 110/110 · 가드 98/99(전과 같음) · Fable 안 씀(참조 0 파일 옮기기·지우기, 기계로 갈림)
 - ✅ [Opus] 확인 필요 › 업무 후보 — 선택 줄 [버리기 ▾]·[한꺼번에 등록] 옆에 휴지통(고른 후보 한꺼번에 삭제 · 확인창 1번 · 사유 «기타») (a5374fa9b · 방 7b5e9b4e · 2026-12-21) — 실측 3폭 33/33 · Fable 안 씀(화면 버튼, 기존 버리기 문 재사용) · 남은 [확인용] 후보 «휴지통 다 …» (ws 6)
 - ✅ [Opus]+[Fable] 업무 상세 산출물 링크 (2ee0307e8 · dev DB 끊김 고침 5ff02ba6d · 방 2c859603 · 2026-12-21) — 산출물마다 링크 1개(넣기·고치기·지우기·새 탭) · `task_output_kind_links.url` · PUT `/api/tasks/:id/output-kinds/:kindId/link` · 고객은 읽고 누름 · 복사엔 따라감·반복 회차·템플릿·AI·공개 링크엔 없음 · 저장은 https 만(보안 미들웨어) · Fable 설계 DESIGN-READY → 완료 검증 PASS(비차단: SQL 모양 글자 든 주소는 일반 실패 문구 · 운영도 MySQL 재시작 뒤 DB 끊길 수 있음 — 확인 못 함). 검증 백엔드 91/91 · 화면 3폭 33/33 ×2 · 대조군 3 · health 110/110 · tenant 0 · 가드 98/99. 확인용 업무 #17255(ws 6). 운영 반영: 다음 배포 때(마이그레이션은 기존 배포 단계 ④).
 - ✅ [Opus] 보안: 점검 amxwshl2m8c-4 고침 (2026-12-21 · 방 9e3a2f04) — 백업 만드는 두 곳(scripts/backup.sh · /개발완료 7단계)에 umask 027 · 지금 백업 폴더 다른 계정 권한 뺌(맨 위 폴더 2770 이라 안쪽 lua 소유 옛 사본도 닿지 않음) · 옛 DB 덤프 2개는 지우지 않음(660) · Fable 안 씀(파일 권한, 기계로 갈림)
@@ -40,6 +41,11 @@
 - Fable 게이트: 1차 FAIL(차단 — 첨부 판정까지 메뉴를 봐서 공용 메일로 보낸 자기 Q file 파일이 403) → 107013b56 첨부 판정은 메뉴 안 봄 → 2차 PASS(48칸 base 와 같음 · 24칸 메일함 판정 · 역할 NULL 정합). 결정 뒤 6번(담당 권한)은 다시 게이트.
 - 검증: 실호출 26/26(대조 포함) · mail-viewers 31/31 · platform-admin-as-member 21/21 · --suite mailviewers 0 실패 · 실브라우저 3폭 · build EXIT 0 · 가드 98/99. 운영 Irene 행(기율법무 역할·메뉴)은 읽기 권한 거부로 확인 못 함.
 - 정할 것: A 담당(책임자)에게 그 메일함 설정(표시 이름·서명·추가 폴더·기본 알림·자동 추출·테스트·동기화) 열기 — 권고 A1 연다(비밀번호·서버·명단·책임자·별칭·삭제는 관리자만) · B 자동 접수 확인 — 권고 B1 관리자만 켜고 담당은 끄기만 · C 발신자 규칙 만들기·지우기 — 권고 C1 대표·관리자만.
+### 답 기다림: 점검 amxwo9ctp1a-6 — scripts/schema-drift-check.js 를 연결할지 지울지 (방 967d8584 · 2026-12-21)
+- 무엇: dev↔운영 컬럼 집합 대조 스크립트. 아무 데도 안 걸려 있음(상황판 projects.json gateFiles 목록에만 이름). 오늘 돌려 봄 — 정상 동작(운영 읽기만), 지금 차이 = dev 에만 컬럼 4·표 4(배포 전 새 기능), 운영에만 표 2(cue_agent_*).
+- 왜 묻나: 배포 절차를 바꾸는 결정(연결) 또는 검사 장치를 없애는 결정(지움).
+- 답이 오면: ① 연결 → deploy-planq.sh 의 sync-database 뒤 «운영에만 있는 컬럼·운영에 없는 모델 컬럼» 경고 한 줄(배포는 안 막음) · ② 지움 → git rm + projects.json gateFiles 에서 뺌.
+
 ### 답 기다림: 워크스페이스 세팅 초안 — 기술 설계·틀/양식 내용 승인 (방 e26743cc · 2026-12-21 · [Opus] 기술 설계 · 코드 변경 0)
 - Irene 12-21 «권고대로 ①가 ②가 ③가 · 기술 설계와 틀·양식 초안 시작» → `docs/WORKSPACE_SETUP_DRAFT_DESIGN.md`(새 표 3·businesses.setup_prompt·seed_key · routes/setup_draft.js 6문 · /setup 4장 · 새 업무 틀 15·문서 양식 3 내용).
 - 조사로 바뀐 것: 기본 역할 7개 이미 자동 → 맞춰 보기 · 급여 권한 이미 좁음 → 권한 제안은 재무(member_defaults.qbill=none) 하나 · 메일 양식 글 저장 기능 없음 → 1단계에서 뺌 · 영어 견적·청구 양식 없음 · 시스템 틀 9개(10 아님).
