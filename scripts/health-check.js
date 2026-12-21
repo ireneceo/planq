@@ -101,9 +101,18 @@ const BACKEND = opts.backend;
 const QNOTE = opts.qnote;
 
 // 전용 테스트 계정 — 매번 같은 계정 재사용
+//   보안(점검 amxwq35zo55-4 · 2026-12-21): 아래 고정 비밀번호는 개발 대상에서만 쓴다. 개발 밖 주소(--host/--backend)로
+//   돌리면 HEALTH_CHECK_PASSWORD 가 있어야 하고, 그때는 계정을 새로 만들지(register) 않는다.
+const DEV_TARGET = (() => {
+  try { return ['localhost', '127.0.0.1', 'dev.planq.kr'].includes(new URL(BACKEND).hostname); } catch { return false; }
+})();
+if (!DEV_TARGET && !process.env.HEALTH_CHECK_PASSWORD) {
+  console.error(`[health-check] 개발 밖 주소(${BACKEND})는 HEALTH_CHECK_PASSWORD 가 필요하다 — 고정 시험 비밀번호는 개발 대상에서만 쓴다.`);
+  process.exit(2);
+}
 const TEST_USER = {
   email: 'health-check@planq.kr',
-  password: 'HealthCheck2026!',
+  password: process.env.HEALTH_CHECK_PASSWORD || 'HealthCheck2026!',
   name: 'Health Check Bot',
   business_name: 'Health Check Biz',
 };
@@ -252,7 +261,7 @@ async function setup() {
       body: { email: TEST_USER.email, password: TEST_USER.password },
     });
   } catch (e) {
-    if (/→ 401/.test(e.message)) {
+    if (/→ 401/.test(e.message) && DEV_TARGET) {
       loginRes = await http('POST', `${BACKEND}/api/auth/register`, {
         body: TEST_USER,
         expectStatus: 201,
