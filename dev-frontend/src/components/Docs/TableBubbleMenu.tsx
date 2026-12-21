@@ -3,7 +3,7 @@
 //   예전엔 표 안 커서마다 메뉴 전체가 커서 바로 위에 떠 윗줄 칸을 가렸다. 지금은 손잡이만 표 **바깥** 위에 둔다.
 //   글자를 치면 다시 접고, 표 밖으로 나가면 사라진다. 툴바의 표 묶음(열·행 추가·삭제)은 그대로다.
 //   회귀: node scripts/e2e/run.js --suite tablemenu
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
 import type { Editor } from '@tiptap/react';
@@ -13,9 +13,14 @@ import { CellFillButton } from './CellFillButton';
 import { distributeTableColumnsEvenly } from './editorTableFit';   // 표 열 폭 맞춤(운영 #311)
 import { chartFromMatrix, type ChartData } from './chartData';   // 이 표로 차트(2026-11-16)
 
+// BubbleMenu 에 주는 함수·옵션은 렌더마다 같은 것 — 바뀌면 그때마다 트랜잭션을 쏜다(PageBlockBubble 머리말).
+const TABLE_MENU_OPTIONS = { placement: 'top-end', offset: 6, flip: false, shift: { padding: 8 } } as const;
+const tableMenuShouldShow = ({ editor: ed }: { editor: Editor }) => ed.isActive('table');
+
 const TableBubbleMenu: React.FC<{ editor: Editor; onChartFromTable?: (chart: ChartData, insertAt: number) => void }> = ({ editor, onChartFromTable }) => {
   const { t } = useTranslation('qdocs');
   const [tableMenuOpen, setTableMenuOpen] = useState(false);
+  const anchor = useCallback(() => tableAnchor(editor), [editor]);
   // 표 밖으로 나가면 표 메뉴를 다시 접는다(다음 표에 들어갈 때는 손잡이부터).
   useEffect(() => {
     const onSel = () => { if (!editor.isActive('table')) setTableMenuOpen(false); };
@@ -41,9 +46,9 @@ const TableBubbleMenu: React.FC<{ editor: Editor; onChartFromTable?: (chart: Cha
 
   return (
         <BubbleMenu className="pq-editor-bubble" editor={editor} pluginKey="pqTableMenu"
-          shouldShow={({ editor: ed }) => ed.isActive('table')}
-          getReferencedVirtualElement={() => tableAnchor(editor)}
-          options={{ placement: 'top-end', offset: 6, flip: false, shift: { padding: 8 } }}>
+          shouldShow={tableMenuShouldShow}
+          getReferencedVirtualElement={anchor}
+          options={TABLE_MENU_OPTIONS}>
           {!tableMenuOpen ? (
             <TableHandle type="button" data-testid="editor-table-menu-open"
               title={t('editor.table.menuOpen', '표 편집 (행·열 추가·삭제, 칸 색)') as string}

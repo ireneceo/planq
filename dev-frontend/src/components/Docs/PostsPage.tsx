@@ -99,7 +99,6 @@ import { DetailHeadBar, DetailHeadEditMain, DetailHeadMain, DetailHeadTitle, Det
 import { useDocWebView } from './DocWebView';   // 페이지 블록 문서 «웹페이지로 보기»(2026-11-30)
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { BP } from '../../theme/breakpoints';
-import { DocFocusBackdrop } from './docFocusStyles';
 import {
   PrintOnlyTitle, Layout, Sidebar, TitleGroup, HeaderBtnRow, NewBtn, NewBtnWrap, NewDropdown, NewItem, NewItemTitle, NewItemDesc, ModalBackdrop, ModalDialog, ModalHead, ModalTitle, ModalClose, ModalBody, ModalSub, TplGrid, TplCard, TplCardIcon, TplBadgeSys, TplSearchInput, PinDot, ParentLink, SaveTplField, SaveTplLabel, SaveTplError, ModalFooter, TplCardBody, TplCardName, TplCardDesc, Empty, SearchWrap, FilterSection, FilterGroupLabel, Chip, Count, ColorDot, AddCatBtn, NewCatInput, RowList, RowItem, RowPinBtn, RowTitle, RowPreview, CardPreview, CardAuthor, RowVisChip, SectionGap, AiRegenRow, KindToggle, KindBtn, ShareMini, RowMeta, Dim, Content, StickyBands, StickyPanelHeader, Body, EditBody, TitleInput, AutoSaveMark, WideOnly, PhoneOnly, AutoSaveText, DraftTag, SignTag, ViewMeta, MetaLeft, MetaRight, AiEditDoneBar, AiEditUndoBtn, AiEditCloseBtn, MetaActions, HeaderActions, PinTag, ProjectTag, CategoryTag, MetaField, MetaRow, VisibilityChip, ShareTag, CategoryMini, AttachSection, AttachTitle, AttachScopeHint, AttachList, AttachRow, RemoveBtn, CatActions, CatIconBtn, ErrorBar, DescAddBtn, DescToggleHeader, DescBoxLabel, DescChevron, PrimaryBtn, LeaveBlockedNote, SecondaryBtn, TitleRow, MobileBackBtn, KnowledgeToast, SignedBody,
 } from './PostsPage.styles';
@@ -1802,7 +1801,8 @@ const PostsPage: React.FC<Props> = ({ scope, pinnedPostId, onEditingChange }) =>
     !isClientViewer ? 'duplicate' : null,
   ].filter(Boolean) as DocHeadKey[]);
   const wideShown = new Set<DocHeadKey>(fitHeadActions(headW, headAvail, DOC_HEAD_W));
-  const shows = (k: DocHeadKey) => (isPhone ? phonePrimary === k : wideShown.has(k));
+  // 집중 보기(44px 한 줄)에서는 글자 버튼을 머리에 두지 않는다 — 모든 액션이 ⋯ 로(Fable 설계 B «⋮ 에 모든 액션»).
+  const shows = (k: DocHeadKey) => !focus.on && (isPhone ? phonePrimary === k : wideShown.has(k));
   const headMenuItems: OverflowItem[] = !detail ? [] : [
     ...(detail.kind !== 'survey' && canEditNow && !shows('ai-edit') ? [{ key: 'ai-edit', testId: 'post-ai-edit-menu', icon: <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 2l2.9 6.9L22 9.3l-5.5 4.8L18.2 21 12 17.3 5.8 21l1.7-6.9L2 9.3l7.1-.4z"/></svg>, label: t('aiEdit.btn', 'AI 수정') as string, onClick: () => setAiEditOpen(true) }] : []),
     ...(canEditNow && !shows('edit') ? [{ key: 'edit', testId: 'post-edit-menu', icon: <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>, label: t('edit', '편집') as string, onClick: () => startEdit() }] : []),
@@ -2346,7 +2346,6 @@ const PostsPage: React.FC<Props> = ({ scope, pinnedPostId, onEditingChange }) =>
       </Sidebar>
       )}
 
-      {focus.on && <DocFocusBackdrop data-testid="docs-focus-backdrop" onMouseDown={focus.exit} />}
       {(!isProject || pinned || detail || isEditing) && (
       <Content $hasDetail={!!detail || isEditing} $projectFull={isProject} $editing={isEditing} $focus={focus.on}
         data-testid={focus.on ? 'docs-focus-surface' : undefined}>
@@ -2374,7 +2373,7 @@ const PostsPage: React.FC<Props> = ({ scope, pinnedPostId, onEditingChange }) =>
                     새 문서는 처음 공개되는 순간이 의도적이어야 하므로 버튼을 유지한다. */}
                 {/* 전체 화면으로 쓰기 — 위의 메뉴·탭·문서 정보 줄을 걷고 쓰는 칸만 남긴다(Esc·뒤로 가기로 끝). */}
                 <DocFocusButton on={focus.on} onToggle={focus.toggle} />
-                <SecondaryBtn type="button" disabled={saving} onClick={cancelEdit}>
+                <SecondaryBtn type="button" disabled={saving} onClick={cancelEdit} data-doc-focus-hide={focus.on ? '' : undefined}>
                   {mode === 'new' ? t('cancel', '취소') : (
                     // 폰은 짧은 글자 — 긴 글자가 제목 칸을 92px 로 눌렀다(2026-10-20 실측)
                     <><WideOnly>{t('revertEdit', '이번 편집 되돌리기')}</WideOnly><PhoneOnly>{t('revertEditShort', '되돌리기')}</PhoneOnly></>
@@ -2388,6 +2387,13 @@ const PostsPage: React.FC<Props> = ({ scope, pinnedPostId, onEditingChange }) =>
                   <PrimaryBtn type="button" disabled={saving} onClick={() => { void leaveEditSession(); }}>
                     {t('doneEditing', '편집 완료')}
                   </PrimaryBtn>
+                )}
+                {/* 집중 보기 한 줄 — 되돌리기·취소는 ⋯ 로(줄 44px 에 저장 표시 + 완료만 남긴다) */}
+                {focus.on && (
+                  <OverflowMenu label={t('actions.more', { defaultValue: '더보기' }) as string} data-testid="post-edit-focus-more"
+                    items={[{ key: 'revert', testId: 'post-edit-focus-revert', disabled: saving,
+                      label: (mode === 'new' ? t('cancel', '취소') : t('revertEdit', '이번 편집 되돌리기')) as string,
+                      onClick: cancelEdit }]} />
                 )}
               </>);
               // 폰 = 종전 밴드1(+ 아래 요약 줄) · 넓은 폭 = 머리 한 덩어리(1줄 제목 입력 · 2줄 «분류·연결» 요약 — 누르면 MetaRow 가 펴진다, 2026-12-21 Fable 설계 C2)
@@ -2537,7 +2543,7 @@ const PostsPage: React.FC<Props> = ({ scope, pinnedPostId, onEditingChange }) =>
               )}
             </MetaRow>
             </StickyBands>
-            <EditBody>
+            <EditBody data-testid={focus.on ? 'docs-focus-body' : undefined}>
               {/* 서명 잠금이면 [고쳐서 다시 보내기] 가 있는 서명 진행을 편집 화면에도 꺼낸다 — 안내가 «아래 서명 진행» 을
                   가리키는데 그 칸이 보기 화면에만 있어 편집 중에는 누를 곳이 없었다(2026-10-22 Irene). 닫으면 잠금이 풀려
                   쓰던 글을 바로 저장한다. */}
@@ -2864,7 +2870,11 @@ const PostsPage: React.FC<Props> = ({ scope, pinnedPostId, onEditingChange }) =>
                 )}
               </PanelSubTitle>
               </TitleRow>
-              <HeaderActions>{moreMenu}</HeaderActions>
+              <HeaderActions>
+                {/* 집중 보기에서는 밴드2(⤢ 자리)가 숨으므로 끝내는 ⤡ 를 이 줄에 */}
+                {focus.on && <DocFocusButton view on onToggle={focus.toggle} />}
+                {moreMenu}
+              </HeaderActions>
             </StickyPanelHeader>
             <ViewMeta $phoneOneLine data-testid="docs-view-meta">
               <MetaLeft>{metaChips}</MetaLeft>
@@ -2903,7 +2913,7 @@ const PostsPage: React.FC<Props> = ({ scope, pinnedPostId, onEditingChange }) =>
             })()}
             {conflict.stash && <ConflictStashNote stash={conflict.stash} onDrop={conflict.drop} />}
             </StickyBands>
-            <Body>
+            <Body data-testid={focus.on ? 'docs-focus-body' : undefined}>
               {/* ★ 보기 모드에는 오류 자리가 아예 없었다 — PDF·워드 생성 실패가 setError 로만 남고
                   화면에는 아무 말도 안 나왔다(조용한 실패). 편집 모드와 같은 자리를 준다. */}
               {error && <ErrorBar>{error}</ErrorBar>}

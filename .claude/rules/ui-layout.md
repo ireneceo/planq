@@ -51,7 +51,7 @@ import PanelHeader, { PanelTitle, PanelSubTitle, PanelMetaTitle } from 'componen
 > `components/Layout/DetailHead.tsx`: ‹ / 왼쪽 1줄 제목(**한 줄 말줄임** + title — 옛 «제목 자르지 않는다» 를 넓은 폭에서 바꿈) · 2줄 메타 칩(한 줄 가로 흘림) / 오른쪽 액션 + ⤢ + ⋯.
 > 버튼은 감지 않는다 — `fitHeadActions`(머리 칸 폭, 제목 ≥ max(240, 40%) 보호)가 우선순위대로 몇 개를 둘지 정하고 나머지는 ⋯ 맨 위(같은 문 두 곳 X).
 > 편집 모드도 60: 1줄 제목 입력 · 2줄 «분류·연결» 요약(누르면 MetaRow 가 펴짐 — 숨김만, 언마운트 X). **폰(≤640)은 아래 두 밴드(D32) 그대로.**
-> 적용: 문서(PostsPage) — 메일·Q note 메모·Q sale 상세는 다음 단계(C6). 회귀 `--suite phonebands`(넓은 폭 머리 60 · 제목 ≥240 · 다섯 문 머리/⋯ 겹침 0 · 대조군).
+> 적용: 문서(PostsPage) · 메일 상세(MailPage) · Q note 메모(MemoView) · Q sale 상세(SaleDetailPage) — 2026-12-21 C6. 회귀 `--suite phonebands`(넓은 폭 머리 60 · 제목 ≥240 · 다섯 문 머리/⋯ 겹침 0 · 대조군).
 
 상세(detail) 화면의 제목 위쪽 크롬은 **항상 밴드 2개**다. 셋째 밴드를 만들지 않는다.
 

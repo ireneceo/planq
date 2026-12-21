@@ -21,7 +21,8 @@ import { useSearchParams, useNavigate, useLocation } from 'react-router-dom';
 import { plainToHtml } from '../../utils/plainToHtml';
 import { takeVoiceHandoff, type VoiceHandoff } from '../../utils/voiceHandoff';
 import PageShell from '../../components/Layout/PageShell';
-import PanelHeader, { PanelTitle, PanelSubTitle, PanelMetaTitle, DetailMetaBar, DetailMetaLeft, DetailMetaRight } from '../../components/Layout/PanelHeader';
+import PanelHeader, { PanelTitle, PanelSubTitle, PanelMetaTitle, DetailMetaBar, DetailMetaLeft, DetailMetaRight, PanelBackButton } from '../../components/Layout/PanelHeader';
+import { DetailHeadBar, DetailHeadMain, DetailHeadTitle, DetailHeadMeta, DetailHeadActions, fitHeadActions, useElementWidth } from '../../components/Layout/DetailHead';
 import OverflowMenu, { type OverflowItem } from '../../components/Common/OverflowMenu';
 import MailAttachmentsMenu from './MailAttachmentsMenu';
 import ChipPopover from '../../components/Common/ChipPopover';
@@ -1890,6 +1891,19 @@ const MailPage: React.FC = () => {
     }
     return null;
   }, [detail]);
+  // 넓은 폭 상세 머리(DetailHead) — 머리 칸 폭으로 몇 개의 글자 버튼을 둘지 정하고(fitHeadActions · 제목 ≥ max(240, 40%) 보호)
+  //   나머지는 ⋯ 맨 위로(같은 문 두 곳 X). 우선순위: 고객으로 등록 > 업무 추출 > 팔로우. 폰(≤640)은 종전 밴드2(D32).
+  const [mailHeadEl, setMailHeadEl] = useState<HTMLDivElement | null>(null);
+  const mailHeadW = useElementWidth(isPhone ? null : mailHeadEl);
+  type MailHeadKey = 'register' | 'extract' | 'follow';
+  const mailHeadAvail: MailHeadKey[] = !detail ? [] : ([
+    !detail.client && peerEmail ? 'register' : null, 'extract', 'follow',
+  ].filter(Boolean) as MailHeadKey[]);
+  // 겉폭 어림 — 글자 버튼(12px 여백 · 0.75rem) · 첨부 클립·⋯ 와 여백은 reserved
+  const mailHeadShown = new Set<MailHeadKey>(fitHeadActions(mailHeadW, mailHeadAvail, { register: 96, extract: 80, follow: 76 }, 140));
+  const mailShows = (k: MailHeadKey) => (isPhone
+    ? (k === 'extract')
+    : mailHeadShown.has(k));
 
 
   // 우리 주소(메일함 본주소·별칭) — 전체 답장에서 뺀다(내가 나에게 보내지 않게)
@@ -3142,49 +3156,10 @@ const MailPage: React.FC = () => {
             />
           ) : (
             <>
-              <PanelHeader
-                onBack={viewportNarrow && activeId != null ? () => navigateToThread(null) : undefined}
-                backLabel={t('list.backToList', { defaultValue: '목록으로' }) as string}
-              >
-                {/* ★ 밴드1 = **제목 자리**. 액션은 ⋯ 하나만 둔다 (CLAUDE.md 페이지 레이아웃 표준 3).
-                    Irene 2026-09-06: "이 영역의 모든 게 잘 정돈되어서 2줄에서 끝날 방법 없어?"
-                    실측(패널 600px): 옛 구조는 제목 60 + 액션·라벨 **137**(3줄로 감김) = 197px 를
-                    본문에서 빼앗았다. 짧은 메일이면 그 아래가 통째로 흰 바닥이 된다
-                    (= "흰 여백이 너무 많고 정작 내용은 적게 나온다" 신고와 같은 뿌리). */}
-                {/* #283 — 버튼과 제목을 한 Row 로 묶는다. PanelHeader 는 ≤640px 에서
-                    flex-direction:column 이라 직계 자식으로 넣으면 제목 **위에 한 줄로 쌓인다**. */}
-                <DetailHeaderLeft>
-                  {/* ★ 2026-08-25 (Irene: "Q mail 은 상세 가고 나면 되돌아오는 버튼 2개야.
-                      박스 안에 있는게 없어야 다른 페이지랑 통일되는 것 같지")
-                      좁은 화면에서는 PanelBackButton 이 이미 왼쪽 화살표로 서 있다.
-                      박스형 '목록 열기' 까지 나오면 뒤로가기가 둘로 보인다 → 좁을 땐 숨긴다.
-                      데스크탑은 뒤로가기가 없으므로 접힌 목록을 여는 통로로 그대로 둔다. */}
-                  {sidebarCollapsed && !viewportNarrow && (
-                    <ExpandBtnInline
-                      type="button"
-                      data-testid="mail-list-expand"
-                      onClick={() => setSidebarCollapsed(false)}
-                      title={t('sidebar.expand', { defaultValue: '목록 열기' }) as string}
-                      aria-label={t('sidebar.expand', { defaultValue: '목록 열기' }) as string}
-                    >
-                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M15 18l-6-6 6-6" /></svg>
-                    </ExpandBtnInline>
-                  )}
-                  <PanelSubTitle data-testid="mail-detail-subject">{detail.subject || '(no subject)'}</PanelSubTitle>
-                </DetailHeaderLeft>
-                <DetailHeaderRight>
-                  {/* 첨부 모아 보기 — ⋯ 앞(Irene 지시, 밴드1 «⋯ 하나만» 의 예외). 첨부 0개면 그리지 않는다 */}
-                  {businessId && <MailAttachmentsMenu businessId={businessId} messages={displayMessages} />}
-                  <OverflowMenu
-                    label={t('actions.more', { defaultValue: '더보기' }) as string}
-                    data-testid="mail-detail-more"
-                    items={detailMenuItems}
-                  />
-                </DetailHeaderRight>
-              </PanelHeader>
-              {/* 밴드2 — 좌: 이 스레드의 **상태**(메시지 수·고객·담당·라벨) / 우: 자주 쓰는 액션 3개. */}
-              <DetailMetaBar $phoneOneLine data-testid="detail-meta-bar" data-pq-writing-hide="">
-                <DetailMetaLeft>
+              {/* 넓은 폭(≥641) = 머리 한 덩어리 DetailHead 60(제목 한 줄 말줄임 / 메타 칩 한 줄 / 오른쪽 액션 · 첨부 · ⋯) — 2026-12-21 Fable 설계 C6.
+                  폰은 두 밴드(D32) 그대로. 메타·액션 JSX 는 한 벌(mailMetaChips·mailHeadActs)을 두 배치가 같이 쓴다. */}
+              {(() => {
+              const mailMetaChips = (<>
                   {/* ★ 2026-09-07 — 좁은 폰에서는 감춘다. 밴드2 를 한 줄로 만들려면 여기서 자리를
                       내줘야 하는데(실측 390px: 좌 243 + 우 145 = 388 > 쓸 수 있는 362), 이 칩이
                       **가장 덜 필요한 정보**다 — 바로 아래 메시지들이 그 수만큼 실제로 나열된다.
@@ -3254,9 +3229,9 @@ const MailPage: React.FC = () => {
                       {l} ✕
                     </LabelChip>
                   ))}
-                </DetailMetaLeft>
-                <DetailMetaRight>
-                  {!isPhone && (
+                </>);
+              const mailHeadActs = (<>
+                  {mailShows('follow') && (
                   <CtrlBtn type="button" data-testid="mail-detail-follow" $on={!!detail.my_following} onClick={toggleFollow}>
                     {detail.my_following
                       ? t('actions.following', { defaultValue: '팔로우 중' }) as string
@@ -3266,7 +3241,7 @@ const MailPage: React.FC = () => {
                   {/* #263 — 업무추출 진입점. 여태 우측 맥락 패널 안에만 있어서, 패널을 접었거나
                       폰·태블릿에서 오버레이를 안 열면 진입점이 0개였다 (Irene: "업무추출이 제대로
                       버튼이 안뜨는 곳이 많아"). 상세 툴바에서 패널을 열고 추출까지 바로 건다. */}
-                  <CtrlBtn
+                  {mailShows('extract') && <CtrlBtn
                     type="button"
                     $on={false}
                     data-testid="mail-extract-task"
@@ -3280,7 +3255,7 @@ const MailPage: React.FC = () => {
                     title={t('actions.extractTasksHint', { defaultValue: '이 메일에서 업무를 뽑아 후보로 만듭니다' }) as string}
                   >
                     {t('actions.extractTasks', { defaultValue: '업무 추출' }) as string}
-                  </CtrlBtn>
+                  </CtrlBtn>}
                   {/* 상담 승격 진입점 — 여태 ⋯ 메뉴·우클릭·채팅 툴바 셋뿐이라 메일 상세를 보고 있는
                       사람에게는 보이지 않았다 (Irene: "상담으로 저장이 업무추출 옆에 있거나 하면 좋겠는데").
                       핸들러는 promoteThread 하나 — ⋯ 메뉴와 같은 문이다(베끼지 않는다).
@@ -3289,7 +3264,7 @@ const MailPage: React.FC = () => {
                   {/* ★ 2026-11-27 (Irene: "이메일에서도 상담으로 보내기가 아니라 이 이메일주소를 고객으로 등록하기가 중요") —
                       고객에 안 붙은 메일의 주 버튼은 «고객으로 등록»(주소 메뉴와 같은 드로어 · 이 메일과 같은 주소 메일이 그 고객에 붙는다).
                       «상담으로 보내기» 문은 ⋯ 메뉴·목록 우클릭에 남는다. 폰은 ⋯ 맨 위(밴드2 한 줄 계약). */}
-                  {!detail.client && !isPhone && peerEmail && (
+                  {mailShows('register') && (
                   <CtrlBtn
                     type="button"
                     $on={false}
@@ -3309,8 +3284,94 @@ const MailPage: React.FC = () => {
                       {tSale(`promoteError.${promoteErr.key}`) as string}
                     </PromoteErrTag>
                   )}
-                </DetailMetaRight>
+                </>);
+              // 넓은 폭 머리에 못 선 글자 버튼 → ⋯ 맨 위(고객으로 등록은 원래 ⋯ 맨 위에 늘 있다)
+              const headOverflow: OverflowItem[] = isPhone ? [] : [
+                ...(!mailShows('extract') ? [{ key: 'extract', testId: 'mail-extract-task-menu',
+                  label: t('actions.extractTasks', { defaultValue: '업무 추출' }) as string,
+                  onClick: () => { if (ctxNarrow) setCtxOverlayOpen(true); else if (rightCollapsed) toggleRightCollapsed(); requestExtractTasks(detail.id); } }] : []),
+                ...(!mailShows('follow') ? [{ key: 'follow', testId: 'mail-detail-follow-menu',
+                  label: (detail.my_following ? t('actions.following', { defaultValue: '팔로우 중' }) : t('actions.follow', { defaultValue: '팔로우' })) as string,
+                  checked: !!detail.my_following, onClick: () => { void toggleFollow(); } }] : []),
+              ];
+              const mailMore = (<>
+                  {/* 첨부 모아 보기 — ⋯ 앞(Irene 지시, 밴드1 «⋯ 하나만» 의 예외). 첨부 0개면 그리지 않는다 */}
+                  {businessId && <MailAttachmentsMenu businessId={businessId} messages={displayMessages} />}
+                  <OverflowMenu
+                    label={t('actions.more', { defaultValue: '더보기' }) as string}
+                    data-testid="mail-detail-more"
+                    items={headOverflow.length ? [...headOverflow, ...detailMenuItems] : detailMenuItems}
+                  />
+              </>);
+              if (!isPhone) return (
+              <DetailHeadBar ref={setMailHeadEl} data-testid="panel-header" data-pq-head="mail-detail-head">
+                {viewportNarrow && activeId != null ? (
+                  <PanelBackButton onClick={() => navigateToThread(null)} label={t('list.backToList', { defaultValue: '목록으로' }) as string} />
+                ) : sidebarCollapsed ? (
+                    <ExpandBtnInline
+                      type="button"
+                      data-testid="mail-list-expand"
+                      onClick={() => setSidebarCollapsed(false)}
+                      title={t('sidebar.expand', { defaultValue: '목록 열기' }) as string}
+                      aria-label={t('sidebar.expand', { defaultValue: '목록 열기' }) as string}
+                    >
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M15 18l-6-6 6-6" /></svg>
+                    </ExpandBtnInline>
+                ) : null}
+                <DetailHeadMain>
+                  <DetailHeadTitle data-testid="mail-detail-subject">
+                    <span className="pq-head-title-text" title={detail.subject || '(no subject)'}>{detail.subject || '(no subject)'}</span>
+                  </DetailHeadTitle>
+                  <DetailHeadMeta data-testid="detail-meta-bar">{mailMetaChips}</DetailHeadMeta>
+                </DetailHeadMain>
+                <DetailHeadActions data-testid="mail-detail-head-actions">
+                  {mailHeadActs}
+                  {mailMore}
+                </DetailHeadActions>
+              </DetailHeadBar>
+              );
+              return (<>
+              <PanelHeader
+                onBack={viewportNarrow && activeId != null ? () => navigateToThread(null) : undefined}
+                backLabel={t('list.backToList', { defaultValue: '목록으로' }) as string}
+              >
+                {/* ★ 밴드1 = **제목 자리**. 액션은 ⋯ 하나만 둔다 (CLAUDE.md 페이지 레이아웃 표준 3).
+                    Irene 2026-09-06: "이 영역의 모든 게 잘 정돈되어서 2줄에서 끝날 방법 없어?"
+                    실측(패널 600px): 옛 구조는 제목 60 + 액션·라벨 **137**(3줄로 감김) = 197px 를
+                    본문에서 빼앗았다. 짧은 메일이면 그 아래가 통째로 흰 바닥이 된다
+                    (= "흰 여백이 너무 많고 정작 내용은 적게 나온다" 신고와 같은 뿌리). */}
+                {/* #283 — 버튼과 제목을 한 Row 로 묶는다. PanelHeader 는 ≤640px 에서
+                    flex-direction:column 이라 직계 자식으로 넣으면 제목 **위에 한 줄로 쌓인다**. */}
+                <DetailHeaderLeft>
+                  {/* ★ 2026-08-25 (Irene: "Q mail 은 상세 가고 나면 되돌아오는 버튼 2개야.
+                      박스 안에 있는게 없어야 다른 페이지랑 통일되는 것 같지")
+                      좁은 화면에서는 PanelBackButton 이 이미 왼쪽 화살표로 서 있다.
+                      박스형 '목록 열기' 까지 나오면 뒤로가기가 둘로 보인다 → 좁을 땐 숨긴다.
+                      데스크탑은 뒤로가기가 없으므로 접힌 목록을 여는 통로로 그대로 둔다. */}
+                  {sidebarCollapsed && !viewportNarrow && (
+                    <ExpandBtnInline
+                      type="button"
+                      data-testid="mail-list-expand"
+                      onClick={() => setSidebarCollapsed(false)}
+                      title={t('sidebar.expand', { defaultValue: '목록 열기' }) as string}
+                      aria-label={t('sidebar.expand', { defaultValue: '목록 열기' }) as string}
+                    >
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M15 18l-6-6 6-6" /></svg>
+                    </ExpandBtnInline>
+                  )}
+                  <PanelSubTitle data-testid="mail-detail-subject">{detail.subject || '(no subject)'}</PanelSubTitle>
+                </DetailHeaderLeft>
+                <DetailHeaderRight>
+                  {mailMore}
+                </DetailHeaderRight>
+              </PanelHeader>
+              {/* 밴드2 — 좌: 이 스레드의 **상태**(메시지 수·고객·담당·라벨) / 우: 자주 쓰는 액션 3개. */}
+              <DetailMetaBar $phoneOneLine data-testid="detail-meta-bar" data-pq-writing-hide="">
+                <DetailMetaLeft>{mailMetaChips}</DetailMetaLeft>
+                <DetailMetaRight>{mailHeadActs}</DetailMetaRight>
               </DetailMetaBar>
+              </>);
+              })()}
               <DetailScroll data-testid="mail-detail-scroll">
               <MessagesScroll ref={scrollRef}>
                 {/* 업체 스팸함에서 온 스레드 — 여기서 해제해도 업체 쪽 스팸 표시는 그대로다. 버튼을 누르는 화면에서 말한다(폰은 목록이 안 보인다). */}

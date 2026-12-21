@@ -639,6 +639,7 @@
     "toAddrOut": "To",
     "noContent": "(no content)",
     "fullView": "Open in a new window",
+    "fullViewExit": "Exit full view",
     "copyBody": "Copy content",
     "copied": "Copied",
     "copyFailed": "Couldn't copy",

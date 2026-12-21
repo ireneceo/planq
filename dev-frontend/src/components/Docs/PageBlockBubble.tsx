@@ -2,7 +2,7 @@
 //   표 메뉴(TableBubbleMenu)와 같은 모양: 블록 왼쪽 위 모서리에 손잡이 [블록 이름 ⋯] → 누르면 어두운 도구줄.
 //   표 손잡이는 오른쪽 위라 같은 블록 안 표와 겹치지 않는다. 글자를 치면 다시 접는다.
 //   [위에 줄][아래에 줄] 은 상자에서 나가는 길이다(폰은 Gapcursor 를 못 쓴다 — Fable 5).
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
 import type { Editor } from '@tiptap/react';
@@ -16,6 +16,14 @@ import { PAGE_TONES, PAGE_RATIOS, PAGE_SIZES } from './pageBlockApi';
 const SWATCH: Record<string, string> = {
   none: '#FFFFFF', gray: '#F1F5F9', mint: '#CCFBF1', blue: '#DBEAFE', amber: '#FEF3C7', rose: '#FFE4E6', ink: '#0F172A',
 };
+
+// ★ BubbleMenu 에 주는 함수·옵션은 **렌더마다 같은 것**이어야 한다(2026-12-21).
+//   tiptap BubbleMenu 는 shouldShow·options·getReferencedVirtualElement 가 바뀔 때마다 트랜잭션을 하나 쏜다.
+//   이 컴포넌트는 트랜잭션마다 다시 그리므로(force) 새 함수를 주면 «그림 → 트랜잭션 → 그림» 이 끝없이 돈다.
+//   평소엔 효과 사이클이라 CPU 만 먹다가, 동기 갱신(폰 뒤로 가기 popstate)과 겹치면 React #185 로 문서 화면이 죽었다
+//   (편집 중 «크게 쓰기» 를 끄면 = 히스토리 한 칸을 걷으면 재현).
+const PAGE_MENU_OPTIONS = { placement: 'top-start', offset: 6, flip: false, shift: { padding: 8 } } as const;
+const pageMenuShouldShow = ({ editor: ed }: { editor: Editor }) => !!findPageTarget(ed.state);
 
 const PageBlockBubble: React.FC<{ editor: Editor; onEditButton: (pos: number, attrs: Record<string, string>) => void }> = ({ editor, onEditButton }) => {
   const { t } = useTranslation('qdocs');
@@ -42,6 +50,7 @@ const PageBlockBubble: React.FC<{ editor: Editor; onEditButton: (pos: number, at
     return () => dom.removeEventListener('keydown', onKey);
   }, [editor, open]);
 
+  const anchor = useCallback(() => blockAnchor(editor), [editor]);
   const target = findPageTarget(editor.state);
   const run = (fn: () => void) => (e: React.MouseEvent) => { e.preventDefault(); fn(); editor.commands.focus(); };
   const st = () => editor.state;
@@ -51,9 +60,9 @@ const PageBlockBubble: React.FC<{ editor: Editor; onEditButton: (pos: number, at
 
   return (
     <BubbleMenu className="pq-editor-bubble" editor={editor} pluginKey="pqPageMenu"
-      shouldShow={({ editor: ed }) => !!findPageTarget(ed.state)}
-      getReferencedVirtualElement={() => blockAnchor(editor)}
-      options={{ placement: 'top-start', offset: 6, flip: false, shift: { padding: 8 } }}>
+      shouldShow={pageMenuShouldShow}
+      getReferencedVirtualElement={anchor}
+      options={PAGE_MENU_OPTIONS}>
       {!target ? null : !open ? (
         <Handle type="button" data-testid="doc-page-menu-open" title={t('editor.page.menuOpen') as string}
           onMouseDown={(e) => { e.preventDefault(); setOpen(true); }}>

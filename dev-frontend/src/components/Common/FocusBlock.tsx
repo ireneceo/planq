@@ -8,17 +8,14 @@
 // ★ 켜고 끄는 버튼은 누를 때 편집기 포커스를 뺏지 않는다(onMouseDown preventDefault) — 떠나기(blur)가 곧 저장·반복 업무
 //   «어디까지 반영» 물음인 칸이 있다(.claude/rules/ui-forms.md). 켜고 끄는 것은 떠나는 것이 아니다.
 // 모양·문(Esc·뒤로 가기)·앱 설치 카드 비킴은 공용 focusShell — 메일 본문 크게 보기·문서 전체 화면과 같다.
+// ★ 2026-12-21(Fable 설계 C5) — 막 + 가운데 판 대신 **화면 전체 덮기**(focusFullCss) + 44px 줄(⤡ · 제목). 막이 없으니 바깥 누르기 닫기도 없다.
 import { useCallback, useState, type MouseEvent, type ReactNode } from 'react';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
-import { PanelBackButton } from '../Layout/PanelHeader';
 import {
-  focusBackdropCss, focusFloatingCss, useFocusShellExit, FocusModeIcon,
-  FocusHead, FocusHeadText, FocusHeadTitle, FocusCloseBtn,
+  focusFullCss, useFocusShellExit, FocusModeIcon, FOCUS_Z,
+  FocusBar, FocusBarTitle, FocusIconBtn,
 } from './focusShell';
-
-// 앱 크롬·곁패널(≤130) 위, 그 안에서 여는 창(모달 1000~·메뉴 10000) 아래. 문서 전체 화면과 같은 층.
-const FOCUS_Z = 900;
 
 export function useFocusBlock() {
   const [on, setOn] = useState(false);
@@ -47,21 +44,18 @@ export default function FocusBlock({ on, onExit, title, testId, children }: {
   const { t } = useTranslation('common');
   const close = t('focusBlock.exit', { defaultValue: '크게 쓰기 끝내기' }) as string;
   return (
-    <>
-      {on && <Backdrop data-testid={testId ? `${testId}-backdrop` : undefined} onMouseDown={onExit} />}
-      <Frame $on={on} data-testid={on ? testId : undefined} role={on ? 'dialog' : undefined} aria-label={on ? title : undefined}>
-        {on && (
-          <FocusHead>
-            <PanelBackButton onClick={onExit} label={close} />
-            <FocusHeadText><FocusHeadTitle>{title}</FocusHeadTitle></FocusHeadText>
-            <FocusCloseBtn type="button" onMouseDown={(e) => e.preventDefault()} onClick={onExit} aria-label={close} title={close}>
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
-            </FocusCloseBtn>
-          </FocusHead>
-        )}
-        <Inner $on={on} onMouseDown={on ? focusEditorEnd : undefined}>{children}</Inner>
-      </Frame>
-    </>
+    <Frame $on={on} data-testid={on ? testId : undefined} role={on ? 'dialog' : undefined} aria-label={on ? title : undefined}>
+      {on && (
+        <FocusBar>
+          <FocusIconBtn type="button" data-testid={testId ? `${testId}-exit` : undefined}
+            onMouseDown={(e) => e.preventDefault()} onClick={onExit} aria-label={close} title={close}>
+            <FocusModeIcon on />
+          </FocusIconBtn>
+          <FocusBarTitle>{title}</FocusBarTitle>
+        </FocusBar>
+      )}
+      <Inner $on={on} onMouseDown={on ? focusEditorEnd : undefined}>{children}</Inner>
+    </Frame>
   );
 }
 
@@ -81,18 +75,15 @@ function focusEditorEnd(e: MouseEvent<HTMLDivElement>) {
   sel?.addRange(range);
 }
 
-const Backdrop = styled.div`
-  ${focusBackdropCss}
-  z-index: ${FOCUS_Z};
-`;
 const Frame = styled.div<{ $on: boolean }>`
-  ${(p) => (p.$on ? focusFloatingCss : '')}
+  ${(p) => (p.$on ? focusFullCss : '')}
   ${(p) => (p.$on ? `z-index: ${FOCUS_Z + 1};` : '')}
 `;
 // 켜졌을 때 판 안에서 스크롤 — 편집기 칸이 남는 높이를 다 쓴다(짧은 글도 판 바닥까지 눌러 쓸 수 있게).
 const Inner = styled.div<{ $on: boolean }>`
   ${(p) => (p.$on ? `
-    flex: 1; min-height: 0; overflow-y: auto; padding: 20px 24px;
+    flex: 1; min-height: 0; overflow-y: auto;
+    padding: 20px max(24px, calc((100% - 1100px) / 2));
     display: flex; flex-direction: column;
     & > * { flex: 1 0 auto; }
     @media (max-width: 768px) { padding: 12px; }

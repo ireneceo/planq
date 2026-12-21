@@ -282,11 +282,15 @@ const POPUPTOP_ALLOW = {
   'pages/QBill/PublicInvoicePage.tsx': '공개 화면 — 앱 머리줄 없음',
   'pages/QDocs/PublicSignPage.styles.ts': '공개 화면 — 앱 머리줄 없음',
   'pages/QCalendar/QCalendarPage.tsx#LoadingBar': '2px 로딩 막대',
+  // ★ 예외(2026-12-21 Fable 설계 B·C4·C5 · Irene «권고대로») — «집중 보기» 는 사용자가 ⤢ 로 직접 켠 화면 전체 판이라 폰 앱 머리줄도 덮는다
+  //   (⤡ · Esc · 뒤로로 끝남, 상태바 자리는 --pq-safe-top 로 비움). 이 판 하나만 — 다른 덮개는 여전히 --pq-popup-top 에서 시작한다.
+  'components/Common/focusShell.tsx#focusFullCss': '집중 보기 판(사용자가 켠 화면 전체) — 앱 머리줄도 덮는 예외',
 };
 function checkPopupTop() {
   const files = walk(`${ROOT}/dev-frontend/src`, ['.ts', '.tsx']);
   const hits = [];
-  const re = /(?:const|export const)\s+(\w+)\s*=\s*styled[^`]*`([^`]*)`/g;
+  // css`` 조각도 본다 — 화면 전체 판이 조각(focusFullCss)으로 옮겨 다니면 styled 블록만 보는 검사에 안 걸린다(2026-12-21).
+  const re = /(?:const|export const)\s+(\w+)\s*=\s*(?:styled[^`]*|css)`([^`]*)`/g;
   for (const f of files) {
     const s = read(f); const r = rel(f).replace(/^dev-frontend\/src\//, '');
     let m; re.lastIndex = 0;
@@ -346,7 +350,8 @@ function checkFloatPlace() {
 function checkDropdownClip() {
   const files = walk(`${ROOT}/dev-frontend/src`, ['.ts', '.tsx']);
   const current = {}; const samples = [];
-  const re = /(?:const|export const)\s+(\w+)\s*=\s*styled[^`]*`([^`]*)`/g;
+  // css`` 조각도 본다 — 화면 전체 판이 조각(focusFullCss)으로 옮겨 다니면 styled 블록만 보는 검사에 안 걸린다(2026-12-21).
+  const re = /(?:const|export const)\s+(\w+)\s*=\s*(?:styled[^`]*|css)`([^`]*)`/g;
   for (const f of files) {
     const s = read(f); const r = rel(f);
     let m; re.lastIndex = 0; let n = 0;

@@ -11,7 +11,7 @@
 //         ⑤ «내용만 보기» — 켜면 판(docs-focus-surface)이 서고 밴드2 가 숨는다 · 뒤로 가기 1회에 판만 닫히고 ?post 유지
 //   메일  ① ② ③ + 팔로우는 ⋯ 로(밴드엔 없음)
 //   업무  속성이 접혀 있고(요약 줄) 설명 칸이 화면 60% 안에서 시작
-//   데스크탑 — 문서 밴드 5문 + 내용만 보기 그대로 · ⋯ 에 폰 항목 없음 · 메일 [팔로우] 밴드 · 업무 접기 없음
+//   데스크탑 — 문서 밴드 5문 + 내용만 보기 그대로 · ⋯ 에 폰 항목 없음 · 메일 머리 60 + [업무 추출]·[팔로우] 머리 또는 ⋯ 한 곳 · 업무 접기 없음
 //   대조군 — 같은 판정을 태블릿 700 폭에 대면 ②가 빨강이어야 한다(측정기가 폭을 가른다는 증명)
 require('./lib/mem-slot');
 require('/opt/planq/dev-backend/node_modules/dotenv').config({ path: '/opt/planq/dev-backend/.env', quiet: true });
@@ -267,10 +267,22 @@ async function run() {
     push('데스크탑 문서 — 내용만 보기는 밴드1 · 켠 뒤에도 보이고 눌러서 끈다', !!before && before.inBand1 && !!during && during.painted && during.pressed === 'true' && !after,
       JSON.stringify({ before, during, surfaceAfter: after }));
     await page.goto(`${BASE}/mail?thread=${thread.id}`, { waitUntil: 'domcontentloaded' });
-    await page.waitForFunction((q) => [...document.querySelectorAll(q)].some((x) => x.getBoundingClientRect().height > 0), { timeout: 20000 }, '[data-testid="detail-meta-bar"]');
+    // 2026-12-21 C6 — 넓은 폭 메일 상세 머리 = DetailHead(60). 버튼은 머리 폭(fitHeadActions)만큼 서고 나머지는 ⋯ 맨 위.
+    //   그래서 «[팔로우] 가 밴드에» 가 아니라 «업무 추출·팔로우가 머리 또는 ⋯ 에 — 두 곳 X» 를 잰다.
+    await page.waitForFunction((q) => [...document.querySelectorAll(q)].some((x) => x.getBoundingClientRect().height > 0), { timeout: 20000 }, '[data-testid="mail-detail-head-actions"]');
     await b.sleep(1500);
-    const dmail = await page.evaluate(`(${BAND})('[data-testid="detail-meta-bar"]')`);
-    push('데스크탑 메일 — [팔로우] 밴드에 그대로', dmail.ids.includes('mail-detail-follow') && dmail.ids.includes('mail-extract-task'), JSON.stringify(dmail.ids));
+    const dmail = await page.evaluate(() => { const h = [...document.querySelectorAll('[data-testid="mail-detail-head-actions"]')].find((x) => x.getBoundingClientRect().width > 0);
+      return { ids: h ? [...h.querySelectorAll('[data-testid]')].filter((x) => x.getBoundingClientRect().width > 0).map((x) => x.getAttribute('data-testid')) : [] }; });
+    const dHeadH = await page.evaluate(() => { const h = [...document.querySelectorAll('[data-pq-head="mail-detail-head"]')].find((x) => x.getBoundingClientRect().width > 0); return h ? Math.round(h.getBoundingClientRect().height) : 0; });
+    await page.evaluate(() => { const h = [...document.querySelectorAll('[data-testid="mail-detail-head-actions"]')].find((x) => x.getBoundingClientRect().width > 0);
+      const btns = h ? [...h.querySelectorAll('button[aria-haspopup], button[aria-label]')].filter((x) => x.getBoundingClientRect().width > 0) : [];
+      const more = btns[btns.length - 1]; if (more) more.click(); });
+    await b.sleep(700);
+    const dMenu = await page.evaluate(() => [...document.querySelectorAll('[role="menu"] [data-testid]')].map((x) => x.getAttribute('data-testid')));
+    await page.keyboard.press('Escape'); await b.sleep(300);
+    const where = (k) => (dmail.ids.includes(k) ? 1 : 0) + (dMenu.includes(`${k}-menu`) ? 1 : 0);
+    push('데스크탑 메일 — 머리 60 · [업무 추출]·[팔로우] 가 머리 또는 ⋯ 한 곳에', dHeadH === 60 && where('mail-extract-task') === 1 && where('mail-detail-follow') === 1,
+      JSON.stringify({ h: dHeadH, head: dmail.ids, menu: dMenu }));
     await page.goto(`${BASE}/tasks?task=${task.id}`, { waitUntil: 'domcontentloaded' });
     // 폰 → 데스크탑으로 같은 창 폭을 바꾼 직후라 화면 틀(미러 → 탭 모드)이 다시 서는 동안 서랍이 늦게 뜬다 — 한 번만 다시 읽는다
     if (!(await page.waitForSelector('[data-testid="task-desc-focus-toggle"]', { timeout: 20000 }).then(() => true).catch(() => false))) {

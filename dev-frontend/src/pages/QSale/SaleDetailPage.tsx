@@ -17,12 +17,15 @@ import { useAuth, apiFetch } from '../../contexts/AuthContext';
 import { useTimeFormat } from '../../hooks/useTimeFormat';
 import { useVisibilityRefresh } from '../../hooks/useVisibilityRefresh';
 import { onSocket } from '../../services/socket';
-import PanelHeader, { PanelSubTitle, DetailMetaBar, DetailMetaLeft, DetailMetaRight } from '../../components/Layout/PanelHeader';
+import PanelHeader, { PanelSubTitle, DetailMetaBar, DetailMetaLeft, DetailMetaRight, PanelBackButton } from '../../components/Layout/PanelHeader';
+import { DetailHeadBar, DetailHeadMain, DetailHeadTitle, DetailHeadMeta, DetailHeadActions, fitHeadActions, useElementWidth } from '../../components/Layout/DetailHead';
+import { useMediaQuery } from '../../hooks/useMediaQuery';
+import { BP } from '../../theme/breakpoints';
 import ChipPopover from '../../components/Common/ChipPopover';
 // 팝오버 선택 목록은 **공용 한 벌** — 우측 패널(ClientPanel)과 같은 것을 쓴다(따로 그리면 갈라진다)
 import { OptionList, OptionBtn, OptName, OptHint } from '../../components/Common/optionList';
 import ActionButton from '../../components/Common/ActionButton';
-import OverflowMenu from '../../components/Common/OverflowMenu';
+import OverflowMenu, { type OverflowItem } from '../../components/Common/OverflowMenu';
 import { makeContract, invoiceLinkFor, projectLinkFor } from '../../components/QSale/clientMakeActions';
 import ConfirmDialog from '../../components/Common/ConfirmDialog';
 import DetailFallback from '../../components/Common/DetailFallback';
@@ -197,6 +200,13 @@ export default function SaleDetailPage() {
     silentReload();
   }, [businessId, client, silentReload]);
 
+  // 넓은 폭 머리(DetailHead) — 머리 칸 폭으로 글자 버튼 개수를 정한다(fitHeadActions · 제목 ≥ max(240,40%) 보호). 폰은 두 밴드.
+  const isPhone = useMediaQuery(`(max-width: ${BP.phone}px)`);
+  const [saleHeadEl, setSaleHeadEl] = useState<HTMLDivElement | null>(null);
+  const saleHeadW = useElementWidth(isPhone ? null : saleHeadEl);
+  const saleShown = new Set(fitHeadActions<'record' | 'task'>(saleHeadW, ['record', 'task'], { record: 104, task: 76 }, 120));
+  // [고객 목록] 은 넓은 폭 머리의 ‹ 와 같은 문이다 — 넓은 폭에선 세우지도 ⋯ 에 넣지도 않는다(같은 문 두 곳 X · Fable 완성 점검 5). 폰 두 밴드는 종전대로.
+  const saleShows = (k: 'record' | 'task' | 'backlist') => isPhone || (k !== 'backlist' && saleShown.has(k));
   const title = client ? (client.display_name || client.company_name || client.email || `#${cid}`) : '';
 
   if (status !== 'ready' || !client) {
@@ -214,19 +224,10 @@ export default function SaleDetailPage() {
 
   return (
     <Page>
-      {/* 밴드1 — 제목 + 액션 한 칸 */}
-      <PanelHeader onBack={() => navigate('/sale')} backLabel={t('page.detailBack') as string} backOnDesktop>
-        <TitleSlot>
-          <PanelSubTitle>{title}</PanelSubTitle>
-          {/* 회사·부서·직책 — 사람 카드와 같은 한 줄(components/People/personBasics.orgLine) */}
-          {client.display_name && orgLine(fromClient(client)) && <HeaderSub>{orgLine(fromClient(client))}</HeaderSub>}
-        </TitleSlot>
-        <ActionSlot>
-          <ActionButton tone="primary" size="sm" data-testid="sale-add-record" onClick={() => setRecordOpen(true)}>
-            {t('action.addRecord') as string}
-          </ActionButton>
-          {/* 만들기 셋 — 우측 패널 ⋯ 와 같은 항목·같은 함수(components/QSale/clientMakeActions · 2026-12-07 P0-d) */}
-          <OverflowMenu label={t('action.more') as string} data-testid="sale-detail-more" items={[
+      {/* 넓은 폭(≥641) = 머리 한 덩어리 DetailHead 60(‹ · 1줄 이름 / 2줄 회사·접근·단계·담당 / 오른쪽 버튼 · ⋯) — 2026-12-21 Fable 설계 C6.
+          폰은 두 밴드(D32) 그대로. 칩·메뉴 JSX 는 한 벌(saleMeta·saleMenu)을 두 배치가 같이 쓴다. */}
+      {(() => {
+      const saleMenuBase: OverflowItem[] = [
             { key: 'invoice', label: t('action.createInvoice') as string, testId: 'sale-detail-invoice',
               groupLabel: t('panel.menuGroup.make') as string, onClick: () => navigate(invoiceLinkFor(cid)) },
             { key: 'project', label: t('action.createProject') as string, testId: 'sale-detail-project',
@@ -240,13 +241,15 @@ export default function SaleDetailPage() {
                   title: t('action.contractTitle', { defaultValue: '계약서' }) as string,
                 }).catch(() => { /* 실패하면 아무 데도 안 간다 — 다시 누를 수 있다 */ });
               } },
-          ]} />
-        </ActionSlot>
-      </PanelHeader>
-
-      {/* 밴드2 — 접근·단계·담당 칩 (값은 칩, 고치는 컨트롤은 누를 때만) */}
-      <DetailMetaBar data-testid="sale-detail-meta">
-        <DetailMetaLeft>
+];
+      // 넓은 폭 머리에 못 선 글자 버튼 → ⋯ 맨 위(우선순위: 고객응대 추가 > 업무 추가 · 목록은 ‹ 한 곳)
+      const saleOverflow: OverflowItem[] = isPhone ? [] : [
+        ...(!saleShows('record') ? [{ key: 'record', testId: 'sale-add-record-menu', label: t('action.addRecord') as string, onClick: () => setRecordOpen(true) }] : []),
+        ...(!saleShows('task') ? [{ key: 'task', testId: 'sale-detail-task-menu', label: t('action.addTask') as string, onClick: () => setTaskOpen(true) }] : []),
+      ];
+      const saleMenu: OverflowItem[] = saleOverflow.length
+        ? [...saleOverflow, { ...saleMenuBase[0], dividerBefore: true }, ...saleMenuBase.slice(1)] : saleMenuBase;
+      const saleMeta = (<>
           {/* ★ 2026-09-13 (Irene: "게스트 / 한도: 미포함 · 초대하면 포함 … 이런 건 뭐야?
               이해 안가게 표시하는 건 전혀 없게 할 수 있어?")
               한도 설명은 **요금제 이야기**지 이 밴드(메타·상태 칩)에 있을 말이 아니다.
@@ -287,7 +290,60 @@ export default function SaleDetailPage() {
               {t('stage.days_in', { count: daysSince(client.sales_stage_changed_at) }) as string}
             </MetaDim>
           )}
-        </DetailMetaLeft>
+        </>);
+      if (!isPhone) return (
+      <DetailHeadBar ref={setSaleHeadEl} data-testid="panel-header" data-pq-head="sale-detail-head">
+        <PanelBackButton always onClick={() => navigate('/sale')} label={t('page.detailBack') as string} />
+        <DetailHeadMain>
+          <DetailHeadTitle><span className="pq-head-title-text" title={title}>{title}</span></DetailHeadTitle>
+          <DetailHeadMeta data-testid="sale-detail-meta">
+            {client.display_name && orgLine(fromClient(client)) && <MetaDim>{orgLine(fromClient(client))}</MetaDim>}
+            {saleMeta}
+            <MetaDim>
+              {t('list.assignee') as string} · {client.assigned_member?.name ? <PersonName userId={client.assigned_member.id} name={client.assigned_member.name} /> : (t('list.assigneeNone') as string)}
+            </MetaDim>
+          </DetailHeadMeta>
+        </DetailHeadMain>
+        <DetailHeadActions data-testid="sale-detail-head-actions">
+          {saleShows('record') && (
+          <ActionButton tone="primary" size="sm" data-testid="sale-add-record" onClick={() => setRecordOpen(true)}>
+            {t('action.addRecord') as string}
+          </ActionButton>
+          )}
+          {saleShows('task') && (
+          <MiniBtn type="button" data-testid="sale-detail-task" onClick={() => setTaskOpen(true)}>
+            {t('action.addTask') as string}
+          </MiniBtn>
+          )}
+          {saleShows('backlist') && (
+          <MiniBtn type="button" data-testid="sale-detail-back-list" onClick={() => navigate('/sale')}>
+            {t('page.backToList') as string}
+          </MiniBtn>
+          )}
+          <OverflowMenu label={t('action.more') as string} data-testid="sale-detail-more" items={saleMenu} />
+        </DetailHeadActions>
+      </DetailHeadBar>
+      );
+      return (<>
+      {/* 밴드1 — 제목 + 액션 한 칸 */}
+      <PanelHeader onBack={() => navigate('/sale')} backLabel={t('page.detailBack') as string} backOnDesktop>
+        <TitleSlot>
+          <PanelSubTitle>{title}</PanelSubTitle>
+          {/* 회사·부서·직책 — 사람 카드와 같은 한 줄(components/People/personBasics.orgLine) */}
+          {client.display_name && orgLine(fromClient(client)) && <HeaderSub>{orgLine(fromClient(client))}</HeaderSub>}
+        </TitleSlot>
+        <ActionSlot>
+          <ActionButton tone="primary" size="sm" data-testid="sale-add-record" onClick={() => setRecordOpen(true)}>
+            {t('action.addRecord') as string}
+          </ActionButton>
+          {/* 만들기 셋 — 우측 패널 ⋯ 와 같은 항목·같은 함수(components/QSale/clientMakeActions · 2026-12-07 P0-d) */}
+          <OverflowMenu label={t('action.more') as string} data-testid="sale-detail-more" items={saleMenu} />
+        </ActionSlot>
+      </PanelHeader>
+
+      {/* 밴드2 — 접근·단계·담당 칩 (값은 칩, 고치는 컨트롤은 누를 때만) */}
+      <DetailMetaBar data-testid="sale-detail-meta">
+        <DetailMetaLeft>{saleMeta}</DetailMetaLeft>
         <DetailMetaRight>
           {/* ★ 이름만 떠 있어 무엇인지 알 수 없었다(Irene: "고객 프로필에 우측에 irene이 왜 나와?
               이것도 뭐야? 담당이야 뭐야?"). 값 앞에 **무엇인지**를 붙인다. */}
@@ -306,6 +362,9 @@ export default function SaleDetailPage() {
           </MiniBtn>
         </DetailMetaRight>
       </DetailMetaBar>
+
+      </>);
+      })()}
 
       <Body>
         <LeftCol>

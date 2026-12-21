@@ -18,8 +18,7 @@ import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
 import { useFocusTrap } from '../../hooks/useFocusTrap';
-import { focusBackdropCss, focusSurfaceCss, useFocusShellExit, FocusHead as Head, FocusHeadText as HeadText, FocusHeadTitle as HeadTitle, FocusHeadSub as HeadSub, FocusCloseBtn as CloseBtn } from '../../components/Common/focusShell';
-import { PanelBackButton } from '../../components/Layout/PanelHeader';
+import { focusFullCss, useFocusShellExit, FocusBar, FocusBarTitle, FocusIconBtn, FocusModeIcon } from '../../components/Common/focusShell';
 
 interface Props {
   open: boolean;
@@ -75,16 +74,17 @@ const MailBodyFullscreen: React.FC<Props> = ({ open, onClose, title, subtitle, s
   useFocusShellExit(open, onClose);
   if (!open) return null;
 
+  // ★ 2026-12-21(Fable 설계 C5) — 막 + 가운데 판 대신 화면 전체 덮기 + 44px 줄(⤡ · 제목 · 보낸 사람 · 글자 크기). 문서 «내용만 보기» 와 같은 판.
+  const exitLabel = t('detail.fullViewExit', { defaultValue: '크게 보기 끝내기' }) as string;
   return createPortal(
-    <Backdrop onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <Panel ref={ref} role="dialog" aria-modal="true" aria-label={title || (t('detail.fullView', { defaultValue: '전체 화면으로 보기' }) as string)}>
-        <Head>
-          {/* 폰·태블릿(≤1024)은 다른 상세와 같은 ‹ 뒤로 하나 — ✕ 는 숨긴다(업무 상세와 같은 규칙). */}
-          <PanelBackButton onClick={onClose} label={t('common.close', { defaultValue: '닫기' }) as string} />
-          <HeadText>
-            <HeadTitle>{title}</HeadTitle>
-            {subtitle && <HeadSub>{subtitle}</HeadSub>}
-          </HeadText>
+      <Panel ref={ref} data-testid="mail-fullview-panel" role="dialog" aria-modal="true" aria-label={title || (t('detail.fullView', { defaultValue: '전체 화면으로 보기' }) as string)}>
+        <FocusBar>
+          <FocusIconBtn type="button" data-testid="mail-fullview-exit" onClick={onClose} aria-label={exitLabel} title={exitLabel}>
+            <FocusModeIcon on />
+          </FocusIconBtn>
+          <FocusBarTitle title={subtitle ? `${title} — ${subtitle}` : title}>
+            {title}{subtitle && <small>{subtitle}</small>}
+          </FocusBarTitle>
           <ZoomGroup role="group" aria-label={t('detail.zoom', { defaultValue: '글자 크기' }) as string}>
             <ZoomBtn type="button" data-testid="mail-zoom-out" onClick={() => stepZoom(-1)} disabled={zoom <= ZOOM_STEPS[0] + 0.01}
               aria-label={t('detail.zoomOut', { defaultValue: '작게 보기' }) as string}
@@ -102,12 +102,7 @@ const MailBodyFullscreen: React.FC<Props> = ({ open, onClose, title, subtitle, s
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" /></svg>
             </ZoomBtn>
           </ZoomGroup>
-          <CloseBtn type="button" onClick={onClose}
-            aria-label={t('common.close', { defaultValue: '닫기' }) as string}
-            title={t('common.close', { defaultValue: '닫기' }) as string}>
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
-          </CloseBtn>
-        </Head>
+        </FocusBar>
         <Body>
           {srcDoc
             ? <Frame ref={frameRef} data-testid="mail-fullview-frame" sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox" srcDoc={srcDoc} title={title || 'mail'}
@@ -117,29 +112,18 @@ const MailBodyFullscreen: React.FC<Props> = ({ open, onClose, title, subtitle, s
                "여기선 되는데 저기선 안 된다" 가 된다). */
             : <PlainText $zoom={zoom}>{text ? (linksDisabled ? text : linkify(text)) : (t('detail.noContent', { defaultValue: '(내용 없음)' }) as string)}</PlainText>}
         </Body>
-      </Panel>
-    </Backdrop>,
+      </Panel>,
     document.body,
   );
 };
 
 export default MailBodyFullscreen;
 
-// 막·판 모양은 문서 집중 편집과 같은 조각(components/Common/focusShell) — 값을 여기 다시 적지 않는다.
-const Backdrop = styled.div`
-  ${focusBackdropCss}
-  z-index: 1200;
-  display: flex; align-items: center; justify-content: center;
-  padding: 24px;
-  @media (max-width: 768px) { padding: 0; }
-`;
+// 판 모양은 문서 «내용만 보기»·FocusBlock 과 같은 조각(components/Common/focusShell) — 값을 여기 다시 적지 않는다.
+//   z 1200 — 메일 상세가 곁패널·팝아웃 안에서도 열리므로 종전 층을 유지한다(모달 위 아님 · 다른 창은 이 판이 닫혀야 뜬다).
 const Panel = styled.div`
-  ${focusSurfaceCss}
-  display: flex; flex-direction: column;
-  width: min(1100px, 100%); height: min(92vh, 100%);
-  @media (max-width: 768px) { width: 100%; height: 100%; }
-  /* ★ 2026-09-07 (Irene: "전체보기 하면 모바일에서 상단 안나와서 닫을 수가없어") — 폰 위·아래 안전영역은
-     focusSurfaceCss 가 토큰으로 준다(memory feedback_safe_area_token_not_raw_env). */
+  ${focusFullCss}
+  z-index: 1200;
 `;
 const ZoomGroup = styled.div`
   flex-shrink: 0; display: inline-flex; align-items: center; gap: 2px;

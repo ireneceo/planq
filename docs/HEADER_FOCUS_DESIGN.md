@@ -158,3 +158,18 @@ Irene 결정: ① 긴 제목 = 한 줄 말줄임 ② 프로젝트에서 문서·
 - 검사: `--suite phonebands`(넓은 폭 4항목 + 대조군 추가 · 메일 픽스처를 «대표가 보는 목록» 에서 고르게 고침) · docsheader · docsdup(1920 에서 잼) · projectrefs(요약을 모든 폭에서 눌러 폄) · personcard — 통과. 흔들림 2건(내 변경 밖): 폰 문서 밴드가 편집 권한을 받기 전에 [공유] 로 먼저 그려짐(옛 코드 · 1회) · 업무 390 서랍 늦게 뜸(1회).
 
 남은 단계: **C4**(문서 «집중 보기» = 화면 전체 덮기 `focusFullCss` + 44px 줄) · **C5**(메일 본문·업무 설명/결과·Q note 메모·메일 답장 — 옛 판 CSS 삭제 · `ui-overlays`/popuptop 예외) · **C6**(메일·메모·Q sale 상세에 DetailHead) · 폰 프로젝트 액션 줄 → ⋮(FlowStrip 자리 결정 필요).
+
+---
+
+## 구현 기록 — C4~C6 (2026-12-21 · 방 c110beaa · [Opus] · 단계 2/2)
+
+| 단계 | 한 일 |
+|---|---|
+| C4 | `focusShell.focusFullCss`(fixed · 0,0,W,H · 위 `--pq-safe-top` · 높이 `--vvh` · z 900+) + `FocusBar` 44px. 문서 집중 보기(`docFocusStyles.docFocusSurface`) — 머리는 같은 `panel-header` 를 44 로 눌러 쓴다(편집기 다시 마운트 0). 켜면 글자 버튼은 전부 ⋯ 로(되돌리기도 ⋯ «되돌리기»). 나가기 = Esc · 뒤로(폰) · ⤡ · 다른 경로/탭으로 이동하면 저절로(`useFocusShellExit` — 켠 때 경로와 다르면 닫음) |
+| C5 | 메일 본문 크게 보기(앱 안 — ≤1024·터치. 넓은 폭 마우스는 종전대로 새 창) · `FocusBlock`(업무 설명/결과 · Q note 메모 · 메일 답장) 같은 판. 옛 `focusFloatingCss`·`focusBackdropCss`·`focusSurfaceCss`·`FocusHead*`·`DocFocusBackdrop` 삭제. popuptop 허용 목록 한 줄 + 가드가 `css` 조각도 본다(대조: 임시 조각 심으면 ✗) |
+| C6 | `DetailHead` 를 메일 상세 · Q note 메모 · Q sale 상세(≥641)에. 폰은 두 밴드 그대로. `fitHeadActions` 로 못 선 버튼은 ⋯ 맨 위(메일 업무 추출·팔로우 / 메모 AI 요약·업무 / Q sale 기록·업무·목록) |
+| 덤 | **편집 중 폰에서 뒤로(같은 주소 popstate) = 문서 화면 통째로 죽음(React #185)** — 페이지 블록 손잡이(`PageBlockBubble`)가 tiptap BubbleMenu 에 렌더마다 새 함수·옵션을 줘 «그림 → 트랜잭션 → 그림» 이 돌았다(평소엔 CPU 만, 동기 갱신과 겹치면 #185). 함수·옵션을 고정(표 메뉴도 같이). 집중 보기를 끄면(=히스토리 한 칸 걷기) 재현되어 찾았다 · 옛 코드 결함 |
+| 덤 | MemoView 800줄 넘음 → 모양을 `MemoView.styles.tsx` 로(값 그대로) |
+
+남은 것: 폰 프로젝트 액션 줄 → ⋮ — 같은 줄의 FlowStrip(진행 흐름)을 어디 둘지 정하지 않으면 줄을 없앨 수 없다(설계 «위험» 절에 결정 없음).
+- Fable 완성 점검(ux 1회): FAIL 2건 고침 — B1 폰 집중 줄 긴 제목 한 줄 말줄임 · B2 넓은 화면 글 칸 `.ProseMirror` 1100 가운데(1440 x170 · 1920 x410 = 댓글 칸) · 낡은 phonebands 메일 검사 갱신 · Q sale 넓은 폭 [고객 목록](‹ 와 같은 문) 뺌. 재확인은 자체 검증(대조군 뒤집힘 확인).
