@@ -75,7 +75,8 @@
 - Irene 12-21 «권고대로 진행» (세무 일정·수임 계약서 조항만 업계 감각으로 한 번 봐 주세요). 설계 `docs/WORKSPACE_SETUP_DRAFT_DESIGN.md`.
 - 1/2 서버(이 방): 새 표 3 + businesses.setup_prompt + 틀 seed_key(`migrate-setup-draft.js` 멱등) · 틀 15·양식 3(`seed-setup-templates.js`) · 묶음 `config/setupBundles` · 계산·적용·되돌리기 `services/setupDraft` · API `routes/setup_draft.js`(GET /setup · preview · apply · runs/:id/revert · PUT prompt — 대표·관리자, 권한·모듈 줄은 대표만) · 새 워크스페이스 setup_prompt=pending · 틀·양식 목록 추천 맨 앞 · 배포 슬롯 2줄.
 - 검증: `node dev-backend/scripts/check-setup-draft.js` 46/46(골든 5사례 · 두 번 적용 중복 0 · 되돌리기 쓰인 역할 남김 · 관리자 skipped_not_owner · 멤버·남의 곳 403 · 모르는 열쇠 무시) · 가드 98/99.
-- 2/2 화면(다음 방): /setup 4장 · ModeGate(owner ∧ pending) · i18n setup ko/en · 가입 설문 창 조건 · 설정 되돌리기 줄 · 여러 명 초대(기존 invite + ConfirmDialog) · build · 3폭 · 그 뒤 Fable gate 1회(권한 줄·되돌리기·apply 화이트리스트 — 이 사안 3번째 호출).
+- Fable 서버 게이트: 1차 FAIL(되돌리기 대표만·공개 페이지 소개 보존) → 0fd32e9ed 고침 → 재판정 PASS. 회귀 50/50.
+- 2/2 화면(다음 방): /setup 4장 · ModeGate(owner ∧ pending) · i18n setup ko/en · 가입 설문 창 조건 · 설정 되돌리기 줄 · 여러 명 초대(기존 invite + ConfirmDialog) · build · 3폭 · Fable 은 서버 게이트로 이미 씀 — 화면은 ux 점검이 꼭 필요할 때만(역할 50개 한도 응답 409 확인).
 - 업계 확인 대상(Irene 이 보기로 함): 틀 task.tax_monthly 원천세 10일 · 양식 doc.engagement_contract_ko 7조.
 ### ✅ 배포 게이트 실패 고침 — 감사 보관 스탬프 (방 d418acf6 · 2026-12-21 · [Opus] · Fable 안 씀 — 스크립트 한 곳 감사 입구 교체)
 - ✅ (이전) 답 기다림: 실패 뒤 까닭 확인하고 «배포» 다시 누르기 — Irene «권고대로» (방 79537f45 · 2026-12-21 · 읽기 확인만): 다시 배포는 이미 끝나 있음 — 03:33Z Irene 배포 버튼 · HEAD b0a3bf5cd(고친 5c579c9be 포함) · exit 0 · «Deployment Complete (781s)» · 운영 내부·외부 health OK. 그 뒤 커밋 256fd0517·107013b56(메일 설정 권한)·설계 문서는 다음 배포 때.
