@@ -220,7 +220,7 @@ Invoice.init({
     { unique: true, fields: ['business_id', 'invoice_number'], name: 'invoices_biz_invoice_number_unique' },
     { fields: ['invoice_number'], name: 'invoices_invoice_number_idx' },
     { unique: true, fields: ['share_token'], name: 'invoices_share_token_unique' },
-    // 마이그레이션(add-invoice-idempotency.js)이 만드는 인덱스명과 동일해야 sync 가 중복 생성하지 않는다.
+    // 마이그레이션(scripts/archive/add-invoice-idempotency.js)이 만드는 인덱스명과 동일해야 sync 가 중복 생성하지 않는다.
     { unique: true, fields: ['idempotency_key'], name: 'invoices_idempotency_key' },
   ],
 });

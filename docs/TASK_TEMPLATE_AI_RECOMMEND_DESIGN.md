@@ -34,7 +34,7 @@
 
 **재료:** 템플릿의 `name + description + 모든 item title` 을 한 문자열로 임베딩 (Q Note/KB 와 동일 `text-embedding-3-small`, memory `project_kb_engine_reuse`).
 
-**저장:** `task_templates.embedding` BLOB 컬럼 신규. 템플릿 생성/수정/items 변경/프로젝트→템플릿 저장 시 재계산. 기존 행 백필(`backfill-template-embeddings.js`).
+**저장:** `task_templates.embedding` BLOB 컬럼 신규. 템플릿 생성/수정/items 변경/프로젝트→템플릿 저장 시 재계산. 기존 행 백필(`dev-backend/scripts/archive/backfill-template-embeddings.js`).
 
 **추천 호출:** `POST /api/task-templates/recommend { business_id, prompt, project_id? }`
 1. 멤버 권한 확인 (client 차단)

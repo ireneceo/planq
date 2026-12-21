@@ -45,3 +45,20 @@
 | describe-drive-move.js | 2026-09-08 | chore(scripts): Drive 이관 dry-run 로그의 폴더 id 를 이름·경로로 풀어 준다 |
 | svg-to-png-ratio.js | 2026-05-01 | chore: Auto-commit 2026-05-01 — N+ 운영 진입 사이클 (cron 4종·Reports 자동·요금제 A… |
 | check-cue-question-analysis.js | 2026-10-07 | feat(Cue 질문 분석): 주제 통계(누가·어디서 없이) + 가명 원문 30일 opt-in + 질문 로그 90일 소급 보존… |
+
+## 백엔드 맨 위 폴더에서 옮긴 것 (점검 amxwo9ctp1a-10 · 2026-12-21)
+
+원래 자리가 `dev-backend/` 라 안의 경로(`./models` 등)가 그 기준이다. 다시 쓰려면 `dev-backend/` 로 되돌린다.
+
+| 파일 | 마지막 수정 | 처음 커밋 |
+|---|---|---|
+| add-invoice-idempotency.js | 2026-07-11 | fix(qbill): 정기청구 멱등키 — 동시 실행 시 청구서 2장 발행되던 것 차단 |
+| add-mail-sender-rules.js | 2026-07-12 | wip: auto-save 2026-07-12 13:20 (idle 157m) |
+| add-message-reactions.js | 2026-07-11 | feat(#138 리액션) + fix(#125a 네이티브 OAuth 복귀) |
+| add-taskattachment-s3-enum.js | 2026-07-11 | fix(#134): 업무 첨부 저장소(provider) 무인지 — Drive 저장 이미지가 410 으로 깨지던 근본원인 |
+| backfill-email-triage.js | 2026-06-03 | wip: auto-save 2026-06-03 04:40 (idle 30m) |
+| backfill-mail-selfnotify.js | 2026-07-12 | fix(qmail): 발신자 표시 오류 + 답변 필요 자가 오염 (Fable 설계 검토 반영) |
+| backfill-template-embeddings.js | 2026-06-21 | wip: auto-save 2026-06-21 15:20 (idle 33m) |
+| migrate-billing-exemption.js | 2026-08-17 | feat(billing,notify): #275 내부 워크스페이스 결제 면제 + 내부결제 매출 분리 · #278·#281·#2… |
+| seed-changelog.js | 2026-07-21 | feat(whatsnew): 제품 공지/체인지로그 시스템 — 인앱 새 소식 + /changelog (#194) |
+| setup-qnote-billing-schema.js | 2026-07-03 | wip(cost-guard C1): q-note STT 실분 과금 + 보안 하드닝 (트랙B 코드 완료, 트랙A·검증 미완) |

@@ -128,7 +128,7 @@ q-note live WS `close(4030)`(quota) / `close(4031)`(not member) / `4029`(too man
 
 ## 4. 마이그레이션
 
-`dev-backend/setup-qnote-billing-schema.js` (idempotent):
+`dev-backend/scripts/archive/setup-qnote-billing-schema.js` (idempotent · 적용 끝나 2026-12-21 archive 로 옮김):
 1. `CREATE TABLE IF NOT EXISTS qnote_usage_events (...)` + UNIQUE(stream_id, segment_seq) + INDEX(business_id, created_at).
 2. `qnote_usage`에 `seconds_used` 없으면 `ALTER TABLE ... ADD COLUMN seconds_used INT NOT NULL DEFAULT 0`.
 - 신규 테이블이라 Too-many-keys 무관. session_id **FK 미설정**(SQLite 소재). 운영은 수동 실행 가이드 동반.
@@ -158,6 +158,6 @@ test 스크립트는 `dev-backend/test-*.js`로 작성 후 **삭제**. 실녹음
 **트랙 A:** `dev-backend/server.js`, `dev-backend/ecosystem.config.js`, nginx conf(dev + `scripts/nginx-planq.kr.conf`).
 
 **트랙 B:**
-- Node: `routes/internal.js`(+3 라우트), `models/QnoteUsageEvent.js`(신규), `models/index.js`(등록), `services/plan.js`(초 단위), `setup-qnote-billing-schema.js`(신규).
+- Node: `routes/internal.js`(+3 라우트), `models/QnoteUsageEvent.js`(신규), `models/index.js`(등록), `services/plan.js`(초 단위), `scripts/archive/setup-qnote-billing-schema.js`(신규).
 - q-note: `routers/live.py`(stream_id·hard-block·flush), `routers/sessions.py`(create 검증), flush 헬퍼.
 - Frontend: q-note live WS close 핸들 + `locales/{ko,en}/qnote.json`.
