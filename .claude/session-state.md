@@ -35,8 +35,8 @@
 ### 답 기다림: 맥 1.2.1 공개 — Codemagic 열쇠 (방 124c1e22 · 2026-12-21)
 - 무엇: 빌드 #7(6b282f6c6ab779f54a4497d7) 파일을 서버로 받으려면 `/opt/planq/secrets/codemagic.token` 필요 — 상황판 질문 askmxwob4lq(act). 따로 카드는 «재빌드» 카드와 같은 일로 막혀 질문으로 올림.
 - 답이 오면: `desktop/scripts/fetch-codemagic.sh 6b282f6c6ab779f54a4497d7 desktop/dist/mac-1.2.1 1.2.1` → `publish.sh --dry-run` → `publish.sh` → 운영 `node scripts/set-app-download-url.js --mac https://planq.kr/desktop/PlanQ-1.2.1-mac-universal.dmg`(시험 → --apply · 배포 전이면 /tmp 복사) → 배포 끝났으면 위키 seed + fb#481 답장(`docs/feedback/fb481-replies.json`, 운영 feedback-reply.js 시험 → --apply).
-### 나중에 — 운영 배포 카드 todomxwoap09 (Irene 요청으로 할 일)
-- 배포 뒤: 운영 `node seed-wiki-content.js --only=mac-app-switch` → 맥 주소가 들어가 있으면 fb#481 답장·완료. 스크립트 커밋 f22207678.
+### ✔ (이전) 운영 배포 카드 todomxwoap09 — 12-21 03:33Z 배포(b0a3bf5cd)에 2d85f905b 포함 · 카드 뺌(12-21 직접 할 일 점검). 남은 위키 seed·fb#481 은 위 «Codemagic 열쇠» 답이 오면 할 일
+- (옛) 배포 뒤: 운영 `node seed-wiki-content.js --only=mac-app-switch` → 맥 주소가 들어가 있으면 fb#481 답장·완료. 스크립트 커밋 f22207678.
 ### ✅ SEO·AEO·GEO 전체 점검(한국·해외) + 고칠 것 6건 (방 f3b30080 · 2026-12-21 · [Opus] · Fable 안 씀 — 공개 페이지 생성물의 메타·구조화 데이터·사이트맵 항목, 권한·돈·발송 변화 0 · 자체 검증)
 - 기록 `docs/seo/SEO-AEO-GEO-CHECK-2026-12-21.md`. 운영 447쪽·크롤러 15종 실측 — 이전 작업(프리렌더·정체 그래프·/en/·hreflang·IndexNow·USD Offer·noscript·비교 페이지·SNS 영어) 모두 운영에 제대로 들어감.
 - 고침: /privacy·/terms 사이트맵에서 뺌(홈 HTML 로 나가 canonical 엇갈림) · 한국어 요금 Offer 4개(KRW) · 영어 회사 찾기 og 그림 · 영어 영상 글 VideoObject 영어 이름 · 홈 og:url «/» · 영어 업데이트 글 원문 3개(한국어 메뉴 이름) + make-release-note 검사·publish 경고.
@@ -68,7 +68,7 @@
 - 12-21 Irene: 한국 계정은 Ads Manager 에서 AAM 을 못 끔(도움말 20001409) → Fable decision **(c)**: OpenAI 에 끄기 요청(Irene 메일) · 그동안 안 실음(코드 그대로) · (a) 기각 · (b) 보류 · 2027-01-03 까지 안 되면 D 단계. D69 · 설계 §4-2. 처리방침·공지·관리자 문구를 «AAM 꺼져 있을 때만» 으로.
 ### 나중에 — OpenAI 답(AAM 끄기) · 설정 파일 false 가 되면
 - 그때 할 일(같은 변경): ① 운영 설정 파일 false 실측 ② Q helper 비로그인 문의 모드 열 때 픽셀 실려 있으면 문서 새로 읽기 또는 /contact 로(2차 방어) ③ 문의 칸 입력 시 em/ph/fn/ln 전송 0 실측 ④ 가입·문의·진단 제외 재확인.
-- 운영 nginx(todomxwd2uh5)는 배포 뒤. 전환 API 키는 D 단계에서.
+- 운영 nginx(todomxwd2uh5): 배포 끝남(12-21 03:33Z) — 이제 실행 가능, 운영은 아직 미적용(12-21 점검 · 카드 고쳐 다시 올림). 전환 API 키는 D 단계에서.
 - 운영 반영: 다음 배포 때 — 마이그레이션·대장 시드(배포 슬롯 자동) → 재시작 뒤 공지 시작 기록 → 7일 뒤 켜짐(자동 고급 매칭 꺼짐 + 운영 nginx 전제).
 ### ✅ 맥 앱 갈아타기 — 맥 PWA·브라우저 → 맥 앱 · 예전 웹앱 지우기 안내 · 이 웹앱 알림 끄기 (방 124c1e22 · 2026-12-21 · [Opus] + [Fable] design 1 DESIGN-READY · 완료는 자체 검증 — 서버 발송 규칙 0 변경)
 - 설계 `docs/MAC_APP_SWITCH_DESIGN.md`(D68). 카드 mac_remove(맥 앱 계정 × 이 맥 PWA/구독) · mac_cleanup(맥 앱 첫 실행 한 번) · 맥 문구 desktop 카드(× = 중단) · 설정/`/app` 맥 앱 대체 · Q위키 `mac-app-switch`(그림 `public/wiki-img/*.svg`) · [이 웹앱 알림 끄기](`push.muteHere` · 자동 재구독 경로 전부 존중).
