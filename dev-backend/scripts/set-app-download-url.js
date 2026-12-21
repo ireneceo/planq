@@ -47,10 +47,12 @@ async function reachable(url) {
   for (const k of Object.keys(updates)) console.log(`  ${k}: ${old[k] || '(없음)'} → ${updates[k] || '(없음)'}`);
   if (!APPLY) { console.log('(시험 — 저장하지 않았다. --apply 로 저장)'); process.exit(0); }
   await row.update(updates);
-  const { AuditLog } = require('../models');
-  await AuditLog.create({
-    user_id: null, business_id: null, action: 'platform_settings.update', target_type: 'platform_setting', target_id: row.id,
-    old_value: old, new_value: { ...updates, via: 'scripts/set-app-download-url.js' },
+  // 감사는 공용 writeAudit 한 곳으로 — 보관 스탬프(retain_until)를 그 함수가 붙인다.
+  //   AuditLog.create 를 직접 부르면 빠진다(2026-12-21 첫 실행 2줄이 health [retention] 에 걸려 배포가 멈췄다).
+  const { writeAudit } = require('../services/auditService');
+  await writeAudit({
+    userId: null, businessId: null, action: 'platform_settings.update', targetType: 'platform_setting', targetId: row.id,
+    oldValue: old, newValue: { ...updates, via: 'scripts/set-app-download-url.js' },
   });
   const fresh = await PlatformSetting.findByPk(row.id);
   const okAll = Object.keys(updates).every((k) => (fresh[k] || null) === updates[k]);
