@@ -40,7 +40,8 @@ canonical 불일치 0(아래 B1 제외) · title/description 중복 0(B1 제외)
 미국 검색 «planq.kr» · «PlanQ client work in one place» · «PlanQ 플랜큐 업무관리 협업 플랫폼» → **planq.kr 0건**.
 대신 암호화폐 Planq(PLQ) · 크몽 «PlanQ» 기획·디자인 구독(운영 «워프로» 표기) · 노션 템플릿 PlanQ(BetaList).
 기술 쪽(크롤러 접근·본문·구조화·hreflang·IndexNow)은 다 됐다 — 남은 것은 **색인 등록과 외부 언급**이다.
-- Bing 웹마스터 등록(10월 1순위, 안 됨) → 상황판 카드 todomxwnp43m
+- ~~Bing 웹마스터 등록~~ → **이미 돼 있음**(12-21 Irene 확인 — 10/4 사이트맵 제출 · 12/19 크롤 성공 · URL 426개 · lab.planq.kr 사이트맵 2개 포함 합계 676 · 클릭 기록 10월부터). 이 방 점검이 «안 됨» 으로 잘못 적었다(저장소에 msvalidate 흔적이 없어 추정 — 외부 화면은 확인 못 했다).
+  → 위 «0건» 은 이 방 검색 도구(미국 엔진) 기준이다. Bing 색인과 같은 뜻이 아니다. 재측정: 2027-01-04 전후 Bing «site:planq.kr» 색인 수 · ChatGPT «planq.kr 이 뭐야» · «HoneyBook alternative for agencies» 결과를 이 파일 5절에.
 - 크몽 «PlanQ» 글이 우리(워프로) 것이면 설명에 planq.kr 링크를 넣으면 «같은 PlanQ» 근거가 된다
 - 외부 언급(Capterra·G2·AlternativeTo·LinkedIn·YouTube 채널)은 sameAs 에도 넣을 수 있다 — 지금 sameAs 는 앱스토어 2개뿐
 

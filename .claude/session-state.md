@@ -10,6 +10,7 @@
 - ✅ 근태 통계 달력 보기 추가 (a51561409) — 화면 시험은 공용 mem-slot 고장(19:10)으로 못 돌림
 
 ## 현재 작업 상태
+### 나중에 — SEO 재측정 · 2027-01-04 전후 · Bing «site:planq.kr» 색인 수 + ChatGPT 질문(«planq.kr 이 뭐야»·«HoneyBook alternative for agencies») 결과를 `docs/seo/SEO-AEO-GEO-CHECK-2026-12-21.md` 5절에 (방 f3b30080 · Irene 12-21 «1~2주 뒤 재측정만»)
 ### 답 기다림: 저장소 맨 위 40MB 메모리 덤프(core) 지울까 (방 af4b0a72 · 2026-12-21 · [Opus] · 점검 amxwo9ctp1a-1)
 - 한 일: .gitignore 에 /core (b681e6c62) — git status 에 안 뜸. 파일은 git 밖이라 정리 안전선상 안 지움.
 - 까닭: 서버 core_pattern=core · ulimit -c unlimited 라 죽은 프로세스가 작업 폴더에 덤프를 남김(서버 설정은 솔루션 밖).
@@ -47,7 +48,8 @@
 - 기록 `docs/seo/SEO-AEO-GEO-CHECK-2026-12-21.md`. 운영 447쪽·크롤러 15종 실측 — 이전 작업(프리렌더·정체 그래프·/en/·hreflang·IndexNow·USD Offer·noscript·비교 페이지·SNS 영어) 모두 운영에 제대로 들어감.
 - 고침: /privacy·/terms 사이트맵에서 뺌(홈 HTML 로 나가 canonical 엇갈림) · 한국어 요금 Offer 4개(KRW) · 영어 회사 찾기 og 그림 · 영어 영상 글 VideoObject 영어 이름 · 홈 og:url «/» · 영어 업데이트 글 원문 3개(한국어 메뉴 이름) + make-release-note 검사·publish 경고.
 - 덤: DesktopNotifyPermission.tsx 주석이 return·catch 를 삼켜 빌드가 깨져 있던 것(927ff93e8) 고침.
-- 남은 것: 검색엔진에 planq.kr 0건(10월과 같음) → Bing 웹마스터 카드 todomxwnp43m · 운영 www 두 번 이동(운영 nginx 읽기 권한 없음 — 운영 nginx 카드 때) · 배포 뒤 영어 업데이트 글 3개 운영 재발행(기록 4절).
+- Bing 웹마스터는 이미 등록돼 있음(Irene 12-21 확인 · 10/4 사이트맵·12/19 크롤·URL 426) — 카드 todomxwnp43m 끝.
+- 남은 것: 검색 도구(미국 엔진)에 planq.kr 0건 · 운영 www 두 번 이동(운영 nginx 읽기 권한 없음 — 운영 nginx 카드 때) · 배포 뒤 영어 업데이트 글 3개 운영 재발행(기록 4절).
 - 운영 반영: 다음 배포 때.
 ### 나중에 — 맥 앱 1.2.2 빌드 번호 기다림 (방 b8d6a674 · askmxwog7xp 답: ① 1.2.2 진행 — Irene 쪽에서 Codemagic main 빌드를 돌리고 번호를 알려 줌 · 2026-12-21)
 - 무엇·왜: Codemagic 빌드 #7(1.2.1)은 GitHub main 8365ddac7 로 만들어져 알림 허락(927ff93e8)이 없다 → 1.2.2(f3eeac25a, GitHub 에 올림).
