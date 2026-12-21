@@ -143,6 +143,7 @@
 - 그때 할 일(같은 변경): ① 운영 설정 파일 false 실측 ② Q helper 비로그인 문의 모드 열 때 픽셀 실려 있으면 문서 새로 읽기 또는 /contact 로(2차 방어) ③ 문의 칸 입력 시 em/ph/fn/ln 전송 0 실측 ④ 가입·문의·진단 제외 재확인.
 - 운영 nginx·배포·대장 시드·공지 시작 모두 끝남(12-21). 운영 /info effective 2026-12-28 — 그 뒤라도 AAM 이 true 면 안 실림. 전환 API 키는 D 단계에서.
 - 12-21 Irene: Ads Manager 캠페인 «초안»(결제·시작 안 함, 12-22~01-03 13일·약 32만 원 예정). 이 방 확인: 운영 ad_campaigns 6줄 있음(12-21 03:43) · 운영 시험 방문 6번(23:28 KST, 광고 URL 그대로) → landing_ad_visits a/b/c·a-1~c-2 로 잡힘((unregistered) 0) → 시험 기록 지움(ad_visits 6·ad_visitors 3·visits 3·visitors 1 행, 전후 0·0·0·27 일치). 운영 ad_spend 0행 · ad_measurement_settings NULL(기본값).
+- 12-21 23:28 Irene 수정: B 그룹 뺌(대장 행은 둠) · 종료 01-03 21:32 · 하루 2.5만 · 판단 기준 1주차 CTR·이탈 / 2주차 그룹 가입·문의 · 매일 아침 한 줄. → 설계 §5-6 · 스크립트 `dev-backend/scripts/ad-campaign-brief.js` · 이 방 세션 크론 ce3db49d(매일 23:43 UTC ≈ 08:43~09:13 KST, 세션 전용 — 방이 새로 뜨면 다시 걸 것: CronCreate 같은 프롬프트).
 ### ✅ 맥 앱 갈아타기 — 맥 PWA·브라우저 → 맥 앱 · 예전 웹앱 지우기 안내 · 이 웹앱 알림 끄기 (방 124c1e22 · 2026-12-21 · [Opus] + [Fable] design 1 DESIGN-READY · 완료는 자체 검증 — 서버 발송 규칙 0 변경)
 - 설계 `docs/MAC_APP_SWITCH_DESIGN.md`(D68). 카드 mac_remove(맥 앱 계정 × 이 맥 PWA/구독) · mac_cleanup(맥 앱 첫 실행 한 번) · 맥 문구 desktop 카드(× = 중단) · 설정/`/app` 맥 앱 대체 · Q위키 `mac-app-switch`(그림 `public/wiki-img/*.svg`) · [이 웹앱 알림 끄기](`push.muteHere` · 자동 재구독 경로 전부 존중).
 - 검증: 서버 15/15 · `--suite macswitch` 25/25(양성 대조 포함) · `--suite appnudge` 실패 0(오래된 빨강 해소) · build EXIT 0 · 가드 98/99 · health 110/110 · 위키 커버리지 통과.
