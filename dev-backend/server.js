@@ -19,6 +19,12 @@ if (!process.env.JWT_SECRET) {
   process.exit(1);
 }
 
+// 운영은 암호화 열쇠 필수 — 없으면 로그인 비밀에서 만들지 않고 시작을 멈춘다(점검 amxwq35zo55-5)
+try { require('./services/keyring').assertProductionKey(); } catch (e) {
+  console.error(e.message);
+  process.exit(1);
+}
+
 const express = require('express');
 const compression = require('compression');
 const http = require('http');

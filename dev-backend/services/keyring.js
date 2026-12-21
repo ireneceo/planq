@@ -29,8 +29,19 @@ const DEFAULT_PATH = '/opt/planq/secrets/keyring.json';
 
 let _ring = null;   // { current: number, keys: Map<number, Buffer> }
 
+// 보안(점검 amxwq35zo55-5 · 2026-12-21): 운영(NODE_ENV=production)에서는 로그인 비밀에서 열쇠를 만들지 않는다 —
+//   열쇠가 없거나 모양이 틀리면 멈춘다. server.js 가 시작할 때 부르고, 열쇠를 쓰는 순간(스크립트 포함)에도 같은 검사를 한다.
+function assertProductionKey() {
+  if (process.env.NODE_ENV !== 'production') return;
+  const hex = process.env.EMAIL_ENCRYPTION_KEY || '';
+  if (!/^[0-9a-fA-F]{64}/.test(hex)) {
+    throw new Error('[keyring] 운영인데 EMAIL_ENCRYPTION_KEY(16진수 64자)가 없다 — 시작하지 않는다');
+  }
+}
+
 function legacyKey() {
   // encryption.js 와 같은 규칙 — 순환 require 를 피하려고 여기서 직접 계산한다.
+  assertProductionKey();
   const hex = process.env.EMAIL_ENCRYPTION_KEY;
   if (hex && hex.length >= 64) return Buffer.from(hex.slice(0, 64), 'hex');
   return crypto.createHash('sha256').update(process.env.JWT_SECRET || 'planq-dev-fallback').digest();
@@ -127,4 +138,4 @@ function currentKeyId() { return loadRing().current; }
 // PLANQ_KEYRING_REQUIRED=1 이면 **부팅 때** 읽는다 — 첫 사용 때가 아니라 켜지는 순간 멈춰야 «켜지지 않는다» 가 사실이다(Fable 12-14).
 if (process.env.PLANQ_KEYRING_REQUIRED === '1') loadRing();
 
-module.exports = { seal, open, openOrLegacy, isSealed, keyIdOf, currentKeyId, PREFIX, _reset };
+module.exports = { seal, open, openOrLegacy, isSealed, keyIdOf, currentKeyId, assertProductionKey, PREFIX, _reset };

@@ -35,6 +35,7 @@ function legacyKeyIsFallback() {
 }
 
 function getKey() {
+  keyring.assertProductionKey();   // 운영은 열쇠 없으면 멈춤(점검 amxwq35zo55-5)
   if (legacyKeyIsFallback()) {
     // 개발 fallback — JWT_SECRET 의 SHA-256 derive. ⚠️ 운영은 EMAIL_ENCRYPTION_KEY 명시 필수.
     // 위험: JWT_SECRET 유출=복호화 / JWT_SECRET 회전=기존 blob 전부 복호화 불가(무통보) → F3.
