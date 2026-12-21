@@ -96,6 +96,8 @@ async function buildWorkspacePages({ origin, template, renderPage, breadcrumb })
 
   for (const lang of ['ko', 'en']) {
     const pre = lang === 'en' ? '/en' : '';
+    // 영어 페이지 기본 SNS 그림 — 한국어 기본(og-default.png)엔 한국어 슬로건이 박혀 있다(seoArtifacts enOgImage 와 같은 파일 · 2026-12-21 SEO 점검)
+    const enImage = lang === 'en' ? `${origin}/og-default-en.png` : undefined;
     const T = lang === 'en'
       ? { dir: 'Find a company', dirTitle: 'Find a company | PlanQ', dirDesc: 'Find companies that work with PlanQ — browse by industry and send an inquiry or book a consultation directly.' }
       : { dir: '회사 찾기', dirTitle: '회사 찾기 | PlanQ', dirDesc: 'PlanQ 로 일하는 회사를 업종별로 찾아보고 바로 문의하거나 상담을 예약하세요.' };
@@ -139,7 +141,7 @@ async function buildWorkspacePages({ origin, template, renderPage, breadcrumb })
       const hasEnPair = !!e.intro_en;
       const html = renderPage(template, {
         lang, title, description: desc || T.dirDesc, url: loc, canonical: loc, h1: v.name, blocks,
-        image: v.logo_url ? `${origin}${v.logo_url}` : undefined,
+        image: v.logo_url ? `${origin}${v.logo_url}` : enImage,
         alternates: hasEnPair ? { ko: `${origin}/w/${encodeURIComponent(b.slug)}/`, en: `${origin}/en/w/${encodeURIComponent(b.slug)}/` } : undefined,
         nav: [{ href: `${pre}/directory/`, label: T.dir }],
         jsonld: { '@context': 'https://schema.org', '@graph': [companyLd(origin, v, loc, lang), breadcrumb(origin, crumbs)] },
@@ -162,7 +164,7 @@ async function buildWorkspacePages({ origin, template, renderPage, breadcrumb })
     out.push({
       rel: path.join(...(lang === 'en' ? ['en'] : []), 'directory', 'index.html'),
       html: dirWrap(mark(renderPage(template, {
-        lang, title: T.dirTitle, description: T.dirDesc, url: dirLoc, canonical: dirLoc, h1: T.dir,
+        lang, title: T.dirTitle, description: T.dirDesc, url: dirLoc, canonical: dirLoc, h1: T.dir, image: enImage,
         alternates: { ko: `${origin}/directory/`, en: `${origin}/en/directory/` },
         blocks: [{ tag: 'p', text: T.dirDesc },
           ...[...byCat.keys()].map((c) => ({ tag: 'a', href: `${pre}/directory/${c}/`, text: CAT_LABEL[lang][c], sub: `${byCat.get(c).length}` })),
@@ -183,7 +185,7 @@ async function buildWorkspacePages({ origin, template, renderPage, breadcrumb })
         lang, title: lang === 'en' ? `${label} companies | PlanQ` : `${label} 회사 | PlanQ`,
         description: lang === 'en' ? `${items.length} ${label.toLowerCase()} companies on PlanQ. Send an inquiry or book a consultation directly.`
           : `PlanQ 로 일하는 ${label} 회사 ${items.length}곳. 바로 문의하거나 상담을 예약하세요.`,
-        url: loc, canonical: loc, h1: lang === 'en' ? `${label} companies` : `${label} 회사`,
+        url: loc, canonical: loc, h1: lang === 'en' ? `${label} companies` : `${label} 회사`, image: enImage,
         alternates: { ko: `${origin}/directory/${c}/`, en: `${origin}/en/directory/${c}/` },
         blocks: listBlocks(items), nav: [{ href: `${pre}/directory/`, label: T.dir }],
         jsonld: { '@context': 'https://schema.org', '@graph': [

@@ -88,6 +88,11 @@ function blocksFrom(items, lang) {
     blog_published_at: publish ? (spec.date ? new Date(spec.date) : new Date()) : null,
   };
 
+  // 영어 글에 한국어 메뉴 이름이 섞이면 영어 검색·AI 답에 한국어가 실린다(2026-12-21 SEO 점검 — 운영 영어 업데이트 글 5개).
+  //   막지는 않는다(배포를 세우지 않게) — 영어 화면 이름(locales/en)으로 바꾸라고 크게 알린다. 한국어 그 자체를 예로 든 곳은 그대로 둬도 된다.
+  const hangulEn = JSON.stringify([payload.body_en, payload.summary_en]).match(/[가-힣][^"“”«»\]]{0,24}/g);
+  if (hangulEn) console.warn(`⚠ 영어 본문에 한국어 ${hangulEn.length}곳 — 영어 화면 이름으로 바꿀 것: ${hangulEn.slice(0, 6).join(' / ')}`);
+
   const existing = await HelpArticle.findOne({ where: { slug } });
   if (existing) {
     await existing.update(payload);

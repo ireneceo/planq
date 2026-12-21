@@ -15,7 +15,7 @@
       },
       "en": {
         "title": "Launch a public company page for intro and inquiries",
-        "body": "In Settings → “공개 페이지”, you can design a public page with company info, service cards, and extra fields, plus auto-hiding sensitive info and preview. A “우리 페이지” entry is added in Q sale and the workspace menu for quick access."
+        "body": "In Settings → “Public page”, you can design a public page with company info, service cards, and extra fields, plus auto-hiding sensitive info and preview. An “Our page” entry is added in Q sale and the workspace menu for quick access."
       }
     },
     {
@@ -25,7 +25,7 @@
       },
       "en": {
         "title": "Collect no-login inquiries directly into Q sale",
-        "body": "Inquiries submitted on your public page without login now flow into Q sale as “신규 문의”, with an automatic confirmation email to the sender. Suspicious messages can be held separately as spam."
+        "body": "Inquiries submitted on your public page without login now flow into Q sale as “New inquiries”, with an automatic confirmation email to the sender. Suspicious messages can be held separately as spam."
       }
     },
     {
@@ -35,7 +35,7 @@
       },
       "en": {
         "title": "Shareable public page URL and company discovery",
-        "body": "Your public page now has a /w/<address> style URL and is prepared to appear in PlanQ “회사 찾기” and search/AI-search pages, with an initial approval flow for first-time publishing."
+        "body": "Your public page now has a /w/<address> style URL and is prepared to appear in PlanQ “Find a company” and search/AI-search pages, with an initial approval flow for first-time publishing."
       }
     },
     {
@@ -54,8 +54,8 @@
         "body": "Q note 기본 요약 아래 «AI 추가 요청» 버튼이 생겨, 원하는 문장을 적으면 그 요청대로 내용을 가공·다듬을 수 있습니다. 메일에서 쓰던 AI 요청 흐름과 같은 방식으로 동작합니다."
       },
       "en": {
-        "title": "Refine Q note summaries with “AI 추가 요청”",
-        "body": "Under the default Q note summary, an “AI 추가 요청” button lets you type how you want the text refined and processes it accordingly. It works in the same way as AI requests you use in Q mail."
+        "title": "Refine Q note summaries with “Ask AI”",
+        "body": "Under the default Q note summary, an “Ask AI” button lets you type how you want the text refined and processes it accordingly. It works in the same way as AI requests you use in Q mail."
       }
     },
     {

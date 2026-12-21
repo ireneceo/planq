@@ -32,7 +32,7 @@ function buildEnglishArticles({ origin, enOgImage, template, renderPage, breadcr
           ent.orgEn || ent.org,
           ...(st.faq.length ? [faqLd(st.faq)] : []),
           { '@type': 'Article', headline: a.title_en, description: desc, url: loc, inLanguage: 'en', datePublished: a.blog_published_at, dateModified: a.updatedAt, author: org, publisher: org },
-          ...(a.marketing_video_id && videoById.has(a.marketing_video_id) ? [(() => { const v = MV.videoJsonLd(videoById.get(a.marketing_video_id)); delete v['@context']; return v; })()] : []),
+          ...(a.marketing_video_id && videoById.has(a.marketing_video_id) ? [(() => { const v = MV.videoJsonLd(videoById.get(a.marketing_video_id), 'en'); delete v['@context']; /* 영상에 영어 제목이 없으면 이 영어 글의 제목·요약으로(운영 영어 영상 글 10개가 한국어 이름이었다 · 2026-12-21) */ if (/[가-힣]/.test(v.name)) { v.name = a.title_en; v.description = a.summary_en || a.title_en; } return v; })()] : []),
           breadcrumb(origin, [{ name: 'PlanQ', path: '/en/' }, { name: 'Insights', path: '/en/insights/' }, { name: a.title_en, path: `/en/insights/${enc(a.slug)}/` }]),
         ] },
       }).replace('<html lang="en">', '<html lang="en" data-seo-generated="1">'),

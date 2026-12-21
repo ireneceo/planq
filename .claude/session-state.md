@@ -1,6 +1,12 @@
 - ✅ 근태 통계 달력 보기 추가 (a51561409) — 화면 시험은 공용 mem-slot 고장(19:10)으로 못 돌림
 
 ## 현재 작업 상태
+### ✅ SEO·AEO·GEO 전체 점검(한국·해외) + 고칠 것 6건 (방 f3b30080 · 2026-12-21 · [Opus] · Fable 안 씀 — 공개 페이지 생성물의 메타·구조화 데이터·사이트맵 항목, 권한·돈·발송 변화 0 · 자체 검증)
+- 기록 `docs/seo/SEO-AEO-GEO-CHECK-2026-12-21.md`. 운영 447쪽·크롤러 15종 실측 — 이전 작업(프리렌더·정체 그래프·/en/·hreflang·IndexNow·USD Offer·noscript·비교 페이지·SNS 영어) 모두 운영에 제대로 들어감.
+- 고침: /privacy·/terms 사이트맵에서 뺌(홈 HTML 로 나가 canonical 엇갈림) · 한국어 요금 Offer 4개(KRW) · 영어 회사 찾기 og 그림 · 영어 영상 글 VideoObject 영어 이름 · 홈 og:url «/» · 영어 업데이트 글 원문 3개(한국어 메뉴 이름) + make-release-note 검사·publish 경고.
+- 덤: DesktopNotifyPermission.tsx 주석이 return·catch 를 삼켜 빌드가 깨져 있던 것(927ff93e8) 고침.
+- 남은 것: 검색엔진에 planq.kr 0건(10월과 같음) → Bing 웹마스터 카드 todomxwnp43m · 운영 www 두 번 이동(운영 nginx 읽기 권한 없음 — 운영 nginx 카드 때) · 배포 뒤 영어 업데이트 글 3개 운영 재발행(기록 4절).
+- 운영 반영: 다음 배포 때.
 ### 나중에 — 맥 앱 알림 허락: Irene 맥 1.2.1 빌드·설치(카드 todomxw405ga) 뒤 실기기 결과 확인 (방 b8d6a674 · 2026-12-21 · [Opus] + [Fable] design 1 DESIGN-CHANGE 6건 반영 · 완료는 자체 검증 — 서버·권한·발송 변화 0)
 - 커밋 927ff93e8. 설계 `docs/DESKTOP_NOTIFY_PERMISSION_DESIGN.md`. 원인: Electron 은 맥 허락을 «첫 알림을 만들 때» 만 묻는데 우리는 창을 안 볼 때만 알림을 만들어 허락 창이 늦게·놓치기 쉽게 떴고, 허락 전·거부 때의 failed 를 main 이 안 들어 꺼진 것을 아무도 몰랐다(허락 상태를 묻는 API 없음).
 - 고침: 껍데기 `notifyState.js`·`postNotification`(show 2초 유예 · 켜짐→꺼짐 실패 2번 · 확인 알림 45초에 한 번) · 첫 로그인 스스로 묻기 + 맥 허락 창 안내 카드(60초) · 꺼짐 띠 [켜기](맥 13+ PlanQ 칸) · 설정 «이 컴퓨터 알림: 허용됨/꺼짐/확인 전» + [시험 알림 보내기]. 옛 껍데기(1.2.0)는 아무것도 안 그림.

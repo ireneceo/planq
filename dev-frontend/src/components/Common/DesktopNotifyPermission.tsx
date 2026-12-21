@@ -22,7 +22,7 @@ const DISMISS_MS = 7 * 24 * 60 * 60 * 1000;
 const NOT_APP_RE = /^\/(login|register|signup|forgot|reset|verify|oauth|invite|welcome|dev-login)(\/|$)/;
 
 const dismissedRecently = () => {
-  try { const v = Number(localStorage.getItem(DISMISS_KEY));   // storage-ok: OS 알림 허락은 앱(이 컴퓨터) 단위 — 계정과 무관 return !!v && Date.now() - v < DISMISS_MS; } catch { return false; }
+  try { const v = Number(localStorage.getItem(DISMISS_KEY)); return !!v && Date.now() - v < DISMISS_MS; } catch { return false; }   // storage-ok: OS 알림 허락은 앱(이 컴퓨터) 단위 — 계정과 무관
 };
 
 const DesktopNotifyPermission: React.FC = () => {
@@ -79,7 +79,7 @@ const DesktopNotifyPermission: React.FC = () => {
       await openAppNotificationSettings().catch(() => false);
     };
     const close = () => {
-      try { localStorage.setItem(DISMISS_KEY, String(Date.now())); }   // storage-ok: 이 컴퓨터 단위(계정과 무관) catch { /* 저장 못 해도 이번엔 닫힘 */ }
+      try { localStorage.setItem(DISMISS_KEY, String(Date.now())); } catch { /* 저장 못 해도 이번엔 닫힘 */ }   // storage-ok: 이 컴퓨터 단위(계정과 무관)
       setDismissed(true);
     };
     return (

@@ -211,6 +211,24 @@ const isoDate = (d) => (d ? new Date(d).toISOString().slice(0, 10) : undefined);
  *   ★ 운영사 값은 `platform_settings` 가 정본이다(푸터·약관과 같은 곳) — 여기 글자로 적지 않는다. 운영 DB 로 운영에서 만든다.
  *   ★ 정의 한 문장은 seo-pages.json `definition` 한 곳 — llms.txt 첫 문단도 같은 문장이어야 한다.
  */
+/** 요금 Offer 목록 — 요금표와 같은 숫자(config/plans.js 한 곳 · 2026-12-09 Fable B). USD = 영어 페이지 · KRW = 한국어 페이지. */
+function planOffers(currency) {
+  const P = require('../config/plans');
+  const { getPlanPrice } = require('./billing');
+  const ko = currency === 'KRW';
+  return ['free', 'starter', 'basic', 'pro'].map((code) => {
+    const pl = P.getPlan(code) || {};
+    const days = P.TRIAL_DAYS_BY_PLAN[code];
+    const description = code === 'free'
+      ? (ko ? '1명 무료 플랜' : 'Free plan for one person')
+      : ko ? `월 요금${days ? ` · ${days}일 무료 체험` : ''}` : `Per month${days ? ` · ${days}-day free trial` : ''}`;
+    return {
+      '@type': 'Offer', name: pl.name || code,   // 한국어 화면 요금표도 «Starter» 등 영어 이름을 쓴다
+      price: String(Number(getPlanPrice(code, 'monthly', currency) || 0)), priceCurrency: currency, description,
+    };
+  });
+}
+
 async function entityGraph(origin, cfg) {
   let ps = null;
   try {
@@ -237,7 +255,9 @@ async function entityGraph(origin, cfg) {
     applicationCategory: 'BusinessApplication', operatingSystem: 'Web, iOS, Android', url: origin,
     ...(def ? { description: def } : {}),
     publisher: { '@id': `${origin}/#org` }, inLanguage: ['ko', 'en'],
-    offers: { '@type': 'Offer', price: '0', priceCurrency: 'KRW', description: '무료 체험 — 혼자 14일 · 팀 30일' },   // 요금 메타와 같은 말(TRIAL_DAYS_BY_PLAN)
+    // 한국어 페이지 요금 — 영어판(USD)과 같은 방식으로 config/plans.js KRW 한 곳에서 만든다(2026-12-21 SEO 점검 —
+    //   전에는 «무료 체험 0원» 한 줄뿐이라 AI 답·검색이 한국 요금을 구조로 읽을 근거가 없었다).
+    offers: planOffers('KRW'),
     ...(sameAs.length ? { sameAs } : {}),
   };
   const site = { '@type': 'WebSite', '@id': `${origin}/#site`, name: 'PlanQ', url: origin, inLanguage: ['ko', 'en'], publisher: { '@id': `${origin}/#org` } };
@@ -248,18 +268,7 @@ async function entityGraph(origin, cfg) {
     ...app,
     ...(defEn ? { description: defEn } : {}),
     // 요금표와 같은 숫자 — config/plans.js USD 한 곳에서 만든다(글자로 적으면 요금표와 갈라진다 · 2026-12-09 Fable B).
-    offers: (() => {
-      const P = require('../config/plans');
-      const { getPlanPrice } = require('./billing');
-      return ['free', 'starter', 'basic', 'pro'].map((code) => {
-        const pl = P.getPlan(code) || {};
-        const days = P.TRIAL_DAYS_BY_PLAN[code];
-        return {
-          '@type': 'Offer', name: pl.name || code, price: String(Number(getPlanPrice(code, 'monthly', 'USD') || 0)), priceCurrency: 'USD',
-          ...(code === 'free' ? { description: 'Free plan for one person' } : { description: `Per month${days ? ` · ${days}-day free trial` : ''}` }),
-        };
-      });
-    })(),
+    offers: planOffers('USD'),
   };
   // 영어 페이지의 운영사 설명은 영어로 — 같은 @id, 설명만 바꾼다(141 영어 페이지가 한국어 설명을 싣던 것 · A6).
   const orgEn = { ...org, ...(defEn ? { description: defEn } : {}) };
@@ -338,8 +347,11 @@ async function generateSeoArtifacts({ dir = frontendDir(), log = console } = {})
     //   주소는 SPA 로 열리고, 화면 머리(useSeoHead)가 robots noindex 를 단다. 방문 집계 허용 목록(landing_visits)에는 그대로 들어간다.
     if (p.noindex) continue;
     const loc = origin + p.path;
-    urls.push({ loc, changefreq: p.changefreq, priority: p.priority });
+    // noPrerender(약관 — 주소를 바꾸면 안 되는 페이지)는 사이트맵에 넣지 않는다(2026-12-21 SEO 점검):
+    //   미리 만든 HTML 이 없어 그 주소는 홈 HTML(canonical=/ · 홈 제목·설명)로 나간다. 사이트맵에 두면
+    //   «사이트맵은 /privacy 가 대표라는데 페이지는 / 가 대표라 한다» 로 검색엔진에 엇갈린 신호를 준다.
     if (p.noPrerender) continue;
+    urls.push({ loc, changefreq: p.changefreq, priority: p.priority });
     const intro = ((p.intro && p.intro.ko) || []).map((t) => ({ tag: 'p', text: t }));
     const blocks = [...intro, ...sectionBlocks(landing, p.sections), ...(p.list ? listBlocks(p.list) : [])];
     const faq = p.faq ? faqPairs(landing, p.faq) : [];

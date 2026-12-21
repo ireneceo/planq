@@ -15,7 +15,7 @@
       },
       "en": {
         "title": "Faster invoicing with AI drafting and business registration OCR",
-        "body": "In Q Bill, [AI 작성] now fills items, amounts, title and tax basis from related conversations, linked docs, files and pasted text. On customer and invoice screens, [사업자등록증으로 채우기] reads business registration photos/PDFs to auto-fill name, registration number, CEO and address for you to review before saving."
+        "body": "In Q Bill, [AI draft] now fills items, amounts, title and tax basis from related conversations, linked docs, files and pasted text. On customer and invoice screens, [Fill from business registration] reads business registration photos/PDFs to auto-fill name, registration number, CEO and address for you to review before saving."
       }
     },
     {
@@ -25,7 +25,7 @@
       },
       "en": {
         "title": "Unified tax settings and display across all billing flows",
-        "body": "In Q Bill settings under “세금”, you can now control whether tax is used, set a default rate (up to 2 decimals), choose tax-inclusive or exclusive pricing, and name the tax. The same rules apply consistently to invoices, subscriptions, project retainers, tax invoices and public payment pages, with PDFs and details clearly showing net amount, tax amount, rate and tax label (e.g. “단가 (부가세 포함/별도)”)."
+        "body": "In Q Bill settings under “Tax”, you can now control whether tax is used, set a default rate (up to 2 decimals), choose tax-inclusive or exclusive pricing, and name the tax. The same rules apply consistently to invoices, subscriptions, project retainers, tax invoices and public payment pages, with PDFs and details clearly showing net amount, tax amount, rate and tax label."
       }
     },
     {
@@ -35,7 +35,7 @@
       },
       "en": {
         "title": "Smoother e-sign flows: change requests, undo and direct editing",
-        "body": "When a signer sends a “수정 요청”, you can now edit the same document and resend it, and you can undo our own signature fields individually or all at once. From “확인필요” and “받은 서명” you can jump with [문서 보기]/[문서에서 수정] to see if the doc is editable, while the signing screen now has a unified web/app layout with clear steps, red field guidance and top-fixed [거절] / [확인했습니다 · 서명하기] actions."
+        "body": "When a signer sends a “Request changes”, you can now edit the same document and resend it, and you can undo our own signature fields individually or all at once. From “Inbox” and “Received signatures” you can jump with [View document]/[Edit in document] to see if the doc is editable, while the signing screen now has a unified web/app layout with clear steps, red field guidance and top-fixed [Decline] / [Confirm · Sign] actions."
       }
     },
     {
@@ -45,7 +45,7 @@
       },
       "en": {
         "title": "Contracts and payroll now work together in one flow",
-        "body": "Q docs now offers three employee contract templates in Korean/English with fill-in previews, and the “급여·계약” menu unifies payroll targets, contract history and payroll managers. You can manage payroll runs, compare with your tax ledger, handle corrections and view payslips, including multiple contract amount lines, all within PlanQ."
+        "body": "Q docs now offers three employee contract templates in Korean/English with fill-in previews, and the “Payroll” menu unifies payroll targets, contract history and payroll managers. You can manage payroll runs, compare with your tax ledger, handle corrections and view payslips, including multiple contract amount lines, all within PlanQ."
       }
     },
     {
@@ -65,7 +65,7 @@
       },
       "en": {
         "title": "Clearer mail-based work with Q mail and Q sale conversations",
-        "body": "In Q sale, unregistered mails from the same address are grouped as “메일 N건” so you can see each person’s thread at a glance, with full sent/received history in the side panel. Q mail adds per-member read status on shared inboxes, assignee-based linking to tasks, smarter auto-categories for bookings, orders, inquiries and critical notices, plus address suggestions, PlanQ-sent markers and conversation threading so “needs reply” mails stay visible."
+        "body": "In Q sale, unregistered mails from the same address are grouped as “N mails” so you can see each person’s thread at a glance, with full sent/received history in the side panel. Q mail adds per-member read status on shared inboxes, assignee-based linking to tasks, smarter auto-categories for bookings, orders, inquiries and critical notices, plus address suggestions, PlanQ-sent markers and conversation threading so “needs reply” mails stay visible."
       }
     },
     {
@@ -105,7 +105,7 @@
       },
       "en": {
         "title": "Other improvements: performance, mobile UX, notifications and more",
-        "body": "We’ve sped up loading with smarter caching for tasks, files, PDFs and image previews, and refined mobile headers, pop-ups, back navigation, editors and app sign-in. Notifications, “확인필요”, mail, signatures, customer links, Q talk, Q info, help and landing pages have all been polished so key information is easier to see, navigate and act on."
+        "body": "We’ve sped up loading with smarter caching for tasks, files, PDFs and image previews, and refined mobile headers, pop-ups, back navigation, editors and app sign-in. Notifications, Inbox, mail, signatures, customer links, Q talk, Q info, help and landing pages have all been polished so key information is easier to see, navigate and act on."
       }
     },
     {
