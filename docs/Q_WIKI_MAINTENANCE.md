@@ -85,7 +85,7 @@ node dev-backend/scripts/wiki-coverage-check.js   # 갭 있으면 ⛔ + exit 1
 ### (c) 배포 연동 — seed 를 멱등 배포
 `seed-wiki-content.js` 는 slug upsert 멱등이므로 **배포 시 자동 실행 안전**. deploy 후 1회 실행으로 dev 에서 갱신한 위키가 운영에 반영된다.
 - 운영 반영: `ssh …prod "cd /opt/planq/backend && node seed-wiki-content.js"` (setup-wiki-schema.js 는 스키마 변경 시에만).
-- 향후 deploy-planq.sh 의 sync_database 다음 단계에 `seed-wiki-content.js` 추가 검토(옵션 — 콘텐츠가 코드에 있으므로 안전).
+- ★ 2026-12-21 배포가 `seed-wiki-content.js --missing-only` 를 매번 돈다 — **운영에 없는 새 글만** 들어간다(있는 글·카테고리 불변 · 재임베딩 없음). 맥 앱 카드가 가리킨 `mac-app-switch` 가 운영에 없어 «찾을 수 없음» 이던 것. **있는 글 내용을 고쳤으면** 지금처럼 손으로 전체 실행(또는 `--only=slug`).
 
 ### (d) 수요 기반 자동 초안 (기존 KNOWLEDGE_LOOP)
 개발 게이트(a)가 **공급측**(우리가 아는 기능)이라면, 질문 클러스터링은 **수요측**(사용자가 실제 막히는 곳):

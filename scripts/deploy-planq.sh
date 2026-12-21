@@ -951,6 +951,11 @@ sync_database() {
   # 2026-10-15 직원 계약서 템플릿 3종 × ko/en(급여 설계 P0) — 시스템 템플릿 시드(kind+is_system+name upsert, 매 배포 안전).
   #   이 시드는 여태 배포 슬롯에 없었다 — 운영 템플릿이 dev 와 갈라지지 않게 매 배포 맞춘다(docs/PAYROLL_DESIGN.md §3.10).
   prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/seed-document-templates.js 2>&1 | tail -3"
+  # 2026-12-21 도움말(Q위키) 새 글 — 운영에 없는 slug 만 넣는다(있는 글·카테고리 불변 · 재임베딩 없음 · 멱등).
+  #   맥 앱 카드 [지우는 법] 이 가리키는 mac-app-switch 가 운영 DB 에 없어 «도움말을 찾을 수 없음» 이었다(시드가 손 단계였다).
+  #   있는 글 내용 갱신은 종전대로 손으로 전체 실행(docs/Q_WIKI_MAINTENANCE.md). 실패해도 배포는 계속 — 경고만.
+  prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node seed-wiki-content.js --missing-only 2>&1 | grep -E 'article|seed 실패' | tail -2" \
+    || warn "도움말 새 글 넣기 실패 — 운영에서 cd $PROD_BE && node seed-wiki-content.js --missing-only 다시 실행"
   # 2026-09-21 랜딩 방문 집계 테이블 2개(CREATE IF NOT EXISTS · 재조회 검증). PM2 reload 전.
   prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-landing-visits.js 2>&1 | tail -3"
   # 2026-09-21 Sign in with Apple — oauth_connections.provider·ephemeral_tokens.kind ENUM 끝 append +

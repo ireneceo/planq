@@ -2236,6 +2236,10 @@ async function run() {
   await sequelize.authenticate();
   console.log('Connected. Seeding Q위키 콘텐츠...');
 
+  // --missing-only — 운영에 없는 글(slug)만 새로 넣는다. 있는 글·카테고리는 손대지 않고 재임베딩도 안 한다.
+  //   배포가 매번 부른다(scripts/deploy-planq.sh) — 화면이 가리키는 새 도움말 글이 운영에 안 들어가 «찾을 수 없음» 이던 것
+  //   (2026-12-21 mac-app-switch · 운영 404) 을 막는다. 있는 글 내용 갱신은 종전대로 손으로 전체 실행.
+  const missingOnly = process.argv.includes('--missing-only');
   const catBySlug = {};
   for (const c of CATEGORIES) {
     const [row] = await HelpCategory.findOrCreate({
@@ -2246,8 +2250,8 @@ async function run() {
         summary_ko: c.summary.ko, summary_en: c.summary.en,
       },
     });
-    // 기존 row 도 최신 내용으로 업데이트 (멱등)
-    await row.update({
+    // 기존 row 도 최신 내용으로 업데이트 (멱등) — --missing-only 는 있는 것을 건드리지 않는다
+    if (!missingOnly) await row.update({
       icon: c.icon, sort_order: c.sort,
       title_ko: c.title.ko, title_en: c.title.en,
       summary_ko: c.summary.ko, summary_en: c.summary.en,
@@ -2289,6 +2293,7 @@ async function run() {
       is_published: true,
     };
     const existing = await HelpArticle.findOne({ where: { slug: a.slug } });
+    if (missingOnly && existing) { if (blogCat) blogSeq += 1; continue; }  // 새 인사이트 글의 결정적 날짜가 전체 실행과 같게
     if (blogCat) {
       payload.blog_category = blogCat;
       // 멱등: 기존 발행일(관리자 수동 발행 포함) 보존, 없으면 결정적 날짜 부여 → 배포마다 동일
@@ -2305,7 +2310,7 @@ async function run() {
     articleIds.push(row.id);
     count++;
   }
-  console.log(`article ${count}건 업서트 (인사이트 발행 ${blogCount}건)`);
+  console.log(`article ${count}건 ${missingOnly ? '새로 넣음(없던 글만)' : '업서트'} (인사이트 발행 ${blogCount}건)`);
 
   // 임베딩 인덱싱 (OPENAI_API_KEY 있을 때만 임베딩, 없으면 청크만)
   console.log('임베딩 인덱싱 중...');
