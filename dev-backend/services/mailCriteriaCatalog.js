@@ -257,8 +257,9 @@ function regexOf(termKey) {
 function readableTerm(src) {
   return String(src)
     .replace(/\\b/g, '')
+    .replace(/\[\\s\\S\]\{\d+,\d+\}/g, ' … ')   // ★ \s 치환보다 먼저 — 뒤에 두면 «[ \S]{0,40}» 이 화면에 그대로 보였다
     .replace(/\\s\*/g, ' ').replace(/\\s\+/g, ' ').replace(/\\s/g, ' ')
-    .replace(/\\d\+/g, 'N').replace(/\\w/g, '…').replace(/\[\\s\\S\]\{\d+,\d+\}/g, ' … ')
+    .replace(/\\d\+/g, 'N').replace(/\\w/g, '…')
     .replace(/\.\{\d+,\d+\}/g, ' … ').replace(/\\-/g, '-')
     .replace(/\s{2,}/g, ' ').trim();
 }
