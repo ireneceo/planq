@@ -622,7 +622,7 @@ async function onReplySent({ businessId, toEmails }) {
     restored += await restoreThreadsForRule(businessId, r.id, r.verdict);
   }
   const removed = await MailSenderRule.destroy({ where: { id: targets.map((r) => r.id) } });
-  return { removed, restored };
+  return { removed, restored, rules: targets.map((r) => ({ id: r.id, pattern: r.pattern, pattern_type: r.pattern_type, verdict: r.verdict, source: r.source || null })) };
 }
 
 module.exports = {

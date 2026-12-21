@@ -917,12 +917,13 @@ async function learnFromMarkSafe(businessId, threadId, userId, verdict, admin = 
     const sender = await lastInboundSender(businessId, threadId);
     if (!sender?.email) return null;
     const r = await require('../services/mailSenderRules').learnFromMark({ businessId, fromEmail: sender.email, userId, verdict });
+    if (!admin) return null;   // 멤버에게는 «한 번 더 옮기면 물어볼게요» 도 내지 않는다(물을 수 없다 — Fable 비차단 N1)
     return {
       email: sender.email, verdict, threshold: r.threshold,
       progress: r.learned ? r.threshold : (r.progress || 0),
       learned: !!r.learned, rule_id: r.rule?.id || null,
       moved: r.applied?.changed || 0,
-      ready: !!r.ready && admin, would_move: r.would_move || 0,
+      ready: !!r.ready, would_move: r.would_move || 0,
     };
   } catch (e) { console.warn('[mailSenderRules mark]', e.message); return null; }
 }

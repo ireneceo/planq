@@ -259,7 +259,8 @@ async function sendReply(actor, opts = {}) {
   try {
     const rules = require('../mailSenderRules');
     const removed = await rules.onReplySent({ businessId, toEmails: toList });
-    if (removed.removed > 0) console.log(`[mailSenderRules] 답장 발송 → 규칙 ${removed.removed}건 해제`);
+    // 누가 답장해서 어느 규칙이 풀렸는지 감사에 남긴다 — 규칙 지우기는 대표·관리자 몫이라(D71 C) 자동 해제의 흔적이 있어야 한다(Fable 비차단 N2)
+    if (removed.removed > 0) require('../auditService').createAuditLog({ userId: actor.id, businessId, action: 'mail_rule.auto_release_on_reply', targetType: 'email_thread', targetId: threadId, oldValue: { rules: removed.rules }, newValue: { removed: removed.removed, restored: removed.restored } });
   } catch (e) { console.warn('[mailSenderRules reply]', e.message); }
 
   // 답변 업무(services/mailReplyTask) — 담당자가 답장하면 완료 · 남이 답했으면 댓글. 임시 답변은 건드리지 않는다.

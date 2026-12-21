@@ -78,7 +78,8 @@ interface Props {
     onCompose: (email: string) => void;
     onSaveClient: (email: string, name?: string | null) => void;
     onViewClient?: (clientId: number) => void;
-    onBlock: (email: string) => void;
+    /** 스팸 규칙 만들기 — 대표·관리자만(D71 C). 없으면 주소 메뉴에 항목이 안 나온다 */
+    onBlock?: (email: string) => void;
   };
   /** 이 메일에 이미 붙은 고객 — 있으면 주소 메뉴가 «고객 추가» 대신 «고객 보기» */
   linkedClientId?: number | null;

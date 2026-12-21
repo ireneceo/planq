@@ -31,6 +31,7 @@ import DetailFallback from '../../components/Common/DetailFallback';
 import type { DetailStatus } from '../../hooks/useDetailResource';
 import { findOtherWorkspaceOf } from '../../utils/workspaceMatch';
 import { PanelGridLayout, CollapsibleSidebar, SidebarBackdrop, Panel } from '../../components/Layout/PanelLayout';
+import { actsAsPlatformAdmin } from '../../utils/platformRole';
 import { useAuth, apiFetch } from '../../contexts/AuthContext';
 import MailImpersonationNote from './MailImpersonationNote';
 import { useTimeFormat } from '../../hooks/useTimeFormat';
@@ -2096,6 +2097,7 @@ const MailPage: React.FC = () => {
   const detailIdRef = useRef<number | null>(null);
   detailIdRef.current = detail?.id ?? null;
 
+  const canMakeRules = user?.business_role === 'owner' || user?.business_role === 'admin' || actsAsPlatformAdmin(user);
   const clientAdd = useMailClientAdd(businessId, (id) => { void loadDetail(id); }); const clientAddOpenRef = useRef(clientAdd.open); clientAddOpenRef.current = clientAdd.open;
   const addressActions = React.useMemo(() => ({
     onViewMail: (email: string) => {
@@ -2123,16 +2125,17 @@ const MailPage: React.FC = () => {
       clientAddOpenRef.current(email, name || null, detailIdRef.current);
     },
     onViewClient: openClientTab,
-    onBlock: async (email: string) => {
+    // 주소를 스팸 규칙으로 = 규칙 만들기 — 대표·관리자만(D71 C · 서버 mail-rules POST 와 같은 선). 아니면 항목을 넘기지 않는다
+    onBlock: canMakeRules ? async (email: string) => {
       if (!businessId) return;
       const r = await apiFetch(`/api/businesses/${businessId}/mail-rules`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ pattern: email, verdict: 'spam', source: 'manual' }),
       });
       if (r.ok) await loadList({ silent: true });
-    },
+    } : undefined,
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), [businessId]);
+  }), [businessId, canMakeRules]);
   // 상대 이름 — peerEmail 과 같은 사람의 메일 헤더 이름(드로어 이름 칸 기본값)
   const peerName = useMemo(() => {
     if (!detail || !peerEmail) return null;
