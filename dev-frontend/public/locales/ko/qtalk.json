@@ -300,7 +300,10 @@
       "delete": "삭제",
       "promoteToSale": "상담으로 보내기",
       "promotedToSale": "상담으로 보냄",
-      "forward": "전달"
+      "forward": "전달",
+      "copied": "복사됨",
+      "copyFailed": "복사하지 못했어요 — 글을 길게 눌러 직접 선택해 주세요",
+      "copiedLive": "메시지를 복사했어요"
     },
     "pinned": {
       "count_one": "고정 {{count}}개",
@@ -312,7 +315,12 @@
       "count_other": "{{count}}개 선택됨",
       "copy": "복사",
       "delete": "삭제",
-      "cancel": "취소"
+      "cancel": "취소",
+      "copied_one": "{{count}}개 복사됨",
+      "copied_other": "{{count}}개 복사됨",
+      "copiedLive_one": "{{count}}개 메시지를 복사했어요",
+      "copiedLive_other": "{{count}}개 메시지를 복사했어요",
+      "copyFailed": "복사하지 못했어요"
     },
     "confirmDelete": {
       "title": "메시지를 삭제할까요?",

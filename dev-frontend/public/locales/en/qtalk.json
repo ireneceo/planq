@@ -371,7 +371,10 @@
       "delete": "Delete",
       "promoteToSale": "Send to Consultations",
       "promotedToSale": "Sent to Consultations",
-      "forward": "Forward"
+      "forward": "Forward",
+      "copied": "Copied",
+      "copyFailed": "Couldn't copy — press and hold the text to select it",
+      "copiedLive": "Message copied"
     },
     "pinned": {
       "count_one": "{{count}} pinned",
@@ -383,7 +386,12 @@
       "count_other": "{{count}} selected",
       "copy": "Copy",
       "delete": "Delete",
-      "cancel": "Cancel"
+      "cancel": "Cancel",
+      "copied_one": "{{count}} copied",
+      "copied_other": "{{count}} copied",
+      "copiedLive_one": "Copied {{count}} message",
+      "copiedLive_other": "Copied {{count}} messages",
+      "copyFailed": "Couldn't copy"
     },
     "confirmDelete": {
       "title": "Delete this message?",

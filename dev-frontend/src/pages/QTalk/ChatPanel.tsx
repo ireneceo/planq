@@ -79,7 +79,8 @@ import { registerViewing } from '../../services/socket';
 import { useTypingSender, useConversationTyping, TypingIndicator } from './ChatTyping';
 import { SystemLineRow, UnreadDivider, DateDividerRow, dayKeyOf, dayOffsetOf } from './chatLines';   // 가운데 한 줄들 — 시스템 안내줄·«여기까지 읽음»
 import { useSecretSendGuard } from './useSecretSendGuard';
-import { useBand2Collapse, Band2ToggleBtn, band2Css } from './ChatBand2Toggle';   // 밴드2 접기(한 줄)   // 보내기 전 «비밀번호·키처럼 보여요» 안내(막지 않음)
+import { useBand2Collapse, Band2ToggleBtn, band2Css } from './ChatBand2Toggle';
+import { useMessageCopy, CopyButtonContent, CopyIcon, CopyLiveRegion, copyBtnTone, copyFlashCss } from './messageCopy';   // 밴드2 접기(한 줄)   // 보내기 전 «비밀번호·키처럼 보여요» 안내(막지 않음)
 
 // 운영 #367 — 작성 중 메시지 초안의 저장 키. **사용자별로 갈라야 한다** — 한 브라우저를 둘이
 //   나눠 쓰면(공용 PC·로그아웃 후 재로그인) 앞사람이 쓰다 만 글이 뒷사람 입력칸에 그대로 떴다.
@@ -579,16 +580,9 @@ const ChatPanel: React.FC<Props> = ({
   const isOwnerOrAdmin = user?.business_role === 'owner' || actsAsPlatformAdmin(user);
   const canPinMessage = isOwnerOrAdmin; // 프로젝트 owner 도 가능하지만 UI 단순화 (backend 가 검사)
 
-  const handleCopyText = async (text: string) => {
-    try { await navigator.clipboard.writeText(text); }
-    catch {
-      const ta = document.createElement('textarea');
-      ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
-      document.body.appendChild(ta); ta.select();
-      try { document.execCommand('copy'); } catch { /* skip */ }
-      document.body.removeChild(ta);
-    }
-  };
+  // 복사 — 눌렀을 때 ✓·«복사됨»·줄 반짝으로 결과를 보인다(messageCopy.tsx · 2026-12-21)
+  const msgCopy = useMessageCopy();
+  const copyToneOf = (id: number): 'idle' | 'ok' | 'fail' => (msgCopy.state?.msgId === id ? (msgCopy.state.ok ? 'ok' : 'fail') : 'idle');
 
   const handleEditStart = (m: MockMessage) => {
     setEditingMsgId(m.id);
@@ -642,8 +636,7 @@ const ChatPanel: React.FC<Props> = ({
       .filter((m) => selectedMsgIds.has(m.id) && !m.is_deleted)
       .map((m) => `[${m.sender_name} ${formatGroupTime(m.created_at)}] ${m.body || (m.attachments?.length ? t('preview.attachments', { defaultValue: '[첨부 {{count}}개]', count: m.attachments.length }) : '')}`)
       .join('\n');
-    await handleCopyText(selected);
-    exitSelection();
+    await msgCopy.copyMany(selected, selectedMsgIds.size, t('chat.selection.copiedLive', { count: selectedMsgIds.size, defaultValue: '{{count}}개 메시지를 복사했어요' }), t('chat.selection.copyFailed', '복사하지 못했어요'), exitSelection);
   };
   const handleBulkDelete = async () => {
     if (!businessId || !activeConv) return;
@@ -1798,17 +1791,15 @@ const ChatPanel: React.FC<Props> = ({
       <ChatPinnedBar pinnedMessages={pinnedMessages} canPin={canPinMessage} onJump={scrollToMessage} onUnpin={handleTogglePinMsg} formatTime={formatGroupTime}
         team={activeConv.is_team && businessId && user ? { businessId: Number(businessId), conversationId: activeConv.id, myUserId: Number(user.id), canAnnounce: ['owner', 'admin'].includes(String(user.business_role)) || actsAsPlatformAdmin(user) } : null} />
 
+      <CopyLiveRegion text={msgCopy.live} />
       {/* 사이클 N+16-E — 묶음 선택 모드 액션 바 */}
       {selectionMode && (
         <SelectionBar>
           <SelectionCount>{t('chat.selection.count', { count: selectedMsgIds.size, defaultValue: `${selectedMsgIds.size}개 선택됨` })}</SelectionCount>
           <SelectionActions>
-            <SelectionBtn type="button" disabled={selectedMsgIds.size === 0} onClick={handleBulkCopy}>
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/>
-                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
-              </svg>
-              {t('chat.selection.copy', '복사')}
+            <SelectionBtn type="button" data-testid="chat-selection-copy" $tone={msgCopy.bulk ? (msgCopy.bulk.ok ? 'ok' : 'fail') : 'idle'} disabled={selectedMsgIds.size === 0} onClick={() => { if (!msgCopy.bulk) void handleBulkCopy(); }}>
+              <CopyIcon state={msgCopy.bulk ? (msgCopy.bulk.ok ? 'ok' : 'fail') : 'idle'} />
+              {msgCopy.bulk ? (msgCopy.bulk.ok ? t('chat.selection.copied', { count: msgCopy.bulk.count, defaultValue: '{{count}}개 복사됨' }) : t('chat.selection.copyFailed', '복사하지 못했어요')) : t('chat.selection.copy', '복사')}
             </SelectionBtn>
             {canForwardHere && <SelectionBtn type="button" data-testid="chat-selection-forward" disabled={!convMessages.some((m) => selectedMsgIds.has(m.id) && m.forwardable)} onClick={() => setForwardIds([...selectedMsgIds])}>
               <ForwardIcon />{t('chat.action.forward', '전달')}
@@ -1927,6 +1918,7 @@ const ChatPanel: React.FC<Props> = ({
             $continuation={continuation}
             $selected={selectionMode && isSelected}
             $flashing={isFlash}
+            $copyFlash={msgCopy.state?.msgId === m.id && msgCopy.state.ok}
             $pinned={isPinned}
             $mine={isMine}
             data-mine={isMine ? '1' : '0'}
@@ -2508,7 +2500,7 @@ const ChatPanel: React.FC<Props> = ({
             {/* 사이클 N+16-E — hover toolbar (Slack 패턴). 데스크탑 hover / 모바일 long-press 패턴은 추후 추가.
                 선택 모드 / 편집 모드 / 삭제된 메시지 / Cue 메시지는 toolbar 숨김. */}
             {!selectionMode && !isEditing && !isDeleted && m.sender_role !== 'cue' && (
-              <MessageToolbar $mine={isMine} $touchActive={activeToolbarMsgId === m.id || reactionPicker?.msgId === m.id} $pinnedOpen={reactionPicker?.msgId === m.id}>
+              <MessageToolbar $mine={isMine} $touchActive={activeToolbarMsgId === m.id || reactionPicker?.msgId === m.id || copyToneOf(m.id) !== 'idle'} $pinnedOpen={reactionPicker?.msgId === m.id || copyToneOf(m.id) !== 'idle'}>
                 {user && (
                   <ToolBarBtn type="button"
                     data-testid={`chat-reaction-open-${m.id}`}
@@ -2534,12 +2526,9 @@ const ChatPanel: React.FC<Props> = ({
                     <ReplyIcon />
                   </ToolBarBtn>
                 )}
-                <ToolBarBtn type="button" onClick={(e) => { e.stopPropagation(); handleCopyText(m.body || ''); }} title={t('chat.action.copy', '메시지 복사') as string} aria-label={t('chat.action.copy', '메시지 복사') as string}>
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/>
-                    <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
-                  </svg>
-                </ToolBarBtn>
+                {!!m.body?.trim() && <ToolBarBtn type="button" data-testid={`chat-copy-${m.id}`} $tone={copyToneOf(m.id)} onClick={(e) => { e.stopPropagation(); void msgCopy.copyOne(m.id, m.body || '', t('chat.action.copiedLive', '메시지를 복사했어요'), t('chat.action.copyFailed', '복사하지 못했어요 — 글을 길게 눌러 직접 선택해 주세요')); }} title={t('chat.action.copy', '메시지 복사') as string} aria-label={t('chat.action.copy', '메시지 복사') as string}>
+                  <CopyButtonContent state={copyToneOf(m.id)} />
+                </ToolBarBtn>}
                 {canPromoteConv && (
                   <ToolBarBtn type="button"
                     data-testid={`chat-promote-sale-${m.id}`}
@@ -3512,7 +3501,7 @@ const SkelMsgBubble = styled.div<{ $width: string; $mine?: boolean }>`
 
 // Hangouts/Slack 패턴 — 그룹 첫 메시지는 윗 마진 (그룹 간격), 연속(같은 발신자 + 5분 이내) 은
 // 이름·시간만 숨기고 말풍선끼리 살짝 띄운다 (2026-12-15 Irene «들러붙어 … 조금 떨어지게, 시간만 안 나오게»).
-const MessageItem = styled.div<{ $continuation?: boolean; $selected?: boolean; $flashing?: boolean; $pinned?: boolean; $clickable?: boolean; $mine?: boolean }>`
+const MessageItem = styled.div<{ $continuation?: boolean; $selected?: boolean; $flashing?: boolean; $copyFlash?: boolean; $pinned?: boolean; $clickable?: boolean; $mine?: boolean }>`
   position: relative;
   display: flex;
   /* 내 글은 오른쪽 — 선택 체크박스만 왼쪽에 남긴다(order) */
@@ -3546,6 +3535,7 @@ const MessageItem = styled.div<{ $continuation?: boolean; $selected?: boolean; $
     background: rgba(245, 158, 11, 0.18);
     transition: background 0.4s;
   `}
+  ${(p) => p.$copyFlash && copyFlashCss}
   /* ★ hover 로 여는 것은 **마우스 기기에서만** (2026-09-28 실측).
      폰은 탭하는 순간 :hover 가 켜진다 → 도구줄이 **손가락 바로 밑에** 나타나고, 이어지는 click 이
      메시지가 아니라 도구줄 버튼(복사·반응…)에 떨어졌다. Irene: "다른 메뉴랑 누르는게 겹쳐서 제대로
@@ -3779,7 +3769,8 @@ const MessageToolbar = styled.div.attrs({ className: 'pq-msg-toolbar' })<{ $touc
     & > button { width: 36px; height: 36px; }
   }
 `;
-const ToolBarBtn = styled.button<{ $active?: boolean }>`
+const ToolBarBtn = styled.button<{ $active?: boolean; $tone?: 'idle' | 'ok' | 'fail' }>`
+  position: relative;
   width: 28px;
   height: 28px;
   border: none;
@@ -3793,6 +3784,7 @@ const ToolBarBtn = styled.button<{ $active?: boolean }>`
   transition: background 0.15s, color 0.15s;
   &:hover { background: #F1F5F9; color: #0F172A; }
   &:focus-visible { outline: 2px solid #14B8A6; outline-offset: 1px; }
+  ${(p) => copyBtnTone(p.$tone || 'idle')}
 `;
 // 사이클 N+16-F — portal 렌더, fixed 좌표는 inline style 로 주입. 최상단 stacking.
 const ToolBarMore = styled.div`
@@ -3848,7 +3840,7 @@ const SelectionActions = styled.div`
   align-items: center;
   gap: 6px;
 `;
-const SelectionBtn = styled.button<{ $danger?: boolean }>`
+const SelectionBtn = styled.button<{ $danger?: boolean; $tone?: 'idle' | 'ok' | 'fail' }>`
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -3867,6 +3859,7 @@ const SelectionBtn = styled.button<{ $danger?: boolean }>`
     border-color: ${(p) => (p.$danger ? '#DC2626' : '#94A3B8')};
   }
   &:disabled { opacity: 0.4; cursor: not-allowed; }
+  ${(p) => copyBtnTone(p.$tone || 'idle')}
 `;
 const SelectionCancel = styled.button`
   height: 30px;

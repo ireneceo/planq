@@ -393,6 +393,8 @@ const SUITES = {
   cuehandoff: () => require('./canary-cue-handoff'),   // 2026-12-16 Cue 넘김 표시 — 직원 목록·상세엔 있고 고객 응답 원문엔 0 (LLM 0)
   // 메시지 [더보기] 반복 — 갱신 함수 안 e.currentTarget(null) 로 화면이 죽던 운영 크래시 (2026-10-05)
   chatmore: () => require('./canary-chat-more-menu'),
+  // 메시지 [복사] — ✓·«복사됨» 말꼬리·줄 반짝·실패 안내·여러 개 «N개 복사됨» (2026-12-21) · 대조군 CC_CONTROL=1
+  chatcopy: () => require('./canary-chat-copy'),
   // «모든 버튼 눌러보기» 순찰 — 화면 × 폰·태블릿·PC 웹 + 폰·아이패드 앱 흉내. 쓰기 요청은 전부 막는다(데이터 불변). 매일 밤 cron.
   patrol: () => require('./canary-button-patrol'),
   // 한 칸 + 옆 버튼 한 줄 «엔터 = 그 버튼» · 한글 조합 중 엔터 무시 · 키보드로 카드 열기 (2026-11-11)
