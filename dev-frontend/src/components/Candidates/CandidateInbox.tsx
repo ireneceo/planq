@@ -184,7 +184,7 @@ const CandidateInbox: React.FC<Props> = ({ businessId, myUserId, canSeeAll, memb
     ? t('candidate.bulk.mixedSources', { defaultValue: '같은 대화·메일·회의에서 나온 후보끼리만 합칠 수 있어요' }) as string
     : null;
 
-  const onBulkFinished = (kind: 'reject' | 'register', out: BulkOutcome) => {
+  const onBulkFinished = (kind: 'reject' | 'delete' | 'register', out: BulkOutcome) => {
     const gone = [...out.done, ...out.gone];
     setItems((prev) => (prev ? prev.filter((c) => !gone.includes(c.id)) : prev));
     setSelectedIds((prev) => prev.filter((id) => !gone.includes(id)));
@@ -192,7 +192,9 @@ const CandidateInbox: React.FC<Props> = ({ businessId, myUserId, canSeeAll, memb
     if (out.failed.length) {
       say('err', t('candidate.bulk.partialFail', { done: out.done.length, failed: out.failed.length, defaultValue: '{{done}}개 처리 · {{failed}}개는 처리하지 못했어요(선택에 남겨 뒀어요)' }) as string);
     } else {
-      say('ok', kind === 'reject'
+      say('ok', kind === 'delete'
+        ? t('candidate.bulk.quickDeleted', { count: out.done.length, defaultValue: '{{count}}개를 삭제했어요' }) as string
+        : kind === 'reject'
         ? t('candidate.bulk.rejected', { count: out.done.length, defaultValue: '{{count}}개를 버렸어요' }) as string
         : t('candidate.bulk.registered', { count: out.done.length, defaultValue: '{{count}}개를 업무로 등록했어요' }) as string);
     }

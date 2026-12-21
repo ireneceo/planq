@@ -27,7 +27,7 @@ interface Props {
   selected: InboxCandidate[];
   members: CandidateMember[];
   /** 처리 끝 — 처리된 id(빼기)·사라진 id(남이 먼저 처리)·실패 id(남김) */
-  onFinished: (kind: 'reject' | 'register', out: BulkOutcome) => void;
+  onFinished: (kind: 'reject' | 'delete' | 'register', out: BulkOutcome) => void;
 }
 
 const KEEP = -1;          // 후보에 적힌 대로
@@ -53,6 +53,7 @@ const CandidateBulkActions: React.FC<Props> = ({ selected, members, onFinished }
   const [busy, setBusy] = useState(false);
   const [reasonOpen, setReasonOpen] = useState(false);
   const [confirmReason, setConfirmReason] = useState<RejectReason | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [regOpen, setRegOpen] = useState(false);
   const [assignee, setAssignee] = useState<number>(KEEP);
   const [dateMode, setDateMode] = useState<'keep' | 'set'>('keep');
@@ -90,6 +91,17 @@ const CandidateBulkActions: React.FC<Props> = ({ selected, members, onFinished }
     try {
       const out = await runEach(selected.map((c) => c.id), 'reject', () => ({ reason }));
       onFinished('reject', out);
+    } finally { setBusy(false); }
+  };
+
+  // 휴지통 — 카드의 휴지통과 같은 처리(사유 «기타» 로 바로 버림)를 고른 후보 전부에. 여러 개라 확인창 한 번(2026-12-21 Irene «등록·버리기 옆에도 통합 버리기 휴지통»)
+  const doDelete = async () => {
+    setConfirmDelete(false);
+    if (busy) return;
+    setBusy(true);
+    try {
+      const out = await runEach(selected.map((c) => c.id), 'reject', () => ({ reason: 'other' }));
+      onFinished('delete', out);
     } finally { setBusy(false); }
   };
 
@@ -141,6 +153,24 @@ const CandidateBulkActions: React.FC<Props> = ({ selected, members, onFinished }
       <BarBtn type="button" data-testid="candidate-bulk-register" disabled={busy || !selected.length} onClick={openRegister}>
         {t('candidate.bulk.registerOpen', { defaultValue: '한꺼번에 등록' }) as string}
       </BarBtn>
+      <TrashBtn type="button" data-testid="candidate-bulk-delete" disabled={busy || !selected.length}
+        aria-label={t('candidate.bulk.quickDelete', { defaultValue: '고른 후보 한꺼번에 삭제' }) as string}
+        title={t('candidate.bulk.quickDelete', { defaultValue: '고른 후보 한꺼번에 삭제' }) as string}
+        onClick={() => setConfirmDelete(true)}>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <polyline points="3 6 5 6 21 6" /><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" /><path d="M10 11v6M14 11v6" /><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" />
+        </svg>
+      </TrashBtn>
+
+      <ConfirmDialog
+        isOpen={confirmDelete}
+        onClose={() => setConfirmDelete(false)}
+        onConfirm={doDelete}
+        variant="danger"
+        title={t('candidate.bulk.quickDeleteTitle', { count: selected.length, defaultValue: '후보 {{count}}개를 삭제할까요?' }) as string}
+        message={t('candidate.bulk.quickDeleteMessage', { defaultValue: '사유를 묻지 않고 바로 버립니다.' }) as string}
+        confirmText={t('candidate.bulk.quickDeleteConfirm', { count: selected.length, defaultValue: '{{count}}개 삭제' }) as string}
+      />
 
       <ConfirmDialog
         isOpen={!!confirmReason}
@@ -214,6 +244,14 @@ const BarBtn = styled.button`
   color: #334155; font-size: 0.75rem; font-weight: 600; cursor: pointer;
   &:hover:not(:disabled) { background: #F8FAFC; } &:disabled { opacity: 0.5; cursor: not-allowed; }
   @media (max-width: 640px) { min-height: 44px; }
+`;
+// 카드 휴지통(TaskCandidateCard TrashBtn)과 같은 아이콘·색 — 높이는 같은 줄 버튼에 맞춰 늘린다(stretch), 테두리는 BarBtn 과 같게
+const TrashBtn = styled.button`
+  flex-shrink: 0; width: 30px; align-self: stretch; min-height: 28px; padding: 0; display: inline-flex; align-items: center; justify-content: center;
+  background: #FFF; border: 1px solid #CBD5E1; border-radius: 6px; color: #94A3B8; cursor: pointer;
+  &:hover:not(:disabled) { color: #EF4444; background: #FEF2F2; border-color: #FECACA; }
+  &:disabled { opacity: 0.5; cursor: not-allowed; }
+  @media (max-width: 640px) { width: 44px; height: 44px; }
 `;
 const ReasonWrap = styled.span`position: relative; display: inline-flex;`;
 const ReasonMenu = styled.div`
