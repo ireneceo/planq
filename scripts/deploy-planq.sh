@@ -791,6 +791,9 @@ sync_database() {
   # 2026-12-15 가입 설문 + 첫 결제 20%(docs/marketing/SIGNUP_SURVEY_OFFER_DESIGN.md §9) — signup_surveys 표. 멱등.
   #   ★ 순서: PM2 reload 보다 먼저 — 첫 체크아웃 청구 내역이 이 표를 읽으므로 없으면 체크아웃 500.
   prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-signup-survey.js 2>&1 | tail -4"
+  # 2026-12-21 세팅 초안(docs/WORKSPACE_SETUP_DRAFT_DESIGN.md §3) — workspace_setup_runs·items·template_picks 표 + businesses.setup_prompt
+  #   + task_templates·document_templates.seed_key. 멱등. ★ 순서: PM2 reload 보다 먼저 — Business·틀 모델이 이 칸을 SELECT 한다.
+  prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-setup-draft.js 2>&1 | tail -6"
   # 2026-12-09 해외 워크스페이스 청구서 기본값(services/invoiceDefaults · Fable 설계) — businesses.invoice_defaults_set_at + 이미 손댄 곳 표시. 멱등.
   #   ★ 순서: PM2 reload 보다 먼저 — Business 모델이 이 칸을 SELECT 하므로 없으면 워크스페이스 조회 전부 500.
   prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-invoice-defaults-set-at.js 2>&1 | tail -4"
@@ -951,6 +954,8 @@ sync_database() {
   # 2026-10-15 직원 계약서 템플릿 3종 × ko/en(급여 설계 P0) — 시스템 템플릿 시드(kind+is_system+name upsert, 매 배포 안전).
   #   이 시드는 여태 배포 슬롯에 없었다 — 운영 템플릿이 dev 와 갈라지지 않게 매 배포 맞춘다(docs/PAYROLL_DESIGN.md §3.10).
   prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/seed-document-templates.js 2>&1 | tail -3"
+  # 2026-12-21 세팅 초안 틀 15·양식 3 + 기존 시스템 틀·양식에 seed_key(이름으로 찾음) — seed_key upsert, 매 배포 안전. 위 시드 뒤.
+  prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/seed-setup-templates.js 2>&1 | tail -4"
   # 2026-12-21 도움말(Q위키) 새 글 — 운영에 없는 slug 만 넣는다(있는 글·카테고리 불변 · 재임베딩 없음 · 멱등).
   #   맥 앱 카드 [지우는 법] 이 가리키는 mac-app-switch 가 운영 DB 에 없어 «도움말을 찾을 수 없음» 이었다(시드가 손 단계였다).
   #   있는 글 내용 갱신은 종전대로 손으로 전체 실행(docs/Q_WIKI_MAINTENANCE.md). 실패해도 배포는 계속 — 경고만.

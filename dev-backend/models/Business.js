@@ -370,6 +370,9 @@ Business.init({
   //   «공개인가» 판정은 services/workspacePage.isPubliclyListed **한 술어**(이 칸을 다른 곳에서 직접 읽어 판정하지 않는다).
   //   off(기본) · pending(공개 신청, PlanQ 승인 대기) · public · blocked(PlanQ 가 내림 — 주인이 다시 못 켠다)
   public_page_status: { type: DataTypes.ENUM('off', 'pending', 'public', 'blocked'), allowNull: false, defaultValue: 'off' },
+  // 세팅 초안 첫 화면(2026-12-21 · docs/WORKSPACE_SETUP_DRAFT_DESIGN.md §3-4) — NULL = 옛 워크스페이스(첫 화면 없음).
+  //   createWorkspace 가 'pending' 으로 만든다 · 적용 done · «나중에» skipped. 쓰는 문은 services/setupDraft 하나.
+  setup_prompt: { type: DataTypes.ENUM('pending', 'done', 'skipped'), allowNull: true },
   public_category: { type: DataTypes.STRING(32), allowNull: true },
   public_region: { type: DataTypes.STRING(32), allowNull: true },
   public_published_at: { type: DataTypes.DATE, allowNull: true },

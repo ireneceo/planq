@@ -71,7 +71,9 @@ router.get('/templates', authenticateToken, async (req, res, next) => {
       where,
       order: [['is_system', 'DESC'], ['usage_count', 'DESC'], ['name', 'ASC']],
     });
-    return successResponse(res, list.map(t => t.toJSON()));
+    // 세팅 초안의 추천 표시를 맨 앞으로(2026-12-21 · services/setupDraft.orderByPicks)
+    const ordered = Number.isFinite(businessId) ? await require('../services/setupDraft').orderByPicks(businessId, 'document', list.map(t => t.toJSON())) : list.map(t => t.toJSON());
+    return successResponse(res, ordered);
   } catch (e) { next(e); }
 });
 

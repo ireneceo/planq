@@ -71,11 +71,12 @@
 - 왜 묻나: 배포 절차를 바꾸는 결정(연결) 또는 검사 장치를 없애는 결정(지움).
 - 답이 오면: ① 연결 → deploy-planq.sh 의 sync-database 뒤 «운영에만 있는 컬럼·운영에 없는 모델 컬럼» 경고 한 줄(배포는 안 막음) · ② 지움 → git rm + projects.json gateFiles 에서 뺌.
 
-### 답 기다림: 워크스페이스 세팅 초안 — 기술 설계·틀/양식 내용 승인 (방 e26743cc · 2026-12-21 · [Opus] 기술 설계 · 코드 변경 0)
-- Irene 12-21 «권고대로 ①가 ②가 ③가 · 기술 설계와 틀·양식 초안 시작» → `docs/WORKSPACE_SETUP_DRAFT_DESIGN.md`(새 표 3·businesses.setup_prompt·seed_key · routes/setup_draft.js 6문 · /setup 4장 · 새 업무 틀 15·문서 양식 3 내용).
-- 조사로 바뀐 것: 기본 역할 7개 이미 자동 → 맞춰 보기 · 급여 권한 이미 좁음 → 권한 제안은 재무(member_defaults.qbill=none) 하나 · 메일 양식 글 저장 기능 없음 → 1단계에서 뺌 · 영어 견적·청구 양식 없음 · 시스템 틀 9개(10 아님).
-- 답이 오면: 마이그레이션·seed → services/setupDraft + 묶음 파일 → 라우트 → /setup 화면 → 검산 5사례 골든 시험 → build·가드 → Fable gate(권한·되돌리기).
-- 이전 결정(매칭): 혼자+업종 5 깊게 · 2~5명 역할만 · 재무 좁히기 미리 체크.
+### 진행 중: 워크스페이스 세팅 초안 — [단계 1/2 서버 끝] 다음: 2/2 화면 (방 e26743cc · 2026-12-21 · [Opus])
+- Irene 12-21 «권고대로 진행» (세무 일정·수임 계약서 조항만 업계 감각으로 한 번 봐 주세요). 설계 `docs/WORKSPACE_SETUP_DRAFT_DESIGN.md`.
+- 1/2 서버(이 방): 새 표 3 + businesses.setup_prompt + 틀 seed_key(`migrate-setup-draft.js` 멱등) · 틀 15·양식 3(`seed-setup-templates.js`) · 묶음 `config/setupBundles` · 계산·적용·되돌리기 `services/setupDraft` · API `routes/setup_draft.js`(GET /setup · preview · apply · runs/:id/revert · PUT prompt — 대표·관리자, 권한·모듈 줄은 대표만) · 새 워크스페이스 setup_prompt=pending · 틀·양식 목록 추천 맨 앞 · 배포 슬롯 2줄.
+- 검증: `node dev-backend/scripts/check-setup-draft.js` 46/46(골든 5사례 · 두 번 적용 중복 0 · 되돌리기 쓰인 역할 남김 · 관리자 skipped_not_owner · 멤버·남의 곳 403 · 모르는 열쇠 무시) · 가드 98/99.
+- 2/2 화면(다음 방): /setup 4장 · ModeGate(owner ∧ pending) · i18n setup ko/en · 가입 설문 창 조건 · 설정 되돌리기 줄 · 여러 명 초대(기존 invite + ConfirmDialog) · build · 3폭 · 그 뒤 Fable gate 1회(권한 줄·되돌리기·apply 화이트리스트 — 이 사안 3번째 호출).
+- 업계 확인 대상(Irene 이 보기로 함): 틀 task.tax_monthly 원천세 10일 · 양식 doc.engagement_contract_ko 7조.
 ### ✅ 배포 게이트 실패 고침 — 감사 보관 스탬프 (방 d418acf6 · 2026-12-21 · [Opus] · Fable 안 씀 — 스크립트 한 곳 감사 입구 교체)
 - ✅ (이전) 답 기다림: 실패 뒤 까닭 확인하고 «배포» 다시 누르기 — Irene «권고대로» (방 79537f45 · 2026-12-21 · 읽기 확인만): 다시 배포는 이미 끝나 있음 — 03:33Z Irene 배포 버튼 · HEAD b0a3bf5cd(고친 5c579c9be 포함) · exit 0 · «Deployment Complete (781s)» · 운영 내부·외부 health OK. 그 뒤 커밋 256fd0517·107013b56(메일 설정 권한)·설계 문서는 다음 배포 때.
 - 원인: `dev-backend/scripts/set-app-download-url.js`(f22207678)가 `AuditLog.create` 직접 호출 → retain_until 빠진 행 2건 → health [retention] FAIL. PDF 시간 초과는 다른 방 크롬 시험(메모리 자리 planq-chrome) 중 일시 현상(44회 배포 중 1회 · 다시 재면 2.1초).

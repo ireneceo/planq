@@ -569,7 +569,8 @@
       "attendance_ot_early",
       "messenger_alerts_enabled",
       "messenger_alerts_enabled_by",
-      "messenger_alerts_enabled_at"
+      "messenger_alerts_enabled_at",
+      "setup_prompt"
     ],
     "calendar_categories": [
       "id",
@@ -1240,7 +1241,8 @@
       "created_at",
       "updated_at",
       "vlevel",
-      "target_member_ids"
+      "target_member_ids",
+      "seed_key"
     ],
     "documents": [
       "id",
@@ -3941,7 +3943,8 @@
       "updated_at",
       "embedding",
       "workstreams",
-      "source_project_id"
+      "source_project_id",
+      "seed_key"
     ],
     "task_user_hours": [
       "id",
@@ -4390,6 +4393,43 @@
       "created_by",
       "created_at",
       "updated_at"
+    ],
+    "workspace_setup_runs": [
+      "id",
+      "business_id",
+      "user_id",
+      "bundle_version",
+      "answers",
+      "preview_count",
+      "applied_count",
+      "status",
+      "reverted_at",
+      "created_at",
+      "updated_at"
+    ],
+    "workspace_setup_items": [
+      "id",
+      "run_id",
+      "business_id",
+      "item_key",
+      "kind",
+      "outcome",
+      "target_id",
+      "renamed",
+      "before_value",
+      "after_value",
+      "reverted",
+      "created_at",
+      "updated_at"
+    ],
+    "workspace_template_picks": [
+      "id",
+      "business_id",
+      "template_type",
+      "template_id",
+      "source",
+      "sort_order",
+      "created_at"
     ]
   }
 }

@@ -70,7 +70,8 @@ router.get('/', authenticateToken, async (req, res, next) => {
       order: [['is_system', 'DESC'], ['usage_count', 'DESC'], ['created_at', 'DESC']],
     });
 
-    return successResponse(res, templates.map(t => t.toJSON()));
+    // 세팅 초안의 추천 표시를 맨 앞으로(2026-12-21 · services/setupDraft.orderByPicks)
+    return successResponse(res, await require('../services/setupDraft').orderByPicks(businessId, 'task', templates.map(t => t.toJSON())));
   } catch (err) { next(err); }
 });
 

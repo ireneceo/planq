@@ -131,6 +131,10 @@ const Payment = require('./Payment');
 const ReferralCode = require('./ReferralCode');
 const Referral = require('./Referral');
 const SignupSurvey = require('./SignupSurvey');
+// 세팅 초안(2026-12-21 · docs/WORKSPACE_SETUP_DRAFT_DESIGN.md) — 쓰는 문은 services/setupDraft.js 하나
+const WorkspaceSetupRun = require('./WorkspaceSetupRun');
+const WorkspaceSetupItem = require('./WorkspaceSetupItem');
+const WorkspaceTemplatePick = require('./WorkspaceTemplatePick');
 const BillEvent = require('./BillEvent');
 const OverheadItem = require('./OverheadItem');
 const ProjectExpense = require('./ProjectExpense');
@@ -725,6 +729,11 @@ TaskOutputKind.hasMany(TaskOutputKindLink, { as: 'links', foreignKey: 'output_ki
 // MemberRole — 역할 사전(docs/MEMBER_ROLES_DESIGN.md). 새 워크스페이스는 만들 때 공통 기본 세트를 받는다.
 //   ★ 생성 문이 셋(가입·두 번째 워크스페이스·OAuth)이라 훅 한 곳에서 시드한다. 같은 트랜잭션에 묶는다.
 MemberRole.belongsTo(Business, { foreignKey: 'business_id', onDelete: 'CASCADE' });
+// 세팅 초안 — 워크스페이스가 지워지면 같이 지운다(설정 기록일 뿐)
+WorkspaceSetupRun.belongsTo(Business, { foreignKey: 'business_id', onDelete: 'CASCADE' });
+WorkspaceSetupItem.belongsTo(WorkspaceSetupRun, { foreignKey: 'run_id', as: 'run', onDelete: 'CASCADE' });
+WorkspaceSetupRun.hasMany(WorkspaceSetupItem, { foreignKey: 'run_id', as: 'items' });
+WorkspaceTemplatePick.belongsTo(Business, { foreignKey: 'business_id', onDelete: 'CASCADE' });
 // 워크스페이스 참여 신청(docs/SIGNUP_START_JOIN_DESIGN.md §5)
 WorkspaceJoinRequest.belongsTo(Business, { foreignKey: 'business_id', onDelete: 'CASCADE' });
 WorkspaceJoinRequest.belongsTo(User, { foreignKey: 'user_id', as: 'requester', onDelete: 'CASCADE' });
@@ -772,6 +781,7 @@ require('../services/taskBaton/hooks').register({ Task });
 
 module.exports = {
   ReferralCode, Referral, SignupSurvey,
+  WorkspaceSetupRun, WorkspaceSetupItem, WorkspaceTemplatePick,
   WorkEvent,
   PayrollPerson, EmploymentContract, PayItem, ContractPayLine,
   PayrollRun, PayrollEntry, PayrollEntryLine, PayrollStatusHistory,

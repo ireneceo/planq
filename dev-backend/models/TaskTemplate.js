@@ -27,6 +27,8 @@ TaskTemplate.init({
     defaultValue: false,
     comment: '워크스페이스 기본 템플릿 (자동 추천)',
   },
+  // 시스템 틀을 이름이 아니라 열쇠로 찾는다(세팅 초안 묶음 · scripts/seed-setup-templates.js). 워크스페이스 틀은 NULL.
+  seed_key: { type: DataTypes.STRING(60), allowNull: true },  // 유일 색인은 아래 indexes(migrate-setup-draft 와 같은 이름)
   is_system: {
     type: DataTypes.BOOLEAN,
     defaultValue: false,
@@ -70,6 +72,7 @@ TaskTemplate.init({
   indexes: [
     { fields: ['business_id', 'category'] },
     { fields: ['is_system'] },
+    { unique: true, fields: ['seed_key'], name: 'task_templates_seed_key_unique' },
   ],
 });
 

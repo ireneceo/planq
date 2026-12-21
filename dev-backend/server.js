@@ -535,7 +535,8 @@ app.use('/api/businesses', require('./routes/member_permissions'));   // 멤버 
 app.use('/api/businesses', require('./routes/join_admin'));   // 참여 신청 승인·참여 설정 (docs/SIGNUP_START_JOIN_DESIGN.md) — 꼬리 경로만, businesses.js 보다 앞
 app.use('/api/businesses', require('./routes/approvers'));   // 결재자 지정(docs/APPROVERS_DESIGN.md) — 꼬리 경로만, businesses.js 보다 앞
 app.use('/api/me/brands', require('./routes/brands').myBrands);            // 개인 브랜드(내 명함용, 본인 것만)
-app.use('/api/businesses', require('./routes/workspace_deletion').deleteRouter);   // 워크스페이스 삭제 (2026-10-29) — «/:id/delete»·«/:id/deletion-preflight» 꼬리만, businesses.js 보다 앞
+app.use('/api/businesses', require('./routes/workspace_deletion').deleteRouter);
+app.use('/api/businesses', require('./routes/setup_draft'));   // 세팅 초안 (2026-12-21, docs/WORKSPACE_SETUP_DRAFT_DESIGN.md) — «/:businessId/setup…» 꼬리만, businesses.js 보다 앞   // 워크스페이스 삭제 (2026-10-29) — «/:id/delete»·«/:id/deletion-preflight» 꼬리만, businesses.js 보다 앞
 app.use('/api/businesses', require('./routes/businesses'));
 // KNOWLEDGE_LOOP 축1 — Cue 워크스페이스 지식 카드
 app.use('/api/businesses', require('./routes/cue_knowledge'));
