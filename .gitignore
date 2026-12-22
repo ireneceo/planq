@@ -60,3 +60,5 @@ store-assets/*.zip
 
 # nginx 설정 옛 사본(root 소유 · 점검 amxwo9ctp1a-5 로 git 에서 뺌)
 /nginx-backups/
+# 이 서버에 넣은 도움말 판 기록(services/wikiSeedSync.js)
+dev-backend/.wiki-seed-applied.json

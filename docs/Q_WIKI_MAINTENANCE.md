@@ -84,8 +84,11 @@ node dev-backend/scripts/wiki-coverage-check.js   # 갭 있으면 ⛔ + exit 1
 
 ### (c) 배포 연동 — seed 를 멱등 배포
 `seed-wiki-content.js` 는 slug upsert 멱등이므로 **배포 시 자동 실행 안전**. deploy 후 1회 실행으로 dev 에서 갱신한 위키가 운영에 반영된다.
-- 운영 반영: `ssh …prod "cd /opt/planq/backend && node seed-wiki-content.js"` (setup-wiki-schema.js 는 스키마 변경 시에만).
-- ★ 2026-12-21 배포가 `seed-wiki-content.js --missing-only` 를 매번 돈다 — **운영에 없는 새 글만** 들어간다(있는 글·카테고리 불변 · 재임베딩 없음). 맥 앱 카드가 가리킨 `mac-app-switch` 가 운영에 없어 «찾을 수 없음» 이던 것. **있는 글 내용을 고쳤으면** 지금처럼 손으로 전체 실행(또는 `--only=slug`).
+- ★ 2026-12-22 부터 배포가 매번 `seed-wiki-content.js --sync` 를 돈다 — **없는 글은 넣고, 있는 글은 새 판으로 고친다**(바뀐 글만 다시 색인).
+  - 까닭: 그전엔 새 글만 저절로였고(12-21 `--missing-only`) 있는 글 고치기는 손 단계였다. 12-22 실측 운영 106편 중 **48편이 옛 판**(가장 오래된 것 10-09).
+  - **사람이 관리자 화면에서 고친 글은 덮지 않는다** — 지금 글이 «우리가 낸 적 있는 판»(`wiki-seed-baseline.json` ∪ 서버의 `.wiki-seed-applied.json`)일 때만 바꾼다. 아니면 배포 로그에 이름만 나온다. 덮으려면 `--only=<slug>`.
+  - 건드리지 않음: 발행 여부 · 공개 범위 · 인사이트 발행 칸 · 카테고리 이름. 이것을 바꿨으면 `--only=<slug>` / `--categories-only` 를 손으로.
+  - 미리보기(쓰기 0): `node seed-wiki-content.js --sync --dry` · 검사: `node scripts/check-wiki-sync.js`(개발 DB).
 
 ### (d) 수요 기반 자동 초안 (기존 KNOWLEDGE_LOOP)
 개발 게이트(a)가 **공급측**(우리가 아는 기능)이라면, 질문 클러스터링은 **수요측**(사용자가 실제 막히는 곳):
@@ -100,7 +103,7 @@ node dev-backend/scripts/wiki-coverage-check.js   # 갭 있으면 ⛔ + exit 1
 1. **기능 개발 중**: seed-wiki-content.js 에 아티클 추가/갱신 (§2 표준).
 2. **/개발완료**: `wiki-coverage-check.js` 통과 확인(⛔ 0).
 3. **dev 반영**: `node seed-wiki-content.js` → 위키 즉시 갱신(멱등).
-4. **/배포 후**: 운영에서 `node seed-wiki-content.js` 1회 → 운영 위키 갱신.
+4. **/배포**: 저절로(`--sync`) — 손으로 할 것 없음.
 5. **월 1회**: 질문 클러스터 "제안됨" 검토 → 발행(수요 갭 보충).
 
 ---
@@ -132,6 +135,22 @@ node dev-backend/scripts/wiki-coverage-check.js   # 갭 있으면 ⛔ + exit 1
 
 ### 개발마다 (§4 에 추가)
 - 신규 how-to 성격 문서를 만들면 `BLOG_MAP` 에 등록 여부 판단 → 등록 시 인사이트에 자동 편입.
-- `/개발완료` 시 coverage-check 통과(인사이트+이중언어 포함) → 배포 후 운영 `node seed-wiki-content.js` 1회.
+- `/개발완료` 시 coverage-check 통과(인사이트+이중언어 포함). 있는 글을 새로 인사이트에 올릴 때만 배포 뒤 운영 `node seed-wiki-content.js --only=<slug>`.
 
 **이번 반영:** how-to 11 + insights 3 = 14건 발행(공개), 전량 ko/en. `/blog`→`/insights` URL 이전(GNB·푸터·상세·admin 힌트·redirect).
+
+---
+
+## 7. 화면 그림 — 매일 저절로 (2026-12-22)
+
+| 무엇 | 어디 |
+|---|---|
+| 찍을 화면 · 어느 글에 넣나 | `dev-backend/services/wikiShots.js` (`SHOTS` · `ARTICLE_SHOT`) |
+| 찍는 것 | `scripts/wiki-shots.js` — 데모 워크스페이스(온무늬)를 ko/en 으로. 랜딩 «기능 소개» 5장(`screenshots/features/q-*.webp`)도 같이 |
+| 언제 | 개발서버 cron 매일 **05:00 UTC(한국 14:00)** `scripts/wiki-shots-daily.sh` — 화면 코드가 그대로면 안 찍는다 |
+| 바꾸는 기준 | 넓이의 2% 넘게 달라진 그림만 바꾸고 그 파일만 커밋 → **그날 밤 정기 배포(또는 다음 배포)에 실림** |
+| 못 찍었을 때 | 옛 그림을 그대로 둔다(빈 화면·덮은 창·다른 화면은 버림) · `logs/patrol/wiki-shots.log` 에 `exit=1` — 개발시작 1-C 가 읽는다 |
+
+- 파일 이름이 그대로라 그림이 바뀌어도 글(DB)은 안 바뀐다. 새 글에 그림을 붙이려면 `ARTICLE_SHOT` 에 한 줄.
+- Q mail 은 데모에 연결된 메일 계정이 없어 빈 화면이라 넣지 않았다.
+- 영상은 여기 없다 — 기능 영상은 기능마다 한 번 만들어 올리는 구조(`docs/DEMO_VIDEO_DESIGN.md` §20·§21)이고 다시 만드는 길이 아직 없다.

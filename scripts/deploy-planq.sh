@@ -266,7 +266,7 @@ build_protect_list() {   # $1 = 저장소 안 하위 폴더(dev-backend|q-note) 
   local SUB="$1" OUTF
   OUTF=$(mktemp /tmp/planq-deploy-protect.XXXXXX)
   {
-    printf '%s\n' '.env' '.env.*' 'node_modules' 'uploads' '*.log' '.server.pid' '/.last-deployed-commit' '/.last-announced-commit' \
+    printf '%s\n' '.env' '.env.*' 'node_modules' 'uploads' '*.log' '.server.pid' '/.last-deployed-commit' '/.last-announced-commit' '/.wiki-seed-applied.json' \
       '/secrets/' '/backups/' '/.claude/' 'test-*.js' 'venv' '/data/' '*.db' '__pycache__' '*.pyc' \
       '/scripts/out/'
     (cd "$REPO" && git ls-files --others --ignored --exclude-standard --directory -- "$SUB" 2>/dev/null \
@@ -956,11 +956,11 @@ sync_database() {
   prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/seed-document-templates.js 2>&1 | tail -3"
   # 2026-12-21 세팅 초안 틀 15·양식 3 + 기존 시스템 틀·양식에 seed_key(이름으로 찾음) — seed_key upsert, 매 배포 안전. 위 시드 뒤.
   prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/seed-setup-templates.js 2>&1 | tail -4"
-  # 2026-12-21 도움말(Q위키) 새 글 — 운영에 없는 slug 만 넣는다(있는 글·카테고리 불변 · 재임베딩 없음 · 멱등).
-  #   맥 앱 카드 [지우는 법] 이 가리키는 mac-app-switch 가 운영 DB 에 없어 «도움말을 찾을 수 없음» 이었다(시드가 손 단계였다).
-  #   있는 글 내용 갱신은 종전대로 손으로 전체 실행(docs/Q_WIKI_MAINTENANCE.md). 실패해도 배포는 계속 — 경고만.
-  prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node seed-wiki-content.js --missing-only 2>&1 | grep -E 'article|seed 실패' | tail -2" \
-    || warn "도움말 새 글 넣기 실패 — 운영에서 cd $PROD_BE && node seed-wiki-content.js --missing-only 다시 실행"
+  # 도움말(Q위키) — 새 글을 넣고(2026-12-21) 있는 글도 새 판으로 고친다(2026-12-22 · --sync). 멱등 · 바뀐 글만 다시 색인.
+  #   종전엔 있는 글 고치기가 손 단계라 운영 106편 중 48편이 옛 판이었다(12-22 실측 · 가장 오래된 것 10-09).
+  #   관리자 화면에서 사람이 고친 글은 덮지 않고 이름만 알린다(services/wikiSeedSync.js). 실패해도 배포는 계속 — 경고만.
+  prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node seed-wiki-content.js --sync 2>&1 | grep -E '^article|도움말 갱신|seed 실패' | tail -6" \
+    || warn "도움말 갱신 실패 — 운영에서 cd $PROD_BE && node seed-wiki-content.js --sync 다시 실행"
   # 2026-09-21 랜딩 방문 집계 테이블 2개(CREATE IF NOT EXISTS · 재조회 검증). PM2 reload 전.
   prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-landing-visits.js 2>&1 | tail -3"
   # 2026-09-21 Sign in with Apple — oauth_connections.provider·ephemeral_tokens.kind ENUM 끝 append +

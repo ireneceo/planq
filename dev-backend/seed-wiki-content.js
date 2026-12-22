@@ -5,6 +5,7 @@ const { sequelize } = require('./config/database');
 const HelpCategory = require('./models/HelpCategory');
 const HelpArticle = require('./models/HelpArticle');
 const { indexArticle } = require('./services/wikiSearch');
+const WS = require('./services/wikiSeedSync');
 
 const t = (ko, en) => ({ ko, en });
 
@@ -2261,11 +2262,14 @@ async function run() {
   console.log('Connected. Seeding Q위키 콘텐츠...');
 
   // --missing-only — 운영에 없는 글(slug)만 새로 넣는다. 있는 글·카테고리는 손대지 않고 재임베딩도 안 한다.
-  //   배포가 매번 부른다(scripts/deploy-planq.sh) — 화면이 가리키는 새 도움말 글이 운영에 안 들어가 «찾을 수 없음» 이던 것
-  //   (2026-12-21 mac-app-switch · 운영 404) 을 막는다. 있는 글 내용 갱신은 종전대로 손으로 전체 실행.
-  const missingOnly = process.argv.includes('--missing-only');
+  // --sync — 없는 글 넣기 + 있는 글은 «우리가 낸 판» 그대로일 때만 새 판으로(사람이 고친 글은 안 덮음 · services/wikiSeedSync.js).
+  //   배포가 매번 부른다(scripts/deploy-planq.sh). --dry 를 붙이면 바꿀 글만 센다(쓰기 0).
+  const sync = process.argv.includes('--sync');
+  const dry = process.argv.includes('--dry');
+  if (dry && !sync) throw new Error('--dry 는 --sync 와 같이만 쓴다');
+  const missingOnly = sync || process.argv.includes('--missing-only');
   const catBySlug = {};
-  for (const c of CATEGORIES) {
+  for (const c of dry ? [] : CATEGORIES) {
     const [row] = await HelpCategory.findOrCreate({
       where: { slug: c.slug },
       defaults: {
@@ -2297,7 +2301,8 @@ async function run() {
   // --only=slug1,slug2 — 그 글만 업서트·임베딩(새 글 하나 넣을 때 전체 재임베딩 비용을 쓰지 않는다 · 2026-12-07)
   const onlyArg = (process.argv.find((x) => x.startsWith('--only=')) || '').slice(7);
   const only = onlyArg ? new Set(onlyArg.split(',').map((x) => x.trim()).filter(Boolean)) : null;
-  for (let i = 0; i < ARTICLES.length; i++) {
+  const applied = WS.readJson(WS.APPLIED);
+  for (let i = 0; i < (dry ? 0 : ARTICLES.length); i++) {
     const a = ARTICLES[i];
     if (only && !only.has(a.slug)) continue;
     const categoryId = catBySlug[a.cat];
@@ -2305,10 +2310,7 @@ async function run() {
     const blogCat = BLOG_MAP[a.slug] || null;
     const payload = {
       slug: a.slug, category_id: categoryId,
-      title_ko: a.title.ko, title_en: a.title.en,
-      summary_ko: a.summary.ko, summary_en: a.summary.en,
-      body_ko: a.body.map((b) => (b.type === 'image' ? { type: 'image', src: b.src_ko, caption_ko: b.caption_ko } : { type: b.type, text_ko: b.text_ko })),
-      body_en: a.body.map((b) => (b.type === 'image' ? { type: 'image', src: b.src_en, caption_en: b.caption_en } : { type: b.type, text_en: b.text_en })),
+      ...WS.contentOf(a),
       // 인사이트 발행분은 게스트에게도 보여야 하므로 public 강제 (그 외는 아티클 정의값 유지)
       visibility: blogCat ? 'public' : a.visibility,
       linked_route: a.linked_route || null,
@@ -2332,9 +2334,12 @@ async function run() {
     if (existing) { row = await existing.update(payload); }
     else { row = await HelpArticle.create(payload); }
     articleIds.push(row.id);
+    WS.remember(applied, a.slug, WS.fingerprint(payload));
     count++;
   }
   console.log(`article ${count}건 ${missingOnly ? '새로 넣음(없던 글만)' : '업서트'} (인사이트 발행 ${blogCount}건)`);
+
+  if (!dry) WS.saveApplied(applied);
 
   // 임베딩 인덱싱 (OPENAI_API_KEY 있을 때만 임베딩, 없으면 청크만)
   console.log('임베딩 인덱싱 중...');
@@ -2342,8 +2347,18 @@ async function run() {
     try { const r = await indexArticle(id); process.stdout.write(`#${id}:${r.chunks} `); }
     catch (e) { console.warn('index fail', id, e.message); }
   }
+  if (sync) {
+    if (dry) for (const c of await HelpCategory.findAll({ attributes: ['id', 'slug'] })) catBySlug[c.slug] = c.id;
+    const r = await WS.syncExisting(ARTICLES, catBySlug, { HelpArticle, indexArticle, dry });
+    console.log(`\n[도움말 갱신${dry ? ' 미리보기' : ''}] 고친 글 ${r.updated.length} · 자리만 ${r.meta.length} · 그대로 ${r.same} · 사람이 고쳐 둔 글(안 덮음) ${r.humanEdited.length}`);
+    if (r.updated.length) console.log(`[도움말 갱신] 고친 글: ${r.updated.join(' ')}`);
+    if (r.humanEdited.length) console.log(`[도움말 갱신] ⚠ 안 덮음: ${r.humanEdited.join(' ')} — 덮으려면 node seed-wiki-content.js --only=<slug>`);
+    if (r.indexFailed.length) console.log(`[도움말 갱신] ⚠ 검색 색인 실패(다음 실행이 다시): ${r.indexFailed.join(' ')}`);
+  }
   console.log('\n완료.');
   process.exit(0);
 }
 
-run().catch((err) => { console.error('seed 실패:', err); process.exit(1); });
+if (require.main === module) run().catch((err) => { console.error('seed 실패:', err); process.exit(1); });
+
+module.exports = { ARTICLES, BLOG_MAP, CATEGORIES };
