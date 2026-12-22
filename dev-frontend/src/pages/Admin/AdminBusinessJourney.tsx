@@ -114,7 +114,7 @@ export default function AdminBusinessJourney({ businessId }: { businessId: numbe
   );
 }
 
-const Section = styled.section`padding: 16px 20px; border-bottom: 1px solid #E2E8F0;`;
+const Section = styled.section`padding: 0 0 16px; border-bottom: 1px solid #E2E8F0;`;
 const SectionHead = styled.div`display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px;`;
 const SectionTitle = styled.h3`margin: 0; font-size: 0.8125rem; font-weight: 700; color: #0F172A; letter-spacing: -0.1px;`;
 const SupportLink = styled(ChromeLink)`font-size: 0.75rem; font-weight: 600; color: #0F766E; text-decoration: underline;`;

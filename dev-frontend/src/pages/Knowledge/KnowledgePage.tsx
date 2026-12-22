@@ -1820,12 +1820,6 @@ const KnowledgePage: React.FC<KnowledgePageProps> = ({ embedded = false, mode = 
                           }}
                           options={Object.entries(COL_TYPE_DEFAULT_LABEL).map(([v, l]) => ({ value: v, label: t(`colType.${v}`, { defaultValue: l }) }))} />
                       </CustomColTypeSel>
-                      <CustomColInput
-                        type={col.type === 'date' ? 'date' : col.type === 'number' ? 'number' : 'text'}
-                        placeholder={t('modal.colValuePh', '값') as string}
-                        value={String(draft.custom_values[col.id] || '')}
-                        onChange={e => setDraft(d => ({ ...d, custom_values: { ...d.custom_values, [col.id]: e.target.value } }))}
-                      />
                       <ShowInListToggle
                         type="button"
                         $on={col.show_in_list}
@@ -1844,6 +1838,12 @@ const KnowledgePage: React.FC<KnowledgePageProps> = ({ embedded = false, mode = 
                         delete vals[col.id];
                         setDraft(d => ({ ...d, custom_columns: cols, custom_values: vals }));
                       }}>×</RemoveColBtn>
+                      <CustomColInput $wide
+                        type={col.type === 'date' ? 'date' : col.type === 'number' ? 'number' : 'text'}
+                        placeholder={t('modal.colValuePh', '값') as string}
+                        value={String(draft.custom_values[col.id] || '')}
+                        onChange={e => setDraft(d => ({ ...d, custom_values: { ...d.custom_values, [col.id]: e.target.value } }))}
+                      />
                     </CustomColRow>
                   ))}
                   <AddColBtn type="button" onClick={() => {
@@ -2218,6 +2218,7 @@ const DrawerColValueRow = styled.div`
   display: flex; align-items: center; gap: 6px; min-width: 0; width: 100%;
   & > *:first-child { flex: 1 1 auto; min-width: 0; }
   & > *:not(:first-child) { flex-shrink: 0; }
+  input { max-width: none; flex: 1 1 auto; }
 `;
 
 /* --- 삭제된 항목 (#408) ---
@@ -2536,18 +2537,18 @@ const CatErrText = styled.span`font-size: 0.6875rem; color: #B91C1C;`;
 
 // 사용자 정의 항목 추가 (이름·타입·값·표시여부)
 const CustomColList = styled.div`display: flex; flex-direction: column; gap: 6px;`;
+// 상세(DrawerCustomRow)와 같은 두 줄 — 이름·형식·표시·× / 값. 한 줄 다섯 칸은 서랍 폭을 99px 넘었다(2026-12-22)
 const CustomColRow = styled.div`
-  display: grid; grid-template-columns: 1fr 130px 1fr 28px 24px;
-  gap: 6px; align-items: center;
-  @media (max-width: 640px) { grid-template-columns: 1fr 1fr; }
+  display: flex; flex-wrap: wrap; gap: 6px; align-items: center;
+  padding: 0 0 8px; border-bottom: 1px solid #F1F5F9;
 `;
-const CustomColInput = styled.input`
-  height: 32px; padding: 0 10px;
+const CustomColInput = styled.input<{ $wide?: boolean }>`
+  flex: ${p => (p.$wide ? '1 0 100%' : '1 1 120px')}; min-width: 0; box-sizing: border-box; height: 32px; padding: 0 10px;
   border: 1px solid #E2E8F0; border-radius: 6px;
   font-size: 0.75rem; color: #0F172A;
   &:focus { outline: none; border-color: #14B8A6; }
 `;
-const CustomColTypeSel = styled.div``;
+const CustomColTypeSel = styled.div`flex: 0 0 130px;`;
 const ShowInListToggle = styled.button<{ $on: boolean }>`
   width: 28px; height: 28px;
   display: inline-flex; align-items: center; justify-content: center;
@@ -2679,7 +2680,7 @@ const DrawerTitle = styled.div`
   overflow: hidden;
   text-overflow: ellipsis;
 `;
-const DrawerSections = styled.div`display: flex; flex-direction: column; gap: 20px; padding: 20px;`;
+const DrawerSections = styled.div`display: flex; flex-direction: column; gap: 20px;`; // 여백은 DetailDrawer.Body 가 준다
 const DrawerSection = styled.div`display: flex; flex-direction: column; gap: 8px;`;
 const SectionLabel = styled.div`
   font-size: 0.6875rem; font-weight: 700; color: #64748B;

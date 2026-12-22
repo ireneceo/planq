@@ -243,7 +243,7 @@ export default function AdminFollowupPage() {
               {draftError && <ErrorText>{t('followup.draftFailed', '초안을 불러오지 못했어요')}</ErrorText>}
             </HelpBlock>
           )}
-          {activeId && <JourneyWrap><AdminBusinessJourney businessId={activeId} /></JourneyWrap>}
+          {activeId && <AdminBusinessJourney businessId={activeId} />}
           <ThreadTitle>{t('followup.threadTitle', 'PlanQ 안내방 대화')}</ThreadTitle>
           <SupportThread room={room} roomError={roomError} />
         </DetailDrawer.Body>
@@ -293,7 +293,7 @@ const HumanBadge = styled.span`font-size: 0.6875rem; font-weight: 700; padding: 
 const Unread = styled.span`min-width: 20px; padding: 2px 6px; line-height: 1.45; border-radius: 10px; background: #F43F5E; color: #fff; font-size: 0.6875rem; font-weight: 700; display: inline-flex; align-items: center; justify-content: center;`;
 const More = styled.div`display: flex; justify-content: center; padding: 16px 0;`;
 const DrawerTitle = styled.div`font-size: 1rem; font-weight: 700; color: #0F172A;`;
-const HelpBlock = styled.div`padding: 16px 20px 4px; display: flex; flex-direction: column; gap: 8px;`;
+const HelpBlock = styled.div`display: flex; flex-direction: column; gap: 8px;`;
 const HelpTitle = styled.div`font-size: 0.75rem; font-weight: 700; color: #334155;`;
 const HelpBtn = styled.button<{ $sent: boolean }>`
   min-height: 32px; font-size: 0.75rem; font-weight: 700; padding: 4px 10px; border-radius: 8px; cursor: pointer;
@@ -301,5 +301,4 @@ const HelpBtn = styled.button<{ $sent: boolean }>`
   border: 1px solid ${(p) => (p.$sent ? '#E2E8F0' : '#99F6E4')};
   &:hover { border-color: #14B8A6; }
 `;
-const JourneyWrap = styled.div`padding: 0 20px;`;
-const ThreadTitle = styled.div`padding: 12px 20px 0; font-size: 0.75rem; font-weight: 700; color: #334155;`;
+const ThreadTitle = styled.div`font-size: 0.75rem; font-weight: 700; color: #334155;`;

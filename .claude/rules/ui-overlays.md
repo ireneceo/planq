@@ -163,7 +163,9 @@ useBodyScrollLock(open);                 // ★ **가운데 모달에만.** 우�
 
 우측 상세/편집 드로어는 **공통 프리미티브 `components/Common/DetailDrawer.tsx`** 를 사용한다. 기존 커스텀 드로어도 아래 반응형 CSS 를 반드시 적용.
 
-- **≥1025px:** **480px 고정** — 폭은 `DetailDrawer` 하나가 정한다. `width` prop 은 **없다**
+- **≥1025px:** **기본 480px · 사용자가 왼쪽 끝을 끌어 조절(360~1000)** — 폭은 `DetailDrawer` 하나가 정하고 **모든 공용 서랍이 같은 값 하나**(`hooks/useDrawerWidth` · localStorage `pq_drawer_width`)를 쓴다(2026-12-22 D77). `width` prop 은 **없다**.
+  업무 상세(`TaskDetailDrawer`)는 자기 값 `qtask_drawer_width` — 여는 화면은 `useTaskDrawerWidth()` 를 넘긴다(빈 함수를 넘기면 끌어도 저장이 안 된다). 회귀 `--suite drawerresize`
+- **본문 좌우 여백은 `DetailDrawer.Body` 가 준다(18 · 폰 14)** — 안의 구역이 또 `padding: … 20px` 을 주면 머리줄과 어긋난다(Q info·관리자 5곳 실측 38)
 - **641~1024px:** `width: min(560px, 90vw)`
 - **≤640px:** `width: 100vw` 풀스크린, border-left·box-shadow 제거, `padding-bottom: env(safe-area-inset-bottom)`
 

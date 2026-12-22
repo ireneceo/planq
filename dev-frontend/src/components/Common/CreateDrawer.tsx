@@ -35,6 +35,7 @@ export interface CreateDrawerProps {
    *  (Irene: "솔루션 우측패널들 가로 사이즈가 왜 달라? 다 똑같이 통일해야 하는 거 아니야?").
    *  `OVERLAY_DRAWER.default = 480` 토큰은 이미 "난립 → 480 수렴" 이라고 적혀 있었는데
    *  호출부 19곳이 그 토큰을 안 쓰고 제 숫자를 넘겼다 — 그래서 prop 자체를 없앴다.
+   *  2026-12-22 부터 사람이 왼쪽 끝을 끌어 바꾸고, 그 값도 모든 서랍이 하나를 나눠 쓴다.
    *  옛 호출부 호환으로 `wide` 를 받기만 하고 **쓰지 않는다**(넘겨도 폭이 안 바뀐다). */
   wide?: boolean;
   ariaLabel?: string;

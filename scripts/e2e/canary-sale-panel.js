@@ -35,7 +35,7 @@ async function panelInfo(page) {
     const footer = p.lastElementChild;
     const fr = footer ? footer.getBoundingClientRect() : null;
     const btns = footer ? [...footer.querySelectorAll('button')] : [];
-    const head = p.firstElementChild;
+    const head = p.querySelector(':scope > :not([data-testid="drawer-resize"])');
     return {
       width: Math.round(r.width),
       text: (p.innerText || ''),
@@ -166,11 +166,11 @@ async function run() {
     // ── ② 이름이 두 번 그려지지 않는다 ───────────────────────────
     const dupe = await page.evaluate((sel) => {
       const p = document.querySelector(sel);
-      const head = p.firstElementChild;
+      const head = p.querySelector(':scope > :not([data-testid="drawer-resize"])');
       const name = (head.innerText || '').trim().split('\n')[0].trim();
       if (!name || name === '—') return { name, count: 0, skip: true };
       // 본문(헤더 제외)에서 그 이름이 **단독 줄**로 또 나오는가
-      const bodyTxt = [...p.children].slice(1).map((c) => c.innerText || '').join('\n');
+      const bodyTxt = [...p.children].filter((c) => c !== head).map((c) => c.innerText || '').join('\n');
       const count = bodyTxt.split('\n').map((l) => l.trim()).filter((l) => l === name).length;
       return { name, count, skip: false };
     }, PANEL);

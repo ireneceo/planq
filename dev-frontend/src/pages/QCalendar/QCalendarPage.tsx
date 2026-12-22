@@ -12,7 +12,7 @@ import AgendaView from './AgendaView';
 import TimeGridView from './TimeGridView';
 import EventDrawer from './EventDrawer';
 import PersonalEventDrawerHost from './PersonalEventDrawerHost';
-import { responsiveDrawerWidth } from '../../utils/responsiveDrawer';
+import { useTaskDrawerWidth } from '../../hooks/useDrawerWidth';
 import NewEventModal from './NewEventModal';
 import { calendarCreateLanding, type CalendarVoiceSeed } from './createLanding';
 import { takeVoiceHandoff, type VoiceHandoff } from '../../utils/voiceHandoff';
@@ -159,6 +159,7 @@ const QCalendarPage: React.FC<{ scope?: { type: 'project'; businessId: number; p
     return q ? Number(q) : null;
   });
   useUrlDetailParams(location.search, embedded, setSelectedEventId, setSelectedTaskId);   // 열린 화면에서 바뀐 ?event=/?task=
+  const [taskDrawerW, setTaskDrawerW] = useTaskDrawerWidth();
   const [members, setMembers] = useState<Array<{ user_id: number; name: string }>>([]);
   const [clientsList, setClientsList] = useState<Array<{ id: number; display_name?: string | null; company_name?: string | null }>>([]);
   useEffect(() => {
@@ -633,8 +634,7 @@ const QCalendarPage: React.FC<{ scope?: { type: 'project'; businessId: number; p
           myId={myUserId}
           todayStr={todayStr}
           members={members}
-          width={responsiveDrawerWidth()}
-          onWidthChange={() => {}}
+          width={taskDrawerW} onWidthChange={setTaskDrawerW}
           onClose={() => setSelectedTaskId(null)}
           onPatch={() => { refreshTasks(); }}
           onRefresh={refreshTasks}

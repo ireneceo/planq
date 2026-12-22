@@ -366,6 +366,8 @@ const SUITES = {
   //   값은 원래 지워지지 않고 있었다(머지 저장) — 없던 것은 그 값을 꺼낼 화면이다.
   //   그래서 라우트가 아니라 박스가 실제로 보이는지·버튼이 눌리는지를 본다. 음성 대조군 포함.
   qinfoundo: () => require('./canary-qinfo-undo'),
+  // 우측 서랍 폭 끌기·본문 여백·Q info 항목 줄 (2026-12-22)
+  drawerresize: () => require('./canary-drawer-resize'),
   // 무인증 공개 응답이 화면이 안 쓰는 것까지 싣고 있지 않은가 (2026-09-09).
   //   렌더가 아니라 **응답 raw** 를 스캔한다 — 보이지 않는 것과 나가지 않는 것은 다르다.
   publicpayload: () => require('./canary-public-payload'),

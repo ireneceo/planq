@@ -34,6 +34,7 @@ import { cacheKey, readCache, hasCache, writeCache } from '../../lib/pageCache';
 import { joinRoom, leaveRoom, onSocket, getSocket } from '../../services/socket';
 import { pickableMembers } from '../../utils/pickableMembers';
 import { lazyRetry } from '../../utils/lazyWithRetry';
+import { useTaskDrawerWidth } from '../../hooks/useDrawerWidth';
 
 interface MemberOpt { user_id: number; name: string; }
 
@@ -105,6 +106,7 @@ const TodoPage: React.FC = () => {
   const [loading, setLoading] = useState(() => !hasCache(inboxKey));
   const [err, setErr] = useState<string | null>(null);
 
+  const [taskDrawerW, setTaskDrawerW] = useTaskDrawerWidth();
   const [members, setMembers] = useState<MemberOpt[]>([]);
   const [selectedTaskId, setSelectedTaskId] = useState<number | null>(null);
   // cross-workspace inbox: task 의 정확한 워크스페이스 bizId 추적 (default bizId 와 다를 수 있음)
@@ -447,6 +449,8 @@ const TodoPage: React.FC = () => {
           myId={myId}
           todayStr={todayStr}
           members={members}
+          width={taskDrawerW}
+          onWidthChange={setTaskDrawerW}
           onClose={closeTaskDrawer}
           onRefresh={silentLoad}
           onDuplicated={(newId)=>{ setSelectedTaskId(newId); silentLoad(); }}

@@ -135,4 +135,4 @@ const RowSide = styled.div`display: flex; flex-direction: column; align-items: f
 const HumanBadge = styled.span`font-size: 0.6875rem; font-weight: 700; padding: 2px 8px; border-radius: 6px; background: #FEF3C7; color: #92400E;`;
 const Unread = styled.span`min-width: 20px; padding: 2px 6px; line-height: 1.45; border-radius: 10px; background: #F43F5E; color: #fff; font-size: 0.6875rem; font-weight: 700; display: inline-flex; align-items: center; justify-content: center;`;
 const DrawerTitle = styled.div`font-size: 1rem; font-weight: 700; color: #0F172A;`;
-const JourneyLink = styled(ChromeLink)`display: inline-block; margin: 12px 20px 0; font-size: 0.75rem; color: #0F766E; text-decoration: underline;`;
+const JourneyLink = styled(ChromeLink)`display: inline-block; align-self: flex-start; font-size: 0.75rem; color: #0F766E; text-decoration: underline;`;

@@ -161,9 +161,9 @@ export function SupportComposer({ businessId, userId = null, room, insert, onSen
 }
 
 const Dim = styled.span`color: #94A3B8; font-size: 0.75rem;`;
-const Pad = styled.div`padding: 16px 20px;`;
+const Pad = styled.div`padding: 4px 0;`;
 const ErrorText = styled.div`font-size: 0.8125rem; color: #DC2626; padding: 4px 0;`;
-const Thread = styled.div`display: flex; flex-direction: column; gap: 10px; padding: 16px 20px;`;
+const Thread = styled.div`display: flex; flex-direction: column; gap: 10px;`;
 const Bubble = styled.div<{ $kind: 'cue' | 'staff' | 'member' }>`
   max-width: 88%; padding: 10px 12px; border-radius: 10px;
   align-self: ${(p) => (p.$kind === 'member' ? 'flex-start' : 'flex-end')};

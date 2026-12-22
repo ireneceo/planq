@@ -695,7 +695,7 @@ const DrawerTitle = styled.div`font-size: 1rem; font-weight: 700; color: #0F172A
 const DrawerSub = styled.div`font-size: 0.75rem; color: #94A3B8; margin-top: 2px;`;
 
 const Section = styled.section`
-  padding: 16px 20px; border-bottom: 1px solid #E2E8F0;
+  padding: 0 0 16px; border-bottom: 1px solid #E2E8F0;
   &:last-child { border-bottom: none; }
 `;
 const SectionHead = styled.div`

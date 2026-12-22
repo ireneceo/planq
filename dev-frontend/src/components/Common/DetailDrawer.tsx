@@ -2,7 +2,8 @@
  * DetailDrawer — 우측 상세/편집 드로어 공통 프리미티브
  *
  * 반응형 정책:
- *  - 데스크탑 (≥1025px): **480px 고정** 사이드 드로어
+ *  - 데스크탑 (≥1025px): 기본 **480px** 사이드 드로어 — 왼쪽 끝을 끌어 넓히고 좁힌다(360~1000).
+ *    2026-12-22 부터. 폭은 **모든 서랍이 하나를 나눠 쓴다**(hooks/useDrawerWidth) — 한 곳에서 바꾸면 전부 같이 바뀐다.
  *
  * ★ 2026-09-13 — 폭은 **여기 하나가 정한다.** Irene: *"솔루션 우측패널들 가로 사이즈가 왜 달라?
  *   다 똑같이 통일해야 하는 거 아니야?"* 실측 결과 호출부 19곳이 420·440·460·480·520·560
@@ -48,10 +49,12 @@ import styled, { keyframes } from 'styled-components';
 import { useFocusTrap } from '../../hooks/useFocusTrap';
 import { useEscapeStack } from '../../hooks/useEscapeStack';
 import { useBackToClose } from '../../hooks/useBackToClose';
+import { useDrawerWidth, DRAWER_STRIP } from '../../hooks/useDrawerWidth';
 import { mediaPhone } from '../../theme/breakpoints';
 import { backButtonLook, BackChevron } from '../Layout/PanelHeader';
+import PanelResizeHandle from '../Layout/PanelResizeHandle';
 
-/** 우측 곁패널 표준 폭 — 데스크탑. 태블릿·폰은 아래 미디어쿼리가 덮는다. */
+/** 우측 곁패널 기본 폭 — 태블릿은 이 값 그대로, 데스크탑은 사람이 정한 폭(useDrawerWidth), 폰은 전체 폭. */
 const DRAWER_W = 480;
 
 interface DetailDrawerProps {
@@ -79,6 +82,8 @@ const DetailDrawerRoot: React.FC<DetailDrawerProps> = ({
   // 탭 막대 클릭도 «바깥» 이다 — 덮개가 탭 아래부터라 못 받는 것을 따로 받는다
   useCloseOnTabStripClick(open && closeOnBackdrop, onClose);
 
+  const { width, startResize } = useDrawerWidth();
+
   if (!open) return null;
 
   return (
@@ -92,7 +97,10 @@ const DetailDrawerRoot: React.FC<DetailDrawerProps> = ({
         /* 스크롤 통과가 **패널 자신을 굴리지 않게** 하는 표식 (usePassThroughScroll) */
         data-pq-drawer-panel=""
         $width={DRAWER_W}
+        style={{ '--pq-drawer-w': `${width}px` } as React.CSSProperties}
       >
+        {/* 맨 앞에 둔다 — 맨 뒤면 본문의 «내가 마지막이면 안전영역 여백»(:last-child) 이 깨진다 */}
+        <DrawerResize $side="right" data-testid="drawer-resize" aria-hidden="true" onPointerDown={startResize} />
         {children}
       </Panel>
     </>
@@ -265,7 +273,8 @@ const Panel = styled.aside<{ $width: number }>`
   border-left: 1px solid #E2E8F0;
   box-shadow: -16px 0 40px rgba(15, 23, 42, 0.14);
   animation: ${slideInRight} 0.28s cubic-bezier(0.22, 1, 0.36, 1);
-  width: min(${({ $width }) => $width}px, calc(100vw - 56px));
+  width: min(${({ $width }) => $width}px, calc(100vw - ${DRAWER_STRIP}px));
+  @media (min-width: 1025px) { width: min(var(--pq-drawer-w), calc(100vw - var(--pq-nav-w, 0px) - ${DRAWER_STRIP}px)); }
   /* ≤640px — 문서화된 계약(파일 상단 §)대로 100vw 풀스크린. 여태 min(width,100vw-56)만 있어
      폰에서도 56px 조각이 남아 뒤 화면이 비쳤다(새 일정 드로어 왼쪽 달력 노출). 풀스크린이면
      좌측 border·그림자도 불필요, 하단 safe-area 확보. DetailDrawer 쓰는 모든 드로어에 일괄 적용. */
@@ -290,6 +299,11 @@ const Panel = styled.aside<{ $width: number }>`
     box-shadow: 0 100vh 0 100vh #fff;
   }
   @media (prefers-reduced-motion: reduce) { animation: none; }
+`;
+
+/** 폭 손잡이 — 데스크탑만(≤1024 숨김은 PanelResizeHandle). 본문 안의 붙박이 줄·미리보기보다 위에 있어야 잡힌다. */
+const DrawerResize = styled(PanelResizeHandle)`
+  z-index: 20; touch-action: none;
 `;
 
 const HeaderWrap = styled.div`

@@ -639,7 +639,7 @@ const StatusChip = styled.span<{ $s: Status }>`
 const ChipRow = styled.div`display: flex; align-items: center; gap: 6px; flex-wrap: wrap;`;
 // Drawer
 const DrawerTitle = styled.div`font-size: 0.9375rem; font-weight: 700; color: #0F172A; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;`;
-const DrawerSections = styled.div`display: flex; flex-direction: column; gap: 20px; padding: 20px;`;
+const DrawerSections = styled.div`display: flex; flex-direction: column; gap: 20px;`;
 const Section = styled.div`display: flex; flex-direction: column; gap: 10px;`;
 const SectionLabel = styled.div`
   font-size: 0.6875rem; font-weight: 700; color: #64748B;
