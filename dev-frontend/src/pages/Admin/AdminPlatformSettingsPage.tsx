@@ -343,7 +343,7 @@ const AdminPlatformSettingsPage = () => {
             : autoNotices.map((n) => (
               <AutoNoticeLine key={n.id}>{t('platform.autoNoticeItem', '{{date}} 시행 · {{what}} — 시행일 다음 날 저절로 사라짐', { date: n.effective, what: tc(`policyNoticeShort.${n.id}`) })}</AutoNoticeLine>
             ))}
-          <SectionHint>{t('platform.autoNoticesHint', '사용자에게는 한 줄로 묶여 한 번에 닫힙니다. 위 «공지 내용» 이 있으면 그것만 보이고 개정 공지는 가려집니다.')}</SectionHint>
+          <AutoNoticeHint>{t('platform.autoNoticesHint', '사용자에게는 한 줄로 묶여 한 번에 닫힙니다. 위 «공지 내용» 이 있으면 그것만 보이고 개정 공지는 가려집니다.')}</AutoNoticeHint>
         </AutoNoticeBox>
       </Card>
 
@@ -582,6 +582,8 @@ const AutoNoticeLine = styled.div`font-size: 0.8125rem; color: #334155; line-hei
 const SectionHint = styled.p`
   margin: -12px 0 0; font-size: 0.75rem; color: #64748B; line-height: 1.6;
 `;
+// SectionHint 의 -12px 은 Card gap(20px) 상쇄용 — gap 없는 상자 안에서는 윗줄을 덮는다.
+const AutoNoticeHint = styled(SectionHint)`margin-top: 8px;`;
 const FieldRow = styled.div`
   display: grid; grid-template-columns: 1fr 1fr; gap: 16px;
 `;
