@@ -349,7 +349,10 @@
 
 **마지막 업데이트:** 2026-12-19 (방 cfbfe573 · 이어지는 업무(바통) 1차 구현)
 
-### 🕓 나중에 — 운영 SNS 자동 운영 다음 배포 뒤 (방 881df350 · 2026-12-22)
+### ⏸ 답 기다림: 운영 Facebook 연결·시험·준비됨 (방 881df350 · 2026-12-22 · 배포 확인 뒤)
+- 배포 확인: GET /posts/:id 운영 200 · Facebook 스코프 고침 포함. 영상 게시물 41·47·48·53·54·59·60 글을 규칙대로 다시 씀(lint 0) → Fable PASS → 품질 기록(실행 #3). 101(linkedin) 재판정 PASS·기록. 이제 화 영상 자리는 매시 확인이 이 중에서 채움(대화·업무·프로젝트 쇼츠).
+- 남은 것: Facebook 연결·시험·준비됨(act) · LinkedIn 승인 메일 뒤 · 운영 초안 97~100 지우기(관리자) · 나머지 영상 게시물(qfile~cue 28건)은 계획 방이 주마다 같은 방식으로.
+### (이전) 🕓 나중에 — 운영 SNS 자동 운영 다음 배포 뒤 (방 881df350 · 2026-12-22)
 - 지금(운영 읽기 12-21 17:35Z): ①계획·⑤리듬·자동 승인 켜짐 · 덧자리 꺼짐 · Threads·Instagram(ko) 준비됨 · 목 12-24 10시 = 글 119 게시물 103(instagram)·104(threads) 자리 들어감(Fable 통과). Instagram 시험 = 게시물 42 sent(reel DhN4VpPh-9t).
 - 다음 배포 뒤 할 일: ① GET /posts/:id(9a2bf5f9e)로 영상 게시물 읽기 → Fable 품질 → attest(화 영상 자리) ② Facebook publish_video 빼기(ee89253bc) 뒤 Facebook [계정 연결]·시험·준비됨 ③ LinkedIn 승인 메일 뒤 연결 ④ 게시물 101(linkedin) Fable 재판정 ⑤ 운영 초안 97~100(글 114 잘못) 지우기(관리자 화면).
 - English: Instagram @planq.en(계정 4) 연결됨 · 준비됨은 영어 승인 글 생기면 시험 1건 · Threads/LinkedIn English 는 Irene todo.
