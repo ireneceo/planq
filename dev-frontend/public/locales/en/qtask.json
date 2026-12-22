@@ -1247,6 +1247,9 @@
       "marketing": "Marketing",
       "sales": "Sales",
       "ops": "Ops",
+      "design": "Design",
+      "consulting": "Consulting",
+      "professional": "Professional services",
       "custom": "Other"
     },
     "aiRefineLabel": "Ask AI to adjust before adding (optional)",

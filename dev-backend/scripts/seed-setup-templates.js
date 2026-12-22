@@ -102,8 +102,9 @@ const NEW_TASK = [
   { key: 'task.tax_monthly', name: '월 기장·신고 일정', category: 'professional', description: '세무 — 증빙 받기·기장·원천세 신고(매달 10일 · 반기 납부 승인 사업장은 1·7월 10일)·결과 안내. 매달 적용. 분기·연 신고는 일정 반복으로 따로.', items: [
     { t: '고객 증빙 자료 요청', role: '담당자', off: 0, dur: 1 },
     { t: '자료 받기·누락 확인', role: '담당자', off: 1, dur: 5 },
-    { t: '기장', role: '담당자', off: 6, dur: 3 },
-    { t: '원천세 신고·납부', role: '담당자', off: 9, dur: 1, ms: true, priority: 'high' },
+    { t: '기장', role: '담당자', off: 6, dur: 2 },
+    // 마감 = 시작일 + off + dur — 1일에 시작하면 정확히 10일(법정 기한)
+    { t: '원천세 신고·납부', role: '담당자', off: 9, dur: 0, ms: true, priority: 'high' },
     { t: '고객에게 결과 안내', role: '담당자', off: 10, dur: 1 },
   ] },
   { key: 'task.new_engagement', name: '신규 수임', category: 'professional', description: '상담부터 수임 계약·착수금·자료 검토까지 — 약 1주.', items: [

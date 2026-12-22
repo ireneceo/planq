@@ -1247,6 +1247,9 @@
       "marketing": "마케팅",
       "sales": "영업",
       "ops": "운영",
+      "design": "디자인",
+      "consulting": "컨설팅",
+      "professional": "전문 서비스",
       "custom": "기타"
     },
     "aiRefineLabel": "AI 에게 요청해서 고쳐 넣기 (선택)",
