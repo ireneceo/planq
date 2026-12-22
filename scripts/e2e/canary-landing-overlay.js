@@ -69,6 +69,7 @@ async function run() {
         const consent0 = await page.evaluate(() => localStorage.getItem('planq:consent'));
 
         // ③ 띠가 떠 있을 때 Q helper 버튼이 손가락에 닿는다
+        await page.waitForSelector('[data-testid="qhelper-fab"]', { timeout: 8000 }).catch(() => null);   // 늦게 뜬다 — 없으면 종전대로 실패
         const fab = await page.evaluate(() => { const el = document.querySelector('[data-testid="qhelper-fab"]'); if (!el) return { has: false };
           const r = el.getBoundingClientRect(); const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
           return { has: true, vis: window.__pqVis(el), hit: hit && (hit.getAttribute('data-testid') || hit.closest('[data-testid]')?.getAttribute('data-testid')) }; });

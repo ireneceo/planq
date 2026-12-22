@@ -140,7 +140,7 @@ async function run() {
       const ou = await fetch(`${API}/api/files/${biz}`, { method: 'POST', headers: { Authorization: `Bearer ${O.token}` }, body: fd });
       const oid = (await ou.json()).data?.id;
       if (oid) {
-        made.files.push(oid);
+        made.files.push(oid); made.ownTok = { ...(made.ownTok || {}), [oid]: O.token };
         await q("UPDATE files SET vlevel='L1', security_level='general' WHERE id=?", [oid]);
         const bad = await fetch(`${API}/api/tasks/${task.id}/attachments/link`, { method: 'POST', headers: { ...H, 'Content-Type': 'application/json' }, body: JSON.stringify({ file_ids: [oid] }) });
         const badJ = await bad.json().catch(() => ({}));
@@ -174,8 +174,10 @@ async function run() {
       for (const id of made.files.filter(Boolean)) {
         const [[f]] = [await q('SELECT business_id FROM files WHERE id=?', [id])];
         if (!f) continue;
-        await fetch(`${API}/api/files/${f.business_id}/${id}`, { method: 'DELETE', headers: { Authorization: `Bearer ${me.token}` } });
-        await fetch(`${API}/api/files/${f.business_id}/${id}/purge`, { method: 'DELETE', headers: { Authorization: `Bearer ${me.token}` } });
+        // 남의 개인(L1) 파일은 올린 사람만 지울 수 있다 — 그 사람 토큰으로 지운다(2026-12-22 — 안 지워져 사용자 FK 에 막히고 매일 밤 계정이 하나씩 남았다)
+        const tok = (made.ownTok && made.ownTok[id]) || me.token;
+        await fetch(`${API}/api/files/${f.business_id}/${id}`, { method: 'DELETE', headers: { Authorization: `Bearer ${tok}` } });
+        await fetch(`${API}/api/files/${f.business_id}/${id}/purge`, { method: 'DELETE', headers: { Authorization: `Bearer ${tok}` } });
       }
       for (const [b, u] of made.bm) await q('DELETE FROM business_members WHERE business_id=? AND user_id=?', [b, u]);
       if (made.users.length) {

@@ -132,13 +132,14 @@ async function run() {
         `상태 ${JSON.stringify(st)} · 담당 ${JSON.stringify(as)} · «${stText}»`);
       // ★ 2026-12-07 — 분류 칩(고객)이 밴드1 로 올라가, 고객 연결·소속 없는 고객 방은 밴드2 에 상태·담당 칩만 남는다.
       //   칩을 숨긴 «기준선» 은 빈 밴드가 되어 비교가 뜻을 잃었다 → 지키려던 것(칩이 밴드2 를 두 줄로 만들지 않는다)을 직접 잰다:
-      //   밴드2 왼쪽 칸의 자식·상태 칩·담당 칩이 한 줄(top 차 ≤ 4px)이고, 밴드 높이가 칩 한 줄 + 여백(≤ 칩 높이 + 40)을 넘지 않는다.
+      //   밴드2 왼쪽 칸의 자식·상태 칩·담당 칩이 한 줄(가운데 선 차 ≤ 4px)이고, 밴드 높이가 칩 한 줄 + 여백(≤ 칩 높이 + 40)을 넘지 않는다.
       const oneRow = await page.evaluate(() => {
         const band = document.querySelector('[data-testid="chat-header-band2"]');
         const left = band && band.firstElementChild;
         if (!left) return null;
         const kids = [...left.children, ...document.querySelectorAll('[data-testid="chat-care-state"],[data-testid="chat-care-assignee"]')].filter((k) => k.getBoundingClientRect().height > 0);
-        const tops = kids.map((k) => Math.round(k.getBoundingClientRect().top));
+        // 2026-12-22 — 정보줄 접기 버튼(36px, 5c8af35d2)이 같은 줄에 들어와 윗변이 10px 다르다. 한 줄인지는 «가운데 선» 으로 잰다(두 줄이면 20px 넘게 벌어진다)
+        const tops = kids.map((k) => { const r = k.getBoundingClientRect(); return Math.round(r.top + r.height / 2); });
         const chipH = Math.max(...kids.map((k) => k.getBoundingClientRect().height));
         return { n: kids.length, spread: Math.max(...tops) - Math.min(...tops), bandH: Math.round(band.getBoundingClientRect().height), chipH: Math.round(chipH) };
       });

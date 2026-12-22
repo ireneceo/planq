@@ -26,7 +26,7 @@ async function measure(page) {
   return page.evaluate(() => {
     const ds = [...document.querySelectorAll('[aria-modal="true"]')].filter(e => e.getBoundingClientRect().height > 50);
     const d = ds[ds.length - 1]; if (!d) return null;
-    const foot = d.lastElementChild, head = d.firstElementChild;
+    const foot = d.lastElementChild, head = [...d.children].find((e) => e.getBoundingClientRect().height > 0) || d.firstElementChild;   // 폰에서 숨는 폭 손잡이(drawer-resize, 12-22 D77)가 첫 자식이 됐다
     const R = (e) => { const r = e.getBoundingClientRect(); return { t: Math.round(r.top), b: Math.round(r.bottom) }; };
     const fr = R(foot), dr = R(d), hr = R(head);
     const fc = document.elementFromPoint(d.getBoundingClientRect().right - 30, Math.min(fr.b - 4, innerHeight - 2));

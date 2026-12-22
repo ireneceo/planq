@@ -153,6 +153,7 @@ async function run() {
             // 캘린더의 «오늘» 은 **워크스페이스 시간대**의 오늘이다(2026-10-07 Irene 결정 — calTz). 기기 오늘이 아니다.
             const wsTz = (await sql('SELECT timezone FROM businesses WHERE id=?', [_biz]))[0]?.timezone || 'Asia/Seoul';
             const today = new Intl.DateTimeFormat('en-CA', { timeZone: wsTz }).format(new Date());
+            await page.waitForSelector('[data-testid="calendar-new-event"]', { timeout: 15000 });   // 머리 버튼이 늦게 그려진다(2026-12-22)
             await page.click('[data-testid="calendar-new-event"]');
             await sleep(1200);
             const filled = await page.evaluate(() => {

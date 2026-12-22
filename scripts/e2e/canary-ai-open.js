@@ -26,6 +26,8 @@ async function run() {
   try {
     await login(page);
     await goto(page, '/tasks');
+    // 목록 머리 버튼은 ~1초 늦게 그려진다 — 기다리지 않으면 밤마다 빨강이 왔다 갔다 한다(2026-12-22). 없으면 종전대로 실패
+    await page.waitForSelector('[data-testid="qtask-ai-open"]', { timeout: 10000 }).catch(() => null);
     const opener = await page.$('[data-testid="qtask-ai-open"]');
     results.push(r('ai:AI 버튼 존재', !!opener, 'data-testid=qtask-ai-open 없음'));
     if (opener) {

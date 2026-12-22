@@ -51,6 +51,9 @@ async function run() {
   bizId = ws.j?.data?.id || ws.j?.data?.business?.id;
   if (!bizId) { add('billingcountry:준비', 1, `🔴 워크스페이스 생성 실패 HTTP ${ws.status} — 미측정`); return { results }; }
 
+  // 새 워크스페이스 대표는 첫 화면이 /setup(세팅 초안, 2026-12-21)이다 — 여기는 요금제 화면을 재므로 «나중에» 를 누른 상태로 둔다
+  await sequelize.query("UPDATE businesses SET setup_prompt = 'skipped' WHERE id = ?", { replacements: [bizId] });
+
   const { browser, page } = await launch();
   try {
     await login(page, creds);

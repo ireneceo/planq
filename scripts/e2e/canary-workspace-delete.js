@@ -88,6 +88,8 @@ async function run() {
   for (const m of [member, member2]) {
     await sql("INSERT INTO business_members (business_id, user_id, role, joined_at, created_at, updated_at) VALUES (?, ?, 'member', NOW(), NOW(), NOW())", [bizId, m.id]);
   }
+  // 새 워크스페이스 대표는 첫 화면이 /setup(세팅 초안, 2026-12-21)이다 — 여기는 설정 화면을 재므로 «나중에» 를 누른 상태로 둔다
+  await sql("UPDATE businesses SET setup_prompt='skipped' WHERE id IN (?, ?)", [bizId || 0, keepId || 0]);
   ok('준비: 워크스페이스 2개', !!bizId && !!keepId, JSON.stringify(made.body).slice(0, 160));
 
   for (const vp of VIEWPORTS) {
