@@ -452,6 +452,23 @@ async function main() {
       SUM(status IS NULL OR status NOT IN ('completed','canceled')) op FROM tasks WHERE business_id = :b`, { replacements: { s: sinceUtc, u: untilUtc, b: WS }, type: QueryTypes.SELECT });
   check('49 업무 흐름 = 직접 센 값(새 업무·맡김·열린 것)', tf.created === Number(d49.c || 0) && tf.to_others === Number(d49.o || 0) && tf.open_now === Number(d49.op || 0), `${JSON.stringify(tf)} vs ${JSON.stringify(d49)}`);
   check('49 업무 흐름 칸 7개 · 숫자만', Object.keys(tf).length === 7 && Object.values(tf).every((v) => Number.isInteger(v)), JSON.stringify(tf));
+  // 50. «오늘 접속한 사람» — 제외한 곳에서만 온 사람 수(2026-12-22): 실고객 + 빠진 사람 = 전체(사람 단위) · 전체·날짜별 표에는 0
+  // 사례를 심는다(없으면 0+0 으로 헛통과) — 제외한 곳에만 온 사람 1 + 실고객 쪽(ws6)에도 온 member1 1. 이미 있는 줄은 건드리지 않는다.
+  const ex50 = [...(await require('../services/usageAnalytics/report').excludedMap()).keys()];
+  const [only50] = await q(`SELECT u.id FROM users u WHERE u.is_ai = 0 AND NOT EXISTS (SELECT 1 FROM usage_daily d WHERE d.user_id = u.id AND d.usage_date = :d) LIMIT 1`, { d: today });
+  await recordPing({ userId: M1, businessId: WS });
+  const [b50] = await q('SELECT id FROM businesses WHERE id IN (:ex) AND id NOT IN (SELECT business_id FROM usage_daily WHERE usage_date = :d) LIMIT 1', { ex: [...ex50, 0], d: today });
+  const [, z50] = await api(tokAdmin, 'GET', '/api/admin/usage-stats/people?days=7&today_only=1');
+  if (b50 && only50) await sequelize.query(`INSERT INTO usage_daily (usage_date, business_id, user_id, platform, visits, first_at, last_at) VALUES (:d, :b, :u, 'app', 1, NOW(), NOW()), (:d, :b, :m, 'app', 1, NOW(), NOW())`,
+    { replacements: { d: today, b: b50.id, u: only50.id, m: M1 } });
+  const P50 = '/api/admin/usage-stats/people?days=7';
+  const [, r50] = await api(tokAdmin, 'GET', `${P50}&today_only=1`);
+  const [, a50] = await api(tokAdmin, 'GET', `${P50}&today_only=1&scope=all`);
+  const [, d50] = await api(tokAdmin, 'GET', P50);
+  check('50 실고객 오늘 + 빠진 사람 = 전체 오늘', r50.data.counts.today + r50.data.counts.excluded_today === a50.data.counts.today, `${r50.data.counts.today}+${r50.data.counts.excluded_today} vs ${a50.data.counts.today}`);
+  check('50 심은 두 명 중 제외한 곳에만 온 1명만 셈', !!(b50 && only50) && r50.data.counts.excluded_today === z50.data.counts.excluded_today + 1, `${z50.data.counts.excluded_today} → ${r50.data.counts.excluded_today}`);
+  if (b50 && only50) await sequelize.query("DELETE FROM usage_daily WHERE usage_date = :d AND business_id = :b AND user_id IN (:us) AND platform = 'app'", { replacements: { d: today, b: b50.id, us: [only50.id, M1] } });
+  check('50 전체·날짜별 표에는 빠진 사람 0', a50.data.counts.excluded_today === 0 && d50.data.counts.excluded_today === 0);
   // 48. 탈퇴 연결 없음(사람 칸 없음) · 워크스페이스 정리·13개월 정리는 지운다
   await sequelize.query("INSERT INTO menu_work_daily (usage_date, business_id, menu_key, measure, by_kind, n) VALUES ('2011-01-01', :b, 'task', 'made', 'human', 1), ('2030-05-01', 999999999, 'task', 'made', 'human', 1)", { replacements: { b: WS } });
   await deleteWorkspaceUsage(999999999);

@@ -51,6 +51,7 @@ export default function TodayPeople({ days, scope, open, onOpen }: { days: numbe
         </CardTitle>
       </TitleRow>
       <Hint>{t('usageStats.today.hint')}</Hint>
+      {!!data?.counts.excluded_today && <Hint data-testid="us-today-excluded"><b>{t('usageStats.today.excludedToday', { n: data.counts.excluded_today })}</b></Hint>}
       {err && <ErrLine>{err}</ErrLine>}
       {!data ? <Dim>{t('usageStats.loading')}</Dim> : rows.length === 0 ? <Dim>{t('usageStats.today.none')}</Dim> : (
         <>

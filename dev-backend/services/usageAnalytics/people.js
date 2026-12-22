@@ -84,6 +84,15 @@ async function peopleDays({ days = 14, includeExcluded = false, onlyExcluded = f
     const k = `${o.business_id}:${o.user_id}`;
     if (o.state === 'active' || !state.has(k)) state.set(k, o.state);
   }
+  // «오늘» 카드가 실고객만 볼 때 — 제외한 곳(면제·관리자 소유)에서 오늘 연 사람 수. 말없이 빼면 «접속한 적 없음» 으로 읽힌다(2026-12-22 최정우 변호사 건).
+  //   사람 단위 · 실고객 쪽에 이미 센 사람은 뺀다(두 수를 더하면 «전체» 의 사람 수와 같다).
+  let excludedToday = 0;
+  if (todayOnly && ex.length && !businessId) {
+    const seen = dayUsers.get(end) || new Set();
+    const hidden = await q(`SELECT DISTINCT user_id uid FROM usage_daily ud WHERE usage_date = :end AND business_id IN (:ex)
+       AND EXISTS (SELECT 1 FROM businesses b WHERE b.id = ud.business_id)`, { end, ex });
+    excludedToday = hidden.filter((r) => !seen.has(Number(r.uid))).length;
+  }
   const ids = [...new Set(people.map((p) => p.biz))];
   const bizRows = ids.length ? await q('SELECT id, brand_name, name, timezone FROM businesses WHERE id IN (:ids)', { ids }) : [];
   const B = new Map(bizRows.map((b) => [Number(b.id), b]));
@@ -129,7 +138,7 @@ async function peopleDays({ days = 14, includeExcluded = false, onlyExcluded = f
   return {
     days, since, end, tracking_started: trackingStarted, active_time_from: ACTIVE_TIME_FROM,
     total: out.length,
-    counts: personCounts(out),
+    counts: { ...personCounts(out), excluded_today: excludedToday },
     dates: todayOnly ? [] : dates,
     workspaces: wsRows.map((w) => ({ business_id: Number(w.id), name: w.brand_name || w.name || null })).sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''))),
     people: out.slice(0, MAX_ROWS),

@@ -2027,7 +2027,7 @@
       "title": "People who signed in today",
       "count": "{{count}}",
       "summary": "Active {{active}} · Away {{idle}} · Gone {{off}}",
-      "hint": "Anyone who opened the app today (Seoul date). Dot = status now (green active · yellow away · gray gone). Days = days they opened the app in the selected period. Click a row to open that workspace's member table.",
+      "hint": "Anyone who opened PlanQ today (Seoul date) — phone app, desktop app and web all count. Dot = status now (green active · yellow away · gray gone). Days = days they opened the app in the selected period. Click a row to open that workspace's member table.",
       "none": "No one has signed in yet today.",
       "colPerson": "Person",
       "colSpan": "Today first ~ last",
@@ -2038,7 +2038,8 @@
       "daysOf": "{{n}}/{{days}} d",
       "days7Of": "{{n}}/7 d",
       "more": "{{count}} more rows in the Daily access tab.",
-      "rowsSplit": "Someone who opened more than one workspace gets one row per workspace — {{rows}} rows · {{people}} people."
+      "rowsSplit": "Someone who opened more than one workspace gets one row per workspace — {{rows}} rows · {{people}} people.",
+      "excludedToday": "Also opened today but not listed here: {{n}} — they are in fee-exempt or admin-owned workspaces. Choose «All» above to include them."
     },
     "daily": {
       "title": "Daily access",
