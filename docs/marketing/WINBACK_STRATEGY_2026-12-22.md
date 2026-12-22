@@ -66,3 +66,10 @@ en "Welcome! Tell us in one line what you signed up to do, and we'll point you t
 - 플랫폼 자동 메일의 실제 발신은 `SMTP_FROM`=help@irenewp.com 이다. 이 메일은 발신을 help@planq.kr 로 따로 적어야 하고, Gmail 이 주소를 바꿔 쓰지 않는지 견본으로 본다.
 - 순서(승인 뒤): 1회 발송 스크립트 → Fable 완료 검증(외부 발송) → Irene 메일함으로 견본 3통 → 보낸 주소 확인 → 7통(한국 08~21시 · 직전에 다시 들어온 곳은 뺌 · 한 곳 한 번).
 - 지메이트 Q mail 에 남은 옛 초안 #186 은 보내지 않는다.
+
+### 9-1. 견본 결과 (2026-12-22 20:15) — 보낸 주소가 바뀌어 고객 발송 멈춤
+- 발송 도구 `dev-backend/scripts/send-welcome-back.js` · Fable 완료 검증 PASS(그 뒤 «첫 실패에서 멈춤» 한 줄 추가 — 덜 보내는 쪽).
+- 견본 3통이 Irene 메일함에 도착했지만 **보낸 주소가 help@irenewp.com 으로 바뀌어 찍혔다**(답장 주소는 help@planq.kr 그대로 · SPF·DKIM pass). 고객 발송 0통.
+- 까닭(추정): Gmail help@irenewp.com 계정에 help@planq.kr 이 «다른 주소에서 메일 보내기» 로 등록돼 있지 않음. help@planq.kr 로 온 메일은 정상 도착(16통).
+- 이어서: Irene 이 Gmail 에 주소 추가 → 견본 다시 → `from_email`=help@planq.kr 이면 `--apply`(한국 08~21시, 남은 7곳).
+- 운영 실행법: 운영 /tmp 에 scripts/·services/ 를 만들어 두 파일을 복사하고 models·utils·node_modules·services/{emailService,lastActive}.js 는 /opt/planq/backend 것을 링크, 작업 폴더 /opt/planq/backend 에서 실행. 끝나면 지운다.

@@ -19,8 +19,8 @@
 - ✅ [Opus]+[Fable verify PASS] 이어지는 업무 2차 (50b2cf802 · 방 a1b86462 · 2026-12-22 · D75) — 차례 알림(본인이어도 · 다시 완료해도 1통) · 확인할 일 두 갈래 · 딱지 글자 · 어긋남 까닭 3 + 단추 · 프로젝트 모아 보기 · AI change_task_status · 새 칸 3개(배포 슬롯 기존 migrate-task-baton.js) · check-task-baton 82/82 · 비차단 4건은 docs/FABLE_GATE_QUEUE.md · 운영 시험 업무 #1788 취소함 · 운영 반영: 다음 배포 때
 - ✅ [Opus] 관리자 감사 로그 화면 (방 d7475e9d · 2026-12-22 · 1519b6711) — 주소 ?action= 으로 거른 채 열림 · 상세 «보관 기한»(없으면 «기한 없음») · 좁은 화면 고르기 칸 잘림(1360 미만은 필터가 본문 위로) — 실측 10폭 × ko/en × 3주소 60건 실패 0 · 상세 12건 · 가드 98/99 · Fable 안 씀(화면만, 자체 검증) · 운영 반영: 다음 배포 때
 - ⏸ [Opus]+[Fable decision] 가입 뒤 안 들어오는 고객 다시 부르기 전략 (방 a3a9c661 · 2026-12-22) — docs/marketing/WINBACK_STRATEGY_2026-12-22.md · 코드 변경·발송 0
-### 답 기다림 — 떠난 고객 7곳 메일을 help@planq.kr·새 글로 보낼지 (방 a3a9c661)
-  Irene 12-22: 발신 help@planq.kr · PlanQ 양식 · 마중 말투로. 문구·모양 `services/welcomeBackMail.js`(발송 코드 없음) · 견본 상황판. 발송 0. «예» 면 문서 §9 순서대로(스크립트 → Fable 검증 → Irene 메일함 견본 → 7통). 옛 Q mail 초안 #186 은 보내지 않음.
+### 나중에 — 떠난 고객 7곳 메일 발송 (방 a3a9c661) · Irene 이 Gmail 에 help@planq.kr 보내는 주소를 추가하면
+  Irene 승인 «권고대로»(견본에서 보낸 주소가 맞을 때만). 견본 3통이 help@irenewp.com 으로 찍혀 멈춤 · 고객 0통. 그때 할 일: 견본 다시 → from help@planq.kr 확인 → `send-welcome-back.js --apply`. 자세히 `docs/marketing/WINBACK_STRATEGY_2026-12-22.md` §9-1.
 - ✅ [Opus] 관리자 «저절로 뜨는 개정 공지» 마지막 줄과 안내 글 겹침 (10bf4a4a4 · 방 4ceb9adc · 2026-12-22) — SectionHint 의 -12px 을 gap 없는 상자에 쓴 것 · 간격 8px · 실측 1280/768/390 × ko/en × 0~3줄 30건 실패 0(대조군 -12px 6/6 겹침) · 가드 98/99 · Fable 안 씀(간격) · 운영 반영: 다음 배포 때
 - ✅ [Opus] 묶음 3건 (방 91af82fa · 2026-12-22) — Fable 안 씀(화면만 · 기계로 갈림) · 운영 반영: 다음 배포 때
   ① «연결된 AI 앱» 은 개인 연결(코드·실호출 확인) — 회사 공용처럼 읽히던 문구 고침 (0dd7b8619)
