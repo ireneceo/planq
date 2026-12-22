@@ -47,8 +47,8 @@ const ApiTokenSection: React.FC<{ businessId: number }> = ({ businessId }) => {
 
   return (
     <Wrap>
-      <Title>{t('apitoken.aiTitle', '외부 AI 도구 연결')}</Title>
-      <Desc>{t('apitoken.aiDesc', 'ChatGPT·Claude·Claude Code 같은 AI 도구가 내 권한 안에서 이 워크스페이스의 업무·고객·문서를 읽고, 허락하면 추가·수정까지 할 수 있게 연결합니다.')}</Desc>
+      <Title>{t('apitoken.aiTitle', '내 AI 앱 연결 (개인)')}</Title>
+      <Desc>{t('apitoken.aiDesc', '회사 공용 연결이 아닙니다. 사람마다 자기 계정으로 연결합니다. ChatGPT·Claude·Claude Code 같은 AI 도구가 내 권한 안에서 이 워크스페이스의 업무·고객·문서를 읽고, 허락하면 추가·수정까지 할 수 있게 연결합니다.')}</Desc>
       <Steps>
         <li>{t('apitoken.aiStep1', '연결은 각자 자기 계정에서 합니다 — 프로필 › 외부 연동 › «연결된 AI 앱».')}</li>
         <li>{t('apitoken.aiStep2', '그 화면의 연결 주소를 AI 도구에 넣고, PlanQ 로그인 창에서 «읽기만» 또는 «읽기 + 추가·수정» 을 고릅니다.')}</li>

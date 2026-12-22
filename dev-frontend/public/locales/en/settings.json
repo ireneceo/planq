@@ -1261,7 +1261,7 @@
     }
   },
   "aiAgent": {
-    "title": "AI apps (ChatGPT, Claude)",
+    "title": "Rules for members' AI apps (ChatGPT, Claude)",
     "allowMail": "Let members read email through AI apps",
     "allowMailHelp": "Turning this off also stops already-connected apps from reading email. Tasks, clients, projects and events are unaffected."
   },
