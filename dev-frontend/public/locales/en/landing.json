@@ -120,7 +120,7 @@
       },
       "sale": {
         "name": "Q sales",
-        "desc": "From first inquiry to signed deal. Collect consultations from mail, chat and meeting notes onto each client, and move them through inquiry → consultation → proposal → negotiation → won."
+        "desc": "From first inquiry to signed deal. Collect consultations from mail, chat and meeting notes onto each client, and move them through inquiry → consultation → proposal → negotiation → signed."
       }
     },
     "moreTitle": "Also in the same flow"
@@ -269,7 +269,7 @@
         "bullets": [
           "Dedicated 1:1 channel per customer + workspace group channels",
           "AI extracts tasks from messages — one click into Q task",
-          "Photo and file attachments — identical files stored once + automatic KO/EN translation",
+          "Photo and file attachments — identical files stored once + automatic message translation (Korean, English, Japanese, Chinese, Spanish)",
           "Real-time chat + pin your own conversations + edit/delete history kept",
           "Projects and chats linked both ways — AI never extracts the same request twice"
         ],
@@ -277,13 +277,13 @@
       },
       "task": {
         "name": "Q task — Task execution",
-        "lead": "Request, progress, review and completion in one flow. Everyone sees it from their own role — assignee, reviewer, requester or watcher — with time tracked along the way.",
+        "lead": "Request, progress, review and completion in one flow. Everyone sees it from their own role — assignee, reviewer, requester or CC — with time tracked along the way.",
         "bullets": [
-          "7 statuses (not_started → waiting → in_progress → reviewing → revision_requested → done_feedback → completed)",
-          "Perspective-aware labels (assignee/reviewer/requester/observer) — same task reads differently per role",
+          "Request → in progress → review → changes requested → approved → completed — the status shows whose turn it is",
+          "Task sequence — the next assignee is notified when the previous task is done · several people can share a task and log their own time",
           "Hours tracking (estimated · actual · progress%) + capacity dashboard + burndown chart",
           "Today / This week / All my tasks / Requested / CC / My work report — six tabs, with incoming and outgoing requests kept apart",
-          "Confirmation workflow (all/any policy) + AI deliverable-based task naming"
+          "Require everyone or any one reviewer to approve + repeating tasks and templates to add work in one go"
         ],
         "shotAlt": "Q task screen — this week's tasks with available hours and progress chart"
       },
@@ -345,7 +345,7 @@
         "lead": "Workspace and personal calendars separated. Task deadlines auto-displayed + Google Meet rooms.",
         "bullets": [
           "Events + attendees (workspace members / external guests)",
-          "Q task deadlines auto-displayed (assignee + created_by)",
+          "Q task deadlines shown automatically — tasks you own or requested",
           "Google Meet rooms auto-generated + link sharing",
           "Workspace / Mine — two views with conflict detection"
         ]
@@ -376,7 +376,7 @@
         "bullets": [
           "Track inquiry-stage prospects separately from active clients — no account required",
           "Send any mail, chat message or Q note meeting into the record with one click on [Send to Consultations]",
-          "Six sales stages (inquiry, consultation, proposal, negotiation, won, lost) with automatic stage history",
+          "Six sales stages (inquiry, consultation, proposal, negotiation, signed, closed without a deal) with automatic stage history",
           "See chat, mail, tasks, invoices, notes and events on one client timeline"
         ]
       }
@@ -394,15 +394,15 @@
           "Learns meeting summaries, your terminology and transcription corrections over time",
           "Monthly action limits per plan (Free 30 / Starter 150 / Basic 1,500 / Pro 3,000)",
           "Asking Cue = 3 actions · AI document edit = 2 · other AI features = 1 · product help, adding knowledge documents and external AI app connections are not counted",
-          "Global help drawer (⌘?) + cue:ask event receiver"
+          "Ask from any screen with ⌘?, and attach files to your question"
         ]
       },
       "insights": {
         "label": "ANALYTICS",
         "name": "Insights — Profitability dashboard",
-        "lead": "8 tabs — Overview / Tasks & Time / Weekly trends / Project Profitability / Team Productivity / Finance / Client acquisition / Reports. AI insight box (observe → diagnose → prescribe).",
+        "lead": "From overview to tasks, profitability, attendance and finance in one place. The AI insight box walks you through observe → diagnose → prescribe.",
         "bullets": [
-          "Overview / Tasks & Time / Weekly trends / Project Profitability / Team Productivity / Finance / Client acquisition / Reports — 8 tabs",
+          "Overview / Tasks & Time / Weekly trends / Project Profitability / Team Productivity / Attendance & leave / Finance / Client intake / Reports — 9 tabs, with CSV and PDF downloads",
           "Tasks & Time tab — Estimated vs AI vs Actual three-way comparison ★",
           "AI insight box (Observe → Diagnose → Prescribe)",
           "Per-project progress + workspace-wide capacity chart"
@@ -411,12 +411,12 @@
       "notifications": {
         "label": "NOTIFICATIONS",
         "name": "4-channel notification matrix",
-        "lead": "19 notification types × 4 channels = 76 toggles. Inbox · in-app · device · email — 4 channels with inbox unified.",
+        "lead": "Choose where each type of notification goes — inbox, in-app, device or email. Anything waiting for you gathers in one inbox.",
         "bullets": [
           "Inbox (permanent) · in-app toasts · device push · email — 4 channels",
           "Turn each notification type and channel (app, email, push) on or off",
-          "In-app toasts — top right, no focus stealing, context-aware",
-          "PWA Web Push (per user + browser) + dismissible inbox banner when push is off"
+          "In-app alerts — shown briefly at the top right without interrupting what you type",
+          "Alerts on your phone and desktop app even with the browser closed + a morning summary"
         ]
       }
     },
@@ -450,7 +450,7 @@
       },
       "mobile": {
         "name": "Mobile",
-        "lead": "Install it to the home screen and get push notifications like a native app."
+        "lead": "Install it on your phone and get push notifications. For your computer there are Windows and Mac apps."
       }
     },
     "more": {
@@ -533,7 +533,7 @@
         "name": "Attendance & leave",
         "lead": "Clock-in through leave approval — inside the workspace, no extra tool.",
         "bullets": [
-          "Clock in, break, clock out — hours tallied automatically",
+          "Clock in, break, clock out — hours tallied automatically, with stats by period and CSV or PDF",
           "Wrong record? Request a correction — the approval is logged",
           "Grant, check balance, request, approve or decline leave"
         ]

@@ -21,6 +21,7 @@ const REQUIRED = {
   'qbill': 1,
   'insights': 1,
   'qproject': 1,
+  'attendance': 1,
   'cue': 1,
   'settings': 1,
 };

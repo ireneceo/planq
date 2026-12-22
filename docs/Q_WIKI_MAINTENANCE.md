@@ -82,6 +82,14 @@ const note = (ko,en)=>({ type:'callout', text_ko:ko, text_en:en }); // 강조 �
 node dev-backend/scripts/wiki-coverage-check.js   # 갭 있으면 ⛔ + exit 1
 ```
 
+### (b-2) 글 «내용» 이 낡았는지 — `scripts/check-wiki-freshness.js` (2026-12-22)
+(b) 는 글이 **있는지만** 본다. 있는 글이 옛 화면을 설명해도 초록이었다 — 12-22 에 새 소식 v1.60 이후와 대조해 보니 106편 중 53편을 고쳤고 빠진 기능 글이 16편이었다.
+- ① 새 소식 항목 ↔ 관련 글(메뉴 이름·낱말로 짝짓기, AI 호출 없음): 그 배포가 시작된 커밋 뒤로 짝지은 글이 하나도 안 바뀌었으면 ⛔.
+- ② 글이 «…»·[…]·"…" 로 부르는 이름이 화면 문구(locales)에서 사라졌으면 ⛔. 예문처럼 원래 화면 문구가 아닌 것은 `wiki-freshness.json` `knownLabels`.
+- 고칠 것이 없을 때: `--ok 1.70.41#2 "이유"` / 새 예문이면 `--accept-labels`. 검사 자체 시험 `--selftest`.
+- **못 보는 것**: 새 소식에 안 실린 변경 · 단추 이름은 그대로인데 동작·기본값·한도만 바뀐 것(새 소식 ①로만 드러남) · 관련 글을 조금만 고치고 정작 그 내용은 안 고친 경우. 새 소식은 배포 때 만들어지므로 목록은 **배포 다음 /개발완료** 에서 보인다.
+- 카테고리 이름을 바꿀 때는 `CATEGORIES` 에 `was: ['옛 이름']` 을 같이 적는다 — 배포가 옛 이름 그대로인 것만 새 이름으로 바꾼다.
+
 ### (c) 배포 연동 — seed 를 멱등 배포
 `seed-wiki-content.js` 는 slug upsert 멱등이므로 **배포 시 자동 실행 안전**. deploy 후 1회 실행으로 dev 에서 갱신한 위키가 운영에 반영된다.
 - ★ 2026-12-22 부터 배포가 매번 `seed-wiki-content.js --sync` 를 돈다 — **없는 글은 넣고, 있는 글은 새 판으로 고친다**(바뀐 글만 다시 색인).
@@ -102,7 +110,7 @@ node dev-backend/scripts/wiki-coverage-check.js   # 갭 있으면 ⛔ + exit 1
 ## 4. 운영 절차 요약
 
 1. **기능 개발 중**: seed-wiki-content.js 에 아티클 추가/갱신 (§2 표준).
-2. **/개발완료**: `wiki-coverage-check.js` 통과 확인(⛔ 0).
+2. **/개발완료**: `wiki-coverage-check.js` · `check-wiki-freshness.js` 통과 확인(⛔ 0).
 3. **dev 반영**: `node seed-wiki-content.js` → 위키 즉시 갱신(멱등).
 4. **/배포**: 저절로(`--sync`) — 손으로 할 것 없음.
 5. **월 1회**: 질문 클러스터 "제안됨" 검토 → 발행(수요 갭 보충).
