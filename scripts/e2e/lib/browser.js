@@ -144,7 +144,24 @@ async function snoozeAttendancePrompt(token, bizId = null) {
 //   (실측: 하니스는 timeout ❌ · 같은 페이지를 직접 재면 DOM 135ms · 3초에 103,854자 정상).
 //   그래서 idle 은 **기다려 보되 못 기다려도 계속 간다**. 대신 DOM 준비 + 내용이 붙을 때까지는
 //   반드시 기다린다 — 진짜 빈 화면은 여기서 안 걸러지고 각 카나리의 내용 검사에 그대로 잡힌다.
-async function goto(page, pathname, { keepAttnNotice = false } = {}) {
+// ★ 요청 한도(429) — 검사들은 시험 계정 하나를 나눠 쓴다. 두 검사가 겹치면(밤 순찰 + 묶음 검증) 계정당 600회/분을 넘겨
+//   화면이 «불러오지 못했습니다» 로 뜨고 검사는 «미측정·없음» 으로 빨개졌다(2026-12-23 실측 mobilepanels ①c·①d·①f).
+//   429 를 받은 진입만, 서버가 알려 준 시간(Retry-After)만큼 기다렸다 **한 번** 다시 연다. 숨기지 않고 로그에 남긴다 —
+//   혼자 도는데도 이 줄이 자주 보이면 그 화면이 요청을 너무 많이 보내는 것이다.
+async function goto(page, pathname, opts = {}) {
+  let wait = 0;
+  const on429 = (r) => { if (r.status() === 429) wait = Math.max(wait, Number(r.headers()['retry-after']) || 60); };
+  page.on('response', on429);
+  try {
+    await gotoOnce(page, pathname, opts);
+    if (wait) {
+      console.log(`[429] ${pathname} — 시험 계정 요청 한도, ${Math.min(wait, 65)}초 기다렸다 다시 연다`);
+      await sleep(Math.min(wait, 65) * 1000);
+      await gotoOnce(page, pathname, opts);
+    }
+  } finally { page.off('response', on429); }
+}
+async function gotoOnce(page, pathname, { keepAttnNotice = false } = {}) {
   try {
     await page.goto(BASE + pathname, { waitUntil: 'networkidle2', timeout: 15000 });
   } catch {

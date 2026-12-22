@@ -43,7 +43,7 @@ async function run() {
         const patch = (u) => { if (!u || typeof u !== 'object' || !('platform' in u)) return u; u.desktop_open_links = true;
           if (kind === 'service') u.platform = { ...(u.platform || {}), announcement_text: '[확인용] 서비스 알림 — 오늘 밤 점검이 있습니다', announcement_text_en: null, announcement_severity: 'warn', announcement_dismissible: true };
           return u; };
-        const walk = (o) => { if (o && typeof o === 'object') { patch(o); if (o.user) patch(o.user); if (o.data) walk(o.data); } return o; };
+        const walk = (o) => { if (o && typeof o === 'object') { patch(o); if (o.auto_notice) o.auto_notice = null; /* «출근으로 기록했어요» 창이 띠를 가림(2026-12-23) — modaltop 이 잰다 */ if (o.user) patch(o.user); if (o.data) walk(o.data); } return o; };
         const orig = Response.prototype.json; Response.prototype.json = async function () { return walk(await orig.call(this)); };
       }, kind);
       await page.goto(`${BASE}/dev-login#code=${devCode(path)}`, { waitUntil: 'domcontentloaded' });

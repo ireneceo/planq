@@ -39,7 +39,7 @@ async function run() {
     const open = async (vp, path) => {
       const ctx = await browser.createBrowserContext(); const page = await ctx.newPage(); await page.setViewport(vp);
       await page.evaluateOnNewDocument(() => {
-        const walk = (o) => { if (o && typeof o === 'object') { if ('platform' in o) o.desktop_open_links = true; if (o.user) walk(o.user); if (o.data) walk(o.data); } return o; };
+        const walk = (o) => { if (o && typeof o === 'object') { if ('platform' in o) o.desktop_open_links = true; if (o.auto_notice) o.auto_notice = null; if (o.user) walk(o.user); if (o.data) walk(o.data); } return o; };
         const orig = Response.prototype.json; Response.prototype.json = async function () { return walk(await orig.call(this)); };
       });
       await page.goto(`${BASE}/dev-login#code=${devCode('/dashboard')}`, { waitUntil: 'domcontentloaded' });
@@ -48,14 +48,13 @@ async function run() {
       // 새 탭으로 처음 연 주소라야 카드가 뜬다 — 로그인된 채 새 탭에서 연다
       const tab = await ctx.newPage(); await tab.setViewport(vp);
       await tab.evaluateOnNewDocument(() => {
-        const walk = (o) => { if (o && typeof o === 'object') { if ('platform' in o) o.desktop_open_links = true; if (o.user) walk(o.user); if (o.data) walk(o.data); } return o; };
+        const walk = (o) => { if (o && typeof o === 'object') { if ('platform' in o) o.desktop_open_links = true; if (o.auto_notice) o.auto_notice = null; if (o.user) walk(o.user); if (o.data) walk(o.data); } return o; };
         const orig = Response.prototype.json; Response.prototype.json = async function () { return walk(await orig.call(this)); };
       });
       await tab.goto(`${BASE}${path}`, { waitUntil: 'domcontentloaded' });
       for (let i = 0; i < 40; i++) { if (await tab.$(CARD)) break; await b.sleep(500); }
       await b.sleep(2000);
-      // 시험 계정이 그날 자동 출근되면 뜨는 알림 — b.goto 와 같은 처리(여기는 새 탭이라 직접). 2026-12-23 서울 0시 뒤 세 폭 모두 가렸다
-      const attn = await tab.$('[data-testid="attn-auto-ok"]'); if (attn) { await attn.click().catch(() => null); await b.sleep(800); }
+      // auto_notice 비움 — 시험 계정이 그날 자동 출근되면 «출근으로 기록했어요» 창이 불규칙한 때 떠 카드를 가린다(2026-12-23). 그 창은 modaltop 이 잰다
       return { ctx, page: tab };
     };
     const shot = (page, n) => (SHOTS ? page.screenshot({ path: `${SHOTS}/band-${n}.png` }) : null);

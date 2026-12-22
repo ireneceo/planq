@@ -139,12 +139,26 @@ async function run() {
               row.click();
               return row.getAttribute('data-row-id');
             }, i);
+            // 누르고 «주소의 업무 번호가 바뀔 때까지» 기다린다(최대 6초). 고정 1.5초 뒤 다시 누르면 느린 날 같은 줄을 두 번 눌러 도로 닫혔다(2026-12-23).
+            //   끝내 안 바뀌면 한 번 더 누르고, 그래도 안 되면 종전대로 «픽스처» 실패
+            const openNext = async () => {
+              let id = null;
+              for (let n = 0; n < 2; n++) {
+                await page.waitForSelector('[data-task-row]', { visible: true, timeout: 10000 }).catch(() => null);
+                const before = await page.evaluate(() => (location.search.match(/task=(\d+)/) || [])[1] || '');
+                id = await clickRow(0);
+                const moved = await page.waitForFunction((b0) => { const c = (location.search.match(/task=(\d+)/) || [])[1] || ''; return c && c !== b0; }, { timeout: 6000 }, before).then(() => true, () => false);
+                if (moved) break;
+              }
+              await sleep(1500);
+              return id;
+            };
             // ★ 2026-12-01 — 첫 클릭이 목록 그려지기 전이면 A 가 안 열려 «( → ?task=575)» 로 미측정이었다 — 행을 기다리고 한 번 더
             await page.waitForSelector('[data-task-row]', { visible: true, timeout: 8000 }).catch(() => null);
-            let a = await clickRow(0); await sleep(1500);
+            let a = await openNext();
             let qa = await page.evaluate(() => location.search);
-            if (a && !/task=/.test(qa)) { a = await clickRow(0); await sleep(1500); qa = await page.evaluate(() => location.search); }
-            const bId = await clickRow(0); await sleep(1500);
+            if (a && !/task=/.test(qa)) { a = await openNext(); qa = await page.evaluate(() => location.search); }
+            const bId = await openNext();
             const qb = await page.evaluate(() => location.search);
             if (!a || !bId || !/task=/.test(qa) || !/task=/.test(qb) || qa === qb) {
               push(`${v.key} · ①c 픽스처`, false, `두 업무로 갈아타지 못했다 — 미측정 (${qa} → ${qb})`);
@@ -171,7 +185,7 @@ async function run() {
               await b.goto(page, '/mail'); await sleep(1200);
               await b.goto(page, '/tasks'); await b.dismissBlockers(page); await sleep(1200);
               if (await drawerOpen(page)) { await page.keyboard.press('Escape'); await sleep(800); }
-              await page.waitForSelector('[data-task-row]', { visible: true, timeout: 10000 }).catch(() => null); const a2 = await clickRow(0); await sleep(1500);
+              await page.waitForSelector('[data-task-row]', { visible: true, timeout: 10000 }).catch(() => null); const a2 = await openNext();
               const q1 = await page.evaluate(() => location.search);
               const tl = await tabsInfo();
               const me = tl.find((x) => x.sel); const other = tl.find((x) => !x.sel);
@@ -183,7 +197,7 @@ async function run() {
                 // ★ 2026-10-07 a74e87a0(Irene «탭 부분 클릭하면 안 닫혀») — 탭 막대를 누르면 우측 패널이 **닫힌다**(의도).
                 //   그래서 돌아오면 패널이 닫혀 있다. 이 검사가 재려는 것은 «탭 왕복 뒤 칸 번호가 살아 있어 X→뒤로 가 다시 안 연다» 이므로
                 //   돌아온 뒤 업무를 **다시 열고** 같은 판정을 한다.
-                if (!/task=/.test(await page.evaluate(() => location.search))) { await clickRow(0); await sleep(1500); }
+                if (!/task=/.test(await page.evaluate(() => location.search))) { await openNext(); }
                 const q2 = await page.evaluate(() => location.search);
                 await page.evaluate(() => {
                   const btn = Array.from(document.querySelectorAll('[data-pq-drawer-panel] button, [role="dialog"][aria-modal="true"] button'))
@@ -207,7 +221,7 @@ async function run() {
               await b.goto(page, '/mail'); await sleep(1200);
               await b.goto(page, '/tasks'); await b.dismissBlockers(page); await sleep(1200);
               if (await drawerOpen(page)) { await page.keyboard.press('Escape'); await sleep(800); }
-              await page.waitForSelector('[data-task-row]', { visible: true, timeout: 10000 }).catch(() => null); const a3 = await clickRow(0); await sleep(1500);
+              await page.waitForSelector('[data-task-row]', { visible: true, timeout: 10000 }).catch(() => null); const a3 = await openNext();
               const p1 = await page.evaluate(() => location.search);
               const tl2 = await tabsInfo2();
               const me2 = tl2.find((x) => x.sel); const other2 = tl2.find((x) => !x.sel);
@@ -218,8 +232,8 @@ async function run() {
                 await page.click(`[data-testid="${me2.id}"]`); await sleep(1500);
                 // 탭 막대 클릭으로 패널이 닫혔으면(2026-10-07 의도) A 를 다시 연 뒤 B 로 갈아탄다
                 let pA = await page.evaluate(() => location.search);
-                if (!/task=/.test(pA)) { await clickRow(0); await sleep(1500); pA = await page.evaluate(() => location.search); }
-                const b3 = await clickRow(0); await sleep(1500);
+                if (!/task=/.test(pA)) { await openNext(); pA = await page.evaluate(() => location.search); }
+                const b3 = await openNext();
                 const p2 = await page.evaluate(() => location.search);
                 if (!b3 || p2 === pA || !/task=/.test(p2)) {
                   push(`${v.key} · ①e 픽스처`, false, `갈아타기 실패 ${pA} → ${p2} — 미측정`);
@@ -250,8 +264,10 @@ async function run() {
               else {
                 await tabBtn.click(); await sleep(1500);
                 const g0 = await page.evaluate(() => location.search);
-                await page.waitForSelector('[data-task-row]', { visible: true, timeout: 10000 }).catch(() => null); const a4 = await clickRow(0); await sleep(1500);
-                const g1 = await page.evaluate(() => location.search);
+                await page.waitForSelector('[data-task-row]', { visible: true, timeout: 10000 }).catch(() => null); let a4 = await openNext();
+                let g1 = await page.evaluate(() => location.search);
+                // 탭을 바꾼 직후 목록이 다시 그려지며 첫 누름이 사라진다 — ①b·①c 와 같이 한 번 더(2026-12-23)
+                if (!/task=/.test(g1)) { a4 = await openNext(); g1 = await page.evaluate(() => location.search); }
                 if (!a4 || !/task=/.test(g1)) { push(`${v.key} · ①f 픽스처`, false, `업무 못 엶 ${g0} → ${g1} — 미측정`); }
                 else {
                   await page.goBack().catch(() => null); await sleep(1300);
