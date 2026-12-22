@@ -2457,8 +2457,8 @@ const QTaskPage:React.FC=()=>{
                             같은 자리에서 어떤 때는 편집칸이 열리고 어떤 때는 상세가 열리면 무엇을 누른
                             것인지 알 수 없다. 제목 수정은 상세 한 곳에서 한다(그쪽이 권한 판정도 한다).
                             여기서 stopPropagation 을 하지 않는다 — 행의 onClick(openDetail)이 처리한다. */}
-                        {/* 잘린 제목은 올려 두면 전체가 보인다(Irene 2026-10-27 «제목이 잘려보이는게 제일 속터져»). */}
-                        <TaskTitle $done={task.status==='completed'} title={task.title} data-testid="task-row-title">
+                        {/* 잘린 제목은 올려 두면 전체가 보인다(TitleHoverTip — title 을 같이 달지 않는다 · Irene 2026-10-27 «제목이 잘려보이는게 제일 속터져»). */}
+                        <TaskTitle $done={task.status==='completed'} data-full-title={task.title} data-testid="task-row-title">
                           <HighlightText text={task.title} query={search} />
                         </TaskTitle>
                         {/* 이어지는 업무 칩 — 누르면 행과 같이 상세가 열린다(흐름 줄이 맨 위에 있다) */}
@@ -2974,7 +2974,7 @@ const QTaskPage:React.FC=()=>{
                             <KanbanCard key={task.id} data-task-row data-row-id={task.id} $delayed={!!isDelayed} $done={task.status==='completed'} $selected={detailTaskId===task.id} onClick={()=>openDetail(task.id)}>
                               {isDelayed&&<KanbanDelayBadge>{t('status.delayed','Delayed')}</KanbanDelayBadge>}
                               {task.Project?.name&&<KanbanProject><HighlightText text={task.Project.name} query={search} /></KanbanProject>}
-                              <KanbanTitle>
+                              <KanbanTitle data-full-title={task.title} data-testid="task-kanban-title">
                                 <HighlightText text={task.title} query={search} />
                                 <SecurityLevelBadge level={task.security_level || undefined} />
                                 {(() => {

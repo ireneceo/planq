@@ -10,7 +10,7 @@ import styled, { css } from 'styled-components';
 import ContentSkeleton from './ContentSkeleton';
 // ⑥ 멀티탭 chrome RR 탈피 — MainLayout 은 router-less zone 후보라 react-router 훅/Link 미사용.
 //   TabStore 소비로 전환(미러 모드에서 단일탭 동작 동일). Link → ChromeLink, useLocation/Navigate → chromeNav.
-import ChromeLink from '../Tab/ChromeLink'; import MobileTopBar from './MobileTopBar'; import { useMirrorRecording, NoteNavRecording } from '../QNote/RecordingPill'; import { withNavDesc, NavHoverTip } from './SidebarNavDesc';
+import ChromeLink from '../Tab/ChromeLink'; import MobileTopBar from './MobileTopBar'; import { useMirrorRecording, NoteNavRecording } from '../QNote/RecordingPill'; import { withNavDesc, NavHoverTip } from './SidebarNavDesc'; import TitleHoverTip from '../Common/TitleHoverTip';
 import { useChromeLocation, useChromeNav } from '../../hooks/useChromeNav';
 import { useWorkspaceShortcut } from '../../hooks/useWorkspaceShortcut';
 import { useSearchShortcut } from '../../hooks/useSearchShortcut';
@@ -1240,7 +1240,7 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children, tabMode: tabModeProp 
         onCue={() => { setSidebarOpen(false); launchDockTool('qhelper', { toggle: true }); }}
         showTalk={show('/talk')} showMail={show('/mail')} talkCount={talkUnreadCount} mailCount={mailMenuCount} />
 
-      <Overlay $show={sidebarOpen} onClick={() => setSidebarOpen(false)} /><NavHoverTip />
+      <Overlay $show={sidebarOpen} onClick={() => setSidebarOpen(false)} /><NavHoverTip /><TitleHoverTip />
 
       <Sidebar data-pq-sidebar="" $isOpen={sidebarOpen} $isCollapsed={isCollapsed} $tabMode={tabMode} onClick={closeMenuOnNav}>
         <SidebarHeader $isCollapsed={isCollapsed}>

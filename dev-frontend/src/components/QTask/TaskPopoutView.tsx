@@ -695,7 +695,7 @@ const TaskPopoutView: React.FC<TaskPopoutViewProps> = ({ pinSlot, embedded }) =>
                             aria-label={focus.liveFor(tk) ? t('popout.act.workingNow', '지금 작업중') as string : getStatusLabel(tk, role, todayStr, t as never)}
                             title={focus.liveFor(tk) ? t('popout.act.workingNow', '지금 작업중') as string : getStatusLabel(tk, role, todayStr, t as never)} />
                           : <Badge $bg={color.bg} $fg={color.fg}><LiveStatusText live={focus.liveFor(tk)}>{getStatusLabel(tk, role, todayStr, t as never) + listSeenSuffix(tk, myId, t as never)}</LiveStatusText></Badge>}
-                        <RowTitle data-row-title="">{tk.title}</RowTitle>
+                        <RowTitle data-row-title="" data-full-title={tk.title}>{tk.title}</RowTitle>
                         {/* #353 ⑤ 중요도 — 목록·프로젝트 목록과 **같은 칩**을 쓴다(베끼면 갈라진다). */}
                         <ImportanceChip level={tk.priority_level} />
                       </RowTop>

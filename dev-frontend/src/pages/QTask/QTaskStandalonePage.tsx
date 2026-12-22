@@ -9,6 +9,7 @@ import { useTranslation } from 'react-i18next';
 import TaskPopoutView from '../../components/QTask/TaskPopoutView';
 import PopoutPinButton from '../../components/Common/PopoutPinButton';
 import PinHolderView from '../../components/Common/PinHolderView';
+import TitleHoverTip from '../../components/Common/TitleHoverTip';
 import { usePinHost } from '../../utils/pinHost';
 import { markPopoutWindow } from '../../utils/popout';
 import { useAppShellLock } from '../../hooks/useAppShellLock';
@@ -29,6 +30,7 @@ const QTaskStandalonePage: React.FC = () => {
 
   return (
     <Shell>
+      <TitleHoverTip />{/* 이 창에는 MainLayout 이 없다 */}
       <TaskPopoutView pinSlot={<PopoutPinButton host={pin} />} />
     </Shell>
   );
