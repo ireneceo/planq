@@ -193,6 +193,9 @@ async function detectItems() {
   deps.recFail = true; const ref0 = fs.readFileSync(path.join(P.refs, 'chka.webp'));
   const failMsg = await code(() => run(9, 0.15)); deps.recFail = false;
   ok(6, '녹화 실패 → 요청 0 · 기준 그림 그대로', failMsg === '녹화 실패' && calls.plan === 0 && ref0.equals(fs.readFileSync(path.join(P.refs, 'chka.webp'))));
+  const realPlan = deps.planRemake; deps.planRemake = async (x) => { if (x.dry) return realPlan(x); throw new Error('요청 실패'); };
+  const planFail = await code(() => run(9, 0.15)); deps.planRemake = realPlan;
+  ok(6, '녹화 뒤 요청 넣기가 실패해도 기준 그림 그대로(다음 날 다시 잡힘)', planFail === '요청 실패' && ref0.equals(fs.readFileSync(path.join(P.refs, 'chka.webp'))));
   const go = await run(10, 0.15); const again = await run(10, 0.15);
   ok(6, '조건 다 차면 두 판 만들고 기준 그림 갱신 · 같은 날 또 안 만듦', calls.plan === 1 && go.state.inflight[KEY].ids.length === 2 && c(again) === '후보 아님');
   const [idA, idB] = go.state.inflight[KEY].ids; const before = calls.prod.filter((x) => !x.dry).length;

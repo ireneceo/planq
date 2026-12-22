@@ -191,9 +191,10 @@ async function remakeOne(P, state, deps, key, now, notes, { force = false } = {}
   if (mine.rows.some((r) => !r.ok)) { notes.push(`${key} 개발서버에 이미 만드는 중(${mine.rows.filter((r) => !r.ok).map((r) => r.error).join(' · ')})`); return false; }
   if (await deps.producing()) { notes.push(`${key} 미룸 — 다른 영상을 만드는 중이라 녹화본을 바꾸지 않는다`); return false; }
   await deps.record(P, f.scenes);
+  const out = await deps.planRemake({ items, requirePublished: false });
+  // 요청이 들어간 뒤에만 기준 그림을 바꾼다 — 먼저 바꾸면 요청이 실패했을 때 다음 날 «안 바뀜» 으로 잊는다
   fillRefs(P, f.shots, now, { replace: true });
   for (const k of f.shots) delete (state.streak || {})[k];
-  const out = await deps.planRemake({ items, requirePublished: false });
   state.inflight = { ...(state.inflight || {}), [key]: { rev, ids: out.rows.filter((r) => r.ok).map((r) => r.project_id), handed: [], at: now.toISOString() } };
   notes.push(`${key} 다시 만들기 시작(${rev} · 개발서버 ${out.rows.map((r) => (r.ok ? `#${r.project_id}` : `${r.variant} ${r.error}`)).join(' ')})`);
   return true;

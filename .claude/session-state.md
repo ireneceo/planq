@@ -1,3 +1,10 @@
+### 답 기다림: 옛 유튜브 영상은 교체 때마다 일부공개로 + 영상 작업자 2개 다시 켜기 (방 450ca5dd · 2026-12-22 · [Opus])
+- 권고 = 둘 다 예. 작업자 재시작(pm2 planq-video-worker·planq-video-worker-prod)은 권한에서 막힘. 재시작 전에는 다시 만들기가 스스로 미룬다
+- 답이 오면: 재시작 → `node scripts/video-refresh.js --feature=qsale --force`(자막 «수주» → «성사» 확인) → 다음 `--feature=getting-started --force`(대시보드 배치). 운영에는 배포 뒤 저절로 넘어가고 공개는 Irene 이 [유튜브에 올리기]
+- 스위치 VIDEO_REFRESH_AUTO=0 — 7일 기록 뒤 `node scripts/video-refresh.js --judge` 가 ok 면 wiki-shots-daily.sh 에서 1 로
+
+- ✅ [Opus] 기능 영상 다시 만들기 3/3 (방 450ca5dd · 2026-12-22) — [검증함] Fable PASS · check-video-remake 35 · 빌드 0 · health 110 · 가드 98/99 · tenant 0 · 운영 반영: 다음 배포 때 · 실물 한 바퀴는 아직(위 답 뒤)
+
 ### 답 기다림: AI 테스트 묶음(3개) 문제 1개를 고칠 일로 넣을까 (방 13089d6a · 2026-12-22 · [Opus] · 확인만, 코드 변경 0)
 - 통과 4 · 문제 1: 메일 답장 초안을 다시 열 때 데스크탑 2.3~7.1초(15번 중 5번만 4초 안)·폰 흉내 2.2~6.5초(15번 중 8번) — 주장 2.6~4.0·1.9~2.4초. 초안은 매번 뜸. 잴 때마다 다른 방 e2e 가 같이 돌아 조용한 때 값은 못 잼 · 관문은 정상(가운데 4ms·최대 248ms) · PlanQ API 가 1~2초씩 함께 기다림([slow])
 - 권고 = 그대로(방 daba2ce6 의 ③ 과 같은 것). 고치라고 하면 /api/rooms 대기열에(planq) 한 건만
