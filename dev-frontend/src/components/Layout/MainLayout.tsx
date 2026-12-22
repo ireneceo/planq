@@ -273,7 +273,7 @@ const QuickDivider = styled.span`
 const GlobalSearchTrigger = styled.button`
   display: flex; align-items: center;
   flex: 1; min-width: 0;
-  padding: 4px 16px;
+  padding: 4px 8px 4px 16px;
   min-height: 28px;
   background: transparent;
   border: none;
@@ -284,7 +284,7 @@ const GlobalSearchTrigger = styled.button`
   white-space: nowrap;
   &:hover { background: rgba(255,255,255,0.08); color: #FFFFFF; }
   &:focus-visible { outline: 2px solid rgba(94,234,212,0.4); outline-offset: -2px; }
-  ${mediaTablet} { padding: 6px 16px; min-height: 40px; font-size: 0.875rem; }
+  ${mediaTablet} { padding: 6px 8px 6px 16px; min-height: 40px; font-size: 0.875rem; }
 `;
 // Cue — 검색과 같은 높이·같은 톤. 색만 포인트(Coral)로 구분한다.
 const CueTrigger = styled.button`
@@ -308,8 +308,11 @@ const SearchIconSvg = styled.svg`
   margin-right: 10px;
   color: #5EEAD4;
 `;
-const SearchPlaceholder = styled.span`
-  flex: 1;
+// 이름 + ⌘K — 자리가 모자라면(별 버튼이 같이 설 때) ⌘K 가 둘째 줄로 밀려 잘려 안 보인다. 옆 버튼 밑으로 삐져나가지 않는다.
+const SearchText = styled.span`
+  flex: 1; min-width: 0; height: 1.25rem; line-height: 1.25rem; overflow: hidden;
+  display: flex; flex-wrap: wrap; align-items: center; align-content: flex-start; justify-content: space-between; column-gap: 8px;
+  > span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 `;
 const SearchKbd = styled.kbd`
   font-size: 0.625rem; font-family: inherit; font-weight: 600;
@@ -317,9 +320,7 @@ const SearchKbd = styled.kbd`
   background: rgba(94,234,212,0.10);
   border: 1px solid rgba(94,234,212,0.18);
   border-radius: 4px;
-  color: rgba(94,234,212,0.8);
-  flex-shrink: 0;
-  margin-left: 8px;
+  color: rgba(94,234,212,0.8); line-height: 0.875rem;
   /* 키보드 단축키 힌트 — 터치/모바일에선 무의미하므로 숨김 */
   @media (hover: none), (max-width: 640px) { display: none; }
 `;
@@ -1317,14 +1318,13 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children, tabMode: tabModeProp 
               type="button"
               data-testid="nav-search"
               onClick={openSearch}
-              title={t('nav.globalSearch', '통합 검색') as string}
+              title={`${t('nav.globalSearch', '통합 검색')} (⌘K)`}
             >
               <SearchIconSvg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <circle cx="11" cy="11" r="8"/>
                 <line x1="21" y1="21" x2="16.65" y2="16.65"/>
               </SearchIconSvg>
-              <SearchPlaceholder>{t('nav.globalSearch', '검색')}</SearchPlaceholder>
-              <SearchKbd>⌘K</SearchKbd>
+              <SearchText><span>{t('nav.globalSearchShort', '통합 검색')}</span><SearchKbd>⌘K</SearchKbd></SearchText>
             </GlobalSearchTrigger>
             {/* 폰·태블릿(머리줄이 보일 때)은 머리줄 «Cue» 버튼이 같은 문 — 여기서는 숨긴다(index.css data-pq-topbar-dup · D16) */}
             {/* 즐겨찾기가 0개면 줄 대신 [☆] 하나 — 메뉴 칸 높이를 먹지 않는다(설계 §2-1 · Fable) */}

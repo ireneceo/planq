@@ -16,6 +16,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const CONTROL = process.env.QN_CONTROL === '1';
 const OWNER = { email: 'owner@test.planq.kr', password: 'Test1234!' };
 const WS = 6;
+// 화면 없는 크롬은 «마우스 없음» 이라 ⌘K 가 아예 안 그려진다 — 마우스 있는 기기로 재야 겹침이 보인다 (2026-12-22)
+const HOVER = '--blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4';
 const SIZES = [[1920, 1080, false], [1440, 900, false], [1280, 800, false], [1024, 768, true], [820, 1180, true], [390, 844, true]];
 
 async function api(token, method, url, body) {
@@ -41,6 +43,17 @@ function vis() {
   window.__pqVis = (el) => { if (!el) return false; const r = el.getBoundingClientRect(); if (r.width < 4 || r.height < 4) return false;
     if (r.bottom < 0 || r.top > innerHeight || r.right < 0 || r.left > innerWidth) return false;
     const h = document.elementFromPoint(Math.min(innerWidth - 1, r.left + r.width / 2), Math.min(innerHeight - 1, r.top + r.height / 2)); return !!h && el.contains(h); };
+}
+
+function searchRow() {
+  const btn = document.querySelector('[data-testid="nav-search"]'); const k = btn?.querySelector('kbd'); const label = btn?.querySelector('span span') || btn?.querySelector('span');
+  if (!btn || !k || !label) return { ok: false, why: '검색 줄 없음' };
+  const B = btn.getBoundingClientRect(); const K = k.getBoundingClientRect(); const L = label.getBoundingClientRect(); const box = k.parentElement.getBoundingClientRect();
+  const clip = getComputedStyle(k.parentElement).overflow === 'hidden';
+  const hidden = K.width === 0 || (clip && K.top >= box.bottom - 0.5);
+  const inside = K.right <= B.right + 0.5 && K.top >= B.top - 0.5 && K.bottom <= B.bottom + 0.5 && K.left >= L.right;
+  const labelOk = label.scrollWidth <= label.clientWidth + 1 && L.right <= B.right + 0.5;
+  return { ok: labelOk && (hidden || inside), kbd: hidden ? '안 보임' : inside ? '보임' : '겹침', labelOk, btnR: Math.round(B.right), kbdR: Math.round(K.right), labelR: Math.round(L.right) };
 }
 
 async function openPage(browser, w, h, touch) {
@@ -76,7 +89,7 @@ async function run() {
   const tk = await token();
   let browser = null;
   try {
-    browser = await require('/opt/planq/dev-backend/node_modules/puppeteer').launch({ headless: 'new', args: ['--no-sandbox', '--disable-setuid-sandbox'], protocolTimeout: 300000 });
+    browser = await require('/opt/planq/dev-backend/node_modules/puppeteer').launch({ headless: 'new', args: ['--no-sandbox', '--disable-setuid-sandbox', HOVER], protocolTimeout: 300000 });
     for (const [w, h, touch] of SIZES) {
       const tag = `${w}×${h}`;
       // ① 0개
@@ -86,6 +99,9 @@ async function run() {
       const top0 = await navTop(page);
       const z = await page.evaluate(() => ({ row: !!document.querySelector('[data-testid="quicknav-row"]'), star: window.__pqVis(document.querySelector('[data-testid="quicknav-star"]')) }));
       push(`① ${tag} 0개 — 줄 없음 · [☆] 보임`, !z.row && z.star, JSON.stringify(z));
+      // ①-2 검색 줄: 이름이 다 보이고 ⌘K 는 «온전히 보이거나 아예 안 보이거나» — 별 밑에 깔리지 않는다 (2026-12-22)
+      const sr = await page.evaluate(searchRow);
+      push(`① ${tag} 검색 줄 — 이름 온전 · ⌘K 가 옆 버튼과 안 겹침`, sr.ok, JSON.stringify(sr));
       // ② 7개
       const put = await api(tk, 'PUT', `/api/businesses/${WS}/me/nav-favorites`, { nav_favorites: { v: 1, items: SEVEN } });
       if (!put?.success) push(`② ${tag} 7개 저장`, false, JSON.stringify(put));
