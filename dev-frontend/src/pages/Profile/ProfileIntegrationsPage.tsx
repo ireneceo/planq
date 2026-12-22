@@ -18,6 +18,7 @@ import PageShell from '../../components/Layout/PageShell';
 import TrustNote from '../../components/Common/TrustNote';
 import { Section, SectionTitle, SectionSub, Empty, ConnList, ConnRow, ConnIcon, ConnInfo, ConnTitle, ConnSub, ConnMeta, ConnActions, DangerBtn } from './integrationStyles';
 import ConnectedAiAppsSection from './ConnectedAiAppsSection';
+import DevConnectSection from './DevConnectSection';
 import GoogleLinkNotice from './GoogleLinkNotice';
 import { useAuth, apiFetch } from '../../contexts/AuthContext';
 import { useTimeFormat } from '../../hooks/useTimeFormat';
@@ -478,6 +479,8 @@ const ProfileIntegrationsPage: React.FC = () => {
 
       {/* ─── 연결된 AI 앱 (#439) — ChatGPT·Claude 에 준 연결 보기·끊기 ─── */}
       {businessId && <ConnectedAiAppsSection businessId={businessId} />}
+      {/* 같은 주소를 다른 프로그램·개발에서 쓰는 법 */}
+      {businessId && <DevConnectSection />}
 
       {/* ─── 개인 Drive (옵션) ─── */}
       <Section>

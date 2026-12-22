@@ -60,6 +60,14 @@ const ApiTokenSection: React.FC<{ businessId: number }> = ({ businessId }) => {
         </ActionButton>
       </div>
 
+      <Title>{t('apitoken.devTitle', '다른 프로그램·개발에 연결')}</Title>
+      <Desc>{t('apitoken.devDesc', '직접 만든 프로그램이나 개발 도구도 PlanQ 서버 URL 로 연결할 수 있습니다. 각자 자기 계정으로 로그인하고, 내 권한 안에서만 움직입니다.')}</Desc>
+      <div>
+        <ActionButton tone="secondary" size="sm" data-testid="dev-connect-go" onClick={() => navigate('/profile/integrations?focus=dev')}>
+          {t('apitoken.devGo', '서버 URL 보기')}
+        </ActionButton>
+      </div>
+
       {active.length > 0 && (
         <Legacy>
           <LegacyTitle>{t('apitoken.legacyTitle', '예전에 발급한 API 토큰')}</LegacyTitle>

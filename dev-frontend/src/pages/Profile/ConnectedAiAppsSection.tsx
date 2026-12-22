@@ -13,6 +13,7 @@ import ConfirmDialog from '../../components/Common/ConfirmDialog';
 import { useTimeFormat } from '../../hooks/useTimeFormat';
 import { Section, SectionTitle, SectionSub, Empty, ConnList, ConnRow, ConnInfo, ConnTitle, ConnSub, ConnMeta, ConnActions, DangerBtn } from './integrationStyles';
 import { HowTo, Steps, OpenRow, OpenLink, StepHint } from '../../components/Common/setupSteps';
+import { UrlRow, HelpLink, Url, CopyBtn, agentServerUrl } from './connectUrlKit';
 import AiAppPermissionsPanel, { type PermGrant } from './AiAppPermissionsPanel';
 
 interface Grant extends PermGrant {
@@ -34,6 +35,8 @@ interface Grant extends PermGrant {
 const wsList = (g: Grant | null) => (g?.workspaces || []).map((w) => w.name || `#${w.business_id}`).join(', ');
 
 const PROVIDER_LABEL: Record<string, string> = { openai: 'ChatGPT', anthropic: 'Claude', local: 'Local app' };
+// 직접 만든 프로그램(local)은 그 프로그램이 적어 보낸 이름이 먼저 — 여럿이면 모두 «Local app» 으로 보여 못 가렸다
+const appName = (g: Grant | null) => (g?.provider === 'local' && g.client_name) || (g?.provider && PROVIDER_LABEL[g.provider]) || g?.client_name || '';
 
 // AI 앱 쪽 «연결 추가» 화면 — 사용자가 메뉴를 찾아 헤매지 않게 바로 연다(2026-10-04, Irene: "링크까지 손쉽게 제대로 안내했어?").
 //   ★ 메뉴 위치는 그쪽이 자주 바꾼다(2026-07 ChatGPT Connectors→Plugins 개명으로 우리 안내가 한 번 틀렸다).
@@ -70,7 +73,7 @@ const ConnectedAiAppsSection: React.FC<{ businessId: number }> = ({ businessId }
     } catch { setFailed(true); }
     finally { setAddingId(null); }
   };
-  const connectorUrl = `${window.location.origin}/agent/mcp`;
+  const connectorUrl = agentServerUrl();
   // 시작 안내의 «AI 앱 연결» 에서 오면(?focus=ai) 이 칸으로 내려 준다
   const rootRef = useRef<HTMLElement | null>(null);
   useEffect(() => {
@@ -160,7 +163,7 @@ const ConnectedAiAppsSection: React.FC<{ businessId: number }> = ({ businessId }
           {items.map((g) => (
             <ConnRow key={g.id} data-testid={`ai-app-${g.id}`}>
               <ConnInfo>
-                <ConnTitle>{(g.provider && PROVIDER_LABEL[g.provider]) || g.client_name || t('aiApps.unknownApp')}</ConnTitle>
+                <ConnTitle>{appName(g) || t('aiApps.unknownApp')}</ConnTitle>
                 {g.cue_agent && cueOn && <CueProfileLine />}
                 <ConnSub>
                   {g.access === 'write' ? t('aiApps.accessWrite') : t('aiApps.accessRead')}
@@ -228,8 +231,8 @@ const ConnectedAiAppsSection: React.FC<{ businessId: number }> = ({ businessId }
         onConfirm={revoke}
         title={t('aiApps.disconnectTitle')}
         message={(target?.workspaces?.length || 0) > 1
-          ? t('aiApps.disconnectMessageMulti', { app: (target?.provider && PROVIDER_LABEL[target.provider]) || target?.client_name || '', list: wsList(target) })
-          : t('aiApps.disconnectMessage', { app: (target?.provider && PROVIDER_LABEL[target.provider]) || target?.client_name || '' })}
+          ? t('aiApps.disconnectMessageMulti', { app: appName(target), list: wsList(target) })
+          : t('aiApps.disconnectMessage', { app: appName(target) })}
         confirmText={busy ? t('aiApps.disconnecting') : t('aiApps.disconnect')}
         variant="danger"
       />
@@ -260,16 +263,6 @@ const SavedNote = styled.div`
   margin-top: 6px; padding: 8px 10px; border-radius: 8px; background: #F0FDFA; border: 1px solid #99F6E4;
   font-size: 0.75rem; line-height: 1.5; color: #0F766E;
 `;
-const UrlRow = styled.div`display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 6px;`;
-const HelpLink = styled.a`
-  align-self: flex-start; font-size: 0.75rem; font-weight: 600; color: #0D9488; text-decoration: none;
-  &:hover { text-decoration: underline; }
-`;
-const Url = styled.code`
-  flex: 1 1 220px; min-width: 0; overflow-wrap: anywhere;
-  padding: 6px 10px; background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 6px;
-  font-size: 0.75rem; color: #0F172A;
-`;
 const BriefBox = styled.div`
   display: flex; flex-direction: column; gap: 6px; margin-top: 12px; padding: 12px 14px;
   background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 8px;
@@ -279,10 +272,4 @@ const BriefText = styled.p`
   flex: 1 1 220px; min-width: 0; margin: 0; overflow-wrap: anywhere; white-space: pre-wrap;
   padding: 8px 10px; background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 6px;
   font-size: 0.75rem; line-height: 1.6; color: #334155;
-`;
-const CopyBtn = styled.button`
-  height: 32px; padding: 0 12px; border-radius: 6px; cursor: pointer;
-  background: #FFFFFF; border: 1px solid #CBD5E1; color: #334155; font-size: 0.75rem; font-weight: 600;
-  &:hover { background: #F8FAFC; }
-  &:focus-visible { outline: 2px solid #5EEAD4; outline-offset: 2px; }
 `;

@@ -1890,6 +1890,9 @@
     "aiStep2": "Paste the connection URL from that screen into your AI tool, then choose “Read only” or “Read + add/edit” in the PlanQ sign-in window.",
     "aiStep3": "Disconnecting cuts that AI tool’s access to PlanQ immediately.",
     "aiGo": "Go to AI app connections",
+    "devTitle": "Connect your own app or tool",
+    "devDesc": "Your own programs and development tools can also connect with the PlanQ server URL. Each person signs in with their own account, and it works only within their permissions.",
+    "devGo": "View server URL",
     "legacyTitle": "API tokens issued earlier",
     "legacyDesc": "These are old-style tokens and are no longer used anywhere. Please revoke them to clean up.",
     "revokeHint": "Revokes this token."

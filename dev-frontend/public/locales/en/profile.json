@@ -372,6 +372,16 @@
     "mon": "Monday",
     "weekHint": "Calendar week and month views start on this day."
   },
+  "devConnect": {
+    "title": "Connect your own app or tool",
+    "sub": "You can also use PlanQ from your own program or development tool with the server URL below. You connect with your own account, and it works only within your permissions.",
+    "step1": "Enter the server URL as the MCP server address in your program.",
+    "step1Hint": "Transport: MCP (Streamable HTTP) · Sign-in: OAuth 2.1 (PKCE) — your program finds the sign-in and token addresses from this URL.",
+    "step2": "With Claude Code, this one line in the terminal is enough.",
+    "step3": "When the PlanQ sign-in window opens, pick the workspace and access and choose [Allow]. The connection appears in «Connected AI apps» above, where you can disconnect it.",
+    "works": "Works now: programs that support MCP and return to your own computer (localhost) after sign-in. Each connection can make up to 60 calls a minute.",
+    "notYet": "Not yet: services that return to another website address after sign-in, or calls with an API key."
+  },
   "aiApps": {
     "title": "Connected AI apps",
     "sub": "Apps you connected so you can use PlanQ from your own ChatGPT or Claude. Only you see this list, and the apps work only within your permissions — teammates connect their own accounts. Disconnecting stops access from the next request.",
