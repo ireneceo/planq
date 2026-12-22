@@ -343,6 +343,7 @@
 
 ### 🕓 나중에 — 직접 할 일 «WhatsApp 실발송 시작할 때 — Meta 결제 수단 등록»(상황판 카드 · then = templates·check·시험 1통) · WhatsApp 운영 켜기 = 크레딧 S3(Meta 결제 수단 등록) 때 · 그날 Irene 서버 창 `bash /opt/planq/scripts/set-whatsapp-env.sh templates`(Enter 9번) → check → 시험 1통 (방 fa3a9891 · 2026-12-20)
 - 12-20 17:18 양식 18개 전부 APPROVED(반려·재분류 0). 표시 이름 PENDING_REVIEW. 운영 양식 이름 0/9 — 일부러 안 넣음(넣으면 번호 연결이 열리는데 결제 수단 없으면 인증번호 안 감). 설계 §8-4.
+- 12-22 점검(방 d0419d1d · 카드 todomxxk1yg5 그대로): 운영 check — 양식 18개 APPROVED · 번호 CONNECTED · 표시 이름 PENDING_REVIEW · 양식 이름 0/9(꺼짐). 결제 수단 등록 여부는 Meta 화면에서만 보여 확인 못 함.
 
 ### ✅ (이전) 직접 할 일 «Meta 메시징 계정 IreneKim 에 planqbot 전체 액세스 주기» — Irene 함 · check 로 양식 조회 확인 (방 fa3a9891 · 2026-12-20 · [Opus] · 상황판 todomxvmce9v)
 - 확인(운영 check·읽기만): 토큰·앱 시크릿·번호 ID·WABA ID·확인 토큰 있음 · 번호 +82 70-8080-3664 CONNECTED · Cloud API 등록됨(register 불필요) · 표시 이름 PENDING_REVIEW · 양식 목록 «missing permissions».
@@ -1643,7 +1644,7 @@
 - 메일: 새 도구 `send_mail_reply` — **PlanQ 에 저장된 답장 초안만**, 그 메일 대화에 있던 주소에만(새 주소·숨은참조·no-reply 거절), 확인 2단계, 1시간 10통·하루 30통. 동의 체크 «메일 답장 보내기»(초안 허용일 때만) → `mail:send`. 새 메일·전달은 계속 초안만. 화면 답장 라우트 본문을 `services/actions/mail_actions.sendReply` 로 옮겨 AI 와 같은 함수(동작 불변). 보낸 메일에 «Claude 로 보냄» 표시 · `email_messages.sent_via` 새 칸.
 - 검증: 실호출 43/0 + MCP HTTP 왕복 6/6(dev 는 실제 메일 발송 꺼짐 — 기록만) · health 106/106 · 가드 93/94(문서 신선도 경고만) · build EXIT 0·error TS 0 · tenant 0 실패 · agentconsent 0 실패 · 메일 «Claude 로 보냄» 3폭 보임 · Fable 1차 차단(받는 사람 표류·2회 흐름 거절) 고침 → 2차 PASS.
 ### Irene 할 일
-- 운영 배포 뒤 AI 앱 «고객 대화방 글·메일 답장 보내기» 스위치 켜기 — 상황판 카드 todomxhe4xm3(운영 .env 두 줄 + pm2 reload).
+- ✔ (끝남 — 12-13 Irene 이 둘 다 켬, 이 파일의 «운영 .env 에 AGENT_MAIL_SEND_ENABLED» 줄) AI 앱 «고객 대화방 글·메일 답장 보내기» 스위치 켜기 — 카드 todomxhe4xm3(운영 .env 두 줄 + pm2 reload).
 - 시험 데이터: 대화 3165·3676 에 [확인용] AI 고객방 글 · 메일 스레드 12540 에 [확인용] AI 답장 1통·12539 에 화면 답장 1통.
 - **운영에서 켜는 법**: 배포(마이그레이션 `migrate-mail-sent-via.js` 는 배포 슬롯에 넣음) 뒤 운영 `.env` 에 `AGENT_CHAT_CUSTOMER_ENABLED=1`·`AGENT_MAIL_SEND_ENABLED=1` — 없으면 둘 다 꺼진 채. 쓰는 사람은 AI 앱을 다시 연결하며 체크박스를 켠다.
 - 운영 반영: 다음 배포 때.
@@ -2169,9 +2170,9 @@
 - 검증: 29/29 · 5/5 · HTTP 6/6 · 차단 고침 17/17(대조군) · 화면 3폭 · guard 94/95 · health secrets 20/20 · external 7/7 · build EXIT 0.
 - 운영 반영: 다음 배포 때(migrate-messenger.js 배포 슬롯) — **배포 전 운영 messenger_contacts 0건 확인**(Fable 비차단 3).
 - 다음: B(고객에게 알림)는 솔라피 문의 ①②③ 답 뒤 별도 설계 · 숫자(월 포함량·묶음 가격) Irene · pay_overdue 반려 대비 변형 문구.
-### 나중에 — 카톡 실발송: 카카오 @planq 비즈니스 심사 승인 뒤 · Irene 카드 todomxd2q41c(솔라피 연동→키→`scripts/set-solapi-env.sh keys --dev`→양식 9종 심사→`templates --dev`) · 그다음 개발 허용 번호로 1통씩 · WhatsApp 은 카드 todomxd2q465 · 개인정보처리방침 위탁 목록
+### 나중에 — 카톡 실발송: 카카오 @planq 비즈니스 심사 승인 뒤 · Irene 카드 todomxd2q41c(솔라피 연동→키→`scripts/set-solapi-env.sh keys --dev`→양식 9종 심사→`templates --dev`) · 그다음 개발 허용 번호로 1통씩 · WhatsApp 은 카드 todomxxk1yg5 · 개인정보처리방침 위탁 목록
 - 12-14 진행: 카카오 심사 접수·채널 공개·고객센터 번호 등록 / 솔라피 가입 완료, 연동은 «비즈니스 채널 전환 필요» 로 대기.
-### 나중에 — WhatsApp 실발송: Irene 카드 todomxd2q465(영구 토큰 → keys/register/check · 결제 수단·test 는 크레딧 S2 뒤 — 12-19 정책 6 · `scripts/set-whatsapp-env.sh keys/register/test/check --dev`) · 12-19 번호 +82 70 8080 3664 음성 인증 완료(전화번호 ID 1615721771614307 · WABA 1511429324179504) · 그다음 양식 9종(ko·en) 심사 → templates --dev · webhook 은 B 설계 때(§8-3)
+### ✔ (이전 — 키·번호 등록·양식 18개 끝 · 남은 것은 결제 수단 카드 todomxxk1yg5) WhatsApp 실발송: Irene 카드 todomxd2q465(영구 토큰 → keys/register/check · 결제 수단·test 는 크레딧 S2 뒤 — 12-19 정책 6 · `scripts/set-whatsapp-env.sh keys/register/test/check --dev`) · 12-19 번호 +82 70 8080 3664 음성 인증 완료(전화번호 ID 1615721771614307 · WABA 1511429324179504) · 그다음 양식 9종(ko·en) 심사 → templates --dev · webhook 은 B 설계 때(§8-3)
 ### ✅ 카톡·WhatsApp 업무 알림 보내기 ① — 코드 끝, 실발송은 키 받은 뒤 (방 fa3a9891 · 2026-12-07 · [Opus] 구현 · Fable 설계 DESIGN-FIX → v2 · Fable 완료 1차 FAIL → 2차 PASS)
 - Irene 답(12-07): «권고대로 진행해 줘. (권고: A — 공식 길. 개인 대화 자동 수집은 법률 검토 결과를 보고 다시 정하기)»
 - 설계 `docs/messenger-integration/STEP1_OUTBOUND_NOTIFY_DESIGN.md` v2 §11. 구현: 표 4개(messenger_contacts·settings·logs·verify_logs) + notifications.messenger_escalated_at(`migrate-messenger.js` 배포 슬롯 등록) ·
@@ -3687,13 +3688,13 @@
 - ~~워프로랩 메일함(irene@irenewp.com)에 help@wor-pro.com 보내는 주소 등록 + Gmail «다른 주소에서 메일 보내기» 확인 (check 카드 todomvz1zyue)~~ → 2026-11-02 Irene «좋아요»(운영 시험 답장 보낸 사람 확인). 운영 DB 읽기 확인은 안 함(운영 읽기 권한 막힘 — Irene 실확인으로 갈음).
 
 ### Irene 할 일
-- 아이패드·앱에서 첫 실행·좌측 메뉴 확인 (check 카드 todomvyq70ke — 첫 탭 먹힘 고침 e88f1090 까지 v1.70.7(11-04)로 운영에 나감, 지금 확인 가능)
+- 아이패드·앱에서 첫 실행·좌측 메뉴 확인 (check 카드 todomvyq70ke — 첫 탭 먹힘 고침 e88f1090 까지 v1.70.7(11-04)로 운영에 나감, 지금 확인 가능) — (12-22 점검: 상황판에 열린 카드 없음 · 됐는지는 확인 못 함)
 
 ### Irene 할 일
-- 운영 «사용자 피드백» 목록 읽기 명령을 정기 점검 방에 붙여 넣기 (todomvxbmmti)
+- 운영 «사용자 피드백» 목록 읽기 명령을 정기 점검 방에 붙여 넣기 (todomvxbmmti) — (12-22 점검: 상황판에 열린 카드 없음 · 됐는지는 확인 못 함)
 
 ### Irene 할 일
-- 한수정 결제를 «환불 안 함» 으로 되돌리는 명령 1줄 붙여 넣기 (todomw053pun — v1.70.6 운영에 나감, 지금 붙여 넣기 가능)
+- 한수정 결제를 «환불 안 함» 으로 되돌리는 명령 1줄 붙여 넣기 (todomw053pun — v1.70.6 운영에 나감, 지금 붙여 넣기 가능) — (12-22 점검: 상황판에 열린 카드 없음 · 됐는지는 확인 못 함)
 
 ### Irene 할 일
 - ✅ (11/15 Irene 적용) 운영 웹서버 «공유 링크 미리보기 봇 넘김» — 봇 요청 /public/files·folders·tasks·docs·/sign·/c·/ 7경로 모두 백엔드(Express) 응답 · 사람 200(/insights 301) 실측. 실제 공유 파일 토큰으로 파일 이름 제목 확인은 못 함(운영 DB 읽기 권한 막힘).
@@ -3712,7 +3713,7 @@
 - D 로 넘길 것: 파일 대기열 → video_jobs(DB) · PM2 planq-video-worker · 렌더 중 표시 파일을 PlanQ 빌드 prebuild 가 기다리게(서버 게이트는 Irene 할 일 todomvtt2brl).
 
 ### Irene 할 일
-- 시연 영상 시험용 녹음 1개(todomvtt2bas) · 서버 방에 렌더 게이트 보강 맡기기(todomvtt2brl) · 참고 영상(todomvszzbfa) · 배경음악(todomvszzbu4)
+- 시연 영상 시험용 녹음 1개(todomvtt2bas) · 서버 방에 렌더 게이트 보강 맡기기(todomvtt2brl) · 참고 영상(todomvszzbfa) · 배경음악(todomvszzbu4) — (12-22 점검: 상황판에 열린 카드 없음 · 됐는지는 확인 못 함)
 
 ### (이전) 답 기다림: 시연·홍보 영상 A단계 컨펌 — Irene «권고대로»(10-29) 승인
  — 샘플 3편 방향 (방 b4b90288 · 2026-10-29 · [Opus] · Fable UX 점검 1회 반영)
@@ -3844,10 +3845,10 @@
 ---
 
 ### Irene 할 일
-- 워프로랩 청구서 카드결제 켜기 — 상황판에 올림(todomv9g0580). 먼저 세무사 확인: 한국 법인 청구서 대금이 말레이시아 법인 Stripe 로 들어가는 구조.
+- 워프로랩 청구서 카드결제 켜기 — 상황판에 올림(todomv9g0580). 먼저 세무사 확인: 한국 법인 청구서 대금이 말레이시아 법인 Stripe 로 들어가는 구조. — (12-22 점검: 상황판에 열린 카드 없음 · 됐는지는 확인 못 함)
 
 ### Irene 할 일
-- 아이패드·안드로이드 태블릿 앱에서 키보드 위 빈 띠가 없어졌는지 보기 (상황판 todomvamik8z) — ✗ 면 그 기기·화면 기준으로 다시 고친다(안드로이드는 edge-to-edge 에서 키보드가 창을 줄이는지부터).
+- 아이패드·안드로이드 태블릿 앱에서 키보드 위 빈 띠가 없어졌는지 보기 (상황판 todomvamik8z) — ✗ 면 그 기기·화면 기준으로 다시 고친다(안드로이드는 edge-to-edge 에서 키보드가 창을 줄이는지부터). — (12-22 점검: 상황판에 열린 카드 없음 · 됐는지는 확인 못 함)
 
 ### 나중에 — 초대 «수락 전 멤버» 옛 행 정리 (방 3a26aed0 · 2026-10-16)
 - 무엇: 이번 수정 전에 기존 계정에게 보낸 미수락 멤버 초대는 운영에서 아직 «수락 전 멤버» 로 남아 있을 수 있다(dev 는 1행이었다). 정리 스크립트 `dev-backend/scripts/migrate-invite-prefill.js`.
