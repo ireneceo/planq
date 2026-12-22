@@ -596,8 +596,9 @@
       "toggleDue": "마감 {{date}}",
       "toggleReviewers": "컨펌자 {{count}}",
       "boardRequestedOn": "상황판 요청",
-      "addField": "항목 추가",
-      "addFieldAria": "속성 항목 추가 메뉴",
+      "chip": { "security": "공개·보안", "recur": "반복" },
+      "chipsAria": "항목 보이기·고정",
+      "pinAria": "{{name}} 고정 — 모든 업무에서 항상 보이기",
       "add": {
         "collaborators": "함께 하는 사람 — 이 일을 같이 하는 사람",
         "reviewers": "컨펌자 — 끝내기 전에 확인할 사람",

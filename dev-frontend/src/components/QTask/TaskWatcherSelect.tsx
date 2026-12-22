@@ -25,7 +25,7 @@ interface Props {
   variant?: 'box' | 'inline';
   placeholder?: string;
   onChange: (nextIds: number[]) => void;
-  /** 방금 «+ 항목 추가» 로 꺼낸 칸 — 고르기 메뉴를 바로 연다 */
+  /** 방금 아래 항목 칩으로 꺼낸 칸 — 고르기 메뉴를 바로 연다 */
   autoOpen?: boolean;
 }
 

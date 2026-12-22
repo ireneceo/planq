@@ -27,7 +27,7 @@ interface Props {
   watcherIds: number[];
   /** 저장이 끝나면 부모가 워크플로를 다시 읽는다 */
   onChanged: () => void;
-  /** 방금 «+ 항목 추가» 로 꺼낸 칸 — 고르기 메뉴를 바로 연다 */
+  /** 방금 아래 칩으로 꺼낸 칸 — 고르기 메뉴를 바로 연다 */
   autoOpen?: boolean;
 }
 

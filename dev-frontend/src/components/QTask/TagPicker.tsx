@@ -31,7 +31,7 @@ interface Props {
   onDictAdd: (tag: TaskTagLite) => void;
   /** 업무 상세의 속성 줄에서는 테두리 없는 inline 모양 (PlanQSelect variant) */
   variant?: 'box' | 'inline';
-  /** 방금 «+ 항목 추가» 로 꺼낸 칸 — 고르기 메뉴를 바로 연다 */
+  /** 방금 아래 항목 칩으로 꺼낸 칸 — 고르기 메뉴를 바로 연다 */
   autoOpen?: boolean;
 }
 

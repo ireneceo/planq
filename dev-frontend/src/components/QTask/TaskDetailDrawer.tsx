@@ -90,7 +90,7 @@ import TaskWorkstreamSelect, { useProjectWorkstreams } from './TaskWorkstreamSel
 import TaskWatcherSelect from './TaskWatcherSelect';
 import AssigneeOffHoursHint from './AssigneeOffHoursHint';
 import TaskCollaboratorsField, { type CollaboratorRow } from './TaskCollaboratorsField';
-import { useOptionalFields, AddFieldMenu, OPT_ORDER, type OptKey } from './TaskDetailOptionalFields';
+import { useOptionalFields, OptionalFieldChips, type OptKey, type OptValues } from './TaskDetailOptionalFields';
 import { MetaLock } from './metaLock';
 import TaskOutputKindsField from './TaskOutputKindsField';
 import TaskReminderField from './TaskReminderField';
@@ -319,7 +319,7 @@ const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
   const [kbErr, setKbErr] = useState(false);
   const [reviewers, setReviewers] = useState<ReviewerRow[]>([]);
   const [watchers, setWatchers] = useState<WatcherRow[]>([]);
-  const [wfLoadedId, setWfLoadedId] = useState<number | null>(null);  // 컨펌자·참조·함께가 도착한 업무 — 도착 전엔 «+ 항목 추가» 를 안 그린다(깜빡임)
+  const [wfLoadedId, setWfLoadedId] = useState<number | null>(null);  // 컨펌자·참조·함께가 도착한 업무 — 도착 전엔 항목 칩을 안 그린다(깜빡임)
   const [collabs, setCollabs] = useState<CollaboratorRow[]>([]);  // 함께 하는 사람(workflow.collaborators — 2026-12-05)
   const [history, setHistory] = useState<HistoryRow[]>([]);
   const { tz: wsTz } = useTimeFormat();   // 댓글·이력 시각은 워크스페이스 시간대(글자를 잘라 쓰면 UTC — 2026-12-22)
@@ -1770,16 +1770,13 @@ const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
           const reviewerCanAct = iAmReviewer && (detailTask.status === 'reviewing' || detailTask.status === 'revision_requested');
           const approvedCount = reviewers.filter(rv => rv.state === 'approved').length;
           const canAddReviewer = iAmAssignee || iAmRequesterOrOwner || myWsRole === 'owner' || myWsRole === 'admin';  // 서버 canManageReviewers(담당·요청·owner/admin)와 같은 술어 — owner·admin 이 빠져 남의 업무에 컨펌자 칸이 없었다
-          // 드문 칸 — 보임 = 값 있음 ∨ 이번에 꺼냄(TaskDetailOptionalFields). 메뉴에 뜨는 조건 = 그 칸의 기존 편집 술어(새 권한 판정 0).
-          const optShown: Record<OptKey, boolean> = {
-            collaborators: optFields.isShown('collaborators', collabs.length > 0),
-            reviewers: optFields.isShown('reviewers', reviewers.length > 0 || !!pendingReviewerAdd),
-            watchers: optFields.isShown('watchers', watchers.length > 0),
-            tags: optFields.isShown('tags', (detailTask.tags || []).length > 0),
-            reminder: optFields.isShown('reminder', detailTask.reminder_minutes != null),
-            milestone: optFields.isShown('milestone', !!detailTask.is_milestone),
-            security: optFields.isShown('security', (detailTask.vlevel || 'L3') !== 'L3' || (detailTask.security_level || 'general') !== 'general'),
-            recur: optFields.isShown('recur', recurEnabled || !!detailTask.recurrence_parent_id),
+          // 드문 칸 — 값(개수 또는 있음) · 편집 권한(그 칸의 기존 술어, 새 판정 0) · 보임(TaskDetailOptionalFields 머리말)
+          const optHas: OptValues = {
+            collaborators: collabs.length, reviewers: reviewers.length, watchers: watchers.length, tags: (detailTask.tags || []).length,
+            reminder: myWsRole !== 'client' && detailTask.reminder_minutes != null,
+            milestone: detailTask.project_id != null && !!detailTask.is_milestone,
+            security: showSecurity && ((detailTask.vlevel || 'L3') !== 'L3' || (detailTask.security_level || 'general') !== 'general'),
+            recur: recurEnabled || !!detailTask.recurrence_parent_id,
           };
           const optCanAdd: Record<OptKey, boolean> = {
             collaborators: canAddReviewer, reviewers: canAddReviewer, watchers: canAddReviewer,
@@ -1789,6 +1786,7 @@ const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
             security: showSecurity && canEditSecurity,
             recur: canEditRecurrence,
           };
+          const optShown = optFields.shownMap(optHas, optCanAdd, pendingReviewerAdd ? 'reviewers' : null);
           // 꺼낸 칸의 고르기 메뉴를 바로 연다 — 마우스 기기만(터치는 키보드가 올라와 폼을 덮는다)
           const optAutoOpen = (k: OptKey) => finePointer && optFields.autoOpenFor(k);
           const memberOptions = members.filter(m => m.user_id !== detailTask.assignee_id && !reviewers.some(rv => rv.user_id === m.user_id));
@@ -2263,9 +2261,10 @@ const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
                   </>);
                 })()}
                 {/* 2026-12-16 Irene «정신이 없는데. 거의 사용안하는 건 추가로 원할 때» → Fable 설계: 매일 보는 칸(담당자·기간·프로젝트·중요도·예측·실제·진행)은 고정,
-                    아래 드문 칸(함께·컨펌자·참조·태그·마감 알림·주요 업무·공개 범위/보안·반복)은 값이 있거나 «+ 항목 추가» 로 꺼냈을 때만(TaskDetailOptionalFields). */}
+                    아래 드문 칸(함께·컨펌자·참조·태그·마감 알림·주요 업무·공개 범위/보안·반복)은 값이 있거나 아래 칩으로 꺼냈거나 고정했을 때만(TaskDetailOptionalFields).
+                    기본 반 칸(2열) · 값이 2개 이상이거나 내 시간 칸이 있으면 한 줄 전체. */}
                 {optShown.collaborators && (
-                <MetaCell $full data-testid="task-detail-collaborators" data-opt-key="collaborators">
+                <MetaCell $full={collabs.length > 1 || collabs.some(c => c.user_id === myId)} data-testid="task-detail-collaborators" data-opt-key="collaborators">
                   <MetaLabel>{t('collab.label', '함께 하는 사람')}{!canAddReviewer && <MetaLock title={t('detail.readOnly', '읽기 전용') as string} aria-label={t('detail.readOnly', '읽기 전용') as string} />}</MetaLabel>
                   <TaskCollaboratorsField key={detailTask.id} taskId={detailTask.id} businessId={bizId} myId={myId} rows={collabs} canManage={canAddReviewer}
                     excludeIds={[detailTask.assignee_id, ...reviewers.map(rv => rv.user_id)]} watcherIds={watchers.map(w => w.user_id)}
@@ -2276,7 +2275,7 @@ const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
                     맨 아래 접힌 «컨펌자 (N)» 칸을 담당자 옆 속성 줄로. 업무 추가 폼(TaskCreateForm)과 같은 여러 명 고르기.
                     서버에는 차이만 보낸다(추가 POST · 빼기 DELETE) — 확인 중 추가면 종전대로 «회차 초기화» 경고. */}
                 {optShown.reviewers && (
-                <MetaCell $full data-testid="task-detail-reviewers" data-opt-key="reviewers">
+                <MetaCell $full={reviewers.length > 1} data-testid="task-detail-reviewers" data-opt-key="reviewers">
                   <MetaLabel>{t('add.reviewers', '컨펌자')}
                     {!canAddReviewer && <MetaLock title={t('detail.readOnly', '읽기 전용') as string} aria-label={t('detail.readOnly', '읽기 전용') as string} />}
                   </MetaLabel>
@@ -2289,7 +2288,7 @@ const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
                       return {
                         value: String(rv.user_id),
                         label: (rv.user?.name || `user ${rv.user_id}`) + meSuffix(rv.user_id)
-                          + ' · ' + t(`detail.reviewers.state.${rv.state}`, rv.state),
+                          + (reviewers.length > 1 ? ' · ' + t(`detail.reviewers.state.${rv.state}`, rv.state) : ''),  // 1명 = 반 칸이라 꼬리가 잘린다 → 상태는 아래 줄
                         ...(ext ? { icon: <PartnerKindBadge kind={ext.kind} size="xs" /> } : {}),
                       };
                     })}
@@ -2306,7 +2305,9 @@ const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
                     ]} />
                   {/* «열어봄»(docs/TASK_REVIEW_SEEN_DESIGN.md) — 이름표(칩)는 폭이 좁아 꼬리가 잘린다(데스크탑 86px 실측) → 칸 아래 줄로 */}
                   {(() => { const inRound = ['reviewing', 'revision_requested', 'external_review'].includes(detailTask.status);
-                    const lines = reviewers.map(rv => { const sfx = reviewerSeenSuffix(rv, myId, inRound, t as never); return sfx ? { id: rv.user_id, text: (rv.user?.name || `user ${rv.user_id}`) + sfx } : null; }).filter(Boolean) as Array<{ id: number; text: string }>;
+                    const lines = reviewers.map(rv => { const sfx = reviewerSeenSuffix(rv, myId, inRound, t as never);
+                      if (reviewers.length === 1) return { id: rv.user_id, text: t(`detail.reviewers.state.${rv.state}`, rv.state) + sfx };
+                      return sfx ? { id: rv.user_id, text: (rv.user?.name || `user ${rv.user_id}`) + sfx } : null; }).filter(Boolean) as Array<{ id: number; text: string }>;
                     return lines.length ? <SeenList data-testid="task-reviewers-seen">{lines.map(l => <span key={l.id}>{l.text}</span>)}</SeenList> : null; })()}
                   {canAddReviewer && reviewers.length > 1 && <PolicySeg>
                     <PolicySegBtn $active={reviewPolicy === 'all'} onClick={() => changePolicy('all')} disabled={actionBusy}>{t('detail.reviewers.policyAll', 'All must approve')}</PolicySegBtn>
@@ -2315,7 +2316,7 @@ const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
                 </MetaCell>
                 )}
                 {optShown.watchers && (
-                <MetaCell $full data-testid="task-detail-watchers" data-opt-key="watchers">
+                <MetaCell $full={watchers.length > 1} data-testid="task-detail-watchers" data-opt-key="watchers">
                   <MetaLabel>{t('watchers.label', '참조')}
                     {!canAddReviewer && <MetaLock title={t('detail.readOnly', '읽기 전용') as string} aria-label={t('detail.readOnly', '읽기 전용') as string} />}
                   </MetaLabel>
@@ -2345,7 +2346,7 @@ const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
                       두 줄을 먹어 상세가 세로로 길어졌다. 칩이 많으면 셀 안에서 줄바꿈되게 두고,
                       "새 태그" 별도 줄이 사라져(입력창 안 만들기) 실제 높이는 오히려 줄었다. */}
                 {optShown.tags && (
-                <MetaCell $full data-opt-key="tags">
+                <MetaCell $full={(detailTask.tags || []).length > 1} data-opt-key="tags">
                   <MetaLabel>{t('detail.meta.tags', '태그')}
                     {!canEditTags && <MetaLock title={t('detail.readOnly', '읽기 전용') as string} aria-label={t('detail.readOnly', '읽기 전용') as string} />}
                   </MetaLabel>
@@ -2599,7 +2600,7 @@ const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
               )}
               </>)}
               {!(metaCollapsible && !metaOpen) && wfLoadedId === detailTask.id && (
-                <AddFieldMenu keys={OPT_ORDER.filter((k) => optCanAdd[k] && !optShown[k])} onPick={(k) => optFields.reveal(k, finePointer)} />
+                <OptionalFieldChips fields={optFields} has={optHas} canEdit={optCanAdd} shown={optShown} finePointer={finePointer} />
               )}
             </Section>
 

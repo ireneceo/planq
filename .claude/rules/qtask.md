@@ -140,3 +140,10 @@ paths:
 > - 상세 댓글 자리의 «누가 무엇을 했나» 줄은 **`taskThreadEvents.buildThread` 한 곳**(재료 = 이미 쌓인 `task_status_history`). 같은 일이 두 번 나오지 않게 메모 댓글·결과물 버전 줄과 합친다 · 이력 메모 원문은 싣지 않음(고객에게 안 보이는 댓글이 샘) · 단계·담당자·일정 변경은 넣지 않음. 검사 `node scripts/check-task-thread.js`(TT_CONTROL=1 대조군).
 > - 확인 중(reviewing)은 표시만(다시 보내면 승인 초기화). 컨펌자 있는 업무엔 완료 체크 없음(2026-08-24) 그대로. 표 행은 체크 폭(15px)에 맞춘 작은 모양(`TableAckBtn`·`TableSubmitBtn`).
 > - 회귀 `node scripts/check-row-quick-action.js`(판정표 20 · QA_CONTROL=1 옛 판정 대조군) · `node dev-backend/scripts/check-task-row-quick.js`(실 HTTP 13).
+
+> **업무 상세 드문 항목 8종 — 이름 나열 칩 · 핀 고정 (2026-12-22, Irene · Fable 설계 · D78)** — `components/QTask/TaskDetailOptionalFields.tsx` 한 곳.
+> - `보임 = 이번에 접지 않음 ∧ (값 있음 ∨ 이번에 꺼냄 ∨ 이번에 값이 있었음 ∨ (고정 ∧ 편집 권한))`. 값 있는 칸은 업무를 열 때 누구에게나 보이고, 고정은 빈 칸을 더할 뿐이며, 숨김은 저장하지 않는다.
+> - 접기는 값을 지우지 않는다(요청 0건 · 칩에 개수/점). 저장하는 것은 고정뿐 — `table_prefs` 의 `task-detail-fields`(누르는 즉시 보냄, 모아 보내기 금지).
+> - 칸 폭: 값 0~1개 반 칸, 2개 이상(또는 내 시간 칸) 한 줄 전체. 새 드문 항목을 더하면 `OPT_ORDER`·`LABEL_KEY`·`detail.meta.add.*`·`optHas`·`optCanAdd` 를 같이 채운다.
+
+> **잘린 업무 제목은 말풍선으로 (2026-12-22, Irene)** — 목록·칸반·프로젝트 업무·팝아웃 제목에 `data-full-title` 만 단다(`Common/TitleHoverTip` 이 화면에 하나 · 잘렸을 때만 뜸). 브라우저 `title` 을 같이 달지 않는다(두 개가 겹친다).
