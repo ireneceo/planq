@@ -59,3 +59,10 @@ en "Welcome! Tell us in one line what you signed up to do, and we'll point you t
 - Q mail 새 메일 초안은 사람당 하나만 저장된다 → 7통 동시 초안 불가. ws 12 초안 1통 저장(#186), 나머지는 Irene 이 «새 메일 보내기» 권한을 켜면 방이 한 통씩 보낸다. **보낸 것 0.**
 - 화면: «신규 고객» 초안 3종(inactive·stage_stalled·welcome ko/en) 교체 · 기간 365일 추가. API·3폭 확인.
 - 보낸 날부터 7일(재접속·답장)·14일(첫 업무) 뒤 센다.
+
+## 9. 보내는 주소·양식·말투 바꿈 (2026-12-22 · Irene «help@planq.kr로 보내야 … 우리 메일폼 … 마중나가는 마음»)
+- §3·§4 의 «Irene 개인 메일 · A/B 문구» 는 폐기. **보내는 주소·회신 = help@planq.kr · PlanQ 메일 양식 · 문구 = `services/welcomeBackMail.js`**(그리기만, 보내는 코드 없음).
+- 사실: help@planq.kr 은 워프로랩(ws 1) 메일함 help@irenewp.com 의 별칭 → AI 연결(지메이트 ws 21)로는 못 보낸다. 답장은 워프로랩 Q mail 로 온다(별칭 주소로 받은 것 — 견본 때 확인).
+- 플랫폼 자동 메일의 실제 발신은 `SMTP_FROM`=help@irenewp.com 이다. 이 메일은 발신을 help@planq.kr 로 따로 적어야 하고, Gmail 이 주소를 바꿔 쓰지 않는지 견본으로 본다.
+- 순서(승인 뒤): 1회 발송 스크립트 → Fable 완료 검증(외부 발송) → Irene 메일함으로 견본 3통 → 보낸 주소 확인 → 7통(한국 08~21시 · 직전에 다시 들어온 곳은 뺌 · 한 곳 한 번).
+- 지메이트 Q mail 에 남은 옛 초안 #186 은 보내지 않는다.
