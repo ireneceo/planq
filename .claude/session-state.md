@@ -29,11 +29,8 @@
 - 바꿈: 서버 AI 26 용도·Cue 5곳·Q Note 전부 gpt-6-luna · 꺼진 모델 이름이 env 에 남아도 안 씀(운영 q-note .env 손 안 대도 됨) · 정리 `docs/OPENAI_MODEL_RETIREMENT_2027-01.md` §6.
 - 운영 반영: 다음 배포 때 — **1/14 전 필수**(backend·q-note 재시작 포함).
 - 다음 할 일: ① 운영 반영 뒤 1주 Q Note 세션당 질문 카드 수·직접 입력 질문 수 보기(질문 판정 27→16/80 엄격해짐) ② 한국어 예/아니오 질문 기준 구멍 → Fable design(사람 정답 30~40문장) ③ gpt-5.1 2027-04-01 종료 → gpt-6.2-sol 교체(3월 전).
-### 나중에 — 안드로이드 키 제한 뒤 푸시 토큰 갱신 확인 (방 7be222fa · 2026-12-21)
-- 무엇: 점검 amxwq35zo55-6 — Irene 가 12-21 21:28 KST 구글 클라우드에서 안드로이드 키를 app.planq + SHA-1 3개로 묶음. 앱 안 Firebase 호출(푸시 토큰 등록)이 그대로 되는지.
-- 언제: 다음 안드로이드 앱 실행 뒤(12-21 12:30 UTC 운영 fcm 16개 · 살아 있음 11 · 제한 뒤 갱신 0 — 아직 실행 없음).
-- 그때 할 일: 운영 읽기 `SELECT COUNT(*) FROM push_subscriptions WHERE kind='fcm' AND (created_at>='2026-12-21 12:28' OR updated_at>='2026-12-21 12:28')` 가 1 이상이면 끝. 하루 넘게 0 인데 안드로이드 접속은 있었으면 → 서명 SHA-1 빠짐(9월 3일 옛 서명 키 등) 의심, Irene 에게 콘솔 제한을 잠시 풀지 묻기.
-
+### ✅ (이전 나중에) 안드로이드 키 제한 뒤 푸시 토큰 등록 확인 (방 7be222fa · 2026-12-22)
+- 운영 읽기 12-22 00:31 UTC: 제한(12-21 12:28) 뒤 안드로이드 기기 6대(사용자 5명)가 앱에서 푸시 토큰을 다시 등록(`/api/push` 등록 문 · 안드로이드 16·17 · 끊긴 것 0). 앱 쪽 Firebase 호출 정상 → 점검 amxwq35zo55-6 끝.
 ### ✅ 운영 두 언어 회의 열기 — Irene 워크스페이스(운영 1 «워프로랩»)만 (방 516ea9a6 · 2026-12-21 · Irene «운영 Irene 워크스페이스(워프로랩)에 두 언어 회의를 열어 줘» · [Opus] · Fable 안 씀 — 지시된 설정 한 줄)
 - 운영 q-note `.env` 에 `QNOTE_MULTILANG_WORKSPACES=1` 추가(백업 `.env.bak-multilang-*`) · `pm2 restart planq-prod-qnote --update-env`(녹음 중 0건 확인 뒤) · online · /health 200 · 판정 ws1 True · ws2(다른 «워프로랩», 주인 다름) False.
 - 운영에는 «워프로랩» 이 둘 — 1(주인 Irene)만 열었다. 전체 개방(`*`)은 사람 녹음 채점 통과 뒤.
