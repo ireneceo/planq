@@ -216,14 +216,14 @@ export default function RichEditor({
   });
 
   useEffect(() => {
-    if (!editor) return;
+    if (!editor || editor.isDestroyed) return;   // 없앤 편집기(PostEditor 의 같은 효과 주석)
     if (value === currentValueRef.current) return;
     editor.commands.setContent(plainTextToHtml(value), { emitUpdate: false });
     currentValueRef.current = value;
     setHasContent(!editor.isEmpty);
   }, [value, editor]);
   // 처음 그릴 때 값(빈 문단만 있는 HTML 등)의 실제 비었는지는 에디터가 안다
-  useEffect(() => { if (editor) setHasContent(!editor.isEmpty); }, [editor]);
+  useEffect(() => { if (editor && !editor.isDestroyed) setHasContent(!editor.isEmpty); }, [editor]);
 
   // ★ `editable` 은 useEditor **초기화 때 한 번만** 읽힌다. 나중에 readOnly 가 바뀌어도
   //   ProseMirror 의 contenteditable 은 그대로라, 툴바만 사라지고 **본문은 계속 쳐졌다**
@@ -231,7 +231,7 @@ export default function RichEditor({
   //   상태에 따라 결과물 입력란이 잠기고 풀리는 흐름(업무 결과물 v2 재설계)에서 실제로 드러났다:
   //   "수정본 작성하기" 를 눌러 진행 중으로 돌아와도 입력란이 잠긴 채였다(실브라우저 실측).
   useEffect(() => {
-    if (!editor) return;
+    if (!editor || editor.isDestroyed) return;
     if (editor.isEditable === !readOnly) return;
     // ★ 두 번째 인자 false — 기본값(true)은 'update' 를 쏴서 onChange 가 불린다. 업무 결과물은 확인 요청·완료로
     //   잠기는 순간 그 onChange 가 빈 본문(<p></p>) 자동저장을 예약해, 2초 뒤 서버 잠금(409 body_locked)에 막혀

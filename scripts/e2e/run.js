@@ -260,6 +260,8 @@ const SUITES = {
   // 폰 일정 목록 보기 «오늘» 맨 위 (2026-11-07 두 번째 신고) — 그대로 · 로딩 중 손가락 닿음(양성 대조군: 옛 코드 실패) · 사용자가 끈 자리 유지 · 다음 달→오늘. 폰 390·360.
   agendatoday: () => require('./canary-agenda-today'),
   qnotenewnote: () => require('./canary-qnote-newnote'),
+  // 편집기 처음 그리기 — 없앤 편집기를 만져 «새 메모» 가 오류 화면으로 죽지 않는가(대조군 포함 · 2026-12-22)
+  editormount: () => require('./canary-editor-mount'),
   qnotemyrole: () => require('./canary-qnote-myrole'),    // Q note «내 역할» 답하는 쪽/듣는 쪽(2026-12-08) — 설정 창 칩·노트 토글·카드 배지 3폭 · 실제 말소리 wav(STT 1분 미만)
   qnoteprep: () => require('./canary-qnote-prep'),      // Q note 미팅 준비 — 사전 메모·옆 패널/드로어·«다음 물어볼 것»·점검 칸 3폭(2026-12-14)
   qnotenoteask: () => require('./canary-qnote-noteask'),  // Q note «노트에게 묻기»(2026-12-08) — 기본 모드 3조합·묻기 묶음·근거 칩→블록·새로고침 3폭 · 실제 말소리 wav + 묻기 LLM 3회
