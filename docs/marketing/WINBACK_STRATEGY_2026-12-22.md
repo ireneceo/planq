@@ -1,0 +1,54 @@
+# 가입 뒤 안 들어오는 고객 — 다시 부르기 전략 (2026-12-22)
+
+> Irene: *"가입해서 들어왔다가 안들어오는 고객에게 푸시할 방법 없을까? 이메일로 꼬실 방법? 당신은 지금 고객 또는 팀원과 완벽하게 협업할 기회를 미루고 있다. 이런 업무관리는 매출에 지대한 영향을 미친다. 어때? fable 검토해줘. 마케팅 전략이 필요한데."*
+> [Opus] 실측 · [Fable] decision 1회 · 상태: **Irene 답 기다림**(§6). 답 전에는 발송·결정 목록(D56) 변경 없음.
+
+## 1. 실측 (운영 읽기 전용 · 워크스페이스 주인 기준 · 접속 = 로그인·세션 갱신 중 늦은 쪽)
+- 26곳 중 우리 것 추정 5곳(메일 도메인·관리자 기준)을 뺀 21곳(사람 20명). 지인·시험 계정이 섞였는지는 모른다.
+- 7일 넘게 안 들어온 곳 **14**. 마지막 접속이 가입 당일 8 · 1~2일 3 · 14일 2 · 55일 1.
+- 14곳 중 업무 0건 12 · 혼자 13 · 고객 0명 13.
+- 이메일 미확인 5(ws 4·13·15·16·22) → **보낼 수 있는 곳 9**: 쓰다 멈춤 1(ws 12) · 당일~2일 8(ws 7·10·11·14·18·23·25·27).
+- 7일 안에 접속했지만 업무·대화가 없는 곳 3(ws 5·19·20, 19·20 은 같은 사람 → 2명).
+- 가입 설문 응답 0 · «신규 고객» 화면의 초안으로 보낸 글 0.
+
+## 2. [Fable] 판정 요지
+- 이탈이 아니라 **첫날 실패**. 가치를 본 적 없는 사람에게 «기회를 미루고 있다» 는 닿지 않고, 받는 사람을 탓하는 말투다. «매출에 지대한 영향» 은 근거 수치가 없고 메일에 넣으면 광고가 된다.
+- 살릴 것은 «안 하는 것의 비용» — 자리는 메일이 아니라 랜딩·화면 안.
+  - ko 「고객 요청이 카톡·메일·전화에 흩어져 있으면, 빠뜨린 한 건이 다음 계약을 가릅니다.」
+  - en "When client requests are scattered across chat, email and calls, the one you miss is the one that costs you the next contract."
+- 가입 주 1곳 규모 → 자동화 대신 사람이 1:1. 본 게임은 새 가입 첫날(1영업일 안 환영 + 질문 하나, 3일째 업무 0이면 한 번 더, 그 뒤 없음).
+- **D56 유지** + 해석 한 줄 추가 권고: 사람이 1:1 로 보내는 도움 제안·질문은 광고로 치지 않는다. 조건 = 관리자가 직접 · 가치 주장/혜택/기한/유료 권유 없음 · 답 없으면 다시 먼저 걸지 않음 · 21~08시 안 보냄.
+
+## 3. [Opus] 확인 뒤 바꾼 것 — 보내는 길
+Fable 은 안내방(«신규 고객» 화면) 발송을 전제했다. 코드 확인 결과 떠난 사람에게는 맞지 않는다.
+- 안내방 글은 종류가 `message` 라 5분 메일에 **본문이 빠지고 제목·링크만** 나간다(`unreadEscalationCron.toMailItems`). 회신 주소도 따로 안 넣는다 → 로그인해야 질문을 읽는다.
+- 화면 기간은 7·30·90일뿐 → 가입 91일 넘은 곳은 목록에 없다.
+- 그래서 **떠난 9곳 = Irene 이 자기 메일(Q mail)에서 한 통씩**, 들어오고 있는 2명·새 가입 = 안내방.
+
+## 4. 문구 (Fable)
+**A 쓰다 멈춤** — ko 「안녕하세요, PlanQ 를 만드는 Irene 입니다. 한동안 쓰시다가 최근 들어오지 않으셔서 직접 여쭤봅니다. 어떤 점이 안 맞았는지 한 줄만 알려 주실 수 있을까요? 고칠 수 있는 것이면 고치겠습니다. 이 글 뒤로 다시 연락드리지 않습니다.」
+en "Hi, this is Irene — I build PlanQ. You used it for a while and then stopped, so I wanted to ask directly: what didn't work for you? One line is plenty. If it's something we can fix, we will. I won't follow up after this message."
+
+**B 당일~2일** — ko 「안녕하세요, PlanQ 를 만드는 Irene 입니다. 가입 후 어디서 막히셨는지 궁금해 여쭤봅니다. 번호만 답해 주셔도 됩니다 — 1 뭘 먼저 해야 할지 몰랐다 · 2 우리 일에 안 맞았다 · 3 그냥 둘러봤다 · 4 다른 이유. 이 글 뒤로 다시 연락드리지 않습니다.」
+en "Hi, this is Irene — I build PlanQ. I'd like to know where things stalled after you signed up. A number is enough: 1 wasn't sure what to do first · 2 didn't fit our work · 3 just looking · 4 something else. I won't follow up after this message."
+
+**C 접속은 하는데 비어 있음** — ko 「지금 진행 중인 일 하나만 여기 적어 주시면, PlanQ 에서 어떻게 나눠 담으면 되는지 바로 답해 드릴게요. 화면을 같이 보며 하는 30분 안내(무료)도 됩니다.」
+en "Tell us one thing you're working on right now and we'll show you how to set it up in PlanQ. A free 30-minute walkthrough is also available."
+
+**D 새 가입** — ko 「환영합니다! 어떤 일에 쓰려고 가입하셨는지 한 줄만 알려 주시면, 거기 맞는 시작 방법을 알려 드릴게요. PlanQ 팀이 직접 봅니다.」
+en "Welcome! Tell us in one line what you signed up to do, and we'll point you to the best way to start. The PlanQ team reads this room."
+
+## 5. 측정·중단 · 만들지 않는 것 (Fable)
+- 떠난 곳: 답장 수 · 7일 안 재접속 · 14일 안 첫 업무. 성공 = 떠난 이유 3건 이상. 한 곳 한 번만, 답 0이면 접는다.
+- 새 가입 다음 10곳: 7일 안 첫 업무 5곳 이상이면 계속, 아니면 메시지가 아니라 첫 화면 문제.
+- 안 만듦: 자동 재방문 메일·푸시, 휴면 푸시, 할인·기한 미끼, 초대받은 사람에게 PlanQ 가 직접 연락.
+- 다시 볼 때: 가입이 주 10곳을 넘거나 사람이 보낸 글의 효과가 숫자로 보일 때(기준치는 추측).
+
+## 6. Irene 결정
+(가) 권고 — D56 유지 + 1:1 해석 추가. 답이 오면: Q mail 에 9통 초안(보내기는 Irene) · «신규 고객» 초안 문구를 C·D 로 바꿈(지금 `inactive` 초안의 «15분» 은 실제 30분 안내와 다름) · 91일 넘은 곳도 보이게 · DECISIONS 추가.
+(나) D56 을 바꿔 광고 수신 동의 + 자동 재방문 메일. 지금 14곳은 동의가 없어 여전히 못 보내고, 2년 재확인·처리방침 개정이 따른다.
+
+## 7. 확인 못 한 것
+- KISA 안내서(2026-11 8차 개정) 원문을 못 읽었다 — 1:1 질문 메일이 광고가 아니라는 것, 무료 가입이 «거래관계» 인지는 확정 아님(회색). 확정하려면 KISA 118 또는 법률 확인. 과징금은 관련 매출 최대 6%([KISA](https://www.kisa.or.kr/402/form?postSeq=2662)).
+- 이메일 미확인 5곳이 인증에 막혀 못 들어온 것인지.
+- 재방문율 외부 기준치 — 믿을 만한 B2B 수치를 못 찾았다.
