@@ -1,0 +1,31 @@
+{
+  "//": "상황판 «개발 먼저, 검증은 묶어서 따로» 설정 — 읽는 코드 ~/dev-server/board/verify-split.js conf() · 설계 ~/dev-server/VERIFY_SPLIT_PLAN.md. paths 는 .claude/hooks/fable-gate-paths.sh 의 GATE_PATHS 와 같아야 한다. ignore 는 배포가 스스로 커밋하는 파일만(진짜 소스 금지 · package.json 의 부품 변경은 package-lock.json 이 잡는다).",
+  "paths": [
+    "dev-backend",
+    "dev-frontend",
+    "q-note",
+    "scripts",
+    ".claude/hooks",
+    ".claude/commands"
+  ],
+  "ignore": [
+    "dev-backend/package.json",
+    "dev-frontend/package.json",
+    "scripts/feedback-close-backlog.txt"
+  ],
+  "nowPaths": [
+    "^dev-backend/(models|migrations)/|^dev-backend/sync-database\\.js$|^dev-backend/scripts/(migrate|backfill|bump|convert|merge|fix)-|^dev-backend/scripts/create-test-accounts\\.js$|^q-note/services/database\\.py$",
+    "^dev-backend/middleware/(?!(attendanceTouch|errorHandler|errorLocale|ogMeta|requestTiming)\\.js$)|^dev-backend/server\\.js$|^dev-backend/config/(menuActions|plans|dataClassification|messengerRates|payrollPresets)\\.js$|^q-note/middleware/",
+    "^dev-backend/utils/(internalAuth|workerAuth|netGuard|secretPatterns|messageVisibility|deletedMessage|taskClientView|userFields|stagingSwitches|oauth[A-Za-z]*)\\.js$",
+    "^dev-backend/routes/(auth|oauth|agent_oauth|agent_service_key|api_tokens|access_requests|invites|me_invites|client_invites|join|member_permissions|member_roles|users|internal|chat_secrets|personal_vault|external_connections|cloud_oauth|email_oauth|social_oauth|widget|cue_agent|businesses|email_account_viewers|member_handover|post_editors)",
+    "^dev-backend/services/(auth|access|agent/(registry|execute|tools/)|agent_oauth/|actions/|cueAgent/|devLogin/|apple_oauth|google_oauth|gmail_oauth|personalOauth|oauthPairing|loginCode|invites|memberInvite|memberRoles|platformRole|joinPolicy|joinRequests|workspaceMembership|keyring|encryption|cloudTokenCrypto|email_credentials|secret|chatSecret|widgetTokens|tenantRef|visibility|securityLevel|socketRevoke|[A-Za-z]+Access\\.js|searchScope|searchGates|fileScope|fileServing|calendarPermission|clientExposure|clientToMember|mailViewers|memberHandover|postEditors|taskVisibility)",
+    "^dev-backend/(routes|services)/.*([Bb]ill|[Ii]nvoice|[Pp]ayment|[Rr]efund|[Pp]ayroll|payslip|[Ss]tripe|[Ss]ubscription|[Rr]eceipt|credit|Credit|[Rr]eferral|[Tt]rial|taxCalc|money|cardPayLink|renewal|pendingPlanSync|adminCheckoutGuard|clientQuota|llmPricing)|^dev-backend/(routes|services)/plan(Active)?\\.js$|^q-note/services/billing_client\\.py$",
+    "^dev-backend/services/(emailService|emailSend|mailSender|mailEgress|mailAutoAck|mailDrafts|mailNotify|messenger/|social/(adapters/|socialSender|socialRetry|socialReply|socialAuto|socialBackfill|socialTokens|socialTransition)|video/(youtubeUpload|videoChannels)|surveyIssue|workspaceInquiry|workspaceSender|mailIdentity|feedbackRespond|push_service|fcm_sender|apns_sender|notify|notification|platformNotify|inviteNotify|guest_notify|guestLinkMail|eventClientInvite|eventNotify|inquiryReply|unreadEscalation|openaiPixel|google_calendar|calendarSync|calendarReverseSync|appNudge|termsNotice|signatureMailQuota)|^dev-backend/routes/(messenger|email_threads|push|admin_social|calendar_invite|project_guest_link_mail|signature_remind_all)",
+    "^dev-backend/(routes|services)/.*([Tt]rash|[Pp]urge|[Cc]leanup|[Dd]eletion|[Aa]nonymize|[Rr]etention|task_workflow|taskTransition|taskSeriesDelete)|^q-note/services/voice_retention\\.py$",
+    "^dev-backend/(routes|services)/(guest|share|signature|signed|signView|public|platform_public|survey_public|name_cards_public|task_attachments_public|taskPublicShare|postLinkedPublic|folder_share|folderShare|customer_entry|og\\.|insight_og|landing_visits|usage_ping|client_errors|video_worker|app_download|diagnosis|inquiries|booking)|^dev-backend/mcp/",
+    "^dev-frontend/src/contexts/AuthContext\\.tsx$",
+    "^scripts/(deploy-|make-deploy-snapshot|check-deploy-snapshot|apply-nginx|nginx-|set-.*-(env|key)|verify-split\\.json)|^\\.claude/hooks/"
+  ],
+  "fastNote": "① 화면을 고쳤으면 `cd /opt/planq/dev-frontend && npm run build`(백그라운드 · 끝 코드 0 · error TS 0). 서버를 고쳤으면 `pm2 restart planq-dev-backend`(Q Note 는 planq-qnote) 뒤 오류 로그 0. ② 바꾼 기능을 실제로 1회 불러 저장→다시 읽기 값이 같은지(화면만 바꿨으면 그 화면을 실브라우저로 1번 열기). ③ `node /opt/planq/scripts/guard-invariants.js`(약 1분 30초 · 종료 코드 0). 바로 검증할 대상인지는 `scripts/verify-split.json` 의 nowPaths 와 바뀐 내용을 같이 보고 가른다 — 목록에 없는 파일이라도 돈·로그인·권한·DB 구조·외부 발송·삭제·공개 주소의 동작을 바꿨으면 바로 검증한다.",
+  "batch": "PlanQ 전체 검사 — 모두 종료 코드 0 이어야 통과. 무거운 것(빌드·e2e)은 하나씩, 메모리 자리표를 기다린다(우회 금지). 순서대로:\n  a. `cd /opt/planq/dev-frontend && npm run build` (백그라운드 · error TS 0)\n  b. `pm2 restart planq-dev-backend` · 범위에 q-note 가 있으면 `pm2 restart planq-qnote` — 다시 켠 뒤 오류 로그 0\n  c. `cd /opt/planq/dev-backend && node /opt/planq/scripts/health-check.js`\n  d. `node /opt/planq/scripts/guard-invariants.js`\n  e. `node /opt/planq/scripts/e2e/run.js --suite tenant,toggles`\n  f. 범위에 화면(dev-frontend/src) 변경이 있으면 `node /opt/planq/scripts/e2e/run.js --suite screenbreak,mobilesweep,mobilepanels,headerdrift,modaltop,dropdowns` (⚪ 미측정 0) + `PATROL_ROUTES=<바뀐 화면 주소들> node /opt/planq/scripts/e2e/run.js --suite patrol`\n  g. 바뀐 기능에 맞는 스위트가 scripts/e2e/run.js 의 SUITES 나 scripts/check-*.js · dev-backend/scripts/check-*.js 에 있으면 그것도\n  `.claude/commands/검증.md` 의 3·5·6·7단계와 A(멀티테넌트)·B(실시간)·D(권한)·F(운영 옛 데이터 1건 읽기)는 볼 일마다 해당하는 것만 한다. 빌드·서버는 작업 폴더 그대로 돌므로 시작·끝에 `git status` 를 보고, 다른 방 미커밋 때문에 깨진 것이면 고치지 말고 그렇게 적는다."
+}
