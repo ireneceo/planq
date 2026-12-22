@@ -507,7 +507,7 @@ published ─(발행 취소 / 보관)→ archived : 같은 트랜잭션에서 �
 - 버린 측정: 입 주변 움직임 ↔ 소리 크기 상관은 손에 든 셀카 흔들림에 묻혀 r≈0.1 — 판정에 못 써서 프레임 수 계산으로 바꿨다.
 - 남은 것: 인식기가 «음»을 글자로 안 내면 채움말은 무음 경계로만 잘린다 — 이번 녹음엔 채움말이 없어 사람 «음» 처리는 아직 실측 0건.
 
-## 22. 기능 영상 «다시 만들기» — Fable 설계 판정 (2026-12-22 · DESIGN: READY · 아직 구현 전)
+## 22. 기능 영상 «다시 만들기» — Fable 설계 판정 (2026-12-22 · DESIGN: READY · 구현함 — 결과는 «22-구현 기록»)
 > Irene 12-22 «이미지와 영상 업데이트 되게 자동화 개발가능해?» · 그림은 끝남(`docs/Q_WIKI_MAINTENANCE.md` §7), 영상은 아래. Fable 판정문 그대로.
 
 **DESIGN: READY** — 아래대로 재판정 없이 구현을 시작할 수 있다. 구현 뒤 Fable 완료 검증 1회(외부 발행·공개 표면)는 필요하다.
@@ -603,6 +603,17 @@ published ─(발행 취소 / 보관)→ archived : 같은 트랜잭션에서 �
 
 ### 22-하지 않는 것
 지금 30편 일괄 재제작 · 운영 화면 [다시 만들기] 버튼(손 실행은 dev 스크립트) · 옛 영상 삭제 · 교체 편의 SNS 재발송 · 유튜브 권한 확대.
+
+### 22-구현 기록 (2026-12-22 · 방 450ca5dd)
+설계대로 구현했다. 구현하면서 더한 것(설계의 뜻은 그대로):
+- **유튜브 게시물 번호(angle)를 앞 영상에 이어 센다** — 같은 `marketing_videos` 행에 유튜브 게시물이 둘이 되면 UNIQUE(행·채널·언어·번호)가 부딪혀 교체가 실패한다.
+- 올리기 직전 한 번 더 본다(`socialSender` recheck) · 바꿀 영상이 이미 내려갔으면 올리기 전에 `remake_target_gone`.
+- 같은 rev 를 다시 넣으면 새로 만들지 않고 있던 것을 답한다(응답을 못 받고 다시 부르는 경우).
+- 녹화는 임시 폴더(`VIDEO_SHOTS_DIR`)에 찍고 옛 녹화본에 있던 순간이 다 찍혔을 때만 한꺼번에 바꾼다.
+- 영상 작업자가 `worker.js` 고친 뒤 다시 켜지지 않았으면 만들기를 미룬다(옛 코드는 rev 를 몰라 옛 완성본을 넘긴다).
+- «찍은 날» 만 센다 — 화면 코드가 그대로라 그림을 안 찍은 날은 이틀 연속에 넣지 않는다.
+
+**기준 그림의 한계** — 기준은 2026-12-22 화면으로 채웠다. 그 전에 이미 달라진 화면은 저절로 잡히지 않는다. 녹화본 첫 장면과 나란히 본 결과: 대시보드(getting-started)는 배치가 다르고, Q sales(qsale 설명 영상) 자막은 «수주» 라고 말한다(지금 화면은 «성사»). 이 둘은 손 실행으로 다시 만든다: `node scripts/video-refresh.js --feature=<key> --force`.
 
 ### 22-관련 파일
 - /opt/planq/dev-backend/services/wikiSeedSync.js · /opt/planq/dev-backend/seed-wiki-content.js · /opt/planq/scripts/wiki-shots.js · /opt/planq/scripts/wiki-shots-daily.sh · /opt/planq/scripts/deploy-planq.sh (961~963행)

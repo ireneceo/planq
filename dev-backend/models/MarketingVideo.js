@@ -24,6 +24,9 @@ MarketingVideo.init({
   published: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
   published_at: { type: DataTypes.DATE, allowNull: true },
   duration_seconds: { type: DataTypes.INTEGER, allowNull: true },
+  // 교체판(§22) — 같은 행의 유튜브 id 만 바꾼다. 앞 영상 id 와 바꾼 때
+  prev_youtube_video_id: { type: DataTypes.STRING(20), allowNull: true },
+  replaced_at: { type: DataTypes.DATE, allowNull: true },
   created_by: { type: DataTypes.INTEGER, allowNull: true },
 }, {
   sequelize,

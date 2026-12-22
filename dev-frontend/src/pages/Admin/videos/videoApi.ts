@@ -15,6 +15,8 @@ export interface VideoProject {
   youtube_url: string | null; youtube_video_id: string | null;
   youtube_meta: { title?: string; description?: string; tags?: string[]; title_en?: string | null; summary_ko?: string | null; sns?: Record<string, string>; generated_at?: string } | null;
   feature_key?: string | null; variant?: 'explainer' | 'short' | null; published_at: string | null; created_at: string; updated_at: string;
+  /** 교체판(§22) — 올리면 이 옛 영상 자리를 바꾼다. 교체가 끝났으면 null */
+  replaces?: { project_id: number; title: string | null } | null;
   /** 목록 — 채널 게시물 수(유튜브 포함 · 취소 제외 · SNS_AUTOPILOT §6) */
   sns?: { sent: number; total: number; failed: number };
 }
@@ -86,6 +88,7 @@ export interface PublishPreviewRow {
   project_id: number | null; youtube_url: string; title?: string; ok: boolean; error?: string;
   youtube_video_id?: string; oembed_title?: string; title_mismatch?: boolean;
   channels?: { provider: string; connected: boolean }[]; blog_post?: boolean;
+  replaces?: { project_id: number; title: string | null };
 }
 export interface PublishPreview { rows: PublishPreviewRow[]; connected: string[] }
 export interface PublishResult { project_id: number | null; ok: boolean; error?: string; youtube_video_id?: string; blog_slug?: string | null; sns?: { provider: string; status: string; reason: string | null }[] }
@@ -95,6 +98,7 @@ export type YoutubePrivacy = 'public' | 'unlisted';
 export interface YoutubeUploadRow {
   project_id: number; title?: string; variant?: string | null; feature_key?: string | null;
   ok: boolean; error?: string; post_id?: number; external_url?: string | null;
+  replaces?: { project_id: number; title: string | null };
 }
 export interface YoutubeUploadResult {
   channel: { account_id: number; display_name: string | null }; privacy: YoutubePrivacy; count: number;

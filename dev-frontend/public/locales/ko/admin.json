@@ -1485,7 +1485,9 @@
         "link_check_retry": "유튜브 확인 실패 — 잠시 뒤 다시",
         "status_published": "이미 발행됨",
         "status_archived": "보관된 영상",
-        "failed": "발행 실패"
+        "failed": "발행 실패",
+        "remake_target_gone": "바꿀 옛 영상이 지금 공개 상태가 아님",
+        "remake_sns_pending": "옛 영상의 SNS 게시물이 아직 다 안 나감 — 나간 뒤 올릴 수 있음"
       },
       "placement": "랜딩 자리",
       "placementHint": "한 자리에 한 편 — 고르면 그 자리의 앞 영상은 내려갑니다. 도움말·기능 페이지·블로그는 자리와 상관없이 붙습니다.",
@@ -1549,7 +1551,9 @@
         "meta_missing": "유튜브 제목·설명이 없음 — 상세에서 [유튜브 글 만들기] 먼저",
         "already_queued": "이미 올리기 줄에 있음",
         "already_uploaded": "이미 올라감 — 그 주소로 발행하세요",
-        "use_retry": "올리기 실패 — «채널 결과» 의 [다시 보내기]"
+        "use_retry": "올리기 실패 — «채널 결과» 의 [다시 보내기]",
+        "remake_target_gone": "바꿀 옛 영상이 지금 공개 상태가 아님",
+        "remake_sns_pending": "옛 영상의 SNS 게시물이 아직 다 안 나감 — 나간 뒤 올릴 수 있음"
       },
       "openUploaded": "올라간 영상 열기",
       "done": "{{n}}편을 «{{name}}» 올리기 줄에 세웠어요. 올라가는 대로 «채널 결과» 에 보입니다.",
@@ -1561,7 +1565,8 @@
       "confirmSkipped": "올리지 않는 것 {{n}}편:",
       "confirmOk": "{{n}}편 {{privacy}}로 올리기",
       "switchUnlisted": "일부공개로 바꾸기",
-      "switchPublic": "공개로 바꾸기"
+      "switchPublic": "공개로 바꾸기",
+      "confirmRemake": "{{n}}편은 공개된 영상의 교체판입니다 — 올리면 도움말·랜딩·블로그가 새 영상으로 바뀌고 SNS 에는 다시 올리지 않습니다. 옛 영상은 유튜브에 남습니다."
     },
     "results": {
       "title": "채널 결과",
@@ -1579,6 +1584,10 @@
     "sns": {
       "chip": "게시 {{sent}}/{{total}}",
       "failed": "실패 {{n}}건"
+    },
+    "remake": {
+      "chip": "교체판",
+      "of": "지금 공개된 «{{title}}» 을 바꿉니다"
     }
   },
   "referrals": {

@@ -67,6 +67,10 @@ async function addIndex(table, name, ddl) {
       } else console.log(`${TAG} youtube_video_id NULL 허용 이미 — skip`);
     }
 
+    // 2026-12-22 §22 교체판 — 바로 앞 유튜브 id 와 바꾼 때(행은 그대로, 유튜브 id 만 바뀐다)
+    await addColumn('marketing_videos', 'prev_youtube_video_id', 'VARCHAR(20) NULL');
+    await addColumn('marketing_videos', 'replaced_at', 'DATETIME NULL');
+
     await addColumn('social_posts', 'marketing_video_id', 'INT NULL AFTER article_id');
     const [col] = await q("SHOW COLUMNS FROM social_posts LIKE 'article_id'");
     if (col && col.Null === 'NO') {

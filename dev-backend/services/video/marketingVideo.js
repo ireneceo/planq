@@ -9,8 +9,10 @@ const { VideoProject, VideoVersion, MarketingVideo, HelpArticle, HelpCategory, S
 const { writeAudit } = require('../auditService');
 const T = require('./videoTransition');
 const FC = require('./featureCatalog');
+const remake = require('./remake');
 const ST = require('../social/socialTransition');
 const { channelOf, guideUrlFor } = require('../social/channels');
+const { notifyAdmins } = require('../social/socialNotify');
 const { toHashtags, stripTrailingHashtags, fitWithTags } = require('../social/hashtags');
 
 const ID_RE = /^[A-Za-z0-9_-]{11}$/;
@@ -133,6 +135,11 @@ async function previewPublish(items) {
     const chans = (CHANNELS_BY_VARIANT[p.variant] || CHANNELS_BY_VARIANT.explainer);
     row.channels = chans.map((c) => ({ provider: c, connected: connected.has(c) }));
     row.blog_post = p.variant === 'explainer' && !!p.feature_key;
+    const rep = await remake.replacement(p);
+    if (rep) {
+      if (rep.problem) { rows.push({ ...row, ok: false, error: rep.problem }); continue; }
+      Object.assign(row, { replaces: { project_id: rep.old.id, title: rep.old.title }, channels: [], blog_post: false });   // 교체판 — SNS·새 글 없음(§22-E)
+    }
     row.ok = true;
     rows.push(row);
   }
@@ -213,6 +220,26 @@ async function upsertBlogPost(p, mv, meta, t) {
   return HelpArticle.create({ slug, ...fields }, { transaction: t });
 }
 
+/**
+ * 교체 발행(§22-E) — 공개된 행의 유튜브 id 만 바꾼다. published_at·자리·제목·블로그 글은 그대로, SNS 게시물은 만들지 않는다.
+ *   옛 요청은 보관(발행 취소 아님 — 공개가 끊기지 않는다). 옛 유튜브 영상은 그대로 남는다(이미 나간 글의 링크).
+ */
+async function replaceIn({ p, rep, youtube_video_id, ytPost, seconds, now }, userId, t) {
+  if (rep.problem) throw Object.assign(new Error('x'), { code: rep.problem, status: 409 });
+  const { old, mv } = rep;
+  const oldYoutube = mv.youtube_video_id;
+  await mv.update({ youtube_video_id, video_project_id: p.id, duration_seconds: seconds, prev_youtube_video_id: oldYoutube, replaced_at: now }, { transaction: t });
+  await T.move(old, 'archived', { reason: 'replaced', userId }, t);
+  await T.move(p, 'published', { reason: 'replace', userId, patch: { youtube_url: watchUrl(youtube_video_id), youtube_video_id } }, t);
+  if (ytPost && ytPost.status === 'sent' && ytPost.external_post_id === youtube_video_id) {
+    await ST.noteFollowUp(ytPost.id, 'done', `replaced:${mv.id}`, { patch: { marketing_video_id: mv.id }, t });
+  }
+  await writeAudit({ userId, businessId: null, action: 'video.replace', targetType: 'marketing_video', targetId: mv.id, oldValue: { youtube_video_id: oldYoutube, video_project_id: old.id }, newValue: { youtube_video_id, video_project_id: p.id } }, { transaction: t });
+  // 옛 영상을 채널에서 어떻게 둘지는 사람이 정한다(유튜브 고치기 권한 없음) — 바로 여는 주소를 알린다
+  t.afterCommit(() => notifyAdmins('[영상] 새 영상으로 바꿨습니다', `«${mv.title_ko}» — 도움말·랜딩·블로그가 새 영상을 보여 줍니다. 옛 영상은 유튜브에 그대로 있습니다: https://studio.youtube.com/video/${oldYoutube}/edit`));
+  return { project_id: p.id, marketing_video_id: mv.id, youtube_video_id, replaced: { project_id: old.id, youtube_video_id: oldYoutube }, blog_slug: null, sns: [] };
+}
+
 /** 한 편 발행 — 트랜잭션 하나. 미리보기와 같은 검사를 잠금 안에서 다시 한다. */
 async function publishOne({ project_id, youtube_video_id }, userId) {
   return sequelize.transaction(async (t) => {
@@ -228,6 +255,8 @@ async function publishOne({ project_id, youtube_video_id }, userId) {
     const f = p.feature_key ? FC.byKey[p.feature_key] : null;
     const aspect = p.variant === 'short' ? 'portrait' : 'landscape';
     const now = new Date();
+    const rep = await remake.replacement(p, { t, lock: true });
+    if (rep) return replaceIn({ p, rep, youtube_video_id, ytPost, seconds: outputsSeconds(v, aspect), now }, userId, t);
     const fields = {
       title_ko: String((f ? `${f.ko}${p.variant === 'short' ? ' (쇼츠)' : ''}` : p.title) || p.title).slice(0, 200),
       title_en: meta.title_en || (f ? f.en : null),

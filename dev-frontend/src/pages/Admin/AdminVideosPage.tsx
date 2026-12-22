@@ -200,6 +200,8 @@ export default function AdminVideosPage() {
                     <RowTitle>{r.title}</RowTitle>
                     <RowMeta>
                       <StatusChip $s={r.status}>{t(`video.status.${r.status}`, { defaultValue: r.status })}</StatusChip>
+                      {r.replaces && <RemakeChip data-testid={`video-remake-${r.id}`}>{t('video.remake.chip')}</RemakeChip>}
+                      {r.replaces && <span>{t('video.remake.of', { title: r.replaces.title || `#${r.replaces.project_id}` })}</span>}
                       <span>{t(`video.mode.${r.mode}`, { defaultValue: r.mode })}</span>
                       <span>{t('video.seconds', { n: r.target_seconds })}</span>
                       <span>{(r.aspects || ['landscape', 'portrait']).map((a) => t(`video.aspect.${a}`)).join(' · ')}</span>
@@ -248,6 +250,7 @@ const BarBtn = styled.button`
   font-size: 0.8125rem; color: #0F172A; cursor: pointer; &:hover { border-color: #14B8A6; }
 `;
 const UploadBox = styled.section`margin-bottom: 12px; padding: 12px; border-radius: 10px; background: #fff; border: 1px solid #E2E8F0;`;
+const RemakeChip = styled.span`padding: 1px 8px; border-radius: 999px; font-size: 0.75rem; font-weight: 600; background: #F0FDFA; color: #0F766E;`;
 const SnsChip = styled.span<{ $bad: boolean }>`
   padding: 1px 8px; border-radius: 999px; font-size: 0.75rem; font-weight: 600;
   background: ${(p) => (p.$bad ? '#FFE4E6' : '#F0FDFA')}; color: ${(p) => (p.$bad ? '#BE123C' : '#0F766E')};

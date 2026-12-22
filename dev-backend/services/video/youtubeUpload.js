@@ -8,6 +8,7 @@ const { sequelize } = require('../../config/database');
 const { VideoProject, SocialAccount, SocialPost, MarketingVideo } = require('../../models');
 const VT = require('./videoTransition');
 const FC = require('./featureCatalog');
+const remake = require('./remake');
 const ST = require('../social/socialTransition');
 const media = require('../social/socialMedia');
 const tokens = require('../social/socialTokens');
@@ -55,19 +56,21 @@ function ytTags(tags) {
 const aspectOf = (p) => (p.variant === 'short' ? 'portrait' : 'landscape');
 
 /** §2.3 1번 검사 — 상태·파일·메타. 문제 코드 또는 null */
-async function uploadProblem(p) {
+async function uploadProblem(p, t) {
   if (p.status !== 'awaiting_link') return `status_${p.status}`;
   const file = p.approved_version_id ? await media.fileFor({ kind: 'video', media: { version_id: p.approved_version_id, aspect: aspectOf(p), video_project_id: p.id } }, { type: 'video' }) : null;
   if (!file) return 'file_missing';
   const meta = p.youtube_meta || {};
   if (!String(meta.title || '').trim() || !String(meta.description || '').trim()) return 'meta_missing';
-  return null;
+  // 교체판(§22-D) — 바꿀 옛 영상이 내려갔거나 그 영상의 SNS 게시물이 아직 안 나갔으면 올리지 않는다(올린 뒤 못 바꾸면 채널에 영상만 남는다)
+  const rep = await remake.replacement(p, { t });
+  return rep ? rep.problem : null;
 }
 
 /** [다시 보내기](requeueFailed) 가 부른다 — 트랜잭션 안에서 요청을 다시 본다 */
 async function uploadProblemFor(projectId, t) {
   const p = await VideoProject.findByPk(projectId, { transaction: t });
-  return p ? uploadProblem(p) : 'not_found';
+  return p ? uploadProblem(p, t) : 'not_found';
 }
 
 // 유튜브는 ko 자리만(SNS_LANG_CAROUSEL §2.1 — Irene 결정 1 의 A · channels.js youtube langs ['ko'])
@@ -110,8 +113,9 @@ async function uploadProjects({ project_ids, privacy }, userId, { dry = false } 
   for (const id of ids) if (!found.some((p) => p.id === id)) rows.push({ project_id: id, ok: false, error: 'not_found' });
   const ordered = [...found].sort(cmp);
   const okIds = [];
+  const replaces = await remake.replacesOf(ordered);
   for (const p of ordered) {
-    const base = { project_id: p.id, title: p.title, variant: p.variant || null, feature_key: p.feature_key || null };
+    const base = { project_id: p.id, title: p.title, variant: p.variant || null, feature_key: p.feature_key || null, ...(replaces[p.id] ? { replaces: replaces[p.id] } : {}) };
     const why = await uploadProblem(p);
     if (why) { rows.push({ ...base, ok: false, error: why }); continue; }
     const block = await existingBlock(p.id);
@@ -133,11 +137,14 @@ async function uploadProjects({ project_ids, privacy }, userId, { dry = false } 
     try {
       const post = await sequelize.transaction(async (t) => {
         const p = await VT.lockProject(r.project_id, t);
-        const why = await uploadProblem(p);
+        const why = await uploadProblem(p, t);
         if (why) throw new UploadError(why);
         const block = await existingBlock(p.id, t);
         if (block) throw Object.assign(new UploadError(block.error), { extra: block });
-        const maxAngle = (await SocialPost.max('angle', { where: { video_project_id: p.id, provider: 'youtube' }, transaction: t })) || 0;
+        // 교체판은 옛 영상의 유튜브 게시물과 같은 marketing_video_id 를 갖게 된다 — UNIQUE(marketing_video_id, provider, lang, angle) 에 걸리지 않게 이어 센다(§22)
+        const rep = await remake.replacement(p, { t });
+        const mine = { video_project_id: p.id };
+        const maxAngle = (await SocialPost.max('angle', { where: { provider: 'youtube', ...(rep && rep.mv ? { [Op.or]: [mine, { marketing_video_id: rep.mv.id }] } : mine) }, transaction: t })) || 0;
         const meta = p.youtube_meta || {};
         return ST.createYoutubeUpload({
           video_project_id: p.id, account_id: acc.id, angle: maxAngle + 1, approved_at: now,

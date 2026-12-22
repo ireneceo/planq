@@ -46,7 +46,7 @@ router.post('/claim', async (req, res) => {
     return successResponse(res, {
       job: { id: r.job.id, kind: r.job.kind, attempts: r.job.attempts, payload: r.job.payload },
       // feature_key·variant(§21.8 차단 2) — 작업자가 허용 장면 울타리·replay(같은 키 완성본) 판정에 쓴다
-      project: { id: p.id, title: p.title, mode: p.mode, brief: p.brief, target_seconds: p.target_seconds, aspects: p.aspects || ['landscape', 'portrait'], template: p.template, music: p.music, feature_key: p.feature_key || null, variant: p.variant || null },
+      project: { id: p.id, title: p.title, mode: p.mode, brief: p.brief, target_seconds: p.target_seconds, aspects: p.aspects || ['landscape', 'portrait'], template: p.template, music: p.music, feature_key: p.feature_key || null, variant: p.variant || null, remake_rev: p.remake_rev || null },
       version: version && version.project_id === p.id ? { id: version.id, version_no: version.version_no, script: version.script } : null,
     });
   } catch (e) { return fail(res, e); }

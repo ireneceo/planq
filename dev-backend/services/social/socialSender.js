@@ -136,6 +136,9 @@ async function recheck(post, account) {
     if (!proj || proj.status !== 'awaiting_link' || Number(proj.approved_version_id) !== Number(m.version_id)) return { fail: 'video_state_changed' };
     const { publishedWhere } = require('../video/marketingVideo');
     if (await MarketingVideo.findOne({ where: publishedWhere({ video_project_id: proj.id }), attributes: ['id'] })) return { fail: 'video_state_changed' };
+    // 교체판 — 줄 서 있는 사이 옛 영상이 내려갔으면 올리지 않는다(§22)
+    const rep = await require('../video/remake').replacement(await VideoProject.findByPk(proj.id));
+    if (rep && rep.problem) return { fail: rep.problem };
     if (!(await media.fileFor(post, { type: 'video' }))) return { release: FILE_MISSING };
     return { ok: true, title: (m.yt && m.yt.title) || null };
   }

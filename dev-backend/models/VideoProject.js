@@ -19,6 +19,9 @@ VideoProject.init({
   // 기능 영상(§21) — services/video/featureCatalog key + 종류. 멱등 키 = (feature_key, variant)
   feature_key: { type: DataTypes.STRING(40), allowNull: true },
   variant: { type: DataTypes.ENUM('explainer', 'short'), allowNull: true },
+  // 다시 만들기(§22) — 바꿀 옛 요청 · 녹화본 표(rev). 같은 (feature_key, variant) 에 요청이 여럿일 수 있다
+  remake_of_id: { type: DataTypes.INTEGER, allowNull: true },
+  remake_rev: { type: DataTypes.STRING(40), allowNull: true },
   status: { type: DataTypes.ENUM('planned', 'producing', 'needs_review', 'awaiting_link', 'published', 'failed', 'archived'), allowNull: false, defaultValue: 'planned' },
   plan_order: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 },
   auto_approve: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: true },

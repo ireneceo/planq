@@ -15,6 +15,7 @@ const posts = require('../services/content/supplyPosts');
 const plan = require('../services/content/supplyPlan');
 const metrics = require('../services/content/supplyMetrics');
 const { planFeatures, onlySet } = require('../services/video/planFeatures');
+const { planRemake } = require('../services/video/remake');
 const { signal } = require('../services/social/socialNotify');
 const FC = require('../services/video/featureCatalog');
 
@@ -112,6 +113,13 @@ router.post('/plan', scope('plan:write'), async (req, res) => {
 // audit-exempt: 감사는 machineKeys.audit(writeAudit · 행위자 = 열쇠 key_id)가 남긴다
 router.post('/video-plan', scope('plan:write'), async (req, res) => {
   try {
+    // 다시 만들기(§22-C) — 개발서버가 새로 만든 완성본의 표(rev)를 넘긴다. 공개된 영상만 · dry = 판정만(쓰기 0). 유튜브 올리기는 여전히 사람 화면에서만.
+    if (req.body && req.body.remake !== undefined) {
+      const dry = req.body.dry === true;
+      const out = await planRemake({ items: req.body.remake, requirePublished: true, keyId: req.machineKey.id, dry });
+      if (!dry && out.added) await keys.audit(req, 'content.video_remake', 'video_project', null, { added: out.added });
+      return ok(res, { dry, ...out });
+    }
     const only = onlySet(req.body && req.body.only);
     if (!only || !only.size) return res.status(400).json({ success: false, message: 'bad_only' });
     const out = await planFeatures({ only, keyId: req.machineKey.id, max: 4 });

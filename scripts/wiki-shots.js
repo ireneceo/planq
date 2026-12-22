@@ -16,11 +16,13 @@ const sharp = require('/opt/planq/dev-backend/node_modules/sharp');
 const { launch, login, goto, sleep, dismissBlockers, BASE } = require('./e2e/lib/browser');
 const { checkPage } = require('../video-engine/capture/pagecheck');
 const { SHOTS } = require('../dev-backend/services/wikiShots');
+const { changedRatio } = require('./lib/shot-diff');
 
 const ROOT = path.join(__dirname, '..');
 const WIKI_DIR = path.join(ROOT, 'dev-frontend/public/wiki-img');
 const FEAT_DIR = path.join(ROOT, 'dev-frontend/public/screenshots/features');
 const FEATURE_OF = { talk: 'q-talk', tasks: 'q-task', notes: 'q-note', files: 'q-file', bills: 'q-bill' };  // 랜딩 /features·첫 화면이 쓰는 5장(한국어)
+const TAKEN_FILE = path.join(ROOT, 'video-engine/out/shots-taken.json');
 const VP = { width: 1440, height: 900, deviceScaleFactor: 2 };
 const MAX_BYTES = 150 * 1024;
 const CHANGED_RATIO = 0.02;   // 화면 넓이의 2% 넘게 달라야 바꾼다 — 날짜·시각 글자만 바뀐 날은 그대로
@@ -32,14 +34,6 @@ const CREDS = { email: 'capture@demo.planq.kr', password: process.env.DEMO_CAPTU
 if (BASE !== 'https://dev.planq.kr') { console.error(`개발서버에서만 찍는다 (BASE=${BASE})`); process.exit(1); }
 if (!CREDS.password) { console.error('dev-backend/.env DEMO_CAPTURE_PASSWORD 없음'); process.exit(1); }
 
-/** 두 그림이 달라진 넓이 비율(0~1) — 작게 줄여 흑백으로 견준다 */
-async function changedRatio(a, b) {
-  const px = (x) => sharp(x).resize(360, 225, { fit: 'fill' }).greyscale().raw().toBuffer();
-  const [p, q] = await Promise.all([px(a), px(b)]);
-  let n = 0;
-  for (let i = 0; i < p.length; i++) if (Math.abs(p[i] - q[i]) > 24) n += 1;
-  return n / p.length;
-}
 async function toWebp(png) {
   let buf;
   for (let q = 88; q >= 40; q -= 8) { buf = await sharp(png).resize({ width: 1440 }).webp({ quality: q }).toBuffer(); if (buf.length <= MAX_BYTES) break; }
@@ -110,6 +104,7 @@ async function shoot(page, s) {
   if (arg('seed')) execFileSync('node', ['scripts/seed-demo-workspace.js'], { cwd: path.join(ROOT, 'dev-backend'), stdio: ['ignore', 'ignore', 'inherit'] });
   const keys = Object.keys(SHOTS).filter((k) => !only.length || only.includes(k));
   const wrote = []; const failed = []; let same = 0;
+  const taken = {};   // 오늘 실제로 찍은 한국어 화면 → 지난 그림과 달라진 비율(영상 다시 만들기가 읽는다 · video-refresh.js)
   const { browser, page } = await launch();
   try {
     await page.setViewport(VP);
@@ -131,6 +126,7 @@ async function shoot(page, s) {
           for (const f of targets) {
             const r = await put(f, buf, SHOTS[k].noise);
             if (r.wrote) wrote.push(path.relative(ROOT, f)); else same += 1;
+            if (lang === 'ko' && f === targets[0]) taken[k] = +r.r.toFixed(4);
             console.log(`  ${r.wrote ? '바꿈' : '그대로'} ${path.basename(f)} 달라진 넓이 ${(r.r * 100).toFixed(1)}%`);
           }
         } catch (e) { failed.push(`${k}-${lang}`); console.log(`  ❌ ${k}-${lang}: ${e.message}`); }
@@ -140,6 +136,11 @@ async function shoot(page, s) {
     await setLanguage(page, 'ko').catch((e) => console.error('데모 계정 언어 되돌리기 실패:', e.message));
     await browser.close();
   }
+  // 손으로 몇 장만 찍은 것도 그날 찍은 것이다 — 같은 날이면 합친다
+  try {
+    let prev = {}; try { const j = JSON.parse(fs.readFileSync(TAKEN_FILE, 'utf8')); if (j.date === new Date().toISOString().slice(0, 10)) prev = j.shots; } catch { /* 처음 */ }
+    fs.writeFileSync(TAKEN_FILE, JSON.stringify({ date: new Date().toISOString().slice(0, 10), shots: { ...prev, ...taken } }));
+  } catch (e) { console.error('찍은 목록 못 적음:', e.message); }
   if (arg('commit')) {
     // 지난번에 커밋이 실패해 남은 그림도 같이 — 안 그러면 다음 날 «그대로» 로 보여 영영 안 실린다(Fable 비차단 3)
     const left = execFileSync('git', ['status', '--porcelain', '--', 'dev-frontend/public/wiki-img', 'dev-frontend/public/screenshots/features'], { cwd: ROOT }).toString()

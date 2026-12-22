@@ -60,11 +60,13 @@ export default function VideoYoutubeUpload({ projectIds, youtube, label, testId,
 
   const privacyLabel = t(`video.yt.privacy.${privacy}`);
   const channels = youtube.connected_channels.map((p) => t(`social.provider.${p}`, { defaultValue: p })).join(', ');
+  const remakes = preview ? preview.rows.filter((r) => r.ok && r.replaces).length : 0;
   const message = preview ? [
     t('video.yt.confirmMsg', {
       name: preview.channel.display_name || '', n: preview.count, privacy: privacyLabel,
       quota: preview.daily_quota, last: formatDay(preview.last_date, { weekday: true }),
     }),
+    remakes ? t('video.yt.confirmRemake', { n: remakes }) : '',
     channels ? t('video.yt.confirmChannels', { channels }) : t('video.yt.confirmNoChannels'),
     preview.ready ? '' : t('video.yt.confirmNotReady'),
     rejected.length ? `${t('video.yt.confirmSkipped', { n: rejected.length })}\n${rejected.slice(0, 8).map((r) => `· ${r.title || `#${r.project_id}`} — ${rowWhy(r)}`).join('\n')}${rejected.length > 8 ? '\n…' : ''}` : '',

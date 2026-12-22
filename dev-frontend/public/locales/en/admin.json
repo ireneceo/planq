@@ -1485,7 +1485,9 @@
         "link_check_retry": "YouTube check failed — try again shortly",
         "status_published": "Already published",
         "status_archived": "Archived video",
-        "failed": "Publish failed"
+        "failed": "Publish failed",
+        "remake_target_gone": "The video it replaces is no longer public",
+        "remake_sns_pending": "SNS posts for the old video have not all gone out yet — upload after they do"
       },
       "placement": "Landing spot",
       "placementHint": "One video per spot — choosing moves the previous one out. Help, feature pages and blog attach regardless of spot.",
@@ -1549,7 +1551,9 @@
         "meta_missing": "No YouTube title/description — run [Write YouTube text] in the detail first",
         "already_queued": "Already in the upload queue",
         "already_uploaded": "Already uploaded — publish with that link",
-        "use_retry": "Upload failed — use [Send again] in “Channel results”"
+        "use_retry": "Upload failed — use [Send again] in “Channel results”",
+        "remake_target_gone": "The video it replaces is no longer public",
+        "remake_sns_pending": "SNS posts for the old video have not all gone out yet — upload after they do"
       },
       "openUploaded": "Open uploaded video",
       "done": "Queued {{n}} for “{{name}}”. They appear in “Channel results” as they upload.",
@@ -1561,7 +1565,8 @@
       "confirmSkipped": "Not uploading {{n}}:",
       "confirmOk": "Upload {{n}} as {{privacy}}",
       "switchUnlisted": "Switch to unlisted",
-      "switchPublic": "Switch to public"
+      "switchPublic": "Switch to public",
+      "confirmRemake": "{{n}} of these replace videos that are already public — once uploaded, help, landing and blog pages switch to the new video and nothing is posted to SNS again. The old videos stay on YouTube."
     },
     "results": {
       "title": "Channel results",
@@ -1579,6 +1584,10 @@
     "sns": {
       "chip": "Posted {{sent}}/{{total}}",
       "failed": "{{n}} failed"
+    },
+    "remake": {
+      "chip": "Replacement",
+      "of": "Replaces the live video “{{title}}”"
     }
   },
   "referrals": {

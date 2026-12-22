@@ -5,6 +5,7 @@
 //   롤백: 코드 revert 만. 표 잔존은 무해.
 //
 //   2026-12-06 §21: video_projects.feature_key·variant(+색인) 추가.
+//   2026-12-22 §22: video_projects.remake_of_id·remake_rev 추가(영상 다시 만들기).
 //   사용: node scripts/migrate-video.js [--dry]
 require('dotenv').config();
 const { sequelize } = require('../config/database');
@@ -44,6 +45,9 @@ async function ensureIndex(table, name, ddl) {
 const COLUMNS = [
   ['video_projects', 'feature_key', 'feature_key VARCHAR(40) NULL AFTER channels'],
   ['video_projects', 'variant', "variant ENUM('explainer','short') NULL AFTER feature_key"],
+  // 2026-12-22 §22 다시 만들기 — 어느 요청의 교체판인가 · 어느 녹화본인가(dev 완성본과 운영 요청을 짝짓는 표)
+  ['video_projects', 'remake_of_id', 'remake_of_id INT NULL AFTER variant'],
+  ['video_projects', 'remake_rev', 'remake_rev VARCHAR(40) NULL AFTER remake_of_id'],
 ];
 
 const TABLES = [

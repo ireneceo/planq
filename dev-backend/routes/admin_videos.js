@@ -20,6 +20,7 @@ const YU = require('../services/video/youtubeUpload');
 const { channelsForProject, snsCounts } = require('../services/video/videoChannels');
 const { perUserDaily } = require('../middleware/costGuard');
 const path = require('path');
+const { replacesOf } = require('../services/video/remake');
 const { planFeatures, onlySet } = require('../services/video/planFeatures');
 
 // 녹화 장면 목록 — dev 에만 있다(video-engine). 운영엔 없으니 null = «모름»(장면 검사 건너뜀, 렌더는 dev 작업자 몫)
@@ -70,7 +71,8 @@ router.get('/projects', async (req, res) => {
     const rows = await VideoProject.findAll({ where, order: [['plan_order', 'ASC'], ['id', 'ASC']], limit: 500 });
     // 채널 결과 칩(게시 3/4) — 쿼리 2번으로 묶어 센다(SNS_AUTOPILOT §6)
     const sns = await snsCounts(rows.map((p) => p.id));
-    return successResponse(res, rows.map((p) => ({ ...view(p), sns: sns[p.id] || { sent: 0, total: 0, failed: 0 } })));
+    const replaces = await replacesOf(rows);   // 교체판 딱지(§22-D)
+    return successResponse(res, rows.map((p) => ({ ...view(p), replaces: replaces[p.id] || null, sns: sns[p.id] || { sent: 0, total: 0, failed: 0 } })));
   } catch (e) { return fail(res, e); }
 });
 
@@ -81,7 +83,7 @@ router.get('/projects/:id', async (req, res) => {
     const versions = await VideoVersion.findAll({ where: { project_id: p.id }, order: [['version_no', 'DESC']] });
     const jobs = await VideoJob.findAll({ where: { project_id: p.id }, order: [['id', 'DESC']], limit: 20, attributes: ['id', 'kind', 'status', 'attempts', 'stage', 'progress', 'error_code', 'error_message', 'claimed_at', 'heartbeat_at', 'finished_at'] });
     const mv = await MarketingVideo.findOne({ where: { video_project_id: p.id }, attributes: ['id', 'placement', 'published', 'youtube_video_id'] });
-    return successResponse(res, { ...view(p, versions), jobs, marketing: mv ? mv.toJSON() : null, channels: await channelsForProject(p.id) });
+    return successResponse(res, { ...view(p, versions), replaces: (await replacesOf([p]))[p.id] || null, jobs, marketing: mv ? mv.toJSON() : null, channels: await channelsForProject(p.id) });
   } catch (e) { return fail(res, e); }
 });
 

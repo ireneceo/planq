@@ -34,6 +34,7 @@ export default function VideoPublishFlow({ items, onPublished, disabled }: Props
     } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
   };
 
+  const remakeN = okRows.filter((r) => r.replaces).length;
   const blogN = okRows.filter((r) => r.blog_post).length;
   const snsN = okRows.reduce((n, r) => n + (r.channels?.length || 0), 0);
   const autoN = okRows.reduce((n, r) => n + (r.channels?.filter((c) => c.connected).length || 0), 0);
@@ -56,6 +57,7 @@ export default function VideoPublishFlow({ items, onPublished, disabled }: Props
                 <>
                   <span>{t('video.publish.ytTitle', { title: r.oembed_title || '-' })}</span>
                   {r.title_mismatch && <Warn>{t('video.publish.mismatch')}</Warn>}
+                  {r.replaces && <span>{t('video.remake.of', { title: r.replaces.title || `#${r.replaces.project_id}` })}</span>}
                   <span>
                     {r.blog_post ? `${t('video.publish.blog')} · ` : ''}
                     {(r.channels || []).map((c) => `${t(`video.channel.${c.provider}`, { defaultValue: c.provider })}${c.connected ? '' : ` (${t('video.publish.notConnected')})`}`).join(', ')}
@@ -80,7 +82,7 @@ export default function VideoPublishFlow({ items, onPublished, disabled }: Props
       <ConfirmDialog isOpen={confirm} onClose={() => setConfirm(false)}
         onConfirm={() => { setConfirm(false); void publish(); }}
         title={t('video.publish.confirmTitle', { n: okRows.length })}
-        message={`${t('video.publish.confirmPublic', { n: okRows.length, blog: blogN })} ${autoN > 0 ? t('video.publish.confirmSnsAuto', { n: autoN, total: snsN }) : t('video.publish.confirmSnsDraft', { n: snsN })}`}
+        message={`${t('video.publish.confirmPublic', { n: okRows.length, blog: blogN })} ${autoN > 0 ? t('video.publish.confirmSnsAuto', { n: autoN, total: snsN }) : t('video.publish.confirmSnsDraft', { n: snsN })}${remakeN > 0 ? `\n\n${t('video.yt.confirmRemake', { n: remakeN })}` : ''}`}
         confirmText={t('video.publish.button', { n: okRows.length }) as string} variant="warning" />
     </Wrap>
   );

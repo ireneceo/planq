@@ -13,7 +13,7 @@ const { ff, probe } = require('../lib/ffmpeg');
 const { checkPage } = require('./pagecheck');
 const { launch, login, goto, gotoSPA, sleep, dismissBlockers, BASE } = require('/opt/planq/scripts/e2e/lib/browser');
 
-const OUT = path.join(__dirname, '..', 'out', 'shots');
+const OUT = process.env.VIDEO_SHOTS_DIR || path.join(__dirname, '..', 'out', 'shots');   // env = 다시 만들기가 임시 폴더에 먼저 찍는다(scripts/video-refresh.js)
 const PW = process.env.DEMO_CAPTURE_PASSWORD;
 const ONLY = (process.argv.find((a) => a.startsWith('--only=')) || '').slice(7).split(',').filter(Boolean);
 if (!BASE.startsWith('https://dev.planq.kr')) throw new Error('dev 에서만');
@@ -654,7 +654,7 @@ async function main() {
   const catalog = SHOTS.map((s) => ({ id: s.id, device: s.device, who: s.who, desc: s.desc, beats: s.beats }));
   fs.writeFileSync(path.join(__dirname, 'catalog.json'), JSON.stringify(catalog, null, 1));
   // 운영 서버엔 video-engine 이 없다 — 계획 넣기(plan-features)가 «장면 없는 기능» 을 가를 수 있게 id 만 백엔드에 사본(2026-12-09)
-  fs.writeFileSync(path.join(__dirname, '..', '..', 'dev-backend', 'services', 'video', 'recordedScenes.json'), JSON.stringify(catalog.map((c) => c.id).sort()));
+  fs.writeFileSync(path.join(__dirname, '..', '..', 'dev-backend', 'services', 'video', 'recordedScenes.json'), JSON.stringify(catalog.map((c) => c.id).sort()).replace(/,/g, ', '));
 }
 
 if (require.main === module) main().catch((e) => { console.error(e); process.exit(1); });

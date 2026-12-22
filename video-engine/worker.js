@@ -76,7 +76,7 @@ function featureScenes(project) {
 }
 
 // replay(§21.8 차단 2) — 같은 기능 키 완성본을 dev 에 남겨 두고, 운영 연결 뒤 같은 키 요청이 오면 렌더 없이 그대로 올린다.
-const FEATURE_DIR = path.join(ROOT, 'out', 'features');
+const FEATURE_DIR = process.env.VIDEO_FEATURE_DIR || path.join(ROOT, 'out', 'features');   // env = 시험 하니스만
 const featureSlot = (project) => (project.feature_key && project.variant ? path.join(FEATURE_DIR, `${project.feature_key}--${project.variant}`) : null);
 function md5File(f) { return require('crypto').createHash('md5').update(fs.readFileSync(f)).digest('hex'); }
 function saveFeatureResult(project, script, rendered) {
@@ -84,7 +84,7 @@ function saveFeatureResult(project, script, rendered) {
   fs.mkdirSync(dir, { recursive: true });
   const files = [];
   for (const r of rendered) { const dst = path.join(dir, `${r.aspect}.mp4`); fs.copyFileSync(r.out, dst); files.push({ aspect: r.aspect, file: path.basename(dst), seconds: r.seconds, bytes: r.bytes, md5: md5File(dst) }); }
-  fs.writeFileSync(path.join(dir, 'result.json'), JSON.stringify({ project_id: project.id, saved_at: new Date().toISOString(), script, files }, null, 1));
+  fs.writeFileSync(path.join(dir, 'result.json'), JSON.stringify({ project_id: project.id, rev: project.remake_rev || null, saved_at: new Date().toISOString(), script, files }, null, 1));
 }
 function loadFeatureResult(project, aspects) {
   const dir = featureSlot(project); if (!dir) return null;
@@ -93,17 +93,19 @@ function loadFeatureResult(project, aspects) {
     const files = r.files.filter((f) => aspects.includes(f.aspect));
     if (files.length !== aspects.length) return null;
     for (const f of files) if (md5File(path.join(dir, f.file)) !== f.md5) return null;   // 깨진 사본이면 다시 렌더
-    return { script: r.script, from_project: r.project_id, rendered: files.map((f) => ({ aspect: f.aspect, out: path.join(dir, f.file), seconds: f.seconds, bytes: f.bytes })) };
+    return { script: r.script, from_project: r.project_id, rev: r.rev || null, rendered: files.map((f) => ({ aspect: f.aspect, out: path.join(dir, f.file), seconds: f.seconds, bytes: f.bytes })) };
   } catch { return null; }
 }
 
 async function produce(claimed, { remote, stage, log }) {
   const { job, project, version } = claimed;
   // replay — 같은 키 완성본이 있고 사람이 고친 판이 아니면 렌더를 건너뛴다(다른 요청에서 만든 것만 — 운영 정본 요청이 dev 완성본을 받는 길)
+  //   rev(§22) 가 같을 때만 — 다시 만들기 요청이 옛 완성본을 그대로 올리지 않게.
+  //   넘기기만 하는 작업자(운영)는 요청 번호가 dev 와 우연히 같아도 넘긴다(두 DB 의 번호는 서로 무관).
   {
     const asp = (project.aspects && project.aspects.length ? project.aspects : ['landscape', 'portrait']);
     const prev = !version && loadFeatureResult(project, asp);
-    if (prev && prev.from_project !== project.id) {
+    if (prev && prev.rev === (project.remake_rev || null) && (process.env.VIDEO_REPLAY_ONLY === '1' || prev.from_project !== project.id)) {
       stage('upload');
       log(`replay — ${project.feature_key}/${project.variant} 완성본(dev 요청 ${prev.from_project})을 그대로 올림`);
       const script = { ...prev.script, id: `vp${project.id}-j${job.id}` };
@@ -267,4 +269,4 @@ if (require.main === module) {
   // --once 는 대기열이 비면 끝 — DB·타이머 손잡이가 남아 스스로 안 끝나던 것(2026-12-20 렌더 뒤 1시간 넘게 남음) → 명시 종료
   else loop({ once: process.argv.includes('--once') }).then(() => { if (process.argv.includes('--once')) process.exit(0); }).catch((e) => { console.error(e); process.exit(1); });
 }
-module.exports = { runJob, enqueue, claim, recoverStale, runOne, produce, applyOverrides, runRemoteOne };
+module.exports = { runJob, enqueue, claim, recoverStale, runOne, produce, applyOverrides, runRemoteOne, saveFeatureResult, loadFeatureResult, FEATURE_DIR };

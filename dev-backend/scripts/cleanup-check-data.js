@@ -22,6 +22,8 @@ const TARGETS = [
   { table: 'posts', col: 'title', mode: 'soft' },
   { table: 'kb_documents', col: 'title', mode: 'soft' },
   { table: 'businesses', col: 'name', mode: 'soft' },
+  { table: 'marketing_videos', col: 'title_ko', mode: 'hard' },
+  { table: 'video_projects', col: 'title', mode: 'soft' },
 ];
 
 (async () => {
