@@ -13,6 +13,7 @@ import { isDesktopApp } from '../../services/native';
 import {
   handoffTarget, buildOpenUrl, fireOpen, autoFiredOnce, getHandoffPref, setHandoffPref,
 } from '../../utils/desktopHandoff';
+import { splitWorkspaceParam } from '../../utils/workspaceLink';
 
 export const OTHER_ACCOUNT_EVENT = 'planq:desktop-open-other-account';
 
@@ -32,6 +33,9 @@ const DesktopHandoffBand: React.FC = () => {
   const target = eligible ? handoffTarget() : null;
   // location 이 바뀌면 다시 본다(다른 화면으로 옮기면 handoffTarget 이 null)
   void location;
+
+  // 무엇을 열라고 온 링크(?task=·?post= …)면 창이 열린 채 시작한다 — 숨기지 않고 옆으로 비킨다(cornerBandShell $beside)
+  const beside = !!target && splitWorkspaceParam(new URL(target).pathname + new URL(target).search).clean.includes('?');
 
   const openUrl = target && user ? buildOpenUrl(target, user.id, user.business_id ?? null) : null;
 
@@ -83,7 +87,7 @@ const DesktopHandoffBand: React.FC = () => {
 
   if (mode === 'opening') {
     return (
-      <Wrap role="status" data-testid="desktop-handoff-opening">
+      <Wrap role="status" $beside={beside} data-testid="desktop-handoff-opening">
         <Body>
           <Title>{t('desktopHandoff.openingTitle', '데스크탑 앱에서 여는 중')}</Title>
           <Sub>{t('desktopHandoff.openingSub', '안 열리면 여기서 계속 보시면 돼요.')}</Sub>
@@ -95,7 +99,7 @@ const DesktopHandoffBand: React.FC = () => {
   }
 
   return (
-    <Wrap role="region" aria-label={t('desktopHandoff.aria', '데스크탑 앱에서 열기') as string} data-testid="desktop-handoff-offer">
+    <Wrap role="region" $beside={beside} aria-label={t('desktopHandoff.aria', '데스크탑 앱에서 열기') as string} data-testid="desktop-handoff-offer">
       <Body>
         <Title>{t('desktopHandoff.offerTitle', '데스크탑 앱에서 열까요?')}</Title>
         <Sub>{t('desktopHandoff.offerSub', '이 컴퓨터에 PlanQ 데스크탑 앱이 있으면 앱에서 바로 열려요.')}</Sub>

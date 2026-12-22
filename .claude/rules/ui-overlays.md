@@ -95,6 +95,7 @@ useBodyScrollLock(open);                 // ★ **가운데 모달에만.** 우�
 |---|---|---|
 | `--pq-chrome-bottom` | **상단 크롬이 끝나는 y** (탭 모드=탭바 아래 / 좁은 폭 미러 모드=모바일 헤더 아래 / 그 외 0) | 크롬과 **함께** 보여야 하는 곁패널 |
 | `--pq-notice-h` | **본문 맨 위 띠 묶음의 높이**(결제 안내·서비스 알림·알림 켜기 — `Layout/TopNoticeStack` 이 잰다 · 없으면 0) | 화면에 떠 있는 작은 카드·줄(`cornerBandShell`·`syncBarShell`)만 chrome-bottom 에 더한다 — 띠의 × 를 덮지 않게(2026-12-22). 드로어·모달은 쓰지 않는다 |
+| `BandWrap` (`cornerBandShell`) | 모서리 카드는 **보이는 탭에 창(aria-modal·data-overlay-open)이 열린 동안 비킨다** — 숨김은 CSS 만, 닫으면 다시 보인다. 처음부터 상세가 열리는 링크는 `$beside`(≥1200 왼쪽 아래, 층 129) | 새 모서리 카드도 이 껍데기를 쓴다. 회귀 `--suite bandoverpanel` (2026-12-22) |
 | `belowChrome` (`theme/layout.ts`) | 위 토큰을 쓰는 css 조각 | 〃 |
 | `belowTabs` (`theme/layout.ts`) | 탭바 아래(`--chrome-top`). 미러 모드에선 0 | 전면으로 덮는 상세 드로어 |
 

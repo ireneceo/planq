@@ -421,6 +421,7 @@ const SUITES = {
   chatmention: () => require('./canary-chat-mention'),   // 채팅 @멘션 색 · 누르면 사람 카드(직원) · 고객은 색만 · 모르는 이름 대조군 (2026-12-09)
   taskrowquick: () => require('./canary-task-row-quick'),   // 업무 목록 앞자리 «요청 확인» 체크 · 행에서 확인요청 바로 보냄(연타 1건 · 고객 컨펌자만 확인창 · D74) · 제목 좌측선 — 폰·태블릿·데스크탑·팝아웃 (2026-12-19 · D63)
   noticeoverlap: () => require('./canary-notice-overlap'),   // 본문 위 띠의 × 를 모서리 카드가 덮지 않는가(대조군 토큰 0) — 폰·태블릿·데스크탑 (2026-12-22)
+  bandoverpanel: () => require('./canary-band-over-panel'),   // 모서리 카드가 열린 창(업무 추가·상세·도움말)을 덮지 않는가 · 닫으면 다시 · 숨은 탭의 창은 안 셈 · 대조군 (2026-12-22)
   chatattachentity: () => require('./canary-chat-attach-entity'),   // 채팅 «+» 업무·일정 첨부(이미 있는 것을 골라 카드로) · 옛 «추가» 없음 · 데스크탑 카드 0→1 (2026-12-09)
   chatattachremove: () => require('./canary-chat-attach-remove'),   // 채팅 첨부 하나씩·모두 삭제(3폭 · 남의 창 실시간 · 남의 글 × 없음) + 새 대화 참여자 1명 이상(운영 «탁부장님 1:1» 2026-12-14)
   chatmeeting: () => require('./canary-chat-meeting'),   // 채팅 «+» 화상 미팅 — 연결 없음/둘 다(계정 라디오)/고객 방 안내 · 카드 «참여하기» 3폭 (2026-12-14)
