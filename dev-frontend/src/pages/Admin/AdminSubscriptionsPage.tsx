@@ -15,6 +15,7 @@ import { pickMatch } from '../../utils/searchMatch';
 import { apiFetch } from '../../contexts/AuthContext';
 import { formatDay } from '../../utils/dateFormat';
 import { useSearchParams } from 'react-router-dom';
+import PendingPaymentAction from '../../components/Admin/PendingPaymentAction';
 import { refreshAdminTodo } from '../../hooks/useAdminInboxCounts';
 
 type SubStatus = 'all' | 'trialing' | 'active' | 'pending' | 'past_due' | 'grace' | 'demoted' | 'canceled';
@@ -293,10 +294,13 @@ const AdminSubscriptionsPage = () => {
                   </RowLeft>
                   <RowRight>
                     {s.pending_payment && (
-                      <PrimaryBtn type="button" disabled={busyId === s.id} data-testid={`admin-sub-markpaid-${s.id}`}
-                        onClick={() => setConfirm({ kind: 'pay', sub: s })}>
-                        {t('subs.markPaid', '입금 확인')}
-                      </PrimaryBtn>
+                      <PendingPaymentAction notified={notified} deposit={(s.currency || 'KRW') === 'KRW' && !['stripe', 'card'].includes(s.pending_payment.method)}
+                        disabled={busyId === s.id} testId={`admin-sub-${s.id}`} onForce={() => setConfirm({ kind: 'pay', sub: s })}>
+                        <PrimaryBtn type="button" disabled={busyId === s.id} data-testid={`admin-sub-markpaid-${s.id}`}
+                          onClick={() => setConfirm({ kind: 'pay', sub: s })}>
+                          {t('subs.markPaid', '입금 확인')}
+                        </PrimaryBtn>
+                      </PendingPaymentAction>
                     )}
                     {/* 면제 중에는 강등 버튼을 숨긴다 — 누르면 면제와 모순되는 상태가 된다.
                         해제하려면 워크스페이스 관리에서 면제를 먼저 끄는 것이 정합이다. */}
@@ -317,8 +321,9 @@ const AdminSubscriptionsPage = () => {
           <ConfirmDialog
             isOpen
             title={confirm.kind === 'pay' ? t('subs.confirmPayTitle', '입금 확인') as string : t('subs.confirmDemoteTitle', '강등 처리') as string}
-            message={confirm.kind === 'pay'
-              ? t('subs.confirmPayMsg', { biz: confirm.sub.business?.name, defaultValue: '{{biz}} 의 결제 대기 건을 입금 확인 처리합니다. 구독이 활성화됩니다.' }) as string
+            message={confirm.kind === 'pay' && !confirm.sub.pending_payment?.notify_paid_at
+              ? t('payments.confirmNoNoticeMsg', { biz: confirm.sub.business?.name, amount: `${confirm.sub.currency || 'KRW'} ${fmtKRW(confirm.sub.pending_payment?.amount ?? 0)}`, defaultValue: '고객이 아직 입금했다고 알리지 않았습니다. 통장에서 {{biz}} 의 {{amount}} 입금을 확인하셨나요? 확인하면 결제 완료로 바뀝니다.' }) as string
+              : confirm.kind === 'pay' ? t('subs.confirmPayMsg', { biz: confirm.sub.business?.name, defaultValue: '{{biz}} 의 결제 대기 건을 입금 확인 처리합니다. 구독이 활성화됩니다.' }) as string
               : t('subs.confirmDemoteMsg', { biz: confirm.sub.business?.name, defaultValue: '{{biz}} 를 Free 플랜으로 강등합니다. 데이터는 보존됩니다.' }) as string}
             confirmText={confirm.kind === 'pay' ? t('subs.markPaid', '입금 확인') as string : t('subs.demote', '강등') as string}
             variant={confirm.kind === 'demote' ? 'danger' : 'info'}

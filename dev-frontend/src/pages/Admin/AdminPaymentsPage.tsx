@@ -16,6 +16,7 @@ import { formatDay, formatDayTime } from '../../utils/dateFormat';
 import { useSearchParams } from 'react-router-dom';
 import { refreshAdminTodo } from '../../hooks/useAdminInboxCounts';
 import TrialRefundModal, { type TrialRefundTarget } from '../../components/Admin/TrialRefundModal';
+import PendingPaymentAction from '../../components/Admin/PendingPaymentAction';
 import { creditEffectText } from '../../components/Admin/creditRefundText';
 
 // 할 일 탭 — 상태가 아니라 할 일 필터라 서버엔 따로 간다. 술어는 사이드바 배지와 같은 한 곳(services/adminTodo.paymentBucketWhere).
@@ -108,6 +109,7 @@ const AdminPaymentsPage = () => {
   const [search, setSearch] = useState('');
   const [busyId, setBusyId] = useState<number | null>(null);
   const [confirm, setConfirm] = useState<PaymentRow | null>(null);
+  const [confirmPay, setConfirmPay] = useState<PaymentRow | null>(null);   // 고객 통보 없이 입금 확인 — 묻고 나서
   const [trialRefund, setTrialRefund] = useState<TrialRefundTarget | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -262,7 +264,7 @@ const AdminPaymentsPage = () => {
       refreshAdminTodo();
     } catch (e: unknown) {
       setError((e as Error).message || (t('payments.markPaidFailed', '입금 처리 실패') as string));
-    } finally { setBusyId(null); }
+    } finally { setBusyId(null); setConfirmPay(null); }
   };
 
   const handleIssueTaxInvoice = async (p: PaymentRow) => {
@@ -359,7 +361,8 @@ const AdminPaymentsPage = () => {
                   <RowLeft>
                     <RowTop>
                       <BizName>{p.business?.name ? <HighlightText text={p.business.name} query={search} /> : `(workspace ${p.business?.id})`}</BizName>
-                      <StatusBadge $bg={c.bg} $fg={c.fg}>{statusLabel(p.status)}</StatusBadge>
+                      {/* 통보 전 미결제는 오른쪽 «입금 대기» 가 상태를 말한다 — 같은 말을 두 번 하지 않는다 */}
+                      {(p.status !== 'pending' || p.notify_paid_at) && <StatusBadge $bg={c.bg} $fg={c.fg}>{statusLabel(p.status)}</StatusBadge>}
                       {/* 비매출(내부·테스터) 행 표시 — 합계와 목록이 대조되게 (운영 #275) */}
                       {p.status === 'pending' && p.notify_paid_at && (
                         <StatusBadge $bg="#0D9488" $fg="#FFFFFF">{t('subs.notified', '입금 통보')}</StatusBadge>
@@ -422,10 +425,13 @@ const AdminPaymentsPage = () => {
                   </RowLeft>
                   <RowRight>
                     {p.status === 'pending' && (
-                      <PrimaryBtn type="button" disabled={busyId === p.id}
-                        onClick={() => handleMarkPaid(p)}>
-                        {busyId === p.id ? '...' : t('payments.markPaid', '입금 완료 처리')}
-                      </PrimaryBtn>
+                      <PendingPaymentAction notified={!!p.notify_paid_at} deposit={p.currency === 'KRW' && !isCardRow(p)}
+                        disabled={busyId === p.id} testId={`admin-pay-${p.id}`} onForce={() => setConfirmPay(p)}>
+                        <PrimaryBtn type="button" disabled={busyId === p.id} data-testid={`admin-pay-${p.id}-markpaid`}
+                          onClick={() => handleMarkPaid(p)}>
+                          {busyId === p.id ? '...' : t('payments.markPaid', '입금 완료 처리')}
+                        </PrimaryBtn>
+                      </PendingPaymentAction>
                     )}
                     {p.status === 'paid' && (p.tax_invoice_status === 'requested' || p.tax_invoice_status === 'failed') && (
                       <PrimaryBtn type="button" disabled={busyId === p.id}
@@ -467,6 +473,16 @@ const AdminPaymentsPage = () => {
         <TrialRefundModal target={trialRefund} onClose={() => setTrialRefund(null)}
           onDone={() => { setTrialRefund(null); load(); refreshAdminTodo(); }}
           fmtMoney={(n, cur) => `${cur} ${fmtKRW(n)}`} fmtDate={fmtDate} />
+        {confirmPay && (
+          <ConfirmDialog
+            isOpen
+            title={t('payments.confirmNoNoticeTitle', '입금 확인') as string}
+            message={t('payments.confirmNoNoticeMsg', { biz: confirmPay.business?.name, amount: `${confirmPay.currency} ${fmtKRW(confirmPay.amount)}`, defaultValue: '고객이 아직 입금했다고 알리지 않았습니다. 통장에서 {{biz}} 의 {{amount}} 입금을 확인하셨나요? 확인하면 결제 완료로 바뀝니다.' }) as string}
+            confirmText={t('payments.markPaid', '입금 완료 처리') as string}
+            onConfirm={() => handleMarkPaid(confirmPay)}
+            onClose={() => setConfirmPay(null)}
+          />
+        )}
         {confirm && (
           <ConfirmDialog
             isOpen

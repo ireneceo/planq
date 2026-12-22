@@ -135,6 +135,61 @@ async function run() {
       const gone = await page.evaluate((sel) => !document.querySelector(sel), rowSel);
       push('음성 대조군 — 통보를 지우면 행이 빠지고 total 이 1 줄어든다', gone && server2.total === server.total - 1,
         `행 ${gone ? '없음' : '남아 있음'} · total ${server.total} → ${server2.total}`);
+
+      // ⑥ 통보 전에는 «입금 대기» 만, 통보 뒤에만 초록 버튼 (2026-12-22 Irene) — 구독 관리·결제 이력, 3폭
+      //    [통보 없이 입금 확인] 은 확인창을 거친다: 취소 = 요청 0 · 확인 = 그 결제로 1건(요청은 가로채 DB 를 안 바꾼다)
+      const posts = [];
+      await page.setRequestInterception(true);
+      page.on('request', (rq) => {
+        if (rq.method() === 'POST' && /\/mark-paid$/.test(rq.url())) { posts.push(new URL(rq.url()).pathname); rq.respond({ status: 200, contentType: 'application/json', body: '{"success":true,"data":{}}' }); } else rq.continue();
+      });
+      const look = (green, base) => page.evaluate((green, base) => {
+        const q = (t) => document.querySelector(`[data-testid="${t}"]`);
+        const w = q(`${base}-waiting`); const f = q(`${base}-force`);
+        const seen = (el) => { if (!el) return false; const r = el.getBoundingClientRect(); const h = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return r.left >= 0 && r.right <= innerWidth && !!h && el.contains(h); };
+        if (w) w.scrollIntoView({ block: 'center' });
+        return { green: !!q(green), waiting: seen(w) && w.textContent.trim(), force: seen(f), h: document.documentElement.scrollWidth > innerWidth + 1 };
+      }, green, base);
+      const places = [
+        ['구독 관리', `/admin/subscriptions?status=pending&sub=${pay.subscription_id}`, `admin-sub-markpaid-${pay.subscription_id}`, `admin-sub-${pay.subscription_id}`, `/api/admin/subscriptions/${pay.subscription_id}/mark-paid`],
+        ['결제 이력', `/admin/payments?status=pending&payment=${pay.id}`, `admin-pay-${pay.id}-markpaid`, `admin-pay-${pay.id}`, `/api/admin/payments/${pay.id}/mark-paid`],
+      ];
+      for (const vp of WIDTHS) {
+        await page.setViewport(vp);
+        for (const [label, url, green, base, api] of places) {
+          await b.goto(page, url);
+          await page.waitForSelector(`[data-testid="${base}-waiting"]`, { timeout: 10000 }).catch(() => null);
+          await b.sleep(600);
+          const l = await look(green, base);
+          push(`${vp.name} · ${label} 통보 전 — 초록 버튼 없음 · 대기 표시 보임`, !l.green && /^(입금|결제) 대기$|^Awaiting/.test(l.waiting || '') && l.force && !l.h, JSON.stringify(l));
+          if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/${base}-${vp.width}.png` });
+          if (vp.width !== 1440) continue;
+          const before = posts.length;
+          const dialogBtn = (last) => page.evaluate((last) => {
+            const d = [...document.querySelectorAll('[aria-modal="true"]')].filter((x) => x.getBoundingClientRect().height).pop();
+            const bs = d ? [...d.querySelectorAll('button')].filter((x) => /취소|Cancel|입금|Mark|paid/i.test(x.textContent)) : [];
+            const text = d ? d.innerText.replace(/\s+/g, ' ') : null;
+            const x = last ? bs[bs.length - 1] : bs.find((y) => /취소|Cancel/.test(y.textContent)); if (x) x.click();
+            return { text, clicked: !!x };
+          }, last);
+          await page.click(`[data-testid="${base}-force"]`); await b.sleep(500);
+          const c1 = await dialogBtn(false); await b.sleep(500);
+          const canceled = posts.length - before;
+          await page.click(`[data-testid="${base}-force"]`); await b.sleep(500);
+          const c2 = await dialogBtn(true); await b.sleep(900);
+          push(`${label} [통보 없이 입금 확인] — 묻고, 취소 0건 · 확인 1건`, c1.clicked && c2.clicked && /통장|bank account/.test(c1.text || '') && canceled === 0 && posts.length === before + 1 && posts[before] === api,
+            `«${c1.text}» 취소 ${canceled} · 확인 ${JSON.stringify(posts.slice(before))}`);
+        }
+      }
+      // 통보를 다시 심으면 두 화면 모두 초록 버튼으로 바뀐다
+      await page.setViewport({ width: 1440, height: 900 });
+      await sequelize.query("UPDATE payments SET notify_paid_at = NOW(), notify_payer_name = '카나리입금' WHERE id = ?", { replacements: [fixture.id] });
+      for (const [label, url, green, base] of places) {
+        await b.goto(page, url);
+        await page.waitForSelector(`[data-testid="${green}"]`, { timeout: 10000 }).catch(() => null);
+        const l = await look(green, base);
+        push(`${label} 통보 뒤 — 초록 버튼 · 대기 표시 없음`, l.green && !l.waiting && !l.force, JSON.stringify(l));
+      }
     } finally { await browser.close().catch(() => null); }
   } catch (e) {
     push('카나리 실행', false, String((e && e.message) || e));
