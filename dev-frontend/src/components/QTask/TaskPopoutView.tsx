@@ -342,7 +342,7 @@ const TaskPopoutView: React.FC<TaskPopoutViewProps> = ({ pinSlot, embedded }) =>
   // 얹힌 화면은 주인의 상세(주소 ?task= 싱크·재클릭 토글)로 연다 — 이 창의 상세를 따로 띄우지 않는다.
   const handleRow = (id: number) => (embedded ? embedded.onOpenTask(id) : setSelectedId((prev) => (prev === id ? null : id)));
   const activeId = embedded ? embedded.activeId : selectedId;
-  const { requestSubmit, submitDialog } = useRowSubmit({ openDetailId: activeId ?? null, onSent: () => { void silentLoad(); } });
+  const { requestSubmit, submitDialog } = useRowSubmit({ openDetailId: activeId ?? null, onSent: () => silentLoad(), onOpen: handleRow });
 
   // 우선순위 번호 버튼은 팝아웃에서 내렸다(2026-10-12 — 끌어 옮기는 «내 순서» 로 대체, priority_order 데이터·메인 번호는 그대로).
 

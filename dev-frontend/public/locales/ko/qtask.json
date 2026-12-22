@@ -815,7 +815,16 @@
     },
     "meSuffix": " (나)",
     "versionAdded": "결과물 v{{n}} 추가됨",
-    "versionSubmitted": "확인 요청",
+    "threadEvent": {
+      "ack": "{{name}}님이 요청을 확인했습니다",
+      "submit": "{{name}}님이 확인 요청을 보냈습니다",
+      "cancelReview": "{{name}}님이 확인 요청을 취소했습니다",
+      "approve": "{{name}}님이 승인했습니다",
+      "revertDecision": "{{name}}님이 승인·수정 결정을 취소했습니다",
+      "revertStatus": "{{name}}님이 앞 단계로 되돌렸습니다",
+      "completed": "{{name}}님이 완료했습니다",
+      "deliverable": "결과물 v{{n}}"
+    },
     "duplicate": "복사 (담당자·날짜 리셋)",
     "duplicateShort": "복사",
     "attachFile": "파일·문서 첨부",
@@ -1969,7 +1978,7 @@
     "errAlready": "이미 확인한 요청입니다"
   },
   "rowSubmit": {
-    "iconLabel": "확인 요청 보내기",
+    "iconLabel": "다 했어요 — 누르면 바로 확인 요청이 갑니다",
     "title": "확인 요청 보내기",
     "titleResubmit": "다시 확인 요청 보내기",
     "to": "받는 컨펌자",
@@ -1977,8 +1986,12 @@
     "client": "고객",
     "clientWithMail": "고객 · {{email}}",
     "hint": "보내면 컨펌자에게 알림이 가고, 이미 받은 승인은 처음부터 다시 받습니다.",
-    "noteLabel": "남길 말 (선택)",
     "send": "보내기",
-    "cancel": "취소"
+    "cancel": "취소",
+    "sending": "확인 요청을 보내는 중…",
+    "sent": "확인 요청을 보냈습니다",
+    "failed": "확인 요청을 보내지 못했습니다 — {{reason}}",
+    "writeNote": "남길 말 쓰기",
+    "dismiss": "닫기"
   }
 }

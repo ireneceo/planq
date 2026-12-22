@@ -13,7 +13,7 @@ interface Props {
   /** 워크플로 액션 실행 — **이름만** 넘긴다(경로 조립은 호출부).
    *  여기 '/complete' 같은 문자열을 두면 SPA 라우트 링크 검사기가 죽은 링크로 읽는다. */
   onAction: (taskId: number, action: 'complete' | 'revert-status' | 'ack') => void;
-  /** 확인요청 보내기 — 작은 확인창을 연다(SubmitReviewDialog). 2026-12-19 #280 을 바꿈(DECISIONS D63). */
+  /** 확인요청 — 누르면 바로 보낸다(useRowSubmit · 고객 컨펌자면 확인창). DECISIONS D74. */
   onSubmit: (taskId: number) => void;
 }
 
@@ -68,14 +68,14 @@ const PopoutQuickAction: React.FC<Props> = ({ taskId, qa, busy, onAction, onSubm
           ><AckIcon /></AckBtn>
         );
       case 'submit':
-        // ★ 2026-12-19 — 상세를 열지 않고 작은 확인창에서 보낸다(Irene «우측패널을 매번 안눌러도» · 설계 §2).
+        // ★ 2026-12-19 — 상세를 열지 않고 보낸다(Irene «우측패널을 매번 안눌러도»). 2026-12-22 — 확인창 없이 바로(D74).
         //   옛 #280 «패널 열고 보내면» 의 걱정은 «팝아웃에만 있는 기능» 이었다 → 메인 표·폰 행에도 같은 아이콘.
         return (
           <SubmitBtn
             type="button" disabled={locked}
             data-testid="task-popout-submit-review"
-            aria-label={t('rowSubmit.iconLabel', '확인 요청 보내기')}
-            title={t('rowSubmit.iconLabel', '확인 요청 보내기')}
+            aria-label={t('rowSubmit.iconLabel', '다 했어요 — 누르면 바로 확인 요청이 갑니다')}
+            title={t('rowSubmit.iconLabel', '다 했어요 — 누르면 바로 확인 요청이 갑니다')}
             onClick={() => onSubmit(taskId)}
           ><SendIcon /></SubmitBtn>
         );

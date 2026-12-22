@@ -22,10 +22,13 @@ import { apiFetch, useAuth, isImpersonatingNow } from '../../contexts/AuthContex
 import { onFlushPendingSaves } from '../../services/pendingSaves';
 import { keepaliveJson } from '../../services/keepaliveFetch';
 import { draftStorageKey, readDraftRecord, writeDraftRecord, clearDraftRecord } from '../../services/draftStore';
-import { formatDate } from '../../utils/dateFormat';
+import { formatDate, formatDayTime } from '../../utils/dateFormat';
 import { reviewerSeenSuffix, revisionSeenText } from './reviewSeen';
 import { SUBMIT_FROM } from './popoutQuickAction';
 import { TASK_SUBMIT_OPEN_EVENT } from './useRowSubmit';
+import { buildThread, rowAt, type VerEvent } from './taskThreadEvents';
+import ThreadEventRow from './ThreadEventRow';
+import { useTimeFormat } from '../../hooks/useTimeFormat';
 import { onSocket } from '../../services/socket';
 import CalendarPicker from '../Common/CalendarPicker';
 import SingleDateField from '../Common/SingleDateField';
@@ -138,14 +141,6 @@ interface CommentRow {
   kind?: string;
 }
 
-/** 행 시각을 **한 곳**에서 읽는다 — 이 저장소는 같은 값에 두 이름이 있다(중첩 조회는
- *  `createdAt`, 최상위 저장·소켓·일부 라우트는 `created_at`). 한쪽만 읽어서 두 번 샜다:
- *  ①새 댓글의 시각이 빈 값이 되고, 빈 문자열이 모든 날짜보다 작아 **정렬 맨 위로** 올라갔다
- *  (2026-09-25 신고) ②히스토리 시각이 **2026-04-25 부터 빈칸**이었다.
- *  서버도 두 이름을 함께 싣지만(`dev-backend/utils/rowTimestamps.js`) 옛 응답·옛 캐시를
- *  위해 화면도 둘을 읽는다. 새 시각 표시를 넣을 때도 이 함수를 쓴다. */
-const rowAt = (r: { createdAt?: string; created_at?: string } | null | undefined): string =>
-  (r && (r.createdAt || r.created_at)) || '';
 interface ReviewerRow {
   id: number; user_id: number; state: 'pending'|'approved'|'revision';
   is_client: boolean; reverted_once: boolean; action_at: string | null;
@@ -327,6 +322,7 @@ const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
   const [wfLoadedId, setWfLoadedId] = useState<number | null>(null);  // 컨펌자·참조·함께가 도착한 업무 — 도착 전엔 «+ 항목 추가» 를 안 그린다(깜빡임)
   const [collabs, setCollabs] = useState<CollaboratorRow[]>([]);  // 함께 하는 사람(workflow.collaborators — 2026-12-05)
   const [history, setHistory] = useState<HistoryRow[]>([]);
+  const { tz: wsTz } = useTimeFormat();   // 댓글·이력 시각은 워크스페이스 시간대(글자를 잘라 쓰면 UTC — 2026-12-22)
   const [reviewPolicy, setReviewPolicy] = useState<'all'|'any'>('all');
 
   // D2-b (#66) — 이 업무의 project 에 참여 중인 외부 파트너(담당자/컨펌자 후보).
@@ -515,13 +511,11 @@ const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
   const revealActions = () => {
     window.requestAnimationFrame(() => actionSectionRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }));
   };
-  // 목록 행의 «확인 요청 보내기» 를 이 업무가 열려 있을 때 누르면 작은 창 대신 여기 칸을 편다(useRowSubmit) —
-  //   편집기에 아직 저장 안 된 결과물이 있으면 이 칸의 보내기가 같이 싣는다.
+  // 목록 행의 확인요청을 이 업무가 열려 있을 때 누르면 **여기서 바로 보낸다**(useRowSubmit · D74) —
+  //   편집기에 아직 저장 안 된 결과물까지 같이 싣는 문이 이쪽이다. 고객 컨펌자가 있거나 아직 모르면 칸만 펴서 확인을 받는다.
+  const rowSubmitRef = useRef<() => void>(() => {});
   useEffect(() => {
-    const on = (e: Event) => {
-      if ((e as CustomEvent<{ taskId?: number }>).detail?.taskId !== taskId) return;
-      setSubmitOpen(true); revealActions();
-    };
+    const on = (e: Event) => { if ((e as CustomEvent<{ taskId?: number }>).detail?.taskId === taskId) rowSubmitRef.current(); };
     window.addEventListener(TASK_SUBMIT_OPEN_EVENT, on);
     return () => window.removeEventListener(TASK_SUBMIT_OPEN_EVENT, on);
   }, [taskId]);
@@ -678,7 +672,6 @@ const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
   //   *언제* 결과물이 올라왔는지는 대화의 맥락이다 — 그래서 **시점만** 대화 흐름에 끼워 넣는다.
   //   내용은 넣지 않는다(그건 결과물 이력의 몫이다). 담당자가 «올렸다»고 댓글을 또 쓰는 이유가
   //   그 시점이 안 보여서였다.
-  type VerEvent = { id: number; round: number; submitted: boolean; at: string; who: string | null };
   const [verEvents, setVerEvents] = useState<VerEvent[]>([]);
   const loadVerEvents = useCallback(async (id: number) => {
     try {
@@ -688,28 +681,15 @@ const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
       const rows = (j?.data?.versions || j?.versions || []) as Array<Record<string, unknown>>;
       setVerEvents(rows.map((v) => ({
         id: Number(v.id), round: Number(v.round) || 0, submitted: !!v.submitted,
+        reviewRound: v.review_round == null ? null : Number(v.review_round),
         at: String(v.submitted_at || ''), who: (v.submitter as { name?: string } | null)?.name || null,
+        whoId: (v.submitter as { id?: number } | null)?.id || null,
       })).filter((v) => v.at));
     } catch { setVerEvents([]); }
   }, []);
 
-  /** 댓글 + 결과물 버전 시점을 **한 줄기**로 세운다 — 시간순. 정렬 축이 둘이면 대화가 어긋나 읽힌다. */
-  const mergedThread = useMemo(() => {
-    type Node = { at: string; kind: 'comment'; comment: CommentRow } | { at: string; kind: 'version'; ver: VerEvent };
-    const nodes: Node[] = [
-      ...((detailTask?.comments || []).map((c) => ({ at: rowAt(c), kind: 'comment' as const, comment: c }))),
-      ...verEvents.map((v) => ({ at: v.at, kind: 'version' as const, ver: v })),
-    ];
-    // ★ 시각을 모르는 항목은 **맨 아래**로. 빈 문자열은 모든 날짜보다 작아서 그냥 정렬하면
-    //   맨 위로 올라가는데, 시각이 없는 것은 대개 **방금 만든 것**이라 정반대다.
-    //   위로 올라가면 사용자는 달린 줄 모른다 (2026-09-25 신고).
-    const rank = (s: string) => (s ? s : '￿');
-    return nodes.sort((a, b) => {
-      const x = rank(a.at); const y = rank(b.at);
-      return x < y ? -1 : x > y ? 1 : 0;
-    });
-  }, [detailTask?.comments, verEvents]);
-
+  /** 댓글 + 결과물 버전 + 다른 사람의 행동을 **한 줄기**로 세운다 — 규칙은 taskThreadEvents(순수 함수) 한 곳. */
+  const mergedThread = useMemo(() => buildThread(detailTask?.comments || [], verEvents, history), [detailTask?.comments, verEvents, history]);
 
   const seenPostedRef = useRef<number | null>(null);
   const loadDetail = useCallback(async (id: number) => {
@@ -844,10 +824,10 @@ const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
       if (Number(row?.id) !== taskId) return;
       if (row && 'revision_seen_at' in row) setDetailTask(prev => prev && prev.id === taskId ? { ...prev, revision_seen_at: row.revision_seen_at ?? null } : prev);
       if (timer) window.clearTimeout(timer);
-      timer = window.setTimeout(() => { void loadWorkflow(taskId); }, 250);
+      timer = window.setTimeout(() => { void loadWorkflow(taskId); void loadVerEvents(taskId); }, 250);
     });
     return () => { off(); if (timer) window.clearTimeout(timer); };
-  }, [taskId, loadWorkflow]);
+  }, [taskId, loadWorkflow, loadVerEvents]);
 
   // #105 — 포커스 일시정지/재개 시 "실제" 시간 즉시 반영.
   //   backend 는 pause 시점에 recomputeActualHours + broadcast 까지 하지만
@@ -1222,6 +1202,7 @@ const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
       const [wfR, detailR] = await Promise.all([
         apiFetch(`/api/tasks/${id}/workflow`).then(r => r.json()),
         apiFetch(`/api/tasks/${id}/detail`).then(r => r.json()),
+        loadVerEvents(id),
       ]);
       if (wfR.success) {
         setReviewers(wfR.data.reviewers || []); setWatchers(wfR.data.watchers || []); setCollabs(wfR.data.collaborators || []);
@@ -1327,6 +1308,11 @@ const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
     if (draft !== null && draft !== (detailTask.body || '')) payload.body = draft;
     const r = await callAction('/submit-review', 'POST', Object.keys(payload).length ? payload : undefined);
     if (r?.success) { setSubmitOpen(false); submitDraft.clear(); bodyDraftRef.current = null; }
+  };
+  rowSubmitRef.current = () => {
+    const internalOnly = wfLoadedId === taskId && reviewers.length > 0 && !reviewers.some((rv) => rv.is_client);
+    if (internalOnly && detailTask?.id === taskId) { void submitReviewWithNote(); return; }
+    setSubmitOpen(true); revealActions();
   };
   const actCancelReview = () => callAction('/cancel-review');
   const actComplete = () => callAction('/complete');
@@ -2845,24 +2831,13 @@ const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
               {/* ★ 결과물 버전이 올라온 **시점**을 대화 사이에 끼운다 (2026-09-16).
                   내용은 넣지 않는다 — 결과물과 대화는 목적이 다르다(2026-09-10 박제).
                   여기 있는 것은 "언제 올라왔나" 뿐이고, 무엇이 올라왔는지는 결과물 이력에서 본다. */}
-              {mergedThread.map((node) => (node.kind === 'version' ? (
-                <VersionEventRow key={`v-${node.ver.id}`} data-testid={`task-version-event-${node.ver.id}`}>
-                  <VersionEventDot aria-hidden />
-                  <VersionEventText>
-                    {t('detail.versionAdded', {
-                      defaultValue: '결과물 v{{n}} 추가됨',
-                      n: node.ver.round,
-                    }) as string}
-                    {node.ver.submitted ? ` · ${t('detail.versionSubmitted', { defaultValue: '확인 요청' }) as string}` : ''}
-                    {node.ver.who ? ` · ${node.ver.who}` : ''}
-                  </VersionEventText>
-                  <VersionEventTime>{node.ver.at.slice(5, 16).replace('T', ' ')}</VersionEventTime>
-                </VersionEventRow>
+              {mergedThread.map((node) => (node.kind !== 'comment' ? (
+                <ThreadEventRow key={node.kind === 'version' ? `v-${node.ver.id}` : `e-${node.id}`} node={node} bizId={bizId} />
               ) : (((c: CommentRow) => (
                 <CommentItem key={c.id} data-testid={`task-comment-${c.id}`} $flash={flashCommentId === c.id}>
                   <CommentHead>
                     <strong><PersonName userId={c.author?.id} bizId={bizId} name={c.author?.name} testId="task-comment-author" /></strong>
-                    <span>{rowAt(c).slice(5, 16).replace('T', ' ')}</span>
+                    <span>{formatDayTime(rowAt(c), { tz: wsTz })}</span>
                     {c.author?.id === myId && (
                       <CommentMoreBtn type="button" data-testid="task-comment-more"
                         title={t('detail.commentMenu', { defaultValue: '편집/삭제' }) as string}
@@ -3004,7 +2979,7 @@ const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
                       )}
                     </span>
                     <CueEventTime>
-                      {t('detail.cue.executedAt', { at: formatCueTime(detailTask.cue_meta.last_event.at) })}
+                      {t('detail.cue.executedAt', { at: formatDayTime(detailTask.cue_meta.last_event.at, { tz: wsTz }) })}
                     </CueEventTime>
                   </CueEventLine>
                 ) : null}
@@ -3223,7 +3198,7 @@ const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
                             {h.round != null && <TimelineRound>R{h.round}</TimelineRound>}
                           </TimelineHead>
                           <HistoryNote row={h} variant="box" clientSees onChanged={() => refreshWorkflowOnly(detailTask.id)} />
-                          <TimelineTime data-testid="task-history-time">{rowAt(h).slice(5, 16).replace('T', ' ')}</TimelineTime>
+                          <TimelineTime data-testid="task-history-time">{formatDayTime(rowAt(h), { tz: wsTz })}</TimelineTime>
                         </TimelineBody>
                       </TimelineItem>
                     ))}
@@ -3876,39 +3851,6 @@ const SubmitNoteLabel = styled.label`font-size:0.75rem;font-weight:600;color:#47
 const RevisionRow = styled.div`display:flex;gap:6px;align-items:center;justify-content:flex-end;& > button:first-child{margin-right:auto;}`;
 
 // Comments
-/* 결과물 버전이 올라온 **시점** 한 줄 (2026-09-16).
-   댓글과 섞이되 **다르게 보여야** 한다 — 이건 사람이 쓴 말이 아니라 일어난 일이다.
-   그래서 배경 없이 옅은 선 한 줄로 둔다(댓글 카드보다 가볍게). */
-const VersionEventRow = styled.div`
-  display: flex; align-items: center; gap: 8px;
-  padding: 6px 2px; margin: 2px 0 6px;
-  border-top: 1px dashed #E2E8F0;
-  color: #64748B; font-size: 0.75rem; font-weight: 600;
-  /* ★ 여기에 «> span { flex: 1 }» 을 두지 말 것 (2026-09-17, Irene: "앞에 길게 늘어진 아이콘은 뭐야?").
-     이 줄의 자식은 **셋 다 span** 이다 — 점·본문·시각. 자손 선택자(0,1,1)가
-     컴포넌트 자기 클래스(0,1,0)를 이겨서 **점에도 flex:1 이 먹었다.**
-     그러면 width:6px 이 무시되고(flex-basis 0 + grow) 점이 **가로로 늘어난 막대**가 된다.
-     flex-shrink:0 은 커지는 것을 막지 못한다. 늘어날 칸은 **그 칸에만** 지정한다.
-     ★ 이 주석에 백틱을 쓰지 말 것 — styled 템플릿이 거기서 끊긴다
-       (memory feedback_styled_comment_backtick · 오늘 두 번째다). */
-`;
-
-const VersionEventDot = styled.span`
-  width: 6px; height: 6px; border-radius: 50%;
-  flex: 0 0 auto;            /* 늘지도 줄지도 않는다 — 점은 점이다 */
-  background: #14B8A6;
-`;
-
-/** 가운데 본문만 남는 자리를 차지한다(늘어나는 칸은 여기 하나). */
-const VersionEventText = styled.span`
-  flex: 1 1 auto; min-width: 0;
-`;
-
-const VersionEventTime = styled.span`
-  flex: 0 0 auto;            /* 시각도 늘지 않는다 */
-  color: #94A3B8; font-weight: 500;
-`;
-
 const CommentItem = styled.div<{ $flash?: boolean }>`
   position:relative;padding:8px 10px;background:#F8FAFC;border-radius:8px;
   box-shadow:${p => (p.$flash ? 'inset 0 0 0 2px #14B8A6' : 'none')};transition:box-shadow .2s;
@@ -4018,12 +3960,6 @@ const DailyRow = styled.div`display:contents;& > span{padding:6px 8px;background
 const Empty = styled.div`padding:16px;text-align:center;color:#CBD5E1;font-size:0.6875rem;`;
 
 // ─── Cue 섹션 ───
-// 동일 Drawer 의 댓글·히스토리 시각 표기 (`createdAt?.slice(5, 16).replace('T', ' ')`)와 일관 유지.
-// 일괄 useTimeFormat 도입은 Drawer 전체 시각 표시를 함께 리팩토링하는 별도 사이클에서 처리.
-function formatCueTime(iso: string): string {
-  if (!iso) return '';
-  return iso.slice(5, 16).replace('T', ' ');
-}
 const CueHead = styled.div`display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;`;
 const CueBadge = styled.span`display:inline-flex;align-items:center;gap:4px;padding:3px 10px;font-size:0.6875rem;font-weight:700;background:linear-gradient(135deg,#FFF1F2 0%,#FFE4E6 100%);color:#9F1239;border:1px solid #FECDD3;border-radius:999px;`;
 const CueStar = styled.span`color:#F43F5E;font-size:0.6875rem;line-height:1;`;

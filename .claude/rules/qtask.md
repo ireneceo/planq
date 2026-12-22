@@ -134,6 +134,7 @@ paths:
 > **업무 목록 앞자리 — 요청 확인 체크 · 행에서 확인요청 · 진행 없이 확인요청 (2026-12-19, Irene «요청확인이 오면 … 확인했다는 체크 … 우측패널을 매번 안눌러도 … 진행안했어도 확인요청» → «권고대로» · Fable 설계 `docs/TASK_ROW_QUICK_REVIEW_DESIGN.md` · D63)**
 > - 판정은 **`components/QTask/popoutQuickAction.quickActionFor(status, rc, isAssignee, ackPending)` 한 곳** — 팝아웃·메인 표·폰 행이 같이 쓴다. `ackPending = rowAckPending(task, me)`(확인필요 ① 술어 + source≠manual).
 >   미확인 요청은 컨펌자 유무와 관계없이 **먼저** 'ack'(동그란 체크 · `/ack` 한 번 · 확인창 없음). 'submit' 은 `SUBMIT_FROM`(시작 전·진행대기·진행 중·수정요청) — 상세 `submitAvailable` 도 같은 집합(+ 미확인이면 확인이 먼저).
-> - 행의 보내기는 **작은 확인창 `SubmitReviewDialog`**(컨펌자 이름·고객이면 주소 · 남길 말 = 상세와 같은 초안 `task-submit-note` · body 안 실음). 같은 업무 상세가 열려 있으면 `useRowSubmit` 이 창 대신 상세 칸을 편다(`pq:task-submit-open`) — 저장 안 된 결과물이 빠지지 않게.
+> - 행의 보내기는 **누르면 바로**(2026-12-22 · D74 — 12-19 «작은 확인창» 을 바꿈) — `useRowSubmit` 한 곳. 보내기 직전 `/workflow` 를 다시 읽어 ① 이미 확인 중이면 안 보냄(승인 초기화) ② **고객 컨펌자가 있으면** `SubmitReviewDialog`(이름·주소 — D4). 보낸 뒤 아래 한 줄 «보냈습니다 · [남길 말 쓰기]»(댓글 칸으로). body 안 실음 — 같은 업무 상세가 열려 있으면 상세가 보낸다(`pq:task-submit-open` → `submitReviewWithNote`, 저장 안 된 결과물 포함).
+> - 상세 댓글 자리의 «누가 무엇을 했나» 줄은 **`taskThreadEvents.buildThread` 한 곳**(재료 = 이미 쌓인 `task_status_history`). 같은 일이 두 번 나오지 않게 메모 댓글·결과물 버전 줄과 합친다 · 이력 메모 원문은 싣지 않음(고객에게 안 보이는 댓글이 샘) · 단계·담당자·일정 변경은 넣지 않음. 검사 `node scripts/check-task-thread.js`(TT_CONTROL=1 대조군).
 > - 확인 중(reviewing)은 표시만(다시 보내면 승인 초기화). 컨펌자 있는 업무엔 완료 체크 없음(2026-08-24) 그대로. 표 행은 체크 폭(15px)에 맞춘 작은 모양(`TableAckBtn`·`TableSubmitBtn`).
 > - 회귀 `node scripts/check-row-quick-action.js`(판정표 20 · QA_CONTROL=1 옛 판정 대조군) · `node dev-backend/scripts/check-task-row-quick.js`(실 HTTP 13).

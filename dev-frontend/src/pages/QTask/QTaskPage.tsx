@@ -14,7 +14,7 @@ import { createTaskTag } from '../../components/QTask/createTaskTag';
 import { useTranslation } from 'react-i18next';
 import AutoSaveField, { type AutoSaveHandle } from '../../components/Common/AutoSaveField';
 import { quickActionFor, rowAckPending } from '../../components/QTask/popoutQuickAction';
-import { useRowSubmit } from '../../components/QTask/useRowSubmit';   // 행에서 확인요청 — 작은 확인창(2026-12-19)
+import { useRowSubmit } from '../../components/QTask/useRowSubmit';   // 행에서 확인요청 — 누르면 바로(D74)
 import { AckBtn as PopAckBtn, AckIcon, SubmitBtn as PopSubmitBtn, SendIcon as RowSendIcon } from '../../components/QTask/TaskPopoutView.styles';   // 체크박스 노출 규칙 — 팝아웃과 단일 원천
 import { useAuth } from '../../contexts/AuthContext';
 import { useTabActive } from '../../contexts/TabActiveContext';
@@ -1220,7 +1220,7 @@ const QTaskPage:React.FC=()=>{
   };
   const completeBlocked=(status?:string)=>status==='on_hold'||status==='external_review';
   // ★ 2026-12-19 (Irene «요청확인이 오면 … 확인했다는 체크 · 우측패널을 매번 안눌러도» · docs/TASK_ROW_QUICK_REVIEW_DESIGN.md)
-  //   행 앞자리 «요청 확인»(/ack, 확인창 없음) · «확인 요청 보내기»(작은 확인창). 판정은 팝아웃과 같은 quickActionFor.
+  //   행 앞자리 «요청 확인»(/ack, 확인창 없음) · «확인 요청 보내기»(바로 보냄 · D74). 판정은 팝아웃과 같은 quickActionFor.
   const[ackBusyId,setAckBusyId]=useState<number|null>(null);
   const ackRequest=async(task:TaskRow)=>{
     if(ackBusyId!==null)return;
@@ -1237,7 +1237,7 @@ const QTaskPage:React.FC=()=>{
     }catch{ /* 네트워크 — 다음 읽기에서 맞춘다 */ }
     finally{ setAckBusyId(null); }
   };
-  const{requestSubmit,submitDialog}=useRowSubmit({openDetailId:detailTaskId,onSent:()=>{ void load(); }});
+  const{requestSubmit,submitDialog}=useRowSubmit({openDetailId:detailTaskId,onSent:()=>load(),onOpen:(id)=>openDetail(id)});
 
   const handleSort=(key:SortKey)=>{
     if(effSortKey===key)setSortDir(d=>d==='asc'?'desc':'asc');
@@ -2420,8 +2420,8 @@ const QTaskPage:React.FC=()=>{
                         if(qa==='submit'){
                           return (
                             <TableSubmitBtn type="button" data-testid="task-popout-submit-review"
-                              aria-label={t('rowSubmit.iconLabel','확인 요청 보내기') as string}
-                              title={t('rowSubmit.iconLabel','확인 요청 보내기') as string}
+                              aria-label={t('rowSubmit.iconLabel','다 했어요 — 누르면 바로 확인 요청이 갑니다') as string}
+                              title={t('rowSubmit.iconLabel','다 했어요 — 누르면 바로 확인 요청이 갑니다') as string}
                               onClick={e=>{ e.stopPropagation(); requestSubmit(task.id,task.title,task.status); }}
                               onMouseDown={e=>e.stopPropagation()}><RowSendIcon /></TableSubmitBtn>
                           );

@@ -1,4 +1,4 @@
-// canary-task-row-quick — 업무 목록 앞자리 «요청 확인» 체크 · «확인 요청 보내기» 작은 확인창 (2026-12-19)
+// canary-task-row-quick — 업무 목록 앞자리 «요청 확인» 체크 · «확인 요청 보내기» 바로 보냄 (2026-12-19 · 12-22 D74 로 확인창 없앰)
 //   Irene: «요청확인이 오면 업무리스트에 앞에 체크버튼 대신 확인했다는 체크하게 하고, 다시 확인요청을 보내는 아이콘 …
 //           우측패널을 매번 안눌러도 처리되게 … 팝아웃에서 불편해서» → «권고대로» · docs/TASK_ROW_QUICK_REVIEW_DESIGN.md · D63
 //
@@ -8,7 +8,10 @@
 // 재는 것 (member1 · Q task 목록: 폰 390 · 태블릿 768 · 데스크탑 1440 · 팝아웃 창 520):
 //   ① A 앞자리에 요청 확인 체크(task-row-ack)가 있고 눌리는 자리에 보인다(elementFromPoint) · 완료 체크는 없다
 //   ② B 앞자리에 보내기 아이콘(task-popout-submit-review) — 진행 전(진행대기)인데도
-//   ③ B 아이콘 → 작은 확인창(task-row-submit-dialog) · 컨펌자 이름 1명 이상 · 상세 패널은 안 열림 · 창이 화면 안 · [취소] 로 닫힘(보내지 않음 — DB 상태 그대로)
+//   ③ B 아이콘 연타 2번 → 확인창 없음 · 상태 reviewing · 새 review_submit 이력 정확히 1건 · 상세 안 열림 · 아래 «보냈습니다» 줄이 화면 안 · 앞자리 «확인 중»
+//   ⑥ 고객 컨펌자(is_client)로 바꾸면 → 확인창(받는 사람 1명 이상 · 남길 말 칸 없음) · [취소] 면 상태 그대로
+//   ⑦ [남길 말 쓰기] → 상세가 열리고 댓글 칸에 포커스 · 댓글 자리에 «확인 요청을 보냈습니다» 줄
+//   ⑧ 같은 업무 상세가 열린 채 아이콘 → 창 없이 상세가 보냄(reviewing)
 //   ④ A 체크 → 상세 안 열림 · DB request_ack_at 찍힘(대조: 누르기 전 null) · 앞자리가 보내기 아이콘으로 바뀜
 //   ⑤ (데스크탑 표) A·B·보통 행의 제목 왼쪽 x 가 같다(앞자리 폭 계약)
 require('./lib/mem-slot');
@@ -55,7 +58,7 @@ async function ensureTasks(owner, m1) {
   }
   await q("UPDATE tasks SET status='not_started', request_ack_at=NULL, due_date=? WHERE id=?", [today, ids[TA]]);
   await q("UPDATE tasks SET status='waiting', request_ack_at=NOW(), due_date=? WHERE id=?", [today, ids[TB]]);
-  await q("UPDATE task_reviewers SET state='pending' WHERE task_id IN (?,?)", [ids[TA], ids[TB]]);
+  await q("UPDATE task_reviewers SET state='pending', is_client=0 WHERE task_id IN (?,?)", [ids[TA], ids[TB]]);
   return { A: ids[TA], B: ids[TB] };
 }
 
@@ -105,7 +108,8 @@ async function run() {
       { name: 'desktop', path: '/tasks', vp: { width: 1440, height: 900 } },
       { name: 'popout', path: '/task-popout', vp: { width: 520, height: 820 } },
     ];
-    for (const v of VPS) {
+    const pick = process.env.ROWQUICK_VP;   // 한 폭만 다시 볼 때
+    for (const v of VPS.filter((x) => !pick || x.name === pick)) {
       const ids = await ensureTasks(owner, m1);
       const page = await browser.newPage();
       await page.setViewport(v.vp);
@@ -129,33 +133,31 @@ async function run() {
         notes.push(`제목 x ${set.join(',')} (A ${A.titleX} · B ${B.titleX})`);
         if (A.titleX !== B.titleX || !xs.includes(A.titleX) || set.length > 1) fails.push(`⑤ 제목 좌측선 어긋남 ${set.join(',')}`);
       }
-      // ③ 보내기 → 작은 창
+      // ③ 바로 보내기 — 연타해도 한 번
+      const submits = async () => Number((await q("SELECT COUNT(*) n FROM task_status_history WHERE task_id=? AND event_type='review_submit'", [ids.B]))[0].n);
+      const statusB = async () => (await q('SELECT status FROM tasks WHERE id=?', [ids.B]))[0].status;
+      const dialogUp = () => page.$('[data-testid=task-row-submit-dialog]').then((x) => !!x);
+      const waitFor = async (f, n = 60) => { for (let i = 0; i < n; i++) { const x = await f(); if (x) return x; await b.sleep(200); } return null; };
+      const n0 = await submits();
       await clickIn(page, TB, 'task-popout-submit-review');
-      let dlg = null;
-      for (let i = 0; i < 20; i++) {
-        dlg = await page.evaluate(() => {
-          const d = document.querySelector('[data-testid=task-row-submit-dialog]');
-          if (!d) return null;
-          const box = d.closest('[aria-modal=true]') || d;
-          const q = box.getBoundingClientRect();
-          const names = [...d.querySelectorAll('[data-testid=task-row-submit-reviewers] li')].map((e) => e.textContent.trim());
-          return { names, inView: q.left >= 0 && q.right <= innerWidth + 1 && q.top >= 0 && q.bottom <= innerHeight + 1 };
-        });
-        if (dlg && dlg.names.length) break; await b.sleep(300);
-      }
-      if (SHOTS) await page.screenshot({ path: `${SHOTS}/row-quick-${v.name}-dialog.png` });
-      if (!dlg) fails.push('③ 확인창 안 뜸');
-      else {
-        notes.push(`컨펌자 ${dlg.names.join('/')}`);
-        if (!dlg.names.length) fails.push('③ 컨펌자 이름 없음');
-        if (!dlg.inView) fails.push('③ 확인창이 화면 밖으로 잘림');
-      }
+      await clickIn(page, TB, 'task-popout-submit-review');
+      const bar = await waitFor(() => page.evaluate(() => {
+        const e = document.querySelector('[data-testid=task-row-submit-note-bar][data-kind=sent]');
+        if (!e) return null; const q = e.getBoundingClientRect();
+        const w = e.querySelector('[data-testid=task-row-submit-write]').getBoundingClientRect();
+        const hit = document.elementFromPoint(w.left + w.width / 2, w.top + w.height / 2);
+        return { text: e.textContent, ok: q.left >= 0 && q.right <= innerWidth + 1 && q.bottom <= innerHeight + 1 && !!hit && !!hit.closest('[data-testid=task-row-submit-write]') };
+      }));
+      if (SHOTS) await page.screenshot({ path: `${SHOTS}/row-quick-${v.name}-sent.png` });
+      if (!bar || !bar.ok) fails.push(`③ «보냈습니다» 줄 ${JSON.stringify(bar)}`);
+      if (await dialogUp()) fails.push('③ 확인창이 떴다');
       if (await drawerOpen(page)) fails.push('③ 상세 패널이 열렸다');
-      await page.evaluate(() => { const btn = [...document.querySelectorAll('[aria-modal=true] button')].find((x) => /취소|Cancel/.test(x.textContent)); btn && btn.click(); });
-      await b.sleep(500);
-      if (await page.$('[data-testid=task-row-submit-dialog]')) fails.push('③ [취소] 로 안 닫힘');
-      const [bs] = await q('SELECT status FROM tasks WHERE id=?', [ids.B]);
-      if (bs.status !== 'waiting') fails.push(`③ 취소했는데 상태가 바뀜 ${bs.status}`);
+      await b.sleep(1200);
+      if (await statusB() !== 'reviewing') fails.push(`③ 상태 ${await statusB()}`);
+      const n1 = await submits();
+      if (n1 - n0 !== 1) fails.push(`③ 확인요청 이력 ${n1 - n0}건(기대 1)`);
+      const B2 = await waitFor(async () => { const x = await rowInfo(page, TB); return x && !x.submit ? x : null; });
+      if (!B2) fails.push('③ 앞자리가 «확인 중» 으로 안 바뀜');
       // ④ 요청 확인
       const [before] = await q('SELECT request_ack_at FROM tasks WHERE id=?', [ids.A]);
       if (before.request_ack_at) fails.push('④ 대조 — 누르기 전 이미 확인됨');
@@ -169,7 +171,49 @@ async function run() {
       if (!after.request_ack_at) fails.push('④ 확인 시각 안 찍힘');
       if (!A2 || A2.ack || !A2.submit) fails.push(`④ 앞자리가 보내기로 안 바뀜 ${JSON.stringify(A2)}`);
       if (await drawerOpen(page)) fails.push('④ 상세 패널이 열렸다');
+      // ⑥ 고객 컨펌자 — 확인창
+      const reopen = async (client) => {
+        await q("UPDATE tasks SET status='waiting' WHERE id=?", [ids.B]);
+        await q('UPDATE task_reviewers SET is_client=? WHERE task_id=?', [client, ids.B]);
+        await page.goto(`${BASE}${v.path}`, { waitUntil: 'domcontentloaded' }); await b.sleep(2500);
+        await b.dismissBlockers(page).catch(() => null);
+        if (!await waitFor(async () => { const x = await rowInfo(page, TB); return x && x.submit; }, 60)) fails.push('다시 연 목록에 보내기 아이콘 없음');
+      };
+      await reopen(1);
+      await clickIn(page, TB, 'task-popout-submit-review');
+      const dlg = await waitFor(() => page.evaluate(() => {
+        const d = document.querySelector('[data-testid=task-row-submit-dialog]'); if (!d) return null;
+        const n = d.querySelectorAll('[data-testid=task-row-submit-reviewers] li').length; if (!n) return null;
+        return { n, area: !!d.querySelector('textarea') };
+      }));
+      if (SHOTS) await page.screenshot({ path: `${SHOTS}/row-quick-${v.name}-client.png` });
+      if (!dlg || dlg.area) fails.push(`⑥ 고객 확인창 ${JSON.stringify(dlg)}`);
+      await page.evaluate(() => { const btn = [...document.querySelectorAll('[aria-modal=true] button')].find((x) => /취소|Cancel/.test(x.textContent)); btn && btn.click(); });
+      await b.sleep(500);
+      if (await dialogUp()) fails.push('⑥ [취소] 로 안 닫힘');
+      if (await statusB() !== 'waiting') fails.push(`⑥ 취소했는데 ${await statusB()}`);
+      // ⑦ 남길 말 쓰기
+      await reopen(0);
+      await clickIn(page, TB, 'task-popout-submit-review');
+      if (!await waitFor(() => page.$('[data-testid=task-row-submit-write]'))) fails.push('⑦ [남길 말 쓰기] 없음');
+      await page.evaluate(() => { const e = document.querySelector('[data-testid=task-row-submit-write]'); if (e) e.click(); });
+      const wrote = await waitFor(() => page.evaluate(() => document.activeElement?.dataset?.testid === 'task-comment-input'
+        && [...document.querySelectorAll('[data-thread-event]')].some((e) => /확인 요청을 보냈습니다|sent this for review/.test(e.textContent))), 40);
+      await b.sleep(400);
       if (SHOTS) await page.screenshot({ path: `${SHOTS}/row-quick-${v.name}-after.png` });
+      if (!wrote) fails.push(`⑦ 댓글 칸 포커스·행동 줄 ${await page.evaluate(() => `${document.activeElement?.dataset?.testid} / ${[...document.querySelectorAll('[data-thread-event]')].map((e) => e.textContent).join(' | ')}`)}`);
+      // ⑧ 상세가 열린 채 — 표와 상세가 같이 보이는 폭에서만
+      if (v.name === 'desktop') {
+        await q("UPDATE tasks SET status='waiting' WHERE id=?", [ids.B]);
+        await page.goto(`${BASE}/tasks?task=${ids.B}`, { waitUntil: 'domcontentloaded' }); await b.sleep(3500);
+        await waitFor(async () => { const x = await rowInfo(page, TB); return x && x.submit; }, 40);
+        if (!await waitFor(() => page.$('[data-testid=task-footer-submit]'), 40)) fails.push('⑧ 상세가 안 읽힘');
+        const n2 = await submits();
+        if (!await clickIn(page, TB, 'task-popout-submit-review')) fails.push('⑧ 아이콘 없음');
+        await b.sleep(2500);
+        if (SHOTS) await page.screenshot({ path: `${SHOTS}/row-quick-open.png` });
+        if (await statusB() !== 'reviewing' || await submits() - n2 !== 1 || await dialogUp()) fails.push(`⑧ 상세가 안 보냄 ${await statusB()} +${await submits() - n2}`);
+      }
       results.push({ v: v.name, fails, notes });
       await page.close();
     }

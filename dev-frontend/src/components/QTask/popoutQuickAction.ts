@@ -11,13 +11,13 @@ import { isUnackedRequestToMe } from '../../utils/todayTaskSet';
 //                          reviewer state 는 'approved' 로 남아 이력과 모순된다.
 //   reviewing           → 표시만. submit-review 재호출은 새 라운드를 열어 받아둔 승인을 리셋한다.
 //   rc===0 그 외        → ☐ 클릭 시 /complete
-//   rc>=1  시작 전·진행대기·진행 중·수정요청 → ↻ 확인요청(작은 확인창 SubmitReviewDialog), 나머지는 퀵액션 없음
+//   rc>=1  시작 전·진행대기·진행 중·수정요청 → ↻ 확인요청(누르면 바로 · useRowSubmit D74), 나머지는 퀵액션 없음
 //
 // ★ 2026-12-19 (Irene «요청확인이 오면 … 확인했다는 체크 · 다시 확인요청 아이콘 … 우측패널을 매번 안눌러도 ·
 //   진행안했어도 확인요청» → «권고대로» · Fable 설계 docs/TASK_ROW_QUICK_REVIEW_DESIGN.md · DECISIONS D63):
 //   - 'ack' — 아직 확인 안 한 받은 요청은 컨펌자 유무와 관계없이 **먼저** 동그란 «요청 확인» 체크(/ack, 확인창 없음).
 //     확인도 안 한 요청을 바로 완료 처리하던 길(rc===0 → ☐)도 같이 닫힌다.
-//   - 'submit' 을 시작 전·진행대기까지 넓힌다(서버는 원래 받았다 — 막던 것은 화면 조건뿐). 누르면 상세가 아니라 작은 확인창.
+//   - 'submit' 을 시작 전·진행대기까지 넓힌다(서버는 원래 받았다 — 막던 것은 화면 조건뿐). 누르면 바로 보낸다(12-22 D74 — 12-19 의 작은 확인창을 바꿈).
 //     운영 #280 «팝아웃에만 있는 기능이라 혼란» → 팝아웃·메인 표·폰 행 세 곳에 같은 아이콘으로 해소.
 export type QuickAction =
   | 'ack' | 'complete' | 'uncheck' | 'submit' | 'checked_locked' | 'reviewing' | 'none';

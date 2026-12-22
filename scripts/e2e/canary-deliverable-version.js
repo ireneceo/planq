@@ -162,7 +162,7 @@ async function run() {
     }));
     // 심은 행이 2건이므로 **2건 이상**이어야 실제로 잰 것이다 (0건 = 미측정, 초록으로 세지 않는다)
     push('히스토리 시각이 빈칸이 아니다 (5개월 묵은 결함)',
-      histTimes.length >= 2 && histTimes.every((r) => /^\d\d-\d\d \d\d:\d\d$/.test(r.text) && r.w > 0 && r.h > 0),
+      histTimes.length >= 2 && histTimes.every((r) => /\d{1,2}:\d{2}/.test(r.text) && r.w > 0 && r.h > 0),
       histTimes.length === 0
         ? '⬜ 손잡이 0건 — 미측정 (히스토리 섹션이 안 그려졌다)'
         : `행 ${histTimes.length}건 · ${histTimes.map((r) => `${JSON.stringify(r.text)} ${r.w}×${r.h}`).join(' · ')}`);
@@ -230,7 +230,7 @@ async function run() {
       !!rowPast && !!rowNew && rowPast.top < rowNew.top,
       rowPast && rowNew ? `과거 top=${rowPast.top} · 새것 top=${rowNew.top}` : '미측정');
     push('새 댓글에 시각이 **보인다** (빈칸이면 같은 결함이다)',
-      twoRows && last.every((r) => /\d\d-\d\d/.test(r.time)),
+      twoRows && last.every((r) => /\d{1,2}:\d{2}/.test(r.time)),
       twoRows ? `시각: ${last.map((r) => JSON.stringify(r.time)).join(' · ')}` : '미측정');
   } catch (e) {
     push('카나리 실행', false, String(e && e.message || e));

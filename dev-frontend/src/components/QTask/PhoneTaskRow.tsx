@@ -52,7 +52,7 @@ export interface PhoneTaskRowProps {
   /** 시간 측정 버튼(보일 때만) */
   trailing?: React.ReactNode;
   onAction: (action: 'complete' | 'revert-status' | 'ack') => void;
-  /** 확인요청 보내기(작은 확인창) — QTaskPage useRowSubmit */
+  /** 확인요청 — 누르면 바로 보낸다(D74) · QTaskPage useRowSubmit */
   onSubmit: () => void;
   /** 이 행이 처리 중(요청 확인 등 서버 판정을 기다림) */
   busy?: boolean;
