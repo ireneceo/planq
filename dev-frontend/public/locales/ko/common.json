@@ -818,6 +818,7 @@
     "targetTypeAll": "전체 대상",
     "userIdPh": "user ID",
     "empty": "조건에 맞는 로그가 없습니다",
+    "retainNone": "기한 없음 — 자동으로 지우지 않음",
     "detail": "로그 상세",
     "group": {
       "security": "보안·권한",
@@ -833,7 +834,8 @@
       "action": "액션",
       "target": "대상",
       "ip": "IP",
-      "ua": "User Agent"
+      "ua": "User Agent",
+      "retainUntil": "보관 기한"
     },
     "fromPh": "시작",
     "newValue": "After",

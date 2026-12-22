@@ -1,7 +1,8 @@
 // platform_admin 감사 로그 조회 — 누가 언제 뭘 바꿨나 추적
-// 라우트: /admin/audit-logs
+// 라우트: /admin/audit-logs?action=<액션> — 액션 필터는 주소가 정본이다(링크·새로고침이 같은 목록을 연다)
 // 백엔드: GET /api/admin/audit-logs?user_id=&action=&target_type=&from=&to=&limit=
-import { useEffect, useMemo, useState, useCallback } from 'react';
+import { useEffect, useMemo, useRef, useState, useCallback } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
 import PageShell from '../../components/Layout/PageShell';
@@ -9,8 +10,10 @@ import PlanQSelect, { type PlanQSelectOption } from '../../components/Common/Pla
 import SingleDateField from '../../components/Common/SingleDateField';
 import DetailDrawer from '../../components/Common/DetailDrawer';
 import EmptyState from '../../components/Common/EmptyState';
+import { FilterBar } from '../../components/Common/filterBar';
 import { apiFetch } from '../../contexts/AuthContext';
 import { useTimeFormat } from '../../hooks/useTimeFormat';
+import { useMediaQuery } from '../../hooks/useMediaQuery';
 
 interface AuditRow {
   id: number;
@@ -24,6 +27,7 @@ interface AuditRow {
   ip_address: string | null;
   user_agent: string | null;
   created_at: string;
+  retain_until: string | null;   // NULL = 기한 없이 보존(자동 삭제 대상 아님 — models/AuditLog)
   User?: { id: number; name: string; email: string } | null;
 }
 
@@ -96,7 +100,15 @@ const AdminAuditLogsPage = () => {
   const tf = useTimeFormat();
   const [rows, setRows] = useState<AuditRow[]>([]);
   const [loading, setLoading] = useState(true);
-  const [filterAction, setFilterAction] = useState<string>('all');
+  const [params, setParams] = useSearchParams();
+  const filterAction = params.get('action')?.trim() || 'all';
+  const setFilterAction = (action: string) => setParams((prev) => {
+    const next = new URLSearchParams(prev);
+    if (action === 'all') next.delete('action'); else next.set('action', action);
+    return next;
+  }, { replace: true });
+  // 넓은 화면만 필터가 머리줄 한 줄에 들어간다 — 그보다 좁으면 본문 위에서 줄을 바꾼다(칸을 찌그러뜨리지 않는다)
+  const filtersInHeader = useMediaQuery('(min-width: 1360px)');
   const [filterTargetType, setFilterTargetType] = useState<string>('all'); // N+62
   const [filterUserId, setFilterUserId] = useState<string>('');
   const [filterFrom, setFilterFrom] = useState<string>('');
@@ -105,7 +117,10 @@ const AdminAuditLogsPage = () => {
 
   // 사이클 N+59 — auto-paginate (N+55 패턴). 5 페이지 × 500 = 2500 audit row 까지 누적.
   // 사이클 N+62 — target_type filter 추가
+  // 여러 쪽을 이어 읽는 동안 필터가 바뀌면 먼저 시작한 읽기는 버린다(늦게 끝난 옛 목록이 새 목록을 덮지 않게)
+  const loadSeq = useRef(0);
   const load = useCallback(async () => {
+    const seq = ++loadSeq.current;
     setLoading(true);
     try {
       const baseParams = new URLSearchParams();
@@ -123,12 +138,13 @@ const AdminAuditLogsPage = () => {
         p.set('limit', String(LIMIT));
         const r = await apiFetch(`/api/admin/audit-logs?${p.toString()}`);
         const j = await r.json();
+        if (seq !== loadSeq.current) return;
         if (!j.success) break;
         collected.push(...((j.data || []) as AuditRow[]));
         if (!j.pagination || !j.pagination.has_more) break;
       }
       setRows(collected);
-    } finally { setLoading(false); }
+    } finally { if (seq === loadSeq.current) setLoading(false); }
   }, [filterAction, filterTargetType, filterUserId, filterFrom, filterTo]);
 
   useEffect(() => { void load(); }, [load]);
@@ -146,37 +162,42 @@ const AdminAuditLogsPage = () => {
         opts.push({ value: a, label: `[${groupLabel}] ${a}` });
       }
     }
+    // 주소로 온 액션이 목록에 없어도(예: auth.login) 고르기 칸에 그 값이 보여야 한다
+    if (!opts.some(o => o.value === filterAction)) opts.push({ value: filterAction, label: filterAction });
     return opts;
-  }, [t]);
+  }, [t, filterAction]);
 
   const targetTypeOptions: PlanQSelectOption[] = useMemo(() => [
     { value: 'all', label: t('adminAudit.targetTypeAll', '전체 대상') as string },
     ...COMMON_TARGET_TYPES.map(tt => ({ value: tt, label: tt })),
   ], [t]);
 
+  const filters = (
+    <FilterRow $inHeader={filtersInHeader}>
+      <ActionSlot data-testid="audit-filter-action"><PlanQSelect size="sm" isSearchable={true}
+        value={actionOptions.find(o => o.value === filterAction)}
+        options={actionOptions}
+        onChange={(opt) => setFilterAction((opt as PlanQSelectOption | null)?.value as string || 'all')}
+      /></ActionSlot>
+      <TargetSlot data-testid="audit-filter-target"><PlanQSelect size="sm" isSearchable={false}
+        value={targetTypeOptions.find(o => o.value === filterTargetType)}
+        options={targetTypeOptions}
+        onChange={(opt) => setFilterTargetType((opt as PlanQSelectOption | null)?.value as string || 'all')}
+      /></TargetSlot>
+      <SmallInput type="number" placeholder={t('adminAudit.userIdPh', 'user ID') as string}
+        value={filterUserId} onChange={e => setFilterUserId(e.target.value)} />
+      <SingleDateField value={filterFrom} onChange={setFilterFrom} placeholder={t('adminAudit.fromPh', '시작') as string} size="sm" width={130} />
+      <SingleDateField value={filterTo} onChange={setFilterTo} placeholder={t('adminAudit.toPh', '끝') as string} size="sm" width={130} minDate={filterFrom || undefined} />
+    </FilterRow>
+  );
+
   return (
     <PageShell
       title={t('adminAudit.title', '감사 로그') as string}
       count={rows.length}
-      actions={
-        <FilterRow>
-          <PlanQSelect size="sm" isSearchable={true}
-            value={actionOptions.find(o => o.value === filterAction)}
-            options={actionOptions}
-            onChange={(opt) => setFilterAction((opt as PlanQSelectOption | null)?.value as string || 'all')}
-          />
-          <PlanQSelect size="sm" isSearchable={false}
-            value={targetTypeOptions.find(o => o.value === filterTargetType)}
-            options={targetTypeOptions}
-            onChange={(opt) => setFilterTargetType((opt as PlanQSelectOption | null)?.value as string || 'all')}
-          />
-          <SmallInput type="number" placeholder={t('adminAudit.userIdPh', 'user ID') as string}
-            value={filterUserId} onChange={e => setFilterUserId(e.target.value)} />
-          <SingleDateField value={filterFrom} onChange={setFilterFrom} placeholder={t('adminAudit.fromPh', '시작') as string} size="sm" width={130} />
-          <SingleDateField value={filterTo} onChange={setFilterTo} placeholder={t('adminAudit.toPh', '끝') as string} size="sm" width={130} minDate={filterFrom || undefined} />
-        </FilterRow>
-      }
+      actions={filtersInHeader ? filters : undefined}
     >
+      {!filtersInHeader && filters}
       {loading ? (
         <Loading>{t('common.loading', '불러오는 중...')}</Loading>
       ) : rows.length === 0 ? (
@@ -217,6 +238,10 @@ const AdminAuditLogsPage = () => {
               <DValue>{tf.formatDateTime(detail.created_at)}</DValue>
             </DSection>
             <DSection>
+              <DLabel>{t('adminAudit.col.retainUntil', '보관 기한')}</DLabel>
+              <DValue data-testid="audit-retain-until">{detail.retain_until ? tf.formatDate(detail.retain_until) : t('adminAudit.retainNone', '기한 없음 — 자동으로 지우지 않음')}</DValue>
+            </DSection>
+            <DSection>
               <DLabel>{t('adminAudit.col.user', '사용자')}</DLabel>
               <DValue>{detail.User ? `${detail.User.name} (${detail.User.email})` : (detail.user_id ? `#${detail.user_id}` : t('adminAudit.system', '시스템'))}</DValue>
             </DSection>
@@ -255,11 +280,23 @@ const AdminAuditLogsPage = () => {
 
 export default AdminAuditLogsPage;
 
-const FilterRow = styled.div`display: flex; align-items: center; gap: 8px;`;
+const FilterRow = styled(FilterBar)<{ $inHeader: boolean }>`
+  margin: 0; ${p => p.$inHeader && 'flex-wrap: nowrap;'}
+`;
+// 폭을 칸이 준다 — 폭 없이 두면 좁은 줄에서 셀렉트가 글자보다 작게 줄어 화살표가 아랫줄로 떨어졌다(폰 390)
+const ActionSlot = styled.div`
+  flex: 0 0 auto; width: 290px;
+  @media (max-width: 640px) { width: 100%; }
+`;
+const TargetSlot = styled.div`
+  flex: 0 0 auto; width: 140px;
+  @media (max-width: 640px) { flex: 1 1 calc(50% - 4px); }
+`;
 const SmallInput = styled.input`
-  height: 32px; padding: 0 10px;
+  height: 36px; width: 110px; padding: 0 10px;
   border: 1px solid #E2E8F0; border-radius: 6px;
-  font-size: 0.8125rem; color: #0F172A; max-width: 130px;
+  font-size: 0.8125rem; color: #0F172A;
+  @media (max-width: 640px) { flex: 1 1 calc(50% - 4px); min-width: 0; }
   &:focus { outline: none; border-color: #14B8A6; }
 `;
 const Loading = styled.div`padding: 40px; text-align: center; color: #64748B;`;

@@ -818,6 +818,7 @@
     "targetTypeAll": "All targets",
     "userIdPh": "user ID",
     "empty": "No logs match the filter",
+    "retainNone": "No end date — never deleted automatically",
     "detail": "Log detail",
     "group": {
       "security": "Security",
@@ -833,7 +834,8 @@
       "action": "Action",
       "target": "Target",
       "ip": "IP",
-      "ua": "User Agent"
+      "ua": "User Agent",
+      "retainUntil": "Kept until"
     },
     "fromPh": "From",
     "newValue": "After",
