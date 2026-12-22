@@ -1,3 +1,6 @@
+- ✅ [Opus] 직접 할 일 6장 AI 정리 (방 ca0d6e9e · 2026-12-22) — 서버에서 끝낸 것 0 · 사람이 할 것 6 · 코드 변경 0 · Fable 안 씀(자료 준비)
+  미리 만든 것: CPP 스크린샷 zip(1206×2622·2064×2752, A/B/C 순서) · 알림톡 9종 붙여넣기 글 docs/messenger-integration/ALIMTALK_TEMPLATES_PASTE.md(설계 §3 인증번호 빈칸 이름 바로잡음) · 두 언어 대본. 카드 4장 다시 올림(todomxfaatrn 은 «운영 열기» 단계 뺌 — 이미 열림).
+  읽기 확인: App Store 공개판 1.0 · 솔라피 키 개발·운영 없음 · WhatsApp 양식 18개 APPROVED·표시 이름 PENDING_REVIEW · 운영 ws1 두 언어 녹음 12-21 뒤 0건.
 - ✅ [Opus] 묶음 3건 (방 edabe08c · 2026-12-22) — Fable 안 씀(화면·안내·틀 값 — 기계로 갈림) · 운영 반영: 다음 배포 때
   ① 업무 틀 묶음 제목 3개 번역 · 월 기장 틀 원천세 마감 10일(기장 3일→2일) (ceb96c63c) — dry_run 1/1→1/10 · 2/1→2/10
   ② 공용 우측 서랍 끌어서 폭 조절(D77 · pq_drawer_width 하나) · Q info 항목 줄 99px 넘침 · 여백 38→18 · 캘린더·확인 필요의 업무 상세 폭 저장 (41c6ae371) — `--suite drawerresize` 11/11
