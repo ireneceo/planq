@@ -15,6 +15,8 @@ TaskBatonLink.init({
   // 아침 «순서 어긋남» 경고를 보낸 날 수(최대 3) · 마지막 경고 날짜(하루 한 번)
   warn_count: { type: DataTypes.TINYINT, allowNull: false, defaultValue: 0 },
   last_warned_on: { type: DataTypes.DATEONLY, allowNull: true },
+  // 앞 담당자에게 «완료 부탁» 을 보낸 때 — 같은 연결은 하루 한 번(services/taskBaton/fix.nudge)
+  nudged_at: { type: DataTypes.DATE, allowNull: true },
 }, {
   sequelize,
   tableName: 'task_baton_links',

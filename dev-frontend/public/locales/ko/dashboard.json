@@ -132,7 +132,9 @@
       "chat_unread": "새 메시지",
       "schedule": "상담 신청 — 확인 대기",
       "chat_open_inquiry": "응대 중인 문의",
-      "sale_new_inquiry": "신규 문의"
+      "sale_new_inquiry": "신규 문의",
+      "baton_ready": "시작 가능 — 앞 업무 끝남",
+      "baton_next_waiting": "다음 사람이 기다려요"
     },
     "relTime": {
       "now": "방금",

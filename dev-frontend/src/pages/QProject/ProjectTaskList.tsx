@@ -104,7 +104,7 @@ export interface TaskRow {
   /** #353 ⑤ 중요도 — 주간 랭킹 priority_order 와 다른 것. */
   priority_level?: 'low' | 'normal' | 'high' | 'urgent' | null;
   /** 이어지는 업무 칩(서버 계산) — docs/TASK_BATON_DESIGN.md §6-3 */
-  baton_state?: string | null;
+  baton_state?: string | null; baton_reason?: string | null; baton_blocker?: { id?: number; title?: string; hidden?: boolean } | null;
   workstream_id?: number | null;
   // #277 — 표시명 정본은 display_name*. 서버가 applyMemberDisplayName 으로 채워 보내고,
   //   낙관적 갱신도 같은 모양으로 만든다(둘이 다르면 spread 병합에서 계정명이 이긴다).
@@ -447,10 +447,9 @@ const ProjectTaskList: React.FC<Props> = ({
                 title={`${task.title}\n${t('list.titleClickEdit', '클릭하여 업무명 수정')}`} data-testid="project-task-row-title">
                 {task.title}
               </TaskTitle>
-              <BatonChip state={task.baton_state} />
               {/* #353 ⑤ 중요도 — Q Task 목록과 같은 칩. 폰은 둘째 줄(PhoneLine2)에 상태·마감·사람·지연을 모은다 — 상태·기간 칸이 폰에서 숨는다. */}
               <PhoneBreak aria-hidden="true" /><PhoneLine2><PhoneStatus $bg={sc.bg} $fg={sc.fg}>{statusLabel}{seenText ? ` · ${seenText}` : ''}</PhoneStatus>{!isDelayed && task.due_date && <PhoneMeta>{t('popout.due', '마감 {{date}}', { date: fmtDueShort(task.due_date) })}</PhoneMeta>}
-              <ImportanceChip level={task.priority_level} />
+              <BatonChip task={task} /><ImportanceChip level={task.priority_level} />
               <ProjectTaskRelationChip task={task} myId={myId} businessId={businessId} assigneeColShown={assigneeColShown} />
               {isDelayed && !datesColShown && <DelayBadge>{t('status.delayed', '지연')}</DelayBadge>}</PhoneLine2>
               <Spacer />

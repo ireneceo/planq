@@ -18,6 +18,7 @@ import {
 import TagChips, { type TaskTagLite } from './TagChips';
 import ImportanceChip, { type PriorityLevel } from './ImportanceChip';
 import BatonChip from './baton/BatonChip';
+import type { BatonFields } from '../../services/taskBaton';
 
 export interface PhoneTaskRowProps {
   taskId: number;
@@ -43,8 +44,8 @@ export interface PhoneTaskRowProps {
   dueText?: string | null;
   overdueText?: string | null;
   tags?: TaskTagLite[] | null;
-  /** 이어지는 업무 칩(서버 계산) — 한 줄 보기에서도 남긴다(«앞 업무 대기 중» 은 지금 할 수 있나를 가른다) */
-  batonState?: string | null;
+  /** 이어지는 업무 칩(서버 계산) — 한 줄 보기에서도 남긴다(«잠김» 은 지금 할 수 있나를 가른다) */
+  baton?: BatonFields | null;
   /** 요청자/담당자·이월·반복·담당자 이름(전체 업무) 같은 작은 칩 — QTaskPage 가 기존 칩을 그대로 넘긴다 */
   extra?: React.ReactNode;
   /** Cue 에이전트 한 줄 — 촘촘히 보기에서도 보인다(바통처럼 상태 정보다 · 꺼지면 넘기지 않는다) */
@@ -88,7 +89,7 @@ const PhoneTaskRow: React.FC<PhoneTaskRowProps> = (p) => {
             {p.overdueText
               ? <MetaDue $overdue data-testid="qtask-phone-due">{p.overdueText}</MetaDue>
               : (p.dueText && <MetaDue $overdue={false} data-testid="qtask-phone-due">{p.dueText}</MetaDue>)}
-            <BatonChip state={p.batonState} compact />
+            <BatonChip task={p.baton} compact />
             {p.cue}
             {!p.compact && <TagChips tags={p.tags || []} max={1} />}
             {p.projectName && <ProjChip $compact={p.compact} data-testid="qtask-phone-project">{p.projectName}</ProjChip>}

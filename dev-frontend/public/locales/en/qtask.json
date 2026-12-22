@@ -1909,7 +1909,7 @@
   },
   "baton": {
     "chip": {
-      "locked": "Waiting on previous",
+      "locked": "Locked",
       "ready": "Ready to start",
       "slip": "Out of order",
       "lockedHint": "A previous task is not finished yet",
@@ -1925,7 +1925,9 @@
       "unlink": "Unlink",
       "prevProgress": "{{done}} of {{total}} previous tasks finished",
       "more": "Show {{count}} more",
-      "truncated": "Only part of a long sequence is shown"
+      "truncated": "Only part of a long sequence is shown",
+      "prev": "Prev",
+      "next": "Next"
     },
     "banner": {
       "done": "{{who}} finished \"{{title}}\". You can start now.",
@@ -1970,6 +1972,54 @@
       "baton_busy": "Someone else is changing the order. Please try again shortly.",
       "baton_self": "A task can't follow itself.",
       "not_found": "Task not found."
+    },
+    "reasonShort": {
+      "started_early": "started before previous",
+      "start_passed": "start date passed",
+      "prev_not_closed": "previous not marked done"
+    },
+    "reason": {
+      "started_early": "This task is in progress, but the previous task is not finished",
+      "start_passed": "The start date ({{date}}) has arrived, but the previous task is not finished",
+      "due_passed": "The due date ({{date}}) has arrived, but the previous task is not finished",
+      "prev_not_closed": "The previous task is at 100% but has not been marked done"
+    },
+    "fix": {
+      "revert": "Move back to not started",
+      "postpone": "Push start date",
+      "postponeOk": "Move to this date",
+      "newStart": "New start date",
+      "postponeHint": "The due date moves by the same number of days.",
+      "postponeHintSingle": "Suggested: the day after the previous task is due.",
+      "nudge": "Ask to mark done",
+      "nudged": "Asked {{who}} to mark it done",
+      "nudgedNoWho": "Asked the previous assignee to mark it done",
+      "sent": "Request sent",
+      "openMine": "Open my task",
+      "error": {
+        "forbidden": "Only the assignee, requester or an admin can change this task.",
+        "start_must_be_future": "Pick a date from tomorrow on.",
+        "already_nudged": "A request was already sent today.",
+        "already_done": "The previous task is already finished.",
+        "not_in_progress": "This task is not in progress now.",
+        "not_delivered": "Couldn't send — the previous assignee has task notifications turned off.",
+        "no_assignee": "The previous task has no assignee."
+      }
+    },
+    "band": {
+      "count": "Out of order: {{count}}",
+      "open": "View",
+      "close": "Hide"
+    },
+    "handoff": {
+      "told": "Next up: {{who}} was notified about \"{{title}}\"",
+      "toldNoTitle": "Next up: {{who}} was notified",
+      "notTold": "Next up: {{who}} — \"{{title}}\"",
+      "notToldNoTitle": "Next up: {{who}}",
+      "self": "Next up: your task \"{{title}}\" — you can start now",
+      "selfNoTitle": "Next up: your task — you can start now",
+      "someone": "the next assignee",
+      "close": "Close"
     }
   },
   "rowAck": {

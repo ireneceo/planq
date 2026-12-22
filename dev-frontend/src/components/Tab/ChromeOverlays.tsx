@@ -13,6 +13,7 @@ const CueHelpDrawer = lazyRetry(() => import('../Common/CueHelpDrawer'));
 const MemoFab = lazyRetry(() => import('../QNote/MemoFab'));
 const RightDock = lazyRetry(() => import('../Common/RightDock'));
 const NotificationToaster = lazyRetry(() => import('../Common/NotificationToaster'));
+const BatonHandoffBar = lazyRetry(() => import('../QTask/baton/BatonHandoffBar'));
 // 앱 설치 권유(데스크탑 앱·폰 앱) — 옛 PwaInstallBanner 를 바꿈(2026-12-15 docs/APP_INSTALL_NUDGE_DESIGN.md)
 const AppInstallNudge = lazyRetry(() => import('../Common/AppInstallNudge'));
 const OpenInAppBanner = lazyRetry(() => import('../Common/OpenInAppBanner'));
@@ -34,6 +35,7 @@ export default function ChromeOverlays() {
       <RightDock />
       {/* App.tsx 와 같은 계약 — 네이티브(예: iPad 가로, ≥1025px 라 탭 모드)에서는 OS 알림이 담당 */}
       {!isNativeApp() && <NotificationToaster />}
+      <BatonHandoffBar />
       <NativeBridge />
       <DesktopBridge />
       {/* 데스크탑 앱은 이미 설치된 앱이다 — PWA 설치 안내를 띄우지 않는다 */}

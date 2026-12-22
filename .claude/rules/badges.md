@@ -73,3 +73,4 @@ paths:
 
 ---
 
+> **이어지는 업무 두 갈래 (2026-12-22, D75)** — `baton_ready`(내 차례) · `baton_next_waiting`(다음 사람이 기다림)은 `services/todo/batonBucket.js` 가 `collectTasks` 맨 끝에서 더한다. type `task` 라 total·Q task 배지·`get_attention_items` 가 저절로 같은 숫자다(따로 더하지 않는다). 이미 다른 버킷에 있는 업무는 새 줄 대신 그 줄 설명에 덧붙인다(한 업무 = 한 버킷). 고객에게는 만들지 않는다.

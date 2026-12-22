@@ -74,6 +74,7 @@ const ACTIONS = {
   task_comment: { ko: '새 댓글', en: 'New comment' },
   task_mention: { ko: '멘션', en: 'Mentioned you' },
   task_hold: { ko: '보류', en: 'On hold' },
+  task_status_changed: { ko: '상태 변경', en: 'Status changed' },   // 시작 전·진행 중·대기(task_status_actions)
   task_external_review: { ko: '외부 컨펌 대기', en: 'Awaiting external approval' },
   task_external_review_done: { ko: '외부 컨펌 종료', en: 'External approval finished' },
   task_resumed: { ko: '보류 해제', en: 'Resumed' },

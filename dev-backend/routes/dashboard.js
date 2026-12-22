@@ -92,7 +92,7 @@ const { COLLECT_LIMIT, safeToIso } = require('../services/todo/common');
 const { collectSale } = require('../services/todo/saleBucket');
 const { collectBookings } = require('../services/todo/bookingBucket');
 
-async function collectTasks(businessId, userId, lang) {
+async function collectTasks(businessId, userId, lang, isClient = false) {
   const items = [];
 
   // 워크스페이스 표시명 map (1회 fetch, 아래 4 블록에서 재사용)
@@ -309,6 +309,9 @@ async function collectTasks(businessId, userId, lang) {
       });
     }
   }
+
+  // 7) 이어지는 업무 — 내 차례가 됨 · 다음 사람이 기다림(services/todo/batonBucket). 위 버킷에 이미 있는 업무는 설명만 덧붙인다.
+  if (!isClient) items.push(...await require('../services/todo/batonBucket').collectBaton(businessId, userId, lang, items, { dueOf: toIsoDateOnlyAsDate }));
 
   return items;
 }
@@ -1187,7 +1190,7 @@ async function computeTodo(user, oneBusinessId) {
   const allBuckets = await Promise.all(workspaces.map(async (w) => {
     const userRole = w.role === 'admin' ? 'admin' : w.role;
     const [tasks, events, candidates, invoices, signatures, paymentNotifies, taxInvoices, planqSubs, recurringDrafts, mails, chats, leaveApprovals, sales, bookings] = await Promise.all([
-      collectTasks(w.business_id, userId, lang),
+      collectTasks(w.business_id, userId, lang, w.role === 'client'),
       collectEvents(w.business_id, userId),
       // 업무 후보(2-C) — 숫자(total·taskCount·candidateCount)에만. 목록(items)에는 섞지 않는다(아래 actionAll).
       w.role === 'client' ? Promise.resolve([]) : collectCandidates(w.business_id, userId),

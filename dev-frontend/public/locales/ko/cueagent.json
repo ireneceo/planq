@@ -174,6 +174,7 @@
     "reschedule_task": "업무 마감 바꾸기",
     "complete_task": "업무 완료",
     "cancel_task": "업무 취소",
+    "change_task_status": "업무 상태 바꾸기",
     "submit_review": "컨펌 결과 내기",
     "assign_task": "담당자 바꾸기",
     "move_task_to_project": "업무를 프로젝트로 옮기기",

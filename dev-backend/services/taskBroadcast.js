@@ -34,7 +34,11 @@ async function serializeLoadedTasks(rows, businessId) {
   const json = list.map((r) => (typeof r.toJSON === 'function' ? r.toJSON() : { ...r }));
   await applyMemberDisplayName(json, businessId, ['assignee', 'requester']);
   // 이어지는 업무 칩 — 실시간으로 받은 행도 칩이 맞게(고객용 직렬화는 BLOCKED_FIELDS 가 지운다). 실패해도 방송은 나간다.
-  try { await require('./taskBaton/state').attachBatonStates(json, { businessId }); }
+  try {
+    await require('./taskBaton/state').attachBatonStates(json, { businessId });
+    // 앞이 여럿이면 «막는 업무» 가 바뀌었을 수 있다 — 낡은 이름을 남기지 않게 비운다(이름은 목록을 다시 읽을 때 채워진다)
+    for (const j of json) if (j.baton_prev_count > 1) j.baton_blocker = null;
+  }
   catch (e) { console.warn('[taskBroadcast baton]', e.message); }
   return json;
 }

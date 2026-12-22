@@ -27,6 +27,24 @@ function toErr(r) {
   return err('VALIDATION_ERROR', code, ERR_HINT[code] ? { hint: ERR_HINT[code] } : undefined);
 }
 
+/** 어긋난 까닭 한 줄(사람 말, 영어 — 도구 결과의 규약). blocker 를 못 보는 사람에겐 이름 없이. */
+function reasonLine(t) {
+  if (!t || t.baton_state !== 'slip') return null;
+  const b = t.baton_blocker && !t.baton_blocker.hidden ? `Previous task "${t.baton_blocker.title}"` : 'A previous task';
+  if (t.baton_reason === 'prev_not_closed') return `${b} is at 100% progress but has not been marked done.`;
+  if (t.baton_reason === 'started_early') return `${b} is not finished, but this task has already started.`;
+  return `${b} is not finished, but this task's start date (or due date, if it has no start date) has arrived.`;
+}
+
+/** { state, reason } — 보는 사람(p) 기준 */
+async function sequenceNow(p, taskId) {
+  const { Task } = require('../../../models');
+  const t = await Task.findOne({ where: { id: taskId, business_id: p.businessId }, attributes: ['id', 'status', 'start_date', 'due_date', 'business_id'], raw: true });
+  if (!t) return { state: null, reason: null };
+  await require('../../taskBaton/state').attachBatonStates([t], { businessId: p.businessId, viewer: { userId: p.userId, platformRole: p.platformRole } });
+  return { state: t.baton_state, reason: reasonLine(t) };
+}
+
 async function stateOf(taskId) {
   const t = await require('../../taskBaton/state').stateOfTask(taskId);
   return t ? t.baton_state : null;
@@ -40,8 +58,8 @@ async function sequenceOf(p, taskId) {
     where: { business_id: p.businessId, [Op.or]: [{ prev_task_id: taskId }, { next_task_id: taskId }] },
     attributes: ['prev_task_id', 'next_task_id'], raw: true,
   });
-  const state = await stateOf(taskId);
-  if (!links.length) return { state, previous: [], next: [] };
+  const { state, reason } = await sequenceNow(p, taskId);
+  if (!links.length) return { state, sequence_reason: reason, previous: [], next: [] };
   const ids = [...new Set(links.map((l) => (l.prev_task_id === taskId ? l.next_task_id : l.prev_task_id)))];
   const rows = await Task.findAll({
     where: { id: { [Op.in]: ids }, business_id: p.businessId },
@@ -65,18 +83,18 @@ async function sequenceOf(p, taskId) {
     return { task_id: j.id, title: j.title, status: j.status, assignee_name: j.assignee ? j.assignee.name : null, finished, canceled: j.status === 'canceled', url: `${cfg.APP_URL}/tasks?task=${j.id}` };
   };
   return {
-    state,
+    state, sequence_reason: reason,
     previous: links.filter((l) => l.next_task_id === taskId).map((l) => item(l.prev_task_id)).filter(Boolean),
     next: links.filter((l) => l.prev_task_id === taskId).map((l) => item(l.next_task_id)).filter(Boolean),
   };
 }
 
-/** search_tasks 결과에 sequence_state 를 붙인다. */
+/** search_tasks 결과에 sequence_state · sequence_reason(어긋난 까닭 한 줄)을 붙인다. */
 async function attachSequenceStates(p, items) {
   const plain = items.map((x) => ({ id: x.task_id, status: x.status, start_date: x.start_date, due_date: x.due_date, business_id: p.businessId }));
-  await require('../../taskBaton/state').attachBatonStates(plain, { businessId: p.businessId });
-  const m = new Map(plain.map((x) => [x.id, x.baton_state]));
-  for (const it of items) it.sequence_state = m.get(it.task_id) ?? null;
+  await require('../../taskBaton/state').attachBatonStates(plain, { businessId: p.businessId, viewer: { userId: p.userId, platformRole: p.platformRole } });
+  const m = new Map(plain.map((x) => [x.id, x]));
+  for (const it of items) { const x = m.get(it.task_id); it.sequence_state = (x && x.baton_state) || null; it.sequence_reason = reasonLine(x); }
   return items;
 }
 
@@ -146,4 +164,4 @@ async function linkAfterCreate(p, newTaskId, afterIds, actor) {
   return { sequence: { after_task_ids: linked, state: await stateOf(newTaskId) }, ...(skipped.length ? { sequence_skipped: skipped } : {}) };
 }
 
-module.exports = { sequenceOf, attachSequenceStates, idsWithState, linkInOrder, previewUnlink, unlinkInOrder, linkAfterCreate };
+module.exports = { sequenceOf, sequenceNow, attachSequenceStates, idsWithState, linkInOrder, previewUnlink, unlinkInOrder, linkAfterCreate };

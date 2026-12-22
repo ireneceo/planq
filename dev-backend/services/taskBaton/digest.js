@@ -32,7 +32,7 @@ async function slipLinksOf(businessId, today, cache) {
     const byId = new Map(rows.map((r) => [r.id, r]));
     const nextPlain = [...new Set(links.map((l) => l.next_task_id))].map((id) => byId.get(id)).filter(Boolean).map((r) => r.get({ plain: true }));
     await attachBatonStates(nextPlain, { businessId, today });
-    const slipNext = new Set(nextPlain.filter((t) => t.baton_state === 'slip').map((t) => t.id));
+    const slipNext = new Map(nextPlain.filter((t) => t.baton_state === 'slip').map((t) => [t.id, t.baton_reason]));
     const projIds = [...new Set(rows.map((r) => r.project_id).filter(Boolean))];
     const projOwner = new Map();
     if (projIds.length) {
@@ -45,7 +45,7 @@ async function slipLinksOf(businessId, today, cache) {
       return prev && !['done_feedback', 'completed', 'canceled'].includes(prev.status);
     }).map((l) => {
       const prev = byId.get(l.prev_task_id);
-      return { link: l, prev, next: byId.get(l.next_task_id), ownerId: prev.project_id ? projOwner.get(prev.project_id) : null };
+      return { link: l, prev, next: byId.get(l.next_task_id), reason: slipNext.get(l.next_task_id), ownerId: prev.project_id ? projOwner.get(prev.project_id) : null };
     });
   }
   if (cache) cache.set(key, out);
@@ -90,6 +90,7 @@ async function collectFor(userId, businessId, today, cache) {
       nextWho: nextVisible && m.next.assignee_id ? await nameOf(m.next.assignee_id) : null,
       // 어긋남의 까닭 — 다음 업무가 이미 시작됐나(아니면 시작일이 지난 것) · 문구를 가른다(Fable 12-19 지적 3)
       nextStarted: !['not_started', 'waiting'].includes(m.next.status),
+      reason: m.reason,
     });
   }
   const { appUrl } = require('../../utils/appUrl');

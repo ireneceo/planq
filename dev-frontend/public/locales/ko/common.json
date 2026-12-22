@@ -510,6 +510,7 @@
       "set_task_workstream": "업무 그룹 정하기",
       "append_to_task": "업무에 내용 덧붙이기",
       "cancel_task": "업무 취소",
+      "change_task_status": "업무 상태 바꾸기",
       "create_mail_draft": "새 메일 초안 만들기",
       "archive_client": "고객 보관",
       "restore_client": "보관한 고객 되살리기",

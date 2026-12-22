@@ -196,7 +196,7 @@ router.get('/my-week', authenticateToken, async (req, res, next) => {
     const tagScope = await getUserScope(uid, businessId, req.user.platform_role);
     if (!tagScope.isClient) await require('./task_tags').attachTagsTo(tasksJson, businessId);
     // 이어지는 업무 칩(locked/ready/slip) — 우리 쪽만. 계산은 서버 한 곳(docs/TASK_BATON_DESIGN.md §4-1)
-    if (!tagScope.isClient) await require('../services/taskBaton/state').attachBatonStates(tasksJson, { businessId });
+    if (!tagScope.isClient) await require('../services/taskBaton/state').attachBatonStates(tasksJson, { businessId, viewer: { userId: req.user.id, platformRole: req.user.platform_role } });
     // «열어봄»(docs/TASK_REVIEW_SEEN_DESIGN.md)은 우리 쪽만 — 이 라우트는 고객 직렬화를 안 태우므로 여기서 지운다.
     if (tagScope.isClient) {
       for (const tj of tasksJson) {
@@ -1128,7 +1128,7 @@ router.get('/by-business/:businessId', authenticateToken, async (req, res, next)
         plain.forEach(t => { t.has_unread = unreadSet.has(t.id); });
       } catch (e) { /* 뱃지는 부가정보 — 실패해도 목록은 정상 */ }
     }
-    if (!scope.isClient) await require('../services/taskBaton/state').attachBatonStates(plain, { businessId });   // 이어지는 업무 칩
+    if (!scope.isClient) await require('../services/taskBaton/state').attachBatonStates(plain, { businessId, viewer: { userId: req.user.id, platformRole: req.user.platform_role } });   // 이어지는 업무 칩
     // §8.5 — 고객에겐 공수 시간·예측 출처 제거 (목록에서도 누수 차단)
     if (scope.isClient) plain = serializeTasksForClient(plain);
     return successResponse(res, plain);
@@ -2111,7 +2111,7 @@ router.get('/:id/detail', authenticateToken, async (req, res, next) => {
     if (!scope.isClient) {
       json.source_ref = await buildSourceRef(task, req.user.id);
       // 이어지는 업무 — 칩 값·앞/다음 수(흐름 줄은 GET /:id/baton 이 따로 그린다)
-      await require('../services/taskBaton/state').attachBatonStates([json], { businessId: task.business_id });
+      await require('../services/taskBaton/state').attachBatonStates([json], { businessId: task.business_id, viewer: { userId: req.user.id, platformRole: req.user.platform_role } });
     }
 
     // #250 ③청크 — 업무 태그. **드로어의 유일한 데이터 소스가 이 라우트다.**

@@ -13,6 +13,8 @@ import { useMediaQuery } from '../../../hooks/useMediaQuery';
 import { BP } from '../../../theme/breakpoints';
 import { useBatonFlow, unlinkTask, signalBatonChanged, type BatonFlow, type BatonNode } from '../../../services/taskBaton';
 import BatonLinkPicker from './BatonLinkPicker';
+import BatonSlipFix from './BatonSlipFix';
+import { getStatusLabel } from '../../../utils/taskLabel';
 
 interface Props { taskId: number }
 
@@ -107,18 +109,22 @@ const TaskFlowLine: React.FC<Props> = ({ taskId }) => {
   const renderNode = (n: BatonNode) => {
     const isCur = n.key === flow.current;
     const mark = n.canceled ? '✕' : n.done ? '✔' : isCur ? '●' : '○';
-    const side = flow.can_edit && !isCur && !n.hidden ? directSide(n) : null;
+    const near = isCur ? null : directSide(n);
+    const side = flow.can_edit && !n.hidden ? near : null;
+    // 상태는 글자로(기호만으로 뜻을 전하지 않는다) — 지금 업무는 «지금»
+    const status = n.status && !isCur ? getStatusLabel({ status: n.status }, 'observer', '', (k, f) => t(k, f || k) as string) : null;
     const slip = n.baton_state === 'slip';
     const label = n.hidden ? t('baton.flow.hidden') : (n.title || '');
     const body = (
       <>
         <NodeMain>
           <Mark $done={n.done} $cur={isCur} $canceled={n.canceled} aria-hidden>{mark}</Mark>
+          {near && <SideTag>{t(`baton.flow.${near}`)}</SideTag>}
           <NodeTitle $canceled={n.canceled}>{label}</NodeTitle>
           {slip && <Slip title={t('baton.chip.slipHint') as string} aria-label={t('baton.chip.slip') as string}>!</Slip>}
         </NodeMain>
         <NodeSub>
-          {n.hidden ? '' : [n.assignee?.name, isCur ? t('baton.flow.now') : null].filter(Boolean).join(' · ')}
+          {n.hidden ? '' : [n.assignee?.name, isCur ? t('baton.flow.now') : status].filter(Boolean).join(' · ')}
           {isCur && prevSummary ? <PrevSum>{prevSummary}</PrevSum> : null}
         </NodeSub>
       </>
@@ -185,6 +191,7 @@ const TaskFlowLine: React.FC<Props> = ({ taskId }) => {
             ))}
           </Scroller>
         )}
+        {flow.slip && <BatonSlipFix slip={flow.slip} onOpenTask={openTask} inTask />}
         {flow.truncated && <Note>{t('baton.flow.truncated')}</Note>}
         {unlinkErr && <Err role="alert">{unlinkErr}</Err>}
         {picker && <BatonLinkPicker taskId={taskId} side={picker} onDone={() => setPicker(null)} onCancel={() => setPicker(null)} />}
@@ -253,13 +260,13 @@ const AddText = styled.button`
   color: #0F766E; font-size: 0.71875rem; font-weight: 500; cursor: pointer; font-family: inherit;
 `;
 const Scroller = styled.div`
-  display: flex; align-items: center; gap: 4px; overflow-x: auto; padding: 8px 8px 2px 0;
+  display: flex; align-items: flex-start; gap: 4px; overflow-x: auto; padding: 8px 8px 2px 0;
   scrollbar-width: thin;
 `;
 /* 넓은 폭 — 단계 칸들이 폭을 나눠 가진다(세 칸이면 태블릿 380 패널에도 스크롤 없이 · 더 길면 96px 아래로 줄지 않고 가로 스크롤) */
 const Stack = styled.div`display: flex; flex-direction: column; gap: 4px; flex: 1 1 0; min-width: 96px;`;
 const Vertical = styled.div`display: flex; flex-direction: column; gap: 2px;`;
-const Arrow = styled.span`flex-shrink: 0; color: #94A3B8; font-size: 0.875rem;`;
+const Arrow = styled.span`flex-shrink: 0; align-self: center; color: #94A3B8; font-size: 0.875rem;`;
 const DownArrow = styled.span`padding-left: 14px; color: #94A3B8; font-size: 0.8125rem; line-height: 1;`;
 const NodeWrap = styled.div<{ $cur: boolean; $canceled: boolean }>`
   position: relative; display: flex; align-items: stretch; min-width: 0;
@@ -284,10 +291,11 @@ const NodeTitle = styled.span<{ $canceled: boolean }>`
   font-size: 0.8125rem; font-weight: 600; color: #0F172A;
   text-decoration: ${(p) => (p.$canceled ? 'line-through' : 'none')};
 `;
+const SideTag = styled.span`flex-shrink: 0; font-size: 0.6875rem; font-weight: 600; color: #0F766E;`;
 const Slip = styled.span`
   flex-shrink: 0; color: #DC2626; font-size: 0.8125rem; font-weight: 800; line-height: 1;
 `;
-const NodeSub = styled.span`display: flex; flex-direction: column; padding-left: 20px; font-size: 0.6875rem; color: #64748B; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;`;
+const NodeSub = styled.span`display: flex; flex-direction: column; padding-left: 20px; font-size: 0.6875rem; color: #64748B; min-width: 0; line-height: 1.35; overflow-wrap: anywhere;`;
 const PrevSum = styled.span`color: #B45309; font-weight: 600;`;
 const Unlink = styled.button`
   /* 누르는 자리는 32px, 보이는 것은 작은 × — 칸 모서리에 걸친다 */

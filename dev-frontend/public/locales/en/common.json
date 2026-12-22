@@ -510,6 +510,7 @@
       "set_task_workstream": "Set task group",
       "append_to_task": "Add to task",
       "cancel_task": "Cancel task",
+      "change_task_status": "Change task status",
       "create_mail_draft": "Create new mail draft",
       "archive_client": "Archive client",
       "restore_client": "Restore archived client",

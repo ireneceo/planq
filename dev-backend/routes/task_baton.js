@@ -3,6 +3,8 @@
 //   GET    /api/tasks/:id/baton/candidates?side=&q=   연결 고르기 후보(같은 프로젝트 먼저 · 걸 수 없는 것은 이유)
 //   POST   /api/tasks/:id/baton  { prev_task_id } | { next_task_id }   걸기
 //   DELETE /api/tasks/:id/baton/:otherId?side=prev|next                풀기
+//   GET    /api/tasks/baton/slips?project_id=         프로젝트의 «순서 어긋남» 모아 보기(까닭 + 단추)
+//   POST   /api/tasks/:id/baton/fix  { action:'revert'|'postpone'|'nudge', start_date?, prev_task_id? }   어긋남 풀기
 //   판정은 services/taskBaton 한 곳(걸기·풀기 = links.js — AI 도구도 같은 함수). 고객·게스트는 쓰지 않는다.
 //   ★ 마운트는 /api/tasks 의 routes/tasks.js 보다 앞(server.js) — 꼬리가 고유(/:id/baton…)라 다른 라우트와 겹치지 않는다.
 const express = require('express');
@@ -30,6 +32,39 @@ async function loadForStaff(req) {
 
 const actorOf = (req) => ({ userId: req.user.id, platformRole: req.user.platform_role, via: 'screen' });
 
+const fix = require('../services/taskBaton/fix');
+
+router.get('/baton/slips', authenticateToken, async (req, res, next) => {
+  try {
+    const project = await Project.findByPk(Number(req.query.project_id) || 0, { attributes: ['id', 'business_id'] });
+    if (!project) return errorResponse(res, 'not_found', 404);
+    const scope = await getUserScope(req.user.id, project.business_id, req.user.platform_role);
+    if (scope.isClient || (!scope.isOwner && !scope.isAdmin && !scope.isMember && !scope.isPlatformAdmin)) return errorResponse(res, 'not_found', 404);
+    return successResponse(res, await fix.listProjectSlips({
+      businessId: project.business_id, projectId: project.id, scope, viewer: { userId: req.user.id, platformRole: req.user.platform_role },
+    }));
+  } catch (e) { next(e); }
+});
+
+// audit-exempt: 되돌리기·미루기의 감사는 행동 계층(task_status_actions · task_actions.updateSchedule)이, 부탁은 알림 기록이 남긴다
+router.post('/:id/baton/fix', authenticateToken, async (req, res, next) => {
+  try {
+    const { task, err } = await loadForStaff(req);
+    if (err) return errorResponse(res, err[0], err[1]);
+    const { assertMenuWrite } = require('../services/actions/_subject');
+    const menu = await assertMenuWrite(req.user.id, task.business_id, 'qtask', req.user.platform_role);
+    if (!menu.ok) return errorResponse(res, menu.code, menu.http);
+    const actor = { kind: 'user', ...actorOf(req), req };
+    const b = req.body || {};
+    const r = b.action === 'revert' ? await fix.revertStart(task, actor)
+      : b.action === 'postpone' ? await fix.postpone(task, actor, { startDate: b.start_date })
+        : b.action === 'nudge' ? await fix.nudge(task, b.prev_task_id, actor)
+          : { ok: false, error: 'invalid_action', status: 400 };
+    if (!r.ok) return errorResponse(res, r.error, r.status || 400);
+    return successResponse(res, r.data);
+  } catch (e) { next(e); }
+});
+
 router.get('/:id/baton', authenticateToken, async (req, res, next) => {
   try {
     const { task, err } = await loadForStaff(req);
@@ -49,7 +84,7 @@ router.get('/:id/baton', authenticateToken, async (req, res, next) => {
         from = { id: prev.id, title: prev.title, status: prev.status, done: ['done_feedback', 'completed'].includes(prev.status), assignee_name: json.assignee ? json.assignee.name : null };
       }
     }
-    return successResponse(res, { ...flow, can_edit: canEdit, from });
+    return successResponse(res, { ...flow, can_edit: canEdit, from, slip: await fix.slipOf(task, { userId: req.user.id, platformRole: req.user.platform_role }) });
   } catch (e) { next(e); }
 });
 

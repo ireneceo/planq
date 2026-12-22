@@ -64,7 +64,7 @@ const TOOLS = [
       client_id: z.number().int().positive().optional(),
       updated_since: z.string().max(40).optional().describe('Only tasks updated at or after this time (ISO 8601)'),
       sequence_state: z.enum(['locked', 'ready', 'slip']).optional()
-        .describe('Tasks that follow other tasks in order: "locked" = waiting for a previous task, "ready" = all previous tasks finished and it can start, "slip" = out of order (previous not finished but this one started or its start date passed). Each result has sequence_state.'),
+        .describe('Tasks that follow other tasks in order: "locked" = waiting for a previous task, "ready" = all previous tasks finished and it can start, "slip" = out of order (previous not finished but this one started or its start date passed). Each result has sequence_state, and sequence_reason (one line) when it is "slip".'),
       limit: z.number().int().min(1).max(50).optional().describe('Same as page_size (kept for older clients)'),
       ...pageInput,
     },
@@ -899,6 +899,18 @@ const TOOLS = [
     },
     preview: (p, a) => t.previewCancel(p, a),
     handler: (p, a, actor) => t.cancelTask(p, a, actor),
+  },
+  // 상태 바꾸기(2026-12-22) — 시작 전·진행 중·대기만. 완료·취소·확인은 각자의 도구
+  {
+    name: 'change_task_status', risk: 'MEDIUM', write: true, dedupe: 'state', scopes: ['tasks:write'],
+    description: 'Move a task between "not_started", "in_progress" and "waiting" (also takes a task off hold). To finish a task use complete_task, to cancel it use cancel_task, to send it for review use submit_review. Allowed for the task\'s assignee, its requester or a workspace owner/admin; refused for finished or canceled tasks and for tasks in review. The assignee and requester are notified (not the user who made the change). Useful for tasks linked in order: moving a task that started too early back to "not_started" clears its "slip" mark. The result has sequence_state and sequence_reason recalculated. Requires confirmation: the first call only returns a preview (before → after, who will be notified).',
+    input: {
+      task_id: z.number().int().positive(),
+      status: z.enum(['not_started', 'in_progress', 'waiting']).describe('New status'),
+      confirmation_token: confirm, idempotency_key: idem,
+    },
+    preview: (p, a) => require('./tools/task_status').previewChangeStatus(p, a),
+    handler: (p, a, actor) => require('./tools/task_status').changeTaskStatus(p, a, actor),
   },
   {
     name: 'submit_review', risk: 'MEDIUM', write: true, dedupe: 'state', scopes: ['tasks:write'],

@@ -33,6 +33,7 @@ const CUE_POLICY = {
   create_workstream: false, create_knowledge_item: false, reschedule_task: false, complete_task: false,
   cancel_task: false, submit_review: false, assign_task: false, move_task_to_project: false,
   update_task: false, set_task_workstream: false, append_to_task: false,
+  change_task_status: false,   // 남의 업무 상태를 바꾼다 → 승인(2026-12-22)
   link_tasks_in_order: false, unlink_tasks_in_order: false,   // 이어지는 업무(2026-12-19) — 남의 업무 흐름을 바꾼다 → 승인
   // 업로드 길 — 승인으로도 열지 않는다(UPLOAD_TOOLS 에서 먼저 403)
   upload_file: false, create_upload_link: false,

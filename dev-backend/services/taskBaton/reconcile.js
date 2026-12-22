@@ -21,7 +21,7 @@ async function reconcile(now = new Date(), { force = false } = {}) {
       FROM task_baton_links l
       JOIN tasks n ON n.id = l.next_task_id
       LEFT JOIN task_baton_state s ON s.task_id = l.next_task_id
-     WHERE s.task_id IS NULL
+     WHERE (s.task_id IS NULL OR s.relocked_at IS NOT NULL)
        AND n.status NOT IN ('completed','canceled','done_feedback')
      LIMIT 1000`);
   const { reevaluate } = require('./events');

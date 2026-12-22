@@ -7,6 +7,35 @@ import { onSocket } from './socket';
 export type BatonState = 'locked' | 'ready' | 'slip';
 export const BATON_STATES: readonly BatonState[] = ['locked', 'ready', 'slip'];
 
+/** 어긋난 까닭(서버 판정) — 앞이 끝났다고 했는데 완료를 안 누름 · 이 업무가 먼저 진행 중 · 시작일이 됨 */
+export type BatonReason = 'prev_not_closed' | 'started_early' | 'start_passed';
+/** 목록·상세 업무에 서버가 붙이는 칸. blocker = 아직 안 끝난 앞 업무 하나(못 보는 업무면 hidden) */
+export interface BatonFields {
+  baton_state?: string | null;
+  baton_reason?: string | null;
+  baton_blocker?: { id?: number; title?: string; hidden?: boolean } | null;
+}
+export interface BatonSlipBlocker {
+  hidden?: boolean;
+  id?: number;
+  title?: string;
+  status?: string;
+  progress_percent?: number;
+  due_date?: string | null;
+  assignee?: { id: number; name: string } | null;
+  is_mine?: boolean;
+  can_nudge?: boolean;
+  nudged_at?: string | null;
+}
+export interface BatonSlip {
+  task: { id: number; title: string; status: string; start_date: string | null; due_date: string | null; assignee: { id: number; name: string } | null };
+  reason: BatonReason;
+  can_revert: boolean;
+  can_postpone: boolean;
+  suggest_start: string | null;
+  blockers: BatonSlipBlocker[];
+}
+
 export interface BatonNode {
   key: string;
   id: number | null;
@@ -27,6 +56,7 @@ export interface BatonFlow {
   truncated: boolean;
   can_edit: boolean;
   from: { id: number; title: string; status: string; done: boolean; assignee_name: string | null } | null;
+  slip?: BatonSlip | null;
 }
 export interface BatonCandidate {
   id: number;
@@ -53,6 +83,13 @@ async function json<T>(r: Response): Promise<T> {
 
 export async function fetchFlow(taskId: number, fromId?: number | null): Promise<BatonFlow> {
   return json<BatonFlow>(await apiFetch(`/api/tasks/${taskId}/baton${fromId ? `?from=${fromId}` : ''}`));
+}
+export async function fetchProjectSlips(projectId: number): Promise<BatonSlip[]> {
+  return json<BatonSlip[]>(await apiFetch(`/api/tasks/baton/slips?project_id=${projectId}`));
+}
+export type BatonFix = { action: 'revert' } | { action: 'postpone'; start_date: string } | { action: 'nudge'; prev_task_id: number };
+export async function fixSlip(taskId: number, body: BatonFix): Promise<{ sent_to?: string | null }> {
+  return json(await apiFetch(`/api/tasks/${taskId}/baton/fix`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }));
 }
 export async function fetchCandidates(taskId: number, side: 'prev' | 'next', q: string): Promise<BatonCandidate[]> {
   const qs = new URLSearchParams({ side });

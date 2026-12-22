@@ -123,7 +123,7 @@ interface PopoutTask {
   /** 참조·함께 하는 사람(role) — my-week 가 싣는다(2026-12-05). 함께로 든 행에 «함께» 칩 */
   watchers?: Array<{ user_id: number; role?: string | null }> | null;
   /** 이어지는 업무 칩(서버 계산 locked/ready/slip) — my-week 가 싣는다(docs/TASK_BATON_DESIGN.md §6-3) */
-  baton_state?: string | null;
+  baton_state?: string | null; baton_reason?: string | null; baton_blocker?: { id?: number; title?: string; hidden?: boolean } | null;
   Project?: { id: number; name: string } | null;
 }
 
@@ -705,7 +705,7 @@ const TaskPopoutView: React.FC<TaskPopoutViewProps> = ({ pinSlot, embedded }) =>
                             #290 — 태그별 보기에서는 그룹 헤더가 이미 대표 태그를 말한다.
                             같은 걸 행마다 또 그리면 노이즈다(헤더=tags[0], 칩=tags[0] 으로 100% 중복이었다).
                             대표만 빼고 나머지는 남긴다 — 전부 숨기면 다중 태그 정보가 사라진다. */}
-                        <BatonChip state={tk.baton_state} compact />
+                        <BatonChip task={tk} compact />
                         <TagChips tags={effView === 'tag' ? (tk.tags || []).slice(1) : tk.tags} max={1} />
                         {isCollabOnlyFor(tk, myId) && <MetaChip data-testid="popout-collab-chip">{t('collab.chip', '함께')}</MetaChip>}
                         {tk.Project?.name && (compact

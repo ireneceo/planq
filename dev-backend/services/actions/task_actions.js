@@ -2523,6 +2523,7 @@ module.exports = {
   prepareMove, previewMove, moveToProject, afterMove, signalLeftProject,
   // 미리보기(에이전트 MEDIUM 확인 1단계)가 실행과 같은 판정을 먼저 보도록
   canChangeStatus,
+  _side: { logHistory, workspaceName, notifyTask, audit },   // 형제 행동 파일(task_status_actions)이 이력·알림·감사를 같은 함수로 남기게
   // 행동 — 전이
   ack, submitReview, cancelReview, complete, cancel, notifyCanceled,
   approve, requestRevision, revertReviewerState,

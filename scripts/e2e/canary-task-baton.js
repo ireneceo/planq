@@ -2,7 +2,9 @@
 //   [확인용] 사슬(①끝남 → ②지금 → ③잠김)과 어긋남 쌍을 3폭에서 연다:
 //   ① 알림 주소(?baton_from=)로 열면 띠 «…님이 …를 끝냈습니다» + [결과 보기]가 «보인다»(elementFromPoint)
 //   ② 흐름 줄에 ①②③ 세 칸 · 지금 칸 표시 · 폰은 세로(칸 x 같음) · 넓은 폭은 가로(칸 y 같음)
-//   ③ 목록 칩: ② «시작 가능» · ③ «앞 업무 대기 중» · 뒤 업무 «순서 어긋남»
+//   ③ 목록 칩: ② «시작 가능» · ③ «잠김» · 뒤 업무 «순서 어긋남»
+//   ⑤ (2026-12-22) 딱지 글자(잠김 · 앞 업무 이름 / 순서 어긋남 · 까닭) · 상세 어긋남 카드와 단추 · 프로젝트 «순서 어긋남 n건» 띠 ·
+//      끝낸 직후 한 줄(task:baton_handoff) · 확인할 일에 «시작 가능» 줄 — 업무는 그때 만들고 끝나면 지운다
 //   ④ 고객은 흐름 줄이 없다(음성 대조군 — 같은 업무를 고객으로 연다)
 //   사용: node scripts/e2e/run.js --suite baton  (또는 직접: node canary-task-baton.js [B id] [E id])
 //   확인 데이터가 없으면(7일 정리로 지워짐) 실 API 로 다시 만든다 — 지우지 않는다([확인용]).
@@ -74,6 +76,68 @@ const seen = (page, sel) => page.evaluate((s) => {
   return { found: true, w: Math.round(r.width), h: Math.round(r.height), visible: !!hit && (hit === el || el.contains(hit)), text: el.textContent.trim().slice(0, 120) };
 }, sel);
 
+const SHOT_DIR = process.env.E2E_SHOT_DIR || null;
+const shot = (page, name) => (SHOT_DIR ? page.screenshot({ path: `${SHOT_DIR}/${name}.png` }) : null);
+
+/** ⑤ 어긋남 카드 · 프로젝트 띠 · 끝낸 직후 한 줄 · 확인할 일 — 한 폭 */
+async function runFix(browser, vp, ctx) {
+  const tag = vp.name; const { o, m2, projectId } = ctx;
+  const day = (n) => new Date(Date.now() + 9 * 3600000 + n * 86400000).toISOString().slice(0, 10);
+  const made = [];
+  const mk = async (title, who, s0, s1) => { const [s, j] = await api(o.tok, 'POST', '/api/tasks', { business_id: 6, project_id: projectId, title: `[확인용] 카나리 ${tag} ${title}`, assignee_id: who, start_date: day(s0), due_date: day(s1) }); if (s > 201) throw new Error(`create ${s} ${JSON.stringify(j)}`); const id = j.data.id || j.data.task.id; made.push(id); return id; };
+  const link = (p, n) => api(o.tok, 'POST', `/api/tasks/${p}/baton`, { next_task_id: n });
+  try {
+    const P = await mk('앞 업무(자료 모으기)', m2.id, -1, 4); const N = await mk('뒤 업무(정리해서 보내기)', o.id, -1, 6);
+    const X = await mk('내가 끝낼 앞', o.id, 0, 1); const Y = await mk('끝나면 시작할 다음', m2.id, 5, 6);
+    await link(P, N); await link(X, Y);
+    // 상세 카드 — 시작일 지남 → [시작일 미루기]
+    const page = await open(browser, vp, 'owner', `/projects/p/${projectId}?tab=tasks`);
+    let band = null;
+    for (let i = 0; i < 15 && !(band && band.found); i++) { band = await seen(page, '[data-testid=baton-slip-band] button'); if (!band.found) await b.sleep(700); }
+    out(band.found && band.visible && /순서 어긋남 \d+건/.test(band.text), `${tag} 프로젝트 띠 ${JSON.stringify(band)}`);
+    await page.evaluate(() => document.querySelector('[data-testid=baton-slip-band] button')?.click());
+    await b.sleep(400);
+    const card = `[data-testid=baton-slip-${N}]`;
+    const reason = await seen(page, `${card} [data-testid=baton-slip-reason]`);
+    out(reason.visible && /안 끝났는데 시작일/.test(reason.text), `${tag} 띠를 펴면 까닭 ${JSON.stringify(reason)}`);
+    const nudge = await seen(page, `${card} [data-testid=baton-fix-nudge]`);
+    out(nudge.visible, `${tag} [완료 부탁 보내기] 보임 ${JSON.stringify(nudge)}`);
+    const pp = await seen(page, `${card} [data-testid=baton-fix-postpone]`);
+    out(pp.visible, `${tag} [시작일 미루기] 보임 ${JSON.stringify(pp)}`);
+    const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+    out(wide <= 1, `${tag} 가로 넘침 없음 ${wide}`);
+    await page.evaluate((c) => document.querySelector(`${c} [data-testid=baton-fix-postpone]`)?.click(), card);
+    await b.sleep(300);
+    await shot(page, `fix-${tag}`);
+    await page.evaluate((c) => document.querySelector(`${c} [data-testid=baton-fix-postpone-ok]`)?.click(), card);
+    for (let i = 0; i < 16 && (await page.$(card)); i++) await b.sleep(500);
+    out(!(await page.$(card)), `${tag} 미루면 목록에서 사라짐`);
+    const [[row]] = await sequelize.query('SELECT DATE_FORMAT(start_date, "%Y-%m-%d") s, DATE_FORMAT(due_date, "%Y-%m-%d") d FROM tasks WHERE id=?', { replacements: [N] });
+    out(row.s === day(5) && row.d === day(12), `${tag} 시작 = 앞 마감 다음 날 · 마감 같은 폭 ${JSON.stringify(row)}`);
+    // 끝낸 직후 한 줄 — 이 창을 연 사람이 앞을 끝냈다
+    await api(o.tok, 'POST', `/api/tasks/${X}/complete`, {});
+    let bar = null;
+    for (let i = 0; i < 12 && !(bar && bar.found); i++) { bar = await seen(page, '[data-testid=baton-handoff]'); if (!bar.found) await b.sleep(250); }
+    out(bar.found && bar.visible && /다음 차례: .+ 님 «.*끝나면 시작할 다음»에 알렸어요/.test(bar.text), `${tag} 끝낸 직후 한 줄 ${JSON.stringify(bar)}`);
+    const fit = await page.evaluate(() => { const r = document.querySelector('[data-testid=baton-handoff]')?.getBoundingClientRect(); return r ? { l: Math.round(r.left), r: Math.round(innerWidth - r.right) } : null; });
+    out(fit && fit.l >= 0 && fit.r >= 0, `${tag} 한 줄이 화면 안 ${JSON.stringify(fit)}`);
+    // 딱지가 제목을 짓누르지 않는다(12-22 폰에서 제목이 «[확 인…» 으로 눌렸다) — 좁은 칸에선 칩이 상태 글자만(80px 이하) 남아야 한다
+    const rows = await page.evaluate(() => [...document.querySelectorAll('[data-testid=project-task-row-title]')].map((x) => { const c = x.parentElement.querySelector('[data-testid^=baton-chip-]'); const r = x.getBoundingClientRect(); return c ? { t: Math.round(r.width), c: Math.round(c.getBoundingClientRect().width), same: Math.abs(c.getBoundingClientRect().top - r.top) < 14 } : null; }).filter(Boolean));
+    out(rows.length > 0 && rows.every((r) => !r.same || r.t >= 110 || r.c <= 80), `${tag} 딱지가 제목을 짓누르지 않음 ${JSON.stringify(rows)}`);
+    await shot(page, `handoff-${tag}`);
+    await page.close();
+    // 다음 담당자의 확인할 일
+    const inbox = await open(browser, vp, 'member2', '/inbox');
+    for (let i = 0; i < 20 && !(await inbox.evaluate((t) => document.body.innerText.includes(t), `카나리 ${tag} 끝나면`)); i++) await b.sleep(700);
+    const hit = await inbox.evaluate((t) => { const el = [...document.querySelectorAll('*')].filter((e) => e.children.length === 0 && e.textContent.includes(t)).pop(); if (!el) return null; el.scrollIntoView({ block: 'center' }); const r = el.getBoundingClientRect(); const h = document.elementFromPoint(r.left + 5, r.top + r.height / 2); return { vis: !!h && (h === el || el.contains(h) || h.contains(el)), body: document.body.innerText.includes('시작 가능 — 앞 업무 끝남') }; }, `카나리 ${tag} 끝나면`);
+    out(hit && hit.vis && hit.body, `${tag} 다음 담당 확인할 일에 «시작 가능» ${JSON.stringify(hit)}`);
+    await shot(inbox, `inbox-${tag}`);
+    await inbox.close();
+  } finally {
+    for (const id of made) await api(o.tok, 'DELETE', `/api/tasks/by-business/6/${id}`).catch(() => null);
+  }
+}
+
 async function run() {
   fail = 0; details.length = 0;
   const argIds = process.argv.slice(2).map(Number).filter(Boolean);
@@ -93,7 +157,7 @@ async function run() {
       const bannerBtn = await seen(page, '[data-testid=baton-banner-open]');
       out(bannerBtn.visible && bannerBtn.h >= 32, `${tag} [결과 보기] 보임·높이 ${bannerBtn.h}`);
       const nodes = await page.evaluate(() => [...document.querySelectorAll('[data-testid=baton-flow] [data-testid^=baton-node]')].map((n) => {
-        const r = n.getBoundingClientRect(); return { id: n.getAttribute('data-testid'), x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), t: n.textContent.trim().slice(0, 40) };
+        const r = n.getBoundingClientRect(); return { id: n.getAttribute('data-testid'), x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), t: n.textContent.trim().slice(0, 90) };
       }));
       out(nodes.length === 3, `${tag} 칸 3개 ${JSON.stringify(nodes.map((n) => n.t))}`);
       out(nodes.some((n) => n.id === 'baton-node-current'), `${tag} 지금 칸 표시`);
@@ -111,7 +175,8 @@ async function run() {
       }
       const addNext = await seen(page, '[data-testid=baton-add-next]');
       out(addNext.found && addNext.visible && addNext.h >= 32, `${tag} 다음 걸기 단추 ${JSON.stringify(addNext)}`);
-      await page.screenshot({ path: `/home/irene/.claude/jobs/cfbfe573/tmp/baton-${tag}.png` });
+      out(nodes.some((n) => /^✔?앞/.test(n.t) && /완료/.test(n.t)) && nodes.some((n) => /^○?다음/.test(n.t) && /미진행/.test(n.t)), `${tag} 앞·다음 글자와 상태 ${JSON.stringify(nodes.map((n) => n.t))}`);
+      await shot(page, `baton-${tag}`);
       // 노드 눌러 ③ 으로 이동
       const moved = await page.evaluate((cid) => { const btn = document.querySelector(`[data-testid=baton-node-${cid}] button`); if (!btn) return false; btn.click(); return true; }, fx.C);
       await b.sleep(2500);
@@ -122,17 +187,24 @@ async function run() {
       const list = await open(browser, vp, 'owner', '/tasks');
       await b.sleep(1500);
       // 시험 워크스페이스는 이번 주 업무가 100개를 넘는다 — 검색으로 확인용 행만 남긴다
-      const sbox = await list.$('input[placeholder*="검색"], input[enterkeyhint="search"]');
-      if (sbox) { await sbox.click(); await sbox.type('[확인용]'); await b.sleep(300); await sbox.type(' '); await list.keyboard.press('Backspace'); }
-      await b.sleep(2000);
-      const chips = await list.evaluate(() => [...document.querySelectorAll('[data-testid^=baton-chip-]')].map((c) => ({ s: c.getAttribute('data-testid'), row: (c.closest('[data-row-id],[data-qtask-row]') || {}).getAttribute?.('data-row-id') })));
-      out(chips.some((c) => c.s === 'baton-chip-ready'), `${tag} 목록 «시작 가능» 칩 ${JSON.stringify(chips)}`);
-      out(chips.some((c) => c.s === 'baton-chip-slip'), `${tag} 목록 «순서 어긋남» 칩`);
+      const search = async (word) => {
+        const sbox = await list.$('input[placeholder*="검색"], input[enterkeyhint="search"]');
+        if (sbox) { await sbox.click({ clickCount: 3 }); await sbox.type(word); await b.sleep(1500); }
+      };
+      await search('이어지는 업무 ②');
       const chipVis = await seen(list, '[data-testid=baton-chip-ready]');
-      out(chipVis.visible, `${tag} «시작 가능» 칩 보임 ${JSON.stringify(chipVis)}`);
-      await list.screenshot({ path: `/home/irene/.claude/jobs/cfbfe573/tmp/baton-list-${tag}.png` });
+      out(chipVis.visible, `${tag} 목록 «시작 가능» 칩 보임 ${JSON.stringify(chipVis)}`);
+      await search('순서 어긋남 예시');
+      const slipChip = await seen(list, '[data-testid=baton-chip-slip]');
+      out(slipChip.visible && /순서 어긋남· .+/.test(slipChip.text), `${tag} 어긋남 칩에 까닭 ${JSON.stringify(slipChip)}`);
+      await shot(list, `baton-list-${tag}`);
       await list.close();
     }
+    // ⑤ 어긋남 풀기 · 끝낸 직후 한 줄 · 확인할 일
+    const ctx = { o: await apiLogin('owner'), m2: await apiLogin('member2') };
+    const [[pj]] = await sequelize.query("SELECT p.id FROM projects p JOIN project_members pm ON pm.project_id=p.id AND pm.user_id=? WHERE p.business_id=6 AND p.status='active' ORDER BY p.id DESC LIMIT 1", { replacements: [ctx.o.id] });
+    ctx.projectId = pj.id;
+    for (const vp of WIDTHS) await runFix(browser, vp, ctx);
     // ④ 고객 음성 대조 — 흐름 줄 없음
     const cp = await open(browser, WIDTHS[2], 'client', `/tasks?task=${B_ID}`);
     await b.sleep(2500);

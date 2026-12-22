@@ -7,6 +7,7 @@ import { apiFetch, useAuth } from '../../contexts/AuthContext';
 import { joinRoom, leaveRoom, onSocket } from '../../services/socket';
 import TaskCreateForm from '../../components/QTask/TaskCreateForm';
 import ProjectTaskList from './ProjectTaskList';
+import BatonSlipBand from '../../components/QTask/baton/BatonSlipBand';
 import TaskDetailDrawer from '../../components/QTask/TaskDetailDrawer';
 import { responsiveDrawerWidth } from '../../utils/responsiveDrawer';
 import AiTaskCreateModal, { type AiSeed } from '../../components/QTask/AiTaskCreateModal';
@@ -247,6 +248,8 @@ const TasksTab: React.FC<Props> = ({ projectId, businessId, projectName, tasks, 
         group={prefs.group} onGroup={(g) => updatePrefs({ group: g })}
         sortKey={prefs.sortKey} onSort={(k) => updatePrefs({ sortKey: k, sortDir: defaultSortDir(k) })}
         onAddGroupTop={isListView && prefs.group === 'workstream' ? () => { setFilter(EMPTY_FILTER); setAddGroupTop(true); } : undefined} />
+
+      <BatonSlipBand projectId={projectId} onOpenTask={openDetail} />
 
       {/* 업무 0개 — «업무가 없습니다» 한 줄로 끝내지 않고 시작하는 세 길을 둔다(흐름 점검 P1-b, 2026-12-07).
           버튼은 툴바의 것과 같은 동작(새 폼 없음). */}

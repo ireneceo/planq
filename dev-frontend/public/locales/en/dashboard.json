@@ -132,7 +132,9 @@
       "chat_unread": "New messages",
       "schedule": "Consultation request — review",
       "chat_open_inquiry": "Open inquiry",
-      "sale_new_inquiry": "New inquiry"
+      "sale_new_inquiry": "New inquiry",
+      "baton_ready": "Ready to start — previous task finished",
+      "baton_next_waiting": "Next person is waiting"
     },
     "relTime": {
       "now": "Just now",

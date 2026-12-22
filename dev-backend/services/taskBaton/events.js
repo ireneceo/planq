@@ -1,6 +1,6 @@
 // 이어지는 업무(바통) — 상태가 바뀐 뒤 «넘김·되돌림·취소» 판정과 알림 한 곳 (docs/TASK_BATON_DESIGN.md §4-4·§5)
 //   부르는 곳: hooks.js(모델 훅 — 커밋 뒤) · links.js(걸기·풀기 → 조용히 장부만) · reconcile.js(하루 대조).
-//   ★ 중복 알림을 막는 핵심 = 장부(task_baton_state) INSERT IGNORE / DELETE 의 «바뀐 줄 수». 앞 2개가 동시에 끝나도 1통.
+//   ★ 중복 알림을 막는 핵심 = 장부(task_baton_state) INSERT IGNORE / UPDATE / DELETE 의 «바뀐 줄 수». 앞 2개가 동시에 끝나도 1통.
 //   ★ 여기서 실패해도 완료·취소 자체는 실패하지 않는다(호출부가 try/catch — 로그만).
 const { Op } = require('sequelize');
 const { isDone, isOpen, CLOSED, NOT_STARTED, GONE } = require('./state');
@@ -47,12 +47,13 @@ async function whoName(businessId, prev, actorUserId) {
 }
 
 /**
- * 다음 담당자 한 사람에게 보낸다. 끝낸 사람 = 다음 담당자면 보내지 않는다(결정 J).
+ * 다음 담당자 한 사람에게 보낸다. «열림» 은 끝낸 사람 = 다음 담당자여도 보낸다(2026-12-22 Irene — 결정 J 를 바꿈:
+ * 자기 차례가 온 것을 종 목록에서도 볼 수 있게). 취소·삭제는 본인이 한 일이면 보내지 않는다.
  * prev 는 Task 인스턴스 또는 삭제 직전 스냅샷({title, assignee_id, ...vis}).
  */
 async function sendToNext(kind, { next, prev, actorUserId, prevCount = 1, rest = false, prevGoneSnapshot = false }) {
   const to = next.assignee_id;
-  if (!to || (actorUserId && Number(to) === Number(actorUserId))) return false;
+  if (!to || (kind !== 'open' && actorUserId && Number(to) === Number(actorUserId))) return false;
   const { canAccessTask } = require('../../middleware/access_scope');
   let prevHidden = true;
   try { prevHidden = !(prev && (await canAccessTask(to, prev))); } catch { prevHidden = true; }
@@ -65,7 +66,7 @@ async function sendToNext(kind, { next, prev, actorUserId, prevCount = 1, rest =
   const { notify } = require('../../routes/notifications');
   const wsName = await workspaceName(next.business_id);
   const from = kind === 'open' && prev && prev.id && !prevHidden ? `&baton_from=${prev.id}` : '';
-  await notify({
+  const sent = await notify({
     userId: to, businessId: next.business_id, eventKind: 'task',
     title: (lang) => msg(lang).title,
     body: (lang) => msg(lang).body,
@@ -75,8 +76,30 @@ async function sendToNext(kind, { next, prev, actorUserId, prevCount = 1, rest =
     tag: `task:${next.id}`,
     actorUserId: actorUserId || null,
     entityType: 'task', entityId: next.id,
-  }).catch((e) => console.warn('[taskBaton notify]', e.message));
+  }).catch((e) => { console.warn('[taskBaton notify]', e.message); return null; });
+  if (kind === 'open') await tellFinisher({ next, actorUserId, told: !!(sent && (sent.inbox || sent.push || sent.email)) });
   return true;
+}
+
+/**
+ * 앞 업무를 끝낸 사람 화면에 한 줄 — «다음 차례: ○○○ 님 «업무»에 알렸어요»(그 사람 창에만 가는 소켓 신호 · 저장 없음).
+ *   완료하는 길이 여럿(체크·상세·진행률 100·승인·팝아웃)이라 화면마다 묻지 않고 여기 한 곳에서 보낸다. 실제로 간 때만 «알렸어요»(told).
+ */
+async function tellFinisher({ next, actorUserId, told }) {
+  if (!actorUserId) return;
+  try {
+    const { getIO } = require('../taskTransition');
+    const io = getIO();
+    if (!io) return;
+    const { canAccessTask } = require('../../middleware/access_scope');
+    const visible = await canAccessTask(actorUserId, next).catch(() => false);
+    io.to(`user:${actorUserId}`).emit('task:baton_handoff', {
+      business_id: next.business_id,
+      task_id: visible ? next.id : null, title: visible ? next.title : null,
+      assignee_name: await whoName(next.business_id, next, null),
+      is_self: Number(next.assignee_id) === Number(actorUserId), told,
+    });
+  } catch (e) { console.warn('[taskBaton tellFinisher]', e.message); }
 }
 
 /**
@@ -92,22 +115,27 @@ async function reevaluate(nextId, cause, ctx = {}) {
   if (!next) return 'gone';
   const prevRows = await prevStatusesOf(next.id);
   const open = isOpen(prevRows.map((r) => r.status));
-  const ledger = await TaskBatonState.findByPk(next.id, { attributes: ['task_id'] });
+  const ledger = await TaskBatonState.findByPk(next.id, { attributes: ['task_id', 'relocked_at', 'notified_user_id'] });
+  const wasOpen = !!ledger && !ledger.relocked_at;
   const closed = CLOSED.has(next.status);
   const silent = closed || ['link_changed', 'self_changed'].includes(cause);
   let outcome = 'none';
 
-  if (open && !ledger) {
+  if (open && !wasOpen) {
     const lastPrev = ctx.prev || null;
-    const n = await affected(
-      'INSERT IGNORE INTO task_baton_state (task_id, business_id, opened_at, opened_by_task_id) VALUES (?, ?, NOW(), ?)',
-      [next.id, next.business_id, lastPrev && lastPrev.id ? lastPrev.id : null]);
+    const byId = lastPrev && lastPrev.id ? lastPrev.id : null;
+    const n = ledger
+      ? await affected('UPDATE task_baton_state SET relocked_at = NULL, opened_at = NOW(), opened_by_task_id = ? WHERE task_id = ? AND relocked_at IS NOT NULL', [byId, next.id])
+      : await affected('INSERT IGNORE INTO task_baton_state (task_id, business_id, opened_at, opened_by_task_id) VALUES (?, ?, NOW(), ?)', [next.id, next.business_id, byId]);
     if (n === 1) {
       outcome = 'opened';
       if (!silent) {
         const live = prevRows.filter((r) => r.status !== GONE).length;
         if (cause === 'prev_done' || cause === 'reconcile') {
+          // 완료 → 완료 취소 → 다시 완료 — 이미 알린 그 사람에게는 또 알리지 않는다(담당자가 바뀌었으면 새 담당자에게 간다)
+          if (ledger && ledger.notified_user_id && Number(ledger.notified_user_id) === Number(next.assignee_id)) return 'reopened_silent';
           await sendToNext('open', { next, prev: lastPrev || (await lastDonePrev(next.id)), actorUserId: ctx.actorUserId, prevCount: live });
+          if (next.assignee_id) await affected('UPDATE task_baton_state SET notified_user_id = ? WHERE task_id = ?', [next.assignee_id, next.id]);
           outcome = 'opened_notified';
         } else if (cause === 'prev_canceled' || cause === 'prev_deleted') {
           await sendToNext(cause, { next, prev: ctx.prev || ctx.prevSnapshot, actorUserId: ctx.actorUserId, rest: true, prevGoneSnapshot: cause === 'prev_deleted' });
@@ -116,16 +144,15 @@ async function reevaluate(nextId, cause, ctx = {}) {
       }
     }
   } else if (!open && ledger) {
-    const n = await affected('DELETE FROM task_baton_state WHERE task_id = ?', [next.id]);
-    if (n === 1) {
-      outcome = 'relocked';
-      if (!silent && cause === 'prev_reverted') {
-        await sendToNext('reverted', { next, prev: ctx.prev, actorUserId: ctx.actorUserId });
-        outcome = 'relocked_notified';
-      } else if (!silent && (cause === 'prev_canceled' || cause === 'prev_deleted')) {
-        await sendToNext(cause, { next, prev: ctx.prev || ctx.prevSnapshot, actorUserId: ctx.actorUserId, prevGoneSnapshot: cause === 'prev_deleted' });
-        outcome = 'relocked_notified_cancel';
-      }
+    // 연결을 바꿔 막힌 것·앞이 다 사라진 것은 장부를 지운다(새 순서 = 새로 알림). 완료 취소는 줄을 남긴다(위 «또 알리지 않는다» 의 기억).
+    //   완료 취소 때 다음 담당자에게 알리지 않는다(2026-12-22 Irene «다시 '잠김', 알림 안 보냄» — 옛 되돌림 알림을 뺌).
+    const forget = ['link_changed', 'prev_canceled', 'prev_deleted'].includes(cause);
+    const n = forget ? await affected('DELETE FROM task_baton_state WHERE task_id = ?', [next.id])
+      : await affected('UPDATE task_baton_state SET relocked_at = NOW() WHERE task_id = ? AND relocked_at IS NULL', [next.id]);
+    if (n === 1 && wasOpen) outcome = 'relocked';
+    if (n === 1 && !silent && forget && cause !== 'link_changed') {
+      await sendToNext(cause, { next, prev: ctx.prev || ctx.prevSnapshot, actorUserId: ctx.actorUserId, prevGoneSnapshot: cause === 'prev_deleted' });
+      outcome = 'relocked_notified_cancel';
     }
   } else if (!silent && (cause === 'prev_canceled' || cause === 'prev_deleted')) {
     await sendToNext(cause, { next, prev: ctx.prev || ctx.prevSnapshot, actorUserId: ctx.actorUserId, prevGoneSnapshot: cause === 'prev_deleted' });
@@ -190,6 +217,14 @@ async function onStatusChanged({ taskId, from, to, actorUserId }) {
   return out;
 }
 
+/** 앞 업무의 진행률이 100 이 됐거나 100 에서 내려왔다(상태는 그대로) — 다음 업무 칩의 까닭(«완료를 안 누름»)이 바뀐다. 신호만. */
+async function onProgressCrossed({ taskId, actorUserId }) {
+  const { TaskBatonLink, Task } = require('../../models');
+  const rows = await TaskBatonLink.findAll({ where: { prev_task_id: taskId }, attributes: ['next_task_id'], raw: true });
+  if (!rows.length) return;
+  signal(await Task.findAll({ where: { id: { [Op.in]: rows.map((r) => r.next_task_id) } }, attributes: ['id', 'business_id', 'project_id'] }), actorUserId);
+}
+
 /** 앞 업무가 지워졌다(연결 줄은 CASCADE 로 이미 없다). snapshot = 지우기 직전 업무 값. */
 async function onPrevGone({ snapshot, nextIds, actorUserId }) {
   const out = {};
@@ -234,4 +269,4 @@ async function batonRecipientsOnCancel(prevTaskId) {
   return out;
 }
 
-module.exports = { onStatusChanged, onPrevGone, reevaluate, batonRecipientsOnDone, batonRecipientsOnCancel };
+module.exports = { onStatusChanged, onProgressCrossed, lastDonePrev, workspaceName, whoName, onPrevGone, reevaluate, batonRecipientsOnDone, batonRecipientsOnCancel };

@@ -22,6 +22,9 @@ export type TodoType =
 export type TodoVerb =
   | 'ack'
   | 'cue_declined'
+  // 이어지는 업무 — 내 차례가 됨 · 내 업무를 다음 사람이 기다림(2026-12-22)
+  | 'baton_ready'
+  | 'baton_next_waiting'
   | 'confirm'
   | 'approve'
   | 'review'

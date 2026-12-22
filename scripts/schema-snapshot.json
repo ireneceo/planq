@@ -3748,13 +3748,16 @@
       "created_by",
       "warn_count",
       "last_warned_on",
-      "created_at"
+      "created_at",
+      "nudged_at"
     ],
     "task_baton_state": [
       "task_id",
       "business_id",
       "opened_at",
-      "opened_by_task_id"
+      "opened_by_task_id",
+      "relocked_at",
+      "notified_user_id"
     ],
     "task_candidates": [
       "id",

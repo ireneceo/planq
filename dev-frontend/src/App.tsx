@@ -28,6 +28,7 @@ import { APP_REDIRECTS } from './routes/appRedirects';
 // 첫 paint 에 안 보이는 (조건 X) 또는 비활성 (toast/alert/PWA banner) 컴포넌트가 main bundle 부담.
 // lazy 화 → entry preload ↓ 첫 로드 시간 ↓. Suspense fallback={null} 로 invisible 동안 무영향.
 const NotificationToaster = lazyRetry(() => import('./components/Common/NotificationToaster'));
+const BatonHandoffBar = lazyRetry(() => import('./components/QTask/baton/BatonHandoffBar'));
 const OpenInAppBanner = lazyRetry(() => import('./components/Common/OpenInAppBanner'));
 const DesktopHandoffBand = lazyRetry(() => import('./components/Common/DesktopHandoffBand'));
 const DesktopNotifyPermission = lazyRetry(() => import('./components/Common/DesktopNotifyPermission'));
@@ -962,6 +963,8 @@ function ShellApp() {
         {/* 네이티브 앱에서는 OS 알림이 담당한다 — 인앱 토스터를 띄우면 폰에 데스크탑식 배너가 뜬다.
             컴포넌트 내부 early-return 이 아니라 **마운트 지점**에서 가른다(훅 순서 사고 방지). */}
         {!hideAppChrome && !isNativeApp() && <NotificationToaster />}
+        {/* 업무 팝아웃에서 끝내도 «다음 차례» 한 줄이 보인다 */}
+        {isAuthenticatedForPair && (!hideAppChrome || _loc.pathname.includes('/task-popout')) && <BatonHandoffBar />}
         {/* 딥링크/알림탭/OAuth 복귀 브리지 (웹/네이티브 공용, MOBILE_APP_DESIGN §5.4·§7.2) */}
         <NativeBridge />
         {/* 데스크탑 앱(Electron) 다리 — planq:// 복귀·OS 알림 클릭. 웹·폰 앱에선 아무것도 안 함 */}

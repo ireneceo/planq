@@ -19,21 +19,33 @@ function ymd(v) {
   return Number.isNaN(d.getTime()) ? null : d.toISOString().slice(0, 10);
 }
 
+/** «끝났다고 했는데 완료를 안 누름» — 진행률은 100인데 아직 일하는 단계로 남아 있다(확인자 있는 업무는 100 이어도 저절로 안 닫힌다). */
+const SAID_DONE_FROM = new Set(['not_started', 'waiting', 'in_progress']);
+const saidDone = (p) => Number(p.progress_percent) >= 100 && SAID_DONE_FROM.has(p.status);
+
 /**
- * 칩 값 — 'locked'(앞 업무 대기 중) · 'ready'(시작 가능) · 'slip'(순서 어긋남) · null(칩 없음).
+ * 칩 값과 어긋난 까닭 — 한 함수(2026-12-22 까닭 추가).
+ *   state: 'locked'(잠김) · 'ready'(시작 가능) · 'slip'(순서 어긋남) · null(칩 없음)
+ *   reason(slip 일 때만): 'prev_not_closed'(끝났다고 했는데 완료를 안 누름) · 'started_early'(이 업무가 먼저 진행 중) · 'start_passed'(시작일이 됨)
  * @param {{status, start_date, due_date}} next
- * @param {string[]} prevStatuses 앞 업무들의 상태
+ * @param {(string|{status, progress_percent})[]} prevs 앞 업무들(상태 글자만 줘도 된다)
  * @param {string} today 'YYYY-MM-DD' (워크스페이스 시간대)
  */
-function batonState(next, prevStatuses, today) {
-  if (!next || CLOSED.has(next.status)) return null;
-  const live = (prevStatuses || []).filter((s) => s !== GONE);
-  if (!live.length) return null;
-  if (live.every(isDone)) return NOT_STARTED.has(next.status) ? 'ready' : null;
+function judge(next, prevs, today) {
+  const none = { state: null, reason: null };
+  if (!next || CLOSED.has(next.status)) return none;
+  const live = (prevs || []).map((p) => (typeof p === 'string' ? { status: p } : p)).filter((p) => p && p.status !== GONE);
+  if (!live.length) return none;
+  const open = live.filter((p) => !isDone(p.status));
+  if (!open.length) return NOT_STARTED.has(next.status) ? { state: 'ready', reason: null } : none;
+  if (open.every(saidDone)) return { state: 'slip', reason: 'prev_not_closed' };
+  if (next.status === 'on_hold') return { state: 'locked', reason: null };   // 멈춰 둔 업무 — 먼저 가고 있는 것이 아니다
+  if (!NOT_STARTED.has(next.status)) return { state: 'slip', reason: 'started_early' };
   const startOn = ymd(next.start_date) || ymd(next.due_date);
-  if (!NOT_STARTED.has(next.status) || (startOn && today && startOn <= today)) return 'slip';
-  return 'locked';
+  if (startOn && today && startOn <= today) return { state: 'slip', reason: 'start_passed' };
+  return { state: 'locked', reason: null };
 }
+const batonState = (next, prevs, today) => judge(next, prevs, today).state;
 
 /** 앞이 모두 끝나 «열렸나» — 알림 장부 판정용(살아 있는 앞 ≥ 1 ∧ 모두 끝남). */
 function isOpen(prevStatuses) {
@@ -49,13 +61,18 @@ async function todayOf(businessId) {
 }
 
 /**
- * 목록 한 쪽 분량에 baton_state·baton_prev_count·baton_next_count 를 붙인다(연결 없으면 쿼리 1번).
+ * 목록 한 쪽 분량에 baton_state·baton_reason·baton_prev_count·baton_next_count 를 붙인다(연결 없으면 쿼리 1번).
+ * viewer 를 주면 baton_blocker(아직 안 끝난 앞 업무 하나 — 칩 «잠김 · 앞 업무 이름»)도 — 못 보는 업무는 { hidden:true } 만(결정 L).
+ *   viewer 없이 부르는 곳(실시간 방송)은 받는 사람이 여럿이라 이름을 싣지 않는다.
  * 고객에게 내보내는 응답에는 부르지 않는다(taskClientView BLOCKED_FIELDS 도 지운다).
  * @param {object[]} tasks plain JSON(id·status·start_date·due_date)
  */
-async function attachBatonStates(tasks, { businessId, today } = {}) {
+async function attachBatonStates(tasks, { businessId, today, viewer } = {}) {
   const list = (tasks || []).filter((t) => t && t.id);
-  for (const t of list) { t.baton_state = null; t.baton_prev_count = 0; t.baton_next_count = 0; }
+  for (const t of list) {
+    t.baton_state = null; t.baton_reason = null; t.baton_prev_count = 0; t.baton_next_count = 0;
+    if (viewer) t.baton_blocker = null;
+  }
   if (!list.length) return tasks;
   const { TaskBatonLink, Task } = require('../../models');
   const ids = list.map((t) => Number(t.id));
@@ -66,15 +83,28 @@ async function attachBatonStates(tasks, { businessId, today } = {}) {
   if (!links.length) return tasks;
   const idSet = new Set(ids);
   const prevIds = [...new Set(links.filter((l) => idSet.has(l.next_task_id)).map((l) => l.prev_task_id))];
-  const prevRows = prevIds.length ? await Task.findAll({ where: { id: { [Op.in]: prevIds } }, attributes: ['id', 'status'], raw: true }) : [];
-  const statusOf = new Map(prevRows.map((r) => [r.id, r.status]));
+  const access = viewer ? require('../../middleware/access_scope') : null;
+  const prevRows = prevIds.length ? await Task.findAll({
+    where: { id: { [Op.in]: prevIds } },
+    attributes: [...new Set([...(access ? access.TASK_VIS_ATTRS : []), 'id', 'title', 'status', 'progress_percent'])],
+  }) : [];
+  const prevOf = new Map(prevRows.map((r) => [r.id, r]));
   const bizId = businessId || list[0].business_id;
   const day = today || (bizId ? await todayOf(bizId) : new Date().toISOString().slice(0, 10));
+  const scope = access && bizId ? await access.getUserScope(viewer.userId, bizId, viewer.platformRole) : null;
+  const canSee = new Map();
   for (const t of list) {
-    const mine = links.filter((l) => l.next_task_id === Number(t.id));
+    const mine = links.filter((l) => l.next_task_id === Number(t.id)).map((l) => prevOf.get(l.prev_task_id)).filter(Boolean);
     t.baton_prev_count = mine.length;
     t.baton_next_count = links.filter((l) => l.prev_task_id === Number(t.id)).length;
-    if (mine.length) t.baton_state = batonState(t, mine.map((l) => statusOf.get(l.prev_task_id)).filter(Boolean), day);
+    if (!mine.length) continue;
+    const j = judge(t, mine, day);
+    t.baton_state = j.state; t.baton_reason = j.reason;
+    if (!viewer || !['locked', 'slip'].includes(j.state)) continue;
+    const open = mine.find((p) => p.status !== GONE && !isDone(p.status));
+    if (!open) continue;
+    if (!canSee.has(open.id)) canSee.set(open.id, await access.canAccessTask(viewer.userId, open, scope));
+    t.baton_blocker = canSee.get(open.id) ? { id: open.id, title: open.title } : { hidden: true };
   }
   return tasks;
 }
@@ -154,7 +184,7 @@ async function flowOf(taskId, viewer) {
       done: isDone(v.status), canceled: v.status === GONE,
       assignee: v.assignee ? { id: v.assignee.id, name: v.assignee.name } : null,
       start_date: v.start_date || null, due_date: v.due_date || null,
-      baton_state: v.baton_state,
+      baton_state: v.baton_state, baton_reason: v.baton_reason,
     });
   }
   return {
@@ -165,4 +195,4 @@ async function flowOf(taskId, viewer) {
   };
 }
 
-module.exports = { batonState, isOpen, isDone, attachBatonStates, stateOfTask, flowOf, todayOf, STATES, DONE, CLOSED, NOT_STARTED, GONE };
+module.exports = { judge, batonState, ymd, isOpen, isDone, attachBatonStates, stateOfTask, flowOf, todayOf, STATES, DONE, CLOSED, NOT_STARTED, GONE };

@@ -124,12 +124,14 @@ paths:
 
 > **이어지는 업무(바통) — 앞 업무가 끝나면 다음 담당자에게 바로 (2026-12-19, Irene «업무를 순서대로 다른 담당자들이 해야 하는데 … 연결될 때 사람들이 바로 바로 알아야해. 누가 끝냈다고» → «권고대로» · Fable 설계 `docs/TASK_BATON_DESIGN.md` · D59)**
 > - 저장 `task_baton_links`(prev → next · 같은 워크스페이스 · 앞/다음 각 10개 · 순환 거절) + 알림 장부 `task_baton_state`(열림 1행). 걸기·풀기는 **`services/taskBaton/links.js` 한 곳**(화면 `/api/tasks/:id/baton*` · AI 도구 같이 · 워크스페이스 GET_LOCK) — 표에 직접 쓰지 않는다.
-> - **업무 상태를 바꾸지 않는다** — 칩 `baton_state`(locked 앞 업무 대기 중 · ready 시작 가능 · slip 순서 어긋남)는 **서버 계산 `taskBaton/state.batonState` 한 함수**. 끝남 = done_feedback|completed(확인자 있으면 승인 때 넘김) · 취소된 앞 = 없는 것 · 보류된 앞 = 아직. 화면에 같은 식을 두지 않는다.
-> - 넘김 판정 = **Task 모델 훅 한 곳**(`taskBaton/hooks` — 맨 바깥 트랜잭션 커밋 뒤) → `events.reevaluate`. 장부 INSERT IGNORE/DELETE 바뀐 줄 수가 승자 — 앞 둘이 동시에 끝나도 한 통. 묶음 `Task.update(where)` 는 훅을 안 탄다 → 하루 한 번 대조(`reconcile`, 아침 요약 틱)가 늦은 알림 + 로그.
-> - 알림 = 다음 담당자 한 사람(끝낸 사람 = 다음 담당이면 없음) · 링크 `?task=<다음>&baton_from=<앞>`(상세 위 띠) · 못 보는 앞 업무는 제목 없이. 같은 일로 가는 «완료/취소» 일반 알림에서 그 사람을 뺀다(`batonRecipientsOnDone/OnCancel`). 연결만으로는 알리지 않는다.
+> - **업무 상태를 바꾸지 않는다** — 칩 `baton_state`(locked 잠김 · ready 시작 가능 · slip 순서 어긋남)와 까닭 `baton_reason` 은 **서버 계산 `taskBaton/state.judge` 한 함수**. 끝남 = done_feedback|completed(확인자 있으면 승인 때 넘김) · 취소된 앞 = 없는 것 · 보류된 앞 = 아직. 화면에 같은 식을 두지 않는다.
+> - 넘김 판정 = **Task 모델 훅 한 곳**(`taskBaton/hooks` — 맨 바깥 트랜잭션 커밋 뒤) → `events.reevaluate`. 장부 INSERT IGNORE·조건부 UPDATE·DELETE 의 바뀐 줄 수가 승자(«열려 있음» = 줄 있음 + `relocked_at` NULL) — 앞 둘이 동시에 끝나도 한 통. 묶음 `Task.update(where)` 는 훅을 안 탄다 → 하루 한 번 대조(`reconcile`, 아침 요약 틱)가 늦은 알림 + 로그.
+> - 알림 = 다음 담당자 한 사람(끝낸 사람 = 다음 담당이어도 — D75) · 완료 취소는 알리지 않고, 다시 완료해도 같은 사람에게 또 안 보냄(`notified_user_id`) · 끝낸 사람 창에는 `task:baton_handoff` 한 줄 · 링크 `?task=<다음>&baton_from=<앞>`(상세 위 띠) · 못 보는 앞 업무는 제목 없이. 같은 일로 가는 «완료/취소» 일반 알림에서 그 사람을 뺀다(`batonRecipientsOnDone/OnCancel`). 연결만으로는 알리지 않는다.
 > - 순서 어긋남은 막지 않는다 — 아침 요약에 한 줄(앞 담당자 + 프로젝트 책임자 · 연결당 최대 3일 · 앞이 끝나면 다시 0).
-> - 고객 응답엔 `baton_*` 없음(`taskClientView`) · 화면 `components/QTask/baton/`(흐름 줄·고르기·칩) · 회귀 `node dev-backend/scripts/check-task-baton.js`(실 HTTP 51항목 · 장부 대조군).
-> - 2차(아직): 템플릿 «순서대로 넘기기» 묶음 · 날짜 밀기 제안 · 일정 선 · «넘겨받은 업무» 묶음.
+> - 고객 응답엔 `baton_*` 없음(`taskClientView`) · 화면 `components/QTask/baton/`(흐름 줄·고르기·칩) · 회귀 `node dev-backend/scripts/check-task-baton.js`(실 HTTP 82항목 · 장부 대조군).
+> - **어긋남 풀기(2026-12-22, D75 · 설계 §12)** — 까닭 셋(`prev_not_closed`·`started_early`·`start_passed`)과 단추(되돌리기·시작일 미루기·완료 부탁)는 `services/taskBaton/fix.js` 한 곳, 화면은 카드 `BatonSlipFix` 하나를 상세·프로젝트 띠(`BatonSlipBand`)가 같이 쓴다. 앞 업무 이름 `baton_blocker` 는 볼 수 있는 사람에게만(방송에는 안 싣는다). 확인할 일 두 갈래는 `.claude/rules/badges.md`.
+> - 상태를 시작 전·진행 중·대기로 바꾸는 서버 문은 `services/actions/task_status_actions.changeStatus`(AI 도구·되돌리기 단추).
+> - 아직: 템플릿 «순서대로 넘기기» 묶음 · 일정 선.
 
 > **업무 목록 앞자리 — 요청 확인 체크 · 행에서 확인요청 · 진행 없이 확인요청 (2026-12-19, Irene «요청확인이 오면 … 확인했다는 체크 … 우측패널을 매번 안눌러도 … 진행안했어도 확인요청» → «권고대로» · Fable 설계 `docs/TASK_ROW_QUICK_REVIEW_DESIGN.md` · D63)**
 > - 판정은 **`components/QTask/popoutQuickAction.quickActionFor(status, rc, isAssignee, ackPending)` 한 곳** — 팝아웃·메인 표·폰 행이 같이 쓴다. `ackPending = rowAckPending(task, me)`(확인필요 ① 술어 + source≠manual).

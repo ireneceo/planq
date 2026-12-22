@@ -31,11 +31,19 @@ function register({ Task }) {
       if (!task.isNewRecord && task.changed('status')) {
         const from = task.previous('status');
         if (from !== task.status) options.__batonFrom = from || null;
+      } else if (!task.isNewRecord && task.changed('progress_percent')) {
+        const full = (v) => Number(v) >= 100;
+        if (full(task.previous('progress_percent')) !== full(task.progress_percent)) options.__batonProgress = true;
       }
     } catch (e) { console.warn('[taskBaton beforeSave]', e.message); }
   });
   Task.addHook('afterSave', 'taskBaton', (task, options) => {
     try {
+      if (options && options.__batonProgress && options.__batonFrom === undefined) {
+        const id = task.id; const by = actorId();
+        later(options, () => require('./events').onProgressCrossed({ taskId: id, actorUserId: by }));
+        return;
+      }
       if (!options || options.__batonFrom === undefined) return;
       const from = options.__batonFrom;
       const to = task.status;

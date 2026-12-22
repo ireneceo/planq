@@ -701,3 +701,39 @@ Task afterDestroy  : (커밋 뒤) events.onPrevGone({ nextIds, title, actorUserI
 
 VERDICT: DESIGN-READY
 (선택 1·2·3 은 권고(가)대로면 답 없이 1차 구현을 시작할 수 있다. Irene 이 선택 1 을 «나» 로 고르면 §10-9 대로 다시 설계한다.)
+
+## 12. 2차 — 차례가 오면 놓치지 않게 · 어긋남 쉽게 풀기 (2026-12-22, D75)
+
+> Irene 2026-12-22: *"담당자가 알림 하나를 놓치면 알 길이 없음 → 여러 곳에서 저절로 보이게"*. **이 절이 위 §2-2 결정 J · §3-2 · §5-1 ①② · §9 3·3c 를 바꾼다.**
+> 그대로 두는 것: 업무 `status` 를 바통이 바꾸지 않음 · 앞이 안 끝나도 시작을 막지 않음 · 판정은 서버 한 곳(D59).
+
+### 12-1. 알림
+- **열림**: `«앞»(담당)이 끝나 «이 업무»을 시작할 수 있어요`. **끝낸 사람 = 다음 담당이어도 보낸다**(결정 J 를 바꿈). 앞이 여럿이면 마지막 하나 때 1통.
+- **완료 취소**: 다음은 다시 «잠김», **알림 없음**(옛 «되돌림» 알림 삭제).
+- **완료 → 취소 → 다시 완료**: 같은 사람에게 또 알리지 않는다. 장부(`task_baton_state`)를 지우지 않고 `relocked_at` 을 찍고 `notified_user_id` 로 누구에게 알렸는지 기억한다. 담당자가 바뀌었으면 새 담당자에게는 간다. 연결을 바꾸거나 앞이 취소·삭제되면 장부를 지운다(새 순서 = 새 알림).
+  «열려 있나» = 줄 있음 **그리고** `relocked_at IS NULL`. 승자 판정은 INSERT IGNORE / 조건부 UPDATE 의 바뀐 줄 수.
+- **끝낸 사람에게 한 줄**: 알림이 실제로 간 뒤 `events.tellFinisher` 가 그 사람 소켓 방에 `task:baton_handoff` → `BatonHandoffBar`(전역 한 곳). 완료하는 길마다 화면을 고치지 않는다.
+
+### 12-2. 놓치지 않게
+- **확인할 일**(`services/todo/batonBucket.js`): `baton_ready`(내 차례 · 시작/완료하면 내려감) · `baton_next_waiting`(내 업무를 다음 사람이 기다림 — 시작일, 없으면 마감일이 3일 안이거나 지남). type `task` 라 배지·`get_attention_items` 가 같은 식으로 센다. **한 업무 한 줄** — 이미 다른 까닭으로 올라와 있으면 그 줄 설명에 덧붙인다.
+- **딱지**: `잠김 · 앞 업무 이름` / `시작 가능` / `순서 어긋남 · 까닭`. 앞 업무 이름(`baton_blocker`)은 볼 수 있는 사람에게만 — 실시간 방송에는 싣지 않는다.
+- **흐름 줄**: 바로 앞·다음 칸에 «앞»·«다음» 글자, 칸마다 담당 · 상태.
+
+### 12-3. 어긋남의 까닭과 푸는 단추 — `state.judge` · `services/taskBaton/fix.js`
+| 까닭 | 판정 | 단추 |
+|---|---|---|
+| `prev_not_closed` | 안 끝난 앞이 **모두** 진행률 100 인데 시작 전/대기/진행 중 — 시작일 전이라도 어긋남 | 앞 담당에게 [완료 부탁 보내기] |
+| `started_early` | 앞이 안 끝났는데 이 업무가 시작됨 | [시작 전으로 되돌리기](진행 중일 때) + 완료 부탁 |
+| `start_passed` | 시작일(없으면 마감일)이 오늘이거나 지남 | [시작일 미루기] — 앞 마감 다음 날 제안(지났으면 내일) · 마감도 같은 폭 + 완료 부탁 |
+
+- 보류 중인 다음 업무는 어긋남이 아니라 «잠김». 말로만 «끝났다» 고 한 것은 자료로 알 수 없어, 완료 부탁을 세 까닭 모두에 보조 단추로 둔다.
+- 완료 부탁은 연결당 하루 한 번(`task_baton_links.nudged_at` 조건부 UPDATE) · 다음/앞 업무 상태를 바꿀 수 있는 사람만 · 알림이 안 갔으면 막지 않는다.
+- 주소: `GET /api/tasks/baton/slips?project_id=` · `POST /api/tasks/:id/baton/fix`. 프로젝트 업무 탭 띠 `BatonSlipBand` — 상세와 같은 카드 `BatonSlipFix`.
+
+### 12-4. AI 도구
+- `change_task_status`(MEDIUM · state · tasks:write) — not_started/in_progress/waiting. 공용 행동 `services/actions/task_status_actions.changeStatus`(화면 되돌리기 단추와 같은 문). 완료·취소됨 = `task_closed`, 확인 중·승인완료·외부컨펌 = `task_in_review` 로 거절. AI 가 «진행 중» 으로 바꿔도 집중 타이머는 켜지 않는다.
+- `search_tasks`·`get_task.sequence` 에 `sequence_reason`(어긋날 때만 한 줄).
+
+### 12-5. 검증
+`dev-backend/scripts/check-task-baton.js`(실 HTTP·알림 수·동시 부탁·AI 도구) · `scripts/e2e/run.js --suite baton`(3폭).
+롤백: 새 칸 3개는 NULL 허용이라 그대로 두고 코드만 되돌린다(옛 코드는 장부 줄이 있으면 «열림» 으로 보므로 되돌린 직후 `DELETE FROM task_baton_state WHERE relocked_at IS NOT NULL`).
