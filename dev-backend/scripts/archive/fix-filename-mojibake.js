@@ -9,8 +9,8 @@
 //   cd dev-backend && node scripts/fix-filename-mojibake.js --apply  # 실제 update
 
 require('dotenv').config();
-const { File, MessageAttachment, TaskAttachment, KbDocument } = require('../models');
-const { decodeOriginalName } = require('../services/filename');
+const { File, MessageAttachment, TaskAttachment, KbDocument } = require('../../models');
+const { decodeOriginalName } = require('../../services/filename');
 
 const APPLY = process.argv.includes('--apply');
 

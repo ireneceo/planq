@@ -14,8 +14,8 @@
  * 사용: node scripts/backfill-conversation-titles.js           # 미리보기 (변경 없음)
  *       node scripts/backfill-conversation-titles.js --apply   # 실제 반영
  */
-const { sequelize } = require('../config/database');
-const { Conversation } = require('../models');
+const { sequelize } = require('../../config/database');
+const { Conversation } = require('../../models');
 
 const SUFFIX = { customer: '고객', internal: '내부' };
 

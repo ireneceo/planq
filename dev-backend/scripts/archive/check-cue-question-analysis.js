@@ -2,7 +2,7 @@
 //   node scripts/check-cue-question-analysis.js   → 실패가 하나라도 있으면 exit 1
 const {
   pseudonymize, parseClassification, analysisPrefs, workspaceDayHash,
-} = require('../services/cueQuestionAnalysis');
+} = require('../../services/cueQuestionAnalysis');
 
 let pass = 0; let fail = 0;
 function ok(name, cond, detail) {

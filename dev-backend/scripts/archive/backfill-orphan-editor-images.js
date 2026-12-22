@@ -30,12 +30,12 @@ require('dotenv').config();
 const fs = require('fs');
 const path = require('path');
 const { Op } = require('sequelize');
-const { File, Post, User } = require('../models');
-const { sha256OfFile } = require('../utils/fileHash');
-const { reservePlanqUpload } = require('../services/storageUsage');
+const { File, Post, User } = require('../../models');
+const { sha256OfFile } = require('../../utils/fileHash');
+const { reservePlanqUpload } = require('../../services/storageUsage');
 
 const APPLY = process.argv.includes('--apply');
-const DIR = path.join(__dirname, '..', 'uploads', 'editor-images');
+const DIR = path.join(__dirname, '..', '..', 'uploads', 'editor-images');
 const MIME = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', svg: 'image/svg+xml' };
 
 function safeName(title, idx, ext) {

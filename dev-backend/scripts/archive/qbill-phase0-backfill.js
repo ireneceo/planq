@@ -9,7 +9,7 @@
 // 사용: cd /opt/planq/dev-backend && node scripts/qbill-phase0-backfill.js
 
 require('dotenv').config();
-const { sequelize } = require('../config/database');
+const { sequelize } = require('../../config/database');
 
 async function run() {
   try {

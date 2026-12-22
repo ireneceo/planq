@@ -14,9 +14,9 @@
 
 require('dotenv').config();
 const { Op } = require('sequelize');
-const { sequelize } = require('./config/database');
-const { EmailThread, EmailMessage, EmailAccount, Business } = require('./models');
-const { isAutomated, isMarketing, buildOwnEmailSet } = require('./services/emailTriage');
+const { sequelize } = require('../../config/database');
+const { EmailThread, EmailMessage, EmailAccount, Business } = require('../../models');
+const { isAutomated, isMarketing, buildOwnEmailSet } = require('../../services/emailTriage');
 
 const APPLY = process.argv.includes('--apply');
 

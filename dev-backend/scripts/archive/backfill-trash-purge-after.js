@@ -2,8 +2,8 @@
 //   그때 사용자는 "30일 뒤 삭제" 라고 안내받았다. 그 약속을 지킨다(앞당기지 않는다).
 //   기본 dry-run. --apply 필요. 멱등 — purge_after 가 이미 있으면 건너뛴다.
 require('dotenv').config();
-const { sequelize } = require('../config/database');
-const { LEGACY_TRASH_PROMISE_DAYS } = require('../services/retentionPolicy');
+const { sequelize } = require('../../config/database');
+const { LEGACY_TRASH_PROMISE_DAYS } = require('../../services/retentionPolicy');
 
 const APPLY = process.argv.includes('--apply');
 const TABLES = ['files', 'posts', 'kb_documents'];

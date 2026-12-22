@@ -8,7 +8,7 @@
 //
 // 설계: docs/BILLING_EXEMPTION_DESIGN.md
 require('dotenv').config();
-const { sequelize } = require('./config/database');
+const { sequelize } = require('../../config/database');
 
 const COLS = [
   ['businesses', 'billing_exempt', 'TINYINT(1) NOT NULL DEFAULT 0'],

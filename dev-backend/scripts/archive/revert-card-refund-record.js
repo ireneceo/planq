@@ -14,8 +14,8 @@
 //   거절: 카드 결제가 아님 · 환불 상태가 아님 · Stripe 환불 번호(stripe_refund_id)가 있음(그건 Stripe 에서 실제로 돌려준 건이다).
 require('dotenv').config({ quiet: true });
 const { Op } = require('sequelize');
-const { sequelize } = require('../config/database');
-const { Payment, Business, User, AuditLog } = require('../models');
+const { sequelize } = require('../../config/database');
+const { Payment, Business, User, AuditLog } = require('../../models');
 
 const arg = (k) => { const a = process.argv.find((x) => x.startsWith(`--${k}=`)); return a ? a.slice(k.length + 3) : null; };
 const APPLY = process.argv.includes('--apply');
@@ -67,7 +67,7 @@ async function revert(id) {
     if (row.status !== 'refunded' || row.stripe_refund_id) throw new Error('그 사이 바뀌었다 — 다시 확인');
     const old = { status: row.status, refunded_at: row.refunded_at ? new Date(row.refunded_at).toISOString() : null, refund_reason: row.refund_reason, refund_kind: row.refund_kind };
     await row.update({ status: 'paid', refunded_at: null, refund_reason: null, refund_kind: null }, { transaction: t });
-    await require('../services/auditService').writeAudit({
+    await require('../../services/auditService').writeAudit({
       userId: null, businessId: row.business_id, action: 'payment.refund_record_reverted', targetType: 'payment', targetId: row.id,
       oldValue: old, newValue: { status: 'paid', reason: 'Stripe 환불 없이 기록만 된 카드 환불 — 다시 처리하도록 되돌림(scripts/revert-card-refund-record.js)' },
     }, { transaction: t });

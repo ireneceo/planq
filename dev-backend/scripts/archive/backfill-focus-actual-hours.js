@@ -3,9 +3,9 @@
 //   - actual_source='user' (사용자 직접 입력) 는 recompute 가 건드리지 않음(보호).
 //   - idempotent: 여러 번 돌려도 안전(값 동일하면 update 스킵).
 // 사용: node scripts/backfill-focus-actual-hours.js
-const { sequelize } = require('../config/database');
-const { Task, FocusSession } = require('../models');
-const { recomputeActualHours } = require('../services/taskActualHours');
+const { sequelize } = require('../../config/database');
+const { Task, FocusSession } = require('../../models');
+const { recomputeActualHours } = require('../../services/taskActualHours');
 
 (async () => {
   // 대상 = focus 세션이 붙은 task 만 (computeActualSeconds 캡이 영향을 주는 정확한 범위).

@@ -1,6 +1,6 @@
 // Layer 1 — Project.kind ENUM('client','internal') 추가 + 멱등 백필.
 // 운영/개발 공용. 멱등(재실행 안전). 실행: node scripts/migrate-project-kind.js
-const { Project } = require('../models');
+const { Project } = require('../../models');
 
 async function columnExists(seq, table, column) {
   const [rows] = await seq.query(

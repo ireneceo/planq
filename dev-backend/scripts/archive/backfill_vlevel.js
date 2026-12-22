@@ -13,7 +13,7 @@
 //   ssh irene@87.106.78.146 'cd /opt/planq/backend && node scripts/backfill_vlevel.js'
 
 require('dotenv').config();
-const { sequelize } = require('../config/database');
+const { sequelize } = require('../../config/database');
 
 async function main() {
   const stats = { posts: { copied: 0, default_L3: 0 }, files: { copied: 0, default_L3: 0 } };

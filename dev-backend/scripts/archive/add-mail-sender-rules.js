@@ -1,7 +1,7 @@
 // 메일 발신자 규칙 테이블 + EmailThread.rule_id (멱등). 운영 배포 전 선행 실행.
 require('dotenv').config();
-const { sequelize } = require('./config/database');
-const { MailSenderRule } = require('./models');   // index 경유 — association 로드(FK CASCADE)
+const { sequelize } = require('../../config/database');
+const { MailSenderRule } = require('../../models');   // index 경유 — association 로드(FK CASCADE)
 
 (async () => {
   try {

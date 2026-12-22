@@ -3,9 +3,9 @@
 //   node backfill-template-embeddings.js          # embedding NULL 인 것만
 //   node backfill-template-embeddings.js --all     # 전부 재계산
 require('dotenv').config();
-const { sequelize } = require('./config/database');
-const { TaskTemplate } = require('./models');
-const { recomputeTemplateEmbedding } = require('./services/templateEmbedding');
+const { sequelize } = require('../../config/database');
+const { TaskTemplate } = require('../../models');
+const { recomputeTemplateEmbedding } = require('../../services/templateEmbedding');
 
 (async () => {
   const onlyMissing = !process.argv.includes('--all');

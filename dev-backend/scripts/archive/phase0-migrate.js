@@ -5,8 +5,8 @@
 
 require('dotenv').config();
 const bcrypt = require('bcryptjs');
-const { sequelize } = require('../config/database');
-const { User, Business, BusinessMember } = require('../models');
+const { sequelize } = require('../../config/database');
+const { User, Business, BusinessMember } = require('../../models');
 
 async function run() {
   try {

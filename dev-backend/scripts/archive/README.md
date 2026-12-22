@@ -1,8 +1,11 @@
 # dev-backend/scripts/archive — 끝난 한 번용 백필·수정·이관 스크립트 (점검 amxwo9ctp1a-8 · 2026-12-21)
 
 운영·dev 에서 이미 돌렸고 이제 아무 곳(코드·package.json·배포/백업 스크립트·crontab·PM2·nginx)에서도 부르지 않는 것.
-지우지 않고 기록으로 옮겨 두었다. **여기서는 그대로 돌지 않는다** — 안의 `require('../models')` 같은 경로가
-`dev-backend/scripts/` 기준이다. 다시 써야 하면 `git mv` 로 `dev-backend/scripts/` 에 되돌린 뒤 돌린다.
+지우지 않고 기록으로 옮겨 두었다. 안의 상대 경로(`require('../../models')` · `__dirname`)는 **이 폴더 기준**으로 맞춰 두었다
+(2026-12-22 — 옮기기만 하고 경로를 안 고쳐 배포 사본 검사 `check-deploy-snapshot.js` 가 «커밋에 없는 require» 100건으로 배포를 멈췄다).
+그래서 여기서 실행하면 **실제로 돈다** — 끝난 일회용이니 그냥 돌리지 않는다. 다시 써야 하면 `dev-backend/` 에서
+`node scripts/archive/<파일>` (파일 머리말의 `scripts/…` 는 옛 자리). 여기로 새로 옮길 때는 경로를 고치고
+`node scripts/check-deploy-snapshot.js /opt/planq` (저장소 맨 위에서)로 0건을 확인한다.
 
 | 파일 | 마지막 수정 | 처음 커밋 |
 |---|---|---|
@@ -48,7 +51,7 @@
 
 ## 백엔드 맨 위 폴더에서 옮긴 것 (점검 amxwo9ctp1a-10 · 2026-12-21)
 
-원래 자리가 `dev-backend/` 라 안의 경로(`./models` 등)가 그 기준이다. 다시 쓰려면 `dev-backend/` 로 되돌린다.
+원래 자리는 `dev-backend/` 였다. 안의 경로는 위와 같이 이 폴더 기준으로 고쳐 두었다.
 
 | 파일 | 마지막 수정 | 처음 커밋 |
 |---|---|---|

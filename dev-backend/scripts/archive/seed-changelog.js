@@ -3,9 +3,9 @@
 //   위키 KB 오염 방지: indexArticle 호출 안 함(updates 는 위키 검색/RAG 대상 아님).
 //   운영 적용: node seed-changelog.js
 require('dotenv').config();
-const { sequelize } = require('./config/database');
-const HelpCategory = require('./models/HelpCategory');
-const HelpArticle = require('./models/HelpArticle');
+const { sequelize } = require('../../config/database');
+const HelpCategory = require('../../models/HelpCategory');
+const HelpArticle = require('../../models/HelpArticle');
 
 // 블록 헬퍼 — body_ko/body_en 은 언어별 배열(블록마다 text_{lang})
 const koBlocks = (arr) => arr.map((b) => ({ type: b.type, text_ko: b.ko }));

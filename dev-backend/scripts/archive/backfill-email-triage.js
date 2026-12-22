@@ -2,9 +2,9 @@
 //   헤더 없는 옛 메일은 발신자 패턴만으로 분류(automated/spam/human). marketing 은 헤더 필요라 보수적으로 못 잡음.
 //   reply_needed = human + 마지막 메시지가 inbound + status open (= 우리가 답해야 할 사람 메일).
 require('dotenv').config();
-const { sequelize } = require('./config/database');
-const { EmailThread, EmailMessage } = require('./models');
-const { triageBySenderOnly } = require('./services/emailTriage');
+const { sequelize } = require('../../config/database');
+const { EmailThread, EmailMessage } = require('../../models');
+const { triageBySenderOnly } = require('../../services/emailTriage');
 const { Op } = require('sequelize');
 
 (async () => {

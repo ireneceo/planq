@@ -26,10 +26,10 @@
  */
 require('dotenv').config();
 const { Op } = require('sequelize');
-const { sequelize } = require('../config/database');
-const { CalendarEvent, CalendarEventGcalLink } = require('../models');
-const gcal = require('../services/google_calendar');
-const { wantsWorkspace } = require('../services/calendarSync');
+const { sequelize } = require('../../config/database');
+const { CalendarEvent, CalendarEventGcalLink } = require('../../models');
+const gcal = require('../../services/google_calendar');
+const { wantsWorkspace } = require('../../services/calendarSync');
 
 const APPLY = process.argv.includes('--apply');
 

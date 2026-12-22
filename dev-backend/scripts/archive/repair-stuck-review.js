@@ -19,10 +19,10 @@
 //     (정상 진행 중인 라운드는 pending 이 하나라도 있다 — 건드리지 않는다.)
 //   · 컨펌자가 아예 없는 업무는 제외 — 그건 다른 문제고, 여기서 라운드를 열면 안 된다.
 //   · 이력을 남긴다. 조용히 고치면 사용자에게는 "왜 갑자기 바뀌었지" 가 된다.
-require('dotenv').config({ path: require('path').join(__dirname, '..', '.env') });
+require('dotenv').config({ path: require('path').join(__dirname, '..', '..', '.env') });
 const { Op } = require('sequelize');
-const { sequelize } = require('../config/database');
-const { Task, TaskReviewer, TaskStatusHistory } = require('../models');
+const { sequelize } = require('../../config/database');
+const { Task, TaskReviewer, TaskStatusHistory } = require('../../models');
 
 const APPLY = process.argv.includes('--apply');
 

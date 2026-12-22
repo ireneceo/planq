@@ -19,7 +19,7 @@
 // 멱등: 재실행하면 불일치 0 건으로 "변경 없음" 을 보고한다.
 
 require('dotenv').config();
-const { sequelize } = require('../config/database');
+const { sequelize } = require('../../config/database');
 
 const APPLY = process.argv.includes('--apply');
 

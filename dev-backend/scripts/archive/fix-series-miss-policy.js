@@ -24,11 +24,11 @@
 //   node scripts/fix-series-miss-policy.js              # 미리보기
 //   node scripts/fix-series-miss-policy.js --apply      # 실제 적용 (고른 시리즈만)
 //   node scripts/fix-series-miss-policy.js --all --apply  # 모든 반복 시리즈를 auto_skip 으로
-require('dotenv').config({ path: require('path').join(__dirname, '..', '.env') });
+require('dotenv').config({ path: require('path').join(__dirname, '..', '..', '.env') });
 const { Op } = require('sequelize');
-const { sequelize } = require('../config/database');
-const { Task } = require('../models');
-const { skipMissedOccurrences, SKIPPABLE_STATUSES } = require('../services/recurringTaskGenerator');
+const { sequelize } = require('../../config/database');
+const { Task } = require('../../models');
+const { skipMissedOccurrences, SKIPPABLE_STATUSES } = require('../../services/recurringTaskGenerator');
 
 const APPLY = process.argv.includes('--apply');
 // ★ 2026-09-08 (Irene: "응. 넘겨 자동으로 넘기기로 해줘. 모든 반복업무 자동으로 넘어가게 해줘.")

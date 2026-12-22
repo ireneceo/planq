@@ -25,8 +25,8 @@ require('dotenv').config();
 const fs = require('fs');
 const path = require('path');
 const { Op } = require('sequelize');
-const { Task } = require('../models');
-const { sequelize } = require('../config/database');
+const { Task } = require('../../models');
+const { sequelize } = require('../../config/database');
 
 const APPLY = process.argv.includes('--apply');
 const expectArg = process.argv.find((a) => a.startsWith('--expect='));
@@ -80,7 +80,7 @@ const FIELDS = ['id', 'business_id', 'project_id', 'title', 'status', 'due_date'
   }
 
   const stamp = new Date().toISOString().replace(/[-:T]/g, '').slice(0, 14);
-  const dir = path.join(__dirname, '..', '..', 'backups');
+  const dir = path.join(__dirname, '..', '..', '..', 'backups');
   fs.mkdirSync(dir, { recursive: true });
   const file = path.join(dir, `self-ref-recurrence-${stamp}.json`);
   fs.writeFileSync(file, JSON.stringify(targets, null, 2));

@@ -21,10 +21,10 @@
 require('dotenv').config();
 const fs = require('fs');
 const path = require('path');
-const { sequelize } = require('../config/database');
-const { File, BusinessCloudToken } = require('../models');
-const gdrive = require('../services/gdrive');
-const mirror = require('../services/gdriveMirror');
+const { sequelize } = require('../../config/database');
+const { File, BusinessCloudToken } = require('../../models');
+const gdrive = require('../../services/gdrive');
+const mirror = require('../../services/gdriveMirror');
 
 const args = process.argv.slice(2);
 const APPLY = args.includes('--apply');

@@ -10,7 +10,7 @@
 //   cd dev-backend && node scripts/promote-editor-images-l3.js --apply  # 실제 update
 
 require('dotenv').config();
-const { File } = require('../models');
+const { File } = require('../../models');
 const { Op } = require('sequelize');
 
 const APPLY = process.argv.includes('--apply');

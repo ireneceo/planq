@@ -1,9 +1,9 @@
 // 이관 dry-run 로그의 폴더 id → 이름/경로. 읽기만 한다.
 require('dotenv').config();
 const fs = require('fs');
-const { BusinessCloudToken } = require('../models');
-const gdrive = require('../services/gdrive');
-const { sequelize } = require('../config/database');
+const { BusinessCloudToken } = require('../../models');
+const gdrive = require('../../services/gdrive');
+const { sequelize } = require('../../config/database');
 (async () => {
   const logPath = process.argv[2];
   const log = JSON.parse(fs.readFileSync(logPath, 'utf-8'));

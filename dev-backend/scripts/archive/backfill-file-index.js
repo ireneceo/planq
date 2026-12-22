@@ -10,11 +10,11 @@
 //     node scripts/backfill-file-index.js --business 5 --apply --limit 50
 //
 //   ★ 운영에서는 `dev-backend/scripts/` 아래 경로로 돈다(rsync 는 dev-backend 만 보낸다).
-require('dotenv').config({ path: require('path').join(__dirname, '..', '.env') });
-const { sequelize } = require('../config/database');
+require('dotenv').config({ path: require('path').join(__dirname, '..', '..', '.env') });
+const { sequelize } = require('../../config/database');
 const { Op } = require('sequelize');
-const { File, KbDocument, KbChunk } = require('../models');
-const fileIndex = require('../services/fileIndex');
+const { File, KbDocument, KbChunk } = require('../../models');
+const fileIndex = require('../../services/fileIndex');
 
 const argv = process.argv.slice(2);
 const flag = (name, def = null) => {

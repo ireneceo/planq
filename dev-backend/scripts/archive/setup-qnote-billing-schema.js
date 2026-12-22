@@ -5,7 +5,7 @@
 //   신규 테이블이라 Too-many-keys 무관. session_id 는 SQLite 소재라 FK 미설정.
 //   기존 minutes_used 백필 안 함(지금부터 집계 — cost_guard 정책 일관).
 // 설계: docs/QNOTE_STT_BILLING_DESIGN.md §4
-const { sequelize } = require('./config/database');
+const { sequelize } = require('../../config/database');
 
 async function columnExists(table, column) {
   const [rows] = await sequelize.query(

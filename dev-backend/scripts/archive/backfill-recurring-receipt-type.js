@@ -24,9 +24,9 @@
  */
 require('dotenv').config();
 const { Op } = require('sequelize');
-const { Invoice, Client } = require('../models');
-const { sequelize } = require('../config/database');
-const { defaultReceiptTypeFor } = require('../services/receiptsDue');
+const { Invoice, Client } = require('../../models');
+const { sequelize } = require('../../config/database');
+const { defaultReceiptTypeFor } = require('../../services/receiptsDue');
 
 const APPLY = process.argv.includes('--apply');
 

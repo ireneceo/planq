@@ -8,11 +8,11 @@
 //   node scripts/backfill_notification_link.js
 
 require('dotenv').config();
-const { sequelize } = require('../config/database');
-const { normalizeLink, buildLink } = require('../services/notification_link');
+const { sequelize } = require('../../config/database');
+const { normalizeLink, buildLink } = require('../../services/notification_link');
 
 async function main() {
-  const { Notification } = require('../models');
+  const { Notification } = require('../../models');
   const rows = await Notification.findAll({
     where: { link: { [require('sequelize').Op.ne]: null } },
     attributes: ['id', 'link', 'entity_type', 'entity_id', 'event_kind'],

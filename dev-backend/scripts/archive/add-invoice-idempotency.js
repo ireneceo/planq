@@ -1,6 +1,6 @@
 // 정기청구 멱등키 컬럼 + UNIQUE 추가 (멱등 — 이미 있으면 skip). 운영에도 배포 전 선행 실행.
 require('dotenv').config();
-const { sequelize } = require('./config/database');
+const { sequelize } = require('../../config/database');
 
 (async () => {
   try {

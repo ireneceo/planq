@@ -15,9 +15,9 @@
  * 사용: node scripts/backfill-report-progress-series.js           # 미리보기
  *       node scripts/backfill-report-progress-series.js --apply   # 실제 반영
  */
-const { sequelize } = require('../config/database');
-const { ReportUnit } = require('../models');
-const { buildAutoSnapshot } = require('../services/reportUnitSnapshot');
+const { sequelize } = require('../../config/database');
+const { ReportUnit } = require('../../models');
+const { buildAutoSnapshot } = require('../../services/reportUnitSnapshot');
 
 async function main() {
   const apply = process.argv.includes('--apply');

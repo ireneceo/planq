@@ -21,8 +21,8 @@
 require('dotenv').config();
 const fs = require('fs');
 const { Op } = require('sequelize');
-const { sequelize } = require('../config/database');
-const { File, BusinessStorageUsage, EmailAttachment } = require('../models');
+const { sequelize } = require('../../config/database');
+const { File, BusinessStorageUsage, EmailAttachment } = require('../../models');
 
 const APPLY = process.argv.includes('--apply');
 const PURGE = process.argv.includes('--purge');

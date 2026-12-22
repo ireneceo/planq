@@ -23,7 +23,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 // 운영은 이 파일을 /tmp 로 복사해 돌린다(운영 코드 디렉터리를 손대지 않는다) — 백엔드 위치를 스스로 찾는다.
-const BASE = fs.existsSync('/opt/planq/backend/models') ? '/opt/planq/backend' : path.join(__dirname, '..');
+const BASE = fs.existsSync('/opt/planq/backend/models') ? '/opt/planq/backend' : path.join(__dirname, '..', '..');
 process.chdir(BASE);
 require(`${BASE}/node_modules/dotenv`).config({ path: `${BASE}/.env`, quiet: true });
 const { v4: uuidv4 } = require(`${BASE}/node_modules/uuid`);

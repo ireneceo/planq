@@ -22,8 +22,8 @@
  */
 const fs = require('fs');
 const path = require('path');
-const { sequelize } = require('../config/database');
-const { Task, FocusSession } = require('../models');
+const { sequelize } = require('../../config/database');
+const { Task, FocusSession } = require('../../models');
 
 const APPLY = process.argv.includes('--apply');
 const RESTORE_IDX = process.argv.indexOf('--restore');
@@ -76,7 +76,7 @@ async function restore(file) {
   for (const c of changes) console.log(`  task ${c.id} (${c.status}): ${c.stored}h -> ${c.target}h`);
 
   if (APPLY && changes.length) {
-    const dir = path.join(__dirname, '..', 'backups');
+    const dir = path.join(__dirname, '..', '..', 'backups');
     fs.mkdirSync(dir, { recursive: true });
     const file = path.join(dir, `actual-hours-backfill-${Date.now()}.json`);
     fs.writeFileSync(file, JSON.stringify(changes.map((c) => ({ id: c.id, actual_hours: c.actual_hours, actual_source: c.actual_source })), null, 1));

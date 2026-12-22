@@ -14,10 +14,10 @@
 // 사용: node scripts/cleanup-dup-name-only-clients.js [--business=<id>] [--apply]
 'use strict';
 require('dotenv').config({ quiet: true });
-const { sequelize } = require('../config/database');
-const { Client } = require('../models');
+const { sequelize } = require('../../config/database');
+const { Client } = require('../../models');
 // 감사는 표준 문(writeAudit) — AuditLog.create 를 직접 부르면 보관 스탬프(retain_until)·마스킹이 빠진다(health retention 이 잡았다)
-const { writeAudit } = require('../services/auditService');
+const { writeAudit } = require('../../services/auditService');
 
 const APPLY = process.argv.includes('--apply');
 const bizArg = (process.argv.find((a) => a.startsWith('--business=')) || '').split('=')[1];

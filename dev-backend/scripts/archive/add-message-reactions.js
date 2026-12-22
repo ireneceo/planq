@@ -1,9 +1,9 @@
 // #138 message_reactions 테이블 생성 (멱등). 운영 배포 전 선행 실행.
 require('dotenv').config();
-const { sequelize } = require('./config/database');
+const { sequelize } = require('../../config/database');
 // ★ models/index 를 통해 로드해야 association 이 등록되고 sync 가 FK(ON DELETE CASCADE)를 만든다.
 //   모델 파일을 단독 require 하면 FK 없이 테이블이 생겨, 대화/메시지를 지워도 리액션 고아행이 남는다.
-const { MessageReaction } = require('./models');
+const { MessageReaction } = require('../../models');
 (async () => {
   try {
     await MessageReaction.sync();   // 없으면 생성(FK 포함), 있으면 no-op

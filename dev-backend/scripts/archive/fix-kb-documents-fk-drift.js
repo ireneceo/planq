@@ -20,7 +20,7 @@
  *   node scripts/fix-kb-documents-fk-drift.js            # 진단만 (dry-run)
  *   node scripts/fix-kb-documents-fk-drift.js --apply
  */
-const { sequelize } = require('../config/database');
+const { sequelize } = require('../../config/database');
 
 const APPLY = process.argv.includes('--apply');
 

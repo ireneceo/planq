@@ -8,8 +8,8 @@
 // AI 계정 (is_ai=true) 은 username 부여 안 함 (시스템 계정).
 // 이미 username 있는 사용자는 건드리지 않음.
 
-const { sequelize } = require('../config/database');
-const { User } = require('../models');
+const { sequelize } = require('../../config/database');
+const { User } = require('../../models');
 
 const RE_VALID = /^[a-z0-9_-]{3,30}$/;
 

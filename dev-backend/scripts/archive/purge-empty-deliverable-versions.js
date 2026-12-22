@@ -13,9 +13,9 @@
 //   · 대상은 **본문도 첨부도 없는** 회차뿐이다. 첨부만 있는 회차는 결과물이다 — 건드리지 않는다.
 //   · 지우기 전에 무엇을 지우는지 전부 출력한다(되돌릴 수 없다).
 //   · 회차 번호는 다시 매기지 않는다 — 남은 회차의 번호가 바뀌면 다른 곳의 인용이 어긋난다.
-require('dotenv').config({ path: require('path').join(__dirname, '..', '.env') });
-const { sequelize } = require('../config/database');
-const { TaskDeliverableVersion, Task } = require('../models');
+require('dotenv').config({ path: require('path').join(__dirname, '..', '..', '.env') });
+const { sequelize } = require('../../config/database');
+const { TaskDeliverableVersion, Task } = require('../../models');
 
 const APPLY = process.argv.includes('--apply');
 const plain = (v) => String(v || '').replace(/<[^>]*>/g, '').trim();

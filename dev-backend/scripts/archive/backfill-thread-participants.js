@@ -22,9 +22,9 @@
 //   node scripts/backfill-thread-participants.js --apply         # 실제 적용
 //   node scripts/backfill-thread-participants.js --apply --limit=50
 
-const { sequelize } = require('../config/database');
-const { EmailThread, EmailMessage, EmailAccount, EmailAccountAlias } = require('../models');
-const { mergeParticipants, participantsEqual, normalizeAddrList } = require('../services/emailAddress');
+const { sequelize } = require('../../config/database');
+const { EmailThread, EmailMessage, EmailAccount, EmailAccountAlias } = require('../../models');
+const { mergeParticipants, participantsEqual, normalizeAddrList } = require('../../services/emailAddress');
 
 const args = process.argv.slice(2);
 const APPLY = args.includes('--apply');

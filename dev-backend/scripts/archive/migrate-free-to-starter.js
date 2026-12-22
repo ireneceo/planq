@@ -16,8 +16,8 @@ const { Op } = require('sequelize');
 
 (async () => {
   const dryRun = process.argv.includes('--dry-run');
-  const { sequelize } = require('../config/database');
-  const { Business, BusinessPlanHistory } = require('../models');
+  const { sequelize } = require('../../config/database');
+  const { Business, BusinessPlanHistory } = require('../../models');
 
   await sequelize.authenticate();
   console.log(`[migrate] start (dry_run=${dryRun}) ${new Date().toISOString()}`);

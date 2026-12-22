@@ -10,9 +10,9 @@
 const path = require('path');
 const fs = require('fs');
 const { Op } = require('sequelize');
-const { File, BusinessCloudToken } = require('../models');
-const gdrive = require('../services/gdrive');
-const mirror = require('../services/gdriveMirror');
+const { File, BusinessCloudToken } = require('../../models');
+const gdrive = require('../../services/gdrive');
+const mirror = require('../../services/gdriveMirror');
 
 const arg = (k, d) => { const a = process.argv.find(s => s.startsWith(`--${k}=`)); return a ? a.split('=')[1] : d; };
 const has = (k) => process.argv.includes(`--${k}`);
@@ -108,7 +108,7 @@ async function main() {
 
   manifest.finished_at = new Date().toISOString();
   manifest.summary = { uploaded, reused, failed, total: targets.length };
-  const manPath = path.join(__dirname, `../backups/gdrive-mirror-manifest-biz${businessId}.json`);
+  const manPath = path.join(__dirname, `../../backups/gdrive-mirror-manifest-biz${businessId}.json`);
   try { fs.mkdirSync(path.dirname(manPath), { recursive: true }); } catch { /* */ }
   fs.writeFileSync(manPath, JSON.stringify(manifest, null, 2));
   console.log(`\n완료 — 업로드 ${uploaded} · 재사용(dedup) ${reused} · 실패 ${failed}`);

@@ -6,9 +6,9 @@
 //   실행: node scripts/backfill-invoice-recurring.js
 require('dotenv').config();
 const { Op } = require('sequelize');
-const { Invoice, ClientSubscription, Project } = require('../models');
-const { sequelize } = require('../config/database');
-const { recurringMetaForSub, recurringMetaForProject } = require('../services/invoiceRecurring');
+const { Invoice, ClientSubscription, Project } = require('../../models');
+const { sequelize } = require('../../config/database');
+const { recurringMetaForSub, recurringMetaForProject } = require('../../services/invoiceRecurring');
 
 async function run() {
   let subFilled = 0, projFilled = 0;

@@ -5,8 +5,8 @@
 //   ①을 먼저 안 하면 워크스페이스 데이터인데 플랫폼 행으로 위장된 것들이 최상위 티어 보관을
 //   받아 영원히 남는다(운영 실측 232행 — posts.js 등이 businessId 를 안 넘기던 탓).
 require('dotenv').config();
-const { sequelize } = require('../config/database');
-const { stampFor, platformAuditExpiry } = require('../services/retentionPolicy');
+const { sequelize } = require('../../config/database');
+const { stampFor, platformAuditExpiry } = require('../../services/retentionPolicy');
 
 const APPLY = process.argv.includes('--apply');
 const PLATFORM_ACTIONS = /^(admin\.|platform_settings\.|retention\.)/;

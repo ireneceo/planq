@@ -9,7 +9,7 @@
 //
 //   · `email_threads.last_extracted_email_message_id` — 채팅의 last_extracted_message_id 미러.
 //     없으면 수신할 때마다 스레드 전체를 다시 추출한다.
-const { sequelize } = require('../config/database');
+const { sequelize } = require('../../config/database');
 
 async function hasColumn(table, col) {
   const [r] = await sequelize.query(

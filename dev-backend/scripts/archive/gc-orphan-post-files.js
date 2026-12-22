@@ -15,7 +15,7 @@ require('dotenv').config();
 const fs = require('fs');
 const path = require('path');
 const { Op } = require('sequelize');
-const { File, Post, PostAttachment, PostRevision } = require('../models');
+const { File, Post, PostAttachment, PostRevision } = require('../../models');
 
 const GRACE_DAYS = 30;
 const BATCH = 200;

@@ -1,6 +1,6 @@
 // TaskAttachment.storage_provider ENUM 에 's3' 추가 (멱등). 운영 배포 전 선행 실행.
 require('dotenv').config();
-const { sequelize } = require('./config/database');
+const { sequelize } = require('../../config/database');
 (async () => {
   try {
     const [c] = await sequelize.query("SHOW COLUMNS FROM task_attachments LIKE 'storage_provider'");
