@@ -4,8 +4,8 @@
   "_auto": true,
   "_range": "b0a3bf5c..3234561d",
   "summary": {
-    "ko": "Q Task·Q Talk 사용성이 좋아지고 새 고객·설정 화면이 더 쉬워졌어요",
-    "en": "Q Task and Q Talk are smoother, and onboarding and settings are now easier to use"
+    "ko": "Q Task·Q Talk 사용성이 좋아지고 설정 첫 화면이 더 쉬워졌어요",
+    "en": "Q Task and Q Talk are smoother, and the initial setup screens are now easier to use"
   },
   "items": [
     {
@@ -40,32 +40,12 @@
     },
     {
       "ko": {
-        "title": "신규 고객 다시 부르기 흐름 정리",
-        "body": "신규 고객을 다시 부를 때 초안을 쓸지, 도움만 받을지 선택할 수 있고, 기간 선택에 365일 옵션이 추가되었습니다. 한 번에 기간을 길게 잡아 두고 안내를 보낼 수 있습니다."
-      },
-      "en": {
-        "title": "Cleaner flow for re-inviting new clients",
-        "body": "When re-inviting a new client, you can now choose whether to use a draft or just get guidance, and there is a new 365‑day period option. This lets you set a longer period at once when sending invitations."
-      }
-    },
-    {
-      "ko": {
         "title": "이어지는 업무 순서와 이유를 한눈에",
         "body": "이어지는 업무에서 내 차례가 오면 놓치지 않도록 표시가 강화되었습니다. 순서가 어긋난 이유와 이를 바로잡는 버튼이 함께 보여져 다음에 무엇을 해야 할지 알기 쉬워졌습니다."
       },
       "en": {
         "title": "See follow-up task order and reasons more clearly",
         "body": "In follow-up tasks, it’s now harder to miss when it’s your turn. If the order is off, you can see why and use a dedicated button to fix it, so it’s clearer what needs to happen next."
-      }
-    },
-    {
-      "ko": {
-        "title": "사용 통계에 메뉴별 사용량과 업무 흐름 카드 추가",
-        "body": "사용 통계에 메뉴별 사용량 탭과 «업무 흐름» 카드가 추가되었습니다. «연 날»의 시작일 안내도 함께 보여져, 언제부터 데이터를 보는지 쉽게 알 수 있습니다."
-      },
-      "en": {
-        "title": "New usage stats by menu and workflow card",
-        "body": "Usage stats now include a tab for usage by menu and a “Workflow” card. You also see the start date for the “Year‑day” view, so it’s clear from when the data is being counted."
       }
     },
     {

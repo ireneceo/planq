@@ -8,6 +8,8 @@
 //
 // 지키는 것:
 //   - 입력은 커밋 **제목**만, 그중 feat/fix/perf 만. 내부 도구(배포·상황판·가드·관리자 전용 등)는 미리 뺀다.
+//     플랫폼 관리자(/admin) 전용은 제목이 아니라 **바뀐 파일**로 뺀다(lib/releaseAudience.js · 2026-12-22).
+//     뺀 것만 보기(AI 안 부름): --list
 //   - 결과는 금지어 검사를 통과해야 한다(내부 사정·주소·번호·사람 이름 표식). 걸리면 한 번 다시 쓰게 하고,
 //     또 걸리면 실패(exit 1) — 배포는 계속되고 이번 범위는 다음 배포 노트에 다시 실린다.
 //   - ko/en 둘 다 채워야 한다(빈 칸이면 실패).
@@ -18,6 +20,7 @@ require('dotenv').config({ path: require('path').join(__dirname, '..', '.env') }
 const { execFileSync } = require('child_process');
 const fs = require('fs');
 const { callLLM } = require('../services/llm');
+const { createClassifier } = require('./lib/releaseAudience');
 
 const args = process.argv.slice(2);
 const opt = (name, def) => { const i = args.indexOf(name); return i > -1 ? args[i + 1] : def; };
@@ -25,7 +28,9 @@ const [from, to, version] = args.filter((a, i) => !a.startsWith('--') && !(i > 0
 const out = opt('--out', null);
 const repo = opt('--repo', '/opt/planq');
 
-if (!from || !to || !version || !out) {
+const listOnly = args.includes('--list');
+
+if (!from || !to || !version || (!out && !listOnly)) {
   console.error('사용법: node scripts/make-release-note.js <from> <to> <version> --out <path> [--repo /opt/planq]');
   process.exit(1);
 }
@@ -42,20 +47,35 @@ const SECURITY_ITEM = {
 };
 const clean = (s) => s.replace(/\s*\(#\d+\)\s*$/, '').trim();
 
-let subjects;
+let commits;
 try {
-  subjects = execFileSync('git', ['-C', repo, 'log', '--no-merges', '--format=%s', `${from}..${to}`], { encoding: 'utf8' })
-    .split('\n').map((s) => s.trim()).filter(Boolean);
+  commits = execFileSync('git', ['-C', repo, '-c', 'core.quotepath=off', 'log', '--no-merges', '--name-only', '--format=%x01%s', `${from}..${to}`],
+    { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 })
+    .split('\x01').slice(1).map((b) => { const [subject, ...files] = b.split('\n').map((x) => x.trim()).filter(Boolean); return { subject: subject || '', files }; })
+    .filter((c) => c.subject);
 } catch (e) {
   console.error('git log 실패:', e.message);
   process.exit(1);
 }
-const facing = subjects.filter((s) => USER_FACING.test(s) && !INTERNAL.test(s));
-const securityCount = facing.filter((s) => SECURITY.test(s)).length;
-const picked = facing.filter((s) => !SECURITY.test(s)).map(clean)
+const isAdminOnly = createClassifier(repo, to);
+const facing = commits.filter((c) => USER_FACING.test(c.subject) && !INTERNAL.test(c.subject));
+const securityCount = facing.filter((c) => SECURITY.test(c.subject)).length;
+const open = facing.filter((c) => !SECURITY.test(c.subject));
+const adminOnly = open.filter((c) => isAdminOnly(c.subject, c.files)).map((c) => clean(c.subject));
+const picked = open.filter((c) => !isAdminOnly(c.subject, c.files)).map((c) => clean(c.subject))
   .filter((s, i, a) => a.indexOf(s) === i);
+if (adminOnly.length) {
+  console.log(`관리자 전용이라 뺀 커밋 ${adminOnly.length}개:`);
+  for (const s of adminOnly) console.log(`  - ${s}`);
+}
 // 새 기능을 앞에 — 입력 상한에 걸려도 기능이 먼저 남는다
 picked.sort((a, b) => (/^feat/i.test(b) ? 1 : 0) - (/^feat/i.test(a) ? 1 : 0));
+
+if (listOnly) {
+  console.log(`새 소식에 넘길 커밋 ${picked.length}개(+보안 ${securityCount}개 고정 문구):`);
+  for (const s of picked) console.log(`  + ${s}`);
+  process.exit(0);
+}
 
 if (picked.length === 0 && securityCount === 0) {
   console.log('고객에게 알릴 변경(feat/fix/perf)이 없어 새 소식을 만들지 않습니다.');
