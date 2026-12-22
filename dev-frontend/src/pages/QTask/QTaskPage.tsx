@@ -562,6 +562,12 @@ const QTaskPage:React.FC=()=>{
     setAiOpen(true);
     const next = new URLSearchParams(searchParams); next.delete('ai'); setSearchParams(next, { replace: true });
   }, [searchParams, setSearchParams]);
+  // `/tasks?template=1` — 업무 틀 목록을 바로 연다(프로젝트 업무 탭과 같은 주소 규칙).
+  useEffect(() => {
+    if (searchParams.get('template') !== '1') return;
+    setTplSelInitialId(null); setTplSelOpen(true);
+    const next = new URLSearchParams(searchParams); next.delete('template'); setSearchParams(next, { replace: true });
+  }, [searchParams, setSearchParams]);
   const prefillAppliedRef = useRef(false);
   useEffect(() => {
     if (prefillAppliedRef.current) return;
@@ -1050,6 +1056,7 @@ const QTaskPage:React.FC=()=>{
       // TagPicker 의 TaskTagLite 는 color 가 optional — 사전 state 는 필수라 정규화한다.
       : [...prev,{id:tag.id,name:tag.name,color:tag.color??null}]),
     autoFocus: !isPhone,
+    onPickTemplate: () => { closeAddForm(); setTplSelInitialId(null); setTplSelOpen(true); },
     onClose: closeAddForm,
     // Socket task:new 가 먼저 도착했을 가능성 — 중복 방지
     // 추가한 업무가 우선순위·마감 순서 어디에 끼었는지 — 그 행으로 스크롤 + 잠깐 강조(정렬은 그대로)
@@ -3592,7 +3599,7 @@ const QTaskPage:React.FC=()=>{
           businessId={bizId}
           projectId={null}
           members={members.map(m=>({user_id:m.user_id,name:m.name}))}
-          onApplied={()=>{ /* socket task:new 가 자동 반영 */ }}
+          onApplied={(created)=>revealRow(created.map(c=>c.id)) /* 목록 반영은 socket task:new */}
           initialTemplateId={tplSelInitialId}
           onRefineWithAi={(seed)=>{ setTplSelOpen(false); setTplSelInitialId(null); setAiSeed(seed); setAiOpen(true); }}
         />

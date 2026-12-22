@@ -119,6 +119,8 @@ export interface TaskCreateFormProps {
   /** 고객이 이미 정해진 화면(Q sale 고객 패널·전체 프로필) — 만든 업무를 그 고객에 붙인다(tasks.client_id).
    *  칸을 만들지 않는다: 그 화면은 이미 "이 고객" 맥락 안이라 고르게 하면 틀릴 수만 있다. */
   fixedClientId?: number | null;
+  /** 주면 «템플릿으로 추가» 단추가 보인다 — 템플릿은 배정 업무로 만들어지므로 «요청하기» 에서는 숨긴다 */
+  onPickTemplate?: () => void;
   onClose: () => void;
   onCreated?: (task: TaskCreatedTask) => void;
 }
@@ -129,7 +131,7 @@ const TaskCreateForm: React.FC<TaskCreateFormProps> = ({
   createDefaults = null, initial = null, initialNonce = 0,
   draftKind, draftId = null,
   members: membersProp, projects: projectsProp, tagDict: tagDictProp, onTagDictAdd,
-  autoFocus = true, drawerTitle, submitLabel, onClose, onCreated,
+  autoFocus = true, drawerTitle, submitLabel, onPickTemplate, onClose, onCreated,
 }) => {
   const { t } = useTranslation('qtask');
   const { user } = useAuth();
@@ -475,6 +477,7 @@ const TaskCreateForm: React.FC<TaskCreateFormProps> = ({
             <SegmentedBtn type="button" data-testid="task-add-mode-request" $active={isRequest} aria-pressed={isRequest}
               onClick={() => switchMode('request')}>{t('add.modeRequest', '요청하기')}</SegmentedBtn>
           </SegmentedToggle>
+          {onPickTemplate && !isRequest && <TemplateBtn type="button" data-testid="task-add-from-template" onClick={onPickTemplate}>{t('add.fromTemplate', '템플릿으로 추가')}</TemplateBtn>}
         </ModeRow>
       )}
       <AddInput autoFocus={autoFocus} value={title} data-draft-kind={draftKind}
@@ -768,7 +771,8 @@ const InlineAddBox = styled.div`display:flex;flex-direction:column;gap:8px;margi
 const PanelAddForm = styled.div`display:flex;flex-direction:column;gap:10px;padding:0;background:transparent;border:none;`;
 const TitleHint = styled.div`display:flex;align-items:center;gap:6px;margin-top:-2px;font-size:0.75rem;line-height:1.4;color:#64748B;`;
 const TitleHintMark = styled.svg`width:14px;height:14px;flex-shrink:0;color:#F43F5E;`;
-const ModeRow = styled.div`display:flex;`;
+const ModeRow = styled.div`display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;`;
+const TemplateBtn = styled.button`height:32px;padding:0 12px;background:#F0FDFA;color:#0F766E;border:1px solid #14B8A6;border-radius:8px;font-size:0.75rem;font-weight:600;font-family:inherit;white-space:nowrap;cursor:pointer;transition:background 0.15s,color 0.15s;&:hover{background:#14B8A6;color:#FFF;}`;
 const AddOptRow = styled.div`display:flex;gap:8px;flex-wrap:wrap;align-items:flex-start;`;
 const DescEditorWrap = styled.div`background:#FFF;border:1px solid #E2E8F0;border-radius:8px;padding:0;overflow:hidden;&:focus-within{border-color:#14B8A6;}`;
 const AttachToggleRow = styled.div`display:flex;`;
