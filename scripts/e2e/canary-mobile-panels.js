@@ -320,7 +320,7 @@ async function run() {
         await b.goto(page, `/mail?thread=${MAIL_THREAD}`);
         await b.dismissBlockers(page);
         await sleep(1200);
-        const btn = await page.$('[data-testid="mail-reply-open"]');
+        const btn = await page.waitForSelector('[data-testid="mail-reply-open"]', { visible: true, timeout: 15000 }).catch(() => null);   // 메일 본문이 늦게 뜬 날 미측정이던 것(2026-12-22)
         if (!btn) { push(`${v.key} · ③ 픽스처`, false, `메일 ${MAIL_THREAD} 답장 버튼 없음 — 미측정`); }
         else {
           await btn.click(); await sleep(1400);

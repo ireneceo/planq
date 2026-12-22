@@ -54,6 +54,8 @@ async function run() {
       await tab.goto(`${BASE}${path}`, { waitUntil: 'domcontentloaded' });
       for (let i = 0; i < 40; i++) { if (await tab.$(CARD)) break; await b.sleep(500); }
       await b.sleep(2000);
+      // 시험 계정이 그날 자동 출근되면 뜨는 알림 — b.goto 와 같은 처리(여기는 새 탭이라 직접). 2026-12-23 서울 0시 뒤 세 폭 모두 가렸다
+      const attn = await tab.$('[data-testid="attn-auto-ok"]'); if (attn) { await attn.click().catch(() => null); await b.sleep(800); }
       return { ctx, page: tab };
     };
     const shot = (page, n) => (SHOTS ? page.screenshot({ path: `${SHOTS}/band-${n}.png` }) : null);
