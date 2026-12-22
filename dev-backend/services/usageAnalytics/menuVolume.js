@@ -10,6 +10,7 @@ const aiWork = require('./aiWork');
 const menuWork = require('./menuWork');
 const { excludedMap } = require('./report');
 const { isExcludedAction, menuOfAction, prefixOf } = require('../../config/menuActions');
+const { taskFlow } = require('./taskFlow');
 
 const q = (sql, replacements = {}) => sequelize.query(sql, { replacements, type: QueryTypes.SELECT });
 const LIVE_DAYS = 3; // 밤 크론이 최근 3일을 닫는다 — 그보다 안쪽만 그때 센다
@@ -45,8 +46,11 @@ async function menuVolume({ days = 30, businessId = null, includeExcluded = fals
     menu_work_from: init ? init.from : null,
     backfilled_until: init && init.backfilledAt ? new Date(init.backfilledAt).toISOString().slice(0, 10) : null,
     menu_tracking_from: MENU_TRACKING_FROM, live_from: null, recorded_days: 0, menus: [], other_prefixes: [], workspaces: [],
+    task_flow: null,
   };
   if (!ids.length) return out;
+  // 업무 흐름(2026-12-22) — tasks 를 그때 센다 · 건수만
+  out.task_flow = await taskFlow({ ids, since, until, today: until });
   // 기록된 날 수(«기록된 N일 기준») — 기록 시작 전 날은 0 이 아니라 «기록 전»
   const recFrom = init && init.from > since ? init.from : since;
   out.recorded_days = init ? Math.max(0, Math.round((Date.parse(until) - Date.parse(recFrom)) / 86400000) + 1) : 0;

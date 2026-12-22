@@ -3,7 +3,7 @@
 //
 // 시험 계정(ws 6 owner·member1·member2·client / admin) — dev-login 서명 코드.
 // 만드는 것은 전부 2030년 날짜(현재 숫자와 섞이지 않게) — 끝에 지운다. 시각을 넣어야 하는 사례는 서비스 함수를 직접 부른다(같은 함수를 라우트가 부른다).
-// 4차(메뉴별 사용량 · menu_work_daily) 검증 사례 = 여기 41~48 (설계 문서 «4차» 검증 사례).
+// 4차(메뉴별 사용량 · menu_work_daily) 검증 사례 = 여기 41~48 (설계 문서 «4차» 검증 사례) · 49 업무 흐름(2026-12-22).
 // 사용: node scripts/check-usage-stats.js [--control]   (--control = 양성 대조: 안내방·면제 제외를 뺀 계산이 숫자를 뒤집는지)
 require('dotenv').config({ quiet: true });
 const crypto = require('crypto');
@@ -444,6 +444,14 @@ async function main() {
   check('47 응답에 user_id·target_id·출근 시각·이름 칸 없음', !/"user_id"|"target_id"|"clock_in_at"|"work_total_sec"|"display_name"/.test(t47));
   const [s47b] = await api(tokAdmin, 'GET', '/api/admin/usage-stats/menus?business_id=abc');
   check('47 잘못된 워크스페이스 번호 400', s47b === 400, String(s47b));
+  // 49. 업무 흐름(2026-12-22) — tasks 직접 센 값과 같다 · 제목·사람 번호 없음
+  const tf = j47.data.task_flow || {};
+  const sinceUtc = new Date(Date.parse(`${j47.data.since}T00:00:00+09:00`));
+  const untilUtc = new Date(Date.parse(`${j47.data.until}T00:00:00+09:00`) + 86400000);
+  const [d49] = await sequelize.query(`SELECT SUM(created_at >= :s AND created_at < :u) c, SUM(created_at >= :s AND created_at < :u AND assignee_id IS NOT NULL AND assignee_id <> created_by) o,
+      SUM(status IS NULL OR status NOT IN ('completed','canceled')) op FROM tasks WHERE business_id = :b`, { replacements: { s: sinceUtc, u: untilUtc, b: WS }, type: QueryTypes.SELECT });
+  check('49 업무 흐름 = 직접 센 값(새 업무·맡김·열린 것)', tf.created === Number(d49.c || 0) && tf.to_others === Number(d49.o || 0) && tf.open_now === Number(d49.op || 0), `${JSON.stringify(tf)} vs ${JSON.stringify(d49)}`);
+  check('49 업무 흐름 칸 7개 · 숫자만', Object.keys(tf).length === 7 && Object.values(tf).every((v) => Number.isInteger(v)), JSON.stringify(tf));
   // 48. 탈퇴 연결 없음(사람 칸 없음) · 워크스페이스 정리·13개월 정리는 지운다
   await sequelize.query("INSERT INTO menu_work_daily (usage_date, business_id, menu_key, measure, by_kind, n) VALUES ('2011-01-01', :b, 'task', 'made', 'human', 1), ('2030-05-01', 999999999, 'task', 'made', 'human', 1)", { replacements: { b: WS } });
   await deleteWorkspaceUsage(999999999);

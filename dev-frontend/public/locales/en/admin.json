@@ -2088,7 +2088,20 @@
       "defDays": "Peak/day = the highest number of people using that menu on a single day (who they are is not stored). Level applies to one workspace over 30 days: 0 days = not used · 1–2 = tried · 3+ = used.",
       "defAtt": "Attendance — only counts person-days with a clock-in (pressed / auto or admin fix). Individual clock times, hours and lateness are not shown — they are the customer's employment records.",
       "defLive": "From {{from}} the nightly rollup has not run yet, so these are live counts (in progress).",
-      "otherHint": "Record types not in the dictionary — distinct items as far as the audit log still goes (30 days on Free). Anything that keeps showing should be mapped."
+      "otherHint": "Record types not in the dictionary — distinct items as far as the audit log still goes (30 days on Free). Anything that keeps showing should be mapped.",
+      "openedFrom": "The «Days opened» column (days a menu was actually opened) is recorded from {{from}} — the privacy policy update date — so it is empty before then.",
+      "flow": {
+        "title": "Task flow",
+        "hint": "Tasks between {{since}} and {{until}} (counts only · no names or titles)",
+        "created": "New tasks",
+        "to_others": "Assigned to someone else",
+        "requests": "Came in as requests",
+        "completed": "Completed",
+        "nowHint": "Right now (regardless of period)",
+        "open_now": "Open tasks",
+        "overdue_now": "Of those, overdue",
+        "unacked_now": "Requests not yet acknowledged"
+      }
     },
     "messenger": {
       "note": "Counts only messages actually sent on KakaoTalk/WhatsApp (skipped and failed excluded). Cost is estimated from the rate table; billing/trial notices and number verification are on us.",

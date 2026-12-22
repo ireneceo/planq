@@ -9,7 +9,7 @@ import EmptyState from '../../../components/Common/EmptyState';
 import PlanQSelect, { type PlanQSelectOption } from '../../../components/Common/PlanQSelect';
 import { apiFetch } from '../../../contexts/AuthContext';
 import { useVisibilityRefresh } from '../../../hooks/useVisibilityRefresh';
-import { Card, CardTitle, Dim, ErrLine, Head, HideNarrow, Hint, Key, Muted, NARROW, Note, Num, Row, SmallNum, Tag, TitleRow, n, excludedKey, scopeQs, type Scope } from './kit';
+import { Card, CardTitle, Dim, ErrLine, Head, HideNarrow, Hint, Key, Muted, NARROW, Note, Num, Row, SmallNum, Stat, StatLabel, StatNum, Stats, Tag, TitleRow, n, excludedKey, scopeQs, type Scope } from './kit';
 
 interface Made { human: number; ai: number; system: number; unsplit: number }
 interface Touched { human: number; ai: number }
@@ -18,10 +18,13 @@ interface MenuRow {
   max_people: number | null; opened_days: number | null; grade: 'none' | 'tried' | 'used' | null;
   daily: Array<{ date: string; human: number; ai: number; system: number }>;
 }
+interface TaskFlow { created: number; to_others: number; requests: number; completed: number; open_now: number; overdue_now: number; unacked_now: number }
+const FLOW_WINDOW = ['created', 'to_others', 'requests', 'completed'] as const;
+const FLOW_NOW = ['open_now', 'overdue_now', 'unacked_now'] as const;
 interface Data {
   days: number; since: string; until: string; business: { id: number; name: string | null; excluded: string | null } | null;
   menu_work_from: string | null; backfilled_until: string | null; menu_tracking_from: string; live_from: string | null; recorded_days: number;
-  menus: MenuRow[]; other_prefixes: Array<{ prefix: string; n: number }>; workspaces: Array<{ id: number; name: string | null; excluded: string | null }>;
+  menus: MenuRow[]; task_flow: TaskFlow | null; other_prefixes: Array<{ prefix: string; n: number }>; workspaces: Array<{ id: number; name: string | null; excluded: string | null }>;
 }
 
 const SPLIT = new Set(['task', 'talk', 'calendar', 'mail', 'attendance']); // 사람/AI/자동을 가를 수 있는 메뉴(나머지는 «구분 없음»)
@@ -104,6 +107,7 @@ export default function MenuVolumeTab({ days, scope }: { days: number; scope: Sc
   return (
     <>
       <Note>
+        {data?.menu_tracking_from && data.until < data.menu_tracking_from && <>{t('usageStats.menus.openedFrom', { from: data.menu_tracking_from })} </>}
         {data?.menu_work_from
           ? t('usageStats.menus.note', { from: data.menu_work_from, until: data.backfilled_until || data.menu_work_from, recorded: data.recorded_days })
           : t('usageStats.menus.noteNoData')}
@@ -154,6 +158,24 @@ export default function MenuVolumeTab({ days, scope }: { days: number; scope: Sc
           </div>
         )}
       </Card>
+
+      {data?.task_flow && (
+        <Card data-testid="us-task-flow">
+          <TitleRow><CardTitle>{t('usageStats.menus.flow.title')}{data.business && <Tag $tone="gray">{data.business.name || t('usageStats.unnamed', { id: data.business.id })}</Tag>}</CardTitle></TitleRow>
+          <Hint>{t('usageStats.menus.flow.hint', { since: data.since, until: data.until })}</Hint>
+          <Stats>
+            {FLOW_WINDOW.map((k) => (
+              <Stat key={k} data-testid={`us-flow-${k}`}><StatNum>{n(data.task_flow![k])}</StatNum><StatLabel>{t(`usageStats.menus.flow.${k}`)}</StatLabel></Stat>
+            ))}
+          </Stats>
+          <Hint>{t('usageStats.menus.flow.nowHint')}</Hint>
+          <Stats>
+            {FLOW_NOW.map((k) => (
+              <Stat key={k} data-testid={`us-flow-${k}`}><StatNum>{n(data.task_flow![k])}</StatNum><StatLabel>{t(`usageStats.menus.flow.${k}`)}</StatLabel></Stat>
+            ))}
+          </Stats>
+        </Card>
+      )}
 
       {data && data.menu_work_from && (
         <Card data-testid="us-menus-defs">
