@@ -264,7 +264,7 @@ const TodoList: React.FC<Props> = ({ items, hiddenCount = 0, loading, groupBy = 
                         제목이 잘렸다 — 목록에서 찾는 것은 결국 제목이라 한 줄을 통째로 준다.
                         워크스페이스 칩은 뺐다: 확인필요는 «지금 워크스페이스» 만 보인다(2026-09-10 범위 계약)라
                         모든 줄에 같은 이름이 붙을 뿐이었다. 초대 항목은 제목에 이미 워크스페이스 이름이 있다. */}
-                    <CardMeta data-testid="todo-card-meta">
+                    <CardMeta $wrap={!!it.context_line} data-testid="todo-card-meta">
                       {/* 카테고리로 묶으면(전체 탭) 우선순위 그룹 제목이 없다 → 카드가 스스로 말해야 한다.
                           여태 좌측 빨간 라인만 있어서 그 라인이 왜 있는지 알 수 없었다 (Irene). */}
                       {groupBy === 'category' && (
@@ -283,12 +283,13 @@ const TodoList: React.FC<Props> = ({ items, hiddenCount = 0, loading, groupBy = 
                           {t('todo.chatUnread', { count: it.count, defaultValue: '안 읽음 {{count}}건' })}
                         </CtxText>
                       )}
-                      {it.context && <CtxText>{it.context}</CtxText>}
+                      {it.context && !it.context_line && <CtxText>{it.context}</CtxText>}
                       {it.meta?.responsible_name && (
                         <CtxText data-testid="todo-mail-responsible">{t('todo.mailResponsible', { name: it.meta.responsible_name })}</CtxText>
                       )}
                     </CardMeta>
                     <Subject data-testid="todo-card-title">{it.subject}</Subject>
+                    {it.context && it.context_line && <CtxLine data-testid="todo-card-context-line">{it.context}</CtxLine>}
                   </CardBody>
                   <CardRight>
                     {it.inline === 'invite' ? (
@@ -461,7 +462,8 @@ const CardBody = styled.div`
 `;
 
 // 윗줄 — 할 일·마감·시각·사람. 줄바꿈하지 않는다(카드 높이가 데이터에 따라 흔들리지 않게) — 넘치면 사람·주소부터 줄인다.
-const CardMeta = styled.div`
+// 예외 $wrap = 이어지는 업무 줄(context_line): 할 일 칩이 길어 폰에서 마감 칩이 잘린다 → 칩을 다음 줄로 감고, 설명은 제목 아래 CtxLine 으로.
+const CardMeta = styled.div<{ $wrap?: boolean }>`
   display: flex;
   align-items: center;
   gap: 6px;
@@ -471,6 +473,7 @@ const CardMeta = styled.div`
   white-space: nowrap;
   overflow: hidden;
   min-width: 0;
+  ${p => p.$wrap && 'flex-wrap: wrap; row-gap: 4px; & > * { max-width: 100%; white-space: normal; }'}
 `;
 
 const Verb = styled.span`
@@ -529,6 +532,16 @@ const CtxText = styled.span`
   text-overflow: ellipsis;
   min-width: 0;
   flex: 0 1 auto;   /* 윗줄이 넘치면 사람·주소가 먼저 줄어든다(칩들은 flex-shrink:0) */
+`;
+
+// 이어지는 업무 안내 — 누가·어떤 업무·언제를 자르지 않고 다 보인다(줄 수 제한 없음 — 시작일이 맨 끝에 온다).
+const CtxLine = styled.div`
+  margin-top: 4px;
+  font-size: 0.75rem;
+  line-height: 1.45;
+  color: #64748B;
+  overflow-wrap: anywhere;
+  word-break: keep-all;
 `;
 
 // 발생 시점 chip — "방금 / 5분 전 / 어제 14:30" 식. hover 시 절대 시각 표시.

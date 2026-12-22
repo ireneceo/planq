@@ -131,6 +131,16 @@ async function runFix(browser, vp, ctx) {
     for (let i = 0; i < 20 && !(await inbox.evaluate((t) => document.body.innerText.includes(t), `카나리 ${tag} 끝나면`)); i++) await b.sleep(700);
     const hit = await inbox.evaluate((t) => { const el = [...document.querySelectorAll('*')].filter((e) => e.children.length === 0 && e.textContent.includes(t)).pop(); if (!el) return null; el.scrollIntoView({ block: 'center' }); const r = el.getBoundingClientRect(); const h = document.elementFromPoint(r.left + 5, r.top + r.height / 2); return { vis: !!h && (h === el || el.contains(h) || h.contains(el)), body: document.body.innerText.includes('시작 가능 — 앞 업무 끝남') }; }, `카나리 ${tag} 끝나면`);
     out(hit && hit.vis && hit.body, `${tag} 다음 담당 확인할 일에 «시작 가능» ${JSON.stringify(hit)}`);
+    // 안내가 잘리지 않는다(12-22 폰에서 «누가 · 업무 · 시작일» 과 마감 딱지 끝이 잘렸다)
+    const cut = await inbox.evaluate((t) => {
+      const title = [...document.querySelectorAll('[data-testid=todo-card-title]')].find((e) => e.textContent.includes(t)); if (!title) return null;
+      const line = title.parentElement.querySelector('[data-testid=todo-card-context-line]'); const meta = title.parentElement.querySelector('[data-testid=todo-card-meta]');
+      if (!line || !meta) return { line: !!line };
+      const rg = document.createRange(); rg.selectNodeContents(line); const last = [...rg.getClientRects()].pop();
+      const h = document.elementFromPoint(last.right - 3, last.top + last.height / 2); const mr = meta.getBoundingClientRect();
+      return { line: true, end: !!h && line.contains(h), chips: [...meta.children].every((c) => { const r = c.getBoundingClientRect(); return r.right <= mr.right + 1 && r.bottom <= mr.bottom + 1; }), text: line.textContent };
+    }, `카나리 ${tag} 끝나면`);
+    out(cut && cut.line && cut.end && cut.chips, `${tag} 안내 끝·칩이 잘리지 않음 ${JSON.stringify(cut)}`);
     await shot(inbox, `inbox-${tag}`);
     await inbox.close();
   } finally {

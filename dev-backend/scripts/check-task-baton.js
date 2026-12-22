@@ -219,6 +219,7 @@ const chip = async (tok, id) => { const [, j] = await api(tok, 'GET', `/api/task
   await sleep(600);
   td = await todoOf(m1.tok, R1);
   check('시작일 3일 안 → 앞 담당 확인할 일 «다음 사람이 기다려요»', td.length === 1 && td[0].verb === 'baton_next_waiting' && td[0].context.includes('R2') && td[0].context.includes(day(2).slice(5).replace('-', '/')), td);
+  check('이어지는 업무 안내는 제목 아래 줄로(context_line)', td.length === 1 && td[0].context_line === true, td);
   check('잠김 딱지에 앞 업무 이름', ((await detail(m2.tok, R2)).baton_blocker || {}).id === R1, (await detail(m2.tok, R2)).baton_blocker);
   await setStatus(m2.tok, R2, 'in_progress'); await sleep(500);
   let sl = await slipOf(m2.tok, R2);

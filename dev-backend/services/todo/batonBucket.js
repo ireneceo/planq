@@ -34,7 +34,8 @@ async function collectBaton(businessId, userId, lang, items, { dueOf }) {
   const scope = await getUserScope(userId, businessId);
   const { whoName, lastDonePrev } = require('../taskBaton/events');
   const itemOf = (id) => items.find((it) => it.drawer && it.drawer.kind === 'task' && Number(it.drawer.id) === Number(id));
-  const addNote = (it, text) => { it.context = it.context ? `${it.context} · ${text}` : text; };
+  // context_line — 이 안내는 «누가 · 어떤 업무 · 언제» 가 전부라 윗줄에서 잘리면 뜻이 없다 → 화면이 제목 아래 줄로 다 보여 준다(2026-12-22)
+  const addNote = (it, text) => { it.context = it.context ? `${it.context} · ${text}` : text; it.context_line = true; };
   const out = [];
   const mySet = new Set(myIds);
 
@@ -56,7 +57,7 @@ async function collectBaton(businessId, userId, lang, items, { dueOf }) {
       id: `task-${t.id}-baton_ready`, stage: null, type: 'task', verb: 'baton_ready',
       priority: due && due < new Date() ? 'urgent' : 'today',
       subject: t.title,
-      context: see ? T(lang, `앞 업무 «${prev.title}»${who ? `(${who})` : ''} 끝남`, `Previous task "${prev.title}"${who ? ` (${who})` : ''} is finished`) : T(lang, '앞 업무 끝남', 'Previous task is finished'),
+      context: see ? T(lang, `앞 업무 «${prev.title}»${who ? `(${who})` : ''} 끝남`, `Previous task "${prev.title}"${who ? ` (${who})` : ''} is finished`) : T(lang, '앞 업무 끝남', 'Previous task is finished'), context_line: true,
       dueAt: due ? due.toISOString() : null, createdAt: safeToIso(openedAt.get(t.id)),
       actor: who ? { name: who } : null, drawer: { kind: 'task', id: t.id },
     });
@@ -91,7 +92,7 @@ async function collectBaton(businessId, userId, lang, items, { dueOf }) {
       out.push({
         id: `task-${p.id}-baton_next_waiting`, stage: null, type: 'task', verb: 'baton_next_waiting',
         priority: day <= today || (due && due < new Date()) ? 'urgent' : 'today',
-        subject: p.title, context: text,
+        subject: p.title, context: text, context_line: true,
         dueAt: due ? due.toISOString() : null, createdAt: null,
         actor: see && who ? { name: who } : null, drawer: { kind: 'task', id: p.id },
       });
