@@ -153,6 +153,7 @@ async function run() {
       await page.evaluate(() => { try { localStorage.removeItem('planq.attn.autoSeen'); } catch { /* private */ } });
       // 업무 상세(우측 패널)를 연 채로 — 신고 상황 그대로
       await b.goto(page, `/tasks?task=${TASK_ID}`, { keepAttnNotice: true });
+      await page.waitForSelector('[role="dialog"][aria-modal="true"]', { visible: true, timeout: 12000 }).catch(() => null);   // 느린 밤에는 2.5초로 모자랐다(2026-12-22). 안 뜨면 종전대로 실패
       await b.sleep(2500);
       if (vp.openSidebar) {
         await page.evaluate(() => {

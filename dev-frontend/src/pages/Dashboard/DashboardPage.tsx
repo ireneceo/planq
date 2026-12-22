@@ -203,9 +203,9 @@ const DashboardPage: React.FC = () => {
             return (
               <Row key={item.id} $clickable={clickable} onClick={open} {...(clickable ? rowKeys(open) : {})}>
                 <TypeBadge $priority={pri}><TypeIcon type={item.type} /></TypeBadge>
-                <RowMain>
+                <RowMain $wrap={!!item.context_line}>
                   <RowTitle>{item.subject}</RowTitle>
-                  <RowMeta>
+                  <RowMeta $wrap={!!item.context_line} data-testid="dashboard-todo-meta">
                     {t(`todo.verb.${item.verb}`, item.verb)}
                     {item.stage === 'external_review' && ` · ${t('todo.stage.external_review', '외부컨펌중')}`}
                     {item.context && ` · ${item.context}`}

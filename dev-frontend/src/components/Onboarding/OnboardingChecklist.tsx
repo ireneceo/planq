@@ -126,6 +126,8 @@ const OnboardingChecklist: React.FC<Props> = ({ businessId, variant = 'dashboard
   }, [businessId]);
 
   useEffect(() => { void load(); }, [load]);
+  // 카드가 늦게 끼어들어 아래 내용을 민다 — 그 사이 누른 입력 칸이 키보드 뒤로 가면 다시 보이게(main.tsx 가 받는다).
+  useEffect(() => { if (state) window.dispatchEvent(new Event('planq:content-shift')); }, [state]);
   // 다른 탭에서 연결을 마치고 돌아오면 그 줄이 켜져 있어야 한다.
   useVisibilityRefresh(load);
 

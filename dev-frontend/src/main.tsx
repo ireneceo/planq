@@ -438,6 +438,8 @@ if (typeof window !== 'undefined' && window.visualViewport) {
   document.addEventListener('selectionchange', trackCaret);
   document.addEventListener('input', trackCaret, true);
 
+  // 늦게 온 카드가 입력 칸 위에 끼어들어 칸을 키보드 뒤로 밀었을 때 — 그 카드가 이 신호를 보낸다(2026-12-22 설정 «시작 안내» 391px).
+  window.addEventListener('planq:content-shift', settleAfterResize);
   window.addEventListener('focusin', () => { crampedRetries = 0; requestAnimationFrame(update); syncCompose(); ensureFocusedVisible(); });
   window.addEventListener('focusout', () => requestAnimationFrame(() => { update(); syncCompose(); }));
 }

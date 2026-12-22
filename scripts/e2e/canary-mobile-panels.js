@@ -31,6 +31,8 @@ const drawerOpen = (page) => page.evaluate(() => !!document.querySelector('[data
 async function openInboxTask(page) {
   await b.goto(page, '/inbox');
   await b.dismissBlockers(page);
+  // ★ 2026-12-22 — 목록이 그려지기 전에 눌러 12-17 밤부터 «픽스처 — 미측정» 이었다. 누를 카드가 생길 때까지 기다린다(없으면 종전대로 실패)
+  await page.waitForFunction(() => Array.from(document.querySelectorAll('[role="button"][tabindex="0"]')).some((e) => /승인 대기|확인 요청|요청/.test(e.innerText) && !/답장/.test(e.innerText)), { timeout: 15000 }).catch(() => null);
   const ok = await page.evaluate(() => {
     const t = Array.from(document.querySelectorAll('[role="button"][tabindex="0"]')).find((e) => /승인 대기|확인 요청|요청/.test(e.innerText) && !/답장/.test(e.innerText));
     if (!t) return false; t.click(); return true;
@@ -169,7 +171,7 @@ async function run() {
               await b.goto(page, '/mail'); await sleep(1200);
               await b.goto(page, '/tasks'); await b.dismissBlockers(page); await sleep(1200);
               if (await drawerOpen(page)) { await page.keyboard.press('Escape'); await sleep(800); }
-              const a2 = await clickRow(0); await sleep(1500);
+              await page.waitForSelector('[data-task-row]', { visible: true, timeout: 10000 }).catch(() => null); const a2 = await clickRow(0); await sleep(1500);
               const q1 = await page.evaluate(() => location.search);
               const tl = await tabsInfo();
               const me = tl.find((x) => x.sel); const other = tl.find((x) => !x.sel);
@@ -205,7 +207,7 @@ async function run() {
               await b.goto(page, '/mail'); await sleep(1200);
               await b.goto(page, '/tasks'); await b.dismissBlockers(page); await sleep(1200);
               if (await drawerOpen(page)) { await page.keyboard.press('Escape'); await sleep(800); }
-              const a3 = await clickRow(0); await sleep(1500);
+              await page.waitForSelector('[data-task-row]', { visible: true, timeout: 10000 }).catch(() => null); const a3 = await clickRow(0); await sleep(1500);
               const p1 = await page.evaluate(() => location.search);
               const tl2 = await tabsInfo2();
               const me2 = tl2.find((x) => x.sel); const other2 = tl2.find((x) => !x.sel);
@@ -243,12 +245,12 @@ async function run() {
               await b.goto(page, '/dashboard');
               await b.goto(page, '/tasks'); await b.dismissBlockers(page); await sleep(1200);
               if (await drawerOpen(page)) { await page.keyboard.press('Escape'); await sleep(800); }
-              const tabBtn = await page.$('[data-testid="qtask-tab-all"]');
+              const tabBtn = await page.waitForSelector('[data-testid="qtask-tab-all"]', { visible: true, timeout: 10000 }).catch(() => null);
               if (!tabBtn) { push(`${v.key} · ①f 픽스처`, false, '전체 업무 탭 버튼 없음 — 미측정'); }
               else {
                 await tabBtn.click(); await sleep(1500);
                 const g0 = await page.evaluate(() => location.search);
-                const a4 = await clickRow(0); await sleep(1500);
+                await page.waitForSelector('[data-task-row]', { visible: true, timeout: 10000 }).catch(() => null); const a4 = await clickRow(0); await sleep(1500);
                 const g1 = await page.evaluate(() => location.search);
                 if (!a4 || !/task=/.test(g1)) { push(`${v.key} · ①f 픽스처`, false, `업무 못 엶 ${g0} → ${g1} — 미측정`); }
                 else {
@@ -369,6 +371,8 @@ async function run() {
       // ── ④ Q file 선택 모드 — 고르기 전에도 [전체 선택] ──
       await b.goto(page, '/files');
       await b.dismissBlockers(page);
+      // 파일이 그려진 뒤에 고른다 — 뼈대(로딩) 상태에서 눌러 «0개 선택됨» 으로 빨갰다(2026-12-22). 끝내 없으면 종전대로 실패
+      await page.waitForSelector('[data-testid="file-card"], [data-testid^="docs-file-move-"]', { timeout: 15000 }).catch(() => null);
       await sleep(1200);
       const entered = await page.evaluate(() => {
         const x = Array.from(document.querySelectorAll('button')).find((e) => /^(선택|Select)$/.test(e.innerText.trim()));

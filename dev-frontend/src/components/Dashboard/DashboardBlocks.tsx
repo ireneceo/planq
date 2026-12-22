@@ -41,16 +41,21 @@ export const Row = styled.div<{ $clickable?: boolean }>`
   ${(p) => p.$clickable && 'cursor: pointer; &:hover { background: #F8FAFC; }'}
   &:focus-visible { outline: none; background: #F0FDFA; }
 `;
-export const RowMain = styled.div`flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 8px;
+/** $wrap = 이어지는 업무 안내(context_line) — 누가·어떤 업무·언제를 자르지 않게 제목 아래 줄에 다 보인다(확인 필요 목록과 같은 뜻 · 2026-12-22) */
+export const RowMain = styled.div<{ $wrap?: boolean }>`flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 8px;
   @media (max-width: 640px) { flex-direction: column; align-items: stretch; gap: 2px; }
+  ${(p) => p.$wrap && 'flex-direction: column; align-items: stretch; gap: 2px;'}
 `;
 export const RowTitle = styled.span`
   ${listRowTitleCss} color: #0F172A; min-width: 0; flex: 0 1 auto;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 `;
-export const RowMeta = styled.span`
+export const RowMeta = styled.span<{ $wrap?: boolean }>`
   font-size: 0.6875rem; color: #64748B; min-width: 0; flex: 1 1 0;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  /* 폰은 세로로 쌓인다 — flex-basis 0 이면 높이가 0 이 되어 글이 아예 안 보인다(2026-12-22 실측 0px) */
+  @media (max-width: 640px) { flex: 0 0 auto; }
+  ${(p) => p.$wrap && 'flex: 0 0 auto; white-space: normal; overflow-wrap: anywhere; word-break: keep-all; line-height: 1.45;'}
 `;
 export const RowSide = styled.span<{ $tone?: 'danger' | 'warn' | 'muted' }>`
   margin-left: auto; flex-shrink: 0; font-size: 0.6875rem; font-weight: 600; font-variant-numeric: tabular-nums;

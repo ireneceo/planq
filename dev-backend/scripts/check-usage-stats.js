@@ -432,10 +432,13 @@ async function main() {
   check('45 근태 human 1 · system 2 · 쓴 사람 1 · 손댄 것 없음', d45['made.human'] === 1 && d45['made.system'] === 2 && d45['people.human'] === 1
     && !Object.keys(d45).some((k) => k.startsWith('touched')), JSON.stringify(d45));
   // 46. dev 전체 대조 — 닫힌 날 업무·대화·일정·보낸 메일 «만든 것» 합 = ai_work_daily 같은 날 합
-  const s46 = await q(`SELECT (SELECT COALESCE(SUM(n),0) FROM menu_work_daily WHERE measure = 'made' AND usage_date < '2030-01-01'
+  //   데모 워크스페이스(onmuni-demo)는 뺀다 — 도움말 그림을 찍을 때마다(매일 · scripts/wiki-shots.js --seed) 자료를 «지난 날짜» 로 다시 심어
+  //   두 집계가 닫힌 시각이 다르면 어긋난다(2026-12-22 실측 15건 전부 이곳). 제품에서는 지난 날짜 자료가 새로 생기지 않는다.
+  const [demo46] = await q("SELECT id FROM businesses WHERE slug = 'onmuni-demo'"); const x46 = demo46 ? demo46.id : 0;
+  const s46 = await q(`SELECT (SELECT COALESCE(SUM(n),0) FROM menu_work_daily WHERE measure = 'made' AND usage_date < '2030-01-01' AND business_id <> :x46
       AND (menu_key IN ('task','talk','calendar') OR (menu_key = 'mail' AND by_kind IN ('human','ai')))) m,
-    (SELECT COALESCE(SUM(a.n),0) FROM ai_work_daily a WHERE a.usage_date < '2030-01-01' AND EXISTS (SELECT 1 FROM usage_rollup_days r
-      WHERE r.rollup = 'menu_work' AND r.usage_date = a.usage_date AND r.business_id = a.business_id)) w`);
+    (SELECT COALESCE(SUM(a.n),0) FROM ai_work_daily a WHERE a.usage_date < '2030-01-01' AND a.business_id <> :x46 AND EXISTS (SELECT 1 FROM usage_rollup_days r
+      WHERE r.rollup = 'menu_work' AND r.usage_date = a.usage_date AND r.business_id = a.business_id)) w`, { x46 });
   check('46 dev 닫힌 날 네 영역 만든 것 합 = ai_work_daily 합', Number(s46[0].m) === Number(s46[0].w) && Number(s46[0].m) > 0, `${s46[0].m} vs ${s46[0].w}`);
   // 47. 관리자 문 · 응답에 사람·대상 번호·근태 시각 없음
   const [s47o] = await api(tokOwner, 'GET', '/api/admin/usage-stats/menus');
