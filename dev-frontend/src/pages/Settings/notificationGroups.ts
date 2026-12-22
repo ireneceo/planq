@@ -4,7 +4,7 @@
 //   (워크스페이스 공지·PlanQ 가 보내는 것 묶음은 알림 종류가 생기는 2단계에서 더한다)
 const GROUPS: Array<{ id: string; kinds: string[] }> = [
   { id: 'conversations', kinds: ['message', 'mention', 'comment_mention', 'doc_comment', 'doc_editor'] },
-  { id: 'work', kinds: ['task', 'event', 'invite', 'signature', 'invoice', 'tax_invoice', 'sale', 'leave', 'survey', 'payroll', 'share_expiry'] },
+  { id: 'work', kinds: ['task', 'event', 'invite', 'signature', 'invoice', 'tax_invoice', 'sale', 'leave', 'attendance', 'survey', 'payroll', 'share_expiry'] },
   { id: 'mail', kinds: ['mail', 'mail_followup', 'push_fallback'] },
   { id: 'digests', kinds: ['daily_brief'] },
 ];

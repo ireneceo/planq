@@ -61,6 +61,7 @@ User.init({
   // #208 — 업무를 시작하면 출근도 같이 찍는다. 출근 도장을 따로 누르게 하면
   //   유연근무에서 자꾸 잊고, "어제 출근이 없다" 는 정정 요청만 늘어난다.
   attendance_prompt_on: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: true, comment: '그날 첫 진입 때 «출근하셨어요?» 묻기 (docs/ATTENDANCE_CHECKIN_PROMPT_DESIGN.md)' },
+  attendance_auto_office: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false, comment: '사무실 네트워크에서 앱을 열면 자동 출근 (docs/ATTENDANCE_ARRIVAL_DESIGN.md)' },
   auto_clock_in_on_focus: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: true, comment: '업무 시작 시 자동 출근 (#208)' },
   focus_prompt_last_dismissed_date: { type: DataTypes.DATEONLY, allowNull: true, comment: '"오늘 다시 보지 않기" 누른 날짜' },
   username: {

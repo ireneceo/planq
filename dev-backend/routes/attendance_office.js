@@ -54,7 +54,7 @@ router.put('/office-settings', authenticateToken, officeLimiter, async (req, res
   try {
     const businessId = bizOf(req);
     if (!(await managerScope(req, res, businessId))) return;
-    const s = await O.setSettings({ businessId, actorUserId: req.user.id, mode: req.body.mode, scope: req.body.scope });
+    const s = await O.setSettings({ businessId, actorUserId: req.user.id, mode: req.body.mode, scope: req.body.scope, arrival: req.body.arrival });
     signal(businessId);
     return successResponse(res, s);
   } catch (err) { return sendErr(res, next, err); }

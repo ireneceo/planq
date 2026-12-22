@@ -60,6 +60,20 @@ router.delete('/token', authenticateToken, async (req, res, next) => {
   } catch (err) { next(err); }
 });
 
+// 위젯을 놓은 적이 있나 — 아이폰 «위젯 놓기» 안내 카드가 뜰지(본인 것만). arrival = 도착 알림을 켠 워크스페이스인가(문구)
+router.get('/used', authenticateToken, async (req, res, next) => {
+  try {
+    const businessId = Number(req.query.business_id);
+    if (!Number.isInteger(businessId) || businessId <= 0) return errorResponse(res, 'business_id_required', 400);
+    if (!(await require('../services/userDismissals').isMember(req.user.id, businessId))) return errorResponse(res, 'forbidden', 403);
+    const { WidgetToken } = require('../models');
+    const { Op } = require('sequelize');
+    const used = await WidgetToken.count({ where: { user_id: req.user.id, last_used_at: { [Op.ne]: null } } });
+    const { office } = await require('../services/attendanceOffice').todayView(businessId, req.user.id);
+    return successResponse(res, { used: used > 0, arrival: !!office.arrival });
+  } catch (err) { return next(err); }
+});
+
 /** 위젯 열쇠 판정 — 이 라우터 안에서만 쓴다. */
 async function widgetAuth(req, res, next) {
   try {
@@ -146,6 +160,11 @@ router.get('/summary', widgetAuth, summaryLimiter, async (req, res, next) => {
       .filter((t) => inTodaySet(t, today, userId, tz, false))
       .sort((a, b) => (dueKey(a) < dueKey(b) ? -1 : dueKey(a) > dueKey(b) ? 1 : 0));
 
+    // 사무실 도착 알림(docs/ATTENDANCE_ARRIVAL_DESIGN.md) — 앱이 잠겨 있어도 오는 유일한 신호. 하루 한 번 본인 알림뿐이고 출근은 찍지 않는다.
+    //   기다리지 않는다 · 실패해도 요약은 그대로 · 응답 모양 불변.
+    void require('../services/attendanceArrival').onWidgetSignal({
+      businessId, userId, ip: require('../services/attendanceOffice').requestIp(req),
+    });
     return successResponse(res, {
       business: { id: business.id, name: business.name },
       generated_at: new Date(),

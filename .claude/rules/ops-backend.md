@@ -47,3 +47,5 @@ paths:
    멱등 `daily_brief_sends` UNIQUE 선점 후 발송(at-most-once). 스위치 = 확인 필요 «오늘 리뷰» 머리 «매일 아침 알림 받기» = 설정 매트릭스 «매일 아침 요약» 줄(같은 값).
 
 18. **Cue 가 맡긴 업무를 진행하지 못하면 알린다 — 실행기 한 곳 (2026-12-20 · D67 · Fable 설계 `docs/CUE_TASK_STALL_NOTICE_DESIGN.md`)** — `services/cue_task_executor.js` 의 진행 못 함 종료 지점은 전부 `services/cueTaskNotice.reportStall` 을 부른다(새 종료 지점을 만들면 같이). 사유 코드 → 묶음 표 `GROUPS` 한 곳(목록 밖 = temporary) · 내부 받는 사람만 · 종·푸시(메일·재알림 없음) · 감사 `cue.stall_notified` 로 24시간 중복 막기 · [다시 실행]은 silent. 패널 `buildCueMeta.last_event` 는 `reason_code`(화이트리스트)·`group` 만 — 감사 원문을 응답에 싣지 않는다. 회귀 `node dev-backend/scripts/check-cue-stall-notice.js`(27 · 알림 호출 끈 대조군 FAIL 5).
+
+19. **근태 알림 `attendance` — 묻기만 한다 (2026-12-22 · D79 · `docs/ATTENDANCE_ARRIVAL_DESIGN.md`)** — 도착·퇴근 각각 (사람 × 워크스페이스)당 하루 1번, 종·푸시만. 신호는 위젯 요약 하나 — **숨은 탭의 /today 로 푸시하지 않는다**(켜 둔 사무실 PC). 자동 출근은 `visible=1&active=1`(방금 손댄 화면)만 · 자동 퇴근은 만들지 않는다. 원 IP 저장 0. 회귀 `node dev-backend/scripts/check-attendance-arrival.js`.

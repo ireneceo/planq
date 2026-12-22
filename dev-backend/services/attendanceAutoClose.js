@@ -1,4 +1,4 @@
-// cronalive-exempt: 열린 집중·출근 기록을 닫는 정리뿐 — 발송·외부 호출·LLM 없음
+// cronalive-exempt: 닫는 정리는 지운 워크스페이스도 닫아야 한다 · 여기서 부르는 «퇴근하셨어요?» 발송은 attendanceArrival.askLeave 가 workspaceAlive.filterAliveRows 로 거른다
 // 미퇴근 자동 마감 (#208) — docs/ATTENDANCE_LEAVE_DESIGN.md §4.3
 //
 // 퇴근을 안 누르고 그냥 집에 가는 일은 반드시 생긴다. 그대로 두면 '근무중' 이 며칠씩 이어지고
@@ -133,6 +133,9 @@ async function runAttendanceAutoClose() {
     await require('./attendancePrompt').purgeOldActivity().catch((e) => console.warn('[attendanceAutoClose] purge', e.message));
     // 사무실 주소 바뀜 제안 재료(해시) 14일 · 지난 «아니에요» 정리(docs/ATTENDANCE_OFFICE_NETWORK_DESIGN.md §7 — 새 cron 없음)
     await require('./attendanceOffice').purgeOld().catch((e) => console.warn('[attendanceAutoClose] office purge', e.message));
+    // «퇴근하셨어요?» — 근무 시간대가 끝났는데 아직 근무 중인 사람에게 하루 한 번(docs/ATTENDANCE_ARRIVAL_DESIGN.md — 새 cron 없음)
+    const asked = await require('./attendanceArrival').askLeave().catch((e) => { console.warn('[attendanceAutoClose] ask leave', e.message); return 0; });
+    if (asked) console.log(`[attendanceAutoClose] ask_leave=${asked}`);
     if (closed || focusStopped || splitCount) console.log(`[attendanceAutoClose] closed=${closed} midnight_split=${splitCount} focus_day_end=${focusStopped}`);
     return { closed, split: splitCount, focusStopped };
   } catch (err) {

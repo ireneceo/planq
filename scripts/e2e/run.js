@@ -220,6 +220,7 @@ const SUITES = {
   mobilesweep: () => require('./canary-mobile-sweep'),
   teampresence: () => require('./canary-team-presence'),   // #429 동료 오늘 상태 — 고객 403·3폭·실시간
   attntracking: () => require('./canary-attn-tracking'),   // 멤버별 «출퇴근 안 함» — 설정 스위치·확인창·멤버 화면 3폭(2026-11-24)
+  attnswitchlabel: () => require('./canary-attn-switch-label'),   // 내 근태 스위치 3줄 — 글자를 눌러도 저장까지 되는가(2026-12-22)
   attnpromptroles: () => require('./canary-attn-prompt-roles'),   // 출근 묻기 창 역할별 — 대표 나만 끄기·설정 / 멤버 없음 / 플랫폼 관리 화면 없음(2026-12-07)
   candmerge: () => require('./canary-candidate-merge'),   // 업무 후보 합치기 — 체크·바·창·제안 띠·합친 뒤 DB (2026-12-07)
   chatfileextract: () => require('./canary-chat-file-extract'),   // 대화 내보내기 파일 «업무 찾기» 칸·창 3폭 · 대화 아닌 파일 대조군 (2026-12-17 · LLM 안 부름)

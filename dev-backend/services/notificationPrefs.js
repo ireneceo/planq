@@ -14,7 +14,7 @@ const isOptInChannel = (ch) => OPT_IN_CHANNELS.includes(ch);
 // ★ 종류별로 «있는 칸» 을 좁힌다 (2026-12-14 · docs/DAILY_BRIEF_DESIGN.md §3) — 여기 없는 종류는 모든 칸.
 //   매일 아침 요약은 종·푸시만: 메일은 «행 없음 = 켜짐» 이라 칸을 두면 기본 꺼짐을 지킬 수 없다(시드 행이 샌다).
 //   매트릭스(false + unsupported) · PUT 거절 · 모두 켜기 건너뜀 · isAllowed 거짓 — 네 곳이 이 표 하나를 본다.
-const KIND_CHANNELS = { daily_brief: ['inbox', 'push'] };
+const KIND_CHANNELS = { daily_brief: ['inbox', 'push'], attendance: ['inbox', 'push'] };
 const kindSupportsChannel = (kind, ch) => !KIND_CHANNELS[kind] || KIND_CHANNELS[kind].includes(ch);
 function unsupportedMap() {
   const out = {};

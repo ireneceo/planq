@@ -33,6 +33,7 @@ Notification.init({
       'doc_editor',       // 2026-10-23 문서 공동 편집자로 지정됨 (끝에 append — migrate-post-editors)
       'mail_followup',    // 2026-11-30 보낸 메일에 답장 없음 (끝에 append — migrate-mail-followup-pref)
       'daily_brief',      // 2026-12-14 매일 아침 요약 (끝에 append — migrate-daily-brief)
+      'attendance',       // 2026-12-22 사무실 도착 · 퇴근 묻기 (끝에 append — migrate-attendance-arrival)
     ),
     allowNull: false,
   },

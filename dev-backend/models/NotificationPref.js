@@ -38,6 +38,7 @@ const NOTIFICATION_EVENT_KINDS = [
   'doc_editor',       // 2026-10-23 문서 공동 편집자로 지정됨 (끝에 append — migrate-post-editors)
   'mail_followup',    // 2026-11-30 보낸 메일에 답장 없음 — 새 메일('mail')과 따로 끈다 (끝에 append — migrate-mail-followup-pref)
   'daily_brief',      // 2026-12-14 매일 아침 요약(오늘 업무·확인 필요·새 정기업무) — 종·푸시만 (끝에 append — migrate-daily-brief · docs/DAILY_BRIEF_DESIGN.md)
+  'attendance',       // 2026-12-22 사무실 도착 알림 · «퇴근하셨어요?» — 종·푸시만 (끝에 append — migrate-attendance-arrival)
 ];
 
 class NotificationPref extends Model {}

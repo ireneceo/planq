@@ -17,6 +17,8 @@ const {
 const { dateStrInTz, ymd, addDaysStr, startOfDayInTz } = require('../utils/datetime');
 
 // 라우트가 아닌 경로(cron·Focus 연동)에서도 broadcast 해야 한다 — taskTransition 과 같은 방식.
+/** 시스템이 본인 대신 찍은 출근 — 알림 창·30분 되돌리기를 같이 쓴다(업무 시작 · 사무실에서 앱 열기). */
+const AUTO_IN_SOURCES = ['auto_focus', 'auto_office'];
 function getIO() { return global.__planqIo || null; }
 
 async function workspaceTz(businessId) {
@@ -188,7 +190,7 @@ async function clockIn({ businessId, userId, actorUserId, source = 'user', at = 
   const workDate = await todayFor(businessId, at);
   // 사무실 네트워크 판정 — 사람이 낸 출근(버튼·묻는 창·업무 시작)만. 주소는 요청 문맥에서 이 사람 것일 때만 얻는다.
   //   판정이 실패해도 출근은 그대로(부가 기능이 본 기능을 죽이지 않는다).
-  if (place === undefined && (source === 'user' || source === 'auto_focus')) {
+  if (place === undefined && (source === 'user' || AUTO_IN_SOURCES.includes(source))) {
     place = await OFFICE().judgeCurrent({ businessId, userId, kind: 'in' }).catch((e) => { console.warn('[attendance office judge]', e.message); return null; });
   }
   const t = await sequelize.transaction();
@@ -210,6 +212,7 @@ async function clockIn({ businessId, userId, actorUserId, source = 'user', at = 
     if (place && place.place === 'outside') await OFFICE().recordSighting({ businessId, userId, workDate, cidr: place._cidr });
     await audit({ action: 'attendance.clock_in', day, actorUserId, newValue: { work_date: workDate, source, ...(place ? { place: place.place } : {}) } });
     broadcast(day);
+    void require('./attendanceArrival').settle({ businessId, userId, what: 'arrival' });   // «도착하셨나요?» 알림 읽음
     return day;
   } catch (err) { await t.rollback(); throw err; }
 }
@@ -270,6 +273,7 @@ async function clockOut({ businessId, userId, actorUserId, source = 'user', at =
     await day.reload();
     await audit({ action: 'attendance.clock_out', day, actorUserId, newValue: { source, at } });
     broadcast(day);
+    void require('./attendanceArrival').settle({ businessId, userId, what: 'leave' });   // «퇴근하셨어요?» 알림 읽음
     // 연동 B — 퇴근했으면 켜져 있던 몰입 세션도 닫는다. 안 닫으면 밤새 켜진 세션이
     //   다음 날 업무시간으로 잡힌다.
     // ★ 자동 마감(cron)은 **그 날에 시작한 세션만** 끊는다(2026-10-22 Fable 자정 분할 판정).
@@ -558,7 +562,7 @@ async function autoClockInNotice(day) {
     });
     if (!events.length) return null;
     const last = events[events.length - 1];
-    if (last.kind !== 'clock_in' || last.source !== 'auto_focus') return null;
+    if (last.kind !== 'clock_in' || !AUTO_IN_SOURCES.includes(last.source)) return null;
     const age = Date.now() - new Date(last.at).getTime();
     // ★ 2026-09-07 — **되돌릴 수 있는 동안만 묻는다.**
     //   여태 이 판정에 시간 제한이 없어서, 자동 출근 하나가 그날 마지막 이벤트로 남아 있는 한
@@ -570,7 +574,7 @@ async function autoClockInNotice(day) {
     //   근태 페이지 타임라인의 '자동 출근'(source=auto_focus)이 계속 들고 있다.
     if (age > AUTO_UNDO_WINDOW_MS) return null;
     return {
-      source: 'auto_focus',
+      source: last.source,
       at: last.at,
       // 되돌리기는 **자동 출근 하나뿐일 때**만. 사용자가 휴게·퇴근을 눌렀다면 그건 되돌리기가 아니다.
       can_undo: events.length === 1 && age <= AUTO_UNDO_WINDOW_MS,
@@ -595,7 +599,7 @@ async function undoAutoClockIn({ businessId, userId }) {
   const notice = await autoClockInNotice(day);
   if (!notice || !notice.can_undo) throw new AttendanceError('cannot_undo');
 
-  const snapshot = { work_date: ymd(day.work_date), clock_in_at: day.clock_in_at, source: 'auto_focus' };
+  const snapshot = { work_date: ymd(day.work_date), clock_in_at: day.clock_in_at, source: notice.source };
   await AttendanceEvent.destroy({ where: { attendance_day_id: day.id } });
   await day.destroy();
   await OFFICE().dropSightings({ businessId, userId, workDate: ymd(day.work_date) });
@@ -630,7 +634,7 @@ async function undoAutoClockIn({ businessId, userId }) {
 /**
  * 여섯 번째 전이 — 사무실 밖 출근에 사유(재택·외근·출장)를 고른다 (docs/ATTENDANCE_OFFICE_NETWORK_DESIGN.md §3.2 · Fable F6).
  *   하루 잠금 → 첫 판정 출근 무효 → 새 행은 kind·at·source·actor·place·network·due 를 **그대로**, reason 만 → recompute.
- *   source 를 바꾸지 않아 자동 출근 알림·되돌리기 조건(source==='auto_focus')이 그대로 산다. admin_fixed 는 세우지 않는다.
+ *   source 를 바꾸지 않아 자동 출근 알림·되돌리기 조건(AUTO_IN_SOURCES)이 그대로 산다. admin_fixed 는 세우지 않는다.
  *   본인만 · 오늘·어제만 · 사유가 아직 없을 때만(바꾸는 것은 관리자 정정).
  */
 async function setPlaceReason({ dayId, userId, reason }) {

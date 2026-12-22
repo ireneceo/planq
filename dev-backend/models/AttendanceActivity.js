@@ -17,6 +17,10 @@ AttendanceActivity.init({
   prompt_answer: { type: DataTypes.STRING(16), allowNull: true },
   prompt_count: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 },
   prompt_snooze_until: { type: DataTypes.DATE, allowNull: true },
+  // 하루 한 번 자리 잡기(docs/ATTENDANCE_ARRIVAL_DESIGN.md) — 도착 알림 · 사무실 자동 출근 · «퇴근하셨어요?»
+  arrival_notified_at: { type: DataTypes.DATE, allowNull: true },
+  auto_office_at: { type: DataTypes.DATE, allowNull: true },
+  leave_asked_at: { type: DataTypes.DATE, allowNull: true },
 }, {
   sequelize,
   modelName: 'AttendanceActivity',

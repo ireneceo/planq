@@ -46,6 +46,7 @@ const OfficePlaceHost: React.FC<Props> = ({ a, blocked }) => {
           </Footer>
         )}>
         <Body data-testid="attn-office-notice">{t('office.memberNotice')}</Body>
+        {a.office.arrival && <Hint data-testid="attn-office-notice-arrival">{t('office.memberNoticeArrival')}</Hint>}
       </StandardModal>
     );
   }

@@ -55,8 +55,16 @@ router.get('/today', authenticateToken, async (req, res, next) => {
     //   visible=1(화면이 보이는 상태로 부름)일 때만 «그날 첫 진입» 을 남긴다 — 숨은 탭이 소켓 신호로 다시 읽은 것은 진입이 아니다.
     const P = require('../services/attendancePrompt');
     if (req.query.visible === '1') await P.markSeen({ businessId, userId: req.user.id }).catch((e) => console.warn('[attendance seen]', e.message));
+    // 사무실 네트워크에서 연 화면(docs/ATTENDANCE_ARRIVAL_DESIGN.md) — 묻는 창 문구 · 본인이 켰으면 자동 출근.
+    //   보이는 화면만 — 숨은 탭은 사람이 아니다. active=1 = 방금 손을 댔다(켜 둔 PC 가 출근을 찍지 않게).
+    const here = (!day && req.query.visible === '1')
+      ? await require('../services/attendanceArrival').onVisible({ businessId, userId: req.user.id, active: req.query.active === '1' })
+      : null;
+    if (here && here.clocked) day = here.clocked;
     const asks = await P.promptFor({ businessId, userId: req.user.id, day })
       .catch((e) => { console.warn('[attendance prompt]', e.message); return { prompt: null, close_check: null, prompt_status: { state: 'error' } }; });
+    if (here && here.at_office && asks.prompt) asks.prompt.at_office = true;
+    if (here && here.waiting) { asks.prompt = null; asks.auto_office_waiting = true; }   // 첫 손길에 자동 출근 — 그 전에 묻는 창을 띄우지 않는다
     // 화면이 정정 창 안내 문구(«바로 반영» / «승인 뒤 반영»)를 고르는 값 — 설정 «본인 수정은 승인 후 반영».
     const fixApproval = await require('../services/attendanceFix').approvalOn(businessId);
     const punctView = { ...(await PU.todayView(businessId, req.user.id)), ...(await require('../services/attendanceOffice').todayView(businessId, req.user.id)) };   // 지각 { schedule, punct } + 사무실 확인 { office } — 본인 응답에만
@@ -360,8 +368,16 @@ router.post('/undo-auto-clock-in', authenticateToken, clockLimiter, async (req, 
 // ─── GET/PUT /settings — 개인 설정 ─────────────────────────────
 router.get('/settings', authenticateToken, async (req, res, next) => {
   try {
-    const u = await User.findByPk(req.user.id, { attributes: ['auto_clock_in_on_focus', 'attendance_prompt_on'] });
+    const u = await User.findByPk(req.user.id, { attributes: ['auto_clock_in_on_focus', 'attendance_prompt_on', 'attendance_auto_office'] });
+    // business_id 를 주면 «사무실 자동 출근» 을 지금 워크스페이스에서 쓸 수 있는지도 같이(꺼져 있으면 화면이 까닭을 보인다)
+    let officeArrival = null;
+    if (req.query.business_id) {
+      if (!(await requireMember(req, res, Number(req.query.business_id)))) return;
+      officeArrival = !!(await require('../services/attendanceOffice').todayView(Number(req.query.business_id), req.user.id)).office.arrival;
+    }
     return successResponse(res, {
+      attendance_auto_office: !!u?.attendance_auto_office,
+      office_arrival: officeArrival,
       auto_clock_in_on_focus: u?.auto_clock_in_on_focus !== false,
       attendance_prompt_on: u?.attendance_prompt_on !== false,
     });
@@ -375,10 +391,12 @@ router.put('/settings', authenticateToken, async (req, res, next) => {
     const patch = {};
     if (req.body.auto_clock_in_on_focus !== undefined) patch.auto_clock_in_on_focus = !!req.body.auto_clock_in_on_focus;
     if (req.body.attendance_prompt_on !== undefined) patch.attendance_prompt_on = !!req.body.attendance_prompt_on;
+    if (req.body.attendance_auto_office !== undefined) patch.attendance_auto_office = !!req.body.attendance_auto_office;
     if (Object.keys(patch).length) await u.update(patch);
     return successResponse(res, {
       auto_clock_in_on_focus: u.auto_clock_in_on_focus !== false,
       attendance_prompt_on: u.attendance_prompt_on !== false,
+      attendance_auto_office: !!u.attendance_auto_office,
     });
   } catch (err) { next(err); }
 });

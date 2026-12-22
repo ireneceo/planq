@@ -18,7 +18,7 @@ async function notificationScope(req) {
   const { moduleOnFor } = require('./modules');
   const hidden = [];
   if (!(await moduleOnFor(businessId, 'payroll'))) hidden.push('payroll');
-  if (!(await moduleOnFor(businessId, 'attendance'))) hidden.push('leave');
+  if (!(await moduleOnFor(businessId, 'attendance'))) hidden.push('leave', 'attendance');
   if (hidden.length) where.event_kind = { [Op.notIn]: hidden };
   return { where, businessId };
 }

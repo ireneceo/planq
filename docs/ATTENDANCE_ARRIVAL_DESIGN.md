@@ -51,8 +51,24 @@
 4. B 는 «묻기» 를 꺼 둔 사람에게도 동작(`promptFor` 에 `ignorePref`) — 시간대·휴일·휴가·«오늘은 안 해요» 는 지킨다.
 5. `services/notificationScope` 숨김 목록에 `attendance` 추가(근태 꺼진 워크스페이스).
 
-## 5. «위젯을 처음 설치할 때 자동으로 놓을 수 없나» (Irene 2026-12-22) — 답과 보완안 (결정 전)
+## 5. «위젯을 처음 설치할 때 자동으로 놓을 수 없나» (Irene 2026-12-22) — 답과 보완안 (결정: 12-22 Irene «권고대로 진행해 줘» = 안내 카드 먼저, 뒤에서 확인은 다음 앱 버전)
 
 - 자동으로 놓기는 안 된다(작업 모델 지식 — 공식 문서로 확인은 못 함): 아이폰은 앱이 위젯을 놓는 길이 없고 사용자가 직접 넣는다. 안드로이드는 앱이 «추가할까요?» 창까지 띄울 수 있지만 PlanQ 에 안드로이드 위젯이 없다.
 - 보완 1 **위젯 놓기 안내 카드** — 아이폰 앱 첫 로그인 뒤 한 번. 이미 놓은 사람에게는 안 보인다(`widget_tokens.last_used_at` = 위젯이 요약을 부른 적). 웹 배포로 된다. 도착 알림을 켠 워크스페이스에서는 카드에 그 이유를 적는다.
 - 보완 2 **위젯 없이 뒤에서 확인** — 새 앱 빌드에서 안드로이드 WorkManager(주기 작업) · iOS 백그라운드 새로고침이 같은 요약을 부른다. 위치 권한은 필요 없을 것으로 봄. 횟수는 OS 가 정하고 강제 종료하면 멈출 수 있음 — 실기기 확인 전에는 약속하지 않는다. 앱 새 빌드·심사 필요, 신호원이 늘므로 Fable 설계에 더해 확인.
+
+## 6. 만든 것 (2026-12-22 · 개발서버)
+- 판정·발송 `dev-backend/services/attendanceArrival.js` 한 곳 — `onWidgetSignal`(위젯 요약) · `onVisible`(/today) · `askLeave`(근태 매시 cron) · `settle`(출근·퇴근하면 알림 읽음).
+- «시간대가 끝난 뒤 (다시) 출근한 사람» 에게는 퇴근을 묻지 않는다. «아직이에요»(어제 퇴근 확인 창 닫기 포함)는 자동 출근을 막지 않는다 — «오늘은 안 해요» 는 막는다.
+- 동시에 온 창은 15초 동안 «찍는 중» 으로 보고 묻는 창을 띄우지 않는다.
+- 위젯 안내 카드 `WidgetGuideCard` — 아이폰 앱 + 위젯이 든 빌드 + 위젯을 쓴 적 없음(`GET /api/widget/used`) + 닫은 적 없음(`user_dismissals` `ios_widget_guide`).
+- 회귀 `node dev-backend/scripts/check-attendance-arrival.js`(49개, ws 6 · 끝나면 되돌림). 운영 `migrate-attendance-arrival.js`(배포 슬롯, reload 앞, 백필 없음).
+- **퇴근 묻기는 스위치 없이 근태를 쓰는 모든 워크스페이스에 켜진다** — 끄는 길은 개인 «출근·퇴근 확인 묻기» 와 알림 설정 «근태 확인».
+
+## 7. 처리방침 문구 초안 (게시는 Irene)
+- ko: «워크스페이스가 사무실 도착 알림을 켠 경우, 출근 전 앱·위젯이 접속한 인터넷 주소를 등록된 사무실 주소와 비교해 출근 알림을 보내는 데 씁니다. 비교한 주소는 근태 기록에 저장하지 않으며 위치 정보(GPS)는 수집하지 않습니다.»
+- en: "If your workspace turns on office arrival alerts, we compare the internet address your app or widget connects from with the registered office address to send you a clock-in alert before you clock in. We do not store that address in attendance records and do not collect GPS location."
+
+## 8. 다음 앱 버전 — 위젯 없이 뒤에서 확인 (§5 보완 2)
+- 할 일: Fable 설계(신호원 추가) → 안드로이드 WorkManager 주기 작업 · iOS 백그라운드 새로고침이 위젯 열쇠와 같은 좁은 열쇠로 요약을 부름 → 실기기에서 하루 횟수 측정 → 앱 새 빌드·심사.
+- 안드로이드에는 아직 위젯 열쇠 저장이 없다(iOS 키체인만) — 열쇠 보관부터 설계.

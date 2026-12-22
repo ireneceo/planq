@@ -179,7 +179,8 @@
       "doc_comment": "Document comments",
       "payroll": "Payroll",
       "doc_editor": "Document co-editor",
-      "daily_brief": "Morning summary"
+      "daily_brief": "Morning summary",
+      "attendance": "Attendance check"
     },
     "eventDesc": {
       "message": "New message arrives in a chat room · email is sent as one digest if unread for 5 minutes",
@@ -201,7 +202,8 @@
       "doc_comment": "A new comment on a document you wrote or commented on",
       "payroll": "When a payslip is ready or payroll is confirmed (never by email)",
       "doc_editor": "Someone adds you as a co-editor of a document",
-      "daily_brief": "Once on workday mornings (9 AM, or your work start if work-hours notifications are on): today's tasks, items to check and new recurring tasks. Not sent when all are zero · recurring-task morning alerts are merged here · bell and device only"
+      "daily_brief": "Once on workday mornings (9 AM, or your work start if work-hours notifications are on): today's tasks, items to check and new recurring tasks. Not sent when all are zero · recurring-task morning alerts are merged here · bell and device only",
+      "attendance": "Once a day each: \"Clock in?\" when you reach the office, and \"Done for the day?\" if you're still clocked in after work hours · bell and device only"
     },
     "footerNote": "Inbox is the in-app notification area. Chat / Email go to external channels.",
     "policy": {

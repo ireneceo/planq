@@ -23,12 +23,13 @@ type Mode = 'off' | 'mark' | 'reason';
 type Scope = 'in' | 'in_out';
 interface Net { id: number; name: string; masked: string; today_office: number; created_by_name: string | null; created_at: string | null }
 interface Overview {
-  mode: Mode; scope: Scope; enabled_at: string | null;
+  mode: Mode; scope: Scope; arrival: boolean; enabled_at: string | null;
   networks: Net[];
   current: { masked: string | null; is_office: boolean; network_id: number | null; registrable: boolean };
   suggestion: { hash: string; count: number } | null;
   max_networks: number;
 }
+interface Want { mode: Mode; scope: Scope; arrival: boolean }
 const MODES: Mode[] = ['off', 'mark', 'reason'];
 
 export default function OfficeNetworkSection({ businessId }: { businessId: number }) {
@@ -36,8 +37,10 @@ export default function OfficeNetworkSection({ businessId }: { businessId: numbe
   const [data, setData] = useState<Overview | null>(null);
   const [mode, setMode] = useState<Mode>('off');
   const [scope, setScope] = useState<Scope>('in');
-  const want = useRef<{ mode: Mode; scope: Scope } | null>(null);
-  const server = useRef<{ mode: Mode; scope: Scope } | null>(null);
+  const [arrival, setArrival] = useState(false);
+  const [confirmArrival, setConfirmArrival] = useState(false);
+  const want = useRef<Want | null>(null);
+  const server = useRef<Want | null>(null);
   const [confirmOn, setConfirmOn] = useState<Mode | null>(null);
   const [adding, setAdding] = useState<'current' | 'manual' | null>(null);
   const [name, setName] = useState('');
@@ -53,8 +56,8 @@ export default function OfficeNetworkSection({ businessId }: { businessId: numbe
     const j = await r.json().catch(() => null);
     if (!j?.success) return;
     const d = j.data as Overview;
-    setData(d); setMode(d.mode); setScope(d.scope);
-    want.current = { mode: d.mode, scope: d.scope }; server.current = { mode: d.mode, scope: d.scope };
+    setData(d); setMode(d.mode); setScope(d.scope); setArrival(!!d.arrival);
+    want.current = { mode: d.mode, scope: d.scope, arrival: !!d.arrival }; server.current = { ...want.current };
   }, [businessId]);
 
   useEffect(() => { void load(); }, [load]);
@@ -71,14 +74,14 @@ export default function OfficeNetworkSection({ businessId }: { businessId: numbe
 
   const persist = async () => {
     const next = want.current; const prev = server.current;
-    if (!next || !prev || (next.mode === prev.mode && next.scope === prev.scope)) return;
+    if (!next || !prev || (next.mode === prev.mode && next.scope === prev.scope && next.arrival === prev.arrival)) return;
     const r = await apiFetch('/api/attendance/office-settings', {
       method: 'PUT', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ business_id: businessId, mode: next.mode, scope: next.scope }),
+      body: JSON.stringify({ business_id: businessId, mode: next.mode, scope: next.scope, ...(next.arrival !== prev.arrival ? { arrival: next.arrival } : {}) }),
     });
     const j = await r.json().catch(() => null);
     if (!r.ok || !j?.success) {
-      want.current = prev; setMode(prev.mode); setScope(prev.scope);   // 저장 안 됐는데 화면만 바뀐 채 두지 않는다
+      want.current = prev; setMode(prev.mode); setScope(prev.scope); setArrival(prev.arrival);   // 저장 안 됐는데 화면만 바뀐 채 두지 않는다
       setError(errText(j?.message));
       throw new Error(j?.message || 'save_failed');
     }
@@ -88,7 +91,9 @@ export default function OfficeNetworkSection({ businessId }: { businessId: numbe
   const pickMode = (m: Mode) => {
     if (m === mode) return;
     if (mode === 'off' && m !== 'off') { setConfirmOn(m); return; }   // 켜기는 고지 확인 뒤(아래 onConfirm 이 저장)
-    want.current = { mode: m, scope }; setMode(m);
+    // 확인을 끄면 도착 알림도 꺼진다(서버와 같은 규칙) — 다시 켤 때 말없이 되살아나지 않게
+    const arr = m === 'off' ? false : arrival;
+    want.current = { mode: m, scope, arrival: arr }; setMode(m); setArrival(arr);
   };
 
   // autosave-exempt: 등록·이름 바꾸기·삭제·제안 수락은 입력칸 자동저장이 아니라 누르는 동작(버튼)이다
@@ -133,12 +138,29 @@ export default function OfficeNetworkSection({ businessId }: { businessId: numbe
           <AutoSaveField key={`attn-office-scope-${businessId}`} type="toggle" onSave={persist}>
             <Switch type="button" role="switch" aria-checked={scope === 'in_out'} aria-labelledby="attn-office-scope-label"
               $on={scope === 'in_out'} data-testid="attn-office-scope"
-              onClick={() => { const n: Scope = scope === 'in_out' ? 'in' : 'in_out'; want.current = { mode, scope: n }; setScope(n); }}>
+              onClick={() => { const n: Scope = scope === 'in_out' ? 'in' : 'in_out'; want.current = { mode, scope: n, arrival }; setScope(n); }}>
               <SwitchKnob $on={scope === 'in_out'} />
             </Switch>
           </AutoSaveField>
         </Row>
       )}
+      {/* 사무실 도착 알림(docs/ATTENDANCE_ARRIVAL_DESIGN.md) — 확인이 꺼져 있으면 도착을 알 수 없다: 비활성 + 이유. 켜기는 고지 확인 뒤 저장 */}
+      <Row>
+        <RowText>
+          <RowLabel id="attn-office-arrival-label">{t('office.arrival')}</RowLabel>
+          <Muted>{t(mode === 'off' ? 'office.arrivalNeedsCheck' : 'office.arrivalHint')}</Muted>
+        </RowText>
+        <AutoSaveField key={`attn-office-arrival-${businessId}`} type="toggle" onSave={persist}>
+          <Switch type="button" role="switch" aria-checked={arrival && mode !== 'off'} aria-labelledby="attn-office-arrival-label"
+            $on={arrival && mode !== 'off'} disabled={mode === 'off'} data-testid="attn-office-arrival"
+            onClick={() => {
+              if (!arrival) { setConfirmArrival(true); return; }
+              want.current = { mode, scope, arrival: false }; setArrival(false);
+            }}>
+            <SwitchKnob $on={arrival && mode !== 'off'} />
+          </Switch>
+        </AutoSaveField>
+      </Row>
 
       <ListHead>
         <span>{t('office.networks')}</span>
@@ -239,7 +261,14 @@ export default function OfficeNetworkSection({ businessId }: { businessId: numbe
         onConfirm={() => {
           const m = confirmOn; setConfirmOn(null);
           if (!m) return;
-          want.current = { mode: m, scope }; setMode(m);
+          want.current = { mode: m, scope, arrival }; setMode(m);
+          persist().catch(() => null);
+        }} />
+      <ConfirmDialog isOpen={confirmArrival} onClose={() => setConfirmArrival(false)} variant="info"
+        title={t('office.arrivalTitle') as string} message={t('office.arrivalConfirm') as string} confirmText={t('office.enable') as string}
+        onConfirm={() => {
+          setConfirmArrival(false);
+          want.current = { mode, scope, arrival: true }; setArrival(true);
           persist().catch(() => null);
         }} />
       <ConfirmDialog isOpen={!!removing} onClose={() => setRemoving(null)} variant="danger"
@@ -255,6 +284,7 @@ const Head = styled.div`display: flex; align-items: center; justify-content: spa
 const Title = styled.div`font-size: 0.9375rem; font-weight: 700; color: #0F172A;`;
 const Desc = styled.div`margin-top: 6px; font-size: 0.75rem; color: #64748B; line-height: 1.5;`;
 const Row = styled.div`display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px;`;
+const RowText = styled.div`min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 2px;`;
 const RowLabel = styled.div`font-size: 0.8125rem; color: #334155;`;
 const ListHead = styled.div`
   display: flex; align-items: center; justify-content: space-between; gap: 8px;

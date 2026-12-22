@@ -35,6 +35,13 @@ import { useRevealSelectedRow } from '../../hooks/useRevealSelectedRow';
 type Tab = 'my' | 'leave';
 
 
+// 스위치 옆 글자를 눌러도 **그 줄의 스위치를 누른 것**과 같게 — 글자에서 값만 뒤집으면 자동저장 래퍼 밖이라 화면만 바뀌고 저장이 안 된다
+const clickRowSwitch = (e: React.MouseEvent<HTMLElement>) => {
+  let el = e.currentTarget.parentElement;
+  while (el && !el.querySelector('[role="switch"]')) el = el.parentElement;
+  el?.querySelector<HTMLButtonElement>('[role="switch"]')?.click();
+};
+
 const AttendancePage: React.FC = () => {
   const { t } = useTranslation('attendance');
   const { user } = useAuth();
@@ -73,6 +80,9 @@ const AttendancePage: React.FC = () => {
   const [autoClockIn, setAutoClockIn] = useState<boolean | null>(null);
   // 그날 첫 진입 때 «출근하셨어요?»·«어제 퇴근 맞나요?» 묻기 (docs/ATTENDANCE_CHECKIN_PROMPT_DESIGN.md §3.5)
   const [promptOn, setPromptOn] = useState<boolean | null>(null);
+  // 사무실에서 앱을 열면 자동 출근(기본 꺼짐) — officeArrival = 지금 워크스페이스가 도착 기능을 켰나(docs/ATTENDANCE_ARRIVAL_DESIGN.md)
+  const [autoOffice, setAutoOffice] = useState<boolean | null>(null);
+  const [officeArrival, setOfficeArrival] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const year = new Date().getFullYear();
 
@@ -109,16 +119,18 @@ const AttendancePage: React.FC = () => {
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      const r = await apiFetch('/api/attendance/settings');
+      const r = await apiFetch(`/api/attendance/settings${bizId ? `?business_id=${bizId}` : ''}`);
       if (!r.ok || cancelled) return;
       const j = await r.json().catch(() => null);
       if (j?.success) {
         setAutoClockIn(!!j.data.auto_clock_in_on_focus);
         setPromptOn(j.data.attendance_prompt_on !== false);
+        setAutoOffice(!!j.data.attendance_auto_office);
+        setOfficeArrival(!!j.data.office_arrival);
       }
     })();
     return () => { cancelled = true; };
-  }, []);
+  }, [bizId]);
 
   // ★ 2026-09-09 — 자동저장 ✓ 를 붙인다. 래퍼가 onSave 를 부르므로 여기서 저장까지 하면
   //   **두 번 나간다** → flip(화면만) / persistAutoClockIn(저장) 으로 가른다.
@@ -137,6 +149,18 @@ const AttendancePage: React.FC = () => {
       setAutoClockIn(!next);                    // 실패하면 되돌린다(거짓 성공 금지)
       throw new Error('save_failed');           // 던져야 래퍼가 ! 를 띄운다
     }
+  };
+  const autoOfficeRef = useRef<boolean | null>(null);
+  autoOfficeRef.current = autoOffice;
+  const flipAutoOffice = () => { if (officeArrival || autoOffice) setAutoOffice((v) => !v); };   // 못 쓰는 곳에서는 끄기만
+  const persistAutoOffice = async () => {
+    const next = autoOfficeRef.current;
+    if (next === null) return;
+    const r = await apiFetch('/api/attendance/settings', {
+      method: 'PUT', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ attendance_auto_office: next }),
+    });
+    if (!r.ok) { setAutoOffice(!next); throw new Error('save_failed'); }
   };
   const promptOnRef = useRef<boolean | null>(null);
   promptOnRef.current = promptOn;
@@ -359,9 +383,32 @@ const AttendancePage: React.FC = () => {
                   </SettingTrack>
                 </SettingSwitch>
               </AutoSaveField>
-              <SettingText id="attn-auto-clockin-label" onClick={flipAutoClockIn}>
+              <SettingText id="attn-auto-clockin-label" onClick={clickRowSwitch}>
                 <b>{t('settings.autoClockIn')}</b>
                 <span>{t('settings.autoClockInHint')}</span>
+              </SettingText>
+            </SettingRow>
+          )}
+          {autoOffice !== null && user?.attendance_tracked !== false && (
+            <SettingRow>
+              <AutoSaveField type="toggle" onSave={persistAutoOffice}>
+                <SettingSwitch
+                  type="button" role="switch" id="attn-auto-office"
+                  aria-checked={autoOffice}
+                  aria-labelledby="attn-auto-office-label"
+                  $on={autoOffice}
+                  disabled={!officeArrival && !autoOffice}
+                  onClick={flipAutoOffice}
+                  data-testid="attn-auto-office"
+                >
+                  <SettingTrack $on={autoOffice}>
+                    <SettingKnob $on={autoOffice} />
+                  </SettingTrack>
+                </SettingSwitch>
+              </AutoSaveField>
+              <SettingText id="attn-auto-office-label" onClick={clickRowSwitch}>
+                <b>{t('settings.autoOffice')}</b>
+                <span>{t(officeArrival ? 'settings.autoOfficeHint' : 'settings.autoOfficeUnavailable')}</span>
               </SettingText>
             </SettingRow>
           )}
@@ -382,7 +429,7 @@ const AttendancePage: React.FC = () => {
                 </SettingSwitch>
               </AutoSaveField>
               <SettingCol>
-                <SettingText id="attn-prompt-on-label" onClick={flipPromptOn}>
+                <SettingText id="attn-prompt-on-label" onClick={clickRowSwitch}>
                   <b>{t('settings.promptOn')}</b>
                   <span>{t('settings.promptOnHint')}</span>
                 </SettingText>
@@ -528,6 +575,7 @@ const SettingSwitch = styled.button<{ $on: boolean }>`
   display: inline-flex; align-items: center; justify-content: center;
   border: none; background: transparent; cursor: pointer; padding: 0;
   &:focus-visible { outline: 2px solid #14B8A6; outline-offset: 2px; border-radius: 8px; }
+  &:disabled { cursor: not-allowed; opacity: 0.5; }
 `;
 const SettingTrack = styled.span<{ $on: boolean }>`
   display: block; width: 36px; height: 20px; border-radius: 999px;

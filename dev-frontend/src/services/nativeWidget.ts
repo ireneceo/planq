@@ -123,3 +123,8 @@ export async function revokeWidgetOnServer(token: string | null): Promise<void> 
   } catch { /* 키체인은 아래에서 비운다 */ }
   await p.clearCredential().catch(() => {});
 }
+
+/** 이 앱 빌드에 위젯이 들어 있나(아이폰 앱만 참) — «위젯 놓기» 안내용. */
+export async function hasIosWidget(): Promise<boolean> {
+  return !!(await getPlugin().catch(() => null));
+}

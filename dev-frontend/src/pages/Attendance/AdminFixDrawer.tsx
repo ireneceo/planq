@@ -94,7 +94,7 @@ export const AdminFixDrawer: React.FC<{
               <b>{t(`fix.kind.${e.kind}`)}</b>
               <span>{formatDayTime(e.at, { year: 'always' })}</span>
               {e.kind === 'clock_in' && !e.superseded_at && <PlaceBadge day={{ place: e.place, place_reason: e.place_reason, place_reason_due: day.place_reason_due }} />}
-              {e.source !== 'user' && <SourceTag>{t(`fix.source.${e.source}`)}</SourceTag>}
+              {e.source !== 'user' && <SourceTag>{t(`fix.source.${e.source}`, { defaultValue: e.source })}</SourceTag>}
               {e.superseded_at && <SourceTag>{t('fix.superseded')}</SourceTag>}
             </LedgerRow>
             )

@@ -155,9 +155,10 @@ function snoozed(row, now) {
  *   close_check = { day_id, work_date, clock_out_at }
  * day = 오늘 근태 행(없으면 null). 근태 기능 켜짐·멤버 확인은 라우트가 이미 했다.
  */
-async function promptFor({ businessId, userId, day, now = new Date() }) {
+async function promptFor({ businessId, userId, day, now = new Date(), ignorePref = false }) {
   const u = await User.findByPk(userId, { attributes: ['id', 'attendance_prompt_on'] });
-  if (!u || u.attendance_prompt_on === false) return { prompt: null, close_check: null, prompt_status: { state: 'off' } };
+  // ignorePref — 사무실 자동 출근은 따로 켠 것이라 «묻기» 끔과 무관하다(services/attendanceArrival)
+  if (!u || (u.attendance_prompt_on === false && !ignorePref)) return { prompt: null, close_check: null, prompt_status: { state: 'off' } };
   // 이 워크스페이스에서 «출퇴근 안 함» — 출근도 어제 퇴근 확인도 묻지 않는다(services/attendanceTracking).
   if (!(await require('./attendanceTracking').isTracked(businessId, userId))) {
     return { prompt: null, close_check: null, prompt_status: { state: 'not_tracked' } };
@@ -167,7 +168,8 @@ async function promptFor({ businessId, userId, day, now = new Date() }) {
   const row = await AttendanceActivity.findOne({
     where: { business_id: businessId, user_id: userId, work_date: workDate },
   });
-  if (snoozed(row, now)) {
+  // «아직이에요» 는 묻는 창(어제 퇴근 확인 창 포함)을 미룬 답이다 — 자동 출근을 켠 사람은 그 미룸으로 막지 않는다. «오늘은 안 해요» 는 지킨다.
+  if (snoozed(row, now) && !(ignorePref && row.prompt_answer !== 'not_today')) {
     // 출근 기록이 있으면 미룬 답과 상관없이 «출근 기록 있음» 이 이유다(출근은 어차피 묻지 않는다)
     const status = day ? { state: 'checked_in' } : row.prompt_answer === 'not_today'
       ? { state: 'not_today' }
@@ -246,6 +248,7 @@ async function purgeOldActivity(now = new Date()) {
 }
 
 module.exports = {
+  tzOf, findOrCreateRow, workWindow,
   markSeen, touch, lastActAt, promptFor, observedStart, answerPrompt, firstSeenToday, purgeOldActivity,
   SNOOZE_MS, MAX_PROMPTS,
 };

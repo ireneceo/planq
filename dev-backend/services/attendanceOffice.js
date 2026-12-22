@@ -159,11 +159,13 @@ function requestIp(req) { return req && normalizeIp(req.ip) ? req.ip : null; }
 
 // ─── 설정 ────────────────────────────────────────────────────────
 async function settingsOf(businessId) {
-  const b = await Business.findByPk(businessId, { attributes: ['attendance_office_mode', 'attendance_office_scope', 'attendance_office_enabled_at'] });
+  const b = await Business.findByPk(businessId, { attributes: ['attendance_office_mode', 'attendance_office_scope', 'attendance_office_enabled_at', 'attendance_office_arrival', 'attendance_office_arrival_at'] });
   return {
     mode: b?.attendance_office_mode || 'off',
     scope: b?.attendance_office_scope || 'in',
     enabled_at: b?.attendance_office_enabled_at || null,
+    arrival: !!b?.attendance_office_arrival,
+    arrival_at: b?.attendance_office_arrival_at || null,
   };
 }
 async function liveNetworks(businessId) {
@@ -218,24 +220,33 @@ function audit({ action, businessId, userId, oldValue, newValue, targetId }) {
   });
 }
 
-async function setSettings({ businessId, actorUserId, mode, scope }) {
+async function setSettings({ businessId, actorUserId, mode, scope, arrival }) {
   const b = await Business.findByPk(businessId);
   if (!b) throw new OfficeError('not_found', 404);
-  const prev = { mode: b.attendance_office_mode, scope: b.attendance_office_scope };
+  const prev = { mode: b.attendance_office_mode, scope: b.attendance_office_scope, arrival: !!b.attendance_office_arrival };
   const patch = {};
   if (mode !== undefined) {
     if (!['off', 'mark', 'reason'].includes(mode)) throw new OfficeError('invalid_mode');
     patch.attendance_office_mode = mode;
     // 끔 → 켬일 때만 «켠 시각» — 직원 안내(1회)의 기준점. mark↔reason 은 다시 안내하지 않는다.
     if (prev.mode === 'off' && mode !== 'off') patch.attendance_office_enabled_at = new Date();
+    // 확인을 끄면 도착 알림도 끈다 — 나중에 확인만 다시 켰는데 도착 알림이 말없이 되살아나지 않게(Fable 비차단 1)
+    if (mode === 'off') patch.attendance_office_arrival = false;
   }
   if (scope !== undefined) {
     if (!['in', 'in_out'].includes(scope)) throw new OfficeError('invalid_scope');
     patch.attendance_office_scope = scope;
   }
+  if (arrival !== undefined) {
+    if (typeof arrival !== 'boolean') throw new OfficeError('invalid_arrival');
+    // 사무실 확인이 꺼져 있으면 도착을 알 수 없다 — 켜진 척하지 않는다(끄는 것은 언제나 된다)
+    if (arrival && (patch.attendance_office_mode || prev.mode) === 'off') throw new OfficeError('office_off');
+    patch.attendance_office_arrival = arrival;
+    if (arrival && !prev.arrival) patch.attendance_office_arrival_at = new Date();   // 직원에게 넓어진 쓰임을 다시 알린다
+  }
   if (Object.keys(patch).length) {
     await b.update(patch);
-    audit({ action: 'attendance.office_settings', businessId, userId: actorUserId, oldValue: prev, newValue: { mode: b.attendance_office_mode, scope: b.attendance_office_scope } });
+    audit({ action: 'attendance.office_settings', businessId, userId: actorUserId, oldValue: prev, newValue: { mode: b.attendance_office_mode, scope: b.attendance_office_scope, arrival: !!b.attendance_office_arrival } });
   }
   return settingsOf(businessId);
 }
@@ -341,7 +352,7 @@ async function overview({ businessId, adminIp, today }) {
   const hit = matcherOf(nets)(adminIp);
   const curCidr = cidrOfIp(adminIp);
   return {
-    mode: s.mode, scope: s.scope, enabled_at: s.enabled_at,
+    mode: s.mode, scope: s.scope, arrival: s.arrival, enabled_at: s.enabled_at,
     networks: nets.map((n) => ({
       id: n.id, name: n.name, masked: maskCidr(n.cidr), today_office: counts.get(n.id)?.size || 0,
       created_by_name: nameOf.get(n.created_by) || null, created_at: n.createdAt,
@@ -374,14 +385,17 @@ async function exemptSet(businessId) {
 /** /today 에 붙는 것 — 직원 안내(1회) 필요 여부 · 모드. */
 async function todayView(businessId, userId) {
   const s = await settingsOf(businessId);
-  if (s.mode === 'off') return { office: { mode: 'off', notice: false } };
+  if (s.mode === 'off') return { office: { mode: 'off', notice: false, arrival: false } };
   const m = await BusinessMember.findOne({
     where: { business_id: businessId, user_id: userId, removed_at: null }, attributes: ['attendance_office_exempt', 'attendance_office_notice_at'],
   });
   const exempt = !!m?.attendance_office_exempt;
   const seen = m?.attendance_office_notice_at ? new Date(m.attendance_office_notice_at).getTime() : 0;
-  const enabled = s.enabled_at ? new Date(s.enabled_at).getTime() : 0;
-  return { office: { mode: s.mode, exempt, notice: !exempt && seen < enabled } };
+  const enabled = Math.max(
+    s.enabled_at ? new Date(s.enabled_at).getTime() : 0,
+    s.arrival && s.arrival_at ? new Date(s.arrival_at).getTime() : 0,
+  );
+  return { office: { mode: s.mode, exempt, notice: !exempt && seen < enabled, arrival: s.arrival && !exempt } };
 }
 async function ackNotice({ businessId, userId }) {
   await BusinessMember.update({ attendance_office_notice_at: new Date() }, { where: { business_id: businessId, user_id: userId, removed_at: null } });

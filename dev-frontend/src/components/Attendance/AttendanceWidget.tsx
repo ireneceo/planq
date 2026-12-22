@@ -96,7 +96,7 @@ const AttendanceWidget: React.FC<Props> = ({ variant = 'sidebar', isCollapsed, e
     )}
   >
     <AutoModalBody>
-      <div>{t('widget.autoClockedIn')}</div>
+      <div>{t(a.autoNotice?.source === 'auto_office' ? 'widget.autoClockedInOffice' : 'widget.autoClockedIn')}</div>
       {a.autoNotice?.first_seen_at && (
         <AutoModalHint>{t('widget.seenEarlier', { time: hhmm(a.autoNotice.first_seen_at) })}</AutoModalHint>
       )}

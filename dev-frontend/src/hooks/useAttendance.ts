@@ -7,6 +7,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiFetch } from '../contexts/AuthContext';
 import { joinRoom, leaveRoom, onSocket } from '../services/socket';
 import { useVisibilityRefresh } from './useVisibilityRefresh';
+import { hadRecentInput } from '../utils/recentInput';
 
 export type AttendanceState = 'working' | 'on_break' | 'done' | null;
 
@@ -37,7 +38,7 @@ export interface AttendanceDay {
   place_reason_needed?: boolean;
 }
 /** /today 의 사무실 네트워크 상태 — notice = 직원 1회 안내를 띄울 때 */
-export interface OfficeToday { mode: 'off' | 'mark' | 'reason' | string; exempt?: boolean; notice: boolean }
+export interface OfficeToday { mode: 'off' | 'mark' | 'reason' | string; exempt?: boolean; notice: boolean; arrival?: boolean }
 
 /** 서버 services/attendancePunctuality.judgeOne 모양. 값 이름은 화면이 모르면 그대로 보인다(status-values 규약). */
 export interface Punct {
@@ -67,7 +68,7 @@ export interface SelfFix {
 }
 
 /** 서버가 판정한 «출근하셨어요?» — 화면은 조건을 다시 계산하지 않는다 */
-export interface CheckInPrompt { kind: 'check_in'; proposed_at: string; first_seen_at: string | null }
+export interface CheckInPrompt { kind: 'check_in'; proposed_at: string; first_seen_at: string | null; at_office?: boolean }
 /** 어제(가장 최근 근무일) 자동 마감 확인 */
 export interface CloseCheck { day_id: number; work_date: string; clock_out_at: string | null }
 /** 지금 묻는가·왜 안 묻는가 — 서버 services/attendancePrompt.promptFor 가 정한 값 그대로(화면은 다시 계산하지 않는다). */
@@ -75,7 +76,7 @@ export type PromptStatusState = 'asking' | 'off' | 'snoozed' | 'not_today' | 'ch
 export interface PromptStatus { state: PromptStatusState; from?: string; until?: string | null }
 
 /** 시스템이 대신 상태를 바꿨을 때 화면에 알릴 재료 (#208) */
-export interface AutoNotice { source: 'auto_focus'; at: string; can_undo: boolean; first_seen_at?: string }
+export interface AutoNotice { source: 'auto_focus' | 'auto_office' | string; at: string; can_undo: boolean; first_seen_at?: string }
 
 export const ATTENDANCE_REFRESH_EVENT = 'attendance:refresh';
 
@@ -85,6 +86,8 @@ export function useAttendance(businessId: number | null) {
   const [autoNotice, setAutoNotice] = useState<AutoNotice | null>(null);
   const [noticeDismissed, setNoticeDismissed] = useState(false);
   const [prompt, setPrompt] = useState<CheckInPrompt | null>(null);
+  // «사무실에서 앱을 열면 자동 출근» 을 켰는데 아직 손을 안 댔다 — 묻는 창(AttendancePromptHost)이 첫 손길에 다시 읽는다
+  const [autoOfficeWaiting, setAutoOfficeWaiting] = useState(false);
   const [closeCheck, setCloseCheck] = useState<CloseCheck | null>(null);
   const [promptStatus, setPromptStatus] = useState<PromptStatus | null>(null);
   const [fixApproval, setFixApproval] = useState(false);
@@ -102,7 +105,7 @@ export function useAttendance(businessId: number | null) {
     if (!businessId) { setLoading(false); return; }
     try {
       // 보이는 상태로 부를 때만 visible=1 — 서버가 «그날 첫 진입» 을 남긴다(숨은 탭의 소켓 재조회는 진입이 아니다).
-      const visible = typeof document !== 'undefined' && document.visibilityState === 'visible' ? '&visible=1' : '';
+      const visible = typeof document !== 'undefined' && document.visibilityState === 'visible' ? `&visible=1${hadRecentInput() ? '&active=1' : ''}` : '';
       const r = await apiFetch(`/api/attendance/today?business_id=${businessId}${visible}`);
       // ★ apiFetch 는 실패해도 throw 하지 않는다 — res.ok 를 직접 본다.
       if (!r.ok) return;
@@ -112,6 +115,7 @@ export function useAttendance(businessId: number | null) {
       setState(j.data?.state || null);
       setAutoNotice(j.data?.auto_notice || null);
       setPrompt(j.data?.prompt || null);
+      setAutoOfficeWaiting(!!j.data?.auto_office_waiting);
       setCloseCheck(j.data?.close_check || null);
       setPromptStatus(j.data?.prompt_status || null);
       setFixApproval(!!j.data?.fix_approval);
@@ -284,7 +288,7 @@ export function useAttendance(businessId: number | null) {
   return {
     day, state, loading,
     office, setPlaceReason, ackOfficeNotice, submitting, live, reload: load,
-    prompt, closeCheck, promptStatus, fixApproval, answerPrompt, answerClose,
+    autoOfficeWaiting, prompt, closeCheck, promptStatus, fixApproval, answerPrompt, answerClose,
     /** 고정 근무 — 내 오늘 기준 시각·판정(유연이면 null) */
     schedule, todayPunct,
     /** 묻는 창 «09:12 부터 출근»(observed) · «시각 고치기»(at) */

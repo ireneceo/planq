@@ -30,7 +30,8 @@
     "autoOk": "OK",
     "since": "Since {{time}}",
     "editSince": "Fix start time",
-    "seenEarlier": "You were here from {{time}} today. If that's when you started, fix the time."
+    "seenEarlier": "You were here from {{time}} today. If that's when you started, fix the time.",
+    "autoClockedInOffice": "Clocked in automatically at the office."
   },
   "state": {
     "working": "Working",
@@ -157,7 +158,7 @@
     "autoClockIn": "Clock in when I start work",
     "autoClockInHint": "If you start a task in Q Task and have no record today, you are clocked in automatically.",
     "promptOn": "Ask about clock-in / clock-out",
-    "promptOnHint": "When you first come in we ask «Have you started work?», and the day after a missed clock-out we ask once if the time is right.",
+    "promptOnHint": "When you first come in we ask «Have you started work?», if you're still clocked in after work hours we ask «Done for the day?», and the day after a missed clock-out we ask once if the time is right.",
     "promptStatus": {
       "asking": "Asking now — if you don't see the window, press «Ask again».",
       "snoozed": "You answered «Not yet», so we won't ask until {{time}}.",
@@ -170,7 +171,10 @@
       "error": "Couldn't check whether to ask right now. Please reopen in a moment.",
       "askAgain": "Ask again",
       "not_tracked": "You don't clock in at this workspace, so we won't ask."
-    }
+    },
+    "autoOffice": "Clock in when I open the app at the office",
+    "autoOfficeHint": "Opening PlanQ on the office network clocks you in without asking. You can undo it within 30 minutes. We never clock you out automatically.",
+    "autoOfficeUnavailable": "Not available here because this workspace hasn't turned on office arrival alerts. An owner or admin can turn it on in Settings › Attendance."
   },
   "error": {
     "already_working": "You are already working.",
@@ -227,7 +231,8 @@
       "auto_focus": "Auto clock-in",
       "auto_close": "Auto-closed",
       "admin_fix": "Corrected",
-      "auto_midnight": "Continued past midnight"
+      "auto_midnight": "Continued past midnight",
+      "auto_office": "Auto clock-in at office"
     },
     "timeline": "Corrected record for this day",
     "timelineHint": "What you leave here becomes the record for this day. Fix or remove wrong times — the originals are kept as history.",
@@ -324,7 +329,9 @@
     "selfOff": "I don't clock in/out in this workspace",
     "settings": "Attendance settings",
     "selfOffTitle": "Turn off your clock in/out in {{ws}}?",
-    "selfOffMsg": "Only in this workspace: check-in prompts, auto clock-in, the attendance widget and late/absent marks go away. Other workspaces stay the same. If you're working now, you'll be clocked out at the current time. To turn it back on, switch on «Clock in/out» in your row under Settings › Attendance › Work schedule."
+    "selfOffMsg": "Only in this workspace: check-in prompts, auto clock-in, the attendance widget and late/absent marks go away. Other workspaces stay the same. If you're working now, you'll be clocked out at the current time. To turn it back on, switch on «Clock in/out» in your row under Settings › Attendance › Work schedule.",
+    "bodyOffice": "You're on the office network — clocked in since {{time}}?",
+    "bodyNowOffice": "You're on the office network — clock in now ({{time}})?"
   },
   "fixAdmin": {
     "approvalTitle": "Members' own edits need approval",
@@ -532,7 +539,13 @@
       "invalid_reason": "Please choose the reason again.",
       "invalid_place": "Invalid place value."
     },
-    "enableNoNetworks": "No office network is registered yet. If you turn this on now, every clock-in will be marked \"Outside\" — register your office network first."
+    "enableNoNetworks": "No office network is registered yet. If you turn this on now, every clock-in will be marked \"Outside\" — register your office network first.",
+    "arrival": "Clock-in alert on arrival",
+    "arrivalHint": "Employees who haven't clocked in get one \"Clock in?\" alert a day. With a locked phone, we can only tell on iPhones with the PlanQ widget.",
+    "arrivalNeedsCheck": "Turn on \"Office network check\" above to use this.",
+    "arrivalTitle": "Turn on office arrival alerts?",
+    "arrivalConfirm": "When an employee who hasn't clocked in connects from the office network (app or widget), we send one \"Clock in?\" alert a day. We don't store the address or use GPS. Employees are told once. We can't tell on mobile data.",
+    "memberNoticeArrival": "Before you clock in, if your app or widget connects from the office network we'll send a clock-in alert (once a day, address not stored, can be turned off in notification settings)."
   },
   "daily": {
     "column": "Daily",

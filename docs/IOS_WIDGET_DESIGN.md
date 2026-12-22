@@ -39,6 +39,8 @@
 - 감사: 발급·회수만 AuditLog(요약 읽기는 last_used_at 만).
 
 ### 2.3 `GET /api/widget/summary` 응답 — **새 술어를 만들지 않는다**
+> 2026-12-22 — 이 호출이 사무실 네트워크에서 오면 본인에게 «도착하셨나요?» 알림을 하루 한 번 일으킨다(응답·원장 불변, `ATTENDANCE_ARRIVAL_DESIGN.md`). 호출 주기를 바꾸면 도착 알림도 바뀐다.
+
 ```
 { business:{id,name}, generated_at, today:'YYYY-MM-DD', tz,
   todo_total,                         // 확인 필요 = GET /api/dashboard/todo 의 total (같은 함수)

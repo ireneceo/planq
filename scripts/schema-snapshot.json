@@ -1,5 +1,5 @@
 {
-  "_generated": "2026-12-20",
+  "_generated": "2026-12-22",
   "_db": "planq_dev_db",
   "_note": "스키마 변경 후 `node scripts/dump-schema.js` 로 갱신할 것. guard-invariants schemacol 이 읽는다.",
   "tables": {
@@ -170,7 +170,10 @@
       "prompt_count",
       "prompt_snooze_until",
       "created_at",
-      "updated_at"
+      "updated_at",
+      "arrival_notified_at",
+      "auto_office_at",
+      "leave_asked_at"
     ],
     "attendance_days": [
       "id",
@@ -570,7 +573,9 @@
       "messenger_alerts_enabled",
       "messenger_alerts_enabled_by",
       "messenger_alerts_enabled_at",
-      "setup_prompt"
+      "setup_prompt",
+      "attendance_office_arrival",
+      "attendance_office_arrival_at"
     ],
     "calendar_categories": [
       "id",
@@ -945,6 +950,14 @@
       "consumed_at",
       "created_at",
       "updated_at"
+    ],
+    "cue_agent_candidate_marks": [
+      "id",
+      "business_id",
+      "candidate_id",
+      "user_id",
+      "opinion",
+      "submitted_at"
     ],
     "cue_agent_consents": [
       "id",
@@ -2834,8 +2847,8 @@
       "social_daily_quota",
       "ad_measurement_settings",
       "content_supply",
-      "openai_pixel_id",
-      "openai_pixel_notice_at"
+      "openai_pixel_notice_at",
+      "openai_pixel_id"
     ],
     "post_attachments": [
       "id",
@@ -4170,7 +4183,8 @@
       "week_start",
       "signup_source",
       "signup_country",
-      "attendance_prompt_on"
+      "attendance_prompt_on",
+      "attendance_auto_office"
     ],
     "video_jobs": [
       "id",
@@ -4380,20 +4394,18 @@
       "created_at",
       "updated_at"
     ],
-    "workspace_storage_configs": [
+    "workspace_setup_items": [
       "id",
+      "run_id",
       "business_id",
-      "provider",
-      "endpoint",
-      "region",
-      "bucket",
-      "path_prefix",
-      "public_base_url",
-      "access_key_enc",
-      "secret_key_enc",
-      "is_active",
-      "verified_at",
-      "created_by",
+      "item_key",
+      "kind",
+      "outcome",
+      "target_id",
+      "renamed",
+      "before_value",
+      "after_value",
+      "reverted",
       "created_at",
       "updated_at"
     ],
@@ -4410,18 +4422,20 @@
       "created_at",
       "updated_at"
     ],
-    "workspace_setup_items": [
+    "workspace_storage_configs": [
       "id",
-      "run_id",
       "business_id",
-      "item_key",
-      "kind",
-      "outcome",
-      "target_id",
-      "renamed",
-      "before_value",
-      "after_value",
-      "reverted",
+      "provider",
+      "endpoint",
+      "region",
+      "bucket",
+      "path_prefix",
+      "public_base_url",
+      "access_key_enc",
+      "secret_key_enc",
+      "is_active",
+      "verified_at",
+      "created_by",
       "created_at",
       "updated_at"
     ],

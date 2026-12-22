@@ -16,6 +16,7 @@ import { isPopoutWindow } from '../../utils/popout';
 import { useAttendance } from '../../hooks/useAttendance';
 import StandardModal from '../Common/StandardModal';
 import ActionButton from '../Common/ActionButton';
+import { onNextInput } from '../../utils/recentInput';
 import OfficePlaceHost from './OfficePlaceHost';   // 사무실 네트워크 안내·사유 — 같은 훅 한 벌로(묻는 창이 떠 있으면 기다린다)
 
 function hhmm(iso: string | null | undefined): string {
@@ -72,6 +73,10 @@ const AttendancePromptHost: React.FC = () => {
     }, 5 * 60 * 1000);
     return () => window.clearInterval(id);
   }, [bizId, dayState, reload]);
+
+  // 사무실 자동 출근 — 화면을 켜 두기만 한 상태에서는 찍지 않고, 첫 손길에 다시 읽으면 서버가 찍는다
+  const waiting = a.autoOfficeWaiting;
+  useEffect(() => (bizId && waiting ? onNextInput(() => { void reload(); }) : undefined), [bizId, waiting, reload]);
 
   if (!bizId || a.loading) return null;
   const prompt = a.prompt;
@@ -158,8 +163,8 @@ const AttendancePromptHost: React.FC = () => {
         <Section>
           <Line>
             {justNow
-              ? t('prompt.bodyNow', { time: hhmm(proposed) })
-              : t('prompt.body', { time: hhmm(proposed) })}
+              ? t(prompt.at_office ? 'prompt.bodyNowOffice' : 'prompt.bodyNow', { time: hhmm(proposed) })
+              : t(prompt.at_office ? 'prompt.bodyOffice' : 'prompt.body', { time: hhmm(proposed) })}
           </Line>
           {/* 답 버튼은 윗칸(퇴근 확인)과 같은 줄 모양 — 바닥 줄에는 «오늘은 안 해요»·«아직이에요» 만 */}
           {inEdit === null ? (
