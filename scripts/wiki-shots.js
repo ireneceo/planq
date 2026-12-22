@@ -46,10 +46,10 @@ async function toWebp(png) {
   return buf;
 }
 /** 바뀌었으면 쓰고 true */
-async function put(file, buf) {
+async function put(file, buf, limit = CHANGED_RATIO) {
   const has = fs.existsSync(file);
   const r = has ? await changedRatio(fs.readFileSync(file), buf) : 1;
-  if (has && !arg('force') && r <= CHANGED_RATIO) return { wrote: false, r };
+  if (has && !arg('force') && r <= limit) return { wrote: false, r };
   fs.writeFileSync(file, buf);
   return { wrote: true, r };
 }
@@ -129,7 +129,7 @@ async function shoot(page, s) {
           const targets = [path.join(WIKI_DIR, `shot-${k}-${lang}.webp`)];
           if (lang === 'ko' && FEATURE_OF[k]) targets.push(path.join(FEAT_DIR, `${FEATURE_OF[k]}.webp`));
           for (const f of targets) {
-            const r = await put(f, buf);
+            const r = await put(f, buf, SHOTS[k].noise);
             if (r.wrote) wrote.push(path.relative(ROOT, f)); else same += 1;
             console.log(`  ${r.wrote ? '바꿈' : '그대로'} ${path.basename(f)} 달라진 넓이 ${(r.r * 100).toFixed(1)}%`);
           }
@@ -139,6 +139,12 @@ async function shoot(page, s) {
   } finally {
     await setLanguage(page, 'ko').catch((e) => console.error('데모 계정 언어 되돌리기 실패:', e.message));
     await browser.close();
+  }
+  if (arg('commit')) {
+    // 지난번에 커밋이 실패해 남은 그림도 같이 — 안 그러면 다음 날 «그대로» 로 보여 영영 안 실린다(Fable 비차단 3)
+    const left = execFileSync('git', ['status', '--porcelain', '--', 'dev-frontend/public/wiki-img', 'dev-frontend/public/screenshots/features'], { cwd: ROOT }).toString()
+      .split('\n').filter((l) => /^( M|\?\?|M |A |AM|MM) .*\/(shot-[a-z0-9-]+|q-[a-z]+)\.webp$/.test(l)).map((l) => l.slice(3));
+    for (const f of left) if (!wrote.includes(f)) wrote.push(f);
   }
   if (arg('commit') && wrote.length) {
     // 바뀐 그림 경로만 커밋 — 같은 폴더의 다른 방이 올려 둔 것은 건드리지 않는다

@@ -3,11 +3,12 @@
 //   ARTICLE_SHOT = 어느 글에 어느 화면을 넣나. 넣는 쪽 seed-wiki-content.js(첫 문단 바로 뒤)
 //   파일 = dev-frontend/public/wiki-img/shot-<key>-<ko|en>.webp — 이름이 그대로라 화면이 바뀌어도 글(DB)은 안 바뀐다.
 //   데모에 자료가 없는 화면(Q mail — 연결된 메일 계정 0)은 빈 화면이 찍히므로 넣지 않는다.
+//   noise = 화면이 그대로여도 이만큼은 흔들린다(Q talk 은 대화가 열리는 스크롤 자리 — 실측 3.9%) — 기본 2% 대신 쓴다.
 //   pick = 찍기 전에 여는 목록 줄 · need = 이 요소가 없으면 «안 뜬 화면» 이라 버린다(빈 그림이 나가지 않게).
 const SHOTS = {
   dashboard: { route: '/dashboard', ko: '대시보드', en: 'Dashboard' },
   inbox: { route: '/inbox', ko: '확인 필요', en: 'Inbox' },
-  talk: { route: '/talk', pick: '[data-qtalk-chat]', match: '노들커머스 ·', ko: 'Q talk — 고객 대화방', en: 'Q talk — a client conversation' },
+  talk: { route: '/talk', pick: '[data-qtalk-chat]', match: '노들커머스 ·', noise: 0.05, ko: 'Q talk — 고객 대화방', en: 'Q talk — a client conversation' },
   tasks: { route: '/tasks/workspace', ko: 'Q task — 팀 전체 업무', en: 'Q task — all team tasks' },
   notes: { route: '/notes', pick: '[data-qnote-session]', ko: 'Q note — 회의 기록', en: 'Q note — a meeting record' },
   docs: { route: '/docs', pick: '[data-post-id]', match: '브랜드 리뉴얼', ko: 'Q docs — 문서', en: 'Q docs — a document' },

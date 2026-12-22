@@ -506,3 +506,106 @@ published ─(발행 취소 / 보관)→ archived : 같은 트랜잭션에서 �
 - 남은 것(AI 대본): AI 가 장면마다 녹화 길이를 모른 채 문장을 배정한다 — 이번엔 talk-d(녹화 14.6초)에 5문장(21.5초)을 줬다. AI 는 녹화 초를 이미 받고 있었으므로 규칙 한 줄을 더했다(«screen 장면이 맡는 말 ≤ 녹화 초 × 1.5, 넘으면 나누고 도입 말은 kinetic») → 같은 녹음으로 다시 받은 대본은 멈춤 최대 1.65초(전 6.3초·11초). 다만 talk-d 를 세 번 잇달아 써 단조로웠다 — c1-irene 은 사람이 고친 대본으로 렌더.
 - 버린 측정: 입 주변 움직임 ↔ 소리 크기 상관은 손에 든 셀카 흔들림에 묻혀 r≈0.1 — 판정에 못 써서 프레임 수 계산으로 바꿨다.
 - 남은 것: 인식기가 «음»을 글자로 안 내면 채움말은 무음 경계로만 잘린다 — 이번 녹음엔 채움말이 없어 사람 «음» 처리는 아직 실측 0건.
+
+## 22. 기능 영상 «다시 만들기» — Fable 설계 판정 (2026-12-22 · DESIGN: READY · 아직 구현 전)
+> Irene 12-22 «이미지와 영상 업데이트 되게 자동화 개발가능해?» · 그림은 끝남(`docs/Q_WIKI_MAINTENANCE.md` §7), 영상은 아래. Fable 판정문 그대로.
+
+**DESIGN: READY** — 아래대로 재판정 없이 구현을 시작할 수 있다. 구현 뒤 Fable 완료 검증 1회(외부 발행·공개 표면)는 필요하다.
+
+### 22-원칙
+- 다시 만든 영상은 **같은 `marketing_videos` 행의 유튜브 id 만 바꾼다.** 도움말 카테고리 머리·랜딩·기능 페이지·인사이트 카드(`feature_key` 로 푼다)와 블로그 글(`marketing_video_id`)이 전부 그 행을 읽으므로 연결을 따로 고칠 곳이 없다.
+- 교체 발행은 SNS 게시물을 만들지 않는다.
+- 옛 유튜브 영상은 지우지 않는다 — 이미 나간 SNS 글의 링크가 살아 있어야 한다.
+- Irene 확인은 한 곳: 운영 영상 공방의 기존 [유튜브에 올리기] 확인 창. 그 앞(알아차림·녹화·렌더·운영 넘기기)은 자동, 그 뒤(공개 확인·교체)도 자동.
+
+### 22-A. 알아차리기 (개발서버 · 매일)
+- `featureCatalog.FEATURES` 에 `shots` 칸을 더한다(`wikiShots.SHOTS` 의 key):
+  - getting-started→dashboard · qtalk→talk · qtask→tasks · qproject→projects · qnote→notes · qdocs→docs · qfile→files · qcalendar→calendar · qbill→bills · qsale→sale · qinfo→info · attendance→attendance · insights→stats,profit · settings→members
+  - qmail·cue 는 빈 배열(자동 감지 없음 — 손 실행만). getting-started 는 dashboard 만 본다(다른 기능이 바뀔 때마다 따라 만들지 않게).
+- `changedRatio` 를 `scripts/lib/shot-diff.js` 로 빼서 `wiki-shots.js` 와 같이 쓴다.
+- 기준 그림 = «그 기능 장면을 마지막으로 녹화한 날의 화면». `video-engine/out/refs/<shotKey>.webp` + `refs.json`. 처음에는 지금 그림으로 채우고 **일괄 재제작은 하지 않는다**(30편의 조회수가 다 0 이 된다 — 낡은 걸 아는 기능은 손 실행으로).
+- 새 스크립트 `scripts/video-refresh.js` (`wiki-shots-daily.sh` 끝에서 이어 부름 · 결과 한 줄 `logs/patrol/video-refresh.log`). 후보 조건은 전부 만족해야 한다:
+  - 그 기능의 `shots` 중 하나라도 기준 대비 **10% 이상** 달라짐(`REMAKE_RATIO = 0.10`)
+  - **이틀 연속** 그렇다(상태 파일 `video-engine/out/refresh-state.json`)
+  - 그 기능의 마지막 제작에서 **30일** 지남
+  - 진행 중인 다시 만들기가 없다
+  - 운영이 «교체 가능» 이라고 답한다(아래 C 의 `dry`)
+- 하루 **기능 1개**만. 손 실행: `--feature=<key> --force`(문턱·이틀·30일을 건너뜀).
+- 스위치 `VIDEO_REFRESH_AUTO`: 0 이면 후보만 로그에 적고 아무것도 만들지 않는다. **0 으로 내보내고, 7일 로그에서 «화면이 안 바뀐 날의 최대 비율 < 5%» 이면 1 로 켠다**(기계 기준). 넘는 화면은 그 기능의 `shots` 에서 뺀다.
+
+### 22-B. 다시 만들기 (개발서버)
+1. `record.js --only=<그 기능 scenes>` — 자리표 안에서. 실패하면 그날은 끝(아무것도 안 바뀜).
+2. 성공하면 그 기능의 기준 그림을 오늘 그림으로 바꾼다.
+3. 새 함수 `planRemake({ items:[{feature_key, variant, rev}], requirePublished, userId, keyId })` (planFeatures.js 옆):
+   - 설명·쇼츠 두 판 모두. `rev` = `YYYYMMDD-<짧은 난수>`.
+   - 새 `video_projects` 행: `FC.projectFields` + `remake_of_id` + `remake_rev`, `status='planned'`, 계획표 맨 위.
+   - 대본부터 보통 길로 만든다(`stage_from='script'` — 옛 대본을 복사하면 새 녹화와 시각이 어긋난다. 관문·`needs_review` 그대로).
+   - 거절: 같은 키에 열린 다시 만들기가 있으면 `remake_open` · `requirePublished` 인데 원본이 published 가 아니거나 `marketing_videos` 행이 없으면 `not_published`.
+   - 개발서버(`requirePublished=false`)는 옛 dev 요청을 같은 트랜잭션에서 archived 로.
+   - 감사 `video.plan_remake`.
+4. dev 작업자가 밤 창에 렌더한다(기존 일정·자리표 그대로, 새 큐 없음).
+
+**작업자(`video-engine/worker.js`)에서 꼭 고칠 두 곳:**
+- `saveFeatureResult` 가 `result.json` 에 `rev: project.remake_rev || null` 을 적는다.
+- replay 조건에 `(prev.rev || null) === (project.remake_rev || null)` 을 더한다. 안 그러면 **dev 의 다시 만들기 요청이 옛 완성본을 그대로 «replay» 해 렌더를 건너뛴다.**
+- 같이: `VIDEO_REPLAY_ONLY=1` 일 때는 `prev.from_project !== project.id` 검사를 빼라 — dev·운영 id 가 우연히 같으면 지금도 replay 가 막힌다.
+- claim 응답의 project 에 `remake_rev` 를 넣는다.
+
+### 22-C. 운영으로 넘기기
+- `POST /api/content-supply/video-plan` 에 `remake:[{feature_key, variant, rev}]` 와 `dry` 를 더한다(같은 열쇠·scope `plan:write` · 최대 4건) → `planRemake({ requirePublished: true })`.
+- `video-refresh.js` 는 다음 실행에서 dev 다시 만들기 요청이 awaiting_link 가 된 것만 운영에 넣는다(상태 파일에 넘긴 rev 기록).
+- 운영 replay 작업자가 rev 가 같은 완성본만 올린다 → 운영 awaiting_link. rev 가 다르면 기존 `no_dev_copy`.
+
+### 22-D. Irene 확인 = 기존 [유튜브에 올리기]
+- 링크 대기 줄에 «교체판» 딱지 + 옛 영상 제목.
+- 확인 창에 한 줄 추가(i18n ko/en): «N편은 공개된 영상의 교체판입니다 — 올리면 도움말·랜딩·블로그가 새 영상으로 바뀌고 SNS 에는 다시 올리지 않습니다. 옛 영상은 유튜브에 남습니다.»
+- `uploadProblem` 에 사유 `remake_sns_pending` 추가: 그 `marketing_videos` 행에 미발송(draft·approved·scheduled·sending) SNS 게시물(youtube 제외)이 남아 있으면 올리기 불가. 지금 올리기 대기 6편도 이것으로 자연히 미뤄진다.
+
+### 22-E. 교체 — `publishOne` 의 갈래 (`p.remake_of_id` 가 있을 때, 한 트랜잭션)
+1. 옛 요청 `o` 잠금. published 가 아니면 409 `remake_target_gone`.
+2. `mv` = `video_project_id = o.id` 인 행 잠금. 미발송 SNS 를 다시 검사 — 있으면 409 `remake_sns_pending`(followOne 이 `publish_failed` 알림).
+3. `mv.update`: `youtube_video_id` = 새 id · `video_project_id` = `p.id` · `duration_seconds` · `prev_youtube_video_id` = 옛 id · `replaced_at` = now. **`published_at`·`placement`·제목은 그대로.**
+4. `T.move(o, 'archived', reason 'replaced')` — `unpublishInTx` 는 부르지 않는다. 이어서 `T.move(p, 'published')`.
+5. **`upsertBlogPost` 와 SNS 블록(`createDraftsIn`·`approveByPublishIntent`)은 건너뛴다.** 블로그 글은 같은 `mv.id` 라 발행일을 유지한 채 새 영상을 보인다.
+6. 감사 `video.replace` {old/new youtube id, mv id, old project id}. 기존대로 `generateSeoArtifacts`.
+7. 관리자 알림 1건: 옛 영상의 유튜브 스튜디오 주소(`https://studio.youtube.com/video/<옛 id>/edit`).
+
+교체 뒤 발행 취소는 `unpublishInTx(p.id)` 가 그대로 동작한다(행이 새 요청을 가리킨다).
+
+### 22-DB (`scripts/migrate-video.js` · `migrate-marketing-videos.js` · 멱등 · 배포 슬롯에서 코드보다 먼저)
+- `video_projects.remake_of_id` INT NULL · `remake_rev` VARCHAR(40) NULL
+- `marketing_videos.prev_youtube_video_id` VARCHAR(20) NULL · `replaced_at` DATETIME NULL
+
+### 22-구현 방이 먼저 확인할 것 (설계 변경 아님)
+- `feature_key`+`variant` 로 `findOne` 하는 곳이 «요청이 둘» 이 되어도 맞는 행을 집는지 grep.
+- `socialCadence` 등 `marketing_video_id` 로 게시물을 새로 만드는 엔진이 `mv.video_project_id`(지금 것)를 읽는지.
+
+### 22-시험 (`dev-backend/scripts/check-video-remake.js` · 개발 DB · `[확인용]` 행)
+1. `planRemake`: 행 생성(`remake_of_id`·rev) · 두 번째 호출 0건(`remake_open`) · 미발행 원본 `not_published` · `dry` 쓰기 0.
+2. 교체: `mv.id` 같음 · 유튜브 id 새것 · `prev_youtube_video_id` = 옛것 · `published_at` 불변 · 옛 요청 archived · 블로그 글 id·발행일 불변 · **youtube 외 `social_posts` 행 수 불변** · 공개 API `?feature=` 가 새 id 1건만.
+3. 미발송 SNS 가 있으면 `uploadProblem` = `remake_sns_pending` 이고 `publishOne` 은 409.
+4. 교체 뒤 발행 취소 → 행 비공개 · 블로그 글 내림.
+5. 작업자: rev 다르면 dev 는 렌더, replay-only 는 `no_dev_copy` · rev 같으면 replay · id 가 우연히 같아도 replay-only 는 replay.
+6. 감지: 같은 그림 0 · 15% 바꾼 그림은 이틀째에 후보 · 5% 는 아님 · 30일 안이면 아님 · `AUTO=0` 이면 쓰기 0.
+7. 양성 대조군: SNS 건너뛰기를 빼면 2번이 실패한다.
+8. 보통 발행(교체 아님)이 그대로인지 — e2e `videoadmin` · tenant · guard · build.
+
+### 22-Irene 에게 물을 결정 하나 — 옛 유튜브 영상을 어떻게 둘까
+지금 유튜브 연결은 «올리기·읽기» 권한만 받았다(고치기·지우기 권한은 일부러 안 받음, `socialProviders.js`). 그래서 옛 영상의 공개 범위를 시스템이 바꿀 수 없다.
+
+| 선택 | 결과 |
+|---|---|
+| ① 그대로 공개 | 손 0. 채널에 같은 제목 영상이 기능마다 2편씩 쌓인다. 옛 조회수·댓글·SNS 옛 링크 유지. |
+| ② Irene 이 교체 때마다 스튜디오에서 «일부공개» 로 **(권고)** | 채널에는 새 영상만 보이고 옛 링크·조회수·댓글은 살아 있다. 편당 30초, 교체 알림에 주소가 붙는다. 30일 쿨다운·하루 1기능이라 잦지 않다. |
+| ③ 유튜브 «고치기» 권한을 더 받아 자동 일부공개 | 손 0. 유튜브 재연결이 필요하고 권한이 넓어진다(지금 «안 받는다» 는 방침과 반대). 구글 앱 심사에 걸릴 수 있다. |
+
+**옛 유튜브 영상은 교체 때마다 Irene 님이 스튜디오에서 «일부공개» 로 바꾸는 것(②)으로 할까요?** ①·② 는 코드가 같아(알림 문구만 다름) 답을 기다리지 않고 구현을 시작해도 된다.
+
+### 22-하지 않는 것
+지금 30편 일괄 재제작 · 운영 화면 [다시 만들기] 버튼(손 실행은 dev 스크립트) · 옛 영상 삭제 · 교체 편의 SNS 재발송 · 유튜브 권한 확대.
+
+### 22-관련 파일
+- /opt/planq/dev-backend/services/wikiSeedSync.js · /opt/planq/dev-backend/seed-wiki-content.js · /opt/planq/scripts/wiki-shots.js · /opt/planq/scripts/wiki-shots-daily.sh · /opt/planq/scripts/deploy-planq.sh (961~963행)
+- /opt/planq/dev-backend/services/video/featureCatalog.js · planFeatures.js · marketingVideo.js(`publishOne`·`unpublishInTx`) · youtubeUpload.js(`uploadProblem`·`followOne`) · videoTransition.js
+- /opt/planq/video-engine/worker.js (78~117행 replay) · /opt/planq/dev-backend/routes/content_supply.js (113행 video-plan)
+- /opt/planq/dev-backend/models/MarketingVideo.js · VideoProject.js · /opt/planq/docs/DEMO_VIDEO_DESIGN.md (새 §22 로 옮겨 적을 것)

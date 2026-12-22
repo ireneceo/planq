@@ -87,6 +87,7 @@ node dev-backend/scripts/wiki-coverage-check.js   # 갭 있으면 ⛔ + exit 1
 - ★ 2026-12-22 부터 배포가 매번 `seed-wiki-content.js --sync` 를 돈다 — **없는 글은 넣고, 있는 글은 새 판으로 고친다**(바뀐 글만 다시 색인).
   - 까닭: 그전엔 새 글만 저절로였고(12-21 `--missing-only`) 있는 글 고치기는 손 단계였다. 12-22 실측 운영 106편 중 **48편이 옛 판**(가장 오래된 것 10-09).
   - **사람이 관리자 화면에서 고친 글은 덮지 않는다** — 지금 글이 «우리가 낸 적 있는 판»(`wiki-seed-baseline.json` ∪ 서버의 `.wiki-seed-applied.json`)일 때만 바꾼다. 아니면 배포 로그에 이름만 나온다. 덮으려면 `--only=<slug>`.
+  - 순서·카테고리·연결 화면·읽는 시간은 **시드가 정본** — 관리자 화면에서 바꿔도 다음 배포가 시드 값으로 되돌린다(글 내용만 사람 것을 지킨다).
   - 건드리지 않음: 발행 여부 · 공개 범위 · 인사이트 발행 칸 · 카테고리 이름. 이것을 바꿨으면 `--only=<slug>` / `--categories-only` 를 손으로.
   - 미리보기(쓰기 0): `node seed-wiki-content.js --sync --dry` · 검사: `node scripts/check-wiki-sync.js`(개발 DB).
 

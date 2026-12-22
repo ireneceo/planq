@@ -67,11 +67,11 @@ async function syncExisting(articles, catBySlug, { HelpArticle, indexArticle, dr
     else if (contentChanged) out.updated.push(a.slug);
     else out.meta.push(a.slug);
     if (dry) continue;
-    if (Object.keys(patch).length) await row.update(patch);
     remember(st, a.slug, next);
     if (now !== next) pending.add(a.slug);
     st.reindex = [...pending];
-    saveApplied(st, stateFile);                           // 글마다 — 도중에 끊겨도 다음 실행이 이어서 색인한다
+    saveApplied(st, stateFile);                           // 글을 바꾸기 **전에** — 사이에 끊겨도 다음 실행이 이어서 색인한다
+    if (Object.keys(patch).length) await row.update(patch);
     if (!pending.has(a.slug)) continue;
     try { await indexArticle(row.id); pending.delete(a.slug); } catch (e) { out.indexFailed.push(`${a.slug}(${e.message})`); }
     st.reindex = [...pending];
