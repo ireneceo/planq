@@ -228,6 +228,7 @@ const SUITES = {
   marketingtags: () => require('./canary-marketingtags'),   // 랜딩 마케팅 측정(GTM) — 랜딩·가입만 싣기·동의(한국 기본/그 밖 허용 전 0)·범위 밖 새로 읽기·가입 전환 1회·ID 스위치
   openaipixel: () => require('./canary-openaipixel'),   // OpenAI(ChatGPT 광고) 픽셀 — 랜딩 3개·홈만 · 입력 화면 0 · 주소 안 실림 · 동의 끄기 · 공지 7일 (OPX_CONTROL=1 대조군)
   landinggnb: () => require('./canary-landing-gnb'),   // 랜딩 상단 메뉴 정리(2026-10-12 Fable) — 메뉴 5·리소스·문의 버튼·시트·소개 순서 4폭 (LGNB_CONTROL=1 대조군)
+  landingreveal: () => require('./canary-landing-reveal'),   // 공개 페이지 스크롤 등장 구역 — 긴 목록·전 페이지 3폭 (2026-12-22 /insights 빈 화면) (LRV_CONTROL=1 대조군)
   landingoverlay: () => require('./canary-landing-overlay'),   // 랜딩 폰·태블릿 펼침 메뉴 ↔ 동의 띠·설정 창·Q helper 순서(2026-12-17) 4폭 (LOV_CONTROL=1 대조군)
   mailviewers: () => require('./canary-mailviewers'),   // 공용 메일함 «볼 수 있는 사람» 3폭·확인창 수·실시간 (2026-12-19) (MV_CONTROL=1 대조군)
   quicknav: () => require('./canary-quicknav'),   // 사이드바 «빠른 이동» 즐겨찾기 줄 6폭 (2026-12-19) (QN_CONTROL=1 대조군)

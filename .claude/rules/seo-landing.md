@@ -48,3 +48,6 @@ dev 에만 있는 글이 운영에 샌다(그래서 배포 rsync 가 생성물�
   크롤러의 Accept-Language 는 받는 사람의 언어가 아니다 — 쓰지 않는다. 사용자가 쓴 제목은 그대로, 우리가 붙이는 꼬리표·설명·썸네일(`og-default-en.png`)만 바꾼다.
   문구는 그 파일 `OG_TEXT` ko/en 한 벌 — 새 공유 종류를 더하면 두 언어를 같이 쓴다. `platform_settings.seo_*`·`og_image_url` 은 한국어 기본용이라 영어에 쓰지 않는다.
 - **랜딩·공개 페이지는 미리 만든 HTML 을 수집기에게도 그대로 준다**(`prerenderedFile`) — 전에는 수집기(페이스북·카카오 등)에게 `/en/`·`/features/` 까지 한국어 기본 카드가 나갔다(사람·구글만 페이지별 OG 를 받았다).
+
+**★ 2026-12-22 — 스크롤하면 나타나는 구역(`hooks/useReveal`)의 조건은 «화면 아래 10% 선을 넘었나» 하나다.** «구역의 몇 % 가 보이면» 으로 되돌리지 않는다 —
+글이 쌓여 구역이 화면의 몇 배로 길어지면 그 비율이 화면에 들어올 수 없어 운영 /insights 가 통째로 비었다. 검사 `node scripts/e2e/run.js --suite landingreveal`(대조군 `LRV_CONTROL=1`).
