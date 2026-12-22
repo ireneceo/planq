@@ -1,0 +1,112 @@
+{
+  "version": "1.70.40",
+  "date": "2026-12-22",
+  "_auto": true,
+  "_range": "b0a3bf5c..3234561d",
+  "summary": {
+    "ko": "Q Task·Q Talk 사용성이 좋아지고 새 고객·설정 화면이 더 쉬워졌어요",
+    "en": "Q Task and Q Talk are smoother, and onboarding and settings are now easier to use"
+  },
+  "items": [
+    {
+      "ko": {
+        "title": "Q Task 확인요청·산출물 링크 사용성 개선",
+        "body": "Q Task에서 목록의 확인요청은 누르는 즉시 바로 보내집니다. 업무 상세 산출물마다 링크를 1개까지 넣고, 수정·삭제·새 탭 열기를 쉽게 할 수 있어 산출물 공유가 편해졌습니다."
+      },
+      "en": {
+        "title": "Better Q Task review requests and deliverable links",
+        "body": "In Q Task, review requests from the list are now sent immediately when you click them. Each deliverable in a task can have one link, which you can add, edit, delete, and open in a new tab for easier sharing."
+      }
+    },
+    {
+      "ko": {
+        "title": "Q Talk 메시지 복사 결과를 바로 확인",
+        "body": "Q Talk에서 메시지 복사를 누르면 체크 표시와 «복사됨» 안내, 줄 반짝임으로 복사 여부를 바로 알 수 있습니다. 여러 개를 한꺼번에 복사하면 «N개 복사됨»으로 알려줍니다."
+      },
+      "en": {
+        "title": "See clear feedback when copying messages in Q Talk",
+        "body": "In Q Talk, when you copy a message you now see a check mark, a “Copied” label, and a brief highlight so you know it worked. When copying multiple messages, you’ll see “Copied N items” for clarity."
+      }
+    },
+    {
+      "ko": {
+        "title": "데스크탑 앱에서 워크스페이스를 단축키로 전환",
+        "body": "데스크탑 앱에서 Ctrl/Cmd+1~9 단축키로 워크스페이스를 바로 전환할 수 있습니다. 마우스를 쓰지 않고도 자주 쓰는 워크스페이스 사이를 빠르게 오갈 수 있습니다."
+      },
+      "en": {
+        "title": "Switch workspaces instantly in the desktop app",
+        "body": "In the desktop app, you can now switch workspaces instantly with Ctrl/Cmd+1–9. Move between your most-used workspaces quickly without reaching for the mouse."
+      }
+    },
+    {
+      "ko": {
+        "title": "신규 고객 다시 부르기 흐름 정리",
+        "body": "신규 고객을 다시 부를 때 초안을 쓸지, 도움만 받을지 선택할 수 있고, 기간 선택에 365일 옵션이 추가되었습니다. 한 번에 기간을 길게 잡아 두고 안내를 보낼 수 있습니다."
+      },
+      "en": {
+        "title": "Cleaner flow for re-inviting new clients",
+        "body": "When re-inviting a new client, you can now choose whether to use a draft or just get guidance, and there is a new 365‑day period option. This lets you set a longer period at once when sending invitations."
+      }
+    },
+    {
+      "ko": {
+        "title": "이어지는 업무 순서와 이유를 한눈에",
+        "body": "이어지는 업무에서 내 차례가 오면 놓치지 않도록 표시가 강화되었습니다. 순서가 어긋난 이유와 이를 바로잡는 버튼이 함께 보여져 다음에 무엇을 해야 할지 알기 쉬워졌습니다."
+      },
+      "en": {
+        "title": "See follow-up task order and reasons more clearly",
+        "body": "In follow-up tasks, it’s now harder to miss when it’s your turn. If the order is off, you can see why and use a dedicated button to fix it, so it’s clearer what needs to happen next."
+      }
+    },
+    {
+      "ko": {
+        "title": "사용 통계에 메뉴별 사용량과 업무 흐름 카드 추가",
+        "body": "사용 통계에 메뉴별 사용량 탭과 «업무 흐름» 카드가 추가되었습니다. «연 날»의 시작일 안내도 함께 보여져, 언제부터 데이터를 보는지 쉽게 알 수 있습니다."
+      },
+      "en": {
+        "title": "New usage stats by menu and workflow card",
+        "body": "Usage stats now include a tab for usage by menu and a “Workflow” card. You also see the start date for the “Year‑day” view, so it’s clear from when the data is being counted."
+      }
+    },
+    {
+      "ko": {
+        "title": "설정 첫 화면과 세팅 초안 적용·되돌리기 개선",
+        "body": "설정 시작 화면이 여러 장으로 나뉘어 회사 크기·부서·업종·일하는 방식에 맞춰 미리보기를 보고, 고른 것만 적용할 수 있습니다. 쓰지 않기로 한 항목은 선택해 되돌릴 수 있어 부담 없이 시험해 볼 수 있습니다."
+      },
+      "en": {
+        "title": "Clearer setup screens with selective apply and revert",
+        "body": "The initial setup screens are now split into several steps so you can preview settings by company size, department, industry, and work style, then apply only what you choose. Items you decide not to use can be reverted selectively, making it safer to experiment."
+      }
+    },
+    {
+      "ko": {
+        "title": "업무 후보를 한꺼번에 삭제할 수 있는 휴지통",
+        "body": "업무 후보 화면에서 선택 줄에 휴지통이 추가되어, 고른 후보를 한꺼번에 삭제할 수 있습니다. 필요 없는 후보를 빠르게 정리해 목록을 깔끔하게 유지할 수 있습니다."
+      },
+      "en": {
+        "title": "Bulk delete candidates with the new trash in task candidates",
+        "body": "On the task candidates screen, a trash icon has been added to the selection bar so you can delete selected candidates in bulk. This helps you quickly clean up unneeded candidates and keep the list tidy."
+      }
+    },
+    {
+      "ko": {
+        "title": "그 밖의 개선",
+        "body": "Q Task 확인요청 «남길 말» 칸에 안내 문구를 추가하고 테두리 색을 중립으로 바꿨습니다. 프로젝트 상세 모바일 화면에서 진행 흐름을 맨 위로 올리고 상단 액션을 하나로 모아 더 보기 쉽게 정리했습니다."
+      },
+      "en": {
+        "title": "Other improvements",
+        "body": "We added a helper message to the “Leave a note” field in Q Task review requests and changed the border to a neutral color. On project detail pages on mobile, the progress flow is now at the top and header actions are grouped into a single menu for easier viewing."
+      }
+    },
+    {
+      "ko": {
+        "title": "보안과 안정성 강화",
+        "body": "데이터를 더 안전하게 지키도록 보안과 안정성을 강화했습니다."
+      },
+      "en": {
+        "title": "Security and stability improvements",
+        "body": "We strengthened security and stability to keep your data safer."
+      }
+    }
+  ]
+}
