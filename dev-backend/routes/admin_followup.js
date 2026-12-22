@@ -17,7 +17,7 @@ const followupRules = require('../services/followupRules');
 
 router.use(authenticateToken, requireRole('platform_admin'));
 
-const DAY_OPTIONS = [7, 30, 90];
+const DAY_OPTIONS = [7, 30, 90, 365];   // 365 — 떠난 지 오래된 곳도 찾게(2026-12-22 · D76)
 const MAX_LIMIT = 50;
 const DEFAULT_LIMIT = 25;
 

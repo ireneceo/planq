@@ -21,26 +21,27 @@ const RULES = [
 const WELCOME = { key: 'welcome', priority: 5 };
 const RULE_KEYS = [...RULES.map((r) => r.key), WELCOME.key];
 
+// 문구 규칙 = D76(docs/marketing/WINBACK_STRATEGY_2026-12-22.md): 묻기·도움만. 가치 주장·혜택·기한·유료 권유를 넣지 않는다(넣으면 광고 — D56).
 const TEMPLATES = {
   ko: {
     trial_ended: '체험 기간이 끝났어요. 이어서 쓰시려면 플랜을 골라 주세요 — 궁금한 점은 여기서 바로 답드릴게요.',
     trial_ending: '체험이 {{days}}일 남았어요. 플랜과 결제 방법을 안내드릴게요. 지금까지 쓰신 내용은 그대로 이어집니다.',
     mail_error: '메일 연결에 오류가 보여요. 설정 › 메일에서 다시 연결하면 풀립니다. 막히시면 여기로 말씀 주세요.',
-    inactive: '잘 지내시죠? 최근 들어오시지 않아 안부 드려요. 필요하시면 화상으로 15분 사용 안내를 해 드릴게요 — 편한 시간 알려 주세요.',
-    stage_stalled: '첫 업무를 하나 만들어 보실래요? 30초면 됩니다. Q task 에서 [+ 업무] 를 누르면 돼요.',
+    inactive: '최근 들어오지 않으셔서 어디서 막히셨는지 여쭤봅니다. 번호만 답해 주셔도 됩니다 — 1 뭘 먼저 해야 할지 몰랐다 · 2 우리 일에 안 맞았다 · 3 그냥 둘러봤다 · 4 다른 이유.',
+    stage_stalled: '지금 진행 중인 일 하나만 여기 적어 주시면, PlanQ 에서 어떻게 나눠 담으면 되는지 바로 답해 드릴게요. 화면을 같이 보며 하는 30분 안내(무료)도 됩니다.',
     solo: '팀원을 초대하면 요청과 확인이 한 곳에서 돌아가요. 설정 › 멤버 › 초대에서 할 수 있어요.',
     no_app: '폰 앱을 받으시면 알림을 놓치지 않아요. PlanQ 앱 받기: https://planq.kr/app',
-    welcome: '환영해요! PlanQ 쓰시다가 막히는 건 여기 물어보세요 — PlanQ 팀이 직접 봅니다.',
+    welcome: '환영합니다! 어떤 일에 쓰려고 가입하셨는지 한 줄만 알려 주시면, 거기 맞는 시작 방법을 알려 드릴게요. PlanQ 팀이 직접 봅니다.',
   },
   en: {
     trial_ended: 'Your trial has ended. Pick a plan to keep going — ask us anything right here.',
     trial_ending: 'Your trial ends in {{days}} days. We can walk you through plans and payment. Everything you have set up stays as it is.',
     mail_error: 'We noticed an error with your mail connection. Reconnecting under Settings › Mail usually fixes it. Tell us here if you get stuck.',
-    inactive: "Hope all is well! We haven't seen you in a while. If it helps, we can give you a 15-minute video walkthrough — just tell us a good time.",
-    stage_stalled: 'Want to create your first task? It takes 30 seconds — press [+ Task] in Q task.',
+    inactive: "We haven't seen you in a while, so we wanted to ask where things stalled. A number is enough: 1 wasn't sure what to do first · 2 didn't fit our work · 3 just looking · 4 something else.",
+    stage_stalled: "Tell us one thing you're working on right now and we'll show you how to set it up in PlanQ. A free 30-minute walkthrough is also available.",
     solo: 'Invite your teammates so requests and reviews happen in one place. Go to Settings › Members › Invite.',
     no_app: "Get the phone app so you don't miss notifications: https://planq.kr/en/app",
-    welcome: 'Welcome! If anything gets in your way while using PlanQ, ask here — the PlanQ team reads this room.',
+    welcome: "Welcome! Tell us in one line what you signed up to do, and we'll point you to the best way to start. The PlanQ team reads this room.",
   },
 };
 

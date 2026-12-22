@@ -179,7 +179,7 @@ export interface FollowupRow {
   room: { conversation_id: number; last_message_at: string | null; unread: number; last_staff_at: string | null; human_requested: boolean } | null;
   owner_lang: 'ko' | 'en';
 }
-export type FollowupDays = 7 | 30 | 90;
+export type FollowupDays = 7 | 30 | 90 | 365;
 export type FollowupSort = 'recent' | 'help';
 export async function fetchFollowup(opts: { days: FollowupDays; sort: FollowupSort; q?: string; limit?: number; offset?: number }): Promise<{ rows: FollowupRow[]; total: number }> {
   const qs = new URLSearchParams({ days: String(opts.days), sort: opts.sort, limit: String(opts.limit ?? 50), offset: String(opts.offset ?? 0) });

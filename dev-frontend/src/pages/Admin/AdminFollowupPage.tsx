@@ -30,7 +30,7 @@ import {
 } from '../../services/admin';
 
 const PAGE = 50;
-const DAY_OPTIONS: FollowupDays[] = [7, 30, 90];
+const DAY_OPTIONS: FollowupDays[] = [7, 30, 90, 365];
 const SORT_KEY = 'planq:admin:followup:sort';
 const DAY = 24 * 60 * 60 * 1000;
 

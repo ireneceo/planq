@@ -6,7 +6,7 @@
 > 5단계(제안 메시지·support_nudges·크론) 없이 «지금 있는 데이터 + 사람이 보냄».
 
 ## 범위·정렬
-- 포함: `deleted_at IS NULL` ∧ (가입 N일 이내 ∨ `subscription_status='trialing'`). N ∈ {7, 30, 90}, 기본 30, 그 밖 400.
+- 포함: `deleted_at IS NULL` ∧ (가입 N일 이내 ∨ `subscription_status='trialing'`). N ∈ {7, 30, 90, 365(2026-12-22 · D76)}, 기본 30, 그 밖 400.
 - 제외: 면제 중 ∧ `billing_exempt_kind='internal'`(우리 것). tester·partner 면제는 포함 + 칩.
 - 정렬: `recent`(가입 최신, 기본) · `help`(도울 일 수 ↓ → 최상 우선순위 → 가입 최신). 검색 = 이름·대표 이메일(`businessSearchOr`).
 

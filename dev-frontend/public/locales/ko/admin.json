@@ -1215,8 +1215,8 @@
       "trial_ended": "플랜 안내 (체험 끝남)",
       "trial_ending": "플랜·결제 안내 (D-{{days}})",
       "mail_error": "메일 다시 연결 안내",
-      "inactive": "안부 + 화상 안내 제안",
-      "stage_stalled": "첫 업무 만들기 안내",
+      "inactive": "어디서 막혔는지 묻기",
+      "stage_stalled": "하는 일 하나 묻고 시작 돕기",
       "solo": "팀원 초대 안내",
       "no_app": "앱 설치 안내",
       "welcome": "환영 인사"
