@@ -9,9 +9,9 @@
   ① 업무 틀 묶음 제목 3개 번역 · 월 기장 틀 원천세 마감 10일(기장 3일→2일) (ceb96c63c) — dry_run 1/1→1/10 · 2/1→2/10
   ② 공용 우측 서랍 끌어서 폭 조절(D77 · pq_drawer_width 하나) · Q info 항목 줄 99px 넘침 · 여백 38→18 · 캘린더·확인 필요의 업무 상세 폭 저장 (41c6ae371) — `--suite drawerresize` 11/11
   ③ 프로필 › 외부 연동 «다른 프로그램·개발에 연결»(서버 URL) · 도움말 connect-your-own-app (65f091d06) — 실호출: localhost 됨(refresh 까지) · 웹 주소는 거절. 웹 주소로 돌아오는 서비스(n8n 등) 열기는 안 함 — Fable 설계 + Irene 결정 필요
-- ⏸ [Opus] «개발 먼저, 검증은 묶어서 따로» 준비 2/2 (방 99fae967 · 2026-12-22 · 98243166b) — scripts/verify-split.json · CLAUDE.md·/검증·Stop 훅 안내에 예외 한 줄 · 바로 검증 대상 = 최근 커밋 30개 중 9개·300개 중 136개 · 배포 산출 커밋은 0으로 셈 · 훅 판정 옛/새 7상황 같음 · health 110/110 · 가드 98/99(경고 1) · e2e tenant,toggles 실패 0 · Fable 미검증(자체 검증 · 설계는 방 d1bd7657 에서 판정 받음)
+- ✅ [Opus] «개발 먼저, 검증은 묶어서 따로» 켜짐(Irene 12-22 09:25Z · 기준 커밋 3234561db) · 2/2 (방 99fae967 · 2026-12-22 · 98243166b) — scripts/verify-split.json · CLAUDE.md·/검증·Stop 훅 안내에 예외 한 줄 · 바로 검증 대상 = 최근 커밋 30개 중 9개·300개 중 136개 · 배포 산출 커밋은 0으로 셈 · 훅 판정 옛/새 7상황 같음 · health 110/110 · 가드 98/99(경고 1) · e2e tenant,toggles 실패 0 · Fable 미검증(자체 검증 · 설계는 방 d1bd7657 에서 판정 받음)
   다른 솔루션 준비 — Irene 12-22 «권고대로» → 대기열에 넣음: server mxyhptqt · purplehere mxyhpxx3 · lingo mxyhq65b (끈 채로 준비만)
-### 답 기다림 — PlanQ 켜기 체크 (방 99fae967)
+### (이전) 답 기다림 — PlanQ 켜기 체크 (방 99fae967) — 켜짐 확인함
   켜기는 Irene 만 가능(방은 403). «했어요» 오면: http://127.0.0.1:8800/api/board projects planq.verify.on === true 읽어 확인 → 이 절 (이전) 표시 → ✅ 마무리.
 - ✅ [Opus]+[Fable verify PASS] 이어지는 업무 2차 (50b2cf802 · 방 a1b86462 · 2026-12-22 · D75) — 차례 알림(본인이어도 · 다시 완료해도 1통) · 확인할 일 두 갈래 · 딱지 글자 · 어긋남 까닭 3 + 단추 · 프로젝트 모아 보기 · AI change_task_status · 새 칸 3개(배포 슬롯 기존 migrate-task-baton.js) · check-task-baton 82/82 · 비차단 4건은 docs/FABLE_GATE_QUEUE.md · 운영 시험 업무 #1788 취소함 · 운영 반영: 다음 배포 때
 - ✅ [Opus] 관리자 감사 로그 화면 (방 d7475e9d · 2026-12-22 · 1519b6711) — 주소 ?action= 으로 거른 채 열림 · 상세 «보관 기한»(없으면 «기한 없음») · 좁은 화면 고르기 칸 잘림(1360 미만은 필터가 본문 위로) — 실측 10폭 × ko/en × 3주소 60건 실패 0 · 상세 12건 · 가드 98/99 · Fable 안 씀(화면만, 자체 검증) · 운영 반영: 다음 배포 때
