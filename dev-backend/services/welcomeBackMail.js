@@ -4,6 +4,7 @@
 // ★ 이 파일은 글과 모양만 만든다 — 보내는 코드가 없다. 부르는 라우트·크론도 없다.
 // ★ 묻기·도움만. 가치 주장·혜택·기한·유료 권유를 넣지 않는다(넣으면 광고 — D56).
 const { emailWrap, escapeHtml } = require('./emailService');
+const { appUrl } = require('../utils/appUrl');
 
 const TEXT = {
   ko: {
@@ -57,7 +58,7 @@ function renderWelcomeBack(lang, kind) {
   const T = TEXT[lang];
   const m = T && T[kind];
   if (!m) throw new Error(`문구 없음: ${lang}/${kind}`);
-  const url = `${String(process.env.APP_URL || 'https://planq.kr').replace(/\/$/, '')}/login`;
+  const url = `${String(appUrl()).replace(/\/$/, '')}/login`;
   const rich = (s) => escapeHtml(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
   const p = (s, st = '') => `<p style="margin:0 0 16px;font-size:15px;line-height:1.75;color:#0F172A;${st}">${rich(s)}</p>`;
   const list = m.list
