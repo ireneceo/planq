@@ -1,10 +1,11 @@
 // 오른쪽 위 띠 껍데기 — 데스크탑 앱에서 열기(DesktopHandoffBand)·데스크탑 알림 안내(DesktopNotifyPermission)가 같이 쓴다.
-//   값은 DesktopHandoffBand 에서 그대로 옮겼다(바꾸지 않는다 — ui-components «껍데기는 빼서 같이 쓴다»).
+//   값은 DesktopHandoffBand 에서 옮겼다(ui-components «껍데기는 빼서 같이 쓴다»).
+//   ★ 본문 위 띠(--pq-notice-h, Layout/TopNoticeStack) 아래에서 시작한다 — 띠의 닫기(×)·링크를 덮지 않게(2026-12-22).
 import styled from 'styled-components';
 
 export const BandWrap = styled.div`
   position: fixed; z-index: 8000;
-  top: calc(var(--pq-chrome-bottom, 0px) + 16px); right: 16px;
+  top: calc(var(--pq-chrome-bottom, 0px) + var(--pq-notice-h, 0px) + 16px); right: 16px;
   width: 380px; max-width: calc(100vw - 32px); box-sizing: border-box;
   display: flex; align-items: center; gap: 10px;
   padding: 12px 14px;

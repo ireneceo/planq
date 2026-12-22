@@ -4,7 +4,7 @@ import styled from 'styled-components';
 // 화면 위쪽 가운데 한 줄 — 하던 일을 가리지 않게 작게. 모달이 아니다(포커스를 뺏지 않는다).
 export const SyncBar = styled.div`
   position: fixed; left: 50%; transform: translateX(-50%);
-  top: calc(var(--pq-chrome-bottom, 0px) + 8px);
+  top: calc(var(--pq-chrome-bottom, 0px) + var(--pq-notice-h, 0px) + 8px);
   z-index: 1200;
   display: flex; align-items: center; gap: 10px;
   max-width: calc(100vw - 32px);

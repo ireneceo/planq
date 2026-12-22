@@ -25,6 +25,7 @@ import SidebarStatusSummary from './SidebarStatusSummary';
 import TeamPresenceRow from './TeamPresenceRow';
 import WorkspaceBillingBanner from './WorkspaceBillingBanner';
 import AnnouncementBanner from '../Common/AnnouncementBanner';
+import TopNoticeStack from './TopNoticeStack';
 import SidebarClock from './SidebarClock';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { useNavPressFeedback, useNavWidthVar } from '../../hooks/useNavPressFeedback';
@@ -2553,6 +2554,7 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children, tabMode: tabModeProp 
 
       {/* nav-registry:secondary:end */}
       <MainContent $marginLeft={mainMarginLeft} $tabMode={tabMode}>
+        <TopNoticeStack>
         <WorkspaceBillingBanner />
         {/* 운영 공지 — 본문 **위**(2026-10-22). 여태 화면 맨 아래 줄이라 닫기(×)가 우하단 도크 버튼 밑에 깔렸다
             (Irene: "공지배너가 사용자가 직접 닫을 수 있는 기능을 넣어두고는 우측 하단 채팅아이콘으로 가려버리는데").
@@ -2569,6 +2571,7 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children, tabMode: tabModeProp 
             <InstallPromptBanner />
           </PushPromptWrap>
         )}
+        </TopNoticeStack>
         {/* ⑥ 멀티탭 tabMode — children = TabPanes(각자 PaneScroll 소유). PageScroll 로 감싸면 이중 스크롤 +
             탭 간 스크롤 오염(Fable §D). 그래서 tabMode 는 직결. 단일탭(shell)은 기존 PageScroll 유지. */}
         {menuHidden && <MenuHiddenPage />}
