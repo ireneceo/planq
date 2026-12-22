@@ -21,10 +21,14 @@ export interface OrgMemberRow {
   job_title: string | null;
   active: number;
   overdue: number;
+  /** Cue(AI) — 업무량 목록 맨 끝에 둔다. members 수에는 안 들어간다 */
+  is_ai?: boolean;
   /** 이 워크스페이스 기본 명함이 있나(docs/NAME_CARD_V2_DESIGN.md 결정 3) */
   has_card?: boolean;
 }
 export interface OrgDeptStat { id: number | null; name: string | null; color: string | null; member_count: number; active: number; }
+/** 주간 완료 — 오래된 주 → 이번 주 8칸. 마지막 칸 = doneThisWeek */
+export interface WeeklyDone { week_start: string; done: number }
 export interface OrgOverview {
   scope: 'company' | 'department' | 'personal';
   department_id: number | null;
@@ -32,6 +36,7 @@ export interface OrgOverview {
   activeTasks: number;
   doneThisWeek: number;
   overdue: number;
+  weekly?: WeeklyDone[];
   byMember: OrgMemberRow[];
   byDepartment: OrgDeptStat[];
 }

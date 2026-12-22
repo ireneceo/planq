@@ -37,7 +37,19 @@
     "byDepartment": "By department",
     "byMember": "By member",
     "unassignedDept": "Unassigned",
-    "loadFail": "Couldn't load organization status."
+    "loadFail": "Couldn't load organization status.",
+    "weeklyDone": "Tasks completed per week",
+    "weeklyHint": "Last 8 weeks",
+    "weeklyThisWeek": "This week",
+    "weeklyTip": "{{n}} completed",
+    "weeklyEmpty": "No tasks completed in the last 8 weeks",
+    "workload": "Workload by person",
+    "legendOnTrack": "In progress",
+    "legendOverdue": "Overdue",
+    "overdueN": "{{n}} overdue",
+    "noActive": "No tasks in progress",
+    "showMore": "Show {{n}} more",
+    "showLess": "Show less"
   },
   "publicReport": {
     "loading": "Loading…",

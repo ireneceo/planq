@@ -13,7 +13,8 @@ import styled from 'styled-components';
 import PageShell from '../../components/Layout/PageShell';
 import HelpDot from '../../components/Common/HelpDot';
 import OrgScopeOverview from '../../components/Dashboard/OrgScopeOverview';
-import { fetchOrgOverview } from '../../services/org';
+import { fetchOrgOverview, type WeeklyDone } from '../../services/org';
+import { RevenueTrend, WeeklyDoneChart } from '../../components/Dashboard/DashboardChartSlot';
 import TrialStatusBanner from '../../components/Common/TrialStatusBanner';
 import OnboardingCallCard from '../../components/Common/OnboardingCallCard';
 import SignupSurveyCard from '../../components/Common/SignupSurveyCard';
@@ -25,7 +26,7 @@ import { joinRoom, leaveRoom, onSocket } from '../../services/socket';
 import { fetchTodo, fetchMyWeek, fetchDashboardKpis, groupByPriority, PRIORITY_LIST, type TodoResponse, type TodoItem, type MyWeekLite, type DashboardKpis } from '../../services/dashboard';
 import { TypeIcon } from '../../components/Dashboard/TodoList';
 import PlanStatusNotice, { isPlanStatusNotice } from '../../components/Dashboard/PlanStatusNotice';
-import { KpiBand, QuickRow, MyWeekCard, CompanyCard, pickMyWeekRows, Card, CardHead, CardTitle, CardCount, CardLink, CardEmpty, Row, RowMain, RowTitle, RowMeta, RowSide, GroupLabel, rowKeys } from '../../components/Dashboard/DashboardBlocks';
+import { KpiBand, QuickRow, MyWeekCard, CompanyCard, pickMyWeekRows, myWeekBand, Card, CardHead, CardTitle, CardCount, CardLink, CardEmpty, Row, RowMain, RowTitle, RowMeta, RowSide, GroupLabel, rowKeys } from '../../components/Dashboard/DashboardBlocks';
 import { useNotifications } from '../../hooks/useNotifications';
 import { useTimeFormat } from '../../hooks/useTimeFormat';
 import { dateStrInTz, detectBrowserTz, todayInTz } from '../../utils/timezones';
@@ -55,14 +56,16 @@ const DashboardPage: React.FC = () => {
   const [orgScope, setOrgScope] = useState<'personal' | 'department' | 'company'>('personal');
   const [myDeptId, setMyDeptId] = useState<number | null>(null);
   const [myOverdue, setMyOverdue] = useState<number | null>(null);
+  // 주간 완료 그래프 — undefined 읽는 중 · null 못 읽음(0 막대로 그리지 않는다)
+  const [weekly, setWeekly] = useState<WeeklyDone[] | null | undefined>(undefined);
   const canCompany = user?.business_role === 'owner' || user?.business_role === 'admin';
 
   // 개인 범위 조직 요약 — 내 부서(토글) · 지연 수(띠). 지연은 화면에서 다시 세지 않는다(서버 overdue 하나).
   const reloadOrg = useCallback(() => {
     if (!bizId) return;
     fetchOrgOverview(bizId, 'personal')
-      .then((ov) => { setMyDeptId(ov.byMember?.[0]?.department_id ?? null); setMyOverdue(typeof ov.overdue === 'number' ? ov.overdue : null); })
-      .catch(() => { /* 조직 미설정 — 개인만, 지연 칸은 «—» */ });
+      .then((ov) => { setMyDeptId(ov.byMember?.[0]?.department_id ?? null); setMyOverdue(typeof ov.overdue === 'number' ? ov.overdue : null); setWeekly(ov.weekly ?? null); })
+      .catch(() => { setWeekly((prev) => prev ?? null); /* 조직 미설정 — 개인만, 지연 칸은 «—» */ });
   }, [bizId]);
   useEffect(() => { reloadOrg(); }, [reloadOrg]);
 
@@ -169,6 +172,7 @@ const DashboardPage: React.FC = () => {
     }).filter((x) => x.rows.length > 0);
   }, [todo]);
   const myRows = useMemo(() => pickMyWeekRows(week, myId), [week, myId]);
+  const myBand = useMemo(() => myWeekBand(week, myId), [week, myId]);
   const myTotal = useMemo(() => (week && myId ? week.tasks.filter((x) => Number(x.assignee_id) === myId && !['completed', 'canceled'].includes(x.status)).length : 0), [week, myId]);
 
   // ★ 시각은 **워크스페이스 시간대**로 읽는다(캘린더와 같은 기준 — QCalendarPage wsTz). 여태 ISO 문자열을 잘라
@@ -267,7 +271,7 @@ const DashboardPage: React.FC = () => {
       {(user?.business_role === 'owner' || actsAsPlatformAdmin(user)) && <UsageWarningCard businessId={bizId} />}
       {/* Q조직 D1 — 3단 스코프 토글 (회사/내 부서/개인) */}
       {bizId && (canCompany || myDeptId) && (
-        <ScopeSwitch role="tablist">
+        <ScopeSwitch role="tablist" data-testid="dashboard-scope">
           {canCompany && (
             <ScopeBtn type="button" role="tab" aria-selected={orgScope === 'company'} $active={orgScope === 'company'} onClick={() => setOrgScope('company')}>
               {tOrg('dashboard.scopeCompany') as string}
@@ -293,10 +297,18 @@ const DashboardPage: React.FC = () => {
         <Grid>
           <Col>
             {todoCard}
-            <MyWeekCard rows={myRows} total={myTotal} loading={weekLoading} today={week?.today || null} onGo={go} />
+            <MyWeekCard rows={myRows} total={myTotal} band={myBand} loading={weekLoading} today={week?.today || null} onGo={go} />
+            <Card data-testid="dashboard-weekly-done">
+              <CardHead>
+                <CardTitle>{t('charts.weeklyDone.title')}</CardTitle>
+                <ChartHint>{t('charts.weeklyDone.hint')}</ChartHint>
+              </CardHead>
+              {weekly === undefined ? <CardEmpty style={{ height: 140, boxSizing: 'border-box' }}>…</CardEmpty>
+                : weekly === null ? <CardEmpty>{t('charts.loadFail')}</CardEmpty> : <WeeklyDoneChart weekly={weekly} />}
+            </Card>
           </Col>
           <Col>
-            {kpis && <CompanyCard data={kpis} onGo={go} />}
+            {kpis && <CompanyCard data={kpis} onGo={go}><RevenueTrend data={kpis} /></CompanyCard>}
             {eventsCard}
             {/* N+63 — 최근 알림 (Activity Feed, 확인 필요와 분리) */}
             <NotificationsPreview onGo={go} />
@@ -362,6 +374,7 @@ const Grid = styled.div`
   @media (min-width: 1200px) { grid-template-columns: minmax(0, 1.6fr) minmax(320px, 1fr); }
 `;
 const Col = styled.div`display: flex; flex-direction: column; gap: 14px; min-width: 0;`;
+const ChartHint = styled.span`margin-left: auto; padding-right: 6px; font-size: 0.6875rem; color: #64748B; text-align: right;`;
 const PRI_TONE: Record<string, [string, string]> = {
   urgent: ['#FEE2E2', '#B91C1C'], today: ['#FEF3C7', '#B45309'], waiting: ['#F1F5F9', '#64748B'], week: ['#F0FDFA', '#0F766E'],
 };

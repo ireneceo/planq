@@ -16,10 +16,12 @@ interface Overview {
   // month_nonrevenue = 내부·테스터 워크스페이스 결제 (운영 #275). 숨기지 않고 분리 표시한다.
   revenue: { month_paid: number; month_nonrevenue?: number; pending_amount: number };
   signups: { month: string; count: number }[];
+  /** 최근 6개월 결제 완료 수익 — 마지막 = revenue.month_paid */
+  revenue_trend?: { month: string; paid: number }[];
 }
 
 const AdminDashboardPage: React.FC = () => {
-  const { t } = useTranslation('admin');
+  const { t, i18n } = useTranslation('admin');
   const [data, setData] = useState<Overview | null>(null);
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState<string | null>(null);
@@ -47,6 +49,7 @@ const AdminDashboardPage: React.FC = () => {
   }, [reloadKey, t]);
 
   const maxSignup = data ? Math.max(1, ...data.signups.map((s) => s.count)) : 1;
+  const maxPaid = Math.max(1, ...(data?.revenue_trend || []).map((m) => m.paid));
   const planEntries = data ? Object.entries(data.subscriptions.by_plan).sort((a, b) => b[1] - a[1]) : [];
   const maxPlan = planEntries.length ? Math.max(1, ...planEntries.map(([, n]) => n)) : 1;
 
@@ -107,6 +110,25 @@ const AdminDashboardPage: React.FC = () => {
           </KpiGrid>
 
           <Row>
+            {data.revenue_trend && (
+              <Panel data-testid="admin-revenue-trend">
+                <PanelTitle>{t('dashboard.revenueTrend.title')}</PanelTitle>
+                <PanelHint>{t('dashboard.revenueTrend.hint')}</PanelHint>
+                {data.revenue_trend.every((m) => m.paid === 0) ? (
+                  <EmptyHint>{t('dashboard.revenueTrend.empty')}</EmptyHint>
+                ) : (
+                  <BarChart>
+                    {data.revenue_trend.map((m) => (
+                      <BarCol key={m.month}>
+                        <BarValue title={fmtKRW(m.paid)}>{i18n.language?.startsWith('ko') ? fmtKRW(m.paid, { compact: true }) : `₩${new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 }).format(m.paid)}`}</BarValue>
+                        <Bar style={{ height: `${Math.round((m.paid / maxPaid) * 100)}%` }} />
+                        <BarLabel>{m.month.slice(2)}</BarLabel>
+                      </BarCol>
+                    ))}
+                  </BarChart>
+                )}
+              </Panel>
+            )}
             <Panel>
               <PanelTitle>{t('dashboard.signups.title', '워크스페이스 가입 추이')}</PanelTitle>
               <PanelHint>{t('dashboard.signups.hint', '최근 6개월')}</PanelHint>
@@ -199,8 +221,9 @@ const RetryBtn = styled.button`
   &:focus-visible { outline: 2px solid rgba(185,28,28,0.5); outline-offset: 2px; }
 `;
 const Row = styled.div`
-  display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px;
-  @media (max-width: 900px) { grid-template-columns: 1fr; }
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-bottom: 16px;
+  @media (max-width: 1199px) { grid-template-columns: repeat(2, minmax(0, 1fr)); & > :first-child:nth-last-child(3) { grid-column: 1 / -1; margin-bottom: 0; } }
+  @media (max-width: 900px) { grid-template-columns: minmax(0, 1fr); }
 `;
 const Panel = styled.div`
   background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 12px; padding: 18px 20px; margin-bottom: 16px;
@@ -210,7 +233,7 @@ const PanelHint = styled.div`font-size: 0.6875rem; color: #94A3B8; margin: 2px 0
 const EmptyHint = styled.div`font-size: 0.75rem; color: #94A3B8; padding: 24px; text-align: center;`;
 const BarChart = styled.div`display: flex; align-items: flex-end; gap: 10px; height: 160px; padding-top: 8px;`;
 const BarCol = styled.div`flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px; height: 100%;`;
-const BarValue = styled.div`font-size: 0.6875rem; font-weight: 700; color: #475569;`;
+const BarValue = styled.div`white-space: nowrap; font-size: 0.6875rem; font-weight: 700; color: #475569;`;
 const Bar = styled.div`width: 100%; max-width: 40px; min-height: 4px; background: linear-gradient(180deg, #14B8A6 0%, #0D9488 100%); border-radius: 6px 6px 0 0; transition: height 0.2s;`;
 const BarLabel = styled.div`font-size: 0.625rem; color: #94A3B8;`;
 const PlanList = styled.div`display: flex; flex-direction: column; gap: 12px; padding-top: 4px;`;

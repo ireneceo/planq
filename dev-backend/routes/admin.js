@@ -101,6 +101,16 @@ router.get('/overview', async (req, res, next) => {
     const by_plan = {};
     for (const r of planRows) by_plan[r.plan_code || 'unknown'] = Number(r.count);
 
+    // 결제 완료 수익 추이 — 최근 6개월. 술어는 아래 month_paid 와 같다(paid ∧ is_revenue), 마지막 달은 위쪽 경계 없음
+    //   → revenue_trend[5].paid === revenue.month_paid
+    const revenue_trend = await Promise.all([5, 4, 3, 2, 1, 0].map(async (i) => {
+      const s = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      const e = new Date(now.getFullYear(), now.getMonth() - i + 1, 1);
+      const paid_at = i === 0 ? { [Op.gte]: s } : { [Op.gte]: s, [Op.lt]: e };
+      const paid = await Payment.sum('amount', { where: { status: 'paid', is_revenue: true, paid_at } });
+      return { month: `${s.getFullYear()}-${String(s.getMonth() + 1).padStart(2, '0')}`, paid: Number(paid || 0) };
+    }));
+
     // 수익 — 이번 달 결제완료 합계 + 미수금(pending)
     // ★ 내부·테스터 워크스페이스의 결제 테스트는 매출이 아니다 (운영 #275). 숨기지 않고 **분리**한다 —
     //   금액이 통째로 사라지면 그것도 오정보라서 month_nonrevenue 로 같이 내려준다.
@@ -143,6 +153,7 @@ router.get('/overview', async (req, res, next) => {
         pending_amount: Number(pendingAmt || 0),
       },
       signups,
+      revenue_trend,
     });
   } catch (err) { next(err); }
 });

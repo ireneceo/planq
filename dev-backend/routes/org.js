@@ -27,6 +27,12 @@ async function loadScope(req, res) {
 function canManage(scope) {
   return !!(scope.isOwner || scope.isAdmin || scope.isPlatformAdmin);
 }
+// raw 조회의 날짜 칸은 Date 로 온다 — String() 하면 «Thu Jan 01…» 이라 문자열 비교가 늘 거짓이었다
+//   (사람별 지연이 합계 145건인데 전부 0 이던 원인, 2026-12-22).
+const ymdOf = (v) => (v instanceof Date ? v.toISOString() : String(v)).slice(0, 10);
+const WEEKLY_BINS = 8;
+const shiftDays = (ymd, n) => { const d = new Date(`${ymd}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+
 function broadcast(req, businessId) {
   const io = req.app.get('io');
   if (io) io.to(`business:${businessId}`).emit('org:updated', { businessId });
@@ -276,7 +282,7 @@ router.get('/:businessId/overview', authenticateToken, async (req, res, next) =>
     if (reqScope === 'personal') memberWhere.user_id = req.user.id;
     const members = await BusinessMember.findAll({
       where: memberWhere,
-      attributes: ['user_id', 'name', 'department_id', 'team_id', 'job_title', 'default_card_id'],
+      attributes: ['user_id', 'name', 'role', 'department_id', 'team_id', 'job_title', 'default_card_id'],
       include: [{ model: User, as: 'user', attributes: ['id', 'name'] }],
     });
     const memberIds = members.map((m) => m.user_id).filter(Boolean);
@@ -286,22 +292,36 @@ router.get('/:businessId/overview', authenticateToken, async (req, res, next) =>
     if (memberIds.length > 0) taskWhere.assignee_id = { [Op.in]: memberIds };
     else taskWhere.assignee_id = { [Op.in]: [-1] };
 
-    const [activeTasks, doneThisWeek, overdue, allForBreakdown] = await Promise.all([
+    // 주간 완료 8칸(대시보드 그래프) — 경계는 아래 doneThisWeek 와 같은 식(워크스페이스 시간대 월요일 0시),
+    //   마지막 칸은 위쪽 경계가 없다 → weekly[7].done === doneThisWeek. docs/DASHBOARD_ROLE_CHARTS_DESIGN.md
+    const weekStarts = Array.from({ length: WEEKLY_BINS }, (_, k) => shiftDays(weekStartStr, (k - (WEEKLY_BINS - 1)) * 7));
+    // 시차는 그 주의 값으로 — 서머타임이 있는 시간대에서 지난 주 경계가 1시간 어긋나지 않게
+    const weekBounds = weekStarts.map((d) => new Date(`${d}T00:00:00${tzOffsetOf(tz, new Date(`${d}T12:00:00Z`))}`));
+
+    const [activeTasks, doneThisWeek, overdue, allForBreakdown, doneRows] = await Promise.all([
       Task.count({ where: { ...taskWhere, status: ACTIVE_STATUS } }),
       // «이번 주 완료» = 완료 시각(completed_at)이 워크스페이스 시간대 월요일 0시 이후. 옛 updated_at·+09:00 고정은
       //   지난주 완료 업무에 댓글만 달아도 세고 다른 시간대를 무시했다(2026-12-15 Fable 설계 확정).
-      Task.count({ where: { ...taskWhere, status: 'completed', completed_at: { [Op.gte]: new Date(`${weekStartStr}T00:00:00${tzOffsetOf(tz)}`) } } }),
+      Task.count({ where: { ...taskWhere, status: 'completed', completed_at: { [Op.gte]: weekBounds[WEEKLY_BINS - 1] } } }),
       Task.count({ where: { ...taskWhere, status: ACTIVE_STATUS, due_date: { [Op.lt]: todayStr } } }),
       Task.findAll({ where: taskWhere, attributes: ['assignee_id', 'status', 'due_date'], raw: true }),
+      Task.findAll({ where: { ...taskWhere, status: 'completed', completed_at: { [Op.gte]: weekBounds[0] } }, attributes: ['completed_at'], raw: true }),
     ]);
+    const weekly = weekStarts.map((d) => ({ week_start: d, done: 0 }));
+    for (const r of doneRows) {
+      const at = new Date(r.completed_at).getTime();
+      let k = WEEKLY_BINS - 1;
+      while (k > 0 && at < weekBounds[k].getTime()) k -= 1;
+      weekly[k].done += 1;
+    }
 
     // 멤버별 breakdown
     const byMember = members.map((m) => {
       const mine = allForBreakdown.filter((t) => t.assignee_id === m.user_id);
       const active = mine.filter((t) => !['completed', 'canceled'].includes(t.status)).length;
-      const od = mine.filter((t) => !['completed', 'canceled'].includes(t.status) && t.due_date && String(t.due_date).slice(0, 10) < todayStr).length;
+      const od = mine.filter((t) => !['completed', 'canceled'].includes(t.status) && t.due_date && ymdOf(t.due_date) < todayStr).length;
       // has_card — 이 워크스페이스 기본 명함이 있나(조직도 [명함] 버튼을 그릴지 · 내용은 /members/:id/card 가 준다. docs/NAME_CARD_V2_DESIGN.md 결정 3)
-      return { user_id: m.user_id, name: m.name || m.user?.name || '—', department_id: m.department_id, team_id: m.team_id, job_title: m.job_title, has_card: !!m.default_card_id, active, overdue: od };
+      return { user_id: m.user_id, name: m.name || m.user?.name || '—', department_id: m.department_id, team_id: m.team_id, job_title: m.job_title, has_card: !!m.default_card_id, is_ai: m.role === 'ai', active, overdue: od };
     });
 
     // 부서별 breakdown (company scope 에서만)
@@ -330,7 +350,8 @@ router.get('/:businessId/overview', authenticateToken, async (req, res, next) =>
 
     return successResponse(res, {
       scope: reqScope, department_id: deptId,
-      members: members.length, activeTasks, doneThisWeek, overdue,
+      // 사람 수 — Cue(role 'ai')는 세지 않는다. 업무 합계에는 Cue 담당분도 들어간다(회사 업무다).
+      members: members.filter((m) => m.role !== 'ai').length, activeTasks, doneThisWeek, overdue, weekly,
       byMember, byDepartment,
     });
   } catch (err) { next(err); }

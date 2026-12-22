@@ -479,6 +479,34 @@ async function computeHeadline(businessId, period, home) {
   return { revenue: revByCur[home] || 0, revenueForeign: foreignBreakdown(revByCur, home), activeProjects, newClients };
 }
 
+// ── 달별 수금 — 대시보드 6개월 그래프 · 통계 개요 12개월 추이가 같이 쓰는 한 벌 (2026-12-22) ──
+//   달 경계는 computeHeadline 과 같은 변환(그 달 1일 0시 ~ 말일 23:59:59, 이번 달은 오늘까지) — 위 숫자와 막대가 갈리지 않는다.
+//   옛 12개월 추이는 «말일 0시» 까지만 세어 말일 낮 수금을 빠뜨렸다. 오래된 달 → 이번 달 순서.
+async function monthlyRevenueSeries(businessId, home, n, now = new Date()) {
+  const iso = (d) => d.toISOString().slice(0, 10);
+  const months = [];
+  for (let i = n - 1; i >= 0; i--) {
+    const first = new Date(now.getFullYear(), now.getMonth() - i, 1);
+    const last = new Date(now.getFullYear(), now.getMonth() - i + 1, 0);
+    const from = iso(first);
+    const to = i === 0 ? iso(now) : iso(last);
+    months.push({
+      month: from.slice(0, 7), days: last.getDate(),
+      fromDt: new Date(from + ' 00:00:00'), toDt: new Date(to + ' 23:59:59'),
+      revenue: 0, hasForeign: false,
+    });
+  }
+  const rows = await ledgerPayments(businessId, { from: months[0].fromDt, to: months[n - 1].toDt });
+  for (const p of rows) {
+    const at = new Date(p.paid_at);
+    const m = months.find((x) => at >= x.fromDt && at <= x.toDt);
+    if (!m) continue;
+    if ((p.Invoice?.currency || 'KRW') === home) m.revenue += netPay(p);
+    else if (netPay(p) !== 0) m.hasForeign = true;
+  }
+  return months.map(({ month, days, revenue, hasForeign }) => ({ month, days, revenue, hasForeign }));
+}
+
 // ── 미수금 — 재무 탭과 대시보드가 같이 쓰는 한 벌 ──
 //   기간 무관 · status sent/partially_paid/overdue 의 잔액 · 홈 통화만(외화 분리). overdueCount = 그중 연체(overdue) 건수.
 async function computeReceivable(businessId, home) {
@@ -500,10 +528,11 @@ async function computeReceivable(businessId, home) {
 //   12개월 추이·가동률·첫 응답은 넣지 않는다(무거움). 숫자는 위 두 함수 그대로 — 통계 화면과 같은 값.
 async function buildDashboardKpis(businessId, period, prevPeriod) {
   const home = await getHomeCurrency(businessId);
-  const [cur, prev, rec] = await Promise.all([
+  const [cur, prev, rec, series] = await Promise.all([
     computeHeadline(businessId, period, home),
     computeHeadline(businessId, prevPeriod, home),
     computeReceivable(businessId, home),
+    monthlyRevenueSeries(businessId, home, 6),
   ]);
   return {
     period: { from: period.from, to: period.to },
@@ -513,11 +542,14 @@ async function buildDashboardKpis(businessId, period, prevPeriod) {
     receivable: { value: Math.round(rec.receivable), overdue_count: rec.overdueCount, by_currency: rec.receivableForeign },
     active_projects: { value: cur.activeProjects },
     new_clients: { value: cur.newClients },
+    // 최근 6개월 수금 — trend[5] === revenue.value, trend[4] === revenue.prev
+    trend: series.map((m) => ({ month: m.month, revenue: Math.round(m.revenue) })),
+    trend_has_foreign: series.some((m) => m.hasForeign),
   };
 }
 
 async function buildOverviewTab(businessId, period) {
-  const { Invoice, InvoicePayment, Project, Client, OverheadItem } = require('../models');
+  const { Invoice, OverheadItem } = require('../models');
 
   const fromDt = new Date(period.from + ' 00:00:00');
   const toDt = new Date(period.to + ' 23:59:59');
@@ -583,24 +615,12 @@ async function buildOverviewTab(businessId, period) {
   const actualHours = tasks.reduce((s, t) => s + Number(t.actual_hours || 0), 0);
   const utilization = availableHours > 0 ? (actualHours / availableHours) * 100 : null;
 
-  // 12개월 매출/이익 추이 — 월별
-  const trend = [];
-  const today = new Date();
-  for (let i = 11; i >= 0; i--) {
-    const m = new Date(today.getFullYear(), today.getMonth() - i, 1);
-    const mEnd = new Date(today.getFullYear(), today.getMonth() - i + 1, 0);
-    const mPays = await InvoicePayment.findAll({
-      where: { paid_at: { [Op.between]: [m, mEnd] } },
-      include: [{ model: Invoice, where: { business_id: businessId }, attributes: ['id', 'project_id', 'currency'] }],
-      attributes: ['amount', 'refunded_amount'],
-    });
-    const monthRev = mPays.reduce((s, p) => ((p.Invoice?.currency || 'KRW') === home ? s + netPay(p) : s), 0);
-    trend.push({
-      month: m.toISOString().slice(0, 7),
-      revenue: monthRev,
-      profit: monthRev - (monthly / 30) * (mEnd.getDate()),
-    });
-  }
+  // 12개월 매출/이익 추이 — 월별 (대시보드 그래프와 같은 함수)
+  const trend = (await monthlyRevenueSeries(businessId, home, 12)).map((m) => ({
+    month: m.month,
+    revenue: m.revenue,
+    profit: m.revenue - (monthly / 30) * m.days,
+  }));
 
   const insights = [];
   if (overdue > 0) insights.push(ins('overview_overdue', { amount: money(overdue, home) }));
@@ -1346,6 +1366,7 @@ module.exports = {
   buildOverviewTab,
   buildDashboardKpis,
   computeHeadline,
+  monthlyRevenueSeries,
   computeReceivable,
   computeFirstResponse,
   buildProfitTab,

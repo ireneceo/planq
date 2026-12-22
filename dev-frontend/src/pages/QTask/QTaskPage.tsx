@@ -335,7 +335,7 @@ const QTaskPage:React.FC=()=>{
   const[addingBelowId,setAddingBelowId]=useState<number|null>(null);
   const[newBelowTitle,setNewBelowTitle]=useState('');
   const[submittingBelow,setSubmittingBelow]=useState(false);
-  const[assigneeFilter,setAssigneeFilter]=useState<number|null>(null); // workspace mode 담당자 필터
+  const[assigneeFilter,setAssigneeFilter]=useState<number|null>(null); const askedAssignee=Number(new URLSearchParams(location.search).get('assignee'))||null; useEffect(()=>{ if(askedAssignee)setAssigneeFilter(askedAssignee); },[askedAssignee]); // workspace mode 담당자 필터(대시보드 «사람별 업무량» 이 ?assignee= 로 연다)
   // ★ "못 불러옴" 과 "업무 없음" 은 다른 상태다(500 재현으로 실측 — 오류인데 빈 상태가 떴다).
   const[loadError,setLoadError]=useState(false);
   // 끝난 업무는 처음엔 최근 30일만 받는다(조직 0단계 0-5, docs/ORG_STAGE0_DESIGN.md 9절 8).

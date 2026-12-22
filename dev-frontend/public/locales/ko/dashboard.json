@@ -372,7 +372,13 @@
     "title": "이번 주 내 업무",
     "empty": "이번 주에 할 업무가 없습니다",
     "late": "지연",
-    "noDue": "마감 없음"
+    "noDue": "마감 없음",
+    "band": {
+      "done": "완료 {{n}}",
+      "remaining": "남음 {{n}}",
+      "late": "지연 {{n}}",
+      "aria": "이번 주 내 업무: 완료 {{done}}, 남음 {{remaining}}, 지연 {{late}}"
+    }
   },
   "money": {
     "title": "이번 달 회사 현황",
@@ -383,6 +389,19 @@
     "receivable": "미수금",
     "overdueCount": "연체 {{n}}건",
     "activeProjects": "진행 중 프로젝트",
-    "newClients": "이번 달 신규 고객"
+    "newClients": "이번 달 신규 고객",
+    "trend": {
+      "title": "최근 6개월 수금",
+      "thisMonth": "이번 달(오늘까지)",
+      "empty": "최근 6개월 수금 내역이 없습니다",
+      "foreign": "외화 수금은 그래프에 포함하지 않습니다"
+    }
+  },
+  "charts": {
+    "weeklyDone": {
+      "title": "주간 완료 업무",
+      "hint": "최근 8주 · 내가 담당한 업무"
+    },
+    "loadFail": "그래프를 불러오지 못했습니다"
   }
 }

@@ -149,7 +149,34 @@ export function pickMyWeekRows(week: MyWeekLite | null, myId: number | null, max
     .sort((a, b) => rank(a) - rank(b) || String(a.due_date || '9999').localeCompare(String(b.due_date || '9999')))
     .slice(0, max);
 }
-export const MyWeekCard: React.FC<{ rows: MyWeekTaskLite[]; total: number; loading: boolean; today: string | null; onGo: (p: string) => void }> = ({ rows, total, loading, today, onGo }) => {
+/** 이번 주 내 담당 업무를 완료·남음·지연 셋으로 — 남음+지연 = 카드 머리 숫자. 모르는 상태값은 «남음» 에 들어가 숨지 않는다 */
+export function myWeekBand(week: MyWeekLite | null, myId: number | null) {
+  const out = { done: 0, remaining: 0, late: 0 };
+  if (!week || !myId) return out;
+  for (const x of week.tasks) {
+    if (Number(x.assignee_id) !== Number(myId) || x.status === 'canceled') continue;
+    if (x.status === 'completed') out.done += 1;
+    else if (x.due_date && String(x.due_date).slice(0, 10) < week.today) out.late += 1;
+    else out.remaining += 1;
+  }
+  return out;
+}
+const WeekBand: React.FC<{ band: ReturnType<typeof myWeekBand> }> = ({ band }) => {
+  const { t } = useTranslation('dashboard');
+  if (band.done + band.remaining + band.late === 0) return null;
+  const parts = [['done', band.done], ['remaining', band.remaining], ['late', band.late]] as const;
+  return (
+    <BandWrap data-testid="dashboard-myweek-band">
+      <BandBar role="img" aria-label={t('myWeek.band.aria', { ...band }) as string}>
+        {parts.filter(([, n]) => n > 0).map(([k, n]) => <BandSeg key={k} style={{ flexGrow: n, background: BAND_COLOR[k] }} />)}
+      </BandBar>
+      <BandLegend>
+        {parts.map(([k, n]) => <span key={k} data-band={k} data-n={n}><BandDot style={{ background: BAND_COLOR[k] }} />{t(`myWeek.band.${k}`, { n })}</span>)}
+      </BandLegend>
+    </BandWrap>
+  );
+};
+export const MyWeekCard: React.FC<{ rows: MyWeekTaskLite[]; total: number; band: ReturnType<typeof myWeekBand>; loading: boolean; today: string | null; onGo: (p: string) => void }> = ({ rows, total, band, loading, today, onGo }) => {
   const { t } = useTranslation('dashboard');
   const { t: tq } = useTranslation('qtask');
   // 상태 라벨은 Q task 정본(qtask:status.<값>.assignee). 모르는 값은 키 그대로 보이게(status-values.md).
@@ -160,6 +187,7 @@ export const MyWeekCard: React.FC<{ rows: MyWeekTaskLite[]; total: number; loadi
         <CardTitle>{t('myWeek.title', '이번 주 내 업무')}{total > 0 && <CardCount>{total}</CardCount>}</CardTitle>
         <CardLink type="button" onClick={() => onGo('/tasks')}>{t('preview.viewAll', '전체 보기')}</CardLink>
       </CardHead>
+      {!loading && <WeekBand band={band} />}
       {loading ? <CardEmpty>…</CardEmpty> : rows.length === 0 ? (
         <CardEmpty>{t('myWeek.empty', '이번 주에 할 업무가 없습니다')}</CardEmpty>
       ) : rows.map((r) => {
@@ -186,7 +214,7 @@ export const MyWeekCard: React.FC<{ rows: MyWeekTaskLite[]; total: number; loadi
 };
 
 // ─── 이번 달 회사 현황 (대표·관리자만 · 실패면 부르는 쪽이 안 그림) ───
-export const CompanyCard: React.FC<{ data: DashboardKpis; onGo: (p: string) => void }> = ({ data, onGo }) => {
+export const CompanyCard: React.FC<{ data: DashboardKpis; onGo: (p: string) => void; children?: React.ReactNode }> = ({ data, onGo, children }) => {
   const { t } = useTranslation('dashboard');
   const cur = data.home_currency || 'KRW';
   const hasForeign = (m?: Record<string, number>) => !!m && Object.values(m).some((v) => Number(v) !== 0);
@@ -217,6 +245,7 @@ export const CompanyCard: React.FC<{ data: DashboardKpis; onGo: (p: string) => v
           <MoneyValue>{data.new_clients.value}</MoneyValue>
         </MoneyCell>
       </MoneyGrid>
+      {children}
     </Card>
   );
 };
@@ -276,6 +305,15 @@ const Progress = styled.span`
   @media (max-width: 640px) { display: none; }
 `;
 const ProgressFill = styled.i<{ $pct: number }>`display: block; height: 100%; width: ${(p) => p.$pct}%; background: #14B8A6;`;
+const BAND_COLOR = { done: '#0D9488', remaining: '#CBD5E1', late: '#EF4444' } as const;
+const BandWrap = styled.div`padding: 10px 14px; border-bottom: 1px solid #F1F5F9;`;
+const BandBar = styled.div`display: flex; gap: 2px; height: 8px; border-radius: 4px; overflow: hidden;`;
+const BandSeg = styled.i`display: block; flex: 1 1 0; min-width: 4px; height: 100%;`;
+const BandLegend = styled.div`
+  display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 6px; font-size: 0.6875rem; font-weight: 600; color: #475569;
+  & > span { display: inline-flex; align-items: center; gap: 5px; font-variant-numeric: tabular-nums; }
+`;
+const BandDot = styled.i`width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0;`;
 const MoneyGrid = styled.div`display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));`;
 const MoneyCell = styled.div`
   display: flex; flex-direction: column; gap: 3px; min-width: 0; padding: 12px 14px; cursor: pointer;

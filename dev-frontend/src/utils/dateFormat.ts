@@ -95,6 +95,13 @@ function deviceTz(): string {
   try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'; } catch { return 'UTC'; }
 }
 
+/** 달 하나('YYYY-MM') — 그래프 축·툴팁. year 를 켜면 연도까지. 날짜 순서 설정은 달만 있을 땐 해당 없음 */
+export function formatMonth(ym: string, o: { locale?: string; year?: boolean } = {}): string {
+  const d = safeDate(`${ym}-01T00:00:00`);
+  if (!d) return '';
+  return new Intl.DateTimeFormat(o.locale || publicLocale(), { month: 'short', ...(o.year ? { year: 'numeric' } : {}) }).format(d);
+}
+
 export function formatDay(v: string | Date | null | undefined, o: DayOpts = {}): string {
   const d = dayDate(v);
   if (!d) return '';

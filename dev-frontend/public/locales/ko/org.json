@@ -37,7 +37,19 @@
     "byDepartment": "부서별 현황",
     "byMember": "멤버별 현황",
     "unassignedDept": "미배정",
-    "loadFail": "조직 현황을 불러오지 못했어요."
+    "loadFail": "조직 현황을 불러오지 못했어요.",
+    "weeklyDone": "주간 완료 업무",
+    "weeklyHint": "최근 8주",
+    "weeklyThisWeek": "이번 주",
+    "weeklyTip": "{{n}}건 완료",
+    "weeklyEmpty": "최근 8주 동안 완료한 업무가 없습니다",
+    "workload": "사람별 업무량",
+    "legendOnTrack": "진행 중",
+    "legendOverdue": "지연",
+    "overdueN": "지연 {{n}}",
+    "noActive": "진행 중인 업무가 없습니다",
+    "showMore": "{{n}}명 더 보기",
+    "showLess": "접기"
   },
   "publicReport": {
     "loading": "불러오는 중…",

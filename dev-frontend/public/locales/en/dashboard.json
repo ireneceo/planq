@@ -372,7 +372,13 @@
     "title": "My tasks this week",
     "empty": "No tasks for this week",
     "late": "Late",
-    "noDue": "No due date"
+    "noDue": "No due date",
+    "band": {
+      "done": "Done {{n}}",
+      "remaining": "Remaining {{n}}",
+      "late": "Overdue {{n}}",
+      "aria": "My tasks this week: {{done}} done, {{remaining}} remaining, {{late}} overdue"
+    }
   },
   "money": {
     "title": "Company this month",
@@ -383,6 +389,19 @@
     "receivable": "Receivables",
     "overdueCount": "{{n}} overdue",
     "activeProjects": "Active projects",
-    "newClients": "New clients this month"
+    "newClients": "New clients this month",
+    "trend": {
+      "title": "Collected, last 6 months",
+      "thisMonth": "This month (to date)",
+      "empty": "No payments collected in the last 6 months",
+      "foreign": "Payments in other currencies are not included"
+    }
+  },
+  "charts": {
+    "weeklyDone": {
+      "title": "Tasks completed per week",
+      "hint": "Last 8 weeks · assigned to me"
+    },
+    "loadFail": "Couldn't load the chart"
   }
 }

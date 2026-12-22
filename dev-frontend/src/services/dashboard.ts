@@ -179,6 +179,9 @@ export interface DashboardKpis {
   receivable: { value: number; overdue_count: number; by_currency?: Record<string, number> };
   active_projects: { value: number };
   new_clients: { value: number };
+  /** 최근 6개월 수금(홈 통화) 오래된 달 → 이번 달. 마지막 = revenue.value */
+  trend?: { month: string; revenue: number }[];
+  trend_has_foreign?: boolean;
 }
 export async function fetchDashboardKpis(businessId: number): Promise<DashboardKpis> {
   const res = await apiFetch(`/api/stats/${businessId}/dashboard-kpis`);

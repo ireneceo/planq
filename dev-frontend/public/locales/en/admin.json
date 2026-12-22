@@ -37,7 +37,12 @@
       "updates": "Publish product update"
     },
     "serverBusy": "The server did not respond (a redeploy may be in progress)",
-    "retry": "Retry"
+    "retry": "Retry",
+    "revenueTrend": {
+      "title": "Paid revenue trend",
+      "hint": "Last 6 months · excludes test and exempt payments",
+      "empty": "No paid revenue in the last 6 months"
+    }
   },
   "billing": {
     "title": "Billing settings",
