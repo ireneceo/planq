@@ -507,7 +507,7 @@ const SHOTS = [
   },
   {
     id: 'sale-d', device: 'desktop', who: 'owner', route: '/sale?tab=clients',
-    desc: 'Q sale 데스크탑 — 고객 목록에서 영업 단계(상담·제안·성사)와 마지막 접점을 보고, 고객 하나를 열어 AI 히스토리 요약과 상담 기록(전화·미팅)을 본다.',
+    desc: 'Q sales 데스크탑 — 고객 목록에서 영업 단계(상담·제안·성사)와 마지막 접점을 보고, 고객 하나를 열어 AI 히스토리 요약과 상담 기록(전화·미팅)을 본다.',
     beats: { list: '고객 목록 — 영업 단계·마지막 접점', open: '고객 상세 — AI 히스토리 요약', record: '상담 기록(전화) 타임라인' },
     async run(h) {
       await h.hold(500);

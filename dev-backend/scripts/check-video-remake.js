@@ -198,6 +198,10 @@ async function detectItems() {
   ok(6, '녹화 뒤 요청 넣기가 실패해도 기준 그림 그대로(다음 날 다시 잡힘)', planFail === '요청 실패' && ref0.equals(fs.readFileSync(path.join(P.refs, 'chka.webp'))));
   const go = await run(10, 0.15); const again = await run(10, 0.15);
   ok(6, '조건 다 차면 두 판 만들고 기준 그림 갱신 · 같은 날 또 안 만듦', calls.plan === 1 && go.state.inflight[KEY].ids.length === 2 && c(again) === '후보 아님');
+  const force = () => code(() => VR.run({ P, deps, now: D(10), feature: KEY, force: true }));
+  const f1 = await force(); go.state.inflight[KEY].ids.forEach((i) => { rows[i].status = 'awaiting_link'; }); const f2 = await force();
+  go.state = JSON.parse(fs.readFileSync(P.state, 'utf8'));
+  ok(6, '손 실행 — 만드는 중이면 거절 · 다 됐고 안 넘겼으면 새로 만듦', /이미 만드는 중/.test(f1) && f2 === null && calls.plan === 2);
   const [idA, idB] = go.state.inflight[KEY].ids; const before = calls.prod.filter((x) => !x.dry).length;
   await run(11, 0.15); rows[idA].status = 'awaiting_link'; const h1 = await run(12, 0.15); const n1 = calls.prod.filter((x) => !x.dry);
   rows[idB].status = 'awaiting_link'; const h2 = await run(13, 0.15); await run(14, 0.15);

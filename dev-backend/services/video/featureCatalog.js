@@ -25,7 +25,7 @@ const FEATURES = [
     brief: '받은 메일을 PlanQ 안에서 읽고, AI 요약과 업무 추출로 할 일을 바로 만든다.' },
   { key: 'qbill', ko: 'Q bill — 청구와 수금 관리', en: 'Q bill — invoices and payments', scenes: ['bill-d'], shots: ['bills'],
     brief: '이번 달 청구·수금·미수금을 카드로 보고, 월별 매출 흐름을 그래프로 본다.' },
-  { key: 'qsale', ko: 'Q sale — 상담부터 고객까지', en: 'Q sale — from consultation to client', scenes: ['sale-d'], shots: ['sale'],
+  { key: 'qsale', ko: 'Q sales — 상담부터 고객까지', en: 'Q sales — from consultation to client', scenes: ['sale-d'], shots: ['sale'],
     brief: '상담 기록과 고객을 한곳에서 관리해 상담이 고객과 프로젝트로 이어진다.' },
   { key: 'qinfo', ko: 'Q info — 팀이 아는 것을 한곳에', en: 'Q info — your team’s knowledge base', scenes: ['info-d'], shots: ['info'],
     brief: '팀이 자주 찾는 정보를 정리해 두고 필요할 때 바로 찾는다.' },

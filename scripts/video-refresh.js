@@ -209,7 +209,11 @@ async function run({ P = PATHS, deps, now = new Date(), auto = process.env.VIDEO
   if (feature) {
     if (!FC.isFeatureKey(feature)) throw new Error(`모르는 기능 ${feature}`);
     if (!force) throw new Error('손 실행은 --force 와 같이');
-    if ((state.inflight || {})[feature]) throw new Error(`${feature} 는 이미 만드는 중(${state.inflight[feature].rev})`);
+    const cur = (state.inflight || {})[feature];
+    if (cur) {   // 다 만들었지만 아직 운영에 하나도 안 넘긴 것은 버리고 새로 만들 수 있다(보고 마음에 안 들 때)
+      const rows = await deps.projects(cur.ids);
+      if (cur.handed.length || rows.some((r) => ['planned', 'producing'].includes(r.status))) throw new Error(`${feature} 는 이미 만드는 중(${cur.rev})`);
+    }
     try { await remakeOne(P, state, deps, feature, now, notes, { force: true }); } finally { save(); }
     return { notes, state };
   }
