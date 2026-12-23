@@ -3967,9 +3967,10 @@ const KanbanCard=styled.div<{$delayed?:boolean;$done?:boolean;$selected?:boolean
   ${p=>p.$selected?'box-shadow:inset 3px 0 0 #F43F5E;':''}
   &:hover{box-shadow:${p=>p.$selected?'inset 3px 0 0 #F43F5E,0 4px 12px rgba(244,63,94,0.12)':'0 4px 12px rgba(15,23,42,0.08)'};border-color:${p=>p.$selected?'#F43F5E':'#CBD5E1'};}
 `;
-const KanbanDelayBadge=styled.span`position:absolute;top:6px;right:8px;padding:1px 6px;font-size:0.5625rem;font-weight:700;color:#B91C1C;background:#FEE2E2;border-radius:4px;letter-spacing:0.3px;`;
-const KanbanProject=styled.div`font-size:0.625rem;font-weight:600;color:#64748B;text-transform:uppercase;letter-spacing:0.3px;margin-bottom:4px;`;
-const KanbanTitle=styled.div`font-size:0.8125rem;font-weight:600;color:#0F172A;line-height:1.4;margin-bottom:8px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;`;
+/* 자리를 차지하는 float — 떠 있으면(absolute) 제목 첫 줄을 덮는다. 제목·프로젝트 줄이 딱지 폭만큼 저절로 비킨다 */
+const KanbanDelayBadge=styled.span`float:right;margin:-4px -4px 0 6px;padding:1px 6px;font-size:0.5625rem;font-weight:700;color:#B91C1C;background:#FEE2E2;border-radius:4px;letter-spacing:0.3px;`;
+const KanbanProject=styled.div`overflow-wrap:anywhere;font-size:0.625rem;font-weight:600;color:#64748B;text-transform:uppercase;letter-spacing:0.3px;margin-bottom:4px;`;
+const KanbanTitle=styled.div`overflow-wrap:anywhere;font-size:0.8125rem;font-weight:600;color:#0F172A;line-height:1.4;margin-bottom:8px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;`;
 const KanbanMeta=styled.div`display:flex;flex-wrap:wrap;gap:4px;align-items:center;`;
 const KanbanRoleRow=styled.div`display:flex;align-items:center;gap:6px;margin-bottom:6px;`;
 const KanbanRoleBadge=styled.span<{$role:string}>`
