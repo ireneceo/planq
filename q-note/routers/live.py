@@ -240,12 +240,14 @@ def _want_translate(translate_enabled, translation_language, session_language) -
 
 
 # 번역이 빠진 줄이 있을 수 있는 노트 — 다음에 번역이 한 번 성공하면 그때 빠진 줄을 채운다(충전·장애 복구가 녹음 중이어도).
-_heal_sessions: set[int] = set()
+#   값 = 이 녹음에서 방금 실패한 줄 id. 두 언어 회의 줄은 'error' 표지가 없어(언어를 지우지 않는다) «아직 처리 중» 과
+#   구별이 안 된다 — 여기 적어 둔 줄은 기다리지 않고 채운다(2026-12-23 묶음 검증: 두 언어 회의만 3줄 중 0줄 채워졌다).
+_heal_sessions: dict[int, set[int]] = {}
 
 
 async def _mark_enrich_failed(session_id: int, utterance_id: int, fixed_language: bool):
   """실패 표지 = original_language 'error'(옛 기록과 같은 값). 언어가 스트림으로 정해진 다국어 줄은 언어를 지우지 않는다."""
-  _heal_sessions.add(session_id)
+  _heal_sessions.setdefault(session_id, set()).add(utterance_id)
   if fixed_language:
     return
   async with db_connect() as db:
@@ -261,18 +263,18 @@ async def _send_enrich_error(websocket: WebSocket, utterance_id: int, reason: st
     pass
 
 
-async def _heal_translations(session_id: int, websocket: WebSocket):
+async def _heal_translations(session_id: int, websocket: WebSocket, failed: set[int]):
   async def on_row(row: dict):
     try:
       await websocket.send_json({'type': 'enrichment', **row})
     except Exception:
       pass
   try:
-    res = await retranslate_session(session_id, limit=300, on_row=on_row)
+    res = await retranslate_session(session_id, limit=300, on_row=on_row, failed=failed)
     if res['done'] or res['remaining']:
       logger.info(f"heal translations session={session_id} done={res['done']} remaining={res['remaining']}")
     if res['reason']:
-      _heal_sessions.add(session_id)
+      _heal_sessions.setdefault(session_id, set()).update(failed)
   except Exception as e:
     logger.warning(f'heal translations failed session={session_id}: {e}')
 
@@ -426,8 +428,8 @@ async def _enrich_and_persist(
     except Exception:
       pass
     if session_id in _heal_sessions and want_translate:
-      _heal_sessions.discard(session_id)
-      asyncio.create_task(_heal_translations(session_id, websocket))
+      failed = _heal_sessions.pop(session_id)
+      asyncio.create_task(_heal_translations(session_id, websocket, failed))
   except asyncio.CancelledError:
     # 최신 태스크로 교체된 경우 — 정상 흐름
     raise
@@ -653,7 +655,7 @@ async def websocket_live(websocket: WebSocket, session_id: int = Query(...), loc
   # utterance_id 별 enrichment 태스크 singleton — 동일 utterance 에 대해 중복 enrichment 가
   # 발생하면 직전 태스크를 cancel 하고 최신 태스크만 유지.
   enrichment_tasks: dict[int, asyncio.Task] = {}
-  _heal_sessions.add(session_id)   # 이어하는 녹음 — 전에 빠진 줄이 있으면 첫 성공 뒤 채운다(없으면 조회 1번으로 끝)
+  _heal_sessions.setdefault(session_id, set())   # 이어하는 녹음 — 전에 빠진 줄이 있으면 첫 성공 뒤 채운다(없으면 조회 1번으로 끝)
 
   def _make_pending():
     return {

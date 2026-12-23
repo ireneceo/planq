@@ -35,10 +35,11 @@ def _wants(session) -> bool:
                            langs[0] if len(langs) == 1 else None)
 
 
-async def missing_ids(db, session) -> list[int]:
+async def missing_ids(db, session, failed=()) -> list[int]:
   """번역이 켜져 있는데 번역이 없는 줄.
   ① 실패 표지('error') ② 처리되지 못한 줄(NULL, 충분히 지남) ③ 번역 대상 언어인데 빈 줄(번역을 나중에 켠 노트 포함).
-  목적 언어로 말한 줄·회의 언어 밖 줄은 원래 번역하지 않는다 — 빠진 것이 아니다."""
+  목적 언어로 말한 줄·회의 언어 밖 줄은 원래 번역하지 않는다 — 빠진 것이 아니다.
+  failed = 실패한 것을 이미 아는 줄 — «아직 처리 중일 수 있다» 로 미루지 않는다(녹음 중 자동 채우기)."""
   if not _wants(session):
     return []
   target = session['translation_language']
@@ -54,7 +55,7 @@ async def missing_ids(db, session) -> list[int]:
   for uid, lang, unprocessed, fresh in await cur.fetchall():
     if lang == 'error':
       out.append(uid)
-    elif unprocessed and fresh:
+    elif unprocessed and fresh and uid not in failed:
       continue
     elif lang and (lang == target or (langs and lang not in langs and lang not in ('unknown', 'mixed', 'multi'))):
       continue
@@ -63,7 +64,7 @@ async def missing_ids(db, session) -> list[int]:
   return out
 
 
-async def retranslate_session(session_id: int, limit: int = 40, on_row=None) -> dict:
+async def retranslate_session(session_id: int, limit: int = 40, on_row=None, failed=()) -> dict:
   """빠진 줄을 다시 정제·번역해 저장한다. 질문 표시·답은 건드리지 않는다.
   Returns {rows, done, remaining, reason} — reason 은 AI 를 쓸 수 없어 멈췄으면 'ai_unavailable', 같은 노트를 이미 채우는 중이면 'busy'."""
   if session_id in _running:
@@ -73,7 +74,7 @@ async def retranslate_session(session_id: int, limit: int = 40, on_row=None) -> 
     async with db_connect() as db:
       db.row_factory = aiosqlite.Row
       session = await (await db.execute('SELECT * FROM sessions WHERE id = ?', (session_id,))).fetchone()
-      ids = await missing_ids(db, session) if session else []
+      ids = await missing_ids(db, session, failed) if session else []
       todo = []
       for uid in ids[:limit]:
         r = await (await db.execute(
