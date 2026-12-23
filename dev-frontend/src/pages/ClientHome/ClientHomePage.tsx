@@ -13,6 +13,7 @@ import styled from 'styled-components';
 import PageShell from '../../components/Layout/PageShell';
 import { apiFetch, useAuth } from '../../contexts/AuthContext';
 import { fetchTodo } from '../../services/dashboard';
+import { useWorkspaceMembers } from '../Guest/WorkspaceMembers';
 import EntryInfoView, { AskBtn, Label } from '../Guest/EntryInfoView';
 import GuestBookingPanel from '../Guest/GuestBookingPanel';
 import GuestBookingList from '../Guest/GuestBookingList';
@@ -87,6 +88,7 @@ export default function ClientHomePage() {
     setSp(n, { replace: true });
   };
   const openChat = () => navigate(home?.conversation ? `/talk?conv=${home.conversation.id}` : '/talk');
+  const { items: members } = useWorkspaceMembers(bizId ? `/api/client-home/${bizId}/members` : null, true);
   const apiBase = bizId ? `/api/client-home/${bizId}` : undefined;
 
   return (
@@ -134,7 +136,7 @@ export default function ClientHomePage() {
 
         {tab === 'info' && (
           <Pane data-testid="home-body-info">
-            <EntryInfoView entry={home?.entry || null} bookingOn={bookingOn}
+            <EntryInfoView entry={home?.entry || null} bookingOn={bookingOn} members={members}
               onAsk={openChat} onBook={() => { setReschedule(null); go('book'); }}
               emptyText={t('home.noIntroClient', { ws: home?.workspace?.name || '', defaultValue: '{{ws}} 관련 대화·프로젝트·청구서를 여기서 봅니다.' }) as string} />
             {/* 2026-10-05 목소리 프로필 — 팀원 프로필과 **같은 컴포넌트**(VOICE_PROFILE_DESIGN §5-3).

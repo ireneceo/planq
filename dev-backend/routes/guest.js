@@ -163,6 +163,15 @@ router.get('/:token', guestLimiter('guest-ctx', { windowMs: 60 * 1000, max: 60 }
 });
 
 // ── GET /api/guest/:token/messages ────────────────────────────────────────
+// 창구 «멤버 소개» — 워크스페이스 창구 링크만(대화방·프로젝트 링크로는 404 — 여는 것의 상한 = scope)
+router.get('/:token/members', guestLimiter('guest-members', { windowMs: 60 * 1000, max: 60 }), attachGuest, async (req, res, next) => {
+  try {
+    const { link, business } = req.guest;
+    if (link.scope !== 'workspace' || !business) return errorResponse(res, 'not_found', 404);
+    return await require('../services/workspaceMembersPublic').sendMembers(res, business);
+  } catch (err) { return next(err); }
+});
+
 router.get('/:token/messages', guestLimiter('guest-msgs', { windowMs: 60 * 1000, max: 120 }), attachGuest, requireRoom, async (req, res, next) => {
   try {
     const { conversation, guestUser } = req.guest;

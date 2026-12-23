@@ -58,6 +58,15 @@ router.get('/:businessId', authenticateToken, async (req, res, next) => {
   } catch (e) { return fail(res, next, e); }
 });
 
+// 멤버 소개 — 창구와 같은 함수(services/workspaceMembersPublic)
+router.get('/:businessId/members', authenticateToken, async (req, res, next) => {
+  try {
+    const actor = await actorOf(req);
+    const biz = await require('../models').Business.findByPk(actor.businessId, { attributes: ['id', 'permissions'] });
+    return await require('../services/workspaceMembersPublic').sendMembers(res, biz);
+  } catch (e) { return fail(res, next, e); }
+});
+
 // ── 자료 — 이 고객 범위의 Q info, 읽기 전용 (docs/CLIENT_QINFO_VIEW_DESIGN.md ③) ─────────
 //   술어는 access_scope 한 벌(kbClientReadableWhere / canClientReadKb — Cue 고객 답변 재료와 같다),
 //   모양은 services/kbClientView 한 벌(비밀 칸·작성자·범위 칸 없음). routes/kb.js 의 고객 403 은 그대로 둔다.

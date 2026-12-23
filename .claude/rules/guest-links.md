@@ -23,4 +23,6 @@ paths:
 - 저장 모양·기본값·밖으로 나가는 모양은 `services/workspacePage.js` **한 곳**(`normalizeEntry`·`entryOf`·`publicView`·`PROFILE_ATTRS`). 창구 안내 탭·로그인 고객 홈·설정 미리 보기·(P3) 공개 주소가 같은 `publicView` 를 지난다 — 라우트에서 손으로 모양을 쓰지 않는다.
 - **가린 항목은 응답에 싣지 않는다**(화면에서 숨기지 않는다). 기본 가림: 처음 꾸미는 워크스페이스 = 이메일·대표자·업태 / 저장값 없이 창구 링크만 있던 곳 = 대표자·업태(지금까지 보이던 이메일 유지). 새 기본은 창구 링크를 처음 만들 때·링크 없이 처음 저장할 때 저장으로 박는다.
 - 서비스 카드 사진은 브랜드 로고와 같은 길(`/api/businesses/symbol/<uuid>`, PNG·JPG·WEBP 3MB, SVG 거절) — 그 밖의 주소는 저장 때 버린다.
+- **멤버 소개(2026-12-23 · D85)** — 보이는 술어는 `services/workspaceMembersPublic` **한 곳**: 대표 스위치(`customer_entry.show_members`, 기본 꺼짐) ∧ 활성 멤버 ∧ **본인이 올린** 명함(`business_members.public_card_id`) ∧ 그 명함이 본인 것이고 링크가 열림. 기본 명함(`default_card_id`)으로 대신하지 않는다. 응답 키 8개(연락처·id 없음)·no-store·noindex. `publicView`·검색용 HTML 에 사람을 넣지 않는다. 회귀 `--suite wsmembers`
+- **창구(scope='workspace') 재확인은 개인 토큰을 다시 준다**(파생값 — 회전 아님). 다른 scope 는 첫 확인 때만.
 - 화면: 설정 «공개 페이지» 탭(`components/WorkspacePage/WorkspacePageSettings`) · 작은 창 `PageLinkDialog`(Q sale 머리 · 워크스페이스 메뉴). 회귀 `--suite wspage`(3폭 + 가림 대조군) · `--suite guestentry`(응답 키 11개·기본 가림 null).

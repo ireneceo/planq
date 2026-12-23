@@ -49,6 +49,11 @@ export function savedGuestToken(token: string): string {
   try { return localStorage.getItem(`guest:notify:${token}`) || ''; } catch { return ''; }
 }
 
+/** 받아 둔 개인 토큰을 버린다(회수된 주소·등록 지우기). */
+export function clearSavedGuestToken(token: string): void {
+  try { localStorage.removeItem(`guest:notify:${token}`); } catch { /* 시크릿 창 */ }
+}
+
 export default function GuestNotifySection({ token, onGone, variant = 'notify', onVerified, unlock }: Props) {
   const isEntry = variant === 'entry';
   const { t, i18n } = useTranslation('guest');
@@ -168,7 +173,7 @@ export default function GuestNotifySection({ token, onGone, variant = 'notify', 
       const r = await fetch(`/api/guest/${ownToken}/notify`, { method: 'DELETE' });
       if (r.ok) {
         setMe(null); setSaved(''); setStep('form'); setConfirmDelete(false);
-        try { localStorage.removeItem(savedKey); } catch { /* 시크릿 창 */ }
+        clearSavedGuestToken(token);
       }
     } catch { /* 위와 같다 */ }
     finally { setBusy(false); }
@@ -241,6 +246,9 @@ export default function GuestNotifySection({ token, onGone, variant = 'notify', 
             </Close>
           )}
         </Row>
+      ) : unlock && step === 'done' ? (
+        // 확인은 됐는데 서버가 개인 주소를 주지 않은 경우 — 확인 칸을 또 보이면 끝없이 돈다
+        <Line role="status">{t('entry.useMailLink', { defaultValue: '확인됐어요. 메일로 받은 링크로 들어오시면 대화와 예약을 볼 수 있어요.' })}</Line>
       ) : step === 'code' ? (
         <>
           <Line>{t('notify.codeSent', { email: email.trim(), defaultValue: '인증 코드를 보냈어요.' })}</Line>
@@ -290,6 +298,7 @@ export default function GuestNotifySection({ token, onGone, variant = 'notify', 
               </Btn>
             )}
           </Row>
+          {unlock && <Small>{t('entry.replyMailNote', { defaultValue: '답글 알림도 이 주소로 보내 드려요.' })}</Small>}
           {err && <ErrLine>{err}</ErrLine>}
         </>
       )}

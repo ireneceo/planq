@@ -21,6 +21,7 @@ import { SegmentedToggle, SegmentedBtn } from '../Common/segmentedToggle';
 import CustomerEntrySection from '../Permissions/CustomerEntrySection';
 import PublicListingCard, { type CriteriaGoKey } from './PublicListingCard';
 import EntryInfoView from '../../pages/Guest/EntryInfoView';
+import { useWorkspaceMembers } from '../../pages/Guest/WorkspaceMembers';
 import type { EntryInfo } from '../../pages/Guest/GuestWorkspacePage';
 import { formatWorkHours, type WorkHours } from '../../utils/workHoursText';
 
@@ -32,7 +33,7 @@ type Service = {
 };
 type Extra = { label: string; label_en: string; value: string; value_en: string };
 type Form = { enabled: boolean; ask_phone: boolean; ask_company: boolean };
-type Entry = { intro: string; intro_en: string; hidden: string[]; services: Service[]; extras: Extra[]; form: Form };
+type Entry = { intro: string; intro_en: string; hidden: string[]; services: Service[]; extras: Extra[]; form: Form; show_members: boolean };
 type Auto = Record<string, string | WorkHours | null>;
 
 const SERVICE_MAX = 12;
@@ -45,7 +46,9 @@ export default function WorkspacePageSettings({ businessId, isOwner }: Props) {
   const navigate = useNavigate();
   const [loading, setLoading] = useState(true);
   const [loadErr, setLoadErr] = useState<string | null>(null);
-  const [entry, setEntry] = useState<Entry>({ intro: '', intro_en: '', hidden: [], services: [], extras: [], form: { enabled: true, ask_phone: false, ask_company: false } });
+  const [entry, setEntry] = useState<Entry>({ intro: '', intro_en: '', hidden: [], services: [], extras: [], form: { enabled: true, ask_phone: false, ask_company: false }, show_members: false });
+  // 미리 보기의 멤버 — 고객이 받는 것과 같은 서버 함수. consented = 명함을 올린 사람 수(꺼져 있어도 센다)
+  const { items: members, consented, reload: reloadMembers } = useWorkspaceMembers(`/api/businesses/${businessId}/customer-entry/members`, true);
   const [auto, setAuto] = useState<Auto>({});
   const [autoKeys, setAutoKeys] = useState<string[]>([]);
   const [preview, setPreview] = useState<EntryInfo | null>(null);
@@ -81,6 +84,7 @@ export default function WorkspacePageSettings({ businessId, isOwner }: Props) {
         services: Array.isArray(ce.services) ? ce.services : [],
         extras: Array.isArray(ce.extras) ? ce.extras : [],
         form: { enabled: ce.form?.enabled !== false, ask_phone: !!ce.form?.ask_phone, ask_company: !!ce.form?.ask_company },
+        show_members: ce.show_members === true,
       });
       setAuto(j.data.auto || {});
       setAutoKeys(Array.isArray(j.data.auto_keys) ? j.data.auto_keys : []);
@@ -105,6 +109,7 @@ export default function WorkspacePageSettings({ businessId, isOwner }: Props) {
 
   const saveHidden = useCallback(async () => { await save({ hidden: entryRef.current.hidden }); }, [save]);
   const saveForm = useCallback(async () => { await save({ form: entryRef.current.form }); }, [save]);
+  const saveMembers = useCallback(async () => { await save({ show_members: entryRef.current.show_members }); await reloadMembers(); }, [save, reloadMembers]);
   const flipForm = (k: keyof Form) => setEntry((p) => ({ ...p, form: { ...p.form, [k]: !p.form[k] } }));
   const saveIntro = useCallback(async () => {
     await save({ intro: entryRef.current.intro, intro_en: entryRef.current.intro_en });
@@ -214,6 +219,7 @@ export default function WorkspacePageSettings({ businessId, isOwner }: Props) {
             ...(entry.intro ? [t('wspage.introTitle', '소개글') as string] : []),
             ...(entry.services.length ? [`${t('wspage.servicesTitle', '서비스')} ${entry.services.length}`] : []),
             ...entry.extras.filter((x) => x.label && x.value).map((x) => x.label),
+            ...(entry.show_members ? [t('wspage.membersShown', { count: consented || 0, defaultValue: '멤버 소개 (명함을 올린 멤버 {{count}}명)' }) as string] : []),
           ]} />
 
         <Card data-testid="wspage-auto">
@@ -330,6 +336,27 @@ export default function WorkspacePageSettings({ businessId, isOwner }: Props) {
           )}
         </Card>
 
+        <Card data-testid="wspage-members">
+          <CardHeader>
+            <Title>{t('wspage.membersTitle', '멤버 소개')}</Title>
+            <Desc>{t('wspage.membersDesc', '켜면 자기 명함을 올린 멤버만 이름·직책·소개·사진이 보입니다. 올리는 것은 멤버 본인이 «내 명함» 의 ⋯ 메뉴에서 합니다. 누르면 그 명함이 열려 적어 둔 연락처가 보입니다.')}
+              {' '}
+              <LinkBtn type="button" onClick={() => navigate('/me/cards')} data-testid="wspage-members-mine">{t('wspage.membersMine', '내 명함 올리기 →')}</LinkBtn>
+            </Desc>
+          </CardHeader>
+          <AutoRow>
+            <AutoKey>{t('wspage.membersToggle', '멤버 소개 보이기')}</AutoKey>
+            <AutoVal data-testid="wspage-members-count">{consented === null ? '' : t('wspage.membersCount', { count: consented, defaultValue: '명함을 올린 멤버 {{count}}명' })}</AutoVal>
+            <AutoSaveField type="toggle" key={`wspage-members-${businessId}`} onSave={saveMembers}>
+              <Switch type="button" role="switch" aria-checked={entry.show_members} $on={entry.show_members} disabled={!isOwner}
+                aria-label={t('wspage.membersToggle', '멤버 소개 보이기') as string} data-testid="wspage-members-toggle"
+                onClick={() => setEntry((p) => ({ ...p, show_members: !p.show_members }))}>
+                <SwitchKnob $on={entry.show_members} />
+              </Switch>
+            </AutoSaveField>
+          </AutoRow>
+        </Card>
+
         <Card data-testid="wspage-extras">
           <CardHeader>
             <Title>{t('wspage.extrasTitle', '추가 항목')}</Title>
@@ -398,7 +425,7 @@ export default function WorkspacePageSettings({ businessId, isOwner }: Props) {
             </div>
           </PreviewHead>
           <PreviewBody>
-            <EntryInfoView entry={preview} bookingOn={!!preview?.booking?.enabled} onAsk={() => {}} onBook={() => {}} preview
+            <EntryInfoView entry={preview} bookingOn={!!preview?.booking?.enabled} onAsk={() => {}} onBook={() => {}} preview members={members}
               workspaceName={(auto.name as string) || ''} />
           </PreviewBody>
         </PreviewCard>

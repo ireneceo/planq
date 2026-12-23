@@ -101,6 +101,8 @@
 - `migrate-brands.js`(멱등, 배포 슬롯 sync-database 앞): 표 2 CREATE → 워크스페이스마다 brands 0건이면 `brand_name || name` 으로 기본 브랜드 1행.
 
 ### 결정 3 — 워크스페이스 기본 명함
+
+> 2026-12-23 — 기본 명함은 **동료에게만** 보인다. 공개 페이지 «멤버 소개» 는 본인이 따로 올린 명함(`public_card_id`)만 쓴다(DECISIONS D85).
 - `business_members.default_card_id`(FK name_cards SET NULL) · `PUT/DELETE /api/name-cards/:id/default {business_id}`(내 명함 ∧ 활성 멤버). 카드 ⋯ «기본 명함으로» + «○○ 기본» 칩.
 - **동료에게는 공개 스위치와 무관하게 보인다**(이름 비면 안 보임). 문구: «기본 명함은 공개 설정과 관계없이 이 워크스페이스 멤버에게 보여요. 링크·QR 은 공개를 켠 명함만 열려요.»
 - 읽는 문 `GET /api/businesses/:biz/members/:userId/card`(+`/photo`·`/vcf`, checkBusinessAccess=멤버만, 없으면 404) → `{card, has_photo, url(열린 때만)}`.

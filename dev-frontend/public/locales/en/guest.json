@@ -191,6 +191,12 @@
     "registerSent": "Request sent"
   },
   "entry": {
+    "members": "Team",
+    "memberCard": "View card",
+    "memberCardAria": "View {{name}}’s card",
+    "membersAll": "Show all {{count}} members",
+    "useMailLink": "Verified. Open the link in the email we sent you to see your conversation and bookings.",
+    "replyMailNote": "Reply alerts will also go to this address.",
     "title": "Customer desk",
     "identityCta": "Verify your email to chat with us and read replies here.",
     "identityVerify": "Verify",

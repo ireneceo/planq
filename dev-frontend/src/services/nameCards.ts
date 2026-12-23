@@ -67,6 +67,8 @@ export interface MyCard extends CardView {
   brand_ids: number[];
   /** 이 명함을 기본 명함으로 건 워크스페이스 id */
   default_for: number[];
+  /** 이 명함을 공개 페이지 «멤버 소개» 에 올린 워크스페이스 id */
+  public_for: number[];
 }
 
 export interface SavedCard {
@@ -80,7 +82,8 @@ export interface SavedCard {
   source_changed: boolean;
 }
 
-export interface PrefillSource { business_id: number; name: string }
+/** show_members — 대표가 그 워크스페이스 «멤버 소개» 를 켰는가 */
+export interface PrefillSource { business_id: number; name: string; show_members?: boolean }
 
 /** 칸 이름 — PATCH 로 보낼 수 있는 것 */
 export type CardField = 'brand_ids' | 'label' | 'name' | 'name_en' | 'job_title' | 'department' | 'company' | 'intro'
@@ -130,6 +133,12 @@ export const setDefaultCard = async (id: number, businessId: number) =>
   json<MyCard>(await apiFetch(`/api/name-cards/${id}/default`, body('PUT', { business_id: businessId })));
 export const unsetDefaultCard = async (id: number, businessId: number) =>
   json<MyCard>(await apiFetch(`/api/name-cards/${id}/default?business_id=${businessId}`, { method: 'DELETE' }));
+
+// 공개 페이지 «멤버 소개» 에 올리기·내리기 — 본인만(docs/WORKSPACE_PUBLIC_PAGE_DESIGN.md §12)
+export const publishCard = async (id: number, businessId: number) =>
+  json<MyCard>(await apiFetch(`/api/name-cards/${id}/workspace-public`, body('PUT', { business_id: businessId })));
+export const unpublishCard = async (id: number, businessId: number) =>
+  json<MyCard>(await apiFetch(`/api/name-cards/${id}/workspace-public?business_id=${businessId}`, { method: 'DELETE' }));
 
 // 동료의 기본 명함(같은 워크스페이스 멤버만) — 없으면 null
 export interface MemberCard { card: CardView; url: string | null }

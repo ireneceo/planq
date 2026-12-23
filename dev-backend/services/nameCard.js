@@ -209,8 +209,10 @@ async function prefillSources(userId) {
   const { BusinessMember, Business } = require('../models');
   const ms = await BusinessMember.findAll({ where: { user_id: userId, removed_at: null, role: PREFILL_ROLES }, attributes: ['business_id'], raw: true });
   if (!ms.length) return [];
-  const bs = await Business.findAll({ where: { id: ms.map((m) => m.business_id) }, attributes: ['id', 'name', 'brand_name'], raw: true });
-  return bs.map((b) => ({ business_id: b.id, name: b.brand_name || b.name || '' }));
+  const bs = await Business.findAll({ where: { id: ms.map((m) => m.business_id) }, attributes: ['id', 'name', 'brand_name', 'permissions'] });
+  // show_members — 대표가 «멤버 소개» 를 켰는가(내 명함 ⋯ «공개 페이지에 올리기» 를 누를 수 있는가)
+  const { membersShown } = require('./workspaceMembersPublic');
+  return bs.map((b) => ({ business_id: b.id, name: b.brand_name || b.name || '', show_members: membersShown(b) }));
 }
 
 function enOf(localized) {

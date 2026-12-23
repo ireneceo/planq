@@ -114,6 +114,8 @@ function normalizeEntry(raw, { hadSaved = true } = {}) {
     form: { enabled: f.enabled !== false, ask_phone: f.ask_phone === true, ask_company: f.ask_company === true },
     // 상담 예약 — 모양은 services/booking.js normalizeBooking 한 곳.
     booking: normalizeBooking(src.booking),
+    // 멤버 소개 — 기본 꺼짐. 켜도 본인이 명함을 올린 멤버만 보인다(services/workspaceMembersPublic). publicView 에는 싣지 않는다.
+    show_members: src.show_members === true,
   };
 }
 

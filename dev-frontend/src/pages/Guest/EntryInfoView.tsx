@@ -12,6 +12,7 @@ import { Empty } from './guestShell';
 import type { EntryInfo } from './GuestWorkspacePage';
 import { useRef, useState } from 'react';
 import InquiryForm from './InquiryForm';
+import WorkspaceMembers, { type PublicMember } from './WorkspaceMembers';
 import { formatWorkHours } from '../../utils/workHoursText';
 
 type Props = {
@@ -34,6 +35,8 @@ type Props = {
   hideActions?: boolean;
   /** 공개 주소 데스크탑 — 본문 | 오른쪽에 따라오는 문의 카드(설계 §7 ①). 1024 이하는 한 칸(폼은 맨 아래) */
   splitForm?: boolean;
+  /** 멤버 소개 — 따로 읽은 목록(useWorkspaceMembers). 없거나 비면 구역이 없다 */
+  members?: PublicMember[];
 };
 
 type Svc = { id: string; name: string; summary: string | null; price_text: string | null; image_url: string | null };
@@ -48,7 +51,7 @@ const servicesOf = (e: EntryInfo | null): Svc[] => (e?.services || []).map((s: u
 // href 는 서버가 준 값 그대로. 경로가 있는 주소(https://a.com/shop/)는 건드리지 않는다.
 const siteLabel = (u: string) => u.replace(/^(https?:\/\/[^/?#]+)\/$/, '$1');
 
-export default function EntryInfoView({ entry, bookingOn, onAsk, onBook, onAskService, emptyText, preview, inquiryUrl, workspaceName, hideActions, splitForm }: Props) {
+export default function EntryInfoView({ entry, bookingOn, onAsk, onBook, onAskService, emptyText, preview, inquiryUrl, workspaceName, hideActions, splitForm, members = [] }: Props) {
   // 폼이 있으면 [문의하기]·[이 서비스 문의] 는 폼으로 내려간다(서비스를 미리 골라서) — 인증 없이 바로 남기는 문
   const formOn = !!entry?.form?.enabled && (!!inquiryUrl || !!preview);
   const formRef = useRef<HTMLDivElement>(null);
@@ -111,7 +114,7 @@ export default function EntryInfoView({ entry, bookingOn, onAsk, onBook, onAskSe
           <Label>{t('entry.intro', { defaultValue: '소개' })}</Label>
           <Para>{entry.intro}</Para>
         </Section>
-      ) : (services.length === 0 && infoRows.length === 0) ? (
+      ) : (services.length === 0 && infoRows.length === 0 && members.length === 0) ? (
         <Empty>{emptyText || t('entry.noIntro', { defaultValue: '아직 소개가 등록되지 않았어요.' })}</Empty>
       ) : null}
 
@@ -135,6 +138,8 @@ export default function EntryInfoView({ entry, bookingOn, onAsk, onBook, onAskSe
           </Cards>
         </Section>
       )}
+
+      <WorkspaceMembers items={members} />
 
       {infoRows.length > 0 && (
         <Section data-testid="entry-sec-info">

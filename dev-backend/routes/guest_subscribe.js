@@ -192,7 +192,9 @@ router.post('/:token/notify/verify',
     //   · `promotePersonalIdentity` **뒤**여야 한다: 그 방의 주인이 «이 사람» 이어야 하고,
     //     부모의 익명 그림자로 만들면 그 링크로 들어온 무리 전체가 한 방에 들어온다.
     await ensureVisitorConversation(link);
-    const minted = first ? await mintPersonalToken(link) : null;
+    // ★ 창구(workspace)는 **다시 확인해도** 토큰을 준다(2026-12-23 Fable) — 다른 기기에서 확인한 사람은 자기 주소가 없어 탭이 영영 잠겼다.
+    //   파생값이라 회전이 아니고(지난 메일 링크 그대로), 방금 증명한 그 메일함에 이미 가 있는 주소다. 다른 scope 는 종전대로 첫 확인만.
+    const minted = (first || parent.scope === 'workspace') ? await mintPersonalToken(link) : null;
     await link.update({
       email_verified_at: link.email_verified_at || new Date(),
       // 쓴 코드는 즉시 버린다 — 남겨 두면 재사용 창이 생긴다.

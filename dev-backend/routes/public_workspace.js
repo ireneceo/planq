@@ -55,6 +55,15 @@ router.get('/workspaces/:slug', readLimit, async (req, res, next) => {
   } catch (err) { next(err); }
 });
 
+// 멤버 소개 — 대표가 켜고 본인이 올린 명함만(services/workspaceMembersPublic). 공개가 꺼진 주소는 같은 404
+router.get('/workspaces/:slug/members', readLimit, async (req, res, next) => {
+  try {
+    const biz = await listedBySlug(req.params.slug);
+    if (!biz) return NOT_FOUND(res);
+    return await require('../services/workspaceMembersPublic').sendMembers(res, biz);
+  } catch (err) { return next(err); }
+});
+
 router.get('/directory', readLimit, async (req, res, next) => {
   try {
     if (!(await wp.publicPagesOn())) return NOT_FOUND(res);   // 전체 끄기 — 회사 찾기도 닫는다(Fable N6)

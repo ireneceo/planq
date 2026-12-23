@@ -441,9 +441,9 @@ workspace_inquiries
 
 ### 12.1 막힌 탭
 - [됨] 문의하기(확인 전) = 인증 없는 문의 폼 · 상담 예약·내 문의 = 확인 칸을 탭 안에 · 확인 뒤 누르던 탭 그대로 · 이 브라우저에 개인 토큰이 있으면(방이 열릴 때만) 그 주소로 옮김. 확인 전 시간표는 계속 막는다.
-- [남음] **다른 기기에서 다시 확인한 사람** — `guest_subscribe.js` verify 가 첫 확인 때만 토큰을 줘서 탭이 계속 잠긴다. `parent.scope === 'workspace'` 면 재확인에도 `mintPersonalToken`(파생값·회전 아님)을 준다. 다른 scope·오류 코드·한도는 그대로. 토큰이 null 이면 «메일로 받은 링크로 들어와 주세요». 확인 칸에 «답글 알림도 이 주소로 갑니다» 한 줄.
+- [됨] **다른 기기에서 다시 확인한 사람** — `guest_subscribe.js` verify 가 첫 확인 때만 토큰을 줘서 탭이 계속 잠긴다. `parent.scope === 'workspace'` 면 재확인에도 `mintPersonalToken`(파생값·회전 아님)을 준다. 다른 scope·오류 코드·한도는 그대로. 토큰이 null 이면 «메일로 받은 링크로 들어와 주세요». 확인 칸에 «답글 알림도 이 주소로 갑니다» 한 줄.
 
-### 12.2 멤버 소개 [남음 — 서버 코드 0]
+### 12.2 멤버 소개 [됨 — 개발서버 · 회귀 `--suite wsmembers`]
 - 보이는 조건(읽을 때마다 계산, 한 함수 `services/workspaceMembersPublic`): 대표 스위치 `customer_entry.show_members`(기본 꺼짐) ∧ 활성 owner/admin/member ∧ 본인이 올린 명함 `business_members.public_card_id`(+`public_card_at`, 기본 NULL·백필 없음·FK SET NULL) ∧ 명함 주인 = 그 멤버 ∧ `nameCard.closedReason` null.
 - 기본 명함(`default_card_id`)을 쓰지 않는다 — 동료용이라 바꾸면 밖에 나가는 명함이 조용히 바뀐다. 켜기는 본인만 `PUT/DELETE /api/name-cards/:id/workspace-public`. 멤버 제거·탈퇴 때 NULL.
 - 응답 키 8개만: name·name_en·job_title·department·intro·has_photo·photo_ver·card_token. 전화·이메일·주소·회사·id 없음. `publicView` 에 넣지 않고 문 4개(`/api/guest/:token/members` 창구만 · `/api/public/workspaces/:slug/members` · client-home · 설정 미리 보기), no-store + noindex. 검색용 HTML·JSON-LD·sitemap 에 사람 0, 화면 구역 `data-nosnippet`.

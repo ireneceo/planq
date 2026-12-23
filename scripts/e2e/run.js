@@ -209,6 +209,8 @@ const SUITES = {
   guestentry: () => require('./canary-guest-entry'),
   // 워크스페이스 공개 페이지 P1 — 설정 탭·창구 안내·Q sale [우리 페이지] 3폭 + 가림 대조군 (docs/WORKSPACE_PUBLIC_PAGE_DESIGN.md §10)
   wspage: () => require('./canary-wspage'),
+  // 공개 페이지 «멤버 소개» — 대표 스위치 ∧ 본인이 올린 명함 · 네 문 · 키 8개 · 하나씩 뒤집기 · 창구 재확인 주소 (2026-12-23)
+  wsmembers: () => require('./canary-workspace-members'),
   // 폰·태블릿 우측패널 뒤로=닫기 · 메뉴 맨 위 · 메일 쓰기 모드 · 폴더 전체 선택 (2026-09-29, #437·#441·#436·#427)
   mobilepanels: () => require('./canary-mobile-panels'),
   // 우하단 바로 열기 8항목 × 3폭 — 열기·취소·뒤로·저장 뒤 «다시 안 열림» (2026-11-06, 폰 업무추가에서 못 나가던 것)

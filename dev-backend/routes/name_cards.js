@@ -46,21 +46,23 @@ function ownerView(card, owner, extra = {}) {
     brand_ids: extra.brand_ids || [],
     // 이 명함을 «기본 명함» 으로 건 워크스페이스(v2 결정 3) — [{business_id}]
     default_for: extra.default_for || [],
+    // 이 명함을 공개 페이지 «멤버 소개» 에 올린 워크스페이스 [business_id]
+    public_for: extra.public_for || [],
   };
 }
 /** 내 기본 명함 지정 — Map<cardId, business_id[]> (활성 멤버십만) */
-async function defaultsOf(userId) {
+async function defaultsOf(userId, col = 'default_card_id') {
   const { BusinessMember } = require('../models');
-  const rows = await BusinessMember.findAll({ where: { user_id: userId, removed_at: null, role: ['owner', 'admin', 'member'] }, attributes: ['business_id', 'default_card_id'], raw: true });
+  const rows = await BusinessMember.findAll({ where: { user_id: userId, removed_at: null, role: ['owner', 'admin', 'member'] }, attributes: ['business_id', col], raw: true });
   const m = new Map();
-  for (const r of rows) if (r.default_card_id) { if (!m.has(r.default_card_id)) m.set(r.default_card_id, []); m.get(r.default_card_id).push(r.business_id); }
+  for (const r of rows) if (r[col]) { if (!m.has(r[col])) m.set(r[col], []); m.get(r[col]).push(r.business_id); }
   return m;
 }
 /** 한 장 — 브랜드(공개 모양)·고른 브랜드 id·기본 지정까지 */
 async function fullOwnerView(card, userId) {
   const brandsSvc = require('../services/brands');
-  const [owner, brands, brandIds, defs] = await Promise.all([ownerRow(userId), brandsSvc.brandsForCard(card), brandsSvc.brandIdsForCard(card), defaultsOf(userId)]);
-  return ownerView(card, owner, { brands, brand_ids: brandIds, default_for: defs.get(card.id) || [] });
+  const [owner, brands, brandIds, defs, pubs] = await Promise.all([ownerRow(userId), brandsSvc.brandsForCard(card), brandsSvc.brandIdsForCard(card), defaultsOf(userId), defaultsOf(userId, 'public_card_id')]);
+  return ownerView(card, owner, { brands, brand_ids: brandIds, default_for: defs.get(card.id) || [], public_for: pubs.get(card.id) || [] });
 }
 async function myCard(req, id) {
   const card = await NameCard.findOne({ where: { id: Number(id) || 0, user_id: req.user.id } });
@@ -255,10 +257,10 @@ router.get('/', async (req, res, next) => {
       ownerRow(req.user.id),
     ]);
     const brandsSvc = require('../services/brands');
-    const [brandMap, defs, idLists] = await Promise.all([
-      brandsSvc.brandsForCards(cards), defaultsOf(req.user.id), Promise.all(cards.map((c) => brandsSvc.brandIdsForCard(c))),
+    const [brandMap, defs, idLists, pubs] = await Promise.all([
+      brandsSvc.brandsForCards(cards), defaultsOf(req.user.id), Promise.all(cards.map((c) => brandsSvc.brandIdsForCard(c))), defaultsOf(req.user.id, 'public_card_id'),
     ]);
-    return successResponse(res, cards.map((c, i) => ownerView(c, owner, { brands: brandMap.get(c.id) || [], brand_ids: idLists[i], default_for: defs.get(c.id) || [] })));
+    return successResponse(res, cards.map((c, i) => ownerView(c, owner, { brands: brandMap.get(c.id) || [], brand_ids: idLists[i], default_for: defs.get(c.id) || [], public_for: pubs.get(c.id) || [] })));
   } catch (e) { return fail(res, next, e); }
 });
 
@@ -351,6 +353,29 @@ router.delete('/:id/default', async (req, res, next) => {
     const m = await myMembership(req.user.id, req.query.business_id);
     if (Number(m.default_card_id) === card.id) await m.update({ default_card_id: null });
     logAudit(req, 'card.unset_default', card, { business_id: m.business_id });
+    signal(req, 'cards');
+    return successResponse(res, await fullOwnerView(card, req.user.id));
+  } catch (e) { return fail(res, next, e); }
+});
+
+// 공개 페이지 «멤버 소개» 에 올리기 — **본인만**(대표·관리자도 남의 것은 못 켠다). 보이는 술어는 services/workspaceMembersPublic.
+//   대표가 멤버 소개를 켠 곳 ∧ 링크가 열린 명함만. 내리기는 언제나 된다.
+router.put('/:id/workspace-public', async (req, res, next) => {
+  try {
+    const card = await myCard(req, req.params.id);
+    const m = await myMembership(req.user.id, req.body && req.body.business_id);
+    await require('../services/workspaceMembersPublic').publishCard(m, card, await ownerRow(req.user.id));
+    logAudit(req, 'card.workspace_public_on', card, { business_id: m.business_id });
+    signal(req, 'cards');
+    return successResponse(res, await fullOwnerView(card, req.user.id));
+  } catch (e) { return fail(res, next, e); }
+});
+router.delete('/:id/workspace-public', async (req, res, next) => {
+  try {
+    const card = await myCard(req, req.params.id);
+    const m = await myMembership(req.user.id, req.query.business_id);
+    if (Number(m.public_card_id) === card.id) await m.update({ public_card_id: null, public_card_at: null });
+    logAudit(req, 'card.workspace_public_off', card, { business_id: m.business_id });
     signal(req, 'cards');
     return successResponse(res, await fullOwnerView(card, req.user.id));
   } catch (e) { return fail(res, next, e); }

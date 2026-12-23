@@ -92,6 +92,25 @@
       "total_usd",
       "created_at"
     ],
+    "ai_outage_incidents": [
+      "id",
+      "provider",
+      "kind",
+      "key_fp",
+      "env",
+      "open_key",
+      "opened_at",
+      "last_fail_at",
+      "fail_count",
+      "sources",
+      "last_error",
+      "notify_count",
+      "last_notified_at",
+      "resolved_at",
+      "resolved_by",
+      "reopen_count",
+      "recovery_notified_at"
+    ],
     "ai_usage_daily": [
       "id",
       "usage_date",
@@ -410,7 +429,9 @@
       "attendance_office_exempt",
       "attendance_office_notice_at",
       "calendar_prefs",
-      "nav_favorites"
+      "nav_favorites",
+      "public_card_id",
+      "public_card_at"
     ],
     "business_plan_history": [
       "id",
@@ -4082,6 +4103,16 @@
       "user_id",
       "hour",
       "active_seconds"
+    ],
+    "usage_limit_notices": [
+      "id",
+      "business_id",
+      "year_month_key",
+      "kind",
+      "stage",
+      "limit_value",
+      "day_key",
+      "created_at"
     ],
     "usage_menu_daily": [
       "id",

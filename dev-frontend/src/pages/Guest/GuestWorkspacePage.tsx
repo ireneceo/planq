@@ -18,11 +18,12 @@ import styled from 'styled-components';
 import { apiFetch } from '../../contexts/AuthContext';
 import { PublicWorkspaceMark, PublicSubline, type PublicWorkspace } from '../../components/Layout/PublicPageShell';
 import GuestChatPanel from './GuestChatPanel';
-import GuestNotifySection, { savedGuestToken } from './GuestNotifySection';
+import GuestNotifySection, { savedGuestToken, clearSavedGuestToken } from './GuestNotifySection';
 import LoginRequiredSheet from './LoginRequiredSheet';
 import GuestBookingPanel from './GuestBookingPanel';
 import GuestBookingList from './GuestBookingList';
 import InquiryForm from './InquiryForm';
+import { useWorkspaceMembers } from './WorkspaceMembers';
 import EntryInfoView, { AskBtn, Label } from './EntryInfoView';
 import {
   GuestTabPane, Lock, Empty,
@@ -109,6 +110,7 @@ export default function GuestWorkspacePage({
   }, [onReload, tab]);
 
   const hasRoom = !!conversationId;
+  const { items: members } = useWorkspaceMembers(`/api/guest/${token}/members`);
   const isLocked = !hasRoom && LOCKED_TABS.includes(tab);
 
   // 같은 창구 링크로 **다시 온** 사람 — 이 브라우저가 자기 개인 토큰을 갖고 있으면 잠긴 탭을 누를 때 그 주소로 옮긴다.
@@ -124,6 +126,8 @@ export default function GuestWorkspacePage({
       let ok = false;
       try {
         const r = await fetch(`/api/guest/${saved}`);
+        // 회수된 주소는 버린다 — 남겨 두면 올 때마다 헛확인한다
+        if (r.status === 404) clearSavedGuestToken(token);
         const j = r.ok ? await r.json() : null;
         ok = !!(j?.success && j.data?.scope === 'workspace' && j.data?.conversation);
       } catch { /* 못 읽으면 확인 칸을 그대로 보인다 */ }
@@ -207,7 +211,7 @@ export default function GuestWorkspacePage({
         <GuestTabPane data-testid="guest-tab-body-info">
           <EntryInfoView entry={entry} bookingOn={bookingOn}
             onAsk={() => go('chat')} onBook={() => { setReschedule(null); go('book'); }}
-            inquiryUrl={`/api/guest/${token}/inquiries`} workspaceName={workspace?.name || ''} />
+            inquiryUrl={`/api/guest/${token}/inquiries`} workspaceName={workspace?.name || ''} members={members} />
         </GuestTabPane>
       )}
 

@@ -225,6 +225,16 @@
       "generic": "Couldn't save."
     }
   },
+  "workspacePublic": {
+    "set": "Show on “{{name}}” public page",
+    "unset": "Remove from “{{name}}” public page",
+    "setOff": "Show on “{{name}}” public page — available once the owner turns on team profiles",
+    "setClosed": "Show on “{{name}}” public page — turn on this card’s public link first",
+    "chip": "On {{name}} public page",
+    "askTitle": "Show this card on the “{{name}}” public page?",
+    "ask": "Anyone, even without signing in, will see your name, job title, department, short intro and photo. Selecting it opens this card, including any phone number and email on it. You can remove it at any time.",
+    "askBtn": "Show card"
+  },
   "defaultCard": {
     "set": "Make default card for “{{name}}”",
     "unset": "Remove as default card for “{{name}}”",

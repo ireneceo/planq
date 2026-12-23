@@ -23,7 +23,7 @@ import { useVisibilityRefresh } from '../../hooks/useVisibilityRefresh';
 import { onSocket } from '../../services/socket';
 import {
   listMyCards, listSavedCards, listPrefillSources, patchCard, deleteCard, rotateCardToken, duplicateCard, reorderCards, myCardPhotoUrl,
-  setDefaultCard, unsetDefaultCard,
+  setDefaultCard, unsetDefaultCard, publishCard, unpublishCard,
   type MyCard, type SavedCard, type PrefillSource,
 } from '../../services/nameCards';
 import CardEditorDrawer from './CardEditorDrawer';
@@ -31,7 +31,7 @@ import CardQrModal from '../../components/NameCard/CardQrModal';
 import CreateCardModal from './CreateCardModal';
 import SavedCardsPanel from './SavedCardsPanel';
 
-type Ask = { kind: 'delete' | 'rotate'; card: MyCard } | null;
+type Ask = { kind: 'delete' | 'rotate'; card: MyCard } | { kind: 'publish'; card: MyCard; ws: PrefillSource } | null;
 
 const MyCardsPage: React.FC = () => {
   const { t } = useTranslation('cards');
@@ -59,7 +59,10 @@ const MyCardsPage: React.FC = () => {
     } catch { setLoadErr(true); }
   }, []);
   useEffect(() => { void load(); }, [load]);
-  useEffect(() => { listPrefillSources().then(setSources).catch(() => setSources([])); }, []);
+  // 워크스페이스 목록·«멤버 소개» 켜짐 — 대표가 방금 켰을 수 있어 돌아올 때 다시 읽는다. 실패하면 보던 것 유지
+  const loadSources = useCallback(async () => { try { setSources(await listPrefillSources()); } catch { /* 유지 */ } }, []);
+  useEffect(() => { void loadSources(); }, [loadSources]);
+  useVisibilityRefresh(loadSources);
   // ?new=1 — 내 프로필 «명함 만들기» 에서 왔다(2026-11-16) → 만들기 창을 바로 열고 주소에서 지운다
   useEffect(() => {
     if (params.get('new') !== '1') return;
@@ -122,6 +125,16 @@ const MyCardsPage: React.FC = () => {
     ...sources.map((w, i) => (c.default_for.includes(w.business_id)
       ? { key: `undef-${w.business_id}`, label: t('defaultCard.unset', { name: w.name }), onClick: () => void act(async () => upsert(await unsetDefaultCard(c.id, w.business_id))), dividerBefore: i === 0, testId: `card-undefault-${c.id}-${w.business_id}` }
       : { key: `def-${w.business_id}`, label: t('defaultCard.set', { name: w.name }), onClick: () => void act(async () => { await setDefaultCard(c.id, w.business_id); await load(); }), dividerBefore: i === 0, testId: `card-default-${c.id}-${w.business_id}` })),
+    // 공개 페이지 «멤버 소개» 에 올리기 — 본인만. 내리기는 언제나, 올리기는 대표가 켠 곳 ∧ 링크가 열린 명함만(까닭을 라벨로)
+    //   멤버 소개가 꺼진 곳은 지금 쓰는 워크스페이스만 까닭과 함께 보인다(여러 곳 멤버의 메뉴가 두 배로 길어지지 않게)
+    ...sources.filter((w) => w.show_members || c.public_for.includes(w.business_id) || w.business_id === user?.business_id).map((w, i): OverflowItem => {
+      const name = w.name;
+      const base = { key: `wspub-${w.business_id}`, dividerBefore: i === 0, testId: `card-wspub-${c.id}-${w.business_id}` };
+      if (c.public_for.includes(w.business_id)) return { ...base, label: t('workspacePublic.unset', { name }), onClick: () => void act(async () => upsert(await unpublishCard(c.id, w.business_id))) };
+      if (!w.show_members) return { ...base, label: t('workspacePublic.setOff', { name }), disabled: true, onClick: () => {} };
+      if (!c.link_open) return { ...base, label: t('workspacePublic.setClosed', { name }), disabled: true, onClick: () => {} };
+      return { ...base, label: t('workspacePublic.set', { name }), onClick: () => setAsk({ kind: 'publish', card: c, ws: w }) };
+    }),
     { key: 'dup', label: t('card.duplicate'), onClick: () => void act(async () => upsert(await duplicateCard(c.id))), dividerBefore: true },
     { key: 'up', label: t('card.moveUp'), onClick: () => void move(c, -1), disabled: idx === 0 },
     { key: 'down', label: t('card.moveDown'), onClick: () => void move(c, 1), disabled: !cards || idx === cards.length - 1 },
@@ -169,6 +182,7 @@ const MyCardsPage: React.FC = () => {
           {(cards || []).map((c, idx) => (
             <CardTile key={c.id} card={c} active={c.id === editId} copied={copiedId === c.id}
               defaultNames={c.default_for.map((id) => sources.find((w) => w.business_id === id)?.name).filter(Boolean) as string[]}
+              publicNames={c.public_for.map((id) => sources.find((w) => w.business_id === id)?.name).filter(Boolean) as string[]}
               onEdit={() => setParam({ card: c.id === editId ? null : String(c.id) })}
               onQr={() => setQrId(c.id)} onCopy={() => void copyLink(c)}
               menu={<OverflowMenu label={t('card.more') as string} items={menuFor(c, idx)} />} />
@@ -181,15 +195,18 @@ const MyCardsPage: React.FC = () => {
       <CreateCardModal open={createOpen} sources={sources} defaultSource={user?.business_id ?? null}
         onClose={() => setCreateOpen(false)}
         onCreated={(c) => { setCreateOpen(false); upsert(c); setParam({ card: String(c.id) }); }} />
-      <ConfirmDialog isOpen={!!ask} onClose={() => setAsk(null)} variant={ask?.kind === 'delete' ? 'danger' : 'warning'}
-        title={ask?.kind === 'delete' ? t('confirm.deleteTitle') : t('confirm.rotateTitle')}
-        message={ask?.kind === 'delete' ? t('confirm.delete') : t('confirm.rotate')}
-        confirmText={(ask?.kind === 'delete' ? t('confirm.deleteBtn') : t('confirm.rotateBtn')) as string}
+      <ConfirmDialog isOpen={!!ask} onClose={() => setAsk(null)} variant={ask?.kind === 'publish' ? 'info' : ask?.kind === 'delete' ? 'danger' : 'warning'}
+        title={ask?.kind === 'publish' ? t('workspacePublic.askTitle', { name: ask.ws.name }) : ask?.kind === 'delete' ? t('confirm.deleteTitle') : t('confirm.rotateTitle')}
+        message={ask?.kind === 'publish' ? t('workspacePublic.ask') : ask?.kind === 'delete' ? t('confirm.delete') : t('confirm.rotate')}
+        confirmText={(ask?.kind === 'publish' ? t('workspacePublic.askBtn') : ask?.kind === 'delete' ? t('confirm.deleteBtn') : t('confirm.rotateBtn')) as string}
         cancelText={t('confirm.cancel') as string}
         onConfirm={() => {
           const a = ask; setAsk(null);
           if (!a) return;
-          if (a.kind === 'delete') {
+          if (a.kind === 'publish') {
+            // 한 워크스페이스에 한 장 — 다른 명함에 있던 표시가 옮겨 가므로 목록을 다시 읽는다
+            void act(async () => { await publishCard(a.card.id, a.ws.business_id); await load(); });
+          } else if (a.kind === 'delete') {
             void act(async () => {
               await deleteCard(a.card.id);
               setCards((prev) => (prev ? prev.filter((x) => x.id !== a.card.id) : prev));
@@ -203,9 +220,9 @@ const MyCardsPage: React.FC = () => {
 export default MyCardsPage;
 
 const CardTile: React.FC<{
-  card: MyCard; active: boolean; copied: boolean; menu: React.ReactNode; defaultNames: string[];
+  card: MyCard; active: boolean; copied: boolean; menu: React.ReactNode; defaultNames: string[]; publicNames: string[];
   onEdit: () => void; onQr: () => void; onCopy: () => void;
-}> = ({ card, active, copied, menu, defaultNames, onEdit, onQr, onCopy }) => {
+}> = ({ card, active, copied, menu, defaultNames, publicNames, onEdit, onQr, onCopy }) => {
   const { t } = useTranslation('cards');
   const photo = useAuthedImageSrc(myCardPhotoUrl(card));
   return (
@@ -215,8 +232,8 @@ const CardTile: React.FC<{
         {!card.link_open && <ClosedChip title={card.closed_reason ? (t(`card.closed.${card.closed_reason}`) as string) : undefined}>{t('card.publicOff')}</ClosedChip>}
         {menu}
       </TileHead>
-      {defaultNames.length > 0 && (
-        <DefaultChips>{defaultNames.map((n) => <DefaultChip key={n} data-testid={`card-default-chip-${card.id}`}>{t('defaultCard.chip', { name: n })}</DefaultChip>)}</DefaultChips>
+      {(defaultNames.length > 0 || publicNames.length > 0) && (
+        <DefaultChips>{publicNames.map((n) => <DefaultChip key={`pub-${n}`} data-testid={`card-wspub-chip-${card.id}`}>{t('workspacePublic.chip', { name: n })}</DefaultChip>)}{defaultNames.map((n) => <DefaultChip key={n} data-testid={`card-default-chip-${card.id}`}>{t('defaultCard.chip', { name: n })}</DefaultChip>)}</DefaultChips>
       )}
       <FaceBtn type="button" onClick={onEdit} aria-label={`${t('card.edit')} — ${card.label}`}>
         <CardFace view={card} photoSrc={photo} variant="compact" />

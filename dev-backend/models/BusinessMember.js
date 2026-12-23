@@ -106,6 +106,10 @@ BusinessMember.init({
   // 이 워크스페이스 기본 명함(내 명함 중 하나) — 동료가 사람 팝오버·멤버 상세·조직도에서 본다(docs/NAME_CARD_V2_DESIGN.md 결정 3).
   //   운영 칸은 scripts/migrate-name-card-default.js(FK name_cards ON DELETE SET NULL). 모델이 SELECT 하므로 배포 슬롯이 먼저 돈다.
   default_card_id: { type: DataTypes.INTEGER, allowNull: true },
+  // 공개 페이지·창구 «멤버 소개» 에 본인이 올린 명함 — **본인만** 켠다(대표도 남의 것은 못 켬). 기본 명함과 다른 칸이다(services/workspaceMembersPublic).
+  //   운영 칸은 scripts/migrate-public-card.js(배포 슬롯 — 모델이 SELECT 하므로 코드보다 먼저).
+  public_card_id: { type: DataTypes.INTEGER, allowNull: true },
+  public_card_at: { type: DataTypes.DATE, allowNull: true },
   // 기본 역할 — 프로젝트에 넣을 때 미리 채워진다. 워크스페이스 역할 사전(member_roles)과 같은 목록(docs/MEMBER_ROLES_DESIGN.md)
   default_role: {
     type: DataTypes.STRING(50),

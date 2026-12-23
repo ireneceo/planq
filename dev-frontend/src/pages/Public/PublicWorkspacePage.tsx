@@ -11,6 +11,7 @@ import { Link, useParams, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import styled from 'styled-components';
 import EntryInfoView from '../Guest/EntryInfoView';
+import { useWorkspaceMembers } from '../Guest/WorkspaceMembers';
 import type { EntryInfo } from '../Guest/GuestWorkspacePage';
 import { usePublicRevalidate } from '../../hooks/usePublicRevalidate';
 import ReportDialog from './PublicWorkspaceReport';
@@ -42,6 +43,7 @@ export default function PublicWorkspacePage() {
   }, [slug, lang]);
   useEffect(() => { void load(); }, [load]);
   usePublicRevalidate(() => load(true), { enabled: state === 'ok' });
+  const { items: members } = useWorkspaceMembers(state === 'ok' ? `/api/public/workspaces/${encodeURIComponent(slug)}/members` : null);
 
   // 회사 찾기의 [문의하기](#inquiry) — 열리면 문의 폼으로 내려간다
   const { hash } = useLocation();
@@ -107,7 +109,7 @@ export default function PublicWorkspacePage() {
       <Body>
         <EntryInfoView entry={view} bookingOn={bookingOn} onAsk={goForm} onBook={goBook}
           inquiryUrl={`/api/public/workspaces/${encodeURIComponent(view.slug)}/inquiries`}
-          workspaceName={view.name} hideActions splitForm />
+          workspaceName={view.name} hideActions splitForm members={members} />
       </Body>
       <Foot>
         <span>{t('poweredBy', 'PlanQ 로 운영되는 페이지')}</span>

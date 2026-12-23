@@ -191,6 +191,12 @@
     "registerSent": "요청 보냄"
   },
   "entry": {
+    "members": "멤버",
+    "memberCard": "명함 보기",
+    "memberCardAria": "{{name}} 명함 보기",
+    "membersAll": "멤버 {{count}}명 모두 보기",
+    "useMailLink": "확인됐어요. 메일로 받은 링크로 들어오시면 대화와 예약을 볼 수 있어요.",
+    "replyMailNote": "답글 알림도 이 주소로 보내 드려요.",
     "title": "고객 창구",
     "identityCta": "이메일을 확인하면 대화로 문의하고 답을 여기서 볼 수 있어요.",
     "identityVerify": "확인하기",

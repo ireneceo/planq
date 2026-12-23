@@ -47,7 +47,7 @@ async function assertEntryAdmin(req, businessId) {
 //   (2026-11-20 — 가리기·추가 항목·서비스 카드·영어 칸이 늘면서 이 파일과 guest.js 두 벌이던 것을 모았다).
 const workspacePage = require('../services/workspacePage');
 const introOf = (biz) => workspacePage.entryOf(biz);
-const ENTRY_KEYS = ['intro', 'intro_en', 'hidden', 'services', 'extras', 'tags', 'form', 'booking'];
+const ENTRY_KEYS = ['intro', 'intro_en', 'hidden', 'services', 'extras', 'tags', 'form', 'booking', 'show_members'];
 
 /** 창구 링크 1건 직렬화 — 관리 화면용. 원문 토큰은 **발급 응답에만** 1회 실린다. */
 async function serializeEntryLink(link) {
@@ -102,6 +102,19 @@ router.get('/:businessId/customer-entry', authenticateToken, attachWorkspaceScop
   } catch (err) { next(err); }
 });
 
+// ── GET /api/businesses/:businessId/customer-entry/members ─────────────────
+//   미리 보기의 «멤버 소개» — 고객이 받는 것과 같은 함수. consented = 명함을 올린 사람 수(스위치가 꺼져 있어도).
+router.get('/:businessId/customer-entry/members', authenticateToken, attachWorkspaceScope(), async (req, res, next) => {
+  try {
+    const businessId = Number(req.params.businessId);
+    if (!(await assertMemberOrAbove(req.user.id, businessId, req.user.platform_role))) return errorResponse(res, 'forbidden', 403);
+    const biz = await Business.findByPk(businessId, { attributes: ['id', 'permissions'] });
+    if (!biz) return errorResponse(res, 'business_not_found', 404);
+    const wm = require('../services/workspaceMembersPublic');
+    return await wm.sendMembers(res, biz, { consented: (await wm.consentedCards(businessId)).length });
+  } catch (err) { return next(err); }
+});
+
 // ── PUT /api/businesses/:businessId/customer-entry ─────────────────────────
 //   소개 문단·서비스 항목 저장. 화면은 AutoSaveField 라 **변경 즉시** 온다.
 router.put('/:businessId/customer-entry', authenticateToken, attachWorkspaceScope(), async (req, res, next) => {
@@ -122,7 +135,7 @@ router.put('/:businessId/customer-entry', authenticateToken, attachWorkspaceScop
     // ★ **보낸 칸만 바꾼다.** 화면의 칸마다 자기 키만 보낸다 — 통째로 정규화하면
     //   보내지 않은 예약 설정이 기본값(꺼짐)으로 **조용히 되돌아간다.** 예약·폼 칸은 부분만 보낼 수 있다.
     const merged = { ...before };
-    for (const k of ['intro', 'intro_en', 'hidden', 'services', 'extras', 'tags']) {
+    for (const k of ['intro', 'intro_en', 'hidden', 'services', 'extras', 'tags', 'show_members']) {
       if (body[k] !== undefined) merged[k] = body[k];
     }
     if (body.form !== undefined && body.form && typeof body.form === 'object') {
