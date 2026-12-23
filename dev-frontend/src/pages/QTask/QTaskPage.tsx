@@ -28,6 +28,7 @@ import PlanQSelect from '../../components/Common/PlanQSelect';
 import { todayInTz, mondayOfDateStr, addDaysStr, detectBrowserTz } from '../../utils/timezones';
 import { inTodaySet, isUnackedRequestToMe, isFutureOnly } from '../../utils/todayTaskSet';
 import { STATUS_CODES, STATUS_COLOR, displayStatus, getStatusLabel, statusOptionsFor, type StatusCode } from '../../utils/taskLabel';
+import { groupKanban, kanbanBoardOf } from '../../components/QTask/kanbanColumns';
 import { listSeenText } from '../../components/QTask/reviewSeen';
 import { getRoles, primaryPerspective, isReviewingOthersTask } from '../../utils/taskRoles';
 import TaskQuickSearch from '../../components/QTask/TaskQuickSearch';
@@ -2877,67 +2878,11 @@ const QTaskPage:React.FC=()=>{
           {effViewMode==='kanban'&&(
             <KanbanBoard>
               {(function(){
-                // 탭별 카드 분류 — 각 컬럼이 고유 필터·헤더 색·제목을 가짐
-                type KCol = { key: string; title: string; color: {bg:string;fg:string}; match: (x: TaskRow) => boolean };
-                let cols: KCol[] = [];
-                if (scope === 'mine' && tab === 'week') {
-                  cols = [
-                    { key:'requestReceived', title:t('columnGroup.requestReceived','업무요청 받음'), color:STATUS_COLOR.task_requested,
-                      match:(x)=>x.assignee_id===myId&&displayStatus(x,todayStr)==='task_requested' },
-                    { key:'waiting', title:t('columnGroup.waiting','진행대기'), color:STATUS_COLOR.waiting,
-                      match:(x)=>x.assignee_id===myId&&displayStatus(x,todayStr)==='waiting' },
-                    { key:'in_progress', title:t('columnGroup.in_progress','진행중'), color:STATUS_COLOR.in_progress,
-                      match:(x)=>x.assignee_id===myId&&displayStatus(x,todayStr)==='in_progress' },
-                    { key:'external_review', title:t('columnGroup.external_review','외부컨펌중'), color:STATUS_COLOR.external_review,
-                      match:(x)=>x.assignee_id===myId&&x.status==='external_review' },
-                    { key:'revision', title:t('columnGroup.revision_requested','수정필요'), color:STATUS_COLOR.revision_requested,
-                      match:(x)=>x.assignee_id===myId&&displayStatus(x,todayStr)==='revision_requested' },
-                  ];
-                } else if (scope === 'mine' && tab === 'requested') {
-                  // 요청자 관점
-                  cols = [
-                    { key:'requestSent', title:t('columnGroup.requestSent','요청 보냄'), color:STATUS_COLOR.task_requested,
-                      match:(x)=>displayStatus(x,todayStr)==='task_requested' },
-                    { key:'waiting', title:t('columnGroup.waiting','진행대기'), color:STATUS_COLOR.waiting,
-                      match:(x)=>displayStatus(x,todayStr)==='waiting' },
-                    { key:'in_progress', title:t('columnGroup.in_progress','진행중'), color:STATUS_COLOR.in_progress,
-                      match:(x)=>x.status==='in_progress' },
-                    { key:'external_review', title:t('columnGroup.external_review','외부컨펌중'), color:STATUS_COLOR.external_review,
-                      match:(x)=>x.status==='external_review' },
-                    { key:'reviewing_obs', title:t('columnGroup.reviewing_obs','확인진행중'), color:STATUS_COLOR.reviewing,
-                      match:(x)=>x.status==='reviewing' },
-                    { key:'revision_self', title:t('columnGroup.revision_self','수정중'), color:STATUS_COLOR.revision_requested,
-                      match:(x)=>x.status==='revision_requested' },
-                    { key:'on_hold', title:t('columnGroup.on_hold','보류'), color:STATUS_COLOR.on_hold,
-                      match:(x)=>x.status==='on_hold' },
-                    { key:'completed', title:fullDone?t('columnGroup.completed','완료'):t('columnGroup.completedRecent','완료 · 최근 {{n}}일',{n:DONE_RECENT_DAYS}), color:STATUS_COLOR.completed,
-                      match:(x)=>x.status==='completed' },
-                  ];
-                } else {
-                  // all + workspace : 관찰자 기준
-                  cols = [
-                    { key:'not_started', title:t('columnGroup.not_started','미진행'), color:STATUS_COLOR.not_started,
-                      match:(x)=>displayStatus(x,todayStr)==='not_started' },
-                    { key:'task_requested', title:t('columnGroup.task_requested','업무요청'), color:STATUS_COLOR.task_requested,
-                      match:(x)=>displayStatus(x,todayStr)==='task_requested' },
-                    { key:'waiting', title:t('columnGroup.waiting','진행대기'), color:STATUS_COLOR.waiting,
-                      match:(x)=>displayStatus(x,todayStr)==='waiting' },
-                    { key:'in_progress', title:t('columnGroup.in_progress','진행중'), color:STATUS_COLOR.in_progress,
-                      match:(x)=>x.status==='in_progress' },
-                    { key:'external_review', title:t('columnGroup.external_review','외부컨펌중'), color:STATUS_COLOR.external_review,
-                      match:(x)=>x.status==='external_review' },
-                    { key:'reviewing_obs', title:t('columnGroup.reviewing_obs','확인진행중'), color:STATUS_COLOR.reviewing,
-                      match:(x)=>x.status==='reviewing' },
-                    { key:'revision_obs', title:t('columnGroup.revision_obs','수정요청'), color:STATUS_COLOR.revision_requested,
-                      match:(x)=>x.status==='revision_requested' },
-                    { key:'on_hold', title:t('columnGroup.on_hold','보류'), color:STATUS_COLOR.on_hold,
-                      match:(x)=>x.status==='on_hold' },
-                    { key:'completed', title:fullDone?t('columnGroup.completed','완료'):t('columnGroup.completedRecent','완료 · 최근 {{n}}일',{n:DONE_RECENT_DAYS}), color:STATUS_COLOR.completed,
-                      match:(x)=>x.status==='completed' },
-                  ];
-                }
-                // 빈 컬럼(업무 0개) 은 숨김 — 화면 집중도 향상
-                const visibleCols=cols.filter(c=>filtered.some(c.match));
+                // 업무 하나 = 칸 하나. 칸 정의·판정은 components/QTask/kanbanColumns 한 곳(빈 칸은 숨김)
+                const board=kanbanBoardOf(scope,tab);
+                const visibleCols=groupKanban(filtered,board,myId,todayStr);
+                const colTitle=(c:{key:string;labelKey:string})=>c.key==='completed'&&board!=='week'&&!fullDone
+                  ?t('columnGroup.completedRecent','완료 · 최근 {{n}}일',{n:DONE_RECENT_DAYS}):t(c.labelKey,c.key);
                 if(visibleCols.length===0){
                   return (
                     <KanbanEmptyBoard>
@@ -2958,11 +2903,11 @@ const QTaskPage:React.FC=()=>{
                   );
                 }
                 return visibleCols.map(col=>{
-                  const items=filtered.filter(col.match);
+                  const items=col.items;
                   return (
-                    <KanbanColumn key={col.key}>
+                    <KanbanColumn key={col.key} data-testid="task-kanban-col" data-col={col.key}>
                       <KanbanColHeader style={{background:col.color.bg,color:col.color.fg}}>
-                        <span>{col.title}</span>
+                        <span>{colTitle(col)}</span>
                         <KanbanCount>{items.length}</KanbanCount>
                       </KanbanColHeader>
                       <KanbanColBody>

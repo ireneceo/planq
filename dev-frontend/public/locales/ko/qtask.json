@@ -129,6 +129,7 @@
     "reviewing_obs": "확인진행중",
     "revision_obs": "수정요청",
     "completed": "완료",
+    "canceled": "취소",
     "rev_pending": "내 승인 대기",
     "rev_revision": "내가 수정요청",
     "rev_approved": "내가 승인",

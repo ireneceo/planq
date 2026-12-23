@@ -129,6 +129,7 @@
     "reviewing_obs": "In review",
     "revision_obs": "Revision needed",
     "completed": "Completed",
+    "canceled": "Canceled",
     "rev_pending": "Waiting my approval",
     "rev_revision": "I requested revision",
     "rev_approved": "I approved",
