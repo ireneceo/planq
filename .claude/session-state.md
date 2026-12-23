@@ -1,3 +1,9 @@
+- ✅ [Opus] 🧪 묶음 검증 1개 — 통과 (방 eece7645 · 2026-12-23) · 검증 기준 커밋 fd01e2cc3 · Fable 미검증(자체 검증 — Q note·화면) · 운영 반영: 다음 배포 때
+  찾아 고침 fd01e2cc3: 두 언어 회의에서는 AI 가 돌아와도 방금 실패한 문장이 자동으로 안 채워졌다(4줄 중 1줄) → 실패한 줄을 기억해 채움 4/4 · 회귀 `q-note/scripts/check_heal_translation.py`
+  검증: 빌드 0 · health 110/110 · 가드 98/99 · tenant·toggles·화면 6종·기능 15종 0 · 노트 화면 3폭 26/26(진짜 AI) · 실제 /ws/live 한 언어·두 언어
+  처음엔 빨강이었다가 재시험 통과: modaltop(2회 0) · booking(2회 0) · 순찰 태블릿 /talk 빈 화면(재순찰 0 · 10번 열기 0) — 같은 시험 계정을 이어 써서 난 요청 한도(429)로 짐작, 확정은 못 함
+  ★ 배포 막음을 걸어 둠: Drive 첨부(e909d24c2·5c8bf31e2)는 폰 확인 전 운영 금지(방 0f7ea25f · Fable FAIL 의 유일한 까닭)
+
 - ✅ [Opus] Cue 가 메일 첨부 계약서를 서명 문서로 · «Cue» 이름·대화형 탭 통일 (방 7231d27f · 2026-12-23 · 702ea9e12) · 운영 반영: 다음 배포 때
   워드·글자 있는 PDF 만 글자 그대로 옮김(AI 가 다시 쓰지 않음) · 스캔본·한글(hwp)·이미지는 이유를 말함 · 규칙 ai-agent.md · D82 · 설계 docs/CUE_SIGN_DOC_AND_CHAT_DESIGN.md
   검증: check-file-to-document 56/0 · 가드 0 · 빌드 0 · e2e signature·signitems·cuehistory·qtalkcue·cuehandoff·dockexit 0 · Fable 1차 FAIL → 고침 → PASS
