@@ -100,3 +100,8 @@ paths:
 - Cue 가 답하지 않고 넘긴(handoff) 고객 글 아래 직원에게만 «Cue 가 답하지 않고 넘김 — 사유». 원천 = 감사 `cue.no_reply` 하나 — **Message 행을 만들지 않는다**(안읽음·미리보기·고객 응답 0).
 - 한 곳 `services/cueHandoff.js`: 붙이기 `attachCueHandoffs`(직원 판정은 `isStaffScope` — «고객 아님» 으로 가르지 않는다) · 신호 `emitCueHandoff` → `conv:<id>:staff` 의 `cue:handoff`(번호·사유만). 메시지를 읽는 새 길을 만들면 이 함수를 같이 부른다.
 - 사유는 고정 목록 `HANDOFF_REASONS`(no_source·needs_person_action·needs_promise·sensitive·unparsed·llm_failed — Fable 확정). 목록을 바꾸는 것은 판정 조건 변경 → Fable. 화면 `pages/QTalk/CueHandoffNote.tsx` 는 목록 밖을 «기타» 로 보인다. none 은 표시하지 않는다. 고객에게 «넘겼습니다» 안내는 보내지 않는다(12-15 Irene A).
+
+## 대화방 소켓 입장·회수 — 문 하나씩 (2026-12-23 · Fable 원인 판정)
+- 입장 판정은 `services/conversationRoomJoin.requestJoin` 한 곳 — 창 하나가 목록의 방 200여 개를 한꺼번에 부르므로 **묶어서 한 번** 판정한다. 방마다 따로 조회하면 DB 연결이 약 1초 꽉 차 그동안 모든 화면이 같이 기다린다(메일 초안 «3초 넘게 안 뜸» 이 세 번 돌아온 원인).
+- 대화방에서 소켓을 빼는 것은 `services/socketRevoke.leaveConversationRooms` 로만(회수 번호를 올린다 — 안 올리면 판정 중이던 입장이 회수 뒤에 들어간다). 가드 `--category=broadcast`. **권한 행을 커밋한 뒤** 부른다.
+- 검사 `cd dev-backend && node scripts/check-conv-room-join.js`(옛 판정과 같은지 + 회수 경쟁 · 개발 DB 읽기만).

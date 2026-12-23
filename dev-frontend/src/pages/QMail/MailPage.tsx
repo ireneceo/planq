@@ -180,10 +180,11 @@ import {
   BulkSharedNote,
   FwdPreview, FwdPreviewHead, FwdChevron, FwdPreviewBody, FwdPreviewMeta,
   KeptDraftNote, RestoredDraftNote, RestoredDraftDiscard,
-  DraftStatusLine,
+  DraftStatusLine, DraftReloadBtn,
   ComposeDraftStatus,
   PromoteErrTag, InquiryFilterBar, InquiryFilterClear, SentViaBar, SentViaHint,
 } from './MailPage.styles';
+import { loadServerDraft } from './draftLoad';
 import { pickableMembers } from '../../utils/pickableMembers';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { BP } from '../../theme/breakpoints';
@@ -1688,6 +1689,7 @@ const MailPage: React.FC = () => {
     void sendPendingDraft(replyPendingRef);   // 떠나는 스레드에 걸려 있던 답장 초안부터 보낸다(아래 D-C3)
     setReplyOpen(false); setReplyHtml(''); setReplyCc(''); setReplyUploads([]); setReplyFileIds([]); setReplyError(null); setAiError(null); setAiFaqSources([]);
     setReplyTo(''); setReplyBcc(''); setReplyMode('sender'); replyAutoCc.current = [];
+    replyLoadFailed.current = false; setReplyDraftStatus((st) => (st === 'loadFailed' ? 'idle' : st));
   }, [activeId]);
 
   // ?reply=1 — AI 앱(ChatGPT·Claude)이 만든 답장 초안의 링크(설계 docs/AI_AGENT_M3_DESIGN.md §3.4).
@@ -1719,7 +1721,7 @@ const MailPage: React.FC = () => {
   //   본문·첨부)라, 어느 칸에 배지를 붙여도 거짓이 된다. 폼 단위는 상태줄이 맞다(Q docs 와 같은 모양).
   //   ★ 실패를 반드시 말한다 — 두 저장 모두 `.catch(() => {})` 로 삼키고 있었다.
   //     쓰던 글이 저장 안 돼도 아무 말이 없으면, 창을 닫는 순간 사라진다.
-  type DraftStatus = 'idle' | 'saving' | 'saved' | 'error';
+  type DraftStatus = 'idle' | 'saving' | 'saved' | 'error' | 'loadFailed';
   const [composeDraftStatus, setComposeDraftStatus] = useState<DraftStatus>('idle');
   const [replyDraftStatus, setReplyDraftStatus] = useState<DraftStatus>('idle');
   // 두 컴포저가 **같은 문구**를 쓴다 — 베껴 두면 한쪽만 고쳐진다.
@@ -1727,17 +1729,29 @@ const MailPage: React.FC = () => {
     st === 'saving' ? (t('compose.draftSaving', { defaultValue: '임시저장 중…' }) as string)
       : st === 'saved' ? (t('compose.draftSaved', { defaultValue: '임시저장됨' }) as string)
       : st === 'error' ? (t('compose.draftFailed', { defaultValue: '임시저장 실패 — 보내기 전에 내용을 복사해 두세요' }) as string)
+      : st === 'loadFailed' ? (t('compose.draftLoadFailed', { defaultValue: '저장된 초안을 불러오지 못했어요. 다시 불러올 때까지 지금 쓰는 글은 저장되지 않아요.' }) as string)
       : ''
   );
   // 임시저장(reply) — 답장 컴포저 열 때 해당 스레드 초안 복원 + 1.5s 디바운스 자동저장. 발송 시 삭제.
   const replyDraftReady = useRef(false);
+  const replyLoadFailed = useRef(false);
+  const [replyLateTick, setReplyLateTick] = useState(0);
   useEffect(() => {
     if (!replyOpen || !businessId || !activeId) { replyDraftReady.current = false; return; }
     replyDraftReady.current = false;
-    apiFetch(`/api/businesses/${businessId}/email-drafts?thread_id=${activeId}`).then(r => r.json()).then(j => {
-      const d = j?.data;
+    let alive = true;
+    void loadServerDraft(`/api/businesses/${businessId}/email-drafts?thread_id=${activeId}`, () => alive).then((res) => {
+      if (!alive) return;   // 다른 메일로 옮겼다 — 늦은 응답이 그 폼을 채우지 않게
+      // 못 읽었으면 자동저장을 계속 잠근다 — 보지 못한 서버 초안을 덮지 않는다
+      if (!res.ok) { replyLoadFailed.current = true; setReplyDraftStatus('loadFailed'); return; }
+      const late = res.late || replyLoadFailed.current;
+      replyLoadFailed.current = false;
+      setReplyDraftStatus((st) => (st === 'loadFailed' ? 'idle' : st));
+      const d = res.draft;
       if (d) {
-        if (d.body_html) setReplyHtml(d.body_html);
+        // 늦게 읽혔으면 그사이 쓴 글이 있을 수 있다 — 어느 쪽도 버리지 않고 쓴 글 아래에 초안을 붙인다
+        const body = d.body_html;
+        if (body) setReplyHtml((cur) => (late && !isEmptyHtml(cur) ? `${cur}${body}` : body));
         if (Array.isArray(d.cc_emails) && d.cc_emails.length) setReplyCc(toAddrList(d.cc_emails).join(', '));
         // 초안의 받는 사람이 있으면 그대로(사람이 고친 것) — 범위 표시는 받는 사람 수로 짐작한다
         if (Array.isArray(d.to_emails) && d.to_emails.length) {
@@ -1749,7 +1763,10 @@ const MailPage: React.FC = () => {
         if (Array.isArray(d.bcc_emails) && d.bcc_emails.length) setReplyBcc(toAddrList(d.bcc_emails).join(', '));
         if (Array.isArray(d.attachment_file_ids) && d.attachment_file_ids.length) setReplyFileIds(d.attachment_file_ids);
       }
-    }).catch(() => {}).finally(() => { replyDraftReady.current = true; });
+      replyDraftReady.current = true;
+      if (late) setReplyLateTick((n) => n + 1);   // 잠겨 있던 동안 쓴 글을 이제 저장한다
+    });
+    return () => { alive = false; };
   }, [replyOpen, businessId, activeId, replyDraftReload]);
   // ★ 나갈 때 확정 저장 (docs/DRAFT_PERSISTENCE_DESIGN.md D-C3) — 스레드 전환·취소·로그아웃·창 닫기 때
   //   1.5초 debounce 에 걸린 초안이 **타이머와 함께 사라졌다**(서버엔 안 갔고 폼은 비워졌다).
@@ -1785,7 +1802,7 @@ const MailPage: React.FC = () => {
       } catch { setReplyDraftStatus('error'); }
     }, 1500);
     return () => clearTimeout(tid);
-  }, [replyOpen, businessId, activeId, replyHtml, replyFileIds, replyCc, replyBcc, replyTo]);
+  }, [replyOpen, businessId, activeId, replyHtml, replyFileIds, replyCc, replyBcc, replyTo, replyLateTick]);
   // 로그아웃·워크스페이스 전환(flush 프로토콜) · 창 닫기(pagehide keepalive) · 메일 화면째 떠남(언마운트)
   useEffect(() => {
     const off = onFlushPendingSaves((waitUntil) => {
@@ -2290,11 +2307,21 @@ const MailPage: React.FC = () => {
   // 임시저장(compose) — 새 메일 모달 열 때 본인 초안 복원 + 입력 시 1.5s 디바운스 자동저장.
   //   forward 는 위 로컬 초안이 담당한다(서버 초안 대상 아님). 발송 시 sendCompose 가 삭제.
   const composeDraftReady = useRef(false);
+  const composeLoadFailed = useRef(false);
+  const [composeDraftReload, setComposeDraftReload] = useState(0);
+  const [composeLateTick, setComposeLateTick] = useState(0);
   useEffect(() => {
     if (!composeOpen || fwdFromMsgId || !businessId) { composeDraftReady.current = false; return; }
     composeDraftReady.current = false;
-    apiFetch(`/api/businesses/${businessId}/email-drafts`).then(r => r.json()).then(j => {
-      const d = j?.data;
+    let alive = true;
+    void loadServerDraft(`/api/businesses/${businessId}/email-drafts`, () => alive).then((res) => {
+      if (!alive) return;
+      if (!res.ok) { composeLoadFailed.current = true; setComposeDraftStatus('loadFailed'); return; }   // 자동저장은 잠긴 채(답장과 같은 규칙)
+      const late = res.late || composeLoadFailed.current;
+      composeLoadFailed.current = false;
+      setComposeDraftStatus((st) => (st === 'loadFailed' ? 'idle' : st));
+      const keep = (v: string) => (cur: string) => (late && cur.trim() ? cur : v);   // 늦게 읽혔으면 그사이 적은 칸은 그대로
+      const d = res.draft;
       let hadSubject = false;
       let restoredBody = '';
       // ★ "이 주소로 새 메일" 로 열렸으면 초안을 **폼에 적용하지 않는다** (2026-09-09).
@@ -2311,17 +2338,18 @@ const MailPage: React.FC = () => {
         const restoredHas = !!((Array.isArray(d.to_emails) && d.to_emails.length) || (Array.isArray(d.cc_emails) && d.cc_emails.length) || (d.subject || '').trim()
           || !isEmptyHtml(d.body_html || '') || (Array.isArray(d.attachment_file_ids) && d.attachment_file_ids.length));
         if (restoredHas) setRestoredDraftAt(String(d.updated_at || d.updatedAt || ''));
-        if (Array.isArray(d.to_emails) && d.to_emails.length) setCTo(toAddrList(d.to_emails).join(', '));
-        if (Array.isArray(d.cc_emails) && d.cc_emails.length) setCCc(toAddrList(d.cc_emails).join(', '));
-        if (Array.isArray(d.bcc_emails) && d.bcc_emails.length) setCBcc(toAddrList(d.bcc_emails).join(', '));
-        if (d.subject) { setCSubject(d.subject); hadSubject = true; }
-        if (d.body_html) { setCBody(d.body_html); restoredBody = d.body_html; }
+        if (Array.isArray(d.to_emails) && d.to_emails.length) setCTo(keep(toAddrList(d.to_emails).join(', ')));
+        if (Array.isArray(d.cc_emails) && d.cc_emails.length) setCCc(keep(toAddrList(d.cc_emails).join(', ')));
+        if (Array.isArray(d.bcc_emails) && d.bcc_emails.length) setCBcc(keep(toAddrList(d.bcc_emails).join(', ')));
+        if (d.subject) { setCSubject(keep(d.subject)); hadSubject = true; }
+        const body = d.body_html;
+        if (body) { setCBody((cur) => (late && !isEmptyHtml(cur) ? `${cur}${body}` : body)); restoredBody = body; }
         if (Array.isArray(d.attachment_file_ids) && d.attachment_file_ids.length) setCFileIds(d.attachment_file_ids);
         // ★ 계정이 바뀌면 **별칭도 같이 초기화**한다. 초안에는 계정만 저장되는데, 화면에 남아 있던
         //   별칭이 다른 계정 것이면 서버가 `alias_not_owned` 로 502 를 낸다 — 사용자는 이유 모를 실패를 본다.
         //   (주소 한 칸 통합 때 별칭 초기화 effect 를 없앴고, 이 복원 경로가 그 빈틈이다. Fable B-1 지적.)
         if (d.account_id) {
-          setCAccountId((prev) => { if (prev !== d.account_id) setCFromAliasId(0); return d.account_id; });
+          setCAccountId((prev) => { if (prev !== d.account_id) setCFromAliasId(0); return Number(d.account_id); });
         }
       }
       // ★ 음성 내용은 초안 복원이 **끝난 뒤** 적용한다 (순서를 안 잡으면 복원이 뒤늦게 도착해 덮어쓴다).
@@ -2337,8 +2365,11 @@ const MailPage: React.FC = () => {
         }
         if (!hadSubject && voice.title) { setCSubject(voice.title); composeVoiceUntouched.current = true; }
       }
-    }).catch(() => {}).finally(() => { composeDraftReady.current = true; });
-  }, [composeOpen, fwdFromMsgId, businessId]);
+      composeDraftReady.current = true;
+      if (late) setComposeLateTick((n) => n + 1);
+    });
+    return () => { alive = false; };
+  }, [composeOpen, fwdFromMsgId, businessId, composeDraftReload]);
   useEffect(() => {
     if (!composeOpen || fwdFromMsgId || !businessId || !composeDraftReady.current) return;
     // 음성이 심어놓은 상태 그대로면 아직 사용자의 글이 아니다 — 서버 초안을 덮어쓰지 않는다.
@@ -2361,7 +2392,7 @@ const MailPage: React.FC = () => {
       } catch { setComposeDraftStatus('error'); }
     }, 1500);
     return () => clearTimeout(tid);
-  }, [composeOpen, fwdFromMsgId, businessId, cTo, cCc, cBcc, cSubject, cBody, cFileIds, cAccountId]);
+  }, [composeOpen, fwdFromMsgId, businessId, cTo, cCc, cBcc, cSubject, cBody, cFileIds, cAccountId, composeLateTick]);
 
   // 보낼 수 있는 주소 = (계정 기본 주소 + 그 계정의 별칭) 을 계정마다 이어붙인 것.
   //   값은 `${accountId}:${aliasId}` — 하나만 고르면 계정과 별칭이 동시에 정해진다.
@@ -2466,7 +2497,7 @@ const MailPage: React.FC = () => {
     setCFromAliasId(0);
     setFwdFromMsgId(null); setFwdAttachCount(0);
     fwdRestoredRef.current = '';   // 같은 메일을 다시 전달하면 로컬 초안을 다시 읽는다
-    composeFreshToRef.current = null; setKeptDraftNotice(false); setComposeDraftStatus('idle'); setRestoredDraftAt(null); setDiscardDraftAsk(false);
+    composeFreshToRef.current = null; setKeptDraftNotice(false); composeLoadFailed.current = false; setComposeDraftStatus('idle'); setRestoredDraftAt(null); setDiscardDraftAsk(false);
     pendingVoiceRef.current = null; composeVoiceUntouched.current = false;
   }
 
@@ -3120,8 +3151,13 @@ const MailPage: React.FC = () => {
                   {t('compose.cancel', { defaultValue: '취소' }) as string}
                 </ActionButton>
                 {composeDraftStatus !== 'idle' && (
-                  <ComposeDraftStatus $err={composeDraftStatus === 'error'} role="status">
+                  <ComposeDraftStatus $err={composeDraftStatus === 'error' || composeDraftStatus === 'loadFailed'} role="status">
                     {draftStatusText(composeDraftStatus)}
+                    {composeDraftStatus === 'loadFailed' && (
+                      <DraftReloadBtn type="button" onClick={() => setComposeDraftReload((n) => n + 1)}>
+                        {t('compose.draftReload', { defaultValue: '다시 불러오기' }) as string}
+                      </DraftReloadBtn>
+                    )}
                   </ComposeDraftStatus>
                 )}
               </ComposeFoot>
@@ -3644,8 +3680,13 @@ const MailPage: React.FC = () => {
                     {/* 버튼 자리는 고정 — 좌측부터 [보내기] [취소]. 답장창을 열고 닫아도 좌우가 뒤바뀌지 않는다.
                         (여태 AI 가 왼쪽, 보내기/취소가 오른쪽 끝이라 열 때마다 위치가 바뀌어 보였다) */}
                     {replyDraftStatus !== 'idle' && (
-                      <DraftStatusLine $err={replyDraftStatus === 'error'} role="status">
+                      <DraftStatusLine $err={replyDraftStatus === 'error' || replyDraftStatus === 'loadFailed'} role="status">
                         {draftStatusText(replyDraftStatus)}
+                        {replyDraftStatus === 'loadFailed' && (
+                          <DraftReloadBtn type="button" onClick={() => setReplyDraftReload((n) => n + 1)}>
+                            {t('compose.draftReload', { defaultValue: '다시 불러오기' }) as string}
+                          </DraftReloadBtn>
+                        )}
                       </DraftStatusLine>
                     )}
                     {/* 임시 답변 — 보내도 답변 필요에 남긴다. 기본 꺼짐(위 keepReplyNeeded 주석). */}

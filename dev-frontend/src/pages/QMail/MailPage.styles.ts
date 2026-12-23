@@ -1264,6 +1264,12 @@ export const DraftStatusLine = styled.span<{ $err?: boolean }>`
   font-weight: ${p => (p.$err ? 600 : 500)};
 `;
 
+// 초안을 못 불러왔을 때 상태줄 안의 «다시 불러오기»
+export const DraftReloadBtn = styled.button`
+  margin-left: 6px; padding: 4px 2px; border: 0; background: none; cursor: pointer; white-space: nowrap;
+  font: inherit; color: #0F766E; text-decoration: underline;
+`;
+
 // 새 메일 아래줄의 상태줄 — [보내기][취소] 뒤에 붙는다. auto 여백을 쓰면 줄이 넘칠 때 버튼을 밀 수 있어 끈다.
 // 불러온 새 메일 임시저장 — KeptDraftNote 와 같은 상자 + 오른쪽 [지우고 새로 쓰기] 글자 버튼
 export const RestoredDraftNote = styled(KeptDraftNote)`

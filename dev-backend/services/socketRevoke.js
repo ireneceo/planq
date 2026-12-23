@@ -3,12 +3,26 @@
 //   계속 받았다(2026-10-09 보안점검). 권한이 줄어드는 문에서 여기를 부른다.
 'use strict';
 
+// 회수 번호 — 방 입장(services/conversationRoomJoin)은 «권한 읽기 → 입장» 사이에 시간이 있다. 그 사이 회수가 끼면
+//   회수가 끝난 뒤에 들어가 남는다. 회수하는 모든 문이 (권한 행을 지운 뒤) 이 번호를 올리고, 입장 쪽은 달라졌으면 다시 판정한다.
+//   대화방에서 소켓을 빼는 일은 여기 함수로만 한다 — 다른 파일에서 `socketsLeave(conv…)` 를 직접 부르면 번호가 안 올라간다.
+let seq = 0;
+const revokeSeq = () => seq;
+
+/** 한 사람의 소켓을 대화방에서 뺀다(참여자에서 빠졌을 때). 권한 행을 지운 **뒤에** 부른다. */
+function leaveConversationRooms(io, userId, conversationId) {
+  seq += 1;
+  if (!io || !userId || !conversationId) return;
+  io.in(`user:${userId}`).socketsLeave([`conv:${conversationId}`, `conv:${conversationId}:staff`]);
+}
+
 /**
  * 한 워크스페이스의 룸(business·그 워크스페이스 대화방·프로젝트)에서만 내보낸다.
  * 다른 워크스페이스 실시간은 그대로 둔다 — 소켓을 통째로 끊으면 화면이 다시 붙지 않는다
  * (서버가 끊은 연결은 socket.io 가 자동 재연결하지 않는다).
  */
 async function leaveBusinessRooms(io, userId, businessId) {
+  seq += 1;
   if (!io || !userId || !businessId) return;
   try {
     const sockets = await io.in(`user:${userId}`).fetchSockets();
@@ -33,6 +47,7 @@ async function leaveBusinessRooms(io, userId, businessId) {
 
 /** 계정 전체 회수(정지·삭제) — 모든 연결을 끊는다. 인증 미들웨어가 다시 붙는 것을 막는다. */
 function disconnectUser(io, userId) {
+  seq += 1;
   if (!io || !userId) return;
   try { io.in(`user:${userId}`).disconnectSockets(true); } catch (e) { console.warn('[socketRevoke] disconnectUser', e.message); }
 }
@@ -45,6 +60,7 @@ function disconnectUser(io, userId) {
  *   전체 공개(audience=null)면 할 일이 없다.
  */
 async function leaveHiddenProjectRooms(io, projectId) {
+  seq += 1;
   if (!io || !projectId) return;
   try {
     const aud = await require('../middleware/access_scope').hiddenProjectAudience(projectId);
@@ -71,4 +87,4 @@ async function leaveHiddenProjectRooms(io, projectId) {
   }
 }
 
-module.exports = { leaveBusinessRooms, disconnectUser, leaveHiddenProjectRooms };
+module.exports = { revokeSeq, leaveConversationRooms, leaveBusinessRooms, disconnectUser, leaveHiddenProjectRooms };

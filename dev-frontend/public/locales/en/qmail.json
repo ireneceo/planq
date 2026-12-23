@@ -700,6 +700,8 @@
     "draftSaving": "Saving draft…",
     "draftSaved": "Draft saved",
     "draftFailed": "Draft not saved — copy your text before sending",
+    "draftLoadFailed": "Couldn't load your saved draft. What you type now won't be saved until it loads.",
+    "draftReload": "Load again",
     "bodyPh": "Write your message…",
     "bodyRequired": "Please enter a message",
     "cancel": "Cancel",

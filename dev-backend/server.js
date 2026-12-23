@@ -78,15 +78,6 @@ io.use((socket, next) => {
 // 조회 의존성 lazy-load (models/ 에서 Associations 설정 후 접근 보장)
 const getModels = () => require('./models');
 
-async function canJoinConversation(userId, conversationId) {
-  // 목록·상세와 **같은 술어**(access_scope.canAccessConversation) — 사적 대화방은 참여자만(2026-10-09 D3).
-  //   여기 따로 «워크스페이스 멤버면 통과» 를 두면 사적 방 메시지가 소켓으로 샌다.
-  const { Conversation } = getModels();
-  const conv = await Conversation.findByPk(conversationId, { attributes: ['id', 'business_id', 'project_id', 'client_id', 'channel_type'] });
-  if (!conv) return false;
-  return require('./middleware/access_scope').canAccessConversation(userId, conv);
-}
-
 // 프로젝트 방은 둘이다 — 멤버 `project:<id>` · 고객 `project:<id>:client` (services/projectRoom.js).
 //   반환: 'staff' | 'client' | null
 async function projectRoomRole(userId, projectId) {
@@ -234,28 +225,10 @@ io.on('connection', (socket) => {
   //   (신고: "고객이 Cue 답변을 받기 전에 뭔가 떠. 내가 보내기를 눌러야 하는 상황에서").
   //   → 같은 대화의 **직원 전용 하위 룸**을 만든다. 워크스페이스 멤버일 때만 들어간다.
   //     고객은 BusinessMember 가 아니므로 구조적으로 들어올 수 없다.
-  socket.on('join:conversation', async (raw) => {
+  //   판정·입장은 services/conversationRoomJoin 한 곳 — 화면이 방 수백 개를 한꺼번에 신청하므로 모아서 한 번에 본다.
+  socket.on('join:conversation', (raw) => {
     const conversationId = roomId(raw);
-    if (!conversationId) return;
-    try {
-      if (await canJoinConversation(socket.userId, conversationId)) {
-        socket.join(`conv:${conversationId}`);
-        // 직원 여부 판정 — 이 대화가 속한 워크스페이스의 현직 멤버인가
-        // ★ BusinessMember 는 이 스코프에 없다 — 모듈 최상단에 없고 함수마다 getModels() 로 꺼내 쓴다.
-        //   바로 참조하면 이 분기만 조용히 죽고(ReferenceError → catch) 문법검사·빌드는 전부 통과한다.
-        const { Conversation: Conv, BusinessMember: BM } = getModels();
-        const cv = await Conv.findByPk(conversationId, { attributes: ['business_id'] });
-        if (cv?.business_id) {
-          const bm = await BM.findOne({
-            where: { business_id: cv.business_id, user_id: socket.userId, removed_at: null },
-            attributes: ['id'],
-          });
-          if (bm) socket.join(`conv:${conversationId}:staff`);
-        }
-      }
-    } catch (e) {
-      console.warn('[socket] join:conversation check failed', e.message);
-    }
+    if (conversationId) require('./services/conversationRoomJoin').requestJoin(socket, conversationId);
   });
 
   // 지금 보고 있는 대화방(같은 사람 다른 기기의 채팅 푸시 생략 판정 — services/presence)
@@ -278,6 +251,7 @@ io.on('connection', (socket) => {
     const conversationId = roomId(raw);
     if (conversationId) {
       require('./services/chatTyping').stop(socket, conversationId);
+      require('./services/conversationRoomJoin').cancelJoin(socket, conversationId);
       socket.leave(`conv:${conversationId}`);
       socket.leave(`conv:${conversationId}:staff`);
     }

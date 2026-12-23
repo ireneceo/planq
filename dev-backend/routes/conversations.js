@@ -896,8 +896,7 @@ router.delete('/:businessId/:id/participants/:userId', authenticateToken, checkB
     const removed = await removeRows({ conversation_id: conv.id, user_id: targetUserId });
     // 사적 대화방에서 빠진 사람은 열어 둔 소켓도 그 방에서 뺀다 — 안 빼면 연결이 끊길 때까지 새 메시지를 받는다(D3).
     if (removed && await require('../middleware/access_scope').isPrivateConversation(conv)) {
-      const io = req.app.get('io');
-      if (io) io.in(`user:${targetUserId}`).socketsLeave([`conv:${conv.id}`, `conv:${conv.id}:staff`]);
+      require('../services/socketRevoke').leaveConversationRooms(req.app.get('io'), targetUserId, conv.id);
     }
     if (removed) emitParticipantsChanged(req, conv.id, targetUserId);
     // 내보낸 사람이 이 방 응대 담당이면 비운다(+방송) — 참여자 아닌 담당은 알림을 못 받는다(services/convCare).

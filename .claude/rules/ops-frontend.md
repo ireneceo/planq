@@ -21,3 +21,5 @@ paths:
 
 12. **useLayoutEffect 안의 layout 측정은 즉시, RAF 지연 금지 (사이클 N+12 후속)** — DOM commit 직후 layout phase 라 scrollIntoView/scrollTop 즉시 호출 가능. `requestAnimationFrame x 2` 지연 패턴은 "첫 paint 가 측정 전 위치로 그려진 뒤 2 frame 후 점프" 회귀 유발 — 사용자 입장에서 "위에 갔다 옴". 비동기 콘텐츠 (이미지·번역 박스) 보정만 후속 1 RAF + ResizeObserver 로 별도 처리. ChatPanel `scrollToBottom` 패턴 참조.
 
+
+- **시작 파일이 끊기면 React 밖에서 복구한다** (2026-12-23) — 시작 모듈이 받는 파일 하나라도 끊기면 브라우저가 앱을 아예 안 띄우고 다시 받지도 않는다(위 11번의 lazy 복구는 React 가 떠야 돈다). `public/boot-recover.js`(모듈보다 먼저 · classic)가 1분에 2번까지 새로 열고, 그래도 안 되면 «다시 시도» 를 보인다. index.html 에서 이 줄을 시작 모듈 뒤로 옮기지 않는다.

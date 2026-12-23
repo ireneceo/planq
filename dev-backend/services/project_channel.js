@@ -387,7 +387,7 @@ async function leaveProjectMemberFromChannels({ projectId, businessId, userIds, 
       if (!removed) continue;
       left.push(cv.id);
       if (io) {
-        io.in(`user:${uid}`).socketsLeave([`conv:${cv.id}`, `conv:${cv.id}:staff`]);
+        require('./socketRevoke').leaveConversationRooms(io, uid, cv.id);
         io.to(`conv:${cv.id}`).to(`conv:${cv.id}:staff`).to(`user:${uid}`).emit('conversation:participants', { conversation_id: cv.id });
       }
       await require('./convCare').clearAssignee(businessId, uid, { conversationId: cv.id, io, actorUserId, req });

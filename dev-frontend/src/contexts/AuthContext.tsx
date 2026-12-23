@@ -721,7 +721,9 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   // /me 한 벌 — 고정 창(메일 팝아웃)이면 «이 창의 워크스페이스» 범위로 묻는다(utils/popout getPinnedWorkspace).
   //   서버가 403 view_ws_denied(멤버 해제·삭제·고객)면 고정을 풀고 정본으로 다시 묻는다 — 못 보는 워크스페이스를
   //   붙든 채 빈 화면·오류로 남지 않게. 실패·비정상 응답은 null(호출자 종전 동작).
-  const fetchMe = async (): Promise<Record<string, unknown> | null> => {
+  const fetchMe = async (): Promise<Record<string, unknown> | null> => (await fetchMeOnce()).data;
+  // transient = 서버가 거절한 것이 아니라 잠깐 못 준 것(429·5xx) — 부팅(checkSession)만 이 값으로 다시 묻는다.
+  const fetchMeOnce = async (): Promise<{ data: Record<string, unknown> | null; transient: boolean }> => {
     const pinned = getPinnedWorkspace();
     // 브라우저 탭 고정은 고객 역할도 받는다(view_scope=tab — 전환과 같은 범위). 메일 팝아웃은 직원만(종전).
     const scopeQ = pinned && getPinKind() === 'tab' ? '&view_scope=tab' : '';
@@ -733,14 +735,14 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         res = await apiFetch('/api/auth/me');
       }
     }
-    if (!res.ok) return null;
+    if (!res.ok) return { data: null, transient: res.status === 429 || res.status >= 500 };
     const result = await res.json().catch(() => null);
     const data = result?.success && result.data ? result.data as Record<string, unknown> : null;
     // 탭 고정인데 그 워크스페이스가 곧 정본이면 고정할 까닭이 없다 — 풀고 보통 탭으로(응답은 같은 범위라 다시 묻지 않는다)
     if (data && getTabPinnedWorkspace() && data.view_pinned && Number(data.business_id) === Number(data.canonical_business_id || 0)) {
       clearTabPin();
     }
-    return data;
+    return { data, transient: false };
   };
   const refreshTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -901,7 +903,17 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
             setUser(normalizeUser(inline));
             scheduleRefresh();
           } else {
-            const meData = await fetchMe();
+            // ★ 여기도 «세션을 끝낼 수 있는 것은 401 뿐» — refresh 는 됐는데 이 한 번이 429·5xx·끊김이면
+            //   로그인된 사람이 로그인 화면으로 갔다(2026-12-23 `?ws=` 링크 연속 열기로 재현). 위 refresh 와 같은 간격으로 다시 묻는다.
+            //   끝내 안 되면 종전대로 — refresh 의 user(정본 범위)로 대신 열지 않는다(다른 워크스페이스가 섞인다).
+            const askMe = () => fetchMeOnce().catch(() => ({ data: null, transient: true }));
+            let me = await askMe();
+            for (const wait of BOOT_REFRESH_RETRY_MS) {
+              if (me.data || !me.transient) break;
+              await new Promise<void>((resolve) => setTimeout(resolve, wait));
+              me = await askMe();
+            }
+            const meData = me.data;
             if (meData) {
               setUser(normalizeUser(meData));
               scheduleRefresh();

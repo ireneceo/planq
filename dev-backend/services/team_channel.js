@@ -112,7 +112,7 @@ async function syncTeamMembers(businessId, { conv, io } = {}) {
     if (want.has(uid)) continue;
     await cp.removeRows({ conversation_id: room.id, user_id: uid });
     out.removed.push(uid);
-    if (io) io.in(`user:${uid}`).socketsLeave([`conv:${room.id}`, `conv:${room.id}:staff`]);
+    require('./socketRevoke').leaveConversationRooms(io, uid, room.id);
   }
   if (io && (out.added.length || out.removed.length)) {
     const ids = [...out.added, ...out.removed];

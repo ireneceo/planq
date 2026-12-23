@@ -275,11 +275,12 @@ export default function NotificationToaster() {
     // 공유 소켓 (services/socket). 워크스페이스 룸 + 참여 conversation 룸 join.
     //   join 은 공유 소켓이 reconnect 시 roomRefs 로 자동 재join.
     const joinedConvRooms: string[] = [];
+    let gone = false;   // 목록 응답이 정리 뒤에 오면 들어가지 않는다(나갈 사람이 없는 방이 남는다)
     const isForeign = (b?: number | null) => b != null && Number(b) !== bizId;
     joinRoom(`business:${bizId}`);
     // 사용자가 참여한 모든 conversation 룸 — message:new 받기 위해
     apiFetch(`/api/conversations/${bizId}`).then(r => r.json()).then(j => {
-      if (j.success && Array.isArray(j.data)) {
+      if (!gone && j.success && Array.isArray(j.data)) {
         j.data.forEach((c: { id: number }) => {
           const room = `conversation:${c.id}`;
           joinRoom(room);
@@ -515,6 +516,7 @@ export default function NotificationToaster() {
 
     return () => {
       leaveRoom(`business:${bizId}`);
+      gone = true;
       joinedConvRooms.forEach((r) => leaveRoom(r));
       offNotif(); offMsg(); offTaskNew(); offTaskUpd(); offInbox();
     };

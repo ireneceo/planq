@@ -813,9 +813,11 @@ function checkConvBroadcast() {
       const t = l.trim();
       if (t.startsWith('//') || t.startsWith('*')) return;
       if (re.test(l) || (!rel(f).endsWith('services/candidateSignal.js') && reHelper.test(l))) bad.push(`${rel(f)}:${i + 1}: ${t.slice(0, 100)}`);
+      // 대화방에서 소켓을 빼는 문도 하나 — socketRevoke.leaveConversationRooms(회수 번호를 올린다 · 안 올리면 판정 중이던 입장이 회수 뒤에 들어간다, 2026-12-23)
+      if (/socketsLeave\(.*`conv:/.test(l) && !rel(f).endsWith('services/socketRevoke.js')) bad.push(`${rel(f)}:${i + 1}: 대화방 소켓 빼기는 socketRevoke.leaveConversationRooms 로 — ${t.slice(0, 80)}`);
     });
   }
-  report('broadcast', `대화방 사건 워크스페이스 방 직접 송신 0 — emitConvWide 한 문 (${bad.length}건)`, bad.length === 0, bad);
+  report('broadcast', `대화방 사건 워크스페이스 방 직접 송신 0 — emitConvWide 한 문 · 소켓 빼기 socketRevoke 한 문 (${bad.length}건)`, bad.length === 0, bad);
 }
 
 // ═══════════════════════════════════════════════
