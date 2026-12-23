@@ -15,6 +15,7 @@ import { useNoteTaskExtraction } from '../../hooks/useNoteTaskExtraction';
 import styled from 'styled-components';
 import { listRowTitleCss } from '../../theme/tokens';
 import StartMeetingModal from './StartMeetingModal';
+import TranslationSameLangBar from './TranslationSameLangBar';
 import TranslationGapBar, { TranslationFailedMark } from './TranslationGapBar';
 import AudioUploadModal from './AudioUploadModal';
 import SaveToSaleModal from './SaveToSaleModal';
@@ -1657,6 +1658,25 @@ const QNotePage = ({ scope, onRecordingChange, onDetailOpenChange, windowMode = 
     }
   };
 
+  // 회의 언어 = 번역 언어라 번역이 안 나오던 노트를 한 번에 고친다 — 녹음 중이면 그 연결도 새 설정을 읽는다.
+  //   이미 받아쓴 줄은 «번역이 빠진 줄» 로 표시돼 [다시 번역] 이 뜬다(서버 untranslated_ids).
+  const changeTranslationLang = async (lang: string) => {
+    if (!activeSession) return;
+    try {
+      await updateSession(activeSession.id, { translate_enabled: true, translation_language: lang });
+      if (getRecorderState()?.sessionId === activeSession.id) reloadRecorderSettings();
+      const detail = await getSession(activeSession.id);
+      setActiveSession(detail);
+      setSessions((prev) => prev.map((s) => s.id === detail.id ? detail : s));
+      const missing = new Set(detail.untranslated_ids || []);
+      setBlocks((prev) => prev.map((b) => (b.segments.some((s) => missing.has(s.utteranceId)) ? {
+        ...b, segments: b.segments.map((s) => (missing.has(s.utteranceId) ? { ...s, translationFailed: true } : s)),
+      } : b)));
+    } catch (err) {
+      setLiveError(mapApiError(err, tErr));
+    }
+  };
+
   // ── 새 회의 생성 ──────────────────────────────────────
   // ── 음성메모 (구 "바로 녹음", Irene 2026-08-29 · 2026-09-11 이름 변경) ─────────────
   //   "번역없고 그냥 바로 짧은 미팅이나 통화할 때 열어두게 해야 하는데 바로 들어가는 버튼이 없어서."
@@ -2338,7 +2358,13 @@ const QNotePage = ({ scope, onRecordingChange, onDetailOpenChange, windowMode = 
       }),
     } : b)));
   };
-  const translationGapBar = activeSession ? (
+  const translationGapBar = activeSession ? (<>
+    {activeSession.user_id === Number(user?.id) && <TranslationSameLangBar
+      session={activeSession}
+      userLanguage={user?.language}
+      onPick={changeTranslationLang}
+      onOpenSettings={openPrepMaterials}
+    />}
     <TranslationGapBar
       key={`gap-${activeSession.id}`}
       sessionId={activeSession.id}
@@ -2347,7 +2373,7 @@ const QNotePage = ({ scope, onRecordingChange, onDetailOpenChange, windowMode = 
       aiUnavailable={gapReason === 'ai_unavailable'}
       onRows={applyRetranslated}
     />
-  ) : null;
+  </>) : null;
 
   // ─── 블록 렌더 ─────────────────────────────────────
   const currentCaptureMode = pendingConfig?.captureMode || activeSession?.capture_mode || 'microphone';

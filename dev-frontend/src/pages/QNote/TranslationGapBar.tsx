@@ -69,7 +69,7 @@ const Mark = styled.span`
   color: #94a3b8;
   font-style: italic;
 `;
-const Bar = styled.div`
+export const Bar = styled.div`
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
   margin: 12px 32px 0; padding: 10px 14px;
   background: #fffbeb; color: #92400e; border: 1px solid #fde68a; border-radius: 8px;
@@ -77,7 +77,7 @@ const Bar = styled.div`
   & > span { min-width: 0; }
   @media (max-width: 768px) { margin: 12px 16px 0; }
 `;
-const RetryBtn = styled.button`
+export const RetryBtn = styled.button`
   flex-shrink: 0; min-height: 32px; padding: 0 12px;
   background: #ffffff; color: #92400e; border: 1px solid #fcd34d; border-radius: 8px;
   font-size: 0.8125rem; font-weight: 600; cursor: pointer; white-space: nowrap;

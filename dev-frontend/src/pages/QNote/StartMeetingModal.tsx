@@ -2,6 +2,7 @@ import { useState, useMemo, useRef, useEffect } from 'react';
 import styled from 'styled-components';
 import { useTranslation, Trans } from 'react-i18next';
 import PlanQSelect from '../../components/Common/PlanQSelect';
+import { suggestTranslationLang } from './TranslationSameLangBar';
 import { QNOTE_PURPOSES, QNOTE_MY_ROLES, defaultMyRoleFor, type QNoteMyRole } from '../../utils/qnotePurpose';
 import {
   CloseIcon,
@@ -514,6 +515,7 @@ const StartMeetingModal = ({ open, userLanguage, editMode, initialConfig, editin
   // 회의 언어가 하나이고 번역 언어와 같으면 서버(live._want_translate)가 번역하지 않는다 — 조용히 안 나오지 않게 고르는 자리에서 알린다.
   const translationSameAsMeeting = translateEnabled && !!meetingLang && translationLang === meetingLang
     && !(multilangOn && extraLang && extraLang !== meetingLang);
+  const sameLangFix = translationSameAsMeeting ? suggestTranslationLang(meetingLang, effectiveUserLanguage, answerLang) : null;
 
   const showFileError = (msg: string) => {
     setFileError(msg);
@@ -1396,7 +1398,12 @@ const StartMeetingModal = ({ open, userLanguage, editMode, initialConfig, editin
                     placeholder={t('startModal.translationLanguagePlaceholder')}
                   />
                   {translationSameAsMeeting
-                    ? <SameLangWarn role="alert" data-testid="qnote-translate-same-lang">{t('startModal.translationSameLang', { lang: getLanguageLabel(translationLang) })}</SameLangWarn>
+                    ? <SameLangWarn role="alert" data-testid="qnote-translate-same-lang">{t('startModal.translationSameLang', { lang: getLanguageLabel(translationLang) })}
+                      {sameLangFix && (
+                        <SameLangFixBtn type="button" data-testid="qnote-translate-same-lang-fix" onClick={() => setTranslationLang(sameLangFix)}>
+                          {t('page.sameLang.fix', { lang: getLanguageLabel(sameLangFix) })}
+                        </SameLangFixBtn>
+                      )}</SameLangWarn>
                     : <Hint>{t('startModal.translationHint', { lang: getLanguageLabel(effectiveUserLanguage) })}</Hint>}
                 </Field>
               )}
@@ -1706,7 +1713,13 @@ const VoiceHintRow = styled.div`
   & > span { min-width: 0; }
 `;
 
-const SameLangWarn = styled.p`margin: 6px 0 0; font-size: 0.75rem; line-height: 1.5; color: #B45309;`;
+const SameLangFixBtn = styled.button`
+  display: block; min-height: 36px; margin-top: 8px; padding: 0 12px;
+  background: #ffffff; color: #92400e; border: 1px solid #fcd34d; border-radius: 8px;
+  font-size: 0.8125rem; font-weight: 600; cursor: pointer;
+  &:hover { background: #fef3c7; }
+`;
+const SameLangWarn = styled.div`margin: 6px 0 0; font-size: 0.75rem; line-height: 1.5; color: #B45309;`;
 const Hint = styled.div`
   font-size: 0.75rem;
   color: #94a3b8;

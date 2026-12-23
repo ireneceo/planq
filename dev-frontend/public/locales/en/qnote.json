@@ -277,6 +277,11 @@
       "title": "Voice memo {{time}}"
     },
     "translateFailed": "Not translated",
+    "sameLang": {
+      "text": "This note is set to translate {{lang}} into {{lang}}, so no translation appears.",
+      "fix": "Translate into {{lang}}",
+      "pick": "Choose a language"
+    },
     "translationGap": {
       "aiUnavailableLive": "Translation is paused because the AI service is unavailable. Recording and transcription continue, and missing lines will be filled in when it is back.",
       "aiUnavailable": "The AI service is still unavailable, so nothing was translated. Please try again later.",
@@ -291,7 +296,7 @@
     },
     "sessionDelete": "Delete note",
     "settingsView": {
-      "answerLanguage": "Answer language",
+      "answerLanguage": "AI answer language",
       "answerLength": "Answer length",
       "answerStyle": "Answer style",
       "brief": "Meeting brief",
@@ -300,7 +305,7 @@
       "meetingLanguages": "Meeting languages",
       "participants": "Participants",
       "title": "Meeting settings",
-      "translationLanguage": "Translation language"
+      "translationLanguage": "Translate into"
     },
     "loadMore": "Load more",
     "loadingMore": "Loading…",
@@ -400,13 +405,13 @@
     "meetingLanguagePlaceholder": "Language used during recording",
     "advancedShow": "Advanced settings",
     "advancedHide": "Hide advanced settings",
-    "translationLanguageLabel": "Translation Language",
+    "translationLanguageLabel": "Translate into",
     "translateNeeded": "Translation needed",
     "translateNeededHint": "Check this to also show speech and answers in another language.",
     "translationLanguagePlaceholder": "Translation display language",
     "translationHint": "Sub-translation below each utterance. Default = your language ({{lang}}).",
     "translationSameLang": "The meeting and translation languages are both {{lang}}, so no translation will appear. Choose a different translation language.",
-    "answerLanguageLabel": "Answer Language",
+    "answerLanguageLabel": "AI answer language",
     "answerLanguagePlaceholder": "Language for Find Answer results",
     "materialsLabel": "Reference Materials (optional)",
     "materialsHintLine1": "\"Find Answer\" searches these materials first. If nothing is found, it falls back to general AI knowledge.",
