@@ -111,17 +111,17 @@ function mk(page, rec, vp) {
       }, sel, pick);
     },
     // 문자열을 포함한 요소를 위로 올라가며 maxH 를 넘지 않는 가장 큰 블록(카드·행)
-    async blockOf(text, { maxH = 300, maxW = 2000, minX = 0 } = {}) {
-      return page.evaluate((t, mH, mW, mx) => {
-        const leaf = [...document.querySelectorAll('body *')].find((e) => {
+    async blockOf(text, { maxH = 300, maxW = 2000, minX = 0, nth = 0 } = {}) {
+      return page.evaluate((t, mH, mW, mx, n) => {
+        const leaf = [...document.querySelectorAll('body *')].filter((e) => {
           const own = [...e.childNodes].some((c) => c.nodeType === 3 && c.textContent.trim().startsWith(t));
           return own && e.getBoundingClientRect().width > 0 && e.getBoundingClientRect().x >= mx;
-        });
+        })[n];
         if (!leaf) return null;
         let el = leaf;
         while (el.parentElement) { const r = el.parentElement.getBoundingClientRect(); if (r.height > mH || r.width > mW) break; el = el.parentElement; }
         const r = el.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height };
-      }, text, maxH, maxW, minX);
+      }, text, maxH, maxW, minX, nth);
     },
     async move(x, y, ms = 800) {
       const from = { ...cur }; const to = { x: Math.round(x), y: Math.round(y) };
@@ -207,6 +207,8 @@ async function boot(vp, who, route) {
     } catch { /* 무시 */ }
   });
   await goto(page, route); await dismissBlockers(page).catch(() => {});
+  // 설문·드라이브 연결 안내 띠는 영상에 남기지 않는다(wiki-shots.js 와 같은 목록) — 지우면 React 가 깨질 수 있어 숨긴다
+  await page.addStyleTag({ content: '[data-testid="cloud-connect-notice"],[data-testid^="signup-survey"]{display:none!important}' });
   await sleep(1200);
   // 공지 띠(약관·처리방침 개정 등)는 영상에 남지 않게 닫는다 — 닫기를 누르면 localStorage 에 남아 다음 화면에도 안 뜬다
   await page.evaluate(() => {
@@ -427,17 +429,17 @@ const SHOTS = [
       const card = await h.blockOf('확인 필요', { maxH: 140, maxW: 420, minX: 230 });
       h.beat('overview');
       if (card) { h.focus(card, { label: '확인 필요', pad: 6 }); await h.moveTo(card, { dx: 0.3, dy: 0.5, ms: 900 }); await h.hold(2200); h.unfocus(); }
-      const pv = await h.rectOf('확인 필요 미리보기');
+      // 2026-12-15 대시보드 두 칸 배치 — 왼쪽 «확인 필요» 목록 카드(숫자 카드 다음, 같은 글자의 두 번째) · 오른쪽 «이번 주 일정» 카드
+      const pv = await h.blockOf('확인 필요', { minX: 230, nth: 1, maxH: 460, maxW: 1000 });
       if (pv) {
-        h.beat('preview'); h.focus({ x: pv.x - 10, y: pv.y - 10, w: h.vp.width - pv.x - 10, h: 310 }, { label: '확인 필요', pad: 0, zoom: false });
-        await h.move(700, pv.y + 70, 900); await h.move(700, pv.y + 200, 900); await h.hold(1600); h.unfocus();
+        h.beat('preview'); h.focus(pv, { label: '확인 필요', pad: 8, zoom: false });
+        await h.moveTo(pv, { dx: 0.4, dy: 0.35, ms: 900 }); await h.moveTo(pv, { dx: 0.4, dy: 0.75, ms: 900 }); await h.hold(1600); h.unfocus();
       }
-      const sc = await h.rectOf('이번 주 일정');
+      let sc = await h.blockOf('이번 주 일정', { minX: 230, maxH: 400, maxW: 700 });
+      if (sc && sc.y + sc.h > h.vp.height - 120) { await h.scroll(sc.y + sc.h - (h.vp.height - 120), 900); await h.hold(400); sc = await h.blockOf('이번 주 일정', { minX: 230, maxH: 400, maxW: 700 }); }
       if (sc) {
-        if (sc.y > h.vp.height - 260) { await h.scroll(sc.y - (h.vp.height - 300), 900); await h.hold(400); }
-        const sc2 = await h.rectOf('이번 주 일정');
-        h.beat('schedule'); h.focus({ x: sc2.x - 10, y: sc2.y - 10, w: h.vp.width - sc2.x - 10, h: 200 }, { label: '이번 주 일정', pad: 0 });
-        await h.move(500, sc2.y + 90, 900); await h.hold(2400); h.unfocus();
+        h.beat('schedule'); h.focus(sc, { label: '이번 주 일정', pad: 8 });
+        await h.moveTo(sc, { dx: 0.5, dy: 0.5, ms: 900 }); await h.hold(2400); h.unfocus();
       }
       await h.hold(500);
     },
