@@ -17,15 +17,11 @@
 - 권고 = 고치기. 답이 오면 이 방에서 고치지 말고 /api/rooms 대기열에(planq) 한 건
 - 이어지는 업무·Q task 의 동물원 영상은 개발 DB [확인용] 견본(운영은 진짜 영상) — 문제 아님
 
-### 답 기다림: 옛 유튜브 영상은 교체 때마다 일부공개로 + 영상 작업자 2개 다시 켜기 (방 450ca5dd · 2026-12-22 · [Opus])
-- 권고 = 둘 다 예. 작업자 재시작(pm2 planq-video-worker·planq-video-worker-prod)은 권한에서 막힘. 재시작 전에는 다시 만들기가 스스로 미룬다
-- 답이 오면: 재시작 → `node scripts/video-refresh.js --feature=qsale --force`(자막 «수주» → «성사» 확인) → 다음 `--feature=getting-started --force`(대시보드 배치). 운영에는 배포 뒤 저절로 넘어가고 공개는 Irene 이 [유튜브에 올리기]
-- 스위치 VIDEO_REFRESH_AUTO=0 — 7일 기록 뒤 `node scripts/video-refresh.js --judge` 가 ok 면 wiki-shots-daily.sh 에서 1 로
+### 나중에 — 기능 영상 Q sales·한눈에 보기 다시 만들기 (방 450ca5dd · Irene «권고대로» 12-23)
+- 결정: 옛 유튜브 영상은 교체 때마다 Irene 이 스튜디오에서 «일부공개» 로. 작업자 2개 재시작함(12-23 02:18Z)
+- Q sales 첫 판(#510·#511): «성사» 는 맞지만 옛 이름 «Q sale» 이 나와 버린다. 목록 고침(cdf1db9dc)
+- 510 이 끝나면 `node scripts/video-refresh.js --feature=qsale --force` → 끝나면 이름·«성사» 확인 → `--feature=getting-started --force`. 운영에는 배포 뒤 매일 14시 실행이 저절로 넘긴다
 
-- ✅ [Opus]+[Fable 설계·완료 검증 PASS] 역할별 대시보드 그래프 (방 57afc28c · 2026-12-23 · D80) — [검증함] 수금 추이·플랫폼 수익 · 화면은 자체 검증 · 운영 반영: 다음 배포 때
-  더한 것: 주간 완료 8주·이번 주 띠(모두) · 6개월 수금(대표·관리자) · 사람별 업무량(회사·부서 보기) · 6개월 수익(플랫폼 관리자). 고객 홈은 안 넣음(설계)
-  같이 고친 결함: 통계 12개월 추이 말일 낮 수금 빠짐 · 사람별 지연 늘 0 · 업무량 줄 → 그 사람 업무로 안 걸러짐 · 폰 부서 이름 글자마다 꺾임
-  시험 자료: ws 6 [확인용] 디자인팀(부서 140 · member1 부서장, member2) 남김
 - ✅ [Opus] 기능 영상 다시 만들기 3/3 (방 450ca5dd · 2026-12-22) — [검증함] Fable PASS · check-video-remake 35 · 빌드 0 · health 110 · 가드 98/99 · tenant 0 · 운영 반영: 다음 배포 때 · 실물 한 바퀴는 아직(위 답 뒤)
 
 ### (이전) 답 기다림 — 12-23 Irene «권고대로» → 그대로 둠, 끝남: AI 테스트 묶음(3개) 메일 초안 여는 시간 (방 13089d6a · 2026-12-22 · [Opus] · 확인만, 코드 변경 0)
