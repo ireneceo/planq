@@ -64,7 +64,7 @@ async function clickSidebar(page, href) {
 async function startRec(page, sid) {
   await page.waitForSelector(`[data-qnote-session="${sid}"]`, { timeout: 20000 }).catch(() => null);
   const ok = await page.evaluate(() => {
-    const b = [...document.querySelectorAll('button')].find((x) => /^(녹음 시작|녹음 이어하기|Start recording|Resume recording)$/.test((x.getAttribute('aria-label') || '').trim()) && x.getBoundingClientRect().width > 0 && !x.disabled);
+    const b = [...document.querySelectorAll('button')].find((x) => /^(녹음 시작|녹음 이어하기|Start recording|Resume recording)$/i.test((x.getAttribute('aria-label') || '').trim()) && x.getBoundingClientRect().width > 0 && !x.disabled);
     if (!b) return false; b.click(); return true;
   });
   if (!ok) return false;

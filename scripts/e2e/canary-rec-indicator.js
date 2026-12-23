@@ -58,7 +58,7 @@ async function startRec(page, sid) {
   // 화면이 노트를 다 열기 전 누름은 삼켜질 수 있다 — 두 번까지 누른다
   for (let attempt = 0; attempt < 2; attempt++) {
     const ok = await page.evaluate(() => {
-      const b = [...document.querySelectorAll('button')].find((x) => /^(녹음 시작|녹음 이어하기|Start recording|Resume recording)$/.test((x.getAttribute('aria-label') || '').trim()) && x.getBoundingClientRect().width > 0 && !x.disabled);
+      const b = [...document.querySelectorAll('button')].find((x) => /^(녹음 시작|녹음 이어하기|Start recording|Resume recording)$/i.test((x.getAttribute('aria-label') || '').trim()) && x.getBoundingClientRect().width > 0 && !x.disabled);
       if (!b) return false; b.click(); return true;
     });
     if (!ok) return false;
