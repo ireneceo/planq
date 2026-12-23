@@ -23,6 +23,7 @@
 //   대상이 없는 버튼을 두면 눌러도 아무 일이 없는 컨트롤이 된다. 결정은 docs/FABLE_GATE_QUEUE.md 23번.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import styled from 'styled-components';
+import { isTouchPrimary } from '../../utils/device';
 import { useTranslation } from 'react-i18next';
 import { apiFetch } from '../../contexts/AuthContext';
 import { fetchClientFiles, updateFileMeta, type ClientFileRow } from '../../services/files';
@@ -243,7 +244,7 @@ export default function ClientLinksSection({
 
       {adding === kind && (
         <AddBox>
-          <SearchBox value={q} onChange={(e) => setQ(e.target.value)} autoFocus
+          <SearchBox value={q} onChange={(e) => setQ(e.target.value)} autoFocus={!isTouchPrimary()}
             placeholder={label(`links.search.${kind}`, '이름으로 찾기')}
             aria-label={label(`links.search.${kind}`, '이름으로 찾기')} />
           {searching ? (

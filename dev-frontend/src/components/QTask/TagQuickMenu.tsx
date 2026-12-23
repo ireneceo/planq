@@ -13,6 +13,7 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { createTaskTag } from './createTaskTag';
 import styled from 'styled-components';
+import { isTouchPrimary } from '../../utils/device';
 import { useTranslation } from 'react-i18next';
 import { apiFetch } from '../../contexts/AuthContext';
 import type { TaskTagLite } from './TagChips';
@@ -49,7 +50,7 @@ const TagQuickMenu: React.FC<Props> = ({ taskId, bizId, dict, value, disabled, o
   const menuRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  useEffect(() => { if (!open) { setQ(''); setErr(null); } else setTimeout(() => inputRef.current?.focus(), 30); }, [open]);
+  useEffect(() => { if (!open) { setQ(''); setErr(null); } else if (!isTouchPrimary()) setTimeout(() => inputRef.current?.focus(), 30); }, [open]);
 
   // 바깥 클릭 · Esc 닫기
   useEffect(() => {

@@ -2349,6 +2349,8 @@
     "viewingAs": "Viewing as \"{{email}}\""
   },
   "select": {
+    "search": "Search",
+    "searchOrCreate": "Search or create new",
     "noOptions": "No options",
     "noResultFor": "No results for '{{query}}'",
     "placeholder": "Select"

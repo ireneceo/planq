@@ -1,4 +1,5 @@
 // /projects/p/:id — 프로젝트 허브 (대시보드/업무/문서/고객/프로세스 파트 5탭)
+import { isTouchPrimary } from '../../utils/device';
 import PersonName from '../../components/Common/PersonName';
 import { canManageProjectMembers } from '../../utils/projectMemberPerm';
 import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -1164,7 +1165,7 @@ const QProjectDetailPage: React.FC = () => {
                   <Dim>{t('members.chatLinkHint', '추가하면 이 프로젝트의 채팅방 중 어디에 초대할지 고를 수 있습니다. «자동 참여» 가 켜진 채팅에는 바로 들어갑니다.')}</Dim>
                   {/* 20~30명이면 목록만으로는 못 찾는다 — 8명 넘으면 찾기 칸(문서 공동 편집자·메일 담당과 같은 규칙) */}
                   {candidates.length > 8 && (
-                    <PickerFilter value={addMemberQuery} onChange={(e) => setAddMemberQuery(e.target.value)} autoFocus
+                    <PickerFilter value={addMemberQuery} onChange={(e) => setAddMemberQuery(e.target.value)} autoFocus={!isTouchPrimary()}
                       data-testid="project-member-add-search"
                       placeholder={t('members.search', '이름·이메일로 찾기') as string}
                       aria-label={t('members.search', '이름·이메일로 찾기') as string} />

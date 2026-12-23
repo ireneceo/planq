@@ -2,6 +2,7 @@
 //   project_links(양방향 1행). 연결/해제 + status·진행률·health·D- 요약. popup-on-popup 금지 → 인라인 검색.
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import styled from 'styled-components';
+import { isTouchPrimary } from '../../../utils/device';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { apiFetch } from '../../../contexts/AuthContext';
@@ -77,7 +78,7 @@ export default function RelatedProjects({ projectId, businessId, refreshSignal, 
         <Picker>
           <SearchRow>
             <SearchIcon size={15} />
-            <SearchInput autoFocus value={query} onChange={(e) => setQuery(e.target.value)}
+            <SearchInput autoFocus={!isTouchPrimary()} value={query} onChange={(e) => setQuery(e.target.value)}
               placeholder={t('canvas.related.searchPh')} />
           </SearchRow>
           {results.length === 0 ? (

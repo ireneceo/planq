@@ -18,12 +18,15 @@
  *     placeholder="언어 선택"
  *   />
  */
+import { useCallback, useMemo, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import Select, { components } from 'react-select';
 // 새 값을 그 자리에서 만들 수 있는 변형 — 태그처럼 "사전에서 고르되 없으면 즉시 추가" 하는 곳에 쓴다.
 //   별도 "+ 새 태그" 버튼을 옆에 두면 사용자가 두 곳을 오간다(Irene: "새태그는 왜 만들기 따로 나와?").
 import CreatableSelect from 'react-select/creatable';
 import type { StylesConfig, Props as ReactSelectProps, GroupBase } from 'react-select';
 import { useTranslation } from 'react-i18next';
+import { isTouchPrimary } from '../../utils/device';
 
 // ─────────────────────────────────────────────────────────
 // PlanQ 컬러 토큰 (COLOR_GUIDE.md와 동기)
@@ -105,29 +108,36 @@ const rem = (px: number) => `${px / 16}rem`;
 // ─────────────────────────────────────────────────────────
 // 스타일 빌더
 // ─────────────────────────────────────────────────────────
-// 터치 기기 판정 — 마우스가 없는 환경(폰·태블릿). 데스크탑은 영향 0.
-function isCoarsePointer(): boolean {
+// 터치 기기 판정 — 마우스가 없는 환경(폰·태블릿, 트랙패드를 붙인 아이패드 포함). 데스크탑은 영향 0.
+function isTouch(): boolean {
+  if (isTouchPrimary()) return true;
   try { return window.matchMedia?.('(pointer: coarse)').matches ?? false; } catch { return false; }
 }
-// 항목이 이만큼 넘으면 검색 없이는 못 고른다 — 그때는 터치에서도 켠다(그 키보드는 사용자가 원한 것).
+// 항목이 이만큼 넘으면 찾기 없이는 못 고른다 — 터치에서는 목록 맨 위에 «검색» 줄을 둔다.
 const SEARCH_THRESHOLD = 15;
 
+type SearchMode = 'off' | 'direct' | 'row';
 /**
- * 검색 입력을 열 것인가.
+ * 글자로 찾는 길을 어떻게 여나.
  *
- * ★ 터치에서는 **호출부가 명시로 켠 것도 상한을 둔다** (2026-09-06 실측으로 배운 것).
- *   처음엔 "기본값만" 바꿨는데 `isSearchable` 을 **명시로 켜는 곳이 31 군데**라 거의 안 먹었다
- *   (실측: 태블릿 coarse=true 인데 readOnly=false = 여전히 검색 가능 = 키보드가 올라온다).
- *   Irene 의 요구는 "셀렉트는 원할 때 입력하게" 이므로, 정책은 컴포넌트가 쥐어야 한다.
- *     · 명시 false → 그대로 false (54곳)
- *     · 명시/기본 true → 데스크탑은 true, **터치는 항목이 많을 때만** true
- *     · creatable → 입력해서 새로 만드는 것이 본질이라 **항상** true (막으면 기능이 죽는다)
+ * ★ **터치에서는 셀렉트를 여는 것만으로 키보드가 올라오지 않는다 — 예외 없음** (2026-12-23 Irene
+ *   «언어 셀렉트할 때 키보드가 올라와 … 키보드 안쓰는 거야 … 모든 셀렉트»).
+ *   2026-09-06 에는 «항목이 많으면·새로 만들기면 켠다» 를 남겨 두어 언어(22개)·시간대·고객이 늘어난 목록에서 계속 올라왔다.
+ *     · off    — 고르기만. 호출부가 false 로 껐거나, 터치 + 짧은 목록
+ *     · direct — 데스크탑. 열면 바로 타자(종전 그대로)
+ *     · row    — 터치 + 긴 목록·새로 만들기·서버에서 찾는 목록. 맨 위 «검색» 줄을 **눌렀을 때만** 키보드
+ *   호출부가 isSearchable 을 켜도 이 규칙이 이긴다(명시로 켠 곳이 30곳 넘어 기본값만 바꿔서는 안 먹었다).
  */
-function resolveSearchable(explicit: boolean | undefined, optionCount: number, creatable: boolean): boolean {
-  if (explicit === false) return false;
-  if (creatable) return true;
-  if (!isCoarsePointer()) return true;          // 데스크탑 — 종전 그대로
-  return optionCount > SEARCH_THRESHOLD;
+function resolveSearch(explicit: boolean | undefined, optionCount: number, creatable: boolean, remote: boolean): SearchMode {
+  if (explicit === false) return 'off';
+  if (!isTouch()) return 'direct';
+  return creatable || remote || optionCount > SEARCH_THRESHOLD ? 'row' : 'off';
+}
+
+// 묶음(group) 목록은 안의 항목을 센다 — 묶음 수만 세면 긴 목록이 짧은 목록으로 읽힌다.
+function countOptions(options: unknown): number {
+  if (!Array.isArray(options)) return 0;
+  return options.reduce((n: number, o) => n + (Array.isArray(o?.options) ? o.options.length : 1), 0);
 }
 
 function buildStyles(
@@ -358,6 +368,63 @@ const ClearIndicator = (props: any) => (
   <components.ClearIndicator {...props} innerProps={{ ...props.innerProps, 'data-pq-clear': '' }} />
 );
 
+// ── 터치 전용 «검색» 줄 ──
+//   입력칸은 react-select 의 것 하나뿐이다. inputMode='none' 으로 들고 있다가(포커스돼도 키보드 없음) 줄을 누르면
+//   'text' 로 바꾸고 **같은 탭 동작 안에서** 포커스를 다시 준다 — iOS 는 포커스 중에 바꾼 inputMode 를 읽지 않는다.
+interface TouchSearch {
+  typing: boolean;
+  label: string;
+  start: () => void;
+  inputRef: React.MutableRefObject<HTMLInputElement | null>;
+  swapping: React.MutableRefObject<boolean>;
+}
+const touchOf = (props: any): TouchSearch | undefined => props.selectProps.pqTouch;
+
+const TouchInput = (props: any) => {
+  const touch = touchOf(props);
+  const { innerRef, onBlur, onFocus } = props;
+  const inputRef = touch?.inputRef;
+  const setRef = useCallback((el: HTMLInputElement | null) => {
+    if (inputRef) inputRef.current = el;
+    innerRef?.(el);
+  }, [innerRef, inputRef]);
+  if (!touch) return <components.Input {...props} />;
+  return (
+    <components.Input
+      {...props}
+      innerRef={setRef}
+      inputMode={touch.typing ? 'text' : 'none'}
+      // 포커스를 다시 주는 순간의 blur 로 목록이 닫히지 않게 — 진짜 blur 만 넘긴다
+      onBlur={(e: React.FocusEvent<HTMLInputElement>) => { if (!touch.swapping.current) onBlur?.(e); }}
+      onFocus={(e: React.FocusEvent<HTMLInputElement>) => { if (!touch.swapping.current) onFocus?.(e); }}
+    />
+  );
+};
+
+const TouchMenuList = (props: any) => {
+  const touch = touchOf(props);
+  if (!touch) return <components.MenuList {...props} />;
+  const typed = props.selectProps.inputValue as string;
+  return (
+    <components.MenuList {...props}>
+      <div style={{ position: 'sticky', top: -4, zIndex: 1, margin: '-4px -4px 4px', padding: 4, background: C.white, borderBottom: `1px solid ${C.neutral200}` }}>
+        <button type="button" tabIndex={-1} data-testid="pq-select-search" onClick={touch.start}
+          style={{
+            width: '100%', minHeight: 40, padding: '0 10px', display: 'flex', alignItems: 'center', gap: 8, textAlign: 'left',
+            border: `1px solid ${touch.typing ? C.primary500 : C.neutral200}`, borderRadius: 8, background: C.white,
+            color: typed ? C.neutral900 : C.neutral500, fontFamily: 'inherit', fontSize: rem(14), cursor: 'pointer',
+          }}>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden style={{ flexShrink: 0 }}>
+            <circle cx="11" cy="11" r="7" /><line x1="21" y1="21" x2="16.65" y2="16.65" />
+          </svg>
+          <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{typed || touch.label}</span>
+        </button>
+      </div>
+      {props.children}
+    </components.MenuList>
+  );
+};
+
 // ─────────────────────────────────────────────────────────
 // 메인 컴포넌트
 // ─────────────────────────────────────────────────────────
@@ -367,26 +434,39 @@ function PlanQSelect<IsMulti extends boolean = false>(
   const { size = 'md', hasError = false, density = 'comfortable', creatable = false, variant = 'box', ...rest } = props;
   const { t } = useTranslation('common');
   const Cmp = (creatable ? CreatableSelect : Select) as typeof Select;
+  const search = resolveSearch(rest.isSearchable, countOptions(rest.options), creatable, !!rest.onInputChange);
+
+  const [typing, setTyping] = useState(false);
+  const inputRef = useRef<HTMLInputElement | null>(null);
+  const swapping = useRef(false);
+  const start = useCallback(() => {
+    flushSync(() => setTyping(true));
+    const el = inputRef.current;
+    if (!el) return;
+    swapping.current = true;
+    try { el.blur(); el.focus(); } finally { swapping.current = false; }
+  }, []);
+  const searchLabel = (creatable ? t('select.searchOrCreate', '검색 또는 새로 만들기') : t('select.search', '검색')) as string;
+  const pqTouch = useMemo<TouchSearch | undefined>(
+    () => (search === 'row' ? { typing, label: searchLabel, start, inputRef, swapping } : undefined),
+    [search, typing, searchLabel, start],
+  );
+  const touchProps = { pqTouch } as object;   // react-select 는 모르는 props 를 selectProps 로 그대로 넘긴다
 
   return (
     <Cmp
       {...rest}
+      {...touchProps}
+      onMenuClose={() => { setTyping(false); rest.onMenuClose?.(); }}
       styles={buildStyles(size, hasError, density, variant) as any}
-      components={{ Option, SingleValue, ClearIndicator, ...(rest.components || {}) }}
+      components={{ Option, SingleValue, ClearIndicator, Input: TouchInput, MenuList: TouchMenuList, ...(rest.components || {}) }}
       noOptionsMessage={({ inputValue }) =>
         inputValue
           ? t('select.noResultFor', { defaultValue: "'{{query}}'에 대한 결과 없음", query: inputValue })
           : t('select.noOptions', { defaultValue: '옵션 없음' })
       }
       placeholder={rest.placeholder ?? t('select.placeholder', { defaultValue: '선택하기' })}
-      /* ★ 터치 기기에서는 **누르자마자 키보드가 올라오지 않는다** (2026-09-06 운영, Irene 태블릿:
-           "셀렉트에서 키보드가 다 올라와… 셀렉트는 원할 때 입력하게 해야 하지 않아?").
-         react-select 는 isSearchable 이면 열 때 텍스트 입력에 포커스를 준다 — 마우스에서는
-         공짜지만 폰·태블릿에서는 **화면 절반이 키보드로 덮인 채 목록을 골라야 한다.**
-         → 거친 포인터(pointer: coarse)면 기본 off. 다만 항목이 많으면 검색 없이 못 고르므로
-           그때는 켠다(그 키보드는 사용자가 원한 것이다).
-         ★ 호출부가 명시로 넘기면 그것이 이긴다 — 검색이 본질인 곳(담당자 고르기 등)은 그대로. */
-      isSearchable={resolveSearchable(rest.isSearchable, Array.isArray(rest.options) ? rest.options.length : 0, creatable)}
+      isSearchable={search !== 'off'}   // 터치에서 키보드를 언제 여나 — resolveSearch 한 곳
       // 모달·드로어 내부에서 드롭다운이 푸터·컨테이너에 가려지는 문제 방지 —
       // document.body 로 포털 렌더. z-index 는 buildStyles.menuPortal 에서 처리.
       menuPortalTarget={rest.menuPortalTarget ?? (typeof document !== 'undefined' ? document.body : null)}

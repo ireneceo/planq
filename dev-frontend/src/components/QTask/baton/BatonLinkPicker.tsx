@@ -4,6 +4,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import styled from 'styled-components';
+import { isTouchPrimary } from '../../../utils/device';
 import HighlightText from '../../Common/HighlightText';
 import { listRowTitleCss } from '../../../theme/tokens';
 import { fetchCandidates, linkTask, signalBatonChanged, type BatonCandidate } from '../../../services/taskBaton';
@@ -72,7 +73,7 @@ const BatonLinkPicker: React.FC<Props> = ({ taskId, side, onDone, onCancel }) =>
         <HeadTitle>{side === 'prev' ? t('baton.picker.titlePrev') : t('baton.picker.titleNext')}</HeadTitle>
         <Cancel type="button" onClick={onCancel}>{t('baton.picker.cancel')}</Cancel>
       </Head>
-      <Input autoFocus value={q} enterKeyHint="search" data-testid="baton-picker-search"
+      <Input autoFocus={!isTouchPrimary()} value={q} enterKeyHint="search" data-testid="baton-picker-search"
         placeholder={t('baton.picker.search') as string}
         onChange={(e) => setQ(e.target.value)}
         onKeyDown={(e) => {
