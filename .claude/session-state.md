@@ -1,3 +1,8 @@
+### 답 기다림: AI 테스트 묶음(도움말 글) 문제 1개를 고칠 일로 넣을까 (방 fa580116 · 2026-12-23 · [Opus] · 확인만, 코드 변경 0)
+- 통과 3 · 문제 1: `/features` 의 Q sales 카드 위 작은 이름표가 «q calendar»(FeaturesPage.tsx:149 가 sale 을 안 가름 · 운영도 같음) · 같은 화면 Q mail 카드에 개발 용어 `mail_from_name / mail_reply_to` 남음
+- 권고 = 고치기. 답이 오면 이 방에서 고치지 말고 /api/rooms 대기열에(planq) 한 건
+- 이어지는 업무·Q task 의 동물원 영상은 개발 DB [확인용] 견본(운영은 진짜 영상) — 문제 아님
+
 ### 답 기다림: 옛 유튜브 영상은 교체 때마다 일부공개로 + 영상 작업자 2개 다시 켜기 (방 450ca5dd · 2026-12-22 · [Opus])
 - 권고 = 둘 다 예. 작업자 재시작(pm2 planq-video-worker·planq-video-worker-prod)은 권한에서 막힘. 재시작 전에는 다시 만들기가 스스로 미룬다
 - 답이 오면: 재시작 → `node scripts/video-refresh.js --feature=qsale --force`(자막 «수주» → «성사» 확인) → 다음 `--feature=getting-started --force`(대시보드 배치). 운영에는 배포 뒤 저절로 넘어가고 공개는 Irene 이 [유튜브에 올리기]
