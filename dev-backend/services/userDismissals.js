@@ -6,7 +6,7 @@ const { QueryTypes } = require('sequelize');
 const { sequelize } = require('../config/database');
 
 // 카드 이름은 여기 한 곳 — 모르는 이름은 거절한다(아무 문자열이나 행을 만들지 않게).
-const KEYS = ['signup_survey', 'onboarding_call', 'support_app_qr', 'ios_widget_guide'];
+const KEYS = ['signup_survey', 'onboarding_call', 'support_app_qr', 'ios_widget_guide', 'arrival_bg_notice'];
 
 async function isMember(userId, businessId) {
   const rows = await sequelize.query(

@@ -123,6 +123,9 @@ if (fs.existsSync(VARS)) {
   }
 }
 
+// 뒤에서 하는 사무실 도착 확인 — 등록·예약·와이파이 조건·위치 안 읽음
+for (const f of require('./native-presence-check').run().bad) fail.push(f);
+
 // 버전 — Play 는 같은 versionCode 재업로드를 거부한다. 사람이 눈으로 보게 찍어준다.
 if (fs.existsSync(GRADLE)) {
   const g = fs.readFileSync(GRADLE, 'utf8');

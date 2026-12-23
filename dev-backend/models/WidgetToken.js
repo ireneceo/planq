@@ -3,6 +3,8 @@
 //   ★ api_tokens(MCP 읽기) 를 쓰지 않는다 — mcp/server.js 가 scopes 를 보지 않아 위젯 열쇠가 MCP 전체 읽기 열쇠가 된다.
 //   열쇠 = (사람 × 워크스페이스 × 기기). 평문은 발급 응답에 1회만, DB 엔 sha256. 받는 문은 GET /api/widget/summary 하나.
 //   판정·회수는 services/widgetTokens.js 한 곳.
+//   purpose(2026-12-23) — 'widget' = 요약(GET /summary)만 · 'presence' = 뒤에서 하는 사무실 도착 확인(POST /presence)만. 서로의 문은 못 연다.
+//     docs/ATTENDANCE_ARRIVAL_DESIGN.md §9 (Fable 설계)
 const { Model, DataTypes } = require('sequelize');
 const { sequelize } = require('../config/database');
 
@@ -13,6 +15,7 @@ WidgetToken.init({
   user_id: { type: DataTypes.INTEGER, allowNull: false, references: { model: 'users', key: 'id' } },
   business_id: { type: DataTypes.INTEGER, allowNull: false, references: { model: 'businesses', key: 'id' } },
   device_id: { type: DataTypes.STRING(64), allowNull: false },   // 앱이 만든 무작위 값(키체인) — 같은 기기 재발급 = 옛 행 회수
+  purpose: { type: DataTypes.STRING(16), allowNull: false, defaultValue: 'widget' },
   token_hash: { type: DataTypes.STRING(64), allowNull: false },  // sha256(평문). 평문은 DB 에 없다
   expires_at: { type: DataTypes.DATE, allowNull: false },        // 발급 + 30일 (앱을 열면 다시 발급)
   last_used_at: { type: DataTypes.DATE, allowNull: true },
@@ -26,6 +29,7 @@ WidgetToken.init({
   indexes: [
     { unique: true, fields: ['token_hash'] },
     { fields: ['user_id', 'device_id'] },
+    { name: 'widget_tokens_user_device_purpose', fields: ['user_id', 'device_id', 'purpose'] },
   ],
 });
 

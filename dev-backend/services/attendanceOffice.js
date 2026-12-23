@@ -353,6 +353,7 @@ async function overview({ businessId, adminIp, today }) {
   const curCidr = cidrOfIp(adminIp);
   return {
     mode: s.mode, scope: s.scope, arrival: s.arrival, enabled_at: s.enabled_at,
+    arrival_bg: process.env.ARRIVAL_BG_RELEASED === '1',   // 뒤에서 확인하는 앱이 스토어에 나갔나 — 화면 문구만 가른다(기본 꺼짐)
     networks: nets.map((n) => ({
       id: n.id, name: n.name, masked: maskCidr(n.cidr), today_office: counts.get(n.id)?.size || 0,
       created_by_name: nameOf.get(n.created_by) || null, created_at: n.createdAt,

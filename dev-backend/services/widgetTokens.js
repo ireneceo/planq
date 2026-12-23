@@ -13,6 +13,8 @@ const { WidgetToken, User, BusinessMember, Business } = require('../models');
 
 const TTL_DAYS = 30;
 const PREFIX = 'planq_wgt_';
+// 열쇠 종류 — 접두어와 행의 purpose 를 둘 다 본다. 'presence' = 뒤에서 하는 사무실 도착 확인 하나만(업무 내용은 못 연다).
+const PREFIXES = { widget: PREFIX, presence: 'planq_prs_' };
 const STAFF_ROLES = ['owner', 'admin', 'member'];
 
 const sha256 = (s) => crypto.createHash('sha256').update(s).digest('hex');
@@ -36,7 +38,8 @@ async function isStaffMember(userId, businessId) {
  * 발급. 호출 전에 req.user(JWT) 가 있어야 한다.
  * @returns {{ ok:true, token, expires_at, business:{id,name} } | { ok:false, status, message }}
  */
-async function issue({ userId, businessId, deviceId }) {
+async function issue({ userId, businessId, deviceId, purpose = 'widget' }) {
+  if (typeof purpose !== 'string' || !Object.hasOwn(PREFIXES, purpose)) return { ok: false, status: 400, message: 'invalid_purpose' };
   const bid = Number(businessId);
   const did = normalizeDeviceId(deviceId);
   if (!bid) return { ok: false, status: 400, message: 'business_id required' };
@@ -44,17 +47,22 @@ async function issue({ userId, businessId, deviceId }) {
   const biz = await Business.findByPk(bid, { attributes: ['id', 'name', 'brand_name', 'deleted_at'] });
   if (!biz || biz.deleted_at) return { ok: false, status: 403, message: 'forbidden' };
   if (!(await isStaffMember(userId, bid))) return { ok: false, status: 403, message: 'forbidden' };
+  // 도착 알림이 꺼진 곳·대상이 아닌 사람에게는 확인 열쇠를 주지 않는다 — 폰이 뒤에서 아무것도 하지 않는다
+  if (purpose === 'presence' && !(await require('./attendanceArrival').enabledFor({ businessId: bid, userId }))) {
+    return { ok: false, status: 409, message: 'arrival_off' };
+  }
 
   const now = new Date();
   // 같은 사람 × 같은 기기의 살아 있는 열쇠 회수 — 워크스페이스를 바꿔 발급해도 기기당 하나만 산다.
+  //   ★ 같은 종류끼리만 — purpose 를 빼면 확인 열쇠를 받는 순간 위젯이 로그아웃된다.
   await WidgetToken.update(
     { revoked_at: now, revoked_reason: 'rotated' },
-    { where: { user_id: userId, device_id: did, revoked_at: null } },
+    { where: { user_id: userId, device_id: did, purpose, revoked_at: null } },
   );
-  const plaintext = `${PREFIX}${crypto.randomBytes(32).toString('base64url')}`;
+  const plaintext = `${PREFIXES[purpose]}${crypto.randomBytes(32).toString('base64url')}`;
   const expiresAt = new Date(now.getTime() + TTL_DAYS * 86400000);
   const row = await WidgetToken.create({
-    user_id: userId, business_id: bid, device_id: did,
+    user_id: userId, business_id: bid, device_id: did, purpose,
     token_hash: sha256(plaintext), expires_at: expiresAt,
   });
   return {
@@ -66,7 +74,7 @@ async function issue({ userId, businessId, deviceId }) {
   };
 }
 
-/** 이 사람 × 이 기기의 살아 있는 열쇠 회수(로그아웃·계정 전환). 회수한 행 수. */
+/** 이 사람 × 이 기기의 살아 있는 열쇠 회수(로그아웃·계정 전환) — 종류를 가리지 않고 둘 다. 회수한 행 수. */
 async function revokeDevice({ userId, deviceId, reason = 'logout' }) {
   const did = normalizeDeviceId(deviceId);
   if (!did) return 0;
@@ -94,14 +102,19 @@ async function revokeForUser(userId, reason) {
   }
 }
 
+/** 열쇠 하나 회수 — 도착 알림이 꺼졌을 때 그 확인 열쇠만. */
+async function revokeToken(tokenId, reason) {
+  await WidgetToken.update({ revoked_at: new Date(), revoked_reason: reason }, { where: { id: tokenId, revoked_at: null } });
+}
+
 /**
- * 위젯 열쇠 판정. 성공이면 { tokenId, userId, businessId, user } — user 는 계산에 쓸 칸만(DB 값).
+ * 위젯 열쇠 판정(purpose 로 어느 문의 열쇠인지 — 기본 위젯). 성공이면 { tokenId, userId, businessId, user } — user 는 계산에 쓸 칸만(DB 값).
  * 실패면 null (부르는 쪽이 401).
  */
-async function authenticate(authorizationHeader) {
+async function authenticate(authorizationHeader, purpose = 'widget') {
   const m = String(authorizationHeader || '').match(/^Bearer\s+(\S+)$/i);
-  if (!m || !m[1].startsWith(PREFIX)) return null;
-  const row = await WidgetToken.findOne({ where: { token_hash: sha256(m[1]), revoked_at: null } });
+  if (!m || !m[1].startsWith(PREFIXES[purpose])) return null;
+  const row = await WidgetToken.findOne({ where: { token_hash: sha256(m[1]), purpose, revoked_at: null } });
   if (!row) return null;
   if (new Date(row.expires_at) <= new Date()) return null;
   const user = await User.findByPk(row.user_id, { attributes: ['id', 'email', 'language', 'platform_role', 'status', 'anonymized_at'] });
@@ -123,4 +136,4 @@ async function authenticate(authorizationHeader) {
   };
 }
 
-module.exports = { issue, revokeDevice, revokeForUser, authenticate, normalizeDeviceId, isStaffMember, TTL_DAYS, PREFIX };
+module.exports = { issue, revokeDevice, revokeToken, revokeForUser, authenticate, normalizeDeviceId, isStaffMember, TTL_DAYS, PREFIX };

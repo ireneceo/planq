@@ -2891,5 +2891,11 @@
     "step1": "Touch and hold an empty spot on the Home Screen, then tap Edit › Add Widget.",
     "step2": "Search for \"PlanQ\" and pick a size.",
     "step3": "Tap Add Widget, then Done."
+  },
+  "arrivalCheck": {
+    "title": "Your phone checks now and then if you're at the office",
+    "desc": "Even with the app closed, during work hours before you clock in, we compare your connection address with the office address and send one \"Clock in?\" alert a day if they match. We don't store the address or read your location (GPS) or Wi-Fi name. You still clock in yourself.",
+    "off": "To stop this, turn off \"Ask about clock-in / clock-out\" in Attendance.",
+    "ok": "Got it"
   }
 }

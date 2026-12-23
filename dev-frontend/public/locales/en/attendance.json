@@ -542,9 +542,11 @@
     "enableNoNetworks": "No office network is registered yet. If you turn this on now, every clock-in will be marked \"Outside\" — register your office network first.",
     "arrival": "Clock-in alert on arrival",
     "arrivalHint": "Employees who haven't clocked in get one \"Clock in?\" alert a day. With a locked phone, we can only tell on iPhones with the PlanQ widget.",
+    "arrivalHintBg": "Employees who haven't clocked in get one \"Clock in?\" alert a day. With a locked phone, the latest PlanQ app checks now and then, so it can be late or missed depending on phone settings.",
     "arrivalNeedsCheck": "Turn on \"Office network check\" above to use this.",
     "arrivalTitle": "Turn on office arrival alerts?",
     "arrivalConfirm": "When an employee who hasn't clocked in connects from the office network (app or widget), we send one \"Clock in?\" alert a day. We don't store the address or use GPS. Employees are told once. We can't tell on mobile data.",
+    "arrivalConfirmBg": "When an employee who hasn't clocked in connects from the office network (app or widget), we send one \"Clock in?\" alert a day. Phones also check now and then during work hours with the app closed. We don't store the address or use GPS. Employees are told once. We can't tell on mobile data.",
     "memberNoticeArrival": "Before you clock in, if your app or widget connects from the office network we'll send a clock-in alert (once a day, address not stored, can be turned off in notification settings)."
   },
   "daily": {

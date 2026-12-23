@@ -2,7 +2,7 @@
 //   설계: docs/ATTENDANCE_ARRIVAL_DESIGN.md (Fable DESIGN-READY 2026-12-22 · Irene «권고대로 진행해 줘»)
 //
 // 신호는 둘이고 뜻이 다르다 — 섞지 않는다.
-//   ① 아이폰 위젯 요약(앱이 잠겨 있어도 iOS 가 가끔 부른다) → «기기가 사무실에 있다» → 하루 한 번 **묻는 알림**만. 원장에 쓰지 않는다.
+//   ① 아이폰 위젯 요약 · 폰이 뒤에서 하는 확인(onPresenceSignal, §9) — 앱이 잠겨 있어도 OS 가 가끔 부른다 → «기기가 사무실에 있다» → 하루 한 번 **묻는 알림**만. 원장에 쓰지 않는다.
 //   ② 화면 요청(/today · visible=1) → 이미 묻는 창이 뜬다 → 푸시 없이 문구만 바꾼다(at_office).
 //      본인이 «사무실에서 앱을 열면 자동 출근» 을 켰고 방금 손을 댄 화면(active=1)이면 출근을 찍는다.
 //   ★ 숨은 탭의 /today 는 신호가 아니다 — 켜 둔 사무실 PC 가 집에 있는 사람에게 «도착하셨나요» 를 보내고
@@ -12,7 +12,7 @@ const { Op } = require('sequelize');
 const {
   AttendanceActivity, AttendanceDay, AttendanceEvent, Business, BusinessMember, FocusSession, Notification, User,
 } = require('../models');
-const { ymd } = require('../utils/datetime');
+const { ymd, addDaysStr } = require('../utils/datetime');
 const O = require('./attendanceOffice');
 const P = require('./attendancePrompt');
 
@@ -96,6 +96,61 @@ async function onWidgetSignal({ businessId, userId, ip, now = new Date() }) {
   } catch (e) {
     console.warn('[attendanceArrival widget]', e.message);
     return 'error';
+  }
+}
+
+/** 이 사람에게 도착 확인이 켜져 있나 — 폰이 뒤에서 확인할지(열쇠 발급·유지)를 가른다. 주소는 보지 않는다. */
+async function enabledFor({ businessId, userId }) {
+  if (!(await require('./modules').moduleOnFor(businessId, 'attendance'))) return false;
+  const s = await O.settingsOf(businessId);
+  if (s.mode === 'off' || !s.arrival) return false;
+  if ((await O.exemptSet(businessId)).has(Number(userId))) return false;
+  const u = await User.findByPk(userId, { attributes: ['id', 'attendance_prompt_on'] });
+  if (!u || u.attendance_prompt_on === false) return false;
+  return require('./attendanceTracking').isTracked(businessId, userId);
+}
+
+const NEXT_MIN_SEC = 15 * 60;
+const NEXT_MAX_SEC = 72 * 3600;
+const clampSec = (ms) => Math.min(NEXT_MAX_SEC, Math.max(NEXT_MIN_SEC, Math.ceil(ms / 1000)));
+
+/**
+ * 폰이 다음에 언제 물으면 되나(초) — 물을 까닭이 없는 동안 폰을 깨우지 않는다. 묻는 조건은 promptFor 한 벌.
+ *   오늘 끝난 일(출근함·이미 알림·쉬는 날·휴가·«오늘은 안 해요»·시간 지남) → 다음 근무일 창 시작.
+ */
+async function nextAfterSec({ businessId, userId, now = new Date() }) {
+  const tz = await P.tzOf(businessId);
+  const workDate = await A().todayFor(businessId, now);
+  const nextWorkday = async () => {
+    for (let i = 1; i <= 7; i += 1) {
+      const win = await P.workWindow({ businessId, userId, workDate: addDaysStr(workDate, i), tz });
+      if (win) return clampSec(win[0].getTime() - now.getTime());
+    }
+    return 86400;
+  };
+  const where = { business_id: businessId, user_id: userId, work_date: workDate };
+  if (await AttendanceDay.count({ where })) return nextWorkday();
+  if (await AttendanceActivity.count({ where: { ...where, arrival_notified_at: { [Op.ne]: null } } })) return nextWorkday();
+  const { prompt_status: st } = await P.promptFor({ businessId, userId, day: null, now });
+  if (st.state === 'before') return clampSec(new Date(st.from).getTime() - now.getTime());
+  if (st.state === 'snoozed') return clampSec(new Date(st.until).getTime() - now.getTime());
+  if (st.state !== 'asking') return nextWorkday();
+  const sec = now.getTime() < new Date(st.from).getTime() + 4 * 3600000 ? NEXT_MIN_SEC : 3600;
+  return now.getTime() + sec * 1000 > new Date(st.until).getTime() ? nextWorkday() : sec;
+}
+
+/**
+ * 폰이 뒤에서 확인했다(위젯 없이 · 다음 앱 버전 §9) — 뜻도 하는 일도 위젯 신호와 같다. 다음 확인 시각만 더 준다. 던지지 않는다.
+ * @returns {{ enabled:false } | { enabled:true, next_after_sec:number, reason:string }}
+ */
+async function onPresenceSignal({ businessId, userId, ip, now = new Date() }) {
+  try {
+    if (!(await enabledFor({ businessId, userId }))) return { enabled: false };
+    const reason = await onWidgetSignal({ businessId, userId, ip, now });
+    return { enabled: true, next_after_sec: await nextAfterSec({ businessId, userId, now }), reason };
+  } catch (e) {
+    console.warn('[attendanceArrival presence]', e.message);
+    return { enabled: true, next_after_sec: 3600, reason: 'error' };   // 잠깐의 오류로 열쇠를 끊지 않는다
   }
 }
 
@@ -194,4 +249,4 @@ async function askLeave(now = new Date(), { onlyUserIds = null } = {}) {
   return sent;
 }
 
-module.exports = { onWidgetSignal, onVisible, settle, askLeave, atOffice, TEXT, _lastSignal: lastSignal };
+module.exports = { onWidgetSignal, onPresenceSignal, nextAfterSec, enabledFor, onVisible, settle, askLeave, atOffice, TEXT, _lastSignal: lastSignal };

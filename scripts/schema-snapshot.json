@@ -1,5 +1,5 @@
 {
-  "_generated": "2026-12-22",
+  "_generated": "2026-12-23",
   "_db": "planq_dev_db",
   "_note": "스키마 변경 후 `node scripts/dump-schema.js` 로 갱신할 것. guard-invariants schemacol 이 읽는다.",
   "tables": {
@@ -2323,7 +2323,9 @@
       "duration_seconds",
       "created_by",
       "created_at",
-      "updated_at"
+      "updated_at",
+      "prev_youtube_video_id",
+      "replaced_at"
     ],
     "member_roles": [
       "id",
@@ -4221,6 +4223,8 @@
       "channels",
       "feature_key",
       "variant",
+      "remake_of_id",
+      "remake_rev",
       "status",
       "plan_order",
       "auto_approve",
@@ -4302,6 +4306,7 @@
       "user_id",
       "business_id",
       "device_id",
+      "purpose",
       "token_hash",
       "expires_at",
       "last_used_at",

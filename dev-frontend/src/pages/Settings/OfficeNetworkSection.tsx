@@ -23,7 +23,7 @@ type Mode = 'off' | 'mark' | 'reason';
 type Scope = 'in' | 'in_out';
 interface Net { id: number; name: string; masked: string; today_office: number; created_by_name: string | null; created_at: string | null }
 interface Overview {
-  mode: Mode; scope: Scope; arrival: boolean; enabled_at: string | null;
+  mode: Mode; scope: Scope; arrival: boolean; arrival_bg?: boolean; enabled_at: string | null;
   networks: Net[];
   current: { masked: string | null; is_office: boolean; network_id: number | null; registrable: boolean };
   suggestion: { hash: string; count: number } | null;
@@ -148,7 +148,7 @@ export default function OfficeNetworkSection({ businessId }: { businessId: numbe
       <Row>
         <RowText>
           <RowLabel id="attn-office-arrival-label">{t('office.arrival')}</RowLabel>
-          <Muted>{t(mode === 'off' ? 'office.arrivalNeedsCheck' : 'office.arrivalHint')}</Muted>
+          <Muted>{t(mode === 'off' ? 'office.arrivalNeedsCheck' : data?.arrival_bg ? 'office.arrivalHintBg' : 'office.arrivalHint')}</Muted>
         </RowText>
         <AutoSaveField key={`attn-office-arrival-${businessId}`} type="toggle" onSave={persist}>
           <Switch type="button" role="switch" aria-checked={arrival && mode !== 'off'} aria-labelledby="attn-office-arrival-label"
@@ -265,7 +265,7 @@ export default function OfficeNetworkSection({ businessId }: { businessId: numbe
           persist().catch(() => null);
         }} />
       <ConfirmDialog isOpen={confirmArrival} onClose={() => setConfirmArrival(false)} variant="info"
-        title={t('office.arrivalTitle') as string} message={t('office.arrivalConfirm') as string} confirmText={t('office.enable') as string}
+        title={t('office.arrivalTitle') as string} message={t(data?.arrival_bg ? 'office.arrivalConfirmBg' : 'office.arrivalConfirm') as string} confirmText={t('office.enable') as string}
         onConfirm={() => {
           setConfirmArrival(false);
           want.current = { mode, scope, arrival: true }; setArrival(true);

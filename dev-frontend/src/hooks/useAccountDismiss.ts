@@ -9,7 +9,7 @@ import { apiFetch, useAuth } from '../contexts/AuthContext';
  * 서버 답을 받기 전에는 `loaded=false` — 카드는 그동안 그리지 않는다(닫은 카드가 잠깐 번쩍이지 않게).
  * 서버가 실패하면 카드를 보인다(닫기만 안 남는다 — 권유가 사라지는 쪽보다 종전 동작이 안전).
  */
-export type DismissKey = 'signup_survey' | 'onboarding_call' | 'support_app_qr' | 'ios_widget_guide';
+export type DismissKey = 'signup_survey' | 'onboarding_call' | 'support_app_qr' | 'ios_widget_guide' | 'arrival_bg_notice';
 type Entry = { count: number; last_at: string | null };
 type Rule = 'snooze' | 'fold';
 

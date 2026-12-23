@@ -1,3 +1,11 @@
+### 나중에 — 새 앱 버전 올리기(도착 확인) · 다음 운영 배포 뒤 · 그때 할 일 (방 842f77ae · 2026-12-23)
+- Irene: 직접 할 일 카드(Codemagic 두 빌드 → 스토어 제출 때 개인정보 신고 확인)
+- 그 뒤 방: iOS 컴파일·실기기 확인 → 처리방침 문장(설계 §9) → 스토어에 나간 뒤 운영 env `ARRIVAL_BG_RELEASED=1`
+
+- ✅ [Opus]+[Fable 설계·완료 검증 PASS] 폰이 뒤에서 하는 사무실 도착 확인 2/2 (방 842f77ae · 2026-12-23 · D81) — [검증함] 실HTTP 81 · 에뮬레이터 · health 110 · 가드 0 · tenant 0 · 빌드 0 · 운영 반영: 다음 배포 때
+  위젯 없는 아이폰(BGAppRefresh)·안드로이드(WorkManager 15분·와이파이) · 열쇠 `widget_tokens.purpose` · 문 `POST /api/widget/presence` · 새 앱 빌드로만 감
+  확인 못 함: iOS 컴파일(이 서버 불가)·실기기 횟수·배터리. 버전 파일 3개(1.70.36)는 안 넣음
+
 ### 답 기다림: AI 테스트 묶음(도움말 글) 문제 1개를 고칠 일로 넣을까 (방 fa580116 · 2026-12-23 · [Opus] · 확인만, 코드 변경 0)
 - 통과 3 · 문제 1: `/features` 의 Q sales 카드 위 작은 이름표가 «q calendar»(FeaturesPage.tsx:149 가 sale 을 안 가름 · 운영도 같음) · 같은 화면 Q mail 카드에 개발 용어 `mail_from_name / mail_reply_to` 남음
 - 권고 = 고치기. 답이 오면 이 방에서 고치지 말고 /api/rooms 대기열에(planq) 한 건

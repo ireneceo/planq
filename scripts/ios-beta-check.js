@@ -79,6 +79,8 @@ if (fs.existsSync(ICON) && fs.statSync(ICON).size === 110522) {
 //   cap-link-domains.js 가 App.entitlements 를 다시 쓰므로 그 회귀를 여기서 잡는다.
 for (const f of checkShareExtension()) fail.push(f);
 for (const f of checkMinIos()) fail.push(f);
+// 뒤에서 하는 사무실 도착 확인 — 등록·예약·와이파이 조건·위치 안 읽음
+for (const f of require('./native-presence-check').run().bad) fail.push(f);
 
 // 최소 iOS — Codemagic 의 Xcode(27.x)는 15.0 미만 타깃을 거절한다(2026-12-13 아카이브 실패 65).
 //   우리 타깃(App·공유 확장·위젯)과 Podfile(platform + Pods 강제 올림) 셋을 같이 본다.

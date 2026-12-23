@@ -3,6 +3,7 @@
 //   POST   /api/widget/token    보통 로그인(JWT) — 앱이 로그인한 채로 위젯 열쇠를 받는다(직원 멤버만)
 //   DELETE /api/widget/token    보통 로그인(JWT) — 로그아웃·계정 전환 직전 그 기기 열쇠 회수
 //   GET    /api/widget/summary  **위젯 열쇠**(Bearer planq_wgt_…) — 오늘 요약 하나만
+//   POST   /api/widget/presence **확인 열쇠**(Bearer planq_prs_…) — 폰이 뒤에서 «사무실 네트워크인가» 를 묻는 문. 업무 내용 0 (2026-12-23 · docs/ATTENDANCE_ARRIVAL_DESIGN.md §9)
 //
 //   ★ 위젯 열쇠는 이 파일의 summary 하나만 받는다. req.user 를 만들지 않는다(req.widget 만) — 다른 라우터가
 //     이 열쇠로 열리는 길이 생기지 않게. 반대로 JWT·MCP 열쇠로는 summary 가 열리지 않는다(접두어 planq_wgt_ 만).
@@ -27,19 +28,21 @@ const { dateStrInTz, mondayOfDateStr, addDaysStr, tzOffsetOf } = require('../uti
 const ITEM_CAP = 5;
 const SCAN_CAP = 500;
 const issueLimiter = perUserLimiter('widget-token', { windowMs: 60 * 1000, max: 10 });
+const presenceIssueLimiter = perUserLimiter('presence-token', { windowMs: 60 * 1000, max: 10 });
+const issueLimit = (req, res, next) => (req.body?.purpose === 'presence' ? presenceIssueLimiter : issueLimiter)(req, res, next);
 
-// POST /api/widget/token { business_id, device_id }
-router.post('/token', authenticateToken, issueLimiter, async (req, res, next) => {
+// POST /api/widget/token { business_id, device_id, purpose?: 'widget'|'presence' }
+router.post('/token', authenticateToken, issueLimit, async (req, res, next) => {
   try {
     // 대리 로그인(관리자가 남의 계정으로 30분 들어온 것)으로는 30일 열쇠를 만들 수 없다 — 기록상 본인이 만든 열쇠로 보이게 된다(Fable 완료 검증 차단 1)
     if (req.user.impersonator) return errorResponse(res, 'impersonation_forbidden', 403);
     const r = await widgetTokens.issue({
-      userId: req.user.id, businessId: req.body?.business_id, deviceId: req.body?.device_id,
+      userId: req.user.id, businessId: req.body?.business_id, deviceId: req.body?.device_id, purpose: req.body?.purpose || 'widget',
     });
     if (!r.ok) return errorResponse(res, r.message, r.status);
     require('../services/auditService').logAudit(req, {
       action: 'widget_token.create', targetType: 'widget_token', targetId: r.id, businessId: r.business.id,
-      newValue: { expires_at: new Date(r.expires_at).toISOString() },
+      newValue: { purpose: req.body?.purpose || 'widget', expires_at: new Date(r.expires_at).toISOString() },
     });
     res.set('Cache-Control', 'no-store');
     // token 은 여기서만 — 다시 볼 수 없다
@@ -68,7 +71,7 @@ router.get('/used', authenticateToken, async (req, res, next) => {
     if (!(await require('../services/userDismissals').isMember(req.user.id, businessId))) return errorResponse(res, 'forbidden', 403);
     const { WidgetToken } = require('../models');
     const { Op } = require('sequelize');
-    const used = await WidgetToken.count({ where: { user_id: req.user.id, last_used_at: { [Op.ne]: null } } });
+    const used = await WidgetToken.count({ where: { user_id: req.user.id, purpose: 'widget', last_used_at: { [Op.ne]: null } } });
     const { office } = await require('../services/attendanceOffice').todayView(businessId, req.user.id);
     return successResponse(res, { used: used > 0, arrival: !!office.arrival });
   } catch (err) { return next(err); }
@@ -181,6 +184,43 @@ router.get('/summary', widgetAuth, summaryLimiter, async (req, res, next) => {
       links: { new_task: '/tasks?create=1', todo: '/inbox', tasks: '/tasks', calendar: '/calendar' },
     });
   } catch (err) { next(err); }
+});
+
+// POST /api/widget/presence — 폰이 뒤에서 하는 사무실 도착 확인. 본문·쿼리를 읽지 않는다(범위는 열쇠 것).
+//   하는 일은 위젯 신호와 같은 하나(본인에게 하루 한 번 «도착하셨나요?») — 출근은 찍지 않는다. 응답은 «언제 다시 물을지» 뿐.
+async function presenceAuth(req, res, next) {
+  try {
+    const w = await widgetTokens.authenticate(req.headers.authorization, 'presence');
+    if (!w) return errorResponse(res, 'presence_token_invalid', 401);
+    req.widget = w;
+    return next();
+  } catch (err) { return next(err); }
+}
+const presenceLimiter = rateLimit({
+  windowMs: 10 * 60 * 1000,
+  max: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  keyGenerator: (req) => `presence-${req.widget.tokenId}`,
+  message: { success: false, message: 'rate_limited' },
+});
+router.post('/presence', presenceAuth, presenceLimiter, async (req, res, next) => {
+  try {
+    res.set('Cache-Control', 'no-store');
+    const { userId, businessId, tokenId } = req.widget;
+    const r = await require('../services/attendanceArrival').onPresenceSignal({
+      businessId, userId, ip: require('../services/attendanceOffice').requestIp(req),
+    });
+    if (!r.enabled) {
+      await widgetTokens.revokeToken(tokenId, 'arrival_off');
+      // 접속 주소를 남기지 않게 req 를 넘기지 않는다(logAudit 은 IP 를 적는다)
+      await require('../services/auditService').writeAudit({
+        userId, businessId, action: 'widget_token.revoke', targetType: 'widget_token', targetId: tokenId, newValue: { purpose: 'presence', reason: 'arrival_off' },
+      }).catch(() => null);
+      return successResponse(res, { enabled: false });
+    }
+    return successResponse(res, { enabled: true, next_after_sec: r.next_after_sec });
+  } catch (err) { return next(err); }
 });
 
 module.exports = router;

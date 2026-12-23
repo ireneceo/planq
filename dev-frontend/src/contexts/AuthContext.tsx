@@ -5,7 +5,7 @@ import { purgeRecentOf } from '../stores/recentVisits';
 import React, { createContext, useContext, useState, useEffect, useRef, useCallback } from 'react';
 import type { ReactNode } from 'react';
 import i18n from '../i18n';
-import { detectClientKind, nativePlatform } from '../services/native';
+import { detectClientKind, isNativeApp } from '../services/native';
 import { setDatePrefs, type DateFormatPref, type TimeFormatPref, type WeekStartPref } from '../utils/dateFormat';
 import { clearPageCache } from '../lib/pageCache';
 import { getPinnedWorkspace, clearPinnedWorkspace, getPinKind, getTabPinnedWorkspace, clearTabPin } from '../utils/popout';
@@ -821,18 +821,19 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     }, 14 * 60 * 1000);
   }, []);
 
-  // 아이폰 위젯 열쇠 맞추기 — 사람·워크스페이스·역할이 바뀔 때 + 앱이 앞으로 올 때(하루 지났으면 새로).
-  //   user=null(로그아웃·refresh 401 강제 로그아웃)이면 키체인을 비운다(Fable 필수 2). 아이폰 앱이 아니면 아무것도 안 한다.
+  // 아이폰 위젯 열쇠 · 폰의 사무실 도착 확인 열쇠(아이폰·안드로이드) 맞추기 — 사람·워크스페이스·역할이 바뀔 때 + 앱이 앞으로 올 때(하루 지났으면 새로).
+  //   user=null(로그아웃·refresh 401 강제 로그아웃)이면 키체인을 비운다(Fable 필수 2). 앱이 아니면 아무것도 안 한다.
   const widgetUid = user?.id ?? null;
   const widgetBid = user?.business_id ?? null;
   const widgetRole = user?.business_role ?? null;
   useEffect(() => {
-    if (nativePlatform() !== 'ios') return;
+    if (!isNativeApp()) return;
     // ★ 세션 복원 전에는 user 가 아직 null 이다 — 그때 돌면 켤 때마다 키체인·캐시를 지운다(Fable 완료 검증 차단 2)
     if (isLoading) return;
     const who = widgetUid ? { id: widgetUid, business_id: widgetBid, business_role: widgetRole } : null;
     const run = () => {
       import('../services/nativeWidget').then(({ syncWidgetCredential }) => syncWidgetCredential(who, getAccessToken())).catch(() => {});
+      import('../services/nativePresence').then(({ syncPresence }) => syncPresence(who, getAccessToken())).catch(() => {});
     };
     run();
     const onVis = () => { if (document.visibilityState === 'visible') run(); };
@@ -1068,6 +1069,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       let remaining: number[] = [];
       // 아이폰 위젯 열쇠 — 옛 JWT 가 살아 있을 때 서버에서 끊고 키체인을 비운다(docs/IOS_WIDGET_DESIGN.md 필수 2 · 아이폰 앱만)
       try { const { revokeWidgetOnServer } = await import('../services/nativeWidget'); await revokeWidgetOnServer(getAccessToken()); } catch { /* noop */ }
+      try { await (await import('../services/nativePresence')).revokePresenceOnServer(getAccessToken()); } catch { /* noop */ }
       try {
         const { currentPushTarget } = await import('../services/push');
         const target = await currentPushTarget();

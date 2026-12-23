@@ -76,6 +76,15 @@
 			</array>
 		</dict>
 	</array>
+	<!-- 뒤에서 하는 사무실 도착 확인 — id 는 PresenceCheck.swift taskId 와 같아야 한다(docs/ATTENDANCE_ARRIVAL_DESIGN.md §9) -->
+	<key>BGTaskSchedulerPermittedIdentifiers</key>
+	<array>
+		<string>app.planq.presence</string>
+	</array>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>fetch</string>
+	</array>
 	<!-- 표준 HTTPS/TLS 만 사용 — 업로드마다 뜨는 수출규정 문답 생략 (App Store Connect) -->
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>

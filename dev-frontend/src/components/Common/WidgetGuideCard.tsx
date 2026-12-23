@@ -9,6 +9,7 @@ import { apiFetch, useAuth } from '../../contexts/AuthContext';
 import { useAccountDismiss } from '../../hooks/useAccountDismiss';
 import { hasIosWidget } from '../../services/nativeWidget';
 import ActionButton from './ActionButton';
+import { Card, Desc, Row, Title } from './GuideCardShell';
 
 export default function WidgetGuideCard() {
   const { t } = useTranslation('common');
@@ -52,11 +53,4 @@ export default function WidgetGuideCard() {
   );
 }
 
-const Card = styled.section`
-  margin: 10px 12px; padding: 12px 14px; background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 12px;
-  body[data-keyboard-up='1'] & { display: none; }
-`;
-const Title = styled.div`font-size: 0.8125rem; font-weight: 700; color: #0F172A;`;
-const Desc = styled.div`margin-top: 4px; font-size: 0.75rem; color: #64748B; line-height: 1.5;`;
 const Steps = styled.ol`margin: 10px 0 0; padding-left: 20px; font-size: 0.8125rem; color: #334155; line-height: 1.7;`;
-const Row = styled.div`display: flex; gap: 8px; justify-content: flex-end; margin-top: 10px; @media (max-width: 480px) { button { min-height: 44px; } }`;

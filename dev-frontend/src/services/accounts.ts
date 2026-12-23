@@ -82,6 +82,7 @@ export async function switchAccount(userId: number, opts: { next?: string } = {}
   try {
     const [{ revokeWidgetOnServer }, { getAccessToken }] = await Promise.all([import('./nativeWidget'), import('../contexts/AuthContext')]);
     await revokeWidgetOnServer(getAccessToken());
+    await (await import('./nativePresence')).revokePresenceOnServer(getAccessToken());   // 폰이 뒤에서 하는 도착 확인도 같이 끈다(앱만)
   } catch { /* noop */ }
   let r: Response;
   try {

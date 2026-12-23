@@ -69,6 +69,34 @@
 - ko: «워크스페이스가 사무실 도착 알림을 켠 경우, 출근 전 앱·위젯이 접속한 인터넷 주소를 등록된 사무실 주소와 비교해 출근 알림을 보내는 데 씁니다. 비교한 주소는 근태 기록에 저장하지 않으며 위치 정보(GPS)는 수집하지 않습니다.»
 - en: "If your workspace turns on office arrival alerts, we compare the internet address your app or widget connects from with the registered office address to send you a clock-in alert before you clock in. We do not store that address in attendance records and do not collect GPS location."
 
-## 8. 다음 앱 버전 — 위젯 없이 뒤에서 확인 (§5 보완 2)
-- 할 일: Fable 설계(신호원 추가) → 안드로이드 WorkManager 주기 작업 · iOS 백그라운드 새로고침이 위젯 열쇠와 같은 좁은 열쇠로 요약을 부름 → 실기기에서 하루 횟수 측정 → 앱 새 빌드·심사.
-- 안드로이드에는 아직 위젯 열쇠 저장이 없다(iOS 키체인만) — 열쇠 보관부터 설계.
+## 8. 다음 앱 버전 — 위젯 없이 뒤에서 확인 (§5 보완 2) → §9 에서 만듦 (2026-12-23)
+
+## 9. 폰이 뒤에서 하는 확인 — 단계 2/2 (2026-12-23 · Fable 설계 DESIGN-FIX → 구현)
+
+**뜻은 위젯 신호와 같다** — «기기가 사무실에 있다» → 하루 한 번 묻는 알림. 출근·퇴근은 찍지 않는다. 판정·선점은 `attendanceArrival.onWidgetSignal` 한 벌.
+
+| 무엇 | 결정 |
+|---|---|
+| 문 | `POST /api/widget/presence` — 본문·쿼리를 읽지 않음. 응답 `{enabled, next_after_sec}` 뿐(업무 내용 0). 열쇠당 10분 10회 |
+| 열쇠 | `widget_tokens.purpose` 로 나눔 — `planq_prs_`(presence)는 이 문만, `planq_wgt_`(widget)는 요약만. 회전은 같은 종류끼리, 로그아웃·일괄 회수는 둘 다 |
+| 누구 | `attendanceArrival.enabledFor` — 근태 켜짐 · 도착 알림 켜짐 · 예외 아님 · «출근·퇴근 확인 묻기» 켬 · 출퇴근 기록 대상. 아니면 발급 409, 이미 있으면 `enabled:false` + 회수. **폰만**(태블릿은 사무실에 두고 다닌다) |
+| 횟수 | 서버가 다음 확인까지의 초를 준다: 시간 전 = 창 시작까지 · 묻는 중 = 15분(창 시작 4시간 뒤부터 1시간) · 미룸 = 끝까지 · 오늘 끝난 일(출근·알림 보냄·휴일·휴가·«오늘은 안 해요»·시간 지남) = 다음 근무일 창 시작. 15분~72시간으로 자름. 폰 쪽 하루 최대 30번 |
+| 안드로이드 | `PresenceWorker` — WorkManager 15분 주기 + 와이파이(UNMETERED)일 때만. 열쇠는 AndroidKeyStore AES-GCM 으로 싸서 `PresenceStore`. 못 풀면 지운다(평문 없음). 앱을 보고 있으면 건너뜀 |
+| 아이폰 | `PresenceCheck.swift` — BGAppRefreshTask(`app.planq.presence`). 위젯이 있어도 같이 돈다(서버 5분 간격 + 하루 한 번 선점이 겹침을 없앰). 키체인 account `presence` |
+| 화면 | `services/nativePresence.ts` — 로그인·앱 복귀 때 맞춤(하루 지나면 다시), 로그아웃·계정 전환 때 끔. 이 폰에서 켜지면 `ArrivalCheckNotice` 1회 안내 |
+| 관리자 문구 | 스위치 `ARRIVAL_BG_RELEASED=1`(운영 env, 기본 꺼짐) — 앱이 스토어에 나간 뒤 켠다. 꺼져 있으면 «위젯을 놓은 아이폰만» 문구 그대로 |
+
+알려진 틈: 사무실에 두고 간 폰 · 집과 사무실이 같은 주소 · VPN · 종량제로 표시된 회사 와이파이(안드로이드에서 안 잡힘) · 아이패드 **위젯** 신호는 1단계 그대로.
+
+처리방침 §7 초안에 더할 문장(게시는 Irene):
+- ko: «이 비교에는 화면을 켜지 않았을 때 PlanQ 앱이 근무 시간대에 주기적으로 하는 확인이 포함됩니다.»
+- en: "This includes periodic checks the PlanQ app makes during work hours while you are not using it."
+
+스토어 신고에서 확인할 것(제출 때 Irene · 답은 모름): Play Data safety 의 «대략적 위치» · App Store 의 «Coarse Location» 에 «접속 주소로 사무실 여부 판정» 이 드는지 · Play 에서 WorkManager 가 더하는 일반 권한에 선언이 필요한지.
+
+실기기에서만 아는 것: 하루 실제 확인 횟수(안드로이드 절전·제조사, iOS 재량) · 강제 종료 뒤 · 와이파이에 붙은 뒤 늦는 정도 · 배터리 · iOS 심사가 `fetch` 를 받는지. **재기 전에는 «잠긴 폰에서도 된다» 고 약속하는 문구를 켜지 않는다.**
+
+**완료 검증 (2026-12-23 · Fable PASS · 차단 0)** — 실HTTP 25/25(격리·본문 조작·만료·회수·감사 기록에 주소 없음). 남긴 비차단:
+본인이 «묻기» 를 꺼도 폰의 열쇠는 다음 확인이나 24시간 재발급 때 지워진다(서버는 바로 끊고 알림도 안 보냄) · 키스토어가 잠깐 실패해도 열쇠를 지운다(앱을 열면 다시 받음 — 실기기에서 재부팅 직후 빈도를 볼 것) · 출시 빌드 허용 주소에 dev.planq.kr 포함(실해 없음).
+
+**앱을 낼 때 순서** — ① 이 서버 코드가 운영에 먼저 나간다(없으면 새 앱이 열쇠를 못 받을 뿐, 고장은 없음) ② Codemagic 첫 빌드가 iOS 컴파일을 증명한다 ③ 처리방침 문장 게시 + 스토어 신고 확인 ④ 스토어에 나간 뒤 운영 env `ARRIVAL_BG_RELEASED=1`(안 켜면 관리자 화면이 «위젯을 놓은 아이폰만» 이라고 계속 말한다).

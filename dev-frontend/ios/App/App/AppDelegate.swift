@@ -9,6 +9,8 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
 
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
         hideWebFormAccessoryBar()
+        // 뒤에서 하는 사무실 도착 확인 — 등록은 여기서 한 번만(PresenceCheck.swift)
+        PresenceCheck.register(isPhone: UIDevice.current.userInterfaceIdiom == .phone)
         return true
     }
 
@@ -43,6 +45,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     func applicationDidEnterBackground(_ application: UIApplication) {
         // Use this method to release shared resources, save user data, invalidate timers, and store enough application state information to restore your application to its current state in case it is terminated later.
         // If your application supports background execution, this method is called instead of applicationWillTerminate: when the user quits.
+        PresenceCheck.schedule()
     }
 
     func applicationWillEnterForeground(_ application: UIApplication) {
@@ -144,5 +147,6 @@ class PlanqBridgeViewController: CAPBridgeViewController {
         bridge?.registerPluginInstance(PlanqAuthSessionPlugin())
         bridge?.registerPluginInstance(ShareReceivePlugin())   // 공유 받기(#434 ② iOS) — ShareReceivePlugin.swift
         bridge?.registerPluginInstance(WidgetBridgePlugin())   // 아이폰 위젯 열쇠(2026-12-08) — WidgetBridgePlugin.swift
+        bridge?.registerPluginInstance(PresenceCheckPlugin())  // 뒤에서 하는 사무실 도착 확인(2026-12-23) — PresenceCheck.swift
     }
 }

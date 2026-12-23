@@ -3,6 +3,7 @@
 //   ws 6 시험 계정(owner·member·member2). 잠깐 바꿨다 되돌리는 것: ws 6 의 시간대·근무시간·사무실 확인 설정 · 시험 사무실 주소 1건 ·
 //   member2 의 오늘 근태·활동·근태 알림(오늘 기록이 없는 시험 멤버만 고른다) · member2 의 근태 설정 두 칸.
 //   접속 주소는 X-Forwarded-For 로 흉내 낸다(서버 trust proxy 1). 사용: node scripts/check-attendance-arrival.js
+//   SIGNAL=presence 를 주면 첫 실제 신호를 위젯 대신 «뒤에서 하는 확인»(POST /presence)으로 보낸다 — 서버가 사람마다 5분에 한 번만 봐서 한 번에 하나만 잰다.
 require('dotenv').config({ quiet: true });
 const crypto = require('crypto');
 const { Op } = require('sequelize');
@@ -50,6 +51,8 @@ function daytimeZone() {
     if (!(await M.AttendanceDay.count({ where: { business_id: WS, user_id: c.id, work_date: zoneToday } }))) { m2 = c; console.log(`시험 계정 ${as} · ${zone} ${zoneToday}`); break; }
   }
   if (!m2) { console.error('시험 계정 모두 오늘 기록이 있다 — 지우지 않고 멈춘다'); process.exit(2); }
+  // 5분 안에 다시 돌리면 서버의 신호 간격·발급 한도에 걸려 헛빨강이 난다 — 재지 않고 멈춘다
+  if (await M.WidgetToken.count({ where: { user_id: m2.id, device_id: { [Op.like]: 'chk%' }, created_at: { [Op.gte]: new Date(Date.now() - 5 * 60000) } } })) { console.error('미측정 — 5분 안에 이미 돌렸다. 5분 뒤 다시'); process.exit(2); }
   const biz = await M.Business.findByPk(WS);
   const saved = {}; ['timezone', 'work_hours', 'attendance_office_mode', 'attendance_office_scope', 'attendance_office_enabled_at', 'attendance_office_arrival', 'attendance_office_arrival_at'].forEach((k) => { saved[k] = biz.get(k); });
   const u2 = await M.User.findByPk(m2.id); const savedU = { attendance_prompt_on: u2.attendance_prompt_on, attendance_auto_office: u2.attendance_auto_office };
@@ -93,10 +96,16 @@ function daytimeZone() {
     const tk = await api(m2.tok, 'POST', '/api/widget/token', { business_id: WS, device_id: device });
     const sum = (ip) => api(tk.d.token, 'GET', '/api/widget/summary', null, ip);
     // 서버는 사람마다 5분에 한 번만 신호를 본다 — 5분 안에 다시 돌리면 이 줄이 FAIL 로 보인다(pm2 restart 뒤 다시)
-    const s0 = await sum(IN); await sleep(1500);
+    const viaPresence = process.env.SIGNAL === 'presence';
+    if (viaPresence) {   // 위젯을 먼저 부르면 서버의 5분 간격을 써 버린다 — 확인이 먼저다
+      const k = await api(m2.tok, 'POST', '/api/widget/token', { business_id: WS, device_id: device, purpose: 'presence' });
+      const p = await api(k.d.token, 'POST', '/api/widget/presence', null, IN); check('실제 확인 호출 200', p.s === 200 && p.d.next_after_sec >= 900, p.text);
+    }
+    const s0 = await sum(IN);
+    await sleep(1500);
     const viaHttp = await notes('attendance_arrival');
     const pushed = await M.PushLog.count({ where: { user_id: m2.id, created_at: { [Op.gte]: t0 } } });
-    check('실제 위젯 호출 → 알림 1건', s0.s === 200 && viaHttp.length === 1, `종 ${viaHttp.length} · 기기 발송 기록 ${pushed}`);
+    check(`실제 ${viaPresence ? '확인' : '위젯'} 호출 → 알림 1건`, s0.s === 200 && viaHttp.length === 1, `종 ${viaHttp.length} · 기기 발송 기록 ${pushed}`);
     await wipeDay();
     check('대조: 밖 주소', (await svc(OUT)) === 'not_office');
     await setBiz({ attendance_office_arrival: false }); check('대조: 도착 꺼짐', (await svc(IN)) === 'not_office');
@@ -122,6 +131,86 @@ function daytimeZone() {
     check('위젯으로 출근 기록 0', (await M.AttendanceDay.count({ where: mine() })) === 0);
     const s1 = await sum(IN);
     check('위젯 응답 모양 그대로', s1.s === 200 && JSON.stringify(Object.keys(s0.d)) === JSON.stringify(Object.keys(s1.d)));
+
+    // ── D 폰이 뒤에서 하는 확인(위젯 없이 · §9) — 열쇠 격리·회전·회수·다음 확인 시각
+    {
+      const issue = (tok, b) => api(tok, 'POST', '/api/widget/token', { business_id: WS, device_id: device, ...b });
+      const ping = (k, ip = OUT) => api(k, 'POST', '/api/widget/presence', null, ip);
+      const live = (purpose) => M.WidgetToken.count({ where: { user_id: m2.id, device_id: device, purpose, revoked_at: null } });
+      await M.WidgetToken.update({ last_used_at: null }, { where: { user_id: m2.id, purpose: 'widget' } });
+      await wipeDay();
+      const p1 = await issue(m2.tok, { purpose: 'presence' });
+      check('확인 열쇠 발급', p1.s === 201 && /^planq_prs_/.test(p1.d.token), p1.msg);
+      check('확인 열쇠를 받아도 위젯 열쇠는 산다', (await live('widget')) === 1 && (await sum(OUT)).s === 200);
+      await M.WidgetToken.update({ last_used_at: null }, { where: { user_id: m2.id, purpose: 'widget' } });
+      const w2 = await issue(m2.tok, {});
+      check('위젯 열쇠를 다시 받아도 확인 열쇠는 산다', w2.s === 201 && (await live('presence')) === 1 && (await live('widget')) === 1);
+      const p2 = await issue(m2.tok, { purpose: 'presence' });
+      check('같은 종류는 옛 것이 끊긴다', (await ping(p1.d.token)).s === 401 && (await live('presence')) === 1);
+      const ok = await ping(p2.d.token);
+      check('확인 → 200 · 칸 둘뿐', ok.s === 200 && JSON.stringify(Object.keys(ok.d).sort()) === '["enabled","next_after_sec"]' && ok.d.enabled === true, ok.text);
+      await sleep(300);
+      check('확인을 써도 «위젯 쓴 적» 아님', (await api(m2.tok, 'GET', `/api/widget/used?business_id=${WS}`)).d.used === false);
+      check('격리: 확인 열쇠로 요약 401', (await api(p2.d.token, 'GET', '/api/widget/summary')).s === 401);
+      check('격리: 위젯 열쇠·JWT 로 확인 401', (await ping(w2.d.token)).s === 401 && (await ping(m2.tok)).s === 401);
+      const others = await Promise.all([api(p2.d.token, 'GET', `/api/tasks/my-week?business_id=${WS}`), api(p2.d.token, 'GET', `/api/attendance/today?business_id=${WS}`), api(p2.d.token, 'POST', '/api/widget/token', { business_id: WS, device_id: device })]);
+      check('격리: 확인 열쇠로 다른 문 401', others.every((x) => x.s === 401), others.map((x) => x.s).join(','));
+      check('모르는 종류·배열 값 거절', (await issue(m2.tok, { purpose: 'admin' })).s === 400 && (await issue(m2.tok, { purpose: ['presence'] })).s === 400);
+
+      // 대상이 아니면 열쇠가 없다
+      const denied = async (n, set, undo) => { await set(); const r = await issue(m2.tok, { purpose: 'presence' }); await undo(); check(`발급 거절 409: ${n}`, r.s === 409 && r.msg === 'arrival_off', `${r.s} ${r.msg}`); };
+      await denied('도착 꺼짐', () => setBiz({ attendance_office_arrival: false }), () => setBiz({ attendance_office_arrival: true }));
+      await denied('«묻기» 끔', () => setU({ attendance_prompt_on: false }), () => setU({ attendance_prompt_on: true }));
+      await denied('예외 멤버', () => bm.update({ attendance_office_exempt: true }), () => bm.update({ attendance_office_exempt: false }));
+      await denied('«출퇴근 안 함»', () => bm.update({ attendance_tracked: false }), () => bm.update({ attendance_tracked: tr }));
+
+      // 다음 확인 시각 — 창은 기본 07~20시
+      const P = require('../services/attendancePrompt'); const tz = await P.tzOf(WS);
+      const win = await P.workWindow({ businessId: WS, userId: m2.id, workDate, tz });
+      const { addDaysStr } = require('../utils/datetime');
+      let nextStart = null; for (let i = 1; i <= 7 && !nextStart; i += 1) { const w = await P.workWindow({ businessId: WS, userId: m2.id, workDate: addDaysStr(workDate, i), tz }); if (w) [nextStart] = w; }
+      const H = 3600000; const after = (now) => arr.nextAfterSec({ businessId: WS, userId: m2.id, now });
+      const toNext = (now) => Math.min(259200, Math.ceil((nextStart - now) / 1000));
+      const near = (x, y) => Math.abs(x - y) <= 2;
+      const at = (h) => new Date(win[0].getTime() + h * H);
+      check('시간 전 → 창 시작까지', near(await after(at(-2)), 7200), String(await after(at(-2))));
+      check('묻는 중 처음 4시간 → 15분', (await after(at(1))) === 900);
+      check('그 뒤 → 1시간', (await after(at(6))) === 3600);
+      const lateT = new Date(win[1].getTime() - 600000);
+      check('창 끝을 넘기면 다음 근무일', near(await after(lateT), toNext(lateT)));
+      const over = new Date(win[1].getTime() + 600000);
+      check('시간 지남 → 다음 근무일', near(await after(over), toNext(over)));
+      await api(m2.tok, 'POST', '/api/attendance/prompt-answer', { business_id: WS, answer: 'later' });
+      const nowS = new Date(); const sn = await after(nowS); check('미룸 → 미룸 끝까지', sn > 3500 && sn <= 3600, String(sn));
+      await api(m2.tok, 'POST', '/api/attendance/prompt-answer', { business_id: WS, answer: 'not_today' });
+      check('«오늘은 안 해요» → 다음 근무일', near(await after(nowS), toNext(nowS)));
+      await api(m2.tok, 'POST', '/api/attendance/prompt-answer', { business_id: WS, answer: 'ask_again' });
+      const pres = (ip) => { arr._lastSignal.clear(); return arr.onPresenceSignal({ businessId: WS, userId: m2.id, ip }); };
+      const o = await pres(OUT); check('밖 → 알림 0', o.reason === 'not_office' && (await notes('attendance_arrival')).length === 0);
+      const mix = await Promise.all([pres(IN), svc(IN), pres(IN)]);
+      await sleep(800);
+      check('확인·위젯 신호가 섞여도 하루 알림 1건', (await notes('attendance_arrival')).length === 1, mix.map((x) => x.reason || x).join(','));
+      const done = await pres(IN); check('알린 뒤 → 다음 근무일', done.reason === 'already' && near(done.next_after_sec, toNext(new Date())), String(done.next_after_sec));
+      check('확인으로 출근 기록 0', (await M.AttendanceDay.count({ where: mine() })) === 0);
+
+      // 꺼지면 열쇠도 끊긴다 · 한도 · 로그아웃·일괄 회수
+      await setBiz({ attendance_office_arrival: false });
+      const off = await ping(p2.d.token); const off2 = await ping(p2.d.token); await setBiz({ attendance_office_arrival: true });
+      check('도착을 끄면 enabled:false + 열쇠 끊김', off.s === 200 && JSON.stringify(off.d) === '{"enabled":false}' && off2.s === 401);
+      const au = await M.AuditLog.findOne({ where: { user_id: m2.id, action: 'widget_token.revoke' }, order: [['id', 'DESC']] });
+      check('끊은 기록 남음 · 주소 없음', !!au && /arrival_off/.test(JSON.stringify(au.new_value)) && !JSON.stringify(au).includes('52.95.'));
+      check('위젯 열쇠는 그대로', (await live('widget')) === 1);
+      const p3 = await issue(m2.tok, { purpose: 'presence' });
+      const burst = []; for (let i = 0; i < 11; i += 1) burst.push((await ping(p3.d.token)).s);
+      check('10분에 10번 넘으면 429', burst.slice(0, 10).every((x) => x === 200) && burst[10] === 429, burst.join(','));
+      await api(m2.tok, 'DELETE', '/api/widget/token', { device_id: device });
+      check('로그아웃 회수 = 둘 다', (await live('widget')) + (await live('presence')) === 0);
+      await issue(m2.tok, {}); await issue(m2.tok, { purpose: 'presence' });
+      // 사람 단위 회수 — 시험 계정의 다른 기기 열쇠도 끊긴다(앱이 다음에 다시 받는다)
+      await require('../services/widgetTokens').revokeForUser(m2.id, 'admin');
+      check('사람 단위 회수 = 둘 다', (await live('widget')) + (await live('presence')) === 0);
+      const again = await issue(m2.tok, {}); tk.d.token = again.d.token; await sum(OUT);
+    }
 
     // ── 보이는 화면
     const today = (q, ip = IN) => api(m2.tok, 'GET', `/api/attendance/today?business_id=${WS}${q}`, null, ip);

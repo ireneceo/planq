@@ -8,6 +8,8 @@ paths:
   - "dev-frontend/public/**"
   - "scripts/cap-offline-fallback.js"
   - "scripts/*-beta-check.js"
+  - "dev-frontend/src/services/nativePresence.ts"
+  - "dev-frontend/src/services/nativeWidget.ts"
 ---
 
 <!-- CLAUDE.md 에서 옮긴 규칙 (2026-10-23). 이 경로의 파일을 읽거나 고칠 때 자동으로 실린다. 문장은 옮기기만 했다. -->
@@ -60,3 +62,12 @@ Capacitor 가 `errorPath`(번들 안 로컬 파일)로 갈아끼우기 때문이
 - 새 확장 타깃은 `scripts/ios-beta-check.js` 의 `EXTS` 에 한 줄(버전·App Group 짝 · 위젯 문구 ko/en 키 짝).
 - 앱 번들 안의 것(위젯·플러그인)은 **새 TestFlight 빌드**로만 간다. 서버·화면 코드는 웹 배포로. Apple 에 App ID `app.planq.Widget`(App Group) 이 없으면 Codemagic 서명 단계에서 iOS 빌드 전체가 깨진다.
 - **앱 최소 iOS 는 15.0** (2026-12-13) — Codemagic 의 Xcode 27.x 가 15.0 미만 타깃을 거절해 첫 위젯 빌드가 «아카이브 (IPA)» 에서 실패(65)했다. 앱·공유 확장 15.0 · 위젯 16.0 · Podfile `platform :ios, '15.0'` + post_install 이 Pods 타깃(Capacitor 플러그인 podspec 은 14.0)을 15.0 으로 올린다. `ios-beta-check.js` 가 셋을 같이 본다.
+
+## 폰이 뒤에서 하는 사무실 도착 확인 — 확인 열쇠는 presence 하나만 연다 (2026-12-23 · `docs/ATTENDANCE_ARRIVAL_DESIGN.md` §9 · Fable DESIGN-FIX)
+
+- 열쇠는 종류(`widget_tokens.purpose`)로 나뉜다: **위젯 열쇠 = `GET /summary` 하나 · 확인 열쇠 = `POST /presence` 하나.** 발급·회전·조회 where 에 `purpose` 를 빼면 확인 열쇠를 받는 순간 위젯이 로그아웃된다.
+- 안드로이드(`PresenceStore`·`PresenceWorker`·`PresenceCheckPlugin.java`)와 아이폰(`PresenceCheck.swift`)은 플러그인 이름 `PresenceCheck` · 메서드 `getInfo/configure/clear` 가 같다 — 한쪽만 고치지 않는다. 열쇠를 JS 로 돌려주는 메서드를 만들지 않는다.
+- **위치·와이파이 이름·정확 알람·배터리 최적화 예외를 쓰지 않는다**(D79) · 폰이 스스로 알림을 띄우지 않는다(서버 `notify` 한 곳) · 태블릿은 돌리지 않는다 · 언제 다시 확인할지는 서버 `next_after_sec` 만 따른다.
+- iOS 작업 등록은 `didFinishLaunching` 안 **한 번만**(두 번이면 앱이 죽는다) · id 는 Info.plist 와 같아야 한다. 정적 검사 `node scripts/native-presence-check.js`(두 beta-check 가 부름).
+- 앱 번들 안의 것이라 **새 앱 빌드로만** 간다. 관리자 문구는 스토어에 나간 뒤 `ARRIVAL_BG_RELEASED=1`.
+- 회귀 `node dev-backend/scripts/check-attendance-arrival.js`(D 절).
