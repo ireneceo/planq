@@ -37,7 +37,8 @@ if (!from || !to || !version || (!out && !listOnly)) {
 
 const USER_FACING = /^(feat|fix|perf)(\(|:|!)/i;
 // 고객과 상관없는 일 — 범위 이름이나 제목에 이 말이 있으면 넣지 않는다
-const INTERNAL = /배포|상황판|가드|guard|god-file|\(훅|hook|e2e|하니스|harness|Fable|게이트|작업기록|개발 현황|dev-status|플랫폼 관리자|관리자 화면|\badmin\b|플랫폼 운영|마이그레이션|migration|백필|backfill|래칫|ratchet|검사기|\btests?\b|SNS 발송|nginx|pm2|\bcron\b/i;
+//   «Cue 에이전트» 는 운영에서 꺼 둔 기능이라 알리지 않는다 — 켜는 날 이 말을 뺀다(2026-12-23)
+const INTERNAL = /배포|상황판|가드|guard|god-file|\(훅|hook|e2e|하니스|harness|Fable|게이트|작업기록|개발 현황|dev-status|플랫폼 관리자|관리자 화면|\badmin\b|플랫폼 운영|마이그레이션|migration|백필|backfill|래칫|ratchet|검사기|\btests?\b|SNS 발송|Cue 에이전트|스테이징|실비|nginx|pm2|\bcron\b/i;
 // 보안 계열 — 무엇이 새던/뚫리던 것인지는 공개 글에 쓰지 않는다(무인증 /insights 로 바로 나간다).
 //   AI 에 넘기지 않고, 하나라도 있으면 고정 문구 한 항목으로만 알린다 (2026-10-24 Fable FAIL 대조군: 보안 제목 12개 → 6항목이 세부 내용).
 const SECURITY = /^(feat|fix|perf)\((보안|security|격리|권한|인증|tenant|멀티테넌트)[^)]*\)|보안|security|유출|노출|누출|새던|새는|남의|다른 워크스페이스|다른 고객|탈취|가로채|토큰|token|비밀|secret|leak|XSS|CSRF|SSRF|injection|IDOR|우회|격리|권한 없|위조|스푸핑|spoof|원문|추정|가늠|건수|삭제(한|된)? ?(메시지|파일|문서)[^,]{0,30}(남|보이)/i;
@@ -46,6 +47,16 @@ const SECURITY_ITEM = {
   en: { title: 'Security and stability improvements', body: 'We strengthened security and stability to keep your data safer.' },
 };
 const clean = (s) => s.replace(/\s*\(#\d+\)\s*$/, '').trim();
+// 제목 뒤에 붙는 내부 꼬리(«· Fable PASS»·«(Fable 설계 · 완료 검증 PASS)»·«· 수익 추이(플랫폼 관리자)»)만 떼고 가른다 (2026-12-23).
+//   전에는 꼬리 한 마디 때문에 고객 기능이 통째로 빠졌다(역할별 대시보드 그래프 등). 첫 마디나 괄호 범위가 내부 일이면 그대로 두어 빠지게 한다.
+const trimInternal = (subject) => {
+  const m = /^(\w+(?:\([^)]*\))?!?:\s*)(.*)$/.exec(subject);
+  if (!m) return subject;
+  const parts = m[2].replace(/\s*\([^()]*\)/g, (x) => (/Fable|완료 검증|게이트/.test(x) ? '' : x)).split(/( · | — )/);
+  let body = parts[0];
+  for (let i = 1; i < parts.length; i += 2) if (!INTERNAL.test(parts[i + 1])) body += parts[i] + parts[i + 1];
+  return m[1] + body;
+};
 
 let commits;
 try {
@@ -58,11 +69,12 @@ try {
   process.exit(1);
 }
 const isAdminOnly = createClassifier(repo, to);
-const facing = commits.filter((c) => USER_FACING.test(c.subject) && !INTERNAL.test(c.subject));
+// 보안 판정은 원래 제목으로 한다 — 떼어 낸 꼬리에 보안 이야기가 있어도 고정 문구로 가게
+const facing = commits.map((c) => ({ ...c, title: trimInternal(c.subject) })).filter((c) => USER_FACING.test(c.title) && !INTERNAL.test(c.title));
 const securityCount = facing.filter((c) => SECURITY.test(c.subject)).length;
 const open = facing.filter((c) => !SECURITY.test(c.subject));
-const adminOnly = open.filter((c) => isAdminOnly(c.subject, c.files)).map((c) => clean(c.subject));
-const picked = open.filter((c) => !isAdminOnly(c.subject, c.files)).map((c) => clean(c.subject))
+const adminOnly = open.filter((c) => isAdminOnly(c.subject, c.files)).map((c) => clean(c.title));
+const picked = open.filter((c) => !isAdminOnly(c.subject, c.files)).map((c) => clean(c.title))
   .filter((s, i, a) => a.indexOf(s) === i);
 if (adminOnly.length) {
   console.log(`관리자 전용이라 뺀 커밋 ${adminOnly.length}개:`);
