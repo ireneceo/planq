@@ -192,7 +192,7 @@
   },
   "entry": {
     "title": "Customer desk",
-    "identityCta": "Verify your email to leave an inquiry and come back to it.",
+    "identityCta": "Verify your email to chat with us and read replies here.",
     "identityVerify": "Verify",
     "tabInfo": "About",
     "tabChat": "Ask",
@@ -206,10 +206,8 @@
     "website": "Website",
     "address": "Address",
     "goChat": "Ask a question",
-    "chatLocked": "Verify your email to send an inquiry right here. Tap [Verify] above.",
     "mineChat": "Conversation",
     "open": "Open",
-    "mineLocked": "Verify your email to see the inquiries you've left here.",
     "projectsOpen": "You can view this workspace's projects in the app.",
     "projectsLocked": "Sign in with your invited customer account to view projects.",
     "tabsAria": "Customer desk tabs",
@@ -229,10 +227,13 @@
       "fri": "Fri",
       "sat": "Sat",
       "sun": "Sun"
-    }
+    },
+    "sendCode": "Get a code",
+    "unlockBook": "Verify your email and pick a time right away. We'll email you when the booking is confirmed.",
+    "unlockChat": "Verify your email to start a conversation right here.",
+    "unlockMine": "Verify your email to see your conversation and bookings here."
   },
   "booking": {
-    "locked": "Verify your email to book a consultation. Tap [Verify] above.",
     "sentBody": "Request sent. We'll let you know here and by email once it's reviewed.",
     "resentBody": "You requested a different time. We'll let you know here and by email once it's reviewed.",
     "goMine": "View my requests",

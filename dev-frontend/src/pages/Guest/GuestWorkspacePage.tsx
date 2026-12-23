@@ -6,8 +6,9 @@
 //   프로젝트 화면과 **같은 것**을 쓴다. 채팅은 `GuestChatPanel`, 신원 띠는 `GuestNotifySection`,
 //   잠금은 `LoginRequiredSheet` 그대로다. 베끼면 갈라진다(CLAUDE.md «새로 만들지 않는다»).
 // ★ 창구 공유 링크에는 **대화방이 없다**(서버 ctx 의 `conversation: null`). 방은 방문자가 이메일을
-//   확인하면 **개인 링크마다** 생긴다. 그래서 확인 전에는 「문의하기」·「내 문의」가 안내만 보여 주고,
-//   확인이 끝나면 **개인 링크 주소로 옮겨간다**(§4.2 — 그 주소가 «내 자리» 다).
+//   확인하면 **개인 링크마다** 생긴다. 확인 전에도 탭은 막다른 길이 아니다(2026-12-23 Irene «누른다고 되지 않고»):
+//   「문의하기」 = 인증 없는 문의 폼 · 「상담 예약」·「내 문의」 = 이메일 확인 칸이 탭 안에 펼쳐져 있다.
+//   확인이 끝나면 **누르던 탭을 연 채** **개인 링크 주소로 옮겨간다**(§4.2 — 그 주소가 «내 자리» 다).
 // ★ 프로젝트 내용은 창구에서 열지 않는다(§3-D2 — 이메일 확인은 로그인보다 약하다).
 //   잠김 탭이고, 로그인해서 이 워크스페이스 고객이면 [앱에서 열기]로 바뀐다.
 import { useCallback, useEffect, useState } from 'react';
@@ -17,13 +18,14 @@ import styled from 'styled-components';
 import { apiFetch } from '../../contexts/AuthContext';
 import { PublicWorkspaceMark, PublicSubline, type PublicWorkspace } from '../../components/Layout/PublicPageShell';
 import GuestChatPanel from './GuestChatPanel';
-import GuestNotifySection from './GuestNotifySection';
+import GuestNotifySection, { savedGuestToken } from './GuestNotifySection';
 import LoginRequiredSheet from './LoginRequiredSheet';
 import GuestBookingPanel from './GuestBookingPanel';
 import GuestBookingList from './GuestBookingList';
+import InquiryForm from './InquiryForm';
 import EntryInfoView, { AskBtn, Label } from './EntryInfoView';
 import {
-  GuestTabPane, Lock,
+  GuestTabPane, Lock, Empty,
   Wrap, Head, HeadRow, HeadText, Title, HeadBtn, TabBar, Tab, NotifyColumn,
 } from './guestShell';
 
@@ -58,6 +60,8 @@ type Props = {
 
 const TAB_KEYS = ['info', 'chat', 'book', 'mine', 'projects'] as const;
 type TabKey = typeof TAB_KEYS[number];
+/** 이메일을 확인해야 자기 자리가 열리는 탭 */
+const LOCKED_TABS: TabKey[] = ['chat', 'book', 'mine'];
 
 export default function GuestWorkspacePage({
   token, workspace, entry, conversationId, canWrite, accountRequested, onGone, onReload,
@@ -100,11 +104,44 @@ export default function GuestWorkspacePage({
   //   ★ 재확인(토큰 null)이면 옮기지 않고 ctx 만 다시 읽는다 — 토큰은 회전하지 않으므로
   //     그때는 이미 이 브라우저가 자기 주소를 갖고 있거나 메일 링크로 들어온 것이다.
   const onVerified = useCallback((personalToken: string | null) => {
-    if (personalToken) window.location.assign(`/g/${personalToken}?tab=chat`);
+    if (personalToken) window.location.assign(`/g/${personalToken}?tab=${LOCKED_TABS.includes(tab) ? tab : 'chat'}`);
     else onReload();
-  }, [onReload]);
+  }, [onReload, tab]);
 
   const hasRoom = !!conversationId;
+  const isLocked = !hasRoom && LOCKED_TABS.includes(tab);
+
+  // 같은 창구 링크로 **다시 온** 사람 — 이 브라우저가 자기 개인 토큰을 갖고 있으면 잠긴 탭을 누를 때 그 주소로 옮긴다.
+  //   ★ 방이 열리는 것까지 본다: 대화방에서 빠졌거나 막힌 개인 링크(404)로 보내면 «만료» 화면에 갇힌다 — 그때는 확인 칸.
+  const [resume, setResume] = useState<{ checking: boolean; token: string | null }>({ checking: false, token: null });
+  useEffect(() => {
+    if (hasRoom) return;
+    const saved = savedGuestToken(token);
+    if (!saved || saved === token) return;
+    let alive = true;
+    setResume({ checking: true, token: null });
+    (async () => {
+      let ok = false;
+      try {
+        const r = await fetch(`/api/guest/${saved}`);
+        const j = r.ok ? await r.json() : null;
+        ok = !!(j?.success && j.data?.scope === 'workspace' && j.data?.conversation);
+      } catch { /* 못 읽으면 확인 칸을 그대로 보인다 */ }
+      if (alive) setResume({ checking: false, token: ok ? saved : null });
+    })();
+    return () => { alive = false; };
+  }, [token, hasRoom]);
+  useEffect(() => {
+    if (isLocked && resume.token) window.location.replace(`/g/${resume.token}?tab=${tab}`);
+  }, [isLocked, resume.token, tab]);
+  const resuming = isLocked && (resume.checking || !!resume.token);
+
+  const formOn = !!entry?.form?.enabled;
+  // 확인 칸을 탭 안에 그리는 동안은 위 띠를 접는다 — 같은 확인 칸이 둘이면 어느 쪽인지 모른다.
+  const unlockInTab = isLocked && !(tab === 'chat' && formOn);
+  const unlock = (lead: string) => (resuming
+    ? <Empty>{t('loading', { defaultValue: '불러오는 중…' })}</Empty>
+    : <GuestNotifySection key={`unlock-${tab}`} token={token} onGone={onGone} variant="entry" onVerified={onVerified} unlock={lead} />);
   // 제안받은 건에서 [다른 시간] 을 누르면 예약 탭이 재신청 모드로 열린다.
   const [reschedule, setReschedule] = useState<{ id: number } | null>(null);
   const [mineKey, setMineKey] = useState(0);
@@ -160,9 +197,11 @@ export default function GuestWorkspacePage({
       </TabBar>
 
       {/* 신원 띠 — `GuestNotifySection` **그대로**다. 문구만 «문의·예약» 이고 닫기가 없다. */}
-      <NotifyColumn>
-        <GuestNotifySection token={token} onGone={onGone} variant="entry" onVerified={onVerified} />
-      </NotifyColumn>
+      {!unlockInTab && (
+        <NotifyColumn>
+          <GuestNotifySection token={token} onGone={onGone} variant="entry" onVerified={onVerified} />
+        </NotifyColumn>
+      )}
 
       {tab === 'info' && (
         <GuestTabPane data-testid="guest-tab-body-info">
@@ -176,6 +215,7 @@ export default function GuestWorkspacePage({
         <GuestBookingPanel
           token={token}
           verified={hasRoom}
+          locked={unlock(t('entry.unlockBook', { defaultValue: '이메일을 확인하면 바로 상담 시간을 고를 수 있어요. 예약이 확정되면 이 이메일로 알려 드려요.' }))}
           reschedule={reschedule}
           onDone={() => { setReschedule(null); setMineKey((k) => k + 1); go('mine'); }}
           onCancelReschedule={() => { setReschedule(null); go('mine'); }}
@@ -190,11 +230,14 @@ export default function GuestWorkspacePage({
         </ChatWrap>
       ) : tab === 'chat' && (
         <GuestTabPane data-testid="guest-tab-body-chat">
-          {/* ★ 눌리는데 아무 일도 안 일어나는 입력을 두지 않는다 — 확인 전에는 **왜** 못 쓰는지 말한다
-              (CLAUDE.md: 눌리게 두고 서버가 거절하면 사용자에게는 «아무 일도 안 일어남» 이다). */}
-          <Notice data-testid="entry-chat-locked">
-            {t('entry.chatLocked', { defaultValue: '이메일을 확인하면 이 자리에서 바로 문의를 남길 수 있어요. 위의 [확인하기] 를 눌러 주세요.' })}
-          </Notice>
+          {/* ★ 확인 전에도 문의는 남길 수 있다 — 안내 탭 맨 아래와 **같은 폼**(인증 없음). 폼을 끈 워크스페이스만 확인 칸이다. */}
+          {resuming || !formOn
+            ? unlock(t('entry.unlockChat', { defaultValue: '이메일을 확인하면 이 자리에서 바로 대화로 문의할 수 있어요.' }))
+            : (
+              <InquiryForm submitUrl={`/api/guest/${token}/inquiries`} workspaceName={workspace?.name || ''}
+                services={(entry?.services || []).map((x) => ({ id: x.id, name: x.name }))}
+                askPhone={!!entry?.form?.ask_phone} askCompany={!!entry?.form?.ask_company} />
+            )}
         </GuestTabPane>
       )}
 
@@ -212,9 +255,7 @@ export default function GuestWorkspacePage({
               </MineRow>
             </>
           ) : (
-            <Notice data-testid="entry-mine-locked">
-              {t('entry.mineLocked', { defaultValue: '이메일을 확인하면 남긴 문의를 여기서 다시 볼 수 있어요.' })}
-            </Notice>
+            unlock(t('entry.unlockMine', { defaultValue: '이메일을 확인하면 나눈 대화와 상담 예약을 여기서 다시 볼 수 있어요.' }))
           )}
         </GuestTabPane>
       )}

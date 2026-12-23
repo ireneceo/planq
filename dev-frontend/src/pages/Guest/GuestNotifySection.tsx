@@ -28,6 +28,12 @@ type Props = {
    *   재확인이면 토큰이 null 이다(회전하지 않는다) — 부르는 쪽이 그때는 옮기지 않는다.
    */
   onVerified?: (personalToken: string | null) => void;
+  /**
+   * 잠긴 탭 **안에** 펼쳐 놓는 확인 칸(2026-12-23) — 값은 «확인하면 무엇이 되는지» 한 줄.
+   *   처음부터 칸이 열려 있고 닫기가 없다. 저장된 등록이 있어도 상태 줄 대신 확인 칸을 그린다 —
+   *   이 탭이 잠겨 있다는 것은 그 등록으로는 못 연다는 뜻이다(재확인이 유일한 길).
+   */
+  unlock?: string;
 };
 
 type MeState = {
@@ -38,17 +44,20 @@ type MeState = {
   name?: string | null;
 };
 
-export default function GuestNotifySection({ token, onGone, variant = 'notify', onVerified }: Props) {
+/** 이 브라우저가 이 링크에서 받아 둔 개인 토큰(없으면 '') — 창구 화면도 이것으로 «다시 온 사람» 을 알아본다. */
+export function savedGuestToken(token: string): string {
+  try { return localStorage.getItem(`guest:notify:${token}`) || ''; } catch { return ''; }
+}
+
+export default function GuestNotifySection({ token, onGone, variant = 'notify', onVerified, unlock }: Props) {
   const isEntry = variant === 'entry';
   const { t, i18n } = useTranslation('guest');
   const savedKey = `guest:notify:${token}`;
   const hiddenKey = `guest:notifyHidden:${token}`;
 
-  const [saved, setSaved] = useState<string>(() => {
-    try { return localStorage.getItem(savedKey) || ''; } catch { return ''; }
-  });
+  const [saved, setSaved] = useState<string>(() => savedGuestToken(token));
   const [me, setMe] = useState<MeState | null>(null);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(!!unlock);
   const [hidden, setHidden] = useState<boolean>(() => {
     try { return localStorage.getItem(hiddenKey) === '1'; } catch { return false; }
   });
@@ -166,7 +175,7 @@ export default function GuestNotifySection({ token, onGone, variant = 'notify', 
   };
 
   // ── 이미 등록한 사람 ──────────────────────────────────────────────────────
-  if (me?.registered) {
+  if (me?.registered && !unlock) {
     return (
       <Wrap data-testid="guest-notify-status">
         <Line>
@@ -213,11 +222,11 @@ export default function GuestNotifySection({ token, onGone, variant = 'notify', 
 
   // ── 아직 등록 안 한 사람 ──────────────────────────────────────────────────
   return (
-    <Wrap data-testid="guest-notify">
+    <Wrap $card={!!unlock} data-testid={unlock ? 'guest-unlock' : 'guest-notify'}>
       {!open ? (
         <Row>
           <Line>{isEntry
-            ? t('entry.identityCta', { defaultValue: '이메일을 확인하면 문의를 남기고 다시 볼 수 있어요.' })
+            ? t('entry.identityCta', { defaultValue: '이메일을 확인하면 대화로 문의하고 답을 여기서 볼 수 있어요.' })
             : t('notify.cta', { defaultValue: '답글 오면 알려드릴까요?' })}</Line>
           <Btn type="button" onClick={() => setOpen(true)} data-testid="guest-notify-open">
             {isEntry
@@ -250,7 +259,7 @@ export default function GuestNotifySection({ token, onGone, variant = 'notify', 
         </>
       ) : (
         <>
-          <Line>{t('notify.lead', { defaultValue: '이름과 이메일을 남기시면 답글이 올 때 메일로 알려드려요.' })}</Line>
+          <Line>{unlock || t('notify.lead', { defaultValue: '이름과 이메일을 남기시면 답글이 올 때 메일로 알려드려요.' })}</Line>
           <Row>
             <Input value={name} onChange={(e) => setName(e.target.value.slice(0, 30))}
               placeholder={t('notify.namePh', { defaultValue: '이름' }) as string}
@@ -271,11 +280,15 @@ export default function GuestNotifySection({ token, onGone, variant = 'notify', 
           </ConsentRow>
           <Row>
             <Btn type="button" onClick={request} disabled={busy} data-testid="guest-notify-submit">
-              {t('notify.submit', { defaultValue: '알림 신청' })}
+              {isEntry
+                ? t('entry.sendCode', { defaultValue: '인증 코드 받기' })
+                : t('notify.submit', { defaultValue: '알림 신청' })}
             </Btn>
-            <Btn type="button" $ghost onClick={() => setOpen(false)}>
-              {t('notify.cancel', { defaultValue: '닫기' })}
-            </Btn>
+            {!unlock && (
+              <Btn type="button" $ghost onClick={() => setOpen(false)}>
+                {t('notify.cancel', { defaultValue: '닫기' })}
+              </Btn>
+            )}
           </Row>
           {err && <ErrLine>{err}</ErrLine>}
         </>
@@ -284,9 +297,11 @@ export default function GuestNotifySection({ token, onGone, variant = 'notify', 
   );
 }
 
-const Wrap = styled.div`
+const Wrap = styled.div<{ $card?: boolean }>`
   position:relative;background:#F8FAFC;border-bottom:1px solid #E2E8F0;
   padding:10px 40px 10px 16px;
+  /* 잠긴 탭 안의 확인 칸 — 문의 폼(InquiryForm)과 같은 카드 모양 */
+  ${(p) => (p.$card ? 'background:#fff;border:1px solid #E2E8F0;border-radius:12px;padding:16px;' : '')}
 `;
 const Line = styled.div`font-size:0.8125rem;color:#334155;line-height:1.5;`;
 const Small = styled.div`font-size:0.75rem;color:#64748B;line-height:1.5;`;

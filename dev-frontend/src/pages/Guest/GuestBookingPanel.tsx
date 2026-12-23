@@ -3,10 +3,10 @@
 // ★ 슬롯은 **서버가 계산한다**(`/booking/slots`). 화면은 받은 시작 시각을 **방문자 브라우저 시간대**로
 //   보여 주기만 한다. 워크스페이스 시간대가 다르면 확인 단계에서 둘 다 적는다 — 해외 고객에게
 //   «몇 시인지» 가 틀리면 예약이 아니라 사고다(§4.3).
-// ★ [신청 보내기] 는 **이메일을 확인한 뒤에만** 누를 수 있다. 확인 전에는 이유를 말하고 버튼을 두지 않는다
+// ★ [신청 보내기] 는 **이메일을 확인한 뒤에만** 누를 수 있다. 확인 전에는 이 탭에 확인 칸(`locked`)을 그린다
 //   (눌리게 두고 서버가 403 을 주면 사용자에게는 «아무 일도 안 일어남» 이다).
 // ★ 같은 컴포넌트가 «다른 시간 고르기»(제안받은 건의 재신청)도 한다 — `reschedule` 이 있으면 2단부터.
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import styled from 'styled-components';
 import { apiFetch } from '../../contexts/AuthContext';
@@ -21,6 +21,8 @@ type Props = {
   apiBase?: string;
   /** 이메일을 확인했는가 — 확인 전에는 슬롯도 못 본다(서버도 403). */
   verified: boolean;
+  /** 확인 전 이 탭에 그릴 것 — 이메일 확인 칸(부모가 준다). «위의 단추를 누르세요» 로 돌려보내지 않는다. */
+  locked?: ReactNode;
   /** 다른 시간을 고르는 중이면 그 예약 id. */
   reschedule?: { id: number } | null;
   /** 신청·재신청을 마치면 «내 문의» 로. */
@@ -32,7 +34,7 @@ const browserTz = (() => {
   try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'; } catch { return 'UTC'; }
 })();
 
-export default function GuestBookingPanel({ token, apiBase, verified, reschedule, onDone, onCancelReschedule }: Props) {
+export default function GuestBookingPanel({ token, apiBase, verified, locked, reschedule, onDone, onCancelReschedule }: Props) {
   // ★ 같은 화면·같은 서버 함수(services/booking.js), 신원만 다르다 — 게스트는 무인증 fetch, 계정은 apiFetch.
   const base = apiBase || `/api/guest/${token}`;
   const call = (u: string, init?: RequestInit) => (apiBase ? apiFetch(u, init) : fetch(u, init));
@@ -112,9 +114,7 @@ export default function GuestBookingPanel({ token, apiBase, verified, reschedule
   if (!verified) {
     return (
       <GuestTabPane data-testid="guest-tab-body-book">
-        <Notice data-testid="entry-book-locked">
-          {t('booking.locked', { defaultValue: '이메일을 확인하면 상담 시간을 예약할 수 있어요. 위의 [확인하기] 를 눌러 주세요.' })}
-        </Notice>
+        {locked}
       </GuestTabPane>
     );
   }
