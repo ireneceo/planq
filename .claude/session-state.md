@@ -1,3 +1,16 @@
+### 나중에 — 일시정지로 멈춤 · 다시 시작하면 · 묶음 검증 2개를 recmulti 부터 이어서 (방 ffcb67b7 · 2026-12-23 · [Opus])
+- 범위 fd01e2cc3..e66eb4af7 (11커밋) · 코드 변경 0 · 고친 것 없음 · 판정은 아직 안 냄(검증 기준 커밋 없음)
+- 끝남(e66eb4af7 빌드): 빌드 0 · 재시작 오류 0 · health 110/110 · 가드 98/99 rc 0 · tenant,toggles 0 · projecttabs·statsaxis·selectkb·recsettings·recstart 0 · 번역 복구 2/2 · 음성 할 일 실비 기록 +$0.007974(다른 ws 403 · 빈 글 400)
+- 끝남(직접 시험): 1번 «볼 것» 카드 3폭·끌어서 순서·묶어 보기·탭 높이 3폭 · 질문 오류 문구 폰·PC / 2번 «볼 것» 온라인 회의 언어 변경(멈춤+이어하기 → en)·저장 실패면 창 유지·새로 만드는 셀렉트 3폭 — 모두 통과
+- 남음: recmulti · recindicator · recleave · qnotenoteask · qnotenewnote → `bash .claude/plans/vb-ffcb67b7-screens.sh`(화면 6종 + wsmembers·wspage + 순찰 7환경, 하나씩) → 판정 보고. 그 사이 소스 커밋이 생겼으면 빌드부터 다시
+- 시험 찌꺼기: 내가 만든 노트·업무·태그·카드 순서는 다 되돌림
+
+- ✅ [Opus] 정기 점검 12/24 00:15 (방 3a6df374 · 2026-12-23) — 개발완료 안 함(같은 폴더 «광고 성과측정» d805b9d6 가 working·pid 있음 · 시작 때는 묶음 검증 ffcb67b7 도) · 개발시작 끝
+  운영 문의: 진행대기·반영중·접수·검토중 모두 0 → 상황판 0건 올림. 운영 3234561db 뒤 커밋 106개 미배포.
+  배포 게이트 미리보기: 1차 drivesync 1건 빨강 = MySQL «Too many connections»(서버 전체 한도 50, PlanQ 는 7개 씀 · 2.4일 동안 거절 1,500회) → 단독 재실행 2회 통과 · 가드 98/99 rc 0. 게이트 전체는 다시 안 돌림.
+  밤 검사(12-22): 순찰 실패 0 · 전체 검사 232 중 실패 28+죽음 3+시간초과 3. 34개 다시 돌림 → 28개 통과(흔들림) · 5개 검사기 고침(늦게 뜨는 칸을 안 기다림: leavetypes·salecriteria·saleintake·cuehistory · leavesave ⑧ 은 [지우기] 가 하단 고정 줄 뒤라 그 줄을 누름 — 12-22 업무 상세 배치 뒤) → 모두 0 · dockexit 는 폭별로 나눠 0(합 742초, 밤에는 20분 한도에 걸림). 제품 결함 0. Fable 안 씀(검사 도구만, 자체 검증).
+  미검증: 마지막 게이트 통과 뒤 소스 커밋 62개는 이 방이 판정하지 않음 — 묶음 검증(바로 위 ffcb67b7)이 이어서.
+
 ### 답 기다림: 요금 손익 — Pro 녹음 60→30시간 · 녹음 추가 ₩19,000 · 일정 만들기 8회 차감 · 원가 60% 알림 (방 971a8401 · 2026-12-23)
 - 지금 실제 손해는 0(결제 2곳, 원가 1% 안쪽). 끝까지 쓰면 Pro 110%·녹음 추가 91%. Fable decision 권고 = 네 가지 다 지금. 숫자 docs/AI_COST_AUDIT_2026-12-05.md §14
 - «예» 면: config/plans.js 한도·가격 + `project_plan: 8`(services/aiTaskPlanner 기록 이름 분리 · routes/tasks.js 사전 검사) + 원가 60/100% 관리자 알림 + 요금 안내·도움말 ko/en + billing_client.py 주석 → Fable 완료 검증

@@ -69,6 +69,7 @@ async function run() {
       await b.goto(page, '/dashboard');
       await b.dismissBlockers(page);
       const tabMode = await page.evaluate(() => document.documentElement.classList.contains('pq-tabmode'));
+      if (v.mirror) await page.waitForSelector('[data-testid="topbar-cue"]', { timeout: 15000 }).catch(() => null);
       const top = await painted(page, '[data-testid="topbar-cue"]');
       if (v.mirror) {
         push(`${v.key} · ① 머리줄 [Cue] 가 그려진다`, top.painted && !tabMode, JSON.stringify(top));
@@ -108,7 +109,9 @@ async function run() {
         push(`${v.key} · ② 대조군: 옛 z(10070)면 메뉴가 뒤로 깔린다`, forced && !m2.ok, JSON.stringify({ forced, ...m2 }));
         await page.goto(page.url()); await sleep(1500); await b.dismissBlockers(page);
         // ① 누르면 열림 · 다시 누르면 닫힘
+        await page.waitForSelector('[data-testid="topbar-cue"]', { visible: true, timeout: 15000 });   // 새로 연 화면의 머리줄이 뜬 뒤
         await page.click('[data-testid="topbar-cue"]'); await sleep(1500);
+        await page.waitForSelector('[data-testid="qhelper-tab-cue"][aria-selected="true"]', { timeout: 8000 }).catch(() => null);
         const opened = await drawerOpen(page);
         const cueSel = await page.evaluate(() => !!document.querySelector('[data-testid="qhelper-tab-cue"][aria-selected="true"]'));
         const topWhileOpen = await painted(page, '[data-testid="topbar-cue"]');

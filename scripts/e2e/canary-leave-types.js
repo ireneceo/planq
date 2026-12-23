@@ -72,6 +72,7 @@ async function run() {
       await page.setViewport({ width: w, height: h });
       await page.goto(`${BASE}/business/settings/attendance?tab=settings`, { waitUntil: 'networkidle2' }).catch(() => {});
       const got = await waitFor(page, '[data-testid="leave-types-section"]');
+      await waitFor(page, '[data-testid="holiday-section"]');   // 순서를 재려면 둘 다 떠 있어야 한다(늦게 오는 쪽)
       const o = got ? await page.evaluate(ORDER_JUDGE) : { ok: false, why: '섹션이 안 그려짐' };
       add(`leavetypes:맨위@${w}`, !o.ok, `${o.ok ? '✅' : '🔴'} ${o.why}`);
       if (w === 390) {
@@ -125,7 +126,12 @@ async function run() {
     // ④ 부여 폼 — 기본 일수가 채워지는가 (첫 유급 종류 = 연차) · 부여는 «관리» 탭(2026-12-13 탭 나눔)
     await page.goto(`${BASE}/business/settings/attendance?tab=manage`, { waitUntil: 'networkidle2' }).catch(() => {});
     await waitFor(page, '[data-testid="leave-grant-days"]');
-    const days = await page.evaluate(() => [...document.querySelectorAll('[data-testid="leave-grant-days"]')].find((x) => x.getBoundingClientRect().height > 1)?.value);
+    // 칸은 바로 그려지고 값은 휴가 종류를 받은 뒤 채워진다 — 채워질 때까지 최대 8초(값 판정은 그대로 15)
+    let days = '';
+    for (let i = 0; i < 40 && !days; i += 1) {
+      days = await page.evaluate(() => [...document.querySelectorAll('[data-testid="leave-grant-days"]')].find((x) => x.getBoundingClientRect().height > 1)?.value);
+      if (!days) await sleep(200);
+    }
     add('leavetypes:부여기본일수', days !== '15', `${days === '15' ? '✅' : '🔴'} 일수 칸 «${days}» (기대 15)`);
 
     // ⑥ 휴가 현황 표(멤버 × 종류) · 줄을 누르면 부여 이력 · 일수 고치기 PATCH 1건 — 3폭

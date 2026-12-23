@@ -34,7 +34,7 @@ async function typeAtEnd(p, sel, text) {
   await p.keyboard.down('Control'); await p.keyboard.press('End'); await p.keyboard.up('Control');
   await p.keyboard.type(text);
 }
-async function click(p, sel) { const h = await handleOf(p, sel); if (!h) return false; await h.click(); return true; }
+async function click(p, sel) { const h = await handleOf(p, sel); if (!h) return false; await h.evaluate((e) => e.scrollIntoView({ block: 'center' })); await h.click(); return true; }   // 가운데로 굴린 뒤 — 고정 버튼 줄 뒤에 놓이면 그 줄을 눌렀다(⑧ 지우기, 2026-12-22 업무 상세 칩 배치 뒤)
 async function waitFor(fn, ms = 8000, step = 200) {
   const until = Date.now() + ms;
   while (Date.now() < until) {

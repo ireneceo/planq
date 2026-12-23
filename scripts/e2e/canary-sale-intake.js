@@ -36,6 +36,13 @@ const visible = (page, sel) => page.evaluate((s) => {
   return { ok: false, n: els.length };
 }, sel);
 
+// 자료가 온 뒤 그려지는 것 — 보일 때까지 최대 10초 다시 본다(보여야 하는 것에만 쓴다)
+const visibleSoon = async (page, sel) => {
+  let r = await visible(page, sel);
+  for (let i = 0; i < 25 && !r.ok; i += 1) { await sleep(400); r = await visible(page, sel); }
+  return r;
+};
+
 async function run() {
   const results = [];
   const push = (name, ok, msg, extra = {}) => results.push({ name, fail: ok ? 0 : 1, details: [String(msg ?? '')], ...extra });
@@ -60,7 +67,7 @@ async function run() {
         await b.goto(page, '/business/settings/permissions');
         await b.dismissBlockers(page);
         await sleep(1500);
-        const card = await visible(page, '[data-testid="sales-intake-card"]');
+        const card = await visibleSoon(page, '[data-testid="sales-intake-card"]');
         push(`${v.key} · 설정 «상담 유입» 카드가 보인다`, card.ok, JSON.stringify(card));
         let puts = 0;
         const onReq = (r) => { if (r.method() === 'PUT' && r.url().includes('/sales-intake')) puts += 1; };
@@ -74,7 +81,7 @@ async function run() {
         await b.goto(page, '/sale');
         await b.dismissBlockers(page);
         await sleep(2000);
-        const beta = await visible(page, '[data-testid="beta-notice"]');
+        const beta = await visibleSoon(page, '[data-testid="beta-notice"]');
         push(`${v.key} · Q sales 베타 안내 줄이 보인다`, beta.ok, JSON.stringify(beta));
         // 베타 칩 — 데스크탑은 사이드바·탭 두 곳에 보여야 한다(navMenus 한 곳을 같이 읽는다)
         if (v.key === '데스크탑 1440') {
@@ -93,14 +100,14 @@ async function run() {
         await page.evaluate(() => { try { localStorage.removeItem(Object.keys(localStorage).find((k) => k.startsWith('pq:sale-intake-note:')) || '_'); } catch { /* */ } });
         await page.reload({ waitUntil: 'domcontentloaded' }); await sleep(2500); await b.dismissBlockers(page);
         const c2 = await counts();
-        const note = await visible(page, '[data-testid="sale-inbox-intake-note"]');
+        const note = await (c2.auto_candidates > 0 ? visibleSoon : visible)(page, '[data-testid="sale-inbox-intake-note"]');
         const num = note.ok ? Number((note.text.match(/\d+/) || [])[0]) : null;
         push(`${v.key} · (수동) 안내 줄이 보이고 숫자 = 서버 auto_candidates(${c2.auto_candidates})`, c2.auto_candidates > 0 ? (note.ok && num === c2.auto_candidates) : !note.ok, JSON.stringify(note));
         // ④ Q mail 문의 후보 필터
         await b.goto(page, '/mail?folder=all&inquiry=1');
         await b.dismissBlockers(page); await sleep(2500);
-        const bar = await visible(page, '[data-testid="mail-inquiry-filter"]');
-        const tag = await visible(page, '[data-testid="mail-inquiry-candidate"]');
+        const bar = await visibleSoon(page, '[data-testid="mail-inquiry-filter"]');
+        const tag = await (c2.auto_candidates > 0 ? visibleSoon : visible)(page, '[data-testid="mail-inquiry-candidate"]');
         push(`${v.key} · Q mail 「문의 후보만」 막대 + 행 표시`, bar.ok && (c2.auto_candidates > 0 ? tag.ok : true), `bar ${bar.ok} · tag ${JSON.stringify(tag)}`);
         // ⑤ 폰 — 메일 상세 툴바 [상담으로 보내기] 가 보인다
         if (v.key === '폰 390') {

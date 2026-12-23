@@ -141,10 +141,12 @@ async function run() {
 
     // ── ⑤ 메일 목록 — 우클릭 메뉴에 [상담으로 보내기] 가 나온다 ──
     await page.goto(`${BASE}/mail`, { waitUntil: 'networkidle2' });
-    await new Promise((r) => setTimeout(r, 1800));
+    // 목록이 늦게 온다 — 줄이 그려질 때까지 최대 15초(줄은 왔는데 우클릭 선언이 없으면 그대로 실패)
+    await page.waitForSelector('[data-testid="mail-thread-row"]', { timeout: 15000 }).catch(() => null);
+    await new Promise((r) => setTimeout(r, 500));
     const menu = await page.evaluate(async () => {
       const row = document.querySelector('[data-testid="mail-thread-row"][data-pq-context]');
-      if (!row) return { reason: '우클릭 선언이 붙은 행이 없다' };
+      if (!row) return { reason: `우클릭 선언이 붙은 행이 없다 (목록 줄 ${document.querySelectorAll('[data-testid="mail-thread-row"]').length}개)` };
       const r = row.getBoundingClientRect();
       row.dispatchEvent(new MouseEvent('contextmenu', {
         bubbles: true, cancelable: true, clientX: r.left + 20, clientY: r.top + 10,
