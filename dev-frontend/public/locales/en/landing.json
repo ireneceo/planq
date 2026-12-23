@@ -366,7 +366,7 @@
         "bullets": [
           "Member-only menu — unified customer email handling",
           "Auto-linked to email channel of the notification matrix",
-          "Per-workspace mail-from-name / mail-reply-to settings",
+          "Set the sender name and reply-to address for each workspace",
           "Sending history and failures recorded automatically"
         ]
       },

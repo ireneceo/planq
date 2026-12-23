@@ -146,7 +146,7 @@ const FeaturesPage: React.FC = () => {
               <Reveal key={k}>
                 <ModuleCard style={{ transitionDelay: `${i * 60}ms` }}>
                   <ModuleHeader>
-                    <ModuleLabel>Q {k === 'mail' ? 'mail' : k === 'docs' ? 'docs' : k === 'project' ? 'project' : 'calendar'}</ModuleLabel>
+                    <ModuleLabel>Q {k === 'sale' ? 'sales' : k}</ModuleLabel>
                   </ModuleHeader>
                   <ModuleName>{t(`featuresPage.ws.${k}.name`)}</ModuleName>
                   <ModuleLead>{t(`featuresPage.ws.${k}.lead`)}</ModuleLead>
