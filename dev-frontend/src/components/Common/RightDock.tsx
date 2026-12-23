@@ -367,6 +367,8 @@ const FabWrap = styled.div<{ $onBottomBar?: boolean; $down?: boolean; $left?: bo
      main.tsx 가 이 변수를 0 으로 눌러, 아이콘이 화면 바닥에서 붕 뜨는 것을 막는다
      (Irene: "말풍선이 너무 위에 있다", 2026-08-25). */
   @media (max-width: 640px) { right: 16px; bottom: calc(16px + var(--pq-safe-bottom, 0px)); }
+  /* 메일·채팅 옆 [Cue] 탭의 입력줄이 보이는 동안(CuePanelSection) — 우하단 자리가 겹쳐 보내기 버튼을 덮었다(2026-12-23 실측) */
+  body[data-cue-input="1"] & { opacity: 0; pointer-events: none; visibility: hidden; }
   body[data-overlay-open="true"] & { opacity: 0; pointer-events: none; visibility: hidden; }
   /* ★ 2026-08-27 — 모달이 떠 있으면 FAB 은 안 보여야 한다(Irene: "팝업 나올 땐 액션버튼들 때문에
      안 나와야 하는데 나오는 것 같은데 다 체크해").

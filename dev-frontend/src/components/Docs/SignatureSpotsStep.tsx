@@ -13,6 +13,7 @@ import {
   applySignCaption, captionOf, CAPTION_MAX, appendRosterField, removeRosterField,
 } from '../../utils/signatureFields';
 import { circledNo } from './SignatureField';
+import spotsApi from '../../../../dev-backend/utils/signatureSpots.js';
 
 
 interface Props {
@@ -60,10 +61,7 @@ const SignatureSpotsStep: React.FC<Props> = ({ contentJson, busy: busyIn, locked
         ...doc, type: 'doc',
         content: [
           ...((doc.content as unknown[]) || []),
-          { type: 'signatureField', attrs: { slot: 1, party: 'us', label: null, item: 'sign' } },
-          { type: 'signatureField', attrs: { slot: 1, party: 'us', label: null, item: 'date' } },
-          { type: 'signatureField', attrs: { slot: 2, party: 'them', label: null, item: 'sign' } },
-          { type: 'signatureField', attrs: { slot: 2, party: 'them', label: null, item: 'date' } },
+          ...spotsApi.defaultSignatureSpots(),   // Cue 의 파일 → 문서와 같은 네 칸(한 벌)
         ],
       };
     });

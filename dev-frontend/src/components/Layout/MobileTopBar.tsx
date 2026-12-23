@@ -44,7 +44,7 @@ export default function MobileTopBar({ tabMode, onMenu, showCue, onCue, recordin
         </HamburgerButton>
         {showCue && (
           <CueButton type="button" onClick={onCue} data-testid="topbar-cue"
-            title={t('nav.askCue', 'Cue 에게 묻기') as string} aria-label={t('nav.askCue', 'Cue 에게 묻기') as string}>
+            title={t('nav.askCue', 'Cue') as string} aria-label={t('nav.askCue', 'Cue') as string}>
             <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2"
               strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d={TALK_BUBBLE_PATH} />

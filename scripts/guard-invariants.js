@@ -1323,7 +1323,7 @@ function checkAgentSurface() {
     //   이름 규칙으로 대조하고, 규칙 밖 이름은 아래 명시 표에 있어야 통과한다(새 이름은 표에 넣으며 분류를 정한다).
     const DEDUPE_EXPLICIT = {
       add_task_reviewers: 'state', add_task_watchers: 'state', attach_files_to_task: 'state', attach_files_to_document: 'state',
-      add_meeting_to_event: 'args', submit_review: 'state', remember_for_cue: 'args',   // 회의 추가는 부를 때마다 새 회의·새 링크(2026-11-24 감사) → args
+      add_meeting_to_event: 'args', submit_review: 'state', remember_for_cue: 'args', convert_file_to_document: 'args',   // 회의 추가는 부를 때마다 새 회의·새 링크(2026-11-24 감사) → args
       post_chat_message: 'args',   // 내부 대화방 글 올리기(2026-12-10 docs/AGENT_CHAT_SEND_DESIGN.md) — 부를 때마다 새 글. send_* 규칙은 그대로 둔다
       send_mail_reply: 'args',     // 저장된 답장 초안 보내기(§5-B) — 같은 스레드에 다시 쓰고 보내면 또 한 통
       send_mail_draft: 'args',     // 저장된 새 메일 초안 보내기(2026-12-19 docs/AGENT_MAIL_NEW_SEND_DESIGN.md) — 다시 쓰고 보내면 또 한 통
@@ -1372,7 +1372,7 @@ function checkAgentSurface() {
     const regSrc = fs.existsSync(reg) ? read(reg) : '';
     if (/name: 'remember_for_cue'/.test(regSrc) && !/name: 'remember_for_cue'[^\n]*\n\s*appOnly: true/.test(regSrc)) bad.push('registry.js: remember_for_cue 에 appOnly: true 가 없음 — 외부 앱에 열린다');
     // 2026-12-07 (Fable D1 b′) — 내 개인 파일 → 프로젝트 폴더(가시성 L1→L2)는 앱 안 Cue 카드 전용. 외부 AI 앱에 열리면 안 된다.
-    for (const n of ['move_my_files_to_project_folder']) {
+    for (const n of ['move_my_files_to_project_folder', 'read_file', 'convert_file_to_document']) {
       if (new RegExp(`name: '${n}'`).test(regSrc) && !new RegExp(`name: '${n}'[^\\n]*\\n\\s*appOnly: true`).test(regSrc)) bad.push(`registry.js: ${n} 에 appOnly: true 가 없음 — 외부 앱에 열린다`);
     }
   }

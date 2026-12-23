@@ -375,17 +375,16 @@
       "errHighRate": "Please try again later (up to 10 times an hour).",
       "dangerIrreversible": "This cannot be undone. The client will be removed completely.",
       "dangerReversible": "Archived clients leave the list and can be restored later.",
-      "retypeName": "To delete, type the client name «{{name}}» exactly"
+      "retypeName": "To delete, type the client name «{{name}}» exactly",
+      "askSign": "Get signatures",
+      "openSource": "Open original",
+      "errConvert": "This file cannot be copied exactly. Get a docx or a PDF with real text and try again."
     },
     "backToGuide": "Back to guide",
     "cueEmptyHint": "Answers based on the current workspace's clients, tasks, schedule, and meetings. Other workspaces' data is not used.",
     "cueEmptyTitle": "Ask anything about {{ws}}",
     "cueInputPh": "Enter to send, Shift+Enter for a new line",
     "cueLabel": "Cue",
-    "cueQuickClients": "Clients",
-    "cueQuickDocs": "Docs",
-    "cueQuickSchedule": "Schedule",
-    "cueQuickTasks": "My tasks",
     "cueTitle": "Cue · My workspace",
     "emptyHint": "Ask about PlanQ usage / features in natural language. Reads the current screen context.",
     "emptyTitle": "What's on your mind?",
@@ -515,7 +514,8 @@
       "archive_client": "Archive client",
       "restore_client": "Restore archived client",
       "erase_client": "Delete client",
-      "erase_client_invite": "Cancel invite (delete client)"
+      "erase_client_invite": "Cancel invite (delete client)",
+      "convert_file_to_document": "Turn a file into a document"
     },
     "toolDo": {
       "create_task": "Add task",
@@ -547,7 +547,8 @@
       "archive_client": "Archive",
       "erase_client": "Delete",
       "restore_client": "Restore",
-      "erase_client_invite": "Cancel invite"
+      "erase_client_invite": "Cancel invite",
+      "convert_file_to_document": "＋ Create document"
     },
     "toolDone": {
       "task_batch": "Added {{n}} {{n, plural(one: task; other: tasks)}}",
@@ -582,7 +583,8 @@
       "remember_pending": "Proposed — Cue uses it once an owner or admin confirms",
       "archive_client": "Client archived",
       "restore_client": "Client restored",
-      "erase_client": "Client deleted"
+      "erase_client": "Client deleted",
+      "convert_file_to_document": "Copied into a document word for word"
     },
     "field": {
       "title": "Title",
@@ -644,7 +646,9 @@
       "workstream_id": "Task group",
       "to": "To",
       "subject": "Subject",
-      "account_id": "Send from"
+      "account_id": "Send from",
+      "file_id": "Original file",
+      "for_signature": "Add signature and date spots at the end (us and them)"
     },
     "opt": {
       "low": "Low",
@@ -712,7 +716,21 @@
       "file_audience_workspace": "The whole workspace will be able to see this file",
       "file_audience_project": "People in “{{names}}” will be able to see this file",
       "file_audience_task": "Anyone who can see that task will see this file",
-      "file_audience_document": "Anyone who can see that document will see this file"
+      "file_audience_document": "Anyone who can see that document will see this file",
+      "convert_kept": "The wording is copied exactly as written ({{count}} characters)",
+      "convert_articles": "{{count}} articles",
+      "convert_tables": "{{count}} table(s) — borders and colors are not carried over",
+      "convert_tables_pdf": "{{count}} table(s) — rows and columns were worked out from positions in the PDF, so check them against the original",
+      "convert_dropped": "Left out {{count}} repeated line(s) or page number(s): {{names}}",
+      "convert_footnotes": "{{count}} footnote(s) are placed at the end with numbers",
+      "convert_headers": "{{count}} header/footer(s) are not carried over",
+      "convert_images": "{{count}} image(s) such as stamps or logos cannot be carried over",
+      "convert_symbols": "{{count}} special symbol(s) may look different",
+      "convert_tracked": "Tracked changes are applied as accepted ({{count}} place(s))",
+      "convert_visibility": "Only you can see it at first. If you widen it here, people who cannot open the mail can see this document",
+      "convert_hidden": "{{count}} piece(s) of text hidden in the original are included — please check",
+      "convert_changed": "Some wording changed while saving. Compare it with the original before asking for signatures",
+      "convert_check": "Check it against the original once before asking for signatures."
     },
     "correction": {
       "open": "That's wrong",
@@ -954,7 +972,7 @@
     },
     "recent": "Recent",
     "cueBadge": "Cue",
-    "askCue": "Ask Cue: \"{{q}}\"",
+    "askCue": "Cue: \"{{q}}\"",
     "askCueHint": "Get the answer right here",
     "cueContinue": "Continue in the Cue panel",
     "cueClear": "Clear and back to search",
@@ -1963,10 +1981,10 @@
   },
   "cuePanel": {
     "empty": "Ask about what you are looking at. You can add tasks and events here too.",
-    "placeholder": "Ask Cue (Enter to send · Shift+Enter for a new line)",
-    "aria": "Ask Cue",
-    "send": "Ask",
-    "sending": "…"
+    "aria": "Type a question or a task",
+    "tabInfo": "Info",
+    "tabCue": "Cue",
+    "looking": "Looking at: {{what}}"
   },
   "reportProblem": {
     "link": "Report this",
@@ -2912,5 +2930,47 @@
     "desc": "Even with the app closed, during work hours before you clock in, we compare your connection address with the office address and send one \"Clock in?\" alert a day if they match. We don't store the address or read your location (GPS) or Wi-Fi name. You still clock in yourself.",
     "off": "To stop this, turn off \"Ask about clock-in / clock-out\" in Attendance.",
     "ok": "Got it"
+  },
+  "cueStarters": {
+    "mailNext": {
+      "label": "What to do next",
+      "text": "I just got this email. What should I do next? Beyond replying, list what to take care of (tasks, schedule, client notes, things to check) in priority order, in 3–5 short lines. If tasks were already made from this email, mention them first, and propose anything worth creating right away as a card."
+    },
+    "mailReply": {
+      "label": "Draft a reply",
+      "text": "Draft a reply to this email."
+    },
+    "mailFiles": {
+      "label": "Summarize attachments",
+      "text": "Read the files attached to this email and briefly summarize what matters (amounts, dates, what we need to do)."
+    },
+    "mailSign": {
+      "label": "Attachment to signable doc",
+      "text": "Turn “{{name}}” attached to this email into a document we can get signed."
+    },
+    "chatSummary": {
+      "label": "Summarize this chat",
+      "text": "Briefly summarize what was decided in this chat, what is still unanswered, and what I need to do."
+    },
+    "chatTasks": {
+      "label": "Find tasks",
+      "text": "Suggest cards for anything in this chat that should become a task."
+    },
+    "today": {
+      "label": "My day",
+      "text": "List my tasks and events for today, most urgent first."
+    },
+    "task": {
+      "label": "Create a task",
+      "text": "Create a task: "
+    },
+    "event": {
+      "label": "Schedule",
+      "text": "Schedule: "
+    },
+    "doc": {
+      "label": "Draft a document",
+      "text": "Draft a document: "
+    }
   }
 }

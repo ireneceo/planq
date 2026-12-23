@@ -19,6 +19,7 @@ import type { RegisterCandidateOverrides, MergeRegisterResult } from '../../serv
 import NoteThread from '../../components/Common/NoteThread';
 import WorkbenchSection, { WorkbenchEmptyRow, WorkbenchSectionLink } from '../../components/Workbench/WorkbenchSection';
 import CuePanelSection from '../../components/Common/CuePanelSection';
+import { PanelCueToggle, PanelCueBody } from '../../components/Common/PanelCueTabs';
 import { useChromeLocation } from '../../hooks/useChromeNav';
 import ContextTaskList from '../../components/Workbench/ContextTaskList';
 import CueTaskBar from '../../components/QTask/CueTaskBar';
@@ -231,23 +232,21 @@ const RightPanel: React.FC<Props> = ({
     </svg>
   );
 
-  const panelBody = (
-    <>
-      <HeaderBar>
-        <HeaderTitle>{project ? t('right.title', '프로젝트 작업대') : t('right.titleStandalone', '작업대')}</HeaderTitle>
-        {/* N+93 — 데스크탑 접기는 좌측 divider EdgeHandle 로 통일(Q Task/Q docs). 헤더 버튼은 narrow 오버레이 닫기(X)만. */}
-        {isNarrow && (
-          <IconBtn
-            type="button"
-            onClick={headerCloseHandler}
-            aria-label={t('right.collapse', '접기') as string}
-            title={t('right.collapse', '접기') as string}
-          >
-            {headerCloseIcon}
-          </IconBtn>
-        )}
-      </HeaderBar>
+  // [정보 | Cue] — 보고 있는 대화방을 서버가 `?conv=` 로 읽으므로 «이 대화방에서…» 가 통한다(#227 · 탭은 2026-12-23)
+  const canCue = !isClient && !!businessId;
+  const cueNode = canCue ? (
+    <CuePanelSection
+      surface="qtalk"
+      subjectId={activeConversationId ?? null}
+      location={{ pathname: chromeLoc.pathname, search: chromeLoc.search }}
+      contextParam={{ key: 'conv', id: activeConversationId ?? null }}
+      looking={convName(activeConversationId) || project?.name || null}
+      placeholder={t('right.cue.empty', '이 대화방 내용을 그대로 물어보세요. 업무·일정 추가도 여기서 됩니다.') as string}
+      testId="qtalk-cue-section"
+    />
+  ) : null;
 
+  const infoBody = (
       <Scroll>
         {/* 한 줄 업무 등록 — 채팅 흐름에서 바로. AI 추출이 못 찾아도 사람이 적는다.
             이름을 지목하면 그 사람에게 가는 요청 업무가 된다 (담당자는 코드가 확정). */}
@@ -260,22 +259,6 @@ const RightPanel: React.FC<Props> = ({
               context={activeConversationId ? { conversation_id: activeConversationId } : null}
               compact
               onCreated={() => setTasksKey((k) => k + 1)}
-            />
-          </WorkbenchSection>
-        )}
-
-        {/* #227 — Cue 에게 묻기. **새 패널·새 단축키를 만들지 않는다** — 기존 우측 패널
-            (⌘/ · Ctrl+\) 안의 접이식 섹션이라 토글 충돌이 원천적으로 없다.
-            보고 있는 대화방을 서버가 `?conv=` 로 읽으므로 "이 대화방에서…" 가 통한다. */}
-        {!isClient && businessId && (
-          <WorkbenchSection title={t('right.cue.title', 'Cue 에게 묻기') as string} defaultOpen={false}>
-            <CuePanelSection
-              surface="qtalk"
-              subjectId={activeConversationId ?? null}
-              location={{ pathname: chromeLoc.pathname, search: chromeLoc.search }}
-              contextParam={{ key: 'conv', id: activeConversationId ?? null }}
-              placeholder={t('right.cue.empty', '이 대화방 내용을 그대로 물어보세요. 업무·일정 추가도 여기서 됩니다.') as string}
-              testId="qtalk-cue-section"
             />
           </WorkbenchSection>
         )}
@@ -538,6 +521,27 @@ const RightPanel: React.FC<Props> = ({
         </WorkbenchSection>
         )}
       </Scroll>
+  );
+
+  const panelBody = (
+    <>
+      <HeaderBar>
+        <HeaderTitle>{project ? t('right.title', '프로젝트 작업대') : t('right.titleStandalone', '작업대')}</HeaderTitle>
+        {canCue && <PanelCueToggle surface="qtalk" />}
+        {/* N+93 — 데스크탑 접기는 좌측 divider EdgeHandle 로 통일(Q Task/Q docs). 헤더 버튼은 narrow 오버레이 닫기(X)만. */}
+        {isNarrow && (
+          <IconBtn
+            type="button"
+            onClick={headerCloseHandler}
+            aria-label={t('right.collapse', '접기') as string}
+            title={t('right.collapse', '접기') as string}
+          >
+            {headerCloseIcon}
+          </IconBtn>
+        )}
+      </HeaderBar>
+
+      {canCue ? <PanelCueBody surface="qtalk" subjectId={activeConversationId ?? null} cue={cueNode}>{infoBody}</PanelCueBody> : infoBody}
     </>
   );
 

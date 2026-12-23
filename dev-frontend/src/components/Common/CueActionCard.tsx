@@ -70,6 +70,10 @@ export interface CueActionResult {
   /** 새 일정·수정 — 누가 보나 · 구글 캘린더에 올라갔나(고정 코드, docs/CALENDAR_DEFAULT_DEST_DESIGN.md) */
   visibility?: 'team' | 'private';
   visibility_source?: 'user_request' | 'user_default' | 'builtin';
+  /** 파일 → 문서(convert_file_to_document) — 원본 파일·서명 자리 여부·옮긴 결과 알림 */
+  source_file_id?: number;
+  for_signature?: boolean;
+  notes?: CardNote[];
   google_calendar?: { synced_to: string[]; failed_targets: string[]; not_synced_reason: string | null };
 }
 
@@ -142,6 +146,7 @@ const CueActionCard: React.FC<Props> = ({ proposal, onExecuted, onDismiss, onHan
       rate_limited: t('qhelper.action.errHighRate', '잠시 후 다시 시도해 주세요(한 시간 10번까지).'),
     };
     if (known[c]) return known[c];
+    if (/^convert_|^file_not_found/.test(c)) return t('qhelper.action.errConvert', '이 파일은 글자 그대로 옮길 수 없어요. 원본을 docx 나 글자가 들어 있는 PDF 로 받아 다시 시도해 주세요.');
     if (/^menu_forbidden|^forbidden/.test(c)) return t('qhelper.action.errMenu', '이 작업에 필요한 권한이 없어요.');
     if (/^cannot_assign/.test(c)) return t('qhelper.action.errAssign', '그 담당자에게는 배정할 수 없어요.');
     return tErr(c, { defaultValue: t('qhelper.action.errGeneric', '실행하지 못했어요. 잠시 후 다시 시도해주세요.') }) as string;

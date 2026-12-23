@@ -2858,7 +2858,7 @@ const QTaskPage:React.FC=()=>{
                 </svg>
               }
               onCta={()=>openAddForm(false,{assigneeId:tab==='requested'?null:myId})}
-              secondaryCtaLabel={t('empty.askCue','Cue 에게 묻기')}
+              secondaryCtaLabel={t('empty.askCue','Cue')}
               onSecondaryCta={()=>askCue(t('help.cuePrefill') as string)}
             />
             </EmptyCenterWrap>

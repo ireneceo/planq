@@ -45,12 +45,13 @@ const CUE_WRITE = [
   //   외부 AI 에 이미 열려 있던 파일·폴더·추진과제·업무 취소·새 메일 초안 + Cue 전용 «내 파일 → 프로젝트 폴더»(appOnly). 전부 카드 → 사람이 [실행].
   'attach_files_to_task', 'attach_files_to_document', 'create_folder', 'move_files_to_folder', 'move_my_files_to_project_folder',
   'create_text_file', 'create_workstream', 'set_task_workstream', 'append_to_task', 'cancel_task', 'create_mail_draft',
+  'convert_file_to_document',   // 2026-12-23 파일(메일 첨부 계약서 등) → 글자 그대로 문서 + 서명 자리
 ];
 const CUE_READ = [
   'search_all', 'search_tasks', 'get_task', 'get_task_notes', 'search_members', 'search_clients', 'get_client',
   'search_projects', 'get_project', 'list_events', 'list_project_notes', 'list_client_interactions',
   'list_mail_accounts', 'search_mail', 'get_mail_thread', 'get_mail_message', 'search_documents', 'get_document',
-  'list_files', 'list_folders', 'search_meeting_notes', 'get_meeting_note', 'search_knowledge', 'get_knowledge_item',
+  'list_files', 'list_folders', 'search_meeting_notes', 'get_meeting_note', 'search_knowledge', 'get_knowledge_item', 'read_file',
 ];
 const WRITE_TOOLS = new Set(CUE_WRITE);
 const READ_TOOLS = new Set(CUE_READ);
@@ -250,7 +251,10 @@ function toolRulesText() {
     // 2026-12-07 (docs/CUE_FILE_ATTACH_DESIGN.md) — 파일·폴더. 붙인 파일 번호는 [사용자가 이 대화에 첨부한 파일] 의 #번호.
     + `[파일] 폴더 찾기 list_folders · 폴더 만들기 create_folder · 이미 그 프로젝트(또는 프로젝트 없는 파일 → 워크스페이스 폴더)에 있는 파일을 폴더로 move_files_to_folder · `
     + `내가 올린 «나만 보기» 파일(이 대화에 붙인 파일 등)을 **프로젝트** 폴더에 넣기 move_my_files_to_project_folder(그 프로젝트 파일이 된다) · 업무에 파일 붙이기 attach_files_to_task · 문서에 붙이기 attach_files_to_document · `
-    + `업무·문서를 만들며 붙이기 create_task/create_document 의 file_ids · 글을 텍스트 파일로 저장 create_text_file(.txt — 서식 있는 글은 create_document). «파일 보고 문서로 만들어줘» 는 파일 내용을 정리해 create_document 를 부른다.\n`
+    + `업무·문서를 만들며 붙이기 create_task/create_document 의 file_ids · 글을 텍스트 파일로 저장 create_text_file(.txt — 서식 있는 글은 create_document). «파일 보고 정리해 새 글로 써 줘»(요약·보고서) 는 read_file 로 읽고 create_document. `
+    // 2026-12-23 — 스캔본 메일에서 이름이 비슷한 다른 계약서 내용으로 문서를 만들고, 글자 PDF 도 ①→1. 로 고쳐 썼다(실측)
+    + `파일·메일 첨부의 **내용**은 read_file 로 읽은 것만 근거로 한다(메일의 첨부는 «첨부 #번호»). 못 읽었으면(readable:false) 왜 못 읽었는지 말하고, 이름이 비슷한 다른 파일이나 추측으로 대신하지 않는다. `
+    + `파일을 **그대로 문서로 옮기거나 서명받게 만드는** 요청(«이 계약서를 서명하게 문서로 만들어줘»)은 convert_file_to_document 만 쓴다(먼저 읽지 않아도 된다) — create_document 본문에 파일 내용을 옮겨 쓰지 않는다. 못 옮긴다고 나오면 이유와 대안을 말하고 카드를 내지 않는다. 서명 요청은 카드를 실행한 뒤 사용자가 [서명 받기] 로 보낸다. 첨부가 여럿이라 어느 것인지 모르면 이름을 들어 묻는다.\n`
     + `못 하는 일(고객 보관·삭제 밖의 삭제·메일 발송·청구/결제·권한·워크스페이스 설정·반복 일정 시리즈 편집)만 «못 한다» 고 말하고 어느 화면에서 하는지 알려 준다.`;
 }
 
@@ -461,6 +465,18 @@ function notesOf(preview) {
     const see = preview.clients.filter((c) => c.has_planq_account).map((c) => c.name);
     if (see.length) out.push({ key: 'clients_see', names: see.slice(0, 10).join(', ') });
   }
+  // 파일 → 문서: 무엇을 옮겼고 무엇을 못 옮겼는지(services/fileToDocument stats)
+  if (preview.convert) out.push(...convertNotes(preview.convert), { key: 'convert_visibility' });
+  return out;
+}
+/** 옮긴 결과 알림 — 카드(실행 전)와 결과 줄(실행 뒤)이 같이 쓴다. 표·뺀 줄·못 옮긴 것은 늘 말한다. */
+function convertNotes(c) {
+  const out = [{ key: 'convert_kept', count: c.chars }];
+  if (c.articles) out.push({ key: 'convert_articles', count: c.articles });
+  if (c.tables) out.push({ key: c.from === 'pdf' ? 'convert_tables_pdf' : 'convert_tables', count: c.tables });
+  if (c.dropped?.length) out.push({ key: 'convert_dropped', count: c.dropped.length, names: c.dropped.slice(0, 3).join(' / ').slice(0, 120) });
+  for (const k of ['footnotes', 'headers', 'images', 'symbols', 'tracked', 'hidden']) if (c[k]) out.push({ key: `convert_${k}`, count: c[k] });
+  if (c.text_matches_original === false) out.push({ key: 'convert_changed' });   // 저장을 거치며 글자가 달라졌다 — 서명 받기 전에 꼭 보게
   return out;
 }
 
@@ -492,6 +508,8 @@ async function buildCard(p, tool, args, preview) {
       ...(type === 'select' ? { options: d._def.values } : {}),
       ...(options ? { options } : {}),
       ...(key === 'project_id' ? { type: 'readonly', editable: false, display: await targetTitle(p, 'project', args[key]) } : {}),
+      ...(key === 'file_id' ? { type: 'readonly', editable: false, display: await fileLabels(p, [args[key]]) } : {}),
+      ...(key === 'visibility' && tool === 'convert_file_to_document' && !args.project_id ? { options: d._def.values.filter((v) => v !== 'project') } : {}),
       ...(key === 'file_ids' ? { type: 'readonly', editable: false, display: await fileLabels(p, args[key]) } : {}),
       ...(key === 'parent_folder_id' && args[key] ? { type: 'readonly', editable: false, display: await folderLabel(p, args[key]) } : {}),
       ...(key === 'attach_to' && args[key] ? { type: 'readonly', editable: false, display: (await targetTitle(p, args[key].kind, args[key].id)) || `#${args[key].id}` } : {}),
@@ -524,6 +542,8 @@ async function proposeOne(p, name, rawArgs, ctx = null) {
   if (tool === 'create_event' && !args.visibility) {
     args.visibility = (await require('./calendarPrefs').resolveCreateVisibility(p.userId, p.businessId, undefined)).visibility;
   }
+  // 파일 → 문서는 «나만 보기» 로 시작한다 — 메일함을 볼 수 있는 사람은 파일의 공개 범위에 안 보인다(모델이 고른 넓은 값은 버린다). 넓히는 것은 카드에서 사람이.
+  if (tool === 'convert_file_to_document') { args.visibility = 'private'; if (args.for_signature === undefined) args.for_signature = true; }
   const r = await proposeTool(p, tool, args);
   if (!r.ok) return { error: r.error };
   const card = await buildCard(p, tool, r.args, r.preview);
@@ -623,6 +643,7 @@ async function buildProposedAction(businessId, toolCalls, userId = null, platfor
 const MAX_ROUNDS = 4; const MAX_READS = 6; const MAX_MS = 12000;
 const WRITE_ONLY_CHOICE = { type: 'allowed_tools', allowed_tools: { mode: 'auto', tools: [...WRITE_TOOLS].map((name) => ({ type: 'function', function: { name } })) } };
 const RESULT_CHARS = 6000;
+const FILE_RESULT_CHARS = 16000; const MAX_FILE_READS = 2;   // read_file 만 — 핸들러가 12,000자로 맞춘다(중간에서 자르면 울타리 끝이 사라진다)
 const TASK_ONLY_CHOICE = { type: 'allowed_tools', allowed_tools: { mode: 'required', tools: [{ type: 'function', function: { name: 'create_task' } }] } };
 /** 사용자 말이 «사람에게 업무를 맡겨 달라» 인가 — 지목(memberMention.findTargets) + 맡기는 말, 메일·휴가 결재·질문은 아니다. */
 function looksLikeTaskRequest(text) {
@@ -654,6 +675,8 @@ async function converse({ p, messages, callLLM, llmOpts = {}, onEvent = null, is
   // round_ms — 라운드(LLM 왕복)마다 걸린 시간. 로그에만 쓴다(운영에서 «어디가 느린지» 를 재는 유일한 숫자).
   let usage = { input_tokens: 0, cached_tokens: 0, output_tokens: 0, model: null, rounds: 0, round_ms: [] };
   let last = null;
+  // 읽은 파일만큼 입력 한도를 늘린다 — llm.capMessages 는 넘치면 뒤에서부터(파일 결과·질문) 말없이 자른다
+  let fileChars = 0; const baseMax = llmOpts.maxInputChars || require('./llm').PURPOSES[llmOpts.purpose]?.maxInputChars || 0;
   let nudged = false; let forceTask = false;   // «OO에게 요청해줘» 에 카드 없이 답했을 때 한 번 되돌린다(아래)
   const done = async (content) => {
     const out = accepted.length ? await finalizeProposals(p, accepted) : [];
@@ -674,7 +697,7 @@ async function converse({ p, messages, callLLM, llmOpts = {}, onEvent = null, is
       onToolStart: (name) => { if (READ_TOOLS.has(name)) toSearching(); },
     } : {};
     const choice = forceTask ? TASK_ONLY_CHOICE : overBudget ? WRITE_ONLY_CHOICE : null;
-    const r = await callLLM({ ...llmOpts, ...streamOpts, messages: msgs, tools: TOOL_SCHEMAS, ...(choice ? { toolChoice: choice } : {}) });
+    const r = await callLLM({ ...llmOpts, ...(fileChars && baseMax ? { maxInputChars: baseMax + fileChars } : {}), ...streamOpts, messages: msgs, tools: TOOL_SCHEMAS, ...(choice ? { toolChoice: choice } : {}) });
     last = r;
     usage = { input_tokens: usage.input_tokens + (r.input_tokens || 0), cached_tokens: usage.cached_tokens + (r.cached_tokens || 0),
       output_tokens: usage.output_tokens + (r.output_tokens || 0), model: r.model || usage.model, rounds: usage.rounds + 1,
@@ -750,16 +773,20 @@ async function converse({ p, messages, callLLM, llmOpts = {}, onEvent = null, is
     if (onEvent) toSearching();
     msgs.push({ role: 'assistant', content: r.content || null, tool_calls: calls });
     for (const c of calls) {
-      let out;
-      if (!READ_TOOLS.has(c?.function?.name) || reads.length >= MAX_READS) {
+      let out; const isFile = c?.function?.name === 'read_file';
+      if (isFile && reads.filter((x) => x.tool === 'read_file').length >= MAX_FILE_READS) {
+        out = { ok: false, error: { code: 'NOT_ALLOWED', message: 'file_read_budget_exhausted', hint: 'Answer from what was read and say which part of the file was not read.' } };
+      } else if (!READ_TOOLS.has(c?.function?.name) || reads.length >= MAX_READS) {
         out = { ok: false, error: { code: 'NOT_ALLOWED', message: reads.length >= MAX_READS ? 'read_budget_exhausted' : 'unknown_tool' } };
       } else {
         let args = {};
         try { args = JSON.parse(c.function.arguments || '{}'); } catch { args = {}; }
         out = await runTool(p, c.function.name, args, { quietRead: true });
-        reads.push({ tool: c.function.name, ok: !!out.ok });
+        reads.push({ tool: c.function.name, ok: !!out.ok, ...(isFile ? { file_id: Number(args.file_id) || null, chars: out.content ? out.content.length : 0 } : {}) });   // 누가 어느 파일 내용을 읽었나 — 감사 cue.help_reads
       }
-      msgs.push({ role: 'tool', tool_call_id: c.id, content: JSON.stringify(out).slice(0, RESULT_CHARS) });
+      const result = JSON.stringify(out).slice(0, isFile ? FILE_RESULT_CHARS : RESULT_CHARS);
+      if (isFile) fileChars += result.length;
+      msgs.push({ role: 'tool', tool_call_id: c.id, content: result });
     }
   }
   return await done(last?.content);
@@ -807,6 +834,8 @@ async function executeTool(actor, businessId, name, rawParams, opts = {}) {
       tool, ...ent,
       replayed: !!r.replayed,
       ...(r.completed_skipped ? { completed_skipped: r.completed_skipped } : {}),
+      // 파일 → 문서: 결과 줄이 [서명 받기]·[원본 열기] 와 «원본과 대조» 를 보인다
+      ...(r.convert ? { source_file_id: r.source_file_id, for_signature: !!r.for_signature, notes: convertNotes(r.convert) } : {}),
       ...(r.meet_warning ? { meet_warning: r.meet_warning } : {}),
       // 새 일정·수정 — 누가 보나·구글에 올라갔나(고정 코드만). 카드를 누르기 전에 쓰인 글 답은 이걸 말할 수 없다 → 결과 줄이 말한다(docs/CALENDAR_DEFAULT_DEST_DESIGN.md Fable 완료 검증 1).
       ...(r.visibility ? { visibility: r.visibility, visibility_source: r.visibility_source } : {}),

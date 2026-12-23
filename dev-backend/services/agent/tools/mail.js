@@ -488,4 +488,4 @@ async function createMailDraft(p, a) {
   };
 }
 
-module.exports = { listMailAccounts, searchMail, getMailThread, getMailMessage, mailThreadCount, messageText, CONTENT_NOTE, mailGate, loadThread, createMailReplyDraft, createMailDraft };
+module.exports = { listMailAccounts, searchMail, getMailThread, getMailMessage, mailThreadCount, messageText, attachmentsOf, CONTENT_NOTE, mailGate, loadThread, createMailReplyDraft, createMailDraft };

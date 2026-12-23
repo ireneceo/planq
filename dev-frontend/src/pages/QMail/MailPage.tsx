@@ -48,7 +48,8 @@ import PlanQSelect from '../../components/Common/PlanQSelect';
 import { uploadMyFile } from '../../services/files';
 import { markMailReview, type MailMarkLearning } from '../../services/mail';
 import { MailLearnBar, useMailRowTask, type LearnNote } from './MailRowNotes';
-import MailContextPanel, { requestExtractTasks, requestCueAdvice } from './MailContextPanel';
+import MailContextPanel, { requestExtractTasks } from './MailContextPanel';
+import { PanelCueToggle, setPanelTab } from '../../components/Common/PanelCueTabs';
 import RecipientInput, { type RecipientSuggestion } from './RecipientInput';
 import CcField, { ccList, invalidCc } from './CcField';
 import { computeReplyRecipients, hasReplyAllExtra, type ReplyMode } from './replyRecipients';
@@ -3488,10 +3489,8 @@ const MailPage: React.FC = () => {
                         title={t('reply.aiHint', { defaultValue: 'AI 가 이 메일의 답장 초안을 써줍니다' }) as string}
                       />
                     )}
-                    {/* Cue 의견 듣기 — 답장 말고 «이 메일 받고 다음에 뭘 하지» 를 바로 묻는다(Irene 2026-10-12).
-                        새로 만들지 않는다: 맥락 패널의 [Cue 에게 묻기] 칸을 펴고 정해진 질문을 보낸다.
-                        제안된 업무·일정은 그 칸의 확인 카드로 나온다(누르기 전엔 아무것도 만들지 않는다).
-                        고객·게스트는 이 화면에 오지 않는다(메일은 멤버 이상). */}
+                    {/* Cue — 맥락 패널을 펴고 [Cue] 탭을 연다. «다음에 할 일» 은 그 안의 시작 단추(2026-12-23 — 이름이 «Cue» 인 버튼이 누르자마자
+                        질문을 보내면 놀란다). 고객·게스트는 이 화면에 오지 않는다(메일은 멤버 이상). */}
                     {ctxAvailable && (
                       <ActionButton
                         tone="secondary"
@@ -3500,11 +3499,11 @@ const MailPage: React.FC = () => {
                         onClick={() => {
                           if (ctxNarrow) setCtxOverlayOpen(true);
                           else if (rightCollapsed) toggleRightCollapsed();
-                          requestCueAdvice(detail.id);
+                          setPanelTab('qmail', 'cue');
                         }}
-                        title={t('reply.cueAdviceHint', { defaultValue: 'Cue 가 이 메일을 보고 다음에 할 일을 정리해 줘요' }) as string}
+                        title={t('reply.cueAdviceHint', { defaultValue: '이 메일과 첨부를 Cue 와 이야기해요 — 다음에 할 일·답장·서명 문서' }) as string}
                       >
-                        {t('reply.cueAdvice', { defaultValue: 'Cue 의견 듣기' }) as string}
+                        {t('reply.cueAdvice', { defaultValue: 'Cue' }) as string}
                       </ActionButton>
                     )}
                   </ReplyBar>
@@ -3747,6 +3746,7 @@ const MailPage: React.FC = () => {
             {!ctxNarrow && <CtxResizeHandle onMouseDown={startRightResize} />}
             <PanelHeader>
               <PanelMetaTitle>{t('context.panelTitle', { defaultValue: '맥락' }) as string}</PanelMetaTitle>
+              <PanelCueToggle surface="qmail" />
             </PanelHeader>
             <MailContextPanel businessId={businessId} thread={detail} members={members} myUserId={myUserId} onLinked={() => loadDetail(detail.id)}
               counterpartEmail={peerEmail} onOpenThread={(id) => setActive(id)} onViewAddress={addressActions.onViewMail} onAddClient={() => addressActions.onSaveClient(peerEmail || '', null)} />

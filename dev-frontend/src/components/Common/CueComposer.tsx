@@ -42,6 +42,7 @@ export default function CueComposer({ input, setInput, submit, submitting, input
            바로 위에 "○○ 에 대해 무엇이든" 과 안내문이 이미 있어서, 입력창까지 같은 말을
            반복하면 군더더기다. 괄호도 뺀다 — 괄호 안이 곧 내용이었다. */
         placeholder={t('qhelper.inputPh') as string}
+        aria-label={t('cuePanel.aria', '질문이나 할 일 입력') as string}
         onChange={e => {
           setInput(e.target.value);
           // #296 — 1줄로 시작해 내용만큼만 늘어난다. 고정 2줄이면 Q위키 팝업처럼

@@ -1341,8 +1341,8 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children, tabMode: tabModeProp 
               /* 메뉴에서 Cue 를 열면 메뉴는 닫는다 — 열린 채로 두면 헤더에 X(메뉴 닫기)가 남은 채
                  Cue 창이 떠서 무엇을 닫는 버튼인지 알 수 없었다 (#441). */
               onClick={() => { setSidebarOpen(false); launchDockTool('qhelper'); }}
-              title={t('nav.askCue', 'Cue 에게 묻기') as string}
-              aria-label={t('nav.askCue', 'Cue 에게 묻기') as string}
+              title={t('nav.askCue', 'Cue') as string}
+              aria-label={t('nav.askCue', 'Cue') as string}
             >
               <CueIconSvg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <path d={TALK_BUBBLE_PATH} />

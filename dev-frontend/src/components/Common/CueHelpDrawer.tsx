@@ -15,6 +15,7 @@ import { FEEDBACK_OPEN_EVENT, describeContext, type FeedbackOpenDetail, type Fee
 import { useChromeLocation, useChromeNav } from '../../hooks/useChromeNav';
 import { apiFetch, useAuth } from '../../contexts/AuthContext';
 import CueComposer from './CueComposer';
+import CueStarters from './CueStarters';
 import AttachmentField from './AttachmentField';
 import HighlightText from './HighlightText';
 import { formatDate } from '../../utils/dateFormat';
@@ -218,11 +219,15 @@ const CueHelpDrawer: React.FC<{
   }, [navigate, routerNavigate, standalone, publicSurface, isGuest, location.pathname, location.search]);
 
   // 게스트(또는 공개 표면)가 워크스페이스 전용 모드로 떨어지지 않게 보정
+  //   ★ 로그인 확인 중(isLoading)은 아직 게스트가 아니다 — 여기서 도움말 탭으로 돌려, 화면이 뜨자마자 [Cue] 를 누르면 도움말이 열렸다(2026-12-23)
+  const guestRef = useRef(false);
+  guestRef.current = guestView && !(isLoading && !publicSurface);
   useEffect(() => {
+    if (isLoading && !publicSurface) return;
     if (guestView && (mode === 'workspace' || mode === 'feedback' || mode === 'myhistory')) {
       setMode('qhelper');
     }
-  }, [guestView, mode]);
+  }, [guestView, mode, isLoading, publicSurface]);
 
   // N+93 — 통합 런처(RightDock)에서 Q helper 선택 시 오픈 (qhelper 모드로 진입)
   useEffect(() => {
@@ -232,13 +237,13 @@ const CueHelpDrawer: React.FC<{
         // 머리줄 «Cue» 버튼은 다시 누르면 닫는다(toggle) — 열려 있을 때 탭을 Cue 로 되돌리지 않는다
         if (d.toggle && openRef.current) { setOpen(false); return; }
         if (adminScopeRef.current) return;
-        setMode(guestView ? 'qhelper' : 'workspace');
+        setMode(guestRef.current ? 'qhelper' : 'workspace');
         setOpen(true);
       }
     };
     window.addEventListener('planq:open-tool', onOpen as EventListener);
     return () => window.removeEventListener('planq:open-tool', onOpen as EventListener);
-  }, [guestView]);
+  }, []);
 
   // ★ 어디서든 "문제 신고" — utils/feedbackOpen.openFeedback() 단일 진입점.
   //   오류가 난 자리에서 바로 열리고, 무엇이 어디서 잘못됐는지는 화면이 실어 보낸다.
@@ -799,18 +804,7 @@ const CueHelpDrawer: React.FC<{
           </WikiPanel>
         )}
         {mode === 'workspace' && turns.length === 0 && !pastOpen && (
-          <QuickChips>
-            {[
-              { v: 'tasks', label: t('qhelper.cueQuickTasks', '내 업무') },
-              { v: 'clients', label: t('qhelper.cueQuickClients', '고객') },
-              { v: 'schedule', label: t('qhelper.cueQuickSchedule', '일정') },
-              { v: 'docs', label: t('qhelper.cueQuickDocs', '문서') },
-            ].map(c => (
-              <QuickChip key={c.v} type="button" onClick={() => setInput(`[${c.label}] `)}>
-                {c.label}
-              </QuickChip>
-            ))}
-          </QuickChips>
+          <QuickChips><CueStarters surface="drawer" onSend={(q) => { void submit(q); }} onFill={(q) => { setInput(q); inputRef.current?.focus(); }} /></QuickChips>
         )}
         {mode === 'feedback' && (
           <FeedbackPitch>

@@ -38,7 +38,7 @@ const CUE_POLICY = {
   // 업로드 길 — 승인으로도 열지 않는다(UPLOAD_TOOLS 에서 먼저 403)
   upload_file: false, create_upload_link: false,
   // 앱 안 전용(appOnly) — 외부 연결에는 애초에 없다
-  move_my_files_to_project_folder: false, remember_for_cue: false,
+  move_my_files_to_project_folder: false, remember_for_cue: false, convert_file_to_document: false,
 };
 const UPLOAD_TOOLS = new Set(['upload_file', 'create_upload_link']);
 

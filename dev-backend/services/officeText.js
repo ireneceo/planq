@@ -13,6 +13,7 @@
 // ★ 절대 예외를 던지지 않는다. 못 읽으면 **빈 문자열**이다 — 색인이 업로드를 죽이면 안 된다.
 //   암호 걸린 docx(OLE 컨테이너), 손상 파일, ZIP64 아닌 이상한 변형 전부 여기서 조용히 0자다.
 const zlib = require('zlib');
+const { isWellFormed } = require('../utils/xmlScan');
 
 // ── ZIP 읽기 (중앙 디렉터리 기준) ────────────────────────────────────────────
 //   로컬 헤더를 앞에서부터 훑는 방식은 data descriptor 가 붙은 항목에서 길이를 못 믿는다.
@@ -81,14 +82,22 @@ function zipIndex(buf) {
         e += 4 + hsz;
       }
     }
-    entries.set(name, { method, compSize, localOff });
+    entries.set(name, { name, method, compSize, localOff });
     p += 46 + nameLen + extraLen + cmtLen;
   }
   return entries.size ? entries : null;
 }
 
-/** 항목 하나의 압축을 푼다. 실패하면 null. */
-function zipRead(buf, ent) {
+// 압축 풀기 상한(파일 하나에서 합쳐) — 작은 zip 이 수 GB 로 풀리거나, 같은 덩이를 가리키는 항목 수천 개로 서버를 세우지 못하게.
+const MAX_INFLATE = 200 * 1024 * 1024; const spent = new WeakMap();
+/** 항목 하나의 압축을 푼다. 실패하면 null. XML 은 짝이 맞는 것만 준다 — 아래 정규식들이 안 닫힌 태그에서 제곱으로 느려진다. */
+function zipRead(buf, ent, { check = true, max = MAX_INFLATE } = {}) {
+  const left = max - (spent.get(buf) || 0); if (left <= 0) return null;
+  const out = inflate(buf, ent, left); if (!out) return null;
+  spent.set(buf, (spent.get(buf) || 0) + out.length);
+  return check && /\.xml$/i.test(ent.name || '') && !isWellFormed(out.toString('utf-8')) ? null : out;
+}
+function inflate(buf, ent, maxOutputLength) {
   try {
     const lo = ent.localOff;
     if (lo + 30 > buf.length || buf.readUInt32LE(lo) !== 0x04034b50) return null;
@@ -98,8 +107,8 @@ function zipRead(buf, ent) {
     const end = start + ent.compSize;
     if (end > buf.length) return null;
     const raw = buf.subarray(start, end);
-    if (ent.method === 0) return raw;                       // stored
-    if (ent.method === 8) return zlib.inflateRawSync(raw);  // deflate
+    if (ent.method === 0) return raw.length > maxOutputLength ? null : raw;                       // stored
+    if (ent.method === 8) return zlib.inflateRawSync(raw, { maxOutputLength });  // deflate
     return null;                                            // 그 외 방식은 다루지 않는다
   } catch { return null; }
 }

@@ -21,6 +21,7 @@ const kbw = require('./tools/knowledge_write');
 const tw = require('./tools/task_watchers');
 const cw = require('./tools/clients_write');
 const cuem = require('./tools/cue_memory');
+const fcont = require('./tools/file_content');
 const chatt = require('./tools/chat');
 const baton = require('./tools/task_baton');
 const { pageInput, LIST_SUFFIX } = require('./page');
@@ -464,6 +465,29 @@ const TOOLS = [
       ...pageInput,
     },
     handler: (p, a) => content.listFiles(p, a),
+  },
+  // 앱 안 Cue 전용(appOnly) — 파일 내용 읽기·문서로 옮기기 (2026-12-23 docs/CUE_SIGN_DOC_AND_CHAT_DESIGN.md)
+  {
+    name: 'read_file', risk: 'LOW', write: false, scopes: ['projects:read'],
+    appOnly: true,
+    description: 'Read the text inside one PlanQ file (PDF, docx, xlsx, pptx, text) by file_id — a mail attachment shown as «첨부 #id», a file from list_files, or a file the user attached. Always use this before answering what a file says. Long files: call again with next_offset. If readable is false, tell the user why (scan, unsupported type) — never answer from another file.',
+    input: { file_id: z.number().int().positive(), offset: z.number().int().min(0).optional() },
+    handler: (p, a) => fcont.readFile(p, a),
+  },
+  {
+    name: 'convert_file_to_document', risk: 'MEDIUM', write: true, dedupe: 'args', scopes: ['docs:write'],
+    appOnly: true,
+    description: 'Turn an existing file (docx or text PDF — e.g. a contract attached to a mail) into a PlanQ document with its wording kept exactly: PlanQ copies the text, headings and tables itself, so do not send any content. With for_signature (default true) signature and date spots for both sides are added at the end. Use this — never create_document — when the user wants a file turned into a document or made ready to sign. It does not send a signature request; the user does that from the result.',
+    input: {
+      file_id: z.number().int().positive().describe('The file to convert — the exact attachment/file the user means'),
+      title: z.string().trim().min(1).max(200).optional().describe('Default: the file name'),
+      visibility: z.enum(['private', 'project', 'workspace']).optional().describe('Leave empty. It starts as «only me»; the user widens it on the card.'),
+      project_id: z.number().int().positive().optional(),
+      for_signature: z.boolean().optional(),
+      confirmation_token: confirm, idempotency_key: idem,
+    },
+    preview: (p, a) => fcont.previewConvert(p, a),
+    handler: (p, a, actor) => fcont.convertFile(p, a, actor),
   },
   {
     name: 'search_meeting_notes', risk: 'LOW', write: false, scopes: ['notes:read'],

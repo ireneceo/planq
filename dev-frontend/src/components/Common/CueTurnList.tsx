@@ -11,6 +11,7 @@ import { isEnterAction } from '../../utils/imeKey';
 import CueActionCard from './CueActionCard';
 import CueTaskBatch, { isTaskBatch } from '../QTask/CueTaskBatch';
 import CueMeetingLink from './CueMeetingLink';
+import CueConvertResult from './CueConvertResult';
 import CueAnswerText from './CueAnswerText';
 import { CueTurnFiles } from './CueAttach';
 import type { CueTurn } from '../../hooks/useCueChat';
@@ -84,6 +85,7 @@ export default function CueTurnList({
                       {t('qhelper.action.open', '열기')} ↗
                     </ActionOpen>
                   </ActionDone>
+                  {!!act.result.source_file_id && <CueConvertResult result={act.result} onOpen={onOpenResult} />}
                   {/* 만든 화상회의 링크 — 글 답은 실행 전에 쓰여 링크를 말할 수 없다 */}
                   {act.result.meeting_url && <CueMeetingLink url={act.result.meeting_url} />}
                   {/* 화상회의를 만들지 못했으면(일정은 저장됨) · 참석자에게 알렸으면 말한다 */}

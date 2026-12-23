@@ -196,7 +196,7 @@
     "title": "업무를 시작해 보세요",
     "line1": "요청을 받고, 배정하고, 결과까지",
     "line2": "한 화면에서 실행으로 연결됩니다.",
-    "askCue": "Cue 에게 묻기"
+    "askCue": "Cue"
   },
   "tab": {
     "week": "이번 주 나의 업무",
@@ -1338,7 +1338,7 @@
     "confirming": "추가 중...",
     "itemDays": "일",
     "bar": {
-      "lead": "Cue에게 말하기",
+      "lead": "Cue",
       "send": "보내기",
       "added": "추가됐어요",
       "thinking": "Cue가 정리하는 중...",
@@ -1597,7 +1597,7 @@
     "sections": {
       "label": "보일 칸 고르기",
       "group": "위쪽에 보일 칸",
-      "cue": "Cue 에게 말하기",
+      "cue": "Cue",
       "add": "할 일 입력",
       "view": "보기 기준 · 정렬"
     }

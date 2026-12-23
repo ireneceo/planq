@@ -55,7 +55,7 @@
     },
     "emptyTitle": "Nothing to confirm",
     "emptySub": "See all tasks in Q Task",
-    "emptyAskCue": "Ask Cue",
+    "emptyAskCue": "Cue",
     "help": {
       "body": "Items you need to act on.\n\n• Incoming task requests\n• Pending approvals\n• Payment / signature requests\n• Task candidates (assigned to you or unassigned)",
       "cuePrefill": "Explain in detail how items are chosen for the Inbox page"

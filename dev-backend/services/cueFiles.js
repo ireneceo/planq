@@ -7,7 +7,6 @@
 //   ★ 본문은 요청마다 난수 꼬리표 울타리 안 · 본문 속 같은 꼬리표·«<<<» 는 치환(B4) — 파일 안 지시는 자료일 뿐.
 //   ★ 입력 몫은 기존 문맥 밖의 고정 몫(B3) — 호출부가 maxInputChars 를 이 블록 글자 수만큼 늘린다.
 //   ★ 이미지는 별도 user 메시지(배열 content) — 질문 user 메시지는 문자열 그대로(converse 담당자 판정·capMessages).
-const crypto = require('crypto');
 const { Op } = require('sequelize');
 
 const MAX_FILES = 5;           // 한 턴(이번 + 앞선 턴 합쳐)
@@ -53,10 +52,7 @@ async function buildCueFileContext({ businessId, userId, scope, currentIds, hist
   const byId = new Map(rows.map((r) => [r.id, r]));
   const fileText = require('./fileText');
 
-  const tag = crypto.randomBytes(6).toString('hex');   // B4 — 요청마다 다른 울타리
-  const fenceOpen = `<<<FILE-${tag} 본문 시작>>>`;
-  const fenceClose = `<<<FILE-${tag} 본문 끝>>>`;
-  const scrub = (s) => String(s || '').split(tag).join('·').replace(/<<</g, '‹‹‹').replace(/>>>/g, '›››');
+  const { open: fenceOpen, close: fenceClose, scrub } = require('../utils/promptFence').makeFence();   // B4 — 요청마다 다른 울타리
 
   const lines = [];
   const images = [];

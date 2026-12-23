@@ -188,7 +188,7 @@ export default function CueTaskBar({ businessId, members, projectId = null, cont
     onEditInForm(taskParamsToInitial(candidateToTaskParams(editTarget, baseDate, projectId)));
     reset();
   };
-  const placeholder = `${t('ai.bar.lead', 'Cue에게 말하기')} — "${examples[phIdx] || ''}"`;
+  const placeholder = `${t('ai.bar.lead', 'Cue')} — "${examples[phIdx] || ''}"`;
 
   return (
     <Wrap $compact={compact}>
@@ -204,7 +204,7 @@ export default function CueTaskBar({ businessId, members, projectId = null, cont
           onKeyDown={handleKey}
           placeholder={placeholder}
           disabled={stage === 'loading'}
-          aria-label={t('ai.bar.lead', 'Cue에게 말하기') as string}
+          aria-label={t('ai.bar.lead', 'Cue') as string}
         />
         {prompt.trim() ? (
           <SendBtn type="button" onClick={() => send()} disabled={submitting} aria-label={t('ai.bar.send', '보내기') as string}>

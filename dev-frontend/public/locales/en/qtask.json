@@ -485,7 +485,7 @@
     "title": "Start your first task",
     "line1": "Receive requests, assign, and deliver results —",
     "line2": "all connected in one screen.",
-    "askCue": "Ask Cue"
+    "askCue": "Cue"
   },
   "candidate": {
     "missingTitle": "Couldn't find this task candidate in the current workspace",
@@ -1338,7 +1338,7 @@
     "confirming": "Adding...",
     "itemDays": "d",
     "bar": {
-      "lead": "Ask Cue",
+      "lead": "Cue",
       "send": "Send",
       "added": "Added",
       "thinking": "Cue is organizing...",
@@ -1597,7 +1597,7 @@
     "sections": {
       "label": "Choose what to show",
       "group": "Show at the top",
-      "cue": "Ask Cue",
+      "cue": "Cue",
       "add": "Add a task",
       "view": "View & sort"
     }

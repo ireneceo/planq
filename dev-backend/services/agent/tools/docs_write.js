@@ -222,7 +222,7 @@ async function downloadCapped(url, dest, maxBytes) {
 // upload_file 본체는 tools/files_write.js 로 옮겼다(2026-11-18 — 폴더 지정·텍스트 파일 만들기와 «붙일 곳·폴더 판정» 한 벌을 쓰려고).
 //   받는 주소 검사(allowedFileUrl)·크기 자르며 받기(downloadCapped)는 여기 그대로 둔다.
 
-module.exports = { previewCreateDocument,
+module.exports = { shape, previewCreateDocument,
   createDocument, appendToDocument, previewUpdate, updateDocument, linkDocuments, previewMove, moveDocument, failOf,
   allowedFileUrl, _downloadCapped: downloadCapped, HARD_MAX_BYTES,
 };

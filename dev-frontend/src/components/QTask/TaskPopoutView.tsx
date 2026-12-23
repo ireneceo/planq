@@ -466,7 +466,7 @@ const TaskPopoutView: React.FC<TaskPopoutViewProps> = ({ pinSlot, embedded }) =>
     <PopoutSectionsMenu sections={sections} onToggle={toggleSection}
       label={t('popout.sections.label', '보일 칸 고르기') as string}
       groupLabel={t('popout.sections.group', '위쪽에 보일 칸') as string}
-      labels={{ cue: t('popout.sections.cue', 'Cue 에게 말하기') as string, add: t('popout.sections.add', '할 일 입력') as string, view: t('popout.sections.view', '보기 기준 · 정렬') as string }}
+      labels={{ cue: t('popout.sections.cue', 'Cue') as string, add: t('popout.sections.add', '할 일 입력') as string, view: t('popout.sections.view', '보기 기준 · 정렬') as string }}
       hiddenFilterActive={!sections.view && hideDone && doneTasks.length > 0} />
   );
   // 행 왼쪽 24px 슬롯 — 분기별로 렌더가 다르지만 폭은 항상 같다 (제목 좌측선 정렬 유지).

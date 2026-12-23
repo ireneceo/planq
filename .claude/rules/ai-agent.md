@@ -118,3 +118,19 @@ paths:
   판정·상수는 **`services/agent_oauth/service.js` 한 곳**: 모양 `serviceShape`(셋 다 맞아야 · 어긋나면 invalid) · 매 호출 `canConnectService`(사람 `canConnect` 는 is_ai 계속 거절 — 섞지 않는다) · 허용 도구·칸 `SERVICE_TOOL_ARGS`(create_task·cancel_task 둘 — 늘리면 가드 agentsurface 가 막는다, Fable 설계 뒤에만) · 메뉴 문 `serviceMenuOk`(agent/menu + _subject.assertMenuWrite 둘이 같이) · 시스템 AI 술어 `systemAiUserIds`(저장된 서버 AI 한 명 — 멤버 목록·cue_tools 후보·assertAssignable 에서 뺀다).
   업무 쪽은 `services/agent/tools/board.js` — 서버 AI 가 만든 `created_via='board'` 업무만 찾고, 응답은 id·상태만(제목·이름 없음 — PlanQ 글이 상황판으로 가는 길을 만들지 않는다) · 요청에 자동 컨펌자 없음 · 취소 알림 없음(`cancel(…, {notify:false})`) · Cue 한도·사용 기록 밖.
   발급·회수는 대표만 `GET/POST/DELETE /api/agent/service-key/:id`(비밀번호 · no-store · 15분 10회) — 화면 설정 › 파일·외부 연동 «서버 연결 열쇠». 대표가 바뀌면(`issued_by ≠ owner_id`)·워크스페이스 삭제면 닫힌다. 읽기 도구·웹훅·PlanQ→상황판 길은 1단계에 없다.
+
+## Cue 가 파일을 읽고 문서로 옮긴다 — `read_file` · `convert_file_to_document` (2026-12-23 · D82 · Fable 설계 DESIGN-CHANGE `docs/CUE_SIGN_DOC_AND_CHAT_DESIGN.md`)
+> Irene: *"«이 메일에 들어온 계약서를 서명하게 문서로 다시 만들어줘.» 첨부파일 제대로 가지고 문서화 작업 못해?"*
+- **글자는 AI 가 쓰지 않는다** — `services/fileToDocument`(docx = `docxStructure` XML · PDF = 좌표) 규칙만. 조립한 글자열이 추출한 것과 **순서까지** 같지 않으면 만들지 않는다(`text_mismatch`). 카드 실행 AI 0회.
+  스캔·hwp·doc·이미지·30쪽/5만 자 초과·모르는 자동번호는 **카드 없이 이유를 말한다**. AI 로 «대충» 옮기는 길을 더하지 않는다.
+- docx 는 구조 읽기와 **따로** 원문 `<…:t>` 글자를 뽑아 견준다(`docxStructure.rawText`) — 순회가 건너뛴 조항은 같은 순회로는 못 잡는다. 오피스 XML 은 `utils/xmlScan` 으로만 읽는다(정규식으로 태그 짝을 찾으면 망가진 571바이트 파일이 서버를 49초 멈춘다).
+- 두 도구는 앱 안 전용(`appOnly`). 읽기 판정은 `tools/file_content.canReadFile` 한 곳(파일 등급·메일함 명단·Q mail 메뉴), 안 되면 전부 `file_not_found`.
+- 공개 범위는 모델 값을 버리고 **언제나 나만 보기로 시작**(`cue_tools.proposeOne`) · 보안등급은 원본 승계 · 원본 파일은 문서에 첨부하지 않는다(서명자에게 나간다).
+- `/help` 턴(readTools)에는 **이름이 맞은 파일의 본문을 싣지 않는다** — 스캔 계약서를 물었더니 이름이 비슷한 다른 계약서 내용으로 채웠다. 파일 내용은 `read_file` 한 길(12,000자/번·2회), 울타리는 `utils/promptFence` 한 벌.
+- 서명 자리 네 칸은 `utils/signatureSpots` 한 벌(서명 창 [문서 끝에 추가] 와 같이 씀).
+- 회귀 `cd dev-backend && node scripts/check-file-to-document.js`(AI 0회 · 금액 한 글자 바꾼 대조군 포함).
+
+## Cue 의 이름은 «Cue» 하나 · 화면은 대화형 한 모양 (2026-12-23 · Irene «큐에게 묻기가 아니라 큐라고만»)
+- 버튼·칸 이름은 «Cue»(«Cue 에게 묻기/말하기» 를 새로 쓰지 않는다 — «맡기기» 는 내 PC 에이전트의 다른 일이라 그대로). 메일·채팅 우측 패널은 `[정보 | Cue]` 탭(`Common/PanelCueTabs`), 입력줄 `CueComposer` · 대화 `CueTurnList` · 빈 화면 단추 `CueStarters` 를 드로어와 같이 쓴다.
+- 시작 단추는 **대상이 정해진 것만 바로 보낸다**(이 메일·이 대화·오늘). 내용이 필요하면 입력칸에 머리말만.
+- 패널 입력줄이 보이는 동안 우하단 떠 있는 버튼은 숨는다(`body[data-cue-input]` — RightDock).

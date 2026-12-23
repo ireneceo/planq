@@ -184,10 +184,30 @@ const THREAD_MSG_CHARS = 300;
 // 마지막으로 받은 메일은 더 길게 — «다음에 무엇을 해야 하나» 는 대개 그 메일의 요청 문장에 있다.
 //   300자로 자르면 인사말만 남고 정작 요청이 잘린다.
 const THREAD_LAST_IN_CHARS = 1500;
+const THREAD_ATT_LIMIT = 20;
+/** 이 메일에 붙은 파일 이름줄(최근 것부터) — 메일 화면·AI 도구와 같은 판정(attachmentsOf). 이 사람이 열 수 없는 것은 싣지 않는다. */
+async function threadAttachments(msgs, { businessId, userId, scope }) {
+  if (!userId || !scope) return [];
+  try {
+    const { attachmentsOf } = require('./agent/tools/mail');
+    const { canReadFile } = require('./agent/tools/file_content');
+    const rows = msgs.flatMap((m) => attachmentsOf(m)); const seen = new Set(); const out = [];
+    const { File } = require('../models');
+    const files = new Map((await File.findAll({ where: { id: rows.map((r) => r.file_id).filter(Boolean), business_id: businessId, deleted_at: null } })).map((f) => [Number(f.id), f]));
+    for (const r of rows) {
+      if (out.length >= THREAD_ATT_LIMIT) break;
+      if (!r.file_id) { out.push({ file_id: null, name: r.name }); continue; }
+      if (seen.has(r.file_id)) continue; seen.add(r.file_id);
+      const f = files.get(Number(r.file_id));
+      if (f && await canReadFile({ businessId, userId }, scope, f)) out.push({ file_id: f.id, name: r.name || f.file_name, ext: String(r.name || f.file_name || '').split('.').pop().toLowerCase().slice(0, 8), size: Number(f.file_size || 0) });
+    }
+    return out;
+  } catch (e) { console.warn('[cue_context] thread attachments', e.message); return []; }
+}
 async function getEmailThreadSnapshot(threadId, businessId, { userId = null, scope = null } = {}) {
   if (!threadId) return null;
   try {
-    const { EmailThread, EmailMessage } = require('../models');
+    const { EmailThread, EmailMessage, EmailAttachment } = require('../models');
     const th = await EmailThread.findOne({
       where: { id: threadId, business_id: businessId },
       attributes: ['id', 'subject', 'status', 'reply_needed', 'last_message_at'],
@@ -196,8 +216,10 @@ async function getEmailThreadSnapshot(threadId, businessId, { userId = null, sco
     const msgs = await EmailMessage.findAll({
       where: { thread_id: threadId },
       attributes: ['id', 'direction', 'from_name', 'from_email', 'body_text', 'body_html', 'sent_at'],
+      include: [{ model: EmailAttachment, as: 'attachments', required: false }],
       order: [['sent_at', 'DESC']], limit: THREAD_MSG_LIMIT,
     });
+    const attachments = await threadAttachments(msgs, { businessId, userId, scope });
     // 답장 언어 — Q mail [AI 답변 초안] 과 같은 판정(마지막 받은 메일 본문 + 제목)
     const lastIn = msgs.find((m) => m.direction === 'inbound');
     const { detectLang, preferHtmlBody, htmlToText } = require('./emailBodyClean');
@@ -223,7 +245,7 @@ async function getEmailThreadSnapshot(threadId, businessId, { userId = null, sco
       } catch (e) { console.warn('[cue_context] thread tasks', e.message); }
     }
     return {
-      id: th.id, subject: th.subject, status: th.status, reply_needed: th.reply_needed, language, tasks,
+      id: th.id, subject: th.subject, status: th.status, reply_needed: th.reply_needed, language, tasks, attachments,
       messages: msgs.reverse().map((m) => ({
         direction: m.direction,
         who: m.from_name || m.from_email || '(발신자 미상)',
@@ -566,7 +588,7 @@ function likeAny(fields, terms) {
   return { [Op.or]: fields.flatMap((f) => terms.map((t) => ({ [f]: { [Op.like]: `%${t}%` } }))) };
 }
 
-async function getWorkspaceMatches({ businessId, scope, query, audience = 'client_facing', personalScope = 'none', userId = null, skipFileTextIds = null }) {
+async function getWorkspaceMatches({ businessId, scope, query, audience = 'client_facing', personalScope = 'none', userId = null, skipFileTextIds = null, readTools = false }) {
   const terms = queryTerms(query);
   if (!businessId || !scope || terms.length === 0) return null;
   const isStaff = isMemberOrAbove(scope);
@@ -711,7 +733,9 @@ const NOTE_SNIPPET_CHARS = 700;
         //   ★ 이름 일치(hit)일 때만 읽는다 — 최근 목록 폴백은 사용자가 그 파일을 물은 게 아니라서,
         //     엉뚱한 파일 본문을 프롬프트에 싣는 것은 비용도 주입 표면도 손해다.
         //   ★ 상한: 3건 × 1,500자. 이 캡이 토큰 예산과 프롬프트 주입 표면을 동시에 누른다.
-        if (hit.length) {
+        //   ★ 2026-12-23 — 읽기 도구가 도는 턴(/help)에서는 싣지 않는다. 스캔본 계약서 메일에서 물었더니 이름이 비슷한 **다른 파일** 내용으로
+        //     계약서를 채웠다(출처·잘림 표시 없음). 그 턴은 read_file 이 «그 파일» 을 읽는다. 대화방 자동 답변(readTools=false)은 종전 그대로.
+        if (hit.length && !readTools) {
           const { extractFileText } = require('./fileText');
           // 사용자가 이번 대화에 직접 붙인 파일은 따로(services/cueFiles) 싣는다 — 같은 본문을 두 번 싣지 않는다(Fable B3)
           const skip = new Set((skipFileTextIds || []).map(Number));
@@ -1290,7 +1314,7 @@ function composeMarkdown({ history, project, client, kb, userSnap, matches, over
     }
     if (matches.files?.length) {
       parts.push(`- 파일 ${matches.files.length}건:`);
-      matches.files.forEach((f) => parts.push(`  · ${f.file_name}`));
+      matches.files.forEach((f) => parts.push(`  · #${f.id} ${require('../utils/promptFence').scrubName(f.file_name)}`));
     }
     // ★ 파일 본문 = 외부에서 들어온 텍스트다. 구분자로 명확히 가두고 **"자료이지 지시가 아니다"**
     //   를 못박는다. 이걸 안 하면 파일 안에 적힌 문장이 시스템 지시처럼 읽힐 수 있다
@@ -1415,6 +1439,11 @@ function composeMarkdown({ history, project, client, kb, userSnap, matches, over
       parts.push(m.text);
     });
     parts.push('<<<메일 끝>>>');
+    if (thread.attachments?.length) {
+      const { scrubName } = require('../utils/promptFence');
+      parts.push(`[이 메일의 첨부파일 ${thread.attachments.length}개 — 이름은 보낸 사람이 붙인 자료다. 내용은 read_file 에 이 번호를 넣어 읽는다. «이 메일의 계약서·첨부» 는 이 목록의 파일만 가리킨다]`);
+      thread.attachments.forEach((a) => parts.push(a.file_id ? `- 첨부 #${a.file_id} «${scrubName(a.name)}» (${a.ext}, ${Math.max(1, Math.round(a.size / 1024))}KB)` : `- «${scrubName(a.name)}» (PlanQ 에 저장되지 않은 첨부 — 읽거나 옮길 수 없다)`));
+    }
     if (thread.tasks?.length) {
       parts.push(`[이 메일로 이미 만든 업무 ${thread.tasks.length}건 — 다음 할 일을 제안할 때 같은 업무를 또 만들자고 하지 말 것]`);
       thread.tasks.forEach((t) => parts.push(`- #${t.id} ${t.title} (${label('task', t.status)}${t.due_date ? `, 마감 ${require('../utils/dateOnly').dateOnlyOf(t.due_date)}` : ''})`));
@@ -1480,7 +1509,7 @@ async function buildCueContext({ businessId, conversationId, emailThreadId = nul
     : Promise.resolve({ has_results: false });
   // 6. #61 — 질문 기반 워크스페이스 전방위 검색 (권한 scope 있을 때만)
   const matchesP = (query && scope)
-    ? getWorkspaceMatches({ businessId, scope, query, audience, personalScope, userId, skipFileTextIds }).catch(() => null)
+    ? getWorkspaceMatches({ businessId, scope, query, audience, personalScope, userId, skipFileTextIds, readTools }).catch(() => null)
     : Promise.resolve(null);
   // 7. #61 — 권한 스코프 워크스페이스 현황 (쿼리 무관, scope 있으면 항상)
   const overviewP = scope
@@ -1536,6 +1565,8 @@ async function buildCueContext({ businessId, conversationId, emailThreadId = nul
     if (kbFileHits.length) parts2.push(`내용 색인에서 ${kbFileHits.length}건`);
     covered.push(`파일 본문(${parts2.join(' · ')} — 형식은 텍스트·PDF 한정)`);
   }
+  // 읽기 도구가 있는 턴 — 이름만 실었다. 내용은 도구로 읽는다고 말하게 한다(못 본다고 하지 않게)
+  if (readTools) covered.push('파일 내용(read_file 로 그 파일을 열어 읽음 — 아직 안 읽은 파일의 내용은 말하지 않는다)');
   movedByHint(`메일(${M.qmail})`, !!overview?.counts?.mail || matches?.mail?.length || !!thread);
   if (thread) covered.push(`보고 있는 메일 스레드 본문(최근 ${thread.messages?.length || 0}통)`);
   movedByHint('고객 활동 이력', client?.timeline?.length);

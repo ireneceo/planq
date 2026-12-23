@@ -172,7 +172,7 @@ const TodoList: React.FC<Props> = ({ items, hiddenCount = 0, loading, groupBy = 
           icon={<svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg>}
           title={t('todo.emptyTitle')}
           description={t('todo.emptySub')}
-          secondaryCtaLabel={t('todo.emptyAskCue', 'Cue 에게 묻기') as string}
+          secondaryCtaLabel={t('todo.emptyAskCue', 'Cue') as string}
           onSecondaryCta={() => askCue(t('todo.help.cuePrefill') as string)}
         />
       </Shell>

@@ -1,7 +1,7 @@
 // components/Common/CuePanelSection.tsx — 채팅·메일 우측 패널에서 쓰는 Cue 대화 섹션 (#227).
 //
 // Q helper 드로어와 **같은 코어**를 쓴다 (hooks/useCueChat + CueTurnList).
-// 여기 있는 것은 껍데기뿐이다 — 입력줄, 빈 상태 문구, 대화 캐시.
+// 여기 있는 것은 껍데기뿐이다 — 보고 있는 것 한 줄, 빈 상태, 대화 캐시. 입력줄도 드로어와 같은 CueComposer(2026-12-23).
 //
 // ★ 대화 캐시가 왜 필요한가:
 //   메일 우측 패널(MailContextPanel)은 접으면 **언마운트된다**. 캐시가 없으면 패널을
@@ -10,46 +10,32 @@
 //
 // ★ 딥링크는 **새 탭**으로 연다. 드로어처럼 현재 탭을 덮으면 보던 채팅·메일을 잃는다
 //   (CLAUDE.md 「하던 일 위에 얹히는 진입점은 새 탭」).
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../contexts/AuthContext';
 import { useCueChat, cueActionDeepLink, type CueTurn } from '../../hooks/useCueChat';
 import CueTurnList from './CueTurnList';
+import CueComposer from './CueComposer';
+import CueStarters, { type StarterFile } from './CueStarters';
 import { tabStore } from '../../stores/tabStore';
-import { isEnterAction } from '../../utils/imeKey';
 
 // 대화방/스레드별 대화 캐시 — 언마운트를 견딘다. 세션 동안만 산다(새로고침하면 초기화).
 const turnCache = new Map<string, CueTurn[]>();
 const MAX_CACHE_KEYS = 30;
 
-const Wrap = styled.div`
-  display: flex; flex-direction: column; gap: 8px;
-`;
-const Empty = styled.div`
-  font-size: 0.75rem; color: #94a3b8; line-height: 1.5;
-`;
-const InputRow = styled.div`
-  display: flex; gap: 6px; align-items: flex-end;
-`;
-const TextArea = styled.textarea`
-  flex: 1; min-width: 0;
-  border: 1px solid #e2e8f0; border-radius: 8px;
-  padding: 8px 10px; font-size: 0.8125rem; line-height: 1.45;
-  resize: none; max-height: 120px; font-family: inherit; color: #0f172a;
-  &:focus { outline: none; border-color: #F43F5E; }
-  &::placeholder { color: #cbd5e1; }
-`;
-const SendBtn = styled.button`
-  flex-shrink: 0; height: 36px; padding: 0 12px;
-  border: none; border-radius: 8px;
-  background: #F43F5E; color: #fff;
-  font-size: 0.75rem; font-weight: 600; cursor: pointer;
-  &:disabled { background: #fda4af; cursor: not-allowed; }
-  &:focus-visible { outline: 2px solid rgba(244,63,94,0.4); outline-offset: 1px; }
+// 패널 한 면 전체 — 보고 있는 것 한 줄 · 대화(스크롤은 여기 하나) · 바닥 입력줄. position:fixed 를 쓰지 않는다(폰 키보드에서 뜬다).
+const Wrap = styled.div`flex: 1; min-height: 0; display: flex; flex-direction: column;`;
+const Looking = styled.div`
+  flex-shrink: 0; padding: 8px 16px; border-bottom: 1px solid #F1F5F9; background: #F8FAFC;
+  font-size: 0.75rem; color: #64748B; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 `;
 const Scroll = styled.div`
-  max-height: 320px; overflow-y: auto;
+  flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; padding: 14px 16px;
+`;
+const Empty = styled.div`font-size: 0.8125rem; color: #64748B; line-height: 1.55; margin-bottom: 12px;`;
+const Foot = styled.div`
+  flex-shrink: 0; display: flex; padding: 10px 12px; border-top: 1px solid #E2E8F0; background: #FFFFFF;
 `;
 
 interface Props {
@@ -69,14 +55,13 @@ interface Props {
   /** 빈 상태 안내 문구 */
   placeholder?: string;
   testId?: string;
-  /**
-   * 바깥 버튼이 «이걸 물어봐» 를 건넬 때(메일 [Cue 의견 듣기]). key 가 바뀔 때마다 한 번 보낸다.
-   *   대화 복원(restored)이 끝난 뒤에 보낸다 — 먼저 보내면 복원이 그 대화를 덮는다.
-   */
-  autoAsk?: { key: number; text: string } | null;
+  /** 보고 있는 것 한 줄(메일 제목·대화방 이름) */
+  looking?: string | null;
+  /** 메일 첨부 — 시작 단추(첨부 요약·서명 문서)를 가른다 */
+  files?: StarterFile[];
 }
 
-export default function CuePanelSection({ surface, subjectId, location, contextParam, placeholder, testId, autoAsk = null }: Props) {
+export default function CuePanelSection({ surface, subjectId, location, contextParam, placeholder, testId, looking, files }: Props) {
   const { t } = useTranslation('common');
   const { t: tErr } = useTranslation('errors');
   const { user } = useAuth();
@@ -127,39 +112,39 @@ export default function CuePanelSection({ surface, subjectId, location, contextP
     setRestored(true);
   }, [cacheKey, setTurns]);
 
-  // 바깥에서 건넨 질문 — key 당 한 번만. 보낸 뒤 입력줄이 보이게 이 칸을 화면 안으로 데려온다.
-  const wrapRef = useRef<HTMLDivElement>(null);
-  const askedKeyRef = useRef<number | null>(null);
-  const { submit, submitting } = chat;
+  // 새 글이 오면 바닥으로 — 위로 올려 읽는 중이면 끌어내리지 않는다. 내가 방금 보냈으면(턴 수가 늘면) 언제나 바닥.
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const stickRef = useRef(true); const countRef = useRef(0);
   useEffect(() => {
-    if (!autoAsk || !restored || submitting) return;
-    if (askedKeyRef.current === autoAsk.key) return;
-    askedKeyRef.current = autoAsk.key;
-    void submit(autoAsk.text);
-    wrapRef.current?.scrollIntoView({ block: 'nearest' });
-  }, [autoAsk, restored, submitting, submit]);
-
-  const onKey = useCallback((e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    // ★ 채팅 입력은 Enter 전송 · Shift+Enter 줄바꿈 (Irene 2026-09-03: "채팅솔루션들 모두 엔터가
-    //   보내기야 … 이거 모든 입력란에 통일하자"). Q talk · Cue 드로어 · Q note 질문줄 ·
-    //   Q task Cue바 · 게스트 채팅이 이미 그렇게 동작하는데 **이 패널만 ⌘+Enter 였다.**
-    //   같은 앱에서 어떤 Cue 는 Enter 로 가고 어떤 Cue 는 안 가면 그 자체가 고장으로 느껴진다.
-    //   ※ UI_DESIGN_GUIDE 1.8 의 "Enter 단독 저장 금지" 는 **생성·승인 같은 폼 액션** 규칙이다.
-    //     되돌릴 수 없는 것(청구서 발행 등)에 적용되는 것이지, 대화 입력에 적용되는 규칙이 아니다.
-    //   ※ isEnterAction 은 한글 조합 중 Enter(확정)를 걸러낸다 — 그것 없이 바꾸면 한글 사용자가
-    //     마지막 글자를 확정하는 순간 전송된다(utils/imeKey).
-    // Enter=보내기 / Shift+Enter=줄바꿈. placeholder 문구도 이 동작을 그대로 말해야 한다
-    // (2026-09-03 — 동작은 Enter 인데 안내는 ⌘/Ctrl+Enter 라고 적혀 있었다).
-    if (isEnterAction(e) && !e.shiftKey) { e.preventDefault(); chat.submit(); }
-  }, [chat]);
+    const el = scrollRef.current; if (!el) return;
+    if (chat.turns.length !== countRef.current) { countRef.current = chat.turns.length; stickRef.current = true; }
+    if (stickRef.current) el.scrollTop = el.scrollHeight;
+  }, [chat.turns]);
+  // 이 입력줄이 화면에 보이는 동안 우하단 떠 있는 버튼(RightDock)을 숨긴다 — 탭 셸은 안 보이는 화면도 살려 두므로 «마운트» 가 아니라 «보임» 으로 잰다.
+  const footRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = footRef.current; if (!el || typeof IntersectionObserver === 'undefined') return undefined;
+    let mine = false;
+    const set = (on: boolean) => { if (on) { document.body.dataset.cueInput = '1'; mine = true; } else if (mine) { delete document.body.dataset.cueInput; mine = false; } };
+    const io = new IntersectionObserver((es) => set(es[es.length - 1].isIntersecting));
+    io.observe(el);
+    return () => { io.disconnect(); set(false); };
+  }, []);
+  const canAttach = ['owner', 'admin', 'member'].includes(user?.business_role || '');   // 드로어와 같은 조건 — 고객은 이 패널이 없다
 
   return (
-    <Wrap ref={wrapRef} data-testid={testId}>
-      {restored && chat.turns.length === 0 && (
-        <Empty>{placeholder || (t('cuePanel.empty', '보고 있는 내용을 그대로 물어보세요. 업무·일정 추가도 여기서 됩니다.') as string)}</Empty>
-      )}
-      {chat.turns.length > 0 && (
-        <Scroll>
+    <Wrap data-testid={testId}>
+      {looking && <Looking title={looking}>{t('cuePanel.looking', { what: looking, defaultValue: '보고 있는 것: {{what}}' }) as string}</Looking>}
+      <Scroll ref={scrollRef} onScroll={(e) => { const el = e.currentTarget; stickRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40; }}>
+        {restored && chat.turns.length === 0 && (
+          <>
+            <Empty>{placeholder || (t('cuePanel.empty', '보고 있는 내용을 그대로 물어보세요. 업무·일정 추가도 여기서 됩니다.') as string)}</Empty>
+            <CueStarters surface={surface === 'qmail' ? 'qmail' : 'qtalk'} files={files}
+              onSend={(q) => { void chat.submit(q); }}
+              onFill={(q) => { chat.setInput(q); taRef.current?.focus(); }} />
+          </>
+        )}
+        {chat.turns.length > 0 && (
           <CueTurnList
             turns={chat.turns}
             mode="workspace"
@@ -175,25 +160,13 @@ export default function CuePanelSection({ surface, subjectId, location, contextP
               ? tabStore.navigateActive(cueActionDeepLink(r))
               : tabStore.openInNewTab(cueActionDeepLink(r)))}
           />
-        </Scroll>
-      )}
-      <InputRow>
-        <TextArea
-          ref={taRef}
-          rows={1}
-          value={chat.input}
-          onChange={(e) => {
-            chat.setInput(e.target.value);
-            e.target.style.height = ''; e.target.style.height = `${Math.min(120, e.target.scrollHeight)}px`;
-          }}
-          onKeyDown={onKey}
-          placeholder={t('cuePanel.placeholder', 'Cue 에게 물어보기 (Enter 로 보내기 · Shift+Enter 줄바꿈)') as string}
-          aria-label={t('cuePanel.aria', 'Cue 에게 물어보기') as string}
-        />
-        <SendBtn type="button" onClick={() => chat.submit()} disabled={!chat.input.trim() || chat.submitting}>
-          {chat.submitting ? (t('cuePanel.sending', '…') as string) : (t('cuePanel.send', '묻기') as string)}
-        </SendBtn>
-      </InputRow>
+        )}
+      </Scroll>
+      <Foot ref={footRef}>
+        {/* 드로어와 같은 입력줄 — Enter 전송·Shift+Enter 줄바꿈·파일 붙이기 */}
+        <CueComposer input={chat.input} setInput={chat.setInput} submit={chat.submit} submitting={chat.submitting} inputRef={taRef}
+          attachBusinessId={canAttach && user?.business_id ? Number(user.business_id) : null} />
+      </Foot>
     </Wrap>
   );
 }

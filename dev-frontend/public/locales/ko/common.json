@@ -375,17 +375,16 @@
       "errHighRate": "잠시 후 다시 시도해 주세요(한 시간 10번까지).",
       "dangerIrreversible": "되돌릴 수 없어요. 지우면 이 고객 정보가 완전히 사라져요.",
       "dangerReversible": "보관하면 목록에서 빠지고, 나중에 다시 되살릴 수 있어요.",
-      "retypeName": "지우려면 고객 이름 «{{name}}» 을 그대로 입력하세요"
+      "retypeName": "지우려면 고객 이름 «{{name}}» 을 그대로 입력하세요",
+      "askSign": "서명 받기",
+      "openSource": "원본 열기",
+      "errConvert": "이 파일은 글자 그대로 옮길 수 없어요. 원본을 docx 나 글자가 들어 있는 PDF 로 받아 다시 시도해 주세요."
     },
     "backToGuide": "안내로 돌아가기",
     "cueEmptyHint": "현재 워크스페이스의 고객·업무·일정·회의를 기반으로 답변합니다. 다른 워크스페이스 데이터는 보지 않습니다.",
     "cueEmptyTitle": "{{ws}} 에 대해 무엇이든",
     "cueInputPh": "Enter 로 보내기, Shift+Enter 줄바꿈",
     "cueLabel": "Cue",
-    "cueQuickClients": "고객",
-    "cueQuickDocs": "문서",
-    "cueQuickSchedule": "일정",
-    "cueQuickTasks": "내 업무",
     "cueTitle": "Cue · 내 워크스페이스",
     "emptyHint": "PlanQ 의 사용법·기능을 자연어로 물어보세요. 현재 화면 컨텍스트를 읽고 답변합니다.",
     "emptyTitle": "무엇이 궁금한가요?",
@@ -515,7 +514,8 @@
       "archive_client": "고객 보관",
       "restore_client": "보관한 고객 되살리기",
       "erase_client": "고객 삭제",
-      "erase_client_invite": "초대 취소(고객 삭제)"
+      "erase_client_invite": "초대 취소(고객 삭제)",
+      "convert_file_to_document": "파일을 문서로 옮기기"
     },
     "toolDo": {
       "create_task": "업무 추가",
@@ -547,7 +547,8 @@
       "archive_client": "보관",
       "erase_client": "삭제",
       "restore_client": "되살리기",
-      "erase_client_invite": "초대 취소"
+      "erase_client_invite": "초대 취소",
+      "convert_file_to_document": "＋ 문서 만들기"
     },
     "toolDone": {
       "task_batch": "업무 {{n}}개를 추가했어요",
@@ -582,7 +583,8 @@
       "remember_pending": "제안했어요 — 대표·관리자가 확인하면 Cue 가 씁니다",
       "archive_client": "고객을 보관했어요",
       "restore_client": "고객을 되살렸어요",
-      "erase_client": "고객을 삭제했어요"
+      "erase_client": "고객을 삭제했어요",
+      "convert_file_to_document": "글자 그대로 문서로 옮겼어요"
     },
     "field": {
       "title": "제목",
@@ -644,7 +646,9 @@
       "workstream_id": "업무 그룹",
       "to": "받는 사람",
       "subject": "제목",
-      "account_id": "보낼 메일 계정"
+      "account_id": "보낼 메일 계정",
+      "file_id": "원본 파일",
+      "for_signature": "문서 끝에 서명·날짜 칸 넣기(우리 쪽·상대 쪽)"
     },
     "opt": {
       "low": "낮음",
@@ -712,7 +716,21 @@
       "file_audience_workspace": "워크스페이스 전체가 볼 수 있는 파일로 만들어요",
       "file_audience_project": "«{{names}}» 프로젝트 사람들이 볼 수 있는 파일로 만들어요",
       "file_audience_task": "그 업무를 볼 수 있는 사람이 이 파일을 봐요",
-      "file_audience_document": "그 문서를 볼 수 있는 사람이 이 파일을 봐요"
+      "file_audience_document": "그 문서를 볼 수 있는 사람이 이 파일을 봐요",
+      "convert_kept": "원문 글자를 하나도 바꾸지 않고 그대로 옮겨요({{count}}자)",
+      "convert_articles": "조항 {{count}}개",
+      "convert_tables": "표 {{count}}개 — 테두리·색은 옮기지 않아요",
+      "convert_tables_pdf": "표 {{count}}개 — PDF 라 줄·칸을 위치로 나눴어요. 원본과 대조해 주세요",
+      "convert_dropped": "쪽마다 되풀이되는 줄·쪽 번호 {{count}}개는 뺐어요: {{names}}",
+      "convert_footnotes": "각주 {{count}}개는 문서 끝에 번호로 넣었어요",
+      "convert_headers": "머리글·바닥글 {{count}}개는 옮기지 않아요",
+      "convert_images": "그림(도장·로고 등) {{count}}개는 옮기지 못해요",
+      "convert_symbols": "특수 기호 {{count}}개는 모양이 다를 수 있어요",
+      "convert_tracked": "변경 내용 추적이 있어 «모두 적용» 한 글로 옮겨요({{count}}곳)",
+      "convert_visibility": "처음에는 나만 볼 수 있어요. 여기서 넓히면 메일을 못 보는 사람도 이 문서를 볼 수 있어요",
+      "convert_hidden": "원본에서 숨겨 둔 글자 {{count}}곳도 들어갔어요 — 확인해 주세요",
+      "convert_changed": "저장하면서 글자가 달라졌어요. 서명을 받지 말고 원본과 먼저 대조해 주세요",
+      "convert_check": "서명 요청 전에 원본과 한 번 대조해 주세요."
     },
     "correction": {
       "open": "틀렸어요",
@@ -954,7 +972,7 @@
     },
     "recent": "최근 항목",
     "cueBadge": "Cue",
-    "askCue": "Cue 에게 묻기: \"{{q}}\"",
+    "askCue": "Cue: \"{{q}}\"",
     "askCueHint": "여기서 바로 답을 보여드려요",
     "cueContinue": "Cue 창에서 이어서 묻기",
     "cueClear": "지우고 검색으로",
@@ -1963,10 +1981,10 @@
   },
   "cuePanel": {
     "empty": "보고 있는 내용을 그대로 물어보세요. 업무·일정 추가도 여기서 됩니다.",
-    "placeholder": "Cue 에게 물어보기 (Enter 로 보내기 · Shift+Enter 줄바꿈)",
-    "aria": "Cue 에게 물어보기",
-    "send": "묻기",
-    "sending": "…"
+    "aria": "질문이나 할 일 입력",
+    "tabInfo": "정보",
+    "tabCue": "Cue",
+    "looking": "보고 있는 것: {{what}}"
   },
   "reportProblem": {
     "link": "이 문제 신고",
@@ -2912,5 +2930,47 @@
     "desc": "앱을 닫아 두어도 출근 전 근무 시간대에 접속 주소를 사무실 주소와 비교해, 맞으면 «출근할까요?» 를 하루 한 번 보내요. 접속 주소는 저장하지 않고, 위치(GPS)와 와이파이 이름은 읽지 않아요. 출근은 직접 눌러야 기록돼요.",
     "off": "원하지 않으면 근태 화면의 «출근·퇴근 확인 묻기» 를 끄세요.",
     "ok": "확인"
+  },
+  "cueStarters": {
+    "mailNext": {
+      "label": "다음에 할 일",
+      "text": "이 메일을 받고 내가 다음에 무엇을 하면 좋을지 의견을 줘. 답장 말고도 챙길 일(업무·일정·고객 기록·확인할 것)을 우선순위대로 3~5줄로 짧게 정리해 줘. 이 메일로 이미 만든 업무가 있으면 먼저 짚고, 바로 만들 만한 것이 있으면 카드로 제안해 줘."
+    },
+    "mailReply": {
+      "label": "답장 초안",
+      "text": "이 메일에 보낼 답장 초안을 써 줘."
+    },
+    "mailFiles": {
+      "label": "첨부 내용 요약",
+      "text": "이 메일의 첨부파일을 읽고 중요한 내용(금액·날짜·우리가 할 일)을 짧게 정리해 줘."
+    },
+    "mailSign": {
+      "label": "첨부를 서명 문서로",
+      "text": "이 메일에 첨부된 «{{name}}» 을 서명받을 수 있는 문서로 만들어 줘."
+    },
+    "chatSummary": {
+      "label": "대화 정리",
+      "text": "이 대화에서 정해진 것과 아직 답하지 않은 것, 내가 할 일을 짧게 정리해 줘."
+    },
+    "chatTasks": {
+      "label": "할 일 뽑기",
+      "text": "이 대화에서 업무로 만들 만한 것을 카드로 제안해 줘."
+    },
+    "today": {
+      "label": "오늘 할 일",
+      "text": "오늘 내가 할 일과 일정을 급한 순서로 정리해 줘."
+    },
+    "task": {
+      "label": "업무 만들기",
+      "text": "업무 만들어 줘: "
+    },
+    "event": {
+      "label": "일정 잡기",
+      "text": "일정 잡아 줘: "
+    },
+    "doc": {
+      "label": "문서 초안",
+      "text": "문서 초안 써 줘: "
+    }
   }
 }

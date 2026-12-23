@@ -18,6 +18,7 @@ import WorkbenchSection, { WorkbenchEmptyRow, WorkbenchSectionLink } from '../..
 import ContextTaskList from '../../components/Workbench/ContextTaskList';
 import CueTaskBar from '../../components/QTask/CueTaskBar';
 import CuePanelSection from '../../components/Common/CuePanelSection';
+import { PanelCueBody, setPanelTab } from '../../components/Common/PanelCueTabs';
 import { useChromeLocation } from '../../hooks/useChromeNav';
 import { useTimeFormat } from '../../hooks/useTimeFormat';
 import { clientOptionLabel } from '../../utils/clientLabel';
@@ -30,6 +31,8 @@ interface ThreadLite {
   last_message_at?: string | null;
   client?: { id: number; display_name?: string; company_name?: string } | null;
   project?: { id: number; name?: string } | null;
+  subject?: string | null;
+  messages?: { attachments?: { file_id: number | null; file_name: string }[] }[];
 }
 interface Issue { id: number; body: string; author_user_id: number; author_name?: string | null; created_at?: string | null }
 interface Note { id: number; body: string; visibility: string; author_user_id: number; author_name?: string | null; created_at?: string | null }
@@ -86,14 +89,6 @@ const PENDING_EXTRACT_TTL_MS = 30_000;
 export function requestExtractTasks(threadId: number) {
   pendingExtract = { threadId, at: Date.now() };
   window.dispatchEvent(new CustomEvent('qmail:extract-tasks', { detail: { threadId } }));
-}
-
-// [Cue 의견 듣기] — 업무 추출과 같은 이유(#377)로 요청을 모듈 스코프에 남긴다. 접혀 있던 패널이 늦게 떠도 받는다.
-let pendingCueAdvice: { threadId: number; at: number } | null = null;
-let cueAdviceSeq = 0;
-export function requestCueAdvice(threadId: number) {
-  pendingCueAdvice = { threadId, at: Date.now() };
-  window.dispatchEvent(new CustomEvent('qmail:cue-advice', { detail: { threadId } }));
 }
 
 const MailContextPanel: React.FC<Props> = ({ businessId, thread, members, myUserId, onLinked, counterpartEmail, onOpenThread, onViewAddress, onAddClient }) => {
@@ -299,27 +294,10 @@ const MailContextPanel: React.FC<Props> = ({ businessId, thread, members, myUser
   const consumePendingExtract = useCallback(() => {
     if (!pendingExtract || pendingExtract.threadId !== thread.id) return;
     if (Date.now() - pendingExtract.at > PENDING_EXTRACT_TTL_MS) { pendingExtract = null; return; }
+    setPanelTab('qmail', 'info');   // Cue 탭이 떠 있으면 결과가 안 보인다
     pendingExtract = null;      // 먼저 비운다 — 두 경로(마운트·이벤트)가 겹쳐도 한 번만 돈다
     extract();
   }, [thread.id, extract]);
-
-  // [Cue 의견 듣기] — 칸을 펴고 정해진 질문을 한 번 보낸다(보내는 것은 CuePanelSection).
-  const [cueOpen, setCueOpen] = useState(false);
-  const [cueAsk, setCueAsk] = useState<{ key: number; text: string; threadId: number } | null>(null);
-  const consumePendingCueAdvice = useCallback(() => {
-    if (!pendingCueAdvice || pendingCueAdvice.threadId !== thread.id) return;
-    if (Date.now() - pendingCueAdvice.at > PENDING_EXTRACT_TTL_MS) { pendingCueAdvice = null; return; }
-    pendingCueAdvice = null;
-    cueAdviceSeq += 1;
-    setCueOpen(true);
-    setCueAsk({ key: cueAdviceSeq, threadId: thread.id, text: t('context.cueAdviceAsk', { defaultValue: '이 메일을 받고 내가 다음에 무엇을 하면 좋을지 의견을 줘. 답장 말고도 챙길 일(업무·일정·고객 기록·확인할 것)을 우선순위대로 3~5줄로 짧게 정리해 줘. 이 메일로 이미 만든 업무가 있으면 먼저 짚고, 바로 만들 만한 것이 있으면 카드로 제안해 줘.' }) as string });
-  }, [thread.id, t]);
-  useEffect(() => { consumePendingCueAdvice(); }, [consumePendingCueAdvice]);
-  useEffect(() => {
-    const on = () => consumePendingCueAdvice();
-    window.addEventListener('qmail:cue-advice', on);
-    return () => window.removeEventListener('qmail:cue-advice', on);
-  }, [consumePendingCueAdvice]);
 
   // ① 늦게 마운트된 경우 — 접혀 있던 패널이 이제서야 뜬 경로 (#377 의 실제 회귀)
   useEffect(() => { consumePendingExtract(); }, [consumePendingExtract]);
@@ -423,7 +401,24 @@ const MailContextPanel: React.FC<Props> = ({ businessId, thread, members, myUser
 
   const channelLabel = (c: Channel) => t(`context.channel.${c}`, { defaultValue: c }) as string;
 
+  // 시작 단추용 첨부 이름(최근 메일부터) — 내용은 서버가 권한을 다시 보고 읽는다
+  const cueFiles = useMemo(() => [...(thread.messages || [])].reverse().flatMap((m) => (m.attachments || []).map((a) => ({ file_id: a.file_id, name: a.file_name }))), [thread.messages]);
+  // [정보 | Cue] — 서버가 `?thread=` 로 이 메일과 첨부 목록을 읽는다. 접으면 언마운트돼도 대화는 CuePanelSection 캐시·서버 기록에 남는다.
+  const cueNode = (
+    <CuePanelSection
+      surface="qmail"
+      subjectId={thread.id}
+      location={{ pathname: chromeLoc.pathname, search: chromeLoc.search }}
+      contextParam={{ key: 'thread', id: thread.id }}
+      looking={thread.subject || null}
+      files={cueFiles}
+      placeholder={t('context.cueEmpty', { defaultValue: '이 메일 내용을 그대로 물어보세요. 업무·일정 추가도 여기서 됩니다.' }) as string}
+      testId="qmail-cue-section"
+    />
+  );
+
   return (
+    <PanelCueBody surface="qmail" subjectId={thread.id} cue={cueNode}>
     <Wrap>
       {/* ★ 2026-09-09 (Irene: “요약확인이랑 우측 요약생성이랑 차이가 뭘까 … 버튼에서 다르게 할까?
           아니면 주요내용 요약이라고 할까? 그리고 다시요약이 의미가 있어? 계속 누르면 뭘 다르게 해?”)
@@ -502,22 +497,6 @@ const MailContextPanel: React.FC<Props> = ({ businessId, thread, members, myUser
           context={{ email_thread_id: thread.id }}
           compact
           onCreated={() => setTasksKey((k) => k + 1)}
-        />
-      </WorkbenchSection>
-
-      {/* #227 — Cue 에게 묻기. 스레드를 보면서 그대로 물을 수 있다(서버가 `?thread=` 로 읽는다).
-          ★ 이 패널은 접으면 **언마운트된다** — 대화 보존은 CuePanelSection 의 캐시가 맡는다.
-            (같은 파일 #377 주석이 이미 이 함정을 박제하고 있다.) */}
-      <WorkbenchSection title={t('context.cueTitle', { defaultValue: 'Cue 에게 묻기' }) as string} open={cueOpen} onToggle={() => setCueOpen((v) => !v)}>
-        <CuePanelSection
-          // 그 메일에 건넨 질문만 — 다른 메일로 옮기면 옛 질문이 새 메일로 가지 않는다.
-          autoAsk={cueAsk && cueAsk.threadId === thread.id ? cueAsk : null}
-          surface="qmail"
-          subjectId={thread.id}
-          location={{ pathname: chromeLoc.pathname, search: chromeLoc.search }}
-          contextParam={{ key: 'thread', id: thread.id }}
-          placeholder={t('context.cueEmpty', { defaultValue: '이 메일 내용을 그대로 물어보세요. 업무·일정 추가도 여기서 됩니다.' }) as string}
-          testId="qmail-cue-section"
         />
       </WorkbenchSection>
 
@@ -691,6 +670,7 @@ const MailContextPanel: React.FC<Props> = ({ businessId, thread, members, myUser
         )}
       </WorkbenchSection>
     </Wrap>
+    </PanelCueBody>
   );
 };
 
