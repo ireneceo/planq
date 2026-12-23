@@ -1,3 +1,8 @@
+- ✅ [Opus] Cue 가 메일 첨부 계약서를 서명 문서로 · «Cue» 이름·대화형 탭 통일 (방 7231d27f · 2026-12-23 · 702ea9e12) · 운영 반영: 다음 배포 때
+  워드·글자 있는 PDF 만 글자 그대로 옮김(AI 가 다시 쓰지 않음) · 스캔본·한글(hwp)·이미지는 이유를 말함 · 규칙 ai-agent.md · D82 · 설계 docs/CUE_SIGN_DOC_AND_CHAT_DESIGN.md
+  검증: check-file-to-document 56/0 · 가드 0 · 빌드 0 · e2e signature·signitems·cuehistory·qtalkcue·cuehandoff·dockexit 0 · Fable 1차 FAIL → 고침 → PASS
+  남김: 표가 많은 엑셀 양식 PDF 는 문단·표가 끊길 수 있음 · 비차단 5건은 docs/FABLE_GATE_QUEUE.md
+
 - ✅ [Opus] 모바일 녹음 번역 먹통 (방 93718b1a · 2026-12-23) · 원인 ① OpenAI 잔액 0 (운영 09:44:22~10:25:28 UTC 전부 429 credit_balance_exhausted → 충전 뒤 200) ② 노트 119·122 가 회의 en → 번역 en 저장이라 충전 뒤에도 번역 안 함
   고침 f53db3c8f: 회의 설정 창에서 두 언어가 같으면 경고 줄(3폭 실브라우저 3/3 · 빌드 0 · 가드 rc 0). [검증 전]. 녹음 화면 이유 표시·다시 번역은 방 feec4edf
   안 한 것: 잔액이 실제로 바닥나면(429) 관리자 알림 — 계획 .claude/plans/qmxzyvjrf.md 2번(외부 발송이라 Fable 설계 필요). 지금 경보는 추정치(09-14 $14.71)라 한 번도 안 울림
