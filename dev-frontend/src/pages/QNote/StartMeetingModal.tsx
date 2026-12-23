@@ -511,6 +511,9 @@ const StartMeetingModal = ({ open, userLanguage, editMode, initialConfig, editin
   const selectedTranslationOpt = allLangOptions.find((o) => o.value === translationLang) || null;
 
   const canStart = !!meetingLang;
+  // 회의 언어가 하나이고 번역 언어와 같으면 서버(live._want_translate)가 번역하지 않는다 — 조용히 안 나오지 않게 고르는 자리에서 알린다.
+  const translationSameAsMeeting = translateEnabled && !!meetingLang && translationLang === meetingLang
+    && !(multilangOn && extraLang && extraLang !== meetingLang);
 
   const showFileError = (msg: string) => {
     setFileError(msg);
@@ -1392,7 +1395,9 @@ const StartMeetingModal = ({ open, userLanguage, editMode, initialConfig, editin
                     onChange={(opt: any) => setTranslationLang(opt?.value || effectiveUserLanguage)}
                     placeholder={t('startModal.translationLanguagePlaceholder')}
                   />
-                  <Hint>{t('startModal.translationHint', { lang: getLanguageLabel(effectiveUserLanguage) })}</Hint>
+                  {translationSameAsMeeting
+                    ? <SameLangWarn role="alert" data-testid="qnote-translate-same-lang">{t('startModal.translationSameLang', { lang: getLanguageLabel(translationLang) })}</SameLangWarn>
+                    : <Hint>{t('startModal.translationHint', { lang: getLanguageLabel(effectiveUserLanguage) })}</Hint>}
                 </Field>
               )}
               <Field>
@@ -1701,6 +1706,7 @@ const VoiceHintRow = styled.div`
   & > span { min-width: 0; }
 `;
 
+const SameLangWarn = styled.p`margin: 6px 0 0; font-size: 0.75rem; line-height: 1.5; color: #B45309;`;
 const Hint = styled.div`
   font-size: 0.75rem;
   color: #94a3b8;

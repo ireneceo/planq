@@ -397,6 +397,7 @@
     "translateNeededHint": "Check this to also show speech and answers in another language.",
     "translationLanguagePlaceholder": "Translation display language",
     "translationHint": "Sub-translation below each utterance. Default = your language ({{lang}}).",
+    "translationSameLang": "The meeting and translation languages are both {{lang}}, so no translation will appear. Choose a different translation language.",
     "answerLanguageLabel": "Answer Language",
     "answerLanguagePlaceholder": "Language for Find Answer results",
     "materialsLabel": "Reference Materials (optional)",
