@@ -1,3 +1,9 @@
+### 답 기다림 — AI 테스트 묶음 5개 · 문제 2개를 고칠 일로 넣을지 (방 33c4c130 · 2026-12-23 · [Opus] · 확인만, 코드 변경 0)
+- ① 구독 관리 `/admin/subscriptions?status=pending`: 14번 중 9번 «결제대기» 탭에 전체 50곳이 뜸 — 전체·결제대기 요청이 같이 나가 늦게 온 전체 목록이 덮음. AdminPaymentsPage 의 `loadSeq` 가 AdminSubscriptionsPage 에는 없음 → 권고 고치기
+- ② 메일 초안 링크 2.3~4.2초(8번 중 5번 3초 초과 · 부하 3~6) → 권고 그대로 두기
+- 답이 오면: 이 방에서 고치지 말고 /api/rooms 대기열(planq)에 문제마다 한 건
+- 되돌림 끝: #17793 참조(시험 중 잘못 들어간 1명)·owner 태그 고정
+
 ### 답 기다림 — 폰에서 Drive 파일 하나 골라 보기 (방 0f7ea25f · 2026-12-23)
 - 무엇: dev 에서 Irene 폰으로 채팅 첨부 › 회사 Drive › 찾아보기 → 파일 1개. 왜: 구글 로그인 뒤는 이 서버가 못 거친다 → Fable 완료 검증 FAIL 의 유일한 까닭(코드 결함 0)
 - 답이 오면: audit_logs `drive_pick_started`·`drive_pick_selected`(ws 3·6)와 새 files 행, 서버 로그 `[drive/pick] failed` 확인 → 되면 게이트 PASS 처리 근거로 ✅ · 안 되면(keys 에 picked_file_ids 없음) 설계부터 다시(OAuth 클라이언트 종류)
