@@ -10,8 +10,9 @@ import {
   SectionLabel, SectionRow, DownloadBtn, DownloadIcon, ChartCard, ChartEmpty,
   TableWrap, Table, Tr, Th, Td,
   SkeletonGrid, SkeletonCard, ErrorBanner,
-  fmtMoney, fmtNum, ForeignBadge, PartialBadge,
+  fmtMoney, fmtMoneyAxis, fmtNum, ForeignBadge, PartialBadge,
 } from '../components';
+import { useMediaQuery } from '../../../hooks/useMediaQuery';
 import { downloadRowsAsCsv } from '../../../utils/csv';
 
 interface Row {
@@ -50,6 +51,7 @@ interface Data {
 const ProfitTab: React.FC<{ businessId: number; range: RangePreset; segment?: StatsSegment }> = ({ businessId, range, segment = 'client' }) => {
   const { t } = useTranslation('insights');
   const navigate = useNavigate();
+  const isPhone = useMediaQuery('(max-width: 640px)');
   const [data, setData] = useState<Data | null>(null);
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState<string | null>(null);
@@ -166,13 +168,13 @@ const ProfitTab: React.FC<{ businessId: number; range: RangePreset; segment?: St
           <ChartEmpty>{t('profit.chart.bubble.empty', '프로젝트 시간·매출 데이터가 누적되면 표시됩니다')}</ChartEmpty>
         ) : (
           <ResponsiveContainer width="100%" height={320}>
-            <ScatterChart margin={{ top: 16, right: 24, bottom: 32, left: 24 }}>
+            <ScatterChart margin={{ top: 16, right: 24, bottom: 32, left: isPhone ? 0 : 24 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
               <XAxis type="number" dataKey="hours" name={t('profit.chart.axis.hours', '시간') as string}
                 tick={{ fontSize: '0.6875rem', fill: '#64748B' }}
                 label={{ value: t('profit.chart.axis.hours', '투입 시간 (h)') as string, position: 'insideBottom', offset: -8, fill: '#64748B', fontSize: '0.6875rem' }} />
               <YAxis type="number" dataKey="revenue" name={t('profit.chart.axis.revenue', '매출') as string}
-                tick={{ fontSize: '0.6875rem', fill: '#64748B' }} tickFormatter={(v) => fmtMoney(v, home)}
+                width="auto" tick={{ fontSize: '0.6875rem', fill: '#64748B' }} tickFormatter={(v) => fmtMoneyAxis(v, home, isPhone)}
                 label={{ value: t('profit.chart.axis.revenue', '매출') as string, angle: -90, position: 'insideLeft', fill: '#64748B', fontSize: '0.6875rem' }} />
               <ZAxis range={[60, 60]} />
               <Tooltip

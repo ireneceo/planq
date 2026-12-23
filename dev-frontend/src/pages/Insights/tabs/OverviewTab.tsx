@@ -9,8 +9,9 @@ import {
   KpiGrid, KpiCard, KpiLabel, KpiValueBig, KpiHint,
   SectionLabel, SectionRow, DownloadBtn, DownloadIcon, ChartCard, ChartEmpty,
   SkeletonGrid, SkeletonCard, ErrorBanner,
-  fmtMoney, fmtNum, fmtPct, CurrencyBreakdown,
+  fmtMoney, fmtMoneyAxis, fmtNum, fmtPct, CurrencyBreakdown,
 } from '../components';
+import { useMediaQuery } from '../../../hooks/useMediaQuery';
 import { downloadRowsAsCsv } from '../../../utils/csv';
 
 interface Data {
@@ -47,6 +48,7 @@ function fmtDuration(min: number | null | undefined, t: TFunction): string {
 const OverviewTab: React.FC<{ businessId: number; range: RangePreset; segment?: StatsSegment }> = ({ businessId, range, segment = 'client' }) => {
   const { t } = useTranslation('insights');
   const navigate = useNavigate();
+  const isPhone = useMediaQuery('(max-width: 640px)');
   const [data, setData] = useState<Data | null>(null);
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState<string | null>(null);
@@ -121,7 +123,7 @@ const OverviewTab: React.FC<{ businessId: number; range: RangePreset; segment?: 
             <LineChart data={data.trend} margin={{ top: 16, right: 24, bottom: 8, left: 8 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
               <XAxis dataKey="month" tick={{ fontSize: '0.6875rem', fill: '#64748B' }} />
-              <YAxis tick={{ fontSize: '0.6875rem', fill: '#64748B' }} tickFormatter={(v) => fmtMoney(v, home)} />
+              <YAxis width="auto" tick={{ fontSize: '0.6875rem', fill: '#64748B' }} tickFormatter={(v) => fmtMoneyAxis(v, home, isPhone)} />
               <Tooltip formatter={(v) => fmtMoney(typeof v === 'number' ? v : Number(v), home)} />
               <Legend wrapperStyle={{ fontSize: '0.6875rem' }} />
               <Line type="monotone" dataKey="revenue" name={t('overview.chart.trend.revenue', '매출') as string} stroke="#14B8A6" strokeWidth={2} />

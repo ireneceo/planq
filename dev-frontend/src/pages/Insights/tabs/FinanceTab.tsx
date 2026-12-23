@@ -9,8 +9,9 @@ import {
   SectionLabel, SectionRow, DownloadBtn, DownloadIcon, ChartCard, ChartEmpty,
   TableWrap, Table, Tr, Th, Td,
   SkeletonGrid, SkeletonCard, ErrorBanner,
-  fmtMoney, fmtPct, CurrencyBreakdown,
+  fmtMoney, fmtMoneyAxis, fmtPct, CurrencyBreakdown,
 } from '../components';
+import { useMediaQuery } from '../../../hooks/useMediaQuery';
 import { downloadRowsAsCsv } from '../../../utils/csv';
 
 interface Data {
@@ -27,6 +28,7 @@ interface Data {
 const FinanceTab: React.FC<{ businessId: number; range: RangePreset; segment?: StatsSegment }> = ({ businessId, range, segment = 'client' }) => {
   const { t } = useTranslation('insights');
   const navigate = useNavigate();
+  const isPhone = useMediaQuery('(max-width: 640px)');
   const [data, setData] = useState<Data | null>(null);
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState<string | null>(null);
@@ -82,7 +84,7 @@ const FinanceTab: React.FC<{ businessId: number; range: RangePreset; segment?: S
             <LineChart data={data.cost_trend} margin={{ top: 16, right: 24, bottom: 8, left: 8 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
               <XAxis dataKey="month" tick={{ fontSize: '0.6875rem', fill: '#64748B' }} tickFormatter={(v) => String(v).slice(2)} />
-              <YAxis tick={{ fontSize: '0.6875rem', fill: '#64748B' }} tickFormatter={(v) => fmtMoney(v, home)} />
+              <YAxis width="auto" tick={{ fontSize: '0.6875rem', fill: '#64748B' }} tickFormatter={(v) => fmtMoneyAxis(v, home, isPhone)} />
               <Tooltip formatter={(v) => fmtMoney(typeof v === 'number' ? v : Number(v), home)} />
               <Legend wrapperStyle={{ fontSize: '0.75rem' }} />
               <Line type="monotone" dataKey="revenue" name={t('finance.chart.trend.revenue', '매출') as string} stroke="#14B8A6" strokeWidth={2} dot={false} />
@@ -102,7 +104,7 @@ const FinanceTab: React.FC<{ businessId: number; range: RangePreset; segment?: S
             <BarChart data={expenseRows.slice(0, 10)} margin={{ top: 16, right: 24, bottom: 8, left: 8 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
               <XAxis dataKey="category_label" tick={{ fontSize: '0.6875rem', fill: '#64748B' }} />
-              <YAxis tick={{ fontSize: '0.6875rem', fill: '#64748B' }} tickFormatter={(v) => fmtMoney(v, home)} />
+              <YAxis width="auto" tick={{ fontSize: '0.6875rem', fill: '#64748B' }} tickFormatter={(v) => fmtMoneyAxis(v, home, isPhone)} />
               <Tooltip formatter={(v) => fmtMoney(typeof v === 'number' ? v : Number(v), home)} />
               <Bar dataKey="amount" name={t('finance.chart.expenses.bar', '금액') as string} fill="#F43F5E" />
             </BarChart>

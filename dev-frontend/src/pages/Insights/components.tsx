@@ -260,6 +260,19 @@ export const fmtMoney = (v: number | null | undefined, currency = 'KRW'): string
   return sym + v.toLocaleString(undefined, { minimumFractionDigits: dec, maximumFractionDigits: dec });
 };
 
+// 그래프 세로축 전용 금액. 컴퓨터·태블릿은 정확값 그대로(축 폭은 YAxis width="auto" 가 글자에 맞춘다).
+//   폰은 «16,000,000원» 이 그래프 폭의 1/4 을 먹어 줄여 쓴다 — 눈금 값이 바뀌지 않게 소수 3자리까지 남긴다
+//   (fmtKRW compact 는 25,000 → «3만원» 처럼 반올림해 값을 바꾼다 — 운영 #393). 정확한 금액은 툴팁·표에 있다.
+export const fmtMoneyAxis = (v: number, currency = 'KRW', short = false): string => {
+  if (!short) return fmtMoney(v, currency);
+  const cur = currency || 'KRW';
+  const en = isEn();
+  const num = new Intl.NumberFormat(en ? 'en' : 'ko', { notation: 'compact', minimumFractionDigits: 0, maximumFractionDigits: 3 }).format(Math.abs(v));
+  const sign = v < 0 ? '-' : '';
+  if (cur === 'KRW' && !en) return sign + fmtKRW(0).replace('0', num);   // 단위 글자는 fmtKRW 한 곳
+  return `${sign}${CUR_SYMBOL[cur] || `${cur} `}${num}`;
+};
+
 const BreakdownRow = styled.div`
   display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px;
 `;
