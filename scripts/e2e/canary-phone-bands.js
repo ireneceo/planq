@@ -109,7 +109,7 @@ async function run() {
       const L = `${vp.width}`;
       await page.setViewport({ ...vp, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
       // ── 문서
-      await page.goto(`${BASE}/docs?post=${doc.id}`, { waitUntil: 'domcontentloaded' });
+      await b.goto(page, `/docs?post=${doc.id}`);
       // 첫 진입은 로그인 교환·청크 받기와 겹쳐 가끔 빈 셸에 머문다 — 한 번만 다시 읽는다(측정이 아니라 진입 재시도)
       const seen = (q) => page.waitForFunction((x) => [...document.querySelectorAll(x)].some((e) => e.getBoundingClientRect().height > 0), { timeout: 20000 }, q);
       if (!(await seen('[data-testid="docs-view-meta"]').then(() => true).catch(() => false))) await page.reload({ waitUntil: 'domcontentloaded' });
@@ -161,7 +161,7 @@ async function run() {
         JSON.stringify({ on: f, after: f2 }));
 
       // ── 메일
-      await page.goto(`${BASE}/mail?thread=${thread.id}`, { waitUntil: 'domcontentloaded' });
+      await b.goto(page, `/mail?thread=${thread.id}`);
       await page.waitForFunction((q) => [...document.querySelectorAll(q)].some((x) => x.getBoundingClientRect().height > 0), { timeout: 20000 }, '[data-testid="detail-meta-bar"]')
         .catch(async (e) => { await page.screenshot({ path: (process.env.CLAUDE_JOB_DIR || '/tmp') + '/tmp/pb-mail-fail.png' }).catch(() => null); throw new Error('메일 ' + e.message + ' @ ' + page.url()); });
       await b.sleep(1500); await b.dismissBlockers?.(page).catch(() => {});
@@ -181,7 +181,7 @@ async function run() {
       push(`메일 ${L} ④ 팔로우는 ⋯ 로`, mailMenu.includes('mail-detail-follow-menu'), JSON.stringify(mailMenu));
 
       // ── 업무
-      await page.goto(`${BASE}/tasks?task=${task.id}`, { waitUntil: 'domcontentloaded' });
+      await b.goto(page, `/tasks?task=${task.id}`);
       await page.waitForSelector('[data-testid="task-detail-meta-toggle"]', { visible: true, timeout: 20000 }).catch(() => null);
       await b.sleep(1500);
       const tk = await page.evaluate(() => {
@@ -208,7 +208,7 @@ async function run() {
     const FIVE = ['post-ai-edit', 'post-edit', 'post-duplicate', 'post-share', 'post-sign'];
     for (const wv of [{ width: 768, height: 1024, touch: true }, { width: 1440, height: 900, touch: false }]) {
       await page.setViewport({ width: wv.width, height: wv.height, isMobile: wv.touch, hasTouch: wv.touch, deviceScaleFactor: wv.touch ? 2 : 1 });
-      await page.goto(`${BASE}/docs?post=${doc.id}`, { waitUntil: 'domcontentloaded' });
+      await b.goto(page, `/docs?post=${doc.id}`);
       // 폰 → 넓은 폭으로 같은 창 폭을 바꾼 직후라 화면 틀(미러 → 탭 모드)이 다시 선다 — 한 번만 다시 읽는다(측정이 아니라 진입 재시도)
       const headSeen = () => page.waitForFunction(() => [...document.querySelectorAll('[data-pq-head="docs-detail-head"]')].some((x) => x.getBoundingClientRect().height > 0), { timeout: 20000 });
       if (!(await headSeen().then(() => true).catch(() => false))) {
@@ -219,6 +219,8 @@ async function run() {
           throw new Error(e.message + ' @ ' + page.url() + ' ' + JSON.stringify(dbg));
         });
       }
+      // 편집 권한은 문서보다 늦게 온다 — 오기 전에 재면 [편집] 없는 순간을 찍는다(2026-12-23). 끝내 안 오면 ③ 이 그대로 실패한다
+      await page.waitForFunction(() => [...document.querySelectorAll('[data-pq-head="docs-detail-head"] [data-testid="post-edit"]')].some((x) => x.getBoundingClientRect().width > 0), { timeout: 15000 }).catch(() => null);
       await b.sleep(1500);
       const hd = await page.evaluate(HEAD);
       const menu = await openMenu(page, '[data-testid="post-more"]');
@@ -264,7 +266,7 @@ async function run() {
     }
     // 데스크탑 ⋯ 에 폰 전용 문이 따로 생기지 않는다 — 위 ③(겹침 0)이 같은 것을 잰다.
     await page.setViewport({ width: 1440, height: 900, isMobile: false, hasTouch: false, deviceScaleFactor: 1 });
-    await page.goto(`${BASE}/docs?post=${doc.id}`, { waitUntil: 'domcontentloaded' });
+    await b.goto(page, `/docs?post=${doc.id}`);
     await page.waitForFunction(() => [...document.querySelectorAll('[data-pq-head="docs-detail-head"]')].some((x) => x.getBoundingClientRect().height > 0), { timeout: 20000 });
     await b.sleep(1200);
     // 넓은 폭 «내용만 보기» 는 밴드1(⋯ 앞) — 켠 뒤에도 보여 끄는 버튼이 된다(Fable 검증 S1)
@@ -278,7 +280,7 @@ async function run() {
     const after = await page.evaluate(() => !!document.querySelector('[data-testid="docs-focus-surface"]'));
     push('데스크탑 문서 — 내용만 보기는 밴드1 · 켠 뒤에도 보이고 눌러서 끈다', !!before && before.inBand1 && !!during && during.painted && during.pressed === 'true' && !after,
       JSON.stringify({ before, during, surfaceAfter: after }));
-    await page.goto(`${BASE}/mail?thread=${thread.id}`, { waitUntil: 'domcontentloaded' });
+    await b.goto(page, `/mail?thread=${thread.id}`);
     // 2026-12-21 C6 — 넓은 폭 메일 상세 머리 = DetailHead(60). 버튼은 머리 폭(fitHeadActions)만큼 서고 나머지는 ⋯ 맨 위.
     //   그래서 «[팔로우] 가 밴드에» 가 아니라 «업무 추출·팔로우가 머리 또는 ⋯ 에 — 두 곳 X» 를 잰다.
     await page.waitForFunction((q) => [...document.querySelectorAll(q)].some((x) => x.getBoundingClientRect().height > 0), { timeout: 20000 }, '[data-testid="mail-detail-head-actions"]');
@@ -295,7 +297,7 @@ async function run() {
     const where = (k) => (dmail.ids.includes(k) ? 1 : 0) + (dMenu.includes(`${k}-menu`) ? 1 : 0);
     push('데스크탑 메일 — 머리 60 · [업무 추출]·[팔로우] 가 머리 또는 ⋯ 한 곳에', dHeadH === 60 && where('mail-extract-task') === 1 && where('mail-detail-follow') === 1,
       JSON.stringify({ h: dHeadH, head: dmail.ids, menu: dMenu }));
-    await page.goto(`${BASE}/tasks?task=${task.id}`, { waitUntil: 'domcontentloaded' });
+    await b.goto(page, `/tasks?task=${task.id}`);
     // 폰 → 데스크탑으로 같은 창 폭을 바꾼 직후라 화면 틀(미러 → 탭 모드)이 다시 서는 동안 서랍이 늦게 뜬다 — 한 번만 다시 읽는다
     if (!(await page.waitForSelector('[data-testid="task-desc-focus-toggle"]', { timeout: 20000 }).then(() => true).catch(() => false))) {
       await page.reload({ waitUntil: 'domcontentloaded' });
