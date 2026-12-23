@@ -433,7 +433,12 @@
 
 **마지막 업데이트:** 2026-12-19 (방 cfbfe573 · 이어지는 업무(바통) 1차 구현)
 
-### ⏸ 답 기다림: 시험 2건 — Facebook 한국어 · Instagram English (방 881df350 · 2026-12-22)
+### ✅ 운영 SNS 자동 운영 켜짐 — 한국어 Threads·Instagram·Facebook + Instagram English (방 881df350 · 2026-12-23)
+- 시험 끝: Facebook ko(Irene) · Instagram en 130 sent https://www.instagram.com/p/DhRmd6NnbaC/ (12-23 11:54 KST) · 준비됨 켜짐.
+- 일정(inventory 12-23): 12-24 글 103 ig·104 threads · 12-29 영상 41 threads·48 ig · 12-31 47·54 · 01-05 53·60.
+- 다음(계획 방이 매주): Facebook 영상 게시물 품질 검사·기록(아직 0건이라 Facebook 은 글 자리부터) · 남은 영상 28건 · 영어 글 매주.
+- 남은 Irene 일: Threads English·LinkedIn English 계정(todo todomxlitni3) · LinkedIn 앱 심사 · 운영 초안 97~100 지우기.
+### (이전) ⏸ 답 기다림: 시험 2건 — Facebook 한국어 · Instagram English (방 881df350 · 2026-12-22)
 - Facebook 한국어 연결됨(Irene). 영어 첫 글: 운영 글 119(too-many-tools) 영어 게시물 129 linkedin·130 instagram·131 threads → Fable 1차 130 통과·129/131 불합격 → Fable 수정안 반영 → 재판정 통과 → 품질 기록(실행 #4). 영어 리듬은 글만(kindsForLang en=text).
 - 답이 오면: Facebook ko·Instagram en 준비됨 확인 → 다음 매시 배치에서 en 자리 채워지는지 inventory 확인.
 - Threads English·LinkedIn English = 계정 자체가 없음(외부 화면) → Irene todo todomxlitni3 그대로. LinkedIn 은 앱 심사(Community Management API) 끝나야 한/영 모두.
