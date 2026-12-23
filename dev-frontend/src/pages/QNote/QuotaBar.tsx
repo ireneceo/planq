@@ -5,18 +5,18 @@ import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
 import LimitApproveAction from '../../components/Common/LimitApproveAction';
 
-/** null = 여유 있음 · 0 = 다 써서 멈춤 · N = 약 N초 뒤 멈춤 */
-export type QuotaLeft = number | null;
+/** null = 여유 있음 · seconds 0 = 멈춤 · N = 약 N초 뒤 한도 끝(grace 면 한도는 이미 끝났고 N초 뒤 멈춤 — 하던 녹음 30분 유예) */
+export type QuotaLeft = { seconds: number; grace?: boolean } | null;
 
 interface Props { left: QuotaLeft; businessId: number | null | undefined; onApproved: () => void }
 
 const QuotaBar: React.FC<Props> = ({ left, businessId, onApproved }) => {
   const { t } = useTranslation('qnote');
   if (left === null || !businessId) return null;
-  const minutes = Math.ceil(left / 60);
+  const minutes = Math.ceil(left.seconds / 60);
   return (
-    <Bar role="alert" data-testid="qnote-quota-bar" data-left={left}>
-      <span>{left > 0 ? t('page.quota.soon', { minutes }) : t('page.quota.stopped')}</span>
+    <Bar role="alert" data-testid="qnote-quota-bar" data-left={left.seconds} data-grace={left.grace ? 1 : 0}>
+      <span>{left.seconds <= 0 ? t('page.quota.stopped') : t(left.grace ? 'page.quota.grace' : 'page.quota.soon', { minutes })}</span>
       <LimitApproveAction businessId={businessId} kind="qnote" showReset onApproved={onApproved} />
     </Bar>
   );

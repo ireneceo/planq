@@ -278,7 +278,8 @@
     },
     "translateFailed": "Not translated",
     "quota": {
-      "soon": "This month's recording time ends in about {{minutes}} min, and AI transcription will stop. Your records, notes and everything else keep working.",
+      "soon": "This month's recording time ends in about {{minutes}} min. This recording continues for up to 30 minutes after that, but new recordings can't start. Your records, notes and everything else keep working.",
+      "grace": "This month's recording time is used up. This recording continues for about {{minutes}} more min, then AI transcription stops. Your records, notes and everything else keep working.",
       "stopped": "This month's recording time is used up, so AI transcription has stopped. Your records, notes and everything else keep working."
     },
     "sameLang": {

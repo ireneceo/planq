@@ -396,6 +396,7 @@ export interface AddonStatus {
   catalog: AddonItem[];
   current: Record<AddonField, number>;
   effective: Record<string, number | null>;
+  trial_blocked?: boolean;   // 체험 중 — 추가 구매를 받지 않는다(서버 addonBilling.trialBlocksAddon)
   currency?: Currency;   // 카드 가격 통화(서버 addonCurrencyContext) — 없으면(옛 서버) 원화
 }
 

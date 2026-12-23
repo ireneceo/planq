@@ -1293,7 +1293,8 @@
     "title": "Add-ons",
     "krw": "₩{{amount}}",
     "okFolded": "Done — the limit is raised now. {{addon}} was added to your amount due, which is now {{total}}.",
-    "okNextBill": "Done — free during your trial; {{addon}} is included from your first payment.",
+    "trialBlocked": "Add-ons aren't available during the trial. Pay for a plan and you can add them right away.",
+    "okNextBill": "Done — {{addon}} is included from your next payment.",
     "okSeparate": "Done — a separate {{amount}} invoice was issued alongside the one awaiting confirmation. See “Add-on invoice” above for payment details.",
     "okProrated": "Done — a {{amount}} invoice for the remaining {{days}} {{days, plural(one: day; other: days)}} was issued. See “Add-on invoice” above for payment details. {{addon}} is included from your next bill.",
     "names": {
@@ -1308,7 +1309,7 @@
     "ownedTimes": "+{{n}}",
     "confirm": {
       "title": "Add {{name}}",
-      "nextBill": "Add {{name}} × {{qty}}. Nothing is charged now (it is free during a trial); {{addon}}/month is billed from your next payment.",
+      "nextBill": "Add {{name}} × {{qty}}. Nothing is charged now; {{addon}}/month is billed from your next payment.",
       "folded": "Add {{name}} × {{qty}}. {{addon}} is added to the amount due, making it {{total}}.",
       "separate": "Add {{name}} × {{qty}}. A separate {{amount}} invoice is issued now (your other payment is awaiting confirmation), and {{addon}}/month is billed from the next payment. If you cancel only the add-on, the amount paid is not refunded.",
       "prorated": "Add {{name}} × {{qty}}. A {{amount}} invoice for the remaining {{days}} {{days, plural(one: day; other: days)}} of this period is issued now, and {{addon}}/month is billed from the next payment. If you cancel only the add-on, the amount paid is not refunded.",

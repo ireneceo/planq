@@ -1345,7 +1345,8 @@ const QNotePage = ({ scope, onRecordingChange, onDetailOpenChange, windowMode = 
       setLiveError((prev) => (prev === reconnectingMsg ? null : prev));
       return;
     }
-    if (ev.type === 'quota_warning') { setQuotaLeft(Math.max(1, ev.remaining_seconds)); return; }
+    if (ev.type === 'quota_ok') { setQuotaLeft(null); return; }
+    if (ev.type === 'quota_warning') { setQuotaLeft({ seconds: Math.max(1, ev.remaining_seconds), grace: ev.grace }); return; }
     if (ev.type === 'settings_reloaded') {
       if (ev.needs_restart) setSettingsRestart(true);
       return;
@@ -1361,7 +1362,7 @@ const QNotePage = ({ scope, onRecordingChange, onDetailOpenChange, windowMode = 
       clearInterim();
       flushPending();
       setLiveError(ev.type === 'closed' && ev.code === 4030 ? null : recorderStopText(ev, t));   // 한도로 멈춘 것은 QuotaBar 가 말한다
-      if (ev.type === 'closed' && ev.code === 4030) setQuotaLeft(0);
+      if (ev.type === 'closed' && ev.code === 4030) setQuotaLeft({ seconds: 0 });
       setPhase((p) => (p === 'recording' ? 'paused' : p));
       return;
     }
@@ -3307,7 +3308,7 @@ const QNotePage = ({ scope, onRecordingChange, onDetailOpenChange, windowMode = 
 
             {liveError && <ErrorBar>{liveError}</ErrorBar>}
             {liveNotice && <NoticeBar>{liveNotice}</NoticeBar>}
-            <QuotaBar left={quotaLeft} businessId={activeSession?.business_id} onApproved={() => { const stopped = quotaLeft === 0; setQuotaLeft(null); if (stopped) void startRecording(); }} />
+            <QuotaBar left={quotaLeft} businessId={activeSession?.business_id} onApproved={() => { const stopped = quotaLeft?.seconds === 0; setQuotaLeft(null); if (stopped) void startRecording(); }} />
             {translationGapBar}
             {settingsRestart && phase === 'paused' && (
               <NoticeBar role="status" data-testid="qnote-settings-restart">

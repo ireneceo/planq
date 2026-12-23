@@ -1,4 +1,5 @@
 {
+  "addon_trial_blocked": "Add-ons aren't available during the trial. Pay for a plan and you can add them right away.",
   "generic": "An error occurred",
   "network_error": "The connection dropped before the request finished. Please try again",
   "timeout": "Request timed out. Please try again",

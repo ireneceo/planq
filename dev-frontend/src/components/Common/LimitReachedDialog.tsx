@@ -70,7 +70,7 @@ const LimitReachedDialog: React.FC = () => {
     let alive = true;
     (async () => {
       try {
-        fetchAddons(bizId).then((a) => { if (alive) setBuyable(new Set((a?.catalog || []).map((x) => x.code))); }).catch(() => { if (alive) setBuyable(new Set()); });
+        fetchAddons(bizId).then((a) => { if (alive) setBuyable(new Set(a?.trial_blocked ? [] : (a?.catalog || []).map((x) => x.code))); }).catch(() => { if (alive) setBuyable(new Set()); });
         if (detail.code === 'storage_quota_exceeded') {
           apiFetch(`/api/cloud/status/${bizId}`).then((r) => r.json()).then((j) => {
             if (alive) setDriveConnected(!!j?.data?.gdrive?.connected);

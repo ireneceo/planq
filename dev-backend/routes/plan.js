@@ -693,7 +693,7 @@ router.get('/:businessId/addons', authenticateToken, checkBusinessAccess, async 
       addon_storage_bytes: Number(biz.addon_storage_bytes || 0),
     };
     return successResponse(res, {
-      plan_code: plan.code,
+      plan_code: plan.code, trial_blocked: require('../services/addonBilling').trialBlocksAddon(biz),
       catalog,
       current: currentBy,
       effective: await planEngine.getEffectiveLimits(businessId),
@@ -732,7 +732,7 @@ router.post('/:businessId/addons/request', authenticateToken, checkBusinessAcces
         businessId, addonCode: addon_code, quantity, userId: req.user.id,
         taxInvoice: tax_invoice && tax_invoice.biz_no ? tax_invoice : null,
       });
-      // mode: folded(미결제 청구에 더함) · prorated(이번 기간 일할 별도) · separate(입금 확인 중 → 한 기간 별도) · next_bill(체험 — 다음 청구부터)
+      // mode: folded(미결제 청구에 더함) · prorated(이번 기간 일할 별도) · separate(입금 확인 중 → 한 기간 별도) · next_bill(도는 기간·미결제 청구 없음 — 다음 청구부터) · 체험 중은 addon_trial_blocked
       return successResponse(res, {
         received: true,
         addon_code,
@@ -751,7 +751,7 @@ router.post('/:businessId/addons/request', authenticateToken, checkBusinessAcces
       if (e.message === 'addon_not_available_for_plan') return errorResponse(res, 'addon_not_available_for_plan', 400);
       if (e.message === 'business_not_found') return errorResponse(res, 'business_not_found', 404);
       if (e.message === 'addon_request_in_progress') return errorResponse(res, 'addon_request_in_progress', 409);
-      if (e.message === 'billing_exempt') return errorResponse(res, 'billing_exempt', 400);
+      if (['billing_exempt', 'addon_trial_blocked'].includes(e.message)) return errorResponse(res, e.message, 400);
       throw e;
     }
   } catch (err) { next(err); }

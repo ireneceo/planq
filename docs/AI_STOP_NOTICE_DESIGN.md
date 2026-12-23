@@ -150,3 +150,8 @@ VERDICT: DESIGN-FIX — 초안의 방향은 맞고, 아래 번호대로 고치�
 
 ### 관련 파일
 /opt/planq/docs/AI_STOP_NOTICE_DESIGN.md · /opt/planq/dev-backend/services/{llm,providerCredit,aiBudget,platformNotify,addonBilling,plan,cue_orchestrator}.js · /opt/planq/dev-backend/routes/{internal,plan,notifications}.js · /opt/planq/q-note/services/{ai_usage,llm_service,deepgram_service,billing_client}.py · /opt/planq/q-note/routers/live.py · /opt/planq/dev-frontend/src/components/Common/LimitReachedDialog.tsx · /opt/planq/dev-frontend/src/pages/QNote/{QNotePage.tsx,useRecorderBinding.ts} · 새 파일: dev-backend/services/aiOutage.js, dev-backend/services/usageLimitNotice.js, 모델 2개(ai_outage_incidents, usage_limit_notices)
+
+## 4. Irene 결정 (2026-12-23 «권고대로» · D84)
+- A: 하던 녹음 30분 유예 — `q-note/services/quota_grace.py`. 위 §3 의 «기본값 0» 은 이것으로 바뀌었다.
+- B: 체험 중 추가 구매 거절 — `addonBilling.trialBlocksAddon`.
+- C(OpenAI 자동 충전)는 상황판 «직접 할 일» 카드.

@@ -65,7 +65,7 @@ const AddonSection: React.FC<Props> = ({ businessId, isOwner, onChanged }) => {
     if (!approveCode || !data) return;
     const item = data.catalog.find((x) => x.code === approveCode);
     setParams((p) => { const n = new URLSearchParams(p); n.delete('approve'); return n; }, { replace: true });
-    if (item && isOwner) void openConfirm(item);
+    if (item && isOwner && !data.trial_blocked) void openConfirm(item);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [approveCode, data]);
   // 2) 확인 → 신청
@@ -81,7 +81,7 @@ const AddonSection: React.FC<Props> = ({ businessId, isOwner, onChanged }) => {
         amount: money(r.charge_amount, r.currency), days: r.days_remaining ?? 0,
       };
       if (r.mode === 'folded') setResultMsg(t('addon.okFolded', { ...vars, defaultValue: '신청 완료 — 한도는 바로 적용됐습니다. 결제할 금액에 {{addon}}이 더해져 {{total}}이 됐습니다.' }) as string);
-      else if (r.mode === 'next_bill') setResultMsg(t('addon.okNextBill', { ...vars, defaultValue: '신청 완료 — 체험 중에는 무료이고, 첫 결제부터 {{addon}}이 포함됩니다.' }) as string);
+      else if (r.mode === 'next_bill') setResultMsg(t('addon.okNextBill', { ...vars, defaultValue: '신청 완료 — 다음 결제부터 {{addon}}이 포함됩니다.' }) as string);
       else if (r.mode === 'separate') setResultMsg(t('addon.okSeparate', { ...vars, defaultValue: '신청 완료 — 입금 확인 중인 청구와 별도로 {{amount}} 청구서가 발행됐습니다. 위쪽 «추가 구매 청구» 에서 입금 안내를 볼 수 있습니다.' }) as string);
       else setResultMsg(t('addon.okProrated', { ...vars, defaultValue: '신청 완료 — 이번 기간 {{days}}일분 {{amount}} 청구서가 발행됐습니다. 위쪽 «추가 구매 청구» 에서 입금 안내를 볼 수 있습니다. 다음 결제부터 {{addon}}이 포함됩니다.' }) as string);
       onChanged?.();
@@ -111,6 +111,7 @@ const AddonSection: React.FC<Props> = ({ businessId, isOwner, onChanged }) => {
         <Title>{t('addon.title', '추가 슬롯 (Add-on)')}</Title>
         <Desc>{t('addon.desc', '현재 플랜의 한도를 넘는 멤버·고객·Q Note 시간 등을 월 단위로 추가 구매할 수 있습니다.')}</Desc>
       </Head>
+      {data.trial_blocked && <TrialNote data-testid="addon-trial-blocked">{t('addon.trialBlocked')}</TrialNote>}
 
       {ownedFields.length > 0 && (
         <OwnedBox>
@@ -139,7 +140,7 @@ const AddonSection: React.FC<Props> = ({ businessId, isOwner, onChanged }) => {
                 {money(unit, cur)}
                 <PriceUnit>{t('addon.perMonth', '/ 월')}</PriceUnit>
               </CardPrice>
-              {isOwner && (
+              {isOwner && !data.trial_blocked && (
                 <BuyRow>
                   <QtyInput
                     type="number" min={1} max={100} value={q}
@@ -158,9 +159,9 @@ const AddonSection: React.FC<Props> = ({ businessId, isOwner, onChanged }) => {
 
       {resultMsg && <ResultMsg>{resultMsg}</ResultMsg>}
 
-      <FootNote>
+      {!data.trial_blocked && <FootNote>
         {t('addon.footNote', '신청하면 한도는 바로 늘어나고, 지금 낼 금액이 있으면 이 화면의 결제 안내에서 입금하시면 되며, 다음 결제부터는 플랜 요금에 함께 청구되고 해지하면 그다음 결제부터 빠집니다.')}
-      </FootNote>
+      </FootNote>}
 
       {confirm && (
         <ConfirmDialog
@@ -233,6 +234,7 @@ const ResultMsg = styled.div`
   font-size: 0.75rem; color: #0D9488; line-height: 1.5;
   padding-left: 4px;
 `;
+const TrialNote = styled.div`padding: 10px 14px; background: #FFFBEB; border: 1px solid #FDE68A; color: #92400E; border-radius: 8px; font-size: 0.8125rem; line-height: 1.5;`;
 const FootNote = styled.div`
   font-size: 0.6875rem; color: #94A3B8; line-height: 1.5;
   padding-top: 4px;

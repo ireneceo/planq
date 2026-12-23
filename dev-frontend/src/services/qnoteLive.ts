@@ -107,7 +107,8 @@ export type LiveEvent =
   // 서버가 본 «소리가 들어오는데 무음» — 조각은 오지만 처음 몇 초간 소리 크기가 바닥(2026-10-04 운영 세션 56: 40초 · 인식 0문장)
   | { type: 'warning'; code: string }
   // 이번 달 녹음 시간이 곧 끝난다 — 남은 실제 시간(초). 채널·언어 수만큼 빨리 닳는 것은 서버가 셈해 준다
-  | { type: 'quota_warning'; remaining_seconds: number }
+  | { type: 'quota_ok' }   // 예고·유예 뒤 한도가 풀렸다(다른 사람이 승인) — 안내를 걷는다
+  | { type: 'quota_warning'; remaining_seconds: number; grace?: boolean }   // grace = 한도는 다 썼고 하던 녹음만 이어 주는 중
   // 목소리 프로필로 화자에 이름이 붙었다(VOICE_PROFILE_DESIGN §3). merged_from 이 있으면 그 화자 행은 speaker_id 로 합쳐졌다
   | { type: 'speaker_named'; speaker_id: number; merged_from: number | null; deepgram_speaker_id: number;
       is_self: boolean; participant_name: string | null; name_source: 'voice_auto' };

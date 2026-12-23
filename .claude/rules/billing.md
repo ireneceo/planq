@@ -94,7 +94,7 @@ paths:
   새로 `addon_*` 를 쓰는 문을 만들면 같이 부른다. 첫 체크아웃(`createPendingSubscription`)도 같은 내역 함수로 만든다.
 - **얼었다** = `notify_paid_at`(입금했어요) 또는 `stripe_session_id`(카드 결제창, 트랜잭션 전 `releaseStripeSession` 이 만료 시도). 얼면 금액을 안 바꾼다.
 - **신청 청구 = A(지금 기간 일할) + B(다음 기간)** 독립: A 는 active 구독 기간이 돌 때만(연간 상한 12개월·구독 통화) · B 는 pending 에 접기 /
-  pending 없으면 다음 청구가 포함 / 얼었고 A 없으면 한 기간 전액 별도. **체험·유예엔 일할 없음 — 체험 중 애드온은 무료, 첫 결제부터 포함.**
+  pending 없으면 다음 청구가 포함 / 얼었고 A 없으면 한 기간 전액 별도. **유예엔 일할 없음. 체험 중에는 신청 자체를 거절한다**(`addon_trial_blocked` · D84 2026-12-23 — 옛 «체험 중 무료» 폐지. 체험 때 이미 늘려 둔 몫은 회수하지 않고 첫 결제부터 포함).
 - 잠금 순서 pay → biz(markPaymentPaid 와 같다). 금액이 바뀌면 커밋 뒤 새 금액 입금 안내(인증 메일만).
 - 화면: `/status.pending_payment.line_items` 로 카드에 내역 · 신청 문구는 `mode`(folded·prorated·separate·next_bill).
 - 옛 청구: `scripts/backfill-pending-addon-sync.js`(dry-run 기본, 배포 슬롯 `--apply`) — 유예·체험 중 애드온 일할 청구는 `folded_into_plan` 으로 닫는다.
@@ -157,6 +157,7 @@ paths:
 
 ## 한도에 걸린 AI 는 그 자리에서 승인하고 이어 쓴다 (2026-12-23 박제 · D83 · Fable 설계)
 
+- **체험 중 추가 구매 판정은 `addonBilling.trialBlocksAddon(biz)` 하나**(신청·승인·목록 `trial_blocked` 가 같이 쓴다). 체험 중에 플랜을 결제하면 active 가 되어 풀린다. 새 신청 문을 만들면 이 함수를 지난다.
 - 보일 버튼은 서버 `services/limitApproval.js` `state()` 만 정한다(승인 가능·무료·체험·면제·우리 장애). 화면은 공용 `components/Common/LimitApproveAction.tsx` 하나 — 새 한도 화면도 이것을 붙인다.
 - 승인은 확인창에서 본 quote 를 같이 보내고, 그사이 달라졌으면 409 `quote_changed`. 확인창 문장·금액은 `useAddonCopy` 한 벌(설정 «추가 슬롯» 과 같은 것). 메일 링크 `?approve=<묶음>` 은 확인창까지만 연다.
 - 연간 구독의 «월 N» 은 `quote.monthly_amount` 다 — `next_period_addon_amount` 는 1년치.

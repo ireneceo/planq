@@ -91,6 +91,11 @@ async function addonCurrencyContext(businessId) {
   return { currency, running, pendingPay };
 }
 
+// 체험 중에는 추가 구매를 받지 않는다 — 0원으로 한도만 늘어 결제 없이 원가가 나갔다(2026-12-23 Irene «권고대로» · D84, 11-15 «체험 중에는 무료» 를 바꿈).
+//   체험 비용 한도(plan.getEffectiveLimits)와 같은 술어 — 체험 중에 플랜을 결제하면 active 가 되어 풀린다.
+const trialBlocksAddon = (biz) => !!biz && biz.subscription_status === 'trialing';
+const trialBlockedError = () => { const e = new Error('addon_trial_blocked'); e.code = 'addon_trial_blocked'; return e; };
+
 // 신청 전 미리보기 — GET /addons 항목의 quote. 읽기만 한다(잠금·쓰기 없음).
 //   ★ 신청 직전에 열린 카드 결제창을 닫으므로(releaseStripeSession) 카드 결제창만 열린 청구는 «얼음» 이 풀려 folded 가 될 수 있다 —
 //     그래서 frozen 은 입금 통보(notify_paid_at)만 본다(신청 때 확실히 남는 얼음).
@@ -116,7 +121,7 @@ async function quoteAddon({ businessId, addonCode, quantity = 1, biz = null }) {
 //   A. 지금 유료 기간이 돌고 있으면 남은 기간 일할 결제(별도 kind='addon')
 //   B. 다음 기간분 — 미결제 플랜 청구가 있으면 그 금액에 더한다(pendingPlanSync). 없으면 다음 청구가 포함한다.
 //      그 청구가 이미 얼었고(입금 통보·Stripe) A 도 없으면 한 기간 전액을 별도 결제로.
-//   체험 중에는 무료(체험일 일할 폐지 — R6), 첫 결제부터 전액 포함.
+//   체험 중에는 거절(trialBlocksAddon — D84). 이미 체험 중에 늘려 둔 몫은 그대로이고 첫 결제부터 포함된다.
 //   ★ 두 번 눌림 방지 — 같은 워크스페이스·같은 묶음이 10초 안에 또 오면 거절(한도·청구가 두 벌 생긴다). 프로세스 하나(PM2 fork 1).
 const recentRequests = new Map();
 async function requestAddon(args) {
@@ -141,6 +146,7 @@ async function requestAddonOnce({ businessId, addonCode, quantity = 1, userId, t
   const addon = getSellableAddon(addonCode);   // 옛 묶음(cue_1000) 신청은 거절 — 해지·환불·입금 확인은 getAddon 으로 옛 것도 읽는다
   if (!addon) throw new Error('invalid_addon_code');
   const qty = Math.max(1, Math.min(100, Number(quantity) || 1));
+  if (trialBlocksAddon(await Business.findByPk(businessId, { attributes: ['id', 'subscription_status'] }))) throw trialBlockedError();   // 카드 결제창을 닫기 전에
   const sync = require('./pendingPlanSync');
   await sync.releaseStripeSession(businessId);   // 트랜잭션 전에 — 열린 카드 결제창을 닫아야 금액을 바꿀 수 있다
 
@@ -154,6 +160,7 @@ async function requestAddonOnce({ businessId, addonCode, quantity = 1, userId, t
     biz = await Business.findByPk(businessId, { transaction: t, lock: t.LOCK.UPDATE });
     if (!biz) throw new Error('business_not_found');
     if (!addon.available_in.includes(biz.plan)) throw new Error('addon_not_available_for_plan');
+    if (trialBlocksAddon(biz)) throw trialBlockedError();
 
     const now = new Date();
     const running = await runningPaidPeriod(businessId, t, now);
@@ -407,7 +414,7 @@ async function safeSendInstructionEmail({ biz, payment, addon, quantity, daysRem
   }
 }
 
-module.exports = {
+module.exports = { trialBlocksAddon,
   addonCurrencyContext,
   quoteAddon,
   decideAddonCharge,

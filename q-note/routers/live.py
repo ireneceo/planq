@@ -20,6 +20,7 @@ from services.billing_client import (
 )
 from services.database import DB_PATH, connect as db_connect
 from services import live_registry as reg
+from services import quota_grace
 from services.llm_service import (
   translate_and_detect_question, detect_question_fast, guard_core_question, is_incomplete_question,
   _DEMONSTRATIVE_RE, translate_interim, AIUnavailable,
@@ -607,6 +608,11 @@ MAX_LIVE_SESSION_SECONDS = 4 * 60 * 60  # 4시간 — 최장 워크샵 커버, �
 _active_live_streams: dict[int, int] = {}
 
 
+def _is_customer_limit(q) -> bool:
+  """고객 월 한도로 막힌 답인가 — 우리 쪽 추정 잔액(platform_credit_exhausted)·미도달(None)은 아니다."""
+  return q is not None and q.get('ok') is False and q.get('reason') != 'platform_credit_exhausted'
+
+
 @router.websocket('/ws/live')
 async def websocket_live(websocket: WebSocket, session_id: int = Query(...), lock_token: str | None = Query(None)):
   """
@@ -809,7 +815,9 @@ async def websocket_live(websocket: WebSocket, session_id: int = Query(...), loc
         pass
       return
     _quota = await check_quota(session_business_id, seconds=1)
-    if _quota is not None and _quota.get('ok') is False:
+    _over = _quota is not None and _quota.get('ok') is False
+    # 유예 중이던 녹음이 잠깐 끊겼다 다시 이어진 것은 받는다(새 녹음은 막는다) — 끝나는 시각은 그대로
+    if _over and not (_is_customer_limit(_quota) and quota_grace.left(session_id) > 0):
       # 사유가 다르면 안내도 달라야 한다 — "우리 플랜 한도 초과"와 "플랫폼 크레딧 소진"은
       #   사용자가 할 수 있는 일이 정반대다(전자는 플랜 조정, 후자는 기다리는 것뿐).
       #   프론트는 message 로 문구를 고르므로 message 자체를 갈라 보낸다.
@@ -1338,7 +1346,6 @@ async def websocket_live(websocket: WebSocket, session_id: int = Query(...), loc
   flushed_bytes = 0
   last_flush_time = last_log_time
   flush_fail_streak = 0
-  should_stop = False
   FLUSH_INTERVAL_SEC = 300.0  # 5분
   # ★ 2026-12-08 (Fable U1) 잠금 심박은 서버가 한다 — 소리를 받는 동안 5초마다. 화면 심박 타이머·«되찾기» 는 없앴다.
   #   갱신이 0행이면(잠금이 다른 토큰으로 바뀜 = 다른 기기로 옮겨짐) 이 연결을 4009 로 끝낸다.
@@ -1359,15 +1366,43 @@ async def websocket_live(websocket: WebSocket, session_id: int = Query(...), loc
     except Exception as _e:
       logger.warning(f'session={session_id} lock beat failed: {_e}')
 
+  quota_warned = False
+
+  async def _quota_ok():
+    """예고·유예를 띄운 뒤 다른 사람이 승인해 풀렸다 — 화면의 «곧 멈춰요» 를 걷는다(한 번만)."""
+    nonlocal quota_warned
+    if not quota_warned:
+      return
+    quota_warned = False
+    try:
+      await websocket.send_json({'type': 'quota_ok'})
+    except Exception:
+      pass
+
   async def _warn_quota(q) -> bool:
     """남은 시간이 15분 아래면 화면에 «N분 뒤 AI 받아쓰기가 멈춰요» — 갑자기 꺼지지 않게(2026-12-23 Irene). 경고 구간이면 True."""
+    nonlocal quota_warned
+    if _is_customer_limit(q):
+      quota_warned = True
+      # 다 썼지만 하던 녹음은 30분 이어 준다 — 끝나는 시각에 아래 루프가 멈춘다
+      try:
+        await websocket.send_json({'type': 'quota_warning', 'grace': True, 'remaining_seconds': int(quota_grace.begin(session_id))})
+      except Exception:
+        pass
+      return True
+    if q is not None and q.get('ok'):
+      quota_grace.clear(session_id)   # 승인·새 달로 풀렸다
     left = (q or {}).get('remaining_seconds')
     if left is None:
+      if q is not None and q.get('ok'):
+        await _quota_ok()   # 한도 없는 플랜으로 바뀜
       return False
     # 한도는 채널·언어 수만큼 빨리 닳는다 — 사람에게는 실제 시계로 말한다
     wall = float(left) / billed_seconds(BYTES_PER_SEC_PER_CHANNEL * (2 if is_multichannel else 1), is_multichannel, stream_count)
     if wall > 900:
+      await _quota_ok()
       return False
+    quota_warned = True
     try:
       await websocket.send_json({'type': 'quota_warning', 'remaining_seconds': int(wall)})
     except Exception:
@@ -1376,8 +1411,8 @@ async def websocket_live(websocket: WebSocket, session_id: int = Query(...), loc
 
   async def _do_flush(seq: int, delta_bytes: int, secs: int):
     """usage 세그먼트 기록(비차단). 성공 시에만 flushed_bytes/seq 전진 → 실패 시 다음 flush 가
-       같은 seq 로 더 큰 delta 재전송(멱등키가 중복 흡수, 유실 0). 성공 후 한도 재검사 graceful stop."""
-    nonlocal flushed_bytes, segment_seq, flush_fail_streak, should_stop, FLUSH_INTERVAL_SEC
+       같은 seq 로 더 큰 delta 재전송(멱등키가 중복 흡수, 유실 0). 성공 후 한도 재검사 → 넘었으면 유예 시작."""
+    nonlocal flushed_bytes, segment_seq, flush_fail_streak, FLUSH_INTERVAL_SEC
     okf = await record_usage(stream_id, seq, session_id, session_business_id, user['user_id'], secs, is_multichannel,
                              stream_count, int(round(stt_seconds(delta_bytes, is_multichannel, stream_count))))
     if okf:
@@ -1385,11 +1420,9 @@ async def websocket_live(websocket: WebSocket, session_id: int = Query(...), loc
       segment_seq = seq + 1
       flush_fail_streak = 0
       q = await check_quota(session_business_id, seconds=1)
-      # ★ 고객 한도일 때만 멈춘다. 우리 쪽 추정 잔액(platform_credit_exhausted)으로 도는 녹음을 끊고 «한도 초과» 라고
+      # ★ 고객 한도일 때만 유예·멈춤으로 간다(_is_customer_limit). 우리 쪽 추정 잔액(platform_credit_exhausted)으로 도는 녹음을 끊고 «한도 초과» 라고
       #   말하면 우리 문제를 고객에게 결제하라는 셈이다 — 진짜 소진이면 Deepgram 이 직접 거절한다(2026-12-23 Fable).
-      if q is not None and q.get('ok') is False and q.get('reason') != 'platform_credit_exhausted':
-        should_stop = True
-      elif await _warn_quota(q):
+      if await _warn_quota(q):
         FLUSH_INTERVAL_SEC = 60.0   # 끝이 가까우면 1분마다 — 남은 시간이 맞고, 넘겨 쓰는 몫이 1분을 안 넘는다
     else:
       flush_fail_streak += 1
@@ -1591,8 +1624,12 @@ async def websocket_live(websocket: WebSocket, session_id: int = Query(...), loc
     if await _warn_quota(_quota):
       FLUSH_INTERVAL_SEC = 60.0
     while True:
-      # 비용폭탄 C1 — 세션 도중 월 한도 초과(flush 재검사에서 감지) 시 graceful stop.
-      if should_stop:
+      # 비용폭탄 C1 — 월 한도를 넘긴 뒤 유예 30분이 끝났다. 마지막 1분 사이 승인됐을 수 있어 한 번 더 묻는다.
+      if quota_grace.active(session_id) and quota_grace.left(session_id) <= 0:
+        _q = await check_quota(session_business_id, seconds=1)
+        if _q is not None and _q.get('ok'):
+          await _warn_quota(_q)   # 유예를 지우고 화면의 안내도 걷는다
+          continue
         try:
           await websocket.send_json({'type': 'error', 'message': 'qnote_quota_exceeded'})
           # 번호 없이 끊으면 화면이 «연결이 끊겨 녹음이 멈췄어요» 로 덮어쓴다 — 한도로 멈춘 것을 말해야 한다(2026-12-23)
