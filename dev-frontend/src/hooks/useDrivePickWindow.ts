@@ -115,7 +115,7 @@ export function useDrivePickWindow() {
           const v = (await r.json())?.data as View;
           if (v.status === 'picked') finish(v);
           else if (v.status === 'canceled') finish(null);
-          else if (v.status === 'failed') { if (v.reason === 'nothing_picked') finish(null); else finish(null, 'pick_failed'); }
+          else if (v.status === 'failed') finish(null, v.reason === 'nothing_picked' ? 'pick_nothing' : 'pick_failed');
           else if (v.status === 'pending_claim') {
             codeSince = codeSince || Date.now();
             if (!app || Date.now() - codeSince >= CODE_GRACE_MS) setPhase('code');

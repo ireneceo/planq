@@ -44,6 +44,8 @@ router.get('/callback/gdrive', async (req, res) => {
   const pickId = drivePick.parseState(req.query.state);
   if (pickId) {
     const out = await drivePick.handleCallback(pickId, req.query, req.cookies);
+    // 구글이 무엇을 돌려줬는지 — 이름만(값에는 code·파일 id 가 있다)
+    if (out.result === 'failed') console.warn('[drive/pick] failed:', out.reason, 'keys=', Object.keys(req.query).filter((k) => /^[a-z_]{1,30}$/.test(k)).join(','));
     if (out.result === 'picked' || out.result === 'pending_claim') {
       const s = out.session;
       logAudit(req, { action: 'drive_pick_selected', targetType: 'external_connection', userId: s.userId, businessId: s.businessId,

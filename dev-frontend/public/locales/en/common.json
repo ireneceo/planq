@@ -1047,7 +1047,8 @@
       "pickPopupBlocked": "Your browser blocked the new window. Allow pop-ups and try again.",
       "pickInApp": "Google blocks sign-in inside browsers built into apps like KakaoTalk or Instagram. Open this page in Safari or Chrome.",
       "pickOtherProject": "This isn't the Google account connected as Company Drive, so the file can't go into a project. Choose with the connected account, or download the file and upload it.",
-      "pickOtherNote": "You chose from a different Google account ({{email}}) than Company Drive, so the file is visible only to you in Files."
+      "pickOtherNote": "You chose from a different Google account ({{email}}) than Company Drive, so the file is visible only to you in Files.",
+      "pickNothing": "No files came back from the Google window. Tap again and choose a file."
     },
     "typeFolder": "Folder",
     "folderCount": "{{count}}",

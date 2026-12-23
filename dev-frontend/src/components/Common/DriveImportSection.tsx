@@ -221,6 +221,7 @@ const DriveImportSection: React.FC<Props> = ({
       if (code === 'drive_not_connected') setConnected(false);
       else setError(t(code === 'pick_in_app_browser' ? 'attach.drive.pickInApp'
         : code === 'pick_popup_blocked' ? 'attach.drive.pickPopupBlocked'
+          : code === 'pick_nothing' ? 'attach.drive.pickNothing'
           : code === 'pick_expired' ? 'attach.drive.pickExpired' : 'attach.drive.pickerFailed') as string);
     } finally { setPicking(false); }
   };
