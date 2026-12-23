@@ -32,6 +32,11 @@ const ERR_KEYS: Record<string, string> = {
   ai_budget_blocked: 'page.noteAsk.errBudget',
   rate_limited: 'page.noteAsk.errRate',
   rate_limited_daily: 'page.noteAsk.errRate',
+  // AI 쪽이 멈춤(잔액 0·장애) — 앞단이 본문을 바꾸거나 노트 서버가 다시 켜지는 중이면 상태 번호만 온다
+  ai_unavailable: 'page.noteAsk.errUnavailable',
+  'HTTP 502': 'page.noteAsk.errUnavailable',
+  'HTTP 503': 'page.noteAsk.errUnavailable',
+  'HTTP 504': 'page.noteAsk.errUnavailable',
 };
 
 const NoteAskDock: React.FC<Props> = ({ sessionId, isOwner, inProgress, listenRole, onSaySubmit, sayBusy, resolveJump }) => {

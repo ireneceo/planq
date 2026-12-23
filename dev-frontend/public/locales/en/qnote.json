@@ -344,6 +344,7 @@
       "errBudget": "Today's AI usage limit has been reached.",
       "errRate": "Too many questions. Please wait a moment and ask again.",
       "errGeneric": "Couldn't create an answer.",
+      "errUnavailable": "The AI service is unavailable right now, so we couldn't answer. Please try again shortly.",
       "dismiss": "Close",
       "modeSayListen": "Find in materials"
     }

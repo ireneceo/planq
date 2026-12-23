@@ -344,6 +344,7 @@
       "errBudget": "오늘 AI 사용 한도에 닿았어요.",
       "errRate": "질문이 너무 잦아요. 잠시 후 다시 물어보세요.",
       "errGeneric": "답을 만들지 못했어요.",
+      "errUnavailable": "AI 서비스를 잠시 쓸 수 없어 답하지 못했어요. 잠시 뒤 다시 시도해 주세요.",
       "dismiss": "닫기",
       "modeSayListen": "자료에서 답 찾기"
     }
