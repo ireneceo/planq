@@ -119,6 +119,43 @@ def register(session_id: int, ws, token: str | None, user_id: int, device_kind=N
                          'platform': platform, 'started_at': started_at})
 
 
+# ── 녹음 중 설정 다시 읽기 (2026-12-23 Irene «녹음할때 중간에 설정 바꾸면 적용이 안되는데») ─────
+#   신호를 녹음하는 창이 보내면 **다른 기기·다른 창에서 바꾼 설정은 영영 안 닿았다**. 저장한 라우트가 여기로 알린다.
+_reload_tasks: dict[int, asyncio.Task] = {}
+
+
+def set_reload(session_id: int, ws, fn):
+  """이 노트의 녹음 스트림이 «설정 다시 읽기» 함수를 건다(register 뒤)."""
+  cur = recorders.get(session_id)
+  if cur and cur['ws'] is ws:
+    cur['reload'] = fn
+
+
+def request_reload(session_id: int, delay: float = 0.3):
+  """녹음 중이면 잠시 뒤 설정을 다시 읽힌다. 이어서 또 오면 앞의 것을 미룬다(어휘는 한 단어씩 저장된다).
+  부를 때가 아니라 **읽을 때의** 스트림에 건다 — 그 사이 새 연결로 바뀌었으면 그쪽이 자기 설정과 견준다."""
+  if session_id not in recorders:
+    return
+  old = _reload_tasks.pop(session_id, None)
+  if old:
+    old.cancel()
+
+  async def _run():
+    await asyncio.sleep(delay)
+    # 읽기 시작하면 미루기 대상에서 뺀다 — 읽는 도중에 취소되지 않게
+    if _reload_tasks.get(session_id) is task:
+      _reload_tasks.pop(session_id, None)
+    fn = (recorders.get(session_id) or {}).get('reload')
+    if fn:
+      try:
+        await fn()
+      except Exception as e:
+        logger.warning(f'session={session_id} settings reload failed: {e}')
+
+  task = asyncio.create_task(_run())
+  _reload_tasks[session_id] = task
+
+
 def unregister(session_id: int, ws) -> bool:
   """내가 지금 이 노트의 주인이면 빼고 True. 옮겨져(evict) 이미 다른 스트림이 주인이면 False — 그땐 잠금도 건드리지 않는다."""
   if _evicted.pop(id(ws), None) is not None:

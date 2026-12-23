@@ -57,7 +57,8 @@ interface Props {
   // 편집을 녹음 중(또는 멈춤)에 열었다 — 언어·어휘는 다시 시작해야 먹는다는 것을 미리 알린다(2026-12-08)
   recordingActive?: boolean;
   onClose: () => void;
-  onStart: (config: StartConfig) => void;
+  /** 편집 저장은 Promise — 실패(던짐)면 창을 닫지 않고 창 안에서 말한다 */
+  onStart: (config: StartConfig) => void | Promise<void>;
 }
 
 export interface Participant {
@@ -194,6 +195,8 @@ const StartMeetingModal = ({ open, userLanguage, editMode, initialConfig, editin
   const [urls, setUrls] = useState<string[]>([]);
   const [urlInput, setUrlInput] = useState('');
   const [fileError, setFileError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -777,7 +780,7 @@ const StartMeetingModal = ({ open, userLanguage, editMode, initialConfig, editin
     };
   })();
 
-  const handleStart = () => {
+  const handleStart = async () => {
     // 입력 중인 참여자 이름이 "+ 추가" 없이 남아있으면 자동으로 포함.
     // 사용자가 한 명만 입력하고 엔터/버튼 없이 바로 "회의 시작"을 눌러도 저장되도록.
     const pendingName = pName.trim();
@@ -801,7 +804,7 @@ const StartMeetingModal = ({ open, userLanguage, editMode, initialConfig, editin
     try { localStorage.removeItem(DRAFT_KEY); } catch { /* ignore */ }
     hasDraftRef.current = false;
 
-    onStart({
+    const config: StartConfig = {
       title: title.trim() || t('startModal.defaultTitle'),
       brief: brief.trim(),
       participants: finalParticipants,
@@ -821,7 +824,10 @@ const StartMeetingModal = ({ open, userLanguage, editMode, initialConfig, editin
       meetingAnswerLength,
       purpose,
       myRole,
-    });
+    };
+    if (!editMode) { void onStart(config); return; }
+    setSaving(true); setSaveError(null);
+    try { await onStart(config); } catch (err) { setSaveError(mapApiError(err, tErr)); } finally { setSaving(false); }
   };
 
   return (
@@ -873,7 +879,9 @@ const StartMeetingModal = ({ open, userLanguage, editMode, initialConfig, editin
           )}
           {editMode && recordingActive && (
             <EditModeBanner data-testid="qnote-edit-recording-hint">
-              {t('startModal.editRecordingHint', '녹음 중이에요 — 받아쓰기 언어·어휘를 바꾸면 녹음이 잠시 멈추고, [녹음 이어하기]를 누르면 새 설정으로 녹음돼요. 번역·회의 목적·참석자는 바로 적용돼요.')}
+              {captureMode === 'microphone'
+                ? t('startModal.editRecordingHintMic', '녹음 중이에요 — 저장하면 바꾼 설정이 바로 적용되고 녹음은 이어져요. 언어·어휘를 바꾸면 1~2초쯤 끊길 수 있어요.')
+                : t('startModal.editRecordingHint', '녹음 중이에요 — 받아쓰기 언어·어휘를 바꾸면 녹음이 잠시 멈추고, [녹음 이어하기]를 누르면 새 설정으로 녹음돼요. 번역·회의 목적·참석자는 바로 적용돼요.')}
             </EditModeBanner>
           )}
           <Field>
@@ -1511,10 +1519,11 @@ const StartMeetingModal = ({ open, userLanguage, editMode, initialConfig, editin
           )}
         </Body>
 
+        {saveError && <SaveErrorSlot role="alert"><ErrorBanner>{saveError}</ErrorBanner></SaveErrorSlot>}
         <Footer>
           <FooterNote>{t('startModal.footerNote')}</FooterNote>
           <SecondaryBtn onClick={onClose}>{t('startModal.cancel')}</SecondaryBtn>
-          <PrimaryBtn onClick={handleStart} disabled={!canStart}>
+          <PrimaryBtn onClick={() => { void handleStart(); }} disabled={!canStart || saving}>
             {editMode ? t('startModal.saveBtn', '저장') : t('startModal.start')}
           </PrimaryBtn>
         </Footer>
@@ -2270,6 +2279,7 @@ const UrlStatus = styled.span`
   border-radius: 10px;
 `;
 
+const SaveErrorSlot = styled.div`padding: 0 24px;`;
 const ErrorBanner = styled.div`
   padding: 10px 12px;
   background: #fff1f2;

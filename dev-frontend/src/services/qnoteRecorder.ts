@@ -31,6 +31,8 @@ type Listener = (ev: LiveEvent) => void;
 
 const GUARD_KEY = 'qnote-engine';
 const RETRY_DELAYS = [1000, 3000, 8000];
+/** 설정 때문에 갈아 끼울 때 — 옛 연결의 정리(남은 문장 저장·잠금 반납)를 잠깐 기다린다 */
+const SETTINGS_SWAP_DELAY = 300;
 const RESUME_WINDOW_MS = 30 * 60 * 1000;
 /** 이 코드로 닫히면 다시 잇지 않는다 — 서버가 거절했거나(한도·멤버·권한·없음) 다른 기기로 옮겨졌다 */
 const FATAL_CODES = new Set([4009, 4029, 4030, 4032, 4031, 4003, 4004]);
@@ -48,6 +50,8 @@ let droppedAt = 0;
 let attempts = 0;
 let retryTimer: number | null = null;
 let waitingVisible = false;
+/** 끊긴 게 아니라 설정을 바꿔 연결을 갈아 끼우는 중 — 화면 문구가 달라진다 */
+let settingsSwap = false;
 // 화면 켜 두기
 let wakeLock: { release: () => Promise<void> } | null = null;
 
@@ -164,6 +168,7 @@ function teardown(opts: { release: boolean }) {
   }
   token = null;
   state = null;
+  settingsSwap = false;
   fatalSeen = false;
   dropWake();
   syncGuard();
@@ -204,10 +209,7 @@ function onClosed(code?: number) {
     return;
   }
   // 예기치 않은 끊김(화면 꺼짐·망 끊김·서버 재시작) — 다시 잇기. 서버는 연결 종료로 잠금을 이미 반납했다.
-  const l = live; live = null;
-  try { l?.stop(); } catch { /* noop */ }
-  if (token) rememberLockToken(sid, null);
-  token = null;
+  dropLive(sid);
   if (state.captureMode === 'web_conference') {
     // 화면 공유는 사용자가 다시 골라야 한다 — 자동으로 못 잇는다
     const gap = 0;
@@ -215,12 +217,36 @@ function onClosed(code?: number) {
     emitFor(sid, { type: 'recorder_needs_tap', gapSec: gap, code });
     return;
   }
+  beginReconnect(false);
+}
+
+/** 지금 연결만 놓는다(녹음 상태는 유지) — 서버가 연결 종료로 잠금을 반납하고, 말하던 문장을 저장한다 */
+function dropLive(sid: number) {
+  const l = live; live = null;
+  try { l?.stop(); } catch { /* noop */ }
+  if (token) rememberLockToken(sid, null);
+  token = null;
+}
+
+function beginReconnect(forSettings: boolean) {
+  if (!state) return;
+  settingsSwap = forSettings;
   state = { ...state, status: 'reconnecting' };
   droppedAt = Date.now();
   attempts = 0;
   notify();
-  emit({ type: 'recorder_reconnecting', attempt: 0 });
-  scheduleRetry();
+  emit({ type: 'recorder_reconnecting', attempt: 0, settings: forSettings });
+  scheduleRetry(forSettings ? SETTINGS_SWAP_DELAY : undefined);
+}
+
+/** 받아쓰기 언어·어휘가 바뀌었다 — 마이크 녹음이면 연결을 갈아 끼워 바로 이어 녹음한다(새 연결이 DB 에서 새 설정을 읽는다).
+ *  false = 자동으로 못 잇는다(온라인 회의는 탭 공유를 다시 골라야 한다) → 화면이 멈추고 안내한다. */
+export function restartForSettings(): boolean {
+  if (!state || state.captureMode !== 'microphone') return false;
+  if (state.status === 'reconnecting') return true;   // 이미 새로 잇는 중 — 그 연결이 새 설정을 읽는다
+  dropLive(state.sessionId);
+  beginReconnect(true);
+  return true;
 }
 
 function giveUp(code?: number) {
@@ -231,14 +257,14 @@ function giveUp(code?: number) {
   emitFor(sid, { type: 'recorder_needs_tap', gapSec, code });
 }
 
-function scheduleRetry() {
+function scheduleRetry(firstDelay?: number) {
   if (!state || state.status !== 'reconnecting') return;
   clearRetry();
   if (Date.now() - droppedAt > RESUME_WINDOW_MS) { giveUp(); return; }
   if (attempts >= RETRY_DELAYS.length) { giveUp(); return; }
   // ★ 숨은 화면에서는 절대 다시 열지 않는다(과금 연결을 사용자가 못 보는 곳에서 열지 않는다) — 보이면 그때
   if (document.visibilityState !== 'visible') { waitingVisible = true; return; }
-  retryTimer = window.setTimeout(() => { void tryResume(); }, RETRY_DELAYS[attempts]);
+  retryTimer = window.setTimeout(() => { void tryResume(); }, firstDelay ?? RETRY_DELAYS[attempts]);
 }
 
 async function tryResume() {
@@ -248,7 +274,7 @@ async function tryResume() {
   if (Date.now() - droppedAt > RESUME_WINDOW_MS) { giveUp(); return; }
   attempts += 1;
   const { sessionId, captureMode } = state;
-  emit({ type: 'recorder_reconnecting', attempt: attempts });
+  emit({ type: 'recorder_reconnecting', attempt: attempts, settings: settingsSwap });
   const tok = newToken();
   try {
     await acquireRecorderLock(sessionId, tok, true);
@@ -279,7 +305,8 @@ async function tryResume() {
   state = { ...state, status: 'recording' };
   void holdWake();
   notify();
-  emit({ type: 'recorder_resumed', gapSec });
+  emit({ type: 'recorder_resumed', gapSec, settings: settingsSwap });
+  settingsSwap = false;
 }
 
 // ── 시작·멈춤 ──────────────────────────────────────────────────

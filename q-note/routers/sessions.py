@@ -1105,6 +1105,10 @@ def _validate_extension(filename: str) -> str:
   return ext
 
 
+# 녹음 중인 연결이 들고 있는 설정(live.py _reload_settings 가 다시 읽는 것) — 답변 언어·스타일은 답할 때마다 DB 를 읽어 필요 없다
+_LIVE_SETTING_FIELDS = ('meeting_languages', 'translate_enabled', 'translation_language', 'brief', 'participants', 'pasted_context')
+
+
 def _build_field_updates(body: UpdateSessionRequest):
   """Return (fields, values) for dynamic UPDATE."""
   fields, values = [], []
@@ -1782,6 +1786,11 @@ async def update_session(
         values
       )
       await db.commit()
+      # 녹음 중이면 녹음하는 기기에 알린다 — 이 저장이 다른 기기·다른 창에서 왔어도(2026-12-23)
+      if any(getattr(body, f) is not None for f in _LIVE_SETTING_FIELDS):
+        _reg.request_reload(session_id)
+      elif body.keywords is not None:
+        _reg.request_reload(session_id, 2.5)   # 어휘는 한 단어씩 저장된다 — 단어마다 다시 잇지 않게 모은다
 
     cursor = await db.execute('SELECT * FROM sessions WHERE id = ?', (session_id,))
     result = _deserialize_session(await cursor.fetchone())
@@ -2712,6 +2721,7 @@ async def refresh_vocabulary_endpoint(
 
   from services.answer_service import refresh_session_vocabulary
   total = await refresh_session_vocabulary(session_id, merge=True)
+  _reg.request_reload(session_id, 2.5)
 
   # 갱신된 keywords 조회해서 반환
   async with db_connect() as db:

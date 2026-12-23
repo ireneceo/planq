@@ -315,6 +315,8 @@
     "loadMore": "Load more",
     "loadingMore": "Loading…",
     "notices": {
+      "settingsApplying": "Applying your new settings…",
+      "settingsApplied": "Recording continues with the new settings.",
       "settingsRestart": "Transcription language or vocabulary changed, so recording is paused. Press [Resume recording] to continue with the new settings."
     },
     "myRole": {
@@ -587,6 +589,7 @@
     },
     "footerNote": "You can change settings even while recording",
     "editRecordingHint": "Recording is on — if you change the transcription language or vocabulary, recording pauses and [Resume recording] continues with the new settings. Translation, purpose and participants apply right away.",
+    "editRecordingHintMic": "Recording is on — saving applies your changes right away and recording continues. Changing the language or vocabulary may cause a 1–2 second gap.",
     "myRole": {
       "label": "My role",
       "answer": "I answer",

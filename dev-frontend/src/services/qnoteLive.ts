@@ -94,8 +94,8 @@ export type LiveEvent =
   | { type: 'utterance_end' }
   | { type: 'closed'; code?: number }
   // 녹음 엔진(services/qnoteRecorder)이 만드는 사건 — 끊겨서 다시 잇는 중 / 다시 이어짐 / 다른 기기로 옮겨짐 / 이어 녹음하려면 눌러야 함
-  | { type: 'recorder_reconnecting'; attempt: number }
-  | { type: 'recorder_resumed'; gapSec: number }
+  | { type: 'recorder_reconnecting'; attempt: number; settings?: boolean }   // settings = 끊긴 게 아니라 바꾼 설정을 먹이는 중
+  | { type: 'recorder_resumed'; gapSec: number; settings?: boolean }
   | { type: 'recorder_moved' }
   | { type: 'recorder_needs_tap'; gapSec: number; code?: number }
   // 보는 기기(/ws/watch) — 지금 녹음 중인 기기

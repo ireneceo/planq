@@ -61,6 +61,7 @@ import {
 import type { QNoteSession, QNoteUtterance, QNoteSpeaker, SpeakerCandidate } from '../../services/qnote';
 import { startRecorder, stopRecorder, getRecorderState, reloadRecorderSettings, isRecorderLive, recallLockToken } from '../../services/qnoteRecorder';
 import { useRecorderBinding, recorderStopText, shouldShowPhoneTip } from './useRecorderBinding';
+import { useSettingsRestart } from './useSettingsRestart';
 import RecorderLockBar from './RecorderLockBar';
 import type { LiveEvent } from '../../services/qnoteLive';
 import { mapApiError } from '../../utils/apiError';
@@ -673,9 +674,7 @@ const QNotePage = ({ scope, onRecordingChange, onDetailOpenChange, windowMode = 
   const [quotaLeft, setQuotaLeft] = useState<QuotaLeft>(null);
   const [gapReason, setGapReason] = useState<'ai_unavailable' | null>(null);
   const [liveNotice, setLiveNotice] = useState<string | null>(null);
-  // 녹음 중 바꾼 설정 중 «다시 시작해야 먹는 것»(받아쓰기 언어·어휘)이 있다 — 잠시 멈추고 [녹음 이어하기] 를 안내한다(2026-12-08).
-  //   자동으로 바로 이어하지 않는다: 온라인 회의는 탭 공유 창이 사용자 클릭을 요구하고, 저장 뒤 비동기라 클릭 권한이 없다.
-  const [settingsRestart, setSettingsRestart] = useState(false);
+  const requestRestartRef = useRef<() => void>(() => {});   // 녹음 사건 처리(위)에서 아래의 useSettingsRestart 를 부른다
   const [editingTitle, setEditingTitle] = useState(false);
 
   // 회의 제목 인라인 수정 + 자동저장
@@ -1348,7 +1347,7 @@ const QNotePage = ({ scope, onRecordingChange, onDetailOpenChange, windowMode = 
     if (ev.type === 'quota_ok') { setQuotaLeft(null); return; }
     if (ev.type === 'quota_warning') { setQuotaLeft({ seconds: Math.max(1, ev.remaining_seconds), grace: ev.grace }); return; }
     if (ev.type === 'settings_reloaded') {
-      if (ev.needs_restart) setSettingsRestart(true);
+      if (ev.needs_restart) requestRestartRef.current();
       return;
     }
     if (ev.type === 'no_audio') {
@@ -1366,9 +1365,15 @@ const QNotePage = ({ scope, onRecordingChange, onDetailOpenChange, windowMode = 
       setPhase((p) => (p === 'recording' ? 'paused' : p));
       return;
     }
+    if (ev.type === 'recorder_reconnecting' && ev.settings) {
+      if (ev.attempt === 0) { clearInterim(); flushPending(); }   // 말하던 문장은 여기까지 — 서버도 옛 연결을 닫으며 저장한다
+      setLiveNotice(t('page.notices.settingsApplying', '바꾼 설정을 적용하는 중이에요…') as string);
+      return;
+    }
     if (ev.type === 'recorder_reconnecting') { setLiveError(t('page.errors.recorderReconnecting', '연결이 끊겨 다시 잇는 중이에요…') as string); return; }
     if (ev.type === 'recorder_resumed') {
       setLiveError(null);
+      if (ev.settings) setLiveNotice(t('page.notices.settingsApplied', '바꾼 설정으로 이어서 녹음하고 있어요.') as string);
       if (ev.gapSec >= 5) setLiveNotice(t('page.errors.recorderResumed', { defaultValue: '다시 이어서 녹음해요 — {{sec}}초 동안은 녹음되지 않았어요.', sec: ev.gapSec }) as string);
       return;
     }
@@ -1459,22 +1464,9 @@ const QNotePage = ({ scope, onRecordingChange, onDetailOpenChange, windowMode = 
     setPhase('paused');
   };
 
-  // 설정이 바뀌어 다시 시작해야 하면: 녹음 중이면 잠시 멈춘다(옛 설정으로 계속 받아쓰는 것이 문제 그 자체다).
-  //   이어하기로 다시 «녹음 중» 이 되면 안내를 내린다 — 새 연결은 DB 에서 새 설정을 읽는다.
-  const pauseRecordingRef = useRef(pauseRecording);
-  pauseRecordingRef.current = pauseRecording;
-  const restartPausedRef = useRef(false);
-  useEffect(() => {
-    if (!settingsRestart) { restartPausedRef.current = false; return; }
-    if (phase === 'recording' && !restartPausedRef.current) {
-      restartPausedRef.current = true;
-      void pauseRecordingRef.current();
-      return;
-    }
-    if (phase === 'recording' && restartPausedRef.current) { setSettingsRestart(false); return; }
-    if (phase === 'paused') { restartPausedRef.current = true; return; }   // 이미 멈춰 있다 — 이어하면 새 연결이 새 설정을 읽는다
-    setSettingsRestart(false);
-  }, [settingsRestart, phase]);
+  // 받아쓰기 언어·어휘가 바뀌면 녹음에 먹인다 — 마이크는 바로 이어서, 온라인 회의는 멈추고 안내(useSettingsRestart)
+  const { settingsRestart, requestSettingsRestart } = useSettingsRestart({ phase, settingsOpen: showStartModal && editingSession, pause: () => { void pauseRecording(); } });
+  requestRestartRef.current = requestSettingsRestart;
 
   // ── 회의 종료 ─────────────────────────────────────────
   // 종료 후 곧바로 [상담 저장] 을 열지 여부. 종료는 비동기 갱신이 뒤따르지만
@@ -1601,32 +1593,33 @@ const QNotePage = ({ scope, onRecordingChange, onDetailOpenChange, windowMode = 
     if (!activeSession) return;
     // 서버가 옛 버전이라 settings_reloaded 가 안 와도 언어가 바뀐 것은 화면이 안다 — 같은 처리(서버 needs_restart 와 OR)
     const langChanged = JSON.stringify([...(activeSession.meeting_languages || [])].sort()) !== JSON.stringify([...(cfg.meetingLanguages || [])].sort());
+    // 저장이 되고 나서 창을 닫는다 — 먼저 닫으면 실패했을 때 고친 값이 사라진다(실패는 던져서 창 안에서 말한다).
+    // 비운 값은 '' · [] 그대로 보낸다 — 안 보내면(undefined) 서버가 «안 건드림» 으로 읽어 지운 것이 되살아난다.
+    const updated = await updateSession(activeSession.id, {
+      title: cfg.title || activeSession.title,
+      brief: cfg.brief,
+      participants: cfg.participants.map((p) => ({ name: p.name, role: p.role || null })),
+      meeting_languages: cfg.meetingLanguages,
+      // #241 — 번역 여부를 명시 전송. 안 보내면 서버 기본값에 맡겨져 옛 동작(항상 번역)으로 샌다.
+      translate_enabled: cfg.translateEnabled,
+      translation_language: cfg.translationLanguage,
+      answer_language: cfg.answerLanguage,
+      pasted_context: cfg.pastedContext,
+      meeting_answer_style: cfg.meetingAnswerStyle,
+      meeting_answer_length: cfg.meetingAnswerLength || undefined,
+      // 목적 — 빈 문자열이면 서버가 해제(NULL). 설정에서 «상담» 으로 바꾸면 [상담 저장] 이 생긴다.
+      purpose: cfg.purpose ?? '',
+      my_role: cfg.myRole || 'answer',
+    });
     setShowStartModal(false);
     setEditingSession(false);
+    // 아래 자료 올리기를 기다리지 않고 화면부터 새 설정으로(번역 표시가 늦게 켜지던 것)
+    setActiveSession((prev) => applySessionPatch(prev, updated));
     try {
-      // 세션 본문 PUT
-      await updateSession(activeSession.id, {
-        title: cfg.title || activeSession.title,
-        brief: cfg.brief || undefined,
-        participants: cfg.participants.length > 0
-          ? cfg.participants.map((p) => ({ name: p.name, role: p.role || null }))
-          : undefined,
-        meeting_languages: cfg.meetingLanguages,
-        // #241 — 번역 여부를 명시 전송. 안 보내면 서버 기본값에 맡겨져 옛 동작(항상 번역)으로 샌다.
-        translate_enabled: cfg.translateEnabled,
-        translation_language: cfg.translationLanguage,
-        answer_language: cfg.answerLanguage,
-        pasted_context: cfg.pastedContext || undefined,
-        meeting_answer_style: cfg.meetingAnswerStyle || undefined,
-        meeting_answer_length: cfg.meetingAnswerLength || undefined,
-        // 목적 — 빈 문자열이면 서버가 해제(NULL). 설정에서 «상담» 으로 바꾸면 [상담 저장] 이 생긴다.
-        purpose: cfg.purpose ?? '',
-        my_role: cfg.myRole || 'answer',
-      });
       // #241 — 녹음 중이면 서버의 번역 설정 캐시를 갱신시킨다.
       //   live.py 는 연결 시 1회만 읽으므로 이게 없으면 "회의 도중 켰는데 안 나온다" 가 된다.
       if (getRecorderState()?.sessionId === activeSession.id) reloadRecorderSettings();
-      if (langChanged && isRecorderLive() && getRecorderState()?.sessionId === activeSession.id) setSettingsRestart(true);
+      if (langChanged && isRecorderLive() && getRecorderState()?.sessionId === activeSession.id) requestSettingsRestart();
       // 새로 추가된 Priority Q&A
       for (const pq of cfg.priorityQAs) {
         try {

@@ -1441,6 +1441,45 @@ async def websocket_live(websocket: WebSocket, session_id: int = Query(...), loc
     reg.register(session_id, raw_ws, lock_token, int(user['user_id']), rec_device_kind, rec_platform, rec_started_at)
     registered = True
 
+    # 녹음 중 설정 다시 읽기 — 화면 신호(settings:reload)와 저장한 라우트(reg.request_reload)가 같은 함수를 부른다.
+    #   2026-12-08 (Irene «녹음 중 설정을 바꾸면 적용이 안 되고 … 다시 시작하게 안내»)
+    #   지금 연결에서 바로 바꿀 수 있는 것: 번역 · 언어 거름 · 회의 맥락(목적·참석자·자료) · 뒤처리 교정 어휘.
+    #   Deepgram 연결에 박힌 것(받아쓰기 언어 · 어휘)은 새 연결이어야 먹는다 → needs_restart 로 화면에 알린다.
+    stream_keywords = sorted(session_keywords)   # 이 연결이 열릴 때의 어휘 — session_keywords 는 다시 읽으며 바뀐다
+
+    async def _reload_settings():
+      nonlocal translate_enabled, translation_language, allowed_languages, meeting_context, session_keywords
+      try:
+        async with db_connect() as _db:
+          _db.row_factory = aiosqlite.Row
+          _cur = await _db.execute(
+            'SELECT translate_enabled, translation_language, meeting_languages, brief, participants, '
+            'pasted_context, keywords FROM sessions WHERE id = ?',
+            (session_id,)
+          )
+          _row = await _cur.fetchone()
+        if not _row:
+          return
+        translate_enabled = bool(_row['translate_enabled'])
+        translation_language = _row['translation_language'] or None
+        allowed_languages = _parse_allowed_languages(_row['meeting_languages'])
+        meeting_context = _build_meeting_context(_row)
+        session_keywords = _parse_keywords(_row['keywords'])
+        _new_lang = _resolve_deepgram_language(_row['meeting_languages'])
+        # 언어별 스트림(다국어 회의)은 언어 묶음이 바뀌어도 새 연결이어야 한다 — multi 끼리 같아 보이는 것을 막는다(Fable 비차단 3)
+        _new_stt = _resolve_stt_languages(_row['meeting_languages'], session_business_id)
+        _kw_changed = sorted(session_keywords) != stream_keywords
+        _needs_restart = (_new_lang != dg_language) or (_new_stt != stt_langs) or _kw_changed
+        logger.info(f'session={session_id} settings reloaded: '
+                    f'translate={translate_enabled} to={translation_language} '
+                    f'lang={dg_language}->{_new_lang} kw_changed={_kw_changed} '
+                    f'needs_restart={_needs_restart}')
+        await websocket.send_json({'type': 'settings_reloaded', 'needs_restart': _needs_restart})
+      except Exception as _e:
+        logger.warning(f'settings reload failed: {_e}')
+
+    reg.set_reload(session_id, raw_ws, _reload_settings)
+
     # Connect to Deepgram with keyword boosting → 실패 시 키워드 없이 재시도.
     #   2026-12-08 — 연결은 DgLink 가 쥔다: Deepgram 쪽이 끊기면(2중언어 회의에서 «다 멈춰버려») 다시 잇는다.
     #   처음 연결과 재연결이 같은 _dg_factory 를 쓴다. 새 연결은 시간을 0 부터 세므로 offset 을 더해 넘긴다.
@@ -1723,36 +1762,7 @@ async def websocket_live(websocket: WebSocket, session_id: int = Query(...), loc
           # #241 — 회의 중 번역 설정을 바꾸면 클라이언트가 이 신호를 보낸다.
           #   설정은 연결 시 1회 캐시라 이게 없으면 "켰는데 안 나온다" 가 된다.
           if control.get('action') == 'settings:reload':
-            try:
-              async with db_connect() as _db:
-                _db.row_factory = aiosqlite.Row
-                _cur = await _db.execute(
-                  'SELECT translate_enabled, translation_language, meeting_languages, brief, participants, '
-                  'pasted_context, keywords FROM sessions WHERE id = ?',
-                  (session_id,)
-                )
-                _row = await _cur.fetchone()
-              if _row:
-                # 2026-12-08 (Irene «녹음 중 설정을 바꾸면 적용이 안 되고 … 다시 시작하게 안내»)
-                #   지금 연결에서 바로 바꿀 수 있는 것: 번역 · 언어 거름 · 회의 맥락(목적·참석자·자료).
-                #   Deepgram 연결에 박힌 것(받아쓰기 언어 · 어휘)은 새 연결이어야 먹는다 → needs_restart 로 화면에 알린다.
-                translate_enabled = bool(_row['translate_enabled'])
-                translation_language = _row['translation_language'] or None
-                allowed_languages = _parse_allowed_languages(_row['meeting_languages'])
-                meeting_context = _build_meeting_context(_row)
-                _new_lang = _resolve_deepgram_language(_row['meeting_languages'])
-                _new_kw = _parse_keywords(_row['keywords'])
-                # 언어별 스트림(다국어 회의)은 언어 묶음이 바뀌어도 새 연결이어야 한다 — multi 끼리 같아 보이는 것을 막는다(Fable 비차단 3)
-                _new_stt = _resolve_stt_languages(_row['meeting_languages'], session_business_id)
-                _needs_restart = ((_new_lang != dg_language) or (_new_stt != stt_langs)
-                                  or (sorted(_new_kw) != sorted(session_keywords)))
-                logger.info(f'session={session_id} settings reloaded: '
-                            f'translate={translate_enabled} to={translation_language} '
-                            f'lang={dg_language}->{_new_lang} kw_changed={sorted(_new_kw) != sorted(session_keywords)} '
-                            f'needs_restart={_needs_restart}')
-                await websocket.send_json({'type': 'settings_reloaded', 'needs_restart': _needs_restart})
-            except Exception as _e:
-              logger.warning(f'settings reload failed: {_e}')
+            await _reload_settings()
         except json.JSONDecodeError:
           pass
   except WebSocketDisconnect:
