@@ -1,3 +1,7 @@
+- ✅ [Opus] 묶음 2건 — Q task 카드 보기 «지연» 딱지 겹침 · 업무 누락 (방 1f556c4e · 2026-12-23) — [검증 전] 묶음 검증 대기 · Fable 안 씀(화면, 기계로 갈림) · 운영 반영: 다음 배포 때
+  ① 딱지 absolute → float: 겹침 32건 → 0(1280·1920·820, 긴 글자·Delayed 포함) ② 칸 판정을 components/QTask/kanbanColumns.ts 한 곳으로(업무 하나 = 칸 하나, 목록과 같은 displayStatus) — 이번 주 107/133 → 133/133
+  검사 `node scripts/check-kanban-columns.js` 1523/0 · 대조군 KC_CONTROL=1 228 실패 · 빌드 0 · 가드 98/99 rc 0. 폰은 늘 목록이라 해당 없음
+
 - ✅ [Opus] 묶음 3건 — 2건 끝 · 1건 되돌림 (방 4f4f721b · 2026-12-23) — [검증 전] 묶음 검증 대기 · Fable 안 씀(간격·문구) · 운영 반영: 다음 배포 때
   ① 문서 머리 칩 28 → 22px(메일·Q sales 상세 같은 줄) · phonebands 문제 0(⑤ + 대조군 추가) ③ /features Q sales 이름표·Q mail 문구 ko/en · 빌드 0 · 가드 0
   ② 공개페이지 상담 탭·소개·멤버 명함 = 공개 주소에 개인정보를 새로 싣는 일이라 조사 내용 붙여 대기열 맨 앞으로 되돌림
