@@ -646,15 +646,14 @@ const ListView: React.FC<{
           onDropCard(from, p.id, afterOf(e));
         } : undefined}>
         <CardHead>
-          <CardTitle><HighlightText text={p.name} query={query} /></CardTitle>
+          <StatusBadge $bg={STATUS_COLOR[p.status]?.bg} $fg={STATUS_COLOR[p.status]?.fg}>
+            {t(`status.${p.status}`)}
+          </StatusBadge>
+          {/* 전체 공개 프로젝트 — 워크스페이스 멤버 모두에게 보인다(기본은 참여 멤버만, 2026-10-16) */}
+          {p.visibility === 'workspace' && (
+            <StatusBadge $bg="#F1F5F9" $fg="#475569" data-testid={`project-card-public-${p.id}`}>{tl('card.workspaceVisible', '전체 공개')}</StatusBadge>
+          )}
           <CardHeadRight>
-            {/* 전체 공개 프로젝트 — 워크스페이스 멤버 모두에게 보인다(기본은 참여 멤버만, 2026-10-16) */}
-            {p.visibility === 'workspace' && (
-              <StatusBadge $bg="#F1F5F9" $fg="#475569" data-testid={`project-card-public-${p.id}`}>{tl('card.workspaceVisible', '전체 공개')}</StatusBadge>
-            )}
-            <StatusBadge $bg={STATUS_COLOR[p.status]?.bg} $fg={STATUS_COLOR[p.status]?.fg}>
-              {t(`status.${p.status}`)}
-            </StatusBadge>
             <StarToggle pinned={isStarred(p)} onToggle={(next) => onTogglePin(p.id, next)}
               data-testid={`project-star-${p.id}`}
               labelOn={tl('star.on', '즐겨찾기') as string} labelOff={tl('star.off', '즐겨찾기 해제') as string} />
@@ -716,6 +715,7 @@ const ListView: React.FC<{
             </MenuWrap>
           </CardHeadRight>
         </CardHead>
+        <CardTitle><HighlightText text={p.name} query={query} /></CardTitle>
         {p.client_company && <ClientLine>🏢 <HighlightText text={p.client_company} query={query} /></ClientLine>}
         {p.description && <Description><HighlightText text={p.description} query={query} /></Description>}
         {(() => {
@@ -1070,8 +1070,8 @@ const BottomStack = styled.div`
   display: flex; flex-direction: column;
   gap: 10px;
 `;
-const CardHead = styled.div`display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; margin-bottom: 8px;`;
-const CardTitle = styled.div`font-size: 0.9375rem; font-weight: 700; color: #0F172A; line-height: 1.4;`;
+const CardHead = styled.div`display: flex; align-items: center; gap: 6px; margin-bottom: 4px;`;
+const CardTitle = styled.div`font-size: 0.9375rem; font-weight: 700; color: #0F172A; line-height: 1.4; margin-bottom: 8px; overflow-wrap: anywhere;`;
 const StatusBadge = styled.span<{ $bg?: string; $fg?: string }>`
   flex-shrink: 0;
   padding: 2px 10px;
@@ -1166,7 +1166,7 @@ const ProgressBar = styled.div`height: 6px; background: #F1F5F9; border-radius: 
 const ProgressFill = styled.div<{ $pct: number }>`height: 100%; width: ${p => p.$pct}%; background: linear-gradient(90deg, #14B8A6, #0D9488); border-radius: 999px; transition: width 0.3s;`;
 
 // ─── Card 액션 메뉴 ───
-const CardHeadRight = styled.div`display:flex; align-items:center; gap:6px; flex-shrink:0;`;
+const CardHeadRight = styled.div`display:flex; align-items:center; gap:6px; flex-shrink:0; margin-left:auto;`;
 const MenuSep = styled.div`height:1px; background:#F1F5F9; margin:4px 2px;`;
 // 직접 정렬 «순서 초기화» — 필터 줄의 보조 글자 버튼(셀렉트와 같은 높이 36px).
 const ResetOrderBtn = styled.button`
