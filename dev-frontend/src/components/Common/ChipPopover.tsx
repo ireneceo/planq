@@ -39,6 +39,7 @@ export default function ChipPopover({
     <Wrap ref={wrapRef} className={className}>
       <Chip
         type="button"
+        data-pq-chip=""
         {...rest}
         $on={!!active}
         $open={open}

@@ -48,6 +48,8 @@ export const DetailHeadMeta = styled.div`
   mask-image: linear-gradient(to right, #000 calc(100% - 20px), transparent);
   overscroll-behavior-x: contain;
   > * { flex-shrink: 0; white-space: nowrap; }
+  /* 값 칩(ChipPopover)은 기본 28px — 이 줄에서는 옆 칩(20~23)과 같은 높이로. 혼자 높으면 제목과 메타 줄 사이가 벌어진다 */
+  [data-pq-chip] { height: auto; padding: 2px 8px 2px 10px; line-height: 1.45; font-size: 0.6875rem; }
 `;
 
 /** 편집 머리의 글 칸 — 1줄 제목 입력(24px) + 2줄 «분류·연결» 요약 버튼. 높이 60 안에 든다. */

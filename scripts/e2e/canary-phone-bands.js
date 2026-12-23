@@ -237,6 +237,18 @@ async function run() {
         tt.textContent = old; return r;
       });
       push(`넓은 폭 ${wv.width} ④ 긴 제목(80자) — 머리 60 · 제목 ≥240 · 한 줄 말줄임`, !!lt && lt.h === 60 && lt.titleW >= 240 && lt.clipped, JSON.stringify(lt));
+      // ⑤ 메타 줄의 값 칩(«편집: 작성자만»)이 옆 «공개» 칩과 같은 높이 — 혼자 28px 이면 제목과 메타 줄이 벌어진다(2026-12-23 Irene)
+      const chipH = () => page.evaluate(() => {
+        const h = [...document.querySelectorAll('[data-pq-head="docs-detail-head"]')].find((x) => x.getBoundingClientRect().height > 0);
+        const c = h && h.querySelector('[data-pq-chip]'); if (!c) return null;
+        return { chip: Math.round(c.getBoundingClientRect().height), row: Math.round(h.querySelector('[data-testid="docs-view-meta"]').getBoundingClientRect().height) };
+      });
+      const ch = await chipH();
+      push(`넓은 폭 ${wv.width} ⑤ 메타 줄 값 칩 ≤24 · 줄 높이 ≤25`, !!ch && ch.chip <= 24 && ch.row <= 25, JSON.stringify(ch));
+      await page.evaluate(() => document.querySelectorAll('[data-pq-head="docs-detail-head"] [data-pq-chip]').forEach((x) => { x.style.height = '28px'; }));
+      const ch2 = await chipH();
+      push(`대조군 ${wv.width} — 칩을 28px 로 되돌리면 ⑤ 가 뒤집힌다`, !!ch2 && ch2.row > 25, JSON.stringify(ch2));
+      await page.evaluate(() => document.querySelectorAll('[data-pq-head="docs-detail-head"] [data-pq-chip]').forEach((x) => { x.style.height = ''; }));
       if (wv.width === 768) {
         const ctl = await page.evaluate(() => {
           const h = [...document.querySelectorAll('[data-pq-head="docs-detail-head"]')].find((x) => x.getBoundingClientRect().height > 0);
