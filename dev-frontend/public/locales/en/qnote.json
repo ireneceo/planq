@@ -71,11 +71,19 @@
       "pause": "Pause",
       "endMeeting": "End",
       "resume": "Resume Recording",
+      "starting": "Starting…",
       "settings": "Settings"
     },
     "participantBar": {
       "label": "Participants ({{count}})",
       "self": "Me"
+    },
+    "start": {
+      "preparing": "Getting ready to record…",
+      "creating": "Creating note…",
+      "close": "Close",
+      "tapToShare": "Tap once more to choose what to share.",
+      "tapAgain": "Tap once more to turn on the microphone."
     },
     "prepared": {
       "ready": "Ready to record.",
@@ -437,6 +445,8 @@
     "unavailable": " (not supported)",
     "cancel": "Cancel",
     "start": "Start Recording",
+    "prepareOnly": "Save for later",
+    "startHint": "Start Recording begins right away. To add notes and materials first, choose Save for later. You can change settings even while recording.",
     "fileError": {
       "unsupported": "\"{{name}}\" — unsupported format. Only PDF·DOCX·TXT·MD.",
       "empty": "\"{{name}}\" — empty file.",

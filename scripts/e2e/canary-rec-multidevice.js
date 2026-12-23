@@ -210,6 +210,7 @@ async function run() {
     const resumed = await startRec(B, sid);
     const ub = await ui(B);
     push('D1 멈춤 → 이어하기 즉시 녹음 · 배너·안내 0', resumed && !ub.barVisible && ub.lockedMsg === 0, [JSON.stringify(ub)]);
+    await sleep(1000);   // 켜진 직후 0.8초의 [중지] 는 «늦은 두 번째 누름» 으로 받아넘긴다(RecordControls.notLateTap · 2026-12-23)
     await B.evaluate(() => { const b = [...document.querySelectorAll('button')].find((x) => /^(중지|Pause)$/.test((x.getAttribute('aria-label') || '').trim()) && x.getBoundingClientRect().width > 0); if (b) b.click(); });
     await sleep(2000);
     const l4 = await lockOf(B, tok, sid);

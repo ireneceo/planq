@@ -15,7 +15,7 @@ import {
   NoteIcon,
   BookIcon,
 } from '../../components/Common/Icons';
-import { CaptureModeBar, SettingCard, MoreSectionTitle, FooterNote } from './startMeetingCards';
+import { CaptureModeBar, SettingCard, MoreSectionTitle, StartFooter } from './startMeetingCards';
 import { LANGUAGES, getDefaultLanguageFromBrowser } from '../../constants/languages';
 import { webConferenceCapability } from '../../services/audio';
 import type { CaptureMode } from '../../services/audio';
@@ -58,7 +58,8 @@ interface Props {
   recordingActive?: boolean;
   onClose: () => void;
   /** 편집 저장은 Promise — 실패(던짐)면 창을 닫지 않고 창 안에서 말한다 */
-  onStart: (config: StartConfig) => void | Promise<void>;
+  /** record = 만들고 바로 녹음 · false = 준비만(편집 저장은 값을 안 본다) */
+  onStart: (config: StartConfig, opts?: { record: boolean }) => void | Promise<void>;
 }
 
 export interface Participant {
@@ -780,7 +781,7 @@ const StartMeetingModal = ({ open, userLanguage, editMode, initialConfig, editin
     };
   })();
 
-  const handleStart = async () => {
+  const handleStart = async (record: boolean) => {
     // 입력 중인 참여자 이름이 "+ 추가" 없이 남아있으면 자동으로 포함.
     // 사용자가 한 명만 입력하고 엔터/버튼 없이 바로 "회의 시작"을 눌러도 저장되도록.
     const pendingName = pName.trim();
@@ -825,7 +826,7 @@ const StartMeetingModal = ({ open, userLanguage, editMode, initialConfig, editin
       purpose,
       myRole,
     };
-    if (!editMode) { void onStart(config); return; }
+    if (!editMode) { void onStart(config, { record }); return; }
     setSaving(true); setSaveError(null);
     try { await onStart(config); } catch (err) { setSaveError(mapApiError(err, tErr)); } finally { setSaving(false); }
   };
@@ -1520,13 +1521,7 @@ const StartMeetingModal = ({ open, userLanguage, editMode, initialConfig, editin
         </Body>
 
         {saveError && <SaveErrorSlot role="alert"><ErrorBanner>{saveError}</ErrorBanner></SaveErrorSlot>}
-        <Footer>
-          <FooterNote>{t('startModal.footerNote')}</FooterNote>
-          <SecondaryBtn onClick={onClose}>{t('startModal.cancel')}</SecondaryBtn>
-          <PrimaryBtn onClick={() => { void handleStart(); }} disabled={!canStart || saving}>
-            {editMode ? t('startModal.saveBtn', '저장') : t('startModal.start')}
-          </PrimaryBtn>
-        </Footer>
+        <StartFooter editMode={!!editMode} disabled={!canStart || saving} onCancel={onClose} onSubmit={(record) => { void handleStart(record); }} />
       </ModalBox>
       {businessId && (
         <FilePicker
@@ -2131,54 +2126,6 @@ const RemoveBtn = styled.button`
 
 
 
-
-const Footer = styled.div`
-  padding: 16px 28px 24px;
-  display: flex;
-  justify-content: flex-end;
-  gap: 10px;
-  border-top: 1px solid #f1f5f9;
-  flex-shrink: 0;
-`;
-
-const SecondaryBtn = styled.button`
-  height: 42px;
-  padding: 0 22px;
-  border: 1px solid #e2e8f0;
-  background: #ffffff;
-  color: #475569;
-  border-radius: 8px;
-  font-size: 0.875rem;
-  font-weight: 600;
-  cursor: pointer;
-  &:hover {
-    background: #f8fafc;
-    border-color: #cbd5e1;
-  }
-`;
-
-const PrimaryBtn = styled.button`
-  height: 42px;
-  padding: 0 26px;
-  border: none;
-  background: #14b8a6;
-  color: #ffffff;
-  border-radius: 8px;
-  font-size: 0.875rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition: background 120ms;
-  &:hover:not(:disabled) {
-    background: #0d9488;
-  }
-  &:active:not(:disabled) {
-    background: #0f766e;
-  }
-  &:disabled {
-    background: #cbd5e1;
-    cursor: not-allowed;
-  }
-`;
 
 const ParticipantList = styled.div`
   display: flex;

@@ -87,13 +87,32 @@ export function MoreSectionTitle() {
   );
 }
 
-export const FooterNote = styled.span`
-  margin-right: auto;
-  font-size: 0.75rem;
-  color: #64748B;
-  align-self: center;
-  @media (max-width: 640px) { display: none; }
-`;
+/** 창 바닥 — 새 노트는 «준비만 해두기 / 녹음 시작» 을 고른다(2026-12-23 Irene «준비할지 녹음시작할지 설정에서 알게 할까?»). 편집은 취소 / 저장. */
+export function StartFooter({ editMode, disabled, onCancel, onSubmit }: {
+  editMode: boolean;
+  disabled: boolean;
+  onCancel: () => void;
+  onSubmit: (record: boolean) => void;
+}) {
+  const { t } = useTranslation('qnote');
+  if (editMode) {
+    return (
+      <Footer>
+        <FooterNote>{t('startModal.footerNote')}</FooterNote>
+        <FootBtn type="button" onClick={onCancel}>{t('startModal.cancel')}</FootBtn>
+        <FootPrimary type="button" onClick={() => onSubmit(false)} disabled={disabled}>{t('startModal.saveBtn')}</FootPrimary>
+      </Footer>
+    );
+  }
+  return (
+    <Footer>
+      <StartHint data-testid="qnote-start-hint">{t('startModal.startHint')}</StartHint>
+      <CancelBtn type="button" onClick={onCancel}>{t('startModal.cancel')}</CancelBtn>
+      <FootBtn type="button" data-testid="qnote-start-prepare" onClick={() => onSubmit(false)} disabled={disabled}>{t('startModal.prepareOnly')}</FootBtn>
+      <FootPrimary type="button" data-testid="qnote-start-record" onClick={() => onSubmit(true)} disabled={disabled}>{t('startModal.start')}</FootPrimary>
+    </Footer>
+  );
+}
 
 // ── styled ──
 const ModeBar = styled.div`
@@ -162,4 +181,41 @@ const CardBody = styled.div`
   padding: 4px 14px 14px;
   border-top: 1px solid #F1F5F9;
   & > *:first-child { margin-top: 10px; }
+`;
+
+const Footer = styled.div`
+  padding: 14px 28px 20px;
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px;
+  border-top: 1px solid #f1f5f9;
+  flex-shrink: 0;
+  @media (max-width: 640px) { padding: 12px 16px 16px; }
+`;
+const FooterNote = styled.span`
+  margin-right: auto;
+  font-size: 0.75rem;
+  color: #64748B;
+  align-self: center;
+  @media (max-width: 640px) { display: none; }
+`;
+const StartHint = styled.p`
+  flex: 1 1 100%; margin: 0;
+  font-size: 0.75rem; line-height: 1.5; color: #64748B; word-break: keep-all;
+`;
+const FootBtn = styled.button`
+  height: 42px; padding: 0 22px;
+  border: 1px solid #e2e8f0; background: #ffffff; color: #475569;
+  border-radius: 8px; font-size: 0.875rem; font-weight: 600; white-space: nowrap; cursor: pointer;
+  &:hover:not(:disabled) { background: #f8fafc; border-color: #cbd5e1; }
+  &:disabled { opacity: 0.5; cursor: not-allowed; }
+  @media (max-width: 640px) { flex: 1 1 0; height: 46px; padding: 0 10px; }
+`;
+/* 폰에는 세 개가 좁다 — 닫기는 머리의 X 가 한다 */
+const CancelBtn = styled(FootBtn)`
+  @media (max-width: 640px) { display: none; }
+`;
+const FootPrimary = styled(FootBtn)`
+  border: none; background: #14b8a6; color: #ffffff; padding: 0 26px;
+  &:hover:not(:disabled) { background: #0d9488; }
+  &:active:not(:disabled) { background: #0f766e; }
+  &:disabled { background: #cbd5e1; opacity: 1; }
 `;

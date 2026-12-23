@@ -66,7 +66,7 @@ async function startRec(page, sid) {
   }
   return false;
 }
-const pause = (page) => page.evaluate(() => { const b = [...document.querySelectorAll('button')].find((x) => /^(중지|Pause)$/.test((x.getAttribute('aria-label') || '').trim()) && x.getBoundingClientRect().width > 0); if (b) b.click(); return !!b; });
+const pause = async (page) => { await sleep(1000); return page.evaluate(() => { const b = [...document.querySelectorAll('button')].find((x) => /^(중지|Pause)$/.test((x.getAttribute('aria-label') || '').trim()) && x.getBoundingClientRect().width > 0); if (b) b.click(); return !!b; }); };   // 1초: 켜진 직후 0.8초의 [중지] 는 늦은 누름으로 받아넘긴다(RecordControls)
 async function waitUntil(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await fn()) return Date.now() - t0; await sleep(250); } return -1; }
 async function clickConfirm(page, re, btnRe) {
   return page.evaluate((r, b) => {

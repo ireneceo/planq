@@ -105,3 +105,9 @@ q-note `POST /api/llm/custom`·`/custom/clear` 는 **생성자만**(LLM 실행 �
 - **알리는 것은 저장한 서버 라우트다** — `sessions.py` 가 commit 뒤 `live_registry.request_reload`(설정 0.3초 · 어휘 2.5초 모아서), 녹음 스트림이 `_reload_settings` 로 DB 를 다시 읽는다. 화면 신호만 쓰면 다른 기기·다른 창에서 바꾼 것이 안 닿는다. 녹음 연결이 들고 있는 설정을 늘리면 `_LIVE_SETTING_FIELDS` 와 그 함수를 같이 고친다.
 - 받아쓰기 언어·어휘는 새 연결이어야 먹는다(`needs_restart`) → **마이크는 자동으로 갈아 끼워 이어 녹음**(`restartForSettings`), **온라인 회의는 멈추고 [녹음 이어하기]**(탭 공유가 클릭을 요구한다). 설정 창이 열려 있는 동안은 미룬다(`useSettingsRestart`).
 - 설정 저장은 비운 값을 `''`·`[]` 그대로 보낸다(undefined = «안 건드림» 이라 지운 것이 되살아난다) · 저장이 된 뒤 창을 닫는다. 검사 `--suite recsettings`.
+
+**녹음 켜기 — 한 번 누르면 켜진다 (2026-12-23 · Irene «준비할지 녹음시작할지 설정에서 알게» · «눌러도 바로 반응 안해서 또 눌렀더니 꺼졌어»):**
+- 설정 창 = [준비만 해두기] / [녹음 시작](바로 녹음) · «바로 녹음» = 만들고 바로 녹음. 모두 `handleStartMeeting(cfg, { record })` 한 곳. 다른 창에서 온 `/notes?new=quick` 는 메뉴만 연다(누름이 없다).
+- 여는 중 중복 누름은 **엔진이** 막는다 — `startRecorder` 는 같은 노트면 같은 약속을 돌려주고, 여는 동안 `getRecorderState()` 는 null(다 열리기 전엔 «녹음 중» 이라고 하지 않는다). 여는 중 멈춤 = `RecorderCancelledError`(화면은 말하지 않는다).
+- 켜진 뒤 0.8초 안의 [중지]·[종료] 는 받아넘긴다(`RecordControls.notLateTap`) — [시작] 자리에 둘 중 하나가 온다.
+- 폰(≤640): 녹음 버튼 44px + 글자 · 번역 17px 진하게, 원문은 색만 흐리게(크기 고정). 검사 `--suite recstart`(`RECSTART_ONLY=폰`).

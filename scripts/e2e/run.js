@@ -271,6 +271,7 @@ const SUITES = {
   recleave: () => require('./canary-rec-leave'),   // Q note 녹음 중 이탈 보호(2026-11-19) — 가짜 마이크 실제 녹음 · STT 과금 몇 분
   statsaxis: () => require('./canary-stats-axis'),   // 통계 그래프 세로축 금액 잘림(2026-12-23)
   recsettings: () => require('./canary-rec-settings'),   // Q note 녹음 중 설정 변경이 녹음에 먹는가(2026-12-23) · STT 과금 1분
+  recstart: () => require('./canary-rec-start'),   // Q note 녹음 켜기 — 한 번에 켜짐·연타·떠나기·거부·폰 버튼 크기(2026-12-23) · STT 과금 2분
   selectkb: () => require('./canary-select-keyboard'),   // 터치에서 셀렉트를 열어도 키보드가 안 올라온다(2026-12-23)
   recmulti: () => require('./canary-rec-multidevice'),   // Q note 여러 기기 녹음(2026-12-08) — 보는 기기·옮겨 녹음·다시 잇기 · 실제 말소리 wav · STT 과금 몇 분
   recindicator: () => require('./canary-rec-indicator'),   // Q note «녹음 중» 상시 표시(탭바·메뉴) + 노트 새 창·옮겨 녹음(2026-12-11) · 실제 말소리 wav · STT 과금 1~2분

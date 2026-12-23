@@ -121,6 +121,11 @@ export interface LiveSessionOptions {
   onEvent: (event: LiveEvent) => void;
 }
 
+/** 여는 중에 멈춤이 불렸다 — 오류가 아니다. 화면은 아무 말도 하지 않는다 */
+export class RecorderCancelledError extends Error {
+  constructor() { super('recorder_cancelled'); this.name = 'RecorderCancelledError'; }
+}
+
 /**
  * Orchestrates a live Q Note session:
  *   1. User gesture -> AudioCaptureSource.start() grabs the MediaStream.
@@ -143,9 +148,13 @@ export class LiveSession {
   }
 
   async start(): Promise<void> {
-    this.capture = createCaptureSource(this.opts.captureMode);
-    const stream = await this.capture.start();
-    const isStereo = this.capture instanceof WebConferenceCapture;
+    // ★ 여는 중에 stop() 이 불릴 수 있다(노트를 떠남·멈춤) — 기다린 뒤마다 확인하고 얻은 것을 닫는다.
+    //   안 보면 화면은 꺼졌는데 마이크·과금 연결이 뒤늦게 열린다(2026-12-23).
+    const capture = createCaptureSource(this.opts.captureMode);
+    this.capture = capture;
+    const stream = await capture.start();
+    if (this.stopped) { void capture.stop(); throw new RecorderCancelledError(); }
+    const isStereo = capture instanceof WebConferenceCapture;
 
     const url = buildLiveSocketUrl(this.opts.sessionId, this.opts.lockToken);
     this.ws = new WebSocket(url);
@@ -154,8 +163,9 @@ export class LiveSession {
     await new Promise<void>((resolve, reject) => {
       if (!this.ws) return reject(new Error('WS not initialized'));
       this.ws.onopen = () => resolve();
-      this.ws.onerror = () => reject(new Error('WebSocket connection failed'));
+      this.ws.onerror = () => reject(this.stopped ? new RecorderCancelledError() : new Error('WebSocket connection failed'));
     });
+    if (this.stopped || !this.ws) throw new RecorderCancelledError();
 
     this.ws.onmessage = (ev) => {
       if (typeof ev.data !== 'string') return;
@@ -170,15 +180,17 @@ export class LiveSession {
       if (!this.stopped) this.opts.onEvent({ type: 'closed', code: ev.code });
     };
 
-    this.pcm = new PCMStreamer();
+    const pcm = new PCMStreamer();
+    this.pcm = pcm;
     let sentAny = false;
-    await this.pcm.start(stream, (chunk) => {
+    await pcm.start(stream, (chunk) => {
       sentAny = true;
       if (this.ws && this.ws.readyState === WebSocket.OPEN) {
         const buf = chunk.buffer.slice(chunk.byteOffset, chunk.byteOffset + chunk.byteLength) as ArrayBuffer;
         this.ws.send(buf);
       }
-    }, isStereo);
+    }, isStereo).catch((e: unknown) => { throw this.stopped ? new RecorderCancelledError() : e; });
+    if (this.stopped) { pcm.stop(); throw new RecorderCancelledError(); }
 
     // ★ 조용한 실패 감시 — 이번 사고(2026-08-29)의 본질은 "오류 없이 아무것도 녹음 안 됨" 이었다.
     //   AudioContext 를 깨우는 것으로 원인은 막았지만, 마이크가 다른 앱에 잡히거나 장치가 바뀌는 등

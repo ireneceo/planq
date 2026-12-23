@@ -46,19 +46,21 @@ export class PCMStreamer {
       (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
     if (!AC) throw new Error('AudioContext not supported');
 
-    this.ctx = new AC();
+    const ctx = new AC();
+    this.ctx = ctx;
     // ★ 새 AudioContext 는 'suspended' 로 시작할 수 있고, 그 상태에서는
     //   ScriptProcessor 의 onaudioprocess 가 **아예 발화하지 않는다** → 오디오가 한 조각도 안 나간다.
     //   화면은 "녹음 중" 이고 WebSocket 도 열려 있어서 **아무 오류 없이 조용히 아무것도 안 녹음**된다
     //   (운영 실측 2026-08-29: Q Note '바로 녹음' 세션이 Deepgram 까지 붙고 오디오 0건 · 35초 뒤 종료).
     //   제스처 직후면 브라우저가 알아서 깨우지만, 이 경로는 세션 생성·락·WS 연결로 await 이 길어
     //   사용자 활성화 창을 놓치기 쉽다. 그래서 **명시적으로 깨운다.**
-    if (this.ctx.state === 'suspended') {
-      try { await this.ctx.resume(); } catch { /* 아래에서 상태로 판정한다 */ }
+    //   ★ 누름이 없으면 resume() 은 거절이 아니라 **끝나지 않는다** — 기다림에 끝을 둔다(2026-12-23, «시작하는 중» 에 갇히지 않게).
+    if (ctx.state === 'suspended') {
+      try { await Promise.race([ctx.resume(), new Promise<void>((r) => { window.setTimeout(r, 4000); })]); } catch { /* 아래에서 상태로 판정한다 */ }
     }
-    if (this.ctx.state !== 'running') {
-      // 깨우지 못했으면 조용히 빈 녹음을 하지 않는다 — 호출측이 사용자에게 알릴 수 있게 던진다.
-      try { this.ctx.close(); } catch { /* ignore */ }
+    if (this.ctx !== ctx || ctx.state !== 'running') {
+      // 깨우지 못했으면(또는 그 사이 stop 됐으면) 조용히 빈 녹음을 하지 않는다 — 호출측이 사용자에게 알릴 수 있게 던진다.
+      try { if (ctx.state !== 'closed') void ctx.close(); } catch { /* ignore */ }
       this.ctx = null;
       throw new Error('audio_context_suspended');
     }

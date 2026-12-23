@@ -10,7 +10,7 @@
 //   - 정리는 teardown() 한 곳(마이크·잠금 반납·기억한 토큰·화면 켜 두기·녹음 보호 등록).
 //   - 예기치 않게 끊기면 **보이는 화면에서만** 다시 잇는다(1·3·8초, 끊김 1건당 3번, 30분 안) — 숨은 화면에서는 절대 열지 않는다.
 //   - 녹음 중 폰·태블릿은 화면을 켜 둔다(wakeLock — 없으면 조용히 건너뜀).
-import { LiveSession } from './qnoteLive';
+import { LiveSession, RecorderCancelledError } from './qnoteLive';
 import type { LiveEvent } from './qnoteLive';
 import type { CaptureMode } from './audio';
 import { acquireRecorderLock, releaseRecorderLock, takeoverRecorderLock } from './qnote';
@@ -45,6 +45,13 @@ let token: string | null = null;
 let listener: { sessionId: number; fn: Listener } | null = null;
 const watchers = new Set<() => void>();
 let fatalSeen = false;
+// 여는 중 (2026-12-23 Irene «눌러도 바로 반응 안해서 또 눌렀더니 꺼졌어») — 잠금·마이크·연결이 다 되기 전에는 «녹음 중» 이라고 말하지 않고,
+//   같은 노트의 두 번째 누름은 같은 약속을 기다린다. startSeq 가 바뀌면 그 시작은 취소된 것이다.
+let starting: { sessionId: number; promise: Promise<void> } | null = null;
+let startSeq = 0;
+/** state 는 있지만 아직 다 열리지 않았다 — 밖에는 안 보인다(getRecorderState = null) */
+let opening = false;
+let openFailure: Error | null = null;
 // 다시 잇기
 let droppedAt = 0;
 let attempts = 0;
@@ -88,7 +95,7 @@ function emitFor(sessionId: number, ev: LiveEvent) {
   }
 }
 
-export function getRecorderState(): RecorderState | null { return state; }
+export function getRecorderState(): RecorderState | null { return opening ? null : state; }
 export function subscribeRecorder(cb: () => void): () => void { watchers.add(cb); return () => { watchers.delete(cb); }; }
 /** 화면이 붙는다 — 그 노트의 사건만 받는다. 떨어질 때 null */
 export function setRecorderListener(sessionId: number | null, fn: Listener | null) {
@@ -168,6 +175,7 @@ function teardown(opts: { release: boolean }) {
   }
   token = null;
   state = null;
+  opening = false;
   settingsSwap = false;
   fatalSeen = false;
   dropWake();
@@ -206,6 +214,12 @@ function onClosed(code?: number) {
   if ((code != null && FATAL_CODES.has(code)) || fatalSeen) {
     teardown({ release: true });
     emitFor(sid, { type: 'closed', code });
+    return;
+  }
+  if (opening) {
+    // 아직 열리는 중에 끊겼다 — 다시 잇지 않고 «시작 실패» 로 끝낸다(startRecorder 가 이 까닭을 던진다)
+    openFailure = new Error('WebSocket closed while starting');
+    teardown({ release: true });
     return;
   }
   // 예기치 않은 끊김(화면 꺼짐·망 끊김·서버 재시작) — 다시 잇기. 서버는 연결 종료로 잠금을 이미 반납했다.
@@ -296,6 +310,7 @@ async function tryResume() {
     await openLive(sessionId, captureMode, tok);
   } catch {
     void releaseRecorderLock(sessionId, tok);
+    if (!state || token !== tok) return;   // 그 사이 멈췄거나 새로 시작했다 — 새 것의 토큰을 지우지 않는다
     rememberLockToken(sessionId, null);
     token = null;
     if (attempts >= RETRY_DELAYS.length) giveUp(); else scheduleRetry();
@@ -318,44 +333,64 @@ export interface StartOpts {
   takeover?: boolean;
 }
 
-/** 녹음을 시작한다. 실패하면 던진다(409 = 다른 기기가 녹음 중 — err.status/err.lock). 잠금·마이크는 정리된 상태로 끝난다. */
-export async function startRecorder(opts: StartOpts): Promise<void> {
+/** 녹음을 시작한다. 실패하면 던진다(409 = 다른 기기가 녹음 중 — err.status/err.lock · RecorderCancelledError = 여는 중에 멈춤).
+ *  잠금·마이크는 정리된 상태로 끝난다. 여는 중에 같은 노트를 또 부르면 **같은 약속**을 돌려준다(잠금 요청·녹음은 하나). */
+export function startRecorder(opts: StartOpts): Promise<void> {
   install();
-  if (state) {
-    if (state.sessionId === opts.sessionId && state.status === 'recording') return;
-    // 다른 노트를 녹음 중이면 그것을 먼저 멈춘다(녹음은 한 번에 하나)
-    stopRecorder();
-  }
+  if (starting?.sessionId === opts.sessionId) return starting.promise;
+  if (!starting && state?.sessionId === opts.sessionId && state.status === 'recording') return Promise.resolve();
+  // 다른 노트를 녹음 중(또는 여는 중)이면 그것을 먼저 멈춘다(녹음은 한 번에 하나)
+  stopRecorder();
+  const seq = ++startSeq;
+  const promise = openRecorder(opts, seq).finally(() => { if (seq === startSeq) starting = null; });
+  starting = { sessionId: opts.sessionId, promise };
+  return promise;
+}
+
+async function openRecorder(opts: StartOpts, seq: number): Promise<void> {
   const tok = newToken();
   if (opts.takeover) {
     // 이 기기 마이크 권한을 먼저 — 못 얻으면 옮기지 않는다(상대 녹음은 그대로)
     if (opts.captureMode === 'microphone' && navigator.mediaDevices?.getUserMedia) {
       const probe = await navigator.mediaDevices.getUserMedia({ audio: true });
       probe.getTracks().forEach((t) => t.stop());
+      if (seq !== startSeq) throw new RecorderCancelledError();
     }
     await takeoverRecorderLock(opts.sessionId, tok);
   } else {
     await acquireRecorderLock(opts.sessionId, tok);
   }
+  if (seq !== startSeq) { void releaseRecorderLock(opts.sessionId, tok); throw new RecorderCancelledError(); }
   token = tok;
   rememberLockToken(opts.sessionId, tok);
+  opening = true;
+  openFailure = null;
   state = { sessionId: opts.sessionId, captureMode: opts.captureMode, tabId: opts.tabId, startedAt: Date.now(), status: 'recording' };
   fatalSeen = false;
   try {
     await openLive(opts.sessionId, opts.captureMode, tok);
+    if (seq !== startSeq || token !== tok || !state) throw new RecorderCancelledError();
   } catch (e) {
-    teardown({ release: true });
+    if (token === tok) teardown({ release: true });
+    if (seq === startSeq && openFailure) throw openFailure;
     throw e;
   }
+  opening = false;
+  state = { ...state, startedAt: Date.now() };   // 실제로 열린 시각 — 화면이 «막 켜졌다» 를 이것으로 안다
   syncGuard();
   void holdWake();
   notify();
 }
 
-/** 사용자가 멈춤 — 다시 잇지 않는다 */
+/** 사용자가 멈춤(또는 여는 중 취소) — 다시 잇지 않는다 */
 export function stopRecorder() {
+  startSeq += 1;
+  starting = null;
   if (!state && !live) return;
   teardown({ release: true });
 }
 
-
+/** 여는 중이면 취소한다 — 이미 녹음 중인 것은 건드리지 않는다 */
+export function cancelRecorderStart(sessionId: number) {
+  if (starting?.sessionId === sessionId) stopRecorder();
+}

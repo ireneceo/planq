@@ -59,18 +59,18 @@ import {
   generateSessionSummary,
 } from '../../services/qnote';
 import type { QNoteSession, QNoteUtterance, QNoteSpeaker, SpeakerCandidate } from '../../services/qnote';
-import { startRecorder, stopRecorder, getRecorderState, reloadRecorderSettings, isRecorderLive, recallLockToken } from '../../services/qnoteRecorder';
+import { startRecorder, stopRecorder, getRecorderState, reloadRecorderSettings, isRecorderLive, recallLockToken, cancelRecorderStart } from '../../services/qnoteRecorder';
 import { useRecorderBinding, recorderStopText, shouldShowPhoneTip } from './useRecorderBinding';
 import { useSettingsRestart } from './useSettingsRestart';
 import RecorderLockBar from './RecorderLockBar';
+import RecordControls, { RecordStartFailedBar, RecordPreparing, HeaderIconBtn, IconBtn } from './RecordControls';
+import { RecorderCancelledError } from '../../services/qnoteLive';
 import type { LiveEvent } from '../../services/qnoteLive';
 import { mapApiError } from '../../utils/apiError';
 import {
   MicIcon,
-  StopIcon,
   PlusIcon,
   SettingsIcon,
-  PowerIcon,
   UserIcon,
 } from '../../components/Common/Icons';
 import SharedEmptyState from '../../components/Common/EmptyState';
@@ -670,6 +670,13 @@ const QNotePage = ({ scope, onRecordingChange, onDetailOpenChange, windowMode = 
   const interimStore = interimStoreRef.current;
   const clearInterim = useCallback(() => { interimStore.clear(); }, [interimStore]);
   const [liveError, setLiveError] = useState<string | null>(null);
+  // 녹음 켜기 — startingSid = 여는 중인 노트(버튼이 «시작하는 중…») · startFailedOf = 못 켠 까닭 · preparing = 노트를 만드는 중(또는 못 만듦)
+  const [startingSid, setStartingSid] = useState<number | null>(null);
+  const [startFailedOf, setStartFailedOf] = useState<{ sid: number; text: string } | null>(null);   // 어느 노트의 까닭인지 같이 든다
+  const [preparing, setPreparing] = useState<null | { error: string | null; record?: boolean }>(null);
+  const creatingRef = useRef(false);
+  const aliveRef = useRef(true);
+  useEffect(() => { aliveRef.current = true; return () => { aliveRef.current = false; }; }, []);
   // AI 를 쓸 수 없어 번역이 멈춘 상태(잔액·한도) — 번역이 한 번 성공하면 풀린다
   const [quotaLeft, setQuotaLeft] = useState<QuotaLeft>(null);
   const [gapReason, setGapReason] = useState<'ai_unavailable' | null>(null);
@@ -716,6 +723,11 @@ const QNotePage = ({ scope, onRecordingChange, onDetailOpenChange, windowMode = 
 
   // activeSession 변경 시 ref 동기화 (useCallback 내부에서 stale closure 방지)
   useEffect(() => { activeSessionRef.current = activeSession; }, [activeSession]);
+  // 여는 중에 노트를 떠나면 그 녹음은 열지 않는다(이미 녹음 중인 것은 건드리지 않는다)
+  const startNoteId = activeSession?.id ?? null;
+  useEffect(() => () => { if (startNoteId != null) cancelRecorderStart(startNoteId); }, [startNoteId]);
+  const recStarting = startNoteId != null && startingSid === startNoteId;
+  const startFailed = startFailedOf?.sid === startNoteId ? startFailedOf?.text : null;
 
   const meetingLangLabels = useMemo(() => {
     const langs = activeSession?.meeting_languages || [];
@@ -1399,54 +1411,66 @@ const QNotePage = ({ scope, onRecordingChange, onDetailOpenChange, windowMode = 
   }, [activeId, liveNow]);
 
   // ── 녹음 시작 ──────────────────────────────────────────
-  const startRecording = async (opts?: { takeover?: boolean }) => {
-    if (!activeSession) {
+  //   session·cfg = 방금 만든 노트에서 이어서 켤 때(handleStartMeeting) — 그 순간 이 함수의 activeSession·pendingConfig 는 아직 옛 값이다.
+  const startRecording = async (opts?: { takeover?: boolean; session?: QNoteSession; cfg?: StartConfig }) => {
+    const sess = opts?.session ?? activeSession;
+    const cfg = opts?.session ? opts.cfg : pendingConfig;
+    if (!sess) {
       setLiveError(t('page.errors.noActiveSession'));
       return;
     }
-    if (!pendingConfig) {
+    if (!cfg) {
       const fallback: StartConfig = {
-        title: activeSession.title,
-        brief: activeSession.brief || '',
-        participants: (activeSession.participants || []).map((p) => ({ name: p.name, role: p.role || '' })),
-        meetingLanguages: activeSession.meeting_languages || ['ko'],
-        translateEnabled: !!activeSession.translate_enabled,
-        translationLanguage: activeSession.translation_language || 'ko',
-        answerLanguage: activeSession.answer_language || '',
-        pastedContext: activeSession.pasted_context || '',
+        title: sess.title,
+        brief: sess.brief || '',
+        participants: (sess.participants || []).map((p) => ({ name: p.name, role: p.role || '' })),
+        meetingLanguages: sess.meeting_languages || ['ko'],
+        translateEnabled: !!sess.translate_enabled,
+        translationLanguage: sess.translation_language || 'ko',
+        answerLanguage: sess.answer_language || '',
+        pastedContext: sess.pasted_context || '',
         documents: [],
         workspaceFileIds: [],
         urls: [],
-        captureMode: toRecordingCaptureMode(activeSession.capture_mode),
+        captureMode: toRecordingCaptureMode(sess.capture_mode),
         priorityQAs: [],
         priorityQACsv: null,
         meetingAnswerStyle: '',
         meetingAnswerLength: 'medium',
-        purpose: activeSession.purpose || '',
-        myRole: myRoleOf(activeSession),
+        purpose: sess.purpose || '',
+        myRole: myRoleOf(sess),
       };
       setPendingConfig(fallback);
     }
-    setLiveError(null); setGapReason(null); setQuotaLeft(null);
+    setLiveError(null); setStartFailedOf(null); setGapReason(null); setQuotaLeft(null);
 
-    const rawCaptureMode = pendingConfig?.captureMode || activeSession.capture_mode || 'microphone';
+    const rawCaptureMode = cfg?.captureMode || sess.capture_mode || 'microphone';
     const captureMode: 'microphone' | 'web_conference' = toRecordingCaptureMode(rawCaptureMode);
-    if (captureMode === 'web_conference' && phase === 'paused') {
+    if (captureMode === 'web_conference' && phase === 'paused' && !opts?.session) {
       setLiveNotice(t('page.errors.reshareTab'));
     }
 
     // ── 잠금 + 마이크 + 연결은 엔진이 한다(services/qnoteRecorder). 409 = 다른 기기·탭이 녹음 중 → 배너 한 곳(RecorderLockBar)만.
     //   takeover = «이 기기로 옮겨 녹음»: 이 기기 마이크를 먼저 얻고, 잠금을 넘겨받고, 그 기기의 연결을 서버가 닫는다.
+    // 화면 공유 창은 «방금 누름» 이 있어야 열린다 — 자료를 올리느라 시간이 지났으면 부르지 않고 한 번 더 누르게 한다
+    if (opts?.session && captureMode === 'web_conference' && navigator.userActivation?.isActive === false) {
+      setStartFailedOf({ sid: sess.id, text: t('page.start.tapToShare') as string });
+      return;
+    }
+    setStartingSid(sess.id);
     try {
-      await startRecorder({ sessionId: activeSession.id, captureMode, tabId, takeover: opts?.takeover });
+      await startRecorder({ sessionId: sess.id, captureMode, tabId, takeover: opts?.takeover });
       setOtherLock(null);
       setPhase('recording');
       if (shouldShowPhoneTip()) setLiveNotice(t('page.errors.phoneTip', '화면을 끄거나 앱을 내리면 녹음이 멈춰요. 녹음하는 동안 화면을 켜 둘게요.') as string);
     } catch (err: any) {
+      if (err instanceof RecorderCancelledError) return;   // 여는 중에 멈췄거나 서버가 까닭을 이미 말했다
       if (err?.status === 409) { setOtherLock(err.lock || { active: true, heartbeat_at: err.heartbeat_at ?? null }); return; }
       const msg = err instanceof Error ? err.message : String(err);
       console.error('[QNote] start recording failed:', err);
       let hint = mapApiError(err, tErr);
+      if (/transient activation|user gesture/i.test(msg)) { setStartFailedOf({ sid: sess.id, text: t('page.start.tapToShare') as string }); return; }
+      if (/audio_context_suspended/.test(msg)) { setStartFailedOf({ sid: sess.id, text: t('page.start.tapAgain') as string }); return; }
       if (/Permission denied|NotAllowedError/i.test(msg)) {
         hint = t('page.errors.permissionDenied');
       } else if (/tab|display/i.test(msg)) {
@@ -1454,7 +1478,9 @@ const QNotePage = ({ scope, onRecordingChange, onDetailOpenChange, windowMode = 
       } else if (/WebSocket/i.test(msg)) {
         hint = t('page.errors.serverConnection');
       }
-      setLiveError(t('page.errors.startPrefix', { hint }));
+      setStartFailedOf({ sid: sess.id, text: t('page.errors.startPrefix', { hint }) as string });
+    } finally {
+      setStartingSid((v) => (v === sess.id ? null : v));
     }
   };
 
@@ -1708,7 +1734,7 @@ const QNotePage = ({ scope, onRecordingChange, onDetailOpenChange, windowMode = 
       meetingAnswerLength: 'medium',
       purpose: '',
       myRole: 'answer',
-    });
+    }, { record: true });
   };
 
   // ★ 2026-09-11 — 다른 창·화면에서 **새 노트 종류를 지목해** 들어오는 문 (`/notes?new=memo|quick|voice|upload`).
@@ -1749,11 +1775,15 @@ const QNotePage = ({ scope, onRecordingChange, onDetailOpenChange, windowMode = 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [newKindParam, businessId]);
 
-  const handleStartMeeting = async (cfg: StartConfig) => {
+  //   record = 이어서 바로 녹음(«바로 녹음»·설정 창 [녹음 시작]) · false = [준비만 해두기] (2026-12-23 Irene «준비할지 녹음시작할지 설정에서 알게»)
+  const handleStartMeeting = async (cfg: StartConfig, { record }: { record: boolean }) => {
+    if (creatingRef.current) return;   // 만드는 중에 또 누르면 노트가 둘 생긴다
     if (!businessId) {
-      setLiveError(t('page.errors.noBusiness'));
+      setPreparing({ error: t('page.errors.noBusiness') as string });
       return;
     }
+    creatingRef.current = true;
+    setPreparing({ error: null, record });
     setShowStartModal(false);
     setLiveError(null);
     setBlocks([]);
@@ -1761,7 +1791,7 @@ const QNotePage = ({ scope, onRecordingChange, onDetailOpenChange, windowMode = 
     pendingRef.current = null;
     setPending(null);
     try {
-      if (getRecorderState()) stopRecorder();
+      stopRecorder();
 
       const created = await createSession({
         business_id: businessId,
@@ -1841,8 +1871,12 @@ const QNotePage = ({ scope, onRecordingChange, onDetailOpenChange, windowMode = 
       setPendingConfig(cfg);
       setPhase('prepared');
       goNote(`/notes/${created.id}`, { replace: true });
+      setPreparing(null);
+      if (record && aliveRef.current) void startRecording({ session: detail, cfg });
     } catch (err) {
-      setLiveError(mapApiError(err, tErr));
+      setPreparing({ error: mapApiError(err, tErr) });
+    } finally {
+      creatingRef.current = false;
     }
   };
 
@@ -2819,7 +2853,7 @@ const QNotePage = ({ scope, onRecordingChange, onDetailOpenChange, windowMode = 
         {renderAssignBtn()}
         <SpeechTextCol>
           <SpeechRow>
-            <SpeechOriginal>{originalText}</SpeechOriginal>
+            <SpeechOriginal $translated={!allOutOfScope && hasAny}>{originalText}</SpeechOriginal>
             <InlineTime>{block.timestamp}</InlineTime>
           </SpeechRow>
           {!allOutOfScope && (hasAny || translationFailed) && (
@@ -3248,7 +3282,7 @@ const QNotePage = ({ scope, onRecordingChange, onDetailOpenChange, windowMode = 
                   <HeaderIconBtn type="button" data-testid="qnote-settings" onClick={() => { setEditingSession(true); setShowStartModal(true); }} title={t('page.controls.settings')} aria-label={t('page.controls.settings')}>
                     <SettingsIcon size={16} />
                   </HeaderIconBtn>
-                  {/* 글자 버튼이라 $compact(폰에서 36px 정사각으로 접힘)를 쓰지 않는다 — 접히면 글자가 넘친다 */}
+                  {/* 글자 버튼 — 아이콘으로 접지 않는다(접히면 글자가 넘친다) */}
                   {canSaveToSale(activeSession) && (
                   <SecondaryBtn data-testid="qnote-save-sale"
                     onClick={() => {
@@ -3260,37 +3294,8 @@ const QNotePage = ({ scope, onRecordingChange, onDetailOpenChange, windowMode = 
                     {t('saveToSale.saveOnly', { defaultValue: '상담 저장' }) as string}
                   </SecondaryBtn>
                   )}
-                  {/* 다른 기기가 녹음 중이면 시작·이어하기·종료를 숨긴다 — 입구는 RecorderLockBar [이 기기로 옮겨 녹음] 하나(확인창 뒤).
-                      옛날엔 disabled 만 걸어 켜진 색 그대로 보였고, 종료는 남의 녹음을 끝난 노트로 바꿔 버렸다 (2026-12-10) */}
-                  {phase === 'prepared' && !lockedByOther && (
-                    <PrimaryBtn $compact onClick={() => startRecording()} title={t('page.controls.startRecording')} aria-label={t('page.controls.startRecording')}>
-                      <MicIcon size={14} />
-                      <BtnLabel>{t('page.controls.startRecording')}</BtnLabel>
-                    </PrimaryBtn>
-                  )}
-                  {phase === 'recording' && (
-                    <>
-                      {/* «녹음 중» 글자는 제목 옆 상태 칩이 이미 말한다 — 여기는 깜빡이는 점만 */}
-                      <RecordingIndicator title={t('page.controls.recordingNow')} aria-label={t('page.controls.recordingNow')}>
-                        <RecordDot />
-                      </RecordingIndicator>
-                      <SecondaryBtn $compact onClick={pauseRecording} title={t('page.controls.pause')} aria-label={t('page.controls.pause')}>
-                        <StopIcon size={14} />
-                        <BtnLabel>{t('page.controls.pause')}</BtnLabel>
-                      </SecondaryBtn>
-                    </>
-                  )}
-                  {phase === 'paused' && !lockedByOther && (
-                    <PrimaryBtn $compact onClick={() => startRecording()} title={t('page.controls.resume')} aria-label={t('page.controls.resume')}>
-                      <MicIcon size={14} />
-                      <BtnLabel>{t('page.controls.resume')}</BtnLabel>
-                    </PrimaryBtn>
-                  )}
-                  {(phase === 'recording' || (phase === 'paused' && !lockedByOther)) && (
-                    <HeaderIconBtn type="button" $danger data-testid="qnote-end" onClick={() => { void endMeeting(); }} title={t('page.controls.endMeeting')} aria-label={t('page.controls.endMeeting')}>
-                      <PowerIcon size={16} />
-                    </HeaderIconBtn>
-                  )}
+                  <RecordControls phase={phase} starting={recStarting} lockedByOther={lockedByOther}
+                    onStart={() => { void startRecording(); }} onPause={() => { void pauseRecording(); }} onEnd={() => { void endMeeting(); }} />
                 </HeaderRight>
               </MainHeader>
               </HeaderBand>
@@ -3300,6 +3305,9 @@ const QNotePage = ({ scope, onRecordingChange, onDetailOpenChange, windowMode = 
             {renderParticipantBar()}
 
             {liveError && <ErrorBar>{liveError}</ErrorBar>}
+            {startFailed && (phase === 'prepared' || phase === 'paused') && !lockedByOther && (
+              <RecordStartFailedBar text={startFailed} resume={phase === 'paused'} starting={recStarting} onStart={() => { void startRecording(); }} />
+            )}
             {liveNotice && <NoticeBar>{liveNotice}</NoticeBar>}
             <QuotaBar left={quotaLeft} businessId={activeSession?.business_id} onApproved={() => { const stopped = quotaLeft?.seconds === 0; setQuotaLeft(null); if (stopped) void startRecording(); }} />
             {translationGapBar}
@@ -3420,7 +3428,7 @@ const QNotePage = ({ scope, onRecordingChange, onDetailOpenChange, windowMode = 
                   renderLive={(liveText, liveTr) => (
                     <SpeechBlockWrap data-testid="qnote-live-typing">
                       <SpeechTextCol>
-                        <SpeechOriginal>
+                        <SpeechOriginal $translated={!!liveTr}>
                           {liveText}
                           <LiveCaret aria-hidden="true" />
                         </SpeechOriginal>
@@ -3812,13 +3820,14 @@ const QNotePage = ({ scope, onRecordingChange, onDetailOpenChange, windowMode = 
         }}
       />
 
+      {preparing && <RecordPreparing error={preparing.error} record={!!preparing.record} onClose={() => setPreparing(null)} />}
       <StartMeetingModal
         open={showStartModal && !editingSession}
         presetCaptureMode={startCaptureMode}
         presetTitle={pendingEvent?.title || undefined}
         userLanguage={user?.language ?? undefined}
         onClose={() => { setShowStartModal(false); setPendingEvent(null); }}
-        onStart={handleStartMeeting}
+        onStart={(cfg, o) => handleStartMeeting(cfg, { record: !!o?.record })}
       />
 
       <StartMeetingModal
@@ -4554,40 +4563,6 @@ const NoteMetaLeft = styled.div`
   }
 `;
 
-/* 수평 엣지 바 — Q Note 헤더 높이 접기 (Q Talk 세로 엣지 바와 같은 디자인, 방향만 가로) */
-
-
-const BtnLabel = styled.span`
-  /* ★ 2026-09-07 — 접히는 폭을 768 → 1100 으로 올렸다. Irene: "버튼들 아이콘으로만 써서
-     공간확보하던지 아래에 배치해야 하는지 판단해서 제목 잘리지 않게 보완해줘."
-     3컬럼 레이아웃이라 이 패널은 1440px 화면에서도 실폭 600~700px 이다 —
-     라벨 3개(재개·일시정지·종료)가 200px 넘게 먹어 제목 칸을 짜부라뜨린다.
-     아이콘에는 title·aria-label 이 그대로 붙어 있어 뜻은 사라지지 않는다. */
-  @media (max-width: 1100px) {
-    display: none;
-  }
-`;
-
-const IconBtn = styled.button<{ $primary?: boolean; $danger?: boolean }>`
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  padding: 0;
-  background: ${(p) => p.$primary ? '#14b8a6' : '#ffffff'};
-  color: ${(p) => p.$primary ? '#ffffff' : p.$danger ? '#9f1239' : '#475569'};
-  border: 1px solid ${(p) => p.$primary ? 'transparent' : p.$danger ? '#fecdd3' : '#e2e8f0'};
-  border-radius: 8px;
-  cursor: pointer;
-  &:hover {
-    background: ${(p) => p.$primary ? '#0d9488' : p.$danger ? '#fff1f2' : '#f0fdfa'};
-    border-color: ${(p) => p.$primary ? 'transparent' : p.$danger ? '#f43f5e' : '#14b8a6'};
-    color: ${(p) => p.$primary ? '#ffffff' : p.$danger ? '#9f1239' : '#0d9488'};
-  }
-`;
-
-// 녹음 화면 머리줄의 아이콘 버튼 — 같은 줄의 글자 버튼(36px)과 높이를 맞춘다(한 줄 안 컨트롤은 같은 높이)
 // 녹음 중 «준비 n/m» — 옆 패널 여닫기(데스크탑). 태블릿·폰은 «다음 물어볼 것» 줄이 문이라 숨긴다(밴드 버튼을 늘리지 않는다 · 11-27)
 const PrepToggleBtn = styled.button<{ $on: boolean }>`
   height: 36px;
@@ -4602,12 +4577,6 @@ const PrepToggleBtn = styled.button<{ $on: boolean }>`
   cursor: pointer;
   @media (max-width: 1024px) { display: none; }
 `;
-const HeaderIconBtn = styled(IconBtn)`
-  width: 36px;
-  height: 36px;
-  flex-shrink: 0;
-`;
-
 // N+88 — 공유 Primary 버튼 (Q docs PrimaryBtn 패턴 통일)
 const ReviewPrimaryBtn = styled.button`
   height: 32px; padding: 0 14px;
@@ -4723,56 +4692,7 @@ const Badge = styled.span`
   font-weight: 500;
 `;
 
-const RecordingIndicator = styled.div`
-  /* 2026-10-04 — 점만. «녹음 중» 글자는 제목 옆 상태 칩이 말한다(제목 자리를 돌려준다) */
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 20px;
-  height: 32px;
-  flex-shrink: 0;
-`;
-
-const RecordDot = styled.span`
-  width: 8px;
-  height: 8px;
-  background: #0d9488;
-  border-radius: 50%;
-  animation: pulse 1.6s ease-in-out infinite;
-  @keyframes pulse {
-    0%, 100% { opacity: 1; transform: scale(1); }
-    50% { opacity: 0.4; transform: scale(0.85); }
-  }
-`;
-
-const compactResponsive = `
-  @media (max-width: 768px) {
-    width: 36px;
-    padding: 0;
-    gap: 0;
-  }
-`;
-
-const PrimaryBtn = styled.button<{ $compact?: boolean }>`
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  height: 36px;
-  padding: 0 18px;
-  background: #14b8a6;
-  color: #ffffff;
-  border: none;
-  border-radius: 8px;
-  font-size: 0.8125rem;
-  font-weight: 600;
-  cursor: pointer;
-  &:hover:not(:disabled) { background: #0d9488; }
-  &:disabled { opacity: .5; cursor: not-allowed; }
-  ${(p) => p.$compact ? compactResponsive : ''}
-`;
-
-const SecondaryBtn = styled.button<{ $compact?: boolean }>`
+const SecondaryBtn = styled.button`
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -4790,7 +4710,8 @@ const SecondaryBtn = styled.button<{ $compact?: boolean }>`
     background: #f0fdfa;
     border-color: #14b8a6;
   }
-  ${(p) => p.$compact ? compactResponsive : ''}
+  /* 폰 머리줄은 손가락 크기 44px — 녹음 버튼(RecordControls)과 같은 높이 */
+  @media (max-width: 640px) { height: 44px; padding: 0 12px; }
 `;
 
 
@@ -5305,11 +5226,14 @@ const BlockTime = styled.span`
   color: #94a3b8;
 `;
 
-const SpeechOriginal = styled.div`
+// 폰에서 번역을 켜면 읽는 것은 번역이다 — 번역을 크고 진하게, 원문은 흐리게 (2026-12-23 Irene «번역문자가 더 커야 하는데. 보기 어렵네»).
+//   원문의 **크기**는 바꾸지 않는다 — 번역이 늦게 도착할 때 글이 다시 접혀 화면이 튄다. 더 크게는 프로필 «글씨 크기»(rem 이라 같이 커진다).
+const SpeechOriginal = styled.div<{ $translated?: boolean }>`
   font-size: 0.9375rem;
   color: #0f172a;
   line-height: 1.65;
   word-break: break-word;
+  ${(p) => p.$translated && '@media (max-width: 640px) { color: #64748b; }'}
 `;
 
 const SpeechTranslation = styled.div`
@@ -5317,6 +5241,7 @@ const SpeechTranslation = styled.div`
   color: #64748b;
   line-height: 1.55;
   word-break: break-word;
+  @media (max-width: 640px) { font-size: 1.0625rem; color: #0f172a; line-height: 1.5; }
 `;
 
 // ─── 질문 카드 — 좌측 화자열 + 우측 본문열 (원문·번역·답변 동일 좌측정렬) ─
@@ -5507,6 +5432,7 @@ const QuestionTranslation = styled.div`
   color: #64748b;
   line-height: 1.5;
   word-break: break-word;
+  @media (max-width: 640px) { font-size: 1.0625rem; color: #0f172a; line-height: 1.5; }
 `;
 
 // TranslationPending 제거 — 번역이 없으면 영역 자체를 숨김 (placeholder 대신)
@@ -5584,6 +5510,7 @@ const AnswerTranslation = styled.div`
   border-top: 1px solid #fef08a;
   padding-top: 6px;
   margin-top: 2px;
+  @media (max-width: 640px) { font-size: 1rem; color: #0f172a; line-height: 1.5; }
 `;
 
 const AnswerLoading = styled.div`
