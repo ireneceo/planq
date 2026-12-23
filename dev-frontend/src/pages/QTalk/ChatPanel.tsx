@@ -42,7 +42,9 @@ import { getProfileCardRoom, type ProfileCardRoom } from '../../services/profile
 import ChatAttachEntityModal, { type ChatAttachKind } from './ChatAttachEntityModal';
 import ChatMeetingModal from './ChatMeetingModal';
 import ChatAiBar from './ChatAiBar';   // «+» AI 로 쓰기(입력칸 채우기만)
-import OverflowMenu, { type OverflowItem } from '../../components/Common/OverflowMenu';
+import OverflowMenu from '../../components/Common/OverflowMenu';
+import { chatPlusItems } from './chatPlusItems';   // «+» 항목
+import { useDevicePick } from '../../hooks/useDevicePick';
 import UserInfoPopover from '../../components/Common/UserInfoPopover';
 import ChatPinnedBar, { AnnouncementHead } from './ChatPinnedBar';
 import NameCardViewDrawer from '../../components/NameCard/NameCardViewDrawer';
@@ -955,6 +957,7 @@ const ChatPanel: React.FC<Props> = ({
       return uploadOne(f, `pasted-${stamp}${files.length > 1 ? `-${i + 1}` : ''}${ext}`);
     }));
   };
+  const devicePick = useDevicePick({ onFiles: (fs) => { void uploadMany(fs); } });   // «+» 사진 찍기·고르기 — 칩으로 담고 사람이 보낸다
   // 방을 옮기면 고르던·올리던 첨부를 버린다(옛: A 방에서 고른 그림이 B 방 입력칸에 남아 B 방으로 갔다).
   //   글 초안은 방별로 남지만 첨부는 그 방 폴더에 올라간 것이라 다른 방으로 옮길 수 없다.
   const prevConvForStageRef = useRef(activeConversationId);
@@ -2654,7 +2657,7 @@ const ChatPanel: React.FC<Props> = ({
           </InputToolbar>
         )}
         {(uploadingFiles.length > 0 || stagedExistingIds.length > 0 || stagedRawFiles.length > 0 || stagedPostIds.length > 0) && (
-          <StagedRow>
+          <StagedRow data-editing-active="1" /* 담아 둔 첨부가 새 버전 새로고침에 사라지지 않게 */>
             {uploadingFiles.map((u) => (
               u.error ? (
                 <UploadErrorChip key={u.tempId} role="alert">
@@ -2725,86 +2728,15 @@ const ChatPanel: React.FC<Props> = ({
                 <path d="M12 5v14M5 12h14" />
               </svg>
             )}
-            items={([
-              {
-                key: 'file',
-                label: t('chat.input.attach', '파일 첨부') as string,
-                testId: 'chat-plus-file',
-                icon: (
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
-                    <path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/>
-                  </svg>
-                ),
-                onClick: () => setFilePickerOpen(true),
-              },
-              ...(businessId && activeConversationId && secretRoomOk ? [{
-                key: 'secret',
-                label: t('secret.menu', '비밀값 보내기') as string,
-                testId: 'chat-plus-secret',
-                icon: (
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-                    <rect x="4" y="11" width="16" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" />
-                  </svg>
-                ),
-                onClick: () => setSecretSend({ text: '' }),
-              }] : []),
-              ...(!isClient && businessId && activeConversationId ? [{
-                key: 'card',
-                label: t('cards:sendCard.button') as string,
-                testId: 'chat-send-name-card',
-                icon: (
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-                    <rect x="2" y="5" width="20" height="14" rx="2" /><circle cx="8" cy="12" r="2.2" /><path d="M13 10h5M13 14h4" />
-                  </svg>
-                ),
-                onClick: () => setNameCardOpen(true),
-              }, {
-                key: 'profile',
-                // 고객·게스트가 있는 방은 비활성 + 이유(사람 소개는 명함으로 — docs/CHAT_PROFILE_CARDS_DESIGN.md)
-                label: (profileRoom && !profileRoom.allowed
-                  ? t('chat.profile.menuTeamOnly', '고객·멤버 정보 (팀 방에서만)')
-                  : t('chat.profile.menu', '고객·멤버 정보 보내기')) as string,
-                testId: 'chat-plus-profile',
-                disabled: !profileRoom || !profileRoom.allowed,
-                icon: (
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-                    <circle cx="9" cy="8" r="3.5" /><path d="M2.5 20c0-3.5 3-5.5 6.5-5.5s6.5 2 6.5 5.5" /><path d="M16 4.5a3.5 3.5 0 0 1 0 7M19 14.5c1.6.8 2.5 2.6 2.5 5.5" />
-                  </svg>
-                ),
-                onClick: () => setProfileOpen(true),
-              }, {
-                key: 'task',
-                label: t('chat.attach.task', '업무 첨부') as string,
-                testId: 'chat-plus-task',
-                icon: (
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-                    <path d="M9 11l3 3 8-8" /><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9" />
-                  </svg>
-                ),
-                onClick: () => setAddKind('task'),
-              }, {
-                key: 'event',
-                label: t('chat.attach.event', '일정 첨부') as string,
-                testId: 'chat-plus-event',
-                icon: (
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-                    <rect x="3" y="4" width="18" height="18" rx="2" /><path d="M16 2v4M8 2v4M3 10h18" />
-                  </svg>
-                ),
-                onClick: () => setAddKind('event'),
-              }, {
-                key: 'ai', label: t('chat.ai.menu', 'AI 로 쓰기') as string, testId: 'chat-plus-ai',
-                icon: (<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden><path d="M12 2l2.4 7.4H22l-6.2 4.5 2.4 7.4L12 16.8 5.8 21.3l2.4-7.4L2 9.4h7.6L12 2z" /></svg>),
-                onClick: () => setAiConvId(activeConversationId),
-              }, ...(isSupportRoom ? [] : [{
-                key: 'meeting',
-                label: t('chat.meeting.menu', '화상 미팅 만들기') as string,
-                testId: 'chat-plus-meeting',
-                icon: (<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><rect x="2" y="6" width="14" height="12" rx="2" /><path d="M16 10l6-3v10l-6-3" /></svg>),
-                onClick: () => setMeetingOpen(true),
-              }])] : []),
-            ] as OverflowItem[])}
+            items={chatPlusItems({
+              t, isClient, inRoom: !!businessId && !!activeConversationId, secretRoomOk, isSupportRoom, profileRoom,
+              onCamera: devicePick.openCamera, onPhotos: devicePick.openPhotos,
+              onFile: () => (isClient ? devicePick.openFiles() : setFilePickerOpen(true)),   // 고객은 고를 것이 «내 기기 파일» 뿐이라 창을 거치지 않는다
+              onSecret: () => setSecretSend({ text: '' }), onCard: () => setNameCardOpen(true), onProfile: () => setProfileOpen(true),
+              onEntity: setAddKind, onAi: () => setAiConvId(activeConversationId), onMeeting: () => setMeetingOpen(true),
+            })}
           />
+          {devicePick.inputs}
           {/* #380 — 입력창 이모지. 커서 위치에 삽입하고 draft·포커스를 그대로 유지한다. */}
           <EmojiPickerButton
             onPick={(emoji) => {
@@ -2904,18 +2836,17 @@ const ChatPanel: React.FC<Props> = ({
       {previewCard && (
         <PostPreviewModal postId={previewCard.post_id} title={previewCard.title} onClose={() => setPreviewCard(null)} />
       )}
-      {businessId && (
+      {/* 고객은 파일함 검색·Drive·문서 카드를 쓰지 않는다(그 라우트들이 고객에게 닫혀 있다) — «+» 가 내 기기 파일을 바로 연다. */}
+      {!isClient && businessId && (
         <FilePicker
           open={filePickerOpen}
           onClose={() => setFilePickerOpen(false)}
           businessId={Number(businessId)}
           onPick={handleFilePicked}
           title={t('chat.input.attach', '파일·문서 첨부') as string}
-          // 고객은 파일함 검색·Drive·문서 카드를 쓰지 않는다(그 라우트들이 고객에게 닫혀 있다) — 내 기기 파일만.
-          mode={isClient ? 'upload' : 'both'}
           variant="modal"
           multiple
-          includePosts={!isClient}
+          includePosts
         />
       )}
       {!isClient && businessId && activeConversationId && (

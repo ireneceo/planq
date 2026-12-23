@@ -24,6 +24,7 @@ import { fetchWorkspaceFiles, fetchWorkspaceFolders, formatBytes, type ProjectFi
 import { buildFolderAttachOptions, FOLDER_ATTACH_MAX } from './attachFolders';
 import { fetchPosts, type PostRow } from '../../services/posts';
 import DriveImportSection from './DriveImportSection';
+import { canTakePhoto, isTouchAttach, useDevicePick } from '../../hooks/useDevicePick';
 
 interface Props {
   businessId: number;
@@ -57,6 +58,8 @@ interface Props {
   /** 접기 — 쓰는 자리가 좁은 곳(메일 답장)에서 드롭존·검색·Drive 를 «📎 파일 첨부 (N)» 한 줄로 접는다.
    *  기본은 접힘. 접혀 있어도 그 줄에 파일을 떨어뜨리면 붙는다(펼치지 않아도 된다). */
   collapsible?: boolean;
+  /** 폰의 [사진 찍기] 를 숨긴다 — 폰 카메라 사진이 늘 넘는 작은 용량 한도(문의·피드백 1MB)인 칸 */
+  noCamera?: boolean;
 }
 
 const AttachmentField: React.FC<Props> = ({
@@ -69,6 +72,7 @@ const AttachmentField: React.FC<Props> = ({
   projectId = null,
   driveScope = 'workspace',
   collapsible = false,
+  noCamera = false,
 }) => {
   // searchPostsPlaceholder is deprecated — 통합 검색에서는 searchPlaceholder 만 사용
   const { t, i18n } = useTranslation('common');
@@ -142,6 +146,11 @@ const AttachmentField: React.FC<Props> = ({
     if (arr.length === 0) return;
     onUploadsChange([...uploads, ...arr]);
   }, [uploads, onUploadsChange]);
+
+  // 폰·태블릿 — 끌어놓을 일이 없으니 점선 칸 대신 누르는 버튼 둘(2026-12-23). 이미지를 받지 않는 칸(CSV·PDF)엔 카메라가 없다.
+  const devicePick = useDevicePick({ onFiles: addUploads, accept });
+  const touch = isTouchAttach();
+  const camera = touch && !noCamera && canTakePhoto() && (!accept || /image\/|\.(jpe?g|png)\b/i.test(accept));
 
   const onDrop = (e: DragEvent<HTMLElement>) => {
     e.preventDefault(); setDragOver(false);
@@ -229,6 +238,28 @@ const AttachmentField: React.FC<Props> = ({
       )}
       {collapsible && collapsedChips(false)}
       {collapsible && uploads.length > 0 && <FieldGap $small />}
+      {touch ? (
+        <>
+          <TouchRow $dragOver={dragOver} onDrop={onDrop} onDragOver={onDragOver} onDragLeave={onDragLeave}>
+            {camera && (
+              <TouchBtn type="button" data-testid="attach-camera" disabled={disabled} onClick={devicePick.openCamera}>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" /><circle cx="12" cy="13" r="4" />
+                </svg>
+                <span>{t('attach.takePhoto', '사진 찍기') as string}</span>
+              </TouchBtn>
+            )}
+            <TouchBtn type="button" data-testid="attach-pick" disabled={disabled} onClick={devicePick.openFiles}>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="17 8 12 3 7 8" /><line x1="12" y1="3" x2="12" y2="15" />
+              </svg>
+              <span>{(camera ? t('attach.choosePhotosFiles', '사진·파일 고르기') : t('attach.chooseFiles', '파일 고르기')) as string}</span>
+            </TouchBtn>
+          </TouchRow>
+          {(uploadAcceptHint || uploadHint) && <TouchHint>{uploadAcceptHint || uploadHint}</TouchHint>}
+          {devicePick.inputs}
+        </>
+      ) : (
       <UploadDrop
         $dragOver={dragOver}
         onClick={() => !disabled && inputRef.current?.click()}
@@ -253,6 +284,7 @@ const AttachmentField: React.FC<Props> = ({
           disabled={disabled}
         />
       </UploadDrop>
+      )}
 
       {!collapsible && uploads.length > 0 && (
         <ChipList>
@@ -407,6 +439,20 @@ const UploadDrop = styled.div<{ $dragOver?: boolean }>`
   /* 폰은 끌어다 놓을 일이 없다 — 누르는 칸만 남기고 높이를 줄인다(옛 약 150px → 약 70px, 2026-10-20 문서 작성 폰 최적화) */
   @media (max-width: 640px) { padding: 12px; gap: 4px; border-width: 1.5px; }
 `;
+const TouchRow = styled.div<{ $dragOver?: boolean }>`
+  display: flex; gap: 8px; border-radius: 8px;
+  outline: ${p => (p.$dragOver ? '2px dashed #14B8A6' : 'none')}; outline-offset: 2px;
+`;
+const TouchBtn = styled.button`
+  flex: 1 1 0; min-width: 0; min-height: 44px; padding: 6px 10px; box-sizing: border-box;
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  background: #FFFFFF; color: #334155; border: 1px solid #CBD5E1; border-radius: 8px;
+  font-size: 0.8125rem; font-weight: 600; line-height: 1.25; cursor: pointer; touch-action: manipulation;
+  svg { width: 18px; aspect-ratio: 1; flex-shrink: 0; color: #64748B; }
+  &:active:not(:disabled) { background: #F0FDFA; border-color: #14B8A6; }
+  &:disabled { opacity: 0.5; cursor: not-allowed; }
+`;
+const TouchHint = styled.div`margin-top: 6px; font-size: 0.6875rem; color: #64748B;`;
 const UploadIcon = styled.svg`width: 36px; height: 36px; color: #94A3B8;
   @media (max-width: 640px) { width: 22px; height: 22px; }
 `;

@@ -1001,6 +1001,9 @@
   },
   "attach": {
     "toggle": "파일 첨부",
+    "takePhoto": "사진 찍기",
+    "choosePhotosFiles": "사진·파일 고르기",
+    "chooseFiles": "파일 고르기",
     "remove": "{{name}} 빼기",
     "uploadHint": "파일을 드래그하거나 클릭",
     "uploadAccept": "여러 파일 한번에 가능 · 워크스페이스에 자동 저장",

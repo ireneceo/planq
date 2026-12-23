@@ -120,6 +120,12 @@ export async function openSystemBrowser(url: string): Promise<boolean> {
 export const nativePlatform = (): 'ios' | 'android' | 'web' =>
   Capacitor.getPlatform() as 'ios' | 'android' | 'web';
 
+/** 파일 입력칸의 `capture` 로 카메라가 실제로 열리는가. 안드로이드 앱만 껍데기를 가린다 —
+ *  AndroidManifest 의 <queries> IMAGE_CAPTURE 가 있는 빌드부터 열리고(2026-12-23), 옛 앱은 조용히 파일 고르기가 뜬다.
+ *  같은 앱 버전에 처음 들어간 PresenceCheck 플러그인이 있으면 그 빌드다. */
+export const nativeCanOpenCamera = (): boolean =>
+  nativePlatform() !== 'android' || Capacitor.isPluginAvailable('PresenceCheck');
+
 /**
  * 외부 URL(결제·외부 사이트)로 나가기 — 네이티브/웹 분기.
  *  - 웹: 현재 탭에서 리다이렉트(`window.location.href`). 돌아올 때 success_url 이 SPA 를 재마운트해 상태 갱신.

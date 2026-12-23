@@ -904,7 +904,7 @@ const CueHelpDrawer: React.FC<{
                     existingFileIds={[]}
                     onExistingFileIdsChange={() => { /* 피드백은 기존 파일 연결 없음 */ }}
                     hideExistingSearch
-                    accept="image/*"
+                    accept="image/*" noCamera
                     uploadAcceptHint={t('qhelper.fbAttachHint', '최대 3개, 파일당 1MB 이하 (스크린샷 권장)') as string}
                   />
                 ) : (
@@ -980,7 +980,7 @@ const CueHelpDrawer: React.FC<{
                       existingFileIds={[]}
                       onExistingFileIdsChange={() => { /* 문의는 기존 파일 연결 없음 */ }}
                       hideExistingSearch
-                      accept="image/*"
+                      accept="image/*" noCamera
                       uploadAcceptHint={t('qhelper.fbAttachHint', '최대 3개, 파일당 1MB 이하 (스크린샷 권장)') as string}
                     />
                   ) : (

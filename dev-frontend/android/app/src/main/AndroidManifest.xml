@@ -112,6 +112,14 @@
         </provider>
     </application>
 
+    <!-- 첨부 «사진 찍기»(2026-12-23) — 안드로이드 11+ 는 여기 적지 않은 앱이 안 보여 카메라 대신 파일 고르기가 뜬다.
+         ★ CAMERA 권한은 넣지 않는다 — 선언하면 권한 창이 생기고 거절하면 아무 일도 안 일어난다(시스템 카메라는 권한이 필요 없다). -->
+    <queries>
+        <intent>
+            <action android:name="android.media.action.IMAGE_CAPTURE" />
+        </intent>
+    </queries>
+
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />

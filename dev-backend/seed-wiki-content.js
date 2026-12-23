@@ -530,6 +530,7 @@ const ARTICLES = [
     body: [
       s('Q Talk 좌측에서 대화 상대(고객·팀)를 선택하거나 새 대화를 만듭니다.', 'In Q Talk, pick a client/team on the left or create a new chat.'),
       s('메시지를 입력하면 실시간으로 전달됩니다. 파일도 함께 보낼 수 있습니다.', 'Type a message to send in real time — you can attach files too.'),
+      s('폰에서는 입력칸 옆 **+** › **사진 찍기** 를 누르면 카메라가 바로 열립니다. 찍은 사진은 입력칸에 담기고, 보내기를 눌러야 전송됩니다.', 'On your phone, tap **+** next to the message box › **Take photo** to open the camera right away. The photo waits in the message box until you tap send.'),
       // 2026-12-14 · 2026-12-19 — AI 로 쓰기 · 화상 미팅
       s('입력칸 왼쪽 **+** 의 **AI 로 쓰기** 를 누르고 하고 싶은 말을 대충 적으면 AI 가 메시지로 써 줍니다. 이미 쓴 글은 다듬어 줍니다. 결과는 입력칸에 들어가기만 하니 확인하고 직접 보냅니다.',
         'Tap **+** next to the input and choose **Write with AI**: say roughly what you mean and AI writes the message, or polishes what you already typed. It only fills the input box — you check it and press send.'),

@@ -94,6 +94,7 @@ const backupErrs = [
   ...MA.assertSingleRulesLocation(SRC, MA.rulesNameOf(path.join(SRC, 'main/AndroidManifest.xml'))),
 ];
 backupErrs.forEach((e) => fail.push(e));
+MA.assertCameraCapture(path.join(SRC, 'main/AndroidManifest.xml')).forEach((e) => fail.push(e));   // 첨부 «사진 찍기»(2026-12-23)
 if (!backupErrs.length) console.log('  백업: allowBackup=false · 규칙 두 섹션 전 도메인 · 소스셋 덮어쓰기 없음 ✓');
 
 // targetSdk — Play 는 매년 최소 target API 를 올리고, 미달이면 **업로드 자체를 거부**한다.

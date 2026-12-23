@@ -1001,6 +1001,9 @@
   },
   "attach": {
     "toggle": "Attach files",
+    "takePhoto": "Take photo",
+    "choosePhotosFiles": "Choose photos or files",
+    "chooseFiles": "Choose files",
     "remove": "Remove {{name}}",
     "uploadHint": "Drag files here or click to browse",
     "uploadAccept": "Multiple files supported · saved to workspace",

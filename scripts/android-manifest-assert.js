@@ -169,7 +169,21 @@ function rulesNameOf(manifestFile) {
   return m ? m[1] : null;
 }
 
+/** 첨부 «사진 찍기» — <queries> 에 IMAGE_CAPTURE 가 없으면 카메라 대신 파일 고르기가 뜬다. CAMERA 권한은 없어야 한다(권한 창·거절 시 무반응). */
+function assertCameraCapture(file) {
+  const { doc, errs } = parse(file);
+  if (errs.length) return errs;
+  const out = [];
+  const seen = els(doc, 'queries').flatMap((q) => els(q, 'action')).map((a) => a.getAttribute('android:name'));
+  if (!seen.includes('android.media.action.IMAGE_CAPTURE')) out.push('AndroidManifest <queries> 에 IMAGE_CAPTURE 가 없습니다 — 첨부 «사진 찍기» 가 카메라를 못 엽니다.');
+  if (els(doc, 'uses-permission').some((p) => p.getAttribute('android:name') === 'android.permission.CAMERA')) {
+    out.push('AndroidManifest 에 CAMERA 권한이 있습니다 — 첨부 «사진 찍기» 가 권한 창에 막힙니다(시스템 카메라는 권한이 필요 없음).');
+  }
+  return out;
+}
+
 module.exports = {
+  assertCameraCapture,
   assertManifest, assertRulesFile, assertNoSourceSetOverride,
   assertSingleRulesLocation, rulesNameOf, NEED_DOMAINS,
 };

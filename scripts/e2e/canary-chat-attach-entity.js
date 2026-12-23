@@ -124,6 +124,15 @@ async function run() {
         await searchFor('');
         for (let i = 0; i < 10; i++) { st = await modalState(page); if (st && st.rows) break; await b.sleep(400); }
         if (vp.name === 'desktop' && st.firstId) {
+          // 맨 위가 대외비(보안 등급) 업무면 서버가 막는 것이 맞다 — 막히지 않는 첫 줄을 고른다(2026-12-23)
+          const { shareBlockedBy } = require('/opt/planq/dev-backend/services/taskPublicShare');
+          const { Task } = require('/opt/planq/dev-backend/models');
+          const prefix = st.firstId.replace(/\d+$/, '');
+          const rowIds = await page.evaluate((pre) => [...document.querySelectorAll(`[data-testid^="${pre}"]`)].map((e) => e.getAttribute('data-testid')).filter((x) => /\d+$/.test(x)), prefix);
+          for (const r of rowIds) {
+            const task = await Task.findByPk(Number(r.match(/\d+$/)[0]));
+            if (task && !(await shareBlockedBy(task))) { st.firstId = r; break; }
+          }
           const since = new Date(Date.now() - 1000);
           const before = await cardCount('task', since);
           await page.click(`[data-testid=${st.firstId}]`);

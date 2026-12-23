@@ -459,6 +459,8 @@
       "extracting": "Extracting...",
       "extractNow": "Extract tasks",
       "attach": "Attach file",
+      "takePhoto": "Take photo",
+      "choosePhotos": "Choose photos & videos",
       "more": "Send · add",
       "attachExisting": "Existing file (no re-upload)",
       "placeholder": "Type a message",
