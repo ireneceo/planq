@@ -1,3 +1,9 @@
+### 답 기다림 — 폰에서 Drive 파일 하나 골라 보기 (방 0f7ea25f · 2026-12-23)
+- 무엇: dev 에서 Irene 폰으로 채팅 첨부 › 회사 Drive › 찾아보기 → 파일 1개. 왜: 구글 로그인 뒤는 이 서버가 못 거친다 → Fable 완료 검증 FAIL 의 유일한 까닭(코드 결함 0)
+- 답이 오면: audit_logs `drive_pick_started`·`drive_pick_selected`(ws 3·6)와 새 files 행, 서버 로그 `[drive/pick] failed` 확인 → 되면 게이트 PASS 처리 근거로 ✅ · 안 되면(keys 에 picked_file_ids 없음) 설계부터 다시(OAuth 클라이언트 종류)
+- 그 전에는 e909d24c2·5c8bf31e2 를 운영에 내보내지 않는다
+- 한 것: 폰·태블릿·앱·사파리·파이어폭스 = 구글 새 창, 컴퓨터 크롬 = 화면 안 창 + 새 창 길 · 연결 계정과 다르면 나만 보기 · 서버 34/34 · 기기 32/32 · 빌드 0 · 가드 0 · health 110 · tenant 0 · Fable 설계 FIX 반영
+
 - ✅ [Opus] 🧪 묶음 검증 5개 — 전부 통과 (방 e784c305 · 2026-12-23) · 검증 기준 커밋 53a698e6c · Fable 미검증(자체 검증 — 화면·내부 도구) · 운영 반영: 다음 배포 때
   빌드 0 · 헬스 110/110 · 가드 98/99 rc 0 · tenant,toggles 0 · 화면 6종 0(미측정 0) · landingreveal·phonebands·chatphotopick·dashupgrade·chatattachentity 0 · 순찰 7환경 0
   고친 것 ① 새 소식 작성기: 제목 꼬리 «Fable PASS»·«플랫폼 관리자» 때문에 고객 기능이 통째로 빠지던 것 · 내부 일이 남던 것(90d2ac8d7) ② phonebands 헛빨강(편집 권한 늦게 옴 · 53a698e6c)
