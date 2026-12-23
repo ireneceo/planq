@@ -46,7 +46,7 @@ export default function DownloadTray() {
   const metaOf = (it: DownloadItem): string => {
     if (it.phase === 'saving') return t('downloadTray.saving', { defaultValue: '저장 중…' }) as string;
     if (it.phase === 'done') return t('downloadTray.done', { defaultValue: '완료' }) as string;
-    if (it.phase === 'error') return errorText(it.error || '');
+    if (it.phase === 'error') return it.errorIsText && it.error ? it.error : errorText(it.error || '');
     const pct = progressPercent(it.received, it.total);
     if (pct !== null && it.total) {
       return t('downloadTray.progress', {

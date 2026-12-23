@@ -6,7 +6,7 @@
 // ★ 엑셀 전용 형식(.xlsx)을 만들지 않는 이유: 엑셀은 CSV 를 그대로 연다. 사용자가 원하는 건
 //   "엑셀에서 열리는 것" 이지 특정 확장자가 아니고, BOM 만 붙이면 한글도 깨지지 않는다.
 //   서식이 필요한 표(청구서 등)는 이미 PDF 가 담당한다.
-import { downloadBlob } from './download';
+import { saveLocalFile } from '../services/downloadManager';
 
 export interface CsvColumn<T> {
   key: keyof T | string;
@@ -42,8 +42,8 @@ export function rowsToCsv<T>(rows: T[], columns: CsvColumn<T>[]): string {
 export function downloadCsv(filename: string, csv: string) {
   // BOM 추가 — Excel 한글 깨짐 방지
   const blob = new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8;' });
-  // 웹은 동기 실행, 네이티브는 비동기 저장/공유 (fire-and-forget — 동기 시그니처 유지).
-  void downloadBlob(blob, filename);
+  // 웹은 동기 실행, 네이티브는 비동기 저장/공유 (동기 시그니처 유지). 실패는 다운로드 트레이가 문구 + [다시 시도] 로 말한다.
+  void saveLocalFile(blob, filename);
 }
 
 export function downloadRowsAsCsv<T>(filename: string, rows: T[], columns: CsvColumn<T>[]) {

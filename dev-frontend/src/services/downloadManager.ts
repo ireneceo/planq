@@ -27,6 +27,8 @@ export interface DownloadItem {
   total: number | null;
   phase: DownloadPhase;
   error?: string;
+  /** error 가 이미 사용자 언어 문장이다(기기 저장 실패) — 코드 번역을 거치지 않는다 */
+  errorIsText?: boolean;
   startedAt: number;
 }
 
@@ -55,6 +57,7 @@ const controllers = new Map<string, AbortController>();
 const requests = new Map<string, DownloadRequest>();
 const inflight = new Map<string, Promise<void>>();   // 요청 키 → 진행 중 약속
 const keyOfId = new Map<string, string>();
+const localRetries = new Map<string, () => void>();   // 서버에 다시 받지 않는 파일(화면이 만든 CSV)의 [다시 시도]
 
 function emit() {
   const snap = items.slice();
@@ -70,6 +73,7 @@ function remove(id: string) {
   items = items.filter((it) => it.id !== id);
   controllers.delete(id);
   requests.delete(id);
+  localRetries.delete(id);
   // inflight 은 건드리지 않는다 — 같은 요청이 새로 시작됐을 수 있다(약속은 run 의 finally 가 푼다).
   keyOfId.delete(id);
   emit();
@@ -220,9 +224,33 @@ export function cancelDownload(id: string) {
 /** 트레이의 [다시 시도] — 같은 요청을 처음부터. 화면 쪽 onProgress 는 이미 끝났으므로 싣지 않는다. */
 export function retryDownload(id: string) {
   const req = requests.get(id);
+  const local = localRetries.get(id);
   remove(id);
+  if (local) { local(); return; }
   if (!req) return;
   startDownload({ url: req.url, filename: req.filename, init: req.init, auth: req.auth }).catch(() => { /* 트레이가 말한다 */ });
+}
+
+/**
+ * 화면이 만든 파일(CSV 등)을 저장한다 — 실패만 트레이가 말한다. 되면 아무 표시도 없다(옛 동작 그대로).
+ * 앱에서 기기 저장이 실패하면 여태 아무 말 없이 끝나 «눌러도 반응 없는 버튼» 이 됐다(2026-12-23 순찰).
+ * 웹의 a[download] 클릭은 누른 그 순간 실행돼야 하므로 downloadBlob 앞에 await 를 두지 않는다. throw 하지 않는다.
+ */
+export async function saveLocalFile(blob: Blob, filename: string): Promise<void> {
+  try {
+    await downloadBlob(blob, filename);
+  } catch (e) {
+    const stale = items.find((it) => localRetries.has(it.id) && it.name === filename);
+    if (stale) remove(stale.id);
+    seq += 1;
+    const id = `dl-${Date.now()}-${seq}`;
+    localRetries.set(id, () => { void saveLocalFile(blob, filename); });
+    items = [...items, {
+      id, name: filename, received: blob.size, total: blob.size, phase: 'error',
+      error: e instanceof Error ? e.message : String(e), errorIsText: true, startedAt: Date.now(),
+    }];
+    emit();
+  }
 }
 
 export function dismissDownload(id: string) { remove(id); }

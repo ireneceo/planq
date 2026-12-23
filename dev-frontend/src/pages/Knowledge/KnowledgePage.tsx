@@ -8,7 +8,7 @@
 //   - 카운트 0 카테고리 자동 숨김
 import React, { useEffect, useMemo, useState, useCallback, useRef } from 'react';
 import { sanitizeRichText } from '../../utils/sanitizeHtml';
-import { downloadBlob } from '../../utils/download';
+import { saveLocalFile } from '../../services/downloadManager';
 import { useSearchParams } from 'react-router-dom';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
@@ -743,7 +743,7 @@ const KnowledgePage: React.FC<KnowledgePageProps> = ({ embedded = false, mode = 
     });
     const csv = [header, ...rows].map(r => r.map(csvCell).join(',')).join('\r\n');
     const blob = new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' });
-    void downloadBlob(blob, `knowledge-${new Date().toISOString().slice(0,10)}.csv`);
+    void saveLocalFile(blob, `knowledge-${new Date().toISOString().slice(0,10)}.csv`);
   };
 
   if (!businessId) return null;
