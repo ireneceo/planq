@@ -41,6 +41,7 @@
     "weeklyDone": "Tasks completed per week",
     "weeklyHint": "Last 8 weeks",
     "weeklyThisWeek": "This week",
+    "weeklyThisWeekShort": "Now",
     "weeklyTip": "{{n}} completed",
     "weeklyEmpty": "No tasks completed in the last 8 weeks",
     "workload": "Workload by person",

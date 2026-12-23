@@ -89,7 +89,9 @@ async function run() {
         const total = await page.evaluate(async (email) => {
           try {
             const l = await (await fetch('/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'include', body: JSON.stringify({ email, password: 'Test1234!' }) })).json();
-            const r = await fetch('/api/dashboard/todo?business_id=6', { headers: { Authorization: 'Bearer ' + l.data.token, 'X-Workspace-Id': '6' } });
+            // 다른 시험(밤 검사)이 이 계정의 워크스페이스를 옮겨 둘 수 있다 — 화면이 연 곳과 같은 곳을 센다
+            const ws = String(l.data.user.active_business_id || l.data.user.business_id);
+            const r = await fetch('/api/dashboard/todo?business_id=' + ws, { headers: { Authorization: 'Bearer ' + l.data.token, 'X-Workspace-Id': ws } });
             return (await r.json()).data?.total;
           } catch { return null; }
         }, role.email);
@@ -128,9 +130,10 @@ async function run() {
           ok(`${tag} 회사 보기 주간 완료`, chartGood(cw, 8), JSON.stringify(cw));
           const wl = await page.evaluate(() => {
             const rows = [...document.querySelectorAll('[data-testid="org-workload-row"]')];
-            return { rows: rows.length, over: document.scrollingElement.scrollWidth > innerWidth + 1, cut: rows.filter((r) => r.scrollWidth > r.clientWidth + 1).length };
+            const dept = [...document.querySelectorAll('[data-testid="org-dept-row"]')].map((r) => Math.round(r.getBoundingClientRect().height));
+            return { dept, rows: rows.length, over: document.scrollingElement.scrollWidth > innerWidth + 1, cut: rows.filter((r) => r.scrollWidth > r.clientWidth + 1).length };
           });
-          ok(`${tag} 사람별 업무량`, wl.rows > 0 && !wl.over && wl.cut === 0, JSON.stringify(wl));
+          ok(`${tag} 사람별 업무량`, wl.rows > 0 && wl.dept.every((x) => x < 60) && !wl.over && wl.cut === 0, JSON.stringify(wl));
           await page.evaluate(() => { window.scrollTo(0, 0); document.querySelector('[data-testid="dashboard-scope"]').scrollIntoView({ block: 'start' }); });
           await page.screenshot({ path: `${SHOTS}/dash-company-${w}.png` });
           if (w === 1440) {

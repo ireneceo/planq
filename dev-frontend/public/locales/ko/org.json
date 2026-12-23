@@ -41,6 +41,7 @@
     "weeklyDone": "주간 완료 업무",
     "weeklyHint": "최근 8주",
     "weeklyThisWeek": "이번 주",
+    "weeklyThisWeekShort": "이번 주",
     "weeklyTip": "{{n}}건 완료",
     "weeklyEmpty": "최근 8주 동안 완료한 업무가 없습니다",
     "workload": "사람별 업무량",

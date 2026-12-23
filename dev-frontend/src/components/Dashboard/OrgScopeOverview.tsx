@@ -89,10 +89,10 @@ const OrgScopeOverview: React.FC<Props> = ({ bizId, scope, departmentId }) => {
         <Section>
           <SecTitle>{t('dashboard.byDepartment') as string}</SecTitle>
           {data.byDepartment.map((d) => (
-            <BreakRow key={d.id ?? 'none'}>
+            <BreakRow key={d.id ?? 'none'} data-testid="org-dept-row">
               <BreakName>
                 <Dot $c={d.color || '#cbd5e1'} />
-                {d.name || (t('dashboard.unassignedDept') as string)}
+                <NameText>{d.name || (t('dashboard.unassignedDept') as string)}</NameText>
                 <MutedCount>· {t('dashboard.members') as string} {d.member_count}</MutedCount>
               </BreakName>
               <BreakBarWrap><BreakBar style={{ width: `${(d.active / maxDept) * 100}%` }} /></BreakBarWrap>
@@ -172,12 +172,14 @@ const MoreBtn = styled.button`
 const SecTitle = styled.div`font-size: 0.8125rem; font-weight: 700; color: #0f172a; margin-bottom: 12px;`;
 const BreakRow = styled.div<{ $click?: boolean }>`
   display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 2fr) 108px; gap: 12px; align-items: center; padding: 7px 0;
+  /* 폰 — 이름·숫자 윗줄, 막대 아랫줄(한 줄이면 부서 이름이 글자마다 꺾였다) */
+  @media (max-width: 640px) { grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; }
   ${(p) => p.$click && 'cursor: pointer; border-radius: 8px; margin: 0 -8px; padding: 7px 8px; &:hover { background: #f8fafc; }'}
 `;
 const BreakName = styled.div`font-size: 0.8125rem; font-weight: 600; color: #334155; display: flex; align-items: center; gap: 6px; min-width: 0;`;
 const Dot = styled.span<{ $c: string }>`width: 9px; height: 9px; border-radius: 50%; background: ${(p) => p.$c}; flex-shrink: 0;`;
-const MutedCount = styled.span`font-size: 0.75rem; color: #94a3b8; font-weight: 500;`;
-const BreakBarWrap = styled.div`height: 8px; background: #f1f5f9; border-radius: 999px; overflow: hidden;`;
+const MutedCount = styled.span`white-space: nowrap; font-size: 0.75rem; color: #94a3b8; font-weight: 500;`;
+const BreakBarWrap = styled.div`@media (max-width: 640px) { grid-row: 2; grid-column: 1 / -1; } height: 8px; background: #f1f5f9; border-radius: 999px; overflow: hidden;`;
 const BreakBar = styled.div`height: 100%; background: #14b8a6; border-radius: 999px; transition: width 0.3s;`;
 const BreakVal = styled.div`font-size: 0.8125rem; font-weight: 700; color: #0f172a; text-align: right; display: flex; align-items: center; gap: 6px; justify-content: flex-end;`;
 const OverdueTag = styled.span`font-size: 0.6875rem; font-weight: 700; color: #B91C1C; background: #FEF2F2; white-space: nowrap; border-radius: 999px; padding: 1px 6px;`;

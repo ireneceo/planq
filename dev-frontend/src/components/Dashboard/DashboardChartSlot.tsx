@@ -20,7 +20,7 @@ export const WeeklyDoneChart: React.FC<{ weekly: WeeklyDone[] }> = ({ weekly }) 
   const last = weekly.length - 1;
   const points = weekly.map((w, i) => ({
     key: w.week_start, value: w.done,
-    label: i === last ? (t('dashboard.weeklyThisWeek') as string) : mmdd(w.week_start),
+    label: i === last ? (t('dashboard.weeklyThisWeekShort') as string) : mmdd(w.week_start),
     full: i === last ? `${t('dashboard.weeklyThisWeek')} (${mmdd(w.week_start)}~)` : `${mmdd(w.week_start)}~`,
   }));
   return (
