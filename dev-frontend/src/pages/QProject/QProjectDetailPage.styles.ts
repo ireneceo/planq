@@ -59,7 +59,7 @@ export const HEAD_COLLAPSED_H = '36px';
 //   그 Body 는 이미 탭 막대 **아래**에서 시작하므로(실측 top 236 = 탭 막대 끝) 8px 이 맞다.
 //   여기에 34px 을 주면 그 패널이 실제로 붙을 때 26px 헛자리가 생긴다.
 //   문서 탭에서 패널이 탭 막대에 잠기던 것은 sticky 가 아니라 **래퍼 높이**가 원인이었다 —
-//   아래 max-height 로 고쳤다.
+//   아래 높이 공식으로 고쳤다.
 // ─────────────────────────────────────────────────────────────
 // 프로젝트 상세 탭 본문 껍데기는 **두 가지뿐**이다 (2026-09-14 박제).
 //   Irene: *"프로젝트 상세 가로 레이아웃이 탭마다 달라. 맞춰줘야지.
@@ -108,13 +108,11 @@ export const ProjectTabPane = styled.div`
 `;
 
 export const ProjectTabFull = styled.div<{ $headCollapsed?: boolean }>`
-  height: calc(100vh - 210px);
-  /* ★ 2026-09-09 — 이 높이 공식이 **보이는 영역보다 커서** 바깥(PageShell Body)이 스크롤됐고,
-     그 스크롤이 문서 탭 좌측 패널을 탭 막대 뒤로 끌고 들어갔다
-     (실측 1440×900: 래퍼 690px vs 본문 가시영역 602px → 94px 스크롤 → 26px 잠김).
-     100% 는 스크롤 컨테이너의 **콘텐츠 박스 높이**로 풀리므로, 거기서 탭 막대만큼 빼면
-     바깥이 스크롤될 이유가 없어진다. height 선언은 그대로 두어 짧은 화면에서의 동작을 안 바꾼다
-     — max 만 씌운다. 회귀는 e2e sticky 스위트가 좌표로 잡는다.
+  /* ★ 높이는 **스크롤 상자(PageShell Body)의 콘텐츠 높이 100%** 에서만 센다 — 화면 높이(100vh)에서 고정 숫자를 빼지 않는다.
+     · 2026-09-09: 화면 기준 공식이 보이는 영역보다 커서 바깥이 94px 스크롤했고 문서 탭 좌측 패널이 탭 막대 뒤로 끌려갔다(1440×900).
+     · 2026-12-23 (Irene: «Q note 하단에 질문하는 란이 데스크탑앱에서 하단에 고정되지 않는데?»): 그때 남긴 100vh - 210px 은
+       맨 위 안내 띠(약 90px)가 있을 때만 맞는 값이라, 띠가 없으면 상자가 64px(폰 26px) 짧아 질문 줄이 떠 있었다.
+     회귀는 e2e projecttabs 가 «상자 바닥 = 창 바닥» 을 안내 띠 있음/없음 둘 다로 잰다.
      ※ styled 템플릿 안 주석에 백틱을 쓰면 템플릿이 끊긴다 — 오늘 두 번 겪었다. */
   /* 하단 88px 을 상쇄했으므로 그만큼 더 내려간다 — 안 더하면 상쇄만 하고 높이는 그대로라
      아래가 잘린 것처럼 보인다(신고의 "하단 잘린 것처럼"). */
@@ -122,8 +120,8 @@ export const ProjectTabFull = styled.div<{ $headCollapsed?: boolean }>`
      위 공식은 하단 88 만 돌려받고, 탭 막대가 음수 margin 으로 먹은 **위쪽 여백(20)** 은 돌려받지 않았다.
      그래서 상자가 화면 끝보다 20px 짧게 끝나 그 띠에 페이지 배경(회색)이 드러났다
      (실측 1440: 상자 끝 880 / 화면 900 · 폰: 탭 막대가 42 인데 46 을 빼서 18px 모자람). */
-  max-height: calc(100% - ${TABBAR_H} + 88px + 20px);
-  @media (max-width: 640px) { max-height: calc(100% - 42px + 88px + 14px + var(--pq-safe-bottom, 0px)); }
+  height: calc(100% - ${TABBAR_H} + 88px + 20px);
+  @media (max-width: 640px) { height: calc(100% - 42px + 88px + 14px + var(--pq-safe-bottom, 0px)); }
   min-height: 460px;
   /* ★ 2026-09-13 (Irene: *"프로젝트 상세 가로 레이아웃이 탭마다 달라. 맞춰줘야지. …
      헤더랑 다르면 안되는데 탭마다 다르고 헤더랑도 다르고."*)
@@ -139,7 +137,7 @@ export const ProjectTabFull = styled.div<{ $headCollapsed?: boolean }>`
      TabBar 는 @media (max-width:640px) 에서 margin:-14px -14px 14px 인데 여기만 16 이라
      얹는탭 3개가 탭 막대보다 **2px 위**에서 시작했다(실측 폰: 시작차 -2 / 일반탭 14).
      두 곳에 같은 숫자를 적는 것 자체가 갈라지는 원인이라, 바꿀 땐 둘을 같이 본다. */
-  @media (max-width: 768px) { height: calc(100vh - 180px); margin-top: -14px; }
+  @media (max-width: 640px) { margin-top: -14px; }
 
   /* ★ 안쪽이 스크롤한다 (2026-09-14).
      전에는 파일 탭만 높이 계약이 없어 내용이 이 상자를 넘쳐 **바깥(PageShell Body)** 이 스크롤했다
@@ -152,11 +150,11 @@ export const ProjectTabFull = styled.div<{ $headCollapsed?: boolean }>`
        34px 을 주면 sticky 자식이 붙을 때 26px 헛자리가 생긴다. */
   overflow-y: auto;
   /* 문서 편집 중 프로젝트 머리를 접었을 때(ProjectHeadCollapse) — 머리줄(60)이 빠지고 탭 막대 자리에 접힌 줄(36)이 선다.
-     위 «100vh - 210px» 은 머리줄을 빼고 잰 값이라 그대로 두면 아래가 빈다 → 위 max-height 와 같은 공식을 접힌 줄 높이로. */
+     위와 같은 공식에서 탭 막대 높이만 접힌 줄 높이로 바꾼다. */
   ${(p) => (p.$headCollapsed ? css`
-    height: calc(100% - ${HEAD_COLLAPSED_H} + 88px + 20px); max-height: none;
-    /* 폭 조건 규칙은 기본 규칙 뒤로 나가므로 위 폰 max-height 가 none 을 덮는다 — 여기서 다시 푼다(폰 6px 모자람 실측). */
-    @media (max-width: 640px) { height: calc(100% - ${HEAD_COLLAPSED_H} + 88px + 14px + var(--pq-safe-bottom, 0px)); max-height: none; }
+    height: calc(100% - ${HEAD_COLLAPSED_H} + 88px + 20px);
+    /* 폭 조건 규칙은 기본 규칙 뒤로 나가므로 위 폰 높이가 이긴다 — 여기서 다시 준다(폰 6px 모자람 실측). */
+    @media (max-width: 640px) { height: calc(100% - ${HEAD_COLLAPSED_H} + 88px + 14px + var(--pq-safe-bottom, 0px)); }
   ` : '')}
 `;
 // 일정 탭 (2026-10-15) — 높이는 얹는탭 껍데기(ProjectTabFull)를 쓰고 여백은 일반탭(ProjectTabPane)과 같은 숫자를 안쪽에 둔다.
@@ -172,6 +170,8 @@ export const ProjectCalendarInner = styled.div`
 //   $hidden: 녹음 중에 다른 탭으로 옮겨도 이 트리를 **살려 둔다** — 언마운트되면 LiveSession 이
 //   끊겨 녹음이 소리 없이 멈춘다. 자리만 감춘다(display:none).
 export const ProjectNotesWrap = styled(ProjectTabFull)<{ $hidden?: boolean }>`
+  /* 낮은 창에서도 질문 줄이 창 안에 남게 — 껍데기의 최소 460 을 풀면 가운데 녹취가 대신 줄어든다(560 창에서 46px 잘림 실측) */
+  min-height: 0;
   ${(p) => (p.$hidden ? 'display: none;' : '')}
 `;
 

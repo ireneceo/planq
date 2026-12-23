@@ -94,7 +94,7 @@ async function measureTabBody(page, key) {
       sc = sc.parentElement;
     }
     return {
-      top: Math.round(r.top), right: Math.round(r.right), outer,
+      top: Math.round(r.top), right: Math.round(r.right), outer, bottomGap: Math.round(window.innerHeight - r.bottom),
       // 판정에 쓰는 값은 **내용** 기준. 내용이 없으면 null 로 돌려보내 "판정 불가 = 실패" 가 되게 한다.
       left: fr ? Math.round(fr.left) : null,
       gap: fr ? Math.round(fr.top - br.bottom) : null,
@@ -134,6 +134,28 @@ async function checkTabLayout(page, projId) {
     const spill = got.filter((g) => FULL_TABS.has(g.key) && g.outer > 0);
     push(`레이아웃 ${vp.name} 얹는탭 — 바깥이 스크롤하지 않는다`, spill.length === 0,
       spill.length ? `넘친 탭: ${JSON.stringify(spill.map((s) => `${s.key}:${s.outer}px`))}` : '문서·노트·파일 모두 0');
+    // 얹는탭 바닥 = 창 바닥 (2026-12-23 — Q note 질문 줄이 64px 떠 있던 것). 맨 위 안내 띠가 있을 때와 없을 때 둘 다 잰다 —
+    //   옛 공식(화면 높이 − 210)은 띠 90px 이 있을 때만 맞아, 한쪽만 재면 초록이었다.
+    const floor = got.filter((g) => FULL_TABS.has(g.key)).map((g) => ({ key: g.key, off: g.bottomGap }));
+    const okBand = await page.evaluate(() => {
+      const stack = document.querySelector('[data-testid="top-notice-stack"]');
+      if (!stack) return false;
+      const d = document.createElement('div');
+      d.id = 'e2e-band'; d.style.cssText = 'flex:0 0 90px;height:90px;';
+      stack.appendChild(d);
+      return true;
+    });
+    if (okBand) {
+      for (const key of FULL_TABS) {
+        if (!(await clickTab(page, key, 900))) continue;
+        const m = await measureTabBody(page, key);
+        if (m) floor.push({ key: `${key}+띠`, off: m.bottomGap });
+      }
+      await page.evaluate(() => { const d = document.getElementById('e2e-band'); if (d) d.remove(); });
+    }
+    const bad = floor.filter((f) => Math.abs(f.off) > 1);
+    push(`레이아웃 ${vp.name} 얹는탭 — 바닥이 창 바닥에 붙는다(안내 띠 없음·있음)`, floor.length === FULL_TABS.size * 2 && bad.length === 0,
+      `${floor.length}/${FULL_TABS.size * 2}개 잼` + (bad.length ? ` · 어긋남 ${JSON.stringify(bad)}` : ''));
     // 일반탭은 좌우가 **탭 막대 라벨 시작 x** 와 같은 자리여야 한다(헤더와 어긋나면 안 된다).
     //   ★ 첫 탭 버튼의 x 로 재면 안 된다 — 탭 막대는 **가로로 스크롤된다**(폰에서 오른쪽 탭을
     //     고르면 막대가 밀린다). 실측 폰: 라벨 x=-237. 스크롤과 무관한 **막대 안쪽 시작 x**
