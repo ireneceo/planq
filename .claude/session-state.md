@@ -1,3 +1,9 @@
+- ✅ [Opus] 🧪 묶음 검증 5개 — 전부 통과 (방 e784c305 · 2026-12-23) · 검증 기준 커밋 53a698e6c · Fable 미검증(자체 검증 — 화면·내부 도구) · 운영 반영: 다음 배포 때
+  빌드 0 · 헬스 110/110 · 가드 98/99 rc 0 · tenant,toggles 0 · 화면 6종 0(미측정 0) · landingreveal·phonebands·chatphotopick·dashupgrade·chatattachentity 0 · 순찰 7환경 0
+  고친 것 ① 새 소식 작성기: 제목 꼬리 «Fable PASS»·«플랫폼 관리자» 때문에 고객 기능이 통째로 빠지던 것 · 내부 일이 남던 것(90d2ac8d7) ② phonebands 헛빨강(편집 권한 늦게 옴 · 53a698e6c)
+  순찰 요령: `--suite patrol` 은 자리표에서 «양보하는 일» 이라 다른 빌드가 줄 서면 처음부터 다시 돈다 → PATROL_ENVS 로 환경마다 나눠 돌린다. PATROL_ROUTES 상세 번호는 **ws 5** 것(순찰 계정) — ws 6 번호를 넣으면 «찾을 수 없음» 헛빨강
+  이번 범위 밖에서 본 것: services/video/marketingVideo.js channelsForPublish 의 `.catch(() => null)` 이 DB 오류를 삼켜 영상 발행 때 Threads·Instagram 글이 조용히 빠질 수 있음(안 고침)
+
 - ✅ [Opus] 묶음 2건 — Q task 카드 보기 «지연» 딱지 겹침 · 업무 누락 (방 1f556c4e · 2026-12-23) — [검증 전] 묶음 검증 대기 · Fable 안 씀(화면, 기계로 갈림) · 운영 반영: 다음 배포 때
   ① 딱지 absolute → float: 겹침 32건 → 0(1280·1920·820, 긴 글자·Delayed 포함) ② 칸 판정을 components/QTask/kanbanColumns.ts 한 곳으로(업무 하나 = 칸 하나, 목록과 같은 displayStatus) — 이번 주 107/133 → 133/133
   검사 `node scripts/check-kanban-columns.js` 1523/0 · 대조군 KC_CONTROL=1 228 실패 · 빌드 0 · 가드 98/99 rc 0. 폰은 늘 목록이라 해당 없음
