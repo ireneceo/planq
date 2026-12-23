@@ -38,6 +38,29 @@ OPENAI_API_KEY = os.getenv('OPENAI_API_KEY', '')
 _client: Optional[AsyncOpenAI] = None
 
 
+class AIUnavailable(RuntimeError):
+  """OpenAI 선불 잔액 소진 — 다시 시도해도 충전 전에는 안 된다(일시 429 와 다르다)."""
+
+
+def is_ai_unavailable(e: BaseException) -> bool:
+  """지금은 AI 를 쓸 수 없음(잔액 소진·일일 한도·키 오류) — 곧바로 재시도해도 소용없는 실패인가."""
+  from services.ai_usage import AIBudgetBlocked
+  if isinstance(e, (AIUnavailable, AIBudgetBlocked)):
+    return True
+  code = str(getattr(e, 'code', '') or '')
+  typ = str(getattr(e, 'type', '') or '')
+  return code in ('credit_balance_exhausted', 'insufficient_quota') or typ == 'insufficient_quota' \
+    or getattr(e, 'status_code', None) == 401
+
+
+def _ai_error(text: str, e: BaseException) -> dict:
+  """정제·번역 실패 결과. ★ 호출부는 'error' 를 반드시 본다 — 안 보면 «정상, 번역 없음» 으로 저장된다(2026-12-23 운영)."""
+  return {
+    'formatted_original': text, 'translation': '', 'is_question': False, 'detected_language': 'error',
+    'error': str(e)[:300], 'error_kind': 'ai_unavailable' if is_ai_unavailable(e) else 'failed',
+  }
+
+
 def get_client() -> AsyncOpenAI:
   global _client
   if _client is None:
@@ -695,6 +718,10 @@ async def translate_and_detect_question(
                           translate=translate, translate_to=translate_to)
         for chunk in chunks
       ])
+      # 조각 하나라도 실패하면 전체가 실패다 — 번역이 군데군데 빠진 채 «정상» 으로 나가지 않게.
+      bad = next((r for r in results if r.get('error')), None)
+      if bad:
+        return {**bad, 'formatted_original': text, 'translation': ''}
       return {
         'formatted_original': ' '.join((r.get('formatted_original') or '') for r in results).strip(),
         'translation': ' '.join((r.get('translation') or '') for r in results if r.get('translation')).strip(),
@@ -761,11 +788,19 @@ async def _translate_single(
           continue
         raise ValueError('empty response after retry')
       data = json.loads(content)
+      formatted = data.get('formatted_original') or text
+      detected = data.get('detected_language', 'unknown')
+      translation = (data.get('translation') or '').strip()
+      # 번역해야 하는데 빈 칸으로 온 줄 — 번역만 한 번 더. 그래도 비면 실패로 알린다(조용히 원문만 남기지 않는다).
+      if translate and translate_to and not translation and detected != translate_to:
+        translation = await translate_text(formatted, translate_to)
+        if not translation:
+          return _ai_error(formatted, ValueError('empty translation after retry'))
       return {
-        'formatted_original': data.get('formatted_original', text),
-        'translation': data.get('translation', ''),
+        'formatted_original': formatted,
+        'translation': translation,
         'is_question': bool(data.get('is_question', False)),
-        'detected_language': data.get('detected_language', 'unknown'),
+        'detected_language': detected,
         'core_question': data.get('core_question') or '',
         'clarity': data.get('clarity') or '',
       }
@@ -776,22 +811,14 @@ async def _translate_single(
       logger.error(f'translate JSON parse fail after retry (chars={input_chars}): {e}')
       break
     except Exception as e:
+      if attempt == 0 and not is_ai_unavailable(e):
+        logger.warning(f'translate transient failure, retrying (chars={input_chars}): {e}')
+        await asyncio.sleep(0.8)
+        continue
       logger.error(f'translate_and_detect_question failed (chars={input_chars}): {e}')
-      return {
-        'formatted_original': text,
-        'translation': '',
-        'is_question': False,
-        'detected_language': 'error',
-        'error': str(e),
-      }
+      return _ai_error(text, e)
 
-  return {
-    'formatted_original': text,
-    'translation': '',
-    'is_question': False,
-    'detected_language': 'error',
-    'error': 'empty or unparseable response',
-  }
+  return _ai_error(text, ValueError('empty or unparseable response'))
 
 
 # ─────────────────────────────────────────────────────────
@@ -1789,6 +1816,8 @@ async def translate_interim(text: str, target_language: str) -> str:
   except AIBudgetBlocked:
     raise
   except Exception as e:
+    if is_ai_unavailable(e):
+      raise AIUnavailable(str(e)[:200]) from e   # 호출부가 잠시 쉰다 — 매 조각마다 거절될 호출을 쏘지 않게
     logger.warning(f'translate_interim failed: {e}')
     return ''
 

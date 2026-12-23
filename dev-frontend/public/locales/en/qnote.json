@@ -276,7 +276,15 @@
     "quickRecord": {
       "title": "Voice memo {{time}}"
     },
-    "translateFailed": "Translation failed",
+    "translateFailed": "Not translated",
+    "translationGap": {
+      "aiUnavailableLive": "Translation is paused because the AI service is unavailable. Recording and transcription continue, and missing lines will be filled in when it is back.",
+      "aiUnavailable": "The AI service is still unavailable, so nothing was translated. Please try again later.",
+      "count": "Lines missing a translation: {{count}}",
+      "retry": "Translate again",
+      "working": "Translating… {{count}} left",
+      "failed": "Lines that could not be translated: {{count}}. Please try again."
+    },
     "questionsModal": {
       "empty": "No questions detected.",
       "title": "Questions"

@@ -1719,6 +1719,10 @@ async def get_session(
 
     data = _deserialize_session(row)
     data['utterances'] = utterances
+    # 번역이 빠진 줄 — 화면은 이 목록만 보고 «번역 못 함»·[다시 번역] 을 그린다(판정은 서버 한 곳). 다시 번역은 생성자만.
+    if row['user_id'] == user['user_id']:
+      from services.retranslate import missing_ids
+      data['untranslated_ids'] = await missing_ids(db, row)
     data['documents'] = documents
     data['speakers'] = speakers
     data['detected_questions'] = detected_questions
@@ -3290,6 +3294,16 @@ async def translate_answer_endpoint(
 
   translated = await translate_answer_text(body.question_text.strip(), effective_trans)
   return success({'translation': translated})
+
+
+@router.post('/{session_id}/retranslate')
+async def retranslate_missing(session_id: int, user: dict = Depends(get_current_user)):
+  """번역이 빠진 줄만 다시 번역한다(생성자만 · 한 번에 40줄, 남으면 화면이 이어서 부른다)."""
+  from services.retranslate import retranslate_session
+  async with db_connect() as db:
+    db.row_factory = aiosqlite.Row
+    await _load_session_or_403(db, session_id, user['user_id'], user.get('business_id'))
+  return success(await retranslate_session(session_id, limit=40))
 
 
 @router.post('/{session_id}/utterances/{utterance_id}/question-reset')

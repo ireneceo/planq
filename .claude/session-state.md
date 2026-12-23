@@ -3,6 +3,10 @@
   검증: check-file-to-document 56/0 · 가드 0 · 빌드 0 · e2e signature·signitems·cuehistory·qtalkcue·cuehandoff·dockexit 0 · Fable 1차 FAIL → 고침 → PASS
   남김: 표가 많은 엑셀 양식 PDF 는 문단·표가 끊길 수 있음 · 비차단 5건은 docs/FABLE_GATE_QUEUE.md
 
+- ✅ [Opus] 노트 일부 문장 번역 누락 (방 feec4edf · 2026-12-23) · [검증 전] · 운영 반영: 다음 배포 때
+  원인: OpenAI 잔액 0(운영 09:44~10:25 UTC) + 실패를 빈 번역으로 저장·표시 없음. 고침: 실패 표시·이유 줄·복구되면 자동 채움·저장된 노트 [다시 번역](services/retranslate · TranslationGapBar)
+  확인: 서버 시험 13/13(가짜 AI·실제 /ws/live) · 진짜 AI 6문장 채움 · 3폭 실브라우저 · 빌드 0 · 가드 0. 운영 노트 117·119·121·122 의 빠진 줄은 배포 뒤 [다시 번역](119·122 는 번역 언어를 한국어로 바꾼 뒤)
+
 - ✅ [Opus] 모바일 녹음 번역 먹통 (방 93718b1a · 2026-12-23) · 원인 ① OpenAI 잔액 0 (운영 09:44:22~10:25:28 UTC 전부 429 credit_balance_exhausted → 충전 뒤 200) ② 노트 119·122 가 회의 en → 번역 en 저장이라 충전 뒤에도 번역 안 함
   고침 f53db3c8f: 회의 설정 창에서 두 언어가 같으면 경고 줄(3폭 실브라우저 3/3 · 빌드 0 · 가드 rc 0). [검증 전]. 녹음 화면 이유 표시·다시 번역은 방 feec4edf
   안 한 것: 잔액이 실제로 바닥나면(429) 관리자 알림 — 계획 .claude/plans/qmxzyvjrf.md 2번(외부 발송이라 Fable 설계 필요). 지금 경보는 추정치(09-14 $14.71)라 한 번도 안 울림

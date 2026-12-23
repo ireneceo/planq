@@ -15,6 +15,7 @@ import { useNoteTaskExtraction } from '../../hooks/useNoteTaskExtraction';
 import styled from 'styled-components';
 import { listRowTitleCss } from '../../theme/tokens';
 import StartMeetingModal from './StartMeetingModal';
+import TranslationGapBar, { TranslationFailedMark } from './TranslationGapBar';
 import AudioUploadModal from './AudioUploadModal';
 import SaveToSaleModal from './SaveToSaleModal';
 // 업무 추출 — 서버·서비스는 2026-06-05 부터 있었는데 부르는 화면이 없었다(운영 #382)
@@ -48,7 +49,7 @@ import {
   getCachedAnswer,
   resetQuestionEdit,
   findAnswer,
-  translateAnswer,
+  translateAnswer, type RetranslatedRow,
   createPriorityQA,
   uploadPriorityQACSV,
   listQAPairs,
@@ -666,6 +667,8 @@ const QNotePage = ({ scope, onRecordingChange, onDetailOpenChange, windowMode = 
   const interimStore = interimStoreRef.current;
   const clearInterim = useCallback(() => { interimStore.clear(); }, [interimStore]);
   const [liveError, setLiveError] = useState<string | null>(null);
+  // AI 를 쓸 수 없어 번역이 멈춘 상태(잔액·한도) — 번역이 한 번 성공하면 풀린다
+  const [gapReason, setGapReason] = useState<'ai_unavailable' | null>(null);
   const [liveNotice, setLiveNotice] = useState<string | null>(null);
   // 녹음 중 바꾼 설정 중 «다시 시작해야 먹는 것»(받아쓰기 언어·어휘)이 있다 — 잠시 멈추고 [녹음 이어하기] 를 안내한다(2026-12-08).
   //   자동으로 바로 이어하지 않는다: 온라인 회의는 탭 공유 창이 사용자 클릭을 요구하고, 저장 뒤 비동기라 클릭 권한이 없다.
@@ -1207,6 +1210,7 @@ const QNotePage = ({ scope, onRecordingChange, onDetailOpenChange, windowMode = 
       // ★ 실패 이벤트면 **아무것도 덮지 않는다.** 그대로 patch 하면 translation 이 undefined 로
       //   덮여 "번역이 조용히 사라진" 것처럼 보인다. 실패는 실패라고 표시한다.
       if (ev.error) {
+        setGapReason(ev.reason === 'ai_unavailable' ? 'ai_unavailable' : null);
         setBlocks((prev) => prev.map((block) => {
           if (!block.segments.some((sg) => sg.utteranceId === ev.utterance_id)) return block;
           return {
@@ -1217,6 +1221,7 @@ const QNotePage = ({ scope, onRecordingChange, onDetailOpenChange, windowMode = 
         }));
         return;
       }
+      setGapReason(null);
       // 블록과 pending 모두에서 해당 utterance_id 를 찾아 번역/언어/정제 원문 주입
       const patch = (seg: BlockSegment): BlockSegment => ({
         ...seg,
@@ -1224,6 +1229,7 @@ const QNotePage = ({ scope, onRecordingChange, onDetailOpenChange, windowMode = 
         original: ev.formatted_original || seg.original,
         translation: ev.translation,
         translationProvisional: undefined,
+        translationFailed: undefined,
         detectedLanguage: ev.detected_language ?? seg.detectedLanguage ?? null,
         outOfScope: ev.out_of_scope ?? seg.outOfScope ?? false,
       });
@@ -1410,7 +1416,7 @@ const QNotePage = ({ scope, onRecordingChange, onDetailOpenChange, windowMode = 
       };
       setPendingConfig(fallback);
     }
-    setLiveError(null);
+    setLiveError(null); setGapReason(null);
 
     const rawCaptureMode = pendingConfig?.captureMode || activeSession.capture_mode || 'microphone';
     const captureMode: 'microphone' | 'web_conference' = toRecordingCaptureMode(rawCaptureMode);
@@ -1828,6 +1834,7 @@ const QNotePage = ({ scope, onRecordingChange, onDetailOpenChange, windowMode = 
       if (!sess?.utterances) return [];
       const speakers = sess.speakers || [];
       const speakerById = new Map(speakers.map((s) => [s.id, s]));
+      const untranslated = new Set(sess.untranslated_ids || []);
       const out: TranscriptBlock[] = [];
       let counter = 0;
 
@@ -1843,6 +1850,7 @@ const QNotePage = ({ scope, onRecordingChange, onDetailOpenChange, windowMode = 
         utteranceId: u.id,
         original: text,
         translation: u.translated_text,
+        translationFailed: untranslated.has(u.id) || undefined,
         start,
         end,
       };
@@ -2311,6 +2319,36 @@ const QNotePage = ({ scope, onRecordingChange, onDetailOpenChange, windowMode = 
     }
   }, [phase]);
 
+  // 번역이 빠진 줄을 다시 채운 결과 — 저장된 노트(utterances)와 화면 블록에 같이 넣는다.
+  const applyRetranslated = (rows: RetranslatedRow[]) => {
+    const byId = new Map(rows.map((r) => [r.utterance_id, r]));
+    setActiveSession((prev) => prev ? {
+      ...prev,
+      untranslated_ids: (prev.untranslated_ids || []).filter((id) => !byId.has(id)),
+      utterances: prev.utterances?.map((u) => {
+        const r = byId.get(u.id);
+        return r ? { ...u, original_text: r.formatted_original, translated_text: r.translation } : u;
+      }),
+    } : prev);
+    setBlocks((prev) => prev.map((b) => (b.segments.some((s) => byId.has(s.utteranceId)) ? {
+      ...b,
+      segments: b.segments.map((s) => {
+        const r = byId.get(s.utteranceId);
+        return r ? { ...s, original: r.formatted_original, translation: r.translation, translationFailed: undefined, translationProvisional: undefined } : s;
+      }),
+    } : b)));
+  };
+  const translationGapBar = activeSession ? (
+    <TranslationGapBar
+      key={`gap-${activeSession.id}`}
+      sessionId={activeSession.id}
+      count={(phase === 'review' ? reviewBlocks : blocks).reduce((n, b) => n + b.segments.filter((s) => s.translationFailed).length, 0)}
+      recording={phase === 'recording'}
+      aiUnavailable={gapReason === 'ai_unavailable'}
+      onRows={applyRetranslated}
+    />
+  ) : null;
+
   // ─── 블록 렌더 ─────────────────────────────────────
   const currentCaptureMode = pendingConfig?.captureMode || activeSession?.capture_mode || 'microphone';
   const isMicMode = currentCaptureMode === 'microphone';
@@ -2716,12 +2754,10 @@ const QNotePage = ({ scope, onRecordingChange, onDetailOpenChange, windowMode = 
                   {t('page.question.translating')}
                 </QuestionTranslation>
               ) : null
-            ) : (hasAny && (
+            ) : ((hasAny || translationFailed) && (
               <QuestionTranslation>
                 {translatedText}
-                {!allTranslated && (translationFailed
-                  ? <PendingHint> {t('page.translateFailed', { defaultValue: '번역 실패' }) as string}</PendingHint>
-                  : <PendingHint> ...</PendingHint>)}
+                {translationFailed ? <TranslationFailedMark spaced={hasAny} /> : !allTranslated && <PendingHint> ...</PendingHint>}
               </QuestionTranslation>
             )))}
             {hasAnswer && !isCollapsed && (
@@ -2762,12 +2798,10 @@ const QNotePage = ({ scope, onRecordingChange, onDetailOpenChange, windowMode = 
             <SpeechOriginal>{originalText}</SpeechOriginal>
             <InlineTime>{block.timestamp}</InlineTime>
           </SpeechRow>
-          {!allOutOfScope && hasAny && (
+          {!allOutOfScope && (hasAny || translationFailed) && (
             <SpeechTranslation>
               {translatedText}
-              {!allTranslated && (translationFailed
-                  ? <PendingHint> {t('page.translateFailed', { defaultValue: '번역 실패' }) as string}</PendingHint>
-                  : <PendingHint> ...</PendingHint>)}
+              {translationFailed ? <TranslationFailedMark spaced={hasAny} /> : !allTranslated && <PendingHint> ...</PendingHint>}
             </SpeechTranslation>
           )}
         </SpeechTextCol>
@@ -3243,6 +3277,7 @@ const QNotePage = ({ scope, onRecordingChange, onDetailOpenChange, windowMode = 
 
             {liveError && <ErrorBar>{liveError}</ErrorBar>}
             {liveNotice && <NoticeBar>{liveNotice}</NoticeBar>}
+            {translationGapBar}
             {settingsRestart && phase === 'paused' && (
               <NoticeBar role="status" data-testid="qnote-settings-restart">
                 {t('page.notices.settingsRestart', '받아쓰기 언어·어휘 설정이 바뀌어 녹음을 잠시 멈췄어요. [녹음 이어하기]를 누르면 새 설정으로 이어서 녹음해요.')}
@@ -3495,6 +3530,7 @@ const QNotePage = ({ scope, onRecordingChange, onDetailOpenChange, windowMode = 
             {activeSession.capture_mode === 'upload' && activeSession.status === 'failed' && (
               <ErrorBar>{t('audioUpload.failedNotice')}</ErrorBar>
             )}
+            {translationGapBar}
 
             {/* ★ 2026-11-12 (Irene «녹음하고 요약한 후 스크롤 안되고 멈춰있어») — 요약·업무·녹취를 **한 스크롤 상자**에 담는다.
                 여태 요약(약 300px)·업무(최대 320px) 밴드는 고정 높이로 서 있고 녹취만 스스로 스크롤했다 — 요약이 길면

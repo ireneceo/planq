@@ -128,6 +128,8 @@ export interface QNoteSession {
   created_at: string;
   updated_at: string;
   utterances?: QNoteUtterance[];
+  /** 번역이 켜져 있는데 번역이 빠진 줄(생성자에게만 온다) — 판정은 서버 services/retranslate.missing_ids */
+  untranslated_ids?: number[];
   documents?: QNoteDocument[];
   speakers?: QNoteSpeaker[];
   detected_questions?: QNoteDetectedQuestion[];
@@ -909,6 +911,20 @@ export async function translateAnswer(sessionId: number, text: string, targetLan
     body: JSON.stringify(body),
   });
   return handle<{ translation: string }>(res);
+}
+
+export interface RetranslatedRow {
+  utterance_id: number;
+  formatted_original: string;
+  translation: string;
+  is_question: boolean;
+  detected_language: string;
+  out_of_scope: boolean;
+}
+/** 번역이 빠진 줄만 다시 번역(한 번에 40줄) — remaining 이 남으면 이어서 부른다. */
+export async function retranslateMissing(sessionId: number) {
+  const res = await apiFetch(`${BASE}/sessions/${sessionId}/retranslate`, { method: 'POST' });
+  return handle<{ rows: RetranslatedRow[]; done: number; remaining: number; reason: 'ai_unavailable' | 'busy' | null }>(res);
 }
 
 /** 고친(합친) 질문을 되돌린다 — 서버의 고친 문장·그 답을 지워 다음 답 찾기가 AI 정리문으로 찾게 한다. */

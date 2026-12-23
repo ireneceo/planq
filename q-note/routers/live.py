@@ -22,10 +22,11 @@ from services.database import DB_PATH, connect as db_connect
 from services import live_registry as reg
 from services.llm_service import (
   translate_and_detect_question, detect_question_fast, guard_core_question, is_incomplete_question,
-  _DEMONSTRATIVE_RE, translate_interim,
+  _DEMONSTRATIVE_RE, translate_interim, AIUnavailable,
 )
 from services.ai_usage import AIBudgetBlocked
 from services.answer_service import find_answer as _find_answer, translate_answer_text
+from services.retranslate import retranslate_session
 from services.audio_buffer import RollingAudioBuffer, SpeakerAudioCollector
 from services.voice_fingerprint import (
   embed_pcm16, embedding_to_blob,
@@ -238,6 +239,44 @@ def _want_translate(translate_enabled, translation_language, session_language) -
   )
 
 
+# 번역이 빠진 줄이 있을 수 있는 노트 — 다음에 번역이 한 번 성공하면 그때 빠진 줄을 채운다(충전·장애 복구가 녹음 중이어도).
+_heal_sessions: set[int] = set()
+
+
+async def _mark_enrich_failed(session_id: int, utterance_id: int, fixed_language: bool):
+  """실패 표지 = original_language 'error'(옛 기록과 같은 값). 언어가 스트림으로 정해진 다국어 줄은 언어를 지우지 않는다."""
+  _heal_sessions.add(session_id)
+  if fixed_language:
+    return
+  async with db_connect() as db:
+    await db.execute("UPDATE utterances SET original_language = 'error' WHERE id = ?", (utterance_id,))
+    await db.commit()
+
+
+async def _send_enrich_error(websocket: WebSocket, utterance_id: int, reason: str):
+  """그 줄의 번역이 실패했다고 화면에 알린다. reason: 'ai_unavailable'(잔액·한도) · 'failed'. 전송 실패는 삼킨다."""
+  try:
+    await websocket.send_json({'type': 'enrichment', 'utterance_id': utterance_id, 'error': True, 'reason': reason})
+  except Exception:
+    pass
+
+
+async def _heal_translations(session_id: int, websocket: WebSocket):
+  async def on_row(row: dict):
+    try:
+      await websocket.send_json({'type': 'enrichment', **row})
+    except Exception:
+      pass
+  try:
+    res = await retranslate_session(session_id, limit=300, on_row=on_row)
+    if res['done'] or res['remaining']:
+      logger.info(f"heal translations session={session_id} done={res['done']} remaining={res['remaining']}")
+    if res['reason']:
+      _heal_sessions.add(session_id)
+  except Exception as e:
+    logger.warning(f'heal translations failed session={session_id}: {e}')
+
+
 async def _enrich_and_persist(
   session_id: int,
   websocket: WebSocket,
@@ -273,6 +312,12 @@ async def _enrich_and_persist(
       translate=want_translate,
       translate_to=translation_language if want_translate else None,
     )
+    # ★ 실패를 «번역 없음» 으로 저장하지 않는다(2026-12-23 운영 — 잔액 소진 때 빈 번역이 정상처럼 쌓였다).
+    #   translated_text 는 NULL 로 남고 is_question 도 안 덮는다. 빠진 줄은 _heal_translations 나 [다시 번역] 이 채운다.
+    if enriched.get('error'):
+      await _mark_enrich_failed(session_id, utterance_id, fixed_language)
+      await _send_enrich_error(websocket, utterance_id, enriched.get('error_kind') or 'failed')
+      return
     formatted_original = enriched.get('formatted_original') or text
     translation = enriched.get('translation', '')
     is_question = enriched.get('is_question', False)
@@ -380,6 +425,9 @@ async def _enrich_and_persist(
         })
     except Exception:
       pass
+    if session_id in _heal_sessions and want_translate:
+      _heal_sessions.discard(session_id)
+      asyncio.create_task(_heal_translations(session_id, websocket))
   except asyncio.CancelledError:
     # 최신 태스크로 교체된 경우 — 정상 흐름
     raise
@@ -388,14 +436,7 @@ async def _enrich_and_persist(
     # ★ 여태 로그만 남기고 프론트엔 아무것도 안 보냈다 — 그 블록은 **영영 번역 없이 침묵**한다.
     #   강제 commit 으로 enrichment 횟수가 늘면 이 침묵 창구도 같이 는다(Fable E).
     #   실패를 사용자가 알 수 있게 이벤트로 내보낸다. 전송 실패가 이 핸들러를 다시 깨뜨리지 않게 감싼다.
-    try:
-      await websocket.send_json({
-        'type': 'enrichment',
-        'utterance_id': utterance_id,
-        'error': True,
-      })
-    except Exception:
-      pass
+    await _send_enrich_error(websocket, utterance_id, 'failed')
 
 
 # 정제가 이 시간 안에 안 끝나면 빠른 경로가 들린 그대로 답을 찾는다(Fable DESIGN-FIX 3).
@@ -612,6 +653,7 @@ async def websocket_live(websocket: WebSocket, session_id: int = Query(...), loc
   # utterance_id 별 enrichment 태스크 singleton — 동일 utterance 에 대해 중복 enrichment 가
   # 발생하면 직전 태스크를 cancel 하고 최신 태스크만 유지.
   enrichment_tasks: dict[int, asyncio.Task] = {}
+  _heal_sessions.add(session_id)   # 이어하는 녹음 — 전에 빠진 줄이 있으면 첫 성공 뒤 채운다(없으면 조회 1번으로 끝)
 
   def _make_pending():
     return {
@@ -1098,7 +1140,7 @@ async def websocket_live(websocket: WebSocket, session_id: int = Query(...), loc
     return ' '.join(out).strip()
 
   def _interim_target_ok(buf) -> bool:
-    if interim_conn['off']:
+    if interim_conn['off'] or time.monotonic() < interim_conn.get('pause_until', 0):
       return False
     if not _want_translate(translate_enabled, translation_language, dg_language):
       return False
@@ -1159,6 +1201,9 @@ async def websocket_live(websocket: WebSocket, session_id: int = Query(...), loc
       except AIBudgetBlocked:
         interim_conn['off'] = True
         logger.info(f'session={session_id} interim translation off: AI daily limit')
+        return
+      except AIUnavailable:
+        interim_conn['pause_until'] = time.monotonic() + 30   # 잔액 소진 — 30초 쉬고 다시(녹음 중 충전되면 돌아온다)
         return
       except asyncio.TimeoutError:
         return

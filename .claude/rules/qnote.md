@@ -61,6 +61,10 @@ q-note `POST /api/llm/custom`·`/custom/clear` 는 **생성자만**(LLM 실행 �
 - 요약 출력 언어(1a, 구현됨) — `llm_service.resolve_summary_language` 한 곳: ① 번역 켜짐 → 번역 언어 ② 회의 언어 1개 → 그 언어 ③ 2개 이상 → 화면 언어(`ui_language`) · 회의 언어 없음 = 녹취 언어. 재료는 원문(번역문 아님).
 - 과금: **언어 2개 = 녹음 시간 1.5배 차감**(Irene 2026-12-08 «권고대로») — 배율은 `billing_client.LANG_STREAM_QUOTA_FACTOR` 한 곳, 원가는 `stt_seconds`(실제 스트림 수)로 따로 센다 — 월 `cost_usd` 도, 선불 크레딧 추정 `providerCredit.deepgramSeconds`(COALESCE(stt_seconds, seconds)) 도 이 값 · `qnote_usage_events.stream_count`·`stt_seconds`. 설정 창 안내 «언어 2개 — 녹음 시간이 1.5배로 차감됩니다».
 
+**번역 실패는 «번역 없음» 이 아니다 (2026-12-23 · Irene «어떤 문장들은 번역이 안돼. 너무 많아» — 운영 AI 잔액 0 동안 빈 번역이 정상처럼 쌓였다):**
+- `llm_service._translate_single` 은 실패를 던지지 않고 `error`·`error_kind`(`ai_unavailable` 잔액·한도 / `failed`)를 **돌려준다** — 호출부는 반드시 본다. 실패면 `translated_text` 는 NULL 그대로 · 표지 `original_language='error'` · 질문 표시 안 덮음 · 화면에 `enrichment {error, reason}`.
+- «번역이 빠졌다» 판정은 `services/retranslate.missing_ids` 한 곳(세션 응답 `untranslated_ids` · `POST /sessions/:id/retranslate` · 녹음 중 자동 채우기 `_heal_translations`). 화면은 그 목록만 보고 `TranslationGapBar` 를 그린다 — 화면에서 다시 판정하지 않는다.
+
 **말하는 중 번역 — 임시 번역은 버리는 것, 최종본은 enrichment (2026-12-08 · Irene «번역도 바로 바로 인지되게 나오다가 최종본은 마지막에서 수정 … 조금의 미스는 열어두는 걸로» · Fable DESIGN-READY):**
 - 08-29 «부분 번역 안 쏨» 을 **부분만** 뒤집었다 — 강제 commit 은 그대로, 최종 번역·DB 저장은 여전히 commit → `_enrich_and_persist` 한 벌. 그 위에 화면 전용 `interim_translation {channel_index, gen, translation}`(저장·질문 판정·감사 없음).
 - 서버 `live._maybe_interim_translate` — **commit 안 한 is_final 조각에서만**(비확정 partial X) · 채널당 동시 1건(도는 중 새 조각 = dirty 1회 더) · 간격 1초 · 타임아웃 3초 · 공백 뺀 8자↑ · 새 글자 8자↑ · 발화당 4회 · 연결당 600회 · 한도(`AIBudgetBlocked`)면 그 연결 끔. 낡은 결과는 `gen`(버퍼 비울 때 첫 await 전에 올림)이 다르면 안 보낸다.

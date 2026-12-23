@@ -276,7 +276,15 @@
     "quickRecord": {
       "title": "음성메모 {{time}}"
     },
-    "translateFailed": "번역 실패",
+    "translateFailed": "번역하지 못했어요",
+    "translationGap": {
+      "aiUnavailableLive": "AI 서비스를 잠시 쓸 수 없어 번역이 나오지 않아요. 녹음과 받아쓰기는 계속되고, 다시 되면 빠진 문장을 채울게요.",
+      "aiUnavailable": "AI 서비스를 아직 쓸 수 없어 번역하지 못했어요. 잠시 뒤 다시 눌러 주세요.",
+      "count": "번역이 빠진 문장이 {{count}}개 있어요.",
+      "retry": "다시 번역",
+      "working": "번역하는 중… {{count}}개 남음",
+      "failed": "{{count}}개는 번역하지 못했어요. 다시 눌러 주세요."
+    },
     "questionsModal": {
       "empty": "감지된 질문이 없습니다.",
       "title": "질문 목록"
