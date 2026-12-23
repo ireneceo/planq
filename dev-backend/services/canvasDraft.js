@@ -92,7 +92,7 @@ async function generateCanvasDraft(project, context = {}) {
     strategy, metrics, workstreams,
     // 왜 비었는지 — 라우트가 사용자에게 그대로 전한다. 침묵하면 "AI 가 안 되네" 로만 읽힌다.
     insufficientReason: clip(parsed.insufficient_reason, 300),
-    usage: { input_tokens: res.input_tokens, output_tokens: res.output_tokens },
+    usage: { model: res.model, input_tokens: res.input_tokens, output_tokens: res.output_tokens, cached_tokens: res.cached_tokens },
   };
 }
 

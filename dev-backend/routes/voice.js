@@ -19,10 +19,11 @@ const { callLLM } = require('../services/llm');
 const { todayInTz, addDaysStr } = require('../utils/datetime');
 const { correctWhenStart, calendarHint } = require('../services/relativeDate');
 const plan = require('../services/plan');
-const { CueUsage, Business, BusinessMember, User, Project, Client, TaskTag } = require('../models');
+const { Business, BusinessMember, User, Project, Client, TaskTag } = require('../models');
 // #458 — 결과를 Cue 와 같게: 같은 툴 카탈로그·멤버 로스터·제안 해석·확인 카드(CueActionCard)·실행 문(/api/cue/execute-action).
 //   음성 전용 분류기를 따로 키우면 Cue 와 결과가 갈라진다(Irene: "Cue랑 결과를 같게 가져올 수 없어?").
 const cueTools = require('../services/cue_tools');
+const { recordUsage } = require('../services/cue_orchestrator');
 // Cue 와 같은 킬스위치 — 꺼져 있으면 실행 문(execute-action)도 403 이므로 옛 분류(의도 → 폼 착지)로 떨어진다.
 const CUE_TOOLS_ENABLED = process.env.CUE_TOOLS_ENABLED !== '0';
 // 말로는 '만들기' 만 제안한다 — 기존 업무 전이(검토 요청·완료·댓글)는 대상 업무가 화면 맥락에서 와야 해서 뺀다.
@@ -42,20 +43,10 @@ const upload = multer({
 // 외부 quota·비용이 드는 라우트 → per-user rate-limit 필수 (운영 안정성 1번, costGuard 공유 헬퍼)
 const voiceGuards = perUserDaily('voice', { perMin: 5, perDay: 100 });
 
-// 사용량 기록 — cue_usage 월 집계 (다른 AI 기능과 같은 원장)
-async function recordVoiceUsage(businessId, inTok, outTok) {
-  const ym = new Date().toISOString().slice(0, 7);
-  const [row, created] = await CueUsage.findOrCreate({
-    where: { business_id: businessId, year_month: ym, action_type: 'voice_capture' },
-    defaults: { action_count: 1, token_input: inTok, token_output: outTok, cost_usd: 0 },
-  });
-  if (!created) {
-    await row.update({
-      action_count: (row.action_count || 0) + 1,
-      token_input: (row.token_input || 0) + inTok,
-      token_output: (row.token_output || 0) + outTok,
-    });
-  }
+// 사용량 기록 — 다른 AI 기능과 같은 한 곳(recordUsage)이 횟수·실비를 적는다.
+//   여태 여기서 직접 더하며 cost_usd 를 0 으로 적어, 쓴 돈이 워크스페이스 장부에 안 보였다(2026-12-23 비용 점검).
+async function recordVoiceUsage(businessId, u) {
+  await recordUsage(businessId, 'voice_capture', u.model, u.input_tokens || 0, u.output_tokens || 0, { cachedTokens: u.cached_tokens || 0 });
 }
 
 // ── STT (Deepgram prerecorded) — 짧은 발화는 실시간 WS 보다 싸고 단순하다
@@ -242,7 +233,7 @@ ${ctx}`;
       { role: 'user', content: text.slice(0, 1000) },
     ],
   });
-  const tokens = { input_tokens: r.input_tokens || 0, output_tokens: r.output_tokens || 0 };
+  const tokens = { usage: { model: r.model, input_tokens: r.input_tokens || 0, output_tokens: r.output_tokens || 0, cached_tokens: r.cached_tokens || 0 } };
   if (r.fallback) return { failed: true, ...tokens };
   let rawCalls = (Array.isArray(r.tool_calls) ? r.tool_calls : []).filter((tc) => VOICE_TOOLS.has(tc?.function?.name));
   // «OO님께 ~ 요청해줘» 는 업무다(프롬프트에 적었지만 모델이 가끔 메모로 답한다 — 실측 10문장 중 2). 코드가 업무로 되돌린다.
@@ -339,7 +330,7 @@ async function classifyIntent(text, opts = {}) {
     fallback: JSON.stringify({ kind: 'memo', title: text.slice(0, 80), detail: '', assignee_name: null, when: null, when_start: null, when_all_day: false, confidence: 0.3 }),
   });
   // 사용량 원장(cue_usage)이 여태 0 으로만 기록되던 원인 — 이 반환에 토큰이 안 실려 있었다.
-  const tokens = { input_tokens: r.input_tokens || 0, output_tokens: r.output_tokens || 0 };
+  const tokens = { usage: { model: r.model, input_tokens: r.input_tokens || 0, output_tokens: r.output_tokens || 0, cached_tokens: r.cached_tokens || 0 } };
   try {
     const j = JSON.parse(r.content);
     const kind = ['task', 'event', 'memo', 'mail'].includes(j.kind) ? j.kind : 'memo';
@@ -388,20 +379,20 @@ async function interpretText(text, businessId, user) {
   if (CUE_TOOLS_ENABLED) {
     const p = await proposeLikeCue(text, businessId, user.id, user.platform_role);
     if (!p.failed) {
-      try { await recordVoiceUsage(businessId, p.input_tokens, p.output_tokens); } catch (e) { console.warn('[voice] usage', e.message); }
+      try { await recordVoiceUsage(businessId, p.usage); } catch (e) { console.warn('[voice] usage', e.message); }
       return { text, ...(p.proposed_action ? { proposed_action: p.proposed_action } : { intent: p.intent }) };
     }
   }
   // 상대 날짜의 기준은 워크스페이스 타임존이다 (/api/tasks/ai-create 와 동일 규칙)
   const biz = await Business.findByPk(businessId, { attributes: ['timezone'] });
   const tz = biz?.timezone || 'Asia/Seoul';
-  const intent = await classifyIntent(text, { todayLocal: todayInTz(tz), tz });
+  const { usage, ...intent } = await classifyIntent(text, { todayLocal: todayInTz(tz), tz });
   // 지목된 이름 → 멤버 확정. 멤버 풀은 이 business_id 스코프라 타 워크스페이스 이름은 매칭되지 않는다.
   const resolved = await resolveAssignee(intent.assignee_name, businessId);
   intent.assignee_user_id = resolved.assignee_user_id;
   // 미리보기 카드가 "누구로 해석됐는지" 를 보여줄 수 있게 확정된 표시명을 같이 준다 — 사용자가 확인 전에 오배정을 잡을 유일한 지점이다.
   intent.assignee_display_name = resolved.assignee_display_name;
-  try { await recordVoiceUsage(businessId, intent.input_tokens || 0, intent.output_tokens || 0); } catch (e) { console.warn('[voice] usage', e.message); }
+  try { await recordVoiceUsage(businessId, usage); } catch (e) { console.warn('[voice] usage', e.message); }
   return { text, intent };
 }
 

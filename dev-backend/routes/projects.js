@@ -2255,10 +2255,8 @@ router.put('/:id/success-metrics', authenticateToken, async (req, res, next) => 
 
       // 사용량 기록 (cue_usage) + 감사
       try {
-        const { CueUsage } = require('../models'); const ym = new Date().toISOString().slice(0, 7);
-        const inTok = draft.usage?.input_tokens || 0; const outTok = draft.usage?.output_tokens || 0;
-        const [row, created] = await CueUsage.findOrCreate({ where: { business_id: businessId, year_month: ym, action_type: 'canvas_draft' }, defaults: { action_count: 1, token_input: inTok, token_output: outTok, cost_usd: 0 } });
-        if (!created) await row.update({ action_count: (row.action_count || 0) + 1, token_input: (row.token_input || 0) + inTok, token_output: (row.token_output || 0) + outTok });
+        const u = draft.usage || {};
+        await require('../services/cue_orchestrator').recordUsage(businessId, 'canvas_draft', u.model, u.input_tokens || 0, u.output_tokens || 0, { cachedTokens: u.cached_tokens || 0 });
       } catch (e) { console.warn('[canvas-draft] usage', e.message); }
       createAuditLog({ userId: req.user.id, businessId, action: 'project.canvas_ai_draft', targetType: 'project', targetId: project.id, newValue: { strategy_filled: strategyFilled, metrics_filled: metricsFilled, workstreams_created: workstreamsCreated } });
 
