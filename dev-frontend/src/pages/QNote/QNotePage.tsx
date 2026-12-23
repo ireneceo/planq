@@ -15,6 +15,7 @@ import { useNoteTaskExtraction } from '../../hooks/useNoteTaskExtraction';
 import styled from 'styled-components';
 import { listRowTitleCss } from '../../theme/tokens';
 import StartMeetingModal from './StartMeetingModal';
+import QuotaBar, { type QuotaLeft } from './QuotaBar';
 import TranslationSameLangBar from './TranslationSameLangBar';
 import TranslationGapBar, { TranslationFailedMark } from './TranslationGapBar';
 import AudioUploadModal from './AudioUploadModal';
@@ -669,6 +670,7 @@ const QNotePage = ({ scope, onRecordingChange, onDetailOpenChange, windowMode = 
   const clearInterim = useCallback(() => { interimStore.clear(); }, [interimStore]);
   const [liveError, setLiveError] = useState<string | null>(null);
   // AI 를 쓸 수 없어 번역이 멈춘 상태(잔액·한도) — 번역이 한 번 성공하면 풀린다
+  const [quotaLeft, setQuotaLeft] = useState<QuotaLeft>(null);
   const [gapReason, setGapReason] = useState<'ai_unavailable' | null>(null);
   const [liveNotice, setLiveNotice] = useState<string | null>(null);
   // 녹음 중 바꾼 설정 중 «다시 시작해야 먹는 것»(받아쓰기 언어·어휘)이 있다 — 잠시 멈추고 [녹음 이어하기] 를 안내한다(2026-12-08).
@@ -1343,6 +1345,7 @@ const QNotePage = ({ scope, onRecordingChange, onDetailOpenChange, windowMode = 
       setLiveError((prev) => (prev === reconnectingMsg ? null : prev));
       return;
     }
+    if (ev.type === 'quota_warning') { setQuotaLeft(Math.max(1, ev.remaining_seconds)); return; }
     if (ev.type === 'settings_reloaded') {
       if (ev.needs_restart) setSettingsRestart(true);
       return;
@@ -1357,7 +1360,8 @@ const QNotePage = ({ scope, onRecordingChange, onDetailOpenChange, windowMode = 
     if (ev.type === 'closed' || ev.type === 'recorder_moved' || ev.type === 'recorder_needs_tap') {
       clearInterim();
       flushPending();
-      setLiveError(recorderStopText(ev, t));
+      setLiveError(ev.type === 'closed' && ev.code === 4030 ? null : recorderStopText(ev, t));   // 한도로 멈춘 것은 QuotaBar 가 말한다
+      if (ev.type === 'closed' && ev.code === 4030) setQuotaLeft(0);
       setPhase((p) => (p === 'recording' ? 'paused' : p));
       return;
     }
@@ -1417,7 +1421,7 @@ const QNotePage = ({ scope, onRecordingChange, onDetailOpenChange, windowMode = 
       };
       setPendingConfig(fallback);
     }
-    setLiveError(null); setGapReason(null);
+    setLiveError(null); setGapReason(null); setQuotaLeft(null);
 
     const rawCaptureMode = pendingConfig?.captureMode || activeSession.capture_mode || 'microphone';
     const captureMode: 'microphone' | 'web_conference' = toRecordingCaptureMode(rawCaptureMode);
@@ -3303,6 +3307,7 @@ const QNotePage = ({ scope, onRecordingChange, onDetailOpenChange, windowMode = 
 
             {liveError && <ErrorBar>{liveError}</ErrorBar>}
             {liveNotice && <NoticeBar>{liveNotice}</NoticeBar>}
+            <QuotaBar left={quotaLeft} businessId={activeSession?.business_id} onApproved={() => { const stopped = quotaLeft === 0; setQuotaLeft(null); if (stopped) void startRecording(); }} />
             {translationGapBar}
             {settingsRestart && phase === 'paused' && (
               <NoticeBar role="status" data-testid="qnote-settings-restart">

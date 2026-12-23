@@ -33,9 +33,9 @@ const GUARD_KEY = 'qnote-engine';
 const RETRY_DELAYS = [1000, 3000, 8000];
 const RESUME_WINDOW_MS = 30 * 60 * 1000;
 /** 이 코드로 닫히면 다시 잇지 않는다 — 서버가 거절했거나(한도·멤버·권한·없음) 다른 기기로 옮겨졌다 */
-const FATAL_CODES = new Set([4009, 4029, 4030, 4031, 4003, 4004]);
+const FATAL_CODES = new Set([4009, 4029, 4030, 4032, 4031, 4003, 4004]);
 /** 이 오류 뒤의 닫힘도 다시 잇지 않는다(월 한도·최장 시간) */
-const FATAL_ERRORS = new Set(['qnote_quota_exceeded', 'session_time_limit', 'recorder_moved', 'recorder_locked']);
+const FATAL_ERRORS = new Set(['qnote_quota_exceeded', 'platform_credit_exhausted', 'session_time_limit', 'recorder_moved', 'recorder_locked']);
 
 let state: RecorderState | null = null;
 let live: LiveSession | null = null;

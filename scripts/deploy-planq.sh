@@ -684,6 +684,8 @@ sync_database() {
   prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-widget-tokens.js 2>&1 | tail -5"
   # 2026-12-05 AI 실비 장부·일일 브레이크 — ai_usage_daily · ai_budget_alerts(멱등). ★ PM2 reload 앞 — 없으면 장부가 비고 브레이크는 열어 둔 채 돈다.
   prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-ai-usage-daily.js 2>&1 | tail -5"
+  # 2026-12-23 AI 멈춤 긴급 알림·고객 한도 알림 — ai_outage_incidents · usage_limit_notices 표(멱등). ★ PM2 reload 앞 — 없으면 AI 는 그대로 돌고 그 알림들만 안 나간다.
+  prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-ai-outage.js 2>&1 | tail -5"
   # 사용 통계 5표(2026-12-14 · docs/ADMIN_USAGE_ANALYTICS_DESIGN.md) — 멱등. 라우트·밤 크론이 이 표를 쓰므로 reload 전.
   prod_run "set -o pipefail; cd $PROD_BE && NODE_ENV=production node scripts/migrate-usage-analytics.js 2>&1 | tail -5"
   # 2026-12-08 Q note 다국어 회의 — qnote_usage_events.stream_count·stt_seconds(멱등). ★ PM2 reload 앞 — 없으면 모든 녹음의 사용량 기록(INSERT)이 실패한다.

@@ -154,3 +154,10 @@ paths:
 - **안내 셋, 멱등 키 = 결제 번호** — 메일 template `plan_renewal_<stage>`(EmailLog) · 앱 `renewal_<stage>`(Notification): upcoming(청구 생성) · last_day(D-1) · overdue(past_due→grace 때 — 미리 청구가 있으면 4단계가 안 만들어 연체 메일이 0통이 되던 빈틈).
   연체 안내는 막 넘어간 구독(48시간)만 · 기간 끝난 뒤 만든 청구의 옛 안내(`plan_request`)가 이미 갔으면 메일 다시 안 보냄. 문구에 «자동으로 결제되지 않습니다» · 권유 문장 없음(D56).
 - 회귀(실호출 28개, 이 날 시험): D-8 0·D-7 1·재실행 1 · 미리 결제 기간 이음 · 연체 메일 1통 · 예약 0+안내 1 · 예약 시 닫힘·409 · 애드온 A+B · 면제 0 · 양성 대조(창 0일 → 0).
+
+## 한도에 걸린 AI 는 그 자리에서 승인하고 이어 쓴다 (2026-12-23 박제 · D83 · Fable 설계)
+
+- 보일 버튼은 서버 `services/limitApproval.js` `state()` 만 정한다(승인 가능·무료·체험·면제·우리 장애). 화면은 공용 `components/Common/LimitApproveAction.tsx` 하나 — 새 한도 화면도 이것을 붙인다.
+- 승인은 확인창에서 본 quote 를 같이 보내고, 그사이 달라졌으면 409 `quote_changed`. 확인창 문장·금액은 `useAddonCopy` 한 벌(설정 «추가 슬롯» 과 같은 것). 메일 링크 `?approve=<묶음>` 은 확인창까지만 연다.
+- 연간 구독의 «월 N» 은 `quote.monthly_amount` 다 — `next_period_addon_amount` 는 1년치.
+- 알림은 `services/usageLimitNotice.js` — 단계(80·100)·한도값마다 한 번(`usage_limit_notices` UNIQUE), 받는 사람은 대표·관리자. 종·푸시는 승인·결제를 말하지 않는 문구, 승인 안내는 메일에만.

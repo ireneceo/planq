@@ -123,6 +123,7 @@ export function recorderStopText(ev: LiveEvent, t: (k: string, o?: any) => unkno
   if (ev.type === 'recorder_moved') return t('page.errors.recorderMoved', '다른 기기·창에서 녹음을 이어받아 여기 녹음을 멈췄어요.') as string;
   const codeKey: Record<number, string> = {
     4030: 'page.errors.quotaExceeded',
+    4032: 'page.errors.creditExhausted',   // 우리 쪽 문제 — 결제를 권하지 않는다
     4031: 'page.errors.notMember',
     4029: 'page.errors.tooManyRecordings',
   };

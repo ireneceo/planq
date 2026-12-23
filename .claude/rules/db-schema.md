@@ -185,3 +185,5 @@ surface `drawer`(Q helper) / `talk`·`mail`(우측 패널 — 대상마다 1개,
 > **2026-12-22 — 바통 칸 3개** — `task_baton_state.relocked_at`(다시 막힌 때 — NULL 이어야 «열려 있음») · `.notified_user_id`(열림 알림을 받은 사람 — 다시 완료해도 또 안 보냄) · `task_baton_links.nudged_at`(완료 부탁 하루 한 번). 같은 `migrate-task-baton.js` 가 멱등으로 더한다.
 
 > **2026-12-22 — 사무실 도착 알림·자동 출근·퇴근 묻기** — `businesses.attendance_office_arrival`(기본 0)·`_arrival_at`(켠 때 = 직원 재안내 기준) · `users.attendance_auto_office`(기본 0) · `attendance_activity.arrival_notified_at`·`auto_office_at`·`leave_asked_at`(하루 한 번 자리 잡기 — `IS NULL` 조건 UPDATE 1행일 때만) · ENUM 끝 `attendance_events.source` 'auto_office' · 두 알림 표 `event_kind` 'attendance'(종·푸시만). 쓰는 곳 `services/attendanceArrival` 한 곳. 운영 `migrate-attendance-arrival.js`(배포 슬롯, reload 앞, 백필 없음). 설계 `docs/ATTENDANCE_ARRIVAL_DESIGN.md`.
+
+> **2026-12-23 — AI 멈춤 알림(D83)** — `ai_outage_incidents`(우리 문제로 멈춘 사건 — 제공사·종류·키 지문당 열린 것 하나, 보낸 횟수·다음 발송 때) · `usage_limit_notices`(고객 한도 80·100% 알림과 멤버 요청을 «한 번만» 보내는 자리 — UNIQUE 가 중복 발송을 막는다). 둘 다 `scripts/migrate-ai-outage.js`(멱등 · 배포 슬롯). 모델 없이 `services/aiOutage.js`·`services/usageLimitNotice.js` 만 읽고 쓴다.

@@ -685,6 +685,7 @@ app.use('/api/folders', require('./routes/folder_share'));
 app.use('/api/folders', require('./routes/file_folders'));
 app.use('/api/cloud', require('./routes/cloud'));
 app.use('/api/plan', require('./routes/plan'));
+app.use('/api/plan', require('./routes/plan_limit_approval'));   // AI 한도 승인·승인 요청(꼬리 경로 /limit-approval)
 app.use('/api/plan', require('./routes/plan_refund'));   // 체험 중 결제 환불 요청 — 꼬리 경로가 plan.js 와 겹치지 않는다
 app.use('/api/plan', require('./routes/plan_referral'));   // 리퍼럴 — 내 추천 링크·현황(꼬리 경로 /referral)
 app.use('/api/plan', require('./routes/plan_survey'));   // 가입 설문 + 첫 결제 할인(꼬리 경로 /signup-survey)
@@ -1044,6 +1045,9 @@ setInterval(() => {
     .catch((e) => console.warn('[recurring-task cleanup]', e.message));
 }, 60 * 60 * 1000);
 setInterval(() => { invoiceDelivery.sweepStaleDeliveries().catch(e => console.warn('[invoiceDelivery sweep]', e.message)); }, 5 * 60 * 1000);
+
+// AI 가 우리 쪽 문제로 멈춘 사건 — 5분마다 풀렸나 확인·다시 알림(열린 사건이 없으면 DB 한 번 읽고 끝)
+require('./services/aiOutage').init();
 
 // 미읽음 알림 이메일 에스컬레이션 — push silent-drop 안전망 (운영: 알림 미수신 미팅 누락 사고)
 const { initUnreadEscalationCron } = require('./services/unreadEscalationCron');

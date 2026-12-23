@@ -17,6 +17,7 @@ from typing import Any, Dict, List, Optional
 
 import httpx
 
+from services import ai_outage
 from services.deepgram_service import format_params, postprocess_transcript
 
 logger = logging.getLogger(__name__)
@@ -75,7 +76,13 @@ async def transcribe_file(path: str, language: str = 'multi',
   except Exception as e:
     raise PrerecordedError(f'request_failed: {e}') from e
 
-  if resp.status_code != 200:
+  if resp.status_code == 200:
+    ai_outage.note_ok('deepgram')
+  else:
+    try:
+      resp.raise_for_status()
+    except httpx.HTTPStatusError as e:
+      ai_outage.note_fail('deepgram', e)
     body = (resp.text or '')[:300]
     raise PrerecordedError(f'http_{resp.status_code}: {body}')
 

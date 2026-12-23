@@ -17,6 +17,8 @@ const OPENAI_API_KEY = process.env.OPENAI_API_KEY;
 const API_BASE = process.env.OPENAI_API_BASE || 'https://api.openai.com/v1';
 // 실비 장부·일일 브레이크(services/aiBudget) + «누구 몫»(services/aiUsageContext) — 모든 호출이 여기를 지나므로 장부에서 빠지는 호출이 없다.
 const aiBudget = require('./aiBudget');
+// 우리 쪽 문제(선불 잔액 소진·키 오류)로 멈춘 것을 관리자에게 긴급으로 — 실제 거절을 여기서 본다(services/aiOutage)
+const aiOutage = require('./aiOutage');
 const { currentOwner, markBudgetBlocked, inRequest } = require('./aiUsageContext');
 
 // 용도별 모델·기본값 레지스트리. 모델 교체는 여기 한 줄 (또는 env LLM_MODEL_<PURPOSE>).
@@ -177,6 +179,16 @@ function modelCaps(model) {
 const MAX_ATTEMPTS = 3;
 const RETRYABLE = new Set([408, 409, 429, 500, 502, 503, 504]);
 
+/** 실패 응답이 잔액 소진·키 오류면 사건으로 보고하고 true(다시 해도 같은 답 — 재시도하지 않는다). */
+function noteOutage(status, body) {
+  let err = {};
+  try { err = JSON.parse(body).error || {}; } catch { /* 본문이 JSON 이 아니면 상태 코드만 본다 */ }
+  const kind = aiOutage.classify('openai', status, err.code, err.type);
+  if (!kind) return false;
+  aiOutage.reportFail({ provider: 'openai', kind, keyFp: aiOutage.OPENAI_FP, source: 'backend', message: `${status} ${err.code || err.type || ''}` });
+  return true;
+}
+
 const stats = {
   calls: 0, ok: 0, failed: 0, fallback: 0, retries: 0,
   input_tokens: 0, output_tokens: 0, total_ms: 0,
@@ -296,7 +308,9 @@ async function callLLM({ purpose = 'generic', messages, json = false, tools = nu
 
       if (!r.ok) {
         lastStatus = r.status;
-        lastMessage = (await r.text()).slice(0, 300);
+        const errBody = await r.text();
+        lastMessage = errBody.slice(0, 300);
+        if (noteOutage(r.status, errBody)) break;
         if (RETRYABLE.has(r.status) && attempt < MAX_ATTEMPTS) {
           // Retry-After 를 존중한다 — 무시하고 두드리면 레이트리밋이 더 길어진다
           const ra = Number(r.headers.get('retry-after'));
@@ -310,6 +324,7 @@ async function callLLM({ purpose = 'generic', messages, json = false, tools = nu
       }
 
       // ★ 분기는 이 한 줄 — readSseBody 는 r.json() 과 같은 모양을 돌려줘 아래 통계·경고·반환이 그대로다.
+      aiOutage.reportOk('openai', aiOutage.OPENAI_FP);
       const data = onDelta ? await readSseBody(r, { onDelta, onToolStart }) : await r.json();
       const ms = Date.now() - started;
       const inTok = data.usage?.prompt_tokens || 0;
@@ -476,17 +491,19 @@ async function embed(text, { model = EMBED_MODEL, ctx = null } = {}) {
         signal: AbortSignal.timeout(EMBED_TIMEOUT_MS),
       });
       if (!r.ok) {
-        if (RETRYABLE.has(r.status) && attempt < MAX_ATTEMPTS) {
+        const errBody = await r.text();
+        if (!noteOutage(r.status, errBody) && RETRYABLE.has(r.status) && attempt < MAX_ATTEMPTS) {
           stats.retries++;
           await sleep(400 * Math.pow(2, attempt - 1));
           continue;
         }
-        const body = (await r.text()).slice(0, 200);
+        const body = errBody.slice(0, 200);
         stats.failed++; bump('embed', 'failed');
         stats.last_error = { at: new Date().toISOString(), purpose: 'embed', status: r.status, message: body };
         console.warn('[llm] embed 실패', r.status, body);
         return null;
       }
+      aiOutage.reportOk('openai', aiOutage.OPENAI_FP);
       // 임베딩은 흘려 받지 않는다 — 2026-10-23 callLLM 의 흘려 받기 분기가 여기에도 복사돼 onDelta 미정의로 모든 임베딩이 null 이었다.
       const data = await r.json();
       const ms = Date.now() - started;
@@ -504,6 +521,21 @@ async function embed(text, { model = EMBED_MODEL, ctx = null } = {}) {
     }
   }
   return null;
+}
+
+/** 멈춘 사건이 열려 있을 때만 부르는 확인 호출(1토큰 임베딩) — 결과는 aiOutage 에 스스로 보고한다. 일일 브레이크와 무관하게 부른다. */
+async function probe() {
+  if (!isEnabled()) return;
+  try {
+    const r = await fetch(`${API_BASE}/embeddings`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${OPENAI_API_KEY}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ model: EMBED_MODEL, input: 'ping' }),
+      signal: AbortSignal.timeout(EMBED_TIMEOUT_MS),
+    });
+    if (r.ok) await aiOutage.reportOk('openai', aiOutage.OPENAI_FP, 'probe');
+    else noteOutage(r.status, await r.text());
+  } catch (e) { console.warn('[llm] probe', e.message); }
 }
 
 /** 운영 관측 — /api/health 와 admin 에서 읽는다.
@@ -524,4 +556,4 @@ function getStats() {
 /** 이 용도가 실제로 쓰는 모델 이름 (env override 반영) — 응답에 모델을 표기하는 호출부용 */
 function modelFor(purpose) { return resolve(purpose).model; }
 
-module.exports = { callLLM, callLLMImage, readSseBody, embed, getStats, isEnabled, modelFor, PURPOSES, EMBED_MODEL };
+module.exports = { callLLM, callLLMImage, readSseBody, embed, probe, getStats, isEnabled, modelFor, PURPOSES, EMBED_MODEL };

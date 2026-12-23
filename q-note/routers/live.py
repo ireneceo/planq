@@ -16,7 +16,7 @@ from middleware.auth import get_current_user
 from fastapi import Depends
 from services.billing_client import (
     check_membership, check_quota, record_usage, alert_flush_failure, billed_seconds,
-    stt_seconds, MAX_LANG_STREAMS,
+    BYTES_PER_SEC_PER_CHANNEL, stt_seconds, MAX_LANG_STREAMS,
 )
 from services.database import DB_PATH, connect as db_connect
 from services import live_registry as reg
@@ -795,6 +795,7 @@ async def websocket_live(websocket: WebSocket, session_id: int = Query(...), loc
   # 비용폭탄 C1 — Q Note 월 한도 hard-block + 멤버십 재검증 (Deepgram 연결 前 = STT 비용 0 차단).
   #   membership False = 옛 무검증 세션이 남 business_id 로 녹음(Fable BLOCK2) → 4031.
   #   quota ok:false = 월 분 한도 초과 → 4030. Node 미도달/시크릿 미설정(None) → fail-open(로그).
+  _quota = None
   if session_business_id is not None:
     _member = await check_membership(user['user_id'], session_business_id)
     if _member is False:
@@ -823,7 +824,8 @@ async def websocket_live(websocket: WebSocket, session_id: int = Query(...), loc
       except Exception:
         pass
       try:
-        await websocket.close(code=4030)
+        # 4032 = 우리 쪽 문제. 4030 으로 닫으면 화면이 «한도 초과» 로 덮어써 고객에게 추가 구매를 권한다(2026-12-23)
+        await websocket.close(code=4032 if _msg == 'platform_credit_exhausted' else 4030)
       except Exception:
         pass
       return
@@ -1357,10 +1359,25 @@ async def websocket_live(websocket: WebSocket, session_id: int = Query(...), loc
     except Exception as _e:
       logger.warning(f'session={session_id} lock beat failed: {_e}')
 
+  async def _warn_quota(q) -> bool:
+    """남은 시간이 15분 아래면 화면에 «N분 뒤 AI 받아쓰기가 멈춰요» — 갑자기 꺼지지 않게(2026-12-23 Irene). 경고 구간이면 True."""
+    left = (q or {}).get('remaining_seconds')
+    if left is None:
+      return False
+    # 한도는 채널·언어 수만큼 빨리 닳는다 — 사람에게는 실제 시계로 말한다
+    wall = float(left) / billed_seconds(BYTES_PER_SEC_PER_CHANNEL * (2 if is_multichannel else 1), is_multichannel, stream_count)
+    if wall > 900:
+      return False
+    try:
+      await websocket.send_json({'type': 'quota_warning', 'remaining_seconds': int(wall)})
+    except Exception:
+      pass
+    return True
+
   async def _do_flush(seq: int, delta_bytes: int, secs: int):
     """usage 세그먼트 기록(비차단). 성공 시에만 flushed_bytes/seq 전진 → 실패 시 다음 flush 가
        같은 seq 로 더 큰 delta 재전송(멱등키가 중복 흡수, 유실 0). 성공 후 한도 재검사 graceful stop."""
-    nonlocal flushed_bytes, segment_seq, flush_fail_streak, should_stop
+    nonlocal flushed_bytes, segment_seq, flush_fail_streak, should_stop, FLUSH_INTERVAL_SEC
     okf = await record_usage(stream_id, seq, session_id, session_business_id, user['user_id'], secs, is_multichannel,
                              stream_count, int(round(stt_seconds(delta_bytes, is_multichannel, stream_count))))
     if okf:
@@ -1368,8 +1385,12 @@ async def websocket_live(websocket: WebSocket, session_id: int = Query(...), loc
       segment_seq = seq + 1
       flush_fail_streak = 0
       q = await check_quota(session_business_id, seconds=1)
-      if q is not None and q.get('ok') is False:
+      # ★ 고객 한도일 때만 멈춘다. 우리 쪽 추정 잔액(platform_credit_exhausted)으로 도는 녹음을 끊고 «한도 초과» 라고
+      #   말하면 우리 문제를 고객에게 결제하라는 셈이다 — 진짜 소진이면 Deepgram 이 직접 거절한다(2026-12-23 Fable).
+      if q is not None and q.get('ok') is False and q.get('reason') != 'platform_credit_exhausted':
         should_stop = True
+      elif await _warn_quota(q):
+        FLUSH_INTERVAL_SEC = 60.0   # 끝이 가까우면 1분마다 — 남은 시간이 맞고, 넘겨 쓰는 몫이 1분을 안 넘는다
     else:
       flush_fail_streak += 1
       logger.error(f'[billing] usage flush failed session={session_id} seq={seq} streak={flush_fail_streak}')
@@ -1552,23 +1573,30 @@ async def websocket_live(websocket: WebSocket, session_id: int = Query(...), loc
         merge_tick_task = asyncio.create_task(_merge_tick())
     except Exception as e2:
       logger.error(f'Failed to connect to Deepgram (retry without keywords): {e2}')
+      from services.ai_outage import classify as _outage_kind
+      _ours = _outage_kind('deepgram', e2) is not None
       try:
-        await websocket.send_json({'type': 'error', 'message': f'STT connection failed: {str(e2)}'})
+        # 우리 쪽 문제(받아쓰기 잔액·키)면 날 것의 오류 대신 그 까닭 — 다시 이어도 같은 답이라 재시도하지 않는 코드로 닫는다
+        await websocket.send_json({'type': 'error', 'message': 'platform_credit_exhausted' if _ours else f'STT connection failed: {str(e2)}'})
       except Exception:
         pass
       try:
-        await websocket.close(code=1011)
+        await websocket.close(code=4032 if _ours else 1011)
       except Exception:
         pass
       return  # finally 가 예약분 해제 + dg.close 가드 수행 (별도 인라인 해제 불필요)
 
     # 'ready' 는 예약·연결 확정 후 최초 신호 — 이 try 안이라 전송 중 클라이언트 이탈도 finally 가 커버.
     await websocket.send_json({'type': 'ready', 'language': dg_language})
+    if await _warn_quota(_quota):
+      FLUSH_INTERVAL_SEC = 60.0
     while True:
       # 비용폭탄 C1 — 세션 도중 월 한도 초과(flush 재검사에서 감지) 시 graceful stop.
       if should_stop:
         try:
           await websocket.send_json({'type': 'error', 'message': 'qnote_quota_exceeded'})
+          # 번호 없이 끊으면 화면이 «연결이 끊겨 녹음이 멈췄어요» 로 덮어쓴다 — 한도로 멈춘 것을 말해야 한다(2026-12-23)
+          await websocket.close(code=4030)
         except Exception:
           pass
         break

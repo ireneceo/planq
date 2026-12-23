@@ -411,7 +411,28 @@ export interface AddonQuote {
   mode: 'folded' | 'prorated' | 'separate' | 'next_bill';
   currency: Currency; quantity: number; cycle: BillingCycle;
   charge_amount: number; days: number | null; next_period_addon_amount: number; pending_total_after: number | null;
+  monthly_amount?: number;   // 월 단가 × 수량 — 연간이면 next_period_addon_amount(1년치)와 다르다
 }
+
+// ─── AI 한도 승인 (docs/AI_STOP_NOTICE_DESIGN.md) — 무엇을 보일지는 서버 판정만 본다 ───
+export type LimitKind = 'qnote' | 'cue';
+export interface LimitApproval {
+  kind: LimitKind; addon_code: string; approvable: boolean; quote: AddonQuote | null; can_request: boolean; resets_at: string;
+  blocked_reason: 'exempt' | 'free_plan' | 'trial' | 'platform_ai_down' | 'not_available' | 'not_manager' | null;
+}
+async function limitCall<T>(path: string, body?: unknown): Promise<T> {
+  const r = await apiFetch(path, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : undefined);
+  const j = await r.json().catch(() => ({}));
+  if (!j.success) throw new Error(j.message || `HTTP ${r.status}`);
+  return j.data as T;
+}
+export const fetchLimitApproval = (businessId: number, kind: LimitKind) =>
+  limitCall<LimitApproval>(`/api/plan/${businessId}/limit-approval?kind=${kind}`);
+/** 확인창에서 본 금액을 같이 보낸다 — 그사이 달라졌으면 서버가 quote_changed 로 거절한다 */
+export const approveLimit = (businessId: number, kind: LimitKind, quote: AddonQuote) =>
+  limitCall<{ approved: boolean; charge_amount: number }>(`/api/plan/${businessId}/limit-approval/approve`, { kind, quote });
+export const requestLimitApproval = (businessId: number, kind: LimitKind) =>
+  limitCall<{ requested: boolean; already_today: boolean }>(`/api/plan/${businessId}/limit-approval/request`, { kind });
 export async function fetchAddonQuote(businessId: number, addonCode: string, quantity: number): Promise<AddonQuote> {
   const r = await apiFetch(`/api/plan/${businessId}/addons/quote?addon_code=${encodeURIComponent(addonCode)}&quantity=${quantity}`);
   const j = await r.json().catch(() => ({}));

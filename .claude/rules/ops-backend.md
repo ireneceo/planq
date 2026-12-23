@@ -49,3 +49,12 @@ paths:
 18. **Cue 가 맡긴 업무를 진행하지 못하면 알린다 — 실행기 한 곳 (2026-12-20 · D67 · Fable 설계 `docs/CUE_TASK_STALL_NOTICE_DESIGN.md`)** — `services/cue_task_executor.js` 의 진행 못 함 종료 지점은 전부 `services/cueTaskNotice.reportStall` 을 부른다(새 종료 지점을 만들면 같이). 사유 코드 → 묶음 표 `GROUPS` 한 곳(목록 밖 = temporary) · 내부 받는 사람만 · 종·푸시(메일·재알림 없음) · 감사 `cue.stall_notified` 로 24시간 중복 막기 · [다시 실행]은 silent. 패널 `buildCueMeta.last_event` 는 `reason_code`(화이트리스트)·`group` 만 — 감사 원문을 응답에 싣지 않는다. 회귀 `node dev-backend/scripts/check-cue-stall-notice.js`(27 · 알림 호출 끈 대조군 FAIL 5).
 
 19. **근태 알림 `attendance` — 묻기만 한다 (2026-12-22 · D79 · `docs/ATTENDANCE_ARRIVAL_DESIGN.md`)** — 도착·퇴근 각각 (사람 × 워크스페이스)당 하루 1번, 종·푸시만. 신호는 위젯 요약과 폰이 뒤에서 하는 확인(`POST /api/widget/presence` · 설계 §9) 둘 — **숨은 탭의 /today 로 푸시하지 않는다**(켜 둔 사무실 PC). 자동 출근은 `visible=1&active=1`(방금 손댄 화면)만 · 자동 퇴근은 만들지 않는다. 원 IP 저장 0. 회귀 `node dev-backend/scripts/check-attendance-arrival.js`.
+
+## 우리 문제로 AI 가 멈추면 관리자에게 바로 긴급 (2026-12-23 박제 · D83 · Fable 설계)
+
+> Irene *"api 토큰 다써서 안되는게 우리 문제면 관리자에게 빨리 알려야지. 긴급으로"* — 운영 잔액 0 으로 41분 멈춘 동안 알림 0건이었다.
+
+- **판정·사건·알림은 `services/aiOutage.js` 한 곳** — 잔액 0(`credit`)은 1번, 키 오류(`auth` 401)는 성공 없이 2번 연속이면 열린다. 일시 429·5xx·시간 초과는 사건이 아니다. 코드 목록은 `q-note/services/ai_outage.py` 와 **같이** 고친다.
+- 사건은 `ai_outage_incidents`(제공사+종류+키 지문당 열린 것 하나). 발송은 즉시→30분→2시간→24시간×3, 최대 6통. 성공 호출이 오면 닫고 복구 1통. 10분 안 재발은 같은 사건. 개발서버는 1통만.
+- 새로 AI 를 직접 부르는 코드를 만들면(게이트웨이 `services/llm.js` 밖) 실패·성공을 `reportFail`/`reportOk` 로 알린다. 안 그러면 그 길은 조용히 죽는다.
+- 키 원문은 어디에도 남기지 않는다(지문 8자리만). 우리 문제로 막힌 고객 화면에 추가 구매·한도 문구를 쓰지 않는다.

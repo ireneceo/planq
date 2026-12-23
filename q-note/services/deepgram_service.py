@@ -5,6 +5,7 @@ import logging
 from urllib.parse import quote
 from websockets.client import connect as ws_connect
 from websockets.exceptions import ConnectionClosed
+from services import ai_outage
 from services.ko_numbers import normalize_ko_numbers
 
 logger = logging.getLogger('q-note.deepgram')
@@ -24,6 +25,18 @@ DEFAULT_MODEL = os.getenv('DEEPGRAM_MODEL', 'nova-3')
 #   (2026-11-20 실측 · Irene «하나로 연결하냐 … 1로 라고 떠» · `numerals=false` 로는 안 꺼짐). 진짜 수량
 #   («삼만 이천 원»·«삼십 분»)은 `ko_numbers.normalize_ko_numbers` 가 숫자로 되돌린다. 다른 언어는 그대로.
 _KO_LIKE = ('ko', 'multi')
+
+
+async def probe_connect():
+  """연결만 했다 닫는다(소리를 안 보내 과금 0) — 멈춘 사건이 열려 있을 때만 부른다(services/ai_outage)."""
+  url = f'{DEEPGRAM_WS_URL}?model={DEFAULT_MODEL}&language=en&encoding=linear16&sample_rate=16000&channels=1'
+  try:
+    ws = await ws_connect(url, extra_headers={'Authorization': f'Token {DEEPGRAM_API_KEY}'})
+  except Exception as e:
+    ai_outage.note_fail('deepgram', e)
+    raise
+  ai_outage.note_ok('deepgram', probe=True)
+  await ws.close()
 
 
 def format_params(language: str) -> dict:
@@ -109,7 +122,12 @@ class DeepgramSession:
     url = DEEPGRAM_WS_URL + '?' + '&'.join(params_list)
     extra_headers = {'Authorization': f'Token {DEEPGRAM_API_KEY}'}
 
-    self._ws = await ws_connect(url, extra_headers=extra_headers)
+    try:
+      self._ws = await ws_connect(url, extra_headers=extra_headers)
+    except Exception as e:
+      ai_outage.note_fail('deepgram', e)   # 잔액 소진(402)·키 오류(401)면 관리자에게 바로
+      raise
+    ai_outage.note_ok('deepgram')
     self._receive_task = asyncio.create_task(self._receive_loop())
     self._keepalive_task = asyncio.create_task(self._keepalive_loop())
     self._bytes_sent = 0

@@ -20,7 +20,8 @@ const APP_URL = appUrl();
 const EMAIL_ONLY_KINDS = new Set(['client_crash']);
 
 // emailOnly — 이번 호출만 메일로(종·기기 푸시 없음). 푸시 장애 경보처럼 «푸시로 알리면 안 되는» 것에 쓴다(2026-12-04).
-async function notifyPlatformAdmins({ eventKind, title, body, link, ctaLabel, relatedEntityId, emailOnly = false }) {
+// critical — 서비스가 멈춘 긴급(services/aiOutage). 개인이 이 종류 메일을 꺼 두었어도 보내고, 종·푸시는 근무 시간 밖에도 바로 간다(2026-12-23).
+async function notifyPlatformAdmins({ eventKind, title, body, link, ctaLabel, relatedEntityId, emailOnly = false, critical = false }) {
   try {
     const admins = await User.findAll({
       where: { platform_role: 'platform_admin', status: 'active' },
@@ -33,7 +34,7 @@ async function notifyPlatformAdmins({ eventKind, title, body, link, ctaLabel, re
     let sent = 0, skipped = 0;
     for (const adm of admins) {
       if (!adm.email) { skipped += 1; continue; }
-      const allow = await notifications.isAllowed(adm.id, null, eventKind, 'email');
+      const allow = critical || await notifications.isAllowed(adm.id, null, eventKind, 'email');
       if (!allow) { skipped += 1; continue; }
       await emailService.sendNotificationEmail({
         to: adm.email,
@@ -56,6 +57,7 @@ async function notifyPlatformAdmins({ eventKind, title, body, link, ctaLabel, re
         link,
         ctaLabel,
         skipChannels: ['email'],
+        ...(critical ? { urgent: true, bypassQuiet: 'always' } : {}),
       }).catch((e) => console.warn('[platformNotify inapp]', eventKind, e.message))));
     }
     return { sent, skipped };

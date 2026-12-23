@@ -112,6 +112,7 @@ async function recordUsage(businessId, actionType, model, inputTokens, outputTok
       { where: { id: row.id } },
     );
   }
+  if (count > 0) require('./usageLimitNotice').check(businessId, 'cue');   // 80%·100% 에 대표·관리자에게(기다리지 않는다)
   return { cost, ym };
 }
 

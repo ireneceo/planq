@@ -1,0 +1,142 @@
+// cronalive-exempt: 사용량이 오른 바로 그 워크스페이스 하나만 본다(행을 고르지 않는다) — 지운 워크스페이스는 check 가 거른다
+// 고객 월 한도(Q note 녹음 · Cue)가 차 갈 때·찼을 때 대표·관리자에게 알리고, 멤버의 «승인 요청» 을 전한다 — **한 곳**.
+//
+// Irene 2026-12-23: «고객이 문제면 그냥 작동이 꺼지면 안되고 이제 ai 사용이 멈춘다 승인하라고 알려야지. 사용은 가능하다고»
+//   여태는 대시보드 노란 카드(80%)와 막힌 뒤 창뿐이라, 대시보드를 안 보면 갑자기 꺼졌다. 설계: Fable (docs/AI_STOP_NOTICE_DESIGN.md §3 ②)
+//
+//  - 단계 80 = 종·푸시 · 100 = 종·푸시·메일 · request(멤버 요청) = 종·푸시, 하루 1번.
+//  - usage_limit_notices UNIQUE(워크스페이스·달·종류·단계·한도값·날) INSERT IGNORE 가 된 쪽만 보낸다 → 같은 달 반복 0.
+//    한도값이 열쇠에 있어 추가 구매로 한도가 바뀌면 새 한도에서 다시 알린다.
+//  - 여기서 한도를 바꾸지 않는다. 승인은 services/limitApproval → addonBilling.requestAddon 하나뿐.
+//  - 앱에서도 보이는 종·푸시 글에는 구매를 말하지 않는다(App Store 3.1.1). «승인하면» 은 메일에만.
+const { sequelize } = require('../config/database');
+const { BusinessMember, User, Business } = require('../models');
+const { Op } = require('sequelize');
+
+const LINK = '/business/settings/plan';
+const KINDS = {
+  qnote: { limitKey: 'qnote_minutes_monthly', reason: 'qnote_quota_exceeded', addonCode: 'qnote_10h' },
+  cue: { limitKey: 'cue_actions_monthly', reason: 'cue_quota_exceeded', addonCode: 'cue_200' },
+};
+const kindOfReason = (reason) => Object.keys(KINDS).find((k) => KINDS[k].reason === reason) || null;
+const affected = (res) => Number(res && (res.affectedRows != null ? res.affectedRows : res)) || 0;
+const yearMonth = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+
+/** 이번 달 { used, limit } — 단위는 녹음=초, Cue=횟수. 한도 없음이면 null. */
+async function usageOf(businessId, kind) {
+  const planEngine = require('./plan');
+  const limit = await planEngine.getLimit(businessId, KINDS[kind].limitKey);
+  if (limit == null || limit === Infinity) return null;
+  return kind === 'qnote'
+    ? { used: await planEngine.getQnoteSecondsThisMonth(businessId), limit: limit * 60 }
+    : { used: await planEngine.getCueActionsThisMonth(businessId), limit };
+}
+
+async function claim(businessId, kind, stage, limit, dayKey = '') {
+  const [res] = await sequelize.query(
+    `INSERT IGNORE INTO usage_limit_notices (business_id, year_month_key, kind, stage, limit_value, day_key, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, NOW())`, { replacements: [businessId, yearMonth(), kind, stage, limit, dayKey] });
+  return affected(res) > 0;
+}
+
+async function managers(businessId) {
+  const rows = await BusinessMember.findAll({
+    where: { business_id: businessId, removed_at: null, user_id: { [Op.ne]: null }, role: { [Op.in]: ['owner', 'admin'] } },
+    attributes: ['user_id'],
+  });
+  const ids = [...new Set(rows.map((r) => r.user_id))];
+  return ids.length ? User.findAll({ where: { id: { [Op.in]: ids }, status: 'active' }, attributes: ['id', 'language'] }) : [];
+}
+
+const COPY = {
+  ko: {
+    qnote: { name: 'Q note 녹음 시간', obj: '을', stops: 'AI 받아쓰기가 멈춥니다', keep: '메모와 지금까지의 기록, 나머지 기능은 그대로 쓸 수 있어요.' },
+    cue: { name: 'Cue 사용량', obj: '을', stops: 'Cue 답변과 자동 처리(요약·추출 등)가 멈춥니다', keep: '업무·대화·문서 등 나머지 기능은 그대로 쓸 수 있어요.' },
+    t80: (c) => `이번 달 ${c.name} 80% 를 썼어요`,
+    b80: (c, day) => `다 쓰면 ${c.stops}. ${c.keep} ${day}에 다시 채워집니다. 지금 확인해 두면 끊기지 않게 준비할 수 있어요.`,
+    t100: (c) => `이번 달 ${c.name}${c.obj} 다 썼어요 — AI 사용이 멈춥니다`,
+    b100: (c, day) => `${c.stops}. ${c.keep} ${day}에 다시 채워집니다.`,
+    approve: '\n추가 사용을 승인하면 바로 이어서 쓸 수 있어요. 금액은 다음 화면에서 확인한 뒤 결정합니다.',
+    cta: '확인하기',
+    tReq: (c, who) => `${who} 님이 ${c.name}${c.obj} 더 쓰게 해 달라고 요청했어요`,
+    bReq: (c, day) => `한도에 닿으면 ${c.stops}. ${c.keep} ${day}에 다시 채워집니다.`,
+    day: (d) => `${d.getMonth() + 1}월 ${d.getDate()}일`,
+  },
+  en: {
+    qnote: { name: 'Q note recording time', stops: 'AI transcription stops', keep: 'Notes, existing records and everything else keep working.' },
+    cue: { name: 'Cue allowance', stops: 'Cue answers and automatic work (summaries, extraction) stop', keep: 'Tasks, chats, documents and everything else keep working.' },
+    t80: (c) => `You've used 80% of this month's ${c.name}`,
+    b80: (c, day) => `When it runs out, ${c.stops}. ${c.keep} It refills on ${day}. Take a look now to avoid an interruption.`,
+    t100: (c) => `This month's ${c.name} is used up — AI use stops`,
+    b100: (c, day) => `${c.stops}. ${c.keep} It refills on ${day}.`,
+    approve: '\nApprove extra usage to continue right away. You will see the exact amount on the next screen before deciding.',
+    cta: 'Review',
+    tReq: (c, who) => `${who} asked for more ${c.name}`,
+    bReq: (c, day) => `When the limit is reached, ${c.stops}. ${c.keep} It refills on ${day}.`,
+    day: (d) => d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+  },
+};
+
+async function send(businessId, kind, stage, { requester = null } = {}) {
+  const { notify } = require('../routes/notifications');
+  const users = await managers(businessId);
+  if (!users.length) return 0;
+  // 승인을 말해도 되는 곳인가 — 무료·체험·면제·우리 장애에는 «승인» 을 말하지 않는다(눌러도 안 되는 것을 권하지 않는다)
+  const st = await require('./limitApproval').state(businessId, kind);
+  const now = new Date();
+  const refill = new Date(now.getFullYear(), now.getMonth() + 1, 1);
+  for (const u of users) {
+    const L = String(u.language || 'ko').startsWith('en') ? COPY.en : COPY.ko;
+    const c = L[kind];
+    const day = L.day(refill);
+    const title = stage === '80' ? L.t80(c) : stage === '100' ? L.t100(c) : L.tReq(c, requester);
+    const body = stage === '80' ? L.b80(c, day) : stage === '100' ? L.b100(c, day) : L.bReq(c, day);
+    const link = st.approvable ? `${LINK}?approve=${KINDS[kind].addonCode}` : `${LINK}#usage`;
+    const base = { userId: u.id, businessId, eventKind: 'system', title, link };
+    // 한 사람에게 한 번만 부른다 — notify 는 종(inbox) 건너뛰기가 없어, 메일용으로 또 부르면 종이 두 줄이 된다(Fable 2026-12-23 차단).
+    //   승인 안내는 메일에만 붙는 줄(emailExtra)로 — 폰 앱의 종·푸시에는 실리지 않는다.
+    await notify({
+      ...base, body, ctaLabel: L.cta, tag: `limit-${businessId}-${kind}`,
+      skipChannels: stage === '100' ? [] : ['email'],
+      emailExtra: stage === '100' && st.approvable ? () => L.approve : undefined,
+    }).catch((e) => console.warn('[usageLimitNotice]', e.message));
+  }
+  return users.length;
+}
+
+async function alive(businessId) {
+  return !!(await Business.findOne({ where: { id: businessId, deleted_at: null }, attributes: ['id'] }));
+}
+
+/**
+ * 사용량이 오른 직후(또는 막힌 순간 blocked=true) 부른다. 기다리지 않아도 된다 — 실패해도 본 흐름은 그대로.
+ *   blocked — 무게가 큰 요청은 100% 전에 막힌다(198/200 인데 5가 필요). 막힌 순간이 고객에게는 «멈춘» 순간이다.
+ */
+async function check(businessId, kind, { blocked = false } = {}) {
+  try {
+    if (!businessId || !KINDS[kind]) return null;
+    const u = await usageOf(businessId, kind);
+    if (!u || !(u.limit > 0)) return null;
+    const ratio = u.used / u.limit;
+    const stage = ratio >= 1 || (blocked && ratio >= 0.8) ? '100' : ratio >= 0.8 ? '80' : null;
+    if (!stage || !(await alive(businessId))) return null;
+    if (!(await claim(businessId, kind, stage, u.limit))) return null;
+    await send(businessId, kind, stage);
+    return stage;
+  } catch (e) {
+    console.warn('[usageLimitNotice]', e.message);
+    return null;
+  }
+}
+
+/** 멤버의 승인 요청 — 워크스페이스·종류당 하루 1번. 반환 { sent } (이미 오늘 보냈으면 sent:false) */
+async function request(businessId, kind, requesterName) {
+  const u = await usageOf(businessId, kind);
+  if (!u) return { sent: false };
+  const day = new Date().toISOString().slice(0, 10);
+  if (!(await claim(businessId, kind, 'request', u.limit, day))) return { sent: false };
+  await send(businessId, kind, 'request', { requester: requesterName });
+  return { sent: true };
+}
+
+module.exports = { KINDS, kindOfReason, usageOf, check, request };

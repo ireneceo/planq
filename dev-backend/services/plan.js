@@ -482,7 +482,8 @@ async function canInner(businessId, action, ctx = {}) {
       if (curSeconds + neededSeconds > limitSeconds) {
         return { ok: false, reason: 'qnote_quota_exceeded', limit: limitMinutes, current: Math.floor(curSeconds / 60) };
       }
-      return { ok: true };
+      // 남은 시간(차감 초) — 녹음 화면이 «곧 멈춰요» 를 미리 알린다(q-note live). 한도가 없으면 null
+      return { ok: true, remaining_seconds: limitSeconds === Infinity ? null : Math.max(0, limitSeconds - curSeconds) };
     }
     case 'public_listing': {
       // PlanQ «회사 찾기»·공개 주소(/w/) 노출 자격 (2026-11-20 · docs/WORKSPACE_PUBLIC_PAGE_DESIGN.md §6.5 · Irene 결정 ⑤ 가)
@@ -558,6 +559,10 @@ function fmtMB(bytes) {
 }
 
 function buildQuotaError(checkResult, businessId) {
+  // 막힌 순간 대표·관리자에게(월·종류·한도당 1번) — 무게가 큰 요청은 100% 전에 막혀 사용량만 봐서는 놓친다
+  const notice = require('./usageLimitNotice');
+  const limitKind = businessId ? notice.kindOfReason(checkResult.reason) : null;
+  if (limitKind) notice.check(businessId, limitKind, { blocked: true });
   const lim = fmtMB(checkResult.limit);
   const cur = fmtMB(checkResult.current);
   const sizeDetail = lim
@@ -617,6 +622,8 @@ module.exports = {
   requireFeature,
   changePlan,
   invalidateBusinessCache,
+  getCueActionsThisMonth,
+  getQnoteSecondsThisMonth,
   limitForJson,
   buildQuotaError,
 };

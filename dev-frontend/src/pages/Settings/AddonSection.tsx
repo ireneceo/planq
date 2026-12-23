@@ -1,9 +1,11 @@
 // 추가 슬롯 (Add-on) — 플랜 위에 멤버·고객·Q Note·Cue·스토리지 추가 구매
 import React, { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
-import { fetchAddons, requestAddon, fetchAddonQuote, type AddonItem, type AddonStatus, type AddonField, type AddonQuote, type Currency, formatBytes, formatMinutes, formatPrice } from '../../services/plan';
+import { fetchAddons, requestAddon, fetchAddonQuote, type AddonItem, type AddonStatus, type AddonField, type AddonQuote, formatBytes, formatMinutes } from '../../services/plan';
 import ConfirmDialog from '../../components/Common/ConfirmDialog';
+import { useAddonCopy } from '../../components/Common/useAddonCopy';
 import { mapApiError } from '../../utils/apiError';
 
 interface Props {
@@ -14,7 +16,7 @@ interface Props {
 }
 
 const AddonSection: React.FC<Props> = ({ businessId, isOwner, onChanged }) => {
-  const { t, i18n } = useTranslation('settings');
+  const { t } = useTranslation('settings');
   const { t: tErr } = useTranslation('errors');
   const [data, setData] = useState<AddonStatus | null>(null);
   const [loading, setLoading] = useState(true);
@@ -24,12 +26,7 @@ const AddonSection: React.FC<Props> = ({ businessId, isOwner, onChanged }) => {
   const [qty, setQty] = useState<Record<string, number>>({});
   // 신청 전 확인 — 한 번 누르면 청구가 생기고 해지해도 낸 금액은 환불되지 않는다(2026-11-29 Fable 설계 6). 금액은 서버 미리보기.
   const [confirm, setConfirm] = useState<{ item: AddonItem; quantity: number; quote: AddonQuote } | null>(null);
-  const isKo = (i18n.language || 'ko').slice(0, 2) !== 'en';
-  const addonName = (item: { code: string; name_ko: string; name_en?: string }) =>
-    t(`addon.names.${item.code}`, { defaultValue: isKo ? item.name_ko : (item.name_en || item.name_ko) }) as string;
-  const money = (n: number | null | undefined, cur: Currency | string = 'KRW') => (cur === 'KRW'
-    ? t('addon.krw', { amount: Number(n ?? 0).toLocaleString('ko-KR'), defaultValue: '{{amount}}원' })
-    : formatPrice(Number(n ?? 0), cur as Currency)) as string;   // 달러는 요금표와 같은 표기($5)
+  const { addonName, money, confirmMessage } = useAddonCopy();
 
   const reload = async () => {
     setLoading(true);
@@ -61,14 +58,16 @@ const AddonSection: React.FC<Props> = ({ businessId, isOwner, onChanged }) => {
       setRequestingCode(null);
     }
   };
-  const confirmMessage = (c: { item: AddonItem; quantity: number; quote: AddonQuote }) => {
-    const q = c.quote;
-    const vars = { name: addonName(c.item), qty: c.quantity, amount: money(q.charge_amount, q.currency), addon: money(q.next_period_addon_amount, q.currency), total: money(q.pending_total_after, q.currency), days: q.days ?? 0 };
-    if (q.mode === 'next_bill') return t('addon.confirm.nextBill', { ...vars, defaultValue: '{{name}} × {{qty}} 을 추가합니다. 지금은 청구되지 않고(체험 중에는 무료), 다음 결제부터 월 {{addon}}이 함께 청구됩니다.' }) as string;
-    if (q.mode === 'folded') return t('addon.confirm.folded', { ...vars, defaultValue: '{{name}} × {{qty}} 을 추가합니다. 결제할 금액에 {{addon}}이 더해져 {{total}}이 됩니다.' }) as string;
-    if (q.mode === 'separate') return t('addon.confirm.separate', { ...vars, defaultValue: '{{name}} × {{qty}} 을 추가합니다. 입금 확인 중인 청구와 별도로 지금 {{amount}} 청구서가 발행되고, 다음 결제부터 월 {{addon}}이 함께 청구됩니다. 추가 구매만 해지할 때는 낸 금액이 환불되지 않습니다.' }) as string;
-    return t('addon.confirm.prorated', { ...vars, defaultValue: '{{name}} × {{qty}} 을 추가합니다. 이번 기간 남은 {{days}}일분 {{amount}} 청구서가 지금 발행되고, 다음 결제부터 월 {{addon}}이 함께 청구됩니다. 추가 구매만 해지할 때는 낸 금액이 환불되지 않습니다.' }) as string;
-  };
+  // 한도 알림(메일·종)의 «확인하고 승인하기» 로 왔다(?approve=묶음) — 확인 창까지만 연다. 링크만으로 신청되지 않는다.
+  const [params, setParams] = useSearchParams();
+  const approveCode = params.get('approve');
+  useEffect(() => {
+    if (!approveCode || !data) return;
+    const item = data.catalog.find((x) => x.code === approveCode);
+    setParams((p) => { const n = new URLSearchParams(p); n.delete('approve'); return n; }, { replace: true });
+    if (item && isOwner) void openConfirm(item);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [approveCode, data]);
   // 2) 확인 → 신청
   const handleRequest = async (item: AddonItem, quantity: number) => {
     if (requestingCode) return;

@@ -107,6 +107,7 @@ async function quoteAddon({ businessId, addonCode, quantity = 1, biz = null }) {
     mode: d.mode, currency, quantity: qty, cycle: d.cycle,
     charge_amount: d.chargeAmount, days: d.daysRemain,
     next_period_addon_amount: d.nextPeriodAmount,
+    monthly_amount: roundMoney(unitPrice * qty, currency),   // 확인창 «월 N» — 연간은 다음 결제액(×12)과 다르다
     pending_total_after: d.mode === 'folded' ? roundMoney(Number(pendingPay.amount) + d.nextPeriodAmount, currency) : null,
   };
 }
@@ -116,7 +117,18 @@ async function quoteAddon({ businessId, addonCode, quantity = 1, biz = null }) {
 //   B. 다음 기간분 — 미결제 플랜 청구가 있으면 그 금액에 더한다(pendingPlanSync). 없으면 다음 청구가 포함한다.
 //      그 청구가 이미 얼었고(입금 통보·Stripe) A 도 없으면 한 기간 전액을 별도 결제로.
 //   체험 중에는 무료(체험일 일할 폐지 — R6), 첫 결제부터 전액 포함.
-async function requestAddon({ businessId, addonCode, quantity = 1, userId, taxInvoice = null }) {
+//   ★ 두 번 눌림 방지 — 같은 워크스페이스·같은 묶음이 10초 안에 또 오면 거절(한도·청구가 두 벌 생긴다). 프로세스 하나(PM2 fork 1).
+const recentRequests = new Map();
+async function requestAddon(args) {
+  const k = `${args.businessId}:${args.addonCode}`;
+  const now = Date.now();
+  for (const [key, at] of recentRequests) if (now - at > 10_000) recentRequests.delete(key);
+  if (recentRequests.has(k)) { const e = new Error('addon_request_in_progress'); e.code = 'addon_request_in_progress'; throw e; }
+  recentRequests.set(k, now);
+  try { return await requestAddonOnce(args); } catch (e) { recentRequests.delete(k); throw e; }
+}
+
+async function requestAddonOnce({ businessId, addonCode, quantity = 1, userId, taxInvoice = null }) {
   // 세금계산서는 한국 증빙 — 달러(해외) 결제 건에는 받지 않는다(docs/OVERSEAS_USD_BILLING_DESIGN.md §2).
   if (taxInvoice && (await require('./billingCurrency').resolveBilling(businessId)).currency !== 'KRW') taxInvoice = null;
   // ★ 결제 면제 워크스페이스는 애드온 청구도 만들지 않는다 (운영 #275).

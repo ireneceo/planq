@@ -9,6 +9,7 @@ import styled from 'styled-components';
 import { canPurchaseInApp, purchaseCopyKeys } from '../../utils/purchase';
 import { useAuth, apiFetch } from '../../contexts/AuthContext';
 import { fetchStatus, fetchAddons } from '../../services/plan';
+import LimitApproveAction from './LimitApproveAction';
 import FileCleanupModal from './FileCleanupModal';
 import { formatBytes } from '../../services/files';
 import { formatDay } from '../../utils/dateFormat';
@@ -240,6 +241,9 @@ const LimitReachedDialog: React.FC = () => {
         )}
         {freeAiUpgrade && <AddonHint data-testid="limit-free-upgrade">{freeAiUpgrade}</AddonHint>}
         {addonHint && <AddonHint>{addonHint}</AddonHint>}
+        {(code === 'cue_quota_exceeded' || code === 'qnote_quota_exceeded') && bizId && (
+          <LimitApproveAction businessId={bizId} kind={code === 'cue_quota_exceeded' ? 'cue' : 'qnote'} zIndex={10000} onApproved={close} />
+        )}
         {helpCards.length === 0 && detail.alternatives && detail.alternatives.length > 0 && (
           <AltList>{detail.alternatives.map((a, i) => <li key={i}>{a}</li>)}</AltList>
         )}

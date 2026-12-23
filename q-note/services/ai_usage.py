@@ -20,6 +20,8 @@ from typing import Optional
 
 import httpx
 
+from services import ai_outage
+
 logger = logging.getLogger('q-note.ai_usage')
 
 FLUSH_SEC = 60
@@ -106,6 +108,7 @@ async def flush():
         _hard_blocked = bool(d.get('hard_blocked'))
         if _hard_blocked and not was:
           logger.warning('[ai_usage] 일일 2차 한도 — Q note AI 다듬기·번역을 멈춘다(받아쓰기는 계속)')
+        ai_outage._spawn(ai_outage.probe_open(d.get('outages')))
         return
       raise RuntimeError(f'status {r.status_code}')
   except Exception as e:
@@ -165,7 +168,12 @@ def wrap_client(client):
         raise AIBudgetBlocked('ai_daily_hard_limit')
       if kind == 'chat':
         _adapt_model_params(model, kwargs)
-      resp = await orig(*args, **kwargs)
+      try:
+        resp = await orig(*args, **kwargs)
+      except Exception as e:
+        ai_outage.note_fail('openai', e)   # 잔액 소진·키 오류면 관리자에게 바로(services/ai_outage)
+        raise
+      ai_outage.note_ok('openai')
       if kwargs.get('stream'):
         _add(purpose, model, calls=1)   # 흘려 받기는 usage 가 조각 끝에 온다 — 지금 Q note 에는 없다. 횟수만.
       else:
