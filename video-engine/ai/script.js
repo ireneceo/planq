@@ -47,7 +47,8 @@ function system(mode, tpl, seconds) {
     '- 화면은 «쓸 수 있는 녹화 장면» 의 id 만 쓴다. screen 장면 자막은 그 장면의 beat 키에만 단다(키 이름 그대로).',
     '- 첫 장면은 1.5초 안에 시청자의 문제를 찌르는 후킹(질문·공감). 마지막은 logo 장면(슬로건 «일을 *일답게* 하다» 고정).',
     '- ★ screen 자막은 그 beat 설명에 적힌 화면만 말한다. 설명에 없는 것(원문 연결·맥락·자동화 등)은 그 순간 화면에 안 보이므로 쓰지 않는다. 기능 설명은 kinetic/title/points 장면으로.',
-    '- 자막은 한 번에 한 생각, 18자 안팎. 강조는 *별표*로 한두 단어만. 존댓말 평서/질문 혼용 가능, 과장 광고 문구 금지(«혁신적인», «최고의» 등).',
+    '- 자막은 한 번에 한 생각, 18자 안팎. 강조는 *별표*로 한두 단어만. 존댓말 평서/질문 혼용 가능, 과장 광고 문구 금지(«혁신적인», «최고의» 등). «무조건·항상·100%·완벽» 같은 단정도 금지 — AI 는 업무 «후보» 를 띄우고 등록은 사람이 한다.',
+    '- kicker·title 등 화면에 나가는 글에 제작 용어(콜드 오픈·훅·후킹·도입·전환·CTA·로고)를 쓰지 않는다.',
     mode === 'brand' ? '- 브랜드 영상은 감정 → 문제 → 전환 → 약속 → 로고 흐름. 첫 장면은 converge(흩어진 도구 → PlanQ), 이어서 kinetic·montage·points, screen 은 쓰지 않는다.' : '- 쇼츠는 첫 장면을 가장 센 화면으로 연다: screen + fromBeat(예: AI 후보 카드) + maxSec 2.5 콜드 오픈 → 훅 kinetic 1줄 → 해결 화면 1~2개 → 정리 → 로고. 대시보드 같은 «전체 보기» 장면은 쓰지 않는다.',
     `- 길이 예산: 목표 ${seconds}초를 넘기지 않는다. 대략 screen 장면 하나 = ${tpl.pace > 1.2 ? '6~8' : '9~13'}초, 장면 사이 전환마다 ${tpl.transitionSec}초 겹침. 장면별 예상 길이를 더해 맞춘다.`,
     '- dur 는 kinetic/title/montage/points/logo 에만 쓴다(screen 은 녹화 길이로 정해짐, 대략 장면당 8~14초 — 빠른 템플릿은 배속으로 짧아짐).',
@@ -95,6 +96,8 @@ function validate(script, catalog) {
       // 콜드 오픈 자막은 그 beat 에만
       if (s.fromBeat && s.captions) for (const k of Object.keys(s.captions)) if (k !== s.fromBeat) delete s.captions[k];
     }
+    // 제작 용어가 꼬리표로 화면에 나가지 않게(2026-12-23 «콜드 오픈» 이 그대로 자막이 됐다)
+    for (const o of [s, s.side]) if (o && o.kicker && /콜드\s*오픈|후킹|^훅|^도입$|^전환$|CTA|^로고$/i.test(o.kicker)) { dropped.push(`제작 용어 꼬리표 ${o.kicker}`); delete o.kicker; }
     if (s.kind === 'montage') s.shots = (s.shots || []).filter((x) => shots[x.shot]).map((x) => ({ ...x, t: Math.min(x.t || 1, (shots[x.shot].seconds || 6) - 0.5) }));
     if (s.kind === 'converge') { s.at = Math.min(s.at || 2.2, (s.dur || 4) - 1.4); s.chips = (s.chips || []).slice(0, 5); }
     if (s.kind !== 'screen' && !(s.dur > 0)) s.dur = 2.5;

@@ -605,6 +605,18 @@ async function seed() {
     { title: '들녘테이블 패키지 최종 파일 납품', assignee: users.jimin, client: clients.green, proj: 'green', status: 'completed', prog: 100, est: 10, act: 11, due: dateFromNow(-2), start: dateFromNow(-12), cat: '디자인', done: daysAgo(2) },
     { title: '월간 운영 리포트 발송', assignee: owner, client: null, status: 'in_progress', prog: 50, est: 2, act: 1, due: dateFromNow(4), start: dateFromNow(-1), cat: '운영' },
   ];
+  // 지난 8주에 끝낸 업무 — 대시보드 «주간 완료 업무» 가 빈 카드로 찍히지 않게(영상 녹화 검수가 빈 카드를 막는다)
+  const pastDone = [
+    [5, owner, null, '주간 운영 회의록 정리'], [8, owner, 'haneul', '노들커머스 킥오프 자료 준비'], [11, owner, null, '거래처 정산 확인'],
+    [15, owner, 'green', '들녘테이블 인쇄 견적 비교'], [17, users.jimin, 'green', '패키지 시안 2차 수정'], [20, owner, null, '신규 문의 회신 정리'],
+    [23, owner, 'green', '들녘테이블 중간 보고서 작성'], [25, owner, null, '포트폴리오 페이지 교정'], [27, owner, 'green', '패키지 문구 검토'],
+    [30, users.junho, null, '사내 자료실 폴더 정리'], [32, owner, 'green', '인쇄소 일정 조율'], [37, owner, null, '분기 업무 계획 작성'],
+    [40, owner, 'green', '패키지 콘셉트 제안서 작성'], [45, owner, 'green', '들녘테이블 자료 조사'], [51, owner, null, '계약서 양식 정리'],
+  ];
+  for (const [ago, assignee, proj, title] of pastDone) {
+    taskSpecs.push({ title, assignee, client: proj ? clients[proj] : null, proj, status: 'completed', prog: 100, est: 2, act: 2,
+      due: dateFromNow(-ago), start: dateFromNow(-ago - 3), cat: '운영', week: null, done: daysAgo(ago), created: daysAgo(ago + 4) });
+  }
   for (const t of taskSpecs) {
     await Task.create({
       business_id: biz.id,
@@ -625,8 +637,8 @@ async function seed() {
       category: t.cat,
       source: 'manual',
       created_via: 'manual',
-      createdAt: daysAgo(6),
-      updatedAt: hoursAgo(6),
+      createdAt: t.created || daysAgo(6),
+      updatedAt: t.created ? t.done : hoursAgo(6),
     }, { silent: true });
   }
   console.log(`업무 ${taskSpecs.length}건`);

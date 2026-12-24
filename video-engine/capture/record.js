@@ -436,7 +436,7 @@ const SHOTS = [
         await h.moveTo(pv, { dx: 0.4, dy: 0.35, ms: 900 }); await h.moveTo(pv, { dx: 0.4, dy: 0.75, ms: 900 }); await h.hold(1600); h.unfocus();
       }
       let sc = await h.blockOf('이번 주 일정', { minX: 230, maxH: 400, maxW: 700 });
-      if (sc && sc.y + sc.h > h.vp.height - 120) { await h.scroll(sc.y + sc.h - (h.vp.height - 120), 900); await h.hold(400); sc = await h.blockOf('이번 주 일정', { minX: 230, maxH: 400, maxW: 700 }); }
+      if (sc && sc.y + sc.h > h.vp.height - 14) { await h.scroll(sc.y + sc.h - (h.vp.height - 14), 900); await h.hold(400); sc = await h.blockOf('이번 주 일정', { minX: 230, maxH: 400, maxW: 700 }); }
       if (sc) {
         h.beat('schedule'); h.focus(sc, { label: '이번 주 일정', pad: 8 });
         await h.moveTo(sc, { dx: 0.5, dy: 0.5, ms: 900 }); await h.hold(2400); h.unfocus();
