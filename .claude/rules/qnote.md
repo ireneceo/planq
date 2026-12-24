@@ -91,6 +91,13 @@ q-note `POST /api/llm/custom`·`/custom/clear` 는 **생성자만**(LLM 실행 �
 - 말할 답이 녹취를 보는 것은 **직접 입력한 질문만**(`find_answer(with_transcript)` — 최근 1.2만 자). 자동 답·질문 카드는 속도 때문에 그대로. 등록 답이 먼저 이긴다. 새 tier `transcript`(«녹취»).
 - 프롬프트·재료를 고치면 `q-note/venv/bin/python scripts/check_note_scope.py --part scope|regress|guard`(DB 사본 · 셋을 동시에 돌려 1분 안팎).
 
+**Cue 로 이어 묻기 (2026-12-24 · Irene «다른 궁금증으로 Cue에게 묻기로 통합질문도» · Fable DESIGN-READY · D89):**
+- 질문 줄 끝 외곽선 [Cue](폰은 아이콘 44px)와 «내 질문» 카드 [Cue 에게 묻기] → `askCue(질문, 'cue', {path:'/notes/N', label})`. **방식이 아니라 나가는 문**이라 알약에 넣지 않는다. Enter 는 늘 [묻기] · 치던 글은 옮긴다(노트 칸 비움) · 저절로 보내지 않는다(월 횟수) · 카드의 답은 넘기지 않는다.
+- «보고 있는 것»(`components/Common/CueAbout`)은 × · 새 대화 · (본 창) 화면 이동 때 빠진다. 분리 창 Cue 는 자기 주소가 `/help-popout` 이라 이것이 없으면 노트를 모른다. 노트 새 창은 Cue 창을 스스로 띄운다(`windowPath`).
+- 서버 통로는 `dev-backend/services/cueNoteContext`(부르는 곳 /help 하나 — **대화방에 글을 올리는 cue_orchestrator 에서 부르지 않는다**) → q-note `internal/cue-context`. 판정은 `_internal_readable_session`(= `session_read_allowed`) 한 벌, 못 보는 노트와 없는 노트는 같은 문장. 자료·등록 답·적은 글은 만든 사람만, «내 질문» 은 누구에게도 안 싣는다. 이것을 넓히면 Fable 검증 대상.
+- `internal/read`(Cue·외부 AI 앱의 get_meeting_note)도 같은 글(`services/note_read`) — 화자 이름이 붙고 메모는 글자만.
+- 회귀 `--suite qnotecueask`(누구에게 실리나 10 + 화면 4 × 5 · AI 호출 0).
+
 **녹취 맨 끝 따라가기 (2026-12-24 · Irene «내가 뭘 하면 그냥 가려지잖아»):** `pages/QNote/useTranscriptFollow.tsx` 한 곳. 끄는 것은 **사용자가 위로 올렸을 때만**(바닥 거리로 판정하지 않는다) · 다시 붙이기는 크기 감시(ResizeObserver — 상자와 내용) · 꺼지면 «맨 아래로»/«새 내용 보기» 단추. 회귀 `--suite qnotefollow`(대조군 포함).
 
 **«녹음 중» 상시 표시 + 노트 새 창 (2026-12-11 · Irene «위에 녹음중 표시가 명확히 … 자꾸 까먹어 · 우측 상단 아니면 좌측 메뉴 큐노트 옆» · «새창으로 열기 … 열어두고 다른 곳 가는 건 본체 앱»):**

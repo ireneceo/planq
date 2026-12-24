@@ -16,9 +16,12 @@ import { useTranslation } from 'react-i18next';
 import ManualQuestionComposer, { type ComposerMode } from './ManualQuestionComposer';
 import { useNoteAsks } from './useNoteAsks';
 import type { NoteAsk, NoteAskCitation } from '../../services/qnote';
+import { askCue } from '../../utils/cueAsk';
 
 interface Props {
   sessionId: number;
+  /** Cue 창의 «보고 있는 것» 에 쓰는 노트 제목 */
+  title?: string | null;
   isOwner: boolean;
   /** 녹음 중(일시정지 포함) — 기본 모드·안내 문구 */
   inProgress: boolean;
@@ -41,7 +44,7 @@ const ERR_KEYS: Record<string, string> = {
   'HTTP 504': 'page.noteAsk.errUnavailable',
 };
 
-const NoteAskDock: React.FC<Props> = ({ sessionId, isOwner, inProgress, listenRole, onSaySubmit, sayBusy, resolveJump }) => {
+const NoteAskDock: React.FC<Props> = ({ sessionId, title, isOwner, inProgress, listenRole, onSaySubmit, sayBusy, resolveJump }) => {
   const { t } = useTranslation('qnote');
   const [userMode, setUserMode] = useState<ComposerMode | null>(null);
   const mode: ComposerMode = !isOwner ? 'say' : (userMode ?? (listenRole || !inProgress ? 'ask' : 'say'));
@@ -63,6 +66,9 @@ const NoteAskDock: React.FC<Props> = ({ sessionId, isOwner, inProgress, listenRo
     if (okd) setOpen(true);
     return okd;
   };
+
+  // Cue 로 이어 묻기 — 질문 글자만 넘긴다(답·근거는 «나만 보여요» 라 싣지 않는다). 보내는 것은 사용자가 Cue 창에서.
+  const toCue = (q: string) => askCue(q, 'cue', { path: `/notes/${sessionId}`, label: title || (t('page.noteAsk.cueThisNote', '이 노트') as string) });
 
   const sayPlaceholder = listenRole
     ? t('page.noteAsk.placeholderSayListen', '이 노트(녹취·자료)를 보고 설명해요 — 노트에 없으면 일반 지식으로')
@@ -136,6 +142,11 @@ const NoteAskDock: React.FC<Props> = ({ sessionId, isOwner, inProgress, listenRo
             {a.during_recording && a.until_time && (
               <Foot>{t('page.noteAsk.until', '녹음 {{time}}까지의 녹취 기준', { time: a.until_time })}</Foot>
             )}
+            <CueRow>
+              {a.found
+                ? <CueLink type="button" onClick={() => toCue(a.question)} data-testid="qnote-ask-to-cue">{t('page.noteAsk.askCue', 'Cue 에게 묻기')}</CueLink>
+                : <SmallBtn type="button" onClick={() => toCue(a.question)} data-testid="qnote-ask-to-cue">{t('page.noteAsk.askCue', 'Cue 에게 묻기')}</SmallBtn>}
+            </CueRow>
           </>
         )}
       </AskItem>
@@ -183,6 +194,7 @@ const NoteAskDock: React.FC<Props> = ({ sessionId, isOwner, inProgress, listenRo
         sayLabel={listenRole ? (t('page.noteAsk.modeSayListen', 'AI 설명') as string) : undefined}
         saySubmitLabel={listenRole ? (t('page.noteAsk.submitListen', '설명 받기') as string) : undefined}
         onModeChange={isOwner ? setUserMode : undefined}
+        onCue={toCue}
       />
     </Dock>
   );
@@ -343,6 +355,14 @@ const Chip = styled.span<{ $link?: boolean }>`
   cursor: ${(p) => (p.$link ? 'pointer' : 'default')};
   font-family: inherit;
   &:hover { ${(p) => (p.$link ? 'background: #ccfbf1;' : '')} }
+`;
+
+const CueRow = styled.div`margin: 6px 0 0 26px;`;
+
+const CueLink = styled.button`
+  padding: 4px 0; background: none; border: none; font-size: 0.75rem; font-family: inherit; color: #64748b; cursor: pointer;
+  &:hover { color: #0f766e; text-decoration: underline; }
+  @media (max-width: 1024px) { min-height: 32px; }
 `;
 
 const Warn = styled.div`

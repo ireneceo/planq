@@ -3408,7 +3408,7 @@ const QNotePage = ({ scope, onRecordingChange, onDetailOpenChange, windowMode = 
             </TranscriptFrame>
 
             {phase !== 'prepared' && activeSession && (
-              <NoteAskDock key={activeSession.id} sessionId={activeSession.id} isOwner={String(activeSession.user_id) === String(user?.id)}
+              <NoteAskDock key={activeSession.id} sessionId={activeSession.id} title={activeSession.title} isOwner={String(activeSession.user_id) === String(user?.id)}
                 inProgress={phase === 'recording' || phase === 'paused'} listenRole={myRole === 'listen'}
                 onSaySubmit={submitManualQuestion} sayBusy={manualSubmitting} resolveJump={resolveAskJump} />
             )}
@@ -3664,7 +3664,7 @@ const QNotePage = ({ scope, onRecordingChange, onDetailOpenChange, windowMode = 
             </ReviewTranscript>
             </ReviewScroll>
 
-            <NoteAskDock key={activeSession.id} sessionId={activeSession.id} isOwner={String(activeSession.user_id) === String(user?.id)}
+            <NoteAskDock key={activeSession.id} sessionId={activeSession.id} title={activeSession.title} isOwner={String(activeSession.user_id) === String(user?.id)}
               inProgress={false} listenRole={myRole === 'listen'}
               onSaySubmit={submitManualQuestion} sayBusy={manualSubmitting} resolveJump={resolveAskJump} />
           </>

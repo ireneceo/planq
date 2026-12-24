@@ -28,7 +28,7 @@ SAY_TRANSCRIPT_MAX = 12_000
 NOTE_TEXT_ID = 1            # 노트에 적은 글(설명·붙여 넣은 글)은 노트당 하나
 
 
-async def _load_docs(session_id: int, question: str) -> dict:
+async def _load_docs(session_id: int, question: str, whole_max: int = DOCS_WHOLE_MAX, top_k: int = DOC_CHUNKS_TOP) -> dict:
   async with db_connect() as db:
     db.row_factory = aiosqlite.Row
     cur = await db.execute(
@@ -36,10 +36,10 @@ async def _load_docs(session_id: int, question: str) -> dict:
          FROM document_chunks c JOIN documents d ON c.document_id = d.id
          WHERE d.session_id = ? AND d.status = 'indexed' ORDER BY c.document_id, c.chunk_index''', (session_id,))
     chunks = [dict(r) for r in await cur.fetchall()]
-  if sum(len(c['content'] or '') for c in chunks) > DOCS_WHOLE_MAX:
+  if sum(len(c['content'] or '') for c in chunks) > whole_max:
     from services.answer_service import _search_document_chunks
     # 앞부분 조각 대체는 끈다 — 무관한 자료가 근거로 뜬다
-    hit = await _search_document_chunks(session_id, question, top_k=DOC_CHUNKS_TOP, fallback_head=False)
+    hit = await _search_document_chunks(session_id, question, top_k=top_k, fallback_head=False)
     ids = {h['id'] for h in hit}
     chunks = [c for c in chunks if c['id'] in ids]
   return {('doc', c['id']): {'name': c['name'] or '', 'text': c['content'] or ''} for c in chunks if (c['content'] or '').strip()}

@@ -361,7 +361,11 @@
       "citeDoc": "자료 · {{name}}",
       "citeQa": "Q&A · {{title}}",
       "citeText": "노트에 적은 글",
-      "citeDeleted": "삭제된 자료"
+      "citeDeleted": "삭제된 자료",
+      "askCue": "Cue 에게 묻기",
+      "cueTitle": "노트 밖의 것까지 Cue 에게 묻기",
+      "cueThisNote": "이 노트",
+      "cueAboutClear": "이 노트 빼고 묻기"
     },
     "jump": {
       "bottom": "맨 아래로",

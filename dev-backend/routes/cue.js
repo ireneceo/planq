@@ -237,6 +237,8 @@ router.post('/help', authenticateToken, ...helpLimiter, async (req, res, next) =
           const threadMatch = loc.match(/[?&]thread=(\d+)/);
           // #61 — 질문자 권한 scope 계산 → 전방위 검색을 권한 범위 내로 격리
           const scope = await getUserScope(req.user.id, businessId, req.user.platform_role);
+          // 지금 보고 있는 노트(/notes/N) — 먼저 띄우고 문맥을 모은 뒤 받는다. 권한은 q-note 가 노트 상세와 같은 문으로 본다.
+          const noteP = require('../services/cueNoteContext').noteBlock({ businessId, userId: req.user.id, platformRole: req.user.platform_role, scope, pageContext: page_context, question: retrievalQuery });
           // 워크스페이스 1회 조회 — 정체성(누구의 워크스페이스인가) + 시간대.
           //   여태 businessTimezone 을 안 넘겨 "오늘/다가오는 일정" 표기가 Asia/Seoul 고정이었다.
           const { Business } = require('../models');
@@ -305,6 +307,7 @@ router.post('/help', authenticateToken, ...helpLimiter, async (req, res, next) =
           });
           fileCtx = await cueFiles.loadTurnFiles(req, { businessId, scope, ids: fileIds });   // 질문자 scope · 고객이면 0(Fable B2)
           if (ctx.markdown) ctxBlock += `\n\n# 워크스페이스 현황\n${ctx.markdown}`;
+          ctxBlock += await noteP;
           workspaceBizId = businessId;
           panelAllowed.talk = allowedConvId; panelAllowed.mail = allowedThreadId;
           // #81 — 툴 활성 시 오늘/시간대/멤버 로스터 주입 (담당자 이름 정확 해석의 핵심)

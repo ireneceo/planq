@@ -24,6 +24,7 @@ from services.speaker_clustering import cluster_and_merge_speakers
 from services.answer_service import find_answer, translate_answer_text
 from services.llm_service import generate_vocabulary_list
 from services import note_summary as _ns
+from services import note_read as _nr
 from services.billing_client import check_membership, _node_base
 from services.rate_limit import rate_limit
 from services import ai_usage
@@ -334,6 +335,21 @@ async def internal_count_my_recordings(
 #     L1(개인)은 본인만, L2 는 지금 그 프로젝트 멤버, L3/L4 는 지금 그 워크스페이스 멤버. 녹음 중은 본인만.
 #   ★ 워크스페이스가 다르면 본인 것이라도 "없다" — 토큰의 워크스페이스 밖 노트를 그 연결로 읽지 않는다.
 #   ★ 못 읽는 것과 없는 것을 구분하지 않는다(둘 다 404) — 남의 노트가 있다는 사실도 흘리지 않는다.
+async def _internal_readable_session(session_id: int, user_id: int, business_id: int, key: Optional[str]):
+  """내부 문의 앞머리 한 벌 — 내부 키 → 그 워크스페이스 노트 → 이 사람이 읽어도 되나. 아니면 전부 404(까닭을 안 흘린다)."""
+  expected = os.environ.get('INTERNAL_API_KEY')
+  if not expected or not _hmac.compare_digest((key or '').encode(), expected.encode()):
+    raise HTTPException(status_code=401, detail='invalid internal key')
+  async with db_connect() as db:
+    db.row_factory = aiosqlite.Row
+    cur = await db.execute('SELECT * FROM sessions WHERE id = ?', (int(session_id),))
+    row = await cur.fetchone()
+  if not row or (row['business_id'] or 0) != int(business_id) or not await session_read_allowed(row, int(user_id)):
+    raise HTTPException(status_code=404, detail='not_found')
+  ai_usage.set_owner(business_id, user_id)
+  return row
+
+
 @router.get('/internal/read')
 async def internal_read_session(
     session_id: int = Query(...),
@@ -343,28 +359,12 @@ async def internal_read_session(
     max_chars: int = Query(6000, ge=100, le=20000),
     x_internal_api_key: Optional[str] = Header(None),
 ):
-  expected = os.environ.get('INTERNAL_API_KEY')
-  if not expected or not _hmac.compare_digest((x_internal_api_key or '').encode(), expected.encode()):
-    raise HTTPException(status_code=401, detail='invalid internal key')
-  async with db_connect() as db:
-    db.row_factory = aiosqlite.Row
-    cur = await db.execute('SELECT * FROM sessions WHERE id = ?', (int(session_id),))
-    row = await cur.fetchone()
-    if not row or (row['business_id'] or 0) != int(business_id):
-      raise HTTPException(status_code=404, detail='not_found')
-    if not await session_read_allowed(row, int(user_id)):
-      raise HTTPException(status_code=404, detail='not_found')
-    # 본문 — 사람이 쓴 본문(body)이 있으면 그것, 없으면 전사(화자: 말). 상한 2000 발화.
-    text = (row['body'] or '').strip() if 'body' in row.keys() else ''
-    source = 'body'
-    if not text:
-      ucur = await db.execute(
-        'SELECT speaker, original_text FROM utterances WHERE session_id = ? ORDER BY id ASC LIMIT 2000',
-        (int(session_id),),
-      )
-      utts = await ucur.fetchall()
-      text = '\n'.join(f"{(u['speaker'] or '?')}: {u['original_text']}" for u in utts if u['original_text'])
-      source = 'transcript'
+  row = await _internal_readable_session(session_id, user_id, business_id, x_internal_api_key)
+  # 본문 — 사람이 쓴 메모가 있으면 그 글자, 없으면 녹취(화자 이름은 노트 화면과 같은 규칙 — services/note_read).
+  text, source = _nr.memo_text(row['body']), 'body'
+  if not text:
+    text, _cut = await _nr.transcript_text(row, is_mine=row['user_id'] == int(user_id), ui_language='en')
+    source = 'transcript'
   key_points = None
   if row['summary_key_points']:
     try:
@@ -392,6 +392,20 @@ async def internal_read_session(
     'offset': offset,
     'next_offset': nxt,
   })
+
+
+class InternalCueContextRequest(BaseModel):
+  session_id: int
+  user_id: int
+  business_id: int
+  question: str = Field('', max_length=4000)
+
+
+# Cue 가 «지금 보고 있는 노트» 를 읽는다(2026-12-24) — Node services/cueNoteContext 한 통로. 질문이 접근 로그에 안 남게 POST.
+@router.post('/internal/cue-context')
+async def internal_cue_context(req: InternalCueContextRequest, x_internal_api_key: Optional[str] = Header(None)):
+  row = await _internal_readable_session(req.session_id, req.user_id, req.business_id, x_internal_api_key)
+  return success(await _nr.cue_context(row, user_id=req.user_id, question=req.question))
 
 
 # ─── AI 앱이 텍스트 메모를 만든다 (2026-10-07, Fable B 판정 3 — create_memo) ───

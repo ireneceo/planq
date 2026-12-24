@@ -361,7 +361,11 @@
       "citeDoc": "Material · {{name}}",
       "citeQa": "Q&A · {{title}}",
       "citeText": "Your notes",
-      "citeDeleted": "Deleted material"
+      "citeDeleted": "Deleted material",
+      "askCue": "Ask Cue",
+      "cueTitle": "Ask Cue about anything beyond this note",
+      "cueThisNote": "This note",
+      "cueAboutClear": "Ask without this note"
     },
     "jump": {
       "bottom": "Jump to latest",

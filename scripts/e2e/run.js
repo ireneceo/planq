@@ -343,6 +343,7 @@ const SUITES = {
   crashreport: () => require('./canary-crash-report'),
   officetext: () => require('./canary-office-text'),
   qnotecue: () => require('./canary-qnote-cue'),
+  qnotecueask: () => require('./canary-qnote-cueask'),   // 2026-12-24 노트에서 Cue 로 이어 묻기 — 누구에게 실리나 10 + 화면 3폭·노트 새 창 (LLM 0)
   reviewentry: () => require('./canary-review-entry'),
   mailbrief: () => require('./canary-mail-brief'),
   mailplain: () => require('./canary-mail-plaintext'),

@@ -10,15 +10,21 @@
 //   [이 기기로 옮겨 녹음] 을 누르면 이 창이 마이크를 잡고 본 창 녹음은 서버가 닫는다(기존 옮겨 녹음 그대로).
 //   이 창에서 녹음하면 본 창 탭바·좌측 메뉴에 «새 창에서 녹음 중» 이 뜬다(services/recordingPresence).
 //   창을 닫으려 하면 녹음 중일 때 브라우저가 묻는다(녹음 엔진의 beforeunload — 기존).
-import React, { useEffect } from 'react';
+import React, { Suspense, useEffect } from 'react';
+import { useLocation } from 'react-router-dom';
 import styled from 'styled-components';
 import QNotePage from './QNotePage';
 import { markPopoutWindow } from '../../utils/popout';
 import { useAppShellLock } from '../../hooks/useAppShellLock';
 import { installRecordingPresence } from '../../services/recordingPresence';
+import { lazyRetry } from '../../utils/lazyWithRetry';
+
+// 이 창에는 앱 크롬이 없다 — «Cue» 를 눌러도 받을 곳이 없어 여기서 같이 띄운다(2026-12-24)
+const CueHelpDrawer = lazyRetry(() => import('../../components/Common/CueHelpDrawer'));
 
 const NoteWindowPage: React.FC = () => {
   useAppShellLock();
+  const { pathname } = useLocation();
 
   useEffect(() => {
     document.body.dataset.popout = '1';
@@ -28,9 +34,12 @@ const NoteWindowPage: React.FC = () => {
   }, []);
 
   return (
-    <Shell data-testid="qnote-window">
-      <QNotePage windowMode />
-    </Shell>
+    <>
+      <Shell data-testid="qnote-window">
+        <QNotePage windowMode />
+      </Shell>
+      <Suspense fallback={null}><CueHelpDrawer windowPath={pathname} /></Suspense>
+    </>
   );
 };
 

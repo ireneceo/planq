@@ -8,6 +8,7 @@
 import React, { useState } from 'react';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
+import { TALK_BUBBLE_PATH } from '../../components/Layout/navIcons';
 import { isEnterAction } from '../../utils/imeKey';
 import { SegmentedToggle, SegmentedBtn } from '../../components/Common/segmentedToggle';
 
@@ -27,9 +28,11 @@ interface Props {
   /** 주면 칸 앞에 두 모드 알약이 선다(생성자만 — NoteAskDock). 안 주면 옛 «말할 답» 한 가지 */
   mode?: ComposerMode;
   onModeChange?: (m: ComposerMode) => void;
+  /** 노트 밖 궁금증은 Cue 로 — 방식(알약)이 아니라 나가는 문이다. 치던 글을 옮겨 간다(Fable 2026-12-24) */
+  onCue: (text: string) => void;
 }
 
-const ManualQuestionComposer: React.FC<Props> = ({ onSubmit, busy, placeholder, mode, onModeChange, sayLabel, saySubmitLabel }) => {
+const ManualQuestionComposer: React.FC<Props> = ({ onSubmit, busy, placeholder, mode, onModeChange, sayLabel, saySubmitLabel, onCue }) => {
   const { t } = useTranslation('qnote');
   const [value, setValue] = useState('');
   const submit = () => {
@@ -67,11 +70,25 @@ const ManualQuestionComposer: React.FC<Props> = ({ onSubmit, busy, placeholder, 
         {busy ? t('page.manualQuestion.submitting', '처리 중...')
           : mode === 'ask' ? t('page.noteAsk.submit', '묻기') : saySubmitLabel || t('page.manualQuestion.submit', '답변 생성')}
       </SubmitBtn>
+      <CueBtn type="button" onClick={() => { onCue(value.trim()); setValue(''); }} data-testid="qnote-ask-cue"
+        title={t('page.noteAsk.cueTitle', '노트 밖의 것까지 Cue 에게 묻기') as string} aria-label={t('page.noteAsk.askCue', 'Cue 에게 묻기') as string}>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={TALK_BUBBLE_PATH} /></svg>
+        <span>Cue</span>
+      </CueBtn>
     </Bar>
   );
 };
 
 export default ManualQuestionComposer;
+
+// 폰은 아이콘만(44px) — 글자까지 넣으면 입력칸이 줄어든다
+const CueBtn = styled.button`
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+  padding: 8px 12px; font-size: 0.8125rem; font-weight: 600; font-family: inherit;
+  color: #0f766e; background: #ffffff; border: 1px solid #99f6e4; border-radius: 6px; cursor: pointer; white-space: nowrap;
+  &:hover { background: #f0fdfa; }
+  @media (max-width: 640px) { width: 44px; min-height: 44px; padding: 0; & > span { display: none; } }
+`;
 
 const Bar = styled.div`
   display: flex;

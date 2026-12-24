@@ -26,7 +26,8 @@ import { fetchWikiContext, fetchWikiCategories, fetchWikiArticles, wikiLang, typ
 import CueTurnList from './CueTurnList';
 import { CueHistoryBar, CueRecentList, CuePastList, OlderBtn, useDrawerHistoryStart } from './CueHistoryList';
 import { useCueChat, cueActionDeepLink } from '../../hooks/useCueChat';
-import { startQhelperHeartbeat, CUE_ASK_EVENT, type CueAskMsg } from '../../utils/cueAsk';
+import { startQhelperHeartbeat, CUE_ASK_EVENT, type CueAskMsg, type CueAbout } from '../../utils/cueAsk';
+import { useCueAbout, CueAboutLine } from './CueAbout';
 import { POPOUT_CHANNEL, requestMainNavigate } from './PopoutBridge';
 import { isAdminContext } from '../../stores/tabStore';
 import { canPurchaseInApp } from '../../utils/purchase';
@@ -76,7 +77,9 @@ const CueHelpDrawer: React.FC<{
   routerNavigate?: (path: string) => void;
   /** 팝아웃 창의 핀(항상 위) 토글 — 헤더 우측 액션에 그대로 놓는다. 인앱 드로어는 undefined. */
   pinSlot?: React.ReactNode;
-}> = ({ standalone = false, publicSurface = false, routerNavigate, pinSlot }) => {
+  /** 노트 새 창 — 이 창의 진짜 주소. 자체 버튼은 안 띄우고, 결과 [열기]는 본 창에 부탁한다 */
+  windowPath?: string;
+}> = ({ standalone = false, publicSurface = false, routerNavigate, pinSlot, windowPath }) => {
   const { t } = useTranslation('common');
   const { t: tErr } = useTranslation('errors');
   const { t: tw, i18n: wikiI18n } = useTranslation('wiki');
@@ -92,7 +95,8 @@ const CueHelpDrawer: React.FC<{
         pathname: typeof window !== 'undefined' ? window.location.pathname : '/',
         search: typeof window !== 'undefined' ? window.location.search : '',
       }
-    : chromeLocation;
+    : windowPath ? { pathname: windowPath, search: '' } : chromeLocation;
+  const { about, setAbout, askLocation } = useCueAbout(location);   // 노트 등에서 넘겨받은 «보고 있는 것»
   // 렌더(탭 구성·버튼) 기준. API 분기는 isGuest 를 그대로 쓴다 — 회원은 공개 표면에서도 본인 권한.
   const guestView = isGuest || publicSurface;
   const tz = (user as { workspace_timezone?: string } | null)?.workspace_timezone || 'Asia/Seoul';
@@ -129,7 +133,7 @@ const CueHelpDrawer: React.FC<{
     onAfterSend: () => { if (inputRef.current) inputRef.current.style.height = ''; },
     businessId: curBizId,
   };
-  const cueChat = useCueChat({ ...chatOpts, mode: 'workspace', history: guestView ? undefined : { kind: 'workspace' } });
+  const cueChat = useCueChat({ ...chatOpts, location: askLocation, mode: 'workspace', history: guestView ? undefined : { kind: 'workspace' } });
   const helpChat = useCueChat({ ...chatOpts, mode: 'qhelper', history: guestView ? undefined : { kind: 'help' } });
   const chat = mode === 'workspace' ? cueChat : helpChat;
   const {
@@ -274,7 +278,7 @@ const CueHelpDrawer: React.FC<{
   // 메인 창이 없어 부탁을 못 보내면 새 탭(openWikiPath 와 같은 방식).
   const openActionResult = (r: Parameters<typeof cueActionDeepLink>[0]) => {
     const path = cueActionDeepLink(r);
-    if (standalone) {
+    if (standalone || windowPath) {
       if (!requestMainNavigate(path)) window.open(path, '_blank', 'noopener');
       return;
     }
@@ -381,8 +385,9 @@ const CueHelpDrawer: React.FC<{
   }, [open]);
 
   // cue:ask — detail.tab 으로 진입 탭 결정 ('wiki' → Q위키, 'cue' → Cue)
-  const applyAsk = useCallback((prefill: string, tab?: 'wiki' | 'cue') => {
+  const applyAsk = useCallback((prefill: string, tab?: 'wiki' | 'cue', from?: CueAbout) => {
     if (adminScopeRef.current) return;
+    if (from) setAbout(from);
     if (tab === 'wiki') setMode('qhelper');
     else if (tab === 'cue' && !guestView) setMode('workspace');
     setOpen(true);
@@ -390,12 +395,12 @@ const CueHelpDrawer: React.FC<{
     if (prefill) (tab === 'wiki' ? helpChat : tab === 'cue' && !guestView ? cueChat : chat).setInput(prefill);
     // 팝아웃 창이면 사용자가 그 창을 보고 있어야 질문이 전달된 것이다.
     if (standalone) { try { window.focus(); } catch { /* 제스처 밖이면 브라우저가 무시 */ } }
-  }, [guestView, standalone, cueChat, helpChat, chat]);
+  }, [guestView, standalone, cueChat, helpChat, chat, setAbout]);
 
   useEffect(() => {
     const onAsk = (e: Event) => {
-      const ce = e as CustomEvent<{ prefill?: string; tab?: 'wiki' | 'cue' }>;
-      applyAsk(ce.detail?.prefill || '', ce.detail?.tab);
+      const ce = e as CustomEvent<Partial<CueAskMsg>>;
+      applyAsk(ce.detail?.prefill || '', ce.detail?.tab, ce.detail?.about);
     };
     window.addEventListener(CUE_ASK_EVENT, onAsk as EventListener);
     return () => window.removeEventListener(CUE_ASK_EVENT, onAsk as EventListener);
@@ -413,7 +418,7 @@ const CueHelpDrawer: React.FC<{
     const onMsg = (ev: MessageEvent) => {
       const m = ev.data as CueAskMsg | null;
       if (!m || typeof m !== 'object' || m.type !== 'cue-ask') return;
-      applyAsk(String(m.prefill || ''), m.tab);
+      applyAsk(String(m.prefill || ''), m.tab, m.about);
     };
     ch.addEventListener('message', onMsg);
     return () => {
@@ -619,7 +624,7 @@ const CueHelpDrawer: React.FC<{
   return (
     <>
       {/* 공개 표면에는 RightDock 런처가 없으므로 회원이어도 자체 FAB 를 띄운다(dockManaged 무시). */}
-      {!standalone && !open && !fabHidden && (!dockManaged || publicSurface) && !isLoading && (
+      {!standalone && !windowPath && !open && !fabHidden && (!dockManaged || publicSurface) && !isLoading && (
         <FloatingTrigger
           type="button"
           data-testid="qhelper-fab"
@@ -717,7 +722,7 @@ const CueHelpDrawer: React.FC<{
             </span>
             {histKind && (
               <CueHistoryBar listOpen={pastOpen} disabled={submitting}
-                onNew={() => { setPastOpen(false); chat.newThread(); chat.loadRecent(3); window.setTimeout(() => inputRef.current?.focus(), 50); }}
+                onNew={() => { setPastOpen(false); setAbout(null); chat.newThread(); chat.loadRecent(3); window.setTimeout(() => inputRef.current?.focus(), 50); }}
                 onList={() => setPastOpen((v) => !v)} />
             )}
           </ModeHint>
@@ -1023,6 +1028,7 @@ const CueHelpDrawer: React.FC<{
             </MyHistoryWrap>
           )}
         </Body>
+        {mode === 'workspace' && !pastOpen && <CueAboutLine about={about} onClear={() => setAbout(null)} />}
         <Footer>
           {(mode === 'qhelper' || mode === 'workspace') && !pastOpen && (
             // N+93 — Q Talk 컴포저와 동일: 전송 아이콘이 입력란 안. 2026-12-07 파일 붙이기와 함께 CueComposer 로 뺐다(god-file 래칫).
