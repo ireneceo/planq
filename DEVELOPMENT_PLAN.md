@@ -1,5 +1,6 @@
 # PlanQ - 개발 진행 현황
 
+> **최종 업데이트:** 2026-12-24 ([Opus] Opus 5.6, 방 467165cd · 개발완료) — 12/22 밤~12/24 작업 기록(기기별 워크스페이스 5d101de18 D86 Fable PASS · 세팅 초안 남은 화면 755e2d7ec · 멤버 실시간 회수 9dcac91e4 · Q note 녹음·번역 · 대시보드 그래프 · 묶음 검증)
 > **최종 업데이트:** 2026-12-22 ([Opus] Opus 5.6, 방 eb920cac · 개발완료) — 12/21 밤~12/22 작업 기록(이어지는 업무 2차 · 업무 상세 항목 칩 · 사무실 도착 알림 · 도움말 저절로 갱신 · 플랫폼 결제 «입금 대기» · 묶음 검증 5건 통과)
 > **최종 업데이트:** 2026-12-21 ([Opus] Opus 5.5, 방 3f370d54 · 개발완료) — 12/20 밤~12/21 작업 기록(OpenAI 옛 모델 → gpt-6-luna 4c5f6b0fb Fable verify PASS · 세팅 초안 1/2·2/2 a456370f4·0fd32e9ed·6d8c8d24f Fable PASS · 상단 높이·집중 보기 C1~C6 6d12f63ad Fable ux · 업무 산출물 링크 2ee0307e8 Fable PASS · 권한·Q mail 공용 메일함 담당 c900cca55·4b73b90d8 Fable · 데스크탑 앱 Ctrl+1~9 f455a35b7 · 보안 점검 amxwq35zo55 1~6 · 정리 점검 amxwo9ctp1a 1~15 · 메일 AI 답장 링크 db35ace68 · 맥 앱 1.2.2 공개 · 광고 측정 B1) · 운영 반영: 다음 배포 때(**1/14 전 필수 — AI 모델**)
 > **최종 업데이트:** 2026-12-20 ([Opus] Opus 5.5, 방 3b9097e1 · 정기 점검 12/21 00:15 개발완료) — 12/19 밤~12/20 작업 기록(오너 내려놓기·소유권 넘기기 c315f4d5c D64 Fable PASS · 사이드바 서랍 간격 efd9a7fdf · 리퍼럴 회귀·표시 4b086b0d3·ee6ffe382 · WhatsApp 양식 심사 신청 330e25b36 · Cue 에이전트 3·4·5단계 main 합침(꺼진 채) Fable PASS · Cue 품질 검증 1~3단계(불합격 FAIL 3·누수 0) · Cue 맡긴 업무 진행 못함 안내 6553c4814 D67 Fable PASS · Facebook publish_video 제거 ee89253bc Fable PASS · 상황판 열쇠 넣기 안내 a7c4314bd) · Q위키 1곳(멤버 메뉴 권한 — 오너 내려놓기·소유권 넘기기) · 운영 반영: 다음 배포 때
@@ -161,6 +162,29 @@
 > 오전([Opus] Opus 5.5, 1M): **운영 배포 6회(v1.61.0 ~ v1.63.5).**
 > 게스트 진입(P0·A·B) · 이미지 보안 2a·2b(0~2단계) · 감사 1~3순위(328→98) · PDF 이미지 · **남의 워크스페이스에 쓰던 권한 결함 3건**.
 > ★ v1.63.3 의 PDF 수정이 이미지 많은 문서를 500 으로 만든 회귀를 **배포 후 운영 실측**으로 잡아 v1.63.4 로 되돌렸다.
+
+---
+
+## ✅ 완료: 기기별 워크스페이스 · 세팅 초안 남은 화면 외 (2026-12-22 밤 ~ 12-24)
+
+### 완료된 작업
+
+| 작업 | 설명 | 상태 |
+|------|------|:----:|
+| 기기별 워크스페이스 (5d101de18 · D86) | 기기마다 보던 곳을 따로 기억 · 다른 기기 때문에 뜨던 전환 안내 없음 · 같은 브라우저 창은 함께 바뀜 · Fable 설계 + 완료 검증 PASS | ✅ 완료 |
+| 세팅 초안 남은 화면 (755e2d7ec) | 메일 종류 짐작 연결 장 · 대시보드 «준비 끝» 띠 · «나중에» 뒤 체크리스트 줄 (실제 메일 연결 끝단은 확인 못 함) | ✅ 완료 |
+| 멤버 실시간 회수 (9dcac91e4) | 내보낸·강등된 멤버의 열린 화면에서 못 보는 방의 실시간을 거둠 · Fable PASS | ✅ 완료 |
+| 구독 관리 탭 섞임 (ae7c5bcdf) | 늦게 온 응답이 다른 탭 목록을 덮던 것 — 브라우저 확인 답 기다림(방 c82bbc3f) | 🔄 확인 전 |
+| Q note 녹음·번역 (612d41ca6 · 3532685ec · 8912b4a90 · a5c7db924 외) | 한 번에 녹음 시작 · 녹음 중 설정 바로 반영 · 번역 실패 표시·다시 시도 | ✅ 완료 |
+| 한도·AI 멈춤 안내 (480a06ed8 · b229ba9a1) | 하던 녹음 30분 유예 · 우리 문제면 관리자에게 긴급 알림 · Fable PASS | ✅ 완료 |
+| 공개 페이지 멤버 소개 (70cbde4f9) · 대시보드 역할별 그래프 (b49905d3f) · CSV 저장 실패 안내 (5b8aba36c) 외 | 전체 목록은 `git log a4ad83a91..` | ✅ 완료 |
+
+### 커밋하지 않은 것 (다른 방 작업 중)
+- AI 사용량·요금 변경(방 971a8401 — 답 기다림): config/plans.js · routes/tasks.js · services/aiTaskPlanner.js · services/plan.js · 도움말 시드 일부 · locales 일부 · LimitReachedDialog · AiTaskCreateModal
+- 배포 산출물: package.json 2개 · docs/release-notes/v1.70.36.json
+
+### 수정된 파일
+- 기기별 워크스페이스: `dev-backend/routes/auth.js` · `middleware/workspaceContext.js` · `dev-frontend/src/utils/popout.ts` · `contexts/AuthContext.tsx` · `components/Common/WorkspaceSyncGuard.tsx` 외 · 설계 `docs/WORKSPACE_PER_DEVICE_DESIGN.md`
 
 ---
 

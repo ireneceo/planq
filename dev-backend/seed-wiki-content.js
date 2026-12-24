@@ -226,6 +226,8 @@ const ARTICLES = [
         'To create your own, enter a name (company or team) under “Create a new workspace” and press [Create with a free trial]. The trial is 14 days solo or 30 days for a team (Basic or Pro). If you do not pay when it ends, nothing locks — the workspace moves to the Free plan.'),
       note('한 계정으로 여러 워크스페이스에 참여할 수 있고, 좌측 상단에서 전환합니다.',
         'One account can belong to multiple workspaces — switch between them from the top-left selector.'),
+      note('어느 워크스페이스를 보고 있는지는 기기마다 따로 기억합니다. 컴퓨터에서 바꿔도 폰은 보던 곳 그대로이고, 같은 브라우저에 열어 둔 창은 함께 바뀝니다. 새 기기에서는 마지막에 고른 곳부터 시작합니다.',
+        'Each device remembers its own workspace. Switching on your computer leaves your phone where it was, while windows open in the same browser switch together. A new device starts from the workspace you picked last.'),
       note('한 화면에는 지금 워크스페이스의 내용만 보입니다. 알림(종)도 지금 워크스페이스 알림과 플랫폼 공지만 보이고, 다른 워크스페이스의 업무·일정·메일·청구서 링크를 열면 "전환해서 열기" 안내가 뜹니다.',
         'Each screen shows only the current workspace. The bell lists only this workspace\'s notifications plus platform notices, and opening a link to another workspace\'s task, event, email or invoice shows a notice asking you to switch workspace instead of its content.'),
     ] },
