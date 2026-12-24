@@ -1,3 +1,7 @@
+### 답 기다림: 고객 AI 구독·키 연결 옵션을 지금 만들지 않고 «내 AI 앱에 PlanQ 연결» 안내로 갈지 (방 de3f1620 · 2026-12-24)
+- Fable 권고 A(안 만듦) = docs/AI_COST_AUDIT_2026-12-05.md §16. 코드 변경 0
+- «권고대로» 면: 결정을 DECISIONS 에 적고, 요금·도움말에 «내 Claude·ChatGPT 에서 PlanQ 쓰기 = Cue 횟수 안 씀» 을 드러냄(요금·도움말 파일은 방 971a8401 미커밋이라 그 뒤에). ChatGPT 신청서·사용량 관리는 각 방(93718b1a·971a8401) 질문에서 따로 답받음
+
 - ✅ [Opus] Q note 간략요약·총정리 + AI로 수정 (방 72f993e4 · 2026-12-24) · 설계 [Fable] DESIGN-READY · [검증함] Fable PASS(이 방 파일만 — 게이트 마커는 안 씀, 다른 방 커밋이 섞여 있어서) · 운영 반영: 다음 배포 때
   설계 `docs/QNOTE_SUMMARY_MODES_DESIGN.md` · D88 · 칸 4개 추가(기동 때 자동, 옛 행 rev 0). 시험 `check_note_summary.py --part rules` 0 · `--part quality`(진짜 AI) 0 · `--suite qnotesummary` 3폭 0 · 가드 rc 0. 확인용 노트 100003077(ws 6).
   배포 주의: q-note 만 옛 코드로 되돌리면 옛 요약이 rev 를 안 올려 간략요약이 «맞음» 으로 남는다. 다음 후보: 목록 카드 결론 한 줄 · Q talk 로 바로 보내기 · 녹음 끝나면 자동 요약(켜고 끄기).

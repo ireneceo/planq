@@ -314,3 +314,15 @@ Irene: «얼마가 충전돼 있고 얼마가 남았는지 연동해서 받을 �
 | 고객 PC 의 공식 프로그램을 고객이 로그인해 씀 | 최종 사용자가 수정 안 한 Claude Code 에 자기 구독으로 로그인하는 것은 막지 않음 · 우리 프로그램이 대신 실행하는 것은 12-20 문의 답 대기 | 불분명 |
 | 고객이 Claude·ChatGPT 안에서 PlanQ 연결 | 이미 있음(외부 AI 앱 연결 — Cue 0회) | 이미 있음 |
 - 출처: code.claude.com/docs/en/legal-and-compliance · developers.openai.com/siwc/token-sharing-open-source · developers.openai.com/api/docs/pricing · soniox.com/pricing · deepgram.com/pricing · platform.claude.com pricing
+
+## 16. 고객이 자기 AI 구독·키를 연결해 팀에 제공하는 방식 (2026-12-24 · 방 de3f1620 · [Opus] 약관 재확인 + [Fable] decision)
+Irene: «고객이 고객구독연결로 팀에 제공하게 하는 방식도 선택할 수 있게 하면 안좋은게 있어? … AI 사용을 컨트롤하는 걸 고정할 필요가 있을까?»
+
+**Fable 권고 A — 지금은 만들지 않는다(문은 열어 둔다).** Irene 답 대기.
+- 구독(대표 한 사람 것으로 팀 제공): Claude 는 외부 서비스가 고객 구독으로 요청을 보내는 것을 금지. ChatGPT 는 유료 웹 서비스면 신청·승인이 필요하고 로그인한 그 사람에게 묶임. 양쪽 개인 약관이 계정 공유 금지 → 승인돼도 «멤버 각자 연결» 로 본다.
+- 이미 있는 합법적 형태: 멤버가 자기 Claude·ChatGPT 앱에서 PlanQ 연결(원가 0 · Cue 0회).
+- API 키(쓴 만큼 결제, 구독 아님): 약관이 명시적으로 다루지 않는 회색(OpenAI 는 키를 제3자에게 넘기는 것 금지 문구). 받아쓰기 원가($35/$56, Pro 끝까지)는 그대로 · 고장 책임 세 갈래 · 모델별 재검증 · 고객 카드에서 자동 처리 비용이 나가 관리자 제한이 더 필요 · 호출이 전역 키 하나 전제라 큰 공사.
+- 통제: 우리가 쥐고 고정할 필요는 없다 — 고객 관리자에게 넘기는 것이 AI_USAGE_CONTROL_DESIGN(멤버별 사용량·월 상한). 고객 키를 받게 돼도 그대로 필요하다.
+- 다시 검토: ① 고객이 «우리 회사 AI 계정으로만» 을 실제 요구 ② Pro 유료 고객이 생기고 AI 답 원가가 커짐 ③ OpenAI 승인. 그때는 OpenAI 키만 · 답/요약만 · 녹음 제외로 설계부터.
+- 확인 못 함: 운영 문의에 이런 요청이 있었는지(운영 자료 안 읽음) · 한도에 막힌 고객 수(재지 않음. 최고 녹음 월 345분만 앎).
+- 출처: code.claude.com/docs/en/legal-and-compliance · anthropic.com/legal/consumer-terms(유럽판으로 읽힘) · developers.openai.com/siwc/token-sharing-open-source · openai.com/form/sign-in-with-chatgpt-interest · openai.com/policies/services-agreement(끝부분은 요약으로만 읽음) · openai.com/policies/row-terms-of-use
