@@ -1,3 +1,11 @@
+### 답 기다림: 요금 변경 마무리 — 허락 창에서 멈춘 명령을 이어서 해도 되는가 (방 971a8401 · 2026-12-24)
+- 무엇: Irene 가 12-24 01:06 «다 바꿔. 권고대로» 로 네 가지를 승인함(결정은 끝). 멈춘 것은 개발 서버 작업 명령 하나 — ④ 알림 파일 `dev-backend/services/marginAlert.js` 만들기 · `server.js` 매일 cron 에 한 줄 · q-note 주석/문서 문구 · 개발 백엔드 재시작. 운영·외부 발송 없음. 실행 안 함.
+- 왜: 명령이 길어 허락 창이 떴고 90초 안에 답이 없었다.
+- ★ **미커밋 — 다른 방은 커밋·배포에 넣지 말 것**(돈 변경 · 시험 전 · Fable 완료 검증 전): config/plans.js · routes/tasks.js · services/{aiTaskPlanner,plan}.js · seed-wiki-content.js · locales ko/en {landing,common,plan,qtask} · LimitReachedDialog.tsx · AiTaskCreateModal.tsx (package.json 2개·v1.70.36.json 은 이 방 것 아님)
+- 된 것: ① Pro 30시간 ② 녹음 추가 ₩19,000 ③ 전체 일정 8회(판정 `usesProjectPlan` 한 곳 — 사전 검사·처리·기록) + «N회 필요한데 M회 남음» 문구 — 코드만. 개발 백엔드는 옛 코드로 돌고 있다(재시작 전).
+- 답이 오면: ④ 만들기(설계: 살아 있는 구독 ∧ 면제 아님 · 순수입 = buildRenewalLines 합 ÷ 부가세 1.1 ÷ 1400, 연 ÷12 · 원가 = cue_usage + stt_seconds 분 × MARGIN_POLICY 단가 · usage_limit_notices kind 'cost' 단계별 월 1번 · 1일엔 지난달도) → 재시작 → 실호출(차감 8·7회 남았을 때 막힘·목록은 1·녹음 추가 견적 19,000·알림 60/100 1번씩) → 도움말 dev 반영(seed --sync) → 빌드·가드·money → docs/DECISIONS D86 · AI_COST_AUDIT §14 · billing 규칙 → **Fable 완료 검증** → 커밋
+- 운영 재확인(읽기 전용 12-24): Pro 유료 0 · 녹음 추가 보유·결제 0 · 최고 녹음 월 345분 — 영향받는 유료 고객 0
+
 - ✅ [Opus] 묶음 검증 2개 통과 (방 ffcb67b7 · 2026-12-24) · 검증 기준 커밋 5b8aba36c · 범위 fd01e2cc3..5b8aba36c · 운영 반영: 다음 배포 때
   검사(모두 5b8aba36c 에서 rc 0): 빌드 0·error TS 0 · health 110/110 · 가드 98/99 rc 0(문서 경고 1) · tenant,toggles · 화면 6종 · 기능 스위트 18개 · 순찰 7환경
   이 방이 고친 것: ① 앱에서 CSV 저장이 실패하면 말없이 끝나던 것(8월부터 · 통계·고객·근태·Q info) → 다운로드 표시줄이 까닭+[다시 시도] ② 녹음 검사 3개가 영어 첫 화면에서 단추를 못 찾던 것 ③ 도움말의 옛 이름 «Cue 에게 묻기» → «Cue»
@@ -11,7 +19,7 @@
   밤 검사(12-22): 순찰 실패 0 · 전체 검사 232 중 실패 28+죽음 3+시간초과 3. 34개 다시 돌림 → 28개 통과(흔들림) · 5개 검사기 고침(늦게 뜨는 칸을 안 기다림: leavetypes·salecriteria·saleintake·cuehistory · leavesave ⑧ 은 [지우기] 가 하단 고정 줄 뒤라 그 줄을 누름 — 12-22 업무 상세 배치 뒤) → 모두 0 · dockexit 는 폭별로 나눠 0(합 742초, 밤에는 20분 한도에 걸림). 제품 결함 0. Fable 안 씀(검사 도구만, 자체 검증).
   미검증: 마지막 게이트 통과 뒤 소스 커밋 62개는 이 방이 판정하지 않음 — 묶음 검증(바로 위 ffcb67b7)이 이어서.
 
-### 답 기다림: 요금 손익 — Pro 녹음 60→30시간 · 녹음 추가 ₩19,000 · 일정 만들기 8회 차감 · 원가 60% 알림 (방 971a8401 · 2026-12-23)
+### (이전 · 12-24 «다 바꿔» 로 답 받음) 요금 손익 — Pro 녹음 60→30시간 · 녹음 추가 ₩19,000 · 일정 만들기 8회 차감 · 원가 60% 알림 (방 971a8401 · 2026-12-23)
 - 지금 실제 손해는 0(결제 2곳, 원가 1% 안쪽). 끝까지 쓰면 Pro 110%·녹음 추가 91%. Fable decision 권고 = 네 가지 다 지금. 숫자 docs/AI_COST_AUDIT_2026-12-05.md §14
 - «예» 면: config/plans.js 한도·가격 + `project_plan: 8`(services/aiTaskPlanner 기록 이름 분리 · routes/tasks.js 사전 검사) + 원가 60/100% 관리자 알림 + 요금 안내·도움말 ko/en + billing_client.py 주석 → Fable 완료 검증
 
