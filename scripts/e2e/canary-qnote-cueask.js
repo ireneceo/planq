@@ -7,6 +7,7 @@
 //     ④ 녹음 중인 남의 공개 노트 = 안 실림 ⑤ 공개 노트 열람자 = 녹취만(적은 글 0) ⑥ 대화방 경로는 이 파일을 부르지 않는다
 //     ⑦ «내 질문» 글자 0 ⑧ q-note 가 죽으면 «지금 못 읽었다» 한 줄 ⑨ 주소의 쿼리에 숨긴 번호는 무시
 //   화면(LLM 0 — /help 는 가로채 시험 답) — 폰·태블릿·데스크탑 + 노트 새 창:
+//     프로젝트 안 노트(주소가 안 바뀐다) — 우하단 채팅 버튼이 [Cue] 를 덮지 않고(≤1024 숨김), 목록·데스크탑에서는 버튼이 남는다 (2026-12-24)
 //     단추가 보인다 · 누르면 Cue 창이 열리고 글이 옮겨진다(노트 칸은 빈다) · «보고 있는 것» · 서버로 가는 주소가 /notes/N · × 로 빠진다
 require('./lib/mem-slot');
 require('/opt/planq/dev-backend/node_modules/dotenv').config({ path: '/opt/planq/dev-backend/.env', quiet: true });
@@ -17,7 +18,7 @@ const N = require('/opt/planq/dev-backend/services/cueNoteContext');
 const { getUserScope } = require('/opt/planq/dev-backend/middleware/access_scope');
 
 const BASE = process.env.E2E_BASE || 'https://dev.planq.kr';
-const BIZ = 6, OWNER = 15, MEMBER = 16, CLIENT = 18;
+const PROJ = 36, BIZ = 6, OWNER = 15, MEMBER = 16, CLIENT = 18;
 const DB = '/opt/planq/q-note/data/qnote.db';
 function sql(q, params = []) {
   return JSON.parse(execFileSync('python3', ['-c', `
@@ -128,6 +129,41 @@ async function run() {
         const c = await page.evaluate(probe);
         push(`${vp}/카드 단추 — 질문만 옮겨지고 저절로 보내지 않는다`, c.open && c.cueText === `${TAG}-내질문` && c.about.includes(TAG) && !sent, JSON.stringify({ cue: c.cueText, about: c.about }));
       } catch (e) { push(`${vp}/실행`, false, String(e && e.message).slice(0, 200)); } finally { await browser.close(); }
+    }
+
+    // ── 프로젝트 안 노트
+    const inProj = mkNote(); sql('UPDATE sessions SET project_id = ? WHERE id = ?', [PROJ, inProj]);
+    const title = `[확인용] ${TAG} 묻기`;
+    const see = () => {
+      const f = [...document.querySelectorAll('[data-testid="right-dock-fab"]')][0]; const c = document.querySelector('[data-testid="qnote-ask-cue"]');
+      const top = (e) => { if (!e) return false; const r = e.getBoundingClientRect(); if (r.width < 4) return false; const x = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!x && (x === e || e.contains(x)); };
+      return { fab: top(f), cue: top(c), cueThere: !!c && c.getBoundingClientRect().width > 4 };
+    };
+    for (const [vp, w, h, mobile] of [['폰', 390, 844, true], ['태블릿', 820, 1180, true], ['데스크탑', 1440, 900, false]]) {
+      const { browser, page } = await launch({ mobile });
+      try {
+        await page.setViewport({ width: w, height: h, isMobile: mobile, hasTouch: mobile });
+        await page.goto(`${BASE}/dev-login#code=${encodeURIComponent(devCode('owner'))}`, { waitUntil: 'domcontentloaded' }); await sleep(4000);
+        await page.goto(`${BASE}/projects/p/${PROJ}?tab=notes`, { waitUntil: 'domcontentloaded' });
+        await page.waitForFunction((t) => [...document.querySelectorAll('*')].some((e) => !e.children.length && e.textContent.trim() === t && e.getBoundingClientRect().width), { timeout: 25000 }, title); await sleep(1500);
+        const list = await page.evaluate(see);
+        await page.evaluate((t) => [...document.querySelectorAll('*')].filter((e) => !e.children.length && e.textContent.trim() === t && e.getBoundingClientRect().width).pop().click(), title);
+        await page.waitForSelector('[data-testid="qnote-ask-cue"]', { timeout: 25000 }); await sleep(2000);
+        const folded = await page.evaluate(see);
+        if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/projnote-${w}.png` });
+        await page.click('[data-testid="project-head-expand"]').catch(() => null); await sleep(600);
+        const open = await page.evaluate(see);
+        const narrow = w <= 1024;
+        if (narrow) push(`프로젝트 노트 ${vp}/목록엔 채팅 버튼 있음`, list.fab && !list.cueThere, JSON.stringify(list));
+        push(`프로젝트 노트 ${vp}/[Cue] 가 눌린다(머리 접힘·펼침)`, folded.cue && open.cue && folded.fab === !narrow && open.fab === !narrow, JSON.stringify({ folded, open }));
+        if (narrow) {
+          await page.evaluate(() => { delete document.body.dataset.bottomInput; }); await sleep(400);
+          const bad = await page.evaluate(see);
+          push(`프로젝트 노트 ${vp}/대조군: 표식을 지우면 채팅 버튼이 돌아온다`, bad.fab && (w > 640 || !bad.cue), JSON.stringify(bad));
+          await page.goto(`${BASE}/projects/p/${PROJ}?tab=tasks`, { waitUntil: 'domcontentloaded' }); await sleep(3000);
+          push(`프로젝트 노트 ${vp}/다른 탭에는 버튼 있음`, (await page.evaluate(see)).fab, '');
+        }
+      } catch (e) { push(`프로젝트 노트 ${vp}/실행`, false, String(e && e.message).slice(0, 200)); } finally { await browser.close(); }
     }
   } catch (e) { push('실행', false, String((e && e.stack) || e).slice(0, 300)); } finally {
     for (const id of made) {

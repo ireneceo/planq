@@ -112,6 +112,7 @@ const RightDock: React.FC = () => {
   //   ★ 2026-08-27 — 같은 이유가 Q Note 세션에도 그대로 있다(Irene: "Q note 음성메모는 아래
   //   채팅창이 있는데 이 아이콘이 가리잖아"). 화면마다 따로 두지 않고 **"하단 입력줄이 있는 상세 화면"**
   //   하나의 술어로 일반화한다. 리스트(/talk, /notes)에선 FAB 유지.
+  //   주소가 안 바뀌는 프로젝트 안 노트 상세는 body 표식 bottomInput(ProjectHeadCollapse) 으로 같은 폭에서 숨긴다.
   const onBottomBarScreen = ((location.pathname === '/talk' || location.pathname.startsWith('/talk/'))
     && new URLSearchParams(location.search).has('conv'))
     || /^\/notes\/[^/]+/.test(location.pathname);
@@ -377,7 +378,8 @@ const FabWrap = styled.div<{ $onBottomBar?: boolean; $down?: boolean; $left?: bo
      ≤1024px 한정: 데스크탑 멀티탭은 백그라운드 탭 pane 의 모달이 DOM 에 남아 오탐이 된다. */
   @media (max-width: 1024px) {
     body:has([aria-modal="true"]) &,
-    body:has([data-memo-popup="1"]) & { opacity: 0; pointer-events: none; visibility: hidden; }
+    body:has([data-memo-popup="1"]) &,
+    body[data-bottom-input="1"] & { opacity: 0; pointer-events: none; visibility: hidden; }
   }
   /* #86 — 키보드 올라온 동안엔 FAB 숨김 (입력 중 키보드 위에 어정쩡하게 떠 가리는 것 방지) */
   body[data-keyboard-up="1"] & { opacity: 0; pointer-events: none; visibility: hidden; }

@@ -20,10 +20,16 @@ export function useBodyFlag(name: string): boolean {
   );
 }
 
-export function BodyFlagMark({ name }: { name: string }) {
+/** 조건이 참인 동안만 표식을 세운다 — 그릴 것이 없는 훅에서 쓴다. */
+export function useBodyFlagMark(name: string, on: boolean): void {
   useEffect(() => {
+    if (!on) return undefined;
     document.body.dataset[name] = '1';
     return () => { delete document.body.dataset[name]; };
-  }, [name]);
+  }, [name, on]);
+}
+
+export function BodyFlagMark({ name }: { name: string }) {
+  useBodyFlagMark(name, true);
   return null;
 }

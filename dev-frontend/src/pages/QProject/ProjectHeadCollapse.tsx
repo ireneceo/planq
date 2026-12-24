@@ -11,6 +11,8 @@ import { useCallback, useEffect, useState } from 'react';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
 import { HEAD_COLLAPSED_H } from './QProjectDetailPage.styles';
+import { useBodyFlagMark } from '../../hooks/useBodyFlag';
+import { useTabActive } from '../../contexts/TabActiveContext';
 
 export function useProjectHeadCollapse(tab: string) {
   // 2026-12-21 Irene «권고대로»(Fable 설계 C3 · docs/HEADER_FOCUS_DESIGN.md) — 편집 중만이 아니라 **항목 상세가 열려 있으면(보기 포함)** 접는다.
@@ -21,6 +23,10 @@ export function useProjectHeadCollapse(tab: string) {
   const [expanded, setExpanded] = useState(false);
   const onDocTab = tab === 'docs' || /^doc-\d+$/.test(tab);
   const active = (onDocTab && docOpen) || (tab === 'notes' && noteOpen);
+  // 노트 상세 바닥의 질문 줄을 우하단 채팅 버튼이 덮지 않게 알린다 — 여기서는 주소가 안 바뀌어 RightDock 이 스스로 알 수 없다(2026-12-24).
+  //   숨은 앱 탭은 살아 있어도 표식을 세우지 않는다. 머리를 펼쳐도 겹치므로 expanded 는 보지 않는다.
+  const tabActive = useTabActive();
+  useBodyFlagMark('bottomInput', tabActive && tab === 'notes' && noteOpen);
   // 상세에 새로 들어갈 때마다 접힌 채로 시작한다.
   useEffect(() => { if (active) setExpanded(false); }, [active]);
   return {
