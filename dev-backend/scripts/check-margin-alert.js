@@ -1,7 +1,7 @@
 // 원가 경보 회귀 (services/marginAlert · D90) — dev 전용. 1회용 워크스페이스를 만들고 끝에 지운다. 메일은 가로챈다.
 //   실행: cd dev-backend && node scripts/check-margin-alert.js
-const mails = []; let failSend = false;
-require('../services/platformNotify').notifyPlatformAdmins = async (a) => { if (failSend) return { error: 'x' }; mails.push(a); return { sent: 1 }; };
+const mails = []; let failSend = false; let noneSent = false;
+require('../services/platformNotify').notifyPlatformAdmins = async (a) => { if (failSend) return { error: 'x' }; if (noneSent) return { sent: 0, skipped: 1 }; mails.push(a); return { sent: 1 }; };
 const M = require('../models'); const { sequelize } = require('../config/database');
 const A = require('../services/marginAlert'); const { MARGIN_POLICY, PLANS } = require('../config/plans');
 const { withTempBiz } = require('./lib/tempBiz');
@@ -25,6 +25,7 @@ const NOW = new Date(2026, 11, 15, 9); const YM = '2026-12';
     const minutesFor = (pct) => Math.ceil((net * pct / 100) / MARGIN_POLICY.recording_usd_per_min[0].usd);
     await ev(minutesFor(65), '2026-12-03 10:00:00', { seconds: 60 });   // 한도 차감 초는 1분 — 실제 처리한 초로 세야 한다
     failSend = true; ok(mine(await A.run(NOW)).length === 0, '발송 실패 → 알림으로 안 침'); failSend = false;
+    noneSent = true; ok(mine(await A.run(NOW)).length === 0, '한 통도 안 나감 → 알림으로 안 침(다음에 다시)'); noneSent = false;
     let r = mine(await A.run(NOW)); ok(r.length === 1 && r[0].stage === 60, `65% → 60 단계 1통 (${JSON.stringify(r)})`);
     ok(mine(await A.run(NOW)).length === 0, '다시 돌려도 0통');
     await sequelize.query("INSERT INTO cue_usage (business_id, `year_month`, action_type, action_count, token_input, token_output, cost_usd, created_at, updated_at) VALUES (?,?,'help',1,0,0,?,NOW(),NOW())", { replacements: [biz.id, YM, net * 0.5] });

@@ -21,6 +21,7 @@ const v=require("fs").readFileSync(0,"utf8").trim(); const p=process.argv[1];
   process.env[p==="openai"?"OPENAI_ADMIN_KEY":"DEEPGRAM_BILLING_KEY"]=v;
   const L=require("/opt/planq/dev-backend/services/providerLive"); const x=await L.getLive(p);
   if(!x) throw new Error(L.lastError(p)||"읽지 못함");
+  if(p==="deepgram"&&!(x.balance_usd>0)) throw new Error("남은 잔액이 0 입니다 — 저장하면 고객 녹음이 막힙니다. 다른 프로젝트의 키인지 보세요");
   if(p==="deepgram") console.log("  확인됨 — 남은 잔액 $"+x.balance_usd.toFixed(2));
   else { console.log("  확인됨 — 이번 달 실제 지출 $"+x.month_usd.toFixed(2)); for(const q of x.projects) console.log("    "+(q.name||"프로젝트 없음")+": $"+q.usd.toFixed(2)); }
 })().then(()=>process.exit(0)).catch(e=>{console.error("  ✗ "+e.message);process.exit(1)});'

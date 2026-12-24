@@ -1055,6 +1055,8 @@ function ModeGate() {
         tabStore.applyBootPath(boot || '/dashboard', { explicit: !!dl });
       } catch { /* noop */ }
     }
+    // 이미 그 주소에 와 있으면 «돌아갈 주소» 는 다 쓴 것 — 안 지우면 /setup 을 끝내고 대시보드로 갈 때 다시 /setup 으로 끌려간다
+    else if (isAuthenticated) { try { if (sessionStorage.getItem('planq_boot_deeplink')?.split('?')[0] === window.location.pathname) sessionStorage.removeItem('planq_boot_deeplink'); } catch { /* noop */ } }
     setMode(ts ? 'tab' : 'shell');
   }, [isLoading, isAuthenticated, mode, wsLink, user]);
   // 전환 중에는 옛 워크스페이스 화면을 한 프레임도 그리지 않는다 — 목록이 잠깐 떴다 바뀌는 것이 «이상하게 보이는» 모양이었다

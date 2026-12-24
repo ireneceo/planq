@@ -83,7 +83,10 @@ async function checkOne(biz, sub, ym) {
     link: '/admin/businesses',
     relatedEntityId: biz.id,
   });
-  if (r && r.error) { await release(biz.id, ym, fresh); return null; }
+  if (!r || r.error || !r.sent) {   // 한 통도 안 나갔으면 놓아서 다음 날 다시
+    await release(biz.id, ym, fresh);
+    return null;
+  }
   return { business_id: biz.id, ym, stage: top, pct: Math.round(pct) };
 }
 
