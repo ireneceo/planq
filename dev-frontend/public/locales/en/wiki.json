@@ -27,11 +27,11 @@
     "featureVideos": "Videos for this feature"
   },
   "drawer": {
-    "title": "Q helper",
-    "tabCue": "Cue",
-    "tabCueSub": "My workspace",
-    "tabWiki": "Guide",
-    "tabWikiSub": "How to use PlanQ",
+    "title": "Cue",
+    "tabCue": "My workspace",
+    "tabCueSub": "Answers from your tasks, clients, schedule and meetings",
+    "tabWiki": "PlanQ guide",
+    "tabWikiSub": "Explains features and how to use them",
     "tabInquiry": "Contact",
     "tabInquirySub": "Contact our team directly",
     "thisScreen": "On this screen",

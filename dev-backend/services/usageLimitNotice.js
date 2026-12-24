@@ -50,7 +50,7 @@ async function managers(businessId) {
 
 const COPY = {
   ko: {
-    qnote: { name: 'Q note 녹음 시간', obj: '을', stops: 'AI 받아쓰기가 멈춥니다', keep: '녹음 중이던 회의는 30분까지 더 이어지고, 메모와 지금까지의 기록, 나머지 기능은 그대로 쓸 수 있어요.' },
+    qnote: { name: 'Q note 녹음 시간', obj: '을', stops: '받아쓰기가 멈춥니다', keep: '녹음 중이던 회의는 30분까지 더 이어지고, 메모와 지금까지의 기록, 나머지 기능은 그대로 쓸 수 있어요.' },
     cue: { name: 'Cue 사용량', obj: '을', stops: 'Cue 답변과 자동 처리(요약·추출 등)가 멈춥니다', keep: '업무·대화·문서 등 나머지 기능은 그대로 쓸 수 있어요.' },
     t80: (c) => `이번 달 ${c.name} 80% 를 썼어요`,
     b80: (c, day) => `다 쓰면 ${c.stops}. ${c.keep} ${day}에 다시 채워집니다. 지금 확인해 두면 끊기지 않게 준비할 수 있어요.`,
@@ -65,7 +65,7 @@ const COPY = {
     day: (d) => `${d.getMonth() + 1}월 ${d.getDate()}일`,
   },
   en: {
-    qnote: { name: 'Q note recording time', stops: 'AI transcription stops', keep: 'A recording already in progress continues for up to 30 more minutes, and notes, existing records and everything else keep working.' },
+    qnote: { name: 'Q note recording time', stops: 'Transcription stops', keep: 'A recording already in progress continues for up to 30 more minutes, and notes, existing records and everything else keep working.' },
     cue: { name: 'Cue allowance', stops: 'Cue answers and automatic work (summaries, extraction) stop', keep: 'Tasks, chats, documents and everything else keep working.' },
     t80: (c) => `You've used 80% of this month's ${c.name}`,
     b80: (c, day) => `When it runs out, ${c.stops}. ${c.keep} It refills on ${day}. Take a look now to avoid an interruption.`,

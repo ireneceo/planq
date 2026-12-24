@@ -129,7 +129,7 @@ const CandidateMergeBar: React.FC<Props> = ({ candidates, selectedIds, onChangeS
       {bundles.map((b) => (
         <Suggest key={b.key} data-testid="candidate-bundle-suggest">
           <SuggestText>
-            {t('candidate.mergeBox.suggest', { count: b.list.length, defaultValue: 'AI: 이 {{count}}개는 한 가지 일로 보여요' }) as string}
+            {t('candidate.mergeBox.suggest', { count: b.list.length, defaultValue: 'Cue: 이 {{count}}개는 한 가지 일로 보여요' }) as string}
             {b.title && <SuggestTitle> · {b.title}</SuggestTitle>}
           </SuggestText>
           <SuggestBtn type="button" onClick={() => { onChangeSelected(b.list.map((c) => c.id)); openDialog(b.list, b.title); }}>

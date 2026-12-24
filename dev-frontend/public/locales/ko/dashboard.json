@@ -284,7 +284,7 @@
         "wikiQuery": "프로젝트 만들고 정렬·그룹 보기"
       },
       "ai_task": {
-        "label": "말로·AI 로 업무 등록",
+        "label": "말로·Cue 로 업무 등록",
         "why": "문장으로 쓰거나 말하면(우측 아래 «말로 추가») 업무가 됩니다. ChatGPT·Claude 를 연결하면 대화로도 됩니다",
         "wikiQuery": "ChatGPT·Claude 연결하기"
       },

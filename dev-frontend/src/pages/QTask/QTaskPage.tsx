@@ -1952,7 +1952,7 @@ const QTaskPage:React.FC=()=>{
             <AiActionButton
               testId="qtask-ai-open"
               onClick={()=>setAiOpen(true)}
-              label={t('ai.btnShort','AI')}
+              label={t('ai.btnShort','Cue 업무 추가')}
               title={t('ai.btnHint','자연어 한 줄로 여러 업무 자동 생성') as string}
             />
             <HeaderCta type="button" data-testid="task-add-btn" $collapseOnPhone
@@ -2655,22 +2655,22 @@ const QTaskPage:React.FC=()=>{
                               disabled={!editable}
                               title={
                                 task.latest_estimation_source==='ai' && e>0
-                                  ? (t('list.aiEstimateHint', { defaultValue: 'AI 자동 예측 — 직접 입력하면 확정됩니다' }) as string)
+                                  ? (t('list.aiEstimateHint', { defaultValue: 'Cue 예측 — 직접 입력하면 확정됩니다' }) as string)
                                   : (editable ? undefined : (t('list.notMyHours','담당자만 수정 가능 (참고용)') as string))
                               }
                               onClick={ev=>ev.stopPropagation()}
                               onBlur={ev=>{const v=Number(ev.target.value);if(!isNaN(v)&&editable&&!sameHours(ev.target.value,ev.target.defaultValue)){saveField(task.id,'estimated_hours',v);(ev.target as HTMLInputElement).value=formatHours(v);}}}
                               onKeyDown={ev=>{if(isEnterAction(ev))(ev.target as HTMLInputElement).blur();}} />
                             {task.latest_estimation_source==='ai' && e>0 && (
-                              <AiInlineBadge title={t('list.aiEstimateHint', { defaultValue: 'AI 자동 예측' }) as string} aria-hidden="true">
+                              <AiInlineBadge title={t('list.aiEstimateHint', { defaultValue: 'Cue 예측 — 직접 입력하면 확정됩니다' }) as string} aria-hidden="true">
                                 <svg width="9" height="9" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.4 7.4H22l-6.2 4.5 2.4 7.4L12 16.8 5.8 21.3l2.4-7.4L2 9.4h7.6L12 2z"/></svg>
                               </AiInlineBadge>
                             )}
                             {editable && e===0 && (
                               <AiSparkBtn type="button" disabled={!!aiEstLoading[task.id]}
                                 onClick={ev=>{ev.stopPropagation();requestAiEstimate(task.id);}}
-                                title={t('list.aiEstimate','AI 예측시간 추천') as string}
-                                aria-label={t('list.aiEstimate','AI 예측시간 추천') as string}>
+                                title={t('list.aiEstimate','Cue 예측 다시 만들기') as string}
+                                aria-label={t('list.aiEstimate','Cue 예측 다시 만들기') as string}>
                                 {aiEstLoading[task.id]
                                   ? <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3"><circle cx="12" cy="12" r="9" strokeDasharray="40 16"><animateTransform attributeName="transform" type="rotate" from="0 12 12" to="360 12 12" dur="0.8s" repeatCount="indefinite"/></circle></svg>
                                   : <svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.4 7.4H22l-6.2 4.5 2.4 7.4L12 16.8 5.8 21.3l2.4-7.4L2 9.4h7.6L12 2z"/></svg>}

@@ -12,6 +12,7 @@
 //     검색칸(36)·정렬 셀렉트(36)와 줄이 어긋났다(실측). sm 을 36 으로 바꾸면 머리줄 쓰는 곳이
 //     같이 틀어지므로 **변형을 정의**한다(DetailDrawer 폭과 같은 방식).
 import styled, { keyframes } from 'styled-components';
+import CueStar from './CueStar';
 
 interface Props {
   onClick: () => void;
@@ -40,9 +41,7 @@ export default function AiActionButton({
       {loading ? (
         <Spinner aria-hidden="true" />
       ) : (
-        <svg width={size === 'md' ? 14 : 12} height={size === 'md' ? 14 : 12} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-          <path d="M12 2l2.4 7.4H22l-6.2 4.5 2.4 7.4L12 16.8 5.8 21.3l2.4-7.4L2 9.4h7.6L12 2z" />
-        </svg>
+        <CueStar size={size === 'md' ? 14 : 12} />
       )}
       {label}
     </Btn>

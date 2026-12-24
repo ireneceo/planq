@@ -27,11 +27,11 @@
     "featureVideos": "이 기능 영상"
   },
   "drawer": {
-    "title": "Q helper",
-    "tabCue": "Cue",
-    "tabCueSub": "내 워크스페이스",
-    "tabWiki": "도움말",
-    "tabWikiSub": "PlanQ 사용법",
+    "title": "Cue",
+    "tabCue": "내 워크스페이스",
+    "tabCueSub": "우리 업무·고객·일정·회의를 보고 답해요",
+    "tabWiki": "PlanQ 사용법",
+    "tabWikiSub": "기능과 쓰는 방법을 알려 줘요",
     "tabInquiry": "문의",
     "tabInquirySub": "운영팀에 직접 문의",
     "thisScreen": "이 화면에서",

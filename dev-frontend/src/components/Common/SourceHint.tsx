@@ -1,9 +1,10 @@
 // SourceHint — 데이터 출처/계산 근거 표시 공통 컴포넌트.
 //   자동 집계(B) 수치 옆 ⓘ: hover/focus 시 "무엇으로·언제 기준으로 계산됐는지" 툴팁.
-//   AI 생성(C) 필드엔 AutoGenBadge ("✨ 자동 생성").
+//   AI 생성(C) 필드엔 AutoGenBadge (별 + «Cue 가 채움»).
 //   목적: 유저가 "이 값이 자동 계산인지 / 내가 입력한 건지 / AI 생성인지" 한눈에 인지.
 import { useId, useState } from 'react';
 import styled from 'styled-components';
+import CueStar from './CueStar';
 
 interface SourceHintProps {
   /** 툴팁 본문 — 호출처에서 t() 로 현지화한 문자열 전달 (계산식·기간 등) */
@@ -40,7 +41,7 @@ export function SourceHint({ text, placement = 'bottom' }: SourceHintProps) {
 
 // AI 생성 / 자동 생성 필드 배지
 export function AutoGenBadge({ label }: { label: string }) {
-  return <GenBadge>✨ {label}</GenBadge>;
+  return <GenBadge><CueStar size={10} /> {label}</GenBadge>;
 }
 
 // provenance(생성 경로) 배지 — "Cue로 추가됨" 등. ✨(AI 생성) 시맨틱과 구분:

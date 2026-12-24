@@ -3,6 +3,7 @@
 import PersonName from '../../../components/Common/PersonName';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import styled, { keyframes } from 'styled-components';
+import CueStar from '../../../components/Common/CueStar';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../../contexts/AuthContext';
@@ -115,12 +116,12 @@ export default function ProjectCanvas({ projectId, businessId, readOnly = false 
         //   ②를 ①로 말하면 사용자는 설명을 채워야 한다는 걸 영영 모른다.
         setAiMsg(res.insufficient_reason
           ? `${t('canvas.ai.insufficient', { defaultValue: '초안을 만들 근거가 부족합니다. 프로젝트 설명을 채우고 다시 시도해 주세요.' }) as string} (${res.insufficient_reason})`
-          : t('canvas.ai.nothingToFill', { defaultValue: '이미 채워져 있어요 — 빈 항목만 AI가 채웁니다.' }) as string);
+          : t('canvas.ai.nothingToFill', { defaultValue: '이미 채워져 있어요 — 빈 항목만 Cue 가 채웁니다.' }) as string);
       }
     } catch (e) {
       const m = (e as Error)?.message;
       setAiMsg(m === 'ai_unavailable'
-        ? t('canvas.ai.unavailable', { defaultValue: 'AI를 잠시 사용할 수 없어요. 잠시 후 다시 시도해 주세요.' }) as string
+        ? t('canvas.ai.unavailable', { defaultValue: 'Cue 를 잠시 사용할 수 없어요. 잠시 후 다시 시도해 주세요.' }) as string
         : t('canvas.ai.failed', { defaultValue: '초안 생성에 실패했어요. 잠시 후 다시 시도해 주세요.' }) as string);
     } finally { setAiBusy(false); }
   }, [aiBusy, projectId, silentLoad, t]);
@@ -155,10 +156,10 @@ export default function ProjectCanvas({ projectId, businessId, readOnly = false 
       {!readOnly && (
         <AiBar>
           <AiBtn type="button" onClick={runAiDraft} disabled={aiBusy}>
-            {aiBusy ? <AiSpinner aria-hidden /> : <span aria-hidden>✨</span>}
-            {t('canvas.ai.draftBtn', { defaultValue: 'AI로 초안 채우기' }) as string}
+            {aiBusy ? <AiSpinner aria-hidden /> : <CueStar size={12} />}
+            {t('canvas.ai.draftBtn', { defaultValue: 'Cue 채우기' }) as string}
           </AiBtn>
-          <AiHint>{t('canvas.ai.hint', { defaultValue: '빈 전략·지표·추진과제를 AI가 초안으로 채워요. 언제든 수정할 수 있어요.' }) as string}</AiHint>
+          <AiHint>{t('canvas.ai.hint', { defaultValue: '빈 전략·지표·추진과제를 Cue 가 초안으로 채워요. 언제든 수정할 수 있어요.' }) as string}</AiHint>
           {aiMsg && <AiMsg role="status">{aiMsg}</AiMsg>}
         </AiBar>
       )}

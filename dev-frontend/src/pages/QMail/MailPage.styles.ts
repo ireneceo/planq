@@ -538,6 +538,7 @@ export const TransSelect = styled.select`
   @media (max-width: 640px) { height: 32px; font-size: 0.6875rem; }
 `;
 export const TransBtn = styled.button`
+  display: inline-flex; align-items: center; gap: 4px;
   height: 28px; padding: 0 12px; border: 1px solid #14B8A6; border-radius: 6px;
   background: rgba(20, 184, 166, 0.08); color: #0F766E;
   font-size: 0.75rem; font-weight: 600; cursor: pointer;

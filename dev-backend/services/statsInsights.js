@@ -87,10 +87,10 @@ const CATALOG = {
   },
   task_ai_accuracy_up: {
     severity: 'info',
-    ko: { title: 'AI 추정 정확도 향상', value: 'MAPE {{from}}% → {{to}}%',
-          hint: '신규 업무 견적 시 AI 추정값 신뢰도 ↑' },
-    en: { title: 'AI estimates getting better', value: 'MAPE {{from}}% → {{to}}%',
-          hint: 'AI estimates are more trustworthy for new tasks' },
+    ko: { title: 'Cue 예측 정확도 향상', value: 'MAPE {{from}}% → {{to}}%',
+          hint: '신규 업무 견적 시 Cue 예측 신뢰도 ↑' },
+    en: { title: 'Cue estimates getting better', value: 'MAPE {{from}}% → {{to}}%',
+          hint: 'Cue estimates are more trustworthy for new tasks' },
   },
   task_from_chat: {
     severity: 'info', action_link: '/talk',

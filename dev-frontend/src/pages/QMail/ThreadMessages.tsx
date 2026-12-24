@@ -7,6 +7,7 @@
 //   (답장 인용 원본·references 체인이 오름차순 전제). 뒤집는 것은 화면 표시뿐이고, 그래서
 //   "맨 위로" 가 항상 정답이라 스크롤 앵커 계산 자체가 없다 (Irene: "최신이 위여야 하는데").
 //   접기 상태는 부모가 쥔다 — 스레드 전환 초기화가 부모의 detail 로드와 같은 phase 여야 하므로.
+import CueStar from '../../components/Common/CueStar';
 import React from 'react';
 import styled from 'styled-components';
 import type { TFunction } from 'i18next';
@@ -513,6 +514,7 @@ export default function ThreadMessages(p: Props) {
                       setMsgTrans(prev => ({ ...prev, [m.id]: { text: savedText, lang: target, showing: true, loading: false, error: false } }));
                     } else { translateMsg(m.id, threadId, target); }
                   }}>
+                  {!savedText && <CueStar size={11} />}
                   {savedText
                     ? (t('translate.showSaved', { defaultValue: '번역 보기' }) as string)
                     : (t('translate.translate', { defaultValue: '번역하기' }) as string)}
@@ -533,6 +535,7 @@ export default function ThreadMessages(p: Props) {
                 if (brief) { setBriefOpenFor(m.id); return; }                   // 이미 만든 것은 다시 안 만든다
                 loadBrief(m.id);
               }}>
+              {!briefLoading && briefOpenFor !== m.id && <CueStar size={11} />}
               {briefLoading
                 ? (t('brief.loading', { defaultValue: '요약 중…' }) as string)
                 : briefOpenFor === m.id

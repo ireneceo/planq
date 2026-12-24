@@ -322,7 +322,7 @@ const MyCueMemory: React.FC<{ businessId: number }> = ({ businessId }) => {
       <Head>
         <div>
           <Title>{t('cueKnowledge.mine.title', '내 Cue 기억')}</Title>
-          <Desc>{t('cueKnowledge.mine.desc', '내가 Q helper 에 물을 때만 Cue 가 참고하는 나의 선호입니다(답 형식·길이·순서 등). 나만 보이고 대표·관리자도 볼 수 없습니다.')}</Desc>
+          <Desc>{t('cueKnowledge.mine.desc', '내가 Cue 에 물을 때만 Cue 가 참고하는 나의 선호입니다(답 형식·길이·순서 등). 나만 보이고 대표·관리자도 볼 수 없습니다.')}</Desc>
         </div>
         <ActionButton size="sm" tone="secondary" onClick={() => setEdit(edit ? null : { id: null, title: '', body: '' })} data-testid="cue-my-memory-add">
           {t('cueKnowledge.mine.add', '기억 추가')}
@@ -342,7 +342,7 @@ const MyCueMemory: React.FC<{ businessId: number }> = ({ businessId }) => {
       )}
       {!edit && err && <ErrMsg role="alert">{err}</ErrMsg>}
       {loading ? <Empty>{t('cueKnowledge.loading', '불러오는 중…')}</Empty>
-        : rows.length === 0 ? <Empty>{t('cueKnowledge.mine.empty', '아직 없습니다. Q helper 에 «앞으로는 ~ 해 줘» 라고 말해도 저장할 수 있어요.')}</Empty>
+        : rows.length === 0 ? <Empty>{t('cueKnowledge.mine.empty', '아직 없습니다. Cue 에 «앞으로는 ~ 해 줘» 라고 말해도 저장할 수 있어요.')}</Empty>
         : rows.map((c) => (
           <CardRow key={c.id}>
             <CardBody>

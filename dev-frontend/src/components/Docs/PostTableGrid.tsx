@@ -990,8 +990,8 @@ const AttachPickerModal: React.FC<{
             <AiActionButton
               onClick={() => setAiOpen(true)}
               disabled={busy}
-              label={t('attach.newAi', { defaultValue: 'AI 자동 작성' }) as string}
-              title={t('attach.newAiHint', { defaultValue: 'AI 가 문서 본문을 자동 작성합니다' }) as string}
+              label={t('attach.newAi', { defaultValue: 'Cue 초안' }) as string}
+              title={t('attach.newAiHint', { defaultValue: 'Cue 가 문서 본문을 자동 작성합니다' }) as string}
             />
           </NewDocActions>
         </PopoverBody>

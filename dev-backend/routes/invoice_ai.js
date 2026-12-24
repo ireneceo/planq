@@ -17,7 +17,7 @@ const blockClient = (req, res, next) => (req.businessRole === 'client' ? errorRe
 //   응답: 폼에 채울 값(저장 안 함) — 고객 맞춤·품목·세금 기준·청구 조건 문서 상태·skipped·warnings
 // audit-exempt: 미리보기 — 폼 값만 돌려주고 저장하지 않는다(사용량은 cue_usage)
 router.post('/:businessId/ai-draft', authenticateToken, checkBusinessAccess, requireMenu('qbill', 'write'), blockClient,
-  ...perUserDaily('invoice-ai', { perMin: 3, perDay: 30, message: 'AI 작성을 너무 자주 호출했습니다. 잠시 후 다시 시도하세요.' }),
+  ...perUserDaily('invoice-ai', { perMin: 3, perDay: 30, message: 'Cue 채우기를 너무 자주 호출했습니다. 잠시 후 다시 시도하세요.' }),
   async (req, res, next) => {
     try {
       const businessId = Number(req.params.businessId);

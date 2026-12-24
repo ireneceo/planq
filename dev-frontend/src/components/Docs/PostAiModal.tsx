@@ -171,11 +171,11 @@ const PostAiModal: React.FC<Props> = ({ open, onClose, businessId, projectId: pa
     } catch (e) {
       const msg = (e as Error).message || '';
       if (msg.includes('cue_limit_exceeded') || msg.includes('limit_exceeded')) {
-        setError(t(purchaseCopyKeys('ai.limitExceeded'), { defaultValue: '이번 달 AI 사용량 한도를 모두 사용했습니다. 플랜을 업그레이드하거나 다음 달까지 기다려 주세요.' }) as string);
+        setError(t(purchaseCopyKeys('ai.limitExceeded'), { defaultValue: '이번 달 Cue 사용량 한도를 모두 사용했습니다. 플랜을 업그레이드하거나 다음 달까지 기다려 주세요.' }) as string);
       } else if (msg.includes('llm_unavailable')) {
-        setError(t('ai.unavailable', 'AI 서비스가 일시적으로 사용 불가합니다. 잠시 후 다시 시도해 주세요.') as string);
+        setError(t('ai.unavailable', 'Cue 가 일시적으로 사용 불가합니다. 잠시 후 다시 시도해 주세요.') as string);
       } else {
-        setError(msg || (t('ai.failed', 'AI 생성에 실패했습니다.') as string));
+        setError(msg || (t('ai.failed', 'Cue 초안을 만들지 못했습니다.') as string));
       }
     } finally {
       setBusy(false);
@@ -219,7 +219,7 @@ const PostAiModal: React.FC<Props> = ({ open, onClose, businessId, projectId: pa
     } catch (e) {
       const msg = (e as Error).message || '';
       if (msg.includes('cue_limit_exceeded') || msg.includes('limit_exceeded')) {
-        setError(t(purchaseCopyKeys('brief.limitExceeded'), { defaultValue: '이번 달 AI 사용량 한도를 모두 사용했습니다.' }) as string);
+        setError(t(purchaseCopyKeys('brief.limitExceeded'), { defaultValue: '이번 달 Cue 사용량 한도를 모두 사용했습니다.' }) as string);
       } else {
         setError(t('brief.failed', '자료정리 생성 실패. 잠시 후 다시 시도하세요.') as string);
       }
@@ -362,7 +362,7 @@ const PostAiModal: React.FC<Props> = ({ open, onClose, businessId, projectId: pa
           {visibleModes.includes('new') && (
             <Tab type="button" role="tab" aria-selected={mode === 'new'} $active={mode === 'new'}
               onClick={() => { if (!busy) { setMode('new'); setError(null); } }} disabled={busy}>
-              <TabTitle>{t('ai.modeNew', 'AI 신규작성')}</TabTitle>
+              <TabTitle>{t('ai.modeNew', '새로 쓰기')}</TabTitle>
               <TabHint>{t('ai.modeNewHint', '제안서·견적·계약 등 양식 기반')}</TabHint>
             </Tab>
           )}
@@ -384,7 +384,7 @@ const PostAiModal: React.FC<Props> = ({ open, onClose, businessId, projectId: pa
               모달 단계에 첨부가 있으면 'AI 가 자료 가공해서 만들어준다' 같은 오해를 줌. */}
           {mode === 'blank' ? (
             <BriefIntro>
-              {t('ai.blankDesc', '빈 본문으로 시작합니다. 제목을 입력하고 본문을 직접 작성하세요. AI 사용량 안 씁니다.')}
+              {t('ai.blankDesc', '빈 본문으로 시작합니다. 제목을 입력하고 본문을 직접 작성하세요. Cue 횟수를 안 씁니다.')}
             </BriefIntro>
           ) : mode === 'table' ? (
             <>
@@ -544,10 +544,10 @@ const PostAiModal: React.FC<Props> = ({ open, onClose, businessId, projectId: pa
           {intent === 'ai' && cueUsage && cueUsage.limit != null && (mode === 'brief' || mode === 'new') && (
             <CueHint $danger={cueOverLimit} $warn={cueNearLimit && !cueOverLimit}>
               {cueOverLimit
-                ? t(purchaseCopyKeys('ai.cueOver'), { defaultValue: 'AI 한도 초과 — 플랜을 업그레이드해야 진행할 수 있어요.' }) as string
+                ? t(purchaseCopyKeys('ai.cueOver'), { defaultValue: 'Cue 한도 초과 — 플랜을 업그레이드해야 진행할 수 있어요.' }) as string
                 : cueNearLimit
                   ? t('ai.cueNear', { remaining: cueRemaining, defaultValue: '잔여 {{remaining}}회 — 진행 시 확인 모달이 뜹니다.' }) as string
-                  : t('ai.cueNormal', { used: cueUsage.current, limit: cueUsage.limit, defaultValue: 'AI 사용 1회 차감 (이번 달 {{used}}/{{limit}})' }) as string}
+                  : t('ai.cueNormal', { used: cueUsage.current, limit: cueUsage.limit, defaultValue: 'Cue 1회 (이번 달 {{used}}/{{limit}})' }) as string}
             </CueHint>
           )}
           {error && <ErrorBox>{error}</ErrorBox>}
@@ -575,7 +575,7 @@ const PostAiModal: React.FC<Props> = ({ open, onClose, businessId, projectId: pa
                     ? t('ai.tableCreate', '표 작성')
                   : mode === 'survey'
                     ? t('ai.surveyCreate', '설문 만들기')
-                    : t('ai.generate', 'AI 신규작성')}
+                    : t('ai.generate', 'Cue 초안 만들기')}
               </>
             )}
           </PrimaryBtn>
@@ -585,13 +585,13 @@ const PostAiModal: React.FC<Props> = ({ open, onClose, businessId, projectId: pa
         {briefConfirmOpen && cueUsage && (
           <ConfirmOverlay onClick={() => setBriefConfirmOpen(false)}>
             <ConfirmDialog onClick={(e) => e.stopPropagation()}>
-              <ConfirmTitle>{t('ai.cueConfirmTitle', 'AI 한도 임박 — 진행할까요?')}</ConfirmTitle>
+              <ConfirmTitle>{t('ai.cueConfirmTitle', 'Cue 한도 임박 — 진행할까요?')}</ConfirmTitle>
               <ConfirmDesc>
                 {t('ai.cueConfirmDesc', {
                   used: cueUsage.current,
                   limit: cueUsage.limit,
                   remaining: cueRemaining,
-                  defaultValue: '이번 달 AI 사용 {{used}}/{{limit}} — 잔여 {{remaining}}회. 이 작업은 1회 차감됩니다.',
+                  defaultValue: '이번 달 Cue {{used}}/{{limit}} — {{remaining}}회 남음. 이 작업은 1회 씁니다.',
                 }) as string}
               </ConfirmDesc>
               <ConfirmActions>

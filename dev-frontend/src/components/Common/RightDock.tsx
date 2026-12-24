@@ -9,6 +9,7 @@
 //   App.tsx 가 이미 hideAppChrome 로 언마운트하지만, 마운트 경로가 늘어도 새지 않게 여기서도 방어.
 import React, { useEffect, useRef, useState } from 'react';
 import styled from 'styled-components';
+import CueStar from './CueStar';
 import { useChromeLocation, useChromeNav } from '../../hooks/useChromeNav';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../contexts/AuthContext';
@@ -242,6 +243,7 @@ const RightDock: React.FC = () => {
               <line x1="12" y1="19" x2="12" y2="23" />
             </MicSvg>
             <span>{t('dock.voice', '말로 추가')}</span>
+            <CueStar size={11} />
           </VoiceItem>
           <MenuDivider />
           {/* #80 — 빠른 만들기 그룹 (열기 도구와 구분) */}
@@ -293,8 +295,8 @@ const RightDock: React.FC = () => {
         $expanded={expanded}
         $dragging={!!drag}
         aria-expanded={expanded}
-        aria-label={t('dock.toggle', '바로 열기 — Q talk · Q task · Q note · Q helper') as string}
-        title={`${t('dock.toggle', '바로 열기 — Q talk · Q task · Q note · Q helper')} · ${t('dock.dragHint', '끌어서 옮길 수 있어요')}`}
+        aria-label={t('dock.toggle', '바로 열기 — Q talk · Q task · Q note · Cue') as string}
+        title={`${t('dock.toggle', '바로 열기 — Q talk · Q task · Q note · Cue')} · ${t('dock.dragHint', '끌어서 옮길 수 있어요')}`}
         onPointerDown={onFabPointerDown}
         onPointerMove={onFabPointerMove}
         onPointerUp={onFabPointerEnd}
@@ -333,9 +335,6 @@ const IconNote = () => (
 const IconTask = () => (
   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
 );
-const IconHelp = () => (
-  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
-);
 
 
 // "열기" 그룹 — 순서 = 사이드바 순서(Q Talk → Q Task → Q Note → Q helper).
@@ -344,7 +343,7 @@ const OPEN_TOOLS: Array<{ tool: DockTool; bg: string; testid: string; Icon: Reac
   { tool: 'qtalk', bg: '#0F766E', testid: 'dock-open-talk', Icon: IconTalk },
   { tool: 'qtask', bg: '#0E7490', testid: 'dock-open-task', Icon: IconTask },
   { tool: 'qnote', bg: '#14B8A6', testid: 'dock-open-note', Icon: IconNote },
-  { tool: 'qhelper', bg: '#F43F5E', testid: 'dock-open-helper', Icon: IconHelp },
+  { tool: 'qhelper', bg: '#F43F5E', testid: 'dock-open-helper', Icon: CueStar },
 ];
 
 // ===== styled =====

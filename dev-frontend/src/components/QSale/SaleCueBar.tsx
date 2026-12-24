@@ -163,13 +163,13 @@ const SaleCueBar: React.FC<Props> = ({ businessId, onCreated }) => {
       </BarRow>
 
       {stage === 'idle' && draft.text && (
-        <SubHint>{t('cuebar.hintEnter', { defaultValue: 'Enter 로 Cue에게 보내기 · Shift+Enter 줄바꿈' }) as string}</SubHint>
+        <SubHint>{t('cuebar.hintEnter', { defaultValue: 'Enter 로 Cue 에게 보내기 · Shift+Enter 줄바꿈' }) as string}</SubHint>
       )}
       {stage === 'idle' && err && <ErrorMsg role="alert">{err}</ErrorMsg>}
 
       {stage === 'loading' && (
         <Drop>
-          <Thinking><Dots><i /><i /><i /></Dots>{t('cuebar.thinking', { defaultValue: 'Cue가 정리하는 중...' }) as string}</Thinking>
+          <Thinking><Dots><i /><i /><i /></Dots>{t('cuebar.thinking', { defaultValue: 'Cue 가 정리하는 중...' }) as string}</Thinking>
         </Drop>
       )}
 
@@ -177,7 +177,7 @@ const SaleCueBar: React.FC<Props> = ({ businessId, onCreated }) => {
         <Drop role="region" aria-label={t('cuebar.run') as string} data-testid="sale-cue-preview">
           <CueLine>
             <Sparkle aria-hidden><svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.4 7.4H22l-6.2 4.5 2.4 7.4L12 16.8 5.8 21.3l2.4-7.4L2 9.4h7.6L12 2z" /></svg></Sparkle>
-            {got.summary || (t('cuebar.organized', { defaultValue: 'Cue가 이렇게 정리했어요 — 맞는지 보고 고치세요' }) as string)}
+            {got.summary || (t('cuebar.organized', { defaultValue: 'Cue 가 이렇게 정리했어요 — 맞는지 보고 고치세요' }) as string)}
           </CueLine>
           {/* 고칠 수 있는 칸 — 확인 단계에서 바로잡는다. 우측 패널로 보내지 않는다. */}
           <Fields>

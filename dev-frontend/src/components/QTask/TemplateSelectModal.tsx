@@ -563,7 +563,7 @@ export default function TemplateSelectModal({ open, onClose, businessId, project
               )}
               {onRefineWithAi && (
                 <FieldRow data-testid="tpl-ai-refine">
-                  <FieldLabel htmlFor="tpl-ai-request">{t('tpl.aiRefineLabel', 'AI 에게 요청해서 고쳐 넣기 (선택)')}</FieldLabel>
+                  <FieldLabel htmlFor="tpl-ai-request">{t('tpl.aiRefineLabel', 'Cue 수정해서 넣기 (선택)')}</FieldLabel>
                   {/* draft-exempt: 한두 줄 지시 — 보내면 AI 미리보기로 넘어가 거기 누적된다(AiRegenerateBar 입력과 같은 성격) */}
                   <AiRequestInput id="tpl-ai-request" rows={2} value={aiRequest}
                     onChange={(e) => setAiRequest(e.target.value)}
@@ -571,7 +571,7 @@ export default function TemplateSelectModal({ open, onClose, businessId, project
                   <AiRefineRow>
                     <Hint>{t('tpl.aiRefineHint', '이번에 넣을 업무만 고쳐요. 템플릿 원본은 그대로예요.')}</Hint>
                     <ModalActionButton variant="ai" onClick={refineWithAi} disabled={!aiRequest.trim() || items.length === 0 || loading || !schedule}>
-                      {t('tpl.aiRefineGo', 'AI 로 고쳐서 미리보기')}
+                      {t('tpl.aiRefineGo', 'Cue 수정 미리보기')}
                     </ModalActionButton>
                   </AiRefineRow>
                 </FieldRow>

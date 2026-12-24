@@ -96,15 +96,15 @@ export const CueReplySetting: React.FC<SettingProps> = ({ businessId, conversati
     },
     auto: {
       title: modeLabel('auto'),
-      hint: t('settings.cue.modeAutoHint', '자료와 대화에 답이 있으면 Cue가 바로 보냅니다. 답을 모르면 아무것도 보내지 않고 담당자에게 넘깁니다. 환불·계약·큰 금액은 초안으로 남깁니다.') as string,
+      hint: t('settings.cue.modeAutoHint', '자료와 대화에 답이 있으면 Cue 가 바로 보냅니다. 답을 모르면 아무것도 보내지 않고 담당자에게 넘깁니다. 환불·계약·큰 금액은 초안으로 남깁니다.') as string,
     },
     draft: {
       title: modeLabel('draft'),
-      hint: t('settings.cue.modeDraftHint', 'Cue가 쓴 답은 직원에게만 보이고, 승인해야 고객에게 갑니다.') as string,
+      hint: t('settings.cue.modeDraftHint', 'Cue 가 쓴 답은 직원에게만 보이고, 승인해야 고객에게 갑니다.') as string,
     },
     off: {
       title: t('settings.cue.off', '답하지 않음') as string,
-      hint: t('settings.cue.offHint', '이 방에서는 Cue가 답도 초안도 쓰지 않습니다.') as string,
+      hint: t('settings.cue.offHint', '이 방에서는 Cue 가 답도 초안도 쓰지 않습니다.') as string,
     },
   };
 
@@ -122,7 +122,7 @@ export const CueReplySetting: React.FC<SettingProps> = ({ businessId, conversati
       <Title>{t('settings.cue.title', 'Cue 답변')}</Title>
       {state.blocked === 'workspace_paused' && (
         <Warn role="status" data-testid="chat-settings-cue-blocked">
-          {t('settings.cue.blockedPaused', '워크스페이스 전체에서 Cue가 멈춰 있어 이 방에서도 답하지 않습니다.')}
+          {t('settings.cue.blockedPaused', '워크스페이스 전체에서 Cue 가 멈춰 있어 이 방에서도 답하지 않습니다.')}
           {canEditWorkspace && onOpenWorkspaceSettings && <LinkBtn type="button" onClick={onOpenWorkspaceSettings}>{t('settings.cue.openWorkspace', 'Cue 설정 열기')}</LinkBtn>}
         </Warn>
       )}
@@ -136,7 +136,7 @@ export const CueReplySetting: React.FC<SettingProps> = ({ businessId, conversati
         <RadioGroup value={value} labels={labels} disabled={false}
           onChange={(v) => { valueRef.current = v; setValue(v); }} />
       </AutoSaveField>
-      <Hint>{t('settings.cue.scopeHint', 'Cue는 고객이 보낸 글에만 답합니다. 인사·감사처럼 답할 필요가 없는 글에는 말하지 않습니다.')}</Hint>
+      <Hint>{t('settings.cue.scopeHint', 'Cue 는 고객이 보낸 글에만 답합니다. 인사·감사처럼 답할 필요가 없는 글에는 말하지 않습니다.')}</Hint>
     </Section>
   );
 };
@@ -195,10 +195,10 @@ export const CueStatusChip: React.FC<{ businessId: number; conversationId: numbe
                 ))}
               </PickerList>
             )}
-            {state.blocked === 'workspace_paused' && <PopWarn role="status">{t('settings.cue.blockedPaused', '워크스페이스 전체에서 Cue가 멈춰 있어 이 방에서도 답하지 않습니다.')}</PopWarn>}
+            {state.blocked === 'workspace_paused' && <PopWarn role="status">{t('settings.cue.blockedPaused', '워크스페이스 전체에서 Cue 가 멈춰 있어 이 방에서도 답하지 않습니다.')}</PopWarn>}
             {state.blocked === 'usage_limit' && <PopWarn role="status">{t('settings.cue.blockedUsage', { total: state.usage?.total ?? 0, limit: state.usage?.limit ?? 0, defaultValue: '이번 달 Cue 사용량을 다 썼습니다 ({{total}}/{{limit}}) — 다음 달까지 답하지 않습니다.' })}</PopWarn>}
             {err && <PopWarn role="alert">{t('chat.cueSaveFailed', '저장하지 못했어요. 다시 눌러 주세요.')}</PopWarn>}
-            <PopHint>{t('settings.cue.scopeHint', 'Cue는 고객이 보낸 글에만 답합니다. 인사·감사처럼 답할 필요가 없는 글에는 말하지 않습니다.')}</PopHint>
+            <PopHint>{t('settings.cue.scopeHint', 'Cue 는 고객이 보낸 글에만 답합니다. 인사·감사처럼 답할 필요가 없는 글에는 말하지 않습니다.')}</PopHint>
             {onOpen && <LinkBtn type="button" onClick={onOpen}>{t('chat.cueMore', '자세히 설정')}</LinkBtn>}
           </PopBody>
         )}

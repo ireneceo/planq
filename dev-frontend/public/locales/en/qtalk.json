@@ -3,7 +3,7 @@
     "found": "{{count}} {{count, plural(one: task candidate; other: task candidates)}} extracted",
     "noNewMessages": "No new messages to extract from",
     "noTasksFound": "No actionable tasks were found in the messages",
-    "llmUnavailable": "AI extraction is not configured. Ask your admin to set OPENAI_API_KEY",
+    "llmUnavailable": "Task extraction is unavailable right now. Please try again shortly.",
     "inProgress": "Extraction is already in progress. Please try again shortly",
     "failed": "Extraction failed: {{msg}}"
   },
@@ -27,7 +27,7 @@
       "request": "Request",
       "metaPeriod": "Period",
       "periodPlaceholder": "Pick dates",
-      "empty": "Tasks AI finds in this conversation will appear here."
+      "empty": "Tasks Cue finds in this conversation will appear here."
     },
     "issues": {
       "title": "Key Issues",
@@ -235,7 +235,7 @@
       "invitePh": "Pick a workspace member",
       "invite": "Invite",
       "clientTag": "Client",
-      "aiTag": "AI",
+      "aiTag": "Cue",
       "invitePh2": "Select member or client",
       "pendingNote": "Invited clients will join this chat automatically once they accept",
       "projectAdded": "{{name}} was also added to the project and joins its other chats.",
@@ -464,7 +464,7 @@
       "attachExisting": "Existing file (no re-upload)",
       "placeholder": "Type a message",
       "hint": "Enter to send · Shift+Enter for newline",
-      "extractHint": "AI extracts task candidates from this conversation",
+      "extractHint": "Cue extracts task candidates from this conversation",
       "emoji": "Emoji",
       "emojiGroup": {
         "frequent": "Frequent",
@@ -599,18 +599,18 @@
       "errRate": "Too many meetings created. Try again in a minute."
     },
     "ai": {
-      "menu": "Write with AI",
+      "menu": "Cue draft",
       "limit": "You've used all of this month's Cue usage.",
-      "unavailable": "AI is unavailable right now. Please try again shortly.",
-      "needInstruction": "Tell AI in one line what to write.",
+      "unavailable": "Cue is unavailable right now. Please try again shortly.",
+      "needInstruction": "Tell Cue in one line what to write.",
       "tooMany": "Too many requests. Please try again in a moment.",
-      "failed": "Couldn't write with AI. Please try again.",
-      "refinePlaceholder": "AI polishes what you typed · add a note or just press Enter",
+      "failed": "Couldn't write with Cue. Please try again.",
+      "refinePlaceholder": "Cue polishes what you typed · add a note or just press Enter",
       "writePlaceholder": "Say it roughly (e.g. ask if 3pm tomorrow works) · Enter",
-      "label": "Ask AI",
-      "refine": "Polish with AI",
-      "write": "Write with AI",
-      "close": "Close AI writing",
+      "label": "Ask Cue",
+      "refine": "Polish with Cue",
+      "write": "Cue draft",
+      "close": "Close Cue draft",
       "filled": "Added to the message box — check it and press Send.",
       "undo": "Undo"
     },
@@ -633,7 +633,7 @@
         "needs_promise": "Needs a new commitment (date, price)",
         "sensitive": "Sensitive (refund, contract, complaint)",
         "unparsed": "Unreadable decision",
-        "llm_failed": "AI response failed",
+        "llm_failed": "Cue failed to respond",
         "other": "Other"
       }
     },
@@ -645,7 +645,7 @@
   },
   "page": {
     "title": "Q talk",
-    "subtitle": "Real-time customer conversations with Cue (AI teammate)",
+    "subtitle": "Real-time customer conversations with Cue",
     "tour": {
       "step1": {
         "title": "Q talk",
@@ -686,8 +686,6 @@
     },
     "sidebar": {
       "profile": "Customer Profile",
-      "summary": "Auto Summary",
-      "summaryEmpty": "Cue will summarize as conversations accumulate",
       "inProgress": "In Progress",
       "cueSuggestions": "Cue Suggestions",
       "cueSuggestionsEmpty": "Suggestions will appear when ready",

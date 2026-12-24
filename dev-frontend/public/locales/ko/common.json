@@ -16,7 +16,7 @@
   "cueTip": {
     "label": "Cue?",
     "aria": "Cue 란?",
-    "title": "Cue — 워크스페이스 AI 팀원",
+    "title": "Cue — PlanQ 의 AI",
     "body": "업무를 맡기면 알아서 처리하고, 고객 채팅에 답하고, 자료를 요약·정리해요. 사람 팀원처럼 담당자로 지정하거나 대화에 부를 수 있어요.",
     "point1": "업무 담당자로 지정 → 결과물 자동 생성",
     "point2": "고객 채팅 자동 응답 (내가 확인 후 발송)",
@@ -132,7 +132,7 @@
     "platform_admin": "플랫폼 관리자",
     "business_owner": "관리자",
     "business_member": "멤버",
-    "ai": "Cue (AI 팀원)",
+    "ai": "Cue",
     "client": "고객"
   },
   "workspace": {
@@ -142,8 +142,8 @@
   },
   "helpDot": {
     "ariaLabel": "도움말",
-    "askCue": "Q helper 에게 자세히 묻기",
-    "askQhelper": "Q helper 에게 자세히 묻기"
+    "askCue": "Cue 에게 자세히 묻기",
+    "askQhelper": "Cue 에게 자세히 묻기"
   },
   "tour": {
     "skip": "건너뛰기",
@@ -430,7 +430,7 @@
     "guestEmptyTitle": "PlanQ, 무엇이든 물어보세요",
     "guestInputPh": "Enter 로 보내기, Shift+Enter 줄바꿈",
     "guestTitle": "PlanQ 안내",
-    "guideLabel": "Q helper",
+    "guideLabel": "Cue",
     "inputPh": "Enter 로 보내기, Shift+Enter 줄바꿈",
     "inqEmail": "이메일",
     "inqErr": "제출 실패: {{msg}}",
@@ -451,7 +451,7 @@
     "myHistoryLoading": "불러오는 중…",
     "myHistoryReply": "운영팀 답변",
     "openFeedbackBtn": "피드백 보내기",
-    "openFloating": "Q helper — 사용 안내 + 피드백",
+    "openFloating": "Cue — 사용 안내 + 피드백",
     "quickBug": "오류·버그",
     "quickPlan": "결제·플랜",
     "quickSecurity": "보안·권한",
@@ -462,7 +462,7 @@
     "sending": "전송 중…",
     "thinking": "생각 중…",
     "searching": "워크스페이스에서 찾는 중…",
-    "title": "Q helper",
+    "title": "Cue",
     "toggleHint": "로 언제든 열고 닫기",
     "workspaceFallback": "워크스페이스",
     "you": "나",
@@ -801,14 +801,14 @@
     "applyNamed": "«{{name}}» 로 전환"
   },
   "dock": {
-    "toggle": "바로 열기 — Q talk · Q task · Q note · Q helper",
+    "toggle": "바로 열기 — Q talk · Q task · Q note · Cue",
     "menuLabel": "바로 열기",
     "resetPos": "버튼 위치 처음대로",
     "dragHint": "끌어서 옮길 수 있어요",
     "qtalk": "Q talk",
     "qtask": "Q task",
     "qnote": "Q note",
-    "qhelper": "Q helper",
+    "qhelper": "Cue",
     "popout": "새 창으로 분리",
     "createLabel": "빠른 만들기",
     "openLabel": "열기",
@@ -1592,7 +1592,7 @@
       "cancel": "취소",
       "submit": "업무 만들기",
       "submitting": "만드는 중…",
-      "suggest": "AI: 이 {{count}}개는 한 가지 일로 보여요",
+      "suggest": "Cue: 이 {{count}}개는 한 가지 일로 보여요",
       "suggestAction": "합치기"
     },
     "triagedBy": "정리: {{name}}",
@@ -1661,8 +1661,8 @@
     "auto": {
       "chipOn": "자동",
       "chipOff": "지금은 수동",
-      "fromChat": "«{{where}}» 대화방 업무 자동 추출로 뽑혔어요",
-      "fromMail": "«{{where}}» 메일함 업무 자동 추출로 뽑혔어요",
+      "fromChat": "«{{where}}» 대화방 자동 업무 추출로 뽑혔어요",
+      "fromMail": "«{{where}}» 메일함 자동 업무 추출로 뽑혔어요",
       "scope": {
         "reply_needed": "답변 필요 메일만",
         "recommended": "확인 권장 메일까지"
@@ -1670,7 +1670,7 @@
       "toManual": "수동으로 바꾸기",
       "toAuto": "자동으로 다시 켜기",
       "openSetting": "설정 보기",
-      "turnedOn": "«{{where}}» 업무 자동 추출을 다시 켰어요",
+      "turnedOn": "«{{where}}» 자동 업무 추출을 다시 켰어요",
       "turnedOffChat": "«{{where}}» 대화방을 수동으로 바꿨어요 — 이제 이 방에서는 업무를 직접 뽑을 때만 후보가 생겨요",
       "turnedOffMail": "«{{where}}» 메일함을 수동으로 바꿨어요 — 이제 이 메일함에서는 업무를 직접 뽑을 때만 후보가 생겨요",
       "undo": "되돌리기",
@@ -1969,7 +1969,7 @@
     "revokeHint": "이 토큰을 폐기합니다."
   },
   "provenance": {
-    "cue": "Cue로 추가됨",
+    "cue": "Cue 로 추가됨",
     "agent": "AI 앱에서 만듦",
     "agentHint": "ChatGPT·Claude 같은 AI 앱으로 만든 업무",
     "boardHint": "작업 서버 상황판에서 올라온 요청"

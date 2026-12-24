@@ -277,9 +277,9 @@ const MailContextPanel: React.FC<Props> = ({ businessId, thread, members, myUser
     try {
       const r = await apiFetch(`/api/businesses/${businessId}/email-threads/${thread.id}/extract-tasks`, { method: 'POST' });
       const j = await r.json();
-      if (r.status === 429) { setExtractMsg(t('context.usageLimit', { defaultValue: '이번 달 AI 사용량을 초과했어요.' }) as string); return; }
+      if (r.status === 429) { setExtractMsg(t('context.usageLimit', { defaultValue: '이번 달 Cue 사용량을 초과했어요.' }) as string); return; }
       // #179 — AI 미가동(503)을 "업무 없음"과 구분. 무반응처럼 보이던 것 표면화.
-      if (r.status === 503) { setExtractMsg(t('context.aiUnavailable', { defaultValue: 'AI 서비스를 잠시 사용할 수 없어요. 잠시 후 다시 시도해 주세요.' }) as string); return; }
+      if (r.status === 503) { setExtractMsg(t('context.aiUnavailable', { defaultValue: 'Cue 를 잠시 사용할 수 없어요. 잠시 후 다시 시도해 주세요.' }) as string); return; }
       if (j.success) {
         const got = j.data?.candidates || [];
         setCandidates((prev) => [...got, ...prev.filter(p => !got.some((g: Candidate) => g.id === p.id))]);
@@ -433,17 +433,12 @@ const MailContextPanel: React.FC<Props> = ({ businessId, thread, members, myUser
           <AiAssistButton
             onClick={summarize}
             loading={sumBusy}
-            icon={(
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true">
-                <line x1="4" y1="6" x2="20" y2="6" /><line x1="4" y1="12" x2="16" y2="12" /><line x1="4" y1="18" x2="11" y2="18" />
-              </svg>
-            )}
             label={sumBusy ? t('context.summarizing', { defaultValue: '요약 중…' }) as string
               : !aiSummary ? t('context.summarize', { defaultValue: '주요 내용 만들기' }) as string
               : summaryStale ? t('context.refreshSummary', { defaultValue: '새 메일 반영' }) as string
               : t('context.summaryUpToDate', { defaultValue: '최신 상태' }) as string}
             disabled={!!aiSummary && !summaryStale}
-            title={t('context.summaryHint', { defaultValue: '긴 스레드를 AI가 핵심만 요약해요.' }) as string}
+            title={t('context.summaryHint', { defaultValue: '스레드 전체를 Cue 가 핵심만 정리해요. 이 메일 하나를 판단하려면 본문 위 “메일 내용 요약”을 쓰세요.' }) as string}
           />
         )}
       >
@@ -451,7 +446,7 @@ const MailContextPanel: React.FC<Props> = ({ businessId, thread, members, myUser
           ? <SummaryError>{t('context.summaryFailed', { defaultValue: '요약을 만들지 못했어요. 잠시 후 다시 시도해 주세요.' }) as string}</SummaryError>
           : aiSummary
             ? <SummaryBox>{aiSummary}</SummaryBox>
-            : <WorkbenchEmptyRow>{t('context.summaryHint', { defaultValue: '긴 스레드를 AI가 핵심만 요약해요.' }) as string}</WorkbenchEmptyRow>}
+            : <WorkbenchEmptyRow>{t('context.summaryHint', { defaultValue: '스레드 전체를 Cue 가 핵심만 정리해요. 이 메일 하나를 판단하려면 본문 위 “메일 내용 요약”을 쓰세요.' }) as string}</WorkbenchEmptyRow>}
       </WorkbenchSection>
 
       {counterpartEmail && (
@@ -513,7 +508,7 @@ const MailContextPanel: React.FC<Props> = ({ businessId, thread, members, myUser
             label={extractBusy
               ? (t('context.extracting', { defaultValue: '추출 중…' }) as string)
               : (t('context.extract', { defaultValue: '업무 추출' }) as string)}
-            title={t('context.extractHint', { defaultValue: 'AI 가 이 메일에서 할 일 후보를 뽑아냅니다' }) as string}
+            title={t('context.extractHint', { defaultValue: 'Cue 가 이 메일에서 할 일 후보를 뽑아냅니다' }) as string}
           />
         ) : null}
       >

@@ -374,7 +374,7 @@
     "filled": "Filled from the email signature. Check the values and fix anything wrong before adding.",
     "none": "No more details were found in the email signature. Only the email and name were filled.",
     "failed": "Couldn't read the email signature. Only the email and name were filled — enter the rest yourself.",
-    "usageLimit": "This month's AI usage is used up, so the signature wasn't read. Only the email and name were filled."
+    "usageLimit": "This month's Cue usage is used up, so the signature wasn't read. Only the email and name were filled."
   },
   "cardPhoto": {
     "button": "Add from a card photo",
@@ -385,7 +385,7 @@
     "notFound": "Couldn't find card text in the photo. Please enter the details yourself.",
     "previewAlt": "Business card photo",
     "errors": {
-      "usage_limit": "This month's AI usage is used up. Please enter the details yourself.",
+      "usage_limit": "This month's Cue usage is used up. Please enter the details yourself.",
       "ai_unavailable": "Can't read photos right now. Please enter the details yourself.",
       "image_unreadable": "This photo can't be opened. Try a JPG or PNG photo.",
       "image_required": "Please choose a photo.",
@@ -415,7 +415,7 @@
     "fileFailed": "Values were saved, but the certificate file couldn't be kept.",
     "fileNote": "When applied, the certificate is kept as this client's file (members only).",
     "errors": {
-      "usage_limit": "This month's AI usage is used up. Please enter it manually.",
+      "usage_limit": "This month's Cue usage is used up. Please enter it manually.",
       "ai_unavailable": "Can't read the certificate right now. Please enter it manually.",
       "image_unreadable": "This file can't be opened. Try a JPG/PNG photo or a PDF.",
       "image_required": "Choose a photo or PDF.",

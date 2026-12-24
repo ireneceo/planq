@@ -606,9 +606,9 @@ const TaskCreateForm: React.FC<TaskCreateFormProps> = ({
                 value={estHours} onChange={(e) => { setEstHours(e.target.value); setAiEstReason(''); }} />
               <AddEstAiBtn type="button" disabled={!title.trim() || aiEstimating} onClick={handleAiEstimate}
                 title={!title.trim()
-                  ? (t('add.estAiNeedTitle', '제목 입력 후 클릭하면 AI 가 추천합니다') as string)
-                  : (t('add.estAiHint', 'AI 가 제목·설명으로 예측 시간을 추천합니다') as string)}>
-                {aiEstimating ? '…' : (estHours ? t('add.estAiAgain', 'AI 다시') : t('add.estAi', 'AI 추천'))}
+                  ? (t('add.estAiNeedTitle', '제목 입력 후 클릭하면 Cue 가 예측합니다') as string)
+                  : (t('add.estAiHint', 'Cue 가 제목·설명으로 시간을 예측합니다') as string)}>
+                {aiEstimating ? '…' : (estHours ? t('add.estAiAgain', '다시 만들기') : t('add.estAi', 'Cue 예측'))}
               </AddEstAiBtn>
             </AddEstWrap>
             {aiEstReason && <AddEstReason title={aiEstReason}>{aiEstReason}</AddEstReason>}

@@ -191,7 +191,7 @@ const NoteAskDock: React.FC<Props> = ({ sessionId, title, isOwner, inProgress, l
         busy={mode === 'ask' ? busy : sayBusy}
         placeholder={mode === 'ask' ? askPlaceholder : sayPlaceholder}
         mode={isOwner ? mode : undefined}
-        sayLabel={listenRole ? (t('page.noteAsk.modeSayListen', 'AI 설명') as string) : undefined}
+        sayLabel={listenRole ? (t('page.noteAsk.modeSayListen', '설명') as string) : undefined}
         saySubmitLabel={listenRole ? (t('page.noteAsk.submitListen', '설명 받기') as string) : undefined}
         onModeChange={isOwner ? setUserMode : undefined}
         onCue={toCue}

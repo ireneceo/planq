@@ -50,10 +50,10 @@ export default function ChatAiBar({ businessId, conversationId, draft, onFill, o
         const code = j.code || j.message;
         const map: Record<string, string> = {
           cue_usage_limit_exceeded: t('chat.ai.limit', '이번 달 Cue 사용량을 모두 썼어요.') as string,
-          ai_unavailable: t('chat.ai.unavailable', 'AI 를 잠시 쓸 수 없어요. 조금 뒤 다시 해 주세요.') as string,
+          ai_unavailable: t('chat.ai.unavailable', 'Cue 를 잠시 쓸 수 없어요. 조금 뒤 다시 해 주세요.') as string,
           instruction_required: t('chat.ai.needInstruction', '어떤 메시지를 쓸지 한 줄로 알려 주세요.') as string,
         };
-        setError(map[code] || (r.status === 429 ? t('chat.ai.tooMany', '요청이 많아요. 잠시 뒤 다시 해 주세요.') as string : t('chat.ai.failed', 'AI 로 쓰지 못했어요. 다시 해 주세요.') as string));
+        setError(map[code] || (r.status === 429 ? t('chat.ai.tooMany', '요청이 많아요. 잠시 뒤 다시 해 주세요.') as string : t('chat.ai.failed', 'Cue 로 쓰지 못했어요. 다시 해 주세요.') as string));
         return;
       }
       const text = String(j.data.suggestion);
@@ -62,7 +62,7 @@ export default function ChatAiBar({ businessId, conversationId, draft, onFill, o
       onFill(text);
       setInstruction('');
     } catch {
-      setError(t('chat.ai.failed', 'AI 로 쓰지 못했어요. 다시 해 주세요.') as string);
+      setError(t('chat.ai.failed', 'Cue 로 쓰지 못했어요. 다시 해 주세요.') as string);
     } finally {
       setBusy(false);
     }
@@ -83,14 +83,14 @@ export default function ChatAiBar({ businessId, conversationId, draft, onFill, o
             allowEmpty={hasDraft}
             inputRef={inputRef}
             placeholder={(hasDraft
-              ? t('chat.ai.refinePlaceholder', '입력칸 글을 AI 가 다듬어요 · 바라는 점을 적거나 그냥 Enter')
+              ? t('chat.ai.refinePlaceholder', '입력칸 글을 Cue 가 다듬어요 · 바라는 점을 적거나 그냥 Enter')
               : t('chat.ai.writePlaceholder', '대충 말해 주세요 (예: 내일 3시 미팅 되는지 물어봐) · Enter')) as string}
-            ariaLabel={t('chat.ai.label', 'AI 에게 요청') as string}
-            sendLabel={(hasDraft ? t('chat.ai.refine', 'AI 로 다듬기') : t('chat.ai.write', 'AI 로 작성')) as string}
+            ariaLabel={t('chat.ai.label', 'Cue 에게 요청') as string}
+            sendLabel={(hasDraft ? t('chat.ai.refine', 'Cue 다듬기') : t('chat.ai.write', 'Cue 초안')) as string}
           />
         </BarSlot>
-        <CloseBtn type="button" onClick={onClose} aria-label={t('chat.ai.close', 'AI 로 쓰기 닫기') as string}
-          title={t('chat.ai.close', 'AI 로 쓰기 닫기') as string} data-testid="chat-ai-close">
+        <CloseBtn type="button" onClick={onClose} aria-label={t('chat.ai.close', 'Cue 초안 닫기') as string}
+          title={t('chat.ai.close', 'Cue 초안 닫기') as string} data-testid="chat-ai-close">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden><path d="M18 6L6 18M6 6l12 12" /></svg>
         </CloseBtn>
       </Row>

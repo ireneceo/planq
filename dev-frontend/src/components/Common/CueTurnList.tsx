@@ -50,7 +50,7 @@ export default function CueTurnList({
           </Q>
           <A $variant="qhelper">
             <ALabel $variant="qhelper">
-              {mode === 'workspace' ? t('qhelper.cueLabel', 'Cue') : t('qhelper.guideLabel', 'Q helper')}
+              {mode === 'workspace' ? t('qhelper.cueLabel', 'Cue') : t('qhelper.guideLabel', 'Cue')}
             </ALabel>
             {/* 답이 흘러오는 중이면 글을 바로 그린다(docs/CUE_STREAMING_DESIGN.md) — 카드·출처·피드백은 끝난 뒤에만.
                 오류가 글 뒤에 오면 흘린 글은 남기고 오류 한 줄을 붙인다. */}

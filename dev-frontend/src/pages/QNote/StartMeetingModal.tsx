@@ -1469,7 +1469,7 @@ const StartMeetingModal = ({ open, userLanguage, editMode, initialConfig, editin
             summary={cardSummary.vocab.text} filled={cardSummary.vocab.filled} open={openCards.has('vocab')} onToggle={() => toggleCard('vocab')}>
             <Field>
               <Hint>
-                {t('startModal.vocabulary.hintPart1', '여기 등록된 단어는 ')}<strong>{t('startModal.vocabulary.hintStrong1', 'Deepgram 이 음성인식 시 우선 매칭')}</strong>{t('startModal.vocabulary.hintPart2', '하고, AI 가 "remote work" 같은 구절을 잘못 듣는 문제를 고쳐줍니다.')}
+                {t('startModal.vocabulary.hintPart1', '여기 등록된 단어는 ')}<strong>{t('startModal.vocabulary.hintStrong1', 'Deepgram 이 음성인식 시 우선 매칭')}</strong>{t('startModal.vocabulary.hintPart2', '하고, "remote work" 같은 구절을 잘못 듣는 문제를 고쳐줍니다.')}
                 <br />
                 <strong>{t('startModal.vocabulary.hintStrong2', '업로드한 문서가 최우선 소스')}</strong>{t('startModal.vocabulary.hintPart3', '입니다. 문서 인덱싱이 끝나면 자동으로 재추출되며, 그 전이면 아래 "문서 기반 재추출" 버튼으로 즉시 뽑을 수 있습니다.')}
               </Hint>

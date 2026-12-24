@@ -32,7 +32,7 @@ export function noteExportLabels(t: (k: string, d?: any) => unknown): NoteExport
   return {
     keyPoints: String(t('page.summary.keyPointsLabel')),
     full: String(t('page.summary.fullLabel')),
-    aiRequest: String(t('export.aiRequest', 'AI 추가 요청')),
+    aiRequest: String(t('export.aiRequest', 'Cue 초안')),
     briefSummary: String(t('noteSummary.modeBrief', '간략요약')),
     transcript: String(t('export.transcript', '녹취')),
     body: String(t('export.body', '본문')),

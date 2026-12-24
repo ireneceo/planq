@@ -6,7 +6,7 @@ import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
 import { apiFetch } from '../../contexts/AuthContext';
 import AttachmentField from '../../components/Common/AttachmentField';
-import { SparkleIcon } from '../../components/Common/Icons';
+import CueStar from '../../components/Common/CueStar';
 import PlanQSelect, { type PlanQSelectOption } from '../../components/Common/PlanQSelect';
 import { mapApiError } from '../../utils/apiError';
 import { listKbCategories } from '../../services/knowledge';
@@ -230,15 +230,15 @@ const KbAiIngestModal: React.FC<Props> = ({ businessId, onClose, onSaved, initia
 
   return (
     <Backdrop onClick={onClose}>
-      <Dialog onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label={(fromPost ? t('aiIngest.titleFromPostPlain', { defaultValue: '인포로 보내기' }) : t('aiIngest.title', 'AI 자동 추가')) as string}>
+      <Dialog onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label={(fromPost ? t('aiIngest.titleFromPostPlain', { defaultValue: '인포로 보내기' }) : t('aiIngest.title', 'Cue 추가')) as string}>
         <Header>
           <Title>
-            <SparkleIcon size={16} />
+            <CueStar size={16} />
             {fromPost
               ? (sourceTitle
                   ? t('aiIngest.titleFromPost', { defaultValue: '인포로 보내기 — {{title}}', title: sourceTitle })
                   : t('aiIngest.titleFromPostPlain', { defaultValue: '인포로 보내기' }))
-              : t('aiIngest.title', 'AI 로 자동 추가')}
+              : t('aiIngest.title', 'Cue 추가')}
           </Title>
           <CloseBtn type="button" onClick={onClose} aria-label="Close">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
@@ -251,7 +251,7 @@ const KbAiIngestModal: React.FC<Props> = ({ businessId, onClose, onSaved, initia
               <Hint>
                 {fromPost
                   ? t('aiIngest.hintFromPost', { defaultValue: '이 문서를 Q info 항목으로 나눕니다. 항목마다 제목·분류·값(가격·연락처·기한 등)을 뽑아 두면 나중에 찾아 쓸 수 있습니다. 원문 정보만 사용 — 새 정보는 만들지 않습니다.' })
-                  : t('aiIngest.hint', '회의록·매뉴얼·이메일 같은 자유 텍스트를 붙여넣으면 AI 가 토픽별로 분리하고 카테고리·태그를 자동 추출합니다. 원문 정보만 사용 — 새 정보는 만들지 않습니다.')}
+                  : t('aiIngest.hint', '회의록·매뉴얼·이메일 같은 자유 텍스트를 붙여넣으면 Cue 가 토픽별로 분리하고 카테고리·태그를 자동 추출합니다. 원문 정보만 사용 — 새 정보는 만들지 않습니다.')}
               </Hint>
               <Field>
                 <Label>{t('aiIngest.text', '내용')}</Label>
@@ -350,7 +350,7 @@ const KbAiIngestModal: React.FC<Props> = ({ businessId, onClose, onSaved, initia
           {step === 'review' && (
             <>
               <Hint>
-                {t('aiIngest.reviewHint', 'AI 가 추출한 항목입니다. 수정·제외 후 일괄 저장합니다.')}
+                {t('aiIngest.reviewHint', 'Cue 가 추출한 항목입니다. 수정·제외 후 일괄 저장합니다.')}
                 <ReviewCount>{candidates.filter(c => !c.excluded).length} / {candidates.length}</ReviewCount>
               </Hint>
               {/* #322 — 초과분이 조용히 잘리지 않게 */}
@@ -398,8 +398,8 @@ const KbAiIngestModal: React.FC<Props> = ({ businessId, onClose, onSaved, initia
           </SecondaryBtn>
           {step === 'input' && (
             <PrimaryBtn type="button" onClick={analyze} disabled={!text.trim() || analyzing || saving}>
-              <SparkleIcon size={14} />
-              {analyzing ? t('aiIngest.analyzing', '분석 중...') : t('aiIngest.analyze', 'AI 분석 시작')}
+              <CueStar size={14} />
+              {analyzing ? t('aiIngest.analyzing', '분석 중...') : t('aiIngest.analyze', '나누기')}
             </PrimaryBtn>
           )}
           {step === 'review' && (

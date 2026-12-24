@@ -1961,8 +1961,8 @@ const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
                   const whoId = isReq ? (detailTask.requester?.id || detailTask.request_by_user_id || detailTask.created_by) : (detailTask.creator?.id || detailTask.created_by);
                   const via = detailTask.created_via === 'agent' ? 'ai' : detailTask.created_via === 'cue' ? 'cue' : detailTask.created_via === 'board' ? 'board' : '';
                   const verb = isReq
-                    ? (via === 'ai' ? t('detail.meta.aiRequestedOn', 'AI 요청') : via === 'board' ? t('detail.meta.boardRequestedOn', '상황판 요청') : t('detail.meta.requestedOn', '요청'))
-                    : via === 'ai' ? t('detail.meta.aiCreatedOn', 'AI 작성')
+                    ? (via === 'ai' ? t('detail.meta.aiRequestedOn', 'Cue 요청') : via === 'board' ? t('detail.meta.boardRequestedOn', '상황판 요청') : t('detail.meta.requestedOn', '요청'))
+                    : via === 'ai' ? t('detail.meta.aiCreatedOn', 'Cue 작성')
                       : via === 'cue' ? t('detail.meta.cueCreatedOn', 'Cue 작성')
                         : t('detail.meta.createdOn', '작성');
                   const date = formatDate(detailTask.created_at, tz);
@@ -2184,7 +2184,7 @@ const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
                           disabled={!isAssignee}
                           title={
                             detailTask.latest_estimation_source === 'ai' && eHours > 0
-                              ? (t('detail.meta.aiEstHint', { defaultValue: 'AI 자동 예측 — 직접 입력하면 확정됩니다' }) as string)
+                              ? (t('detail.meta.aiEstHint', { defaultValue: 'Cue 예측 — 직접 입력하면 확정됩니다' }) as string)
                               : (isAssignee ? undefined : t('detail.meta.assigneeOnly', '담당자만 수정 가능 (참고용)') as string)
                           }
                           onBlur={e => { const v = e.target.value === '' ? null : Number(e.target.value); if ((v === null || !isNaN(v)) && isAssignee && !sameHours(e.target.value, e.target.defaultValue)) saveField('estimated_hours', v); }} />
@@ -2206,12 +2206,12 @@ const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
                               } catch { /* ignore */ }
                               finally { setAiEstLoading(false); }
                             }}
-                            title={t('detail.meta.aiEstimate', 'AI 예측시간 추천') as string}
-                            aria-label={t('detail.meta.aiEstimate', 'AI 예측시간 추천') as string}>
+                            title={t('detail.meta.aiEstimate', 'Cue 예측') as string}
+                            aria-label={t('detail.meta.aiEstimate', 'Cue 예측') as string}>
                             {aiEstLoading
                               ? <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3"><circle cx="12" cy="12" r="9" strokeDasharray="40 16"><animateTransform attributeName="transform" type="rotate" from="0 12 12" to="360 12 12" dur="0.8s" repeatCount="indefinite"/></circle></svg>
                               : <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.4 7.4H22l-6.2 4.5 2.4 7.4L12 16.8 5.8 21.3l2.4-7.4L2 9.4h7.6L12 2z"/></svg>}
-                            <span>{eHours > 0 ? t('detail.meta.aiEstAgain', 'AI 다시') : t('detail.meta.aiEstShort', 'AI 추천')}</span>
+                            <span>{eHours > 0 ? t('detail.meta.aiEstAgain', '다시 만들기') : t('detail.meta.aiEstShort', 'Cue 예측')}</span>
                           </AiBtn>
                         )}
                       </MetaValueRow>

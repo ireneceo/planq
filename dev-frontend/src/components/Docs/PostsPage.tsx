@@ -885,7 +885,7 @@ const PostsPage: React.FC<Props> = ({ scope, pinnedPostId, onEditingChange }) =>
       setAiCtx((prev) => (prev ? { ...prev, instructions: nextInstructions } : prev));
       // 차트 블록(2026-11-16) — AI 가 차트 조각을 지웠으면 조용히 넘기지 않는다(Fable 설계 1).
       const lostCharts = countCharts(baseHtml || '') - countCharts(String(r.body_html || ''));
-      if (lostCharts > 0) setError(t('editor.chart.aiDropped', { count: lostCharts, defaultValue: 'AI 가 고쳐 쓰면서 차트 {{count}}개가 빠졌습니다. «차트는 그대로 두라» 고 지시해 다시 생성해 보세요.' }) as string);
+      if (lostCharts > 0) setError(t('editor.chart.aiDropped', { count: lostCharts, defaultValue: 'Cue 가 고쳐 쓰면서 차트 {{count}}개가 빠졌습니다. «차트는 그대로 두라» 고 지시해 다시 생성해 보세요.' }) as string);
     } catch (e) {
       setError((e as Error).message || (t('ai.regenFailed', '재생성 실패. 잠시 후 다시 시도해 주세요.') as string));
     } finally { setRegenBusy(false); }
@@ -1804,7 +1804,7 @@ const PostsPage: React.FC<Props> = ({ scope, pinnedPostId, onEditingChange }) =>
   // 집중 보기(44px 한 줄)에서는 글자 버튼을 머리에 두지 않는다 — 모든 액션이 ⋯ 로(Fable 설계 B «⋮ 에 모든 액션»).
   const shows = (k: DocHeadKey) => !focus.on && (isPhone ? phonePrimary === k : wideShown.has(k));
   const headMenuItems: OverflowItem[] = !detail ? [] : [
-    ...(detail.kind !== 'survey' && canEditNow && !shows('ai-edit') ? [{ key: 'ai-edit', testId: 'post-ai-edit-menu', icon: <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 2l2.9 6.9L22 9.3l-5.5 4.8L18.2 21 12 17.3 5.8 21l1.7-6.9L2 9.3l7.1-.4z"/></svg>, label: t('aiEdit.btn', 'AI 수정') as string, onClick: () => setAiEditOpen(true) }] : []),
+    ...(detail.kind !== 'survey' && canEditNow && !shows('ai-edit') ? [{ key: 'ai-edit', testId: 'post-ai-edit-menu', icon: <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 2l2.9 6.9L22 9.3l-5.5 4.8L18.2 21 12 17.3 5.8 21l1.7-6.9L2 9.3l7.1-.4z"/></svg>, label: t('aiEdit.btn', 'Cue 수정') as string, onClick: () => setAiEditOpen(true) }] : []),
     ...(canEditNow && !shows('edit') ? [{ key: 'edit', testId: 'post-edit-menu', icon: <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>, label: t('edit', '편집') as string, onClick: () => startEdit() }] : []),
     ...(!isClientViewer && !shows('share') ? [{ key: 'share', testId: 'post-share-menu', icon: <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>, label: t('share.button', '공유') as string, onClick: () => setShareOpen(true) }] : []),
     ...(!isClientViewer && !shows('sign') ? [{ key: 'sign', testId: 'post-sign-menu', icon: <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 19l7-7 3 3-7 7-3-3z"/><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/><path d="M2 2l7.586 7.586"/><circle cx="11" cy="11" r="2"/></svg>, label: t('sign.button', '서명 받기') as string, onClick: () => setSignOpen(true) }] : []),
@@ -1892,7 +1892,7 @@ const PostsPage: React.FC<Props> = ({ scope, pinnedPostId, onEditingChange }) =>
             <AtToolbarRight>
             {/* 고객은 문서를 만들지 않는다(서버 403) — 만들기·AI·카테고리 추가를 보이지 않는다(2026-11-03 첫 길 점검 · Fable) */}
             {!isClientViewer && <>
-            <AiActionButton size="filter" onClick={() => { setAiIntent('ai'); setAiOpen(true); }} label={t('ai.btn', 'AI')} title={t('ai.openHint', 'AI 가 문서 본문을 자동 작성') as string} />
+            <AiActionButton size="filter" onClick={() => { setAiIntent('ai'); setAiOpen(true); }} label={t('ai.btn', 'Cue 초안')} title={t('ai.openHint', 'Cue 가 문서 본문을 자동 작성합니다') as string} />
             <NewBtnWrap>
               <NewBtn type="button" data-testid="docs-new" onClick={() => setNewDropdownOpen(v => !v)} title={t('btn.new') as string} aria-label={t('btn.new') as string} aria-expanded={newDropdownOpen}>
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
@@ -2085,8 +2085,8 @@ const PostsPage: React.FC<Props> = ({ scope, pinnedPostId, onEditingChange }) =>
         <PanelHeader>
           <TitleGroup>
             <PanelTitle>{scope.type === 'workspace' ? t('page.title', 'Q docs') : t('tab.title', '문서')}</PanelTitle>
-            <HelpDot askCue={t('help.cuePrefill','Q docs 의 템플릿·AI 작성·서명 요청·분할 청구가 어떻게 작동하는지 알려줘') as string} topic="qdocs">
-              {t('help.body','5종 템플릿(견적·청구·NDA·제안·회의록)에서 시작하거나 AI 자동 작성. 작성 후 서명 요청을 보내면 고객이 OTP 인증으로 서명. 견적·계약 post 와 청구서를 연결하면 회차별 분할 청구도 가능.')}
+            <HelpDot askCue={t('help.cuePrefill','Q docs 의 템플릿·Cue 초안·서명 요청·분할 청구가 어떻게 작동하는지 알려줘') as string} topic="qdocs">
+              {t('help.body','5종 템플릿(견적·청구·NDA·제안·회의록)에서 시작하거나 Cue 초안으로. 작성 후 서명 요청을 보내면 고객이 OTP 인증으로 서명. 견적·계약 post 와 청구서를 연결하면 회차별 분할 청구도 가능.')}
             </HelpDot>
           </TitleGroup>
           <HeaderBtnRow>
@@ -2096,8 +2096,8 @@ const PostsPage: React.FC<Props> = ({ scope, pinnedPostId, onEditingChange }) =>
             {!isClientViewer && <>
             <AiActionButton
               onClick={() => { setAiIntent('ai'); setAiOpen(true); }}
-              label={t('ai.btn', 'AI')}
-              title={t('ai.openHint', 'AI 가 문서 본문을 자동 작성') as string}
+              label={t('ai.btn', 'Cue 초안')}
+              title={t('ai.openHint', 'Cue 가 문서 본문을 자동 작성합니다') as string}
             />
             <NewBtnWrap>
               <NewBtn type="button" data-testid="docs-new" onClick={() => setNewDropdownOpen(v => !v)} title={t('btn.new') as string} aria-label={t('btn.new') as string} aria-expanded={newDropdownOpen}>
@@ -2922,7 +2922,7 @@ const PostsPage: React.FC<Props> = ({ scope, pinnedPostId, onEditingChange }) =>
                 <AiEditDoneBar role="status" data-testid="post-ai-edit-done">
                   <span>{aiEditDone.undone
                     ? t('aiEdit.undone', '적용을 되돌렸어요.')
-                    : t('aiEdit.done', 'AI 수정안 {{n}}곳을 문서에 적용했어요.', { n: aiEditDone.applied })}</span>
+                    : t('aiEdit.done', 'Cue 수정안 {{n}}곳을 문서에 적용했어요.', { n: aiEditDone.applied })}</span>
                   {!aiEditDone.undone && aiEditDone.base && (
                     <AiEditUndoBtn type="button" data-testid="post-ai-edit-undo" disabled={!!aiEditDone.undoing}
                       onClick={() => {

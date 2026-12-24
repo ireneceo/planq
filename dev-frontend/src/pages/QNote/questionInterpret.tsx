@@ -34,7 +34,7 @@ export const QuestionInterpLine: React.FC<{ original: string; qi?: QuestionInter
   if (qi.interpret_status === 'ok' && qi.interpreted && qi.interpreted !== original) {
     return (
       <Line data-testid="qnote-question-heard">
-        <Tag>{t('page.question.aiRefined', 'AI가 정리한 질문')}</Tag>
+        <Tag>{t('page.question.aiRefined', 'Cue 가 정리한 질문')}</Tag>
         <Heard title={original}>{t('page.question.heardAs', '들린 그대로')}: {original}</Heard>
       </Line>
     );

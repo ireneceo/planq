@@ -112,7 +112,7 @@ export function chatPlusItems(p: Args): OverflowItem[] {
       ),
       onClick: () => p.onEntity('event'),
     }, {
-      key: 'ai', label: t('chat.ai.menu', 'AI 로 쓰기') as string, testId: 'chat-plus-ai',
+      key: 'ai', label: t('chat.ai.menu', 'Cue 초안') as string, testId: 'chat-plus-ai',
       icon: (<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden><path d="M12 2l2.4 7.4H22l-6.2 4.5 2.4 7.4L12 16.8 5.8 21.3l2.4-7.4L2 9.4h7.6L12 2z" /></svg>),
       onClick: p.onAi,
     }, ...(p.isSupportRoom ? [] : [{

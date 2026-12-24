@@ -57,10 +57,10 @@ export default function ComposeAiRow({ businessId, to, subject, body, isEmptyBod
       if (!j.success) {
         const map: Record<string, string> = {
           cue_usage_limit_exceeded: t('reply.aiLimitExceeded', { defaultValue: '이번 달 Cue 사용량을 모두 썼어요.' }) as string,
-          ai_unavailable: t('reply.aiUnavailable', { defaultValue: 'AI 서비스를 잠시 사용할 수 없어요.' }) as string,
+          ai_unavailable: t('reply.aiUnavailable', { defaultValue: 'Cue 를 잠시 사용할 수 없어요.' }) as string,
           instruction_required: t('compose.aiInstructionRequired', { defaultValue: '어떤 메일을 쓸지 알려 주세요.' }) as string,
         };
-        onError(map[j.message] || (t('reply.aiFailed', { defaultValue: 'AI 제안 생성 실패' }) as string));
+        onError(map[j.message] || (t('reply.aiFailed', { defaultValue: 'Cue 초안을 만들지 못했어요' }) as string));
         return;
       }
       if (j.data?.suggestion) onBody(j.data.suggestion);
@@ -80,11 +80,11 @@ export default function ComposeAiRow({ businessId, to, subject, body, isEmptyBod
       onSubmit={() => { void run(); }}
       busy={busy}
       disabled={sending}
-      placeholder={t('compose.aiInstructionPlaceholder', { defaultValue: 'AI 에게 요청 (예: 미팅 일정 제안 · 견적 안내 · 정중한 거절) · Enter' }) as string}
-      ariaLabel={t('compose.aiInstructionLabel', { defaultValue: 'AI 작성 요청' }) as string}
+      placeholder={t('compose.aiInstructionPlaceholder', { defaultValue: 'Cue 에게 요청 (예: 미팅 일정 제안 · 견적 안내 · 정중한 거절) · Enter' }) as string}
+      ariaLabel={t('compose.aiInstructionLabel', { defaultValue: 'Cue 에게 요청' }) as string}
       sendLabel={(isEmptyBody
-        ? t('compose.aiWrite', { defaultValue: 'AI 로 작성' })
-        : t('compose.aiRefine', { defaultValue: 'AI 로 다듬기' })) as string}
+        ? t('compose.aiWrite', { defaultValue: 'Cue 초안' })
+        : t('compose.aiRefine', { defaultValue: 'Cue 다듬기' })) as string}
     />
   );
 }

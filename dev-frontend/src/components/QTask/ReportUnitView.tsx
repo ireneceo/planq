@@ -2,6 +2,7 @@
 //   헤더 한 줄(수치 최소) + 코멘트(narrative AutoSave) + ReportContent(실제 업무 내용) + 확정/되돌리기.
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import styled from 'styled-components';
+import AiAssistButton from '../Common/AiAssistButton';
 import { useTranslation } from 'react-i18next';
 import ActionButton from '../Common/ActionButton';
 import AutoSaveField from '../Common/AutoSaveField';
@@ -142,12 +143,12 @@ const ReportUnitView: React.FC<Props> = ({ businessId, scope, refId, periodType 
           {scope === 'project' ? t('weeklyReview.unit.pmComment', { defaultValue: 'PM 업무보고' }) : t('weeklyReview.unit.myComment', { defaultValue: '내 코멘트' })}
           {confirmed && <Lock>{t('weeklyReview.unit.locked', { defaultValue: '확정됨 — 되돌려야 수정' })}</Lock>}
           {data.can_edit && !confirmed && (
-            <GenBtn type="button" onClick={doGenerate} disabled={genBusy} title={t('weeklyReview.unit.genScrTitle', { defaultValue: '보고 데이터로 상황·문제·해결(SCR) 구조 요약을 자동 작성합니다' }) as string}>
-              {genBusy ? t('weeklyReview.unit.genScrLoading', { defaultValue: 'AI 작성 중…' }) : t('weeklyReview.unit.genScr', { defaultValue: '✨ AI 요약 생성 (SCR)' })}
-            </GenBtn>
+            <GenSlot><AiAssistButton onClick={doGenerate} loading={genBusy} testId="report-cue-summary"
+              title={t('weeklyReview.unit.genScrTitle', { defaultValue: '보고 데이터로 상황·문제·해결(SCR) 구조 요약을 자동 작성합니다' }) as string}
+              label={(genBusy ? t('weeklyReview.unit.genScrLoading', { defaultValue: 'Cue 가 쓰는 중…' }) : t('weeklyReview.unit.genScr', { defaultValue: 'Cue 요약' })) as string} /></GenSlot>
           )}
         </SecTitle>
-        {genErr && <GenErr role="alert">{t('weeklyReview.unit.genScrErr', { defaultValue: 'AI 요약 생성에 실패했습니다. 잠시 후 다시 시도해주세요.' })}</GenErr>}
+        {genErr && <GenErr role="alert">{t('weeklyReview.unit.genScrErr', { defaultValue: 'Cue 요약을 만들지 못했습니다. 잠시 후 다시 시도해주세요.' })}</GenErr>}
         {data.can_edit && !confirmed ? (
           <AutoSaveField onSave={saveNarrative} type="input">
             <Area key={narrativeKey} defaultValue={data.narrative} placeholder={t('weeklyReview.unit.narrativePh', { defaultValue: '이번 기간 진행·판단·주요 메모를 적어주세요 (자동 저장)' }) as string} onChange={(e) => { narrativeRef.current = e.target.value; }} />
@@ -179,7 +180,7 @@ const OneLine = styled.div`display:flex;gap:14px;flex-wrap:wrap;font-size:0.75re
 const Section = styled.div`background:#fff;border:1px solid #E2E8F0;border-radius:12px;padding:14px 16px;`;
 const SecTitle = styled.div`font-size:0.8125rem;font-weight:700;color:#0F172A;margin-bottom:8px;display:flex;align-items:center;gap:8px;`;
 const Lock = styled.span`font-size:0.625rem;font-weight:600;color:#A16207;background:#FEF9C3;border-radius:999px;padding:2px 8px;`;
-const GenBtn = styled.button`margin-left:auto;font-size:0.75rem;font-weight:600;color:#0F766E;background:#F0FDFA;border:1px solid #99F6E4;border-radius:8px;padding:5px 10px;cursor:pointer;transition:background .15s,border-color .15s;&:hover:not(:disabled){background:#CCFBF1;border-color:#5EEAD4;}&:disabled{opacity:.6;cursor:default;}`;
+const GenSlot = styled.span`margin-left:auto;`;
 const GenErr = styled.div`font-size:0.75rem;color:#EF4444;margin-bottom:8px;`;
 const Area = styled.textarea`width:100%;min-height:80px;resize:vertical;border:1px solid #E2E8F0;border-radius:10px;padding:10px 12px;font-size:0.8125rem;line-height:1.6;color:#334155;font-family:inherit;&:focus{outline:none;border-color:#14B8A6;box-shadow:0 0 0 3px rgba(20,184,166,.15);}&::placeholder{color:#94A3B8;}`;
 const Read = styled.div`font-size:0.8125rem;line-height:1.6;color:#334155;white-space:pre-wrap;`;

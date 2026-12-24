@@ -29,7 +29,7 @@ const T = {
     k: {
       revenue: '매출(수금)', profit: '영업이익(추정)', utilization_pct: '가동률', issued: '발행액', active_projects: '활성 프로젝트',
       new_clients: '신규 고객', first_response_minutes: '첫 응답 중앙값', completed: '완료 업무', created: '생성 업무',
-      leadtime_p50_days: '리드타임 중앙값', leadtime_p90_days: '리드타임 P90', bias_pct: '추정 편향', ai_accuracy_pct: 'AI 추정 정확도',
+      leadtime_p50_days: '리드타임 중앙값', leadtime_p90_days: '리드타임 P90', bias_pct: '추정 편향', ai_accuracy_pct: 'Cue 예측 정확도',
       negative_margin: '적자 프로젝트', avg_profit_per_hour: '시간당 이익', total_revenue: '총 매출', total_profit: '총 이익', total_hours: '총 시간',
       internal_projects: '내부 프로젝트', internal_hours: '내부 투입 시간', internal_cost: '내부 원가',
       members: '인원', avg_utilization: '평균 가동률', top_revenue: '최고 매출 기여', top_accuracy: '최고 추정 정확도',
@@ -44,7 +44,7 @@ const T = {
     entry: { pending: '대기', declined: '거절', canceled: '취소' },
     sections: { table: '업무 상세(완료)', byClient: '고객사별', projects: '프로젝트 손익', internal: '내부 프로젝트 투자', members: '멤버별', categories: '카테고리 상위', expenses: '지출 내역', watch: '진행 중 예산 초과', breakdown: '그 밖의 신청' },
     col: {
-      title: '업무', assignee: '담당', category: '카테고리', user_est: '예상(h)', ai_est: 'AI 예상(h)', actual: '실제(h)', accuracy: '정확도', leadtime: '리드타임(일)',
+      title: '업무', assignee: '담당', category: '카테고리', user_est: '예상(h)', ai_est: 'Cue 예측(h)', actual: '실제(h)', accuracy: '정확도', leadtime: '리드타임(일)',
       client: '고객', projects: '프로젝트 수', revenue: '매출', labor: '인건비', direct: '직접비', profit: '이익', margin: '이익률', hours: '시간', est_hours: '예상 시간', pph: '시간당 이익',
       project: '프로젝트', status: '상태', total_cost: '원가', name: '이름', role: '역할', util: '가동률', completed: '완료', revenue_share: '매출 기여', rate: '실효 단가',
       count: '건수', pct: '비율', cum: '누적', amount: '금액', estimated: '예상(h)', over: '초과',
@@ -67,7 +67,7 @@ const T = {
     k: {
       revenue: 'Revenue (collected)', profit: 'Operating profit (est.)', utilization_pct: 'Utilization', issued: 'Issued', active_projects: 'Active projects',
       new_clients: 'New clients', first_response_minutes: 'Median first response', completed: 'Completed tasks', created: 'Created tasks',
-      leadtime_p50_days: 'Lead time median', leadtime_p90_days: 'Lead time P90', bias_pct: 'Estimate bias', ai_accuracy_pct: 'AI estimate accuracy',
+      leadtime_p50_days: 'Lead time median', leadtime_p90_days: 'Lead time P90', bias_pct: 'Estimate bias', ai_accuracy_pct: 'Cue estimate accuracy',
       negative_margin: 'Loss-making projects', avg_profit_per_hour: 'Profit per hour', total_revenue: 'Total revenue', total_profit: 'Total profit', total_hours: 'Total hours',
       internal_projects: 'Internal projects', internal_hours: 'Internal hours', internal_cost: 'Internal cost',
       members: 'Members', avg_utilization: 'Avg utilization', top_revenue: 'Top revenue share', top_accuracy: 'Top estimate accuracy',
@@ -82,7 +82,7 @@ const T = {
     entry: { pending: 'Pending', declined: 'Declined', canceled: 'Canceled' },
     sections: { table: 'Task detail (completed)', byClient: 'By client', projects: 'Project P&L', internal: 'Internal project investment', members: 'By member', categories: 'Top categories', expenses: 'Spending detail', watch: 'In progress over budget', breakdown: 'Other requests' },
     col: {
-      title: 'Task', assignee: 'Assignee', category: 'Category', user_est: 'Est. (h)', ai_est: 'AI est. (h)', actual: 'Actual (h)', accuracy: 'Accuracy', leadtime: 'Lead time (d)',
+      title: 'Task', assignee: 'Assignee', category: 'Category', user_est: 'Est. (h)', ai_est: 'Cue est. (h)', actual: 'Actual (h)', accuracy: 'Accuracy', leadtime: 'Lead time (d)',
       client: 'Client', projects: 'Projects', revenue: 'Revenue', labor: 'Labor', direct: 'Direct', profit: 'Profit', margin: 'Margin', hours: 'Hours', est_hours: 'Est. hours', pph: 'Profit/h',
       project: 'Project', status: 'Status', total_cost: 'Cost', name: 'Name', role: 'Role', util: 'Utilization', completed: 'Completed', revenue_share: 'Revenue share', rate: 'Effective rate',
       count: 'Count', pct: 'Share', cum: 'Cumulative', amount: 'Amount', estimated: 'Est. (h)', over: 'Over',

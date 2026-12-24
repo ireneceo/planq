@@ -103,7 +103,7 @@
     "sectionTitleNamed": "{{workspace}} — Q note context",
     "workspaceScopeNote": "This profile applies only to the current workspace. Q Note uses it as your personal context when generating answers.",
     "sectionTitle": "My Profile (for Q note answer generation)",
-    "description": "Q note uses this to <1>answer as you</1> during meetings. Filling in your company, job title, expertise and bio helps the AI answer on your behalf more accurately and naturally.<2></2>If left empty, answers are generic.",
+    "description": "Q note uses this to <1>answer as you</1> during meetings. Filling in your company, job title, expertise and bio helps Cue answer on your behalf more accurately and naturally.<2></2>If left empty, answers are generic.",
     "organization": "Company / Organization",
     "organizationPlaceholder": "e.g. LG Electronics, Warplo Lab",
     "jobTitle": "Job Title",
@@ -113,7 +113,7 @@
     "expertiseHint": "Comma-separated, multiple values allowed",
     "bio": "Bio",
     "bioPlaceholder": "e.g. 8 years in LG Electronics product planning, smart-home strategy lead. Recently focused on AI-driven personalization.",
-    "bioHint": "The AI uses this to reflect your background and voice in answers ({{length}}/{{max}})"
+    "bioHint": "Cue uses this to reflect your background and voice in answers ({{length}}/{{max}})"
   },
   "notifications": {
     "sectionTitle": "Notifications",
@@ -428,7 +428,7 @@
     "briefSub": "Put the text below into a scheduled task in ChatGPT or Claude and pick a morning time. At that time it will summarize your PlanQ «Needs attention» list.",
     "briefPrompt": "Use PlanQ get_attention_items to get my «Needs attention» list. Say the total exactly as returned, then give a short summary grouped by urgent, today, waiting and this week. Add the PlanQ link to each item and suggest the 3 things to do first. For mail that needs a reply you may save a reply draft in PlanQ. Do not complete, reassign, reschedule, post chat messages or send mail — leave those as suggestions.",
     "briefCopy": "Copy text",
-    "briefHint": "Once or twice a day is enough — each time the AI calls PlanQ it uses 1 Cue action. PlanQ cannot wake the AI up first, so urgent things still come as PlanQ notifications.",
+    "briefHint": "Once or twice a day is enough. Calls from an outside AI app do not use any Cue. PlanQ cannot wake the AI up first, so urgent things still come as PlanQ notifications.",
     "perm": {
       "open": "Change permissions",
       "scopeNote": "Email and client chat permissions apply only in this connection's default workspace ({{name}}). No reconnect needed — changes apply as soon as you save.",

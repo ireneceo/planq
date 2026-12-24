@@ -71,7 +71,7 @@ export function NoteSummaryActions({ api, onSaveDoc, savingDoc, docSaved, onView
           {isOwner && !(mode === 'brief' && s.summary_brief_stale) && (
             <Btn type="button" onClick={() => { api.setEditOpen(!api.editOpen); onReveal?.(); }} disabled={!!busy}
               aria-expanded={api.editOpen} data-testid="note-summary-edit">
-              {t('noteSummary.edit', 'AI로 수정')}
+              {t('noteSummary.edit', 'Cue 수정')}
             </Btn>
           )}
         </Buttons>
@@ -102,12 +102,12 @@ export function NoteSummaryBody({ api, sourceKind, extraError }: {
   };
 
   const changedText = !change ? '' : (change.op === 'revise_full' || change.op === 'revise_brief')
-    ? t('noteSummary.changedEdit', { request: change.instruction || '', defaultValue: 'AI로 고침: «{{request}}»' })
+    ? t('noteSummary.changedEdit', { request: change.instruction || '', defaultValue: 'Cue 가 고침: «{{request}}»' })
     : change.op === 'brief' ? t('noteSummary.changedBrief', '간략요약을 다시 만들었어요.')
       : t('noteSummary.changedRegen', '처음부터 다시 만들었어요.');
-  const workingText = busy === 'revise' ? t('noteSummary.revising', 'AI 가 요약을 고치는 중이에요…')
-    : busy === 'brief' ? t('noteSummary.briefWorking', 'AI 가 간략요약을 만드는 중이에요…')
-      : t('noteSummary.working', 'AI 가 요약을 만드는 중이에요… 긴 회의는 1분쯤 걸려요.');
+  const workingText = busy === 'revise' ? t('noteSummary.revising', 'Cue 가 요약을 고치는 중이에요…')
+    : busy === 'brief' ? t('noteSummary.briefWorking', 'Cue 가 간략요약을 만드는 중이에요…')
+      : t('noteSummary.working', 'Cue 가 요약을 만드는 중이에요… 긴 회의는 1분쯤 걸려요.');
   const error = api.error || extraError;
 
   return (
@@ -127,7 +127,7 @@ export function NoteSummaryBody({ api, sourceKind, extraError }: {
             busy={busy === 'revise'}
             disabled={!!busy && busy !== 'revise'}
             placeholder={t('noteSummary.editPh', '어떻게 고칠까요? (예: 할 일을 담당자별로 · 논의 내용은 빼고 · 금액은 1,500만 원이 맞아) · Enter') as string}
-            ariaLabel={t('noteSummary.editLabel', 'AI로 요약 수정') as string}
+            ariaLabel={t('noteSummary.editLabel', '요약 Cue 수정') as string}
             sendLabel={t('noteSummary.editSend', '수정하기') as string}
           />
           <Regen>
@@ -136,7 +136,7 @@ export function NoteSummaryBody({ api, sourceKind, extraError }: {
                 ? t('noteSummary.regenMemo', '본문에서 처음부터 다시 만들기')
                 : t('noteSummary.regenVoice', '녹취에서 처음부터 다시 만들기')}
             </LinkBtn>
-            <Hint>{t('noteSummary.regenHint', 'AI로 고친 내용은 사라져요. 되돌리기로 되살릴 수 있어요.')}</Hint>
+            <Hint>{t('noteSummary.regenHint', 'Cue 로 고친 내용은 사라져요. 되돌리기로 되살릴 수 있어요.')}</Hint>
           </Regen>
         </Edit>
       )}
@@ -160,9 +160,9 @@ export function NoteSummaryBody({ api, sourceKind, extraError }: {
         !busy && (
           <Empty>
             <EmptyText>{isOwner
-              ? t('noteSummary.emptyOwner', 'AI가 총정리와 간략요약을 함께 만듭니다.')
+              ? t('noteSummary.emptyOwner', 'Cue 가 총정리와 간략요약을 함께 만듭니다.')
               : t('noteSummary.emptyReader', '아직 요약이 없어요.')}</EmptyText>
-            {isOwner && <Primary type="button" onClick={api.generate} data-testid="note-summary-generate">{t('page.summary.generate', 'AI 요약 생성')}</Primary>}
+            {isOwner && <Primary type="button" onClick={api.generate} data-testid="note-summary-generate">{t('page.summary.generate', 'Cue 요약')}</Primary>}
           </Empty>
         )
       ) : mode === 'full' ? (

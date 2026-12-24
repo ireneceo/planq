@@ -127,9 +127,9 @@ const TasksTab: React.FC<{ businessId: number; range: RangePreset; onFilterChang
           </KpiHint>
         </KpiCard>
         <KpiCard>
-          <KpiLabel>{t('kpi.aiAccuracy', 'AI 정확도')}</KpiLabel>
+          <KpiLabel>{t('kpi.aiAccuracy', 'Cue 예측 정확도')}</KpiLabel>
           <KpiValueBig>{fmtPct(data.kpis.ai_accuracy_pct.value)}</KpiValueBig>
-          <KpiHint>{t('kpi.aiAccuracyHint', 'AI 추정 vs 실제')}</KpiHint>
+          <KpiHint>{t('kpi.aiAccuracyHint', 'Cue 예측 vs 실제')}</KpiHint>
         </KpiCard>
       </KpiGrid>
 
@@ -196,7 +196,7 @@ const TasksTab: React.FC<{ businessId: number; range: RangePreset; onFilterChang
         )}
       </ChartCard>
 
-      <SectionLabel style={{ marginTop: 24 }}>{t('chart.aiTrend.title', 'AI 정확도 추이 (월별 MAPE)')}</SectionLabel>
+      <SectionLabel style={{ marginTop: 24 }}>{t('chart.aiTrend.title', 'Cue 예측 정확도 추이 (월별 MAPE)')}</SectionLabel>
       <ChartCard>
         {data.ai_trend.length === 0 ? (
           <ChartEmpty>{t('chart.aiTrend.empty', '월별 데이터가 누적되면 표시됩니다')}</ChartEmpty>
@@ -212,7 +212,7 @@ const TasksTab: React.FC<{ businessId: number; range: RangePreset; onFilterChang
               <YAxis unit="%" tick={{ fontSize: '0.6875rem', fill: '#64748B' }} />
               <Tooltip />
               <Legend wrapperStyle={{ fontSize: '0.6875rem' }} />
-              <Line type="monotone" dataKey="ai_mape_pct" name={t('chart.aiTrend.aiLabel', 'AI MAPE') as string} stroke="#F43F5E" strokeWidth={2} dot={{ r: 3 }} />
+              <Line type="monotone" dataKey="ai_mape_pct" name={t('chart.aiTrend.aiLabel', 'Cue MAPE') as string} stroke="#F43F5E" strokeWidth={2} dot={{ r: 3 }} />
               <Line type="monotone" dataKey="user_mape_pct" name={t('chart.aiTrend.userLabel', '사용자 MAPE') as string} stroke="#14B8A6" strokeWidth={2} dot={{ r: 3 }} />
             </LineChart>
           </ResponsiveContainer>
@@ -228,7 +228,7 @@ const TasksTab: React.FC<{ businessId: number; range: RangePreset; onFilterChang
             { key: 'assignee', header: t('table.col.assignee', '담당') as string },
             { key: 'category', header: t('table.col.category', '카테고리') as string },
             { key: 'user_est', header: t('table.col.userEst', '예측(h)') as string },
-            { key: 'ai_est', header: t('table.col.aiEst', 'AI(h)') as string },
+            { key: 'ai_est', header: t('table.col.aiEst', 'Cue 예측(h)') as string },
             { key: 'actual', header: t('table.col.actual', '실제(h)') as string },
             { key: 'accuracy_pct', header: t('table.col.accuracy', '정확도') as string },
             { key: 'leadtime_days', header: t('table.col.leadtime', '리드타임') as string },
@@ -247,7 +247,7 @@ const TasksTab: React.FC<{ businessId: number; range: RangePreset; onFilterChang
                 <Th>{t('table.col.title', '업무')}</Th>
                 <Th>{t('table.col.assignee', '담당')}</Th>
                 <Th $num>{t('table.col.userEst', '예측(h)')}</Th>
-                <Th $num>{t('table.col.aiEst', 'AI(h)')}</Th>
+                <Th $num>{t('table.col.aiEst', 'Cue 예측(h)')}</Th>
                 <Th $num>{t('table.col.actual', '실제(h)')}</Th>
                 <Th $num>{t('table.col.accuracy', '정확도')}</Th>
                 <Th $num>{t('table.col.leadtime', '리드타임')}</Th>

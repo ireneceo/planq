@@ -224,7 +224,7 @@ const TasksTab: React.FC<Props> = ({ projectId, businessId, projectName, tasks, 
         <ToolbarRight>
           <AiActionButton
             onClick={() => setAiOpen(true)}
-            label={tp('ai.btnShort', 'AI')}
+            label={tp('ai.btnShort', 'Cue 업무 추가')}
             title={tp('ai.btnHint', '자연어 한 줄로 여러 업무 자동 생성') as string}
           />
           <TemplateBtn type="button" data-testid="project-tpl-open" onClick={() => setTplOpen(true)} title={tp('tpl.btnHint', '시스템 preset 또는 워크스페이스 템플릿에서 시작') as string}>
@@ -262,7 +262,7 @@ const TasksTab: React.FC<Props> = ({ projectId, businessId, projectName, tasks, 
               {tp('startEmpty.template', '템플릿 불러오기')}
             </TemplateBtn>
             <TemplateBtn type="button" data-testid="project-task-start-ai" onClick={() => setAiOpen(true)}>
-              {tp('startEmpty.ai', 'AI 로 업무 나누기')}
+              {tp('startEmpty.ai', 'Cue 업무 추가')}
             </TemplateBtn>
             <AddTaskBtn type="button" data-testid="project-task-start-add" onClick={() => setAdding('top')}>
               <CtaPlus /><span data-cta-label>{tp('addTask.addLabel', '업무 추가')}</span>

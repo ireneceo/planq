@@ -218,8 +218,8 @@ const BriefViewerPage = () => {
               <NextPrimary type="button" onClick={() => handleFollowUp('ai')}
                 disabled={!!followUpBusy}>
                 {followUpBusy === 'ai'
-                  ? t('brief.creatingAi', 'AI 작성 중...')
-                  : t('brief.nextAi', 'AI 로 작성')}
+                  ? t('brief.creatingAi', 'Cue 가 쓰는 중...')
+                  : t('brief.nextAi', 'Cue 초안')}
               </NextPrimary>
             </NextActions>
             {followUpError && <FollowUpError>{followUpError}</FollowUpError>}

@@ -7,6 +7,7 @@ import MenuHiddenPage from '../Common/MenuHiddenPage';
 import EditableNavSection, { type MoreRowProps } from './EditableNavSection';   // 사이드바 «메뉴 편집»(2026-10-16)
 import { useNavPrefsSave } from '../../hooks/useNavPrefsSave';
 import styled, { css } from 'styled-components';
+import CueStar from '../Common/CueStar';
 import ContentSkeleton from './ContentSkeleton';
 // ⑥ 멀티탭 chrome RR 탈피 — MainLayout 은 router-less zone 후보라 react-router 훅/Link 미사용.
 //   TabStore 소비로 전환(미러 모드에서 단일탭 동작 동일). Link → ChromeLink, useLocation/Navigate → chromeNav.
@@ -61,7 +62,7 @@ import PushPromptBanner from '../Common/PushPromptBanner';
 import { isNativeApp, isDesktopApp } from '../../services/native';
 import i18n from '../../i18n';
 import {
-  IconDashboard, IconTodo, IconTalk, TALK_BUBBLE_PATH, IconTask,
+  IconDashboard, IconTodo, IconTalk, IconTask,
   IconProject, IconCalendar, IconNote, IconFile, IconDownload, IconDocs,
   IconBill, IconMail, IconSale, IconInsights, IconGear, IconShield,
   IconBell, IconBuilding, IconReceipt, IconCreditCard, IconMembers, IconUsers,
@@ -300,7 +301,6 @@ const CueTrigger = styled.button`
   &:focus-visible { outline: 2px solid rgba(253,164,175,0.5); outline-offset: -2px; }
   ${mediaTablet} { padding: 6px 14px; min-height: 40px; font-size: 0.875rem; }
 `;
-const CueIconSvg = styled.svg` width: 17px; height: 17px; flex-shrink: 0; `;
 const CueLabel = styled.span` line-height: 1; `;
 
 const SearchIconSvg = styled.svg`
@@ -1344,9 +1344,7 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children, tabMode: tabModeProp 
               title={t('nav.askCue', 'Cue') as string}
               aria-label={t('nav.askCue', 'Cue') as string}
             >
-              <CueIconSvg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d={TALK_BUBBLE_PATH} />
-              </CueIconSvg>
+              <CueStar size={16} />
               <CueLabel>{t('nav.cue', 'Cue')}</CueLabel>
             </CueTrigger>
             </>)}
@@ -2022,7 +2020,7 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children, tabMode: tabModeProp 
                           to="/business/settings/cue"
                           $active={location.pathname.includes('/cue')}
                         >
-                          <IconInsights /> {t('nav.cue', 'Cue')}
+                          <CueStar size={16} /> {t('nav.cue', 'Cue')}
                         </AccordionItem>
                       )}
 
@@ -2446,7 +2444,7 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children, tabMode: tabModeProp 
                 to="/business/settings/cue"
                 $active={location.pathname.includes('/cue')}
               >
-                <IconInsights /> {t('nav.cue', 'Cue')}
+                <CueStar size={16} /> {t('nav.cue', 'Cue')}
               </SecondaryNavItem>
             )}
 

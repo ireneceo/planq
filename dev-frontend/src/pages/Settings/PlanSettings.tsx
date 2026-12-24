@@ -749,7 +749,7 @@ const PlanSettings: React.FC<Props> = ({ businessId }) => {
           })}
         </PlanGrid>
         {trialSwitchErr && <TrialSwitchErr role="alert" data-testid="plan-trial-switch-error">{trialSwitchErr}</TrialSwitchErr>}
-        {canTrialSwitch && <TrialSwitchNote>{t('trialSwitch.note', '체험 중에는 결제 없이 플랜을 바꿔 써 볼 수 있어요. 체험 종료일은 바뀌지 않고, 체험 중 AI 실행·녹음 한도는 플랜과 관계없이 같아요.')}</TrialSwitchNote>}
+        {canTrialSwitch && <TrialSwitchNote>{t('trialSwitch.note', '체험 중에는 결제 없이 플랜을 바꿔 써 볼 수 있어요. 체험 종료일은 바뀌지 않고, 체험 중 AI 실행·녹음 한도는 혼자 체험 월 150회·60분, 팀 체험 월 300회·300분이에요.')}</TrialSwitchNote>}
       </Section>
       )}
 

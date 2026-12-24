@@ -16,7 +16,8 @@ import { useTranslation } from 'react-i18next';
 import ChromeLink from '../Tab/ChromeLink';
 import RecordingPill from '../QNote/RecordingPill';
 import { mediaTablet } from '../../theme/breakpoints';
-import { IconHamburger, IconTalkRound, IconMailRound, TALK_BUBBLE_PATH } from './navIcons';
+import { IconHamburger, IconTalkRound, IconMailRound } from './navIcons';
+import CueStar from '../Common/CueStar';
 
 interface Props {
   tabMode: boolean;
@@ -45,10 +46,7 @@ export default function MobileTopBar({ tabMode, onMenu, showCue, onCue, recordin
         {showCue && (
           <CueButton type="button" onClick={onCue} data-testid="topbar-cue"
             title={t('nav.askCue', 'Cue') as string} aria-label={t('nav.askCue', 'Cue') as string}>
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2"
-              strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d={TALK_BUBBLE_PATH} />
-            </svg>
+            <CueStar size={18} />
             <CueText>{t('nav.cue', 'Cue')}</CueText>
           </CueButton>
         )}

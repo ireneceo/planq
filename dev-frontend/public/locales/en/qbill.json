@@ -740,9 +740,9 @@
     },
     "ownerOnlyIssue": "Only the workspace owner can issue. Save it as a draft and the owner can review and issue it.",
     "ai": {
-      "open": "AI draft",
-      "title": "Draft invoice with AI",
-      "intro": "Give a client and materials, and AI fills in items, amounts and a title in the invoice form. Nothing is saved or sent — review and issue it yourself.",
+      "open": "Fill with Cue",
+      "title": "Fill the invoice with Cue",
+      "intro": "Give a client and materials, and Cue fills in items, amounts and a title in the invoice form. Nothing is saved or sent — review and issue it yourself.",
       "hint": "Client (rough is fine)",
       "hintPh": "e.g. Brand Partners, Acme Inc., business no. or email",
       "client": "Existing or consultation client",
@@ -752,7 +752,7 @@
       "textPh": "e.g. Website renewal 3,300,000 KRW excl. VAT, maintenance 300,000/month x 3",
       "attach": "Link documents or files (up to {{max}} each)",
       "attachHelp": "Reads quote/contract documents and PDF, Word, Excel and text files. Newly uploaded files stay in My files. Photos and scans are not read (use «Fill from business registration» for that).",
-      "run": "Extract with AI",
+      "run": "Fill with Cue",
       "rerun": "Extract again",
       "running": "Reading…",
       "apply": "Fill the invoice form",
@@ -789,7 +789,7 @@
         "material_truncated": "Materials were long; only the beginning was read.",
         "tax_exempt": "The materials say tax-exempt / no tax. The tax rate was not changed.",
         "from_consults": "Extracted from consultation notes — the same deal noted several times may be duplicated, so check the items and amounts.",
-        "tax_inclusive": "AI read the amounts as «VAT included» — the tax basis was not changed; after filling, follow the note in the invoice form and compare with the quote total."
+        "tax_inclusive": "Cue read the amounts as «VAT included» — the tax basis was not changed; after filling, follow the note in the invoice form and compare with the quote total."
       },
       "kind": {
         "post": "document",
@@ -807,13 +807,13 @@
         "tooMany": "You can link up to {{max}} {{max, plural(one: document; other: documents)}} and {{max}} {{max, plural(one: file; other: files)}}.",
         "no_readable_material": "Nothing readable — paste some text or add other materials.",
         "usage_limit": "This month's Cue usage limit has been reached.",
-        "ai_unavailable": "AI is not responding right now. Please try again shortly.",
-        "ai_unparsable": "Could not read the AI result. Please try again.",
+        "ai_unavailable": "Cue is not responding right now. Please try again shortly.",
+        "ai_unparsable": "Could not read Cue's result. Please try again.",
         "text_too_long": "The pasted text is too long (8,000 characters max).",
         "too_many_materials": "You can link up to 3 documents and 3 files.",
         "no_material": "Add a client or at least one material.",
-        "generic": "AI draft failed. Please try again shortly.",
-        "rate": "AI draft was used too often (3 per minute, 30 per day). Please try again shortly."
+        "generic": "Cue couldn't fill it in. Please try again shortly.",
+        "rate": "Fill with Cue was used too often (3 per minute, 30 per day). Please try again shortly."
       },
       "applyHelp": "You can edit everything in the form after filling. You'll be asked first if fields you already filled would change.",
       "field": {
@@ -823,16 +823,16 @@
         "tax": "tax basis",
         "notes": "notes"
       },
-      "banner": "Filled by AI: {{fields}} — review and edit.",
+      "banner": "Filled by Cue: {{fields}} — review and edit.",
       "bannerNoPrice": "Items without an amount (unit price 0): {{items}}",
       "bannerMixed": "Items with a different VAT basis: {{items}}",
       "zeroTax": "Set this invoice to 0%",
       "confirmTitle": "Replace what you've entered?",
-      "confirmMsg": "Fields the AI result will change: {{fields}}",
+      "confirmMsg": "Fields that Cue will change: {{fields}}",
       "confirmOk": "Replace",
       "taxCheck": {
-        "nowExclusive": "AI read the amounts as «VAT included». The current tax basis is «VAT excluded» — if the quote total equals the sum of the items, press the button (if the total is items + VAT, leave it).",
-        "nowInclusive": "AI read the amounts as «VAT included». The current tax basis is «VAT included» — if the quote total is larger than the sum of the items (items + VAT), press the button.",
+        "nowExclusive": "Cue read the amounts as «VAT included». The current tax basis is «VAT excluded» — if the quote total equals the sum of the items, press the button (if the total is items + VAT, leave it).",
+        "nowInclusive": "Cue read the amounts as «VAT included». The current tax basis is «VAT included» — if the quote total is larger than the sum of the items (items + VAT), press the button.",
         "toInclusive": "Amounts include VAT",
         "toExclusive": "Amounts exclude VAT"
       }

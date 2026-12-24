@@ -272,7 +272,7 @@ export function useCueChat(opts: Options) {
       }
       const j = await res.json();
       if (!res.ok || !j.success) {
-        throw new Error((translateError?.(j.message) || j.message || 'Q helper error') as string);
+        throw new Error((translateError?.(j.message) || j.message || 'Cue error') as string);
       }
       finishTurn(j.data);
     } catch (e) {

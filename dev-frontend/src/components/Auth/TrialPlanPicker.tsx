@@ -67,7 +67,7 @@ const TrialPlanPicker: React.FC<Props> = ({ value, onChange, disabled, compact }
       </Options>
       {/* 2026-11-25 — 혼자 14일(끝나면 무료로 계속) · 팀 30일. 서버 config/plans TRIAL_DAYS_BY_PLAN·TRIAL_COST_CAPS_BY_PLAN 과 같은 숫자 */}
       <Note data-testid="trial-plan-note">{value === 'starter'
-        ? t('trialPlan.noteSolo', '14일 체험 · 체험이 끝나도 잠기지 않고 무료로 계속 써요 · 체험 중 AI 실행 월 50회 · 녹음 60분')
+        ? t('trialPlan.noteSolo', '14일 체험 · 체험이 끝나도 잠기지 않고 무료로 계속 써요 · 체험 중 AI 실행 월 150회 · 녹음 60분')
         : t('trialPlan.noteTeam', '30일 팀 체험 · 체험 중 AI 실행 300회 · 녹음 5시간 · 끝나면 결제하거나 무료로 계속 써요')}</Note>
     </Wrap>
   );

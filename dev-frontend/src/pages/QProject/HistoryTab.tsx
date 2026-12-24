@@ -416,7 +416,7 @@ export default function HistoryTab({ projectId }: Props) {
                   )}
                   <Row2>
                     <span>{formatDayTime(e.at, { year: 'always' })}</span>
-                    {e.actor_name && <><Sep>·</Sep><span>{e.actor_is_ai ? e.actor_name : <PersonName userId={e.actor_user_id} name={e.actor_name} />}{e.actor_is_ai ? ' (AI)' : ''}</span></>}
+                    {e.actor_name && <><Sep>·</Sep><span>{e.actor_is_ai ? e.actor_name : <PersonName userId={e.actor_user_id} name={e.actor_name} />}</span></>}
                     {!e.actor_name && e.counterpart_name && <><Sep>·</Sep><span>{e.counterpart_name}</span></>}
                     {e.source === 'manual' && e.entity_id && canEditManual(e) && manualEdit?.eventId !== e.id && (
                       <ManualEditBtn type="button" data-testid={`history-manual-edit-open-${e.entity_id}`}

@@ -4,7 +4,7 @@
     "title": "Cue",
     "subtitle": "내 PC 에서 맡긴 일",
     "empty": "아직 맡긴 일이 없어요",
-    "emptyHint": "업무 목록에서 [Cue에게 맡기기] 를 누르면 여기에 나와요",
+    "emptyHint": "업무 목록에서 [Cue 에게 맡기기] 를 누르면 여기에 나와요",
     "noDevice": "연결된 PC 가 없어요 — 프로필 «연결된 AI 앱» 에서 Cue 연결을 먼저 하세요",
     "noDeviceLink": "연결된 AI 앱 열기",
     "device": "{{label}} · 클라우드",
@@ -12,7 +12,7 @@
     "lastSeen": "마지막 연결 {{when}}",
     "neverSeen": "아직 연결된 적 없음",
     "waitTrigger": "대기 중 — AI 앱에서 ‘대기열 처리해’ 라고 말하면 시작해요",
-    "inputPlaceholder": "Cue에게 말하기",
+    "inputPlaceholder": "Cue 에게 말하기",
     "send": "보내기",
     "older": "이전 기록 더 보기",
     "loadError": "불러오지 못했어요",
@@ -233,8 +233,8 @@
     "thisPc": "이 PC"
   },
   "delegate": {
-    "menu": "Cue에게 맡기기",
-    "title": "Cue에게 맡기기",
+    "menu": "Cue 에게 맡기기",
+    "title": "Cue 에게 맡기기",
     "template": "무엇을 할까요",
     "tpl": {
       "do_task": "이 업무 처리하기",
@@ -258,7 +258,7 @@
   "candidate": {
     "badge": "Cue · 내 PC — {{name}}",
     "opinion": "의견",
-    "delegate": "Cue에게 맡기기",
+    "delegate": "Cue 에게 맡기기",
     "taskOnly": "업무로만 만들기",
     "ignore": "무시",
     "delegated": "맡겼어요",
@@ -290,7 +290,7 @@
     "line": "{{count}}건 맡기면 약 {{hours}}시간",
     "unknown": " + 예상 시간 없는 {{n}}건",
     "review": "한 번에 검토",
-    "modalTitle": "Cue에게 한 번에 맡기기",
+    "modalTitle": "Cue 에게 한 번에 맡기기",
     "modalHint": "고른 업무를 차례로 처리해요 (한 번에 최대 {{max}}건)",
     "selectAll": "모두 고르기",
     "submit": "{{count}}건 맡기기",

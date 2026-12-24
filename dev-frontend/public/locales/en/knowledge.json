@@ -14,7 +14,7 @@
     "fromFileResult": "{{ok}} added, {{skip}} skipped",
     "exportCsv": "CSV Download",
     "csvUpload": "CSV Upload",
-    "aiIngest": "Add with AI",
+    "aiIngest": "Add with Cue",
     "loading": "Loading…",
     "filters": "Filters",
     "allScopes": "All scopes",
@@ -22,11 +22,11 @@
     "allClients": "All clients",
     "tagFilter": "Tag",
     "clearTag": "Clear tag filter",
-    "aiIngestHint": "AI organizes pasted content or a text file into topics and adds them",
+    "aiIngestHint": "Cue organizes pasted content or a text file into topics and adds them",
     "csvMenu": "CSV import/export"
   },
   "help": {
-    "body": "Q info is your workspace information DB — information the team keeps reusing, stored item by item.\n\n• What: accounts and logins, vendors and contacts, price lists, policies and procedures, checklists and required documents, FAQs\n• How: a title plus named fields (URL, email, secret fields…) so items line up like a table · import and export with CSV · secret fields stay masked\n• Who sees it: only me / workspace / a project / a client (your team and that client — clients read it under Home › Info, secret fields hidden · Cue may use it when answering that client)\n• Cue and AI replies use what is here as their source\n\nDocuments to read (contracts, reports, minutes) go in Q docs, meeting recordings and personal memos in Q note, original files in Q file.",
+    "body": "Q info is your workspace information DB — information the team keeps reusing, stored item by item.\n\n• What: accounts and logins, vendors and contacts, price lists, policies and procedures, checklists and required documents, FAQs\n• How: a title plus named fields (URL, email, secret fields…) so items line up like a table · import and export with CSV · secret fields stay masked\n• Who sees it: only me / workspace / a project / a client (your team and that client — clients read it under Home › Info, secret fields hidden · Cue may use it when answering that client)\n• Cue and Cue replies use what is here as their source\n\nDocuments to read (contracts, reports, minutes) go in Q docs, meeting recordings and personal memos in Q note, original files in Q file.",
     "cuePrefill": "Tell me how categories and scopes in Q info affect Cue's answers"
   },
   "cat": {
@@ -261,26 +261,26 @@
     "titleFromPost": "Send to Q info — {{title}}",
     "titleFromPostPlain": "Send to Q info",
     "hintFromPost": "Split this document into Q info entries. Pulling out each entry’s title, category and values (price, contact, deadline) makes them findable later. Uses only what the original says — nothing is invented.",
-    "analyze": "Start AI analysis",
+    "analyze": "Split",
     "analyzing": "Analyzing...",
     "back": "Back",
     "bodyPh": "Body",
     "errAllExcluded": "Nothing to save.",
     "errEmpty": "Nothing was extracted. Please check the input.",
     "exclude": "Exclude",
-    "hint": "Paste free text such as meeting notes, manuals or emails and AI splits it by topic and extracts categories and tags. It only uses the original text — it adds no new information.",
+    "hint": "Paste free text such as meeting notes, manuals or emails and Cue splits it by topic and extracts categories and tags. It only uses the original text — it adds no new information.",
     "include": "Restore",
     "lang": "Source language",
     "langEn": "English",
     "langKo": "Korean",
-    "reviewHint": "Items extracted by AI. Edit or exclude, then save them all.",
+    "reviewHint": "Items extracted by Cue. Edit or exclude, then save them all.",
     "saveAll": "Save all",
     "saving": "Saving...",
     "skipReview": "Save immediately without review (faster)",
     "tagsPh": "Tags (comma separated)",
     "text": "Content",
     "textPh": "Paste text here. Multiple topics are split automatically.",
-    "title": "Add automatically with AI",
+    "title": "Add with Cue",
     "titlePh": "Title",
     "translate": "Auto translate",
     "translateOff": "No translation",
@@ -299,8 +299,8 @@
     "retry": "Try again"
   },
   "button": {
-    "aiAdd": "Add with AI",
-    "aiAddHint": "AI organizes pasted content or text files by topic and adds them"
+    "aiAdd": "Add with Cue",
+    "aiAddHint": "Cue organizes pasted content or text files by topic and adds them"
   },
   "confirm": {
     "delete": "Delete",

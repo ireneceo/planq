@@ -74,10 +74,10 @@
       "noRange": "No messages in this period.",
       "none": "No tasks found in this chat.",
       "truncated": "{{n}} older messages were not checked this time. Press again to continue.",
-      "unread": "{{n}} messages weren't checked because the AI didn't respond. Press again to continue from there."
+      "unread": "{{n}} messages weren't checked because Cue didn't respond. Press again to continue from there."
     },
     "err": {
-      "quota": "This month's AI usage limit is used up.",
+      "quota": "This month's Cue usage limit is used up.",
       "tooMany": "Please try again in a moment.",
       "busy": "Already searching this file. Try again when it finishes.",
       "generic": "Couldn't find tasks. Please try again."

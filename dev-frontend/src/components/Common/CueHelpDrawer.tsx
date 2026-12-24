@@ -629,8 +629,8 @@ const CueHelpDrawer: React.FC<{
           type="button"
           data-testid="qhelper-fab"
           onClick={() => { setMode(guestView ? 'qhelper' : 'workspace'); setOpen(true); }}
-          aria-label={t('qhelper.openFloating', 'Q helper — 사용 안내 + 피드백') as string}
-          title={t('qhelper.openFloating', 'Q helper — 사용 안내 + 피드백') as string}
+          aria-label={t('qhelper.openFloating', 'Cue — 사용 안내 + 피드백') as string}
+          title={t('qhelper.openFloating', 'Cue — 사용 안내 + 피드백') as string}
         >
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
@@ -642,7 +642,7 @@ const CueHelpDrawer: React.FC<{
           배경 딤은 두지 않는다 — 랜딩을 가리지 않고 옆에 뜨는 느낌(#188). 바깥 클릭은 닫기. */}
       {!standalone && !publicSurface && <Backdrop onClick={() => setOpen(false)} />}
       {!standalone && publicSurface && <PopoverBackdrop onClick={() => setOpen(false)} />}
-      <Drawer ref={drawerRef} data-testid="qhelper-drawer" $standalone={standalone} $popover={!standalone && publicSurface} role="dialog" aria-label={t('qhelper.title', 'Q helper') as string}>
+      <Drawer ref={drawerRef} data-testid="qhelper-drawer" $standalone={standalone} $popover={!standalone && publicSurface} role="dialog" aria-label={t('qhelper.title', 'Cue') as string}>
         <Header $safeTop={standalone}>
           <HeaderTitle>
             {/* N+93 — 타이틀은 탭과 무관하게 항상 'Q helper' 고정 (Irene). Sparkle 도 항상 민트. */}
@@ -650,7 +650,7 @@ const CueHelpDrawer: React.FC<{
               <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.4 7.4H22l-6.2 4.5 2.4 7.4L12 16.8 5.8 21.3l2.4-7.4L2 9.4h7.6L12 2z"/></svg>
             </Sparkle>
             <span>
-              {guestView ? t('qhelper.guestTitle', 'PlanQ 안내') : t('qhelper.title', 'Q helper')}
+              {guestView ? t('qhelper.guestTitle', 'PlanQ 안내') : t('qhelper.title', 'Cue')}
             </span>
           </HeaderTitle>
           <HeaderActions>

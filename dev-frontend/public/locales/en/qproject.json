@@ -113,8 +113,8 @@
     "more": "+ Show more ({{n}})"
   },
   "ai": {
-    "btnShort": "AI",
-    "btnHint": "Describe in one line — AI breaks it into tasks",
+    "btnShort": "Add tasks with Cue",
+    "btnHint": "Describe in one line — Cue breaks it into tasks",
     "untitledDoc": "Document"
   },
   "tpl": {
@@ -756,7 +756,7 @@
       "ok": "Cue reads this file",
       "unsupported_type": "Cue cannot read this format",
       "unsupported_office": "Not readable — save as .docx / .xlsx / .pptx and Cue will read it",
-      "restricted": "Not sent to AI because the security level is not General",
+      "restricted": "Cue does not read it because the security level is not General",
       "personal": "Personal files are not indexed",
       "too_large": "Larger than 8MB — not indexed",
       "empty_text": "No readable text found",
@@ -808,12 +808,12 @@
     "layer2": "Strategy (How)",
     "layer3": "Execution · Tracking",
     "ai": {
-      "draftBtn": "Fill draft with AI",
-      "hint": "AI drafts your empty strategy, metrics, and workstreams. You can edit anytime.",
-      "autoBadge": "AI-generated",
-      "nothingToFill": "Already filled — AI only fills empty items.",
+      "draftBtn": "Fill with Cue",
+      "hint": "Cue drafts your empty strategy, metrics, and workstreams. You can edit anytime.",
+      "autoBadge": "Filled by Cue",
+      "nothingToFill": "Already filled — Cue only fills empty items.",
       "insufficient": "Not enough to work from. Please fill in the project description and try again.",
-      "unavailable": "AI is temporarily unavailable. Please try again shortly.",
+      "unavailable": "Cue is temporarily unavailable. Please try again shortly.",
       "failed": "Draft generation failed. Please try again shortly."
     },
     "context": {
@@ -1129,6 +1129,6 @@
     "title": "Plan the work for this project",
     "desc": "Load a template for work you do often, then split it into tasks with owners.",
     "template": "Load a template",
-    "ai": "Split into tasks with AI"
+    "ai": "Add tasks with Cue"
   }
 }

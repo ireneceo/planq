@@ -28,7 +28,7 @@ import VisibilityChip from '../../components/Common/VisibilityChip';
 import FocusBlock, { useFocusBlock, FocusBlockToggle } from '../../components/Common/FocusBlock';
 import { DetailMetaLeft, DetailMetaRight } from '../../components/Layout/PanelHeader';
 import {
-  Wrap, AiPanelSection, PanelClose, SummaryIcon, MemoSummaryTop, MemoSummaryTitle, MemoTaskQuickAdd, MemoTaskList, MemoSummaryActions, MemoSummaryHint, MemoSummaryError, Header, MetaBand, TitleArea, Title, Status, Dot, HeaderActions, IconBtn, Body, EditorLoading, ConfirmBackdrop, ConfirmDialog, ConfirmTitle, ConfirmDesc, ConfirmActions, SecondaryBtn, DangerBtn,
+  Wrap, AiPanelSection, PanelClose, MemoSummaryTop, MemoSummaryTitle, MemoTaskQuickAdd, MemoTaskList, MemoSummaryActions, MemoSummaryHint, MemoSummaryError, Header, MetaBand, TitleArea, Title, Status, Dot, HeaderActions, IconBtn, Body, EditorLoading, ConfirmBackdrop, ConfirmDialog, ConfirmTitle, ConfirmDesc, ConfirmActions, SecondaryBtn, DangerBtn,
   type SaveState,
 } from './MemoView.styles';
 import { DetailHeadBar, DetailHeadMain, DetailHeadTitle, DetailHeadMeta, DetailHeadActions, fitHeadActions, useElementWidth } from '../../components/Layout/DetailHead';
@@ -137,7 +137,7 @@ const MemoView: React.FC<Props> = ({ session, businessId, prefillProjectId, pref
     emptyMsg: t('aiRequest.errEmptyMemo', '메모에 내용이 없어요. 먼저 내용을 적어 주세요.') as string,
     failMsg: t('page.tasks.extractFailed') as string,
     noneMsg: t('extract.none', '추출할 업무를 찾지 못했어요.') as string,
-    unavailableMsg: t('extract.aiUnavailable', 'AI 서비스를 잠시 사용할 수 없어요. 잠시 후 다시 시도해 주세요.') as string,
+    unavailableMsg: t('extract.aiUnavailable', 'Cue 를 잠시 사용할 수 없어요. 잠시 후 다시 시도해 주세요.') as string,
     limitMsg: t('extract.limit', 'Cue 사용 한도를 다 써서 업무를 뽑지 못했어요.') as string,
   });
 
@@ -189,7 +189,7 @@ const MemoView: React.FC<Props> = ({ session, businessId, prefillProjectId, pref
     setSavingAiDoc(true);
     setSummaryError(null);
     try {
-      const docTitle = t('aiRequest.docTitle', 'AI 요청 결과') as string;
+      const docTitle = t('aiRequest.docTitle', 'Cue 초안') as string;
       await saveSummaryAsDoc({
         businessId,
         title: `${session.title || 'Q Note'} — ${docTitle}`,
@@ -320,7 +320,7 @@ const MemoView: React.FC<Props> = ({ session, businessId, prefillProjectId, pref
   };
   const memoLead: OverflowItem[] = !sessionId ? [] : [
     ...(!memoShows('summary') ? [{ key: 'ai-summary', testId: 'memo-ai-summary-menu', checked: aiPanel === 'summary',
-      label: t('memoAi.summary', 'AI 요약') as string, onClick: toggleSummary }] : []),
+      label: t('memoAi.summary', 'Cue 요약') as string, onClick: toggleSummary }] : []),
     ...(!memoShows('tasks') ? [{ key: 'ai-tasks', testId: 'memo-ai-tasks-menu', checked: aiPanel === 'tasks',
       label: `${t('page.tasks.title', '업무') as string}${noteTasks.candidates.length ? ` (${noteTasks.candidates.length})` : ''}`,
       onClick: () => setAiPanel((v) => (v === 'tasks' ? null : 'tasks')) }] : []),
@@ -362,9 +362,8 @@ const MemoView: React.FC<Props> = ({ session, businessId, prefillProjectId, pref
               pressed={aiPanel === 'summary'}
               loading={summarizing}
               onClick={toggleSummary}
-              label={summarizing ? (t('page.summary.generating', '생성 중...') as string) : (t('memoAi.summary', 'AI 요약') as string)}
-              title={t('noteSummary.emptyOwner', 'AI가 총정리와 간략요약을 함께 만듭니다.') as string}
-              icon={SummaryIcon}
+              label={summarizing ? (t('page.summary.generating', '생성 중...') as string) : (t('memoAi.summary', 'Cue 요약') as string)}
+              title={t('noteSummary.emptyOwner', 'Cue 가 총정리와 간략요약을 함께 만듭니다.') as string}
             />
             </>)}
             {sessionId && memoShows('tasks') && (<>
@@ -374,7 +373,7 @@ const MemoView: React.FC<Props> = ({ session, businessId, prefillProjectId, pref
               onClick={() => setAiPanel((v) => (v === 'tasks' ? null : 'tasks'))}
               label={t('page.tasks.title', '업무') as string}
               count={noteTasks.candidates.length}
-              title={t('memoAi.tasksHint', 'AI 업무 추출 · Cue 에게 업무 추가') as string}
+              title={t('memoAi.tasksHint', '업무 추출 · Cue 에게 업무 추가') as string}
             />
             </>)}
             <FocusBlockToggle on={memoFocus.on} onToggle={memoFocus.toggle} testId="memo-focus-toggle" />
@@ -537,7 +536,7 @@ const MemoView: React.FC<Props> = ({ session, businessId, prefillProjectId, pref
                     onClick={noteTasks.extract}
                     loading={noteTasks.extracting}
                     label={noteTasks.extracting ? (t('page.tasks.extracting', '추출 중...') as string) : (t('page.tasks.extract', '업무 추출') as string)}
-                    title={t('page.tasks.emptyHint', '회의에서 실행할 업무를 AI가 찾아 후보로 제안합니다.') as string}
+                    title={t('page.tasks.emptyHint', '회의에서 실행할 업무를 Cue 가 찾아 후보로 제안합니다.') as string}
                   />
                   <PanelClose type="button" onClick={() => setAiPanel(null)}
                     title={t('memoPopup.close') as string} aria-label={t('memoPopup.close') as string}>
@@ -562,12 +561,12 @@ const MemoView: React.FC<Props> = ({ session, businessId, prefillProjectId, pref
                   })}
                 </MemoTaskList>
               ) : (
-                !noteTasks.extracting && !noteTasks.notice && !noteTasks.error && <MemoSummaryHint>{t('page.tasks.emptyHint', '회의에서 실행할 업무를 AI가 찾아 후보로 제안합니다.')}</MemoSummaryHint>
+                !noteTasks.extracting && !noteTasks.notice && !noteTasks.error && <MemoSummaryHint>{t('page.tasks.emptyHint', '회의에서 실행할 업무를 Cue 가 찾아 후보로 제안합니다.')}</MemoSummaryHint>
               )}
               {/* 2026-10-15 — 음성 노트와 같은 «못 찾으면 한 줄로 Cue 에게» (메일 작업대 «한 줄 업무 등록» 과 같은 CueTaskBar) */}
               {businessId && (
                 <MemoTaskQuickAdd data-testid="qnote-task-quickadd">
-                  <MemoSummaryHint>{t('page.tasks.quickAdd', 'AI 가 못 찾은 업무는 Cue 에게 한 줄로 말해 바로 추가하세요.')}</MemoSummaryHint>
+                  <MemoSummaryHint>{t('page.tasks.quickAdd', '빠진 업무는 Cue 에게 한 줄로 말해 바로 추가하세요.')}</MemoSummaryHint>
                   <CueTaskBar businessId={Number(businessId)} members={noteTasks.members}
                     projectId={session?.project_id ?? null} compact />
                 </MemoTaskQuickAdd>

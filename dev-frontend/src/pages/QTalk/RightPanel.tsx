@@ -276,7 +276,7 @@ const RightPanel: React.FC<Props> = ({
                 label={extracting
                   ? (t('chat.input.extracting', '추출 중...') as string)
                   : (t('chat.input.extractNow', '업무 추출') as string)}
-                title={t('chat.input.extractHint', 'AI 가 이 대화에서 할 일 후보를 뽑아냅니다') as string}
+                title={t('chat.input.extractHint', 'Cue 가 이 대화에서 할 일 후보를 뽑아냅니다') as string}
               />
             ) : null}
           >
@@ -300,7 +300,7 @@ const RightPanel: React.FC<Props> = ({
               </AutoRow>
             )}
             {candidates.length === 0 ? (
-              <WorkbenchEmptyRow>{t('right.candidates.empty', 'AI 가 대화에서 할 일을 찾으면 여기에 나타납니다.') as string}</WorkbenchEmptyRow>
+              <WorkbenchEmptyRow>{t('right.candidates.empty', 'Cue 가 대화에서 할 일을 찾으면 여기에 나타납니다.') as string}</WorkbenchEmptyRow>
             ) : (
               <>
                 {onMergedCandidates && (

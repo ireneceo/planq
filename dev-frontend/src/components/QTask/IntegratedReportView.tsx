@@ -2,6 +2,7 @@
 //   KpiGrid 전사 집계 + 전사요약 + 단위별 카드(헤더 + ReportContent 펼침). 접기 X. 웹페이지 구성.
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import styled from 'styled-components';
+import AiAssistButton from '../Common/AiAssistButton';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import ActionButton from '../Common/ActionButton';
@@ -154,16 +155,9 @@ const IntegratedReportView: React.FC<Props> = ({ businessId, canManage, periodTy
       <SecRow>
         <SectionLabel>{t('weeklyReview.integrated.execSummary', { defaultValue: '전사 요약' })}</SectionLabel>
         {canManage && !igConfirmed && (
-          <GenBtn
-            type="button"
-            onClick={doGenerate}
-            disabled={genBusy}
-            title={t('weeklyReview.unit.genScrTitle', { defaultValue: '보고 데이터로 상황·문제·해결(SCR) 구조 요약을 자동 작성합니다' }) as string}
-          >
-            {genBusy
-              ? t('weeklyReview.unit.genScrLoading', { defaultValue: 'AI 작성 중…' })
-              : t('weeklyReview.unit.genScr', { defaultValue: '✨ AI 요약 생성 (SCR)' })}
-          </GenBtn>
+          <GenSlot><AiAssistButton onClick={doGenerate} loading={genBusy} testId="report-cue-summary"
+              title={t('weeklyReview.unit.genScrTitle', { defaultValue: '보고 데이터로 상황·문제·해결(SCR) 구조 요약을 자동 작성합니다' }) as string}
+              label={(genBusy ? t('weeklyReview.unit.genScrLoading', { defaultValue: 'Cue 가 쓰는 중…' }) : t('weeklyReview.unit.genScr', { defaultValue: 'Cue 요약' })) as string} /></GenSlot>
         )}
       </SecRow>
       <ChartCard>
@@ -234,7 +228,7 @@ const ShareMsg = styled.span`font-size:0.75rem;font-weight:700;color:#0F766E;bac
 const PendChip = styled.span`font-size:0.75rem;font-weight:700;color:#A16207;background:#FEF9C3;border-radius:999px;padding:4px 12px;`;
 
 const SecRow = styled.div`display:flex;align-items:center;gap:8px;margin-bottom:8px;h2{margin:0;}`;
-const GenBtn = styled.button`margin-left:auto;font-size:0.75rem;font-weight:600;color:#0F766E;background:#F0FDFA;border:1px solid #99F6E4;border-radius:8px;padding:5px 10px;cursor:pointer;transition:background .15s,border-color .15s;&:hover:not(:disabled){background:#CCFBF1;border-color:#5EEAD4;}&:disabled{opacity:.6;cursor:default;}`;
+const GenSlot = styled.span`margin-left:auto;`;
 const ExecArea = styled.textarea`width:100%;min-height:84px;resize:vertical;border:1px solid #E2E8F0;border-radius:10px;padding:12px 14px;font-size:0.875rem;line-height:1.7;color:#334155;font-family:inherit;&:focus{outline:none;border-color:#14B8A6;box-shadow:0 0 0 3px rgba(20,184,166,.15);}&::placeholder{color:#94A3B8;}`;
 const ExecRead = styled.p`font-size:0.875rem;line-height:1.75;color:#334155;white-space:pre-wrap;margin:0;`;
 const ExecMuted = styled.p`font-size:0.8125rem;color:#94A3B8;margin:0;`;

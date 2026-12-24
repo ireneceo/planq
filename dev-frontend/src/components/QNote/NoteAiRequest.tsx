@@ -131,7 +131,7 @@ export default function NoteAiRequest({
   return (
     <Wrap data-testid="qnote-ai-request">
       <Head>
-        <Title>{t('aiRequest.title', 'AI 추가 요청')}</Title>
+        <Title>{t('aiRequest.title', 'Cue 초안')}</Title>
         {hasResult && (
           <Actions>
             <Btn type="button" onClick={copy} data-testid="qnote-ai-request-copy">
@@ -165,9 +165,9 @@ export default function NoteAiRequest({
         busy={busy}
         placeholder={(hasResult
           ? t('aiRequest.refinePh', '결과를 어떻게 고칠까요? (예: 더 짧게 · 더 정중하게 · 가격 강조) · Enter')
-          : t('aiRequest.newPh', '요약 말고 다른 모양이 필요하면 AI 에게 요청하세요 (예: 고객에게 보낼 메일로) · Enter')) as string}
-        ariaLabel={t('aiRequest.label', 'AI 추가 요청') as string}
-        sendLabel={(hasResult ? t('aiRequest.refine', 'AI 로 다듬기') : t('aiRequest.send', 'AI 로 만들기')) as string}
+          : t('aiRequest.newPh', '요약 말고 다른 모양이 필요하면 Cue 에게 요청하세요 (예: 고객에게 보낼 메일로) · Enter')) as string}
+        ariaLabel={t('aiRequest.label', 'Cue 초안') as string}
+        sendLabel={(hasResult ? t('aiRequest.refine', 'Cue 다듬기') : t('aiRequest.send', 'Cue 초안')) as string}
       />
       )}
       {canRequest && !hasResult && !busy && (
@@ -180,7 +180,7 @@ export default function NoteAiRequest({
       {busy && (
         <Working role="status" data-testid="qnote-ai-request-working">
           <Dot aria-hidden />
-          {hasResult ? t('aiRequest.refining', 'AI 가 결과를 다듬는 중이에요…') : t('aiRequest.working', 'AI 가 만드는 중이에요…')}
+          {hasResult ? t('aiRequest.refining', 'Cue 가 결과를 다듬는 중이에요…') : t('aiRequest.working', 'Cue 가 만드는 중이에요…')}
         </Working>
       )}
       {error && <Err role="alert">{error}</Err>}

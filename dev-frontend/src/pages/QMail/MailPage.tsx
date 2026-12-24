@@ -1626,7 +1626,7 @@ const MailPage: React.FC = () => {
     //   첫 생성(초안 없음)은 그대로 지시 없이 동작한다 — 마찰을 늘리지 않는다.
     if (!instruction && !isEmptyHtml(replyHtml)) {
       setAiError(t('reply.aiInstructionRequired', {
-        defaultValue: '이미 초안이 있어요. 어떻게 고칠지 위 AI 요청란에 적어 주세요.',
+        defaultValue: '이미 초안이 있어요. 어떻게 고칠지 위 Cue 요청란에 적어 주세요.',
       }) as string);
       aiInstructionRef.current?.focus();
       return;
@@ -1650,18 +1650,18 @@ const MailPage: React.FC = () => {
       if (!j.success) {
         const map: Record<string, string> = {
           cue_usage_limit_exceeded: t('reply.aiLimitExceeded', { defaultValue: '이번 달 Cue 사용량을 모두 썼어요.' }) as string,
-          ai_unavailable: t('reply.aiUnavailable', { defaultValue: 'AI 서비스를 잠시 사용할 수 없어요.' }) as string,
+          ai_unavailable: t('reply.aiUnavailable', { defaultValue: 'Cue 를 잠시 사용할 수 없어요.' }) as string,
           no_inbound_message: t('reply.aiNoInbound', { defaultValue: '답장할 받은 메일이 없어요.' }) as string,
           // 받은 메일을 그대로 베낀 초안은 서버가 막는다. 무엇을 쓸지 알려주면 제대로 나온다.
           // 빈 초안 — 서버가 조용히 성공으로 내보내던 것을 422 로 바꿨다(2026-09-16)
           ai_empty: t('reply.aiEmpty', {
-            defaultValue: 'AI 가 이번엔 초안을 만들지 못했어요. 다시 시도하거나 위 AI 요청란에 요청을 적어 주세요.',
+            defaultValue: 'Cue 가 이번엔 초안을 만들지 못했어요. 다시 시도하거나 위 Cue 요청란에 요청을 적어 주세요.',
           }) as string,
           ai_echoed_inbound: t('reply.aiEchoed', {
-            defaultValue: '받은 메일을 되풀이하는 초안만 나왔어요. 어떤 답을 보내고 싶은지 위 AI 요청란에 적어 주세요.',
+            defaultValue: '받은 메일을 되풀이하는 초안만 나왔어요. 어떤 답을 보내고 싶은지 위 Cue 요청란에 적어 주세요.',
           }) as string,
         };
-        setAiError(map[j.message] || (t('reply.aiFailed', { defaultValue: 'AI 제안 생성 실패' }) as string));
+        setAiError(map[j.message] || (t('reply.aiFailed', { defaultValue: 'Cue 초안을 만들지 못했어요' }) as string));
         // 이 둘은 «요청을 적어 주세요» 로 끝난다 — 요청 바(본문 위, 늘 보인다)로 커서를 옮긴다.
         if (j.message === 'ai_echoed_inbound' || j.message === 'ai_empty') {
           window.setTimeout(() => aiInstructionRef.current?.focus(), 0);
@@ -1674,7 +1674,7 @@ const MailPage: React.FC = () => {
       if (j.data?.suggestion) { setReplyHtml(j.data.suggestion); setReplyScrollTick((n) => n + 1); }
       else {
         setAiError(t('reply.aiEmpty', {
-          defaultValue: 'AI 가 이번엔 초안을 만들지 못했어요. 다시 시도하거나 위 AI 요청란에 요청을 적어 주세요.',
+          defaultValue: 'Cue 가 이번엔 초안을 만들지 못했어요. 다시 시도하거나 위 Cue 요청란에 요청을 적어 주세요.',
         }) as string);
         return;
       }
@@ -3484,9 +3484,9 @@ const MailPage: React.FC = () => {
                         loading={aiBusy}
                         onClick={() => { aiBarFocusPending.current = true; setReplyOpen(true); }}
                         label={aiBusy
-                          ? (t('reply.aiThinking', { defaultValue: 'AI 작성 중…' }) as string)
-                          : (t('reply.aiDraft', { defaultValue: 'AI 답변 초안' }) as string)}
-                        title={t('reply.aiHint', { defaultValue: 'AI 가 이 메일의 답장 초안을 써줍니다' }) as string}
+                          ? (t('reply.aiThinking', { defaultValue: 'Cue 작성 중…' }) as string)
+                          : (t('reply.aiDraft', { defaultValue: 'Cue 초안' }) as string)}
+                        title={t('reply.aiHint', { defaultValue: '하고 싶은 말을 적으면 Cue 가 그 뜻대로 답장 초안을 써 줘요 · 비워 두면 알아서' }) as string}
                       />
                     )}
                     {/* Cue — 맥락 패널을 펴고 [Cue] 탭을 연다. «다음에 할 일» 은 그 안의 시작 단추(2026-12-23 — 이름이 «Cue» 인 버튼이 누르자마자
@@ -3626,19 +3626,19 @@ const MailPage: React.FC = () => {
                       disabled={sending}
                       allowEmpty={isEmptyHtml(replyHtml)}
                       placeholder={(isEmptyHtml(replyHtml)
-                        ? t('reply.aiRequestPlaceholderEmpty', { defaultValue: 'AI 에게 어떤 답장을 쓸지 알려 주세요 · 비워 두고 Enter 면 알아서 작성' })
-                        : t('reply.aiInstructionPlaceholder', { defaultValue: 'AI 에게 수정 요청 (예: 더 정중하게 · 가격 강조 · 짧게) · Enter' })) as string}
-                      ariaLabel={t('reply.aiInstructionLabel', { defaultValue: 'AI 요청' }) as string}
+                        ? t('reply.aiRequestPlaceholderEmpty', { defaultValue: 'Cue 에게 어떤 답장을 쓸지 알려 주세요 · 비워 두고 Enter 면 알아서 작성' })
+                        : t('reply.aiInstructionPlaceholder', { defaultValue: 'Cue 에게 수정 요청 (예: 더 정중하게 · 가격 강조 · 짧게) · Enter' })) as string}
+                      ariaLabel={t('reply.aiInstructionLabel', { defaultValue: 'Cue 에게 요청' }) as string}
                       sendLabel={(isEmptyHtml(replyHtml)
-                        ? t('reply.aiDraft', { defaultValue: 'AI 답변 초안' })
-                        : t('reply.aiRefine', { defaultValue: 'AI 로 다듬기' })) as string}
+                        ? t('reply.aiDraft', { defaultValue: 'Cue 초안' })
+                        : t('reply.aiRefine', { defaultValue: 'Cue 다듬기' })) as string}
                     />
                     {aiBusy && (
                       <AiWorkingLine role="status" data-testid="mail-ai-working">
                         <AiDot aria-hidden />
                         {aiSlow
-                          ? (t('reply.aiSlow', { defaultValue: 'AI 가 아직 쓰고 있어요. 조금 더 걸릴 수 있습니다 — 그냥 직접 쓰셔도 됩니다.' }) as string)
-                          : (t('reply.aiWorking', { defaultValue: 'AI 가 답장 초안을 쓰는 중이에요…' }) as string)}
+                          ? (t('reply.aiSlow', { defaultValue: 'Cue 가 아직 쓰고 있어요. 조금 더 걸릴 수 있습니다 — 그냥 직접 쓰셔도 됩니다.' }) as string)
+                          : (t('reply.aiWorking', { defaultValue: 'Cue 가 답장 초안을 쓰는 중이에요…' }) as string)}
                       </AiWorkingLine>
                     )}
                     {aiError && !aiBusy && <ComposerError role="alert" data-testid="mail-reply-ai-error">{aiError}</ComposerError>}

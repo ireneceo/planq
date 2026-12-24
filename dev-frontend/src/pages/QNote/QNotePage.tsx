@@ -1586,7 +1586,7 @@ const QNotePage = ({ scope, onRecordingChange, onDetailOpenChange, windowMode = 
       emptyMsg: t('page.reviewBar.emptyTranscript') as string,
       failMsg: t('page.tasks.extractFailed') as string,
       noneMsg: t('extract.none', '추출할 업무를 찾지 못했어요.') as string,
-      unavailableMsg: t('extract.aiUnavailable', 'AI 서비스를 잠시 사용할 수 없어요. 잠시 후 다시 시도해 주세요.') as string,
+      unavailableMsg: t('extract.aiUnavailable', 'Cue 를 잠시 사용할 수 없어요. 잠시 후 다시 시도해 주세요.') as string,
       limitMsg: t('extract.limit', 'Cue 사용 한도를 다 써서 업무를 뽑지 못했어요.') as string,
     },
   );
@@ -3607,7 +3607,7 @@ const QNotePage = ({ scope, onRecordingChange, onDetailOpenChange, windowMode = 
                   onClick={noteTasks.extract}
                   loading={noteTasks.extracting}
                   label={noteTasks.extracting ? (t('page.tasks.extracting', '추출 중...') as string) : (t('page.tasks.extract', '업무 추출') as string)}
-                  title={t('page.tasks.emptyHint', '회의에서 실행할 업무를 AI가 찾아 후보로 제안합니다.') as string}
+                  title={t('page.tasks.emptyHint', '회의에서 실행할 업무를 Cue 가 찾아 후보로 제안합니다.') as string}
                 />
               </SummaryHead>
               {noteTasks.error && <SummaryError>{noteTasks.error}</SummaryError>}
@@ -3637,11 +3637,11 @@ const QNotePage = ({ scope, onRecordingChange, onDetailOpenChange, windowMode = 
                   })}
                 </TaskCandidateList>
               ) : (
-                !noteTasks.extracting && !noteTasks.notice && !noteTasks.error && <SummaryEmptyText>{t('page.tasks.emptyHint', '회의에서 실행할 업무를 AI가 찾아 후보로 제안합니다.')}</SummaryEmptyText>
+                !noteTasks.extracting && !noteTasks.notice && !noteTasks.error && <SummaryEmptyText>{t('page.tasks.emptyHint', '회의에서 실행할 업무를 Cue 가 찾아 후보로 제안합니다.')}</SummaryEmptyText>
               )}
               {!tasksCollapsed && businessId && (
                 <TaskQuickAdd data-testid="qnote-task-quickadd">
-                  <TaskQuickAddHint>{t('page.tasks.quickAdd', 'AI 가 못 찾은 업무는 Cue 에게 한 줄로 말해 바로 추가하세요.')}</TaskQuickAddHint>
+                  <TaskQuickAddHint>{t('page.tasks.quickAdd', '빠진 업무는 Cue 에게 한 줄로 말해 바로 추가하세요.')}</TaskQuickAddHint>
                   <CueTaskBar
                     businessId={Number(businessId)}
                     members={noteTasks.members}
@@ -3815,10 +3815,10 @@ const QNotePage = ({ scope, onRecordingChange, onDetailOpenChange, windowMode = 
       {activeSession && businessId && (
         <SummaryDocSaveModal open={docVisOpen} businessId={Number(businessId)} session={activeSession} projects={visProjects}
           content={docVisMode === 'ai' ? {
-            titleSuffix: t('aiRequest.docTitle', 'AI 요청 결과') as string,
+            titleSuffix: t('aiRequest.docTitle', 'Cue 초안') as string,
             keyPoints: [],
             full: activeSession.ai_request_result || '',
-            fullLabel: (activeSession.ai_request_text || t('aiRequest.docTitle', 'AI 요청 결과')) as string,
+            fullLabel: (activeSession.ai_request_text || t('aiRequest.docTitle', 'Cue 초안')) as string,
           } : docVisMode === 'brief' ? {
             titleSuffix: t('noteSummary.docBrief', '간략요약') as string,
             keyPoints: [],

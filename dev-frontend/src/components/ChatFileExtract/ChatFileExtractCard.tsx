@@ -7,6 +7,7 @@
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import styled from 'styled-components';
+import CueStar from '../Common/CueStar';
 import StandardModal from '../Common/StandardModal';
 import PlanQSelect from '../Common/PlanQSelect';
 import { apiFetch } from '../../contexts/AuthContext';
@@ -77,7 +78,7 @@ const ChatFileExtractCard: React.FC<{ businessId: number; fileId: number; fileNa
         body: JSON.stringify({ me_name: me || null, since: since || null, until: until || null }),
       });
       const j = await r.json().catch(() => null);
-      if (r.status === 422) setErr(t('chatExtract.err.quota', { defaultValue: '이번 달 AI 사용 한도를 다 썼어요.' }));
+      if (r.status === 422) setErr(t('chatExtract.err.quota', { defaultValue: '이번 달 Cue 사용 한도를 다 썼어요.' }));
       else if (r.status === 429) setErr(t('chatExtract.err.tooMany', { defaultValue: '잠시 후 다시 눌러 주세요.' }));
       else if (r.status === 409) setErr(t('chatExtract.err.busy', { defaultValue: '이 파일에서 이미 찾고 있어요. 끝나면 다시 눌러 주세요.' }));
       else if (!r.ok || !j?.success) setErr(t('chatExtract.err.generic', { defaultValue: '업무를 찾지 못했어요. 다시 시도해 주세요.' }));
@@ -92,7 +93,7 @@ const ChatFileExtractCard: React.FC<{ businessId: number; fileId: number; fileNa
     if (n > 0) return t('chatExtract.res.found', { n, defaultValue: '업무 후보 {{n}}개를 찾았어요. «확인 필요 › 업무 후보» 에서 등록하거나 넘기세요.' });
     if (r.reason === 'no_new_lines') return t('chatExtract.res.noNew', { defaultValue: '이 기간의 대화는 이미 다 살펴봤어요. 새 대화를 내보내 올리면 새 줄만 봅니다.' });
     if (r.reason === 'no_lines_in_range') return t('chatExtract.res.noRange', { defaultValue: '이 기간에는 메시지가 없어요.' });
-    if (r.reason === 'usage_limit_exceeded') return t('chatExtract.err.quota', { defaultValue: '이번 달 AI 사용 한도를 다 썼어요.' });
+    if (r.reason === 'usage_limit_exceeded') return t('chatExtract.err.quota', { defaultValue: '이번 달 Cue 사용 한도를 다 썼어요.' });
     if (r.reason === 'llm_failed') return t('chatExtract.err.generic', { defaultValue: '업무를 찾지 못했어요. 다시 시도해 주세요.' });
     return t('chatExtract.res.none', { defaultValue: '이 대화에서는 할 일을 찾지 못했어요.' });
   };
@@ -104,7 +105,7 @@ const ChatFileExtractCard: React.FC<{ businessId: number; fileId: number; fileNa
         <Sub>{t('chatExtract.summary', { n: pv.message_count || 0, from: day(pv.first_at) || '?', to: day(pv.last_at) || '?', defaultValue: '메시지 {{n}}개 · {{from}} ~ {{to}}' })}</Sub>
       </Head>
       <Desc>{t('chatExtract.desc', { defaultValue: '대화에서 우리가 할 일을 찾아 업무 후보로 올려요. 후보는 나만 보고, 등록은 직접 합니다.' })}</Desc>
-      <Btn type="button" onClick={openDialog} data-testid="chat-file-extract-open">{t('chatExtract.open', { defaultValue: '업무 찾기' })}</Btn>
+      <Btn type="button" onClick={openDialog} data-testid="chat-file-extract-open"><CueStar size={12} />{t('chatExtract.open', { defaultValue: '업무 찾기' })}</Btn>
 
       <StandardModal
         open={open}
@@ -133,7 +134,7 @@ const ChatFileExtractCard: React.FC<{ businessId: number; fileId: number; fileNa
           <ResultBox data-testid="chat-file-extract-result">
             <p>{resultText(res)}</p>
             {res.candidates.length > 0 && <ul>{res.candidates.slice(0, 8).map((c) => <li key={c.id}>{c.title}</li>)}</ul>}
-            {!!res.unread && <Muted data-testid="chat-file-extract-unread">{t('chatExtract.res.unread', { n: res.unread, defaultValue: '메시지 {{n}}개는 AI 가 응답하지 않아 보지 못했어요. 한 번 더 누르면 그 부분부터 봅니다.' })}</Muted>}
+            {!!res.unread && <Muted data-testid="chat-file-extract-unread">{t('chatExtract.res.unread', { n: res.unread, defaultValue: '메시지 {{n}}개는 Cue 가 응답하지 않아 보지 못했어요. 한 번 더 누르면 그 부분부터 봅니다.' })}</Muted>}
             {!!res.truncated && <Muted>{t('chatExtract.res.truncated', { n: res.truncated, defaultValue: '오래된 메시지 {{n}}개는 이번에 보지 않았어요. 한 번 더 누르면 이어서 봅니다.' })}</Muted>}
           </ResultBox>
         ) : (
@@ -180,6 +181,7 @@ const Label = styled.div`font-size: 0.8125rem; font-weight: 600; color: #0F172A;
 const Sub = styled.div`font-size: 0.75rem; color: #64748B;`;
 const Desc = styled.p`margin: 0; font-size: 0.75rem; color: #475569; line-height: 1.5;`;
 const Btn = styled.button`
+  display: inline-flex; align-items: center; gap: 5px;
   align-self: flex-start; min-height: 32px; padding: 6px 12px; border-radius: 8px; border: 1px solid #14B8A6;
   background: #fff; color: #0F766E; font-size: 0.8125rem; font-weight: 600; cursor: pointer;
   &:hover { background: #F0FDFA; }

@@ -8,7 +8,7 @@
 import React, { useState } from 'react';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
-import { TALK_BUBBLE_PATH } from '../../components/Layout/navIcons';
+import CueStar from '../../components/Common/CueStar';
 import { isEnterAction } from '../../utils/imeKey';
 import { SegmentedToggle, SegmentedBtn } from '../../components/Common/segmentedToggle';
 
@@ -72,7 +72,7 @@ const ManualQuestionComposer: React.FC<Props> = ({ onSubmit, busy, placeholder, 
       </SubmitBtn>
       <CueBtn type="button" onClick={() => { onCue(value.trim()); setValue(''); }} data-testid="qnote-ask-cue"
         title={t('page.noteAsk.cueTitle', '노트 밖의 것까지 Cue 에게 묻기') as string} aria-label={t('page.noteAsk.askCue', 'Cue 에게 묻기') as string}>
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={TALK_BUBBLE_PATH} /></svg>
+        <CueStar size={16} />
         <span>Cue</span>
       </CueBtn>
     </Bar>

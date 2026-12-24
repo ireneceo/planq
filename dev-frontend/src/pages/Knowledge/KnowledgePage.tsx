@@ -840,7 +840,7 @@ const KnowledgePage: React.FC<KnowledgePageProps> = ({ embedded = false, mode = 
             label={t('page.aiIngest') as string}
             /* 운영 #315 — 옛 문구는 "문서·링크에서" 라고 했는데 링크 수집 기능은 없고 파일도 못 받았다.
                문구가 없는 기능을 약속하면 사용자는 "되는데 안 먹는다" 로 읽는다. 되는 것만 적는다. */
-            title={t('page.aiIngestHint', { defaultValue: '붙여넣은 내용이나 텍스트 파일을 AI 가 토픽별로 정리해 추가합니다' }) as string}
+            title={t('page.aiIngestHint', { defaultValue: '붙여넣은 내용이나 텍스트 파일을 Cue 가 토픽별로 정리해 추가합니다' }) as string}
           />
           <NewBtn type="button" aria-label={t('page.new') as string} title={t('page.new') as string} onClick={() => setModalOpen(true)}>
             <CtaPlus /><span data-cta-label>{t('page.new')}</span>

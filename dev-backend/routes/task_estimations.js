@@ -13,7 +13,7 @@ const { callLLM, isEnabled, modelFor } = require('../services/llm');
 const AI_MODEL = modelFor('task_estimate');
 
 // 비용폭탄 C2 — AI 추정은 외부 LLM 비용. per-user 10/분 + 100/일 (업무폼 버튼 1회/task, 인간 상한 여유).
-const aiEstimateLimiter = perUserDaily('ai-est', { perMin: 10, perDay: 100, message: 'AI 추정을 너무 자주 호출했습니다. 잠시 후 다시 시도하세요.' });
+const aiEstimateLimiter = perUserDaily('ai-est', { perMin: 10, perDay: 100, message: 'Cue 예측을 너무 자주 호출했습니다. 잠시 후 다시 시도하세요.' });
 
 // business_id 소속(owner/member) 검증 — 클라이언트가 넘긴 business_id 신뢰 금지.
 async function assertMembership(userId, businessId) {

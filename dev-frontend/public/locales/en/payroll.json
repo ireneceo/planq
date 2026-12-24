@@ -150,12 +150,12 @@
     "unreadable_file": "Couldn't read the file.",
     "unsupported_file": "Only .xlsx · .csv · .pdf files.",
     "pdf_no_text": "This PDF has no text (scanned files can't be read yet).",
-    "ai_unavailable": "AI is unavailable, so the PDF couldn't be read. Please upload Excel or CSV.",
+    "ai_unavailable": "Cue is unavailable, so the PDF couldn't be read. Please upload Excel or CSV.",
     "ai_bad_output": "Couldn't turn the PDF into a table. Please upload Excel or CSV.",
     "no_rows": "No person rows found in the register.",
     "file_too_large": "Files up to 10MB.",
     "file_required": "Choose a file.",
-    "cue_quota_exceeded": "This month's AI quota is used up.",
+    "cue_quota_exceeded": "This month's Cue quota is used up.",
     "storage_quota_exceeded": "Not enough storage.",
     "no_statement": "Upload a register first.",
     "adjustment_open": "An unconfirmed adjustment run already exists. Finish it first.",
@@ -367,7 +367,7 @@
   "items": {
     "add": "Item",
     "preset": "Load template",
-    "suggest": "Suggest with AI",
+    "suggest": "Fill with Cue",
     "empty": "No items yet. Start with [Load template].",
     "statutoryHint": "PlanQ doesn't calculate statutory items (social insurance, income tax) — your accountant's register is the reference. Entering a rate only shows an estimate for comparison.",
     "used": "Used {{n}}",
@@ -443,14 +443,14 @@
       "hint": "Templates hold item names, types and calculation methods only — no rates."
     },
     "suggestModal": {
-      "title": "Suggest with AI",
+      "title": "Fill with Cue",
       "country": "Country",
       "countryPh": "e.g. VN, SG, US",
       "kind": "Type",
       "run": "Get suggestions",
       "running": "Getting suggestions…",
       "hint": "Only the country and type are sent (no people or amounts). Rates are never suggested; statutory deductions are set to «External (register)». Only what you pick is added.",
-      "fallback": "AI is unavailable — showing the generic template.",
+      "fallback": "Cue is unavailable — showing the generic template.",
       "add": "Add {{n}}",
       "empty": "Press [Get suggestions]."
     }

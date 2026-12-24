@@ -33,7 +33,7 @@ const OPEN_SEL = {
   mail: '[data-testid="mail-compose-panel"]',
   voice: '[role="dialog"][aria-modal="true"][aria-label="말로 추가"]',
   qnote: '[data-memo-popup="1"]',
-  qhelper: '[role="dialog"][aria-label="Q helper"]',
+  qhelper: '[role="dialog"][aria-label="Cue"]',
 };
 const TESTID = { task: 'dock-create-task', event: 'dock-create-event', mail: 'dock-create-mail', voice: 'dock-voice', qnote: 'dock-open-note', qhelper: 'dock-open-helper', qtalk: 'dock-open-talk', qtask: 'dock-open-task' };
 let results = [];
@@ -60,7 +60,7 @@ async function closeBtn(page, item) {
   return page.evaluate((item) => {
     const vis = (e) => { const r = e.getBoundingClientRect(); return r.width > 2 && r.height > 2; };
     if (item === 'mail') { const x = document.querySelector('[data-testid="mail-compose-close"]'); if (x && vis(x)) { x.click(); return 'mail-x'; } }
-    const own = { qnote: '[data-memo-popup="1"]', qhelper: '[role="dialog"][aria-label="Q helper"]' }[item];
+    const own = { qnote: '[data-memo-popup="1"]', qhelper: '[role="dialog"][aria-label="Cue"]' }[item];
     const roots = Array.from(document.querySelectorAll(own || '[data-pq-drawer-panel], [role="dialog"][aria-modal="true"]')).filter(vis);
     const root = roots[roots.length - 1] || document;
     const btns = Array.from(root.querySelectorAll('button')).filter(vis);

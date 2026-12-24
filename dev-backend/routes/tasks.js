@@ -404,7 +404,7 @@ router.post('/', authenticateToken, async (req, res, next) => { // audit-exempt:
 // response: { candidates: [...], reasoning, today, fallback }
 // ============================================
 // 비용폭탄 H-b — AI 업무분해는 외부 LLM 비용(max 2000 tok). per-user 6/분 + 60/일 (재생성 포함 UX 여유).
-const aiCreateLimiter = require('../middleware/costGuard').perUserDaily('ai-create', { perMin: 6, perDay: 60, message: 'AI 업무 추가를 너무 자주 호출했습니다. 잠시 후 다시 시도하세요.' });
+const aiCreateLimiter = require('../middleware/costGuard').perUserDaily('ai-create', { perMin: 6, perDay: 60, message: 'Cue 업무 추가를 너무 자주 호출했습니다. 잠시 후 다시 시도하세요.' });
 // #354 루틴 설계 — 출력이 6배라 별도 버킷. 블록 수정→재생성이 매번 1콜이므로 하루 12회는 줘야
 //   "수정 세 번 하면 오늘 못 씀" 이 안 된다. 일반 분해(60/일)와 예산을 나눠 서로를 안 태운다.
 const aiRoutineLimiter = require('../middleware/costGuard').perUserDaily('ai-routine', { perMin: 2, perDay: 12, message: '루틴 설계를 너무 자주 호출했습니다. 잠시 후 다시 시도하세요.' });

@@ -284,7 +284,7 @@
         "wikiQuery": "Create a project and sort/group the list"
       },
       "ai_task": {
-        "label": "Add tasks by voice or AI",
+        "label": "Add tasks by voice or with Cue",
         "why": "Write or say it (“Add by voice” at the bottom right) and it becomes tasks. Connect ChatGPT or Claude to do it in a conversation",
         "wikiQuery": "Connect ChatGPT or Claude"
       },

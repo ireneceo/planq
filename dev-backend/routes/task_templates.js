@@ -246,7 +246,7 @@ router.post('/:id/apply', authenticateToken, async (req, res, next) => {
 // body: { business_id, project_id?, start_date, items[](현재 목록 전부), instructions[], language? }
 //   AI 는 바꿀 것만(ops) 내고 서버가 원본 위에 얹는다 — services/templateAiRefine (docs/TASK_TEMPLATE_DETAIL_DESIGN.md §5)
 // ==========================================
-const refineLimiter = require('../middleware/costGuard').perUserDaily('tpl-ai-refine', { perMin: 6, perDay: 60, message: 'AI 고쳐 넣기를 너무 자주 호출했습니다. 잠시 후 다시 시도하세요.' });
+const refineLimiter = require('../middleware/costGuard').perUserDaily('tpl-ai-refine', { perMin: 6, perDay: 60, message: 'Cue 수정을 너무 자주 호출했습니다. 잠시 후 다시 시도하세요.' });
 router.post('/:id/ai-refine', authenticateToken, ...refineLimiter, async (req, res, next) => { // audit-exempt: 미리보기 — 저장하지 않는다(사용량은 cue_usage)
   try {
     const { business_id, project_id, start_date, items, instructions, language } = req.body;

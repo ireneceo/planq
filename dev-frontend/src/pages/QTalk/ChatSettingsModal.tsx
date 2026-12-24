@@ -351,7 +351,7 @@ const ChatSettingsModal: React.FC<Props> = ({
                     <MemberName>
                       {p.name}
                       {p.is_ai
-                        ? <RoleTag $kind="ai">{t('settings.participants.aiTag', { defaultValue: 'AI' }) as string}</RoleTag>
+                        ? <RoleTag $kind="ai">{t('settings.participants.aiTag', { defaultValue: 'Cue' }) as string}</RoleTag>
                         : p.role === 'client'
                           ? <RoleTag $kind="client">{t('settings.participants.clientTag', { defaultValue: '고객' }) as string}</RoleTag>
                           : null}

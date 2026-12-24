@@ -32,7 +32,7 @@ const ROLE_LABEL_FALLBACK: Record<WorkspaceMembership['role'], string> = {
   owner: '관리자',
   member: '멤버',
   client: '고객',
-  ai: 'AI',
+  ai: 'Cue',
 };
 // 역할별 accent dot — 사이드바 민트 팔레트에 어울리는 톤
 const ROLE_DOT: Record<WorkspaceMembership['role'], string> = {

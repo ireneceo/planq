@@ -15,16 +15,16 @@ import { useAppShellLock } from '../../hooks/useAppShellLock';
 const HelpStandalonePage: React.FC = () => {
   useAppShellLock();
   const { t } = useTranslation('common');
-  const pin = usePinHost({ tool: 'qhelper', title: 'Q helper' });
+  const pin = usePinHost({ tool: 'qhelper', title: 'Cue' });
 
   useEffect(() => {
-    document.title = t('qhelper.title', 'Q helper') as string;
+    document.title = t('qhelper.title', 'Cue') as string;
     document.body.dataset.popout = '1';
     markPopoutWindow(); // #84 — 창 단위 영속(내부 /guide 이동에도 팝아웃 유지)
     return () => { delete document.body.dataset.popout; };
   }, [t]);
 
-  if (pin.mode === 'holder') return <PinHolderView host={pin} label="Q helper" />;
+  if (pin.mode === 'holder') return <PinHolderView host={pin} label="Cue" />;
 
   return <CueHelpDrawer standalone pinSlot={<PopoutPinButton host={pin} />} />;
 };

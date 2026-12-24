@@ -216,7 +216,7 @@ export default function CueTaskBar({ businessId, members, projectId = null, cont
       </BarRow>
 
       {stage === 'idle' && prompt && (
-        <SubHint>{t('ai.bar.hintEnter', 'Enter 로 Cue에게 보내기 · @이름을 넣으면 그 사람에게 배정 · Shift+Enter 줄바꿈')}</SubHint>
+        <SubHint>{t('ai.bar.hintEnter', 'Enter 로 Cue 에게 보내기 · @이름을 넣으면 그 사람에게 배정 · Shift+Enter 줄바꿈')}</SubHint>
       )}
       {stage === 'idle' && error && <ErrorMsg role="alert">{error}</ErrorMsg>}
       {stage === 'idle' && notice && <NoticeMsg role="status">{notice}</NoticeMsg>}
@@ -225,16 +225,16 @@ export default function CueTaskBar({ businessId, members, projectId = null, cont
         <Drop>
           <Thinking>
             <Dots><i /><i /><i /></Dots>
-            {t('ai.bar.thinking', 'Cue가 정리하는 중...')}
+            {t('ai.bar.thinking', 'Cue 가 정리하는 중...')}
           </Thinking>
         </Drop>
       )}
 
       {stage === 'preview' && (
-        <Drop role="region" aria-label={t('ai.title', 'AI 로 업무추가') as string}>
+        <Drop role="region" aria-label={t('ai.title', 'Cue 업무 추가') as string}>
           <CueLine>
             <Sparkle aria-hidden><svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.4 7.4H22l-6.2 4.5 2.4 7.4L12 16.8 5.8 21.3l2.4-7.4L2 9.4h7.6L12 2z" /></svg></Sparkle>
-            {reasoning || t('ai.bar.organized', 'Cue가 이렇게 정리했어요')}
+            {reasoning || t('ai.bar.organized', 'Cue 가 이렇게 정리했어요')}
           </CueLine>
           {shortfall && (
             <NoticeMsg role="status" data-testid="cue-enumerated-shortfall">

@@ -36,7 +36,7 @@ const CueTip: React.FC<{ compact?: boolean }> = ({ compact = false }) => {
         <Pop ref={popRef} role="dialog" onClick={(e) => e.stopPropagation()}>
           <PopHead>
             <Star aria-hidden>★</Star>
-            {t('cueTip.title', 'Cue — 워크스페이스 AI 팀원')}
+            {t('cueTip.title', 'Cue — PlanQ 의 AI')}
           </PopHead>
           <PopBody>{t('cueTip.body', '업무를 맡기면 알아서 처리하고, 고객 채팅에 답하고, 자료를 요약·정리해요. 사람 팀원처럼 담당자로 지정하거나 대화에 부를 수 있어요.')}</PopBody>
           <PopList>

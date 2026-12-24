@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useFloatingPanel } from '../Common/popoverAnchor';
 import { createPortal } from 'react-dom';
 import styled from 'styled-components';
+import CueStar from '../Common/CueStar';
 import { useTranslation } from 'react-i18next';
 
 type DeleteResult = { ok: boolean; message?: string } | void;
@@ -100,7 +101,7 @@ export default function TaskRowActionMenu({ onAddBelow, onCopy, onDelete, busy, 
           </MenuItem>
           {onCueDelegate && (
             <MenuItem type="button" role="menuitem" data-testid="row-cue-delegate" onClick={(e) => { e.stopPropagation(); setOpen(false); onCueDelegate(); }}>
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polygon points="12 2 15 9 22 9 16.5 13.5 18.5 21 12 16.5 5.5 21 7.5 13.5 2 9 9 9"/></svg>
+              <CueStar size={14} />
               {t('rowAction.cueDelegate')}
             </MenuItem>
           )}

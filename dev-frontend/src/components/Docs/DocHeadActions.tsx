@@ -35,8 +35,8 @@ export default function DocHeadActions({ kind, shows, isPhone, isClientViewer, f
                 ) : shows('ai-edit') && (
                 <AiActionButton size="filter" testId="post-ai-edit"
                   onClick={onAiEdit}
-                  label={t('aiEdit.btn', 'AI 수정') as string}
-                  title={t('aiEdit.btnHint', 'AI 에게 고칠 것을 말하면 수정안을 만들어 수정 전·후를 먼저 보여 줘요') as string} />
+                  label={t('aiEdit.btn', 'Cue 수정') as string}
+                  title={t('aiEdit.btnHint', 'Cue 에게 고칠 것을 말하면 수정안을 만들어 수정 전·후를 먼저 보여 줘요') as string} />
                 )}
                 {/* 고칠 수 없는 사람(고객 등)에게는 [편집] 을 내지 않는다 — 판정은 서버 can_edit(PUT 과 같은 술어).
                     서명 요청이 살아 있어 잠긴 문서도 같다 — 고치는 문은 서명 진행의 [고쳐서 다시 보내기] 하나다(2026-10-22, Irene:

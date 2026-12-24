@@ -346,7 +346,7 @@
       "owner": "Admin",
       "member": "Member",
       "client": "Client",
-      "ai": "AI"
+      "ai": "Cue"
     },
     "createWorkspace": "Create new workspace",
     "createDesc": "Create a new workspace you own. A free trial starts (14 days solo · 30 days for teams), and when it ends you keep going on the Free plan. We'll guide you through inviting your team next.",

@@ -4,6 +4,7 @@
 //   명함 버튼은 Q sale 머리줄의 카메라 아이콘이고 이것은 폼 안의 글자 버튼이라 껍데기만 따로 둔다.
 import React, { useRef, useState } from 'react';
 import styled from 'styled-components';
+import CueStar from '../Common/CueStar';
 import { useTranslation } from 'react-i18next';
 import ConfirmDialog from '../Common/ConfirmDialog';
 import { useAuth } from '../../contexts/AuthContext';
@@ -47,11 +48,7 @@ const BizRegReadButton: React.FC<Props> = ({ businessId, door, onRead, testId = 
   return (
     <>
       <Btn type="button" onClick={start} disabled={busy} aria-busy={busy} data-testid={testId}>
-        {busy ? <Spinner aria-hidden /> : (
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><polyline points="14 2 14 8 20 8" /><line x1="8" y1="13" x2="16" y2="13" /><line x1="8" y1="17" x2="13" y2="17" />
-          </svg>
-        )}
+        {busy ? <Spinner aria-hidden /> : <CueStar size={14} />}
         <span>{busy ? t('bizReg.reading') : t('bizReg.button')}</span>
       </Btn>
       <input ref={inputRef} type="file" accept="image/*,application/pdf" hidden data-testid={`${testId}-input`}

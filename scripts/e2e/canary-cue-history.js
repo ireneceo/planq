@@ -174,7 +174,7 @@ async function run() {
     await A.page.evaluate(() => window.dispatchEvent(new CustomEvent('planq:open-tool', { detail: { tool: 'qhelper' } })));
     await sleep(1200);
     if (!(await drawerOpen(A.page))) {
-      await A.page.evaluate(() => { const bt = Array.from(document.querySelectorAll('button[aria-label]')).find((e) => /Q helper/.test(e.getAttribute('aria-label') || '')); if (bt) bt.click(); });
+      await A.page.evaluate(() => { const bt = Array.from(document.querySelectorAll('button[aria-label]')).find((e) => /Cue/.test(e.getAttribute('aria-label') || '')); if (bt) bt.click(); });
       await sleep(1500);
     }
     const before = sent.length;

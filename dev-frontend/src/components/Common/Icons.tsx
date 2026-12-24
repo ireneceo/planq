@@ -211,12 +211,6 @@ export const BellIcon = ({ size = 16, ...rest }: IconProps) => (
   </svg>
 );
 
-export const SparkleIcon = ({ size = 16, ...rest }: IconProps) => (
-  <svg {...base(size)} {...rest}>
-    <path d="M12 3l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" />
-  </svg>
-);
-
 export const ClipboardIcon = ({ size = 16, ...rest }: IconProps) => (
   <svg {...base(size)} {...rest}>
     <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" />

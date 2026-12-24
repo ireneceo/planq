@@ -35,7 +35,7 @@ const narrativeLimiter = rateLimit({
   windowMs: 60 * 1000, max: 8,
   keyGenerator: (req) => req.user?.id ? `rpt-narr-u${req.user.id}` : `rpt-narr-ip${ipKeyGenerator(req.ip)}`,
   standardHeaders: true, legacyHeaders: false,
-  message: { success: false, message: 'AI 요약 생성을 너무 자주 호출했습니다. 잠시 후 다시 시도하세요.' },
+  message: { success: false, message: 'Cue 요약을 너무 자주 호출했습니다. 잠시 후 다시 시도하세요.' },
 });
 
 // 리뷰 M5 — period_start 를 키 정규화(주=월요일/월=1일)해 비정규 입력의 중복 row·cron 불일치 차단.

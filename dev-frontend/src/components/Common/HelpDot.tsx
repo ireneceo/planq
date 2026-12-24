@@ -108,7 +108,7 @@ const HelpDot: React.FC<HelpDotProps> = ({ children, askCue, askTab = 'wiki', pl
           <Body>{children}</Body>
           {askCue && (
             <AskCueLink type="button" onClick={handleAskCue}>
-              <span>{t('helpDot.askQhelper', 'Q helper 에게 자세히 묻기')}</span>
+              <span>{t('helpDot.askQhelper', 'Cue 에게 자세히 묻기')}</span>
               <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="9 18 15 12 9 6"/></svg>
             </AskCueLink>
           )}

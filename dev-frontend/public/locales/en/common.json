@@ -16,7 +16,7 @@
   "cueTip": {
     "label": "Cue?",
     "aria": "What is Cue?",
-    "title": "Cue — your workspace AI teammate",
+    "title": "Cue — the AI in PlanQ",
     "body": "Hand off a task and Cue handles it, replies to client chats, and summarizes your material. Assign it like a teammate or bring it into a conversation.",
     "point1": "Assign as task owner → auto-generates the deliverable",
     "point2": "Auto-replies to client chat (you review before sending)",
@@ -132,7 +132,7 @@
     "platform_admin": "Platform Admin",
     "business_owner": "Admin",
     "business_member": "Member",
-    "ai": "Cue (AI Teammate)",
+    "ai": "Cue",
     "client": "Client"
   },
   "workspace": {
@@ -142,8 +142,8 @@
   },
   "helpDot": {
     "ariaLabel": "Help",
-    "askCue": "Ask Q helper for details",
-    "askQhelper": "Ask Q helper for details"
+    "askCue": "Ask Cue for details",
+    "askQhelper": "Ask Cue for details"
   },
   "tour": {
     "skip": "Skip",
@@ -430,7 +430,7 @@
     "guestEmptyTitle": "Ask PlanQ anything",
     "guestInputPh": "Enter to send, Shift+Enter for a new line",
     "guestTitle": "About PlanQ",
-    "guideLabel": "Q helper",
+    "guideLabel": "Cue",
     "inputPh": "Enter to send, Shift+Enter for a new line",
     "inqEmail": "Email",
     "inqErr": "Could not submit: {{msg}}",
@@ -451,7 +451,7 @@
     "myHistoryLoading": "Loading…",
     "myHistoryReply": "Team reply",
     "openFeedbackBtn": "Send feedback",
-    "openFloating": "Q helper — Guide + Feedback",
+    "openFloating": "Cue — help & feedback",
     "quickBug": "Bug",
     "quickPlan": "Plan / billing",
     "quickSecurity": "Security",
@@ -462,7 +462,7 @@
     "sending": "Sending…",
     "thinking": "Thinking…",
     "searching": "Searching your workspace…",
-    "title": "Q helper",
+    "title": "Cue",
     "toggleHint": "to toggle anytime",
     "workspaceFallback": "Workspace",
     "you": "You",
@@ -801,14 +801,14 @@
     "applyNamed": "Switch to “{{name}}”"
   },
   "dock": {
-    "toggle": "Quick open — Q talk · Q task · Q note · Q helper",
+    "toggle": "Quick open — Q talk · Q task · Q note · Cue",
     "menuLabel": "Quick open",
     "resetPos": "Reset button position",
     "dragHint": "Drag to move",
     "qtalk": "Q talk",
     "qtask": "Q task",
     "qnote": "Q note",
-    "qhelper": "Q helper",
+    "qhelper": "Cue",
     "popout": "Open in new window",
     "createLabel": "Quick create",
     "openLabel": "Open",
@@ -1592,7 +1592,7 @@
       "cancel": "Cancel",
       "submit": "Create task",
       "submitting": "Creating…",
-      "suggest": "AI: these {{count}} look like one piece of work",
+      "suggest": "Cue: these {{count}} look like one piece of work",
       "suggestAction": "Merge"
     },
     "triagedBy": "Owner: {{name}}",
@@ -1913,7 +1913,7 @@
   },
   "voice": {
     "title": "Add by voice",
-    "hint": "Speak and AI decides whether it is a task, event, note, or mail. You always confirm before anything is created.",
+    "hint": "Speak and Cue decides whether it is a task, event, note, or mail. You always confirm before anything is created.",
     "ex1": "Ask Lua for the competitor comparison by Friday",
     "ex2": "Meeting with Acme next Tuesday at 3",
     "start": "Start recording",

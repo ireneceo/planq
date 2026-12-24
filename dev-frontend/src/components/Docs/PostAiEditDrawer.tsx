@@ -40,14 +40,14 @@ const PostAiEditDrawer: React.FC<Props> = ({ open, onClose, postId, onApplied })
   const errText = (code: string) => {
     const known: Record<string, string> = {
       doc_too_long: t('aiEdit.err.tooLong', '문서가 길어 한 번에 고칠 수 없어요. 문서를 나눠서 시도해 주세요.') as string,
-      doc_not_structured: t('aiEdit.err.notStructured', '이 문서는 저장 형식이 달라 AI 수정을 쓸 수 없어요. [편집]을 눌러 한 번 저장하면 쓸 수 있어요.') as string,
-      doc_empty: t('aiEdit.err.empty', 'AI 가 고칠 내용이 없어요. 문서에 글이나 표 내용을 먼저 넣어 주세요.') as string,
+      doc_not_structured: t('aiEdit.err.notStructured', '이 문서는 저장 형식이 달라 Cue 수정을 쓸 수 없어요. [편집]을 눌러 한 번 저장하면 쓸 수 있어요.') as string,
+      doc_empty: t('aiEdit.err.empty', 'Cue 가 고칠 내용이 없어요. 문서에 글이나 표 내용을 먼저 넣어 주세요.') as string,
       post_locked_by_signature: t('aiEdit.err.signed', '서명 요청이 진행 중이거나 완료된 문서라 고칠 수 없어요.') as string,
       post_edit_forbidden: t('aiEdit.err.forbidden', '이 문서를 고칠 권한이 없어요.') as string,
       stale_edit: t('aiEdit.err.stale', '수정안을 만든 뒤 문서가 바뀌었어요. 수정안을 다시 만들어 주세요.') as string,
-      llm_unavailable: t('aiEdit.err.llm', 'AI 가 지금 응답하지 않아요. 잠시 후 다시 시도해 주세요.') as string,
+      llm_unavailable: t('aiEdit.err.llm', 'Cue 가 지금 응답하지 않아요. 잠시 후 다시 시도해 주세요.') as string,
       ai_output_truncated: t('aiEdit.err.truncated', '바꿀 곳이 너무 많아 한 번에 받지 못했어요. 지시를 나눠서 요청해 주세요.') as string,
-      ai_output_invalid: t('aiEdit.err.invalid', 'AI 응답을 읽지 못했어요. 다시 시도해 주세요.') as string,
+      ai_output_invalid: t('aiEdit.err.invalid', 'Cue 응답을 읽지 못했어요. 다시 시도해 주세요.') as string,
       cue_limit: t('aiEdit.err.quota', '이번 달 Cue 사용량을 다 썼어요. 요금제에서 한도를 늘릴 수 있어요.') as string,
       too_many_requests: t('aiEdit.err.rate', '요청이 너무 잦아요. 1분 뒤 다시 시도해 주세요.') as string,
     };
@@ -109,9 +109,9 @@ const PostAiEditDrawer: React.FC<Props> = ({ open, onClose, postId, onApplied })
   };
 
   return (
-    <DetailDrawer open={open} onClose={() => { if (!busy) onClose(); }} ariaLabel={t('aiEdit.title', 'AI 수정') as string}>
+    <DetailDrawer open={open} onClose={() => { if (!busy) onClose(); }} ariaLabel={t('aiEdit.title', 'Cue 수정') as string}>
       <DetailDrawer.Header onClose={() => { if (!busy) onClose(); }}>
-        <HeadTitle>{t('aiEdit.title', 'AI 수정')}</HeadTitle>
+        <HeadTitle>{t('aiEdit.title', 'Cue 수정')}</HeadTitle>
       </DetailDrawer.Header>
       <DetailDrawer.Body>
         <Field>
@@ -129,7 +129,7 @@ const PostAiEditDrawer: React.FC<Props> = ({ open, onClose, postId, onApplied })
               if (isEnterAction(e) && (e.metaKey || e.ctrlKey)) { e.preventDefault(); void propose(); }
             }}
           />
-          <Hint>{t('aiEdit.hint', 'AI 가 수정안을 만들면 고칠 곳마다 수정 전·후를 보여 드려요. 체크한 곳만 문서에 적용되고, 적용한 뒤에도 되돌릴 수 있어요. 글과 표 칸의 내용만 바꿀 수 있어요(행·문단 추가나 삭제는 [편집]에서).')}</Hint>
+          <Hint>{t('aiEdit.hint', 'Cue 가 수정안을 만들면 고칠 곳마다 수정 전·후를 보여 드려요. 체크한 곳만 문서에 적용되고, 적용한 뒤에도 되돌릴 수 있어요. 글과 표 칸의 내용만 바꿀 수 있어요(행·문단 추가나 삭제는 [편집]에서).')}</Hint>
           <Row>
             <ActionButton tone={proposal ? 'secondary' : 'primary'} size="md" data-testid="post-ai-edit-propose"
               loading={busy === 'propose'} disabled={!instruction.trim() || busy !== null} onClick={() => { void propose(); }}>
@@ -174,7 +174,7 @@ const PostAiEditDrawer: React.FC<Props> = ({ open, onClose, postId, onApplied })
               </ChangeCard>
             ))}
             {proposal.dropped > 0 && (
-              <NotDoneItem>{t('aiEdit.dropped', 'AI 수정안 중 {{n}}곳은 칸 형식(숫자·선택 보기)에 맞지 않아 뺐어요.', { n: proposal.dropped })}</NotDoneItem>
+              <NotDoneItem>{t('aiEdit.dropped', 'Cue 수정안 중 {{n}}곳은 칸 형식(숫자·선택 보기)에 맞지 않아 뺐어요.', { n: proposal.dropped })}</NotDoneItem>
             )}
             {(proposal.not_done.length > 0 || proposal.emptied > 0) && (
               <NotDone>

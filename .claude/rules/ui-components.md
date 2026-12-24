@@ -82,6 +82,12 @@ paths:
 - **우측 정렬은 빈 칸막이(spacer)가 아니라 `margin-left:auto`** — 칸막이로 밀면 줄이 바뀔 때
   버튼이 **새 줄의 왼쪽**으로 떨어진다(1024px 실측 left 20 → 수정 후 right 1004).
 
+### 화면 속 AI 의 이름은 «Cue», 그림은 별 하나 (2026-12-24 · D92 · `docs/CUE_UNIFY_DESIGN.md`)
+- 단추 이름 = «Cue + 하는 일»(요약·초안·수정·다듬기·채우기·예측·업무 추가·추가). 이미 뜻이 분명한 이름(업무 추출·번역하기·말로 추가·메일 내용 요약)은 그대로 두고 별만 붙인다.
+- 그림은 `components/Common/CueStar.tsx` 하나. ✨ 글자·말풍선·체크박스·새 SVG 를 만들지 않는다(`AiActionButton`·`AiAssistButton` 은 별을 스스로 그린다).
+- 한글에서 «Cue 가 · Cue 에게» 처럼 띄어 쓴다. «AI» 는 사용량·한도, 연결된 AI 앱·«내 AI», 동의·약관, 랜딩, 관리자에만.
+- 가드 `node scripts/guard-invariants.js --category=cuename`(양성 대조 포함) — 남길 까닭이 있는 문구는 그 허용 목록에 자리로 더한다.
+
 ### 이름 앞 아이콘은 한 모양이다
 공용 `LetterAvatar`(라운드 박스, 크기×0.28)가 30곳에서 쓰이는데 손으로 만든 아바타 **12곳이 원형**이었다 —
 같은 사람이 화면마다 다른 모양이었다. 전부 라운드 박스로 모으고 **가드 `--category=avatarshape`** 로 못을 박았다.

@@ -2460,6 +2460,46 @@ function checkMenuName() {
   report('menuname', `LLM 프롬프트 메뉴 이름 ↔ 화면 라벨 (메뉴 ${menus.CUE_MENUS.length}개 × ko/en)`, bad.length === 0, bad);
 }
 
+// ─────────────────────────────────────────────────────────────
+// cuename — 화면 속 AI 의 이름은 «Cue» 하나 (D92 · docs/CUE_UNIFY_DESIGN.md 4절)
+//   «AI» 라는 낱말은 사용량·외부 앱 연결·동의·약관·랜딩·관리자에만. 새 문구가 다시 «AI 로 …» 로 갈라지면 여기서 막는다.
+//   남겨 둘 까닭이 있는 문구는 아래 허용 목록에 까닭이 읽히는 자리로 더한다(목록 밖 = 실패).
+const CUENAME_FREE_NS = new Set(['landing', 'admin', 'legal']);
+const CUENAME_ALLOW = [
+  /^common:(apitoken|adminFeedback|adminInq|adminReplyDraft|provenance\.agent)/, // 외부 AI 앱 · 관리자
+  /^common:(limit|trialBanner)\./, /^auth:/, /^plan:/, /^settings:addon\./,         // 사용량·한도·요금
+  /^layout:nav\.(aiUsage|searchAliases)/, /^settings:cue\.(usageLink|sectionDesc)$/, /^common:cueTip\.title$/,
+  /^profile:(aiApps|agentConsent|devConnect)\./, /^settings:(aiAgent|serviceKey|wsDeletion|wspage)\./,
+  /^qmail:sentVia/, /^qtalk:(chat\.viaAgentGeneric|page\.comingSoon)/, /^qcalendar:defaults\./, /^org:activity\./, /^dashboard:onboarding\.step\.connect_ai_app/,
+  /^cueagent:/,                                                                     // «내 AI» (5단계)
+  /\.consentTitle$/, /^qfile:chatExtract\.privacy$/, /^payroll:statement\.hint$/,   // 자료가 AI 로 나간다는 고지
+  /^common:signupSurvey\./, /^profile:qnoteProfile\.bioPlaceholder$/, /^settings:brand\.taglinePlaceholder$/, // 예문
+];
+function cueNameBad(ns, key, text) {
+  const id = `${ns}:${key}`;
+  if (CUENAME_FREE_NS.has(ns)) return null;
+  if (/Cue에게|Q ?helper/.test(text)) return `${id} — «${/Q ?helper/.test(text) ? 'Q helper' : 'Cue에게'}» → «Cue»·«Cue 에게»`;
+  if (/✨/.test(text)) return `${id} — 글자 ✨ 대신 CueStar`;
+  if (CUENAME_ALLOW.some((re) => re.test(id))) return null;
+  return /(?<![A-Za-z])AI(?![A-Za-z])/.test(text) ? `${id} — «AI» → «Cue» («${text.slice(0, 50)}»)` : null;
+}
+function checkCueName() {
+  const bad = []; let n = 0;
+  if (!cueNameBad('qtask', 'x', 'AI 로 만들기') || !cueNameBad('qtask', 'x', 'Cue에게') || cueNameBad('qtask', 'x', 'Cue 요약 · MAIL') || cueNameBad('plan', 'x', 'AI 사용량')) bad.push('양성 대조 실패 — 판정이 죽어 있다');
+  for (const loc of ['ko', 'en']) {
+    const dir = `${ROOT}/dev-frontend/public/locales/${loc}`;
+    for (const f of fs.readdirSync(dir).filter((x) => x.endsWith('.json'))) {
+      const go = (v, k) => {
+        if (typeof v === 'string') { n += 1; const b = cueNameBad(f.slice(0, -5), k, v); if (b) bad.push(`[${loc}] ${b}`); }
+        else if (v && typeof v === 'object') for (const [a, c] of Object.entries(v)) go(c, k ? `${k}.${a}` : a);
+      };
+      go(JSON.parse(fs.readFileSync(`${dir}/${f}`, 'utf8')), '');
+    }
+  }
+  if (n < 5000) bad.push(`문구를 ${n}개밖에 못 읽음 — 재지 못했다`);
+  report('cuename', `화면 속 AI 이름은 «Cue» 하나 (${n}개 문구)`, bad.length === 0, bad);
+}
+
 // ═══════════════════════════════════════════════
 // statuslabel — LLM 컨텍스트의 상태 라벨 ↔ 화면 문구 일치 + raw ENUM 유출 0
 // ═══════════════════════════════════════════════
@@ -4763,6 +4803,7 @@ const CATEGORIES = {
   fileinline: checkFileInline,
   menuname: checkMenuName,
   statuslabel: checkStatusLabel,
+  cuename: checkCueName,
   overlaytop: checkOverlayTop,
   phonetop: checkPhoneTop,
   chromeoffset: checkChromeOffset,

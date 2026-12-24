@@ -220,7 +220,7 @@ export default function AiTaskCreateModal({ open, onClose, businessId, projectId
         });
         setCandidates(list);
         setAiInstructions(nextInstructions);
-        setReasoning([note, rejected ? t('ai.refineRejected', { n: rejected, defaultValue: 'AI 가 낸 변경 중 {{n}}건은 맞지 않아 반영하지 않았어요.' }) as string : ''].filter(Boolean).join(' · '));
+        setReasoning([note, rejected ? t('ai.refineRejected', { n: rejected, defaultValue: 'Cue 가 낸 변경 중 {{n}}건은 맞지 않아 반영하지 않았어요.' }) as string : ''].filter(Boolean).join(' · '));
       } catch (e) {
         setError(mapApiError(e, tErr));   // 실패해도 목록은 그대로(원본을 지키는 것이 이 경로의 계약)
       } finally {
@@ -385,13 +385,13 @@ export default function AiTaskCreateModal({ open, onClose, businessId, projectId
 
   return (
     <Backdrop onClick={onClose}>
-      <Dialog $wide={stage === 'preview'} onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label={t('ai.title', 'AI 로 업무추가') as string}>
+      <Dialog $wide={stage === 'preview'} onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label={t('ai.title', 'Cue 업무 추가') as string}>
         <Header>
           <Title>
             <Sparkle>
               <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.4 7.4H22l-6.2 4.5 2.4 7.4L12 16.8 5.8 21.3l2.4-7.4L2 9.4h7.6L12 2z"/></svg>
             </Sparkle>
-            {t('ai.title', 'AI 로 업무추가')}
+            {t('ai.title', 'Cue 업무 추가')}
           </Title>
           <CloseBtn type="button" onClick={onClose} aria-label="Close">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
@@ -494,7 +494,7 @@ export default function AiTaskCreateModal({ open, onClose, businessId, projectId
           {stage === 'loading' && (
             <LoadingBox>
               <Spinner />
-              <LoadingText>{t('ai.loadingTitle', 'AI 가 업무를 분해하고 있어요')}</LoadingText>
+              <LoadingText>{t('ai.loadingTitle', 'Cue 가 업무를 나누고 있어요')}</LoadingText>
               <LoadingSub>{t('ai.loadingSub', '결과물 중심으로 단계를 나누는 중...')}</LoadingSub>
               <ProgressTrack><ProgressFill /></ProgressTrack>
               <LoadingHint>{t(routineMode ? 'ai.loadingHintRoutine' : 'ai.loadingHint') as string}</LoadingHint>
@@ -585,7 +585,7 @@ export default function AiTaskCreateModal({ open, onClose, businessId, projectId
             <>
               <ModalActionButton variant="secondary" onClick={onClose}>{t('ai.cancel', '취소')}</ModalActionButton>
               <ModalActionButton variant="ai" onClick={() => generate()} disabled={!prompt.trim() || submitting}>
-                {submitting ? t('ai.generating', '정리하는 중...') : t('ai.generate', 'AI 로 정리하기')}
+                {submitting ? t('ai.generating', '정리하는 중...') : t('ai.generate', '정리하기')}
               </ModalActionButton>
             </>
           )}
