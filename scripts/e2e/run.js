@@ -438,7 +438,6 @@ const SUITES = {
   chatattachentity: () => require('./canary-chat-attach-entity'),   // 채팅 «+» 업무·일정 첨부(이미 있는 것을 골라 카드로) · 옛 «추가» 없음 · 데스크탑 카드 0→1 (2026-12-09)
   chatattachremove: () => require('./canary-chat-attach-remove'),   // 채팅 첨부 하나씩·모두 삭제(3폭 · 남의 창 실시간 · 남의 글 × 없음) + 새 대화 참여자 1명 이상(운영 «탁부장님 1:1» 2026-12-14)
   chatphotopick: () => require('./canary-chat-photo-pick'),   // 채팅 «+» 사진 찍기·고르기 바로 열림(폰·태블릿) · 고객 파일 바로 · 데스크탑 종전 시트 (2026-12-23)
-  drivepick: () => require('./canary-drive-pick'),   // 첨부 «Drive 에서 찾아보기» — 기기별 여는 방식(폰·사파리·앱은 새 창) · 취소·숫자·완료 반영 (2026-12-23)
   chatmeeting: () => require('./canary-chat-meeting'),   // 채팅 «+» 화상 미팅 — 연결 없음/둘 다(계정 라디오)/고객 방 안내 · 카드 «참여하기» 3폭 (2026-12-14)
   wslastpath: () => require('./canary-ws-last-path'),   // 워크스페이스를 바꾸면 그 워크스페이스에서 마지막에 보던 화면으로 (2026-11-26)
   // Q sale 2차 신고 15건의 화면 계약 — 필터줄·헤더 배치·행 액션·메모판. 폰·태블릿·데스크탑 3폭.

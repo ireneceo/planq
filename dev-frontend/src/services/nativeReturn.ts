@@ -33,13 +33,6 @@ export async function handleNativeReturnUrl(u: URL): Promise<boolean> {
     }));
     return true;
   }
-  // Drive 파일 고르기 복귀 — 기다리던 화면(hooks/useDrivePickWindow)이 받아 서버에 확인한다. 로그인·연동 신호와 섞지 않는다.
-  if (u.searchParams.get('kind') === 'drivepick') {
-    window.dispatchEvent(new CustomEvent('planq:drivepick', {
-      detail: { pick: u.searchParams.get('pick') || '', claim: u.searchParams.get('claim') || '' },
-    }));
-    return true;
-  }
   // 로그인 **실패**도 앱으로 돌아온다(서버 failLogin). 페어링을 지우고 로그인 화면이 사유를 말하게 한다.
   const loginError = u.searchParams.get('error');
   if (loginError) {

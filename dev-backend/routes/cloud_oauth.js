@@ -20,9 +20,6 @@ const { BusinessCloudToken, Business } = require('../models');
 const gdrive = require('../services/gdrive');
 const gcal = require('../services/google_calendar');
 const gscopes = require('../services/googleScopes');
-const drivePick = require('../services/drivePick');
-const { sendDrivePickResult } = require('../utils/drivePickPage');
-const { logAudit } = require('../services/auditService');
 // 워크스페이스 토큰도 개인 연동과 같은 기준으로 암호화해 저장한다 (2026-08-19).
 const cloudTokenCrypto = require('../services/cloudTokenCrypto');
 const { logOauthFailure } = require('../utils/oauthLog');
@@ -39,20 +36,6 @@ function buildCallbackHtml({ provider, ok, title, body }) {
 // ─── OAuth 콜백 ───
 // Google 이 이 엔드포인트로 리디렉트. state 로 사용자 복원.
 router.get('/callback/gdrive', async (req, res) => {
-  // ★ 파일 고르기(«새 창에서 고르기», services/drivePick)가 같은 주소로 돌아온다 — 구글에 등록된 주소가 이것 하나다.
-  //   서명 문맥이 달라 연결용 state 와 섞이지 않는다. 맨 앞에서 갈라 **연결 행을 절대 건드리지 않는다**(취소·만료 포함).
-  const pickId = drivePick.parseState(req.query.state);
-  if (pickId) {
-    const out = await drivePick.handleCallback(pickId, req.query, req.cookies);
-    // 구글이 무엇을 돌려줬는지 — 이름만(값에는 code·파일 id 가 있다)
-    if (out.result === 'failed') console.warn('[drive/pick] failed:', out.reason, 'keys=', Object.keys(req.query).filter((k) => /^[a-z_]{1,30}$/.test(k)).join(','));
-    if (out.result === 'picked' || out.result === 'pending_claim') {
-      const s = out.session;
-      logAudit(req, { action: 'drive_pick_selected', targetType: 'external_connection', userId: s.userId, businessId: s.businessId,
-        newValue: { scope: s.scope, account_email: s.email, count: s.fileIds.length, other_account: drivePick.isOtherAccount(s) } });
-    }
-    return sendDrivePickResult(req, res, pickId, out);
-  }
   const { code, state, error: oauthError } = req.query;
   const ok = (title, body) => buildCallbackHtml({ provider: 'gdrive', ok: !title.includes('실패'), title, body });
 

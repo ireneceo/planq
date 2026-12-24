@@ -22,8 +22,6 @@ const personalOauth = require('../services/personalOauth');
 const gdrive = require('../services/gdrive');
 const { importDriveFile } = require('../services/driveImport');
 const { logAudit } = require('../services/auditService');
-const drivePick = require('../services/drivePick');
-const { cookieSecure } = require('../services/authTokens');
 
 // external_connections 의 같은 이름 헬퍼와 **같은 술어**여야 한다.
 //   (여기서 느슨해지면 목록은 막히는데 가져오기는 열리는 식으로 갈라진다.)
@@ -146,14 +144,8 @@ async function importHandler(req, res, next, forcedScope) {
     if (!(await isProjectInBusiness(projectId, bizId))) return errorResponse(res, 'invalid_project_id', 400);
     if (!(await isFolderInBusiness(folderId, bizId, projectId))) return errorResponse(res, 'invalid_folder_id', 400);
 
-    // «새 창에서 고르기» 로 고른 파일은 **그 자리에서 로그인한 구글 계정**의 권한으로 읽는다(services/drivePick).
-    const r = req.body.pick_id
-      ? drivePick.driveForImport(String(req.body.pick_id), { userId: req.user.id, businessId: bizId, scope, fileId })
-      : await resolveDrive(req, bizId, scope);
+    const r = await resolveDrive(req, bizId, scope);
     if (!r.ok) return errorResponse(res, r.code, r.status);
-    // ★ 회사 Drive 를 연결한 계정이 아니면 개인 Drive 와 같게 — 나만 보기(L1) · 프로젝트로는 못 넣는다.
-    //   안 그러면 «회사 Drive» 자리에서 개인 구글 계정으로 고른 파일이 워크스페이스 전체로 들어간다(위 두 축 규칙).
-    if (r.otherAccount && projectId) return errorResponse(res, 'pick_other_account_project', 400);
 
     let meta;
     try {
@@ -174,7 +166,7 @@ async function importHandler(req, res, next, forcedScope) {
         folderId,
         projectId,
         // 개인 Drive 에서 온 것은 개인 등급(L1). 팀 Drive 는 프로젝트면 L2, «내 파일» 자리면 L1, 아니면 워크스페이스 공용(L3).
-        visibility: scope === 'personal' || wantPrivate || r.otherAccount ? 'L1' : (projectId ? 'L2' : 'L3'),
+        visibility: scope === 'personal' || wantPrivate ? 'L1' : (projectId ? 'L2' : 'L3'),
         // 사용자가 고른 자리에 넣는다 — 같은 Drive 파일이 **다른 자리**에 있으면 그것을 돌려주지 않는다
         //   (돌려주면 고른 폴더에 아무것도 안 생긴다). 바이트는 sha256 dedup 으로 한 벌만 남는다.
         matchPlacement: true,
@@ -260,58 +252,6 @@ router.get('/drive/picker-token', authenticateToken,
       });
     } catch (err) { next(err); }
   });
-
-// ─── 새 창에서 고르기 (폰·앱·사파리) ────────────────────
-// 화면 안 Picker 가 막히는 기기용. 왜·보안 규칙은 services/drivePick 머리말.
-//   POST   /api/drive/pick/start  { business_id, scope, app }  → { connected, pick_id, url }
-//   GET    /api/drive/pick/:id                                → { status, files, … }  (본인만 · 토큰은 안 나간다)
-//   POST   /api/drive/pick/:id/claim { claim | code }         → 시작한 사람이 받았다
-//   DELETE /api/drive/pick/:id                                → 그만두기
-router.post('/drive/pick/start', authenticateToken, ...perUserDaily('drive-pick', { perMin: 10, perDay: 200 }),
-  async (req, res, next) => {
-    try {
-      const bizId = parseInt(req.body.business_id, 10);
-      if (!bizId) return errorResponse(res, 'business_id_required', 400);
-      if (!(await assertBusinessMember(req, bizId))) return errorResponse(res, 'no_business_access', 403);
-      const scope = parseScope(req.body.scope);
-      const r = await resolveDrive(req, bizId, scope);
-      if (!r.ok) return successResponse(res, { connected: false, scope, reason: r.code });
-      if (!gdrive.isConfigured()) return errorResponse(res, 'drive_pick_unavailable', 503);
-      // 연결한 본인에게만 그 계정을 미리 골라 준다 — 팀원에게 주면 모르는 계정의 비밀번호를 묻는다.
-      const own = scope === 'personal' || (r.token && r.token.connected_by === req.user.id);
-      const p = drivePick.start({
-        userId: req.user.id, businessId: bizId, scope, accountEmail: r.label,
-        loginHint: own ? r.label : null, app: req.body.app === true,
-      });
-      if (!p) return errorResponse(res, 'drive_pick_busy', 503);
-      res.cookie(p.cookie.name, p.cookie.value, {
-        httpOnly: true, secure: cookieSecure(res), sameSite: 'lax', path: p.cookie.path, maxAge: p.cookie.maxAge,
-      });
-      logAudit(req, { action: 'drive_pick_started', targetType: 'external_connection', businessId: bizId, newValue: { scope } });
-      return successResponse(res, { connected: true, scope, pick_id: p.id, url: p.url });
-    } catch (err) { next(err); }
-  });
-
-router.get('/drive/pick/:id', authenticateToken, (req, res) => {
-  const s = drivePick.getOwned(req.params.id, req.user.id);
-  res.set('Cache-Control', 'no-store');
-  return s ? successResponse(res, drivePick.view(s)) : errorResponse(res, 'pick_expired', 404);
-});
-
-router.post('/drive/pick/:id/claim', authenticateToken, (req, res) => {
-  const out = drivePick.claim(req.params.id, req.user.id, req.body || {});
-  if (!out.ok) return errorResponse(res, out.reason, out.reason === 'pick_expired' ? 404 : 400);
-  logAudit(req, { action: 'drive_pick_claimed', targetType: 'external_connection', businessId: out.session.businessId,
-    newValue: { scope: out.session.scope, account_email: out.session.email } });
-  return successResponse(res, drivePick.view(out.session));
-});
-
-router.delete('/drive/pick/:id', authenticateToken, (req, res) => {
-  const s = drivePick.getOwned(req.params.id, req.user.id);
-  drivePick.drop(req.params.id, req.user.id);
-  if (s) logAudit(req, { action: 'drive_pick_dropped', targetType: 'external_connection', businessId: s.businessId, newValue: { scope: s.scope } });
-  return successResponse(res, { dropped: true });
-});
 
 router.post('/drive/import', authenticateToken, ...perUserDaily('drive-import', { perMin: 20, perDay: 500 }),
   (req, res, next) => importHandler(req, res, next, null));
