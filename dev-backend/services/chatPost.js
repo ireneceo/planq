@@ -85,6 +85,7 @@ async function notifyNewMessage({ conv, senderId, body }) {
       const clientIds = new Set(participants.filter((p) => p.role === 'client').map((p) => p.user_id));
       recipientIds = recipientIds.filter((id) => !clientIds.has(id));
     }
+    recipientIds = await require('./convReadAccess').openRecipients(conv, recipientIds);   // 프로젝트에서 뺀 고객은 참여자 행이 남아도 받지 않는다
     if (recipientIds.length) {
       const { notifyMany } = require('../routes/notifications');
       const { getMemberDisplayName } = require('./displayName');

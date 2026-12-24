@@ -222,7 +222,8 @@ async function postChatMessage(prep, o = {}) {
       const clientParts = participants.filter((p) => p.role === 'client').map((p) => p.user_id);
       recipientIds = recipientIds.filter((id) => !clientParts.includes(id));
     }
-    const mentionedSet = new Set(mentioned);
+    recipientIds = await require('../convReadAccess').openRecipients(conv, recipientIds);   // 프로젝트에서 뺀 고객은 참여자 행이 남아도 받지 않는다
+    const mentionedSet = new Set(mentioned.map(Number));
     const plainRecipients = recipientIds.filter((id) => !mentionedSet.has(id));
 
     if (mentioned.length > 0) {

@@ -158,7 +158,7 @@ async function deliverChat({ invoice, actorUserId, message, shareUrl, io, conver
       //   (2026-10-15 Fable 결정 P2·P3: 채팅+메일이면 알림 메일과 청구서 메일 두 통, 메일만이면 앱 알림 0 이었다).
       //   여기서는 카드가 놓인 대화방의 나머지 참여자(팀)만 그 대화방으로.
       const payerUserId = await payerUserIdOf(invoice);
-      const otherIds = targetIds.filter((uid) => Number(uid) !== payerUserId);
+      const otherIds = await require('./convReadAccess').openRecipients(conv, targetIds.filter((uid) => Number(uid) !== payerUserId));   // 지금 이 방을 못 보는 고객은 뺀다
       if (otherIds.length) {
         await notifyMany({
           userIds: otherIds,

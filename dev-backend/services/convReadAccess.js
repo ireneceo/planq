@@ -20,4 +20,25 @@ async function convReadDenied(conv, userId) {
   return null;
 }
 
-module.exports = { convReadDenied };
+/**
+ * 새 글 알림을 받을 사람 — 참여자 행은 고객을 프로젝트에서 뺀 뒤에도 남는다. 멤버가 아닌 사람은 **지금 그 방을 볼 수 있을 때만** 남긴다
+ *   (2026-12-24 Fable — 뺀 고객에게 본문이 알림으로 갔다). 판정이 실패하면 뺀다(닫는 쪽).
+ *   방의 글·카드를 참여자에게 알리는 문은 notifyMany 앞에서 이 함수를 부른다.
+ */
+async function openRecipients(conv, userIds) {
+  const ids = [...new Set((userIds || []).map(Number).filter(Boolean))];
+  if (!ids.length) return [];
+  const { BusinessMember } = require('../models');
+  const staff = new Set((await BusinessMember.findAll({
+    where: { business_id: conv.business_id, user_id: ids, removed_at: null }, attributes: ['user_id'], raw: true,
+  })).map((m) => Number(m.user_id)));
+  const out = [];
+  for (const id of ids) {
+    if (staff.has(id)) { out.push(id); continue; }
+    try { if (await canAccessConversation(id, conv)) out.push(id); }
+    catch (e) { console.warn('[convReadAccess] openRecipients', e.message); }
+  }
+  return out;
+}
+
+module.exports = { convReadDenied, openRecipients };

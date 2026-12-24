@@ -62,9 +62,12 @@ async function liveRevoke() {
     const open = (u) => new Promise((res, rej) => { const s = connect(BASE, { auth: { token: u.token }, transports: ['websocket'], forceNew: true }); socks.push(s); s.got = []; s.on('message:new', (m) => s.got.push(`${m.conversation_id}:${m.content}`)); s.on('connect', () => res(s)); s.on('connect_error', rej); });
     const [so, sm] = [await open(owner), await open(mem)];
     for (const s of [so, sm]) for (const id of [room, stay, priv, alien]) s.emit('join:conversation', id);
-    const rooms = async (s, id) => { await sleep(350); const all = await new Promise((r) => s.emit('debug:rooms', r)); return [`conv:${id}`, `conv:${id}:staff`].filter((x) => all.includes(x)).length; };
-    const inProj = async (s) => { await sleep(350); return (await new Promise((r) => s.emit('debug:rooms', r))).includes(`project:${hidden.id}`); };
-    ok('③ 준비 — 멤버가 방 2개씩에 들어 있다', await rooms(sm, room) === 2 && await rooms(sm, stay) === 2 && await rooms(sm, alien) === 0);
+    // «들어갔다» 는 될 때까지(최대 5초 · joined/joinedProj) · «없다·남았다» 는 1초 둔 뒤 — 서버가 바빠 입장이 늦으면 350ms 로는 헛빨강이 났다(2026-12-24)
+    const rooms = async (s, id, wait = 1000) => { await sleep(wait); const all = await new Promise((r) => s.emit('debug:rooms', r)); return [`conv:${id}`, `conv:${id}:staff`].filter((x) => all.includes(x)).length; };
+    const joined = async (s, id) => { let c = 0; for (let i = 0; i < 50 && c !== 2; i += 1) c = await rooms(s, id, 100); return c; };
+    const inProj = async (s, wait = 1000) => { await sleep(wait); return (await new Promise((r) => s.emit('debug:rooms', r))).includes(`project:${hidden.id}`); };
+    const joinedProj = async (s) => { for (let i = 0; i < 50; i += 1) if (await inProj(s, 100)) return true; return false; };
+    ok('③ 준비 — 멤버가 방 2개씩에 들어 있다', await joined(sm, room) === 2 && await joined(sm, stay) === 2 && await rooms(sm, alien) === 0);
 
     await call('DELETE', `/api/conversations/${BIZ}/${room}/participants/${mem.id}`);
     let n = await rooms(sm, room);
@@ -76,7 +79,7 @@ async function liveRevoke() {
     sm.emit('join:conversation', room);
     ok('  화면이 다시 신청해도 못 들어간다', await rooms(sm, room) === 0);
     await call('POST', `/api/conversations/${BIZ}/${room}/participants`, { user_id: mem.id });
-    n = await rooms(sm, room);
+    n = await joined(sm, room);
     ok('다시 초대 → 새로고침 없이 돌아온다', n === 2, `방 ${n}`);
 
     await call('DELETE', `/api/conversations/${BIZ}/${room}/participants/${owner.id}`);
@@ -92,7 +95,7 @@ async function liveRevoke() {
     for (const [name, demote] of doors) {
       await call('PUT', `/api/businesses/${BIZ}/members/${mem.id}/role`, { role: 'admin' });
       sm.emit('join:project', hidden.id);
-      ok(`${name}: 관리자가 되면 신청해 둔 방에 들어간다`, await rooms(sm, alien) === 2 && await inProj(sm));
+      ok(`${name}: 관리자가 되면 신청해 둔 방에 들어간다`, await joined(sm, alien) === 2 && await joinedProj(sm));
       await demote();
       const [a, st, pj] = [await rooms(sm, alien), await rooms(sm, stay), await inProj(sm)];
       ok(`${name}: 멤버로 강등 → 참여 안 한 방 0 · 숨은 프로젝트 방 0 · 참여한 방은 남음`, a === 0 && !pj && st === 2, `안 한 방 ${a} · 프로젝트 ${pj} · 한 방 ${st}`);
@@ -181,8 +184,45 @@ async function liveClients() {
     ok('  목록에도 없고 글도 403', !(await listed(d, rb)) && await http(d, rb) === 403, `HTTP ${await http(d, rb)}`);
     ok('  새로 연결해도 못 들어간다', await gone(await open(d), rb));
     ok('  대조군 — 프로젝트 없는 자기 방 · 같은 프로젝트의 다른 고객은 그대로', await has(sd, free) && await listed(d, free) && await http(d, free) === 200 && await has(sz, rb) && await listed(z, rb));
+    // 새 글 알림(2026-12-24) — 뺀 고객의 참여자 행은 남아 있다. 글(일반·@멘션)·전달/카드 알림 둘 다 뺀 고객 0 · 대조군 같은 프로젝트의 다른 고객·멤버는 받는다
+    const { Notification } = require('../models');
+    const bells = async (u, mark) => Notification.count({ where: { user_id: u.id, [Op.or]: [{ body: { [Op.like]: `%${mark}%` } }, { title: { [Op.like]: `%${mark}%` } }] } });
+    const rung = async (u, mark) => until(async () => (await bells(u, mark)) > 0);
+    await cp.joinParticipant(rb, mem.id, 'member');
+    const m1 = `알림시험${Date.now()}`;
+    const dName = (await User.findByPk(d.id)).name.replace(/[^가-힣]/g, '');
+    await call('POST', `/api/projects/conversations/${rb}/messages`, { content: `${m1} @${dName}` });
+    ok('  새 글 알림 — 뺀 고객 0 · 대조군 다른 고객·멤버는 받는다', await rung(z, m1) && await rung(mem, m1) && await bells(d, m1) === 0, `뺀 고객 ${await bells(d, m1)} · 다른 고객 ${await bells(z, m1)}`);
+    // 알림을 보내는 문 셋을 이 프로세스에서 직접 — 거름을 켜면 뺀 고객 0, 거름만 끄면(대조군) 1건이 가야 한다
+    const CR = require('../services/convReadAccess'); const filter = CR.openRecipients;
+    const chat = require('../services/actions/chat_actions');
+    const doors = {
+      글: async (m) => chat.postChatMessage(await chat.prepareChatPost({ userId: owner.id }, { conversationId: rb }), { senderId: owner.id, content: m }),
+      '카드·전달': async (m) => require('../services/chatPost').notifyNewMessage({ conv: await Conversation.findByPk(rb), senderId: owner.id, body: m }),
+      '청구서 카드': async (m) => require('../services/invoiceDelivery').deliverChat({ invoice: { id: 0, business_id: BIZ, project_id: proj.id, client_id: null, invoice_number: m, title: '[시험]', currency: 'KRW', grand_total: 1000, status: 'sent' }, actorUserId: owner.id, io: null, conversationId: rb }),
+    };
+    for (const [name, send] of Object.entries(doors)) {
+      const [on, off] = [`켬${Date.now()}`, `끔${Date.now()}`];
+      await send(on); const others = await rung(z, on) && await rung(mem, on); const cut = await bells(d, on);
+      CR.openRecipients = async (c, l) => l;
+      try { await send(off); await rung(d, off); } finally { CR.openRecipients = filter; }
+      ok(`  ${name} 알림 — 뺀 고객 0 · 다른 고객·멤버는 받는다 · 거름을 끄면 뺀 고객에게 간다`, others && cut === 0 && await bells(d, off) === 1, `켬 ${cut} · 끔 ${await bells(d, off)}`);
+    }
+    ok('  참여자 행은 남아 있다(행이 없어서 안 간 게 아니다)', await ConversationParticipant.count({ where: { conversation_id: rb, user_id: d.id } }) === 1);
     await call('POST', `/api/projects/${proj.id}/clients`, { client_id: d.client });
     ok('  다시 넣음 → 새로고침 없이 돌아온다', await has(sd, rb) && await listed(d, rb) && await http(d, rb) === 200);
+
+    const m3 = `복귀시험${Date.now()}`;
+    await call('POST', `/api/projects/conversations/${rb}/messages`, { content: m3 });
+    ok('  다시 넣은 뒤엔 알림도 간다', await rung(d, m3));
+
+    // 고객 채널이 아닌 프로젝트 방(2026-12-24) — 프로젝트 고객이 참여자로 들어 있어도 글·목록·실시간이 함께 닫힌다
+    const inner = await room('[시험] 내부 프로젝트 방', { channel_type: 'internal', project_id: proj.id }, [owner, mem, z]);
+    const smi = await open(mem);
+    for (const s of [so, sz, smi]) s.emit('join:conversation', inner);
+    ok('내부 프로젝트 방 — 참여자로 든 프로젝트 고객에게 글 403 · 목록 0 · 실시간 0', await has(smi, inner) && await gone(sz, inner) && await deaf(so, sz, inner, smi) && !(await listed(z, inner)) && await http(z, inner) === 403, `HTTP ${await http(z, inner)}`);
+    ok('  새로 연결해도 저절로 들어가지 않는다', await gone(await open(z), inner));
+    ok('  대조군 — 멤버는 목록·글·실시간 그대로 · 그 고객의 고객 채널도 그대로', await listed(mem, inner) && await http(mem, inner) === 200 && await has(sz, rb) && await listed(z, rb) && await http(z, rb) === 200);
 
     // 삭제
     await call('DELETE', `/api/clients/${BIZ}/${b.client}`);
@@ -240,6 +280,7 @@ async function liveClients() {
     if (tasks.length) await require('../models').Task.destroy({ where: { id: tasks }, force: true });
     for (const id of convs) { await sequelize.query('DELETE FROM messages WHERE conversation_id = ?', { replacements: [id] }); await cp.removeRows({ conversation_id: id }); await Conversation.destroy({ where: { id } }); }
     if (proj) { await ProjectClient.destroy({ where: { project_id: proj.id } }); await ProjectMember.destroy({ where: { project_id: proj.id } }); await proj.destroy(); }
+    if (convs.length) await require('../models').Notification.destroy({ where: { entity_type: 'conversation', entity_id: convs } });
     if (clients.length) await Client.destroy({ where: { id: clients } });
     for (const id of users) { try { await User.destroy({ where: { id } }); } catch (e) { ok(`④ 치우기 — 임시 계정 ${id}`, false, e.message); } }
   }
