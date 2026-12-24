@@ -3411,6 +3411,7 @@ router.post('/:id/clients', authenticateToken, ...require('../middleware/costGua
           businessId: project.business_id, projectIds: [project.id], userId: contact_user_id,
           clientId: clientRow ? clientRow.id : null, actorUserId: req.user.id,
         });
+        await require('../services/conversationRoomJoin').rejoinWanted(req.app.get('io'), contact_user_id);   // 뺐다 다시 넣은 고객 — 새로고침 없이
       } catch (e) { console.warn('[project client add] join customer channel', e.message); }
     }
     await createAuditLog({

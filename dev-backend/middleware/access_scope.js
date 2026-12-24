@@ -324,6 +324,11 @@ async function canAccessConversation(userId, conversation, scope) {
     return isConversationParticipant(userId, conversation.id);
   }
   if (!scope.isClient) return false;
+  // 프로젝트에 걸린 방은 **지금 그 프로젝트의 고객** 이어야 한다(2026-12-24 Fable — 글 읽기 convReadDenied 와 같은 선).
+  //   프로젝트에서 뺀 고객은 참여자 행·고객 행이 남아 있어, 이 줄이 없으면 목록·실시간만 열리고 글은 403 이었다.
+  let clientPid = conversation.project_id;
+  if (clientPid === undefined) clientPid = (await Conversation.findByPk(conversation.id, { attributes: ['project_id'] }))?.project_id;
+  if (clientPid && !scope.projectClientProjectIds.map(Number).includes(Number(clientPid))) return false;
   // Client: participant 또는 client_id 매칭
   const participant = await ConversationParticipant.findOne({
     where: { conversation_id: conversation.id, user_id: userId },
@@ -393,7 +398,14 @@ async function conversationListWhere(userId, businessId, scope) {
 
   const allowed = Array.from(new Set([...partConvIds, ...clientConvIds]));
   if (allowed.length === 0) return { business_id: businessId, id: { [Op.in]: [-1] } };
-  return { business_id: businessId, id: { [Op.in]: allowed } };
+  // 프로젝트에 걸린 방은 지금 그 프로젝트의 고객일 때만 — canAccessConversation 의 고객 갈래와 같은 선(2026-12-24)
+  return {
+    business_id: businessId, id: { [Op.in]: allowed },
+    [Op.and]: [{ [Op.or]: [
+      { project_id: null },
+      ...(scope.projectClientProjectIds.length ? [{ project_id: { [Op.in]: scope.projectClientProjectIds } }] : []),
+    ] }],
+  };
 }
 
 // ─────────────────────────────────────────────

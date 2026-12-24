@@ -171,9 +171,18 @@ async function liveClients() {
     ok('보관 해제 → 새로고침 없이 돌아온다', await has(sa, ra));
     ok('  해제 뒤 새 연결은 저절로 들어간다', await has(await open(a), ra));
 
-    // 프로젝트에서 뺌 — 고객 행은 살아 있어 대화방은 입장 판정(canAccessConversation)대로 남는다(글 읽기 convReadDenied 는 403 — 두 판정이 갈라져 있다)
+    // 프로젝트에서 뺌 — 고객 행은 살아 있어도 그 프로젝트 방은 목록·실시간·글 읽기가 함께 닫힌다(2026-12-24)
+    const listed = async (u, id) => (await call('GET', `/api/conversations/${BIZ}`, undefined, u)).data.some((c) => Number(c.id) === id);
+    const free = await room('[시험] 프로젝트 없는 고객 방', { channel_type: 'customer', client_id: d.client }, [owner, d]);
+    sd.emit('join:conversation', free);
+    ok('④ 준비 — 뺄 고객이 프로젝트 방을 보고 있다', await has(sd, rb) && await has(sd, free) && await listed(d, rb) && await http(d, rb) === 200);
     await call('DELETE', `/api/projects/${proj.id}/clients/${dl.id}`);
-    ok('프로젝트에서 고객 뺌 → 프로젝트 고객 방 0', await out(sd, pc), `대화방 ${await has(sd, rb)} · 글 읽기 HTTP ${await http(d, rb)}`);
+    ok('프로젝트에서 고객 뺌 → 대화방·프로젝트 고객 방 0 · 신호도 안 간다', await gone(sd, rb) && await out(sd, pc) && await deaf(so, sd, rb, sz));
+    ok('  목록에도 없고 글도 403', !(await listed(d, rb)) && await http(d, rb) === 403, `HTTP ${await http(d, rb)}`);
+    ok('  새로 연결해도 못 들어간다', await gone(await open(d), rb));
+    ok('  대조군 — 프로젝트 없는 자기 방 · 같은 프로젝트의 다른 고객은 그대로', await has(sd, free) && await listed(d, free) && await http(d, free) === 200 && await has(sz, rb) && await listed(z, rb));
+    await call('POST', `/api/projects/${proj.id}/clients`, { client_id: d.client });
+    ok('  다시 넣음 → 새로고침 없이 돌아온다', await has(sd, rb) && await listed(d, rb) && await http(d, rb) === 200);
 
     // 삭제
     await call('DELETE', `/api/clients/${BIZ}/${b.client}`);
