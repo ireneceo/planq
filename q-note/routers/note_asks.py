@@ -17,6 +17,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
 
 from middleware.auth import get_current_user
+from services import ai_usage
 from services.ai_usage import AIBudgetBlocked
 from services.database import connect as db_connect
 from services.llm_service import answer_from_transcript
@@ -43,12 +44,13 @@ class AskBody(BaseModel):
 
 async def _owner_session(db, session_id: int, user_id: int):
   cur = await db.execute(
-    'SELECT id, user_id, status, input_type, participants, summary_full FROM sessions WHERE id = ?', (session_id,))
+    'SELECT id, user_id, business_id, status, input_type, participants, summary_full FROM sessions WHERE id = ?', (session_id,))
   row = await cur.fetchone()
   if not row:
     raise HTTPException(status_code=404, detail='session_not_found')
   if row['user_id'] != user_id:
     raise HTTPException(status_code=403, detail='owner_only')
+  ai_usage.set_owner(row['business_id'], user_id)
   return row
 
 

@@ -18,6 +18,7 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
 from middleware.auth import get_current_user
+from services import ai_usage
 from services.ai_usage import AIBudgetBlocked
 from services.billing_client import _node_base
 from services.database import connect as db_connect
@@ -65,6 +66,7 @@ async def _owner_session(db, session_id: int, user_id: int):
     raise HTTPException(status_code=404, detail='session_not_found')
   if row['user_id'] != user_id:
     raise HTTPException(status_code=403, detail='owner_only')
+  ai_usage.set_owner(row['business_id'], user_id)
   if (row['input_type'] or 'voice') == 'text':
     raise HTTPException(status_code=400, detail='not_supported')
   return row

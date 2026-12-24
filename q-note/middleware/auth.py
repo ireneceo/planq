@@ -3,6 +3,8 @@ from fastapi import HTTPException, Depends, WebSocket, status
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from jose import jwt, JWTError
 
+from services import ai_usage
+
 security = HTTPBearer()
 
 JWT_SECRET = os.getenv('JWT_SECRET', '')
@@ -31,7 +33,9 @@ def decode_token(token: str) -> dict:
 async def get_current_user(
   credentials: HTTPAuthorizationCredentials = Depends(security)
 ) -> dict:
-  return decode_token(credentials.credentials)
+  user = decode_token(credentials.credentials)
+  ai_usage.set_owner(None, user['user_id'])   # 워크스페이스는 노트를 연 뒤에 적는다
+  return user
 
 
 async def ws_authenticate(websocket: WebSocket) -> dict:

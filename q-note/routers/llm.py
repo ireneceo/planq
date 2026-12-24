@@ -11,6 +11,7 @@ import logging
 from datetime import datetime, timezone
 
 from services import note_summary as ns
+from services import ai_usage
 from services.ai_usage import AIBudgetBlocked
 from services.llm_service import translate_and_detect_question, generate_summary, generate_custom_request, resolve_summary_language
 
@@ -63,12 +64,13 @@ async def _load_meeting_context(session_id: int, user_id: int) -> Optional[dict]
   async with db_connect() as db:
     db.row_factory = aiosqlite.Row
     cursor = await db.execute(
-      'SELECT user_id, brief, participants, pasted_context FROM sessions WHERE id = ?',
+      'SELECT user_id, business_id, brief, participants, pasted_context FROM sessions WHERE id = ?',
       (session_id,)
     )
     row = await cursor.fetchone()
   if not row or row['user_id'] != user_id:
     return None
+  ai_usage.set_owner(row['business_id'], user_id)
   ctx = {}
   if row['brief']:
     ctx['brief'] = row['brief']
@@ -103,13 +105,14 @@ async def _load_own_summary(session_id: int, user_id: int, base_rev: Optional[in
   async with db_connect() as db:
     db.row_factory = aiosqlite.Row
     cur = await db.execute(
-      f'SELECT user_id, translate_enabled, translation_language, meeting_languages, {ns.STATE_COLS} FROM sessions WHERE id = ?',
+      f'SELECT user_id, business_id, translate_enabled, translation_language, meeting_languages, {ns.STATE_COLS} FROM sessions WHERE id = ?',
       (session_id,))
     row = await cur.fetchone()
   if not row:
     raise HTTPException(status_code=404, detail='session_not_found')
   if row['user_id'] != user_id:
     raise HTTPException(status_code=403, detail='forbidden')
+  ai_usage.set_owner(row['business_id'], user_id)
   if base_rev is not None and base_rev != row['summary_rev']:
     raise HTTPException(status_code=409, detail='summary_changed')
   return row

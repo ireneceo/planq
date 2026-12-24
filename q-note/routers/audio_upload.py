@@ -32,6 +32,7 @@ import aiosqlite
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 
 from middleware.auth import get_current_user
+from services import ai_usage
 from services.audio_probe import ALLOWED_AUDIO_EXT, is_allowed_ext, probe_duration
 from services.billing_client import check_membership, check_quota, record_usage, alert_flush_failure
 from services.database import connect as db_connect
@@ -234,6 +235,7 @@ async def _fail(session_id: int, message: str) -> None:
 async def _process(session_id: int, business_id: int, user_id: int,
                    path: str, language: str, job_id: str, translation_language: str = '') -> None:
   """백그라운드 — STT → 적재 → 과금 → ended. 실패해도 과금하지 않는다."""
+  ai_usage.set_owner(business_id, user_id)
   try:
     try:
       result = await transcribe_file(path, language=language)

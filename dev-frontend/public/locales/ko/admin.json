@@ -1242,7 +1242,7 @@
   },
   "aiUsage": {
     "title": "AI 사용량",
-    "note": "AI 호출 실비 장부 기준이에요(날짜는 UTC, OpenAI 화면과 같은 경계). 기록은 {{started}} 부터 있어요. «워크스페이스 없음» 은 워크스페이스 없이 부른 호출(자동 작업·도움말 등), «모름» 은 사람이 아닌 자동 작업이에요.",
+    "note": "AI 호출 실비 장부 기준이에요(날짜는 UTC, OpenAI 화면과 같은 경계). 기록은 {{started}} 부터 있어요. «워크스페이스 없음» 은 어느 고객 몫인지 남지 않은 호출이에요(자동 작업·도움말, 그리고 2026-12-24 전의 Q note 기록).",
     "noteNoData": "AI 호출 실비 장부 기준이에요(날짜는 UTC).",
     "loading": "불러오는 중…",
     "emptyTitle": "이 기간에 AI 호출이 없어요",
@@ -1273,7 +1273,35 @@
     "deletedWorkspace": "워크스페이스 #{{id}}",
     "showAll": "전체 보기",
     "qnote": "Q note",
-    "rowCap": "많이 쓴 순으로 300줄까지 보여요."
+    "rowCap": "많이 쓴 순으로 300줄까지 보여요.",
+    "server": {
+      "production": "운영 서버",
+      "development": "개발 서버"
+    },
+    "serverHint": "이 서버에서 쓴 것만 보여요. 개발 서버와 운영 서버는 기록이 따로예요.",
+    "byGroup": "고객 종류별",
+    "byGroupHint": "지금 상태로 나눠요. 테스터·파트너·내부는 결제 면제에 적은 종류예요. 줄을 누르면 아래가 그 종류로 좁혀져요.",
+    "colGroup": "종류",
+    "colWsCount": "곳",
+    "group": {
+      "paid": "유료",
+      "free_trial": "무료·체험",
+      "tester": "테스터",
+      "partner": "파트너",
+      "internal": "내부",
+      "unknown": "모름"
+    },
+    "byWorkspaceIn": "워크스페이스별 — {{name}}",
+    "openai": {
+      "title": "OpenAI 실제 지출 — 이번 달",
+      "hint": "OpenAI 가 청구한 금액이에요. 같은 계정을 쓰는 다른 서버·서비스도 들어 있어 이 서버 기록과 다를 수 있어요.",
+      "ledger": "우리 기록 — {{server}}",
+      "total": "OpenAI 청구 합계",
+      "noProject": "프로젝트 없음",
+      "off": "연결 안 됨",
+      "failed": "지금 읽을 수 없어요",
+      "offHint": "서버에 OpenAI 관리자 키를 넣으면 프로젝트별 금액이 보여요."
+    }
   },
   "video": {
     "title": "영상 공방",
