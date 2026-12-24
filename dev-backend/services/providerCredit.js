@@ -9,9 +9,11 @@
 //   최근 소비 속도로 나눠 **"이 속도면 N일"** 로 말해야 충전할지 말지 판단할 수 있다.
 //
 // 잔액 계산: (관리자가 콘솔에서 본 잔액) − (그 시점 이후 우리 원장 소비).
-//   제공사 잔액 API 에 의존하지 않는다(권한·엔드포인트가 불안정). 대신 기준선을 다시 넣으면
-//   누적 오차가 리셋되므로, 충전할 때마다 새 잔액을 넣는 것이 정상 운용이다.
+//   2026-12-24 — 읽기 키가 있으면 «실제» 값이 먼저다(services/providerLive): Deepgram 은 남은 잔액 그대로,
+//   OpenAI 는 넣은 잔액 − 실제 쓴 돈(이 계정은 개발 서버·다른 솔루션도 같이 써서 우리 원장만으로는 틀린다).
+//   키가 없거나 못 읽으면 위 추정으로 돌아간다.
 const { Op, fn, col, literal } = require('sequelize');
+const providerLive = require('./providerLive');
 
 // Deepgram 스트리밍 단가(USD/분) — **초기 추정값**. nova-3 스트리밍 기준.
 //   ※ 우리는 스테레오를 2배로 과금 집계하므로(CLAUDE.md Q Note STT), 원장의 seconds 는 이미 billed 초다.
@@ -128,12 +130,16 @@ async function todaySpent(provider) {
  *   configured=false 면 기준선이 아직 입력되지 않은 것 — 이 경우 **절대 차단하지 않는다**
  *   (설정 안 했다는 이유로 서비스를 끄면 그게 더 큰 사고다).
  */
-async function status(provider) {
+async function status(provider, { wait = true } = {}) {
   const { ProviderCredit } = models();
   const row = await ProviderCredit.findOne({ where: { provider } });
   const meta = PROVIDER_META[provider] || { label: provider, defaultTopup: null };
-  if (!row) {
+  const live = await providerLive.getLive(provider, { since: provider === 'openai' && row ? row.balance_start_at : null, wait });
+  const liveInfo = { live_key_set: providerLive.hasKey(provider), live: !!live, live_at: live ? live.at : null };
+  if (provider === 'openai' && live) Object.assign(liveInfo, { month_usd: live.month_usd, projects: live.projects });
+  if (!row && !(provider === 'deepgram' && live)) {
     return {
+      ...liveInfo,
       provider, label: meta.label, configured: false, blocked: false,
       balance_start_usd: null, balance_start_at: null,
       spent_usd: null, remaining_usd: null, daily_rate_usd: null, days_left: null,
@@ -141,9 +147,37 @@ async function status(provider) {
     };
   }
   const [{ usd: cumulative, seconds }, rate] = await Promise.all([cumulativeSpent(provider), dailyRate(provider)]);
+  // Deepgram 실제 잔액 — 넣은 값·원장과 무관하게 그대로 쓴다(기준선 행이 없어도 된다)
+  if (provider === 'deepgram' && live) {
+    const left = Math.max(0, live.balance_usd);
+    const block = row ? !!row.block_on_empty : true;
+    return {
+      ...liveInfo, provider, label: meta.label, configured: true, unit_price_usd: await getDeepgramRate(),
+      rate_source: row && Number(row.unit_price_usd) > 0 ? 'calibrated' : 'estimated',
+      balance_start_usd: null, balance_start_at: null, spent_usd: null, spent_seconds: seconds,
+      remaining_usd: Number(left.toFixed(4)), daily_rate_usd: Number(rate.toFixed(6)),
+      days_left: rate > 0 ? Number((left / rate).toFixed(1)) : null,
+      topup_url: (row && row.topup_url) || meta.defaultTopup, block_on_empty: block, blocked: block && left <= 0,
+      last_alert_days: row ? row.last_alert_days : null, last_alert_at: row ? row.last_alert_at : null,
+    };
+  }
+  const start = num(row.balance_start_usd);
+  // OpenAI 실제 지출 — 넣은 잔액보다 많이 썼으면 그 뒤에 충전된 것이다(자동 충전). 남은 돈은 모른다 → null.
+  //   0 으로 두면 «소진» 경보가 거짓으로 나간다. 진짜 소진은 호출 거절로 바로 잡는다(services/aiOutage).
+  if (provider === 'openai' && live) {
+    const used = live.since_usd; const toppedUp = used >= start; const left = start - used;
+    return {
+      ...liveInfo, provider, label: meta.label, configured: true, unit_price_usd: null, rate_source: 'live',
+      topped_up: toppedUp, balance_start_usd: start, balance_start_at: row.balance_start_at,
+      spent_usd: Number(used.toFixed(4)), spent_seconds: null,
+      remaining_usd: toppedUp ? null : Number(left.toFixed(4)), daily_rate_usd: Number(live.daily_usd.toFixed(6)),
+      days_left: !toppedUp && live.daily_usd > 0 ? Number((left / live.daily_usd).toFixed(1)) : null,
+      topup_url: row.topup_url || meta.defaultTopup, block_on_empty: !!row.block_on_empty, blocked: false,
+      last_alert_days: row.last_alert_days, last_alert_at: row.last_alert_at,
+    };
+  }
   // 기준선 이후 소비 = 현재 누적 − 기준선 시점 누적. 음수는 원장 정리/재생성 상황이므로 0 으로 클램프.
   const spent = Math.max(0, cumulative - num(row.baseline_spent_usd));
-  const start = num(row.balance_start_usd);
   const remaining = Math.max(0, start - spent);
   // 소비가 없으면 남은 일수는 무한 — null 로 두고 화면에서 '—' 로 표시한다(0 으로 쓰면 경보가 오발한다).
   const daysLeft = rate > 0 ? remaining / rate : null;
@@ -152,7 +186,7 @@ async function status(provider) {
   const rateSource = provider !== 'deepgram' ? 'ledger'
     : (row.unit_price_usd != null && Number(row.unit_price_usd) > 0 ? 'calibrated' : 'estimated');
   return {
-    provider, label: meta.label, configured: true,
+    ...liveInfo, provider, label: meta.label, configured: true,
     unit_price_usd: rateUsed, rate_source: rateSource,
     balance_start_usd: start, balance_start_at: row.balance_start_at,
     spent_usd: Number(spent.toFixed(4)), spent_seconds: seconds,
@@ -174,9 +208,9 @@ async function statusAll() {
 /** 이 제공사를 지금 써도 되는가. 기준선 미설정·차단 해제면 항상 허용(fail-open). */
 async function allow(provider) {
   try {
-    const st = await status(provider);
+    const st = await status(provider, { wait: false });   // 녹음 시작 길 — 외부 조회를 기다리지 않는다
     if (!st.configured || !st.block_on_empty) return { ok: true };
-    if (st.remaining_usd > 0) return { ok: true };
+    if (!st.blocked) return { ok: true };
     return { ok: false, reason: 'platform_credit_exhausted', provider, topup_url: st.topup_url };
   } catch (e) {
     // 판정 자체가 실패하면 서비스를 막지 않는다 — 감시 장치가 서비스를 죽이면 안 된다.
@@ -188,6 +222,7 @@ async function allow(provider) {
 
 /** 남은 일수 → 경보 단계. 해당 없으면 null. */
 function alertStageFor(daysLeft, remaining) {
+  if (remaining == null) return null;             // 남은 돈을 모른다(OpenAI 자동 충전 뒤) — 0 으로 읽지 않는다
   if (remaining <= 0) return 0;
   if (daysLeft == null) return null;              // 소비 0 — 마를 일이 없다
   // ★ **가장 급한**(가장 작은) 단계를 고른다. 큰 것부터 훑으면 3일 남았는데 "30일 단계"로
@@ -216,6 +251,7 @@ async function runCreditAlerts() {
       const st = await status(provider);
       if (!st.configured) { out.push({ provider, skipped: 'not_configured' }); continue; }
       const row = await ProviderCredit.findOne({ where: { provider } });
+      if (!row) { out.push({ provider, skipped: 'no_row' }); continue; }   // 경보 단계를 적을 곳이 없다 — 화면에만 보인다
       const stage = alertStageFor(st.days_left, st.remaining_usd);
       const prev = row.last_alert_days;
 
@@ -240,11 +276,15 @@ async function runCreditAlerts() {
           ? '예상 잔액이 0 에 도달했습니다. 충전 전까지 해당 기능은 이용할 수 없습니다.'
           : `현재 소비 속도라면 약 ${daysTxt} 후 소진됩니다. 미리 충전해 주세요.`,
         '',
-        `· 예상 잔액: ${fmtUsd(st.remaining_usd)} (기준 ${fmtUsd(st.balance_start_usd)} − 사용 ${fmtUsd(st.spent_usd)})`,
+        st.balance_start_at
+          ? `· 예상 잔액: ${fmtUsd(st.remaining_usd)} (기준 ${fmtUsd(st.balance_start_usd)} − ${st.live ? '실제 사용' : '사용'} ${fmtUsd(st.spent_usd)})`
+          : `· 실제 잔액: ${fmtUsd(st.remaining_usd)}`,
         `· 하루 평균 사용: ${fmtUsd(st.daily_rate_usd)}`,
-        `· 기준 시점: ${new Date(st.balance_start_at).toISOString().slice(0, 16).replace('T', ' ')} UTC`,
-        '',
-        '충전 후에는 관리자 화면에서 새 잔액을 다시 입력해 주세요 — 그래야 추정 오차가 리셋됩니다.',
+        ...(st.balance_start_at ? [
+          `· 기준 시점: ${new Date(st.balance_start_at).toISOString().slice(0, 16).replace('T', ' ')} UTC`,
+          '',
+          '충전 후에는 관리자 화면에서 새 잔액을 다시 입력해 주세요 — 그래야 추정 오차가 리셋됩니다.',
+        ] : []),
       ].join('\n');
 
       const platformNotify = require('./platformNotify');

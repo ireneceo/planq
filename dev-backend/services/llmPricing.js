@@ -16,6 +16,8 @@ const PRICING = {
   'gpt-5.2': { input: 1.75, output: 14.00, cachedInput: 0.175 },
   // gpt-4o·4o-mini·4.1·4.1-mini 종료(2027-01-14)의 공식 대체 — 2026-12-21 developers.openai.com/api/docs/pricing 확인(Standard · 짧은 문맥)
   'gpt-6-luna': { input: 0.10, output: 0.50, cachedInput: 0.01 },
+  // Cue 답 비교 시험 후보(2026-12-24, docs/AI_COST_AUDIT_2026-12-05.md §17) — 같은 문서 확인. 아직 쓰는 용도 없음(env 로만 시험)
+  'gpt-6.1-terra': { input: 1.00, output: 5.00, cachedInput: 0.05 },
   // 임베딩 — 출력 토큰 없음
   'text-embedding-3-small': { input: 0.02, output: 0 },
 };

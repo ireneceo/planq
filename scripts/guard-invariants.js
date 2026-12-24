@@ -1007,6 +1007,12 @@ function checkLlmGateway() {
     for (const f of walk(path.join(ROOT, d), ['.js'])) {
       if (rel(f) === LLM_GATEWAY) continue;   // 게이트웨이 자신만 예외
       const src = read(f);
+      // 지출 읽기(services/providerLive.js, 2026-12-24) — AI 호출이 아니라 조직 지출 조회. 그 파일의 OpenAI 경로가 organization/costs·projects 뿐이고 GET 일 때만 통과.
+      if (rel(f) === 'dev-backend/services/providerLive.js') {
+        const paths = [...src.matchAll(/OA_BASE\}([^?`'"]*)/g)].map((m) => m[1]);
+        const readOnly = !/method\s*:|\/v1\/(chat|responses|completions|embeddings|audio|images)/.test(src);
+        if (paths.length && readOnly && paths.every((x) => /^\/v1\/organization\/(costs|projects)$/.test(x))) continue;
+      }
       if (/api\.openai\.com/.test(src)) {
         bad.push(`${rel(f)}: OpenAI 직접 호출 — services/llm.js 의 callLLM/embed 를 쓸 것`);
       }

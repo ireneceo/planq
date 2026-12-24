@@ -571,7 +571,15 @@
     "rate": "분당 단가",
     "rateCalibrated": "실측",
     "rateEstimated": "추정",
-    "learned": "실단가를 자동으로 계산했습니다 — {{m}}분 사용에 ${{u}} 청구 → 분당 ${{r}}"
+    "learned": "실단가를 자동으로 계산했습니다 — {{m}}분 사용에 ${{u}} 청구 → 분당 ${{r}}",
+    "live": "실제 값",
+    "toppedUp": "충전됨 · 새 잔액 입력",
+    "remainingLive": "남은 잔액",
+    "monthSpend": "이번 달 실제 지출",
+    "noProject": "프로젝트 없음",
+    "hintLiveBalance": "회사에서 읽은 실제 잔액입니다. 10분마다 새로 읽습니다.",
+    "hintLiveSpend": "쓴 돈은 회사에서 읽은 실제 값이고, 이 계정을 같이 쓰는 다른 서비스 몫도 들어 있습니다. 남은 잔액은 충전한 뒤 새로 입력해야 맞습니다.",
+    "liveFailed": "실제 값을 지금 읽지 못해 추정으로 보여 드립니다."
   },
   "devStatus": {
     "title": "개발 현황",

@@ -571,7 +571,15 @@
     "rate": "Per-minute rate",
     "rateCalibrated": "measured",
     "rateEstimated": "estimated",
-    "learned": "Learned the real rate — {{m}} min used, ${{u}} charged → ${{r}}/min"
+    "learned": "Learned the real rate — {{m}} min used, ${{u}} charged → ${{r}}/min",
+    "live": "actual",
+    "toppedUp": "Topped up · enter new balance",
+    "remainingLive": "Balance left",
+    "monthSpend": "Actual spend this month",
+    "noProject": "No project",
+    "hintLiveBalance": "Actual balance read from the provider, refreshed every 10 minutes.",
+    "hintLiveSpend": "Spend is read from the provider and includes other services on the same account. Enter the new balance after each top-up to keep the remaining amount right.",
+    "liveFailed": "Couldn't read the actual figures just now, so this is an estimate."
   },
   "devStatus": {
     "title": "Dev status",
