@@ -2,7 +2,7 @@
 // 라우트: /admin/subscriptions
 // 기능: 상태별 탭 (전체/active/pending/past_due/grace/demoted) + 검색 + mark-paid + 강제 강등
 
-import { useEffect, useState, useCallback, useMemo } from 'react';
+import { useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
 import PageShell from '../../components/Layout/PageShell';
@@ -85,7 +85,10 @@ const AdminSubscriptionsPage = () => {
   const [confirm, setConfirm] = useState<{ kind: 'pay' | 'demote'; sub: SubscriptionRow } | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  // 늦게 온 옛 응답이 새 탭 목록을 덮지 않게(결제 이력과 같은 방식) — 첫 «전체» 요청이 주소의 ?status 요청보다 늦게 오면 «결제대기» 에 체험 중이 섞였다
+  const loadSeq = useRef(0);
   const load = useCallback(async () => {
+    const seq = ++loadSeq.current;
     setLoading(true);
     try {
       const sp = new URLSearchParams();
@@ -93,13 +96,16 @@ const AdminSubscriptionsPage = () => {
       if (search.trim()) sp.set('q', search.trim());
       const r = await apiFetch(`/api/admin/subscriptions?${sp.toString()}`);
       const j = await r.json();
+      if (seq !== loadSeq.current) return;
       if (j.success) setItems(j.data || []);
       const s = await apiFetch('/api/admin/subscriptions/summary');
       const sj = await s.json();
+      if (seq !== loadSeq.current) return;
       if (sj.success) setSummary(sj.data);
     } catch (e) {
+      if (seq !== loadSeq.current) return;
       setError(t('subs.loadFailed', '목록을 불러오지 못했습니다') as string);
-    } finally { setLoading(false); }
+    } finally { if (seq === loadSeq.current) setLoading(false); }
   }, [activeStatus, search, t]);
 
   useEffect(() => { load(); }, [load]);
