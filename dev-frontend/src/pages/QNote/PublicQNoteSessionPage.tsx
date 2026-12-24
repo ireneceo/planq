@@ -9,7 +9,7 @@ import { useParams } from 'react-router-dom';
 // 링크를 열어 둔 채 원본이 바뀌면 보이는 것도 바뀐다(공개 페이지 공통 계약)
 import { usePublicRevalidate } from '../../hooks/usePublicRevalidate';
 // 요약 모양은 노트 화면과 같은 껍데기(2026-12-11 «공유하면 요약이 엉망» — 줄바꿈·요점 점 두 개)
-import { SummaryPoints, SummaryFull, toSummaryPoints } from '../../components/QNote/summaryView';
+import { SummaryPoints, SummaryFull, SummaryText, toSummaryPoints } from '../../components/QNote/summaryView';
 import { postContentToSafeHtml } from '../../utils/postContentHtml';
 import { postContentTableCss } from '../../styles/postContentView';
 
@@ -51,7 +51,7 @@ interface PublicSession {
   };
   utterances: Utterance[];
   speakers: Speaker[];
-  summary: { key_points: string | null; full_summary: string | null } | null;
+  summary: { key_points: string | null; full_summary: string | null; brief?: string | null } | null;
 }
 
 const PublicQNoteSessionPage: React.FC = () => {
@@ -148,14 +148,21 @@ const PublicQNoteSessionPage: React.FC = () => {
 
         {summary && (keyPoints.length > 0 || summary.full_summary) && (
           <Section>
-            <SectionTitle>{t('public.summary', '요약')}</SectionTitle>
+            {/* 간략요약(있으면) → 총정리 — 30초에 결론부터 (2026-12-24) */}
+            {summary.brief && (
+              <>
+                <SectionTitle>{t('noteSummary.modeBrief', '간략요약')}</SectionTitle>
+                <SummaryBox data-testid="public-qnote-brief"><SummaryFull><SummaryText text={summary.brief} /></SummaryFull></SummaryBox>
+              </>
+            )}
+            <SectionTitle $gap={!!summary.brief}>{summary.brief ? t('noteSummary.modeFull', '총정리') : t('public.summary', '요약')}</SectionTitle>
             <SummaryBox>
               {keyPoints.length > 0 && (
                 <SummaryPoints>
                   {keyPoints.map((p, i) => <li key={i}>{p}</li>)}
                 </SummaryPoints>
               )}
-              {summary.full_summary && <SummaryFull>{summary.full_summary.trim()}</SummaryFull>}
+              {summary.full_summary && <SummaryFull><SummaryText text={summary.full_summary} /></SummaryFull>}
             </SummaryBox>
           </Section>
         )}
@@ -191,7 +198,7 @@ export default PublicQNoteSessionPage;
 
 const ParticipantRole = styled.span`margin-left: 6px; color: #64748B; font-weight: 400;`;
 const Section = styled.section`margin-top: 28px; padding-top: 16px; border-top: 1px solid #E2E8F0;`;
-const SectionTitle = styled.h2`font-size: 0.875rem; font-weight: 700; color: #0F172A; margin: 0 0 10px 0;`;
+const SectionTitle = styled.h2<{ $gap?: boolean }>`font-size: 0.875rem; font-weight: 700; color: #0F172A; margin: ${(p) => (p.$gap ? '20px' : '0')} 0 10px 0;`;
 const SectionBody = styled.div<{ $pre?: boolean }>`
   font-size: 0.8125rem; color: #334155; line-height: 1.7;
   ${(p) => (p.$pre ? 'white-space: pre-wrap; overflow-wrap: anywhere;' : '')}

@@ -56,7 +56,6 @@ import {
   uploadPriorityQACSV,
   listQAPairs,
   changeSessionVisibility,
-  generateSessionSummary,
 } from '../../services/qnote';
 import type { QNoteSession, QNoteUtterance, QNoteSpeaker, SpeakerCandidate } from '../../services/qnote';
 import { startRecorder, stopRecorder, getRecorderState, reloadRecorderSettings, isRecorderLive, recallLockToken, cancelRecorderStart } from '../../services/qnoteRecorder';
@@ -119,7 +118,8 @@ import OpenNoteWindowButton from '../../components/QNote/OpenNoteWindowButton';
 import { goMainOr } from '../../components/Common/PopoutBridge';
 import { noteExportLabels, noteDate, type NoteExportInput } from '../../utils/qnoteExportDoc';
 import { lazyRetry } from '../../utils/lazyWithRetry';
-import { SummaryPoints, SummaryFull } from '../../components/QNote/summaryView';
+import { useNoteSummary } from '../../components/QNote/useNoteSummary';
+import { NoteSummaryActions, NoteSummaryBody } from '../../components/QNote/NoteSummaryPanel';
 
 const QNOTE_EVENTS = ['qnote:changed'] as const;
 
@@ -457,10 +457,8 @@ const QNotePage = ({ scope, onRecordingChange, onDetailOpenChange, windowMode = 
     return () => { alive = false; };
   }, [visibilityModalOpen, docVisOpen, businessId]);
   // 사이클 N+24 — review 모드 헤더 버튼 모달 state
-  // N+88 — 인라인 영속 요약 (review 상시 표시). 생성/재요약 시 activeSession.summary_* 갱신.
-  const [summarizing, setSummarizing] = useState(false);
+  // 문서 저장 실패 — 요약 칸에 보인다(만들기·고치기 오류는 useNoteSummary 가 갖는다)
   const [summaryError, setSummaryError] = useState<string | null>(null);
-  const [reSummarizeOpen, setReSummarizeOpen] = useState(false);
   // ★ 2026-08-25 (Irene: "모든 곳에서 요약생성한 거 접었다 폈다할 수 있어야지")
   //   긴 요약이 원문을 밀어낸다. 접힘 여부는 기기에 기억한다(매번 다시 접지 않게).
   // 업무 추출 밴드 접기 — 요약과 같은 규칙(사람이 접으면 기억한다).
@@ -484,10 +482,9 @@ const QNotePage = ({ scope, onRecordingChange, onDetailOpenChange, windowMode = 
       return next;
     });
   }, []);
-  const [reSummarizeInput, setReSummarizeInput] = useState('');
-  const [docSaved, setDocSaved] = useState(false);
+  const [docSavedKey, setDocSavedKey] = useState<string | null>(null);  // 어느 노트의 어느 방식·어느 판을 저장했나
   // 2026-11-20 — 문서 저장 창을 요약/AI 추가 요청 결과가 같이 쓴다. AI 결과 저장 여부는 «어느 노트의 어느 결과» 로 기억한다.
-  const [docVisMode, setDocVisMode] = useState<'summary' | 'ai'>('summary');
+  const [docVisMode, setDocVisMode] = useState<'full' | 'brief' | 'ai'>('full');
   const [aiDocSavedKey, setAiDocSavedKey] = useState<string | null>(null);
   const [questionsModal, setQuestionsModal] = useState(false);
   const [settingsViewOpen, setSettingsViewOpen] = useState(false);
@@ -1552,6 +1549,7 @@ const QNotePage = ({ scope, onRecordingChange, onDetailOpenChange, windowMode = 
       brief: s.brief,
       keyPoints: s.summary_key_points || [],
       summary: s.summary_full || '',
+      briefSummary: s.summary_brief_stale ? null : s.summary_brief,
       aiRequest: s.ai_request_result ? { prompt: s.ai_request_text || null, result: s.ai_request_result } : null,
       lines: renderBlocks
         .filter((b) => b.kind === 'speech' || b.kind === 'question')
@@ -1564,28 +1562,15 @@ const QNotePage = ({ scope, onRecordingChange, onDetailOpenChange, windowMode = 
     };
   };
 
-  const runSummary = async (textOverride?: string, instruction?: string) => {
-    if (!activeSession) return;
-    const sid = activeSession.id;
-    setSummaryError(null);
-    setSummarizing(true);
-    try {
-      const text = (textOverride ?? speakerTranscript()).trim();
-      if (!text) {
-        setSummaryError(t('page.reviewBar.emptyTranscript') as string);
-        return;
-      }
-      const data = await generateSessionSummary(sid, text, instruction);
-      setActiveSession((prev) => (prev && prev.id === sid
-        ? { ...prev, summary_key_points: data.key_points, summary_full: data.full_summary, summarized_at: new Date().toISOString() }
-        : prev));
-      setDocSaved(false);  // 새 요약 → 문서 저장 상태 리셋
-    } catch (e) {
-      setSummaryError((e as Error).message || (t('page.summary.failed') as string));
-    } finally {
-      setSummarizing(false);
-    }
-  };
+  // 요약 — 총정리·간략요약·AI 로 수정·되돌리기 (2026-12-24 · 메모와 같은 한 벌)
+  const noteSummary = useNoteSummary({
+    session: activeSession,
+    isOwner: !!activeSession && String(activeSession.user_id) === String(user?.id),
+    getText: speakerTranscript,
+    emptyTextMsg: t('page.reviewBar.emptyTranscript') as string,
+    onChange: (sid, patch) => setActiveSession((prev) => (prev && prev.id === sid ? { ...prev, ...patch } : prev)),
+  });
+  const summaryDocKey = `${activeSession?.id}:${noteSummary.mode}:${activeSession?.summary_rev ?? 0}`;
 
   // N+88 — 업무 추출 (Q Note ↔ Q Task 브릿지). 공유 훅 (메모와 동일 구현).
   const noteTasks = useNoteTaskExtraction(
@@ -3564,63 +3549,15 @@ const QNotePage = ({ scope, onRecordingChange, onDetailOpenChange, windowMode = 
                   </SummaryCaret>
                   <SummaryHeadTitle>{t('page.summary.title', '요약')}</SummaryHeadTitle>
                 </SummaryToggle>
-                {activeSession.summary_full && (
-                  <SummaryActions>
-                    {docSaved ? (
-                      <SummarySavedRow>
-                        <SummarySavedText>{t('page.summary.savedDoc', '문서 저장됨')}</SummarySavedText>
-                        <SummaryLink type="button" onClick={() => goMainOr('/docs', navigate)}>{t('page.summary.viewDoc', '보기')}</SummaryLink>
-                      </SummarySavedRow>
-                    ) : (
-                      <SummaryDocBtn type="button" data-testid="qnote-save-doc" onClick={() => { setSummaryError(null); setDocVisMode('summary'); setDocVisOpen(true); }}>
-                        {t('page.summary.saveDoc', '문서로 저장')}
-                      </SummaryDocBtn>
-                    )}
-                    <SummaryRegenBtn type="button" onClick={() => setReSummarizeOpen((v) => !v)} disabled={summarizing}>
-                      {t('page.summary.regenerate', '재요약')}
-                    </SummaryRegenBtn>
-                  </SummaryActions>
-                )}
+                <NoteSummaryActions api={noteSummary}
+                  onSaveDoc={businessId ? (m) => { setSummaryError(null); setDocVisMode(m); setDocVisOpen(true); } : undefined}
+                  docSaved={docSavedKey === summaryDocKey} onViewDoc={() => goMainOr('/docs', navigate)}
+                  onReveal={summaryCollapsed ? toggleSummary : undefined} />
               </SummaryHead>
-              {reSummarizeOpen && activeSession.summary_full && (
-                <ReSummarizeRow>
-                  <ReSummarizeInput
-                    value={reSummarizeInput}
-                    onChange={(e) => setReSummarizeInput(e.target.value)}
-                    placeholder={t('page.summary.reInstructionPh', '어떻게 다시 요약할까요? (예: 더 짧게 · 결정사항 위주 · 액션 아이템 강조)') as string}
-                    onKeyDown={(e) => { if (isEnterAction(e) && !e.nativeEvent.isComposing) { e.preventDefault(); if (!summarizing) { runSummary(undefined, reSummarizeInput); setReSummarizeOpen(false); setReSummarizeInput(''); } } }}
-                  />
-                  <SummaryDocBtn type="button" disabled={summarizing} onClick={() => { runSummary(undefined, reSummarizeInput); setReSummarizeOpen(false); setReSummarizeInput(''); }}>
-                    {summarizing ? t('page.summary.generating', '생성 중...') : t('page.summary.reSubmit', '다시 요약')}
-                  </SummaryDocBtn>
-                  <SummaryRegenBtn type="button" onClick={() => { setReSummarizeOpen(false); setReSummarizeInput(''); }}>
-                    {t('common.cancel', '취소') as string}
-                  </SummaryRegenBtn>
-                </ReSummarizeRow>
-              )}
-              {summaryError && <SummaryError>{summaryError}</SummaryError>}
               {/* ★ 2026-09-07 (Irene: "닫으면 요약 펼치기라는 불필요한 버튼이 나오네.
                   다시 화살표 누르면 되는 건데.") — 접힌 자리에 **또 하나의 버튼**을 두지 않는다.
                   여는 문은 제목 옆 화살표 하나다. 접히면 그냥 접힌 채로 둔다. */}
-              {summaryCollapsed ? null : activeSession.summary_full ? (
-                (
-                <>
-                  {(activeSession.summary_key_points || []).length > 0 && (
-                    <SummaryPoints>
-                      {(activeSession.summary_key_points || []).map((p, i) => <li key={i}>{p}</li>)}
-                    </SummaryPoints>
-                  )}
-                  <SummaryFull>{activeSession.summary_full}</SummaryFull>
-                </>
-                )
-              ) : (
-                <SummaryEmpty>
-                  <SummaryEmptyText>{t('page.summary.emptyHint', 'AI가 이 회의의 핵심을 요약합니다.')}</SummaryEmptyText>
-                  <SummaryGenerateBtn type="button" onClick={() => runSummary()} disabled={summarizing}>
-                    {summarizing ? t('page.summary.generating', '생성 중...') : t('page.summary.generate', 'AI 요약 생성')}
-                  </SummaryGenerateBtn>
-                </SummaryEmpty>
-              )}
+              {!summaryCollapsed && <NoteSummaryBody api={noteSummary} sourceKind="voice" extraError={summaryError} />}
               {/* 2026-11-20 — 기본 요약은 그대로, 그 아래 «AI 추가 요청»(메일 답장 AI 요청과 같은 흐름). 요약을 접으면 같이 접힌다. */}
               {!summaryCollapsed && (
                 <NoteAiRequest
@@ -3882,10 +3819,15 @@ const QNotePage = ({ scope, onRecordingChange, onDetailOpenChange, windowMode = 
             keyPoints: [],
             full: activeSession.ai_request_result || '',
             fullLabel: (activeSession.ai_request_text || t('aiRequest.docTitle', 'AI 요청 결과')) as string,
+          } : docVisMode === 'brief' ? {
+            titleSuffix: t('noteSummary.docBrief', '간략요약') as string,
+            keyPoints: [],
+            full: activeSession.summary_brief || '',
+            fullLabel: t('noteSummary.docBrief', '간략요약') as string,
           } : undefined}
           onSaved={() => {
             if (docVisMode === 'ai') setAiDocSavedKey(`${activeSession.id}:${activeSession.ai_request_at || ''}`);
-            else setDocSaved(true);
+            else setDocSavedKey(`${activeSession.id}:${docVisMode}:${activeSession.summary_rev ?? 0}`);
           }}
           onError={setSummaryError} onClose={() => setDocVisOpen(false)} />
       )}
@@ -4934,7 +4876,8 @@ const SummaryHead = styled.div`
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  flex-wrap: wrap;
+  gap: 6px 12px;
   margin-bottom: 10px;
 `;
 const SummaryHeadTitle = styled.h3`
@@ -4954,102 +4897,14 @@ const SummaryHeadTitle = styled.h3`
     border-radius: 2px;
   }
 `;
-const SummaryRegenBtn = styled.button`
-  border: 1px solid #E2E8F0;
-  background: #FFFFFF;
-  color: #475569;
-  font-size: 0.75rem;
-  font-weight: 600;
-  padding: 6px 12px;
-  border-radius: 8px;
-  cursor: pointer;
-  transition: all 0.15s ease;
-  &:hover:not(:disabled) { border-color: #CBD5E1; background: #F8FAFC; }
-  &:disabled { opacity: 0.5; cursor: default; }
-`;
-const SummaryActions = styled.div`
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-`;
-const SummaryDocBtn = styled.button`
-  border: 1px solid #14B8A6;
-  background: #F0FDFA;
-  color: #0F766E;
-  font-size: 0.75rem;
-  font-weight: 600;
-  padding: 6px 12px;
-  border-radius: 8px;
-  cursor: pointer;
-  transition: all 0.15s ease;
-  &:hover:not(:disabled) { background: #CCFBF1; }
-  &:disabled { opacity: 0.5; cursor: default; }
-`;
-const SummarySavedRow = styled.div`
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-`;
-const SummarySavedText = styled.span`
-  font-size: 0.75rem;
-  font-weight: 600;
-  color: #0F766E;
-`;
-const SummaryLink = styled.button`
-  border: none;
-  background: transparent;
-  color: #0D9488;
-  font-size: 0.75rem;
-  font-weight: 600;
-  text-decoration: underline;
-  cursor: pointer;
-  padding: 0;
-`;
 const SummaryError = styled.div`
   font-size: 0.75rem;
   color: #B91C1C;
   margin-bottom: 8px;
 `;
-// N+88 — 재요약 요구사항 입력 row
-const ReSummarizeRow = styled.div`
-  display: flex; align-items: center; gap: 8px; margin: 4px 0 10px;
-  flex-wrap: wrap;
-`;
-const ReSummarizeInput = styled.input`
-  flex: 1; min-width: 200px;
-  height: 32px; padding: 0 12px;
-  border: 1px solid #CBD5E1; border-radius: 8px;
-  font-size: 0.8125rem; color: #0F172A;
-  &:focus { outline: none; border-color: #14B8A6; box-shadow: 0 0 0 3px rgba(20,184,166,0.15); }
-  &::placeholder { color: #94A3B8; }
-`;
-// 요약 목록·본문 모양은 components/QNote/summaryView 한 곳(공유 링크와 같이 쓴다)
-const SummaryEmpty = styled.div`
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  flex-wrap: wrap;
-`;
 const SummaryEmptyText = styled.div`
   font-size: 0.8125rem;
   color: #64748B;
-`;
-const SummaryGenerateBtn = styled.button`
-  border: none;
-  background: #14B8A6;
-  color: #FFFFFF;
-  font-size: 0.8125rem;
-  font-weight: 600;
-  padding: 8px 16px;
-  border-radius: 8px;
-  cursor: pointer;
-  white-space: nowrap;
-  transition: background 0.15s ease;
-  &:hover:not(:disabled) { background: #0D9488; }
-  &:active:not(:disabled) { background: #0F766E; }
-  &:disabled { opacity: 0.6; cursor: default; }
 `;
 
 // N+88 — 업무 추출 섹션 (요약 밑 밴드)

@@ -13,7 +13,7 @@
 import React, { useState, useEffect, useRef, useCallback, Suspense } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
-import { createSession, updateSession, generateSessionSummary } from '../../services/qnote';
+import { createSession, updateSession } from '../../services/qnote';
 import type { QNoteSession } from '../../services/qnote';
 import { useAuth } from '../../contexts/AuthContext';
 import NoteAiRequest from '../../components/QNote/NoteAiRequest';
@@ -28,7 +28,7 @@ import VisibilityChip from '../../components/Common/VisibilityChip';
 import FocusBlock, { useFocusBlock, FocusBlockToggle } from '../../components/Common/FocusBlock';
 import { DetailMetaLeft, DetailMetaRight } from '../../components/Layout/PanelHeader';
 import {
-  Wrap, AiPanelSection, PanelClose, MemoSummaryRetry, SummaryIcon, MemoSummaryTop, MemoSummaryTitle, MemoSummaryRegen, MemoTaskQuickAdd, MemoTaskList, MemoSummaryActions, MemoReRow, MemoReInput, MemoSummaryDocBtn, MemoSummarySaved, MemoSummarySavedText, MemoSummaryLink, MemoSummaryHint, MemoSummaryError, Header, MetaBand, TitleArea, Title, Status, Dot, HeaderActions, IconBtn, Body, EditorLoading, ConfirmBackdrop, ConfirmDialog, ConfirmTitle, ConfirmDesc, ConfirmActions, SecondaryBtn, DangerBtn,
+  Wrap, AiPanelSection, PanelClose, SummaryIcon, MemoSummaryTop, MemoSummaryTitle, MemoTaskQuickAdd, MemoTaskList, MemoSummaryActions, MemoSummaryHint, MemoSummaryError, Header, MetaBand, TitleArea, Title, Status, Dot, HeaderActions, IconBtn, Body, EditorLoading, ConfirmBackdrop, ConfirmDialog, ConfirmTitle, ConfirmDesc, ConfirmActions, SecondaryBtn, DangerBtn,
   type SaveState,
 } from './MemoView.styles';
 import { DetailHeadBar, DetailHeadMain, DetailHeadTitle, DetailHeadMeta, DetailHeadActions, fitHeadActions, useElementWidth } from '../../components/Layout/DetailHead';
@@ -39,10 +39,11 @@ import AiAssistButton from '../../components/Common/AiAssistButton';
 import type { VLevel } from '../../components/Common/VisibilityBadge';
 import SessionTaxonomyBar from '../../components/QNote/SessionTaxonomyBar';
 import QNoteShareModal from '../../components/QNote/QNoteShareModal';
-import { isEnterAction } from '../../utils/imeKey';
 import { useLeaveSave } from '../../hooks/useLeaveSave';
 import { lazyRetry } from '../../utils/lazyWithRetry';
-import { SummaryPoints, SummaryFull } from '../../components/QNote/summaryView';
+import { useNoteSummary } from '../../components/QNote/useNoteSummary';
+import { NoteSummaryActions, NoteSummaryBody } from '../../components/QNote/NoteSummaryPanel';
+import type { NoteSummaryMode } from '../../services/qnote';
 
 const PostEditor = lazyRetry(() => import('../../components/Docs/PostEditor'));
 
@@ -116,14 +117,10 @@ const MemoView: React.FC<Props> = ({ session, businessId, prefillProjectId, pref
     return () => { delete document.body.dataset.editingActive; };
   }, []);
 
-  // N+88 — 메모 요약 (body 기반, 영속). session.summary_* 로 표시.
   const navigate = useNavigate();
-  const [summarizing, setSummarizing] = useState(false);
   const [summaryError, setSummaryError] = useState<string | null>(null);
-  const [reSummarizeOpen, setReSummarizeOpen] = useState(false);
-  const [reSummarizeInput, setReSummarizeInput] = useState('');
   const [savingDoc, setSavingDoc] = useState(false);
-  const [docSaved, setDocSaved] = useState(false);
+  const [docSavedKey, setDocSavedKey] = useState<string | null>(null);
   const [aiDocSavedKey, setAiDocSavedKey] = useState<string | null>(null);  // 2026-11-20 AI 추가 요청 결과 → 문서
   const [savingAiDoc, setSavingAiDoc] = useState(false);
   // ★ 2026-10-16 (Irene: *"메모쓰기 가면 모바일에서 커서가 안보여 … AI 요약 생성, 업무추출 … 너무 길게 내용을 잡아먹어.
@@ -137,26 +134,48 @@ const MemoView: React.FC<Props> = ({ session, businessId, prefillProjectId, pref
     enabled: !!sessionId,
     getText: () => docToPlainText(doc),
     title: deriveTitleFromDoc(doc) || '',
-    emptyMsg: t('page.summary.emptyHint') as string,
+    emptyMsg: t('aiRequest.errEmptyMemo', '메모에 내용이 없어요. 먼저 내용을 적어 주세요.') as string,
     failMsg: t('page.tasks.extractFailed') as string,
     noneMsg: t('extract.none', '추출할 업무를 찾지 못했어요.') as string,
     unavailableMsg: t('extract.aiUnavailable', 'AI 서비스를 잠시 사용할 수 없어요. 잠시 후 다시 시도해 주세요.') as string,
     limitMsg: t('extract.limit', 'Cue 사용 한도를 다 써서 업무를 뽑지 못했어요.') as string,
   });
 
-  const saveMemoSummaryAsDoc = async () => {
-    if (!session?.summary_full || !businessId) return;
+  // 요약 — 총정리·간략요약·AI 로 수정·되돌리기 (2026-12-24 · 음성 노트와 같은 한 벌, 재료는 본문 평문)
+  //   만드는 동안 본문을 더 쓸 수 있다 — 시작할 때의 session 이 아니라 **지금** session 에 얹는다(옛 본문으로 덮지 않게).
+  const sessionRef = useRef(session);
+  sessionRef.current = session;
+  const memoOwner = !!session && String(session.user_id) === String(user?.id);
+  const noteSummary = useNoteSummary({
+    session,
+    isOwner: memoOwner,
+    getText: () => docToPlainText(doc),
+    emptyTextMsg: t('aiRequest.errEmptyMemo', '메모에 내용이 없어요. 먼저 내용을 적어 주세요.') as string,
+    onChange: (sid, patch) => {
+      const cur = sessionRef.current;
+      if (cur && cur.id === sid) onUpdated({ ...cur, ...patch });
+    },
+  });
+  const summarizing = !!noteSummary.busy && noteSummary.busy !== 'undo';
+  const summaryDocKey = `${session?.id}:${noteSummary.mode}:${session?.summary_rev ?? 0}`;
+
+  const saveMemoSummaryAsDoc = async (mode: NoteSummaryMode) => {
+    const brief = mode === 'brief';
+    if (!session?.summary_full || !businessId || (brief && !session.summary_brief)) return;
     setSavingDoc(true);
     setSummaryError(null);
     try {
       await saveSummaryAsDoc({
         businessId,
-        title: `${session.title || 'Q Note'} — ${t('page.summary.title')}`,
-        keyPoints: session.summary_key_points || [],
-        full: session.summary_full || '',
-        labels: { keyPoints: t('page.summary.keyPointsLabel') as string, full: t('page.summary.fullLabel') as string },
+        title: `${session.title || 'Q Note'} — ${brief ? t('noteSummary.docBrief', '간략요약') : t('page.summary.title')}`,
+        keyPoints: brief ? [] : (session.summary_key_points || []),
+        full: (brief ? session.summary_brief : session.summary_full) || '',
+        labels: {
+          keyPoints: t('page.summary.keyPointsLabel') as string,
+          full: (brief ? t('noteSummary.docBrief', '간략요약') : t('page.summary.fullLabel')) as string,
+        },
       });
-      setDocSaved(true);
+      setDocSavedKey(summaryDocKey);
     } catch (e) {
       setSummaryError((e as Error).message || (t('page.summary.saveDocFailed') as string));
     } finally {
@@ -183,25 +202,6 @@ const MemoView: React.FC<Props> = ({ session, businessId, prefillProjectId, pref
       setSummaryError((e as Error).message || (t('page.summary.saveDocFailed') as string));
     } finally {
       setSavingAiDoc(false);
-    }
-  };
-
-  const runMemoSummary = async (instruction?: string) => {
-    if (!sessionId) return;
-    setSummaryError(null);
-    setSummarizing(true);
-    try {
-      const text = docToPlainText(doc).trim();
-      if (!text) { setSummaryError(t('page.summary.emptyHint') as string); return; }
-      const data = await generateSessionSummary(sessionId, text, instruction);
-      if (session) {
-        onUpdated({ ...session, summary_key_points: data.key_points, summary_full: data.full_summary, summarized_at: new Date().toISOString() });
-      }
-      setDocSaved(false);  // 새 요약 → 문서 저장 상태 리셋
-    } catch (e) {
-      setSummaryError((e as Error).message || (t('page.summary.failed') as string));
-    } finally {
-      setSummarizing(false);
     }
   };
 
@@ -300,6 +300,7 @@ const MemoView: React.FC<Props> = ({ session, businessId, prefillProjectId, pref
     date: noteDate(session?.created_at), kind: t('export.kindMemo', '메모') as string, subtitle: '',
     keyPoints: session?.summary_key_points || [],
     summary: session?.summary_full || '',
+    briefSummary: session?.summary_brief_stale ? null : session?.summary_brief,
     aiRequest: session?.ai_request_result ? { prompt: session.ai_request_text || null, result: session.ai_request_result } : null,
     body: doc,
     labels: noteExportLabels(t),
@@ -311,10 +312,11 @@ const MemoView: React.FC<Props> = ({ session, businessId, prefillProjectId, pref
   const memoHeadW = useElementWidth(isPhone ? null : memoHeadEl);
   const memoShown = new Set(fitHeadActions<'summary' | 'tasks'>(memoHeadW, ['summary', 'tasks'], { summary: 88, tasks: 72 }, 200));
   const memoShows = (k: 'summary' | 'tasks') => isPhone || memoShown.has(k);
+  // 요약이 아직 없으면 누르는 것이 곧 «만들기» 다 — 빈 칸을 열고 또 누르게 하지 않는다(만든 사람일 때만).
   const toggleSummary = () => {
     if (aiPanel === 'summary') { setAiPanel(null); return; }
     setAiPanel('summary');
-    if (!session?.summary_full && !summarizing) runMemoSummary();
+    if (memoOwner && !session?.summary_full && !summarizing) noteSummary.generate();
   };
   const memoLead: OverflowItem[] = !sessionId ? [] : [
     ...(!memoShows('summary') ? [{ key: 'ai-summary', testId: 'memo-ai-summary-menu', checked: aiPanel === 'summary',
@@ -359,14 +361,9 @@ const MemoView: React.FC<Props> = ({ session, businessId, prefillProjectId, pref
               testId="memo-ai-summary"
               pressed={aiPanel === 'summary'}
               loading={summarizing}
-              onClick={() => {
-                if (aiPanel === 'summary') { setAiPanel(null); return; }
-                setAiPanel('summary');
-                // 요약이 아직 없으면 누르는 것이 곧 «만들기» 다 — 빈 칸을 열고 또 누르게 하지 않는다.
-                if (!session?.summary_full && !summarizing) runMemoSummary();
-              }}
+              onClick={toggleSummary}
               label={summarizing ? (t('page.summary.generating', '생성 중...') as string) : (t('memoAi.summary', 'AI 요약') as string)}
-              title={t('page.summary.emptyHint', 'AI가 이 회의의 핵심을 요약합니다.') as string}
+              title={t('noteSummary.emptyOwner', 'AI가 총정리와 간략요약을 함께 만듭니다.') as string}
               icon={SummaryIcon}
             />
             </>)}
@@ -502,65 +499,14 @@ const MemoView: React.FC<Props> = ({ session, businessId, prefillProjectId, pref
             <AiPanelSection data-pq-writing-hide="" data-testid="memo-ai-panel" aria-label={t('page.summary.title', '요약') as string}>
               <MemoSummaryTop>
                 <MemoSummaryTitle>{t('page.summary.title', '요약')}</MemoSummaryTitle>
-                <MemoSummaryActions>
-                  {session?.summary_full && (docSaved ? (
-                    <MemoSummarySaved>
-                      <MemoSummarySavedText>{t('page.summary.savedDoc', '문서 저장됨')}</MemoSummarySavedText>
-                      <MemoSummaryLink type="button" onClick={() => navigate('/docs')}>{t('page.summary.viewDoc', '보기')}</MemoSummaryLink>
-                    </MemoSummarySaved>
-                  ) : (
-                    <MemoSummaryDocBtn type="button" onClick={saveMemoSummaryAsDoc} disabled={savingDoc}>
-                      {savingDoc ? t('page.summary.savingDoc', '저장 중...') : t('page.summary.saveDoc', '문서로 저장')}
-                    </MemoSummaryDocBtn>
-                  ))}
-                  {session?.summary_full && (
-                    <MemoSummaryRegen type="button" onClick={() => setReSummarizeOpen((v) => !v)} disabled={summarizing}>
-                      {t('page.summary.regenerate', '재요약')}
-                    </MemoSummaryRegen>
-                  )}
-                  <PanelClose type="button" onClick={() => setAiPanel(null)}
-                    title={t('memoPopup.close') as string} aria-label={t('memoPopup.close') as string}>
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-                  </PanelClose>
-                </MemoSummaryActions>
+                <NoteSummaryActions api={noteSummary} onSaveDoc={businessId ? (m) => { void saveMemoSummaryAsDoc(m); } : undefined}
+                  savingDoc={savingDoc} docSaved={docSavedKey === summaryDocKey} onViewDoc={() => navigate('/docs')} />
+                <PanelClose type="button" onClick={() => setAiPanel(null)}
+                  title={t('memoPopup.close') as string} aria-label={t('memoPopup.close') as string}>
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                </PanelClose>
               </MemoSummaryTop>
-              {reSummarizeOpen && session?.summary_full && (
-                <MemoReRow>
-                  <MemoReInput
-                    value={reSummarizeInput}
-                    onChange={(e) => setReSummarizeInput(e.target.value)}
-                    placeholder={t('page.summary.reInstructionPh', '어떻게 다시 요약할까요?') as string}
-                    onKeyDown={(e) => { if (isEnterAction(e) && !e.nativeEvent.isComposing) { e.preventDefault(); if (!summarizing) { runMemoSummary(reSummarizeInput); setReSummarizeOpen(false); setReSummarizeInput(''); } } }}
-                  />
-                  <MemoSummaryDocBtn type="button" disabled={summarizing} onClick={() => { runMemoSummary(reSummarizeInput); setReSummarizeOpen(false); setReSummarizeInput(''); }}>
-                    {summarizing ? t('page.summary.generating', '생성 중...') : t('page.summary.reSubmit', '다시 요약')}
-                  </MemoSummaryDocBtn>
-                </MemoReRow>
-              )}
-              {session?.summary_full ? (
-                <>
-                  {(session.summary_key_points || []).length > 0 && (
-                    <SummaryPoints $compact>
-                      {(session.summary_key_points || []).map((p, i) => <li key={i}>{p}</li>)}
-                    </SummaryPoints>
-                  )}
-                  <SummaryFull>{session.summary_full}</SummaryFull>
-                </>
-              ) : (
-                !summaryError && (
-                  <MemoSummaryHint role="status">
-                    {summarizing ? t('page.summary.generating', '생성 중...') : t('page.summary.emptyHint', 'AI가 이 회의의 핵심을 요약합니다.')}
-                  </MemoSummaryHint>
-                )
-              )}
-              {summaryError && <MemoSummaryError>{summaryError}</MemoSummaryError>}
-              {!session?.summary_full && !summarizing && summaryError && (
-                <MemoSummaryRetry>
-                  <MemoSummaryDocBtn type="button" onClick={() => runMemoSummary()}>
-                    {t('page.summary.generate', 'AI 요약 생성')}
-                  </MemoSummaryDocBtn>
-                </MemoSummaryRetry>
-              )}
+              <NoteSummaryBody api={noteSummary} sourceKind="memo" extraError={summaryError} />
               {/* 2026-11-20 — 기본 요약 아래 «AI 추가 요청»(음성 노트와 같은 컴포넌트) */}
               {sessionId && session && (
                 <NoteAiRequest

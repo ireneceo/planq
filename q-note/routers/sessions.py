@@ -23,6 +23,7 @@ from services.ingest import ingest_document, log_task_exception
 from services.speaker_clustering import cluster_and_merge_speakers
 from services.answer_service import find_answer, translate_answer_text
 from services.llm_service import generate_vocabulary_list
+from services import note_summary as _ns
 from services.billing_client import check_membership, _node_base
 from services.rate_limit import rate_limit
 from services.qa_generator import generate_qa_for_session, generate_qa_for_document, log_task_exception as qa_log_task_exception
@@ -695,7 +696,7 @@ def success(data=None, **kwargs):
   return res
 
 
-def _deserialize_session(row: aiosqlite.Row) -> dict:
+def _deserialize_session(row: aiosqlite.Row, viewer_id: Optional[int] = None) -> dict:
   data = dict(row)
   for col in JSON_COLUMNS:
     raw = data.get(col)
@@ -711,6 +712,9 @@ def _deserialize_session(row: aiosqlite.Row) -> dict:
   # 녹음 잠금 칸(토큰·기기)은 어떤 응답에도 그대로 싣지 않는다 — 잠금 상태는 row 에서 따로 유도해 모양을 정한다(2026-12-08).
   #   (전엔 생성·수정·최근 메모 응답이 active_recorder_token 을 그대로 실었다)
   _strip_lock_cols(data)
+  _ns.shape_for_viewer(data)   # 요약 — 읽는 사람 기준(되돌리기 재료·낡은 간략 없음). 생성자면 아래에서 더한다
+  if viewer_id is not None and row['user_id'] == viewer_id:
+    _ns.add_owner_view(data, row)
   return data
 
 
@@ -1402,7 +1406,7 @@ async def create_session(body: CreateSessionRequest, user: dict = Depends(get_cu
         (body.business_id, user['user_id'], body.event_id))
       existing = await cur.fetchone()
       if existing:
-        d = _deserialize_session(existing)
+        d = _deserialize_session(existing, user['user_id'])
         d['existing'] = True
         return success(d)
 
@@ -1443,14 +1447,14 @@ async def create_session(body: CreateSessionRequest, user: dict = Depends(get_cu
       cur = await db.execute(
         "SELECT * FROM sessions WHERE business_id = ? AND user_id = ? AND event_id = ? ORDER BY id DESC LIMIT 1",
         (body.business_id, user['user_id'], body.event_id))
-      d = _deserialize_session(await cur.fetchone())
+      d = _deserialize_session(await cur.fetchone(), user['user_id'])
       d['existing'] = True
       return success(d)
     await db.commit()
     session_id = cursor.lastrowid
     cursor = await db.execute('SELECT * FROM sessions WHERE id = ?', (session_id,))
     row = await cursor.fetchone()
-    return success(_deserialize_session(row))
+    return success(_deserialize_session(row, user['user_id']))
 
 
 @router.get('/me/recent-memos')
@@ -1486,7 +1490,7 @@ async def list_my_recent_memos(
       [*params, limit],
     )
     rows = await cursor.fetchall()
-    return success([_deserialize_session(r) for r in rows])
+    return success([_deserialize_session(r, user['user_id']) for r in rows])
 
 
 @router.get('')
@@ -1600,7 +1604,7 @@ async def list_sessions(
       prep_counts = {x['session_id']: x['n'] for x in await cur2.fetchall()}
 
     def _for_viewer(r):
-      d = _deserialize_session(r)
+      d = _deserialize_session(r, uid)
       # 녹음 락 토큰은 누구에게도 내보내지 않는다(상세 GET 과 같은 규칙) · 외부 공유 링크는 생성자에게만
       # 목록 «녹음 중» 배지는 status 가 아니라 **살아 있는 잠금**으로(M5 — q-note 가 죽었다 살아나면 status 가 남는다).
       #   어느 기기인지는 생성자에게만(공개 범위 독자에겐 녹음 여부만).
@@ -1721,7 +1725,7 @@ async def get_session(
       qi['incomplete'] = bool(qi.get('interpret_status') == 'unclear' and is_incomplete_question(qt))
       question_interpretations.append(qi)
 
-    data = _deserialize_session(row)
+    data = _deserialize_session(row, user['user_id'])
     data['utterances'] = utterances
     # 번역이 빠진 줄 — 화면은 이 목록만 보고 «번역 못 함»·[다시 번역] 을 그린다(판정은 서버 한 곳). 다시 번역은 생성자만.
     if row['user_id'] == user['user_id']:
@@ -1793,7 +1797,7 @@ async def update_session(
         _reg.request_reload(session_id, 2.5)   # 어휘는 한 단어씩 저장된다 — 단어마다 다시 잇지 않게 모은다
 
     cursor = await db.execute('SELECT * FROM sessions WHERE id = ?', (session_id,))
-    result = _deserialize_session(await cursor.fetchone())
+    result = _deserialize_session(await cursor.fetchone(), user['user_id'])
 
   # 세션이 completed 로 전환되는 시점에 배치 화자 병합 실행 (D-3)
   if body.status == 'completed':
@@ -1932,7 +1936,7 @@ async def change_visibility(
     await db.commit()
     cursor = await db.execute('SELECT * FROM sessions WHERE id = ?', (session_id,))
     updated = await cursor.fetchone()
-    return success(_deserialize_session(updated))
+    return success(_deserialize_session(updated, user['user_id']))
 
 
 @router.post('/{session_id}/share')
@@ -3438,6 +3442,8 @@ async def get_public_session_by_token(token: str):
       summary = {
         'key_points': '\n'.join(f'· {str(x).strip()}' for x in _kp_list if str(x).strip()) or None,
         'full_summary': row['summary_full'] or None,
+        # 간략요약 — 총정리와 맞는 것만(낡은 간략은 밖으로 내보내지 않는다)
+        'brief': row['summary_brief'] if _ns.brief_fresh(row) else None,
       }
 
     # 민감 필드 제외하고 응답 (active_recorder_token / heartbeat / pasted_context 등 제외)

@@ -164,6 +164,12 @@ export interface QNoteSession {
   summarized_at?: string | null;
   summary_key_points?: string[] | null;  // N+88 — 영속 요약 핵심 포인트
   summary_full?: string | null;          // N+88 — 영속 요약 전문
+  // 2026-12-24 — 간략요약(총정리에서 만든다) · 고치기·되돌리기. 읽기만 하는 사람에게는 낡은 간략·되돌리기 정보가 오지 않는다
+  summary_brief?: string | null;
+  summary_rev?: number;
+  summary_brief_stale?: boolean;
+  summary_can_undo?: boolean;
+  summary_last_change?: SummaryLastChange | null;
   // 2026-11-20 — AI 추가 요청(기본 요약과 따로 남는 가공 결과 1건)
   ai_request_text?: string | null;
   ai_request_result?: string | null;
@@ -240,26 +246,35 @@ export async function createSessionShareToken(sessionId: number): Promise<{ shar
   return j.data;
 }
 
-// 사이클 N+24: 회의 종료 후 요약 생성 — q-note 의 /api/llm/summary 호출.
-//   transcript 는 review 모드에서 화면에 보이는 utterances 들을 합쳐서 전달.
-export async function generateSessionSummary(
-  sessionId: number,
-  transcript: string,
-  instruction?: string
-): Promise<{ key_points: string[]; full_summary: string }> {
-  const res = await fetch(`${BASE}/llm/summary`, {
+// 요약 — 총정리 + 간략요약 (2026-12-24 · docs/QNOTE_SUMMARY_MODES_DESIGN.md). 네 길 모두 생성자만, 응답 모양은 하나.
+//   transcript 는 화면에 보이는 발화(메모는 본문)를 합쳐 보낸다. base_rev 가 서버와 다르면 409 summary_changed.
+//   실패는 서버 코드(ai_limit·brief_guard …)를 그대로 던진다 — 문구는 useNoteSummary 가 고른다.
+export type NoteSummaryMode = 'full' | 'brief';
+export interface SummaryLastChange { op: 'generate' | 'revise_full' | 'revise_brief' | 'brief'; instruction: string | null; at: string }
+export interface SummaryState {
+  key_points: string[]; full_summary: string; brief: string | null; brief_stale: boolean;
+  summary_rev: number; summarized_at: string | null; can_undo: boolean; last_change: SummaryLastChange | null;
+  brief_error: 'brief_failed' | 'brief_guard' | null; dropped_numbers: number; unverified_numbers: string[];
+}
+async function postSummary(action: string, body: Record<string, unknown>): Promise<SummaryState> {
+  const res = await fetch(`${BASE}/llm/summary${action && `/${action}`}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${getAccessToken()}` },
     // ui_language — 회의 언어가 2개 이상이고 번역이 꺼진 노트는 화면 언어로 요약한다(서버 resolve_summary_language).
-    body: JSON.stringify({
-      session_id: sessionId, transcript, instruction: instruction || undefined,
-      ui_language: (i18next.language || '').startsWith('en') ? 'en' : 'ko',
-    }),
+    body: JSON.stringify({ ...body, ui_language: (i18next.language || '').startsWith('en') ? 'en' : 'ko' }),
   });
-  const j = await res.json();
-  if (!j.success) throw new Error(j.message || j.detail || 'summary_failed');
+  const j = await res.json().catch(() => ({}));
+  if (!j.success) throw new Error(typeof j.detail === 'string' ? j.detail : 'summary_failed');
   return j.data;
 }
+export const generateSessionSummary = (sessionId: number, transcript: string, baseRev: number) =>
+  postSummary('', { session_id: sessionId, transcript, base_rev: baseRev });
+export const makeSummaryBrief = (sessionId: number, baseRev: number) =>
+  postSummary('brief', { session_id: sessionId, base_rev: baseRev });
+export const reviseSummary = (sessionId: number, target: NoteSummaryMode, instruction: string, transcript: string, baseRev: number) =>
+  postSummary('revise', { session_id: sessionId, target, instruction, base_rev: baseRev, transcript: target === 'full' ? transcript : undefined });
+export const undoSummary = (sessionId: number, baseRev: number) =>
+  postSummary('undo', { session_id: sessionId, base_rev: baseRev });
 
 // 2026-11-20 — AI 추가 요청. 기본 요약은 그대로 두고, 사용자가 문장으로 시킨 모양으로 녹취를 가공한다.
 //   currentResult 가 있으면 그 결과를 요청대로 다듬는다(메일 답장 AI 요청과 같은 흐름). 본인 노트면 서버가 노트에 남긴다.

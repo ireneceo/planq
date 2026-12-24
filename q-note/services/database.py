@@ -262,6 +262,11 @@ async def _run_migrations(db):
     ('ai_request_text', 'TEXT'),                       # 마지막으로 반영된 요청 문장
     ('ai_request_result', 'TEXT'),                     # 결과 (plain text)
     ('ai_request_at', 'TEXT'),                         # 결과 만든 시각
+    # 2026-12-24 — 간략요약 + AI 로 고치기·되돌리기 (services/note_summary.py · D88)
+    ('summary_brief', 'TEXT'),                         # 간략요약 평문(■ 절) — 총정리에서 만든다
+    ('summary_rev', 'INTEGER NOT NULL DEFAULT 0'),     # 요약 상태가 바뀔 때마다 +1 (비교-후-쓰기)
+    ('summary_brief_rev', 'INTEGER'),                  # 간략이 맞춰진 summary_rev — 다르면 낡음
+    ('summary_prev', 'TEXT'),                          # 되돌리기 스냅샷 JSON 1건 (어떤 응답에도 싣지 않는다)
   ]
   for col, typ in session_memo_cols:
     if not await _column_exists(db, 'sessions', col):

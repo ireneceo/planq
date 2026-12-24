@@ -16,6 +16,8 @@ import { CORAL } from '../Common/cueBarShell';
 import { generateNoteAiRequest, clearNoteAiRequest } from '../../services/qnote';
 import { copyRichContent } from '../../utils/copyRich';
 import { parsePipeBlocks, pipeBlocksToHtml } from '../../utils/pipeTable';
+import { SummaryText } from './summaryView';
+import { Btn, SavedRow, SavedText, LinkBtn, Working, Dot, Err } from './noteAiShell';
 
 export interface NoteAiRequestValue {
   ai_request_text?: string | null;
@@ -188,17 +190,7 @@ export default function NoteAiRequest({
             <ReqLine>{t('aiRequest.lastRequest', '마지막 요청')}: {value.ai_request_text}</ReqLine>
           )}
           <ResultText data-testid="qnote-ai-request-result">
-            {/* «칸 | 칸» 줄이 이어지면 표로 그린다 — 판정은 utils/pipeTable 한 벌(복사·문서 저장도 같은 것) */}
-            {parsePipeBlocks(result).map((b, i) => (b.kind === 'text'
-              ? <TextPart key={i}>{b.text}</TextPart>
-              : (
-                <TableScroll key={i}>
-                  <ResultTable data-testid="qnote-ai-request-table">
-                    <thead><tr>{b.header.map((c, k) => <th key={k}>{c}</th>)}</tr></thead>
-                    <tbody>{b.rows.map((r, ri) => <tr key={ri}>{r.map((c, k) => <td key={k}>{c}</td>)}</tr>)}</tbody>
-                  </ResultTable>
-                </TableScroll>
-              )))}
+            <SummaryText text={result} tableTestId="qnote-ai-request-table" />
           </ResultText>
         </ResultBox>
       )}
@@ -245,40 +237,6 @@ const Actions = styled.div`
   gap: 8px;
   flex-wrap: wrap;
 `;
-const Btn = styled.button`
-  border: 1px solid #E2E8F0;
-  background: #FFFFFF;
-  color: #475569;
-  font-size: 0.75rem;
-  font-weight: 600;
-  padding: 6px 12px;
-  min-height: 32px;
-  border-radius: 8px;
-  cursor: pointer;
-  transition: all 0.15s ease;
-  &:hover:not(:disabled) { border-color: #CBD5E1; background: #F8FAFC; }
-  &:disabled { opacity: 0.5; cursor: default; }
-`;
-const SavedRow = styled.span`
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-`;
-const SavedText = styled.span`
-  font-size: 0.75rem;
-  font-weight: 600;
-  color: #0F766E;
-`;
-const LinkBtn = styled.button`
-  border: none;
-  background: transparent;
-  color: #0D9488;
-  font-size: 0.75rem;
-  font-weight: 600;
-  text-decoration: underline;
-  cursor: pointer;
-  padding: 0;
-`;
 const Chips = styled.div`
   display: flex;
   flex-wrap: wrap;
@@ -294,25 +252,6 @@ const Chip = styled.button`
   border-radius: 999px;
   cursor: pointer;
   &:hover { border-color: #FDA4AF; color: #BE123C; }
-`;
-const Working = styled.div`
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 0.75rem;
-  color: #64748B;
-`;
-const Dot = styled.span`
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: ${CORAL};
-  animation: qnAiPulse 1s ease-in-out infinite;
-  @keyframes qnAiPulse { 0%, 100% { opacity: 0.3; } 50% { opacity: 1; } }
-`;
-const Err = styled.div`
-  font-size: 0.75rem;
-  color: #B91C1C;
 `;
 const ResultBox = styled.div`
   background: #FFFFFF;
@@ -334,30 +273,4 @@ const ResultText = styled.div`
   display: flex;
   flex-direction: column;
   gap: 10px;
-`;
-const TextPart = styled.div`
-  white-space: pre-wrap;
-`;
-// 폰에서 칸이 많으면 표만 가로로 흘린다(글은 그대로 감긴다)
-const TableScroll = styled.div`
-  overflow-x: auto;
-  max-width: 100%;
-`;
-const ResultTable = styled.table`
-  border-collapse: collapse;
-  min-width: 100%;
-  font-size: 0.8125rem;
-  line-height: 1.5;
-  th, td {
-    border: 1px solid #E2E8F0;
-    padding: 6px 10px;
-    text-align: left;
-    vertical-align: top;
-    white-space: pre-wrap;
-  }
-  th {
-    background: #F8FAFC;
-    color: #0F172A;
-    font-weight: 600;
-  }
 `;

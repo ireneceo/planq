@@ -30,27 +30,22 @@ export const PanelClose = styled.button`
   &:focus-visible { outline: 2px solid rgba(15,118,110,0.5); outline-offset: 2px; }
   @media (max-width: 640px) { width: 36px; height: 36px; }
 `;
-export const MemoSummaryRetry = styled.div`margin-top: 8px;`;
 export const SummaryIcon = (
   <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true">
     <line x1="4" y1="6" x2="20" y2="6" /><line x1="4" y1="12" x2="16" y2="12" /><line x1="4" y1="18" x2="12" y2="18" />
   </svg>
 );
 export const MemoSummaryTop = styled.div`
-  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  display: flex; align-items: center; justify-content: space-between; gap: 8px 12px; flex-wrap: wrap;
   margin-bottom: 8px;
+  > h3 { margin-right: auto; white-space: nowrap; }
+  /* 폰 — 제목·닫기가 첫 줄, 알약·단추 묶음은 그 아래 줄(2026-12-24 제목이 세로로 쪼개지고 ✕ 가 밀렸다) */
+  @media (max-width: 640px) { > [data-testid='note-summary-actions'] { order: 1; } }
 `;
 export const MemoSummaryTitle = styled.h3`
   margin: 0; font-size: 0.8125rem; font-weight: 700; color: #0F172A; letter-spacing: -0.2px;
   display: flex; align-items: center; gap: 8px;
   &::before { content: ''; width: 3px; height: 14px; background: #14B8A6; border-radius: 2px; }
-`;
-export const MemoSummaryRegen = styled.button`
-  border: 1px solid #E2E8F0; background: #FFFFFF; color: #475569;
-  font-size: 0.75rem; font-weight: 600; padding: 6px 12px; border-radius: 8px; cursor: pointer;
-  transition: all 0.15s ease;
-  &:hover:not(:disabled) { border-color: #CBD5E1; background: #F8FAFC; }
-  &:disabled { opacity: 0.5; cursor: default; }
 `;
 export const MemoTaskQuickAdd = styled.div`
   margin-top: 10px;
@@ -64,33 +59,6 @@ export const MemoTaskList = styled.div`
 export const MemoSummaryActions = styled.div`
   display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
 `;
-export const MemoReRow = styled.div`
-  display: flex; align-items: center; gap: 8px; margin: 4px 0 10px; flex-wrap: wrap;
-`;
-export const MemoReInput = styled.input`
-  flex: 1; min-width: 180px; height: 32px; padding: 0 12px;
-  border: 1px solid #CBD5E1; border-radius: 8px; font-size: 0.8125rem; color: #0F172A;
-  &:focus { outline: none; border-color: #14B8A6; box-shadow: 0 0 0 3px rgba(20,184,166,0.15); }
-  &::placeholder { color: #94A3B8; }
-`;
-export const MemoSummaryDocBtn = styled.button`
-  border: 1px solid #14B8A6; background: #F0FDFA; color: #0F766E;
-  font-size: 0.75rem; font-weight: 600; padding: 6px 12px; border-radius: 8px; cursor: pointer;
-  transition: all 0.15s ease;
-  &:hover:not(:disabled) { background: #CCFBF1; }
-  &:disabled { opacity: 0.5; cursor: default; }
-`;
-export const MemoSummarySaved = styled.div`
-  display: inline-flex; align-items: center; gap: 8px;
-`;
-export const MemoSummarySavedText = styled.span`
-  font-size: 0.75rem; font-weight: 600; color: #0F766E;
-`;
-export const MemoSummaryLink = styled.button`
-  border: none; background: transparent; color: #0D9488;
-  font-size: 0.75rem; font-weight: 600; text-decoration: underline; cursor: pointer; padding: 0;
-`;
-// 요약 목록·본문 모양은 components/QNote/summaryView 한 곳
 export const MemoSummaryHint = styled.div`
   font-size: 0.8125rem; color: #64748B;
 `;

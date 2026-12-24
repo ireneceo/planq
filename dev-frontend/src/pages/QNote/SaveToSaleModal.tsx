@@ -48,11 +48,13 @@ export default function SaveToSaleModal({ open, onClose, session, businessId, on
   // 요약이 있으면 메모의 출발점으로 쓴다 — 사람이 같은 것을 다시 쓰게 하지 않는다.
   //   전문이 길면 앞부분만(원문은 노트에 그대로 있고, 상담 기록은 «무슨 접점이었나» 의 요약이다).
   const summaryBase = useMemo(() => {
+    // 간략요약이 있으면 그것 — 총정리는 앞 1,500자에서 문장 중간에 잘린다(2026-12-24). 낡은 간략은 쓰지 않는다.
+    if (session.summary_brief && !session.summary_brief_stale) return session.summary_brief.trim().slice(0, 1500);
     const pts = (session.summary_key_points || []).filter(Boolean);
     return session.summary_full
       ? String(session.summary_full).trim().slice(0, 1500)
       : (pts.length ? pts.map((x) => `· ${x}`).join('\n') : '');
-  }, [session.summary_full, session.summary_key_points]);
+  }, [session.summary_brief, session.summary_brief_stale, session.summary_full, session.summary_key_points]);
   // 메모는 **쓰다 만 글이 남는다** — 창을 닫아도 다음에 열면 이어서 쓴다(CLAUDE.md 입력 초안).
   //   mode 'edit' 이라 base(요약)가 그 사이 다시 만들어져 바뀌면 옛 초안을 버린다(D-C1d).
   const memoDraft = useDraftText(useDraftKey('qnote-sale-memo', session.id, businessId), { base: summaryBase });

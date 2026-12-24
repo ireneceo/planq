@@ -1,3 +1,7 @@
+- ✅ [Opus] Q note 간략요약·총정리 + AI로 수정 (방 72f993e4 · 2026-12-24) · 설계 [Fable] DESIGN-READY · [검증함] Fable PASS(이 방 파일만 — 게이트 마커는 안 씀, 다른 방 커밋이 섞여 있어서) · 운영 반영: 다음 배포 때
+  설계 `docs/QNOTE_SUMMARY_MODES_DESIGN.md` · D88 · 칸 4개 추가(기동 때 자동, 옛 행 rev 0). 시험 `check_note_summary.py --part rules` 0 · `--part quality`(진짜 AI) 0 · `--suite qnotesummary` 3폭 0 · 가드 rc 0. 확인용 노트 100003077(ws 6).
+  배포 주의: q-note 만 옛 코드로 되돌리면 옛 요약이 rev 를 안 올려 간략요약이 «맞음» 으로 남는다. 다음 후보: 목록 카드 결론 한 줄 · Q talk 로 바로 보내기 · 녹음 끝나면 자동 요약(켜고 끄기).
+
 - ✅ [Opus] Q note 묻기 범위 통일 · 녹취 맨 끝 따라가기 (방 4421df6f · 2026-12-24) · 설계 [Fable] DESIGN-READY · [검증 전] · 운영 반영: 다음 배포 때
   두 단추(말할 답·노트에게 묻기) 모두 녹취+자료+Q&A 를 본다 — 다른 것은 답의 모양(D87) · «맨 아래로» 단추. 시험 `q-note/scripts/check_note_scope.py` 61/61·안 19/20·밖 12/12 · `--suite qnotefollow` 3폭+대조군 0 · qnotenoteask·qnotemyrole 0 · 가드 rc 0.
   다음 할 일: 대기열 mxzzwtc6 은 이제 «노트에서 Cue 로 이어 묻기» 만 남음(계획 파일 맨 위에 적음) · 확인용 노트 100003057(ws 6).

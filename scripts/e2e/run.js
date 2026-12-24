@@ -267,6 +267,7 @@ const SUITES = {
   editormount: () => require('./canary-editor-mount'),
   qnotemyrole: () => require('./canary-qnote-myrole'),    // Q note «내 역할» 답하는 쪽/듣는 쪽(2026-12-08) — 설정 창 칩·노트 토글·카드 배지 3폭 · 실제 말소리 wav(STT 1분 미만)
   qnoteprep: () => require('./canary-qnote-prep'),      // Q note 미팅 준비 — 사전 메모·옆 패널/드로어·«다음 물어볼 것»·점검 칸 3폭(2026-12-14)
+  qnotesummary: () => require('./canary-qnote-summary'),   // Q note 간략요약/총정리 · AI로 수정 · 되돌리기 · 열람자 · 공유 링크(2026-12-24) · 진짜 AI 1회
   qnotefollow: () => require('./canary-qnote-follow'),   // Q note 녹음 중 맨 끝 따라가기·«맨 아래로» 단추(2026-12-24) · 대조군 포함 · STT 과금 2~3분
   qnotenoteask: () => require('./canary-qnote-noteask'),  // Q note «노트에게 묻기»(2026-12-08) — 기본 모드 3조합·묻기 묶음·근거 칩→블록·새로고침 3폭 · 실제 말소리 wav + 묻기 LLM 3회
   recleave: () => require('./canary-rec-leave'),   // Q note 녹음 중 이탈 보호(2026-11-19) — 가짜 마이크 실제 녹음 · STT 과금 몇 분

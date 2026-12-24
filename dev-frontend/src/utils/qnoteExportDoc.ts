@@ -19,6 +19,7 @@ export interface NoteExportLabels {
   keyPoints: string;
   full: string;
   aiRequest: string;
+  briefSummary: string;
   transcript: string;
   body: string;
   brief: string;
@@ -32,6 +33,7 @@ export function noteExportLabels(t: (k: string, d?: any) => unknown): NoteExport
     keyPoints: String(t('page.summary.keyPointsLabel')),
     full: String(t('page.summary.fullLabel')),
     aiRequest: String(t('export.aiRequest', 'AI 추가 요청')),
+    briefSummary: String(t('noteSummary.modeBrief', '간략요약')),
     transcript: String(t('export.transcript', '녹취')),
     body: String(t('export.body', '본문')),
     brief: String(t('export.brief', '회의 안내')),
@@ -57,6 +59,8 @@ export interface NoteExportInput {
   brief?: string | null;
   keyPoints: string[];
   summary: string;
+  /** 간략요약 — 총정리와 맞는 것만(낡았으면 넘기지 않는다). 총정리 위에 온다 */
+  briefSummary?: string | null;
   aiRequest?: { prompt: string | null; result: string } | null;
   /** 메모(텍스트 노트) 본문 — TipTap JSON 문자열 또는 객체 */
   body?: unknown;
@@ -111,6 +115,10 @@ export function buildNoteExportDoc(input: NoteExportInput): TiptapNode {
   if (input.brief && input.brief.trim()) {
     content.push(h2(labels.brief));
     input.brief.split('\n').map((l) => l.trim()).filter(Boolean).forEach((l) => content.push(para(l)));
+  }
+  if (input.briefSummary && input.briefSummary.trim()) {
+    const b = buildSummaryDoc([], input.briefSummary, { keyPoints: '', full: labels.briefSummary });
+    shapeSummaryBlocks((b.content || []).filter((n) => n.type !== 'paragraph' || n.content)).forEach((n) => content.push(n));
   }
   // 요약 — «문서로 저장» 과 같은 모양
   if (input.keyPoints.length || input.summary) {

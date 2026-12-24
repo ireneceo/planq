@@ -330,7 +330,7 @@ async function canFinancialAction(user, businessId, projectId) {
 | 트랜스크립트 / 메모 / 답변 보기 — **기본 (L1)** | ● | - | - | - | - |
 | 트랜스크립트 / 메모 / 답변 보기 — 생성자가 visibility 개방 시 | ● | △ | △ | - | △ |
 | 편집 (제목·메모) | ● | - | - | - | - |
-| 답변·요약 생성 | ● | - | - | - | - |
+| 답변·요약 생성 · 요약 AI 수정·되돌리기 (`/api/llm/summary*` 403 `forbidden`, AI 호출 전) | ● | - | - | - | - |
 | 삭제 | ● | - | - | - | - |
 | visibility 변경 · 공유 (share_token) | ● | - | - | - | - |
 
