@@ -166,10 +166,10 @@
 - 권고 = 고치기. 답이 오면 이 방에서 고치지 말고 /api/rooms 대기열에(planq) 한 건
 - 이어지는 업무·Q task 의 동물원 영상은 개발 DB [확인용] 견본(운영은 진짜 영상) — 문제 아님
 
-### 나중에 — 기능 영상 Q sales·한눈에 보기 다시 만들기 (방 450ca5dd · Irene «권고대로» 12-23)
-- 결정: 옛 유튜브 영상은 교체 때마다 Irene 이 스튜디오에서 «일부공개» 로. 작업자 2개 재시작함(12-23 02:18Z)
-- Q sales 첫 판(#510·#511): «성사» 는 맞지만 옛 이름 «Q sale» 이 나와 버린다. 목록 고침(cdf1db9dc)
-- 510 이 끝나면 `node scripts/video-refresh.js --feature=qsale --force` → 끝나면 이름·«성사» 확인 → `--feature=getting-started --force`. 운영에는 배포 뒤 매일 14시 실행이 저절로 넘긴다
+### ✅ 기능 영상 Q sales·한눈에 보기 다시 만들기 — 끝 (방 450ca5dd · 2026-12-24 · [Opus] · Fable 미검증(자체 검증))
+- 개발서버 완성 4편: Q sales #562·#563 · 한눈에 보기 #575·#576(문구 2곳 고친 판) — 자막 검사 0건·사진 확인. 운영에는 배포 뒤 매일 14시 실행이 넘기고, 공개는 Irene 이 [유튜브에 올리기] · 옛 영상은 교체 때 Irene 이 «일부공개»
+- 고침: 녹화 대본 새 대시보드(f7cbbc789) · 데모 지난 8주 완료 업무·제작 용어 금지(9f1f54992) · 기획 메모·타사 상품명(57681ed14)
+- 다음: 자동 켜기는 7일 기록 뒤(지금 2/7) `node scripts/video-refresh.js --judge` ok 면 `scripts/wiki-shots-daily.sh` 의 `VIDEO_REFRESH_AUTO` 1 로
 
 - ✅ [Opus] 기능 영상 다시 만들기 3/3 (방 450ca5dd · 2026-12-22) — [검증함] Fable PASS · check-video-remake 35 · 빌드 0 · health 110 · 가드 98/99 · tenant 0 · 운영 반영: 다음 배포 때 · 실물 한 바퀴는 아직(위 답 뒤)
 
