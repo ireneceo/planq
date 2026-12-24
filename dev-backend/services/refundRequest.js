@@ -39,7 +39,12 @@ async function refundEffects(rows) {
     if (ta == null) return false;
     return ta > tb || (ta === tb && a.id > b.id);
   };
+  const topupLeft = await require('./usageTopup').remainingOfPayments(paid.filter((p) => p.kind === 'topup').map((p) => p.id));
   for (const p of paid) {
+    if (p.kind === 'topup') {   // 한 번 충전 — 구독과 무관. 환불하면 그 충전분이 한도에서 빠진다(이번 달 이미 쓴 몫은 못 거둔다)
+      out.set(p.id, { cancels: false, addonUnits: null, topup: topupLeft.get(p.id) || null });
+      continue;
+    }
     if (p.kind === 'credit') {   // 알림 크레딧 충전 — 구독·한도와 무관(환불하면 남은 크레딧만 거둔다)
       out.set(p.id, { cancels: false, addonUnits: null, credits: require('./messenger/creditPurchase').packOf(p).credits });
       continue;

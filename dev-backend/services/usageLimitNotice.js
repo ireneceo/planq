@@ -7,7 +7,7 @@
 //  - 단계 80 = 종·푸시 · 100 = 종·푸시·메일 · request(멤버 요청) = 종·푸시, 하루 1번.
 //  - usage_limit_notices UNIQUE(워크스페이스·달·종류·단계·한도값·날) INSERT IGNORE 가 된 쪽만 보낸다 → 같은 달 반복 0.
 //    한도값이 열쇠에 있어 추가 구매로 한도가 바뀌면 새 한도에서 다시 알린다.
-//  - 여기서 한도를 바꾸지 않는다. 승인은 services/limitApproval → addonBilling.requestAddon 하나뿐.
+//  - 여기서 한도를 바꾸지 않는다. 승인은 services/limitApproval → usageTopup.order 하나뿐.
 //  - 앱에서도 보이는 종·푸시 글에는 구매를 말하지 않는다(App Store 3.1.1). «승인하면» 은 메일에만.
 const { sequelize } = require('../config/database');
 const { BusinessMember, User, Business } = require('../models');
@@ -15,8 +15,8 @@ const { Op } = require('sequelize');
 
 const LINK = '/business/settings/plan';
 const KINDS = {
-  qnote: { limitKey: 'qnote_minutes_monthly', reason: 'qnote_quota_exceeded', addonCode: 'qnote_10h' },
-  cue: { limitKey: 'cue_actions_monthly', reason: 'cue_quota_exceeded', addonCode: 'cue_200' },
+  qnote: { limitKey: 'qnote_minutes_monthly', reason: 'qnote_quota_exceeded', addonCode: 'qnote_5h' },
+  cue: { limitKey: 'cue_actions_monthly', reason: 'cue_quota_exceeded', addonCode: 'cue_200_once' },
 };
 const kindOfReason = (reason) => Object.keys(KINDS).find((k) => KINDS[k].reason === reason) || null;
 const affected = (res) => Number(res && (res.affectedRows != null ? res.affectedRows : res)) || 0;
@@ -56,7 +56,9 @@ const COPY = {
     b80: (c, day) => `다 쓰면 ${c.stops}. ${c.keep} ${day}에 다시 채워집니다. 지금 확인해 두면 끊기지 않게 준비할 수 있어요.`,
     t100: (c) => `이번 달 ${c.name}${c.obj} 다 썼어요 — AI 사용이 멈춥니다`,
     b100: (c, day) => `${c.stops}. ${c.keep} ${day}에 다시 채워집니다.`,
-    approve: '\n추가 사용을 승인하면 바로 이어서 쓸 수 있어요. 금액은 다음 화면에서 확인한 뒤 결정합니다.',
+    approve: (q) => `\n${q.used} 사용 · ${q.short ? `이 속도면 말일까지 약 ${q.short} 더 필요해요 → ` : ''}${q.pack} ${q.n}개(${q.amount})를 권해요. ${q.until}까지 쓸 수 있고, 다음 달에 자동으로 결제되지 않아요. 수량과 금액은 다음 화면에서 확인한 뒤 결정합니다.`,
+    amountOf: (kind, v) => (kind === 'cue' ? `${v.toLocaleString()}회` : `${v >= 60 ? `${Math.floor(v / 60)}시간` : ''}${v >= 60 && v % 60 ? ' ' : ''}${v % 60 || v < 60 ? `${v % 60}분` : ''}`),
+    pack: (v) => `${v} 묶음`,
     cta: '확인하기',
     tReq: (c, who) => `${who} 님이 ${c.name}${c.obj} 더 쓰게 해 달라고 요청했어요`,
     bReq: (c, day) => `한도에 닿으면 ${c.stops}. ${c.keep} ${day}에 다시 채워집니다.`,
@@ -69,13 +71,24 @@ const COPY = {
     b80: (c, day) => `When it runs out, ${c.stops}. ${c.keep} It refills on ${day}. Take a look now to avoid an interruption.`,
     t100: (c) => `This month's ${c.name} is used up — AI use stops`,
     b100: (c, day) => `${c.stops}. ${c.keep} It refills on ${day}.`,
-    approve: '\nApprove extra usage to continue right away. You will see the exact amount on the next screen before deciding.',
+    approve: (q) => `\n${q.used} used so far${q.short ? ` · at this pace you'll need about ${q.short} more` : ''} → we suggest ${q.n} × ${q.pack} (${q.amount}). Valid until ${q.until}. No automatic charge next month. You can review the quantity and amount on the next screen before deciding.`,
+    amountOf: (kind, v) => (kind === 'cue' ? `${v.toLocaleString()} Cue actions` : `${v >= 60 ? `${Math.floor(v / 60)}h` : ''}${v >= 60 && v % 60 ? ' ' : ''}${v % 60 || v < 60 ? `${v % 60}m` : ''}`),
+    pack: (v) => `pack of ${v}`,
     cta: 'Review',
     tReq: (c, who) => `${who} asked for more ${c.name}`,
     bReq: (c, day) => `When the limit is reached, ${c.stops}. ${c.keep} It refills on ${day}.`,
     day: (d) => d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
   },
 };
+
+// 메일에만 붙는 «쓴 양 → 권장 충전» 숫자 — 확인창과 같은 quote 값(다시 계산하지 않는다)
+function offerText(L, kind, q, lang) {
+  return {
+    used: L.amountOf(kind, q.usage.used), short: q.usage.short ? L.amountOf(kind, q.usage.short) : '',
+    n: q.quantity, pack: L.pack(L.amountOf(kind, q.pack_units)), until: L.day(new Date(q.last_day)),
+    amount: require('./money').formatMoney(q.charge_amount, q.currency, lang),
+  };
+}
 
 async function send(businessId, kind, stage, { requester = null } = {}) {
   const { notify } = require('../routes/notifications');
@@ -98,7 +111,7 @@ async function send(businessId, kind, stage, { requester = null } = {}) {
     await notify({
       ...base, body, ctaLabel: L.cta, tag: `limit-${businessId}-${kind}`,
       skipChannels: stage === '100' ? [] : ['email'],
-      emailExtra: stage === '100' && st.approvable ? () => L.approve : undefined,
+      emailExtra: stage === '100' && st.approvable ? () => L.approve(offerText(L, kind, st.quote, u.language)) : undefined,
     }).catch((e) => console.warn('[usageLimitNotice]', e.message));
   }
   return users.length;

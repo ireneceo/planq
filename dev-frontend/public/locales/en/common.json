@@ -1319,13 +1319,13 @@
       "descNeeds": "This needs {{n}} Cue actions, but you have {{left}} left this month.",
       "desc": "You've used this month's Cue allowance.",
       "desc_native": "You've used this month's Cue allowance.",
-      "addon": "Add 200 at a time — 200 Cue actions $5/month (billed monthly, cancel anytime)"
+      "addon": "One-time top-up — 200 Cue actions $5 (no auto-renewal, valid until the end of next month)"
     },
     "qnote": {
       "title": "Q Note monthly hours reached",
       "desc": "You've used this month's Q Note recording time.",
       "desc_native": "You've used this month's Q Note recording time.",
-      "addon": "Add a pack — 10 Q Note hours $10/month (billed monthly, cancel anytime)"
+      "addon": "One-time top-up — 5 recording hours $5 (no auto-renewal, valid until the end of next month)"
     },
     "feature": {
       "title": "Not in your plan",
@@ -1364,25 +1364,17 @@
       "error": "Couldn't start it. Try again shortly or start it from the plan page."
     },
     "approve": {
-      "cta": "Approve extra usage",
+      "cta": "Top up and continue",
       "requestCta": "Ask the owner to approve",
       "requestCta_native": "Let the owner know",
       "requested": "We let your owner and admins know.",
       "requestedToday": "Already sent today. Please wait for your owner or an admin.",
       "notNear": "You still have room before the limit.",
-      "done": "Approved. You can continue right away.",
       "failed": "That didn't go through. Please try again shortly.",
       "inProgress": "We're processing the approval you just made. One moment, please.",
       "quoteChanged": "The amount has changed. Please check it again.",
-      "confirmTitle_qnote": "Approve more Q note recording time",
-      "confirmTitle_cue": "Approve more Cue usage",
-      "keepNote": "It continues every month until you cancel in Settings > Plan.",
-      "ok": "Approve and continue",
-      "okCharge": "Approve {{amount}} and continue",
       "reset_native": "It refills on {{date}}.",
-      "reset": "Even without approval, it refills on {{date}}.",
-      "trial": "This is the trial limit. Paying for a plan opens the full limit.",
-      "exempt": "If you need more, please contact the platform administrator.",
+      "reset": "Even without a top-up, it refills on {{date}}.",
       "platformDown": "AI is stopped because of an issue on PlanQ's side. We're fixing it, and everything else keeps working."
     },
     "help": {
@@ -1413,6 +1405,41 @@
       "payHead_native": "",
       "freeCueUpgrade": "The Free plan has no add-ons. The cheapest option is Starter ($9/month · 150 Cue actions).",
       "freeQnoteUpgrade": "The Free plan has no add-ons. The cheapest option is Starter ($9/month · 180 recording minutes)."
+    },
+    "topup": {
+      "title_qnote": "Top up recording time",
+      "title_cue": "Top up Cue",
+      "loading": "Checking this month's usage…",
+      "used": "{{used}} used this month · about {{perDay}} a day",
+      "short": "At this pace you'll need about {{short}} more by month end → we suggest {{n}} × {{pack}} ({{amount}}).",
+      "reached": "You've used this month's allowance → {{n}} × {{pack}} ({{amount}}) lets you continue right away.",
+      "early": "It's too early in the month to judge your pace. Start with {{n}} × {{pack}} ({{amount}}).",
+      "enough": "At this pace you won't run out this month. Top up only when you need more.",
+      "until": "Valid until {{date}}. No automatic charge next month.",
+      "payNote": "Your limit goes up right away. Pay the invoice by bank transfer in Settings > Plan.",
+      "payNoteCard": "Your limit goes up right away. Pay the invoice by card in Settings > Plan.",
+      "max": "You can add up to {{n}} this month.",
+      "often": "If you run short every month, a higher plan may suit you better.",
+      "qty": "Number of packs",
+      "less": "One fewer",
+      "more": "One more",
+      "pay": "Top up for {{amount}}",
+      "done": "{{units}} added. You can continue right away. Please pay the {{amount}} invoice in Settings > Plan.",
+      "pack": "{{amount}} pack",
+      "times": "{{n}} actions",
+      "h": "{{h}}h",
+      "m": "{{m}} min",
+      "hm": "{{h}}h {{m}}m",
+      "blocked": {
+        "trial": "Top-ups aren't available during the trial. Paying for a plan opens the full limit.",
+        "exempt": "This workspace is exempt from subscription fees. If you need more, please contact the platform administrator.",
+        "free_plan": "The Free plan has no top-ups. They are available on paid plans.",
+        "topup_unpaid": "You have an unpaid top-up. Pay it in Settings > Plan and you can add more.",
+        "topup_month_limit": "You've reached this month's top-up limit. Contact us if you need more.",
+        "platform_ai_down": "AI is stopped because of an issue on PlanQ's side. Please top up after it's restored.",
+        "not_manager": "Only the owner or an admin can top up.",
+        "not_available": "Top-ups aren't available right now."
+      }
     }
   },
   "trialBanner": {

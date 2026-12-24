@@ -137,7 +137,7 @@ router.get('/:businessId/status', authenticateToken, checkBusinessAccess, async 
       pending_addon_payments: exempt ? [] : (await billing.findPendingAddonPayments(businessId)).map((p) => ({
         id: p.id, addon_code: p.addon_code, addon_quantity: p.addon_quantity,
         amount: p.amount, currency: p.currency, period_start: p.period_start, period_end: p.period_end,
-        created_at: p.created_at, notify_paid_at: p.notify_paid_at,
+        created_at: p.created_at, notify_paid_at: p.notify_paid_at, kind: p.kind,
       })),
       // 지금 플랜의 정기 요금 = 플랜 + 현재 애드온 — 미결제 청구와 같은 내역 함수(billing.buildRenewalLines).
       //   플랜 카드가 «39,000원» 만 보이면 멤버 추가로 낸 돈이 화면 어디에도 없다(Irene 2026-11-16 지메이트).
@@ -151,7 +151,7 @@ router.get('/:businessId/status', authenticateToken, checkBusinessAccess, async 
         return { cycle: sub.cycle, currency: sub.currency || 'KRW', amount, line_items: lines };
       })(),
       recent_payments: recentPayments.map(p => ({
-        id: p.id, subscription_id: p.subscription_id,
+        id: p.id, subscription_id: p.subscription_id, kind: p.kind,
         amount: p.amount, currency: p.currency, cycle: p.cycle,
         status: p.status, paid_at: p.paid_at,
         period_start: p.period_start, period_end: p.period_end,
@@ -611,13 +611,13 @@ router.post('/:businessId/payments/:paymentId/notify-paid', authenticateToken, c
         const amountStr = require('../services/money').formatMoney(pay.amount, pay.currency, 'ko');
         // 링크는 그 건을 가리킨다 — 목록만 열면 체험 체크아웃(통보 없는 대기)들 사이에서 찾아야 한다.
         //   플랜 결제 → 구독 관리의 그 구독 행([입금 확인]) · 추가 구매 → 결제 이력의 그 결제 행. adminTodo 링크와 같은 규칙.
-        const link = (pay.kind === 'addon' || pay.kind === 'credit')   // 추가 구매·알림 크레딧 = 결제 이력의 그 행
+        const link = pay.kind !== 'plan'   // 추가 구매·한 번 충전·알림 크레딧 = 결제 이력의 그 행
           ? `${APP_URL}/admin/payments?status=pending&payment=${pay.id}`
           : `${APP_URL}/admin/subscriptions?status=pending&sub=${pay.subscription_id}`;
         notifyPlatformAdmins({
           eventKind: 'payment',
           title: `입금 통보 도착 — 확인 필요 (${amountStr})`,
-          body: `워크스페이스 ID ${businessId} 가 결제 #${pay.id} 입금을 통보했습니다.${payerName ? ` 입금자명 ${payerName}.` : ''} 관리자 확인 후 ${pay.kind === 'credit' ? '알림 크레딧이 충전됩니다' : '구독이 활성화됩니다'}.`,
+          body: `워크스페이스 ID ${businessId} 가 결제 #${pay.id} 입금을 통보했습니다.${payerName ? ` 입금자명 ${payerName}.` : ''} 관리자 확인 후 ${pay.kind === 'credit' ? '알림 크레딧이 충전됩니다' : pay.kind === 'plan' ? '구독이 활성화됩니다' : '결제가 확정됩니다(한도는 이미 열려 있음)'}.`,
           link,
           ctaLabel: '입금 확인',
           relatedEntityId: pay.id,
@@ -696,6 +696,7 @@ router.get('/:businessId/addons', authenticateToken, checkBusinessAccess, async 
       plan_code: plan.code, trial_blocked: require('../services/addonBilling').trialBlocksAddon(biz),
       catalog,
       current: currentBy,
+      topups: await require('../services/usageTopup').catalogFor(businessId, plan.code),   // 한 번 충전(녹음·Cue)
       effective: await planEngine.getEffectiveLimits(businessId),
       // 카드에 보일 통화 — 미리보기·신청과 같은 판정(addonBilling.addonCurrencyContext)
       currency: (await require('../services/addonBilling').addonCurrencyContext(businessId)).currency,

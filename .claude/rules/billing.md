@@ -159,11 +159,19 @@ paths:
 
 - **체험 중 추가 구매 판정은 `addonBilling.trialBlocksAddon(biz)` 하나**(신청·승인·목록 `trial_blocked` 가 같이 쓴다). 체험 중에 플랜을 결제하면 active 가 되어 풀린다. 새 신청 문을 만들면 이 함수를 지난다.
 - 보일 버튼은 서버 `services/limitApproval.js` `state()` 만 정한다(승인 가능·무료·체험·면제·우리 장애). 화면은 공용 `components/Common/LimitApproveAction.tsx` 하나 — 새 한도 화면도 이것을 붙인다.
-- 승인은 확인창에서 본 quote 를 같이 보내고, 그사이 달라졌으면 409 `quote_changed`. 확인창 문장·금액은 `useAddonCopy` 한 벌(설정 «추가 슬롯» 과 같은 것). 메일 링크 `?approve=<묶음>` 은 확인창까지만 연다.
-- 연간 구독의 «월 N» 은 `quote.monthly_amount` 다 — `next_period_addon_amount` 는 1년치.
+- 승인은 확인창에서 본 quote 를 같이 보내고, 그사이 달라졌으면 409 `quote_changed`. 확인창은 공용 `components/Common/TopupDialog.tsx` 하나(설정 «충전» 카드·한도 창·녹음 띠·메일 링크가 모두 이 창). 메일 링크 `?approve=<묶음>` 은 창까지만 연다.
+- (매달 추가) 연간 구독의 «월 N» 은 `quote.monthly_amount` 다 — `next_period_addon_amount` 는 1년치.
 - 알림은 `services/usageLimitNotice.js` — 단계(80·100)·한도값마다 한 번(`usage_limit_notices` UNIQUE), 받는 사람은 대표·관리자. 종·푸시는 승인·결제를 말하지 않는 문구, 승인 안내는 메일에만.
 
 ## 원가 경보 · 무거운 일의 횟수 (2026-12-24 · D90)
 - 프로젝트 전체 일정 = Cue 8회. «이 요청이 그 모드인가» 는 `aiTaskPlanner.usesProjectPlan` **하나** — 사전 한도 검사·처리·기록이 같이 읽는다. 무게가 1보다 큰 일이 막히면 응답 `needed` 로 «8회 필요 · 5회 남음» 을 말한다.
 - 결제 고객의 월 원가 ÷ 순수입(부가세 제외)이 60%·100% 를 넘으면 `services/marginAlert` 가 플랫폼 관리자에게 **메일만**, 달·단계마다 1번. 단가·환율은 `config/plans.js MARGIN_POLICY` 한 곳(할인이 끝나는 날짜로 갈린다). 고객에게 알리거나 막지 않는다.
 - 회귀 `cd dev-backend && node scripts/check-margin-alert.js`(13) · `node scripts/check-project-plan-cue.js`(4 · 실제 AI 2번).
+
+## 필요한 만큼 한 번 충전 — 녹음 5시간 · Cue 200회 (2026-12-24 · D90 ④ · 설계 docs/AI_USAGE_CONTROL_DESIGN.md A)
+- 상품 `config/plans.TOPUPS`(매달 추가 `ADDONS` 와 다른 목록), 잔액·권장 수량·신청·월 정산은 **`services/usageTopup.js` 한 곳**. 화면은 `quote`·`topups` 값만 읽는다. 옛 매달형 `qnote_10h`·`cue_200` 은 `sellable:false`(보유분은 해지까지 청구·적용).
+- 이번 달 한도 = 기본 한도 + 남은 충전분(`plan.getEffectiveLimits` 가 더함). 그달 기본 몫을 먼저 쓰고 **달이 바뀔 때** 넘친 만큼만 만료 빠른 것부터 뺀다(`usage_topup_months` 한 줄을 잡은 쪽만). 기한은 산 달의 다음 달 말일.
+- 충전분은 그 **결제가 pending·paid 일 때만** 한도에 든다 — 취소·환불은 어느 문으로 하든 저절로 닫힌다. 보상성 환불만 `keep_after_refund`.
+- 입금 전에 열리므로 미결제 충전이 있으면 새 충전 거절(`topup_unpaid`) · 종류마다 한 달 4묶음(`topup_month_limit`) · 무료·체험·면제 거절.
+- **동시 신청은 이름 잠금만으로 못 막는다** — 이름 잠금은 커밋보다 먼저 풀린다. 잠근 뒤 미결제 행을 `FOR UPDATE` 로 읽어 앞 신청의 커밋을 기다린다(실측: 셋 눌러 청구서 둘).
+- 회귀 `cd dev-backend && node scripts/check-usage-topup.js`(32).

@@ -9,7 +9,7 @@
 //   계좌이체: 사용자가 적은 환불 계좌를 보여 주고(읽는 문 GET refund-account — 열람이 감사에 남는다),
 //            «이체를 마쳤습니다» 를 확인해야 처리한다(돈 먼저, 장부 나중).
 //   처리 = POST /api/admin/payments/:id/refund { mode:'trial', via_stripe } — 구독이 체험 상태로 돌아간다.
-import { creditEffectText } from './creditRefundText';
+import { creditEffectText, topupEffectText, type TopupRefund } from './creditRefundText';
 import React, { useEffect, useState } from 'react';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
@@ -35,6 +35,8 @@ export interface TrialRefundTarget {
   addonUnits?: number | null;
   /** 알림 크레딧 충전이면 그 묶음 크레딧 수 · 지금 남은 충전분 */
   credits?: number | null;
+  /** 한 번 충전(녹음·Cue)이면 묶음 크기·남은 몫 */
+  topup?: TopupRefund | null;
   creditsLeft?: number | null;
   /** 카드 결제 — Stripe 대시보드에서 이 결제를 여는 주소(서버가 만든다, 결제 번호 없으면 대표 이메일 검색) */
   stripeDashboardUrl?: string | null;
@@ -195,6 +197,8 @@ const TrialRefundModal: React.FC<Props> = ({ target, onClose, onDone, fmtMoney, 
         <Effect data-testid="admin-refund-effect">
           {target.credits != null
             ? creditEffectText(t, target.credits, target.creditsLeft ?? 0)
+            : target.topup
+            ? (keepSubscription ? t('payments.refundEffectTopupKept') : topupEffectText(t, target.topup))
             : target.cancelsSubscription
             ? (keepSubscription ? t('payments.refundEffectKept', '결제만 환불로 기록되고 구독은 그대로입니다(보상성 환불).') : t('payments.refundEffectCancel', '처리하면 전액 환불되고 워크스페이스가 무료 플랜으로 바뀝니다(구독 해지).'))
             : target.addonUnits != null
@@ -202,10 +206,10 @@ const TrialRefundModal: React.FC<Props> = ({ target, onClose, onDone, fmtMoney, 
               : t('payments.refundEffectKeep', '지금 구독의 결제가 아니라 구독은 그대로입니다.')}
         </Effect>
       )}
-      {!trial && !declining && (target.cancelsSubscription || target.addonUnits != null) && (
+      {!trial && !declining && (target.cancelsSubscription || target.addonUnits != null || target.topup) && (
         <Check>
           <input type="checkbox" checked={keepSubscription} onChange={(e) => setKeepSubscription(e.target.checked)} data-testid="admin-refund-keep" />
-          <span>{t('payments.refundKeepSub', '구독은 유지 — 보상성 환불') as string}</span>
+          <span>{(target.topup ? t('payments.refundKeepTopup') : t('payments.refundKeepSub', '구독은 유지 — 보상성 환불')) as string}</span>
         </Check>
       )}
       <Meta>

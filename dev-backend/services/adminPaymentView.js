@@ -38,7 +38,7 @@ async function paymentOrigins(rows) {
   const out = new Map();
   for (const p of rows) {
     const hit = byPayment.get(p.id);
-    if (p.kind === 'addon' || p.kind === 'credit') {   // 추가 구매·알림 크레딧 충전 — 누가 신청했나
+    if (p.kind !== 'plan') {   // 추가 구매·알림 크레딧 충전 — 누가 신청했나
       out.set(p.id, { kind: p.kind, at: createdAtOf(p), by: userMap.get(p.created_by) || null });
     } else if (hit) {
       out.set(p.id, {

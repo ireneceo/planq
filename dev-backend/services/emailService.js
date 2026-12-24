@@ -1566,6 +1566,8 @@ const BILL_MAIL_TEXT = {
     introPlan: (ws, item, c) => `${ws} 워크스페이스의 ${item}${c ? ` ${c}` : ''} 결제 안내입니다.`,
     noticeAddonBank: '입금이 7일 안에 확인되지 않으면 추가된 한도가 회수됩니다.',
     noticePlanBank: '입금 후, PlanQ 운영팀이 입금을 확인하면 즉시 활성화됩니다. 24시간 내 미입금 시 자동 취소됩니다.',
+    noticeTopupBank: '한 번만 결제하는 충전이라 다음 달에 자동으로 청구되지 않습니다. 입금이 확인되기 전에는 새로 충전할 수 없습니다.',
+    noticeTopupCard: '한 번만 결제하는 충전이라 다음 달에 자동으로 청구되지 않습니다. 결제가 끝나기 전에는 새로 충전할 수 없습니다.',
     noticeAddonCard: '7일 안에 결제되지 않으면 추가된 한도가 회수됩니다.',
     noticePlanCard: '카드 결제가 끝나면 바로 활성화됩니다.',
     account: '입금 계좌',
@@ -1595,6 +1597,8 @@ const BILL_MAIL_TEXT = {
     introPlan: (ws, item, c) => `Here is the payment for ${item}${c ? ` (${c})` : ''} for the ${ws} workspace.`,
     noticeAddonBank: 'If the transfer isn\'t confirmed within 7 days, the added limit is removed.',
     noticePlanBank: 'Your plan activates as soon as the PlanQ team confirms the transfer. Unpaid requests are cancelled after 24 hours.',
+    noticeTopupBank: 'This is a one-time top-up — you won\'t be charged automatically next month. You can top up again once this transfer is confirmed.',
+    noticeTopupCard: 'This is a one-time top-up — you won\'t be charged automatically next month. You can top up again once this payment goes through.',
     noticeAddonCard: 'If it isn\'t paid within 7 days, the added limit is removed.',
     noticePlanCard: 'Your plan activates as soon as the card payment goes through.',
     account: 'Bank account',
@@ -1639,10 +1643,11 @@ function billingInstructionEmailHtml({ kind, workspaceName, itemName, cycle, qua
   const item = escapeHtml(itemName);
   const ws = escapeHtml(workspaceName || '');
   const q = Number(quantity) || 0;
-  const titleLine = kind === 'addon' ? T.titleAddon(item, q) : T.titlePlan(item, cycleLabel);
-  const introLine = rs ? rs.R.intro(ws, item, rs.end) : kind === 'addon' ? T.introAddon(item, q) : T.introPlan(ws, item, cycleLabel);
+  const extra = kind === 'addon' || kind === 'topup';   // 추가 구매·한 번 충전 — 제목·첫 줄은 같고 안내만 다르다
+  const titleLine = extra ? T.titleAddon(item, q) : T.titlePlan(item, cycleLabel);
+  const introLine = rs ? rs.R.intro(ws, item, rs.end) : extra ? T.introAddon(item, q) : T.introPlan(ws, item, cycleLabel);
   // 갱신 단계 안내는 «24시간 내 미입금 시 취소» 같은 첫 결제 문구를 쓰지 않는다(기한 = 기간 끝·유예 끝)
-  const noticeLine = rs ? rs.notice : kind === 'addon'
+  const noticeLine = rs ? rs.notice : kind === 'topup' ? (card ? T.noticeTopupCard : T.noticeTopupBank) : kind === 'addon'
     ? (card ? T.noticeAddonCard : T.noticeAddonBank)
     : (card ? T.noticePlanCard : T.noticePlanBank);
   // ?pay=1 — 요금제 화면이 이 청구의 결제 창을 바로 연다(PlanSettings payParam)
@@ -1692,7 +1697,7 @@ function billingInstructionEmailHtml({ kind, workspaceName, itemName, cycle, qua
 
 async function sendBillingInstructionEmail({ to, kind, workspaceName, itemName, cycle, quantity, daysRemain, amount, currency = 'KRW', paymentId, businessId, lang, renewal = null }) {
   if (!to) return false;
-  if (kind !== 'plan' && kind !== 'addon') throw new Error('invalid_billing_kind');
+  if (!['plan', 'addon', 'topup'].includes(kind)) throw new Error('invalid_billing_kind');
   const L = mailLang(lang); const T = BILL_MAIL_TEXT[L];
   const bank = currency === 'KRW' ? await getPlanqBankInfo() : { configured: false };
   const accountInfo = bank.configured
@@ -1705,7 +1710,7 @@ async function sendBillingInstructionEmail({ to, kind, workspaceName, itemName, 
     try { cardAlso = await require('./stripeService').isStripeEnabled('platform'); } catch { cardAlso = false; }
   }
   const rStage = kind === 'plan' && renewal && T.renewal[renewal.stage] ? renewal.stage : null;
-  const subject = kind === 'addon'
+  const subject = kind !== 'plan'
     ? `${subjectPrefix(workspaceName)} ${T.subjectAddon(itemName, q, paymentId)}`
     : rStage
       ? `${subjectPrefix(workspaceName)} ${T.renewal[rStage].subject(itemName, paymentId)}`
@@ -1718,7 +1723,7 @@ async function sendBillingInstructionEmail({ to, kind, workspaceName, itemName, 
       accountInfo, configured: bank.configured, lang: L, cardAlso, renewal,
     }),
     // 갱신 단계 안내는 단계별 template — renewalEarly 가 이 값으로 «이미 보냈나» 를 본다(멱등 키)
-    template: kind === 'addon' ? 'addon_request' : rStage ? `plan_renewal_${rStage}` : 'plan_request',
+    template: kind !== 'plan' ? `${kind}_request` : rStage ? `plan_renewal_${rStage}` : 'plan_request',
     relatedEntityType: 'payment',
     relatedEntityId: paymentId || null,
     businessId: businessId || null,

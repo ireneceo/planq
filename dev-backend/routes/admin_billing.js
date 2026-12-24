@@ -314,6 +314,7 @@ router.get('/payments', async (req, res, next) => {
       refund_request_trial: trialReq.has(p.id),
       refund_cancels_subscription: !!(effects.get(p.id) || {}).cancels,
       refund_addon_units: (effects.get(p.id) || {}).addonUnits || null,
+      refund_topup: (effects.get(p.id) || {}).topup || null,   // 한 번 충전 { kind, units, left }
       refund_credits: (effects.get(p.id) || {}).credits || null,
       refund_credits_left: (p.kind === 'credit' && p.status === 'paid') ? Math.min((effects.get(p.id) || {}).credits || 0, creditLeft.get(p.business_id) ?? 0) : null,
       refund_trial_addons: trialAddons.get(p.id) || null,

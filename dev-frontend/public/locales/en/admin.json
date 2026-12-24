@@ -220,7 +220,8 @@
       "addon": "Add-on requested: {{at}} · {{who}}",
       "unknownBy": "Bill created: {{at}} · {{who}}",
       "unknown": "Bill created: {{at}}",
-      "credit": "Alert credit top-up requested: {{at}} · {{who}}"
+      "credit": "Alert credit top-up requested: {{at}} · {{who}}",
+      "topup": "Top-up requested: {{at}} · {{who}}"
     },
     "taxRequestedBadge": "Tax invoice requested",
     "trialRefundOutside": "I refunded this payment in Stripe and checked its status",
@@ -239,7 +240,13 @@
     "creditTag": "Alert credits",
     "refundEffectCredit": "Takes back whatever is left of the {{credits}} credits from this top-up (credits already used stay used).",
     "refundEffectCreditUsed": "{{used}} of the {{credits}} credits in this top-up were already used ({{left}} left). Refunding takes back only the {{left}} left and returns the full amount — this is not a full-refund case under the terms (7 days, unused).",
-    "refundEffectCreditUnused": "None of the {{credits}} credits in this top-up were used — refunding takes back all {{credits}}."
+    "refundEffectCreditUnused": "None of the {{credits}} credits in this top-up were used — refunding takes back all {{credits}}.",
+    "topupTag": "Top-up",
+    "topupTimes": "{{n}} actions",
+    "topupMinutes": "{{n}} min",
+    "refundEffectTopup": "{{used}} of this {{units}} top-up has been used. Refunding removes it from the limit ({{left}} left) and returns the full amount. The subscription is unchanged.",
+    "refundEffectTopupKept": "Only the payment is recorded as refunded; the top-up stays usable (goodwill refund).",
+    "refundKeepTopup": "Keep the top-up — goodwill refund"
   },
   "subs": {
     "title": "Subscriptions",

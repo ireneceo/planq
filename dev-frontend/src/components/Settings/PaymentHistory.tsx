@@ -10,6 +10,7 @@ import type { TrialRefundState } from './TrialRefundRequest';
 import { RefundHelpLine, RefundRowButton } from './RefundHelp';
 import RefundRequestModal from './RefundRequestModal';
 import { apiFetch } from '../../contexts/AuthContext';
+import { useAddonCopy } from '../Common/useAddonCopy';
 
 interface Props {
   businessId: number;
@@ -23,6 +24,7 @@ interface Props {
 const PaymentHistory: React.FC<Props> = ({ businessId, payments, isOwner, trialRefund, onChanged }) => {
   const { t } = useTranslation('plan');
   const { formatDate } = useTimeFormat();
+  const { addonName } = useAddonCopy();
   // 영수증 — 링크(<a href>)로 열면 Authorization 헤더가 안 실려 401 빈 화면이었다(운영 #464).
   //   인증 API 다운로드 한 곳(downloadFromApi)으로 받는다. 받는 중엔 버튼을 막고, 실패는 행 옆에 말한다.
   const [receiptBusy, setReceiptBusy] = useState<number | null>(null);
@@ -76,6 +78,9 @@ const PaymentHistory: React.FC<Props> = ({ businessId, payments, isOwner, trialR
                 {/* 알림 크레딧 충전(2026-12-19) — 무엇을 샀는지 한 줄 */}
                 {p.kind === 'credit' && (
                   <PaymentLines>{t('billing.history.credit', { count: Number(p.line_items?.find(l => l.kind === 'credit')?.credits || 0), defaultValue: '메신저 알림 크레딧 {{count}}' })}</PaymentLines>
+                )}
+                {p.kind === 'topup' && p.line_items?.[0] && (
+                  <PaymentLines>{addonName({ code: p.line_items[0].code, name_ko: p.line_items[0].label })} × {p.line_items[0].quantity || 1}</PaymentLines>
                 )}
                 {p.line_items && p.line_items.length > 1 && (() => {
                   const planL = p.line_items.find(l => l.kind === 'plan');

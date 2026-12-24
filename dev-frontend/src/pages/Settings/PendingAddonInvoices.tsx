@@ -43,7 +43,9 @@ const PendingAddonInvoices: React.FC<Props> = ({ businessId, items, plan, bankIn
                 <PayDuePlan>{labelOf(ap)}</PayDuePlan>
                 <PayDueAmount>{formatPrice(Number(ap.amount), (ap.currency as Currency) || 'KRW')}</PayDueAmount>
                 <PayDueHint>
-                  {ap.period_start && ap.period_end
+                  {ap.kind === 'topup' && ap.period_end
+                    ? `${t('addonDue.topupUntil', { to: formatDate(ap.period_end) })} `
+                    : ap.period_start && ap.period_end
                     ? `${t('addonDue.period', { from: formatDate(ap.period_start), to: formatDate(ap.period_end), defaultValue: '{{from}} ~ {{to}} 기간분' })} `
                     : ''}
                   {notified

@@ -1,6 +1,6 @@
 // AI 한도 승인 — /api/plan 아래 꼬리 경로 /limit-approval (plan.js 와 겹치지 않는다). 설계 docs/AI_STOP_NOTICE_DESIGN.md §3
-//   GET  /:businessId/limit-approval?kind=qnote|cue   지금 누가 무엇을 할 수 있나(읽기)
-//   POST /:businessId/limit-approval/approve          대표·관리자 — 확인창에서 본 금액 그대로일 때만 추가 구매 1묶음
+//   GET  /:businessId/limit-approval?kind=qnote|cue[&quantity=n]   지금 누가 무엇을 할 수 있나(읽기)
+//   POST /:businessId/limit-approval/approve          대표·관리자 — 확인창에서 본 금액 그대로일 때만 한 번 충전(1~4묶음)
 //   POST /:businessId/limit-approval/request          멤버 — 대표·관리자에게 승인 요청(한도는 안 바뀐다)
 const express = require('express');
 const router = express.Router();
@@ -16,6 +16,7 @@ function staffOnly(req, res, next) {
   if (isWorkspaceAdminReq(req) || req.businessRole === 'member') return next();
   return errorResponse(res, 'members_only', 403);
 }
+const qtyOf = (v) => (/^[1-9]$/.test(String(v ?? '')) ? Number(v) : null);
 const kindOf = (v) => (Object.prototype.hasOwnProperty.call(KINDS, String(v)) ? String(v) : null);
 
 router.get('/:businessId/limit-approval', authenticateToken, checkBusinessAccess, staffOnly, async (req, res, next) => {
@@ -23,7 +24,7 @@ router.get('/:businessId/limit-approval', authenticateToken, checkBusinessAccess
     const kind = kindOf(req.query.kind);
     if (!kind) return errorResponse(res, 'invalid_kind', 400);
     const businessId = Number(req.params.businessId);
-    const st = await limitApproval.state(businessId, kind);
+    const st = await limitApproval.state(businessId, kind, qtyOf(req.query.quantity));
     const isManager = isWorkspaceAdminReq(req);
     const now = new Date();
     return successResponse(res, {
@@ -38,23 +39,25 @@ router.get('/:businessId/limit-approval', authenticateToken, checkBusinessAccess
   } catch (err) { next(err); }
 });
 
-router.post('/:businessId/limit-approval/approve', authenticateToken, checkBusinessAccess, async (req, res, next) => { // audit-exempt: addonBilling.requestAddon 이 addon_request_created 로 같은 트랜잭션에 남긴다
+router.post('/:businessId/limit-approval/approve', authenticateToken, checkBusinessAccess, async (req, res, next) => { // audit-exempt: usageTopup.order 가 usage_topup.order 로 같은 트랜잭션에 남긴다
   try {
     if (!isWorkspaceAdminReq(req)) return errorResponse(res, 'owner_or_admin_only', 403);
     const kind = kindOf(req.body && req.body.kind);
     if (!kind) return errorResponse(res, 'invalid_kind', 400);
     const businessId = Number(req.params.businessId);
-    const st = await limitApproval.state(businessId, kind);
-    if (!st.approvable) return errorResponse(res, st.blocked_reason, 409);
-    // 확인창에서 본 것과 지금 금액이 다르면(날이 바뀜·청구 상태 변화) 결제를 만들지 않고 다시 보여 준다
     const seen = (req.body && req.body.quote) || {};
-    const same = ['mode', 'currency', 'charge_amount', 'next_period_addon_amount', 'pending_total_after']
+    const quantity = qtyOf(seen.quantity);
+    if (!quantity) return errorResponse(res, 'invalid_quantity', 400);
+    const st = await limitApproval.state(businessId, kind, quantity);
+    if (!st.approvable) return errorResponse(res, st.blocked_reason, 409);
+    // 확인창에서 본 것과 지금 금액·기한이 다르면(달이 바뀜·값 변경) 결제를 만들지 않고 다시 보여 준다
+    const same = ['mode', 'code', 'currency', 'quantity', 'units', 'charge_amount', 'last_day']
       .every((k) => String(seen[k] ?? '') === String(st.quote[k] ?? ''));
     if (!same) return errorResponse(res, 'quote_changed', 409);
-    const r = await require('../services/addonBilling').requestAddon({ businessId, addonCode: st.addon_code, quantity: 1, userId: req.user.id });
-    return successResponse(res, { approved: true, mode: r.mode, currency: r.currency, charge_amount: r.charge_amount, payment_id: r.payment ? r.payment.id : null });
+    const pay = await require('../services/usageTopup').order({ businessId, kind, quantity, userId: req.user.id });
+    return successResponse(res, { approved: true, mode: 'topup', currency: pay.currency, charge_amount: Number(pay.amount), payment_id: pay.id });
   } catch (err) {
-    if (err.code === 'addon_request_in_progress') return errorResponse(res, 'addon_request_in_progress', 409);
+    if (err.code && err.statusCode && err.statusCode < 500) return errorResponse(res, err.code, err.statusCode);   // 확인과 신청 사이에 상태가 바뀌었다
     next(err);
   }
 });

@@ -37,8 +37,8 @@ const CODE_TO_KEY: Record<string, { titleKey: string; descKey: string; addonHint
   file_size_exceeded:           { titleKey: 'limit.fileSize.title',  descKey: 'limit.fileSize.desc' },
   // 영상 등 큰 파일 — 자체 스토리지 한도를 넘으면 Drive 연결이 필요하다 (Irene 확정 2026-08-24)
   needs_drive_for_large_file:   { titleKey: 'limit.needsDrive.title', descKey: 'limit.needsDrive.desc' },
-  cue_quota_exceeded:           { titleKey: 'limit.cue.title',       descKey: 'limit.cue.desc',       addonHintKey: 'limit.cue.addon', addonCode: 'cue_200' },
-  qnote_quota_exceeded:         { titleKey: 'limit.qnote.title',     descKey: 'limit.qnote.desc',     addonHintKey: 'limit.qnote.addon', addonCode: 'qnote_10h' },
+  cue_quota_exceeded:           { titleKey: 'limit.cue.title',       descKey: 'limit.cue.desc',       addonHintKey: 'limit.cue.addon', addonCode: 'cue_200_once' },
+  qnote_quota_exceeded:         { titleKey: 'limit.qnote.title',     descKey: 'limit.qnote.desc',     addonHintKey: 'limit.qnote.addon', addonCode: 'qnote_5h' },
   feature_not_in_plan:          { titleKey: 'limit.feature.title',   descKey: 'limit.feature.desc' },
   subscription_inactive:        { titleKey: 'limit.inactive.title',  descKey: 'limit.inactive.desc' },
 };
@@ -71,7 +71,7 @@ const LimitReachedDialog: React.FC = () => {
     let alive = true;
     (async () => {
       try {
-        fetchAddons(bizId).then((a) => { if (alive) setBuyable(new Set(a?.trial_blocked ? [] : (a?.catalog || []).map((x) => x.code))); }).catch(() => { if (alive) setBuyable(new Set()); });
+        fetchAddons(bizId).then((a) => { if (alive) setBuyable(new Set(a?.trial_blocked ? [] : [...(a?.catalog || []), ...(a?.topups || [])].map((x) => x.code))); }).catch(() => { if (alive) setBuyable(new Set()); });
         if (detail.code === 'storage_quota_exceeded') {
           apiFetch(`/api/cloud/status/${bizId}`).then((r) => r.json()).then((j) => {
             if (alive) setDriveConnected(!!j?.data?.gdrive?.connected);
@@ -247,7 +247,7 @@ const LimitReachedDialog: React.FC = () => {
         {freeAiUpgrade && <AddonHint data-testid="limit-free-upgrade">{freeAiUpgrade}</AddonHint>}
         {addonHint && <AddonHint>{addonHint}</AddonHint>}
         {(code === 'cue_quota_exceeded' || code === 'qnote_quota_exceeded') && bizId && (
-          <LimitApproveAction businessId={bizId} kind={code === 'cue_quota_exceeded' ? 'cue' : 'qnote'} zIndex={10000} onApproved={close} />
+          <LimitApproveAction businessId={bizId} kind={code === 'cue_quota_exceeded' ? 'cue' : 'qnote'} zIndex={10000} />
         )}
         {helpCards.length === 0 && detail.alternatives && detail.alternatives.length > 0 && (
           <AltList>{detail.alternatives.map((a, i) => <li key={i}>{a}</li>)}</AltList>

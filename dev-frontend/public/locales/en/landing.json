@@ -703,9 +703,9 @@
           "desc": "Expand Q file capacity in 5GB blocks."
         },
         {
-          "name": "More Cue actions",
-          "price": "$5/200 actions/mo",
-          "desc": "When you need more AI extraction, summaries and reply suggestions than your monthly limit."
+          "name": "Cue top-up",
+          "price": "$5/200 actions · one-time",
+          "desc": "Top up AI extraction, summaries and reply suggestions only when you run short. Valid until the end of next month, with no automatic renewal."
         },
         {
           "name": "Extra customers",
@@ -713,9 +713,9 @@
           "desc": "Add customer slots in blocks of 10 when you need more than your plan includes."
         },
         {
-          "name": "Extra Q note recording",
-          "price": "$10/10 hours/mo",
-          "desc": "Add meeting recording and transcription time in 10-hour blocks."
+          "name": "Q note recording top-up",
+          "price": "$5/5 hours · one-time",
+          "desc": "Top up recording and transcription time only when you run short. Valid until the end of next month, with no automatic renewal."
         }
       ]
     },
@@ -741,7 +741,7 @@
         },
         "addon": {
           "q": "When are add-ons charged?",
-          "a": "Add as much as you need on the paid Starter, Basic and Pro plans; add-ons are billed monthly together with your plan. Anything added during a trial is free and included from your first payment."
+          "a": "Add-ons are available on the paid Starter, Basic and Pro plans. Extra members, clients and storage are billed monthly together with your plan. Recording time and Cue are one-time top-ups that never renew by themselves. Add-ons can't be bought during a trial; once you pay for a plan you can add them right away."
         },
         "enterprise": {
           "q": "Is there an enterprise plan for larger teams?",

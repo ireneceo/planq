@@ -29,7 +29,7 @@ Payment.init({
   // 결제 종류: 'plan' (구독료) · 'addon' (추가 슬롯 1회 결제) · 'credit' (메신저 알림 크레딧 충전 — 2026-12-19,
   //   subscription_id NULL · cycle 'once' · 묶음은 line_items[0] {kind:'credit', code, credits} 스냅샷 · 착지 services/messenger/creditPurchase)
   kind: {
-    type: DataTypes.ENUM('plan', 'addon', 'credit'),
+    type: DataTypes.ENUM('plan', 'addon', 'credit', 'topup'),
     allowNull: false, defaultValue: 'plan',
   },
   // addon 인 경우 카탈로그 코드 (config/plans.js ADDONS) + 수량

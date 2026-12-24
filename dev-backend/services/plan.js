@@ -148,6 +148,10 @@ async function getEffectiveLimits(businessId) {
   addOrSkip('qnote_minutes_monthly', 'addon_qnote_minutes');
   addOrSkip('cue_actions_monthly', 'addon_cue_actions');
   addOrSkip('storage_bytes', 'addon_storage_bytes');
+  // 한 번 충전한 몫(녹음·Cue) — 남은 만큼만, 산 달의 다음 달 말일까지(services/usageTopup)
+  const extra = await require('./usageTopup').extraFor(businessId, { qnote: base.qnote_minutes_monthly, cue: base.cue_actions_monthly });
+  if (extra.qnote && base.qnote_minutes_monthly !== Infinity) base.qnote_minutes_monthly += extra.qnote;
+  if (extra.cue && base.cue_actions_monthly !== Infinity) base.cue_actions_monthly += extra.cue;
   return base;
 }
 

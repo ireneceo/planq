@@ -117,7 +117,7 @@ export interface PendingPayment {
 
 // 결제 금액 내역 한 줄(FIX_0AB A-④) — 플랜 1줄 + 애드온 n줄
 export interface PaymentLineItem {
-  kind: 'plan' | 'addon' | 'referral_discount' | 'survey_discount' | 'credit';   // credit = 메신저 알림 크레딧 충전(2026-12-19, credits 칸) · referral_discount = 추천 할인(음수, 2026-12-08) · survey_discount = 가입 설문 첫 결제 할인(음수, 2026-12-15)
+  kind: 'plan' | 'addon' | 'referral_discount' | 'survey_discount' | 'credit' | 'topup';   // topup = 녹음·Cue 한 번 충전(2026-12-24) · credit = 메신저 알림 크레딧 충전(2026-12-19, credits 칸) · referral_discount = 추천 할인(음수, 2026-12-08) · survey_discount = 가입 설문 첫 결제 할인(음수, 2026-12-15)
   code: string;
   label: string;
   amount: number;
@@ -135,8 +135,9 @@ export interface PaymentRecord {
   subscription_id: number;
   amount: number | string;
   currency: Currency;
-  cycle: BillingCycle | 'once';   // once = 알림 크레딧 충전(기간 없음)
-  kind?: 'plan' | 'addon' | 'credit';
+  cycle: BillingCycle | 'once';   // once = 알림 크레딧·녹음/Cue 한 번 충전(갱신 없음)
+  kind?: 'plan' | 'addon' | 'credit' | 'topup';
+  addon_code?: string | null;
   status: 'pending' | 'paid' | 'failed' | 'refunded' | 'canceled';
   paid_at: string | null;
   period_start: string | null;
@@ -398,6 +399,21 @@ export interface AddonStatus {
   effective: Record<string, number | null>;
   trial_blocked?: boolean;   // 체험 중 — 추가 구매를 받지 않는다(서버 addonBilling.trialBlocksAddon)
   currency?: Currency;   // 카드 가격 통화(서버 addonCurrencyContext) — 없으면(옛 서버) 원화
+  topups?: TopupItem[];   // 한 번 충전(녹음·Cue)
+}
+/** 한 번 충전 상품 + 지금 남은 충전분(녹음 = 분, Cue = 횟수) */
+export interface TopupItem {
+  code: string; kind: LimitKind; name_ko: string; name_en: string;
+  price: Partial<Record<Currency, number>>; units: number;
+  remaining: number; last_day: string | null;
+}
+/** 충전 확인창이 보일 값 전부 — 서버(usageTopup.quote)가 계산하고 화면은 읽기만 한다 */
+export interface TopupQuote {
+  mode: 'topup'; code: string; currency: Currency; quantity: number; max_quantity: number;
+  pack_units: number; units: number; unit_price: number; charge_amount: number; last_day: string;
+  recommended: { packs: number; amount: number };
+  usage: { used: number; limit: number | null; per_day: number; short: number; early: boolean; packs: number };
+  often: boolean;
 }
 
 export async function fetchAddons(businessId: number): Promise<AddonStatus> {
@@ -418,8 +434,8 @@ export interface AddonQuote {
 // ─── AI 한도 승인 (docs/AI_STOP_NOTICE_DESIGN.md) — 무엇을 보일지는 서버 판정만 본다 ───
 export type LimitKind = 'qnote' | 'cue';
 export interface LimitApproval {
-  kind: LimitKind; addon_code: string; approvable: boolean; quote: AddonQuote | null; can_request: boolean; resets_at: string;
-  blocked_reason: 'exempt' | 'free_plan' | 'trial' | 'platform_ai_down' | 'not_available' | 'not_manager' | null;
+  kind: LimitKind; addon_code: string; approvable: boolean; quote: TopupQuote | null; can_request: boolean; resets_at: string;
+  blocked_reason: 'exempt' | 'free_plan' | 'trial' | 'topup_unpaid' | 'topup_month_limit' | 'platform_ai_down' | 'not_available' | 'not_manager' | null;
 }
 async function limitCall<T>(path: string, body?: unknown): Promise<T> {
   const r = await apiFetch(path, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : undefined);
@@ -427,11 +443,11 @@ async function limitCall<T>(path: string, body?: unknown): Promise<T> {
   if (!j.success) throw new Error(j.message || `HTTP ${r.status}`);
   return j.data as T;
 }
-export const fetchLimitApproval = (businessId: number, kind: LimitKind) =>
-  limitCall<LimitApproval>(`/api/plan/${businessId}/limit-approval?kind=${kind}`);
+export const fetchLimitApproval = (businessId: number, kind: LimitKind, quantity?: number) =>
+  limitCall<LimitApproval>(`/api/plan/${businessId}/limit-approval?kind=${kind}${quantity ? `&quantity=${quantity}` : ''}`);
 /** 확인창에서 본 금액을 같이 보낸다 — 그사이 달라졌으면 서버가 quote_changed 로 거절한다 */
-export const approveLimit = (businessId: number, kind: LimitKind, quote: AddonQuote) =>
-  limitCall<{ approved: boolean; charge_amount: number }>(`/api/plan/${businessId}/limit-approval/approve`, { kind, quote });
+export const approveLimit = (businessId: number, kind: LimitKind, quote: TopupQuote) =>
+  limitCall<{ approved: boolean; currency: Currency; charge_amount: number; payment_id: number }>(`/api/plan/${businessId}/limit-approval/approve`, { kind, quote });
 export const requestLimitApproval = (businessId: number, kind: LimitKind) =>
   limitCall<{ requested: boolean; already_today: boolean }>(`/api/plan/${businessId}/limit-approval/request`, { kind });
 export async function fetchAddonQuote(businessId: number, addonCode: string, quantity: number): Promise<AddonQuote> {
@@ -443,7 +459,7 @@ export async function fetchAddonQuote(businessId: number, addonCode: string, qua
 
 // 따로 발행된 애드온 청구(일할·별도) 중 안 낸 것 — /status.pending_addon_payments
 export interface PendingAddonPayment {
-  id: number; addon_code: string; addon_quantity: number | null;
+  id: number; kind?: 'addon' | 'topup'; addon_code: string; addon_quantity: number | null;
   amount: number | string; currency: Currency;
   period_start: string | null; period_end: string | null; created_at: string; notify_paid_at: string | null;
 }

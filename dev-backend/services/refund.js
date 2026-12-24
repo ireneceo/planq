@@ -176,6 +176,8 @@ async function refundPayment({ paymentId, mode = 'manual', reason, viaStripe = f
       }
       // 애드온 한도(addon_*)는 회수하지 않는다 — 체험으로 돌아가고 «체험 중 애드온은 무료», 다음 체크아웃이 buildRenewalLines 로 포함한다.
 
+      // 아직 안 낸 한 번 충전도 닫는다(체험에는 충전이 없다) — 이미 낸 충전은 산 것이라 그대로 둔다. 통보가 온 건은 사람이 본다
+      await Payment.update({ status: 'canceled', cancel_reason: 'trial_refund' }, { where: { business_id: pay.business_id, kind: 'topup', status: 'pending', notify_paid_at: null }, transaction: t });
       await sub.update({ status: 'canceled', canceled_at: now, cancel_reason: 'trial_refund' }, { transaction: t });
       await billing.closeDeadPendingPayments(pay.business_id, t);
 
@@ -219,6 +221,12 @@ async function refundPayment({ paymentId, mode = 'manual', reason, viaStripe = f
           creditsRemoved = r.removed;
           audit = { credit_pack: pk.code, credits: pk.credits, credits_removed: r.removed, paid_remaining_after: r.paid_remaining, partial_allowed: !!allowCreditPartial };
         }
+      } else if (pay.kind === 'topup') {
+        // 결제가 refunded 가 되는 순간 충전분이 한도에서 빠진다(usageTopup) — 보상성 환불이면 남긴다
+        const left = (await require('./usageTopup').remainingOfPayments([pay.id])).get(pay.id);
+        if (keepSubscription) await require('./usageTopup').keepAfterRefund(pay.id, t);
+        else addonUnitsRemoved = left ? left.left : 0;
+        audit = { topup_code: pay.addon_code, units: left && left.units, units_removed: keepSubscription ? 0 : left && left.left, kept: !!keepSubscription };
       } else if (pay.kind === 'addon') {
         // 돈을 돌려줬는데 한도가 열려 있으면 어긋난다 — 보상성 환불(keepSubscription)이면 그대로 둔다.
         if (!keepSubscription && biz && pay.addon_code) {

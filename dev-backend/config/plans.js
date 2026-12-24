@@ -215,7 +215,7 @@ const PLAN_ORDER = ['free', 'starter', 'basic', 'pro', 'enterprise'];
 // 단가 책정 원칙:
 //   - 멤버 1인 추가: ₩4,900/월 (Slack ₩9,500 / Notion ₩12,000 의 절반 가격)
 //   - 고객 슬롯 10명: ₩2,900/월 (인당 ₩290)
-//   - Q Note 10시간: ₩9,900/월 (최악 원가 약 ₩8,200 = 순수입의 91% — 값·단위는 AI_USAGE_CONTROL_DESIGN 에서 다시 정한다 · Irene 12-24 «19000원은 너무 비싼데»)
+//   - Q Note 10시간·Cue 200회: 2026-12-24 부터 매달 갱신형으로 팔지 않는다(sellable:false) → 아래 TOPUPS 한 번 충전. 이미 가진 곳은 해지할 때까지 그대로 청구·적용
 //   - Cue 액션 1,000회: ₩25,000/월 (최악 원가 약 ₩9,800 — 2026-12-06 ₩4,900 에서 올림, §10)
 //   - 스토리지 5GB: ₩4,900/월
 const ADDONS = {
@@ -241,6 +241,7 @@ const ADDONS = {
   },
   qnote_10h: {
     code: 'qnote_10h',
+    sellable: false,   // 2026-12-24 한 번 충전(TOPUPS)으로 바뀜 — 가진 곳은 해지 전까지 그대로
     name_ko: 'Q Note 시간 추가 (10시간)',
     name_en: 'Extra Q Note hours (10h)',
     price_monthly: { KRW: 9_900, USD: 10 },
@@ -250,6 +251,7 @@ const ADDONS = {
   },
   cue_200: {
     code: 'cue_200',
+    sellable: false,   // 2026-12-24 한 번 충전(TOPUPS)으로 바뀜 — 가진 곳은 해지 전까지 그대로
     name_ko: 'Cue AI 액션 추가 (200회)',
     name_en: 'Extra Cue actions (200)',
     // 2026-12-15 Irene «권고대로» · Fable 설계 DESIGN-READY(옵션 B) — 한도에 걸린 분이 «최소한만» 결제할 수 있게 200회 단위로 판다.
@@ -270,6 +272,27 @@ const ADDONS = {
     available_in: ['starter', 'basic', 'pro'],
   },
 };
+
+// 필요한 만큼 한 번 충전 — 녹음 시간·Cue 횟수 (2026-12-24 · D90 · docs/AI_USAGE_CONTROL_DESIGN.md A · 계산·신청은 services/usageTopup 한 곳)
+//   일회성 · 정가 전액 · 자동 갱신 없음 · 산 달의 다음 달 말일까지. Business 칸이 아니라 usage_topups 장부에 쌓인다.
+//   녹음 5시간 최악 원가 ₩4,116 = 순수입의 91%(지금) · Deepgram 할인이 끝나는 2027-02-13 부터 ₩5,334 = 117%.
+//   ★ 2027-01-31 까지 더 싼 받아쓰기(Soniox) 시험이 통과하지 못하면 02-13 부터 5시간 ₩6,500 으로 올린다(D90 ⑦).
+const TOPUPS = {
+  qnote_5h: {
+    code: 'qnote_5h', kind: 'qnote',
+    name_ko: 'Q Note 녹음 5시간 충전', name_en: 'Q Note recording top-up (5 hours)',
+    price: { KRW: 5_000, USD: 5 }, units: 5 * 60,   // 분
+    available_in: ['starter', 'basic', 'pro'],
+  },
+  cue_200_once: {
+    code: 'cue_200_once', kind: 'cue',
+    name_ko: 'Cue 200회 충전', name_en: 'Cue top-up (200 actions)',
+    price: { KRW: 5_000, USD: 5 }, units: 200,
+    available_in: ['starter', 'basic', 'pro'],
+  },
+};
+const TOPUP_MAX_PER_MONTH = 4;   // 종류마다 스스로 살 수 있는 묶음 — 더 필요하면 문의(입금 전에 한도가 열리므로)
+function getTopup(code) { return Object.prototype.hasOwnProperty.call(TOPUPS, code) ? TOPUPS[code] : null; }
 
 // 팔지 않는 옛 추가 구매 — 옛 결제(payments.addon_code)·환불·해지·입금 확인·영수증 이름만 읽는다(getAddon 이 둘 다 찾는다).
 //   ★ ADDONS 를 도는 곳(갱신 청구·살 수 없는 칸·카탈로그·프롬프트)은 «칸 하나에 추가 구매 하나» 여야 한다 — 같은 칸이 둘이면 갱신 때 두 번 청구된다.
@@ -299,10 +322,11 @@ function getAddon(code) {
 }
 // 지금 파는 추가 구매만 — 신청·미리보기는 이것으로 고른다(옛 묶음 신청은 invalid_addon_code)
 function getSellableAddon(code) {
-  return ADDONS[code] || null;
+  const a = ADDONS[code];
+  return a && a.sellable !== false ? a : null;
 }
 function listAddonsForPlan(planCode) {
-  return Object.values(ADDONS).filter((a) => a.available_in.includes(planCode));
+  return Object.values(ADDONS).filter((a) => a.sellable !== false && a.available_in.includes(planCode));
 }
 
 /**
@@ -501,6 +525,9 @@ const MARGIN_POLICY = {
 
 module.exports = {
   PLANS,
+  TOPUPS,
+  TOPUP_MAX_PER_MONTH,
+  getTopup,
   MARGIN_POLICY,
   REFERRAL_POLICY,
   SIGNUP_SURVEY_POLICY,

@@ -36,7 +36,6 @@ const PlanSettings: React.FC<Props> = ({ businessId }) => {
 
   const [catalog, setCatalog] = useState<PlanDef[]>([]);
   const [status, setStatus] = useState<PlanStatus | null>(null);
-  const [loading, setLoading] = useState(true);
   // 결제 국가 — 통화는 서버 판정(status.billing)이 정한다. 잠기지 않았을 때만 사람이 나라를 고른다
   //   (KR = 원화 · 그 밖 = 달러 카드). 2026-12-08 해외 USD 결제(docs/OVERSEAS_USD_BILLING_DESIGN.md) — 옛 KRW/USD «참고 가격» 토글을 바꿈.
   const [countryPick, setCountryPick] = useState<string | null>(null);
@@ -117,13 +116,10 @@ const PlanSettings: React.FC<Props> = ({ businessId }) => {
   const comparisonPlans = useMemo(() => catalog.filter(p => p.code !== 'enterprise'), [catalog]);
 
   const load = useCallback(async () => {
-    setLoading(true);
-    try {
-      const [c, s] = await Promise.all([fetchCatalog(), fetchStatus(businessId)]);
-      setCatalog(c); setStatus(s);
-    } finally { setLoading(false); }
+    const [c, s] = await Promise.all([fetchCatalog(), fetchStatus(businessId)]);
+    setCatalog(c); setStatus(s);
   }, [businessId]);
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => { setStatus(null); load(); }, [load]);   // 워크스페이스가 바뀌면 앞 곳 값을 남기지 않는다
   // 한도 창에서 체험 플랜을 바꾸면(LimitReachedDialog) 이 화면도 다시 읽는다
   useEffect(() => {
     const onChanged = () => { void load(); };
@@ -332,7 +328,8 @@ const PlanSettings: React.FC<Props> = ({ businessId }) => {
     } finally { setTrialSwitching(null); }
   };
 
-  if (loading || !status || !currentPlan || !usage) return <Skeleton />;
+  // 뼈대는 처음 한 번만 — 다시 읽을 때마다 화면을 걷어 내면 충전·추가 신청의 결과 문장과 스크롤 자리가 사라진다(2026-12-24)
+  if (!status || !currentPlan || !usage) return <Skeleton />;
 
   return (
     <Wrap>
@@ -780,7 +777,7 @@ const PlanSettings: React.FC<Props> = ({ businessId }) => {
           네이티브에서 노출하면 안 된다. 플랜 CTA 와 같은 게이트. */}
       {canPurchaseInApp() && currentPlan.code !== 'free' && currentPlan.code !== 'enterprise' && businessId && (
         <Section>
-          <AddonSection businessId={businessId} isOwner={user?.business_role === 'owner' || user?.business_role === 'admin' || actsAsPlatformAdmin(user)} onChanged={load} />
+          <AddonSection key={`${currentPlan.code}:${status.in_trial}`} businessId={businessId} isOwner={user?.business_role === 'owner' || user?.business_role === 'admin' || actsAsPlatformAdmin(user)} onChanged={load} />
         </Section>
       )}
 

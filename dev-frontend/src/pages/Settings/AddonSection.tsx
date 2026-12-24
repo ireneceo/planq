@@ -3,10 +3,13 @@ import React, { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
-import { fetchAddons, requestAddon, fetchAddonQuote, type AddonItem, type AddonStatus, type AddonField, type AddonQuote, formatBytes, formatMinutes } from '../../services/plan';
+import { fetchAddons, requestAddon, fetchAddonQuote, type AddonItem, type AddonStatus, type AddonField, type AddonQuote, type LimitKind, formatBytes, formatMinutes } from '../../services/plan';
 import ConfirmDialog from '../../components/Common/ConfirmDialog';
 import { useAddonCopy } from '../../components/Common/useAddonCopy';
 import { mapApiError } from '../../utils/apiError';
+import TopupDialog from '../../components/Common/TopupDialog';
+import { TOPUP_KIND, useTopupCopy } from '../../components/Common/useTopupCopy';
+import { formatDay } from '../../utils/dateFormat';
 
 interface Props {
   businessId: number;
@@ -27,9 +30,12 @@ const AddonSection: React.FC<Props> = ({ businessId, isOwner, onChanged }) => {
   // 신청 전 확인 — 한 번 누르면 청구가 생기고 해지해도 낸 금액은 환불되지 않는다(2026-11-29 Fable 설계 6). 금액은 서버 미리보기.
   const [confirm, setConfirm] = useState<{ item: AddonItem; quantity: number; quote: AddonQuote } | null>(null);
   const { addonName, money, confirmMessage } = useAddonCopy();
+  const { amountOf } = useTopupCopy();
+  const [topup, setTopup] = useState<LimitKind | null>(null);   // 한 번 충전 창
+  const [topupMsg, setTopupMsg] = useState<string | null>(null);   // 위쪽 청구 카드는 planq:plan-changed 로 화면이 다시 읽는다
 
   const reload = async () => {
-    setLoading(true);
+    if (!data) setLoading(true);
     try {
       const d = await fetchAddons(businessId);
       setData(d);
@@ -63,8 +69,10 @@ const AddonSection: React.FC<Props> = ({ businessId, isOwner, onChanged }) => {
   const approveCode = params.get('approve');
   useEffect(() => {
     if (!approveCode || !data) return;
-    const item = data.catalog.find((x) => x.code === approveCode);
+    const topupKind = TOPUP_KIND[approveCode];
+    const item = topupKind ? undefined : data.catalog.find((x) => x.code === approveCode);
     setParams((p) => { const n = new URLSearchParams(p); n.delete('approve'); return n; }, { replace: true });
+    if (topupKind && isOwner) { setTopupMsg(null); setTopup(topupKind); }   // 못 사는 때면 창이 까닭을 말한다
     if (item && isOwner && !data.trial_blocked) void openConfirm(item);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [approveCode, data]);
@@ -95,7 +103,7 @@ const AddonSection: React.FC<Props> = ({ businessId, isOwner, onChanged }) => {
 
   if (loading) return <Loading>{t('common.loading', '불러오는 중...')}</Loading>;
   if (err) return <ErrorBanner>{err}</ErrorBanner>;
-  if (!data || data.catalog.length === 0) return null;
+  if (!data || (data.catalog.length === 0 && !data.topups?.length)) return null;
 
   // 현재 보유 표시 — 0 보다 큰 것만
   const ownedFields: { field: AddonField; label: string; value: string }[] = [];
@@ -125,6 +133,32 @@ const AddonSection: React.FC<Props> = ({ businessId, isOwner, onChanged }) => {
             ))}
           </OwnedRow>
         </OwnedBox>
+      )}
+
+      {!!data.topups?.length && (
+        <>
+          <SubHead>{t('addon.topupTitle')}<SubDesc>{t('addon.topupDesc')}</SubDesc></SubHead>
+          <Grid>
+            {data.topups.map((x) => (
+              <Card key={x.code} data-testid={`topup-card-${x.kind}`}>
+                <CardName>{addonName(x)}</CardName>
+                <CardPrice>{money(x.price[data.currency || 'KRW'], data.currency || 'KRW')}<PriceUnit>{t('addon.topupOnce')}</PriceUnit></CardPrice>
+                {x.remaining > 0 && x.last_day && (
+                  <Left data-testid={`topup-left-${x.kind}`}>{t('addon.topupLeft', { amount: amountOf(x.kind, x.remaining), date: formatDay(x.last_day) })}</Left>
+                )}
+                {isOwner && !data.trial_blocked && (
+                  <BuyRow><BuyBtn type="button" data-testid={`topup-open-${x.kind}`} onClick={() => { setTopupMsg(null); setTopup(x.kind); }}>{t('addon.topupBuy')}</BuyBtn></BuyRow>
+                )}
+              </Card>
+            ))}
+          </Grid>
+          {topupMsg && <ResultMsg role="status" data-testid="topup-result">{topupMsg}</ResultMsg>}
+          <SubHead>{t('addon.monthlyTitle')}</SubHead>
+        </>
+      )}
+      {topup && (
+        <TopupDialog businessId={businessId} kind={topup} onClose={() => setTopup(null)}
+          onDone={(msg) => { setTopup(null); setTopupMsg(msg); void reload(); }} />
       )}
 
       <Grid>
@@ -210,6 +244,9 @@ const Card = styled.div`
   border: 1px solid #E2E8F0; border-radius: 10px; padding: 14px 16px;
   display: flex; flex-direction: column; gap: 8px; background: #fff;
 `;
+const SubHead = styled.div`font-size: 0.8125rem; font-weight: 700; color: #0F172A; margin-top: 4px;`;
+const SubDesc = styled.div`font-size: 0.75rem; font-weight: 400; color: #64748B; line-height: 1.5; margin-top: 2px;`;
+const Left = styled.div`font-size: 0.75rem; color: #0F766E; line-height: 1.5;`;
 const CardName = styled.div`font-size: 0.8125rem; font-weight: 700; color: #0F172A;`;
 const CardPrice = styled.div`font-size: 1.125rem; font-weight: 800; color: #0F766E; line-height: 1.1;`;
 const PriceUnit = styled.span`font-size: 0.6875rem; font-weight: 500; color: #94A3B8; margin-left: 4px;`;

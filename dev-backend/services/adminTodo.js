@@ -37,10 +37,10 @@ function paymentBucketWhere(bucket) {
   switch (bucket) {
     case 'deposit': return deposit;
     case 'deposit_plan': return { ...deposit, kind: 'plan' };
-    case 'deposit_addon': return { ...deposit, kind: { [Op.in]: ['addon', 'credit'] } };
+    case 'deposit_addon': return { ...deposit, kind: { [Op.in]: ['addon', 'credit', 'topup'] } };
     case 'tax_invoice': return tax;
     case 'refund_request': return refund;
-    case 'payments': return { [Op.or]: [{ ...deposit, kind: { [Op.in]: ['addon', 'credit'] } }, tax, refund] };
+    case 'payments': return { [Op.or]: [{ ...deposit, kind: { [Op.in]: ['addon', 'credit', 'topup'] } }, tax, refund] };
     default: throw new Error(`unknown payment bucket: ${bucket}`);
   }
 }

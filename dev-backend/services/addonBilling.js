@@ -17,7 +17,7 @@ const { Op } = require('sequelize');
 const { writeAudit } = require('./auditService');
 const { sequelize } = require('../config/database');
 const { Business, Payment, Subscription, BusinessMember, User, AuditLog } = require('../models');
-const { ADDONS, getAddon, getSellableAddon } = require('../config/plans');
+const { ADDONS, getAddon, getSellableAddon, getTopup } = require('../config/plans');
 const planEngine = require('./plan');
 const emailService = require('./emailService');
 
@@ -262,7 +262,7 @@ async function markAddonPaid({ paymentId, markedByUserId, payerName, payerMemo, 
   try {
     const pay = await Payment.findByPk(paymentId, { transaction: t, lock: t.LOCK.UPDATE });
     if (!pay) throw new Error('payment_not_found');
-    if (pay.kind !== 'addon') throw new Error('not_addon_payment');
+    if (pay.kind !== 'addon' && pay.kind !== 'topup') throw new Error('not_addon_payment');
     if (pay.status === 'paid') { await t.rollback(); return { payment: pay, alreadyPaid: true }; }
     if (pay.status !== 'pending') throw new Error('invalid_state');
 
@@ -312,7 +312,7 @@ async function markAddonPaid({ paymentId, markedByUserId, payerName, payerMemo, 
     // 플랫폼 관리자 알림 — addon 결제 입금 확인
     setImmediate(() => {
       const { notifyPlatformAdmins, APP_URL } = require('./platformNotify');
-      const addon = getAddon(pay.addon_code);
+      const addon = getAddon(pay.addon_code) || getTopup(pay.addon_code);
       const addonName = addon?.name_ko || pay.addon_code;
       notifyPlatformAdmins({
         eventKind: 'payment',
@@ -385,7 +385,7 @@ async function cancelAddon({ businessId, addonCode, quantity, userId }) {
   };
 }
 
-async function safeSendInstructionEmail({ biz, payment, addon, quantity, daysRemain, currency = 'KRW' }) {
+async function safeSendInstructionEmail({ biz, payment, addon, quantity, daysRemain, currency = 'KRW', kind = 'addon' }) {
   try {
     const owners = await BusinessMember.findAll({
       where: { business_id: biz.id, role: 'owner', removed_at: null },
@@ -396,7 +396,7 @@ async function safeSendInstructionEmail({ biz, payment, addon, quantity, daysRem
       if (m.user?.email) {
         await emailService.sendBillingInstructionEmail({
           to: m.user.email,
-          kind: 'addon',
+          kind,
           workspaceName: wsName,
           itemName: String(m.user.language || '').startsWith('en') ? (addon.name_en || addon.name_ko) : (addon.name_ko || addon.name_en),
           lang: m.user.language,
@@ -421,6 +421,7 @@ module.exports = { trialBlocksAddon,
   revokeUnitsInTx,
   requestAddon,
   markAddonPaid,
+  safeSendInstructionEmail,
   cancelAddon,
   prorateFor,
   runningPaidPeriod,
