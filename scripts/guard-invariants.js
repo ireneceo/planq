@@ -1756,6 +1756,12 @@ function checkDataClass() {
   report('dataclass', `자체 보안 기준표 (등록 ${Object.keys(COLUMNS).length} · 평문 대기 ${pending.length})`, bad.length === 0, bad);
 }
 
+// plancopy — 공개 글의 요금·한도 숫자 = config/plans.js (2026-12-24, llms.txt 가 옛 한도를 말하던 것). 본문은 scripts/lib/guard-plan-copy.js
+function checkPlanCopyGuard() {
+  const { bad, n } = require('./lib/guard-plan-copy').checkPlanCopy(ROOT);
+  report('plancopy', `공개 글의 요금·한도 = plans.js (숫자 ${n}개)`, bad.length === 0, bad);
+}
+
 // ═══════════════════════════════════════════════
 // 10. panelhandle — 패널 핸들 시각 단일 정의 + 숨김 경계 봉합
 //   패널 접기 핸들이 두 컴포넌트로 갈라져 시각이 따로 놀았다(하나는 그라데이션+그림자 2겹,
@@ -4791,6 +4797,7 @@ const CATEGORIES = {
   cuehigh: checkCueHigh,
   godfile: checkGodfile,
   dataclass: checkDataClass,
+  plancopy: checkPlanCopyGuard,
   spalink: checkSpaLink,
   applinks: checkAppLinks,
   panelhandle: checkPanelHandle,

@@ -1,0 +1,107 @@
+// 요금·한도 숫자 가드 — 공개 글(landing.json ko/en · llms.txt)이 dev-backend/config/plans.js 와 같은 숫자를 말하는가 (2026-12-24).
+//   까닭: Pro 녹음 한도를 60→30시간으로 바꿨는데(D90) llms.txt 는 60시간 그대로였다 — AI 검색이 틀린 요금을 읽는다.
+//   방식: 숫자가 들어가는 칸마다 plans.js 로 «있어야 할 글자» 를 만들고 그 글자가 없으면 실패.
+//   새 문장에 요금 숫자를 적으면 CELLS 에 한 줄 더한다. 소개자료(PDF)는 plans.js 를 직접 읽으므로 대상이 아니다.
+//   양성 대조: node scripts/lib/guard-plan-copy.js --selftest
+const fs = require('fs');
+const path = require('path');
+
+const MB = 1024 * 1024; const GB = 1024 * MB;
+const size = (b) => (b >= GB ? `${b / GB}GB` : `${b / MB}MB`);
+const num = (n) => Number(n).toLocaleString('en-US');
+
+function expected(P) {
+  const pl = P.PLANS; const L = (c) => pl[c].limits; const T = P.TRIAL_DAYS_BY_PLAN; const A = P.ADDONS; const U = P.TOPUPS;
+  const codes = ['free', 'starter', 'basic', 'pro'];
+  const cells = { ko: [], en: [] };
+  const add = (lang, key, ...tokens) => cells[lang].push([key, tokens]);
+  const krw = (n) => `₩${num(n)}`;
+  const note = (c, ko) => { const m = L(c).qnote_minutes_monthly; return m > 180 ? `${m / 60}${ko ? '시간' : ' hours'}` : `${m}${ko ? '분' : ' minutes'}`; };
+  for (const c of codes) {
+    const l = L(c); const k = `pricingPage.plans.${c}`; const free = c === 'free'; const inf = l.projects_max === Infinity;
+    add('ko', `${k}.price`, free ? '₩0' : `${krw(pl[c].price_monthly.KRW)}/월`);
+    add('en', `${k}.price`, free ? '$0' : `$${pl[c].price_monthly.USD}/mo`);
+    const who = inf ? ['0', '0'] : ['0', '1'];   // 멤버 줄 · 고객 줄
+    add('ko', `${k}.features.${who[0]}`, `멤버 ${l.members_max}명`);
+    add('en', `${k}.features.${who[0]}`, `${l.members_max} member`);
+    add('ko', `${k}.features.${who[1]}`, `고객 ${l.clients_max}명`);
+    add('en', `${k}.features.${who[1]}`, `${l.clients_max} customers`);
+    add('ko', `${k}.features.1`, inf ? '무제한' : `프로젝트 ${l.projects_max}개`);
+    add('en', `${k}.features.1`, inf ? 'Unlimited' : `${l.projects_max} `);
+    add('ko', `${k}.features.2`, ` ${size(l.storage_bytes)}`); add('en', `${k}.features.2`, `${size(l.storage_bytes)} `);
+    add('ko', `${k}.features.3`, `월 ${num(l.cue_actions_monthly)} 액션`); add('en', `${k}.features.3`, ` ${num(l.cue_actions_monthly)} actions`);
+    add('ko', `${k}.features.4`, `월 ${note(c, true)}`); add('en', `${k}.features.4`, ` ${note(c, false)}`);
+    if (!free) { add('ko', `${k}.cta`, `${T[c]}일`); add('en', `${k}.cta`, `${T[c]}-day`); }
+  }
+  const all = (f) => codes.map(f).join(' / ');
+  const cue = `Free ${num(L('free').cue_actions_monthly)} / Starter ${num(L('starter').cue_actions_monthly)} / Basic ${num(L('basic').cue_actions_monthly)} / Pro ${num(L('pro').cue_actions_monthly)}`;
+  const w = P.CUE_ACTION_WEIGHTS;
+  for (const lang of ['ko', 'en']) {
+    add(lang, 'featuresPage.ai.cue.bullets.2', cue);
+    add(lang, 'featuresPage.q.file.bullets.3', all((c) => size(L(c).storage_bytes)), all((c) => size(L(c).file_size_max_bytes)));
+    for (const s of ['honeybook', 'dubsado', 'bonsai', 'alternatives']) {
+      add(lang, `comparePages.${s}.rows.price.planq`, `$${pl.starter.price_monthly.USD}`, `$${pl.basic.price_monthly.USD}`, `$${pl.pro.price_monthly.USD}`,
+        lang === 'ko' ? `(${L('basic').members_max}명)` : `(${L('basic').members_max} members)`, lang === 'ko' ? `(${L('pro').members_max}명)` : `(${L('pro').members_max} members)`);
+    }
+    add(lang, 'comparePages.dubsado.faq.a2', `$${pl.starter.price_monthly.USD}`);
+    add(lang, 'comparePages.alternatives.faq.a2', `$${pl.starter.price_monthly.USD}`);
+    add(lang, 'comparePages.bonsai.faq.a2', `$${pl.basic.price_monthly.USD}`, `$${pl.pro.price_monthly.USD}`);
+  }
+  add('ko', 'featuresPage.ai.cue.bullets.3', `= ${w.help}회`, `= ${w.docs_edit}회`, `= ${w.project_plan}회`);
+  add('en', 'featuresPage.ai.cue.bullets.3', `= ${w.help} actions`, `= ${w.docs_edit}`, `= ${w.project_plan}`);
+  add('ko', 'pricingPage.currencyNote', `$${pl.starter.price_monthly.USD} · $${pl.basic.price_monthly.USD} · $${pl.pro.price_monthly.USD}`);
+  add('en', 'pricingPage.currencyNote', `${krw(pl.starter.price_monthly.KRW)} · ${krw(pl.basic.price_monthly.KRW)} · ${krw(pl.pro.price_monthly.KRW)}`);
+  add('ko', 'pricingPage.faq.items.cancel.a', `${T.starter}일`, `${T.basic}일`); add('en', 'pricingPage.faq.items.cancel.a', `${T.starter} days`, `${T.basic} days`);
+  add('ko', 'pricingPage.faq.items.team.a', `Basic은 ${L('basic').members_max}명`, `Pro는 ${L('pro').members_max}명`, `${T.basic}일`, krw(A.member.price_monthly.KRW));
+  add('en', 'pricingPage.faq.items.team.a', `Basic ${L('basic').members_max}`, `Pro ${L('pro').members_max}`, `${T.basic} days`, `$${A.member.price_monthly.USD}`);
+  add('ko', 'startPage.closingSub', `고객 ${L('free').clients_max}명`, `${T.starter}일`, `${T.basic}일`); add('en', 'startPage.closingSub', `${L('free').clients_max} customers`, `${T.starter} days`, `${T.basic} days`);
+  for (const k of ['featuresPage.cta.sub', 'blogPage.cta.sub', 'aboutPage.cta.sub', 'pricingPage.cta.title']) add('ko', k, `고객 ${L('free').clients_max}명`);
+  add('ko', 'detailsPage.closingSub', `고객 ${L('free').clients_max}명`, `${T.basic}일`); add('en', 'detailsPage.closingSub', `${L('free').clients_max} customers`, `${T.basic} days`);
+  add('ko', 'adLanding.smallPrint', `고객 ${L('free').clients_max}명`, `${T.basic}일`); add('en', 'adLanding.smallPrint', `${L('free').clients_max} clients`, `${T.basic}-day`);
+  const addon = [[0, A.member.price_monthly], [1, A.storage_5gb.price_monthly], [2, U.cue_200_once.price], [3, A.clients_10.price_monthly], [4, U.qnote_5h.price]];
+  for (const [i, p] of addon) { add('ko', `pricingPage.addon.items.${i}.price`, `${krw(p.KRW)}/`); add('en', `pricingPage.addon.items.${i}.price`, `$${p.USD}/`); }
+
+  const rec = (c) => (L(c).qnote_minutes_monthly > 180 ? `${L(c).qnote_minutes_monthly / 60} recording hours` : `${L(c).qnote_minutes_monthly} recording minutes`);
+  const llms = [`- Free: $0 — ${L('free').members_max} person, ${L('free').clients_max} clients, ${L('free').projects_max} active projects, ${rec('free')} a month`,
+    `- Starter: $${pl.starter.price_monthly.USD}/month — ${L('starter').members_max} person, ${L('starter').clients_max} clients, ${L('starter').projects_max} projects, ${rec('starter')} · ${T.starter}-day free trial`,
+    ...['basic', 'pro'].map((c) => `- ${pl[c].name}: $${pl[c].price_monthly.USD}/month — up to ${L(c).members_max} people, ${L(c).clients_max} clients, unlimited projects, ${rec(c)} · ${T[c]}-day free trial`),
+    `- Add-ons: $${A.member.price_monthly.USD} per extra member, $${A.clients_10.price_monthly.USD} per ${A.clients_10.unit} clients, $${A.storage_5gb.price_monthly.USD} per ${size(A.storage_5gb.unit)} storage (monthly)`,
+    `- One-time top-ups: $${U.qnote_5h.price.USD} per ${U.qnote_5h.units / 60} recording hours, $${U.cue_200_once.price.USD} per ${U.cue_200_once.units} AI actions (no auto-renewal)`,
+    `무료 플랜(${L('free').members_max}명) · 무료 체험(혼자 ${T.starter}일 · 팀 ${T.basic}일)`];
+  return { cells, llms };
+}
+
+/** → 어긋난 줄 목록(빈 배열 = 통과) */
+function checkPlanCopy(root, { plans = require(path.join(root, 'dev-backend/config/plans.js')), llmsText = null } = {}) {
+  const bad = []; let n = 0;
+  const { cells, llms } = expected(plans);
+  for (const lang of ['ko', 'en']) {
+    const L = JSON.parse(fs.readFileSync(path.join(root, `dev-frontend/public/locales/${lang}/landing.json`), 'utf8'));
+    for (const [key, tokens] of cells[lang]) {
+      const v = key.split('.').reduce((o, k) => (o == null ? undefined : o[k]), L);
+      if (typeof v !== 'string') { bad.push(`landing(${lang}) ${key} 없음 — 칸을 옮겼으면 scripts/lib/guard-plan-copy.js 도 고친다`); continue; }
+      for (const t of tokens) { n++; if (!v.includes(t)) bad.push(`landing(${lang}) ${key}: «${t.trim()}» 이 없다 — plans.js 와 다름 · 지금 «${v.slice(0, 90)}»`); }
+    }
+  }
+  const text = llmsText == null ? fs.readFileSync(path.join(root, 'dev-frontend/public/llms.txt'), 'utf8') : llmsText;
+  for (const line of llms) { n++; if (!text.includes(line)) bad.push(`llms.txt 에 이 줄이 없다: ${line}`); }
+  return { bad, n };
+}
+module.exports = { checkPlanCopy };
+
+if (require.main === module) {
+  const root = path.join(__dirname, '../..');
+  const now = checkPlanCopy(root);
+  console.log(`숫자 ${now.n}개 · 어긋남 ${now.bad.length}`); now.bad.forEach((b) => console.log('  ✗', b));
+  let rc = now.bad.length ? 1 : 0;
+  if (process.argv.includes('--selftest')) {
+    const text = fs.readFileSync(path.join(root, 'dev-frontend/public/llms.txt'), 'utf8').replace('30 recording hours', '60 recording hours');
+    const a = checkPlanCopy(root, { llmsText: text }).bad.length;
+    const src = require(path.join(root, 'dev-backend/config/plans.js'));
+    const p2 = { ...src, PLANS: { ...src.PLANS, basic: { ...src.PLANS.basic, price_monthly: { KRW: 45000, USD: 45 } } } };
+    const b = checkPlanCopy(root, { plans: p2 }).bad.length;
+    console.log(`양성 대조 — llms 를 60 으로: ${a}건 · Basic 요금을 바꾸면: ${b}건`);
+    if (a !== 1 || b < 8) { console.log('FAIL 대조군이 안 잡힌다'); rc = 1; }
+  }
+  process.exit(rc);
+}

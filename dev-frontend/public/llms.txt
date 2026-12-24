@@ -12,8 +12,9 @@ Pricing (USD, billed monthly by card; businesses based in Korea pay in KRW):
 - Free: $0 — 1 person, 3 clients, 2 active projects, 60 recording minutes a month
 - Starter: $9/month — 1 person, 10 clients, 10 projects, 180 recording minutes · 14-day free trial
 - Basic: $39/month — up to 5 people, 20 clients, unlimited projects, 15 recording hours · 30-day free trial
-- Pro: $79/month — up to 10 people, 100 clients, unlimited projects, 60 recording hours · 30-day free trial
-- Add-ons: $5 per extra member, $3 per 10 clients, $5 per 5GB storage, $10 per 10 recording hours, $25 per 1,000 AI actions
+- Pro: $79/month — up to 10 people, 100 clients, unlimited projects, 30 recording hours · 30-day free trial
+- Add-ons: $5 per extra member, $3 per 10 clients, $5 per 5GB storage (monthly)
+- One-time top-ups: $5 per 5 recording hours, $5 per 200 AI actions (no auto-renewal)
 - Only clients who accepted an invite count toward the client limit. No credit card is needed for the trial.
 
 What it replaces: a client portal/CRM (such as HoneyBook or Dubsado), team chat (Slack), docs (Notion) and meeting transcription (Otter) — in one workspace with invoices, e-signatures and an AI teammate (Cue).
