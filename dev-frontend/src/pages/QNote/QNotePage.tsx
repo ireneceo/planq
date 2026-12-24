@@ -1397,7 +1397,7 @@ const QNotePage = ({ scope, onRecordingChange, onDetailOpenChange, windowMode = 
     sawLive.current = liveNow ? activeId : null;
     setSessions((prev) => prev.some((x) => x.id === activeId && x.recorder_live !== liveNow)
       ? prev.map((x) => (x.id === activeId ? { ...x, recorder_live: liveNow } : x)) : prev);
-  }, [activeId, liveNow]);
+  }, [activeId, liveNow, sessions]);   // sessions — 녹음 연결을 갈아 끼우는 틈에 목록을 다시 읽어 false 를 받아 와도 맞춘다
 
   // ── 녹음 시작 ──────────────────────────────────────────
   //   session·cfg = 방금 만든 노트에서 이어서 켤 때(handleStartMeeting) — 그 순간 이 함수의 activeSession·pendingConfig 는 아직 옛 값이다.
@@ -1653,7 +1653,7 @@ const QNotePage = ({ scope, onRecordingChange, onDetailOpenChange, windowMode = 
       // 세션 상세 재조회 → 화면 동기화
       const detail = await getSession(activeSession.id);
       setActiveSession(detail);
-      setSessions((prev) => prev.map((s) => s.id === detail.id ? detail : s));
+      setSessions((prev) => prev.map((s) => s.id === detail.id ? { ...s, ...detail } : s));   // 덮어쓰지 않고 합친다 — recorder_live 는 목록 응답에만 있다
     } catch (err) {
       setLiveError(mapApiError(err, tErr));
     }
@@ -1668,7 +1668,7 @@ const QNotePage = ({ scope, onRecordingChange, onDetailOpenChange, windowMode = 
       if (getRecorderState()?.sessionId === activeSession.id) reloadRecorderSettings();
       const detail = await getSession(activeSession.id);
       setActiveSession(detail);
-      setSessions((prev) => prev.map((s) => s.id === detail.id ? detail : s));
+      setSessions((prev) => prev.map((s) => s.id === detail.id ? { ...s, ...detail } : s));   // 덮어쓰지 않고 합친다 — recorder_live 는 목록 응답에만 있다
       const missing = new Set(detail.untranslated_ids || []);
       setBlocks((prev) => prev.map((b) => (b.segments.some((s) => missing.has(s.utteranceId)) ? {
         ...b, segments: b.segments.map((s) => (missing.has(s.utteranceId) ? { ...s, translationFailed: true } : s)),
