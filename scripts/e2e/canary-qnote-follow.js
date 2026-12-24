@@ -5,6 +5,7 @@
 //     b 화면 높이가 줄어도(폰 키보드 자리) 붙어 있다          d 위로 올리면 단추가 보이고(가려지지 않음) 새 말이 와도 안 끌려간다 · 빨간 점
 //     e 단추 → 바닥 · 단추 사라짐 · 다음 글도 따라간다        h 끝난 노트에는 단추가 없다
 //     N(대조군) 크기 감시를 끄면 a 가 빨강이 된다
+//     W 다른 기기에서 보기만 할 때(녹음은 컴퓨터, 보는 폰·컴퓨터)도 0·d·e 가 같다 — 2026-12-24 묶음 검증에서 더함
 //   FOLLOW_ONLY=폰 처럼 폭을 고를 수 있다.
 require('./lib/mem-slot');
 require('./lib/quiet-banners');
@@ -103,10 +104,69 @@ async function one(vp, control) {
   return results;
 }
 
+/** W — 녹음하는 기기(A)와 보기만 하는 기기(폰·데스크탑). 글은 보는 연결로 온다 */
+async function watch() {
+  const results = [];
+  const push = (name, ok, d) => results.push({ name: `qnotefollow:보기만/${name}`, fail: ok ? 0 : 1, fatal: 0, details: ok ? [] : [JSON.stringify(d)] });
+  const browser = await puppeteer.launch({ headless: 'new', protocolTimeout: 60000,
+    args: ['--no-sandbox', '--disable-setuid-sandbox', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', `--use-file-for-fake-audio-capture=${WAV}`] });
+  let A = null; let sid = null; let tok = null;
+  const call = (m, p, b) => A.evaluate(async (t, mm, pp, bb) => { const r = await fetch(pp, { method: mm, headers: { Authorization: `Bearer ${t}`, 'Content-Type': 'application/json' }, body: bb ? JSON.stringify(bb) : undefined }); const j = await r.json().catch(() => null); return j && (j.data || j); }, tok, m, p, b || null);
+  const until = async (page, fn, ms) => { const t0 = Date.now(); let s = null; while (Date.now() - t0 < ms) { s = await page.evaluate(look); if (fn(s)) return s; await sleep(200); } return s; };
+  try {
+    const ctxA = await browser.createBrowserContext();
+    await ctxA.overridePermissions(BASE, ['microphone']);
+    A = await ctxA.newPage();
+    A.on('dialog', (d) => { d.accept().catch(() => {}); });
+    await A.setViewport({ width: 1440, height: 900 });
+    await login(A);
+    tok = await A.evaluate(async (c) => (await (await fetch('/api/auth/login', { method: 'POST', credentials: 'omit', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(c) })).json()).data.token, CREDS);
+    const biz = Number((await call('GET', '/api/auth/me')).business_id);
+    sid = (await call('POST', '/qnote/api/sessions', { business_id: biz, title: '[확인용] 보기만 따라가기', capture_mode: 'microphone', meeting_languages: ['en'], my_role: 'answer' })).id;
+    await A.goto(`${BASE}/notes/${sid}`, { waitUntil: 'domcontentloaded' });
+    await A.waitForSelector('[data-testid="qnote-record-start"]', { visible: true, timeout: 20000 });
+    await A.click('[data-testid="qnote-record-start"]');
+    await until(A, (s) => s.status === 'recording' && s.blocks >= 1, 25000);
+    for (const vp of VPS.filter((v) => v.name !== '태블릿')) {
+      const ctx = await browser.createBrowserContext();
+      const B = await ctx.newPage();
+      await B.setViewport(vp);
+      await login(B);
+      await B.goto(`${BASE}/notes/${sid}`, { waitUntil: 'domcontentloaded' });
+      await B.waitForFunction(() => /실시간|live too/.test((document.querySelector('[data-testid="qnote-recorder-lockbar"]') || {}).innerText || ''), { timeout: 20000 });
+      await until(B, (s) => s.blocks >= 1, 20000);
+      await B.evaluate(() => { const d = document.createElement('div'); d.style.cssText = 'flex:none;height:1600px'; document.querySelector('[data-testid="qnote-transcript"]').firstElementChild.prepend(d); });
+      await sleep(500);
+      let s = await B.evaluate(look);
+      const c0 = s.chars;
+      s = await until(B, (x) => x.chars > c0 + 15, 25000);
+      push(`0 ${vp.name} 새 글이 와도 맨 끝 · 단추 없음 · 이 기기는 녹음 안 함`, s.chars > c0 + 15 && s.over > 300 && s.dist <= 4 && !s.btn && s.status !== 'recording', { c0, ...s });
+      await B.evaluate(() => { document.querySelector('[data-testid="qnote-transcript"]').scrollTop -= 300; }); await sleep(300);
+      s = await B.evaluate(look);
+      push(`d ${vp.name} 위로 올리면 단추 · 가려지지 않음`, s.btn && s.seen && s.dist > 200 && s.h >= (vp.width <= 640 ? 44 : 36), s);
+      const top0 = s.top;
+      s = await until(B, (x) => x.isNew === '1', 25000);
+      push(`d ${vp.name} 새 말이 와도 보던 자리 그대로 · 새 내용 표시`, s.isNew === '1' && Math.abs(s.top - top0) <= 2, { top0, ...s });
+      if (s.btn) await B.click('[data-testid="qnote-jump-bottom"]');
+      await sleep(300);
+      s = await B.evaluate(look);
+      push(`e ${vp.name} 단추 → 맨 끝 · 단추 사라짐`, s.dist <= 4 && !s.btn, s);
+      await ctx.close();
+    }
+  } catch (e) { push('실행', false, String((e && e.stack) || e)); } finally {
+    if (sid && tok) { await call('PUT', `/qnote/api/sessions/${sid}`, { status: 'completed' }).catch(() => null); await call('DELETE', `/qnote/api/sessions/${sid}`).catch(() => null); }
+    await browser.close().catch(() => {});
+  }
+  return results;
+}
+
 async function run() {
   const out = [];
-  for (const vp of VPS) out.push(...await one(vp, false));
-  out.push(...await one(VPS[VPS.length - 1], true));
+  if (!process.env.FOLLOW_WATCH_ONLY) {
+    for (const vp of VPS) out.push(...await one(vp, false));
+    out.push(...await one(VPS[VPS.length - 1], true));
+  }
+  out.push(...await watch());
   return out;
 }
 
