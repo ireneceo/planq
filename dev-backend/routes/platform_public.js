@@ -64,4 +64,35 @@ router.get('/beta', async (req, res, next) => {
   } catch (err) { next(err); }
 });
 
+// 소개자료 PDF — 공개(비인증 · 이메일도 묻지 않는다). docs/BROCHURE_DESIGN.md
+//   ★ 다 만들어 둔 파일만 읽는다: 크롬·DB 를 부르지 않고(요청이 서버를 돌리게 하지 않는다), 언어는 고정 표로만 고른다.
+const brochure = require('../services/brochure/read');
+const brochureLimiter = require('../middleware/costGuard').perUserLimiter('brochure-dl', { windowMs: 10 * 60 * 1000, max: 30 });
+
+// GET /api/platform/brochure — 언어별 있음·기준일·쪽 수·크기·판
+router.get('/brochure', (req, res) => {
+  res.set('Cache-Control', 'public, max-age=60');
+  return successResponse(res, { ko: brochure.publicInfo('ko'), en: brochure.publicInfo('en') });
+});
+
+// GET /api/platform/brochure/:lang — 파일. ?view=1 이면 브라우저에서 열기
+router.get('/brochure/:lang', brochureLimiter, (req, res, next) => {
+  const { lang } = req.params;
+  const info = brochure.has(lang) ? brochure.publicInfo(lang) : null;
+  if (!info || !info.available) return res.status(404).json({ success: false, message: 'not_found' });
+  const name = brochure.downloadName(lang, info.updated_at);
+  res.set({
+    'Content-Type': 'application/pdf',
+    'Content-Disposition': `${req.query.view === '1' ? 'inline' : 'attachment'}; filename="${name.ascii}"; filename*=UTF-8''${encodeURIComponent(name.utf8)}`,
+    'Cache-Control': 'public, max-age=300',
+    'X-Content-Type-Options': 'nosniff',
+    'X-Robots-Tag': 'noindex',
+  });
+  return res.sendFile(brochure.fileOf(lang), { cacheControl: false }, (err) => {
+    if (!err || res.headersSent || err.code === 'ECONNABORTED') return;
+    if (err.status === 404) { res.removeHeader('Content-Disposition'); res.status(404).json({ success: false, message: 'not_found' }); return; }
+    next(err);
+  });
+});
+
 module.exports = router;

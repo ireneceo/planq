@@ -58,6 +58,7 @@ const RESOURCE_ITEMS: { to: string; key: string }[] = [
   //   그래서 리소스 첫 줄 + 바닥글. 위 줄 자리를 다시 나누는 것은 별도 결정.
   { to: '/directory', key: 'nav.directory' },
   { to: '/start', key: 'nav.start' },      // 처음 시작하는 팀의 5단계
+  { to: '/brochure', key: 'nav.brochure' }, // 소개자료 PDF (2026-12-24)
   { to: '/guide', key: 'nav.help' },       // 도움말
 ];
 const APP_ITEM = { to: '/app', key: 'nav.app' };   // 별도 메뉴(폰 아이콘) — 위 주석
@@ -295,6 +296,7 @@ const LandingLayout: React.FC<Props> = ({ children, transparentTop = true, pill 
               <FooterTitle>{t('footer.product', 'PRODUCT')}</FooterTitle>
               <FooterLink to="/features">{t('nav.features')}</FooterLink>
               <FooterLink to="/start">{t('nav.start')}</FooterLink>
+              <FooterLink to="/brochure">{t('nav.brochure')}</FooterLink>
               <FooterLink to="/pricing">{t('nav.pricing')}</FooterLink>
               <FooterLink to="/service">{t('nav.service')}</FooterLink>
               <FooterLink to="/insights">{t('nav.blog')}</FooterLink>

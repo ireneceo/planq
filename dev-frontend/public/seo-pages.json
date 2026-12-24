@@ -238,6 +238,28 @@
       ]
     },
     {
+      "path": "/brochure/",
+      "changefreq": "weekly",
+      "priority": "0.6",
+      "title": {
+        "ko": "PlanQ 소개자료 PDF — 2~10명 팀을 위한 업무 공간",
+        "en": "PlanQ overview PDF — a workspace for client teams of 2–10"
+      },
+      "description": {
+        "ko": "PlanQ 소개자료 PDF 를 내려받아 팀에서 같이 보고 판단하세요. 요청·업무·회의·계약·청구가 이어지는 흐름, 보안, 요금, 도입 체크리스트까지 한 파일에. 가입이나 이메일 없이 받습니다.",
+        "en": "Download the PlanQ overview PDF and decide as a team: how requests, tasks, meetings, contracts and invoices connect, plus security, pricing and an adoption checklist. No sign-up or email needed."
+      },
+      "h1": {
+        "ko": "PlanQ 소개자료",
+        "en": "PlanQ overview"
+      },
+      "label": "소개자료",
+      "sections": [
+        "brochurePage",
+        "brochure.pages"
+      ]
+    },
+    {
       "path": "/pricing/",
       "changefreq": "monthly",
       "priority": "0.8",

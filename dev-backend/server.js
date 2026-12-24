@@ -805,7 +805,10 @@ server.listen(PORT, BIND_HOST, () => {
   // 스테이징(PLANQ_CRON_DISABLED=1)은 건너뛴다 — 사본 DB 로 dev 서빙 폴더(절대 경로)를 덮어쓰지 않게. env 없으면 그대로.
   if (!require('./utils/stagingSwitches').cronDisabled()) setTimeout(() => {
     require('./services/seoArtifacts').generateSeoArtifacts()
-      .catch((e) => console.warn('[seo-artifacts] startup failed', e.message));
+      .catch((e) => console.warn('[seo-artifacts] startup failed', e.message))
+      // 소개자료 PDF — 문구·요금·화면이 바뀌었을 때만 다시 만든다(배포 = 재시작 = 최신). 크롬을 겹쳐 띄우지 않게 뒤에 잇는다.
+      .then(() => require('./services/brochure/build').buildAll())
+      .catch((e) => console.warn('[brochure] startup failed', e.message));
   }, 15000);
   console.log(`PlanQ server running on ${BIND_HOST}:${PORT} (${process.env.NODE_ENV})`);
 });
@@ -844,6 +847,8 @@ function scheduleNextMidnight() {
     // 검색용 공개 페이지·사이트맵 — 새로 발행하거나 내린 위키·인사이트 글을 하루 안에 반영한다
     try { await require('./services/seoArtifacts').generateSeoArtifacts(); }
     catch (e) { console.warn('[seo-artifacts] failed', e.message); }
+    try { await require('./services/brochure/build').buildAll(); }   // 소개자료 PDF — 바뀐 것이 있을 때만
+    catch (e) { console.warn('[brochure] failed', e.message); }
     try { const r = await require('./routes/landing_visits').pruneLandingVisits(); if (r.visits || r.visitors) console.log('[landing-visits prune]', r); }
     catch (e) { console.warn('[landing-visits prune] failed', e.message); }
     // 사용 통계(docs/ADMIN_USAGE_ANALYTICS_DESIGN.md) — 표지 채우기 · AI 업무 비율 닫기(각 시간대 어제까지, 닫힌 날 불변) · 13개월 정리. 멱등.

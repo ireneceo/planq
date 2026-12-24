@@ -316,6 +316,7 @@ const HomePage: React.FC = () => {
             <CtaSecondary to="/features">{t('finalCta.secondary', '기능 둘러보기')}</CtaSecondary>
           </CtaButtons>
           <CtaCallLink to="/contact?type=onboarding" data-testid="home-call-link">{t('finalCta.call', '화상으로 업무 설계·사용 안내 받기 →')}</CtaCallLink>
+          <div><CtaCallLink to="/brochure" data-testid="home-brochure-link">{t('brochurePage.link')}</CtaCallLink></div>
         </CtaInner>
       </CtaSection>
     </LandingLayout>

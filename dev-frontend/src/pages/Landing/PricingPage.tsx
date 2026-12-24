@@ -142,6 +142,7 @@ const PricingPage: React.FC = () => {
           <CtaSub>{t('pricingPage.cta.sub', '신용카드 정보 없이 가입하고, 마음에 들면 그때 결제하세요.')}</CtaSub>
           <CtaBtn to="/register">{t('pricingPage.cta.btn', '무료로 시작하기')}</CtaBtn>
           <CtaCallLink to="/contact?type=onboarding" data-testid="pricing-call-link">{t('pricingPage.cta.call', '팀 체험이면 무료 시작 안내 30분 — 업무 설계·자료 옮기기 →')}</CtaCallLink>
+          <CtaCallLink to="/brochure" data-testid="pricing-brochure-link">{t('brochurePage.link')}</CtaCallLink>
         </Container>
       </CtaBand>
     </LandingLayout>

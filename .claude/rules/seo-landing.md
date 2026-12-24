@@ -12,6 +12,8 @@ paths:
   - "dev-frontend/src/pages/Landing/**"
   - "dev-frontend/src/components/Landing/**"
   - "dev-frontend/src/pages/Insights/**"
+  - "dev-backend/services/brochure/**"
+  - "dev-backend/routes/platform_public.js"
 ---
 
 <!-- CLAUDE.md 에서 옮긴 규칙 (2026-10-23). 이 경로의 파일을 읽거나 고칠 때 자동으로 실린다. 문장은 옮기기만 했다. -->
@@ -51,3 +53,7 @@ dev 에만 있는 글이 운영에 샌다(그래서 배포 rsync 가 생성물�
 
 **★ 2026-12-22 — 스크롤하면 나타나는 구역(`hooks/useReveal`)의 조건은 «화면 아래 10% 선을 넘었나» 하나다.** «구역의 몇 % 가 보이면» 으로 되돌리지 않는다 —
 글이 쌓여 구역이 화면의 몇 배로 길어지면 그 비율이 화면에 들어올 수 없어 운영 /insights 가 통째로 비었다. 검사 `node scripts/e2e/run.js --suite landingreveal`(대조군 `LRV_CONTROL=1`).
+
+**소개자료 PDF (2026-12-24 · D95 · `docs/BROCHURE_DESIGN.md`)** — 정본은 `landing.json` 의 `brochure.*`(+ 보안·비교·단계 문구 재사용)·`config/plans.js`·`wiki-img` 그림·새 소식. `services/brochure` 가
+서버 시작·매일 0시에 **바뀐 때만** 다시 만든다(`dev-backend/generated/brochure`, git 제외). ★ 공개 주소는 만들어 둔 파일만 읽는다 — 요청이 크롬·DB 를 부르게 하지 않는다.
+★ 소개자료 문구에 금액을 글자로 적지 않는다(`{{basic.price}}` · 가드 plancopy). 한 쪽이라도 넘치면 새 파일을 버리고 옛 파일을 둔다 → 문구를 고친 뒤 `node dev-backend/scripts/check-brochure.js`.

@@ -143,6 +143,8 @@ async function renderPdfFromHtml(html, opts = {}) {
   //   차단은 그대로 두고 — 브라우저가 가져오게 하지 않고 **서버가 읽어 data: 로 심는다.**
   //   여기 한 곳에 두는 이유: 이 렌더러를 부르는 경로가 넷이다(문서·게시글·청구서·KB).
   //   호출부마다 넣으면 반드시 한쪽이 빠진다.
+  // 소개자료처럼 그림이 이미 data: 로 심긴 문서는 건너뛴다(다시 줄이거나 «그림 없이 재시도» 하지 않게)
+  if (opts.skipInlineImages) return renderOnce(html, opts);
   const plainHtml = html;   // 이미지를 넣기 전 원본 — 넣은 렌더가 시간 초과면 이것으로 한 번 더 간다
   try {
     const { inlineEditorImages } = require('./pdfInlineImages');
@@ -203,6 +205,9 @@ async function renderOnce(html, opts) {
       const pdf = await page.pdf({
         format: opts.format || 'A4',
         printBackground: true,
+        // 가로 문서(소개자료)만 준다 — 안 주면 종전과 같다
+        ...(opts.landscape ? { landscape: true } : {}),
+        ...(opts.preferCSSPageSize ? { preferCSSPageSize: true } : {}),
         margin: opts.margin || { top: '20mm', right: '18mm', bottom: '20mm', left: '18mm' },
         ...(opts.headerTemplate ? { displayHeaderFooter: true, headerTemplate: opts.headerTemplate, footerTemplate: opts.footerTemplate || '<div></div>' } : {}),
       });

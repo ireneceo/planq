@@ -1,7 +1,8 @@
 // 요금·한도 숫자 가드 — 공개 글(landing.json ko/en · llms.txt)이 dev-backend/config/plans.js 와 같은 숫자를 말하는가 (2026-12-24).
 //   까닭: Pro 녹음 한도를 60→30시간으로 바꿨는데(D90) llms.txt 는 60시간 그대로였다 — AI 검색이 틀린 요금을 읽는다.
 //   방식: 숫자가 들어가는 칸마다 plans.js 로 «있어야 할 글자» 를 만들고 그 글자가 없으면 실패.
-//   새 문장에 요금 숫자를 적으면 CELLS 에 한 줄 더한다. 소개자료(PDF)는 plans.js 를 직접 읽으므로 대상이 아니다.
+//   새 문장에 요금 숫자를 적으면 CELLS 에 한 줄 더한다. 소개자료(PDF)는 plans.js 를 직접 읽는다 —
+//     그래서 거꾸로 `brochure`·`brochurePage` 문구에 금액이 글자로 적혀 있으면 실패한다(자리표시 {{basic.price}} 를 쓴다).
 //   양성 대조: node scripts/lib/guard-plan-copy.js --selftest
 const fs = require('fs');
 const path = require('path');
@@ -71,12 +72,25 @@ function expected(P) {
   return { cells, llms };
 }
 
+const MONEY = /[₩$]\s?\d|\d[\d,]*\s?원/;
+/** 소개자료 문구에 글자로 박힌 금액 */
+function hardMoney(landing, lang) {
+  const out = [];
+  const walk = (v, key) => {
+    if (typeof v === 'string') { if (MONEY.test(v)) out.push(`landing(${lang}) ${key}: 금액을 글자로 적었다 — {{basic.price}} 같은 자리표시를 쓴다 · «${v.slice(0, 60)}»`); return; }
+    if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) walk(x, `${key}.${k}`);
+  };
+  for (const root of ['brochure', 'brochurePage']) { if (!landing[root]) out.push(`landing(${lang}) ${root} 없음`); else walk(landing[root], root); }
+  return out;
+}
+
 /** → 어긋난 줄 목록(빈 배열 = 통과) */
 function checkPlanCopy(root, { plans = require(path.join(root, 'dev-backend/config/plans.js')), llmsText = null } = {}) {
   const bad = []; let n = 0;
   const { cells, llms } = expected(plans);
   for (const lang of ['ko', 'en']) {
     const L = JSON.parse(fs.readFileSync(path.join(root, `dev-frontend/public/locales/${lang}/landing.json`), 'utf8'));
+    n++; bad.push(...hardMoney(L, lang));
     for (const [key, tokens] of cells[lang]) {
       const v = key.split('.').reduce((o, k) => (o == null ? undefined : o[k]), L);
       if (typeof v !== 'string') { bad.push(`landing(${lang}) ${key} 없음 — 칸을 옮겼으면 scripts/lib/guard-plan-copy.js 도 고친다`); continue; }
@@ -100,8 +114,9 @@ if (require.main === module) {
     const src = require(path.join(root, 'dev-backend/config/plans.js'));
     const p2 = { ...src, PLANS: { ...src.PLANS, basic: { ...src.PLANS.basic, price_monthly: { KRW: 45000, USD: 45 } } } };
     const b = checkPlanCopy(root, { plans: p2 }).bad.length;
-    console.log(`양성 대조 — llms 를 60 으로: ${a}건 · Basic 요금을 바꾸면: ${b}건`);
-    if (a !== 1 || b < 8) { console.log('FAIL 대조군이 안 잡힌다'); rc = 1; }
+    const c = ['월 39,000원', '$39 a month', '₩39,000', '{{basic.price}}', 'SK는 지원'].map((x) => hardMoney({ brochure: { x }, brochurePage: {} }, 'ko').length).join('');
+    console.log(`양성 대조 — llms 를 60 으로: ${a}건 · Basic 요금을 바꾸면: ${b}건 · 소개자료에 금액 글자: ${c}(11100 이어야)`);
+    if (a !== 1 || b < 8 || c !== '11100') { console.log('FAIL 대조군이 안 잡힌다'); rc = 1; }
   }
   process.exit(rc);
 }

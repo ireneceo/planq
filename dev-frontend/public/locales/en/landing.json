@@ -15,7 +15,8 @@
     "start": "Getting started",
     "resources": "Resources",
     "directory": "Find a company",
-    "security": "Security"
+    "security": "Security",
+    "brochure": "Overview deck"
   },
   "hero": {
     "watchVideo": "Watch in 1 minute",
@@ -1526,8 +1527,8 @@
     "items": {
       "chatgpt": {
         "title": "Tell ChatGPT, and the task appears in PlanQ",
-        "body": "Ask «my tasks this week» or «save this call as a consultation» in chat. Changing a due date or completing a task asks you to confirm first; deleting, sending and billing are never possible.",
-        "cond": "Paid ChatGPT or Claude plan"
+        "body": "Ask «my tasks this week» or «save this call as a consultation» in chat. Changing a due date, completing a task or sending shows a preview and asks you to confirm first; deleting and billing are not possible.",
+        "cond": "Paid ChatGPT plan, or Claude"
       },
       "replyDraft": {
         "title": "A reply draft in one click, in the sender's language",
@@ -1847,7 +1848,7 @@
     },
     "ai": {
       "name": "AI doesn't train on your data",
-      "lead": "Cue, meeting transcription and business-card reading run on the OpenAI and Deepgram APIs, and under both companies' API terms, submitted content is not used for model training. External AI apps such as ChatGPT or Claude work only through tokens bound to a person, a workspace and the scopes you allowed, and deleting, billing and sending are never handed to AI."
+      "lead": "Cue, meeting transcription and business-card reading run on the OpenAI and Deepgram APIs, and under both companies' API terms, submitted content is not used for model training. External AI apps such as ChatGPT or Claude work only through tokens bound to a person, a workspace and the scopes you allowed. Deleting and billing are not open to them, and nothing is sent until a person has seen the preview and confirmed."
     },
     "backup": {
       "name": "Backups and retention",
@@ -2399,5 +2400,275 @@
     "isolate": "Separated per workspace, checked every night",
     "export": "Download everything as a ZIP anytime",
     "link": "See our security policy →"
+  },
+  "brochure": {
+    "common": {
+      "footer": "PlanQ overview · {{updatedDate}}",
+      "shotCaption": "Sample screen · demo data"
+    },
+    "pages": {
+      "p1": {
+        "tag": "PlanQ overview · For teams of 2–10",
+        "title": "Client work, in one place.",
+        "lead": "One workspace for client chat, tasks, meetings, contracts and invoices — built for agencies, studios and consultants.",
+        "asOf": "As of {{updatedDate}}"
+      },
+      "p2": {
+        "tag": "THE PROBLEM",
+        "title": "How many tools is your client work spread across?",
+        "lead": "More tools, slower work. Finding where to look becomes a job of its own.",
+        "items": [
+          "Requests arrive in a messenger, tasks live in a spreadsheet — things get lost in the copy-paste.",
+          "“But you said…” — agreements are buried in screenshots and email threads.",
+          "Who spent how many hours on which project? You find out at month-end, if at all."
+        ]
+      },
+      "p3": {
+        "tag": "PLANQ ON ONE PAGE",
+        "title": "From first request to final invoice — one connected flow",
+        "lead": "Each part works on its own. Connected, they carry a job from start to finish.",
+        "steps": [
+          {
+            "name": "Request",
+            "menu": "Q talk · Q mail",
+            "body": "Client chat and mail come in here"
+          },
+          {
+            "name": "Task",
+            "menu": "Q task",
+            "body": "Turn a message into a task; the original stays linked"
+          },
+          {
+            "name": "Meeting",
+            "menu": "Q note",
+            "body": "Record it; get a summary and suggested tasks"
+          },
+          {
+            "name": "Contract",
+            "menu": "Q docs",
+            "body": "Write quotes and contracts; get them signed by link"
+          },
+          {
+            "name": "Invoice",
+            "menu": "Q bill",
+            "body": "Send the invoice from the same project"
+          },
+          {
+            "name": "Profit",
+            "menu": "Insights",
+            "body": "Hours and revenue line up per project"
+          }
+        ],
+        "hub": "Link anything to a project and tasks, events, chat, docs, files, notes and invoices show up on one screen."
+      },
+      "p4": {
+        "tag": "REQUEST → TASK",
+        "title": "A client request becomes a task, right where it lands",
+        "lead": "One click on the message. Who asked, when and what — the original stays linked.",
+        "items": [
+          "Requests land in the assignee’s Inbox and come back to you as a review request",
+          "Urgent requests stay on top until they are acknowledged",
+          "Approval doesn’t close a task until the assignee confirms — nothing slips",
+          "The Inbox count is the sum of the menu badges. Nothing is counted twice"
+        ]
+      },
+      "p5": {
+        "tag": "WITH CLIENTS",
+        "title": "Clients join with a single link — no sign-up",
+        "lead": "Chat, e-signature, invoice payment and booking all open from a link. Nothing to install on their side.",
+        "items": [
+          "Place a signature field in a quote or contract — the text is frozen at request time and the signed PDF carries a certificate",
+          "One invoice link for payment notice, card payment and tax invoices",
+          "Bill in installments — deposit, interim, balance",
+          "Clients pick a consultation slot themselves"
+        ],
+        "badge": "Clients are free on every plan. Only clients who accept an invite count toward your limit.",
+        "note": "Card payment needs your own Stripe account; booking needs the client desk set up."
+      },
+      "p6": {
+        "tag": "MEETINGS · MAIL",
+        "title": "Meetings and mail end up organized, not as homework",
+        "lead": "Less writing up, less copying over.",
+        "items": [
+          "Q note — live transcription and translation (English and Korean), then a summary and suggested tasks",
+          "When a question comes up mid-meeting, an answer is prepared from the Q&A and files you uploaded",
+          "Q mail — only mail that needs your reply lands in “Reply needed”; promotions and auto-mail stay out",
+          "A reply draft in one click, in the sender’s language",
+          "Mail, chat and meeting notes gather on one client"
+        ]
+      },
+      "p7": {
+        "tag": "TIME → PROFIT",
+        "title": "See whether time turns into money — project by project",
+        "lead": "Who spent how many hours on which project, and what it earned.",
+        "formula": [
+          "Hours actually worked",
+          "Member rates",
+          "Project revenue",
+          "Profit per hour"
+        ],
+        "items": [
+          "Time worked adds itself up — from the time a task was “in progress”",
+          "Profit per hour by project and client — where you earn and where it leaks",
+          "Estimated, AI and actual hours, side by side",
+          "Starting a task clocks you in. Approved leave comes off weekly capacity automatically"
+        ],
+        "exTitle": "Is the bigger project the better one?",
+        "ex": {
+          "a": "Project A",
+          "b": "Project B"
+        },
+        "exRevenue": "Revenue",
+        "exHours": " hours",
+        "exPer": "/hour",
+        "exPoint": "B brings in more revenue, but A leaves more for every hour worked. Your next quote changes.",
+        "exNote": "Illustrative math, assuming a member rate of {{exRate}} an hour. Add member rates and PlanQ works this out for every project."
+      },
+      "p8": {
+        "tag": "AI TEAMMATE",
+        "title": "Cue, your AI teammate — plus ChatGPT and Claude",
+        "lead": "Don’t learn another tool. Just say it.",
+        "cueTitle": "Cue — the AI teammate inside PlanQ",
+        "cueSay": "“Finish the main draft by tomorrow, client review on Friday”",
+        "cue": [
+          "Ask Cue, or hand work off, from any screen",
+          "Type or say a sentence; Cue splits it into tasks",
+          "Task extraction from messages · meeting summaries · mail reply drafts · chat translation",
+          "Same capability on every plan — only the monthly allowance differs (Basic {{basic.cue}} · Pro {{pro.cue}} actions)"
+        ],
+        "appsTitle": "ChatGPT and Claude — right where you are",
+        "appsSay": "“Show my tasks this week. Save this call as a consultation”",
+        "apps": [
+          "Find, create and update PlanQ tasks by talking",
+          "Works with a paid ChatGPT plan, or Claude on any plan"
+        ],
+        "safeTitle": "Safety line",
+        "safe": [
+          "Changing a deadline, completing or sending shows a preview and asks first",
+          "No deleting or invoicing from outside AI apps"
+        ]
+      },
+      "p9": {
+        "tag": "COMPARE",
+        "title": "Replaces your portal, chat, docs and notes",
+        "foot": "Start in your browser, nothing to install — phone, Windows and Mac apps are available too."
+      },
+      "p10": {
+        "tag": "SECURITY · DATA",
+        "title": "How we protect your company data",
+        "howTitle": "How it works",
+        "access": "Members see the projects they’re on plus workspace-wide ones; clients see only their own project, chat and documents",
+        "e2e": "Content is not end-to-end encrypted. Keep passwords in a “Secret” field, not in chat."
+      },
+      "p11": {
+        "tag": "DECIDE TOGETHER",
+        "title": "Is PlanQ right for your team? Decide together.",
+        "fitTitle": "A good fit",
+        "fit": [
+          "Teams of 2–10 doing client work — agencies, studios, consultants, professional services",
+          "Teams losing requests between a messenger, spreadsheets, Drive and email",
+          "Teams that want quote, contract and invoice tied to one project",
+          "Owners who want to see whether hours turn into profit"
+        ],
+        "checkTitle": "Check first",
+        "check": [
+          "You require 2FA, SSO or a third-party security certification — not available yet",
+          "Personal or family use — PlanQ is for businesses and teams",
+          "You must migrate old messenger history as is — chat starts fresh (files, mail and knowledge can be brought in)"
+        ],
+        "decideTitle": "Five things to decide as a team",
+        "decide": [
+          {
+            "q": "What moves into PlanQ first?",
+            "hint": "Messenger · task sheet · meeting notes · quotes/invoices"
+          },
+          {
+            "q": "Which one habit changes in the first two weeks?",
+            "hint": "Suggested — “requests go in as PlanQ tasks”"
+          },
+          {
+            "q": "Who goes first?",
+            "hint": "When the lead requests and answers in PlanQ, the team follows"
+          },
+          {
+            "q": "When do clients come in?",
+            "hint": "Best once the team is comfortable"
+          },
+          {
+            "q": "What will you judge by after the {{trial.team}}-day team trial?",
+            "hint": "Missed requests · time writing up meetings · days from work to invoice"
+          }
+        ],
+        "stagesTitle": "Five stages to settle in"
+      },
+      "p12": {
+        "tag": "PRICING · START",
+        "title": "Pricing and getting started",
+        "lead": "{{basic.members}} people for {{basic.price}} a month — {{basic.perSeat}} per person",
+        "per": "/mo",
+        "basic": [
+          "Up to {{basic.members}} people · {{basic.clients}} clients",
+          "Unlimited projects · {{basic.storage}} storage",
+          "{{basic.cue}} Cue actions a month",
+          "{{basic.qnoteHours}} recording hours a month"
+        ],
+        "pro": [
+          "Up to {{pro.members}} people · {{pro.clients}} clients",
+          "Unlimited projects · {{pro.storage}} storage",
+          "{{pro.cue}} Cue actions a month",
+          "{{pro.qnoteHours}} recording hours a month · priority support"
+        ],
+        "solo": "Working solo? Free {{free.price}} ({{free.clients}} clients · {{free.projects}} active projects) · Starter {{starter.price}}/mo",
+        "bigger": "Bigger team? Extra seats at {{addon.member}} per person a month — or talk to us",
+        "facts": [
+          "{{trial.team}}-day team trial, no credit card",
+          "You’re not locked out when it ends — you move to Free and keep your records",
+          "Clients are free on every plan"
+        ],
+        "note": "Prices in USD, billed monthly by card (businesses based in Korea pay in KRW). As of {{updatedDate}} — latest at planq.kr/en/pricing.",
+        "startTitle": "Three steps to start today",
+        "steps": [
+          "Start free at planq.kr/en — nothing to install",
+          "Invite your team",
+          "Add this week’s work as tasks"
+        ],
+        "recentTitle": "Recently shipped"
+      }
+    }
+  },
+  "brochurePage": {
+    "eyebrow": "OVERVIEW",
+    "title": "PlanQ overview (PDF)",
+    "sub": "Everything your team needs to decide, in one file. Download it and pass it around.",
+    "info": "PDF · {{pages}} pages · {{size}} · as of {{date}}",
+    "download": "Download PDF",
+    "open": "Open in browser",
+    "copy": "Copy page link",
+    "copied": "Copied",
+    "copyFailed": "Couldn’t copy — please copy the address from your browser",
+    "share": "Share",
+    "langLabel": "File language",
+    "preparing": "The overview is being prepared. Please check back shortly.",
+    "insideTitle": "What’s inside",
+    "useTitle": "How teams use it",
+    "use": {
+      "owner": {
+        "name": "Hand it to the decision-maker",
+        "body": "Pages 2, 3 and 12 cover the essentials."
+      },
+      "team": {
+        "name": "Use it in a team meeting",
+        "body": "Fill in page 11, “Decide together”."
+      },
+      "fresh": {
+        "name": "Always current",
+        "body": "The file is rebuilt when pricing or screens change. Share this page’s link and people always get the latest."
+      }
+    },
+    "link": "Get the overview PDF →",
+    "lang": {
+      "ko": "한국어",
+      "en": "English"
+    }
   }
 }

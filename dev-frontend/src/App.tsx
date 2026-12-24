@@ -181,6 +181,7 @@ const LandingSecurity = lazyRetry(() => import('./pages/Landing/SecurityPage'));
 const LandingCompare = lazyRetry(() => import('./pages/Landing/ComparePage'));
 const LandingAdLanding = lazyRetry(() => import('./pages/Landing/AdLandingPage'));
 const LandingStart = lazyRetry(() => import('./pages/Landing/StartPage'));
+const LandingBrochure = lazyRetry(() => import('./pages/Landing/BrochurePage'));
 const EnglishRoute = lazyRetry(() => import('./components/Landing/EnglishRoute'));
 const LandingService = lazyRetry(() => import('./pages/Landing/ServicePage'));
 const LandingDiagnosis = lazyRetry(() => import('./pages/Landing/DiagnosisPage'));
@@ -898,6 +899,7 @@ function ShellApp() {
         <Route path="/for/:slug" element={isNativeApp() ? <NativeMarketingRedirect /> : <LandingAdLanding />} />
         {/* 처음 시작하는 팀의 5단계 적응 안내 (2026-10-09, docs/TEAM_ADOPTION_STAGES_DESIGN.md) */}
         <Route path="/start" element={isNativeApp() ? <NativeMarketingRedirect /> : <LandingStart />} />
+        <Route path="/brochure" element={isNativeApp() ? <NativeMarketingRedirect /> : <LandingBrochure />} />
         {/* 영어 공개 페이지 /en/… — 같은 화면을 언어만 en 으로(검색·AI 용 영어 HTML 은 seoArtifacts 가 만든다) */}
         <Route path="/en" element={isNativeApp() || isDesktopApp() ? <NativeMarketingRedirect /> : <EnglishRoute><RootRoute /></EnglishRoute>} />
         <Route path="/en/features" element={isNativeApp() ? <NativeMarketingRedirect /> : <EnglishRoute><LandingFeatures /></EnglishRoute>} />
@@ -906,6 +908,7 @@ function ShellApp() {
         <Route path="/en/compare/:slug" element={isNativeApp() ? <NativeMarketingRedirect /> : <EnglishRoute><LandingCompare /></EnglishRoute>} />
         <Route path="/en/for/:slug" element={isNativeApp() ? <NativeMarketingRedirect /> : <EnglishRoute><LandingAdLanding /></EnglishRoute>} />
         <Route path="/en/start" element={isNativeApp() ? <NativeMarketingRedirect /> : <EnglishRoute><LandingStart /></EnglishRoute>} />
+        <Route path="/en/brochure" element={isNativeApp() ? <NativeMarketingRedirect /> : <EnglishRoute><LandingBrochure /></EnglishRoute>} />
         <Route path="/en/pricing" element={isNativeApp() ? <NativeMarketingRedirect /> : <EnglishRoute><LandingPricing /></EnglishRoute>} />
         <Route path="/en/service" element={isNativeApp() ? <NativeMarketingRedirect /> : <EnglishRoute><LandingService /></EnglishRoute>} />
         <Route path="/en/service/diagnosis" element={isNativeApp() ? <NativeMarketingRedirect /> : <EnglishRoute><LandingDiagnosis /></EnglishRoute>} />

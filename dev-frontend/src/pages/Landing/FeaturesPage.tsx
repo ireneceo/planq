@@ -247,6 +247,7 @@ const FeaturesPage: React.FC = () => {
           <CtaBtn to="/register">{t('featuresPage.cta.btn', '무료로 시작하기')}</CtaBtn>
           {/* 기능이 많다는 걱정에 답하는 문 — 팀 적응 5단계(/start, 2026-10-09) */}
           <StartGuideLink to="/start" data-testid="features-start-guide">{t('featuresPage.cta.startGuide')} →</StartGuideLink>
+          <StartGuideLink to="/brochure" data-testid="features-brochure-link">{t('brochurePage.link')}</StartGuideLink>
         </Container>
       </CtaBand>
     </LandingLayout>

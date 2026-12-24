@@ -4,6 +4,8 @@
 //      그 배포가 시작된 커밋(_range) 뒤로 짝지은 글이 하나도 안 바뀌었으면 목록에 올린다.
 //   ② 사라진 단추 이름 — 글이 «…»·[…]·"…" 로 부르는 이름이 화면 문구(locales)에서 없어졌으면 올린다.
 //      처음부터 화면 문구가 아닌 것(예문 등)은 wiki-freshness.json knownLabels 에 있다 — 새로 어긋난 것만 나온다.
+//   ③ 새 소식 ↔ 홈페이지·소개자료 문구(2026-12-24) — 짝지은 메뉴의 landing.json 칸이 그 배포 뒤 하나도 안 바뀌었으면 올린다.
+//      요금·그림·새 소식은 소개자료가 스스로 읽으므로 여기 대상은 «문장» 뿐이다. 확인함: --ok-landing 1.70.41#2 "이유"
 //   고칠 것이 없으면: --ok 1.70.41#2 "이유"   ·   새 예문을 적었으면: --accept-labels
 //   --selftest = 양성 대조(일부러 어긋나게 만들어 잡히는지)
 //   exit 1 = 볼 것이 있음 · 2 = 재지 못함(초록으로 치지 않는다)
@@ -32,6 +34,35 @@ const AREAS = [
 // 도움말로 쓸 일이 아닌 항목 — 고침·속도·보안, 플랫폼 관리자 화면
 const SKIP = /오류|버그|수정했|바로잡|안정성|안정화|속도|성능|빨라|보안 (강화|개선)|플랫폼 관리자|관리자 화면|영상 공방|sns|도움말/i;
 const STOP = new Set(['있습니다', '합니다', '됩니다', '이제', '바로', '더', '수', '및', '때', '한', '할', '개선', '추가', '화면', '기능', '사용', '사용성', '확인', '표시']);
+
+// 도움말 칸 → 홈페이지·소개자료 문구 칸(landing.json). 소개자료 쪽을 늘리면 여기에 더한다. 빈 칸(설정 등)은 소개 문장이 없는 메뉴다.
+const LANDING_AREAS = {
+  qtalk: ['featuresPage.q.talk', 'detailsPage.items.guestLink', 'brochure.pages.p4', 'brochure.pages.p5'],
+  qtask: ['featuresPage.q.task', 'detailsPage.items.approveDone', 'detailsPage.items.estimate', 'brochure.pages.p4'],
+  qnote: ['featuresPage.q.note', 'detailsPage.items.noteAnswer', 'brochure.pages.p6'],
+  qbill: ['featuresPage.q.bill', 'detailsPage.items.invoiceLink', 'detailsPage.items.installments', 'brochure.pages.p5'],
+  qfile: ['featuresPage.q.file', 'detailsPage.items.dedup'],
+  qdocs: ['detailsPage.items.signField', 'detailsPage.items.liveShare', 'brochure.pages.p5'],
+  qmail: ['detailsPage.items.mailReplyNeeded', 'detailsPage.items.replyDraft', 'brochure.pages.p6'],
+  qsale: ['detailsPage.items.oneClient', 'detailsPage.items.booking', 'brochure.pages.p5'],
+  insights: ['detailsPage.items.profitHour', 'brochure.pages.p7'], attendance: ['detailsPage.items.autoAttend', 'detailsPage.items.leave', 'brochure.pages.p7'],
+  cue: ['detailsPage.items.chatgpt', 'brochure.pages.p8'],
+};
+const pick = (o, k) => k.split('.').reduce((x, p) => (x == null ? undefined : x[p]), o);
+/** 제목이 가리키는 메뉴만 본다(본문까지 보면 거의 모든 소식이 걸린다) */
+function staleLanding(notes, now, ok, oldLanding) {
+  const out = { stale: [], done: 0, acked: 0, skipped: 0 };
+  for (const n of notes) n.items.forEach((item, i) => {
+    const id = `${n.version}#${i + 1}`; const cats = AREAS.filter(([re]) => re.test(item.ko.title)).map(([, c]) => c);
+    const keys = [...new Set(cats.flatMap((c) => LANDING_AREAS[c] || []))];
+    if (ok[id]) { out.acked++; return; }
+    if (SKIP.test(item.ko.title) || !keys.length) { out.skipped++; return; }
+    const old = oldLanding(n);
+    if (keys.some((k) => pick(old, k) !== undefined && JSON.stringify(pick(old, k)) !== JSON.stringify(pick(now, k)))) { out.done++; return; }   // 그때 없던 칸은 «고침» 으로 치지 않는다
+    out.stale.push({ id, title: item.ko.title, keys });
+  });
+  return out;
+}
 
 const verNum = (v) => String(v).split('.').reduce((n, x) => n * 1000 + Number(x), 0);
 const words = (s) => [...new Set(String(s).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').split(' ').filter((w) => w.length > 1 && !STOP.has(w))
@@ -107,9 +138,9 @@ function main() {
   const argv = process.argv.slice(2);
   const state = JSON.parse(fs.readFileSync(STATE, 'utf8'));
   const save = () => fs.writeFileSync(STATE, `${JSON.stringify(state, null, 1)}\n`);
-  if (argv[0] === '--ok') {
-    if (!/^\d+\.\d+\.\d+#\d+$/.test(argv[1] || '') || !argv[2]) { console.error('쓰는 법: --ok 1.70.41#2 "고칠 것이 없는 이유"'); return 2; }
-    state.ok[argv[1]] = argv[2]; save(); console.log(`확인함 ${argv[1]} — ${argv[2]}`); return 0;
+  if (argv[0] === '--ok' || argv[0] === '--ok-landing') {
+    if (!/^\d+\.\d+\.\d+#\d+$/.test(argv[1] || '') || !argv[2]) { console.error('쓰는 법: --ok(또는 --ok-landing) 1.70.41#2 "고칠 것이 없는 이유"'); return 2; }
+    const box = argv[0] === '--ok' ? 'ok' : 'landingOk'; state[box] = { ...(state[box] || {}), [argv[1]]: argv[2] }; save(); console.log(`확인함 ${argv[1]} — ${argv[2]}`); return 0;
   }
   const articles = loadSeed(fs.readFileSync(SEED, 'utf8'));
   const screens = { ko: screenText('ko'), en: screenText('en') };
@@ -119,7 +150,11 @@ function main() {
   const every = fs.readdirSync(NOTES).filter((f) => /^v[\d.]+\.json$/.test(f)).map((f) => JSON.parse(fs.readFileSync(path.join(NOTES, f), 'utf8')));
   if (!every.length) throw new Error('새 소식 0개');
   const notes = every.filter((n) => verNum(n.version) > verNum(state.reviewedThrough)).sort((a, b) => verNum(a.version) - verNum(b.version));
-  const oldPrints = (n) => seedAt(n._range ? n._range.split('..')[0] : git('log', '-1', '--format=%H', `--before=${n.date}T00:00:00Z`).trim());
+  const startOf = (n) => (n._range ? n._range.split('..')[0] : git('log', '-1', '--format=%H', `--before=${n.date}T00:00:00Z`).trim());
+  const oldPrints = (n) => seedAt(startOf(n));
+  const landing = JSON.parse(fs.readFileSync(path.join(LOCALES, 'ko', 'landing.json'), 'utf8'));
+  for (const k of Object.values(LANDING_AREAS).flat()) if (pick(landing, k) === undefined) throw new Error(`landing.json 에 ${k} 없음 — LANDING_AREAS 를 고친다`);
+  const oldLanding = (n) => JSON.parse(git('show', `${startOf(n)}:dev-frontend/public/locales/ko/landing.json`));
 
   if (argv[0] === '--selftest') {
     let bad = 0; const ok = (c, m) => { if (!c) bad++; console.log(`${c ? 'PASS' : 'FAIL'} ${m}`); };
@@ -139,6 +174,14 @@ function main() {
     const gone = norm('새 청구서'); const cut = { ...screens, ko: { set: new Set([...screens.ko.set].filter((x) => x !== gone)), all: screens.ko.all.split(gone).join('') } };
     const lost = lostLabels(articles, cut).filter((x) => !labels.includes(x));
     ok(lost.some((x) => x.endsWith(':새 청구서')), `화면에서 단추 이름이 바뀌면 잡는다 (${lost.length}건)`);
+    const N = [{ version: '9.0.0', items: [{ ko: { title: 'Q Note 요약에 화자 이름 표시', body: '' } }, { ko: { title: '사이드바 메뉴 순서 바꾸기', body: '' } }] }];
+    let g = staleLanding(N, landing, {}, () => landing);
+    ok(g.stale.length === 1 && g.stale[0].keys.includes('brochure.pages.p6') && g.skipped === 1, '소개 문장이 그대로면 잡고, 소개 문장이 없는 메뉴는 건너뛴다');
+    const was = JSON.parse(JSON.stringify(landing)); was.brochure.pages.p6.title = '옛 제목';
+    ok(staleLanding(N, landing, {}, () => was).stale.length === 0, '소개자료 문장을 고치면 빠진다');
+    const elsewhere = JSON.parse(JSON.stringify(landing)); elsewhere.brochure.pages.p10.title = '옛 제목';
+    ok(staleLanding(N, landing, {}, () => elsewhere).stale.length === 1, '다른 쪽을 고친 것으로는 안 빠진다');
+    ok(staleLanding(N, landing, { '9.0.0#1': '이유' }, () => landing).stale.length === 0, '홈페이지 «확인함» 은 빠진다');
     console.log(bad ? `\n실패 ${bad}` : '\n모두 통과'); return bad ? 1 : 0;
   }
 
@@ -149,7 +192,13 @@ function main() {
   for (const s of r.stale) console.log(`  ⛔ ${s.id} ${s.title}\n     볼 글: ${s.hit.join(' · ') || '(짝지을 글 없음 — 새 글이 필요한지 보기)'}`);
   console.log(`글 속 단추 이름 — 화면에 없는 새 이름 ${lost.length} (전부터 있던 예문 등 ${labels.length - lost.length})`);
   for (const l of lost) console.log(`  ⛔ ${l}`);
-  if (!r.stale.length && !lost.length) { console.log('\n✅ 볼 것 없음'); return 0; }
+  const lNotes = every.filter((n) => verNum(n.version) > verNum(state.landingReviewedThrough)).sort((a, b) => verNum(a.version) - verNum(b.version));
+  const g = staleLanding(lNotes, landing, state.landingOk || {}, oldLanding);
+  console.log(`=== 새 소식 ↔ 홈페이지·소개자료 문장 (v${state.landingReviewedThrough} 다음부터) ===`);
+  console.log(`새 소식 ${lNotes.length}개 · 문장 고침 ${g.done} · 확인함 ${g.acked} · 대상 아님 ${g.skipped} · 볼 것 ${g.stale.length}`);
+  for (const x of g.stale) console.log(`  ⛔ ${x.id} ${x.title}\n     볼 문구(landing.json): ${x.keys.join(' · ')}`);
+  if (g.stale.length) console.log('  조치: 소개할 만한 변화면 문장을 ko/en 같이 고친다(소개자료 PDF 는 저절로 다시 만들어진다). 아니면 --ok-landing <번호> "이유"');
+  if (!r.stale.length && !lost.length && !g.stale.length) { console.log('\n✅ 볼 것 없음'); return 0; }
   console.log('\n조치: 화면을 확인해 seed-wiki-content.js 를 ko/en 같이 고친다. 고칠 것이 없으면 --ok <번호> "이유" · 새로 적은 예문이면 --accept-labels');
   return 1;
 }

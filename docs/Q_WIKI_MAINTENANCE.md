@@ -163,3 +163,7 @@ node dev-backend/scripts/wiki-coverage-check.js   # 갭 있으면 ⛔ + exit 1
 - 파일 이름이 그대로라 그림이 바뀌어도 글(DB)은 안 바뀐다. 새 글에 그림을 붙이려면 `ARTICLE_SHOT` 에 한 줄.
 - Q mail 은 데모에 연결된 메일 계정이 없어 빈 화면이라 넣지 않았다.
 - **기능 영상** — 같은 cron 끝에서 `scripts/video-refresh.js` 가 이어 돈다(`docs/DEMO_VIDEO_DESIGN.md` §22). 화면이 10% 넘게 달라진 게 찍은 날로 이틀 연속이고 만든 지 30일이 지났으면 하루 한 기능만 다시 만들어 운영에 넘긴다. **공개는 Irene 이 영상 공방 [유튜브에 올리기] 를 눌러야** 한다. 지금은 `VIDEO_REFRESH_AUTO=0`(후보만 적음) — `node scripts/video-refresh.js --judge` 가 `ok:true` 면 `wiki-shots-daily.sh` 의 0 을 1 로. 결과 `logs/patrol/video-refresh.log`. 검사 `dev-backend/scripts/check-video-remake.js`.
+
+## 홈페이지·소개자료 문장도 같은 검사로 (2026-12-24)
+`check-wiki-freshness.js` 가 새 소식마다 짝지은 메뉴의 `landing.json` 문장(기능·디테일·소개자료)이 그 배포 뒤 바뀌었는지도 본다(표 `LANDING_AREAS`).
+요금·화면 그림·새 소식은 소개자료 PDF 가 스스로 읽는다 — 사람이 볼 것은 문장뿐이다. 자세한 것 `docs/BROCHURE_DESIGN.md`.
