@@ -1123,7 +1123,7 @@ router.post('/businesses/:businessId/kb/ai-ingest', authenticateToken, checkBusi
     }
     const cleanText = String(text).trim().slice(0, 50000);
 
-    // 플랜 한도 검사 — kb_analyze 사용량
+    // 플랜 한도 검사 — 사용량 이름은 kb_ingest
     const planEngine = require('../services/plan');
     const planCan = await planEngine.can(businessId, 'use_cue', { actions: 1 });
     if (!planCan.ok) {
@@ -1151,7 +1151,7 @@ router.post('/businesses/:businessId/kb/ai-ingest', authenticateToken, checkBusi
 
     // kb_extract — 원문 보존이 핵심이라 temperature 0.1 (레지스트리 값). 옛 호출부엔 타임아웃이
     //   아예 없었다 → 게이트웨이가 45s 를 건다 (OpenAI hang 시 요청이 영영 안 끝나던 구멍).
-    const { content: raw, fallback, input_tokens, output_tokens } = await callLLM({
+    const { content: raw, fallback, input_tokens, output_tokens, cached_tokens, model } = await callLLM({
       purpose: 'kb_extract',
       messages,
       json: true,
@@ -1166,6 +1166,11 @@ router.post('/businesses/:businessId/kb/ai-ingest', authenticateToken, checkBusi
     //   2) { items: [...] }   — wrapper
     //   3) { candidates: [...] } — wrapper
     //   4) { title, body, ... } — 단일 객체 (사용자 입력이 짧을 때 LLM 이 자주 반환. 회귀 fix N+23)
+    // 사용량 — 여태 없는 함수(planEngine.consume)를 부르고 오류를 삼켜 한 번도 안 적혔다(2026-12-24).
+    //   읽을 수 있는 답이 온 뒤에만 1회. 깨진 답이면 횟수는 안 깎고 실비만 남긴다(count 0).
+    const recordIngest = (opts = {}) => require('../services/cue_orchestrator')
+      .recordUsage(businessId, 'kb_ingest', model, input_tokens, output_tokens, { cachedTokens: cached_tokens, ...opts })
+      .catch((e) => console.warn('[kb/ai-ingest] 사용량 기록 실패', e.message));
     let candidates = [];
     try {
       const parsed = JSON.parse(content);
@@ -1176,6 +1181,7 @@ router.post('/businesses/:businessId/kb/ai-ingest', authenticateToken, checkBusi
       else candidates = [];
     } catch {
       console.error('[kb/ai-ingest] JSON parse failed:', content.slice(0, 200));
+      await recordIngest({ count: 0 });
       return errorResponse(res, 'llm_invalid_response', 502);
     }
 
@@ -1205,8 +1211,7 @@ router.post('/businesses/:businessId/kb/ai-ingest', authenticateToken, checkBusi
       })
       .slice(0, AI_MAX);
 
-    // cue_usage 차감
-    try { await planEngine.consume(businessId, 'cue', 1); } catch { /* noop */ }
+    await recordIngest();
 
     // #322 — 잘렸으면 **잘렸다고 알린다.** 여태 조용히 slice 해서 사용자가 나중에 발견했다.
     return successResponse(res, {

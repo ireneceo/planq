@@ -242,63 +242,18 @@ const ModeHint = styled.div`
   margin-top: 2px;
 `;
 
-const UsageBar = styled.div`
-  position: relative;
-  height: 14px;
-  background: #f1f5f9;
-  border-radius: 8px;
-  overflow: hidden;
-  margin: 12px 0 8px;
+const UsageLine = styled.div`
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px;
+  font-size: 0.875rem; font-weight: 600; color: #0f172a;
 `;
-
-const UsageFill = styled.div<{ $ratio: number; $over?: boolean }>`
-  height: 100%;
-  width: ${(p) => Math.min(100, p.$ratio * 100)}%;
-  background: ${(p) => (p.$over ? '#f43f5e' : 'linear-gradient(90deg, #14b8a6, #0d9488)')};
-  transition: width 240ms ease;
+const UsageLink = styled.button`
+  padding: 6px 0; border: none; background: none; cursor: pointer;
+  font-size: 0.8125rem; font-weight: 600; color: #0f766e;
+  &:hover { text-decoration: underline; }
 `;
-
-const UsageStats = styled.div`
-  display: flex;
-  flex-wrap: wrap;
-  gap: 18px;
-  font-size: 0.75rem;
-  color: #475569;
-  margin-top: 8px;
-`;
-
-const UsageStat = styled.div`
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-`;
-
-const UsageStatLabel = styled.span`
-  color: #94a3b8;
-  font-size: 0.6875rem;
-`;
-
-const UsageStatValue = styled.span`
-  color: #0f172a;
-  font-weight: 700;
-  font-size: 0.875rem;
-`;
-
-const ByTypeList = styled.div`
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px 18px;
-  margin-top: 14px;
-  font-size: 0.75rem;
-  color: #475569;
-  @media (max-width: 768px) { grid-template-columns: 1fr; }
-`;
-
-const ByTypeRow = styled.div`
-  display: flex;
-  justify-content: space-between;
-  padding: 6px 0;
-  border-bottom: 1px dashed #e2e8f0;
+const UsageOver = styled.div`
+  background: #fff1f2; border: 1px solid #fecdd3; color: #9f1239;
+  padding: 10px 14px; border-radius: 8px; font-size: 0.8125rem; margin-top: 14px;
 `;
 
 const PauseToggleRow = styled.div`
@@ -979,12 +934,6 @@ export default function WorkspaceSettingsPage() {
     const c = await getCueInfo(businessId);
     setCue(c);
   }, [businessId, cue]);
-
-  const usageRatio = useMemo(() => {
-    if (!cue) return 0;
-    const lim = cue.usage.limit;
-    return lim != null && lim > 0 ? cue.usage.action_count / lim : 0;
-  }, [cue]);
 
   // URL 기반 페이지 타이틀 — Secondary 메뉴 항목과 1:1 매칭
   const isPersonalScope = searchParams.get('scope') === 'personal';
@@ -2148,54 +2097,21 @@ export default function WorkspaceSettingsPage() {
             </PauseToggleRow>
           </Card>
 
+          {/* 사용량의 집은 요금제 «AI 사용량» 하나 — 여기는 한 줄과 가는 길만 */}
           <Card>
-            <SectionTitle>{t('cue.usageTitle')}</SectionTitle>
-            <UsageBar>
-              <UsageFill $ratio={usageRatio} $over={cue.usage.limit != null && cue.usage.action_count >= cue.usage.limit} />
-            </UsageBar>
-            <UsageStats>
-              <UsageStat>
-                <UsageStatLabel>{t('cue.usageLimit')}</UsageStatLabel>
-                <UsageStatValue>{cue.usage.limit == null ? t('cue.usageUnlimited') : cue.usage.limit.toLocaleString()}</UsageStatValue>
-              </UsageStat>
-              <UsageStat>
-                <UsageStatLabel>{t('cue.usageRemaining')}</UsageStatLabel>
-                <UsageStatValue>{cue.usage.remaining == null ? t('cue.usageUnlimited') : cue.usage.remaining.toLocaleString()}</UsageStatValue>
-              </UsageStat>
-              <UsageStat>
-                <UsageStatLabel>{t('cue.usageCost')}</UsageStatLabel>
-                <UsageStatValue>${cue.usage.cost_usd.toFixed(4)}</UsageStatValue>
-              </UsageStat>
-            </UsageStats>
-
+            <UsageLine data-testid="cue-usage-line">
+              <span>
+                {cue.usage.limit == null
+                  ? t('cue.usageLineUnlimited', { used: cue.usage.action_count.toLocaleString() })
+                  : t('cue.usageLine', { used: cue.usage.action_count.toLocaleString(), limit: cue.usage.limit.toLocaleString() })}
+              </span>
+              <UsageLink type="button" data-testid="cue-usage-link" onClick={() => navigate('/business/settings/plan')}>
+                {t('cue.usageLink')}
+              </UsageLink>
+            </UsageLine>
             {cue.usage.limit != null && cue.usage.action_count >= cue.usage.limit && (
-              <div style={{ background: '#fff1f2', border: '1px solid #fecdd3', color: '#9f1239', padding: '10px 14px', borderRadius: 8, fontSize: '0.8125rem', marginTop: 14 }}>
-                {t('cue.usageExceeded')}
-              </div>
+              <UsageOver>{t('cue.usageExceeded')}</UsageOver>
             )}
-
-            <div style={{ marginTop: 18 }}>
-              <Label>{t('cue.usageByType')}</Label>
-              <ByTypeList>
-                {Object.entries(cue.usage.by_type).length === 0 && (
-                  <div style={{ color: '#94a3b8' }}>—</div>
-                )}
-                {Object.entries(cue.usage.by_type).map(([type, count]) => {
-                  const labelKey = ({
-                    answer: 'cue.usageAnswer',
-                    task_execute: 'cue.usageTaskExecute',
-                    summary: 'cue.usageSummary',
-                    kb_embed: 'cue.usageKbEmbed',
-                  } as Record<string, string>)[type] || type;
-                  return (
-                    <ByTypeRow key={type}>
-                      <span>{t(labelKey, { defaultValue: type })}</span>
-                      <span style={{ fontWeight: 700 }}>{count.toLocaleString()}</span>
-                    </ByTypeRow>
-                  );
-                })}
-              </ByTypeList>
-            </div>
           </Card>
 
           {/* KNOWLEDGE_LOOP 축1 — 워크스페이스 지식 카드 */}

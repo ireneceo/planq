@@ -1136,9 +1136,7 @@ router.get('/:businessId/cue', authenticateToken, checkBusinessAccess, async (re
     });
 
     const totalCount = rows.reduce((sum, r) => sum + (r.action_count || 0), 0);
-    const totalCost = rows.reduce((sum, r) => sum + Number(r.cost_usd || 0), 0);
-    const byType = {};
-    rows.forEach(r => { if (r.action_count) byType[r.action_type] = r.action_count; });   // 횟수 0 행(카드 턴 실비 'help_card')은 횟수 표에서 뺀다 — 비용 합계에는 든다
+    // 원가(cost_usd)는 고객에게 내보내지 않는다 · 종류별 내역의 집은 요금제 «AI 사용량» 하나(2026-12-24)
 
     // Infinity(맞춤 플랜) 는 JSON 에서 null = 무제한.
     const planSvc = require('../services/plan');
@@ -1153,9 +1151,7 @@ router.get('/:businessId/cue', authenticateToken, checkBusinessAccess, async (re
         year_month: ym,
         action_count: totalCount,
         limit,
-        remaining: limit == null ? null : Math.max(0, limit - totalCount),
-        cost_usd: Number(totalCost.toFixed(6)),
-        by_type: byType
+        remaining: limit == null ? null : Math.max(0, limit - totalCount)
       }
     });
   } catch (error) {

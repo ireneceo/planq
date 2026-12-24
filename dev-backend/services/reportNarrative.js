@@ -41,7 +41,7 @@ async function generateScrNarrative({ snapshot, scopeLabel, periodLabel, lang = 
 - resolution: next actions and decisions needed. 2-3 sentences.
 Rules: only facts present in the data, no exaggeration or speculation. English. Respond as JSON only: {"headline","situation","complication","resolution"}`;
 
-  const { content, fallback } = await callLLM({
+  const { content, fallback, model, input_tokens, output_tokens, cached_tokens } = await callLLM({
     purpose: 'report',
     messages: [
       { role: 'system', content: SYSTEM },
@@ -59,6 +59,12 @@ Rules: only facts present in the data, no exaggeration or speculation. English. 
   const situation = String(parsed.situation || '').trim();
   const complication = String(parsed.complication || '').trim();
   const resolution = String(parsed.resolution || '').trim();
+  // 사용량은 호출부(라우트)가 적는다 — 돈은 이미 나갔으므로 빈 답이어도 토큰을 들고 나간다.
+  const usage = { model, input: input_tokens, output: output_tokens, cached: cached_tokens };
+  // 읽을 수 없는 답이면 실패다 — 제목 줄만 있는 빈 요약이 사람이 쓴 코멘트를 덮지 않게.
+  if (!headline && !situation && !complication && !resolution) {
+    throw Object.assign(new Error('빈 요약'), { usage });
+  }
   const L = isKo ? { s: '상황', c: '문제', r: '해결' } : { s: 'Situation', c: 'Complication', r: 'Resolution' };
   const narrative = [
     headline ? `**${headline}**` : '',
@@ -67,7 +73,7 @@ Rules: only facts present in the data, no exaggeration or speculation. English. 
     '', `📌 ${L.r}`, resolution,
   ].join('\n').trim();
 
-  return { headline, situation, complication, resolution, narrative };
+  return { headline, situation, complication, resolution, narrative, usage };
 }
 
 module.exports = { generateScrNarrative };

@@ -91,7 +91,9 @@
       "bizreg_read": "Business registration reading",
       "ai_template_refine": "Template AI refine",
       "task_estimate": "AI task time estimate",
-      "cue_learn": "Cue learning (reply style)"
+      "cue_learn": "Cue learning (reply style)",
+      "kb_ingest": "Q info add",
+      "report_summary": "Report summary"
     },
     "prospects": "Prospects",
     "warningOver": "Over limit — can't add more",
