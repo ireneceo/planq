@@ -393,7 +393,7 @@
           "Task extraction (messages → Q task) + answer generation (Q note)",
           "Learns meeting summaries, your terminology and transcription corrections over time",
           "Monthly action limits per plan (Free 30 / Starter 150 / Basic 1,500 / Pro 3,000)",
-          "Asking Cue = 3 actions · AI document edit = 2 · other AI features = 1 · product help, adding knowledge documents and external AI app connections are not counted",
+          "Asking Cue = 3 actions · AI document edit = 2 · full project schedule = 8 · other AI features = 1 · product help, adding knowledge documents and external AI app connections are not counted",
           "Ask from any screen with ⌘?, and attach files to your question"
         ]
       },
@@ -668,7 +668,7 @@
           "Unlimited projects",
           "20GB storage",
           "Cue — 3,000 actions/mo",
-          "Q note — 60 hours/mo",
+          "Q note — 30 hours/mo",
           "Priority support"
         ],
         "cta": "30-day team trial"

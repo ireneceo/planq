@@ -1314,6 +1314,7 @@
     "contextWorkspace": "Workspace members are auto-injected.",
     "promptLabel": "Work to add",
     "promptHint": "One line gets split into steps; a numbered or line-by-line list is added one task per item.",
+    "projectPlanCost": "One line builds a full project schedule and uses 8 Cue actions. A list uses 1.",
     "placeholder": "e.g. Launch the WordPress blog within a month — design to SEO\nor as a list:\n1. Send the quote\n2. Clean up meeting notes",
     "submitHint": "Create with AI",
     "loadingTitle": "AI is decomposing tasks",

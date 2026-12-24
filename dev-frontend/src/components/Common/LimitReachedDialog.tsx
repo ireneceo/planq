@@ -21,6 +21,7 @@ interface LimitDetail {
   message_en?: string;
   limit?: number | null;
   current?: number;
+  needed?: number;   // 이 일이 쓰는 Cue 횟수(1 보다 클 때만 온다)
   upgrade_url?: string;
   alternatives?: string[];
   // 결제 면제 워크스페이스 (운영 #275) — 업그레이드 CTA 가 서버에서 400 이라 막다른 길이 된다.
@@ -124,7 +125,11 @@ const LimitReachedDialog: React.FC = () => {
   const title = t(purchaseCopyKeys(map.titleKey), detail.message || code);
   // 버튼(아래 CTA)은 이미 숨기지만 설명문이 "상위 플랜으로 업그레이드하세요" 라고 말한다 —
   // App Store 3.1.1 은 유도 문구 자체를 금지하므로 네이티브에선 _native 변형으로 대체한다.
-  const desc = t(purchaseCopyKeys(map.descKey), { defaultValue: detail.message_en || '' }) as string;
+  // 조금 남았는데 무거운 일이 막힌 경우 — «다 썼어요» 는 거짓이라 필요한 횟수와 남은 횟수를 말한다
+  const left = detail.limit != null && detail.current != null ? detail.limit - detail.current : 0;
+  const desc = (code === 'cue_quota_exceeded' && detail.needed && left > 0
+    ? t('limit.cue.descNeeds', { n: detail.needed, left, defaultValue: '이 작업은 Cue {{n}}회가 필요한데 이번 달 {{left}}회 남았어요.' })
+    : t(purchaseCopyKeys(map.descKey), { defaultValue: detail.message_en || '' })) as string;
   // App Store 3.1.1 — add-on 안내 문구는 가격·구매 방법을 담고 있어 네이티브에선 숨긴다.
   // "구매를 웹으로 안내하는 문구도 두지 않는다"(utils/purchase) 원칙과 정렬.
   const addonHint = (canPurchaseInApp() && map.addonHintKey && map.addonCode && buyable?.has(map.addonCode)) ? t(map.addonHintKey, '') : '';

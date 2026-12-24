@@ -29,11 +29,9 @@
 - 3장 메일(`SetupMailStep`·서버 `services/setupMailHint.js`·GET setup/mail-hint) · 대시보드 «준비 끝» 띠(`SetupDoneBand`) · «나중에» 뒤 체크리스트 줄(onboarding `setup_draft`, 대표만).
 - 구글은 바로 로그인이 닫혀 있어 앱 비밀번호 창. 실제 메일 연결 끝단은 시험 메일 계정이 없어 확인 못 함. 도움말 글(setup draft)은 다음 배포 시드 때 반영.
 
-### 답 기다림: AI 사용량 — 충전 방식·값·싼 받아쓰기 시험 (방 971a8401 · 2026-12-24)
-- Irene 12-24: 녹음 추가 19,000원 거절 → 쓴 양을 보여 주고 필요한 만큼 결제 · 멤버별/기능별 사용량 · 관리자 제한을 설계하라. Fable DESIGN-READY = `docs/AI_USAGE_CONTROL_DESIGN.md`(고를 것 3개는 E절)
-- «권고대로» 면: 0단계(①Pro 30시간 ③일정 8회 시험·커밋 + ④ services/marginAlert) → 1단계 한 번 충전(5시간 5,000원·Cue 200회, 돈이라 끝에 Fable) → 2단계 멤버별 사용량 → 3단계 멤버 월 상한(Fable) · Soniox 는 우리 회의만 시험(키 발급 = Irene 외부 화면)
-- ★ **미커밋 — 다른 방은 커밋·배포에 넣지 말 것**(돈 변경 · 시험 전 · Fable 완료 검증 전): config/plans.js · routes/tasks.js · services/{aiTaskPlanner,plan}.js · seed-wiki-content.js · locales ko/en {landing,common,plan,qtask} · LimitReachedDialog.tsx · AiTaskCreateModal.tsx. 19,000원은 9,900원으로 되돌림. config 의 MARGIN_POLICY 는 아직 없는 services/marginAlert 를 가리킨다. (package.json 2개·v1.70.36.json 은 이 방 것 아님)
-- 운영 재확인(읽기 12-24): Pro 유료 0 · 녹음 추가 보유·결제 0 · 최고 녹음 월 345분
+- 🔧 [Opus] AI 사용량 — 필요한 만큼 충전 · 멤버별 사용량 · 멤버 상한 (방 971a8401 · 2026-12-24 Irene «권고대로 진행해 줘» 세 가지 모두 «가» · D90) · 설계 `docs/AI_USAGE_CONTROL_DESIGN.md`
+  0단계(Pro 30시간·일정 8회·원가 경보) = 시험 끝 → 커밋. 1단계(한 번 충전 — 돈, 끝에 Fable 완료 검증 뒤 커밋) 진행 중 → 2단계 멤버별 사용량 → 3단계 멤버 상한(Fable)
+  Soniox 시험은 방 93718b1a 카드(키 발급)가 맡음 — 여기서 따로 안 함
 
 - ✅ [Opus] 묶음 검증 2개 통과 (방 ffcb67b7 · 2026-12-24) · 검증 기준 커밋 5b8aba36c · 범위 fd01e2cc3..5b8aba36c · 운영 반영: 다음 배포 때
   검사(모두 5b8aba36c 에서 rc 0): 빌드 0·error TS 0 · health 110/110 · 가드 98/99 rc 0(문서 경고 1) · tenant,toggles · 화면 6종 · 기능 스위트 18개 · 순찰 7환경

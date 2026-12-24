@@ -463,7 +463,7 @@ export default function AiTaskCreateModal({ open, onClose, businessId, projectId
                 />
                 <Hint>{(routineMode
                   ? t('ai.promptHintRoutine', '반복 주기와 하고 싶은 일을 적으면 영역·반복 규칙·실행 지침까지 만들어요.')
-                  : t('ai.promptHint', '한 줄로 적으면 단계로 나눠 주고, 번호나 줄바꿈으로 여러 개 적으면 적은 그대로 하나씩 추가해요.')) as string}</Hint>
+                  : t('ai.promptHint', '한 줄로 적으면 단계로 나눠 주고, 번호나 줄바꿈으로 여러 개 적으면 적은 그대로 하나씩 추가해요.')) as string}{!routineMode && selectedProjectId ? ` ${t('ai.projectPlanCost', '한 줄로 적으면 프로젝트 전체 일정을 짜고 Cue 8회를 써요. 목록으로 적으면 1회예요.')}` : ''}</Hint>
               </FieldRow>
               {recMatch && onUseTemplate && (
                 <RecBanner>

@@ -135,7 +135,7 @@ const PLANS = {
       storage_bytes: 20 * GB,
       file_size_max_bytes: 500 * MB,
       cue_actions_monthly: 3_000,   // 2026-12-06 7,500→3,000 (무게 도입 · 최악 원가 213%→37% · Irene «권고대로»)
-      qnote_minutes_monthly: 60 * 60,     // 60h Soft Cap (Fair Use)
+      qnote_minutes_monthly: 30 * 60,     // 2026-12-24 60→30시간 (끝까지 쓰면 원가가 순수입의 110% → 76% · Irene «다 바꿔. 권고대로» · D90)
       // 설문 발송 월 한도(받는 사람 1명 = 1건, 수동·자동 공통 — 2026-10-12 Irene «권고대로», docs/SURVEY_V2_DESIGN.md §7.4)
       survey_sends_monthly: 500,
       trash_retention_days: 90,
@@ -196,6 +196,7 @@ const PLANS = {
 const CUE_ACTION_WEIGHTS = {
   help: 3,          // Cue 에게 묻기(내 데이터·작업) — 도구 왕복 포함 최대 약 $0.016
   docs_edit: 2,     // 문서 AI 고치기 — 최대 약 $0.010
+  project_plan: 8,  // 프로젝트 전체 일정 만들기(gpt-5.1 · 다시 부르기 포함) — 최대 약 $0.056 (2026-12-24 · D90). 부를지 판정은 aiTaskPlanner.usesProjectPlan 하나
   kb_embed: 0,      // 지식 문서 넣기(임베딩) — 원가 ≈ 0
   agent_tool: 0,    // 외부 AI 앱(ChatGPT·Claude 연결) 도구 호출 — LLM 원가는 그 앱 쪽
 };
@@ -214,7 +215,7 @@ const PLAN_ORDER = ['free', 'starter', 'basic', 'pro', 'enterprise'];
 // 단가 책정 원칙:
 //   - 멤버 1인 추가: ₩4,900/월 (Slack ₩9,500 / Notion ₩12,000 의 절반 가격)
 //   - 고객 슬롯 10명: ₩2,900/월 (인당 ₩290)
-//   - Q Note 10시간: ₩9,900/월 (Deepgram STT ₩3,600 + LLM 후처리 ₩1,000 + 마진)
+//   - Q Note 10시간: ₩9,900/월 (최악 원가 약 ₩8,200 = 순수입의 91% — 값·단위는 AI_USAGE_CONTROL_DESIGN 에서 다시 정한다 · Irene 12-24 «19000원은 너무 비싼데»)
 //   - Cue 액션 1,000회: ₩25,000/월 (최악 원가 약 ₩9,800 — 2026-12-06 ₩4,900 에서 올림, §10)
 //   - 스토리지 5GB: ₩4,900/월
 const ADDONS = {
@@ -355,7 +356,7 @@ function planSummaryForPrompt() {
       + ` · 저장공간 ${fmtBytes(L.storage_bytes)}`;
   }).join('\n')
     // 세는 법도 같은 표에서 만든다(손으로 적지 않는다 — 위 2026-09-03 교훈)
-    + `\n• Cue 횟수 세는 법 — Cue 에게 내 일·데이터 묻기 1번 = ${cueWeight('help')}회 · 문서 AI 고치기 1번 = ${cueWeight('docs_edit')}회 · 업무 뽑기·번역·요약·메일 답 초안 같은 다른 AI 기능 1번 = 1회 · 사용법 안내(Q helper) 질문·지식 문서 넣기·외부 AI 앱 연결 = 0회(세지 않음)`;
+    + `\n• Cue 횟수 세는 법 — Cue 에게 내 일·데이터 묻기 1번 = ${cueWeight('help')}회 · 문서 AI 고치기 1번 = ${cueWeight('docs_edit')}회 · 프로젝트 전체 일정 만들기 1번 = ${cueWeight('project_plan')}회 · 업무 뽑기·번역·요약·메일 답 초안 같은 다른 AI 기능 1번 = 1회 · 사용법 안내(Q helper) 질문·지식 문서 넣기·외부 AI 앱 연결 = 0회(세지 않음)`;
 }
 
 // ─── 가입 체험 선택지 (2026-09-23, Irene 지시) ─────────────────────────────
@@ -485,8 +486,22 @@ const SIGNUP_SURVEY_POLICY = {
   remind_days_before: 7,
 };
 
+// ─── 원가 경보 — 결제 고객 한 곳의 이번 달 원가가 순수입의 60%·100% 를 넘으면 플랫폼 관리자에게 (2026-12-24 · D90 · services/marginAlert) ───
+//   단가는 docs/AI_COST_AUDIT_2026-12-05.md §14 와 같은 값. Deepgram 할인이 끝나는 날(2027-02-13)부터 비싼 단가로 센다.
+//   recording_usd_per_min = 받아쓰기 + 그 뒤 AI 다듬기. Q note 의 AI 비용은 장부에 고객별로 안 갈려 녹음 분에 얹는다.
+const MARGIN_POLICY = {
+  stages: [60, 100],
+  krw_per_usd: 1400,
+  krw_vat_divisor: 1.1,
+  recording_usd_per_min: [
+    { from: '2000-01-01', usd: 0.0098 },
+    { from: '2027-02-13', usd: 0.0127 },
+  ],
+};
+
 module.exports = {
   PLANS,
+  MARGIN_POLICY,
   REFERRAL_POLICY,
   SIGNUP_SURVEY_POLICY,
   CUE_ACTION_WEIGHTS,

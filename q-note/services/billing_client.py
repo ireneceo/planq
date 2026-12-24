@@ -29,7 +29,7 @@ def _key() -> Optional[str]:
 
 
 # 다국어 회의(2026-12-08) — 언어 스트림 수 → 녹음 한도 차감 배율. 정본 한 곳.
-#   2 = 1.5 : Irene 결정(2026-12-08 «권고대로») — 원가 그대로는 1.75~1.85배지만 Pro 한도를 다 써도 손해 없음
+#   2 = 1.5 : Irene 결정(2026-12-08 «권고대로») — 원가 그대로는 1.75~1.85배지만 «손해 없음» 은 틀렸다(2026-12-23 정정 — Pro 를 다 쓰면 손해였다 → 월 30시간으로 줄임, AI_COST_AUDIT §14)
 #   (docs/QNOTE_MULTILANG_MEETING.md §5). 3개 언어는 아직 열지 않는다(live.py 가 2개로 자른다) — 열 때 여기 한 줄.
 LANG_STREAM_QUOTA_FACTOR = {1: 1.0, 2: 1.5}
 MAX_LANG_STREAMS = max(LANG_STREAM_QUOTA_FACTOR)

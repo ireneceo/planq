@@ -880,6 +880,11 @@ function scheduleNextMidnight() {
       const r = await require('./services/providerCredit').runCreditAlerts();
       console.log('[credit-alert]', JSON.stringify(r));
     } catch (e) { console.warn('[credit-alert] failed', e.message); }
+    // 결제 고객 한 곳의 이번 달 원가가 요금의 60%·100% 를 넘으면 플랫폼 관리자에게 메일(D90).
+    try {
+      const r = await require('./services/marginAlert').run();
+      console.log('[margin-alert]', JSON.stringify(r));
+    } catch (e) { console.warn('[margin-alert] failed', e.message); }
     try {
       const r = await require('./services/monthlyReport').runMonthlyReportsIfDay1();
       if (!r.skipped) console.log('[monthly-report]', r);

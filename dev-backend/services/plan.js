@@ -458,7 +458,7 @@ async function canInner(businessId, action, ctx = {}) {
       const needed = Number(ctx.actions || 1) * (ctx.actionType ? require('../config/plans').cueWeight(ctx.actionType) : 1);
       const cur = await getCueActionsThisMonth(businessId);
       if (cur + needed > limits.cue_actions_monthly) {
-        return { ok: false, reason: 'cue_quota_exceeded', limit: limits.cue_actions_monthly, current: cur };
+        return { ok: false, reason: 'cue_quota_exceeded', limit: limits.cue_actions_monthly, current: cur, needed };
       }
       return { ok: true };
     }
@@ -601,6 +601,8 @@ function buildQuotaError(checkResult, businessId) {
     message_en: m.message_en,
     limit: checkResult.limit === Infinity ? null : checkResult.limit,
     current: checkResult.current,
+    // 이 일이 쓰는 횟수 — 남은 몫보다 크면 화면이 «다 썼다» 가 아니라 «N회 필요한데 M회 남았다» 고 말한다
+    ...(checkResult.needed > 1 ? { needed: checkResult.needed } : {}),
     upgrade_url: `/business/settings/plan`,
     alternatives: m.alternatives || [],
     // 결제 면제 워크스페이스 — 프론트가 업그레이드 CTA 대신 관리자 문의를 안내한다 (운영 #275).

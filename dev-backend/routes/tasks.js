@@ -447,7 +447,13 @@ router.post('/ai-create', authenticateToken, aiCreateModeLimiter, async (req, re
     // 비용폭탄 H-b — Cue 월간 액션 플랜 게이트 (aiTaskPlanner 는 recordUsage 만 하고 차단 안 하던 구멍).
     {
       const planEngine = require('../services/plan');
-      const planCan = await planEngine.can(business_id, 'use_cue', { actions: 1 });
+      // 프로젝트 전체 일정은 8회 — AI 를 부르기 **전에** 그 무게로 본다(판정은 처리·기록과 같은 함수).
+      const { usesProjectPlan } = require('../services/aiTaskPlanner');
+      const heavy = usesProjectPlan({
+        inProject: !!project_id, mode: effectiveMode, prompt,
+        instruction: instruction || null, instructions, baseCandidates: base_candidates,
+      });
+      const planCan = await planEngine.can(business_id, 'use_cue', { actions: 1, ...(heavy ? { actionType: 'project_plan' } : {}) });
       if (!planCan.ok) return res.status(422).json(planEngine.buildQuotaError(planCan, business_id));
     }
 

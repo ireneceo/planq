@@ -162,3 +162,8 @@ paths:
 - 승인은 확인창에서 본 quote 를 같이 보내고, 그사이 달라졌으면 409 `quote_changed`. 확인창 문장·금액은 `useAddonCopy` 한 벌(설정 «추가 슬롯» 과 같은 것). 메일 링크 `?approve=<묶음>` 은 확인창까지만 연다.
 - 연간 구독의 «월 N» 은 `quote.monthly_amount` 다 — `next_period_addon_amount` 는 1년치.
 - 알림은 `services/usageLimitNotice.js` — 단계(80·100)·한도값마다 한 번(`usage_limit_notices` UNIQUE), 받는 사람은 대표·관리자. 종·푸시는 승인·결제를 말하지 않는 문구, 승인 안내는 메일에만.
+
+## 원가 경보 · 무거운 일의 횟수 (2026-12-24 · D90)
+- 프로젝트 전체 일정 = Cue 8회. «이 요청이 그 모드인가» 는 `aiTaskPlanner.usesProjectPlan` **하나** — 사전 한도 검사·처리·기록이 같이 읽는다. 무게가 1보다 큰 일이 막히면 응답 `needed` 로 «8회 필요 · 5회 남음» 을 말한다.
+- 결제 고객의 월 원가 ÷ 순수입(부가세 제외)이 60%·100% 를 넘으면 `services/marginAlert` 가 플랫폼 관리자에게 **메일만**, 달·단계마다 1번. 단가·환율은 `config/plans.js MARGIN_POLICY` 한 곳(할인이 끝나는 날짜로 갈린다). 고객에게 알리거나 막지 않는다.
+- 회귀 `cd dev-backend && node scripts/check-margin-alert.js`(13) · `node scripts/check-project-plan-cue.js`(4 · 실제 AI 2번).

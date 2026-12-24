@@ -1316,6 +1316,7 @@
     },
     "cue": {
       "title": "Cue AI monthly limit reached",
+      "descNeeds": "This needs {{n}} Cue actions, but you have {{left}} left this month.",
       "desc": "You've used this month's Cue allowance.",
       "desc_native": "You've used this month's Cue allowance.",
       "addon": "Add 200 at a time — 200 Cue actions $5/month (billed monthly, cancel anytime)"

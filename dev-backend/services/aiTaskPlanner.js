@@ -548,6 +548,19 @@ function fitPlanToWindow(cands, startOffset, endOffset) {
   }
 }
 
+// 이 요청이 프로젝트 «전체 업무 일정» 모드(gpt-5.1 · Cue 8회)로 처리되는가 — **판정 한 곳**.
+//   사전 한도 검사(routes/tasks.js)와 실제 처리(planTasksFromPrompt)·기록이 같이 읽는다. 갈라지면 1회만 검사하고 8회를 깎는다.
+//   조건: 프로젝트 안 · 일반 모드(quick·routine 아님) · 나열 없음 · 한 줄 지명 아님 · 재생성(지시·직전 목록) 아님.
+function hasRevisionInput({ instruction = null, instructions = null, baseCandidates = null }) {
+  return (Array.isArray(instructions) && instructions.some((x) => String(x || '').trim()))
+    || !!(instruction && String(instruction).trim())
+    || (Array.isArray(baseCandidates) && baseCandidates.length > 0);
+}
+function usesProjectPlan({ inProject, mode = null, prompt, ...revision }) {
+  return !!inProject && !mode && countEnumeratedItems(prompt) < 2
+    && !hasRevisionInput(revision) && !isDirectAssignment(prompt);
+}
+
 async function planTasksFromPrompt({ prompt, businessId, projectContext, members = [], workstreams = [], targetDate = null, userDeadline = null, todayLocal, language = 'ko', mode = null, instruction = null, instructions = null, baseCandidates = null, strategy = null, existingRecurring = null, baseAreas = null, projectPlan = null }) {
   if (!prompt || !String(prompt).trim()) {
     return { candidates: [], reasoning: '', fallback: true, error: 'empty_prompt' };
@@ -557,13 +570,11 @@ async function planTasksFromPrompt({ prompt, businessId, projectContext, members
   const enumerated = isRoutine ? 0 : countEnumeratedItems(prompt);
   // 프로젝트 «전체 업무 일정» 모드 — 프로젝트 안 · 일반 모드(quick·routine 아님) · 나열 없음 · 재생성 지시·직전 목록 없음.
   //   재생성은 «직전 목록 고쳐 쓰기» 라 개수·단계 계약을 다시 걸면 «둘을 합쳐줘» 같은 지시와 싸운다 — 걸지 않는다.
-  const hasRevision = (Array.isArray(instructions) && instructions.some((x) => String(x || '').trim()))
-    || !!(instruction && String(instruction).trim())
-    || (Array.isArray(baseCandidates) && baseCandidates.length > 0);
+  const hasRevision = hasRevisionInput({ instruction, instructions, baseCandidates });
   // D1 — 한 줄 + @담당 1명은 quick 처럼(1건). isRoutine·리미터 등 그 밖의 mode 판정은 그대로 둔다.
   const direct = !mode && enumerated < 2 && !hasRevision && isDirectAssignment(prompt);
   const effMode = direct ? 'quick' : mode;
-  const planCtx = (projectPlan && !effMode && enumerated < 2 && !hasRevision)
+  const planCtx = usesProjectPlan({ inProject: !!projectPlan, mode, prompt, instruction, instructions, baseCandidates })
     // 이미 일정이 있는 프로젝트(업무 10건 이상)는 «빠진 것만 채우기» — 최소 개수를 걸면 채우려고 군더더기 업무를 지어낸다(실측).
     ? { ...projectPlan, workstreams, gapFill: (projectPlan.existingTitles || []).length >= PROJECT_GAPFILL_AT } : null;
   let systemPrompt = buildSystemPrompt(language, members, projectContext, targetDate, todayLocal, effMode, workstreams,
@@ -1083,7 +1094,7 @@ async function planTasksFromPrompt({ prompt, businessId, projectContext, members
       // #354 — 루틴 설계는 별도 액션으로 센다. 같은 'ai_task_create' 로 합치면 사용량 화면에서
       //   "출력이 6배인 호출" 이 일반 분해와 구별되지 않아, 비용이 어디서 나는지 못 읽는다.
       await recordUsage(businessId,
-        isRoutine ? 'ai_routine_plan' : 'ai_task_create',
+        isRoutine ? 'ai_routine_plan' : (planCtx ? 'project_plan' : 'ai_task_create'),   // project_plan = Cue 8회(config/plans CUE_ACTION_WEIGHTS)
         modelFor(planPurpose),   // 실제로 부른 모델 단가로 센다(프로젝트 일정 모드는 gpt-5.1)
         result.input_tokens, result.output_tokens);
     } catch (e) { console.warn('[aiTaskPlanner] recordUsage failed', e.message); }
@@ -1124,4 +1135,4 @@ async function planTasksFromPrompt({ prompt, businessId, projectContext, members
 }
 
 module.exports = {
-  MAX_CONFIRM_CANDIDATES, countEnumeratedItems, isDirectAssignment, planTasksFromPrompt, detectVague, matchMemberByHint, matchMemberByName, salvageTruncatedTasks };
+  MAX_CONFIRM_CANDIDATES, countEnumeratedItems, isDirectAssignment, usesProjectPlan, planTasksFromPrompt, detectVague, matchMemberByHint, matchMemberByName, salvageTruncatedTasks };

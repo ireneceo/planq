@@ -1314,6 +1314,7 @@
     "contextWorkspace": "워크스페이스 멤버 정보가 자동 주입돼요.",
     "promptLabel": "추가할 업무",
     "promptHint": "한 줄로 적으면 단계로 나눠 주고, 번호나 줄바꿈으로 여러 개 적으면 적은 그대로 하나씩 추가해요.",
+    "projectPlanCost": "한 줄로 적으면 프로젝트 전체 일정을 짜고 Cue 8회를 써요. 목록으로 적으면 1회예요.",
     "placeholder": "예: WordPress 블로그 한 달 안에 런칭 — 디자인부터 SEO 까지\n또는 목록으로:\n1. 견적서 발송\n2. 회의록 정리",
     "submitHint": "AI 로 만들기",
     "loadingTitle": "AI 가 업무를 분해하고 있어요",
