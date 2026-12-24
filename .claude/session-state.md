@@ -6,9 +6,9 @@
 - 무엇: `AdminSubscriptionsPage.tsx` load 에 결제 이력과 같은 loadSeq(늦게 온 응답 버림)를 넣음. 실브라우저 확인(개발서버 · admin@test.planq.kr · 읽기만, 컴퓨터·휴대폰 각 8번 + 탭 전환·검색) 명령이 허락 창에서 멈춰 실행 안 함.
 - 답이 «예» 면: 그 확인을 돌려 섞임 0 이면 ✅. «아니오» 면: 묶음 검증에서 볼 것으로 넘김.
 
-### 워크스페이스를 기기마다 따로 기억 (방 467165cd · 2026-12-24 · [Opus]) — 답 받음 «권고대로» · 구현·자체 검증 끝 · Fable 완료 검증 받는 중
-- 설계 `docs/WORKSPACE_PER_DEVICE_DESIGN.md`(Fable DESIGN-READY) · D86 이 09-11 Q4 «모든 기기 같이» 를 바꿈.
-- 자체 검증: check-device-workspace 28/28 · wsdevice·wssync·wstab·wslastpath·mailpin·desktopws·invite·detailopen·tenant 실패 0 · 가드 rc 0 · health 110/110 · 빌드 error TS 0.
+- ✅ [Opus] 워크스페이스를 기기마다 따로 기억 (방 467165cd · 2026-12-24 · 5d101de18) · [검증함] Fable PASS(이 커밋 하나만 — 게이트 마커는 안 씀, 다른 방 커밋이 섞여 있어서) · 운영 반영: 다음 배포 때
+  설계 `docs/WORKSPACE_PER_DEVICE_DESIGN.md` · D86 이 09-11 Q4 «모든 기기 같이» 를 바꿈 · check-device-workspace 28/28 · wsdevice·wssync·wstab·wslastpath·mailpin·desktopws·invite·detailopen·tenant 0 · 가드 rc 0 · health 110/110
+  밤 검사 `logs/sweep/2026-12-23` 의 wstab 실패 8 은 Fable 검증과 같은 계정이 겹친 것(단독 0). 배포 뒤 운영 로그 `[wsctx] no scope` 한 번 볼 것. 하지 않은 것: 전체 야간 묶음 · 실기기.
 
 ### 끝남: 세팅 초안 남은 화면 3개 (방 467165cd · 2026-12-24 · [Opus])
 - 3장 메일(`SetupMailStep`·서버 `services/setupMailHint.js`·GET setup/mail-hint) · 대시보드 «준비 끝» 띠(`SetupDoneBand`) · «나중에» 뒤 체크리스트 줄(onboarding `setup_draft`, 대표만).
