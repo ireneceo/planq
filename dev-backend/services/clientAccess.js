@@ -11,6 +11,7 @@
 //   user_id 와 어긋나는 순간이 반드시 온다.
 // ★ 프론트는 이 값만 표시한다. 화면이 user_id 를 보고 스스로 판정하면 술어가 두 벌이 된다
 //   (memory feedback_predicate_must_match_both_sides).
+// cronalive-exempt: 대상을 고르는 크론이 아니라 «이 사람이 볼 수 있나» 권한 판정이다 — 지운 워크스페이스는 부르는 쪽 문(HTTP·소켓)이 막는다
 const { Op } = require('sequelize');
 
 function accessKindOf(client) {
@@ -167,6 +168,56 @@ async function projectsByClient(businessId, clients) {
 }
 
 /**
+ * «지금 살아 있는» 프로젝트 고객 연결 — 고객 계정에게 프로젝트를 여는 판정 **한 벌**(2026-12-24 Irene «권고대로» · D97: 보관하면 접근도 끊긴다).
+ *   연결 행은 보관해도 남긴다(되살리면 그대로 돌아온다). 대신 여기서 뺀다:
+ *     ① 그 줄이 가리키는 고객(client_id)이 보관됨 — 같은 회사의 다른 담당자 계정도 닫힌다
+ *     ② 그 사람의 고객 행이 이 워크스페이스에 있는데 **전부** 보관됨(client_id 없이 계정으로만 붙은 옛 줄)
+ *   ★ 고객에게 프로젝트를 열거나 보내는 자리에서 project_clients.contact_user_id 를 직접 읽지 않는다 — 여기를 부른다.
+ * @param {{userId?:number, projectId?:number, businessId?:number}} q
+ * @returns {Promise<Array<{id,project_id,client_id,contact_user_id,contact_name,contact_email}>>}
+ */
+async function liveProjectLinks({ userId, projectId, businessId } = {}) {
+  if (!userId && !projectId) return [];
+  const { ProjectClient, Project, Client } = require('../models');
+  const rows = await ProjectClient.findAll({
+    where: { contact_user_id: userId || { [Op.ne]: null }, ...(projectId ? { project_id: projectId } : {}) },
+    include: [{ model: Project, attributes: ['id', 'business_id'], where: businessId ? { business_id: businessId } : {}, required: true }],
+    attributes: ['id', 'project_id', 'client_id', 'contact_user_id', 'contact_name', 'contact_email'],
+  });
+  if (!rows.length) return [];
+  const uids = [...new Set(rows.map((r) => r.contact_user_id))];
+  const cids = [...new Set(rows.map((r) => r.client_id).filter(Boolean))];
+  const clients = await Client.findAll({
+    where: { [Op.or]: [
+      { user_id: { [Op.in]: uids }, business_id: { [Op.in]: [...new Set(rows.map((r) => r.Project.business_id))] } },
+      ...(cids.length ? [{ id: { [Op.in]: cids } }] : []),
+    ] },
+    attributes: ['id', 'user_id', 'business_id', 'status'], raw: true,
+  });
+  const archivedIds = new Set(clients.filter((c) => c.status === 'archived').map((c) => Number(c.id)));
+  return rows.filter((r) => {
+    if (r.client_id && archivedIds.has(Number(r.client_id))) return false;
+    const own = clients.filter((c) => Number(c.user_id) === Number(r.contact_user_id) && Number(c.business_id) === Number(r.Project.business_id));
+    return !own.length || own.some((c) => c.status !== 'archived');
+  });
+}
+
+/** 이 사람들 중 «보관된 고객» 인 사람 — 고객 행이 전부 보관이고 활성 멤버가 아니다(멤버가 된 고객도 행은 보관이라 멤버를 뺀다). */
+async function archivedClientUserIds(businessId, userIds) {
+  const ids = [...new Set((userIds || []).map(Number).filter(Boolean))];
+  if (!businessId || !ids.length) return new Set();
+  const { Client, BusinessMember } = require('../models');
+  const rows = await Client.findAll({ where: { business_id: businessId, user_id: { [Op.in]: ids } }, attributes: ['user_id', 'status'], raw: true });
+  const alive = new Set(rows.filter((r) => r.status !== 'archived').map((r) => Number(r.user_id)));
+  const out = new Set(rows.map((r) => Number(r.user_id)).filter((u) => !alive.has(u)));
+  if (out.size) {
+    const mem = await BusinessMember.findAll({ where: { business_id: businessId, user_id: { [Op.in]: [...out] }, removed_at: null }, attributes: ['user_id'], raw: true });
+    for (const m of mem) out.delete(Number(m.user_id));
+  }
+  return out;
+}
+
+/**
  * 고객 이름을 바꾸면 프로젝트 고객 행의 이름(project_clients.contact_name)도 따라간다 (운영 피드백 #470, 2026-10-29).
  *   그 칸은 고객을 프로젝트에 붙일 때 복사해 둔 이름이라, Q sale 에서 이름을 고쳐도 프로젝트 목록·상세·Q talk 이
  *   옛 이름을 그대로 보였다. 고객 행(display_name → company_name)이 정본 — client_id 로 붙은 같은 워크스페이스 행만 고친다.
@@ -188,5 +239,5 @@ async function syncProjectClientNames(client) {
 
 module.exports = {
   accessKindOf, accessWhere, withAccess, canInviteClient, projectInviteQuiet, emailEditable, reactivatedStatusOf,
-  projectLinkWhere, projectsByClient, syncProjectClientNames,
+  projectLinkWhere, projectsByClient, liveProjectLinks, archivedClientUserIds, syncProjectClientNames,
 };

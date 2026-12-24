@@ -99,7 +99,7 @@ export default function ClientStatusBanner({ businessId, client, canManage, onIn
       <Banner $tone="muted" data-testid="client-archived-banner">
         <BannerText $tone="muted">
           <strong>{t('archivedBanner.title', { defaultValue: '보관된 고객' }) as string}</strong>
-          <span>{t('archivedBanner.desc', { defaultValue: '목록 기본 보기에서 빠져 있습니다. 기록과 연결은 그대로입니다.' }) as string}</span>
+          <span>{t('archivedBanner.desc', { defaultValue: '목록 기본 보기에서 빠져 있습니다. 이 고객은 프로젝트와 대화를 볼 수 없습니다. 기록과 연결은 남아 있어 되살리면 다시 보입니다.' }) as string}</span>
         </BannerText>
         {canManage && onRestore && (
           <BannerBtn type="button" data-testid="client-restore" onClick={onRestore}>

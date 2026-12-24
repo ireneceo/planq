@@ -219,7 +219,8 @@ async function archiveClient(actor, businessId, clientId, want, opts = {}) {
     targetType: 'client', targetId: client.id,
     oldValue: before, newValue: { status: target, ...(opts.via ? { via: opts.via } : {}) },
   });
-  await syncClientSockets(actor, businessId, client.user_id);
+  const links = await require('../../models').ProjectClient.findAll({ where: { client_id: client.id }, attributes: ['contact_user_id'], raw: true });
+  await syncClientSockets(actor, businessId, client.user_id, links.map((l) => l.contact_user_id));
   emitClient(actor, businessId, client.id, 'client:updated');
   return { ok: true, client, changed: true, target };
 }
@@ -266,7 +267,7 @@ async function eraseClient(actor, businessId, clientId, opts = {}) {
       const snapshot = stripClientSecrets(client.toJSON());
       delete snapshot.user;
       await client.destroy({ transaction });
-      return { ok: true, id: client.id, removed_project_links: pcRows.length, snapshot, email, display_name: client.display_name };
+      return { ok: true, id: client.id, removed_project_links: pcRows.length, contact_user_ids: pcRows.map((pc) => pc.contact_user_id), snapshot, email, display_name: client.display_name };
     });
   } catch (e) {
     if (e && /foreign key constraint/i.test(String(e.message))) return { ok: false, code: 'client_has_billing_or_links', http: 409 };
@@ -283,7 +284,7 @@ async function eraseClient(actor, businessId, clientId, opts = {}) {
     oldValue: { display_name: result.display_name, email: result.email, removed_project_links: result.removed_project_links, snapshot: result.snapshot },
     newValue: opts.via ? { via: opts.via } : null,
   });
-  await syncClientSockets(actor, businessId, result.snapshot.user_id);
+  await syncClientSockets(actor, businessId, result.snapshot.user_id, result.contact_user_ids);
   emitClient(actor, businessId, result.id, 'client:deleted');
   return result;
 }
@@ -291,8 +292,9 @@ async function eraseClient(actor, businessId, clientId, opts = {}) {
 const ioOf = (actor) => actor?.req?.app?.get?.('io') || global.__planqIo || null;
 
 /** 보관·해제·삭제 뒤 — 그 고객의 열린 화면을 지금 볼 수 있는 방에만 남긴다(해제면 신청해 둔 방에 다시 들인다). 계정 없는 고객은 할 일 없음. */
-async function syncClientSockets(actor, businessId, userId) {
-  if (userId) await require('../socketRevoke').syncRoomsToRole(ioOf(actor), userId, businessId);
+//   contactIds — 이 고객 이름으로 프로젝트에 붙은 다른 담당자 계정(같이 닫히고 같이 열린다 · clientAccess.liveProjectLinks ①)
+async function syncClientSockets(actor, businessId, userId, contactIds = []) {
+  for (const uid of new Set([userId, ...contactIds].map(Number).filter(Boolean))) await require('../socketRevoke').syncRoomsToRole(ioOf(actor), uid, businessId);
 }
 
 /** 신호만(id·business_id) — 받는 화면은 다시 읽는다. req 가 있으면 그 io, 없으면 전역. */

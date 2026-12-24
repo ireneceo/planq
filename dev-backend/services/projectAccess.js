@@ -10,7 +10,7 @@
 //   role — 'owner' | 'admin' | 'member' | 'client'
 //   ★ 'client'(프로젝트 참여 고객)는 **읽기만** 하는 자리다. 쓰기 라우트는 반드시
 //     `if (role === 'client') return 403` 을 따로 건다 — 이 함수는 "들어올 수 있는가" 만 답한다.
-const { Project, BusinessMember, ProjectClient } = require('../models');
+const { Project, BusinessMember } = require('../models');
 
 // ★ 해제된 멤버십(removed_at)은 멤버가 아니다 — getUserScope 와 같은 조건(2026-10-16).
 async function requireBusinessMember(userId, businessId) {
@@ -33,9 +33,8 @@ async function loadProjectOrForbidden(projectId, userId) {
     return { project, role: bm.role };
   }
   // 또는 프로젝트 참여 고객
-  const pc = await ProjectClient.findOne({
-    where: { project_id: project.id, contact_user_id: userId },
-  });
+  //   보관된 고객은 연결 줄이 남아 있어도 닫힌다(2026-12-24 D97 — services/clientAccess.liveProjectLinks 한 벌)
+  const [pc] = await require('./clientAccess').liveProjectLinks({ userId, projectId: project.id });
   if (pc) return { project, role: 'client' };
   return { error: { code: 403, message: 'not_project_member' } };
 }
@@ -55,11 +54,7 @@ async function visibleProjectWhere(userId, businessId, platformRole) {
     if (ps) where[Op.and] = [ps];
     return { where, isMember: true };
   }
-  const myClientRows = await ProjectClient.findAll({
-    where: { contact_user_id: userId },
-    attributes: ['project_id'],
-    include: [{ model: Project, attributes: ['id'], where: { business_id: businessId } }],
-  });
+  const myClientRows = await require('./clientAccess').liveProjectLinks({ userId, businessId });
   const ids = myClientRows.map((r) => r.project_id);
   if (!ids.length) return { where: null, isMember: false };
   where.id = { [Op.in]: ids };

@@ -303,6 +303,7 @@
     "errInvalidEmail": "Invalid email address",
     "inviteThisTitle": "Invite this client",
     "errAlreadyMember": "This email belongs to a member of this workspace — add them as a project member instead of a client.",
+    "errClientArchived": "This client is archived — restore them on the client screen first, then add them.",
     "errLinkProject": "The client was created but could not be added to the project. Add it again from \"Link existing client\".",
     "inviteConfirmTitle": "Send the invitation?",
     "inviteConfirmBody": "An invitation email will be sent to {{email}}. A sent email cannot be taken back.",
@@ -324,7 +325,7 @@
   },
   "archivedBanner": {
     "title": "Archived client",
-    "desc": "Hidden from the default list. Records and links stay as they are.",
+    "desc": "Hidden from the default list. This client can't see projects or chats. Records and links are kept, so restoring brings access back.",
     "restore": "Restore"
   },
   "contacts": {

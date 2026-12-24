@@ -303,6 +303,7 @@
     "errInvalidEmail": "이메일 형식이 맞지 않습니다",
     "inviteThisTitle": "이 고객 초대",
     "errAlreadyMember": "이 이메일은 이 워크스페이스 멤버입니다 — 고객으로 넣지 않고 프로젝트 멤버로 추가하세요.",
+    "errClientArchived": "보관된 고객입니다 — 먼저 고객 화면에서 되살린 뒤 추가하세요.",
     "errLinkProject": "고객은 만들었지만 프로젝트에 붙이지 못했습니다. «기존 고객 연결» 에서 다시 붙여 주세요.",
     "inviteConfirmTitle": "초대 메일을 보낼까요?",
     "inviteConfirmBody": "{{email}} 으로 초대 메일이 나갑니다. 보낸 메일은 되돌릴 수 없습니다.",
@@ -324,7 +325,7 @@
   },
   "archivedBanner": {
     "title": "보관된 고객",
-    "desc": "목록 기본 보기에서 빠져 있습니다. 기록과 연결은 그대로입니다.",
+    "desc": "목록 기본 보기에서 빠져 있습니다. 이 고객은 프로젝트와 대화를 볼 수 없습니다. 기록과 연결은 남아 있어 되살리면 다시 보입니다.",
     "restore": "되살리기"
   },
   "contacts": {

@@ -32,6 +32,8 @@ async function resolveInviteToken(token) {
       include: [{ model: Business, attributes: ['id', 'brand_name', 'name', 'deleted_at'] }],
     });
     if (project?.Business?.deleted_at) return null;
+    // 보관된 고객의 묵은 초대는 없는 것으로 — 수락이 status 를 active 로 돌려 스스로 접근을 되살린다(2026-12-24 D97)
+    if (pc.client_id && await Client.count({ where: { id: pc.client_id, status: 'archived' } })) return null;
     return {
       type: 'project_client',
       record: pc,
@@ -51,7 +53,7 @@ async function resolveInviteToken(token) {
   // 2) 워크스페이스 고객 초대
   const client = await Client.findOne({ where: { invite_token: token } });
   if (client) {
-    if (!(await isBizAlive(client.business_id))) return null;
+    if (!(await isBizAlive(client.business_id)) || client.status === 'archived') return null;   // 보관된 고객 — 위와 같음
     const biz = await Business.findByPk(client.business_id, { attributes: ['id', 'brand_name', 'name'] });
     return {
       type: 'workspace_client',
@@ -246,6 +248,11 @@ async function acceptInviteInner(user, resolved, opts = {}) {
       if (await require('./clientToMember').isActiveWorkspaceMember(wsId, user.id, { transaction: t })) {
         await t.rollback();
         throw new InviteError('already_member', 409);
+      }
+      // 고객 줄 없이 이메일로만 온 초대라도, 이 계정이 여기서 보관된 고객이면 수락으로 되살아나지 않는다(D97)
+      if (resolved.type === 'project_client' && !resolved.record.client_id && (await require('./clientAccess').archivedClientUserIds(wsId, [user.id])).size) {
+        await t.rollback();
+        throw new InviteError('invalid_or_expired_invite', 410);
       }
       // 고객 한도 — 입장하는 순간에 센다. 막히면 롤백하고 토큰은 그대로 둔다(자리가 나면 같은 링크로 입장).
       try { await assertClientSeat(wsId, user.id, t, resolved.type === 'project_client' ? resolved.record.client_id : resolved.record.id); }

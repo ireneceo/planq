@@ -3316,6 +3316,7 @@ router.post('/:id/clients', authenticateToken, ...require('../middleware/costGua
       if (!clientRow) {
         clientRow = await ClientM.findOne({ where: { business_id: project.business_id, invite_email: emailTrim } });
       }
+      if (clientRow?.status === 'archived') return errorResponse(res, 'client_archived', 409, 'client_archived');   // 붙여도 안 열린다 — 되살리기부터(위 client_id 갈래와 같음)
       if (!clientRow) {
         clientRow = await ClientM.create({
           business_id: project.business_id,
@@ -3713,7 +3714,7 @@ function isInviteExpired(invitedAt) {
 router.get('/invite/:token', async (req, res, next) => {
   try {
     const pc = await ProjectClient.findOne({ where: { invite_token: req.params.token } });
-    if (!pc) return errorResponse(res, 'invalid_or_expired_invite', 404);
+    if (!pc || !(await require('../services/invites').resolveInviteToken(req.params.token))) return errorResponse(res, 'invalid_or_expired_invite', 404);   // 보관된 고객의 묵은 초대 포함
     if (isInviteExpired(pc.invited_at) && !pc.contact_user_id) {
       return errorResponse(res, 'invalid_or_expired_invite', 410);
     }
@@ -3741,7 +3742,7 @@ router.get('/invite/:token', async (req, res, next) => {
 router.post('/invite/:token/accept', authenticateToken, async (req, res, next) => {
   try {
     const pc = await ProjectClient.findOne({ where: { invite_token: req.params.token } });
-    if (!pc) return errorResponse(res, 'invalid_or_expired_invite', 404);
+    if (!pc || !(await require('../services/invites').resolveInviteToken(req.params.token))) return errorResponse(res, 'invalid_or_expired_invite', 404);   // 보관된 고객의 묵은 초대 포함
     if (pc.contact_user_id) return errorResponse(res, 'already_accepted', 400);
     if (isInviteExpired(pc.invited_at)) return errorResponse(res, 'invalid_or_expired_invite', 410);
 

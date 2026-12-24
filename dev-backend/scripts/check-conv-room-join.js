@@ -122,7 +122,7 @@ async function liveClients() {
   const [owner, mem] = [await who('owner'), await who('member1')];
   const req = (u, method, path, body) => fetch(`${BASE}${path}`, { method, headers: { Authorization: `Bearer ${u.token}`, 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
   const call = async (method, path, body, u = owner) => { const r = await req(u, method, path, body); if (!r.ok) throw new Error(`${method} ${path} → ${r.status} ${await r.text()}`); return r.json(); };
-  const users = []; const clients = []; const convs = []; const socks = []; let proj;
+  const users = []; const clients = []; const convs = []; const socks = []; const tasks = []; let proj;
   try {
     proj = await Project.create({ business_id: BIZ, name: '[시험] 고객 회수', owner_user_id: owner.id, visibility: 'members', kind: 'client' });
     await ProjectMember.create({ project_id: proj.id, user_id: mem.id });
@@ -201,13 +201,43 @@ async function liveClients() {
     ok('연결 끊어 사적 방이 됨 → 참여 안 한 대표는 빠진다(직원 방까지) · 신호도 안 간다', left.length === 0 && await gone(so, priv) && !so.got.includes(priv) && await http(owner, priv) === 403, `방 ${left.length} · HTTP ${await http(owner, priv)}`);
     ok('  참여자는 그대로', await has(sm, priv));
     ok('  대조군 — 끊어도 고객 방이면 대표·고객 그대로', await has(so, cust) && await has(sz, cust) && await http(owner, cust) === 200, `HTTP ${await http(owner, cust)}`);
-    // 보관했어도 프로젝트 연결이 남은 고객 — 화면(HTTP)이 여는 만큼만 실시간도 남는다(둘이 갈라지지 않는다)
+    // 프로젝트 연결이 남은 고객 보관(2026-12-24 D97) — 접근이 함께 끊기고, 연결 줄은 남아 되살리면 돌아온다
+    const w = await person('같은 회사 담당자'); await Client.destroy({ where: { id: w.client } });   // 자기 고객 행 없이 z 회사 이름으로만 붙은 사람
+    await ProjectClient.create({ project_id: proj.id, client_id: z.client, contact_user_id: w.id, contact_name: '[시험]' }); await cp.joinParticipant(rb, w.id, 'client');
+    const x = await person('자기 고객 행이 살아 있는 담당자');   // Fable 차단 2 — 방은 닫히는데 그 방의 업무가 열려 있던 사람
+    await ProjectClient.create({ project_id: proj.id, client_id: z.client, contact_user_id: x.id, contact_name: '[시험]' }); await cp.joinParticipant(rb, x.id, 'client');
+    const { Task } = require('../models');
+    const mkTask = async (extra) => { const t = await Task.create({ business_id: BIZ, title: '[시험] 보관 업무', created_by: owner.id, assignee_id: owner.id, status: 'not_started', vlevel: 'L2', security_level: 'general', ...extra }); tasks.push(t.id); return t.id; };
+    const [tRoom, tName] = [await mkTask({ project_id: proj.id, conversation_id: rb }), await mkTask({ project_id: proj.id, request_by_user_id: w.id })];
+    const keep = await person('남는 고객'); await link(keep); await cp.joinParticipant(rb, keep.id, 'client');
+    const [sw, sk, sx] = [await open(w), await open(keep), await open(x)];
+    const sees = async (u, id) => (await req(u, 'GET', `/api/tasks/${id}/detail`)).status === 200;
+    const listsTask = async (u, id) => { const r = await req(u, 'GET', `/api/tasks/by-business/${BIZ}`); return r.ok && JSON.stringify(await r.json()).includes(`"id":${id},`); };
+    // 업무 제목을 고쳐 누구에게 행이 가는지 — [방에 걸린 업무, 이름 박힌 업무]
+    for (const s of [sz, sw, sk, sx]) { s.tasks = []; s.on('task:updated', (m) => { if (m.title) s.tasks.push(Number(m.id)); }); }
+    const poke = async (ss) => { for (const s of ss) s.tasks.length = 0; for (const id of [tRoom, tName]) await call('PUT', `/api/tasks/by-business/${BIZ}/${id}`, { title: `[시험] 보관 업무 ${Date.now()}` }); await sleep(1500); return ss.map((s) => [tRoom, tName].filter((id) => s.tasks.includes(id)).length); };
+    for (const s of [sw, sk, sx]) { s.emit('join:conversation', rb); s.emit('join:project', proj.id); }
+    const proj200 = async (u) => (await req(u, 'GET', `/api/projects/${proj.id}`)).status;
+    const nProj = async (u) => { const r = await req(u, 'GET', `/api/projects?business_id=${BIZ}`); return r.ok ? ((await r.json()).data || []).length : 0; };
+    ok('④ 준비 — 보관할 고객·같은 회사 담당자·남는 고객이 보고 있다', await has(sz, rb) && await has(sw, rb) && await inRoom(sw, pc) && await has(sk, rb) && await proj200(z) === 200 && await proj200(w) === 200 && await nProj(z) === 1);
     await call('POST', `/api/clients/${BIZ}/${z.client}/archive`, { status: 'archived' });
     const [hz, rz, pz] = [await http(z, rb), await has(sz, rb), await inRoom(sz, pc)];
-    ok('프로젝트 연결이 남은 고객 보관 → 실시간 = HTTP', hz === 200 && rz && pz, `HTTP ${hz} · 대화방 ${rz} · 프로젝트 방 ${pz}`);
+    ok('프로젝트 연결이 남은 고객 보관 → 대화·프로젝트 HTTP 403 · 목록 0 · 실시간 0', hz === 403 && !rz && !pz && await proj200(z) === 403 && await nProj(z) === 0 && await deaf(so, sz, rb, sk), `글 ${hz} · 대화방 ${rz} · 프로젝트 방 ${pz} · 프로젝트 ${await proj200(z)}`);
+    ok('  같은 회사 담당자도 함께 닫힌다', await gone(sw, rb) && await out(sw, pc) && await proj200(w) === 403 && await http(w, rb) === 403);
+    const after = await poke([sz, sw, sx, sk]);
+    ok('  업무 실시간도 안 간다(보관 고객·담당자 둘) · 대조군 남는 고객은 받는다', after[0] + after[1] + after[2] === 0 && after[3] > 0, after.join('·'));
+    ok('  닫힌 방·이름 박힌 업무도 못 연다(상세·목록) · 대조군', !(await sees(x, tRoom)) && !(await listsTask(x, tRoom)) && !(await sees(w, tName)) && !(await sees(z, tRoom)) && await sees(keep, tRoom) && await listsTask(keep, tRoom));
+    const zn = await open(z); zn.emit('join:project', proj.id); zn.emit('join:conversation', rb);
+    ok('  새로 연결해도 못 들어간다', await gone(zn, rb) && await out(zn, pc));
+    ok('  대조군 — 같은 프로젝트의 다른 고객은 그대로 · 연결 줄은 남아 있다', await has(sk, rb) && await inRoom(sk, pc) && await proj200(keep) === 200 && await ProjectClient.count({ where: { project_id: proj.id, client_id: z.client } }) === 3);
+    await call('POST', `/api/clients/${BIZ}/${z.client}/archive`, { status: 'active' });
+    const back = await poke([sw, sx]);
+    ok('  되살림 → 업무도 다시 열린다', back[0] > 0 && back[1] > 0 && await sees(x, tRoom) && await listsTask(x, tRoom) && await sees(w, tName), back.join('·'));
+    ok('  되살림 → 둘 다 다시 보인다(대화는 새로고침 없이)', await has(sz, rb) && await has(sw, rb) && await proj200(z) === 200 && await proj200(w) === 200 && await nProj(z) === 1);
   } catch (e) { ok('④ 실행', false, e.message); } finally {
     for (const s of socks) s.close();
     await sleep(500);
+    if (tasks.length) await require('../models').Task.destroy({ where: { id: tasks }, force: true });
     for (const id of convs) { await sequelize.query('DELETE FROM messages WHERE conversation_id = ?', { replacements: [id] }); await cp.removeRows({ conversation_id: id }); await Conversation.destroy({ where: { id } }); }
     if (proj) { await ProjectClient.destroy({ where: { project_id: proj.id } }); await ProjectMember.destroy({ where: { project_id: proj.id } }); await proj.destroy(); }
     if (clients.length) await Client.destroy({ where: { id: clients } });

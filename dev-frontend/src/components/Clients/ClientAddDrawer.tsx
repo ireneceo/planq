@@ -258,7 +258,7 @@ export default function ClientAddDrawer({ open, onClose, businessId, prefill, fr
         body: JSON.stringify({ name: name.trim(), email: email.trim(), company_name: company.trim() || null, kind, message: inviteMessage.trim() || undefined }),
       });
       const pj = await r.json().catch(() => null);
-      if (!r.ok || !pj?.success) throw new Error(pj?.message === 'already_member' ? t('addModal.errAlreadyMember') : (pj?.message || t('inviteModal.errFailed')));
+      if (!r.ok || !pj?.success) throw new Error(pj?.message === 'already_member' ? t('addModal.errAlreadyMember') : pj?.message === 'client_archived' ? t('addModal.errClientArchived') : (pj?.message || t('inviteModal.errFailed')));
       onClose();
       onDone?.((pj.data?.client_id as number | undefined) ?? null);
       return;

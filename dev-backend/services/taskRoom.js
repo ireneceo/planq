@@ -56,9 +56,7 @@ async function viewerIds(p, hidden = null) {
         }
         // 프로젝트 L2 는 «관계로 닿는» 범위다 — 그 프로젝트 고객도 본다(canAccessTask ③). 고객용 직렬화로 간다(아래).
         if (relationClientsOk) {
-          const { ProjectClient } = require('../models');
-          const pcs = await ProjectClient.findAll({ where: { project_id: p.project_id, contact_user_id: { [Op.ne]: null } }, attributes: ['contact_user_id'] });
-          for (const c of pcs) ids.add(Number(c.contact_user_id));
+          for (const c of await require('./clientAccess').liveProjectLinks({ projectId: p.project_id })) ids.add(Number(c.contact_user_id));
         }
       }
       if (p.conversation_id && relationClientsOk) {
@@ -68,12 +66,30 @@ async function viewerIds(p, hidden = null) {
           .map((c) => Number(c.user_id)).filter(Boolean);
         if (parts.length) {
           const mem = new Set((await BusinessMember.findAll({ where: { business_id: p.business_id, user_id: parts, removed_at: null }, attributes: ['user_id'] })).map((m) => Number(m.user_id)));
-          for (const u of parts) if (!mem.has(u)) ids.add(u);
+          const as = require('../middleware/access_scope');
+          const conv = await require('../models').Conversation.findByPk(p.conversation_id);
+          for (const u of parts) if (!mem.has(u) && !ids.has(u) && await as.canAccessConversation(u, conv)) ids.add(u);   // 지금 그 방을 볼 수 있는 고객만
         }
       }
     }
   }
-  return ids;
+  return stillInside(p.business_id, ids);
+}
+
+/** 지금 이 워크스페이스에 들어올 수 있는 사람만 — 이름이 박혀 있어도 보관된 고객·같은 회사 담당자·내보낸 멤버는 뺀다.
+ *   HTTP(canAccessTask)와 같은 판정 getUserScope 하나로(2026-12-24 D97 · Fable 차단 1). 활성 멤버는 묻지 않는다. */
+async function stillInside(businessId, ids) {
+  const out = new Set(ids);
+  if (!businessId || !out.size) return out;
+  const { BusinessMember } = require('../models');
+  const as = require('../middleware/access_scope');
+  const mem = new Set((await BusinessMember.findAll({ where: { business_id: businessId, user_id: [...out], removed_at: null }, attributes: ['user_id'] })).map((m) => Number(m.user_id)));
+  for (const u of [...out]) {
+    if (mem.has(u)) continue;
+    const scope = await as.getUserScope(u, businessId);
+    if (!scope.isClient && !as.isMemberOrAbove(scope)) out.delete(u);
+  }
+  return out;
 }
 
 /**
@@ -97,7 +113,7 @@ async function emitTask(io, event, payload, opts = {}) {
   const as = require('../middleware/access_scope');
   const levelClosed = event !== 'task:deleted' && carriesContent && payload.security_level !== undefined && !as.clientLevelOpen(payload);
   if (!restricted && levelClosed) {
-    const named = [...(await as.namedTaskUserIds(payload))];
+    const named = [...(await stillInside(bizId, await as.namedTaskUserIds(payload)))];
     const { BusinessMember } = require('../models');
     const staff = named.length ? new Set((await BusinessMember.findAll({
       where: { business_id: bizId, user_id: named, removed_at: null, role: { [Op.notIn]: ['client'] } }, attributes: ['user_id'],

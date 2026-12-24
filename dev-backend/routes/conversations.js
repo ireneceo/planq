@@ -850,8 +850,7 @@ router.post('/:businessId/:id/participants', authenticateToken, checkBusinessAcc
     const isWorkspaceMember = await BusinessMember.findOne({ where: { user_id, business_id: businessId } });
     let allowed = !!isWorkspaceMember;
     if (!allowed && conv.project_id) {
-      const { ProjectClient } = require('../models');
-      const pc = await ProjectClient.findOne({ where: { project_id: conv.project_id, contact_user_id: user_id } });
+      const [pc] = await require('../services/clientAccess').liveProjectLinks({ projectId: conv.project_id, userId: Number(user_id) });   // 보관된 고객은 못 넣는다
       allowed = !!pc;
     }
     if (!allowed) return errorResponse(res, 'user_not_in_workspace', 403);
@@ -964,8 +963,10 @@ router.get('/:businessId/:id/participants', authenticateToken, attachWorkspaceSc
         where: { project_id: conv.project_id },
         attributes: ['contact_user_id', 'contact_name', 'contact_email'],
       });
+      const liveUids = new Set((await require('../services/clientAccess').liveProjectLinks({ projectId: conv.project_id })).map((r) => Number(r.contact_user_id)));
       for (const pc of pcs) {
         if (pc.contact_user_id) {
+          if (!liveUids.has(Number(pc.contact_user_id))) continue;   // 보관된 고객은 후보가 아니다
           if (!partUserIds.has(pc.contact_user_id)) {
             client_candidates.push({ user_id: pc.contact_user_id, name: pc.contact_name || '고객', email: pc.contact_email || '' });
           }

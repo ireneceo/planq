@@ -107,11 +107,8 @@ async function getUserScope(userId, businessId, platformRole) {
 
   // 3) ProjectClient (project_clients.contact_user_id = me) — 같은 워크스페이스 프로젝트만
   if (!bm) {
-    const pcRows = await ProjectClient.findAll({
-      where: { contact_user_id: userId },
-      include: [{ model: Project, attributes: ['id'], where: { business_id: businessId }, required: true }],
-      attributes: ['project_id'],
-    });
+    // 보관된 고객의 연결은 빼고(2026-12-24 D97) — 판정 한 벌 services/clientAccess.liveProjectLinks
+    const pcRows = await require('../services/clientAccess').liveProjectLinks({ userId, businessId });
     if (pcRows.length > 0) {
       scope.projectClientProjectIds = pcRows.map((r) => r.project_id);
       scope.isClient = true;
@@ -526,7 +523,8 @@ async function canAccessTask(userId, task, scope) {
       where: { conversation_id: task.conversation_id, user_id: uid },
       attributes: ['id'],
     });
-    if (part) return true;
+    // 참여자 행은 프로젝트에서 빼거나 고객을 보관해도 남는다 — 지금 그 방을 볼 수 있을 때만(2026-12-24 D97)
+    if (part && await canAccessConversation(uid, await Conversation.findByPk(task.conversation_id), scope)) return true;
   }
   if (task.project_id && scope.projectClientProjectIds.includes(task.project_id)) return true;
   return false;
@@ -573,7 +571,11 @@ async function taskListWhere(userId, businessId, scope) {
 
   // 고객 — 관계로 닿는 축은 taskRelationOpenWhere 를 같이 건다
   const partRows = await ConversationParticipant.findAll({ where: { user_id: uid }, attributes: ['conversation_id'] });
-  const convIds = partRows.map((r) => r.conversation_id);
+  // 참여자 행이 남았어도 지금 볼 수 있는 방만(canAccessTask ③ 과 같은 선 — 2026-12-24 D97)
+  const convWhere = partRows.length ? await conversationListWhere(uid, businessId, scope) : null;
+  const convIds = convWhere ? (await Conversation.findAll({
+    where: { [Op.and]: [convWhere, { id: { [Op.in]: partRows.map((r) => r.conversation_id) } }] }, attributes: ['id'], raw: true,
+  })).map((r) => r.id) : [];
   const rel = [];
   if (convIds.length > 0) rel.push({ conversation_id: { [Op.in]: convIds } });
   if (scope.projectClientProjectIds.length > 0) rel.push({ project_id: { [Op.in]: scope.projectClientProjectIds } });

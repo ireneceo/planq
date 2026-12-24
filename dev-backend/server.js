@@ -97,10 +97,7 @@ async function projectRoomRole(userId, projectId) {
     }
     return 'staff';
   }
-  const pc = await ProjectClient.findOne({
-    where: { project_id: projectId, contact_user_id: userId },
-    attributes: ['id'],
-  });
+  const [pc] = await require('./services/clientAccess').liveProjectLinks({ userId, projectId });   // 보관된 고객은 빠진다(HTTP 와 같은 판정)
   return pc ? 'client' : null;
 }
 

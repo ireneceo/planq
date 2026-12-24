@@ -194,9 +194,12 @@ router.get('/today-review', authenticateToken, async (req, res, next) => {
       const myConvIds = (await ConversationParticipant.findAll({
         where: { user_id: userId }, attributes: ['conversation_id'],
       })).map((p) => p.conversation_id);
-      const convIds = myConvIds.length
+      // 참여자 행은 프로젝트에서 빼거나 고객을 보관해도 남는다 — 지금 볼 수 있는 방만(채팅 목록과 같은 술어 · 2026-12-24 D97)
+      const { conversationListWhere } = require('../middleware/access_scope');
+      const seen = myConvIds.length ? (await Promise.all(bizIds.map((b) => conversationListWhere(userId, Number(b))))).filter(Boolean) : [];
+      const convIds = seen.length
         ? (await Conversation.findAll({
-          where: { id: { [Op.in]: myConvIds }, business_id: { [Op.in]: bizIds } }, attributes: ['id'],
+          where: { [Op.and]: [{ id: { [Op.in]: myConvIds }, business_id: { [Op.in]: bizIds } }, { [Op.or]: seen }] }, attributes: ['id'],
         })).map((c) => c.id)
         : [];
       if (convIds.length) {
