@@ -422,4 +422,10 @@ async function visibleInputs(page) {
   return out;
 }
 
-module.exports = { dismissBlockers, launch, login, snoozeAttendancePrompt, goto, gotoSPA, sleep, assertKeyboardSafe, assertRendered, visibleInputs, waitForInputs, BASE, CREDS, MOBILE_VP };
+// 이 브라우저(=기기)가 보는 워크스페이스를 바꾼다 (2026-12-24 기기별 워크스페이스).
+//   DB 의 active_business_id 만 바꾸면 **이미 한 번 뜬 브라우저는 따라오지 않는다** — 기기 값이 이긴다. 다음 이동부터 적용된다.
+async function setDeviceWorkspace(page, userId, businessId) {
+  await page.evaluate((k, v) => localStorage.setItem(k, String(v)), `pq_device_ws:${userId}`, businessId);
+}
+
+module.exports = { setDeviceWorkspace, dismissBlockers, launch, login, snoozeAttendancePrompt, goto, gotoSPA, sleep, assertKeyboardSafe, assertRendered, visibleInputs, waitForInputs, BASE, CREDS, MOBILE_VP };

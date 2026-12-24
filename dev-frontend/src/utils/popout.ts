@@ -178,3 +178,79 @@ export function switchPinnedWorkspace(businessId: number, opts?: { keepSearch?: 
     window.location.replace(`${PINNED_WS_PATH}?${sp.toString()}`);
   } catch { /* noop */ }
 }
+
+// ─── 기기별 워크스페이스 (2026-12-24 · Irene «권고대로» · docs/WORKSPACE_PER_DEVICE_DESIGN.md) ───
+//   이 기기(= 저장소 묶음: 브라우저 하나 · 데스크탑 앱 하나 · 폰 앱 하나)가 계정마다 마지막에 고른 워크스페이스.
+//   고정 창이 아닌 보통 창은 전부 이 값을 따른다. 우선순위: 메일 고정 → 탭 고정 → 기기 값 → 서버 정본(새 기기).
+//   · 고정(getPinKind·getPinnedWorkspace)과 섞지 않는다 — 고정은 «다른 창을 따라가지 않는 창», 기기 값은 «같은 기기 창이 다 같이 보는 곳».
+//   · 쓰는 곳: 무조건 쓰기는 사람이 고른 행동(전환·초대 수락·생성·시험 로그인)뿐. 서버 응답으로는 reconcileDeviceWorkspace 만
+//     («비었을 때 심기» · «물은 값이 거절됐을 때 교체»). 응답 값으로 무조건 쓰면 탭끼리 서로 덮어 핑퐁이 난다.
+//   · 저장소를 못 쓰면(사생활 모드 등) 읽기 null · 쓰기 무시 — 매 부팅이 서버 정본에서 시작한다.
+const DEVICE_WS_PREFIX = 'pq_device_ws:';
+const DEVICE_WS_MAX = 8;
+const posInt = (v: unknown): number | null => {
+  const n = Number(v);
+  return Number.isInteger(n) && n > 0 ? n : null;
+};
+
+export const deviceWorkspaceKey = (uid: number): string => `${DEVICE_WS_PREFIX}${uid}`;
+
+export function readDeviceWorkspace(uid: number | null | undefined): number | null {
+  if (!posInt(uid)) return null;
+  try { return posInt(localStorage.getItem(deviceWorkspaceKey(Number(uid)))); } catch { return null; }   // storage-ok: 열쇠에 계정 번호가 있다 · 로그인 전에도 읽는다
+}
+
+export function clearDeviceWorkspace(uid: number | null | undefined): void {
+  if (!posInt(uid)) return;
+  try { localStorage.removeItem(deviceWorkspaceKey(Number(uid))); } catch { /* noop */ }   // storage-ok: 열쇠에 계정 번호가 있다 · 로그인 전에도 읽는다
+}
+
+export function writeDeviceWorkspace(uid: number | null | undefined, ws: number | null | undefined): void {
+  if (!posInt(uid)) return;
+  const v = posInt(ws);
+  if (!v) { clearDeviceWorkspace(uid); return; }
+  if (readDeviceWorkspace(uid) === v) return;
+  try { localStorage.setItem(deviceWorkspaceKey(Number(uid)), String(v)); } catch { /* noop */ }   // storage-ok: 열쇠에 계정 번호가 있다 · 로그인 전에도 읽는다
+}
+
+/** refresh 본문에 싣는 지도 { "<계정id>": 워크스페이스 } — 부팅 순간엔 계정을 모르므로 서버가 자기 계정 값을 고른다. */
+export function readDeviceWorkspaceMap(): Record<string, number> {
+  const out: Record<string, number> = {};
+  try {
+    for (let i = 0; i < localStorage.length && Object.keys(out).length < DEVICE_WS_MAX; i += 1) {
+      const k = localStorage.key(i);
+      if (!k || !k.startsWith(DEVICE_WS_PREFIX)) continue;
+      const uid = posInt(k.slice(DEVICE_WS_PREFIX.length));
+      const ws = uid ? readDeviceWorkspace(uid) : null;
+      if (uid && ws) out[String(uid)] = ws;
+    }
+  } catch { /* noop */ }
+  return out;
+}
+
+export interface ViewScope { ws: number; kind: 'mail' | 'tab' | 'device' }
+
+/** 이 창이 서버에 물을 범위. 사칭 창은 기기 값을 읽지 않는다. 탭 고정이 기기 값과 같으면 고정할 까닭이 없어 푼다. */
+export function resolveViewScope(uid: number | null | undefined, impersonating: boolean): ViewScope | null {
+  const mail = getMailPinnedWorkspace();
+  if (mail) return { ws: mail, kind: 'mail' };
+  const dev = impersonating ? null : readDeviceWorkspace(uid);
+  let tab = getTabPinnedWorkspace();
+  if (tab && tab === dev) { clearTabPin(); tab = null; }
+  if (tab) return { ws: tab, kind: 'tab' };
+  return dev ? { ws: dev, kind: 'device' } : null;
+}
+
+/** 서버 답으로 기기 값을 맞춘다 — 위 머리말 규칙. 진행 중이던 옛 답이 방금 고른 새 값을 덮지 못한다(조건부). */
+export function reconcileDeviceWorkspace(
+  uid: number, view: ViewScope | null, data: { business_id?: unknown; canonical_business_id?: unknown },
+): void {
+  const cur = readDeviceWorkspace(uid);
+  if (view && view.kind !== 'device') {
+    if (cur == null) writeDeviceWorkspace(uid, posInt(data.canonical_business_id));
+    return;
+  }
+  const got = posInt(data.business_id);
+  if (cur == null) { writeDeviceWorkspace(uid, got); return; }
+  if (view && cur === view.ws && got !== view.ws) writeDeviceWorkspace(uid, got);
+}

@@ -55,7 +55,7 @@ C3 관찰(`middleware/workspaceContext.observe` — authed/header/no_header/stal
   `/auth/me` · `refresh` · `switch-workspace` · `workspaceContext`(C3) 가 **같은 함수**를 부른다.
 - **자가 치유**: me/refresh 에서 해석값 ≠ 컬럼이면 컬럼을 해석값으로 **멱등 UPDATE**. 그래야 컬럼이 정본일 수 있다(NULL 88명·해제 잔존).
 - 창의 `user.business_id` 는 **사본**. 사본 ≠ 정본이면 그 창은 틀린 상태다(C3·C4).
-- **다른 기기**: Q4 결론 — **모든 기기 같이**(Irene 2026-09-11).
+- **다른 기기**: ~~Q4 결론 — 모든 기기 같이(Irene 2026-09-11)~~ → **2026-12-24 바뀜: 기기마다 따로** — `docs/WORKSPACE_PER_DEVICE_DESIGN.md`.
 
 ### C2. 창은 자기가 믿는 워크스페이스를 요청에 싣는다
 - `apiFetch` **와 `apiUpload`(XHR)** 가 로그인 상태면 `X-Workspace-Id: <사본>`. apiFetch 는 모듈 함수라 사본을 `accessToken` 처럼 **모듈 변수로 미러**한다.
@@ -157,7 +157,7 @@ C2 이전에 지우면 깨지는 호출부: `CueActionCard.tsx:82` · `useCueCha
 | Q1 초대 | 전 워크스페이스 노출 유지(`wsscope-exempt`) — 워크스페이스 밖의 사용자 행동 |
 | Q2 포커스 | 사용자 전역 유지 · 위젯에 세션 워크스페이스 표시 · `focus/start` 멤버십 검증 추가 |
 | Q3 명시값≠헤더 | 목록·집계만 409 `workspace_mismatch`(재부팅 안 함) · 엔티티는 헤더 무시 |
-| **Q4 다른 기기** | ✅ **Irene 2026-09-11: 모든 기기 같이** — 사람당 워크스페이스 하나. 어느 기기에서 바꿔도 다른 기기 창이 따라온다(입력·녹음 중이면 보류 줄) |
+| **Q4 다른 기기** | 🔁 **2026-12-24 Irene «권고대로» 로 바뀜 → 기기마다 따로**(`docs/WORKSPACE_PER_DEVICE_DESIGN.md`). 옛 결정: Irene 2026-09-11 모든 기기 같이 — 사람당 워크스페이스 하나. 어느 기기에서 바꿔도 다른 기기 창이 따라온다(입력·녹음 중이면 보류 줄) |
 | Q5 보류 중 | 읽기만 멈춤, 쓰기는 계속 |
 | Q6 다른 워크스페이스 엔티티 | `useDetailResource`+`DetailFallback` 한 곳 · 자동 전환 금지 · 사람이 "전환해서 열기" |
 | **Q7 알림** | ✅ **Irene 2026-09-11: 현재 워크스페이스만** — 종 목록·안읽음 수·모두 읽음 = 현재 워크스페이스 + 플랫폼 공지(business_id NULL). ~~다른 워크스페이스는 전환기에 숫자~~ → **Irene 2026-09-11 추가 결정: "워크스페이스 선택하는 곳에는 알림숫자 필요없어" — 전환기 숫자(트리거·드롭다운) 제거** |

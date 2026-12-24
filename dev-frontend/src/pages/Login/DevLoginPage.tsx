@@ -10,6 +10,7 @@ import { useTranslation } from 'react-i18next';
 import styled from 'styled-components';
 import { useAuth } from '../../contexts/AuthContext';
 import { flushPendingSaves } from '../../services/pendingSaves';
+import { writeDeviceWorkspace } from '../../utils/popout';
 
 const DEV_HOSTS = ['dev.planq.kr', 'localhost', '127.0.0.1'];
 export const isDevLoginHost = () => DEV_HOSTS.includes(window.location.hostname);
@@ -52,6 +53,8 @@ async function run(isAuthenticated: boolean) {
       fail(String(j?.error || r.status));
       return;
     }
+    // 시험 로그인은 «이 워크스페이스로» 를 고른 것 — 기기가 기억한 옛 값보다 이긴다
+    if (j?.data?.user?.id) writeDeviceWorkspace(Number(j.data.user.id), Number(j.data.user.business_id) || null);
     // 데스크탑 탭 모드는 부팅 때 지난 탭을 되살린다 — 이 주소가 이기도록 딥링크로 넘긴다(App.tsx ModeGate)
     try { sessionStorage.setItem('planq_boot_deeplink', next); } catch { /* noop */ }
     window.location.replace(next);

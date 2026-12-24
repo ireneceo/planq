@@ -795,7 +795,7 @@
     "switch": "{{name}}(으)로 전환해서 열기"
   },
   "workspaceSync": {
-    "banner": "다른 창이나 기기에서 워크스페이스가 바뀌었어요",
+    "banner": "다른 창에서 워크스페이스가 바뀌었어요",
     "apply": "지금 전환",
     "bannerNamed": "다른 창에서 «{{name}}» 워크스페이스로 바뀌었어요",
     "applyNamed": "«{{name}}» 로 전환"

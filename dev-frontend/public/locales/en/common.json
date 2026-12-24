@@ -795,7 +795,7 @@
     "switch": "Switch to {{name}} and open"
   },
   "workspaceSync": {
-    "banner": "Your workspace was changed in another window or device",
+    "banner": "Your workspace was changed in another window",
     "apply": "Switch now",
     "bannerNamed": "Switched to “{{name}}” in another window",
     "applyNamed": "Switch to “{{name}}”"

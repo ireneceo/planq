@@ -9,6 +9,7 @@ import { startNextOf } from '../../utils/welcomeGate';
 import { useTranslation } from 'react-i18next';
 import { useLocation } from 'react-router-dom';
 import { useAuth, apiFetch } from '../../contexts/AuthContext';
+import { landOnWorkspace } from '../../services/workspaceSync';
 import TrialPlanPicker, { DEFAULT_TRIAL_PLAN, parseTrialPlan, type TrialPlanCode } from '../../components/Auth/TrialPlanPicker';
 import { formatDay } from '../../utils/dateFormat';
 import { onSocket } from '../../services/socket';
@@ -96,6 +97,7 @@ const WelcomePage: React.FC = () => {
       if (r.status === 410) { void loadInvites(); setRowState((s) => ({ ...s, [k]: {} })); return; }
       if (!r.ok || !j?.success) throw new Error('accept');
       const to = typeof j.data?.redirect === 'string' && j.data.redirect.startsWith('/') ? j.data.redirect : '/dashboard';
+      if (user) landOnWorkspace(user.id, j.data?.business_id);
       window.location.assign(to);
     } catch {
       setRowState((s) => ({ ...s, [k]: { err: t('invites.failed') as string } }));
@@ -222,6 +224,7 @@ const WelcomePage: React.FC = () => {
       clearReferralCode();
       // 첫 워크스페이스면 대시보드에서 시작 설문을 한 번 저절로 연다(SignupSurveyCard — 자격은 서버가 다시 본다)
       if (!hasWorkspace) { try { sessionStorage.setItem(SURVEY_AUTO_OPEN_KEY, '1'); } catch { /* 못 남기면 카드로만 */ } }
+      if (user) landOnWorkspace(user.id, j.data?.id);
       window.location.assign(startNext || '/dashboard');
     } catch {
       setCreateErr(t('create.failed') as string);

@@ -29,6 +29,7 @@ import type { TodoItem, TodoResponse } from '../../services/dashboard';
 import type { CalendarEvent } from '../../pages/QCalendar/types';
 import { updateEvent, deleteEvent, createMeetingRoom } from '../../services/calendar';
 import { useAuth, apiFetch } from '../../contexts/AuthContext';
+import { landOnWorkspace } from '../../services/workspaceSync';
 import { useVisibilityRefresh } from '../../hooks/useVisibilityRefresh';
 import { cacheKey, readCache, hasCache, writeCache } from '../../lib/pageCache';
 import { joinRoom, leaveRoom, onSocket, getSocket } from '../../services/socket';
@@ -289,6 +290,7 @@ const TodoPage: React.FC = () => {
       const j = await r.json().catch(() => ({}));
       if (r.ok && j?.success) {
         const to = typeof j.data?.redirect === 'string' && j.data.redirect.startsWith('/') ? j.data.redirect : '/dashboard';
+        if (user) landOnWorkspace(user.id, j.data?.business_id);
         window.location.assign(to);   // 새 워크스페이스 소속으로 앱을 다시 띄운다(시작하기 화면과 같은 동작)
         return;
       }

@@ -86,8 +86,10 @@ async function run() {
     const subP = new Promise((res) => A.browser.once('targetcreated', async (t) => res(await t.page())));
     await pop.evaluate(() => window.open('/inbox', 'pq-sub-test'));
     const sub = await subP; const slog = []; track(sub, slog); await sleep(5000);
-    const subView = slog.filter((x) => /view_ws/.test(x.u));
-    ok(subView.length === 0, `팝아웃이 연 /inbox 창은 고정 아님 (view_ws 요청 ${subView.length})`);
+    const subView = slog.filter((x) => /view_ws/.test(x.u) && !/view_scope=device/.test(x.u));   // 보통 창은 이제 기기 값으로 묻는다(고정 아님)
+    ok(subView.length === 0, `팝아웃이 연 /inbox 창은 고정 아님 (고정 범위 요청 ${subView.length})`);
+    const sub7 = slog.filter((x) => /view_ws=7(&|$)|\/api\/businesses\/7\//.test(x.u));
+    ok(slog.length > 0 && sub7.length === 0, `그 창은 고정된 ws7 이 아니라 이 기기의 워크스페이스로 부른다 (전체 ${slog.length} · ws7 ${sub7.length})`);
     await sub.close();
     await pop.screenshot({ path: (process.env.MAILPIN_SHOT || '/tmp') + '/pin-pop.png' });
     await pop.click('[data-testid="mail-popout-workspace"]'); await sleep(400);

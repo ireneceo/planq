@@ -8,7 +8,11 @@ import i18n from '../i18n';
 import { detectClientKind, isNativeApp } from '../services/native';
 import { setDatePrefs, type DateFormatPref, type TimeFormatPref, type WeekStartPref } from '../utils/dateFormat';
 import { clearPageCache } from '../lib/pageCache';
-import { getPinnedWorkspace, clearPinnedWorkspace, getPinKind, getTabPinnedWorkspace, clearTabPin } from '../utils/popout';
+import {
+  getPinnedWorkspace, clearPinnedWorkspace, getTabPinnedWorkspace, clearTabPin,
+  resolveViewScope, reconcileDeviceWorkspace, readDeviceWorkspace, writeDeviceWorkspace, clearDeviceWorkspace, readDeviceWorkspaceMap,
+  type ViewScope,
+} from '../utils/popout';
 import {
   purgeDraftsNotOwnedBy, purgeDraftsOf, setDraftOwner, sweepExpiredDrafts, setDraftsSuppressed, listLeaveBlockers,
   DRAFT_OWNER_KEY,
@@ -185,8 +189,9 @@ export function isImpersonatingNow(): boolean {
 //   맞추면 자식 화면의 첫 요청이 부모 effect 보다 먼저 나가 헤더 없이 간다(React effect 는 자식부터 돈다).
 let requestWorkspaceId: number | null = null;
 export const getRequestWorkspaceId = () => requestWorkspaceId;
-// 이 창이 고정 창(브라우저 탭 고정·메일 팝아웃)이고 서버가 그 범위를 확인해 줬다 — X-Workspace-Pinned: 1 을 같이 싣는다.
-//   출처는 서버가 준 view_pinned 하나(setUser 깔때기). 잘못 실려도 서버가 멤버십을 다시 보므로 새는 쪽이 아니라 닫힌 쪽이다.
+// 이 창의 워크스페이스를 «이 창은 여기» 라고 밝힌다 — X-Workspace-Pinned: 1 을 같이 싣는다(워크스페이스가 있으면 언제나).
+//   워크스페이스는 기기마다 따로다(docs/WORKSPACE_PER_DEVICE_DESIGN.md) — 서버 정본(마지막에 고른 곳)과 달라도 이 창 범위로 답해야 한다.
+//   서버가 요청마다 멤버십을 다시 보므로 잘못 실려도 새는 쪽이 아니라 닫힌 쪽이다.
 let requestWorkspacePinned = false;
 export const isRequestWorkspacePinned = () => requestWorkspacePinned;
 // 같은 출처로 가는 요청에만 싣는다 — 제3자 주소에 워크스페이스 번호를 흘리지 않는다.
@@ -258,7 +263,8 @@ export type RefreshFailReason = 'unauthorized' | 'network' | 'server' | 'ratelim
 // ok 일 때 서버가 같이 준 user 를 실어 보낸다 — 부팅 왕복을 줄이기 위한 통로.
 //   /api/auth/refresh 는 원래부터 user 를 함께 응답했는데 프론트가 token 만 쓰고 버려서
 //   부팅 때 /api/auth/me 를 한 번 더 불렀다. 한국↔독일 왕복이 통째로 하나 더 붙는 구간이었다.
-type RefreshResult = { ok: true; user?: unknown } | { ok: false; reason: RefreshFailReason; code?: string };
+//   deviceAsked — 이 요청에 실은 기기 값 지도. 받은 답이 «거절» 인지 «그 사이 다른 창이 바꾼 것» 인지 가른다.
+type RefreshResult = { ok: true; user?: unknown; deviceAsked?: Record<string, number> } | { ok: false; reason: RefreshFailReason; code?: string };
 
 const isTerminal = (r: RefreshResult) => !r.ok && r.reason === 'unauthorized';
 
@@ -302,6 +308,7 @@ const tryRefresh = (): Promise<RefreshResult> => {
   refreshInflight = (async (): Promise<RefreshResult> => {
     try {
       const clientKind = detectClientKind();
+      const deviceAsked = isImpersonatingNow() ? {} : readDeviceWorkspaceMap();
       // headers 와 body 양쪽에 client_kind 전달 — CORS 가 헤더 막을 경우 body 가 백업
       const res = await fetch('/api/auth/refresh', {
         method: 'POST',
@@ -312,6 +319,7 @@ const tryRefresh = (): Promise<RefreshResult> => {
         body: JSON.stringify({
           client_kind: clientKind,
           ...(getCurrentAccountId() && !isImpersonatingNow() ? { user_id: getCurrentAccountId() } : {}),
+          ...(Object.keys(deviceAsked).length ? { device_ws: deviceAsked } : {}),
         }),
       });
       if (res.status === 409) {
@@ -328,7 +336,7 @@ const tryRefresh = (): Promise<RefreshResult> => {
         if (data.success && data.data?.token) {
           setAccessToken(data.data.token);
           lastRefreshSuccessAt = new Date().toISOString();
-          return { ok: true, user: data.data.user };
+          return { ok: true, user: data.data.user, deviceAsked };
         }
         // 200 인데 형식이 어긋남 — 서버 이상으로 취급(세션 종결 사유 아님)
         return { ok: false, reason: 'server' };
@@ -709,8 +717,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   // 모든 user 갱신이 지나는 한 곳 — 요청 헤더 사본(requestWorkspaceId)을 **렌더보다 먼저** 맞춘다(위 C2 주석).
   const setUser = useCallback((next: User | null) => {
     requestWorkspaceId = next?.business_id ? Number(next.business_id) : null;
-    requestWorkspacePinned = !!next?.view_pinned && !!next?.business_id
-      && Number(next.business_id) !== Number(next.canonical_business_id || 0);
+    requestWorkspacePinned = !!next?.business_id;
     // 이 창의 계정 — refresh 가 «이 창은 누구» 를 실어 보내고(기기 계정이 바뀌었으면 409), 사람별 저장값 래퍼가 읽는다.
     setCurrentAccountId(next?.id ? Number(next.id) : null);
     // 날짜 형식도 같은 이유로 모듈 사본 — 포맷터는 훅 밖(유틸·서비스)에서도 불린다. 렌더보다 먼저.
@@ -718,31 +725,63 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     setUserState(next);
   }, []);
   const [isLoading, setIsLoading] = useState(true);
-  // /me 한 벌 — 고정 창(메일 팝아웃)이면 «이 창의 워크스페이스» 범위로 묻는다(utils/popout getPinnedWorkspace).
+  // /me 한 벌 — 고정 창(메일 팝아웃)이면 «이 창의 워크스페이스» 범위로, 보통 창이면 «이 기기의 워크스페이스» 로 묻는다(utils/popout resolveViewScope).
   //   서버가 403 view_ws_denied(멤버 해제·삭제·고객)면 고정을 풀고 정본으로 다시 묻는다 — 못 보는 워크스페이스를
   //   붙든 채 빈 화면·오류로 남지 않게. 실패·비정상 응답은 null(호출자 종전 동작).
   const fetchMe = async (): Promise<Record<string, unknown> | null> => (await fetchMeOnce()).data;
   // transient = 서버가 거절한 것이 아니라 잠깐 못 준 것(429·5xx) — 부팅(checkSession)만 이 값으로 다시 묻는다.
-  const fetchMeOnce = async (): Promise<{ data: Record<string, unknown> | null; transient: boolean }> => {
-    const pinned = getPinnedWorkspace();
-    // 브라우저 탭 고정은 고객 역할도 받는다(view_scope=tab — 전환과 같은 범위). 메일 팝아웃은 직원만(종전).
-    const scopeQ = pinned && getPinKind() === 'tab' ? '&view_scope=tab' : '';
-    let res = await apiFetch(pinned ? `/api/auth/me?view_ws=${pinned}${scopeQ}` : '/api/auth/me');
-    if (pinned && res.status === 403) {
+  //   uidHint — 부팅처럼 아직 setUser 전이라 이 창이 계정을 모를 때 넘긴다(기기 값은 계정마다 따로).
+  const fetchMeOnce = async (uidHint?: number | null, again = false): Promise<{ data: Record<string, unknown> | null; transient: boolean }> => {
+    const imp = isImpersonatingNow();
+    const uid = uidHint ?? getCurrentAccountId();
+    // 메일 팝아웃은 직원만(종전) · 탭 고정·기기 값은 고객 역할도 받는다(전환과 같은 범위)
+    const ask = (v: ViewScope | null) => apiFetch(v ? `/api/auth/me?view_ws=${v.ws}${v.kind === 'mail' ? '' : `&view_scope=${v.kind}`}` : '/api/auth/me');
+    let view = resolveViewScope(uid, imp);
+    let res = await ask(view);
+    // 거절(403 view_ws_denied) — 고정이면 풀고 기기 값으로, 기기 값이면(그 값을 모르는 옛 서버) 지우고 정본으로. 많아야 두 번.
+    for (let i = 0; i < 2 && view && res.status === 403; i += 1) {
       const j = await res.clone().json().catch(() => null);
-      if (j?.code === 'view_ws_denied') {
+      if (j?.code !== 'view_ws_denied') break;
+      if (view.kind === 'device') {
+        if (readDeviceWorkspace(uid) === view.ws) clearDeviceWorkspace(uid);
+        view = null;
+      } else {
         clearPinnedWorkspace();
-        res = await apiFetch('/api/auth/me');
+        view = resolveViewScope(uid, imp);
       }
+      res = await ask(view);
     }
     if (!res.ok) return { data: null, transient: res.status === 429 || res.status >= 500 };
     const result = await res.json().catch(() => null);
     const data = result?.success && result.data ? result.data as Record<string, unknown> : null;
-    // 탭 고정인데 그 워크스페이스가 곧 정본이면 고정할 까닭이 없다 — 풀고 보통 탭으로(응답은 같은 범위라 다시 묻지 않는다)
-    if (data && getTabPinnedWorkspace() && data.view_pinned && Number(data.business_id) === Number(data.canonical_business_id || 0)) {
+    if (!data || imp) return { data, transient: false };
+    const owner = Number(data.id);
+    if (view?.kind === 'device') {
+      // 옛 서버는 기기 범위를 고정 창으로 답한다 — 고정 창이 아니다(세팅 첫 화면·띠·스위처가 틀어지지 않게)
+      delete data.view_pinned; delete data.canonical_business_id;
+    }
+    // 계정을 모르고 물었는데 그 계정의 기기 값이 따로 있다 — 그 값으로 한 번만 다시
+    const dev = readDeviceWorkspace(owner);
+    if (!view && !again && dev && dev !== Number(data.business_id || 0)) return fetchMeOnce(owner, true);
+    reconcileDeviceWorkspace(owner, view, data);
+    // 기기 값이 없던 탭 고정이 곧 정본이면 고정할 까닭이 없다(기기 값이 있으면 resolveViewScope 가 같은 일을 한다)
+    if (dev == null && getTabPinnedWorkspace() && data.view_pinned && Number(data.business_id) === Number(data.canonical_business_id || 0)) {
       clearTabPin();
     }
     return { data, transient: false };
+  };
+  // 로그인·refresh 응답의 user(정본 범위일 수 있다)를 이 기기의 워크스페이스로 맞춘다. 규칙 하나: 기기 값이 있으면 언제나 그것.
+  //   asked — 그 응답을 받을 때 실어 보낸 지도. 물은 값 그대로인데 다른 곳으로 답했으면 «거절» 이라 기기 값을 고친다.
+  const sessionUserFrom = async (inline: Record<string, unknown>, asked?: Record<string, number>): Promise<Record<string, unknown>> => {
+    if (isImpersonatingNow()) return inline;
+    const uid = Number(inline.id);
+    const got = Number(inline.business_id || 0) || null;
+    const dev = readDeviceWorkspace(uid);
+    if (dev == null) { if (got) writeDeviceWorkspace(uid, got); return inline; }
+    if (dev === got) return inline;
+    if (inline.view_scope === 'device' && asked?.[String(uid)] === dev) { writeDeviceWorkspace(uid, got); return inline; }
+    const me = await fetchMeOnce(uid).catch(() => null);
+    return me?.data ?? inline;
   };
   const refreshTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -850,6 +889,8 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     //   느린 응답/컨텍스트 어긋남 시 로그인 게이트로 떨어짐. opener 의 in-memory 토큰을 즉시 상속해
     //   round-trip/플래시 제거. 같은 origin 만 접근 가능(cross-origin opener 는 throw → catch).
     (window as unknown as { __pqGetToken?: () => string | null }).__pqGetToken = getAccessToken;
+    //   계정 번호도 같이 — 새 창이 처음 묻는 /me 부터 이 기기의 워크스페이스로 묻게 한다(왕복 1회 절약).
+    (window as unknown as { __pqGetUid?: () => number | null }).__pqGetUid = getCurrentAccountId;
 
     const checkSession = async () => {
       try {
@@ -862,15 +903,16 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
 
         // #93-ⓐ 팝아웃: 부모 창의 in-memory access token 즉시 상속 시도 (refresh 라운드트립 회피)
         let seeded = false;
+        let openerUid: number | null = null;
         try {
-          const opener = window.opener as (Window & { __pqGetToken?: () => string | null }) | null;
+          const opener = window.opener as (Window & { __pqGetToken?: () => string | null; __pqGetUid?: () => number | null }) | null;
           const inherited = opener && typeof opener.__pqGetToken === 'function' ? opener.__pqGetToken() : null;
-          if (inherited) { setAccessToken(inherited); seeded = true; }
+          if (inherited) { setAccessToken(inherited); seeded = true; openerUid = opener?.__pqGetUid?.() ?? null; }
         } catch { /* cross-origin opener — 무시하고 일반 refresh 경로로 */ }
 
         if (seeded) {
           // 상속 토큰으로 즉시 검증 (만료면 apiFetch 가 401→refresh 자동 복구)
-          const meData = await fetchMe();
+          const meData = (await fetchMeOnce(openerUid)).data;
           if (meData) {
             setUser(normalizeUser(meData));
             scheduleRefresh();
@@ -900,13 +942,13 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
           const inline = refreshRes.user as Record<string, unknown> | undefined;
           // ★ 고정 창은 refresh 의 user(정본 범위)를 쓰지 않는다 — 자기 워크스페이스 범위로 다시 묻는다.
           if (inline && typeof inline === 'object' && inline.id && !getPinnedWorkspace()) {
-            setUser(normalizeUser(inline));
+            setUser(normalizeUser(await sessionUserFrom(inline, refreshRes.deviceAsked)));
             scheduleRefresh();
           } else {
             // ★ 여기도 «세션을 끝낼 수 있는 것은 401 뿐» — refresh 는 됐는데 이 한 번이 429·5xx·끊김이면
             //   로그인된 사람이 로그인 화면으로 갔다(2026-12-23 `?ws=` 링크 연속 열기로 재현). 위 refresh 와 같은 간격으로 다시 묻는다.
             //   끝내 안 되면 종전대로 — refresh 의 user(정본 범위)로 대신 열지 않는다(다른 워크스페이스가 섞인다).
-            const askMe = () => fetchMeOnce().catch(() => ({ data: null, transient: true }));
+            const askMe = () => fetchMeOnce(inline?.id ? Number(inline.id) : null).catch(() => ({ data: null, transient: true }));
             let me = await askMe();
             for (const wait of BOOT_REFRESH_RETRY_MS) {
               if (me.data || !me.transient) break;
@@ -987,7 +1029,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       const result = await res.json();
       if (result.success && result.data) {
         setAccessToken(result.data.token);
-        setUser(normalizeUser(result.data.user));
+        setUser(normalizeUser(getPinnedWorkspace() ? result.data.user : await sessionUserFrom(result.data.user)));
         scheduleRefresh();
         return true;
       }
@@ -1014,7 +1056,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     const result = await res.json().catch(() => null);
     if (!result?.success || !result.data) return false;
     setAccessToken(result.data.token);
-    setUser(normalizeUser(result.data.user));
+    setUser(normalizeUser(getPinnedWorkspace() ? result.data.user : await sessionUserFrom(result.data.user)));
     scheduleRefresh();
     return true;
   };
@@ -1044,7 +1086,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       const result = await res.json();
       if (result.success && result.data) {
         setAccessToken(result.data.token);
-        setUser(normalizeUser(result.data.user));
+        setUser(normalizeUser(getPinnedWorkspace() ? result.data.user : await sessionUserFrom(result.data.user)));
         scheduleRefresh();
         return true;
       }
@@ -1101,6 +1143,9 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       setDraftOwner('');
       clearPageCache();   // 다음 사용자에게 남의 목록이 한 프레임도 비치지 않게
       clearTabPin();      // 브라우저 탭 고정은 그 사람의 것 — 다음 계정이 물려받지 않게
+      // 이 기기가 기억한 워크스페이스 — 다음 로그인은 «마지막에 고른 곳» 에서 새로 시작한다
+      clearDeviceWorkspace(leavingUserId ? Number(leavingUserId) : null);
+      if (opts?.all) for (const id of knownDeviceAccountIds()) clearDeviceWorkspace(id);
       purgeRecentOf(leavingUserId);   // 사이드바 «최근 연 것»(이 기기 기록) — 다음 사람에게 남지 않게
       if (opts?.all) for (const id of knownDeviceAccountIds()) purgeRecentOf(id);
       setUser(null);
@@ -1192,8 +1237,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     if (!(await confirmLeaveAsync('workspace'))) return false;
     // 전환 POST 전에 대기 중인 자동저장을 **지금 워크스페이스로** 보낸다 — 전환 뒤에 나가면 새 범위로 가거나 409 로 막힌다
     await flushPendingSaves();
-    // ★ 요청을 보내기 **전에** 표시한다(2026-10-09). 서버는 응답보다 먼저 user 방에 'workspace:switched' 를
-    //   쏘고, 그 사이 다른 요청은 409 workspace_stale 을 받는다. 응답 뒤에 표시하면 그 둘이 먼저 도착해
+    // ★ 요청을 보내기 **전에** 표시한다(2026-10-09). 응답 뒤에 표시하면 그 사이 도착한 신호를
     //   WorkspaceSyncGuard 가 "다른 곳에서 바뀌었다" 로 읽고 이 창을 다시 부팅한다 — 관리자 화면에서는
     //   **제자리** 재부팅이라 워크스페이스를 골랐는데 /admin 에 남았다(--suite crash185 간헐 실패).
     markSwitching();
@@ -1211,8 +1255,9 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       if (!body.success || !body.data) { clearSwitching(); restorePin(); return false; }
       clearPageCache();   // 워크스페이스가 바뀌면 앞 워크스페이스 캐시는 전부 무효
       // ★ 2026-09-11 (C4) — 누른 창은 자기가 보낸 전파를 다시 받지 않는다(이중 리로드 방지).
-      //   같은 브라우저의 다른 창(팝아웃·핀·다른 탭)에는 채널로 즉시, 다른 기기는 서버 소켓 emit 으로 간다.
+      //   같은 브라우저의 다른 창(팝아웃·핀·다른 탭)에는 채널로 즉시 간다. 다른 기기는 바뀌지 않는다(기기별 워크스페이스).
       markSwitching();
+      writeDeviceWorkspace(Number(user.id), businessId);   // 알리기 **전에** — 따라오는 창이 다시 뜰 때 이 값을 읽는다
       broadcastWorkspaceSwitch(Number(user.id), businessId);
       const nextUser = normalizeUser(body.data);
       setUser(nextUser);

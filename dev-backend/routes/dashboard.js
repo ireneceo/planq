@@ -1321,9 +1321,9 @@ router.get('/todo', authenticateToken, async (req, res, next) => {
   try {
     const userId = req.user.id;
     const isPlatformAdmin = req.user.platform_role === 'platform_admin';
-    // 범위: 명시값 → 창의 워크스페이스(X-Workspace-Id) → (헤더 없는 옛 번들만) 전 워크스페이스 합산.
+    // 범위: 명시값 → 창의 워크스페이스(X-Workspace-Id) → (헤더도 없으면) 전 워크스페이스 합산.
     //   ★ 여태 인자가 없으면 무조건 합산이라, 범위를 빠뜨린 호출이 조용히 남의 워크스페이스까지 셌다(규칙 5).
-    const wsScope = requestScope(req, req.query.business_id, { legacy: 'aggregate' });
+    const wsScope = requestScope(req, req.query.business_id);
     if (wsScope.stale) return staleResponse(res, wsScope);
     const oneBusinessId = wsScope.businessId ? Number(wsScope.businessId) : null;
     const { getUserScope } = require('../middleware/access_scope');

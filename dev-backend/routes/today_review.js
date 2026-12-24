@@ -66,8 +66,8 @@ router.get('/today-review', authenticateToken, async (req, res, next) => {
   try {
     const userId = req.user.id;
     const isPlatformAdmin = req.user.platform_role === 'platform_admin';
-    // 범위: 명시값 → 창의 워크스페이스(X-Workspace-Id) → (헤더 없는 옛 번들만) 합산 — dashboard/todo 와 같은 규칙
-    const wsScope = requestScope(req, req.query.business_id, { legacy: 'aggregate' });
+    // 범위: 명시값 → 창의 워크스페이스(X-Workspace-Id) → (헤더도 없으면) 합산 — dashboard/todo 와 같은 규칙
+    const wsScope = requestScope(req, req.query.business_id);
     if (wsScope.stale) return staleResponse(res, wsScope);
     const oneBusinessId = wsScope.businessId ? Number(wsScope.businessId) : null;
 

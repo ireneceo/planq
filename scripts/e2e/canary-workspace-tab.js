@@ -122,7 +122,7 @@ async function run() {
     await b.goto(tab3, '/tasks');
     await b.sleep(2500);
     const w3 = await winBiz(tab3);
-    push('③ 새 탭 → 정본(고정 없음 · 띠 없음)', !w3.pin && !(await tab3.$('[data-testid="pinned-tab-band"]')), JSON.stringify(w3));
+    push('③ 새 탭 → 이 기기의 워크스페이스(고정 없음 · 띠 없음)', !w3.pin && !(await tab3.$('[data-testid="pinned-tab-band"]')), JSON.stringify(w3));
     await tab3.close();
 
     // ④ 데스크탑 앱에서 열기 — /me·refresh 응답의 desktop_open_links 를 true 로 덮는다(받을 앱이 있다고 가정)

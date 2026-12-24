@@ -7,7 +7,8 @@ import React, { useState } from 'react';
 import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../contexts/AuthContext';
-import { getPinKind, clearTabPin, isPopoutWindow } from '../../utils/popout';
+import { getPinKind, clearTabPin, isPopoutWindow, readDeviceWorkspace } from '../../utils/popout';
+import { lastWorkspacePath } from '../../utils/workspaceLastPath';
 import { SyncBar, SyncApplyBtn } from './syncBarShell';
 
 const HIDE_KEY = 'pq_tab_ws_band_hidden';
@@ -24,8 +25,9 @@ const PinnedTabBand: React.FC = () => {
   if (!user || !user.view_pinned || getPinKind() !== 'tab' || isPopoutWindow()) return null;
   const bid = Number(user.business_id);
   if (hiddenFor === String(bid)) return null;
-  const canonical = Number(user.canonical_business_id || 0);
-  if (!bid || bid === canonical) return null;
+  // «내 워크스페이스» = 이 기기가 보는 곳(기기 값) — 없으면 정본
+  const home = readDeviceWorkspace(Number(user.id)) ?? Number(user.canonical_business_id || 0);
+  if (!bid || bid === home) return null;
   const name = (user.workspaces || []).find((w) => Number(w.business_id) === bid)?.brand_name || '';
 
   const onSwitch = async () => {
@@ -37,7 +39,8 @@ const PinnedTabBand: React.FC = () => {
   };
   const onBack = () => {
     clearTabPin();
-    window.location.replace('/');
+    // '/' 는 로그인한 사람에게도 홍보 첫 화면이다 — 이 기기의 워크스페이스에서 마지막에 보던 화면으로(따라가는 창과 같은 착지)
+    window.location.replace(lastWorkspacePath(home) || '/talk');
   };
   const onHide = () => {
     try { sessionStorage.setItem(HIDE_KEY, String(bid)); } catch { /* 이번만 */ }

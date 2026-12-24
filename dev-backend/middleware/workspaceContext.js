@@ -2,21 +2,23 @@
 //
 // Irene: "모든 페이지가 하나의 워크스페이스로만 연결되어야지." · "절대 데이터 새면 안돼."
 //
-// 창은 자기가 믿는 워크스페이스를 `X-Workspace-Id` 로 싣는다(apiFetch · apiUpload). 서버의 정본은
-// users.active_business_id 하나다. 여태 범위 인자가 없는 라우트는 **정본을 그대로 기본값으로** 썼다 —
+// 창은 자기가 믿는 워크스페이스를 `X-Workspace-Id` 로 싣는다(apiFetch · apiUpload).
+// ★ 2026-12-24 — 워크스페이스는 **기기마다 따로** 기억한다(docs/WORKSPACE_PER_DEVICE_DESIGN.md). users.active_business_id(정본)는
+//   «마지막에 고른 곳» 이고, 창의 범위는 그 창이 밝힌 헤더다. 새 화면은 모든 요청에 X-Workspace-Pinned: 1 을 같이 싣는다(②-b).
+// 여태 범위 인자가 없는 라우트는 **정본을 그대로 기본값으로** 썼다 —
 // 다른 창·기기가 방금 전환했으면, 옛 워크스페이스를 그리고 있는 창에 **새 워크스페이스 데이터**가 담겼다.
 //
 //   observe(req, canonical)   authenticateToken 이 req.user 를 만든 직후 부른다. 헤더를 정본과 대조해
 //                             req.workspaceHeader / workspaceId / workspaceStale / workspaceCanonical 을 싣고 관찰 카운터를 올린다.
-//   requestScope(req, explicit, { legacy })   범위 인자가 없는 라우트가 **추측 대신** 부른다.
+//   requestScope(req, explicit)   범위 인자가 없는 라우트가 **추측 대신** 부른다.
 //        ① 명시값(params/query/body)            → 그것 (권한 검증은 라우트 몫 — 종전과 같다)
 //        ② 헤더 == 정본                          → 헤더
 //        ②-b 헤더 ≠ 정본 + X-Workspace-Pinned: 1 + 그 워크스페이스에 들어갈 수 있음(services/workspaceMembership.canEnter
-//            — 전환과 같은 술어) → 헤더 (고정 창: 브라우저 탭으로 연 다른 워크스페이스 링크·메일 팝아웃 · adoptPinned 가 ② 로 바꿔 둔다)
-//        ③ 헤더 ≠ 정본                           → stale → 409 workspace_stale (창은 WorkspaceSyncGuard 로 따라간다)
-//        ④ 헤더 없음(옛 번들)                    → 옛 동작 그대로. legacy:'active' = 정본 · 'aggregate' = null(합산 라우트)
-//           ★ ④ 는 X-Workspace-Id 를 안 싣는 **옛 번들 전용 호환**이다. 요약 로그 `[wsctx]` 의 legacy 가 0 이 되면
-//             이 분기를 지운다(설계 C5 "옛 번들 소진 뒤"). 지울 때는 이 파일 한 곳만 고치면 된다.
+//            — 전환과 같은 술어) → 헤더 (보통 창 = 기기 값 · 고정 창 = 브라우저 탭 링크·메일 팝아웃 · adoptPinned 가 ② 로 바꿔 둔다)
+//        ③ 헤더 ≠ 정본(위 확인을 못 얻음)         → stale → 409 workspace_stale (옛 번들은 정본을 따라가고, 새 화면은 /me 로 다시 확인한다)
+//        ④ 헤더 없음                             → **정하지 않는다**(businessId null). 라우트가 400 또는 «내 모든 소속 합산»(todo·today-review 등)
+//           ★ 여기서 정본으로 채우던 옛 번들 호환은 2026-12-24 에 지웠다(운영 요약 로그 40시간 legacy 0 확인). 기기별 워크스페이스에서는
+//             정본이 다른 기기가 고른 곳일 수 있어, 채우면 이 창에 **다른 워크스페이스 데이터**가 담긴다.
 //   staleResponse(res, scope) 409 응답의 한 모양.
 //
 // ★ 엔티티 id 로 주소되는 요청(`/api/tasks/:id` 등)은 requestScope 를 부르지 않는다 — 권한은 엔티티의
@@ -74,7 +76,8 @@ function observe(req, canonical) {
   const uid = req.user && req.user.id;
   if (req.workspaceStale) {
     bump('stale');
-    logOnce(`s:${uid}:${path}`, `[wsctx] stale user=${uid} header=${header} canonical=${canon} ${req.method} ${path}`);
+    // 기기별 워크스페이스라 정본과 다른 창은 흔한 정상이다 — 플래그 없이 온 것(옛 번들)만 한 줄 남긴다
+    if (String(req.headers['x-workspace-pinned'] || '') !== '1') logOnce(`s:${uid}:${path}`, `[wsctx] stale user=${uid} header=${header} canonical=${canon} ${req.method} ${path}`);
   }
   try {
     const { extractBusinessId } = require('./workspaceAlive');
@@ -87,18 +90,24 @@ function observe(req, canonical) {
 }
 
 /**
- * 고정 창(②-b) — observe 직후 authenticateToken·optionalAuth 가 부른다. 정본은 바꾸지 않는다.
- *   창이 «고정이라» 밝혔고(X-Workspace-Pinned: 1) 사칭 중이 아니며, 그 사람이 헤더의 워크스페이스에 들어갈 수 있으면
+ * 창이 밝힌 워크스페이스(②-b) — observe 직후 authenticateToken·optionalAuth 가 부른다. 정본은 바꾸지 않는다.
+ *   창이 «이 창은 이 워크스페이스» 라고 밝혔고(X-Workspace-Pinned: 1) 사칭 중이 아니며, 그 사람이 헤더의 워크스페이스에 들어갈 수 있으면
  *   (전환과 같은 술어 — 새 접근 권한 0) 그 요청의 범위를 헤더로 받는다. 확인 실패·예외는 stale 그대로(→ 409, 닫힌 쪽).
  *   캐시하지 않는다(멤버 해제가 다음 요청부터 바로 닫히게).
+ *   ★ 조건은 «헤더 ≠ 정본» 이 아니라 «아직 범위로 받지 못한 헤더» 다 — 정본이 NULL(마지막에 고른 곳이 삭제됨)이어도 이 창의
+ *     워크스페이스가 살아 있으면 받아야 한다. stale 로만 보면 그 창의 범위 없는 요청이 전부 400 으로 굳는다(2026-12-24).
  */
 async function adoptPinned(req) {
-  if (!req.workspaceStale || !req.workspaceHeader) return;
+  if (req.workspaceId || !req.workspaceHeader) return;
   if (String(req.headers['x-workspace-pinned'] || '') !== '1') return;
   if (!req.user || req.user.impersonator) return;
   try {
     const ok = await require('../services/workspaceMembership').canEnter(req.user.id, req.workspaceHeader);
-    if (!ok) { bump('pinned_denied'); return; }
+    if (!ok) {
+      bump('pinned_denied');
+      logOnce(`d:${req.user.id}:${req.workspaceHeader}`, `[wsctx] pinned_denied user=${req.user.id} header=${req.workspaceHeader} canonical=${req.workspaceCanonical} ${req.method} ${pathOf(req)}`);
+      return;
+    }
     req.workspaceId = req.workspaceHeader;
     req.workspaceStale = false;
     req.workspacePinned = true;
@@ -112,10 +121,9 @@ async function adoptPinned(req) {
  * 범위 인자가 없을 때 무엇으로 채울지 — 추측하지 않는다.
  * @param {object} req
  * @param {*} explicit  요청이 명시한 business_id (query/body/params 중 라우트가 고른 것)
- * @param {{ legacy?: 'active'|'aggregate' }} [opts]  헤더 없는 옛 번들의 종전 동작
  * @returns {{ businessId: number|null, source: string, stale?: boolean, canonical?: number|null }}
  */
-function requestScope(req, explicit, opts = {}) {
+function requestScope(req, explicit) {
   const e = positiveInt(explicit);
   if (e) return { businessId: e, source: 'explicit' };
   if (req.workspaceId) return { businessId: req.workspaceId, source: 'header' };
@@ -128,16 +136,14 @@ function requestScope(req, explicit, opts = {}) {
 
   bump('legacy');
   logOnce(`l:${req.user && req.user.id}:${pathOf(req)}`,
-    `[wsctx] legacy(no X-Workspace-Id) user=${req.user && req.user.id} ${req.method} ${pathOf(req)}`);
-  // 옛 번들 호환 — 위 머리말 ④. legacy 가 0 이 되면 이 두 줄을 지운다.
-  if (opts.legacy === 'aggregate') return { businessId: null, source: 'legacy' };
-  return { businessId: req.workspaceCanonical || null, source: 'legacy' };
+    `[wsctx] no scope(no X-Workspace-Id) user=${req.user && req.user.id} ${req.method} ${pathOf(req)}`);
+  return { businessId: null, source: 'none' };
 }
 
 function staleResponse(res, scope) {
   return res.status(409).json({
     success: false,
-    message: 'Workspace changed in another window or device',
+    message: 'Workspace changed in another window',
     code: 'workspace_stale',
     business_id: (scope && scope.canonical) || null,
   });

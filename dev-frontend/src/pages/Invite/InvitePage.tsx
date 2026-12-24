@@ -4,6 +4,7 @@ import PublicPageShell from '../../components/Layout/PublicPageShell';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuth, apiFetch } from '../../contexts/AuthContext';
+import { landOnWorkspace } from '../../services/workspaceSync';
 import { mapApiError } from '../../utils/apiError';
 
 type InviteType = 'project_client' | 'workspace_client' | 'workspace_member';
@@ -28,7 +29,7 @@ const InvitePage: React.FC = () => {
   const { token } = useParams<{ token: string }>();
   const { t } = useTranslation('common');
   const { t: tErr } = useTranslation('errors');
-  const { user, refreshUser } = useAuth();
+  const { user } = useAuth();
   const navigate = useNavigate();
 
   const [info, setInfo] = useState<InviteInfo | null>(null);
@@ -68,9 +69,9 @@ const InvitePage: React.FC = () => {
         if (body.message === 'invalid_or_expired_invite') throw new Error(r.status === 410 ? 'invite_expired' : 'invite_not_found');
         throw new Error(body.message);
       }
-      // 수락으로 새로 연결된 워크스페이스(고객)를 user 에 반영 — 무워크스페이스 가입 직후 진입 보장
-      try { await refreshUser(); } catch { /* noop */ }
-      navigate(body.data?.redirect || (info?.type === 'workspace_member' ? '/dashboard' : '/talk'));
+      // 합류한 워크스페이스로 이 기기를 옮기고 새로 부팅한다(시작하기 화면·확인 필요의 수락과 같은 동작)
+      landOnWorkspace(user.id, body.data?.business_id);
+      window.location.assign(body.data?.redirect || (info?.type === 'workspace_member' ? '/dashboard' : '/talk'));
     } catch (err: unknown) {
       // 초대 고유 코드는 이 화면의 errorLabel 이 사람 말로 바꾼다 — 공용 매퍼로 보내면 «처리 중 오류 (already_accepted)» 가 된다.
       const code = err instanceof Error ? err.message : '';

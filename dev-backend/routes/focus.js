@@ -101,7 +101,7 @@ router.get('/current', authenticateToken, async (req, res, next) => {
       order: [['id', 'DESC']],
     });
     if (!session) return successResponse(res, null);
-    const wsScope = requestScope(req, req.query.business_id, { legacy: 'aggregate' });
+    const wsScope = requestScope(req, req.query.business_id);
     if (wsScope.stale) return staleResponse(res, wsScope);
     const scopeId = Number(wsScope.businessId) || null;
     if (scopeId && session.business_id !== scopeId) return successResponse(res, { other_workspace: true, business_id: session.business_id }); // 범위(Fable 2026-10-15): 다른 워크스페이스 세션은 내용 없이 «다른 곳에서 진행 중» 만 — 한 창 한 워크스페이스, 숨기면 안 보이는 타이머가 돈다

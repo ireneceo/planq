@@ -2,7 +2,7 @@
 //
 //   Irene: "팝아웃에서 업무리스트가 워크스페이스 바꾸니까 다 없어졌는데 다시 바꿔도 돌아가지 않아.
 //           워크스페이스 바뀌는게 팝아웃에도 연결되어서 저장되어야지. 모든 페이지가 하나의 워크스페이스로만 연결되어야지."
-//   설계: docs/WORKSPACE_SCOPE_DESIGN.md C4 — 서버 emit(user:N) + BroadcastChannel + WorkspaceSyncGuard
+//   설계: docs/WORKSPACE_SCOPE_DESIGN.md C4 — BroadcastChannel + 기기 값 storage + WorkspaceSyncGuard (다른 기기는 따라가지 않는다 — wsdevice)
 //
 // 재는 것 (health-check 계정 — 워크스페이스 A=5, B=73 두 곳 소속):
 //   ① 메인 창에서 A→B 전환(실제 전환기 클릭) → 두 번째 메인 탭은 메인 창과 **같은 화면**(B 에서 마지막에 보던 곳, 없으면 /talk — 2026-11-26)으로 재부팅 · 팝아웃은 **제자리 재부팅** 후 B 로 조회
@@ -170,22 +170,23 @@ async function run() {
     const [[s4]] = await sequelize.query('SELECT active_business_id FROM users WHERE id=?', { replacements: [USER] });
     push('④ 사칭 중 전환 403 · 정본 그대로', r.status === 403 && Number(s4.active_business_id) === B, `status=${r.status} 정본=${s4.active_business_id}`);
 
-    // ⑥ 전파를 놓친 창 — 서버가 409 workspace_stale 로 알리면 따라간다 (설계 단계 3~5, 2026-09-11)
-    //   정본만 A 로 바꾸고 emit 은 하지 않는다(이벤트 유실 재현). 메인 창은 여전히 B 를 믿는다.
-    //   메인 창의 확인필요 조회(/api/dashboard/todo?business_id=) 에서 **범위만 지워** 서버가 헤더로 채우게 한다
-    //   → 헤더 B ≠ 정본 A → 409 → apiFetch → WorkspaceSyncGuard 가 A 로 재부팅.
-    //   ★ 음성 대조군을 먼저 — 정본이 B 일 때 같은 조작은 200 이고 재부팅이 없어야 한다(재부팅이 409 때문임을 증명).
+    // ⑥ 정본만 바뀐 창 — 따라가지 않는다 (2026-12-24 기기별 워크스페이스 — 옛 ⑥ «409 받고 따라간다» 를 뒤집음)
+    //   정본만 A 로 바꾼다(다른 기기가 전환한 것과 같다). 메인 창은 B 를 보고 있다.
+    //   확인필요 조회에서 **범위만 지워** 서버가 창의 워크스페이스로 채우게 한다 → 200 · 재부팅 0 · 헤더 B 그대로.
+    //   그 뒤 «이 창은 여기» 표식(X-Workspace-Pinned)을 떼면 409 다(옛 화면 — 대조군: 표식 덕에 200 인 것).
     await main.bringToFront();
     await b.goto(main, '/talk');
     await b.sleep(2500);
     const wsHeaders = [];
-    let stripScope = false;
+    let stripScope = false; let dropPin = false; const todo = [];   // 범위를 지워 보낸 요청의 응답(주소는 가로채기 전 것으로 보인다)
+    main.on('response', (r) => { if (stripScope && /\/api\/dashboard\/todo\?/.test(r.url())) todo.push(r.status()); });
     await main.setRequestInterception(true);
     main.on('request', (rq) => {
       const u = rq.url();
       if (u.includes('/api/')) { const h = rq.headers()['x-workspace-id']; if (h) wsHeaders.push(Number(h)); }
       if (stripScope && /\/api\/dashboard\/todo\?business_id=\d+/.test(u)) {
-        return rq.continue({ url: u.replace(/\?business_id=\d+&?/, '?') });
+        const h = { ...rq.headers() }; if (dropPin) h['x-workspace-pinned'] = '0';
+        return rq.continue({ url: u.replace(/\?business_id=\d+&?/, '?'), headers: h });
       }
       return rq.continue();
     });
@@ -195,20 +196,23 @@ async function run() {
     const t6a = await timeOrigin(main);
     await kick();
     await b.sleep(5000);
-    push('⑥ 대조군: 헤더 == 정본이면 범위를 지워도 재부팅 0 · 요청에 X-Workspace-Id=B',
+    push('⑥ 기준: 헤더 == 정본이면 범위를 지워도 재부팅 0 · 요청에 X-Workspace-Id=B',
       (await timeOrigin(main)) === t6a && wsHeaders.length > 0 && wsHeaders.every((h) => h === B),
       `재부팅=${(await timeOrigin(main)) !== t6a} · 헤더=${[...new Set(wsHeaders)].join(',') || '없음'}`);
 
     await sequelize.query('UPDATE users SET active_business_id=? WHERE id=?', { replacements: [A, USER] });
     const t6b = await timeOrigin(main);
+    wsHeaders.length = 0; todo.length = 0;
     await kick();
-    const followed = await waitFor(async () => (await timeOrigin(main)) !== t6b, 10000);
-    stripScope = false;
-    wsHeaders.length = 0;
-    await b.sleep(3500);
-    push('⑥ 정본만 바뀐 창(이벤트 유실) — 409 를 받고 A 로 따라간다 · 이후 요청 헤더 A',
-      followed && wsHeaders.length > 0 && wsHeaders.every((h) => h === A),
-      `재부팅=${followed} (${main.url().replace(b.BASE, '')}) · 이후 헤더=${[...new Set(wsHeaders)].join(',') || '없음'}`);
+    await b.sleep(5000);
+    push('⑥ 정본만 바뀐 창(다른 기기가 전환) — 따라가지 않는다 · 200 · 헤더 B',
+      (await timeOrigin(main)) === t6b && wsHeaders.length > 0 && wsHeaders.every((h) => h === B) && todo.length > 0 && todo.every((x) => x === 200),
+      `재부팅=${(await timeOrigin(main)) !== t6b} · 헤더=${[...new Set(wsHeaders)].join(',') || '없음'} · 응답=${[...new Set(todo)].join(',') || '없음'}`);
+    dropPin = true; todo.length = 0;
+    await kick();
+    await b.sleep(4000);
+    push('⑥ 대조군: 표식을 떼면(옛 화면) 409 — 그래도 이 창은 정본으로 끌려가지 않는다', todo.includes(409) && (await timeOrigin(main)) === t6b,
+      `응답=${[...new Set(todo)].join(',') || '없음'} 재부팅=${(await timeOrigin(main)) !== t6b}`);
     await main.setRequestInterception(false).catch(() => null);
   } catch (e) {
     results.push({ name: 'canary-workspace-sync', fail: 0, fatal: 1, details: ['FATAL ' + e.message] });

@@ -79,36 +79,18 @@ function guestQuestionHash(q) {
 //        — switch-workspace 는 쓰기 시점만 막고, cue 라우트는 body 에 business_id 를 안 실어
 //          authenticateToken 의 workspaceAliveCheck 도 걸리지 않는다. 여기가 유일한 관문.
 //     ② 그 워크스페이스에 살아있는 멤버십 또는 활성 Client 자격이 있을 것
-//     ③ 위가 실패하면 첫 멤버십 폴백 — 이 폴백도 삭제본은 제외
+//     (③ 첫 멤버십 폴백은 2026-12-24 에 지웠다 — 창이 워크스페이스를 밝히지 않으면 추측하지 않는다)
 // ★ 2026-09-11 (WORKSPACE_SCOPE_DESIGN 단계 5) — 정본을 기본값으로 쓰지 않는다. 창의 워크스페이스(X-Workspace-Id)로
 //   채우고, 창이 옛 워크스페이스면 `{ stale }` 을 돌려 호출부가 409 로 답한다(다른 창에서 막 전환했는데
 //   이 창의 Cue 가 새 워크스페이스에 업무를 만들고 과금하던 구멍). 클라 business_id 는 여전히 받지 않는다.
 // @returns {Promise<{ businessId: number|null, stale?: object }>}
 async function resolveBusinessId(req) {
-  const { BusinessMember, Business } = require('../models');
-  const alive = async (bizId) => {
-    if (!bizId) return false;
-    const biz = await Business.findByPk(bizId, { attributes: ['id', 'deleted_at'] });
-    return !!biz && !biz.deleted_at;
-  };
   // ② 은 대화 기록 저장·읽기와 같은 술어 한 벌(services/cueWorkspaceAccess — 2026-12-14)
   const usable = (bizId) => require('../services/cueWorkspaceAccess').workspaceUsable(req.user.id, bizId);
 
   const wsScope = requestScope(req, undefined);
   if (wsScope.stale) return { businessId: null, stale: wsScope };
   if (wsScope.businessId && await usable(wsScope.businessId)) return { businessId: wsScope.businessId };
-  if (wsScope.source !== 'legacy') return { businessId: null };
-
-  // 옛 번들(헤더 없음) 전용 — 종전 폴백 그대로. workspaceContext 의 legacy 가 0 이 되면 아래를 지운다.
-  // 폴백 — 가장 오래된 멤버십부터, 살아있는 워크스페이스가 나올 때까지
-  const rows = await BusinessMember.findAll({
-    where: { user_id: req.user.id, removed_at: null },
-    order: [['id', 'ASC']],
-    attributes: ['business_id'],
-  });
-  for (const r of rows) {
-    if (await alive(r.business_id)) return { businessId: r.business_id };
-  }
   return { businessId: null };
 }
 

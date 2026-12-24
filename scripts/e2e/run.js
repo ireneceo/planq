@@ -425,6 +425,7 @@ const SUITES = {
   leavesave: () => require('./canary-leave-save'),
   wstab: () => require('./canary-workspace-tab'),   // 다른 워크스페이스 링크는 그 브라우저 탭만 고정 — 정본·데스크탑 앱 그대로 (2026-12-15)
   wssync: () => require('./canary-workspace-sync'),   // 워크스페이스 전환이 모든 창·팝아웃에 전해지는가 (WORKSPACE_SCOPE_DESIGN C4)
+  wsdevice: () => require('./canary-workspace-device'),   // 워크스페이스는 기기마다 따로 — 다른 기기의 전환을 따라가지 않는다 (docs/WORKSPACE_PER_DEVICE_DESIGN.md)
   phonebands: () => require('./canary-phone-bands'),
   personcard: () => require('./canary-person-card'),   // 이름 → 사람 카드 · 행 상세 안 열림(대조군) · 계정 없는 고객 · 고객 계정은 그냥 글자 (2026-12-06)   // 폰 상세 밴드2 한 줄 · 버튼 1개 · 나머지 ⋯ · 문서 내용만 보기 · 업무 속성 접기 (2026-11-27)
   baton: () => require('./canary-task-baton'),   // 이어지는 업무 — 알림 띠·흐름 줄(폰 세로·넓은 폭 가로·지금 칸 화면 안)·목록 칩·고객 대조 3폭 (2026-12-19)

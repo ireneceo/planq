@@ -6,9 +6,9 @@
 - 무엇: `AdminSubscriptionsPage.tsx` load 에 결제 이력과 같은 loadSeq(늦게 온 응답 버림)를 넣음. 실브라우저 확인(개발서버 · admin@test.planq.kr · 읽기만, 컴퓨터·휴대폰 각 8번 + 탭 전환·검색) 명령이 허락 창에서 멈춰 실행 안 함.
 - 답이 «예» 면: 그 확인을 돌려 섞임 0 이면 ✅. «아니오» 면: 묶음 검증에서 볼 것으로 넘김.
 
-### 답 기다림: 워크스페이스를 기기마다 따로 기억하게 바꿀지 (방 467165cd · 2026-12-24)
-- 무엇: Irene «디바이스가 다르면 전환 안내 안해도 되는 거 아니야? 왜 동기화?» — 2026-09-11 Q4 «모든 기기 같이»(docs/WORKSPACE_SCOPE_DESIGN.md) 결정과 반대라 코드 안 고치고 물음.
-- 답이 «예» 면: 계획 `.claude/plans/qmxzx5yd2.md` 권고안 A → Fable 설계 → 구현 → Fable 완료 검증 · DECISIONS 새 항목(«Q4 를 바꿈»). «아니오» 면: 할 일 없음.
+### 워크스페이스를 기기마다 따로 기억 (방 467165cd · 2026-12-24 · [Opus]) — 답 받음 «권고대로» · 구현·자체 검증 끝 · Fable 완료 검증 받는 중
+- 설계 `docs/WORKSPACE_PER_DEVICE_DESIGN.md`(Fable DESIGN-READY) · D86 이 09-11 Q4 «모든 기기 같이» 를 바꿈.
+- 자체 검증: check-device-workspace 28/28 · wsdevice·wssync·wstab·wslastpath·mailpin·desktopws·invite·detailopen·tenant 실패 0 · 가드 rc 0 · health 110/110 · 빌드 error TS 0.
 
 ### 끝남: 세팅 초안 남은 화면 3개 (방 467165cd · 2026-12-24 · [Opus])
 - 3장 메일(`SetupMailStep`·서버 `services/setupMailHint.js`·GET setup/mail-hint) · 대시보드 «준비 끝» 띠(`SetupDoneBand`) · «나중에» 뒤 체크리스트 줄(onboarding `setup_draft`, 대표만).

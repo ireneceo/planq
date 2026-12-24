@@ -173,6 +173,8 @@ const optionalAuth = async (req, res, next) => {
         // authenticateToken 과 같은 모양으로 유지 — 두 생성자가 갈라지면
         // "어느 미들웨어를 탔느냐" 에 따라 라우트 동작이 달라진다.
         active_business_id: user.active_business_id || null,
+        // 사칭 여부도 같은 모양으로 — 없으면 이 경로의 adoptPinned 가 사칭 토큰을 거르지 못한다(2026-12-24)
+        impersonator: decoded.impersonator || null,
       };
       try { require('./workspaceContext').observe(req, user.active_business_id); } catch { /* 관찰 실패 무시 */ }
       try { await require('./workspaceContext').adoptPinned(req); } catch { /* stale 그대로 */ }

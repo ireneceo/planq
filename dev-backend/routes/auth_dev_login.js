@@ -79,11 +79,7 @@ router.post('/dev-login', async (req, res, next) => {
     //   읽지 않고 쓴다(멱등) — 정본은 범위를 «정하는» 곳에서만 쓴다(guard wsscope).
     if (targetId) {
       await User.update({ active_business_id: targetId }, { where: { id: user.id } });
-      await user.reload();
-      try {
-        const io = req.app.get('io');
-        if (io) io.to(`user:${user.id}`).emit('workspace:switched', { user_id: user.id, business_id: targetId });
-      } catch (_) { /* best-effort */ }
+      await user.reload();   // 다른 기기에는 알리지 않는다(기기별 워크스페이스) — 이 브라우저는 DevLoginPage 가 기기 값을 쓴다
     }
 
     const { accessToken, userData } = await helpers.issueLoginSession(req, res, user, { method: 'dev_login' });

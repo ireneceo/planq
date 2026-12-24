@@ -125,6 +125,7 @@ async function otherWorkspaceCases(page) {
   const [[orig]] = await sequelize.query('SELECT active_business_id FROM users WHERE id = ?', { replacements: [OW_USER] });
   try {
     await sequelize.query('UPDATE users SET active_business_id = ? WHERE id = ?', { replacements: [OW_AWAY, OW_USER] });
+    await require('./lib/browser').setDeviceWorkspace(page, OW_USER, OW_AWAY);   // 이 브라우저가 보는 곳도 같이
     for (const { label: vpLabel, vp } of VIEWPORTS) {
       await page.setViewport(vp);
       for (const [label, mk, id, checkMissing] of cases) {
@@ -175,6 +176,7 @@ async function otherWorkspaceCases(page) {
     }
     // 음성 대조군 — 현재 워크스페이스를 항목의 워크스페이스로 되돌리면 같은 주소에 안내가 **없어야** 한다
     await sequelize.query('UPDATE users SET active_business_id = ? WHERE id = ?', { replacements: [OW_HOME, OW_USER] });
+    await require('./lib/browser').setDeviceWorkspace(page, OW_USER, OW_HOME);   // 이 브라우저가 보는 곳도 같이
     await page.setViewport(VIEWPORTS[0].vp);
     for (const [label, mk, id] of cases.filter((c) => ['캘린더', '청구서', '고객', '자료정리'].includes(c[0]))) {
       if (!id) continue;

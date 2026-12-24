@@ -57,6 +57,10 @@ function pickActiveBusinessId(storedId, availableIds) {
 // opts.viewBusinessId — **고정 창**(메일 팝아웃, 2026-11-17 Irene «권고대로» · Fable 설계 2단계)이 «이 창의 워크스페이스» 로
 //   응답을 받는다. 그 워크스페이스의 **직원 멤버(대표·관리자·멤버)** 일 때만이다 — 고객·AI·비소속·삭제면
 //   `{ view_denied: true }` 만 돌려준다(창이 정본으로 돌아간다). 정본(active_business_id)·is_active 는 바꾸지 않는다.
+// opts.viewScope 'device' — **기기별 워크스페이스**(2026-12-24 Irene «권고대로» · docs/WORKSPACE_PER_DEVICE_DESIGN.md).
+//   이 기기가 마지막에 고른 곳으로 답한다. 고정 창이 아니라 «그 기기의 보통 창» 이라 view_pinned·canonical_business_id 를 싣지 않고
+//   is_active 도 응답 범위 기준이다. 못 들어가는 곳이면 거절하지 않고 정본으로 답한다 — `view_scope:'device'` 표식으로
+//   화면이 «물은 값 ≠ 받은 값» 을 보고 기기 값을 고친다.
 const VIEW_ROLES = ['owner', 'admin', 'member'];
 const getUserWithBusiness = async (userId, opts = {}) => {
   const user = await User.findByPk(userId, {
@@ -159,26 +163,33 @@ const getUserWithBusiness = async (userId, opts = {}) => {
     } catch (e) { console.warn('[auth] active_business_id self-heal failed:', e.message); }
   }
 
-  // 5) is_active 플래그 부착 — 정본 기준(고정 창이어도 스위처의 «지금» 은 정본이다)
-  for (const w of workspaces) w.is_active = (w.business_id === activeId);
-
   // 5-b) 고정 창 — 응답 범위만 그 워크스페이스로(위 opts 주석). 판정은 여기 한 곳.
   let scopeWs = activeWs;
   // 숫자 글자만 받는다 — Number('0x7')·Number(' 7')·배열 같은 느슨한 변환을 막는다(Fable 검증 비차단 2)
   const viewId = (typeof opts.viewBusinessId === 'string' && /^\d{1,10}$/.test(opts.viewBusinessId)) || Number.isInteger(opts.viewBusinessId)
     ? Number(opts.viewBusinessId) : null;
+  const deviceScope = opts.viewScope === 'device' && opts.viewBusinessId != null;
   if (opts.viewBusinessId != null) {
     const vw = Number.isInteger(viewId) && viewId > 0 ? map.get(viewId) : null;
     // 탭 고정(opts.viewScope 'tab' — 브라우저 탭으로 연 다른 워크스페이스 링크)은 들어갈 수 있는 모든 역할(고객 포함).
     //   전환(switch-workspace)이 받는 범위와 같다 — 새 접근 권한 0. 메일 팝아웃(기본)은 직원만 그대로.
-    const roleOk = opts.viewScope === 'tab' ? !!vw : !!vw && VIEW_ROLES.includes(vw.role);
-    if (!roleOk) return { view_denied: true };
-    scopeWs = vw;
+    if (deviceScope) {
+      if (vw) scopeWs = vw;   // 못 들어가면 정본 그대로(위 opts 주석)
+    } else {
+      const roleOk = opts.viewScope === 'tab' ? !!vw : !!vw && VIEW_ROLES.includes(vw.role);
+      if (!roleOk) return { view_denied: true };
+      scopeWs = vw;
+    }
   }
+
+  // 5) is_active 플래그 부착 — 고정 창이면 정본 기준(스위처의 «지금» 은 정본), 기기 범위면 이 응답의 워크스페이스
+  const shownId = deviceScope ? (scopeWs ? scopeWs.business_id : null) : activeId;
+  for (const w of workspaces) w.is_active = (w.business_id === shownId);
 
   const userData = user.toJSON();
   userData.workspaces = workspaces;
-  if (opts.viewBusinessId != null) {
+  if (deviceScope) userData.view_scope = 'device';
+  else if (opts.viewBusinessId != null) {
     userData.view_pinned = true;
     userData.canonical_business_id = activeId || null;
   }
@@ -587,6 +598,18 @@ router.post('/login', async (req, res, next) => {
   }
 });
 
+// refresh 본문의 device_ws({ "<계정id>": 워크스페이스 }) — 이 기기가 계정마다 마지막에 고른 곳(localStorage).
+//   화면은 부팅 순간 자기가 어느 계정인지 모르므로 지도째 싣고, 서버가 쿠키로 정해진 계정 값만 고른다(왕복 1회 절약).
+//   판정은 getUserWithBusiness 의 멤버·고객 지도 — 값이 이상하면 정본으로 답할 뿐 새 권한은 없다.
+function deviceViewOpts(req, userId) {
+  const m = req.body && req.body.device_ws;
+  if (!m || typeof m !== 'object' || Array.isArray(m)) return {};
+  const key = String(userId);
+  if (!Object.prototype.hasOwnProperty.call(m, key)) return {};
+  const v = Number(m[key]);
+  return Number.isInteger(v) && v > 0 ? { viewBusinessId: v, viewScope: 'device' } : {};
+}
+
 // ============================================
 // POST /api/auth/refresh
 // ============================================
@@ -707,7 +730,7 @@ router.post('/refresh', async (req, res, next) => {
               'refresh delivery_heal user=%d stale_row=%d undelivered_row=%d new_row=%d revoked_ago_min=%d kind=%s',
               user.id, tokenRow.id, succ.id, healRow.id, Math.round(revokedAgo / 60000), inheritKind
             );
-            const userData = await getUserWithBusiness(user.id);
+            const userData = await getUserWithBusiness(user.id, deviceViewOpts(req, user.id));
             return successResponse(res, { token: accessTok, user: userData });
           }
         }
@@ -735,7 +758,7 @@ router.post('/refresh', async (req, res, next) => {
             //   2회차부터는 종전 동작(access token 만, 쿠키 미갱신)으로 폴백 — 무회귀.
             const persist = decoded.persist !== false;
             const accessTok = generateAccessToken(user);
-            const userData = await getUserWithBusiness(user.id);
+            const userData = await getUserWithBusiness(user.id, deviceViewOpts(req, user.id));
 
             if (!tokenRow.grace_successor_id) {
               const inheritKind = tokenRow.client_kind || 'web';
@@ -808,7 +831,7 @@ router.post('/refresh', async (req, res, next) => {
     // 불일치 → 만료 전인데도 cookie 가 먼저 사라져 자주 로그아웃. 새 row 의 만료시각으로 통일.
     setRefreshCookies(res, newRefreshToken, successorRow, persist);
 
-    const userData = await getUserWithBusiness(user.id);
+    const userData = await getUserWithBusiness(user.id, deviceViewOpts(req, user.id));
     successResponse(res, { token: newAccessToken, user: userData });
   } catch (error) {
     next(error);
@@ -937,9 +960,10 @@ router.get('/me', authenticateToken, async (req, res, next) => {
   try {
     // ?view_ws=N — 고정 창(메일 팝아웃)이 자기 워크스페이스 범위로 받는다. 직원 멤버가 아니면 403(창이 정본으로 돌아간다).
     //   &view_scope=tab — 브라우저 탭 고정(다른 워크스페이스 링크, 2026-12-15) · 고객 포함 · 사칭 중이면 거절.
+    //   &view_scope=device — 이 기기가 고른 워크스페이스(2026-12-24) · 못 들어가면 거절 대신 정본으로 답한다 · 사칭 중이면 거절.
     const hasView = req.query.view_ws !== undefined;
-    const viewScope = req.query.view_scope === 'tab' ? 'tab' : null;
-    if (hasView && viewScope === 'tab' && req.user.impersonator) {
+    const viewScope = ['tab', 'device'].includes(req.query.view_scope) ? req.query.view_scope : null;
+    if (hasView && viewScope && req.user.impersonator) {
       return res.status(403).json({ success: false, code: 'view_ws_denied', message: 'view_ws_denied' });
     }
     const userData = await getUserWithBusiness(req.user.id, hasView ? { viewBusinessId: req.query.view_ws, viewScope } : {});
@@ -971,7 +995,7 @@ router.post('/switch-workspace', authenticateToken, async (req, res, next) => {
       return errorResponse(res, 'business_id is required', 400);
     }
     // ★ 2026-09-11 (워크스페이스 단일 정본 설계 C4) — 사칭 중에는 전환하지 않는다.
-    //   전환은 **대상 사용자의** 정본을 바꾸고 그 사람의 모든 창·기기를 재부팅시킨다(Fable 설계 게이트 지적).
+    //   전환은 **대상 사용자의** 정본(마지막에 고른 곳 — 새 기기의 첫 착지)을 바꾼다(Fable 설계 게이트 지적).
     if (req.user.impersonator) {
       return errorResponse(res, 'impersonation_cannot_switch_workspace', 403);
     }
@@ -989,13 +1013,8 @@ router.post('/switch-workspace', authenticateToken, async (req, res, next) => {
 
     await User.update({ active_business_id: targetId }, { where: { id: req.user.id } });
 
-    // ★ 2026-09-11 (C4) — **이 사람의 모든 창·기기에** 알린다. 여태 누른 창만 리로드하고 알리는 수단이 0 이라
-    //   팝아웃 업무 리스트가 옛 워크스페이스로 계속 조회했다(Irene: "다시 바꿔도 돌아가지 않아").
-    //   받는 창은 user_id·business_id 로 멱등 판정한다(WorkspaceSyncGuard).
-    try {
-      const io = req.app.get('io');
-      if (io) io.to(`user:${req.user.id}`).emit('workspace:switched', { user_id: req.user.id, business_id: targetId });
-    } catch (e) { console.warn('[switch-workspace] emit failed:', e.message); }
+    // ★ 2026-12-24 (D-기기별) — 다른 기기에 알리지 않는다. 정본은 «마지막에 고른 곳» 일 뿐이고, 기기마다 자기 값을 기억한다
+    //   (docs/WORKSPACE_PER_DEVICE_DESIGN.md). 같은 브라우저의 다른 창은 화면의 BroadcastChannel·storage 로 따라온다.
 
     const userData = await getUserWithBusiness(req.user.id);
     successResponse(res, userData);
