@@ -292,6 +292,7 @@ Irene: «얼마가 충전돼 있고 얼마가 남았는지 연동해서 받을 �
 - Deepgram: 잔액(`/v1/projects/{id}/balances`)·사용량 공식 있음. 지금 키로 불러 봄 → 403(`billing:read`·`usage:read` 권한 없음).
 
 ### ② 더 싼 AI
+> ⚠️ 2026-12-24 실측으로 바로잡음(§17): **Cue 답 terra «−36%»·표의 «+ Cue 답 terra» 칸은 틀렸다.** 반복 지시문 저장 요금(1.25배)을 빼고 계산했다. 받아쓰기(Soniox) 칸만 유효하다.
 | | 지금 | 후보 | 차이 |
 |---|---|---|---|
 | 받아쓰기(실시간·말한 사람 구분) | Deepgram 할인가 $0.0068/분(끝나면 $0.0097) | Soniox $0.12/시간 = $0.0020/분(한국어·사람 구분 포함) | −71% |
@@ -326,3 +327,25 @@ Irene: «고객이 고객구독연결로 팀에 제공하게 하는 방식도 �
 - 다시 검토: ① 고객이 «우리 회사 AI 계정으로만» 을 실제 요구 ② Pro 유료 고객이 생기고 AI 답 원가가 커짐 ③ OpenAI 승인. 그때는 OpenAI 키만 · 답/요약만 · 녹음 제외로 설계부터.
 - 확인 못 함: 운영 문의에 이런 요청이 있었는지(운영 자료 안 읽음) · 한도에 막힌 고객 수(재지 않음. 최고 녹음 월 345분만 앎).
 - 출처: code.claude.com/docs/en/legal-and-compliance · anthropic.com/legal/consumer-terms(유럽판으로 읽힘) · developers.openai.com/siwc/token-sharing-open-source · openai.com/form/sign-in-with-chatgpt-interest · openai.com/policies/services-agreement(끝부분은 요약으로만 읽음) · openai.com/policies/row-terms-of-use
+
+## 17. 실제 지출 연동 · Cue 모델 비교 · 받아쓰기 비교 (2026-12-24 · 방 93718b1a · [Opus] · Fable 미검증(자체 검증))
+### 연동
+`services/providerLive.js`(읽기만) · 키 넣기 `scripts/set-provider-key.sh <deepgram|openai|soniox>` · 검사 `dev-backend/scripts/check-provider-live.js`. OpenAI 관리자 키는 운영에만.
+### Cue 답 — 지금 모델(gpt-5.1) 유지
+같은 코드·같은 시험 데이터, 비싼 모델을 쓰는 35개(L1·L3·L5·L11·L6-08), 1회(불합격만 3회):
+| | gpt-5.1 | gpt-6.1-terra | gpt-6-luna |
+|---|---|---|---|
+| 기계 합격 | 30/35 | 28/35 | 6개 중 2 — 멈춤 |
+| 가운데 시간 | 5.1초 | 3.6초 | — |
+| Cue 대화 1회 장부 원가 | $0.0088 | $0.0131(저장 요금 넣으면 약 $0.016) | — |
+- 차이 2개는 우열이라 할 만큼 크지 않다(고정된 시험 문구에 걸린 것 포함). terra 만의 실패 중 고객방 L3-03 은 넘겨야 할 질문에 스스로 답함.
+- 비싼 까닭: gpt-5.6 이후 모델은 반복 지시문 **저장 1.25배 · 30분 보관**, gpt-5.1 은 저장 무료 · 최대 24시간. 드문드문 쓰면 terra 입력 $1.25 = gpt-5.1 과 같다. (장부 값은 개발 서버의 다른 호출도 섞인 하루 합)
+- gpt-5.1 은 2027-04-01 종료 → 그 전에 다시 비교해야 한다. 공식 대체 gpt-6.2-sol 은 지금 호출 형태(추론 none)를 400 으로 거절.
+- **장부 구멍**: `llmPricing` 이 저장 요금(1.25배)을 안 세어 gpt-6 계열(번역·요약의 luna 포함) 원가가 조금 작게 적힌다.
+### 받아쓰기 — Deepgram 기준값(제품과 같은 인자 · 실시간 속도)
+| 소리 | 글자 오류 | 확정까지(가운데) | 사람 구분 |
+|---|---|---|---|
+| 사람이 읽은 한국어 40문장 8.8분 | 10.4% | 2.3초 | — |
+| 같은 소리 + 소음 10dB | 10.8% | 2.3초 | — |
+| 합성 한국어 회의 2명 67초 | 4.9% | 2.2초 | 2명을 1명으로 봄 |
+Soniox 는 키가 들어오면 같은 소리로(`q-note/scripts/stt_vendor_bench`). 한·영 섞은 대본은 제품이 스트림 2개로 받아 이 도구 값(multi 1개)과 달라 판단에 쓰지 않는다.
