@@ -62,6 +62,12 @@ function probe() {
   };
 }
 
+/** 시험 대표에게 «퇴근 시각 확인» 창이 떠 있으면 사람처럼 [아직이에요] 로 닫고 잰다 — 창이 화면을 덮어 단추가 없는 것으로 읽혔다(2026-12-24) */
+async function closeAttn(page) {
+  const later = await page.$('[data-testid="attn-prompt-later"]');
+  if (later) { await later.click(); await sleep(800); }
+}
+
 async function run() {
   const out = [];
   const push = (n, ok, m) => out.push({ name: `qnotecueask:${n}`, fail: ok ? 0 : 1, details: [m] });
@@ -105,7 +111,7 @@ async function run() {
           } else r.continue();
         });
         await page.goto(`${BASE}/${path}/${mine}`, { waitUntil: 'domcontentloaded' });
-        await page.waitForSelector('[data-testid="qnote-ask-cue"]', { timeout: 25000 }); await sleep(1500);
+        await page.waitForSelector('[data-testid="qnote-ask-cue"]', { timeout: 25000 }); await sleep(1500); await closeAttn(page);
         const a = await page.evaluate(probe);
         push(`${vp}/단추가 보인다`, a.btn && a.input >= 120 && !a.overflowX && (w > 640 || a.btnH >= 44), JSON.stringify({ btnH: a.btnH, input: a.input, overflowX: a.overflowX }));
         await page.type('[data-testid="qnote-manual-question"] input', Q);
@@ -145,7 +151,7 @@ async function run() {
         await page.setViewport({ width: w, height: h, isMobile: mobile, hasTouch: mobile });
         await page.goto(`${BASE}/dev-login#code=${encodeURIComponent(devCode('owner'))}`, { waitUntil: 'domcontentloaded' }); await sleep(4000);
         await page.goto(`${BASE}/projects/p/${PROJ}?tab=notes`, { waitUntil: 'domcontentloaded' });
-        await page.waitForFunction((t) => [...document.querySelectorAll('*')].some((e) => !e.children.length && e.textContent.trim() === t && e.getBoundingClientRect().width), { timeout: 25000 }, title); await sleep(1500);
+        await page.waitForFunction((t) => [...document.querySelectorAll('*')].some((e) => !e.children.length && e.textContent.trim() === t && e.getBoundingClientRect().width), { timeout: 25000 }, title); await sleep(1500); await closeAttn(page);
         const list = await page.evaluate(see);
         await page.evaluate((t) => [...document.querySelectorAll('*')].filter((e) => !e.children.length && e.textContent.trim() === t && e.getBoundingClientRect().width).pop().click(), title);
         await page.waitForSelector('[data-testid="qnote-ask-cue"]', { timeout: 25000 }); await sleep(2000);
@@ -163,7 +169,7 @@ async function run() {
           await page.goto(`${BASE}/projects/p/${PROJ}?tab=tasks`, { waitUntil: 'domcontentloaded' }); await sleep(3000);
           push(`프로젝트 노트 ${vp}/다른 탭에는 버튼 있음`, (await page.evaluate(see)).fab, '');
         }
-      } catch (e) { push(`프로젝트 노트 ${vp}/실행`, false, String(e && e.message).slice(0, 200)); } finally { await browser.close(); }
+      } catch (e) { push(`프로젝트 노트 ${vp}/실행`, false, `${String(e && e.message).slice(0, 200)} · ${page.url()} · ${await page.evaluate(() => document.body.innerText.slice(0, 200)).catch(() => '')}`); } finally { await browser.close(); }
     }
   } catch (e) { push('실행', false, String((e && e.stack) || e).slice(0, 300)); } finally {
     for (const id of made) {
