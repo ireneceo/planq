@@ -147,6 +147,21 @@ async function run() {
       push(`${key} · 밴드2 한 줄(상태·담당 칩이 줄을 늘리지 않음)`, !!oneRow && oneRow.n >= 3 && oneRow.spread <= 4 && oneRow.bandH <= oneRow.chipH + 40,
         `${JSON.stringify(oneRow)} · 칩 있음 ${JSON.stringify(withChip)}`);
       if (phone) {
+        // 글자 칸이 글자 크기의 1.4배보다 낮으면 말줄임 칸(overflow:hidden)이 한글 윗부분을 자른다(2026-12-24).
+        //   scrollHeight 로 재지 않는다 — 누르는 자리(::before)가 더해져 늘 크다.
+        const GLYPH = () => ['chat-care-state', 'chat-care-assignee'].map((id) => {
+          const btn = document.querySelector(`[data-testid="${id}"]`); const s = btn && btn.querySelector('span');
+          if (!s) return { id, ok: false };
+          const a = btn.getBoundingClientRect(); const r = s.getBoundingClientRect(); const cs = getComputedStyle(s);
+          return { id, ok: r.height >= parseFloat(cs.fontSize) * 1.4 && r.top >= a.top - 0.5 && r.bottom <= a.bottom + 0.5 && cs.fontFamily === getComputedStyle(btn.parentElement).fontFamily, h: r.height, btnH: a.height, font: cs.fontFamily.slice(0, 40) };
+        });
+        const gl = await page.evaluate(GLYPH);
+        if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/care-chips.png`, clip: { x: 0, y: 40, width: 390, height: 260 } });
+        push(`${key} · 칩 글자가 위아래로 안 잘림`, gl.every((g) => g.ok), JSON.stringify(gl));
+        const old = await page.addStyleTag({ content: '[data-testid="chat-care-state"],[data-testid="chat-care-assignee"]{line-height:1.25!important}' });
+        const glBad = await page.evaluate(GLYPH);
+        push(`${key} · 대조군: 옛 줄높이면 판정이 뒤집힘`, glBad.every((g) => !g.ok), JSON.stringify(glBad));
+        await page.evaluate((el) => el.remove(), old);
         const h = await page.addStyleTag({ content: '[data-testid="chat-care-state"]{visibility:hidden!important}' });
         const bad = await page.evaluate(PAINTED, '[data-testid="chat-care-state"]');
         push(`${key} · 대조군: 상태 칩을 숨기면 판정이 뒤집힘`, !bad.ok, JSON.stringify(bad));

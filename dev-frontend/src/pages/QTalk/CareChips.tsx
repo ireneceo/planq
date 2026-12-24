@@ -173,9 +173,10 @@ const ChipRow = styled.span`
   display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0;
   > span { display: inline-flex; align-items: center; }
   @media (max-width: 640px) {
-    /* 높이는 글자 줄높이가 정한다(≈16px · «고객» 칩 17px 안) — 숫자 높이를 적지 않는다(규격 토큰 밖 값은 UI 래칫이 센다) */
-    button[aria-haspopup='dialog'] { height: auto; line-height: 1.25; position: relative; font-size: 0.6875rem; padding: 0 6px 0 8px; }
-    button[aria-haspopup='dialog']::before { content: ''; position: absolute; left: 0; right: 0; top: -12px; bottom: -12px; }
+    /* 높이는 글자 줄높이가 정한다(≈18px) — 숫자 높이를 적지 않는다(규격 토큰 밖 값은 UI 래칫이 센다).
+       줄높이 1.25 + 버튼 기본 글꼴이면 한글 윗부분이 말줄임 칸(overflow:hidden) 밖으로 나가 잘린다(2026-12-24) */
+    button[aria-haspopup='dialog'] { height: auto; line-height: 1.45; font-family: inherit; position: relative; font-size: 0.6875rem; padding: 0 6px 0 8px; }
+    button[aria-haspopup='dialog']::before { content: ''; position: absolute; left: 0; right: 0; top: -13px; bottom: -13px; }
   }
 `;
 const Hint = styled.div`
