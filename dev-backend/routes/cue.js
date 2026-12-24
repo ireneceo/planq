@@ -25,6 +25,8 @@ const { SYSTEM_PROMPT_QHELPER, SYSTEM_PROMPT_WORKSPACE, SYSTEM_PROMPT_GUEST, nor
 const cueQA = require('../services/cueQuestionAnalysis');
 const cueStream = require('../services/cueStream');
 const { logHelpQuestion } = cueQA;
+// 답이 못 나온 까닭 — 하루 AI 한도 / 그 밖. 코드 이름은 노트 질문(q-note note_asks)과 같다 · 글은 화면 errors.json
+const aiFail = (blocked) => (blocked === 'budget' ? ['ai_budget_blocked', 429] : ['ai_unavailable', 503]);
 
 // ─── 메모리 가드 (단일 프로세스) ───
 //   Stage 0 트래픽 기준 — 분당 10/IP, 일 50/IP. 충분 + Redis 도입 시점은 트래픽 트리거.
@@ -137,7 +139,7 @@ router.post('/help-public', async (req, res, next) => {
       });
     }
 
-    const { content, fallback } = await callLLM({
+    const { content, fallback, blocked } = await callLLM({
       purpose: 'kb_help',
       messages: [
         { role: 'system', content: (isAppBody(req.body) ? appSafePrompt(SYSTEM_PROMPT_GUEST) : SYSTEM_PROMPT_GUEST) + cueQA.CLASSIFY_INSTRUCTION },
@@ -149,7 +151,7 @@ router.post('/help-public', async (req, res, next) => {
       temperature: 0.3,
       fallback: '',
     });
-    if (fallback) return errorResponse(res, 'llm_error', 502);
+    if (fallback) return errorResponse(res, ...aiFail(blocked));
     const cls = cueQA.parseClassification(content); const answer = cls.answer;
     if (answer) {
       guestCache.set(hash, { answer, cls, expiresAt: Date.now() + GUEST_CACHE_TTL_MS });
@@ -360,21 +362,22 @@ router.post('/help', authenticateToken, ...helpLimiter, async (req, res, next) =
     //   읽기는 루프가 실행(상한 라운드 4·읽기 6·12초), 쓰기는 **제안만**(카드). 실행은 execute-action 하나.
     const useTools = CUE_TOOLS_ENABLED && finalMode === 'workspace' && !!workspaceBizId;
     const purpose = finalMode === 'qhelper' ? 'kb_help' : 'kb_answer'; const llmOpts = { purpose, temperature: 0.3, fallback: '', cacheKey: `planq-cue-${finalMode}${inApp ? '-app' : ''}`, ...cueFiles.llmOptsFor(fileCtx, purpose) };   // maxTokens 는 덮지 않는다(services/llm.js kb_answer 단일 원천)
-    let content; let fallback; let usedModel; let input_tokens; let output_tokens; let cached_tokens = 0; let proposedAction = null; let proposedActions = [];
+    let content; let fallback; let blocked; let usedModel; let input_tokens; let output_tokens; let cached_tokens = 0; let proposedAction = null; let proposedActions = [];
     if (useTools) {
       const conv = await cueTools.converse({ p: await cueTools.principalOf(req.user.id, workspaceBizId, req.user.platform_role), messages, callLLM, llmOpts,
         ...(sse ? { onEvent: sse.onEvent, isCanceled: sse.gone } : {}) });
-      ({ content = '', fallback = false } = conv); proposedAction = conv.proposal || null; proposedActions = conv.proposals || (proposedAction ? [proposedAction] : []);
+      ({ content = '', fallback = false, blocked } = conv); proposedAction = conv.proposal || null; proposedActions = conv.proposals || (proposedAction ? [proposedAction] : []);
       ({ model: usedModel, input_tokens, output_tokens, cached_tokens = 0 } = conv.usage || {});
       console.info(`[cue/help usage] rounds=${conv.usage?.rounds || 0} in=${input_tokens || 0} cached=${conv.usage?.cached_tokens || 0} out=${output_tokens || 0} reads=${conv.reads?.length || 0} cards=${proposedActions.length} ${cueFiles.usageLog(fileCtx)} ctx_ms=${ctxMs} round_ms=${(conv.usage?.round_ms || []).join('/')} total_ms=${Date.now() - reqStarted}`);
       if (conv.reads?.length) require('../services/auditService').logAudit(req, { action: 'cue.help_reads', targetType: 'business', targetId: workspaceBizId, businessId: workspaceBizId, newValue: { reads: conv.reads } });
     } else {
-      ({ content, fallback, model: usedModel, input_tokens, output_tokens, cached_tokens = 0 } = await callLLM({ ...llmOpts, messages,
+      ({ content, fallback, blocked, model: usedModel, input_tokens, output_tokens, cached_tokens = 0 } = await callLLM({ ...llmOpts, messages,
         ...(sse ? { onDelta: (t) => sse.onEvent('delta', t) } : {}) }));
     }
     if (fallback) {
-      if (sse) { sse.send('error', { message: 'llm_error' }); return res.end(); }
-      return errorResponse(res, 'llm_error', 502);
+      const [code, status] = aiFail(blocked);
+      if (sse) { sse.send('error', { message: code }); return res.end(); }
+      return errorResponse(res, code, status);
     }
     const cls = cueQA.parseClassification(content); const answer = cls.answer;
 

@@ -82,6 +82,7 @@ const ERROR_CODE_MAP: Record<string, string> = {
   // rate-limit
   'Too many login attempts, please try again later': 'rate_limit_login',
   'Too many requests': 'rate_limit_generic',
+  'Too many requests, please try again later': 'rate_limit_generic',
   // 0-F — 가입·재설정 화면이 영문 원문을 그대로 띄우던 것
   'Too many registration attempts': 'rate_limit_register',
   'Too many password reset requests': 'rate_limit_reset',
@@ -89,6 +90,11 @@ const ERROR_CODE_MAP: Record<string, string> = {
 
   // 서버 내부 오류 — 운영은 원문 대신 이 문장을 보낸다(errorHandler). 그대로 괄호에 붙이면 영어가 샌다
   'Internal server error': 'server_error',
+  'internal_error': 'server_error',
+
+  // Cue — 답이 못 나온 까닭(한도로 멈춤은 ai_budget_blocked 가 따로 온다)
+  'llm_error': 'ai_unavailable',
+  'stream_interrupted': 'network_error',
 
   // 공유·첨부 권한 (2026-09-27 보안 점검)
   'security_level_blocks_share': 'share_blocked_security',

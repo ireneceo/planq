@@ -268,7 +268,7 @@ async function callLLM({ purpose = 'generic', messages, json = false, tools = nu
   }
 
   // 일일 지출 브레이크 — 막으면 OpenAI 를 부르지 않고 기존 실패 모양 그대로(fallback:true) + blocked:'budget'.
-  //   화면·호출부는 «AI 잠시 못 씀» 과 같은 길로 간다(새 문구 없음 — Fable 19). 장부엔 blocked_calls 로 남긴다.
+  //   호출부는 실패와 같은 길로 가되, Cue·노트 질문은 blocked 를 보고 «오늘은 더 쓸 수 없어요» 로 가른다(2026-12-24). 장부엔 blocked_calls 로 남긴다.
   const owner = currentOwner(ctx);
   const blocked = aiBudget.check(cfg.tier);
   if (blocked) {

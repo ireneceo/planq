@@ -74,6 +74,8 @@
   "ai_patch_invalid": "Could not read Cue's response. Your list is unchanged — rephrase and try again.",
   "end_before_start": "The end date is before the start date.",
   "ai_unavailable": "Cue is unavailable right now. Please try again shortly.",
+  "ai_budget_blocked": "You've reached today's limit. Please try again tomorrow.",
+  "cue_quota_exceeded": "Not enough Cue uses left this month.",
   "mixed_sources": "You can only merge candidates from the same conversation (or the same mail or note).",
   "candidate_already_resolved": "Some candidates were already registered or deleted. Refresh and select again.",
   "candidate_count_invalid": "Select 2 to 20 candidates.",

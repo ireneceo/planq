@@ -344,6 +344,7 @@ const SUITES = {
   crashreport: () => require('./canary-crash-report'),
   officetext: () => require('./canary-office-text'),
   qnotecue: () => require('./canary-qnote-cue'),
+  cueerr: () => require('./canary-cue-errors'),   // 2026-12-24 Cue 가 못 답할 때 까닭 글 — 코드·영어 원문·«처리 중 오류 (…)» 0 (LLM 0)
   qnotecueask: () => require('./canary-qnote-cueask'),   // 2026-12-24 노트에서 Cue 로 이어 묻기 — 누구에게 실리나 10 + 화면 3폭·노트 새 창 (LLM 0)
   reviewentry: () => require('./canary-review-entry'),
   mailbrief: () => require('./canary-mail-brief'),

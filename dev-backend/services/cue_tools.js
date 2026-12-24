@@ -702,7 +702,7 @@ async function converse({ p, messages, callLLM, llmOpts = {}, onEvent = null, is
     usage = { input_tokens: usage.input_tokens + (r.input_tokens || 0), cached_tokens: usage.cached_tokens + (r.cached_tokens || 0),
       output_tokens: usage.output_tokens + (r.output_tokens || 0), model: r.model || usage.model, rounds: usage.rounds + 1,
       round_ms: [...usage.round_ms, Date.now() - roundStarted] };
-    if (r.fallback) return accepted.length ? await done(r.content) : { fallback: true, usage, reads };
+    if (r.fallback) return accepted.length ? await done(r.content) : { fallback: true, blocked: r.blocked, usage, reads };
     const calls = Array.isArray(r.tool_calls) ? r.tool_calls : [];
     if (!calls.length) {
       // «OO에게 ~ 요청해줘» 인데 카드 없이 «메시지는 못 보낸다·누구 말씀인가요» 로 답했다(2026-11-27 dev 실측 «대표님께 계약서 검토 요청해줘»).

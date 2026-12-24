@@ -207,6 +207,18 @@ export function useCueChat(opts: Options) {
     // 붙인 파일 — 번호만 보낸다. 읽기 권한·본문은 서버가 매 턴 다시 본다(services/cueFiles).
     const files = (extra?.files || []).filter((f) => Number.isInteger(f.id) && f.id > 0).slice(0, 5);
     setSubmitting(true);
+    // 오류 글은 이 함수 하나로(흘려 받기·JSON 같은 해석) — 표면이 준 글은 그대로 쓴다(다시 옮기면 «처리 중 오류 (…)» 로 싸인다).
+    //   한도(429)인데 모르는 말이면 «요청이 너무 많아요». 까닭 코드(ai_budget_blocked 등)는 errors.json 에 있다.
+    const errorText = (codes: Array<string | undefined>, status?: number): string => {
+      const known = codes.filter((c): c is string => !!c);
+      for (const c of known) {
+        const own = translateError?.(c); if (own) return own;
+        const v = tErr(c, ''); if (v && v !== c) return v;
+      }
+      if (status === 429) return mapApiError('Too many requests', tErr as never);
+      return mapApiError(known[known.length - 1] || `HTTP ${status || 500}`, tErr as never);
+    };
+    const failTurn = (error: string) => setTurns((prev) => prev.map((tn, i) => i === prev.length - 1 ? { ...tn, error, loading: false, phase: undefined } : tn));
     // ★ 앞선 대화(답이 온 턴만)를 같이 보낸다. 여태 질문 한 줄만 보내 Cue 가 매번 처음 듣는 사람처럼
     //   굴었다 — 자기가 단 "2) …" 를 사용자가 "2번" 이라 해도 못 알아들었다(2026-10-06 신고).
     // ★ 실행한 카드의 결과(무엇을 만들었고 #번호)도 싣는다 — «그 업무에 연결해» 를 다음 턴에 실제 id 로 알아듣게(Fable D3).
@@ -262,23 +274,19 @@ export function useCueChat(opts: Options) {
           onText: (a) => setTurns((prev) => prev.map((tn, i) => i === prev.length - 1 ? { ...tn, a, phase: a ? undefined : tn.phase } : tn)),
           onSearching: () => setTurns((prev) => prev.map((tn, i) => i === prev.length - 1 ? { ...tn, a: '', phase: 'searching' } : tn)),
           onDone: (data) => finishTurn(data),
-          onError: (code) => {
-            const msg = (translateError?.(code) || code) as string;   // JSON 경로(throw new Error(...))와 같은 해석
-            // 이미 흘린 글은 버리지 않는다 — 부분 글 + 오류 한 줄(Fable 2026-10-23)
-            setTurns((prev) => prev.map((tn, i) => i === prev.length - 1 ? { ...tn, error: mapApiError(new Error(msg), tErr as never), loading: false, phase: undefined } : tn));
-          },
+          // 이미 흘린 글은 버리지 않는다 — 부분 글 + 오류 한 줄(Fable 2026-10-23)
+          onError: (code) => failTurn(errorText([code])),
         });
         return;
       }
-      const j = await res.json();
-      if (!res.ok || !j.success) {
-        throw new Error((translateError?.(j.message) || j.message || 'Cue error') as string);
+      const j = await res.json().catch(() => null);   // 앞단이 HTML(502 등)을 주면 null
+      if (!res.ok || !j?.success) {
+        failTurn(errorText([j?.code, j?.message], res.ok ? 502 : res.status));
+        return;
       }
       finishTurn(j.data);
     } catch (e) {
-      setTurns((prev) => prev.map((tn, i) => i === prev.length - 1
-        ? { ...tn, error: mapApiError(e, tErr as never), loading: false, phase: undefined }
-        : tn));
+      failTurn(mapApiError(e, tErr as never));
     } finally {
       setSubmitting(false);
     }
