@@ -73,3 +73,8 @@ en "Welcome! Tell us in one line what you signed up to do, and we'll point you t
 - 까닭(추정): Gmail help@irenewp.com 계정에 help@planq.kr 이 «다른 주소에서 메일 보내기» 로 등록돼 있지 않음. help@planq.kr 로 온 메일은 정상 도착(16통).
 - 이어서: Irene 이 Gmail 에 주소 추가 → 견본 다시 → `from_email`=help@planq.kr 이면 `--apply`(한국 08~21시, 남은 7곳).
 - 운영 실행법: 운영 /tmp 에 scripts/·services/ 를 만들어 두 파일을 복사하고 models·utils·node_modules·services/{emailService,lastActive}.js 는 /opt/planq/backend 것을 링크, 작업 폴더 /opt/planq/backend 에서 실행. 끝나면 지운다.
+
+### 9-2. 발송 완료 (2026-12-24 09:32 KST)
+- Gmail 에 help@planq.kr 등록 뒤 견본 3통 재발송 → 모두 `PlanQ <help@planq.kr>` · DKIM(planq.kr)·SPF pass → 고객 7곳 발송. EmailLog `welcome_back` 7행 sent(user 17·30·32·36·63·74·104) · 1분 뒤 반송 0 · 다시 돌리면 7곳 모두 «이미 보냄».
+- 집계(운영 읽기만): **2026-12-31** 답장(help@planq.kr 로 온 메일)·반송·재접속(last_login_at·세션) / **2027-01-07** 첫 업무 생성. 비교 기준 = 발송 시점(재접속 0 · 업무 0건이 다수).
+- 답이 없는 곳에는 다시 먼저 보내지 않는다(D76).
