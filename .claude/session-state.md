@@ -1,3 +1,11 @@
+### 답 기다림: 워크스페이스를 기기마다 따로 기억하게 바꿀지 (방 467165cd · 2026-12-24)
+- 무엇: Irene «디바이스가 다르면 전환 안내 안해도 되는 거 아니야? 왜 동기화?» — 2026-09-11 Q4 «모든 기기 같이»(docs/WORKSPACE_SCOPE_DESIGN.md) 결정과 반대라 코드 안 고치고 물음.
+- 답이 «예» 면: 계획 `.claude/plans/qmxzx5yd2.md` 권고안 A → Fable 설계 → 구현 → Fable 완료 검증 · DECISIONS 새 항목(«Q4 를 바꿈»). «아니오» 면: 할 일 없음.
+
+### 끝남: 세팅 초안 남은 화면 3개 (방 467165cd · 2026-12-24 · [Opus])
+- 3장 메일(`SetupMailStep`·서버 `services/setupMailHint.js`·GET setup/mail-hint) · 대시보드 «준비 끝» 띠(`SetupDoneBand`) · «나중에» 뒤 체크리스트 줄(onboarding `setup_draft`, 대표만).
+- 구글은 바로 로그인이 닫혀 있어 앱 비밀번호 창. 실제 메일 연결 끝단은 시험 메일 계정이 없어 확인 못 함. 도움말 글(setup draft)은 다음 배포 시드 때 반영.
+
 ### 답 기다림: 요금 변경 마무리 — 허락 창에서 멈춘 명령을 이어서 해도 되는가 (방 971a8401 · 2026-12-24)
 - 무엇: Irene 가 12-24 01:06 «다 바꿔. 권고대로» 로 네 가지를 승인함(결정은 끝). 멈춘 것은 개발 서버 작업 명령 하나 — ④ 알림 파일 `dev-backend/services/marginAlert.js` 만들기 · `server.js` 매일 cron 에 한 줄 · q-note 주석/문서 문구 · 개발 백엔드 재시작. 운영·외부 발송 없음. 실행 안 함.
 - 왜: 명령이 길어 허락 창이 떴고 90초 안에 답이 없었다.
@@ -341,7 +349,7 @@
   dev-login 시험 워크스페이스 목록에 `ws-kc84uh`(ws 41695 «[확인용] 세팅 초안») 추가.
 - 검증: API 실호출 17/17 + 한도 2/2(시험 스크립트는 지움) · 가드 98/99 · health 110/110 · build EXIT 0 · 크롬 3폭(390·820·1440) 폰 9·태블릿 9·데스크탑 14 실패 0. ws 41695 는 시험 뒤 pending 으로 돌려 둠.
 - Fable 완료 게이트(이 사안 3번째 호출) **PASS** — 실HTTP 59/59(권한 줄·apply 가짜 열쇠 9개 무시·되돌리기 대표만·초대 dry_run 발송 0) · 실브라우저 초대 확인창 주소 20/20 · 차단 0. 비차단 반영: 주석 사실 맞춤 · 2~50명 초대 화면에도 메일 연결 줄.
-- 남은 일(설계 §5-1 과 다름 — 다음에 할지 Irene 판단): ① [3/4] 메일 종류 짐작 장 없음(서버 `GET /setup/mail-hint`·MX 조회도 아직 없음 — 메일은 4장 설정 링크 한 줄) ② 대시보드 «준비 끝 — 만든 것 N개» 한 번 띠 없음(3장 문구로 대신) ③ «나중에» 뒤 대시보드 체크리스트 줄 없음(설정 브랜드 탭 «세팅 초안 만들기» 줄만 — 체크리스트는 2단계 설정 홈과 같이). 실제 초대 발송 끝단은 시험 워크스페이스 좌석 0 이라 못 잼(기존 invite 문 그대로).
+- (이전 · 2026-12-24 방 467165cd 가 ①②③ 다 만듦) 남은 일: ① [3/4] 메일 종류 짐작 장 없음(서버 `GET /setup/mail-hint`·MX 조회도 아직 없음 — 메일은 4장 설정 링크 한 줄) ② 대시보드 «준비 끝 — 만든 것 N개» 한 번 띠 없음(3장 문구로 대신) ③ «나중에» 뒤 대시보드 체크리스트 줄 없음(설정 브랜드 탭 «세팅 초안 만들기» 줄만 — 체크리스트는 2단계 설정 홈과 같이). 실제 초대 발송 끝단은 시험 워크스페이스 좌석 0 이라 못 잼(기존 invite 문 그대로).
 - Irene 12-21 «권고대로 진행» (세무 일정·수임 계약서 조항만 업계 감각으로 한 번 봐 주세요). 설계 `docs/WORKSPACE_SETUP_DRAFT_DESIGN.md`.
 - 1/2 서버(이 방): 새 표 3 + businesses.setup_prompt + 틀 seed_key(`migrate-setup-draft.js` 멱등) · 틀 15·양식 3(`seed-setup-templates.js`) · 묶음 `config/setupBundles` · 계산·적용·되돌리기 `services/setupDraft` · API `routes/setup_draft.js`(GET /setup · preview · apply · runs/:id/revert · PUT prompt — 대표·관리자, 권한·모듈 줄은 대표만) · 새 워크스페이스 setup_prompt=pending · 틀·양식 목록 추천 맨 앞 · 배포 슬롯 2줄.
 - 검증: `node dev-backend/scripts/check-setup-draft.js` 46/46(골든 5사례 · 두 번 적용 중복 0 · 되돌리기 쓰인 역할 남김 · 관리자 skipped_not_owner · 멤버·남의 곳 403 · 모르는 열쇠 무시) · 가드 98/99.
