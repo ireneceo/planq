@@ -475,6 +475,7 @@ res.status(400).json({ success: false, message: 'Error description' });
 | 기능 정의서 | `docs/FEATURE_SPECIFICATION.md` | 초기 설계 (04-19) |
 | 보안 설계 | `docs/SECURITY_DESIGN.md` | 초기 설계 (04-15) — 지금 값은 이 파일 «보안» 절 |
 | 개발 로드맵 + 프롬프트 | `docs/DEVELOPMENT_ROADMAP.md` | 초기 설계 (04-14) |
+| 구축형(기업 전용 설치) 설계·개발 계획 | `docs/ENTERPRISE_BUILD_PLAN.md` | 정본 (12-24) — 옛 `ONPREM_DESIGN.md` 대신 |
 | Q Bill·서명·결제 통합 설계 | `docs/Q_BILL_SIGNATURE_DESIGN.md` | 초기 설계 (04-26) — 지금 규칙은 `.claude/rules/qbill.md`·`billing.md` |
 | UI 디자인 가이드 | `dev-frontend/UI_DESIGN_GUIDE.md` | 계속 고침 |
 | 색상 가이드 | `dev-frontend/COLOR_GUIDE.md` | 07-26 까지 고침 |
