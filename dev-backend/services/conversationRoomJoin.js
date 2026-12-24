@@ -96,6 +96,22 @@ function cancelJoin(socket, conversationId) {
   st.pending.delete(conversationId);
 }
 
+/**
+ * 다시 초대됐거나 역할이 오른 사람 — 화면은 방 신청을 «처음 볼 때 한 번» 만 보내므로, 회수된 방은 새로고침 전까지 다시 신청하지 않는다.
+ *   신청해 둔 방(want)만 다시 **판정**한다(권한을 주지 않는다 — 못 보면 그대로 못 들어간다). 부르는 쪽은 결과를 기다리지 않아도 된다.
+ */
+async function rejoinWanted(io, userId, conversationId = null) {
+  if (!io || !userId) return;
+  try {
+    for (const s of await io.in(`user:${userId}`).fetchSockets()) {
+      const st = states.get(s);
+      if (!st) continue;
+      const ids = conversationId ? [Number(conversationId)] : [...st.want];
+      for (const id of ids) if (st.want.has(id) && !s.rooms.has(`conv:${id}`)) requestJoin(s, id);
+    }
+  } catch (e) { console.warn('[socket] rejoinWanted', e.message); }
+}
+
 function schedule(socket, st, deps) {
   if (st.timer || st.running) return;
   st.timer = setTimeout(() => { st.timer = null; void flush(socket, st, deps); }, WINDOW_MS);
@@ -135,4 +151,4 @@ async function flush(socket, st, deps = {}) {
   }
 }
 
-module.exports = { requestJoin, cancelJoin, decide };
+module.exports = { requestJoin, cancelJoin, rejoinWanted, decide };

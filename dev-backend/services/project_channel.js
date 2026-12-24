@@ -347,6 +347,7 @@ async function joinUsersToConversations({ convIds, businessId, userIds, actorUse
       } catch { /* 감사 실패가 참여를 막지 않는다 */ }
       // routes/conversations.js emitParticipantsChanged 와 같은 신호
       if (io) io.to(`conv:${cv.id}`).to(`conv:${cv.id}:staff`).to(`user:${uid}`).emit('conversation:participants', { conversation_id: cv.id });
+      void require('./conversationRoomJoin').rejoinWanted(io, uid, cv.id);
     }
   }
   if (notice && joinedByConv.size) {

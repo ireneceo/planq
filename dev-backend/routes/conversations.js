@@ -726,6 +726,7 @@ function emitParticipantsChanged(req, conversationId, userId) {
   if (!io) return;
   const payload = { conversation_id: conversationId };
   io.to(`conv:${conversationId}`).to(`conv:${conversationId}:staff`).to(`user:${userId}`).emit('conversation:participants', payload);
+  void require('../services/conversationRoomJoin').rejoinWanted(io, userId, conversationId);   // 뺐다 다시 초대한 사람
 }
 
 // 프로젝트 대화방에 워크스페이스 멤버를 넣으면 **프로젝트 멤버로도** 넣는다(2026-11-16 Irene «서로 연결된 건데 각각 따로 초대»).
@@ -894,10 +895,8 @@ router.delete('/:businessId/:id/participants/:userId', authenticateToken, checkB
     }
     // viewer 행까지 지운다 — 내보내면 핀·읽음 커서도 리셋. 다시 열면 «보는 중» 으로만 돌아온다.
     const removed = await removeRows({ conversation_id: conv.id, user_id: targetUserId });
-    // 사적 대화방에서 빠진 사람은 열어 둔 소켓도 그 방에서 뺀다 — 안 빼면 연결이 끊길 때까지 새 메시지를 받는다(D3).
-    if (removed && await require('../middleware/access_scope').isPrivateConversation(conv)) {
-      require('../services/socketRevoke').leaveConversationRooms(req.app.get('io'), targetUserId, conv.id);
-    }
+    // 이제 이 방을 못 보는 사람이면 열어 둔 소켓도 뺀다 — 안 빼면 연결이 끊길 때까지 새 메시지·내부 메모를 받는다(D3 · 2026-12-24 방 종류 무관).
+    if (removed) await require('../services/socketRevoke').leaveConversationIfHidden(req.app.get('io'), targetUserId, conv);
     if (removed) emitParticipantsChanged(req, conv.id, targetUserId);
     // 내보낸 사람이 이 방 응대 담당이면 비운다(+방송) — 참여자 아닌 담당은 알림을 못 받는다(services/convCare).
     if (removed) await require('../services/convCare').clearAssignee(conv.business_id, targetUserId, { conversationId: conv.id, io: req.app.get('io'), actorUserId: req.user.id, req });

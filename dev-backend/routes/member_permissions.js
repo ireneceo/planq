@@ -186,6 +186,7 @@ router.put('/:businessId/members/:userId/role', authenticateToken, checkBusiness
       oldValue: { role: oldRole, user_id: targetMember.user_id },
       newValue: { role },
     });
+    await require('../services/socketRevoke').syncRoomsToRole(req.app.get('io'), targetUserId, businessId);   // 강등이면 이제 못 보는 방의 실시간을 거둔다
     req.app.get('io')?.to(`user:${targetUserId}`).emit('permissions:updated', { business_id: businessId });   // 0-E E-2
     return successResponse(res, { user_id: targetUserId, role });
   } catch (e) { next(e); }

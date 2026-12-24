@@ -1,6 +1,7 @@
 // 실시간(소켓) 접근 회수 — HTTP 는 매 요청 권한을 다시 보지만 소켓 룸은 들어온 뒤로 다시 보지 않는다.
 //   그래서 워크스페이스에서 내보낸 멤버·정지한 계정이 연결이 끊길 때까지 그 워크스페이스 방송을
 //   계속 받았다(2026-10-09 보안점검). 권한이 줄어드는 문에서 여기를 부른다.
+// platformroom-exempt: 세거나 목록을 만드는 곳이 아니라 «이미 든 방에서 뺄지» — 안내방도 똑같이 회수 대상이다(판정은 canAccessConversation)
 'use strict';
 
 // 회수 번호 — 방 입장(services/conversationRoomJoin)은 «권한 읽기 → 입장» 사이에 시간이 있다. 그 사이 회수가 끼면
@@ -14,6 +15,48 @@ function leaveConversationRooms(io, userId, conversationId) {
   seq += 1;
   if (!io || !userId || !conversationId) return;
   io.in(`user:${userId}`).socketsLeave([`conv:${conversationId}`, `conv:${conversationId}:staff`]);
+}
+
+/**
+ * 대화방에서 내보낸 뒤 — 그 사람이 **이제 그 방을 못 보면** 소켓도 뺀다(2026-12-24 Fable). 참여 행을 지운 **뒤에** 부른다.
+ *   방 종류로 가르지 않는다: 멤버는 프로젝트·고객 방도 참여한 방만 보고, 대표·관리자는 참여자가 아니어도 본다 —
+ *   판정은 입장과 같은 access_scope.canAccessConversation 하나. 판정이 실패하면 뺀다(닫는 쪽).
+ */
+async function leaveConversationIfHidden(io, userId, conv) {
+  let visible = false;
+  try { visible = await require('../middleware/access_scope').canAccessConversation(userId, conv); }
+  catch (e) { console.warn('[socketRevoke] leaveConversationIfHidden', e.message); }
+  if (!visible) leaveConversationRooms(io, userId, conv.id);
+}
+
+/**
+ * 역할이 바뀐 뒤(관리자·대표 → 멤버) — 그 워크스페이스에서 이제 못 보는 대화방·프로젝트 방에서만 뺀다. 역할을 커밋한 **뒤에** 부른다.
+ *   역할이 올랐으면 뺄 것은 없고, 화면이 신청해 둔 방에 다시 들인다(강등됐다 돌아온 사람 — conversationRoomJoin.rejoinWanted).
+ */
+async function syncRoomsToRole(io, userId, businessId) {
+  seq += 1;
+  if (!io || !userId || !businessId) return;
+  try {
+    const sockets = await io.in(`user:${userId}`).fetchSockets();
+    const inRooms = (re) => [...new Set(sockets.flatMap((s) => [...s.rooms]).map((r) => Number(re.exec(r)?.[1])).filter(Boolean))];
+    const convIds = inRooms(/^conv:(\d+)(?::staff)?$/);
+    const projIds = inRooms(/^project:(\d+)$/);
+    const { Conversation, Project } = require('../models');
+    const { getUserScope, canSeeProject } = require('../middleware/access_scope');
+    const [convs, projs] = await Promise.all([
+      convIds.length ? Conversation.findAll({ where: { business_id: businessId, id: convIds }, attributes: ['id'], raw: true }) : [],
+      projIds.length ? Project.findAll({ where: { business_id: businessId, id: projIds }, attributes: ['id'], raw: true }) : [],
+    ]);
+    const { join } = await require('./conversationRoomJoin').decide(userId, convs.map((c) => Number(c.id)));
+    for (const c of convs) if (!join.has(Number(c.id))) leaveConversationRooms(io, userId, c.id);
+    if (projs.length) {
+      const scope = await getUserScope(userId, businessId);
+      for (const p of projs) if (!canSeeProject(scope, p.id)) io.in(`user:${userId}`).socketsLeave(`project:${p.id}`);
+    }
+    await require('./conversationRoomJoin').rejoinWanted(io, userId);
+  } catch (e) {
+    console.warn('[socketRevoke] syncRoomsToRole', e.message);
+  }
 }
 
 /**
@@ -87,4 +130,4 @@ async function leaveHiddenProjectRooms(io, projectId) {
   }
 }
 
-module.exports = { revokeSeq, leaveConversationRooms, leaveBusinessRooms, disconnectUser, leaveHiddenProjectRooms };
+module.exports = { revokeSeq, leaveConversationRooms, leaveConversationIfHidden, syncRoomsToRole, leaveBusinessRooms, disconnectUser, leaveHiddenProjectRooms };

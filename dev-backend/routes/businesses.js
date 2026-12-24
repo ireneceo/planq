@@ -1314,6 +1314,7 @@ router.patch('/:id/members/:memberId/role', authenticateToken, async (req, res, 
       oldValue: { role: prevRole, user_id: member.user_id }, newValue: { role: nextRole },
     }, { transaction: t });
     await t.commit();
+    await require('../services/socketRevoke').syncRoomsToRole(req.app.get('io'), member.user_id, businessId);   // 강등이면 이제 못 보는 방의 실시간을 거둔다
     try { req.app.get('io')?.to(`business:${businessId}`).emit('member:updated', { user_id: member.user_id, business_id: businessId }); } catch { /* 신호는 부가 */ }
     return successResponse(res, member.toJSON());
   } catch (err) { await t.rollback().catch(() => {}); next(err); }

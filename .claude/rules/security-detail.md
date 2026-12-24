@@ -66,7 +66,7 @@ paths:
 6. **프로젝트 방은 둘이다** — 멤버 `project:<id>` / 고객 `project:<id>:client`. 방송은 **`services/projectRoom.emitProject` 한 문**
    (고객 방에는 `CLIENT_VIEW` 에 등록된 사건만 고객용으로 — 업무는 `taskClientView`, 나머지는 신호. 모르는 사건은 고객에게 안 간다).
    `io.to(\`project:…\`)` 직접 쓰기는 가드 `--category=broadcast`(checkProjectRoom)가 막는다. 대화방은 `isVisibleToClient` 로 `conv:<id>` / `:staff` 를 고른다.
-7. **권한이 줄면 실시간도 회수한다** — 멤버 내보내기 → `socketRevoke.leaveBusinessRooms` · 정지/탈퇴/비밀번호 재설정 → `disconnectUser`
+7. **권한이 줄면 실시간도 회수한다** — 멤버 내보내기 → `socketRevoke.leaveBusinessRooms` · 대화방 내보내기 → `leaveConversationIfHidden` · 역할 변경 → `syncRoomsToRole` · 정지/탈퇴/비밀번호 재설정 → `disconnectUser`
    (소켓 인증이 계정 상태를 본다). 비밀번호 재설정은 refresh 토큰 전부 revoke.
 8. **응답 비밀값은 전역 toJSON 한 곳이 내린다**(`models/index.js`) — `_enc`·`_encrypted`·비밀번호/공유 비밀번호 해시·일회용 토큰·평문 결제 비밀값.
    보유 여부가 필요하면 **원본 행(인스턴스)에서** 읽는다(toJSON 뒤 객체에는 없다).
