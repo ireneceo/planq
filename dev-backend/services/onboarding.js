@@ -97,7 +97,7 @@ async function getOnboardingState({ businessId, userId }) {
   if (!membership || !PERSONAL_ROLES.has(membership.role)) return null;
   const isManager = ELIGIBLE_ROLES.has(membership.role);
 
-  const business = await Business.findByPk(bizId, { attributes: ['id', 'onboarding_dismissed_at'] });
+  const business = await Business.findByPk(bizId, { attributes: ['id', 'onboarding_dismissed_at', 'setup_prompt'] });
   if (!business) return null;
 
   const meSteps = await personalSetup(userId, bizId);
@@ -140,6 +140,9 @@ async function getOnboardingState({ businessId, userId }) {
     steps: legacySteps,
     groups,
     stages,
+    // 세팅 초안을 «나중에» 로 미룬 대표에게만 — 만들면 setup_prompt='done' 이라 저절로 사라진다(옛 워크스페이스 NULL 은 안 뜬다)
+    //   대표 판정은 routes/setup_draft.js 와 같은 함수
+    setup_draft: business.setup_prompt === 'skipped' && await require('./payrollAccess').isOwnerOf(userId, bizId),
   };
 }
 

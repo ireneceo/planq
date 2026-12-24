@@ -183,6 +183,28 @@ const allOn = (plan) => plan.items.map((i) => ({ key: i.key, on: i.default_on })
   const sk = await api(OWNER, 'PUT', `/api/businesses/${BIZ}/setup/prompt`, { status: 'skipped' }, BIZ);
   ok(sk.status === 200, '건너뛰기 200 (done 이면 바뀌지 않음)', sk.body);
 
+  console.log('⑨ 메일 종류 짐작 · «나중에» 줄');
+  const H = require('../services/setupMailHint');
+  const hintIs = async (d, provider, preset) => { const h = await H.hintForDomain(d); ok(h.provider === provider && h.preset === preset, `${d} → ${provider}/${preset}`, h); };
+  await hintIs('gmail.com', 'google', 'gmail'); await hintIs('naver.com', 'naver', 'naver'); await hintIs('hanmail.net', 'daum', 'daum');
+  await hintIs('outlook.kr', 'microsoft', 'outlook'); await hintIs('privaterelay.appleid.com', 'unknown', 'custom'); await hintIs('', 'unknown', 'custom');
+  const mxIs = (mx, provider, extra) => { const h = H.classifyMx(mx); ok(h.provider === provider && (!extra || h.imap_prefill === extra), `MX ${mx[0] || '없음'} → ${provider}`, h); };
+  mxIs(['aspmx.l.google.com'], 'google'); mxIs(['acme-com.mail.protection.outlook.com'], 'microsoft'); mxIs(['mx1.worksmobile.com'], 'hosted', 'imap.worksmobile.com');
+  mxIs(['mail.gmate.co.kr'], 'hosted'); mxIs([], 'unknown');
+  await hintIs('google.com', 'google', 'gmail'); // 실제 DNS
+  const t0 = Date.now(); await hintIs('no-such-domain-planq-check.invalid', 'unknown', 'custom'); ok(Date.now() - t0 < 2500, '없는 도메인도 2.5초 안', Date.now() - t0);
+  const mh = await api(OWNER, 'GET', `/api/businesses/${BIZ}/setup/mail-hint?domain=naver.com`, null, BIZ);
+  ok(mh.status === 200 && mh.body.data.provider !== 'naver' && typeof mh.body.data.connected === 'boolean', '대표 200 · 화면이 보낸 도메인은 무시', mh.body);
+  const mm = await api(MEMBER, 'GET', `/api/businesses/${BIZ}/setup/mail-hint`, null, BIZ); ok(mm.status === 403, '멤버 메일 짐작 403', mm.status);
+  const mo = await api(ADMIN, 'GET', '/api/businesses/7/setup/mail-hint', null, 7); ok(mo.status === 403, '다른 워크스페이스 메일 짐작 403', mo.status);
+  const row = async (uid) => (await api(uid, 'GET', `/api/businesses/${BIZ}/onboarding`, null, BIZ)).body.data?.setup_draft;
+  ok((await row(OWNER)) === false, 'done = 체크리스트 줄 없음');
+  await q("UPDATE businesses SET setup_prompt = 'pending' WHERE id = :b", { b: BIZ });
+  await api(OWNER, 'PUT', `/api/businesses/${BIZ}/setup/prompt`, { status: 'skipped' }, BIZ);
+  ok((await row(OWNER)) === true && (await row(ADMIN)) === false && (await row(MEMBER)) === false, '«나중에» 뒤 줄 = 대표만');
+  await q('UPDATE businesses SET setup_prompt = NULL WHERE id = :b', { b: BIZ });
+  ok((await row(OWNER)) === false, '옛 워크스페이스(NULL) = 줄 없음');
+
   await q("UPDATE businesses SET setup_prompt = 'pending' WHERE id = :b", { b: BIZ });
   console.log(`\n결과: PASS ${pass} / FAIL ${fail}`);
   await sequelize.close();

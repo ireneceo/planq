@@ -44,6 +44,16 @@ router.get('/:businessId/setup', authenticateToken, checkBusinessAccess, async (
   } catch (e) { return fail(res, next, e); }
 });
 
+// 메일 종류 짐작 — 주소는 서버가 로그인한 사람 것만 읽는다. 짐작 실패도 200(unknown)
+router.get('/:businessId/setup/mail-hint', authenticateToken, checkBusinessAccess,
+  perUserLimiter('setup-mail-hint', { windowMs: 60 * 1000, max: 20 }),
+  async (req, res, next) => {
+    try {
+      const ctx = await adminRole(req, res); if (!ctx) return;
+      return successResponse(res, await require('../services/setupMailHint').mailHint({ businessId: ctx.businessId, userId: req.user.id }));
+    } catch (e) { return fail(res, next, e); }
+  });
+
 // audit-exempt: 미리보기 계산만 — 쓰기 없음(적용·되돌리기·건너뛰기가 감사를 남긴다)
 router.post('/:businessId/setup/preview', authenticateToken, checkBusinessAccess,
   perUserLimiter('setup-preview', { windowMs: 60 * 1000, max: 60 }),

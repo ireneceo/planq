@@ -1,5 +1,5 @@
 // 세팅 초안 첫 접속 /setup — 4장 (2026-12-21 · docs/WORKSPACE_SETUP_DRAFT_DESIGN.md §5-1 · 서버 1/2 a456370f4)
-//   [1/4] 질문(인원·업종·세부·일하는 방식·부서) → [2/4] 미리보기(서버 계산 그대로 · 줄 체크·이름 고치기) → [3/4] 적용 결과 → [4/4] 다음 할 일.
+//   [1/4] 질문(인원·업종·세부·일하는 방식·부서) → [2/4] 미리보기(서버 계산 그대로 · 줄 체크·이름 고치기) → [3/4] 업무 메일 연결 → [4/4] 다음 할 일.
 //   ★ 계산하지 않는다 — 줄 목록·기본 체크·«이미 있음» 은 서버 preview 가 준 것 그대로. 적용도 서버가 같은 답으로 다시 계산해 그 안의 열쇠만 받는다.
 //   ★ 대표만 온다(ModeGate · utils/setupGate). 관리자가 주소로 직접 열면 서버가 권한 줄을 skipped_not_owner 로 남긴다.
 //   «시작하기»(/welcome) 와 같은 전체 화면 틀 — 모달 없음. 나가는 길: «나중에» (skipped) · 끝(대시보드).
@@ -13,6 +13,8 @@ import {
   type SetupState, type SetupAnswers, type SetupPlan, type SetupItem, type SetupGroup, type SetupSize, type ApplyResult,
 } from './setupDraftApi';
 import SetupNextStep from './SetupNextStep';
+import SetupMailStep from './SetupMailStep';
+import { markSetupDone } from '../../components/Onboarding/SetupDoneBand';
 import {
   Page, TopBar, Brand, StepText, TopBtn, Main, Title, Sub, Card, CardTitle, FieldLabel, Chips, Chip, TextInput, Row,
   Actions, PrimaryBtn, SecondaryBtn, ErrText, Hint, Notice, ItemRow, ItemCheck, ItemMain, ItemLabel, NameBtn, Tags, Tag, ItemNote,
@@ -128,7 +130,7 @@ const SetupDraftPage: React.FC = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [plan, choices]);
 
-  // ── 3장: 적용 ──
+  // ── 적용 → 3장(메일) ──
   const apply = async () => {
     if (!plan || busy) return;
     setBusy(true); setErr('');
@@ -154,7 +156,8 @@ const SetupDraftPage: React.FC = () => {
     try { if (state?.prompt === 'pending') await skipSetup(businessId); } catch { /* 나중에 — 못 남겨도 대시보드로(다음 접속 때 다시 뜬다) */ }
     window.location.assign('/dashboard');
   };
-  const finish = () => window.location.assign('/dashboard');
+  // 끝 — 대시보드에 «준비 끝 — 만든 것 N개» 띠를 한 번 띄운다
+  const finish = () => { if (result) markSetupDone(businessId, result.applied_count); window.location.assign('/dashboard'); };
 
   const groups = useMemo(() => {
     if (!plan) return [];
@@ -335,23 +338,12 @@ const SetupDraftPage: React.FC = () => {
           </>
         )}
 
-        {step === 3 && result && plan && (
+        {step === 3 && result && (
           <>
-            <Title data-testid="setup-done-title">{t('done.title', { n: result.applied_count })}</Title>
-            <Sub>{t('done.sub')}</Sub>
-            {groups.map(({ g, items }) => {
-              const made = items.filter((it) => result.items.some((r) => r.key === it.key && ['created', 'updated', 'removed'].includes(r.outcome)));
-              if (!made.length) return null;
-              return (
-                <Card key={g}>
-                  <CardTitle>{t(`group.${g}`)}</CardTitle>
-                  <Tags>{made.map((it) => <Tag key={it.key}>{choices[it.key]?.name?.trim() || setupItemLabel(it, t)}</Tag>)}</Tags>
-                </Card>
-              );
-            })}
-            <Actions>
-              <PrimaryBtn type="button" onClick={() => setStep(4)} data-testid="setup-to-next">{t('next')}</PrimaryBtn>
-            </Actions>
+            {result.applied_count > 0 && (
+              <Notice data-testid="setup-done-title"><strong>{t('done.title', { n: result.applied_count })}</strong><br />{t('done.sub')}</Notice>
+            )}
+            <SetupMailStep businessId={businessId} onNext={() => setStep(4)} />
           </>
         )}
 

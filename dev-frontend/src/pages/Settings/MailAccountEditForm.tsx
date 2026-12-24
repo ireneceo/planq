@@ -76,25 +76,31 @@ interface FormProps {
   onClose: () => void;
   /** 새로 추가할 때 처음 고를 메일 종류(MAIL_PRESETS key) — 무료 «내 업무 점검» 의 메일 타일이 넘긴다. 없으면 종전대로 gmail. */
   initialPreset?: string;
+  /** 새로 추가할 때 미리 채울 주소(세팅 초안 — 로그인 주소) — 받기·보내기 아이디도 같이 채운다. */
+  initialEmail?: string;
+  /** 새로 추가 + 직접 입력일 때 미리 채울 받기 서버. 없으면 주소로 제안한다. */
+  initialImapHost?: string;
 }
 
-const MailAccountEditForm: React.FC<FormProps> = ({ initial, businessId, scope, onSaved, onClose, initialPreset }) => {
+const MailAccountEditForm: React.FC<FormProps> = ({ initial, businessId, scope, onSaved, onClose, initialPreset, initialEmail, initialImapHost }) => {
   const { t } = useTranslation('qmail');
   const isEdit = !!initial;
   const startPreset = (!isEdit && initialPreset && MAIL_PRESETS.find(x => x.key === initialPreset)) || MAIL_PRESETS[0];
+  const startEmail = isEdit ? '' : (initialEmail || '');
+  const startHost = startPreset.imap_host || (isEdit ? '' : (initialImapHost || suggestImapHost(startEmail)));
   const [preset, setPreset] = useState<string>(isEdit ? 'custom' : startPreset.key);
   const initialForm = (): FormState => ({
-    email: initial?.email || '',
+    email: initial?.email || startEmail,
     display_name: initial?.display_name || '',
-    imap_host: initial?.imap_host || startPreset.imap_host,
+    imap_host: initial?.imap_host || startHost,
     imap_port: initial?.imap_port || startPreset.imap_port,
-    imap_username: initial?.imap_username || '',
+    imap_username: initial?.imap_username || startEmail,
     imap_password: '',
     imap_tls: initial?.imap_tls ?? true,
     imap_folder: initial?.imap_folder || 'INBOX',
     smtp_host: initial?.smtp_host || startPreset.smtp_host,
     smtp_port: initial?.smtp_port || startPreset.smtp_port,
-    smtp_username: initial?.smtp_username || '',
+    smtp_username: initial?.smtp_username || startEmail,
     smtp_password: '',
     smtp_tls: initial?.smtp_tls ?? true,
     is_active: initial?.is_active ?? true,
@@ -102,7 +108,9 @@ const MailAccountEditForm: React.FC<FormProps> = ({ initial, businessId, scope, 
   const [form, setForm] = useState<FormState>(initialForm);
   // 사람이 서비스를 직접 골랐는가 — 안 골랐으면 모르는 도메인 주소를 넣을 때 «직접 입력» 으로 옮긴다
   //   (기본값 Gmail 인 채 회사 주소를 넣으면 숨은 imap.gmail.com 으로 연결을 시도한다)
-  const presetPicked = useRef<boolean>(isEdit);
+  //   부르는 화면이 종류를 정해 줬으면(타일·짐작) 고른 것으로 친다 — 구글을 쓰는 회사 주소를 고치는 순간 «직접 입력» 으로 뒤집히지 않게.
+  const startPicked = isEdit || !!initialPreset;
+  const presetPicked = useRef<boolean>(startPicked);
   const [advanced, setAdvanced] = useState<boolean>(() => isEdit && needsAdvanced(initialForm()));
   const [pendingFocus, setPendingFocus] = useState<MailFormField | null>(null);
 
@@ -132,8 +140,8 @@ const MailAccountEditForm: React.FC<FormProps> = ({ initial, businessId, scope, 
   const discardDraft = () => {
     draft.clear();
     setForm(initialForm());
-    setPreset(isEdit ? 'custom' : 'gmail');
-    presetPicked.current = isEdit;
+    setPreset(isEdit ? 'custom' : startPreset.key);
+    presetPicked.current = startPicked;
     setAdvanced(isEdit && needsAdvanced(initialForm()));
     setRestoredAt(null);
     setError(null);

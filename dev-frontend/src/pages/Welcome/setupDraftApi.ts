@@ -70,6 +70,15 @@ export const applySetup = (biz: number, body: { answers: SetupAnswers; bundle_ve
 export const revertSetupRun = (biz: number, runId: number) => call<RevertResult>(`/api/businesses/${biz}/setup/runs/${runId}/revert`, post({}));
 export const skipSetup = (biz: number) => call<{ changed: boolean }>(`/api/businesses/${biz}/setup/prompt`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status: 'skipped' }) });
 
+export interface MailHint {
+  provider: 'google' | 'microsoft' | 'naver' | 'daum' | 'kakao' | 'icloud' | 'hosted' | 'unknown';
+  preset: string;           // services/mail MAIL_PRESETS key
+  email: string | null;     // 짐작이 안 되면 null
+  connected: boolean;
+  imap_prefill?: string;
+}
+export const getMailHint = (biz: number) => call<MailHint>(`/api/businesses/${biz}/setup/mail-hint`);
+
 /** 크기 → 부서 칩 묶음(서버 normalizeAnswers 의 band 와 같은 규칙) */
 export function bandOf(size: SetupSize): 'small' | 'mid' | 'big' | null {
   if (size === 'solo') return null;

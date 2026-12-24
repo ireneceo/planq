@@ -29,6 +29,7 @@ import { useVisibilityRefresh } from '../../hooks/useVisibilityRefresh';
 import { askCue } from '../../utils/cueAsk';
 import { CONTROL } from '../../theme/tokens';
 import { mediaPhone } from '../../theme/breakpoints';
+import { SETUP_PATH } from '../../utils/setupGate';
 import ActionButton from '../Common/ActionButton';
 import { emitPushEnabledByUser } from '../../utils/pushEnabledEvent';
 import { usePushPromptVisible } from '../../hooks/usePushPromptVisible';
@@ -37,7 +38,7 @@ interface Step { key: string; done: boolean }
 interface Group { scope: 'workspace' | 'me'; dismissed: boolean; done_count: number; total: number; steps: Step[] }
 interface StageStep { key: string; stage: number; core: boolean; done: boolean | null }
 interface Stages { current: number | null; stage_count: number; steps: StageStep[]; dismissed: boolean }
-interface OnboardingState { groups?: Group[]; stages?: Stages }
+interface OnboardingState { groups?: Group[]; stages?: Stages; setup_draft?: boolean }
 
 type ActionKind = 'open' | 'connect' | 'turnOn' | 'installGuide';
 
@@ -48,7 +49,9 @@ type ActionKind = 'open' | 'connect' | 'turnOn' | 'installGuide';
  *  ★ hasWiki 는 seed-wiki-content.js 에 **실제로 있는 글**만: invite-client · start-conversation ·
  *    create-task · connect-mail · google-calendar-meet · connect-chatgpt-claude.
  *    알림 켜기·앱 설치는 글이 없다 → 사용법 없음. */
-const STEP_META: Record<string, { go?: string; act?: 'push' | 'wiki' | 'download'; action: ActionKind; hasWiki?: boolean }> = {
+const STEP_META: Record<string, { go?: string; act?: 'push' | 'wiki' | 'download' | 'setup'; action: ActionKind; hasWiki?: boolean }> = {
+  // 세팅 초안 — «나중에» 로 미룬 대표에게만(서버 setup_draft). /setup 은 앱 셸 밖 전체 화면이라 창째로 옮긴다(탭 안에서 열면 깨진다).
+  setup_draft: { act: 'setup', action: 'open', hasWiki: true },
   invite_client: { go: '/sale?tab=clients', action: 'open', hasWiki: true },
   start_conversation: { go: '/talk', action: 'open', hasWiki: true },
   create_task: { go: '/tasks', action: 'open', hasWiki: true },
@@ -167,6 +170,7 @@ const OnboardingChecklist: React.FC<Props> = ({ businessId, variant = 'dashboard
     }
     if (meta.act === 'wiki') { openWiki(key); return; }
     if (meta.act === 'download') { window.open(i18n.language?.startsWith('en') ? '/en/app' : '/app', '_blank', 'noopener'); return; }
+    if (meta.act === 'setup') { window.location.assign(SETUP_PATH); return; }
     if (meta.go) navigate(meta.go);
   };
 
@@ -185,7 +189,9 @@ const OnboardingChecklist: React.FC<Props> = ({ businessId, variant = 'dashboard
     .map((g) => ({ ...g, steps: bannerUp ? g.steps.filter((s) => s.key !== 'enable_notifications') : g.steps }))
     // 다 한 묶음은 조용히 사라진다
     .filter((g) => g.steps.length > 0 && g.steps.some((s) => !s.done));
-  if (!showStages && groups.length === 0) return null;
+  // 미뤄 둔 세팅 초안 줄 — 대시보드에만(설정은 SetupRunsLine 이 있다). 진행 수에는 세지 않는다. «다시 보지 않기» 면 같이 숨는다.
+  const showSetup = variant === 'dashboard' && !!state.setup_draft && !stages?.dismissed;
+  if (!showStages && groups.length === 0 && !showSetup) return null;
 
   // 단계 하나가 끝났나 = 그 단계의 core 줄이 모두 «안 끝남(false)» 이 아니다(null = 확인 못 함은 막지 않는다 — 서버와 같은 규칙).
   const stageNos = stages ? Array.from({ length: stages.stage_count }, (_, i) => i + 1) : [];
@@ -236,11 +242,11 @@ const OnboardingChecklist: React.FC<Props> = ({ businessId, variant = 'dashboard
       <Head>
         <Title>{showStages ? t('onboarding.stagesTitle', '팀 적응 단계') : t('onboarding.title', '업무 효율 높이기')}</Title>
         {/* 진행 수는 줄이 아니라 **단계** 수다 — 줄 합산(3/17)은 이미 쓰는 팀에게 낙담 숫자다(Fable 2026-10-09). */}
-        <Progress data-testid="onboarding-progress">
+        {(showStages || total > 0) && <Progress data-testid="onboarding-progress">
           {showStages
             ? t('onboarding.stageProgress', '{{done}}/{{total}}단계', { done: stageNos.filter(stageDone).length, total: stageNos.length })
             : t('onboarding.progress', '{{done}}/{{total}}', { done, total })}
-        </Progress>
+        </Progress>}
         <Spacer />
         <TextBtn type="button" onClick={toggleCollapsed} aria-expanded={!collapsed} data-testid="onboarding-collapse">
           {collapsed ? t('onboarding.expand', '펼치기') : t('onboarding.collapse', '접기')}
@@ -249,6 +255,7 @@ const OnboardingChecklist: React.FC<Props> = ({ businessId, variant = 'dashboard
           {t('onboarding.dismiss', '다시 보지 않기')}
         </TextBtn>
       </Head>
+      {!collapsed && showSetup && <GroupBlock data-testid="onboarding-setup-draft">{renderStep('setup_draft', false)}</GroupBlock>}
       {!collapsed && showStages && viewStage !== null && (
         <GroupBlock data-testid="onboarding-stages" data-current={String((stages as Stages).current)} data-view={String(viewStage)}>
           <Dots role="tablist" aria-label={t('onboarding.stagesTitle', '팀 적응 단계') as string}>

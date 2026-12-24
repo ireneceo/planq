@@ -114,7 +114,6 @@
     "soloTitle": "다음에 할 일",
     "firstClient": "첫 고객 등록하기",
     "firstProject": "첫 프로젝트 만들기",
-    "mail": "업무 메일 연결하기",
     "inviteTitle": "팀원 초대하기",
     "inviteSub": "메일 주소를 한 줄에 하나씩 붙여 넣고, 사람마다 역할과 팀을 골라 주세요. (한 번에 20명까지)",
     "invitePlaceholder": "kim@example.com\nlee@example.com",
@@ -160,5 +159,25 @@
     "keptList": "남긴 것: {{list}}",
     "failed": "되돌리지 못했어요.",
     "ownerOnly": "되돌리기는 대표만 할 수 있어요."
+  },
+  "mail": {
+    "title": "업무 메일을 연결해 주세요",
+    "sub": "받은 메일이 고객·프로젝트에 붙고, PlanQ 에서 바로 답장할 수 있어요.",
+    "guess": {
+      "google": "{{email}} — 구글 메일이에요.",
+      "microsoft": "{{email}} — 마이크로소프트(Outlook) 메일이에요.",
+      "naver": "{{email}} — 네이버 메일이에요.",
+      "daum": "{{email}} — 다음 메일이에요.",
+      "kakao": "{{email}} — 카카오 메일이에요.",
+      "icloud": "{{email}} — iCloud 메일이에요.",
+      "hosted": "{{email}} — 회사 메일이에요."
+    },
+    "shared": "팀원 모두가 함께 보는 공용 메일로 연결돼요. 혼자만 볼 메일은 나중에 설정에서 따로 연결할 수 있어요.",
+    "connectThis": "이 메일 연결하기",
+    "connect": "메일 연결하기",
+    "other": "다른 메일 연결",
+    "later": "나중에",
+    "saved": "메일을 연결했어요.",
+    "already": "이미 연결된 메일이 있어요."
   }
 }

@@ -123,7 +123,7 @@ UNIQUE(business_id, template_type, template_id). 목록 API(업무 틀·문서 �
 | POST `/:biz/setup/apply` {answers, bundle_version, items:[{key, on, name?}]} | 트랜잭션 하나 — 서버가 preview 를 **다시 계산**해 그 안의 키만 받는다(화면이 보낸 아무 키나 만들지 않음) · 이름 고침은 길이·금칙(역할 사전 `normalizeName`·`isJunk` 재사용) · 이미 있으면 skipped_exists · `perm.*` 은 owner 가 아니면 skipped_not_owner · 같은 워크스페이스 동시 적용은 businesses 행 FOR UPDATE · 끝나면 setup_prompt='done', 감사 `setup.apply`, 실시간 신호(아래) |
 | POST `/:biz/setup/runs/:runId/revert` | owner 만 · 줄마다: 만든 행이 **쓰인 적 없고 고친 적 없으면** 지움, 값 바꾼 줄은 **지금 값 == after_value 일 때만** before_value 로, 아니면 kept_edited · 결과 목록 반환 · 감사 `setup.revert` |
 | PUT `/:biz/setup/prompt` {status:'skipped'} | «나중에» — pending 일 때만 |
-| GET `/:biz/setup/mail-hint` | 로그인 메일 도메인 MX 조회(2초 시간 제한·10분 캐시·도메인만 로그) → {provider:'google'|'microsoft'|'naver'|'daum'|'hosted'|'unknown', imap_prefill?} |
+| GET `/:biz/setup/mail-hint` | 로그인 메일 도메인 MX 조회(2초 시간 제한·10분 캐시·도메인만 로그) → {provider:'google'|'microsoft'|'naver'|'daum'|'kakao'|'icloud'|'hosted'|'unknown', preset, email, connected, imap_prefill?} · 주소는 서버가 로그인한 사람 것만 읽음(`services/setupMailHint.js`) |
 
 «쓰인 적 있나» 판정(되돌리기): 역할 = `memberRoles.usageCounts`>0 · 팀/부서 = 사람 배정 있음 · pick = 지워도 무해(항상 removed) · 휴가 종류 끄기 되돌림 = 그 종류 신청 있으면 kept_in_use · 모듈 = 값만 비교.
 실시간: 적용·되돌리기 뒤 `business:<id>` 방에 기존 신호를 그대로 쏜다(`member_role:updated`·조직 `org:updated`(routes/org.js)·`permissions:updated` 는 멤버 개인 방) — **새 사건 이름을 만들지 않는다**.
@@ -140,7 +140,7 @@ UNIQUE(business_id, template_type, template_id). 목록 API(업무 틀·문서 �
 - 가입 설문 창(할인)은 setup_prompt 가 pending 이 아닐 때만 자동으로 뜬다(지금 «첫 워크스페이스 직후 1번» 조건에 한 줄).
 - [1/4] 질문: 인원(5칩) · 업종(가입 값, 바꾸기) · 전문서비스면 세부 한 줄 · 일하는 방식(6칩, 최대 3) · 2명+면 부서 칩(크기별 문구, 미리 체크, «직접 입력»).
 - [2/4] 미리보기: preview 결과를 **글자 그대로 전부**, 묶음(group)별 접지 않은 목록 · 줄마다 체크·이름 고치기(역할·팀·부서만) · 부서 끄면 딸린 줄 같이 꺼짐 · 권한 줄은 «누가 무엇을 못 보게 되는지» · «꺼짐/비공개» 딱지 · 버튼 «이대로 시작 (N개 만들기)» · «나중에 직접 할게요».
-- [3/4] 메일: mail-hint 로 버튼 하나(구글=OAuth 바로 · 네이버/다음=서버 칸 미리 채운 연결 창 + IMAP 켜기 링크 3줄 · 모름=일반 연결 창) · «나중에».
+- [3/4] 메일: 맨 위 «N개 만들었어요» 한 줄 · mail-hint 로 버튼 하나(구글도 서버 칸이 채워진 연결 창 + 앱 비밀번호 — 구글 바로 로그인은 2026-08-19 부터 닫힘 `googleScopes.OAUTH_CONSENT_DISABLED` · 네이버/다음=서버 칸 미리 채운 연결 창 + IMAP 켜기 링크 3줄 · 모름=일반 연결 창) · «나중에».
 - [4/4] 혼자 = «첫 고객 등록» + «첫 프로젝트 만들기» / 2명+ = 메일 여러 줄 붙여 넣기 → 줄마다 역할·팀 고르기(미리보기에서 만든 것 중 추천) → ConfirmDialog(주소 전부) → 보내기 · 건너뛰기. 51명+는 이 자리에 화상 세팅 안내 카드(신청 기능은 `docs/ONBOARDING_CALL_DESIGN.md` — 아직 없음 ⚑).
 - 끝: 대시보드로 + «준비 끝 — 만든 것 N개» 한 번 띠(되돌리기 링크 → 설정 > 브랜드 탭 체크리스트 자리).
 - 반응형: 폰 한 열 · 칩 줄바꿈 · 미리보기는 묶음마다 카드. 모달 없음(전체 화면 페이지). 로딩·에러·빈 상태(미리보기 0줄 = «기타 + 혼자 + 고객 없음» 이면 «만들 것이 없어요 — 메일 연결로 넘어갈게요»).

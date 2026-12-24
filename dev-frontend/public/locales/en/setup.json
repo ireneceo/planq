@@ -114,7 +114,6 @@
     "soloTitle": "What's next",
     "firstClient": "Add your first client",
     "firstProject": "Create your first project",
-    "mail": "Connect your work email",
     "inviteTitle": "Invite your team",
     "inviteSub": "Paste one email per line, then pick a role and team for each person. (Up to 20 at once)",
     "invitePlaceholder": "kim@example.com\nlee@example.com",
@@ -160,5 +159,25 @@
     "keptList": "Kept: {{list}}",
     "failed": "Couldn't undo.",
     "ownerOnly": "Only the owner can undo."
+  },
+  "mail": {
+    "title": "Connect your work email",
+    "sub": "Incoming mail is linked to clients and projects, and you can reply right from PlanQ.",
+    "guess": {
+      "google": "{{email}} is a Google mailbox.",
+      "microsoft": "{{email}} is a Microsoft (Outlook) mailbox.",
+      "naver": "{{email}} is a Naver mailbox.",
+      "daum": "{{email}} is a Daum mailbox.",
+      "kakao": "{{email}} is a Kakao mailbox.",
+      "icloud": "{{email}} is an iCloud mailbox.",
+      "hosted": "{{email}} is a company mailbox."
+    },
+    "shared": "It is connected as a shared mailbox the whole team can see. You can connect a private mailbox later in settings.",
+    "connectThis": "Connect this email",
+    "connect": "Connect email",
+    "other": "Use another email",
+    "later": "Later",
+    "saved": "Your email is connected.",
+    "already": "An email account is already connected."
   }
 }

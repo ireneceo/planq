@@ -190,6 +190,7 @@ async function verifySmtpOnce({ host, port: p, username, password, tls, route, a
 module.exports = {
   APP_PASSWORD_HOSTS,
   POP3_PORTS,
+  MX_TO_IMAP,
   imapEndpointFromPop3,
   findImapHost,
   verifyImapAllowingPop3,

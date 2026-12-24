@@ -20,6 +20,7 @@ import OnboardingCallCard from '../../components/Common/OnboardingCallCard';
 import SignupSurveyCard from '../../components/Common/SignupSurveyCard';
 import UsageWarningCard from '../../components/Common/UsageWarningCard';
 import OnboardingChecklist from '../../components/Onboarding/OnboardingChecklist';
+import SetupDoneBand from '../../components/Onboarding/SetupDoneBand';
 import { useAuth, apiFetch } from '../../contexts/AuthContext';
 import { useVisibilityRefresh } from '../../hooks/useVisibilityRefresh';
 import { joinRoom, leaveRoom, onSocket } from '../../services/socket';
@@ -263,6 +264,7 @@ const DashboardPage: React.FC = () => {
         </HelpDot>
       }
     >
+      <SetupDoneBand businessId={bizId} />
       <OnboardingChecklist businessId={bizId} variant="dashboard" />
       <TrialStatusBanner businessId={bizId} />
       <SignupSurveyCard businessId={bizId} />

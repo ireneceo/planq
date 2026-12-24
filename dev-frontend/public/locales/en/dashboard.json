@@ -225,6 +225,11 @@
     "dismiss": "Don't show again",
     "howto": "How to",
     "step": {
+      "setup_draft": {
+        "label": "Create your setup draft",
+        "why": "Answer a few questions to set up teams, roles and task templates at once",
+        "wikiQuery": "Set up in one go — the setup draft"
+      },
       "invite_client": {
         "label": "Invite a client",
         "why": "Conversations and tasks start with a client.",
@@ -403,5 +408,10 @@
       "hint": "Last 8 weeks · assigned to me"
     },
     "loadFail": "Couldn't load the chart"
+  },
+  "setupDone": {
+    "text": "All set — {{n}} items created",
+    "view": "View or undo",
+    "close": "Close"
   }
 }

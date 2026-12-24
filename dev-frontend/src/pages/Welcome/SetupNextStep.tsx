@@ -1,5 +1,5 @@
 // 세팅 초안 4장 — 다음 할 일 (2026-12-21 · docs/WORKSPACE_SETUP_DRAFT_DESIGN.md §5-1 [4/4])
-//   혼자 = 첫 고객·첫 프로젝트·메일 연결 링크 / 51명+ = 세팅 상담 안내 / 그 밖 = 여러 명 초대.
+//   혼자 = 첫 고객·첫 프로젝트(메일은 3장 SetupMailStep) / 51명+ = 세팅 상담 안내 / 그 밖 = 여러 명 초대.
 //   초대는 새 API 없이 기존 POST /:biz/members/invite(services/workspace.inviteMembersBulk) — (역할, 팀) 같은 줄끼리 묶어 부른다.
 //   ★ 외부 발송 확인(CLAUDE.md «외부 발송은 확인을 받는다») — dry_run 으로 받은 «보낼 주소» 를 ConfirmDialog 문구에 전부 적고, 확인 뒤에만 보낸다.
 import React, { useEffect, useMemo, useState } from 'react';
@@ -133,14 +133,12 @@ const SetupNextStep: React.FC<{ businessId: number; size: SetupSize; suggestedRo
           <CardTitle>{t('done.soloTitle')}</CardTitle>
           <LinkBtn href="/sale?tab=clients&new=1">{t('done.firstClient')}</LinkBtn>
           <LinkBtn href="/projects?new=1">{t('done.firstProject')}</LinkBtn>
-          <LinkBtn href="/business/settings/mail-accounts">{t('done.mail')}</LinkBtn>
         </Card>
       )}
       {size === 's51' && (
         <Card data-testid="setup-next-big">
           <Notice>{t('done.big')}</Notice>
           <LinkBtn href="/contact">{t('done.bigLink')}</LinkBtn>
-          <LinkBtn href="/business/settings/mail-accounts">{t('done.mail')}</LinkBtn>
         </Card>
       )}
       {invites && (
@@ -170,7 +168,6 @@ const SetupNextStep: React.FC<{ businessId: number; size: SetupSize; suggestedRo
             </>
           )}
           <Actions>
-            <SecondaryBtn type="button" onClick={() => { window.location.assign('/business/settings/mail-accounts'); }}>{t('done.mail')}</SecondaryBtn>
             <PrimaryBtn type="button" onClick={() => { void check(); }} disabled={busy || !lines.length} data-testid="setup-invite-check">{t('done.inviteCheck')}</PrimaryBtn>
           </Actions>
         </Card>
