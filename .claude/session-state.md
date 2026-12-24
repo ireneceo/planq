@@ -6,13 +6,11 @@
 - 3장 메일(`SetupMailStep`·서버 `services/setupMailHint.js`·GET setup/mail-hint) · 대시보드 «준비 끝» 띠(`SetupDoneBand`) · «나중에» 뒤 체크리스트 줄(onboarding `setup_draft`, 대표만).
 - 구글은 바로 로그인이 닫혀 있어 앱 비밀번호 창. 실제 메일 연결 끝단은 시험 메일 계정이 없어 확인 못 함. 도움말 글(setup draft)은 다음 배포 시드 때 반영.
 
-### 답 기다림: 요금 변경 마무리 — 허락 창에서 멈춘 명령을 이어서 해도 되는가 (방 971a8401 · 2026-12-24)
-- 무엇: Irene 가 12-24 01:06 «다 바꿔. 권고대로» 로 네 가지를 승인함(결정은 끝). 멈춘 것은 개발 서버 작업 명령 하나 — ④ 알림 파일 `dev-backend/services/marginAlert.js` 만들기 · `server.js` 매일 cron 에 한 줄 · q-note 주석/문서 문구 · 개발 백엔드 재시작. 운영·외부 발송 없음. 실행 안 함.
-- 왜: 명령이 길어 허락 창이 떴고 90초 안에 답이 없었다.
-- ★ **미커밋 — 다른 방은 커밋·배포에 넣지 말 것**(돈 변경 · 시험 전 · Fable 완료 검증 전): config/plans.js · routes/tasks.js · services/{aiTaskPlanner,plan}.js · seed-wiki-content.js · locales ko/en {landing,common,plan,qtask} · LimitReachedDialog.tsx · AiTaskCreateModal.tsx (package.json 2개·v1.70.36.json 은 이 방 것 아님)
-- 된 것: ① Pro 30시간 ② 녹음 추가 ₩19,000 ③ 전체 일정 8회(판정 `usesProjectPlan` 한 곳 — 사전 검사·처리·기록) + «N회 필요한데 M회 남음» 문구 — 코드만. 개발 백엔드는 옛 코드로 돌고 있다(재시작 전).
-- 답이 오면: ④ 만들기(설계: 살아 있는 구독 ∧ 면제 아님 · 순수입 = buildRenewalLines 합 ÷ 부가세 1.1 ÷ 1400, 연 ÷12 · 원가 = cue_usage + stt_seconds 분 × MARGIN_POLICY 단가 · usage_limit_notices kind 'cost' 단계별 월 1번 · 1일엔 지난달도) → 재시작 → 실호출(차감 8·7회 남았을 때 막힘·목록은 1·녹음 추가 견적 19,000·알림 60/100 1번씩) → 도움말 dev 반영(seed --sync) → 빌드·가드·money → docs/DECISIONS D86 · AI_COST_AUDIT §14 · billing 규칙 → **Fable 완료 검증** → 커밋
-- 운영 재확인(읽기 전용 12-24): Pro 유료 0 · 녹음 추가 보유·결제 0 · 최고 녹음 월 345분 — 영향받는 유료 고객 0
+### 답 기다림: AI 사용량 — 충전 방식·값·싼 받아쓰기 시험 (방 971a8401 · 2026-12-24)
+- Irene 12-24: 녹음 추가 19,000원 거절 → 쓴 양을 보여 주고 필요한 만큼 결제 · 멤버별/기능별 사용량 · 관리자 제한을 설계하라. Fable DESIGN-READY = `docs/AI_USAGE_CONTROL_DESIGN.md`(고를 것 3개는 E절)
+- «권고대로» 면: 0단계(①Pro 30시간 ③일정 8회 시험·커밋 + ④ services/marginAlert) → 1단계 한 번 충전(5시간 5,000원·Cue 200회, 돈이라 끝에 Fable) → 2단계 멤버별 사용량 → 3단계 멤버 월 상한(Fable) · Soniox 는 우리 회의만 시험(키 발급 = Irene 외부 화면)
+- ★ **미커밋 — 다른 방은 커밋·배포에 넣지 말 것**(돈 변경 · 시험 전 · Fable 완료 검증 전): config/plans.js · routes/tasks.js · services/{aiTaskPlanner,plan}.js · seed-wiki-content.js · locales ko/en {landing,common,plan,qtask} · LimitReachedDialog.tsx · AiTaskCreateModal.tsx. 19,000원은 9,900원으로 되돌림. config 의 MARGIN_POLICY 는 아직 없는 services/marginAlert 를 가리킨다. (package.json 2개·v1.70.36.json 은 이 방 것 아님)
+- 운영 재확인(읽기 12-24): Pro 유료 0 · 녹음 추가 보유·결제 0 · 최고 녹음 월 345분
 
 - ✅ [Opus] 묶음 검증 2개 통과 (방 ffcb67b7 · 2026-12-24) · 검증 기준 커밋 5b8aba36c · 범위 fd01e2cc3..5b8aba36c · 운영 반영: 다음 배포 때
   검사(모두 5b8aba36c 에서 rc 0): 빌드 0·error TS 0 · health 110/110 · 가드 98/99 rc 0(문서 경고 1) · tenant,toggles · 화면 6종 · 기능 스위트 18개 · 순찰 7환경
