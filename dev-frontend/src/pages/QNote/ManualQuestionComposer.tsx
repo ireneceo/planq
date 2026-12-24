@@ -11,7 +11,7 @@ import { useTranslation } from 'react-i18next';
 import { isEnterAction } from '../../utils/imeKey';
 import { SegmentedToggle, SegmentedBtn } from '../../components/Common/segmentedToggle';
 
-/** say = «말할 답»(회의에서 내가 말할 답 — find-answer) · ask = «노트에게 묻기»(지금까지 녹취에서 찾아 답 — note_asks). 2026-12-08 Fable */
+/** say = «말할 답»(대신 답해 준다 — find-answer) · ask = «노트에게 묻기»(노트에서 찾아 근거와 함께 — note_asks). 둘 다 이 노트 전체를 본다. 2026-12-24 Fable */
 export type ComposerMode = 'say' | 'ask';
 
 interface Props {
@@ -20,14 +20,16 @@ interface Props {
   busy: boolean;
   /** «듣는 쪽» 노트는 «궁금한 것을 AI에게 물어보세요» — 같은 칸, 안내만 다르다(2026-12-08 Fable) */
   placeholder?: string;
-  /** «말할 답» 탭 이름 바꾸기 — 듣는 쪽 노트는 «자료에서 답 찾기»(말할 답이 없다 — Fable 완성 점검 8) */
+  /** «말할 답» 탭 이름 바꾸기 — 듣는 쪽 노트는 «AI 설명»(말할 답이 없다 — Fable 완성 점검 8) */
   sayLabel?: string;
+  /** say 단추 이름 — 듣는 쪽은 «설명 받기» */
+  saySubmitLabel?: string;
   /** 주면 칸 앞에 두 모드 알약이 선다(생성자만 — NoteAskDock). 안 주면 옛 «말할 답» 한 가지 */
   mode?: ComposerMode;
   onModeChange?: (m: ComposerMode) => void;
 }
 
-const ManualQuestionComposer: React.FC<Props> = ({ onSubmit, busy, placeholder, mode, onModeChange, sayLabel }) => {
+const ManualQuestionComposer: React.FC<Props> = ({ onSubmit, busy, placeholder, mode, onModeChange, sayLabel, saySubmitLabel }) => {
   const { t } = useTranslation('qnote');
   const [value, setValue] = useState('');
   const submit = () => {
@@ -63,7 +65,7 @@ const ManualQuestionComposer: React.FC<Props> = ({ onSubmit, busy, placeholder, 
       />
       <SubmitBtn onClick={submit} disabled={!value.trim() || busy} data-testid="qnote-manual-submit">
         {busy ? t('page.manualQuestion.submitting', '처리 중...')
-          : mode === 'ask' ? t('page.noteAsk.submit', '묻기') : t('page.manualQuestion.submit', '답변 생성')}
+          : mode === 'ask' ? t('page.noteAsk.submit', '묻기') : saySubmitLabel || t('page.manualQuestion.submit', '답변 생성')}
       </SubmitBtn>
     </Bar>
   );

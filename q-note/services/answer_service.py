@@ -396,9 +396,10 @@ async def _search_session_history(
 
 
 async def _search_document_chunks(
-  session_id: int, question_text: str, top_k: int = 5,
+  session_id: int, question_text: str, top_k: int = 5, fallback_head: bool = True,
 ) -> list[dict]:
-  """문서 청크 FTS5 검색. 실패 시 인덱싱된 문서가 있으면 fallback 으로 첫 N개 청크 반환."""
+  """문서 청크 FTS5 검색. 실패 시 인덱싱된 문서가 있으면 fallback 으로 첫 N개 청크 반환.
+  fallback_head=False — 못 찾으면 빈 목록(노트에게 묻기: 무관한 자료가 근거로 뜨지 않게)."""
   query = _fts5_escape(question_text)
 
   # 먼저 세션에 indexed 문서가 있는지 확인
@@ -436,6 +437,9 @@ async def _search_document_chunks(
           return rows
       except Exception as e:
         logger.warning(f'document_chunks FTS5 search failed: {e}')
+
+  if not fallback_head:
+    return []
 
   # FTS5 매칭 실패했지만 문서는 있음 → 전체 청크 중 앞부분을 컨텍스트로 사용 (fallback)
   # LLM 이 어쨌든 문서 내용을 볼 수 있도록
@@ -708,6 +712,7 @@ async def find_answer(
   meeting_context: Optional[dict] = None,
   exclude_utterance_id: Optional[int] = None,
   heard_text: Optional[str] = None,
+  with_transcript: bool = False,
 ) -> dict:
   """
   6단계 우선순위로 답변 탐색.
@@ -715,8 +720,9 @@ async def find_answer(
   heard_text — question_text 가 AI 정리문일 때 들린 그대로의 문장. 등록 답변(priority·custom)은 정리문으로 못 찾으면
     들린 그대로로 한 번 더 본다 — 정리하며 뗀 서두에 주제어가 있어 옛 일치를 놓치던 것(재생 비교 3건)을 막는다.
     두 번째 시도도 같은 검증기를 통과해야 하므로 거짓 일치 위험은 옛 동작과 같다.
+  with_transcript — 직접 입력한 질문만 True(2026-12-24 Fable): 자료와 함께 이 노트의 최근 녹취도 본다. 자동 답·질문 카드는 속도 때문에 그대로.
   Returns: {
-    tier: 'priority'|'custom'|'session_reuse'|'generated'|'rag'|'general'|'none',
+    tier: 'priority'|'custom'|'session_reuse'|'generated'|'rag'|'transcript'|'general'|'none',
     answer, answer_translation, confidence, sources, matched_qa_id, _translation_lang
   }
   """
@@ -878,7 +884,14 @@ async def find_answer(
 
   # ── Tier 5: 문서 청크 RAG ──
   chunks = await _search_document_chunks(session_id, question_text)
-  if chunks:
+  tail, earlier = '', ''
+  if with_transcript:
+    try:
+      from services.note_material import load_transcript_tail
+      tail, earlier = await load_transcript_tail(session_id)
+    except Exception as e:
+      logger.warning(f'load_transcript_tail failed: {e}')
+  if chunks or tail:
     result = await generate_answer(
       question_text, [c['content'] for c in chunks], meeting_context,
       answer_language=effective_answer_lang,
@@ -888,15 +901,22 @@ async def find_answer(
       meeting_length=meeting_length,
       session_history=session_history_payload,
       listener=listener,
+      transcript_tail=tail,
+      earlier_summary=earlier,
     )
     answer_text = result.get('answer', '')
+    # 녹취까지 본 답은 무엇을 근거로 썼는지 스스로 밝힌다 — 자료·녹취 어느 쪽도 아니면 «일반» 으로 표시한다.
+    tier = 'rag'
+    if tail:
+      basis = result.get('basis') or []
+      tier = 'rag' if (chunks and 'materials' in basis) else 'transcript' if 'transcript' in basis else 'general'
     if answer_text and '찾지 못했습니다' not in answer_text and 'not in the context' not in answer_text.lower():
       return {
-        'tier': 'rag',
+        'tier': tier,
         'answer': answer_text,
         'answer_translation': '',
         'confidence': result.get('confidence', 'medium'),
-        'sources': [{'chunk_id': c['id'], 'snippet': c['content'][:150]} for c in chunks[:3]],
+        'sources': [{'chunk_id': c['id'], 'snippet': c['content'][:150]} for c in chunks[:3]] if tier == 'rag' else [],
         'matched_qa_id': None,
         '_translation_lang': effective_translation_lang,
       }

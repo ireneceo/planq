@@ -50,7 +50,7 @@ q-note `POST /api/llm/custom`·`/custom/clear` 는 **생성자만**(LLM 실행 �
 - `sessions.my_role` = `answer`(답하는 쪽 · NULL 도 이것 — 옛 노트 동작 그대로) / `listen`(듣는 쪽). **«둘 다» 는 두지 않는다.** 값·기본값 함수는 화면 `utils/qnotePurpose`(`myRoleOf`·`defaultMyRoleFor` — 목적 «강의» → 듣는 쪽, 직접 누르면 목적을 따라가지 않는다), 서버는 추론하지 않고 받은 값만(`_clean_my_role`, 그 밖은 400).
 - 듣는 쪽 = 질문 감지·`is_question`·카드는 **그대로**, **자동 답만 끈다** — `live._prefetch_answer` 첫 줄 `_auto_answer_on`(질문 감지 순간 DB 에서 읽음 → 녹음 중 바꾸면 다음 질문부터). 자동 답 호출 길을 새로 만들면 이 함수를 지나게 한다. 답이 필요하면 카드의 [답변 생성](find-answer).
 - 카드 배지는 렌더 시점 역할: 답하는 쪽 «답할 질문»(빨강) · 듣는 쪽 «들린 질문»(회색 — **답을 찾아도 회색 그대로**, 빨강 = 내가 답할 것) · 직접 입력은 역할과 상관없이 «입력한 질문»(«내 질문» 은 «노트에게 묻기» 묶음 이름 하나에만).
-  듣는 쪽 카드 버튼은 흰 외곽선 [답 찾기] · 답은 **설명**(`llm_service.ANSWER_SYSTEM_LISTENER` — 1인칭 대본·«확인해서 알려드릴게요» 금지, 이 회의 고유 수치는 자료에 없으면 «안 나왔다» 고). 등록 답(priority·custom·generated)은 그대로. 듣는 쪽 «말할 답» 탭 이름 = «자료에서 답 찾기».
+  듣는 쪽 카드 버튼은 흰 외곽선 [답 찾기] · 답은 **설명**(`llm_service.ANSWER_SYSTEM_LISTENER` — 1인칭 대본·«확인해서 알려드릴게요» 금지, 이 회의 고유 수치는 자료에 없으면 «안 나왔다» 고). 등록 답(priority·custom·generated)은 그대로. 듣는 쪽 «말할 답» 탭 이름 = «AI 설명»(단추 «설명 받기» · 옛 «자료에서 답 찾기» 폐기 2026-12-24).
   대면 카드 [내 질문이에요] = 그 화자를 «나» 로(기존 `speakers/:id/match is_self` — 서버가 그 화자 질문 행을 지운다 · **되돌릴 수 없어 확인창에 사라질 카드 수**).
 - 토글은 녹음 중·멈춤·준비에서만 — 녹음 중 바꾸면 «다음 질문부터 …» 한 줄 4초. 끝난 노트는 글씨(바꿔도 달라지는 동작이 없다). (2026-12-08 Fable 완성 점검 FAIL 9건 반영)
 - 내 질문은 카드가 아니다 — **두 녹음 방식 같은 규칙**(옛 «마이크 모드는 모든 질문이 카드» 를 바꿈 · 서버 `not is_self` 와 같은 술어). «내 발화 숨김» 도 내 질문 블록을 숨긴다(직접 입력만 예외).
@@ -72,11 +72,20 @@ q-note `POST /api/llm/custom`·`/custom/clear` 는 **생성자만**(LLM 실행 �
 - 화면: `liveInterim` 저장소 `setTranslation(ch)`(확정 글자 없으면 버림) → 말하는 중 줄 아래 확정 블록과 같은 `SpeechTranslation`. finalized 때 같은 채널 임시 번역을 블록에 `translationProvisional` 로 옮겨 enrichment 까지 번역 줄이 비지 않게 한다 · enrichment 가 덮는다. 화상회의 «내 발화 처리 안 함» 이면 채널 0 것은 무시.
 
 **노트에게 묻기 — 녹음 중·저장 후 녹취에서 AI 가 답 (2026-12-08 · Irene «녹음하면서 … 지금까지 녹음한 것중에서 ai가 답하게» · «다 저장한 후에도» · Fable DESIGN-READY · `docs/QNOTE_NOTE_ASK_DESIGN.md`):**
-- 같은 질문 줄 알약 «말할 답»(옛 find-answer — 바꾸지 않음) / «노트에게 묻기»(`NoteAskDock` + `useNoteAsks`). 기본값 = 듣는 쪽 또는 녹음 끝 → 묻기 · 답하는 쪽 + 녹음 중 → 말할 답.
+- 같은 질문 줄 알약 «말할 답»(find-answer) / «노트에게 묻기»(`NoteAskDock` + `useNoteAsks`) — **범위는 같다**(아래 2026-12-24). 기본값 = 듣는 쪽 또는 녹음 끝 → 묻기 · 답하는 쪽 + 녹음 중 → 말할 답.
 - 답은 녹취 blocks 에 넣지 않는다(요약·문서 저장 재료 `speakerTranscript` 에 섞인다) — 입력줄 위 «나만 보는» 묶음. 생성자가 아니면 알약·묶음·목록 호출 없음.
 - 기록 `note_asks`(q-note) 는 **생성자 본인만**(공개 범위 열람자도 403) · 세션 응답·/ws/watch·요약·내보내기·공개 페이지에 싣지 않는다. 세션을 지우는 새 길을 만들면 `note_asks` 도 지운다.
 - 녹취는 서버가 `utterances` 직독(미확정 글자 제외) · 화자 이름 `services/note_ask.speaker_label_for` = 화면 `speakerLabelFor`(바꾸면 둘 다) · 상한 80k 자.
 - 프롬프트 `NOTE_ASK_SYSTEM` 을 고치면 dev 4세션(213·240·275·100000770) 안 5 + 밖 3 질문을 다시 잰다(2026-12-08: 안 15~17/20 · 밖 found=false 12/12 · 지어낸 숫자 0).
+
+**질문 줄 두 단추는 범위가 아니라 답의 모양이 다르다 (2026-12-24 · Irene «버튼에 따라 범위가 자료냐 노트냐로 나눠지는게 이상한 거» · Fable DESIGN-READY · D87):**
+- 둘 다 **이 노트**(녹취 + 붙인 자료 + 등록 답 + 노트에 적은 글)를 본다. «말할 답» = 대신 답해 준다(없으면 일반 AI + «AI 답변» 표지) · «노트에게 묻기» = 근거와 함께, 없으면 «없어요». 알약에 범위 이름(«자료에서…»)을 되살리지 않는다. 3칸으로 늘리지 않는다.
+- 묻기 재료는 `services/note_material.py` — 자료 2만 자 이하 통째, 넘으면 찾은 조각 8개(**앞부분 대체 끔** `fallback_head=False`) · 등록 답은 뜻으로 상위 3. 근거 `kind`(transcript/doc/qa/text, **없으면 옛 행 = 녹취**) · 자료 근거는 인용문이 원문에 없으면 근거째 버림 · 이름은 읽을 때 DB 에서. 녹취·자료 값이 다르면 둘 다 말한다.
+- **«없어요» 전에 녹취만으로 한 번 더 본다** — 다른 주제의 자료가 붙으면 녹취에 있는 답을 놓쳤다(12번 중 7번). 프롬프트로 고치려다 더 나빠졌다(0~2/12).
+- 말할 답이 녹취를 보는 것은 **직접 입력한 질문만**(`find_answer(with_transcript)` — 최근 1.2만 자). 자동 답·질문 카드는 속도 때문에 그대로. 등록 답이 먼저 이긴다. 새 tier `transcript`(«녹취»).
+- 프롬프트·재료를 고치면 `q-note/venv/bin/python scripts/check_note_scope.py --part scope|regress|guard`(DB 사본 · 셋을 동시에 돌려 1분 안팎).
+
+**녹취 맨 끝 따라가기 (2026-12-24 · Irene «내가 뭘 하면 그냥 가려지잖아»):** `pages/QNote/useTranscriptFollow.tsx` 한 곳. 끄는 것은 **사용자가 위로 올렸을 때만**(바닥 거리로 판정하지 않는다) · 다시 붙이기는 크기 감시(ResizeObserver — 상자와 내용) · 꺼지면 «맨 아래로»/«새 내용 보기» 단추. 회귀 `--suite qnotefollow`(대조군 포함).
 
 **«녹음 중» 상시 표시 + 노트 새 창 (2026-12-11 · Irene «위에 녹음중 표시가 명확히 … 자꾸 까먹어 · 우측 상단 아니면 좌측 메뉴 큐노트 옆» · «새창으로 열기 … 열어두고 다른 곳 가는 건 본체 앱»):**
 - 표시는 `components/QNote/RecordingPill.tsx` 한 곳 — 폰 머리줄 알약(종전) · 탭 모드 탭바 오른쪽 `TabStripRecordingPill`(누르면 녹음 탭/그 창) · 좌측 메뉴 Q note 옆 `NoteNavRecording`(접힌 메뉴는 점). 탭의 빨간 점은 그대로.

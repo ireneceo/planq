@@ -69,10 +69,11 @@ def parse_participants(raw) -> list[dict]:
   return [p for p in v if isinstance(p, dict)] if isinstance(v, list) else []
 
 
-def build_transcript(utterances: list[dict], speakers: list[dict], participants: list[dict], ui_language: Optional[str]):
+def build_transcript(utterances: list[dict], speakers: list[dict], participants: list[dict], ui_language: Optional[str],
+                     max_chars: int = TRANSCRIPT_MAX_CHARS):
   """→ (transcript_text, rows_by_id, truncated).
   rows_by_id[id] = {speaker, time, text} — 인용 칩을 서버가 채우는 재료.
-  넘치면 발화 경계에서 최근 TRANSCRIPT_MAX_CHARS 만 남긴다."""
+  넘치면 발화 경계에서 최근 max_chars 만 남긴다."""
   labels = _labels(ui_language)
   lines: list[tuple[int, str]] = []
   rows: dict[int, dict] = {}
@@ -88,7 +89,7 @@ def build_transcript(utterances: list[dict], speakers: list[dict], participants:
   kept: list[str] = []
   truncated = False
   for _, line in reversed(lines):
-    if total + len(line) + 1 > TRANSCRIPT_MAX_CHARS and kept:
+    if total + len(line) + 1 > max_chars and kept:
       truncated = True
       break
     kept.append(line)

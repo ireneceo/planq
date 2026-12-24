@@ -3222,7 +3222,9 @@ async def find_answer_endpoint(
       import logging
       logging.getLogger('q-note').warning(f'find-answer edited persist failed: {e}')
 
-  result = await find_answer(session_id, search_text, exclude_utterance_id=body.utterance_id, heard_text=heard_text)
+  result = await find_answer(session_id, search_text, exclude_utterance_id=body.utterance_id, heard_text=heard_text,
+                             # 직접 입력한 질문(발화에 안 묶임 — 화면 임시 번호는 음수)만 녹취도 본다
+                             with_transcript=not body.utterance_id or body.utterance_id < 0)
   result['question_used'] = search_text
   result['answer_basis'] = basis
 

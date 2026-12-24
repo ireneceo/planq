@@ -3,7 +3,9 @@
 // Irene: «녹음하면서 노트에 저장하다가 내가 개인질문 해서 지금까지 녹음한 것중에서 ai가 답하게 못할까?» ·
 //        «다 저장한 후에도 물어보고 싶어.»
 //
-// - 같은 질문 줄에 두 모드: «말할 답»(옛 직접 질문 — find-answer, 녹취 카드) / «노트에게 묻기»(녹취에서 찾아 답 — note_asks).
+// - 같은 질문 줄에 두 모드 — **범위는 둘 다 이 노트(녹취 + 자료 + 등록 답), 다른 것은 답의 모양**(2026-12-24 Irene · Fable):
+//   «말할 답»(듣는 쪽 «AI 설명») = 대신 답해 준다, 노트에 없으면 일반 지식(표지) — find-answer, 녹취 카드
+//   «노트에게 묻기» = 노트에 뭐라고 돼 있는지 근거와 함께, 없으면 «없어요» — note_asks.
 //   기본값: 듣는 쪽이거나 녹음이 끝난 노트 = 묻기 · 답하는 쪽 + 녹음 중 = 말할 답. 직접 누르면 이 노트를 연 동안 유지(저장 안 함).
 // - 묻기 답은 녹취 흐름 안이 아니라 입력줄 위 «나만 보는 질문» 묶음에 — 녹취(요약·문서 저장 재료)에 섞이지 않고 자동 스크롤에 밀리지 않게.
 // - 생성자가 아니면(공개 범위로 연 사람) 알약·묶음을 통째로 숨기고 목록도 부르지 않는다. 옛 «말할 답» 줄은 그대로.
@@ -13,7 +15,7 @@ import styled from 'styled-components';
 import { useTranslation } from 'react-i18next';
 import ManualQuestionComposer, { type ComposerMode } from './ManualQuestionComposer';
 import { useNoteAsks } from './useNoteAsks';
-import type { NoteAsk } from '../../services/qnote';
+import type { NoteAsk, NoteAskCitation } from '../../services/qnote';
 
 interface Props {
   sessionId: number;
@@ -62,12 +64,22 @@ const NoteAskDock: React.FC<Props> = ({ sessionId, isOwner, inProgress, listenRo
     return okd;
   };
 
+  const sayPlaceholder = listenRole
+    ? t('page.noteAsk.placeholderSayListen', '이 노트(녹취·자료)를 보고 설명해요 — 노트에 없으면 일반 지식으로')
+    : t('page.noteAsk.placeholderSay', '이 노트(녹취·자료)를 보고 말할 답을 만들어요 — 어떤 언어든 OK');
   const askPlaceholder = inProgress
-    ? t('page.noteAsk.placeholderLive', '지금까지 녹음된 내용에서 찾아 답해요 — 예: 아까 견적 얼마라고 했지?')
-    : t('page.noteAsk.placeholderSaved', '이 노트 녹취에서 찾아 답해요');
+    ? t('page.noteAsk.placeholderLive', '지금까지의 녹취와 자료에서 찾아 답해요 — 예: 아까 견적 얼마라고 했지?')
+    : t('page.noteAsk.placeholderSaved', '이 노트의 녹취와 자료에서 찾아 답해요');
 
   const count = asks.length + (pending ? 1 : 0);
   const showPanel = isOwner && count > 0;
+
+  const citeLabel = (c: NoteAskCitation): string => {
+    if (c.kind === 'doc') return c.name == null ? t('page.noteAsk.citeDeleted', '삭제된 자료') as string : t('page.noteAsk.citeDoc', '자료 · {{name}}', { name: c.name }) as string;
+    if (c.kind === 'qa') return c.name == null ? t('page.noteAsk.citeDeleted', '삭제된 자료') as string : t('page.noteAsk.citeQa', 'Q&A · {{title}}', { title: c.name }) as string;
+    if (c.kind === 'text') return t('page.noteAsk.citeText', '노트에 적은 글') as string;
+    return [c.speaker, c.time].filter(Boolean).join(' · ');
+  };
 
   const renderAsk = (a: NoteAsk) => {
     const isOpen = a.id === lastId || expanded.has(a.id);
@@ -95,28 +107,31 @@ const NoteAskDock: React.FC<Props> = ({ sessionId, isOwner, inProgress, listenRo
             ) : (
               <Answer data-testid="qnote-ask-answer" $muted>
                 {a.during_recording
-                  ? t('page.noteAsk.notFoundLive', '지금까지의 녹취에는 그 내용이 없어요.')
-                  : t('page.noteAsk.notFoundSaved', '녹취에 그 내용이 없어요.')}
+                  ? t('page.noteAsk.notFoundLive', '지금까지의 녹취와 자료에는 그 내용이 없어요.')
+                  : t('page.noteAsk.notFoundSaved', '이 노트(녹취·자료)에 그 내용이 없어요.')}
                 {a.answer ? <Extra>{a.answer}</Extra> : null}
               </Answer>
             )}
             {a.citations.length > 0 && (
               <Chips>
-                {a.citations.map((c) => {
-                  const go = resolveJump(c.utterance_id);
-                  const label = [c.speaker, c.time].filter(Boolean).join(' · ');
+                {a.citations.map((c, i) => {
+                  const go = c.utterance_id != null ? resolveJump(c.utterance_id) : null;
+                  const label = citeLabel(c);
                   const body = c.quote ? `${label} — “${c.quote}”` : label;
                   return go
-                    ? <Chip key={c.utterance_id} as="button" type="button" onClick={go} data-testid="qnote-ask-cite" $link>{body}</Chip>
-                    : <Chip key={c.utterance_id} data-testid="qnote-ask-cite">{body}</Chip>;
+                    ? <Chip key={i} as="button" type="button" onClick={go} data-testid="qnote-ask-cite" $link>{body}</Chip>
+                    : <Chip key={i} data-testid="qnote-ask-cite" data-kind={c.kind} title={body}>{body}</Chip>;
                 })}
               </Chips>
             )}
             {a.flags?.unverified_numbers && a.flags.unverified_numbers.length > 0 && (
-              <Warn>{t('page.noteAsk.unverified', '녹취에서 확인되지 않은 수치가 있어요: {{nums}}', { nums: a.flags.unverified_numbers.join(', ') })}</Warn>
+              <Warn>{t('page.noteAsk.unverified', '노트에서 확인되지 않은 수치가 있어요: {{nums}}', { nums: a.flags.unverified_numbers.join(', ') })}</Warn>
             )}
             {a.flags?.truncated && (
               <Foot>{t('page.noteAsk.truncated', '녹취가 길어 {{time}} 이후만 봤어요', { time: a.flags.from_time || '' })}</Foot>
+            )}
+            {a.flags?.materials_only && (
+              <Foot>{t('page.noteAsk.materialOnly', '아직 녹취가 없어 자료만 봤어요')}</Foot>
             )}
             {a.during_recording && a.until_time && (
               <Foot>{t('page.noteAsk.until', '녹음 {{time}}까지의 녹취 기준', { time: a.until_time })}</Foot>
@@ -152,7 +167,7 @@ const NoteAskDock: React.FC<Props> = ({ sessionId, isOwner, inProgress, listenRo
                       <SmallBtn type="button" onClick={dismiss}>{t('page.noteAsk.dismiss', '닫기')}</SmallBtn>
                     </ErrRow>
                   ) : (
-                    <Answer $muted>{t('page.noteAsk.finding', '녹취에서 찾는 중…')}</Answer>
+                    <Answer $muted>{t('page.noteAsk.finding', '노트에서 찾는 중…')}</Answer>
                   )}
                 </AskItem>
               )}
@@ -163,9 +178,10 @@ const NoteAskDock: React.FC<Props> = ({ sessionId, isOwner, inProgress, listenRo
       <ManualQuestionComposer
         onSubmit={submit}
         busy={mode === 'ask' ? busy : sayBusy}
-        placeholder={mode === 'ask' ? askPlaceholder : undefined}
+        placeholder={mode === 'ask' ? askPlaceholder : sayPlaceholder}
         mode={isOwner ? mode : undefined}
-        sayLabel={listenRole ? (t('page.noteAsk.modeSayListen', '자료에서 답 찾기') as string) : undefined}
+        sayLabel={listenRole ? (t('page.noteAsk.modeSayListen', 'AI 설명') as string) : undefined}
+        saySubmitLabel={listenRole ? (t('page.noteAsk.submitListen', '설명 받기') as string) : undefined}
         onModeChange={isOwner ? setUserMode : undefined}
       />
     </Dock>

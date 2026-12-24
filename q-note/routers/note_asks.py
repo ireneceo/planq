@@ -1,4 +1,4 @@
-"""노트에게 묻기 — 녹음 중·저장 후 «지금까지 녹취» 에서 AI 가 답한다 (2026-12-08 · Fable DESIGN-READY).
+"""노트에게 묻기 — 녹음 중·저장 후 «이 노트»(녹취 + 붙인 자료 + 등록 답)에서 AI 가 답한다 (2026-12-08 · 12-24 범위 넓힘 · Fable DESIGN-READY).
 
 Irene: «녹음하면서 노트에 저장하다가 내가 개인질문 해서 지금까지 녹음한 것중에서 ai가 답하게 못할까?» ·
        «다 저장한 후에도 물어보고 싶어.»
@@ -24,6 +24,7 @@ from services.note_ask import (
   _labels, build_transcript, check_citations, enrich_citations, fmt_time, parse_participants, speaker_label_for,
   unverified_numbers,
 )
+from services.note_material import check_material_citations, format_materials, load_materials, material_names, parse_ref, strip_refs
 from services.rate_limit import rate_limit
 
 logger = logging.getLogger(__name__)
@@ -61,11 +62,31 @@ async def _load_material(db, session_id: int):
   return utts, spk
 
 
-def _row_out(r, rows: dict, until_time: str = '') -> dict:
+def _cits_of(r) -> list[dict]:
   try:
-    cits = json.loads(r['citations'] or '[]')
+    v = json.loads(r['citations'] or '[]')
   except (TypeError, ValueError):
-    cits = []
+    return []
+  return v if isinstance(v, list) else []
+
+
+async def _names_for(asks) -> dict:
+  return await material_names([(c['kind'], c['ref_id']) for r in asks for c in _cits_of(r) if c.get('kind')])
+
+
+def _cits_out(r, rows: dict, names: dict) -> list[dict]:
+  """종류(kind) 없는 옛 행 = 녹취. 자료·등록 답은 이름을 지금 DB 에서(지워졌으면 null)."""
+  out = []
+  for c in _cits_of(r):
+    if c.get('kind'):
+      out.append({'kind': c['kind'], 'ref_id': c['ref_id'], 'name': names.get((c['kind'], c['ref_id'])),
+                  'quote': c.get('quote') or '', 'utterance_id': None, 'speaker': '', 'time': ''})
+    else:
+      out += [{'kind': 'transcript', **e} for e in enrich_citations([c], rows)]
+  return out
+
+
+def _row_out(r, rows: dict, names: dict, until_time: str = '') -> dict:
   try:
     flags = json.loads(r['flags'] or '{}')
   except (TypeError, ValueError):
@@ -77,7 +98,7 @@ def _row_out(r, rows: dict, until_time: str = '') -> dict:
     'question': r['question'],
     'answer': r['answer'],
     'found': bool(r['found']),
-    'citations': enrich_citations(cits, rows),
+    'citations': _cits_out(r, rows, names),
     'flags': flags,
     'during_recording': bool(r['during_recording']),
     'until_time': until_time,
@@ -107,30 +128,44 @@ async def create_ask(session_id: int, body: AskBody, user: dict = Depends(get_cu
   in_progress = sess['status'] == 'recording'
   transcript, rows, truncated = build_transcript(
     utts, spk, parse_participants(sess['participants']), body.ui_language)
-  if not rows:
+  mats = await load_materials(session_id, question)
+  if not rows and not mats:
     raise HTTPException(status_code=422, detail='empty_transcript')
+  mat_text = format_materials(mats)
   earlier = (sess['summary_full'] or '') if truncated else ''
   try:
     out = await answer_from_transcript(
-      transcript, question, in_progress=in_progress, history=history, earlier_summary=earlier)
+      transcript, question, in_progress=in_progress, history=history, earlier_summary=earlier,
+      materials=mat_text)
+    # 자료가 회의와 다른 주제면 녹취에 있는 답도 «없다» 고 할 때가 있다(2026-12-24 실측 12번 중 7번) —
+    #   «없어요» 라고 말하기 전에 녹취만으로 한 번 더 본다. 자료가 없던 때보다 덜 찾는 일이 없게.
+    if not out['found'] and mat_text and rows:
+      again = await answer_from_transcript(
+        transcript, question, in_progress=in_progress, history=history, earlier_summary=earlier)
+      if again['found']:
+        out = again
   except AIBudgetBlocked:
     raise HTTPException(status_code=429, detail='ai_budget_blocked')
   except Exception as e:  # noqa: BLE001 — 모델 오류·시간 초과
     logger.warning(f'note ask failed: {e}')
     raise HTTPException(status_code=502, detail='ai_unavailable')
   found = out['found']
-  answer = out['answer']
+  answer = strip_refs(out['answer'])
   if found and not answer:
     raise HTTPException(status_code=422, detail='ai_empty')
-  cits = check_citations(out['citations'], rows)
+  refs = [{'kind': ref[0], 'id': ref[1], 'quote': c['quote']} for c in out['citations'] if (ref := parse_ref(c['id']))]
+  cits = check_citations([c for c in refs if c['kind'] == 'transcript'], rows)
+  cits += check_material_citations([c for c in refs if c['kind'] != 'transcript'], mats)
   flags: dict = {}
-  bad = unverified_numbers(answer, transcript + '\n' + question + '\n' + earlier) if answer else []
+  bad = unverified_numbers(answer, transcript + '\n' + mat_text + '\n' + question + '\n' + earlier) if answer else []
   if bad:
     flags['unverified_numbers'] = bad[:10]
   if truncated:
     flags['truncated'] = True
     flags['from_time'] = next(iter(rows.values()))['time']
-  until_id = max(rows.keys())
+  if not rows:
+    flags['materials_only'] = True
+  until_id = max(rows.keys()) if rows else None
   async with db_connect() as db:
     db.row_factory = aiosqlite.Row
     cur = await db.execute(
@@ -142,7 +177,7 @@ async def create_ask(session_id: int, body: AskBody, user: dict = Depends(get_cu
     await db.commit()
     cur = await db.execute('SELECT * FROM note_asks WHERE id = ?', (new_id,))
     r = await cur.fetchone()
-  return {'success': True, 'data': _row_out(r, rows)}
+  return {'success': True, 'data': _row_out(r, rows, await _names_for([r]))}
 
 
 @router.get('/{session_id}/asks')
@@ -164,7 +199,8 @@ async def list_asks(session_id: int, ui_language: Optional[str] = Query(None), u
       for u in utts:
         rows[u['id']] = {'speaker': speaker_label_for(u['speaker_id'], spk, labels_src, lb),
                          'time': fmt_time(u['start_time']), 'text': u['original_text'] or ''}
-  return {'success': True, 'data': [_row_out(r, rows) for r in asks][::-1]}
+  names = await _names_for(asks)
+  return {'success': True, 'data': [_row_out(r, rows, names) for r in asks][::-1]}
 
 
 @router.delete('/{session_id}/asks/{ask_id}')

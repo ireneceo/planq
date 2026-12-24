@@ -103,6 +103,7 @@ import { PanelBackButton, PanelHeaderBar, DetailMetaBar } from '../../components
 import { isEnterAction } from '../../utils/imeKey';
 import { createInterimStore, LiveTypingLine, type InterimStore } from './liveInterim';
 import NoteAskDock from './NoteAskDock';
+import { useTranscriptFollow, TranscriptJumpButton, TranscriptFrame, TranscriptBody } from './useTranscriptFollow';
 import { withTimeout, isTimeoutError, MANUAL_TRANSLATE_TIMEOUT_MS, MANUAL_FIND_TIMEOUT_MS } from './manualQuestionTimeout';
 import { formatDayTime } from '../../utils/dateFormat';
 import { orderProjectsForMe } from '../../utils/projectOrder';
@@ -711,15 +712,6 @@ const QNotePage = ({ scope, onRecordingChange, onDetailOpenChange, windowMode = 
   const activeSessionRef = useRef<QNoteSession | null>(null);
   const pendingRef = useRef<PendingBuffer | null>(null);  // 즉시 읽기용
   const blockCounterRef = useRef(0);
-  const transcriptRef = useRef<HTMLDivElement | null>(null);
-  const stickToBottomRef = useRef(true);
-
-  const handleTranscriptScroll = useCallback(() => {
-    const el = transcriptRef.current;
-    if (!el) return;
-    const distance = el.scrollHeight - el.scrollTop - el.clientHeight;
-    stickToBottomRef.current = distance < 80;
-  }, []);
 
   // activeSession 변경 시 ref 동기화 (useCallback 내부에서 stale closure 방지)
   useEffect(() => { activeSessionRef.current = activeSession; }, [activeSession]);
@@ -2349,27 +2341,9 @@ const QNotePage = ({ scope, onRecordingChange, onDetailOpenChange, windowMode = 
     return () => window.clearInterval(id);
   }, [hasProcessing, watchingProcessing, loadSessions, refreshActiveSession]);
 
-  // 라이브 자동 하단 스크롤 (sticky-to-bottom: 사용자가 위로 스크롤했으면 멈춤)
-  useEffect(() => {
-    if (phase !== 'recording' && phase !== 'paused') return;
-    const el = transcriptRef.current;
-    if (!el) return;
-    if (!stickToBottomRef.current) return;
-    el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
-  }, [blocks, pending, phase]);
-  // 말하는 중 글자가 늘 때 — 아래 붙이기(smooth 를 초당 여러 번 다시 걸지 않는다)
-  const stickLiveToBottom = useCallback(() => {
-    const el = transcriptRef.current;
-    if (!el || !stickToBottomRef.current) return;
-    el.scrollTop = el.scrollHeight;
-  }, []);
-
-  // phase 전환 시 sticky 초기화
-  useEffect(() => {
-    if (phase === 'recording' || phase === 'paused') {
-      stickToBottomRef.current = true;
-    }
-  }, [phase]);
+  // 녹음 중·멈춤·다른 기기 녹음 보기 — 녹취 맨 끝 따라가기 + «맨 아래로»
+  const follow = useTranscriptFollow(phase === 'recording' || phase === 'paused' || watching, `${activeSession?.id ?? ''}:${phase}`,
+    blocks.reduce((n, b) => n + b.segments.length, 0));
 
   // 번역이 빠진 줄을 다시 채운 결과 — 저장된 노트(utterances)와 화면 블록에 같이 넣는다.
   const applyRetranslated = (rows: RetranslatedRow[]) => {
@@ -2821,7 +2795,7 @@ const QNotePage = ({ scope, onRecordingChange, onDetailOpenChange, windowMode = 
             {hasAnswer && !isCollapsed && (
               <AnswerPanel>
                 <AnswerTierBadge $tier={ad.tier || 'general'}>
-                  {ad.tier === 'priority' ? t('page.question.tier.priority') : ad.tier === 'custom' ? t('page.question.tier.custom') : ad.tier === 'session_reuse' ? t('page.question.tier.sessionReuse') : ad.tier === 'generated' ? t('page.question.tier.generated') : ad.tier === 'rag' ? t('page.question.tier.rag') : ad.tier === 'none' ? t('page.question.tier.none') : t('page.question.tier.general')}
+                  {ad.tier === 'priority' ? t('page.question.tier.priority') : ad.tier === 'custom' ? t('page.question.tier.custom') : ad.tier === 'session_reuse' ? t('page.question.tier.sessionReuse') : ad.tier === 'generated' ? t('page.question.tier.generated') : ad.tier === 'rag' ? t('page.question.tier.rag') : ad.tier === 'transcript' ? t('page.question.tier.transcript') : ad.tier === 'none' ? t('page.question.tier.none') : t('page.question.tier.general')}
                 </AnswerTierBadge>
                 <AnswerText>{ad.answer}</AnswerText>
                 {ad.answer_translation ? (
@@ -3396,7 +3370,9 @@ const QNotePage = ({ scope, onRecordingChange, onDetailOpenChange, windowMode = 
             ) : (
             <PrepLiveLayout api={prep} session={activeSession} enabled={prepOn && (phase === 'recording' || phase === 'paused')}
               open={prepOpen} setOpen={setPrepOpen} nowSeconds={prepNowSeconds} onJumpToSeconds={prepJumpToSeconds} onAddMaterial={openPrepMaterials}>
-            <Transcript ref={transcriptRef} onScroll={handleTranscriptScroll} data-testid="qnote-transcript">
+            <TranscriptFrame>
+            <Transcript ref={follow.boxRef} onScroll={follow.onScroll} data-testid="qnote-transcript">
+              <TranscriptBody>
               {renderBlocks.length === 0 && !pending && phase === 'prepared' && !lockedByOther && (
                 <EmptyTranscript>
                   {t('page.prepared.ready')}
@@ -3418,7 +3394,7 @@ const QNotePage = ({ scope, onRecordingChange, onDetailOpenChange, windowMode = 
                 //   이 줄만 중간 결과를 구독한다 — 화면 전체는 다시 그리지 않는다(liveInterim.tsx).
                 <LiveTypingLine
                   store={interimStore}
-                  onChange={stickLiveToBottom}
+                  onChange={follow.stick}
                   renderIdle={() => (
                     <InterimLine>
                       <InterimDot />
@@ -3441,7 +3417,10 @@ const QNotePage = ({ scope, onRecordingChange, onDetailOpenChange, windowMode = 
                   )}
                 />
               )}
+              </TranscriptBody>
             </Transcript>
+            <TranscriptJumpButton show={follow.showJump} hasNew={follow.hasNew} onClick={follow.jump} />
+            </TranscriptFrame>
 
             {phase !== 'prepared' && activeSession && (
               <NoteAskDock key={activeSession.id} sessionId={activeSession.id} isOwner={String(activeSession.user_id) === String(user?.id)}
@@ -5491,6 +5470,7 @@ const AnswerTierBadge = styled.span<{ $tier: string }>`
     p.$tier === 'session_reuse' ? '#0891b2' :
     p.$tier === 'generated' ? '#1d4ed8' :
     p.$tier === 'rag' ? '#9333ea' :
+    p.$tier === 'transcript' ? '#0f766e' :
     p.$tier === 'none' ? '#94a3b8' : '#64748b'};
   text-transform: uppercase;
   letter-spacing: 0.04em;

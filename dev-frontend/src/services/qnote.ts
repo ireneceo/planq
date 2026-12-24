@@ -292,16 +292,25 @@ export async function clearNoteAiRequest(sessionId: number): Promise<void> {
   if (!j.success) throw new Error(j.message || j.detail || 'ai_request_clear_failed');
 }
 
-// 2026-12-08 — 노트에게 묻기. 녹음 중·저장 후 «지금까지 녹취» 에서 AI 가 답한다(생성자 본인만 · 기록은 note_asks).
-//   녹취는 서버가 DB 에서 읽는다 — 화면은 질문만 보낸다.
-export interface NoteAskCitation { utterance_id: number; quote: string; speaker: string; time: string }
+// 2026-12-08 — 노트에게 묻기. 녹음 중·저장 후 «이 노트»(녹취 + 자료 + 등록 답)에서 AI 가 답한다(생성자 본인만 · 기록은 note_asks).
+//   재료는 서버가 DB 에서 읽는다 — 화면은 질문만 보낸다.
+export interface NoteAskCitation {
+  kind: 'transcript' | 'doc' | 'qa' | 'text';
+  /** 녹취 근거만 */
+  utterance_id: number | null;
+  /** 자료·등록 답·적은 글의 번호 */
+  ref_id?: number;
+  /** 자료 이름·등록 질문 — 지워졌으면 null */
+  name?: string | null;
+  quote: string; speaker: string; time: string;
+}
 export interface NoteAsk {
   id: number;
   question: string;
   answer: string;
   found: boolean;
   citations: NoteAskCitation[];
-  flags: { unverified_numbers?: string[]; truncated?: boolean; from_time?: string };
+  flags: { unverified_numbers?: string[]; truncated?: boolean; from_time?: string; materials_only?: boolean };
   during_recording: boolean;
   until_time: string;
   created_at: string;
@@ -726,7 +735,7 @@ export interface QAPair {
   updated_at: string | null;
 }
 
-export type AnswerTier = 'priority' | 'custom' | 'session_reuse' | 'generated' | 'rag' | 'general' | 'none';
+export type AnswerTier = 'priority' | 'custom' | 'session_reuse' | 'generated' | 'rag' | 'transcript' | 'general' | 'none';
 
 export interface FindAnswerResult {
   tier: AnswerTier;

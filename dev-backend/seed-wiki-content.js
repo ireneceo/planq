@@ -858,8 +858,8 @@ const ARTICLES = [
       s('요약 아래 **«AI 추가 요청»** 에 원하는 것을 적으면(예: 고객에게 보낼 메일로, 결정 사항만 표로) 회의 내용을 그대로 가공합니다. 결과가 있으면 다음 요청은 그 결과를 다듬고, 복사하거나 문서로 저장할 수 있습니다.',
         'Under the summary, write what you need in «Ask AI» (e.g. turn it into an email to the client, or a table of decisions only) and it reworks the meeting content. Once there is a result, the next request refines it — copy it or save it as a document.'),
       // 2026-12-08 22f7168fa·5f70b03d7·bd5126d69·8a941004a — 노트에게 묻기 · 내 역할 · 여러 기기 · 내려받기
-      s('녹음 중이나 저장한 뒤에 질문 줄의 «노트에게 묻기» 로 바꿔 물으면 지금까지 녹취에서 AI 가 답하고 근거 발화를 칩으로 보여 줍니다(누르면 그 자리로). 이 질문과 답은 나만 봅니다.',
-        'While recording or after saving, switch the question bar to «Ask the note» and AI answers from the transcript so far, with chips linking to the lines it used (tap to jump there). These questions and answers are visible only to you.'),
+      s('녹음 중이나 저장한 뒤에 질문 줄에서 물을 수 있습니다. 두 단추 모두 이 노트의 녹취와 붙인 자료를 봅니다 — «말할 답» 은 바로 말할 수 있는 답을 대신 만들어 주고(노트에 없으면 일반 지식으로), «노트에게 묻기» 는 노트에 있는 것만 근거와 함께 알려 줍니다(녹취 근거를 누르면 그 자리로). «노트에게 묻기» 의 질문과 답은 나만 봅니다.',
+        'While recording or after saving, use the question bar. Both options look at the transcript and attached materials — «Answer to say» drafts an answer you can say right away (using general knowledge if it is not in the note), while «Ask this note» tells you only what the note contains, with its sources (tap a transcript source to jump there). «Ask this note» questions and answers are visible only to you.'),
       s('설정의 «내 역할» 에서 «답하는 쪽» 이면 들린 질문에 답을 자동으로 찾아 주고, «듣는 쪽» 이면 질문 카드만 보여 줍니다. 녹음은 한 노트에 한 기기만 할 수 있고, 다른 기기에서는 실시간으로 보거나 «이 기기로 옮겨 녹음» 할 수 있습니다.',
         'Under «My role» in settings, «Answering» finds answers to heard questions automatically, while «Listening» only shows the question cards. Only one device can record a note at a time; other devices can watch live or press «Record on this device».'),
       s('회의 전에 «준비» 를 열어 메모와 물어볼 것을 적고 자료를 붙여 둘 수 있습니다. 물어볼 것은 회의 중에 하나씩 체크하고, 끝나면 [점검하기] 로 녹취와 맞춰 다룬 것·안 다룬 것을 봅니다. 이 준비 메모는 만든 사람만 보고, 노트를 공유해도 같이 나가지 않습니다.',

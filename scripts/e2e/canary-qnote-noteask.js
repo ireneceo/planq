@@ -99,7 +99,7 @@ async function run() {
       await api(tok, 'PUT', `/api/sessions/${note.sid}`, { status: 'completed', my_role: 'answer' });
       await goto(page, `/notes/${note.sid}`); await sleep(2500);
       p = await page.evaluate(probe);
-      push(`${vp.name}/① 저장 후(답하는 쪽이어도) = «노트에게 묻기»`, p.mode === 'ask' && /녹취에서 찾아/.test(p.placeholder), `모드 ${p.mode} · «${p.placeholder}»`);
+      push(`${vp.name}/① 저장 후(답하는 쪽이어도) = «노트에게 묻기»`, p.mode === 'ask' && /녹취와 자료에서 찾아/.test(p.placeholder), `모드 ${p.mode} · «${p.placeholder}»`);
 
       // ② 묻기 — 앞 폭에서 물은 것이 남아 있으므로 묶음을 펼쳐 센 뒤 비교한다(찾는 중 카드가 끝날 때까지)
       await page.evaluate(() => { const b = document.querySelector('[data-testid="qnote-ask-toggle"]'); if (b && b.getAttribute('aria-expanded') !== 'true') b.click(); });
@@ -132,10 +132,14 @@ async function run() {
         push(`${vp.name}/③ 근거 칩 → 그 발화 블록이 화면 안`, inView, `화면 안 ${inView}`);
       } else push(`${vp.name}/③ 근거 칩이 단추(그 블록이 화면에 있음)`, false, '칩이 글로만 — 블록을 못 찾음');
       // ④ 새로고침
-      await page.reload({ waitUntil: 'domcontentloaded' }); await sleep(3000);
+      const t4 = Date.now();
+      await page.reload({ waitUntil: 'domcontentloaded' });
+      // 고정 3초는 서버가 바쁠 때 헛빨강(2026-12-24) — 뜰 때까지 기다리되 걸린 시간을 적는다
+      await page.waitForSelector('[data-testid="qnote-ask-toggle"]', { visible: true, timeout: 20000 }).catch(() => null);
+      const waited = Date.now() - t4;
       await page.evaluate(() => document.querySelector('[data-testid="qnote-ask-toggle"]')?.click()); await sleep(400);
       p = await page.evaluate(probe);
-      push(`${vp.name}/④ 새로고침 뒤에도 묶음에 남음`, p.items >= 1 && p.panelSeen, `건수 ${p.items} · 묶음 ${p.panelSeen}`);
+      push(`${vp.name}/④ 새로고침 뒤에도 묶음에 남음`, p.items >= 1 && p.panelSeen, `건수 ${p.items} · 묶음 ${p.panelSeen} · ${waited}ms · ${page.url()}`);
     } catch (e) {
       push(`${vp.name}/실행`, false, String(e && e.stack || e));
     } finally {
