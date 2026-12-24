@@ -308,12 +308,15 @@ async function tryResume() {
   rememberLockToken(sessionId, tok);
   try {
     await openLive(sessionId, captureMode, tok);
-  } catch {
+  } catch (e) {
     void releaseRecorderLock(sessionId, tok);
     if (!state || token !== tok) return;   // 그 사이 멈췄거나 새로 시작했다 — 새 것의 토큰을 지우지 않는다
     rememberLockToken(sessionId, null);
     token = null;
-    if (attempts >= RETRY_DELAYS.length) giveUp(); else scheduleRetry();
+    // 소리 장치가 안 깨어났다(PCMStreamer 가 4초 기다린 뒤) = 사람이 눌러야 깨어난다 — 다시 해도 같으니 바로 [녹음 이어하기] 로
+    //   (2026-12-24 안드로이드 앱 — 돌아온 뒤 «다시 잇는 중» 으로 24초를 흘려보내며 회의를 놓쳤다)
+    const needsTap = e instanceof Error && e.message === 'audio_context_suspended';
+    if (needsTap || attempts >= RETRY_DELAYS.length) giveUp(); else scheduleRetry();
     return;
   }
   const gapSec = Math.round((Date.now() - droppedAt) / 1000);
