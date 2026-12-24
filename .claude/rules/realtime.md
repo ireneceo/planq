@@ -105,5 +105,6 @@ paths:
 - 입장 판정은 `services/conversationRoomJoin.requestJoin` 한 곳 — 창 하나가 목록의 방 200여 개를 한꺼번에 부르므로 **묶어서 한 번** 판정한다. 방마다 따로 조회하면 DB 연결이 약 1초 꽉 차 그동안 모든 화면이 같이 기다린다(메일 초안 «3초 넘게 안 뜸» 이 세 번 돌아온 원인).
 - 대화방에서 소켓을 빼는 것은 `services/socketRevoke.leaveConversationRooms` 로만(회수 번호를 올린다 — 안 올리면 판정 중이던 입장이 회수 뒤에 들어간다). 가드 `--category=broadcast`. **권한 행을 커밋한 뒤** 부른다.
 - **뺄지는 «방 종류» 가 아니라 «이제 못 보는가» 로 정한다**(2026-12-24 Fable) — 대화방 내보내기 `leaveConversationIfHidden`(판정 = 입장과 같은 `canAccessConversation` · 실패하면 뺀다), 역할 변경 두 문(PUT·PATCH `…/role`) `syncRoomsToRole`(못 보는 대화방·숨은 프로젝트 방). 옛 «사적 방일 때만» 은 2026-11-06 뒤로 프로젝트·고객 방 내부 메모를 새게 했다.
+- **고객 보관·해제·삭제·프로젝트에서 빼기** → `syncRoomsToRole`(대화방 + `project:<id>:client`) · **프로젝트 연결 끊기** → `leaveHiddenConversationRooms`(든 사람 전부 다시 판정)(2026-12-24). 연결 직후 고객 자동 입장(server.js `autoJoinUserBusinesses`)도 참여자 행만 보고 들이지 않고 `requestJoin` 을 거친다 — 참여자 행은 보관·삭제 뒤에도 남아 새로고침하면 되돌아왔다.
 - 화면은 방 신청을 한 번만 보낸다 → 회수한 방은 다시 초대·승격 때 서버가 `conversationRoomJoin.rejoinWanted` 로 다시 **판정**해 들인다. 참여자를 넣는 새 문을 만들면 같이 부른다.
-- 검사 `cd dev-backend && node scripts/check-conv-room-join.js`(옛 판정과 같은지 + 회수 경쟁 + 실제 서버 소켓으로 내보냄·강등·재초대 · 시험 ws 6 에 만들고 지운다).
+- 검사 `cd dev-backend && node scripts/check-conv-room-join.js`(옛 판정과 같은지 + 회수 경쟁 + 실제 서버 소켓으로 내보냄·강등·재초대·고객 보관/삭제·연결 끊기 · 시험 ws 6 에 만들고 지운다).

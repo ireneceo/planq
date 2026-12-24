@@ -4,6 +4,7 @@
 //   ① 권한 동치: 옛 길(방마다 하나씩 판정)과 묶음 판정이 모든 사람 × 모든 대화방에서 같은가 · 대조군(남의 범위)은 달라야 한다
 //   ② 경쟁: 판정하는 사이 나감·끊김·회수가 끼면 들어가지 않는가 · 대조군(회수 번호를 안 보면)은 들어가야 한다
 //   ③ 진짜 소켓(2026-12-24): 내보냄·역할 강등 → 못 보는 방만 빠지는가 · 대조군(대표를 내보냄 → 남음) · 다시 초대·승격 → 되돌아오는가
+//   ④ 진짜 소켓(2026-12-24): 고객 보관·삭제·프로젝트에서 빼기 · 프로젝트 연결 끊기 → 못 보는 방만 빠지는가 · 새 연결도 못 들어가는가
 //   node scripts/check-conv-room-join.js
 'use strict';
 require('dotenv').config({ path: require('path').join(__dirname, '..', '.env') });
@@ -108,6 +109,103 @@ async function liveRevoke() {
   }
 }
 
+// ④ 고객 — 보관·삭제·프로젝트에서 빼기 · 프로젝트 연결 끊기(2026-12-24). 임시 계정·고객·프로젝트를 만들고 지운다(메일이 나가는 글은 안 보낸다 — «입력 중» 신호로 도착을 잰다)
+async function liveClients() {
+  if (process.env.NODE_ENV !== 'development') { ok('④ 개발서버에서만', false); return; }
+  const BASE = `http://127.0.0.1:${process.env.PORT || 3003}`; const BIZ = 6;
+  const { Client, Project, ProjectMember, ProjectClient } = require('../models');
+  const cp = require('../services/convParticipants');
+  const { io: connect } = require('../../dev-frontend/node_modules/socket.io-client');
+  const jwt = require('jsonwebtoken');
+  const sign = (u) => ({ id: u.id, token: jwt.sign({ userId: u.id, email: u.email }, process.env.JWT_SECRET, { expiresIn: '10m' }) });
+  const who = async (e) => sign(await User.findOne({ where: { email: `${e}@test.planq.kr` } }));
+  const [owner, mem] = [await who('owner'), await who('member1')];
+  const req = (u, method, path, body) => fetch(`${BASE}${path}`, { method, headers: { Authorization: `Bearer ${u.token}`, 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
+  const call = async (method, path, body, u = owner) => { const r = await req(u, method, path, body); if (!r.ok) throw new Error(`${method} ${path} → ${r.status} ${await r.text()}`); return r.json(); };
+  const users = []; const clients = []; const convs = []; const socks = []; let proj;
+  try {
+    proj = await Project.create({ business_id: BIZ, name: '[시험] 고객 회수', owner_user_id: owner.id, visibility: 'members', kind: 'client' });
+    await ProjectMember.create({ project_id: proj.id, user_id: mem.id });
+    const person = async (tag) => {
+      const u = await User.create({ email: `zz-revoke-${tag}-${Date.now()}@test.planq.kr`, name: `[시험] ${tag}`, password_hash: 'x' }); users.push(u.id);
+      const c = await Client.create({ business_id: BIZ, user_id: u.id, display_name: `[시험] ${tag}`, status: 'active' }); clients.push(c.id);
+      return { ...sign(u), client: c.id };
+    };
+    const room = async (title, extra, people) => {
+      const c = await Conversation.create({ business_id: BIZ, title, display_name: title, status: 'active', ...extra });
+      convs.push(c.id); for (const p of people) await cp.joinParticipant(c.id, p.id, p.client ? 'client' : 'member'); return c.id;
+    };
+    const link = (p) => ProjectClient.create({ project_id: proj.id, client_id: p.client, contact_user_id: p.id, contact_name: '[시험]' });
+    const open = (u) => new Promise((res, rej) => { const s = connect(BASE, { auth: { token: u.token }, transports: ['websocket'], forceNew: true }); socks.push(s); s.got = []; s.on('conversation:typing', (m) => { if (m.typing) s.got.push(m.conversation_id); }); s.on('connect', () => res(s)); s.on('connect_error', rej); });
+    const all = (s) => new Promise((r) => s.emit('debug:rooms', r));
+    // «있다» 는 될 때까지(최대 5초) · «없다» 는 1초 둔 뒤 — 서버가 바빠 입장이 늦은 것을 «못 들어간다» 로 읽지 않게
+    const until = async (fn) => { for (let i = 0; i < 50; i += 1) { if (await fn()) return true; await sleep(100); } return false; };
+    const inRoom = (s, name) => until(async () => (await all(s)).includes(name));
+    const out = async (s, name) => { await sleep(1000); return !(await all(s)).some((x) => x === name || x === `${name}:staff`); };
+    const has = (s, id) => inRoom(s, `conv:${id}`);
+    const gone = (s, id) => out(s, `conv:${id}`);
+    const pc = `project:${proj.id}:client`;
+    const http = async (u, id) => (await req(u, 'GET', `/api/projects/conversations/${id}/messages`)).status;
+    const heard = (from, s, id) => { s.got.length = 0; from.emit('conversation:typing:stop', id); from.emit('conversation:typing', id); };
+    const hears = async (from, s, id) => { heard(from, s, id); return until(() => s.got.includes(id)); };
+    const deaf = async (from, s, id, ctl) => { if (!(await hears(from, ctl, id))) return false; s.got.length = 0; heard(from, s, id); await sleep(1000); return !s.got.includes(id); };
+
+    const [a, b, d, z] = [await person('보관'), await person('삭제'), await person('프로젝트에서 뺌'), await person('대조군')];
+    await link(b); const dl = await link(d); await link(z);
+    const ra = await room('[시험] 고객 방', { channel_type: 'customer', client_id: a.client }, [owner, a, z]);
+    const rb = await room('[시험] 고객 프로젝트 방', { channel_type: 'customer', client_id: b.client, project_id: proj.id }, [owner, b, d, z]);
+    const [so, sa, sb, sd, sz] = [await open(owner), await open(a), await open(b), await open(d), await open(z)];
+    for (const s of [so, sa, sz]) s.emit('join:conversation', ra);
+    for (const s of [so, sb, sd, sz]) { s.emit('join:conversation', rb); s.emit('join:project', proj.id); }
+    ok('④ 준비 — 고객들이 자기 방에 들어 있다', await has(sa, ra) && await has(sb, rb) && await inRoom(sb, pc) && await inRoom(sd, pc) && await has(sz, ra) && await inRoom(sz, pc) && await hears(so, sa, ra));
+
+    // 보관(프로젝트 연결 없는 고객)
+    await call('POST', `/api/clients/${BIZ}/${a.client}/archive`, { status: 'archived' });
+    ok('고객 보관 → 대화방에서 빠진다 · 신호도 안 간다', await gone(sa, ra) && await deaf(so, sa, ra, sz) && await http(a, ra) === 403, `HTTP ${await http(a, ra)}`);
+    sa.emit('join:conversation', ra);
+    ok('  화면이 다시 신청해도 못 들어간다', await gone(sa, ra));
+    const sa2 = await open(a);
+    ok('  새로 연결해도 못 들어간다', await gone(sa2, ra));
+    ok('  대조군 — 같은 방의 다른 고객·대표는 그대로', await has(sz, ra) && await has(so, ra) && await hears(so, sz, ra));
+    await call('POST', `/api/clients/${BIZ}/${a.client}/archive`, { status: 'active' });
+    ok('보관 해제 → 새로고침 없이 돌아온다', await has(sa, ra));
+    ok('  해제 뒤 새 연결은 저절로 들어간다', await has(await open(a), ra));
+
+    // 프로젝트에서 뺌 — 고객 행은 살아 있어 대화방은 입장 판정(canAccessConversation)대로 남는다(글 읽기 convReadDenied 는 403 — 두 판정이 갈라져 있다)
+    await call('DELETE', `/api/projects/${proj.id}/clients/${dl.id}`);
+    ok('프로젝트에서 고객 뺌 → 프로젝트 고객 방 0', await out(sd, pc), `대화방 ${await has(sd, rb)} · 글 읽기 HTTP ${await http(d, rb)}`);
+
+    // 삭제
+    await call('DELETE', `/api/clients/${BIZ}/${b.client}`);
+    ok('고객 삭제 → 대화방·프로젝트 고객 방 0 · 신호도 안 간다', await gone(sb, rb) && await out(sb, pc) && await deaf(so, sb, rb, sz) && await http(b, rb) === 403, `HTTP ${await http(b, rb)}`);
+    ok('  새로 연결해도 못 들어간다', await gone(await open(b), rb));
+    ok('  대조군 — 같은 프로젝트의 다른 고객은 그대로', await has(sz, rb) && await inRoom(sz, pc));
+
+    // 연결 끊기
+    const sm = await open(mem);
+    const [priv, cust] = [await room('[시험] 끊으면 사적 방', { channel_type: 'internal', project_id: proj.id }, [mem]), await room('[시험] 끊어도 고객 방', { channel_type: 'customer', client_id: z.client, project_id: proj.id }, [mem, z])];
+    for (const s of [so, sm]) for (const id of [priv, cust]) s.emit('join:conversation', id);
+    sz.emit('join:conversation', cust);
+    ok('④ 준비 — 참여 안 한 대표가 프로젝트 방 둘에 들어 있다', await has(so, priv) && await has(so, cust) && await has(sm, priv) && await hears(sm, so, priv));
+    for (const id of [priv, cust]) await call('POST', `/api/projects/conversations/${id}/unlink`, undefined, mem);
+    const left = (await all(so)).filter((r) => r.startsWith(`conv:${priv}`)); so.got.length = 0; heard(sm, so, priv);
+    ok('연결 끊어 사적 방이 됨 → 참여 안 한 대표는 빠진다(직원 방까지) · 신호도 안 간다', left.length === 0 && await gone(so, priv) && !so.got.includes(priv) && await http(owner, priv) === 403, `방 ${left.length} · HTTP ${await http(owner, priv)}`);
+    ok('  참여자는 그대로', await has(sm, priv));
+    ok('  대조군 — 끊어도 고객 방이면 대표·고객 그대로', await has(so, cust) && await has(sz, cust) && await http(owner, cust) === 200, `HTTP ${await http(owner, cust)}`);
+    // 보관했어도 프로젝트 연결이 남은 고객 — 화면(HTTP)이 여는 만큼만 실시간도 남는다(둘이 갈라지지 않는다)
+    await call('POST', `/api/clients/${BIZ}/${z.client}/archive`, { status: 'archived' });
+    const [hz, rz, pz] = [await http(z, rb), await has(sz, rb), await inRoom(sz, pc)];
+    ok('프로젝트 연결이 남은 고객 보관 → 실시간 = HTTP', hz === 200 && rz && pz, `HTTP ${hz} · 대화방 ${rz} · 프로젝트 방 ${pz}`);
+  } catch (e) { ok('④ 실행', false, e.message); } finally {
+    for (const s of socks) s.close();
+    await sleep(500);
+    for (const id of convs) { await sequelize.query('DELETE FROM messages WHERE conversation_id = ?', { replacements: [id] }); await cp.removeRows({ conversation_id: id }); await Conversation.destroy({ where: { id } }); }
+    if (proj) { await ProjectClient.destroy({ where: { project_id: proj.id } }); await ProjectMember.destroy({ where: { project_id: proj.id } }); await proj.destroy(); }
+    if (clients.length) await Client.destroy({ where: { id: clients } });
+    for (const id of users) { try { await User.destroy({ where: { id } }); } catch (e) { ok(`④ 치우기 — 임시 계정 ${id}`, false, e.message); } }
+  }
+}
+
 (async () => {
   // 사람 — 역할마다(대표·관리자·멤버·AI·고객·해제된 멤버·플랫폼 관리자)
   const users = new Map();
@@ -162,7 +260,7 @@ async function liveRevoke() {
   { const { s } = await race({ revokeSeq: () => 0 }); ok('  대조군 — 회수 번호를 안 보면 들어가 남는다', s.rooms.has('conv:5')); }
   { const s = fakeSocket(1); let n = 0; for (let i = 1; i <= 200; i += 1) J.requestJoin(s, i, { decide: async (u, l) => { n += 1; return { join: new Set(l), staff: new Set() }; } }); await sleep(60); ok('방 200개 → 판정 1번', n === 1 && s.rooms.size === 200, `판정 ${n}번 · 방 ${s.rooms.size}`); }
 
-  await liveRevoke();
+  await Promise.all([liveRevoke(), liveClients()]);   // 서로 다른 멤버 계정·방을 쓴다
 
   console.log(bad ? `\n실패 ${bad}` : '\n전부 통과');
   await sequelize.close(); process.exit(bad ? 1 : 0);

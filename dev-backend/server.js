@@ -164,7 +164,8 @@ async function autoJoinUserBusinesses(socket) {
       attributes: ['id', 'business_id'],
     });
     for (const cv of convs) {
-      if (!memberBizIds.has(cv.business_id)) socket.join(`conv:${cv.id}`);
+      // 참여자 행은 고객을 보관·삭제해도 남는다 — 바로 들이지 않고 화면의 신청과 같은 판정을 거친다(2026-12-24)
+      if (!memberBizIds.has(cv.business_id)) require('./services/conversationRoomJoin').requestJoin(socket, cv.id);
     }
   }
 }

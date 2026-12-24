@@ -1483,6 +1483,7 @@ router.post('/conversations/:id/unlink', authenticateToken, async (req, res, nex
 
     const prevProjectId = conv.project_id;
     await conv.update({ project_id: null, project_auto_join: false });   // 프로젝트 없는 방은 늘 0
+    await require('../services/socketRevoke').leaveHiddenConversationRooms(req.app.get('io'), conv);   // 사적 방이 됐으면 참여자가 아닌 대표·관리자의 실시간을 거둔다
     require('../services/auditService').logAudit(req, {
       action: 'conversation.unlink_project',
       targetType: 'conversation',
@@ -3521,6 +3522,7 @@ router.delete('/:id/clients/:clientId', authenticateToken, async (req, res, next
     }
     await require('../services/inviteNotify').dismissInviteNotice('project_client', row.id);
     await row.destroy();
+    if (row.contact_user_id) await require('../services/socketRevoke').syncRoomsToRole(req.app.get('io'), row.contact_user_id, project.business_id);   // 그 고객의 프로젝트 실시간을 거둔다
     await createAuditLog({
       userId: req.user.id, businessId: project.business_id,
       action: 'project.client_removed', targetType: 'project_client', targetId: Number(req.params.clientId),

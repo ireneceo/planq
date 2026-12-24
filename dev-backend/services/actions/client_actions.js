@@ -219,6 +219,7 @@ async function archiveClient(actor, businessId, clientId, want, opts = {}) {
     targetType: 'client', targetId: client.id,
     oldValue: before, newValue: { status: target, ...(opts.via ? { via: opts.via } : {}) },
   });
+  await syncClientSockets(actor, businessId, client.user_id);
   emitClient(actor, businessId, client.id, 'client:updated');
   return { ok: true, client, changed: true, target };
 }
@@ -282,14 +283,22 @@ async function eraseClient(actor, businessId, clientId, opts = {}) {
     oldValue: { display_name: result.display_name, email: result.email, removed_project_links: result.removed_project_links, snapshot: result.snapshot },
     newValue: opts.via ? { via: opts.via } : null,
   });
+  await syncClientSockets(actor, businessId, result.snapshot.user_id);
   emitClient(actor, businessId, result.id, 'client:deleted');
   return result;
+}
+
+const ioOf = (actor) => actor?.req?.app?.get?.('io') || global.__planqIo || null;
+
+/** 보관·해제·삭제 뒤 — 그 고객의 열린 화면을 지금 볼 수 있는 방에만 남긴다(해제면 신청해 둔 방에 다시 들인다). 계정 없는 고객은 할 일 없음. */
+async function syncClientSockets(actor, businessId, userId) {
+  if (userId) await require('../socketRevoke').syncRoomsToRole(ioOf(actor), userId, businessId);
 }
 
 /** 신호만(id·business_id) — 받는 화면은 다시 읽는다. req 가 있으면 그 io, 없으면 전역. */
 function emitClient(actor, businessId, id, event) {
   try {
-    const io = actor?.req?.app?.get?.('io') || global.__planqIo || null;
+    const io = ioOf(actor);
     if (io) io.to(`business:${businessId}`).emit(event, { id, business_id: Number(businessId) });
   } catch { /* 신호일 뿐이다 */ }
 }
