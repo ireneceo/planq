@@ -679,6 +679,18 @@ async def websocket_live(websocket: WebSocket, session_id: int = Query(...), loc
   # channel_index → pending buffer (is_multichannel 은 세션 로드 후 설정)
   pending_buffers: dict[int, dict] = {0: _make_pending()}
 
+  # 문장 시각 = 이 노트에서 녹음된 소리 길이 기준(멈춰 있던 시간은 안 셈). 앞 연결들이 받은 초를 **내보낼 때·저장할 때만** 더한다.
+  #   버퍼·병합기·목소리 구분용 audio_buf 는 연결 안 시각 그대로 — 거기까지 더하면 extract 가 범위를 벗어나 이름 붙이기가 조용히 멈춘다.
+  time_base = 0.0
+
+  def _abs(t):
+    return None if t is None else round(float(t) + time_base, 3)
+
+  def _abs_result(result: dict) -> dict:
+    if not time_base or result.get('type') != 'transcript':
+      return result
+    return {**result, 'start': _abs(result.get('start')), 'end': _abs(result.get('end'))}
+
   # 말하는 중 임시 번역 상태 (2026-12-08 Irene · Fable DESIGN-READY) — 채널별.
   #   gen = 그 채널 버퍼 세대. 버퍼를 비울 때(commit) 첫 await 전에 올린다 → 응답이 늦게 와도
   #   gen 이 다르면 보내지 않으므로 같은 채널에서 finalized 뒤에 임시 번역이 나갈 수 없다.
@@ -935,7 +947,7 @@ async def websocket_live(websocket: WebSocket, session_id: int = Query(...), loc
           '''INSERT INTO utterances
              (session_id, original_text, original_language, is_final, start_time, end_time, confidence, speaker_id)
              VALUES (?, ?, ?, 1, ?, ?, ?, ?)''',
-          (session_id, transcript_text, language, start_time, end_time, avg_conf, speaker_row_id)
+          (session_id, transcript_text, language, _abs(start_time), _abs(end_time), avg_conf, speaker_row_id)
         )
         utterance_id = cursor.lastrowid
         # 상태 생명주기: 첫 utterance 가 commit 되는 순간 prepared → recording 으로 전이.
@@ -998,8 +1010,8 @@ async def websocket_live(websocket: WebSocket, session_id: int = Query(...), loc
         'deepgram_speaker_id': mc_speaker_key if is_multichannel else dg_speaker_id,
         'speaker_id': speaker_row_id,
         'is_self': finalized_is_self,
-        'start': start_time,
-        'end': end_time,
+        'start': _abs(start_time),
+        'end': _abs(end_time),
         'channel_index': channel_index,
       })
     except Exception:
@@ -1246,7 +1258,7 @@ async def websocket_live(websocket: WebSocket, session_id: int = Query(...), loc
   # Forward transcripts back to client and accumulate/commit utterances
   async def on_transcript(result: dict):
     try:
-      await websocket.send_json(result)
+      await websocket.send_json(_abs_result(result))
     except Exception:
       return
 
@@ -1590,7 +1602,7 @@ async def websocket_live(websocket: WebSocket, session_id: int = Query(...), loc
         if live_b and max(live_b)[1] == lang:
           result.pop('words', None)
           try:
-            await websocket.send_json(result)
+            await websocket.send_json(_abs_result(result))
           except Exception:
             pass
         return
@@ -1660,6 +1672,11 @@ async def websocket_live(websocket: WebSocket, session_id: int = Query(...), loc
         pass
       return  # finally 가 예약분 해제 + dg.close 가드 수행 (별도 인라인 해제 불필요)
 
+    # 앞 연결까지 녹음한 초 — 소리를 받기 전에 정한다. DB 값은 q-note 가 다시 켜져 메모리가 비었을 때의 받침.
+    async with db_connect() as _dbt:
+      _row = await (await _dbt.execute('SELECT MAX(end_time) FROM utterances WHERE session_id = ?', (session_id,))).fetchone()
+    time_base = max(reg.audio_so_far(session_id), float((_row and _row[0]) or 0.0))
+
     # 'ready' 는 예약·연결 확정 후 최초 신호 — 이 try 안이라 전송 중 클라이언트 이탈도 finally 가 커버.
     await websocket.send_json({'type': 'ready', 'language': dg_language})
     if await _warn_quota(_quota):
@@ -1727,6 +1744,7 @@ async def websocket_live(websocket: WebSocket, session_id: int = Query(...), loc
         #   들어오면(마이크 기동·네트워크) 벽시계로는 소리를 8초어치 받기도 전에 «무음» 이 뜬다.
         #   (일시정지 → 재개는 연결을 새로 맺으므로 stream_start 가 이미 새로 잡힌다.)
         _audio_sec = bytes_received / (32000 * (2 if is_multichannel else 1))
+        reg.note_audio(session_id, time_base + _audio_sec)
         if not heard_sound and not silent_warned and _audio_sec >= SILENT_WARN_SEC:
           silent_warned = True
           logger.info(f'session={session_id} audio: silent input for {SILENT_WARN_SEC}s (peak<={SILENT_PEAK})')

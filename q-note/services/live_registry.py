@@ -156,6 +156,21 @@ def request_reload(session_id: int, delay: float = 0.3):
   _reload_tasks[session_id] = task
 
 
+# ── 이 노트에서 지금까지 녹음한 초 (2026-12-24) ─────────────
+#   받아쓰기는 녹음 연결을 새로 열 때마다(언어·어휘 저장 · 이어하기 · 끊김 재개 · 다른 기기로 옮기기) 0초부터 다시 센다.
+#   새 연결은 이 값을 문장 시각에 더한다. DB 의 마지막 문장 끝만 보면 옛 연결이 닫히며 늦게 저장하는 마지막 문장과 겹친다.
+_audio_seconds: dict[int, float] = {}
+
+
+def note_audio(session_id: int, seconds: float):
+  if seconds > _audio_seconds.get(session_id, 0.0):
+    _audio_seconds[session_id] = seconds
+
+
+def audio_so_far(session_id: int) -> float:
+  return _audio_seconds.get(session_id, 0.0)
+
+
 def unregister(session_id: int, ws) -> bool:
   """내가 지금 이 노트의 주인이면 빼고 True. 옮겨져(evict) 이미 다른 스트림이 주인이면 False — 그땐 잠금도 건드리지 않는다."""
   if _evicted.pop(id(ws), None) is not None:
