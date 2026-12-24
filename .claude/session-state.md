@@ -1,3 +1,10 @@
+### 답 기다림: 운영 워크스페이스 종류 표시 7곳 + 한 번 충전 이어서 만들기 (방 971a8401 · 2026-12-24)
+- 끝난 것: 관리자 «AI 사용량» 을 고객 종류별(유료·무료/체험·테스터·파트너·내부·모름)·서버별로 나눔 + OpenAI 실제 지출 나란히 + Q note 비용을 워크스페이스·사람 앞으로 적음. 자체 검증(Fable 안 씀 — 합계 대조로 갈리는 읽기 화면). 운영 반영: 다음 배포 때. Fable 미검증.
+- 묻는 것 ① 운영 표시(요금 면제에도 쓰이는 값이라 확인 전에 안 바꿈): 내부 = 9 테스트 워크스페이스 · 10 irene 의 워크스페이스 · 24 IRENE WP 의 워크스페이스 · 15 루아 테스트 · 16 루아테스트2 / 테스터 = 19 HJ Y 의 워크스페이스(이미 테스터인 20 끄트머리집과 주인이 같음). 전부 무료라 요금은 안 바뀜. 21 지메이트는 실제 결제 2회 → 내부로 바꾸면 청구가 멈춤, 권고는 유료 그대로. 누군지 모르는 곳 13 Test123@ · 14 HJ's Workspace · 25 Test 는 그대로 둠.
+- 묻는 것 ② 한 번 충전(1단계) 나머지: 서버 파일 10개 + 배포 스크립트 한 줄(`scripts/deploy-planq.sh` 표 만들기) + 도움말. 지금은 멈춤 · 미커밋(`config/plans.js` TOPUPS · `services/usageTopup.js` 등) · 사는 문 없음(고객 화면은 옛 그대로). Fable 통과 전 커밋 금지.
+- 답이 오면: ① 답한 곳만 운영에서 표시를 바꾸고 다시 읽어 확인 ② limitApproval·plan_limit_approval·usageLimitNotice·refundRequest·admin_billing·plan.js → 배포 스크립트 → 화면·문구 → 실호출 검사 → Fable → 커밋 → 2·3단계
+- 다른 방에 알림: `q-note/routers/sessions.py` `_internal_readable_session` 의 `ai_usage.set_owner(business_id, user_id)` 한 줄은 내가 넣었다 — 그 함수를 만든 방이 커밋할 때 같이 올린다(빼지 않는다)
+
 ### 답 기다림: 고객 AI 구독·키 연결 옵션을 지금 만들지 않고 «내 AI 앱에 PlanQ 연결» 안내로 갈지 (방 de3f1620 · 2026-12-24)
 - Fable 권고 A(안 만듦) = docs/AI_COST_AUDIT_2026-12-05.md §16. 코드 변경 0
 - «권고대로» 면: 결정을 DECISIONS 에 적고, 요금·도움말에 «내 Claude·ChatGPT 에서 PlanQ 쓰기 = Cue 횟수 안 씀» 을 드러냄(요금·도움말 파일은 방 971a8401 미커밋이라 그 뒤에). ChatGPT 신청서·사용량 관리는 각 방(93718b1a·971a8401) 질문에서 따로 답받음

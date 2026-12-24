@@ -26,6 +26,7 @@ from services.llm_service import generate_vocabulary_list
 from services import note_summary as _ns
 from services.billing_client import check_membership, _node_base
 from services.rate_limit import rate_limit
+from services import ai_usage
 from services.qa_generator import generate_qa_for_session, generate_qa_for_document, log_task_exception as qa_log_task_exception
 
 router = APIRouter(prefix='/api/sessions', tags=['sessions'])
@@ -960,6 +961,7 @@ async def _load_session_or_403(db, session_id: int, user_id: int, user_business_
   row = await cursor.fetchone()
   if not row:
     raise HTTPException(status_code=404, detail='Session not found')
+  ai_usage.set_owner(row['business_id'], user_id)
 
   # owner 항상 통과
   if row['user_id'] == user_id:
@@ -1331,6 +1333,7 @@ async def create_session(body: CreateSessionRequest, user: dict = Depends(get_cu
   _member = await check_membership(user['user_id'], body.business_id)
   if _member is False:
     raise HTTPException(status_code=403, detail='not a member of this workspace')
+  ai_usage.set_owner(body.business_id, user['user_id'])
 
   input_type = body.input_type or 'voice'
   is_text = input_type == 'text'
